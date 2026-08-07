@@ -17,7 +17,8 @@
     "import:disc-norms": "tsx prisma/import-disc-norms.ts",
     "import:disc-profiles": "tsx prisma/import-disc-profiles.ts",
     "verify:disc": "tsx scripts/verify-disc-scoring.ts",
-    "link": "tsx scripts/create-link.ts"
+    "link": "tsx scripts/create-link.ts",
+    "set-password": "tsx scripts/set-password.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

@@ -251,6 +251,35 @@ di sumber, sementara seluruh kolom itu menurun monoton. Disimpan sebagai `-6,7`
 dan `-7`. Validator import memeriksa monotonisitas setiap kolom, jadi kesalahan
 tanda serupa akan menolak import, bukan diam-diam masuk.
 
+## Deploy (Vercel)
+
+Environment variable yang harus diisi di Vercel:
+
+| Variabel | Isi |
+|---|---|
+| `DATABASE_URL` | Transaction pooler Supabase (6543) + `?pgbouncer=true` |
+| `NEXTAUTH_SECRET` | salin dari `.env` lokal |
+| `CANDIDATE_TOKEN_SECRET` | salin dari `.env` lokal |
+| `NEXTAUTH_URL` | alamat produksi, mis. `https://namaproject.vercel.app` |
+| `APP_BASE_URL` | sama dengan `NEXTAUTH_URL` |
+
+`DIRECT_URL` hanya perlu kalau migrasi dijalankan dari Vercel; secara default
+migrasi dijalankan dari komputer lokal (`npx prisma migrate deploy`).
+
+`APP_BASE_URL` yang salah membuat link kandidat menunjuk alamat yang tidak bisa
+dibuka. Panel "Buat link kandidat" membandingkan alamat link dengan alamat yang
+sedang dibuka HRD dan memberi peringatan bila berbeda.
+
+Region function diarahkan ke Singapura lewat [vercel.json](vercel.json) supaya
+dekat dengan database Supabase.
+
+**Sebelum alamat produksi dibagikan**, ganti password akun HRD — password bawaan
+hasil seed tertulis di `.env.example`:
+
+```bash
+npm run set-password -- --email admin@infarm.co.id
+```
+
 ## Belum dikerjakan
 
 - Baris norma `CATEGORY` (batas tinggi/sedang/rendah).
