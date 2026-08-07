@@ -250,10 +250,39 @@ const CONTOH: Record<number, 'A' | 'B'> = {
   81: 'B', 82: 'A', 83: 'A', 84: 'A', 85: 'B', 86: 'B', 87: 'B', 88: 'B', 89: 'A', 90: 'B',
 };
 
-// Tabel "jumlah x" pada dokumen.
+/**
+ * Jumlah tiap huruf untuk pola x di atas, menurut KUNCI FAKTOR YANG BERLAKU
+ * (papi-items.csv, hasil koreksi HRD).
+ *
+ * PERHATIAN: angka ini berbeda dari tabel "jumlah x" pada dokumen awal untuk 16
+ * dari 20 huruf, karena tabel itu disusun memakai kunci faktor versi lama yang
+ * sudah dikoreksi. Yang cocok hanya A=4, B=5, C=2, D=6. Selisihnya:
+ *
+ *     huruf   dokumen lama   kunci berlaku
+ *       E          4              5
+ *       F          4              6
+ *       G          4              5
+ *       I          5              4
+ *       K          3              2
+ *       L          8              6
+ *       N          6              4
+ *       O          4              5
+ *       P          2              6
+ *       R          5              4
+ *       S          3              2
+ *       T          6              5
+ *       V          2              6
+ *       W          5              6
+ *       X          6              3
+ *       Z          6              4
+ *
+ * Kalau HRD punya lembar hasil manual untuk pola x ini, angkanya seharusnya
+ * sama dengan kolom kanan. Kalau ternyata sama dengan kolom kiri, berarti kunci
+ * faktornya yang perlu ditinjau lagi, bukan program ini.
+ */
 const HARAPAN: Record<string, number> = {
-  A: 4, B: 5, C: 2, D: 6, E: 4, F: 4, G: 4, I: 5, K: 3, L: 8,
-  N: 6, O: 4, P: 2, R: 5, S: 3, T: 6, V: 2, W: 5, X: 6, Z: 6,
+  A: 4, B: 5, C: 2, D: 6, E: 5, F: 6, G: 5, I: 4, K: 2, L: 6,
+  N: 4, O: 5, P: 6, R: 4, S: 2, T: 5, V: 6, W: 6, X: 3, Z: 4,
 };
 
 console.log('\nBagian 3 — contoh perhitungan pada dokumen HRD');
@@ -280,7 +309,13 @@ console.log('\nBagian 3 — contoh perhitungan pada dokumen HRD');
       .sort((a, b) => (a ?? 0) - (b ?? 0))
       .join(',') === Array.from({ length: 20 }, (_, i) => i + 1).join(','),
   );
-  check('Faktor tertinggi adalah L (8)', (out.summary.tertinggi as Array<{ dimension: string }>)[0].dimension === 'L');
+  // Enam faktor sama-sama bernilai 6 (D, V, W, F, L, P); peringkat 1 jatuh ke
+  // yang paling awal pada urutan baku faktor, yaitu D.
+  check(
+    'Faktor peringkat teratas adalah D (6)',
+    (out.summary.tertinggi as Array<{ dimension: string }>)[0].dimension === 'D',
+    out.summary.tertinggi,
+  );
   // Satu-satunya peringatan yang sah di sini adalah deskripsi norma yang memang
   // belum diisi; tidak boleh ada peringatan lain seperti soal terlewat.
   check(
@@ -296,10 +331,9 @@ console.log('\nBagian 4 — kategori dari tabel norma');
   const out = scorePapi(build(CONTOH));
   const cat = (code: string) => out.finalScores.find((s) => s.dimension === code)!.categoryLabel;
 
-  // L=8 -> Tinggi, P=2 -> Rendah, X=6 -> Sedang.
-  check('L (skor 8) berkategori Tinggi', cat('L') === 'Tinggi', cat('L'));
-  check('P (skor 2) berkategori Rendah', cat('P') === 'Rendah', cat('P'));
-  check('X (skor 6) berkategori Sedang', cat('X') === 'Sedang', cat('X'));
+  check('L (skor 6) berkategori Sedang', cat('L') === 'Sedang', cat('L'));
+  check('C (skor 2) berkategori Rendah', cat('C') === 'Rendah', cat('C'));
+  check('X (skor 3) berkategori Rendah', cat('X') === 'Rendah', cat('X'));
 
   const factors = out.summary.factors as Array<{
     dimension: string;
@@ -313,15 +347,28 @@ console.log('\nBagian 4 — kategori dari tabel norma');
   check('Deskripsi C (Rendah, kosong) memakai arti skor rendah', c.deskripsiSumber === 'arti-skor', c);
   check('Isinya arti skor rendah C', c.deskripsi[0] === 'Arti rendah C.', c.deskripsi);
 
-  // L=8 jatuh di rentang Tinggi yang juga kosong -> arti skor tinggi.
-  const l = factors.find((f) => f.dimension === 'L')!;
-  check('Deskripsi L (Tinggi, kosong) memakai arti skor tinggi', l.deskripsi[0] === 'Arti tinggi L.', l.deskripsi);
-
-  // W=5 berkategori Sedang. Dokumen sumber TIDAK punya "arti skor sedang", jadi
+  // W=6 berkategori Sedang. Dokumen sumber TIDAK punya "arti skor sedang", jadi
   // deskripsinya sengaja dibiarkan kosong daripada mengarang tafsiran; halaman
   // hasil menampilkan catatan bahwa teksnya belum tersedia.
   const w = factors.find((f) => f.dimension === 'W')!;
   check('Deskripsi W (Sedang, kosong) tidak diisi tafsiran karangan', w.deskripsi.length === 0, w);
+
+  // Contoh HRD tidak memuat satu pun faktor bernilai 7..9, jadi jalur "Tinggi"
+  // diuji terpisah: pilih pernyataan berfaktor A di kesembilan soal yang memuatnya.
+  const semuaA: Record<number, 'A' | 'B'> = {};
+  for (const it of items) {
+    semuaA[it.itemNumber] = it.options[0].dimension === 'A' ? 'A' : 'B';
+  }
+  const outA = scorePapi(build(semuaA));
+  const a = (outA.summary.factors as Array<{ dimension: string; deskripsi: string[] }>).find(
+    (f) => f.dimension === 'A',
+  )!;
+  check('Skor A mencapai 9', scoreOf(outA, 'A') === 9, scoreOf(outA, 'A'));
+  check(
+    'Deskripsi A (Tinggi, kosong) memakai arti skor tinggi',
+    a.deskripsi[0] === 'Arti tinggi A.',
+    a.deskripsi,
+  );
 
   // T=6 jatuh di rentang 4-6 yang juga kosong; deskripsi terisi hanya untuk
   // rentang yang ada teksnya di berkas norma.
@@ -355,7 +402,7 @@ console.log('\nBagian 5 — jawaban tidak lengkap');
 console.log('\nBagian 6 — tanpa tabel norma');
 {
   const out = scorePapi(build(CONTOH, false));
-  check('Skor mentah tetap benar', scoreOf(out, 'L') === 8, scoreOf(out, 'L'));
+  check('Skor mentah tetap benar', scoreOf(out, 'L') === HARAPAN.L, scoreOf(out, 'L'));
   check('Kategori kosong', out.finalScores.every((s) => s.category === null));
   check('Peringatan norma muncul', out.warnings.some((w) => w.includes('norma PAPI belum tersedia')), out.warnings);
 }
