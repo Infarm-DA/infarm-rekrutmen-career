@@ -16,10 +16,12 @@ export type BelbinTopRole = BelbinRole & {
 };
 
 // --- Geometri radar ---
-const SIZE = 320;
+// Ukuran dinaikkan dari 320 supaya nama peran lengkap muat di tepi radar.
+const SIZE = 460;
 const CENTER = SIZE / 2;
-const RADIUS = 112;
-const LABEL_GAP = 26;
+const RADIUS = 132;
+const LABEL_GAP = 20;
+const RING_STEP = 5;
 
 const SERIES = '#4a3aa7';
 const GRID = '#e1e0d9';
@@ -28,12 +30,56 @@ const MUTED = '#898781';
 
 /**
  * Batas atas radar. Dibulatkan ke kelipatan 5 di atas skor tertinggi, dengan
- * lantai 20 supaya profil yang datar tidak terlihat seperti mengisi penuh.
+ * lantai 15 supaya profil yang datar tidak terlihat seperti mengisi penuh.
  * Skor Belbin tidak punya batas teoretis per peran selain total 70.
  */
 function scaleMax(roles: BelbinRole[]) {
   const highest = Math.max(0, ...roles.map((r) => r.total));
-  return Math.max(20, Math.ceil(highest / 5) * 5);
+  return Math.max(15, Math.ceil(highest / RING_STEP) * RING_STEP);
+}
+
+/** Nama panjang dipecah dua baris supaya tidak saling menabrak di tepi radar. */
+function labelLines(name: string): string[] {
+  if (name.length <= 13 || !name.includes(' ')) return [name];
+  const parts = name.split(' ');
+  const mid = Math.ceil(parts.length / 2);
+  return [parts.slice(0, mid).join(' '), parts.slice(mid).join(' ')];
+}
+
+/**
+ * Jalur tertutup melengkung (Catmull-Rom yang diubah ke kurva Bezier) melewati
+ * kesembilan titik skor.
+ *
+ * Lengkungannya murni tampilan: garis di ANTARA dua sumbu tidak mewakili nilai
+ * apa pun, karena di antara dua peran memang tidak ada nilai. Karena itu titik
+ * data di tiap sumbu tetap digambar dan tabel skor di sebelahnya tetap menjadi
+ * rujukan angka yang sebenarnya.
+ */
+function smoothClosedPath(points: Array<{ x: number; y: number }>): string {
+  const n = points.length;
+  if (n < 3) return '';
+
+  const at = (i: number) => points[((i % n) + n) % n];
+  let d = `M ${at(0).x.toFixed(1)},${at(0).y.toFixed(1)}`;
+
+  for (let i = 0; i < n; i++) {
+    const p0 = at(i - 1);
+    const p1 = at(i);
+    const p2 = at(i + 1);
+    const p3 = at(i + 2);
+
+    const c1x = p1.x + (p2.x - p0.x) / 6;
+    const c1y = p1.y + (p2.y - p0.y) / 6;
+    const c2x = p2.x - (p3.x - p1.x) / 6;
+    const c2y = p2.y - (p3.y - p1.y) / 6;
+
+    d +=
+      ` C ${c1x.toFixed(1)},${c1y.toFixed(1)}` +
+      ` ${c2x.toFixed(1)},${c2y.toFixed(1)}` +
+      ` ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+  }
+
+  return `${d} Z`;
 }
 
 export function BelbinProfile({
@@ -57,6 +103,10 @@ export function BelbinProfile({
             {totalPoin !== totalPoinSeharusnya && ' — tidak genap, periksa peringatan di atas'}
           </p>
           <RadarChart roles={roles} />
+          <p className="mt-2 max-w-[460px] text-xs text-slate-400">
+            Angka yang sebenarnya hanya ada pada titik di tiap sumbu. Lengkungan di antara
+            dua peran sekadar bentuk garis — di antara dua peran memang tidak ada nilai.
+          </p>
         </section>
 
         <section className="overflow-x-auto rounded-lg border border-slate-200 bg-white p-5">
@@ -171,37 +221,32 @@ function RadarChart({ roles }: { roles: BelbinRole[] }) {
     return { x: CENTER + r * Math.cos(a), y: CENTER + r * Math.sin(a) };
   };
 
-  const rings = [0.25, 0.5, 0.75, 1];
-  const polygon = ordered
-    .map((role, i) => {
-      const p = pointAt(i, role.total);
-      return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
-    })
-    .join(' ');
+  // Cincin pada setiap kelipatan 5, supaya angkanya bisa dibaca dari grafik.
+  const ringValues: number[] = [];
+  for (let v = RING_STEP; v <= max; v += RING_STEP) ringValues.push(v);
+
+  const dataPoints = ordered.map((role, i) => pointAt(i, role.total));
+  const curve = smoothClosedPath(dataPoints);
 
   const description = ordered.map((r) => `${r.name} ${r.total}`).join(', ');
 
   return (
     <svg
       viewBox={`0 0 ${SIZE} ${SIZE}`}
-      className="h-auto w-full max-w-[320px]"
+      className="h-auto w-full max-w-[460px]"
       role="img"
       aria-label={`Radar sembilan peran Belbin. ${description}.`}
     >
-      {/* jaring */}
-      {rings.map((ratio) => (
-        <polygon
-          key={ratio}
-          points={ordered
-            .map((_, i) => {
-              const a = angleFor(i);
-              const r = RADIUS * ratio;
-              return `${(CENTER + r * Math.cos(a)).toFixed(1)},${(CENTER + r * Math.sin(a)).toFixed(1)}`;
-            })
-            .join(' ')}
+      {/* jaring — lingkaran, mengikuti bentuk garis profil yang melengkung */}
+      {ringValues.map((value) => (
+        <circle
+          key={value}
+          cx={CENTER}
+          cy={CENTER}
+          r={(value / max) * RADIUS}
           fill="none"
-          stroke={ratio === 1 ? AXIS : GRID}
-          strokeWidth={ratio === 1 ? 1 : 0.75}
+          stroke={value === max ? AXIS : GRID}
+          strokeWidth={value === max ? 1 : 0.75}
         />
       ))}
 
@@ -222,43 +267,69 @@ function RadarChart({ roles }: { roles: BelbinRole[] }) {
       })}
 
       {/* area profil */}
-      <polygon points={polygon} fill={SERIES} fillOpacity="0.18" stroke={SERIES} strokeWidth="2" />
+      <path d={curve} fill={SERIES} fillOpacity="0.18" stroke={SERIES} strokeWidth="2" strokeLinejoin="round" />
 
-      {/* titik data */}
-      {ordered.map((role, i) => {
-        const p = pointAt(i, role.total);
-        return (
-          <circle key={role.dimension} cx={p.x} cy={p.y} r="4" fill={SERIES} stroke="#ffffff" strokeWidth="1.5">
-            <title>{`${role.name}: ${role.total} poin`}</title>
-          </circle>
-        );
-      })}
+      {/* titik data — nilai sebenarnya hanya ada di sumbu, bukan di lengkungan */}
+      {dataPoints.map((p, i) => (
+        <circle
+          key={ordered[i].dimension}
+          cx={p.x}
+          cy={p.y}
+          r="4"
+          fill={SERIES}
+          stroke="#ffffff"
+          strokeWidth="1.5"
+        >
+          <title>{`${ordered[i].name}: ${ordered[i].total} poin`}</title>
+        </circle>
+      ))}
 
-      {/* label sumbu */}
+      {/* label sumbu — nama peran lengkap, dipecah dua baris kalau panjang */}
       {ordered.map((role, i) => {
         const a = angleFor(i);
         const x = CENTER + (RADIUS + LABEL_GAP) * Math.cos(a);
         const y = CENTER + (RADIUS + LABEL_GAP) * Math.sin(a);
         const anchor = Math.abs(Math.cos(a)) < 0.3 ? 'middle' : Math.cos(a) > 0 ? 'start' : 'end';
+        const lines = labelLines(role.name);
+        // Blok dua baris digeser ke atas separuh tingginya supaya tetap
+        // terpusat pada arah sumbunya.
+        const firstY = y + 4 - (lines.length - 1) * 6;
+
         return (
           <text
             key={`label-${role.dimension}`}
             x={x}
-            y={y + 3}
+            y={firstY}
             textAnchor={anchor}
             fontSize="11"
             fontWeight="600"
             fill={MUTED}
           >
-            {role.dimension}
+            {lines.map((line, j) => (
+              <tspan key={j} x={x} dy={j === 0 ? 0 : 12}>
+                {line}
+              </tspan>
+            ))}
           </text>
         );
       })}
 
-      {/* nilai batas skala */}
-      <text x={CENTER + 4} y={CENTER - RADIUS + 10} fontSize="9" fill={MUTED}>
-        {max}
+      {/* skala angka pada sumbu atas */}
+      <text x={CENTER - 6} y={CENTER + 4} textAnchor="end" fontSize="9" fill={MUTED}>
+        0
       </text>
+      {ringValues.map((value) => (
+        <text
+          key={`tick-${value}`}
+          x={CENTER - 6}
+          y={CENTER - (value / max) * RADIUS + 4}
+          textAnchor="end"
+          fontSize="9"
+          fill={MUTED}
+        >
+          {value}
+        </text>
+      ))}
     </svg>
   );
 }
