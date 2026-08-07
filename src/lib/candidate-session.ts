@@ -1,0 +1,238 @@
+import { AttemptStatus, ResultStatus, SessionStatus } from '@prisma/client';
+import { prisma } from './prisma';
+import { parsePublicToken, verifySignature, verifyTokenHash } from './candidate-token';
+
+/**
+ * Semua akses kandidat lewat sini. Tidak ada route kandidat yang boleh
+ * membaca/menulis DB tanpa resolveCandidateSession() lolos lebih dulu.
+ */
+
+export type SessionGuardError =
+  | 'INVALID_TOKEN'
+  | 'NOT_FOUND'
+  | 'EXPIRED'
+  | 'CANCELLED'
+  | 'ALREADY_COMPLETED';
+
+export type ResolvedSession = NonNullable<Awaited<ReturnType<typeof loadSession>>>;
+
+function loadSession(tokenId: string) {
+  return prisma.testSession.findUnique({
+    where: { tokenId },
+    include: {
+      candidate: true,
+      attempts: {
+        orderBy: { sequence: 'asc' },
+        include: { testDefinition: true },
+      },
+    },
+  });
+}
+
+export type GuardResult =
+  | { ok: true; session: ResolvedSession }
+  | { ok: false; error: SessionGuardError };
+
+export async function resolveCandidateSession(publicToken: string): Promise<GuardResult> {
+  const parsed = parsePublicToken(publicToken);
+  if (!parsed) return { ok: false, error: 'INVALID_TOKEN' };
+  if (!verifySignature(parsed.tokenId, parsed.signature)) {
+    return { ok: false, error: 'INVALID_TOKEN' };
+  }
+
+  const session = await loadSession(parsed.tokenId);
+  if (!session) return { ok: false, error: 'NOT_FOUND' };
+  if (!verifyTokenHash(parsed.signature, session.tokenHash)) {
+    return { ok: false, error: 'INVALID_TOKEN' };
+  }
+
+  if (session.status === SessionStatus.CANCELLED) return { ok: false, error: 'CANCELLED' };
+  if (session.status === SessionStatus.COMPLETED) {
+    return { ok: false, error: 'ALREADY_COMPLETED' };
+  }
+
+  // Expiry sesi dievaluasi terhadap waktu SERVER.
+  if (session.expiresAt.getTime() <= Date.now()) {
+    if (session.status !== SessionStatus.EXPIRED) {
+      await prisma.testSession.update({
+        where: { id: session.id },
+        data: { status: SessionStatus.EXPIRED },
+      });
+    }
+    return { ok: false, error: 'EXPIRED' };
+  }
+
+  return { ok: true, session };
+}
+
+export async function touchAccess(sessionId: string, ip?: string | null, ua?: string | null) {
+  await prisma.testSession.update({
+    where: { id: sessionId },
+    data: {
+      lastAccessAt: new Date(),
+      lastAccessIp: ip ?? undefined,
+      lastAccessUserAgent: ua ?? undefined,
+    },
+  });
+}
+
+/** Attempt berikutnya yang harus dikerjakan, mengikuti urutan `sequence`. */
+export function nextAttempt(session: ResolvedSession) {
+  return (
+    session.attempts.find(
+      (a) => a.status === AttemptStatus.NOT_STARTED || a.status === AttemptStatus.IN_PROGRESS,
+    ) ?? null
+  );
+}
+
+export function isAttemptFinished(status: AttemptStatus) {
+  return (
+    status === AttemptStatus.SUBMITTED ||
+    status === AttemptStatus.AUTO_SUBMITTED ||
+    status === AttemptStatus.EXPIRED
+  );
+}
+
+/**
+ * Mulai attempt. deadlineAt dihitung DI SERVER dari waktu server + durasi
+ * yang tersimpan di attempt. Client tidak pernah mengirim durasi/deadline.
+ * Idempoten: kalau sudah IN_PROGRESS, deadline yang lama dipertahankan
+ * (reload halaman tidak mereset timer).
+ */
+export async function startAttempt(attemptId: string) {
+  const attempt = await prisma.testAttempt.findUniqueOrThrow({ where: { id: attemptId } });
+
+  if (attempt.status === AttemptStatus.IN_PROGRESS && attempt.deadlineAt) return attempt;
+  if (isAttemptFinished(attempt.status)) return attempt;
+
+  const startedAt = new Date();
+  const deadlineAt = new Date(startedAt.getTime() + attempt.durationSeconds * 1000);
+
+  const [updated] = await prisma.$transaction([
+    prisma.testAttempt.update({
+      where: { id: attemptId },
+      data: { status: AttemptStatus.IN_PROGRESS, startedAt, deadlineAt },
+    }),
+    prisma.testSession.update({
+      where: { id: attempt.testSessionId },
+      data: { status: SessionStatus.IN_PROGRESS },
+    }),
+  ]);
+
+  // startedAt sesi hanya di-set sekali, pada attempt pertama.
+  await prisma.testSession.updateMany({
+    where: { id: attempt.testSessionId, startedAt: null },
+    data: { startedAt },
+  });
+
+  return updated;
+}
+
+export type TimeState = {
+  now: number;
+  deadlineAt: number | null;
+  remainingSeconds: number;
+  expired: boolean;
+};
+
+/** Sisa waktu menurut server. Inilah angka yang dipercaya, bukan jam client. */
+export function timeState(attempt: { deadlineAt: Date | null }): TimeState {
+  const now = Date.now();
+  if (!attempt.deadlineAt) {
+    return { now, deadlineAt: null, remainingSeconds: 0, expired: false };
+  }
+  const deadline = attempt.deadlineAt.getTime();
+  const remainingMs = deadline - now;
+  return {
+    now,
+    deadlineAt: deadline,
+    remainingSeconds: Math.max(0, Math.ceil(remainingMs / 1000)),
+    expired: remainingMs <= 0,
+  };
+}
+
+/**
+ * Menutup attempt. Dipakai untuk submit manual, auto-submit karena waktu habis,
+ * maupun penutupan paksa saat kandidat mencoba mengakses attempt yang deadline-nya
+ * sudah lewat.
+ *
+ * TIDAK menghitung skor. Hanya membuat TestResult berstatus PENDING_CALCULATION.
+ * Scoring dijalankan terpisah agar jawaban mentah selalu utuh dan bisa dihitung ulang.
+ */
+export async function closeAttempt(attemptId: string, reason: 'MANUAL' | 'TIMEOUT') {
+  const attempt = await prisma.testAttempt.findUniqueOrThrow({
+    where: { id: attemptId },
+    include: { _count: { select: { responses: true } } },
+  });
+
+  if (isAttemptFinished(attempt.status)) return attempt;
+
+  const hasAnswers = attempt._count.responses > 0;
+  const status =
+    reason === 'MANUAL'
+      ? AttemptStatus.SUBMITTED
+      : hasAnswers
+        ? AttemptStatus.AUTO_SUBMITTED
+        : AttemptStatus.EXPIRED;
+
+  await prisma.$transaction(async (tx) => {
+    await tx.testAttempt.update({
+      where: { id: attemptId },
+      data: { status, submittedAt: new Date(), autoSubmitted: reason === 'TIMEOUT' },
+    });
+
+    const definition = await tx.testDefinition.findUniqueOrThrow({
+      where: { id: attempt.testDefinitionId },
+      select: { formulaVersion: true, version: true },
+    });
+
+    await tx.testResult.upsert({
+      where: { testAttemptId: attemptId },
+      create: {
+        testAttemptId: attemptId,
+        status: ResultStatus.PENDING_CALCULATION,
+        formulaVersion: definition.formulaVersion,
+        itemVersion: definition.version,
+      },
+      update: {},
+    });
+
+    // Sesi dianggap selesai kalau tidak ada attempt lain yang tersisa.
+    const remaining = await tx.testAttempt.count({
+      where: {
+        testSessionId: attempt.testSessionId,
+        status: { in: [AttemptStatus.NOT_STARTED, AttemptStatus.IN_PROGRESS] },
+      },
+    });
+    if (remaining === 0) {
+      await tx.testSession.update({
+        where: { id: attempt.testSessionId },
+        data: { status: SessionStatus.COMPLETED, completedAt: new Date() },
+      });
+    }
+  });
+
+  return prisma.testAttempt.findUniqueOrThrow({ where: { id: attemptId } });
+}
+
+/**
+ * Gerbang tunggal untuk setiap request kandidat ke attempt yang sedang berjalan.
+ * Kalau deadline server sudah lewat, attempt langsung ditutup di sini —
+ * jadi tidak ada jalan bagi client untuk terus mengirim jawaban dengan
+ * memanipulasi jam lokal atau mem-bypass timer di browser.
+ */
+export async function assertAttemptOpen(attemptId: string) {
+  const attempt = await prisma.testAttempt.findUniqueOrThrow({ where: { id: attemptId } });
+
+  if (isAttemptFinished(attempt.status)) {
+    return { open: false as const, attempt, reason: 'ALREADY_CLOSED' as const };
+  }
+  if (attempt.status !== AttemptStatus.IN_PROGRESS || !attempt.deadlineAt) {
+    return { open: false as const, attempt, reason: 'NOT_STARTED' as const };
+  }
+  if (attempt.deadlineAt.getTime() <= Date.now()) {
+    const closed = await closeAttempt(attemptId, 'TIMEOUT');
+    return { open: false as const, attempt: closed, reason: 'TIME_UP' as const };
+  }
+  return { open: true as const, attempt, reason: null };
+}

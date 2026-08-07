@@ -1,0 +1,165 @@
+import { Prisma, ResultStatus } from '@prisma/client';
+import { prisma } from '../prisma';
+import { getScoringEngine } from './registry';
+import { loadActiveNorm } from './norms';
+import type { ScoringInput } from './types';
+
+/**
+ * Menjalankan scoring untuk satu attempt dan menyimpan hasilnya.
+ * Engine-agnostic: sama untuk DISC, Holland, maupun PAPI nanti.
+ *
+ * Dipisah dari submit kandidat SECARA SENGAJA — jawaban mentah sudah aman
+ * tersimpan, jadi fungsi ini boleh gagal, diulang, atau dijalankan ulang
+ * dengan formula/norma baru tanpa risiko kehilangan data.
+ */
+export async function calculateAttemptResult(attemptId: string) {
+  const attempt = await prisma.testAttempt.findUniqueOrThrow({
+    where: { id: attemptId },
+    include: {
+      testDefinition: {
+        include: {
+          items: {
+            where: { isActive: true },
+            orderBy: { itemNumber: 'asc' },
+            include: { options: { orderBy: { displayOrder: 'asc' } } },
+          },
+          profileRules: { orderBy: { ruleNumber: 'asc' } },
+          profiles: { orderBy: { profileNumber: 'asc' } },
+        },
+      },
+      responses: { orderBy: { itemNumber: 'asc' } },
+      result: true,
+    },
+  });
+
+  const def = attempt.testDefinition;
+  const norm = await loadActiveNorm(def.id);
+
+  const input: ScoringInput = {
+    items: def.items.map((item) => ({
+      id: item.id,
+      itemNumber: item.itemNumber,
+      options: item.options.map((o) => ({
+        id: o.id,
+        optionKey: o.optionKey,
+        dimension: o.dimension,
+        statement: o.statement,
+        weight: o.weight,
+        scoreSets: o.scoreSets,
+      })),
+    })),
+    responses: attempt.responses.map((r) => ({
+      testItemId: r.testItemId,
+      itemNumber: r.itemNumber,
+      answer: r.answer,
+      isLate: r.isLate,
+    })),
+    config: (def.config as Record<string, unknown> | null) ?? null,
+    norm,
+    profileRules: def.profileRules.map((r) => ({
+      ruleNumber: r.ruleNumber,
+      expression: r.expression,
+    })),
+    profiles: def.profiles.map((p) => ({
+      profileNumber: p.profileNumber,
+      discCode: p.discCode,
+      personality: p.personality,
+      details: p.details,
+      professions: p.professions,
+      description: p.description,
+    })),
+  };
+
+  const previousRun = attempt.result?.calculationRun ?? 0;
+
+  try {
+    const engine = getScoringEngine(def.scoringMethod, def.formulaVersion);
+    const out = engine(input);
+
+    return await prisma.$transaction(async (tx) => {
+      const result = await tx.testResult.upsert({
+        where: { testAttemptId: attemptId },
+        create: {
+          testAttemptId: attemptId,
+          status: ResultStatus.CALCULATED,
+          formulaVersion: def.formulaVersion,
+          itemVersion: def.version,
+          normTableId: norm?.normTableId ?? null,
+          summary: out.summary as Prisma.InputJsonValue,
+          calculationSteps: out.calculationSteps as unknown as Prisma.InputJsonValue,
+          warnings: out.warnings as unknown as Prisma.InputJsonValue,
+          calculatedAt: new Date(),
+          calculationRun: 1,
+          errorMessage: null,
+        },
+        update: {
+          // Status review tidak dinaikkan otomatis: hasil yang sudah
+          // dikonfirmasi HRD lalu dihitung ulang kembali ke CALCULATED
+          // supaya wajib direview lagi.
+          status: ResultStatus.CALCULATED,
+          formulaVersion: def.formulaVersion,
+          itemVersion: def.version,
+          normTableId: norm?.normTableId ?? null,
+          summary: out.summary as Prisma.InputJsonValue,
+          calculationSteps: out.calculationSteps as unknown as Prisma.InputJsonValue,
+          warnings: out.warnings as unknown as Prisma.InputJsonValue,
+          calculatedAt: new Date(),
+          calculationRun: previousRun + 1,
+          errorMessage: null,
+        },
+      });
+
+      // Skor & kontribusi selalu ditulis ulang penuh — keduanya turunan.
+      await tx.testResultScore.deleteMany({ where: { testResultId: result.id } });
+      await tx.resultScoreContribution.deleteMany({ where: { testResultId: result.id } });
+
+      await tx.testResultScore.createMany({
+        data: out.finalScores.map((s) => ({
+          testResultId: result.id,
+          dimension: s.dimension,
+          scoreSet: s.scoreSet,
+          rawScore: s.rawScore,
+          normedScore: s.normedScore ?? null,
+          percentile: s.percentile ?? null,
+          category: s.category ?? null,
+          categoryLabel: s.categoryLabel ?? null,
+          normBandId: s.normBandId ?? null,
+          rank: s.rank ?? null,
+        })),
+      });
+
+      if (out.contributions.length > 0) {
+        await tx.resultScoreContribution.createMany({
+          data: out.contributions.map((c) => ({
+            testResultId: result.id,
+            itemNumber: c.itemNumber,
+            testItemOptionId: c.testItemOptionId,
+            dimension: c.dimension,
+            scoreSet: c.scoreSet,
+            selectionType: c.selectionType,
+            value: c.value,
+            statementSnapshot: c.statementSnapshot ?? null,
+          })),
+        });
+      }
+
+      return result;
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Perhitungan gagal.';
+    return prisma.testResult.upsert({
+      where: { testAttemptId: attemptId },
+      create: {
+        testAttemptId: attemptId,
+        status: ResultStatus.CALCULATION_FAILED,
+        formulaVersion: def.formulaVersion,
+        itemVersion: def.version,
+        errorMessage: message,
+      },
+      update: {
+        status: ResultStatus.CALCULATION_FAILED,
+        errorMessage: message,
+      },
+    });
+  }
+}

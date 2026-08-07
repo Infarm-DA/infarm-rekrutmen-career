@@ -1,0 +1,9 @@
+block,option_key,statement,dimensi_p,dimensi_k
+1,A,"Gampangan, Mudah setuju",S,S
+1,B,"Percaya, Mudah percaya pada orang",I,I
+1,C,"Petualang, Mengambil resiko",*,D
+1,D,"Toleran, Menghormati",C,C
+2,A,,,
+2,B,,,
+2,C,,,
+2,D,,,

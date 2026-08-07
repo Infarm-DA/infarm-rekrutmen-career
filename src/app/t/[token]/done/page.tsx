@@ -1,0 +1,64 @@
+import Link from 'next/link';
+import { prisma } from '@/lib/prisma';
+import { parsePublicToken, verifySignature } from '@/lib/candidate-token';
+
+export const dynamic = 'force-dynamic';
+
+export default async function DonePage({
+  params,
+  searchParams,
+}: {
+  params: { token: string };
+  searchParams: { reason?: string };
+}) {
+  const timeUp = searchParams.reason === 'timeup';
+
+  // Halaman ini tetap harus bisa dibuka walau sesi sudah COMPLETED, jadi
+  // tidak memakai resolveCandidateSession (yang menolak sesi selesai).
+  const parsed = parsePublicToken(params.token);
+  const session =
+    parsed && verifySignature(parsed.tokenId, parsed.signature)
+      ? await prisma.testSession.findUnique({
+          where: { tokenId: parsed.tokenId },
+          include: { attempts: { orderBy: { sequence: 'asc' }, include: { testDefinition: true } } },
+        })
+      : null;
+
+  const pending = session?.attempts.filter(
+    (a) => a.status === 'NOT_STARTED' || a.status === 'IN_PROGRESS',
+  ) ?? [];
+
+  return (
+    <main className="mx-auto flex min-h-screen max-w-lg items-center p-6">
+      <div className="w-full rounded-lg border border-slate-200 bg-white p-6 text-center">
+        <h1 className="text-xl font-semibold">
+          {timeUp ? 'Waktu habis' : 'Jawaban terkirim'}
+        </h1>
+        <p className="mt-2 text-slate-600">
+          {timeUp
+            ? 'Batas waktu test telah tercapai dan jawaban Anda otomatis tersimpan.'
+            : 'Terima kasih, jawaban Anda sudah kami terima.'}
+        </p>
+
+        {pending.length > 0 ? (
+          <>
+            <p className="mt-4 text-sm text-slate-600">
+              Masih ada {pending.length} test yang harus Anda kerjakan.
+            </p>
+            <Link
+              href={`/t/${params.token}`}
+              className="mt-4 inline-block rounded bg-brand-600 px-5 py-2 text-sm font-medium text-white"
+            >
+              Lanjut ke test berikutnya
+            </Link>
+          </>
+        ) : (
+          <p className="mt-4 text-sm text-slate-500">
+            Seluruh rangkaian test sudah selesai. Tim rekrutmen Infarm akan menghubungi Anda untuk
+            tahap selanjutnya. Halaman ini boleh ditutup.
+          </p>
+        )}
+      </div>
+    </main>
+  );
+}

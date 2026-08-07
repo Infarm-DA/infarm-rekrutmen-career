@@ -1,0 +1,151 @@
+import type { ScoreCategory } from '@prisma/client';
+
+/**
+ * Kontrak scoring yang dipakai SEMUA jenis test (DISC, Holland, PAPI).
+ * Menambah test baru = menambah satu file engine + mendaftarkannya di registry,
+ * tanpa mengubah tabel database atau UI dashboard.
+ */
+
+/** Satu langkah audit trail. Array dari ini masuk ke test_results.calculation_steps. */
+export type CalculationStep = {
+  /** Nomor urut langkah, 1-based. */
+  step: number;
+  /** Judul singkat untuk ditampilkan ke HRD, mis. "Tabulasi pilihan Most". */
+  label: string;
+  /** Penjelasan apa yang dilakukan di langkah ini, bahasa manusia. */
+  description: string;
+  /** Data masuk langkah ini (ringkas, bukan dump seluruh dataset). */
+  input?: unknown;
+  /** Data keluar langkah ini. */
+  output?: unknown;
+  /** Rumus yang diterapkan, mis. "GraphIII[dim] = GraphI[dim] - GraphII[dim]". */
+  formula?: string;
+  /** Catatan/anomali, mis. "Blok 7 tidak dijawab, dilewati". */
+  notes?: string[];
+};
+
+/** Skor final satu dimensi pada satu kelompok skor. */
+export type DimensionScore = {
+  /** "D" | "I" | "S" | "C" untuk DISC. */
+  dimension: string;
+  /** "GRAPH_I" | "GRAPH_II" | "GRAPH_III" untuk DISC, "MAIN" untuk test lain. */
+  scoreSet: string;
+  rawScore: number;
+  normedScore?: number | null;
+  percentile?: number | null;
+  category?: ScoreCategory | null;
+  categoryLabel?: string | null;
+  /** Id norm_bands yang dipakai — supaya bisa dilacak norma mana yang menentukan kategori. */
+  normBandId?: string | null;
+  rank?: number | null;
+};
+
+/** Rincian kontribusi satu pilihan ke satu dimensi (sumber tabel breakdown HRD). */
+export type ScoreContribution = {
+  itemNumber: number;
+  testItemOptionId: string | null;
+  dimension: string;
+  scoreSet: string;
+  /** "MOST" | "LEAST" | "ANSWER" */
+  selectionType: string;
+  value: number;
+  statementSnapshot?: string | null;
+};
+
+export type ScoringResult = {
+  /** Skor akhir per dimensi — masuk ke test_result_scores. */
+  finalScores: DimensionScore[];
+  /** Audit trail lengkap — masuk ke test_results.calculation_steps. */
+  calculationSteps: CalculationStep[];
+  /** Ringkasan siap tampil — masuk ke test_results.summary. */
+  summary: Record<string, unknown>;
+  /** Rincian per item — masuk ke result_score_contributions. */
+  contributions: ScoreContribution[];
+  /** Peringatan non-fatal yang perlu dilihat HRD. */
+  warnings: string[];
+};
+
+/** Input yang diterima engine. Sengaja plain object supaya mudah di-unit-test. */
+export type ScoringInput = {
+  /** Definisi item beserta pilihannya, urut berdasarkan itemNumber. */
+  items: Array<{
+    id: string;
+    itemNumber: number;
+    options: Array<{
+      id: string;
+      optionKey: string;
+      dimension: string;
+      statement: string;
+      weight: number;
+      /**
+       * Kelompok skor yang mendapat nilai kalau pilihan ini dipilih.
+       * Array kosong = semua kelompok. Lihat TestItemOption.scoreSets.
+       */
+      scoreSets: string[];
+    }>;
+  }>;
+  /** Jawaban mentah kandidat, apa adanya dari raw_responses. */
+  responses: Array<{
+    testItemId: string;
+    itemNumber: number;
+    answer: unknown;
+    isLate: boolean;
+  }>;
+  /** Parameter dari test_definitions.config. */
+  config: Record<string, unknown> | null;
+
+  /** Rumus penentuan No Profil, urut menaik. Null kalau belum diimport. */
+  profileRules?: Array<{ ruleNumber: number; expression: unknown }> | null;
+
+  /** Isi rujukan tiap No Profil. Null kalau belum diimport. */
+  profiles?: Array<{
+    profileNumber: number;
+    discCode: string;
+    personality: string;
+    details: string[];
+    professions: string | null;
+    description: string | null;
+  }> | null;
+  /** Norma aktif; null kalau belum ada — engine tetap harus menghasilkan rawScore. */
+  norm: NormLookup | null;
+};
+
+/**
+ * Pembungkus tabel norma yang sudah dimuat. Dipakai dua tahap dan berurutan:
+ *   1. resolveScale()    : tally mentah -> skor standar
+ *   2. resolveCategory()  : skor standar (atau tally) -> tinggi/sedang/rendah
+ * Keduanya boleh mengembalikan null — engine wajib tetap menghasilkan rawScore
+ * walau norma belum lengkap.
+ */
+export type NormLookup = {
+  normTableId: string;
+  code: string;
+  name: string;
+  version: number;
+
+  /** Konversi skala. Null kalau tidak ada baris yang cocok. */
+  resolveScale(
+    dimension: string,
+    scoreSet: string,
+    rawScore: number,
+  ): {
+    id: string;
+    normedScore: number | null;
+    percentile: number | null;
+  } | null;
+
+  /** Konversi kategori. `basis` menentukan nilai mana yang dicocokkan. */
+  resolveCategory(
+    dimension: string,
+    scoreSet: string,
+    value: number,
+    basis: 'RAW' | 'NORMED',
+  ): {
+    id: string;
+    category: ScoreCategory;
+    label: string | null;
+    description: string | null;
+  } | null;
+};
+
+export type ScoringEngine = (input: ScoringInput) => ScoringResult;

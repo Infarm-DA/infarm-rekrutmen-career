@@ -1,0 +1,714 @@
+// Rekrutmen Infarm — skema database test rekrutmen online
+//
+// Prinsip desain (supaya reusable untuk DISC, Holland, PAPI Kostick):
+//  1. Tidak ada tabel khusus per jenis test. Struktur soal disimpan generik:
+//     TestDefinition -> TestItem (blok/soal) -> TestItemOption (pilihan).
+//     Bentuk spesifik tiap test ditaruh di kolom Json (`config`, `payload`).
+//  2. Jawaban kandidat (RawResponse) disimpan APA ADANYA saat submit.
+//     TIDAK ada perhitungan skor pada saat submit — scoring dijalankan terpisah
+//     dan bisa di-recalculate kapan pun tanpa kehilangan data mentah.
+//  3. Norma konversi skor -> kategori disimpan sebagai DATA (NormTable/NormBand),
+//     bukan hardcode, dan berversi supaya hasil lama tetap bisa diaudit.
+//  4. Timer test divalidasi server: sumber kebenarannya `TestAttempt.deadlineAt`
+//     yang di-set server saat test dimulai. Client hanya menampilkan hitungan.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+
+  /// Koneksi yang dipakai aplikasi saat berjalan. Untuk Supabase ini alamat
+  /// "Transaction pooler" (port 6543) — pooler menahan jumlah koneksi supaya
+  /// tidak habis saat banyak kandidat mengerjakan test bersamaan.
+  url = env("DATABASE_URL")
+
+  /// Koneksi langsung, hanya dipakai `prisma migrate` dan `prisma db push`.
+  /// Migrasi tidak bisa lewat transaction pooler. Untuk Supabase pakai alamat
+  /// "Session pooler" (port 5432).
+  directUrl = env("DIRECT_URL")
+}
+
+// ============================================================
+// ENUM
+// ============================================================
+
+enum TestType {
+  DISC
+  HOLLAND
+  PAPI_KOSTICK
+}
+
+/// Menentukan fungsi scoring mana yang dipakai (lihat src/lib/scoring/registry.ts).
+enum ScoringMethod {
+  /// DISC: tiap blok 4 statement, pilih 1 Most (+1) dan 1 Least (-1).
+  DISC_FORCED_CHOICE
+  /// Holland/RIASEC: akumulasi count per tipe.
+  HOLLAND_RIASEC_COUNT
+  /// PAPI Kostick: paired comparison 90 pasang -> 20 skala.
+  PAPI_PAIRED_COMPARISON
+}
+
+enum SessionStatus {
+  /// Link sudah dibuat, kandidat belum membuka.
+  PENDING
+  /// Kandidat sudah mengisi form data diri.
+  PROFILE_COMPLETED
+  /// Minimal satu test sedang/sudah dikerjakan, belum semua selesai.
+  IN_PROGRESS
+  /// Semua test selesai (submit manual maupun auto-submit).
+  COMPLETED
+  /// Melewati expiresAt sebelum selesai.
+  EXPIRED
+  /// Dibatalkan HRD.
+  CANCELLED
+}
+
+enum AttemptStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  /// Kandidat menekan submit sendiri.
+  SUBMITTED
+  /// Waktu habis, server memaksa submit dengan jawaban yang sudah tersimpan.
+  AUTO_SUBMITTED
+  /// Waktu habis tanpa jawaban sama sekali.
+  EXPIRED
+}
+
+enum ResultStatus {
+  /// Jawaban sudah masuk, skor belum dihitung.
+  PENDING_CALCULATION
+  /// Skor sudah dihitung, menunggu review HRD.
+  CALCULATED
+  /// HRD sudah menekan "Konfirmasi hasil benar".
+  CONFIRMED
+  /// Ditandai untuk review psikolog.
+  FLAGGED_FOR_PSYCHOLOGIST
+  /// Perhitungan gagal (mis. jawaban tidak lengkap / norma tidak ditemukan).
+  CALCULATION_FAILED
+}
+
+enum ScoreCategory {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+/// Dua jenis baris norma yang berbeda fungsi — sengaja dipisah karena
+/// keduanya dibutuhkan berurutan: tally -> skor standar -> kategori.
+enum NormBandType {
+  /// Mengubah skor mentah (tally) menjadi skor standar. Mengisi normedScore.
+  SCALE_CONVERSION
+  /// Menyatakan rentang mana yang disebut tinggi/sedang/rendah. Mengisi category.
+  CATEGORY
+}
+
+/// Nilai mana yang dicocokkan dengan rawMin..rawMax pada baris norma.
+enum NormValueBasis {
+  /// Skor mentah / tally hasil formula.
+  RAW
+  /// Skor standar hasil konversi skala.
+  NORMED
+}
+
+enum UserRole {
+  ADMIN
+  HRD
+}
+
+enum ReviewAction {
+  CONFIRMED_CORRECT
+  FLAGGED_FOR_PSYCHOLOGIST
+  UNFLAGGED
+  RECALCULATED
+  COMMENT
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+// ============================================================
+// KANDIDAT & SESI
+// ============================================================
+
+model Candidate {
+  id       String  @id @default(cuid())
+  fullName String  @map("full_name")
+  email    String
+  phone    String?
+
+  birthDate       DateTime? @map("birth_date") @db.Date
+  gender          Gender?
+  address         String?
+  lastEducation   String?   @map("last_education")
+  major           String?
+  positionApplied String?   @map("position_applied")
+
+  /// Field tambahan form data diri yang belum tentu tetap (mis. sumber lowongan).
+  extra Json? @db.JsonB
+
+  sessions TestSession[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([email])
+  @@map("candidates")
+}
+
+/// Satu paket pengerjaan test untuk satu kandidat, diakses via link unik tanpa login.
+model TestSession {
+  id String @id @default(cuid())
+
+  candidateId String?    @map("candidate_id")
+  candidate   Candidate? @relation(fields: [candidateId], references: [id], onDelete: SetNull)
+
+  /// Bagian publik dari link: /t/{tokenId}?sig={signature}
+  tokenId String @unique @map("token_id")
+  /// SHA-256 dari signature HMAC. Signature asli tidak pernah disimpan plaintext.
+  tokenHash String @map("token_hash")
+  /// Versi secret yang memakai token ini, untuk rotasi secret.
+  tokenVersion Int @default(1) @map("token_version")
+
+  status SessionStatus @default(PENDING)
+
+  /// Email tujuan undangan (diisi HRD sebelum kandidat mengisi form).
+  invitedEmail String? @map("invited_email")
+  invitedAt    DateTime? @map("invited_at")
+
+  /// Batas akhir keseluruhan sesi. Setelah ini link tidak bisa dipakai.
+  expiresAt   DateTime  @map("expires_at")
+  startedAt   DateTime? @map("started_at")
+  completedAt DateTime? @map("completed_at")
+
+  /// Jejak akses kandidat untuk investigasi kalau ada sengketa.
+  lastAccessIp        String?   @map("last_access_ip")
+  lastAccessUserAgent String?   @map("last_access_user_agent")
+  lastAccessAt        DateTime? @map("last_access_at")
+
+  createdById String?   @map("created_by_id")
+  createdBy   HrdUser?  @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  attempts    TestAttempt[]
+  reviewLogs  ReviewLog[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([candidateId])
+  @@map("test_sessions")
+}
+
+// ============================================================
+// DEFINISI TEST & BANK SOAL
+// ============================================================
+
+model TestDefinition {
+  id   String   @id @default(cuid())
+  code String   @unique
+  name String
+  type TestType
+
+  /// Versi isi test (bank soal). Naikkan kalau soal berubah.
+  version Int @default(1)
+
+  durationSeconds Int           @map("duration_seconds")
+  scoringMethod   ScoringMethod @map("scoring_method")
+
+  /// Versi formula scoring. Hasil lama menyimpan versi yang dipakai saat dihitung,
+  /// jadi perubahan formula tidak mengubah interpretasi hasil lama.
+  formulaVersion String @default("v1") @map("formula_version")
+
+  instructions String?
+  isActive     Boolean @default(true) @map("is_active")
+
+  /// Parameter spesifik per jenis test, mis. DISC:
+  /// { "dimensions": ["D","I","S","C"], "graphs": ["I","II","III"],
+  ///   "requireMostAndLeast": true, "allowSkip": false }
+  config Json? @db.JsonB
+
+  items        TestItem[]
+  attempts     TestAttempt[]
+  normTables   NormTable[]
+  profileRules ProfileRule[]
+  profiles     ProfileReference[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([code, version])
+  @@map("test_definitions")
+}
+
+/// Satu unit soal. DISC: satu blok forced-choice berisi 4 statement.
+/// Holland: satu pernyataan minat. PAPI: satu pasang pernyataan.
+model TestItem {
+  id String @id @default(cuid())
+
+  testDefinitionId String         @map("test_definition_id")
+  testDefinition   TestDefinition @relation(fields: [testDefinitionId], references: [id], onDelete: Cascade)
+
+  /// Nomor urut tampil (DISC: nomor blok, 1..N).
+  itemNumber Int @map("item_number")
+
+  /// Teks pengantar blok (opsional; DISC umumnya tidak perlu).
+  prompt String?
+
+  /// Pengelompokan opsional, mis. section/halaman.
+  groupLabel String? @map("group_label")
+
+  isActive Boolean @default(true) @map("is_active")
+
+  /// Metadata bebas per jenis test (mis. sumber soal, catatan penerjemahan).
+  payload Json? @db.JsonB
+
+  options   TestItemOption[]
+  responses RawResponse[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([testDefinitionId, itemNumber])
+  @@index([testDefinitionId])
+  @@map("test_items")
+}
+
+/// Pilihan dalam satu item. DISC: 4 baris, masing-masing dipetakan ke satu dimensi.
+model TestItemOption {
+  id String @id @default(cuid())
+
+  testItemId String   @map("test_item_id")
+  testItem   TestItem @relation(fields: [testItemId], references: [id], onDelete: Cascade)
+
+  /// Label stabil dalam satu item: "A" | "B" | "C" | "D".
+  optionKey String @map("option_key")
+
+  statement String
+
+  /// Dimensi yang di-skor. DISC: "D" | "I" | "S" | "C".
+  /// Holland: "R"|"I"|"A"|"S"|"E"|"C". PAPI: kode skala (mis. "N","G","A").
+  /// Sengaja String, bukan enum, supaya satu tabel dipakai semua jenis test.
+  dimension String
+
+  /// Urutan tampil dalam blok. Dipisah dari optionKey supaya urutan bisa
+  /// diacak/diubah tanpa mengubah identitas pilihan pada data jawaban lama.
+  displayOrder Int @map("display_order")
+
+  /// Bobot khusus kalau suatu saat ada item yang tidak ±1 (default dipakai
+  /// oleh formula, bukan menggantikannya).
+  weight Float @default(1)
+
+  /// Kelompok skor mana saja yang mendapat nilai kalau pilihan ini dipilih.
+  /// ARRAY KOSONG = berlaku untuk semua kelompok (dipakai test yang setiap
+  /// pilihannya selalu di-skor, mis. Holland).
+  ///
+  /// Untuk DISC, kunci skoring instrumen menandai sebagian pernyataan dengan
+  /// "*" alias tidak menghasilkan nilai pada graph tertentu:
+  ///   ["GRAPH_I", "GRAPH_II"] = dihitung baik sebagai Paling maupun Kurang
+  ///   ["GRAPH_II"]            = hanya dihitung kalau dipilih sebagai Kurang
+  ///   ["GRAPH_I"]             = hanya dihitung kalau dipilih sebagai Paling
+  scoreSets String[] @map("score_sets")
+
+  scores    ResultScoreContribution[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([testItemId, optionKey])
+  @@index([dimension])
+  @@map("test_item_options")
+}
+
+// ============================================================
+// PENGERJAAN TEST (urutan + timer server-side)
+// ============================================================
+
+/// Satu test dalam satu sesi. Baris ini yang menentukan URUTAN test dan
+/// memegang timer yang divalidasi server.
+model TestAttempt {
+  id String @id @default(cuid())
+
+  testSessionId String      @map("test_session_id")
+  testSession   TestSession @relation(fields: [testSessionId], references: [id], onDelete: Cascade)
+
+  testDefinitionId String         @map("test_definition_id")
+  testDefinition   TestDefinition @relation(fields: [testDefinitionId], references: [id])
+
+  /// Urutan pengerjaan dalam sesi (1 = test pertama). Dikonfigurasi saat sesi dibuat.
+  sequence Int
+
+  status AttemptStatus @default(NOT_STARTED)
+
+  /// Durasi efektif attempt ini. Disalin dari TestDefinition saat sesi dibuat
+  /// supaya perubahan durasi di masa depan tidak mengubah attempt yang berjalan.
+  durationSeconds Int @map("duration_seconds")
+
+  /// Di-set server saat kandidat menekan "Mulai".
+  startedAt DateTime? @map("started_at")
+  /// = startedAt + durationSeconds. SATU-SATUNYA sumber kebenaran waktu habis.
+  deadlineAt DateTime? @map("deadline_at")
+  submittedAt DateTime? @map("submitted_at")
+
+  /// True kalau submit dipaksa server karena deadline terlewat.
+  autoSubmitted Boolean @default(false) @map("auto_submitted")
+
+  /// Heartbeat terakhir dari client, untuk deteksi kandidat menutup browser.
+  lastHeartbeatAt DateTime? @map("last_heartbeat_at")
+
+  responses RawResponse[]
+  result    TestResult?
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([testSessionId, testDefinitionId])
+  @@unique([testSessionId, sequence])
+  @@index([status])
+  @@map("test_attempts")
+}
+
+/// Jawaban mentah kandidat. Disimpan apa adanya, tidak dihitung saat submit.
+/// Satu baris per item; di-upsert setiap kandidat mengubah pilihan.
+model RawResponse {
+  id String @id @default(cuid())
+
+  testAttemptId String      @map("test_attempt_id")
+  testAttempt   TestAttempt @relation(fields: [testAttemptId], references: [id], onDelete: Cascade)
+
+  testItemId String   @map("test_item_id")
+  testItem   TestItem @relation(fields: [testItemId], references: [id])
+
+  /// Denormalisasi dari TestItem.itemNumber supaya raw response viewer bisa
+  /// diurutkan sesuai soal tanpa join, dan tetap benar kalau soal di-nonaktifkan.
+  itemNumber Int @map("item_number")
+
+  /// Jawaban APA ADANYA, bentuknya tergantung jenis test.
+  /// DISC : { "most": "A", "least": "C" }  (null kalau belum dipilih)
+  /// Holland: { "answer": "LIKE" }
+  /// PAPI : { "choice": "A" }
+  answer Json @db.JsonB
+
+  /// Diisi server, bukan client — dipakai untuk memvalidasi jawaban yang
+  /// masuk setelah deadline.
+  answeredAt DateTime @default(now()) @map("answered_at")
+
+  /// True kalau jawaban ini masuk setelah deadlineAt (tetap disimpan, tapi
+  /// scoring akan mengabaikannya dan mencatatnya di calculationSteps).
+  isLate Boolean @default(false) @map("is_late")
+
+  /// Waktu yang dipakai kandidat di item ini (ms), dikirim client. Informatif saja.
+  timeSpentMs Int? @map("time_spent_ms")
+
+  @@unique([testAttemptId, testItemId])
+  @@index([testAttemptId, itemNumber])
+  @@map("raw_responses")
+}
+
+// ============================================================
+// HASIL & AUDIT TRAIL
+// ============================================================
+
+/// Header hasil satu attempt: status review, ringkasan, dan audit trail.
+/// Skor per dimensi ada di TestResultScore (lihat di bawah).
+model TestResult {
+  id String @id @default(cuid())
+
+  testAttemptId String      @unique @map("test_attempt_id")
+  testAttempt   TestAttempt @relation(fields: [testAttemptId], references: [id], onDelete: Cascade)
+
+  status ResultStatus @default(PENDING_CALCULATION)
+
+  /// Versi formula & bank soal yang dipakai SAAT dihitung (bukan yang aktif sekarang).
+  formulaVersion String @map("formula_version")
+  itemVersion    Int    @map("item_version")
+  /// Norma yang dipakai untuk konversi kategori.
+  normTableId String?    @map("norm_table_id")
+  normTable   NormTable? @relation(fields: [normTableId], references: [id])
+
+  /// Ringkasan siap tampil, mis. DISC: { "code": "DC", "primary": "D",
+  /// "secondary": "C", "graphIII": { "D": 5, "I": -2, "S": -4, "C": 1 } }
+  summary Json? @db.JsonB
+
+  /// AUDIT TRAIL. Array langkah dari raw response sampai skor akhir —
+  /// dihasilkan oleh fungsi scoring dan ditampilkan ke HRD.
+  /// Bentuk tiap elemen: { step, label, description, input, output, notes }
+  calculationSteps Json? @map("calculation_steps") @db.JsonB
+
+  /// Peringatan non-fatal, mis. "3 blok tidak dijawab", "2 jawaban masuk setelah deadline".
+  warnings Json? @db.JsonB
+
+  /// Pesan error kalau status CALCULATION_FAILED.
+  errorMessage String? @map("error_message")
+
+  calculatedAt DateTime? @map("calculated_at")
+  /// Naik tiap kali di-recalculate; versi lama tercatat di ReviewLog.
+  calculationRun Int @default(1) @map("calculation_run")
+
+  scores        TestResultScore[]
+  contributions ResultScoreContribution[]
+  reviewLogs    ReviewLog[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@map("test_results")
+}
+
+/// Skor final PER DIMENSI. Untuk DISC ada 3 baris per dimensi
+/// (graph I / II / III) => 12 baris per attempt.
+model TestResultScore {
+  id String @id @default(cuid())
+
+  testResultId String     @map("test_result_id")
+  testResult   TestResult @relation(fields: [testResultId], references: [id], onDelete: Cascade)
+
+  /// "D" | "I" | "S" | "C" (DISC), huruf RIASEC (Holland), kode skala (PAPI).
+  dimension String
+
+  /// Kelompok skor. DISC: "GRAPH_I" (Most), "GRAPH_II" (Least), "GRAPH_III" (selisih).
+  /// Test lain yang hanya punya satu set skor memakai "MAIN".
+  scoreSet String @default("MAIN") @map("score_set")
+
+  /// Skor mentah hasil formula (DISC graph III bisa negatif).
+  rawScore Float @map("raw_score")
+
+  /// Hasil transformasi ke skala norma (segmen/sten/percentile), null kalau tidak dipakai.
+  normedScore Float? @map("normed_score")
+  percentile  Float?
+
+  /// Hasil konversi via NormBand. Null kalau norma belum tersedia.
+  category ScoreCategory?
+  /// Label kategori sesuai norma, mis. "Tinggi", "Rata-rata atas".
+  categoryLabel String? @map("category_label")
+
+  /// Peringkat dalam scoreSet-nya (1 = tertinggi), untuk menentukan kode dominan.
+  rank Int?
+
+  normBandId String?    @map("norm_band_id")
+  normBand   NormBand?  @relation(fields: [normBandId], references: [id])
+
+  @@unique([testResultId, dimension, scoreSet])
+  @@index([testResultId, scoreSet])
+  @@map("test_result_scores")
+}
+
+/// Rincian kontribusi tiap item ke skor — sumber data tabel
+/// "item vs nilai kontribusi" di halaman breakdown HRD.
+/// Turunan (bisa dibangun ulang dari RawResponse), disimpan agar tampilan
+/// breakdown tidak perlu menghitung ulang dan tetap konsisten dengan hasil.
+model ResultScoreContribution {
+  id String @id @default(cuid())
+
+  testResultId String     @map("test_result_id")
+  testResult   TestResult @relation(fields: [testResultId], references: [id], onDelete: Cascade)
+
+  itemNumber Int @map("item_number")
+
+  testItemOptionId String?         @map("test_item_option_id")
+  testItemOption   TestItemOption? @relation(fields: [testItemOptionId], references: [id], onDelete: SetNull)
+
+  dimension String
+  scoreSet  String @map("score_set")
+
+  /// Jenis pilihan yang menghasilkan kontribusi ini: "MOST" | "LEAST" | "ANSWER".
+  selectionType String @map("selection_type")
+
+  /// Nilai kontribusi ke dimensi tersebut (DISC: +1 untuk Most, -1 untuk Least).
+  value Float
+
+  /// Snapshot teks statement saat dihitung, supaya breakdown lama tetap terbaca
+  /// walau bank soal diedit.
+  statementSnapshot String? @map("statement_snapshot")
+
+  @@index([testResultId, scoreSet, dimension])
+  @@index([testResultId, itemNumber])
+  @@map("result_score_contributions")
+}
+
+// ============================================================
+// NORMA (data, bukan hardcode)
+// ============================================================
+
+/// Tabel norma per test. Berversi supaya hasil lama tetap bisa diaudit
+/// walau norma diperbarui.
+model NormTable {
+  id String @id @default(cuid())
+
+  testDefinitionId String         @map("test_definition_id")
+  testDefinition   TestDefinition @relation(fields: [testDefinitionId], references: [id], onDelete: Cascade)
+
+  code    String
+  name    String
+  version Int    @default(1)
+
+  /// Asal norma: "Psikolog internal", "Manual vendor X", "Standar sementara".
+  source        String?
+  populationDesc String? @map("population_desc")
+
+  /// Hanya satu norma aktif per test yang dipakai untuk perhitungan baru.
+  isActive      Boolean   @default(false) @map("is_active")
+  effectiveFrom DateTime? @map("effective_from")
+
+  bands   NormBand[]
+  results TestResult[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([testDefinitionId, code, version])
+  @@map("norm_tables")
+}
+
+/// Satu baris rentang norma: skor mentah X..Y pada dimensi/scoreSet tertentu
+/// masuk kategori tertentu. Inilah data yang akan Anda isi dari psikolog.
+model NormBand {
+  id String @id @default(cuid())
+
+  normTableId String    @map("norm_table_id")
+  normTable   NormTable @relation(fields: [normTableId], references: [id], onDelete: Cascade)
+
+  /// null = berlaku untuk semua dimensi (norma tunggal).
+  dimension String?
+  /// null = berlaku untuk semua scoreSet. DISC biasanya per graph.
+  scoreSet String? @map("score_set")
+
+  bandType NormBandType   @default(SCALE_CONVERSION) @map("band_type")
+  /// Nilai mana yang dicocokkan ke rentang di bawah. Baris konversi skala
+  /// mencocokkan tally (RAW); baris kategori umumnya mencocokkan skor
+  /// standar hasil konversi (NORMED).
+  basis    NormValueBasis @default(RAW)
+
+  /// Rentang inklusif. Pakai nilai ekstrem (mis. -99 / 99) untuk band terbuka.
+  /// Baris konversi satu-nilai memakai rawMin = rawMax.
+  rawMin Float @map("raw_min")
+  rawMax Float @map("raw_max")
+
+  /// Opsional: baris norma bisa hanya berisi konversi skala (tally -> skor
+  /// standar) tanpa menyatakan kategori. Batas kategori disimpan sebagai
+  /// baris norma tersendiri saat sudah tersedia.
+  category      ScoreCategory?
+  /// Label yang ditampilkan ke HRD, mis. "Tinggi". Kosong untuk baris konversi skala.
+  label String?
+  /// Interpretasi singkat untuk ditampilkan di halaman hasil.
+  description String?
+
+  /// Nilai skala hasil konversi (sten/segmen/percentile), opsional.
+  normedScore Float? @map("normed_score")
+  percentile  Float? @map("percentile")
+
+  sortOrder Int @default(0) @map("sort_order")
+
+  scores TestResultScore[]
+
+  @@index([normTableId, bandType, dimension, scoreSet])
+  @@map("norm_bands")
+}
+
+// ============================================================
+// PENENTUAN PROFIL (DISC: 40 kolom rumus -> No Profil)
+// ============================================================
+
+/// Satu baris rumus penentuan profil. Untuk DISC ada 40 baris, disalin dari
+/// lembar kerja HRD. Dievaluasi berurutan terhadap SKOR STANDAR satu line;
+/// nomor pertama yang bernilai benar menjadi No Profil line tersebut.
+///
+/// Rumus disimpan sebagai data terstruktur, bukan string yang dieksekusi —
+/// tidak ada evaluasi ekspresi dinamis di server.
+model ProfileRule {
+  id String @id @default(cuid())
+
+  testDefinitionId String         @map("test_definition_id")
+  testDefinition   TestDefinition @relation(fields: [testDefinitionId], references: [id], onDelete: Cascade)
+
+  /// Urutan evaluasi sekaligus nomor kolom pada lembar kerja HRD (1..40).
+  ruleNumber Int @map("rule_number")
+
+  /// { "signs": { "D": ">0", "I": "<=0", "S": "<=0", "C": ">0" },
+  ///   "order": [["C","D"]] }   // order = pasangan [kiri, kanan] untuk kiri >= kanan
+  expression Json @db.JsonB
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([testDefinitionId, ruleNumber])
+  @@map("profile_rules")
+}
+
+/// Isi rujukan tiap No Profil: kode DISC, nama personality, dan teksnya.
+model ProfileReference {
+  id String @id @default(cuid())
+
+  testDefinitionId String         @map("test_definition_id")
+  testDefinition   TestDefinition @relation(fields: [testDefinitionId], references: [id], onDelete: Cascade)
+
+  profileNumber Int    @map("profile_number")
+  discCode      String @map("disc_code")
+  personality   String
+
+  details     String[]
+  professions String?
+  description String?
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([testDefinitionId, profileNumber])
+  @@map("profile_references")
+}
+
+// ============================================================
+// HRD & REVIEW
+// ============================================================
+
+model HrdUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String   @map("password_hash")
+  role         UserRole @default(HRD)
+  isActive     Boolean  @default(true) @map("is_active")
+  lastLoginAt  DateTime? @map("last_login_at")
+
+  createdSessions TestSession[]
+  reviewLogs      ReviewLog[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("hrd_users")
+}
+
+/// Jejak siapa mengonfirmasi / menandai hasil kandidat, kapan.
+/// Append-only: tidak pernah di-update atau dihapus.
+model ReviewLog {
+  id String @id @default(cuid())
+
+  testResultId String?     @map("test_result_id")
+  testResult   TestResult? @relation(fields: [testResultId], references: [id], onDelete: Cascade)
+
+  /// Diisi untuk aksi tingkat sesi (mis. membatalkan sesi).
+  testSessionId String?      @map("test_session_id")
+  testSession   TestSession? @relation(fields: [testSessionId], references: [id], onDelete: Cascade)
+
+  reviewerId String  @map("reviewer_id")
+  reviewer   HrdUser @relation(fields: [reviewerId], references: [id])
+
+  action ReviewAction
+  note   String?
+
+  /// Status sebelum & sesudah aksi, untuk rekonstruksi riwayat.
+  previousStatus ResultStatus? @map("previous_status")
+  newStatus      ResultStatus? @map("new_status")
+
+  /// Snapshot ringkasan hasil saat aksi dilakukan (mis. sebelum recalculate).
+  snapshot Json? @db.JsonB
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([testResultId])
+  @@index([reviewerId])
+  @@map("review_logs")
+}

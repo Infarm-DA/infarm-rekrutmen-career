@@ -1,0 +1,97 @@
+block,option_key,statement,dimensi_p,dimensi_k
+1,A,"Gampangan, Mudah setuju",S,S
+1,B,"Percaya, Mudah percaya pada orang",I,I
+1,C,"Petualang, Mengambil resiko",*,D
+1,D,"Toleran, Menghormati",C,C
+2,A,"Lembut suara, Pendiam",C,*
+2,B,"Optimistis, Visioner",D,D
+2,C,"Pusat Perhatian, Suka gaul",*,I
+2,D,"Pendamai, Membawa Harmoni",S,S
+3,A,"Menyemangati orang",I,I
+3,B,"Berusaha sempurna",*,C
+3,C,"Bagian dari kelompok",*,S
+3,D,"Ingin membuat tujuan",D,*
+4,A,"Menjadi frustrasi",C,C
+4,B,"Menyimpan perasaan saya",S,S
+4,C,"Menceritakan isi saya",*,I
+4,D,"Siap beroposisi",D,D
+5,A,"Hidup, Suka bicara",I,*
+5,B,"Gerak cepat, Tekun",D,D
+5,C,"Usaha menjaga keseimbangan",S,S
+5,D,"Usaha mengikuti aturan",*,C
+6,A,"Kelola waktu secara efisien",C,*
+6,B,"Sering terburu-buru, Merasa tertekan",D,D
+6,C,"Masalah sosial itu penting",I,I
+6,D,"Suka selesaikan apa yang saya mulai",S,S
+7,A,"Tolak perubahan mendadak",S,*
+7,B,"Cenderung janji berlebihan",I,I
+7,C,"Tarik diri di tengah tekanan",*,C
+7,D,"Tidak takut bertempur",*,D
+8,A,"Penyenang yang baik",I,I
+8,B,"Pendengar yang baik",S,S
+8,C,"Penganalisa yang baik",C,C
+8,D,"Delegator yang baik",D,D
+9,A,"Hasil adalah penting",D,D
+9,B,"Lakukan dengan benar, Akurasi penting",C,C
+9,C,"Dibuat menyenangkan",*,I
+9,D,"Mari kerjakan bersama",*,S
+10,A,"Akan berjalan terus tanpa kontrol diri",*,C
+10,B,"Akan membeli sesuai dorongan hati",D,D
+10,C,"Akan menunggu, Tanpa tekanan",S,S
+10,D,"Akan mengusahakan yang kuinginkan",I,*
+11,A,"Ramah, Mudah bergabung",S,*
+11,B,"Unik, Bosan rutinitas",*,I
+11,C,"Aktif mengubah sesuatu",D,D
+11,D,"Ingin hal-hal yang pasti",C,C
+12,A,"Non konfrontasi, Menyerah",*,S
+12,B,"Dipenuhi hal detail",C,*
+12,C,"Perubahan pada menit terakhir",I,I
+12,D,"Menuntut, Kasar",D,D
+13,A,"Ingin kemajuan",D,D
+13,B,"Puas dengan segalanya",S,*
+13,C,"Terbuka memperlihatkan perasaan",I,*
+13,D,"Rendah hati, Sederhana",*,C
+14,A,"Tenang, Pendiam",C,C
+14,B,"Bahagia, Tanpa beban",I,I
+14,C,"Menyenangkan, Baik hati",S,*
+14,D,"Tak gentar, Berani",D,D
+15,A,"Menggunakan waktu berkualitas dengan teman",S,S
+15,B,"Rencanakan masa depan, Bersiap",C,*
+15,C,"Bepergian demi petualangan baru",I,I
+15,D,"Menerima ganjaran atas tujuan yang dicapai",D,D
+16,A,"Aturan perlu dipertanyakan",*,D
+16,B,"Aturan membuat adil",C,*
+16,C,"Aturan membuat bosan",I,I
+16,D,"Aturan membuat aman",S,S
+17,A,"Pendidikan, Kebudayaan",*,C
+17,B,"Prestasi, Ganjaran",D,D
+17,C,"Keselamatan, Keamanan",S,S
+17,D,"Sosial, Perkumpulan kelompok",I,*
+18,A,"Memimpin, Pendekatan langsung",D,D
+18,B,"Suka bergaul, Antusias",*,I
+18,C,"Dapat diterima, Konsisten",*,S
+18,D,"Waspada, Hati-hati",C,*
+19,A,"Tidak mudah dikalahkan",D,D
+19,B,"Kerjakan sesuai perintah, Ikut pimpinan",S,*
+19,C,"Mudah terangsang, Riang",I,I
+19,D,"Ingin segalanya teratur, Rapi",*,C
+20,A,"Saya akan pimpin mereka",D,*
+20,B,"Saya akan melaksanakan",S,S
+20,C,"Saya akan meyakinkan mereka",I,I
+20,D,"Saya dapatkan fakta",C,*
+21,A,"Memikirkan orang dahulu",S,S
+21,B,"Kompetitif, Suka tantangan",D,D
+21,C,"Optimis, Positif",I,I
+21,D,"Pemikir logis, Sistematik",*,C
+22,A,"Menyenangkan orang, Mudah setuju",S,S
+22,B,"Tertawa lepas, Hidup",*,I
+22,C,"Berani, Tak gentar",D,D
+22,D,"Tenang, Pendiam",C,C
+23,A,"Ingin otoritas lebih",*,D
+23,B,"Ingin kesempatan baru",I,*
+23,C,"Menghindari konflik",S,S
+23,D,"Ingin petunjuk yang jelas",*,C
+24,A,"Dapat diandalkan, Dapat dipercaya",*,S
+24,B,"Kreatif, Unik",I,I
+24,C,"Garis dasar, Orientasi hasil",D,*
+24,D,"Jalankan standar yang tinggi, Akurat",C,*

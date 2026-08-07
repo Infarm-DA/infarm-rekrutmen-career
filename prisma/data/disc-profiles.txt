@@ -1,0 +1,968 @@
+RUJUKAN PROFIL DISC
+Sumber: dokumen alur perhitungan DISC dari HRD Infarm.
+Diimport dengan: npm run import:disc-profiles
+
+==================================================
+NO PROFIL : 1
+KODE DISC : C
+PERSONALITY : LOGICAL THINKER
+==================================================
+
+DETAILS:
+- Pendiam
+- Anti Kritik
+- Perfeksionis
+- Cenderung Santai
+- Detail
+- Empati
+- Rapi
+- Organized
+- Kaku pada Metode & Prosedur
+
+PROFESI YANG SESUAI:
+Planner (any function), Engineer (Installation, Technical), Technical/Research (Chemist Technician), Academic, Statistician, Government Worker, IT Management, Prison Officer, Quality Controller.
+
+DESKRIPSI KEPRIBADIAN:
+Seorang yang praktis, cakap dan unik. Ia orang yang mampu menilai diri sendiri dan kritis terhadap dirinya dan orang lain. Ia menyukai hal yang detil dan logis; secara alamiah ia sangat analitis. Karena menyimpan informasi, ia meneliti isu berulang-ulang kali. Ia cenderung malu dan tertutup; ia hati-hati dalam membuat keputusan yang berdasarkan pada logika, bukan emosi, selalu menggunakan pertanyaan "bagaimana dan mengapa". Ia mengerjakan sesuatu dengan sistematis dan akurat. Ia rapi dan terorganisir sebab ia merasa bahwa keadaan berantakan sama dengan mutu yang rendah; demikian juga, rapi dan teratur merupakan mutu yang tinggi.
+
+==================================================
+NO PROFIL : 2
+KODE DISC : D
+PERSONALITY : ESTABLISHER
+==================================================
+
+DETAILS:
+- Individualis
+- Ego Tinggi, Kurang Sensitif
+- Kurang Pertimbangan
+- Efektif
+- High Motivation
+- Bersemangat Tinggi
+- Percaya Diri, Cenderung Nekat
+- Kreatif
+- Terlalu Dominan
+- Agresif
+- Terlalu Dinamis
+- Penuh Ambisi
+
+PROFESI YANG SESUAI:
+Attorney, Researcher, Sales Representative, Planning Consultant, Transport Personnel, Production (Director, Manager, Supervisor), Technologist, Strategic Planning, Trouble Shooting, Marketing Services, Consultant, Engineering (Director, Manager, Supervisor) and Self-Employment.
+
+DESKRIPSI KEPRIBADIAN:
+Memiliki rasa ego yang tinggi dan cenderung individualis dengan standard yang sangat tinggi. Ia lebih suka menganalisa masalah sendirian daripada bersama orang lain. Rasa egoisnya yang kuat membuatnya tidak nyaman di bawah kendali orang lain; ia lebih suka menjadi "boss" dan menetapkan standard tinggi baik untuk dirinya maupun orang lain. Ia menghindari sesuatu yang biasa-biasa dan cenderung mencari tantangan yang baru. Ia menyukai petualangan dan mampu memimpin situasi serta orang lain dalam rangka mencapai sasarannya.
+
+==================================================
+NO PROFIL : 3
+KODE DISC : D / C-D
+PERSONALITY : DESIGNER
+==================================================
+
+DETAILS:
+- Sensitif
+- Kurang Cepat
+- Anti Tekanan
+- Terlalu Mandiri
+- Kurang Percaya Orang Lain
+- Anti Kritik
+- Dingin
+- Kreatif
+- Result Oriented
+- Suka Tantangan
+
+PROFESI YANG SESUAI:
+Engineering (Management, Research, Design), Research (R&D), Planning, Chemist, Accountancy, Specialist, Finance, Technician, Quality Control, Production Planning/Management, Design Engineer, Bookkeeper, Chemist Technician, Safety Officer, Librarian.
+
+DESKRIPSI KEPRIBADIAN:
+Seorang yang sangat berorientasi pada tugas dan sensitif pada permasalahan. Ia lebih mempedulikan tugas yang ada dibanding orang-orang di sekitarnya, termasuk perasaan mereka. Sangat kukuh/keras dan mempunyai pendekatan yang efektif dalam pemecahan masalah. Oleh karena sifat alamiah dan keinginannya akan hasil yang terukur, ia akan tampak dingin, tidak berperasaan dan menjaga jarak. Ia membuat keputusan berdasarkan pada fakta, bukan emosi. Cenderung pendiam dan tidak mudah percaya.
+
+==================================================
+NO PROFIL : 4
+KODE DISC : D / I-D
+PERSONALITY : NEGOTIATOR
+==================================================
+
+DETAILS:
+- Suka Bergaul
+- Anti Rutin
+- Aktif
+- Terlalu Percaya Diri
+- Agresif
+- Optimis
+- Kurang Detail
+- Result Oriented
+
+PROFESI YANG SESUAI:
+Sales and Marketing (Directing, Manager, Person), Public Relations, Recruitment Consultant, Politician, Director, Self-Employed, Hotelier, Travel Agent, Trainer, Hospitality, Lawyer, Solicitor, Motivators, Team Leader, Lecturer, General Management and Leading People, Attorney.
+
+DESKRIPSI KEPRIBADIAN:
+Merupakan seorang pemimpin integratif yang bekerja dengan dan melalui orang lain. Ia ramah, memiliki perhatian yang tinggi terhadap orang dan mempunyai kemampuan untuk memperoleh hormat dan penghargaan dari berbagai tipe orang. Melakukan pekerjaannya dengan cara yang bersahabat, baik dalam mencapai sasaran maupun meyakinkan pandangannya kepada orang lain. Ia tidak begitu memperhatikan hal-hal kecil. Kadang bertindak sesuai kata hati/impulsif, terlalu antusias dan sangat banyak bicara. Ia mencari kebebasan dari rutinitas, menginginkan otoritas, wewenang dan prestise.
+
+==================================================
+NO PROFIL : 5
+KODE DISC : D / I-D-C
+PERSONALITY : CONFIDENT & DETERMINED
+==================================================
+
+DETAILS:
+- Pandai Memilih Orang
+- Leader
+- Good Interpersonal Skill
+- Dominan
+- Agresif
+- Perfeksionis
+- Good Communication Skill
+- Aktif
+- Need Recognition n Reward
+- Kurang Peduli pada Aturan
+- Terburu-buru
+
+PROFESI YANG SESUAI:
+Specialist/Technical Selling (Computer, Finance, Engineer and others), Chef, Technical/Capital Equipment Selling, Financial Manager/Specialist, Computer Hardware Sales, Engineering Manager, Designer, Buyer, Draughtsman, Project Engineer, Sales Engineer, Consultant, Trainer, Lecturer, Hotelier, Insurance, Mortgage and Finance Sales, Teacher, Travel Agent, Personnel and Marketing Services.
+
+DESKRIPSI KEPRIBADIAN:
+Sangat berorientasi terhadap tugas dan juga menyukai orang. Ia sangat baik dalam menarik orang atau melakukan recruitment. Ia seorang yang bersahabat, tetapi menyukai keadaan di mana tugas-tugas harus dilakukan dengan benar. Ia kadang-kadang tampak dingin dan mendominasi. Ia dapat sangat fokus pada tugas dan melupakan orang-orang di sekitarnya. Ia sangat mengharapkan orang-orang terlibat dalam proyeknya, tetapi perlu belajar mendengar dan memahami keinginan orang lain. Ia membutuhkan persetujuan sosial dan sangat mempercayai orang lain, namun kadang dapat berlebihan dalam menilai orang dan kemampuannya.
+
+==================================================
+NO PROFIL : 6
+KODE DISC : D / I-D-S
+PERSONALITY : REFORMER
+==================================================
+
+DETAILS:
+- Mudah Bergaul
+- Leader
+- Sadar Diri
+- Butuh Pujian & Penghargaan
+- Cepat Percaya Orang
+- Mudah Simpati & Empati
+- Motivator
+- Optimis & Positif
+- Anti Aturan
+- Kurang Detail
+- Terlalu Selektif
+
+PROFESI YANG SESUAI:
+Hotelier, Customer Service, Complaints Manager, Recruiting Agent, Sales (Manager/Person), Marketing Services, Public Relations, Politician, Computer Software Sales, Lecturer, Engineering and Production (Manager/Supervisor).
+
+DESKRIPSI KEPRIBADIAN:
+Seorang yang bersahabat dan sosial; ia juga suka mengendalikan situasi dan menjadi pemimpin. Ia menyelesaikan tugasnya melalui keterampilan sosialnya; ia peduli dan menerima orang lain. Ia berkonsentrasi pada tugas yang ada di tangannya sampai selesai dan akan meminta bantuan orang lain jika diperlukan. Ia menyadari keterbatasannya dan meminta bantuan ketika membutuhkan. Ia disukai dan orang lain ingin menolongnya. Senang membagi kebanggaannya dengan kelompok; ia seorang team player tetapi juga team leader. Menginginkan popularitas dan pengakuan.
+
+==================================================
+NO PROFIL : 7
+KODE DISC : D / I-S-D
+PERSONALITY : MOTIVATOR
+==================================================
+
+DETAILS:
+- Leader (Kelompok Kecil)
+- Supporter
+- Sosialisasi Baik
+- Butuh Ketegasan
+- Butuh Pujian & Penghargaan
+- Kurang Detail
+- Agak Kaku
+
+PROFESI YANG SESUAI:
+Hotelier, Community Counseling, Customer Service, Complaints Manager, Community Work, Recruitment Consultant, Hospitality, Teacher, Telemarketing, Production Manager, Recruiting Agent, Sales (Manager/Person), Marketing Services, Public Relations, Politician, Call Centre Manager, Lecturer, Engineering and Production (Manager/Supervisor).
+
+DESKRIPSI KEPRIBADIAN:
+Seorang yang menampilkan gaya bersemangat ketika termotivasi pada sasaran. Ia lebih suka memimpin atau melibatkan diri, walaupun ia juga mau melayani sebagai pembantu. Ia membutuhkan pengakuan dan penghargaan serta senang pada peran pendukung. Ia peduli kepada orang-orang di sekitarnya dan mempertimbangkan perasaan orang lain dalam proses pengambilan keputusan. Menampilkan keterampilan hubungan dan komunikasi yang sangat baik. Ia akan berusaha keras menyelesaikan tugas dengan cepat dan efisien.
+
+==================================================
+NO PROFIL : 8
+KODE DISC : D / S-D-C / S-C-D
+PERSONALITY : INQUIRER
+==================================================
+
+DETAILS:
+- Full Self Control
+- Sabar
+- Penuh Pertimbangan
+- Good Interpersonal
+- Selektif
+- Lambat Adaptasi
+- Inisiatif Kurang
+- Result Oriented
+- Kaku dan Keras Kepala
+- Good Service
+- Kurang dalam Hal Managerial
+- Argumentatif
+
+PROFESI YANG SESUAI:
+Directing, Managing or Supervising (Engineering, Accountancy, Research and Development and Computing disciplines), Research Manager, Scientific Work, Accountant, Administration, Project Engineer, Draughtsman, Designer, Analyst, Finance, Chemist, Technical Service Support, Flight Attendant, Technician, Service Engineer, Service Manager, Security Specialist.
+
+DESKRIPSI KEPRIBADIAN:
+Seorang yang sabar, terkontrol dan suka menggali fakta serta mencari jalan keluar. Ia tenang dan ramah. Ia merencanakan pekerjaan dengan hati-hati, tetapi agresif dalam bertanya serta mengumpulkan data pendukung. Kemudian ia bekerja secara konsisten dengan arahan yang benar. Ia menjadi individu yang penuh perhatian, rendah hati dan mampu berhubungan baik dengan hampir semua orang. Seorang yang konsisten dan suka menolong. People skill darinya melebihi orientasi tugasnya.
+
+==================================================
+NO PROFIL : 9
+KODE DISC : D-I
+PERSONALITY : PENGAMBIL KEPUTUSAN
+==================================================
+
+DETAILS:
+- Pekerja Keras
+- Leader
+- Banyak Minat
+- Dingin / Task Oriented
+- Kurang Pergaulan
+- Kontrol Emosi Kurang
+- Suka Tantangan
+- Cepat Bosan
+- Anti Aturan
+- Kurang Detail
+- Kurang Peduli Wewenang
+
+PROFESI YANG SESUAI:
+General Management (Directing/Managing/Supervising, Public Relations, Business Management, Conflict Resolution, Industrial Relations, Business Consultant, Trouble Shooting, Sales and Sales Management, Marketing, Promoting, Production Director/Manager/Supervisor, Consultancy, Publishing, Sales Executive, Promotional Work, Brokers, Self-Employment, Advertising, Lecturing, Dealing/Broking).
+
+DESKRIPSI KEPRIBADIAN:
+Tidak basa-basi dan tegas, ia cenderung merupakan seorang individualis yang kuat. Ia berpandangan jauh ke depan, progresif dan mau berkompetisi untuk mencapai sasaran. Ia seorang yang selalu ingin tahu dan mempunyai minat dengan cakupan yang luas. Ia logis, kritis dan tajam dalam memecahkan masalah. Sering kali ia tampak imajinatif. Ia mempunyai kemampuan kepemimpinan yang baik. Namun kadang tampak keras kepala atau dingin karena orientasi tugasnya lebih besar daripada orientasi terhadap orang lain.
+
+==================================================
+NO PROFIL : 10
+KODE DISC : D-I-S
+PERSONALITY : DIRECTOR
+==================================================
+
+DETAILS:
+- Pengelola
+- Enerjik
+- Kurang Detail
+- Mudah Bosan
+- Agresif
+- Arogan
+- Kurang Fokus
+
+PROFESI YANG SESUAI:
+Engineering and Production (Directing, Managing, Supervising), Sales, Sales Management, Service Manager, Distribution, Public Relations, Office Management, Account Manager, Customer Service, Retail Manager, IT, Lecturer, Logistics, Manager-General, National Accounts Manager, Teacher, Projects Manager.
+
+DESKRIPSI KEPRIBADIAN:
+Fokus pada penyelesaian pekerjaan dan menunjukkan penghargaan yang tinggi kepada orang lain. Ia memiliki kemampuan untuk menggerakkan orang dan pekerjaan dikarenakan keterampilannya berpikir ke depan serta hubungan antar manusia. Tidak berorientasi pada detail, ia fokus pada target secara keseluruhan dengan menyerahkan hal-hal kecil kepada orang lain. Enerjik dan sosial, ia mampu memotivasi orang lain sambil menyelesaikan pekerjaannya. Ia menampilkan rasa percaya diri dan mampu meyakinkan orang lain. Sekali memutuskan sesuatu, ia akan terus mengerjakannya dan bertahan sampai selesai.
+
+==================================================
+NO PROFIL : 11
+KODE DISC : D-S
+PERSONALITY : SELF-MOTIVATED
+==================================================
+
+DETAILS:
+- Objektif & Analitis
+- Mandiri
+- Good Planner
+- Komitmen terhadap Target
+- Menghindari Konflik
+- Tidak Basa-basi
+- Terukur dalam bekerja
+
+PROFESI YANG SESUAI:
+Engineering and Production (Directing, Managing, Supervising), Project Management, Researcher, Chemist (R&D), Planner, Engineering (R&D), Systems Analyst, Commercial Planner, Computer Engineer, Programmer, IT, Technical Trouble Shooting and Directing, Lawyer, Solicitor, Development Engineer, Work Study, Barrister, Attorney.
+
+DESKRIPSI KEPRIBADIAN:
+Seorang yang obyektif dan analitis. Ia ingin terlibat dalam situasi, dan ia juga ingin memberikan bantuan dan dukungan kepada orang yang ia hormati. Secara internal termotivasi oleh target pribadi, ia berorientasi terhadap pekerjaannya tetapi juga menyukai hubungan dengan sesama. Karena determinasinya yang kuat, ia sering berhasil dalam berbagai hal. Karakternya yang tenang, stabil dan daya tahannya yang tinggi memiliki kontribusi dalam keberhasilannya. Ulet dalam memulai pekerjaan. Ia akan berusaha keras untuk mencapai sasarannya. Seorang yang mandiri dan cermat serta memiliki tindak lanjut yang baik.
+
+==================================================
+NO PROFIL : 12
+KODE DISC : I / C-I-S
+PERSONALITY : MEDIATOR
+==================================================
+
+DETAILS:
+- Loyal
+- Tight Scheduled
+- Curious
+- Sensitif
+- Good Communication Skill
+- Good Analytical Think
+- Good Interpersonal Skill
+- Cepat Beradaptasi
+- Anti Kritik
+- Not Leader
+- Work/Play Conflict
+
+PROFESI YANG SESUAI:
+Engineering and Production (Supervisor, Installer, Technician, Service and Design), Research (Supervisor, Chemist, Lab Technician), Trainer, Finance (Supervisor, Accountant, Advisor), Public Relations, Administration, Office Administrator, Market Analyst, System Analyst, Programmer, Selling (Technical/Service).
+
+DESKRIPSI KEPRIBADIAN:
+Merupakan individu yang berorientasi pada orang, ia mampu menggabungkan ketepatan dan loyalitas. Ia cenderung peka dan mempunyai standard yang tinggi. Ia menginginkan stabilitas dan berorientasi terhadap sasaran. Ia menginginkan pengakuan sosial dan perhatian pribadi. Ia bersahabat, antusias, informal, banyak bicara, dan mungkin sangat mencemaskan apa yang dipikirkan oleh orang lain. Ia menolak agresi dan mengharapkan suasana harmonis. Ia merupakan pencari fakta yang sangat baik dan akan membuat keputusan yang baik setelah mengumpulkan fakta dan data pendukung.
+
+==================================================
+NO PROFIL : 13
+KODE DISC : I / C-S-I
+PERSONALITY : PRACTITIONER
+==================================================
+
+DETAILS:
+- Perfeksionis
+- Quality Oriented
+- Scheduled
+- Anti Kejutan
+- Good Interpersonal Skill
+- Terlalu Detail
+- Sistematis
+- Kaku / Tidak Fleksibel
+- Monoton
+- Leadership Kurang
+- Kurang Fokus
+- Anti Deadline
+
+PROFESI YANG SESUAI:
+Engineering and Production (Supervisor, Installer, Technician, Service and Design), Research (Supervisor, Chemist), Trainer, Finance (Manager, Supervisor, Accountant, Advisor), Public Relations-Administration, Purchasing, Chemist Research, Office Administrator, Computer Programmer, Market Analyst, System Analyst, Research and Development Supervisor, Laboratory Technician, Legal, Selling (Technical/Service).
+
+DESKRIPSI KEPRIBADIAN:
+Merupakan individu yang berorientasi pada orang, mampu menggabungkan ketepatan dan loyalitas. Ia sensitif dan mempunyai standard tinggi. Ia menginginkan stabilitas serta berorientasi terhadap sasaran. Ia bersahabat, antusias, informal dan banyak bicara. Ia sangat memperhatikan pendapat orang lain. Ia merupakan pencari fakta yang baik dan akan membuat keputusan setelah mengumpulkan data pendukung.
+
+==================================================
+NO PROFIL : 14
+KODE DISC : I-S-C / I-C-S
+PERSONALITY : RESPONSIVE & THOUGHTFUL
+==================================================
+
+DETAILS:
+- High Energy
+- Good Communication Skill
+- To The Point
+- Sensitif
+- Banyak Bicara
+- Need Recognition
+- Need Socialism
+- Process Oriented
+- Anti terhadap Kritik
+- Terlalu Banyak Bersosialisasi
+- Sulit Menentukan Prioritas
+
+PROFESI YANG SESUAI:
+Actors, Chef, Personnel, Welfare, Broadcasting, Training, Attorney, Teaching, Accounting, Technical Instructor, Customer Services, Public Relations, Artist, Hotelier, Demonstrator, Florist/Floral Designer, Engineering (Sales, Service, Project, Draughtsman, Designer), Graphic Designer, Specialist (Soft/Services), Selling, Purchasing, Singers, Personnel Management, Politician, Administration Work, Sales Engineer, Secretarial, Industrial Relations Specialist.
+
+DESKRIPSI KEPRIBADIAN:
+Merupakan individu yang berorientasi pada orang dan lancar berkomunikasi serta loyal. Ia cenderung sensitif dan mempunyai standard yang tinggi. Keputusannya dibuat berdasarkan fakta dan data pendukung. Ia mudah akrab dengan orang lain, bersahabat, antusias, informal dan banyak bicara. Ia membutuhkan pengakuan sosial dan perhatian pribadi serta ingin diterima sebagai anggota kelompok.
+
+==================================================
+NO PROFIL : 15
+KODE DISC : S
+PERSONALITY : SPECIALIST
+==================================================
+
+DETAILS:
+- Stabil & Konsisten
+- Terkendali
+- Nyaman di Belakang Layar
+- Sabar
+- Loyal
+- Sulit Adaptasi
+- Menghindari Konflik
+- Anti Kritik
+- Sulit Memutuskan
+- Introvert
+
+PROFESI YANG SESUAI:
+Administrative Work, Engineering and Production areas (Sales, Services, Project, Painter, Plumber, Draughtsman, Designer, Operative), Chef, Accounting, Telemarketing/Tele-Sales, Research and Development, Administrator, Florist/Floral Designer, Retail-General, Sales-General, Accounting-General, Service-General, Landscape Gardener.
+
+DESKRIPSI KEPRIBADIAN:
+Merupakan individu konsisten yang berusaha menjaga lingkungan atau suasana yang tidak berubah. Ia bekerja dengan baik bersama berbagai kepribadian karena perilakunya yang terkendali dan rendah hati. Sabar, loyal dan suka menolong. Ia tidak bosan dengan rutinitas dan sangat baik bekerja dengan petunjuk serta peraturan yang jelas. Ia membutuhkan waktu untuk menyesuaikan diri dengan perubahan dan cenderung menghindari konflik.
+
+==================================================
+NO PROFIL : 16
+KODE DISC : S / C-S
+PERSONALITY : PERFECTIONIST
+==================================================
+
+DETAILS:
+- Detail & Teliti
+- Butuh Situasi Stabil
+- Sistematik & Prosedural
+- Anti Kritik
+- Pendendam
+- Sulit Adaptasi
+- Menghindari Konflik
+- Lambat Memutuskan
+- Loyal
+- Concern terhadap Data & Fakta
+
+PROFESI YANG SESUAI:
+Researcher (Technician, Chemist, Quality Control), Engineer (Project, Draughtsman, Armed Forces, Designer), Statistician, Surveyor, Optician, Medical Specialist, Health Care, IT Management, Planner, Technical Writing, Production, Dentist, Quality Control, Planning, Dental Technician, Accounting, Computer Programmer, Psychologist, Surgeon, Architect, Medical Specialist.
+
+DESKRIPSI KEPRIBADIAN:
+Berpikir sistematis dan cenderung mengikuti prosedur dalam kehidupan pribadi maupun pekerjaannya. Teratur dan memiliki perencanaan yang baik. Ia teliti dan fokus pada detail. Ia bertindak dengan penuh kebijaksanaan, diplomatis dan jarang menentang rekan kerja secara sengaja. Ia sangat berhati-hati dan mengharapkan akurasi serta standar tinggi dalam pekerjaannya.
+
+==================================================
+NO PROFIL : 17
+KODE DISC : S-C
+PERSONALITY : PEACEMAKER, RESPECTFULL & ACCURATE
+==================================================
+
+DETAILS:
+- Sulit Beradaptasi
+- Anti Kritik
+- Pendendam
+- Sukar Berubah
+- Detail
+- Empati
+- Memikirkan Dampak ke Orang Lain
+- Terlalu Mendalam dalam Berpikir
+- Cenderung Perfeksionis
+- Usaha yang Keras pada Ketepatan
+
+PROFESI YANG SESUAI:
+Office (Manager, Supervisor, Person), Chief Clerk, General Administrator, Production Supervisor, Planner, Accountant, Research and Development, Flight Attendant, Engineering (Project Manager, Supervisor, Technician), Computer Programmer, Draughtsman, Soft/Service Selling, Doctor, Cashier, Receptionist, Data Entry, Planner, Word Processing, Property Manager, Database Administrator, Health Care, Statistician, Nursing-Administration, Company Secretary, System Analyst, Programmer, Accounting-General, Security Specialist.
+
+DESKRIPSI KEPRIBADIAN:
+Ia adalah orang yang baik secara alamiah dan sangat berorientasi detail. Ia peduli dengan orang-orang di sekitarnya dan mempunyai kualitas yang membuatnya sangat teliti dalam penyelesaian tugas. Ia mempertimbangkan lingkungan sekitarnya dengan hati-hati sebelum membuat keputusan untuk melihat pengaruhnya terhadap orang lain. Jika merasa seseorang memanfaatkan situasi, ia akan memperlambat pekerjaannya sehingga dapat mengamati apa yang sedang berlangsung. Ia cenderung hati-hati dan membutuhkan waktu untuk memastikan keputusan yang tepat.
+
+==================================================
+NO PROFIL : 18
+KODE DISC : D-C
+PERSONALITY : CHALLENGER
+==================================================
+
+DETAILS:
+- Seorang yang Tekun
+- Sensitif terhadap Permasalahan
+- Mempunyai Keputusan yang Kuat
+- Kreatif dalam Memecahkan Masalah
+- Memiliki Reaksi yang Cepat
+- Mampu Mencari Solusi Permasalahan
+- Banyak Memberikan Ide
+- Usaha Keras pada Ketepatan
+- Cenderung Perfeksionis
+- Memperlambat Keputusan karena Mencari Pilihan Terbaik
+
+PROFESI YANG SESUAI:
+Engineering (Management, Research, Design), Actuaries, Research (R&D), Planning, Chemist, Hospital Supervisor, Industrial Marketing, Investment Banking, Medical Administrator, Mortgage Brokers, Accountancy, Fund Management, Specialist Finance, Quality Control and Specialist work in any area where knowledge and experience is available, Production, Financial Services, Technical Management, Project Leader, Matron, Strategic Planning, Industrial Marketing.
+
+DESKRIPSI KEPRIBADIAN:
+Seorang yang sensitif terhadap permasalahan dan memiliki kreativitas yang baik dalam memecahkan masalah. Ia dapat menyelesaikan tugas-tugas penting dalam waktu singkat karena mempunyai keputusan yang kuat. Seorang yang tekun dan memiliki reaksi yang cepat. Ia akan meneliti dan mengejar semua kemungkinan yang ada dalam mencari solusi permasalahan. Ia banyak memberikan ide dengan fokus pada pekerjaan. Usaha keras pada ketepatan akan mengimbangi keinginannya pada hasil yang terukur.
+
+==================================================
+NO PROFIL : 19
+KODE DISC : D-I-C
+PERSONALITY : CHANCELLOR
+==================================================
+
+DETAILS:
+- Seorang yang Ramah Secara Alami
+- Menggabungkan Kesenangan dengan Pekerjaan
+- Menyukai Hubungan dengan Sesama
+- Menikmati Interaksi dengan Sesama
+- Dapat Mengerjakan Hal-hal Detail
+- Ingin Melakukan Segala Sesuatu dengan Tepat
+- Menilai Orang dan Tugas Secara Hati-hati
+- Sering Melalaikan Perencanaan Seksama
+- Mudah Beralih ke Proyek Baru
+
+PROFESI YANG SESUAI:
+Technical/Scientific (Directing, Management, Supervision), Engineering, Finance, Production Planning, Personnel Disciplines, Self-Employment, Credit Manager, Planner, Fund Management, Computer Hardware/Software Sales, IT, Business Consultant, Banking, Logistics, Lecturing, Work Study, Film Director, Transport, Consultancy, Industrial Relations and Computers (Selling, Software, Systems Analyst) and General Manager.
+
+DESKRIPSI KEPRIBADIAN:
+Ia menggabungkan antara kesenangan dengan pekerjaan atau bisnis ketika melakukan sesuatu. Ia menyukai hubungan dengan sesama tetapi juga mampu mengerjakan pekerjaan yang membutuhkan detail. Ia ingin melakukan segala sesuatu dengan tepat dan akan menyelesaikan tugasnya untuk memastikan ketepatan dan kelengkapannya. Seorang yang ramah secara alami dan menikmati interaksi dengan orang lain. Namun ia juga akan menilai orang dan tugas secara hati-hati. Persahabatannya dapat berubah sesuai dengan dorongan hatinya terhadap orang-orang di sekitarnya. Ia sering melalaikan perencanaan yang seksama dan dapat berpindah ke proyek baru tanpa pertimbangan menyeluruh.
+
+==================================================
+NO PROFIL : 20
+KODE DISC : D-S-I
+PERSONALITY : DIRECTOR
+==================================================
+
+DETAILS:
+- Seorang yang Objektif dan Analitis
+- Ingin Terlibat dalam Situasi
+- Ingin Memberikan Bantuan dan Dukungan
+- Termotivasi oleh Target Pribadi
+- Berorientasi terhadap Pekerjaan
+- Menyukai Hubungan dengan Sesama
+- Memiliki Determinasi Kuat
+- Karakter Tenang
+- Stabil dan Daya Tahan Tinggi
+- Ulet dalam Memulai Pekerjaan
+- Berusaha Keras Mencapai Sasaran
+- Mandiri dan Cermat
+
+PROFESI YANG SESUAI:
+Engineering and Production (Directing, Managing, Supervising), Sales, Sales Management, Service Manager, Distribution, Public Relations, Creative Designer, Office Management, Chief Engineer, Business Consultant, Chief Financial Officer, Customer Service, National Accounts Manager, Chief Accountant, Lecturer, Projects Manager, Research Planning, Human Resources, Scientific Work, Security Specialist, Solicitor, Planner, Production Administrator.
+
+DESKRIPSI KEPRIBADIAN:
+Seorang yang obyektif dan analitis. Ia ingin terlibat dalam situasi dan memberikan bantuan serta dukungan kepada orang yang ia hormati. Secara internal termotivasi oleh target pribadi. Ia berorientasi terhadap pekerjaan tetapi juga menyukai hubungan dengan sesama. Karena determinasinya yang kuat, ia sering berhasil dalam berbagai hal. Karakter yang tenang, stabil dan daya tahannya yang tinggi memberikan kontribusi terhadap keberhasilannya. Ia ulet dalam memulai pekerjaan, berusaha keras mencapai sasaran, mandiri, cermat dan memiliki tindak lanjut yang baik.
+
+==================================================
+NO PROFIL : 21
+KODE DISC : D-S-C
+PERSONALITY : DIRECTOR
+==================================================
+
+DETAILS:
+- Seorang yang Objektif dan Analitis
+- Ingin Terlibat dalam Situasi
+- Ingin Memberikan Bantuan dan Dukungan
+- Termotivasi oleh Target Pribadi
+- Berorientasi terhadap Pekerjaan
+- Menyukai Hubungan dengan Sesama
+- Memiliki Determinasi Kuat
+- Karakter Tenang
+- Stabil dan Daya Tahan Tinggi
+- Ulet dalam Memulai Pekerjaan
+- Berusaha Keras Mencapai Sasaran
+- Mandiri dan Cermat
+
+PROFESI YANG SESUAI:
+Engineering and Production (Directing, Managing, Supervising), Sales, Sales Management, Service Manager, Distribution, Public Relations, Creative Designer, Office Management, Chief Engineer, Business Consultant, Chief Financial Officer, Customer Service, National Accounts Manager, Chief Accountant, Lecturer, Projects Manager, Research Planning, Human Resources, Scientific Work, Security Specialist, Solicitor, Planner, Production Administrator.
+
+DESKRIPSI KEPRIBADIAN:
+Seorang yang obyektif dan analitis. Ia ingin terlibat dalam situasi dan memberikan bantuan serta dukungan kepada orang yang ia hormati. Secara internal termotivasi oleh target pribadi. Ia berorientasi terhadap pekerjaan tetapi juga menyukai hubungan dengan sesama. Karena determinasinya yang kuat, ia sering berhasil dalam berbagai hal. Karakter yang tenang, stabil dan daya tahannya yang tinggi memberikan kontribusi terhadap keberhasilannya. Ia ulet dalam memulai pekerjaan, berusaha keras mencapai sasaran, mandiri, cermat dan memiliki tindak lanjut yang baik.
+
+==================================================
+NO PROFIL : 22
+KODE DISC : D-C-I
+PERSONALITY : CHALLENGER
+==================================================
+
+DETAILS:
+- Seorang yang Tekun
+- Sensitif terhadap Permasalahan
+- Mempunyai Keputusan yang Kuat
+- Kreatif dalam Memecahkan Masalah
+- Memiliki Reaksi yang Cepat
+- Mampu Mencari Solusi Permasalahan
+- Banyak Memberikan Ide-Ide
+- Usaha yang Keras pada Ketepatan
+- Cenderung Perfeksionis
+
+PROFESI YANG SESUAI:
+Technical/Scientific (Directing, Management, Supervision), Engineering, Finance, Production Planning, Personnel Disciplines, Self-Employment, Credit Manager, Planner, Lecturing, Work Study, Transport, Consultancy, Industrial Relations, Computers (Selling, Software, Systems Analyst), General Manager.
+
+DESKRIPSI KEPRIBADIAN:
+Seorang yang sensitif terhadap permasalahan dan memiliki kreativitas yang baik dalam memecahkan masalah. Ia dapat menyelesaikan tugas-tugas penting dalam waktu singkat karena mempunyai keputusan yang kuat. Seorang yang tekun dan memiliki reaksi yang cepat. Ia akan meneliti dan mengejar semua kemungkinan dalam mencari solusi permasalahan. Ia banyak memberikan ide dengan fokus pada pekerjaan. Usaha keras terhadap ketepatan akan mengimbangi keinginannya terhadap hasil yang terukur. Ia cenderung perfeksionis dan terkadang memperlambat pengambilan keputusan karena ingin mendapatkan pilihan terbaik.
+
+==================================================
+NO PROFIL : 23
+KODE DISC : D-C-S
+PERSONALITY : CHALLENGER
+==================================================
+
+DETAILS:
+- Seorang yang Tekun
+- Sensitif terhadap Permasalahan
+- Mempunyai Keputusan yang Kuat
+- Kreatif dalam Memecahkan Masalah
+- Memiliki Reaksi yang Cepat
+- Mampu Mencari Solusi Permasalahan
+- Banyak Memberikan Ide-Ide
+- Usaha yang Keras pada Ketepatan
+- Cenderung Perfeksionis
+
+PROFESI YANG SESUAI:
+Engineering, Production and Finance (Directing, Administrating, Managing and Managing Specialist Work), Scientific, Research Planning, Personnel, Trouble Shooting, Credit Control, Chief Accountant, Accountant, Chief Engineer, Work Study, Consultancy, Designer, Draughtsman, Project Work, Security Specialist, Doctor, Attorney.
+
+DESKRIPSI KEPRIBADIAN:
+Seorang yang sensitif terhadap permasalahan dan memiliki kemampuan kreatif dalam pemecahan masalah. Ia memiliki ketegasan dalam mengambil keputusan serta mampu bekerja dengan cepat untuk menyelesaikan pekerjaan penting. Ia berorientasi pada hasil, memiliki standar tinggi dan berusaha memastikan pekerjaan dilakukan dengan tepat. Cenderung perfeksionis dan kritis terhadap hasil pekerjaan, sehingga perlu menjaga keseimbangan antara ketelitian dan kecepatan.
+
+==================================================
+NO PROFIL : 24
+KODE DISC : I
+PERSONALITY : COMMUNICATOR
+==================================================
+
+DETAILS:
+- Antusias
+- Percaya Diri
+- Optimis
+- Persuasif
+- Bicara Aktif
+- Impulsif
+- Emosional
+- Ramah
+- Inspirasional
+
+PROFESI YANG SESUAI:
+Promoting, Demonstrating, Canvassing, Marketing Services, Public Relations, Lecturing, Advertising, Publishing, Hospitality, Retail-General, Human Resources, Journalist, Singers, Technical Writing, Tour Guide, Promotional Work, Hotelier, Dancers, Host, Actors, Travel Agent, Politician.
+
+DESKRIPSI KEPRIBADIAN:
+Merupakan individu yang antusias dan optimistik. Ia lebih suka mencapai sasaran melalui orang lain dan menikmati hubungan sosial. Memiliki kemampuan komunikasi yang kuat, mampu memotivasi dan memberikan semangat kepada orang lain. Ia membutuhkan pengakuan sosial dan suasana kerja yang interaktif. Tantangannya adalah menjaga fokus, ketelitian dan organisasi dalam menyelesaikan tugas.
+
+==================================================
+NO PROFIL : 25
+KODE DISC : I-S
+PERSONALITY : ADVISOR
+==================================================
+
+DETAILS:
+- Hangat
+- Simpati dan Pengertian
+- Tenang dalam Situasi Sosial
+- Pendengar yang Baik
+- Demonstratif
+- Tidak Memaksakan Ide
+- Kurang Tegas Memberi Perintah
+- Menerima Kritik
+- Toleran dan Sabar
+- Penjaga Damai
+
+PROFESI YANG SESUAI:
+Personnel, Welfare, Training, Hotelier, Promoting, Travel Agent, Lecturing, Upmarket/Speciality Sales, Soft/Service Selling, Beauty Therapist, Psychologist, Nursing, Human Resources, Retail Specialist, Social Work, Personal Assistant, Coach, Mentor.
+
+DESKRIPSI KEPRIBADIAN:
+Seorang yang mengesankan orang lain melalui kehangatan, simpati dan pengertiannya. Ia merupakan pendengar yang baik dan mampu menjaga hubungan harmonis dengan orang lain. Ia cenderung sabar, toleran dan menghindari konflik. Terkadang perlu meningkatkan ketegasan dalam memberikan arahan dan mengambil keputusan.
+
+==================================================
+NO PROFIL : 26
+KODE DISC : I-C
+PERSONALITY : ASSESSOR
+==================================================
+
+DETAILS:
+- Ramah
+- Suka Berteman
+- Analitis
+- Nyaman dengan Orang Asing
+- Mudah Mengembangkan Hubungan Baru
+- Dapat Mengendalikan Diri
+- Sangat Sosial
+- Peduli dan Ramah
+- Cenderung Perfeksionis
+
+PROFESI YANG SESUAI:
+Teaching, Training, Inventing, Specialist Selling, Project Engineer, Finance, Service Engineer, Supervising Technical Area, Public Relations, Environmentalist, Marketing, Conference Organizer, Estate Agent.
+
+DESKRIPSI KEPRIBADIAN:
+Merupakan individu yang ramah dan mudah membangun hubungan baru. Ia mampu beradaptasi dengan berbagai tipe orang dan menjaga hubungan sosial dengan baik. Ia memiliki kemampuan analitis serta kepedulian terhadap orang lain. Dalam bekerja ia dapat fokus dan berusaha memberikan hasil berkualitas.
+
+==================================================
+NO PROFIL : 27
+KODE DISC : I-C-D
+PERSONALITY : ASSESSOR
+==================================================
+
+DETAILS:
+- Analitis
+- Berwatak Hati-Hati
+- Ramah Saat Merasa Nyaman
+- Mudah Mengembangkan Hubungan Baru
+- Dapat Mengendalikan Diri
+- Peduli dan Ramah
+- Memusatkan Perhatian pada Penyelesaian Tugas
+- Perfeksionis Secara Alami
+- Suka Situasi yang Dapat Diprediksi
+- Berorientasi pada Kualitas
+
+PROFESI YANG SESUAI:
+Specialist/Technical Selling (Computer, Finance, Engineer dan lainnya), Technical/Capital Equipment Selling, Financial Manager/Specialist, Engineering Manager, Designer, Buyer, Draughtsman, Project Engineer, Sales Engineer, Consultant, Trainer, Lecturer, Hotelier, Travel Agent, Personnel and Marketing Services.
+
+DESKRIPSI KEPRIBADIAN:
+Merupakan seseorang yang analitis, berhati-hati dan ramah pada saat merasa nyaman. Ia mampu menilai situasi dan menyesuaikan diri dalam hubungan dengan orang lain. Ia peduli terhadap lingkungan sekitar tetapi tetap mampu memusatkan perhatian pada penyelesaian tugas. Ia memiliki standar kualitas tinggi dan akan bekerja keras untuk memastikan pekerjaan dilakukan dengan benar. Ia menyukai situasi yang dapat diprediksi dan membutuhkan kepastian dalam menjalankan pekerjaan.
+
+==================================================
+NO PROFIL : 28
+KODE DISC : I-C-S
+PERSONALITY : RESPONSIVE & THOUGHTFUL
+==================================================
+
+DETAILS:
+- High Energy
+- Good Communication Skill
+- To The Point
+- Sensitif
+- Banyak Bicara
+- Need Recognition
+- Need Socialism
+- Anti terhadap Kritik
+- Terlalu Banyak Bersosialisasi
+- Leadership Kurang
+
+PROFESI YANG SESUAI:
+Personnel, Welfare, Training, Attorney, Teaching, Accounting, Technical Instructor, Customer Services, Public Relations, Artist, Hotelier, Demonstrator, Engineering (Sales, Service, Project, Draughtsman, Designer), Specialist (Soft/Services), Selling, Purchasing, Supervising (Engineering, Production, Accounts), Administration Work, Secretarial, Industrial Relations Specialist.
+
+DESKRIPSI KEPRIBADIAN:
+Merupakan individu yang berorientasi pada orang dan memiliki kemampuan komunikasi yang baik. Ia cenderung sensitif, loyal dan membutuhkan pengakuan sosial dari lingkungan sekitarnya. Ia mudah bergaul, antusias dan mampu membangun hubungan dengan banyak orang. Ia perlu meningkatkan kemampuan menerima kritik, fokus terhadap pekerjaan dan kemampuan memimpin agar lebih efektif. Ia terkadang terlalu banyak bersosialisasi sehingga dapat mengurangi konsentrasi terhadap tugas utama.
+
+==================================================
+NO PROFIL : 29
+KODE DISC : S-D
+PERSONALITY : SELF-MOTIVATED
+==================================================
+
+DETAILS:
+- Objektif dan Analitis
+- Mandiri
+- Good Planner
+- Komitmen terhadap Target
+- Menghindari Konflik
+- Berorientasi pada Pekerjaan
+- Stabil
+- Tekun
+- Memiliki Determinasi Kuat
+
+PROFESI YANG SESUAI:
+Investigator, Researcher, Accountant, Engineering, Production/Engineering Supervisor, Computer Specialist, Architect, Transport/Warehouse Supervisor, Credit Controller, Research and Development, Private Investigator, Quality Controller, Engineering Designer, Draughtsman, Project Engineer, Sales and Service Engineer, Property Manager, Attorney, Administration Manager.
+
+DESKRIPSI KEPRIBADIAN:
+Seorang yang obyektif dan analitis. Ia ingin terlibat dalam situasi serta memberikan bantuan dan dukungan kepada orang yang ia hormati. Secara internal ia termotivasi oleh target pribadi dan memiliki orientasi kerja yang kuat. Ia memiliki karakter tenang, stabil dan daya tahan tinggi yang mendukung keberhasilannya. Ia ulet dalam memulai pekerjaan, mandiri, cermat dan memiliki tindak lanjut yang baik.
+
+==================================================
+NO PROFIL : 30
+KODE DISC : S-I
+PERSONALITY : ADVISOR
+==================================================
+
+DETAILS:
+- Hangat
+- Simpati dan Pengertian
+- Tenang dalam Situasi Sosial
+- Pendengar yang Baik
+- Demonstratif
+- Tidak Memaksakan Ide kepada Orang Lain
+- Kurang Tegas Memberi Perintah
+- Menerima Kritik
+- Toleran dan Sabar
+- Penjaga Damai
+
+PROFESI YANG SESUAI:
+Personnel Welfare, Training, Hotelier, Promoting, Travel Agent, Lecturing, Child Care, Charitable Organizations, Soft or Service Selling, Psychologist, Therapist, Nurse, Personal Assistant, Hospitality Manager, Social Work, Student Services, Upmarket/Speciality Sales.
+
+DESKRIPSI KEPRIBADIAN:
+Seorang yang mengesankan orang lain melalui kehangatan, simpati dan pengertiannya. Ia memiliki ketenangan dalam berbagai situasi sosial dan mampu menjadi pendengar yang baik bagi orang lain. Ia cenderung demonstratif dan menunjukkan emosinya secara terbuka. Ia tidak suka memaksakan pendapat dan lebih memilih menjaga hubungan harmonis. Ia merupakan penjaga damai yang bekerja untuk menciptakan lingkungan yang nyaman. Tantangannya adalah meningkatkan ketegasan dalam mengambil keputusan dan memberikan arahan.
+
+==================================================
+NO PROFIL : 31
+KODE DISC : S-D-I
+PERSONALITY : DIRECTOR
+==================================================
+
+DETAILS:
+- Seorang yang Objektif dan Analitis
+- Ingin Terlibat dalam Situasi
+- Ingin Memberikan Bantuan dan Dukungan
+- Termotivasi oleh Target Pribadi
+- Berorientasi terhadap Pekerjaan
+- Menyukai Hubungan dengan Sesama
+- Memiliki Determinasi yang Kuat
+- Karakter Tenang
+- Stabil dan Daya Tahan Tinggi
+- Ulet dalam Memulai Pekerjaan
+- Berusaha Keras Mencapai Sasaran
+- Mandiri dan Cermat
+
+PROFESI YANG SESUAI:
+Engineering and Production (Supervision), Service Selling, Distribution and Warehouse Supervision/Manager, Office Management, Customer Service, System Analyst, Radio Announcer, Technical Writing, Telemarketing, TV Presenter, Project Engineer, Film Producer, Programmer, Sales/Service Engineer, Accounting, Draughtsman, Project Engineer.
+
+DESKRIPSI KEPRIBADIAN:
+Seorang yang obyektif dan analitis. Ia ingin terlibat dalam situasi dan juga ingin memberikan bantuan serta dukungan kepada orang yang ia hormati. Secara internal termotivasi oleh target pribadi. Ia berorientasi terhadap pekerjaannya tetapi juga menyukai hubungan dengan sesama. Karena determinasinya yang kuat, ia sering berhasil dalam berbagai hal. Karakter yang tenang, stabil dan daya tahannya yang tinggi memiliki kontribusi dalam keberhasilannya. Ia ulet dalam memulai pekerjaan dan berusaha keras untuk mencapai sasaran. Seorang yang mandiri, cermat dan memiliki tindak lanjut yang baik.
+
+==================================================
+NO PROFIL : 32
+KODE DISC : S-I-D
+PERSONALITY : ADVISOR
+==================================================
+
+DETAILS:
+- Hangat
+- Simpati dan Pengertian
+- Tenang dalam Situasi Sosial
+- Pendengar yang Baik
+- Demonstratif
+- Tidak Memaksakan Ide pada Orang Lain
+- Kurang Tegas dalam Memberi Perintah
+- Menerima Kritik
+- Toleran dan Sabar
+- Penjaga Damai
+
+PROFESI YANG SESUAI:
+Engineering and Production (Supervision), Service Selling, Distribution and Warehouse Supervision, Office Management, Customer Service, System Analyst, Programmer, Sales/Service Engineer, Accounting, Draughtsman, Project Engineer.
+
+DESKRIPSI KEPRIBADIAN:
+Seorang yang mengesankan orang lain dengan kehangatan, simpati dan pengertiannya. Ia memiliki ketenangan dalam sebagian besar situasi sosial dan jarang membuat orang lain merasa tidak nyaman. Banyak orang datang kepadanya karena ia terlihat sebagai pendengar yang baik. Ia cenderung demonstratif dan emosinya biasanya terlihat jelas bagi orang di sekitarnya. Ia tidak memaksakan idenya kepada orang lain dan kurang tegas dalam mengekspresikan pendapat atau memberikan perintah. Jika ia memiliki keyakinan kuat terhadap sesuatu, ia akan berbicara secara terbuka mengenai pendiriannya. Ia cenderung menerima kritik terhadap pekerjaannya sebagai sesuatu yang bersifat pribadi. Ia sangat toleran dan sabar terhadap orang lain. Ia merupakan penjaga damai yang berusaha menjaga keharmonisan dalam setiap keadaan.
+
+==================================================
+NO PROFIL : 33
+KODE DISC : S-I-C
+PERSONALITY : ADVOCATE
+==================================================
+
+DETAILS:
+- Stabil
+- Ramah
+- Detail Ketika Situasi Membutuhkan
+- Cenderung Individualis
+- Cenderung Independen
+- Teguh Pendirian
+- Menyukai Hubungan dengan Orang
+- Mendukung Pihak yang Lemah
+- Ingin Diterima Sebagai Anggota Tim
+- Ingin Orang Lain Menyukainya
+- Sulit Membuat Keputusan
+- Moderat
+- Cermat dan Dapat Diandalkan
+
+PROFESI YANG SESUAI:
+Personnel Welfare, Training, Teaching, Attorney, Accounting, Technical Instructor, Customer Service, Public Relations, Artist, Hotelier, Demonstrator, Engineer (Sales, Service, Project, Draughtsman, Designer), Specialist (Soft/Service), Selling, Purchasing, Supervising (Engineering, Production, Accounts), Administrative Work, Secretarial.
+
+DESKRIPSI KEPRIBADIAN:
+Merupakan orang yang stabil dan ramah yang berusaha keras membangun hubungan positif di tempat kerja maupun dalam kehidupan pribadi. Ia dapat menjadi sangat berorientasi pada detail ketika situasi membutuhkan, tetapi secara keseluruhan ia cenderung individualis, independen dan tidak selalu fokus pada detail. Sekali membuat keputusan, sangat sulit untuk mengubah pendiriannya. Ia menyukai hubungan dengan orang lain dan cenderung mendukung pihak yang lemah. Ia akan mengambil posisi berlawanan terhadap ketidaksepakatan dan merasa frustrasi jika sesuatu tidak berjalan sesuai harapannya. Ia ingin diterima sebagai anggota tim dan ingin orang lain menyukainya. Ia cukup sulit membuat keputusan sampai batas wewenang dan tanggung jawab menjadi jelas. Ia menginginkan orang yang dihargai dan dihormati untuk membantu menentukan keputusan. Ia cenderung moderat, cermat dan dapat diandalkan.
+
+==================================================
+NO PROFIL : 34
+KODE DISC : S-C-D
+PERSONALITY : INQUIRER
+==================================================
+
+DETAILS:
+- Seorang yang Baik
+- Sangat Berorientasi pada Detail
+- Sangat Teliti dalam Penyelesaian Tugas
+- Peduli terhadap Orang Sekitar
+- Penuh Pertimbangan
+- Sangat Berhati-hati
+- Mempertimbangkan Dampak Keputusan
+- Memperlambat Pekerjaan untuk Mengamati Situasi
+
+PROFESI YANG SESUAI:
+Directing, Managing or Supervising (in Engineering, Accountancy, Research and Development and Computing disciplines), Accountant, Project Engineer, Draughtsman, Designer, Analyst, Chemist, Technician, Service Engineer, Manager, Security Specialist.
+
+DESKRIPSI KEPRIBADIAN:
+Seorang yang baik secara alamiah dan sangat berorientasi pada detail. Ia peduli dengan orang-orang di sekitarnya dan memiliki kualitas yang membuatnya sangat teliti dalam menyelesaikan tugas. Ia mempertimbangkan keadaan sekitar dengan hati-hati sebelum membuat keputusan untuk melihat dampaknya terhadap orang lain. Dalam situasi tertentu ia dapat menjadi terlalu berhati-hati. Jika ia merasa seseorang memanfaatkan situasi, ia akan memperlambat pekerjaannya agar dapat memahami apa yang sedang terjadi.
+
+==================================================
+NO PROFIL : 35
+KODE DISC : S-C-I
+PERSONALITY : ADVOCATE
+==================================================
+
+DETAILS:
+- Stabil
+- Ramah
+- Detail Ketika Situasi Membutuhkan
+- Cenderung Individualis
+- Teguh Pendirian
+- Menyukai Hubungan dengan Orang
+- Mendukung Pihak yang Lemah
+- Ingin Diterima Sebagai Anggota Tim
+- Ingin Orang Lain Menyukainya
+- Sulit Membuat Keputusan
+- Moderat
+- Cermat dan Dapat Diandalkan
+
+PROFESI YANG SESUAI:
+Personnel Welfare, Administrator, Advisers, Training, Teaching, Attorney, Accounting, Counseling, Technical Instructor, Customer Service, Accounting-General, Public Relations, Accounts Supervisor, Artist, Hotelier, Demonstrator, Engineer (Sales, Service, Project, Draughtsman, Designer), Specialist (Soft/Service), Selling, Purchasing, Sales Engineer, Legal, Negotiator, Student Service, Photographer, Physiotherapist, Project Engineer, Vocational Education, Supervising (Engineering, Production, Accounts), Administrative Work, Demonstrator, Secretarial, Hospitality Manager.
+
+DESKRIPSI KEPRIBADIAN:
+Merupakan orang yang stabil dan ramah yang berusaha keras membangun hubungan positif di tempat kerja dan kehidupan pribadi. Ia dapat menjadi sangat berorientasi pada detail ketika situasi membutuhkan, tetapi secara keseluruhan cenderung individualis, independen dan tidak selalu memperhatikan detail. Sekali membuat keputusan, ia sulit mengubah pendiriannya. Ia menyukai hubungan dengan orang lain dan cenderung mendukung pihak yang lemah. Ia ingin diterima sebagai anggota tim dan mengharapkan orang lain menyukainya. Ia dapat mengalami kesulitan dalam mengambil keputusan sampai batas wewenang ditentukan dengan jelas. Ia lebih nyaman jika keputusan dibuat oleh seseorang yang ia hargai dan hormati. Ia merupakan pribadi yang moderat, cermat dan dapat diandalkan.
+
+==================================================
+NO PROFIL : 36
+KODE DISC : C-I
+PERSONALITY : ASSESSOR
+==================================================
+
+DETAILS:
+- Analitis
+- Berwatak Hati-hati
+- Ramah Saat Merasa Nyaman
+- Mudah Beradaptasi dengan Orang Asing
+- Mudah Mengembangkan Hubungan Baru
+- Dapat Mengendalikan Diri
+- Peduli dan Ramah
+- Fokus pada Penyelesaian Tugas
+- Perfeksionis Secara Alami
+- Mengisolasi Diri Jika Diperlukan
+- Situasi yang Dapat Diramalkan
+- Berorientasi pada Kualitas
+
+PROFESI YANG SESUAI:
+Sales (Technical/Specialist), Public Relations, Lecturer, Academic, Personnel Administration, Purchasing, Travel Agent, Training, Teaching, Real Estate Agent, Hospitality Administration, Sales-Technical, Hotelier, Project Engineer, Service Engineer.
+
+DESKRIPSI KEPRIBADIAN:
+Merupakan seseorang yang analitis, berhati-hati dan ramah ketika merasa nyaman. Ia mampu menilai dan menyesuaikan diri dalam hubungan dengan orang lain. Ia dapat mengembangkan hubungan baru dengan mudah ketika menginginkannya dan mampu mengendalikan diri sehingga jarang menimbulkan konflik. Ia menunjukkan sikap peduli dan ramah, tetapi tetap mampu memusatkan perhatian pada penyelesaian tugas. Ia cenderung perfeksionis secara alami dan akan mengisolasi diri jika diperlukan untuk menyelesaikan pekerjaan. Ia menyukai situasi yang dapat diprediksi dan tidak banyak kejutan. Ia sangat berorientasi pada kualitas dan bekerja keras untuk menghasilkan pekerjaan yang benar. Ia ingin orang lain menghargai hasil pekerjaan yang telah diselesaikannya.
+
+==================================================
+NO PROFIL : 37
+KODE DISC : C-D-I
+PERSONALITY : CHALLENGER
+==================================================
+
+DETAILS:
+- Sangat Berorientasi pada Tugas
+- Sensitif terhadap Permasalahan
+- Lebih Memperhatikan Tugas daripada Orang
+- Kukuh dan Keras
+- Pendekatan Efektif dalam Pemecahan Masalah
+- Dingin dan Menjaga Jarak
+- Membuat Keputusan Berdasarkan Fakta
+- Pendiam
+- Tidak Mudah Percaya
+
+PROFESI YANG SESUAI:
+Directing, Managing or Supervising (Engineering, Research, Finance, Planning), Designer, Work Study, Sales (Technical/Specialist), Logistic Support, Systems Analyst, Lecturer, Company Secretary, Negotiator and Purchasing.
+
+DESKRIPSI KEPRIBADIAN:
+Seorang yang sangat berorientasi pada tugas dan sensitif terhadap permasalahan. Ia lebih mempedulikan tugas yang sedang dikerjakan dibandingkan perasaan orang-orang di sekitarnya. Ia sangat kukuh dan keras dalam mempertahankan pendapat serta memiliki pendekatan efektif dalam menyelesaikan masalah. Karena sifat alamiah dan keinginannya terhadap hasil yang terukur, ia dapat terlihat dingin, tidak berperasaan dan menjaga jarak. Ia membuat keputusan berdasarkan fakta, bukan emosi. Ia cenderung pendiam dan tidak mudah percaya kepada orang lain.
+
+==================================================
+NO PROFIL : 38
+KODE DISC : C-D-S
+PERSONALITY : CONTEMPLATOR
+==================================================
+
+DETAILS:
+- Berorientasi pada Hal-Hal Detail
+- Memiliki Standar Tinggi untuk Diri Sendiri
+- Logis dan Analitis
+- Ingin Memberikan Hasil Terbaik
+- Selalu Berpikir Ada Ruang untuk Kemajuan
+- Kompetitif
+- Menghasilkan Mutu Terbaik
+- Sensitif terhadap Orang Lain
+- Fokus pada Tugas
+- Mantap dan Dapat Diandalkan
+
+PROFESI YANG SESUAI:
+Engineering, Research, Production and Finance (Director, Manager atau Supervisor), Work Study, Accountant, Administrator, Quality Controller, Safety Officer, Market Analyst, Planner and Personnel (Director, Manager, Administrator), MIS Manager, Security Manager, Loss Control.
+
+DESKRIPSI KEPRIBADIAN:
+Seorang yang berorientasi pada detail dan memiliki standar tinggi terhadap dirinya sendiri. Ia berpikir secara logis dan analitis. Ia selalu ingin melakukan sesuatu dengan baik dan percaya bahwa selalu ada ruang untuk peningkatan. Ia cenderung kompetitif dan ingin menghasilkan pekerjaan dengan kualitas terbaik. Meskipun sebenarnya sensitif terhadap orang lain, orientasinya terhadap tugas sering lebih terlihat. Ia senang mendapatkan penghargaan atas pekerjaan yang berkualitas. Ia mampu menyelesaikan tugas dan mencapai sasaran dengan baik. Ia sangat fokus terhadap pekerjaan, mantap dan dapat diandalkan.
+
+==================================================
+NO PROFIL : 39
+KODE DISC : C-I-D
+PERSONALITY : ASSESSOR
+==================================================
+
+DETAILS:
+- Analitis
+- Berwatak Hati-Hati
+- Ramah Saat Merasa Nyaman
+- Mudah Mengembangkan Hubungan Baru
+- Dapat Mengendalikan Diri
+- Peduli dan Ramah
+- Fokus pada Penyelesaian Tugas
+- Perfeksionis Secara Alami
+- Mengisolasi Diri Jika Diperlukan
+- Situasi yang Dapat Diramalkan
+- Berorientasi pada Kualitas
+
+PROFESI YANG SESUAI:
+Directing, Managing or Supervising (Engineering, Research, Finance, Planning), Designer, Work Study, Sales (Technical/Specialist), Lecturer, Company Secretary, Negotiator and Purchasing.
+
+DESKRIPSI KEPRIBADIAN:
+Merupakan seseorang yang analitis, berhati-hati dan ramah saat merasa nyaman. Ia mampu menilai serta menyesuaikan diri dalam hubungan dengan orang lain. Ia dapat mengembangkan hubungan baru dengan mudah ketika diperlukan dan mampu mengendalikan diri sehingga jarang menimbulkan konflik. Ia menunjukkan sikap peduli dan ramah, tetapi tetap mampu fokus pada penyelesaian tugas. Ia cenderung perfeksionis secara alami dan bersedia mengisolasi diri untuk menyelesaikan pekerjaan dengan baik. Ia menyukai situasi yang dapat diprediksi dan tidak banyak perubahan mendadak. Ia sangat berorientasi pada kualitas dan bekerja keras untuk menyelesaikan pekerjaan secara benar. Ia ingin mendapatkan pengakuan atas hasil pekerjaan yang telah diselesaikan dengan baik.
+
+==================================================
+NO PROFIL : 40
+KODE DISC : C-S-D
+PERSONALITY : PRECISIONIST
+==================================================
+
+DETAILS:
+- Sistematis dan Prosedural
+- Teratur dan Memiliki Perencanaan yang Baik
+- Teliti
+- Fokus pada Detail
+- Bijaksana
+- Diplomatis
+- Jarang Menentang Rekan Kerja
+- Sangat Berhati-hati
+- Mengharapkan Akurasi dan Standar Tinggi
+- Menginginkan Petunjuk Standar Pelaksanaan
+- Tidak Menginginkan Perubahan Mendadak
+
+PROFESI YANG SESUAI:
+Engineering, Research Director, Production and Finance (Director, Manager, Supervisor), Work Study, Accountant, Administrator, Quality Controller, Financial Services Manager, Safety Officer, Market Analyst, Planner and Personnel (Director, Manager, Administrator), MIS Manager, Electrician, Security Manager, Financial Researcher, Planner, Printer, Production Controller, Production Manager, Personnel Management, Loss Control.
+
+DESKRIPSI KEPRIBADIAN:
+Berpikir secara sistematis dan cenderung mengikuti prosedur dalam kehidupan pribadi maupun pekerjaannya. Ia teratur dan memiliki perencanaan yang baik, teliti serta fokus terhadap detail. Ia bertindak dengan penuh kebijaksanaan, diplomatis dan jarang menentang rekan kerja secara sengaja. Ia sangat berhati-hati dan sungguh-sungguh mengharapkan akurasi serta standar tinggi dalam pekerjaannya. Ia dapat terlalu fokus pada detail, terutama ketika harus mengambil keputusan. Ia menginginkan adanya petunjuk standar pelaksanaan kerja yang jelas. Ia kurang menyukai perubahan mendadak dan lebih nyaman dengan sistem yang terstruktur.
