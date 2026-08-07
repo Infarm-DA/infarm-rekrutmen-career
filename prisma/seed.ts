@@ -78,6 +78,47 @@ async function main() {
     },
   });
   console.log(`Definisi test siap: ${belbin.code} v${belbin.version} (item bank masih kosong)`);
+
+  const papi = await prisma.testDefinition.upsert({
+    where: { code_version: { code: 'PAPI', version: 1 } },
+    update: {},
+    create: {
+      code: 'PAPI',
+      name: 'Tes PAPI Kostick',
+      type: TestType.PAPI_KOSTICK,
+      version: 1,
+      // TODO: konfirmasi durasi ke HRD. 25 menit untuk 90 soal pilihan pasangan.
+      durationSeconds: 25 * 60,
+      scoringMethod: ScoringMethod.PAPI_PAIRED_COMPARISON,
+      formulaVersion: 'v1',
+      instructions:
+        'Setiap soal berisi dua pernyataan. Pilih SATU pernyataan yang paling ' +
+        'menggambarkan diri Anda, meskipun keduanya terasa cocok atau keduanya terasa ' +
+        'kurang cocok. Tidak ada jawaban benar atau salah — jawab spontan sesuai ' +
+        'kondisi Anda sebenarnya.',
+      config: {
+        // Urutan ini yang dipakai engine dan tampilan hasil (dikelompokkan
+        // Arah Kerja, Tipe Kerja, Aktivitas Kerja, Kepatuhan, Kepemimpinan,
+        // Relasi Sosial, Temperamen).
+        dimensions: [
+          'A', 'N', 'G',
+          'C', 'D', 'R',
+          'T', 'V',
+          'W', 'F',
+          'L', 'P', 'I',
+          'S', 'B', 'O', 'X',
+          'E', 'K', 'Z',
+        ],
+        scoreSets: ['MAIN'],
+        // Tiap faktor muncul tepat 9 kali di antara 180 pernyataan.
+        maxPerDimension: 9,
+        // Penjelasan kelompok diisi otomatis oleh `npm run import:papi`
+        // dari prisma/data/papi-factors.txt.
+        groups: [],
+      },
+    },
+  });
+  console.log(`Definisi test siap: ${papi.code} v${papi.version} (item bank masih kosong)`);
 }
 
 main()

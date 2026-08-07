@@ -97,12 +97,19 @@ export type ScoringInput = {
   /** Rumus penentuan No Profil, urut menaik. Null kalau belum diimport. */
   profileRules?: Array<{ ruleNumber: number; expression: unknown }> | null;
 
-  /** Keterangan tiap dimensi (mis. 9 peran Belbin). Null kalau belum diimport. */
+  /** Keterangan tiap dimensi (9 peran Belbin, 20 faktor PAPI). Null kalau belum diimport. */
   dimensionRefs?: Array<{
     dimension: string;
     name: string;
     strengths: string[];
     weaknesses: string[];
+    /** Kelompok tampilan, mis. PAPI: "Arah Kerja". Null kalau test tidak mengelompokkan. */
+    groupLabel?: string | null;
+    /** Penjelasan dimensi ("Keterangan" pada lembar PAPI). */
+    description?: string | null;
+    /** Arti kalau skornya rendah / tinggi. */
+    lowMeaning?: string[];
+    highMeaning?: string[];
     sortOrder: number;
   }> | null;
 

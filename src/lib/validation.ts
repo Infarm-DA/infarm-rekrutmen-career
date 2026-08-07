@@ -35,6 +35,15 @@ export const belbinAnswerSchema = z.object({
 
 export const BELBIN_POINTS_PER_ITEM = 10;
 
+/**
+ * Jawaban PAPI Kostick per soal: satu pilihan dari dua pernyataan.
+ * `null` berarti kandidat membatalkan pilihannya — tetap disimpan supaya
+ * pembatalan ikut tercatat, bukan menyisakan jawaban lama yang salah.
+ */
+export const papiAnswerSchema = z.object({
+  choice: z.string().min(1).max(4).nullable(),
+});
+
 export const answerPayloadSchema = z.object({
   testItemId: z.string().min(1),
   /** Bentuknya tergantung jenis test; divalidasi lagi per jenis di route. */

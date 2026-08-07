@@ -1,0 +1,181 @@
+soal,option_key,statement,faktor
+1,A,"Saya seorang pekerja keras",G
+1,B,"Saya tidak mudah murung",E
+2,A,"Saya suka bekerja lebih baik dari orang lain",A
+2,B,"Saya suka melaksanakan apa yang sudah saya kerjakan, sampai selesai",N
+3,A,"Saya suka menunjukkan caranya melaksanakan sesuatu hal",P
+3,B,"Saya ingin bekerja sebaik mungkin",A
+4,A,"Saya suka melakukan hal yang lucu",P
+4,B,"Saya senang mengatakan kepada orang lain, apa yang harus dilakukannya",X
+5,A,"Saya suka bergabung dalam kelompok",X
+5,B,"Saya ingin diperhatikan dalam kelompok",B
+6,A,"Saya senang berteman akrab",B
+6,B,"Saya suka berteman dalam suatu kelompok",O
+7,A,"Saya cepat berubah jika hal itu diperlukan",O
+7,B,"Saya berusaha berteman akrab",Z
+8,A,"Saya suka membalas dendam bila saya benar-benar disakiti",K
+8,B,"Saya suka melakukan hal-hal yang baru dan berbeda",Z
+9,A,"Saya ingin atasan saya menyukai saya",F
+9,B,"Saya suka memberi tahu orang lain bila mereka salah",K
+10,A,"Saya suka mengikuti petunjuk-petunjuk yang diberikan kepada saya",W
+10,B,"Saya suka menyenangkan hati orang yang memimpin saya",F
+11,A,"Saya mencoba sekuat tenaga",G
+11,B,"Saya seorang yang tertib. Saya meletakkan segala sesuatu pada tempatnya",C
+12,A,"Saya membuat orang lain melakukan apa yang saya inginkan",E
+12,B,"Saya tidak mudah marah",L
+13,A,"Saya suka memberitahukan kepada kelompok apa yang harus dilakukan",P
+13,B,"Saya menekuni satu pekerjaan sampai selesai",N
+14,A,"Saya ingin terlihat gembira dan menarik",A
+14,B,"Saya ingin betul-betul berhasil",X
+15,A,"Saya ingin menjadi bagian dari suatu kelompok",B
+15,B,"Saya suka membantu orang lain dalam memutuskan sesuatu",P
+16,A,"Saya cemas kalau orang lain tidak menyukai saya",X
+16,B,"Saya senang kalau orang-orang memperhatikan saya",O
+17,A,"Saya suka mencoba sesuatu yang baru",Z
+17,B,"Saya lebih suka bekerja bersama orang-orang daripada bekerja sendiri",B
+18,A,"Saya kadang-kadang menyalahkan orang lain bila terjadi kesalahan",K
+18,B,"Saya cemas bila seseorang tidak menyukai saya",O
+19,A,"Saya suka menyenangkan atasan-atasan saya",F
+19,B,"Saya suka mencoba pekerjaan-pekerjaan yang baru dan berbeda",Z
+20,A,"Saya menyukai petunjuk yang terinci untuk melakukan sesuatu pekerjaan",W
+20,B,"Saya suka berterus terang kepada orang lain bila mereka menjengkelkan saya",K
+21,A,"Saya selalu bekerja keras",D
+21,B,"Saya suka mengerjakan setiap langkah pekerjaan dengan hati-hati",G
+22,A,"Saya memimpin dengan baik",L
+22,B,"Saya mengorganisir tugas-tugas secara baik",C
+23,A,"Saya lamban dalam membuat keputusan",E
+23,B,"Saya mudah marah",I
+24,A,"Bila dalam kelompok, saya lebih suka diam",N
+24,B,"Saya senang mengerjakan beberapa pekerjaan pada waktu yang bersamaan",X
+25,A,"Saya senang bila diundang",B
+25,B,"Saya ingin melakukan sesuatu lebih baik dari orang lain",A
+26,A,"Saya suka berteman intim dengan teman-teman saya",P
+26,B,"Saya suka menasehati orang lain",O
+27,A,"Saya suka melakukan hal-hal baru dan berbeda",X
+27,B,"Saya suka menceritakan keberhasilan saya dalam mengerjakan tugas",Z
+28,A,"Jika saya benar, saya akan mempertahankannya",B
+28,B,"Saya suka menjadi anggota kelompok",K
+29,A,"Saya menghindari suatu perbedaan pendapat",F
+29,B,"Saya berusaha untuk lebih akrab dengan teman-teman",O
+30,A,"Saya suka diajari bagaimana caranya mengerjakan suatu pekerjaan",W
+30,B,"Saya mudah merasa jemu (bosan)",Z
+31,A,"Saya bekerja keras",R
+31,B,"Saya banyak berfikir dan berencana",G
+32,A,"Saya memimpin kelompok",L
+32,B,"Hal-hal yang kecil (detail) menarik minat saya",D
+33,A,"Saya cepat dan mudah mengambil keputusan",I
+33,B,"Saya meletakkan segala sesuatu secara rapi dan teratur",C
+34,A,"Tugas-tugas saya kerjakan secara cepat",E
+34,B,"Saya jarang marah atau sedih",T
+35,A,"Saya ingin menjadi bagian dari kelompok",B
+35,B,"Saya hanya ingin mengerjakan satu pekerjaan saja dalam satu waktu",N
+36,A,"Saya berusaha untuk intim dengan teman-teman saya",A
+36,B,"Saya berusaha keras untuk menjadi yang terbaik",O
+37,A,"Saya menyukai mode baju baru dan tipe-tipe mobil baru",Z
+37,B,"Saya senang bertanggung jawab atas orang lain",P
+38,A,"Saya suka berdebat",X
+38,B,"Saya suka diperhatikan",K
+39,A,"Saya suka menyenangkan hati orang yang memimpin saya",B
+39,B,"Saya tertarik menjadi anggota dari suatu kelompok",F
+40,A,"Saya senang mengikuti aturan secara tertib",O
+40,B,"Saya ingin agar orang-orang benar-benar mengenal saya",W
+41,A,"Saya berusaha keras",G
+41,B,"Saya sangat ramah",S
+42,A,"Orang lain beranggapan bahwa saya adalah seorang pemimpin yang baik",L
+42,B,"Saya berpikir panjang dan hati-hati",R
+43,A,"Saya sering mengambil kesempatan yang ada dengan cepat",I
+43,B,"Saya senang mengurusi hal-hal yang kecil",D
+44,A,"Orang lain menganggap saya bekerja cepat",T
+44,B,"Orang lain menganggap saya dapat melakukan penataan yang rapi dan teratur",C
+45,A,"Saya suka berolahraga",E
+45,B,"Saya sangat menyenangkan",V
+46,A,"Saya senang bila orang-orang dapat intim dan bersahabat",N
+46,B,"Saya selalu berusaha menyelesaikan apa yang telah saya mulai",O
+47,A,"Saya suka bereksperimen dan mencoba sesuatu yang baru",Z
+47,B,"Saya senang menyelesaikan dengan baik pekerjaan yang sulit",A
+48,A,"Saya senang diperlakukan secara adil",K
+48,B,"Saya suka memberitahu orang cara mengerjakan sesuatu",P
+49,A,"Saya suka mengerjakan sesuatu yang diharapkan dari saya",X
+49,B,"Saya suka mendapat perhatian",F
+50,A,"Saya suka petunjuk-petunjuk terinci dalam melaksanakan suatu pekerjaan",W
+50,B,"Saya senang bersama berada dengan orang-orang lain",B
+51,A,"Saya selalu mengerjakan tugas secara sempurna",V
+51,B,"Orang-orang mengatakan saya tidak pernah lelah",G
+52,A,"Saya adalah tipe pemimpin",L
+52,B,"Saya mudah berteman",S
+53,A,"Saya suka untung-untungan dalam mengambil kesempatan yang ada",I
+53,B,"Saya banyak berfikir",R
+54,A,"Saya bekerja dengan cepat dan mantap",T
+54,B,"Saya senang bekerja sampai pada hal sekecil-kecilnya",D
+55,A,"Saya memiliki banyak energi untuk bermain dan olahraga",C
+55,B,"Saya merawat barang-barang dengan rapi dan teratur",V
+56,A,"Saya bergaul baik dengan semua orang",S
+56,B,"Saya bertabiat mantap dan tenang",E
+57,A,"Saya ingin berkenalan dengan orang-orang baru dan mengerjakan hal baru",Z
+57,B,"Saya selalu ingin menyelesaikan pekerjaan yang saya mulai",N
+58,A,"Biasanya saya bersikeras mengenai apa yang saya yakini",A
+58,B,"Biasanya saya suka bekerja keras",K
+59,A,"Saya menyukai saran-saran dari orang-orang yang saya kagumi",P
+59,B,"Saya senang bertanggung jawab atas orang lain",F
+60,A,"Saya suka jika melakukan sesuatu sudah terdapat petunjuk yang jelas",X
+60,B,"Saya suka menerima banyak perhatian",W
+61,A,"Biasanya saya bekerja sangat keras",T
+61,B,"Biasanya bekerja cepat",G
+62,A,"Bila saya bicara orang-orang akan mendengarkan",V
+62,B,"Saya sangat mahir menggunakan peralatan",L
+63,A,"Saya lamban dalam memutuskan sesuatu",I
+63,B,"Saya lamban dalam menjalin persahabatan",S
+64,A,"Biasanya saya makan secara cepat",T
+64,B,"Saya suka membaca",R
+65,A,"Saya menyukai pekerjaan yang memungkinkan saya berkeliling",D
+65,B,"Saya menyukai pekerjaan yang harus dikerjakan secara teliti",V
+66,A,"Saya berteman sebanyak mungkin",S
+66,B,"Saya dapat menemukan kembali barang-barang yang saya taruh",C
+67,A,"Saya merencanakan sesuatu jauh-jauh hari sebelumnya",E
+67,B,"Saya selalu menyenangkan",R
+68,A,"Saya merasa bangga akan nama baik saya",K
+68,B,"Saya tetap menekuni satu permasalahan sampai terselesaikan",N
+69,A,"Saya senang menyenangkan hati orang-orang yang saya kagumi",F
+69,B,"Saya suka menjadi seorang yang berhasil",A
+70,A,"Saya senang melakukan sesuatu sesuai peraturan yang ada",W
+70,B,"Saya suka mengambil keputusan untuk kelompok",P
+71,A,"Saya selalu berusaha sangat keras",I
+71,B,"Saya cepat dan mudah mengambil keputusan",G
+72,A,"Biasanya kelompok saya mengerjakan apa yang saya inginkan",T
+72,B,"Biasanya saya tergesa-gesa",L
+73,A,"Saya lambat dalam mengambil keputusan",V
+73,B,"Saya sering kali merasa lelah",I
+74,A,"Saya bekerja secara cepat",T
+74,B,"Saya mudah berteman",S
+75,A,"Biasanya saya bersemangat dan bergairah",V
+75,B,"Saya memerlukan banyak waktu untuk berpikir",R
+76,A,"Saya sangat ramah kepada orang lain",S
+76,B,"Saya menyukai pekerjaan yang menuntut ketelitian",D
+77,A,"Saya banyak berfikir dan merencana",C
+77,B,"Saya meletakkan segalanya pada tempatnya",R
+78,A,"Saya suka tugas yang perlu ditekuni sampai pada hal sedetilnya",E
+78,B,"Saya tidak cepat marah",D
+79,A,"Saya suka menurut pada orang-orang yang saya kagumi",N
+79,B,"Saya selalu menyelesaikan pekerjaan yang saya mulai",F
+80,A,"Saya senang mengikuti petunjuk-petunjuk yang jelas",A
+80,B,"Saya suka bekerja keras",W
+81,A,"Saya berusaha mendapatkan apa yang saya inginkan",G
+81,B,"Saya adalah seorang pemimpin yang baik",L
+82,A,"Saya menyuruh orang lain bekerja keras",L
+82,B,"Saya adalah seorang yang gampangan (tak banyak pertimbangan)",I
+83,A,"Saya membuat keputusan-keputusan secara cepat",I
+83,B,"Saya berbicara dengan cepat",T
+84,A,"Biasanya saya bekerja tergesa-gesa",V
+84,B,"Secara teratur saya berolahraga",T
+85,A,"Saya cepat merasa lelah",V
+85,B,"Saya tidak suka bertemu orang",S
+86,A,"Saya banyak menjalin persahabatan",S
+86,B,"Saya memerlukan banyak waktu untuk berfikir",R
+87,A,"Saya suka menerapkan teori-teori dalam bekerja",R
+87,B,"Saya suka mengerjakan sesuatu sampai pada hal yang sekecil-kecilnya",D
+88,A,"Saya suka mengerjakan sesuatu sampai pada hal yang sekecil-kecilnya",C
+88,B,"Saya suka mengatur pekerjaan saya",D
+89,A,"Saya meletakkan segalanya pada tempatnya",E
+89,B,"Saya selalu menyenangkan",C
+90,A,"Saya senang diberi petunjuk apa yang harus dilakukan",N
+90,B,"Saya harus menyelesaikan apa yang harus saya mulai",W

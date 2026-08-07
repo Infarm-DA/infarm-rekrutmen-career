@@ -1,0 +1,77 @@
+faktor,skor_min,skor_max,kategori,label,deskripsi
+# Norma PAPI Kostick — DATA, bukan kode. Silakan diedit HRD/psikolog.
+# Jalankan `npm run import:papi-norms` setelah mengubahnya.
+#
+# Skor tiap faktor berkisar 0..9. Setiap faktor punya TIGA baris rentang.
+# Kolom `deskripsi` adalah teks "Deskripsi Hasil" yang muncul di halaman hasil.
+# Beberapa baris sengaja DIKOSONGKAN: dokumen sumber hanya memuat satu deskripsi
+# per faktor, yaitu deskripsi pada rentang skor contoh. Baris kosong tetap
+# diimport supaya kategori (Rendah/Sedang/Tinggi) tetap keluar; halaman hasil
+# akan memakai teks "Arti skor rendah/tinggi" dari papi-factors.txt sebagai
+# pengganti sementara sampai kolom ini diisi.
+#
+# Batas 0-3 / 4-6 / 7-9 adalah ASUMSI yang perlu dikonfirmasi psikolog. Batas ini
+# dipilih karena kedua puluh deskripsi pada dokumen contoh jatuh konsisten di
+# dalamnya. Mengubah batas cukup dengan mengedit kolom skor_min/skor_max.
+#
+# Pemisah antar poin di kolom deskripsi adalah tanda " | ".
+A,0,3,RENDAH,Rendah,
+A,4,6,SEDANG,Sedang,"Memiliki target yang menantang dan bekerja keras untuk mencapainya."
+A,7,9,TINGGI,Tinggi,
+N,0,3,RENDAH,Rendah,
+N,4,6,SEDANG,Sedang,
+N,7,9,TINGGI,Tinggi,"Komitmen tinggi. | Lebih suka menangani pekerjaan satu demi satu. | Masih dapat mengubah prioritas jika terpaksa."
+G,0,3,RENDAH,Rendah,
+G,4,6,SEDANG,Sedang,"Tahu akan tujuan yang ingin dicapainya dan dapat merumuskannya. | Realistis akan kemampuan diri dan berusaha untuk mencapai target."
+G,7,9,TINGGI,Tinggi,
+C,0,3,RENDAH,Rendah,
+C,4,6,SEDANG,Sedang,"Memperhatikan keteraturan dan sistematika kerja, tetapi cukup fleksibel."
+C,7,9,TINGGI,Tinggi,
+D,0,3,RENDAH,Rendah,
+D,4,6,SEDANG,Sedang,
+D,7,9,TINGGI,Tinggi,"Sangat menyukai detail. | Sangat peduli akan akurasi dan kelengkapan data. | Cenderung terlalu terlibat dengan detail sehingga melupakan tujuan utama."
+R,0,3,RENDAH,Rendah,
+R,4,6,SEDANG,Sedang,
+R,7,9,TINGGI,Tinggi,"Suka memikirkan suatu problem secara mendalam. | Cenderung merujuk pada teori dan konsep."
+T,0,3,RENDAH,Rendah,"Santai. | Kurang peduli akan waktu, kurang memiliki rasa urgensi. | Membuang-buang waktu. | Bukan pekerja yang tepat waktu."
+T,4,6,SEDANG,Sedang,
+T,7,9,TINGGI,Tinggi,
+V,0,3,RENDAH,Rendah,
+V,4,6,SEDANG,Sedang,"Dapat bekerja di belakang meja. | Senang jika sesekali harus terjun ke lapangan atau melaksanakan tugas-tugas yang bersifat mobile."
+V,7,9,TINGGI,Tinggi,
+W,0,3,RENDAH,Rendah,
+W,4,6,SEDANG,Sedang,
+W,7,9,TINGGI,Tinggi,"Patuh pada kebijaksanaan, peraturan dan struktur organisasi. | Ingin segala sesuatunya diuraikan secara rinci. | Kurang memiliki inisiatif. | Tidak fleksibel. | Terlalu tergantung pada organisasi. | Berharap ""disuapi""."
+F,0,3,RENDAH,Rendah,"Otonom, dapat bekerja sendiri tanpa campur tangan orang lain. | Motivasi timbul karena pekerjaan itu sendiri, bukan karena pujian dari atasan. | Mempertanyakan otoritas. | Cenderung tidak puas terhadap atasan. | Loyalitas lebih didasari kepentingan pribadi."
+F,4,6,SEDANG,Sedang,
+F,7,9,TINGGI,Tinggi,
+L,0,3,RENDAH,Rendah,"Tidak percaya diri. | Tidak ingin memimpin atau mengawasi orang lain."
+L,4,6,SEDANG,Sedang,
+L,7,9,TINGGI,Tinggi,
+P,0,3,RENDAH,Rendah,
+P,4,6,SEDANG,Sedang,"Bertanggung jawab. | Akan melakukan fungsi pengarahan, pengendalian dan pengawasan. | Tidak mendominasi."
+P,7,9,TINGGI,Tinggi,
+I,0,3,RENDAH,Rendah,"Sangat berhati-hati. | Memikirkan langkah-langkahnya secara bersungguh-sungguh. | Lamban dalam mengambil keputusan. | Cenderung membutuhkan waktu lama untuk merenung."
+I,4,6,SEDANG,Sedang,
+I,7,9,TINGGI,Tinggi,
+S,0,3,RENDAH,Rendah,"Kurang percaya diri. | Kurang aktif dalam menjalin hubungan sosial."
+S,4,6,SEDANG,Sedang,
+S,7,9,TINGGI,Tinggi,
+B,0,3,RENDAH,Rendah,"Mandiri (dari segi emosi). | Tidak mudah dipengaruhi tekanan kelompok. | Penyendiri. | Kurang peka terhadap sikap dan kebutuhan kelompok. | Mungkin sulit menyesuaikan diri."
+B,4,6,SEDANG,Sedang,
+B,7,9,TINGGI,Tinggi,
+O,0,3,RENDAH,Rendah,"Tidak mencari atau menghindari hubungan antar pribadi di lingkungan kerja. | Mampu menjaga jarak."
+O,4,6,SEDANG,Sedang,
+O,7,9,TINGGI,Tinggi,
+X,0,3,RENDAH,Rendah,
+X,4,6,SEDANG,Sedang,"Mengharapkan pengakuan lingkungan. | Tidak mau diabaikan. | Tidak mencari-cari perhatian."
+X,7,9,TINGGI,Tinggi,
+E,0,3,RENDAH,Rendah,"Terbuka. | Mudah mengungkap pendapat atau perasaannya mengenai suatu hal kepada orang lain."
+E,4,6,SEDANG,Sedang,
+E,7,9,TINGGI,Tinggi,
+K,0,3,RENDAH,Rendah,
+K,4,6,SEDANG,Sedang,"Tidak mencari atau menghindari konflik. | Mau mendengarkan pandangan orang lain. | Dapat menjadi keras kepala saat mempertahankan pandangannya."
+K,7,9,TINGGI,Tinggi,
+Z,0,3,RENDAH,Rendah,
+Z,4,6,SEDANG,Sedang,"Mudah beradaptasi. | Cukup menyukai perubahan."
+Z,7,9,TINGGI,Tinggi,

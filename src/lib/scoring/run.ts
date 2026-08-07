@@ -66,6 +66,10 @@ export async function calculateAttemptResult(attemptId: string) {
       name: d.name,
       strengths: d.strengths,
       weaknesses: d.weaknesses,
+      groupLabel: d.groupLabel,
+      description: d.description,
+      lowMeaning: d.lowMeaning,
+      highMeaning: d.highMeaning,
       sortOrder: d.sortOrder,
     })),
     profiles: def.profiles.map((p) => ({

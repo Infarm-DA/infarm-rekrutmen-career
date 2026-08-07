@@ -1,0 +1,249 @@
+Keterangan 20 faktor PAPI Kostick.
+Berkas ini DATA, bukan kode — silakan diedit HRD/psikolog tanpa menyentuh aplikasi.
+Jalankan `npm run import:papi` setelah mengubahnya.
+
+Format:
+  Bagian ### KELOMPOK  : "Nama Kelompok | penjelasan kelompok"
+  Bagian ### FAKTOR     : blok KODE/NAMA/KELOMPOK/KETERANGAN/ARTI SKOR RENDAH/ARTI SKOR TINGGI
+
+Skor tiap faktor berkisar 0..9 karena setiap huruf muncul tepat 9 kali di antara
+180 pernyataan. Jumlah skor kedua puluh faktor selalu 90.
+
+
+### KELOMPOK
+
+Arah Kerja | Arah Kerja individu dalam menyelesaikan tugas dilihat dari bagaimana individu terdorong menghasilkan tugas yang berkualitas (A), menyelesaikan tugas secara mandiri (N) dan bagaimana ia bekerja keras mencapai tujuannya (G).
+Tipe Kerja | Tipe Kerja adalah cara individu dalam mengatur tugasnya, dengan melihat kecenderungan akan keteraturan prosedur (C), kecenderungan saat dihadapkan dengan tugas yang penuh detail (D), dan cara dalam mengorganisir tugas-tugas (R).
+Aktivitas Kerja | Aktivitas Kerja adalah cara individu dalam memandang waktu pengerjaan tugas (T) dan kecenderungan energi yang dimiliki untuk mengerjakan tugas yang bersifat mobile atau di belakang meja (V).
+Kepatuhan | Kepatuhan adalah kebutuhan individu mengenai arahan/instruksi (W) dan juga kecenderungan individu menempatkan diri terhadap posisi atasannya/perusahaan (F).
+Kepemimpinan | Kepemimpinan adalah dorongan individu untuk tampil percaya diri berperan sebagai pemimpin (L), mengarahkan dan mengajarkan anggota bagaimana mengerjakan tugas (P), dan mengambil keputusan untuk kelompok (I).
+Relasi Sosial | Relasi Sosial adalah kecenderungan individu untuk membangun suasana akrab dalam berinteraksi (S), menjadi bagian dari kelompok (B), menjalin perasaan intim/kasih sayang (O), dan kebutuhan untuk diperhatikan oleh kelompok (X).
+Temperamen | Temperamen adalah gambaran emosi individu ketika menghadapi tekanan (E), keberanian untuk berkonfrontasi jika menemukan masalah/berbeda pendapat (K), dan sikap terkait perubahan di lingkungan (Z).
+
+
+### FAKTOR
+
+KODE: A
+NAMA: Kebutuhan Berprestasi
+KELOMPOK: Arah Kerja
+KETERANGAN:
+Kebutuhan Berprestasi adalah hasrat untuk menghasilkan tugas yang berkualitas.
+ARTI SKOR RENDAH:
+- Individu ragu-ragu akan potensi dirinya.
+ARTI SKOR TINGGI:
+- Individu merupakan seorang ambisius yang justru dapat mengganggu rekan kerja di dalam kelompok.
+
+KODE: N
+NAMA: Penyelesaian Tugas Secara Mandiri
+KELOMPOK: Arah Kerja
+KETERANGAN:
+Penyelesaian Tugas Secara Mandiri adalah gambaran fokus dan sikap individu dalam menyelesaikan tugas-tugasnya.
+ARTI SKOR RENDAH:
+- Individu mampu menangani beberapa tugas sekaligus.
+- Atau konsentrasinya mudah terganggu ketika menyelesaikan sebuah tugas.
+ARTI SKOR TINGGI:
+- Individu sangat fokus dalam mengerjakan satu tugas sehingga susah mengerjakan beberapa tugas sekaligus.
+
+KODE: G
+NAMA: Peran Untuk Bekerja Keras
+KELOMPOK: Arah Kerja
+KETERANGAN:
+Peran Untuk Bekerja Keras adalah gambaran usaha individu untuk mengeluarkan energi saat mengerjakan tugas.
+ARTI SKOR RENDAH:
+- Individu tersebut malas.
+- Atau justru memiliki kecenderungan membuat sistem yang efisien dan efektif agar mempermudah tugasnya.
+ARTI SKOR TINGGI:
+- Individu ingin dilihat orang lain sibuk meskipun mengerjakan tugas yang tidak terlalu penting.
+
+KODE: C
+NAMA: Peran Teratur
+KELOMPOK: Tipe Kerja
+KETERANGAN:
+Peran Teratur adalah kecenderungan individu untuk mengikuti keteraturan prosedur dalam menyelesaikan tugas-tugasnya.
+ARTI SKOR RENDAH:
+- Individu fleksibel terhadap situasi.
+- Atau cenderung mengabaikan prosedur yang ada.
+ARTI SKOR TINGGI:
+- Individu sistematis sesuai prosedur.
+- Atau justru menjadi kaku dalam menghadapi situasi-situasi genting.
+
+KODE: D
+NAMA: Peran Bekerja Dengan Hal Rinci
+KELOMPOK: Tipe Kerja
+KETERANGAN:
+Peran Bekerja Dengan Hal Rinci adalah kecenderungan individu untuk peduli terhadap detail data.
+ARTI SKOR RENDAH:
+- Individu mampu membedakan mana pekerjaan yang bersifat makro dan mana yang bersifat mikro.
+ARTI SKOR TINGGI:
+- Individu dapat terlalu terlibat dengan detail data sehingga melupakan tujuan utama pengerjaan suatu tugas.
+
+KODE: R
+NAMA: Peran Teoritis
+KELOMPOK: Tipe Kerja
+KETERANGAN:
+Peran Teoritis adalah pijakan individu dalam mengerjakan tugas berdasarkan konsep teori atau merujuk pada pengalaman praktis masa lalu/intuisi.
+ARTI SKOR RENDAH:
+- Individu bekerja tanpa perencanaan.
+ARTI SKOR TINGGI:
+- Individu memiliki akar konsep atau teori dalam mengerjakan tugas.
+- Atau terlalu larut dalam gagasan sehingga mengawang-ngawang dan sulit dimengerti orang lain.
+
+KODE: T
+NAMA: Peran Tempo Kerja
+KELOMPOK: Aktivitas Kerja
+KETERANGAN:
+Peran Tempo Kerja adalah sikap individu mengenai waktu dalam penyelesaian tugas.
+ARTI SKOR RENDAH:
+- Individu kurang memiliki rasa urgensi dalam penyelesaian tugas.
+ARTI SKOR TINGGI:
+- Individu sangat ingin segera menyelesaikan tugas sehingga menjadi tegang dan justru ceroboh (melakukan kesalahan).
+
+KODE: V
+NAMA: Dorongan Energi
+KELOMPOK: Aktivitas Kerja
+KETERANGAN:
+Dorongan Energi adalah gambaran kecenderungan energi yang dimiliki dengan kecocokan karakter tugas yang dikerjakan (di belakang meja atau enerjik/suka berpindah dari satu area ke area lain).
+ARTI SKOR RENDAH:
+- Individu suka bekerja di belakang meja.
+ARTI SKOR TINGGI:
+- Individu suka melakukan aktivitas fisik atau tidak betah jika harus mengerjakan pekerjaan di belakang meja.
+
+KODE: W
+NAMA: Kebutuhan Peraturan
+KELOMPOK: Kepatuhan
+KETERANGAN:
+Kebutuhan Peraturan adalah kebutuhan individu akan adanya peraturan/instruksi dalam pengerjaan sebuah tugas.
+ARTI SKOR RENDAH:
+- Individu dapat bekerja dengan instruksi umum.
+- Dapat pula berarti individu mengabaikan peraturan yang ada.
+ARTI SKOR TINGGI:
+- Individu sangat taat terhadap peraturan.
+- Dapat pula kurang memiliki inisiatif karena berharap "disuapi" oleh atasan/perusahaan.
+
+KODE: F
+NAMA: Penempatan Diri Kepada Atasan
+KELOMPOK: Kepatuhan
+KETERANGAN:
+Penempatan Diri Kepada Atasan adalah kecenderungan sikap individu terhadap kehadiran atasan.
+ARTI SKOR RENDAH:
+- Individu mampu bekerja dengan mandiri tanpa campur tangan orang lain.
+- Dapat pula berarti tidak puas dan mempertanyakan kewenangan atasan.
+ARTI SKOR TINGGI:
+- Individu sadar akan harapan atasan.
+- Dapat menimbulkan kesan "menjilat" atau tidak berani mengungkapkan pendapat yang berbeda kepada atasan.
+
+KODE: L
+NAMA: Peran Memimpin
+KELOMPOK: Kepemimpinan
+KETERANGAN:
+Peran Memimpin adalah tingkat kepercayaan diri individu untuk berperan menjadi pemimpin di dalam kelompok.
+ARTI SKOR RENDAH:
+- Individu menghayati dirinya sebagai seorang bawahan.
+- Pasif di dalam kelompok.
+ARTI SKOR TINGGI:
+- Individu sangat percaya diri untuk berperan menjadi pemimpin.
+- Bahkan lebih mementingkan status kepemimpinannya daripada efektivitas kerja kelompok.
+
+KODE: P
+NAMA: Kebutuhan Membimbing dan Mengarahkan
+KELOMPOK: Kepemimpinan
+KETERANGAN:
+Kebutuhan Membimbing dan Mengarahkan adalah kecenderungan individu untuk membimbing dan mengarahkan kinerja anggota.
+ARTI SKOR RENDAH:
+- Individu tidak mau mengontrol orang lain.
+ARTI SKOR TINGGI:
+- Individu sangat dominan dan tidak ingin berada di bawah kepemimpinan orang lain.
+
+KODE: I
+NAMA: Peran Pembuat Keputusan
+KELOMPOK: Kepemimpinan
+KETERANGAN:
+Peran Pembuat Keputusan adalah sikap individu saat dituntut untuk mengambil keputusan di dalam kelompok.
+ARTI SKOR RENDAH:
+- Individu tidak mau mengambil keputusan untuk kelompok.
+ARTI SKOR TINGGI:
+- Individu sangat percaya diri dalam memutuskan dan mengambil risiko.
+- Atau tidak sabar dan langsung melompat pada keputusan.
+
+KODE: S
+NAMA: Peran Menjalin Interaksi
+KELOMPOK: Relasi Sosial
+KETERANGAN:
+Peran Menjalin Interaksi adalah minat dan tingkat keluwesan individu dalam membangun hubungan dengan rekan kerja.
+ARTI SKOR RENDAH:
+- Individu dapat bekerja sendiri tanpa kehadiran orang lain.
+- Atau kaku dalam membangun suasana.
+ARTI SKOR TINGGI:
+- Individu memiliki inisiatif tinggi untuk membangun relasi.
+- Atau terlalu banyak menghabiskan waktu untuk aktivitas sosial sehingga mengganggu deadline pekerjaan.
+
+KODE: B
+NAMA: Menjadi Bagian Dari Kelompok
+KELOMPOK: Relasi Sosial
+KETERANGAN:
+Menjadi Bagian Dari Kelompok adalah kecenderungan individu untuk merasa menjadi bagian dari kelompok.
+ARTI SKOR RENDAH:
+- Individu merupakan pribadi yang mandiri sehingga tidak mudah terpengaruh oleh tekanan kelompok (objektif).
+ARTI SKOR TINGGI:
+- Individu suka bergabung dengan kelompok.
+- Atau terlalu tergantung terhadap kelompok.
+
+KODE: O
+NAMA: Kebutuhan Kedekatan dan Kasih Sayang
+KELOMPOK: Relasi Sosial
+KETERANGAN:
+Kebutuhan Kedekatan dan Kasih Sayang adalah kecenderungan individu untuk membangun persahabatan yang tulus di dalam kelompok.
+ARTI SKOR RENDAH:
+- Individu lebih mengutamakan berinteraksi terkait hal-hal kedinasan.
+ARTI SKOR TINGGI:
+- Individu sangat memikirkan kebutuhan orang lain.
+- Atau terlalu terlibat dengan individu tertentu sehingga bersifat subjektif dalam pelaksanaan tugas.
+
+KODE: X
+NAMA: Kebutuhan Untuk Diperhatikan
+KELOMPOK: Relasi Sosial
+KETERANGAN:
+Kebutuhan Untuk Diperhatikan adalah kebutuhan individu untuk mendapatkan pengakuan dari lingkungannya.
+ARTI SKOR RENDAH:
+- Individu tidak terlalu suka menonjolkan diri.
+- Atau merendahkan kapasitas diri/pemalu.
+ARTI SKOR TINGGI:
+- Individu merasa nyaman menjadi pusat perhatian.
+- Atau justru menyombongkan diri.
+
+KODE: E
+NAMA: Peran Pengendalian Emosi
+KELOMPOK: Temperamen
+KETERANGAN:
+Peran Pengendalian Emosi adalah bentuk ekspresi individu ketika menghadapi tekanan.
+ARTI SKOR RENDAH:
+- Individu tipikal seorang yang berterus terang/terbuka terhadap perasaan.
+- Atau tidak dapat mengendalikan emosinya.
+ARTI SKOR TINGGI:
+- Individu merupakan seorang yang tenang.
+- Atau susah menyampaikan perasaannya kepada orang lain.
+
+KODE: K
+NAMA: Kebutuhan Untuk Agresif
+KELOMPOK: Temperamen
+KETERANGAN:
+Kebutuhan Untuk Agresif adalah dorongan individu untuk menghadapi konflik.
+ARTI SKOR RENDAH:
+- Individu tipikal seorang yang sabar.
+- Atau justru lari dari masalah.
+ARTI SKOR TINGGI:
+- Individu merupakan seorang agresif.
+- Atau mudah tersinggung karena mudah berpikir negatif.
+
+KODE: Z
+NAMA: Kebutuhan Untuk Berubah
+KELOMPOK: Temperamen
+KETERANGAN:
+Kebutuhan Untuk Berubah adalah gambaran penyesuaian diri individu ketika menghadapi perubahan di lingkungan kerja.
+ARTI SKOR RENDAH:
+- Individu merupakan seorang yang konservatif.
+- Menolak perubahan.
+- Atau nyaman melakukan tugas yang rutin (tidak dinamis).
+ARTI SKOR TINGGI:
+- Individu merasa antusias terhadap perubahan.
+- Atau mudah bosan jika melakukan tugas yang monoton.

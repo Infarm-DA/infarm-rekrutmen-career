@@ -643,7 +643,8 @@ model ProfileRule {
 
 /// Keterangan tiap dimensi: nama lengkap, kelebihan, dan kekurangan.
 /// Dipakai test yang hasilnya berupa profil PER DIMENSI, bukan satu nomor
-/// profil gabungan — mis. Belbin (9 peran), dan nanti Holland (6 tipe).
+/// profil gabungan — mis. Belbin (9 peran), PAPI Kostick (20 faktor), dan
+/// nanti Holland (6 tipe).
 model DimensionReference {
   id String @id @default(cuid())
 
@@ -658,6 +659,18 @@ model DimensionReference {
   /// Poin kelebihan dan kekurangan peran ini.
   strengths  String[]
   weaknesses String[]
+
+  /// Kelompok tampilan, mis. PAPI: "Arah Kerja". Null untuk test yang tidak
+  /// mengelompokkan dimensinya (Belbin).
+  groupLabel String? @map("group_label")
+
+  /// Penjelasan dimensi ini — pada lembar PAPI berjudul "Keterangan".
+  description String?
+
+  /// Arti skor rendah dan skor tinggi. Selain informatif, dipakai halaman hasil
+  /// sebagai teks pengganti selama deskripsi per rentang pada norma belum diisi.
+  lowMeaning  String[] @map("low_meaning")
+  highMeaning String[] @map("high_meaning")
 
   /// Urutan tampil di dashboard.
   sortOrder Int @default(0) @map("sort_order")

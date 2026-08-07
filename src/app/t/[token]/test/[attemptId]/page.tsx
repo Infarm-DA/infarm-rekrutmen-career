@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { isAttemptFinished, resolveCandidateSession, timeState } from '@/lib/candidate-session';
 import BelbinRunner from './BelbinRunner';
 import DiscRunner from './DiscRunner';
+import PapiRunner from './PapiRunner';
 import StartPanel from './StartPanel';
 
 export const dynamic = 'force-dynamic';
@@ -61,7 +62,8 @@ export default async function TestPage({
     );
   }
 
-  if (def.type !== TestType.DISC && def.type !== TestType.BELBIN) {
+  const SUPPORTED: TestType[] = [TestType.DISC, TestType.BELBIN, TestType.PAPI_KOSTICK];
+  if (!SUPPORTED.includes(def.type)) {
     return (
       <main className="mx-auto max-w-2xl p-6">
         <p className="rounded bg-amber-50 p-4 text-sm text-amber-800">
@@ -86,6 +88,34 @@ export default async function TestPage({
 
   // Sisa waktu awal diambil dari SERVER, bukan dihitung di browser.
   const time = timeState(attempt);
+
+  if (def.type === TestType.PAPI_KOSTICK) {
+    const savedChoices = Object.fromEntries(
+      attempt.responses.map((r) => [
+        r.testItemId,
+        (r.answer as { choice?: string | null })?.choice ?? null,
+      ]),
+    );
+
+    return (
+      <PapiRunner
+        token={params.token}
+        attemptId={attempt.id}
+        testName={def.name}
+        instructions={def.instructions}
+        initialRemainingSeconds={time.remainingSeconds}
+        items={def.items.map((item) => ({
+          id: item.id,
+          itemNumber: item.itemNumber,
+          options: item.options.map((o) => ({
+            optionKey: o.optionKey,
+            statement: o.statement,
+          })),
+        }))}
+        savedAnswers={savedChoices}
+      />
+    );
+  }
 
   if (def.type === TestType.BELBIN) {
     const savedAllocations = Object.fromEntries(

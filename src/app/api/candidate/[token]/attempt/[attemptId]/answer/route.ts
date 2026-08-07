@@ -6,6 +6,7 @@ import {
   answerPayloadSchema,
   belbinAnswerSchema,
   discAnswerSchema,
+  papiAnswerSchema,
   BELBIN_POINTS_PER_ITEM,
 } from '@/lib/validation';
 
@@ -111,6 +112,18 @@ export async function POST(
         Object.entries(belbin.data.allocations).filter(([, v]) => v > 0),
       ),
     };
+  }
+
+  if (attempt.testDefinition.type === TestType.PAPI_KOSTICK) {
+    const papi = papiAnswerSchema.safeParse(answer);
+    if (!papi.success) {
+      return NextResponse.json({ message: 'Jawaban tidak valid.' }, { status: 400 });
+    }
+    const keys = new Set(item.options.map((o) => o.optionKey));
+    if (papi.data.choice !== null && !keys.has(papi.data.choice)) {
+      return NextResponse.json({ message: 'Pilihan tidak dikenali.' }, { status: 400 });
+    }
+    answer = papi.data;
   }
 
   await prisma.rawResponse.upsert({
