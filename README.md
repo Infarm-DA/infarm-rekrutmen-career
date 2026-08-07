@@ -256,6 +256,5 @@ tanda serupa akan menolak import, bukan diam-diam masuk.
 - Baris norma `CATEGORY` (batas tinggi/sedang/rendah).
 - Sel kosong tabel Line −: dimensi S pada selisih +6.
 - Aturan untuk dua kombinasi tanda yang belum tercakup 40 rumus.
-- `prisma migrate` belum pernah dijalankan — belum ada PostgreSQL terhubung.
-- UI HRD untuk membuat link undangan (sementara lewat API).
+- Penyapu otomatis sesi yang ditinggal kandidat (butuh cron saat sudah online).
 - Modul Holland & PAPI Kostick.

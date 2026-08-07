@@ -3,11 +3,19 @@ import { AttemptStatus, ResultStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { requireHrd } from '@/lib/guards';
 import { formatDateTime, sessionStatusLabel } from '@/lib/labels';
+import CreateLinkPanel from './CreateLinkPanel';
 
 export const dynamic = 'force-dynamic';
 
 export default async function HrdDashboardPage() {
   await requireHrd();
+
+  const tests = await prisma.testDefinition.findMany({
+    where: { isActive: true },
+    orderBy: [{ code: 'asc' }, { version: 'desc' }],
+    distinct: ['code'],
+    select: { code: true, name: true, durationSeconds: true },
+  });
 
   const sessions = await prisma.testSession.findMany({
     orderBy: { createdAt: 'desc' },
@@ -26,13 +34,14 @@ export default async function HrdDashboardPage() {
 
   return (
     <main className="mx-auto max-w-6xl p-6">
-      <div className="mb-6 flex items-end justify-between">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">Kandidat</h1>
           <p className="text-sm text-slate-500">
             {sessions.length} sesi terbaru. Klik untuk melihat hasil dan jawaban mentah.
           </p>
         </div>
+        <CreateLinkPanel tests={tests} />
       </div>
 
       <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
@@ -51,7 +60,7 @@ export default async function HrdDashboardPage() {
             {sessions.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
-                  Belum ada sesi test. Buat link undangan lewat <code>POST /api/hrd/sessions</code>.
+                  Belum ada sesi test. Tekan “Buat link kandidat” di atas untuk memulai.
                 </td>
               </tr>
             )}
