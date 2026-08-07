@@ -9,6 +9,7 @@ export default function StartPanel({
   name,
   durationSeconds,
   itemCount,
+  itemLabel,
   instructions,
 }: {
   token: string;
@@ -16,6 +17,8 @@ export default function StartPanel({
   name: string;
   durationSeconds: number;
   itemCount: number;
+  /** Sebutan satuan soal: "blok" untuk DISC, "soal" untuk Belbin. */
+  itemLabel: string;
   instructions: string | null;
 }) {
   const router = useRouter();
@@ -48,7 +51,9 @@ export default function StartPanel({
           </div>
           <div className="rounded bg-slate-50 p-3">
             <dt className="text-slate-500">Jumlah soal</dt>
-            <dd className="font-medium">{itemCount} blok</dd>
+            <dd className="font-medium">
+              {itemCount} {itemLabel}
+            </dd>
           </div>
         </dl>
 

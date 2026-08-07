@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { AttemptStatus, TestType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { isAttemptFinished, resolveCandidateSession, timeState } from '@/lib/candidate-session';
+import BelbinRunner from './BelbinRunner';
 import DiscRunner from './DiscRunner';
 import StartPanel from './StartPanel';
 
@@ -54,12 +55,13 @@ export default async function TestPage({
         name={def.name}
         durationSeconds={attempt.durationSeconds}
         itemCount={def.items.length}
+        itemLabel={def.type === TestType.DISC ? 'blok' : 'soal'}
         instructions={def.instructions}
       />
     );
   }
 
-  if (def.type !== TestType.DISC) {
+  if (def.type !== TestType.DISC && def.type !== TestType.BELBIN) {
     return (
       <main className="mx-auto max-w-2xl p-6">
         <p className="rounded bg-amber-50 p-4 text-sm text-amber-800">
@@ -84,6 +86,35 @@ export default async function TestPage({
 
   // Sisa waktu awal diambil dari SERVER, bukan dihitung di browser.
   const time = timeState(attempt);
+
+  if (def.type === TestType.BELBIN) {
+    const savedAllocations = Object.fromEntries(
+      attempt.responses.map((r) => [
+        r.testItemId,
+        ((r.answer as { allocations?: Record<string, number> })?.allocations ?? {}),
+      ]),
+    );
+
+    return (
+      <BelbinRunner
+        token={params.token}
+        attemptId={attempt.id}
+        testName={def.name}
+        instructions={def.instructions}
+        initialRemainingSeconds={time.remainingSeconds}
+        items={def.items.map((item) => ({
+          id: item.id,
+          itemNumber: item.itemNumber,
+          prompt: item.prompt,
+          options: item.options.map((o) => ({
+            optionKey: o.optionKey,
+            statement: o.statement,
+          })),
+        }))}
+        savedAnswers={savedAllocations}
+      />
+    );
+  }
 
   const saved = Object.fromEntries(
     attempt.responses.map((r) => [

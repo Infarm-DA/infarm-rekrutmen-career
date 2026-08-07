@@ -11,8 +11,10 @@ import {
   signedNumber,
 } from '@/lib/labels';
 import type { CalculationStep } from '@/lib/scoring/types';
+import { TestType } from '@prisma/client';
 import ReviewActions from './ReviewActions';
 import { DiscProfileCards, type LineProfile } from './DiscProfile';
+import { BelbinProfile, type BelbinRole, type BelbinTopRole } from './BelbinProfile';
 
 export const dynamic = 'force-dynamic';
 
@@ -64,6 +66,8 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
   const warnings = (result.warnings as string[] | null) ?? [];
   const summary = (result.summary as Record<string, unknown> | null) ?? null;
   const status = resultStatusLabel[result.status];
+
+  const isBelbin = attempt.testDefinition.type === TestType.BELBIN;
 
   const selves = [
     summary?.maskPublicSelf,
@@ -131,7 +135,18 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
         </p>
       ) : (
         <>
-          {selves.length > 0 && (
+          {isBelbin && Array.isArray(summary.roles) && (
+            <section className="mt-6">
+              <BelbinProfile
+                roles={summary.roles as BelbinRole[]}
+                topRoles={(summary.topRoles ?? []) as BelbinTopRole[]}
+                totalPoin={Number(summary.totalPoin ?? 0)}
+                totalPoinSeharusnya={Number(summary.totalPoinSeharusnya ?? 0)}
+              />
+            </section>
+          )}
+
+          {!isBelbin && selves.length > 0 && (
             <section className="mt-6">
               <DiscProfileCards profiles={selves} />
             </section>
@@ -152,6 +167,7 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
           )}
 
           {/* ---------- B · RINCIAN ---------- */}
+          {!isBelbin && (
           <Section title="Rincian skor" subtitle="Susunannya mengikuti lembar kerja: tally, lalu skor standar.">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -216,39 +232,111 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
               )}
             </p>
           </Section>
+          )}
 
           <Section
-            title="Kontribusi tiap blok"
-            subtitle="Apa yang dipilih kandidat di tiap blok, dan menambah nilai ke dimensi mana."
+            title={isBelbin ? 'Pembagian poin tiap soal' : 'Kontribusi tiap blok'}
+            subtitle={
+              isBelbin
+                ? 'Poin yang diberikan kandidat, dan peran mana yang bertambah.'
+                : 'Apa yang dipilih kandidat di tiap blok, dan menambah nilai ke dimensi mana.'
+            }
             collapsed
           >
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
-                  <tr>
-                    <th className="py-2 pr-3">Blok</th>
-                    <th className="py-2 pr-3">Dipilih “Paling”</th>
-                    <th className="py-2 pr-3 text-center">Nilai</th>
-                    <th className="py-2 pr-3">Dipilih “Kurang”</th>
-                    <th className="py-2 text-center">Nilai</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {attempt.responses.map((r) => {
-                    const answer = r.answer as { most?: string | null; least?: string | null };
-                    const most = r.testItem.options.find((o) => o.optionKey === answer.most);
-                    const least = r.testItem.options.find((o) => o.optionKey === answer.least);
+              {isBelbin ? (
+                <table className="w-full text-sm">
+                  <thead className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+                    <tr>
+                      <th className="py-2 pr-3">Soal</th>
+                      <th className="py-2 pr-3">Pernyataan yang diberi poin</th>
+                      <th className="py-2 pr-3">Peran</th>
+                      <th className="py-2 text-right">Poin</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {attempt.responses.map((r) => {
+                      const allocations =
+                        (r.answer as { allocations?: Record<string, number> })?.allocations ?? {};
+                      const rows = Object.entries(allocations)
+                        .filter(([, v]) => v > 0)
+                        .map(([key, points]) => ({
+                          points,
+                          option: r.testItem.options.find((o) => o.optionKey === key),
+                        }));
+                      const total = rows.reduce((a, b) => a + b.points, 0);
 
-                    return (
-                      <tr key={r.id} className="border-b border-slate-100 align-top last:border-0">
-                        <td className="py-2 pr-3 tabular-nums text-slate-500">{r.itemNumber}</td>
-                        <Pick option={most} scoreSet="GRAPH_I" />
-                        <Pick option={least} scoreSet="GRAPH_II" />
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                      if (rows.length === 0) {
+                        return (
+                          <tr key={r.id} className="border-b border-slate-100 last:border-0">
+                            <td className="py-2 pr-3 tabular-nums text-slate-500">{r.itemNumber}</td>
+                            <td colSpan={3} className="py-2 text-slate-400">
+                              — tidak ada poin diberikan —
+                            </td>
+                          </tr>
+                        );
+                      }
+
+                      return rows.map((row, i) => (
+                        <tr
+                          key={`${r.id}-${row.option?.optionKey ?? i}`}
+                          className={`align-top ${
+                            i === rows.length - 1 ? 'border-b border-slate-100' : ''
+                          }`}
+                        >
+                          <td className="py-2 pr-3 tabular-nums text-slate-500">
+                            {i === 0 && (
+                              <>
+                                {r.itemNumber}
+                                {total !== 10 && (
+                                  <span
+                                    className="ml-1 rounded bg-amber-100 px-1 text-[10px] text-amber-800"
+                                    title={`Total soal ini ${total} poin, seharusnya 10`}
+                                  >
+                                    {total}
+                                  </span>
+                                )}
+                              </>
+                            )}
+                          </td>
+                          <td className="py-2 pr-3">{row.option?.statement ?? '—'}</td>
+                          <td className="py-2 pr-3 font-mono text-xs text-slate-500">
+                            {row.option?.dimension ?? '—'}
+                          </td>
+                          <td className="py-2 text-right font-medium tabular-nums">{row.points}</td>
+                        </tr>
+                      ));
+                    })}
+                  </tbody>
+                </table>
+              ) : (
+                <table className="w-full text-sm">
+                  <thead className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+                    <tr>
+                      <th className="py-2 pr-3">Blok</th>
+                      <th className="py-2 pr-3">Dipilih “Paling”</th>
+                      <th className="py-2 pr-3 text-center">Nilai</th>
+                      <th className="py-2 pr-3">Dipilih “Kurang”</th>
+                      <th className="py-2 text-center">Nilai</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {attempt.responses.map((r) => {
+                      const answer = r.answer as { most?: string | null; least?: string | null };
+                      const most = r.testItem.options.find((o) => o.optionKey === answer.most);
+                      const least = r.testItem.options.find((o) => o.optionKey === answer.least);
+
+                      return (
+                        <tr key={r.id} className="border-b border-slate-100 align-top last:border-0">
+                          <td className="py-2 pr-3 tabular-nums text-slate-500">{r.itemNumber}</td>
+                          <Pick option={most} scoreSet="GRAPH_I" />
+                          <Pick option={least} scoreSet="GRAPH_II" />
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
             </div>
           </Section>
 
@@ -303,9 +391,17 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
           <table className="w-full text-sm">
             <thead className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
               <tr>
-                <th className="py-2 pr-3">Blok</th>
-                <th className="py-2 pr-3">Paling</th>
-                <th className="py-2 pr-3">Kurang</th>
+                <th className="py-2 pr-3">{isBelbin ? 'Soal' : 'Blok'}</th>
+                {isBelbin ? (
+                  <th className="py-2 pr-3" colSpan={2}>
+                    Poin yang tersimpan
+                  </th>
+                ) : (
+                  <>
+                    <th className="py-2 pr-3">Paling</th>
+                    <th className="py-2 pr-3">Kurang</th>
+                  </>
+                )}
                 <th className="py-2">Waktu jawab</th>
               </tr>
             </thead>
@@ -317,7 +413,34 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                   </td>
                 </tr>
               )}
-              {attempt.responses.map((r) => {
+              {isBelbin &&
+                attempt.responses.map((r) => {
+                  const allocations =
+                    (r.answer as { allocations?: Record<string, number> })?.allocations ?? {};
+                  const entries = Object.entries(allocations).filter(([, v]) => v > 0);
+                  return (
+                    <tr key={r.id} className="border-b border-slate-100 align-top last:border-0">
+                      <td className="py-2 pr-3 tabular-nums text-slate-500">{r.itemNumber}</td>
+                      <td className="py-2 pr-3 font-mono text-xs" colSpan={2}>
+                        {entries.length === 0 ? (
+                          <span className="text-slate-400">— kosong —</span>
+                        ) : (
+                          entries.map(([k, v]) => `${k}=${v}`).join('  ')
+                        )}
+                      </td>
+                      <td className="py-2 text-xs text-slate-500">
+                        {formatDateTime(r.answeredAt, true)}
+                        {r.isLate && (
+                          <span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-red-700">
+                            setelah waktu habis
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              {!isBelbin &&
+                attempt.responses.map((r) => {
                 const answer = r.answer as { most?: string | null; least?: string | null };
                 const text = (key?: string | null) => {
                   if (!key) return <span className="text-slate-400">— tidak dipilih —</span>;

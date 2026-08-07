@@ -1,0 +1,64 @@
+soal,prompt,option_key,statement,peran
+1,"Menurut saya, saya bisa berkontribusi ke tim karena...",A,"Saya cepat melihat dan memanfaatkan peluang yang ada.",RI
+1,,B,"Saya mudah bekerja sama dengan banyak orang.",TW
+1,,C,"Saya biasanya tahu ide mana yang realistis dan bisa berhasil.",IM
+1,,D,"Saya efektif dalam menindaklanjuti banyak hal.",CF
+1,,E,"Saya pandai mengajak orang bicara saat tahu mereka punya ide bagus untuk kelompok.",CO
+1,,F,"Pengetahuan dan pengalaman teknis saya adalah kelebihan utama saya.",SP
+1,,G,"Saya bisa memberi alasan masuk akal untuk pilihan lain, tanpa memihak.",ME
+1,,H,"Menghasilkan ide baru adalah kelebihan alami saya.",PL
+1,,I,"Saya siap tidak disukai untuk sementara, asal hasil akhirnya baik.",SH
+2,"Kalau saya punya kekurangan dalam kerja tim, mungkin karena...",A,"Saya kurang nyaman kalau rapat tidak terstruktur dan terkontrol dengan baik.",IM
+2,,B,"Cara pandang saya yang objektif bikin saya susah ikut antusias bersama rekan kerja.",ME
+2,,C,"Saya sulit memimpin di depan, mungkin karena terlalu peka pada suasana kelompok.",TW
+2,,D,"Saya kadang terlalu asyik dengan ide sendiri sampai lupa apa yang sedang terjadi.",PL
+2,,E,"Rekan kerja sering melihat saya terlalu khawatir soal detail kecil dan kemungkinan kesalahan.",CF
+2,,F,"Saya kadang terlihat keras dan memaksa kalau perlu menyelesaikan sesuatu.",SH
+2,,G,"Saya cenderung terlalu memaklumi pendapat orang lain yang belum tentu benar.",CO
+2,,H,"Saya kurang mau ikut bicara kalau topiknya di luar bidang yang saya kuasai.",SP
+2,,I,"Saya cenderung banyak bicara begitu kelompok mendapat ide baru.",RI
+3,"Saat mengerjakan proyek bersama orang lain...",A,"Saya bisa diandalkan untuk memberi ide orisinal.",PL
+3,,B,"Saya teliti, jadi bisa mencegah kesalahan ceroboh.",CF
+3,,C,"Saya bisa memengaruhi orang lain tanpa memaksa.",CO
+3,,D,"Saya suka mencari ide dan perkembangan terbaru.",RI
+3,,E,"Saya berusaha tetap bersikap profesional.",SP
+3,,F,"Saya percaya penilaian saya membantu menghasilkan keputusan yang tepat.",ME
+3,,G,"Saya selalu siap mendukung saran baik demi kepentingan bersama.",TW
+3,,H,"Saya berani mendorong tindakan agar rapat tidak buang waktu atau lupa tujuan.",SH
+3,,I,"Saya bisa diandalkan memastikan semua pekerjaan penting sudah tertata.",IM
+4,"Cara saya menghadapi karakter orang lain dalam kerja kelompok...",A,"Saya senang meluangkan waktu untuk lebih mengenal rekan kerja.",TW
+4,,B,"Saya tertarik pada semua pandangan, tapi tetap berani mengambil keputusan saat harus diputuskan.",CO
+4,,C,"Saya tidak segan menentang pendapat orang lain atau punya pandangan berbeda sendiri.",SH
+4,,D,"Saya pandai memastikan semuanya berjalan sesuai rencana yang sudah dibuat.",IM
+4,,E,"Saya cenderung menghindari hal yang sudah jelas dan lebih suka mencoba hal baru yang belum pasti.",PL
+4,,F,"Saya siap menggunakan koneksi di luar tim untuk membantu pekerjaan.",RI
+4,,G,"Saya selalu berusaha menyempurnakan setiap pekerjaan yang saya lakukan.",CF
+4,,H,"Saya biasanya bisa menemukan argumen untuk membantah usulan yang kurang tepat.",ME
+4,,I,"Saya berkontribusi kalau saya memang paham betul topiknya.",SP
+5,"Saya merasa puas dalam pekerjaan karena...",A,"Saya suka menganalisis situasi dan mempertimbangkan semua pilihan yang ada.",ME
+5,,B,"Saya bisa memakai keahlian dan pelatihan khusus saya untuk memberi manfaat.",SP
+5,,C,"Saya suka bidang yang membuat saya bisa berimajinasi bebas.",PL
+5,,D,"Saya merasa ""pas"" kalau bisa fokus penuh mengerjakan satu tugas.",CF
+5,,E,"Saya senang mencari solusi praktis untuk suatu masalah.",IM
+5,,F,"Saya suka membangun hubungan kerja yang baik dengan orang lain.",TW
+5,,G,"Saya senang bertemu orang yang punya sesuatu yang baru untuk ditawarkan.",RI
+5,,H,"Saya bisa membuat orang setuju untuk mengambil tindakan yang diperlukan.",CO
+5,,I,"Saya senang punya pengaruh kuat dalam sebuah keputusan.",SH
+6,"Kalau tiba-tiba diberi tugas sulit, waktu terbatas, dan tim orang asing...",A,"Saya akan tenang-tenang saja membaca sebanyak mungkin soal masalah ini.",SP
+6,,B,"Saya akan tetap fokus pada tujuan meski di bawah tekanan.",IM
+6,,C,"Saya akan membuka diskusi untuk memancing ide baru dan menggerakkan tim.",RI
+6,,D,"Saya yakin bisa tetap tenang dan berpikir jernih.",ME
+6,,E,"Saya akan mencari cara memperkecil beban tugas dengan membagi kontribusi sesuai kemampuan masing-masing orang.",CO
+6,,F,"Saya ingin mundur sejenak untuk mencari jalan keluar sebelum jalan buntu makin parah.",PL
+6,,G,"Saya siap memimpin dengan positif kalau merasa tim tidak membuat kemajuan.",SH
+6,,H,"Rasa urgensi alami saya membantu memastikan tim tidak ketinggalan jadwal.",CF
+6,,I,"Saya siap bekerja dengan siapa pun yang membawa pendekatan paling positif.",TW
+7,"Kalau bicara soal masalah yang saya hadapi saat kerja kelompok...",A,"Saya cenderung memperlihatkan ketidaksabaran pada orang yang menghambat kemajuan.",SH
+7,,B,"Saya ragu menyampaikan pendapat kalau harus berhadapan langsung dengan lawan bicara yang kuat.",TW
+7,,C,"Saya merasa buang-buang waktu ikut kelompok, karena lebih baik saya kerjakan sendiri.",SP
+7,,D,"Saya sadar kadang saya menuntut hal dari orang lain yang sebenarnya saya sendiri tidak bisa lakukan.",CO
+7,,E,"Saya mudah bosan dan jadi bergantung pada satu-dua orang yang bisa membangkitkan semangat saya.",RI
+7,,F,"Keinginan saya memastikan semua dikerjakan dengan benar malah kadang memperlambat proses.",CF
+7,,G,"Orang lain mungkin menganggap saya terlalu suka menganalisis dan kurang mengandalkan insting.",ME
+7,,H,"Saya sulit memulai kalau tujuannya belum jelas.",IM
+7,,I,"Saya kadang kurang bisa menjelaskan dan menguraikan hal-hal rumit dengan baik.",PL

@@ -2,7 +2,12 @@ import { NextResponse } from 'next/server';
 import { TestType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { assertAttemptOpen, resolveCandidateSession, timeState } from '@/lib/candidate-session';
-import { answerPayloadSchema, discAnswerSchema } from '@/lib/validation';
+import {
+  answerPayloadSchema,
+  belbinAnswerSchema,
+  discAnswerSchema,
+  BELBIN_POINTS_PER_ITEM,
+} from '@/lib/validation';
 
 /**
  * Toleransi keterlambatan jaringan: jawaban yang tiba <=3 detik setelah deadline
@@ -74,6 +79,38 @@ export async function POST(
       }
     }
     answer = disc.data;
+  }
+
+  if (attempt.testDefinition.type === TestType.BELBIN) {
+    const belbin = belbinAnswerSchema.safeParse(answer);
+    if (!belbin.success) {
+      return NextResponse.json({ message: 'Jawaban tidak valid.' }, { status: 400 });
+    }
+
+    const keys = new Set(item.options.map((o) => o.optionKey));
+    let total = 0;
+    for (const [optionKey, points] of Object.entries(belbin.data.allocations)) {
+      if (!keys.has(optionKey)) {
+        return NextResponse.json({ message: 'Pilihan tidak dikenali.' }, { status: 400 });
+      }
+      total += points;
+    }
+
+    // Pembagian yang belum genap tetap disimpan supaya jawaban kandidat tidak
+    // hilang saat berpindah soal; yang ditolak hanya yang MELEBIHI batas.
+    if (total > BELBIN_POINTS_PER_ITEM) {
+      return NextResponse.json(
+        { message: `Total poin ${total}, maksimal ${BELBIN_POINTS_PER_ITEM} per soal.` },
+        { status: 400 },
+      );
+    }
+
+    // Nilai nol tidak perlu disimpan — mengecilkan data dan memudahkan dibaca.
+    answer = {
+      allocations: Object.fromEntries(
+        Object.entries(belbin.data.allocations).filter(([, v]) => v > 0),
+      ),
+    };
   }
 
   await prisma.rawResponse.upsert({

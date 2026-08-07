@@ -16,7 +16,9 @@
     "import:disc-items": "tsx prisma/import-disc-items.ts",
     "import:disc-norms": "tsx prisma/import-disc-norms.ts",
     "import:disc-profiles": "tsx prisma/import-disc-profiles.ts",
+    "import:belbin": "tsx prisma/import-belbin.ts",
     "verify:disc": "tsx scripts/verify-disc-scoring.ts",
+    "verify:belbin": "tsx scripts/verify-belbin-scoring.ts",
     "link": "tsx scripts/create-link.ts",
     "set-password": "tsx scripts/set-password.ts"
   },

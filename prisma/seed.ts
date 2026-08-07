@@ -50,6 +50,34 @@ async function main() {
     },
   });
   console.log(`Definisi test siap: ${disc.code} v${disc.version} (item bank masih kosong)`);
+
+  const belbin = await prisma.testDefinition.upsert({
+    where: { code_version: { code: 'BELBIN', version: 1 } },
+    update: {},
+    create: {
+      code: 'BELBIN',
+      name: 'Tes Belbin Team Roles',
+      type: TestType.BELBIN,
+      version: 1,
+      // TODO: konfirmasi durasi ke HRD. 15 menit untuk 7 soal.
+      durationSeconds: 15 * 60,
+      scoringMethod: ScoringMethod.BELBIN_POINT_ALLOCATION,
+      formulaVersion: 'v1',
+      instructions:
+        'Setiap soal berisi 9 pernyataan. Bagikan 10 poin di antara pernyataan yang ' +
+        'paling menggambarkan diri Anda. Anda boleh memberikan 10 poin pada satu ' +
+        'pernyataan saja, atau memecahnya ke beberapa pernyataan — asalkan jumlahnya ' +
+        'tepat 10 pada setiap soal. Tidak ada jawaban benar atau salah.',
+      config: {
+        // Urutan ini yang dipakai engine dan tampilan hasil.
+        dimensions: ['IM', 'CO', 'SH', 'PL', 'RI', 'ME', 'TW', 'CF', 'SP'],
+        scoreSets: ['MAIN'],
+        pointsPerItem: 10,
+        topRoles: 3,
+      },
+    },
+  });
+  console.log(`Definisi test siap: ${belbin.code} v${belbin.version} (item bank masih kosong)`);
 }
 
 main()

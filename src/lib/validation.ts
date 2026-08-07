@@ -24,6 +24,17 @@ export const discAnswerSchema = z
     message: 'Most dan Least tidak boleh statement yang sama',
   });
 
+/**
+ * Jawaban Belbin per soal: pembagian poin ke pilihan.
+ * Total 10 divalidasi terpisah di route, karena kandidat boleh menyimpan
+ * pembagian yang belum genap selagi masih mengerjakan.
+ */
+export const belbinAnswerSchema = z.object({
+  allocations: z.record(z.string().min(1).max(4), z.number().int().min(0).max(10)),
+});
+
+export const BELBIN_POINTS_PER_ITEM = 10;
+
 export const answerPayloadSchema = z.object({
   testItemId: z.string().min(1),
   /** Bentuknya tergantung jenis test; divalidasi lagi per jenis di route. */

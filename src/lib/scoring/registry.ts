@@ -1,6 +1,7 @@
 import { ScoringMethod } from '@prisma/client';
 import type { ScoringEngine } from './types';
 import { scoreDisc } from './disc';
+import { scoreBelbin } from './belbin';
 
 /**
  * Peta (metode scoring, versi formula) -> fungsi.
@@ -12,6 +13,9 @@ import { scoreDisc } from './disc';
 const engines: Partial<Record<ScoringMethod, Record<string, ScoringEngine>>> = {
   [ScoringMethod.DISC_FORCED_CHOICE]: {
     v1: scoreDisc,
+  },
+  [ScoringMethod.BELBIN_POINT_ALLOCATION]: {
+    v1: scoreBelbin,
   },
   // [ScoringMethod.HOLLAND_RIASEC_COUNT]: { v1: scoreHolland },
   // [ScoringMethod.PAPI_PAIRED_COMPARISON]: { v1: scorePapi },

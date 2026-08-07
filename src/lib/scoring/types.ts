@@ -97,6 +97,15 @@ export type ScoringInput = {
   /** Rumus penentuan No Profil, urut menaik. Null kalau belum diimport. */
   profileRules?: Array<{ ruleNumber: number; expression: unknown }> | null;
 
+  /** Keterangan tiap dimensi (mis. 9 peran Belbin). Null kalau belum diimport. */
+  dimensionRefs?: Array<{
+    dimension: string;
+    name: string;
+    strengths: string[];
+    weaknesses: string[];
+    sortOrder: number;
+  }> | null;
+
   /** Isi rujukan tiap No Profil. Null kalau belum diimport. */
   profiles?: Array<{
     profileNumber: number;

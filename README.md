@@ -28,7 +28,9 @@ npm run db:seed                 # akun admin + definisi test DISC (item bank mas
 npm run import:disc-norms       # tabel konversi tally -> skor standar (3 line)
 npm run import:disc-items       # item bank + kunci skoring
 npm run import:disc-profiles    # 40 rumus + rujukan kepribadian
+npm run import:belbin           # 7 soal Belbin + keterangan 9 peran
 npm run verify:disc             # verifikasi engine scoring (tanpa database)
+npm run verify:belbin
 npm run dev
 ```
 
@@ -250,6 +252,26 @@ Dua sel pada kolom **D Line 2** (tally 17 dan 18) tertulis positif `6,7` dan `7`
 di sumber, sementara seluruh kolom itu menurun monoton. Disimpan sebagai `-6,7`
 dan `-7`. Validator import memeriksa monotonisitas setiap kolom, jadi kesalahan
 tanda serupa akan menolak import, bukan diam-diam masuk.
+
+## Alur perhitungan Belbin
+
+1. **Pembagian poin.** 7 soal, tiap soal 9 pernyataan yang masing-masing mewakili
+   satu peran. Kandidat membagi tepat 10 poin per soal — boleh 10 di satu
+   pernyataan, boleh dipecah. Total seluruh peran 70.
+2. **Rekap** poin per peran dari ketujuh soal.
+3. **Peringkat** 1–9 tanpa peringkat kembar, mengikuti lembar kerja HRD; skor
+   yang sama diurutkan memakai urutan baku peran (IM CO SH PL RI ME TW CF SP).
+   Seri yang jatuh tepat di batas tiga besar dimunculkan sebagai peringatan.
+4. **Tiga peran teratas** ditampilkan beserta kelebihan dan kekurangannya, plus
+   radar chart sembilan peran.
+
+Tidak ada tabel norma: skornya ipsatif — dibandingkan antar peran dalam diri
+kandidat yang sama, bukan terhadap kelompok pembanding.
+
+Contoh perhitungan manual HRD (total 2/2/7/0/5/20/20/6/8, tiga teratas ME-TW-SP)
+dipakai sebagai kasus uji di `npm run verify:belbin`.
+
+Durasi 15 menit di [seed.ts](prisma/seed.ts) masih asumsi — belum dikonfirmasi HRD.
 
 ## Deploy (Vercel)
 

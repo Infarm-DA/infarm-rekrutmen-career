@@ -1,0 +1,138 @@
+KETERANGAN PERAN BELBIN
+Sumber: dokumen alur perhitungan BELBIN dari HRD Infarm.
+Diimport dengan: npm run import:belbin
+
+==================================================
+KODE : PL
+PERAN : Plant
+==================================================
+
+KELEBIHAN:
+- Kreatif dan imajinatif
+- Tidak umum dalam cara berpikir
+- Mampu menyelesaikan masalah yang sulit
+
+KEKURANGAN:
+- Pelupa
+- Lemah dalam komunikasi
+- Kurang perhatian terhadap hal praktis
+
+==================================================
+KODE : ME
+PERAN : Monitor Evaluator
+==================================================
+
+KELEBIHAN:
+- Berpikir kritis
+- Memiliki kontrol atas diri sendiri
+- Strategis dan mampu membuat keputusan
+- Melihat semua kemungkinan
+- Menilai secara akurat
+
+KEKURANGAN:
+- Terlalu kritis
+- Mudah patah semangat
+- Kurang mampu menginspirasi diri sendiri maupun orang lain
+
+==================================================
+KODE : SP
+PERAN : Specialist
+==================================================
+
+KELEBIHAN:
+- Berpikiran tunggal dan fokus
+- Mampu memotivasi diri sendiri
+- Berdedikasi
+- Memberikan pengetahuan dan keahlian yang jarang diketahui
+
+KEKURANGAN:
+- Cenderung single-minded
+- Kurang tertarik dengan bidang orang lain
+
+==================================================
+KODE : IM
+PERAN : Implementor
+==================================================
+
+KELEBIHAN:
+- Disiplin dan dapat diandalkan
+- Konservatif dan efisien
+- Mampu mengubah ide menjadi tindakan
+
+KEKURANGAN:
+- Cenderung berpikiran tertutup
+- Kurang fleksibel
+- Lambat merespons kesempatan atau kemungkinan baru
+
+==================================================
+KODE : SH
+PERAN : Shaper
+==================================================
+
+KELEBIHAN:
+- Menantang dan dinamis
+- Mampu bekerja dalam tekanan
+- Memiliki tekad dan keberanian menyelesaikan hambatan
+
+KEKURANGAN:
+- Cenderung suka berargumentasi dan berselisih
+- Dapat menunjukkan agresi dalam mengejar hasil
+
+==================================================
+KODE : CF
+PERAN : Completer Finisher
+==================================================
+
+KELEBIHAN:
+- Teliti dan penuh perhatian
+- Mampu menemukan kesalahan dan kekurangan pekerjaan
+- Tepat waktu
+
+KEKURANGAN:
+- Terlalu mencemaskan detail kecil
+- Sulit mendelegasikan tugas karena kurang yakin terhadap kemampuan orang lain
+
+==================================================
+KODE : CO
+PERAN : Coordinator
+==================================================
+
+KELEBIHAN:
+- Dewasa dan percaya diri
+- Pemimpin yang baik
+- Menentukan sasaran dan mendorong pengambilan keputusan
+- Mampu mendelegasikan tugas
+
+KEKURANGAN:
+- Dapat bersifat manipulatif
+- Cenderung mendelegasikan terlalu banyak tugas kepada orang lain
+
+==================================================
+KODE : RI
+PERAN : Resource Investigator
+==================================================
+
+KELEBIHAN:
+- Ekstrovert dan antusias
+- Komunikatif
+- Mencari peluang
+- Mampu mengembangkan kontak
+
+KEKURANGAN:
+- Cenderung kehilangan momentum menjelang akhir proyek
+- Sering melupakan detail kecil
+
+==================================================
+KODE : TW
+PERAN : Team Worker
+==================================================
+
+KELEBIHAN:
+- Kooperatif dan sederhana
+- Cepat mengerti dan diplomatis
+- Fleksibel dan mampu mendengar
+- Menghindari konflik dan menenangkan tim
+
+KEKURANGAN:
+- Mudah terpengaruh
+- Kurang tegas dalam mengambil tindakan ketika diperlukan

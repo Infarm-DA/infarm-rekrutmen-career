@@ -25,6 +25,7 @@ export async function calculateAttemptResult(attemptId: string) {
           },
           profileRules: { orderBy: { ruleNumber: 'asc' } },
           profiles: { orderBy: { profileNumber: 'asc' } },
+          dimensions: { orderBy: { sortOrder: 'asc' } },
         },
       },
       responses: { orderBy: { itemNumber: 'asc' } },
@@ -59,6 +60,13 @@ export async function calculateAttemptResult(attemptId: string) {
     profileRules: def.profileRules.map((r) => ({
       ruleNumber: r.ruleNumber,
       expression: r.expression,
+    })),
+    dimensionRefs: def.dimensions.map((d) => ({
+      dimension: d.dimension,
+      name: d.name,
+      strengths: d.strengths,
+      weaknesses: d.weaknesses,
+      sortOrder: d.sortOrder,
     })),
     profiles: def.profiles.map((p) => ({
       profileNumber: p.profileNumber,

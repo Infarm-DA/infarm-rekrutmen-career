@@ -36,6 +36,7 @@ datasource db {
 
 enum TestType {
   DISC
+  BELBIN
   HOLLAND
   PAPI_KOSTICK
 }
@@ -44,6 +45,8 @@ enum TestType {
 enum ScoringMethod {
   /// DISC: tiap blok 4 statement, pilih 1 Most (+1) dan 1 Least (-1).
   DISC_FORCED_CHOICE
+  /// Belbin: tiap soal 9 pernyataan, kandidat membagi 10 poin di antaranya.
+  BELBIN_POINT_ALLOCATION
   /// Holland/RIASEC: akumulasi count per tipe.
   HOLLAND_RIASEC_COUNT
   /// PAPI Kostick: paired comparison 90 pasang -> 20 skala.
@@ -236,6 +239,7 @@ model TestDefinition {
   normTables   NormTable[]
   profileRules ProfileRule[]
   profiles     ProfileReference[]
+  dimensions   DimensionReference[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -635,6 +639,34 @@ model ProfileRule {
 
   @@unique([testDefinitionId, ruleNumber])
   @@map("profile_rules")
+}
+
+/// Keterangan tiap dimensi: nama lengkap, kelebihan, dan kekurangan.
+/// Dipakai test yang hasilnya berupa profil PER DIMENSI, bukan satu nomor
+/// profil gabungan — mis. Belbin (9 peran), dan nanti Holland (6 tipe).
+model DimensionReference {
+  id String @id @default(cuid())
+
+  testDefinitionId String         @map("test_definition_id")
+  testDefinition   TestDefinition @relation(fields: [testDefinitionId], references: [id], onDelete: Cascade)
+
+  /// Kode dimensi yang dipakai di skoring, mis. "ME" untuk Monitor Evaluator.
+  dimension String
+  /// Nama lengkap yang ditampilkan, mis. "Monitor Evaluator".
+  name String
+
+  /// Poin kelebihan dan kekurangan peran ini.
+  strengths  String[]
+  weaknesses String[]
+
+  /// Urutan tampil di dashboard.
+  sortOrder Int @default(0) @map("sort_order")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([testDefinitionId, dimension])
+  @@map("dimension_references")
 }
 
 /// Isi rujukan tiap No Profil: kode DISC, nama personality, dan teksnya.
