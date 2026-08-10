@@ -201,6 +201,18 @@ berkas apa pun — cukup migrasi sudah dijalankan.
 G24 yang paling penting: tanpa peringatan itu, satu pelamar gampang tercatat
 dua kali oleh dua orang HRD yang berbeda, lalu dikirimi dua link test.
 
+### Screening CV
+
+- [ ] **G31** Daftar terbuka pada saringan **Belum discreening**, dan tiap saringan menampilkan
+      jumlahnya masing-masing.
+- [ ] **G32** Tekan **Tidak lolos** → muncul pilihan alasan. Pilih salah satu → lamaran pindah ke
+      saringan **Tidak lolos**, dan alasannya tertulis di kartunya.
+- [ ] **G33** Pilih alasan **Lainnya…** → tombol simpan **mati** sampai alasannya diketik.
+- [ ] **G34** Tekan **Buka lagi** pada lamaran yang tidak lolos → kembali ke Belum discreening.
+- [ ] **G35** Panel "Tidak lolos" dan panel "buat link" **tidak pernah terbuka bersamaan**.
+- [ ] **G36** Setelah semua lamaran diputuskan, saringan Belum discreening berbunyi "Semua sudah
+      diputuskan", bukan halaman kosong tanpa penjelasan.
+
 ## H · Navigasi
 
 - [ ] **H1** Menu aktif menyala sesuai halaman yang dibuka.

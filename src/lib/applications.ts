@@ -140,7 +140,7 @@ export async function importApplications(args: {
         applicantName: ambil(mapping.applicantName),
         phone: ambil(mapping.phone),
         positionApplied: ambil(mapping.positionApplied),
-        sourceUrl: ambil(mapping.sourceUrl),
+        sourceUrl: tautanAman(ambil(mapping.sourceUrl)),
         // Tanggal yang tidak terbaca TIDAK dikarang jadi hari ini secara diam-diam;
         // dicatat sebagai waktu impor dan barisnya tetap masuk, karena kehilangan
         // lamaran lebih buruk daripada tanggal yang meleset.
@@ -181,6 +181,25 @@ export type LamaranManual = {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
+ * Hanya http/https yang boleh disimpan sebagai tautan.
+ *
+ * Nilai ini berasal dari luar (ketikan HRD atau kolom CSV) dan nanti dipasang
+ * sebagai `href` di halaman HRD yang sudah login. Alamat berskema `javascript:`
+ * akan menjalankan perintah pengirimnya di dalam sesi HRD begitu tautannya
+ * ditekan — jadi skemanya disaring di sini, bukan hanya saat ditampilkan.
+ */
+export function tautanAman(nilai?: string | null): string | null {
+  const teks = (nilai ?? '').trim();
+  if (!teks) return null;
+  try {
+    const url = new URL(teks);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Mencatat satu lamaran yang diketik HRD sendiri.
  *
  * Dipakai untuk sumber yang tidak bisa diekspor — Glints tanpa paket berbayar,
@@ -200,6 +219,13 @@ export async function createManualApplication(
   const email = data.applicantEmail.toLowerCase().trim();
   if (!EMAIL_RE.test(email)) {
     throw new ImportError('Alamat email tidak valid. Tanpa email yang benar, link test tidak sampai.');
+  }
+
+  // Tautan yang ditolak dilaporkan, bukan dibuang diam-diam: HRD mengetiknya
+  // sendiri, jadi ia berhak tahu tautannya tidak tersimpan.
+  const sourceUrl = tautanAman(data.sourceUrl);
+  if ((data.sourceUrl ?? '').trim() && !sourceUrl) {
+    throw new ImportError('Link CV harus diawali http:// atau https://.');
   }
 
   const receivedAt = bacaTanggal(data.receivedAt ?? undefined) ?? new Date();
@@ -232,7 +258,7 @@ export async function createManualApplication(
       applicantName: bersih(data.applicantName),
       phone: bersih(data.phone),
       positionApplied: bersih(data.positionApplied),
-      sourceUrl: bersih(data.sourceUrl),
+      sourceUrl,
       note: bersih(data.note),
       receivedAt,
       // Siapa yang mengetik ikut dicatat: data ketikan tidak punya jejak asal

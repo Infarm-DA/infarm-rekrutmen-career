@@ -27,10 +27,37 @@ export type LamaranItem = {
 export type TestOption = { code: string; name: string };
 
 const statusLabel: Record<LamaranItem['status'], { text: string; cls: string }> = {
-  NEW: { text: 'Baru', cls: 'bg-sky-100 text-sky-800' },
-  LINKED: { text: 'Sudah dibuatkan link', cls: 'bg-brand-100 text-brand-700' },
-  IGNORED: { text: 'Diabaikan', cls: 'bg-slate-200 text-slate-600' },
+  NEW: { text: 'Belum discreening', cls: 'bg-sky-100 text-sky-800' },
+  LINKED: { text: 'Lolos — sudah dibuatkan link', cls: 'bg-brand-100 text-brand-700' },
+  IGNORED: { text: 'Tidak lolos', cls: 'bg-slate-200 text-slate-600' },
 };
+
+/**
+ * Alasan tidak lolos, dipilih dari daftar.
+ *
+ * Kolom bebas saja tidak cukup: kalau tiap orang menulis dengan kalimatnya
+ * sendiri, alasannya tidak bisa dihitung dan tidak bisa dijawab kalau pelamar
+ * bertanya. Pilihan "Lainnya" tetap ada supaya tidak ada yang dipaksa masuk
+ * kotak yang salah.
+ */
+const ALASAN = [
+  'Kualifikasi tidak sesuai',
+  'Pengalaman belum mencukupi',
+  'Pendidikan tidak sesuai',
+  'Lokasi penempatan tidak cocok',
+  'Berkas tidak lengkap / CV tidak terlampir',
+  'Bukan lamaran kerja',
+  'Duplikat — sudah melamar sebelumnya',
+] as const;
+
+const SARINGAN = [
+  { key: 'NEW', text: 'Belum discreening' },
+  { key: 'LINKED', text: 'Lolos' },
+  { key: 'IGNORED', text: 'Tidak lolos' },
+  { key: 'ALL', text: 'Semua' },
+] as const;
+
+type Saringan = (typeof SARINGAN)[number]['key'];
 
 const sumberLabel: Record<LamaranItem['source'], { text: string; cls: string }> = {
   EMAIL: { text: 'Email', cls: 'bg-slate-100 text-slate-600' },
@@ -53,6 +80,14 @@ export default function LamaranList({
   const [selected, setSelected] = useState<string[]>(tests.map((t) => t.code));
   const [days, setDays] = useState(7);
   const [link, setLink] = useState<{ id: string; url: string } | null>(null);
+  const [saringan, setSaringan] = useState<Saringan>('NEW');
+  const [tolakFor, setTolakFor] = useState<string | null>(null);
+  const [alasan, setAlasan] = useState<string>(ALASAN[0]);
+  const [alasanLain, setAlasanLain] = useState('');
+
+  const jumlah = (k: Saringan) =>
+    k === 'ALL' ? items.length : items.filter((i) => i.status === k).length;
+  const tampil = saringan === 'ALL' ? items : items.filter((i) => i.status === saringan);
 
   async function act(id: string, body: Record<string, unknown>) {
     setBusy(id);
@@ -75,6 +110,23 @@ export default function LamaranList({
 
   return (
     <div className="space-y-3">
+      <div className="flex flex-wrap gap-1 border-b border-slate-200 pb-px">
+        {SARINGAN.map((s) => (
+          <button
+            key={s.key}
+            onClick={() => setSaringan(s.key)}
+            className={`-mb-px border-b-2 px-3 py-2 text-sm ${
+              saringan === s.key
+                ? 'border-brand-600 font-medium text-brand-700'
+                : 'border-transparent text-slate-500 hover:text-slate-700'
+            }`}
+          >
+            {s.text}{' '}
+            <span className="text-xs text-slate-400">{jumlah(s.key)}</span>
+          </button>
+        ))}
+      </div>
+
       {error && <p className="rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       {notice && <p className="rounded bg-brand-50 p-3 text-sm text-brand-700">{notice}</p>}
 
@@ -85,7 +137,15 @@ export default function LamaranList({
         </p>
       )}
 
-      {items.map((it) => {
+      {items.length > 0 && tampil.length === 0 && (
+        <p className="rounded-lg border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
+          {saringan === 'NEW'
+            ? 'Tidak ada lamaran yang menunggu discreening. Semua sudah diputuskan.'
+            : 'Tidak ada lamaran pada saringan ini.'}
+        </p>
+      )}
+
+      {tampil.map((it) => {
         const badge = statusLabel[it.status];
         const sedang = busy === it.id;
 
@@ -119,7 +179,10 @@ export default function LamaranList({
                   })}
                   {it.handledBy && ` · ditangani ${it.handledBy}`}
                 </p>
-                {it.sourceUrl && (
+                {/* Skema sudah disaring saat disimpan; diperiksa lagi di sini supaya
+                    baris lama atau yang masuk lewat jalur lain tetap tidak bisa
+                    menanam alamat `javascript:` di halaman HRD. */}
+                {it.sourceUrl && /^https?:\/\//i.test(it.sourceUrl) && (
                   <a
                     href={it.sourceUrl}
                     target="_blank"
@@ -145,20 +208,26 @@ export default function LamaranList({
                     onClick={() => {
                       setOpenFor(openFor === it.id ? null : it.id);
                       setLink(null);
+                      setTolakFor(null);
                     }}
                     disabled={sedang}
                     className="rounded bg-brand-600 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
                   >
-                    Buat link test
+                    Lolos — buat link test
                   </button>
                 )}
                 {it.status === 'NEW' ? (
                   <button
-                    onClick={() => act(it.id, { action: 'ABAIKAN' })}
+                    onClick={() => {
+                      setTolakFor(tolakFor === it.id ? null : it.id);
+                      setAlasan(ALASAN[0]);
+                      setAlasanLain('');
+                      setOpenFor(null);
+                    }}
                     disabled={sedang}
                     className="rounded border border-slate-300 px-3 py-1.5 text-xs disabled:opacity-50"
                   >
-                    Abaikan
+                    Tidak lolos
                   </button>
                 ) : it.status === 'IGNORED' ? (
                   <button
@@ -210,6 +279,61 @@ export default function LamaranList({
                   {it.bodyText}
                 </pre>
               </details>
+            )}
+
+            {tolakFor === it.id && (
+              <div className="mt-3 rounded border border-slate-200 bg-slate-50 p-4">
+                <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor={`alasan-${it.id}`}>
+                  Alasan tidak lolos screening
+                </label>
+                <select
+                  id={`alasan-${it.id}`}
+                  value={alasan}
+                  onChange={(e) => setAlasan(e.target.value)}
+                  className="w-full rounded border border-slate-300 px-3 py-2 text-sm sm:max-w-md"
+                >
+                  {ALASAN.map((a) => (
+                    <option key={a} value={a}>
+                      {a}
+                    </option>
+                  ))}
+                  <option value="LAINNYA">Lainnya…</option>
+                </select>
+
+                {alasan === 'LAINNYA' && (
+                  <input
+                    value={alasanLain}
+                    onChange={(e) => setAlasanLain(e.target.value)}
+                    placeholder="Tulis alasannya"
+                    className="mt-2 w-full rounded border border-slate-300 px-3 py-2 text-sm sm:max-w-md"
+                  />
+                )}
+
+                <p className="mt-2 text-xs text-slate-500">
+                  Alasannya tersimpan di aplikasi sebagai catatan internal. Aplikasi tidak mengirim
+                  pemberitahuan apa pun ke pelamar.
+                </p>
+
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    onClick={async () => {
+                      const teks = alasan === 'LAINNYA' ? alasanLain.trim() : alasan;
+                      const out = await act(it.id, { action: 'ABAIKAN', note: teks || undefined });
+                      if (out) setTolakFor(null);
+                    }}
+                    disabled={sedang || (alasan === 'LAINNYA' && alasanLain.trim() === '')}
+                    className="rounded bg-slate-700 px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+                  >
+                    {sedang ? 'Menyimpan…' : 'Tandai tidak lolos'}
+                  </button>
+                  <button
+                    onClick={() => setTolakFor(null)}
+                    className="rounded border border-slate-300 px-3 py-1.5 text-sm"
+                  >
+                    Batal
+                  </button>
+                </div>
+              </div>
             )}
 
             {openFor === it.id && !link && (
@@ -314,7 +438,11 @@ export default function LamaranList({
               </div>
             )}
 
-            {it.note && <p className="mt-2 text-xs text-slate-500">Catatan: {it.note}</p>}
+            {it.note && (
+              <p className="mt-2 text-xs text-slate-500">
+                {it.status === 'IGNORED' ? 'Alasan tidak lolos' : 'Catatan'}: {it.note}
+              </p>
+            )}
           </article>
         );
       })}
