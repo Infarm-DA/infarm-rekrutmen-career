@@ -9,3 +9,34 @@
 body {
   @apply bg-slate-50 text-slate-900 antialiased;
 }
+
+/**
+ * Aturan cetak. Dipakai halaman hasil gabungan supaya Ctrl+P langsung
+ * menghasilkan PDF yang layak dilampirkan, tanpa perlu pustaka pembuat PDF.
+ */
+@media print {
+  /* Margin cukup lebar supaya aman kalau berkasnya dijilid atau dilubangi. */
+  @page {
+    size: A4;
+    margin: 15mm;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  /* Kartu satu test tidak boleh terpotong di tengah antar halaman. */
+  .cetak-utuh {
+    break-inside: avoid;
+  }
+
+  /**
+   * Browser secara bawaan TIDAK mencetak warna latar. Untuk kotak berwarna itu
+   * tidak apa-apa (teksnya tetap terbaca), tapi batang perbandingan Belbin
+   * seluruh maknanya ada pada warnanya — tanpa ini batangnya tercetak kosong.
+   */
+  .cetak-warna {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

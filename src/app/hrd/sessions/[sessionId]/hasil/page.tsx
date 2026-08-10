@@ -6,6 +6,7 @@ import { requireHrd } from '@/lib/guards';
 import { formatDateTime, resultStatusLabel, signedNumber } from '@/lib/labels';
 import type { LineProfile } from '../../../results/[resultId]/DiscProfile';
 import type { BelbinRole, BelbinTopRole } from '../../../results/[resultId]/BelbinProfile';
+import PrintButton from './PrintButton';
 
 export const dynamic = 'force-dynamic';
 
@@ -73,21 +74,33 @@ export default async function HasilGabunganPage({ params }: { params: { sessionI
 
   return (
     <main className="mx-auto max-w-5xl p-6">
-      <Link href={`/hrd/sessions/${session.id}`} className="text-sm text-slate-500 underline">
+      <Link
+        href={`/hrd/sessions/${session.id}`}
+        className="text-sm text-slate-500 underline print:hidden"
+      >
         ← Rincian sesi
       </Link>
 
-      <header className="mt-3">
-        <h1 className="text-2xl font-semibold">{c?.fullName ?? 'Kandidat belum isi data'}</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          {[c?.positionApplied, c?.email ?? session.invitedEmail].filter(Boolean).join(' · ') || '—'}
-        </p>
-        <p className="mt-1 text-sm text-slate-500">
-          {session.attempts.length} test ·{' '}
-          {session.completedAt
-            ? `selesai ${formatDateTime(session.completedAt)}`
-            : 'belum seluruhnya selesai'}
-        </p>
+      {/* Kop hanya untuk hasil cetak — di layar, identitas aplikasi sudah ada di header. */}
+      <p className="hidden text-xs uppercase tracking-wide text-slate-500 print:block">
+        Test Rekrutmen Infarm · Hasil Test Psikometri
+      </p>
+
+      <header className="mt-3 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold">{c?.fullName ?? 'Kandidat belum isi data'}</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            {[c?.positionApplied, c?.email ?? session.invitedEmail].filter(Boolean).join(' · ') ||
+              '—'}
+          </p>
+          <p className="mt-1 text-sm text-slate-500">
+            {session.attempts.length} test ·{' '}
+            {session.completedAt
+              ? `selesai ${formatDateTime(session.completedAt)}`
+              : 'belum seluruhnya selesai'}
+          </p>
+        </div>
+        <PrintButton />
       </header>
 
       {belumSiap.length > 0 && (
@@ -118,7 +131,10 @@ export default async function HasilGabunganPage({ params }: { params: { sessionI
           const status = result ? resultStatusLabel[result.status] : null;
 
           return (
-            <section key={a.id} className="rounded-lg border border-slate-200 bg-white p-5">
+            <section
+              key={a.id}
+              className="cetak-utuh rounded-lg border border-slate-200 bg-white p-5"
+            >
               <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
                 <div className="flex flex-wrap items-baseline gap-2">
                   <h2 className="font-semibold">{a.testDefinition.name}</h2>
@@ -131,7 +147,7 @@ export default async function HasilGabunganPage({ params }: { params: { sessionI
                 {result && (
                   <Link
                     href={`/hrd/results/${result.id}`}
-                    className="text-sm text-brand-600 underline"
+                    className="text-sm text-brand-600 underline print:hidden"
                   >
                     Lihat rincian
                   </Link>
@@ -276,9 +292,9 @@ function RingkasanBelbin({ summary }: { summary: Record<string, unknown> }) {
           <li key={r.dimension} className="flex items-center gap-3 text-sm">
             <span className="w-8 shrink-0 font-mono text-xs text-slate-400">{r.dimension}</span>
             <span className="w-48 shrink-0 truncate">{r.name}</span>
-            <span className="h-2 flex-1 overflow-hidden rounded bg-slate-100">
+            <span className="cetak-warna h-2 flex-1 overflow-hidden rounded bg-slate-100">
               <span
-                className="block h-full bg-brand-500"
+                className="cetak-warna block h-full bg-brand-500"
                 style={{ width: `${(r.total / tertinggi) * 100}%` }}
               />
             </span>

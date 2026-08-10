@@ -26,7 +26,7 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-screen">
       {session?.user && (
-        <header className="border-b border-slate-200 bg-white">
+        <header className="border-b border-slate-200 bg-white print:hidden">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-6 pt-3">
             <Link href="/hrd" className="font-semibold">
               Test Rekrutmen · HRD
