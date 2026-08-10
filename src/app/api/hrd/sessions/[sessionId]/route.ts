@@ -1,0 +1,135 @@
+import { NextResponse } from 'next/server';
+import { ReviewAction } from '@prisma/client';
+import { z } from 'zod';
+import { prisma } from '@/lib/prisma';
+import { getApiHrdUser } from '@/lib/guards';
+import {
+  SessionActionError,
+  cancelSession,
+  extendSession,
+  grantExtraTime,
+  reactivateSession,
+  reissueSessionLink,
+} from '@/lib/sessions';
+
+/**
+ * Kendali HRD atas sesi yang sudah terlanjur dibuat: batalkan, aktifkan lagi,
+ * perpanjang, terbitkan link baru, dan tambah waktu satu test.
+ *
+ * Semuanya tercatat di review_logs lewat testSessionId — kolom itu memang
+ * disediakan schema untuk aksi tingkat sesi. Enum ReviewAction tidak ditambah
+ * supaya tidak perlu migrasi; jenis aksinya dibedakan lewat teks `note`, yang
+ * juga jadi kalimat yang dibaca HRD di riwayat.
+ */
+const bodySchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('CANCEL'), note: z.string().max(2000).optional() }),
+  z.object({ action: z.literal('REACTIVATE'), note: z.string().max(2000).optional() }),
+  z.object({ action: z.literal('EXTEND'), days: z.number().int().min(1).max(90) }),
+  z.object({ action: z.literal('RELINK') }),
+  z.object({
+    action: z.literal('EXTRA_TIME'),
+    attemptId: z.string().min(1),
+    minutes: z.number().int().min(1).max(180),
+  }),
+]);
+
+export async function POST(req: Request, { params }: { params: { sessionId: string } }) {
+  const user = await getApiHrdUser();
+  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+
+  const parsed = bodySchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ message: 'Payload tidak valid.' }, { status: 400 });
+  }
+  const body = parsed.data;
+
+  const exists = await prisma.testSession.findUnique({
+    where: { id: params.sessionId },
+    select: { id: true },
+  });
+  if (!exists) return NextResponse.json({ message: 'Sesi tidak ditemukan.' }, { status: 404 });
+
+  try {
+    let note: string;
+    let payload: Record<string, unknown> = {};
+
+    switch (body.action) {
+      case 'CANCEL': {
+        await cancelSession(params.sessionId);
+        note = 'Membatalkan sesi.' + (body.note ? ` ${body.note}` : '');
+        break;
+      }
+      case 'REACTIVATE': {
+        const session = await reactivateSession(params.sessionId);
+        note = 'Mengaktifkan kembali sesi yang dibatalkan.' + (body.note ? ` ${body.note}` : '');
+        payload = { status: session.status };
+        break;
+      }
+      case 'EXTEND': {
+        const session = await extendSession(params.sessionId, body.days);
+        note = `Memperpanjang masa berlaku link ${body.days} hari, sampai ${fmt(session.expiresAt)}.`;
+        payload = { expiresAt: session.expiresAt, status: session.status };
+        break;
+      }
+      case 'RELINK': {
+        const out = await reissueSessionLink(params.sessionId);
+        note = 'Menerbitkan link baru. Link lama tidak berlaku lagi.';
+        // `link` hanya muncul di response ini — sama seperti saat sesi dibuat.
+        payload = { link: out.link, expiresAt: out.expiresAt, expired: out.expired };
+        break;
+      }
+      case 'EXTRA_TIME': {
+        // Attempt harus benar-benar milik sesi ini — id di URL yang menentukan
+        // hak akses, bukan id di body.
+        const attempt = await prisma.testAttempt.findFirst({
+          where: { id: body.attemptId, testSessionId: params.sessionId },
+          include: { testDefinition: { select: { name: true } } },
+        });
+        if (!attempt) {
+          return NextResponse.json(
+            { message: 'Test tidak ditemukan pada sesi ini.' },
+            { status: 404 },
+          );
+        }
+
+        const out = await grantExtraTime(body.attemptId, body.minutes);
+        const how =
+          out.mode === 'DURATION'
+            ? 'ditambahkan ke durasi (test belum dimulai)'
+            : out.mode === 'REOPENED'
+              ? 'test dibuka kembali dan dihitung dari sekarang'
+              : 'ditambahkan ke sisa waktu yang sedang berjalan';
+        note = `Menambah waktu ${body.minutes} menit untuk ${attempt.testDefinition.name} — ${how}.`;
+        payload = { mode: out.mode, deadlineAt: out.attempt.deadlineAt };
+        break;
+      }
+    }
+
+    await prisma.reviewLog.create({
+      data: {
+        testSessionId: params.sessionId,
+        testResultId: null,
+        reviewerId: user.id,
+        action: ReviewAction.COMMENT,
+        note,
+      },
+    });
+
+    return NextResponse.json({ ok: true, ...payload });
+  } catch (error) {
+    if (error instanceof SessionActionError) {
+      return NextResponse.json({ message: error.message }, { status: 409 });
+    }
+    const message = error instanceof Error ? error.message : 'Aksi gagal.';
+    return NextResponse.json({ message }, { status: 400 });
+  }
+}
+
+/** Server Vercel berjalan di UTC — zona waktunya wajib disebut, sama seperti formatDateTime(). */
+function fmt(d: Date) {
+  return new Intl.DateTimeFormat('id-ID', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Jakarta',
+  }).format(d);
+}

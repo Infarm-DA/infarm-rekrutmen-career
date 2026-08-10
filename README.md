@@ -3,8 +3,9 @@
 Web app test rekrutmen online. Kandidat mengakses via link unik tanpa login;
 hasil masuk ke dashboard HRD yang butuh login.
 
-Modul aktif: **DISC**. Struktur sudah disiapkan reusable untuk **Holland** dan
-**PAPI Kostick** — menambah test baru tidak mengubah tabel database.
+Modul aktif: **DISC**, **Belbin Team Roles**, dan **PAPI Kostick**. Struktur
+reusable — menambah test baru berarti menambah engine scoring dan berkas data,
+tanpa mengubah tabel database. **Holland** belum dikerjakan.
 
 ## Setup
 
@@ -24,15 +25,21 @@ dibutuhkan.
 cp .env.example .env      # isi DATABASE_URL, DIRECT_URL & secret
 npm install
 npx prisma migrate dev --name init
-npm run db:seed                 # akun admin + definisi test DISC (item bank masih kosong)
+npm run db:seed                 # akun admin + definisi ketiga test (item bank masih kosong)
 npm run import:disc-norms       # tabel konversi tally -> skor standar (3 line)
 npm run import:disc-items       # item bank + kunci skoring
 npm run import:disc-profiles    # 40 rumus + rujukan kepribadian
 npm run import:belbin           # 7 soal Belbin + keterangan 9 peran
+npm run import:papi             # 90 soal PAPI + keterangan 20 faktor & kelompok
+npm run import:papi-norms       # batas kategori + deskripsi hasil per faktor
 npm run verify:disc             # verifikasi engine scoring (tanpa database)
 npm run verify:belbin
+npm run verify:papi
 npm run dev
 ```
+
+Ketiga `verify:*` berjalan tanpa database — dibaca langsung dari berkas data —
+jadi bisa dipakai untuk memeriksa transkripsi sebelum apa pun di-import.
 
 ### Item bank DISC
 
@@ -140,35 +147,78 @@ POST /api/hrd/sessions
 `link` hanya muncul sekali di response ini — signature-nya tidak disimpan
 plaintext di database.
 
+### Mengelola sesi yang sudah dibuat
+
+Panel **Kelola sesi** di halaman detail kandidat, semuanya lewat satu endpoint
+`POST /api/hrd/sessions/[sessionId]`:
+
+| Aksi | Body | Efeknya |
+|---|---|---|
+| `CANCEL` | `note?` | Link ditolak. Jawaban & hasil **tidak** dihapus. |
+| `REACTIVATE` | — | Kebalikan `CANCEL`. Status dihitung ulang dari keadaan attempt, bukan dikembalikan ke status lama yang mungkin sudah basi. |
+| `EXTEND` | `days` | Batas baru dihitung dari batas sekarang, atau dari sekarang kalau sudah lewat. Sesi `EXPIRED` ikut dihidupkan. |
+| `RELINK` | — | Token baru untuk sesi yang sama. **Link lama langsung mati** — tokenId-nya tidak ada lagi di database. Progres kandidat tidak hilang. |
+| `EXTRA_TIME` | `attemptId`, `minutes` | Tambah waktu satu test. |
+
+`EXTRA_TIME` berperilaku berbeda menurut keadaan test-nya, karena timer baru
+mulai saat kandidat menekan "Mulai":
+
+| Keadaan test | Yang ditambah |
+|---|---|
+| Belum dimulai | `durationSeconds` — bukan deadline |
+| Sedang berjalan | `deadlineAt` digeser dari deadline sekarang |
+| Sudah tertutup | attempt dibuka kembali, deadline dihitung dari sekarang |
+
+Ditolak kalau sesi dibatalkan atau masa berlaku link sudah habis — menambah
+waktu tidak ada gunanya kalau kandidat tetap tidak bisa masuk. Jawaban yang
+sudah tersimpan tidak pernah dihapus oleh aksi mana pun di tabel ini.
+
+Setiap aksi tercatat di `review_logs` lewat kolom `test_session_id` dan tampil
+sebagai "Riwayat tindakan pada sesi ini" di halaman detail.
+
 ## Struktur
 
 ```
 prisma/
   schema.prisma            skema database + catatan desain
-  seed.ts                  admin + definisi test (tanpa item bank)
+  seed.ts                  admin + definisi ketiga test (tanpa item bank)
+  data/                    SELURUH data psikometri — CSV/TXT/JSON, bukan kode
+  import-*.ts              validator + importer per modul
 src/
   middleware.ts            proteksi /hrd/** dan /api/hrd/**
   lib/
     env.ts                 validasi env saat boot
     prisma.ts              singleton Prisma client
     candidate-token.ts     signed token kandidat (HMAC), bukan session auth
-    candidate-session.ts   guard akses + timer server-side + tutup attempt
-    sessions.ts            pembuatan sesi & urutan test
+    candidate-session.ts   guard akses + timer server-side + tutup & hitung attempt
+    sessions.ts            pembuatan sesi + batalkan/perpanjang/relink/tambah waktu
     auth.ts                NextAuth credentials + role
     guards.ts              requireHrd / requireAdmin / getApiHrdUser
     validation.ts          skema Zod
+    labels.ts              terjemahan istilah teknis ke bahasa HRD
     scoring/
       types.ts             kontrak { finalScores, calculationSteps, ... }
       registry.ts          peta (metode, versi formula) -> engine
       norms.ts             pemuat tabel norma dari DB
       run.ts               jalankan engine + simpan hasil (engine-agnostic)
       disc.ts              engine DISC v1 (3 graph + audit trail)
+      profile-rules.ts     evaluator 40 rumus No Profil (tanpa eval)
+      belbin.ts            engine Belbin v1 (rekap poin + peringkat)
+      papi.ts              engine PAPI v1 (hitung huruf + kategori norma)
   app/
-    t/[token]/             halaman kandidat (tanpa login)
-    hrd/                   dashboard HRD (butuh login)
-    api/candidate/…        start / answer / time / submit
-    api/hrd/…              sessions, review, recalculate
+    t/[token]/             halaman kandidat (tanpa login) + runner per modul
+    hrd/                   dashboard HRD (butuh login) + tampilan hasil per modul
+    api/candidate/…        profile / start / answer / time / submit
+    api/hrd/…              sessions (buat + kelola), review, recalculate
+scripts/
+  verify-*.ts              uji engine memakai data asli, tanpa database
+  create-link.ts           buat link kandidat dari terminal
+  set-password.ts          ganti password akun HRD
 ```
+
+Menambah modul test = tambah engine di `scoring/`, daftarkan di
+[registry.ts](src/lib/scoring/registry.ts), tambah berkas data + importer, dan
+tambah komponen runner/hasil. Tabel database tidak berubah.
 
 ## Keputusan desain penting
 
@@ -182,10 +232,20 @@ mem-POST manual tidak menambah waktu: jawaban setelah deadline (+3 detik
 toleransi jaringan) ditolak. Reload halaman tidak mereset timer karena
 `startAttempt()` idempoten.
 
-**Submit tidak menghitung skor.** `closeAttempt()` hanya menyimpan status dan
-membuat `test_results` berstatus `PENDING_CALCULATION`. Jawaban mentah di
-`raw_responses` selalu utuh, jadi perhitungan bisa diulang kapan pun dengan
-formula atau norma baru — hasil lama tersimpan sebagai snapshot di `review_logs`.
+**Menyimpan jawaban dan menghitung skor adalah dua transaksi terpisah.**
+`closeAttempt()` lebih dulu menyimpan status dan membuat `test_results`
+berstatus `PENDING_CALCULATION` dalam satu transaksi, baru kemudian memanggil
+scoring di luar transaksi itu. Perhitungan boleh gagal tanpa merusak apa pun:
+jawaban mentah di `raw_responses` sudah aman, submit kandidat tetap berhasil,
+dan hasilnya tinggal dihitung lewat tombol "Hitung skor" di halaman HRD.
+
+Perhitungan pertama **dijalankan otomatis** di akhir `closeAttempt()` — HRD
+tidak perlu menekan tombol satu per satu untuk tiap test tiap kandidat. Sifat
+"bisa dihitung ulang kapan pun dengan formula atau norma baru" tidak berubah,
+karena jawaban mentah tidak pernah disentuh dan hasil lama tersimpan sebagai
+snapshot di `review_logs`. Kalau scoring otomatis gagal, kandidatnya muncul di
+dashboard dengan penanda **"Skor belum jadi"** — status `PENDING_CALCULATION`
+atau `CALCULATION_FAILED` berarti ada yang tidak beres, bukan antrean biasa.
 
 **Audit trail.** Setiap engine scoring wajib mengembalikan
 `{ finalScores, calculationSteps, summary, contributions, warnings }`.
@@ -273,6 +333,77 @@ dipakai sebagai kasus uji di `npm run verify:belbin`.
 
 Durasi 15 menit di [seed.ts](prisma/seed.ts) masih asumsi — belum dikonfirmasi HRD.
 
+## Alur perhitungan PAPI Kostick
+
+1. **Baca pilihan kandidat.** 90 soal, tiap soal berisi dua pernyataan (A dan B)
+   yang masing-masing mewakili satu dari 20 faktor. Kandidat memilih **satu**.
+   Soal yang tidak dijawab dilewati, tidak ditebak, dan muncul sebagai peringatan.
+2. **Hitung huruf.** Tiap pilihan menambah 1 poin ke faktor pernyataan yang
+   dipilih — persis tabel "jumlah x per huruf" pada lembar kerja manual. Setiap
+   faktor muncul **tepat 9 kali** di antara 180 pernyataan, jadi skor tiap faktor
+   berkisar 0–9 dan jumlah kedua puluh faktor selalu 90.
+3. **Kategori lewat norma.** Skor dicocokkan ke rentang pada
+   [papi-norms.csv](prisma/data/papi-norms.csv) untuk memperoleh kategori
+   Rendah/Sedang/Tinggi beserta teks deskripsi hasilnya. Batas dan teksnya data,
+   bukan rumus di dalam kode.
+4. **Kelompok & peringkat.** Kedua puluh faktor dikelompokkan sesuai lembar kerja
+   (Arah Kerja, Tipe Kerja, Aktivitas Kerja, Kepatuhan, Kepemimpinan, Relasi
+   Sosial, Temperamen) dan diurutkan dari skor tertinggi sebagai alat bantu baca.
+   Dashboard menampilkan radar dua puluh sumbu, lima faktor tertinggi & terendah,
+   lalu kartu per kelompok.
+
+Seperti Belbin, **skornya ipsatif**: memilih A berarti tidak memilih B, sehingga
+total selalu 90 berapa pun jawabannya. Angka satu faktor hanya bermakna relatif
+terhadap faktor lain pada orang yang sama — bukan perbandingan antar kandidat.
+Peringkat 1–20 hanya alat baca; yang bermakna klinis adalah kategori per faktor.
+
+### Bank soal & kunci faktor
+
+180 pernyataan beserta faktornya ada di
+[papi-items.csv](prisma/data/papi-items.csv):
+
+```
+soal,option_key,statement,faktor
+1,A,"Saya seorang pekerja keras",G
+1,B,"Saya tidak mudah murung",E
+```
+
+Kolom `faktor` memakai **kunci koreksi HRD (7 Agustus 2026)**, menggantikan huruf
+pada dokumen pertama yang banyak tertukar antara pernyataan A dan B. Validator
+menolak import kalau nomor soal bolong, satu soal tidak berisi tepat A dan B,
+pernyataannya kosong, kedua pernyataan dalam satu soal berfaktor sama (pilihan
+kandidat jadi tidak membedakan apa pun), atau ada faktor yang tidak muncul tepat
+9 kali.
+
+Keterangan 20 faktor — nama, kelompok, arti skor rendah & tinggi — ada di
+[papi-factors.txt](prisma/data/papi-factors.txt) dan ikut masuk lewat
+`npm run import:papi`.
+
+Contoh 90 tanda "x" pada dokumen HRD dipakai sebagai kasus uji di
+`npm run verify:papi`. **Jumlah hurufnya berbeda dari tabel di dokumen awal untuk
+16 dari 20 huruf** justru karena kunci faktornya sudah dikoreksi — keduanya tetap
+berjumlah 90. Rinciannya beserta hal-hal yang perlu dikonfirmasi HRD ada di
+[papi-items-review.md](prisma/data/papi-items-review.md).
+
+### Norma PAPI
+
+Batas **0–3 / 4–6 / 7–9** untuk Rendah/Sedang/Tinggi adalah **asumsi** — dokumen
+sumber tidak menyebut batasnya. Batas itu dipilih karena kedua puluh deskripsi
+pada dokumen contoh jatuh konsisten di dalamnya. Mengubahnya cukup mengedit
+kolom `skor_min`/`skor_max` di [papi-norms.csv](prisma/data/papi-norms.csv), lalu
+jalankan `npm run import:papi-norms` lagi. Importer memastikan setiap skor 0–9
+masuk tepat satu rentang — tidak bolong, tidak tumpang tindih.
+
+Dokumen memuat **satu deskripsi per faktor, jadi 20 dari 60 rentang terisi**.
+Sisanya ditangani berbeda tergantung kategorinya, dan tidak ada yang dikarang:
+
+| Rentang kosong | Yang ditampilkan |
+|---|---|
+| Rendah / Tinggi | teks "arti skor rendah/tinggi" dari `papi-factors.txt`, ditandai sebagai pengganti |
+| Sedang | ditulis apa adanya bahwa teksnya belum tersedia — dokumen tidak memuat "arti skor sedang" |
+
+Durasi 25 menit di [seed.ts](prisma/seed.ts) masih asumsi — belum dikonfirmasi HRD.
+
 ## Deploy (Vercel)
 
 Environment variable yang harus diisi di Vercel:
@@ -304,8 +435,19 @@ npm run set-password -- --email admin@infarm.co.id
 
 ## Belum dikerjakan
 
-- Baris norma `CATEGORY` (batas tinggi/sedang/rendah).
-- Sel kosong tabel Line −: dimensi S pada selisih +6.
-- Aturan untuk dua kombinasi tanda yang belum tercakup 40 rumus.
+Menunggu angka atau teks dari HRD/psikolog — program tidak mengarangnya:
+
+- **DISC** — baris norma `CATEGORY` (batas tinggi/sedang/rendah).
+- **DISC** — sel kosong tabel Line −: dimensi S pada selisih +6.
+- **DISC** — aturan untuk dua kombinasi tanda yang belum tercakup 40 rumus.
+- **PAPI** — konfirmasi batas kategori 0–3 / 4–6 / 7–9, dan 40 dari 60 teks
+  deskripsi hasil yang masih kosong.
+- **Durasi** ketiga test (15 / 15 / 25 menit) masih asumsi.
+
+Pekerjaan aplikasi:
+
 - Penyapu otomatis sesi yang ditinggal kandidat (butuh cron saat sudah online).
-- Modul Holland & PAPI Kostick.
+- Modul Holland.
+- Menarik lamaran dari email — rancangannya di
+  [docs/rencana-lamaran-email.md](docs/rencana-lamaran-email.md), belum
+  dikerjakan.

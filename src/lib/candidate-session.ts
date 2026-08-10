@@ -1,6 +1,7 @@
 import { AttemptStatus, ResultStatus, SessionStatus } from '@prisma/client';
 import { prisma } from './prisma';
 import { parsePublicToken, verifySignature, verifyTokenHash } from './candidate-token';
+import { calculateAttemptResult } from './scoring/run';
 
 /**
  * Semua akses kandidat lewat sini. Tidak ada route kandidat yang boleh
@@ -156,8 +157,10 @@ export function timeState(attempt: { deadlineAt: Date | null }): TimeState {
  * maupun penutupan paksa saat kandidat mencoba mengakses attempt yang deadline-nya
  * sudah lewat.
  *
- * TIDAK menghitung skor. Hanya membuat TestResult berstatus PENDING_CALCULATION.
- * Scoring dijalankan terpisah agar jawaban mentah selalu utuh dan bisa dihitung ulang.
+ * Penutupan attempt dan perhitungan skor tetap DUA transaksi terpisah: yang
+ * pertama menyimpan jawaban mentah dan status, yang kedua boleh gagal tanpa
+ * merusak apa pun. Perhitungannya sendiri dijalankan otomatis di akhir fungsi
+ * ini supaya HRD tidak perlu menekan "Hitung skor" satu per satu.
  */
 export async function closeAttempt(attemptId: string, reason: 'MANUAL' | 'TIMEOUT') {
   const attempt = await prisma.testAttempt.findUniqueOrThrow({
@@ -212,7 +215,30 @@ export async function closeAttempt(attemptId: string, reason: 'MANUAL' | 'TIMEOU
     }
   });
 
+  /**
+   * Hitung skor sekarang juga — SETELAH transaksi di atas commit.
+   *
+   * Sengaja best-effort dan tidak dibungkus transaksi yang sama: jawaban mentah
+   * kandidat sudah aman tersimpan, jadi kegagalan scoring tidak boleh membuat
+   * submit kandidat ikut gagal. Kalau gagal, hasilnya tetap PENDING_CALCULATION
+   * (atau CALCULATION_FAILED bila engine yang menolak) dan tombol "Hitung skor"
+   * di halaman HRD tetap jadi jaring pengaman.
+   *
+   * Perhitungan ulang dengan formula/norma baru tetap bisa dilakukan kapan pun —
+   * itu sebabnya raw_responses tidak pernah disentuh di sini.
+   */
+  await recalculateQuietly(attemptId);
+
   return prisma.testAttempt.findUniqueOrThrow({ where: { id: attemptId } });
+}
+
+/** Scoring yang tidak pernah melempar. Kegagalannya dicatat, bukan diteruskan. */
+export async function recalculateQuietly(attemptId: string) {
+  try {
+    await calculateAttemptResult(attemptId);
+  } catch (error) {
+    console.error(`[scoring] gagal menghitung attempt ${attemptId}:`, error);
+  }
 }
 
 /**

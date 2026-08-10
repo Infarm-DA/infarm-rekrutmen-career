@@ -1,8 +1,15 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { SessionStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { requireHrd } from '@/lib/guards';
-import { attemptStatusLabel, formatDateTime, resultStatusLabel } from '@/lib/labels';
+import {
+  attemptStatusLabel,
+  formatDateTime,
+  resultStatusLabel,
+  sessionStatusLabel,
+} from '@/lib/labels';
+import { ExtraTimeButton, SessionActions } from './SessionActions';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,6 +21,10 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
     include: {
       candidate: true,
       createdBy: { select: { name: true } },
+      reviewLogs: {
+        orderBy: { createdAt: 'desc' },
+        include: { reviewer: { select: { name: true } } },
+      },
       attempts: {
         orderBy: { sequence: 'asc' },
         include: {
@@ -27,6 +38,18 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
   if (!session) notFound();
 
   const c = session.candidate;
+  const badge = sessionStatusLabel[session.status];
+
+  /**
+   * Menambah waktu tidak ada gunanya kalau kandidat memang tidak bisa masuk —
+   * alasannya ditulis di tempat tombolnya, bukan baru muncul setelah diklik.
+   */
+  const extraTimeBlocked =
+    session.status === SessionStatus.CANCELLED
+      ? 'Sesi dibatalkan'
+      : session.expiresAt.getTime() <= Date.now()
+        ? 'Link kedaluwarsa'
+        : null;
 
   return (
     <main className="mx-auto max-w-4xl p-6">
@@ -34,7 +57,16 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
         ← Semua kandidat
       </Link>
 
-      <h1 className="mt-3 text-2xl font-semibold">{c?.fullName ?? 'Kandidat belum isi data'}</h1>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-semibold">{c?.fullName ?? 'Kandidat belum isi data'}</h1>
+        <span className={`rounded px-2 py-0.5 text-xs font-medium ${badge.cls}`}>{badge.text}</span>
+      </div>
+
+      <SessionActions
+        sessionId={session.id}
+        status={session.status}
+        expiresAt={session.expiresAt.toISOString()}
+      />
 
       <section className="mt-4 rounded-lg border border-slate-200 bg-white p-5">
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
@@ -87,17 +119,42 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
                 )}
               </p>
             </div>
-            {a.result && (
-              <Link
-                href={`/hrd/results/${a.result.id}`}
-                className="rounded bg-brand-600 px-4 py-2 text-sm font-medium text-white"
-              >
-                Lihat hasil
-              </Link>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <ExtraTimeButton
+                sessionId={session.id}
+                attemptId={a.id}
+                disabled={Boolean(extraTimeBlocked)}
+                disabledReason={extraTimeBlocked ?? undefined}
+              />
+              {a.result && (
+                <Link
+                  href={`/hrd/results/${a.result.id}`}
+                  className="rounded bg-brand-600 px-4 py-2 text-sm font-medium text-white"
+                >
+                  Lihat hasil
+                </Link>
+              )}
+            </div>
           </div>
         ))}
       </section>
+
+      {session.reviewLogs.length > 0 && (
+        <section className="mt-6 rounded-lg border border-slate-200 bg-white p-5">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
+            Riwayat tindakan pada sesi ini
+          </h2>
+          <ul className="space-y-2 text-sm">
+            {session.reviewLogs.map((log) => (
+              <li key={log.id} className="border-b border-slate-100 pb-2 last:border-0">
+                <span className="font-medium">{log.reviewer.name}</span>{' '}
+                <span className="text-slate-600">{log.note}</span>{' '}
+                <span className="text-xs text-slate-400">{formatDateTime(log.createdAt)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </main>
   );
 }

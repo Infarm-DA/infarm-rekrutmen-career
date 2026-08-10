@@ -70,6 +70,13 @@ export default async function HrdDashboardPage() {
               const needsReview = s.attempts.some(
                 (a) => a.result?.status === ResultStatus.CALCULATED,
               );
+              // Skor dihitung otomatis saat submit, jadi dua status ini berarti
+              // ada yang tidak beres — bukan sekadar antrean yang belum digarap.
+              const stuck = s.attempts.some(
+                (a) =>
+                  a.result?.status === ResultStatus.PENDING_CALCULATION ||
+                  a.result?.status === ResultStatus.CALCULATION_FAILED,
+              );
               return (
                 <tr key={s.id} className="border-b border-slate-100 last:border-0">
                   <td className="px-4 py-3">
@@ -88,6 +95,11 @@ export default async function HrdDashboardPage() {
                     {needsReview && (
                       <span className="ml-2 rounded bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-700">
                         Perlu review
+                      </span>
+                    )}
+                    {stuck && (
+                      <span className="ml-2 rounded bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
+                        Skor belum jadi
                       </span>
                     )}
                   </td>

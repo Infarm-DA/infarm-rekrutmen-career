@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server';
 import { closeAttempt, resolveCandidateSession } from '@/lib/candidate-session';
 
 /**
- * Submit test. Tidak menghitung skor — hanya menutup attempt dan membuat
- * TestResult berstatus PENDING_CALCULATION. Jawaban mentah tetap utuh.
+ * Submit test. Menutup attempt, lalu menghitung skornya secara best-effort di
+ * dalam closeAttempt(). Jawaban mentah tetap utuh dan bisa dihitung ulang —
+ * kegagalan scoring tidak membuat submit kandidat gagal.
  */
 export async function POST(
   _req: Request,

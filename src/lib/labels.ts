@@ -1,4 +1,4 @@
-import type { AttemptStatus, ResultStatus, SessionStatus } from '@prisma/client';
+import type { AttemptStatus, ResultStatus, SessionStatus, UserRole } from '@prisma/client';
 
 /**
  * Terjemahan istilah teknis ke bahasa yang dipakai HRD sehari-hari.
@@ -48,6 +48,11 @@ export const sessionStatusLabel: Record<SessionStatus, { text: string; cls: stri
   COMPLETED: { text: 'Selesai', cls: 'bg-brand-100 text-brand-700' },
   EXPIRED: { text: 'Kedaluwarsa', cls: 'bg-red-100 text-red-700' },
   CANCELLED: { text: 'Dibatalkan', cls: 'bg-slate-200 text-slate-500' },
+};
+
+export const roleLabel: Record<UserRole, string> = {
+  ADMIN: 'Administrator',
+  HRD: 'HRD',
 };
 
 /** Angka gaya Indonesia dengan tanda + untuk nilai positif. */

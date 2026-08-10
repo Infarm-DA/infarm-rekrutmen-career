@@ -1,5 +1,7 @@
+import { AttemptStatus, SessionStatus } from '@prisma/client';
 import { prisma } from './prisma';
 import { buildCandidateLink, issueCandidateToken } from './candidate-token';
+import { isAttemptFinished } from './candidate-session';
 
 export type CreateSessionInput = {
   /** Kode test URUT sesuai urutan pengerjaan, mis. ["DISC", "HOLLAND", "PAPI"]. */
@@ -59,4 +61,229 @@ export async function createTestSession(input: CreateSessionInput) {
   });
 
   return { session, link: buildCandidateLink(token.publicToken), expiresAt };
+}
+
+// ============================================================
+// KONTROL SESI SETELAH LINK DIBUAT
+// ============================================================
+
+/**
+ * Setiap fungsi di bawah ini melempar `SessionActionError` kalau aksinya tidak
+ * masuk akal untuk keadaan sesi saat itu. Pesannya ditulis untuk dibaca HRD
+ * langsung di layar, bukan untuk developer.
+ */
+export class SessionActionError extends Error {}
+
+type SessionForAction = {
+  id: string;
+  status: SessionStatus;
+  candidateId: string | null;
+  expiresAt: Date;
+  attempts: { status: AttemptStatus }[];
+};
+
+async function loadForAction(sessionId: string): Promise<SessionForAction> {
+  const session = await prisma.testSession.findUnique({
+    where: { id: sessionId },
+    select: {
+      id: true,
+      status: true,
+      candidateId: true,
+      expiresAt: true,
+      attempts: { select: { status: true } },
+    },
+  });
+  if (!session) throw new SessionActionError('Sesi tidak ditemukan.');
+  return session;
+}
+
+/**
+ * Status yang benar untuk sesi yang dihidupkan kembali — dihitung ulang dari
+ * keadaan attempt-nya, bukan dikembalikan ke status sebelum dibatalkan.
+ * Status sebelumnya bisa saja sudah basi.
+ */
+function statusFromAttempts(session: SessionForAction): SessionStatus {
+  const attempts = session.attempts;
+  if (attempts.length > 0 && attempts.every((a) => isAttemptFinished(a.status))) {
+    return SessionStatus.COMPLETED;
+  }
+  if (attempts.some((a) => a.status !== AttemptStatus.NOT_STARTED)) {
+    return SessionStatus.IN_PROGRESS;
+  }
+  return session.candidateId ? SessionStatus.PROFILE_COMPLETED : SessionStatus.PENDING;
+}
+
+/**
+ * Membatalkan sesi. Link langsung berhenti bekerja, tetapi jawaban dan hasil
+ * yang sudah ada TIDAK dihapus — sesi yang dibatalkan tetap bisa diaudit dan
+ * bisa diaktifkan kembali.
+ */
+export async function cancelSession(sessionId: string) {
+  const session = await loadForAction(sessionId);
+  if (session.status === SessionStatus.CANCELLED) {
+    throw new SessionActionError('Sesi ini sudah dibatalkan.');
+  }
+  if (session.status === SessionStatus.COMPLETED) {
+    throw new SessionActionError(
+      'Sesi ini sudah selesai dikerjakan — tidak ada yang bisa dibatalkan. ' +
+        'Hasilnya tetap tersimpan.',
+    );
+  }
+  return prisma.testSession.update({
+    where: { id: sessionId },
+    data: { status: SessionStatus.CANCELLED },
+  });
+}
+
+/** Kebalikan cancelSession. Status dihitung ulang dari keadaan attempt. */
+export async function reactivateSession(sessionId: string) {
+  const session = await loadForAction(sessionId);
+  if (session.status !== SessionStatus.CANCELLED) {
+    throw new SessionActionError('Sesi ini tidak sedang dibatalkan.');
+  }
+  const expired = session.expiresAt.getTime() <= Date.now();
+  return prisma.testSession.update({
+    where: { id: sessionId },
+    data: { status: expired ? SessionStatus.EXPIRED : statusFromAttempts(session) },
+  });
+}
+
+/**
+ * Memperpanjang masa berlaku link. Dihitung dari batas yang sekarang, atau dari
+ * sekarang kalau sudah lewat — supaya "tambah 7 hari" pada link yang sudah mati
+ * seminggu lalu benar-benar memberi 7 hari ke depan, bukan langsung mati lagi.
+ */
+export async function extendSession(sessionId: string, days: number) {
+  const session = await loadForAction(sessionId);
+  if (session.status === SessionStatus.CANCELLED) {
+    throw new SessionActionError(
+      'Sesi ini dibatalkan. Aktifkan kembali dulu sebelum memperpanjang masa berlakunya.',
+    );
+  }
+  if (session.status === SessionStatus.COMPLETED) {
+    throw new SessionActionError('Sesi ini sudah selesai — memperpanjang link tidak ada gunanya.');
+  }
+
+  const base = Math.max(Date.now(), session.expiresAt.getTime());
+  const expiresAt = new Date(base + days * 24 * 60 * 60 * 1000);
+
+  return prisma.testSession.update({
+    where: { id: sessionId },
+    data: {
+      expiresAt,
+      // Sesi yang tadinya mati karena lewat tanggal perlu dihidupkan lagi,
+      // kalau tidak link barunya tetap ditolak resolveCandidateSession().
+      status:
+        session.status === SessionStatus.EXPIRED ? statusFromAttempts(session) : session.status,
+    },
+  });
+}
+
+/**
+ * Menerbitkan token baru untuk sesi yang sama. Dipakai saat link telanjur
+ * hilang atau salah kirim.
+ *
+ * Link LAMA langsung mati begitu fungsi ini jalan — tokenId-nya tidak ada lagi
+ * di database, jadi bukan sekadar tidak dianjurkan, memang tidak bisa dipakai.
+ * Progres kandidat tidak hilang: yang diganti hanya pintu masuknya.
+ */
+export async function reissueSessionLink(sessionId: string) {
+  const session = await loadForAction(sessionId);
+  if (session.status === SessionStatus.CANCELLED) {
+    throw new SessionActionError(
+      'Sesi ini dibatalkan. Aktifkan kembali dulu sebelum membuat link baru.',
+    );
+  }
+  if (session.status === SessionStatus.COMPLETED) {
+    throw new SessionActionError('Sesi ini sudah selesai — link baru tidak bisa dipakai lagi.');
+  }
+
+  const token = issueCandidateToken();
+  const updated = await prisma.testSession.update({
+    where: { id: sessionId },
+    data: {
+      tokenId: token.tokenId,
+      tokenHash: token.tokenHash,
+      tokenVersion: token.tokenVersion,
+    },
+  });
+
+  return {
+    session: updated,
+    link: buildCandidateLink(token.publicToken),
+    expiresAt: updated.expiresAt,
+    /// Link yang kedaluwarsa tidak bisa dibuka walau tokennya baru.
+    expired: updated.expiresAt.getTime() <= Date.now(),
+  };
+}
+
+/**
+ * Menambah waktu pengerjaan satu test. Tiga keadaan, tiga perlakuan:
+ *
+ *  - Belum dimulai  -> durasi yang ditambah, bukan deadline (timer baru mulai
+ *                      saat kandidat menekan "Mulai").
+ *  - Sedang berjalan-> deadline digeser maju dari deadline yang sekarang.
+ *  - Sudah tertutup -> attempt dibuka kembali, deadline dihitung dari sekarang.
+ *
+ * Jawaban yang sudah tersimpan tidak pernah dihapus. Hasil yang terlanjur
+ * dihitung dibiarkan apa adanya dan akan dihitung ulang otomatis begitu
+ * kandidat submit lagi.
+ */
+export async function grantExtraTime(attemptId: string, minutes: number) {
+  const attempt = await prisma.testAttempt.findUnique({
+    where: { id: attemptId },
+    include: { testSession: { select: { id: true, status: true, expiresAt: true } } },
+  });
+  if (!attempt) throw new SessionActionError('Test tidak ditemukan.');
+
+  const session = attempt.testSession;
+  if (session.status === SessionStatus.CANCELLED) {
+    throw new SessionActionError(
+      'Sesi ini dibatalkan. Aktifkan kembali dulu sebelum menambah waktu.',
+    );
+  }
+  if (session.expiresAt.getTime() <= Date.now()) {
+    throw new SessionActionError(
+      'Masa berlaku link sudah habis, jadi kandidat tetap tidak bisa masuk. ' +
+        'Perpanjang masa berlaku link dulu.',
+    );
+  }
+
+  const ms = minutes * 60 * 1000;
+
+  if (attempt.status === AttemptStatus.NOT_STARTED) {
+    const updated = await prisma.testAttempt.update({
+      where: { id: attemptId },
+      data: { durationSeconds: attempt.durationSeconds + minutes * 60 },
+    });
+    return { attempt: updated, mode: 'DURATION' as const };
+  }
+
+  const wasClosed = isAttemptFinished(attempt.status);
+  const now = Date.now();
+  const stillRunning = !wasClosed && attempt.deadlineAt && attempt.deadlineAt.getTime() > now;
+  const deadlineAt = new Date((stillRunning ? attempt.deadlineAt!.getTime() : now) + ms);
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const a = await tx.testAttempt.update({
+      where: { id: attemptId },
+      data: {
+        deadlineAt,
+        status: AttemptStatus.IN_PROGRESS,
+        // Attempt yang dibuka kembali bukan lagi hasil auto-submit.
+        submittedAt: wasClosed ? null : undefined,
+        autoSubmitted: wasClosed ? false : undefined,
+      },
+    });
+    if (wasClosed) {
+      // Sesi mungkin sudah ditandai selesai oleh closeAttempt().
+      await tx.testSession.update({
+        where: { id: session.id },
+        data: { status: SessionStatus.IN_PROGRESS, completedAt: null },
+      });
+    }
+    return a;
+  });
+
+  return { attempt: updated, mode: wasClosed ? ('REOPENED' as const) : ('DEADLINE' as const) };
 }

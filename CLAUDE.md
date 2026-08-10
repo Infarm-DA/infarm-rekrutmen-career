@@ -1,0 +1,190 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+---
+
+Web app tes psikometri rekrutmen internal Infarm. Kandidat mengerjakan tes lewat
+link unik tanpa login; HRD membaca hasilnya di dashboard yang butuh login.
+
+**Seluruh dokumentasi, komentar kode, dan teks di layar memakai bahasa
+Indonesia.** Ikuti itu untuk kode baru. Komentar di repo ini menjelaskan *kenapa*
+sebuah keputusan diambil, bukan *apa* yang dilakukan baris di bawahnya — samakan
+kepadatan dan gayanya.
+
+## Tech stack
+
+| Bagian | Yang dipakai | Catatan |
+|---|---|---|
+| Framework | **Next.js 14.2** (App Router) | Halaman HRD = server component (`force-dynamic`); hanya runner tes & panel interaktif yang `'use client'` |
+| UI | **React 18.3** + **Tailwind 3.4** | Tanpa component library. Warna `brand-*` didefinisikan di `tailwind.config.ts` |
+| Bahasa | **TypeScript 5.9**, strict | Tanpa `any` di kode yang ada — pertahankan |
+| Database | **PostgreSQL** di **Supabase** | Skema relasional, JSONB untuk audit trail & ringkasan |
+| ORM | **Prisma 5.22** | Enum Postgres dipakai luas; menambah nilainya butuh migrasi |
+| Auth HRD | **NextAuth 4.24** (credentials + role, JWT) | Kandidat **tidak** lewat sini — lihat "Dua jalur otentikasi" |
+| Hash password | **bcryptjs 2.4** (12 rounds) | Pure JS, sengaja bukan native binding, supaya jalan di serverless |
+| Validasi | **zod 3** | Di batas sistem: env, body API, form |
+| Skrip CLI | **tsx** | Semua importer & verifier dijalankan lewat ini |
+| Hosting | **Vercel**, region `sin1` | Dekat database Supabase |
+
+Yang **tidak** ada di proyek ini, dan itu disengaja: tidak ada state manager
+(server component sudah cukup), tidak ada component library, tidak ada ORM kedua,
+tidak ada layanan email — teks di panel pembuat link menyebut jelas "Sistem tidak
+mengirim email".
+
+**Batasan yang memengaruhi keputusan teknis:**
+
+- **Vercel paket Hobby** — cron hanya 1×/hari, function berumur pendek. Apa pun
+  yang perlu berjalan berkala harus batch, bisa dilanjutkan, dan idealnya punya
+  pemicu manual. Koneksi jaringan yang persisten tidak mungkin.
+- **Tidak ada test runner** (Jest/Vitest). Yang ada hanya `verify:*` untuk
+  scoring. Logika di luar scoring belum punya pengaman otomatis — hati-hati
+  ekstra saat mengubahnya.
+- **ESLint terpasang tapi belum dikonfigurasi** (tidak ada `.eslintrc*`).
+
+## Perintah
+
+```bash
+npm run dev
+npm run typecheck            # tsc --noEmit — INI pemeriksa utama
+npm run build                # prisma generate && next build
+
+npm run db:seed              # admin + definisi 3 test (item bank kosong)
+npm run import:disc-items    # bank soal + kunci skoring
+npm run import:disc-norms    # tabel konversi tally -> skor standar
+npm run import:disc-profiles # 40 rumus + rujukan kepribadian
+npm run import:belbin
+npm run import:papi
+npm run import:papi-norms
+
+npm run verify:disc          # uji engine dengan data asli, TANPA database
+npm run verify:belbin
+npm run verify:papi
+
+npm run link                 # buat link kandidat dari terminal
+npm run set-password -- --email admin@infarm.co.id
+```
+
+**`npm run lint` belum dikonfigurasi** — memanggilnya memunculkan wizard
+interaktif yang menggantung. Pakai `npm run typecheck` sebagai gantinya.
+
+Tidak ada test runner (Jest/Vitest). Yang menggantikannya adalah ketiga
+`verify:*` — skrip mandiri yang membaca berkas di `prisma/data/` dan menjalankan
+engine scoring langsung, tanpa menyentuh database. **Jalankan yang relevan
+setiap kali menyentuh apa pun di `src/lib/scoring/` atau `prisma/data/`.**
+Ketiganya bisa dijalankan tanpa `.env` yang lengkap.
+
+## Aturan yang tidak boleh dilanggar
+
+**Jangan pernah mengarang angka atau teks psikometri.** Batas kategori, sel tabel
+norma yang kosong, deskripsi hasil, aturan profil — semuanya berasal dari
+dokumen HRD/psikolog. Kalau sumbernya kosong, biarkan kosong: aplikasi sudah
+dirancang menampilkan "—" beserta peringatan, bukan angka hasil interpolasi.
+Menebak di sini berarti memalsukan hasil tes orang. Beberapa sel memang sengaja
+masih kosong; daftarnya ada di bagian "Belum dikerjakan" README.
+
+**Jangan mengubah rumus scoring kecuali diminta eksplisit.** Rumusnya menyalin
+lembar kerja manual HRD dan sudah diverifikasi terhadap contoh perhitungan
+mereka. Perubahan yang tampak seperti "perbaikan" hampir selalu keliru.
+
+**Data psikometri adalah berkas, bukan kode.** Semuanya ada di `prisma/data/`
+(CSV/TXT/JSON) dan masuk lewat importer. Memperbarui isinya = edit berkas lalu
+jalankan `import:*` lagi — tanpa menyentuh kode. Jangan pernah memindahkan angka
+ini ke dalam TypeScript.
+
+**Bank soal berversi.** Importer menolak menimpa bank soal yang sudah dipakai
+kandidat; yang benar adalah membuat `TestDefinition` versi baru supaya hasil lama
+tetap bisa diaudit. Setiap import norma membuat versi baru dan menonaktifkan yang
+lama — versi lama tidak dihapus karena `test_results.norm_table_id` merujuknya.
+
+## Arsitektur
+
+### Dua jalur otentikasi yang terpisah total
+
+Kandidat memakai signed token per sesi (HMAC, `src/lib/candidate-token.ts`) tanpa
+cookie session sama sekali. HRD memakai NextAuth JWT + role. `src/middleware.ts`
+melindungi `/hrd/**` dan `/api/hrd/**`; halaman kandidat `/t/**` tidak lewat sana
+dan divalidasi per request lewat `resolveCandidateSession()`.
+
+Di database hanya tersimpan `tokenId` + SHA-256 dari signature-nya. **Link
+kandidat hanya muncul sekali** di response saat dibuat — bocornya isi database
+tidak cukup untuk menyusun link yang valid. Konsekuensi praktisnya: link tidak
+bisa "ditampilkan ulang", hanya bisa diterbitkan ulang (mematikan yang lama).
+
+### Timer dipegang server, bukan browser
+
+`test_attempts.deadline_at` di-set server saat kandidat menekan "Mulai".
+`assertAttemptOpen()` di `src/lib/candidate-session.ts` adalah gerbang tunggal
+setiap request kandidat ke attempt berjalan — dan **menutup attempt sendiri**
+kalau deadline sudah lewat. Browser hanya menampilkan hitungan dan menanyakan
+sisa waktu tiap 15 detik. `startAttempt()` idempoten, jadi reload tidak mereset
+timer.
+
+Jangan pernah menerima durasi atau deadline dari client.
+
+### Alur scoring
+
+```
+closeAttempt()                 simpan status + jawaban  (transaksi 1)
+  └─ calculateAttemptResult()  hitung skor              (transaksi 2, best-effort)
+       └─ getScoringEngine(scoringMethod, formulaVersion)  -> engine
+```
+
+Dua transaksi terpisah **disengaja**: jawaban mentah di `raw_responses` sudah
+aman sebelum scoring jalan, jadi perhitungan boleh gagal, diulang, atau
+dijalankan ulang dengan formula/norma baru tanpa risiko kehilangan data.
+Kegagalan scoring tidak boleh menggagalkan submit kandidat — itu alasan
+`recalculateQuietly()` menelan error dan hanya mencatatnya.
+
+Perhitungan pertama berjalan otomatis; tombol "Hitung ulang" di dashboard tetap
+ada sebagai jaring pengaman.
+
+### Kontrak engine scoring
+
+Setiap engine adalah fungsi murni (tanpa I/O, tanpa akses database) yang
+mengembalikan `{ finalScores, calculationSteps, summary, contributions,
+warnings }` — definisinya di `src/lib/scoring/types.ts`. Kemurnian itulah yang
+membuat `verify:*` bisa mengujinya tanpa database.
+
+`calculationSteps` bukan pelengkap: isinya ditampilkan langkah demi langkah ke
+HRD sebagai audit trail. Engine baru **wajib** mengisinya dengan penjelasan
+berbahasa manusia, bukan dump data.
+
+Menambah jenis tes = tambah satu file engine + daftarkan di
+`src/lib/scoring/registry.ts` (kuncinya pasangan metode + versi formula) + tambah
+berkas data & importer + komponen runner/hasil. **Tabel database tidak berubah.**
+
+### Norma dibaca dari database, bukan hardcode
+
+Konversi skor mentah → kategori berasal dari `norm_tables` / `norm_bands`,
+berversi, dan `test_results.norm_table_id` mencatat norma mana yang dipakai saat
+hasil itu dihitung. Engine menerimanya lewat `input.norm`, tidak pernah
+memuatnya sendiri.
+
+## Jebakan yang sudah ditemukan
+
+- **`DATABASE_URL` wajib berakhiran `?pgbouncer=true`** (transaction pooler
+  Supabase, port 6543). Tanpa itu Prisma gagal dengan *prepared statement already
+  exists*. `DIRECT_URL` (session pooler, port 5432) hanya dipakai `prisma
+  migrate`, tidak pernah oleh aplikasi yang berjalan — karena itu sengaja tidak
+  divalidasi di `src/lib/env.ts`.
+- **`Candidate.email` belum unik** (hanya `@@index`). Pencocokan kandidat
+  berdasarkan email bisa menghasilkan duplikat.
+- **`APP_BASE_URL` yang salah** membuat link kandidat menunjuk alamat yang tidak
+  bisa dibuka, dan baru ketahuan setelah kandidat komplain. Panel pembuat link
+  membandingkannya dengan alamat yang sedang dibuka HRD.
+- **Skor DISC/Belbin/PAPI bersifat ipsatif** — bermakna relatif antar dimensi
+  pada orang yang sama, bukan perbandingan antar kandidat. Jangan menambahkan
+  perbandingan antar kandidat berdasarkan skor mentah tanpa membicarakannya
+  dulu.
+- Repo ini dikerjakan di Windows; `.gitattributes` menormalkan akhir baris.
+
+## Dokumen lain
+
+- `README.md` — status modul, alur perhitungan tiap tes, format berkas data,
+  asumsi yang masih menunggu konfirmasi HRD, dan daftar "Belum dikerjakan".
+  **Baca ini sebelum menyentuh apa pun yang berhubungan dengan psikometri.**
+- `docs/` — rancangan fitur yang belum dikerjakan.
+- `prisma/schema.prisma` — skema beserta catatan desain per model.
+- `prisma/data/papi-items-review.md` — catatan koreksi kunci faktor PAPI dan hal
+  yang masih perlu dikonfirmasi HRD.
