@@ -174,6 +174,33 @@ Kalau belum punya CSV asli dari Glints, buat berkas uji berisi beberapa baris.
 G13 dan G19 yang paling gampang lolos dari perhatian, dan keduanya merusak data
 tanpa memunculkan error apa pun.
 
+### Catat lamaran manual
+
+Jalur utama kalau paket Glints tidak punya ekspor CSV. Tidak butuh IMAP maupun
+berkas apa pun — cukup migrasi sudah dijalankan.
+
+- [ ] **G20** Tekan **Catat lamaran** → isi email saja → **Simpan** berhasil. Sisanya memang
+      opsional; yang wajib hanya email.
+- [ ] **G21** Tombol Simpan **mati** selama email masih kosong.
+- [ ] **G22** Isi email salah tulis (mis. `budi@`) → ditolak dengan pesan yang jelas, isian
+      tidak hilang.
+- [ ] **G23** Lamaran muncul di daftar dengan lencana **Glints** atau **Diketik manual** sesuai
+      pilihan "Sumber lamaran", dan tertulis siapa yang mencatatnya.
+- [ ] **G24** Catat email yang **sama** sekali lagi → muncul peringatan kuning berisi daftar
+      lamaran sebelumnya, dan penyimpanan **tidak langsung jalan**.
+- [ ] **G25** Pada peringatan itu, tekan **Tetap simpan sebagai lamaran baru** → tersimpan
+      sebagai lamaran kedua. Ini memang boleh: satu orang bisa melamar dua posisi.
+- [ ] **G26** Setelah simpan berhasil, isian kosong kembali tapi **pilihan sumber tetap** —
+      supaya bisa mencatat beberapa pelamar berturut-turut.
+- [ ] **G27** Isi "Tanggal melamar" → tanggal yang tampil di daftar **sama persis**, tidak
+      mundur sehari.
+- [ ] **G28** Kosongkan tanggal → tersimpan sebagai hari ini, bukan gagal.
+- [ ] **G29** Isi "Link CV atau profil" → muncul tautan **Buka di …** pada kartu lamarannya.
+- [ ] **G30 Buat link test** dari lamaran yang diketik manual → berjalan sama seperti lainnya.
+
+G24 yang paling penting: tanpa peringatan itu, satu pelamar gampang tercatat
+dua kali oleh dua orang HRD yang berbeda, lalu dikirimi dua link test.
+
 ## H · Navigasi
 
 - [ ] **H1** Menu aktif menyala sesuai halaman yang dibuka.

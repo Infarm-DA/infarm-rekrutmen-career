@@ -189,6 +189,10 @@ export default function ImporGlints() {
             <strong>Export CSV</strong>, lalu unggah berkasnya di sini. Glints tidak menyediakan
             API untuk employer, jadi langkah unduh-unggah ini memang manual.
           </p>
+          <p className="mt-2 text-sm text-amber-800">
+            Ekspor CSV hanya tersedia pada paket berbayar tertentu. Kalau menu itu tidak ada di
+            akun Anda, pakai <strong>Catat lamaran</strong> untuk memasukkan pelamar satu per satu.
+          </p>
         </div>
         <button
           onClick={() => {

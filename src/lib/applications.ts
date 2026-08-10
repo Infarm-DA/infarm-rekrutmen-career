@@ -1,4 +1,5 @@
-import { ApplicationSource, Prisma } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
+import { ApplicationSource, ApplicationStatus, Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 
 /**
@@ -45,6 +46,15 @@ function bacaTanggal(nilai: string | undefined): Date | null {
   const dmy = teks.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
   if (dmy) {
     const [, d, m, y] = dmy;
+    const tgl = new Date(Number(y), Number(m) - 1, Number(d));
+    return Number.isNaN(tgl.getTime()) ? null : tgl;
+  }
+
+  // YYYY-MM-DD dirakit per bagian, bukan lewat `new Date(teks)` — yang itu
+  // dibaca sebagai UTC dan bisa memundurkan tanggalnya sehari di zona negatif.
+  const ymd = teks.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (ymd) {
+    const [, y, m, d] = ymd;
     const tgl = new Date(Number(y), Number(m) - 1, Number(d));
     return Number.isNaN(tgl.getTime()) ? null : tgl;
   }
@@ -144,4 +154,92 @@ export async function importApplications(args: {
   }
 
   return hasil;
+}
+
+/** Dilempar saat ada lamaran serupa, supaya HRD bisa memutuskan lanjut atau tidak. */
+export class DuplikatError extends Error {
+  constructor(
+    message: string,
+    readonly serupa: { id: string; positionApplied: string | null; receivedAt: Date; status: ApplicationStatus }[],
+  ) {
+    super(message);
+  }
+}
+
+export type LamaranManual = {
+  source: ApplicationSource;
+  applicantEmail: string;
+  applicantName?: string | null;
+  phone?: string | null;
+  positionApplied?: string | null;
+  /** YYYY-MM-DD dari input tanggal; kosong berarti hari ini. */
+  receivedAt?: string | null;
+  sourceUrl?: string | null;
+  note?: string | null;
+};
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * Mencatat satu lamaran yang diketik HRD sendiri.
+ *
+ * Dipakai untuk sumber yang tidak bisa diekspor — Glints tanpa paket berbayar,
+ * lamaran yang datang lewat WhatsApp, atau titipan langsung. Berbeda dari impor
+ * CSV, penandanya dibuat acak dan bukan disusun dari isian, karena orang yang
+ * sama memang bisa dicatat dua kali dengan sengaja. Yang mencegah salah ketik
+ * ganda adalah peringatan `DuplikatError`, bukan penolakan diam-diam di database.
+ */
+export async function createManualApplication(
+  data: LamaranManual,
+  opsi: { olehId: string; paksa?: boolean },
+) {
+  if (data.source === ApplicationSource.EMAIL) {
+    throw new ImportError('Lamaran email ditarik otomatis dari mailbox, tidak diketik manual.');
+  }
+
+  const email = data.applicantEmail.toLowerCase().trim();
+  if (!EMAIL_RE.test(email)) {
+    throw new ImportError('Alamat email tidak valid. Tanpa email yang benar, link test tidak sampai.');
+  }
+
+  const receivedAt = bacaTanggal(data.receivedAt ?? undefined) ?? new Date();
+  if (receivedAt.getTime() > Date.now() + 86_400_000) {
+    throw new ImportError('Tanggal melamar ada di masa depan — periksa lagi isiannya.');
+  }
+
+  if (!opsi.paksa) {
+    const serupa = await prisma.application.findMany({
+      where: { applicantEmail: email, status: { not: ApplicationStatus.IGNORED } },
+      select: { id: true, positionApplied: true, receivedAt: true, status: true },
+      orderBy: { receivedAt: 'desc' },
+      take: 5,
+    });
+    if (serupa.length > 0) {
+      throw new DuplikatError(`${email} sudah tercatat ${serupa.length}× sebelumnya.`, serupa);
+    }
+  }
+
+  const bersih = (v?: string | null) => {
+    const t = (v ?? '').trim();
+    return t || null;
+  };
+
+  return prisma.application.create({
+    data: {
+      source: data.source,
+      externalId: `manual:${randomUUID()}`,
+      applicantEmail: email,
+      applicantName: bersih(data.applicantName),
+      phone: bersih(data.phone),
+      positionApplied: bersih(data.positionApplied),
+      sourceUrl: bersih(data.sourceUrl),
+      note: bersih(data.note),
+      receivedAt,
+      // Siapa yang mengetik ikut dicatat: data ketikan tidak punya jejak asal
+      // seperti email, jadi ini satu-satunya cara menelusuri kalau isinya keliru.
+      handledById: opsi.olehId,
+      handledAt: new Date(),
+    },
+    select: { id: true, applicantEmail: true },
+  });
 }

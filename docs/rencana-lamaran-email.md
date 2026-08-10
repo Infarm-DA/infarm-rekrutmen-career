@@ -3,12 +3,23 @@
 > Dokumen ini awalnya hanya tentang email. Sejak 10 Agustus 2026 cakupannya
 > menjadi **multi-sumber** — lihat bagian "Glints" di bawah.
 
-## Ringkasan dua sumber
+## Ringkasan tiga jalur masuk
 
-| Sumber | Cara masuk | Otomatis? | CV-nya |
+| Jalur | Cara masuk | Otomatis? | CV-nya |
 |---|---|---|---|
 | My Webmail (Roundcube) | IMAP, ditarik aplikasi | Ya — tombol + cron harian | Diambil dari mailbox saat diunduh |
-| Glints | Unduh CSV di dashboard → unggah ke aplikasi | Tidak | Tetap di Glints, dibuka lewat tautan |
+| Glints, paket dengan ekspor | Unduh CSV di dashboard → unggah ke aplikasi | Tidak | Tetap di Glints, dibuka lewat tautan |
+| **Ketik manual** | HRD mengisi formulir "Catat lamaran" | Tidak | Ditautkan (Drive/Glints), tidak diunggah |
+
+Jalur ketiga ditambahkan 10 Agustus 2026 setelah diketahui ekspor CSV Glints
+berbayar. Ini jalur cadangan yang selalu bisa dipakai — juga untuk lamaran yang
+datang lewat WhatsApp atau titipan langsung. Hanya email yang wajib diisi;
+memaksa HRD melengkapi semua kolom justru membuat lamaran tidak jadi dicatat.
+
+Karena data ketikan tidak punya jejak asal seperti email, dua hal ikut disimpan:
+**siapa yang mengetiknya**, dan **peringatan kalau alamat email itu sudah pernah
+tercatat**. Peringatannya bisa dilewati dengan sengaja — satu orang memang boleh
+melamar dua posisi.
 
 **Glints tidak menyediakan API employer.** Tidak ada dokumentasi developer untuk
 menarik pelamar secara otomatis; yang ada hanya API pencarian lowongan, bukan
@@ -29,9 +40,9 @@ pemetaan bisa ditelusuri tanpa mengunduh ulang.
 
 Kode, skema database, dan halamannya sudah ada. Yang belum:
 
-1. **Migrasi belum dijalankan** — berkasnya ada di
-   `prisma/migrations/20260810000000_lamaran_email/`, isinya murni penambahan
-   tabel (tidak ada `DROP`). Jalankan `npx prisma migrate deploy`.
+1. ~~Migrasi belum dijalankan~~ — **sudah, 10 Agustus 2026**, lewat SQL Editor
+   Supabase dengan RLS dinyalakan pada ketiga tabel baru. Karena tidak lewat
+   Prisma, catatannya disusulkan dengan `prisma migrate resolve --applied`.
 2. **Kredensial IMAP belum diisi** — lihat `.env.example` bagian "Mailbox lamaran".
 3. **Belum pernah diuji terhadap mailbox sungguhan.** Daftar ujinya di
    `docs/uji-manual.md` bagian G.

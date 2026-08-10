@@ -80,7 +80,8 @@ export default function LamaranList({
 
       {items.length === 0 && (
         <p className="rounded-lg border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
-          Belum ada lamaran tercatat. Tekan “Tarik email sekarang” di atas.
+          Belum ada lamaran tercatat. Tekan “Catat lamaran” untuk memasukkan pelamar satu per satu,
+          atau “Tarik email sekarang” untuk mengambil lamaran dari mailbox.
         </p>
       )}
 

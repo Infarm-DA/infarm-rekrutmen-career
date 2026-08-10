@@ -6,6 +6,7 @@ import { formatDateTime } from '@/lib/labels';
 import LamaranList, { type LamaranItem, type TestOption } from './LamaranList';
 import SyncButton from './SyncButton';
 import ImporGlints from './ImporGlints';
+import TambahManual from './TambahManual';
 import { PageHeader } from '../_ui/StatTile';
 
 export const dynamic = 'force-dynamic';
@@ -95,7 +96,8 @@ export default async function LamaranPage() {
         aksi={<SyncButton aktif={mailAktif} />}
       />
 
-      <div className="mt-4">
+      <div className="mt-4 flex flex-wrap items-start gap-3">
+        <TambahManual />
         <ImporGlints />
       </div>
 
