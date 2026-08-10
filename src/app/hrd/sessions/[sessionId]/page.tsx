@@ -87,9 +87,19 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
       </section>
 
       <section className="mt-6 space-y-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-          Test dalam sesi ini
-        </h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+            Test dalam sesi ini
+          </h2>
+          {session.attempts.some((a) => a.result) && (
+            <Link
+              href={`/hrd/sessions/${session.id}/hasil`}
+              className="rounded bg-brand-600 px-4 py-2 text-sm font-medium text-white"
+            >
+              Lihat hasil gabungan
+            </Link>
+          )}
+        </div>
         {session.attempts.map((a) => (
           <div
             key={a.id}
