@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireHrd } from '@/lib/guards';
 import { hasScoringEngine } from '@/lib/scoring/registry';
 import { formatDateTime } from '@/lib/labels';
+import { PageHeader } from '../_ui/StatTile';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,12 +41,11 @@ export default async function TesPage() {
   });
 
   return (
-    <main className="mx-auto max-w-5xl p-6">
-      <h1 className="text-2xl font-semibold">Test &amp; norma</h1>
-      <p className="mt-1 text-sm text-slate-500">
-        Isi bank soal dan tabel norma yang sedang dipakai aplikasi, apa adanya dari database.
-        Halaman ini hanya menampilkan — mengubahnya lewat berkas data lalu menjalankan importer.
-      </p>
+    <main className="mx-auto max-w-6xl p-6 lg:p-8">
+      <PageHeader
+        judul="Test & norma"
+        keterangan="Isi bank soal dan tabel norma yang sedang dipakai aplikasi, apa adanya dari database. Halaman ini hanya menampilkan — mengubahnya lewat berkas data lalu menjalankan importer."
+      />
 
       {tests.length === 0 && (
         <p className="mt-6 rounded-lg border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">

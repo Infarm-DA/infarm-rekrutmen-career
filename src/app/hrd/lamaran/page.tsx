@@ -5,6 +5,7 @@ import { readMailEnv } from '@/lib/env';
 import { formatDateTime } from '@/lib/labels';
 import LamaranList, { type LamaranItem, type TestOption } from './LamaranList';
 import SyncButton from './SyncButton';
+import { PageHeader } from '../_ui/StatTile';
 
 export const dynamic = 'force-dynamic';
 
@@ -70,22 +71,16 @@ export default async function LamaranPage() {
   const baru = items.filter((i) => i.status === 'NEW').length;
 
   return (
-    <main className="mx-auto max-w-5xl p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Lamaran masuk</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            {baru} belum ditangani dari {items.length} tercatat.
-          </p>
-          {state?.lastRunAt && (
-            <p className="mt-1 text-xs text-slate-400">
-              Penarikan terakhir {formatDateTime(state.lastRunAt)}
-              {state.lastError && ' · gagal'}
-            </p>
-          )}
-        </div>
-        <SyncButton aktif={mailAktif} />
-      </div>
+    <main className="mx-auto max-w-6xl p-6 lg:p-8">
+      <PageHeader
+        judul="Lamaran masuk"
+        keterangan={
+          state?.lastRunAt
+            ? `${baru} belum ditangani dari ${items.length} tercatat · penarikan terakhir ${formatDateTime(state.lastRunAt)}${state.lastError ? ' (gagal)' : ''}`
+            : `${baru} belum ditangani dari ${items.length} tercatat.`
+        }
+        aksi={<SyncButton aktif={mailAktif} />}
+      />
 
       {!mailAktif && (
         <div className="mt-4 rounded border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">

@@ -1,0 +1,135 @@
+/**
+ * Ikon garis, ditulis langsung sebagai SVG.
+ *
+ * Sengaja tanpa pustaka ikon: proyek ini memang tidak memakai component library,
+ * dan enam ikon tidak sebanding dengan menambah dependensi yang ikut terkirim ke
+ * browser. Semuanya server component murni — tidak ada JavaScript yang dikirim.
+ *
+ * Semua memakai `currentColor`, jadi warnanya mengikuti teks di sekitarnya.
+ */
+
+type Props = { className?: string };
+
+function Svg({ children, className }: Props & { children: React.ReactNode }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className ?? 'h-5 w-5'}
+    >
+      {children}
+    </svg>
+  );
+}
+
+export function IconKandidat(p: Props) {
+  return (
+    <Svg {...p}>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 19.5a6.5 6.5 0 0 1 13 0" />
+      <path d="M16.5 5.2a3.5 3.5 0 0 1 0 6.6" />
+      <path d="M17.8 13.6a6 6 0 0 1 3.7 5.9" />
+    </Svg>
+  );
+}
+
+export function IconLamaran(p: Props) {
+  return (
+    <Svg {...p}>
+      <rect x="3" y="5" width="18" height="14" rx="2.5" />
+      <path d="m3.5 7.5 8.5 5.5 8.5-5.5" />
+    </Svg>
+  );
+}
+
+export function IconTes(p: Props) {
+  return (
+    <Svg {...p}>
+      <rect x="4" y="3.5" width="16" height="17" rx="2.5" />
+      <path d="M8.5 9h7M8.5 13h7M8.5 17h4" />
+    </Svg>
+  );
+}
+
+export function IconPengguna(p: Props) {
+  return (
+    <Svg {...p}>
+      <path d="M12 3.5 19.5 6v5.5c0 4.2-3 7.4-7.5 9-4.5-1.6-7.5-4.8-7.5-9V6z" />
+      <circle cx="12" cy="10.5" r="2.2" />
+      <path d="M8.6 16.4a4 4 0 0 1 6.8 0" />
+    </Svg>
+  );
+}
+
+export function IconAkun(p: Props) {
+  return (
+    <Svg {...p}>
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="10" r="2.8" />
+      <path d="M6.8 18.4a6.2 6.2 0 0 1 10.4 0" />
+    </Svg>
+  );
+}
+
+export function IconJam(p: Props) {
+  return (
+    <Svg {...p}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.2V12l3 2" />
+    </Svg>
+  );
+}
+
+export function IconPeriksa(p: Props) {
+  return (
+    <Svg {...p}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="m8.4 12.2 2.5 2.5 4.7-5" />
+    </Svg>
+  );
+}
+
+export function IconPeringatan(p: Props) {
+  return (
+    <Svg {...p}>
+      <path d="M12 4.2 3 19.5h18z" />
+      <path d="M12 10v4" />
+      <path d="M12 17.2h.01" />
+    </Svg>
+  );
+}
+
+export function IconKeluar(p: Props) {
+  return (
+    <Svg {...p}>
+      <path d="M14 4.5h3.5A2 2 0 0 1 19.5 6.5v11a2 2 0 0 1-2 2H14" />
+      <path d="M10 8.5 6.5 12l3.5 3.5" />
+      <path d="M6.5 12H15" />
+    </Svg>
+  );
+}
+
+/** Lambang aplikasi: daun, mengikuti identitas Infarm. */
+export function LogoInfarm({ className }: Props) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={className ?? 'h-6 w-6'}>
+      <path
+        d="M20 4c0 8.5-4.8 13.2-11 13.2H6.4C6.9 10.6 12 5.6 20 4Z"
+        fill="currentColor"
+        opacity="0.95"
+      />
+      <path
+        d="M5 20.5c.6-3.6 2.1-6.4 4.4-8.6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
