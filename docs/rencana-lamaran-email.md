@@ -1,7 +1,20 @@
 # Rencana: menarik lamaran dari email
 
-**Status: rancangan. Belum ada satu baris kode pun yang ditulis untuk fitur ini.**
-Dicatat 8 Agustus 2026.
+**Status per 10 Agustus 2026: Tahap 1 sudah ditulis, belum pernah dijalankan.**
+
+Kode, skema database, dan halamannya sudah ada. Yang belum:
+
+1. **Migrasi belum dijalankan** — berkasnya ada di
+   `prisma/migrations/20260810000000_lamaran_email/`, isinya murni penambahan
+   tabel (tidak ada `DROP`). Jalankan `npx prisma migrate deploy`.
+2. **Kredensial IMAP belum diisi** — lihat `.env.example` bagian "Mailbox lamaran".
+3. **Belum pernah diuji terhadap mailbox sungguhan.** Daftar ujinya di
+   `docs/uji-manual.md` bagian G.
+
+Selama env IMAP kosong, aplikasi tetap berjalan penuh — halaman lamaran hanya
+menampilkan petunjuk pengisian.
+
+Dicatat 8 Agustus 2026, diperbarui 10 Agustus 2026.
 
 Dokumen ini punya dua bagian. Bagian pertama untuk dibaca siapa saja termasuk
 HRD dan manajemen; bagian kedua untuk yang mengerjakan kodenya.

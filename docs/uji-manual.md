@@ -1,0 +1,168 @@
+# Catatan uji manual
+
+Daftar periksa untuk fitur yang sudah dibangun tapi **belum pernah dijalankan
+sungguhan**. Semuanya baru lolos `npm run typecheck` dan `npm run build` — itu
+memeriksa kode, bukan perilaku.
+
+Tandai sendiri sambil menguji. Kalau ada yang tidak sesuai harapan, catat nomor
+langkahnya.
+
+**Siapkan dulu:** satu akun HRD tambahan (selain akun Anda) untuk bagian E, dan
+satu link kandidat yang berisi ketiga test.
+
+Bagian **A**, **B**, dan **E** paling penting — dua yang pertama karena menyangkut
+data kandidat, yang terakhir karena menyangkut siapa yang boleh masuk.
+
+---
+
+## A · Skor dihitung otomatis saat submit
+
+Ini perubahan yang paling sering dipakai sehari-hari.
+
+- [ ] **A1** Kerjakan satu test sampai selesai sebagai kandidat, tekan "Selesai & kirim".
+- [ ] **A2** Buka dashboard HRD → kandidat itu. Hasilnya **sudah terhitung** tanpa Anda menekan tombol apa pun.
+      Statusnya "Sudah dihitung, menunggu review", bukan "Belum dihitung".
+- [ ] **A3** Di daftar kandidat, badge **"Skor belum jadi"** (merah) **tidak** muncul.
+- [ ] **A4** Buka halaman hasil → tombol "Hitung ulang" masih ada dan masih berfungsi.
+- [ ] **A5** Biarkan satu test kehabisan waktu tanpa ditekan submit. Setelah waktu habis,
+      hasilnya juga terhitung otomatis dengan status attempt "Terkirim otomatis (waktu habis)".
+
+**Kalau A2 gagal** — hasil tetap "Belum dihitung" — itu berarti scoring otomatis
+melempar error. Jawaban kandidat tetap aman; tekan "Hitung skor" manual, lalu
+laporkan supaya penyebabnya dicari di log Vercel.
+
+---
+
+## B · Alur kandidat dari awal (regresi)
+
+Bagian ini bukan fitur baru, tapi paling mahal kalau rusak.
+
+- [ ] **B1** Buka link kandidat di jendela penyamaran. Isi formulir data diri.
+- [ ] **B2** Mulai test pertama. Timer berjalan.
+- [ ] **B3** **Muat ulang halaman di tengah test.** Timer **tidak** kembali ke awal, jawaban yang sudah diisi masih ada.
+- [ ] **B4** Kerjakan sampai selesai, lanjut ke test berikutnya sesuai urutan.
+- [ ] **B5** Setelah semua selesai, buka lagi link yang sama → muncul "Test Anda sudah selesai".
+
+---
+
+## C · Kelola sesi
+
+Semuanya di halaman rincian kandidat, panel **Kelola sesi**.
+
+- [ ] **C1 Batalkan** sesi yang belum selesai, isi alasannya. Status berubah jadi "Dibatalkan".
+- [ ] **C2** Buka link kandidatnya → muncul "Sesi test ini dibatalkan".
+- [ ] **C3 Aktifkan kembali** → link bisa dibuka lagi, dan **jawaban yang sudah masuk masih ada**.
+- [ ] **C4 Perpanjang** masa berlaku. Tanggal kedaluwarsa di "Data diri" bertambah sesuai pilihan.
+- [ ] **C5 Buat link baru.** Link lama **langsung tidak bisa dibuka** (coba di tab lain yang masih terbuka), link baru bisa, dan progres kandidat tidak hilang.
+- [ ] **C6 Tambah waktu** pada test yang **sedang dikerjakan** → sisa waktu di layar kandidat bertambah dalam 15 detik berikutnya.
+- [ ] **C7 Tambah waktu** pada test yang **sudah tertutup karena kehabisan waktu** → test terbuka kembali, kandidat bisa melanjutkan, jawaban lama masih ada.
+- [ ] **C8 Tambah waktu** pada test yang **belum dimulai** → durasinya bertambah (terlihat di halaman kandidat sebelum menekan "Mulai").
+- [ ] **C9** Semua tindakan di atas tercatat di **"Riwayat tindakan pada sesi ini"** di bagian bawah halaman.
+- [ ] **C10** Jam pada riwayat itu **sesuai waktu Indonesia Barat**, bukan tujuh jam lebih awal.
+
+C10 penting: server berjalan di UTC, dan ini bagian yang pernah salah.
+
+---
+
+## D · Hasil gabungan & cetak
+
+- [ ] **D1** Buka kandidat yang sudah selesai ketiga test → tombol **"Lihat hasil gabungan"**.
+- [ ] **D2** Ketiga test muncul dalam satu halaman. Angkanya **sama persis** dengan yang tertera di halaman hasil masing-masing (bandingkan lewat "Lihat rincian").
+- [ ] **D3** Tabel DISC berjudul **"Skor standar"** — pastikan angkanya memang skor standar, bukan tally.
+- [ ] **D4** Peringatan dari ketiga test terkumpul di bagian atas, masing-masing diberi nama test-nya.
+- [ ] **D5** Tekan **Cetak / simpan PDF**. Pada pratinjau: menu navigasi, tombol, dan tautan "Lihat rincian" **hilang**; kop "Test Rekrutmen Infarm" **muncul**.
+- [ ] **D6** **Batang perbandingan Belbin tetap berwarna** di pratinjau cetak — bukan kotak kosong.
+- [ ] **D7** Tidak ada kartu test yang terpotong di tengah antar halaman.
+
+D6 gampang terlewat. Kalau batangnya kosong, laporkan — berarti pengaturan
+cetak-warna tidak bekerja di browser Anda.
+
+---
+
+## E · Pengguna & keamanan
+
+**Bagian paling penting.** Siapkan dua jendela browser: satu akun admin (Anda),
+satu akun HRD biasa di jendela penyamaran.
+
+- [ ] **E1** Sebagai admin, buka menu **Pengguna**. Daftar akun muncul.
+- [ ] **E2 Tambah pengguna** baru berperan HRD. Coba password pendek (< 12 karakter) → ditolak dengan pesan jelas.
+- [ ] **E3** Coba tambah pengguna dengan email yang **sudah ada** → ditolak dengan pesan "sudah dipakai akun lain".
+- [ ] **E4** Login dengan akun baru itu di jendela penyamaran → berhasil, dan **menu "Pengguna" tidak muncul** untuknya.
+- [ ] **E5** Akun HRD itu mencoba membuka `/hrd/pengguna` langsung lewat alamat → dilempar balik ke dashboard.
+- [ ] **E6 · PALING PENTING.** Sementara akun HRD itu masih terbuka, dari jendela admin **nonaktifkan** akunnya.
+      Lalu di jendela HRD, klik menu apa pun → **langsung terlempar ke halaman login**, tidak menunggu berjam-jam.
+- [ ] **E7** Akun yang sudah dinonaktifkan mencoba login → ditolak.
+- [ ] **E8 Aktifkan kembali** akun itu → bisa login lagi.
+- [ ] **E9** Sebagai admin, coba **nonaktifkan akun sendiri** → tombolnya mati.
+- [ ] **E10** Sebagai admin, coba **ubah peran sendiri** → pilihannya mati.
+- [ ] **E11** Kalau hanya ada satu admin: naikkan akun HRD jadi admin, lalu turunkan admin pertama.
+      Setelah itu coba turunkan admin terakhir yang tersisa → ditolak dengan pesan "satu-satunya administrator".
+- [ ] **E12 Atur ulang password** akun lain. Password lama tidak bisa dipakai login, password baru bisa.
+- [ ] **E13** Menu **Akun saya** → ganti password sendiri. Isi password sekarang yang **salah** → ditolak.
+- [ ] **E14** Ganti password sendiri dengan benar → berhasil, dan Anda **tidak** terlempar keluar.
+
+**E6 adalah inti perbaikan keamanan yang dibuat bersama halaman ini.** Kalau
+akun nonaktif ternyata masih bisa berkeliling aplikasi, itu temuan serius —
+laporkan segera.
+
+---
+
+## F · Test & norma
+
+Halaman ini hanya membaca, jadi risikonya kecil — tapi angkanya harus benar.
+
+- [ ] **F1** Menu **Test & norma** menampilkan ketiga test dengan jumlah soal yang benar
+      (DISC 24, Belbin 7, PAPI 90).
+- [ ] **F2** Peringatan "Belum lengkap" pada DISC menyebut **baris kategori belum ada** —
+      itu memang keadaan sebenarnya.
+- [ ] **F3** Peringatan pada PAPI menyebut **40 dari 60 rentang belum punya deskripsi**.
+      Kalau angkanya berbeda, berarti perhitungannya salah — laporkan.
+- [ ] **F4** Norma versi lama tampil dengan keterangan "lama", bukan hilang.
+
+## G · Lamaran masuk
+
+**Belum bisa diuji sampai tiga hal ini selesai:** migrasi database dijalankan,
+`IMAP_HOST`/`IMAP_USER`/`IMAP_PASSWORD` diisi, dan akun email khusus lamaran siap.
+
+Sebelum itu:
+
+- [ ] **G0** Buka menu **Lamaran masuk** → muncul kotak kuning "Pengaturan mailbox belum diisi",
+      tombol tarik mati, dan **tidak ada error**. Bagian aplikasi lain tetap normal.
+
+Setelah kredensial diisi:
+
+- [ ] **G1** Tekan **Tarik email sekarang** → laporan "N lamaran baru".
+- [ ] **G2** **Buka Roundcube.** Email yang baru ditarik **masih bertanda belum dibaca** dan
+      masih di folder yang sama. Aplikasi tidak boleh mengubah apa pun di mailbox.
+- [ ] **G3** Tekan tarik **sekali lagi** → "0 lamaran baru · N dilewati". Tidak ada duplikat.
+- [ ] **G4** Unduh satu lampiran → berkasnya **terunduh**, bukan terbuka di dalam browser,
+      dan isinya benar.
+- [ ] **G5** Kirim email uji **tanpa lampiran** → tetap tercatat, dengan keterangan "tidak punya lampiran".
+- [ ] **G6** **Buat link test** dari satu lamaran. Link muncul sekali, statusnya jadi
+      "Sudah dibuatkan link", dan tombol "Buka sesinya" mengarah ke sesi yang benar.
+- [ ] **G7** Buka link itu sebagai kandidat → **formulir data diri tetap diminta**
+      (tidak dilewati), dan email pelamar sudah terisi otomatis.
+- [ ] **G8** Kirim email kedua dari **alamat yang sama**, tarik lagi, lalu coba buat link →
+      muncul peringatan kuning "sudah pernah dibuatkan link N× sebelumnya".
+- [ ] **G9 Abaikan** satu lamaran → statusnya berubah, dan bisa **dibuka lagi**.
+- [ ] **G10** Kirim email dengan lampiran **besar** (mis. 5 MB) → penarikan tetap cepat,
+      karena isi lampiran tidak ikut diunduh saat menarik.
+
+G2 dan G7 yang paling penting: yang pertama memastikan aplikasi tidak mengganggu
+kotak surat HRD, yang kedua memastikan data diri pelamar tetap terkumpul.
+
+## H · Navigasi
+
+- [ ] **H1** Menu aktif menyala sesuai halaman yang dibuka.
+- [ ] **H2** Saat membuka **rincian sesi** atau **halaman hasil**, menu "Kandidat" tetap menyala.
+- [ ] **H3** Peran tertulis "Administrator" / "HRD", bukan tulisan huruf besar seperti `ADMIN`.
+
+---
+
+## Yang sudah diketahui dan bukan kerusakan
+
+Tiga hal ini memang begitu adanya — tidak perlu dilaporkan:
+
+1. **Mengganti password tidak mengusir sesi yang sedang berjalan.** Untuk itu, nonaktifkan akunnya.
+2. **Tombol "Keluar"** menampilkan halaman konfirmasi bawaan NextAuth yang berbahasa Inggris dan tanpa gaya.
+3. **Browser menambahkan kop & kaki halamannya sendiri** saat mencetak (alamat, tanggal, nomor halaman). Bisa dimatikan lewat "More settings → Headers and footers".

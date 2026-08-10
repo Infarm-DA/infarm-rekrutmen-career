@@ -21,6 +21,8 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
     // Halaman rincian sesi & hasil tidak punya menu sendiri; keduanya bagian
     // dari alur menelusuri kandidat.
     { href: '/hrd', label: 'Kandidat', match: ['/hrd', '/hrd/sessions', '/hrd/results'] },
+    { href: '/hrd/lamaran', label: 'Lamaran masuk', match: ['/hrd/lamaran'] },
+    { href: '/hrd/tes', label: 'Test & norma', match: ['/hrd/tes'] },
     ...(session?.user.role === UserRole.ADMIN
       ? [{ href: '/hrd/pengguna', label: 'Pengguna', match: ['/hrd/pengguna'] }]
       : []),

@@ -22,3 +22,33 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
+
+/**
+ * Konfigurasi mailbox lamaran — SENGAJA tidak divalidasi saat boot.
+ *
+ * Fitur tarik-lamaran bersifat tambahan: aplikasi harus tetap bisa berjalan
+ * penuh tanpanya. Kalau ini ikut divalidasi di atas, satu env yang belum diisi
+ * akan membuat seluruh aplikasi gagal start — termasuk halaman test kandidat
+ * yang tidak ada hubungannya dengan email.
+ */
+const mailSchema = z.object({
+  IMAP_HOST: z.string().min(1),
+  IMAP_PORT: z.coerce.number().int().min(1).max(65535).default(993),
+  IMAP_USER: z.string().min(1),
+  IMAP_PASSWORD: z.string().min(1),
+  IMAP_MAILBOX: z.string().min(1).default('INBOX'),
+});
+
+export type MailEnv = z.infer<typeof mailSchema>;
+
+/** null berarti belum dikonfigurasi — halaman lamaran menampilkan petunjuk, bukan error. */
+export function readMailEnv(): MailEnv | null {
+  const result = mailSchema.safeParse(process.env);
+  return result.success ? result.data : null;
+}
+
+/** Secret untuk memicu penarikan lewat cron. Kosong = pemicu cron dimatikan. */
+export function readCronSecret(): string | null {
+  const value = process.env.CRON_SECRET;
+  return value && value.length >= 16 ? value : null;
+}

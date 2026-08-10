@@ -1,0 +1,343 @@
+import { ImapFlow, type FetchMessageObject, type MessageStructureObject } from 'imapflow';
+import { prisma } from './prisma';
+import { readMailEnv, type MailEnv } from './env';
+
+/**
+ * Penarikan lamaran dari mailbox lewat IMAP.
+ *
+ * Tiga keputusan yang menentukan bentuk modul ini:
+ *
+ *  1. **Mailbox tidak pernah diubah.** Dibuka `readOnly`, tidak menandai pesan
+ *     terbaca, tidak memindah folder. Tampilan Roundcube HRD tidak boleh
+ *     terganggu oleh aplikasi ini.
+ *
+ *  2. **Isi lampiran tidak diunduh saat menarik.** Yang dibaca hanya amplop dan
+ *     struktur pesan, jadi satu penarikan tetap ringan walau lampirannya besar.
+ *     Berkasnya baru diambil ketika HRD menekan unduh.
+ *
+ *  3. **Batch dan bisa dilanjutkan.** Function di Vercel berumur pendek, jadi
+ *     satu panggilan memproses paling banyak `BATCH` pesan lalu menyimpan
+ *     posisinya. Sisanya dikerjakan panggilan berikutnya.
+ */
+
+const BATCH = 25;
+const SYNC_STATE_ID = 'default';
+/** Batas aman isi teks email yang disimpan; badan email bukan arsip. */
+const MAX_BODY_CHARS = 20_000;
+
+export class MailboxError extends Error {}
+
+export type SyncOutcome = {
+  ditarik: number;
+  dilewati: number;
+  masihAda: boolean;
+  uidValidityBerubah: boolean;
+};
+
+function connect(cfg: MailEnv) {
+  return new ImapFlow({
+    host: cfg.IMAP_HOST,
+    port: cfg.IMAP_PORT,
+    secure: cfg.IMAP_PORT === 993,
+    auth: { user: cfg.IMAP_USER, pass: cfg.IMAP_PASSWORD },
+    logger: false,
+    // Kalau server tidak bisa dihubungi, lebih baik gagal cepat daripada
+    // menggantung sampai function-nya dimatikan Vercel tanpa pesan apa pun.
+    greetingTimeout: 10_000,
+    socketTimeout: 60_000,
+  });
+}
+
+type Lampiran = { part: string; filename: string; mimeType: string; size: number };
+
+/**
+ * Menelusuri struktur MIME untuk menemukan lampiran.
+ *
+ * Yang dihitung lampiran: bagian yang punya nama berkas, atau yang ditandai
+ * `attachment`. Badan email biasa (text/plain & text/html tanpa nama berkas)
+ * dilewati supaya tidak muncul sebagai "lampiran" palsu.
+ */
+function kumpulkanLampiran(node: MessageStructureObject | undefined, out: Lampiran[] = []) {
+  if (!node) return out;
+
+  const anak = node.childNodes ?? [];
+  if (anak.length > 0) {
+    for (const c of anak) kumpulkanLampiran(c, out);
+    return out;
+  }
+
+  const params = (node.parameters ?? {}) as Record<string, string>;
+  const dispParams = (node.dispositionParameters ?? {}) as Record<string, string>;
+  const filename = dispParams.filename ?? params.name ?? null;
+  const isAttachment = node.disposition === 'attachment' || Boolean(filename);
+  if (!isAttachment || !node.part) return out;
+
+  out.push({
+    part: node.part,
+    filename: filename ?? `lampiran-${node.part}`,
+    mimeType: typeof node.type === 'string' ? node.type : 'application/octet-stream',
+    size: typeof node.size === 'number' ? node.size : 0,
+  });
+  return out;
+}
+
+/** Bagian text/plain pertama yang bukan lampiran. */
+function cariBagianTeks(node: MessageStructureObject | undefined): string | null {
+  if (!node) return null;
+  const anak = node.childNodes ?? [];
+  if (anak.length > 0) {
+    for (const c of anak) {
+      const hit = cariBagianTeks(c);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  const dispParams = (node.dispositionParameters ?? {}) as Record<string, string>;
+  if (node.type === 'text/plain' && !dispParams.filename && node.disposition !== 'attachment') {
+    // Pesan satu bagian tidak punya nomor part; '1' adalah rujukan bakunya.
+    return node.part ?? '1';
+  }
+  return null;
+}
+
+async function bacaTeks(client: ImapFlow, uid: number, part: string): Promise<string | null> {
+  try {
+    const { content } = await client.download(`${uid}`, part, { uid: true });
+    const potongan: Buffer[] = [];
+    let total = 0;
+    for await (const chunk of content) {
+      potongan.push(chunk as Buffer);
+      total += (chunk as Buffer).length;
+      if (total > MAX_BODY_CHARS * 2) break;
+    }
+    return Buffer.concat(potongan).toString('utf8').slice(0, MAX_BODY_CHARS);
+  } catch {
+    // Badan email hanya pelengkap — kegagalan di sini tidak boleh menggagalkan
+    // pencatatan lamarannya.
+    return null;
+  }
+}
+
+function alamatPengirim(msg: FetchMessageObject) {
+  const from = msg.envelope?.from?.[0];
+  return {
+    email: (from?.address ?? '').toLowerCase().trim(),
+    nama: from?.name?.trim() || null,
+  };
+}
+
+/**
+ * Menarik pesan baru. Aman dipanggil berkali-kali: pesan yang sudah tercatat
+ * dikenali lewat Message-ID dan dilewati.
+ */
+export async function syncMailbox(): Promise<SyncOutcome> {
+  const cfg = readMailEnv();
+  if (!cfg) {
+    throw new MailboxError(
+      'Pengaturan mailbox belum lengkap. Isi IMAP_HOST, IMAP_USER, dan IMAP_PASSWORD ' +
+        'di environment variable, lalu jalankan ulang.',
+    );
+  }
+
+  const state = await prisma.mailSyncState.upsert({
+    where: { id: SYNC_STATE_ID },
+    create: { id: SYNC_STATE_ID, mailbox: cfg.IMAP_MAILBOX },
+    update: {},
+  });
+
+  const client = connect(cfg);
+  let ditarik = 0;
+  let dilewati = 0;
+  let masihAda = false;
+  let uidValidityBerubah = false;
+
+  try {
+    await client.connect();
+  } catch (error) {
+    const pesan = error instanceof Error ? error.message : 'gagal menghubungi server email';
+    await catatGagal(pesan);
+    throw new MailboxError(`Tidak bisa masuk ke mailbox: ${pesan}`);
+  }
+
+  try {
+    // readOnly: mailbox milik HRD, aplikasi ini cuma menumpang membaca.
+    const lock = await client.getMailboxLock(cfg.IMAP_MAILBOX, { readOnly: true });
+    try {
+      const box = client.mailbox;
+      if (!box || typeof box === 'boolean') {
+        throw new MailboxError(`Folder ${cfg.IMAP_MAILBOX} tidak bisa dibuka.`);
+      }
+      const uidValidity = String(box.uidValidity);
+
+      // uidValidity berubah = seluruh UID lama tidak sah lagi. Harus mulai dari
+      // nol, kalau tidak ada pesan yang terlewat tanpa jejak.
+      let mulaiDari = state.lastUid;
+      if (state.uidValidity && state.uidValidity !== uidValidity) {
+        uidValidityBerubah = true;
+        mulaiDari = 0;
+      }
+
+      const daftar: FetchMessageObject[] = [];
+      for await (const msg of client.fetch(
+        { uid: `${mulaiDari + 1}:*` },
+        { uid: true, envelope: true, bodyStructure: true },
+        { uid: true },
+      )) {
+        // IMAP selalu mengembalikan pesan terakhir untuk rentang "n:*" walau
+        // tidak ada yang baru — harus disaring sendiri.
+        if (msg.uid <= mulaiDari) continue;
+        daftar.push(msg);
+      }
+      daftar.sort((a, b) => a.uid - b.uid);
+
+      const porsi = daftar.slice(0, BATCH);
+      masihAda = daftar.length > porsi.length;
+      let uidTerakhir = mulaiDari;
+
+      for (const msg of porsi) {
+        uidTerakhir = Math.max(uidTerakhir, msg.uid);
+
+        const messageId = msg.envelope?.messageId?.trim();
+        if (!messageId) {
+          dilewati += 1;
+          continue;
+        }
+        const sudahAda = await prisma.application.findUnique({
+          where: { messageId },
+          select: { id: true },
+        });
+        if (sudahAda) {
+          dilewati += 1;
+          continue;
+        }
+
+        const { email, nama } = alamatPengirim(msg);
+        if (!email) {
+          dilewati += 1;
+          continue;
+        }
+
+        const struktur = msg.bodyStructure as MessageStructureObject | undefined;
+        const lampiran = kumpulkanLampiran(struktur);
+        const bagianTeks = cariBagianTeks(struktur);
+        const teks = bagianTeks ? await bacaTeks(client, msg.uid, bagianTeks) : null;
+
+        await prisma.application.create({
+          data: {
+            messageId,
+            mailbox: cfg.IMAP_MAILBOX,
+            imapUid: msg.uid,
+            uidValidity,
+            fromEmail: email,
+            fromName: nama,
+            subject: msg.envelope?.subject?.trim() || null,
+            receivedAt: msg.envelope?.date ?? new Date(),
+            bodyText: teks,
+            attachments: {
+              create: lampiran.map((l) => ({
+                filename: l.filename.slice(0, 300),
+                mimeType: l.mimeType,
+                sizeBytes: l.size,
+                partId: l.part,
+              })),
+            },
+          },
+        });
+        ditarik += 1;
+      }
+
+      await prisma.mailSyncState.update({
+        where: { id: SYNC_STATE_ID },
+        data: {
+          mailbox: cfg.IMAP_MAILBOX,
+          uidValidity,
+          lastUid: uidTerakhir,
+          lastRunAt: new Date(),
+          lastError: null,
+          lastFetched: ditarik,
+        },
+      });
+    } finally {
+      lock.release();
+    }
+  } catch (error) {
+    const pesan = error instanceof Error ? error.message : 'penarikan gagal';
+    await catatGagal(pesan);
+    throw error instanceof MailboxError ? error : new MailboxError(pesan);
+  } finally {
+    await client.logout().catch(() => undefined);
+  }
+
+  return { ditarik, dilewati, masihAda, uidValidityBerubah };
+}
+
+async function catatGagal(pesan: string) {
+  await prisma.mailSyncState
+    .upsert({
+      where: { id: SYNC_STATE_ID },
+      create: { id: SYNC_STATE_ID, lastRunAt: new Date(), lastError: pesan },
+      update: { lastRunAt: new Date(), lastError: pesan },
+    })
+    .catch(() => undefined);
+}
+
+/**
+ * Mengambil isi satu lampiran dari mailbox saat HRD menekan unduh.
+ *
+ * Kalau uidValidity mailbox sudah berubah sejak lamaran dicatat, UID lamanya
+ * tidak sah — lebih baik berkata jujur daripada mengirim berkas milik email
+ * lain yang kebetulan bernomor sama.
+ */
+export async function ambilLampiran(attachmentId: string): Promise<{
+  filename: string;
+  mimeType: string;
+  data: Buffer;
+}> {
+  const cfg = readMailEnv();
+  if (!cfg) throw new MailboxError('Pengaturan mailbox belum lengkap.');
+
+  const lampiran = await prisma.applicationAttachment.findUnique({
+    where: { id: attachmentId },
+    include: { application: true },
+  });
+  if (!lampiran) throw new MailboxError('Lampiran tidak ditemukan.');
+
+  const app = lampiran.application;
+  const client = connect(cfg);
+  await client.connect();
+
+  try {
+    const lock = await client.getMailboxLock(app.mailbox, { readOnly: true });
+    try {
+      const box = client.mailbox;
+      if (!box || typeof box === 'boolean') throw new MailboxError('Folder tidak bisa dibuka.');
+
+      if (String(box.uidValidity) !== app.uidValidity) {
+        throw new MailboxError(
+          'Penomoran mailbox sudah berubah sejak lamaran ini dicatat, jadi lampirannya tidak ' +
+            'bisa dipastikan yang benar. Buka emailnya langsung lewat webmail.',
+        );
+      }
+
+      const { content } = await client.download(`${app.imapUid}`, lampiran.partId, { uid: true });
+      const potongan: Buffer[] = [];
+      for await (const chunk of content) potongan.push(chunk as Buffer);
+
+      return {
+        filename: lampiran.filename,
+        mimeType: lampiran.mimeType,
+        data: Buffer.concat(potongan),
+      };
+    } finally {
+      lock.release();
+    }
+  } catch (error) {
+    if (error instanceof MailboxError) throw error;
+    const pesan = error instanceof Error ? error.message : 'gagal mengambil lampiran';
+    throw new MailboxError(
+      `Lampiran tidak bisa diambil: ${pesan}. Kemungkinan emailnya sudah dihapus dari mailbox.`,
+    );
+  } finally {
+    await client.logout().catch(() => undefined);
+  }
+}

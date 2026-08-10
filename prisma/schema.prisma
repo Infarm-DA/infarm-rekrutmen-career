@@ -170,16 +170,16 @@ model TestSession {
   candidate   Candidate? @relation(fields: [candidateId], references: [id], onDelete: SetNull)
 
   /// Bagian publik dari link: /t/{tokenId}?sig={signature}
-  tokenId String @unique @map("token_id")
+  tokenId      String @unique @map("token_id")
   /// SHA-256 dari signature HMAC. Signature asli tidak pernah disimpan plaintext.
-  tokenHash String @map("token_hash")
+  tokenHash    String @map("token_hash")
   /// Versi secret yang memakai token ini, untuk rotasi secret.
-  tokenVersion Int @default(1) @map("token_version")
+  tokenVersion Int    @default(1) @map("token_version")
 
   status SessionStatus @default(PENDING)
 
   /// Email tujuan undangan (diisi HRD sebelum kandidat mengisi form).
-  invitedEmail String? @map("invited_email")
+  invitedEmail String?   @map("invited_email")
   invitedAt    DateTime? @map("invited_at")
 
   /// Batas akhir keseluruhan sesi. Setelah ini link tidak bisa dipakai.
@@ -192,11 +192,12 @@ model TestSession {
   lastAccessUserAgent String?   @map("last_access_user_agent")
   lastAccessAt        DateTime? @map("last_access_at")
 
-  createdById String?   @map("created_by_id")
-  createdBy   HrdUser?  @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdById String?  @map("created_by_id")
+  createdBy   HrdUser? @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
-  attempts    TestAttempt[]
-  reviewLogs  ReviewLog[]
+  attempts     TestAttempt[]
+  reviewLogs   ReviewLog[]
+  applications Application[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -317,7 +318,7 @@ model TestItemOption {
   ///   ["GRAPH_I"]             = hanya dihitung kalau dipilih sebagai Paling
   scoreSets String[] @map("score_sets")
 
-  scores    ResultScoreContribution[]
+  scores ResultScoreContribution[]
 
   createdAt DateTime @default(now()) @map("created_at")
 
@@ -351,9 +352,9 @@ model TestAttempt {
   durationSeconds Int @map("duration_seconds")
 
   /// Di-set server saat kandidat menekan "Mulai".
-  startedAt DateTime? @map("started_at")
+  startedAt   DateTime? @map("started_at")
   /// = startedAt + durationSeconds. SATU-SATUNYA sumber kebenaran waktu habis.
-  deadlineAt DateTime? @map("deadline_at")
+  deadlineAt  DateTime? @map("deadline_at")
   submittedAt DateTime? @map("submitted_at")
 
   /// True kalau submit dipaksa server karena deadline terlewat.
@@ -426,11 +427,11 @@ model TestResult {
   status ResultStatus @default(PENDING_CALCULATION)
 
   /// Versi formula & bank soal yang dipakai SAAT dihitung (bukan yang aktif sekarang).
-  formulaVersion String @map("formula_version")
-  itemVersion    Int    @map("item_version")
+  formulaVersion String     @map("formula_version")
+  itemVersion    Int        @map("item_version")
   /// Norma yang dipakai untuk konversi kategori.
-  normTableId String?    @map("norm_table_id")
-  normTable   NormTable? @relation(fields: [normTableId], references: [id])
+  normTableId    String?    @map("norm_table_id")
+  normTable      NormTable? @relation(fields: [normTableId], references: [id])
 
   /// Ringkasan siap tampil, mis. DISC: { "code": "DC", "primary": "D",
   /// "secondary": "C", "graphIII": { "D": 5, "I": -2, "S": -4, "C": 1 } }
@@ -447,9 +448,9 @@ model TestResult {
   /// Pesan error kalau status CALCULATION_FAILED.
   errorMessage String? @map("error_message")
 
-  calculatedAt DateTime? @map("calculated_at")
+  calculatedAt   DateTime? @map("calculated_at")
   /// Naik tiap kali di-recalculate; versi lama tercatat di ReviewLog.
-  calculationRun Int @default(1) @map("calculation_run")
+  calculationRun Int       @default(1) @map("calculation_run")
 
   scores        TestResultScore[]
   contributions ResultScoreContribution[]
@@ -485,15 +486,15 @@ model TestResultScore {
   percentile  Float?
 
   /// Hasil konversi via NormBand. Null kalau norma belum tersedia.
-  category ScoreCategory?
+  category      ScoreCategory?
   /// Label kategori sesuai norma, mis. "Tinggi", "Rata-rata atas".
-  categoryLabel String? @map("category_label")
+  categoryLabel String?        @map("category_label")
 
   /// Peringkat dalam scoreSet-nya (1 = tertinggi), untuk menentukan kode dominan.
   rank Int?
 
-  normBandId String?    @map("norm_band_id")
-  normBand   NormBand?  @relation(fields: [normBandId], references: [id])
+  normBandId String?   @map("norm_band_id")
+  normBand   NormBand? @relation(fields: [normBandId], references: [id])
 
   @@unique([testResultId, dimension, scoreSet])
   @@index([testResultId, scoreSet])
@@ -550,7 +551,7 @@ model NormTable {
   version Int    @default(1)
 
   /// Asal norma: "Psikolog internal", "Manual vendor X", "Standar sementara".
-  source        String?
+  source         String?
   populationDesc String? @map("population_desc")
 
   /// Hanya satu norma aktif per test yang dipakai untuk perhitungan baru.
@@ -578,7 +579,7 @@ model NormBand {
   /// null = berlaku untuk semua dimensi (norma tunggal).
   dimension String?
   /// null = berlaku untuk semua scoreSet. DISC biasanya per graph.
-  scoreSet String? @map("score_set")
+  scoreSet  String? @map("score_set")
 
   bandType NormBandType   @default(SCALE_CONVERSION) @map("band_type")
   /// Nilai mana yang dicocokkan ke rentang di bawah. Baris konversi skala
@@ -594,9 +595,9 @@ model NormBand {
   /// Opsional: baris norma bisa hanya berisi konversi skala (tally -> skor
   /// standar) tanpa menyatakan kategori. Batas kategori disimpan sebagai
   /// baris norma tersendiri saat sudah tersedia.
-  category      ScoreCategory?
+  category    ScoreCategory?
   /// Label yang ditampilkan ke HRD, mis. "Tinggi". Kosong untuk baris konversi skala.
-  label String?
+  label       String?
   /// Interpretasi singkat untuk ditampilkan di halaman hasil.
   description String?
 
@@ -654,7 +655,7 @@ model DimensionReference {
   /// Kode dimensi yang dipakai di skoring, mis. "ME" untuk Monitor Evaluator.
   dimension String
   /// Nama lengkap yang ditampilkan, mis. "Monitor Evaluator".
-  name String
+  name      String
 
   /// Poin kelebihan dan kekurangan peran ini.
   strengths  String[]
@@ -709,16 +710,17 @@ model ProfileReference {
 // ============================================================
 
 model HrdUser {
-  id           String   @id @default(cuid())
-  email        String   @unique
+  id           String    @id @default(cuid())
+  email        String    @unique
   name         String
-  passwordHash String   @map("password_hash")
-  role         UserRole @default(HRD)
-  isActive     Boolean  @default(true) @map("is_active")
+  passwordHash String    @map("password_hash")
+  role         UserRole  @default(HRD)
+  isActive     Boolean   @default(true) @map("is_active")
   lastLoginAt  DateTime? @map("last_login_at")
 
-  createdSessions TestSession[]
-  reviewLogs      ReviewLog[]
+  createdSessions     TestSession[]
+  reviewLogs          ReviewLog[]
+  handledApplications Application[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -756,4 +758,110 @@ model ReviewLog {
   @@index([testResultId])
   @@index([reviewerId])
   @@map("review_logs")
+}
+
+// ============================================================
+// LAMARAN MASUK DARI EMAIL
+// ============================================================
+
+/// Tahap penanganan satu email lamaran oleh HRD.
+enum ApplicationStatus {
+  /// Baru ditarik dari mailbox, belum disentuh.
+  NEW
+  /// Sudah dijadikan kandidat dan link test-nya dibuat.
+  LINKED
+  /// Bukan lamaran, atau diputuskan tidak diproses.
+  IGNORED
+}
+
+/// Satu email lamaran yang ditarik dari mailbox.
+///
+/// ISI LAMPIRAN TIDAK DISIMPAN DI SINI — hanya keterangannya. Berkasnya diambil
+/// langsung dari mailbox saat HRD menekan unduh (lihat ApplicationAttachment).
+/// Alasannya kapasitas: 500 lamaran/bulan x ~1,5 MB akan menghabiskan jatah
+/// penyimpanan gratis dalam hitungan minggu. Rinciannya di
+/// docs/rencana-lamaran-email.md.
+model Application {
+  id String @id @default(cuid())
+
+  /// Message-ID dari header RFC 5322. Dipakai sebagai penanda unik karena
+  /// nilainya tetap walau pesan dipindah folder atau UID-nya berubah.
+  messageId String @unique @map("message_id")
+
+  /// Alamat pesan di dalam mailbox. Dipakai untuk mengambil lampiran lagi
+  /// nanti. UID hanya berlaku selama uidValidity mailbox tidak berubah —
+  /// kalau berubah, seluruh UID lama tidak sah dan lampiran harus dicari ulang.
+  mailbox     String @default("INBOX")
+  imapUid     Int    @map("imap_uid")
+  uidValidity String @map("uid_validity")
+
+  fromEmail  String   @map("from_email")
+  fromName   String?  @map("from_name")
+  subject    String?
+  receivedAt DateTime @map("received_at")
+  /// Isi email dalam teks polos. Kecil, dan sering memuat keterangan pelamar.
+  bodyText   String?  @map("body_text")
+
+  status ApplicationStatus @default(NEW)
+
+  /// Sesi test yang diterbitkan dari lamaran ini, terisi setelah HRD menekan
+  /// "Buat link test". Sengaja menunjuk ke sesi, BUKAN langsung ke Candidate:
+  /// baris Candidate baru dibuat ketika pelamar mengisi formulir data diri
+  /// sendiri. Kalau sesi dibuat dengan candidateId terisi lebih dulu, halaman
+  /// pembuka akan mengira formulirnya sudah diisi lalu melewatinya — padahal
+  /// email tidak memuat nomor HP, tanggal lahir, dan seterusnya.
+  testSessionId String?      @map("test_session_id")
+  testSession   TestSession? @relation(fields: [testSessionId], references: [id], onDelete: SetNull)
+
+  handledById String?   @map("handled_by_id")
+  handledBy   HrdUser?  @relation(fields: [handledById], references: [id], onDelete: SetNull)
+  handledAt   DateTime? @map("handled_at")
+  note        String?
+
+  attachments ApplicationAttachment[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([fromEmail])
+  @@index([receivedAt])
+  @@map("applications")
+}
+
+/// Keterangan satu lampiran. Isinya TIDAK disimpan — `partId` adalah alamat
+/// bagian MIME di dalam pesan, dipakai mengambil berkasnya dari IMAP saat
+/// diminta. Kalau email aslinya dihapus dari mailbox, lampirannya ikut hilang.
+model ApplicationAttachment {
+  id String @id @default(cuid())
+
+  applicationId String      @map("application_id")
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  filename  String
+  mimeType  String @map("mime_type")
+  sizeBytes Int    @map("size_bytes")
+  partId    String @map("part_id")
+
+  @@index([applicationId])
+  @@map("application_attachments")
+}
+
+/// Posisi terakhir penarikan email. Satu baris saja.
+///
+/// `uidValidity` wajib disimpan bersama `lastUid`: kalau server mereset
+/// uidValidity, seluruh UID lama tidak berlaku dan penarikan harus mulai dari
+/// awal. Tanpa ini, lamaran bisa terlewat diam-diam.
+model MailSyncState {
+  id      String @id @default("default")
+  mailbox String @default("INBOX")
+
+  uidValidity String?
+  lastUid     Int     @default(0)
+
+  lastRunAt   DateTime? @map("last_run_at")
+  lastError   String?   @map("last_error")
+  lastFetched Int       @default(0) @map("last_fetched")
+
+  @@map("mail_sync_state")
 }

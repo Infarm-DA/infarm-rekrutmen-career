@@ -25,12 +25,21 @@ kepadatan dan gayanya.
 | Hash password | **bcryptjs 2.4** (12 rounds) | Pure JS, sengaja bukan native binding, supaya jalan di serverless |
 | Validasi | **zod 3** | Di batas sistem: env, body API, form |
 | Skrip CLI | **tsx** | Semua importer & verifier dijalankan lewat ini |
+| Baca email | **imapflow** + **mailparser** | Hanya untuk menarik lamaran. Wajib Node runtime — Edge tidak bisa buka TCP ke port 993 |
 | Hosting | **Vercel**, region `sin1` | Dekat database Supabase |
 
 Yang **tidak** ada di proyek ini, dan itu disengaja: tidak ada state manager
 (server component sudah cukup), tidak ada component library, tidak ada ORM kedua,
-tidak ada layanan email — teks di panel pembuat link menyebut jelas "Sistem tidak
-mengirim email".
+dan **tidak ada pengiriman email** — aplikasi hanya membaca mailbox lamaran,
+tidak pernah mengirim. Teks di panel pembuat link menyebutnya jelas: "Sistem
+tidak mengirim email".
+
+Soal mailbox lamaran: env IMAP sengaja **tidak** divalidasi saat boot
+(`readMailEnv()` di `src/lib/env.ts` mengembalikan null kalau kosong). Fitur ini
+tambahan — satu env yang belum diisi tidak boleh membuat halaman test kandidat
+ikut mati. Mailbox juga tidak pernah dimodifikasi: dibuka `readOnly`, tidak
+ditandai terbaca, tidak dipindah folder. Isi lampiran tidak disimpan; yang
+dicatat hanya UID + nomor part, lalu berkasnya diambil dari IMAP saat diunduh.
 
 **Batasan yang memengaruhi keputusan teknis:**
 

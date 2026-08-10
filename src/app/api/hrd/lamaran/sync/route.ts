@@ -1,0 +1,30 @@
+import { NextResponse } from 'next/server';
+import { getApiHrdUser } from '@/lib/guards';
+import { MailboxError, syncMailbox } from '@/lib/mailbox';
+
+/** IMAP butuh koneksi TCP — runtime Edge tidak bisa membukanya. */
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+/**
+ * Menarik lamaran baru dari mailbox — dipicu tombol "Tarik email sekarang".
+ *
+ * Inilah pemicu utamanya sehari-hari, bukan cadangan: cron di Vercel paket
+ * Hobby hanya bisa sekali sehari. Pemicu cron-nya sendiri ada di
+ * /api/cron/lamaran-sync, di luar /api/hrd/** yang dilindungi middleware login.
+ */
+export async function POST() {
+  const user = await getApiHrdUser();
+  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+
+  try {
+    const hasil = await syncMailbox();
+    return NextResponse.json({ ok: true, ...hasil });
+  } catch (error) {
+    if (error instanceof MailboxError) {
+      return NextResponse.json({ message: error.message }, { status: 502 });
+    }
+    const pesan = error instanceof Error ? error.message : 'Penarikan gagal.';
+    return NextResponse.json({ message: pesan }, { status: 500 });
+  }
+}
