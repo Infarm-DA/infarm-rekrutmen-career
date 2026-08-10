@@ -111,6 +111,17 @@ kandidat hanya muncul sekali** di response saat dibuat — bocornya isi database
 tidak cukup untuk menyusun link yang valid. Konsekuensi praktisnya: link tidak
 bisa "ditampilkan ulang", hanya bisa diterbitkan ulang (mematikan yang lama).
 
+**Peran & status HRD selalu dibaca dari database, bukan dari JWT.** NextAuth
+tidak pernah mencocokkan ulang isi token ke database, jadi `requireHrd()` /
+`getApiHrdUser()` di `src/lib/guards.ts` yang melakukannya. Tanpa itu, akun yang
+dinonaktifkan tetap bisa memakai token lamanya sampai kedaluwarsa (8 jam) dan
+perubahan peran baru berlaku setelah login ulang. Jangan mengambil `role` dari
+`session.user` untuk keputusan otorisasi — pakai hasil guard.
+
+Akibat lain yang perlu diingat: **mengganti password tidak memutus sesi yang
+sedang berjalan** (token tidak menyimpan jejak password). Yang memutus seketika
+adalah menonaktifkan akun.
+
 ### Timer dipegang server, bukan browser
 
 `test_attempts.deadline_at` di-set server saat kandidat menekan "Mulai".

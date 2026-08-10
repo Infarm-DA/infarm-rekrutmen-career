@@ -44,6 +44,31 @@ export const papiAnswerSchema = z.object({
   choice: z.string().min(1).max(4).nullable(),
 });
 
+/**
+ * Aturan password akun HRD. Angka & larangannya disamakan dengan
+ * `npm run set-password` supaya syaratnya tidak berbeda antara terminal dan
+ * layar — kalau berbeda, yang lebih longgar akan selalu jadi pintu masuknya.
+ */
+export const MIN_PASSWORD_LENGTH = 12;
+
+export const passwordSchema = z
+  .string()
+  .min(MIN_PASSWORD_LENGTH, `Password minimal ${MIN_PASSWORD_LENGTH} karakter`)
+  .max(200)
+  .refine((v) => !/^changeme/i.test(v), 'Jangan pakai password bawaan');
+
+export const newHrdUserSchema = z.object({
+  name: z.string().min(3, 'Nama minimal 3 karakter').max(120),
+  email: z.string().email('Email tidak valid'),
+  role: z.enum(['ADMIN', 'HRD']),
+  password: passwordSchema,
+});
+
+export const changeOwnPasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Password sekarang wajib diisi'),
+  newPassword: passwordSchema,
+});
+
 export const answerPayloadSchema = z.object({
   testItemId: z.string().min(1),
   /** Bentuknya tergantung jenis test; divalidasi lagi per jenis di route. */

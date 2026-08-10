@@ -54,7 +54,14 @@ async function main() {
   });
 
   console.log('\nPassword berhasil diganti.');
-  console.log('Password lama langsung tidak berlaku, termasuk untuk sesi login yang sedang aktif.\n');
+  // Sesi yang sedang berjalan TIDAK ikut putus: token NextAuth tidak menyimpan
+  // jejak password, jadi tidak ada yang bisa dibandingkan saat request masuk.
+  console.log('Password lama tidak bisa dipakai untuk login baru.');
+  console.log(
+    'Sesi yang sedang aktif tetap berjalan sampai kedaluwarsa. Kalau tujuannya\n' +
+      'mengusir seseorang yang sedang masuk, nonaktifkan akunnya lewat menu\n' +
+      'Pengguna — itu berlaku seketika.\n',
+  );
 }
 
 main()

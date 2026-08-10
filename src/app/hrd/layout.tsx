@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { getServerSession } from 'next-auth';
+import { UserRole } from '@prisma/client';
 import { authOptions } from '@/lib/auth';
 import { roleLabel } from '@/lib/labels';
 import Nav, { type NavItem } from './Nav';
@@ -9,17 +10,21 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
 
   /**
    * Menu disusun di sini, bukan di dalam komponen Nav, supaya menu khusus admin
-   * nanti tidak pernah ikut terkirim ke browser HRD biasa — pola penambahannya:
+   * tidak ikut terkirim ke browser HRD biasa. Menyembunyikan menu bukan
+   * pengamanan; penolakan yang sebenarnya ada di requireAdmin() pada halaman
+   * tujuannya.
    *
-   *   ...(isAdmin ? [{ href: '/hrd/pengguna', label: 'Pengguna', match: ['/hrd/pengguna'] }] : [])
-   *
-   * dengan `session.user.role === UserRole.ADMIN`. Menyembunyikan menu bukan
-   * pengamanan; pengamanan sebenarnya tetap requireAdmin() di halaman tujuannya.
+   * Peran dibaca dari token di sini — cukup untuk menentukan menu mana yang
+   * digambar. Halaman tujuannya tetap memeriksa ulang ke database.
    */
   const items: NavItem[] = [
     // Halaman rincian sesi & hasil tidak punya menu sendiri; keduanya bagian
     // dari alur menelusuri kandidat.
     { href: '/hrd', label: 'Kandidat', match: ['/hrd', '/hrd/sessions', '/hrd/results'] },
+    ...(session?.user.role === UserRole.ADMIN
+      ? [{ href: '/hrd/pengguna', label: 'Pengguna', match: ['/hrd/pengguna'] }]
+      : []),
+    { href: '/hrd/akun', label: 'Akun saya', match: ['/hrd/akun'] },
   ];
 
   // Halaman /hrd/login memakai layout ini juga, tapi tanpa user — header disembunyikan.
