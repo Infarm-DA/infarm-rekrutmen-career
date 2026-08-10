@@ -1,18 +1,26 @@
 -- CreateEnum
+CREATE TYPE "ApplicationSource" AS ENUM ('EMAIL', 'GLINTS', 'MANUAL');
+
+-- CreateEnum
 CREATE TYPE "ApplicationStatus" AS ENUM ('NEW', 'LINKED', 'IGNORED');
 
 -- CreateTable
 CREATE TABLE "applications" (
     "id" TEXT NOT NULL,
-    "message_id" TEXT NOT NULL,
-    "mailbox" TEXT NOT NULL DEFAULT 'INBOX',
-    "imap_uid" INTEGER NOT NULL,
-    "uid_validity" TEXT NOT NULL,
-    "from_email" TEXT NOT NULL,
-    "from_name" TEXT,
-    "subject" TEXT,
+    "source" "ApplicationSource" NOT NULL DEFAULT 'EMAIL',
+    "external_id" TEXT NOT NULL,
+    "applicant_email" TEXT NOT NULL,
+    "applicant_name" TEXT,
+    "phone" TEXT,
+    "position_applied" TEXT,
     "received_at" TIMESTAMP(3) NOT NULL,
+    "subject" TEXT,
     "body_text" TEXT,
+    "source_url" TEXT,
+    "raw_data" JSONB,
+    "mailbox" TEXT,
+    "imap_uid" INTEGER,
+    "uid_validity" TEXT,
     "status" "ApplicationStatus" NOT NULL DEFAULT 'NEW',
     "test_session_id" TEXT,
     "handled_by_id" TEXT,
@@ -29,9 +37,10 @@ CREATE TABLE "application_attachments" (
     "id" TEXT NOT NULL,
     "application_id" TEXT NOT NULL,
     "filename" TEXT NOT NULL,
-    "mime_type" TEXT NOT NULL,
-    "size_bytes" INTEGER NOT NULL,
-    "part_id" TEXT NOT NULL,
+    "mime_type" TEXT,
+    "size_bytes" INTEGER,
+    "imap_part_id" TEXT,
+    "external_url" TEXT,
 
     CONSTRAINT "application_attachments_pkey" PRIMARY KEY ("id")
 );
@@ -50,16 +59,16 @@ CREATE TABLE "mail_sync_state" (
 );
 
 -- CreateIndex
-CREATE UNIQUE INDEX "applications_message_id_key" ON "applications"("message_id");
-
--- CreateIndex
 CREATE INDEX "applications_status_idx" ON "applications"("status");
 
 -- CreateIndex
-CREATE INDEX "applications_from_email_idx" ON "applications"("from_email");
+CREATE INDEX "applications_applicant_email_idx" ON "applications"("applicant_email");
 
 -- CreateIndex
 CREATE INDEX "applications_received_at_idx" ON "applications"("received_at");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "applications_source_external_id_key" ON "applications"("source", "external_id");
 
 -- CreateIndex
 CREATE INDEX "application_attachments_application_id_idx" ON "application_attachments"("application_id");

@@ -65,7 +65,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
         const { session, link, expiresAt } = await createTestSession({
           testCodes: body.testCodes,
-          invitedEmail: lamaran.fromEmail,
+          invitedEmail: lamaran.applicantEmail,
           validForDays: body.validForDays,
           createdById: user.id,
         });

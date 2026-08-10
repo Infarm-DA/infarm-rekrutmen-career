@@ -1,0 +1,52 @@
+import { NextResponse } from 'next/server';
+import { ApplicationSource } from '@prisma/client';
+import { z } from 'zod';
+import { getApiHrdUser } from '@/lib/guards';
+import { ImportError, importApplications } from '@/lib/applications';
+
+export const dynamic = 'force-dynamic';
+
+const bodySchema = z.object({
+  source: z.enum(['GLINTS', 'MANUAL']),
+  rows: z.array(z.record(z.string(), z.string())).min(1).max(2000),
+  mapping: z.object({
+    applicantEmail: z.string().min(1),
+    applicantName: z.string().optional(),
+    phone: z.string().optional(),
+    positionApplied: z.string().optional(),
+    receivedAt: z.string().optional(),
+    externalId: z.string().optional(),
+    sourceUrl: z.string().optional(),
+  }),
+});
+
+/**
+ * Impor lamaran dari CSV. CSV-nya diurai di browser lalu dikirim sebagai JSON,
+ * jadi tidak ada berkas yang perlu disimpan atau ditangani di server.
+ */
+export async function POST(req: Request) {
+  const user = await getApiHrdUser();
+  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+
+  const parsed = bodySchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json(
+      { message: parsed.error.issues[0]?.message ?? 'Data tidak valid.' },
+      { status: 400 },
+    );
+  }
+
+  try {
+    const hasil = await importApplications({
+      source: parsed.data.source as ApplicationSource,
+      rows: parsed.data.rows,
+      mapping: parsed.data.mapping,
+    });
+    return NextResponse.json({ ok: true, ...hasil });
+  } catch (error) {
+    if (error instanceof ImportError) {
+      return NextResponse.json({ message: error.message }, { status: 400 });
+    }
+    throw error;
+  }
+}

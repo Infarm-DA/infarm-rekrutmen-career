@@ -1,4 +1,5 @@
 import { ImapFlow, type FetchMessageObject, type MessageStructureObject } from 'imapflow';
+import { ApplicationSource } from '@prisma/client';
 import { prisma } from './prisma';
 import { readMailEnv, type MailEnv } from './env';
 
@@ -203,7 +204,7 @@ export async function syncMailbox(): Promise<SyncOutcome> {
           continue;
         }
         const sudahAda = await prisma.application.findUnique({
-          where: { messageId },
+          where: { source_externalId: { source: ApplicationSource.EMAIL, externalId: messageId } },
           select: { id: true },
         });
         if (sudahAda) {
@@ -224,12 +225,13 @@ export async function syncMailbox(): Promise<SyncOutcome> {
 
         await prisma.application.create({
           data: {
-            messageId,
+            source: ApplicationSource.EMAIL,
+            externalId: messageId,
             mailbox: cfg.IMAP_MAILBOX,
             imapUid: msg.uid,
             uidValidity,
-            fromEmail: email,
-            fromName: nama,
+            applicantEmail: email,
+            applicantName: nama,
             subject: msg.envelope?.subject?.trim() || null,
             receivedAt: msg.envelope?.date ?? new Date(),
             bodyText: teks,
@@ -238,7 +240,7 @@ export async function syncMailbox(): Promise<SyncOutcome> {
                 filename: l.filename.slice(0, 300),
                 mimeType: l.mimeType,
                 sizeBytes: l.size,
-                partId: l.part,
+                imapPartId: l.part,
               })),
             },
           },
@@ -303,11 +305,20 @@ export async function ambilLampiran(attachmentId: string): Promise<{
   if (!lampiran) throw new MailboxError('Lampiran tidak ditemukan.');
 
   const app = lampiran.application;
+  // Hanya lamaran EMAIL yang berkasnya bisa diambil aplikasi. Sumber lain
+  // menyimpan alamat berkas yang butuh login ke sumbernya — dibuka HRD sendiri.
+  if (app.source !== ApplicationSource.EMAIL || !lampiran.imapPartId || !app.imapUid) {
+    throw new MailboxError(
+      'Lampiran ini bukan dari email, jadi tidak bisa diambil aplikasi. Buka lamarannya di ' +
+        'sumber aslinya.',
+    );
+  }
+
   const client = connect(cfg);
   await client.connect();
 
   try {
-    const lock = await client.getMailboxLock(app.mailbox, { readOnly: true });
+    const lock = await client.getMailboxLock(app.mailbox ?? 'INBOX', { readOnly: true });
     try {
       const box = client.mailbox;
       if (!box || typeof box === 'boolean') throw new MailboxError('Folder tidak bisa dibuka.');
@@ -319,13 +330,13 @@ export async function ambilLampiran(attachmentId: string): Promise<{
         );
       }
 
-      const { content } = await client.download(`${app.imapUid}`, lampiran.partId, { uid: true });
+      const { content } = await client.download(`${app.imapUid}`, lampiran.imapPartId, { uid: true });
       const potongan: Buffer[] = [];
       for await (const chunk of content) potongan.push(chunk as Buffer);
 
       return {
         filename: lampiran.filename,
-        mimeType: lampiran.mimeType,
+        mimeType: lampiran.mimeType ?? 'application/octet-stream',
         data: Buffer.concat(potongan),
       };
     } finally {

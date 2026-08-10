@@ -6,16 +6,20 @@ import { useState } from 'react';
 
 export type LamaranItem = {
   id: string;
-  fromEmail: string;
-  fromName: string | null;
+  source: 'EMAIL' | 'GLINTS' | 'MANUAL';
+  applicantEmail: string;
+  applicantName: string | null;
+  phone: string | null;
+  positionApplied: string | null;
   subject: string | null;
+  sourceUrl: string | null;
   receivedAt: string;
   bodyText: string | null;
   status: 'NEW' | 'LINKED' | 'IGNORED';
   testSessionId: string | null;
   note: string | null;
   handledBy: string | null;
-  attachments: { id: string; filename: string; sizeBytes: number }[];
+  attachments: { id: string; filename: string; sizeBytes: number | null; dariEmail: boolean }[];
   /** Berapa kali email ini pernah dibuatkan link sebelumnya. */
   linkSebelumnya: number;
 };
@@ -26,6 +30,12 @@ const statusLabel: Record<LamaranItem['status'], { text: string; cls: string }> 
   NEW: { text: 'Baru', cls: 'bg-sky-100 text-sky-800' },
   LINKED: { text: 'Sudah dibuatkan link', cls: 'bg-brand-100 text-brand-700' },
   IGNORED: { text: 'Diabaikan', cls: 'bg-slate-200 text-slate-600' },
+};
+
+const sumberLabel: Record<LamaranItem['source'], { text: string; cls: string }> = {
+  EMAIL: { text: 'Email', cls: 'bg-slate-100 text-slate-600' },
+  GLINTS: { text: 'Glints', cls: 'bg-indigo-100 text-indigo-700' },
+  MANUAL: { text: 'Diketik manual', cls: 'bg-slate-100 text-slate-600' },
 };
 
 export default function LamaranList({
@@ -82,14 +92,25 @@ export default function LamaranList({
           <article key={it.id} className="rounded-lg border border-slate-200 bg-white p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-medium">
-                  {it.fromName ?? it.fromEmail}
-                  <span className={`ml-2 rounded px-2 py-0.5 text-xs font-medium ${badge.cls}`}>
+                <p className="flex flex-wrap items-center gap-2 font-medium">
+                  {it.applicantName ?? it.applicantEmail}
+                  <span className={`rounded px-2 py-0.5 text-xs font-medium ${badge.cls}`}>
                     {badge.text}
                   </span>
+                  <span
+                    className={`rounded px-2 py-0.5 text-xs font-medium ${sumberLabel[it.source].cls}`}
+                  >
+                    {sumberLabel[it.source].text}
+                  </span>
                 </p>
-                <p className="text-xs text-slate-500">{it.fromEmail}</p>
-                <p className="mt-1 text-sm text-slate-700">{it.subject ?? '(tanpa subjek)'}</p>
+                <p className="text-xs text-slate-500">
+                  {it.applicantEmail}
+                  {it.phone && ` · ${it.phone}`}
+                </p>
+                {it.positionApplied && (
+                  <p className="mt-1 text-sm text-slate-700">Posisi: {it.positionApplied}</p>
+                )}
+                {it.subject && <p className="mt-1 text-sm text-slate-700">{it.subject}</p>}
                 <p className="text-xs text-slate-400">
                   {new Date(it.receivedAt).toLocaleString('id-ID', {
                     dateStyle: 'medium',
@@ -97,6 +118,16 @@ export default function LamaranList({
                   })}
                   {it.handledBy && ` · ditangani ${it.handledBy}`}
                 </p>
+                {it.sourceUrl && (
+                  <a
+                    href={it.sourceUrl}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="mt-1 inline-block text-xs text-brand-600 underline"
+                  >
+                    Buka di {sumberLabel[it.source].text} ↗
+                  </a>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -144,19 +175,31 @@ export default function LamaranList({
               <ul className="mt-3 flex flex-wrap gap-2">
                 {it.attachments.map((a) => (
                   <li key={a.id}>
-                    <a
-                      href={`/api/hrd/lamaran/${it.id}/lampiran/${a.id}`}
-                      className="inline-flex items-center gap-2 rounded border border-slate-300 px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50"
-                    >
-                      <span className="truncate">{a.filename}</span>
-                      <span className="text-slate-400">{ukuran(a.sizeBytes)}</span>
-                    </a>
+                    {/* Hanya lampiran email yang bisa diambil aplikasi. Berkas di
+                        sumber lain butuh login ke sana, jadi tidak ditawarkan. */}
+                    {a.dariEmail ? (
+                      <a
+                        href={`/api/hrd/lamaran/${it.id}/lampiran/${a.id}`}
+                        className="inline-flex items-center gap-2 rounded border border-slate-300 px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50"
+                      >
+                        <span className="truncate">{a.filename}</span>
+                        <span className="text-slate-400">{ukuran(a.sizeBytes)}</span>
+                      </a>
+                    ) : (
+                      <span className="inline-flex items-center gap-2 rounded border border-dashed border-slate-300 px-3 py-1.5 text-xs text-slate-500">
+                        {a.filename} · buka di sumbernya
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>
             )}
             {it.attachments.length === 0 && (
-              <p className="mt-3 text-xs text-slate-400">Email ini tidak punya lampiran.</p>
+              <p className="mt-3 text-xs text-slate-400">
+                {it.source === 'EMAIL'
+                  ? 'Email ini tidak punya lampiran.'
+                  : 'CV tidak ikut terbawa dari sumbernya — buka lamarannya di sana.'}
+              </p>
             )}
 
             {it.bodyText && (
@@ -172,7 +215,7 @@ export default function LamaranList({
               <div className="mt-3 rounded border border-slate-200 bg-slate-50 p-4">
                 {it.linkSebelumnya > 0 && (
                   <p className="mb-3 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-                    Email <strong>{it.fromEmail}</strong> sudah pernah dibuatkan link test{' '}
+                    Email <strong>{it.applicantEmail}</strong> sudah pernah dibuatkan link test{' '}
                     {it.linkSebelumnya}× sebelumnya. Kalau ini lamaran ulang untuk posisi lain,
                     silakan lanjut. Kalau maksudnya mengirim ulang link yang sama, lebih baik buka
                     sesi lamanya dan terbitkan link baru dari sana.
@@ -278,7 +321,7 @@ export default function LamaranList({
   );
 }
 
-function ukuran(bytes: number) {
+function ukuran(bytes: number | null) {
   if (!bytes) return '';
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;

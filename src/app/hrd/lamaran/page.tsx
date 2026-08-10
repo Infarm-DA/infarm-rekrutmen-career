@@ -5,6 +5,7 @@ import { readMailEnv } from '@/lib/env';
 import { formatDateTime } from '@/lib/labels';
 import LamaranList, { type LamaranItem, type TestOption } from './LamaranList';
 import SyncButton from './SyncButton';
+import ImporGlints from './ImporGlints';
 import { PageHeader } from '../_ui/StatTile';
 
 export const dynamic = 'force-dynamic';
@@ -27,7 +28,9 @@ export default async function LamaranPage() {
       orderBy: [{ status: 'asc' }, { receivedAt: 'desc' }],
       take: 200,
       include: {
-        attachments: { select: { id: true, filename: true, sizeBytes: true } },
+        attachments: {
+          select: { id: true, filename: true, sizeBytes: true, imapPartId: true },
+        },
         handledBy: { select: { name: true } },
       },
     }),
@@ -43,28 +46,38 @@ export default async function LamaranPage() {
   // Berapa kali tiap alamat pernah dibuatkan link — dipakai memperingatkan
   // pelamar berulang saat HRD hendak membuat link baru.
   const sudahBerlink = await prisma.application.groupBy({
-    by: ['fromEmail'],
+    by: ['applicantEmail'],
     where: { status: ApplicationStatus.LINKED },
     _count: { _all: true },
   });
-  const hitungan = new Map(sudahBerlink.map((r) => [r.fromEmail, r._count._all]));
+  const hitungan = new Map(sudahBerlink.map((r) => [r.applicantEmail, r._count._all ?? 0]));
 
   const items: LamaranItem[] = applications.map((a) => ({
     id: a.id,
-    fromEmail: a.fromEmail,
-    fromName: a.fromName,
+    source: a.source,
+    applicantEmail: a.applicantEmail,
+    applicantName: a.applicantName,
+    phone: a.phone,
+    positionApplied: a.positionApplied,
     subject: a.subject,
+    sourceUrl: a.sourceUrl,
     receivedAt: a.receivedAt.toISOString(),
     bodyText: a.bodyText,
     status: a.status,
     testSessionId: a.testSessionId,
     note: a.note,
     handledBy: a.handledBy?.name ?? null,
-    attachments: a.attachments,
+    attachments: a.attachments.map((l) => ({
+      id: l.id,
+      filename: l.filename,
+      sizeBytes: l.sizeBytes,
+      // Hanya berkas yang punya alamat bagian MIME yang bisa diambil aplikasi.
+      dariEmail: Boolean(l.imapPartId),
+    })),
     // Lamaran yang sedang dilihat tidak dihitung sebagai "sebelumnya".
     linkSebelumnya: Math.max(
       0,
-      (hitungan.get(a.fromEmail) ?? 0) - (a.status === ApplicationStatus.LINKED ? 1 : 0),
+      (hitungan.get(a.applicantEmail) ?? 0) - (a.status === ApplicationStatus.LINKED ? 1 : 0),
     ),
   }));
 
@@ -81,6 +94,10 @@ export default async function LamaranPage() {
         }
         aksi={<SyncButton aktif={mailAktif} />}
       />
+
+      <div className="mt-4">
+        <ImporGlints />
+      </div>
 
       {!mailAktif && (
         <div className="mt-4 rounded border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">

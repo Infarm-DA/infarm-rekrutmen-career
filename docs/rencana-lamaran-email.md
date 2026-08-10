@@ -1,4 +1,29 @@
-# Rencana: menarik lamaran dari email
+# Rencana: menarik lamaran dari berbagai sumber
+
+> Dokumen ini awalnya hanya tentang email. Sejak 10 Agustus 2026 cakupannya
+> menjadi **multi-sumber** — lihat bagian "Glints" di bawah.
+
+## Ringkasan dua sumber
+
+| Sumber | Cara masuk | Otomatis? | CV-nya |
+|---|---|---|---|
+| My Webmail (Roundcube) | IMAP, ditarik aplikasi | Ya — tombol + cron harian | Diambil dari mailbox saat diunduh |
+| Glints | Unduh CSV di dashboard → unggah ke aplikasi | Tidak | Tetap di Glints, dibuka lewat tautan |
+
+**Glints tidak menyediakan API employer.** Tidak ada dokumentasi developer untuk
+menarik pelamar secara otomatis; yang ada hanya API pencarian lowongan, bukan
+sisi employer. Jalur resminya adalah **Export CSV** di dashboard employer
+(pilih lowongan → Kelola Kandidat → Export CSV), dan fitur itu **hanya tersedia
+pada paket langganan tertentu** — perlu dipastikan paket Infarm termasuk.
+
+Karena susunan kolom CSV-nya berbeda antar paket dan bisa berubah, **pemetaan
+kolom dilakukan HRD di layar**, bukan ditebak program. Ada pratinjau tiga baris
+sebelum disimpan, dan baris aslinya disimpan di `rawData` supaya kekeliruan
+pemetaan bisa ditelusuri tanpa mengunduh ulang.
+
+---
+
+
 
 **Status per 10 Agustus 2026: Tahap 1 sudah ditulis, belum pernah dijalankan.**
 

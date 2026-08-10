@@ -151,6 +151,29 @@ Setelah kredensial diisi:
 G2 dan G7 yang paling penting: yang pertama memastikan aplikasi tidak mengganggu
 kotak surat HRD, yang kedua memastikan data diri pelamar tetap terkumpul.
 
+### Impor CSV Glints
+
+Bisa diuji **tanpa** kredensial IMAP — hanya butuh migrasi sudah dijalankan.
+Kalau belum punya CSV asli dari Glints, buat berkas uji berisi beberapa baris.
+
+- [ ] **G11** Tekan **Impor CSV Glints** → unggah berkas → jumlah baris terbaca benar.
+- [ ] **G12** Kolom tertebak otomatis dengan benar (email, nama, posisi). Kalau ada yang salah,
+      perbaiki lewat pilihan kolomnya — **pratinjau ikut berubah**.
+- [ ] **G13** Periksa pratinjau: nama dan email **tidak tertukar**. Ini kesalahan paling mahal
+      pada impor CSV, dan pratinjau ada khusus untuk menangkapnya.
+- [ ] **G14** Simpan → laporan "N masuk". Lamaran muncul di daftar dengan lencana **Glints**.
+- [ ] **G15** Impor **berkas yang sama sekali lagi** → semuanya "dilewati", tidak ada yang ganda.
+- [ ] **G16** Beri satu baris email yang salah tulis (mis. `budi@`) → baris itu **ditolak**
+      dengan alasannya, baris lain tetap masuk.
+- [ ] **G17** Lamaran Glints menampilkan "CV tidak ikut terbawa dari sumbernya", dan kalau kolom
+      link profil dipetakan, ada tautan **Buka di Glints**.
+- [ ] **G18 Buat link test** dari lamaran Glints → berjalan sama seperti lamaran email.
+- [ ] **G19** Tanggal yang tampil **sesuai tanggal di CSV**, bukan tergeser satu bulan.
+      CSV Indonesia memakai hari/bulan/tahun, dan itu kebalikan dari bawaan JavaScript.
+
+G13 dan G19 yang paling gampang lolos dari perhatian, dan keduanya merusak data
+tanpa memunculkan error apa pun.
+
 ## H · Navigasi
 
 - [ ] **H1** Menu aktif menyala sesuai halaman yang dibuka.

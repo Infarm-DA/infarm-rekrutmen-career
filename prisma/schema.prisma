@@ -761,46 +761,81 @@ model ReviewLog {
 }
 
 // ============================================================
-// LAMARAN MASUK DARI EMAIL
+// LAMARAN MASUK — MULTI-SUMBER
 // ============================================================
 
-/// Tahap penanganan satu email lamaran oleh HRD.
+/// Dari mana satu lamaran datang. Ini bukan sekadar label: menentukan cara
+/// datanya masuk dan cara CV-nya dibuka.
+enum ApplicationSource {
+  /// Ditarik sendiri oleh aplikasi dari mailbox lewat IMAP.
+  EMAIL
+  /// Diimpor dari CSV yang diunduh HRD dari dashboard Glints. Glints tidak
+  /// menyediakan API employer, jadi tidak bisa ditarik otomatis.
+  GLINTS
+  /// Diketik HRD — mis. lamaran lewat WhatsApp atau titipan.
+  MANUAL
+}
+
+/// Tahap penanganan satu lamaran oleh HRD.
 enum ApplicationStatus {
-  /// Baru ditarik dari mailbox, belum disentuh.
+  /// Baru masuk, belum disentuh.
   NEW
-  /// Sudah dijadikan kandidat dan link test-nya dibuat.
+  /// Sudah dibuatkan link test.
   LINKED
   /// Bukan lamaran, atau diputuskan tidak diproses.
   IGNORED
 }
 
-/// Satu email lamaran yang ditarik dari mailbox.
+/// Satu lamaran, dari sumber mana pun.
 ///
-/// ISI LAMPIRAN TIDAK DISIMPAN DI SINI — hanya keterangannya. Berkasnya diambil
-/// langsung dari mailbox saat HRD menekan unduh (lihat ApplicationAttachment).
-/// Alasannya kapasitas: 500 lamaran/bulan x ~1,5 MB akan menghabiskan jatah
-/// penyimpanan gratis dalam hitungan minggu. Rinciannya di
-/// docs/rencana-lamaran-email.md.
+/// Bentuknya sengaja netral terhadap sumber: kolom yang khusus satu sumber
+/// (nomor pesan IMAP, alamat di Glints) boleh kosong. Menambah sumber baru =
+/// menambah nilai enum + satu pengimpor, tanpa mengubah tabel.
+///
+/// ISI LAMPIRAN TIDAK DISIMPAN DI SINI — hanya keterangannya. Untuk email,
+/// berkasnya diambil dari mailbox saat HRD menekan unduh. Alasannya kapasitas:
+/// 500 lamaran/bulan x ~1,5 MB menghabiskan jatah penyimpanan gratis dalam
+/// hitungan minggu. Rinciannya di docs/rencana-lamaran-email.md.
 model Application {
   id String @id @default(cuid())
 
-  /// Message-ID dari header RFC 5322. Dipakai sebagai penanda unik karena
-  /// nilainya tetap walau pesan dipindah folder atau UID-nya berubah.
-  messageId String @unique @map("message_id")
+  source ApplicationSource @default(EMAIL)
 
-  /// Alamat pesan di dalam mailbox. Dipakai untuk mengambil lampiran lagi
-  /// nanti. UID hanya berlaku selama uidValidity mailbox tidak berubah —
-  /// kalau berubah, seluruh UID lama tidak sah dan lampiran harus dicari ulang.
-  mailbox     String @default("INBOX")
-  imapUid     Int    @map("imap_uid")
-  uidValidity String @map("uid_validity")
+  /// Penanda unik DI DALAM sumbernya:
+  ///   EMAIL  -> Message-ID header RFC 5322 (tetap walau pesan dipindah folder)
+  ///   GLINTS -> id lamaran dari CSV, atau gabungan email+posisi+tanggal
+  ///   MANUAL -> dibuat saat disimpan
+  /// Dipasangkan dengan `source` sebagai kunci unik, supaya penarikan atau
+  /// impor ulang tidak pernah menggandakan lamaran yang sama.
+  externalId String @map("external_id")
 
-  fromEmail  String   @map("from_email")
-  fromName   String?  @map("from_name")
-  subject    String?
-  receivedAt DateTime @map("received_at")
-  /// Isi email dalam teks polos. Kecil, dan sering memuat keterangan pelamar.
-  bodyText   String?  @map("body_text")
+  applicantEmail  String   @map("applicant_email")
+  applicantName   String?  @map("applicant_name")
+  phone           String?
+  /// Posisi yang dilamar. Ada di CSV Glints; email biasa jarang memuatnya.
+  positionApplied String?  @map("position_applied")
+  receivedAt      DateTime @map("received_at")
+
+  subject  String?
+  /// Isi email dalam teks polos, atau catatan pelamar dari sumber lain.
+  bodyText String? @map("body_text")
+
+  /// Alamat lamaran di sumber aslinya, mis. profil kandidat di Glints.
+  /// Hampir selalu butuh login ke sumbernya — jadi dibuka HRD, bukan diunduh
+  /// aplikasi.
+  sourceUrl String? @map("source_url")
+
+  /// Baris asli dari sumbernya, apa adanya. Dipakai menelusuri kalau pemetaan
+  /// kolom CSV ternyata keliru — tanpa ini, kesalahan impor tidak bisa diperiksa
+  /// tanpa mengunduh ulang dari Glints.
+  rawData Json? @map("raw_data") @db.JsonB
+
+  // --- Khusus EMAIL: alamat pesan di dalam mailbox ---
+  // UID hanya sah selama uidValidity mailbox tidak berubah; kalau berubah,
+  // seluruh UID lama tidak berlaku dan lampiran harus dicari ulang.
+  mailbox     String?
+  imapUid     Int?    @map("imap_uid")
+  uidValidity String? @map("uid_validity")
 
   status ApplicationStatus @default(NEW)
 
@@ -823,15 +858,22 @@ model Application {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
+  @@unique([source, externalId])
   @@index([status])
-  @@index([fromEmail])
+  @@index([applicantEmail])
   @@index([receivedAt])
   @@map("applications")
 }
 
-/// Keterangan satu lampiran. Isinya TIDAK disimpan — `partId` adalah alamat
-/// bagian MIME di dalam pesan, dipakai mengambil berkasnya dari IMAP saat
-/// diminta. Kalau email aslinya dihapus dari mailbox, lampirannya ikut hilang.
+/// Keterangan satu lampiran — isinya TIDAK disimpan.
+///
+/// Untuk lamaran EMAIL, `imapPartId` adalah alamat bagian MIME di dalam pesan,
+/// dipakai mengambil berkasnya dari IMAP saat diminta; kalau email aslinya
+/// dihapus dari mailbox, lampirannya ikut hilang.
+///
+/// Untuk sumber lain, `externalUrl` menunjuk ke berkas di sumbernya. Alamat itu
+/// hampir selalu butuh login, jadi hanya dibuka HRD di tab baru — aplikasi tidak
+/// mencoba mengunduhnya.
 model ApplicationAttachment {
   id String @id @default(cuid())
 
@@ -839,9 +881,11 @@ model ApplicationAttachment {
   application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
 
   filename  String
-  mimeType  String @map("mime_type")
-  sizeBytes Int    @map("size_bytes")
-  partId    String @map("part_id")
+  mimeType  String? @map("mime_type")
+  sizeBytes Int?    @map("size_bytes")
+
+  imapPartId  String? @map("imap_part_id")
+  externalUrl String? @map("external_url")
 
   @@index([applicationId])
   @@map("application_attachments")
