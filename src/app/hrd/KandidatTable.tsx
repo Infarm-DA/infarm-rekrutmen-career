@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import type { HiringDecision, SessionStatus } from '@prisma/client';
 import { formatDateTime, hiringDecisionLabel, sessionStatusLabel } from '@/lib/labels';
 import { IconCari } from './_ui/Icons';
+import { Inisial, Panel, PanelHead, Pil, TableHead, selIsi, selKepala } from './_ui/Panel';
 
 /**
  * Daftar kandidat beserta pencarian dan saringannya.
@@ -77,23 +78,16 @@ export default function KandidatTable({
   const adaYangTidakDimuat = totalSesi > batasDaftar;
 
   return (
-    <section className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      {/* Kepala panel diberi alas abu tipis: memisahkan "alat" (judul, pencarian,
-          saringan) dari "isi" (tabel) tanpa perlu garis tambahan. */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-slate-50/70 px-5 py-4">
-        <div className="flex items-center gap-2.5">
-          <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            Daftar kandidat
-          </h2>
-          <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-200">
-            {tampil.length === baris.length
-              ? `${baris.length} sesi`
-              : `${tampil.length} dari ${baris.length}`}
-          </span>
-        </div>
-
-        <div className="flex flex-1 flex-wrap items-center justify-end gap-3">
-          <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
+    <Panel className="mt-5">
+      <PanelHead
+        judul="Daftar kandidat"
+        hitung={
+          tampil.length === baris.length
+            ? `${baris.length} sesi`
+            : `${tampil.length} dari ${baris.length}`
+        }
+      >
+        <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
             <span className="pointer-events-none absolute inset-y-0 left-0 flex w-9 items-center justify-center text-slate-400">
               <IconCari className="h-4 w-4" />
             </span>
@@ -132,21 +126,20 @@ export default function KandidatTable({
               </button>
             ))}
           </div>
-        </div>
-      </div>
+      </PanelHead>
 
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="border-b border-slate-200 bg-white text-left text-[11px] uppercase tracking-wider text-slate-400">
+          <TableHead>
             <tr>
-              <th className="px-5 py-3 font-bold">Kandidat</th>
-              <th className="px-5 py-3 font-bold">Posisi</th>
-              <th className="px-5 py-3 font-bold">Status sesi</th>
-              <th className="px-5 py-3 font-bold">Progres test</th>
-              <th className="px-5 py-3 font-bold">Terakhir aktif</th>
-              <th className="px-5 py-3 text-right font-bold">Aksi</th>
+              <th className={selKepala}>Kandidat</th>
+              <th className={selKepala}>Posisi</th>
+              <th className={selKepala}>Status sesi</th>
+              <th className={selKepala}>Progres test</th>
+              <th className={selKepala}>Terakhir aktif</th>
+              <th className={`${selKepala} text-right`}>Aksi</th>
             </tr>
-          </thead>
+          </TableHead>
           <tbody>
             {baris.length === 0 && (
               <tr>
@@ -174,19 +167,9 @@ export default function KandidatTable({
                 key={b.id}
                 className="border-b border-slate-100 transition-colors last:border-0 hover:bg-brand-50/60"
               >
-                <td className="px-5 py-4">
+                <td className={selIsi}>
                   <div className="flex items-center gap-3">
-                    {/* Ubin inisial: penanda visual supaya mata bisa kembali ke
-                        baris yang sama setelah menggulir, tanpa membaca ulang
-                        namanya. Abu-abu kalau datanya belum diisi kandidat. */}
-                    <span
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                        b.nama ? 'bg-brand-100 text-brand-700' : 'bg-slate-100 text-slate-400'
-                      }`}
-                      aria-hidden
-                    >
-                      {inisial(b.nama)}
-                    </span>
+                    <Inisial nama={b.nama} />
                     <div className="min-w-0">
                       <p
                         className={`truncate font-medium ${b.nama ? 'text-slate-900' : 'italic text-slate-400'}`}
@@ -197,8 +180,8 @@ export default function KandidatTable({
                     </div>
                   </div>
                 </td>
-                <td className="px-5 py-4 text-slate-600">{b.posisi ?? '—'}</td>
-                <td className="px-5 py-4">
+                <td className={`${selIsi} text-slate-600`}>{b.posisi ?? '—'}</td>
+                <td className={selIsi}>
                   <div className="flex flex-wrap gap-1.5">
                     <Pil {...sessionStatusLabel[b.status]} denyut={b.status === 'IN_PROGRESS'} />
                     {b.perluReview && <Pil text="Perlu review" cls="bg-amber-100 text-amber-800" />}
@@ -208,7 +191,7 @@ export default function KandidatTable({
                     )}
                   </div>
                 </td>
-                <td className="px-5 py-4">
+                <td className={selIsi}>
                   <p className="text-slate-700">
                     <span className="tabular-nums font-medium">
                       {b.selesai}/{b.total}
@@ -225,10 +208,10 @@ export default function KandidatTable({
                     />
                   </div>
                 </td>
-                <td className="px-5 py-4 text-slate-500">
+                <td className={`${selIsi} text-slate-500`}>
                   {b.terakhirAktif ? formatDateTime(new Date(b.terakhirAktif)) : '—'}
                 </td>
-                <td className="px-5 py-4 text-right">
+                <td className={`${selIsi} text-right`}>
                   <Link
                     href={`/hrd/sessions/${b.id}`}
                     className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-brand-300 hover:bg-white hover:text-brand-700"
@@ -249,36 +232,6 @@ export default function KandidatTable({
           hanya berlaku untuk yang sedang dimuat.
         </p>
       )}
-    </section>
+    </Panel>
   );
-}
-
-/**
- * Lencana kecil dengan titik di depannya — bentuk yang sama untuk semua status.
- *
- * `denyut` hanya untuk keadaan yang benar-benar sedang berjalan. Gerakan menarik
- * mata, jadi kalau dipakai untuk status diam ia justru mengalihkan perhatian
- * dari baris yang perlu ditindak.
- */
-function Pil({ text, cls, denyut = false }: { text: string; cls: string; denyut?: boolean }) {
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ring-black/5 ${cls}`}
-    >
-      <span className="relative flex h-1.5 w-1.5" aria-hidden>
-        {denyut && (
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-current opacity-75" />
-        )}
-        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-current" />
-      </span>
-      {text}
-    </span>
-  );
-}
-
-/** Dua huruf awal nama, untuk ubin di kolom kandidat. */
-function inisial(nama: string | null) {
-  const bagian = (nama ?? '').trim().split(/\s+/).filter(Boolean);
-  if (bagian.length === 0) return '–';
-  return (bagian[0][0] + (bagian[1]?.[0] ?? '')).toUpperCase();
 }

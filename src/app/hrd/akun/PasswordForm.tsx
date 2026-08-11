@@ -45,11 +45,15 @@ export default function PasswordForm() {
     setDone(true);
   }
 
-  const field = 'w-full rounded border border-slate-300 px-3 py-2 text-sm';
+  const field =
+    'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300';
   const label = 'mb-1 block text-sm font-medium text-slate-700';
 
   return (
-    <form onSubmit={submit} className="max-w-md space-y-4 rounded-lg border border-slate-200 bg-white p-5">
+    <form
+      onSubmit={submit}
+      className="max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+    >
       <div>
         <label className={label} htmlFor="currentPassword">Password sekarang</label>
         <input
@@ -89,9 +93,13 @@ export default function PasswordForm() {
         />
       </div>
 
-      {error && <p className="rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {error && (
+        <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          {error}
+        </p>
+      )}
       {done && (
-        <p className="rounded bg-brand-50 p-3 text-sm text-brand-700">
+        <p className="rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm text-brand-700">
           Password berhasil diganti. Anda tetap bisa melanjutkan tanpa login ulang.
         </p>
       )}
@@ -99,7 +107,7 @@ export default function PasswordForm() {
       <button
         type="submit"
         disabled={busy}
-        className="rounded bg-brand-600 px-5 py-2 text-sm font-medium text-white disabled:opacity-50"
+        className="rounded-lg bg-brand-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
       >
         {busy ? 'Menyimpan…' : 'Ganti password'}
       </button>

@@ -140,7 +140,7 @@ export default async function LamaranPage() {
       </div>
 
       {!kirim.smtpSiap && (
-        <div className="mt-4 rounded border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           <p className="font-medium">Pengiriman email belum diatur</p>
           <p className="mt-1">
             Undangan test tidak akan terkirim otomatis. Linknya tetap dibuat dan muncul di layar
@@ -152,7 +152,7 @@ export default async function LamaranPage() {
       )}
 
       {kirim.smtpSiap && !kirim.penolakanMenyala && (
-        <p className="mt-4 rounded border border-slate-200 bg-white p-4 text-sm text-slate-600">
+        <p className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600 shadow-sm">
           Surat pemberitahuan untuk pelamar yang <strong>tidak lolos</strong> sudah tersedia tetapi{' '}
           <strong>sedang dimatikan</strong> — menandai tidak lolos hanya tercatat di aplikasi, tidak
           ada email yang terkirim. Nyalakan dengan mengisi <code>MAIL_PENOLAKAN_AKTIF=&quot;true&quot;</code>{' '}
@@ -161,7 +161,7 @@ export default async function LamaranPage() {
       )}
 
       {!mailAktif && (
-        <div className="mt-4 rounded border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           <p className="font-medium">Pengaturan mailbox belum diisi</p>
           <p className="mt-1">
             Isi <code>IMAP_HOST</code>, <code>IMAP_USER</code>, dan <code>IMAP_PASSWORD</code> di
@@ -172,7 +172,7 @@ export default async function LamaranPage() {
       )}
 
       {state?.lastError && (
-        <p className="mt-4 rounded border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+        <p className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
           Penarikan terakhir gagal: {state.lastError}
         </p>
       )}

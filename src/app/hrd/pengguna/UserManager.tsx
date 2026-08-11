@@ -5,6 +5,7 @@ import { useState } from 'react';
 import type { HrdUserRow } from '@/lib/users';
 import { MIN_PASSWORD_LENGTH } from '@/lib/validation';
 import { roleLabel } from '@/lib/labels';
+import { Inisial, Panel, PanelHead, Pil, TableHead, selIsi, selKepala } from '../_ui/Panel';
 
 /**
  * Daftar akun HRD beserta tindakannya.
@@ -50,17 +51,16 @@ export default function UserManager({
 
   return (
     <div className="space-y-4">
-      {error && <p className="rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-      {notice && <p className="rounded bg-brand-50 p-3 text-sm text-brand-700">{notice}</p>}
-
-      <div className="flex justify-end">
-        <button
-          onClick={() => setShowAdd((v) => !v)}
-          className="rounded bg-brand-600 px-4 py-2 text-sm font-medium text-white"
-        >
-          {showAdd ? 'Tutup' : 'Tambah pengguna'}
-        </button>
-      </div>
+      {error && (
+        <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p className="rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm text-brand-700">
+          {notice}
+        </p>
+      )}
 
       {showAdd && (
         <AddUserForm
@@ -73,54 +73,69 @@ export default function UserManager({
         />
       )}
 
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <Panel>
+        <PanelHead judul="Akun dashboard" hitung={`${users.length} akun`}>
+          <button
+            onClick={() => setShowAdd((v) => !v)}
+            className="rounded-lg bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-brand-700"
+          >
+            {showAdd ? 'Tutup' : 'Tambah pengguna'}
+          </button>
+        </PanelHead>
+
+        <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+          <TableHead>
             <tr>
-              <th className="px-4 py-3">Nama</th>
-              <th className="px-4 py-3">Peran</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Login terakhir</th>
-              <th className="px-4 py-3" />
+              <th className={selKepala}>Nama</th>
+              <th className={selKepala}>Peran</th>
+              <th className={selKepala}>Status</th>
+              <th className={selKepala}>Login terakhir</th>
+              <th className={selKepala} />
             </tr>
-          </thead>
+          </TableHead>
           <tbody>
             {users.map((u) => {
               const saya = u.id === currentUserId;
               const busy = busyId === u.id;
               return (
-                <tr key={u.id} className="border-b border-slate-100 align-top last:border-0">
-                  <td className="px-4 py-3">
-                    <p className="font-medium">
-                      {u.name}
-                      {saya && <span className="ml-2 text-xs text-slate-400">(Anda)</span>}
-                    </p>
-                    <p className="text-xs text-slate-500">{u.email}</p>
+                <tr
+                  key={u.id}
+                  className="border-b border-slate-100 align-top transition-colors last:border-0 hover:bg-brand-50/60"
+                >
+                  <td className={selIsi}>
+                    <div className="flex items-center gap-3">
+                      <Inisial nama={u.name} />
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-slate-900">
+                          {u.name}
+                          {saya && <span className="ml-2 text-xs text-slate-400">(Anda)</span>}
+                        </p>
+                        <p className="truncate text-xs text-slate-500">{u.email}</p>
+                      </div>
+                    </div>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className={selIsi}>
                     <select
                       value={u.role}
                       disabled={saya || busy}
                       aria-label={`Peran ${u.name}`}
                       onChange={(e) => act(u.id, { action: 'SET_ROLE', role: e.target.value })}
-                      className="rounded border border-slate-300 px-2 py-1 text-sm disabled:opacity-50"
+                      className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300 disabled:opacity-50"
                     >
                       <option value="ADMIN">{roleLabel.ADMIN}</option>
                       <option value="HRD">{roleLabel.HRD}</option>
                     </select>
                   </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`rounded px-2 py-0.5 text-xs font-medium ${
-                        u.isActive
-                          ? 'bg-brand-100 text-brand-700'
-                          : 'bg-slate-200 text-slate-600'
-                      }`}
-                    >
-                      {u.isActive ? 'Aktif' : 'Nonaktif'}
-                    </span>
+                  <td className={selIsi}>
+                    <Pil
+                      text={u.isActive ? 'Aktif' : 'Nonaktif'}
+                      cls={
+                        u.isActive ? 'bg-brand-100 text-brand-700' : 'bg-slate-200 text-slate-600'
+                      }
+                    />
                   </td>
-                  <td className="px-4 py-3 text-slate-500">
+                  <td className={`${selIsi} text-slate-500`}>
                     {u.lastLoginAt
                       ? new Date(u.lastLoginAt).toLocaleString('id-ID', {
                           dateStyle: 'medium',
@@ -128,7 +143,7 @@ export default function UserManager({
                         })
                       : 'belum pernah'}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className={selIsi}>
                     <div className="flex flex-wrap justify-end gap-2">
                       <button
                         onClick={() => {
@@ -136,7 +151,7 @@ export default function UserManager({
                           setNewPassword('');
                         }}
                         disabled={busy}
-                        className="rounded border border-slate-300 px-3 py-1.5 text-xs disabled:opacity-50"
+                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-brand-300 hover:text-brand-700 disabled:opacity-50"
                       >
                         Atur ulang password
                       </button>
@@ -152,10 +167,10 @@ export default function UserManager({
                         }
                         disabled={saya || busy}
                         title={saya ? 'Akun sendiri tidak bisa dinonaktifkan' : undefined}
-                        className={`rounded border px-3 py-1.5 text-xs disabled:opacity-50 ${
+                        className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
                           u.isActive
-                            ? 'border-red-300 bg-red-50 text-red-700'
-                            : 'border-slate-300'
+                            ? 'border-red-200 bg-red-50 text-red-700 hover:border-red-300'
+                            : 'border-slate-200 text-slate-700 hover:border-brand-300 hover:text-brand-700'
                         }`}
                       >
                         {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
@@ -163,7 +178,7 @@ export default function UserManager({
                     </div>
 
                     {resetFor === u.id && (
-                      <div className="mt-2 rounded border border-slate-200 bg-slate-50 p-3">
+                      <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
                         <label
                           className="mb-1 block text-xs font-medium text-slate-700"
                           htmlFor={`pw-${u.id}`}
@@ -177,7 +192,7 @@ export default function UserManager({
                           onChange={(e) => setNewPassword(e.target.value)}
                           autoComplete="off"
                           placeholder={`minimal ${MIN_PASSWORD_LENGTH} karakter`}
-                          className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
+                          className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300"
                         />
                         <div className="mt-2 flex gap-2">
                           <button
@@ -193,13 +208,13 @@ export default function UserManager({
                               }
                             }}
                             disabled={busy}
-                            className="rounded bg-brand-600 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+                            className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
                           >
                             Simpan
                           </button>
                           <button
                             onClick={() => setResetFor(null)}
-                            className="rounded border border-slate-300 px-3 py-1.5 text-xs"
+                            className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700"
                           >
                             Batal
                           </button>
@@ -217,7 +232,8 @@ export default function UserManager({
             })}
           </tbody>
         </table>
-      </div>
+        </div>
+      </Panel>
     </div>
   );
 }
@@ -256,12 +272,15 @@ function AddUserForm({
     onDone();
   }
 
-  const field = 'w-full rounded border border-slate-300 px-3 py-2 text-sm';
+  const field =
+    'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300';
   const label = 'mb-1 block text-sm font-medium text-slate-700';
 
   return (
-    <form onSubmit={submit} className="rounded-lg border border-slate-200 bg-white p-5">
-      <h2 className="mb-3 font-semibold">Tambah pengguna</h2>
+    <form onSubmit={submit} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <h2 className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+        Tambah pengguna
+      </h2>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className={label} htmlFor="name">Nama lengkap</label>
@@ -298,7 +317,7 @@ function AddUserForm({
       <button
         type="submit"
         disabled={busy}
-        className="mt-4 rounded bg-brand-600 px-5 py-2 text-sm font-medium text-white disabled:opacity-50"
+        className="mt-4 rounded-lg bg-brand-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
       >
         {busy ? 'Menyimpan…' : 'Buat akun'}
       </button>
