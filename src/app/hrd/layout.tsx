@@ -44,6 +44,11 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
 
   // Halaman /hrd/login memakai layout ini juga, tapi tanpa user — sidebar
   // disembunyikan supaya layar masuk tetap bersih.
+  //
+  // PENTING: layout hanya digambar sekali per pemuatan halaman. Kalau halaman
+  // masuk berpindah ke /hrd lewat router, layout tetap tertinggal di keadaan
+  // "belum login" ini dan sidebar tidak muncul sampai halaman dimuat ulang.
+  // Karena itu halaman masuk memakai pemuatan penuh, bukan router.push().
   if (!session?.user) return <>{children}</>;
 
   return (

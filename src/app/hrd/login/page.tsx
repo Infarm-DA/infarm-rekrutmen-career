@@ -1,7 +1,6 @@
 'use client';
 
 import { signIn } from 'next-auth/react';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 /**
@@ -16,7 +15,6 @@ import { useState } from 'react';
  * punya akun di sini, dan itu separuh pekerjaan penebak password.
  */
 export default function HrdLoginPage() {
-  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [lihatSandi, setLihatSandi] = useState(false);
@@ -39,7 +37,15 @@ export default function HrdLoginPage() {
       setBusy(false);
       return;
     }
-    router.push('/hrd');
+
+    // Pindah halaman penuh, BUKAN router.push().
+    //
+    // Halaman ini berbagi layout dengan seluruh /hrd, dan layout hanya digambar
+    // sekali. Berpindah lewat router membuat layout tetap memakai keadaan
+    // "belum login" yang digambar saat halaman masuk dibuka — sidebar tidak
+    // muncul sampai halaman dimuat ulang. Muat penuh memaksa layout dihitung
+    // ulang bersama sesi yang baru.
+    window.location.assign('/hrd');
   }
 
   return (
