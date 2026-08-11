@@ -65,9 +65,13 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
           <Link href="/hrd" className="flex items-center gap-3 rounded-lg px-2 py-1.5">
             {/* Ubin putih: logo Infarm berlatar terang, jadi butuh alas terang
                 supaya bentuk daun dan gelombangnya tetap terbaca. */}
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white p-1.5">
+            {/* Tanpa jarak dalam: berkas logonya sudah punya ruang kosong di
+                tepinya sendiri, jadi menambah jarak lagi membuatnya terlihat
+                kekecilan di dalam ubin. `overflow-hidden` menjaga sudut ubin
+                tetap membulat. */}
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/logo.png" alt="" className="h-full w-full object-contain" />
+              <img src="/logo.png" alt="" className="h-full w-full scale-110 object-contain" />
             </span>
             <span className="min-w-0">
               <span className="block truncate text-sm font-semibold text-white">
