@@ -31,7 +31,8 @@ npm run import:disc-items       # item bank + kunci skoring
 npm run import:disc-profiles    # 40 rumus + rujukan kepribadian
 npm run import:belbin           # 7 soal Belbin + keterangan 9 peran
 npm run import:papi             # 90 soal PAPI + keterangan 20 faktor & kelompok
-npm run import:papi-norms       # batas kategori + deskripsi hasil per faktor
+npm run cek:papi-norms          # periksa rentang papi-norms.csv (tanpa database)
+npm run import:papi-norms       # rentang skor + deskripsi hasil per faktor
 npm run verify:disc             # verifikasi engine scoring (tanpa database)
 npm run verify:belbin
 npm run verify:papi
@@ -287,8 +288,9 @@ Terpusat di [src/lib/scoring/disc.ts](src/lib/scoring/disc.ts) dan ikut tercatat
 di audit trail tiap hasil.
 
 - **A1** — kode dominan diambil dari Line 3; sebuah dimensi masuk kode kalau
-  selisihnya di atas 0. Ini properti matematis skor ipsatif, bukan batas norma —
-  batas tinggi/sedang/rendah tidak diasumsikan.
+  selisihnya di atas 0. Ini properti matematis skor ipsatif, bukan batas norma.
+  Kolom kategori tinggi/sedang/rendah tetap kosong: HRD mengonfirmasi (11 Agustus
+  2026) bahwa DISC memang tidak memakai pengelompokan itu.
 
 ### Dua celah pada 40 rumus penentuan profil
 
@@ -387,22 +389,34 @@ berjumlah 90. Rinciannya beserta hal-hal yang perlu dikonfirmasi HRD ada di
 
 ### Norma PAPI
 
-Batas **0–3 / 4–6 / 7–9** untuk Rendah/Sedang/Tinggi adalah **asumsi** — dokumen
-sumber tidak menyebut batasnya. Batas itu dipilih karena kedua puluh deskripsi
-pada dokumen contoh jatuh konsisten di dalamnya. Mengubahnya cukup mengedit
-kolom `skor_min`/`skor_max` di [papi-norms.csv](prisma/data/papi-norms.csv), lalu
-jalankan `npm run import:papi-norms` lagi. Importer memastikan setiap skor 0–9
-masuk tepat satu rentang — tidak bolong, tidak tumpang tindih.
+Formatnya empat kolom: `faktor,skor_min,skor_max,deskripsi`
+di [papi-norms.csv](prisma/data/papi-norms.csv).
 
-Dokumen memuat **satu deskripsi per faktor, jadi 20 dari 60 rentang terisi**.
-Sisanya ditangani berbeda tergantung kategorinya, dan tidak ada yang dikarang:
+**PAPI tidak memakai kategori Rendah/Sedang/Tinggi** (keputusan HRD, 11 Agustus
+2026). Lembar tafsir PAPI memberi jumlah rentang yang berbeda-beda tiap faktor —
+A dan G punya dua, K dan Z punya lima — jadi tiga kategori tetap tidak bisa
+memuatnya. Halaman hasil menampilkan skor 0–9 beserta kalimat penjelasan
+rentangnya, tanpa sebutan tingkatan.
 
-| Rentang kosong | Yang ditampilkan |
-|---|---|
-| Rendah / Tinggi | teks "arti skor rendah/tinggi" dari `papi-factors.txt`, ditandai sebagai pengganti |
-| Sedang | ditulis apa adanya bahwa teksnya belum tersedia — dokumen tidak memuat "arti skor sedang" |
+Konsekuensinya: **tidak ada lagi teks pengganti.** Dulu rentang yang deskripsinya
+kosong dipinjami teks "arti skor rendah/tinggi" karena dengan tiga kategori jelas
+mana yang rendah dan mana yang tinggi. Sekarang menebak rentang mana yang
+"tinggi" sama saja mengarang, jadi rentang kosong dilaporkan apa adanya.
 
-Durasi 25 menit di [seed.ts](prisma/seed.ts) masih asumsi — belum dikonfirmasi HRD.
+Alur mengubahnya:
+
+```bash
+npm run cek:papi-norms      # periksa berkasnya, TANPA database
+npm run import:papi-norms   # baru masukkan
+```
+
+Keduanya menolak berkas yang rentangnya **bertindih** (satu skor punya dua
+penjelasan, dan yang menang ditentukan urutan baris) atau **berlubang** (ada
+skor yang tidak dapat penjelasan apa pun). `cek:` melaporkan semuanya sekaligus
+beserta nomor barisnya; `import:` membatalkan seluruh import.
+
+Durasi 25 menit di [seed.ts](prisma/seed.ts) masih asumsi — HRD memutuskan
+dibiarkan seperti ini dulu (11 Agustus 2026).
 
 ## Deploy (Vercel)
 
@@ -435,14 +449,22 @@ npm run set-password -- --email admin@infarm.co.id
 
 ## Belum dikerjakan
 
+Urutan pengerjaannya beserta alasannya ada di
+[docs/prioritas-perbaikan.md](docs/prioritas-perbaikan.md) — termasuk hasil
+pemeriksaan keamanan dan hal yang tidak bisa diperbaiki lewat kode.
+
 Menunggu angka atau teks dari HRD/psikolog — program tidak mengarangnya:
 
-- **DISC** — baris norma `CATEGORY` (batas tinggi/sedang/rendah).
-- **DISC** — sel kosong tabel Line −: dimensi S pada selisih +6.
 - **DISC** — aturan untuk dua kombinasi tanda yang belum tercakup 40 rumus.
-- **PAPI** — konfirmasi batas kategori 0–3 / 4–6 / 7–9, dan 40 dari 60 teks
-  deskripsi hasil yang masih kosong.
-- **Durasi** ketiga test (15 / 15 / 25 menit) masih asumsi.
+- **PAPI** — 40 dari 60 teks deskripsi hasil yang masih kosong.
+- **Durasi** ketiga test (15 / 15 / 25 menit) masih asumsi; HRD memutuskan
+  dibiarkan seperti ini dulu (11 Agustus 2026).
+
+Sudah dijawab HRD 11 Agustus 2026, tidak perlu ditanyakan lagi:
+
+- **DISC tidak memakai kategori tinggi/sedang/rendah.** Kolom kategori sengaja
+  kosong — itu keadaan yang benar, bukan norma yang belum dimasukkan.
+- **DISC** sel Line 3 dimensi S pada selisih +6 = **4,3**, sudah diisi.
 
 Pekerjaan aplikasi:
 

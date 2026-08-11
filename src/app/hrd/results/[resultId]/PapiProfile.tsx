@@ -43,11 +43,16 @@ const GRID = '#e1e0d9';
 const AXIS = '#c3c2b7';
 const MUTED = '#898781';
 
-/** Satu warna, tiga tingkat kepekatan — skala magnitudo, bukan warna identitas. */
-function fillFor(category: PapiFactor['category']) {
-  if (category === 'HIGH') return SERIES;
-  if (category === 'MEDIUM') return SERIES_MID;
-  return SERIES_LIGHT;
+/**
+ * Satu warna untuk semua batang.
+ *
+ * Dulu kepekatannya mengikuti kategori Rendah/Sedang/Tinggi. PAPI tidak lagi
+ * memakai kategori itu, dan mewarnai berdasarkan skor akan membuat pembaca
+ * menyimpulkan ada tingkatan yang sebenarnya tidak ada. Besarnya skor sudah
+ * terbaca dari panjang batangnya, dan angkanya selalu tertulis di sebelahnya.
+ */
+function fillFor() {
+  return SERIES;
 }
 
 export function PapiProfile({
@@ -162,7 +167,7 @@ function FactorCard({ factor: f }: { factor: PapiFactor }) {
       <div className="mt-2 h-2 w-full overflow-hidden rounded bg-slate-100">
         <div
           className="h-full rounded"
-          style={{ width: `${share}%`, backgroundColor: fillFor(f.category) }}
+          style={{ width: `${share}%`, backgroundColor: fillFor() }}
         />
       </div>
 

@@ -66,9 +66,13 @@ memang sudah sesuai lembar kunci:
 
 ## Yang masih menunggu keputusan
 
-1. **Batas kategori.** Dokumen tidak menyebut batas Rendah/Sedang/Tinggi. Batas
-   **0–3 / 4–6 / 7–9** dipakai sebagai asumsi karena kedua puluh deskripsi pada
-   contoh jatuh konsisten di dalamnya. Mengubahnya cukup lewat `papi-norms.csv`.
+1. ~~**Batas kategori.**~~ **Sudah diputuskan 11 Agustus 2026.** Dokumen sumber
+   tidak menyebut batas Rendah/Sedang/Tinggi, dan HRD menegaskan memang tidak ada
+   dokumen resminya. Batas **0–3 / 4–6 / 7–9** tetap dipakai sebagai keputusan
+   internal Infarm — dipilih karena kedua puluh deskripsi pada contoh jatuh
+   konsisten di dalamnya. Bukan standar baku PAPI; ingat itu kalau hasilnya
+   dibandingkan dengan lembar pihak lain. Mengubahnya cukup lewat
+   `papi-norms.csv`.
 
 2. **Deskripsi hasil.** Dokumen memuat satu deskripsi per faktor — 20 dari 60
    rentang. Untuk rentang Rendah dan Tinggi yang kosong, halaman hasil memakai

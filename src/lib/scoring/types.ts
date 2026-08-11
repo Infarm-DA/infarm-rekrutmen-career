@@ -158,7 +158,12 @@ export type NormLookup = {
     basis: 'RAW' | 'NORMED',
   ): {
     id: string;
-    category: ScoreCategory;
+    /**
+     * null = baris norma ini menentukan rentang beserta penjelasannya, tanpa
+     * menyatakan tingkatan. PAPI memakai bentuk ini: jumlah rentang tiap faktor
+     * berbeda-beda, jadi tinggi/sedang/rendah tidak bisa memuatnya.
+     */
+    category: ScoreCategory | null;
     label: string | null;
     description: string | null;
   } | null;

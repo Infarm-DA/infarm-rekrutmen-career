@@ -90,7 +90,7 @@ function loadItems(): Item[] {
 
 // ---------- muat norma asli sebagai NormLookup tiruan ----------
 
-type Band = { faktor: string; min: number; max: number; category: string; label: string; deskripsi: string | null };
+type Band = { faktor: string; min: number; max: number; deskripsi: string | null };
 
 function loadNorm(): { lookup: NormLookup; bands: Band[] } {
   const raw = readFileSync(resolve('prisma/data/papi-norms.csv'), 'utf8').split(/\r?\n/);
@@ -104,13 +104,11 @@ function loadNorm(): { lookup: NormLookup; bands: Band[] } {
       headerSeen = true;
       continue;
     }
-    const [faktor, min, max, kategori, label, deskripsi] = splitCsvLine(line);
+    const [faktor, min, max, deskripsi] = splitCsvLine(line);
     bands.push({
       faktor: faktor.toUpperCase(),
       min: Number(min),
       max: Number(max),
-      category: { RENDAH: 'LOW', SEDANG: 'MEDIUM', TINGGI: 'HIGH' }[kategori.toUpperCase()] ?? kategori,
-      label: label || kategori,
       deskripsi: deskripsi || null,
     });
   }
@@ -124,10 +122,11 @@ function loadNorm(): { lookup: NormLookup; bands: Band[] } {
     resolveCategory(dimension, _scoreSet, value) {
       const band = bands.find((b) => b.faktor === dimension && value >= b.min && value <= b.max);
       if (!band) return null;
+      // PAPI tidak lagi memakai kategori maupun label tingkatan.
       return {
         id: `${band.faktor}-${band.min}-${band.max}`,
-        category: band.category as 'LOW' | 'MEDIUM' | 'HIGH',
-        label: band.label,
+        category: null,
+        label: null,
         description: band.deskripsi,
       };
     },
@@ -218,7 +217,11 @@ console.log(`\nBagian 1 — integritas bank soal (${items.length} soal)`);
 // ---------- Bagian 2: integritas tabel norma ----------
 console.log(`\nBagian 2 — integritas tabel norma (${bands.length} baris)`);
 {
-  check('60 baris rentang (20 faktor x 3 kategori)', bands.length === 60, bands.length);
+  // Jumlah rentang tiap faktor berbeda-beda pada lembar tafsir PAPI — ada yang
+  // dua, ada yang lima — jadi yang diperiksa bukan jumlah totalnya, melainkan
+  // setiap faktor punya rentang dan cakupannya rapat.
+  const tanpaRentang = FACTORS.filter((f) => !bands.some((b) => b.faktor === f));
+  check('Kedua puluh faktor punya baris rentang', tanpaRentang.length === 0, tanpaRentang);
 
   const gaps: string[] = [];
   const overlaps: string[] = [];
@@ -316,69 +319,54 @@ console.log('\nBagian 3 — contoh perhitungan pada dokumen HRD');
     (out.summary.tertinggi as Array<{ dimension: string }>)[0].dimension === 'D',
     out.summary.tertinggi,
   );
-  // Satu-satunya peringatan yang sah di sini adalah deskripsi norma yang memang
-  // belum diisi; tidak boleh ada peringatan lain seperti soal terlewat.
-  check(
-    'Satu-satunya peringatan adalah deskripsi norma yang belum diisi',
-    out.warnings.length === 1 && out.warnings[0].includes('Deskripsi hasil belum diisi'),
-    out.warnings,
-  );
+  // Contoh HRD menjawab seluruh 90 soal, jadi satu-satunya peringatan yang sah
+  // adalah rentang yang penjelasannya belum diisi. Peringatan lain — mis. soal
+  // terlewat — berarti ada yang salah.
+  const peringatanLain = out.warnings.filter((w) => !w.includes('Deskripsi hasil belum diisi'));
+  check('Tidak ada peringatan di luar deskripsi yang belum diisi', peringatanLain.length === 0, out.warnings);
 }
 
-// ---------- Bagian 4: kategori dari tabel norma ----------
-console.log('\nBagian 4 — kategori dari tabel norma');
+// ---------- Bagian 4: penjelasan hasil dari tabel norma ----------
+console.log('\nBagian 4 — penjelasan hasil dari tabel norma');
 {
   const out = scorePapi(build(CONTOH));
-  const cat = (code: string) => out.finalScores.find((s) => s.dimension === code)!.categoryLabel;
 
-  check('L (skor 6) berkategori Sedang', cat('L') === 'Sedang', cat('L'));
-  check('C (skor 2) berkategori Rendah', cat('C') === 'Rendah', cat('C'));
-  check('X (skor 3) berkategori Rendah', cat('X') === 'Rendah', cat('X'));
+  // PAPI tidak memakai kategori tingkatan sejak 11 Agustus 2026: jumlah rentang
+  // tiap faktor berbeda-beda, jadi Rendah/Sedang/Tinggi tidak bisa memuatnya.
+  check(
+    'Tidak ada kategori tingkatan yang dikarang',
+    out.finalScores.every((s) => s.category === null && s.categoryLabel === null),
+  );
 
   const factors = out.summary.factors as Array<{
     dimension: string;
+    score: number;
     deskripsi: string[];
     deskripsiSumber: string | null;
   }>;
 
-  // C=2 jatuh di rentang Rendah yang deskripsinya belum diisi, jadi memakai teks
-  // pengganti "arti skor rendah".
-  const c = factors.find((f) => f.dimension === 'C')!;
-  check('Deskripsi C (Rendah, kosong) memakai arti skor rendah', c.deskripsiSumber === 'arti-skor', c);
-  check('Isinya arti skor rendah C', c.deskripsi[0] === 'Arti rendah C.', c.deskripsi);
+  // Setiap faktor harus dapat rentangnya — kalau ada yang kosong, berkas
+  // normanya berlubang dan `npm run cek:papi-norms` yang akan menunjukkannya.
+  const tanpaRentang = out.finalScores.filter((s) => s.normBandId === null).map((s) => s.dimension);
+  check('Setiap faktor dapat rentang dari tabel norma', tanpaRentang.length === 0, tanpaRentang);
 
-  // W=6 berkategori Sedang. Dokumen sumber TIDAK punya "arti skor sedang", jadi
-  // deskripsinya sengaja dibiarkan kosong daripada mengarang tafsiran; halaman
-  // hasil menampilkan catatan bahwa teksnya belum tersedia.
-  const w = factors.find((f) => f.dimension === 'W')!;
-  check('Deskripsi W (Sedang, kosong) tidak diisi tafsiran karangan', w.deskripsi.length === 0, w);
+  // Penjelasan yang tampil harus benar-benar berasal dari berkas norma, bukan
+  // teks pengganti — jalur pengganti sudah dihapus supaya tidak ada tafsiran
+  // yang dikarang program.
+  const bukanDariNorma = factors.filter((f) => f.deskripsi.length > 0 && f.deskripsiSumber !== 'norma');
+  check('Penjelasan selalu berasal dari tabel norma', bukanDariNorma.length === 0, bukanDariNorma);
 
-  // Contoh HRD tidak memuat satu pun faktor bernilai 7..9, jadi jalur "Tinggi"
-  // diuji terpisah: pilih pernyataan berfaktor A di kesembilan soal yang memuatnya.
-  const semuaA: Record<number, 'A' | 'B'> = {};
-  for (const it of items) {
-    semuaA[it.itemNumber] = it.options[0].dimension === 'A' ? 'A' : 'B';
-  }
-  const outA = scorePapi(build(semuaA));
-  const a = (outA.summary.factors as Array<{ dimension: string; deskripsi: string[] }>).find(
-    (f) => f.dimension === 'A',
-  )!;
-  check('Skor A mencapai 9', scoreOf(outA, 'A') === 9, scoreOf(outA, 'A'));
-  check(
-    'Deskripsi A (Tinggi, kosong) memakai arti skor tinggi',
-    a.deskripsi[0] === 'Arti tinggi A.',
-    a.deskripsi,
-  );
+  // Kalau berkasnya lengkap, penjelasan yang dipakai harus persis milik rentang
+  // tempat skor kandidat jatuh — bukan milik rentang tetangganya.
+  const salahRentang = factors.filter((f) => {
+    const band = bands.find((b) => b.faktor === f.dimension && f.score >= b.min && f.score <= b.max);
+    if (!band?.deskripsi) return false;
+    return f.deskripsi[0] !== band.deskripsi.split(' | ')[0];
+  });
+  check('Penjelasan diambil dari rentang yang tepat', salahRentang.length === 0, salahRentang);
 
-  // T=6 jatuh di rentang 4-6 yang juga kosong; deskripsi terisi hanya untuk
-  // rentang yang ada teksnya di berkas norma.
-  const terisiDariNorma = factors.filter((f) => f.deskripsiSumber === 'norma').map((f) => f.dimension);
-  console.log(`       Deskripsi dari tabel norma: ${terisiDariNorma.join(', ') || '(tidak ada)'}`);
-
-  check(
-    'Ada peringatan bahwa sebagian deskripsi belum diisi',
-    out.warnings.length === 0 || out.warnings.some((x) => x.includes('Deskripsi hasil belum diisi')),
-  );
+  const kosong = factors.filter((f) => f.deskripsi.length === 0).map((f) => f.dimension);
+  console.log(`       Faktor tanpa penjelasan: ${kosong.join(', ') || '(tidak ada)'}`);
 }
 
 // ---------- Bagian 5: jawaban tidak lengkap ----------
@@ -427,10 +415,12 @@ console.log('\nBagian 7 — konsistensi pada 200 pola acak');
 
     const ranks = out.finalScores.map((s) => s.rank).sort((a, b) => (a ?? 0) - (b ?? 0));
     if (ranks.join(',') !== Array.from({ length: 20 }, (_, i) => i + 1).join(',')) consistent = false;
-    if (out.finalScores.some((s) => s.category === null)) consistent = false;
+    // Kategori tidak diperiksa: PAPI memang tidak memakainya lagi. Yang dijaga
+    // adalah setiap faktor selalu dapat rentang dari tabel norma.
+    if (out.finalScores.some((s) => s.normBandId === null)) consistent = false;
   }
 
-  check('Total selalu 90, skor selalu 0..9, peringkat selalu 1..20, kategori selalu terisi', consistent);
+  check('Total selalu 90, skor selalu 0..9, peringkat selalu 1..20, rentang selalu ketemu', consistent);
 }
 
 console.log(failures === 0 ? '\nSemua pemeriksaan lolos.' : `\n${failures} pemeriksaan GAGAL.`);

@@ -1,18 +1,26 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { NormBandType, NormValueBasis, PrismaClient, ScoreCategory } from '@prisma/client';
+import { NormBandType, NormValueBasis, PrismaClient } from '@prisma/client';
 
 /**
- * Import tabel norma PAPI Kostick: rentang skor -> kategori + deskripsi hasil.
+ * Import tabel norma PAPI Kostick: rentang skor -> deskripsi hasil.
  *
  *   npm run import:papi-norms
  *
  * Sumber: prisma/data/papi-norms.csv
- *   faktor,skor_min,skor_max,kategori,label,deskripsi
+ *   faktor,skor_min,skor_max,deskripsi
  *
  * Berbeda dari DISC, PAPI tidak punya konversi skala — skor mentah 0..9 langsung
- * dicocokkan ke rentang kategori. Karena itu semua baris di sini bertipe
- * CATEGORY dengan basis RAW.
+ * dicocokkan ke rentangnya. Karena itu semua baris di sini bertipe CATEGORY
+ * dengan basis RAW.
+ *
+ * **Tidak ada kolom Rendah/Sedang/Tinggi.** Lembar tafsir PAPI dari HRD memberi
+ * jumlah rentang yang berbeda-beda tiap faktor — A dan G punya dua, K dan Z
+ * punya lima — jadi tiga kategori tetap tidak bisa memuatnya. Halaman hasil
+ * menampilkan skor 0..9 beserta kalimat penjelasan rentangnya, tanpa sebutan
+ * tingkatan. (Keputusan HRD, 11 Agustus 2026.)
+ *
+ * Untuk memeriksa berkasnya tanpa menyentuh database: npm run cek:papi-norms
  *
  * Norma tidak pernah ditimpa: setiap import membuat versi baru dan menonaktifkan
  * versi sebelumnya, supaya hasil yang sudah terlanjur dihitung tetap bisa
@@ -41,22 +49,11 @@ const FACTORS = [
   'E', 'K', 'Z',
 ] as const;
 
-const CATEGORY_BY_NAME: Record<string, ScoreCategory> = {
-  RENDAH: ScoreCategory.LOW,
-  SEDANG: ScoreCategory.MEDIUM,
-  TINGGI: ScoreCategory.HIGH,
-  LOW: ScoreCategory.LOW,
-  MEDIUM: ScoreCategory.MEDIUM,
-  HIGH: ScoreCategory.HIGH,
-};
-
 type Band = {
   line: number;
   faktor: string;
   min: number;
   max: number;
-  category: ScoreCategory;
-  label: string;
   deskripsi: string | null;
 };
 
@@ -90,7 +87,7 @@ function parseNorms(): Band[] {
   const text = readFileSync(resolve(NORMS_PATH), 'utf8').replace(/^﻿/, '');
   const raw = text.split(/\r?\n/);
 
-  const expected = ['faktor', 'skor_min', 'skor_max', 'kategori', 'label', 'deskripsi'];
+  const expected = ['faktor', 'skor_min', 'skor_max', 'deskripsi'];
   const bands: Band[] = [];
   let headerSeen = false;
 
@@ -121,7 +118,7 @@ function parseNorms(): Band[] {
       );
     }
 
-    const [faktor, minRaw, maxRaw, kategori, label, deskripsi] = cells;
+    const [faktor, minRaw, maxRaw, deskripsi] = cells;
     const code = faktor.toUpperCase();
     if (!(FACTORS as readonly string[]).includes(code)) {
       throw new Error(`${NORMS_PATH} baris ${lineNumber}: faktor "${faktor}" tidak dikenali.`);
@@ -136,23 +133,7 @@ function parseNorms(): Band[] {
       throw new Error(`${NORMS_PATH} baris ${lineNumber}: skor_min (${min}) lebih besar dari skor_max (${max}).`);
     }
 
-    const category = CATEGORY_BY_NAME[kategori.toUpperCase()];
-    if (!category) {
-      throw new Error(
-        `${NORMS_PATH} baris ${lineNumber}: kategori "${kategori}" tidak dikenali. ` +
-          'Pakai RENDAH, SEDANG, atau TINGGI.',
-      );
-    }
-
-    bands.push({
-      line: lineNumber,
-      faktor: code,
-      min,
-      max,
-      category,
-      label: label || kategori,
-      deskripsi: deskripsi || null,
-    });
+    bands.push({ line: lineNumber, faktor: code, min, max, deskripsi: deskripsi || null });
   });
 
   if (!headerSeen) throw new Error(`${NORMS_PATH}: CSV kosong.`);
@@ -235,7 +216,8 @@ async function main() {
             version,
             source: `Import dari ${NORMS_PATH}`,
             populationDesc:
-              'Batas 0-3 / 4-6 / 7-9 sesuai dokumen contoh HRD Infarm, menunggu konfirmasi psikolog.',
+              'Rentang skor per faktor sesuai lembar tafsir PAPI Kostick dari HRD Infarm. ' +
+              'Jumlah rentang berbeda-beda tiap faktor; tanpa pengelompokan Rendah/Sedang/Tinggi.',
             isActive: true,
             effectiveFrom: new Date(),
           },
@@ -250,8 +232,10 @@ async function main() {
             scoreSet: 'MAIN',
             rawMin: b.min,
             rawMax: b.max,
-            category: b.category,
-            label: b.label,
+            // PAPI tidak memakai kategori maupun label tingkatan — lihat catatan
+            // di kepala berkas ini.
+            category: null,
+            label: null,
             description: b.deskripsi,
             sortOrder: i,
           })),
@@ -273,8 +257,8 @@ async function main() {
         console.log(`  - ${faktor}: ${rentang.join(', ')}`);
       }
       console.log(
-        '  Halaman hasil akan memakai teks "arti skor rendah/tinggi" sebagai pengganti\n' +
-          `  sampai kolom deskripsi di ${NORMS_PATH} diisi, lalu import ini dijalankan lagi.`,
+        '  Kandidat yang skornya jatuh di rentang itu tidak akan dapat kalimat penjelasan.\n' +
+          `  Isi kolom deskripsi di ${NORMS_PATH}, lalu jalankan import ini lagi.`,
       );
     }
   } finally {

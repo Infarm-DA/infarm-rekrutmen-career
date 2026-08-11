@@ -66,6 +66,8 @@ npm run import:belbin
 npm run import:papi
 npm run import:papi-norms
 
+npm run cek:papi-norms       # periksa rentang papi-norms.csv, TANPA database
+
 npm run verify:disc          # uji engine dengan data asli, TANPA database
 npm run verify:belbin
 npm run verify:papi
@@ -204,6 +206,8 @@ memuatnya sendiri.
 - `README.md` — status modul, alur perhitungan tiap tes, format berkas data,
   asumsi yang masih menunggu konfirmasi HRD, dan daftar "Belum dikerjakan".
   **Baca ini sebelum menyentuh apa pun yang berhubungan dengan psikometri.**
+- `docs/prioritas-perbaikan.md` — urutan pengerjaan berikutnya beserta alasannya,
+  hasil pemeriksaan keamanan, dan hal yang tidak bisa diperbaiki lewat kode.
 - `docs/` — rancangan fitur yang belum dikerjakan.
 - `prisma/schema.prisma` — skema beserta catatan desain per model.
 - `prisma/data/papi-items-review.md` — catatan koreksi kunci faktor PAPI dan hal

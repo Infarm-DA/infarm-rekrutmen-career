@@ -1,4 +1,4 @@
-faktor,skor_min,skor_max,kategori,label,deskripsi
+faktor,skor_min,skor_max,deskripsi
 # Norma PAPI Kostick — DATA, bukan kode. Silakan diedit HRD/psikolog.
 # Jalankan `npm run import:papi-norms` setelah mengubahnya.
 #
@@ -10,68 +10,72 @@ faktor,skor_min,skor_max,kategori,label,deskripsi
 # akan memakai teks "Arti skor rendah/tinggi" dari papi-factors.txt sebagai
 # pengganti sementara sampai kolom ini diisi.
 #
-# Batas 0-3 / 4-6 / 7-9 adalah ASUMSI yang perlu dikonfirmasi psikolog. Batas ini
-# dipilih karena kedua puluh deskripsi pada dokumen contoh jatuh konsisten di
-# dalamnya. Mengubah batas cukup dengan mengedit kolom skor_min/skor_max.
+# Batas 0-3 / 4-6 / 7-9 TIDAK berasal dari dokumen sumber — dokumen itu tidak
+# menyebut batas apa pun. Batas ini dipilih karena kedua puluh deskripsi pada
+# dokumen contoh jatuh konsisten di dalamnya, dan HRD menetapkannya sebagai
+# keputusan internal Infarm (11 Agustus 2026). Bukan lagi asumsi yang menunggu
+# jawaban, tetapi juga bukan standar baku PAPI — ingat itu kalau hasilnya
+# dibandingkan dengan lembar dari pihak lain.
+# Mengubah batas cukup dengan mengedit kolom skor_min/skor_max.
 #
 # Pemisah antar poin di kolom deskripsi adalah tanda " | ".
-A,0,3,RENDAH,Rendah,
-A,4,6,SEDANG,Sedang,"Memiliki target yang menantang dan bekerja keras untuk mencapainya."
-A,7,9,TINGGI,Tinggi,
-N,0,3,RENDAH,Rendah,
-N,4,6,SEDANG,Sedang,
-N,7,9,TINGGI,Tinggi,"Komitmen tinggi. | Lebih suka menangani pekerjaan satu demi satu. | Masih dapat mengubah prioritas jika terpaksa."
-G,0,3,RENDAH,Rendah,
-G,4,6,SEDANG,Sedang,"Tahu akan tujuan yang ingin dicapainya dan dapat merumuskannya. | Realistis akan kemampuan diri dan berusaha untuk mencapai target."
-G,7,9,TINGGI,Tinggi,
-C,0,3,RENDAH,Rendah,
-C,4,6,SEDANG,Sedang,"Memperhatikan keteraturan dan sistematika kerja, tetapi cukup fleksibel."
-C,7,9,TINGGI,Tinggi,
-D,0,3,RENDAH,Rendah,
-D,4,6,SEDANG,Sedang,
-D,7,9,TINGGI,Tinggi,"Sangat menyukai detail. | Sangat peduli akan akurasi dan kelengkapan data. | Cenderung terlalu terlibat dengan detail sehingga melupakan tujuan utama."
-R,0,3,RENDAH,Rendah,
-R,4,6,SEDANG,Sedang,
-R,7,9,TINGGI,Tinggi,"Suka memikirkan suatu problem secara mendalam. | Cenderung merujuk pada teori dan konsep."
-T,0,3,RENDAH,Rendah,"Santai. | Kurang peduli akan waktu, kurang memiliki rasa urgensi. | Membuang-buang waktu. | Bukan pekerja yang tepat waktu."
-T,4,6,SEDANG,Sedang,
-T,7,9,TINGGI,Tinggi,
-V,0,3,RENDAH,Rendah,
-V,4,6,SEDANG,Sedang,"Dapat bekerja di belakang meja. | Senang jika sesekali harus terjun ke lapangan atau melaksanakan tugas-tugas yang bersifat mobile."
-V,7,9,TINGGI,Tinggi,
-W,0,3,RENDAH,Rendah,
-W,4,6,SEDANG,Sedang,
-W,7,9,TINGGI,Tinggi,"Patuh pada kebijaksanaan, peraturan dan struktur organisasi. | Ingin segala sesuatunya diuraikan secara rinci. | Kurang memiliki inisiatif. | Tidak fleksibel. | Terlalu tergantung pada organisasi. | Berharap ""disuapi""."
-F,0,3,RENDAH,Rendah,"Otonom, dapat bekerja sendiri tanpa campur tangan orang lain. | Motivasi timbul karena pekerjaan itu sendiri, bukan karena pujian dari atasan. | Mempertanyakan otoritas. | Cenderung tidak puas terhadap atasan. | Loyalitas lebih didasari kepentingan pribadi."
-F,4,6,SEDANG,Sedang,
-F,7,9,TINGGI,Tinggi,
-L,0,3,RENDAH,Rendah,"Tidak percaya diri. | Tidak ingin memimpin atau mengawasi orang lain."
-L,4,6,SEDANG,Sedang,
-L,7,9,TINGGI,Tinggi,
-P,0,3,RENDAH,Rendah,
-P,4,6,SEDANG,Sedang,"Bertanggung jawab. | Akan melakukan fungsi pengarahan, pengendalian dan pengawasan. | Tidak mendominasi."
-P,7,9,TINGGI,Tinggi,
-I,0,3,RENDAH,Rendah,"Sangat berhati-hati. | Memikirkan langkah-langkahnya secara bersungguh-sungguh. | Lamban dalam mengambil keputusan. | Cenderung membutuhkan waktu lama untuk merenung."
-I,4,6,SEDANG,Sedang,
-I,7,9,TINGGI,Tinggi,
-S,0,3,RENDAH,Rendah,"Kurang percaya diri. | Kurang aktif dalam menjalin hubungan sosial."
-S,4,6,SEDANG,Sedang,
-S,7,9,TINGGI,Tinggi,
-B,0,3,RENDAH,Rendah,"Mandiri (dari segi emosi). | Tidak mudah dipengaruhi tekanan kelompok. | Penyendiri. | Kurang peka terhadap sikap dan kebutuhan kelompok. | Mungkin sulit menyesuaikan diri."
-B,4,6,SEDANG,Sedang,
-B,7,9,TINGGI,Tinggi,
-O,0,3,RENDAH,Rendah,"Tidak mencari atau menghindari hubungan antar pribadi di lingkungan kerja. | Mampu menjaga jarak."
-O,4,6,SEDANG,Sedang,
-O,7,9,TINGGI,Tinggi,
-X,0,3,RENDAH,Rendah,
-X,4,6,SEDANG,Sedang,"Mengharapkan pengakuan lingkungan. | Tidak mau diabaikan. | Tidak mencari-cari perhatian."
-X,7,9,TINGGI,Tinggi,
-E,0,3,RENDAH,Rendah,"Terbuka. | Mudah mengungkap pendapat atau perasaannya mengenai suatu hal kepada orang lain."
-E,4,6,SEDANG,Sedang,
-E,7,9,TINGGI,Tinggi,
-K,0,3,RENDAH,Rendah,
-K,4,6,SEDANG,Sedang,"Tidak mencari atau menghindari konflik. | Mau mendengarkan pandangan orang lain. | Dapat menjadi keras kepala saat mempertahankan pandangannya."
-K,7,9,TINGGI,Tinggi,
-Z,0,3,RENDAH,Rendah,
-Z,4,6,SEDANG,Sedang,"Mudah beradaptasi. | Cukup menyukai perubahan."
-Z,7,9,TINGGI,Tinggi,
+A,0,5,"Ketidakpastian tujuan, kepuasan dalam suatu pekerjaan, tidak ada usaha lebih."
+A,6,9,"Tujuan jelas, kebutuhan sukses dan ambisi tinggi."
+N,0,3,"Menunda atau menghindari pekerjaan."
+N,3,4,"Berhati-hati/ragu dalam bekerja."
+N,4,6,"Cukup bertanggun jawab dalam pekerjaan."
+N,6,9,"Tekun, tanggung jawab tinggi."
+G,0,4,"Bekerja untuk kesenangan saja, bukan hasil optimal."
+G,4,9,"Kemauan bekerja keras tinggi."
+C,0,2,"Fleksibel - tidak teratur."
+C,3,5,"Teratur tetapi tidak tergolong fleksibel."
+C,6,9,"Keteraturan tinggi, cenderung kaku."
+D,0,3,"Menyadari kebutuhan akan kecermatan, tetapi tidak berminat bekerja detail."
+D,4,9,"Minat tinggi untuk bekerja secara detail."
+R,0,4,"Kurang perhatian, bersifat praktis."
+R,5,9,"Nilai-nilai penalaran tergolong tinggi."
+T,0,4,"Melakukan segala sesuatu menurut kemauannya sendiri."
+T,5,9,"Tergolong aktif secara internal dan mental."
+V,0,5,"Cenderung pasif."
+V,5,9,"Aktif secara fisik, cenderung sportif."
+W,0,3,"Berorientasi terhadap tujuan dan mandiri."
+W,4,5,"Kebutuhan akan pengarahan dan harapan yang dirumuskan untuknya."
+W,6,9,"Meningkatnya orientasi terhadap tugas dan membutuhkan instruksi yang jelas."
+F,0,2,"Cenderung egois, kemungkinan bisa memberontak."
+F,2,3,"Mengurus kepentingan sendiri."
+F,4,5,"Setia terhadap perusahaan."
+F,6,9,"Bersikap setia dan membantu, kemungkinan bantuannya bersifat politis."
+L,0,4,"Cenderung tidak aktif menggunakan orang lain dalam bekerja."
+L,5,9,"Tingkat dimana seseorang memproyeksikan dirinya sebagai pemimpin. Tingkat dimana dia mencoba menggunakan orang lain untuk mencapai tujuannya."
+P,0,4,"Menurunnya keinginan untuk bertanggung jawab pada pekerjaan dan tindakan orang lain."
+P,5,9,"Tingkat kebutuhan untuk menerima tanggung jawab orang lain, menjadi orang yang bertanggung jawab."
+I,0,2,"Ragu - menolak mengambil keputusan."
+I,3,4,"Berhati-hati membuat keputusan."
+I,5,7,"Berhati-hati - lancar membuat keputusan."
+I,5,7,"Tidak ragu dalam mengambil keputusan."
+S,0,6,"Perhatian rendah terhadap hubungan sosial, kurang percaya terhadap orang lain."
+S,6,6,"Kepercayaan tinggi dalam hubungan sosial, suka interaksi sosial."
+B,0,3,"Selektif."
+B,4,5,"Butuh diterima, tapi tidak mudah dipengaruhi kelompok."
+B,6,9,"Butuh disukai dan diakui, mudah dipengaruhi."
+O,0,3,"Tidak suka hubungan perorangan."
+O,3,5,"Sadar akan hubungan perorangan, tapi tidak terlalu tergantung."
+O,6,9,"Sanagt tergantung, butuh penerimaan diri."
+X,0,2,"Cenderung pemalu."
+X,2,3,"Rendah hati, tulus."
+X,4,5,"Memiliki pola perilaku yang unik."
+X,6,9,"Membutuhkan perhatian nyata."
+E,0,2,"Terbuka, cepat bereaksi, tidak normative."
+E,2,3,"Terbuka."
+E,4,6,"Punya pendekatan emosional seimbang, mampu mengendalikan."
+E,6,9,"Sangat normative, kebutuhan pengendalian diri yang berlebihan."
+K,0,2,"Menghindari masalah, menolak untuk mengenali situasi sebagai masalah."
+K,3,4,"Suka lingkungan tenang, menghindari konflik."
+K,4,5,"Keras kepala."
+K,6,7,"Agresi berhubungan dengan kerja, dorongan semangat bersaing."
+K,8,9,"Agresif, cenderung defensive."
+Z,0,2,"Tidak suka berubah."
+Z,3,4,"Tidak suka perubahan jika dipaksakan."
+Z,5,6,"Mudah menyesuaikan diri."
+Z,6,7,"Membuat perubahan yang selektif, berpikir jauh kedepan."
+Z,8,9,"Mudh gelisah, frustasi karena segala sesuatu tidak berjalan fantastis."

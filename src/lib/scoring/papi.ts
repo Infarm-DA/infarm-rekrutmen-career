@@ -157,16 +157,11 @@ export const scorePapi: ScoringEngine = (input) => {
     if (!band) noBand.push(code);
 
     const fromNorm = splitBullets(band?.description);
-    // Selama deskripsi per rentang belum diisi psikolog, halaman hasil memakai
-    // teks "arti skor rendah/tinggi" supaya HRD tetap punya bahan baca.
-    const fallback =
-      band?.category === 'HIGH'
-        ? (ref?.highMeaning ?? [])
-        : band?.category === 'LOW'
-          ? (ref?.lowMeaning ?? [])
-          : [];
-
-    const usesFallback = fromNorm.length === 0 && fallback.length > 0;
+    // Tidak ada teks pengganti lagi. Dulu rentang yang kosong dipinjami teks
+    // "arti skor rendah/tinggi", karena kategorinya cuma tiga sehingga jelas
+    // mana yang rendah dan mana yang tinggi. Sekarang jumlah rentang tiap faktor
+    // berbeda-beda dan tanpa tingkatan, jadi menebak rentang mana yang "tinggi"
+    // sama saja mengarang. Rentang kosong dilaporkan apa adanya.
     if (fromNorm.length === 0) noDescription.push(code);
 
     return {
@@ -179,8 +174,8 @@ export const scorePapi: ScoringEngine = (input) => {
       category: band?.category ?? null,
       categoryLabel: band?.label ?? null,
       normBandId: band?.id ?? null,
-      deskripsi: fromNorm.length > 0 ? fromNorm : fallback,
-      deskripsiSumber: fromNorm.length > 0 ? 'norma' : usesFallback ? 'arti-skor' : null,
+      deskripsi: fromNorm,
+      deskripsiSumber: fromNorm.length > 0 ? 'norma' : null,
       artiSkorRendah: ref?.lowMeaning ?? [],
       artiSkorTinggi: ref?.highMeaning ?? [],
     };
@@ -188,14 +183,18 @@ export const scorePapi: ScoringEngine = (input) => {
 
   steps.push({
     step: 3,
-    label: 'Terjemahkan skor menjadi kategori',
+    label: 'Cocokkan skor ke rentang pada lembar tafsir',
     description:
-      'Skor tiap faktor dicocokkan ke rentang pada tabel norma untuk memperoleh kategori ' +
-      '(Rendah/Sedang/Tinggi) beserta teks deskripsi hasilnya. Batas rentang dan teksnya ' +
-      'adalah data yang bisa diedit psikolog, bukan rumus di dalam program.',
+      'Skor tiap faktor dicocokkan ke rentangnya pada tabel norma untuk memperoleh kalimat ' +
+      'penjelasan hasil. Jumlah rentang berbeda-beda tiap faktor dan tidak ada pengelompokan ' +
+      'Rendah/Sedang/Tinggi. Batas rentang dan teksnya adalah data yang bisa diedit psikolog, ' +
+      'bukan rumus di dalam program.',
     input: totals,
     output: Object.fromEntries(
-      resolved.map((f) => [f.dimension, `${f.score} → ${f.categoryLabel ?? 'belum ada norma'}`]),
+      resolved.map((f) => [
+        f.dimension,
+        `${f.score} → ${f.deskripsi.length > 0 ? f.deskripsi[0] : 'belum ada penjelasan untuk rentang ini'}`,
+      ]),
     ),
     notes:
       noBand.length > 0

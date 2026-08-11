@@ -33,9 +33,10 @@ import type {
  *
  *   A1. Kode dominan ditentukan dari Graph III. Dimensi masuk kode kalau
  *       skornya di atas titik netral (Graph III mentah > 0) — ini properti
- *       matematis skor ipsatif, bukan batas norma. Batas kategori
- *       tinggi/sedang/rendah TIDAK dikarang: kolom kategori tetap kosong
- *       sampai baris norma CATEGORY tersedia di database.
+ *       matematis skor ipsatif, bukan batas norma. Kolom kategori
+ *       tinggi/sedang/rendah tetap kosong — HRD mengonfirmasi (11 Agustus 2026)
+ *       bahwa DISC memang tidak memakai pengelompokan itu, jadi kekosongannya
+ *       adalah keadaan yang benar, bukan data yang belum lengkap.
  *
  * Yang sudah TERKONFIRMASI dari tabel & contoh perhitungan HRD:
  *   - Line 1 = Graph I (Paling), Line 2 = Graph II (Kurang), Line 3 = selisih.
@@ -398,19 +399,14 @@ export const scoreDisc: ScoringEngine = (input) => {
     description:
       categorised > 0
         ? `${categorised} skor berhasil dikategorikan memakai baris norma bertipe CATEGORY.`
-        : 'Dilewati: belum ada baris norma bertipe CATEGORY di database, jadi kolom kategori ' +
-          'dibiarkan kosong. Batas kategori tidak diasumsikan oleh program.',
-    notes:
-      categorised === 0
-        ? ['Masukkan batas kategori sebagai baris norma CATEGORY, lalu jalankan "Hitung ulang".']
-        : undefined,
+        : 'Dilewati: DISC pada lembar kerja HRD tidak memakai kategori tinggi/sedang/rendah ' +
+          '(dikonfirmasi HRD, 11 Agustus 2026). Yang dibaca adalah skor tiap grafik beserta ' +
+          'pola profilnya, bukan pengelompokan tinggi/rendah.',
   });
 
-  if (categorised === 0) {
-    warnings.push(
-      'Kategori tinggi/sedang/rendah belum tersedia karena batas kategori belum dimasukkan ke tabel norma.',
-    );
-  }
+  // Tidak ada peringatan saat kategori kosong: itu memang keadaan yang benar
+  // untuk DISC, bukan data yang belum lengkap. Jalurnya tetap dipertahankan
+  // supaya norma CATEGORY tetap dipakai kalau suatu saat memang dimasukkan.
 
   // ---------- Langkah 8: peringkat & kode dominan ----------
   const ranked = rankWithin(finalScores, GRAPH_III);
