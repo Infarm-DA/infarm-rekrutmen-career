@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { ReviewAction } from '@prisma/client';
+import { HiringDecision, ReviewAction } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
@@ -10,6 +10,7 @@ import {
   grantExtraTime,
   reactivateSession,
   reissueSessionLink,
+  setHiringDecision,
 } from '@/lib/sessions';
 
 /**
@@ -31,7 +32,19 @@ const bodySchema = z.discriminatedUnion('action', [
     attemptId: z.string().min(1),
     minutes: z.number().int().min(1).max(180),
   }),
+  z.object({
+    action: z.literal('DECIDE'),
+    // null = mencabut keputusan yang sudah tercatat.
+    decision: z.enum(['INTERVIEW', 'REJECTED', 'RESERVE']).nullable(),
+    note: z.string().max(2000).optional(),
+  }),
 ]);
+
+const decisionLabel: Record<HiringDecision, string> = {
+  INTERVIEW: 'lanjut ke interview',
+  REJECTED: 'tidak lolos test',
+  RESERVE: 'disimpan sebagai cadangan',
+};
 
 export async function POST(req: Request, { params }: { params: { sessionId: string } }) {
   const user = await getApiHrdUser();
@@ -101,6 +114,19 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
               : 'ditambahkan ke sisa waktu yang sedang berjalan';
         note = `Menambah waktu ${body.minutes} menit untuk ${attempt.testDefinition.name} — ${how}.`;
         payload = { mode: out.mode, deadlineAt: out.attempt.deadlineAt };
+        break;
+      }
+      case 'DECIDE': {
+        const session = await setHiringDecision({
+          sessionId: params.sessionId,
+          decision: body.decision as HiringDecision | null,
+          note: body.note,
+          olehId: user.id,
+        });
+        note = body.decision
+          ? `Memutuskan: ${decisionLabel[body.decision]}.` + (body.note ? ` Alasan: ${body.note}` : '')
+          : 'Mencabut keputusan hasil test.';
+        payload = { hiringDecision: session.hiringDecision };
         break;
       }
     }

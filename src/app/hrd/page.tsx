@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { AttemptStatus, ResultStatus, SessionStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { requireHrd } from '@/lib/guards';
-import { formatDateTime, sessionStatusLabel } from '@/lib/labels';
+import { formatDateTime, hiringDecisionLabel, sessionStatusLabel } from '@/lib/labels';
 import CreateLinkPanel from './CreateLinkPanel';
 import { PageHeader, StatTile } from './_ui/StatTile';
 import { IconJam, IconKandidat, IconPeringatan, IconPeriksa } from './_ui/Icons';
@@ -162,6 +162,18 @@ export default async function HrdDashboardPage() {
                         {needsReview && (
                           <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
                             Perlu review
+                          </span>
+                        )}
+                        {/* Keputusan rekrutmen, bukan status perhitungan — dibedakan
+                            supaya HRD tidak perlu membuka rinciannya satu per satu
+                            hanya untuk tahu siapa yang sudah diputuskan. */}
+                        {s.hiringDecision && (
+                          <span
+                            className={`rounded px-2 py-0.5 text-xs font-medium ${
+                              hiringDecisionLabel[s.hiringDecision].cls
+                            }`}
+                          >
+                            {hiringDecisionLabel[s.hiringDecision].text}
                           </span>
                         )}
                         {stuck && (

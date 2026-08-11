@@ -53,6 +53,19 @@ enum ScoringMethod {
   PAPI_PAIRED_COMPARISON
 }
 
+/// Keputusan rekrutmen setelah hasil test dibaca.
+///
+/// Tidak ada nilai "diterima": keputusan penerimaan diambil setelah interview,
+/// di luar aplikasi ini. Yang dicatat di sini hanya kelanjutan setelah test.
+enum HiringDecision {
+  /// Lanjut ke tahap interview.
+  INTERVIEW
+  /// Tidak dilanjutkan.
+  REJECTED
+  /// Disimpan sebagai cadangan — tidak dilanjutkan sekarang, tapi tidak ditutup.
+  RESERVE
+}
+
 enum SessionStatus {
   /// Link sudah dibuat, kandidat belum membuka.
   PENDING
@@ -194,6 +207,21 @@ model TestSession {
 
   createdById String?  @map("created_by_id")
   createdBy   HrdUser? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  /// Keputusan rekrutmen setelah hasil test dibaca. Sengaja TERPISAH dari
+  /// `ResultStatus`: yang itu soal benar-tidaknya perhitungan, yang ini soal
+  /// nasib pelamarnya. Satu hasil bisa sudah dikonfirmasi benar tetapi
+  /// orangnya tetap tidak dilanjutkan — dan sebaliknya.
+  ///
+  /// Melekat pada sesi, bukan pada satu hasil test, karena keputusannya
+  /// diambil setelah membaca seluruh test yang dikerjakan orang itu.
+  hiringDecision   HiringDecision? @map("hiring_decision")
+  /// Alasan keputusan. Wajib diisi untuk keputusan menolak — supaya bisa
+  /// dijawab kalau pelamar bertanya, dan supaya polanya bisa ditinjau.
+  decisionNote     String?         @map("decision_note")
+  decidedById      String?         @map("decided_by_id")
+  decidedBy        HrdUser?        @relation("SessionDecisions", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt        DateTime?       @map("decided_at")
 
   attempts     TestAttempt[]
   reviewLogs   ReviewLog[]
@@ -719,6 +747,7 @@ model HrdUser {
   lastLoginAt  DateTime? @map("last_login_at")
 
   createdSessions     TestSession[]
+  decidedSessions     TestSession[] @relation("SessionDecisions")
   reviewLogs          ReviewLog[]
   handledApplications Application[]
 

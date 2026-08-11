@@ -603,7 +603,7 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
 
 const reviewActionLabel: Record<string, string> = {
   CONFIRMED_CORRECT: 'mengonfirmasi hasil benar',
-  FLAGGED_FOR_PSYCHOLOGIST: 'menandai untuk review psikolog',
+  FLAGGED_FOR_PSYCHOLOGIST: 'menandai untuk review SPV HRD',
   UNFLAGGED: 'mencabut tanda review',
   RECALCULATED: 'menghitung ulang',
   COMMENT: 'menambahkan catatan',

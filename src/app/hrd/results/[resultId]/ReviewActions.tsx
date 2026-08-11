@@ -18,7 +18,7 @@ export default function ReviewActions({
   async function act(action: 'CONFIRMED_CORRECT' | 'FLAGGED_FOR_PSYCHOLOGIST' | 'RECALCULATED') {
     const note =
       action === 'FLAGGED_FOR_PSYCHOLOGIST'
-        ? window.prompt('Catatan untuk psikolog (opsional):') ?? ''
+        ? window.prompt('Catatan untuk SPV HRD (opsional):') ?? ''
         : '';
 
     setBusy(action);
@@ -59,7 +59,7 @@ export default function ReviewActions({
           disabled={busy !== null || status === 'FLAGGED_FOR_PSYCHOLOGIST'}
           className="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50"
         >
-          Tandai untuk review psikolog
+          Tandai untuk review SPV HRD
         </button>
         <button
           onClick={() => act('RECALCULATED')}

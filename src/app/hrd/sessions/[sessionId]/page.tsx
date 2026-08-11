@@ -10,6 +10,7 @@ import {
   sessionStatusLabel,
 } from '@/lib/labels';
 import { ExtraTimeButton, SessionActions } from './SessionActions';
+import { DecisionPanel } from './DecisionPanel';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,6 +22,7 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
     include: {
       candidate: true,
       createdBy: { select: { name: true } },
+      decidedBy: { select: { name: true } },
       reviewLogs: {
         orderBy: { createdAt: 'desc' },
         include: { reviewer: { select: { name: true } } },
@@ -67,6 +69,17 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
         status={session.status}
         expiresAt={session.expiresAt.toISOString()}
       />
+
+      <div className="mt-4">
+        <DecisionPanel
+          sessionId={session.id}
+          decision={session.hiringDecision}
+          note={session.decisionNote}
+          decidedBy={session.decidedBy?.name ?? null}
+          decidedAt={session.decidedAt?.toISOString() ?? null}
+          adaHasil={session.attempts.some((a) => a.result)}
+        />
+      </div>
 
       <section className="mt-4 rounded-lg border border-slate-200 bg-white p-5">
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">

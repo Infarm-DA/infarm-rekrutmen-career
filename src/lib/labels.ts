@@ -1,4 +1,4 @@
-import type { AttemptStatus, ResultStatus, SessionStatus, UserRole } from '@prisma/client';
+import type { AttemptStatus, HiringDecision, ResultStatus, SessionStatus, UserRole } from '@prisma/client';
 
 /**
  * Terjemahan istilah teknis ke bahasa yang dipakai HRD sehari-hari.
@@ -29,8 +29,22 @@ export const resultStatusLabel: Record<ResultStatus, { text: string; cls: string
   PENDING_CALCULATION: { text: 'Belum dihitung', cls: 'bg-slate-100 text-slate-700' },
   CALCULATED: { text: 'Sudah dihitung, menunggu review', cls: 'bg-sky-100 text-sky-800' },
   CONFIRMED: { text: 'Dikonfirmasi benar', cls: 'bg-brand-100 text-brand-700' },
-  FLAGGED_FOR_PSYCHOLOGIST: { text: 'Ditandai untuk psikolog', cls: 'bg-violet-100 text-violet-800' },
+  // Nilai enum di database tetap FLAGGED_FOR_PSYCHOLOGIST — mengganti nama nilai
+  // enum Postgres butuh migrasi dan memutus baris review yang sudah tercatat.
+  // Yang diganti hanya tulisan di layar: peninjaunya adalah SPV HRD, yang memang
+  // sarjana psikologi.
+  FLAGGED_FOR_PSYCHOLOGIST: { text: 'Ditandai untuk SPV HRD', cls: 'bg-amber-100 text-amber-800' },
   CALCULATION_FAILED: { text: 'Perhitungan gagal', cls: 'bg-red-100 text-red-700' },
+};
+
+/**
+ * Keputusan rekrutmen. Warnanya sengaja BUKAN warna status: "tidak lolos" bukan
+ * kerusakan sistem, dan merah tetap disimpan untuk hal yang benar-benar salah.
+ */
+export const hiringDecisionLabel: Record<HiringDecision, { text: string; cls: string }> = {
+  INTERVIEW: { text: 'Lanjut interview', cls: 'bg-brand-100 text-brand-700' },
+  RESERVE: { text: 'Cadangan', cls: 'bg-sky-100 text-sky-800' },
+  REJECTED: { text: 'Tidak lolos test', cls: 'bg-slate-200 text-slate-600' },
 };
 
 export const attemptStatusLabel: Record<AttemptStatus, string> = {

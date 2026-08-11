@@ -1,4 +1,4 @@
-import { AttemptStatus, SessionStatus } from '@prisma/client';
+import { AttemptStatus, HiringDecision, SessionStatus } from '@prisma/client';
 import { prisma } from './prisma';
 import { buildCandidateLink, issueCandidateToken } from './candidate-token';
 import { isAttemptFinished } from './candidate-session';
@@ -286,4 +286,63 @@ export async function grantExtraTime(attemptId: string, minutes: number) {
   });
 
   return { attempt: updated, mode: wasClosed ? ('REOPENED' as const) : ('DEADLINE' as const) };
+}
+
+/**
+ * Mencatat keputusan rekrutmen setelah hasil test dibaca.
+ *
+ * Terpisah dari review hasil (`ResultStatus`) dengan sengaja: yang itu menjawab
+ * "apakah perhitungannya benar", yang ini menjawab "apakah orangnya
+ * dilanjutkan". Satu hasil bisa sudah dikonfirmasi benar tetapi orangnya tetap
+ * tidak diteruskan — dan sebaliknya, keputusan bisa diambil atas hasil yang
+ * masih ditandai untuk SPV.
+ *
+ * Alasan wajib diisi untuk keputusan menolak. Bukan formalitas: tanpa itu,
+ * pertanyaan "kenapa saya tidak lanjut" beberapa bulan kemudian tidak ada yang
+ * bisa menjawab, dan pola penolakan tidak bisa ditinjau.
+ */
+export async function setHiringDecision(args: {
+  sessionId: string;
+  decision: HiringDecision | null;
+  note?: string;
+  olehId: string;
+}) {
+  const { sessionId, decision, note, olehId } = args;
+
+  const session = await prisma.testSession.findUnique({
+    where: { id: sessionId },
+    select: { id: true, status: true, attempts: { select: { status: true } } },
+  });
+  if (!session) throw new SessionActionError('Sesi tidak ditemukan.');
+
+  // Mencabut keputusan selalu boleh — HRD bisa salah tekan.
+  if (decision === null) {
+    return prisma.testSession.update({
+      where: { id: sessionId },
+      data: { hiringDecision: null, decisionNote: null, decidedById: olehId, decidedAt: new Date() },
+    });
+  }
+
+  const adaYangSelesai = session.attempts.some((a) => isAttemptFinished(a.status));
+  if (!adaYangSelesai) {
+    throw new SessionActionError(
+      'Kandidat ini belum menyelesaikan satu test pun. Keputusan lanjut/tidak sebaiknya diambil ' +
+        'setelah ada hasil yang bisa dibaca.',
+    );
+  }
+
+  const alasan = (note ?? '').trim();
+  if (decision === HiringDecision.REJECTED && alasan === '') {
+    throw new SessionActionError('Alasan wajib diisi untuk keputusan tidak lolos.');
+  }
+
+  return prisma.testSession.update({
+    where: { id: sessionId },
+    data: {
+      hiringDecision: decision,
+      decisionNote: alasan || null,
+      decidedById: olehId,
+      decidedAt: new Date(),
+    },
+  });
 }
