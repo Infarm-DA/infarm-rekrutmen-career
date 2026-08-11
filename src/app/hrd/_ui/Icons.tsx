@@ -114,6 +114,15 @@ export function IconKeluar(p: Props) {
   );
 }
 
+export function IconCari(p: Props) {
+  return (
+    <Svg {...p}>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m16 16 4 4" />
+    </Svg>
+  );
+}
+
 /** Lambang aplikasi: daun, mengikuti identitas Infarm. */
 export function LogoInfarm({ className }: Props) {
   return (

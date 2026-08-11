@@ -6,6 +6,13 @@ import { roleLabel } from '@/lib/labels';
 import Nav, { type NavItem } from './Nav';
 import { IconKeluar } from './_ui/Icons';
 
+/** Dua huruf awal nama, untuk ubin di bilah atas. */
+function inisial(nama?: string | null) {
+  const bagian = (nama ?? '').trim().split(/\s+/).filter(Boolean);
+  if (bagian.length === 0) return '??';
+  return (bagian[0][0] + (bagian[1]?.[0] ?? '')).toUpperCase();
+}
+
 export default async function HrdLayout({ children }: { children: React.ReactNode }) {
   const session = await getServerSession(authOptions);
 
@@ -107,7 +114,29 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
         </div>
       </aside>
 
-      <div className="min-w-0 flex-1">{children}</div>
+      <div className="min-w-0 flex-1">
+        {/*
+          Bilah atas. Isinya hanya keterangan, tanpa tombol — semua tindakan ada
+          di halamannya masing-masing. Gunanya menjelaskan "ini aplikasi apa"
+          dan "saya sedang masuk sebagai siapa", dua pertanyaan yang muncul
+          kalau satu komputer dipakai bergantian beberapa orang HRD.
+        */}
+        <header className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-6 py-3.5 backdrop-blur print:hidden lg:px-8">
+          <p className="truncate text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Sistem Manajemen Rekrutmen
+          </p>
+          <div className="flex shrink-0 items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-xs font-semibold text-white">
+              {inisial(session.user.name)}
+            </span>
+            <span className="hidden text-sm font-medium text-slate-700 sm:block">
+              {session.user.name}
+            </span>
+          </div>
+        </header>
+
+        {children}
+      </div>
     </div>
   );
 }

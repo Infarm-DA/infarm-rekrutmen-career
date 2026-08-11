@@ -218,6 +218,103 @@ dua kali oleh dua orang HRD yang berbeda, lalu dikirimi dua link test.
 - [ ] **H1** Menu aktif menyala sesuai halaman yang dibuka.
 - [ ] **H2** Saat membuka **rincian sesi** atau **halaman hasil**, menu "Kandidat" tetap menyala.
 - [ ] **H3** Peran tertulis "Administrator" / "HRD", bukan tulisan huruf besar seperti `ADMIN`.
+- [ ] **H4** Logo Infarm tampil di sidebar dan di halaman masuk.
+- [ ] **H5** Setelah berhasil masuk, sidebar **langsung muncul** tanpa perlu memuat ulang halaman.
+
+## I · Keputusan setelah test
+
+Butuh migrasi `20260811000000_keputusan_hasil_test` sudah dijalankan, dan minimal
+satu kandidat yang hasilnya sudah keluar.
+
+Panelnya ada di halaman **rincian kandidat**, di bawah judul.
+
+- [ ] **I1** Pilih **Lanjut interview** → Simpan → tersimpan, tertulis siapa yang memutuskan
+      beserta waktunya.
+- [ ] **I2** Kembali ke daftar Kandidat → muncul lencana hijau **Lanjut interview** pada baris itu.
+- [ ] **I3** Pilih **Tidak lolos test** dengan alasan kosong → **tombol Simpan mati**.
+- [ ] **I4** Isi alasannya → tombol hidup, tersimpan, alasannya tampil di panel.
+- [ ] **I5** **Ubah keputusan** → ganti pilihan → Simpan → berubah, termasuk lencananya di daftar.
+- [ ] **I6** **Cabut** → keputusan hilang, lencana di daftar ikut hilang.
+- [ ] **I7** Buka kandidat yang **belum menyelesaikan test apa pun** → muncul kotak kuning
+      penjelasan, bukan pilihan keputusan.
+- [ ] **I8** Bagian **Riwayat** pada halaman itu mencatat keputusannya sebagai baris baru.
+- [ ] **I9** Menekan **Konfirmasi hasil benar** di halaman hasil **tidak** mengubah keputusan
+      rekrutmen — keduanya memang terpisah.
+
+I3 yang paling penting. Itu satu-satunya yang memaksa alasan penolakan tercatat;
+kalau bisa dilewati, pertanyaan "kenapa saya tidak lanjut" beberapa bulan
+kemudian tidak ada yang bisa menjawab.
+
+### Label SPV HRD
+
+- [ ] **I10** Tombol di halaman hasil berbunyi **"Tandai untuk review SPV HRD"**, bukan
+      "psikolog".
+- [ ] **I11** Menekannya memunculkan isian **"Catatan untuk SPV HRD"**.
+- [ ] **I12** Lencana statusnya berbunyi **"Ditandai untuk SPV HRD"**.
+- [ ] **I13** Riwayat menuliskan "menandai untuk review SPV HRD".
+
+Peringatan dari mesin penilai (mis. "perlu penilaian psikolog" pada profil DISC
+yang datar) memang **tetap** menyebut psikolog — itu menerangkan jenis keahlian
+yang dibutuhkan, bukan nama jabatan peninjaunya.
+
+## J · Undangan test lewat email
+
+### Pilihan test mengikuti riwayat posisi
+
+Bisa diuji **tanpa** pengaturan SMTP.
+
+- [ ] **J1** Tekan "Lolos — buat link test" pada lamaran yang posisinya **belum pernah**
+      dibuatkan link → berbunyi "Belum ada riwayat test untuk posisi ini", dan
+      **tidak ada satu pun yang tercentang**.
+- [ ] **J2** Pilih sebagian saja (mis. DISC + PAPI, tanpa Belbin) → buat linknya.
+- [ ] **J3** Catat lamaran baru dengan **posisi yang persis sama** → tekan tombol yang sama →
+      berbunyi "Mengikuti pilihan terakhir untuk posisi …", dan **DISC + PAPI tercentang,
+      Belbin tidak**.
+- [ ] **J4** Ubah centangnya sebelum membuat link → yang terpakai adalah pilihan baru, bukan
+      riwayatnya.
+
+J1 dan J3 yang paling penting. Kalau centangnya salah, kandidat menerima test
+yang tidak seharusnya — dan baru ketahuan setelah mereka mengerjakannya.
+
+### Sebelum SMTP diisi
+
+- [ ] **J5** Halaman Lamaran menampilkan kotak kuning "Pengaturan pengiriman email belum diatur".
+- [ ] **J6** Membuat link tetap **berhasil**, dan muncul peringatan bahwa emailnya belum
+      terkirim — **dengan linknya tetap tampil untuk disalin**.
+
+J6 adalah jaring pengaman terpenting di seluruh alur ini: signature link tidak
+pernah disimpan, jadi link yang tidak sempat disalin hilang selamanya.
+
+### Setelah SMTP diisi
+
+Uji dulu di komputer sendiri, jangan langsung di Vercel — cPanel memblokir
+alamat yang gagal login berulang kali.
+
+- [ ] **J7** Buat link untuk lamaran beralamat email milik Anda sendiri → surat masuk.
+- [ ] **J8** Nama pengirimnya sesuai `SMTP_FROM_NAME`, bukan alamat mentah.
+- [ ] **J9** Isi suratnya memuat nama test yang benar, tautannya, dan batas berlakunya
+      dalam WIB.
+- [ ] **J10** Tautan di surat **benar-benar bisa dibuka** dan langsung masuk ke halaman test.
+- [ ] **J11** Layar HRD berbunyi "Undangan sudah dikirim ke …", **dan linknya tetap tampil**
+      sebagai salinan cadangan.
+- [ ] **J12** Riwayat sesi mencatat "Undangan test dikirim ke …".
+- [ ] **J13** Periksa **folder spam** — kalau masuk situ, `SMTP_FROM_EMAIL` biasanya berbeda
+      domain dengan `SMTP_USER`.
+- [ ] **J14** Salah tulis `SMTP_PASSWORD` sengaja → link **tetap dibuat**, muncul peringatan
+      gagal kirim beserta sebabnya, dan linknya tetap bisa disalin. Kembalikan sandinya
+      setelah itu.
+
+J14 memastikan aturan pokoknya berlaku: kegagalan kirim tidak boleh
+menggagalkan pembuatan link.
+
+### Surat penolakan (dorman)
+
+- [ ] **J15** Selama `MAIL_PENOLAKAN_AKTIF` belum "true", menandai lamaran **tidak lolos**
+      hanya tercatat di aplikasi — **tidak ada email yang terkirim**. Pastikan dengan
+      memeriksa kotak masuk alamat uji.
+- [ ] **J16** Halaman Lamaran menerangkan bahwa surat penolakan sedang dimatikan.
+- [ ] **J17** Kalau nanti dinyalakan: suratnya **tidak memuat alasan internal** seperti
+      "pengalaman belum mencukupi" — alasan itu untuk HRD, bukan untuk pelamar.
 
 ---
 
