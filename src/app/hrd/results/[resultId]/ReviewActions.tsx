@@ -57,7 +57,7 @@ export default function ReviewActions({
         <button
           onClick={() => act('FLAGGED_FOR_PSYCHOLOGIST')}
           disabled={busy !== null || status === 'FLAGGED_FOR_PSYCHOLOGIST'}
-          className="rounded border border-violet-300 bg-violet-50 px-4 py-2 text-sm font-medium text-violet-700 disabled:opacity-50"
+          className="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50"
         >
           Tandai untuk review psikolog
         </button>

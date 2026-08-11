@@ -40,8 +40,8 @@ const PLOT = {
 const MAX = 8;
 const TICKS = [8, 6, 4, 2, 0, -2, -4, -6, -8];
 
-/** Warna garis: violet, lolos validator kontras terhadap permukaan kartu putih. */
-const SERIES = '#4a3aa7';
+/** Warna garis: hijau utama Infarm, kontras 4,8:1 terhadap permukaan kartu putih. */
+const SERIES = '#00843b';
 const GRID = '#e1e0d9';
 const AXIS = '#c3c2b7';
 const ZERO = '#0b0b0b';

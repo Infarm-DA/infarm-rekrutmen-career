@@ -18,6 +18,8 @@ kepadatan dan gayanya.
 |---|---|---|
 | Framework | **Next.js 14.2** (App Router) | Halaman HRD = server component (`force-dynamic`); hanya runner tes & panel interaktif yang `'use client'` |
 | UI | **React 18.3** + **Tailwind 3.4** | Tanpa component library. Warna `brand-*` didefinisikan di `tailwind.config.ts` |
+| Identitas | Hijau **#00843b** (`brand-600`), muda **#96d296** (`brand-300`), latar **#f5ffef** (`brand-50`) | Ditetapkan perusahaan; langkah lain diturunkan dari ketiganya. Jangan memakai warna di luar palet ini untuk chrome |
+| Font | **Montserrat** lewat `next/font/google` | Bukan `<link>` ke Google — berkasnya ikut terbit, tidak ada permintaan ke server luar saat halaman dibuka |
 | Bahasa | **TypeScript 5.9**, strict | Tanpa `any` di kode yang ada — pertahankan |
 | Database | **PostgreSQL** di **Supabase** | Skema relasional, JSONB untuk audit trail & ringkasan |
 | ORM | **Prisma 5.22** | Enum Postgres dipakai luas; menambah nilainya butuh migrasi |

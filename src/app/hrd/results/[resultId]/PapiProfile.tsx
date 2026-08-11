@@ -36,9 +36,9 @@ const CENTER = SIZE / 2;
 const RADIUS = 130;
 const LABEL_GAP = 22;
 
-const SERIES = '#4a3aa7';
-const SERIES_MID = '#8a7fc4';
-const SERIES_LIGHT = '#c7c5dd';
+const SERIES = '#00843b';
+const SERIES_MID = '#5eb86b';
+const SERIES_LIGHT = '#96d296';
 const GRID = '#e1e0d9';
 const AXIS = '#c3c2b7';
 const MUTED = '#898781';

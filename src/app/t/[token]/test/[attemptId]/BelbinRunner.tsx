@@ -158,7 +158,7 @@ export default function BelbinRunner({
 
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-6">
-      <header className="sticky top-0 z-10 -mx-4 mb-4 flex items-center justify-between border-b border-slate-200 bg-slate-50/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+      <header className="sticky top-0 z-10 -mx-4 mb-4 flex items-center justify-between border-b border-slate-200 bg-brand-50/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         <div>
           <p className="text-sm font-medium">{testName}</p>
           <p className="text-xs text-slate-500">

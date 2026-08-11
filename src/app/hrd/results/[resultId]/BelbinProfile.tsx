@@ -23,7 +23,9 @@ const RADIUS = 132;
 const LABEL_GAP = 20;
 const RING_STEP = 5;
 
-const SERIES = '#4a3aa7';
+const SERIES = '#00843b';
+/** Peran di luar tiga besar — warna muda dari palet yang sama, bukan abu-abu. */
+const SERIES_LIGHT = '#96d296';
 const GRID = '#e1e0d9';
 const AXIS = '#c3c2b7';
 const MUTED = '#898781';
@@ -138,7 +140,7 @@ export function BelbinProfile({
                           className="h-full rounded"
                           style={{
                             width: `${share}%`,
-                            backgroundColor: isTop ? SERIES : '#c7c5dd',
+                            backgroundColor: isTop ? SERIES : SERIES_LIGHT,
                           }}
                         />
                       </div>

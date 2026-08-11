@@ -157,8 +157,10 @@ export default async function HrdDashboardPage() {
                         <span className={`rounded px-2 py-0.5 text-xs font-medium ${badge.cls}`}>
                           {badge.text}
                         </span>
+                        {/* Butuh perhatian, jadi memakai warna status — bukan hijau
+                            perusahaan, yang akan terbaca sebagai "sudah beres". */}
                         {needsReview && (
-                          <span className="rounded bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-700">
+                          <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
                             Perlu review
                           </span>
                         )}
