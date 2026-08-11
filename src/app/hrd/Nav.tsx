@@ -54,13 +54,16 @@ export default function Nav({ items }: { items: NavItem[] }) {
             key={item.href}
             href={item.href}
             aria-current={aktif ? 'page' : undefined}
+            /* Menu aktif dibalik warnanya jadi ubin putih dengan tulisan hijau
+               tua. Di atas latar hijau utama, membedakannya lewat hijau yang
+               sedikit lebih tua saja hampir tidak terlihat. */
             className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${
               aktif
-                ? 'bg-brand-500/15 font-medium text-white'
-                : 'text-brand-100/70 hover:bg-white/5 hover:text-white'
+                ? 'bg-white font-semibold text-brand-700'
+                : 'text-white hover:bg-white/15'
             }`}
           >
-            <Ikon className={`h-5 w-5 shrink-0 ${aktif ? 'text-brand-300' : 'text-brand-200/60'}`} />
+            <Ikon className={`h-5 w-5 shrink-0 ${aktif ? 'text-brand-600' : 'text-white'}`} />
             <span className="truncate">{item.label}</span>
           </Link>
         );

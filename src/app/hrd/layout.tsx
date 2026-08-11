@@ -4,7 +4,7 @@ import { UserRole } from '@prisma/client';
 import { authOptions } from '@/lib/auth';
 import { roleLabel } from '@/lib/labels';
 import Nav, { type NavItem } from './Nav';
-import { IconKeluar, LogoInfarm } from './_ui/Icons';
+import { IconKeluar } from './_ui/Icons';
 
 export default async function HrdLayout({ children }: { children: React.ReactNode }) {
   const session = await getServerSession(authOptions);
@@ -53,36 +53,48 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="min-h-screen lg:flex">
-      <aside className="bg-brand-950 lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 print:hidden">
+      {/*
+        Sidebar memakai hijau utama #00843b (brand-600) apa adanya. Tulisan
+        putih di atasnya memberi kontras 4,8:1 — lolos ambang teks normal, tapi
+        pas-pasan. Karena itu SELURUH teks di sidebar putih penuh; hierarkinya
+        dibuat lewat ukuran dan ketebalan huruf, bukan lewat transparansi yang
+        akan menjatuhkan kontrasnya di bawah ambang.
+      */}
+      <aside className="bg-brand-600 lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 print:hidden">
         <div className="flex h-full flex-col gap-6 p-4">
           <Link href="/hrd" className="flex items-center gap-3 rounded-lg px-2 py-1.5">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-500/20 text-brand-300">
-              <LogoInfarm className="h-6 w-6" />
+            {/* Ubin putih: logo Infarm berlatar terang, jadi butuh alas terang
+                supaya bentuk daun dan gelombangnya tetap terbaca. */}
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white p-1.5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/logo.png" alt="" className="h-full w-full object-contain" />
             </span>
             <span className="min-w-0">
               <span className="block truncate text-sm font-semibold text-white">
-                Test Rekrutmen
+                Infarm Rekrutmen
               </span>
-              <span className="block truncate text-xs text-brand-200/60">Infarm</span>
+              <span className="block truncate text-xs text-brand-100">Dashboard HRD</span>
             </span>
           </Link>
 
           <div className="flex-1 lg:overflow-y-auto">
-            <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-brand-200/40">
+            <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-white">
               Menu utama
             </p>
             <Nav items={items} />
           </div>
 
-          <div className="rounded-lg bg-white/5 p-3">
+          {/* Blok pengguna memakai langkah yang lebih gelap, bukan lapisan putih
+              transparan — supaya keterangan peran & emailnya tetap terbaca. */}
+          <div className="rounded-lg bg-brand-800 p-3">
             <p className="truncate text-sm font-medium text-white">{session.user.name}</p>
-            <p className="truncate text-xs text-brand-200/60">
+            <p className="truncate text-xs text-brand-200">
               {roleLabel[session.user.role]}
               {session.user.email ? ` · ${session.user.email}` : ''}
             </p>
             <Link
               href="/api/auth/signout"
-              className="mt-2.5 inline-flex items-center gap-2 text-xs text-brand-200/70 hover:text-white"
+              className="mt-2.5 inline-flex items-center gap-2 text-xs text-brand-100 hover:text-white"
             >
               <IconKeluar className="h-4 w-4" />
               Keluar
