@@ -76,14 +76,14 @@ export default async function HrdDashboardPage() {
   }));
 
   return (
-    <main className="mx-auto max-w-6xl p-6 lg:p-8">
+    <main className="w-full px-6 py-6 lg:px-8">
       <PageHeader
         judul="Kandidat"
         keterangan="Sesi test yang sudah dibuat, beserta progres dan hasilnya."
         aksi={<CreateLinkPanel tests={tests} />}
       />
 
-      <section className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile
           label="Total kandidat"
           nilai={totalSesi}

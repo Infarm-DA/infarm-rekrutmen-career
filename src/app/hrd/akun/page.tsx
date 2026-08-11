@@ -9,7 +9,7 @@ export default async function AkunPage() {
   const user = await requireHrd();
 
   return (
-    <main className="mx-auto max-w-6xl p-6 lg:p-8">
+    <main className="w-full px-6 py-6 lg:px-8">
       <PageHeader
         judul="Akun saya"
         keterangan={`${user.name} · ${user.email} · ${roleLabel[user.role]}`}

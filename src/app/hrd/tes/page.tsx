@@ -41,7 +41,7 @@ export default async function TesPage() {
   });
 
   return (
-    <main className="mx-auto max-w-6xl p-6 lg:p-8">
+    <main className="w-full px-6 py-6 lg:px-8">
       <PageHeader
         judul="Test & norma"
         keterangan="Isi bank soal dan tabel norma yang sedang dipakai aplikasi, apa adanya dari database. Halaman ini hanya menampilkan — mengubahnya lewat berkas data lalu menjalankan importer."

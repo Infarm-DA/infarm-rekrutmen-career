@@ -67,7 +67,7 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
         dibuat lewat ukuran dan ketebalan huruf, bukan lewat transparansi yang
         akan menjatuhkan kontrasnya di bawah ambang.
       */}
-      <aside className="bg-brand-600 lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 print:hidden">
+      <aside className="bg-brand-600 lg:sticky lg:top-0 lg:h-screen lg:w-72 lg:shrink-0 print:hidden">
         <div className="flex h-full flex-col gap-6 p-4">
           <Link href="/hrd" className="flex items-center gap-3 rounded-lg px-2 py-1.5">
             {/* Ubin putih: logo Infarm berlatar terang, jadi butuh alas terang

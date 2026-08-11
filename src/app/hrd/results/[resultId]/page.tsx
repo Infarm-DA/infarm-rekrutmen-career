@@ -86,7 +86,7 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
   const stars = (summary?.nonScoringPicks ?? null) as { paling?: number; kurang?: number } | null;
 
   return (
-    <main className="mx-auto max-w-5xl p-6">
+    <main className="mx-auto w-full max-w-5xl px-6 py-6">
       <Link
         href={`/hrd/sessions/${attempt.testSessionId}`}
         className="text-sm text-slate-500 underline"

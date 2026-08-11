@@ -54,7 +54,7 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
         : null;
 
   return (
-    <main className="mx-auto max-w-4xl p-6">
+    <main className="mx-auto w-full max-w-5xl px-6 py-6">
       <Link href="/hrd" className="text-sm text-slate-500 underline">
         ← Semua kandidat
       </Link>

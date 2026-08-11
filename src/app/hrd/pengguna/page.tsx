@@ -10,7 +10,7 @@ export default async function PenggunaPage() {
   const users = await listHrdUsers();
 
   return (
-    <main className="mx-auto max-w-6xl p-6 lg:p-8">
+    <main className="w-full px-6 py-6 lg:px-8">
       <PageHeader
         judul="Pengguna"
         keterangan="Akun yang bisa masuk ke dashboard HRD. Kandidat tidak punya akun — mereka memakai link undangan, jadi tidak akan pernah muncul di daftar ini."

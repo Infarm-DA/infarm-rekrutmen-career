@@ -77,7 +77,7 @@ export default function KandidatTable({
   const adaYangTidakDimuat = totalSesi > batasDaftar;
 
   return (
-    <section className="mt-6 overflow-hidden rounded-xl border border-slate-200 bg-white">
+    <section className="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-white">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 p-4">
         <div className="flex items-center gap-2.5">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
@@ -166,7 +166,7 @@ export default function KandidatTable({
 
             {tampil.map((b) => (
               <tr key={b.id} className="border-b border-slate-100 last:border-0 hover:bg-brand-50/60">
-                <td className="px-4 py-3.5">
+                <td className="px-4 py-3">
                   <p
                     className={`font-medium ${b.nama ? 'text-slate-900' : 'italic text-slate-400'}`}
                   >
@@ -174,8 +174,8 @@ export default function KandidatTable({
                   </p>
                   <p className="text-xs text-slate-500">{b.email ?? '—'}</p>
                 </td>
-                <td className="px-4 py-3.5 text-slate-600">{b.posisi ?? '—'}</td>
-                <td className="px-4 py-3.5">
+                <td className="px-4 py-3 text-slate-600">{b.posisi ?? '—'}</td>
+                <td className="px-4 py-3">
                   <div className="flex flex-wrap gap-1.5">
                     <Pil {...sessionStatusLabel[b.status]} />
                     {b.perluReview && <Pil text="Perlu review" cls="bg-amber-100 text-amber-800" />}
@@ -185,7 +185,7 @@ export default function KandidatTable({
                     )}
                   </div>
                 </td>
-                <td className="px-4 py-3.5">
+                <td className="px-4 py-3">
                   <p className="text-slate-700">
                     <span className="tabular-nums font-medium">
                       {b.selesai}/{b.total}
@@ -202,10 +202,10 @@ export default function KandidatTable({
                     />
                   </div>
                 </td>
-                <td className="px-4 py-3.5 text-slate-500">
+                <td className="px-4 py-3 text-slate-500">
                   {b.terakhirAktif ? formatDateTime(new Date(b.terakhirAktif)) : '—'}
                 </td>
-                <td className="px-4 py-3.5 text-right">
+                <td className="px-4 py-3 text-right">
                   <Link
                     href={`/hrd/sessions/${b.id}`}
                     className="inline-flex items-center gap-1 font-medium text-brand-600 hover:text-brand-700 hover:underline"

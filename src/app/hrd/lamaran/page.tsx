@@ -123,7 +123,7 @@ export default async function LamaranPage() {
   const baru = items.filter((i) => i.status === 'NEW').length;
 
   return (
-    <main className="mx-auto max-w-6xl p-6 lg:p-8">
+    <main className="w-full px-6 py-6 lg:px-8">
       <PageHeader
         judul="Lamaran masuk"
         keterangan={

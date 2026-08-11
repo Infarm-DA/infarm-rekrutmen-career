@@ -35,16 +35,16 @@ export function StatTile({
 }) {
   const c = nadaCls[nada];
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5">
+    <div className="rounded-xl border border-slate-200 bg-white p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
+          <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{label}</p>
           {/* Angka besar memakai lebar digit alami — tabular-nums membuatnya
               terlihat renggang pada ukuran display. */}
-          <p className={`mt-1.5 text-3xl font-semibold leading-none ${c.angka}`}>{nilai}</p>
+          <p className={`mt-1 text-2xl font-semibold leading-none ${c.angka}`}>{nilai}</p>
           {keterangan && <p className="mt-1.5 text-xs text-slate-500">{keterangan}</p>}
         </div>
-        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${c.kotak}`}>
+        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${c.kotak}`}>
           {icon}
         </span>
       </div>
@@ -65,7 +65,7 @@ export function PageHeader({
   return (
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{judul}</h1>
+        <h1 className="text-xl font-semibold tracking-tight text-slate-900">{judul}</h1>
         {keterangan && <p className="mt-1 text-sm text-slate-500">{keterangan}</p>}
       </div>
       {aksi}
