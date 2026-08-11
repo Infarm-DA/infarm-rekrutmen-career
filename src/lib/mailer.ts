@@ -1,0 +1,201 @@
+import nodemailer from 'nodemailer';
+import { penolakanAktif, readSmtpEnv } from './env';
+
+/**
+ * Pengiriman email keluar.
+ *
+ * Servernya sama dengan mailbox lamaran — webmail Infarm sendiri — jadi tidak
+ * ada layanan pihak ketiga yang perlu dibayar atau dipercayai isi suratnya.
+ *
+ * Tiga aturan yang dipegang berkas ini:
+ *
+ *  1. **Gagal kirim tidak pernah menggagalkan aksi HRD.** Fungsi di sini
+ *     mengembalikan hasil, bukan melempar. Link test yang sudah dibuat harus
+ *     tetap muncul di layar walau suratnya gagal terkirim — kalau tidak, link
+ *     itu hilang selamanya (signature-nya tidak disimpan).
+ *
+ *  2. **Tidak ada surat yang terkirim kalau SMTP belum diisi.** Sama seperti
+ *     IMAP: fitur tambahan tidak boleh mematikan yang pokok.
+ *
+ *  3. **Teks surat ditulis apa adanya, tanpa janji yang tidak bisa ditepati.**
+ *     Tidak ada "kami akan menghubungi Anda dalam 3 hari" — aplikasi tidak tahu
+ *     itu dan HRD belum tentu sanggup.
+ */
+
+export type HasilKirim =
+  | { terkirim: true }
+  | { terkirim: false; alasan: string; sebab: 'BELUM_DIATUR' | 'DIMATIKAN' | 'GAGAL' };
+
+function transporter() {
+  const env = readSmtpEnv();
+  if (!env) return null;
+
+  return {
+    env,
+    tx: nodemailer.createTransport({
+      host: env.SMTP_HOST,
+      port: env.SMTP_PORT,
+      // Port 465 memakai TLS sejak awal sambungan; 587 memulai polos lalu
+      // menaikkannya lewat STARTTLS. Menyalahkan salah satunya membuat
+      // sambungan menggantung sampai timeout, bukan gagal dengan jelas.
+      secure: env.SMTP_PORT === 465,
+      auth: { user: env.SMTP_USER, pass: env.SMTP_PASSWORD },
+      // Server cPanel bisa lambat; batas ini mencegah function Vercel
+      // tergantung sampai dipotong paksa.
+      connectionTimeout: 15_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 20_000,
+    }),
+  };
+}
+
+async function kirim(args: {
+  ke: string;
+  perihal: string;
+  teks: string;
+}): Promise<HasilKirim> {
+  const t = transporter();
+  if (!t) {
+    return {
+      terkirim: false,
+      sebab: 'BELUM_DIATUR',
+      alasan: 'Pengaturan pengiriman email (SMTP_*) belum diisi.',
+    };
+  }
+
+  try {
+    await t.tx.sendMail({
+      from: { name: t.env.SMTP_FROM_NAME, address: t.env.SMTP_FROM_EMAIL },
+      replyTo: t.env.SMTP_REPLY_TO ?? t.env.SMTP_FROM_EMAIL,
+      to: args.ke,
+      subject: args.perihal,
+      // Teks polos saja, bukan HTML. Lebih kecil kemungkinannya masuk folder
+      // spam, terbaca di semua aplikasi email, dan tidak ada gambar yang gagal
+      // muncul di koneksi lambat.
+      text: args.teks,
+    });
+    return { terkirim: true };
+  } catch (error) {
+    const pesan = error instanceof Error ? error.message : 'Penyebab tidak diketahui.';
+    console.error('[mailer] gagal mengirim:', pesan);
+    return { terkirim: false, sebab: 'GAGAL', alasan: pesan };
+  }
+}
+
+/** Undangan mengerjakan test, berisi link kandidat. */
+export async function kirimUndanganTest(args: {
+  ke: string;
+  nama: string | null;
+  link: string;
+  berlakuSampai: Date;
+  namaTest: string[];
+}): Promise<HasilKirim> {
+  const sapaan = args.nama ? `Yth. ${args.nama},` : 'Yth. Bapak/Ibu,';
+  const batas = new Intl.DateTimeFormat('id-ID', {
+    dateStyle: 'full',
+    timeStyle: 'short',
+    timeZone: 'Asia/Jakarta',
+  }).format(args.berlakuSampai);
+
+  return kirim({
+    ke: args.ke,
+    perihal: 'Undangan Mengerjakan Tes Rekrutmen — Infarm',
+    teks: [
+      sapaan,
+      '',
+      'Terima kasih atas lamaran yang Bapak/Ibu kirimkan ke Infarm. Sebagai bagian',
+      'dari proses seleksi, kami mengundang Bapak/Ibu untuk mengerjakan tes berikut:',
+      '',
+      ...args.namaTest.map((n) => `  - ${n}`),
+      '',
+      'Silakan buka tautan di bawah ini untuk memulai:',
+      '',
+      args.link,
+      '',
+      `Tautan berlaku sampai ${batas} WIB.`,
+      '',
+      'Beberapa hal yang perlu diperhatikan:',
+      '',
+      '  - Tautan ini khusus untuk Bapak/Ibu, mohon tidak dibagikan.',
+      '  - Tes memiliki batas waktu yang berjalan sejak tombol "Mulai" ditekan,',
+      '    jadi sebaiknya dikerjakan saat sedang tidak terganggu.',
+      '  - Kerjakan di tempat dengan koneksi internet yang stabil.',
+      '  - Tidak ada jawaban benar atau salah. Jawablah sesuai diri Bapak/Ibu',
+      '    yang sebenarnya.',
+      '',
+      'Apabila tautan tidak dapat dibuka, silakan balas email ini.',
+      '',
+      'Hormat kami,',
+      'Tim Rekrutmen Infarm',
+      '',
+      '---',
+      'Email ini dikirim otomatis oleh sistem rekrutmen Infarm.',
+    ].join('\n'),
+  });
+}
+
+/**
+ * Kabar bahwa pelamar tidak dilanjutkan.
+ *
+ * DORMAN. Selama `MAIL_PENOLAKAN_AKTIF` bukan "true", fungsi ini tidak mengirim
+ * apa pun dan mengembalikan sebab 'DIMATIKAN'. Suratnya sudah jadi supaya bisa
+ * dinyalakan kapan saja tanpa membangun ulang — tetapi menyalakannya adalah
+ * keputusan kebijakan, bukan keputusan teknis.
+ *
+ * Alasan internal SENGAJA tidak ikut dikirim. Catatan seperti "pengalaman belum
+ * mencukupi" ditulis untuk keperluan HRD, bukan untuk dibaca pelamar, dan
+ * mengirimkannya apa adanya berisiko menyinggung sekaligus mengundang debat.
+ */
+export async function kirimPenolakan(args: {
+  ke: string;
+  nama: string | null;
+  /** Tahap saat pelamar tidak dilanjutkan — mengubah satu kalimat di surat. */
+  tahap: 'SCREENING' | 'TEST';
+}): Promise<HasilKirim> {
+  if (!penolakanAktif()) {
+    return {
+      terkirim: false,
+      sebab: 'DIMATIKAN',
+      alasan:
+        'Surat pemberitahuan penolakan sedang dimatikan. Nyalakan dengan mengisi ' +
+        'MAIL_PENOLAKAN_AKTIF="true" kalau kebijakannya sudah diputuskan.',
+    };
+  }
+
+  const sapaan = args.nama ? `Yth. ${args.nama},` : 'Yth. Bapak/Ibu,';
+  const tahapKalimat =
+    args.tahap === 'SCREENING'
+      ? 'Setelah menelaah berkas lamaran yang Bapak/Ibu kirimkan,'
+      : 'Setelah menelaah hasil tes yang Bapak/Ibu kerjakan,';
+
+  return kirim({
+    ke: args.ke,
+    perihal: 'Pemberitahuan Hasil Seleksi — Infarm',
+    teks: [
+      sapaan,
+      '',
+      'Terima kasih atas minat dan waktu yang Bapak/Ibu berikan dalam proses',
+      'rekrutmen di Infarm.',
+      '',
+      `${tahapKalimat} kami belum dapat melanjutkan proses seleksi Bapak/Ibu`,
+      'untuk posisi yang dilamar saat ini.',
+      '',
+      'Keputusan ini tidak mengurangi penghargaan kami terhadap kemampuan dan',
+      'pengalaman Bapak/Ibu. Data Bapak/Ibu tetap kami simpan, dan kami akan',
+      'menghubungi kembali apabila ada posisi yang sesuai di kemudian hari.',
+      '',
+      'Kami mengucapkan terima kasih dan selamat berkarya.',
+      '',
+      'Hormat kami,',
+      'Tim Rekrutmen Infarm',
+      '',
+      '---',
+      'Email ini dikirim otomatis oleh sistem rekrutmen Infarm.',
+    ].join('\n'),
+  });
+}
+
+/** Untuk layar: apakah pengiriman siap dipakai, dan surat penolakan menyala. */
+export function statusPengiriman() {
+  return { smtpSiap: readSmtpEnv() !== null, penolakanMenyala: penolakanAktif() };
+}

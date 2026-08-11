@@ -47,6 +47,52 @@ export function readMailEnv(): MailEnv | null {
   return result.success ? result.data : null;
 }
 
+/**
+ * Konfigurasi pengiriman email — sama seperti IMAP, TIDAK divalidasi saat boot.
+ *
+ * Servernya sama dengan mailbox lamaran (cPanel/Dovecot di mail.infarm.co.id),
+ * hanya port dan protokolnya berbeda: 993 untuk membaca, 465 untuk mengirim.
+ * Kredensialnya ditulis terpisah dan tidak dipinjam dari IMAP_* dengan sengaja
+ * — supaya akun pengirim bisa diganti tanpa mematikan penarikan lamaran, dan
+ * sebaliknya.
+ */
+const smtpSchema = z.object({
+  SMTP_HOST: z.string().min(1),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(465),
+  SMTP_USER: z.string().min(1),
+  SMTP_PASSWORD: z.string().min(1),
+  /** Nama yang muncul di kotak masuk pelamar, mis. "Rekrutmen Infarm". */
+  SMTP_FROM_NAME: z.string().min(1).default('Rekrutmen Infarm'),
+  /**
+   * Alamat pengirim. Harus alamat di domain yang sama dengan SMTP_USER —
+   * server menolak mengirim atas nama domain lain, dan surat yang lolos pun
+   * akan masuk folder spam karena tidak cocok dengan catatan SPF domain.
+   */
+  SMTP_FROM_EMAIL: z.string().email(),
+  /** Alamat tujuan balasan pelamar. Kosong = memakai SMTP_FROM_EMAIL. */
+  SMTP_REPLY_TO: z.string().email().optional(),
+});
+
+export type SmtpEnv = z.infer<typeof smtpSchema>;
+
+/** null berarti belum dikonfigurasi — pengiriman dilewati, bukan menggagalkan aksi. */
+export function readSmtpEnv(): SmtpEnv | null {
+  const result = smtpSchema.safeParse(process.env);
+  return result.success ? result.data : null;
+}
+
+/**
+ * Saklar surat penolakan.
+ *
+ * Suratnya sudah dibangun tetapi DORMAN: selama env ini bukan "true", tidak ada
+ * surat penolakan yang terkirim, dan tombolnya di layar tampil mati beserta
+ * penjelasannya. Menyalakan berarti pelamar yang tidak lolos akan menerima
+ * kabar — keputusan kebijakan, bukan keputusan teknis, jadi harus disengaja.
+ */
+export function penolakanAktif(): boolean {
+  return process.env.MAIL_PENOLAKAN_AKTIF === 'true';
+}
+
 /** Secret untuk memicu penarikan lewat cron. Kosong = pemicu cron dimatikan. */
 export function readCronSecret(): string | null {
   const value = process.env.CRON_SECRET;

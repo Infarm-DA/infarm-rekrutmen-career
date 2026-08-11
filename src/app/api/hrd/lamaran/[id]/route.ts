@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
-import { ApplicationStatus } from '@prisma/client';
+import { ApplicationStatus, ReviewAction } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
 import { createTestSession } from '@/lib/sessions';
+import { kirimPenolakan, kirimUndanganTest } from '@/lib/mailer';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,7 +33,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
   try {
     switch (body.action) {
-      case 'ABAIKAN':
+      case 'ABAIKAN': {
         await prisma.application.update({
           where: { id: lamaran.id },
           data: {
@@ -42,7 +43,17 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             handledAt: new Date(),
           },
         });
-        return NextResponse.json({ ok: true });
+
+        // Surat pemberitahuan masih DORMAN — selama saklarnya mati, fungsi ini
+        // tidak mengirim apa pun dan hanya mengembalikan sebabnya. Alasan
+        // internal tidak ikut dikirim ke pelamar.
+        const email = await kirimPenolakan({
+          ke: lamaran.applicantEmail,
+          nama: lamaran.applicantName,
+          tahap: 'SCREENING',
+        });
+        return NextResponse.json({ ok: true, email });
+      }
 
       case 'BUKA_LAGI':
         await prisma.application.update({
@@ -80,8 +91,44 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           },
         });
 
+        // Undangan dikirim SETELAH sesi tersimpan, dan kegagalannya tidak
+        // membatalkan apa pun — linknya tetap dikembalikan ke layar supaya HRD
+        // bisa menyalin dan mengirimnya sendiri. Kalau urutannya dibalik atau
+        // errornya diteruskan, link yang sudah dibuat akan hilang selamanya:
+        // signature-nya tidak pernah disimpan.
+        const namaTest = await prisma.testDefinition.findMany({
+          where: { code: { in: body.testCodes }, isActive: true },
+          orderBy: [{ code: 'asc' }, { version: 'desc' }],
+          distinct: ['code'],
+          select: { name: true },
+        });
+        const email = await kirimUndanganTest({
+          ke: lamaran.applicantEmail,
+          nama: lamaran.applicantName,
+          link,
+          berlakuSampai: expiresAt,
+          namaTest: namaTest.map((t) => t.name),
+        });
+
+        await prisma.reviewLog.create({
+          data: {
+            testSessionId: session.id,
+            reviewerId: user.id,
+            action: ReviewAction.COMMENT,
+            note: email.terkirim
+              ? `Undangan test dikirim ke ${lamaran.applicantEmail}.`
+              : `Undangan test TIDAK terkirim ke ${lamaran.applicantEmail} — ${email.alasan}`,
+          },
+        });
+
         // `link` hanya muncul di response ini — sama seperti pembuatan sesi biasa.
-        return NextResponse.json({ ok: true, sessionId: session.id, link, expiresAt });
+        return NextResponse.json({
+          ok: true,
+          sessionId: session.id,
+          link,
+          expiresAt,
+          email,
+        });
       }
     }
   } catch (error) {

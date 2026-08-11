@@ -2,6 +2,7 @@ import { ApplicationStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { requireHrd } from '@/lib/guards';
 import { readMailEnv } from '@/lib/env';
+import { statusPengiriman } from '@/lib/mailer';
 import { formatDateTime } from '@/lib/labels';
 import LamaranList, { type LamaranItem, type TestOption } from './LamaranList';
 import SyncButton from './SyncButton';
@@ -23,6 +24,7 @@ export default async function LamaranPage() {
   await requireHrd();
 
   const mailAktif = readMailEnv() !== null;
+  const kirim = statusPengiriman();
 
   const [applications, state, tests] = await Promise.all([
     prisma.application.findMany({
@@ -52,6 +54,42 @@ export default async function LamaranPage() {
     _count: { _all: true },
   });
   const hitungan = new Map(sudahBerlink.map((r) => [r.applicantEmail, r._count._all ?? 0]));
+
+  /**
+   * Test apa yang terakhir kali diberikan untuk tiap posisi.
+   *
+   * Tidak semua pelamar mengerjakan ketiga test, jadi mencentang semuanya di
+   * awal berbahaya — HRD yang sedang terburu-buru akan mengirim test yang tidak
+   * perlu. Yang dipakai di sini adalah riwayat Infarm sendiri: posisi yang sama
+   * biasanya diberi test yang sama. Tetap bisa diubah sebelum link dibuat.
+   */
+  const berlink = await prisma.application.findMany({
+    where: {
+      status: ApplicationStatus.LINKED,
+      testSessionId: { not: null },
+      positionApplied: { not: null },
+    },
+    orderBy: { handledAt: 'desc' },
+    take: 300,
+    select: {
+      positionApplied: true,
+      handledAt: true,
+      testSession: {
+        select: { attempts: { select: { testDefinition: { select: { code: true } } } } },
+      },
+    },
+  });
+
+  const riwayatPosisi: Record<string, { codes: string[]; tanggal: string | null }> = {};
+  for (const a of berlink) {
+    const kunci = (a.positionApplied ?? '').trim().toLowerCase();
+    // Baris pertama untuk tiap posisi = yang paling baru, karena sudah diurutkan.
+    if (!kunci || riwayatPosisi[kunci]) continue;
+    const codes = [...new Set(a.testSession?.attempts.map((t) => t.testDefinition.code) ?? [])];
+    if (codes.length > 0) {
+      riwayatPosisi[kunci] = { codes, tanggal: a.handledAt?.toISOString() ?? null };
+    }
+  }
 
   const items: LamaranItem[] = applications.map((a) => ({
     id: a.id,
@@ -101,6 +139,27 @@ export default async function LamaranPage() {
         <ImporGlints />
       </div>
 
+      {!kirim.smtpSiap && (
+        <div className="mt-4 rounded border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <p className="font-medium">Pengiriman email belum diatur</p>
+          <p className="mt-1">
+            Undangan test tidak akan terkirim otomatis. Linknya tetap dibuat dan muncul di layar
+            untuk disalin, jadi alurnya tetap jalan — hanya pengirimannya yang masih manual. Isi{' '}
+            <code>SMTP_HOST</code>, <code>SMTP_USER</code>, <code>SMTP_PASSWORD</code>, dan{' '}
+            <code>SMTP_FROM_EMAIL</code> untuk mengaktifkannya.
+          </p>
+        </div>
+      )}
+
+      {kirim.smtpSiap && !kirim.penolakanMenyala && (
+        <p className="mt-4 rounded border border-slate-200 bg-white p-4 text-sm text-slate-600">
+          Surat pemberitahuan untuk pelamar yang <strong>tidak lolos</strong> sudah tersedia tetapi{' '}
+          <strong>sedang dimatikan</strong> — menandai tidak lolos hanya tercatat di aplikasi, tidak
+          ada email yang terkirim. Nyalakan dengan mengisi <code>MAIL_PENOLAKAN_AKTIF=&quot;true&quot;</code>{' '}
+          kalau kebijakannya sudah diputuskan.
+        </p>
+      )}
+
       {!mailAktif && (
         <div className="mt-4 rounded border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           <p className="font-medium">Pengaturan mailbox belum diisi</p>
@@ -119,7 +178,7 @@ export default async function LamaranPage() {
       )}
 
       <div className="mt-6">
-        <LamaranList items={items} tests={tests as TestOption[]} />
+        <LamaranList items={items} tests={tests as TestOption[]} riwayatPosisi={riwayatPosisi} />
       </div>
 
       <p className="mt-6 text-xs text-slate-400">

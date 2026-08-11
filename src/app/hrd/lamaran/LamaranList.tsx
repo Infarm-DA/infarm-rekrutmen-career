@@ -26,6 +26,11 @@ export type LamaranItem = {
 
 export type TestOption = { code: string; name: string };
 
+/** Bentuk hasil pengiriman dari server — lihat src/lib/mailer.ts. */
+type HasilKirim =
+  | { terkirim: true }
+  | { terkirim: false; alasan: string; sebab: 'BELUM_DIATUR' | 'DIMATIKAN' | 'GAGAL' };
+
 const statusLabel: Record<LamaranItem['status'], { text: string; cls: string }> = {
   NEW: { text: 'Belum discreening', cls: 'bg-sky-100 text-sky-800' },
   LINKED: { text: 'Lolos — sudah dibuatkan link', cls: 'bg-brand-100 text-brand-700' },
@@ -65,21 +70,47 @@ const sumberLabel: Record<LamaranItem['source'], { text: string; cls: string }> 
   MANUAL: { text: 'Diketik manual', cls: 'bg-slate-100 text-slate-600' },
 };
 
+export type RiwayatPosisi = Record<string, { codes: string[]; tanggal: string | null }>;
+
 export default function LamaranList({
   items,
   tests,
+  riwayatPosisi,
 }: {
   items: LamaranItem[];
   tests: TestOption[];
+  riwayatPosisi: RiwayatPosisi;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [openFor, setOpenFor] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string[]>(tests.map((t) => t.code));
+  // Sengaja KOSONG di awal, bukan semua tercentang: tidak semua pelamar
+  // mengerjakan ketiga test, dan centang bawaan yang salah baru ketahuan setelah
+  // link terlanjur dikirim. Isinya ditentukan saat panel dibuka, dari riwayat
+  // posisi yang bersangkutan.
+  const [selected, setSelected] = useState<string[]>([]);
+  const [dariRiwayat, setDariRiwayat] = useState<string | null>(null);
+
+  /** Pilihan awal untuk satu lamaran: mengikuti posisi yang sama terakhir kali. */
+  function pilihanAwal(it: LamaranItem) {
+    const kunci = (it.positionApplied ?? '').trim().toLowerCase();
+    const riwayat = kunci ? riwayatPosisi[kunci] : undefined;
+    if (!riwayat) return { codes: [] as string[], catatan: null };
+    const tanggal = riwayat.tanggal
+      ? new Date(riwayat.tanggal).toLocaleDateString('id-ID', { dateStyle: 'medium' })
+      : null;
+    return {
+      codes: riwayat.codes,
+      catatan: `Mengikuti pilihan terakhir untuk posisi “${it.positionApplied}”${
+        tanggal ? ` (${tanggal})` : ''
+      }. Periksa lagi sebelum membuat link.`,
+    };
+  }
   const [days, setDays] = useState(7);
   const [link, setLink] = useState<{ id: string; url: string } | null>(null);
+  const [emailStatus, setEmailStatus] = useState<HasilKirim | null>(null);
   const [saringan, setSaringan] = useState<Saringan>('NEW');
   const [tolakFor, setTolakFor] = useState<string | null>(null);
   const [alasan, setAlasan] = useState<string>(ALASAN[0]);
@@ -206,9 +237,15 @@ export default function LamaranList({
                 {it.status !== 'LINKED' && (
                   <button
                     onClick={() => {
-                      setOpenFor(openFor === it.id ? null : it.id);
+                      const buka = openFor === it.id ? null : it.id;
+                      setOpenFor(buka);
                       setLink(null);
                       setTolakFor(null);
+                      if (buka) {
+                        const awal = pilihanAwal(it);
+                        setSelected(awal.codes);
+                        setDariRiwayat(awal.catatan);
+                      }
                     }}
                     disabled={sedang}
                     className="rounded bg-brand-600 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
@@ -347,6 +384,17 @@ export default function LamaranList({
                   </p>
                 )}
 
+                {dariRiwayat ? (
+                  <p className="mb-3 rounded border border-slate-200 bg-white p-3 text-xs text-slate-600">
+                    {dariRiwayat}
+                  </p>
+                ) : (
+                  <p className="mb-3 rounded border border-slate-200 bg-white p-3 text-xs text-slate-600">
+                    Belum ada riwayat test untuk posisi ini, jadi belum ada yang tercentang. Pilih
+                    sendiri test yang sesuai.
+                  </p>
+                )}
+
                 <fieldset className="mb-3">
                   <legend className="mb-1 text-sm font-medium text-slate-700">
                     Test yang dikerjakan
@@ -391,6 +439,7 @@ export default function LamaranList({
                       });
                       if (out?.link) {
                         setLink({ id: it.id, url: String(out.link) });
+                        setEmailStatus((out.email as HasilKirim) ?? null);
                         setOpenFor(null);
                       }
                     }}
@@ -411,9 +460,21 @@ export default function LamaranList({
 
             {link?.id === it.id && (
               <div className="mt-3 rounded border border-brand-500 bg-brand-50 p-4">
-                <p className="mb-2 text-sm font-medium text-brand-700">
-                  Link dibuat. Salin sekarang — link ini tidak bisa ditampilkan lagi.
-                </p>
+                {emailStatus?.terkirim ? (
+                  <p className="mb-2 text-sm font-medium text-brand-700">
+                    Undangan sudah dikirim ke {it.applicantEmail}. Link di bawah ini salinan
+                    cadangan — tidak bisa ditampilkan lagi setelah halaman ditutup.
+                  </p>
+                ) : (
+                  <p className="mb-2 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                    <strong>Link dibuat, tetapi emailnya belum terkirim.</strong>{' '}
+                    {emailStatus?.sebab === 'BELUM_DIATUR'
+                      ? 'Pengaturan pengiriman email belum diisi.'
+                      : (emailStatus?.alasan ?? '')}{' '}
+                    Salin link di bawah dan kirimkan sendiri — link ini{' '}
+                    <strong>tidak bisa ditampilkan lagi</strong>.
+                  </p>
+                )}
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <input
                     readOnly
