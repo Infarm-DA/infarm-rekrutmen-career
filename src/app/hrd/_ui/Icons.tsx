@@ -123,6 +123,16 @@ export function IconCari(p: Props) {
   );
 }
 
+export function IconUnduh(p: Props) {
+  return (
+    <Svg {...p}>
+      <path d="M12 4v10" />
+      <path d="m8 10.5 4 4 4-4" />
+      <path d="M5 18.5h14" />
+    </Svg>
+  );
+}
+
 /** Lambang aplikasi: daun, mengikuti identitas Infarm. */
 export function LogoInfarm({ className }: Props) {
   return (

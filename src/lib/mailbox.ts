@@ -131,7 +131,7 @@ function alamatPengirim(msg: FetchMessageObject) {
  * Menarik pesan baru. Aman dipanggil berkali-kali: pesan yang sudah tercatat
  * dikenali lewat Message-ID dan dilewati.
  */
-export async function syncMailbox(): Promise<SyncOutcome> {
+export async function syncMailbox(olehId?: string | null): Promise<SyncOutcome> {
   const cfg = readMailEnv();
   if (!cfg) {
     throw new MailboxError(
@@ -140,9 +140,21 @@ export async function syncMailbox(): Promise<SyncOutcome> {
     );
   }
 
+  /**
+   * Mode ikut disimpan bersama nama folder.
+   *
+   * Kedua mode memilih pesan dengan cara yang sama sekali berbeda, jadi posisi
+   * terakhir mode yang satu tidak berlaku untuk yang lain. Menggabungkannya di
+   * satu nilai membuat pergantian mode otomatis tertangkap oleh pemeriksaan
+   * yang sudah ada di bawah, tanpa perlu kolom database baru.
+   */
+  const kunciFolder = cfg.IMAP_HANYA_BERTANDA
+    ? `${cfg.IMAP_MAILBOX} (bertanda)`
+    : cfg.IMAP_MAILBOX;
+
   const state = await prisma.mailSyncState.upsert({
     where: { id: SYNC_STATE_ID },
-    create: { id: SYNC_STATE_ID, mailbox: cfg.IMAP_MAILBOX },
+    create: { id: SYNC_STATE_ID, mailbox: kunciFolder },
     update: {},
   });
 
@@ -172,27 +184,80 @@ export async function syncMailbox(): Promise<SyncOutcome> {
 
       // uidValidity berubah = seluruh UID lama tidak sah lagi. Harus mulai dari
       // nol, kalau tidak ada pesan yang terlewat tanpa jejak.
+      //
+      // Nama folder ikut diperiksa: UID hanya bermakna di dalam satu folder,
+      // jadi posisi terakhir di INBOX tidak berlaku untuk INBOX.Lamaran.
+      // Biasanya uidValidity kedua folder memang berbeda sehingga tertangkap
+      // oleh syarat pertama — tapi tidak dijamin, dan kalau kebetulan sama,
+      // email yang bernomor di bawah posisi lama akan terlewat tanpa jejak.
       let mulaiDari = state.lastUid;
-      if (state.uidValidity && state.uidValidity !== uidValidity) {
+      if (
+        (state.uidValidity && state.uidValidity !== uidValidity) ||
+        (state.mailbox && state.mailbox !== kunciFolder)
+      ) {
         uidValidityBerubah = true;
         mulaiDari = 0;
       }
 
       const daftar: FetchMessageObject[] = [];
-      for await (const msg of client.fetch(
-        { uid: `${mulaiDari + 1}:*` },
-        { uid: true, envelope: true, bodyStructure: true },
-        { uid: true },
-      )) {
-        // IMAP selalu mengembalikan pesan terakhir untuk rentang "n:*" walau
-        // tidak ada yang baru — harus disaring sendiri.
-        if (msg.uid <= mulaiDari) continue;
-        daftar.push(msg);
+
+      if (cfg.IMAP_HANYA_BERTANDA) {
+        /**
+         * Mode bendera: yang menentukan bukan "email mana yang baru", melainkan
+         * "email mana yang ditandai HRD".
+         *
+         * Posisi UID terakhir tidak bisa dipakai di sini. Bendera bisa dipasang
+         * pada email lama yang UID-nya jauh di bawah posisi terakhir, dan email
+         * itu justru yang paling ingin ditarik. Karena itu seluruh pesan
+         * bertanda diperiksa setiap kali, lalu yang sudah pernah dicatat
+         * disingkirkan lebih dulu berdasarkan UID — bukan setelah isinya
+         * terlanjur diunduh, supaya penarikan tetap ringan walau bendera
+         * menumpuk.
+         */
+        const bertanda = await client.search({ flagged: true }, { uid: true });
+        const uids = Array.isArray(bertanda) ? bertanda : [];
+
+        const sudahTercatat = await prisma.application.findMany({
+          where: {
+            source: ApplicationSource.EMAIL,
+            mailbox: cfg.IMAP_MAILBOX,
+            uidValidity,
+            imapUid: { in: uids },
+          },
+          select: { imapUid: true },
+        });
+        const lewati = new Set(sudahTercatat.map((a) => a.imapUid));
+
+        const perlu = uids.filter((u) => !lewati.has(u)).sort((a, b) => a - b);
+        masihAda = perlu.length > BATCH;
+
+        const ambil = perlu.slice(0, BATCH);
+        if (ambil.length > 0) {
+          for await (const msg of client.fetch(
+            ambil.join(','),
+            { uid: true, envelope: true, bodyStructure: true },
+            { uid: true },
+          )) {
+            daftar.push(msg);
+          }
+        }
+      } else {
+        for await (const msg of client.fetch(
+          { uid: `${mulaiDari + 1}:*` },
+          { uid: true, envelope: true, bodyStructure: true },
+          { uid: true },
+        )) {
+          // IMAP selalu mengembalikan pesan terakhir untuk rentang "n:*" walau
+          // tidak ada yang baru — harus disaring sendiri.
+          if (msg.uid <= mulaiDari) continue;
+          daftar.push(msg);
+        }
       }
+
       daftar.sort((a, b) => a.uid - b.uid);
 
-      const porsi = daftar.slice(0, BATCH);
-      masihAda = daftar.length > porsi.length;
+      const porsi = cfg.IMAP_HANYA_BERTANDA ? daftar : daftar.slice(0, BATCH);
+      if (!cfg.IMAP_HANYA_BERTANDA) masihAda = daftar.length > porsi.length;
       let uidTerakhir = mulaiDari;
 
       for (const msg of porsi) {
@@ -235,6 +300,10 @@ export async function syncMailbox(): Promise<SyncOutcome> {
             subject: msg.envelope?.subject?.trim() || null,
             receivedAt: msg.envelope?.date ?? new Date(),
             bodyText: teks,
+            // Penarikan lewat cron tidak punya pelaku; yang tercatat hanya
+            // waktunya. Layar membacanya sebagai "otomatis (terjadwal)".
+            importedById: olehId ?? null,
+            importedAt: new Date(),
             attachments: {
               create: lampiran.map((l) => ({
                 filename: l.filename.slice(0, 300),
@@ -251,7 +320,7 @@ export async function syncMailbox(): Promise<SyncOutcome> {
       await prisma.mailSyncState.update({
         where: { id: SYNC_STATE_ID },
         data: {
-          mailbox: cfg.IMAP_MAILBOX,
+          mailbox: kunciFolder,
           uidValidity,
           lastUid: uidTerakhir,
           lastRunAt: new Date(),

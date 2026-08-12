@@ -23,7 +23,8 @@ export const dynamic = 'force-dynamic';
 export default async function LamaranPage() {
   await requireHrd();
 
-  const mailAktif = readMailEnv() !== null;
+  const mail = readMailEnv();
+  const mailAktif = mail !== null;
   const kirim = statusPengiriman();
 
   const [applications, state, tests] = await Promise.all([
@@ -32,9 +33,16 @@ export default async function LamaranPage() {
       take: 200,
       include: {
         attachments: {
-          select: { id: true, filename: true, sizeBytes: true, imapPartId: true },
+          select: {
+            id: true,
+            filename: true,
+            sizeBytes: true,
+            imapPartId: true,
+            mimeType: true,
+          },
         },
         handledBy: { select: { name: true } },
+        importedBy: { select: { name: true } },
       },
     }),
     prisma.mailSyncState.findUnique({ where: { id: 'default' } }),
@@ -106,12 +114,23 @@ export default async function LamaranPage() {
     testSessionId: a.testSessionId,
     note: a.note,
     handledBy: a.handledBy?.name ?? null,
+    importedBy: a.importedBy?.name ?? null,
+    // Ada waktunya tapi tanpa nama = penarikan terjadwal. Tidak ada dua-duanya =
+    // lamaran ini tercatat sebelum kolom penarik dibuat.
+    importedAt: a.importedAt?.toISOString() ?? null,
     attachments: a.attachments.map((l) => ({
       id: l.id,
       filename: l.filename,
       sizeBytes: l.sizeBytes,
       // Hanya berkas yang punya alamat bagian MIME yang bisa diambil aplikasi.
       dariEmail: Boolean(l.imapPartId),
+      // Hanya PDF yang boleh dibuka di dalam browser. Syaratnya disamakan persis
+      // dengan yang dipakai route lampiran — kalau berbeda, tombol "Lihat" bisa
+      // muncul untuk berkas yang ujungnya tetap terunduh.
+      bisaDilihat:
+        Boolean(l.imapPartId) &&
+        (l.mimeType ?? '').toLowerCase().startsWith('application/pdf') &&
+        /\.pdf$/i.test(l.filename),
     })),
     // Lamaran yang sedang dilihat tidak dihitung sebagai "sebelumnya".
     linkSebelumnya: Math.max(
@@ -138,6 +157,29 @@ export default async function LamaranPage() {
         <TambahManual />
         <ImporGlints />
       </div>
+
+      {/* Aturan pemilihan email ditulis terang-terangan. Tanpa ini, HRD yang
+          menandai email lalu tidak melihatnya muncul akan mengira aplikasinya
+          rusak — padahal mungkin modenya memang bukan itu. */}
+      {mail && (
+        <p className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600 shadow-sm">
+          {mail.IMAP_HANYA_BERTANDA ? (
+            <>
+              Yang ditarik hanya email di <strong>{mail.IMAP_MAILBOX}</strong> yang{' '}
+              <strong>diberi bendera</strong> di webmail. Email tanpa bendera diabaikan, jadi
+              lamaran yang tidak lolos screening CV tidak perlu ditandai apa pun. Bendera boleh
+              dipasang kapan saja — termasuk pada email lama.
+            </>
+          ) : (
+            <>
+              Yang ditarik adalah <strong>seluruh email baru</strong> di folder{' '}
+              <strong>{mail.IMAP_MAILBOX}</strong>. Kalau ingin memilih sendiri mana yang masuk,
+              isi <code>IMAP_HANYA_BERTANDA=&quot;true&quot;</code> — aplikasi hanya akan menarik
+              email yang Anda beri bendera.
+            </>
+          )}
+        </p>
+      )}
 
       {!kirim.smtpSiap && (
         <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Inisial, Pil } from '../_ui/Panel';
+import { IconUnduh } from '../_ui/Icons';
 
 export type LamaranItem = {
   id: string;
@@ -20,7 +21,17 @@ export type LamaranItem = {
   testSessionId: string | null;
   note: string | null;
   handledBy: string | null;
-  attachments: { id: string; filename: string; sizeBytes: number | null; dariEmail: boolean }[];
+  /** Siapa yang memasukkan lamaran ini ke aplikasi. Kosong = penarikan cron. */
+  importedBy: string | null;
+  importedAt: string | null;
+  attachments: {
+    id: string;
+    filename: string;
+    sizeBytes: number | null;
+    dariEmail: boolean;
+    /** PDF — boleh dibuka langsung di tab baru, tidak perlu diunduh dulu. */
+    bisaDilihat: boolean;
+  }[];
   /** Berapa kali email ini pernah dibuatkan link sebelumnya. */
   linkSebelumnya: number;
 };
@@ -93,10 +104,27 @@ export default function LamaranList({
   // posisi yang bersangkutan.
   const [selected, setSelected] = useState<string[]>([]);
   const [dariRiwayat, setDariRiwayat] = useState<string | null>(null);
+  const [posisi, setPosisi] = useState('');
+  // Begitu HRD mencentang sendiri, riwayat tidak boleh menimpanya lagi walau
+  // posisinya diketik ulang — pilihan manusia menang atas tebakan otomatis.
+  const [centangDisentuh, setCentangDisentuh] = useState(false);
 
-  /** Pilihan awal untuk satu lamaran: mengikuti posisi yang sama terakhir kali. */
-  function pilihanAwal(it: LamaranItem) {
-    const kunci = (it.positionApplied ?? '').trim().toLowerCase();
+  /** Menerapkan riwayat untuk satu posisi ke catatan dan centang test. */
+  function terapkanPosisi(nilai: string, paksa = false) {
+    setPosisi(nilai);
+    const hasil = cariRiwayat(nilai);
+    setDariRiwayat(hasil.catatan);
+    if (paksa || !centangDisentuh) setSelected(hasil.codes);
+  }
+
+  /**
+   * Riwayat test untuk satu posisi.
+   *
+   * Dipisahkan dari lamarannya supaya bisa dijalankan ulang saat HRD mengetik
+   * posisi yang berbeda — bukan hanya sekali saat panel dibuka.
+   */
+  function cariRiwayat(posisi: string) {
+    const kunci = posisi.trim().toLowerCase();
     const riwayat = kunci ? riwayatPosisi[kunci] : undefined;
     if (!riwayat) return { codes: [] as string[], catatan: null };
     const tanggal = riwayat.tanggal
@@ -104,7 +132,7 @@ export default function LamaranList({
       : null;
     return {
       codes: riwayat.codes,
-      catatan: `Mengikuti pilihan terakhir untuk posisi “${it.positionApplied}”${
+      catatan: `Mengikuti pilihan terakhir untuk posisi “${posisi.trim()}”${
         tanggal ? ` (${tanggal})` : ''
       }. Periksa lagi sebelum membuat link.`,
     };
@@ -196,6 +224,9 @@ export default function LamaranList({
       {tampil.map((it) => {
         const badge = statusLabel[it.status];
         const sedang = busy === it.id;
+        // Lamaran dari email tidak membawa posisi; subjeknya ditebak di sini
+        // hanya untuk ditampilkan, tidak pernah disimpan tanpa dilihat HRD.
+        const usulan = it.positionApplied ? null : usulanPosisi(it.subject);
 
         return (
           <article
@@ -203,42 +234,106 @@ export default function LamaranList({
             className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-colors hover:border-slate-300"
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex min-w-0 gap-3">
+              <div className="flex min-w-0 flex-1 gap-3">
                 <Inisial nama={it.applicantName} />
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 font-medium text-slate-900">
                     {it.applicantName ?? it.applicantEmail}
                     <Pil {...badge} />
                     <Pil {...sumberLabel[it.source]} />
                   </p>
-                  <p className="text-xs text-slate-500">
-                    {it.applicantEmail}
-                    {it.phone && ` · ${it.phone}`}
-                  </p>
-                  {it.positionApplied && (
-                    <p className="mt-1 text-sm text-slate-700">Posisi: {it.positionApplied}</p>
-                  )}
-                  {it.subject && <p className="mt-1 text-sm text-slate-700">{it.subject}</p>}
-                  <p className="text-xs text-slate-400">
-                    {new Date(it.receivedAt).toLocaleString('id-ID', {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                    })}
-                    {it.handledBy && ` · ditangani ${it.handledBy}`}
-                  </p>
-                  {/* Skema sudah disaring saat disimpan; diperiksa lagi di sini supaya
-                      baris lama atau yang masuk lewat jalur lain tetap tidak bisa
-                      menanam alamat `javascript:` di halaman HRD. */}
-                  {it.sourceUrl && /^https?:\/\//i.test(it.sourceUrl) && (
-                    <a
-                      href={it.sourceUrl}
-                      target="_blank"
-                      rel="noreferrer noopener"
-                      className="mt-1 inline-block text-xs text-brand-600 underline"
-                    >
-                      Buka di {sumberLabel[it.source].text} ↗
-                    </a>
-                  )}
+
+                  {/*
+                    Keterangan lamaran disusun memanjang ke kanan, bukan bertumpuk
+                    ke bawah. Screening berarti membandingkan banyak pelamar
+                    berturut-turut; kalau tiap keterangan menempati barisnya
+                    sendiri, satu kartu jadi tinggi dan hanya dua tiga pelamar
+                    yang muat di layar.
+
+                    Tiap kolom tetap berlabel walau memakan tempat — tanpa label,
+                    dua tanggal atau dua nama yang berdampingan tidak bisa
+                    dibedakan artinya.
+                  */}
+                  <div className="mt-2.5 flex flex-wrap items-start gap-x-3 gap-y-2 text-sm">
+                    <Kolom label="Email">
+                      <span className="font-semibold text-slate-900">{it.applicantEmail}</span>
+                      {it.phone && <span className="ml-1.5 text-slate-400">· {it.phone}</span>}
+                    </Kolom>
+
+                    <Pemisah />
+                    <Kolom label="Posisi">
+                      {it.positionApplied ? (
+                        it.positionApplied
+                      ) : usulan ? (
+                        <>
+                          {usulan}
+                          <span className="ml-1.5 text-xs text-slate-400"></span>
+                        </>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </Kolom>
+
+                    <Pemisah />
+                    <Kolom label="Diterima">
+                      {new Date(it.receivedAt).toLocaleString('id-ID', {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      })}
+                    </Kolom>
+
+                    <Pemisah />
+                    {/* Tiga keadaan yang berbeda artinya, jadi tidak boleh
+                        diseragamkan jadi satu tanda hubung. */}
+                    <Kolom label="Ditarik oleh">
+                      {it.importedBy ? (
+                        it.importedBy
+                      ) : it.importedAt ? (
+                        <span className="text-slate-500">otomatis (terjadwal)</span>
+                      ) : (
+                        <span className="text-slate-400">tidak tercatat</span>
+                      )}
+                    </Kolom>
+
+                    <Pemisah />
+                    <Kolom label="Subjek" lebar="max-w-[22rem]">
+                      {it.subject ?? <span className="text-slate-400">—</span>}
+                    </Kolom>
+
+                    <Pemisah />
+                    <Kolom label="CV">
+                      {it.attachments.length === 0 ? (
+                        <span className="text-xs text-slate-400">
+                          {it.source === 'EMAIL'
+                            ? 'tidak ada lampiran'
+                            : 'buka di sumbernya'}
+                        </span>
+                      ) : (
+                        <span className="inline-flex flex-wrap items-center gap-1.5">
+                          {it.attachments.map((a) => (
+                            <Lampiran key={a.id} lamaranId={it.id} berkas={a} />
+                          ))}
+                        </span>
+                      )}
+                    </Kolom>
+
+                    {/* Skema sudah disaring saat disimpan; diperiksa lagi di sini supaya
+                        baris lama atau yang masuk lewat jalur lain tetap tidak bisa
+                        menanam alamat `javascript:` di halaman HRD. */}
+                    {it.sourceUrl && /^https?:\/\//i.test(it.sourceUrl) && (
+                      <>
+                        <Pemisah />
+                        <a
+                          href={it.sourceUrl}
+                          target="_blank"
+                          rel="noreferrer noopener"
+                          className="text-xs font-medium text-brand-600 underline"
+                        >
+                          Buka di {sumberLabel[it.source].text} ↗
+                        </a>
+                      </>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -259,9 +354,10 @@ export default function LamaranList({
                       setLink(null);
                       setTolakFor(null);
                       if (buka) {
-                        const awal = pilihanAwal(it);
-                        setSelected(awal.codes);
-                        setDariRiwayat(awal.catatan);
+                        setCentangDisentuh(false);
+                        // Posisi yang sudah tercatat (CSV/manual) dipakai apa
+                        // adanya; lamaran dari email diberi usulan dari subjek.
+                        terapkanPosisi(it.positionApplied ?? usulanPosisi(it.subject), true);
                       }
                     }}
                     disabled={sedang}
@@ -295,36 +391,6 @@ export default function LamaranList({
               </div>
             </div>
 
-            {it.attachments.length > 0 && (
-              <ul className="mt-3 flex flex-wrap gap-2">
-                {it.attachments.map((a) => (
-                  <li key={a.id}>
-                    {/* Hanya lampiran email yang bisa diambil aplikasi. Berkas di
-                        sumber lain butuh login ke sana, jadi tidak ditawarkan. */}
-                    {a.dariEmail ? (
-                      <a
-                        href={`/api/hrd/lamaran/${it.id}/lampiran/${a.id}`}
-                        className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-700 transition hover:border-brand-300 hover:bg-brand-50/60"
-                      >
-                        <span className="truncate">{a.filename}</span>
-                        <span className="text-slate-400">{ukuran(a.sizeBytes)}</span>
-                      </a>
-                    ) : (
-                      <span className="inline-flex items-center gap-2 rounded-lg border border-dashed border-slate-300 px-3 py-1.5 text-xs text-slate-500">
-                        {a.filename} · buka di sumbernya
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {it.attachments.length === 0 && (
-              <p className="mt-3 text-xs text-slate-400">
-                {it.source === 'EMAIL'
-                  ? 'Email ini tidak punya lampiran.'
-                  : 'CV tidak ikut terbawa dari sumbernya — buka lamarannya di sana.'}
-              </p>
-            )}
 
             {it.bodyText && (
               <details className="mt-3">
@@ -401,14 +467,45 @@ export default function LamaranList({
                   </p>
                 )}
 
+                {/* Posisi diketik di sini, bukan diambil dari subjek diam-diam.
+                    Lamaran dari email tidak membawa posisi sama sekali; tanpa
+                    kotak ini, pencocokan riwayat tidak akan pernah bekerja untuk
+                    lamaran yang masuk lewat email. */}
+                <div className="mb-3">
+                  <label
+                    className="mb-1 block text-sm font-medium text-slate-700"
+                    htmlFor={`posisi-${it.id}`}
+                  >
+                    Posisi dilamar
+                  </label>
+                  <input
+                    id={`posisi-${it.id}`}
+                    value={posisi}
+                    onChange={(e) => terapkanPosisi(e.target.value)}
+                    placeholder="mis. Data Analyst"
+                    maxLength={120}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300 sm:max-w-md"
+                  />
+                  <p className="mt-1 text-xs text-slate-500">
+                    {it.positionApplied
+                      ? 'Tercatat dari data lamaran. Boleh diperbaiki.'
+                      : it.subject
+                        ? `Usulan dari subjek email: “${it.subject}”. Periksa dan perbaiki kalau tidak sesuai.`
+                        : 'Lamaran ini tidak membawa keterangan posisi.'}{' '}
+                    Yang Anda tulis di sini dipakai mencocokkan test untuk pelamar berikutnya di
+                    posisi yang sama.
+                  </p>
+                </div>
+
                 {dariRiwayat ? (
                   <p className="mb-3 rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-600">
                     {dariRiwayat}
                   </p>
                 ) : (
                   <p className="mb-3 rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-600">
-                    Belum ada riwayat test untuk posisi ini, jadi belum ada yang tercentang. Pilih
-                    sendiri test yang sesuai.
+                    {posisi.trim()
+                      ? `Belum ada riwayat test untuk posisi “${posisi.trim()}”, jadi belum ada yang tercentang. Pilih sendiri test yang sesuai.`
+                      : 'Posisi belum diisi, jadi riwayat test belum bisa dicocokkan. Pilih sendiri test yang sesuai.'}
                   </p>
                 )}
 
@@ -421,13 +518,14 @@ export default function LamaranList({
                       <input
                         type="checkbox"
                         checked={selected.includes(t.code)}
-                        onChange={() =>
+                        onChange={() => {
+                          setCentangDisentuh(true);
                           setSelected((prev) =>
                             prev.includes(t.code)
                               ? prev.filter((c) => c !== t.code)
                               : [...prev, t.code],
-                          )
-                        }
+                          );
+                        }}
                         className="h-4 w-4 accent-brand-600"
                       />
                       {t.name}
@@ -453,6 +551,7 @@ export default function LamaranList({
                         action: 'BUAT_LINK',
                         testCodes: selected,
                         validForDays: days,
+                        positionApplied: posisi.trim() || undefined,
                       });
                       if (out?.link) {
                         setLink({ id: it.id, url: String(out.link) });
@@ -526,6 +625,123 @@ export default function LamaranList({
       })}
     </div>
   );
+}
+
+/**
+ * Satu keterangan dalam barisan memanjang: label kecil di atas, isi di bawahnya.
+ *
+ * Label tetap ditulis walau memakan tempat. Tanpa label, dua tanggal atau dua
+ * nama yang berdampingan tidak bisa dibedakan artinya — pembaca harus menebak
+ * mana "diterima" dan mana "ditinjau".
+ */
+function Kolom({
+  label,
+  lebar = '',
+  children,
+}: {
+  label: string;
+  /** Batas lebar, untuk isi yang bisa sangat panjang seperti subjek email. */
+  lebar?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <span className={`flex min-w-0 flex-col ${lebar}`}>
+      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</span>
+      <span className="truncate text-slate-700">{children}</span>
+    </span>
+  );
+}
+
+/** Garis tipis pemisah antar keterangan. */
+function Pemisah() {
+  return (
+    <span className="hidden h-7 w-px shrink-0 self-center bg-slate-200 sm:block" aria-hidden />
+  );
+}
+
+/**
+ * Satu lampiran: nama berkas yang bisa diklik, plus tombol unduh terpisah.
+ *
+ * PDF dibuka di tab baru; sisanya langsung turun sebagai unduhan. Tab baru,
+ * bukan jendela mengambang di halaman ini — berkas kiriman orang luar tidak
+ * pernah digambar di dalam halaman aplikasi.
+ */
+function Lampiran({
+  lamaranId,
+  berkas,
+}: {
+  lamaranId: string;
+  berkas: LamaranItem['attachments'][number];
+}) {
+  // Hanya lampiran email yang bisa diambil aplikasi. Berkas di sumber lain butuh
+  // login ke sana, jadi tidak ditawarkan.
+  if (!berkas.dariEmail) {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-slate-300 px-2 py-1 text-xs text-slate-500">
+        {berkas.filename} · buka di sumbernya
+      </span>
+    );
+  }
+
+  const alamat = `/api/hrd/lamaran/${lamaranId}/lampiran/${berkas.id}`;
+  return (
+    <span className="inline-flex max-w-full items-stretch overflow-hidden rounded-lg border border-slate-200">
+      <a
+        href={berkas.bisaDilihat ? `${alamat}?tampil=1` : alamat}
+        target={berkas.bisaDilihat ? '_blank' : undefined}
+        rel={berkas.bisaDilihat ? 'noreferrer noopener' : undefined}
+        title={berkas.bisaDilihat ? 'Buka di tab baru' : 'Unduh berkas'}
+        className="inline-flex min-w-0 items-center gap-1.5 px-2 py-1 text-xs text-slate-700 transition hover:bg-brand-50/60 hover:text-brand-700"
+      >
+        <span className="truncate">{berkas.filename}</span>
+        <span className="shrink-0 text-slate-400">{ukuran(berkas.sizeBytes)}</span>
+      </a>
+      {berkas.bisaDilihat && (
+        <a
+          href={alamat}
+          title="Unduh berkas"
+          aria-label={`Unduh ${berkas.filename}`}
+          className="flex shrink-0 items-center border-l border-slate-200 px-1.5 text-slate-400 transition hover:bg-brand-50/60 hover:text-brand-700"
+        >
+          <IconUnduh className="h-3.5 w-3.5" />
+        </a>
+      )}
+    </span>
+  );
+}
+
+/**
+ * Menebak posisi dari subjek email — sebagai USULAN, bukan sebagai data.
+ *
+ * Hasilnya selalu muncul di kotak yang bisa diubah dan harus dilihat HRD sebelum
+ * link dibuat. Sengaja tidak pernah disimpan diam-diam: subjek email formatnya
+ * bebas, dan tebakan yang meleset akan mengotori riwayat posisi — padahal
+ * riwayat itulah yang nanti menentukan test mana yang dikirim ke pelamar
+ * berikutnya. Salah di situ berarti orang mengerjakan test yang tidak semestinya.
+ *
+ * Karena itu tebakannya sengaja dibuat sederhana. Yang tidak cocok dengan pola
+ * umum dikembalikan kosong, bukan dipaksakan.
+ */
+function usulanPosisi(subject: string | null): string {
+  let teks = (subject ?? '').trim();
+  if (!teks) return '';
+
+  // Buang pembuka yang lazim: "Lamaran Pekerjaan - Data Analyst", "CV - ...".
+  teks = teks.replace(
+    /^(lamaran(\s+(pekerjaan|kerja))?|melamar(\s+(posisi|sebagai))?|application(\s+for)?|job\s+application|berkas\s+lamaran|cv)\b[\s:–—-]*/i,
+    '',
+  );
+
+  // Pola paling umum: "Posisi - Nama Pelamar". Ambil bagian sebelum pemisah.
+  const potong = teks.split(/\s+[-–—|]\s+/)[0] ?? '';
+  const bersih = potong.replace(/\s+/g, ' ').trim();
+
+  // Hanya panjangnya yang diperiksa. Sisa satu kata TIDAK dibuang, karena
+  // "Programmer" dan "Akuntan" adalah posisi yang sah — sementara "Ainur" jelas
+  // bukan, dan tidak ada cara memisahkan keduanya tanpa menebak. Itu bagian yang
+  // sengaja diserahkan ke HRD lewat kotak yang bisa diubah.
+  if (bersih.length < 3 || bersih.length > 120) return '';
+  return bersih;
 }
 
 function ukuran(bytes: number | null) {

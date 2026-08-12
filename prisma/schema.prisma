@@ -748,8 +748,9 @@ model HrdUser {
 
   createdSessions     TestSession[]
   decidedSessions     TestSession[] @relation("SessionDecisions")
-  reviewLogs          ReviewLog[]
-  handledApplications Application[]
+  reviewLogs           ReviewLog[]
+  handledApplications  Application[] @relation("ApplicationHandled")
+  importedApplications Application[] @relation("ApplicationImported")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -878,9 +879,21 @@ model Application {
   testSession   TestSession? @relation(fields: [testSessionId], references: [id], onDelete: SetNull)
 
   handledById String?   @map("handled_by_id")
-  handledBy   HrdUser?  @relation(fields: [handledById], references: [id], onDelete: SetNull)
+  handledBy   HrdUser?  @relation("ApplicationHandled", fields: [handledById], references: [id], onDelete: SetNull)
   handledAt   DateTime? @map("handled_at")
   note        String?
+
+  /// Siapa yang memasukkan lamaran ini ke aplikasi — beda dari handledBy, yang
+  /// mencatat siapa memutuskan lolos/tidaknya.
+  ///
+  /// KOSONG BUKAN BERARTI TIDAK DIKETAHUI. Penarikan lewat cron memang tidak
+  /// punya pelaku manusia, dan lamaran yang masuk sebelum kolom ini ada juga
+  /// kosong. Layar membedakan keduanya lewat `importedAt`: ada tanggal tanpa
+  /// nama = penarikan terjadwal; tidak ada dua-duanya = tercatat sebelum kolom
+  /// ini dibuat.
+  importedById String?   @map("imported_by_id")
+  importedBy   HrdUser?  @relation("ApplicationImported", fields: [importedById], references: [id], onDelete: SetNull)
+  importedAt   DateTime? @map("imported_at")
 
   attachments ApplicationAttachment[]
 

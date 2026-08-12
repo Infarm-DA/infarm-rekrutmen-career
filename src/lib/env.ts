@@ -37,6 +37,21 @@ const mailSchema = z.object({
   IMAP_USER: z.string().min(1),
   IMAP_PASSWORD: z.string().min(1),
   IMAP_MAILBOX: z.string().min(1).default('INBOX'),
+  /**
+   * Kalau "true", yang ditarik hanya email yang DIBERI BENDERA di webmail —
+   * sisanya diabaikan walau ada di folder yang sama.
+   *
+   * Dibuat karena memindahkan lamaran satu per satu ke folder tersendiri terlalu
+   * merepotkan. Menandai bendera cukup satu klik, dan tandanya tersimpan di
+   * server sehingga terbaca aplikasi.
+   *
+   * Sengaja bukan z.coerce.boolean(): fungsi itu menganggap "false" sebagai
+   * benar karena teksnya tidak kosong. Hanya tulisan "true" persis yang menyala.
+   */
+  IMAP_HANYA_BERTANDA: z
+    .string()
+    .optional()
+    .transform((v) => v === 'true'),
 });
 
 export type MailEnv = z.infer<typeof mailSchema>;

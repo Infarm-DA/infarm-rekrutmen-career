@@ -86,8 +86,10 @@ export async function importApplications(args: {
   source: ApplicationSource;
   rows: Record<string, string>[];
   mapping: Pemetaan;
+  /** Siapa yang mengunggah berkasnya — dicatat sebagai penarik data. */
+  olehId?: string | null;
 }): Promise<HasilImpor> {
-  const { source, rows, mapping } = args;
+  const { source, rows, mapping, olehId } = args;
 
   if (source === ApplicationSource.EMAIL) {
     throw new ImportError('Lamaran email ditarik otomatis, tidak lewat impor CSV.');
@@ -148,6 +150,8 @@ export async function importApplications(args: {
         // Baris asli disimpan supaya kekeliruan pemetaan kolom bisa ditelusuri
         // tanpa mengunduh ulang dari sumbernya.
         rawData: baris as Prisma.InputJsonValue,
+        importedById: olehId ?? null,
+        importedAt: new Date(),
       },
     });
     hasil.masuk += 1;
@@ -265,6 +269,11 @@ export async function createManualApplication(
       // seperti email, jadi ini satu-satunya cara menelusuri kalau isinya keliru.
       handledById: opsi.olehId,
       handledAt: new Date(),
+      // Untuk lamaran ketikan, yang memasukkan dan yang mengetik adalah orang
+      // yang sama — tapi tetap ditulis ke dua kolom, karena handledById akan
+      // berganti begitu lamaran ini diputuskan lolos atau tidak.
+      importedById: opsi.olehId,
+      importedAt: new Date(),
     },
     select: { id: true, applicantEmail: true },
   });

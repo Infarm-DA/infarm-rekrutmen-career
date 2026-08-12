@@ -15,6 +15,15 @@ const bodySchema = z.discriminatedUnion('action', [
     action: z.literal('BUAT_LINK'),
     testCodes: z.array(z.string().min(1)).min(1),
     validForDays: z.number().int().min(1).max(90).default(7),
+    /**
+     * Posisi yang dilamar, diketik/disetujui HRD saat membuat link.
+     *
+     * Lamaran dari email tidak membawa posisi — subjek email formatnya bebas dan
+     * menebaknya berisiko mengotori riwayat, padahal riwayat itulah yang nanti
+     * menentukan test apa yang diberikan ke pelamar berikutnya. Jadi nilainya
+     * berasal dari orang, bukan dari tebakan mesin.
+     */
+    positionApplied: z.string().max(120).optional(),
   }),
 ]);
 
@@ -81,6 +90,11 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           createdById: user.id,
         });
 
+        // Posisi yang kosong tidak menimpa yang sudah ada — lamaran dari CSV
+        // sudah membawa posisinya sendiri, dan kotak yang tidak sengaja
+        // dikosongkan tidak boleh menghapusnya.
+        const posisi = body.positionApplied?.trim();
+
         await prisma.application.update({
           where: { id: lamaran.id },
           data: {
@@ -88,6 +102,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             testSessionId: session.id,
             handledById: user.id,
             handledAt: new Date(),
+            ...(posisi ? { positionApplied: posisi } : {}),
           },
         });
 

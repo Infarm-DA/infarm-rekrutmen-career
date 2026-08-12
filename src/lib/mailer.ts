@@ -195,6 +195,48 @@ export async function kirimPenolakan(args: {
   });
 }
 
+/**
+ * Uji sambungan dan login SMTP TANPA mengirim surat apa pun.
+ *
+ * Dipakai `npm run cek:mail`. Sengaja memakai transporter() yang sama dengan
+ * pengiriman sungguhan — kalau ujinya memakai konfigurasi sendiri, ia bisa lulus
+ * sementara pengiriman aslinya tetap gagal.
+ */
+export async function cekSmtp(): Promise<HasilKirim> {
+  const t = transporter();
+  if (!t) {
+    return {
+      terkirim: false,
+      sebab: 'BELUM_DIATUR',
+      alasan: 'Pengaturan pengiriman email (SMTP_*) belum diisi.',
+    };
+  }
+
+  try {
+    await t.tx.verify();
+    return { terkirim: true };
+  } catch (error) {
+    const pesan = error instanceof Error ? error.message : 'Penyebab tidak diketahui.';
+    return { terkirim: false, sebab: 'GAGAL', alasan: pesan };
+  }
+}
+
+/** Surat percobaan untuk memastikan suratnya benar-benar sampai. */
+export function kirimUji(ke: string): Promise<HasilKirim> {
+  return kirim({
+    ke,
+    perihal: 'Uji coba pengiriman — Sistem Rekrutmen Infarm',
+    teks: [
+      'Ini surat percobaan dari sistem rekrutmen Infarm.',
+      '',
+      'Kalau surat ini sampai, berarti pengaturan pengiriman sudah benar dan',
+      'undangan tes bisa terkirim otomatis ke pelamar.',
+      '',
+      'Tidak ada tindakan yang perlu dilakukan atas surat ini.',
+    ].join('\n'),
+  });
+}
+
 /** Untuk layar: apakah pengiriman siap dipakai, dan surat penolakan menyala. */
 export function statusPengiriman() {
   return { smtpSiap: readSmtpEnv() !== null, penolakanMenyala: penolakanAktif() };

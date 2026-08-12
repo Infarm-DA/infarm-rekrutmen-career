@@ -10,15 +10,30 @@ export const dynamic = 'force-dynamic';
  * Mengalirkan satu lampiran dari mailbox ke browser HRD.
  *
  * Berkas ini berasal dari orang luar, jadi diperlakukan sebagai data tidak
- * tepercaya:
- *   - selalu dikirim sebagai UNDUHAN, tidak pernah ditampilkan di dalam halaman.
- *     HTML/SVG kiriman orang yang dibuka inline dari domain sendiri adalah
- *     lubang XSS;
- *   - tipe isinya dipaksa octet-stream, tidak memakai tipe yang diakui pengirim;
- *   - nama berkasnya dibersihkan sebelum masuk header.
+ * tepercaya. Bawaannya UNDUHAN — tipe isinya dipaksa octet-stream, tidak memakai
+ * tipe yang diakui pengirim, dan nama berkasnya dibersihkan sebelum masuk header.
+ *
+ * PENGECUALIAN: dengan `?tampil=1`, PDF — dan HANYA PDF — dikirim inline supaya
+ * bisa dibaca langsung di tab baru tanpa diunduh dulu. Screening CV berarti
+ * membuka puluhan berkas; memaksa setiap satunya turun ke folder Downloads
+ * membuat pekerjaan itu jauh lebih lambat, dan menumpuk data pelamar di komputer
+ * yang tidak dijaga siapa pun.
+ *
+ * Kenapa hanya PDF yang boleh, sementara sisanya tetap unduhan:
+ *
+ *   - HTML dan SVG kiriman orang yang dibuka inline dari domain sendiri adalah
+ *     lubang XSS — skripnya berjalan dengan hak sesi HRD yang sedang membukanya.
+ *     Keduanya tidak akan pernah masuk jalur ini.
+ *   - Tipe ditentukan server (`application/pdf` mati), bukan diambil dari yang
+ *     diakui pengirim. Berkas HTML yang menyamar berlabel PDF akan gagal
+ *     ditampilkan, bukan dijalankan.
+ *   - `nosniff` menutup celah browser menebak-nebak isi berkas dan
+ *     memperlakukannya sebagai HTML walau labelnya PDF.
+ *   - Skrip di dalam PDF dijalankan penampil PDF browser yang terpisah: ia tidak
+ *     bisa membaca cookie, tidak bisa menyentuh isi halaman aplikasi.
  */
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: { id: string; attachmentId: string } },
 ) {
   const user = await getApiHrdUser();
@@ -34,15 +49,24 @@ export async function GET(
     return NextResponse.json({ message: 'Lampiran tidak ditemukan.' }, { status: 404 });
   }
 
+  const diminta = new URL(req.url).searchParams.get('tampil') === '1';
+
   try {
     const berkas = await ambilLampiran(lampiran.id);
     const aman = namaAman(berkas.filename);
 
+    // Dua syarat sekaligus: pengirim menyebutnya PDF DAN namanya berakhiran
+    // .pdf. Salah satu saja tidak cukup — keduanya berasal dari pengirim yang
+    // sama, jadi ini bukan verifikasi, hanya penyempit sasaran.
+    const pdf =
+      berkas.mimeType.toLowerCase().startsWith('application/pdf') && /\.pdf$/i.test(aman.ascii);
+    const inline = diminta && pdf;
+
     return new NextResponse(new Uint8Array(berkas.data), {
       headers: {
-        'Content-Type': 'application/octet-stream',
+        'Content-Type': inline ? 'application/pdf' : 'application/octet-stream',
         'Content-Length': String(berkas.data.length),
-        'Content-Disposition': `attachment; filename="${aman.ascii}"; filename*=UTF-8''${aman.utf8}`,
+        'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename="${aman.ascii}"; filename*=UTF-8''${aman.utf8}`,
         // Isinya diambil dari mailbox setiap kali; jangan sampai tersimpan di
         // cache bersama atau di proxy.
         'Cache-Control': 'private, no-store',

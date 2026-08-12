@@ -18,7 +18,7 @@ export async function POST() {
   if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
 
   try {
-    const hasil = await syncMailbox();
+    const hasil = await syncMailbox(user.id);
     return NextResponse.json({ ok: true, ...hasil });
   } catch (error) {
     if (error instanceof MailboxError) {

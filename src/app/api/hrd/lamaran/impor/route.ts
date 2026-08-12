@@ -41,6 +41,7 @@ export async function POST(req: Request) {
       source: parsed.data.source as ApplicationSource,
       rows: parsed.data.rows,
       mapping: parsed.data.mapping,
+      olehId: user.id,
     });
     return NextResponse.json({ ok: true, ...hasil });
   } catch (error) {
