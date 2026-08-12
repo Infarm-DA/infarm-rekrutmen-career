@@ -96,10 +96,20 @@ export default function LamaranList({
   items,
   tests,
   riwayatPosisi,
+  penolakanMenyala,
 }: {
   items: LamaranItem[];
   tests: TestOption[];
   riwayatPosisi: RiwayatPosisi;
+  /**
+   * Apakah surat penolakan sedang menyala.
+   *
+   * Wajib sampai ke layar ini: menandai "tidak lolos" berubah dari tindakan
+   * internal jadi tindakan yang mengirim surat ke orang, dan surat tidak bisa
+   * ditarik kembali. HRD harus tahu mana yang sedang berlaku SEBELUM menekan,
+   * bukan sesudah.
+   */
+  penolakanMenyala: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -476,17 +486,39 @@ export default function LamaranList({
                   />
                 )}
 
-                <p className="mt-2 text-xs text-slate-500">
-                  Alasannya tersimpan di aplikasi sebagai catatan internal. Aplikasi tidak mengirim
-                  pemberitahuan apa pun ke pelamar.
-                </p>
+                {penolakanMenyala ? (
+                  <p className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+                    <strong>Pelamar akan menerima surat pemberitahuan.</strong> Menekan tombol di
+                    bawah mengirim surat ke <strong>{it.applicantEmail}</strong>, dan surat yang
+                    sudah terkirim tidak bisa ditarik kembali. Alasan yang Anda pilih{' '}
+                    <strong>tidak</strong> ikut dikirim — itu catatan internal.
+                  </p>
+                ) : (
+                  <p className="mt-2 text-xs text-slate-500">
+                    Alasannya tersimpan di aplikasi sebagai catatan internal. Aplikasi tidak mengirim
+                    pemberitahuan apa pun ke pelamar.
+                  </p>
+                )}
 
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button
                     onClick={async () => {
                       const teks = alasan === 'LAINNYA' ? alasanLain.trim() : alasan;
                       const out = await act(it.id, { action: 'ABAIKAN', note: teks || undefined });
-                      if (out) setTolakFor(null);
+                      if (!out) return;
+                      setTolakFor(null);
+
+                      // Hasil kirim TIDAK boleh dibuang diam-diam. Kalau
+                      // suratnya gagal, HRD perlu tahu supaya bisa mengabari
+                      // sendiri — penandaannya sendiri sudah tersimpan.
+                      const kirim = out.email as HasilKirim | undefined;
+                      if (kirim?.terkirim) {
+                        setNotice(`Ditandai tidak lolos. Surat pemberitahuan dikirim ke ${it.applicantEmail}.`);
+                      } else if (kirim && kirim.sebab !== 'DIMATIKAN') {
+                        setError(
+                          `Ditandai tidak lolos, tetapi surat ke ${it.applicantEmail} gagal terkirim — ${kirim.alasan}`,
+                        );
+                      }
                     }}
                     disabled={sedang || (alasan === 'LAINNYA' && alasanLain.trim() === '')}
                     className="rounded-lg bg-slate-700 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50"

@@ -217,6 +217,18 @@ export default async function LamaranPage() {
         </p>
       )}
 
+      {/* Keadaan sebaliknya justru lebih perlu diumumkan: menandai "tidak lolos"
+          berubah dari catatan internal jadi tindakan yang mengirim surat ke
+          orang, dan surat tidak bisa ditarik kembali. */}
+      {kirim.smtpSiap && kirim.penolakanMenyala && (
+        <p className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <strong>Surat penolakan sedang menyala.</strong> Menandai pelamar{' '}
+          <strong>tidak lolos</strong> — baik di halaman ini maupun setelah tes — akan mengirim surat
+          pemberitahuan ke alamat pelamar, dan surat yang sudah terkirim tidak bisa ditarik kembali.
+          Alasan yang dipilih tidak ikut dikirim; itu tetap catatan internal.
+        </p>
+      )}
+
       {!mailAktif && (
         <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           <p className="font-medium">Pengaturan mailbox belum diisi</p>
@@ -235,7 +247,12 @@ export default async function LamaranPage() {
       )}
 
       <div className="mt-6">
-        <LamaranList items={items} tests={tests as TestOption[]} riwayatPosisi={riwayatPosisi} />
+        <LamaranList
+          items={items}
+          tests={tests as TestOption[]}
+          riwayatPosisi={riwayatPosisi}
+          penolakanMenyala={kirim.penolakanMenyala}
+        />
       </div>
 
       <p className="mt-6 text-xs text-slate-400">
