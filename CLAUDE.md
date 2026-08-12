@@ -210,6 +210,10 @@ memuatnya sendiri.
   **Baca ini sebelum menyentuh apa pun yang berhubungan dengan psikometri.**
 - `docs/prioritas-perbaikan.md` — urutan pengerjaan berikutnya beserta alasannya,
   hasil pemeriksaan keamanan, dan hal yang tidak bisa diperbaiki lewat kode.
+- `docs/rencana-rekrutmen-massal.md` — rencana untuk volume ±100 undangan sekali
+  jalan: konfirmasi kesediaan kandidat, daftar surat gagal terkirim, batas kirim
+  hosting, dan kapasitas mailbox. **Memuat keputusan HRD beserta alasannya** —
+  baca sebelum mengubah alur lamaran → link → tes.
 - `docs/` — rancangan fitur yang belum dikerjakan.
 - `prisma/schema.prisma` — skema beserta catatan desain per model.
 - `prisma/data/papi-items-review.md` — catatan koreksi kunci faktor PAPI dan hal

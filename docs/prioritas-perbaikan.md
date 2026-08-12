@@ -9,6 +9,13 @@ apa yang rusak?*
 Dokumen ini juga merangkum hasil pemeriksaan keamanan 10 Agustus 2026, supaya
 temuannya tidak tercecer di riwayat percakapan.
 
+> **Catatan 12 Agustus 2026.** Daftar ini tentang memperbaiki keadaan sekarang.
+> Untuk alur yang **belum ada** — konfirmasi kesediaan kandidat, penanganan ±100
+> undangan sekali jalan, batas kirim hosting, kapasitas mailbox — lihat
+> `rencana-rekrutmen-massal.md`. Beberapa butir di bawah sudah selesai sejak
+> dokumen ini ditulis (kredensial IMAP, norma PAPI); lampiran di dokumen itu
+> mencatat keadaan terkini.
+
 ---
 
 ## Ringkasan urutan

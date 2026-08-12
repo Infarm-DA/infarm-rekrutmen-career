@@ -43,6 +43,17 @@ export default async function LamaranPage() {
         },
         handledBy: { select: { name: true } },
         importedBy: { select: { name: true } },
+        // Data diri yang diisi kandidat sendiri ikut dibaca supaya kartu lamaran
+        // tidak membeku di nama versi header email. HRD sering kembali ke
+        // halaman ini setelah kandidat mengerjakan tes, dan tanpa ini ia tidak
+        // punya cara tahu bahwa namanya sudah terisi lebih lengkap — atau
+        // ternyata milik orang lain.
+        testSession: {
+          select: {
+            status: true,
+            candidate: { select: { fullName: true, email: true } },
+          },
+        },
       },
     }),
     prisma.mailSyncState.findUnique({ where: { id: 'default' } }),
@@ -118,6 +129,10 @@ export default async function LamaranPage() {
     // Ada waktunya tapi tanpa nama = penarikan terjadwal. Tidak ada dua-duanya =
     // lamaran ini tercatat sebelum kolom penarik dibuat.
     importedAt: a.importedAt?.toISOString() ?? null,
+    // null = sesi belum ada, atau kandidatnya belum mengisi formulir data diri.
+    kandidat: a.testSession?.candidate
+      ? { nama: a.testSession.candidate.fullName, email: a.testSession.candidate.email }
+      : null,
     attachments: a.attachments.map((l) => ({
       id: l.id,
       filename: l.filename,

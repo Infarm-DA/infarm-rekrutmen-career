@@ -24,6 +24,14 @@ export type LamaranItem = {
   /** Siapa yang memasukkan lamaran ini ke aplikasi. Kosong = penarikan cron. */
   importedBy: string | null;
   importedAt: string | null;
+  /**
+   * Data diri yang diisi kandidat sendiri sebelum mengerjakan tes.
+   *
+   * null berarti sesinya belum ada, atau kandidat belum membuka linknya. Isinya
+   * BUKAN salinan dari data lamaran — kandidat mengetiknya sendiri, jadi boleh
+   * berbeda, dan perbedaannya justru yang perlu terlihat.
+   */
+  kandidat: { nama: string; email: string } | null;
   attachments: {
     id: string;
     filename: string;
@@ -228,6 +236,22 @@ export default function LamaranList({
         // hanya untuk ditampilkan, tidak pernah disimpan tanpa dilihat HRD.
         const usulan = it.positionApplied ? null : usulanPosisi(it.subject);
 
+        /**
+         * Bagian mana dari data diri kandidat yang tidak cocok dengan lamarannya.
+         *
+         * Nama yang di lamaran memang kosong TIDAK dihitung berbeda — banyak
+         * akun email tidak memasang nama tampilan, dan menandainya sebagai
+         * "berbeda" akan menyalakan peringatan pada hampir semua pelamar sampai
+         * peringatannya berhenti berarti apa-apa.
+         */
+        const beda: string[] = [];
+        if (it.kandidat) {
+          if (it.applicantName && samakan(it.kandidat.nama) !== samakan(it.applicantName)) {
+            beda.push('nama');
+          }
+          if (samakan(it.kandidat.email) !== samakan(it.applicantEmail)) beda.push('email');
+        }
+
         return (
           <article
             key={it.id}
@@ -259,6 +283,29 @@ export default function LamaranList({
                       <span className="font-semibold text-slate-900">{it.applicantEmail}</span>
                       {it.phone && <span className="ml-1.5 text-slate-400">· {it.phone}</span>}
                     </Kolom>
+
+                    {/* Kolom ini hanya ada setelah link dibuat — sebelum itu
+                        konsepnya belum berlaku, dan menampilkan "—" pada semua
+                        lamaran yang belum discreening hanya jadi derau. */}
+                    {it.testSessionId && (
+                      <>
+                        <Pemisah />
+                        <Kolom label="Data diri kandidat">
+                          {it.kandidat ? (
+                            <>
+                              {it.kandidat.nama}
+                              {beda.length > 0 && (
+                                <span className="ml-1.5 text-xs font-medium text-amber-700">
+                                  ({beda.join(' & ')} berbeda)
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            <span className="text-slate-400">belum diisi kandidat</span>
+                          )}
+                        </Kolom>
+                      </>
+                    )}
 
                     <Pemisah />
                     <Kolom label="Posisi">
@@ -742,6 +789,16 @@ function usulanPosisi(subject: string | null): string {
   // sengaja diserahkan ke HRD lewat kotak yang bisa diubah.
   if (bersih.length < 3 || bersih.length > 120) return '';
   return bersih;
+}
+
+/**
+ * Menyeragamkan teks sebelum dibandingkan.
+ *
+ * Beda huruf besar-kecil dan spasi ganda bukan perbedaan yang perlu diributkan —
+ * "Bunga  Lestari" dan "bunga lestari" adalah orang yang sama.
+ */
+function samakan(teks: string) {
+  return teks.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
 function ukuran(bytes: number | null) {
