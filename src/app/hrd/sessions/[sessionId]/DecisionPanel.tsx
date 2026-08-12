@@ -16,6 +16,11 @@ import type { HiringDecision } from '@prisma/client';
  * setelah membaca seluruh test yang dikerjakan orang itu.
  */
 
+/** Bentuk hasil pengiriman dari server — lihat src/lib/mailer.ts. */
+type HasilKirim =
+  | { terkirim: true }
+  | { terkirim: false; alasan: string; sebab: 'BELUM_DIATUR' | 'DIMATIKAN' | 'GAGAL' };
+
 const PILIHAN: { key: HiringDecision; label: string; keterangan: string }[] = [
   {
     key: 'INTERVIEW',
@@ -56,10 +61,13 @@ export function DecisionPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ubah, setUbah] = useState(decision === null);
+  // Hasil pengiriman surat pemberitahuan, kalau keputusannya "tidak lolos".
+  const [emailStatus, setEmailStatus] = useState<HasilKirim | null>(null);
 
   async function simpan(nilai: HiringDecision | null) {
     setBusy(true);
     setError(null);
+    setEmailStatus(null);
 
     const res = await fetch(`/api/hrd/sessions/${sessionId}`, {
       method: 'POST',
@@ -73,6 +81,9 @@ export function DecisionPanel({
       setError(json.message ?? 'Gagal menyimpan keputusan.');
       return;
     }
+    // Keputusan tetap tersimpan walau suratnya gagal — hasilnya ditampilkan
+    // apa adanya supaya HRD tahu perlu mengabari sendiri atau tidak.
+    setEmailStatus((json.email as HasilKirim | undefined) ?? null);
     setUbah(false);
     router.refresh();
   }
@@ -92,6 +103,33 @@ export function DecisionPanel({
         <p className="mt-4 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
           Kandidat ini belum menyelesaikan satu test pun, jadi belum ada hasil yang bisa dibaca.
           Keputusan baru bisa dicatat setelah ada test yang selesai.
+        </p>
+      )}
+
+      {/* Hasil pengiriman surat hanya muncul tepat setelah menyimpan. Setelah
+          halaman dimuat ulang ia hilang — jejak tetapnya ada di riwayat tindakan
+          di bawah halaman ini, yang mencatat terkirim atau tidaknya. */}
+      {emailStatus && (
+        <p
+          className={`mt-4 rounded border p-3 text-sm ${
+            emailStatus.terkirim
+              ? 'border-brand-200 bg-brand-50 text-brand-700'
+              : 'border-amber-300 bg-amber-50 text-amber-900'
+          }`}
+        >
+          {emailStatus.terkirim ? (
+            'Surat pemberitahuan sudah dikirim ke pelamar.'
+          ) : (
+            <>
+              <strong>Keputusan tersimpan, tetapi suratnya tidak terkirim.</strong>{' '}
+              {emailStatus.sebab === 'DIMATIKAN'
+                ? 'Surat pemberitahuan sedang dimatikan lewat MAIL_PENOLAKAN_AKTIF.'
+                : emailStatus.sebab === 'BELUM_DIATUR'
+                  ? 'Pengaturan pengiriman email belum diisi.'
+                  : emailStatus.alasan}{' '}
+              Kabari pelamar sendiri kalau memang perlu.
+            </>
+          )}
         </p>
       )}
 

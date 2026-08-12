@@ -12,6 +12,7 @@ import {
   reissueSessionLink,
   setHiringDecision,
 } from '@/lib/sessions';
+import { kirimPenolakan } from '@/lib/mailer';
 
 /**
  * Kendali HRD atas sesi yang sudah terlanjur dibuat: batalkan, aktifkan lagi,
@@ -127,6 +128,52 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           ? `Memutuskan: ${decisionLabel[body.decision]}.` + (body.note ? ` Alasan: ${body.note}` : '')
           : 'Mencabut keputusan hasil test.';
         payload = { hiringDecision: session.hiringDecision };
+
+        /**
+         * Kabar untuk pelamar yang tidak dilanjutkan setelah tes.
+         *
+         * Dikirim SETELAH keputusan tersimpan, dan kegagalannya tidak
+         * membatalkan apa pun — pola yang sama dengan undangan tes. Keputusan
+         * HRD adalah catatan resmi; surat hanyalah pemberitahuannya. Kalau
+         * urutannya dibalik, gangguan pada server email bisa menggagalkan
+         * pencatatan keputusan yang sudah diambil manusia.
+         *
+         * Hanya REJECTED. Kandidat yang lolos ke interview dihubungi HRD
+         * sendiri — jadwal dan tempatnya tidak diketahui aplikasi, dan surat
+         * otomatis yang berkata "kami akan menghubungi" tanpa kepastian justru
+         * lebih buruk daripada tidak berkirim sama sekali.
+         *
+         * Alasan internal TIDAK ikut dikirim; lihat catatan di kirimPenolakan().
+         */
+        if (body.decision === 'REJECTED') {
+          const tujuan = await prisma.testSession.findUnique({
+            where: { id: params.sessionId },
+            select: {
+              invitedEmail: true,
+              candidate: { select: { fullName: true, email: true } },
+            },
+          });
+
+          // Alamat lamaran didahulukan atas alamat ketikan kandidat: ke sanalah
+          // undangan dulu dikirim, jadi alamat itu sudah terbukti dipakai.
+          const ke = tujuan?.invitedEmail ?? tujuan?.candidate?.email ?? null;
+
+          if (ke) {
+            const email = await kirimPenolakan({
+              ke,
+              nama: tujuan?.candidate?.fullName ?? null,
+              tahap: 'TEST',
+            });
+            payload = { ...payload, email };
+            note +=
+              ' ' +
+              (email.terkirim
+                ? `Pemberitahuan dikirim ke ${ke}.`
+                : `Pemberitahuan TIDAK dikirim ke ${ke} — ${email.alasan}`);
+          } else {
+            note += ' Pemberitahuan tidak dikirim: kandidat tidak punya alamat email.';
+          }
+        }
         break;
       }
     }
