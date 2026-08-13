@@ -197,6 +197,23 @@ export default async function LamaranPage() {
                   (<code>Re:</code>, <code>Fwd:</code>) sengaja tidak ditarik.
                 </>
               )}
+              {/* Batas tanggal wajib disebut: tanpa keterangan ini, HRD yang
+                  menandai email lama lalu tidak melihatnya muncul akan mengira
+                  aplikasinya rusak. */}
+              {mail.IMAP_SEJAK && (
+                <>
+                  {' '}
+                  Email yang diterima sebelum{' '}
+                  <strong>
+                    {new Intl.DateTimeFormat('id-ID', {
+                      dateStyle: 'long',
+                      timeZone: 'UTC',
+                    }).format(mail.IMAP_SEJAK)}
+                  </strong>{' '}
+                  tidak ikut ditarik walau diberi bendera — batas itu menjaga email lama di
+                  mailbox ini tidak ikut masuk sebagai lamaran.
+                </>
+              )}
             </>
           ) : (
             <>

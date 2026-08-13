@@ -63,6 +63,26 @@ const mailSchema = z.object({
     .string()
     .optional()
     .transform((v) => v === 'true'),
+  /**
+   * Batas awal: email yang diterima SEBELUM tanggal ini tidak pernah ditarik.
+   *
+   * Dibuat karena mailbox HRD yang sesungguhnya sudah berisi ribuan email,
+   * termasuk puluhan yang diberi bendera bertahun-tahun lalu untuk keperluan
+   * lain. Tanpa batas ini, menyalakan mode bendera akan menyeret semuanya masuk
+   * sebagai "lamaran" — dan membersihkannya harus satu per satu.
+   *
+   * Format YYYY-MM-DD. Kosong berarti tanpa batas.
+   *
+   * Sengaja divalidasi ketat: tanggal yang salah ketik lebih baik membuat fitur
+   * ini berhenti dengan jelas daripada diam-diam berubah jadi "tanpa batas",
+   * karena akibat yang kedua justru persis yang ingin dicegah.
+   */
+  IMAP_SEJAK: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'IMAP_SEJAK harus berformat YYYY-MM-DD')
+    .optional()
+    .transform((v) => (v ? new Date(`${v}T00:00:00Z`) : null))
+    .refine((d) => d === null || !Number.isNaN(d.getTime()), 'IMAP_SEJAK bukan tanggal yang sah'),
 });
 
 export type MailEnv = z.infer<typeof mailSchema>;

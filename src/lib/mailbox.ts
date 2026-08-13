@@ -265,7 +265,12 @@ export async function syncMailbox(olehId?: string | null): Promise<SyncOutcome> 
          * terlanjur diunduh, supaya penarikan tetap ringan walau bendera
          * menumpuk.
          */
-        const hasilBendera = await client.search({ flagged: true }, { uid: true });
+        // `since` menyempitkan pencarian di sisi server — jauh lebih murah
+        // daripada menyaring 1.700 pesan setelah diunduh. Penyaring yang
+        // menentukan tetap ada di perulangan bawah.
+        const sejak = cfg.IMAP_SEJAK ? { since: cfg.IMAP_SEJAK } : {};
+
+        const hasilBendera = await client.search({ flagged: true, ...sejak }, { uid: true });
         if (Array.isArray(hasilBendera)) hasilBendera.forEach((u) => setBertanda.add(u));
         const semua = new Set(setBertanda);
 
@@ -277,7 +282,7 @@ export async function syncMailbox(olehId?: string | null): Promise<SyncOutcome> 
          * subjeknya.
          */
         if (cfg.IMAP_SUBJEK_LAMARAN) {
-          const hasilSubjek = await client.search({ subject: 'Lamaran' }, { uid: true });
+          const hasilSubjek = await client.search({ subject: 'Lamaran', ...sejak }, { uid: true });
           if (Array.isArray(hasilSubjek)) hasilSubjek.forEach((u) => semua.add(u));
         }
 
@@ -328,6 +333,20 @@ export async function syncMailbox(olehId?: string | null): Promise<SyncOutcome> 
 
       for (const msg of porsi) {
         uidTerakhir = Math.max(uidTerakhir, msg.uid);
+
+        /**
+         * Batas tanggal diperiksa lagi di sini, bukan cuma diserahkan ke
+         * pencarian server. Dua sebabnya: mode "seluruh folder" tidak memakai
+         * pencarian sama sekali, dan SINCE di IMAP membandingkan tanggal terima
+         * server sedangkan yang disimpan aplikasi adalah tanggal pada surat.
+         * Keduanya bisa berbeda beberapa jam; yang dipakai memutuskan adalah
+         * tanggal yang nanti dilihat HRD di layar.
+         */
+        const tanggal = msg.envelope?.date;
+        if (cfg.IMAP_SEJAK && tanggal && tanggal < cfg.IMAP_SEJAK) {
+          dilewati += 1;
+          continue;
+        }
 
         /**
          * Pencarian subjek di sisi server hanya mencocokkan potongan kata, jadi

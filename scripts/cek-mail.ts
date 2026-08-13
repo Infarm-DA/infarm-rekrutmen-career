@@ -72,6 +72,14 @@ async function cekImap(): Promise<boolean> {
 
   console.log('IMAP — membaca mailbox lamaran');
   if (!cfg) {
+    // Tanggal salah ketik membuat SELURUH pengaturan mailbox dianggap tidak
+    // sah, dan pesan bawaannya akan menyesatkan ke arah host/password.
+    const sejak = process.env.IMAP_SEJAK;
+    if (sejak && !/^\d{4}-\d{2}-\d{2}$/.test(sejak)) {
+      console.log(`${GAGAL} IMAP_SEJAK="${sejak}" bukan format tanggal yang benar.`);
+      console.log('        Harus YYYY-MM-DD, misalnya 2026-08-13. Kosongkan untuk tanpa batas.\n');
+      return false;
+    }
     console.log(`${GAGAL} IMAP_HOST / IMAP_USER / IMAP_PASSWORD belum lengkap di .env.`);
     console.log('        Selama kosong, tombol "Tarik email sekarang" tidak bisa dipakai.\n');
     return false;
@@ -81,6 +89,13 @@ async function cekImap(): Promise<boolean> {
   console.log(`        pengguna : ${cfg.IMAP_USER}`);
   console.log(`        password : ${samar(cfg.IMAP_PASSWORD)}`);
   console.log(`        folder   : ${cfg.IMAP_MAILBOX}`);
+  console.log(
+    `        sejak    : ${
+      cfg.IMAP_SEJAK
+        ? cfg.IMAP_SEJAK.toISOString().slice(0, 10)
+        : 'TANPA BATAS — seluruh isi folder, termasuk email lama'
+    }`,
+  );
 
   const { ImapFlow } = await import('imapflow');
   const client = new ImapFlow({
@@ -108,12 +123,23 @@ async function cekImap(): Promise<boolean> {
       const jumlah = typeof kotak === 'object' ? kotak.exists : 0;
       console.log(`${OK} folder "${cfg.IMAP_MAILBOX}" terbuka, berisi ${jumlah} email.`);
 
-      // Jumlah bertanda selalu dihitung, bukan hanya saat modenya menyala —
-      // supaya bisa dipastikan bendera sudah terpasang SEBELUM modenya diubah.
-      const bertanda = await client.search({ flagged: true }, { uid: true });
+      // Angkanya dihitung DENGAN batas tanggal, supaya yang dilaporkan sama
+      // persis dengan yang nanti benar-benar ditarik. Jumlah tanpa batas ikut
+      // ditampilkan sebagai pembanding — selisihnya itulah warisan lama yang
+      // sengaja tidak diambil.
+      const sejak = cfg.IMAP_SEJAK ? { since: cfg.IMAP_SEJAK } : {};
+      const semuaBertanda = await client.search({ flagged: true }, { uid: true });
+      const bertanda = await client.search({ flagged: true, ...sejak }, { uid: true });
       const n = Array.isArray(bertanda) ? bertanda.length : 0;
+      const nSemua = Array.isArray(semuaBertanda) ? semuaBertanda.length : 0;
+
       if (cfg.IMAP_HANYA_BERTANDA) {
         console.log(`${OK} mode bendera menyala — ${n} email bertanda akan ditarik.`);
+        if (nSemua > n) {
+          console.log(
+            `        ${nSemua - n} email bertanda lainnya dilewati karena lebih tua dari batas.`,
+          );
+        }
         if (n === 0) {
           console.log('        Belum ada yang ditandai, jadi belum ada yang bisa ditarik.');
         }
@@ -122,7 +148,7 @@ async function cekImap(): Promise<boolean> {
         console.log('        Isi IMAP_HANYA_BERTANDA="true" untuk menarik yang bertanda saja.');
       }
 
-      await laporSubjek(client, cfg.IMAP_SUBJEK_LAMARAN);
+      await laporSubjek(client, cfg.IMAP_SUBJEK_LAMARAN, cfg.IMAP_SEJAK);
     } finally {
       lock.release();
     }
@@ -154,10 +180,12 @@ async function cekImap(): Promise<boolean> {
 async function laporSubjek(
   client: { search: (q: object, o: object) => Promise<unknown>; fetch: (r: string, q: object, o: object) => AsyncIterable<{ envelope?: { subject?: string } }> },
   menyala: boolean,
+  sejakTanggal: Date | null,
 ) {
   const { bacaSubjekLamaran } = await import('../src/lib/mailbox');
 
-  const hasil = await client.search({ subject: 'Lamaran' }, { uid: true });
+  const sejak = sejakTanggal ? { since: sejakTanggal } : {};
+  const hasil = await client.search({ subject: 'Lamaran', ...sejak }, { uid: true });
   const uids = Array.isArray(hasil) ? (hasil as number[]) : [];
 
   if (uids.length === 0) {
