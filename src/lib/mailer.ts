@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
 import { penolakanAktif, readSmtpEnv } from './env';
+import { buatIcs, tulisWaktuWib } from './kalender';
 
 /**
  * Pengiriman email keluar.
@@ -51,8 +52,12 @@ function transporter() {
 
 async function kirim(args: {
   ke: string;
+  /** Alamat lain yang ikut menerima surat yang sama, mis. pewawancara. */
+  tembusan?: string[];
   perihal: string;
   teks: string;
+  /** Lampiran undangan kalender, kalau suratnya membawa jadwal. */
+  ics?: { isi: string; metode: 'REQUEST' | 'CANCEL' };
 }): Promise<HasilKirim> {
   const t = transporter();
   if (!t) {
@@ -68,11 +73,43 @@ async function kirim(args: {
       from: { name: t.env.SMTP_FROM_NAME, address: t.env.SMTP_FROM_EMAIL },
       replyTo: t.env.SMTP_REPLY_TO ?? t.env.SMTP_FROM_EMAIL,
       to: args.ke,
+      cc: args.tembusan?.length ? args.tembusan : undefined,
       subject: args.perihal,
       // Teks polos saja, bukan HTML. Lebih kecil kemungkinannya masuk folder
       // spam, terbaca di semua aplikasi email, dan tidak ada gambar yang gagal
       // muncul di koneksi lambat.
       text: args.teks,
+      /**
+       * Undangan kalender dikirim DUA KALI dalam satu surat, dan itu memang
+       * yang benar:
+       *
+       *   - sebagai bagian isi (`alternatives`) supaya Gmail mengenalinya dan
+       *     memunculkan kotak jadwal beserta tombol "Ya / Mungkin / Tidak"
+       *     langsung di dalam suratnya;
+       *   - sebagai lampiran berkas supaya aplikasi email yang tidak membaca
+       *     bagian isi — sebagian Outlook lama, beberapa aplikasi ponsel —
+       *     tetap bisa membukanya dengan satu ketukan.
+       *
+       * Penerima hanya melihat satu jadwal: keduanya memakai penanda acara yang
+       * sama, jadi kalender menganggapnya satu.
+       */
+      alternatives: args.ics
+        ? [
+            {
+              contentType: `text/calendar; charset=utf-8; method=${args.ics.metode}`,
+              content: args.ics.isi,
+            },
+          ]
+        : undefined,
+      attachments: args.ics
+        ? [
+            {
+              filename: 'jadwal-interview.ics',
+              contentType: `text/calendar; charset=utf-8; method=${args.ics.metode}`,
+              content: args.ics.isi,
+            },
+          ]
+        : undefined,
     });
     return { terkirim: true };
   } catch (error) {
@@ -192,6 +229,109 @@ export async function kirimPenolakan(args: {
       '---',
       'Email ini dikirim otomatis oleh sistem rekrutmen Infarm.',
     ].join('\n'),
+  });
+}
+
+/**
+ * Undangan interview, membawa jadwalnya sebagai lampiran kalender.
+ *
+ * TIDAK ikut dimatikan oleh `MAIL_PENOLAKAN_AKTIF`. Saklar itu menjaga surat
+ * penolakan, yang menyangkut kebijakan bagaimana kabar buruk disampaikan.
+ * Undangan interview adalah kebalikannya: kandidat memang harus diberi tahu,
+ * dan menahannya berarti dia tidak datang.
+ *
+ * Kandidat yang ditandai CADANGAN tidak pernah sampai ke sini — pemanggilnya
+ * hanya menjalankan fungsi ini untuk keputusan INTERVIEW.
+ */
+export async function kirimJadwalInterview(args: {
+  ke: string;
+  nama: string | null;
+  /** Pewawancara dan alamat HRD, ikut menerima surat dan undangan yang sama. */
+  tembusan: string[];
+  mulai: Date;
+  menit: number;
+  lokasi: string | null;
+  pewawancara: string | null;
+  catatan: string | null;
+  posisi: string | null;
+  /** Penanda tetap acara & nomor revisinya, dari sesi yang bersangkutan. */
+  uid: string;
+  revisi: number;
+  /** True kalau ini jadwal yang diperbarui, bukan yang pertama. */
+  perubahan: boolean;
+}): Promise<HasilKirim> {
+  const smtp = readSmtpEnv();
+  if (!smtp) {
+    return {
+      terkirim: false,
+      sebab: 'BELUM_DIATUR',
+      alasan: 'Pengaturan pengiriman email (SMTP_*) belum diisi.',
+    };
+  }
+
+  const sapaan = args.nama ? `Yth. ${args.nama},` : 'Yth. Bapak/Ibu,';
+  const waktu = tulisWaktuWib(args.mulai);
+  const judul = args.posisi
+    ? `Interview ${args.posisi} — Infarm`
+    : 'Interview Rekrutmen — Infarm';
+
+  const rincian = [
+    `  Hari & waktu : ${waktu}`,
+    `  Perkiraan    : ${args.menit} menit`,
+    ...(args.lokasi ? [`  Tempat       : ${args.lokasi}`] : []),
+    ...(args.pewawancara ? [`  Bertemu      : ${args.pewawancara}`] : []),
+  ];
+
+  const teks = [
+    sapaan,
+    '',
+    args.perubahan
+      ? 'Jadwal interview Bapak/Ibu di Infarm mengalami perubahan. Berikut jadwal'
+      : 'Selamat, Bapak/Ibu kami undang untuk mengikuti tahap interview di Infarm.',
+    args.perubahan ? 'yang berlaku sekarang:' : 'Berikut rinciannya:',
+    '',
+    ...rincian,
+    '',
+    ...(args.catatan ? [args.catatan, ''] : []),
+    'Undangan ini disertai berkas jadwal. Apabila Bapak/Ibu membuka email melalui',
+    'Gmail, jadwalnya dapat langsung ditambahkan ke Google Calendar lewat tombol',
+    'yang muncul di atas pesan ini.',
+    '',
+    'Mohon balas email ini apabila waktu tersebut berhalangan, agar dapat kami',
+    'jadwalkan ulang.',
+    '',
+    'Hormat kami,',
+    'Tim Rekrutmen Infarm',
+    '',
+    '---',
+    'Email ini dikirim otomatis oleh sistem rekrutmen Infarm.',
+  ].join('\n');
+
+  const ics = buatIcs({
+    uid: args.uid,
+    revisi: args.revisi,
+    judul,
+    mulai: args.mulai,
+    menit: args.menit,
+    lokasi: args.lokasi,
+    // Keterangan acara sengaja ringkas: isinya ikut terbaca siapa pun yang
+    // melihat kalender penerima, termasuk di layar yang sedang dibagikan.
+    keterangan: args.catatan,
+    penyelenggara: { nama: smtp.SMTP_FROM_NAME, email: smtp.SMTP_FROM_EMAIL },
+    peserta: [
+      { nama: args.nama, email: args.ke },
+      ...args.tembusan.map((email) => ({ email })),
+    ],
+  });
+
+  return kirim({
+    ke: args.ke,
+    tembusan: args.tembusan,
+    perihal: args.perubahan
+      ? `Perubahan Jadwal Interview — Infarm`
+      : `Undangan Interview — Infarm`,
+    teks,
+    ics: { isi: ics, metode: 'REQUEST' },
   });
 }
 

@@ -3,7 +3,7 @@ import { ApplicationStatus, ReviewAction } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
-import { createTestSession } from '@/lib/sessions';
+import { createTestSession, tandaiUndanganTerkirim } from '@/lib/sessions';
 import { kirimPenolakan, kirimUndanganTest } from '@/lib/mailer';
 
 export const dynamic = 'force-dynamic';
@@ -11,6 +11,14 @@ export const dynamic = 'force-dynamic';
 const bodySchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('ABAIKAN'), note: z.string().max(2000).optional() }),
   z.object({ action: z.literal('BUKA_LAGI') }),
+  /**
+   * Ditahan dulu: CV sudah dibaca, keputusannya belum diambil.
+   *
+   * Tidak mengirim surat apa pun. Pelamar yang sedang dipertimbangkan belum
+   * punya kabar yang layak disampaikan, dan mengirim "mohon menunggu" hanya
+   * memancing pertanyaan susulan yang tidak bisa dijawab HRD.
+   */
+  z.object({ action: z.literal('TUNDA'), note: z.string().max(2000).optional() }),
   z.object({
     action: z.literal('BUAT_LINK'),
     testCodes: z.array(z.string().min(1)).min(1),
@@ -63,6 +71,18 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         });
         return NextResponse.json({ ok: true, email });
       }
+
+      case 'TUNDA':
+        await prisma.application.update({
+          where: { id: lamaran.id },
+          data: {
+            status: ApplicationStatus.ON_HOLD,
+            note: body.note || null,
+            handledById: user.id,
+            handledAt: new Date(),
+          },
+        });
+        return NextResponse.json({ ok: true });
 
       case 'BUKA_LAGI':
         await prisma.application.update({
@@ -125,6 +145,17 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           namaTest: namaTest.map((t) => t.name),
         });
 
+        /**
+         * Masa berlaku baru mulai berjalan sekarang, bukan sejak sesi dibuat.
+         *
+         * Kalau suratnya gagal, jamnya sengaja TIDAK dijalankan: batas sementara
+         * dari waktu pembuatan tetap berlaku sebagai pengaman, dan hitungannya
+         * baru diperbarui ketika undangan itu benar-benar terkirim.
+         */
+        const berlakuSampai = email.terkirim
+          ? ((await tandaiUndanganTerkirim(session.id)) ?? expiresAt)
+          : expiresAt;
+
         await prisma.reviewLog.create({
           data: {
             testSessionId: session.id,
@@ -141,7 +172,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           ok: true,
           sessionId: session.id,
           link,
-          expiresAt,
+          expiresAt: berlakuSampai,
+          terkirim: email.terkirim,
           email,
         });
       }

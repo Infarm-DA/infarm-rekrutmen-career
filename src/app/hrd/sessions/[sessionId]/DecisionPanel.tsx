@@ -46,6 +46,7 @@ export function DecisionPanel({
   decidedBy,
   decidedAt,
   adaHasil,
+  penolakanMenyala,
 }: {
   sessionId: string;
   decision: HiringDecision | null;
@@ -54,6 +55,8 @@ export function DecisionPanel({
   decidedAt: string | null;
   /** Minimal satu test sudah selesai. Tanpa ini keputusan tidak bisa diambil. */
   adaHasil: boolean;
+  /** Surat penolakan sedang menyala — memutuskan "tidak lolos" akan mengirim surat. */
+  penolakanMenyala: boolean;
 }) {
   const router = useRouter();
   const [pilih, setPilih] = useState<HiringDecision | null>(decision);
@@ -226,10 +229,25 @@ export function DecisionPanel({
             )}
           </div>
 
-          <p className="mt-3 text-xs text-slate-400">
-            Aplikasi tidak mengirim pemberitahuan apa pun ke pelamar. Keputusan ini tercatat untuk
-            keperluan internal, dan ikut masuk riwayat sesi.
-          </p>
+          {/* Kalimat ini menentukan apakah HRD menekan tombol dengan tenang atau
+              tidak, jadi harus mengikuti keadaan sebenarnya — bukan kalimat
+              umum yang aman. */}
+          {pilih === 'REJECTED' && penolakanMenyala ? (
+            <p className="mt-3 rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+              <strong>Pelamar akan menerima surat pemberitahuan.</strong> Surat yang sudah terkirim
+              tidak bisa ditarik kembali. Alasan yang Anda tulis <strong>tidak</strong> ikut
+              dikirim — itu catatan internal.
+            </p>
+          ) : (
+            <p className="mt-3 text-xs text-slate-400">
+              {pilih === 'RESERVE'
+                ? 'Kandidat cadangan tidak menerima surat apa pun. '
+                : 'Aplikasi tidak mengirim pemberitahuan apa pun ke pelamar untuk keputusan ini. '}
+              Keputusannya tercatat untuk keperluan internal dan ikut masuk riwayat sesi.
+              {pilih === 'INTERVIEW' &&
+                ' Undangan interview dikirim terpisah setelah jadwalnya diatur.'}
+            </p>
+          )}
         </div>
       )}
     </section>

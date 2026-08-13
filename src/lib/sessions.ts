@@ -2,6 +2,7 @@ import { AttemptStatus, HiringDecision, SessionStatus } from '@prisma/client';
 import { prisma } from './prisma';
 import { buildCandidateLink, issueCandidateToken } from './candidate-token';
 import { isAttemptFinished } from './candidate-session';
+import { uidInterview } from './kalender';
 
 export type CreateSessionInput = {
   /** Kode test URUT sesuai urutan pengerjaan, mis. ["DISC", "HOLLAND", "PAPI"]. */
@@ -43,7 +44,10 @@ export async function createTestSession(input: CreateSessionInput) {
       tokenVersion: token.tokenVersion,
       invitedEmail: input.invitedEmail?.toLowerCase().trim() ?? null,
       invitedAt: input.invitedEmail ? new Date() : null,
+      // Sementara. Dihitung ulang oleh tandaiUndanganTerkirim() begitu suratnya
+      // benar-benar sampai — lihat catatan pada TestSession.expiresAt.
       expiresAt,
+      validForDays,
       createdById: input.createdById ?? null,
       attempts: {
         create: input.testCodes.map((code, i) => {
@@ -343,6 +347,107 @@ export async function setHiringDecision(args: {
       decisionNote: alasan || null,
       decidedById: olehId,
       decidedAt: new Date(),
+    },
+  });
+}
+
+/**
+ * Menandai bahwa undangan test benar-benar sampai ke kandidat, lalu menghitung
+ * ulang masa berlakunya dari saat itu.
+ *
+ * Dipanggil setelah pengiriman BERHASIL. Kalau surat gagal, fungsi ini tidak
+ * dijalankan dan sesi tetap memakai batas sementara dari waktu pembuatan — itu
+ * disengaja: link yang tidak pernah sampai ke siapa pun tidak boleh berlaku
+ * selamanya hanya karena jamnya belum mulai berjalan.
+ *
+ * Idempoten dan hanya berlaku sekali. Kiriman kedua atas sesi yang sama tidak
+ * menggeser apa pun; kalau ia ikut menggeser, tombol "kirim ulang" berubah
+ * menjadi perpanjangan tanpa batas yang tidak terlihat di layar mana pun.
+ * Memperpanjang dengan sengaja tetap bisa lewat extendSession().
+ */
+export async function tandaiUndanganTerkirim(sessionId: string) {
+  const sekarang = new Date();
+
+  const hasil = await prisma.testSession.updateMany({
+    where: { id: sessionId, linkSentAt: null },
+    data: { linkSentAt: sekarang },
+  });
+  if (hasil.count === 0) return null;
+
+  const session = await prisma.testSession.findUniqueOrThrow({
+    where: { id: sessionId },
+    select: { validForDays: true },
+  });
+
+  const expiresAt = new Date(sekarang.getTime() + session.validForDays * 24 * 60 * 60 * 1000);
+  await prisma.testSession.update({ where: { id: sessionId }, data: { expiresAt } });
+
+  return expiresAt;
+}
+
+export type JadwalInterview = {
+  mulai: Date;
+  menit: number;
+  lokasi: string | null;
+  pewawancara: string | null;
+  catatan: string | null;
+  tamu: string[];
+};
+
+/**
+ * Menyimpan jadwal interview.
+ *
+ * Hanya boleh untuk sesi yang keputusannya INTERVIEW. Menjadwalkan kandidat yang
+ * belum diputuskan — atau yang justru sudah ditolak — berarti mengirim undangan
+ * yang tidak pernah dimaksudkan siapa pun.
+ *
+ * Nomor revisi dinaikkan setiap kali disimpan, sedangkan penanda acaranya
+ * dipertahankan. Itulah yang membuat kalender kandidat MENIMPA jadwal lama alih-
+ * alih menambah acara kedua di jam yang berbeda.
+ */
+export async function setJadwalInterview(args: {
+  sessionId: string;
+  jadwal: JadwalInterview;
+  olehId: string;
+}) {
+  const { sessionId, jadwal } = args;
+
+  const session = await prisma.testSession.findUnique({
+    where: { id: sessionId },
+    select: { id: true, hiringDecision: true, interviewUid: true, interviewRevision: true },
+  });
+  if (!session) throw new SessionActionError('Sesi tidak ditemukan.');
+
+  if (session.hiringDecision !== HiringDecision.INTERVIEW) {
+    throw new SessionActionError(
+      'Jadwal interview hanya bisa diatur untuk kandidat yang keputusannya "Lanjut ke interview".',
+    );
+  }
+
+  if (jadwal.menit < 15 || jadwal.menit > 480) {
+    throw new SessionActionError('Perkiraan durasi interview antara 15 dan 480 menit.');
+  }
+
+  // Jadwal di masa lalu ditolak: undangannya akan sampai ke kalender kandidat
+  // sebagai acara yang sudah lewat, dan tidak ada yang melihatnya.
+  if (jadwal.mulai.getTime() <= Date.now()) {
+    throw new SessionActionError('Waktu interview harus setelah saat ini.');
+  }
+
+  const pertamaKali = session.interviewUid === null;
+
+  return prisma.testSession.update({
+    where: { id: sessionId },
+    data: {
+      interviewAt: jadwal.mulai,
+      interviewMinutes: jadwal.menit,
+      interviewLocation: jadwal.lokasi,
+      interviewHost: jadwal.pewawancara,
+      interviewNote: jadwal.catatan,
+      interviewGuests: jadwal.tamu,
+      // Penanda acara dibuat sekali saja dan tidak pernah berganti sesudahnya.
+      interviewUid: session.interviewUid ?? uidInterview(sessionId, 'infarm.co.id'),
+      interviewRevision: pertamaKali ? 0 : session.interviewRevision + 1,
     },
   });
 }

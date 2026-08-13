@@ -17,7 +17,7 @@ export type LamaranItem = {
   sourceUrl: string | null;
   receivedAt: string;
   bodyText: string | null;
-  status: 'NEW' | 'LINKED' | 'IGNORED';
+  status: 'NEW' | 'LINKED' | 'ON_HOLD' | 'IGNORED';
   testSessionId: string | null;
   note: string | null;
   handledBy: string | null;
@@ -54,6 +54,7 @@ type HasilKirim =
 const statusLabel: Record<LamaranItem['status'], { text: string; cls: string }> = {
   NEW: { text: 'Belum discreening', cls: 'bg-sky-100 text-sky-800' },
   LINKED: { text: 'Lolos — sudah dibuatkan link', cls: 'bg-brand-100 text-brand-700' },
+  ON_HOLD: { text: 'Tunda — masih dipertimbangkan', cls: 'bg-amber-100 text-amber-800' },
   IGNORED: { text: 'Tidak lolos', cls: 'bg-slate-200 text-slate-600' },
 };
 
@@ -78,6 +79,9 @@ const ALASAN = [
 const SARINGAN = [
   { key: 'NEW', text: 'Belum discreening' },
   { key: 'LINKED', text: 'Lolos' },
+  // Diletakkan sebelum "Tidak lolos" karena ini pekerjaan yang belum tuntas —
+  // urutannya mengikuti perjalanan satu lamaran, bukan abjad.
+  { key: 'ON_HOLD', text: 'Tunda' },
   { key: 'IGNORED', text: 'Tidak lolos' },
   { key: 'ALL', text: 'Semua' },
 ] as const;
@@ -162,6 +166,8 @@ export default function LamaranList({
   const [tolakFor, setTolakFor] = useState<string | null>(null);
   const [alasan, setAlasan] = useState<string>(ALASAN[0]);
   const [alasanLain, setAlasanLain] = useState('');
+  const [tundaFor, setTundaFor] = useState<string | null>(null);
+  const [catatanTunda, setCatatanTunda] = useState('');
 
   const jumlah = (k: Saringan) =>
     k === 'ALL' ? items.length : items.filter((i) => i.status === k).length;
@@ -423,26 +429,45 @@ export default function LamaranList({
                     Lolos — buat link test
                   </button>
                 )}
-                {it.status === 'NEW' ? (
+                {/* Tunda hanya ditawarkan pada lamaran yang belum diputuskan.
+                    Menawarkannya lagi pada yang SUDAH ditunda tidak berarti apa-
+                    apa, dan pada yang sudah tidak lolos justru membingungkan. */}
+                {it.status === 'NEW' && (
+                  <button
+                    onClick={() => {
+                      setTundaFor(tundaFor === it.id ? null : it.id);
+                      setCatatanTunda('');
+                      setOpenFor(null);
+                      setTolakFor(null);
+                    }}
+                    disabled={sedang}
+                    className="rounded-lg border border-amber-300 px-3 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-50 disabled:opacity-50"
+                  >
+                    Tunda
+                  </button>
+                )}
+                {it.status === 'NEW' || it.status === 'ON_HOLD' ? (
                   <button
                     onClick={() => {
                       setTolakFor(tolakFor === it.id ? null : it.id);
                       setAlasan(ALASAN[0]);
                       setAlasanLain('');
                       setOpenFor(null);
+                      setTundaFor(null);
                     }}
                     disabled={sedang}
                     className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 disabled:opacity-50"
                   >
                     Tidak lolos
                   </button>
-                ) : it.status === 'IGNORED' ? (
+                ) : null}
+                {it.status === 'IGNORED' || it.status === 'ON_HOLD' ? (
                   <button
                     onClick={() => act(it.id, { action: 'BUKA_LAGI' })}
                     disabled={sedang}
                     className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-brand-300 hover:text-brand-700 disabled:opacity-50"
                   >
-                    Buka lagi
+                    {it.status === 'ON_HOLD' ? 'Batalkan tunda' : 'Buka lagi'}
                   </button>
                 ) : null}
               </div>
@@ -456,6 +481,53 @@ export default function LamaranList({
                   {it.bodyText}
                 </pre>
               </details>
+            )}
+
+            {tundaFor === it.id && (
+              <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
+                <label
+                  className="mb-1 block text-sm font-medium text-amber-900"
+                  htmlFor={`tunda-${it.id}`}
+                >
+                  Kenapa ditunda? <span className="font-normal text-amber-700">(boleh kosong)</span>
+                </label>
+                <input
+                  id={`tunda-${it.id}`}
+                  value={catatanTunda}
+                  onChange={(e) => setCatatanTunda(e.target.value)}
+                  placeholder="mis. menunggu pembanding, atau menunggu konfirmasi user"
+                  className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300 sm:max-w-md"
+                />
+                <p className="mt-2 text-xs text-amber-800">
+                  Pelamar <strong>tidak</strong> menerima surat apa pun. Lamarannya pindah ke
+                  saringan <strong>Tunda</strong> dan tetap terhitung sebagai pekerjaan yang belum
+                  selesai, jadi tidak hilang dari perhatian.
+                </p>
+
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    onClick={async () => {
+                      const out = await act(it.id, {
+                        action: 'TUNDA',
+                        note: catatanTunda.trim() || undefined,
+                      });
+                      if (!out) return;
+                      setTundaFor(null);
+                      setNotice('Lamaran ditandai Tunda. Tidak ada surat yang dikirim.');
+                    }}
+                    disabled={sedang}
+                    className="rounded-lg bg-amber-600 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-amber-700 disabled:opacity-50"
+                  >
+                    {sedang ? 'Menyimpan…' : 'Tandai tunda'}
+                  </button>
+                  <button
+                    onClick={() => setTundaFor(null)}
+                    className="rounded-lg border border-amber-300 px-4 py-1.5 text-sm font-semibold text-amber-800 transition hover:bg-amber-100"
+                  >
+                    Batal
+                  </button>
+                </div>
+              </div>
             )}
 
             {tolakFor === it.id && (

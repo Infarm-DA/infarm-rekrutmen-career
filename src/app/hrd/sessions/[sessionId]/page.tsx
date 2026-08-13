@@ -9,8 +9,11 @@ import {
   resultStatusLabel,
   sessionStatusLabel,
 } from '@/lib/labels';
+import { tulisWaktuWib, untukKotakIsian } from '@/lib/kalender';
+import { statusPengiriman } from '@/lib/mailer';
 import { ExtraTimeButton, SessionActions } from './SessionActions';
 import { DecisionPanel } from './DecisionPanel';
+import { InterviewPanel } from './InterviewPanel';
 
 export const dynamic = 'force-dynamic';
 
@@ -78,8 +81,38 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
           decidedBy={session.decidedBy?.name ?? null}
           decidedAt={session.decidedAt?.toISOString() ?? null}
           adaHasil={session.attempts.some((a) => a.result)}
+          penolakanMenyala={statusPengiriman().penolakanMenyala}
         />
       </div>
+
+      {/* Hanya untuk yang diputuskan lanjut. Kandidat cadangan memang tidak
+          dijadwalkan dan tidak menerima surat apa pun — panelnya tidak muncul,
+          jadi tidak ada tombol yang bisa tertekan tanpa sengaja. */}
+      {session.hiringDecision === 'INTERVIEW' && (
+        <div className="mt-4">
+          <InterviewPanel
+            sessionId={session.id}
+            tujuan={session.invitedEmail ?? c?.email ?? null}
+            smtpSiap={statusPengiriman().smtpSiap}
+            jadwal={
+              session.interviewAt
+                ? {
+                    mulai: untukKotakIsian(session.interviewAt),
+                    mulaiTeks: tulisWaktuWib(session.interviewAt),
+                    menit: session.interviewMinutes,
+                    lokasi: session.interviewLocation,
+                    pewawancara: session.interviewHost,
+                    catatan: session.interviewNote,
+                    tamu: session.interviewGuests,
+                    terkirimPada: session.interviewSentAt
+                      ? formatDateTime(session.interviewSentAt)
+                      : null,
+                  }
+                : null
+            }
+          />
+        </div>
+      )}
 
       <section className="mt-4 rounded-lg border border-slate-200 bg-white p-5">
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">

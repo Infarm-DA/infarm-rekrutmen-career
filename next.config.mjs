@@ -25,6 +25,16 @@ const securityHeaders = [
   // Wajib HTTPS selama dua tahun ke depan, termasuk subdomain.
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
   { key: 'X-DNS-Prefetch-Control', value: 'off' },
+  // Tidak ada satu halaman pun di aplikasi ini yang pantas muncul di hasil
+  // pencarian. Yang paling berbahaya adalah link kandidat: tanda tangannya ada
+  // di URL, jadi satu link yang terindeks sama dengan sesi test yang terbuka
+  // untuk umum. Link bisa bocor tanpa ada yang salah — kandidat menempelkannya
+  // di forum, atau toolbar peramban mengirimkan alamat yang dibuka.
+  //
+  // Sengaja lewat header, BUKAN robots.txt: `Disallow` justru membuat perayap
+  // tidak pernah membuka halamannya, sehingga larangan indeksnya tidak terbaca,
+  // dan alamatnya tetap bisa muncul kalau ditemukan dari tautan lain.
+  { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive, nosnippet' },
 ];
 
 const nextConfig = {

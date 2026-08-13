@@ -196,7 +196,26 @@ model TestSession {
   invitedAt    DateTime? @map("invited_at")
 
   /// Batas akhir keseluruhan sesi. Setelah ini link tidak bisa dipakai.
+  ///
+  /// Diisi dua kali. Saat sesi dibuat, nilainya sementara — dihitung dari waktu
+  /// pembuatan. Begitu undangannya benar-benar terkirim, nilainya DIHITUNG ULANG
+  /// dari saat pengiriman, karena masa berlaku baru masuk akal sejak kandidat
+  /// menerima linknya.
+  ///
+  /// Bedanya nyaris nol kalau surat langsung terkirim. Yang membuat ini perlu
+  /// adalah pengiriman yang GAGAL: HRD menyalin linknya lalu mengirim sendiri
+  /// keesokan harinya, dan tanpa perhitungan ulang kandidat menerima link tujuh
+  /// hari yang sisanya tinggal enam.
   expiresAt   DateTime  @map("expires_at")
+  /// Berapa hari link ini berlaku, disimpan supaya expiresAt bisa dihitung ulang
+  /// saat pengiriman berhasil — bukan sekadar diperpanjang menebak-nebak.
+  validForDays Int      @default(7) @map("valid_for_days")
+  /// Kapan undangannya benar-benar terkirim. Kosong = belum pernah sampai.
+  ///
+  /// Hanya diisi SEKALI, pada pengiriman pertama yang berhasil. Kalau kiriman
+  /// ulang ikut mengisinya, tombol "kirim ulang" berubah jadi perpanjangan masa
+  /// berlaku tanpa batas — dan itu bukan keputusan yang boleh diambil diam-diam.
+  linkSentAt  DateTime? @map("link_sent_at")
   startedAt   DateTime? @map("started_at")
   completedAt DateTime? @map("completed_at")
 
@@ -222,6 +241,38 @@ model TestSession {
   decidedById      String?         @map("decided_by_id")
   decidedBy        HrdUser?        @relation("SessionDecisions", fields: [decidedById], references: [id], onDelete: SetNull)
   decidedAt        DateTime?       @map("decided_at")
+
+  // --- Jadwal interview (hanya untuk keputusan INTERVIEW) ---
+  //
+  // Undangannya dikirim sebagai lampiran jadwal pada email, bukan lewat
+  // sambungan langsung ke Google Calendar. Alasannya: lampiran jadwal juga
+  // masuk ke kalender KANDIDAT, apa pun layanan email yang dia pakai,
+  // sedangkan sambungan langsung hanya menulis ke kalender HRD.
+
+  /// Waktu mulai interview, disimpan sebagai titik waktu absolut.
+  interviewAt       DateTime? @map("interview_at")
+  interviewMinutes  Int       @default(60) @map("interview_minutes")
+  /// Alamat kantor atau tautan rapat daring. Aplikasi tidak membuatkan tautan
+  /// rapat sendiri — HRD menempelkan yang sudah dibuatnya.
+  interviewLocation String?   @map("interview_location")
+  /// Nama pewawancara, ditampilkan ke kandidat supaya tahu akan bertemu siapa.
+  interviewHost     String?   @map("interview_host")
+  /// Pesan tambahan untuk kandidat, mis. berkas yang perlu dibawa.
+  interviewNote     String?   @map("interview_note")
+  /// Alamat lain yang ikut diundang, mis. manajer yang akan mewawancarai.
+  interviewGuests   String[]  @map("interview_guests")
+
+  /// Penanda tetap acara ini di kalender penerima.
+  ///
+  /// WAJIB tidak berubah selama sesi ini hidup. Kalau jadwalnya diperbarui dan
+  /// penandanya ikut berganti, kalender kandidat menganggapnya acara BARU —
+  /// jadwal lama tetap tertinggal di sana dan kandidat melihat dua undangan
+  /// dengan jam berbeda.
+  interviewUid      String?   @map("interview_uid")
+  /// Nomor urut revisi jadwal. Kalender hanya mau menimpa acara lama kalau
+  /// nomornya lebih besar dari yang sudah tersimpan.
+  interviewRevision Int       @default(0) @map("interview_revision")
+  interviewSentAt   DateTime? @map("interview_sent_at")
 
   attempts     TestAttempt[]
   reviewLogs   ReviewLog[]
@@ -812,6 +863,13 @@ enum ApplicationStatus {
   NEW
   /// Sudah dibuatkan link test.
   LINKED
+  /// CV sudah dibaca, keputusannya ditahan dulu.
+  ///
+  /// Sengaja BUKAN sekadar catatan pada status NEW: lamaran yang sedang
+  /// dipertimbangkan perlu bisa disaring tersendiri, supaya tidak tenggelam di
+  /// antara lamaran yang belum pernah dibuka sama sekali. Tetap dihitung sebagai
+  /// pekerjaan yang belum tuntas — berbeda dari IGNORED yang sudah selesai.
+  ON_HOLD
   /// Bukan lamaran, atau diputuskan tidak diproses.
   IGNORED
 }

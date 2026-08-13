@@ -11,8 +11,11 @@ import {
   reactivateSession,
   reissueSessionLink,
   setHiringDecision,
+  setJadwalInterview,
 } from '@/lib/sessions';
-import { kirimPenolakan } from '@/lib/mailer';
+import { kirimJadwalInterview, kirimPenolakan } from '@/lib/mailer';
+import { bacaWaktuWib } from '@/lib/kalender';
+import { readSmtpEnv } from '@/lib/env';
 
 /**
  * Kendali HRD atas sesi yang sudah terlanjur dibuat: batalkan, aktifkan lagi,
@@ -38,6 +41,22 @@ const bodySchema = z.discriminatedUnion('action', [
     // null = mencabut keputusan yang sudah tercatat.
     decision: z.enum(['INTERVIEW', 'REJECTED', 'RESERVE']).nullable(),
     note: z.string().max(2000).optional(),
+  }),
+  z.object({
+    action: z.literal('SCHEDULE_INTERVIEW'),
+    /** "2026-08-20T14:00" — dibaca sebagai waktu WIB, lihat bacaWaktuWib(). */
+    mulai: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, 'Format waktu tidak dikenali.'),
+    menit: z.number().int().min(15).max(480).default(60),
+    lokasi: z.string().max(500).optional(),
+    pewawancara: z.string().max(200).optional(),
+    catatan: z.string().max(2000).optional(),
+    tamu: z.array(z.string().email('Alamat pewawancara tidak sah.')).max(10).default([]),
+    /**
+     * Kirim undangannya sekarang. Dimatikan berarti jadwalnya hanya disimpan —
+     * berguna saat waktunya masih mungkin bergeser dan HRD belum mau kandidat
+     * menerima undangan yang sebentar lagi ditarik lagi.
+     */
+    kirim: z.boolean().default(true),
   }),
 ]);
 
@@ -174,6 +193,107 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
             note += ' Pemberitahuan tidak dikirim: kandidat tidak punya alamat email.';
           }
         }
+        break;
+      }
+      case 'SCHEDULE_INTERVIEW': {
+        const mulai = bacaWaktuWib(body.mulai);
+        if (!mulai) {
+          return NextResponse.json({ message: 'Waktu interview tidak sah.' }, { status: 400 });
+        }
+
+        const sebelum = await prisma.testSession.findUnique({
+          where: { id: params.sessionId },
+          select: { interviewSentAt: true },
+        });
+        const perubahan = sebelum?.interviewSentAt !== null;
+
+        const session = await setJadwalInterview({
+          sessionId: params.sessionId,
+          jadwal: {
+            mulai,
+            menit: body.menit,
+            lokasi: body.lokasi?.trim() || null,
+            pewawancara: body.pewawancara?.trim() || null,
+            catatan: body.catatan?.trim() || null,
+            tamu: body.tamu.map((t) => t.toLowerCase().trim()),
+          },
+          olehId: user.id,
+        });
+
+        note = `${perubahan ? 'Mengubah' : 'Mengatur'} jadwal interview: ${fmt(mulai)}, ${body.menit} menit` +
+          (body.lokasi ? ` di ${body.lokasi.trim()}` : '') + '.';
+        payload = {
+          interviewAt: session.interviewAt,
+          interviewMinutes: session.interviewMinutes,
+        };
+
+        if (!body.kirim) {
+          note += ' Undangan belum dikirim — jadwal baru disimpan.';
+          break;
+        }
+
+        const tujuan = await prisma.testSession.findUniqueOrThrow({
+          where: { id: params.sessionId },
+          select: {
+            invitedEmail: true,
+            candidate: { select: { fullName: true, email: true, positionApplied: true } },
+            applications: { select: { positionApplied: true }, take: 1 },
+          },
+        });
+        const ke = tujuan.invitedEmail ?? tujuan.candidate?.email ?? null;
+
+        if (!ke) {
+          note += ' Undangan tidak dikirim: kandidat tidak punya alamat email.';
+          break;
+        }
+
+        /**
+         * Salinan untuk kotak surat HRD sendiri.
+         *
+         * Bukan sekadar arsip: alamat itu ikut tercatat sebagai peserta pada
+         * undangan kalendernya, sehingga jadwal yang sama muncul di kalender akun
+         * tersebut. Tanpa ini, satu-satunya yang punya jadwalnya di kalender
+         * adalah kandidat.
+         */
+        const smtp = readSmtpEnv();
+        const tembusan = Array.from(
+          new Set(
+            [...body.tamu.map((t) => t.toLowerCase().trim()), smtp?.SMTP_FROM_EMAIL ?? null]
+              .filter((v): v is string => Boolean(v))
+              // Kandidat sudah jadi penerima utama; jangan sampai dobel.
+              .filter((v) => v !== ke.toLowerCase()),
+          ),
+        );
+
+        const email = await kirimJadwalInterview({
+          ke,
+          nama: tujuan.candidate?.fullName ?? null,
+          tembusan,
+          mulai,
+          menit: body.menit,
+          lokasi: body.lokasi?.trim() || null,
+          pewawancara: body.pewawancara?.trim() || null,
+          catatan: body.catatan?.trim() || null,
+          posisi:
+            tujuan.candidate?.positionApplied ?? tujuan.applications[0]?.positionApplied ?? null,
+          uid: session.interviewUid!,
+          revisi: session.interviewRevision,
+          perubahan,
+        });
+
+        if (email.terkirim) {
+          await prisma.testSession.update({
+            where: { id: params.sessionId },
+            data: { interviewSentAt: new Date() },
+          });
+        }
+
+        payload = { ...payload, email };
+        note +=
+          ' ' +
+          (email.terkirim
+            ? `Undangan dikirim ke ${[ke, ...tembusan].join(', ')}.`
+            : `Undangan TIDAK terkirim ke ${ke} — ${email.alasan}`);
         break;
       }
     }

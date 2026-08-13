@@ -1,0 +1,196 @@
+/**
+ * Pembuat berkas undangan kalender (format iCalendar / .ics).
+ *
+ * Dipakai mengirim jadwal interview. Gmail mengenali lampiran ini dan langsung
+ * menampilkan kotak jadwal beserta tombol "Ya / Mungkin / Tidak" di dalam
+ * suratnya, lalu memasukkannya ke Google Calendar penerima. Outlook, Apple
+ * Calendar, dan aplikasi email ponsel memperlakukannya dengan cara yang sama.
+ *
+ * Dipilih daripada menulis langsung ke Google Calendar lewat API karena satu
+ * alasan yang menentukan: cara ini juga masuk ke kalender KANDIDAT, apa pun
+ * layanan email yang dia pakai. Sambungan langsung hanya menulis ke kalender
+ * HRD, sehingga kandidat tetap harus diundang terpisah — pekerjaannya jadi dua
+ * kali, dan yang paling perlu diingatkan justru tidak terbantu.
+ *
+ * Ditulis sendiri, bukan memakai pustaka: formatnya beberapa puluh baris teks
+ * dan yang kita butuhkan hanya satu jenis acara.
+ */
+
+/** Zona waktu perusahaan. Seluruh jadwal dibaca dan ditulis dalam waktu ini. */
+export const ZONA_WIB = 'Asia/Jakarta';
+
+export type UndanganKalender = {
+  /** Penanda tetap acara. Harus sama setiap kali jadwal yang sama dikirim ulang. */
+  uid: string;
+  /** Nomor revisi. Naik setiap jadwal diperbarui, supaya kalender mau menimpa. */
+  revisi: number;
+  judul: string;
+  mulai: Date;
+  menit: number;
+  /** Alamat kantor atau tautan rapat daring. */
+  lokasi?: string | null;
+  keterangan?: string | null;
+  penyelenggara: { nama: string; email: string };
+  /** Kandidat dan siapa pun yang ikut diundang. */
+  peserta: Array<{ nama?: string | null; email: string }>;
+  /** True untuk membatalkan acara yang sudah pernah dikirim. */
+  dibatalkan?: boolean;
+};
+
+/**
+ * Waktu iCalendar dalam UTC, mis. 20260820T070000Z.
+ *
+ * Sengaja selalu UTC, bukan waktu lokal dengan penanda zona: bentuk ini tidak
+ * membutuhkan definisi zona waktu di dalam berkas, dan setiap kalender
+ * menampilkannya kembali menurut zona penerimanya sendiri — kandidat yang sedang
+ * di luar negeri tetap melihat jam yang benar untuk dirinya.
+ */
+function waktuUtc(d: Date): string {
+  return `${d.toISOString().replace(/[-:]/g, '').split('.')[0]}Z`;
+}
+
+/**
+ * Membersihkan teks agar aman ditaruh sebagai nilai properti.
+ *
+ * Titik koma, koma, dan garis miring terbalik adalah pemisah dalam format ini;
+ * kalau ikut apa adanya, satu koma pada nama pewawancara sudah cukup membuat
+ * seluruh undangan gagal dibaca. Baris baru harus jadi "\n" harfiah.
+ */
+function aman(teks: string): string {
+  return teks
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\r?\n/g, '\\n');
+}
+
+/**
+ * Melipat baris yang lebih dari 75 oktet, sesuai RFC 5545.
+ *
+ * Baris panjang yang tidak dilipat membuat sebagian aplikasi kalender menolak
+ * seluruh berkasnya, bukan sekadar memotong barisnya. Perhitungannya memakai
+ * oktet, bukan jumlah huruf — nama berhuruf non-ASCII memakan lebih dari satu.
+ */
+function lipat(baris: string): string {
+  const buf = Buffer.from(baris, 'utf8');
+  if (buf.length <= 75) return baris;
+
+  const potongan: string[] = [];
+  let mulai = 0;
+  // Batas pertama 75 oktet, berikutnya 74 karena tiap sambungan diawali spasi.
+  let batas = 75;
+  while (mulai < buf.length) {
+    let akhir = Math.min(mulai + batas, buf.length);
+    // Jangan memotong di tengah satu huruf multi-oktet: mundur sampai awal huruf.
+    while (akhir > mulai && akhir < buf.length && (buf[akhir] & 0xc0) === 0x80) akhir -= 1;
+    potongan.push(buf.subarray(mulai, akhir).toString('utf8'));
+    mulai = akhir;
+    batas = 74;
+  }
+  return potongan.join('\r\n ');
+}
+
+/**
+ * Menyusun isi berkas .ics untuk satu acara.
+ *
+ * METHOD:REQUEST menandai berkas ini sebagai undangan yang meminta jawaban —
+ * itulah yang memunculkan tombol "Ya / Mungkin / Tidak" di Gmail. Tanpa itu,
+ * jadwalnya hanya tampil sebagai lampiran biasa yang harus dibuka sendiri.
+ */
+export function buatIcs(u: UndanganKalender): string {
+  const selesai = new Date(u.mulai.getTime() + u.menit * 60 * 1000);
+  const metode = u.dibatalkan ? 'CANCEL' : 'REQUEST';
+
+  const baris: string[] = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Infarm//Sistem Rekrutmen//ID',
+    'CALSCALE:GREGORIAN',
+    `METHOD:${metode}`,
+    'BEGIN:VEVENT',
+    `UID:${u.uid}`,
+    `SEQUENCE:${u.revisi}`,
+    // DTSTAMP = kapan undangan ini disusun, bukan kapan acaranya. Wajib ada.
+    `DTSTAMP:${waktuUtc(new Date())}`,
+    `DTSTART:${waktuUtc(u.mulai)}`,
+    `DTEND:${waktuUtc(selesai)}`,
+    `SUMMARY:${aman(u.judul)}`,
+    `STATUS:${u.dibatalkan ? 'CANCELLED' : 'CONFIRMED'}`,
+    `ORGANIZER;CN=${aman(u.penyelenggara.nama)}:mailto:${u.penyelenggara.email}`,
+  ];
+
+  if (u.lokasi) baris.push(`LOCATION:${aman(u.lokasi)}`);
+  if (u.keterangan) baris.push(`DESCRIPTION:${aman(u.keterangan)}`);
+
+  for (const p of u.peserta) {
+    const nama = p.nama ? `;CN=${aman(p.nama)}` : '';
+    // RSVP=TRUE meminta jawaban; tanpa ini sebagian kalender memasukkan acara
+    // tanpa pernah menanyakan kesediaan penerimanya.
+    baris.push(
+      `ATTENDEE${nama};ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:${p.email}`,
+    );
+  }
+
+  if (!u.dibatalkan) {
+    // Pengingat 1 jam sebelum acara, dipasang di sisi penerima.
+    baris.push(
+      'BEGIN:VALARM',
+      'TRIGGER:-PT1H',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:${aman(u.judul)}`,
+      'END:VALARM',
+    );
+  }
+
+  baris.push('END:VEVENT', 'END:VCALENDAR');
+
+  // Akhir baris WAJIB CRLF. Sebagian aplikasi kalender menolak berkas yang
+  // hanya memakai LF, dan penolakannya tidak memberi pesan apa pun.
+  return `${baris.map(lipat).join('\r\n')}\r\n`;
+}
+
+/** Penanda tetap satu acara interview, diturunkan dari id sesinya. */
+export function uidInterview(sessionId: string, domain: string): string {
+  return `interview-${sessionId}@${domain}`;
+}
+
+/**
+ * Membaca isian tanggal-dan-jam dari formulir sebagai waktu WIB.
+ *
+ * Kotak isian di browser mengirim "2026-08-20T14:00" tanpa keterangan zona.
+ * Kalau langsung diserahkan ke `new Date()`, server Vercel yang berjalan di UTC
+ * akan membacanya sebagai jam 14:00 UTC — jadwal kandidat meleset tujuh jam.
+ * Karena itu zonanya dipasang di sini secara tegas.
+ */
+export function bacaWaktuWib(teks: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(teks)) return null;
+  const d = new Date(`${teks}:00+07:00`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** Tanggal & jam untuk dibaca manusia, selalu dalam WIB. */
+export function tulisWaktuWib(d: Date): string {
+  const teks = new Intl.DateTimeFormat('id-ID', {
+    dateStyle: 'full',
+    timeStyle: 'short',
+    timeZone: ZONA_WIB,
+  }).format(d);
+  return `${teks} WIB`;
+}
+
+/** Isian kotak tanggal-dan-jam di browser, dikembalikan dalam WIB. */
+export function untukKotakIsian(d: Date): string {
+  const bagian = new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: ZONA_WIB,
+  }).formatToParts(d);
+  const ambil = (jenis: string) => bagian.find((p) => p.type === jenis)?.value ?? '';
+  // Tengah malam dilaporkan "24" oleh sebagian mesin; kotak isian menolaknya.
+  const jam = ambil('hour') === '24' ? '00' : ambil('hour');
+  return `${ambil('year')}-${ambil('month')}-${ambil('day')}T${jam}:${ambil('minute')}`;
+}
