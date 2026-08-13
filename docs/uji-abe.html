@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uji Pra-Rilis Infarm</title>
+
+<!--
+  Daftar uji manual bagian A, B, dan E — salinan dari docs/uji-manual.md.
+
+  Buka dengan klik ganda. Tidak perlu internet, tidak perlu login, tidak perlu
+  menjalankan apa pun. Sengaja satu berkas tanpa rujukan ke luar supaya tetap
+  terbuka di komputer mana pun, termasuk yang tidak dipasangi apa-apa.
+
+  Sumbernya tetap docs/uji-manual.md (117 langkah, A sampai J). Kalau langkah di
+  sana berubah, berkas ini harus ikut diperbarui — belum ada yang menyamakannya
+  otomatis.
+-->
+
+<style>
+  :root {
+    --ground: #fbfdf9;
+    --surface: #ffffff;
+    --surface-2: #f3f8f3;
+    --line: #dde7de;
+    --line-strong: #bed0c2;
+    --ink: #14231a;
+    --ink-2: #3d5145;
+    --muted: #6a7d70;
+    --accent: #00843b;
+    --accent-ink: #00612b;
+    --accent-soft: #e7f4eb;
+    --warn: #97530a;
+    --warn-soft: #fdf4e6;
+    --warn-line: #ecd2a6;
+    --fail: #9d2020;
+    --fail-soft: #fceeee;
+    --fail-line: #e9bcbc;
+    --shadow: 0 1px 2px rgba(20,35,26,.05), 0 10px 26px -14px rgba(20,35,26,.20);
+    --sans: ui-sans-serif, "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground: #0e1512;
+      --surface: #151f1a;
+      --surface-2: #1b2721;
+      --line: #26352c;
+      --line-strong: #3a5044;
+      --ink: #e7efe9;
+      --ink-2: #bacabf;
+      --muted: #8a9c90;
+      --accent: #59bf84;
+      --accent-ink: #82d6a4;
+      --accent-soft: #16301f;
+      --warn: #d9a55c;
+      --warn-soft: #2b2013;
+      --warn-line: #4d3a1e;
+      --fail: #e08585;
+      --fail-soft: #2c1717;
+      --fail-line: #4d2626;
+      --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 26px -14px rgba(0,0,0,.7);
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --ground: #0e1512;
+    --surface: #151f1a;
+    --surface-2: #1b2721;
+    --line: #26352c;
+    --line-strong: #3a5044;
+    --ink: #e7efe9;
+    --ink-2: #bacabf;
+    --muted: #8a9c90;
+    --accent: #59bf84;
+    --accent-ink: #82d6a4;
+    --accent-soft: #16301f;
+    --warn: #d9a55c;
+    --warn-soft: #2b2013;
+    --warn-line: #4d3a1e;
+    --fail: #e08585;
+    --fail-soft: #2c1717;
+    --fail-line: #4d2626;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 26px -14px rgba(0,0,0,.7);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    max-width: 60rem;
+    margin: 0 auto;
+    padding: 2.5rem 1.25rem 6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+  }
+
+  /* ---------- Kepala ---------- */
+
+  header { display: flex; flex-direction: column; gap: .75rem; }
+
+  .eyebrow {
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--accent-ink);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(1.75rem, 4.5vw, 2.5rem);
+    line-height: 1.15;
+    letter-spacing: -.02em;
+    text-wrap: balance;
+  }
+
+  .lede {
+    margin: 0;
+    max-width: 62ch;
+    color: var(--ink-2);
+  }
+
+  /* ---------- Kotak siapkan dulu ---------- */
+
+  .prep {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 1.25rem 1.35rem;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: .6rem;
+  }
+
+  .prep h2 {
+    margin: 0;
+    font-size: .78rem;
+    font-weight: 700;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .prep ul { margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: .35rem; }
+  .prep li { color: var(--ink-2); }
+
+  /* ---------- Papan kemajuan ---------- */
+
+  .board {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 1rem 1.25rem;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem 1.5rem;
+  }
+
+  .tally { display: flex; align-items: baseline; gap: .4rem; }
+  .tally b {
+    font-size: 1.5rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.02em;
+  }
+  .tally span { font-size: .85rem; color: var(--muted); }
+  .tally.ok b { color: var(--accent); }
+  .tally.bad b { color: var(--fail); }
+
+  .bar {
+    flex: 1 1 12rem;
+    height: 8px;
+    min-width: 8rem;
+    border-radius: 99px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    overflow: hidden;
+    display: flex;
+  }
+  .bar i { display: block; height: 100%; transition: width .25s ease; }
+  .bar .i-ok { background: var(--accent); }
+  .bar .i-bad { background: var(--fail); }
+
+  button {
+    font: inherit;
+    font-size: .85rem;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 9px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    color: var(--ink-2);
+    padding: .45rem .9rem;
+    transition: border-color .15s, color .15s, background .15s;
+  }
+  button:hover { border-color: var(--accent); color: var(--accent-ink); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button.primary:hover { background: var(--accent-ink); border-color: var(--accent-ink); color: #fff; }
+
+  /* ---------- Bagian ---------- */
+
+  section.part {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+
+  .part-head {
+    padding: 1.1rem 1.35rem;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface-2);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .5rem .85rem;
+  }
+
+  .part-letter {
+    font-family: var(--mono);
+    font-size: .95rem;
+    font-weight: 700;
+    color: #fff;
+    background: var(--accent);
+    border-radius: 7px;
+    width: 1.9rem;
+    height: 1.9rem;
+    display: grid;
+    place-items: center;
+    flex: none;
+    align-self: center;
+  }
+
+  .part-head h2 { margin: 0; font-size: 1.1rem; letter-spacing: -.01em; }
+  .part-head p { margin: 0; flex-basis: 100%; color: var(--muted); font-size: .9rem; }
+
+  ol.items { list-style: none; margin: 0; padding: 0; }
+  ol.items li { border-top: 1px solid var(--line); }
+  ol.items li:first-child { border-top: none; }
+
+  .item {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: .35rem .9rem;
+    padding: .9rem 1.35rem;
+    align-items: start;
+  }
+  .item.is-ok { background: var(--accent-soft); }
+  .item.is-bad { background: var(--fail-soft); }
+
+  .code {
+    font-family: var(--mono);
+    font-size: .78rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+    color: var(--muted);
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: .15rem .45rem;
+    grid-row: 1 / span 2;
+    margin-top: .15rem;
+  }
+  .item.is-ok .code { color: var(--accent-ink); border-color: var(--accent); background: transparent; }
+  .item.is-bad .code { color: var(--fail); border-color: var(--fail-line); background: transparent; }
+
+  .text { margin: 0; }
+  .text strong { font-weight: 700; }
+  .text em { font-style: normal; color: var(--warn); font-weight: 600; }
+
+  .marks { display: flex; gap: .4rem; grid-column: 2; }
+  .marks button { padding: .25rem .7rem; font-size: .78rem; }
+  .marks button[aria-pressed="true"].yes {
+    background: var(--accent); border-color: var(--accent); color: #fff;
+  }
+  .marks button[aria-pressed="true"].no {
+    background: var(--fail); border-color: var(--fail); color: #fff;
+  }
+
+  .note {
+    margin: 0 1.35rem 1.1rem;
+    padding: .8rem 1rem;
+    border-radius: 10px;
+    border: 1px solid var(--warn-line);
+    background: var(--warn-soft);
+    color: var(--warn);
+    font-size: .9rem;
+  }
+  .note b { color: inherit; }
+
+  /* ---------- Laporan ---------- */
+
+  .report {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    padding: 1.35rem;
+    display: flex;
+    flex-direction: column;
+    gap: .9rem;
+  }
+  .report h2 { margin: 0; font-size: 1.05rem; }
+  .report p { margin: 0; color: var(--ink-2); font-size: .93rem; }
+
+  pre#ringkas {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: .82rem;
+    line-height: 1.65;
+    white-space: pre-wrap;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem;
+    color: var(--ink-2);
+    max-height: 22rem;
+    overflow: auto;
+  }
+
+  .actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+
+  footer { color: var(--muted); font-size: .85rem; }
+  footer code {
+    font-family: var(--mono);
+    font-size: .95em;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: .1rem .35rem;
+  }
+
+  @media (max-width: 32rem) {
+    .item { grid-template-columns: 1fr; }
+    .code { grid-row: auto; justify-self: start; }
+    .marks { grid-column: 1; }
+  }
+
+  @media print {
+    .board, .marks, .actions { display: none; }
+    body { background: #fff; color: #000; }
+    section.part, .prep, .report { box-shadow: none; break-inside: avoid; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Sistem Rekrutmen Infarm</div>
+    <h1>Uji pra-rilis: 24 langkah sebelum pelamar sungguhan masuk</h1>
+    <p class="lede">
+      Tiga bagian terpenting dari daftar uji lengkap. <strong>A</strong> dan <strong>B</strong>
+      menyangkut data kandidat, <strong>E</strong> menyangkut siapa yang boleh masuk ke
+      dashboard. Aplikasi ini baru lolos pemeriksaan mesin — itu memeriksa kode, bukan
+      perilaku. Halaman ini yang memeriksa perilakunya.
+    </p>
+  </header>
+
+  <div class="prep">
+    <h2>Siapkan dulu</h2>
+    <ul>
+      <li>Satu <strong>akun HRD tambahan</strong> selain akun Anda, untuk bagian E.</li>
+      <li>Satu <strong>link kandidat</strong> yang berisi ketiga test.</li>
+      <li>Satu <strong>jendela penyamaran</strong> (Ctrl+Shift+N), supaya bisa jadi kandidat
+        dan HRD sekaligus tanpa saling mengusir.</li>
+    </ul>
+  </div>
+
+  <div class="board" role="status" aria-live="polite">
+    <div class="tally ok"><b id="n-ok">0</b><span>lolos</span></div>
+    <div class="tally bad"><b id="n-bad">0</b><span>gagal</span></div>
+    <div class="tally"><b id="n-left">24</b><span>belum diuji</span></div>
+    <div class="bar" aria-hidden="true">
+      <i class="i-ok" id="bar-ok" style="width:0%"></i>
+      <i class="i-bad" id="bar-bad" style="width:0%"></i>
+    </div>
+    <button type="button" id="reset">Kosongkan</button>
+  </div>
+
+  <section class="part">
+    <div class="part-head">
+      <span class="part-letter">A</span>
+      <h2>Skor dihitung otomatis saat submit</h2>
+      <p>Yang paling sering dipakai sehari-hari.</p>
+    </div>
+    <ol class="items" data-part="A"></ol>
+    <p class="note">
+      <b>Kalau A2 gagal</b> — hasilnya tetap “Belum dihitung” — berarti perhitungan otomatis
+      berhenti karena error. Jawaban kandidat tetap aman. Tekan “Hitung skor” manual, lalu
+      laporkan supaya penyebabnya dicari.
+    </p>
+  </section>
+
+  <section class="part">
+    <div class="part-head">
+      <span class="part-letter">B</span>
+      <h2>Alur kandidat dari awal</h2>
+      <p>Bukan fitur baru, tapi paling mahal kalau rusak.</p>
+    </div>
+    <ol class="items" data-part="B"></ol>
+  </section>
+
+  <section class="part">
+    <div class="part-head">
+      <span class="part-letter">E</span>
+      <h2>Pengguna &amp; keamanan</h2>
+      <p>Buka dua jendela: akun admin di jendela biasa, akun HRD di jendela penyamaran.</p>
+    </div>
+    <ol class="items" data-part="E"></ol>
+    <p class="note">
+      <b>E6 adalah intinya.</b> Kalau akun yang sudah dinonaktifkan ternyata masih bisa
+      berkeliling aplikasi, itu temuan serius — hentikan pengujian dan laporkan segera.
+    </p>
+  </section>
+
+  <div class="report">
+    <h2>Laporan</h2>
+    <p>
+      Terisi sendiri sambil Anda menandai. Salin lalu kirimkan — yang paling berguna bagi
+      saya adalah nomor langkah yang gagal.
+    </p>
+    <pre id="ringkas">Belum ada langkah yang ditandai.</pre>
+    <div class="actions">
+      <button type="button" class="primary" id="salin">Salin laporan</button>
+      <button type="button" id="cetak">Cetak / simpan PDF</button>
+    </div>
+  </div>
+
+  <footer>
+    Sumber lengkapnya <code>docs/uji-manual.md</code> di dalam proyek — 117 langkah, A sampai J.
+    Halaman ini memuat tiga bagian yang didahulukan. Tanda centang tersimpan di peramban ini
+    saja, jadi boleh ditutup dan dilanjutkan nanti.
+  </footer>
+
+</div>
+
+<script>
+  // Teks disalin apa adanya dari docs/uji-manual.md — <b> untuk yang ditekankan
+  // di sumber, <i> untuk peringatan yang perlu berdiri sendiri.
+  const LANGKAH = {
+    A: [
+      ['A1', 'Kerjakan satu test sampai selesai sebagai kandidat, lalu tekan “Selesai &amp; kirim”.'],
+      ['A2', 'Buka dashboard HRD → kandidat itu. Hasilnya <b>sudah terhitung</b> tanpa Anda menekan tombol apa pun. Statusnya “Sudah dihitung, menunggu review”, bukan “Belum dihitung”.'],
+      ['A3', 'Di daftar kandidat, tanda merah <b>“Skor belum jadi”</b> <b>tidak</b> muncul.'],
+      ['A4', 'Buka halaman hasil → tombol “Hitung ulang” masih ada dan masih berfungsi.'],
+      ['A5', 'Biarkan satu test kehabisan waktu tanpa ditekan kirim. Setelah waktu habis, hasilnya juga terhitung otomatis, dengan status “Terkirim otomatis (waktu habis)”.'],
+    ],
+    B: [
+      ['B1', 'Buka link kandidat di jendela penyamaran. Isi formulir data diri.'],
+      ['B2', 'Mulai test pertama. Timer berjalan.'],
+      ['B3', '<b>Muat ulang halaman di tengah test.</b> Timer <b>tidak</b> kembali ke awal, dan jawaban yang sudah diisi masih ada.'],
+      ['B4', 'Kerjakan sampai selesai, lalu lanjut ke test berikutnya sesuai urutan.'],
+      ['B5', 'Setelah semua selesai, buka lagi link yang sama → muncul “Test Anda sudah selesai”.'],
+    ],
+    E: [
+      ['E1', 'Sebagai admin, buka menu <b>Pengguna</b>. Daftar akun muncul.'],
+      ['E2', '<b>Tambah pengguna</b> baru berperan HRD. Coba password pendek (kurang dari 12 karakter) → ditolak dengan pesan yang jelas.'],
+      ['E3', 'Coba tambah pengguna dengan email yang <b>sudah ada</b> → ditolak dengan pesan “sudah dipakai akun lain”.'],
+      ['E4', 'Login dengan akun baru itu di jendela penyamaran → berhasil, dan menu <b>Pengguna</b> <b>tidak</b> muncul untuknya.'],
+      ['E5', 'Akun HRD itu mencoba membuka alamat <b>/hrd/pengguna</b> langsung → dilempar balik ke dashboard.'],
+      ['E6', '<i>Paling penting.</i> Sementara akun HRD itu masih terbuka, dari jendela admin <b>nonaktifkan</b> akunnya. Lalu di jendela HRD, klik menu apa pun → <b>langsung terlempar ke halaman login</b>, tidak menunggu berjam-jam.'],
+      ['E7', 'Akun yang sudah dinonaktifkan mencoba login → ditolak.'],
+      ['E8', '<b>Aktifkan kembali</b> akun itu → bisa login lagi.'],
+      ['E9', 'Sebagai admin, coba <b>nonaktifkan akun sendiri</b> → tombolnya mati.'],
+      ['E10', 'Sebagai admin, coba <b>ubah peran sendiri</b> → pilihannya mati.'],
+      ['E11', 'Naikkan akun HRD jadi <b>admin</b>, lalu turunkan lagi jadi HRD. Keduanya berhasil, dan menu <b>Pengguna</b> tetap bisa Anda buka sepanjang prosesnya — artinya aplikasi tidak pernah kehilangan admin.'],
+      ['E12', '<b>Atur ulang password</b> akun lain — lewat menu Pengguna, tombol pada baris akun itu. Password lamanya tidak bisa dipakai login, yang baru bisa.'],
+      ['E13', 'Buka menu <b>Akun saya</b> (pojok kanan atas, nama Anda). Ganti password sendiri, tapi isi kolom “password sekarang” dengan yang <b>salah</b> → ditolak dengan pesan “Password sekarang salah”.'],
+      ['E14', 'Ulangi E13 dengan password sekarang yang <b>benar</b> → berhasil. Lalu klik menu mana pun: Anda <b>tetap masuk</b>, tidak dilempar ke halaman login.'],
+    ],
+  };
+
+  const KUNCI = 'infarm-uji-abe';
+  let status = {};
+
+  try {
+    status = JSON.parse(localStorage.getItem(KUNCI) || '{}');
+  } catch (e) {
+    status = {};
+  }
+
+  function simpan() {
+    try { localStorage.setItem(KUNCI, JSON.stringify(status)); } catch (e) { /* mode privat */ }
+  }
+
+  const semua = [];
+
+  for (const [bagian, daftar] of Object.entries(LANGKAH)) {
+    const ol = document.querySelector(`ol[data-part="${bagian}"]`);
+    for (const [kode, teks] of daftar) {
+      semua.push(kode);
+      const li = document.createElement('li');
+      li.innerHTML = `
+        <div class="item" id="baris-${kode}">
+          <span class="code">${kode}</span>
+          <p class="text">${teks}</p>
+          <div class="marks">
+            <button type="button" class="yes" data-kode="${kode}" data-nilai="ok" aria-pressed="false">Lolos</button>
+            <button type="button" class="no" data-kode="${kode}" data-nilai="bad" aria-pressed="false">Gagal</button>
+          </div>
+        </div>`;
+      ol.appendChild(li);
+    }
+  }
+
+  document.querySelectorAll('.marks button').forEach((b) => {
+    b.addEventListener('click', () => {
+      const { kode, nilai } = b.dataset;
+      status[kode] = status[kode] === nilai ? undefined : nilai;
+      if (!status[kode]) delete status[kode];
+      simpan();
+      gambar();
+    });
+  });
+
+  document.getElementById('reset').addEventListener('click', () => {
+    status = {};
+    simpan();
+    gambar();
+  });
+
+  document.getElementById('cetak').addEventListener('click', () => window.print());
+
+  document.getElementById('salin').addEventListener('click', async () => {
+    const b = document.getElementById('salin');
+    const teks = document.getElementById('ringkas').textContent;
+    try {
+      await navigator.clipboard.writeText(teks);
+      b.textContent = 'Tersalin';
+    } catch (e) {
+      // Sebagian peramban menolak menyalin dari halaman tersemat. Pilih teksnya
+      // supaya masih bisa disalin manual, bukan sekadar berkata gagal.
+      const r = document.createRange();
+      r.selectNodeContents(document.getElementById('ringkas'));
+      const s = getSelection();
+      s.removeAllRanges();
+      s.addRange(r);
+      b.textContent = 'Tekan Ctrl+C';
+    }
+    setTimeout(() => { b.textContent = 'Salin laporan'; }, 2500);
+  });
+
+  function gambar() {
+    let ok = 0, bad = 0;
+    const gagal = [];
+
+    for (const kode of semua) {
+      const nilai = status[kode];
+      const baris = document.getElementById('baris-' + kode);
+      baris.classList.toggle('is-ok', nilai === 'ok');
+      baris.classList.toggle('is-bad', nilai === 'bad');
+      baris.querySelectorAll('.marks button').forEach((b) => {
+        b.setAttribute('aria-pressed', String(b.dataset.nilai === nilai));
+      });
+      if (nilai === 'ok') ok++;
+      if (nilai === 'bad') { bad++; gagal.push(kode); }
+    }
+
+    const total = semua.length;
+    document.getElementById('n-ok').textContent = ok;
+    document.getElementById('n-bad').textContent = bad;
+    document.getElementById('n-left').textContent = total - ok - bad;
+    document.getElementById('bar-ok').style.width = (ok / total * 100) + '%';
+    document.getElementById('bar-bad').style.width = (bad / total * 100) + '%';
+
+    const out = [];
+    if (ok + bad === 0) {
+      out.push('Belum ada langkah yang ditandai.');
+    } else {
+      out.push(`Uji pra-rilis Infarm — bagian A, B, E`);
+      out.push(`${ok} lolos · ${bad} gagal · ${total - ok - bad} belum diuji (dari ${total})`);
+      out.push('');
+      if (gagal.length) {
+        out.push('GAGAL:');
+        for (const kode of gagal) {
+          const teks = document.querySelector(`#baris-${kode} .text`).textContent.trim();
+          out.push(`  ${kode} — ${teks}`);
+        }
+      } else {
+        out.push('Tidak ada langkah yang gagal.');
+      }
+      if (total - ok - bad > 0) {
+        out.push('');
+        out.push('Belum diuji: ' + semua.filter((k) => !status[k]).join(', '));
+      }
+    }
+    document.getElementById('ringkas').textContent = out.join('\n');
+  }
+
+  gambar();
+</script>

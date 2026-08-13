@@ -15,7 +15,7 @@ import {
 } from '@/lib/sessions';
 import { kirimJadwalInterview, kirimPenolakan } from '@/lib/mailer';
 import { bacaWaktuWib } from '@/lib/kalender';
-import { readSmtpEnv } from '@/lib/env';
+import { env, readSmtpEnv } from '@/lib/env';
 
 /**
  * Kendali HRD atas sesi yang sudah terlanjur dibuat: batalkan, aktifkan lagi,
@@ -236,7 +236,9 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           where: { id: params.sessionId },
           select: {
             invitedEmail: true,
-            candidate: { select: { fullName: true, email: true, positionApplied: true } },
+            candidate: {
+              select: { fullName: true, email: true, phone: true, positionApplied: true },
+            },
             applications: { select: { positionApplied: true }, take: 1 },
           },
         });
@@ -248,26 +250,28 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         }
 
         /**
-         * Salinan untuk kotak surat HRD sendiri.
+         * Penerima surat internal: pewawancara yang diketik HRD, ditambah alamat
+         * pengirim aplikasi sendiri.
          *
-         * Bukan sekadar arsip: alamat itu ikut tercatat sebagai peserta pada
-         * undangan kalendernya, sehingga jadwal yang sama muncul di kalender akun
-         * tersebut. Tanpa ini, satu-satunya yang punya jadwalnya di kalender
-         * adalah kandidat.
+         * Alamat sendiri disertakan bukan sekadar sebagai arsip — ia ikut
+         * tercatat sebagai peserta pada undangan kalendernya, sehingga jadwal
+         * yang sama muncul di kalender kotak surat HRD. Tanpa itu, satu-satunya
+         * yang memegang jadwalnya di kalender adalah kandidat.
          */
         const smtp = readSmtpEnv();
         const tembusan = Array.from(
           new Set(
             [...body.tamu.map((t) => t.toLowerCase().trim()), smtp?.SMTP_FROM_EMAIL ?? null]
               .filter((v): v is string => Boolean(v))
-              // Kandidat sudah jadi penerima utama; jangan sampai dobel.
+              // Kandidat sudah menerima suratnya sendiri; jangan sampai dobel.
               .filter((v) => v !== ke.toLowerCase()),
           ),
         );
 
-        const email = await kirimJadwalInterview({
+        const hasil = await kirimJadwalInterview({
           ke,
           nama: tujuan.candidate?.fullName ?? null,
+          telepon: tujuan.candidate?.phone ?? null,
           tembusan,
           mulai,
           menit: body.menit,
@@ -276,24 +280,34 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           catatan: body.catatan?.trim() || null,
           posisi:
             tujuan.candidate?.positionApplied ?? tujuan.applications[0]?.positionApplied ?? null,
+          tautanSesi: `${env.APP_BASE_URL}/hrd/sessions/${params.sessionId}`,
           uid: session.interviewUid!,
           revisi: session.interviewRevision,
           perubahan,
         });
 
-        if (email.terkirim) {
+        // Ditandai terkirim kalau KANDIDAT menerimanya. Surat internal yang gagal
+        // merepotkan, tapi tidak membuat kandidat kehilangan jadwalnya.
+        if (hasil.kandidat.terkirim) {
           await prisma.testSession.update({
             where: { id: params.sessionId },
             data: { interviewSentAt: new Date() },
           });
         }
 
-        payload = { ...payload, email };
+        payload = { ...payload, email: hasil.kandidat, emailInternal: hasil.internal };
         note +=
           ' ' +
-          (email.terkirim
-            ? `Undangan dikirim ke ${[ke, ...tembusan].join(', ')}.`
-            : `Undangan TIDAK terkirim ke ${ke} — ${email.alasan}`);
+          (hasil.kandidat.terkirim
+            ? `Undangan dikirim ke ${ke}.`
+            : `Undangan TIDAK terkirim ke ${ke} — ${hasil.kandidat.alasan}`);
+        if (hasil.internal) {
+          note +=
+            ' ' +
+            (hasil.internal.terkirim
+              ? `Pemberitahuan internal dikirim ke ${tembusan.join(', ')}.`
+              : `Pemberitahuan internal TIDAK terkirim ke ${tembusan.join(', ')} — ${hasil.internal.alasan}`);
+        }
         break;
       }
     }

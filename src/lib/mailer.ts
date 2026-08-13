@@ -232,13 +232,36 @@ export async function kirimPenolakan(args: {
   });
 }
 
+/** Hasil pengiriman jadwal interview — dua surat, dilaporkan terpisah. */
+export type HasilJadwal = {
+  /** Surat undangan untuk kandidat. Ini yang paling penting. */
+  kandidat: HasilKirim;
+  /** Surat pemberitahuan internal. null = tidak ada penerima internal. */
+  internal: HasilKirim | null;
+};
+
 /**
- * Undangan interview, membawa jadwalnya sebagai lampiran kalender.
+ * Jadwal interview: DUA surat berbeda, satu lampiran kalender yang sama.
+ *
+ * Kandidat menerima undangan ("kami undang Bapak/Ibu untuk interview").
+ * Pewawancara dan HRD menerima pemberitahuan penugasan ("Anda dijadwalkan
+ * mewawancarai X"), beserta keterangan kandidatnya.
+ *
+ * Awalnya ini satu surat dengan tembusan, dan itu keliru: pewawancara menerima
+ * surat yang berbunyi "Selamat, Bapak/Ibu kami undang untuk mengikuti tahap
+ * interview" — kalimat yang ditujukan ke pelamar, bukan ke dirinya. Memisahkan
+ * suratnya juga menutup satu kebocoran kecil: dengan tembusan, kandidat melihat
+ * seluruh alamat internal yang ikut diundang.
+ *
+ * Kedua surat membawa berkas jadwal dengan PENANDA ACARA YANG SAMA. Itu yang
+ * membuat kalender semua penerima menunjuk ke satu acara — bukan tiga acara
+ * terpisah yang kebetulan berjam sama, dan perubahan jadwal nanti menimpa
+ * ketiganya sekaligus.
  *
  * TIDAK ikut dimatikan oleh `MAIL_PENOLAKAN_AKTIF`. Saklar itu menjaga surat
  * penolakan, yang menyangkut kebijakan bagaimana kabar buruk disampaikan.
- * Undangan interview adalah kebalikannya: kandidat memang harus diberi tahu,
- * dan menahannya berarti dia tidak datang.
+ * Undangan interview adalah kebalikannya: menahannya berarti kandidat tidak
+ * datang.
  *
  * Kandidat yang ditandai CADANGAN tidak pernah sampai ke sini — pemanggilnya
  * hanya menjalankan fungsi ini untuk keputusan INTERVIEW.
@@ -246,7 +269,9 @@ export async function kirimPenolakan(args: {
 export async function kirimJadwalInterview(args: {
   ke: string;
   nama: string | null;
-  /** Pewawancara dan alamat HRD, ikut menerima surat dan undangan yang sama. */
+  /** Nomor HP kandidat, untuk surat internal saja. */
+  telepon?: string | null;
+  /** Pewawancara dan alamat HRD. Menerima surat internal, bukan tembusan. */
   tembusan: string[];
   mulai: Date;
   menit: number;
@@ -254,59 +279,31 @@ export async function kirimJadwalInterview(args: {
   pewawancara: string | null;
   catatan: string | null;
   posisi: string | null;
+  /** Alamat halaman sesi di dashboard, untuk membaca hasil tes sebelum bertemu. */
+  tautanSesi?: string | null;
   /** Penanda tetap acara & nomor revisinya, dari sesi yang bersangkutan. */
   uid: string;
   revisi: number;
   /** True kalau ini jadwal yang diperbarui, bukan yang pertama. */
   perubahan: boolean;
-}): Promise<HasilKirim> {
+}): Promise<HasilJadwal> {
   const smtp = readSmtpEnv();
   if (!smtp) {
-    return {
+    const belum: HasilKirim = {
       terkirim: false,
       sebab: 'BELUM_DIATUR',
       alasan: 'Pengaturan pengiriman email (SMTP_*) belum diisi.',
     };
+    return { kandidat: belum, internal: args.tembusan.length ? belum : null };
   }
 
-  const sapaan = args.nama ? `Yth. ${args.nama},` : 'Yth. Bapak/Ibu,';
   const waktu = tulisWaktuWib(args.mulai);
   const judul = args.posisi
     ? `Interview ${args.posisi} — Infarm`
     : 'Interview Rekrutmen — Infarm';
 
-  const rincian = [
-    `  Hari & waktu : ${waktu}`,
-    `  Perkiraan    : ${args.menit} menit`,
-    ...(args.lokasi ? [`  Tempat       : ${args.lokasi}`] : []),
-    ...(args.pewawancara ? [`  Bertemu      : ${args.pewawancara}`] : []),
-  ];
-
-  const teks = [
-    sapaan,
-    '',
-    args.perubahan
-      ? 'Jadwal interview Bapak/Ibu di Infarm mengalami perubahan. Berikut jadwal'
-      : 'Selamat, Bapak/Ibu kami undang untuk mengikuti tahap interview di Infarm.',
-    args.perubahan ? 'yang berlaku sekarang:' : 'Berikut rinciannya:',
-    '',
-    ...rincian,
-    '',
-    ...(args.catatan ? [args.catatan, ''] : []),
-    'Undangan ini disertai berkas jadwal. Apabila Bapak/Ibu membuka email melalui',
-    'Gmail, jadwalnya dapat langsung ditambahkan ke Google Calendar lewat tombol',
-    'yang muncul di atas pesan ini.',
-    '',
-    'Mohon balas email ini apabila waktu tersebut berhalangan, agar dapat kami',
-    'jadwalkan ulang.',
-    '',
-    'Hormat kami,',
-    'Tim Rekrutmen Infarm',
-    '',
-    '---',
-    'Email ini dikirim otomatis oleh sistem rekrutmen Infarm.',
-  ].join('\n');
-
+  // Satu berkas jadwal untuk semua penerima. Daftar pesertanya sengaja sama
+  // persis di kedua surat supaya jawaban "Ya/Tidak" siapa pun terbaca utuh.
   const ics = buatIcs({
     uid: args.uid,
     revisi: args.revisi,
@@ -323,16 +320,102 @@ export async function kirimJadwalInterview(args: {
       ...args.tembusan.map((email) => ({ email })),
     ],
   });
+  const lampiran = { isi: ics, metode: 'REQUEST' as const };
 
-  return kirim({
+  // ---- Surat 1: untuk kandidat ----
+
+  const sapaan = args.nama ? `Yth. ${args.nama},` : 'Yth. Bapak/Ibu,';
+  const rincianKandidat = [
+    `  Hari & waktu : ${waktu}`,
+    `  Perkiraan    : ${args.menit} menit`,
+    ...(args.lokasi ? [`  Tempat       : ${args.lokasi}`] : []),
+    ...(args.pewawancara ? [`  Bertemu      : ${args.pewawancara}`] : []),
+  ];
+
+  const kandidat = await kirim({
     ke: args.ke,
-    tembusan: args.tembusan,
     perihal: args.perubahan
-      ? `Perubahan Jadwal Interview — Infarm`
-      : `Undangan Interview — Infarm`,
-    teks,
-    ics: { isi: ics, metode: 'REQUEST' },
+      ? 'Perubahan Jadwal Interview — Infarm'
+      : 'Undangan Interview — Infarm',
+    teks: [
+      sapaan,
+      '',
+      args.perubahan
+        ? 'Jadwal interview Bapak/Ibu di Infarm mengalami perubahan. Berikut jadwal'
+        : 'Selamat, Bapak/Ibu kami undang untuk mengikuti tahap interview di Infarm.',
+      args.perubahan ? 'yang berlaku sekarang:' : 'Berikut rinciannya:',
+      '',
+      ...rincianKandidat,
+      '',
+      ...(args.catatan ? [args.catatan, ''] : []),
+      'Undangan ini disertai berkas jadwal. Apabila Bapak/Ibu membuka email melalui',
+      'Gmail, jadwalnya dapat langsung ditambahkan ke Google Calendar lewat tombol',
+      'yang muncul di atas pesan ini.',
+      '',
+      'Mohon balas email ini apabila waktu tersebut berhalangan, agar dapat kami',
+      'jadwalkan ulang.',
+      '',
+      'Hormat kami,',
+      'Tim Rekrutmen Infarm',
+      '',
+      '---',
+      'Email ini dikirim otomatis oleh sistem rekrutmen Infarm.',
+    ].join('\n'),
+    ics: lampiran,
   });
+
+  if (args.tembusan.length === 0) return { kandidat, internal: null };
+
+  // ---- Surat 2: untuk pewawancara & HRD ----
+
+  const namaKandidat = args.nama ?? args.ke;
+  const rincianInternal = [
+    `  Kandidat     : ${namaKandidat}`,
+    ...(args.posisi ? [`  Posisi       : ${args.posisi}`] : []),
+    `  Email        : ${args.ke}`,
+    ...(args.telepon ? [`  No. HP       : ${args.telepon}`] : []),
+    '',
+    `  Hari & waktu : ${waktu}`,
+    `  Perkiraan    : ${args.menit} menit`,
+    ...(args.lokasi ? [`  Tempat       : ${args.lokasi}`] : []),
+    ...(args.pewawancara ? [`  Pewawancara  : ${args.pewawancara}`] : []),
+  ];
+
+  const internal = await kirim({
+    // Semua penerima internal sederajat, jadi tidak ada yang jadi tembusan.
+    ke: args.tembusan.join(', '),
+    perihal: args.perubahan
+      ? `Perubahan jadwal interview: ${namaKandidat}`
+      : `Jadwal interview: ${namaKandidat}`,
+    teks: [
+      args.perubahan
+        ? 'Jadwal interview berikut telah DIUBAH. Undangan pembaruan sudah dikirim ke'
+        : 'Anda dijadwalkan mengikuti interview berikut. Undangannya sudah dikirim ke',
+      'kandidat yang bersangkutan.',
+      '',
+      ...rincianInternal,
+      '',
+      ...(args.catatan ? ['Catatan yang dikirim ke kandidat:', `  ${args.catatan}`, ''] : []),
+      ...(args.tautanSesi
+        ? [
+            'Hasil tes kandidat ini bisa dibaca sebelum pertemuan di:',
+            `  ${args.tautanSesi}`,
+            '(perlu login dashboard rekrutmen)',
+            '',
+          ]
+        : []),
+      'Jadwalnya terlampir sebagai berkas kalender — silakan tambahkan ke kalender',
+      'Anda lewat tombol yang muncul di atas pesan ini.',
+      '',
+      'Apabila berhalangan, mohon segera kabari tim rekrutmen agar dijadwalkan ulang.',
+      '',
+      '---',
+      'Email ini dikirim otomatis oleh sistem rekrutmen Infarm.',
+    ].join('\n'),
+    ics: lampiran,
+  });
+
+  return { kandidat, internal };
 }
 
 /**

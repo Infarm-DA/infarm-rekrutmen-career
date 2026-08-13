@@ -95,8 +95,16 @@ satu akun HRD biasa di jendela penyamaran.
 - [ ] **E8 Aktifkan kembali** akun itu → bisa login lagi.
 - [ ] **E9** Sebagai admin, coba **nonaktifkan akun sendiri** → tombolnya mati.
 - [ ] **E10** Sebagai admin, coba **ubah peran sendiri** → pilihannya mati.
-- [ ] **E11** Kalau hanya ada satu admin: naikkan akun HRD jadi admin, lalu turunkan admin pertama.
-      Setelah itu coba turunkan admin terakhir yang tersisa → ditolak dengan pesan "satu-satunya administrator".
+- [ ] **E11** Naikkan akun HRD jadi **admin**, lalu turunkan lagi jadi HRD. Keduanya berhasil, dan
+      menu **Pengguna** tetap bisa Anda buka sepanjang prosesnya — artinya aplikasi tidak pernah
+      kehilangan admin.
+
+      Catatan (13 Agu 2026): langkah ini dulu meminta Anda menurunkan "admin terakhir" dan
+      mengharapkan pesan *"satu-satunya administrator"*. Pesan itu **tidak akan pernah muncul**,
+      dan itu bukan cacat. Hanya admin aktif yang bisa membuka menu ini, dan ia tidak bisa
+      menyasar dirinya sendiri (E9/E10) — jadi siapa pun yang ia turunkan, selalu masih ada
+      dirinya sendiri yang tersisa sebagai admin. Cabang pesan itu di `src/lib/users.ts`
+      dibiarkan sebagai pengaman berlapis, bukan jalur yang bisa dipicu dari layar.
 - [ ] **E12 Atur ulang password** akun lain. Password lama tidak bisa dipakai login, password baru bisa.
 - [ ] **E13** Menu **Akun saya** → ganti password sendiri. Isi password sekarang yang **salah** → ditolak.
 - [ ] **E14** Ganti password sendiri dengan benar → berhasil, dan Anda **tidak** terlempar keluar.

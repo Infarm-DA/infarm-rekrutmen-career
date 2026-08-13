@@ -59,6 +59,9 @@ export function InterviewPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasil, setHasil] = useState<HasilKirim | null>(null);
+  // Surat internal untuk pewawancara & HRD — dilaporkan terpisah dari surat
+  // kandidat, karena yang satu gagal tidak berarti yang lain ikut gagal.
+  const [hasilInternal, setHasilInternal] = useState<HasilKirim | null>(null);
 
   /**
    * Alamat pewawancara dipisah koma. Dibersihkan di sini supaya kesalahan ketik
@@ -78,6 +81,7 @@ export function InterviewPanel({
     setBusy(true);
     setError(null);
     setHasil(null);
+    setHasilInternal(null);
 
     const res = await fetch(`/api/hrd/sessions/${sessionId}`, {
       method: 'POST',
@@ -103,6 +107,7 @@ export function InterviewPanel({
     // Jadwal tetap tersimpan walau undangannya gagal terkirim — hasilnya
     // ditampilkan apa adanya supaya HRD tahu perlu mengabari sendiri.
     setHasil((json.email as HasilKirim | undefined) ?? null);
+    setHasilInternal((json.emailInternal as HasilKirim | undefined) ?? null);
     setUbah(false);
     router.refresh();
   }
@@ -138,7 +143,7 @@ export function InterviewPanel({
           }`}
         >
           {hasil.terkirim ? (
-            <>Undangan terkirim. Jadwalnya sudah ada di kotak surat kandidat.</>
+            <>Undangan terkirim ke kandidat. Jadwalnya sudah ada di kotak suratnya.</>
           ) : (
             <>
               <strong>Jadwal tersimpan, tetapi undangannya tidak terkirim.</strong>{' '}
@@ -148,6 +153,20 @@ export function InterviewPanel({
               Hubungi kandidat sendiri, lalu simpan ulang jadwal ini untuk mencoba mengirim lagi.
             </>
           )}
+        </p>
+      )}
+
+      {/* Kegagalan surat internal ditampilkan terpisah dan tidak disamakan
+          dengan kegagalan surat kandidat: yang ini hanya berarti pewawancara
+          perlu dikabari lewat jalan lain, bukan kandidat kehilangan jadwalnya. */}
+      {hasilInternal && !hasilInternal.terkirim && (
+        <p className="mt-3 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <strong>Pemberitahuan ke pewawancara tidak terkirim.</strong>{' '}
+          {hasilInternal.sebab === 'BELUM_DIATUR'
+            ? 'Pengaturan pengiriman email belum diisi.'
+            : hasilInternal.alasan}{' '}
+          Kandidat tetap menerima undangannya — yang perlu Anda kabari sendiri hanya
+          pewawancaranya.
         </p>
       )}
 
@@ -300,7 +319,7 @@ export function InterviewPanel({
               </span>
               <span className="block text-xs text-slate-500">
                 {tujuan
-                  ? `Surat dikirim ke ${tujuan}${daftarTamu.length ? `, dengan tembusan ke ${daftarTamu.join(', ')}` : ''}. Matikan kalau waktunya masih mungkin bergeser.`
+                  ? `Undangan dikirim ke ${tujuan}. Pemberitahuan terpisah dikirim ke pewawancara${daftarTamu.length ? ` (${daftarTamu.join(', ')})` : ''} dan kotak surat HRD — isinya berbeda, dan kandidat tidak melihat alamat mereka. Matikan kalau waktunya masih mungkin bergeser.`
                   : 'Kandidat tidak punya alamat email — jadwalnya hanya akan disimpan.'}
               </span>
             </span>
