@@ -119,6 +119,54 @@ async function bacaTeks(client: ImapFlow, uid: number, part: string): Promise<st
   }
 }
 
+/**
+ * Membaca subjek berformat `Lamaran - Posisi - Nama`.
+ *
+ * Berbeda dari tebakan longgar di halaman Lamaran (yang memotong subjek apa pun
+ * di tanda hubung pertama), yang ini menuntut format persis. Kalau tidak cocok,
+ * hasilnya null — tidak ada yang dipaksakan. Karena itulah posisinya boleh
+ * langsung disimpan: pelamar menyatakannya sendiri di tempat yang ditentukan
+ * iklan lowongan, bukan ditebak mesin dari kalimat bebas.
+ *
+ * Balasan dan penerusan ditolak. `Re: Lamaran - Data Analyst - Ainur` cocok
+ * dengan polanya, tapi itu bukan lamaran baru — menariknya akan membuat kartu
+ * ganda untuk orang yang sama. Kalau balasan memang perlu ditarik (misalnya
+ * menyusulkan CV yang lupa dilampirkan), HRD tinggal memberinya bendera.
+ */
+export function bacaSubjekLamaran(subject?: string | null): { posisi: string; nama: string } | null {
+  const teks = (subject ?? '').trim();
+  if (!teks) return null;
+  if (/^\s*(re|fwd|fw|balasan|bls)\s*:/i.test(teks)) return null;
+
+  const rapikan = (v: string) => v.replace(/\s+/g, ' ').trim();
+
+  /**
+   * Dua bentuk, diuji berurutan.
+   *
+   * Yang berspasi didahulukan supaya posisi yang mengandung tanda hubung tetap
+   * utuh: pada "Lamaran - Front-End Developer - Ainur", pemisah sesungguhnya
+   * dikenali dari spasi di kedua sisinya, sehingga tanda hubung di dalam
+   * "Front-End" tidak ikut memotong.
+   *
+   * Pada bentuk tanpa spasi sama sekali, perbedaan itu tidak bisa dilihat —
+   * "Lamaran-Front-End Developer-Ainur" memang tidak punya cara dibaca yang
+   * pasti benar. Di situ posisi dianggap tidak boleh mengandung tanda hubung,
+   * dan yang tidak cocok dilewatkan begitu saja.
+   */
+  const berspasi = teks.match(/^lamaran\s+[-–—]\s+(.+?)\s+[-–—]\s+(.+)$/i);
+  const rapat = teks.match(/^lamaran\s*[-–—]\s*([^-–—]+?)\s*[-–—]\s*(.+)$/i);
+  const cocok = berspasi ?? rapat;
+  if (!cocok) return null;
+
+  const posisi = rapikan(cocok[1]);
+  const nama = rapikan(cocok[2]);
+  // Potongan satu-dua huruf hampir pasti salah baca, bukan isi sungguhan.
+  if (posisi.length < 2 || posisi.length > 120) return null;
+  if (nama.length < 2 || nama.length > 120) return null;
+
+  return { posisi, nama };
+}
+
 function alamatPengirim(msg: FetchMessageObject) {
   const from = msg.envelope?.from?.[0];
   return {
@@ -200,6 +248,9 @@ export async function syncMailbox(olehId?: string | null): Promise<SyncOutcome> 
       }
 
       const daftar: FetchMessageObject[] = [];
+      // Dipakai lagi setelah pesannya diunduh: yang bertanda diterima apa
+      // adanya, yang datang dari pencarian subjek masih harus lolos pola ketat.
+      const setBertanda = new Set<number>();
 
       if (cfg.IMAP_HANYA_BERTANDA) {
         /**
@@ -214,8 +265,23 @@ export async function syncMailbox(olehId?: string | null): Promise<SyncOutcome> 
          * terlanjur diunduh, supaya penarikan tetap ringan walau bendera
          * menumpuk.
          */
-        const bertanda = await client.search({ flagged: true }, { uid: true });
-        const uids = Array.isArray(bertanda) ? bertanda : [];
+        const hasilBendera = await client.search({ flagged: true }, { uid: true });
+        if (Array.isArray(hasilBendera)) hasilBendera.forEach((u) => setBertanda.add(u));
+        const semua = new Set(setBertanda);
+
+        /**
+         * Pencarian subjek dilakukan server, dan sengaja dibuat longgar — IMAP
+         * hanya sanggup mencocokkan potongan kata. Penyaringan yang sebenarnya
+         * dilakukan bacaSubjekLamaran() setelah subjeknya diunduh. Membalik
+         * urutannya berarti mengunduh seluruh isi folder hanya untuk membaca
+         * subjeknya.
+         */
+        if (cfg.IMAP_SUBJEK_LAMARAN) {
+          const hasilSubjek = await client.search({ subject: 'Lamaran' }, { uid: true });
+          if (Array.isArray(hasilSubjek)) hasilSubjek.forEach((u) => semua.add(u));
+        }
+
+        const uids = [...semua];
 
         const sudahTercatat = await prisma.application.findMany({
           where: {
@@ -263,6 +329,17 @@ export async function syncMailbox(olehId?: string | null): Promise<SyncOutcome> 
       for (const msg of porsi) {
         uidTerakhir = Math.max(uidTerakhir, msg.uid);
 
+        /**
+         * Pencarian subjek di sisi server hanya mencocokkan potongan kata, jadi
+         * "Lamaran Pekerjaan" dan "Balasan Lamaran" ikut terjaring. Penyaringan
+         * sesungguhnya di sini: yang tidak bertanda WAJIB lolos pola ketat.
+         */
+        const dariSubjek = bacaSubjekLamaran(msg.envelope?.subject);
+        if (cfg.IMAP_HANYA_BERTANDA && !setBertanda.has(msg.uid) && !dariSubjek) {
+          dilewati += 1;
+          continue;
+        }
+
         const messageId = msg.envelope?.messageId?.trim();
         if (!messageId) {
           dilewati += 1;
@@ -296,7 +373,15 @@ export async function syncMailbox(olehId?: string | null): Promise<SyncOutcome> 
             imapUid: msg.uid,
             uidValidity,
             applicantEmail: email,
-            applicantName: nama,
+            // Nama pengirim didahulukan: diketik sekali di pengaturan akun email
+            // lalu dipakai selamanya, sedangkan nama di subjek diketik ulang
+            // tiap kali mengirim — lebih banyak kesempatan salah tulis. Subjek
+            // hanya menambal kalau akunnya memang tidak memasang nama.
+            applicantName: nama ?? dariSubjek?.nama ?? null,
+            // Boleh disimpan langsung, bukan sekadar diusulkan: pada format ini
+            // posisinya dinyatakan pelamar di tempat yang ditentukan iklan
+            // lowongan, bukan ditebak dari kalimat bebas.
+            positionApplied: dariSubjek?.posisi ?? null,
             subject: msg.envelope?.subject?.trim() || null,
             receivedAt: msg.envelope?.date ?? new Date(),
             bodyText: teks,

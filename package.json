@@ -21,6 +21,7 @@
     "import:papi-norms": "tsx prisma/import-papi-norms.ts",
     "cek:papi-norms": "tsx prisma/cek-papi-norms.ts",
     "cek:mail": "tsx scripts/cek-mail.ts",
+    "cek:subjek": "tsx scripts/cek-subjek-lamaran.ts",
     "verify:disc": "tsx scripts/verify-disc-scoring.ts",
     "verify:belbin": "tsx scripts/verify-belbin-scoring.ts",
     "verify:papi": "tsx scripts/verify-papi-scoring.ts",

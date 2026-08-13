@@ -121,6 +121,8 @@ async function cekImap(): Promise<boolean> {
         console.log(`        Mode: seluruh email baru di folder ini (${n} di antaranya bertanda).`);
         console.log('        Isi IMAP_HANYA_BERTANDA="true" untuk menarik yang bertanda saja.');
       }
+
+      await laporSubjek(client, cfg.IMAP_SUBJEK_LAMARAN);
     } finally {
       lock.release();
     }
@@ -138,6 +140,53 @@ async function cekImap(): Promise<boolean> {
       // Sambungannya memang sudah tidak sehat; tidak ada yang perlu dibereskan.
     }
     return false;
+  }
+}
+
+/**
+ * Melaporkan email mana yang lolos pola `Lamaran - Posisi - Nama`.
+ *
+ * Selalu dijalankan, bahkan saat modenya mati — supaya bisa dipastikan pelamar
+ * memang sudah menulis subjek dengan format yang benar SEBELUM aturan itu
+ * dinyalakan. Menyalakannya duluan lalu tidak ada yang tertarik cuma bikin
+ * bingung.
+ */
+async function laporSubjek(
+  client: { search: (q: object, o: object) => Promise<unknown>; fetch: (r: string, q: object, o: object) => AsyncIterable<{ envelope?: { subject?: string } }> },
+  menyala: boolean,
+) {
+  const { bacaSubjekLamaran } = await import('../src/lib/mailbox');
+
+  const hasil = await client.search({ subject: 'Lamaran' }, { uid: true });
+  const uids = Array.isArray(hasil) ? (hasil as number[]) : [];
+
+  if (uids.length === 0) {
+    console.log(
+      menyala
+        ? '        Aturan subjek menyala, tapi belum ada email yang subjeknya memuat "Lamaran".'
+        : '        Belum ada email yang subjeknya memuat "Lamaran".',
+    );
+    return;
+  }
+
+  const cocok: string[] = [];
+  let tidakCocok = 0;
+  for await (const msg of client.fetch(uids.join(','), { uid: true, envelope: true }, { uid: true })) {
+    const subjek = msg.envelope?.subject ?? '';
+    if (bacaSubjekLamaran(subjek)) cocok.push(subjek);
+    else tidakCocok += 1;
+  }
+
+  if (menyala) {
+    console.log(`${OK} aturan subjek menyala — ${cocok.length} email cocok pola akan ikut ditarik.`);
+  } else {
+    console.log(`        ${cocok.length} email cocok pola "Lamaran - Posisi - Nama" (aturannya MATI).`);
+    console.log('        Isi IMAP_SUBJEK_LAMARAN="true" supaya ikut ditarik tanpa perlu bendera.');
+  }
+  for (const s of cocok.slice(0, 5)) console.log(`          cocok  : ${s}`);
+  if (cocok.length > 5) console.log(`          … dan ${cocok.length - 5} lagi`);
+  if (tidakCocok > 0) {
+    console.log(`          ${tidakCocok} email memuat kata "Lamaran" tapi formatnya tidak cocok.`);
   }
 }
 

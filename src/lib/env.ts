@@ -52,6 +52,17 @@ const mailSchema = z.object({
     .string()
     .optional()
     .transform((v) => v === 'true'),
+  /**
+   * Kalau "true", email yang subjeknya berformat `Lamaran - Posisi - Nama` ikut
+   * ditarik walau tidak diberi bendera.
+   *
+   * Hanya berlaku saat IMAP_HANYA_BERTANDA menyala — kalau seluruh folder sudah
+   * ditarik, aturan subjek tidak menambah apa pun.
+   */
+  IMAP_SUBJEK_LAMARAN: z
+    .string()
+    .optional()
+    .transform((v) => v === 'true'),
 });
 
 export type MailEnv = z.infer<typeof mailSchema>;

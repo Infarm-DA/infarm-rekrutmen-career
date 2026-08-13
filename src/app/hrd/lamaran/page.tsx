@@ -180,10 +180,23 @@ export default async function LamaranPage() {
         <p className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600 shadow-sm">
           {mail.IMAP_HANYA_BERTANDA ? (
             <>
-              Yang ditarik hanya email di <strong>{mail.IMAP_MAILBOX}</strong> yang{' '}
-              <strong>diberi bendera</strong> di webmail. Email tanpa bendera diabaikan, jadi
-              lamaran yang tidak lolos screening CV tidak perlu ditandai apa pun. Bendera boleh
-              dipasang kapan saja — termasuk pada email lama.
+              Yang ditarik dari <strong>{mail.IMAP_MAILBOX}</strong> hanya email yang{' '}
+              <strong>diberi bendera</strong> di webmail
+              {mail.IMAP_SUBJEK_LAMARAN && (
+                <>
+                  , atau yang subjeknya berformat{' '}
+                  <strong>Lamaran - Posisi - Nama</strong>
+                </>
+              )}
+              . Selebihnya diabaikan, jadi lamaran yang tidak lolos screening CV tidak perlu
+              ditandai apa pun. Bendera boleh dipasang kapan saja — termasuk pada email lama.
+              {mail.IMAP_SUBJEK_LAMARAN && (
+                <>
+                  {' '}
+                  Untuk yang lewat format subjek, posisinya ikut tercatat otomatis, dan balasan
+                  (<code>Re:</code>, <code>Fwd:</code>) sengaja tidak ditarik.
+                </>
+              )}
             </>
           ) : (
             <>
