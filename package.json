@@ -26,7 +26,8 @@
     "verify:belbin": "tsx scripts/verify-belbin-scoring.ts",
     "verify:papi": "tsx scripts/verify-papi-scoring.ts",
     "link": "tsx scripts/create-link.ts",
-    "set-password": "tsx scripts/set-password.ts"
+    "set-password": "tsx scripts/set-password.ts",
+    "reset:data": "tsx scripts/reset-data.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
