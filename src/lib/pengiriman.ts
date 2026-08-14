@@ -1,0 +1,318 @@
+import { JenisSurat, StatusKirim } from '@prisma/client';
+import { prisma } from './prisma';
+import { env } from './env';
+import {
+  type HasilKirim,
+  kirimJadwalInterview,
+  kirimPenolakan,
+  kirimUndanganTest,
+} from './mailer';
+import { reissueSessionLink, tandaiUndanganTerkirim } from './sessions';
+
+/**
+ * Catatan pengiriman surat, dan pengiriman ulangnya.
+ *
+ * Sebelum ini, kegagalan kirim hanya muncul sekali di layar lalu hilang. Pada
+ * 100 undangan sekali jalan, kandidat yang suratnya tidak sampai tidak akan
+ * mengeluh — dia hanya menghilang, dan dari layar tidak ada bedanya dengan
+ * orang yang menerima surat lalu memilih diam.
+ *
+ * Modul ini menjawab satu pertanyaan saja: **siapa yang sampai sekarang belum
+ * menerima suratnya**, dan menyediakan cara mengulanginya.
+ */
+
+export class PengirimanError extends Error {}
+
+/**
+ * Penanda satu tujuan pengiriman.
+ *
+ * Bukan sekadar penggabungan teks: inilah yang membuat percobaan kedua menimpa
+ * baris yang sama alih-alih menumpuk. Karena itu sasarannya harus yang tidak
+ * berubah — id sesi atau id lamaran, bukan alamat email yang bisa dibetulkan
+ * HRD di tengah jalan.
+ */
+export function kunciSurat(jenis: JenisSurat, sasaranId: string): string {
+  return `${jenis}:${sasaranId}`;
+}
+
+/**
+ * Mencatat hasil satu percobaan kirim.
+ *
+ * TIDAK PERNAH MELEMPAR. Dipanggil tepat setelah pengiriman, di jalur yang
+ * kegagalannya sudah sengaja tidak boleh menggagalkan tindakan HRD — kalau
+ * pencatatannya sendiri yang meledak, keputusan yang sudah diambil manusia ikut
+ * batal, dan itu jauh lebih buruk daripada satu baris catatan yang hilang.
+ */
+export async function catatKirim(args: {
+  jenis: JenisSurat;
+  sasaranId: string;
+  tujuan: string;
+  hasil: HasilKirim;
+  testSessionId?: string | null;
+  applicationId?: string | null;
+}): Promise<void> {
+  const { jenis, tujuan, hasil } = args;
+  const kunci = kunciSurat(jenis, args.sasaranId);
+  const sekarang = new Date();
+
+  const berhasil = hasil.terkirim;
+  const isi = {
+    jenis,
+    tujuan,
+    status: berhasil ? StatusKirim.TERKIRIM : StatusKirim.GAGAL,
+    alasan: berhasil ? null : hasil.alasan,
+    sebab: berhasil ? null : hasil.sebab,
+    testSessionId: args.testSessionId ?? null,
+    applicationId: args.applicationId ?? null,
+    terakhirDicoba: sekarang,
+  };
+
+  try {
+    await prisma.mailDelivery.upsert({
+      where: { kunci },
+      create: { kunci, ...isi, percobaan: 1, terkirimPada: berhasil ? sekarang : null },
+      update: {
+        ...isi,
+        percobaan: { increment: 1 },
+        // Waktu berhasil hanya ditulis saat benar-benar berhasil. Percobaan
+        // gagal berikutnya tidak boleh menghapus jejak keberhasilan sebelumnya.
+        ...(berhasil ? { terkirimPada: sekarang } : {}),
+      },
+    });
+  } catch (error) {
+    console.error('[pengiriman] gagal mencatat hasil kirim:', error);
+  }
+}
+
+/**
+ * Surat yang sampai sekarang belum sampai ke tujuannya.
+ *
+ * Sengaja tanpa batas waktu: kegagalan dari minggu lalu yang belum dibereskan
+ * sama pentingnya dengan yang tadi pagi. Yang membuat baris hilang dari daftar
+ * ini hanya satu hal — pengiriman yang akhirnya berhasil.
+ */
+export function daftarGagal() {
+  return prisma.mailDelivery.findMany({
+    where: { status: StatusKirim.GAGAL },
+    orderBy: { terakhirDicoba: 'desc' },
+    include: {
+      testSession: {
+        select: {
+          id: true,
+          status: true,
+          expiresAt: true,
+          hiringDecision: true,
+          interviewAt: true,
+          interviewMinutes: true,
+          interviewLocation: true,
+          interviewHost: true,
+          interviewNote: true,
+          interviewGuests: true,
+          interviewUid: true,
+          interviewRevision: true,
+          invitedEmail: true,
+          candidate: { select: { fullName: true, email: true, phone: true, positionApplied: true } },
+          attempts: {
+            orderBy: { sequence: 'asc' },
+            select: { testDefinition: { select: { name: true } } },
+          },
+        },
+      },
+      application: {
+        select: { id: true, applicantName: true, applicantEmail: true, positionApplied: true },
+      },
+    },
+  });
+}
+
+export type BarisGagal = Awaited<ReturnType<typeof daftarGagal>>[number];
+
+export type HasilUlang = {
+  hasil: HasilKirim;
+  /** Terisi kalau pengiriman ulang menerbitkan link baru — lihat kirimUlang(). */
+  linkBaru?: string;
+  catatan: string;
+};
+
+/**
+ * Mengirim ulang satu surat yang gagal.
+ *
+ * PERLU DIKETAHUI SOAL UNDANGAN TES: isinya tidak bisa disusun ulang apa
+ * adanya, karena tanda tangan link tidak pernah disimpan — itu disengaja sejak
+ * awal supaya bocornya isi database tidak cukup untuk menyusun link yang sah.
+ * Jadi "kirim ulang undangan" sebenarnya MENERBITKAN LINK BARU dan mematikan
+ * yang lama.
+ *
+ * Untuk kasus ini justru aman: yang tercatat gagal berarti kandidat tidak
+ * pernah memegang linknya. Tetapi layar wajib mengatakannya terang-terangan,
+ * bukan berpura-pura mengulang kiriman yang sama.
+ */
+export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
+  const baris = await prisma.mailDelivery.findUnique({
+    where: { id: deliveryId },
+    include: {
+      testSession: {
+        include: {
+          candidate: true,
+          attempts: {
+            orderBy: { sequence: 'asc' },
+            include: { testDefinition: { select: { name: true } } },
+          },
+        },
+      },
+      application: true,
+    },
+  });
+  if (!baris) throw new PengirimanError('Catatan pengiriman tidak ditemukan.');
+  if (baris.status === StatusKirim.TERKIRIM) {
+    throw new PengirimanError('Surat ini sudah terkirim — tidak perlu diulang.');
+  }
+
+  const sesi = baris.testSession;
+  const lamaran = baris.application;
+
+  switch (baris.jenis) {
+    case JenisSurat.UNDANGAN_TEST: {
+      if (!sesi) throw new PengirimanError('Sesi test-nya sudah tidak ada.');
+
+      // Melempar SessionActionError kalau sesinya dibatalkan atau sudah selesai.
+      // Dibiarkan naik: keduanya berarti undangan ini memang tidak boleh dikirim.
+      const terbit = await reissueSessionLink(sesi.id);
+
+      const hasil = await kirimUndanganTest({
+        ke: baris.tujuan,
+        nama: sesi.candidate?.fullName ?? null,
+        link: terbit.link,
+        berlakuSampai: terbit.expiresAt,
+        namaTest: sesi.attempts.map((a) => a.testDefinition.name),
+      });
+
+      // Masa berlaku baru mulai berjalan sekarang — sama seperti pengiriman
+      // pertama. Hanya berlaku sekali; kalau dulu sudah pernah sampai, tidak
+      // ada yang bergeser.
+      const berlaku = hasil.terkirim ? await tandaiUndanganTerkirim(sesi.id) : null;
+
+      await catatKirim({
+        jenis: baris.jenis,
+        sasaranId: sesi.id,
+        tujuan: baris.tujuan,
+        hasil,
+        testSessionId: sesi.id,
+        applicationId: lamaran?.id ?? null,
+      });
+
+      return {
+        hasil,
+        linkBaru: hasil.terkirim ? undefined : terbit.link,
+        catatan: hasil.terkirim
+          ? `Link baru diterbitkan dan undangan dikirim ulang ke ${baris.tujuan}` +
+            (berlaku ? `, berlaku sampai ${fmt(berlaku)}` : '') +
+            '. Link lama tidak berlaku lagi.'
+          : `Link baru diterbitkan, tetapi undangan tetap gagal terkirim ke ${baris.tujuan} — ${hasil.alasan}`,
+      };
+    }
+
+    case JenisSurat.PENOLAKAN_SCREENING: {
+      if (!lamaran) throw new PengirimanError('Lamarannya sudah tidak ada.');
+      const hasil = await kirimPenolakan({
+        ke: baris.tujuan,
+        nama: lamaran.applicantName,
+        tahap: 'SCREENING',
+      });
+      await catatKirim({
+        jenis: baris.jenis,
+        sasaranId: lamaran.id,
+        tujuan: baris.tujuan,
+        hasil,
+        applicationId: lamaran.id,
+      });
+      return { hasil, catatan: pesanUmum(hasil, baris.tujuan) };
+    }
+
+    case JenisSurat.PENOLAKAN_TEST: {
+      if (!sesi) throw new PengirimanError('Sesi test-nya sudah tidak ada.');
+      const hasil = await kirimPenolakan({
+        ke: baris.tujuan,
+        nama: sesi.candidate?.fullName ?? null,
+        tahap: 'TEST',
+      });
+      await catatKirim({
+        jenis: baris.jenis,
+        sasaranId: sesi.id,
+        tujuan: baris.tujuan,
+        hasil,
+        testSessionId: sesi.id,
+      });
+      return { hasil, catatan: pesanUmum(hasil, baris.tujuan) };
+    }
+
+    case JenisSurat.JADWAL_INTERVIEW:
+    case JenisSurat.JADWAL_INTERVIEW_INTERNAL: {
+      if (!sesi) throw new PengirimanError('Sesi test-nya sudah tidak ada.');
+      if (!sesi.interviewAt || !sesi.interviewUid) {
+        throw new PengirimanError('Jadwal interviewnya sudah dihapus atau belum pernah diatur.');
+      }
+
+      const keKandidat = sesi.invitedEmail ?? sesi.candidate?.email ?? null;
+      const internal = baris.jenis === JenisSurat.JADWAL_INTERVIEW_INTERNAL;
+
+      // Undangan disusun ulang UTUH — kandidat dan pihak internal sekaligus —
+      // walau yang gagal hanya salah satunya. Mengirim sebagian akan membuat
+      // daftar peserta di berkas kalendernya berbeda antar penerima, dan
+      // jawaban "Ya/Tidak" berhenti terbaca oleh sebagian orang.
+      if (!keKandidat) throw new PengirimanError('Kandidat tidak punya alamat email.');
+
+      const hasilPenuh = await kirimJadwalInterview({
+        ke: keKandidat,
+        nama: sesi.candidate?.fullName ?? null,
+        telepon: sesi.candidate?.phone ?? null,
+        tembusan: sesi.interviewGuests,
+        mulai: sesi.interviewAt,
+        menit: sesi.interviewMinutes,
+        lokasi: sesi.interviewLocation,
+        pewawancara: sesi.interviewHost,
+        catatan: sesi.interviewNote,
+        posisi: sesi.candidate?.positionApplied ?? null,
+        tautanSesi: `${env.APP_BASE_URL}/hrd/sessions/${sesi.id}`,
+        uid: sesi.interviewUid,
+        revisi: sesi.interviewRevision,
+        perubahan: false,
+      });
+
+      await catatKirim({
+        jenis: JenisSurat.JADWAL_INTERVIEW,
+        sasaranId: sesi.id,
+        tujuan: keKandidat,
+        hasil: hasilPenuh.kandidat,
+        testSessionId: sesi.id,
+      });
+      if (hasilPenuh.internal && sesi.interviewGuests.length > 0) {
+        await catatKirim({
+          jenis: JenisSurat.JADWAL_INTERVIEW_INTERNAL,
+          sasaranId: sesi.id,
+          tujuan: sesi.interviewGuests.join(', '),
+          hasil: hasilPenuh.internal,
+          testSessionId: sesi.id,
+        });
+      }
+
+      const hasil = internal ? (hasilPenuh.internal ?? hasilPenuh.kandidat) : hasilPenuh.kandidat;
+      return { hasil, catatan: pesanUmum(hasil, baris.tujuan) };
+    }
+  }
+}
+
+function pesanUmum(hasil: HasilKirim, tujuan: string): string {
+  return hasil.terkirim
+    ? `Surat dikirim ulang ke ${tujuan}.`
+    : `Pengiriman ulang ke ${tujuan} tetap gagal — ${hasil.alasan}`;
+}
+
+/** Server Vercel berjalan di UTC — zonanya wajib disebut. */
+function fmt(d: Date) {
+  return new Intl.DateTimeFormat('id-ID', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Jakarta',
+  }).format(d);
+}

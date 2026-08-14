@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import AksiKirim from './AksiKirim';
 
 type Item = {
   id: string;
@@ -237,24 +238,29 @@ export default function DiscRunner({
           Sebelumnya
         </button>
 
-        {index < items.length - 1 ? (
-          <button
-            onClick={() => setIndex((i) => Math.min(items.length - 1, i + 1))}
-            className="rounded bg-brand-600 px-6 py-2 text-sm font-medium text-white"
-          >
-            Berikutnya
-          </button>
-        ) : (
-          <button
-            onClick={submit}
-            disabled={closing || !allDone}
-            title={allDone ? undefined : 'Masih ada blok yang belum lengkap'}
-            className="rounded bg-brand-600 px-6 py-2 text-sm font-medium text-white disabled:opacity-50"
-          >
-            {closing ? 'Mengirim…' : 'Selesai & kirim'}
-          </button>
-        )}
+        <button
+          onClick={() => setIndex((i) => Math.min(items.length - 1, i + 1))}
+          disabled={index === items.length - 1}
+          className="rounded bg-brand-600 px-6 py-2 text-sm font-medium text-white disabled:opacity-40"
+        >
+          Berikutnya
+        </button>
       </div>
+
+      <AksiKirim
+        lengkap={allDone}
+        sisa={items.length - completed}
+        satuan="blok"
+        sedang={closing}
+        onKirim={submit}
+        onLompat={() => {
+          const kosong = items.findIndex((it) => {
+            const a = answers[it.id];
+            return !(a?.most && a?.least);
+          });
+          if (kosong !== -1) setIndex(kosong);
+        }}
+      />
 
       <nav className="mt-6 flex flex-wrap gap-1.5" aria-label="Navigasi blok">
         {items.map((it, i) => {

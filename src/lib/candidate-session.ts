@@ -86,6 +86,53 @@ export function nextAttempt(session: ResolvedSession) {
   );
 }
 
+/** Test yang timernya sedang berjalan, kalau ada. Paling banyak satu. */
+export function attemptBerjalan(session: ResolvedSession) {
+  return session.attempts.find((a) => a.status === AttemptStatus.IN_PROGRESS) ?? null;
+}
+
+export type IzinBuka =
+  | { boleh: true }
+  | { boleh: false; sebab: 'TIDAK_ADA' | 'SUDAH_SELESAI' | 'ADA_YANG_BERJALAN'; pesan: string };
+
+/**
+ * Boleh atau tidak kandidat membuka satu test.
+ *
+ * Urutan test SENGAJA tidak dipaksakan: kandidat boleh memilih mau mengerjakan
+ * yang mana dulu. Yang tetap dijaga hanya satu — **tidak boleh ada dua timer
+ * berjalan bersamaan.**
+ *
+ * Alasannya bukan kerapian, melainkan waktu kandidat sendiri. Timer dipegang
+ * server dan terus berjalan walau halamannya ditutup; kalau kandidat boleh
+ * meninggalkan test yang sudah dimulai untuk membuka test lain, waktu test
+ * pertama habis diam-diam tanpa ada yang mengerjakannya. Ia baru menyadarinya
+ * ketika kembali dan mendapati testnya sudah tertutup.
+ *
+ * Jadi bebas memilih SEBELUM menekan "Mulai", terkunci setelahnya.
+ */
+export function bolehBukaAttempt(session: ResolvedSession, attemptId: string): IzinBuka {
+  const attempt = session.attempts.find((a) => a.id === attemptId);
+  if (!attempt) {
+    return { boleh: false, sebab: 'TIDAK_ADA', pesan: 'Test tidak ditemukan pada sesi ini.' };
+  }
+  if (isAttemptFinished(attempt.status)) {
+    return { boleh: false, sebab: 'SUDAH_SELESAI', pesan: 'Test ini sudah selesai dikerjakan.' };
+  }
+
+  const berjalan = attemptBerjalan(session);
+  if (berjalan && berjalan.id !== attempt.id) {
+    return {
+      boleh: false,
+      sebab: 'ADA_YANG_BERJALAN',
+      pesan:
+        `Selesaikan dulu ${berjalan.testDefinition.name} — waktunya sedang berjalan. ` +
+        'Meninggalkannya sekarang membuat sisa waktunya tetap habis walau tidak dikerjakan.',
+    };
+  }
+
+  return { boleh: true };
+}
+
 export function isAttemptFinished(status: AttemptStatus) {
   return (
     status === AttemptStatus.SUBMITTED ||

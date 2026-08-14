@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { AttemptStatus, TestType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { isAttemptFinished, resolveCandidateSession, timeState } from '@/lib/candidate-session';
+import { bolehBukaAttempt, resolveCandidateSession, timeState } from '@/lib/candidate-session';
 import BelbinRunner from './BelbinRunner';
 import DiscRunner from './DiscRunner';
 import PapiRunner from './PapiRunner';
@@ -22,11 +22,9 @@ export default async function TestPage({
   const inSession = guard.session.attempts.find((a) => a.id === params.attemptId);
   if (!inSession) notFound();
 
-  // Test hanya boleh dibuka sesuai urutan.
-  const expected = guard.session.attempts.find(
-    (a) => a.status === AttemptStatus.NOT_STARTED || a.status === AttemptStatus.IN_PROGRESS,
-  );
-  if (isAttemptFinished(inSession.status) || expected?.id !== inSession.id) {
+  // Urutan bebas; yang ditolak hanya test yang sudah selesai, dan berpindah
+  // meninggalkan test yang timernya sedang berjalan. Lihat bolehBukaAttempt().
+  if (!bolehBukaAttempt(guard.session, params.attemptId).boleh) {
     redirect(`/t/${params.token}`);
   }
 

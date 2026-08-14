@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { IconAkun, IconKandidat, IconLamaran, IconPengguna, IconTes } from './_ui/Icons';
+import { IconAkun, IconKandidat, IconLamaran, IconPengguna, IconSurat, IconTes } from './_ui/Icons';
 
 /**
  * Menu sidebar dashboard HRD.
@@ -12,12 +12,18 @@ import { IconAkun, IconKandidat, IconLamaran, IconPengguna, IconTes } from './_u
  * menentukan menu mana yang sedang aktif.
  */
 
-export type NavKey = 'kandidat' | 'lamaran' | 'tes' | 'pengguna' | 'akun';
+export type NavKey = 'kandidat' | 'lamaran' | 'surat' | 'tes' | 'pengguna' | 'akun';
 
 export type NavItem = {
   key: NavKey;
   href: string;
   label: string;
+  /**
+   * Angka merah di sebelah kanan menu. Hanya dipakai untuk hal yang MENUNTUT
+   * tindakan — sekarang: surat yang gagal terkirim. Kalau dipakai juga untuk
+   * sekadar jumlah isi, orang berhenti memperhatikannya.
+   */
+  lencana?: number;
   /**
    * Awalan path yang masih dianggap bagian dari menu ini. Dibutuhkan karena
    * halaman rincian punya alamat sendiri: /hrd/sessions/... dan /hrd/results/...
@@ -30,6 +36,7 @@ export type NavItem = {
 const ikon: Record<NavKey, (p: { className?: string }) => React.ReactElement> = {
   kandidat: IconKandidat,
   lamaran: IconLamaran,
+  surat: IconSurat,
   tes: IconTes,
   pengguna: IconPengguna,
   akun: IconAkun,
@@ -65,6 +72,16 @@ export default function Nav({ items }: { items: NavItem[] }) {
           >
             <Ikon className={`h-5 w-5 shrink-0 ${aktif ? 'text-brand-600' : 'text-white'}`} />
             <span className="truncate">{item.label}</span>
+            {/* Merah, bukan warna merek: ini satu-satunya tempat di sidebar yang
+                menuntut tindakan, dan hijau di atas hijau tidak akan terlihat. */}
+            {item.lencana ? (
+              <span
+                className="ml-auto shrink-0 rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-bold tabular-nums text-white"
+                aria-label={`${item.lencana} surat belum terkirim`}
+              >
+                {item.lencana}
+              </span>
+            ) : null}
           </Link>
         );
       })}

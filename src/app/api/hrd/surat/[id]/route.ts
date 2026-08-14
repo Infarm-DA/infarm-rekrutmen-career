@@ -1,0 +1,58 @@
+import { NextResponse } from 'next/server';
+import { ReviewAction } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
+import { getApiHrdUser } from '@/lib/guards';
+import { PengirimanError, kirimUlang } from '@/lib/pengiriman';
+import { SessionActionError } from '@/lib/sessions';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * Mengirim ulang satu surat yang gagal.
+ *
+ * Sengaja satu baris per permintaan, bukan sekaligus semuanya dalam satu
+ * panggilan: pengiriman lewat SMTP bisa memakan beberapa detik per surat, dan
+ * function di Vercel punya batas umur. Pengiriman berkelompok dicicil dari sisi
+ * layar — satu permintaan per baris, berurutan — sehingga sebanyak apa pun
+ * antreannya tidak pernah terpotong di tengah jalan.
+ */
+export async function POST(_req: Request, { params }: { params: { id: string } }) {
+  const user = await getApiHrdUser();
+  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+
+  try {
+    const out = await kirimUlang(params.id);
+
+    const baris = await prisma.mailDelivery.findUnique({
+      where: { id: params.id },
+      select: { testSessionId: true },
+    });
+
+    // Jejak tetapnya di riwayat sesi, sama seperti pengiriman pertama.
+    if (baris?.testSessionId) {
+      await prisma.reviewLog.create({
+        data: {
+          testSessionId: baris.testSessionId,
+          reviewerId: user.id,
+          action: ReviewAction.COMMENT,
+          note: `Kirim ulang surat. ${out.catatan}`,
+        },
+      });
+    }
+
+    return NextResponse.json({
+      ok: true,
+      terkirim: out.hasil.terkirim,
+      catatan: out.catatan,
+      // Muncul hanya kalau link baru sudah terbit tapi suratnya tetap gagal —
+      // satu-satunya kesempatan HRD menyalinnya sebelum hilang selamanya.
+      linkBaru: out.linkBaru,
+    });
+  } catch (error) {
+    if (error instanceof PengirimanError || error instanceof SessionActionError) {
+      return NextResponse.json({ message: error.message }, { status: 409 });
+    }
+    const pesan = error instanceof Error ? error.message : 'Pengiriman ulang gagal.';
+    return NextResponse.json({ message: pesan }, { status: 400 });
+  }
+}

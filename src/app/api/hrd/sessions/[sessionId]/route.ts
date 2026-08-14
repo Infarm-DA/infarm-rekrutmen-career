@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { HiringDecision, ReviewAction } from '@prisma/client';
+import { HiringDecision, JenisSurat, ReviewAction } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
@@ -16,6 +16,7 @@ import {
 import { kirimJadwalInterview, kirimPenolakan } from '@/lib/mailer';
 import { bacaWaktuWib } from '@/lib/kalender';
 import { env, readSmtpEnv } from '@/lib/env';
+import { catatKirim } from '@/lib/pengiriman';
 
 /**
  * Kendali HRD atas sesi yang sudah terlanjur dibuat: batalkan, aktifkan lagi,
@@ -183,6 +184,17 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
               nama: tujuan?.candidate?.fullName ?? null,
               tahap: 'TEST',
             });
+            // Surat yang sengaja dimatikan bukan kegagalan yang perlu dibereskan.
+            if (email.terkirim || email.sebab !== 'DIMATIKAN') {
+              await catatKirim({
+                jenis: JenisSurat.PENOLAKAN_TEST,
+                sasaranId: params.sessionId,
+                tujuan: ke,
+                hasil: email,
+                testSessionId: params.sessionId,
+              });
+            }
+
             payload = { ...payload, email };
             note +=
               ' ' +
@@ -292,6 +304,23 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           await prisma.testSession.update({
             where: { id: params.sessionId },
             data: { interviewSentAt: new Date() },
+          });
+        }
+
+        await catatKirim({
+          jenis: JenisSurat.JADWAL_INTERVIEW,
+          sasaranId: params.sessionId,
+          tujuan: ke,
+          hasil: hasil.kandidat,
+          testSessionId: params.sessionId,
+        });
+        if (hasil.internal) {
+          await catatKirim({
+            jenis: JenisSurat.JADWAL_INTERVIEW_INTERNAL,
+            sasaranId: params.sessionId,
+            tujuan: tembusan.join(', '),
+            hasil: hasil.internal,
+            testSessionId: params.sessionId,
           });
         }
 

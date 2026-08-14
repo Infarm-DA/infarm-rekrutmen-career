@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import AksiKirim from './AksiKirim';
 
 type Item = {
   id: string;
@@ -231,33 +232,23 @@ export default function PapiRunner({
           Sebelumnya
         </button>
 
-        {index < items.length - 1 ? (
-          <button
-            onClick={() => setIndex((i) => Math.min(items.length - 1, i + 1))}
-            className="rounded bg-brand-600 px-6 py-2 text-sm font-medium text-white"
-          >
-            Berikutnya
-          </button>
-        ) : (
-          <button
-            onClick={submit}
-            disabled={closing || !allDone}
-            title={allDone ? undefined : 'Masih ada soal yang belum dijawab'}
-            className="rounded bg-brand-600 px-6 py-2 text-sm font-medium text-white disabled:opacity-50"
-          >
-            {closing ? 'Mengirim…' : 'Selesai & kirim'}
-          </button>
-        )}
+        <button
+          onClick={() => setIndex((i) => Math.min(items.length - 1, i + 1))}
+          disabled={index === items.length - 1}
+          className="rounded bg-brand-600 px-6 py-2 text-sm font-medium text-white disabled:opacity-40"
+        >
+          Berikutnya
+        </button>
       </div>
 
-      {!allDone && firstUnanswered !== -1 && (
-        <button
-          onClick={() => setIndex(firstUnanswered)}
-          className="mt-3 text-xs text-slate-500 underline"
-        >
-          Lompat ke soal pertama yang belum dijawab (nomor {items[firstUnanswered].itemNumber})
-        </button>
-      )}
+      <AksiKirim
+        lengkap={allDone}
+        sisa={items.length - answered}
+        satuan="soal"
+        sedang={closing}
+        onKirim={submit}
+        onLompat={() => setIndex(firstUnanswered === -1 ? index : firstUnanswered)}
+      />
 
       {/* 90 kotak navigasi sengaja tetap ditampilkan supaya kandidat bisa
           melihat sekaligus soal mana yang masih kosong. */}

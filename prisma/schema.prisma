@@ -277,6 +277,7 @@ model TestSession {
   attempts     TestAttempt[]
   reviewLogs   ReviewLog[]
   applications Application[]
+  deliveries   MailDelivery[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -954,6 +955,7 @@ model Application {
   importedAt   DateTime? @map("imported_at")
 
   attachments ApplicationAttachment[]
+  deliveries  MailDelivery[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -989,6 +991,76 @@ model ApplicationAttachment {
 
   @@index([applicationId])
   @@map("application_attachments")
+}
+
+/// Jenis surat yang dikirim aplikasi. Menentukan cara menyusunnya ulang saat
+/// dikirim ulang — bukan sekadar label untuk ditampilkan.
+enum JenisSurat {
+  /// Undangan mengerjakan tes, berisi link kandidat.
+  UNDANGAN_TEST
+  /// Pemberitahuan tidak lolos screening CV.
+  PENOLAKAN_SCREENING
+  /// Pemberitahuan tidak lolos setelah tes.
+  PENOLAKAN_TEST
+  /// Undangan interview untuk kandidat.
+  JADWAL_INTERVIEW
+  /// Pemberitahuan jadwal interview untuk pewawancara & HRD.
+  JADWAL_INTERVIEW_INTERNAL
+}
+
+enum StatusKirim {
+  TERKIRIM
+  GAGAL
+}
+
+/// Satu tujuan pengiriman surat, beserta hasil percobaan terakhirnya.
+///
+/// Dibuat karena kegagalan kirim sebelumnya hanya muncul sekali di layar lalu
+/// hilang. Pada 100 undangan sekali jalan, kandidat yang suratnya tidak sampai
+/// tidak akan mengeluh — dia hanya menghilang, dan tidak ada yang tahu bedanya
+/// dengan orang yang menerima surat lalu memilih diam.
+///
+/// SATU BARIS PER TUJUAN, bukan per percobaan. `kunci` yang menentukan
+/// identitasnya, dan percobaan berikutnya menimpa baris yang sama sambil
+/// menaikkan `percobaan`. Riwayat naratif tiap percobaan tetap ada di
+/// `review_logs`; yang dibutuhkan tabel ini hanya jawaban atas satu pertanyaan:
+/// **siapa yang sampai sekarang belum menerima suratnya.**
+model MailDelivery {
+  id String @id @default(cuid())
+
+  /// Penanda tujuan yang dihitung dari jenis + sasarannya, mis.
+  /// "UNDANGAN_TEST:clx123" atau "JADWAL_INTERVIEW_INTERNAL:clx123".
+  ///
+  /// Sengaja satu kolom teks, bukan gabungan beberapa kolom yang boleh kosong:
+  /// di Postgres, dua NULL dianggap berbeda, sehingga kunci unik yang memuat
+  /// kolom kosong tidak pernah benar-benar mencegah baris ganda.
+  kunci String @unique
+
+  jenis  JenisSurat
+  tujuan String
+  status StatusKirim
+
+  /// Berapa kali sudah dicoba, termasuk yang gagal.
+  percobaan Int @default(1)
+  /// Pesan apa adanya dari server email saat gagal. Kosong kalau berhasil.
+  alasan    String?
+  /// BELUM_DIATUR | DIMATIKAN | GAGAL — memisahkan "belum dikonfigurasi" dari
+  /// "server menolak", karena tindak lanjutnya berbeda sama sekali.
+  sebab     String?
+
+  testSessionId String?      @map("test_session_id")
+  testSession   TestSession? @relation(fields: [testSessionId], references: [id], onDelete: Cascade)
+
+  applicationId String?      @map("application_id")
+  application   Application? @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  terakhirDicoba DateTime  @default(now()) @map("terakhir_dicoba")
+  terkirimPada   DateTime? @map("terkirim_pada")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([status, terakhirDicoba])
+  @@map("mail_deliveries")
 }
 
 /// Posisi terakhir penarikan email. Satu baris saja.

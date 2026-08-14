@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
-import { ApplicationStatus, ReviewAction } from '@prisma/client';
+import { ApplicationStatus, JenisSurat, ReviewAction } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
 import { createTestSession, tandaiUndanganTerkirim } from '@/lib/sessions';
 import { kirimPenolakan, kirimUndanganTest } from '@/lib/mailer';
+import { catatKirim } from '@/lib/pengiriman';
 
 export const dynamic = 'force-dynamic';
 
@@ -69,6 +70,18 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           nama: lamaran.applicantName,
           tahap: 'SCREENING',
         });
+        // Surat yang sengaja dimatikan tidak dicatat sebagai kegagalan — tidak
+        // ada yang perlu dibereskan, dan mencampurnya membuat daftar "belum
+        // terkirim" penuh oleh baris yang tidak menuntut tindakan apa pun.
+        if (email.terkirim || email.sebab !== 'DIMATIKAN') {
+          await catatKirim({
+            jenis: JenisSurat.PENOLAKAN_SCREENING,
+            sasaranId: lamaran.id,
+            tujuan: lamaran.applicantEmail,
+            hasil: email,
+            applicationId: lamaran.id,
+          });
+        }
         return NextResponse.json({ ok: true, email });
       }
 
@@ -155,6 +168,15 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         const berlakuSampai = email.terkirim
           ? ((await tandaiUndanganTerkirim(session.id)) ?? expiresAt)
           : expiresAt;
+
+        await catatKirim({
+          jenis: JenisSurat.UNDANGAN_TEST,
+          sasaranId: session.id,
+          tujuan: lamaran.applicantEmail,
+          hasil: email,
+          testSessionId: session.id,
+          applicationId: lamaran.id,
+        });
 
         await prisma.reviewLog.create({
           data: {

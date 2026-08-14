@@ -2,8 +2,8 @@ import Link from 'next/link';
 import { headers } from 'next/headers';
 import { AttemptStatus } from '@prisma/client';
 import {
+  bolehBukaAttempt,
   isAttemptFinished,
-  nextAttempt,
   resolveCandidateSession,
   touchAccess,
   type SessionGuardError,
@@ -38,7 +38,6 @@ export default async function SessionLandingPage({ params }: { params: { token: 
   await touchAccess(session.id, h.get('x-forwarded-for'), h.get('user-agent'));
 
   const profileDone = Boolean(session.candidateId);
-  const upcoming = nextAttempt(session);
 
   return (
     <main className="mx-auto min-h-screen max-w-2xl p-6">
@@ -69,12 +68,20 @@ export default async function SessionLandingPage({ params }: { params: { token: 
         </li>
 
         {session.attempts.map((attempt, i) => {
-          const locked = !profileDone || (upcoming && upcoming.id !== attempt.id);
           const finished = isAttemptFinished(attempt.status);
+          const izin = bolehBukaAttempt(session, attempt.id);
+          // Urutan test bebas — yang mengunci hanya formulir yang belum diisi,
+          // dan test lain yang timernya sedang berjalan.
+          const alasanKunci = !profileDone
+            ? 'Isi formulir data diri dulu.'
+            : izin.boleh || finished
+              ? null
+              : izin.pesan;
+
           return (
             <li key={attempt.id} className="rounded-lg border border-slate-200 bg-white p-4">
-              <div className="flex items-center justify-between">
-                <div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
                   <p className="font-medium">
                     {i + 2}. {attempt.testDefinition.name}
                   </p>
@@ -87,7 +94,7 @@ export default async function SessionLandingPage({ params }: { params: { token: 
                         : 'Belum dimulai'}
                   </p>
                 </div>
-                {!finished && !locked && (
+                {!finished && !alasanKunci && (
                   <Link
                     href={`/t/${params.token}/test/${attempt.id}`}
                     className="rounded bg-brand-600 px-4 py-2 text-sm font-medium text-white"
@@ -96,14 +103,27 @@ export default async function SessionLandingPage({ params }: { params: { token: 
                   </Link>
                 )}
               </div>
+              {/* Alasannya ditulis di tempat tombolnya, bukan baru muncul
+                  setelah diklik — tombol yang hilang tanpa penjelasan terbaca
+                  sebagai aplikasi rusak. */}
+              {alasanKunci && !finished && (
+                <p className="mt-2 rounded bg-slate-50 p-2.5 text-xs text-slate-500">
+                  {alasanKunci}
+                </p>
+              )}
             </li>
           );
         })}
       </ol>
 
       <p className="mt-6 text-sm text-slate-500">
-        Setiap test punya batas waktu yang dihitung di server. Begitu waktu habis, jawaban Anda
-        otomatis terkirim dan test tidak dapat dibuka lagi. Jangan menutup browser saat mengerjakan.
+        Test boleh dikerjakan dalam urutan mana pun — silakan mulai dari yang Anda mau. Yang perlu
+        diperhatikan: begitu sebuah test dimulai, waktunya berjalan terus sampai habis, jadi
+        selesaikan dulu sebelum berpindah ke test lain.
+      </p>
+      <p className="mt-2 text-sm text-slate-500">
+        Batas waktu dihitung di server. Begitu waktu habis, jawaban Anda otomatis terkirim dan test
+        tidak dapat dibuka lagi. Jangan menutup browser saat mengerjakan.
       </p>
     </main>
   );

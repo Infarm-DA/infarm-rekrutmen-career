@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { getServerSession } from 'next-auth';
-import { UserRole } from '@prisma/client';
+import { StatusKirim, UserRole } from '@prisma/client';
 import { authOptions } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
 import { roleLabel } from '@/lib/labels';
 import Nav, { type NavItem } from './Nav';
 import { IconKeluar } from './_ui/Icons';
@@ -15,6 +16,17 @@ function inisial(nama?: string | null) {
 
 export default async function HrdLayout({ children }: { children: React.ReactNode }) {
   const session = await getServerSession(authOptions);
+
+  /**
+   * Jumlah surat yang gagal terkirim, untuk lencana di menu.
+   *
+   * Dihitung di layout supaya angkanya ikut menyala di halaman mana pun HRD
+   * sedang berada — bukan hanya saat kebetulan membuka halamannya. Satu
+   * penghitungan ringan per pemuatan halaman; layout hanya digambar sekali.
+   */
+  const suratGagal = session?.user
+    ? await prisma.mailDelivery.count({ where: { status: StatusKirim.GAGAL } })
+    : 0;
 
   /**
    * Menu disusun di sini, bukan di dalam komponen Nav, supaya menu khusus admin
@@ -35,6 +47,16 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
       match: ['/hrd', '/hrd/sessions', '/hrd/results'],
     },
     { key: 'lamaran', href: '/hrd/lamaran', label: 'Lamaran masuk', match: ['/hrd/lamaran'] },
+    {
+      key: 'surat',
+      href: '/hrd/surat',
+      label: 'Surat belum terkirim',
+      match: ['/hrd/surat'],
+      // Menu ini tidak bisa mengandalkan orang yang teringat membukanya. Surat
+      // yang gagal tidak menimbulkan keluhan dari siapa pun — kandidatnya cuma
+      // menghilang — jadi angkanya harus mengejar mata HRD, bukan sebaliknya.
+      lencana: suratGagal,
+    },
     { key: 'tes', href: '/hrd/tes', label: 'Test & norma', match: ['/hrd/tes'] },
     ...(session?.user.role === UserRole.ADMIN
       ? [

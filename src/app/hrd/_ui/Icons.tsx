@@ -47,6 +47,18 @@ export function IconLamaran(p: Props) {
   );
 }
 
+/** Amplop dengan tanda seru — surat yang tidak sampai, bukan surat biasa. */
+export function IconSurat(p: Props) {
+  return (
+    <Svg {...p}>
+      <path d="M3 5.5h12.5v13H3z" />
+      <path d="m3.5 7 6 4 6-4" />
+      <path d="M19 8.5v5" />
+      <path d="M19 17v.5" />
+    </Svg>
+  );
+}
+
 export function IconTes(p: Props) {
   return (
     <Svg {...p}>

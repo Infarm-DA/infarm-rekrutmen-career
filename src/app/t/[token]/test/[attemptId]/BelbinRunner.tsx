@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import AksiKirim from './AksiKirim';
 
 type Item = {
   id: string;
@@ -281,24 +282,29 @@ export default function BelbinRunner({
           Sebelumnya
         </button>
 
-        {index < items.length - 1 ? (
-          <button
-            onClick={() => setIndex((i) => Math.min(items.length - 1, i + 1))}
-            className="rounded bg-brand-600 px-6 py-2 text-sm font-medium text-white"
-          >
-            Berikutnya
-          </button>
-        ) : (
-          <button
-            onClick={submit}
-            disabled={closing || !allDone}
-            title={allDone ? undefined : 'Masih ada soal yang poinnya belum genap 10'}
-            className="rounded bg-brand-600 px-6 py-2 text-sm font-medium text-white disabled:opacity-50"
-          >
-            {closing ? 'Mengirim…' : 'Selesai & kirim'}
-          </button>
-        )}
+        <button
+          onClick={() => setIndex((i) => Math.min(items.length - 1, i + 1))}
+          disabled={index === items.length - 1}
+          className="rounded bg-brand-600 px-6 py-2 text-sm font-medium text-white disabled:opacity-40"
+        >
+          Berikutnya
+        </button>
       </div>
+
+      {/* Untuk Belbin, "belum lengkap" berarti poinnya belum genap 10 — bukan
+          sekadar belum disentuh. Satuannya tetap disebut "soal" supaya kalimat
+          peringatannya terbaca wajar. */}
+      <AksiKirim
+        lengkap={allDone}
+        sisa={items.length - completed}
+        satuan="soal"
+        sedang={closing}
+        onKirim={submit}
+        onLompat={() => {
+          const kosong = items.findIndex((it) => sum(answers[it.id]) !== POINTS);
+          if (kosong !== -1) setIndex(kosong);
+        }}
+      />
 
       <nav className="mt-6 flex flex-wrap gap-1.5" aria-label="Navigasi soal">
         {items.map((it, i) => {

@@ -1,5 +1,10 @@
 import { NextResponse } from 'next/server';
-import { resolveCandidateSession, startAttempt, timeState } from '@/lib/candidate-session';
+import {
+  bolehBukaAttempt,
+  resolveCandidateSession,
+  startAttempt,
+  timeState,
+} from '@/lib/candidate-session';
 
 /** Server yang menetapkan startedAt & deadlineAt. Client tidak mengirim durasi apa pun. */
 export async function POST(
@@ -15,6 +20,18 @@ export async function POST(
   if (!attempt) return NextResponse.json({ message: 'Test tidak ditemukan.' }, { status: 404 });
   if (!guard.session.candidateId) {
     return NextResponse.json({ message: 'Lengkapi data diri terlebih dahulu.' }, { status: 409 });
+  }
+
+  /**
+   * Urutan test bebas, tetapi tidak boleh ada dua timer berjalan bersamaan.
+   *
+   * Diperiksa di sini, bukan hanya di halaman: tombol yang tidak digambar di
+   * layar bukan pengamanan, dan memulai test kedua lewat permintaan langsung
+   * akan membuat waktu test pertama habis tanpa ada yang mengerjakannya.
+   */
+  const izin = bolehBukaAttempt(guard.session, attempt.id);
+  if (!izin.boleh) {
+    return NextResponse.json({ message: izin.pesan, code: izin.sebab }, { status: 409 });
   }
 
   const updated = await startAttempt(attempt.id);
