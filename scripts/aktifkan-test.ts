@@ -1,13 +1,14 @@
 /**
  * Menyalakan atau mematikan satu definisi test.
  *
- *   npm run tes:aktif -- --kode KRAEPELIN               # versi tertinggi
- *   npm run tes:aktif -- --kode KRAEPELIN --versi 1 --matikan
- *   npm run tes:aktif                                   # lihat daftarnya saja
+ *   npm run tes:aktif -- --kode KRAEPELIN_KOTAK
+ *   npm run tes:aktif -- --kode KRAEPELIN --matikan
+ *   npm run tes:aktif                            # lihat daftarnya saja
  *
- * Hanya SATU versi per kode yang boleh aktif: createTestSession() mencari
- * definisi berdasarkan kode saja, jadi dua versi aktif membuat versi mana yang
- * terkirim ke kandidat jadi untung-untungan.
+ * Dua test aktif dengan NAMA layar yang sama ditolak. Kraepelin punya dua
+ * bentuk dengan kode berbeda tapi nama sama; kalau keduanya menyala, HRD
+ * melihat dua baris yang kelihatan persis sama dan tidak ada cara
+ * membedakannya.
  *
  * Kenapa lewat terminal, bukan tombol di halaman Test & norma: halaman itu
  * sengaja hanya membaca — mengubah isi test dilakukan lewat berkas data lalu
@@ -38,12 +39,6 @@ function argumen(nama: string): string | null {
 async function main() {
   const kode = argumen('kode')?.toUpperCase() ?? null;
   const matikan = process.argv.includes('--matikan');
-  // Tanpa --versi, yang diambil versi tertinggi. Argumen ini perlu untuk
-  // mematikan versi lama saat satu kode punya beberapa versi.
-  const versi = argumen('versi') ? Number(argumen('versi')) : null;
-  if (versi !== null && !Number.isInteger(versi)) {
-    throw new Error('--versi harus berupa angka, mis. --versi 1');
-  }
 
   if (!kode) {
     const semua = await prisma.testDefinition.findMany({
@@ -55,28 +50,23 @@ async function main() {
     for (const t of semua) {
       const engine = hasScoringEngine(t.scoringMethod, t.formulaVersion) ? 'ada' : 'BELUM ADA';
       console.log(
-        `  ${t.code.padEnd(12)} v${t.version}  ${(t.isActive ? 'aktif' : 'MATI').padEnd(6)}` +
+        `  ${t.code.padEnd(16)} v${t.version}  ${(t.isActive ? 'aktif' : 'MATI').padEnd(6)}` +
           `  ${String(t._count.items).padStart(3)} soal  ${String(t._count.attempts).padStart(3)} dikerjakan  engine: ${engine}`,
       );
     }
     console.log(
-      '\nUntuk mengubah: npm run tes:aktif -- --kode KRAEPELIN [--versi 2] [--matikan]' +
-        '\nTanpa --versi, yang diambil versi tertinggi.' +
-        '\nHanya satu versi per kode yang boleh aktif pada satu waktu.',
+      '\nUntuk mengubah: npm run tes:aktif -- --kode KRAEPELIN_KOTAK [--matikan]' +
+        '\nDua test aktif dengan nama layar yang sama akan ditolak.',
     );
     return;
   }
 
   const def = await prisma.testDefinition.findFirst({
-    where: { code: kode, ...(versi !== null ? { version: versi } : {}) },
+    where: { code: kode },
     orderBy: { version: 'desc' },
     include: { _count: { select: { items: true } } },
   });
-  if (!def) {
-    throw new Error(
-      `Test dengan kode ${kode}${versi !== null ? ` versi ${versi}` : ''} tidak ditemukan.`,
-    );
-  }
+  if (!def) throw new Error(`Test dengan kode ${kode} tidak ditemukan.`);
 
   if (def.isActive === !matikan) {
     console.log(`${def.code} v${def.version} memang sudah ${matikan ? 'mati' : 'aktif'}.`);
@@ -94,19 +84,23 @@ async function main() {
     if (def._count.items === 0) masalah.push('bank soalnya masih kosong');
 
     /**
-     * Hanya SATU versi per kode yang boleh aktif. createTestSession() mencari
-     * definisi berdasarkan kode saja, jadi dua versi aktif membuat versi mana
-     * yang terkirim ke kandidat jadi untung-untungan — dan tidak ada error yang
-     * memberi tahu, cuma sebagian kandidat mengerjakan test yang berbeda.
+     * Dua test aktif dengan NAMA yang sama tidak boleh terjadi.
+     *
+     * Kraepelin punya dua bentuk (kolom & kotak) dengan kode berbeda tapi nama
+     * layar yang sama, karena bagi HRD memang cuma ada satu "Tes Kraepelin".
+     * Kalau keduanya menyala, daftar pembuatan link menampilkan dua baris yang
+     * kelihatan persis sama — dan tidak ada cara membedakannya dari layar.
+     * Cepat atau lambat ada kandidat yang dikirimi test yang salah.
      */
-    const versiLain = await prisma.testDefinition.findMany({
-      where: { code: def.code, isActive: true, id: { not: def.id } },
-      select: { version: true },
+    const namaKembar = await prisma.testDefinition.findMany({
+      where: { name: def.name, isActive: true, id: { not: def.id } },
+      select: { code: true },
     });
-    if (versiLain.length > 0) {
+    if (namaKembar.length > 0) {
       masalah.push(
-        `versi ${versiLain.map((v) => `v${v.version}`).join(', ')} masih aktif — matikan dulu, ` +
-          `mis: npm run tes:aktif -- --kode ${def.code} --versi ${versiLain[0].version} --matikan`,
+        `sudah ada test aktif dengan nama "${def.name}" (kode ${namaKembar
+          .map((t) => t.code)
+          .join(', ')}) — matikan dulu: npm run tes:aktif -- --kode ${namaKembar[0].code} --matikan`,
       );
     }
 

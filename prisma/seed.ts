@@ -198,34 +198,36 @@ async function main() {
   );
 
   /**
-   * Kraepelin bentuk KOTAK — v2, dan inilah yang dipakai Infarm.
+   * Kraepelin bentuk KOTAK — inilah yang dipakai Infarm.
    *
-   * Kenapa versi baru dengan kode yang sama, bukan kode sendiri: bagi HRD
-   * keduanya adalah "Tes Kraepelin". Dua kode berarti dua baris bernama sama di
-   * daftar pembuatan link, dan cepat atau lambat ada yang salah pilih.
+   * Kodenya sendiri, bukan versi baru dari KRAEPELIN, karena `code` di
+   * TestDefinition UNIK sendiri (bukan cuma pasangan code+version). Satu kode
+   * hanya boleh punya satu baris, jadi dua bentuk = dua kode. Perhatikan bahwa
+   * `@@unique([code, version])` yang juga ada di skema itu menyesatkan: ia
+   * seolah mengizinkan beberapa versi per kode, padahal tidak.
    *
-   * Karena itu hanya SATU versi yang boleh aktif pada satu waktu —
-   * createTestSession() mencari berdasarkan kode, jadi dua versi aktif membuat
-   * test mana yang terkirim jadi untung-untungan. `npm run tes:aktif` menolak
-   * menyalakan versi kedua selama versi lain masih menyala.
+   * `name` sengaja sama-sama "Tes Kraepelin": itu yang dilihat HRD di daftar
+   * pembuatan link, dan bagi mereka memang cuma ada satu Tes Kraepelin. Yang
+   * membedakan kedua baris ini urusan dalam, bukan urusan HRD.
    *
-   * Bentuk kolom (v1) sengaja ditinggalkan, tidak dihapus: hasil lama tetap
-   * harus bisa dibuka, dan HRD masih bisa berpindah ke sana kalau ternyata itu
-   * yang dibutuhkan.
+   * Bentuk kolom (KRAEPELIN) sengaja ditinggalkan, tidak dihapus: hasil lama
+   * tetap harus bisa dibuka. Ia dimatikan supaya tidak muncul berdampingan
+   * dengan nama yang sama:
+   *   npm run tes:aktif -- --kode KRAEPELIN --matikan
    */
   const kraepelinKotak = await prisma.testDefinition.upsert({
-    where: { code_version: { code: 'KRAEPELIN', version: 2 } },
+    where: { code_version: { code: 'KRAEPELIN_KOTAK', version: 1 } },
     update: {},
     create: {
-      code: 'KRAEPELIN',
+      code: 'KRAEPELIN_KOTAK',
       name: 'Tes Kraepelin',
       type: TestType.KRAEPELIN,
-      version: 2,
+      version: 1,
       /**
        * Belum aktif saat dibuat karena bank soalnya masih kosong — seed hanya
        * membuat definisinya, `npm run import:kraepelin-grid` yang mengisi
        * soalnya. Nyalakan setelah importer jalan:
-       *   npm run tes:aktif -- --kode KRAEPELIN
+       *   npm run tes:aktif -- --kode KRAEPELIN_KOTAK
        */
       isActive: false,
       /**

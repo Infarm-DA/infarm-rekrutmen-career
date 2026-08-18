@@ -135,10 +135,11 @@ async function main() {
     /**
      * Dicari berdasarkan METODE SCORING, bukan kode test.
      *
-     * Dua bentuk Kraepelin memakai kode "KRAEPELIN" yang sama dengan versi
-     * berbeda. Kalau importer ini mencari versi tertinggi menurut kode, ia bisa
-     * menimpa bentuk kolom dengan kotak atau sebaliknya — tanpa error, hanya
-     * kandidat yang membuka test dan menemukan soal yang salah.
+     * Kedua bentuk Kraepelin bernama sama di layar ("Tes Kraepelin") dan
+     * kodenya mirip, jadi mencari lewat kode gampang tertukar. Metode scoring
+     * tidak bisa tertukar: ia yang menentukan engine mana yang menghitungnya.
+     * Salah sasaran di sini berarti bentuk kolom tertimpa soal kotak — tanpa
+     * error, hanya kandidat yang membuka test dan menemukan soal yang salah.
      */
     const def = await prisma.testDefinition.findFirst({
       where: { scoringMethod: ScoringMethod.KRAEPELIN_GRID_ACCURACY },
@@ -194,7 +195,8 @@ async function main() {
     if (!def.isActive) {
       console.log(
         '\nCatatan: definisi ini masih BELUM AKTIF, jadi belum muncul di pembuatan link.\n' +
-          'Nyalakan dengan: npm run tes:aktif -- --kode KRAEPELIN',
+          `Matikan dulu bentuk kolomnya: npm run tes:aktif -- --kode KRAEPELIN --matikan\n` +
+          `Lalu nyalakan yang ini : npm run tes:aktif -- --kode ${def.code}`,
       );
     }
   } finally {

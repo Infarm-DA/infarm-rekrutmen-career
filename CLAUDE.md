@@ -201,33 +201,47 @@ memuatnya sendiri.
 
 ### Kraepelin ada DUA bentuk, dan tidak boleh tertukar
 
-Kode test sama-sama `KRAEPELIN` dengan `TestType.KRAEPELIN` yang sama. Yang
-membedakan **hanya `scoringMethod`** — itulah yang dipakai runner, halaman hasil,
-route jawaban, dan importer untuk memilih cabang. Jangan bercabang pada
-`TestType`.
+Keduanya memakai `TestType.KRAEPELIN` yang sama. Yang membedakan **hanya
+`scoringMethod`** — itulah yang dipakai runner, halaman hasil, route jawaban, dan
+importer untuk memilih cabang. **Jangan bercabang pada `TestType`.**
 
-| | v1 — bentuk KOLOM | v2 — bentuk KOTAK |
+| | bentuk KOLOM | bentuk KOTAK |
 |---|---|---|
+| `code` | `KRAEPELIN` | `KRAEPELIN_KOTAK` |
+| `name` (dilihat HRD) | `Tes Kraepelin` | `Tes Kraepelin` — sama, sengaja |
 | `scoringMethod` | `KRAEPELIN_SPEED_ACCURACY` | `KRAEPELIN_GRID_ACCURACY` |
 | Satu `TestItem` | satu kolom 60 angka | satu kotak 5×5 |
 | Yang diukur | kecepatan berhitung | **ketelitian membaca** |
 | Aba-aba pindah | otomatis tiap 15 detik | **diucapkan pengawas** |
-| Dipakai Infarm | tidak | **ya** (keputusan HRD, 18 Agustus 2026) |
+| Dipakai Infarm | tidak (dimatikan) | **ya** (keputusan HRD, 18 Agustus 2026) |
+
+**`TestDefinition.code` UNIK sendiri**, bukan hanya pasangan `[code, version]`.
+Satu kode = satu baris, selamanya. `@@unique([code, version])` yang juga ada di
+skema itu menyesatkan — ia seolah mengizinkan beberapa versi per kode, padahal
+tidak. Karena itu dua bentuk Kraepelin memakai dua **kode**, bukan dua versi.
+Perhatikan bahwa ini berbenturan dengan kebijakan "bank soal berversi" di bawah:
+membuat `TestDefinition` versi baru saat ini **tidak mungkin** tanpa migrasi yang
+melepas `@unique` pada `code`.
 
 **Angka kedua bentuk tidak boleh dibandingkan.** Bentuk kolom mengukur seberapa
 cepat orang menjumlahkan di bawah tempo; bentuk kotak mengukur seberapa teliti ia
 menemukan dua angka bergaris bawah di antara pengecoh. Menjumlahkannya bukan
 pekerjaan yang sulit di sana.
 
-**Hanya SATU versi boleh aktif pada satu waktu.** `createTestSession()` mencari
-definisi berdasarkan kode saja, jadi dua versi aktif membuat versi mana yang
-terkirim jadi untung-untungan — tanpa error, hanya sebagian kandidat mengerjakan
-test yang berbeda. `npm run tes:aktif` menolaknya. Karena alasan yang sama,
-`import:kraepelin` dan `import:kraepelin-grid` mencari definisinya berdasarkan
-**metode scoring**, bukan versi tertinggi.
+**Hanya SATU yang boleh aktif pada satu waktu**, karena nama layarnya sama.
+Kalau keduanya menyala, daftar pembuatan link menampilkan dua baris yang
+kelihatan persis sama dan tidak ada cara membedakannya — `npm run tes:aktif`
+menolaknya. Karena nama yang sama itu pula, `import:kraepelin` dan
+`import:kraepelin-grid` mencari definisinya berdasarkan **metode scoring**, bukan
+kode.
 
-Bentuk kolom (v1) sengaja ditinggalkan, tidak dihapus: hasil lama harus tetap
-bisa dibuka, dan HRD masih bisa berpindah ke sana.
+Bentuk kolom sengaja ditinggalkan, tidak dihapus: hasil lama harus tetap bisa
+dibuka, dan HRD masih bisa berpindah ke sana.
+
+**Mengganti test yang aktif tidak mengubah link yang sudah terbit.**
+`TestAttempt` menyimpan `testDefinitionId` saat link dibuat, jadi kandidat yang
+sudah dikirimi link lama tetap mengerjakan bentuk lama. Setelah berpindah bentuk,
+link harus **dibuat ulang**.
 
 #### Bentuk KOTAK (v2) — yang dipakai
 
