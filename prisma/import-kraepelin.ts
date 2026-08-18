@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, ScoringMethod } from '@prisma/client';
 
 /**
  * Import deret angka Kraepelin.
@@ -97,10 +97,18 @@ async function main() {
      * urutan itulah yang benar: data dulu, baru dinyalakan.
      */
     const def = await prisma.testDefinition.findFirst({
-      where: { code: TEST_CODE },
+      // Dicari berdasarkan METODE SCORING, bukan sekadar kode. Kode "KRAEPELIN"
+      // dipakai dua bentuk (kolom & kotak) dengan versi berbeda; mencari versi
+      // tertinggi menurut kode saja bisa menimpa bentuk yang salah — tanpa
+      // error, hanya kandidat yang menemukan soal yang bukan haknya.
+      where: { code: TEST_CODE, scoringMethod: ScoringMethod.KRAEPELIN_SPEED_ACCURACY },
       orderBy: { version: 'desc' },
     });
-    if (!def) throw new Error(`Definisi test ${TEST_CODE} belum ada. Jalankan npm run db:seed dulu.`);
+    if (!def) {
+      throw new Error(
+        `Definisi test ${TEST_CODE} bentuk kolom belum ada. Jalankan npm run db:seed dulu.`,
+      );
+    }
 
     const terpakai = await prisma.rawResponse.count({
       where: { testItem: { testDefinitionId: def.id } },

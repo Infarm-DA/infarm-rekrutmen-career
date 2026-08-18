@@ -59,6 +59,10 @@ enum ScoringMethod {
   PAPI_PAIRED_COMPARISON
   /// Kraepelin: hitung benar/salah per kolom, lalu kecepatan & kestabilannya.
   KRAEPELIN_SPEED_ACCURACY
+  /// Kraepelin bentuk kotak: satu soal satu kotak angka, dua angka bergaris
+  /// bawah dijumlahkan. Yang dinilai ketelitian membaca, bukan kecepatan
+  /// berhitung — lihat catatan pada TestType.KRAEPELIN.
+  KRAEPELIN_GRID_ACCURACY
 }
 
 /// Keputusan rekrutmen setelah hasil test dibaca.

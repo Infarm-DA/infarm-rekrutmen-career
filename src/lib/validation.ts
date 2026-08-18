@@ -68,6 +68,28 @@ export const kraepelinAnswerSchema = z.object({
 });
 
 /**
+ * Jawaban Kraepelin bentuk KOTAK — satu soal, satu kotak angka.
+ *
+ * Dua bentuk jawaban yang sah, dan keduanya harus bisa dibedakan:
+ *
+ *   { angka: 4 }      kandidat menjawab 4
+ *   { pindah: true }  pengawas mengucapkan "pindah" tepat di soal ini
+ *
+ * "PINDAH" bukan jawaban salah dan bukan jawaban kosong — ia penanda batas
+ * antar segmen, persis seperti garis yang ditarik di lembar kertas. Kalau
+ * dicampur jadi satu nilai dengan jawaban biasa, soal penanda akan terhitung
+ * sebagai kesalahan kandidat, dan makin rajin pengawas memberi aba-aba makin
+ * jelek nilai orangnya.
+ *
+ * `angka` boleh 0: hasil 5+5 = 10 diambil angka terakhirnya, yaitu 0. Pilihan
+ * "0" memang tersedia di lembar aslinya.
+ */
+export const kraepelinGridAnswerSchema = z.union([
+  z.object({ angka: z.number().int().min(0).max(9) }).strict(),
+  z.object({ pindah: z.literal(true) }).strict(),
+]);
+
+/**
  * Aturan password akun HRD. Angka & larangannya disamakan dengan
  * `npm run set-password` supaya syaratnya tidak berbeda antara terminal dan
  * layar — kalau berbeda, yang lebih longgar akan selalu jadi pintu masuknya.

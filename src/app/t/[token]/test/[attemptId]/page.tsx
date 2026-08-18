@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { AttemptStatus, TestType } from '@prisma/client';
+import { AttemptStatus, ScoringMethod, TestType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { bolehBukaAttempt, resolveCandidateSession, timeState } from '@/lib/candidate-session';
 import BelbinRunner from './BelbinRunner';
 import DiscRunner from './DiscRunner';
+import KraepelinGridRunner from './KraepelinGridRunner';
 import KraepelinRunner from './KraepelinRunner';
 import PapiRunner from './PapiRunner';
 import StartPanel from './StartPanel';
@@ -56,7 +57,11 @@ export default async function TestPage({
         durationSeconds={attempt.durationSeconds}
         itemCount={def.items.length}
         itemLabel={
-          def.type === TestType.DISC ? 'blok' : def.type === TestType.KRAEPELIN ? 'kolom' : 'soal'
+          def.type === TestType.DISC
+            ? 'blok'
+            : def.scoringMethod === ScoringMethod.KRAEPELIN_SPEED_ACCURACY
+              ? 'kolom'
+              : 'soal'
         }
         instructions={def.instructions}
       />
@@ -94,6 +99,32 @@ export default async function TestPage({
 
   // Sisa waktu awal diambil dari SERVER, bukan dihitung di browser.
   const time = timeState(attempt);
+
+  // Dua bentuk Kraepelin memakai TestType yang sama; yang membedakan runner-nya
+  // adalah metode scoringnya.
+  if (def.scoringMethod === ScoringMethod.KRAEPELIN_GRID_ACCURACY) {
+    return (
+      <KraepelinGridRunner
+        token={params.token}
+        attemptId={attempt.id}
+        testName={def.name}
+        instructions={def.instructions}
+        initialRemainingSeconds={time.remainingSeconds}
+        soal={def.items.map((item) => {
+          const p = item.payload as { kotak?: number[][]; tanda?: string[][] } | null;
+          return {
+            id: item.id,
+            itemNumber: item.itemNumber,
+            kotak: p?.kotak ?? [],
+            tanda: p?.tanda ?? [],
+          };
+        })}
+        // Soal yang jawabannya sudah tersimpan dilewati. Kandidat yang
+        // browsernya mati di tengah jalan melanjutkan, bukan mengulang.
+        sudahDijawab={attempt.responses.map((r) => r.itemNumber)}
+      />
+    );
+  }
 
   if (def.type === TestType.KRAEPELIN) {
     const config = (def.config as Record<string, unknown> | null) ?? {};

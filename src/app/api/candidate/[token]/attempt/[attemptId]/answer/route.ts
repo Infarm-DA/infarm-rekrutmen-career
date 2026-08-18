@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { TestType } from '@prisma/client';
+import { ScoringMethod, TestType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { assertAttemptOpen, resolveCandidateSession, timeState } from '@/lib/candidate-session';
 import {
@@ -7,6 +7,7 @@ import {
   belbinAnswerSchema,
   discAnswerSchema,
   kraepelinAnswerSchema,
+  kraepelinGridAnswerSchema,
   papiAnswerSchema,
   BELBIN_POINTS_PER_ITEM,
 } from '@/lib/validation';
@@ -31,7 +32,9 @@ export async function POST(
 
   const attempt = await prisma.testAttempt.findUniqueOrThrow({
     where: { id: params.attemptId },
-    include: { testDefinition: { select: { type: true } } },
+    // scoringMethod ikut dibaca karena dua bentuk Kraepelin memakai TestType
+    // yang sama; yang membedakannya cuma metode scoringnya.
+    include: { testDefinition: { select: { type: true, scoringMethod: true } } },
   });
 
   if (attempt.status !== 'IN_PROGRESS' || !attempt.deadlineAt) {
@@ -127,7 +130,27 @@ export async function POST(
     answer = papi.data;
   }
 
-  if (attempt.testDefinition.type === TestType.KRAEPELIN) {
+  if (
+    attempt.testDefinition.type === TestType.KRAEPELIN &&
+    attempt.testDefinition.scoringMethod === ScoringMethod.KRAEPELIN_GRID_ACCURACY
+  ) {
+    const grid = kraepelinGridAnswerSchema.safeParse(answer);
+    if (!grid.success) {
+      return NextResponse.json({ message: 'Jawaban tidak valid.' }, { status: 400 });
+    }
+
+    /**
+     * Soal tanpa kotak angka berarti bank soal dan runner tidak sepaham.
+     * Ditolak sekarang, bukan dibiarkan lewat lalu jadi skor yang ganjil
+     * berbulan-bulan kemudian.
+     */
+    const kotak = (item.payload as { kotak?: unknown } | null)?.kotak;
+    if (!Array.isArray(kotak) || kotak.length === 0) {
+      return NextResponse.json({ message: 'Soal ini tidak punya kotak angka.' }, { status: 400 });
+    }
+
+    answer = grid.data;
+  } else if (attempt.testDefinition.type === TestType.KRAEPELIN) {
     const kra = kraepelinAnswerSchema.safeParse(answer);
     if (!kra.success) {
       return NextResponse.json({ message: 'Jawaban tidak valid.' }, { status: 400 });

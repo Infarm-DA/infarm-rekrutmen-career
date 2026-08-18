@@ -11,12 +11,13 @@ import {
   signedNumber,
 } from '@/lib/labels';
 import type { CalculationStep } from '@/lib/scoring/types';
-import { TestType } from '@prisma/client';
+import { ScoringMethod, TestType } from '@prisma/client';
 import ReviewActions from './ReviewActions';
 import { DiscProfileCards, type LineProfile } from './DiscProfile';
 import { BelbinProfile, type BelbinRole, type BelbinTopRole } from './BelbinProfile';
 import { PapiProfile, type PapiFactor, type PapiGroup } from './PapiProfile';
 import { KraepelinProfile, type TitikKurva } from './KraepelinProfile';
+import { KraepelinGridProfile, type TitikSegmen } from './KraepelinGridProfile';
 
 export const dynamic = 'force-dynamic';
 
@@ -71,7 +72,12 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
 
   const isBelbin = attempt.testDefinition.type === TestType.BELBIN;
   const isPapi = attempt.testDefinition.type === TestType.PAPI_KOSTICK;
-  const isKraepelin = attempt.testDefinition.type === TestType.KRAEPELIN;
+  // Dua bentuk Kraepelin memakai TestType yang sama. Yang membedakan tampilan
+  // hasilnya adalah metode scoringnya — angkanya berbeda arti dan tidak boleh
+  // saling dibandingkan, jadi kartunya pun tidak boleh tertukar.
+  const isKraepelinGrid =
+    attempt.testDefinition.scoringMethod === ScoringMethod.KRAEPELIN_GRID_ACCURACY;
+  const isKraepelin = attempt.testDefinition.type === TestType.KRAEPELIN && !isKraepelinGrid;
   /// Hanya DISC yang punya tabel tally + skor standar per line.
   const isDisc = attempt.testDefinition.type === TestType.DISC;
 
@@ -182,6 +188,22 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                 kolomTersedia={Number(summary.kolomTersedia ?? 0)}
                 kolomDikerjakan={Number(summary.kolomDikerjakan ?? 0)}
                 tempoDetik={typeof summary.tempoDetik === 'number' ? summary.tempoDetik : null}
+              />
+            </section>
+          )}
+
+          {isKraepelinGrid && (
+            <section className="mt-6">
+              <KraepelinGridProfile
+                segmen={(Array.isArray(summary.segmen) ? summary.segmen : []) as TitikSegmen[]}
+                jumlahSoal={Number(summary.jumlahSoal ?? 0)}
+                dikerjakan={Number(summary.dikerjakan ?? 0)}
+                benar={Number(summary.benar ?? 0)}
+                salah={Number(summary.salah ?? 0)}
+                akurasi={Number(summary.akurasi ?? 0)}
+                belumDijawab={Number(summary.belumDijawab ?? 0)}
+                jumlahPindah={Number(summary.jumlahPindah ?? 0)}
+                soalTerakhir={Number(summary.soalTerakhir ?? 0)}
               />
             </section>
           )}

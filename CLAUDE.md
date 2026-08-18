@@ -67,8 +67,10 @@ npm run import:disc-profiles # 40 rumus + rujukan kepribadian
 npm run import:belbin
 npm run import:papi
 npm run import:papi-norms
-npm run import:kraepelin        # deret angka per kolom
-npm run buat:kolom-kraepelin    # bangkitkan ulang deret angkanya (benih tetap)
+npm run import:kraepelin         # bentuk KOLOM: deret angka per kolom
+npm run buat:kolom-kraepelin     # bangkitkan ulang deret angkanya (benih tetap)
+npm run import:kraepelin-grid    # bentuk KOTAK: soal kotak angka — INI yang dipakai HRD
+npm run buat:soal-kraepelin-grid # bangkitkan ulang soal contohnya (benih tetap)
 
 npm run cek:papi-norms       # periksa rentang papi-norms.csv, TANPA database
 npm run cek:tahap            # periksa pembacaan tahap corong, TANPA database
@@ -77,6 +79,7 @@ npm run verify:disc          # uji engine dengan data asli, TANPA database
 npm run verify:belbin
 npm run verify:papi
 npm run verify:kraepelin
+npm run verify:kraepelin-grid
 
 npm run link                 # buat link kandidat dari terminal
 npm run set-password -- --email admin@infarm.co.id
@@ -84,9 +87,9 @@ npm run set-password -- --email admin@infarm.co.id
 npm run posisi:rapikan            # lihat rencana perapihan daftar lowongan
 npm run posisi:rapikan -- --tulis # benar-benar menyimpan
 
-npm run tes:aktif                              # daftar test & status aktifnya
-npm run tes:aktif -- --kode KRAEPELIN           # nyalakan
-npm run tes:aktif -- --kode KRAEPELIN --matikan # matikan
+npm run tes:aktif                                        # daftar test & status aktifnya
+npm run tes:aktif -- --kode KRAEPELIN                    # nyalakan (versi tertinggi)
+npm run tes:aktif -- --kode KRAEPELIN --versi 1 --matikan # matikan versi tertentu
 ```
 
 **`npm run lint` belum dikonfigurasi** — memanggilnya memunculkan wizard
@@ -196,7 +199,63 @@ berversi, dan `test_results.norm_table_id` mencatat norma mana yang dipakai saat
 hasil itu dihitung. Engine menerimanya lewat `input.norm`, tidak pernah
 memuatnya sendiri.
 
-### Kraepelin: satu soal = satu KOLOM
+### Kraepelin ada DUA bentuk, dan tidak boleh tertukar
+
+Kode test sama-sama `KRAEPELIN` dengan `TestType.KRAEPELIN` yang sama. Yang
+membedakan **hanya `scoringMethod`** — itulah yang dipakai runner, halaman hasil,
+route jawaban, dan importer untuk memilih cabang. Jangan bercabang pada
+`TestType`.
+
+| | v1 — bentuk KOLOM | v2 — bentuk KOTAK |
+|---|---|---|
+| `scoringMethod` | `KRAEPELIN_SPEED_ACCURACY` | `KRAEPELIN_GRID_ACCURACY` |
+| Satu `TestItem` | satu kolom 60 angka | satu kotak 5×5 |
+| Yang diukur | kecepatan berhitung | **ketelitian membaca** |
+| Aba-aba pindah | otomatis tiap 15 detik | **diucapkan pengawas** |
+| Dipakai Infarm | tidak | **ya** (keputusan HRD, 18 Agustus 2026) |
+
+**Angka kedua bentuk tidak boleh dibandingkan.** Bentuk kolom mengukur seberapa
+cepat orang menjumlahkan di bawah tempo; bentuk kotak mengukur seberapa teliti ia
+menemukan dua angka bergaris bawah di antara pengecoh. Menjumlahkannya bukan
+pekerjaan yang sulit di sana.
+
+**Hanya SATU versi boleh aktif pada satu waktu.** `createTestSession()` mencari
+definisi berdasarkan kode saja, jadi dua versi aktif membuat versi mana yang
+terkirim jadi untung-untungan — tanpa error, hanya sebagian kandidat mengerjakan
+test yang berbeda. `npm run tes:aktif` menolaknya. Karena alasan yang sama,
+`import:kraepelin` dan `import:kraepelin-grid` mencari definisinya berdasarkan
+**metode scoring**, bukan versi tertinggi.
+
+Bentuk kolom (v1) sengaja ditinggalkan, tidak dihapus: hasil lama harus tetap
+bisa dibuka, dan HRD masih bisa berpindah ke sana.
+
+#### Bentuk KOTAK (v2) — yang dipakai
+
+Meniru form yang selama ini dipakai HRD. Satu soal = satu kotak berisi angka:
+dua bergaris **bawah** (dijumlahkan), beberapa bergaris **atas** (pengecoh),
+sisanya polos. Jawabannya angka terakhir hasil penjumlahan — 9 + 5 = 14, jawab 4.
+
+- **Kunci jawaban tidak disimpan.** Engine menghitungnya ulang dari kotaknya
+  setiap kali. Kunci yang ikut tersimpan cepat atau lambat berbeda dari kotaknya,
+  dan perbedaan itu tidak memunculkan error — hanya skor yang salah.
+- **"PINDAH" bukan jawaban, melainkan penanda batas.** Ia tidak dihitung benar
+  maupun salah; kalau dicampur, makin rajin pengawas memberi aba-aba makin jelek
+  nilai orangnya. Jarak antar penanda itulah segmen yang membentuk grafik kerja.
+- **Aba-aba datang dari pengawas, bukan aplikasi** (permintaan HRD, supaya
+  hasilnya masih bisa dibandingkan dengan hasil form lama). Akibatnya test ini
+  **tidak bisa** dikerjakan kandidat sendirian dari rumah.
+- **Tombol kirim selalu tersedia**, menyimpang dari aturan runner test lain yang
+  menyembunyikannya sampai semua soal terisi. Test ini memang dirancang supaya
+  tidak habis dikerjakan siapa pun.
+- Soal yang kotaknya tidak memuat tepat dua angka bergaris bawah **dikeluarkan**
+  dari hitungan beserta peringatan, bukan dianggap salah — itu cacat data, bukan
+  kesalahan kandidat.
+
+Berkas `prisma/data/kraepelin-grid.txt` yang ada sekarang **bukan lembar resmi
+Infarm**; isinya angka acak berbenih tetap supaya modulnya bisa diuji. Ganti
+begitu lembar asli HRD tersedia.
+
+#### Bentuk KOLOM (v1) — satu soal = satu KOLOM
 
 Berbeda sendiri dari tiga test lain, dan perbedaannya disengaja:
 
@@ -218,7 +277,8 @@ istilah itu masuk sebagai `v2` setelah HRD memberikan definisinya.
 
 Norma Kraepelin yang ada di HRD diturunkan dari pengerjaan **tulis tangan di
 kertas**. Mengetik dan menulis bukan kecepatan yang sama, dan selisihnya berbeda
-tiap orang — jadi norma itu **tidak boleh** dipakai untuk versi ketik ini.
+tiap orang — jadi norma itu **tidak boleh** dipakai untuk versi layar ini.
+Berlaku untuk kedua bentuk.
 
 Arah pengerjaan **dari bawah ke atas** (ditetapkan HRD, 14 Agustus 2026). Deret
 di berkas data tersimpan menurut urutan kerja, jadi hanya runner yang perlu tahu

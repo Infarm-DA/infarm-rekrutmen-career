@@ -196,6 +196,87 @@ async function main() {
   console.log(
     `Definisi test siap: ${kraepelin.code} v${kraepelin.version} (deret angka masih kosong)`,
   );
+
+  /**
+   * Kraepelin bentuk KOTAK — v2, dan inilah yang dipakai Infarm.
+   *
+   * Kenapa versi baru dengan kode yang sama, bukan kode sendiri: bagi HRD
+   * keduanya adalah "Tes Kraepelin". Dua kode berarti dua baris bernama sama di
+   * daftar pembuatan link, dan cepat atau lambat ada yang salah pilih.
+   *
+   * Karena itu hanya SATU versi yang boleh aktif pada satu waktu —
+   * createTestSession() mencari berdasarkan kode, jadi dua versi aktif membuat
+   * test mana yang terkirim jadi untung-untungan. `npm run tes:aktif` menolak
+   * menyalakan versi kedua selama versi lain masih menyala.
+   *
+   * Bentuk kolom (v1) sengaja ditinggalkan, tidak dihapus: hasil lama tetap
+   * harus bisa dibuka, dan HRD masih bisa berpindah ke sana kalau ternyata itu
+   * yang dibutuhkan.
+   */
+  const kraepelinKotak = await prisma.testDefinition.upsert({
+    where: { code_version: { code: 'KRAEPELIN', version: 2 } },
+    update: {},
+    create: {
+      code: 'KRAEPELIN',
+      name: 'Tes Kraepelin',
+      type: TestType.KRAEPELIN,
+      version: 2,
+      /**
+       * Belum aktif saat dibuat karena bank soalnya masih kosong — seed hanya
+       * membuat definisinya, `npm run import:kraepelin-grid` yang mengisi
+       * soalnya. Nyalakan setelah importer jalan:
+       *   npm run tes:aktif -- --kode KRAEPELIN
+       */
+      isActive: false,
+      /**
+       * BATAS LUAR yang dipegang server, bukan lamanya test.
+       *
+       * Berbeda dari bentuk kolom, panjang test ini ditentukan PENGAWAS: ia yang
+       * mengucapkan "pindah" dan ia yang menghentikan. Server hanya menutup
+       * attempt yang ditinggalkan. Angka 45 menit dipilih longgar dengan
+       * sengaja — kalau kesempitan, yang hilang adalah pekerjaan kandidat di
+       * menit-menit terakhir, dan itu tidak bisa diulang.
+       *
+       * BELUM DIKONFIRMASI HRD: berapa lama tes ini sebenarnya berjalan.
+       */
+      durationSeconds: 45 * 60,
+      scoringMethod: ScoringMethod.KRAEPELIN_GRID_ACCURACY,
+      formulaVersion: 'v1',
+      instructions:
+        'Pada setiap soal Anda akan melihat satu kotak berisi angka. Di dalamnya ada ' +
+        'angka bergaris BAWAH, angka bergaris ATAS, dan angka tanpa garis.\n\n' +
+        'Perhatikan dengan teliti: jumlahkan DUA angka yang bergaris BAWAH. Setiap soal ' +
+        'selalu punya tepat dua angka bergaris bawah. Angka bergaris atas hanya pengecoh ' +
+        'dan tidak ikut dijumlahkan.\n\n' +
+        'Jawabannya adalah angka TERAKHIR dari hasil penjumlahan. Kalau hasilnya satu ' +
+        'angka, itulah jawabannya — 3 + 4 = 7, jawab 7. Kalau hasilnya lebih dari satu ' +
+        'angka, ambil angka terakhirnya — 9 + 5 = 14, jawab 4.\n\n' +
+        'Kerjakan berurutan, secepat dan seteliti mungkin. Jawaban yang sudah dipilih ' +
+        'tidak bisa diubah dan Anda tidak bisa kembali ke soal sebelumnya.\n\n' +
+        'Ketika pengawas mengucapkan "PINDAH", tekan tombol PINDAH pada soal yang sedang ' +
+        'terbuka — jangan dijawab. Setelah itu lanjutkan ke soal berikutnya seperti biasa.',
+      config: {
+        scoreSets: ['MAIN'],
+        /** Bentuknya, dibaca halaman kandidat & hasil untuk memilih tampilan. */
+        bentuk: 'KOTAK',
+        /**
+         * Aba-aba "pindah" datang dari PENGAWAS, bukan dari aplikasi.
+         *
+         * Ini keputusan HRD (18 Agustus 2026): tiru persis form yang sekarang
+         * dipakai. Aplikasi SENGAJA tidak memberi aba-aba otomatis, supaya
+         * hasilnya masih bisa dibandingkan dengan hasil form yang lama.
+         *
+         * Konsekuensinya harus diingat: test ini TIDAK BISA dikerjakan kandidat
+         * sendirian dari rumah — harus ada sesi bersama dengan pengawas.
+         */
+        pindahOlehPengawas: true,
+        // jumlahSoal, barisKotak & kolomKotak diisi importer dari berkas datanya.
+      },
+    },
+  });
+  console.log(
+    `Definisi test siap: ${kraepelinKotak.code} v${kraepelinKotak.version} bentuk kotak (soal masih kosong)`,
+  );
 }
 
 main()

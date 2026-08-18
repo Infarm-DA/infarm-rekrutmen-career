@@ -3,6 +3,7 @@ import type { ScoringEngine } from './types';
 import { scoreDisc } from './disc';
 import { scoreBelbin } from './belbin';
 import { scoreKraepelin } from './kraepelin';
+import { scoreKraepelinGrid } from './kraepelin-grid';
 import { scorePapi } from './papi';
 
 /**
@@ -27,6 +28,12 @@ const engines: Partial<Record<ScoringMethod, Record<string, ScoringEngine>>> = {
   // dengan v1, jadi tidak ada skor yang berubah arti belakangan.
   [ScoringMethod.KRAEPELIN_SPEED_ACCURACY]: {
     v1: scoreKraepelin,
+  },
+  // Bentuk kotak — meniru lembar/form yang dipakai HRD. Engine terpisah dari
+  // bentuk kolom di atas karena yang diukurnya memang berbeda: ketelitian
+  // membaca, bukan kecepatan berhitung. Angkanya tidak boleh dibandingkan.
+  [ScoringMethod.KRAEPELIN_GRID_ACCURACY]: {
+    v1: scoreKraepelinGrid,
   },
   // [ScoringMethod.HOLLAND_RIASEC_COUNT]: { v1: scoreHolland },
 };
