@@ -21,6 +21,7 @@
     "import:papi-norms": "tsx prisma/import-papi-norms.ts",
     "import:kraepelin": "tsx prisma/import-kraepelin.ts",
     "import:kraepelin-grid": "tsx prisma/import-kraepelin-grid.ts",
+    "import:kraepelin-norma": "tsx prisma/import-kraepelin-norma.ts",
     "buat:kolom-kraepelin": "tsx scripts/buat-kolom-kraepelin.ts",
     "buat:soal-kraepelin-grid": "tsx scripts/buat-soal-kraepelin-grid.ts",
     "cek:papi-norms": "tsx prisma/cek-papi-norms.ts",

@@ -11,8 +11,45 @@
  * salah membaca aturannya, di sinilah ketahuan, bukan di kasus buatan sendiri.
  */
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { scoreKraepelinGrid } from '../src/lib/scoring/kraepelin-grid';
-import type { ScoringInput } from '../src/lib/scoring/types';
+import type { NormLookup, ScoringInput } from '../src/lib/scoring/types';
+
+/**
+ * Norma dibaca dari BERKAS ASLINYA, bukan diketik ulang di sini.
+ *
+ * Kalau angkanya diketik ulang, uji ini akan tetap lolos walau berkas normanya
+ * salah — yang diuji cuma salinan di dalam berkas uji. Dengan membaca berkas
+ * yang sama seperti importer, revisi norma yang keliru langsung ketahuan.
+ */
+function bacaNorma(): NormLookup {
+  const teks = readFileSync(resolve('prisma/data/kraepelin-norma.csv'), 'utf8').replace(/^﻿/, '');
+  const bands: Array<{ dimensi: string; min: number; max: number; skor: number }> = [];
+
+  teks.split(/\r?\n/).forEach((baris, i) => {
+    const isi = baris.trim();
+    if (isi === '' || isi.startsWith('#') || (i === 0 && isi.startsWith('dimensi'))) return;
+    const [dimensi, min, max, skor] = isi.split(',').map((k) => k.trim());
+    bands.push({ dimensi, min: Number(min), max: Number(max), skor: Number(skor) });
+  });
+
+  return {
+    normTableId: 'uji',
+    code: 'KRAEPELIN_KOTAK_SKALA',
+    name: 'Skala uji dari berkas',
+    version: 1,
+    resolveScale(dimension, _scoreSet, rawScore) {
+      const b = bands.find((x) => x.dimensi === dimension && rawScore >= x.min && rawScore <= x.max);
+      return b ? { id: `${b.dimensi}-${b.skor}`, normedScore: b.skor, percentile: null } : null;
+    },
+    resolveCategory() {
+      return null;
+    },
+  };
+}
+
+const NORMA = bacaNorma();
 
 let lolos = 0;
 let gagal = 0;
@@ -56,7 +93,11 @@ function kotakDari(teks: string) {
 
 type Jawaban = number | 'PINDAH' | null | 'RUSAK';
 
-function jalankan(soalTeks: string[], jawaban: Jawaban[]): ReturnType<typeof scoreKraepelinGrid> {
+function jalankan(
+  soalTeks: string[],
+  jawaban: Jawaban[],
+  norm: NormLookup | null = null,
+): ReturnType<typeof scoreKraepelinGrid> {
   const items = soalTeks.map((t, i) => ({
     id: `item-${i + 1}`,
     itemNumber: i + 1,
@@ -84,11 +125,23 @@ function jalankan(soalTeks: string[], jawaban: Jawaban[]): ReturnType<typeof sco
     items,
     responses,
     config: null,
-    norm: null,
+    norm,
     profileRules: null,
     dimensionRefs: null,
     profiles: null,
   });
+}
+
+/** Menjalankan N soal identik yang jawabannya diketahui, dengan norma terpasang. */
+function jalankanBanyak(benar: number, salah: number) {
+  // 1_ 2_ -> kunci 3. Jawab 3 untuk benar, 4 untuk salah.
+  const s = '1_ 2_ 1 / 2 3 4 / 5 6 7';
+  const soal = Array.from({ length: benar + salah }, () => s);
+  const jawaban: Jawaban[] = [
+    ...Array.from({ length: benar }, () => 3 as Jawaban),
+    ...Array.from({ length: salah }, () => 4 as Jawaban),
+  ];
+  return jalankan(soal, jawaban, NORMA);
 }
 
 function skor(hasil: ReturnType<typeof scoreKraepelinGrid>, dimensi: string): number | undefined {
@@ -105,12 +158,12 @@ console.log('\nContoh resmi dari HRD');
   const soal11 = '6 5 9 2 4 / 8 3 7^ 2^ 3 / 9_ 7^ 6 5 1 / 8 4 5 5_ 4 / 8 6 1^ 5 9';
 
   const benarSemua = jalankan([soal1, soal11], [4, 4]);
-  sama('contoh 1 & soal 11 dijawab 4 -> dua-duanya benar', skor(benarSemua, 'BENAR'), 2);
-  sama('  tidak ada yang salah', skor(benarSemua, 'SALAH'), 0);
+  sama('contoh 1 & soal 11 dijawab 4 -> dua-duanya benar', skor(benarSemua, 'KECEPATAN'), 2);
+  sama('  tidak ada yang salah', skor(benarSemua, 'KETELITIAN'), 0);
   sama('  ketelitian 100%', skor(benarSemua, 'AKURASI'), 100);
 
   const salahSemua = jalankan([soal1, soal11], [6, 6]);
-  sama('kalau dijawab 6 -> dua-duanya salah', skor(salahSemua, 'SALAH'), 2);
+  sama('kalau dijawab 6 -> dua-duanya salah', skor(salahSemua, 'KETELITIAN'), 2);
 
   // Kalau engine keliru menjumlahkan angka bergaris ATAS, contoh 1 akan
   // menghasilkan angka lain. Diuji terpisah supaya kekeliruan itu ketahuan.
@@ -129,17 +182,17 @@ console.log('\nAritmetika dasar');
 {
   // 3 + 4 = 7, satu angka -> jawabannya 7 apa adanya.
   const satuAngka = jalankan(['3_ 4_ 1 / 2 5 6 / 7 8 9'], [7]);
-  sama('3 + 4 = 7 -> jawaban 7', skor(satuAngka, 'BENAR'), 1);
+  sama('3 + 4 = 7 -> jawaban 7', skor(satuAngka, 'KECEPATAN'), 1);
 
   // 5 + 5 = 10 -> angka terakhirnya 0, dan 0 memang pilihan yang sah.
   const nol = jalankan(['5_ 5_ 1 / 2 3 4 / 6 7 8'], [0]);
-  sama('5 + 5 = 10 -> jawaban 0', skor(nol, 'BENAR'), 1);
+  sama('5 + 5 = 10 -> jawaban 0', skor(nol, 'KECEPATAN'), 1);
   const nolSalah = jalankan(['5_ 5_ 1 / 2 3 4 / 6 7 8'], [10 % 9]);
-  sama('  1 bukan jawaban 5 + 5', skor(nolSalah, 'SALAH'), 1);
+  sama('  1 bukan jawaban 5 + 5', skor(nolSalah, 'KETELITIAN'), 1);
 
   // 9 + 9 = 18 -> 8.
   const delapan = jalankan(['9_ 9_ 1 / 2 3 4 / 5 6 7'], [8]);
-  sama('9 + 9 = 18 -> jawaban 8', skor(delapan, 'BENAR'), 1);
+  sama('9 + 9 = 18 -> jawaban 8', skor(delapan, 'KECEPATAN'), 1);
 }
 
 // ---------------------------------------------------------------------------
@@ -155,8 +208,8 @@ console.log('\nPenanda PINDAH');
 
   // Dijawab angka: soal 1, 2, 4, 6 -> empat, semuanya benar.
   // Soal 3 dan 5 penanda, jadi 6 soal menghasilkan 4 yang dinilai.
-  sama('penanda tidak dihitung benar', skor(hasil, 'BENAR'), 4);
-  sama('penanda tidak dihitung salah', skor(hasil, 'SALAH'), 0);
+  sama('penanda tidak dihitung benar', skor(hasil, 'KECEPATAN'), 4);
+  sama('penanda tidak dihitung salah', skor(hasil, 'KETELITIAN'), 0);
   sama('yang dikerjakan hanya yang dijawab angka', skor(hasil, 'DIKERJAKAN'), 4);
   sama('ketelitian tetap 100%', skor(hasil, 'AKURASI'), 100);
 
@@ -191,7 +244,7 @@ console.log('\nPenanda PINDAH');
   const hasil = jalankan([s, s, s], [3, 3, 3]);
   cek(
     'tanpa penanda sama sekali -> ada peringatan grafik tidak bisa dibuat',
-    hasil.warnings.some((w) => w.includes('tidak pernah menekan tombol PINDAH')),
+    hasil.warnings.some((w) => w.includes('Tidak ada satu pun penanda perpindahan')),
     hasil.warnings.join(' | '),
   );
   cek(
@@ -207,7 +260,7 @@ console.log('\nData yang tidak beres');
 {
   // Satu angka bergaris bawah = soal tidak punya jawaban benar.
   const hasil = jalankan(['1_ 2 3 / 4 5 6 / 7 8 9', '1_ 2_ 3 / 4 5 6 / 7 8 9'], [3, 3]);
-  sama('soal rusak dikeluarkan, bukan dianggap salah', skor(hasil, 'SALAH'), 0);
+  sama('soal rusak dikeluarkan, bukan dianggap salah', skor(hasil, 'KETELITIAN'), 0);
   sama('  yang dinilai hanya soal yang sah', skor(hasil, 'DIKERJAKAN'), 1);
   sama('  ketelitian dihitung dari yang sah saja', skor(hasil, 'AKURASI'), 100);
   cek(
@@ -225,8 +278,8 @@ console.log('\nData yang tidak beres');
 
 {
   const hasil = jalankan(['1_ 2_ 3 / 4 5 6 / 7 8 9'], ['RUSAK']);
-  sama('jawaban berbentuk aneh tidak dianggap salah', skor(hasil, 'SALAH'), 0);
-  sama('  dan tidak dianggap benar', skor(hasil, 'BENAR'), 0);
+  sama('jawaban berbentuk aneh tidak dianggap salah', skor(hasil, 'KETELITIAN'), 0);
+  sama('  dan tidak dianggap benar', skor(hasil, 'KECEPATAN'), 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -235,13 +288,29 @@ console.log('\nBerhenti di tengah & tidak menjawab');
 {
   const s = '1_ 2_ 1 / 2 3 4 / 5 6 7';
   const hasil = jalankan([s, s, s, s, s], [3, 3, null, null, null]);
-  sama('soal yang tidak dibuka tidak dihitung salah', skor(hasil, 'SALAH'), 0);
+  sama('soal yang tidak dibuka tidak dihitung salah', skor(hasil, 'KETELITIAN'), 0);
   sama('  hanya yang dijawab yang dihitung', skor(hasil, 'DIKERJAKAN'), 2);
   sama('  tercatat berhenti di soal 2', hasil.summary.soalTerakhir, 2);
   sama('  tercatat 3 soal belum dibuka', hasil.summary.belumDijawab, 3);
   cek(
-    '  ada peringatan berhenti di tengah',
-    hasil.warnings.some((w) => w.includes('berhenti di soal 2')),
+    '  berhenti di tengah TIDAK diperingatkan (itu normal di test ini)',
+    !hasil.warnings.some((w) => w.includes('menghabiskan seluruh')),
+    hasil.warnings.join(' | '),
+  );
+}
+
+{
+  /**
+   * Kehabisan soal justru yang harus diperingatkan, bukan berhenti di tengah.
+   * Kandidat yang menghabiskan bank soal berhenti sebelum semua penanda terjadi,
+   * jadi jawaban yang bisa ia kumpulkan lebih banyak daripada yang dirancang —
+   * dan itu tanda bank soalnya kekecilan, bukan tanda kandidatnya luar biasa.
+   */
+  const s = '1_ 2_ 1 / 2 3 4 / 5 6 7';
+  const hasil = jalankan([s, s, s], [3, 3, 3]);
+  cek(
+    'menghabiskan seluruh soal -> ada peringatan bank soal kekecilan',
+    hasil.warnings.some((w) => w.includes('menghabiskan seluruh 3 soal')),
     hasil.warnings.join(' | '),
   );
 }
@@ -269,20 +338,21 @@ console.log('\nKetelitian & peringatan wajib');
 {
   const hasil = jalankan(['1_ 2_ 1 / 2 3 4 / 5 6 7'], [3]);
   cek(
-    'selalu memperingatkan ini BUKAN panker/tianker/janker/hanker',
-    hasil.warnings.some((w) => w.includes('panker')),
+    'tanpa norma -> skor 1-7 dikosongkan, bukan ditebak',
+    hasil.finalScores
+      .filter((s) => s.dimension === 'KECEPATAN' || s.dimension === 'KETELITIAN')
+      .every((s) => s.normedScore === null),
+  );
+  cek(
+    '  dan ada peringatan yang menjelaskannya',
+    hasil.warnings.some((w) => w.includes('Tidak ada tabel norma aktif')),
     hasil.warnings.join(' | '),
   );
   cek(
-    'tanpa norma -> menjelaskan kenapa kategori dikosongkan',
-    hasil.warnings.some((w) => w.includes('tulis tangan')),
-    hasil.warnings.join(' | '),
+    'kategori tinggi/sedang/rendah tidak dibuat-buat',
+    hasil.finalScores.every((s) => s.category === null),
   );
-  cek(
-    'kategori benar-benar kosong',
-    hasil.finalScores.every((s) => s.category === null && s.categoryLabel === null),
-  );
-  sama('langkah audit trail lengkap', hasil.calculationSteps.length, 3);
+  sama('langkah audit trail lengkap', hasil.calculationSteps.length, 4);
   cek(
     'audit trail memuat rumusnya',
     hasil.calculationSteps[0].formula === 'jawaban = (garisBawah1 + garisBawah2) mod 10',
@@ -294,6 +364,88 @@ console.log('\nKetelitian & peringatan wajib');
     hasil.contributions[0].statementSnapshot === '1 + 2 = 3 -> 3; dijawab 3',
     hasil.contributions[0].statementSnapshot ?? '',
   );
+}
+
+// ---------------------------------------------------------------------------
+console.log('\nNorma Kecepatan & Ketelitian (dibaca dari kraepelin-norma.csv)');
+// ---------------------------------------------------------------------------
+
+/** Skor 1..7 hasil konversi norma, bukan angka mentahnya. */
+function skala(hasil: ReturnType<typeof scoreKraepelinGrid>, dimensi: string): number | null {
+  return hasil.finalScores.find((s) => s.dimension === dimensi)?.normedScore ?? null;
+}
+
+{
+  // Tiap baris tabel KECEPATAN diuji pada KEDUA ujungnya, bukan di tengahnya.
+  // Kekeliruan batas rentang selalu muncul di ujung: satu angka bergeser tidak
+  // akan terlihat kalau yang diuji hanya nilai tengah.
+  const kecepatan: Array<[number, number]> = [
+    [130, 7], [99, 7], [98, 7],
+    [97, 6], [94, 6],
+    [93, 5], [90, 5],
+    [89, 4], [75, 4],
+    [74, 3], [70, 3],
+    [69, 2], [60, 2],
+    [59, 1], [0, 1],
+  ];
+  for (const [benar, harusnya] of kecepatan) {
+    sama(`KECEPATAN: ${benar} benar -> skor ${harusnya}`, skala(jalankanBanyak(benar, 0), 'KECEPATAN'), harusnya);
+  }
+}
+
+{
+  const ketelitian: Array<[number, number]> = [
+    [0, 7],
+    [1, 6], [2, 6],
+    [3, 5], [4, 5],
+    [5, 4], [6, 4],
+    [7, 3], [8, 3],
+    [9, 2], [10, 2],
+    [11, 1], [40, 1],
+  ];
+  for (const [salah, harusnya] of ketelitian) {
+    sama(`KETELITIAN: ${salah} salah -> skor ${harusnya}`, skala(jalankanBanyak(0, salah), 'KETELITIAN'), harusnya);
+  }
+}
+
+{
+  // Ketiga angka yang semula berlubang di lembar HRD. Kalau koreksinya hilang
+  // dari berkas norma, ketiga uji ini yang gagal lebih dulu.
+  sama('koreksi: 98 benar tercakup (semula kosong)', skala(jalankanBanyak(98, 0), 'KECEPATAN'), 7);
+  sama('koreksi: 59 benar tercakup (semula kosong)', skala(jalankanBanyak(59, 0), 'KECEPATAN'), 1);
+  sama('koreksi: 11 salah tercakup (semula kosong)', skala(jalankanBanyak(0, 11), 'KETELITIAN'), 1);
+}
+
+{
+  // Arah KETELITIAN terbalik dari KECEPATAN. Kalau suatu saat ada yang
+  // "membetulkan" dengan menambah pembalikan di engine, uji ini yang gagal.
+  const teliti = jalankanBanyak(0, 0);
+  const tidakTeliti = jalankanBanyak(0, 20);
+  cek(
+    'KETELITIAN: 0 salah lebih tinggi daripada 20 salah',
+    (skala(teliti, 'KETELITIAN') ?? 0) > (skala(tidakTeliti, 'KETELITIAN') ?? 0),
+    `${skala(teliti, 'KETELITIAN')} vs ${skala(tidakTeliti, 'KETELITIAN')}`,
+  );
+
+  const lambat = jalankanBanyak(10, 0);
+  const cepat = jalankanBanyak(120, 0);
+  cek(
+    'KECEPATAN: 120 benar lebih tinggi daripada 10 benar',
+    (skala(cepat, 'KECEPATAN') ?? 0) > (skala(lambat, 'KECEPATAN') ?? 0),
+    `${skala(cepat, 'KECEPATAN')} vs ${skala(lambat, 'KECEPATAN')}`,
+  );
+}
+
+{
+  const hasil = jalankanBanyak(95, 3);
+  sama('95 benar & 3 salah -> Kecepatan 6', skala(hasil, 'KECEPATAN'), 6);
+  sama('  Ketelitian 5', skala(hasil, 'KETELITIAN'), 5);
+  sama('  norma tercatat di ringkasan', hasil.summary.skorKecepatan, 6);
+  cek(
+    '  nomor baris norma tersimpan untuk penelusuran',
+    hasil.finalScores.find((s) => s.dimension === 'KECEPATAN')?.normBandId !== null,
+  );
+  sama('  audit trail menyebut normanya', hasil.calculationSteps.length, 4);
 }
 
 // ---------------------------------------------------------------------------

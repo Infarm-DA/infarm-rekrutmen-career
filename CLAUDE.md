@@ -70,6 +70,7 @@ npm run import:papi-norms
 npm run import:kraepelin         # bentuk KOLOM: deret angka per kolom
 npm run buat:kolom-kraepelin     # bangkitkan ulang deret angkanya (benih tetap)
 npm run import:kraepelin-grid    # bentuk KOTAK: soal kotak angka — INI yang dipakai HRD
+npm run import:kraepelin-norma   # tabel Kecepatan & Ketelitian (skala 1-7)
 npm run buat:soal-kraepelin-grid # bangkitkan ulang soal contohnya (benih tetap)
 
 npm run cek:papi-norms       # periksa rentang papi-norms.csv, TANPA database
@@ -212,7 +213,8 @@ importer untuk memilih cabang. **Jangan bercabang pada `TestType`.**
 | `scoringMethod` | `KRAEPELIN_SPEED_ACCURACY` | `KRAEPELIN_GRID_ACCURACY` |
 | Satu `TestItem` | satu kolom 60 angka | satu kotak 5×5 |
 | Yang diukur | kecepatan berhitung | **ketelitian membaca** |
-| Aba-aba pindah | otomatis tiap 15 detik | **diucapkan pengawas** |
+| Perpindahan | otomatis tiap 15 detik | otomatis tiap 15 detik |
+| Keluaran | angka mentah, tanpa norma | **Kecepatan & Ketelitian 1–7** |
 | Dipakai Infarm | tidak (dimatikan) | **ya** (keputusan HRD, 18 Agustus 2026) |
 
 **`TestDefinition.code` UNIK sendiri**, bukan hanya pasangan `[code, version]`.
@@ -243,31 +245,74 @@ dibuka, dan HRD masih bisa berpindah ke sana.
 sudah dikirimi link lama tetap mengerjakan bentuk lama. Setelah berpindah bentuk,
 link harus **dibuat ulang**.
 
-#### Bentuk KOTAK (v2) — yang dipakai
+#### Bentuk KOTAK — yang dipakai
 
-Meniru form yang selama ini dipakai HRD. Satu soal = satu kotak berisi angka:
-dua bergaris **bawah** (dijumlahkan), beberapa bergaris **atas** (pengecoh),
-sisanya polos. Jawabannya angka terakhir hasil penjumlahan — 9 + 5 = 14, jawab 4.
+Satu soal = satu kotak berisi angka: dua bergaris **bawah** (dijumlahkan),
+beberapa bergaris **atas** (pengecoh), sisanya polos. Jawabannya angka terakhir
+hasil penjumlahan — 9 + 5 = 14, jawab 4. Yang sulit menemukan dua angka yang
+benar, bukan menjumlahkannya.
+
+**TIGA ANGKA YANG SALING MENGIKAT** — jangan pernah mengubah satu tanpa yang lain:
+
+```
+130 soal · 8 menit · pindah tiap 15 detik
+  8 menit / 15 detik   = 32 bagian → 31 batas
+  130 soal − 31 penanda = 99 jawaban  ← puncak skala KECEPATAN
+```
+
+Ubah salah satunya tanpa memperbarui `prisma/data/kraepelin-norma.csv` dan skor
+Kecepatan jadi salah **tanpa memunculkan error apa pun**. Ketiganya ada di
+`config` (`durasiTesDetik`, `tempoDetik`) dan di jumlah baris berkas soalnya.
+
+**Keluarannya dua skala 1–7, keduanya "7 = terbaik":**
+
+| Skala | Dihitung dari | Arah |
+|---|---|---|
+| `KECEPATAN` | jumlah jawaban **benar** | makin banyak makin tinggi |
+| `KETELITIAN` | jumlah jawaban **salah** | makin **sedikit** makin tinggi |
+
+Arah terbalik `KETELITIAN` ada di **isi tabel norma**, bukan di kode. Jangan
+menambahkan pembalikan lagi di engine — `verify:kraepelin-grid` akan gagal kalau
+ada yang mencoba.
+
+Norma ini **boleh dipakai**, berbeda dari norma bentuk kolom: ia diturunkan dari
+pengerjaan lewat Google Form (mengeklik di layar), bukan tulis tangan.
+
+Hal lain yang perlu diingat:
 
 - **Kunci jawaban tidak disimpan.** Engine menghitungnya ulang dari kotaknya
   setiap kali. Kunci yang ikut tersimpan cepat atau lambat berbeda dari kotaknya,
   dan perbedaan itu tidak memunculkan error — hanya skor yang salah.
-- **"PINDAH" bukan jawaban, melainkan penanda batas.** Ia tidak dihitung benar
-  maupun salah; kalau dicampur, makin rajin pengawas memberi aba-aba makin jelek
-  nilai orangnya. Jarak antar penanda itulah segmen yang membentuk grafik kerja.
-- **Aba-aba datang dari pengawas, bukan aplikasi** (permintaan HRD, supaya
-  hasilnya masih bisa dibandingkan dengan hasil form lama). Akibatnya test ini
-  **tidak bisa** dikerjakan kandidat sendirian dari rumah.
+- **Penanda perpindahan bukan jawaban.** Ia tidak dihitung benar maupun salah.
+  Soal yang sedang terbuka saat batas tiba **hangus** — itu bukan pemborosan,
+  melainkan penopang angka 99 di atas.
+- **Hitungan menuju batas tidak ditampilkan ke kandidat.** Kalau ditampilkan, ia
+  bisa mengulur supaya soal yang kelihatan sulit yang hangus. Tulisan "PINDAH"
+  muncul **setelah** kejadian.
+- **Tempo dihitung di browser** dari satu titik acuan `performance.now()`, bukan
+  penambahan bertahap — penambahan bertahap menumpuk kesalahan kalau tab
+  dipindah. `deadlineAt` server tetap batas luar, dan sengaja lebih longgar
+  (11 menit) daripada tesnya (8 menit).
+- **Melanjutkan setelah putus memakai jam SERVER** (`terpakaiDetik`), bukan
+  mulai dari nol. Kalau dari nol, menutup browser jadi cara mendapat waktu
+  tambahan.
 - **Tombol kirim selalu tersedia**, menyimpang dari aturan runner test lain yang
   menyembunyikannya sampai semua soal terisi. Test ini memang dirancang supaya
   tidak habis dikerjakan siapa pun.
 - Soal yang kotaknya tidak memuat tepat dua angka bergaris bawah **dikeluarkan**
   dari hitungan beserta peringatan, bukan dianggap salah — itu cacat data, bukan
   kesalahan kandidat.
+- Grafik per bagian **tidak masuk** skor resmi. Ia bacaan tambahan.
 
 Berkas `prisma/data/kraepelin-grid.txt` yang ada sekarang **bukan lembar resmi
-Infarm**; isinya angka acak berbenih tetap supaya modulnya bisa diuji. Ganti
-begitu lembar asli HRD tersedia.
+Infarm**; isinya 130 kotak angka acak berbenih tetap supaya modulnya bisa diuji.
+Ganti begitu lembar asli HRD tersedia.
+
+Tiga koreksi pada lembar norma HRD, dikonfirmasi 18 Agustus 2026 — aslinya
+menyisakan angka yang tidak masuk baris mana pun: 98 benar (→ skor 7), 59 benar
+(→ 1, aslinya `x<59`), dan 11 salah (→ 1, aslinya `x>11`). Importer normanya
+**menolak** berkas yang berlubang atau bertumpang tindih, diperiksa angka per
+angka dari 0 sampai 999.
 
 #### Bentuk KOLOM (v1) — satu soal = satu KOLOM
 

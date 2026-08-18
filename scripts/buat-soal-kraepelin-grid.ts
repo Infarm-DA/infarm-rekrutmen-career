@@ -45,7 +45,9 @@ function acak(benih: number) {
 }
 
 function main() {
-  const jumlah = Number(argumen('jumlah') ?? 60);
+  // 130 soal: jumlah pada form yang dipakai HRD. Bersama 8 menit dan tempo 15
+  // detik, 130 - 31 penanda menyisakan 99 jawaban — puncak skala Kecepatan.
+  const jumlah = Number(argumen('jumlah') ?? 130);
   const benih = Number(argumen('benih') ?? 20260818);
   if (!Number.isInteger(jumlah) || jumlah < 5) throw new Error('--jumlah minimal 5.');
 

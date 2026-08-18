@@ -1,0 +1,49 @@
+dimensi,nilai_min,nilai_max,skor
+# Norma Kraepelin bentuk kotak — DATA, bukan kode. Silakan diedit HRD/psikolog.
+# Jalankan `npm run import:kraepelin-norma` setelah mengubahnya.
+#
+# Sumber: lembar norma HRD Infarm, dikonfirmasi 18 Agustus 2026.
+#
+# DUA SKALA, keduanya 1..7 dan keduanya "7 = terbaik":
+#
+#   KECEPATAN   dicocokkan dari JUMLAH JAWABAN BENAR.
+#               Makin banyak benar, makin tinggi skornya.
+#
+#   KETELITIAN  dicocokkan dari JUMLAH JAWABAN SALAH.
+#               Makin SEDIKIT salah, makin TINGGI skornya — jadi urutan
+#               angkanya terbalik dibanding KECEPATAN. Jangan tertukar.
+#
+# Kenapa puncak KECEPATAN ada di 98, bukan 130: tes berisi 130 soal, dan 31 di
+# antaranya hangus jadi penanda perpindahan (8 menit / 15 detik = 32 bagian, 31
+# batas). Jadi 130 - 31 = 99 jawaban yang mungkin. Kalau kandidat sangat cepat
+# dan menghabiskan soalnya sebelum 8 menit, penandanya kurang dari 31 dan
+# jawaban benarnya bisa lebih dari 99 — itu tetap skor 7 (keputusan HRD).
+# Karena itu batas atasnya ditulis 999, bukan 99.
+#
+# Tiga koreksi terhadap lembar aslinya, dikonfirmasi HRD 18 Agustus 2026 —
+# aslinya menyisakan angka yang tidak masuk baris mana pun:
+#   - 98 benar : semula tidak tercakup (99 -> 7, lalu 97-94 -> 6). Masuk skor 7.
+#   - 59 benar : semula tertulis "x<59" sehingga 59 sendiri tidak tercakup.
+#                Yang benar "x<60", jadi 0..59 -> skor 1.
+#   - 11 salah : semula tertulis "x>11" sehingga 11 sendiri tidak tercakup.
+#                Yang benar "x>10", jadi 11 ke atas -> skor 1.
+#
+# Importer MENOLAK berkas yang menyisakan lubang atau rentang bertumpang tindih.
+# Itu bukan kerewelan: satu angka yang tidak tercakup berarti ada kandidat yang
+# hasilnya tidak bisa diberi skor, dan satu angka yang tercakup dua kali berarti
+# skornya bergantung urutan baris — dua-duanya tidak akan memunculkan error,
+# hanya hasil yang salah.
+KECEPATAN,98,999,7
+KECEPATAN,94,97,6
+KECEPATAN,90,93,5
+KECEPATAN,75,89,4
+KECEPATAN,70,74,3
+KECEPATAN,60,69,2
+KECEPATAN,0,59,1
+KETELITIAN,0,0,7
+KETELITIAN,1,2,6
+KETELITIAN,3,4,5
+KETELITIAN,5,6,4
+KETELITIAN,7,8,3
+KETELITIAN,9,10,2
+KETELITIAN,11,999,1

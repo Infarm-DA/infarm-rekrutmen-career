@@ -20,10 +20,18 @@ import type {
  * antara pengecoh, bukan menjumlahkannya. Karena itu keduanya punya engine
  * sendiri dan angkanya tidak boleh dibandingkan satu sama lain.
  *
- * **Yang TIDAK dihitung di sini: panker, tianker, janker, hanker.** Definisinya
- * berbeda antar sumber, dan memilih sendiri berarti menerbitkan angka yang
- * kelihatan sah padahal belum tentu sesuai lembar kerja HRD. Yang dihitung
- * hanya yang pasti secara aritmetika, dengan nama apa adanya.
+ * Keluarannya dua skala 1..7, keduanya "7 = terbaik", mengikuti lembar norma HRD
+ * (dikonfirmasi 18 Agustus 2026):
+ *
+ *   KECEPATAN   dari jumlah jawaban BENAR
+ *   KETELITIAN  dari jumlah jawaban SALAH — makin sedikit salah makin tinggi
+ *
+ * Konversinya TIDAK ada di berkas ini. Ia dibaca dari `input.norm`, yang berasal
+ * dari tabel norma di database. Batas-batasnya milik psikolog, bukan milik kode.
+ *
+ * Soal yang hangus jadi penanda perpindahan tidak dihitung benar maupun salah.
+ * Itu bukan kelonggaran, melainkan penopang tabel normanya: 130 soal dikurangi
+ * 31 penanda menyisakan 99 jawaban, dan 99 itulah puncak skala KECEPATAN.
  */
 
 /** Isi `TestItem.payload` satu soal. */
@@ -211,22 +219,57 @@ export function scoreKraepelinGrid(input: ScoringInput): ScoringResult {
 
   const akurasi = dikerjakan > 0 ? Math.round((benar / dikerjakan) * 1000) / 10 : 0;
 
-  const finalScores: DimensionScore[] = [
+  /**
+   * Dua skala utama. `rawScore`-nya angka mentah yang dicocokkan, `normedScore`
+   * skor 1..7 hasil konversi norma.
+   *
+   * KETELITIAN memakai jumlah SALAH sebagai angka mentah, dan arah normanya
+   * terbalik: makin kecil angkanya makin tinggi skornya. Yang membalikkannya
+   * adalah isi tabel norma, bukan kode di sini — jadi jangan pernah menambahkan
+   * pembalikan tambahan di tempat ini.
+   */
+  const skala: Array<{ dimension: string; rawScore: number }> = [
+    { dimension: 'KECEPATAN', rawScore: benar },
+    { dimension: 'KETELITIAN', rawScore: salah },
+  ];
+
+  const tanpaBand: string[] = [];
+  const finalScores: DimensionScore[] = skala.map(({ dimension, rawScore }) => {
+    const hit = input.norm?.resolveScale(dimension, SCORE_SET, rawScore) ?? null;
+    if (input.norm && !hit) tanpaBand.push(`${dimension} (nilai ${rawScore})`);
+    return {
+      dimension,
+      scoreSet: SCORE_SET,
+      rawScore,
+      normedScore: hit?.normedScore ?? null,
+      percentile: hit?.percentile ?? null,
+      category: null,
+      categoryLabel: hit ? `Skor ${hit.normedScore}` : null,
+      normBandId: hit?.id ?? null,
+      rank: null,
+    };
+  });
+
+  // Angka pendukung: tidak punya norma dan memang tidak perlu.
+  for (const [dimension, rawScore] of [
     ['DIKERJAKAN', dikerjakan],
-    ['BENAR', benar],
-    ['SALAH', salah],
     ['AKURASI', akurasi],
-  ].map(([dimension, rawScore]) => ({
-    dimension: dimension as string,
-    scoreSet: SCORE_SET,
-    rawScore: rawScore as number,
-    normedScore: null,
-    percentile: null,
-    category: null,
-    categoryLabel: null,
-    normBandId: null,
-    rank: null,
-  }));
+  ] as Array<[string, number]>) {
+    finalScores.push({
+      dimension,
+      scoreSet: SCORE_SET,
+      rawScore,
+      normedScore: null,
+      percentile: null,
+      category: null,
+      categoryLabel: null,
+      normBandId: null,
+      rank: null,
+    });
+  }
+
+  const skorKecepatan = finalScores[0].normedScore;
+  const skorKetelitian = finalScores[1].normedScore;
 
   if (segmen.length >= 2) {
     const benarPerSegmen = segmen.map((s) => s.benar);
@@ -295,30 +338,43 @@ export function scoreKraepelinGrid(input: ScoringInput): ScoringResult {
     output: { segmen },
   });
 
-  /**
-   * Peringatan yang SELALU muncul. Bukan basa-basi: tanpa ini, empat angka di
-   * atas gampang dibaca sebagai istilah baku Kraepelin yang artinya berbeda.
-   */
-  warnings.push(
-    'Angka di atas adalah hitungan mentah (jumlah dikerjakan, benar, salah, dan ' +
-      'persentasenya) — BUKAN panker/tianker/janker/hanker. Keempat istilah itu ' +
-      'definisinya berbeda antar sumber dan belum dikonfirmasi ke lembar kerja HRD ' +
-      'Infarm.',
-  );
+  steps.push({
+    step: 4,
+    label: 'Mengubah jumlah benar & salah menjadi skor 1-7',
+    description: input.norm
+      ? `Jumlah benar (${benar}) dicocokkan ke skala KECEPATAN, jumlah salah (${salah}) ke ` +
+        'skala KETELITIAN. Keduanya 1-7 dan keduanya "7 = terbaik" — pada KETELITIAN, ' +
+        `makin sedikit salah makin tinggi skornya. Batas rentangnya berasal dari tabel ` +
+        `norma "${input.norm.name}" versi ${input.norm.version}, bukan dari program.`
+      : 'Tidak ada tabel norma aktif, jadi kedua skor dikosongkan. Yang bisa dibaca hanya ' +
+        'angka mentahnya.',
+    input: { benar, salah },
+    output: { KECEPATAN: skorKecepatan ?? '—', KETELITIAN: skorKetelitian ?? '—' },
+  });
 
   if (!input.norm) {
     warnings.push(
-      'Belum ada tabel norma untuk bentuk ini, jadi kategori tinggi/sedang/rendah ' +
-        'sengaja dikosongkan. Norma Kraepelin yang ada di HRD diturunkan dari pengerjaan ' +
-        'tulis tangan di kertas, dan tidak boleh dipakai untuk versi layar ini. Bandingkan ' +
-        'dulu antar kandidat pada lowongan yang sama.',
+      'Tidak ada tabel norma aktif, sehingga skor Kecepatan dan Ketelitian tidak bisa ' +
+        'ditentukan dan ditampilkan sebagai "—". Jalankan npm run import:kraepelin-norma.',
+    );
+  }
+
+  if (tanpaBand.length > 0) {
+    // Importer norma menolak berkas yang berlubang, jadi ini semestinya tidak
+    // pernah terjadi. Kalau terjadi, normanya diubah langsung di database tanpa
+    // lewat importer — dan itu harus kelihatan, bukan diam-diam diberi angka.
+    warnings.push(
+      `Tabel norma tidak punya rentang untuk ${tanpaBand.join(' dan ')}. Skornya dikosongkan, ` +
+        'BUKAN dibulatkan ke rentang terdekat. Periksa prisma/data/kraepelin-norma.csv lalu ' +
+        'import ulang.',
     );
   }
 
   if (jumlahPindah === 0 && dikerjakan > 0) {
     warnings.push(
-      'Kandidat tidak pernah menekan tombol PINDAH, sehingga grafik kerja tidak bisa ' +
-        'dibuat. Periksa apakah pengawas memberi aba-aba dan apakah kandidat mendengarnya.',
+      'Tidak ada satu pun penanda perpindahan, sehingga grafik kerja tidak bisa dibuat. ' +
+        'Perpindahan seharusnya berjalan otomatis tiap beberapa detik, jadi ini menandakan ' +
+        'pengerjaannya berhenti sangat cepat atau ada yang tidak berjalan semestinya.',
     );
   }
 
@@ -330,10 +386,21 @@ export function scoreKraepelinGrid(input: ScoringInput): ScoringResult {
     );
   }
 
-  if (belumDijawab > 0 && soalTerakhir > 0 && soalTerakhir < items[items.length - 1].itemNumber) {
+  /**
+   * Kehabisan soal sebelum waktunya perlu diberitahukan.
+   *
+   * Tes dirancang supaya soalnya tidak habis: 130 soal untuk 8 menit. Kandidat
+   * yang menghabiskannya lebih cepat berhenti sebelum 31 penanda terjadi, jadi
+   * jawaban yang bisa ia kumpulkan LEBIH banyak daripada 99 — bukan karena lebih
+   * hebat dari kandidat lain, tapi karena penandanya lebih sedikit. HRD sudah
+   * memutuskan angka di atas 99 tetap skor 7, jadi ini tidak mengubah hasilnya;
+   * yang perlu diketahui adalah bank soalnya sudah kekecilan.
+   */
+  if (items.length > 0 && soalTerakhir >= items[items.length - 1].itemNumber) {
     warnings.push(
-      `Kandidat berhenti di soal ${soalTerakhir} dari ${items.length}. Jumlah benar tidak ` +
-        'bisa dibandingkan langsung dengan kandidat yang sampai akhir — pakai persentasenya.',
+      `Kandidat menghabiskan seluruh ${items.length} soal sebelum waktunya berakhir, sehingga ` +
+        `penandanya hanya ${jumlahPindah} kali. Skor Kecepatan tetap sah, tapi bank soalnya ` +
+        'perlu ditambah supaya kandidat tercepat pun tidak kehabisan.',
     );
   }
 
@@ -347,6 +414,10 @@ export function scoreKraepelinGrid(input: ScoringInput): ScoringResult {
       benar,
       salah,
       akurasi,
+      skorKecepatan,
+      skorKetelitian,
+      normaNama: input.norm?.name ?? null,
+      normaVersi: input.norm?.version ?? null,
       belumDijawab,
       soalTidakBisaDinilai: soalRusak,
       jumlahPindah,

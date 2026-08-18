@@ -103,13 +103,27 @@ export default async function TestPage({
   // Dua bentuk Kraepelin memakai TestType yang sama; yang membedakan runner-nya
   // adalah metode scoringnya.
   if (def.scoringMethod === ScoringMethod.KRAEPELIN_GRID_ACCURACY) {
+    const config = (def.config as Record<string, unknown> | null) ?? {};
+    const tempoDetik = typeof config.tempoDetik === 'number' ? config.tempoDetik : 15;
+    const durasiTesDetik =
+      typeof config.durasiTesDetik === 'number' ? config.durasiTesDetik : 8 * 60;
+
     return (
       <KraepelinGridRunner
         token={params.token}
         attemptId={attempt.id}
         testName={def.name}
         instructions={def.instructions}
-        initialRemainingSeconds={time.remainingSeconds}
+        tempoDetik={tempoDetik}
+        durasiTesDetik={durasiTesDetik}
+        /**
+         * Waktu yang sudah berjalan menurut SERVER, bukan menurut browser.
+         *
+         * Kandidat yang menutup browsernya di tengah jalan melanjutkan dari
+         * detik yang sama, bukan dari nol. Kalau dari nol, menutup browser jadi
+         * cara mendapat waktu tambahan.
+         */
+        terpakaiDetik={Math.max(0, attempt.durationSeconds - time.remainingSeconds)}
         soal={def.items.map((item) => {
           const p = item.payload as { kotak?: number[][]; tanda?: string[][] } | null;
           return {

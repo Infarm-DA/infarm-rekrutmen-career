@@ -48,6 +48,10 @@ export function KraepelinGridProfile({
   belumDijawab,
   jumlahPindah,
   soalTerakhir,
+  skorKecepatan,
+  skorKetelitian,
+  normaNama,
+  normaVersi,
 }: {
   segmen: TitikSegmen[];
   jumlahSoal: number;
@@ -58,6 +62,11 @@ export function KraepelinGridProfile({
   belumDijawab: number;
   jumlahPindah: number;
   soalTerakhir: number;
+  /** Skor 1..7 hasil konversi norma. Null = tidak ada norma yang cocok. */
+  skorKecepatan: number | null;
+  skorKetelitian: number | null;
+  normaNama: string | null;
+  normaVersi: number | null;
 }) {
   const [lihatTabel, setLihatTabel] = useState(false);
   const [sorot, setSorot] = useState<number | null>(null);
@@ -86,15 +95,29 @@ export function KraepelinGridProfile({
     <div className="rounded-lg border border-slate-200 bg-white p-5">
       <h2 className="text-sm font-semibold text-slate-900">Hasil Kraepelin (bentuk kotak)</h2>
       <p className="mt-1 text-xs text-slate-500">
-        Yang diukur adalah ketelitian membaca: menemukan dua angka bergaris bawah di antara
-        pengecoh, lalu menjumlahkannya.
+        Menemukan dua angka bergaris bawah di antara pengecoh, lalu menjumlahkannya. Soal yang
+        dilewati saat perpindahan bagian tidak dihitung benar maupun salah.
       </p>
 
+      {/* Dua skala inilah hasil resminya; angka mentah di bawahnya pendukung. */}
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <Skala label="Kecepatan" skor={skorKecepatan} dasar={`${benar} jawaban benar`} />
+        <Skala label="Ketelitian" skor={skorKetelitian} dasar={`${salah} jawaban salah`} />
+      </div>
+
+      {skorKecepatan === null || skorKetelitian === null ? (
+        <p className="mt-3 rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+          Skor yang bertanda &quot;—&quot; belum bisa ditentukan karena tidak ada rentang norma
+          yang cocok. Angkanya <strong>tidak</strong> dibulatkan ke rentang terdekat. Periksa{' '}
+          <code>prisma/data/kraepelin-norma.csv</code> lalu import ulang.
+        </p>
+      ) : null}
+
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Angka besar label="Ketelitian" nilai={`${akurasi}%`} catatan={`${benar} dari ${dikerjakan}`} />
         <Angka label="Dikerjakan" nilai={String(dikerjakan)} catatan={`dari ${jumlahSoal} soal`} />
         <Angka label="Benar" nilai={String(benar)} />
         <Angka label="Salah" nilai={String(salah)} />
+        <Angka label="Persen benar" nilai={`${akurasi}%`} catatan="dari yang dikerjakan" />
       </div>
 
       {adaGrafik ? (
@@ -103,9 +126,10 @@ export function KraepelinGridProfile({
             Jumlah benar per bagian
           </h3>
           <p className="mt-1 text-xs text-slate-500">
-            Satu bagian = jarak antara dua aba-aba &quot;pindah&quot; dari pengawas. Yang dibaca
-            bentuknya: naik di awal berarti pemanasan, turun di akhir berarti kelelahan,
-            naik-turun tak beraturan berarti kurang stabil.
+            Satu bagian = satu selang waktu antar perpindahan, panjangnya sama untuk semua
+            kandidat. Yang dibaca bentuknya: naik di awal berarti pemanasan, turun di akhir
+            berarti kelelahan, naik-turun tak beraturan berarti kurang stabil. Bagian ini{' '}
+            <strong>tidak masuk</strong> skor Kecepatan maupun Ketelitian.
           </p>
 
           <div className="mt-3 overflow-x-auto">
@@ -264,9 +288,10 @@ export function KraepelinGridProfile({
         </>
       ) : (
         <p className="mt-6 rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
-          Grafik per bagian tidak bisa dibuat: kandidat menandai &quot;pindah&quot;{' '}
-          {jumlahPindah === 0 ? 'nol kali' : `hanya ${jumlahPindah} kali`}. Grafik butuh minimal dua
-          bagian. Periksa apakah pengawas memberi aba-aba selama tes berlangsung.
+          Grafik per bagian tidak bisa dibuat: perpindahan baru terjadi{' '}
+          {jumlahPindah === 0 ? 'nol kali' : `${jumlahPindah} kali`}, sedangkan grafik butuh minimal
+          dua bagian. Karena perpindahan berjalan otomatis, ini biasanya berarti pengerjaannya
+          berhenti sangat cepat.
         </p>
       )}
 
@@ -274,15 +299,65 @@ export function KraepelinGridProfile({
         <Baris label="Soal tersedia" nilai={String(jumlahSoal)} />
         <Baris label="Soal terakhir dibuka" nilai={soalTerakhir > 0 ? String(soalTerakhir) : '—'} />
         <Baris label="Belum dibuka" nilai={String(belumDijawab)} />
-        <Baris label="Aba-aba pindah" nilai={`${jumlahPindah} kali`} />
+        <Baris label="Soal hangus jadi penanda" nilai={`${jumlahPindah}`} />
         <Baris label="Jumlah bagian" nilai={String(Math.max(1, segmen.length))} />
       </dl>
 
       <p className="mt-4 rounded border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-        Belum ada tabel norma untuk bentuk ini, jadi tidak ada kategori tinggi/sedang/rendah.
-        Bandingkan antar kandidat pada lowongan dan sesi yang sama — jumlah soal yang sempat
-        dikerjakan sangat bergantung pada berapa lama pengawas menjalankan tesnya.
+        {normaNama ? (
+          <>
+            Skor 1–7 berasal dari <strong>{normaNama}</strong> versi {normaVersi}. Batas rentangnya
+            milik psikolog dan tersimpan sebagai data, bukan di dalam program — kalau HRD
+            merevisinya, hasil ini bisa dihitung ulang tanpa mengubah aplikasi.
+          </>
+        ) : (
+          <>
+            Tidak ada tabel norma aktif, jadi skor 1–7 tidak bisa ditentukan. Jalankan{' '}
+            <code>npm run import:kraepelin-norma</code>, lalu tekan &quot;Hitung ulang&quot;.
+          </>
+        )}
       </p>
+    </div>
+  );
+}
+
+/**
+ * Satu skala 1..7.
+ *
+ * Batangnya tujuh petak, terisi sampai skornya. Angka 5 sendirian tidak
+ * memberitahu apa pun kalau pembacanya tidak ingat skalanya sampai berapa —
+ * petak yang terlihat penuh sebagian menjawabnya tanpa perlu keterangan.
+ */
+function Skala({
+  label,
+  skor,
+  dasar,
+}: {
+  label: string;
+  skor: number | null;
+  dasar: string;
+}) {
+  const nilai = skor ?? 0;
+  return (
+    <div className="rounded border border-slate-200 p-3">
+      <p className="text-xs text-slate-500">{label}</p>
+      <p className="mt-1 text-3xl font-semibold text-slate-900">
+        {skor === null ? '—' : skor}
+        {skor === null ? null : <span className="text-base font-normal text-slate-400"> / 7</span>}
+      </p>
+
+      <div className="mt-2 flex gap-1" aria-hidden="true">
+        {Array.from({ length: 7 }, (_, i) => (
+          <span
+            key={i}
+            className="h-1.5 flex-1 rounded-sm"
+            style={{ backgroundColor: i < nilai ? WARNA : '#e2e8f0' }}
+          />
+        ))}
+      </div>
+
+      <p className="mt-2 text-xs text-slate-400">{dasar}</p>
+      <p className="text-xs text-slate-400">7 = terbaik</p>
     </div>
   );
 }

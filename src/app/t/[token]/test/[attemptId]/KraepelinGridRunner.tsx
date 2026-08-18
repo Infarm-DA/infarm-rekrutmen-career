@@ -4,29 +4,41 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 /**
- * Layar pengerjaan Kraepelin bentuk KOTAK — meniru form yang dipakai HRD.
+ * Layar pengerjaan Kraepelin bentuk KOTAK.
  *
  * Keputusan yang membentuk layar ini, beserta alasannya:
  *
- *  1. **Aba-aba "pindah" datang dari PENGAWAS, bukan dari aplikasi.** Ini
- *     permintaan HRD (18 Agustus 2026) supaya hasilnya masih bisa dibandingkan
- *     dengan hasil form yang lama. Konsekuensinya: test ini tidak bisa
- *     dikerjakan kandidat sendirian dari rumah.
+ *  1. **Perpindahan bagian OTOMATIS tiap `tempoDetik`.** Semula aba-aba "pindah"
+ *     diucapkan pengawas (meniru Google Form yang dipakai HRD). Diubah jadi
+ *     otomatis atas keputusan HRD, 18 Agustus 2026, dan itu justru membuat tabel
+ *     normanya lebih sah: pengawas manusia dalam 8 menit bisa berbicara 29 atau
+ *     33 kali, jadi jumlah soal yang hangus berbeda tiap kandidat dan angka 99 di
+ *     puncak skala Kecepatan hanya kira-kira. Mesin memberi tepat 31, selalu.
  *
- *  2. **Sekali dijawab, langsung maju dan tidak bisa diubah.** Di form,
- *     kandidat sebenarnya masih bisa menggulir ke atas dan membetulkan jawaban
- *     lama — termasuk pada saat aba-aba "pindah" berbunyi. Itu celah, bukan
- *     bagian dari tesnya, jadi tidak ikut ditiru. Lembar kertas aslinya juga
- *     tidak mengizinkannya.
+ *  2. **Soal yang sedang terbuka saat batas tiba HANGUS jadi penanda.** Terlihat
+ *     seperti pemborosan, tapi justru inilah penopang tabel normanya: 130 soal
+ *     dikurangi 31 penanda menyisakan 99 jawaban, dan 99 itu puncak skala
+ *     Kecepatan. Menghapus penghangusan berarti kandidat bisa menjawab sampai
+ *     130 dan angka 99 kehilangan artinya.
  *
- *  3. **Tombol kirim selalu tersedia**, berbeda dari runner test lain yang
+ *  3. **Hitungan menuju batas TIDAK ditampilkan.** Kalau kandidat tahu batasnya
+ *     hampir tiba, ia bisa mengulur supaya soal yang kelihatan sulit jadi yang
+ *     hangus. Ia baru diberi tahu setelah kejadian — persis seperti mendengar
+ *     pengawas mengucapkan "pindah". Sisa waktu keseluruhan tetap ditampilkan;
+ *     yang itu tidak bisa dimanfaatkan.
+ *
+ *  4. **Tempo dihitung di browser.** Kalau tiap perpindahan menunggu jawaban
+ *     server, jeda jaringan ikut terhitung sebagai waktu kerja. Server tetap
+ *     memegang batas luar lewat `deadlineAt`, dan jam server ikut disimpan pada
+ *     tiap jawaban sehingga selisihnya bisa diperiksa di halaman hasil.
+ *
+ *  5. **Sekali dijawab, langsung maju dan tidak bisa diubah.** Di form, kandidat
+ *     sebenarnya masih bisa menggulir ke atas dan membetulkan jawaban lama —
+ *     termasuk saat aba-aba berbunyi. Itu celah form, bukan bagian tesnya.
+ *
+ *  6. **Tombol kirim selalu tersedia**, berbeda dari runner test lain yang
  *     menyembunyikannya sampai semua soal terisi. Test ini memang dirancang
- *     supaya tidak habis dikerjakan siapa pun; menuntut semuanya terisi berarti
- *     tidak ada kandidat yang bisa menyelesaikan sesinya.
- *
- *  4. **Waktu tetap dipegang server** sebagai batas luar. Yang menghentikan
- *     tes sebenarnya adalah pengawas; hitungan di layar hanya penjaga supaya
- *     attempt yang ditinggalkan tidak menggantung selamanya.
+ *     supaya tidak habis dikerjakan siapa pun.
  */
 
 type Soal = {
@@ -39,8 +51,15 @@ type Soal = {
 };
 
 const SYNC_MS = 15_000;
-/** Jeda sebelum maju ke soal berikutnya — cukup untuk melihat pilihan tercatat. */
-const MAJU_MS = 120;
+/**
+ * Tombol diabaikan sesaat setelah menjawab. Bukan untuk memperlambat —
+ * perpindahan soalnya tetap seketika — melainkan supaya klik ganda pada tetikus
+ * tidak ikut terpakai menjawab soal berikutnya.
+ */
+const JEDA_KLIK_MS = 150;
+
+/** Lama tulisan "PINDAH" berkedip di layar. */
+const KEDIP_MS = 900;
 
 export default function KraepelinGridRunner({
   token,
@@ -49,7 +68,9 @@ export default function KraepelinGridRunner({
   instructions,
   soal,
   sudahDijawab,
-  initialRemainingSeconds,
+  tempoDetik,
+  durasiTesDetik,
+  terpakaiDetik,
 }: {
   token: string;
   attemptId: string;
@@ -58,15 +79,24 @@ export default function KraepelinGridRunner({
   soal: Soal[];
   /** Nomor soal yang jawabannya sudah tersimpan — untuk melanjutkan setelah putus. */
   sudahDijawab: number[];
-  initialRemainingSeconds: number;
+  /** Jarak antar perpindahan bagian, detik. */
+  tempoDetik: number;
+  /** Lama tes menurut rancangannya, detik. Bukan batas luar server. */
+  durasiTesDetik: number;
+  /**
+   * Waktu yang SUDAH berjalan menurut server saat halaman ini dibuka.
+   *
+   * Nol pada pembukaan pertama; lebih dari nol kalau kandidat kembali setelah
+   * browsernya tertutup. Dipakai supaya nomor bagian dan sisa waktu tidak
+   * mulai ulang dari awal — kalau mulai ulang, kandidat yang sengaja menutup
+   * browsernya mendapat waktu tambahan.
+   */
+  terpakaiDetik: number;
 }) {
   const router = useRouter();
+  const tempoMs = Math.max(1, tempoDetik) * 1000;
 
-  /**
-   * Melanjutkan dari soal pertama yang BELUM dijawab, bukan dari awal.
-   * Browser yang mati di soal 30 tidak boleh membuat kandidat mengulang 29 soal
-   * yang sudah benar-benar ia kerjakan.
-   */
+  /** Soal pertama yang belum ada jawabannya. */
   const mulaiDari = useMemo(() => {
     const selesai = new Set(sudahDijawab);
     const i = soal.findIndex((s) => !selesai.has(s.itemNumber));
@@ -75,17 +105,42 @@ export default function KraepelinGridRunner({
 
   const [idx, setIdx] = useState(mulaiDari);
   const [terjawab, setTerjawab] = useState(sudahDijawab.length);
-  const [pindahKe, setPindahKe] = useState(1);
-  const [sisa, setSisa] = useState(initialRemainingSeconds);
+  const [bagian, setBagian] = useState(Math.floor(terpakaiDetik / Math.max(1, tempoDetik)) + 1);
+  const [sisa, setSisa] = useState(Math.max(0, durasiTesDetik - terpakaiDetik));
   const [pesan, setPesan] = useState<string | null>(null);
   const [menutup, setMenutup] = useState(false);
-  const [pilihan, setPilihan] = useState<number | 'PINDAH' | null>(null);
+  const [pilihan, setPilihan] = useState<number | null>(null);
+  const [kedip, setKedip] = useState<{ soal: number; bagian: number } | null>(null);
 
   const sudahTutup = useRef(false);
-  const masukSoalPada = useRef(Date.now());
-  const timerMaju = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /** Menahan klik ganda: satu soal hanya boleh dijawab sekali. */
-  const mengunci = useRef(false);
+  const timerKedip = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const jedaSampai = useRef(0);
+
+  /**
+   * Titik acuan waktu. `performance.now()` dipakai, bukan `Date.now()`, karena ia
+   * berjalan maju terus dan tidak ikut berubah kalau jam sistem kandidat
+   * disesuaikan di tengah pengerjaan.
+   */
+  const acuan = useRef<number | null>(null);
+  const masukSoalPada = useRef(0);
+
+  /** idx versi ref — dibutuhkan metronom, yang berjalan di luar siklus render. */
+  const idxRef = useRef(idx);
+  useEffect(() => {
+    idxRef.current = idx;
+  }, [idx]);
+
+  /**
+   * Nomor bagian versi ref.
+   *
+   * Metronom memutuskan perpindahan berdasarkan ini, bukan berdasarkan state,
+   * supaya keputusannya tidak ikut terulang saat React memanggil ulang fungsi
+   * pembaruan state — di dalamnya ada pengiriman jawaban ke server.
+   */
+  const bagianRef = useRef(bagian);
+
+  /** Soal yang sudah punya jawaban, supaya penanda tidak menimpa jawaban. */
+  const terpakai = useRef(new Set(sudahDijawab));
 
   const tutup = useCallback(
     (sebab: 'submitted' | 'timeup') => {
@@ -96,67 +151,13 @@ export default function KraepelinGridRunner({
     [router, token],
   );
 
-  /** Satu-satunya otoritas waktu: jawaban server. */
-  const sinkronWaktu = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/time`, {
-        cache: 'no-store',
-      });
-      if (!res.ok) {
-        tutup('timeup');
-        return;
-      }
-      const body = (await res.json()) as { open: boolean; time: { remainingSeconds: number } };
-      setSisa(body.time.remainingSeconds);
-      if (!body.open) tutup('timeup');
-    } catch {
-      // Putus sebentar bukan alasan menghentikan pengerjaan. Coba lagi nanti.
-    }
-  }, [attemptId, tutup, token]);
-
-  useEffect(() => {
-    void sinkronWaktu();
-    const id = setInterval(sinkronWaktu, SYNC_MS);
-    return () => clearInterval(id);
-  }, [sinkronWaktu]);
-
-  useEffect(() => {
-    const id = setInterval(() => {
-      setSisa((s) => {
-        if (s <= 1) {
-          void sinkronWaktu();
-          return 0;
-        }
-        return s - 1;
-      });
-    }, 1000);
-    return () => clearInterval(id);
-  }, [sinkronWaktu]);
-
-  useEffect(() => {
-    masukSoalPada.current = Date.now();
-    mengunci.current = false;
-    setPilihan(null);
-  }, [idx]);
-
-  useEffect(
-    () => () => {
-      if (timerMaju.current) clearTimeout(timerMaju.current);
-    },
-    [],
-  );
-
   const simpan = useCallback(
-    async (item: Soal, jawaban: { angka: number } | { pindah: true }) => {
+    async (item: Soal, jawaban: { angka: number } | { pindah: true }, dipakaiMs: number) => {
       try {
         const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/answer`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            testItemId: item.id,
-            answer: jawaban,
-            timeSpentMs: Date.now() - masukSoalPada.current,
-          }),
+          body: JSON.stringify({ testItemId: item.id, answer: jawaban, timeSpentMs: dipakaiMs }),
         });
         if (res.status === 409) {
           const body = await res.json().catch(() => ({}));
@@ -172,48 +173,8 @@ export default function KraepelinGridRunner({
     [attemptId, tutup, token],
   );
 
-  const item = soal[idx];
-  const habis = idx >= soal.length;
-
-  const jawab = useCallback(
-    (nilai: number | 'PINDAH') => {
-      if (!item || mengunci.current || menutup) return;
-      mengunci.current = true;
-      setPilihan(nilai);
-
-      void simpan(item, nilai === 'PINDAH' ? { pindah: true } : { angka: nilai });
-      setTerjawab((n) => n + 1);
-      if (nilai === 'PINDAH') setPindahKe((n) => n + 1);
-
-      if (timerMaju.current) clearTimeout(timerMaju.current);
-      timerMaju.current = setTimeout(() => setIdx((i) => i + 1), MAJU_MS);
-    },
-    [item, menutup, simpan],
-  );
-
-  /**
-   * Papan ketik ikut dipakai, bukan hanya tetikus. Kandidat yang mengetik jauh
-   * lebih cepat daripada yang membidik tombol, dan perbedaan kecepatan alat
-   * bukan hal yang sedang diukur.
-   */
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.ctrlKey || e.altKey || e.metaKey) return;
-      if (/^[0-9]$/.test(e.key)) {
-        e.preventDefault();
-        jawab(Number(e.key));
-        return;
-      }
-      if (e.key.toLowerCase() === 'p') {
-        e.preventDefault();
-        jawab('PINDAH');
-      }
-    }
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [jawab]);
-
   const kirim = useCallback(async () => {
+    if (sudahTutup.current) return;
     setMenutup(true);
     try {
       const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/submit`, {
@@ -232,14 +193,154 @@ export default function KraepelinGridRunner({
     tutup('submitted');
   }, [attemptId, tutup, token]);
 
-  // Semua soal habis dikerjakan — jarang terjadi, tapi harus tetap tertutup
-  // rapi kalau memang terjadi.
+  /**
+   * Metronom. Satu-satunya tempat yang memutuskan kapan bagian berganti dan
+   * kapan tes berakhir.
+   *
+   * Semuanya dihitung dari SATU titik acuan, bukan dari penambahan bertahap.
+   * Penambahan bertahap ("tambah 1 tiap detik") menumpuk kesalahan kalau tab
+   * dipindah atau browser menahan timer-nya, dan yang melenceng justru tempo
+   * yang sedang diukur.
+   */
+  useEffect(() => {
+    if (menutup) return;
+
+    const id = setInterval(() => {
+      if (acuan.current === null) return;
+      const berjalan = terpakaiDetik * 1000 + (performance.now() - acuan.current);
+
+      setSisa(Math.max(0, Math.ceil((durasiTesDetik * 1000 - berjalan) / 1000)));
+
+      if (berjalan >= durasiTesDetik * 1000) {
+        void kirim();
+        return;
+      }
+
+      const bagianSeharusnya = Math.floor(berjalan / tempoMs) + 1;
+      if (bagianSeharusnya <= bagianRef.current) return;
+
+      /**
+       * Batas terlampaui: soal yang sedang terbuka hangus jadi penanda.
+       *
+       * Perbandingannya lewat ref, bukan lewat pembaruan state — fungsi
+       * pembaruan state boleh dipanggil dua kali oleh React di mode
+       * pengembangan, dan di dalamnya ada pengiriman ke server yang tidak boleh
+       * berjalan dua kali.
+       *
+       * Soal yang sudah dijawab tidak boleh ditimpa. Itu bisa terjadi kalau
+       * batasnya tiba pada milidetik yang sama dengan jawaban kandidat — dan
+       * kalau ditimpa, jawaban yang benar berubah jadi soal hangus.
+       */
+      bagianRef.current = bagianSeharusnya;
+      setBagian(bagianSeharusnya);
+
+      const i = idxRef.current;
+      const item = soal[i];
+      if (!item || terpakai.current.has(item.itemNumber)) return;
+
+      terpakai.current.add(item.itemNumber);
+      void simpan(item, { pindah: true }, Math.round(performance.now() - masukSoalPada.current));
+      setTerjawab((n) => n + 1);
+      setKedip({ soal: item.itemNumber, bagian: bagianSeharusnya });
+      if (timerKedip.current) clearTimeout(timerKedip.current);
+      timerKedip.current = setTimeout(() => setKedip(null), KEDIP_MS);
+
+      idxRef.current = i + 1;
+      setIdx(i + 1);
+      setPilihan(null);
+      masukSoalPada.current = performance.now();
+    }, 100);
+
+    return () => clearInterval(id);
+  }, [durasiTesDetik, kirim, menutup, simpan, soal, tempoMs, terpakaiDetik]);
+
+  // Acuan waktu dipasang sekali, setelah render pertama.
+  useEffect(() => {
+    if (acuan.current === null) {
+      acuan.current = performance.now();
+      masukSoalPada.current = performance.now();
+    }
+  }, []);
+
+  /**
+   * Jam server tetap ditanya berkala. Bukan untuk mengatur tempo — itu urusan
+   * metronom di atas — melainkan untuk mengetahui kalau attempt sudah ditutup
+   * server (waktu habis, atau ditutup dari sisi lain).
+   */
+  useEffect(() => {
+    const tanya = async () => {
+      try {
+        const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/time`, {
+          cache: 'no-store',
+        });
+        if (!res.ok) {
+          tutup('timeup');
+          return;
+        }
+        const body = (await res.json()) as { open: boolean };
+        if (!body.open) tutup('timeup');
+      } catch {
+        // Putus sebentar bukan alasan menghentikan pengerjaan.
+      }
+    };
+    void tanya();
+    const id = setInterval(tanya, SYNC_MS);
+    return () => clearInterval(id);
+  }, [attemptId, tutup, token]);
+
+  useEffect(
+    () => () => {
+      if (timerKedip.current) clearTimeout(timerKedip.current);
+    },
+    [],
+  );
+
+  const item = soal[idx];
+  const habis = idx >= soal.length;
+
+  const jawab = useCallback(
+    (nilai: number) => {
+      const sekarang = performance.now();
+      if (!item || menutup || sekarang < jedaSampai.current) return;
+      if (terpakai.current.has(item.itemNumber)) return;
+
+      terpakai.current.add(item.itemNumber);
+      jedaSampai.current = sekarang + JEDA_KLIK_MS;
+      setPilihan(nilai);
+
+      void simpan(item, { angka: nilai }, Math.round(sekarang - masukSoalPada.current));
+      setTerjawab((n) => n + 1);
+
+      // Maju seketika. Menundanya, walau seperempat detik, ikut terhitung
+      // sebagai waktu kerja pada test yang mengukur kecepatan.
+      idxRef.current = idx + 1;
+      setIdx(idx + 1);
+      setPilihan(null);
+      masukSoalPada.current = sekarang;
+    },
+    [idx, item, menutup, simpan],
+  );
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        jawab(Number(e.key));
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [jawab]);
+
+  // Soal habis sebelum waktunya — jarang, tapi harus tertutup rapi.
   useEffect(() => {
     if (habis && !menutup) void kirim();
   }, [habis, kirim, menutup]);
 
   const menit = Math.floor(sisa / 60);
   const detik = sisa % 60;
+  const totalBagian = Math.max(1, Math.ceil(durasiTesDetik / Math.max(1, tempoDetik)));
 
   return (
     <main className="mx-auto max-w-2xl p-4 sm:p-6">
@@ -248,8 +349,8 @@ export default function KraepelinGridRunner({
           <div>
             <p className="text-sm font-medium">{testName}</p>
             <p className="text-xs text-slate-600">
-              Soal {Math.min(idx + 1, soal.length)} dari {soal.length} · bagian {pindahKe} ·{' '}
-              {terjawab} terisi
+              Soal {Math.min(idx + 1, soal.length)} dari {soal.length} · bagian{' '}
+              {Math.min(bagian, totalBagian)} dari {totalBagian}
             </p>
           </div>
           <p className="font-mono text-sm tabular-nums text-slate-600" aria-live="off">
@@ -264,12 +365,23 @@ export default function KraepelinGridRunner({
         </p>
       ) : null}
 
-      {habis ? (
+      {habis || menutup ? (
         <p className="rounded-lg border border-slate-200 bg-white p-6 text-center text-sm text-slate-600">
-          Semua soal sudah dikerjakan. Sedang mengirim…
+          {habis ? 'Semua soal sudah dikerjakan.' : 'Waktu selesai.'} Sedang mengirim…
         </p>
       ) : (
         <>
+          {/* Diberitahukan SETELAH kejadian, bukan sebelum — lihat catatan 3 di
+              kepala berkas. Tempatnya disediakan tetap supaya kotak soal tidak
+              bergeser naik-turun saat tulisannya muncul dan hilang. */}
+          <div className="mb-3 flex h-8 items-center justify-center" aria-live="polite">
+            {kedip ? (
+              <p className="rounded bg-amber-500 px-3 py-1 text-xs font-semibold tracking-wide text-white">
+                PINDAH — bagian {kedip.bagian}, soal {kedip.soal} dilewati
+              </p>
+            ) : null}
+          </div>
+
           <section className="rounded-lg border border-slate-200 bg-white p-6">
             <h1 className="text-center text-sm font-semibold tracking-wide text-slate-700">
               SOAL {item.itemNumber}
@@ -303,24 +415,10 @@ export default function KraepelinGridRunner({
                 </button>
               ))}
             </div>
-
-            <button
-              type="button"
-              onClick={() => jawab('PINDAH')}
-              disabled={menutup}
-              className={`mt-3 h-12 w-full rounded border-2 text-sm font-semibold tracking-wide transition ${
-                pilihan === 'PINDAH'
-                  ? 'border-amber-500 bg-amber-500 text-white'
-                  : 'border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100'
-              }`}
-            >
-              PINDAH
-            </button>
             <p className="mt-2 text-center text-xs text-slate-500">
-              Tekan PINDAH hanya ketika pengawas mengucapkannya — soal ini tidak perlu dijawab.
-              Papan ketik: angka <span className="font-mono">0</span>–
-              <span className="font-mono">9</span>, atau <span className="font-mono">P</span> untuk
-              pindah.
+              Bisa juga langsung menekan angka <span className="font-mono">0</span>–
+              <span className="font-mono">9</span> di papan ketik. Jawaban tidak bisa diubah dan
+              tidak bisa kembali ke soal sebelumnya.
             </p>
           </section>
         </>
@@ -336,22 +434,23 @@ export default function KraepelinGridRunner({
 
         {/*
           Selalu tersedia, berbeda dari runner test lain. Test ini memang tidak
-          dirancang untuk habis dikerjakan — lihat catatan di kepala berkas.
+          dirancang untuk habis dikerjakan — lihat catatan 6 di kepala berkas.
         */}
         <button
           type="button"
           onClick={() => {
-            if (window.confirm('Kirim sekarang? Jawaban tidak bisa diubah setelah dikirim.')) {
+            if (window.confirm('Berhenti dan kirim sekarang? Sisa soal tidak bisa dikerjakan lagi.')) {
               void kirim();
             }
           }}
           disabled={menutup}
           className="w-full rounded border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50"
         >
-          {menutup ? 'Mengirim…' : 'Selesai & kirim'}
+          {menutup ? 'Mengirim…' : 'Berhenti & kirim'}
         </button>
         <p className="mt-2 text-center text-xs text-slate-500">
-          Tekan ini hanya ketika pengawas menyatakan tes selesai.
+          Tidak perlu ditekan kalau Anda mengerjakan sampai waktunya habis — pengiriman berjalan
+          sendiri.
         </p>
       </footer>
     </main>
@@ -375,10 +474,7 @@ function KotakAngka({ kotak, tanda }: { kotak: number[][]; tanda: string[][] }) 
             {baris.map((angka, k) => {
               const t = tanda[b]?.[k] ?? '.';
               return (
-                <td
-                  key={k}
-                  className="h-12 w-12 border border-slate-400 text-center align-middle"
-                >
+                <td key={k} className="h-12 w-12 border border-slate-400 text-center align-middle">
                   <span
                     className={`font-mono text-xl leading-none text-slate-900 ${
                       t === 'B'

@@ -204,6 +204,14 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                 belumDijawab={Number(summary.belumDijawab ?? 0)}
                 jumlahPindah={Number(summary.jumlahPindah ?? 0)}
                 soalTerakhir={Number(summary.soalTerakhir ?? 0)}
+                skorKecepatan={
+                  typeof summary.skorKecepatan === 'number' ? summary.skorKecepatan : null
+                }
+                skorKetelitian={
+                  typeof summary.skorKetelitian === 'number' ? summary.skorKetelitian : null
+                }
+                normaNama={typeof summary.normaNama === 'string' ? summary.normaNama : null}
+                normaVersi={typeof summary.normaVersi === 'number' ? summary.normaVersi : null}
               />
             </section>
           )}

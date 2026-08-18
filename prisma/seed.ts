@@ -233,15 +233,13 @@ async function main() {
       /**
        * BATAS LUAR yang dipegang server, bukan lamanya test.
        *
-       * Berbeda dari bentuk kolom, panjang test ini ditentukan PENGAWAS: ia yang
-       * mengucapkan "pindah" dan ia yang menghentikan. Server hanya menutup
-       * attempt yang ditinggalkan. Angka 45 menit dipilih longgar dengan
-       * sengaja — kalau kesempitan, yang hilang adalah pekerjaan kandidat di
-       * menit-menit terakhir, dan itu tidak bisa diulang.
-       *
-       * BELUM DIKONFIRMASI HRD: berapa lama tes ini sebenarnya berjalan.
+       * Lamanya test 8 menit (`config.durasiTesDetik`) dan yang menghentikannya
+       * adalah runner-nya sendiri. Batas server dibuat lebih longgar supaya
+       * kandidat yang mulai terlambat beberapa detik, atau yang jaringannya
+       * tersendat di ujung, tidak kehilangan kiriman terakhirnya — dan itu tidak
+       * bisa diulang.
        */
-      durationSeconds: 45 * 60,
+      durationSeconds: 11 * 60,
       scoringMethod: ScoringMethod.KRAEPELIN_GRID_ACCURACY,
       formulaVersion: 'v1',
       instructions:
@@ -255,23 +253,31 @@ async function main() {
         'angka, ambil angka terakhirnya — 9 + 5 = 14, jawab 4.\n\n' +
         'Kerjakan berurutan, secepat dan seteliti mungkin. Jawaban yang sudah dipilih ' +
         'tidak bisa diubah dan Anda tidak bisa kembali ke soal sebelumnya.\n\n' +
-        'Ketika pengawas mengucapkan "PINDAH", tekan tombol PINDAH pada soal yang sedang ' +
-        'terbuka — jangan dijawab. Setelah itu lanjutkan ke soal berikutnya seperti biasa.',
+        'Setiap 15 detik akan muncul tulisan "PINDAH". Soal yang sedang terbuka saat itu ' +
+        'dilewati dengan sendirinya dan Anda langsung dibawa ke soal berikutnya. Itu ' +
+        'normal, bukan kesalahan Anda, dan soal yang dilewati tidak dihitung salah.\n\n' +
+        'Tes berlangsung 8 menit dan berhenti sendiri. Soalnya memang lebih banyak daripada ' +
+        'yang bisa diselesaikan siapa pun, jadi jangan cemas kalau belum sampai soal terakhir.',
       config: {
         scoreSets: ['MAIN'],
         /** Bentuknya, dibaca halaman kandidat & hasil untuk memilih tampilan. */
         bentuk: 'KOTAK',
         /**
-         * Aba-aba "pindah" datang dari PENGAWAS, bukan dari aplikasi.
-         *
-         * Ini keputusan HRD (18 Agustus 2026): tiru persis form yang sekarang
-         * dipakai. Aplikasi SENGAJA tidak memberi aba-aba otomatis, supaya
-         * hasilnya masih bisa dibandingkan dengan hasil form yang lama.
-         *
-         * Konsekuensinya harus diingat: test ini TIDAK BISA dikerjakan kandidat
-         * sendirian dari rumah — harus ada sesi bersama dengan pengawas.
+         * Jarak antar perpindahan bagian, detik. Ditetapkan HRD, 18 Agustus 2026,
+         * menyalin form yang selama ini dipakai.
          */
-        pindahOlehPengawas: true,
+        tempoDetik: 15,
+        /**
+         * Lama tes menurut rancangannya. 8 menit / 15 detik = 32 bagian, 31 batas
+         * — dan 31 itulah jumlah soal yang hangus jadi penanda. Bersama 130 soal,
+         * angka itu menyisakan 99 jawaban, yang jadi puncak skala Kecepatan pada
+         * tabel norma.
+         *
+         * Ketiga angka ini (durasi, tempo, jumlah soal) saling mengikat. Mengubah
+         * satu tanpa memperbarui tabel normanya membuat skor Kecepatan salah tanpa
+         * memunculkan error apa pun.
+         */
+        durasiTesDetik: 8 * 60,
         // jumlahSoal, barisKotak & kolomKotak diisi importer dari berkas datanya.
       },
     },
