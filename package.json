@@ -24,12 +24,14 @@
     "cek:subjek": "tsx scripts/cek-subjek-lamaran.ts",
     "cek:jadwal": "tsx scripts/cek-jadwal.ts",
     "cek:akun": "tsx scripts/cek-akun.ts",
+    "cek:tahap": "tsx scripts/cek-tahap.ts",
     "verify:disc": "tsx scripts/verify-disc-scoring.ts",
     "verify:belbin": "tsx scripts/verify-belbin-scoring.ts",
     "verify:papi": "tsx scripts/verify-papi-scoring.ts",
     "link": "tsx scripts/create-link.ts",
     "set-password": "tsx scripts/set-password.ts",
-    "reset:data": "tsx scripts/reset-data.ts"
+    "reset:data": "tsx scripts/reset-data.ts",
+    "posisi:rapikan": "tsx scripts/rapikan-posisi.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

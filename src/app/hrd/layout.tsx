@@ -57,6 +57,7 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
       // menghilang — jadi angkanya harus mengejar mata HRD, bukan sebaliknya.
       lencana: suratGagal,
     },
+    { key: 'lowongan', href: '/hrd/lowongan', label: 'Lowongan', match: ['/hrd/lowongan'] },
     { key: 'tes', href: '/hrd/tes', label: 'Test & norma', match: ['/hrd/tes'] },
     ...(session?.user.role === UserRole.ADMIN
       ? [

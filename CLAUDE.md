@@ -69,6 +69,7 @@ npm run import:papi
 npm run import:papi-norms
 
 npm run cek:papi-norms       # periksa rentang papi-norms.csv, TANPA database
+npm run cek:tahap            # periksa pembacaan tahap corong, TANPA database
 
 npm run verify:disc          # uji engine dengan data asli, TANPA database
 npm run verify:belbin
@@ -76,6 +77,9 @@ npm run verify:papi
 
 npm run link                 # buat link kandidat dari terminal
 npm run set-password -- --email admin@infarm.co.id
+
+npm run posisi:rapikan            # lihat rencana perapihan daftar lowongan
+npm run posisi:rapikan -- --tulis # benar-benar menyimpan
 ```
 
 **`npm run lint` belum dikonfigurasi** — memanggilnya memunculkan wizard
@@ -184,6 +188,39 @@ Konversi skor mentah → kategori berasal dari `norm_tables` / `norm_bands`,
 berversi, dan `test_results.norm_table_id` mencatat norma mana yang dipakai saat
 hasil itu dihitung. Engine menerimanya lewat `input.norm`, tidak pernah
 memuatnya sendiri.
+
+### Corong rekrutmen: tahap dihitung, tidak disimpan
+
+Perjalanan kandidat — lamaran → tes → interview → penawaran → masuk kerja —
+tersebar di beberapa tabel. `tahapRekrutmen()` di `src/lib/tahap.ts` membacanya
+jadi satu nilai. Fungsinya **murni** (tanpa database, tanpa env) supaya
+`npm run cek:tahap` bisa mengujinya seperti engine scoring.
+
+Tahapnya sengaja **tidak** disimpan sebagai kolom: kolom turunan akan menyimpang
+dari sumbernya begitu ada satu jalur yang lupa memperbaruinya, dan penyimpangan
+itu tidak menimbulkan error — hanya angka yang salah.
+
+Pencatatannya ada di `src/lib/pipeline.ts`. Urutannya dijaga: penawaran hanya
+untuk yang lolos interview, masuk kerja hanya untuk yang menerima penawaran.
+**Aplikasi tidak mengirim surat apa pun dari tahap-tahap ini** — semuanya
+pencatatan atas kejadian di luar sistem.
+
+### Lowongan adalah data, bukan ketikan
+
+`positions` menyimpan daftar lowongan; `Application.positionId` dan
+`TestSession.positionId` menunjuk ke sana. Ketikan bebas **tetap disimpan** di
+`positionApplied` — kalau pemetaannya keliru, itu satu-satunya jejak yang bisa
+ditelusuri.
+
+Pencocokannya lewat `slugPosisi()` (`src/lib/posisi.ts`), yang hanya menyamakan
+besar-kecil huruf dan spasi berlebih. Perbedaan yang lebih jauh — "Staff IT"
+versus "IT Support" — sengaja **tidak** disatukan mesin; itu tombol "Gabungkan"
+di `/hrd/lowongan`, karena hanya orang yang tahu keduanya sama.
+
+Pemetaan dilakukan **saat lamaran masuk**, bukan menunggu link dibuat. Lamaran
+yang ditolak tidak pernah sampai ke pembuatan link, dan kalau pemetaannya
+menunggu sampai sana, penyebutnya hilang — jumlah pelamar per lowongan hanya
+akan menghitung yang lolos screening.
 
 ## Jebakan yang sudah ditemukan
 

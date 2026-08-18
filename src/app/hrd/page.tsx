@@ -1,6 +1,8 @@
 import { AttemptStatus, ResultStatus, SessionStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { requireHrd } from '@/lib/guards';
+import { daftarPosisi } from '@/lib/posisi';
+import { tahapRekrutmen } from '@/lib/tahap';
 import CreateLinkPanel from './CreateLinkPanel';
 import KandidatTable, { type BarisKandidat } from './KandidatTable';
 import { PageHeader, StatTile } from './_ui/StatTile';
@@ -25,7 +27,8 @@ export default async function HrdDashboardPage() {
    * ditampilkan di bawah — kalau tidak, angkanya akan berhenti tumbuh diam-diam
    * begitu sesi melewati seratus.
    */
-  const [totalSesi, sedangDikerjakan, perluReview, skorBermasalah, sessions] = await Promise.all([
+  const [totalSesi, sedangDikerjakan, perluReview, skorBermasalah, sessions, posisi] =
+    await Promise.all([
     prisma.testSession.count(),
     prisma.testSession.count({ where: { status: SessionStatus.IN_PROGRESS } }),
     prisma.testResult.count({ where: { status: ResultStatus.CALCULATED } }),
@@ -39,6 +42,14 @@ export default async function HrdDashboardPage() {
       take: BATAS_DAFTAR,
       include: {
         candidate: true,
+        position: { select: { name: true } },
+        progress: {
+          select: {
+            interviewOutcome: true,
+            offerStatus: true,
+            onboardingStatus: true,
+          },
+        },
         attempts: {
           orderBy: { sequence: 'asc' },
           include: {
@@ -48,6 +59,7 @@ export default async function HrdDashboardPage() {
         },
       },
     }),
+    daftarPosisi(),
   ]);
 
   // Baris disiapkan di server: penyaringan di browser cukup membaca nilai jadi,
@@ -56,9 +68,13 @@ export default async function HrdDashboardPage() {
     id: s.id,
     nama: s.candidate?.fullName ?? null,
     email: s.candidate?.email ?? s.invitedEmail ?? null,
-    posisi: s.candidate?.positionApplied ?? null,
+    // Lowongan baku didahulukan atas ketikan kandidat: yang pertama itulah yang
+    // dipakai menghitung, jadi kalau keduanya berbeda, yang terlihat di daftar
+    // harus yang dipakai menghitung.
+    posisi: s.position?.name ?? s.candidate?.positionApplied ?? null,
     status: s.status,
     hiringDecision: s.hiringDecision,
+    tahap: tahapRekrutmen(s),
     perluReview: s.attempts.some((a) => a.result?.status === ResultStatus.CALCULATED),
     // Skor dihitung otomatis saat submit, jadi dua status ini berarti ada yang
     // tidak beres — bukan sekadar antrean yang belum digarap.
@@ -80,7 +96,7 @@ export default async function HrdDashboardPage() {
       <PageHeader
         judul="Kandidat"
         keterangan="Sesi test yang sudah dibuat, beserta progres dan hasilnya."
-        aksi={<CreateLinkPanel tests={tests} />}
+        aksi={<CreateLinkPanel tests={tests} posisiTersedia={posisi.map((p) => p.name)} />}
       />
 
       <section className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

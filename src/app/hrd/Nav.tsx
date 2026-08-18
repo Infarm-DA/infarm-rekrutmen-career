@@ -2,7 +2,15 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { IconAkun, IconKandidat, IconLamaran, IconPengguna, IconSurat, IconTes } from './_ui/Icons';
+import {
+  IconAkun,
+  IconKandidat,
+  IconLamaran,
+  IconLowongan,
+  IconPengguna,
+  IconSurat,
+  IconTes,
+} from './_ui/Icons';
 
 /**
  * Menu sidebar dashboard HRD.
@@ -12,7 +20,14 @@ import { IconAkun, IconKandidat, IconLamaran, IconPengguna, IconSurat, IconTes }
  * menentukan menu mana yang sedang aktif.
  */
 
-export type NavKey = 'kandidat' | 'lamaran' | 'surat' | 'tes' | 'pengguna' | 'akun';
+export type NavKey =
+  | 'kandidat'
+  | 'lamaran'
+  | 'surat'
+  | 'lowongan'
+  | 'tes'
+  | 'pengguna'
+  | 'akun';
 
 export type NavItem = {
   key: NavKey;
@@ -37,6 +52,7 @@ const ikon: Record<NavKey, (p: { className?: string }) => React.ReactElement> = 
   kandidat: IconKandidat,
   lamaran: IconLamaran,
   surat: IconSurat,
+  lowongan: IconLowongan,
   tes: IconTes,
   pengguna: IconPengguna,
   akun: IconAkun,

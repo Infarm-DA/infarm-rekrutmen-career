@@ -59,6 +59,17 @@ export function IconSurat(p: Props) {
   );
 }
 
+/** Tas kerja — lowongan, bukan berkas. */
+export function IconLowongan(p: Props) {
+  return (
+    <Svg {...p}>
+      <rect x="3" y="7.5" width="18" height="12" rx="2.5" />
+      <path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5" />
+      <path d="M3 12.5h18" />
+    </Svg>
+  );
+}
+
 export function IconTes(p: Props) {
   return (
     <Svg {...p}>

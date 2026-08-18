@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import type { HiringDecision, SessionStatus } from '@prisma/client';
-import { formatDateTime, hiringDecisionLabel, sessionStatusLabel } from '@/lib/labels';
+import type { SessionStatus } from '@prisma/client';
+import type { Tahap } from '@/lib/tahap';
+import { formatDateTime, sessionStatusLabel, tahapLabel } from '@/lib/labels';
 import { IconCari } from './_ui/Icons';
 import { Inisial, Panel, PanelHead, Pil, TableHead, selIsi, selKepala } from './_ui/Panel';
 
@@ -23,7 +24,8 @@ export type BarisKandidat = {
   email: string | null;
   posisi: string | null;
   status: SessionStatus;
-  hiringDecision: HiringDecision | null;
+  /** Tahap di corong rekrutmen — dihitung, tidak disimpan. Lihat src/lib/pipeline.ts. */
+  tahap: Tahap;
   perluReview: boolean;
   skorBermasalah: boolean;
   selesai: number;
@@ -42,6 +44,19 @@ const SARINGAN = [
 ] as const;
 
 type SaringanKey = (typeof SARINGAN)[number]['key'];
+
+/**
+ * Tahap yang isinya sudah tergambar oleh lencana status sesi di sebelahnya.
+ * Untuk yang ini lencana tahapnya tidak digambar — bukan disembunyikan, memang
+ * tidak menambah kabar apa pun.
+ */
+const TAHAP_SEIRAMA_STATUS: ReadonlySet<Tahap> = new Set<Tahap>([
+  'BELUM_MULAI',
+  'TEST_BERJALAN',
+  'TEST_SELESAI',
+  'KEDALUWARSA',
+  'DIBATALKAN',
+]);
 
 export default function KandidatTable({
   baris,
@@ -185,7 +200,11 @@ export default function KandidatTable({
                   <div className="flex flex-wrap gap-1.5">
                     <Pil {...sessionStatusLabel[b.status]} denyut={b.status === 'IN_PROGRESS'} />
                     {b.perluReview && <Pil text="Perlu review" cls="bg-amber-100 text-amber-800" />}
-                    {b.hiringDecision && <Pil {...hiringDecisionLabel[b.hiringDecision]} />}
+                    {/* Tahap corong hanya digambar kalau ia mengatakan sesuatu
+                        yang belum dikatakan status sesi. "Sedang test" dua kali
+                        berdampingan bukan penekanan — ia hanya mengaburkan
+                        lencana lain yang benar-benar perlu dibaca. */}
+                    {!TAHAP_SEIRAMA_STATUS.has(b.tahap) && <Pil {...tahapLabel[b.tahap]} />}
                     {b.skorBermasalah && (
                       <Pil text="Skor belum jadi" cls="bg-red-100 text-status-critical" />
                     )}

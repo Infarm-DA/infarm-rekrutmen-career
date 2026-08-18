@@ -12,11 +12,19 @@ export type TestOption = { code: string; name: string; durationSeconds: number }
  * sidik jarinya, bukan tanda tangannya. Karena itu panelnya sengaja tidak
  * menutup sendiri setelah berhasil, dan ada peringatan untuk menyalin dulu.
  */
-export default function CreateLinkPanel({ tests }: { tests: TestOption[] }) {
+export default function CreateLinkPanel({
+  tests,
+  posisiTersedia,
+}: {
+  tests: TestOption[];
+  /** Nama lowongan yang sudah ada, untuk usulan ketikan. */
+  posisiTersedia: string[];
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>(tests.map((t) => t.code).slice(0, 1));
   const [email, setEmail] = useState('');
+  const [posisi, setPosisi] = useState('');
   const [days, setDays] = useState(7);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,6 +49,7 @@ export default function CreateLinkPanel({ tests }: { tests: TestOption[] }) {
         testCodes: selected,
         invitedEmail: email.trim() || undefined,
         validForDays: days,
+        posisi: posisi.trim() || undefined,
       }),
     });
 
@@ -232,6 +241,33 @@ export default function CreateLinkPanel({ tests }: { tests: TestOption[] }) {
                 Lewat batas ini link tidak bisa dipakai lagi.
               </p>
             </div>
+          </div>
+
+          {/* Lowongan diisi di sini, bukan diserahkan ke formulir kandidat.
+              Yang kandidat ketik adalah apa yang dia kira dilamarnya; yang
+              dipakai menghitung laporan harus berasal dari HRD. */}
+          <div>
+            <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="posisi-link">
+              Lowongan <span className="font-normal text-slate-400">(opsional)</span>
+            </label>
+            <input
+              id="posisi-link"
+              list="daftar-lowongan"
+              value={posisi}
+              onChange={(e) => setPosisi(e.target.value)}
+              placeholder="mis. Data Analyst"
+              maxLength={120}
+              className="w-full rounded border border-slate-300 px-3 py-2 text-sm sm:max-w-sm"
+            />
+            <datalist id="daftar-lowongan">
+              {posisiTersedia.map((n) => (
+                <option key={n} value={n} />
+              ))}
+            </datalist>
+            <p className="mt-1 text-xs text-slate-500">
+              Pilih dari daftar kalau ada — ejaan yang seragam yang membuat laporan per lowongan
+              bisa dipercaya. Lowongan baru boleh langsung diketik; aplikasi mencatatnya sendiri.
+            </p>
           </div>
 
           {error && <p className="rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}

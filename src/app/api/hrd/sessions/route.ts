@@ -2,12 +2,22 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getApiHrdUser } from '@/lib/guards';
 import { createTestSession } from '@/lib/sessions';
+import { pastikanPosisi } from '@/lib/posisi';
 
 const bodySchema = z.object({
   testCodes: z.array(z.string().min(1)).min(1),
   invitedEmail: z.string().email().optional(),
   validForDays: z.number().int().min(1).max(90).optional(),
   durationOverrides: z.record(z.number().int().min(60).max(14_400)).optional(),
+  /**
+   * Lowongan yang dilamar, sebagai nama. Dicocokkan ke daftar lowongan di sini
+   * — kalau belum ada, dibuatkan.
+   *
+   * Diterima sebagai nama, bukan id, supaya alurnya sama dengan halaman lamaran:
+   * HRD boleh mengetik lowongan baru saat itu juga, tanpa harus membuka halaman
+   * lain lebih dulu.
+   */
+  posisi: z.string().max(120).optional(),
 });
 
 /** Membuat link undangan test untuk satu kandidat. */
@@ -20,9 +30,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ message: 'Payload tidak valid.' }, { status: 400 });
   }
 
+  const { posisi, ...isi } = parsed.data;
+
   try {
+    const positionId = await pastikanPosisi(posisi);
     const { session, link, expiresAt } = await createTestSession({
-      ...parsed.data,
+      ...isi,
+      positionId,
       createdById: user.id,
     });
     // `link` hanya muncul di response ini — simpan/kirim sekarang.

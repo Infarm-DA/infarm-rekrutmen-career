@@ -1,0 +1,238 @@
+import { HiringDecision, InterviewOutcome, OfferDeclineReason, OfferStatus, OnboardingStatus } from '@prisma/client';
+import { prisma } from './prisma';
+import { SessionActionError } from './sessions';
+
+/**
+ * Pencatatan tahap rekrutmen setelah wawancara: hasil interview, penawaran,
+ * masuk kerja.
+ *
+ * Sebelum ini, aplikasi berhenti mencatat di "jadwal interview terkirim".
+ * Akibatnya pertanyaan yang paling sering ditanyakan — dari sekian pelamar,
+ * berapa yang akhirnya bekerja di sini — tidak bisa dijawab dari data mana pun,
+ * karena datanya memang tidak ada.
+ *
+ * Yang penting dipahami sebelum menyentuh berkas ini: **aplikasi tidak mengirim
+ * surat apa pun dari tahap-tahap di sini.** Penawaran kerja disusun, dikirim,
+ * dan dirundingkan di luar sistem. Semua fungsi di bawah hanya MENCATAT apa yang
+ * sudah terjadi. Menambahkan pengiriman surat penawaran adalah keputusan
+ * kebijakan, bukan penyempurnaan teknis, dan harus dibicarakan dulu.
+ *
+ * Urutan tahapnya dijaga: penawaran hanya untuk yang lolos interview, masuk
+ * kerja hanya untuk yang menerima penawaran. Bukan demi kerapian — corong yang
+ * bisa dilompati menghasilkan angka "diterima" yang lebih besar daripada angka
+ * "diwawancara", dan angka seperti itu diam-diam merusak kepercayaan pada
+ * seluruh laporan.
+ *
+ * Pembacaan tahapnya sendiri ada di `tahap.ts`, terpisah supaya bisa diuji
+ * tanpa database.
+ */
+
+/** Membaca `YYYY-MM-DD` sebagai tanggal murni, tanpa jam dan tanpa zona. */
+export function bacaTanggal(teks: string | null | undefined): Date | null {
+  if (!teks) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(teks)) return null;
+  const d = new Date(`${teks}T00:00:00.000Z`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** `YYYY-MM-DD` untuk kotak isian tanggal. Kolomnya @db.Date, jadi UTC apa adanya. */
+export function tulisTanggal(d: Date | null | undefined): string {
+  return d ? d.toISOString().slice(0, 10) : '';
+}
+
+async function muatProgress(sessionId: string) {
+  const sesi = await prisma.testSession.findUnique({
+    where: { id: sessionId },
+    select: { id: true, hiringDecision: true, progress: true },
+  });
+  if (!sesi) throw new SessionActionError('Sesi tidak ditemukan.');
+  return sesi;
+}
+
+/**
+ * Mencatat hasil wawancara.
+ *
+ * Tidak mensyaratkan jadwal interview sudah diatur di aplikasi. Wawancara nyata
+ * kerap terjadi lewat telepon atau diatur di luar sistem, dan menolak
+ * pencatatannya hanya karena jadwalnya tidak ada di sini akan membuat HRD
+ * berhenti memakai fitur ini sama sekali.
+ *
+ * Alasan wajib untuk hasil "tidak lolos" — prinsip yang sama dengan keputusan
+ * setelah test: tanpa itu, pertanyaan "kenapa saya tidak lanjut" beberapa bulan
+ * kemudian tidak ada yang bisa menjawab.
+ */
+export async function setHasilInterview(args: {
+  sessionId: string;
+  hasil: InterviewOutcome | null;
+  catatan?: string;
+  olehId: string;
+}) {
+  const { sessionId, hasil, catatan, olehId } = args;
+  const sesi = await muatProgress(sessionId);
+
+  if (sesi.hiringDecision !== HiringDecision.INTERVIEW) {
+    throw new SessionActionError(
+      'Hasil wawancara hanya bisa dicatat untuk kandidat yang keputusannya "Lanjut interview".',
+    );
+  }
+
+  // Mencabut hasil wawancara sementara penawarannya sudah tercatat akan
+  // meninggalkan penawaran yang menggantung tanpa dasar. Yang benar: batalkan
+  // penawarannya dulu, supaya urutan pencabutannya kebalikan dari urutan
+  // pencatatannya.
+  if (hasil === null && sesi.progress?.offerStatus) {
+    throw new SessionActionError(
+      'Penawaran untuk kandidat ini sudah tercatat. Hapus dulu catatan penawarannya sebelum ' +
+        'mencabut hasil wawancara.',
+    );
+  }
+
+  const alasan = (catatan ?? '').trim();
+  if (hasil === InterviewOutcome.FAILED && alasan === '') {
+    throw new SessionActionError('Catatan wajib diisi untuk hasil wawancara "tidak lolos".');
+  }
+
+  const isi = {
+    interviewOutcome: hasil,
+    interviewOutcomeNote: alasan || null,
+    interviewOutcomeAt: hasil ? new Date() : null,
+    updatedById: olehId,
+  };
+
+  return prisma.hiringProgress.upsert({
+    where: { testSessionId: sessionId },
+    create: { testSessionId: sessionId, ...isi },
+    update: isi,
+  });
+}
+
+/**
+ * Mencatat penawaran kerja.
+ *
+ * Hanya untuk yang lolos wawancara. "Perlu putaran kedua" sengaja TIDAK
+ * dihitung lolos: kalau ia diterima di sini, angka "lolos interview" akan
+ * mencakup orang yang wawancaranya belum selesai.
+ *
+ * Tanggal kirim dan tanggal jawab diisi otomatis saat statusnya berpindah, dan
+ * tidak pernah ditimpa sesudahnya. Selisih keduanya adalah satu-satunya cara
+ * mengetahui berapa lama kandidat menggantung penawaran — kalau tanggal kirim
+ * ikut bergeser setiap kali barisnya disunting, angka itu jadi omong kosong.
+ */
+export async function setPenawaran(args: {
+  sessionId: string;
+  status: OfferStatus | null;
+  posisi?: string | null;
+  gaji?: number | null;
+  alasanTolak?: OfferDeclineReason | null;
+  catatan?: string;
+  olehId: string;
+}) {
+  const { sessionId, status, posisi, gaji, alasanTolak, catatan, olehId } = args;
+  const sesi = await muatProgress(sessionId);
+  const p = sesi.progress;
+
+  if (status !== null && p?.interviewOutcome !== InterviewOutcome.PASSED) {
+    throw new SessionActionError(
+      'Penawaran hanya bisa dicatat untuk kandidat yang hasil wawancaranya "lolos". ' +
+        'Catat dulu hasil wawancaranya.',
+    );
+  }
+
+  // Tidak ada barisnya berarti tidak ada yang perlu dihapus. Diam-diam berhasil,
+  // bukan error — HRD yang menekan "hapus" pada catatan kosong sudah mendapat
+  // yang diinginkannya.
+  if (status === null && !p) return null;
+
+  if (status === null && p?.onboardingStatus) {
+    throw new SessionActionError(
+      'Kandidat ini sudah punya catatan masuk kerja. Hapus dulu catatan itu sebelum menghapus ' +
+        'penawarannya.',
+    );
+  }
+
+  if (status === OfferStatus.DECLINED && !alasanTolak) {
+    throw new SessionActionError(
+      'Alasan wajib dipilih untuk penawaran yang ditolak — itu justru bagian paling berguna ' +
+        'dari catatan ini.',
+    );
+  }
+
+  if (gaji !== undefined && gaji !== null && (!Number.isInteger(gaji) || gaji < 0)) {
+    throw new SessionActionError('Gaji harus berupa angka bulat rupiah per bulan.');
+  }
+
+  const sekarang = new Date();
+  const sudahDikirim =
+    status === OfferStatus.SENT ||
+    status === OfferStatus.ACCEPTED ||
+    status === OfferStatus.DECLINED;
+  const sudahDijawab = status === OfferStatus.ACCEPTED || status === OfferStatus.DECLINED;
+
+  const isi = {
+    offerStatus: status,
+    offerPosition: status === null ? null : posisi?.trim() || null,
+    offerSalary: status === null ? null : (gaji ?? null),
+    // `??` bukan `||`: tanggal yang sudah ada dipertahankan apa adanya.
+    offerSentAt: status === null ? null : sudahDikirim ? (p?.offerSentAt ?? sekarang) : null,
+    offerRespondedAt:
+      status === null ? null : sudahDijawab ? (p?.offerRespondedAt ?? sekarang) : null,
+    // Alasan penolakan tidak masuk akal untuk status selain DECLINED, dan kalau
+    // dibiarkan tertinggal ia akan ikut terhitung saat pola penolakan ditinjau.
+    offerDeclineReason: status === OfferStatus.DECLINED ? (alasanTolak ?? null) : null,
+    offerNote: status === null ? null : catatan?.trim() || null,
+    updatedById: olehId,
+  };
+
+  return prisma.hiringProgress.update({ where: { testSessionId: sessionId }, data: isi });
+}
+
+/**
+ * Mencatat masuk kerja.
+ *
+ * Hanya untuk yang menerima penawaran. Tanggal masuk yang sebenarnya wajib
+ * diisi kalau statusnya "sudah masuk": tanpa itu, satu-satunya angka yang
+ * benar-benar penting dari seluruh corong — berapa lama dari lamaran sampai
+ * orangnya bekerja — tidak bisa dihitung.
+ */
+export async function setOnboarding(args: {
+  sessionId: string;
+  status: OnboardingStatus | null;
+  rencanaMasuk?: string | null;
+  tanggalMasuk?: string | null;
+  catatan?: string;
+  olehId: string;
+}) {
+  const { sessionId, status, rencanaMasuk, tanggalMasuk, catatan, olehId } = args;
+  const sesi = await muatProgress(sessionId);
+
+  if (status !== null && sesi.progress?.offerStatus !== OfferStatus.ACCEPTED) {
+    throw new SessionActionError(
+      'Catatan masuk kerja hanya untuk kandidat yang sudah menerima penawaran.',
+    );
+  }
+  if (status === null && !sesi.progress) return null;
+
+  const rencana = bacaTanggal(rencanaMasuk);
+  const masuk = bacaTanggal(tanggalMasuk);
+
+  if (rencanaMasuk && !rencana) throw new SessionActionError('Tanggal rencana masuk tidak sah.');
+  if (tanggalMasuk && !masuk) throw new SessionActionError('Tanggal masuk tidak sah.');
+
+  if (status === OnboardingStatus.SCHEDULED && !rencana) {
+    throw new SessionActionError('Isi tanggal rencana masuk kerja.');
+  }
+  if (status === OnboardingStatus.JOINED && !masuk) {
+    throw new SessionActionError('Isi tanggal masuk yang sebenarnya.');
+  }
+
+  return prisma.hiringProgress.update({
+    where: { testSessionId: sessionId },
+    data: {
+      onboardingStatus: status,
+      onboardingPlannedOn: status === null ? null : rencana,
+      onboardingJoinedOn: status === null ? null : masuk,
+      onboardingNote: status === null ? null : catatan?.trim() || null,
+      updatedById: olehId,
+    },
+  });
+}

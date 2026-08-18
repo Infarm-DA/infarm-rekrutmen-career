@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ApplicationSource, ApplicationStatus, Prisma } from '@prisma/client';
 import { prisma } from './prisma';
+import { pastikanPosisi } from './posisi';
 
 /**
  * Memasukkan lamaran dari sumber yang TIDAK bisa ditarik otomatis.
@@ -134,6 +135,8 @@ export async function importApplications(args: {
       return nilai || null;
     };
 
+    const posisiTeks = ambil(mapping.positionApplied);
+
     await prisma.application.create({
       data: {
         source,
@@ -141,7 +144,12 @@ export async function importApplications(args: {
         applicantEmail: email,
         applicantName: ambil(mapping.applicantName),
         phone: ambil(mapping.phone),
-        positionApplied: ambil(mapping.positionApplied),
+        positionApplied: posisiTeks,
+        // Dipetakan sejak lamaran MASUK, bukan menunggu link dibuat. Lamaran
+        // yang ditolak atau ditunda tidak pernah sampai ke pembuatan link, dan
+        // kalau pemetaannya menunggu sampai sana, penyebutnya hilang: jumlah
+        // pelamar per lowongan hanya menghitung yang lolos screening.
+        positionId: await pastikanPosisi(posisiTeks),
         sourceUrl: tautanAman(ambil(mapping.sourceUrl)),
         // Tanggal yang tidak terbaca TIDAK dikarang jadi hari ini secara diam-diam;
         // dicatat sebagai waktu impor dan barisnya tetap masuk, karena kehilangan
@@ -262,6 +270,7 @@ export async function createManualApplication(
       applicantName: bersih(data.applicantName),
       phone: bersih(data.phone),
       positionApplied: bersih(data.positionApplied),
+      positionId: await pastikanPosisi(data.positionApplied),
       sourceUrl,
       note: bersih(data.note),
       receivedAt,

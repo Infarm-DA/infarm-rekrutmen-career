@@ -1,6 +1,7 @@
 import { ImapFlow, type FetchMessageObject, type MessageStructureObject } from 'imapflow';
 import { ApplicationSource } from '@prisma/client';
 import { prisma } from './prisma';
+import { pastikanPosisi } from './posisi';
 import { readMailEnv, type MailEnv } from './env';
 
 /**
@@ -401,6 +402,11 @@ export async function syncMailbox(olehId?: string | null): Promise<SyncOutcome> 
             // posisinya dinyatakan pelamar di tempat yang ditentukan iklan
             // lowongan, bukan ditebak dari kalimat bebas.
             positionApplied: dariSubjek?.posisi ?? null,
+            // Dipetakan ke daftar lowongan sejak email ditarik. Format subjek
+            // sudah menyatakan posisinya secara tegas, jadi tidak ada yang
+            // ditebak di sini — dan lamaran yang nanti tidak lolos screening
+            // tetap terhitung sebagai pelamar lowongan itu.
+            positionId: await pastikanPosisi(dariSubjek?.posisi),
             subject: msg.envelope?.subject?.trim() || null,
             receivedAt: msg.envelope?.date ?? new Date(),
             bodyText: teks,

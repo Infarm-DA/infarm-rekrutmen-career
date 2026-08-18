@@ -13,6 +13,7 @@ import {
   setHiringDecision,
   setJadwalInterview,
 } from '@/lib/sessions';
+import { setHasilInterview, setOnboarding, setPenawaran } from '@/lib/pipeline';
 import { kirimJadwalInterview, kirimPenolakan } from '@/lib/mailer';
 import { bacaWaktuWib } from '@/lib/kalender';
 import { env, readSmtpEnv } from '@/lib/env';
@@ -59,6 +60,37 @@ const bodySchema = z.discriminatedUnion('action', [
      */
     kirim: z.boolean().default(true),
   }),
+
+  /**
+   * Tiga tahap setelah wawancara. Semuanya MENCATAT saja — tidak satu pun
+   * mengirim surat ke kandidat. Penawaran kerja disusun dan dirundingkan di
+   * luar aplikasi ini.
+   */
+  z.object({
+    action: z.literal('INTERVIEW_OUTCOME'),
+    // null = mencabut catatan hasil wawancara.
+    hasil: z.enum(['PASSED', 'FAILED', 'NEXT_ROUND', 'NO_SHOW']).nullable(),
+    catatan: z.string().max(4000).optional(),
+  }),
+  z.object({
+    action: z.literal('OFFER'),
+    status: z.enum(['PREPARED', 'SENT', 'ACCEPTED', 'DECLINED', 'WITHDRAWN']).nullable(),
+    posisi: z.string().max(200).optional(),
+    /** Rupiah per bulan. Batas atas hanya penjaga salah ketik nol. */
+    gaji: z.number().int().min(0).max(2_000_000_000).nullable().optional(),
+    alasanTolak: z
+      .enum(['SALARY', 'LOCATION', 'OTHER_OFFER', 'FAMILY', 'ROLE_MISMATCH', 'OTHER'])
+      .nullable()
+      .optional(),
+    catatan: z.string().max(4000).optional(),
+  }),
+  z.object({
+    action: z.literal('ONBOARDING'),
+    status: z.enum(['SCHEDULED', 'JOINED', 'NO_SHOW', 'CANCELLED']).nullable(),
+    rencanaMasuk: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+    tanggalMasuk: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+    catatan: z.string().max(4000).optional(),
+  }),
 ]);
 
 const decisionLabel: Record<HiringDecision, string> = {
@@ -66,6 +98,58 @@ const decisionLabel: Record<HiringDecision, string> = {
   REJECTED: 'tidak lolos test',
   RESERVE: 'disimpan sebagai cadangan',
 };
+
+/**
+ * Kalimat untuk riwayat tindakan. Sengaja ditulis di sini, bukan diambil dari
+ * `src/lib/labels.ts`: yang di sana adalah teks lencana di layar dan boleh
+ * berubah kapan saja mengikuti tampilan. Yang di sini ikut tersimpan permanen
+ * di review_logs, jadi harus berupa kalimat yang tetap terbaca bertahun-tahun
+ * kemudian tanpa bergantung pada tampilan versi mana pun.
+ */
+const hasilInterviewLabel: Record<'PASSED' | 'FAILED' | 'NEXT_ROUND' | 'NO_SHOW', string> = {
+  PASSED: 'lolos',
+  FAILED: 'tidak lolos',
+  NEXT_ROUND: 'perlu interview lanjutan',
+  NO_SHOW: 'kandidat tidak hadir',
+};
+
+const penawaranLabel: Record<
+  'PREPARED' | 'SENT' | 'ACCEPTED' | 'DECLINED' | 'WITHDRAWN',
+  string
+> = {
+  PREPARED: 'sedang disiapkan',
+  SENT: 'sudah dikirim ke kandidat',
+  ACCEPTED: 'diterima kandidat',
+  DECLINED: 'ditolak kandidat',
+  WITHDRAWN: 'ditarik perusahaan',
+};
+
+const alasanTolakLabel: Record<
+  'SALARY' | 'LOCATION' | 'OTHER_OFFER' | 'FAMILY' | 'ROLE_MISMATCH' | 'OTHER',
+  string
+> = {
+  SALARY: 'gaji tidak sesuai',
+  LOCATION: 'lokasi kerja',
+  OTHER_OFFER: 'menerima tawaran lain',
+  FAMILY: 'alasan keluarga',
+  ROLE_MISMATCH: 'lingkup pekerjaan tidak sesuai',
+  OTHER: 'lainnya',
+};
+
+const onboardingLabel: Record<'SCHEDULED' | 'JOINED' | 'NO_SHOW' | 'CANCELLED', string> = {
+  SCHEDULED: 'tanggal masuk disepakati',
+  JOINED: 'sudah bergabung',
+  NO_SHOW: 'tidak masuk di hari pertama',
+  CANCELLED: 'batal sebelum masuk',
+};
+
+function rupiah(n: number) {
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0,
+  }).format(n);
+}
 
 export async function POST(req: Request, { params }: { params: { sessionId: string } }) {
   const user = await getApiHrdUser();
@@ -337,6 +421,61 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
               ? `Pemberitahuan internal dikirim ke ${tembusan.join(', ')}.`
               : `Pemberitahuan internal TIDAK terkirim ke ${tembusan.join(', ')} — ${hasil.internal.alasan}`);
         }
+        break;
+      }
+
+      case 'INTERVIEW_OUTCOME': {
+        await setHasilInterview({
+          sessionId: params.sessionId,
+          hasil: body.hasil,
+          catatan: body.catatan,
+          olehId: user.id,
+        });
+        note = body.hasil
+          ? `Hasil wawancara: ${hasilInterviewLabel[body.hasil]}.` +
+            (body.catatan?.trim() ? ` Catatan: ${body.catatan.trim()}` : '')
+          : 'Mencabut catatan hasil wawancara.';
+        payload = { interviewOutcome: body.hasil };
+        break;
+      }
+
+      case 'OFFER': {
+        await setPenawaran({
+          sessionId: params.sessionId,
+          status: body.status,
+          posisi: body.posisi,
+          gaji: body.gaji ?? null,
+          alasanTolak: body.alasanTolak ?? null,
+          catatan: body.catatan,
+          olehId: user.id,
+        });
+        note = body.status
+          ? `Penawaran kerja: ${penawaranLabel[body.status]}.` +
+            (body.posisi?.trim() ? ` Posisi: ${body.posisi.trim()}.` : '') +
+            (body.gaji ? ` Gaji: ${rupiah(body.gaji)}.` : '') +
+            (body.alasanTolak ? ` Alasan menolak: ${alasanTolakLabel[body.alasanTolak]}.` : '')
+          : 'Menghapus catatan penawaran kerja.';
+        payload = { offerStatus: body.status };
+        break;
+      }
+
+      case 'ONBOARDING': {
+        await setOnboarding({
+          sessionId: params.sessionId,
+          status: body.status,
+          rencanaMasuk: body.rencanaMasuk ?? null,
+          tanggalMasuk: body.tanggalMasuk ?? null,
+          catatan: body.catatan,
+          olehId: user.id,
+        });
+        note = body.status
+          ? `Masuk kerja: ${onboardingLabel[body.status]}.` +
+            (body.tanggalMasuk ? ` Tanggal masuk ${body.tanggalMasuk}.` : '') +
+            (body.rencanaMasuk && !body.tanggalMasuk
+              ? ` Rencana masuk ${body.rencanaMasuk}.`
+              : '')
+          : 'Menghapus catatan masuk kerja.';
+        payload = { onboardingStatus: body.status };
         break;
       }
     }

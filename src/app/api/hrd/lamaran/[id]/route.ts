@@ -6,6 +6,7 @@ import { getApiHrdUser } from '@/lib/guards';
 import { createTestSession, tandaiUndanganTerkirim } from '@/lib/sessions';
 import { kirimPenolakan, kirimUndanganTest } from '@/lib/mailer';
 import { catatKirim } from '@/lib/pengiriman';
+import { pastikanPosisi } from '@/lib/posisi';
 
 export const dynamic = 'force-dynamic';
 
@@ -128,6 +129,17 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         // dikosongkan tidak boleh menghapusnya.
         const posisi = body.positionApplied?.trim();
 
+        /**
+         * Ketikan posisi dicocokkan ke daftar lowongan di sini — di titik yang
+         * SAMA dengan tempat orangnya menekan tombol.
+         *
+         * Kalau pemetaannya ditunda ke pekerjaan berkala, akan selalu ada
+         * jeda ketika lamaran sudah masuk tapi belum terhitung di lowongan mana
+         * pun, dan angka corong yang dibaca pada jeda itu salah tanpa tanda apa
+         * pun. Lowongan yang belum ada dibuatkan sekarang juga.
+         */
+        const positionId = await pastikanPosisi(posisi ?? lamaran.positionApplied);
+
         await prisma.application.update({
           where: { id: lamaran.id },
           data: {
@@ -136,8 +148,19 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             handledById: user.id,
             handledAt: new Date(),
             ...(posisi ? { positionApplied: posisi } : {}),
+            ...(positionId ? { positionId } : {}),
           },
         });
+
+        // Lowongan juga melekat pada SESI, bukan hanya lamaran. Sesi yang dibuat
+        // manual tidak punya lamaran sama sekali; tanpa kolom ini, corong per
+        // lowongan bocor persis pada kandidat yang dimasukkan HRD sendiri.
+        if (positionId) {
+          await prisma.testSession.update({
+            where: { id: session.id },
+            data: { positionId },
+          });
+        }
 
         // Undangan dikirim SETELAH sesi tersimpan, dan kegagalannya tidak
         // membatalkan apa pun — linknya tetap dikembalikan ke layar supaya HRD

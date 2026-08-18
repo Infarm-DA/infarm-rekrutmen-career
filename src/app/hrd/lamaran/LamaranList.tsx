@@ -99,11 +99,22 @@ export type RiwayatPosisi = Record<string, { codes: string[]; tanggal: string | 
 export default function LamaranList({
   items,
   tests,
+  posisiTersedia,
   riwayatPosisi,
   penolakanMenyala,
 }: {
   items: LamaranItem[];
   tests: TestOption[];
+  /**
+   * Nama lowongan yang masih dibuka, untuk usulan pada kotak posisi.
+   *
+   * Ini bagian yang membereskan "AI Specialist" versus "Ai specialist":
+   * ketikannya tetap bebas — lowongan baru memang muncul kapan saja — tapi
+   * dengan usulan di depan mata, orang cenderung memilih daripada mengetik
+   * ulang. Sisanya diselesaikan pencocokan di server, yang mengabaikan
+   * besar-kecil huruf dan spasi berlebih.
+   */
+  posisiTersedia: string[];
   riwayatPosisi: RiwayatPosisi;
   /**
    * Apakah surat penolakan sedang menyala.
@@ -194,6 +205,15 @@ export default function LamaranList({
 
   return (
     <div className="space-y-3">
+      {/* Satu daftar usulan untuk seluruh halaman, bukan satu per kartu lamaran.
+          Dengan 200 lamaran, menggambarnya berulang berarti ratusan salinan
+          daftar yang sama di dalam halaman. */}
+      <datalist id="daftar-lowongan-lamaran">
+        {posisiTersedia.map((n) => (
+          <option key={n} value={n} />
+        ))}
+      </datalist>
+
       {/* Saringan dikurung dalam satu kotak supaya terbaca sebagai satu pilihan
           yang berganti-ganti, bukan empat tombol tindakan yang berdiri sendiri. */}
       <div className="inline-flex flex-wrap gap-0.5 rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
@@ -631,6 +651,7 @@ export default function LamaranList({
                   </label>
                   <input
                     id={`posisi-${it.id}`}
+                    list="daftar-lowongan-lamaran"
                     value={posisi}
                     onChange={(e) => terapkanPosisi(e.target.value)}
                     placeholder="mis. Data Analyst"
@@ -644,7 +665,8 @@ export default function LamaranList({
                         ? `Usulan dari subjek email: “${it.subject}”. Periksa dan perbaiki kalau tidak sesuai.`
                         : 'Lamaran ini tidak membawa keterangan posisi.'}{' '}
                     Yang Anda tulis di sini dipakai mencocokkan test untuk pelamar berikutnya di
-                    posisi yang sama.
+                    posisi yang sama, dan menentukan lowongan mana yang menghitung pelamar ini.
+                    {posisiTersedia.length > 0 && ' Pilih dari daftar usulan kalau ada.'}
                   </p>
                 </div>
 

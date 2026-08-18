@@ -55,8 +55,9 @@ enum ScoringMethod {
 
 /// Keputusan rekrutmen setelah hasil test dibaca.
 ///
-/// Tidak ada nilai "diterima": keputusan penerimaan diambil setelah interview,
-/// di luar aplikasi ini. Yang dicatat di sini hanya kelanjutan setelah test.
+/// Tidak ada nilai "diterima": keputusan penerimaan diambil setelah interview.
+/// Yang dicatat di sini hanya kelanjutan setelah test — tahap sesudahnya ada di
+/// `HiringProgress`.
 enum HiringDecision {
   /// Lanjut ke tahap interview.
   INTERVIEW
@@ -64,6 +65,64 @@ enum HiringDecision {
   REJECTED
   /// Disimpan sebagai cadangan — tidak dilanjutkan sekarang, tapi tidak ditutup.
   RESERVE
+}
+
+/// Hasil wawancara.
+///
+/// `NEXT_ROUND` bukan basa-basi: putaran kedua nyata terjadi, dan tanpa nilai
+/// ini HRD terpaksa memilih antara "lolos" (yang berarti boleh dibuatkan
+/// penawaran — padahal belum) atau "tidak lolos" (yang menutup orangnya).
+enum InterviewOutcome {
+  PASSED
+  FAILED
+  NEXT_ROUND
+  /// Kandidat tidak datang tanpa kabar. Sengaja dibedakan dari FAILED: yang ini
+  /// bukan penilaian atas orangnya, dan angkanya menunjukkan hal lain — jadwal
+  /// yang terlalu jauh, undangan yang tidak terbaca, atau kandidat yang sudah
+  /// mendapat tempat lain.
+  NO_SHOW
+}
+
+/// Perjalanan satu surat penawaran kerja.
+///
+/// Aplikasi TIDAK mengirim surat penawaran — semuanya di luar sistem. Yang
+/// dicatat di sini hanya kejadiannya, supaya lamanya proses dan alasan
+/// penolakan bisa ditinjau.
+enum OfferStatus {
+  /// Sedang disiapkan, belum sampai ke kandidat.
+  PREPARED
+  SENT
+  ACCEPTED
+  DECLINED
+  /// Ditarik perusahaan sebelum kandidat menjawab.
+  WITHDRAWN
+}
+
+/// Kenapa kandidat menolak penawaran.
+///
+/// Justru ini yang paling berharga di seluruh model: kalau separuh penolakan
+/// beralasan GAJI, itu temuan yang tidak akan pernah muncul dari data lain.
+enum OfferDeclineReason {
+  SALARY
+  LOCATION
+  /// Sudah menerima tawaran dari tempat lain.
+  OTHER_OFFER
+  FAMILY
+  /// Lingkup pekerjaannya ternyata bukan yang dibayangkan.
+  ROLE_MISMATCH
+  OTHER
+}
+
+enum OnboardingStatus {
+  /// Tanggal masuk sudah disepakati.
+  SCHEDULED
+  /// Benar-benar masuk kerja.
+  JOINED
+  /// Tidak datang di hari pertama. Mahal, dan tidak akan terlihat kalau tidak
+  /// dicatat tersendiri — dari sisi rekrutmen orang ini terlanjur "diterima".
+  NO_SHOW
+  /// Batal sebelum hari pertama, dari pihak mana pun.
+  CANCELLED
 }
 
 enum SessionStatus {
@@ -144,6 +203,45 @@ enum ReviewAction {
 enum Gender {
   MALE
   FEMALE
+}
+
+// ============================================================
+// LOWONGAN
+// ============================================================
+
+/// Daftar posisi yang dibuka, sebagai data — bukan teks bebas yang diketik
+/// ulang tiap kali.
+///
+/// Kenapa perlu: selama posisi hanya berupa ketikan, "AI Specialist" dan
+/// "Ai specialist" terhitung dua lowongan berbeda. Untuk pekerjaan sehari-hari
+/// itu tidak terasa; untuk laporan per lowongan angkanya jadi tidak bisa
+/// dipercaya, dan yang membacanya tidak punya cara tahu bahwa angkanya salah.
+///
+/// Ketikan bebas TIDAK dihapus. `Application.positionApplied` tetap menyimpan
+/// apa yang tertulis di sumbernya — yang ditambahkan di sini adalah bentuk
+/// bakunya, supaya keduanya bisa dibandingkan kalau pemetaannya ternyata
+/// keliru.
+model Position {
+  id String @id @default(cuid())
+
+  /// Nama seperti yang ditulis di iklan lowongan. Ini yang dibaca orang.
+  name String
+
+  /// Bentuk baku untuk pencocokan: huruf kecil, spasi dirapatkan. Inilah yang
+  /// membuat dua ejaan berbeda dari posisi yang sama jatuh ke satu baris.
+  slug String @unique
+
+  /// Lowongan yang sudah ditutup tidak dihapus — sesi dan lamaran lama masih
+  /// merujuknya, dan laporan tahun lalu harus tetap bisa dibaca.
+  isActive Boolean @default(true) @map("is_active")
+
+  applications Application[]
+  sessions     TestSession[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("positions")
 }
 
 // ============================================================
@@ -274,17 +372,99 @@ model TestSession {
   interviewRevision Int       @default(0) @map("interview_revision")
   interviewSentAt   DateTime? @map("interview_sent_at")
 
+  /// Lowongan yang dilamar, dalam bentuk baku.
+  ///
+  /// Disalin dari lamaran saat link dibuat, dan melekat pada SESI supaya sesi
+  /// yang dibuat manual (tanpa lamaran) tetap punya lowongan. Tanpa itu, corong
+  /// per lowongan bocor persis pada kandidat yang dimasukkan HRD sendiri.
+  positionId String?   @map("position_id")
+  position   Position? @relation(fields: [positionId], references: [id], onDelete: SetNull)
+
   attempts     TestAttempt[]
   reviewLogs   ReviewLog[]
   applications Application[]
   deliveries   MailDelivery[]
+  /// Tahap setelah interview. Baru ada begitu hasil wawancara dicatat.
+  progress     HiringProgress?
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([status])
   @@index([candidateId])
+  @@index([positionId])
   @@map("test_sessions")
+}
+
+/// Tahap rekrutmen SETELAH wawancara: hasil interview, penawaran, dan masuk
+/// kerja.
+///
+/// Tabel terpisah, bukan kolom tambahan di TestSession, karena dua alasan.
+/// Pertama, TestSession sudah memuat empat urusan berbeda dan menambah lima
+/// belas kolom lagi membuatnya tidak terbaca. Kedua — yang lebih penting —
+/// keberadaan barisnya SENDIRI adalah informasi: ada baris berarti orang ini
+/// sudah lewat wawancara. Kalau kolomnya menempel di TestSession, "belum
+/// diwawancara" dan "diwawancara tapi hasilnya belum dicatat" sama-sama berupa
+/// kolom kosong dan tidak bisa dibedakan.
+///
+/// Aplikasi TIDAK mengirim surat apa pun dari tahap-tahap ini. Semuanya
+/// pencatatan atas hal yang terjadi di luar sistem.
+model HiringProgress {
+  id String @id @default(cuid())
+
+  testSessionId String      @unique @map("test_session_id")
+  testSession   TestSession @relation(fields: [testSessionId], references: [id], onDelete: Cascade)
+
+  // --- Hasil wawancara ---
+
+  interviewOutcome     InterviewOutcome? @map("interview_outcome")
+  /// Catatan pewawancara. Ini yang dibaca ulang berbulan-bulan kemudian saat
+  /// ada yang bertanya kenapa orang ini tidak dilanjutkan.
+  ///
+  /// Beda dari `TestSession.interviewNote`, yang justru dikirim KE kandidat
+  /// sebagai pesan tambahan pada undangan. Yang ini tidak pernah keluar.
+  interviewOutcomeNote String?           @map("interview_outcome_note")
+  interviewOutcomeAt   DateTime?         @map("interview_outcome_at")
+
+  // --- Penawaran kerja ---
+
+  offerStatus   OfferStatus? @map("offer_status")
+  /// Posisi pada surat penawaran, kalau berbeda dari yang dilamar. Sering
+  /// terjadi: melamar sebagai staf, ditawari posisi lain setelah wawancara.
+  offerPosition String?      @map("offer_position")
+  /// Gaji yang ditawarkan, rupiah per bulan. Boleh kosong — sebagian penawaran
+  /// tidak lewat aplikasi ini, dan angka yang dikarang lebih buruk daripada
+  /// kolom kosong.
+  offerSalary   Int?         @map("offer_salary")
+
+  offerSentAt      DateTime? @map("offer_sent_at")
+  /// Kapan kandidat menjawab. Selisihnya dengan `offerSentAt` adalah satu-
+  /// satunya cara mengetahui berapa lama kandidat menggantung penawaran.
+  offerRespondedAt DateTime? @map("offer_responded_at")
+
+  offerDeclineReason OfferDeclineReason? @map("offer_decline_reason")
+  offerNote          String?             @map("offer_note")
+
+  // --- Masuk kerja ---
+
+  onboardingStatus    OnboardingStatus? @map("onboarding_status")
+  onboardingPlannedOn DateTime?         @map("onboarding_planned_on") @db.Date
+  /// Tanggal masuk yang BENAR-BENAR terjadi. Sengaja terpisah dari tanggal yang
+  /// direncanakan: selisih keduanya, dan kekosongannya, yang menunjukkan berapa
+  /// sering hari pertama bergeser atau batal.
+  onboardingJoinedOn  DateTime?         @db.Date @map("onboarding_joined_on")
+  onboardingNote      String?           @map("onboarding_note")
+
+  updatedById String?  @map("updated_by_id")
+  updatedBy   HrdUser? @relation("HiringProgressUpdates", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([interviewOutcome])
+  @@index([offerStatus])
+  @@index([onboardingStatus])
+  @@map("hiring_progress")
 }
 
 // ============================================================
@@ -803,6 +983,7 @@ model HrdUser {
   reviewLogs           ReviewLog[]
   handledApplications  Application[] @relation("ApplicationHandled")
   importedApplications Application[] @relation("ApplicationImported")
+  hiringProgress       HiringProgress[] @relation("HiringProgressUpdates")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -901,8 +1082,16 @@ model Application {
   applicantEmail  String   @map("applicant_email")
   applicantName   String?  @map("applicant_name")
   phone           String?
-  /// Posisi yang dilamar. Ada di CSV Glints; email biasa jarang memuatnya.
+  /// Posisi yang dilamar, APA ADANYA dari sumbernya. Ada di CSV Glints; email
+  /// biasa jarang memuatnya.
+  ///
+  /// Tetap disimpan walau `positionId` sudah terisi — kalau pemetaan ke daftar
+  /// lowongan ternyata keliru, ini satu-satunya jejak yang bisa dipakai
+  /// menelusuri asalnya.
   positionApplied String?  @map("position_applied")
+  /// Lowongan yang sama dalam bentuk baku, dipakai untuk penghitungan.
+  positionId      String?  @map("position_id")
+  position        Position? @relation(fields: [positionId], references: [id], onDelete: SetNull)
   receivedAt      DateTime @map("received_at")
 
   subject  String?
@@ -964,6 +1153,7 @@ model Application {
   @@index([status])
   @@index([applicantEmail])
   @@index([receivedAt])
+  @@index([positionId])
   @@map("applications")
 }
 

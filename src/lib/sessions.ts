@@ -13,6 +13,12 @@ export type CreateSessionInput = {
   createdById?: string;
   /** Override durasi per test (detik), key = kode test. */
   durationOverrides?: Record<string, number>;
+  /**
+   * Lowongan yang dilamar. Boleh kosong, tapi sesi tanpa lowongan tidak akan
+   * pernah muncul di laporan per lowongan — dan tidak ada tanda apa pun di
+   * layar yang memberitahukannya.
+   */
+  positionId?: string | null;
 };
 
 /**
@@ -49,6 +55,7 @@ export async function createTestSession(input: CreateSessionInput) {
       expiresAt,
       validForDays,
       createdById: input.createdById ?? null,
+      positionId: input.positionId ?? null,
       attempts: {
         create: input.testCodes.map((code, i) => {
           const def = byCode.get(code)!;

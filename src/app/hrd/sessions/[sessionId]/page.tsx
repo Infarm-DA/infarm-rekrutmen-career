@@ -8,12 +8,16 @@ import {
   formatDateTime,
   resultStatusLabel,
   sessionStatusLabel,
+  tahapLabel,
 } from '@/lib/labels';
+import { tulisTanggal } from '@/lib/pipeline';
+import { tahapRekrutmen } from '@/lib/tahap';
 import { tulisWaktuWib, untukKotakIsian } from '@/lib/kalender';
 import { statusPengiriman } from '@/lib/mailer';
 import { ExtraTimeButton, SessionActions } from './SessionActions';
 import { DecisionPanel } from './DecisionPanel';
 import { InterviewPanel } from './InterviewPanel';
+import { TahapanPanel } from './TahapanPanel';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,6 +28,8 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
     where: { id: params.sessionId },
     include: {
       candidate: true,
+      position: { select: { name: true } },
+      progress: { include: { updatedBy: { select: { name: true } } } },
       createdBy: { select: { name: true } },
       decidedBy: { select: { name: true } },
       reviewLogs: {
@@ -44,6 +50,7 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
 
   const c = session.candidate;
   const badge = sessionStatusLabel[session.status];
+  const tahap = tahapLabel[tahapRekrutmen(session)];
 
   /**
    * Menambah waktu tidak ada gunanya kalau kandidat memang tidak bisa masuk —
@@ -65,6 +72,10 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold">{c?.fullName ?? 'Kandidat belum isi data'}</h1>
         <span className={`rounded px-2 py-0.5 text-xs font-medium ${badge.cls}`}>{badge.text}</span>
+        {/* Tahap corong berdiri sendiri di sebelah status sesi: yang satu soal
+            linknya, yang satu soal orangnya. Sesi bisa "selesai" sementara
+            orangnya sudah bergabung — dua kabar yang berbeda. */}
+        <span className={`rounded px-2 py-0.5 text-xs font-medium ${tahap.cls}`}>{tahap.text}</span>
       </div>
 
       <SessionActions
@@ -114,6 +125,41 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
         </div>
       )}
 
+      {/* Sama seperti panel jadwal: hanya untuk yang diputuskan lanjut. Corong
+          rekrutmen memang tidak berlanjut untuk kandidat cadangan. */}
+      {session.hiringDecision === 'INTERVIEW' && (
+        <div className="mt-4">
+          <TahapanPanel
+            sessionId={session.id}
+            hasil={session.progress?.interviewOutcome ?? null}
+            hasilCatatan={session.progress?.interviewOutcomeNote ?? null}
+            hasilPada={
+              session.progress?.interviewOutcomeAt
+                ? formatDateTime(session.progress.interviewOutcomeAt)
+                : null
+            }
+            offerStatus={session.progress?.offerStatus ?? null}
+            offerPosition={session.progress?.offerPosition ?? null}
+            offerSalary={session.progress?.offerSalary ?? null}
+            offerSentAt={
+              session.progress?.offerSentAt ? formatDateTime(session.progress.offerSentAt) : null
+            }
+            offerRespondedAt={
+              session.progress?.offerRespondedAt
+                ? formatDateTime(session.progress.offerRespondedAt)
+                : null
+            }
+            offerDeclineReason={session.progress?.offerDeclineReason ?? null}
+            offerNote={session.progress?.offerNote ?? null}
+            onboardingStatus={session.progress?.onboardingStatus ?? null}
+            onboardingPlannedOn={tulisTanggal(session.progress?.onboardingPlannedOn)}
+            onboardingJoinedOn={tulisTanggal(session.progress?.onboardingJoinedOn)}
+            onboardingNote={session.progress?.onboardingNote ?? null}
+            diperbaruiOleh={session.progress?.updatedBy?.name ?? null}
+          />
+        </div>
+      )}
+
       <section className="mt-4 rounded-lg border border-slate-200 bg-white p-5">
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
           Data diri
@@ -124,7 +170,12 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
           <Row label="Tanggal lahir" value={c?.birthDate ? formatDate(c.birthDate) : null} />
           <Row label="Jenis kelamin" value={c?.gender === 'MALE' ? 'Laki-laki' : c?.gender === 'FEMALE' ? 'Perempuan' : null} />
           <Row label="Pendidikan" value={[c?.lastEducation, c?.major].filter(Boolean).join(' — ') || null} />
-          <Row label="Posisi dilamar" value={c?.positionApplied} />
+          {/* Dua baris, bukan satu. Yang atas dipakai menghitung laporan per
+              lowongan; yang bawah adalah apa yang kandidat ketik sendiri di
+              formulir. Kalau keduanya berbeda, perbedaannya justru yang perlu
+              terlihat — bisa jadi pemetaannya keliru. */}
+          <Row label="Lowongan" value={session.position?.name} />
+          <Row label="Ditulis kandidat" value={c?.positionApplied} />
           <Row label="Alamat" value={c?.address} />
           <Row label="Link dibuat oleh" value={session.createdBy?.name} />
           <Row label="Kedaluwarsa link" value={formatDateTime(session.expiresAt)} />
