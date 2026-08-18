@@ -88,8 +88,16 @@ async function main() {
 
   const prisma = new PrismaClient();
   try {
+    /**
+     * Sengaja TIDAK menyaring `isActive` — beda dari importer test lain.
+     *
+     * Kraepelin memang diseed dalam keadaan belum aktif sampai halaman
+     * pengerjaannya jadi. Kalau importer ikut menuntut aktif, deret angkanya
+     * tidak bisa dimasukkan dan diperiksa sebelum runner-nya siap — padahal
+     * urutan itulah yang benar: data dulu, baru dinyalakan.
+     */
     const def = await prisma.testDefinition.findFirst({
-      where: { code: TEST_CODE, isActive: true },
+      where: { code: TEST_CODE },
       orderBy: { version: 'desc' },
     });
     if (!def) throw new Error(`Definisi test ${TEST_CODE} belum ada. Jalankan npm run db:seed dulu.`);
@@ -149,6 +157,15 @@ async function main() {
     console.log(`Berhasil import ${kolom.length} kolom ke ${TEST_CODE} v${def.version}.`);
     console.log(`Panjang tiap kolom: ${panjangKolom} angka (${panjangKolom - 1} penjumlahan).`);
     console.log(`Tempo ${tempoDetik} detik per kolom -> lama pengerjaan ${menit} menit ${detik % 60} detik.`);
+
+    if (!def.isActive) {
+      console.log(
+        '\nCatatan: definisi ini masih BELUM AKTIF, jadi Kraepelin tidak muncul di daftar ' +
+          'pembuatan link. Itu disengaja — halaman pengerjaannya belum ada, dan kandidat yang ' +
+          'terlanjur dikirimi Kraepelin akan tersangkut di test yang tidak mungkin diselesaikan. ' +
+          'Nyalakan dari halaman Test & norma setelah runner-nya jadi.',
+      );
+    }
 
     if (def.durationSeconds <= detik) {
       console.log(

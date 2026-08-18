@@ -83,6 +83,10 @@ npm run set-password -- --email admin@infarm.co.id
 
 npm run posisi:rapikan            # lihat rencana perapihan daftar lowongan
 npm run posisi:rapikan -- --tulis # benar-benar menyimpan
+
+npm run tes:aktif                              # daftar test & status aktifnya
+npm run tes:aktif -- --kode KRAEPELIN           # nyalakan
+npm run tes:aktif -- --kode KRAEPELIN --matikan # matikan
 ```
 
 **`npm run lint` belum dikonfigurasi** — memanggilnya memunculkan wizard
@@ -215,6 +219,14 @@ istilah itu masuk sebagai `v2` setelah HRD memberikan definisinya.
 Norma Kraepelin yang ada di HRD diturunkan dari pengerjaan **tulis tangan di
 kertas**. Mengetik dan menulis bukan kecepatan yang sama, dan selisihnya berbeda
 tiap orang — jadi norma itu **tidak boleh** dipakai untuk versi ketik ini.
+
+Arah pengerjaan **dari bawah ke atas** (ditetapkan HRD, 14 Agustus 2026). Deret
+di berkas data tersimpan menurut urutan kerja, jadi hanya runner yang perlu tahu
+arahnya; engine tidak.
+
+`isActive` bukan sekadar menyembunyikan tombol: daftar pembuatan link
+menyaringnya, **dan** `createTestSession()` menolak kode test yang tidak aktif.
+Test yang dimatikan benar-benar tidak bisa dikirim, termasuk lewat API langsung.
 
 ### Corong rekrutmen: tahap dihitung, tidak disimpan
 

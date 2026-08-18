@@ -16,6 +16,7 @@ import ReviewActions from './ReviewActions';
 import { DiscProfileCards, type LineProfile } from './DiscProfile';
 import { BelbinProfile, type BelbinRole, type BelbinTopRole } from './BelbinProfile';
 import { PapiProfile, type PapiFactor, type PapiGroup } from './PapiProfile';
+import { KraepelinProfile, type TitikKurva } from './KraepelinProfile';
 
 export const dynamic = 'force-dynamic';
 
@@ -70,6 +71,7 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
 
   const isBelbin = attempt.testDefinition.type === TestType.BELBIN;
   const isPapi = attempt.testDefinition.type === TestType.PAPI_KOSTICK;
+  const isKraepelin = attempt.testDefinition.type === TestType.KRAEPELIN;
   /// Hanya DISC yang punya tabel tally + skor standar per line.
   const isDisc = attempt.testDefinition.type === TestType.DISC;
 
@@ -159,6 +161,27 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                 terendah={(summary.terendah ?? []) as PapiFactor[]}
                 soalDijawab={Number(summary.soalDijawab ?? 0)}
                 soalTotal={Number(summary.soalTotal ?? 0)}
+              />
+            </section>
+          )}
+
+          {isKraepelin && Array.isArray(summary.kurva) && (
+            <section className="mt-6">
+              <KraepelinProfile
+                kurva={summary.kurva as TitikKurva[]}
+                rataRata={Number(summary.rataRataPerKolom ?? 0)}
+                puncak={Number(summary.puncak ?? 0)}
+                terendah={Number(summary.terendah ?? 0)}
+                rentang={Number(summary.rentang ?? 0)}
+                totalBenar={Number(summary.totalBenar ?? 0)}
+                totalSalah={Number(summary.totalSalah ?? 0)}
+                totalDikerjakan={Number(summary.totalDikerjakan ?? 0)}
+                persenBenar={
+                  typeof summary.persenBenar === 'number' ? summary.persenBenar : null
+                }
+                kolomTersedia={Number(summary.kolomTersedia ?? 0)}
+                kolomDikerjakan={Number(summary.kolomDikerjakan ?? 0)}
+                tempoDetik={typeof summary.tempoDetik === 'number' ? summary.tempoDetik : null}
               />
             </section>
           )}

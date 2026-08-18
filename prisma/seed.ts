@@ -143,6 +143,24 @@ async function main() {
       name: 'Tes Kraepelin',
       type: TestType.KRAEPELIN,
       version: 1,
+      /**
+       * BELUM AKTIF saat dibuat, walau halaman pengerjaannya sudah ada.
+       *
+       * Bukan karena modulnya belum siap, melainkan karena deret angkanya belum
+       * masuk: seed hanya membuat definisinya, dan `npm run import:kraepelin`
+       * yang mengisi kolomnya. Definisi aktif dengan bank soal kosong berarti
+       * kandidat bisa dikirimi test yang tidak punya satu soal pun.
+       *
+       * `isActive: false` menutup dua pintu sekaligus, bukan cuma
+       * menyembunyikan tombolnya: daftar pembuatan link menyaringnya, DAN
+       * createTestSession() menolak kode test yang tidak aktif — jadi lewat API
+       * langsung pun tidak bisa.
+       *
+       * Nyalakan setelah importer dijalankan:
+       *   npm run tes:aktif -- --kode KRAEPELIN
+       * Perintah itu menolak menyalakan test yang bank soalnya masih kosong.
+       */
+      isActive: false,
       durationSeconds: 18 * 60,
       scoringMethod: ScoringMethod.KRAEPELIN_SPEED_ACCURACY,
       formulaVersion: 'v1',

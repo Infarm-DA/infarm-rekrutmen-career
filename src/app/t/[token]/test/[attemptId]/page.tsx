@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { bolehBukaAttempt, resolveCandidateSession, timeState } from '@/lib/candidate-session';
 import BelbinRunner from './BelbinRunner';
 import DiscRunner from './DiscRunner';
+import KraepelinRunner from './KraepelinRunner';
 import PapiRunner from './PapiRunner';
 import StartPanel from './StartPanel';
 
@@ -54,13 +55,20 @@ export default async function TestPage({
         name={def.name}
         durationSeconds={attempt.durationSeconds}
         itemCount={def.items.length}
-        itemLabel={def.type === TestType.DISC ? 'blok' : 'soal'}
+        itemLabel={
+          def.type === TestType.DISC ? 'blok' : def.type === TestType.KRAEPELIN ? 'kolom' : 'soal'
+        }
         instructions={def.instructions}
       />
     );
   }
 
-  const SUPPORTED: TestType[] = [TestType.DISC, TestType.BELBIN, TestType.PAPI_KOSTICK];
+  const SUPPORTED: TestType[] = [
+    TestType.DISC,
+    TestType.BELBIN,
+    TestType.PAPI_KOSTICK,
+    TestType.KRAEPELIN,
+  ];
   if (!SUPPORTED.includes(def.type)) {
     return (
       <main className="mx-auto max-w-2xl p-6">
@@ -86,6 +94,29 @@ export default async function TestPage({
 
   // Sisa waktu awal diambil dari SERVER, bukan dihitung di browser.
   const time = timeState(attempt);
+
+  if (def.type === TestType.KRAEPELIN) {
+    const config = (def.config as Record<string, unknown> | null) ?? {};
+    const tempoDetik = typeof config.tempoDetik === 'number' ? config.tempoDetik : 15;
+
+    return (
+      <KraepelinRunner
+        token={params.token}
+        attemptId={attempt.id}
+        testName={def.name}
+        instructions={def.instructions}
+        tempoDetik={tempoDetik}
+        kolom={def.items.map((item) => ({
+          id: item.id,
+          itemNumber: item.itemNumber,
+          angka: ((item.payload as { angka?: number[] } | null)?.angka ?? []),
+        }))}
+        // Kolom yang jawabannya sudah tersimpan dilewati. Kandidat yang
+        // browsernya mati di tengah jalan melanjutkan, bukan mengulang.
+        sudahDikerjakan={attempt.responses.map((r) => r.itemNumber)}
+      />
+    );
+  }
 
   if (def.type === TestType.PAPI_KOSTICK) {
     const savedChoices = Object.fromEntries(
