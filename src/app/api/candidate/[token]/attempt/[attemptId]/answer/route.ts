@@ -6,6 +6,7 @@ import {
   answerPayloadSchema,
   belbinAnswerSchema,
   discAnswerSchema,
+  kraepelinAnswerSchema,
   papiAnswerSchema,
   BELBIN_POINTS_PER_ITEM,
 } from '@/lib/validation';
@@ -124,6 +125,36 @@ export async function POST(
       return NextResponse.json({ message: 'Pilihan tidak dikenali.' }, { status: 400 });
     }
     answer = papi.data;
+  }
+
+  if (attempt.testDefinition.type === TestType.KRAEPELIN) {
+    const kra = kraepelinAnswerSchema.safeParse(answer);
+    if (!kra.success) {
+      return NextResponse.json({ message: 'Jawaban tidak valid.' }, { status: 400 });
+    }
+
+    /**
+     * Jawaban tidak boleh lebih banyak daripada penjumlahan yang tersedia di
+     * kolomnya. Kolom sepanjang N angka hanya punya N-1 pasangan.
+     *
+     * Ditolak di sini, bukan dibiarkan lewat lalu dirapikan engine: kelebihan
+     * jawaban berarti runner dan deret angkanya tidak sepaham, dan itu masalah
+     * yang harus ketahuan sekarang — bukan berbulan-bulan kemudian lewat skor
+     * yang ganjil.
+     */
+    const angka = (item.payload as { angka?: unknown } | null)?.angka;
+    const tersedia = Array.isArray(angka) ? angka.length - 1 : 0;
+    if (tersedia <= 0) {
+      return NextResponse.json({ message: 'Kolom ini tidak punya deret angka.' }, { status: 400 });
+    }
+    if (kra.data.jawaban.length > tersedia) {
+      return NextResponse.json(
+        { message: `Kolom ${item.itemNumber} hanya punya ${tersedia} penjumlahan.` },
+        { status: 400 },
+      );
+    }
+
+    answer = kra.data;
   }
 
   await prisma.rawResponse.upsert({

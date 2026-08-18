@@ -1,0 +1,6 @@
+-- AlterEnum
+ALTER TYPE "ScoringMethod" ADD VALUE 'KRAEPELIN_SPEED_ACCURACY';
+
+-- AlterEnum
+ALTER TYPE "TestType" ADD VALUE 'KRAEPELIN';
+

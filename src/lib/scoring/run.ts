@@ -40,6 +40,7 @@ export async function calculateAttemptResult(attemptId: string) {
     items: def.items.map((item) => ({
       id: item.id,
       itemNumber: item.itemNumber,
+      payload: item.payload,
       options: item.options.map((o) => ({
         id: o.id,
         optionKey: o.optionKey,
@@ -54,6 +55,7 @@ export async function calculateAttemptResult(attemptId: string) {
       itemNumber: r.itemNumber,
       answer: r.answer,
       isLate: r.isLate,
+      answeredAt: r.answeredAt,
     })),
     config: (def.config as Record<string, unknown> | null) ?? null,
     norm,

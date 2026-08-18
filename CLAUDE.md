@@ -67,6 +67,8 @@ npm run import:disc-profiles # 40 rumus + rujukan kepribadian
 npm run import:belbin
 npm run import:papi
 npm run import:papi-norms
+npm run import:kraepelin        # deret angka per kolom
+npm run buat:kolom-kraepelin    # bangkitkan ulang deret angkanya (benih tetap)
 
 npm run cek:papi-norms       # periksa rentang papi-norms.csv, TANPA database
 npm run cek:tahap            # periksa pembacaan tahap corong, TANPA database
@@ -74,6 +76,7 @@ npm run cek:tahap            # periksa pembacaan tahap corong, TANPA database
 npm run verify:disc          # uji engine dengan data asli, TANPA database
 npm run verify:belbin
 npm run verify:papi
+npm run verify:kraepelin
 
 npm run link                 # buat link kandidat dari terminal
 npm run set-password -- --email admin@infarm.co.id
@@ -85,7 +88,7 @@ npm run posisi:rapikan -- --tulis # benar-benar menyimpan
 **`npm run lint` belum dikonfigurasi** — memanggilnya memunculkan wizard
 interaktif yang menggantung. Pakai `npm run typecheck` sebagai gantinya.
 
-Tidak ada test runner (Jest/Vitest). Yang menggantikannya adalah ketiga
+Tidak ada test runner (Jest/Vitest). Yang menggantikannya adalah keempat
 `verify:*` — skrip mandiri yang membaca berkas di `prisma/data/` dan menjalankan
 engine scoring langsung, tanpa menyentuh database. **Jalankan yang relevan
 setiap kali menyentuh apa pun di `src/lib/scoring/` atau `prisma/data/`.**
@@ -188,6 +191,30 @@ Konversi skor mentah → kategori berasal dari `norm_tables` / `norm_bands`,
 berversi, dan `test_results.norm_table_id` mencatat norma mana yang dipakai saat
 hasil itu dihitung. Engine menerimanya lewat `input.norm`, tidak pernah
 memuatnya sendiri.
+
+### Kraepelin: satu soal = satu KOLOM
+
+Berbeda sendiri dari tiga test lain, dan perbedaannya disengaja:
+
+- Satu `TestItem` = satu kolom; deret angkanya di `TestItem.payload`. Tidak ada
+  `TestItemOption` sama sekali.
+- Satu penyimpanan = satu kolom, bukan satu penjumlahan. Dengan tempo 15 detik,
+  menyimpan tiap penjumlahan berarti satu permintaan tiap setengah detik — dan
+  tersendat sedikit saja, yang rusak justru hal yang sedang diukur.
+- Tempo per kolom dihitung di **browser**; `deadlineAt` server hanya batas luar
+  yang menutup attempt terlantar. Karena itu engine membandingkan waktu versi
+  kandidat dengan jam server dan menaruh selisihnya sebagai **peringatan**,
+  bukan penolakan.
+
+Engine `v1` sengaja **tidak** menghitung panker/tianker/janker/hanker —
+definisinya berbeda antar sumber, dan memilih sendiri berarti menerbitkan angka
+yang kelihatan sah padahal belum tentu sesuai lembar kerja HRD. Yang dihitung
+hanya yang pasti secara aritmetika, dengan nama apa adanya. Pemetaan ke keempat
+istilah itu masuk sebagai `v2` setelah HRD memberikan definisinya.
+
+Norma Kraepelin yang ada di HRD diturunkan dari pengerjaan **tulis tangan di
+kertas**. Mengetik dan menulis bukan kecepatan yang sama, dan selisihnya berbeda
+tiap orang — jadi norma itu **tidak boleh** dipakai untuk versi ketik ini.
 
 ### Corong rekrutmen: tahap dihitung, tidak disimpan
 

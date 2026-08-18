@@ -71,6 +71,14 @@ export type ScoringInput = {
   items: Array<{
     id: string;
     itemNumber: number;
+    /**
+     * Isi `TestItem.payload` apa adanya.
+     *
+     * Dibutuhkan test yang soalnya BUKAN daftar pilihan. Kraepelin memakainya
+     * untuk menyimpan deret angka satu kolom; tanpa ini engine tidak punya cara
+     * mengetahui jawaban yang benar. Engine lain mengabaikannya.
+     */
+    payload?: unknown;
     options: Array<{
       id: string;
       optionKey: string;
@@ -90,6 +98,15 @@ export type ScoringInput = {
     itemNumber: number;
     answer: unknown;
     isLate: boolean;
+    /**
+     * Jam SERVER saat jawaban ini tersimpan.
+     *
+     * Dipakai test yang waktunya dihitung di browser: membandingkannya dengan
+     * waktu versi kandidat adalah satu-satunya cara mengetahui kalau penghitung
+     * di browser diutak-atik. Hasilnya jadi PERINGATAN pada hasil, bukan
+     * penolakan — yang memutuskan artinya tetap manusia.
+     */
+    answeredAt?: Date | null;
   }>;
   /** Parameter dari test_definitions.config. */
   config: Record<string, unknown> | null;

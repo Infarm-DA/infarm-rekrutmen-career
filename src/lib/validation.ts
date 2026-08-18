@@ -45,6 +45,29 @@ export const papiAnswerSchema = z.object({
 });
 
 /**
+ * Jawaban Kraepelin untuk SATU KOLOM.
+ *
+ * Beda bentuk dari test lain, dan itu disengaja: satu penyimpanan = satu kolom,
+ * bukan satu penjumlahan. Dengan tempo 15 detik, menyimpan tiap penjumlahan
+ * berarti satu permintaan ke server tiap setengah detik — dan tersendat sedikit
+ * saja, yang rusak justru hal yang sedang diukur.
+ *
+ * `jawaban[i]` adalah satuan hasil penjumlahan pasangan ke-i, urut sesuai urutan
+ * kerja. Panjang array itu sendiri sudah menyatakan berapa yang dikerjakan, jadi
+ * tidak ada nilai kosong di tengah — kandidat tidak bisa melompat.
+ *
+ * `mulaiMs`/`selesaiMs` adalah jam BROWSER kandidat, dan memang tidak bisa
+ * dipercaya sepenuhnya. Gunanya sebagai pembanding terhadap jam server saat
+ * kiriman ini tiba: kalau keduanya berselisih jauh, engine menandainya sebagai
+ * peringatan pada hasil — bukan menolak jawabannya.
+ */
+export const kraepelinAnswerSchema = z.object({
+  jawaban: z.array(z.number().int().min(0).max(9)).max(500),
+  mulaiMs: z.number().int().nonnegative(),
+  selesaiMs: z.number().int().nonnegative(),
+});
+
+/**
  * Aturan password akun HRD. Angka & larangannya disamakan dengan
  * `npm run set-password` supaya syaratnya tidak berbeda antara terminal dan
  * layar — kalau berbeda, yang lebih longgar akan selalu jadi pintu masuknya.

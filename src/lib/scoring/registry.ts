@@ -2,6 +2,7 @@ import { ScoringMethod } from '@prisma/client';
 import type { ScoringEngine } from './types';
 import { scoreDisc } from './disc';
 import { scoreBelbin } from './belbin';
+import { scoreKraepelin } from './kraepelin';
 import { scorePapi } from './papi';
 
 /**
@@ -20,6 +21,12 @@ const engines: Partial<Record<ScoringMethod, Record<string, ScoringEngine>>> = {
   },
   [ScoringMethod.PAPI_PAIRED_COMPARISON]: {
     v1: scorePapi,
+  },
+  // v1 menghitung angka mentahnya saja. Pemetaan ke panker/tianker/janker/hanker
+  // masuk sebagai v2 begitu lembar kerja HRD tersedia — hasil lama tetap dibaca
+  // dengan v1, jadi tidak ada skor yang berubah arti belakangan.
+  [ScoringMethod.KRAEPELIN_SPEED_ACCURACY]: {
+    v1: scoreKraepelin,
   },
   // [ScoringMethod.HOLLAND_RIASEC_COUNT]: { v1: scoreHolland },
 };

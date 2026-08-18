@@ -39,6 +39,12 @@ enum TestType {
   BELBIN
   HOLLAND
   PAPI_KOSTICK
+  /// Kraepelin — hitung cepat berkolom, berpindah kolom tiap sekian detik.
+  ///
+  /// Berbeda sendiri dari empat yang lain: soalnya tidak punya pilihan
+  /// (`TestItemOption` kosong), satu `TestItem` = satu KOLOM, dan yang diukur
+  /// bukan isi jawabannya melainkan kecepatan serta kestabilannya.
+  KRAEPELIN
 }
 
 /// Menentukan fungsi scoring mana yang dipakai (lihat src/lib/scoring/registry.ts).
@@ -51,6 +57,8 @@ enum ScoringMethod {
   HOLLAND_RIASEC_COUNT
   /// PAPI Kostick: paired comparison 90 pasang -> 20 skala.
   PAPI_PAIRED_COMPARISON
+  /// Kraepelin: hitung benar/salah per kolom, lalu kecepatan & kestabilannya.
+  KRAEPELIN_SPEED_ACCURACY
 }
 
 /// Keputusan rekrutmen setelah hasil test dibaca.

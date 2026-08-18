@@ -119,6 +119,65 @@ async function main() {
     },
   });
   console.log(`Definisi test siap: ${papi.code} v${papi.version} (item bank masih kosong)`);
+
+  /**
+   * Kraepelin berbeda sendiri dari tiga di atas.
+   *
+   * `durationSeconds` di sini adalah **batas luar** yang dipegang server, bukan
+   * lamanya test. Lamanya test ditentukan tempo per kolom dikali jumlah kolom
+   * (50 x 15 detik = 12,5 menit), dan yang menghentikannya adalah runner-nya
+   * sendiri. Batas server hanya menutup attempt yang ditinggalkan — kalau
+   * disamakan persis, kandidat yang mulai terlambat beberapa detik akan
+   * kehilangan kolom terakhirnya tanpa sebab yang bisa dijelaskan.
+   *
+   * `config` di sini sengaja minimal: jumlah kolom dan panjangnya diisi oleh
+   * `npm run import:kraepelin` dari berkas datanya. Kalau dua-duanya ditulis di
+   * dua tempat, suatu saat keduanya akan berbeda — dan yang lebih berbahaya,
+   * tidak ada yang error, cuma skornya salah.
+   */
+  const kraepelin = await prisma.testDefinition.upsert({
+    where: { code_version: { code: 'KRAEPELIN', version: 1 } },
+    update: {},
+    create: {
+      code: 'KRAEPELIN',
+      name: 'Tes Kraepelin',
+      type: TestType.KRAEPELIN,
+      version: 1,
+      durationSeconds: 18 * 60,
+      scoringMethod: ScoringMethod.KRAEPELIN_SPEED_ACCURACY,
+      formulaVersion: 'v1',
+      instructions:
+        'Anda akan melihat satu kolom angka. Jumlahkan setiap dua angka yang ' +
+        'bersebelahan, lalu ketik SATUAN dari hasilnya — kalau hasilnya 12, ketik 2. ' +
+        'Kerjakan secepat dan seteliti mungkin.\n\n' +
+        'Setiap 15 detik kolom akan berpindah sendiri, di mana pun Anda berada. ' +
+        'Anda tidak bisa kembali ke kolom sebelumnya dan tidak bisa memperbaiki ' +
+        'jawaban yang sudah diketik. Kolom tidak perlu diselesaikan — memang ' +
+        'dibuat lebih panjang daripada yang bisa dikerjakan siapa pun.\n\n' +
+        'Test ini memakai tombol angka di keyboard, jadi kerjakan dari komputer ' +
+        'atau laptop.',
+      config: {
+        /** Tempo perpindahan kolom, detik. Ditetapkan HRD, 14 Agustus 2026. */
+        tempoDetik: 15,
+        /**
+         * Arah pengerjaan di dalam kolom, untuk TAMPILAN saja.
+         * Deret angka di berkas data sudah tersimpan menurut urutan kerja, jadi
+         * engine tidak perlu tahu arahnya.
+         *
+         * BELUM DIKONFIRMASI HRD — versi Indonesia umumnya dari bawah ke atas,
+         * tapi harus disamakan dengan buku yang dipakai Infarm.
+         */
+        arah: 'BAWAH_KE_ATAS',
+        /** Satu kolom latihan sebelum yang dinilai, seperti administrasi aslinya. */
+        kolomLatihan: 1,
+        scoreSets: ['MAIN'],
+        // jumlahKolom & panjangKolom diisi importer dari berkas datanya.
+      },
+    },
+  });
+  console.log(
+    `Definisi test siap: ${kraepelin.code} v${kraepelin.version} (deret angka masih kosong)`,
+  );
 }
 
 main()
