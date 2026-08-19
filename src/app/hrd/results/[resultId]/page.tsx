@@ -210,6 +210,12 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                 skorKetelitian={
                   typeof summary.skorKetelitian === 'number' ? summary.skorKetelitian : null
                 }
+                skorNol={Number(summary.skorNol ?? 0)}
+                penandaSeharusnya={
+                  typeof summary.penandaSeharusnya === 'number' ? summary.penandaSeharusnya : null
+                }
+                selisihPindah={Number(summary.selisihPindah ?? 0)}
+                totalSalah={Number(summary.totalSalah ?? 0)}
                 normaNama={typeof summary.normaNama === 'string' ? summary.normaNama : null}
                 normaVersi={typeof summary.normaVersi === 'number' ? summary.normaVersi : null}
               />

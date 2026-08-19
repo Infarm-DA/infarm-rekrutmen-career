@@ -50,6 +50,10 @@ export function KraepelinGridProfile({
   soalTerakhir,
   skorKecepatan,
   skorKetelitian,
+  skorNol,
+  penandaSeharusnya,
+  selisihPindah,
+  totalSalah,
   normaNama,
   normaVersi,
 }: {
@@ -65,6 +69,11 @@ export function KraepelinGridProfile({
   /** Skor 1..7 hasil konversi norma. Null = tidak ada norma yang cocok. */
   skorKecepatan: number | null;
   skorKetelitian: number | null;
+  /** Kolom antara pada lembar kerja HRD. */
+  skorNol: number;
+  penandaSeharusnya: number | null;
+  selisihPindah: number;
+  totalSalah: number;
   normaNama: string | null;
   normaVersi: number | null;
 }) {
@@ -104,6 +113,76 @@ export function KraepelinGridProfile({
         <Skala label="Kecepatan" skor={skorKecepatan} dasar={`${benar} jawaban benar`} />
         <Skala label="Ketelitian" skor={skorKetelitian} dasar={`${salah} jawaban salah`} />
       </div>
+
+      {/* Kolom-kolom antara pada lembar kerja HRD. Ditampilkan supaya hasil di
+          layar bisa disandingkan baris demi baris dengan berkas Excel mereka —
+          tapi ketiganya TIDAK ikut menentukan nilai di aplikasi. */}
+      <details className="mt-3">
+        <summary className="cursor-pointer text-xs text-slate-500">
+          Angka pembanding lembar kerja (tidak menentukan nilai)
+        </summary>
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full text-xs">
+            <tbody className="tabular-nums">
+              <HitungBaris
+                label="Benar"
+                nilai={benar}
+                rumus="jawaban cocok dengan kuncinya — dasar Kecepatan"
+                tebal
+              />
+              <HitungBaris
+                label="Salah"
+                nilai={salah}
+                rumus="jawaban tidak cocok — dasar Ketelitian"
+                tebal
+              />
+              <HitungBaris label="Jumlah pindah" nilai={jumlahPindah} rumus="soal yang hangus jadi penanda" />
+              <HitungBaris label="Skor 0" nilai={skorNol} rumus={`${jumlahPindah} pindah + ${salah} salah`} />
+              <HitungBaris
+                label="Selisih pindah"
+                nilai={selisihPindah}
+                rumus={
+                  penandaSeharusnya === null
+                    ? 'tidak bisa dihitung — config belum diisi'
+                    : `${penandaSeharusnya} − ${jumlahPindah}`
+                }
+              />
+              <HitungBaris label="Total salah" nilai={totalSalah} rumus={`${salah} + ${selisihPindah}`} />
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-2 text-xs text-slate-500">
+          Tiga baris terakhir <strong>tidak menentukan nilai apa pun</strong> di aplikasi — ada di
+          sini supaya bisa disandingkan dengan berkas Excel HRD. Pada tes manual, selisih pindah
+          ikut menambah jumlah salah; di aplikasi tidak, karena perpindahan berjalan otomatis
+          sehingga kandidat hanya bisa berkelebihan <strong>waktu</strong>, bukan berkelebihan soal
+          — dan sisa waktu tidak bisa dipakai apa-apa karena jawaban sebelumnya tidak bisa
+          dikoreksi.
+        </p>
+        <p className="mt-1 text-xs text-slate-500">
+          Akibatnya, untuk angka mentah yang sama, <strong>nilai ketelitian di sini bisa berbeda
+          dari hitungan Excel</strong>. Itu bukan salah hitung.
+        </p>
+      </details>
+
+      {selisihPindah > 0 ? (
+        <p className="mt-3 rounded border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+          {soalTerakhir >= jumlahSoal ? (
+            <>
+              Kandidat menyelesaikan <strong>seluruh {jumlahSoal} soal</strong> sebelum waktunya
+              habis, sehingga penanda terjadi {jumlahPindah} kali dari {penandaSeharusnya}. Nilainya
+              tidak dikurangi — sisa waktu tidak bisa dipakai apa-apa.
+            </>
+          ) : (
+            <>
+              Pengerjaan berhenti lebih awal: penanda terjadi {jumlahPindah} kali dari{' '}
+              {penandaSeharusnya}, dan hanya <strong>{dikerjakan} soal</strong> yang dijawab.
+              Nilainya tidak dikurangi, tapi ketelitian di sini diukur dari jawaban sesedikit itu —
+              jangan dibaca setara dengan kandidat yang mengerjakan penuh.
+            </>
+          )}
+        </p>
+      ) : null}
 
       {skorKecepatan === null || skorKetelitian === null ? (
         <p className="mt-3 rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
@@ -383,6 +462,30 @@ function Angka({
       </p>
       {catatan ? <p className="mt-0.5 text-xs text-slate-400">{catatan}</p> : null}
     </div>
+  );
+}
+
+function HitungBaris({
+  label,
+  nilai,
+  rumus,
+  tebal,
+}: {
+  label: string;
+  nilai: number;
+  rumus: string;
+  tebal?: boolean;
+}) {
+  return (
+    <tr className="border-b border-slate-100">
+      <td className={`py-1 pr-3 ${tebal ? 'font-semibold text-slate-900' : 'text-slate-600'}`}>
+        {label}
+      </td>
+      <td className={`py-1 pr-4 text-right ${tebal ? 'font-semibold' : ''} text-slate-900`}>
+        {nilai}
+      </td>
+      <td className="py-1 text-slate-400">{rumus}</td>
+    </tr>
   );
 }
 

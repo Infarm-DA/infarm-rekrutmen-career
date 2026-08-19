@@ -220,6 +220,57 @@ export function scoreKraepelinGrid(input: ScoringInput): ScoringResult {
   const akurasi = dikerjakan > 0 ? Math.round((benar / dikerjakan) * 1000) / 10 : 0;
 
   /**
+   * Berapa penanda yang SEHARUSNYA terjadi kalau kandidat mengerjakan penuh.
+   *
+   * 8 menit / 15 detik = 32 bagian, dan 32 bagian dipisahkan 31 batas. Dihitung
+   * dari config, bukan ditulis 31 di sini — kalau durasi atau temponya diubah
+   * dan angka ini tertinggal, angka pembandingnya ikut salah tanpa memunculkan
+   * error.
+   */
+  const cfg = input.config ?? {};
+  const durasiTesDetik = typeof cfg.durasiTesDetik === 'number' ? cfg.durasiTesDetik : null;
+  const tempoDetik = typeof cfg.tempoDetik === 'number' ? cfg.tempoDetik : null;
+  const penandaSeharusnya =
+    durasiTesDetik && tempoDetik && tempoDetik > 0
+      ? Math.max(0, Math.floor(durasiTesDetik / tempoDetik) - 1)
+      : null;
+
+  /**
+   * KOLOM ANTARA LEMBAR KERJA HRD — ditampilkan, TIDAK ikut menentukan skor.
+   *
+   *   skor 0         = jumlah pindah + salah
+   *   salah          = skor 0 - jumlah pindah
+   *   selisih pindah = 31 - jumlah pindah
+   *   total salah    = salah + selisih pindah
+   *
+   * Pada tes MANUAL, selisih itu ikut menentukan nilai dan berlaku dua arah:
+   * pindah lebih dari 31 -> kelebihannya dihitung sebagai benar; kurang dari 31
+   * -> kekurangannya dihitung sebagai salah. Gunanya menaksir jumlah salah yang
+   * sebenarnya, karena kandidat dikhawatirkan curang. (Alasan persisnya masih
+   * ditanyakan HRD ke psikolog — jangan menebak-nebak di sini.)
+   *
+   * Di aplikasi, koreksi itu TIDAK DIPAKAI. Keputusan HRD, 19 Agustus 2026,
+   * dengan alasan yang sudah dipastikan:
+   *
+   *   - Perpindahan berjalan otomatis, jadi jumlah pindah tidak pernah MELEBIHI
+   *     31. Arah pertama rumus itu mustahil terjadi.
+   *   - Kurang dari 31 hanya berarti kandidat kehabisan soal lebih cepat. Yang
+   *     ia dapat cuma SISA WAKTU, bukan sisa soal — dan sisa waktu tidak bisa
+   *     dipakai apa-apa, karena soal tidak bisa ditambah dan jawaban sebelumnya
+   *     tidak bisa dikoreksi.
+   *
+   * Tidak ada keuntungan yang perlu dinetralkan, jadi tidak ada yang dikurangi:
+   * kecepatan murni dari jumlah benar, ketelitian murni dari jumlah salah.
+   *
+   * Angkanya tetap dihitung dan ditampilkan supaya hasil di layar bisa
+   * disandingkan baris demi baris dengan berkas Excel HRD.
+   */
+  const selisihPindah =
+    penandaSeharusnya === null ? 0 : Math.max(0, penandaSeharusnya - jumlahPindah);
+  const skorNol = jumlahPindah + salah;
+  const totalSalah = salah + selisihPindah;
+
+  /**
    * Dua skala utama. `rawScore`-nya angka mentah yang dicocokkan, `normedScore`
    * skor 1..7 hasil konversi norma.
    *
@@ -230,6 +281,8 @@ export function scoreKraepelinGrid(input: ScoringInput): ScoringResult {
    */
   const skala: Array<{ dimension: string; rawScore: number }> = [
     { dimension: 'KECEPATAN', rawScore: benar },
+    // Jumlah SALAH apa adanya, bukan "total salah" — koreksi selisih pindah
+    // tidak dipakai di aplikasi. Lihat catatan panjang di atas.
     { dimension: 'KETELITIAN', rawScore: salah },
   ];
 
@@ -341,21 +394,68 @@ export function scoreKraepelinGrid(input: ScoringInput): ScoringResult {
   steps.push({
     step: 4,
     label: 'Mengubah jumlah benar & salah menjadi skor 1-7',
-    description: input.norm
-      ? `Jumlah benar (${benar}) dicocokkan ke skala KECEPATAN, jumlah salah (${salah}) ke ` +
-        'skala KETELITIAN. Keduanya 1-7 dan keduanya "7 = terbaik" — pada KETELITIAN, ' +
-        `makin sedikit salah makin tinggi skornya. Batas rentangnya berasal dari tabel ` +
-        `norma "${input.norm.name}" versi ${input.norm.version}, bukan dari program.`
-      : 'Tidak ada tabel norma aktif, jadi kedua skor dikosongkan. Yang bisa dibaca hanya ' +
-        'angka mentahnya.',
+    description:
+      (input.norm
+        ? `Jumlah benar (${benar}) dicocokkan ke skala KECEPATAN, jumlah salah (${salah}) ke ` +
+          'skala KETELITIAN. Keduanya 1-7 dan keduanya "7 = terbaik" — pada KETELITIAN, ' +
+          'makin sedikit salah makin tinggi skornya. Batas rentangnya berasal dari tabel ' +
+          `norma "${input.norm.name}" versi ${input.norm.version}, bukan dari program.`
+        : 'Tidak ada tabel norma aktif, jadi kedua skor dikosongkan. Yang bisa dibaca hanya ' +
+          'angka mentahnya.') +
+      '\n\nAngka pembanding lembar kerja HRD, DITAMPILKAN SAJA dan tidak ikut menentukan ' +
+      `skor: skor 0 = ${jumlahPindah} + ${salah} = ${skorNol}; selisih pindah = ` +
+      `${penandaSeharusnya ?? '?'} - ${jumlahPindah} = ${selisihPindah}; total salah = ` +
+      `${salah} + ${selisihPindah} = ${totalSalah}. Pada tes manual, selisih itu ikut ` +
+      'menentukan nilai; di aplikasi tidak, karena perpindahan berjalan otomatis sehingga ' +
+      'kandidat hanya bisa berkelebihan WAKTU, bukan berkelebihan soal — dan sisa waktu tidak ' +
+      'bisa dipakai apa-apa karena jawaban sebelumnya tidak bisa dikoreksi. (Keputusan HRD, ' +
+      '19 Agustus 2026.)',
     input: { benar, salah },
-    output: { KECEPATAN: skorKecepatan ?? '—', KETELITIAN: skorKetelitian ?? '—' },
+    output: {
+      KECEPATAN: skorKecepatan ?? '—',
+      KETELITIAN: skorKetelitian ?? '—',
+      pembandingLembarKerja: { skorNol, jumlahPindah, penandaSeharusnya, selisihPindah, totalSalah },
+    },
+    formula: 'KECEPATAN <- benar; KETELITIAN <- salah',
   });
 
   if (!input.norm) {
     warnings.push(
       'Tidak ada tabel norma aktif, sehingga skor Kecepatan dan Ketelitian tidak bisa ' +
         'ditentukan dan ditampilkan sebagai "—". Jalankan npm run import:kraepelin-norma.',
+    );
+  }
+
+  if (penandaSeharusnya === null) {
+    warnings.push(
+      'config.durasiTesDetik atau config.tempoDetik belum diisi, sehingga angka pembanding ' +
+        '"selisih pindah" pada rincian tidak bisa dihitung. Skor Kecepatan dan Ketelitian ' +
+        'TIDAK terpengaruh — keduanya dihitung dari jumlah benar dan salah saja. ' +
+        'Jalankan npm run db:seed untuk melengkapinya.',
+    );
+  } else if (selisihPindah > 0) {
+    /**
+     * Dua sebab yang berbeda, gejalanya sama — dan HRD perlu tahu bedanya.
+     *
+     * Kehabisan soal itu PRESTASI: kandidat menyelesaikan seluruh bank soal
+     * sebelum waktunya habis. Berhenti sendiri itu lain hal. Kalau keduanya
+     * dijelaskan dengan kalimat yang sama, kandidat terbaik akan terbaca seperti
+     * kandidat yang menyerah.
+     *
+     * Keduanya keterangan, bukan peringatan: tidak ada nilai yang berkurang.
+     */
+    const kehabisanSoal = items.length > 0 && soalTerakhir >= items[items.length - 1].itemNumber;
+    warnings.push(
+      kehabisanSoal
+        ? `Kandidat menyelesaikan seluruh ${items.length} soal sebelum waktunya habis, sehingga ` +
+          `penanda terjadi ${jumlahPindah} kali dari ${penandaSeharusnya}. Nilainya TIDAK ` +
+          'dikurangi: sisa waktu tidak bisa dipakai apa-apa karena soal tidak ditambah dan ' +
+          'jawaban sebelumnya tidak bisa dikoreksi. Perhatikan bahwa berkas Excel HRD memakai ' +
+          'aturan lain untuk tes manual, jadi angka ketelitiannya bisa berbeda dari yang di sini.'
+        : `Pengerjaan berhenti lebih awal: penanda terjadi ${jumlahPindah} kali dari ` +
+          `${penandaSeharusnya} yang seharusnya, dan hanya ${dikerjakan} soal yang dijawab. ` +
+          'Nilainya tidak dikurangi, tapi Ketelitian di sini dihitung dari jawaban sesedikit itu ' +
+          '— jangan dibaca setara dengan ketelitian kandidat yang mengerjakan penuh.',
     );
   }
 
@@ -387,20 +487,25 @@ export function scoreKraepelinGrid(input: ScoringInput): ScoringResult {
   }
 
   /**
-   * Kehabisan soal sebelum waktunya perlu diberitahukan.
+   * Kehabisan soal membuat skala Kecepatan mentok.
    *
-   * Tes dirancang supaya soalnya tidak habis: 130 soal untuk 8 menit. Kandidat
-   * yang menghabiskannya lebih cepat berhenti sebelum 31 penanda terjadi, jadi
-   * jawaban yang bisa ia kumpulkan LEBIH banyak daripada 99 — bukan karena lebih
-   * hebat dari kandidat lain, tapi karena penandanya lebih sedikit. HRD sudah
-   * memutuskan angka di atas 99 tetap skor 7, jadi ini tidak mengubah hasilnya;
-   * yang perlu diketahui adalah bank soalnya sudah kekecilan.
+   * Ini BUKAN cacat rancangan: bank soalnya memang disusun supaya kandidat
+   * terbaik pas menghabiskannya, dan 99 di puncak skala justru angka
+   * habis-terpakai itu. Yang perlu diketahui HRD hanya satu — begitu bank soal
+   * habis, skala berhenti membedakan. Dua kandidat yang sama-sama menghabiskan
+   * soal dengan jumlah benar berbeda bisa sama-sama mendapat skor 7.
    */
-  if (items.length > 0 && soalTerakhir >= items[items.length - 1].itemNumber) {
+  if (
+    items.length > 0 &&
+    soalTerakhir >= items[items.length - 1].itemNumber &&
+    benar > 99 // di bawah itu skalanya masih membedakan, jadi tidak perlu diributkan
+  ) {
     warnings.push(
-      `Kandidat menghabiskan seluruh ${items.length} soal sebelum waktunya berakhir, sehingga ` +
-        `penandanya hanya ${jumlahPindah} kali. Skor Kecepatan tetap sah, tapi bank soalnya ` +
-        'perlu ditambah supaya kandidat tercepat pun tidak kehabisan.',
+      `Kandidat menghabiskan seluruh ${items.length} soal dan mengumpulkan ${benar} jawaban benar ` +
+        '— di atas 99, yaitu angka tertinggi yang dirancang. Skor Kecepatan tetap 7 dan tetap sah, ' +
+        'tapi pada rentang ini skalanya sudah tidak membedakan: kandidat lain dengan jumlah benar ' +
+        'berbeda bisa mendapat skor yang sama. Pakai jumlah benar mentahnya untuk membandingkan ' +
+        'kandidat-kandidat terbaik.',
     );
   }
 
@@ -414,6 +519,11 @@ export function scoreKraepelinGrid(input: ScoringInput): ScoringResult {
       benar,
       salah,
       akurasi,
+      // Kolom-kolom lembar kerja HRD, dinamai sama supaya bisa disandingkan.
+      skorNol,
+      penandaSeharusnya,
+      selisihPindah,
+      totalSalah,
       skorKecepatan,
       skorKetelitian,
       normaNama: input.norm?.name ?? null,

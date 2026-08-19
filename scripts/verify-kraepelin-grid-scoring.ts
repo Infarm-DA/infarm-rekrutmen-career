@@ -97,6 +97,7 @@ function jalankan(
   soalTeks: string[],
   jawaban: Jawaban[],
   norm: NormLookup | null = null,
+  config: Record<string, unknown> | null = null,
 ): ReturnType<typeof scoreKraepelinGrid> {
   const items = soalTeks.map((t, i) => ({
     id: `item-${i + 1}`,
@@ -124,7 +125,7 @@ function jalankan(
   return scoreKraepelinGrid({
     items,
     responses,
-    config: null,
+    config,
     norm,
     profileRules: null,
     dimensionRefs: null,
@@ -132,16 +133,33 @@ function jalankan(
   });
 }
 
-/** Menjalankan N soal identik yang jawabannya diketahui, dengan norma terpasang. */
-function jalankanBanyak(benar: number, salah: number) {
+/**
+ * Config seperti yang dipakai sungguhan: 8 menit, tempo 15 detik.
+ * 480 / 15 = 32 bagian -> 31 batas, dan 31 itulah pembanding "selisih pindah".
+ */
+const CONFIG = { durasiTesDetik: 480, tempoDetik: 15 };
+
+/**
+ * Menjalankan sejumlah soal identik yang jawabannya diketahui.
+ *
+ * `pindah` menyisipkan penanda, `sisaTakDijawab` menyisakan soal yang tidak
+ * pernah dibuka — keduanya diperlukan untuk menguji denda selisih pindah.
+ */
+function jalankanBanyak(
+  benar: number,
+  salah: number,
+  pindah = 31,
+  config: Record<string, unknown> | null = CONFIG,
+) {
   // 1_ 2_ -> kunci 3. Jawab 3 untuk benar, 4 untuk salah.
   const s = '1_ 2_ 1 / 2 3 4 / 5 6 7';
-  const soal = Array.from({ length: benar + salah }, () => s);
   const jawaban: Jawaban[] = [
     ...Array.from({ length: benar }, () => 3 as Jawaban),
     ...Array.from({ length: salah }, () => 4 as Jawaban),
+    ...Array.from({ length: pindah }, () => 'PINDAH' as Jawaban),
   ];
-  return jalankan(soal, jawaban, NORMA);
+  const soal = Array.from({ length: jawaban.length }, () => s);
+  return jalankan(soal, jawaban, NORMA, config);
 }
 
 function skor(hasil: ReturnType<typeof scoreKraepelinGrid>, dimensi: string): number | undefined {
@@ -301,17 +319,44 @@ console.log('\nBerhenti di tengah & tidak menjawab');
 
 {
   /**
-   * Kehabisan soal justru yang harus diperingatkan, bukan berhenti di tengah.
-   * Kandidat yang menghabiskan bank soal berhenti sebelum semua penanda terjadi,
-   * jadi jawaban yang bisa ia kumpulkan lebih banyak daripada yang dirancang —
-   * dan itu tanda bank soalnya kekecilan, bukan tanda kandidatnya luar biasa.
+   * Menghabiskan bank soal tidak diributkan selama jumlah benarnya masih di
+   * bawah puncak skala — di rentang itu skalanya masih membedakan. Peringatan
+   * baru muncul kalau jumlah benar melewati 99, karena di atas itu skor 7 tidak
+   * lagi bisa memisahkan kandidat terbaik satu sama lain.
    */
-  const s = '1_ 2_ 1 / 2 3 4 / 5 6 7';
-  const hasil = jalankan([s, s, s], [3, 3, 3]);
+  const sedikit = jalankanBanyak(3, 0, 0, null);
   cek(
-    'menghabiskan seluruh soal -> ada peringatan bank soal kekecilan',
-    hasil.warnings.some((w) => w.includes('menghabiskan seluruh 3 soal')),
-    hasil.warnings.join(' | '),
+    'menghabiskan soal dengan jumlah benar kecil -> tidak diributkan',
+    !sedikit.warnings.some((w) => w.includes('tidak membedakan')),
+    sedikit.warnings.join(' | '),
+  );
+
+  const mentok = jalankanBanyak(105, 2, 25);
+  cek(
+    'menghabiskan soal dengan >99 benar -> diperingatkan skalanya mentok',
+    mentok.warnings.some((w) => w.includes('sudah tidak membedakan')),
+    mentok.warnings.join(' | '),
+  );
+  sama('  skornya tetap 7 dan tetap sah', skala(mentok, 'KECEPATAN'), 7);
+}
+
+{
+  // Kehabisan soal dan berhenti sendiri sama-sama menghasilkan selisih pindah,
+  // tapi HRD perlu bisa membedakannya: yang satu prestasi, yang satu bukan.
+  const kehabisan = jalankanBanyak(60, 5, 20);
+  cek(
+    'kehabisan soal dijelaskan sebagai menyelesaikan seluruh soal',
+    kehabisan.warnings.some((w) => w.includes('menyelesaikan seluruh')),
+    kehabisan.warnings.join(' | '),
+  );
+
+  const s = '1_ 2_ 1 / 2 3 4 / 5 6 7';
+  const jawaban: Jawaban[] = [3, 3, 'PINDAH', null, null, null];
+  const berhenti = jalankan(Array.from({ length: 6 }, () => s), jawaban, NORMA, CONFIG);
+  cek(
+    'berhenti sendiri dijelaskan sebagai berhenti lebih awal',
+    berhenti.warnings.some((w) => w.includes('berhenti lebih awal')),
+    berhenti.warnings.join(' | '),
   );
 }
 
@@ -446,6 +491,125 @@ function skala(hasil: ReturnType<typeof scoreKraepelinGrid>, dimensi: string): n
     hasil.finalScores.find((s) => s.dimension === 'KECEPATAN')?.normBandId !== null,
   );
   sama('  audit trail menyebut normanya', hasil.calculationSteps.length, 4);
+}
+
+// ---------------------------------------------------------------------------
+console.log('\nBaris asli lembar kerja HRD (85 benar, 30 pindah, 8 salah)');
+// ---------------------------------------------------------------------------
+{
+  /**
+   * Satu baris utuh dari lembar kerja HRD beserta seluruh kolom antaranya.
+   * Ini contoh terpenting di berkas ini: kalau rumusnya bergeser satu langkah
+   * pun, salah satu kolom di bawah tidak akan cocok.
+   *
+   *   BENAR 85 | SKOR 0 38 | JUMLAH PINDAH 30 | SALAH 8
+   *   SELISIH PINDAH 1 | TOTAL SALAH 9 | KECEPATAN 4 | KETELITIAN 2
+   */
+  const hasil = jalankanBanyak(85, 8, 30);
+
+  sama('BENAR = 85', hasil.summary.benar, 85);
+  sama('SKOR 0 = pindah + salah = 38', hasil.summary.skorNol, 38);
+  sama('JUMLAH PINDAH = 30', hasil.summary.jumlahPindah, 30);
+  sama('SALAH = skor 0 - pindah = 8', hasil.summary.salah, 8);
+  sama('SELISIH PINDAH = 31 - 30 = 1', hasil.summary.selisihPindah, 1);
+  sama('TOTAL SALAH = 8 + 1 = 9', hasil.summary.totalSalah, 9);
+  sama('KECEPATAN dari 85 benar = 4', skala(hasil, 'KECEPATAN'), 4);
+
+  /**
+   * DI SINI APLIKASI SENGAJA BERBEDA DARI EXCEL HRD.
+   *
+   * Excel memberi Ketelitian 2, karena pada tes MANUAL selisih pindah ikut
+   * menambah jumlah salah (8 + 1 = 9 -> skor 2). Aplikasi memberi 3, dari
+   * jumlah salah apa adanya (8 -> skor 3).
+   *
+   * Keputusan HRD, 19 Agustus 2026: koreksi itu tidak dipakai di aplikasi.
+   * Perpindahan berjalan otomatis, jadi kandidat tidak mungkin berkelebihan
+   * pindah, dan kekurangan pindah cuma berarti ia kehabisan soal lebih cepat —
+   * yang ia dapat hanya SISA WAKTU, dan sisa waktu tidak bisa dipakai apa-apa
+   * karena soal tidak ditambah dan jawaban sebelumnya tidak bisa dikoreksi.
+   *
+   * Perbedaan ini DISENGAJA. Kalau suatu saat uji ini gagal karena hasilnya
+   * jadi 2, berarti ada yang memasang kembali koreksi selisih pindah.
+   */
+  sama('KETELITIAN dari SALAH 8 = 3 (Excel memberi 2 — beda ini disengaja)', skala(hasil, 'KETELITIAN'), 3);
+  sama(
+    '  angka mentah KETELITIAN = jumlah salah, bukan total salah',
+    hasil.finalScores.find((s) => s.dimension === 'KETELITIAN')?.rawScore,
+    8,
+  );
+  cek(
+    '  kolom pembanding tetap dihitung untuk disandingkan dengan Excel',
+    hasil.summary.skorNol === 38 && hasil.summary.totalSalah === 9,
+    JSON.stringify({ skorNol: hasil.summary.skorNol, totalSalah: hasil.summary.totalSalah }),
+  );
+}
+
+// ---------------------------------------------------------------------------
+console.log('\nSelisih pindah tidak boleh menyentuh nilai');
+// ---------------------------------------------------------------------------
+{
+  /**
+   * Inti keputusan 19 Agustus 2026: berapa pun penandanya, skor hanya bergantung
+   * pada jumlah benar dan jumlah salah. Diuji dengan menahan benar & salah tetap
+   * lalu mengubah-ubah jumlah penandanya.
+   */
+  const penuh = jalankanBanyak(90, 4, 31);
+  const kurang = jalankanBanyak(90, 4, 20);
+  const jauhKurang = jalankanBanyak(90, 4, 3);
+
+  sama('31 penanda -> Ketelitian 5', skala(penuh, 'KETELITIAN'), 5);
+  sama('20 penanda -> Ketelitian tetap 5', skala(kurang, 'KETELITIAN'), 5);
+  sama('3 penanda  -> Ketelitian tetap 5', skala(jauhKurang, 'KETELITIAN'), 5);
+  sama('  Kecepatan juga tidak bergeser', skala(jauhKurang, 'KECEPATAN'), skala(penuh, 'KECEPATAN'));
+
+  /**
+   * Menjawab lima soal dengan sempurna lalu berhenti memang menghasilkan
+   * Ketelitian 7. Itu dibiarkan dengan sadar: Kecepatan-nya jatuh ke 1, jadi
+   * tidak ada yang bisa didapat dengan berhenti lebih awal, dan halaman hasil
+   * menerangkan bahwa angkanya diukur dari jawaban sesedikit itu.
+   */
+  // Soalnya sengaja disisakan, supaya sebabnya berhenti sendiri — bukan
+  // kehabisan soal. Keduanya menghasilkan selisih pindah, tapi keterangannya
+  // di halaman hasil harus berbeda.
+  const s = '1_ 2_ 1 / 2 3 4 / 5 6 7';
+  const berhentiCepat = jalankan(
+    Array.from({ length: 40 }, () => s),
+    [3, 3, 3, 3, 3, 'PINDAH'],
+    NORMA,
+    CONFIG,
+  );
+  sama('berhenti setelah 5 soal -> Ketelitian 7', skala(berhentiCepat, 'KETELITIAN'), 7);
+  sama('  tapi Kecepatan 1, jadi tidak ada untungnya', skala(berhentiCepat, 'KECEPATAN'), 1);
+  cek(
+    '  dan diterangkan bahwa jawabannya sedikit',
+    berhentiCepat.warnings.some((w) => w.includes('berhenti lebih awal')),
+    berhentiCepat.warnings.join(' | '),
+  );
+
+  const kehabisan = jalankanBanyak(5, 0, 1);
+  cek(
+    'kehabisan soal diterangkan berbeda dari berhenti sendiri',
+    kehabisan.warnings.some((w) => w.includes('menyelesaikan seluruh')),
+    kehabisan.warnings.join(' | '),
+  );
+
+  // Kolom pembanding tetap dihitung walau tidak dipakai menilai.
+  sama('kolom pembanding tetap terisi', kurang.summary.selisihPindah, 11);
+  sama('  total salah tetap dihitung', kurang.summary.totalSalah, 15);
+
+  // Tanpa config, kolom pembandingnya tidak bisa dihitung — nilainya tetap sah.
+  const tanpaConfig = jalankanBanyak(85, 8, 30, null);
+  sama('tanpa config -> selisih dianggap 0', tanpaConfig.summary.selisihPindah, 0);
+  sama('  tapi Ketelitian tetap keluar', skala(tanpaConfig, 'KETELITIAN'), 3);
+  cek(
+    '  dan diterangkan bahwa yang hilang cuma kolom pembandingnya',
+    tanpaConfig.warnings.some((w) => w.includes('TIDAK terpengaruh')),
+    tanpaConfig.warnings.join(' | '),
+  );
+
+  // Penanda lebih banyak daripada yang dirancang tidak boleh jadi selisih minus.
+  const kebanyakan = jalankanBanyak(50, 2, 40);
+  sama('penanda berlebih -> selisih tetap 0, bukan minus', kebanyakan.summary.selisihPindah, 0);
 }
 
 // ---------------------------------------------------------------------------

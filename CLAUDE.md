@@ -268,8 +268,42 @@ Kecepatan jadi salah **tanpa memunculkan error apa pun**. Ketiganya ada di
 
 | Skala | Dihitung dari | Arah |
 |---|---|---|
-| `KECEPATAN` | jumlah jawaban **benar** | makin banyak makin tinggi |
-| `KETELITIAN` | jumlah jawaban **salah** | makin **sedikit** makin tinggi |
+| `KECEPATAN` | jumlah jawaban **benar**, apa adanya | makin banyak makin tinggi |
+| `KETELITIAN` | jumlah jawaban **salah**, apa adanya | makin **sedikit** makin tinggi |
+
+**Tidak ada koreksi, denda, maupun bonus.** Ini keputusan HRD 19 Agustus 2026,
+dan menyimpang dengan sengaja dari lembar kerja Excel mereka — jangan
+"membetulkannya" kembali.
+
+Pada tes **manual**, jumlah pindah ikut mengoreksi nilai, dua arah:
+
+```
+pindah > 31  -> kelebihannya dihitung sebagai soal BENAR
+pindah < 31  -> kekurangannya dihitung sebagai soal SALAH
+```
+
+Gunanya menaksir jumlah salah yang sebenarnya, karena kandidat dikhawatirkan
+curang. *Alasan persisnya masih ditanyakan HRD ke psikolog — khususnya kenapa
+kelebihan pindah justru dihitung benar. Jangan menebak.*
+
+Di **aplikasi** koreksi itu tidak dipakai, karena dua sebabnya sama-sama hilang:
+
+- Perpindahan otomatis, jadi jumlah pindah **tidak mungkin melebihi 31** —
+  8 menit / 15 detik hanya menghasilkan 31 batas. Arah pertama mustahil.
+- Kurang dari 31 hanya berarti kandidat kehabisan soal lebih cepat. Yang ia
+  dapat cuma **sisa waktu, bukan sisa soal** — dan sisa waktu tidak bisa dipakai
+  apa-apa, karena soal tidak ditambah dan jawaban sebelumnya tidak bisa
+  dikoreksi. Tidak ada keuntungan yang perlu dinetralkan.
+
+Kolom `skorNol`, `selisihPindah`, dan `totalSalah` **tetap dihitung dan
+ditampilkan** supaya hasil di layar bisa disandingkan dengan Excel HRD, tapi
+tidak menyentuh nilai. `penandaSeharusnya` diturunkan dari config
+(`durasiTesDetik / tempoDetik - 1`), bukan ditulis 31.
+
+Akibat yang harus diingat: **untuk angka mentah yang sama, nilai Ketelitian di
+aplikasi bisa berbeda dari hitungan Excel.** Contoh baris HRD (85 benar, 30
+pindah, 8 salah) → Excel 2, aplikasi 3. `verify:kraepelin-grid` menguncinya
+sebagai perilaku yang benar.
 
 Arah terbalik `KETELITIAN` ada di **isi tabel norma**, bukan di kode. Jangan
 menambahkan pembalikan lagi di engine — `verify:kraepelin-grid` akan gagal kalau
