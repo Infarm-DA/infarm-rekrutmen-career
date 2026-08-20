@@ -511,9 +511,81 @@ Naskah disimpan sebagai **teks apa adanya, bukan HTML**. Yang dikirim HRD adalah
 naskah; menerima HTML dari kotak isian berarti menerima juga skrip yang ikut
 tertempel di dalamnya.
 
-Yang **belum** ada: halaman kandidatnya. Sementara ini penyuntingnya punya
-tombol **Pratinjau** supaya HRD bisa melihat hasil susunannya — tanpa itu, yang
-pertama melihat kekeliruan susunan adalah orang luar yang sedang dinilai.
+#### Tautan screening & jawaban kandidat (20 Agustus 2026)
+
+Halaman kandidatnya ada di `/s/[token]`, di luar `middleware.ts` — sama seperti
+`/t/**`. Tombol **Pratinjau** di penyunting HRD tetap ada dan tetap berguna:
+naskah yang keliru susunannya sebaiknya ditemukan HRD, bukan orang luar yang
+sedang dinilai. Keduanya sengaja **bukan** satu komponen; perubahan kecil pada
+layar HRD tidak boleh merembet ke halaman yang dibaca pelamar.
+
+Satu baris `screening_submissions` = **satu tautan beserta jawaban yang masuk
+lewatnya**. Tidak dipisah jadi dua tabel karena satu tautan hanya bisa dijawab
+sekali.
+
+**Kuncinya bukan kunci sesi tes.** `src/lib/screening-token.ts` menurunkan kunci
+sendiri dari `CANDIDATE_TOKEN_SECRET` lewat satu lapis HMAC berlabel tetap, jadi
+tanda tangan tautan screening tidak akan pernah sah sebagai tautan tes dan
+sebaliknya. Diturunkan, bukan env baru: satu env yang belum diisi akan membuat
+seluruh aplikasi gagal start, termasuk halaman tes yang tidak ada hubungannya.
+Kalau kunci screening perlu dicabut sendiri, naikkan labelnya — seluruh tautan
+screening lama mati seketika, tautan tes tidak tersentuh.
+
+**Membuka tautan tidak mengubah apa pun** kecuali `first_access_at` /
+`last_access_at`. Hanya menekan tombol yang mengubah, dan satu-satunya jalannya
+`POST /api/screening/[token]`. Pemindai antivirus dan penyaring spam membuka
+setiap tautan di dalam pesan sebelum orangnya sempat membaca; kalau membuka saja
+sudah berakibat, satu klik mesin bisa mematikan lamaran orang tanpa ada yang
+tahu. `first_access_at` dipisah dari `last_access_at` karena "belum pernah
+dibuka" adalah satu-satunya pertanda awal bahwa tautannya tidak sampai.
+
+**Naskahnya dibekukan saat tautan diterbitkan**, bukan saat dijawab —
+`form_id` disimpan sejak awal. Kalau dibaca ulang saat dijawab, orang yang
+menerima tautan hari ini bisa membaca naskah yang baru terbit besok. Ini
+sejalan dengan sesi tes: mengganti yang aktif tidak mengubah tautan yang sudah
+terbit. Ikutannya, `screening_forms` yang sudah dijawab **tidak bisa dihapus**
+(foreign key `RESTRICT`).
+
+**Sekali dijawab, tidak bisa diubah.** Kiriman kedua ditolak, bukan menimpa —
+dijaga lewat syarat `status = MENUNGGU` di dalam perintah tulisnya sendiri, bukan
+dengan memeriksa lebih dulu lalu menulis. Dua tombol yang ditekan hampir
+bersamaan sama-sama lolos pemeriksaan terpisah. Kalau kandidat memang perlu
+mengisi ulang, HRD menerbitkan tautan **baru**; yang lama dimatikan dengan
+memajukan masa berlakunya, tidak dihapus.
+
+**`KEDALUWARSA` bukan nilai status.** Ia turunan dari `expires_at` dan jam
+sekarang, prinsip yang sama dengan `tahap.ts`. Bawaannya 7 hari, HRD boleh
+mengubahnya (1–90), dan halaman kandidat **menuliskan tanggalnya
+terang-terangan** dalam WIB — "boleh nanti" tanpa tanggal terbaca sebagai "kapan
+saja", dan yang kecewa adalah orang yang datang di hari kedelapan.
+
+**Jenjang jabatan & posisi hanya diwajibkan kalau daftarnya ada isinya.** Kalau
+HRD belum memecah daftar lowongan, mewajibkannya berarti menutup form untuk
+semua orang, dan yang bisa membukanya kembali cuma HRD. Halaman mengatakannya
+apa adanya, bukan menampilkan kotak kosong yang tidak bisa dipilih. Pilihan
+kandidat yang berbeda dari yang terbaca sistem **bukan kesalahan** — itu justru
+temuan yang perlu dibaca orang.
+
+**Isian diperiksa `periksaIsianKandidat()`, murni, dipakai layar DAN server.**
+Kalau layar memakai aturannya sendiri, keduanya pasti menyimpang, dan
+penyimpangannya muncul sebagai "sudah saya isi kok ditolak" dari orang yang
+tidak bisa memperbaiki apa pun. Diuji `npm run cek:screening`.
+
+**Alasan menolak berupa teks bebas, bukan daftar pilihan.** Daftar alasan baku
+untuk tahap ini belum ditetapkan HRD, dan menyusunnya sendiri berarti mengarang
+data rekrutmen — angka "separuh menolak karena X" yang X-nya kita sendiri yang
+memilih tidak menjawab apa pun.
+
+Yang **belum** ada, dan urutannya:
+
+- **Tombol "buka WhatsApp" di sisi HRD.** Endpoint penerbit tautannya sudah ada
+  (`POST /api/hrd/screening/tautan`), tapi belum ada tombol yang memanggilnya.
+  Nomor yang bentuknya meragukan **jangan ditebak** — menebak berarti sesekali
+  mengirim data kandidat ke orang asing.
+- **Penampung jawaban untuk ditinjau HRD**, dan tiga tahap baru di `tahap.ts`
+  (menunggu persetujuan / menunggu tinjauan / tidak bersedia). Tanpa itu,
+  kandidat yang sudah dikirimi tautan tapi belum menjawab tidak punya tahap sama
+  sekali — hilang di antara dua tahap.
 
 ## Jebakan yang sudah ditemukan
 

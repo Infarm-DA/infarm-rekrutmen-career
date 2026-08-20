@@ -281,6 +281,7 @@ model Position {
 
   applications Application[]
   sessions     TestSession[]
+  screenings   ScreeningSubmission[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -393,6 +394,10 @@ model ScreeningForm {
 
   pertanyaan ScreeningQuestion[]
 
+  /// Jawaban yang masuk lewat versi ini. Inilah alasan versi terbit tidak
+  /// pernah dihapus: menghapusnya memutus rujukan persetujuan orang.
+  submissions ScreeningSubmission[]
+
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
@@ -432,6 +437,134 @@ model ScreeningQuestion {
   @@unique([formId, sequence])
   @@index([formId, sequence])
   @@map("screening_questions")
+}
+
+/// Sikap kandidat terhadap tautan screening yang dikirimkan kepadanya.
+///
+/// KEDALUWARSA sengaja BUKAN nilai di sini. Ia turunan dari `expiresAt` dan jam
+/// sekarang, jadi menyimpannya menuntut ada yang rajin memperbaruinya — dan
+/// begitu satu jalur lupa, layar menampilkan "menunggu" untuk tautan yang
+/// sebenarnya sudah mati, tanpa error di mana pun. Prinsip yang sama dipakai
+/// `tahap.ts`.
+enum StatusScreening {
+  /// Tautan sudah diterbitkan, kandidat belum menekan tombol apa pun.
+  MENUNGGU
+  /// Kandidat menyetujui naskah dan mengirim jawabannya.
+  SETUJU
+  /// Kandidat menyatakan tidak bersedia melanjutkan.
+  TIDAK_BERSEDIA
+}
+
+/// Satu tautan screening beserta jawaban yang masuk lewatnya.
+///
+/// Sengaja satu tabel, bukan dua (tautan + jawaban): satu tautan hanya bisa
+/// dijawab sekali, jadi memisahkannya hanya menambah satu join tanpa menambah
+/// keterangan apa pun. Kalau kandidat perlu mengisi ulang, HRD menerbitkan
+/// tautan BARU — dan perubahan itu punya jejaknya sendiri, yaitu barisnya
+/// sendiri.
+///
+/// Tokennya BUKAN token sesi tes. Kuncinya diturunkan terpisah
+/// (`screening-token.ts`), jadi tautan screening yang bocor tidak bisa dipakai
+/// membuka tes, dan sebaliknya. Yang disimpan hanya `tokenId` + SHA-256
+/// signature-nya — sama seperti sesi tes, bocornya isi database tidak cukup
+/// untuk menyusun tautan yang sah.
+model ScreeningSubmission {
+  id String @id @default(cuid())
+
+  /// Versi form yang DIBEKUKAN saat tautan diterbitkan, bukan saat dijawab.
+  ///
+  /// Kalau diambil saat dijawab, kandidat yang menerima tautan hari ini bisa
+  /// membaca naskah yang baru terbit besok — naskah yang tidak pernah
+  /// dimaksudkan untuknya. Ini sejalan dengan sesi tes: mengganti tes yang aktif
+  /// tidak mengubah link yang sudah terbit.
+  formId String        @map("form_id")
+  form   ScreeningForm @relation(fields: [formId], references: [id])
+
+  tokenId      String @unique @map("token_id")
+  tokenHash    String @map("token_hash")
+  tokenVersion Int    @default(1) @map("token_version")
+
+  /// Lamaran yang jadi asal tautan ini. Boleh kosong supaya tautan tetap bisa
+  /// diterbitkan untuk orang yang lamarannya tercatat di luar aplikasi.
+  applicationId String?      @map("application_id")
+  application   Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+
+  /// Lowongan yang terbaca sistem saat tautan dibuat. Dibandingkan dengan
+  /// pilihan kandidat, dan kalau berbeda itu bukan kesalahan — justru temuan:
+  /// "melamar sebagai X, memilih Y" adalah hal yang perlu diperiksa orang.
+  positionId String?   @map("position_id")
+  position   Position? @relation(fields: [positionId], references: [id], onDelete: SetNull)
+
+  // ----------------------------------------------------------------
+  // Kepada siapa tautan ini dikirim — potret saat diterbitkan.
+  //
+  // Disalin, tidak dibaca ulang dari lamaran, karena inilah jawaban atas
+  // "aplikasi mengirim tautan ini ke nomor/alamat mana". Kalau lamarannya
+  // kemudian dikoreksi HRD, pertanyaan itu tetap harus bisa dijawab.
+  // ----------------------------------------------------------------
+  namaTujuan    String? @map("nama_tujuan")
+  emailTujuan   String? @map("email_tujuan")
+  teleponTujuan String? @map("telepon_tujuan")
+
+  status StatusScreening @default(MENUNGGU)
+
+  expiresAt DateTime @map("expires_at")
+
+  /// Kapan tautan pertama & terakhir dibuka. Membuka TIDAK mengubah status —
+  /// hanya menekan tombol yang mengubah. Dipisah karena "belum pernah dibuka"
+  /// adalah satu-satunya pertanda awal bahwa tautannya tidak sampai.
+  firstAccessAt DateTime? @map("first_access_at")
+  lastAccessAt  DateTime? @map("last_access_at")
+
+  // ----------------------------------------------------------------
+  // Empat isian baku, sebagaimana DIKONFIRMASI kandidat.
+  //
+  // Terpisah dari `jawaban` karena keempatnya melekat pada orang dan lowongan,
+  // bukan jawaban lepas — dan karena HRD perlu menyaringnya, yang tidak bisa
+  // dilakukan pada isi JSONB tanpa kerepotan yang tidak sepadan.
+  // ----------------------------------------------------------------
+  namaDiisi    String? @map("nama_diisi")
+  emailDiisi   String? @map("email_diisi")
+  jabatanDiisi String? @map("jabatan_diisi")
+  posisiDiisi  String? @map("posisi_diisi")
+
+  /// Jawaban pertanyaan tambahan: `[{ questionId, nilai }]`.
+  ///
+  /// JSONB, bukan tabel per jawaban, karena bentuk jawabannya berbeda-beda
+  /// (teks, angka, tanggal, daftar pilihan) dan pertanyaannya sendiri sudah
+  /// beku — labelnya selalu bisa dibaca ulang lewat `formId`.
+  jawaban Json? @db.JsonB
+
+  agreedAt   DateTime? @map("agreed_at")
+  declinedAt DateTime? @map("declined_at")
+
+  /// Keterangan kandidat saat menyatakan tidak bersedia. Teks bebas, boleh
+  /// kosong: daftar alasan baku untuk tahap ini belum ditetapkan HRD, dan
+  /// mengarang pilihannya berarti mengarang data rekrutmen.
+  alasanTolak String? @map("alasan_tolak") @db.Text
+
+  /// Jejak persetujuan: dari mana dan dengan apa tombolnya ditekan.
+  agreedIp        String? @map("agreed_ip")
+  agreedUserAgent String? @map("agreed_user_agent")
+
+  /// SHA-256 naskah perjanjian yang benar-benar ditampilkan saat disetujui.
+  ///
+  /// Versi terbit memang tidak bisa disunting lewat aplikasi, tapi jaminan itu
+  /// berhenti di batas aplikasi. Sidik ini membuat pertanyaan "apakah naskahnya
+  /// masih sama dengan yang dia baca" bisa dijawab dengan memeriksa, bukan
+  /// dengan meyakinkan.
+  naskahHash String? @map("naskah_hash")
+
+  issuedById String?  @map("issued_by_id")
+  issuedBy   HrdUser? @relation("ScreeningIssued", fields: [issuedById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([applicationId])
+  @@index([formId])
+  @@map("screening_submissions")
 }
 
 // ============================================================
@@ -1176,6 +1309,7 @@ model HrdUser {
   importedApplications Application[] @relation("ApplicationImported")
   hiringProgress       HiringProgress[] @relation("HiringProgressUpdates")
   screeningForms       ScreeningForm[]
+  screeningIssued      ScreeningSubmission[] @relation("ScreeningIssued")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -1337,6 +1471,7 @@ model Application {
 
   attachments ApplicationAttachment[]
   deliveries  MailDelivery[]
+  screenings  ScreeningSubmission[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")

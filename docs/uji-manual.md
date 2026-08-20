@@ -326,6 +326,82 @@ menggagalkan pembuatan link.
 
 ---
 
+## K · Form screening lewat WhatsApp (sisi kandidat)
+
+Belum pernah dijalankan sama sekali. **Jalankan migrasinya dulu**
+(`npx prisma migrate deploy`) — tanpa itu halamannya pasti gagal karena tabelnya
+belum ada.
+
+Tombol "buka WhatsApp" di layar HRD belum dibuat, jadi tautannya diterbitkan
+lewat panggilan API. Dari halaman HRD mana pun yang sudah login, buka konsol
+peramban (F12) dan jalankan:
+
+```js
+await (await fetch('/api/hrd/screening/tautan', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ applicationId: 'ID-LAMARAN', validForDays: 7 }),
+})).json()
+```
+
+`ID-LAMARAN` diambil dari alamat halaman lamaran. Balasannya memuat `link` —
+**salin sekarang, tautannya tidak bisa ditampilkan ulang.**
+
+### Penyiapan
+
+- [ ] **K1** Terbitkan dulu satu form screening di `/hrd/screening`. Tanpa versi
+      terbit, penerbitan tautan **ditolak** dengan keterangan yang menyebutkan sebabnya.
+- [ ] **K2** Isi `jabatan` dan `posisi` pada minimal satu lowongan aktif di
+      `/hrd/lowongan`, supaya kedua kotak pilihan di form kandidat ada isinya.
+
+### Alur normal
+
+- [ ] **K3** Buka tautannya di jendela penyamaran. Naskah perjanjian tampil utuh,
+      nama & email sudah terisi dari lamaran, dan tanggal batas pengisian tertulis
+      jelas di bawah judul.
+- [ ] **K4** Tanggal batas itu **sesuai jam Indonesia**, bukan mundur satu hari.
+- [ ] **K5** Tekan tombol setuju tanpa mencentang persetujuan → ditolak, dengan
+      keterangan bahwa centangnya belum diisi.
+- [ ] **K6** Kosongkan email, tekan kirim → keterangan merah muncul **di bawah kotak
+      emailnya**, bukan sebagai satu pesan umum.
+- [ ] **K7** Isi email tanpa `@` → ditolak juga.
+- [ ] **K8** Isi semuanya dengan benar, centang persetujuan, kirim → muncul halaman
+      "Terkirim" beserta kalimat penutup yang disusun HRD.
+- [ ] **K9** Buka lagi tautan yang sama → muncul "jawaban Anda sudah kami terima"
+      **beserta tanggalnya**, dan naskah yang disetujui masih bisa dibaca ulang lewat
+      tautan "Baca ulang naskah yang Anda setujui".
+
+### Menyatakan tidak bersedia
+
+- [ ] **K10** Terbitkan tautan baru untuk lamaran yang sama. Buka **tautan yang lama**
+      → sudah tidak bisa dipakai (masa berlakunya dimatikan saat yang baru diterbitkan).
+- [ ] **K11** Pada tautan yang baru, tekan tulisan "tidak bersedia" → **tidak langsung
+      jadi**, muncul konfirmasi "Setelah ini tautan tidak bisa dibuka lagi. Yakin?".
+- [ ] **K12** Tekan "Batal, saya lanjut mengisi" → kembali ke form, isian yang sudah
+      diketik masih ada.
+- [ ] **K13** Tekan lagi lalu lanjutkan dengan alasan dikosongkan → tercatat, dan
+      membuka ulang tautannya menyebut "Anda menyatakan tidak bersedia melanjutkan".
+
+### Yang tidak boleh terjadi
+
+- [ ] **K14** Ubah satu huruf pada tautannya → ditolak sebagai tautan tidak sah,
+      **tanpa** menyebut nama tabel, kolom, atau pesan error teknis apa pun.
+- [ ] **K15** Ambil tautan **tes** yang masih berlaku, ganti `/t/` jadi `/s/` → ditolak.
+      Kebalikannya (`/s/` jadi `/t/`) juga ditolak. Kedua saluran memakai kunci berbeda.
+- [ ] **K16** Buka tautan screening, lalu **tanpa menekan apa pun** tutup halamannya.
+      Buka lagi → masih bisa diisi. Membuka tidak boleh menghabiskan tautannya.
+- [ ] **K17** Terbitkan tautan lalu ubah masa berlakunya jadi 1 hari; setelah lewat,
+      halamannya menolak dengan keterangan masa berlaku habis, bukan error.
+
+### Kalau lowongan belum dirinci
+
+- [ ] **K18** Matikan `jabatan` & `posisi` pada semua lowongan aktif (atau uji sebelum
+      K2 dikerjakan). Buka form → muncul kotak kuning yang menerangkan kedua isian itu
+      dilewati, dan form **tetap bisa dikirim**. Kandidat tidak boleh terjebak oleh
+      pekerjaan yang belum diselesaikan HRD.
+
+---
+
 ## Yang sudah diketahui dan bukan kerusakan
 
 Tiga hal ini memang begitu adanya — tidak perlu dilaporkan:

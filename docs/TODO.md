@@ -43,14 +43,22 @@ Sepuluh pekerjaan, ±12 hari. Urutan aslinya di
 - 🟡 **Naskah perjanjian awal** yang benar-benar akan dipakai
 - 🟡 **Daftar pertanyaan screening** beserta bentuk jawabannya
 
-**Sisi kandidat — ⬜ belum dimulai**
+**Sisi kandidat — 🔄 setengah jalan**
 
-- ⬜ Tabel `screening_submissions`: jawaban + jejak persetujuan (kapan, dari mana)
-- ⬜ Token tautan screening — terpisah dari token sesi tes
-- ⬜ Halaman kandidat, di luar `middleware.ts` seperti `/t/**`
-- ⬜ Tombol "buka WhatsApp" di sisi HRD — nomor & naskah terisi sendiri,
-  **HRD yang menekan kirim**
+- ✅ Tabel `screening_submissions`: jawaban + jejak persetujuan (kapan, dari
+  mana, sidik naskah yang disetujui) — 20 Agu 2026
+- ✅ Token tautan screening, kuncinya diturunkan terpisah dari token sesi tes
+- ✅ Halaman kandidat `/s/[token]`, di luar `middleware.ts` seperti `/t/**`
+- ✅ Membuka tautan tidak mengubah apa pun; hanya tombol yang mengubah
+- ✅ Sekali dijawab tidak bisa diubah; kiriman kedua ditolak, bukan menimpa
+- ✅ Masa berlaku ditulis terang-terangan di layar, dalam WIB
+- ✅ Pemeriksaan isian murni, dipakai layar DAN server (`cek:screening`)
+- ✅ Endpoint penerbit tautan `POST /api/hrd/screening/tautan`
+- ⬜ **Tombol "buka WhatsApp" di sisi HRD** — nomor & naskah terisi sendiri,
+  **HRD yang menekan kirim**. Endpointnya sudah ada, tombolnya belum
+- ⬜ Perapihan nomor telepon untuk `wa.me`; nomor meragukan **tidak ditebak**
 - ⬜ Penampung jawaban yang masuk, untuk ditinjau HRD sebelum link tes dikirim
+- ⬜ Belum pernah dijalankan terhadap database — migrasinya belum masuk
 
 ### A3. Sub-tab halaman lamaran — ⬜ belum dimulai
 
@@ -81,7 +89,11 @@ Sepuluh pekerjaan, ±12 hari. Urutan aslinya di
 - ⬜ **d.** **Simpan berkas CV** — sekarang hanya diambil dari IMAP saat diunduh,
   jadi CV ikut hilang kalau email lamaran dihapus dari webmail
 - ⬜ **e.** Kapan lowongan dianggap selesai/terisi
-- ⬜ **f.** Tahap baru di corong rekrutmen (screening WA masuk ke `tahap.ts`)
+- ⬜ **f.** Tahap baru di corong rekrutmen (screening WA masuk ke `tahap.ts`).
+  **Sudah menggigit sejak 20 Agu 2026**: tautan screening bisa diterbitkan, tapi
+  tahap paling awal `tahap.ts` masih `BELUM_MULAI` (= link tes sudah dibuat).
+  Kandidat yang sudah dikirimi tautan tapi belum menjawab tidak muncul di mana
+  pun — hilang di antara dua tahap
 
 ---
 
@@ -128,7 +140,9 @@ Sepuluh pekerjaan, ±12 hari. Urutan aslinya di
 
 - ⬜ **Pindahkan `public/CFIT/` keluar dari `public/`.** Berisi ±50 gambar soal,
   dan **kunci jawabannya ada di nama berkasnya** (`14 B E.jpg`). Apa pun di
-  `public/` terbit ke internet dan bisa dibuka siapa saja tanpa login
+  `public/` terbit ke internet dan bisa dibuka siapa saja tanpa login.
+  **Sudah ikut masuk git** di commit `c6dd3e7` — memindahkannya sekarang tidak
+  menghapusnya dari riwayat
 - ✅ **Pernyataan basi di CLAUDE.md diperbaiki** (20 Agu 2026) — berkas itu
   menyebut "tidak ada pengiriman email", padahal aplikasi memang mengirim lewat
   nodemailer. Yang benar: aplikasi tidak pernah mengirim WhatsApp, dan link tes
@@ -139,3 +153,9 @@ Sepuluh pekerjaan, ±12 hari. Urutan aslinya di
   soal dijawab
 - ⬜ Migrasi melepas `@unique` pada `TestDefinition.code`, supaya kebijakan
   "bank soal berversi" benar-benar bisa dijalankan
+- ⬜ **Jalankan tiga migrasi yang menunggu** (`npx prisma migrate deploy`).
+  Sampai itu dilakukan, `/s/[token]` pasti gagal — tabelnya belum ada, dan
+  typecheck maupun build tidak menangkapnya
+- ⬜ Putuskan nasib **dua belas berkas duplikat di `src/`** (`src/CLAUDE.md`,
+  `src/package.json`, `src/.env.example`, dst.) — untracked, isinya identik
+  dengan yang di root

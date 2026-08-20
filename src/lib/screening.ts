@@ -235,3 +235,261 @@ export function rapikanDraf(form: FormDraf): FormDraf {
     })),
   };
 }
+
+// ============================================================
+// JAWABAN KANDIDAT
+// ============================================================
+
+/**
+ * Pemeriksaan di bawah ini berjalan di layar kandidat DAN di server, sengaja
+ * dua kali.
+ *
+ * Yang di layar menunjukkan masalahnya sebelum tombol ditekan. Yang di server
+ * yang benar-benar menjaga: panggilan langsung ke API tidak melewati tombol
+ * mana pun, dan jawaban yang lolos ke database dalam bentuk yang tidak dikenal
+ * tidak memunculkan error — ia hanya tampil sebagai kotak kosong saat HRD
+ * membacanya berminggu-minggu kemudian, tanpa cara memulihkannya.
+ *
+ * Murni, seperti sisa berkas ini, jadi `npm run cek:screening` bisa mengujinya.
+ */
+
+export const BATAS_TEKS_SINGKAT = 500;
+export const BATAS_TEKS_PANJANG = 5000;
+export const BATAS_ALASAN_TOLAK = 2000;
+export const BATAS_NAMA = 200;
+export const BATAS_EMAIL = 254;
+
+/** Bentuk pertanyaan yang sudah terbit, sebagaimana dibaca halaman kandidat. */
+export type PertanyaanTerbit = {
+  id: string;
+  label: string;
+  bentuk: BentukJawaban;
+  pilihan: string[];
+  wajib: boolean;
+};
+
+/**
+ * Satu jawaban. Daftar untuk PILIHAN_BANYAK, teks untuk sisanya.
+ *
+ * Tanggal disimpan sebagai teks `YYYY-MM-DD`, bukan Date: yang dijawab kandidat
+ * adalah tanggal di kalendernya, bukan satu titik waktu. Mengubahnya jadi Date
+ * menempelkan jam dan zona waktu yang tidak pernah dia sebutkan, dan
+ * "1 Agustus" bisa berbalik jadi 31 Juli saat dibaca di zona lain.
+ */
+export type NilaiJawaban = string | string[] | null;
+
+export type IsianKandidat = {
+  nama: string;
+  email: string;
+  jabatan: string;
+  posisi: string;
+  jawaban: { questionId: string; nilai: NilaiJawaban }[];
+};
+
+/**
+ * Pilihan jenjang jabatan & posisi yang tersedia, diambil dari daftar lowongan.
+ *
+ * BOLEH KOSONG, dan halaman kandidat memperingatkannya. Form bisa terbit
+ * sebelum HRD memecah daftar lowongan jadi jenjang + posisi — kalau kosong
+ * dianggap kesalahan kandidat, yang menanggungnya orang yang tidak bisa berbuat
+ * apa-apa.
+ */
+export type PilihanLowongan = { jabatan: string[]; posisi: string[] };
+
+export type MasalahIsian = {
+  /** Kunci isian baku yang bermasalah, atau null kalau soal pertanyaan. */
+  kunci: string | null;
+  /** Nomor pertanyaan (mulai 1), atau null. */
+  nomor: number | null;
+  pesan: string;
+};
+
+/**
+ * Cukup untuk menangkap salah ketik yang sesungguhnya (spasi, koma, domain
+ * tanpa titik) tanpa berpura-pura tahu alamat mana yang benar-benar ada.
+ * Menolak alamat yang sah karena polanya tidak biasa jauh lebih merugikan
+ * daripada menerima alamat yang nanti gagal terkirim — kegagalan kirim tercatat
+ * dan bisa ditindaklanjuti, penolakan di layar tidak.
+ */
+const POLA_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function kosong(nilai: NilaiJawaban): boolean {
+  if (nilai === null) return true;
+  if (Array.isArray(nilai)) return nilai.length === 0;
+  return nilai.trim() === '';
+}
+
+function tanggalSah(teks: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(teks)) return false;
+  const [y, m, d] = teks.split('-').map(Number);
+  if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+  // Menolak 31 Februari: dibangun lalu dibandingkan kembali, karena Date
+  // menggulung tanggal yang tidak ada ke bulan berikutnya tanpa mengeluh.
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+}
+
+/**
+ * Membuang pemisah ribuan sebelum angka diperiksa.
+ *
+ * Ekspektasi gaji ditulis orang dengan cara yang berbeda-beda — 8.500.000,
+ * 8 500 000, atau 8500000 — dan ketiganya menyebut angka yang sama. Menolak dua
+ * di antaranya hanya memindahkan pekerjaan merapikan format ke orang yang
+ * sedang dinilai.
+ */
+function tanpaPemisahRibuan(teks: string): string {
+  return teks.replace(/[.\s](?=\d{3}(?:\D|$))/g, '');
+}
+
+export function periksaIsianKandidat(
+  pertanyaan: PertanyaanTerbit[],
+  isian: IsianKandidat,
+  pilihan: PilihanLowongan,
+): MasalahIsian[] {
+  const masalah: MasalahIsian[] = [];
+
+  const nama = isian.nama.trim();
+  if (nama === '') {
+    masalah.push({ kunci: 'nama', nomor: null, pesan: 'Nama lengkap belum diisi.' });
+  } else if (nama.length > BATAS_NAMA) {
+    masalah.push({ kunci: 'nama', nomor: null, pesan: 'Nama terlalu panjang.' });
+  }
+
+  const email = isian.email.trim();
+  if (email === '') {
+    masalah.push({ kunci: 'email', nomor: null, pesan: 'Alamat email belum diisi.' });
+  } else if (email.length > BATAS_EMAIL || !POLA_EMAIL.test(email)) {
+    masalah.push({
+      kunci: 'email',
+      nomor: null,
+      pesan: 'Alamat email sepertinya belum benar. Ke alamat inilah link tes nanti dikirim.',
+    });
+  }
+
+  // Jenjang & posisi hanya diwajibkan kalau daftarnya memang ada isinya.
+  // Mewajibkan pilihan dari daftar kosong berarti menutup form untuk semua
+  // orang, dan yang bisa membukanya kembali cuma HRD.
+  const baku = [
+    { kunci: 'jabatan', nilai: isian.jabatan.trim(), daftar: pilihan.jabatan, sebutan: 'Jenjang jabatan' },
+    { kunci: 'posisi', nilai: isian.posisi.trim(), daftar: pilihan.posisi, sebutan: 'Posisi' },
+  ];
+
+  for (const b of baku) {
+    if (b.daftar.length === 0) continue;
+    if (b.nilai === '') {
+      masalah.push({ kunci: b.kunci, nomor: null, pesan: b.sebutan + ' belum dipilih.' });
+    } else if (!b.daftar.includes(b.nilai)) {
+      masalah.push({
+        kunci: b.kunci,
+        nomor: null,
+        pesan: b.sebutan + ' "' + b.nilai + '" tidak ada di daftar lowongan.',
+      });
+    }
+  }
+
+  const nomorPer = new Map<string, number>();
+  pertanyaan.forEach((p, i) => nomorPer.set(p.id, i + 1));
+
+  const terjawab = new Set<string>();
+  for (const j of isian.jawaban) {
+    const nomor = nomorPer.get(j.questionId);
+    if (nomor === undefined) {
+      masalah.push({
+        kunci: null,
+        nomor: null,
+        pesan: 'Ada jawaban untuk pertanyaan yang tidak ada di form ini.',
+      });
+      continue;
+    }
+    if (terjawab.has(j.questionId)) {
+      masalah.push({ kunci: null, nomor, pesan: 'Terkirim dua kali dengan jawaban berbeda.' });
+    }
+    terjawab.add(j.questionId);
+  }
+
+  const jawabanPer = new Map(isian.jawaban.map((j) => [j.questionId, j.nilai]));
+
+  pertanyaan.forEach((p, i) => {
+    const nomor = i + 1;
+    const nilai = jawabanPer.get(p.id) ?? null;
+    const tulis = (pesan: string) => masalah.push({ kunci: null, nomor, pesan });
+
+    if (kosong(nilai)) {
+      if (p.wajib) tulis('Belum dijawab.');
+      return;
+    }
+    // Sudah dipastikan tidak kosong di atas; ditegaskan supaya pemeriksa tipe
+    // ikut mengetahuinya.
+    if (nilai === null) return;
+
+    const banyak = p.bentuk === 'PILIHAN_BANYAK';
+    if (Array.isArray(nilai) !== banyak) {
+      tulis(
+        banyak
+          ? 'Pertanyaan ini bisa dijawab lebih dari satu, tapi jawabannya bukan daftar.'
+          : 'Pertanyaan ini hanya boleh satu jawaban.',
+      );
+      return;
+    }
+
+    if (Array.isArray(nilai)) {
+      const bersih = nilai.map((x) => x.trim());
+      const asing = bersih.filter((x) => !p.pilihan.includes(x));
+      if (asing.length > 0) tulis('Pilihan tidak dikenal: ' + asing.join(', ') + '.');
+      if (new Set(bersih).size !== bersih.length) tulis('Ada pilihan yang terkirim dua kali.');
+      return;
+    }
+
+    const teks = nilai.trim();
+
+    switch (p.bentuk) {
+      case 'TEKS_SINGKAT':
+        if (teks.length > BATAS_TEKS_SINGKAT) tulis('Jawabannya terlalu panjang.');
+        break;
+      case 'TEKS_PANJANG':
+        if (teks.length > BATAS_TEKS_PANJANG) tulis('Jawabannya terlalu panjang.');
+        break;
+      case 'ANGKA':
+        if (!/^-?\d+(?:[.,]\d+)?$/.test(tanpaPemisahRibuan(teks))) tulis('Harus berupa angka.');
+        break;
+      case 'TANGGAL':
+        if (!tanggalSah(teks)) tulis('Tanggalnya belum benar.');
+        break;
+      case 'YA_TIDAK':
+        if (teks !== 'YA' && teks !== 'TIDAK') tulis('Jawabannya harus Ya atau Tidak.');
+        break;
+      case 'PILIHAN_SATU':
+        if (!p.pilihan.includes(teks)) tulis('Pilihan tidak dikenal: ' + teks + '.');
+        break;
+    }
+  });
+
+  return masalah;
+}
+
+/**
+ * Rapikan isian kandidat sebelum disimpan.
+ *
+ * Yang dibuang hanya spasi di ujung dan jawaban yang benar-benar kosong.
+ * Jawaban kosong tidak disimpan sebagai teks kosong: nanti tidak ada cara
+ * membedakan "tidak dijawab" dari "dijawab dengan spasi", dan bedanya penting
+ * saat HRD membaca pertanyaan yang tidak wajib.
+ */
+export function rapikanIsianKandidat(isian: IsianKandidat): IsianKandidat {
+  return {
+    nama: isian.nama.trim(),
+    email: isian.email.trim(),
+    jabatan: isian.jabatan.trim(),
+    posisi: isian.posisi.trim(),
+    jawaban: isian.jawaban
+      .map((j) => ({
+        questionId: j.questionId,
+        nilai: Array.isArray(j.nilai)
+          ? j.nilai.map((x) => x.trim()).filter((x) => x !== '')
+          : typeof j.nilai === 'string'
+            ? j.nilai.trim()
+            : null,
+      }))
+      .filter((j) => !kosong(j.nilai)),
+  };
+}

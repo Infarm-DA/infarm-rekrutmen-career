@@ -1,0 +1,128 @@
+import { StatusScreening } from '@prisma/client';
+import { bukaTautan, catatAkses, pesanTolak, pilihanLowongan } from '@/lib/screening-link';
+import { ISIAN_BAKU } from '@/lib/screening';
+import FormScreeningKandidat from './FormScreeningKandidat';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * Halaman screening untuk kandidat — dibuka dari tautan yang dikirim HRD lewat
+ * WhatsApp.
+ *
+ * TIDAK lewat `middleware.ts`, sama seperti `/t/**`: yang menjaganya adalah
+ * tanda tangan pada tautannya, diperiksa tiap permintaan. Kandidat tidak punya
+ * akun dan tidak seharusnya punya.
+ *
+ * Membuka halaman ini TIDAK mengubah apa pun selain catatan akses. Pemindai
+ * antivirus dan penyaring spam membuka setiap tautan di dalam pesan sebelum
+ * orangnya sempat membaca; kalau membuka saja sudah berakibat, satu klik mesin
+ * bisa mematikan lamaran orang tanpa ada yang tahu.
+ */
+export default async function HalamanScreening({ params }: { params: { token: string } }) {
+  const hasil = await bukaTautan(params.token);
+
+  if (!hasil.ok) {
+    const t = hasil.tautan;
+    const dijawab =
+      t?.status === StatusScreening.SETUJU
+        ? t.agreedAt
+        : t?.status === StatusScreening.TIDAK_BERSEDIA
+          ? t.declinedAt
+          : null;
+
+    return (
+      <Kartu judul="Tidak dapat melanjutkan">
+        <p className="text-slate-600">{pesanTolak(hasil.alasan)}</p>
+
+        {dijawab && (
+          <p className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
+            Jawaban Anda tercatat pada <strong>{tanggalPanjang(dijawab)}</strong>.
+            {t?.status === StatusScreening.TIDAK_BERSEDIA &&
+              ' Anda menyatakan tidak bersedia melanjutkan.'}
+          </p>
+        )}
+
+        {/* Naskah yang sudah disetujui tetap bisa dibaca ulang. Orang yang
+            terikat pada sebuah dokumen berhak membacanya kembali, dan
+            menyembunyikannya setelah tombol ditekan justru membuat
+            persetujuannya terasa seperti jebakan. */}
+        {t?.status === StatusScreening.SETUJU && (
+          <details className="mt-4">
+            <summary className="cursor-pointer text-sm font-medium text-brand-700">
+              Baca ulang naskah yang Anda setujui
+            </summary>
+            <div className="mt-2 max-h-80 overflow-y-auto whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-700">
+              {t.form.naskah}
+            </div>
+          </details>
+        )}
+      </Kartu>
+    );
+  }
+
+  const { tautan } = hasil;
+  await catatAkses(tautan.id);
+
+  const pilihan = await pilihanLowongan();
+
+  // Nama & email diisikan dari lamaran supaya kandidat cukup mengoreksi.
+  // Dibiarkan bisa diubah dengan sengaja: mengunci berarti melarang orang
+  // memberi tahu kalau alamatnya keliru — dan ke alamat itulah link tes dikirim.
+  const awal = {
+    nama: tautan.namaDiisi ?? tautan.namaTujuan ?? '',
+    email: tautan.emailDiisi ?? tautan.emailTujuan ?? '',
+    jabatan: tautan.position?.jabatan ?? '',
+    posisi: tautan.position?.posisi ?? '',
+  };
+
+  return (
+    <FormScreeningKandidat
+      token={params.token}
+      form={{
+        judul: tautan.form.judul,
+        versi: tautan.form.version,
+        naskah: tautan.form.naskah,
+        labelSetuju: tautan.form.labelSetuju,
+        labelTolak: tautan.form.labelTolak,
+        pertanyaan: tautan.form.pertanyaan.map((p) => ({
+          id: p.id,
+          label: p.label,
+          bentuk: p.bentuk,
+          hint: p.hint,
+          pilihan: p.pilihan,
+          wajib: p.wajib,
+        })),
+      }}
+      isianBaku={ISIAN_BAKU.map((i) => ({ kunci: i.kunci, label: i.label }))}
+      pilihan={pilihan}
+      awal={awal}
+      berlakuSampai={tanggalPanjang(tautan.expiresAt)}
+    />
+  );
+}
+
+function Kartu({ judul, children }: { judul: string; children: React.ReactNode }) {
+  return (
+    <main className="mx-auto flex min-h-screen max-w-lg items-center p-6">
+      <div className="w-full rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h1 className="mb-2 text-lg font-semibold text-slate-900">{judul}</h1>
+        {children}
+      </div>
+    </main>
+  );
+}
+
+/**
+ * Tanggal dalam WIB, bukan zona server.
+ *
+ * Vercel berjam UTC. Tautan yang berlaku sampai "27 Agustus" akan tertulis
+ * 26 Agustus bagi pembacanya kalau jam UTC dipakai apa adanya pada sore hari —
+ * dan yang kecewa adalah orang yang datang di hari terakhir.
+ */
+function tanggalPanjang(d: Date): string {
+  return new Intl.DateTimeFormat('id-ID', {
+    dateStyle: 'long',
+    timeZone: 'Asia/Jakarta',
+  }).format(d);
+}
+

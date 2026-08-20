@@ -1,0 +1,517 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import {
+  butuhPilihan,
+  periksaIsianKandidat,
+  type BentukJawaban,
+  type IsianKandidat,
+  type MasalahIsian,
+  type NilaiJawaban,
+  type PilihanLowongan,
+} from '@/lib/screening';
+
+/**
+ * Form screening sebagaimana dilihat kandidat.
+ *
+ * Rangkanya sengaja seperti komponen `Pratinjau` di halaman HRD — HRD menyusun
+ * naskahnya di sana dan harus bisa memperkirakan hasilnya. Keduanya TIDAK
+ * disatukan jadi satu komponen: perubahan kecil pada tampilan HRD akan langsung
+ * merembet ke halaman yang dibaca orang luar, dan itu bukan jenis kejutan yang
+ * pantas ditanggung orang yang sedang dinilai.
+ *
+ * Pemeriksaan isian dijalankan lewat `periksaIsianKandidat()` — fungsi yang sama
+ * yang dipakai server. Kalau layar memakai aturannya sendiri, dua aturan itu
+ * pasti menyimpang, dan penyimpangannya muncul sebagai "sudah saya isi kok
+ * ditolak" dari orang yang tidak bisa memperbaiki apa pun.
+ */
+
+type Pertanyaan = {
+  id: string;
+  label: string;
+  bentuk: BentukJawaban;
+  hint: string | null;
+  pilihan: string[];
+  wajib: boolean;
+};
+
+type Props = {
+  token: string;
+  form: {
+    judul: string;
+    versi: number | null;
+    naskah: string;
+    labelSetuju: string;
+    labelTolak: string;
+    pertanyaan: Pertanyaan[];
+  };
+  isianBaku: { kunci: string; label: string }[];
+  pilihan: PilihanLowongan;
+  awal: { nama: string; email: string; jabatan: string; posisi: string };
+  berlakuSampai: string;
+};
+
+const kotak =
+  'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600';
+
+export default function FormScreeningKandidat({
+  token,
+  form,
+  isianBaku,
+  pilihan,
+  awal,
+  berlakuSampai,
+}: Props) {
+  const [nama, setNama] = useState(awal.nama);
+  const [email, setEmail] = useState(awal.email);
+  const [jabatan, setJabatan] = useState(awal.jabatan);
+  const [posisi, setPosisi] = useState(awal.posisi);
+  const [jawaban, setJawaban] = useState<Record<string, NilaiJawaban>>({});
+  const [setuju, setSetuju] = useState(false);
+
+  const [masalah, setMasalah] = useState<MasalahIsian[]>([]);
+  const [kabar, setKabar] = useState<string | null>(null);
+  const [selesai, setSelesai] = useState<string | null>(null);
+  const [menolak, setMenolak] = useState(false);
+  const [alasan, setAlasan] = useState('');
+  const [sibuk, setSibuk] = useState(false);
+
+  const isian: IsianKandidat = useMemo(
+    () => ({
+      nama,
+      email,
+      jabatan,
+      posisi,
+      jawaban: form.pertanyaan.map((p) => ({ questionId: p.id, nilai: jawaban[p.id] ?? null })),
+    }),
+    [nama, email, jabatan, posisi, jawaban, form.pertanyaan],
+  );
+
+  const labelBaku = (kunci: string, bawaan: string) =>
+    isianBaku.find((i) => i.kunci === kunci)?.label ?? bawaan;
+
+  const pesanUntuk = (kunci: string | null, nomor: number | null) =>
+    masalah.find((m) => m.kunci === kunci && m.nomor === nomor)?.pesan ?? null;
+
+  async function kirim() {
+    const temuan = periksaIsianKandidat(
+      form.pertanyaan.map((p) => ({
+        id: p.id,
+        label: p.label,
+        bentuk: p.bentuk,
+        pilihan: p.pilihan,
+        wajib: p.wajib,
+      })),
+      isian,
+      pilihan,
+    );
+
+    setMasalah(temuan);
+    if (temuan.length > 0) {
+      setKabar('Ada isian yang belum benar. Periksa keterangan merah di bawah.');
+      return;
+    }
+    if (!setuju) {
+      setKabar('Centang persetujuan dulu sebelum mengirim.');
+      return;
+    }
+
+    setSibuk(true);
+    setKabar(null);
+    try {
+      const res = await fetch(`/api/screening/${token}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ aksi: 'SETUJU', ...isian }),
+      });
+      const out = await res.json().catch(() => null);
+      if (!res.ok) {
+        setMasalah(out?.masalah ?? []);
+        setKabar(out?.message ?? 'Pengiriman gagal. Coba lagi.');
+        return;
+      }
+      setSelesai(out?.pesanSelesai ?? 'Terima kasih. Jawaban Anda sudah kami terima.');
+    } catch {
+      // Jaringan yang putus di tengah kiriman: yang dilarang adalah membiarkan
+      // orang mengira jawabannya masuk padahal tidak.
+      setKabar('Sambungan terputus. Jawaban Anda belum terkirim — coba lagi.');
+    } finally {
+      setSibuk(false);
+    }
+  }
+
+  async function tolak() {
+    setSibuk(true);
+    setKabar(null);
+    try {
+      const res = await fetch(`/api/screening/${token}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ aksi: 'TOLAK', alasan: alasan.trim() || null }),
+      });
+      const out = await res.json().catch(() => null);
+      if (!res.ok) {
+        setKabar(out?.message ?? 'Tindakan gagal. Coba lagi.');
+        return;
+      }
+      setSelesai(
+        'Terima kasih sudah memberi tahu kami. Lamaran Anda kami tutup untuk lowongan ini.',
+      );
+    } catch {
+      setKabar('Sambungan terputus. Coba lagi.');
+    } finally {
+      setSibuk(false);
+    }
+  }
+
+  if (selesai) {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-lg items-center p-6">
+        <div className="w-full rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h1 className="mb-2 text-lg font-semibold text-slate-900">Terkirim</h1>
+          <p className="text-slate-600">{selesai}</p>
+          <p className="mt-4 text-sm text-slate-500">
+            Halaman ini sudah tidak perlu dibuka lagi. Jawaban yang sudah dikirim tidak bisa diubah
+            dari sini — hubungi tim rekrutmen kalau ada yang perlu dikoreksi.
+          </p>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="mx-auto min-h-screen max-w-2xl p-4 sm:p-6">
+      <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div>
+          <h1 className="text-xl font-semibold text-slate-900">{form.judul}</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Isi paling lambat <strong>{berlakuSampai}</strong>. Sesudah itu tautan ini tidak bisa
+            dibuka lagi.
+          </p>
+        </div>
+
+        {/* Naskah perjanjian. Teks apa adanya, bukan HTML — yang dikirim HRD
+            adalah naskah, dan menerima HTML dari kotak isian berarti menerima
+            juga skrip yang ikut tertempel di dalamnya. */}
+        <section>
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+            Perjanjian awal
+          </h2>
+          <div className="mt-2 max-h-96 overflow-y-auto whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-700">
+            {form.naskah}
+          </div>
+          <p className="mt-1 text-xs text-slate-400">
+            Bisa dicetak atau disimpan lewat menu cetak peramban Anda.
+            {form.versi !== null && ` Naskah versi ${form.versi}.`}
+          </p>
+        </section>
+
+        {/* Empat isian baku. Terisi dari lamaran, boleh dikoreksi. */}
+        <section className="space-y-4">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+            Data Anda
+          </h2>
+
+          <Baris label={labelBaku('nama', 'Nama lengkap')} wajib salah={pesanUntuk('nama', null)}>
+            <input
+              value={nama}
+              onChange={(e) => setNama(e.target.value)}
+              className={kotak}
+              autoComplete="name"
+            />
+          </Baris>
+
+          <Baris
+            label={labelBaku('email', 'Alamat email')}
+            wajib
+            salah={pesanUntuk('email', null)}
+            keterangan="Link tes akan dikirim ke alamat ini. Pastikan benar."
+          >
+            <input
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className={kotak}
+              inputMode="email"
+              autoComplete="email"
+            />
+          </Baris>
+
+          {pilihan.jabatan.length === 0 && pilihan.posisi.length === 0 ? (
+            // Daftar lowongan belum dirinci HRD. Dikatakan apa adanya, bukan
+            // ditampilkan sebagai kotak kosong yang tidak bisa dipilih — dan
+            // isiannya tidak diwajibkan, karena orang yang membuka halaman ini
+            // tidak bisa berbuat apa pun soal itu.
+            <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+              Daftar jenjang jabatan dan posisi belum tersedia, jadi kedua isian itu dilewati.
+              Posisi yang Anda lamar sudah kami catat dari lamaran Anda.
+            </p>
+          ) : (
+            <>
+              {pilihan.jabatan.length > 0 && (
+                <Baris
+                  label={labelBaku('jabatan', 'Jenjang jabatan yang dilamar')}
+                  wajib
+                  salah={pesanUntuk('jabatan', null)}
+                >
+                  <select
+                    value={jabatan}
+                    onChange={(e) => setJabatan(e.target.value)}
+                    className={kotak}
+                  >
+                    <option value="">— pilih —</option>
+                    {pilihan.jabatan.map((x) => (
+                      <option key={x} value={x}>
+                        {x}
+                      </option>
+                    ))}
+                  </select>
+                </Baris>
+              )}
+
+              {pilihan.posisi.length > 0 && (
+                <Baris
+                  label={labelBaku('posisi', 'Posisi yang dilamar')}
+                  wajib
+                  salah={pesanUntuk('posisi', null)}
+                >
+                  <select
+                    value={posisi}
+                    onChange={(e) => setPosisi(e.target.value)}
+                    className={kotak}
+                  >
+                    <option value="">— pilih —</option>
+                    {pilihan.posisi.map((x) => (
+                      <option key={x} value={x}>
+                        {x}
+                      </option>
+                    ))}
+                  </select>
+                </Baris>
+              )}
+            </>
+          )}
+        </section>
+
+        {form.pertanyaan.length > 0 && (
+          <section className="space-y-4">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+              Beberapa pertanyaan
+            </h2>
+
+            {form.pertanyaan.map((p, i) => (
+              <Baris
+                key={p.id}
+                label={p.label}
+                wajib={p.wajib}
+                keterangan={p.hint ?? undefined}
+                salah={pesanUntuk(null, i + 1)}
+              >
+                <Isian
+                  pertanyaan={p}
+                  nilai={jawaban[p.id] ?? null}
+                  ubah={(nilai) => setJawaban((lama) => ({ ...lama, [p.id]: nilai }))}
+                />
+              </Baris>
+            ))}
+          </section>
+        )}
+
+        <section className="space-y-3 border-t border-slate-100 pt-4">
+          <label className="flex items-start gap-2 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              checked={setuju}
+              onChange={(e) => setSetuju(e.target.checked)}
+              className="mt-1 h-4 w-4"
+            />
+            <span>Saya sudah membaca dan menyetujui perjanjian di atas.</span>
+          </label>
+
+          {kabar && (
+            <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              {kabar}
+            </p>
+          )}
+
+          <button
+            onClick={kirim}
+            disabled={sibuk}
+            className="w-full rounded-lg bg-brand-600 px-4 py-3 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
+          >
+            {sibuk ? 'Mengirim…' : form.labelSetuju}
+          </button>
+
+          {/* "Tidak bersedia" sengaja berupa tautan teks, bukan tombol sebesar
+              yang di atas: keputusannya tidak bisa dibatalkan kandidat, dan beda
+              ukuran itu sendiri mengurangi salah tekan di layar sempit.
+              Penekanan pertama hanya membuka konfirmasi, tidak mengeksekusi. */}
+          {!menolak ? (
+            <button
+              onClick={() => setMenolak(true)}
+              disabled={sibuk}
+              className="w-full text-center text-sm text-slate-500 underline hover:text-slate-700 disabled:opacity-50"
+            >
+              {form.labelTolak}
+            </button>
+          ) : (
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <p className="text-sm font-medium text-slate-800">
+                Setelah ini tautan tidak bisa dibuka lagi. Yakin?
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Kalau ternyata salah tekan, hubungi tim rekrutmen — mereka masih bisa menerbitkan
+                tautan baru.
+              </p>
+              <textarea
+                value={alasan}
+                onChange={(e) => setAlasan(e.target.value)}
+                rows={3}
+                placeholder="Alasannya (boleh dikosongkan)"
+                className={kotak}
+              />
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  onClick={() => setMenolak(false)}
+                  disabled={sibuk}
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700 disabled:opacity-50"
+                >
+                  Batal, saya lanjut mengisi
+                </button>
+                <button
+                  onClick={tolak}
+                  disabled={sibuk}
+                  className="rounded-lg bg-slate-700 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                  Ya, saya tidak bersedia
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+
+      <p className="mx-auto mt-4 max-w-2xl text-center text-xs text-slate-400">
+        Kalau ada yang tidak jelas, balas saja pesan WhatsApp dari tim rekrutmen Infarm.
+      </p>
+    </main>
+  );
+}
+
+function Baris({
+  label,
+  wajib,
+  keterangan,
+  salah,
+  children,
+}: {
+  label: string;
+  wajib?: boolean;
+  keterangan?: string;
+  salah?: string | null;
+  children: React.ReactNode;
+}) {
+  return (
+    <div>
+      <span className="text-sm font-medium text-slate-700">
+        {label}
+        {wajib && <span className="ml-1 text-red-500">*</span>}
+      </span>
+      {keterangan && <span className="block text-xs text-slate-500">{keterangan}</span>}
+      {children}
+      {salah && <span className="mt-1 block text-xs text-red-600">{salah}</span>}
+    </div>
+  );
+}
+
+/** Satu kotak isian, bentuknya menurut `bentuk` pertanyaannya. */
+function Isian({
+  pertanyaan,
+  nilai,
+  ubah,
+}: {
+  pertanyaan: Pertanyaan;
+  nilai: NilaiJawaban;
+  ubah: (nilai: NilaiJawaban) => void;
+}) {
+  const teks = typeof nilai === 'string' ? nilai : '';
+
+  if (butuhPilihan(pertanyaan.bentuk)) {
+    const banyak = pertanyaan.bentuk === 'PILIHAN_BANYAK';
+    const terpilih = Array.isArray(nilai) ? nilai : [];
+
+    return (
+      <div className="mt-1 space-y-1.5">
+        {pertanyaan.pilihan.map((x) => (
+          <label key={x} className="flex items-center gap-2 text-sm text-slate-700">
+            <input
+              type={banyak ? 'checkbox' : 'radio'}
+              name={pertanyaan.id}
+              checked={banyak ? terpilih.includes(x) : teks === x}
+              onChange={(e) => {
+                if (!banyak) {
+                  ubah(x);
+                  return;
+                }
+                ubah(
+                  e.target.checked ? [...terpilih, x] : terpilih.filter((y) => y !== x),
+                );
+              }}
+              className="h-4 w-4"
+            />
+            {x}
+          </label>
+        ))}
+      </div>
+    );
+  }
+
+  switch (pertanyaan.bentuk) {
+    case 'TEKS_PANJANG':
+      return (
+        <textarea value={teks} onChange={(e) => ubah(e.target.value)} rows={4} className={kotak} />
+      );
+    case 'YA_TIDAK':
+      return (
+        <div className="mt-1 flex gap-2">
+          {(['YA', 'TIDAK'] as const).map((x) => (
+            <button
+              key={x}
+              type="button"
+              onClick={() => ubah(x)}
+              className={`rounded-lg border px-4 py-2 text-sm ${
+                teks === x
+                  ? 'border-brand-600 bg-brand-50 font-semibold text-brand-700'
+                  : 'border-slate-300 text-slate-600'
+              }`}
+            >
+              {x === 'YA' ? 'Ya' : 'Tidak'}
+            </button>
+          ))}
+        </div>
+      );
+    case 'TANGGAL':
+      return (
+        <input
+          type="date"
+          value={teks}
+          onChange={(e) => ubah(e.target.value)}
+          className={kotak}
+        />
+      );
+    case 'ANGKA':
+      // Sengaja bukan type="number": pemisah ribuan yang biasa ditulis orang
+      // ("8.500.000") ditolak kotak angka peramban tanpa keterangan apa pun, dan
+      // yang tampak rusak justru formnya. Pemeriksaan angkanya di
+      // periksaIsianKandidat(), yang memaklumi pemisah ribuan.
+      return (
+        <input
+          value={teks}
+          onChange={(e) => ubah(e.target.value)}
+          inputMode="numeric"
+          className={kotak}
+        />
+      );
+    default:
+      return <input value={teks} onChange={(e) => ubah(e.target.value)} className={kotak} />;
+  }
+}

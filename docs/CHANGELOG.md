@@ -8,6 +8,41 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 20 Agustus 2026
 
+### Form screening — sisi kandidat
+
+Halaman baru **`/s/[token]`**, di luar `middleware.ts` seperti `/t/**`. Kandidat
+membaca naskah perjanjian, mengoreksi empat isian bakunya, menjawab pertanyaan
+screening, lalu menekan setuju — atau menyatakan tidak bersedia, lewat tautan
+teks yang minta konfirmasi dulu.
+
+Ini menyambung rantai yang selama ini patah: antara "lolos screening CV" dan
+"kirim link tes" tidak ada jalan bagi kandidat menyetujui apa pun, jadi kedua
+langkah itu dilewati.
+
+**File utama:** `src/lib/screening.ts` (`periksaIsianKandidat()`, murni) ·
+`src/lib/screening-link.ts` · `src/lib/screening-token.ts` · `src/app/s/[token]/` ·
+`src/app/api/screening/[token]/route.ts` ·
+`src/app/api/hrd/screening/tautan/route.ts` · `scripts/cek-screening.ts`
+(32 → 81 pemeriksaan)
+
+**Migrasi:** `20260820120000_jawaban_screening` — enum `StatusScreening`, tabel
+`screening_submissions`
+
+**Invariant:** delapan, dan isinya ada di [CLAUDE.md](../CLAUDE.md) bagian
+*"Tautan screening & jawaban kandidat"* — kunci tautan screening diturunkan
+terpisah dari kunci sesi tes · membuka tautan tidak mengubah apa pun, hanya
+tombol yang mengubah · naskah dibekukan saat tautan diterbitkan, bukan saat
+dijawab · sekali dijawab tidak bisa diubah, kiriman kedua ditolak bukan menimpa ·
+`KEDALUWARSA` dihitung, bukan disimpan · jenjang & posisi hanya diwajibkan kalau
+daftarnya ada isinya · isian diperiksa fungsi murni yang sama di layar dan di
+server · alasan menolak teks bebas, bukan daftar pilihan karangan.
+
+**Belum:** tombol "buka WhatsApp" di sisi HRD (endpointnya sudah ada, tombolnya
+belum), penampung jawaban untuk ditinjau HRD, dan tiga tahap baru di `tahap.ts`.
+Alurnya juga **belum pernah dijalankan terhadap database** — tiga migrasi masih
+menunggu.
+
+
 ### Form screening — sisi HRD
 
 Halaman baru **`/hrd/screening`**. HRD menyusun naskah perjanjian awal beserta
