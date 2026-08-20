@@ -5,6 +5,7 @@ import { readMailEnv } from '@/lib/env';
 import { statusPengiriman } from '@/lib/mailer';
 import { formatDateTime } from '@/lib/labels';
 import { daftarPaketPosisi, daftarPosisi } from '@/lib/posisi';
+import { formAktif } from '@/lib/screening-store';
 import LamaranList, { type LamaranItem, type TestOption } from './LamaranList';
 import SyncButton from './SyncButton';
 import ImporGlints from './ImporGlints';
@@ -28,7 +29,7 @@ export default async function LamaranPage() {
   const mailAktif = mail !== null;
   const kirim = statusPengiriman();
 
-  const [applications, state, tests, posisi, paketPosisi] = await Promise.all([
+  const [applications, state, tests, posisi, paketPosisi, formScreening] = await Promise.all([
     prisma.application.findMany({
       orderBy: [{ status: 'asc' }, { receivedAt: 'desc' }],
       take: 200,
@@ -55,6 +56,21 @@ export default async function LamaranPage() {
             candidate: { select: { fullName: true, email: true } },
           },
         },
+        // Hanya tautan screening TERAKHIR yang dibaca. Yang lama tetap tersimpan
+        // sebagai jejak, tapi menampilkan semuanya di kartu lamaran membuat
+        // keadaan sekarang tenggelam di antara keadaan yang sudah lewat — dan
+        // yang perlu diputuskan HRD selalu yang terakhir.
+        screenings: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: {
+            status: true,
+            expiresAt: true,
+            firstAccessAt: true,
+            agreedAt: true,
+            declinedAt: true,
+          },
+        },
       },
     }),
     prisma.mailSyncState.findUnique({ where: { id: 'default' } }),
@@ -66,6 +82,7 @@ export default async function LamaranPage() {
     }),
     daftarPosisi(),
     daftarPaketPosisi(),
+    formAktif(),
   ]);
 
   // Berapa kali tiap alamat pernah dibuatkan link — dipakai memperingatkan
@@ -150,6 +167,18 @@ export default async function LamaranPage() {
         (l.mimeType ?? '').toLowerCase().startsWith('application/pdf') &&
         /\.pdf$/i.test(l.filename),
     })),
+    // Keadaannya TIDAK dihitung di sini, hanya datanya yang diteruskan.
+    // Perhitungannya di keadaanScreening(), satu tempat, supaya layar HRD dan
+    // pemeriksaan otomatis membaca aturan yang sama.
+    screening: a.screenings[0]
+      ? {
+          status: a.screenings[0].status,
+          expiresAt: a.screenings[0].expiresAt.toISOString(),
+          firstAccessAt: a.screenings[0].firstAccessAt?.toISOString() ?? null,
+          agreedAt: a.screenings[0].agreedAt?.toISOString() ?? null,
+          declinedAt: a.screenings[0].declinedAt?.toISOString() ?? null,
+        }
+      : null,
     // Lamaran yang sedang dilihat tidak dihitung sebagai "sebelumnya".
     linkSebelumnya: Math.max(
       0,
@@ -291,6 +320,8 @@ export default async function LamaranPage() {
           riwayatPosisi={riwayatPosisi}
           paketPosisi={paketPosisi}
           penolakanMenyala={kirim.penolakanMenyala}
+          formScreeningSiap={formScreening !== null}
+          formScreeningVersi={formScreening?.version ?? null}
         />
       </div>
 

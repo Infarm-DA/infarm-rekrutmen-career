@@ -54,10 +54,16 @@ Sepuluh pekerjaan, ±12 hari. Urutan aslinya di
 - ✅ Masa berlaku ditulis terang-terangan di layar, dalam WIB
 - ✅ Pemeriksaan isian murni, dipakai layar DAN server (`cek:screening`)
 - ✅ Endpoint penerbit tautan `POST /api/hrd/screening/tautan`
-- ⬜ **Tombol "buka WhatsApp" di sisi HRD** — nomor & naskah terisi sendiri,
-  **HRD yang menekan kirim**. Endpointnya sudah ada, tombolnya belum
-- ⬜ Perapihan nomor telepon untuk `wa.me`; nomor meragukan **tidak ditebak**
-- ⬜ Penampung jawaban yang masuk, untuk ditinjau HRD sebelum link tes dikirim
+- ✅ **Tombol "buka WhatsApp" di sisi HRD** — nomor & naskah terisi sendiri,
+  **HRD yang menekan kirim**. Di kartu lamaran, tombol "Kirim form screening"
+- ✅ Pembacaan nomor untuk `wa.me`; nomor meragukan **tidak ditebak**, diuji
+  `npm run cek:whatsapp`
+- ✅ Naskah pesan bawaan yang bisa disunting HRD sebelum kirim
+- ✅ Keadaan tautan terakhir tampil di kartu lamaran (kolom Screening WA)
+- ⬜ **Penampung jawaban yang masuk, untuk ditinjau HRD sebelum link tes dikirim.**
+  Jawabannya sudah tersimpan — yang belum ada layarnya
+- ⬜ Kirim tautan screening lewat **email** untuk yang nomornya tidak ada/tidak
+  terbaca. Butuh satu nilai `JenisSurat` baru supaya kegagalannya ikut tercatat
 - ⬜ Belum pernah dijalankan terhadap database — migrasinya belum masuk
 
 ### A3. Sub-tab halaman lamaran — ⬜ belum dimulai
@@ -83,7 +89,11 @@ Sepuluh pekerjaan, ±12 hari. Urutan aslinya di
 
 ### A6. Enam kekurangan lain
 
-- ⬜ **a.** Nomor telepon tidak selalu terbaca — tiga lapis penanganan
+- 🔄 **a.** Nomor telepon tidak selalu terbaca — tiga lapis penanganan.
+  Lapis 1 (baca dari email) sudah ada sejak dulu; **lapis 3 sebagiannya masuk
+  20 Agu 2026**: nomor yang meragukan mematikan tombol WhatsApp beserta
+  alasannya, dan tautannya tetap bisa disalin. Yang belum: HRD mengetik/
+  memperbaiki nomor dari layar, dan pengiriman lewat email dari aplikasi
 - ⬜ **b.** Kandidat ganda (`Candidate.email` belum unik)
 - ⬜ **c.** Penanda berapa lama satu lamaran tertahan
 - ⬜ **d.** **Simpan berkas CV** — sekarang hanya diambil dari IMAP saat diunduh,
@@ -157,5 +167,8 @@ Sepuluh pekerjaan, ±12 hari. Urutan aslinya di
   Sampai itu dilakukan, `/s/[token]` pasti gagal — tabelnya belum ada, dan
   typecheck maupun build tidak menangkapnya
 - ⬜ Putuskan nasib **dua belas berkas duplikat di `src/`** (`src/CLAUDE.md`,
-  `src/package.json`, `src/.env.example`, dst.) — untracked, isinya identik
-  dengan yang di root
+  `src/package.json`, `src/.env.example`, dst.) — isinya identik dengan yang di
+  root, dan **sudah ikut masuk git** di commit `e56254a`. Dua akibatnya:
+  `src/.env.example` beserta password bawaan seed kini ada di riwayat, dan
+  `src/.gitignore` berlaku untuk seluruh isi `src/` — pola yang ditambahkan ke
+  sana nanti akan menyembunyikan kode dari git tanpa peringatan

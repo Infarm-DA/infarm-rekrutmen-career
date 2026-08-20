@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Inisial, Pil } from '../_ui/Panel';
 import { IconUnduh } from '../_ui/Icons';
+import { keadaanScreening, type KeadaanScreening } from '@/lib/screening';
+import { bacaNomor, naskahScreeningWa, tautanWa } from '@/lib/whatsapp';
 
 export type LamaranItem = {
   id: string;
@@ -42,6 +44,20 @@ export type LamaranItem = {
   }[];
   /** Berapa kali email ini pernah dibuatkan link sebelumnya. */
   linkSebelumnya: number;
+  /**
+   * Tautan screening TERAKHIR untuk lamaran ini, kalau ada.
+   *
+   * Yang dikirim datanya, bukan kesimpulannya. Keadaannya dihitung
+   * `keadaanScreening()` — satu tempat, sehingga tidak bisa menyimpang dari yang
+   * diuji `npm run cek:screening`.
+   */
+  screening: {
+    status: 'MENUNGGU' | 'SETUJU' | 'TIDAK_BERSEDIA';
+    expiresAt: string;
+    firstAccessAt: string | null;
+    agreedAt: string | null;
+    declinedAt: string | null;
+  } | null;
 };
 
 export type TestOption = { code: string; name: string };
@@ -66,6 +82,18 @@ const statusLabel: Record<LamaranItem['status'], { text: string; cls: string }> 
  * bertanya. Pilihan "Lainnya" tetap ada supaya tidak ada yang dipaksa masuk
  * kotak yang salah.
  */
+const keadaanLabel: Record<KeadaanScreening, { text: string; cls: string }> = {
+  BELUM_DIKIRIM: { text: 'belum dikirim', cls: 'bg-slate-100 text-slate-600' },
+  // Dua keadaan menunggu dibedakan warnanya karena tindakannya berbeda: yang
+  // belum dibuka pertanda nomornya salah atau pesannya tidak pernah sampai, yang
+  // sudah dibuka cuma orang yang masih ragu.
+  TERKIRIM_BELUM_DIBUKA: { text: 'terkirim, belum dibuka', cls: 'bg-amber-100 text-amber-800' },
+  DIBUKA_BELUM_DIJAWAB: { text: 'dibuka, belum dijawab', cls: 'bg-sky-100 text-sky-800' },
+  SETUJU: { text: 'setuju', cls: 'bg-brand-100 text-brand-700' },
+  TIDAK_BERSEDIA: { text: 'tidak bersedia', cls: 'bg-slate-200 text-slate-600' },
+  KEDALUWARSA: { text: 'kedaluwarsa', cls: 'bg-slate-200 text-slate-600' },
+};
+
 const ALASAN = [
   'Kualifikasi tidak sesuai',
   'Pengalaman belum mencukupi',
@@ -103,6 +131,8 @@ export default function LamaranList({
   riwayatPosisi,
   paketPosisi,
   penolakanMenyala,
+  formScreeningSiap,
+  formScreeningVersi,
 }: {
   items: LamaranItem[];
   tests: TestOption[];
@@ -134,6 +164,16 @@ export default function LamaranList({
    * bukan sesudah.
    */
   penolakanMenyala: boolean;
+  /**
+   * Apakah sudah ada form screening yang terbit.
+   *
+   * Sampai ke layar ini supaya tombolnya bisa menerangkan keadaannya SEBELUM
+   * ditekan. Tanpa itu HRD menekan, menunggu, lalu menerima keterangan dari
+   * server bahwa naskahnya belum ada — padahal itu sudah diketahui sejak
+   * halaman dibuka.
+   */
+  formScreeningSiap: boolean;
+  formScreeningVersi: number | null;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -200,6 +240,22 @@ export default function LamaranList({
   const [alasanLain, setAlasanLain] = useState('');
   const [tundaFor, setTundaFor] = useState<string | null>(null);
   const [catatanTunda, setCatatanTunda] = useState('');
+  const [waFor, setWaFor] = useState<string | null>(null);
+  const [waHari, setWaHari] = useState(7);
+  /**
+   * Hasil penerbitan tautan screening.
+   *
+   * Tautannya HANYA ada di sini. Di database cuma sidiknya, jadi begitu panel
+   * ditutup tautan itu tidak bisa ditampilkan lagi — hanya diterbitkan ulang.
+   */
+  const [waHasil, setWaHasil] = useState<{
+    id: string;
+    link: string;
+    berlakuSampai: string;
+  } | null>(null);
+  // Naskahnya boleh disunting sebelum dikirim. Yang menekan kirim manusia, jadi
+  // kalimatnya juga harus boleh disesuaikan manusia.
+  const [waNaskah, setWaNaskah] = useState('');
 
   const jumlah = (k: Saringan) =>
     k === 'ALL' ? items.length : items.filter((i) => i.status === k).length;
@@ -364,6 +420,31 @@ export default function LamaranList({
                       </>
                     )}
 
+                    {/* Hanya muncul setelah tautan screening pernah
+                        diterbitkan. Menampilkan "belum dikirim" pada semua
+                        lamaran yang bahkan belum discreening cuma jadi derau. */}
+                    {it.screening && (
+                      <>
+                        <Pemisah />
+                        <Kolom label="Screening WA">
+                          <Pil
+                            {...keadaanLabel[
+                              keadaanScreening(
+                                {
+                                  status: it.screening.status,
+                                  expiresAt: new Date(it.screening.expiresAt),
+                                  firstAccessAt: it.screening.firstAccessAt
+                                    ? new Date(it.screening.firstAccessAt)
+                                    : null,
+                                },
+                                new Date(),
+                              )
+                            ]}
+                          />
+                        </Kolom>
+                      </>
+                    )}
+
                     <Pemisah />
                     <Kolom label="Posisi">
                       {it.positionApplied ? (
@@ -450,6 +531,26 @@ export default function LamaranList({
                     Buka sesinya
                   </Link>
                 )}
+                {/* Ditawarkan pada lamaran yang belum dibuatkan link tes.
+                    Urutan alurnya: form screening dulu, link tes menyusul
+                    setelah jawabannya ditinjau — menyetujui perjanjian belum
+                    berarti lolos. */}
+                {it.status !== 'LINKED' && it.status !== 'IGNORED' && (
+                  <button
+                    onClick={() => {
+                      const buka = waFor === it.id ? null : it.id;
+                      setWaFor(buka);
+                      setWaHasil(null);
+                      setOpenFor(null);
+                      setTolakFor(null);
+                      setTundaFor(null);
+                    }}
+                    disabled={sedang}
+                    className="rounded-lg border border-brand-300 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
+                  >
+                    {it.screening ? 'Kirim form screening lagi' : 'Kirim form screening'}
+                  </button>
+                )}
                 {it.status !== 'LINKED' && (
                   <button
                     onClick={() => {
@@ -457,6 +558,7 @@ export default function LamaranList({
                       setOpenFor(buka);
                       setLink(null);
                       setTolakFor(null);
+                      setWaFor(null);
                       if (buka) {
                         setCentangDisentuh(false);
                         // Posisi yang sudah tercatat (CSV/manual) dipakai apa
@@ -648,6 +750,72 @@ export default function LamaranList({
               </div>
             )}
 
+            {waFor === it.id && (
+              <PanelWa
+                it={it}
+                hari={waHari}
+                setHari={setWaHari}
+                hasil={waHasil?.id === it.id ? waHasil : null}
+                naskah={waNaskah}
+                setNaskah={setWaNaskah}
+                sedang={sedang}
+                formSiap={formScreeningSiap}
+                formVersi={formScreeningVersi}
+                tutup={() => {
+                  setWaFor(null);
+                  setWaHasil(null);
+                }}
+                terbitkan={async () => {
+                  setBusy(it.id);
+                  setError(null);
+                  setNotice(null);
+                  try {
+                    const res = await fetch('/api/hrd/screening/tautan', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ applicationId: it.id, validForDays: waHari }),
+                    });
+                    const out = await res.json().catch(() => null);
+                    if (!res.ok) {
+                      setError(out?.message ?? 'Tautan gagal diterbitkan.');
+                      return;
+                    }
+                    const berlakuSampai = new Intl.DateTimeFormat('id-ID', {
+                      dateStyle: 'long',
+                      timeZone: 'Asia/Jakarta',
+                    }).format(new Date(String(out.expiresAt)));
+                    setWaHasil({ id: it.id, link: String(out.link), berlakuSampai });
+                    setWaNaskah(
+                      naskahScreeningWa({
+                        nama: it.applicantName,
+                        posisi: it.positionApplied,
+                        tautan: String(out.link),
+                        berlakuSampai,
+                      }),
+                    );
+                    // Kolom keadaan di kartu ikut berubah. Dimuat ulang supaya
+                    // kartu tidak tetap menunjukkan keadaan sebelum tautan ini
+                    // ada — HRD yang membaca layar basi akan menerbitkan dua kali.
+                    router.refresh();
+                  } catch {
+                    setError(
+                      'Sambungan terputus. Tautannya belum tentu gagal — muat ulang halaman dan periksa dulu sebelum menerbitkan lagi.',
+                    );
+                  } finally {
+                    setBusy(null);
+                  }
+                }}
+                salin={async (teks: string) => {
+                  try {
+                    await navigator.clipboard.writeText(teks);
+                    setNotice('Tersalin.');
+                  } catch {
+                    setError('Browser menolak menyalin — blok teksnya lalu salin manual.');
+                  }
+                }}
+              />
+            )}
+
             {openFor === it.id && !link && (
               <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
                 {it.linkSebelumnya > 0 && (
@@ -817,6 +985,198 @@ export default function LamaranList({
           </article>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * Menerbitkan tautan screening, lalu menyerahkannya ke WhatsApp milik HRD.
+ *
+ * **Aplikasi tidak mengirim apa pun dari sini.** Yang disiapkan hanya nomor dan
+ * naskahnya; tombol terakhir membuka WhatsApp, dan yang menekan kirim manusia.
+ * Cara resmi Meta berbayar per percakapan dan butuh verifikasi bisnis; gateway
+ * tidak resmi dilarang Meta, dan nomor yang ketahuan diblokir permanen beserta
+ * seluruh riwayat percakapan dengan kandidat.
+ *
+ * Yang tetap dihemat, dan itu sebagian besar kerepotannya: nomor tidak disalin
+ * tangan, naskah tidak diketik ulang, dan tautan tidak mungkin tertukar antar
+ * kandidat. Yang terakhir itu yang paling berbahaya sebelum tombol ini ada.
+ */
+function PanelWa({
+  it,
+  hari,
+  setHari,
+  hasil,
+  naskah,
+  setNaskah,
+  sedang,
+  formSiap,
+  formVersi,
+  tutup,
+  terbitkan,
+  salin,
+}: {
+  it: LamaranItem;
+  hari: number;
+  setHari: (n: number) => void;
+  hasil: { id: string; link: string; berlakuSampai: string } | null;
+  naskah: string;
+  setNaskah: (t: string) => void;
+  sedang: boolean;
+  formSiap: boolean;
+  formVersi: number | null;
+  tutup: () => void;
+  terbitkan: () => void;
+  salin: (teks: string) => void;
+}) {
+  const nomor = bacaNomor(it.phone);
+
+  return (
+    <div className="mt-3 rounded-xl border border-brand-300 bg-brand-50/60 p-4">
+      {!formSiap ? (
+        <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <strong>Belum ada form screening yang terbit.</strong> Susun naskah perjanjian dan
+          pertanyaannya di halaman <strong>Form screening</strong> lalu terbitkan — tautan tanpa
+          naskah tidak menyetujui apa pun.
+        </p>
+      ) : !hasil ? (
+        <>
+          <p className="text-sm text-slate-700">
+            Tautan ini membuka <strong>perjanjian awal + pertanyaan screening</strong>, bukan tes.
+            {formVersi !== null && ` Memakai naskah versi ${formVersi}.`} Jawabannya ditinjau dulu
+            sebelum link tes dikirim.
+          </p>
+
+          {/* Keadaan nomornya ditunjukkan SEBELUM tautan diterbitkan. Kalau
+              nomornya tidak terbaca, HRD perlu tahu sekarang — bukan setelah
+              tautannya jadi dan ternyata tidak ada tempat mengirimnya. */}
+          <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3 text-sm">
+            <span className="text-xs uppercase tracking-wide text-slate-400">Nomor WhatsApp</span>
+            {nomor.ok ? (
+              <p className="font-medium text-slate-900">
+                {nomor.tampil}
+                <span className="ml-2 text-xs font-normal text-slate-500">
+                  (tercatat: {it.phone})
+                </span>
+              </p>
+            ) : (
+              <>
+                <p className="font-medium text-amber-800">{nomor.alasan}</p>
+                <p className="mt-1 text-xs text-slate-600">
+                  Tautannya tetap bisa diterbitkan — salin lalu kirim sendiri lewat email atau
+                  saluran lain. Nomornya <strong>tidak ditebak</strong>: menebak berarti sesekali
+                  mengirim data pelamar ini ke nomor orang lain, dan tidak ada tanda apa pun saat
+                  itu terjadi.
+                </p>
+              </>
+            )}
+          </div>
+
+          {it.screening && (
+            <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              Pelamar ini <strong>sudah pernah</strong> dikirimi tautan screening. Menerbitkan yang
+              baru <strong>mematikan tautan yang lama</strong> — kalau dia sedang mengisinya,
+              isiannya hilang.
+            </p>
+          )}
+
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <select
+              value={hari}
+              onChange={(e) => setHari(Number(e.target.value))}
+              aria-label="Masa berlaku tautan screening"
+              className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300"
+            >
+              <option value={3}>3 hari</option>
+              <option value={7}>7 hari</option>
+              <option value={14}>14 hari</option>
+              <option value={30}>30 hari</option>
+            </select>
+            <button
+              onClick={terbitkan}
+              disabled={sedang}
+              className="rounded-lg bg-brand-600 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+            >
+              {sedang ? 'Menerbitkan…' : 'Terbitkan tautan'}
+            </button>
+            <button
+              onClick={tutup}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700"
+            >
+              Batal
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="text-sm font-medium text-brand-800">
+            Tautan sudah diterbitkan, berlaku sampai {hasil.berlakuSampai}. Belum ada yang dikirim —
+            langkah terakhir ada di WhatsApp Anda.
+          </p>
+
+          <label className="mt-3 block text-xs uppercase tracking-wide text-slate-500">
+            Naskah pesan (boleh disunting)
+          </label>
+          <textarea
+            value={naskah}
+            onChange={(e) => setNaskah(e.target.value)}
+            rows={10}
+            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300"
+          />
+
+          <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+            <input
+              readOnly
+              value={hasil.link}
+              onFocus={(e) => e.currentTarget.select()}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs"
+            />
+            <button
+              onClick={() => salin(hasil.link)}
+              className="shrink-0 rounded-lg border border-brand-300 bg-white px-4 py-2 text-sm font-semibold text-brand-700"
+            >
+              Salin tautan
+            </button>
+          </div>
+          <p className="mt-1 text-xs text-amber-800">
+            Tautan ini <strong>tidak bisa ditampilkan lagi</strong> setelah panel ditutup — yang
+            tersimpan hanya sidiknya. Kalau hilang, terbitkan yang baru.
+          </p>
+
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {nomor.ok ? (
+              // Tautan sungguhan, bukan window.open: pemblokir jendela sembulan
+              // menghentikan yang kedua tanpa pemberitahuan, dan yang tampak
+              // rusak adalah tombolnya.
+              <a
+                href={tautanWa(nomor.e164, naskah)}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700"
+              >
+                Buka WhatsApp ke {nomor.tampil} ↗
+              </a>
+            ) : (
+              <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                Nomornya tidak bisa dipakai membuka WhatsApp ({nomor.alasan}) — salin tautan di atas
+                lalu kirim lewat email. Tidak ada nomor telepon <strong>bukan penghalang</strong>.
+              </p>
+            )}
+            <button
+              onClick={() => salin(naskah)}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700"
+            >
+              Salin naskah
+            </button>
+            <button
+              onClick={tutup}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700"
+            >
+              Tutup
+            </button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

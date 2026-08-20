@@ -1,0 +1,167 @@
+/**
+ * Nomor WhatsApp & naskah pesannya.
+ *
+ * MURNI — tanpa database, tanpa env, tanpa jaringan. Diuji
+ * `npm run cek:whatsapp`.
+ *
+ * **Aplikasi tidak pernah mengirim WhatsApp sendiri.** Yang disiapkan di sini
+ * hanya nomornya dan naskahnya; yang menekan kirim manusia. Cara resmi Meta
+ * berbayar per percakapan dan butuh verifikasi bisnis, sementara gateway tidak
+ * resmi menjalankan WhatsApp Web secara otomatis — dilarang Meta, dan nomor yang
+ * ketahuan diblokir permanen beserta seluruh riwayat percakapan dengan kandidat.
+ *
+ * Satu aturan yang menentukan seluruh isi berkas ini: **nomor yang bentuknya
+ * meragukan tidak ditebak.** Tombolnya dimatikan dan HRD diminta memeriksa.
+ * Menebak berarti sesekali mengirim nama, posisi, dan tautan milik seorang
+ * pelamar ke nomor orang lain — dan tidak ada error yang muncul saat itu
+ * terjadi, karena yang menerima cuma diam.
+ */
+
+export type NomorTerbaca =
+  | { ok: true; e164: string; tampil: string }
+  | { ok: false; alasan: string };
+
+/**
+ * Yang dibuang sebelum nomor diperiksa: spasi (termasuk spasi tak terputus yang
+ * ikut tersalin dari Word), tanda hubung, titik, dan tanda kurung. Semuanya
+ * hiasan penulisan, bukan bagian nomornya.
+ */
+const HIASAN = /[\s ​().-]/g;
+
+/** Pemisah yang menandakan ada LEBIH DARI SATU nomor di satu kotak. */
+const PEMISAH_GANDA = /[,;/|]|\bdan\b|\batau\b/i;
+
+/**
+ * Membaca satu nomor ponsel Indonesia jadi bentuk yang dipakai `wa.me`.
+ *
+ * Yang diterima hanya nomor ponsel. Nomor telepon rumah atau kantor ditolak
+ * dengan sengaja: WhatsApp memang bisa dipasang pada nomor tetap, tapi hampir
+ * tidak pernah, dan mengirim ke sana berarti pesan yang tidak pernah terbaca
+ * sementara HRD mengira sudah mengabari orangnya.
+ */
+export function bacaNomor(mentah: string | null | undefined): NomorTerbaca {
+  const asli = (mentah ?? '').trim();
+  if (asli === '') {
+    return { ok: false, alasan: 'Nomor WhatsApp tidak tercatat pada lamaran ini.' };
+  }
+
+  if (PEMISAH_GANDA.test(asli)) {
+    return {
+      ok: false,
+      alasan: 'Sepertinya ada lebih dari satu nomor di sini. Pilih satu dan tulis ulang.',
+    };
+  }
+
+  const bersih = asli.replace(HIASAN, '');
+
+  if (!/^\+?\d+$/.test(bersih)) {
+    return {
+      ok: false,
+      alasan: 'Nomor memuat huruf atau tanda yang tidak dikenal. Periksa lagi.',
+    };
+  }
+
+  const angka = bersih.replace(/^\+/, '');
+
+  let nasional: string;
+  if (angka.startsWith('62')) {
+    nasional = angka.slice(2);
+  } else if (angka.startsWith('0')) {
+    nasional = angka.replace(/^0+/, '');
+  } else if (angka.startsWith('8')) {
+    // Nomor yang ditulis tanpa awalan apa pun — sering terjadi kalau diketik
+    // ulang dari kartu nama. Aman diterima karena nomor ponsel Indonesia selalu
+    // dimulai dengan 8 setelah kode negaranya.
+    nasional = angka;
+  } else {
+    return {
+      ok: false,
+      alasan: `Awalan nomornya tidak dikenal (${asli}). Nomor ponsel Indonesia diawali 08, +62, atau 62.`,
+    };
+  }
+
+  if (!nasional.startsWith('8')) {
+    return {
+      ok: false,
+      alasan:
+        'Ini sepertinya bukan nomor ponsel — nomor telepon rumah atau kantor tidak bisa dikirimi WhatsApp.',
+    };
+  }
+
+  // Nomor ponsel Indonesia: 8 diikuti 8–11 angka lagi (nasional 9–12 angka).
+  // Batasnya disebut apa adanya di pesan supaya HRD tahu apa yang salah tanpa
+  // harus menghitung sendiri.
+  if (nasional.length < 9 || nasional.length > 12) {
+    return {
+      ok: false,
+      alasan: `Panjang nomornya tidak wajar (${nasional.length} angka setelah kode negara; ponsel Indonesia 9–12).`,
+    };
+  }
+
+  return { ok: true, e164: `62${nasional}`, tampil: tampilkanNomor(nasional) };
+}
+
+/**
+ * `+62 812-3456-7890` — dikelompokkan supaya bisa dibaca sekali lihat.
+ *
+ * Ditampilkan dalam bentuk internasional, bukan `08…`, karena inilah bentuk yang
+ * benar-benar dipakai membuka WhatsApp. Kalau layar menampilkan `08…` sementara
+ * yang dikirim `62…`, HRD tidak punya cara memeriksa apakah nomornya tertukar.
+ */
+function tampilkanNomor(nasional: string): string {
+  const a = nasional.slice(0, 3);
+  const b = nasional.slice(3, 7);
+  const c = nasional.slice(7);
+  return `+62 ${[a, b, c].filter(Boolean).join('-')}`;
+}
+
+/**
+ * Naskah pesan bawaan. HRD masih boleh menyuntingnya sebelum kirim.
+ *
+ * Tiga hal yang sengaja ada di dalamnya:
+ *
+ *  - **Nama pengirimnya jelas.** Pesan dari nomor tak dikenal yang memuat tautan
+ *    adalah bentuk penipuan yang paling umum; tanpa nama perusahaan dan alasan
+ *    menghubungi, pelamar yang berhati-hati justru tidak akan membukanya.
+ *  - **Tanggal batas ditulis terang-terangan.** "Boleh diisi nanti" tanpa
+ *    tanggal terbaca sebagai "kapan saja", dan yang kecewa adalah orang yang
+ *    membuka di hari kedelapan.
+ *  - **TIDAK menjanjikan tes.** Menyetujui perjanjian belum berarti lolos —
+ *    jawabannya ditinjau HRD dulu. Kalimat yang menyiratkan sebaliknya membuat
+ *    penolakan sesudahnya terasa seperti janji yang ditarik.
+ */
+export function naskahScreeningWa(args: {
+  nama: string | null;
+  posisi: string | null;
+  tautan: string;
+  berlakuSampai: string;
+}): string {
+  const sapaan = args.nama?.trim() ? `Halo ${args.nama.trim()},` : 'Halo,';
+  const posisi = args.posisi?.trim() ? ` untuk posisi ${args.posisi.trim()}` : '';
+
+  return [
+    sapaan,
+    '',
+    `Terima kasih sudah mengirimkan lamaran${posisi} ke Infarm. Lamaran Anda sudah kami baca, dan kami ingin melanjutkan ke tahap berikutnya.`,
+    '',
+    'Mohon luangkan waktu untuk membaca perjanjian awal kerja dan mengisi beberapa pertanyaan singkat di tautan berikut:',
+    args.tautan,
+    '',
+    `Tautan berlaku sampai ${args.berlakuSampai}.`,
+    '',
+    'Setelah jawaban Anda masuk, tim kami akan meninjaunya dan mengabari langkah selanjutnya lewat email.',
+    '',
+    'Terima kasih,',
+    'Tim Rekrutmen Infarm',
+  ].join('\n');
+}
+
+/**
+ * Alamat yang membuka percakapan WhatsApp dengan naskah sudah terisi.
+ *
+ * `wa.me`, bukan `api.whatsapp.com`: keduanya milik Meta dan sama-sama sah, tapi
+ * `wa.me` yang dibuka aplikasi WhatsApp di ponsel tanpa mampir ke peramban.
+ */
+export function tautanWa(e164: string, naskah: string): string {
+  return `https://wa.me/${e164}?text=${encodeURIComponent(naskah)}`;
+}

@@ -1,0 +1,158 @@
+/**
+ * Memeriksa pembacaan nomor WhatsApp & naskah pesannya — TANPA database, tanpa
+ * .env.
+ *
+ *   npm run cek:whatsapp
+ *
+ * Kenapa ini perlu: nomor yang salah dibaca **tidak memunculkan error apa pun.**
+ * Pesannya terkirim, hanya ke orang lain — beserta nama pelamar, posisi yang
+ * dilamarnya, dan tautan yang membuka perjanjian atas namanya. Yang menerima
+ * cuma diam, dan HRD mengira orangnya sudah dikabari.
+ *
+ * Karena itu yang diuji di sini bukan hanya nomor yang benar, tapi terutama
+ * nomor yang HARUS DITOLAK.
+ */
+
+import { bacaNomor, naskahScreeningWa, tautanWa } from '../src/lib/whatsapp';
+
+let lolos = 0;
+let gagal = 0;
+
+function sama(judul: string, dapat: unknown, harusnya: unknown) {
+  const cocok = JSON.stringify(dapat) === JSON.stringify(harusnya);
+  if (cocok) {
+    lolos += 1;
+    console.log(`  ✓ ${judul}`);
+  } else {
+    gagal += 1;
+    console.log(
+      `  ✗ ${judul}\n      harusnya ${JSON.stringify(harusnya)}, dapat ${JSON.stringify(dapat)}`,
+    );
+  }
+}
+
+/** Nomor internasional kalau terbaca, atau null kalau ditolak. */
+function e164(mentah: string | null | undefined) {
+  const hasil = bacaNomor(mentah);
+  return hasil.ok ? hasil.e164 : null;
+}
+
+console.log('=== Nomor WhatsApp ===\n');
+
+console.log('Bentuk penulisan yang sama-sama sah:');
+for (const mentah of [
+  '081234567890',
+  '0812-3456-7890',
+  '0812 3456 7890',
+  '+6281234567890',
+  '+62 812 3456 7890',
+  '6281234567890',
+  '(0812) 3456-7890',
+  '81234567890',
+  '  081234567890  ',
+]) {
+  sama(`"${mentah}"`, e164(mentah), '6281234567890');
+}
+
+console.log('\nPanjang yang masih wajar:');
+sama('9 angka setelah kode negara diterima', e164('08123456789'), '628123456789');
+sama('12 angka setelah kode negara diterima', e164('0812345678901'), '62812345678901');
+sama('8 angka ditolak (terlalu pendek)', e164('081234567'), null);
+sama('13 angka ditolak (terlalu panjang)', e164('08123456789012'), null);
+
+console.log('\nYang HARUS ditolak:');
+sama('kosong', e164(''), null);
+sama('null', e164(null), null);
+sama('spasi saja', e164('   '), null);
+sama('memuat huruf', e164('0812ABCD5678'), null);
+sama('nomor telepon rumah', e164('0215551234'), null);
+sama('kode negara lain', e164('+60123456789'), null);
+sama('hanya awalan', e164('+62'), null);
+sama('dua nomor dipisah garis miring', e164('081234567890 / 081298765432'), null);
+sama('dua nomor dipisah koma', e164('081234567890, 081298765432'), null);
+sama('dua nomor dengan kata "atau"', e164('081234567890 atau 081298765432'), null);
+// Ditolak dengan SENGAJA, walau "(WA)" jelas cuma keterangan. Membuang huruf
+// yang menempel berarti menebak bagian mana yang nomornya — dan pada
+// "081234567890 rumah 0215551234" tebakan itu memilih nomor yang salah tanpa
+// memunculkan apa pun. Lebih baik HRD merapikannya sendiri sekali.
+sama('nomor dengan keterangan menempel ditolak', e164('081234567890 (WA)'), null);
+
+// Nomor yang ditolak WAJIB membawa alasan yang bisa dibaca HRD. Alasan kosong
+// berarti tombolnya mati tanpa ada yang tahu kenapa, dan yang terjadi kemudian
+// adalah orang menyalin nomornya sendiri — persis kekeliruan yang hendak
+// dicegah tombol ini.
+console.log('\nSetiap penolakan membawa alasan:');
+for (const mentah of ['', '0812ABCD5678', '0215551234', '+60123456789', '081234567890, 08129']) {
+  const hasil = bacaNomor(mentah);
+  sama(
+    `"${mentah}" -> ada alasannya`,
+    !hasil.ok && hasil.alasan.trim().length > 10,
+    true,
+  );
+}
+
+console.log('\nTampilan di layar memakai bentuk internasional:');
+// Kalau layar menampilkan 08… sementara yang dikirim 62…, HRD tidak punya cara
+// memeriksa apakah nomornya tertukar.
+const terbaca = bacaNomor('081234567890');
+sama('dikelompokkan supaya terbaca', terbaca.ok && terbaca.tampil, '+62 812-3456-7890');
+sama('bukan bentuk 08…', terbaca.ok && terbaca.tampil.startsWith('+62'), true);
+
+console.log('\n=== Naskah pesan ===\n');
+
+const naskah = naskahScreeningWa({
+  nama: 'Budi Santoso',
+  posisi: 'Data Analyst',
+  tautan: 'https://tes.infarm.co.id/s/abc.def',
+  berlakuSampai: '27 Agustus 2026',
+});
+
+sama('menyebut nama pelamar', naskah.includes('Budi Santoso'), true);
+sama('menyebut posisi yang dilamar', naskah.includes('Data Analyst'), true);
+sama('memuat tautannya', naskah.includes('https://tes.infarm.co.id/s/abc.def'), true);
+sama('menyebut tanggal batas', naskah.includes('27 Agustus 2026'), true);
+sama('menyebut pengirimnya', naskah.includes('Infarm'), true);
+
+// Menyetujui perjanjian belum berarti lolos — jawabannya ditinjau HRD dulu.
+// Kalimat yang menyiratkan sebaliknya membuat penolakan sesudahnya terasa
+// seperti janji yang ditarik.
+sama(
+  'tidak menjanjikan tes',
+  /link tes|tautan tes|tes psikometri/i.test(naskah),
+  false,
+);
+
+sama(
+  'nama boleh kosong tanpa menyisakan sapaan menggantung',
+  naskahScreeningWa({
+    nama: null,
+    posisi: null,
+    tautan: 'https://x/s/a.b',
+    berlakuSampai: '1 September 2026',
+  }).startsWith('Halo,'),
+  true,
+);
+
+sama(
+  'posisi kosong tidak menyisakan kata "posisi" tanpa isinya',
+  naskahScreeningWa({
+    nama: 'Siti',
+    posisi: '   ',
+    tautan: 'https://x/s/a.b',
+    berlakuSampai: '1 September 2026',
+  }).includes('untuk posisi'),
+  false,
+);
+
+console.log('\n=== Tautan wa.me ===\n');
+
+const alamat = tautanWa('6281234567890', 'Halo Budi & Siti\nbaris kedua');
+sama('memakai wa.me', alamat.startsWith('https://wa.me/6281234567890?text='), true);
+// Tanpa penyandian, "&" memotong naskahnya dan sisanya hilang tanpa peringatan —
+// pesan yang terbuka di WhatsApp jadi setengah kalimat.
+sama('& disandikan', alamat.includes('%26'), true);
+sama('baris baru disandikan', alamat.includes('%0A'), true);
+sama('tidak menyisakan spasi mentah', /\s/.test(alamat), false);
+
+console.log(`\n${lolos} lolos, ${gagal} gagal.`);
+if (gagal > 0) process.exitCode = 1;

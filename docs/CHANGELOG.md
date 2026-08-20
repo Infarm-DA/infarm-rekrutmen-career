@@ -8,6 +8,40 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 20 Agustus 2026
 
+### Tombol "buka WhatsApp" di sisi HRD
+
+Tombol **Kirim form screening** di kartu lamaran: menerbitkan tautan, menyusun
+naskah pesannya, lalu membuka WhatsApp milik HRD dengan naskah sudah terisi.
+
+Aplikasi tetap **tidak mengirim WhatsApp sendiri**. Yang hilang dari pekerjaan
+HRD: menyalin nomor, mengetik ulang naskah, dan — yang paling berbahaya —
+kemungkinan tautan satu orang tertempel ke percakapan orang lain.
+
+Nomor yang bentuknya meragukan **tidak ditebak**: tombolnya tidak muncul, dan
+alasannya ditulis apa adanya. Tautannya tetap terbit dan bisa disalin untuk
+dikirim lewat saluran lain — tidak ada nomor bukan penghalang.
+
+Kartu lamaran juga mendapat kolom **Screening WA** berisi keadaan tautan
+terakhir: belum dikirim · terkirim, belum dibuka · dibuka, belum dijawab ·
+setuju · tidak bersedia · kedaluwarsa.
+
+**File utama:** `src/lib/whatsapp.ts` (murni) · `src/lib/screening.ts`
+(`keadaanScreening()`) · `src/app/hrd/lamaran/LamaranList.tsx` (`PanelWa`) ·
+`src/app/hrd/lamaran/page.tsx` · `scripts/cek-whatsapp.ts` (43 pemeriksaan baru)
+
+**Migrasi:** tidak ada.
+
+**Invariant:** lima, dan isinya ada di [CLAUDE.md](../CLAUDE.md) bagian *"Tombol
+buka WhatsApp"* — aplikasi tidak pernah mengirim WhatsApp sendiri · nomor
+meragukan tidak ditebak, tombolnya mati beserta alasannya · nomor ditampilkan
+dalam bentuk internasional, bukan `08…` · naskah tidak menjanjikan tes karena
+setuju belum berarti lolos · keadaan tautan dihitung, bukan disimpan sebagai
+status lamaran.
+
+**Belum:** penampung jawaban untuk ditinjau HRD (jawabannya sudah tersimpan,
+layarnya belum ada), tiga tahap baru di `tahap.ts`, dan pengiriman tautan
+screening lewat email dari aplikasi.
+
 ### Form screening — sisi kandidat
 
 Halaman baru **`/s/[token]`**, di luar `middleware.ts` seperti `/t/**`. Kandidat

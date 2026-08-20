@@ -326,33 +326,42 @@ menggagalkan pembuatan link.
 
 ---
 
-## K · Form screening lewat WhatsApp (sisi kandidat)
+## K · Form screening lewat WhatsApp
 
 Belum pernah dijalankan sama sekali. **Jalankan migrasinya dulu**
-(`npx prisma migrate deploy`) — tanpa itu halamannya pasti gagal karena tabelnya
-belum ada.
+(`npx prisma migrate deploy`) — tanpa itu tombol dan halamannya pasti gagal
+karena tabelnya belum ada.
 
-Tombol "buka WhatsApp" di layar HRD belum dibuat, jadi tautannya diterbitkan
-lewat panggilan API. Dari halaman HRD mana pun yang sudah login, buka konsol
-peramban (F12) dan jalankan:
-
-```js
-await (await fetch('/api/hrd/screening/tautan', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ applicationId: 'ID-LAMARAN', validForDays: 7 }),
-})).json()
-```
-
-`ID-LAMARAN` diambil dari alamat halaman lamaran. Balasannya memuat `link` —
-**salin sekarang, tautannya tidak bisa ditampilkan ulang.**
+Tautannya diterbitkan dari tombol **Kirim form screening** di kartu lamaran
+(`/hrd/lamaran`). Bagian ini menguji dua sisi sekaligus: layar HRD dan halaman
+yang dibuka pelamar.
 
 ### Penyiapan
 
-- [ ] **K1** Terbitkan dulu satu form screening di `/hrd/screening`. Tanpa versi
-      terbit, penerbitan tautan **ditolak** dengan keterangan yang menyebutkan sebabnya.
+- [ ] **K1** Terbitkan dulu satu form screening di `/hrd/screening`. Sebelum itu,
+      panel tombolnya harus mengatakan bahwa naskahnya belum ada — dan **tidak**
+      menampilkan tombol "Terbitkan tautan" sama sekali.
 - [ ] **K2** Isi `jabatan` dan `posisi` pada minimal satu lowongan aktif di
       `/hrd/lowongan`, supaya kedua kotak pilihan di form kandidat ada isinya.
+
+### Sisi HRD — menerbitkan & mengirim
+
+- [ ] **K1a** Buka `/hrd/lamaran`, pilih satu lamaran yang nomornya benar, tekan
+      **Kirim form screening**. Nomor tampil dalam bentuk `+62 …` beserta nomor asli
+      yang tercatat, supaya bisa dibandingkan.
+- [ ] **K1b** Pilih masa berlaku, tekan **Terbitkan tautan**. Muncul tautannya, naskah
+      pesan yang sudah terisi (nama & posisi pelamar, tanggal batas), dan tombol
+      **Buka WhatsApp**.
+- [ ] **K1c** Sunting satu kalimat pada naskahnya, lalu tekan **Buka WhatsApp** →
+      WhatsApp terbuka ke nomor yang benar, dengan naskah **hasil suntingan** Anda,
+      dan **belum terkirim** — Anda sendiri yang menekan kirim.
+- [ ] **K1d** Kembali ke daftar lamaran. Kartu itu sekarang punya kolom
+      **Screening WA** berbunyi "terkirim, belum dibuka".
+- [ ] **K1e** Tutup panelnya lalu buka lagi → tautannya **tidak ditampilkan lagi**.
+      Yang tersimpan hanya sidiknya; kalau hilang, terbitkan yang baru.
+- [ ] **K1f** Pada lamaran yang nomornya kosong atau ganda (mis. berisi dua nomor
+      dipisah garis miring), tombol **Buka WhatsApp** tidak muncul, alasannya tertulis,
+      dan tautannya **tetap** bisa disalin.
 
 ### Alur normal
 
@@ -388,6 +397,9 @@ await (await fetch('/api/hrd/screening/tautan', {
       **tanpa** menyebut nama tabel, kolom, atau pesan error teknis apa pun.
 - [ ] **K15** Ambil tautan **tes** yang masih berlaku, ganti `/t/` jadi `/s/` → ditolak.
       Kebalikannya (`/s/` jadi `/t/`) juga ditolak. Kedua saluran memakai kunci berbeda.
+- [ ] **K15a** Isi nomor seorang pelamar dengan nomor telepon rumah (mis. `0215551234`)
+      → tombol WhatsApp **tidak** muncul. Yang tidak boleh terjadi: aplikasi menebak
+      lalu membuka WhatsApp ke nomor yang bukan miliknya.
 - [ ] **K16** Buka tautan screening, lalu **tanpa menekan apa pun** tutup halamannya.
       Buka lagi → masih bisa diisi. Membuka tidak boleh menghabiskan tautannya.
 - [ ] **K17** Terbitkan tautan lalu ubah masa berlakunya jadi 1 hari; setelah lewat,

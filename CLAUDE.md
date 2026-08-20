@@ -94,6 +94,7 @@ npm run cek:papi-norms       # periksa rentang papi-norms.csv, TANPA database
 npm run cek:tahap            # periksa pembacaan tahap corong, TANPA database
 npm run cek:lowongan         # periksa masa buka & paket tes lowongan, TANPA database
 npm run cek:screening        # periksa aturan penyusunan form screening, TANPA database
+npm run cek:whatsapp         # periksa pembacaan nomor WA & naskah pesannya, TANPA database
 
 npm run verify:disc          # uji engine dengan data asli, TANPA database
 npm run verify:belbin
@@ -576,16 +577,79 @@ untuk tahap ini belum ditetapkan HRD, dan menyusunnya sendiri berarti mengarang
 data rekrutmen — angka "separuh menolak karena X" yang X-nya kita sendiri yang
 memilih tidak menjawab apa pun.
 
-Yang **belum** ada, dan urutannya:
+#### Tombol "buka WhatsApp" (20 Agustus 2026)
 
-- **Tombol "buka WhatsApp" di sisi HRD.** Endpoint penerbit tautannya sudah ada
-  (`POST /api/hrd/screening/tautan`), tapi belum ada tombol yang memanggilnya.
-  Nomor yang bentuknya meragukan **jangan ditebak** — menebak berarti sesekali
-  mengirim data kandidat ke orang asing.
+Ada di kartu lamaran (`/hrd/lamaran`), sebagai tombol **Kirim form screening**.
+Menerbitkan tautan lewat `POST /api/hrd/screening/tautan`, menyusun naskah
+pesannya, lalu menyerahkannya ke WhatsApp milik HRD.
+
+**Aplikasi tetap tidak mengirim WhatsApp sendiri.** Yang disiapkan hanya nomor
+dan naskahnya; tombol terakhir cuma membuka `wa.me`, dan yang menekan kirim
+manusia. Yang tetap dihemat, dan itu sebagian besar kerepotannya: nomor tidak
+disalin tangan, naskah tidak diketik ulang, dan **tautan tidak mungkin tertukar
+antar kandidat** — yang terakhir itu yang paling berbahaya sebelum tombol ini
+ada.
+
+Tombolnya berupa **tautan sungguhan** (`<a target="_blank">`), bukan
+`window.open()`: pemblokir jendela sembulan menghentikan yang kedua tanpa
+pemberitahuan, dan yang tampak rusak adalah tombolnya.
+
+**Nomor yang bentuknya meragukan tidak ditebak** — `bacaNomor()` di
+`src/lib/whatsapp.ts`, murni, diuji `npm run cek:whatsapp`. Yang diterima hanya
+nomor ponsel Indonesia (`8` diikuti 8–11 angka lagi) dalam bentuk `08…`, `+62…`,
+`62…`, atau tanpa awalan sama sekali. Yang **ditolak** beserta alasan yang bisa
+dibaca HRD: memuat huruf, lebih dari satu nomor dalam satu kotak, nomor telepon
+rumah/kantor, kode negara lain, dan panjang yang tidak wajar. Bahkan
+`081234567890 (WA)` ditolak — membuang huruf yang menempel berarti menebak
+bagian mana yang nomornya, dan pada `081234567890 rumah 0215551234` tebakan itu
+memilih nomor yang salah tanpa memunculkan apa pun.
+
+Nomor ditampilkan dalam bentuk **internasional** (`+62 812-3456-7890`), bukan
+`08…`, karena itulah bentuk yang benar-benar dipakai membuka WhatsApp. Kalau
+layar menampilkan `08…` sementara yang dikirim `62…`, HRD tidak punya cara
+memeriksa apakah nomornya tertukar.
+
+**Tidak ada nomor bukan penghalang.** Tautannya tetap diterbitkan dan bisa
+disalin untuk dikirim lewat email atau saluran lain. Yang belum ada: pengiriman
+tautan screening lewat email **dari aplikasi** — itu butuh satu nilai
+`JenisSurat` baru supaya kegagalannya ikut tercatat di daftar "belum terkirim",
+jadi sengaja belum dikerjakan setengah-setengah.
+
+**Naskah pesannya boleh disunting HRD** sebelum dikirim. Bawaannya dari
+`naskahScreeningWa()`, dan tiga hal di dalamnya disengaja: nama pengirimnya
+jelas (pesan dari nomor tak dikenal yang memuat tautan adalah bentuk penipuan
+paling umum), tanggal batas ditulis terang-terangan, dan **tidak menjanjikan
+tes** — menyetujui perjanjian belum berarti lolos, dan kalimat yang menyiratkan
+sebaliknya membuat penolakan sesudahnya terasa seperti janji yang ditarik.
+`cek:whatsapp` menguncinya.
+
+Keadaan tautan terakhir tampil di kartu lamaran sebagai kolom **Screening WA**,
+dihitung `keadaanScreening()` — bukan kolom database, alasan yang sama dengan
+`tahap.ts`. Enam keadaan, dan yang penting bedanya dua: **"terkirim, belum
+dibuka"** pertanda nomornya salah atau pesannya tidak pernah sampai, sedangkan
+**"dibuka, belum dijawab"** cuma orang yang masih ragu. Yang sudah dijawab
+**menang atas kedaluwarsa** — jawaban yang sudah masuk tidak hilang karena masa
+berlakunya lewat.
+
+Kolomnya hanya muncul kalau tautannya pernah diterbitkan. Menampilkan "belum
+dikirim" pada semua lamaran yang bahkan belum discreening cuma jadi derau.
+
+`ApplicationStatus` **tidak** ditambah nilai baru untuk ini. Tahap "sudah
+dikirimi tautan" tempatnya di `tahap.ts` bersama dua tahap lain yang belum ada
+(menunggu tinjauan, tidak bersedia); menambahkannya sebagai status lamaran
+sekarang berarti dua tempat yang menjawab pertanyaan yang sama, dan keduanya
+pasti menyimpang.
+
+Yang **belum** ada:
+
 - **Penampung jawaban untuk ditinjau HRD**, dan tiga tahap baru di `tahap.ts`
   (menunggu persetujuan / menunggu tinjauan / tidak bersedia). Tanpa itu,
   kandidat yang sudah dikirimi tautan tapi belum menjawab tidak punya tahap sama
-  sekali — hilang di antara dua tahap.
+  sekali — hilang di antara dua tahap. Jawabannya sudah tersimpan, hanya belum
+  ada layar yang menampilkannya.
+- **Pengiriman tautan screening lewat email dari aplikasi**, untuk pelamar yang
+  nomornya tidak ada atau tidak terbaca. Sekarang tautannya disalin lalu dikirim
+  HRD sendiri.
 
 ## Jebakan yang sudah ditemukan
 

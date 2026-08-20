@@ -493,3 +493,69 @@ export function rapikanIsianKandidat(isian: IsianKandidat): IsianKandidat {
       .filter((j) => !kosong(j.nilai)),
   };
 }
+
+// ============================================================
+// KEADAAN SATU TAUTAN SCREENING
+// ============================================================
+
+/**
+ * Dibaca HRD di daftar lamaran. Bukan kolom database — diturunkan dari tautannya
+ * setiap kali dibaca, prinsip yang sama dengan `tahap.ts`: keadaan yang disimpan
+ * akan menyimpang dari sumbernya begitu ada satu jalur yang lupa
+ * memperbaruinya, dan penyimpangan itu tidak menimbulkan error.
+ */
+export type KeadaanScreening =
+  | 'BELUM_DIKIRIM'
+  | 'TERKIRIM_BELUM_DIBUKA'
+  | 'DIBUKA_BELUM_DIJAWAB'
+  | 'SETUJU'
+  | 'TIDAK_BERSEDIA'
+  | 'KEDALUWARSA';
+
+/** Bentuk minimum yang dibutuhkan `keadaanScreening()`. */
+export type TautanUntukKeadaan = {
+  status: 'MENUNGGU' | 'SETUJU' | 'TIDAK_BERSEDIA';
+  expiresAt: Date;
+  firstAccessAt: Date | null;
+};
+
+export const LABEL_KEADAAN_SCREENING: Record<KeadaanScreening, string> = {
+  BELUM_DIKIRIM: 'belum dikirim',
+  TERKIRIM_BELUM_DIBUKA: 'terkirim, belum dibuka',
+  DIBUKA_BELUM_DIJAWAB: 'dibuka, belum dijawab',
+  SETUJU: 'setuju',
+  TIDAK_BERSEDIA: 'tidak bersedia',
+  KEDALUWARSA: 'kedaluwarsa',
+};
+
+/**
+ * Waktu sekarang selalu diterima sebagai argumen, tidak diambil dari jam
+ * sistem — itulah yang membuat fungsi ini bisa diuji, dan yang mencegah dua
+ * bagian layar menampilkan keadaan berbeda karena dihitung pada detik yang
+ * berbeda.
+ *
+ * Urutan pembacaannya penting: **yang sudah dijawab menang atas kedaluwarsa.**
+ * Tautan yang dijawab minggu lalu tetap "setuju", bukan berubah jadi
+ * "kedaluwarsa" hanya karena masa berlakunya lewat — jawabannya sudah masuk dan
+ * tidak hilang.
+ *
+ * "Terkirim, belum dibuka" dipisahkan dari "dibuka, belum dijawab" karena
+ * keduanya menuntut tindakan berbeda: yang pertama pertanda nomornya salah atau
+ * pesannya tidak pernah sampai, yang kedua orang yang masih ragu dan mungkin
+ * cukup diingatkan.
+ */
+export function keadaanScreening(
+  tautan: TautanUntukKeadaan | null,
+  sekarang: Date,
+): KeadaanScreening {
+  if (!tautan) return 'BELUM_DIKIRIM';
+  if (tautan.status === 'SETUJU') return 'SETUJU';
+  if (tautan.status === 'TIDAK_BERSEDIA') return 'TIDAK_BERSEDIA';
+  if (tautan.expiresAt.getTime() <= sekarang.getTime()) return 'KEDALUWARSA';
+  return tautan.firstAccessAt ? 'DIBUKA_BELUM_DIJAWAB' : 'TERKIRIM_BELUM_DIBUKA';
+}
+
+/** Keadaan yang masih menunggu kandidat — dipakai memisahkan yang perlu ditagih. */
+export function menungguKandidat(keadaan: KeadaanScreening): boolean {
+  return keadaan === 'TERKIRIM_BELUM_DIBUKA' || keadaan === 'DIBUKA_BELUM_DIJAWAB';
+}

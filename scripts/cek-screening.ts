@@ -24,6 +24,10 @@ import {
   type IsianKandidat,
   type PertanyaanTerbit,
   type PilihanLowongan,
+  LABEL_KEADAAN_SCREENING,
+  keadaanScreening,
+  menungguKandidat,
+  type TautanUntukKeadaan,
 } from '../src/lib/screening';
 
 let lolos = 0;
@@ -493,6 +497,80 @@ sama(
   titik([per()], rapikanIsianKandidat(isi())),
   titik([per()], isi()),
 );
+
+
+// ============================================================
+// KEADAAN TAUTAN, DIBACA HRD
+// ============================================================
+//
+// Yang diuji di sini urutan pembacaannya. Salah urutan tidak memunculkan error;
+// yang terjadi, tautan yang sudah dijawab minggu lalu tampil sebagai
+// "kedaluwarsa" dan HRD menerbitkan tautan baru untuk orang yang sebenarnya
+// sudah menjawab.
+
+console.log('\n=== Keadaan tautan screening ===\n');
+
+const KEMARIN = new Date('2026-08-19T10:00:00Z');
+const SEKARANG = new Date('2026-08-20T10:00:00Z');
+const BESOK = new Date('2026-08-21T10:00:00Z');
+
+function keadaan(over: Partial<TautanUntukKeadaan> | null) {
+  if (over === null) return keadaanScreening(null, SEKARANG);
+  return keadaanScreening(
+    { status: 'MENUNGGU', expiresAt: BESOK, firstAccessAt: null, ...over },
+    SEKARANG,
+  );
+}
+
+sama('belum pernah diterbitkan', keadaan(null), 'BELUM_DIKIRIM');
+sama('sudah diterbitkan, belum dibuka', keadaan({}), 'TERKIRIM_BELUM_DIBUKA');
+sama('sudah dibuka, belum dijawab', keadaan({ firstAccessAt: KEMARIN }), 'DIBUKA_BELUM_DIJAWAB');
+sama('sudah disetujui', keadaan({ status: 'SETUJU' }), 'SETUJU');
+sama('menyatakan tidak bersedia', keadaan({ status: 'TIDAK_BERSEDIA' }), 'TIDAK_BERSEDIA');
+sama('masa berlaku lewat', keadaan({ expiresAt: KEMARIN }), 'KEDALUWARSA');
+
+// Jawaban yang sudah masuk tidak hilang hanya karena masa berlakunya lewat.
+sama(
+  'sudah dijawab MENANG atas kedaluwarsa',
+  keadaan({ status: 'SETUJU', expiresAt: KEMARIN }),
+  'SETUJU',
+);
+sama(
+  'tidak bersedia juga menang atas kedaluwarsa',
+  keadaan({ status: 'TIDAK_BERSEDIA', expiresAt: KEMARIN }),
+  'TIDAK_BERSEDIA',
+);
+
+// Batasnya inklusif ke arah mati: tautan yang expiresAt-nya tepat sekarang sudah
+// tidak bisa dipakai, sama seperti bukaTautan() memperlakukannya.
+sama('batas tepat pada detik ini sudah mati', keadaan({ expiresAt: SEKARANG }), 'KEDALUWARSA');
+
+sama(
+  'kedaluwarsa tetap kedaluwarsa walau sudah pernah dibuka',
+  keadaan({ expiresAt: KEMARIN, firstAccessAt: KEMARIN }),
+  'KEDALUWARSA',
+);
+
+console.log('\nYang masih menunggu kandidat:');
+sama('terkirim belum dibuka: menunggu', menungguKandidat('TERKIRIM_BELUM_DIBUKA'), true);
+sama('dibuka belum dijawab: menunggu', menungguKandidat('DIBUKA_BELUM_DIJAWAB'), true);
+sama('belum dikirim: BUKAN menunggu kandidat', menungguKandidat('BELUM_DIKIRIM'), false);
+sama('sudah setuju: bukan menunggu', menungguKandidat('SETUJU'), false);
+sama('kedaluwarsa: bukan menunggu', menungguKandidat('KEDALUWARSA'), false);
+
+// Setiap keadaan harus punya tulisan yang bisa dibaca orang. Keadaan tanpa label
+// tampil sebagai kotak kosong di layar HRD, dan tidak ada error yang muncul.
+console.log('\nSetiap keadaan punya labelnya:');
+for (const k of [
+  'BELUM_DIKIRIM',
+  'TERKIRIM_BELUM_DIBUKA',
+  'DIBUKA_BELUM_DIJAWAB',
+  'SETUJU',
+  'TIDAK_BERSEDIA',
+  'KEDALUWARSA',
+] as const) {
+  sama(k, (LABEL_KEADAAN_SCREENING[k] ?? '').length > 0, true);
+}
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;
