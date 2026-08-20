@@ -1,0 +1,554 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+---
+
+Web app tes psikometri rekrutmen internal Infarm. Kandidat mengerjakan tes lewat
+link unik tanpa login; HRD membaca hasilnya di dashboard yang butuh login.
+
+**Seluruh dokumentasi, komentar kode, dan teks di layar memakai bahasa
+Indonesia.** Ikuti itu untuk kode baru. Komentar di repo ini menjelaskan *kenapa*
+sebuah keputusan diambil, bukan *apa* yang dilakukan baris di bawahnya — samakan
+kepadatan dan gayanya.
+
+## Tech stack
+
+| Bagian | Yang dipakai | Catatan |
+|---|---|---|
+| Framework | **Next.js 14.2** (App Router) | Halaman HRD = server component (`force-dynamic`); hanya runner tes & panel interaktif yang `'use client'` |
+| UI | **React 18.3** + **Tailwind 3.4** | Tanpa component library. Warna `brand-*` didefinisikan di `tailwind.config.ts` |
+| Identitas | Hijau **#00843b** (`brand-600`), muda **#96d296** (`brand-300`), latar **#f5ffef** (`brand-50`) | Ditetapkan perusahaan; langkah lain diturunkan dari ketiganya. Jangan memakai warna di luar palet ini untuk chrome |
+| Font | **Montserrat** lewat `next/font/google` | Bukan `<link>` ke Google — berkasnya ikut terbit, tidak ada permintaan ke server luar saat halaman dibuka |
+| Bahasa | **TypeScript 5.9**, strict | Tanpa `any` di kode yang ada — pertahankan |
+| Database | **PostgreSQL** di **Supabase** | Skema relasional, JSONB untuk audit trail & ringkasan |
+| ORM | **Prisma 5.22** | Enum Postgres dipakai luas; menambah nilainya butuh migrasi |
+| Auth HRD | **NextAuth 4.24** (credentials + role, JWT) | Kandidat **tidak** lewat sini — lihat "Dua jalur otentikasi" |
+| Hash password | **bcryptjs 2.4** (12 rounds) | Pure JS, sengaja bukan native binding, supaya jalan di serverless |
+| Validasi | **zod 3** | Di batas sistem: env, body API, form |
+| Skrip CLI | **tsx** | Semua importer & verifier dijalankan lewat ini |
+| Baca email | **imapflow** + **mailparser** | Hanya untuk menarik lamaran. Wajib Node runtime — Edge tidak bisa buka TCP ke port 993 |
+| Kirim email | **nodemailer 7** | Undangan tes, surat penolakan, jadwal interview. Wajib Node runtime. Bisa DIMATIKAN lewat env — lihat catatan di bawah |
+| Hosting | **Vercel**, region `sin1` | Dekat database Supabase |
+
+Yang **tidak** ada di proyek ini, dan itu disengaja: tidak ada state manager
+(server component sudah cukup), tidak ada component library, dan tidak ada ORM
+kedua.
+
+Soal pengiriman email — pernyataan lama di berkas ini keliru dan sudah
+diperbaiki (20 Agustus 2026). Aplikasi **memang mengirim email**: undangan tes,
+surat penolakan, dan jadwal interview, lewat `src/lib/mailer.ts`. Yang tetap
+benar adalah dua hal lain, dan keduanya jangan dilanggar:
+
+- **Aplikasi tidak pernah mengirim WhatsApp sendiri.** Tautan form screening
+  dikirim HRD dari WhatsApp-nya sendiri; aplikasi hanya menyiapkan naskah dan
+  nomornya. Lihat "Form screening berversi" di bawah.
+- **Link tes hanya lewat email, tidak pernah lewat WhatsApp.** Link itu semacam
+  kunci: siapa pun yang memegangnya bisa mengerjakan tes atas nama orang lain.
+  Alamat email sudah terverifikasi sejak melamar; nomor WhatsApp bisa salah
+  ketik atau dipakai bersama. Email juga punya catatan pengiriman — terkirim,
+  gagal, kapan — sedangkan WhatsApp tidak, karena yang menekan kirim manusia.
+
+Pengiriman bisa dimatikan lewat env, dan surat yang sengaja dimatikan **tidak**
+dicatat sebagai kegagalan — mencampurnya membuat daftar "belum terkirim" penuh
+oleh baris yang tidak menuntut tindakan apa pun.
+
+Soal mailbox lamaran: env IMAP sengaja **tidak** divalidasi saat boot
+(`readMailEnv()` di `src/lib/env.ts` mengembalikan null kalau kosong). Fitur ini
+tambahan — satu env yang belum diisi tidak boleh membuat halaman test kandidat
+ikut mati. Mailbox juga tidak pernah dimodifikasi: dibuka `readOnly`, tidak
+ditandai terbaca, tidak dipindah folder. Isi lampiran tidak disimpan; yang
+dicatat hanya UID + nomor part, lalu berkasnya diambil dari IMAP saat diunduh.
+
+**Batasan yang memengaruhi keputusan teknis:**
+
+- **Vercel paket Hobby** — cron hanya 1×/hari, function berumur pendek. Apa pun
+  yang perlu berjalan berkala harus batch, bisa dilanjutkan, dan idealnya punya
+  pemicu manual. Koneksi jaringan yang persisten tidak mungkin.
+- **Tidak ada test runner** (Jest/Vitest). Yang ada hanya `verify:*` untuk
+  scoring. Logika di luar scoring belum punya pengaman otomatis — hati-hati
+  ekstra saat mengubahnya.
+- **ESLint terpasang tapi belum dikonfigurasi** (tidak ada `.eslintrc*`).
+
+## Perintah
+
+```bash
+npm run dev
+npm run typecheck            # tsc --noEmit — INI pemeriksa utama
+npm run build                # prisma generate && next build
+
+npm run db:seed              # admin + definisi 3 test (item bank kosong)
+npm run import:disc-items    # bank soal + kunci skoring
+npm run import:disc-norms    # tabel konversi tally -> skor standar
+npm run import:disc-profiles # 40 rumus + rujukan kepribadian
+npm run import:belbin
+npm run import:papi
+npm run import:papi-norms
+npm run import:kraepelin         # bentuk KOLOM: deret angka per kolom
+npm run buat:kolom-kraepelin     # bangkitkan ulang deret angkanya (benih tetap)
+npm run import:kraepelin-grid    # bentuk KOTAK: soal kotak angka — INI yang dipakai HRD
+npm run import:kraepelin-norma   # tabel Kecepatan & Ketelitian (skala 1-7)
+npm run buat:soal-kraepelin-grid # bangkitkan ulang soal contohnya (benih tetap)
+
+npm run cek:papi-norms       # periksa rentang papi-norms.csv, TANPA database
+npm run cek:tahap            # periksa pembacaan tahap corong, TANPA database
+npm run cek:lowongan         # periksa masa buka & paket tes lowongan, TANPA database
+npm run cek:screening        # periksa aturan penyusunan form screening, TANPA database
+
+npm run verify:disc          # uji engine dengan data asli, TANPA database
+npm run verify:belbin
+npm run verify:papi
+npm run verify:kraepelin
+npm run verify:kraepelin-grid
+
+npm run link                 # buat link kandidat dari terminal
+npm run set-password -- --email admin@infarm.co.id
+
+npm run posisi:rapikan            # lihat rencana perapihan daftar lowongan
+npm run posisi:rapikan -- --tulis # benar-benar menyimpan
+
+npm run tes:aktif                                        # daftar test & status aktifnya
+npm run tes:aktif -- --kode KRAEPELIN                    # nyalakan (versi tertinggi)
+npm run tes:aktif -- --kode KRAEPELIN --versi 1 --matikan # matikan versi tertentu
+```
+
+**`npm run lint` belum dikonfigurasi** — memanggilnya memunculkan wizard
+interaktif yang menggantung. Pakai `npm run typecheck` sebagai gantinya.
+
+Tidak ada test runner (Jest/Vitest). Yang menggantikannya adalah keempat
+`verify:*` — skrip mandiri yang membaca berkas di `prisma/data/` dan menjalankan
+engine scoring langsung, tanpa menyentuh database. **Jalankan yang relevan
+setiap kali menyentuh apa pun di `src/lib/scoring/` atau `prisma/data/`.**
+Ketiganya bisa dijalankan tanpa `.env` yang lengkap.
+
+## Aturan yang tidak boleh dilanggar
+
+**Jangan pernah mengarang angka atau teks psikometri.** Batas kategori, sel tabel
+norma yang kosong, deskripsi hasil, aturan profil — semuanya berasal dari
+dokumen HRD/psikolog. Kalau sumbernya kosong, biarkan kosong: aplikasi sudah
+dirancang menampilkan "—" beserta peringatan, bukan angka hasil interpolasi.
+Menebak di sini berarti memalsukan hasil tes orang. Beberapa sel memang sengaja
+masih kosong; daftarnya ada di bagian "Belum dikerjakan" README.
+
+**Jangan mengubah rumus scoring kecuali diminta eksplisit.** Rumusnya menyalin
+lembar kerja manual HRD dan sudah diverifikasi terhadap contoh perhitungan
+mereka. Perubahan yang tampak seperti "perbaikan" hampir selalu keliru.
+
+**Data psikometri adalah berkas, bukan kode.** Semuanya ada di `prisma/data/`
+(CSV/TXT/JSON) dan masuk lewat importer. Memperbarui isinya = edit berkas lalu
+jalankan `import:*` lagi — tanpa menyentuh kode. Jangan pernah memindahkan angka
+ini ke dalam TypeScript.
+
+**Bank soal berversi.** Importer menolak menimpa bank soal yang sudah dipakai
+kandidat; yang benar adalah membuat `TestDefinition` versi baru supaya hasil lama
+tetap bisa diaudit. Setiap import norma membuat versi baru dan menonaktifkan yang
+lama — versi lama tidak dihapus karena `test_results.norm_table_id` merujuknya.
+
+## Arsitektur
+
+### Dua jalur otentikasi yang terpisah total
+
+Kandidat memakai signed token per sesi (HMAC, `src/lib/candidate-token.ts`) tanpa
+cookie session sama sekali. HRD memakai NextAuth JWT + role. `src/middleware.ts`
+melindungi `/hrd/**` dan `/api/hrd/**`; halaman kandidat `/t/**` tidak lewat sana
+dan divalidasi per request lewat `resolveCandidateSession()`.
+
+Di database hanya tersimpan `tokenId` + SHA-256 dari signature-nya. **Link
+kandidat hanya muncul sekali** di response saat dibuat — bocornya isi database
+tidak cukup untuk menyusun link yang valid. Konsekuensi praktisnya: link tidak
+bisa "ditampilkan ulang", hanya bisa diterbitkan ulang (mematikan yang lama).
+
+**Peran & status HRD selalu dibaca dari database, bukan dari JWT.** NextAuth
+tidak pernah mencocokkan ulang isi token ke database, jadi `requireHrd()` /
+`getApiHrdUser()` di `src/lib/guards.ts` yang melakukannya. Tanpa itu, akun yang
+dinonaktifkan tetap bisa memakai token lamanya sampai kedaluwarsa (8 jam) dan
+perubahan peran baru berlaku setelah login ulang. Jangan mengambil `role` dari
+`session.user` untuk keputusan otorisasi — pakai hasil guard.
+
+Akibat lain yang perlu diingat: **mengganti password tidak memutus sesi yang
+sedang berjalan** (token tidak menyimpan jejak password). Yang memutus seketika
+adalah menonaktifkan akun.
+
+### Timer dipegang server, bukan browser
+
+`test_attempts.deadline_at` di-set server saat kandidat menekan "Mulai".
+`assertAttemptOpen()` di `src/lib/candidate-session.ts` adalah gerbang tunggal
+setiap request kandidat ke attempt berjalan — dan **menutup attempt sendiri**
+kalau deadline sudah lewat. Browser hanya menampilkan hitungan dan menanyakan
+sisa waktu tiap 15 detik. `startAttempt()` idempoten, jadi reload tidak mereset
+timer.
+
+Jangan pernah menerima durasi atau deadline dari client.
+
+### Alur scoring
+
+```
+closeAttempt()                 simpan status + jawaban  (transaksi 1)
+  └─ calculateAttemptResult()  hitung skor              (transaksi 2, best-effort)
+       └─ getScoringEngine(scoringMethod, formulaVersion)  -> engine
+```
+
+Dua transaksi terpisah **disengaja**: jawaban mentah di `raw_responses` sudah
+aman sebelum scoring jalan, jadi perhitungan boleh gagal, diulang, atau
+dijalankan ulang dengan formula/norma baru tanpa risiko kehilangan data.
+Kegagalan scoring tidak boleh menggagalkan submit kandidat — itu alasan
+`recalculateQuietly()` menelan error dan hanya mencatatnya.
+
+Perhitungan pertama berjalan otomatis; tombol "Hitung ulang" di dashboard tetap
+ada sebagai jaring pengaman.
+
+### Kontrak engine scoring
+
+Setiap engine adalah fungsi murni (tanpa I/O, tanpa akses database) yang
+mengembalikan `{ finalScores, calculationSteps, summary, contributions,
+warnings }` — definisinya di `src/lib/scoring/types.ts`. Kemurnian itulah yang
+membuat `verify:*` bisa mengujinya tanpa database.
+
+`calculationSteps` bukan pelengkap: isinya ditampilkan langkah demi langkah ke
+HRD sebagai audit trail. Engine baru **wajib** mengisinya dengan penjelasan
+berbahasa manusia, bukan dump data.
+
+Menambah jenis tes = tambah satu file engine + daftarkan di
+`src/lib/scoring/registry.ts` (kuncinya pasangan metode + versi formula) + tambah
+berkas data & importer + komponen runner/hasil. **Tabel database tidak berubah.**
+
+### Norma dibaca dari database, bukan hardcode
+
+Konversi skor mentah → kategori berasal dari `norm_tables` / `norm_bands`,
+berversi, dan `test_results.norm_table_id` mencatat norma mana yang dipakai saat
+hasil itu dihitung. Engine menerimanya lewat `input.norm`, tidak pernah
+memuatnya sendiri.
+
+### Kraepelin ada DUA bentuk, dan tidak boleh tertukar
+
+Keduanya memakai `TestType.KRAEPELIN` yang sama. Yang membedakan **hanya
+`scoringMethod`** — itulah yang dipakai runner, halaman hasil, route jawaban, dan
+importer untuk memilih cabang. **Jangan bercabang pada `TestType`.**
+
+| | bentuk KOLOM | bentuk KOTAK |
+|---|---|---|
+| `code` | `KRAEPELIN` | `KRAEPELIN_KOTAK` |
+| `name` (dilihat HRD) | `Tes Kraepelin` | `Tes Kraepelin` — sama, sengaja |
+| `scoringMethod` | `KRAEPELIN_SPEED_ACCURACY` | `KRAEPELIN_GRID_ACCURACY` |
+| Satu `TestItem` | satu kolom 60 angka | satu kotak 5×5 |
+| Yang diukur | kecepatan berhitung | **ketelitian membaca** |
+| Perpindahan | otomatis tiap 15 detik | otomatis tiap 15 detik |
+| Keluaran | angka mentah, tanpa norma | **Kecepatan & Ketelitian 1–7** |
+| Dipakai Infarm | tidak (dimatikan) | **ya** (keputusan HRD, 18 Agustus 2026) |
+
+**`TestDefinition.code` UNIK sendiri**, bukan hanya pasangan `[code, version]`.
+Satu kode = satu baris, selamanya. `@@unique([code, version])` yang juga ada di
+skema itu menyesatkan — ia seolah mengizinkan beberapa versi per kode, padahal
+tidak. Karena itu dua bentuk Kraepelin memakai dua **kode**, bukan dua versi.
+Perhatikan bahwa ini berbenturan dengan kebijakan "bank soal berversi" di bawah:
+membuat `TestDefinition` versi baru saat ini **tidak mungkin** tanpa migrasi yang
+melepas `@unique` pada `code`.
+
+**Angka kedua bentuk tidak boleh dibandingkan.** Bentuk kolom mengukur seberapa
+cepat orang menjumlahkan di bawah tempo; bentuk kotak mengukur seberapa teliti ia
+menemukan dua angka bergaris bawah di antara pengecoh. Menjumlahkannya bukan
+pekerjaan yang sulit di sana.
+
+**Hanya SATU yang boleh aktif pada satu waktu**, karena nama layarnya sama.
+Kalau keduanya menyala, daftar pembuatan link menampilkan dua baris yang
+kelihatan persis sama dan tidak ada cara membedakannya — `npm run tes:aktif`
+menolaknya. Karena nama yang sama itu pula, `import:kraepelin` dan
+`import:kraepelin-grid` mencari definisinya berdasarkan **metode scoring**, bukan
+kode.
+
+Bentuk kolom sengaja ditinggalkan, tidak dihapus: hasil lama harus tetap bisa
+dibuka, dan HRD masih bisa berpindah ke sana.
+
+**Mengganti test yang aktif tidak mengubah link yang sudah terbit.**
+`TestAttempt` menyimpan `testDefinitionId` saat link dibuat, jadi kandidat yang
+sudah dikirimi link lama tetap mengerjakan bentuk lama. Setelah berpindah bentuk,
+link harus **dibuat ulang**.
+
+#### Bentuk KOTAK — yang dipakai
+
+Satu soal = satu kotak berisi angka: dua bergaris **bawah** (dijumlahkan),
+beberapa bergaris **atas** (pengecoh), sisanya polos. Jawabannya angka terakhir
+hasil penjumlahan — 9 + 5 = 14, jawab 4. Yang sulit menemukan dua angka yang
+benar, bukan menjumlahkannya.
+
+**TIGA ANGKA YANG SALING MENGIKAT** — jangan pernah mengubah satu tanpa yang lain:
+
+```
+130 soal · 8 menit · pindah tiap 15 detik
+  8 menit / 15 detik   = 32 bagian → 31 batas
+  130 soal − 31 penanda = 99 jawaban  ← puncak skala KECEPATAN
+```
+
+Ubah salah satunya tanpa memperbarui `prisma/data/kraepelin-norma.csv` dan skor
+Kecepatan jadi salah **tanpa memunculkan error apa pun**. Ketiganya ada di
+`config` (`durasiTesDetik`, `tempoDetik`) dan di jumlah baris berkas soalnya.
+
+**Keluarannya dua skala 1–7, keduanya "7 = terbaik":**
+
+| Skala | Dihitung dari | Arah |
+|---|---|---|
+| `KECEPATAN` | jumlah jawaban **benar**, apa adanya | makin banyak makin tinggi |
+| `KETELITIAN` | jumlah jawaban **salah**, apa adanya | makin **sedikit** makin tinggi |
+
+**Tidak ada koreksi, denda, maupun bonus.** Ini keputusan HRD 19 Agustus 2026,
+dan menyimpang dengan sengaja dari lembar kerja Excel mereka — jangan
+"membetulkannya" kembali.
+
+Pada tes **manual**, jumlah pindah ikut mengoreksi nilai, dua arah:
+
+```
+pindah > 31  -> kelebihannya dihitung sebagai soal BENAR
+pindah < 31  -> kekurangannya dihitung sebagai soal SALAH
+```
+
+Gunanya menaksir jumlah salah yang sebenarnya, karena kandidat dikhawatirkan
+curang. *Alasan persisnya masih ditanyakan HRD ke psikolog — khususnya kenapa
+kelebihan pindah justru dihitung benar. Jangan menebak.*
+
+Di **aplikasi** koreksi itu tidak dipakai, karena dua sebabnya sama-sama hilang:
+
+- Perpindahan otomatis, jadi jumlah pindah **tidak mungkin melebihi 31** —
+  8 menit / 15 detik hanya menghasilkan 31 batas. Arah pertama mustahil.
+- Kurang dari 31 hanya berarti kandidat kehabisan soal lebih cepat. Yang ia
+  dapat cuma **sisa waktu, bukan sisa soal** — dan sisa waktu tidak bisa dipakai
+  apa-apa, karena soal tidak ditambah dan jawaban sebelumnya tidak bisa
+  dikoreksi. Tidak ada keuntungan yang perlu dinetralkan.
+
+Kolom `skorNol`, `selisihPindah`, dan `totalSalah` **tetap dihitung dan
+ditampilkan** supaya hasil di layar bisa disandingkan dengan Excel HRD, tapi
+tidak menyentuh nilai. `penandaSeharusnya` diturunkan dari config
+(`durasiTesDetik / tempoDetik - 1`), bukan ditulis 31.
+
+Akibat yang harus diingat: **untuk angka mentah yang sama, nilai Ketelitian di
+aplikasi bisa berbeda dari hitungan Excel.** Contoh baris HRD (85 benar, 30
+pindah, 8 salah) → Excel 2, aplikasi 3. `verify:kraepelin-grid` menguncinya
+sebagai perilaku yang benar.
+
+Arah terbalik `KETELITIAN` ada di **isi tabel norma**, bukan di kode. Jangan
+menambahkan pembalikan lagi di engine — `verify:kraepelin-grid` akan gagal kalau
+ada yang mencoba.
+
+Norma ini **boleh dipakai**, berbeda dari norma bentuk kolom: ia diturunkan dari
+pengerjaan lewat Google Form (mengeklik di layar), bukan tulis tangan.
+
+Hal lain yang perlu diingat:
+
+- **Kunci jawaban tidak disimpan.** Engine menghitungnya ulang dari kotaknya
+  setiap kali. Kunci yang ikut tersimpan cepat atau lambat berbeda dari kotaknya,
+  dan perbedaan itu tidak memunculkan error — hanya skor yang salah.
+- **Penanda perpindahan bukan jawaban.** Ia tidak dihitung benar maupun salah.
+  Soal yang sedang terbuka saat batas tiba **hangus** — itu bukan pemborosan,
+  melainkan penopang angka 99 di atas.
+- **Hitungan menuju batas tidak ditampilkan ke kandidat.** Kalau ditampilkan, ia
+  bisa mengulur supaya soal yang kelihatan sulit yang hangus. Tulisan "PINDAH"
+  muncul **setelah** kejadian.
+- **Tempo dihitung di browser** dari satu titik acuan `performance.now()`, bukan
+  penambahan bertahap — penambahan bertahap menumpuk kesalahan kalau tab
+  dipindah. `deadlineAt` server tetap batas luar, dan sengaja lebih longgar
+  (11 menit) daripada tesnya (8 menit).
+- **Melanjutkan setelah putus memakai jam SERVER** (`terpakaiDetik`), bukan
+  mulai dari nol. Kalau dari nol, menutup browser jadi cara mendapat waktu
+  tambahan.
+- **Tombol kirim selalu tersedia**, menyimpang dari aturan runner test lain yang
+  menyembunyikannya sampai semua soal terisi. Test ini memang dirancang supaya
+  tidak habis dikerjakan siapa pun.
+- Soal yang kotaknya tidak memuat tepat dua angka bergaris bawah **dikeluarkan**
+  dari hitungan beserta peringatan, bukan dianggap salah — itu cacat data, bukan
+  kesalahan kandidat.
+- Grafik per bagian **tidak masuk** skor resmi. Ia bacaan tambahan.
+
+Berkas `prisma/data/kraepelin-grid.txt` yang ada sekarang **bukan lembar resmi
+Infarm**; isinya 130 kotak angka acak berbenih tetap supaya modulnya bisa diuji.
+Ganti begitu lembar asli HRD tersedia.
+
+Tiga koreksi pada lembar norma HRD, dikonfirmasi 18 Agustus 2026 — aslinya
+menyisakan angka yang tidak masuk baris mana pun: 98 benar (→ skor 7), 59 benar
+(→ 1, aslinya `x<59`), dan 11 salah (→ 1, aslinya `x>11`). Importer normanya
+**menolak** berkas yang berlubang atau bertumpang tindih, diperiksa angka per
+angka dari 0 sampai 999.
+
+#### Bentuk KOLOM (v1) — satu soal = satu KOLOM
+
+Berbeda sendiri dari tiga test lain, dan perbedaannya disengaja:
+
+- Satu `TestItem` = satu kolom; deret angkanya di `TestItem.payload`. Tidak ada
+  `TestItemOption` sama sekali.
+- Satu penyimpanan = satu kolom, bukan satu penjumlahan. Dengan tempo 15 detik,
+  menyimpan tiap penjumlahan berarti satu permintaan tiap setengah detik — dan
+  tersendat sedikit saja, yang rusak justru hal yang sedang diukur.
+- Tempo per kolom dihitung di **browser**; `deadlineAt` server hanya batas luar
+  yang menutup attempt terlantar. Karena itu engine membandingkan waktu versi
+  kandidat dengan jam server dan menaruh selisihnya sebagai **peringatan**,
+  bukan penolakan.
+
+Engine `v1` sengaja **tidak** menghitung panker/tianker/janker/hanker —
+definisinya berbeda antar sumber, dan memilih sendiri berarti menerbitkan angka
+yang kelihatan sah padahal belum tentu sesuai lembar kerja HRD. Yang dihitung
+hanya yang pasti secara aritmetika, dengan nama apa adanya. Pemetaan ke keempat
+istilah itu masuk sebagai `v2` setelah HRD memberikan definisinya.
+
+Norma Kraepelin yang ada di HRD diturunkan dari pengerjaan **tulis tangan di
+kertas**. Mengetik dan menulis bukan kecepatan yang sama, dan selisihnya berbeda
+tiap orang — jadi norma itu **tidak boleh** dipakai untuk versi layar ini.
+Berlaku untuk kedua bentuk.
+
+Arah pengerjaan **dari bawah ke atas** (ditetapkan HRD, 14 Agustus 2026). Deret
+di berkas data tersimpan menurut urutan kerja, jadi hanya runner yang perlu tahu
+arahnya; engine tidak.
+
+`isActive` bukan sekadar menyembunyikan tombol: daftar pembuatan link
+menyaringnya, **dan** `createTestSession()` menolak kode test yang tidak aktif.
+Test yang dimatikan benar-benar tidak bisa dikirim, termasuk lewat API langsung.
+
+### Corong rekrutmen: tahap dihitung, tidak disimpan
+
+Perjalanan kandidat — lamaran → tes → interview → penawaran → masuk kerja —
+tersebar di beberapa tabel. `tahapRekrutmen()` di `src/lib/tahap.ts` membacanya
+jadi satu nilai. Fungsinya **murni** (tanpa database, tanpa env) supaya
+`npm run cek:tahap` bisa mengujinya seperti engine scoring.
+
+Tahapnya sengaja **tidak** disimpan sebagai kolom: kolom turunan akan menyimpang
+dari sumbernya begitu ada satu jalur yang lupa memperbaruinya, dan penyimpangan
+itu tidak menimbulkan error — hanya angka yang salah.
+
+Pencatatannya ada di `src/lib/pipeline.ts`. Urutannya dijaga: penawaran hanya
+untuk yang lolos interview, masuk kerja hanya untuk yang menerima penawaran.
+**Aplikasi tidak mengirim surat apa pun dari tahap-tahap ini** — semuanya
+pencatatan atas kejadian di luar sistem.
+
+### Lowongan adalah data, bukan ketikan
+
+`positions` menyimpan daftar lowongan; `Application.positionId` dan
+`TestSession.positionId` menunjuk ke sana. Ketikan bebas **tetap disimpan** di
+`positionApplied` — kalau pemetaannya keliru, itu satu-satunya jejak yang bisa
+ditelusuri.
+
+Pencocokannya lewat `slugPosisi()` (`src/lib/posisi.ts`), yang hanya menyamakan
+besar-kecil huruf dan spasi berlebih. Perbedaan yang lebih jauh — "Staff IT"
+versus "IT Support" — sengaja **tidak** disatukan mesin; itu tombol "Gabungkan"
+di `/hrd/lowongan`, karena hanya orang yang tahu keduanya sama.
+
+Pemetaan dilakukan **saat lamaran masuk**, bukan menunggu link dibuat. Lamaran
+yang ditolak tidak pernah sampai ke pembuatan link, dan kalau pemetaannya
+menunggu sampai sana, penyebutnya hilang — jumlah pelamar per lowongan hanya
+akan menghitung yang lolos screening.
+
+#### Rincian lowongan (19 Agustus 2026)
+
+`positions` juga menyimpan **jenjang jabatan**, **posisi**, **masa buka**,
+**jumlah dicari**, dan **paket tes** (`position_tests`). Semuanya boleh kosong —
+seluruh baris lama terbentuk sendiri dari ketikan subjek email, dan memecah
+"Staff IT" jadi jenjang + posisi hanya bisa dilakukan orang.
+
+`name` **tidak** ikut dirinci. Ia jangkar seluruh lamaran lama; yang ditambahkan
+adalah pecahannya, supaya bisa jadi daftar pilihan di form screening.
+
+Aturan tanggalnya ada di `src/lib/lowongan.ts`, **murni** (tanpa database, waktu
+sekarang selalu diterima sebagai argumen) supaya `npm run cek:lowongan` bisa
+mengujinya. Dua hal yang dijaga di sana:
+
+- **Perbandingan tanggal memakai WIB, bukan UTC.** Vercel berjam UTC; lowongan
+  yang ditutup "20 Agustus" akan berhenti menerima lamaran pukul 07.00 pagi
+  kalau jam UTC dipakai apa adanya. Tanggal tutup **termasuk hari itu sendiri**.
+- **Saklar `isActive` menang atas tanggal.** Lowongan yang sengaja ditutup lebih
+  awal tidak boleh tampak "dibuka" hanya karena tanggalnya masih berlaku.
+
+Paket tes dirujuk lewat **kode** test (`position_tests.test_code` →
+`test_definitions.code`), bukan id — kode tidak pernah berganti sepanjang umur
+satu test, jadi rujukannya tidak basi setelah bank soalnya diperbarui.
+
+Paket itu **usulan, bukan paksaan**: panel pembuatan link mengisinya lebih dulu
+dan menang atas tebakan riwayat, tetapi HRD masih boleh mengubahnya. Kalau
+dipaksakan, orang akan membuat lowongan palsu demi menyiasatinya.
+
+### Form screening berversi, dan versi terbit tidak pernah disunting
+
+Naskah perjanjian awal + pertanyaan screening disusun HRD lewat layar
+(`/hrd/screening`), bukan lewat berkas data + importer. Ini **pengecualian yang
+disengaja** dari aturan "data psikometri adalah berkas": HRD mengoperasikan
+aplikasi ini sepenuhnya lewat UI, dan naskah yang perlu terminal untuk
+memperbaruinya tidak akan pernah diperbarui.
+
+Dua keadaan, bedanya tegas:
+
+| | Draf | Terbit |
+|---|---|---|
+| `publishedAt` | null | terisi |
+| `version` | **null** | 1, 2, 3, … tanpa lubang |
+| Disunting | bebas | **tidak bisa, selamanya** |
+| Dibuka kandidat | tidak | ya, kalau `isActive` |
+| Dihapus | boleh | **tidak pernah** |
+
+**Kenapa versi terbit dibekukan:** kandidat yang menekan "saya setuju" terikat
+pada naskah yang *dia* baca. Kalau naskah itu bisa berubah sesudahnya,
+persetujuannya tidak membuktikan apa pun — dan tidak ada error yang muncul saat
+hal itu terjadi.
+
+Nomor versi diberikan **saat terbit**, bukan saat draf dibuat. Kalau diberikan
+lebih awal, draf yang dibatalkan meninggalkan nomor berlubang, dan "versi 3" yang
+tidak pernah ada akan ditanyakan orang setiap kali riwayat dibaca.
+
+**Draf paling banyak satu.** Dua draf berarti dua naskah yang kelihatan
+sama-sama siap, dan tidak ada layar yang bisa memberi tahu mana yang akan terbit.
+Draf baru **disalin** dari versi aktif — perubahan naskah hampir selalu berupa
+penyesuaian satu-dua kalimat.
+
+**Empat isian baku** (nama, jenjang jabatan, posisi, email) ada di `ISIAN_BAKU`
+(`src/lib/screening.ts`), bukan sebagai `ScreeningQuestion`. Keempatnya melekat
+pada kandidat dan lowongan, jadi tempatnya di kolom database. Kalau ikut jadi
+pertanyaan yang bisa disunting, HRD bisa menghapusnya dan form kehilangan
+satu-satunya cara mengenali siapa yang mengisi. Pilihan jenjang & posisinya
+berasal dari `positions` — form boleh terbit sebelum lowongan dirinci, tapi
+kandidat akan menemukan kedua kotak itu kosong, dan halaman memperingatkannya.
+
+Aturan penyusunannya di `src/lib/screening.ts`, **murni**, diuji
+`npm run cek:screening`. Pemeriksaan penerbitan dijalankan di layar **dan** di
+server: yang di layar menunjukkan masalahnya sebelum tombol ditekan, yang di
+server yang benar-benar menjaga — panggilan langsung ke API tidak melewati
+tombol mana pun.
+
+Naskah disimpan sebagai **teks apa adanya, bukan HTML**. Yang dikirim HRD adalah
+naskah; menerima HTML dari kotak isian berarti menerima juga skrip yang ikut
+tertempel di dalamnya.
+
+Yang **belum** ada: halaman kandidatnya. Sementara ini penyuntingnya punya
+tombol **Pratinjau** supaya HRD bisa melihat hasil susunannya — tanpa itu, yang
+pertama melihat kekeliruan susunan adalah orang luar yang sedang dinilai.
+
+## Jebakan yang sudah ditemukan
+
+- **`DATABASE_URL` wajib berakhiran `?pgbouncer=true`** (transaction pooler
+  Supabase, port 6543). Tanpa itu Prisma gagal dengan *prepared statement already
+  exists*. `DIRECT_URL` (session pooler, port 5432) hanya dipakai `prisma
+  migrate`, tidak pernah oleh aplikasi yang berjalan — karena itu sengaja tidak
+  divalidasi di `src/lib/env.ts`.
+- **`Candidate.email` belum unik** (hanya `@@index`). Pencocokan kandidat
+  berdasarkan email bisa menghasilkan duplikat.
+- **`APP_BASE_URL` yang salah** membuat link kandidat menunjuk alamat yang tidak
+  bisa dibuka, dan baru ketahuan setelah kandidat komplain. Panel pembuat link
+  membandingkannya dengan alamat yang sedang dibuka HRD.
+- **Skor DISC/Belbin/PAPI bersifat ipsatif** — bermakna relatif antar dimensi
+  pada orang yang sama, bukan perbandingan antar kandidat. Jangan menambahkan
+  perbandingan antar kandidat berdasarkan skor mentah tanpa membicarakannya
+  dulu.
+- Repo ini dikerjakan di Windows; `.gitattributes` menormalkan akhir baris.
+
+## Dokumen lain
+
+- `README.md` — status modul, alur perhitungan tiap tes, format berkas data,
+  asumsi yang masih menunggu konfirmasi HRD, dan daftar "Belum dikerjakan".
+  **Baca ini sebelum menyentuh apa pun yang berhubungan dengan psikometri.**
+- `docs/README.md` — peta keempat dokumen di bawah ini. Mulai dari sini kalau
+  tidak yakin harus membaca yang mana.
+- `docs/rencana-pengembangan.md` — semua yang **belum dibangun**, beserta
+  urutannya: alur rekrutmen ujung ke ujung (form screening WhatsApp, perjanjian
+  awal, sub-tab lamaran), rekrutmen massal ±100 undangan, perbaikan keadaan
+  sekarang, dan kekurangan undangan kalender. **Memuat keputusan HRD beserta
+  alasannya** — baca sebelum mengubah alur lamaran → link → tes.
+- `docs/acuan-teknis.md` — yang **sudah berjalan**: jalur masuk lamaran (email,
+  ketik manual, CSV Glints), hasil pemeriksaan keamanan, hal yang tidak bisa
+  diperbaiki lewat kode, catatan koreksi kunci faktor PAPI, dan cara memasang
+  logo.
+- `docs/uji-manual.md` — daftar uji yang harus dijalankan sebelum dipakai
+  kandidat sungguhan.
+- `prisma/schema.prisma` — skema beserta catatan desain per model.
