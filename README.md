@@ -223,43 +223,48 @@ tambah komponen runner/hasil. Tabel database tidak berubah.
 
 ## Keputusan desain penting
 
-**Timer divalidasi server.** `test_attempts.deadline_at` di-set server saat
-kandidat menekan "Mulai" (`startedAt + durationSeconds`). Browser hanya
-menampilkan hitungan, dan tiap 15 detik menanyakan sisa waktu ke
-`GET /api/candidate/[token]/attempt/[id]/time`. Endpoint itu — dan juga endpoint
-`answer` — memanggil `assertAttemptOpen()` yang **menutup attempt sendiri** kalau
-deadline server sudah lewat. Memanipulasi jam lokal, mematikan JavaScript, atau
-mem-POST manual tidak menambah waktu: jawaban setelah deadline (+3 detik
-toleransi jaringan) ditolak. Reload halaman tidak mereset timer karena
-`startAttempt()` idempoten.
+> **Aturannya beserta alasannya ada di [CLAUDE.md](CLAUDE.md) bagian
+> "Arsitektur"** — itu satu-satunya pemiliknya. Kalau ada yang berubah, ubah di
+> sana.
+>
+> Yang di bawah ini hanya **rincian pelaksanaannya**: nama endpoint, nama status,
+> angka toleransi. Hal yang dibutuhkan saat membaca kode, bukan saat memutuskan.
+>
+> Sampai 20 Agustus 2026 kedua berkas menjelaskan hal yang sama dengan kata-kata
+> berbeda. Itu jenis penggandaan yang pasti menyimpang, dan penyimpangannya tidak
+> menimbulkan error — hanya dua dokumen yang sama-sama terlihat benar.
 
-**Menyimpan jawaban dan menghitung skor adalah dua transaksi terpisah.**
-`closeAttempt()` lebih dulu menyimpan status dan membuat `test_results`
-berstatus `PENDING_CALCULATION` dalam satu transaksi, baru kemudian memanggil
-scoring di luar transaksi itu. Perhitungan boleh gagal tanpa merusak apa pun:
-jawaban mentah di `raw_responses` sudah aman, submit kandidat tetap berhasil,
-dan hasilnya tinggal dihitung lewat tombol "Hitung skor" di halaman HRD.
+| Keputusan | Bagian di CLAUDE.md |
+|---|---|
+| Timer dipegang server, bukan browser | Timer dipegang server |
+| Simpan jawaban & hitung skor = dua transaksi terpisah | Alur scoring |
+| Audit trail wajib pada setiap engine | Kontrak engine scoring |
+| Norma dibaca dari database, bukan hardcode | Norma dibaca dari database |
+| Kandidat & HRD dua jalur otentikasi terpisah | Dua jalur otentikasi |
 
-Perhitungan pertama **dijalankan otomatis** di akhir `closeAttempt()` — HRD
-tidak perlu menekan tombol satu per satu untuk tiap test tiap kandidat. Sifat
-"bisa dihitung ulang kapan pun dengan formula atau norma baru" tidak berubah,
-karena jawaban mentah tidak pernah disentuh dan hasil lama tersimpan sebagai
-snapshot di `review_logs`. Kalau scoring otomatis gagal, kandidatnya muncul di
-dashboard dengan penanda **"Skor belum jadi"** — status `PENDING_CALCULATION`
-atau `CALCULATION_FAILED` berarti ada yang tidak beres, bukan antrean biasa.
+### Rincian pelaksanaan
 
-**Audit trail.** Setiap engine scoring wajib mengembalikan
-`{ finalScores, calculationSteps, summary, contributions, warnings }`.
-`calculationSteps` masuk ke kolom JSONB `test_results.calculation_steps` dan
-ditampilkan langkah demi langkah ke HRD.
+**Timer.** `deadline_at` = `startedAt + durationSeconds`. Browser menanyakan sisa
+waktu ke `GET /api/candidate/[token]/attempt/[id]/time` tiap 15 detik; endpoint
+itu dan endpoint `answer` sama-sama memanggil `assertAttemptOpen()`. Jawaban yang
+masuk setelah deadline **+3 detik toleransi jaringan** ditolak — memanipulasi jam
+lokal, mematikan JavaScript, atau mem-POST manual tidak menambah waktu.
 
-**Norma bukan hardcode.** Konversi skor mentah → kategori dibaca dari
-`norm_tables` / `norm_bands`, berversi, dan `test_results.norm_table_id`
-mencatat norma mana yang dipakai saat hasil itu dihitung.
+**Scoring.** `closeAttempt()` membuat `test_results` berstatus
+`PENDING_CALCULATION` di transaksi pertama. Kalau scoring otomatis gagal,
+kandidatnya muncul di dashboard dengan penanda **"Skor belum jadi"** — status
+`PENDING_CALCULATION` atau `CALCULATION_FAILED` berarti ada yang tidak beres,
+bukan antrean biasa. Hasil lama tersimpan sebagai snapshot di `review_logs`, jadi
+menghitung ulang tidak menghapus jejak hitungan sebelumnya.
 
-**Kandidat tidak bisa masuk dashboard.** Dua jalur otentikasi yang terpisah
-total: kandidat pakai signed token per sesi (tanpa cookie session), HRD pakai
-NextAuth JWT + role. Tidak ada route `/hrd/**` yang bisa dicapai dengan token
+**Audit trail.** Bentuk kembaliannya
+`{ finalScores, calculationSteps, summary, contributions, warnings }`;
+`calculationSteps` masuk ke kolom JSONB `test_results.calculation_steps`.
+
+**Norma.** `test_results.norm_table_id` mencatat norma mana yang dipakai saat
+hasil itu dihitung.
+
+**Otentikasi.** Tidak ada route `/hrd/**` yang bisa dicapai dengan token
 kandidat.
 
 ## Alur perhitungan DISC
@@ -385,7 +390,7 @@ Contoh 90 tanda "x" pada dokumen HRD dipakai sebagai kasus uji di
 `npm run verify:papi`. **Jumlah hurufnya berbeda dari tabel di dokumen awal untuk
 16 dari 20 huruf** justru karena kunci faktornya sudah dikoreksi — keduanya tetap
 berjumlah 90. Rinciannya beserta hal-hal yang perlu dikonfirmasi HRD ada di
-[papi-items-review.md](prisma/data/papi-items-review.md).
+[docs/acuan-teknis.md](docs/acuan-teknis.md) Bagian C.
 
 ### Norma PAPI
 
@@ -450,8 +455,9 @@ npm run set-password -- --email admin@infarm.co.id
 ## Belum dikerjakan
 
 Urutan pengerjaannya beserta alasannya ada di
-[docs/prioritas-perbaikan.md](docs/prioritas-perbaikan.md) — termasuk hasil
-pemeriksaan keamanan dan hal yang tidak bisa diperbaiki lewat kode.
+[docs/rencana-pengembangan.md](docs/rencana-pengembangan.md). Hasil pemeriksaan
+keamanan dan hal yang tidak bisa diperbaiki lewat kode ada di
+[docs/acuan-teknis.md](docs/acuan-teknis.md) Bagian B.
 
 Menunggu angka atau teks dari HRD/psikolog — program tidak mengarangnya:
 
@@ -470,6 +476,5 @@ Pekerjaan aplikasi:
 
 - Penyapu otomatis sesi yang ditinggal kandidat (butuh cron saat sudah online).
 - Modul Holland.
-- Menarik lamaran dari email — rancangannya di
-  [docs/rencana-lamaran-email.md](docs/rencana-lamaran-email.md), belum
-  dikerjakan.
+- Menarik lamaran dari email — cara kerjanya di
+  [docs/acuan-teknis.md](docs/acuan-teknis.md) Bagian A.

@@ -7,6 +7,7 @@ import {
   IconKandidat,
   IconLamaran,
   IconLowongan,
+  IconPerjanjian,
   IconPengguna,
   IconSurat,
   IconTes,
@@ -25,6 +26,7 @@ export type NavKey =
   | 'lamaran'
   | 'surat'
   | 'lowongan'
+  | 'screening'
   | 'tes'
   | 'pengguna'
   | 'akun';
@@ -53,6 +55,7 @@ const ikon: Record<NavKey, (p: { className?: string }) => React.ReactElement> = 
   lamaran: IconLamaran,
   surat: IconSurat,
   lowongan: IconLowongan,
+  screening: IconPerjanjian,
   tes: IconTes,
   pengguna: IconPengguna,
   akun: IconAkun,

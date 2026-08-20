@@ -58,6 +58,12 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
       lencana: suratGagal,
     },
     { key: 'lowongan', href: '/hrd/lowongan', label: 'Lowongan', match: ['/hrd/lowongan'] },
+    {
+      key: 'screening',
+      href: '/hrd/screening',
+      label: 'Form screening',
+      match: ['/hrd/screening'],
+    },
     { key: 'tes', href: '/hrd/tes', label: 'Test & norma', match: ['/hrd/tes'] },
     ...(session?.user.role === UserRole.ADMIN
       ? [

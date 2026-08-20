@@ -70,6 +70,17 @@ export function IconLowongan(p: Props) {
   );
 }
 
+/** Lembar bertanda centang — perjanjian yang disetujui, bukan tes. */
+export function IconPerjanjian(p: Props) {
+  return (
+    <Svg {...p}>
+      <path d="M6 3.5h9l4 4v13a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20.5v-15A2 2 0 0 1 6 3.5Z" />
+      <path d="M14.5 3.5V8h4.5" />
+      <path d="M8.5 14.5l2 2 4-4.5" />
+    </Svg>
+  );
+}
+
 export function IconTes(p: Props) {
   return (
     <Svg {...p}>

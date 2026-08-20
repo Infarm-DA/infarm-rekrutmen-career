@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
+import { susunPaket } from './lowongan';
 
 /**
  * Daftar lowongan sebagai data.
@@ -73,6 +74,75 @@ export async function pastikanPosisi(
 
 export type PosisiRingkas = { id: string; name: string; isActive: boolean };
 
+/**
+ * Menyimpan paket tes satu lowongan.
+ *
+ * Ditulis ulang seluruhnya, bukan ditambal: paket adalah satu kesatuan yang
+ * urutannya bermakna, dan menambal baris per baris membuat nomor urut berlubang
+ * begitu ada satu tes yang dikeluarkan. Nomornya disusun ulang rapat dari 1 oleh
+ * `susunPaket()`.
+ *
+ * Kode yang tidak dikenal DITOLAK di sini, bukan dibiarkan lewat dan gagal nanti
+ * saat link dibuat. Kalau lolos sampai ke sana, yang melihat kegagalannya adalah
+ * orang yang sedang mengundang kandidat — bukan orang yang salah menyusun paket.
+ */
+export async function simpanPaketLowongan(positionId: string, kodeUrut: string[]) {
+  const paket = susunPaket(kodeUrut);
+
+  if (paket.length > 0) {
+    const ada = await prisma.testDefinition.findMany({
+      where: { code: { in: paket.map((p) => p.testCode) } },
+      select: { code: true },
+    });
+    const dikenal = new Set(ada.map((t) => t.code));
+    const asing = paket.filter((p) => !dikenal.has(p.testCode)).map((p) => p.testCode);
+    if (asing.length > 0) {
+      throw new PosisiError(`Test tidak dikenal: ${asing.join(', ')}`);
+    }
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.positionTest.deleteMany({ where: { positionId } });
+    if (paket.length > 0) {
+      await tx.positionTest.createMany({
+        data: paket.map((p) => ({ positionId, testCode: p.testCode, sequence: p.sequence })),
+      });
+    }
+  });
+
+  return paket;
+}
+
+/**
+ * Paket tes satu lowongan, urut sesuai urutan pengerjaan.
+ *
+ * Tes yang sudah dimatikan tetap dikembalikan, dengan penanda. Menyembunyikannya
+ * akan membuat paket menyusut diam-diam — HRD menekan "buat link" dan mendapat
+ * dua tes padahal paketnya berisi tiga, tanpa satu pun layar yang menyebutkan
+ * yang ketiga ke mana.
+ */
+export async function paketLowongan(positionId: string) {
+  const baris = await prisma.positionTest.findMany({
+    where: { positionId },
+    orderBy: { sequence: 'asc' },
+    select: {
+      testCode: true,
+      sequence: true,
+      test: { select: { name: true, isActive: true, durationSeconds: true } },
+    },
+  });
+
+  return baris.map((b) => ({
+    kode: b.testCode,
+    urutan: b.sequence,
+    nama: b.test.name,
+    aktif: b.test.isActive,
+    durasiDetik: b.test.durationSeconds,
+  }));
+}
+
+export type ButirPaketLowongan = Awaited<ReturnType<typeof paketLowongan>>[number];
+
 /** Daftar lowongan untuk kotak pilihan. Yang aktif didahulukan. */
 export async function daftarPosisi(): Promise<PosisiRingkas[]> {
   return prisma.position.findMany({
@@ -116,4 +186,37 @@ export async function gabungPosisi(dariId: string, keId: string) {
     await tx.position.delete({ where: { id: dariId } });
     return { dari: dari.name, ke: ke.name, lamaran: lamaran.count, sesi: sesi.count };
   });
+}
+
+/**
+ * Paket tes tiap lowongan, siap dikirim ke layar.
+ *
+ * Kuncinya nama lowongan yang sudah diturunkan huruf besar-kecilnya — bentuk
+ * yang SAMA dengan yang dipakai `riwayatPosisi` di halaman lamaran. Disamakan
+ * dengan sengaja: dua cara mencocokkan nama pada satu layar akan menyimpang
+ * cepat atau lambat, dan yang terjadi bukan error melainkan paket yang diam-diam
+ * tidak terisi untuk lowongan yang ejaannya sedikit berbeda.
+ *
+ * Test yang sedang dimatikan DIKELUARKAN di sini. Pembuatan link menolaknya, dan
+ * mencentangnya lebih dulu hanya memindahkan kegagalan ke orang yang sedang
+ * mengundang kandidat.
+ */
+export async function daftarPaketPosisi(): Promise<Record<string, string[]>> {
+  const baris = await prisma.position.findMany({
+    where: { tests: { some: {} } },
+    select: {
+      name: true,
+      tests: {
+        orderBy: { sequence: 'asc' },
+        select: { testCode: true, test: { select: { isActive: true } } },
+      },
+    },
+  });
+
+  const hasil: Record<string, string[]> = {};
+  for (const p of baris) {
+    const kode = p.tests.filter((t) => t.test.isActive).map((t) => t.testCode);
+    if (kode.length > 0) hasil[p.name.trim().toLowerCase()] = kode;
+  }
+  return hasil;
 }

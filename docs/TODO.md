@@ -1,0 +1,141 @@
+# TODO — daftar pekerjaan
+
+Rencananya beserta alasannya ada di `rencana-pengembangan.md`. Yang di sini
+hanya daftar periksa: apa yang selesai, apa yang berjalan, apa yang belum.
+
+Penanda: ✅ selesai · 🔄 sedang berjalan · ⬜ belum dimulai · 🟡 menunggu HRD
+
+Item yang selesai **tidak dihapus**, cukup ditandai — supaya jelas apa yang
+sudah pernah dikerjakan dan tidak diusulkan ulang.
+
+---
+
+## Bagian A — Alur rekrutmen ujung ke ujung
+
+Sepuluh pekerjaan, ±12 hari. Urutan aslinya di
+`rencana-pengembangan.md` Bagian A.
+
+### A1. Lowongan rinci — ✅ selesai 20 Agu 2026
+
+- ✅ Kolom jenjang jabatan, posisi, tanggal buka/tutup, jumlah dicari
+- ✅ Tabel paket tes (`position_tests`), berurutan, dirujuk lewat kode test
+- ✅ Aturan masa buka memakai WIB, bukan UTC — diuji `npm run cek:lowongan`
+- ✅ Penyunting rincian di `/hrd/lowongan`
+- ✅ Paket terisi otomatis saat link dibuat, menang atas tebakan riwayat
+- ✅ Peringatan di layar kalau ada lowongan aktif yang belum dirinci
+- 🟡 **HRD memecah daftar lowongan** jadi jenjang + posisi — tidak bisa otomatis
+- ⬜ Aturan "kapan lowongan dianggap terisi" — `kuota` tersimpan tapi belum
+  dipakai menutup apa pun. Aturannya belum ditetapkan HRD (lihat A6e)
+- ⬜ Penandaan otomatis lamaran yang masuk ke lowongan tertutup — aturannya
+  sudah ada (`statusLowongan()`), belum disambungkan ke halaman lamaran
+
+### A2. Form screening lewat WhatsApp — 🔄 setengah jalan
+
+**Sisi HRD — ✅ selesai 20 Agu 2026**
+
+- ✅ Halaman `/hrd/screening`: naskah perjanjian + pertanyaan, disusun lewat layar
+- ✅ Berversi. Versi terbit dibekukan, tidak bisa disunting selamanya
+- ✅ Draf paling banyak satu, disalin dari versi aktif
+- ✅ Tujuh bentuk jawaban; empat isian baku tidak bisa dihapus
+- ✅ Pemeriksaan penerbitan di layar DAN di server
+- ✅ Tombol Pratinjau (pengganti sementara halaman kandidat)
+- ✅ Riwayat versi + tombol "Pakai versi ini"
+- 🟡 **Naskah perjanjian awal** yang benar-benar akan dipakai
+- 🟡 **Daftar pertanyaan screening** beserta bentuk jawabannya
+
+**Sisi kandidat — ⬜ belum dimulai**
+
+- ⬜ Tabel `screening_submissions`: jawaban + jejak persetujuan (kapan, dari mana)
+- ⬜ Token tautan screening — terpisah dari token sesi tes
+- ⬜ Halaman kandidat, di luar `middleware.ts` seperti `/t/**`
+- ⬜ Tombol "buka WhatsApp" di sisi HRD — nomor & naskah terisi sendiri,
+  **HRD yang menekan kirim**
+- ⬜ Penampung jawaban yang masuk, untuk ditinjau HRD sebelum link tes dikirim
+
+### A3. Sub-tab halaman lamaran — ⬜ belum dimulai
+
+- ⬜ Tab mengikuti urutan proses, masing-masing membawa angka
+- ⬜ Penanda siapa yang sedang ditunggu — HRD atau kandidat
+- ⬜ Tindakan massal (pilih banyak, kirim sekaligus)
+- ⬜ "Catat lamaran" & "Impor CSV Glints" jadi jendela mengambang
+
+### A4. Halaman satu kandidat — ⬜ belum dimulai
+
+- ⬜ Dimajukan supaya ada sejak lamaran masuk, bukan setelah link dibuat
+
+### A5. Alasan tidak lolos di semua tahap — 🔄 sebagian sudah ada
+
+- ✅ Tahap screening CV: tujuh alasan siap pilih di `/hrd/lamaran` (sudah ada
+  sebelum sesi ini)
+- ✅ Setelah tes: alasan **wajib** untuk keputusan menolak (`setHiringDecision()`)
+- ⬜ Tahap screening WhatsApp
+- ⬜ Tahap interview, penawaran, masuk kerja
+- ⬜ Penanda "cadangan" yang jelas terpisah dari "ditolak"
+- 🟡 **Daftar alasan tiap tahap** dari HRD
+
+### A6. Enam kekurangan lain
+
+- ⬜ **a.** Nomor telepon tidak selalu terbaca — tiga lapis penanganan
+- ⬜ **b.** Kandidat ganda (`Candidate.email` belum unik)
+- ⬜ **c.** Penanda berapa lama satu lamaran tertahan
+- ⬜ **d.** **Simpan berkas CV** — sekarang hanya diambil dari IMAP saat diunduh,
+  jadi CV ikut hilang kalau email lamaran dihapus dari webmail
+- ⬜ **e.** Kapan lowongan dianggap selesai/terisi
+- ⬜ **f.** Tahap baru di corong rekrutmen (screening WA masuk ke `tahap.ts`)
+
+---
+
+## Bagian B — Rekrutmen massal ±100 undangan
+
+- ✅ Daftar surat gagal terkirim + tombol kirim ulang (`/hrd/surat`,
+  `src/lib/pengiriman.ts`) — sudah ada sebelum sesi ini
+- ⬜ Penanda "belum dibuka" — undangan yang masuk folder spam tidak ketahuan
+- 🟡 Pasang **DMARC** di hosting — bukan pekerjaan kode
+- 🟡 Tanya **batas kirim** ke Niagahoster — bukan pekerjaan kode
+- ✅ ~~Konfirmasi kesediaan kandidat lewat email~~ — **tergantikan** form
+  screening WhatsApp (A2). Mekanismenya sama, salurannya lebih terbaca
+
+---
+
+## Bagian C1 — Perbaikan keadaan sekarang
+
+- 🟡 **Angka psikometri yang masih kosong** — paling menentukan. Selama belum
+  ada, hasil tes tidak lengkap
+- 🟡 **130 soal Kraepelin yang asli** — yang dipakai sekarang masih angka acak
+  berbenih tetap, bukan lembar resmi Infarm
+- 🟡 Jawaban psikolog: kenapa kelebihan pindah dihitung **benar** pada tes manual
+- ⬜ Jalankan daftar uji manual (`uji-manual.md`)
+- ⬜ Ganti password semua akun HRD
+- ⬜ Pembatas percobaan login
+- ⬜ Pemantau error
+- ⬜ Penyapu sesi terbengkalai
+
+---
+
+## Bagian C2 — Undangan interview & kalender
+
+- ⬜ **Kirim pembatalan jadwal** — 0,5 hari. Kemampuannya **sudah ada** di
+  `src/lib/kalender.ts` (`dibatalkan` → `METHOD:CANCEL`), tetapi belum ada satu
+  pun tempat di aplikasi yang memanggilnya. Tinggal disambungkan tombolnya.
+  **Paling mendesak**: tanpa ini kandidat datang ke interview yang sudah batal
+- ⬜ Jawaban Ya/Tidak masuk ke aplikasi — 1 hari
+- ⬜ Peringatan bentrok jadwal — 0,5 hari
+- ⬜ Tautan rapat tetap per pewawancara — 0,5 hari
+
+---
+
+## Muncul dari sesi 20 Agustus 2026
+
+- ⬜ **Pindahkan `public/CFIT/` keluar dari `public/`.** Berisi ±50 gambar soal,
+  dan **kunci jawabannya ada di nama berkasnya** (`14 B E.jpg`). Apa pun di
+  `public/` terbit ke internet dan bisa dibuka siapa saja tanpa login
+- ✅ **Pernyataan basi di CLAUDE.md diperbaiki** (20 Agu 2026) — berkas itu
+  menyebut "tidak ada pengiriman email", padahal aplikasi memang mengirim lewat
+  nodemailer. Yang benar: aplikasi tidak pernah mengirim WhatsApp, dan link tes
+  hanya lewat email
+- ⬜ Sambungkan `statusLowongan()` ke halaman lamaran, supaya lamaran untuk
+  lowongan tertutup ditandai sendiri (bagian dari A1 yang belum tersambung)
+- ⬜ Putuskan apakah Ketelitian Kraepelin menampilkan "—" alih-alih 7 ketika nol
+  soal dijawab
+- ⬜ Migrasi melepas `@unique` pada `TestDefinition.code`, supaya kebijakan
+  "bank soal berversi" benar-benar bisa dijalankan

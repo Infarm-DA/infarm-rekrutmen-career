@@ -2,9 +2,34 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiAdminUser, getApiHrdUser } from '@/lib/guards';
-import { PosisiError, gabungPosisi, rapikanNama, slugPosisi } from '@/lib/posisi';
+import {
+  PosisiError,
+  gabungPosisi,
+  rapikanNama,
+  simpanPaketLowongan,
+  slugPosisi,
+} from '@/lib/posisi';
+import { periksaRentang, rapikanJabatan } from '@/lib/lowongan';
 
 export const dynamic = 'force-dynamic';
+
+/**
+ * Tanggal tanpa jam, bentuk `YYYY-MM-DD`.
+ *
+ * Sengaja tidak menerima waktu penuh dari browser. Kolomnya DATE, dan jam yang
+ * ikut terkirim akan digeser zona waktu server — lowongan yang ditutup tanggal
+ * 20 bisa tersimpan sebagai tanggal 19 tanpa ada yang menyadari.
+ */
+const tanggal = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Tanggal harus berbentuk YYYY-MM-DD.')
+  .nullable();
+
+/** Teks kosong dari kotak isian dianggap "tidak diisi", bukan string kosong. */
+function atauNull(nilai: string | null): string | null {
+  const bersih = (nilai ?? '').trim().replace(/\s+/g, ' ');
+  return bersih === '' ? null : bersih;
+}
 
 const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('RENAME'), nama: z.string().min(2).max(120) }),
@@ -18,6 +43,25 @@ const schema = z.discriminatedUnion('action', [
    * menutup lowongan boleh siapa saja karena keduanya bisa diperbaiki.
    */
   z.object({ action: z.literal('GABUNG'), keId: z.string().min(1) }),
+  /**
+   * Rincian lowongan: jenjang jabatan, nama posisi, masa buka, jumlah yang
+   * dicari. Semuanya boleh dikosongkan — mengosongkan adalah tindakan yang sah,
+   * jadi field-nya `.nullable()` dan bukan `.optional()`. Kalau opsional,
+   * "hapus tanggal tutup" tidak bisa dibedakan dari "jangan sentuh tanggalnya".
+   */
+  z.object({
+    action: z.literal('RINCI'),
+    jabatan: z.string().max(80).nullable(),
+    posisi: z.string().max(120).nullable(),
+    openAt: tanggal,
+    closeAt: tanggal,
+    kuota: z.number().int().min(1).max(999).nullable(),
+  }),
+  /** Paket tes. Daftar kode, URUT sesuai urutan pengerjaan. */
+  z.object({
+    action: z.literal('PAKET'),
+    testCodes: z.array(z.string().min(1)).max(20),
+  }),
 ]);
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {
@@ -74,6 +118,43 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       case 'GABUNG': {
         const hasil = await gabungPosisi(posisi.id, body.keId);
         return NextResponse.json({ ok: true, ...hasil });
+      }
+
+      case 'RINCI': {
+        // Tanggal disusun pada tengah malam UTC — bentuk yang sama dengan yang
+        // dikembalikan kolom DATE, jadi apa yang diketik HRD hari ini akan
+        // terbaca sebagai tanggal yang sama saat dibaca lagi besok.
+        const openAt = body.openAt ? new Date(`${body.openAt}T00:00:00.000Z`) : null;
+        const closeAt = body.closeAt ? new Date(`${body.closeAt}T00:00:00.000Z`) : null;
+
+        const keliru = periksaRentang(openAt, closeAt);
+        if (keliru) {
+          return NextResponse.json(
+            {
+              message:
+                `${keliru} Lowongan seperti itu tidak akan pernah menerima satu lamaran pun, ` +
+                'dan tidak ada layar yang memberitahukannya.',
+            },
+            { status: 400 },
+          );
+        }
+
+        const out = await prisma.position.update({
+          where: { id: posisi.id },
+          data: {
+            jabatan: rapikanJabatan(body.jabatan),
+            posisi: atauNull(body.posisi),
+            openAt,
+            closeAt,
+            kuota: body.kuota,
+          },
+        });
+        return NextResponse.json({ ok: true, posisi: out });
+      }
+
+      case 'PAKET': {
+        const paket = await simpanPaketLowongan(posisi.id, body.testCodes);
+        return NextResponse.json({ ok: true, jumlah: paket.length });
       }
     }
   } catch (error) {

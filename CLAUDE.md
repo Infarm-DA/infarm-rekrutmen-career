@@ -28,13 +28,30 @@ kepadatan dan gayanya.
 | Validasi | **zod 3** | Di batas sistem: env, body API, form |
 | Skrip CLI | **tsx** | Semua importer & verifier dijalankan lewat ini |
 | Baca email | **imapflow** + **mailparser** | Hanya untuk menarik lamaran. Wajib Node runtime — Edge tidak bisa buka TCP ke port 993 |
+| Kirim email | **nodemailer 7** | Undangan tes, surat penolakan, jadwal interview. Wajib Node runtime. Bisa DIMATIKAN lewat env — lihat catatan di bawah |
 | Hosting | **Vercel**, region `sin1` | Dekat database Supabase |
 
 Yang **tidak** ada di proyek ini, dan itu disengaja: tidak ada state manager
-(server component sudah cukup), tidak ada component library, tidak ada ORM kedua,
-dan **tidak ada pengiriman email** — aplikasi hanya membaca mailbox lamaran,
-tidak pernah mengirim. Teks di panel pembuat link menyebutnya jelas: "Sistem
-tidak mengirim email".
+(server component sudah cukup), tidak ada component library, dan tidak ada ORM
+kedua.
+
+Soal pengiriman email — pernyataan lama di berkas ini keliru dan sudah
+diperbaiki (20 Agustus 2026). Aplikasi **memang mengirim email**: undangan tes,
+surat penolakan, dan jadwal interview, lewat `src/lib/mailer.ts`. Yang tetap
+benar adalah dua hal lain, dan keduanya jangan dilanggar:
+
+- **Aplikasi tidak pernah mengirim WhatsApp sendiri.** Tautan form screening
+  dikirim HRD dari WhatsApp-nya sendiri; aplikasi hanya menyiapkan naskah dan
+  nomornya. Lihat "Form screening berversi" di bawah.
+- **Link tes hanya lewat email, tidak pernah lewat WhatsApp.** Link itu semacam
+  kunci: siapa pun yang memegangnya bisa mengerjakan tes atas nama orang lain.
+  Alamat email sudah terverifikasi sejak melamar; nomor WhatsApp bisa salah
+  ketik atau dipakai bersama. Email juga punya catatan pengiriman — terkirim,
+  gagal, kapan — sedangkan WhatsApp tidak, karena yang menekan kirim manusia.
+
+Pengiriman bisa dimatikan lewat env, dan surat yang sengaja dimatikan **tidak**
+dicatat sebagai kegagalan — mencampurnya membuat daftar "belum terkirim" penuh
+oleh baris yang tidak menuntut tindakan apa pun.
 
 Soal mailbox lamaran: env IMAP sengaja **tidak** divalidasi saat boot
 (`readMailEnv()` di `src/lib/env.ts` mengembalikan null kalau kosong). Fitur ini
@@ -75,6 +92,8 @@ npm run buat:soal-kraepelin-grid # bangkitkan ulang soal contohnya (benih tetap)
 
 npm run cek:papi-norms       # periksa rentang papi-norms.csv, TANPA database
 npm run cek:tahap            # periksa pembacaan tahap corong, TANPA database
+npm run cek:lowongan         # periksa masa buka & paket tes lowongan, TANPA database
+npm run cek:screening        # periksa aturan penyusunan form screening, TANPA database
 
 npm run verify:disc          # uji engine dengan data asli, TANPA database
 npm run verify:belbin
@@ -414,6 +433,88 @@ yang ditolak tidak pernah sampai ke pembuatan link, dan kalau pemetaannya
 menunggu sampai sana, penyebutnya hilang — jumlah pelamar per lowongan hanya
 akan menghitung yang lolos screening.
 
+#### Rincian lowongan (19 Agustus 2026)
+
+`positions` juga menyimpan **jenjang jabatan**, **posisi**, **masa buka**,
+**jumlah dicari**, dan **paket tes** (`position_tests`). Semuanya boleh kosong —
+seluruh baris lama terbentuk sendiri dari ketikan subjek email, dan memecah
+"Staff IT" jadi jenjang + posisi hanya bisa dilakukan orang.
+
+`name` **tidak** ikut dirinci. Ia jangkar seluruh lamaran lama; yang ditambahkan
+adalah pecahannya, supaya bisa jadi daftar pilihan di form screening.
+
+Aturan tanggalnya ada di `src/lib/lowongan.ts`, **murni** (tanpa database, waktu
+sekarang selalu diterima sebagai argumen) supaya `npm run cek:lowongan` bisa
+mengujinya. Dua hal yang dijaga di sana:
+
+- **Perbandingan tanggal memakai WIB, bukan UTC.** Vercel berjam UTC; lowongan
+  yang ditutup "20 Agustus" akan berhenti menerima lamaran pukul 07.00 pagi
+  kalau jam UTC dipakai apa adanya. Tanggal tutup **termasuk hari itu sendiri**.
+- **Saklar `isActive` menang atas tanggal.** Lowongan yang sengaja ditutup lebih
+  awal tidak boleh tampak "dibuka" hanya karena tanggalnya masih berlaku.
+
+Paket tes dirujuk lewat **kode** test (`position_tests.test_code` →
+`test_definitions.code`), bukan id — kode tidak pernah berganti sepanjang umur
+satu test, jadi rujukannya tidak basi setelah bank soalnya diperbarui.
+
+Paket itu **usulan, bukan paksaan**: panel pembuatan link mengisinya lebih dulu
+dan menang atas tebakan riwayat, tetapi HRD masih boleh mengubahnya. Kalau
+dipaksakan, orang akan membuat lowongan palsu demi menyiasatinya.
+
+### Form screening berversi, dan versi terbit tidak pernah disunting
+
+Naskah perjanjian awal + pertanyaan screening disusun HRD lewat layar
+(`/hrd/screening`), bukan lewat berkas data + importer. Ini **pengecualian yang
+disengaja** dari aturan "data psikometri adalah berkas": HRD mengoperasikan
+aplikasi ini sepenuhnya lewat UI, dan naskah yang perlu terminal untuk
+memperbaruinya tidak akan pernah diperbarui.
+
+Dua keadaan, bedanya tegas:
+
+| | Draf | Terbit |
+|---|---|---|
+| `publishedAt` | null | terisi |
+| `version` | **null** | 1, 2, 3, … tanpa lubang |
+| Disunting | bebas | **tidak bisa, selamanya** |
+| Dibuka kandidat | tidak | ya, kalau `isActive` |
+| Dihapus | boleh | **tidak pernah** |
+
+**Kenapa versi terbit dibekukan:** kandidat yang menekan "saya setuju" terikat
+pada naskah yang *dia* baca. Kalau naskah itu bisa berubah sesudahnya,
+persetujuannya tidak membuktikan apa pun — dan tidak ada error yang muncul saat
+hal itu terjadi.
+
+Nomor versi diberikan **saat terbit**, bukan saat draf dibuat. Kalau diberikan
+lebih awal, draf yang dibatalkan meninggalkan nomor berlubang, dan "versi 3" yang
+tidak pernah ada akan ditanyakan orang setiap kali riwayat dibaca.
+
+**Draf paling banyak satu.** Dua draf berarti dua naskah yang kelihatan
+sama-sama siap, dan tidak ada layar yang bisa memberi tahu mana yang akan terbit.
+Draf baru **disalin** dari versi aktif — perubahan naskah hampir selalu berupa
+penyesuaian satu-dua kalimat.
+
+**Empat isian baku** (nama, jenjang jabatan, posisi, email) ada di `ISIAN_BAKU`
+(`src/lib/screening.ts`), bukan sebagai `ScreeningQuestion`. Keempatnya melekat
+pada kandidat dan lowongan, jadi tempatnya di kolom database. Kalau ikut jadi
+pertanyaan yang bisa disunting, HRD bisa menghapusnya dan form kehilangan
+satu-satunya cara mengenali siapa yang mengisi. Pilihan jenjang & posisinya
+berasal dari `positions` — form boleh terbit sebelum lowongan dirinci, tapi
+kandidat akan menemukan kedua kotak itu kosong, dan halaman memperingatkannya.
+
+Aturan penyusunannya di `src/lib/screening.ts`, **murni**, diuji
+`npm run cek:screening`. Pemeriksaan penerbitan dijalankan di layar **dan** di
+server: yang di layar menunjukkan masalahnya sebelum tombol ditekan, yang di
+server yang benar-benar menjaga — panggilan langsung ke API tidak melewati
+tombol mana pun.
+
+Naskah disimpan sebagai **teks apa adanya, bukan HTML**. Yang dikirim HRD adalah
+naskah; menerima HTML dari kotak isian berarti menerima juga skrip yang ikut
+tertempel di dalamnya.
+
+Yang **belum** ada: halaman kandidatnya. Sementara ini penyuntingnya punya
+tombol **Pratinjau** supaya HRD bisa melihat hasil susunannya — tanpa itu, yang
+pertama melihat kekeliruan susunan adalah orang luar yang sedang dinilai.
+
 ## Jebakan yang sudah ditemukan
 
 - **`DATABASE_URL` wajib berakhiran `?pgbouncer=true`** (transaction pooler
@@ -437,13 +538,17 @@ akan menghitung yang lolos screening.
 - `README.md` — status modul, alur perhitungan tiap tes, format berkas data,
   asumsi yang masih menunggu konfirmasi HRD, dan daftar "Belum dikerjakan".
   **Baca ini sebelum menyentuh apa pun yang berhubungan dengan psikometri.**
-- `docs/prioritas-perbaikan.md` — urutan pengerjaan berikutnya beserta alasannya,
-  hasil pemeriksaan keamanan, dan hal yang tidak bisa diperbaiki lewat kode.
-- `docs/rencana-rekrutmen-massal.md` — rencana untuk volume ±100 undangan sekali
-  jalan: konfirmasi kesediaan kandidat, daftar surat gagal terkirim, batas kirim
-  hosting, dan kapasitas mailbox. **Memuat keputusan HRD beserta alasannya** —
-  baca sebelum mengubah alur lamaran → link → tes.
-- `docs/` — rancangan fitur yang belum dikerjakan.
+- `docs/README.md` — peta keempat dokumen di bawah ini. Mulai dari sini kalau
+  tidak yakin harus membaca yang mana.
+- `docs/rencana-pengembangan.md` — semua yang **belum dibangun**, beserta
+  urutannya: alur rekrutmen ujung ke ujung (form screening WhatsApp, perjanjian
+  awal, sub-tab lamaran), rekrutmen massal ±100 undangan, perbaikan keadaan
+  sekarang, dan kekurangan undangan kalender. **Memuat keputusan HRD beserta
+  alasannya** — baca sebelum mengubah alur lamaran → link → tes.
+- `docs/acuan-teknis.md` — yang **sudah berjalan**: jalur masuk lamaran (email,
+  ketik manual, CSV Glints), hasil pemeriksaan keamanan, hal yang tidak bisa
+  diperbaiki lewat kode, catatan koreksi kunci faktor PAPI, dan cara memasang
+  logo.
+- `docs/uji-manual.md` — daftar uji yang harus dijalankan sebelum dipakai
+  kandidat sungguhan.
 - `prisma/schema.prisma` — skema beserta catatan desain per model.
-- `prisma/data/papi-items-review.md` — catatan koreksi kunci faktor PAPI dan hal
-  yang masih perlu dikonfirmasi HRD.

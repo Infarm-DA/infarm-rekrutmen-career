@@ -4,7 +4,7 @@ import { requireHrd } from '@/lib/guards';
 import { readMailEnv } from '@/lib/env';
 import { statusPengiriman } from '@/lib/mailer';
 import { formatDateTime } from '@/lib/labels';
-import { daftarPosisi } from '@/lib/posisi';
+import { daftarPaketPosisi, daftarPosisi } from '@/lib/posisi';
 import LamaranList, { type LamaranItem, type TestOption } from './LamaranList';
 import SyncButton from './SyncButton';
 import ImporGlints from './ImporGlints';
@@ -28,7 +28,7 @@ export default async function LamaranPage() {
   const mailAktif = mail !== null;
   const kirim = statusPengiriman();
 
-  const [applications, state, tests, posisi] = await Promise.all([
+  const [applications, state, tests, posisi, paketPosisi] = await Promise.all([
     prisma.application.findMany({
       orderBy: [{ status: 'asc' }, { receivedAt: 'desc' }],
       take: 200,
@@ -65,6 +65,7 @@ export default async function LamaranPage() {
       select: { code: true, name: true },
     }),
     daftarPosisi(),
+    daftarPaketPosisi(),
   ]);
 
   // Berapa kali tiap alamat pernah dibuatkan link — dipakai memperingatkan
@@ -288,6 +289,7 @@ export default async function LamaranPage() {
           // tidak dicari lagi.
           posisiTersedia={posisi.filter((p) => p.isActive).map((p) => p.name)}
           riwayatPosisi={riwayatPosisi}
+          paketPosisi={paketPosisi}
           penolakanMenyala={kirim.penolakanMenyala}
         />
       </div>

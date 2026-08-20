@@ -247,6 +247,38 @@ model Position {
   /// merujuknya, dan laporan tahun lalu harus tetap bisa dibaca.
   isActive Boolean @default(true) @map("is_active")
 
+  // ----------------------------------------------------------------
+  // Rincian lowongan (19 Agustus 2026)
+  //
+  // Semuanya BOLEH KOSONG, dan itu bukan kelalaian. Daftar lowongan yang
+  // ada sekarang terbentuk sendiri dari ketikan bebas di subjek email —
+  // memecah "Staff IT" jadi jenjang + posisi hanya bisa dilakukan orang.
+  // Kalau kolom ini diwajibkan, seluruh baris lama jadi tidak sah dalam
+  // semalam dan halaman lowongan berhenti bisa dibuka.
+  // ----------------------------------------------------------------
+
+  /// Jenjang jabatan: Staff, SPV, Koordinator, Manajer, Direksi, dan
+  /// seterusnya. Sengaja teks bebas, bukan enum: daftarnya belum tentu
+  /// lengkap, dan menambah nilai enum menuntut migrasi tiap kali.
+  jabatan String?
+
+  /// Nama posisi tanpa jenjangnya — "IT Support", "Data Analyst". Terpisah
+  /// dari `name` karena `name` adalah ejaan yang terlanjur dipakai di iklan
+  /// dan menjadi jangkar seluruh lamaran lama; mengubahnya memutus riwayat.
+  posisi String?
+
+  /// Rentang lowongan dibuka. Dipakai menandai lamaran yang datang di luar
+  /// masanya. Tanggal saja, tanpa jam: lowongan tidak tutup pukul 00.00.
+  openAt  DateTime? @map("open_at") @db.Date
+  closeAt DateTime? @map("close_at") @db.Date
+
+  /// Berapa orang yang dicari. Belum dipakai untuk menutup lowongan sendiri —
+  /// aturan "kapan dianggap terisi" belum ditetapkan HRD.
+  kuota Int?
+
+  /// Paket tes untuk lowongan ini.
+  tests PositionTest[]
+
   applications Application[]
   sessions     TestSession[]
 
@@ -254,6 +286,152 @@ model Position {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("positions")
+}
+
+/// Paket tes satu lowongan: tes apa saja, dan urutan mengerjakannya.
+///
+/// Gunanya menghapus satu langkah manual yang berulang di tiap kandidat. Sebelum
+/// ini, HRD mencentang tes satu per satu setiap kali membuat link — pekerjaan
+/// yang jawabannya sebenarnya sudah ditentukan sejak lowongan dibuat, dan yang
+/// kalau salah centang baru ketahuan setelah kandidat mengerjakan tes yang keliru.
+///
+/// Paket ini tetap hanya USULAN. Layar pembuatan link mengisinya lebih dulu,
+/// tetapi HRD masih boleh mengubahnya sebelum menekan kirim — ada kandidat yang
+/// memang perlu perlakuan berbeda, dan memaksakan paket akan membuat orang
+/// membuat lowongan palsu demi menyiasatinya.
+model PositionTest {
+  id String @id @default(cuid())
+
+  positionId String   @map("position_id")
+  position   Position @relation(fields: [positionId], references: [id], onDelete: Cascade)
+
+  /// Dirujuk lewat KODE, bukan id. Kode itulah yang diterima createTestSession(),
+  /// dan satu kode = satu baris selamanya (lihat catatan pada TestDefinition.code)
+  /// — jadi rujukan ini tidak ikut basi ketika bank soalnya diperbarui.
+  testCode String         @map("test_code")
+  test     TestDefinition @relation(fields: [testCode], references: [code], onDelete: Cascade)
+
+  /// Urutan pengerjaan, mulai dari 1.
+  sequence Int
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([positionId, testCode])
+  @@index([positionId, sequence])
+  @@map("position_tests")
+}
+
+// ============================================================
+// FORM SCREENING (perjanjian awal + pertanyaan)
+// ============================================================
+
+/// Bentuk jawaban satu pertanyaan screening.
+///
+/// Sengaja sedikit. Tiap bentuk baru menuntut penanganan di tiga tempat —
+/// penyunting HRD, layar kandidat, dan tampilan jawaban — dan bentuk yang
+/// jarang dipakai justru yang paling sering rusak tanpa ada yang menyadari.
+enum BentukJawaban {
+  TEKS_SINGKAT
+  TEKS_PANJANG
+  ANGKA
+  PILIHAN_SATU
+  PILIHAN_BANYAK
+  YA_TIDAK
+  TANGGAL
+}
+
+/// Satu versi form screening: naskah perjanjian awal + daftar pertanyaan.
+///
+/// BERVERSI, dan itu bukan kerapian belaka. Kandidat yang menekan "saya setuju"
+/// terikat pada naskah yang DIA baca. Kalau naskahnya disunting di tempat,
+/// persetujuan lama jadi merujuk teks yang tidak pernah dilihat orangnya — dan
+/// tidak ada cara membuktikan apa yang sebenarnya disetujui.
+///
+/// Dua keadaan, dan bedanya tegas:
+///
+///  - **Draf** (`publishedAt` null) — boleh disunting bebas, belum bisa dibuka
+///    kandidat mana pun.
+///  - **Terbit** (`publishedAt` terisi) — BEKU. Menyuntingnya berarti membuat
+///    versi baru, dan versi lama tidak pernah dihapus.
+///
+/// Hanya satu versi yang `isActive` pada satu waktu — itu yang dipakai tautan
+/// baru. Versi lama tetap ada karena persetujuan yang sudah tercatat merujuknya.
+model ScreeningForm {
+  id String @id @default(cuid())
+
+  /// Nomor versi, naik satu tiap kali terbit.
+  ///
+  /// KOSONG selama masih draf, dan itu bukan kelalaian. Kalau nomor diberikan
+  /// sejak draf dibuat, draf yang akhirnya dibatalkan meninggalkan nomor
+  /// berlubang — dan "versi 3" yang tidak pernah ada akan ditanyakan orang
+  /// setiap kali riwayat persetujuan dibaca.
+  version Int? @unique
+
+  /// Judul yang dibaca kandidat di kepala halaman.
+  judul String
+
+  /// Naskah perjanjian awal. Disimpan sebagai teks apa adanya — bukan HTML.
+  /// Yang dikirim HRD adalah naskah, dan menerima HTML dari kotak isian berarti
+  /// menerima juga skrip yang ikut tertempel di dalamnya.
+  naskah String @db.Text
+
+  /// Tulisan pada tombol persetujuan, mis. "Saya setuju dan bersedia lanjut".
+  labelSetuju String @map("label_setuju")
+
+  /// Tulisan pada tombol menolak. Harus ada — pilihan yang cuma satu arah bukan
+  /// persetujuan.
+  labelTolak String @map("label_tolak")
+
+  /// Kalimat penutup setelah kandidat mengirim. Boleh kosong.
+  pesanSelesai String? @map("pesan_selesai") @db.Text
+
+  publishedAt DateTime? @map("published_at")
+  isActive    Boolean   @default(false) @map("is_active")
+
+  createdById String?  @map("created_by_id")
+  createdBy   HrdUser? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  pertanyaan ScreeningQuestion[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([isActive])
+  @@map("screening_forms")
+}
+
+/// Satu pertanyaan tambahan pada form screening.
+///
+/// Yang WAJIB — nama lengkap, jenjang jabatan, posisi, email — tidak ada di
+/// tabel ini. Keempatnya melekat pada kandidat dan lowongan, jadi tempatnya di
+/// kolom database, bukan sebagai jawaban lepas. Kalau ikut jadi pertanyaan
+/// bebas, HRD bisa menghapusnya dan form kehilangan satu-satunya cara mengenali
+/// siapa yang mengisi.
+model ScreeningQuestion {
+  id String @id @default(cuid())
+
+  formId String        @map("form_id")
+  form   ScreeningForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+
+  /// Urutan tampil, mulai dari 1.
+  sequence Int
+
+  /// Pertanyaannya, sebagaimana dibaca kandidat.
+  label String
+
+  bentuk BentukJawaban
+
+  /// Keterangan kecil di bawah pertanyaan. Boleh kosong.
+  hint String?
+
+  /// Pilihan untuk PILIHAN_SATU dan PILIHAN_BANYAK. Kosong untuk bentuk lain.
+  pilihan String[]
+
+  wajib Boolean @default(true)
+
+  @@unique([formId, sequence])
+  @@index([formId, sequence])
+  @@map("screening_questions")
 }
 
 // ============================================================
@@ -513,6 +691,7 @@ model TestDefinition {
   profileRules ProfileRule[]
   profiles     ProfileReference[]
   dimensions   DimensionReference[]
+  positions    PositionTest[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -996,6 +1175,7 @@ model HrdUser {
   handledApplications  Application[] @relation("ApplicationHandled")
   importedApplications Application[] @relation("ApplicationImported")
   hiringProgress       HiringProgress[] @relation("HiringProgressUpdates")
+  screeningForms       ScreeningForm[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")

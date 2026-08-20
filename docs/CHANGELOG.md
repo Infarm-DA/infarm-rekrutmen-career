@@ -1,0 +1,87 @@
+# CHANGELOG
+
+Fitur dan keputusan yang sudah masuk, terbaru di atas. **Ringkas** — rincian
+per baris kode ada di git; yang dicatat di sini adalah apa yang berubah bagi
+pemakainya, dan aturan yang wajib dijaga sesudahnya.
+
+---
+
+## 20 Agustus 2026
+
+### Form screening — sisi HRD
+
+Halaman baru **`/hrd/screening`**. HRD menyusun naskah perjanjian awal beserta
+pertanyaan screening lewat layar, tanpa perintah terminal. Tujuh bentuk jawaban,
+bisa diurutkan, dengan tombol Pratinjau yang menampilkan hasilnya seperti yang
+akan dilihat kandidat.
+
+**File utama:** `src/lib/screening.ts` (aturan, murni) · `src/lib/screening-store.ts`
+(penyimpanan) · `src/app/hrd/screening/` · `src/app/api/hrd/screening/` ·
+`scripts/cek-screening.ts`
+
+**Migrasi:** `20260820000000_form_screening` — enum `BentukJawaban`, tabel
+`screening_forms` & `screening_questions`
+
+**Invariant:** enam, dan isinya ada di [CLAUDE.md](../CLAUDE.md) bagian *"Form
+screening berversi, dan versi terbit tidak pernah disunting"* — versi terbit
+dibekukan · nomor versi diberikan saat terbit · draf maksimal satu · empat isian
+baku bukan pertanyaan · naskah disimpan sebagai teks bukan HTML · pemeriksaan
+penerbitan jalan di server, bukan hanya di layar.
+
+**Pengecualian yang disengaja:** ini menyimpang dari aturan "data psikometri
+adalah berkas, bukan kode". HRD mengoperasikan aplikasi ini sepenuhnya lewat UI;
+naskah yang perlu terminal untuk memperbaruinya tidak akan pernah diperbarui.
+
+### Lowongan rinci
+
+`positions` kini menyimpan **jenjang jabatan**, **posisi**, **tanggal buka/tutup**,
+**jumlah dicari**, dan **paket tes**. Penyuntingnya di `/hrd/lowongan`.
+
+Akibat praktisnya: saat HRD membuat link, tes **terisi otomatis** dari paket
+lowongan — menghapus satu langkah manual yang berulang di tiap kandidat.
+
+**File utama:** `src/lib/lowongan.ts` (aturan, murni) · `src/lib/posisi.ts` ·
+`src/app/hrd/lowongan/` · `src/app/api/hrd/lowongan/[id]/route.ts` ·
+`src/app/hrd/lamaran/` (pengisian otomatis) · `scripts/cek-lowongan.ts`
+
+**Migrasi:** `20260819000000_lowongan_rinci` — lima kolom pada `positions`,
+tabel `position_tests`
+
+**Invariant:** enam, dan isinya ada di [CLAUDE.md](../CLAUDE.md) bagian *"Rincian
+lowongan"* — perbandingan tanggal memakai WIB bukan UTC (tanggal tutup termasuk
+hari itu sendiri) · `isActive` menang atas tanggal · semua kolom baru boleh
+kosong · `Position.name` tidak ikut dirinci · paket dirujuk lewat kode test
+bukan id · paket adalah usulan, bukan paksaan.
+
+### Penataan dokumen
+
+Tujuh masalah dibereskan. Rinciannya di [README.md](README.md) bagian *Riwayat
+penataan*; yang perlu diingat tiga:
+
+- **`CLAUDE.md` jadi pemilik tunggal seluruh invariant.** Berkas lain merujuk
+  namanya, tidak menuliskan isinya. Isi yang sama di dua tempat pasti menyimpang,
+  dan penyimpangannya tidak menimbulkan error — hanya dua dokumen yang
+  sama-sama terlihat benar.
+- **Pernyataan basi diperbaiki.** `CLAUDE.md` menyebut "tidak ada pengiriman
+  email", padahal `src/lib/mailer.ts` memakai nodemailer dan benar-benar
+  mengirim. Yang tetap benar: aplikasi tidak pernah mengirim WhatsApp, dan link
+  tes hanya lewat email.
+- **Pertentangan soal CV ditandai.** `acuan-teknis.md` memutuskan CV *tidak*
+  disimpan; rencana yang lebih baru memutuskan sebaliknya, karena HRD kini
+  menyaring tiga kali. Bagian lama diberi tanda tidak berlaku, tidak dihapus —
+  hitungan ruangnya masih dipakai.
+
+---
+
+## Sebelum 20 Agustus 2026
+
+Riwayat lengkapnya ada di git log dan di `rencana-pengembangan.md`. Tonggak
+yang perlu diingat:
+
+| Tanggal | Yang masuk |
+|---|---|
+| 19 Agu 2026 | Kraepelin bentuk kotak: skor hanya dari benar & salah, tanpa koreksi selisih pindah (keputusan HRD) |
+| 19 Agu 2026 | Tujuh berkas `.md` dirapikan jadi empat di `docs/` |
+| 18 Agu 2026 | Kraepelin bentuk kotak dipilih HRD sebagai yang dipakai; norma Kecepatan & Ketelitian 1–7 masuk |
+| 14 Agu 2026 | Corong rekrutmen dihitung, tidak disimpan (`src/lib/tahap.ts`); daftar lowongan jadi data |
+| 13 Agu 2026 | Catatan pengiriman surat + daftar gagal terkirim |

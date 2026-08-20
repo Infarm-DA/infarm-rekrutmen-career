@@ -101,6 +101,7 @@ export default function LamaranList({
   tests,
   posisiTersedia,
   riwayatPosisi,
+  paketPosisi,
   penolakanMenyala,
 }: {
   items: LamaranItem[];
@@ -116,6 +117,14 @@ export default function LamaranList({
    */
   posisiTersedia: string[];
   riwayatPosisi: RiwayatPosisi;
+  /**
+   * Paket tes yang sudah ditetapkan di halaman lowongan, per nama lowongan.
+   *
+   * Menang atas riwayatPosisi: paket adalah keputusan yang ditulis orang
+   * sekali di awal, sedangkan riwayat cuma tebakan dari apa yang terakhir kali
+   * dipakai. Tebakan tidak boleh menimpa keputusan.
+   */
+  paketPosisi: Record<string, string[]>;
   /**
    * Apakah surat penolakan sedang menyala.
    *
@@ -158,6 +167,18 @@ export default function LamaranList({
    */
   function cariRiwayat(posisi: string) {
     const kunci = posisi.trim().toLowerCase();
+
+    // Paket lowongan diperiksa lebih dulu — lihat catatan pada prop-nya.
+    const paket = kunci ? paketPosisi[kunci] : undefined;
+    if (paket && paket.length > 0) {
+      return {
+        codes: paket,
+        catatan:
+          `Paket tes lowongan “${posisi.trim()}”. Diatur di halaman Lowongan; ` +
+          'masih boleh diubah untuk kandidat ini.',
+      };
+    }
+
     const riwayat = kunci ? riwayatPosisi[kunci] : undefined;
     if (!riwayat) return { codes: [] as string[], catatan: null };
     const tanggal = riwayat.tanggal
