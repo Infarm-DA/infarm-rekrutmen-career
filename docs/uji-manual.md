@@ -414,6 +414,107 @@ yang dibuka pelamar.
 
 ---
 
+### Sisi HRD — meninjau jawaban yang masuk
+
+Semuanya di menu **Jawaban screening**.
+
+- [ ] **K19** Setelah satu kandidat mengirim jawabannya (K8), menu **Jawaban
+      screening** memunculkan **lencana merah berisi 1**. Lencana itu yang menjaga
+      jawaban tidak terlantar — tanpa dia, tidak ada yang mengabari HRD.
+- [ ] **K20** Buka halamannya. Saringan bawaan **Menunggu ditinjau**, dan kandidat
+      tadi ada di situ dengan lencana tahap "Menunggu tinjauan HRD".
+- [ ] **K21** Jawaban tiap pertanyaan tampil lengkap beserta pertanyaannya. Pertanyaan
+      **wajib yang kosong** ditandai kuning; pertanyaan tidak wajib yang dilewati
+      tertulis abu-abu "tidak dijawab". Keduanya harus bisa dibedakan.
+- [ ] **K22** Isi form sebagai kandidat lain, tapi **pilih posisi yang berbeda** dari
+      lowongan yang tercatat pada lamarannya → di halaman ini muncul kotak kuning
+      "Pilihan kandidat berbeda dari yang tercatat" beserta keduanya.
+- [ ] **K23** Tekan **Tinjau jawaban ini**, isi catatan, tekan **Lanjut ke tes**.
+      Lencananya hilang, barisnya pindah ke saringan "Sudah diputuskan", dan
+      keterangan siapa memutuskan beserta waktunya muncul.
+- [ ] **K24** **Tidak ada email yang terkirim** ke kandidat karena keputusan itu, dan
+      **tidak ada link tes yang dibuat** — periksa di halaman Kandidat. Link tes
+      tetap dibuat manual dari halaman Lamaran masuk.
+- [ ] **K25** Tekan **Ubah keputusan** lalu pilih **Cadangan** → tersimpan, dan
+      catatan lama masih terbaca di kotaknya saat panel dibuka.
+- [ ] **K26** Pada kandidat yang menyatakan **tidak bersedia** (K13): tombol tinjauan
+      **tidak muncul**, dan alasan yang dia tulis tampil apa adanya.
+- [ ] **K27** Pada tautan yang **belum dijawab**: tombol tinjauan juga tidak muncul.
+      Yang tidak boleh terjadi: HRD memutuskan atas isian yang belum ada — jawaban
+      yang datang belakangan tidak akan pernah dibaca siapa pun.
+- [ ] **K28** Catatan HRD **tidak pernah sampai ke kandidat**. Buka ulang tautan
+      screening-nya dan pastikan catatan itu tidak muncul di layar pelamar.
+
+---
+
+## L · Halaman lamaran: tab & tindakan massal
+
+Belum pernah dijalankan. **Jalankan migrasinya dulu** — tanpa `LOLOS_CV`, tombol
+"Tandai lolos CV" gagal dengan pesan dari database.
+
+### Tab
+
+- [ ] **L1** Buka `/hrd/lamaran`. Ada sebelas tab dengan angkanya masing-masing, dan
+      tab yang **menunggu HRD** diberi titik hijau.
+- [ ] **L2** Jumlahkan angka seluruh tab → hasilnya **sama dengan jumlah lamaran yang
+      ditampilkan**. Kalau lebih besar, ada lamaran yang muncul di dua tab, dan itu
+      kerusakan yang paling penting dilaporkan dari bagian ini.
+- [ ] **L3** Tekan **Tandai lolos CV** pada satu lamaran → ia **pindah sendiri** dari
+      tab "Belum screening" ke "Lolos CV", dan **tidak ada email yang terkirim**.
+- [ ] **L4** Kirim tautan screening ke orang itu (bagian K) → pindah ke "Dikirim WA".
+      Setelah dia mengisi → pindah ke "Form masuk". Setelah ditinjau lanjut → "Siap
+      dikirim tes". Setelah dibuatkan link → "Dikirim tes".
+- [ ] **L5** Buka tab "Interview & sesudahnya" pada kandidat yang sudah diputuskan
+      lanjut interview → ia ada di situ, **tidak** menumpuk di "Tes selesai".
+- [ ] **L6** Tekan **Batalkan lolos CV** → kembali ke "Belum screening".
+- [ ] **L7** Kalau ada lebih dari 300 lamaran: muncul keterangan kuning bahwa yang
+      ditampilkan hanya sebagian dan angka tab dihitung dari yang ditampilkan.
+      **Yang tidak boleh terjadi**: angka tab yang terlihat lengkap padahal bukan.
+- [ ] **L8** Kalau ada kandidat yang dibuatkan link tes tanpa lamaran: muncul
+      keterangan berapa orang, beserta tautan ke halaman Kandidat.
+
+### Penanda diam
+
+- [ ] **L9** Pada tab "Dikirim WA" atau "Dikirim tes", baris yang sudah menunggu
+      lebih dari sehari diberi penanda **"diam N hari"**; yang melewati 7 hari
+      berwarna kuning.
+- [ ] **L10** Pada tab yang menunggu HRD (mis. "Belum screening"), penanda itu
+      **tidak muncul** — yang diam di situ kita sendiri, bukan pelamarnya.
+
+### Tindakan massal
+
+- [ ] **L11** Centang tiga lamaran di tab "Belum screening" → muncul bilah
+      "3 dipilih" beserta tombolnya.
+- [ ] **L12** Tekan **Tandai lolos CV** → kemajuannya terlihat (1/3, 2/3, 3/3),
+      ketiganya pindah tab, dan centangannya kosong kembali.
+- [ ] **L13** Centang beberapa lamaran, lalu **ganti tab** → centangannya hilang.
+      Yang tidak boleh terjadi: tindakan massal mengenai orang dari tab lain yang
+      tidak sedang dilihat.
+- [ ] **L14** Tekan **Pilih semua yang ditampilkan** → yang tercentang hanya yang
+      ada di tab itu, bukan seluruh lamaran.
+- [ ] **L15** Tekan **Tidak lolos…** pada beberapa lamaran. Kalau surat penolakan
+      sedang **menyala**, kalimat konfirmasinya menyebut **berapa alamat email** yang
+      akan dikirimi dan bahwa surat tidak bisa ditarik kembali.
+- [ ] **L16** Jalankan, lalu periksa halaman **Surat belum terkirim** — surat yang
+      gagal muncul di situ, tidak hilang diam-diam.
+- [ ] **L17** Kalau satu baris gagal (mis. lamaran itu sudah dibuatkan link oleh
+      orang lain di tab sebelah), pesan gagalnya **menyebut namanya**, dan sisanya
+      tetap terproses.
+- [ ] **L18** Tombol WhatsApp dan "Buat link tes" **tidak ada** di bilah massal —
+      keduanya memang harus satu per satu.
+
+### Jendela mengambang
+
+- [ ] **L19** Tekan **+ Catat lamaran** → terbuka sebagai jendela di atas halaman,
+      dan **tabel di belakangnya tidak bergeser**.
+- [ ] **L20** Tekan **Esc** → tertutup. Tekan latar gelapnya → tertutup.
+- [ ] **L21** Isi sebagian form, lalu **pilih teks di dalamnya dengan menggeser
+      mouse** dan lepaskan di luar kotak → jendelanya **tetap terbuka** dan isian
+      yang sudah diketik tidak hilang.
+- [ ] **L22** Sama untuk **Impor CSV Glints**.
+
+---
+
 ## Yang sudah diketahui dan bukan kerusakan
 
 Tiga hal ini memang begitu adanya — tidak perlu dilaporkan:

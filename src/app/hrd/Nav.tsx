@@ -6,6 +6,7 @@ import {
   IconAkun,
   IconKandidat,
   IconLamaran,
+  IconJawaban,
   IconLowongan,
   IconPerjanjian,
   IconPengguna,
@@ -27,6 +28,7 @@ export type NavKey =
   | 'surat'
   | 'lowongan'
   | 'screening'
+  | 'jawaban'
   | 'tes'
   | 'pengguna'
   | 'akun';
@@ -42,6 +44,13 @@ export type NavItem = {
    */
   lencana?: number;
   /**
+   * Apa yang dihitung lencananya, untuk pembaca layar. Wajib diisi kalau
+   * `lencana` diisi — angka merah tanpa keterangan tidak bisa dibaca siapa pun
+   * yang memakai pembaca layar, dan dulu label ini tertulis "surat belum
+   * terkirim" untuk semua menu.
+   */
+  lencanaLabel?: string;
+  /**
    * Awalan path yang masih dianggap bagian dari menu ini. Dibutuhkan karena
    * halaman rincian punya alamat sendiri: /hrd/sessions/... dan /hrd/results/...
    * tetap berada di bawah menu "Kandidat". Tanpa ini, menu akan terlihat tidak
@@ -56,6 +65,7 @@ const ikon: Record<NavKey, (p: { className?: string }) => React.ReactElement> = 
   surat: IconSurat,
   lowongan: IconLowongan,
   screening: IconPerjanjian,
+  jawaban: IconJawaban,
   tes: IconTes,
   pengguna: IconPengguna,
   akun: IconAkun,
@@ -96,7 +106,7 @@ export default function Nav({ items }: { items: NavItem[] }) {
             {item.lencana ? (
               <span
                 className="ml-auto shrink-0 rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-bold tabular-nums text-white"
-                aria-label={`${item.lencana} surat belum terkirim`}
+                aria-label={`${item.lencana} ${item.lencanaLabel ?? 'perlu ditangani'}`}
               >
                 {item.lencana}
               </span>

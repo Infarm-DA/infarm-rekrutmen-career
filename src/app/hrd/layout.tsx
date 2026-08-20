@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth';
 import { StatusKirim, UserRole } from '@prisma/client';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { hitungMenungguTinjauan } from '@/lib/screening-link';
 import { roleLabel } from '@/lib/labels';
 import Nav, { type NavItem } from './Nav';
 import { IconKeluar } from './_ui/Icons';
@@ -27,6 +28,16 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
   const suratGagal = session?.user
     ? await prisma.mailDelivery.count({ where: { status: StatusKirim.GAGAL } })
     : 0;
+
+  /**
+   * Jawaban screening yang sudah masuk tapi belum ditinjau siapa pun.
+   *
+   * Diberi lencana dengan alasan yang sama seperti surat gagal: kandidat di
+   * tahap ini sudah menyetujui perjanjian dan sedang menunggu kabar, dan
+   * keterlambatannya tidak menimbulkan keluhan dari siapa pun — orangnya cuma
+   * pergi melamar ke tempat lain.
+   */
+  const jawabanMenunggu = session?.user ? await hitungMenungguTinjauan() : 0;
 
   /**
    * Menu disusun di sini, bukan di dalam komponen Nav, supaya menu khusus admin
@@ -56,6 +67,7 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
       // yang gagal tidak menimbulkan keluhan dari siapa pun — kandidatnya cuma
       // menghilang — jadi angkanya harus mengejar mata HRD, bukan sebaliknya.
       lencana: suratGagal,
+      lencanaLabel: 'surat belum terkirim',
     },
     { key: 'lowongan', href: '/hrd/lowongan', label: 'Lowongan', match: ['/hrd/lowongan'] },
     {
@@ -63,6 +75,14 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
       href: '/hrd/screening',
       label: 'Form screening',
       match: ['/hrd/screening'],
+    },
+    {
+      key: 'jawaban',
+      href: '/hrd/screening/jawaban',
+      label: 'Jawaban screening',
+      match: ['/hrd/screening/jawaban'],
+      lencana: jawabanMenunggu,
+      lencanaLabel: 'jawaban menunggu ditinjau',
     },
     { key: 'tes', href: '/hrd/tes', label: 'Test & norma', match: ['/hrd/tes'] },
     ...(session?.user.role === UserRole.ADMIN

@@ -6,6 +6,8 @@ import { useState } from 'react';
 import { Inisial, Pil } from '../_ui/Panel';
 import { IconUnduh } from '../_ui/Icons';
 import { keadaanScreening, type KeadaanScreening } from '@/lib/screening';
+import { tabMenungguHrd, tabMenungguKandidat, type TabLamaran } from '@/lib/tahap';
+import { tabLamaranLabel } from '@/lib/labels';
 import { bacaNomor, naskahScreeningWa, tautanWa } from '@/lib/whatsapp';
 
 export type LamaranItem = {
@@ -19,7 +21,20 @@ export type LamaranItem = {
   sourceUrl: string | null;
   receivedAt: string;
   bodyText: string | null;
-  status: 'NEW' | 'LINKED' | 'ON_HOLD' | 'IGNORED';
+  status: 'NEW' | 'LINKED' | 'ON_HOLD' | 'IGNORED' | 'LOLOS_CV';
+  /**
+   * Tab tempat lamaran ini berada, dihitung server lewat `tahapLamaran()`.
+   *
+   * Dikirim sebagai kesimpulan, bukan dihitung ulang di layar: aturannya satu
+   * tempat, dan layar tidak boleh punya versinya sendiri.
+   */
+  tab: TabLamaran;
+  /**
+   * Sejak kapan bolanya di tangan kandidat, kalau memang sedang di tangannya.
+   * null berarti yang ditunggu bukan kandidat — jadi tidak ada yang perlu
+   * ditagih.
+   */
+  diamSejak: string | null;
   testSessionId: string | null;
   note: string | null;
   handledBy: string | null;
@@ -69,19 +84,29 @@ type HasilKirim =
 
 const statusLabel: Record<LamaranItem['status'], { text: string; cls: string }> = {
   NEW: { text: 'Belum discreening', cls: 'bg-sky-100 text-sky-800' },
+  LOLOS_CV: { text: 'Lolos CV', cls: 'bg-brand-100 text-brand-700' },
   LINKED: { text: 'Lolos — sudah dibuatkan link', cls: 'bg-brand-100 text-brand-700' },
   ON_HOLD: { text: 'Tunda — masih dipertimbangkan', cls: 'bg-amber-100 text-amber-800' },
   IGNORED: { text: 'Tidak lolos', cls: 'bg-slate-200 text-slate-600' },
 };
 
 /**
- * Alasan tidak lolos, dipilih dari daftar.
+ * Setelah berapa hari diam satu baris ditandai.
  *
- * Kolom bebas saja tidak cukup: kalau tiap orang menulis dengan kalimatnya
- * sendiri, alasannya tidak bisa dihitung dan tidak bisa dijawab kalau pelamar
- * bertanya. Pilihan "Lainnya" tetap ada supaya tidak ada yang dipaksa masuk
- * kotak yang salah.
+ * Tujuh hari, dan angkanya **sementara** — batas yang bisa diatur HRD sendiri
+ * ada di rencana A6c. Sampai itu ada, angkanya ditulis di sini, bukan disebar
+ * ke beberapa tempat.
+ *
+ * Penandanya hanya muncul di tab yang menunggu KANDIDAT. Di tab yang menunggu
+ * HRD, yang diam bukan kandidatnya melainkan kita sendiri, dan menandainya
+ * sebagai keterlambatan orang lain menyesatkan.
  */
+const BATAS_DIAM_HARI = 7;
+
+function hariSejak(iso: string): number {
+  return Math.floor((Date.now() - new Date(iso).getTime()) / (24 * 60 * 60 * 1000));
+}
+
 const keadaanLabel: Record<KeadaanScreening, { text: string; cls: string }> = {
   BELUM_DIKIRIM: { text: 'belum dikirim', cls: 'bg-slate-100 text-slate-600' },
   // Dua keadaan menunggu dibedakan warnanya karena tindakannya berbeda: yang
@@ -94,6 +119,14 @@ const keadaanLabel: Record<KeadaanScreening, { text: string; cls: string }> = {
   KEDALUWARSA: { text: 'kedaluwarsa', cls: 'bg-slate-200 text-slate-600' },
 };
 
+/**
+ * Alasan tidak lolos, dipilih dari daftar.
+ *
+ * Kolom bebas saja tidak cukup: kalau tiap orang menulis dengan kalimatnya
+ * sendiri, alasannya tidak bisa dihitung dan tidak bisa dijawab kalau pelamar
+ * bertanya. Pilihan "Lainnya" tetap ada supaya tidak ada yang dipaksa masuk
+ * kotak yang salah.
+ */
 const ALASAN = [
   'Kualifikasi tidak sesuai',
   'Pengalaman belum mencukupi',
@@ -104,17 +137,16 @@ const ALASAN = [
   'Duplikat — sudah melamar sebelumnya',
 ] as const;
 
-const SARINGAN = [
-  { key: 'NEW', text: 'Belum discreening' },
-  { key: 'LINKED', text: 'Lolos' },
-  // Diletakkan sebelum "Tidak lolos" karena ini pekerjaan yang belum tuntas —
-  // urutannya mengikuti perjalanan satu lamaran, bukan abjad.
-  { key: 'ON_HOLD', text: 'Tunda' },
-  { key: 'IGNORED', text: 'Tidak lolos' },
-  { key: 'ALL', text: 'Semua' },
-] as const;
-
-type Saringan = (typeof SARINGAN)[number]['key'];
+/**
+ * Tab mengikuti urutan proses, diurutkan dari `tabLamaranLabel`.
+ *
+ * Diambil dari sana, tidak ditulis ulang di sini: daftar tab dan aturan yang
+ * menentukan isinya harus berasal dari satu tempat, atau suatu hari akan ada tab
+ * yang tidak pernah terisi karena namanya tidak cocok dengan yang dihitung.
+ */
+const TABS = (Object.keys(tabLamaranLabel) as TabLamaran[]).sort(
+  (a, b) => tabLamaranLabel[a].urut - tabLamaranLabel[b].urut,
+);
 
 const sumberLabel: Record<LamaranItem['source'], { text: string; cls: string }> = {
   EMAIL: { text: 'Email', cls: 'bg-slate-100 text-slate-600' },
@@ -133,6 +165,9 @@ export default function LamaranList({
   penolakanMenyala,
   formScreeningSiap,
   formScreeningVersi,
+  totalLamaran,
+  batasDimuat,
+  sesiTanpaLamaran,
 }: {
   items: LamaranItem[];
   tests: TestOption[];
@@ -174,6 +209,22 @@ export default function LamaranList({
    */
   formScreeningSiap: boolean;
   formScreeningVersi: number | null;
+  /**
+   * Jumlah seluruh lamaran di database, dan berapa yang benar-benar dimuat.
+   *
+   * Keduanya sampai ke layar supaya batasnya bisa **diumumkan**. Angka tab
+   * dihitung dari yang termuat; batas yang tidak diumumkan terbaca sebagai
+   * "sudah semuanya", dan tab "Tidak lolos (31)" yang sebenarnya 300 tidak
+   * memunculkan error apa pun.
+   */
+  totalLamaran: number;
+  batasDimuat: number;
+  /**
+   * Sesi tes yang tidak punya lamaran sama sekali — dibuat langsung dari halaman
+   * Kandidat. Orang-orang itu tidak muncul di halaman ini, dan itu harus
+   * dikatakan, bukan dibiarkan sebagai angka yang kurang.
+   */
+  sesiTanpaLamaran: number;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -234,7 +285,11 @@ export default function LamaranList({
   const [days, setDays] = useState(7);
   const [link, setLink] = useState<{ id: string; url: string } | null>(null);
   const [emailStatus, setEmailStatus] = useState<HasilKirim | null>(null);
-  const [saringan, setSaringan] = useState<Saringan>('NEW');
+  const [tab, setTab] = useState<TabLamaran>('BELUM_SCREENING');
+  /** Baris yang tercentang untuk tindakan massal. Dikosongkan tiap ganti tab. */
+  const [pilih, setPilih] = useState<string[]>([]);
+  const [massalBusy, setMassalBusy] = useState<{ selesai: number; total: number } | null>(null);
+  const [massalTolak, setMassalTolak] = useState(false);
   const [tolakFor, setTolakFor] = useState<string | null>(null);
   const [alasan, setAlasan] = useState<string>(ALASAN[0]);
   const [alasanLain, setAlasanLain] = useState('');
@@ -257,9 +312,9 @@ export default function LamaranList({
   // kalimatnya juga harus boleh disesuaikan manusia.
   const [waNaskah, setWaNaskah] = useState('');
 
-  const jumlah = (k: Saringan) =>
-    k === 'ALL' ? items.length : items.filter((i) => i.status === k).length;
-  const tampil = saringan === 'ALL' ? items : items.filter((i) => i.status === saringan);
+  const jumlah = (k: TabLamaran) => items.filter((i) => i.tab === k).length;
+  const tampil = items.filter((i) => i.tab === tab);
+  const terpilih = tampil.filter((i) => pilih.includes(i.id));
 
   async function act(id: string, body: Record<string, unknown>) {
     setBusy(id);
@@ -280,6 +335,57 @@ export default function LamaranList({
     return json as Record<string, unknown>;
   }
 
+  /**
+   * Menjalankan satu tindakan untuk banyak lamaran sekaligus.
+   *
+   * **Satu permintaan per lamaran, berurutan, bukan satu permintaan untuk
+   * semuanya.** Dua sebabnya:
+   *
+   *  - Menandai tidak lolos bisa mengirim surat. Dua belas surat lewat SMTP
+   *    dalam satu permintaan butuh beberapa menit — jauh melewati batas umur
+   *    function di Vercel, dan yang terpotong di tengah meninggalkan sebagian
+   *    orang tertandai tanpa surat, sebagian bersurat tanpa tanda.
+   *  - Kalau satu baris gagal, sisanya tetap jalan, dan yang gagal disebut
+   *    namanya. Satu permintaan borongan hanya bisa berhasil atau gagal
+   *    seluruhnya.
+   *
+   * Kemajuannya ditampilkan karena dua belas pengiriman berurutan memang lambat,
+   * dan layar yang diam membuat orang menekan tombolnya dua kali.
+   */
+  async function massal(ids: string[], body: Record<string, unknown>, kabar: (n: number) => string) {
+    setError(null);
+    setNotice(null);
+    setMassalBusy({ selesai: 0, total: ids.length });
+
+    const gagal: string[] = [];
+    for (const [i, id] of ids.entries()) {
+      const res = await fetch(`/api/hrd/lamaran/${id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        const nama = items.find((it) => it.id === id);
+        gagal.push(`${nama?.applicantName ?? nama?.applicantEmail ?? id}: ${json.message ?? 'gagal'}`);
+      }
+      setMassalBusy({ selesai: i + 1, total: ids.length });
+    }
+
+    setMassalBusy(null);
+    setPilih([]);
+    setMassalTolak(false);
+    router.refresh();
+
+    const berhasil = ids.length - gagal.length;
+    if (gagal.length > 0) {
+      // Yang gagal disebut satu per satu. "3 dari 12 gagal" tanpa nama berarti
+      // HRD harus menebak siapa yang perlu diulang.
+      setError(`${gagal.length} gagal — ${gagal.join(' · ')}`);
+    }
+    if (berhasil > 0) setNotice(kabar(berhasil));
+  }
+
   return (
     <div className="space-y-3">
       {/* Satu daftar usulan untuk seluruh halaman, bukan satu per kartu lamaran.
@@ -291,30 +397,252 @@ export default function LamaranList({
         ))}
       </datalist>
 
-      {/* Saringan dikurung dalam satu kotak supaya terbaca sebagai satu pilihan
-          yang berganti-ganti, bukan empat tombol tindakan yang berdiri sendiri. */}
-      <div className="inline-flex flex-wrap gap-0.5 rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
-        {SARINGAN.map((s) => (
-          <button
-            key={s.key}
-            onClick={() => setSaringan(s.key)}
-            className={`rounded-lg px-3 py-1.5 text-xs transition ${
-              saringan === s.key
-                ? 'bg-brand-600 font-semibold text-white'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            {s.text}
-            <span
-              className={`ml-1.5 tabular-nums ${
-                saringan === s.key ? 'text-brand-100' : 'text-slate-400'
+      {/* Tab mengikuti urutan proses. Dikurung dalam satu kotak supaya terbaca
+          sebagai satu pilihan yang berganti-ganti, bukan sebelas tombol tindakan
+          yang berdiri sendiri.
+
+          Titik hijau menandai tab yang menunggu HRD. Tanpa itu, sebelas angka
+          berjajar sama-sama terlihat seperti pekerjaan, padahal empat di
+          antaranya sedang menunggu orang lain. */}
+      <div className="flex flex-wrap gap-0.5 rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+        {TABS.map((k) => {
+          const aktif = tab === k;
+          const kosong = jumlah(k) === 0;
+          return (
+            <button
+              key={k}
+              onClick={() => {
+                setTab(k);
+                // Centangan dikosongkan tiap ganti tab: tindakan massal yang
+                // masih membawa pilihan dari tab lain akan mengenai orang yang
+                // tidak sedang dilihat siapa pun.
+                setPilih([]);
+                setMassalTolak(false);
+              }}
+              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition ${
+                aktif
+                  ? 'bg-brand-600 font-semibold text-white'
+                  : kosong
+                    ? 'text-slate-400 hover:bg-slate-100'
+                    : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
-              {jumlah(s.key)}
-            </span>
-          </button>
-        ))}
+              {tabMenungguHrd(k) && jumlah(k) > 0 && (
+                <span
+                  aria-label="menunggu tindakan HRD"
+                  title="Menunggu tindakan HRD"
+                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                    aktif ? 'bg-white' : 'bg-brand-600'
+                  }`}
+                />
+              )}
+              {tabLamaranLabel[k].text}
+              <span className={`tabular-nums ${aktif ? 'text-brand-100' : 'text-slate-400'}`}>
+                {jumlah(k)}
+              </span>
+            </button>
+          );
+        })}
       </div>
+
+      {/* Batas pemuatan diumumkan, tidak didiamkan. Angka tab dihitung dari yang
+          termuat; kalau ada yang belum termuat, angka itu bukan jumlah
+          sebenarnya — dan pembaca berhak tahu sebelum memakainya. */}
+      {totalLamaran > items.length && (
+        <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          Menampilkan <strong>{items.length}</strong> lamaran terbaru dari{' '}
+          <strong>{totalLamaran}</strong> yang tercatat. Angka pada tab dihitung dari yang
+          ditampilkan saja, jadi lamaran lama belum ikut terhitung.
+        </p>
+      )}
+
+      {sesiTanpaLamaran > 0 && (
+        <p className="rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-600 shadow-sm">
+          Ada <strong>{sesiTanpaLamaran}</strong> kandidat yang dibuatkan link tes langsung tanpa
+          lewat lamaran. Mereka <strong>tidak muncul di halaman ini</strong> — bukanya di{' '}
+          <Link href="/hrd" className="font-medium text-brand-700 underline">
+            halaman Kandidat
+          </Link>
+          .
+        </p>
+      )}
+
+      {/* Bilah tindakan massal. Muncul hanya kalau ada yang tercentang, supaya
+          tidak memakan tempat saat tidak dipakai. */}
+      {terpilih.length > 0 && (
+        <div className="rounded-xl border border-brand-300 bg-brand-50 p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold text-brand-800">
+              {terpilih.length} dipilih
+            </span>
+
+            {massalBusy ? (
+              <span className="text-sm text-slate-600">
+                Mengerjakan… {massalBusy.selesai}/{massalBusy.total}
+              </span>
+            ) : (
+              <>
+                {/* Yang belum diputuskan boleh ditandai lolos CV sekaligus.
+                    Tidak ada surat yang keluar dari tindakan ini. */}
+                {(tab === 'BELUM_SCREENING' || tab === 'TUNDA') && (
+                  <button
+                    onClick={() =>
+                      massal(
+                        terpilih.map((i) => i.id),
+                        { action: 'LOLOS_CV' },
+                        (n) => `${n} lamaran ditandai lolos CV. Tidak ada surat yang dikirim.`,
+                      )
+                    }
+                    className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700"
+                  >
+                    Tandai lolos CV
+                  </button>
+                )}
+
+                {tab === 'BELUM_SCREENING' && (
+                  <button
+                    onClick={() =>
+                      massal(
+                        terpilih.map((i) => i.id),
+                        { action: 'TUNDA' },
+                        (n) => `${n} lamaran ditandai Tunda.`,
+                      )
+                    }
+                    className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-50"
+                  >
+                    Tunda
+                  </button>
+                )}
+
+                <button
+                  onClick={() => setMassalTolak(true)}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                >
+                  Tidak lolos…
+                </button>
+
+                <button
+                  onClick={() => setPilih([])}
+                  className="rounded-lg px-2 py-1.5 text-xs text-slate-500 underline"
+                >
+                  Batalkan pilihan
+                </button>
+              </>
+            )}
+          </div>
+
+          {/* WhatsApp dan pembuatan link tes sengaja TIDAK ada di sini. Yang
+              pertama harus satu per satu karena yang menekan kirim manusia; yang
+              kedua menuntut memilih tes untuk masing-masing orang, dan pilihan
+              borongan berarti sebagian mengerjakan tes yang tidak sesuai
+              posisinya. */}
+          {!massalBusy && (
+            <p className="mt-2 text-xs text-slate-600">
+              Kirim WhatsApp dan buat link tes tetap satu per satu — yang pertama karena Anda
+              sendiri yang menekan kirim, yang kedua karena tesnya berbeda tiap posisi.
+            </p>
+          )}
+
+          {massalTolak && !massalBusy && (
+            <div className="mt-3 rounded-lg border border-slate-200 bg-white p-3">
+              <label className="mb-1 block text-sm font-medium text-slate-700">
+                Alasan tidak lolos untuk {terpilih.length} pelamar
+              </label>
+              <select
+                value={alasan}
+                onChange={(e) => setAlasan(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:max-w-md"
+              >
+                {ALASAN.map((a) => (
+                  <option key={a} value={a}>
+                    {a}
+                  </option>
+                ))}
+                <option value="LAINNYA">Lainnya…</option>
+              </select>
+              {alasan === 'LAINNYA' && (
+                <input
+                  value={alasanLain}
+                  onChange={(e) => setAlasanLain(e.target.value)}
+                  placeholder="Tulis alasannya"
+                  className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:max-w-md"
+                />
+              )}
+
+              {/* Surat tidak bisa ditarik kembali, jadi jumlahnya disebut dalam
+                  kalimat konfirmasi — bukan hanya di tombol. */}
+              <p
+                className={`mt-2 rounded-lg p-2 text-xs ${
+                  penolakanMenyala
+                    ? 'border border-amber-300 bg-amber-50 text-amber-900'
+                    : 'text-slate-600'
+                }`}
+              >
+                {penolakanMenyala ? (
+                  <>
+                    <strong>
+                      Surat penolakan akan dikirim ke {terpilih.length} alamat email.
+                    </strong>{' '}
+                    Surat yang sudah terkirim tidak bisa ditarik kembali. Alasan yang dipilih tidak
+                    ikut dikirim.
+                  </>
+                ) : (
+                  <>
+                    Surat penolakan sedang dimatikan — ini hanya tercatat di aplikasi, tidak ada
+                    email yang keluar.
+                  </>
+                )}
+              </p>
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  onClick={() => {
+                    const note = alasan === 'LAINNYA' ? alasanLain.trim() : alasan;
+                    if (!note) {
+                      setError('Alasannya belum diisi.');
+                      return;
+                    }
+                    massal(
+                      terpilih.map((i) => i.id),
+                      { action: 'ABAIKAN', note },
+                      (n) =>
+                        penolakanMenyala
+                          ? `${n} lamaran ditandai tidak lolos, suratnya dikirim.`
+                          : `${n} lamaran ditandai tidak lolos. Tidak ada surat yang dikirim.`,
+                    );
+                  }}
+                  className="rounded-lg bg-slate-700 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-slate-800"
+                >
+                  {penolakanMenyala
+                    ? `Tandai & kirim surat ke ${terpilih.length} orang`
+                    : `Tandai ${terpilih.length} tidak lolos`}
+                </button>
+                <button
+                  onClick={() => setMassalTolak(false)}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700"
+                >
+                  Batal
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Centang semua yang sedang ditampilkan. Sengaja hanya yang ditampilkan,
+          bukan seluruh tab: mencentang orang yang tidak terlihat di layar adalah
+          cara paling mudah mengirim surat ke orang yang tidak diniatkan. */}
+      {tampil.length > 0 && (
+        <label className="flex w-fit items-center gap-2 px-1 text-xs text-slate-500">
+          <input
+            type="checkbox"
+            checked={terpilih.length === tampil.length && tampil.length > 0}
+            onChange={(e) => setPilih(e.target.checked ? tampil.map((i) => i.id) : [])}
+            className="h-4 w-4 accent-brand-600"
+          />
+          Pilih semua yang ditampilkan ({tampil.length})
+        </label>
+      )}
 
       {error && (
         <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
@@ -336,9 +664,14 @@ export default function LamaranList({
 
       {items.length > 0 && tampil.length === 0 && (
         <p className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 shadow-sm">
-          {saringan === 'NEW'
+          {/* Kosongnya tab yang menunggu HRD adalah kabar baik, dan kalimatnya
+              sebaiknya mengatakan begitu — bukan "tidak ada data", yang terbaca
+              seperti sesuatu yang hilang. */}
+          {tab === 'BELUM_SCREENING'
             ? 'Tidak ada lamaran yang menunggu discreening. Semua sudah diputuskan.'
-            : 'Tidak ada lamaran pada saringan ini.'}
+            : tabMenungguHrd(tab)
+              ? `Tidak ada yang menunggu di “${tabLamaranLabel[tab].text}”. Bagian ini beres.`
+              : `Belum ada lamaran di “${tabLamaranLabel[tab].text}”.`}
         </p>
       )}
 
@@ -372,12 +705,38 @@ export default function LamaranList({
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex min-w-0 flex-1 gap-3">
+                <input
+                  type="checkbox"
+                  aria-label={`Pilih ${it.applicantName ?? it.applicantEmail}`}
+                  checked={pilih.includes(it.id)}
+                  onChange={(e) =>
+                    setPilih((lama) =>
+                      e.target.checked ? [...lama, it.id] : lama.filter((x) => x !== it.id),
+                    )
+                  }
+                  className="mt-1 h-4 w-4 shrink-0 accent-brand-600"
+                />
                 <Inisial nama={it.applicantName} />
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 font-medium text-slate-900">
                     {it.applicantName ?? it.applicantEmail}
                     <Pil {...badge} />
                     <Pil {...sumberLabel[it.source]} />
+                    {/* Penanda diam hanya di tab yang menunggu kandidat — lihat
+                        catatan pada BATAS_DIAM_HARI. Hari ke-0 tidak ditandai:
+                        yang baru dikirim tadi pagi bukan orang yang menghilang. */}
+                    {it.diamSejak &&
+                      tabMenungguKandidat(it.tab) &&
+                      hariSejak(it.diamSejak) >= 1 && (
+                        <Pil
+                          text={`diam ${hariSejak(it.diamSejak)} hari`}
+                          cls={
+                            hariSejak(it.diamSejak) >= BATAS_DIAM_HARI
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-slate-100 text-slate-500'
+                          }
+                        />
+                      )}
                   </p>
 
                   {/*
@@ -531,6 +890,23 @@ export default function LamaranList({
                     Buka sesinya
                   </Link>
                 )}
+                {/* Langkah pertama pada alur sekarang: menandai lolos CV tanpa
+                    mengirim apa pun. Dulu "lolos" berarti langsung membuat link
+                    tes; sekarang masih ada dua langkah di antaranya, dan
+                    melewatinya berarti kandidat memegang tes sebelum menyetujui
+                    apa pun. */}
+                {(it.status === 'NEW' || it.status === 'ON_HOLD') && (
+                  <button
+                    onClick={async () => {
+                      const out = await act(it.id, { action: 'LOLOS_CV' });
+                      if (out) setNotice('Ditandai lolos CV. Belum ada yang dikirim.');
+                    }}
+                    disabled={sedang}
+                    className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+                  >
+                    Tandai lolos CV
+                  </button>
+                )}
                 {/* Ditawarkan pada lamaran yang belum dibuatkan link tes.
                     Urutan alurnya: form screening dulu, link tes menyusul
                     setelah jawabannya ditinjau — menyetujui perjanjian belum
@@ -569,7 +945,7 @@ export default function LamaranList({
                     disabled={sedang}
                     className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
                   >
-                    Lolos — buat link test
+                    Buat link tes
                   </button>
                 )}
                 {/* Tunda hanya ditawarkan pada lamaran yang belum diputuskan.
@@ -604,13 +980,17 @@ export default function LamaranList({
                     Tidak lolos
                   </button>
                 ) : null}
-                {it.status === 'IGNORED' || it.status === 'ON_HOLD' ? (
+                {it.status === 'IGNORED' || it.status === 'ON_HOLD' || it.status === 'LOLOS_CV' ? (
                   <button
                     onClick={() => act(it.id, { action: 'BUKA_LAGI' })}
                     disabled={sedang}
                     className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-brand-300 hover:text-brand-700 disabled:opacity-50"
                   >
-                    {it.status === 'ON_HOLD' ? 'Batalkan tunda' : 'Buka lagi'}
+                    {it.status === 'ON_HOLD'
+                      ? 'Batalkan tunda'
+                      : it.status === 'LOLOS_CV'
+                        ? 'Batalkan lolos CV'
+                        : 'Buka lagi'}
                   </button>
                 ) : null}
               </div>

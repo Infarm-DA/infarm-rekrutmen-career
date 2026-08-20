@@ -4,6 +4,7 @@ import { requireHrd } from '@/lib/guards';
 import { readMailEnv } from '@/lib/env';
 import { statusPengiriman } from '@/lib/mailer';
 import { formatDateTime } from '@/lib/labels';
+import { tahapLamaran } from '@/lib/tahap';
 import { daftarPaketPosisi, daftarPosisi } from '@/lib/posisi';
 import { formAktif } from '@/lib/screening-store';
 import LamaranList, { type LamaranItem, type TestOption } from './LamaranList';
@@ -13,6 +14,18 @@ import TambahManual from './TambahManual';
 import { PageHeader } from '../_ui/StatTile';
 
 export const dynamic = 'force-dynamic';
+
+/**
+ * Berapa lamaran yang dimuat sekali jalan.
+ *
+ * Angka pada tab dihitung dari baris yang BENAR-BENAR dimuat, bukan dari
+ * database. Sebabnya: tab ditentukan `tahapLamaran()`, dan menuliskan aturan
+ * yang sama dalam bentuk kueri SQL berarti dua aturan yang pasti menyimpang.
+ * Yang dipilih adalah menghitung dari yang termuat, lalu **mengatakannya di
+ * layar** kalau masih ada yang belum termuat — batas yang tidak diumumkan
+ * terbaca sebagai "sudah semuanya".
+ */
+const BATAS_LAMARAN = 300;
 
 /**
  * Kotak masuk lamaran.
@@ -29,10 +42,22 @@ export default async function LamaranPage() {
   const mailAktif = mail !== null;
   const kirim = statusPengiriman();
 
-  const [applications, state, tests, posisi, paketPosisi, formScreening] = await Promise.all([
+  const [
+    applications,
+    totalLamaran,
+    sesiTanpaLamaran,
+    state,
+    tests,
+    posisi,
+    paketPosisi,
+    formScreening,
+  ] = await Promise.all([
     prisma.application.findMany({
-      orderBy: [{ status: 'asc' }, { receivedAt: 'desc' }],
-      take: 200,
+      // Diurutkan menurut tanggal saja, bukan status lagi: pengelompokan
+      // sekarang dikerjakan tab, dan mengurutkan menurut status membuat urutan
+      // di dalam satu tab jadi tidak beraturan.
+      orderBy: { receivedAt: 'desc' },
+      take: BATAS_LAMARAN,
       include: {
         attachments: {
           select: {
@@ -50,9 +75,22 @@ export default async function LamaranPage() {
         // halaman ini setelah kandidat mengerjakan tes, dan tanpa ini ia tidak
         // punya cara tahu bahwa namanya sudah terisi lebih lengkap — atau
         // ternyata milik orang lain.
+        // Dibaca lebih lengkap daripada sebelumnya karena tab dihitung dari
+        // tahap, dan tahap butuh keputusan hasil tes, attempt, serta kemajuan
+        // sesudahnya. Tanpa ini, kandidat yang sudah interview akan tertinggal
+        // di tab "Tes selesai" selamanya.
         testSession: {
           select: {
             status: true,
+            hiringDecision: true,
+            attempts: { select: { status: true } },
+            progress: {
+              select: {
+                interviewOutcome: true,
+                offerStatus: true,
+                onboardingStatus: true,
+              },
+            },
             candidate: { select: { fullName: true, email: true } },
           },
         },
@@ -69,10 +107,22 @@ export default async function LamaranPage() {
             firstAccessAt: true,
             agreedAt: true,
             declinedAt: true,
+            hasilTinjauan: true,
+            createdAt: true,
           },
         },
       },
     }),
+    prisma.application.count(),
+    /**
+     * Sesi tes yang tidak punya lamaran sama sekali.
+     *
+     * Link tes bisa dibuat langsung dari halaman Kandidat, tanpa lewat lamaran.
+     * Kandidat seperti itu TIDAK muncul di halaman ini — dan itu perlu dikatakan
+     * apa adanya, karena tab yang jumlahnya kurang dari kenyataan lebih
+     * menyesatkan daripada tab yang tidak ada sama sekali.
+     */
+    prisma.testSession.count({ where: { applications: { none: {} } } }),
     prisma.mailSyncState.findUnique({ where: { id: 'default' } }),
     prisma.testDefinition.findMany({
       where: { isActive: true },
@@ -130,8 +180,58 @@ export default async function LamaranPage() {
     }
   }
 
-  const items: LamaranItem[] = applications.map((a) => ({
+  const sekarang = new Date();
+
+  const items: LamaranItem[] = applications.map((a) => {
+    const screening = a.screenings[0] ?? null;
+
+    /**
+     * Tab dihitung di satu tempat — `tahapLamaran()`, yang murni dan diuji
+     * `npm run cek:tahap`. Layar tidak pernah menyimpulkan sendiri dari
+     * kolom-kolom mentahnya: kesimpulan yang disusun dua kali pasti berbeda
+     * suatu hari, dan bedanya hanya tampak sebagai dua angka yang tidak sepakat.
+     */
+    const tab = tahapLamaran(
+      {
+        status: a.status,
+        screening: screening
+          ? {
+              status: screening.status,
+              expiresAt: screening.expiresAt,
+              hasilTinjauan: screening.hasilTinjauan,
+            }
+          : null,
+        sesi: a.testSession
+          ? {
+              status: a.testSession.status,
+              hiringDecision: a.testSession.hiringDecision,
+              attempts: a.testSession.attempts,
+              progress: a.testSession.progress,
+            }
+          : null,
+      },
+      sekarang,
+    );
+
+    /**
+     * Sejak kapan bolanya ada di tangan kandidat.
+     *
+     * Dipakai menandai yang sudah lama diam. Diambil dari kejadian yang MEMULAI
+     * penantiannya — tautan screening diterbitkan, atau link tes dibuat — bukan
+     * dari tanggal lamaran masuk, yang bisa berbulan-bulan lebih awal dan
+     * membuat semua orang tampak terlambat.
+     */
+    const diamSejak =
+      tab === 'DIKIRIM_WA'
+        ? (screening?.createdAt ?? null)
+        : tab === 'DIKIRIM_TES'
+          ? (a.handledAt ?? null)
+          : null;
+
+    return {
     id: a.id,
+    tab,
+    diamSejak: diamSejak?.toISOString() ?? null,
     source: a.source,
     applicantEmail: a.applicantEmail,
     applicantName: a.applicantName,
@@ -170,13 +270,13 @@ export default async function LamaranPage() {
     // Keadaannya TIDAK dihitung di sini, hanya datanya yang diteruskan.
     // Perhitungannya di keadaanScreening(), satu tempat, supaya layar HRD dan
     // pemeriksaan otomatis membaca aturan yang sama.
-    screening: a.screenings[0]
+    screening: screening
       ? {
-          status: a.screenings[0].status,
-          expiresAt: a.screenings[0].expiresAt.toISOString(),
-          firstAccessAt: a.screenings[0].firstAccessAt?.toISOString() ?? null,
-          agreedAt: a.screenings[0].agreedAt?.toISOString() ?? null,
-          declinedAt: a.screenings[0].declinedAt?.toISOString() ?? null,
+          status: screening.status,
+          expiresAt: screening.expiresAt.toISOString(),
+          firstAccessAt: screening.firstAccessAt?.toISOString() ?? null,
+          agreedAt: screening.agreedAt?.toISOString() ?? null,
+          declinedAt: screening.declinedAt?.toISOString() ?? null,
         }
       : null,
     // Lamaran yang sedang dilihat tidak dihitung sebagai "sebelumnya".
@@ -184,7 +284,8 @@ export default async function LamaranPage() {
       0,
       (hitungan.get(a.applicantEmail) ?? 0) - (a.status === ApplicationStatus.LINKED ? 1 : 0),
     ),
-  }));
+    };
+  });
 
   const baru = items.filter((i) => i.status === 'NEW').length;
 
@@ -322,6 +423,9 @@ export default async function LamaranPage() {
           penolakanMenyala={kirim.penolakanMenyala}
           formScreeningSiap={formScreening !== null}
           formScreeningVersi={formScreening?.version ?? null}
+          totalLamaran={totalLamaran}
+          batasDimuat={BATAS_LAMARAN}
+          sesiTanpaLamaran={sesiTanpaLamaran}
         />
       </div>
 

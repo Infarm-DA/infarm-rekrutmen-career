@@ -9,7 +9,7 @@ import type {
   SessionStatus,
   UserRole,
 } from '@prisma/client';
-import type { Tahap } from './tahap';
+import type { Tahap, TabLamaran } from './tahap';
 
 /**
  * Terjemahan istilah teknis ke bahasa yang dipakai HRD sehari-hari.
@@ -98,6 +98,20 @@ export const onboardingStatusLabel: Record<OnboardingStatus, { text: string; cls
  * ikut naik di daftar "sedang berjalan".
  */
 export const tahapLabel: Record<Tahap, { text: string; cls: string; urut: number }> = {
+  // Sebelum sesi tes ada. Urutannya negatif kecil supaya mendahului
+  // BELUM_MULAI — bukan karena sudah keluar dari proses.
+  MENUNGGU_PERSETUJUAN: {
+    text: 'Menunggu persetujuan',
+    cls: 'bg-amber-100 text-amber-800',
+    urut: 0.1,
+  },
+  MENUNGGU_TINJAUAN: { text: 'Menunggu tinjauan HRD', cls: 'bg-sky-100 text-sky-800', urut: 0.2 },
+  LOLOS_SCREENING: {
+    text: 'Lolos screening — belum dibuatkan link',
+    cls: 'bg-brand-100 text-brand-700',
+    urut: 0.3,
+  },
+
   BELUM_MULAI: { text: 'Belum mengerjakan', cls: 'bg-slate-100 text-slate-600', urut: 1 },
   TEST_BERJALAN: { text: 'Sedang test', cls: 'bg-amber-100 text-amber-800', urut: 2 },
   TEST_SELESAI: { text: 'Test selesai', cls: 'bg-sky-100 text-sky-800', urut: 3 },
@@ -107,6 +121,14 @@ export const tahapLabel: Record<Tahap, { text: string; cls: string; urut: number
   PENAWARAN: { text: 'Tahap penawaran', cls: 'bg-brand-100 text-brand-700', urut: 7 },
   DITERIMA: { text: 'Penawaran diterima', cls: 'bg-brand-200 text-brand-800', urut: 8 },
   BERGABUNG: { text: 'Bergabung', cls: 'bg-brand-600 text-white', urut: 9 },
+
+  TIDAK_BERSEDIA: { text: 'Menyatakan tidak bersedia', cls: 'bg-amber-100 text-amber-800', urut: -0.1 },
+  GAGAL_SCREENING: { text: 'Gugur setelah form screening', cls: 'bg-slate-200 text-slate-600', urut: -0.2 },
+  SCREENING_KEDALUWARSA: {
+    text: 'Tautan screening kedaluwarsa',
+    cls: 'bg-slate-200 text-slate-500',
+    urut: -0.3,
+  },
 
   KEDALUWARSA: { text: 'Link kedaluwarsa', cls: 'bg-slate-200 text-slate-500', urut: -1 },
   DIBATALKAN: { text: 'Dibatalkan', cls: 'bg-slate-200 text-slate-500', urut: -2 },
@@ -169,3 +191,24 @@ export function formatDateTime(d: Date, withSeconds = false): string {
     timeZone: 'Asia/Jakarta',
   }).format(d);
 }
+
+/**
+ * Tab pada halaman Lamaran masuk, beserta urutan tampilnya.
+ *
+ * `urut` mengikuti perjalanan satu lamaran, bukan abjad dan bukan jumlah isinya.
+ * Tab yang menunggu HRD tidak diberi warna berbeda di sini — itu ditentukan
+ * `tabMenungguHrd()`, supaya aturannya satu tempat dan bisa diuji.
+ */
+export const tabLamaranLabel: Record<TabLamaran, { text: string; urut: number }> = {
+  BELUM_SCREENING: { text: 'Belum screening', urut: 1 },
+  LOLOS_CV: { text: 'Lolos CV', urut: 2 },
+  DIKIRIM_WA: { text: 'Dikirim WA', urut: 3 },
+  FORM_MASUK: { text: 'Form masuk', urut: 4 },
+  SIAP_TES: { text: 'Siap dikirim tes', urut: 5 },
+  DIKIRIM_TES: { text: 'Dikirim tes', urut: 6 },
+  TES_SELESAI: { text: 'Tes selesai', urut: 7 },
+  SETELAH_TES: { text: 'Interview & sesudahnya', urut: 8 },
+  CADANGAN: { text: 'Cadangan', urut: 9 },
+  TUNDA: { text: 'Tunda', urut: 10 },
+  TIDAK_LOLOS: { text: 'Tidak lolos', urut: 11 },
+};

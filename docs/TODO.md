@@ -29,7 +29,7 @@ Sepuluh pekerjaan, ±12 hari. Urutan aslinya di
 - ⬜ Penandaan otomatis lamaran yang masuk ke lowongan tertutup — aturannya
   sudah ada (`statusLowongan()`), belum disambungkan ke halaman lamaran
 
-### A2. Form screening lewat WhatsApp — 🔄 setengah jalan
+### A2. Form screening lewat WhatsApp — ✅ selesai 20 Agu 2026
 
 **Sisi HRD — ✅ selesai 20 Agu 2026**
 
@@ -43,7 +43,7 @@ Sepuluh pekerjaan, ±12 hari. Urutan aslinya di
 - 🟡 **Naskah perjanjian awal** yang benar-benar akan dipakai
 - 🟡 **Daftar pertanyaan screening** beserta bentuk jawabannya
 
-**Sisi kandidat — 🔄 setengah jalan**
+**Sisi kandidat — ✅ selesai 20 Agu 2026**
 
 - ✅ Tabel `screening_submissions`: jawaban + jejak persetujuan (kapan, dari
   mana, sidik naskah yang disetujui) — 20 Agu 2026
@@ -60,18 +60,32 @@ Sepuluh pekerjaan, ±12 hari. Urutan aslinya di
   `npm run cek:whatsapp`
 - ✅ Naskah pesan bawaan yang bisa disunting HRD sebelum kirim
 - ✅ Keadaan tautan terakhir tampil di kartu lamaran (kolom Screening WA)
-- ⬜ **Penampung jawaban yang masuk, untuk ditinjau HRD sebelum link tes dikirim.**
-  Jawabannya sudah tersimpan — yang belum ada layarnya
+- ✅ **Penampung jawaban yang masuk** — halaman `/hrd/screening/jawaban`, dengan
+  keputusan LANJUT / CADANGAN / TIDAK_LOLOS beserta catatan dan jejaknya
+- ✅ Lencana merah di menu berisi jumlah yang belum ditinjau
+- ✅ Pilihan kandidat yang berbeda dari lowongan yang tercatat ditandai di layar
 - ⬜ Kirim tautan screening lewat **email** untuk yang nomornya tidak ada/tidak
   terbaca. Butuh satu nilai `JenisSurat` baru supaya kegagalannya ikut tercatat
 - ⬜ Belum pernah dijalankan terhadap database — migrasinya belum masuk
 
-### A3. Sub-tab halaman lamaran — ⬜ belum dimulai
+### A3. Sub-tab halaman lamaran — ✅ selesai 20 Agu 2026
 
-- ⬜ Tab mengikuti urutan proses, masing-masing membawa angka
-- ⬜ Penanda siapa yang sedang ditunggu — HRD atau kandidat
-- ⬜ Tindakan massal (pilih banyak, kirim sekaligus)
-- ⬜ "Catat lamaran" & "Impor CSV Glints" jadi jendela mengambang
+- ✅ **Sebelas tab** mengikuti urutan proses, masing-masing membawa angka.
+  Isinya dihitung `tahapLamaran()`, murni, diuji `npm run cek:tahap` —
+  termasuk pemeriksaan bahwa 160 bentuk lamaran yang mungkin masing-masing
+  jatuh ke **tepat satu** tab
+- ✅ **Status baru `LOLOS_CV`** + tombol "Tandai lolos CV" yang tidak mengirim
+  apa pun
+- ✅ Titik hijau menandai tab yang menunggu HRD (`tabMenungguHrd()`)
+- ✅ Penanda "diam N hari", hanya di tab yang menunggu kandidat. Batas 7 hari
+  masih tetapan di kode — menunggu A6c
+- ✅ Tindakan massal: tandai lolos CV, tunda, tidak lolos (+ surat). Satu
+  permintaan per lamaran, berurutan, dengan kemajuan dan nama yang gagal
+- ✅ "Catat lamaran" & "Impor CSV Glints" jadi jendela mengambang
+- ✅ Batas pemuatan (300) dan jumlah sesi tanpa lamaran **diumumkan di layar**,
+  tidak didiamkan
+- ⬜ **Penanda "cadangan" di tahap screening CV** — sudah ada untuk tahap
+  screening WA dan setelah tes. Bagian A5, daftar alasannya menunggu HRD
 
 ### A4. Halaman satu kandidat — ⬜ belum dimulai
 
@@ -82,7 +96,10 @@ Sepuluh pekerjaan, ±12 hari. Urutan aslinya di
 - ✅ Tahap screening CV: tujuh alasan siap pilih di `/hrd/lamaran` (sudah ada
   sebelum sesi ini)
 - ✅ Setelah tes: alasan **wajib** untuk keputusan menolak (`setHiringDecision()`)
-- ⬜ Tahap screening WhatsApp
+- ✅ Tahap screening WhatsApp — catatan bebas pada keputusan LANJUT / CADANGAN /
+  TIDAK_LOLOS (20 Agu 2026). Daftar alasan siap-pilih untuk tahap ini masih
+  menunggu HRD; sampai itu ada, catatannya teks bebas — menyusun daftarnya
+  sendiri berarti mengarang data rekrutmen
 - ⬜ Tahap interview, penawaran, masuk kerja
 - ⬜ Penanda "cadangan" yang jelas terpisah dari "ditolak"
 - 🟡 **Daftar alasan tiap tahap** dari HRD
@@ -99,11 +116,11 @@ Sepuluh pekerjaan, ±12 hari. Urutan aslinya di
 - ⬜ **d.** **Simpan berkas CV** — sekarang hanya diambil dari IMAP saat diunduh,
   jadi CV ikut hilang kalau email lamaran dihapus dari webmail
 - ⬜ **e.** Kapan lowongan dianggap selesai/terisi
-- ⬜ **f.** Tahap baru di corong rekrutmen (screening WA masuk ke `tahap.ts`).
-  **Sudah menggigit sejak 20 Agu 2026**: tautan screening bisa diterbitkan, tapi
-  tahap paling awal `tahap.ts` masih `BELUM_MULAI` (= link tes sudah dibuat).
-  Kandidat yang sudah dikirimi tautan tapi belum menjawab tidak muncul di mana
-  pun — hilang di antara dua tahap
+- ✅ **f.** Tahap baru di corong rekrutmen — **selesai 20 Agu 2026**. Fungsi baru
+  `tahapKandidat()` menambah enam tahap sebelum sesi tes: menunggu persetujuan,
+  menunggu tinjauan, lolos screening, cadangan, gugur setelah screening, dan
+  tautan kedaluwarsa. Plus `tahapMenungguHrd()` yang memisahkan tahap yang
+  bolanya di tangan HRD dari yang menunggu kandidat
 
 ---
 

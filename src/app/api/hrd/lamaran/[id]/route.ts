@@ -21,6 +21,18 @@ const bodySchema = z.discriminatedUnion('action', [
    * memancing pertanyaan susulan yang tidak bisa dijawab HRD.
    */
   z.object({ action: z.literal('TUNDA'), note: z.string().max(2000).optional() }),
+  /**
+   * Lolos screening CV — belum dikirimi apa pun.
+   *
+   * Sengaja BUKAN sekalian membuat link tes, yang dulu satu-satunya arti
+   * "lolos". Pada alur sekarang masih ada dua langkah di antaranya: tautan
+   * screening dikirim HRD lewat WhatsApp, lalu jawabannya ditinjau. Kalau
+   * tombol ini langsung membuat link tes, kedua langkah itu terlewat dan
+   * kandidat yang belum menyetujui apa pun sudah memegang tesnya.
+   *
+   * Tidak mengirim surat apa pun.
+   */
+  z.object({ action: z.literal('LOLOS_CV'), note: z.string().max(2000).optional() }),
   z.object({
     action: z.literal('BUAT_LINK'),
     testCodes: z.array(z.string().min(1)).min(1),
@@ -85,6 +97,18 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         }
         return NextResponse.json({ ok: true, email });
       }
+
+      case 'LOLOS_CV':
+        await prisma.application.update({
+          where: { id: lamaran.id },
+          data: {
+            status: ApplicationStatus.LOLOS_CV,
+            note: body.note || null,
+            handledById: user.id,
+            handledAt: new Date(),
+          },
+        });
+        return NextResponse.json({ ok: true });
 
       case 'TUNDA':
         await prisma.application.update({

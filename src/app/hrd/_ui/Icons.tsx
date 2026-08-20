@@ -81,6 +81,16 @@ export function IconPerjanjian(p: Props) {
   );
 }
 
+/** Balon percakapan berisi centang — jawaban yang masuk dari kandidat. */
+export function IconJawaban(p: Props) {
+  return (
+    <Svg {...p}>
+      <path d="M4 6a2.5 2.5 0 0 1 2.5-2.5h11A2.5 2.5 0 0 1 20 6v7a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4H6.5A2.5 2.5 0 0 1 4 13V6Z" />
+      <path d="M8.5 9.5l2 2 4-4" />
+    </Svg>
+  );
+}
+
 export function IconTes(p: Props) {
   return (
     <Svg {...p}>

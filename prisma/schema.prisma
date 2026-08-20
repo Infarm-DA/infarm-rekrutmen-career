@@ -439,6 +439,19 @@ model ScreeningQuestion {
   @@map("screening_questions")
 }
 
+/// Keputusan HRD setelah membaca jawaban screening.
+///
+/// CADANGAN sengaja ada di sini, bukan cuma lanjut/tidak. Orang yang ditahan
+/// karena ada pembanding yang lebih dulu diproses bukan orang yang gagal, dan
+/// menaruhnya di "tidak lolos" menghapus keterangan di titik mana dia ditahan —
+/// keterangan yang tidak bisa dipulihkan lagi kalau lowongannya dibuka ulang.
+enum HasilTinjauanScreening {
+  /// Lanjut ke tes. Link tesnya dibuat terpisah, tidak otomatis dari sini.
+  LANJUT
+  CADANGAN
+  TIDAK_LOLOS
+}
+
 /// Sikap kandidat terhadap tautan screening yang dikirimkan kepadanya.
 ///
 /// KEDALUWARSA sengaja BUKAN nilai di sini. Ia turunan dari `expiresAt` dan jam
@@ -555,6 +568,27 @@ model ScreeningSubmission {
   /// dengan meyakinkan.
   naskahHash String? @map("naskah_hash")
 
+  // ----------------------------------------------------------------
+  // Tinjauan HRD atas jawaban di atas.
+  //
+  // Disimpan di sini, BUKAN menumpang applications.note yang sudah dipakai
+  // screening CV. Kalau menumpang, "gugur di screening CV" dan "gugur setelah
+  // form WhatsApp" jatuh ke tempat yang sama dan tidak bisa dipisahkan lagi —
+  // padahal pemisahan itulah yang membuat laporan per tahap ada gunanya.
+  //
+  // KOSONG berarti belum ditinjau, dan itu keadaan yang menuntut tindakan:
+  // kandidat sudah menyetujui perjanjian dan sedang menunggu kabar.
+  // ----------------------------------------------------------------
+  hasilTinjauan HasilTinjauanScreening? @map("hasil_tinjauan")
+
+  /// Catatan HRD. Teks bebas — daftar alasan baku untuk tahap ini belum
+  /// ditetapkan HRD, dan menyusunnya sendiri berarti mengarang data rekrutmen.
+  catatanTinjauan String? @map("catatan_tinjauan") @db.Text
+
+  reviewedAt   DateTime? @map("reviewed_at")
+  reviewedById String?   @map("reviewed_by_id")
+  reviewedBy   HrdUser?  @relation("ScreeningReviewed", fields: [reviewedById], references: [id], onDelete: SetNull)
+
   issuedById String?  @map("issued_by_id")
   issuedBy   HrdUser? @relation("ScreeningIssued", fields: [issuedById], references: [id], onDelete: SetNull)
 
@@ -564,6 +598,7 @@ model ScreeningSubmission {
   @@index([status])
   @@index([applicationId])
   @@index([formId])
+  @@index([hasilTinjauan])
   @@map("screening_submissions")
 }
 
@@ -1310,6 +1345,7 @@ model HrdUser {
   hiringProgress       HiringProgress[] @relation("HiringProgressUpdates")
   screeningForms       ScreeningForm[]
   screeningIssued      ScreeningSubmission[] @relation("ScreeningIssued")
+  screeningReviewed    ScreeningSubmission[] @relation("ScreeningReviewed")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -1380,6 +1416,19 @@ enum ApplicationStatus {
   ON_HOLD
   /// Bukan lamaran, atau diputuskan tidak diproses.
   IGNORED
+
+  /// Lolos screening CV, belum dikirimi apa pun.
+  ///
+  /// Keadaan ini tidak pernah ada sebelum tahap screening WhatsApp: menekan
+  /// "lolos" langsung membuat link tes. Sekarang jedanya nyata dan bisa
+  /// berhari-hari — HRD memutuskan lolos hari ini, mengirim tautan besok — dan
+  /// tanpa nilai ini orang yang sudah diputuskan lolos tidak bisa dibedakan
+  /// dari yang belum dibaca siapa pun.
+  ///
+  /// SENGAJA di akhir daftar, bukan disisipkan setelah NEW: urutan nilai enum
+  /// Postgres menentukan hasil ORDER BY, dan menyisipkannya di tengah menuntut
+  /// enum-nya dibuat ulang beserta seluruh kolom yang memakainya.
+  LOLOS_CV
 }
 
 /// Satu lamaran, dari sumber mana pun.

@@ -412,6 +412,34 @@ Tahapnya sengaja **tidak** disimpan sebagai kolom: kolom turunan akan menyimpang
 dari sumbernya begitu ada satu jalur yang lupa memperbaruinya, dan penyimpangan
 itu tidak menimbulkan error — hanya angka yang salah.
 
+**Ada DUA fungsi, dan bedanya di titik berangkatnya.** `tahapRekrutmen(sesi)`
+membaca satu `TestSession`, jadi tahap paling awalnya `BELUM_MULAI` — yang
+artinya "link tes sudah dibuat, belum dikerjakan". Seluruh perjalanan sebelum itu
+tidak terwakili di sana. `tahapKandidat({ screening, sesi }, sekarang)` yang
+menutupnya, dan **sesi selalu menang atas screening**: begitu link tes dibuat,
+orangnya sudah lewat dari tahap screening apa pun keadaan tautannya.
+
+Enam tahap sebelum sesi tes (20 Agustus 2026):
+
+| Tahap | Artinya | Yang ditunggu |
+|---|---|---|
+| `MENUNGGU_PERSETUJUAN` | tautan dikirim, belum dijawab | kandidat |
+| `MENUNGGU_TINJAUAN` | kandidat setuju, HRD belum memutuskan | **HRD** |
+| `LOLOS_SCREENING` | HRD memutuskan lanjut, link tes belum dibuat | **HRD** |
+| `CADANGAN` | ditahan — nilai yang sama dipakai tahap setelah tes | — |
+| `GAGAL_SCREENING` | HRD memutuskan tidak lolos | — |
+| `SCREENING_KEDALUWARSA` | tautan habis masa berlakunya tanpa dijawab | — |
+
+`SCREENING_KEDALUWARSA` **tidak** ada di rancangan aslinya (yang menyebut tiga
+tahap) dan ditambahkan dengan sengaja: tanpa itu, tautan yang mati tanpa dijawab
+tetap tampil "menunggu persetujuan" selamanya, dan yang perlu ditindaklanjuti
+tenggelam di antara yang memang masih ditunggu.
+
+`tahapMenungguHrd()` memisahkan tahap yang bolanya di tangan HRD dari yang
+menunggu kandidat. Bedanya penting karena keduanya sama-sama tampak "belum
+selesai": yang menunggu kandidat cukup ditagih, yang menunggu HRD tidak akan
+bergerak sampai ada yang membukanya.
+
 Pencatatannya ada di `src/lib/pipeline.ts`. Urutannya dijaga: penawaran hanya
 untuk yang lolos interview, masuk kerja hanya untuk yang menerima penawaran.
 **Aplikasi tidak mengirim surat apa pun dari tahap-tahap ini** — semuanya
@@ -640,16 +668,152 @@ dikirimi tautan" tempatnya di `tahap.ts` bersama dua tahap lain yang belum ada
 sekarang berarti dua tempat yang menjawab pertanyaan yang sama, dan keduanya
 pasti menyimpang.
 
+#### Meninjau jawaban screening (20 Agustus 2026)
+
+Halaman `/hrd/screening/jawaban`, dengan lencana merah di menu berisi jumlah
+yang belum ditinjau. Lencana dipakai di sini dengan alasan yang sama seperti
+surat gagal terkirim: kandidat di tahap ini sudah menyetujui perjanjian dan
+sedang menunggu kabar, dan keterlambatannya tidak menimbulkan keluhan dari siapa
+pun — orangnya cuma pergi melamar ke tempat lain.
+
+Tiga keputusan: **LANJUT · CADANGAN · TIDAK_LOLOS**, tersimpan di
+`screening_submissions` bersama catatan, siapa memutuskan, dan kapan.
+
+**Disimpan pada baris tautannya sendiri, bukan menumpang `applications.note`**
+yang sudah dipakai screening CV. Kalau menumpang, "gugur di screening CV" dan
+"gugur setelah form WhatsApp" jatuh ke tempat yang sama dan tidak bisa dipisahkan
+lagi — padahal pemisahan itulah yang membuat laporan per tahap ada gunanya.
+
+**CADANGAN ikut sebagai nilai, bukan hanya lanjut/tidak.** Orang yang ditahan
+karena ada pembanding yang lebih dulu diproses bukan orang yang gagal, dan
+menaruhnya di "tidak lolos" menghapus keterangan di titik mana dia ditahan.
+
+**Keputusan LANJUT tidak membuat link tes**, dan itu disengaja. Membuat link
+berarti memilih tes apa saja dan berapa lama masa berlakunya — keputusan
+tersendiri yang tempatnya di panel pembuatan link. Kalau dijalankan diam-diam
+dari sini, kandidat menerima tes yang tidak pernah dipilih siapa pun.
+
+**Tidak ada surat yang dikirim dari halaman ini**, sama seperti penandaan tahap
+di `pipeline.ts`. Catatan HRD juga tidak pernah sampai ke kandidat.
+
+**Hanya jawaban yang benar-benar masuk yang bisa ditinjau.** Meninjau tautan yang
+belum dijawab berarti memutuskan atas isian yang belum ada — dan sesudahnya
+jawaban yang datang belakangan tidak akan pernah dibaca siapa pun. Dijaga di
+server, bukan hanya dengan menyembunyikan tombolnya.
+
+**Jawabannya ditampilkan apa adanya, tanpa penilaian otomatis.** Tidak ada
+penyaring "gaji di atas anggaran" atau semacamnya: batasnya tidak pernah
+diberikan HRD, dan menyusunnya sendiri berarti menggugurkan orang memakai angka
+karangan. Yang dibedakan hanya pertanyaan wajib yang kosong (ditandai) dari
+pertanyaan tidak wajib yang dilewati (biasa).
+
+Isi JSONB `jawaban` **diperiksa saat dibaca, bukan dipercaya**. Baris yang
+tersimpan sebelum bentuknya berubah tidak boleh membuat halaman gagal dibuka;
+yang tidak dikenali tampil sebagai "(tidak terbaca)" supaya kekeliruannya
+terlihat, bukan tersembunyi jadi kotak kosong.
+
+Pilihan kandidat yang **berbeda** dari lowongan yang terbaca sistem ("melamar
+sebagai X, memilih Y") ditandai kuning — bukan sebagai kesalahan, melainkan
+sebagai temuan yang perlu diperiksa orang.
+
 Yang **belum** ada:
 
-- **Penampung jawaban untuk ditinjau HRD**, dan tiga tahap baru di `tahap.ts`
-  (menunggu persetujuan / menunggu tinjauan / tidak bersedia). Tanpa itu,
-  kandidat yang sudah dikirimi tautan tapi belum menjawab tidak punya tahap sama
-  sekali — hilang di antara dua tahap. Jawabannya sudah tersimpan, hanya belum
-  ada layar yang menampilkannya.
 - **Pengiriman tautan screening lewat email dari aplikasi**, untuk pelamar yang
   nomornya tidak ada atau tidak terbaca. Sekarang tautannya disalin lalu dikirim
   HRD sendiri.
+
+### Halaman lamaran: tab mengikuti urutan proses (20 Agustus 2026)
+
+`/hrd/lamaran` tidak lagi disaring menurut status lamaran, melainkan dibagi
+**sebelas tab yang mengikuti perjalanan satu lamaran**. Isinya dihitung
+`tahapLamaran()` di `src/lib/tahap.ts` — murni, diuji `npm run cek:tahap`.
+
+**Satu lamaran hanya boleh ada di satu tab.** Kalau satu orang bisa muncul di dua
+tempat, jumlah pada tab tidak bisa dijumlahkan lagi, dan HRD yang mengerjakan tab
+satu per satu akan menemukan orang yang sama dua kali — lalu berhenti memercayai
+angkanya. `cek:tahap` menguji 160 bentuk lamaran yang mungkin dan memastikan
+setiap satunya jatuh ke tepat satu tab yang punya label.
+
+Tidak persis delapan seperti rancangan aslinya, dan tiga bedanya disengaja:
+
+- **`SIAP_TES` dipisah dari `FORM_MASUK`** karena tindakannya berbeda — yang satu
+  menunggu dibaca, yang lain menunggu dibuatkan link.
+- **`SETELAH_TES`** ada supaya kandidat yang sudah masuk tahap interview tidak
+  menumpuk di `TES_SELESAI`, yang artinya "menunggu HRD meninjau hasil".
+- **`TUNDA`** dipertahankan karena sudah ada sebelumnya; menghapusnya membuat
+  lamaran yang sedang ditahan hilang dari layar.
+
+**Status baru `ApplicationStatus.LOLOS_CV`.** Sebelum ada tahap screening
+WhatsApp, keadaan "sudah diputuskan lolos, belum dikirimi apa pun" tidak pernah
+ada — menekan "lolos" langsung membuat link tes. Sekarang jedanya nyata dan bisa
+berhari-hari. Tombol **Tandai lolos CV** tidak mengirim apa pun. Nilai enum-nya
+sengaja ditaruh di **akhir** daftar: urutan nilai enum Postgres menentukan hasil
+`ORDER BY`, dan menyisipkannya di tengah menuntut enum-nya dibuat ulang beserta
+seluruh kolom yang memakainya.
+
+**Titik hijau pada tab menandai yang menunggu HRD** (`tabMenungguHrd()`). Tanpa
+itu, sebelas angka berjajar sama-sama terlihat seperti pekerjaan, padahal
+sebagian sedang menunggu orang lain.
+
+**Penanda "diam N hari" hanya di tab yang menunggu kandidat**
+(`tabMenungguKandidat()`). Di tab yang menunggu HRD, yang diam bukan kandidatnya
+melainkan kita sendiri, dan menandainya sebagai keterlambatan orang lain
+menyesatkan. Dihitung dari kejadian yang **memulai** penantian — tautan
+diterbitkan, atau link tes dibuat — bukan dari tanggal lamaran masuk, yang bisa
+berbulan-bulan lebih awal dan membuat semua orang tampak terlambat. Batas 7 hari
+masih **tetapan di kode**, menunggu A6c.
+
+#### Tindakan massal
+
+**Satu permintaan per lamaran, berurutan** — bukan satu permintaan untuk
+semuanya. Dua sebabnya:
+
+- Menandai tidak lolos bisa mengirim surat. Dua belas surat lewat SMTP dalam satu
+  permintaan butuh beberapa menit, jauh melewati batas umur function di Vercel,
+  dan yang terpotong di tengah meninggalkan sebagian orang tertandai tanpa surat
+  dan sebagian bersurat tanpa tanda.
+- Kalau satu baris gagal, sisanya tetap jalan dan **yang gagal disebut namanya**.
+  Satu permintaan borongan hanya bisa berhasil atau gagal seluruhnya, dan
+  "3 dari 12 gagal" tanpa nama berarti HRD menebak siapa yang perlu diulang.
+
+Kemajuannya ditampilkan (`3/12`) karena pengiriman berurutan memang lambat, dan
+layar yang diam membuat orang menekan tombolnya dua kali.
+
+**Yang TIDAK bisa massal, dan itu disengaja:** WhatsApp (yang menekan kirim
+manusia) dan pembuatan link tes (menuntut memilih tes untuk masing-masing orang;
+pilihan borongan berarti sebagian mengerjakan tes yang tidak sesuai posisinya).
+
+**Centangan dikosongkan tiap ganti tab.** Tindakan massal yang masih membawa
+pilihan dari tab lain akan mengenai orang yang tidak sedang dilihat siapa pun.
+"Pilih semua" pun hanya mencentang **yang sedang ditampilkan** — mencentang orang
+di luar layar adalah cara paling mudah mengirim surat ke orang yang tidak
+diniatkan.
+
+#### Batas pemuatan diumumkan, tidak didiamkan
+
+Halaman memuat 300 lamaran terbaru, dan **angka pada tab dihitung dari yang
+termuat**. Tab ditentukan `tahapLamaran()`; menuliskan aturan yang sama dalam
+bentuk kueri SQL berarti dua aturan yang pasti menyimpang. Yang dipilih adalah
+menghitung dari yang termuat lalu **mengatakannya di layar** kalau masih ada yang
+belum termuat — batas yang tidak diumumkan terbaca sebagai "sudah semuanya".
+
+Hal yang sama untuk **sesi tanpa lamaran**: link tes bisa dibuat langsung dari
+halaman Kandidat, dan orang-orang itu tidak muncul di halaman ini sama sekali.
+Jumlahnya disebut beserta tautan ke tempat mereka berada, karena tab yang
+jumlahnya kurang dari kenyataan lebih menyesatkan daripada tab yang tidak ada.
+
+#### Jendela mengambang
+
+"Catat lamaran" dan "Impor CSV Glints" kini terbuka sebagai jendela mengambang
+(`src/app/hrd/_ui/Modal.tsx`), bukan panel yang mendorong tabel ke bawah. Esc
+menutup, menekan latar gelap menutup, tapi menekan di dalam isinya tidak — kalau
+tidak, satu geseran saat memilih teks akan membuang isian yang sedang diketik.
+
+Yang **belum** ada: penanda "cadangan" di tahap screening CV. Cadangan sudah ada
+untuk tahap screening WhatsApp (`hasilTinjauan = CADANGAN`) dan setelah tes
+(`HiringDecision.RESERVE`), keduanya terbaca sebagai tab `CADANGAN`; yang belum
+adalah menahan orang di tahap CV. Itu bagian A5, dan daftar alasannya masih
+menunggu HRD.
 
 ## Jebakan yang sudah ditemukan
 

@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import Modal from '../_ui/Modal';
 
 /**
  * Mencatat lamaran satu per satu.
@@ -98,6 +99,7 @@ export default function TambahManual() {
   }
 
   return (
+    <Modal tutup={() => setBuka(false)} label="Catat lamaran">
     <div className="w-full rounded-xl border border-slate-200 bg-white p-5">
       <div className="mb-4 flex items-start justify-between gap-4">
         <div>
@@ -259,6 +261,7 @@ export default function TambahManual() {
         kolom “Link CV atau profil”.
       </p>
     </div>
+    </Modal>
   );
 }
 

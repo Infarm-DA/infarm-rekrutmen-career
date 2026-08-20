@@ -1,4 +1,4 @@
-import { StatusScreening } from '@prisma/client';
+import { HasilTinjauanScreening, StatusScreening } from '@prisma/client';
 import { prisma } from './prisma';
 import { ScreeningError, formAktif } from './screening-store';
 import {
@@ -413,4 +413,138 @@ export function pesanTolak(alasan: AlasanTolakTautan): string {
     case 'FORM_TIDAK_LENGKAP':
       return 'Form screening belum siap dipakai. Silakan hubungi tim rekrutmen Infarm.';
   }
+}
+
+// ============================================================
+// MEMBACA JAWABAN & MENINJAUNYA
+// ============================================================
+
+const isiJawaban = {
+  id: true,
+  status: true,
+  expiresAt: true,
+  createdAt: true,
+  firstAccessAt: true,
+  lastAccessAt: true,
+  agreedAt: true,
+  declinedAt: true,
+  alasanTolak: true,
+  namaTujuan: true,
+  emailTujuan: true,
+  teleponTujuan: true,
+  namaDiisi: true,
+  emailDiisi: true,
+  jabatanDiisi: true,
+  posisiDiisi: true,
+  jawaban: true,
+  naskahHash: true,
+  agreedIp: true,
+  hasilTinjauan: true,
+  catatanTinjauan: true,
+  reviewedAt: true,
+  reviewedBy: { select: { name: true } },
+  issuedBy: { select: { name: true } },
+  position: { select: { id: true, name: true, jabatan: true, posisi: true } },
+  application: {
+    select: {
+      id: true,
+      applicantName: true,
+      applicantEmail: true,
+      phone: true,
+      positionApplied: true,
+      status: true,
+      testSessionId: true,
+    },
+  },
+  form: {
+    select: {
+      id: true,
+      version: true,
+      judul: true,
+      naskah: true,
+      pertanyaan: {
+        orderBy: { sequence: 'asc' },
+        select: { id: true, sequence: true, label: true, bentuk: true, wajib: true },
+      },
+    },
+  },
+} as const;
+
+export type JawabanScreening = Awaited<ReturnType<typeof daftarJawaban>>[number];
+
+/**
+ * Seluruh tautan yang sudah dijawab atau sedang menunggu, yang terbaru di atas.
+ *
+ * Yang MENUNGGU TINJAUAN dinaikkan ke atas, bukan diurutkan murni menurut
+ * tanggal: baris yang menuntut tindakan tidak boleh tenggelam di antara baris
+ * yang sudah selesai. Kandidat di tahap ini sudah menyetujui perjanjian dan
+ * sedang menunggu kabar — keterlambatan di sini yang paling mahal.
+ */
+export async function daftarJawaban(batas = 200) {
+  const baris = await prisma.screeningSubmission.findMany({
+    orderBy: { createdAt: 'desc' },
+    take: batas,
+    select: isiJawaban,
+  });
+
+  const menunggu = (b: (typeof baris)[number]) =>
+    b.status === StatusScreening.SETUJU && b.hasilTinjauan === null ? 0 : 1;
+
+  return [...baris].sort((a, b) => menunggu(a) - menunggu(b));
+}
+
+/** Berapa jawaban yang sudah masuk tapi belum ditinjau siapa pun. */
+export function hitungMenungguTinjauan() {
+  return prisma.screeningSubmission.count({
+    where: { status: StatusScreening.SETUJU, hasilTinjauan: null },
+  });
+}
+
+/**
+ * Mencatat keputusan HRD atas satu jawaban.
+ *
+ * **Tidak** membuat link tes, bahkan untuk LANJUT. Membuat link berarti memilih
+ * tes apa saja dan berapa lama masa berlakunya — keputusan tersendiri yang
+ * tempatnya di panel pembuatan link, dan yang kalau dijalankan diam-diam dari
+ * sini akan mengirim tes yang tidak pernah dipilih siapa pun.
+ *
+ * **Tidak** mengirim surat apa pun. Sama seperti penandaan tahap lain di
+ * `pipeline.ts`: ini pencatatan atas keputusan, bukan pemberitahuan.
+ */
+export async function tinjauJawaban(args: {
+  id: string;
+  hasil: HasilTinjauanScreening;
+  catatan?: string | null;
+  olehId: string;
+}) {
+  const baris = await prisma.screeningSubmission.findUnique({
+    where: { id: args.id },
+    select: { id: true, status: true, hasilTinjauan: true },
+  });
+  if (!baris) throw new ScreeningError('Jawaban tidak ditemukan.');
+
+  // Yang ditinjau harus jawaban yang benar-benar masuk. Meninjau tautan yang
+  // belum dijawab berarti memutuskan atas isian yang belum ada — dan sesudahnya
+  // jawaban kandidat yang datang belakangan tidak akan pernah dibaca siapa pun.
+  if (baris.status !== StatusScreening.SETUJU) {
+    throw new ScreeningError(
+      baris.status === StatusScreening.TIDAK_BERSEDIA
+        ? 'Kandidat ini menyatakan tidak bersedia, jadi tidak ada jawaban yang perlu ditinjau.'
+        : 'Kandidat ini belum mengisi formnya. Tunggu jawabannya masuk dulu.',
+    );
+  }
+
+  return prisma.screeningSubmission.update({
+    where: { id: args.id },
+    data: {
+      hasilTinjauan: args.hasil,
+      // Catatan lama tidak dihapus kalau yang baru dikosongkan — keputusan boleh
+      // diubah, tapi keterangan yang pernah ditulis orang jangan hilang tanpa
+      // ada yang meminta.
+      catatanTinjauan: args.catatan?.trim() || undefined,
+      reviewedAt: new Date(),
+      reviewedById: args.olehId,
+    },
+    select: { id: true, hasilTinjauan: true },
+  });
 }

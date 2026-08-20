@@ -8,6 +8,73 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 20 Agustus 2026
 
+### Halaman lamaran: tab mengikuti urutan proses (A3)
+
+`/hrd/lamaran` tidak lagi disaring menurut status, melainkan dibagi **sebelas tab
+yang mengikuti perjalanan satu lamaran**: Belum screening · Lolos CV · Dikirim WA ·
+Form masuk · Siap dikirim tes · Dikirim tes · Tes selesai · Interview &
+sesudahnya · Cadangan · Tunda · Tidak lolos.
+
+Titik hijau menandai tab yang menunggu HRD. Baris yang sudah lama diam diberi
+penanda "diam N hari", hanya di tab yang menunggu kandidat.
+
+**Tindakan massal**: centang beberapa baris lalu tandai lolos CV, tunda, atau
+tidak lolos sekaligus — termasuk mengirim surat penolakannya. WhatsApp dan
+pembuatan link tes tetap satu per satu.
+
+**"Catat lamaran" dan "Impor CSV Glints" jadi jendela mengambang**, tidak lagi
+mendorong tabel ke bawah.
+
+**File utama:** `src/lib/tahap.ts` (`tahapLamaran()`, murni) · `src/lib/labels.ts`
+(`tabLamaranLabel`) · `src/app/hrd/lamaran/` · `src/app/hrd/_ui/Modal.tsx` ·
+`scripts/cek-tahap.ts` (68 → 105 pemeriksaan)
+
+**Migrasi:** `20260820160000_lolos_cv` — nilai baru `ApplicationStatus.LOLOS_CV`
+
+**Invariant:** enam, dan isinya ada di [CLAUDE.md](../CLAUDE.md) bagian *"Halaman
+lamaran: tab mengikuti urutan proses"* — satu lamaran hanya ada di satu tab ·
+tindakan massal satu permintaan per lamaran, bukan borongan · WhatsApp dan link
+tes tidak bisa massal · centangan dikosongkan tiap ganti tab dan "pilih semua"
+hanya yang ditampilkan · penanda diam hanya di tab yang menunggu kandidat · batas
+pemuatan dan sesi tanpa lamaran diumumkan di layar.
+
+**Belum:** penanda "cadangan" di tahap screening CV (bagian A5).
+
+### Meninjau jawaban screening + tahap sebelum tes
+
+Halaman baru **`/hrd/screening/jawaban`**: HRD membaca jawaban yang masuk lalu
+memutuskan **lanjut ke tes**, **cadangan**, atau **tidak lolos**, beserta catatan.
+Menunya berlencana merah berisi jumlah yang belum ditinjau — sama seperti surat
+gagal terkirim, karena kandidat di tahap ini sudah menyetujui perjanjian dan
+sedang menunggu kabar.
+
+Dengan ini **A2 tuntas**: alur berjalan penuh dari lamaran masuk sampai link tes,
+tanpa langkah yang dilewati.
+
+`tahap.ts` mendapat fungsi kedua, **`tahapKandidat()`**, beserta enam tahap yang
+sebelumnya tidak terwakili sama sekali: menunggu persetujuan, menunggu tinjauan,
+lolos screening, cadangan, gugur setelah screening, dan tautan screening
+kedaluwarsa. Sebelum ini, kandidat yang sudah dikirimi tautan tapi belum menjawab
+tidak muncul di mana pun.
+
+**File utama:** `src/lib/tahap.ts` (murni) · `src/lib/labels.ts` ·
+`src/lib/screening-link.ts` (`daftarJawaban()`, `tinjauJawaban()`) ·
+`src/app/hrd/screening/jawaban/` · `src/app/api/hrd/screening/jawaban/[id]/` ·
+`scripts/cek-tahap.ts` (41 → 68 pemeriksaan)
+
+**Migrasi:** `20260820140000_tinjauan_screening` — enum `HasilTinjauanScreening`,
+empat kolom pada `screening_submissions`
+
+**Invariant:** enam, dan isinya ada di [CLAUDE.md](../CLAUDE.md) bagian *"Meninjau
+jawaban screening"* dan *"Corong rekrutmen"* — sesi tes selalu menang atas tahap
+screening · keputusan tinjauan disimpan pada baris tautannya, bukan menumpang
+catatan lamaran · keputusan LANJUT tidak membuat link tes · tidak ada surat yang
+dikirim dari halaman ini · hanya jawaban yang benar-benar masuk yang bisa
+ditinjau, dijaga di server · jawaban ditampilkan apa adanya, tanpa penilaian
+otomatis.
+
+**Belum:** pengiriman tautan screening lewat email dari aplikasi.
+
 ### Tombol "buka WhatsApp" di sisi HRD
 
 Tombol **Kirim form screening** di kartu lamaran: menerbitkan tautan, menyusun
