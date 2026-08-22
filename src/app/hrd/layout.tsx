@@ -67,6 +67,23 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
       href: '/hrd/lamaran',
       label: 'Progress rekrutmen',
       match: ['/hrd/lamaran'],
+      /**
+       * Berapa jawaban screening yang menunggu ditinjau.
+       *
+       * Pindah ke sini dari menu "Jawaban screening" yang dihapus, dan
+       * alasannya tetap sama seperti lencana surat gagal: kandidat di tahap
+       * ini sudah menyetujui perjanjian dan sedang menunggu kabar, dan
+       * keterlambatannya tidak menimbulkan keluhan dari siapa pun — orangnya
+       * cuma pergi melamar ke tempat lain. Angkanya harus mengejar mata HRD,
+       * bukan sebaliknya.
+       *
+       * Yang ditunjuk sekarang tab "Form masuk" di halaman ini, bukan halaman
+       * tersendiri. Halaman lamanya menampilkan daftar yang sama dengan tab
+       * itu, dan dua daftar yang menjawab pertanyaan yang sama pasti
+       * berselisih angkanya suatu hari.
+       */
+      lencana: jawabanMenunggu,
+      lencanaLabel: 'jawaban screening menunggu ditinjau',
     },
     {
       key: 'surat',
@@ -86,14 +103,7 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
       label: 'Form screening',
       match: ['/hrd/screening'],
     },
-    {
-      key: 'jawaban',
-      href: '/hrd/screening/jawaban',
-      label: 'Jawaban screening',
-      match: ['/hrd/screening/jawaban'],
-      lencana: jawabanMenunggu,
-      lencanaLabel: 'jawaban menunggu ditinjau',
-    },
+
     { key: 'tes', href: '/hrd/tes', label: 'Test & norma', match: ['/hrd/tes'] },
     ...(session?.user.role === UserRole.ADMIN
       ? [

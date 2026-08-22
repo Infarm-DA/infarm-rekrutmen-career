@@ -2,8 +2,11 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
+import { JenisSurat } from '@prisma/client';
 import { ScreeningError } from '@/lib/screening-store';
 import { MASA_BERLAKU_BAWAAN, terbitkanTautan } from '@/lib/screening-link';
+import { kirimTautanScreening } from '@/lib/mailer';
+import { catatKirim } from '@/lib/pengiriman';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,13 +18,26 @@ export const dynamic = 'force-dynamic';
  * "ditampilkan ulang", hanya diterbitkan ulang — dan menerbitkan ulang
  * mematikan yang lama.
  *
- * Aplikasi TIDAK mengirim apa pun dari sini. Tautannya diserahkan ke layar HRD,
- * dan HRD-lah yang menekan kirim dari WhatsApp-nya sendiri. Tombol "buka
- * WhatsApp" yang memakai endpoint ini menyusul sebagai pekerjaan tersendiri.
+ * **Pengirimannya dua saluran, dan bedanya tegas.** Lewat WhatsApp, aplikasi
+ * tidak mengirim apa pun: tautannya diserahkan ke layar dan HRD yang menekan
+ * kirim dari WhatsApp-nya sendiri. Lewat email (`kirimEmail: true`), aplikasi
+ * memang mengirim — dan hanya itu yang bisa dijalankan massal, karena tombol
+ * kirim WhatsApp selalu ditekan manusia.
+ *
+ * **Tautannya SAMA, bukan dua tautan.** Satu orang yang memegang dua tautan
+ * berarti satu di antaranya pasti ada yang lupa dibuka, dan yang gugur karena
+ * itu bukan orang yang tidak memenuhi syarat.
  */
 const schema = z.object({
   applicationId: z.string().min(1).max(60).optional(),
   validForDays: z.number().int().min(1).max(90).default(MASA_BERLAKU_BAWAAN),
+  /**
+   * Kirimkan tautannya lewat email sekalian.
+   *
+   * Bawaannya false: jalur WhatsApp yang sudah ada tidak boleh berubah perilaku
+   * hanya karena kolom baru ditambahkan. Yang meminta pengiriman menyebutkannya.
+   */
+  kirimEmail: z.boolean().default(false),
 });
 
 export async function POST(req: Request) {
@@ -42,6 +58,8 @@ export async function POST(req: Request) {
       applicantEmail: string;
       phone: string | null;
       positionId: string | null;
+      positionApplied: string | null;
+      position: { name: string } | null;
     } | null = null;
 
     if (body.applicationId) {
@@ -53,6 +71,10 @@ export async function POST(req: Request) {
           applicantEmail: true,
           phone: true,
           positionId: true,
+          positionApplied: true,
+          // Hanya untuk satu kalimat sapaan pada suratnya. Isi formnya
+          // sendiri ditentukan `positionId` di dalam terbitkanTautan().
+          position: { select: { name: true } },
         },
       });
       if (!lamaran) {
@@ -70,11 +92,43 @@ export async function POST(req: Request) {
       olehId: user.id,
     });
 
+    /**
+     * Pengiriman lewat email, kalau diminta.
+     *
+     * Dijalankan SETELAH tautannya tersimpan, dan kegagalannya tidak
+     * membatalkan apa pun — tautannya tetap dikembalikan ke layar supaya bisa
+     * disalin dan dikirim lewat saluran lain. Kalau urutannya dibalik, tautan
+     * yang sudah diterbitkan hilang begitu SMTP-nya bermasalah.
+     *
+     * Kegagalannya dicatat supaya muncul di "Surat belum terkirim". Itulah
+     * gunanya `JenisSurat.TAUTAN_SCREENING`: tanpa nilai itu, kandidat yang
+     * tautannya tidak sampai hanya menghilang.
+     */
+    let email = null;
+    if (body.kirimEmail && lamaran?.applicantEmail) {
+      email = await kirimTautanScreening({
+        ke: lamaran.applicantEmail,
+        nama: lamaran.applicantName,
+        posisi: lamaran.position?.name ?? lamaran.positionApplied,
+        link: hasil.link,
+        berlakuSampai: hasil.expiresAt,
+      });
+      await catatKirim({
+        jenis: JenisSurat.TAUTAN_SCREENING,
+        sasaranId: hasil.id,
+        tujuan: lamaran.applicantEmail,
+        hasil: email,
+        applicationId: lamaran.id,
+      });
+    }
+
     return NextResponse.json({
       ok: true,
       id: hasil.id,
       link: hasil.link,
       expiresAt: hasil.expiresAt,
+      /** null = tidak diminta dikirim lewat email. */
+      email,
       /** Apa yang benar-benar dikirim: naskah mana, versi berapa, dan form apa
        *  saja. "Tautan terkirim" tanpa keterangan isinya tidak bisa diperiksa
        *  siapa pun — dan sejak paketnya per lowongan, isinya memang berbeda

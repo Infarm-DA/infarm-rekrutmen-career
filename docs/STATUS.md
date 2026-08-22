@@ -9,7 +9,44 @@ mana?** Isinya selalu ditimpa, bukan ditumpuk — riwayatnya ada di `CHANGELOG.m
 
 **Terakhir diperbarui: 22 Agustus 2026**
 
-### Yang dikerjakan 22 Agustus (sesi kedua): Tahap 2 Bagian A — Progress rekrutmen
+### Yang dikerjakan 22 Agustus (sesi kedua): Tahap 2 & 3 Bagian A
+
+Dua tahap dalam satu sesi. Tahap 2 menyusun ulang halamannya; Tahap 3
+menyederhanakan empat langkah di dalamnya.
+
+#### Tahap 3 — empat penyederhanaan alur (nomor 6, 7, 8, 9)
+
+| Pekerjaan | Keadaan |
+|---|---|
+| Tandai lolos CV menanyakan lowongan (jenjang + posisi), dengan pratinjau naskah/form/tes | ✅ selesai |
+| `positionId` yang ditetapkan HRD menang atas ketikan `positionApplied` | ✅ selesai |
+| Kirim form screening massal lewat **email** di tab "Lolos CV" | ✅ selesai |
+| `JenisSurat.TAUTAN_SCREENING` + kirim ulang memakai tautan yang SAMA | ✅ selesai |
+| Tinjauan jawaban jadi jendela mengambang; halaman lama **dihapus** | ✅ selesai |
+| Kirim link tes satu klik dari paket lowongan, boleh massal | ✅ selesai |
+| `npm run typecheck` & `npm run build` | ✅ bersih |
+| **Migrasi `20260822120000_tautan_screening_surat`** | ❌ **belum dijalankan** |
+| **Diuji terhadap database** | ❌ belum |
+
+Empat hal yang perlu diingat dari Tahap 3:
+
+- **Satu migrasi menunggu, dan tanpanya pengiriman form lewat email gagal.**
+  Isinya satu nilai enum, `ALTER TYPE ... ADD VALUE` — tidak menyentuh satu baris
+  data pun. Jalankan `npx prisma migrate deploy`. Seluruh migrasi lain sudah masuk
+  (diperiksa `npx prisma migrate status`).
+- **Paket tes berhenti jadi "usulan" pada jalur utama.** Tombol "Kirim link tes"
+  membacanya dari lowongan dan tidak menanyakannya lagi. Konsekuensinya diterima
+  terang-terangan: kalau paket lowongannya salah, seluruh kandidat lowongan itu
+  menerima tes yang salah. Pengecualian dikerjakan dari panel di halaman Kandidat.
+- **Kirim ulang tautan screening memakai tautan yang SAMA**, menyimpang dari
+  undangan tes yang justru menerbitkan link baru. Sebabnya: tanda tangan link tes
+  tidak pernah disimpan, sedangkan tanda tangan tautan screening adalah HMAC atas
+  `tokenId` yang tersimpan. Kuncinya dari env, bukan database.
+- **Satu halaman dihapus** (`/hrd/screening/jawaban`). Route API-nya tetap, dan
+  sekarang punya `GET`. Kalau ada tautan yang sudah disalin orang ke catatannya,
+  tautan itu sekarang mati — dan itu memang konsekuensi yang diterima rencana.
+
+#### Tahap 2 — Progress rekrutmen
 
 Halaman **Lamaran masuk** jadi **Progress rekrutmen**, tabnya disusun ulang, dan
 tombolnya dirapikan jadi satu tindakan utama per tab.
@@ -225,7 +262,7 @@ nomor 1.
 | 1 | Kirim pembatalan jadwal interview (C2) | 0,5 hari | tidak |
 | 2 | Halaman satu kandidat, dimajukan sejak lamaran masuk (A4) | 1 hari | tidak |
 | 3 | Alasan tidak lolos + penanda cadangan di semua tahap (A5) | 1 hari | 🟡 daftar alasannya |
-| 4 | Kirim tautan screening lewat email | 0,5 hari | tidak |
+| 4 | ~~Kirim tautan screening lewat email~~ — **selesai 22 Agu 2026** | — | — |
 | 5 | Batas "sudah lama diam" yang bisa diatur HRD (A6c) | 0,5 hari | tidak |
 | 6 | Batas kategori IQ CFIT ("rata-rata" dsb.) | 0,5 hari | 🟡 batasnya |
 | 7 | Video CFIT: pindahkan penyimpanannya ke Supabase Storage | 1 hari | 🟡 ukuran videonya |

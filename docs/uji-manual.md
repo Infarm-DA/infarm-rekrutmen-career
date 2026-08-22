@@ -545,8 +545,11 @@ Belum pernah dijalankan. **Jalankan migrasinya dulu** — tanpa `LOLOS_CV`, tomb
 - [ ] **L17** Kalau satu baris gagal (mis. lamaran itu sudah dibuatkan link oleh
       orang lain di tab sebelah), pesan gagalnya **menyebut namanya**, dan sisanya
       tetap terproses.
-- [ ] **L18** Tombol WhatsApp dan "Buat link tes" **tidak ada** di bilah massal —
-      keduanya memang harus satu per satu.
+- [ ] **L18** Tombol **WhatsApp tidak ada** di bilah massal — tombol kirim
+      terakhirnya ditekan manusia, jadi massal di sana cuma berarti membuka
+      tiga puluh jendela sekaligus. Yang **boleh** massal sejak 22 Agu 2026:
+      kirim form screening lewat email (tab "Lolos CV", diuji L48–L56) dan
+      kirim link tes (tab "Siap kirim tes", diuji L65–L71).
 
 ### Jendela mengambang
 
@@ -616,6 +619,99 @@ lanjut interview.
       bilah massalnya hanya memuat **Tidak lolos**.
 - [ ] **L39** Di tab **"Tidak lolos"** masih ada tombol membuka sesi untuk yang gugur
       setelah tes, supaya alasannya bisa dibaca kembali.
+
+### Tandai lolos CV menanyakan lowongannya
+
+- [ ] **L40** Di tab "Belum screening", tekan **Tandai lolos CV** → terbuka jendela
+      mengambang, bukan langsung tersimpan. Ketikan asli lamarannya ("melamar:
+      …") tetap tertulis di atas.
+- [ ] **L41** Pilih **jenjang jabatan** → kotak **posisi** hanya berisi lowongan
+      dengan jenjang itu. Ganti jenjangnya → posisi yang tadi terpilih **terlepas**,
+      tidak tertinggal sebagai pilihan yang tidak cocok.
+- [ ] **L42** Lowongan yang belum dirinci HRD muncul di bawah jenjang **"(belum
+      dirinci)"** — tidak hilang dari daftar.
+- [ ] **L43** Begitu posisi dipilih, muncul kotak **"Yang akan diterima orang ini"**
+      berisi naskah, form, dan paket tes. Cocokkan dengan halaman Lowongan.
+- [ ] **L44** Pilih lowongan yang **belum punya naskah** → muncul peringatan kuning
+      yang menyebut halaman mana yang harus dibuka, **tapi tombol Simpan tetap
+      bisa ditekan** — menandai lolos CV tidak mengirim apa pun.
+- [ ] **L45** Simpan → orangnya pindah ke tab "Lolos CV", **tidak ada email yang
+      terkirim**, dan kabar di layar menyebut nama lowongannya.
+- [ ] **L46** Buka jendelanya lagi untuk orang yang sama → lowongan yang tadi
+      dipilih **sudah terisi**, bukan kosong.
+- [ ] **L47** Buka jendela untuk orang lain yang lowongannya belum ditetapkan →
+      kotak jenjang **kosong**, bukan membawa pilihan dari orang sebelumnya.
+
+### Kirim form screening massal lewat email
+
+**Butuh migrasi `20260822120000_tautan_screening_surat`.** Sebelum itu
+dijalankan, seluruh butir di bagian ini gagal.
+
+- [ ] **L48** Di tab "Lolos CV", centang tiga orang → bilah massal memuat **"Kirim
+      form screening lewat email…"** dan **"Tidak lolos…"** saja.
+- [ ] **L49** Tekan tombolnya → jendela konfirmasi menyebut jumlah orang dan masa
+      berlaku tautannya.
+- [ ] **L50** Jalankan → kemajuannya terlihat (1/3, 2/3, 3/3), ketiganya pindah ke
+      tab **"Form dikirim"**.
+- [ ] **L51** Periksa kotak masuk salah satu kandidat → suratnya masuk, **tautannya
+      bisa dibuka**, dan isinya naskah + form sesuai lowongan orang itu.
+- [ ] **L52** Kirim ke dua orang dengan **lowongan berbeda** → keduanya menerima
+      naskah dan form yang berbeda. Kalau sama, paketnya tidak terbaca per orang
+      dan itu kerusakan.
+- [ ] **L53** Sertakan satu orang yang **lowongannya belum punya naskah** →
+      namanya **disebutkan** di pesan gagal, dan sisanya tetap terkirim.
+- [ ] **L54** Matikan SMTP (atau pakai alamat yang pasti gagal) → tautannya **tetap
+      terbit**, pesannya membedakan "tautan terbit tapi suratnya gagal" dari
+      "gagal seluruhnya", dan barisnya muncul di **Surat belum terkirim**.
+- [ ] **L55** Dari **Surat belum terkirim**, tekan kirim ulang → yang dikirim
+      **tautan yang SAMA**, bukan tautan baru. Buka keduanya: alamatnya identik.
+      Kalau berbeda, kandidat memegang dua tautan dan satu di antaranya pasti ada
+      yang lupa dibuka.
+- [ ] **L56** Tombol **WhatsApp tetap ada** di tab "Form dikirim", satu per satu,
+      dan tautan yang dibukanya sama dengan yang dikirim lewat email.
+
+### Tinjauan jawaban jadi jendela mengambang
+
+- [ ] **L57** Menu **"Jawaban screening"** sudah **tidak ada**. Lencana merah
+      jumlah yang belum ditinjau sekarang menempel di menu **Progress rekrutmen**.
+- [ ] **L58** Alamat `/hrd/screening/jawaban` **tidak bisa dibuka lagi** (404).
+- [ ] **L59** Di tab **"Form masuk"**, tekan **Tinjau jawabannya** → terbuka jendela
+      mengambang berisi seluruh pertanyaan dan jawabannya, bernomor **menyeluruh**
+      (bukan mulai dari 1 lagi tiap form).
+- [ ] **L60** Pertanyaan wajib yang kosong ditandai **kuning**; yang tidak wajib dan
+      dilewati tampil abu-abu biasa. Bedanya harus terlihat.
+- [ ] **L61** Kalau pilihan kandidat berbeda dari lowongan yang tercatat, muncul
+      kotak kuning "Pilihan kandidat berbeda dari yang tercatat" — **bukan** sebagai
+      kesalahan.
+- [ ] **L62** Tekan **Lanjutkan psikotes** → jendelanya tertutup, orangnya pindah ke
+      tab **"Siap kirim tes"**, dan kabar di layar menyebut bahwa **belum ada yang
+      dikirim**. Tidak ada link tes yang dibuat.
+- [ ] **L63** Tekan **Cadangan** → pindah ke tab "Cadangan". Tekan **Tidak lolos** →
+      pindah ke tab "Tidak lolos". Keduanya **tidak mengirim surat**.
+- [ ] **L64** Buka jendela untuk tautan yang **belum dijawab** → tombol keputusan
+      **tidak muncul**, diganti keterangan. Coba juga lewat API langsung — server
+      harus menolaknya, bukan cuma tombolnya yang disembunyikan.
+
+### Kirim link tes satu klik
+
+- [ ] **L65** Di tab **"Siap kirim tes"**, tombolnya **"Kirim link tes"** — tidak ada
+      daftar centang tes sama sekali.
+- [ ] **L66** Tekan → jendela konfirmasi menyebut **lowongan, jumlah orang, dan kode
+      tesnya**. Cocokkan dengan paket di halaman Lowongan.
+- [ ] **L67** Jalankan → link dibuat, undangan terkirim lewat email, orangnya pindah
+      ke tab "Dikirim tes". Tes yang muncul di halaman kandidat **persis** isi
+      paketnya.
+- [ ] **L68** Centang beberapa orang dengan **lowongan berbeda** → jendela
+      mengelompokkan mereka per lowongan dengan tes masing-masing, dan setelah
+      dikirim tiap orang mendapat paketnya sendiri.
+- [ ] **L69** Sertakan orang yang lowongannya **belum punya paket tes** → dia
+      dikelompokkan terpisah dengan sebab "paket tes lowongannya masih kosong",
+      **namanya disebut**, dan tombol kirim hanya mengirim ke yang bisa.
+- [ ] **L70** Orang yang **belum terhubung ke lowongan mana pun** juga ditolak
+      dengan sebabnya sendiri, bukan dikirimi sesi tanpa tes.
+- [ ] **L71** Panel **"Buat link kandidat"** di halaman **Kandidat** masih
+      memperbolehkan memilih tes satu per satu — itu jalur pengecualiannya, dan
+      harus tetap ada.
 
 ---
 

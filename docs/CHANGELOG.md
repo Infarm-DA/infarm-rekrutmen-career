@@ -8,6 +8,82 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 22 Agustus 2026
 
+### Empat penyederhanaan alur — Tahap 3 Bagian A
+
+Nomor 6, 7, 8, dan 9 pada tabel urutan Bagian A.
+
+| Yang berubah bagi HRD | |
+|---|---|
+| **Tandai lolos CV** | menanyakan lowongannya (jenjang + posisi), dan menampilkan naskah, form, serta tes yang akan diterima |
+| **Kirim form screening** | bisa **massal, lewat email**, di tab "Lolos CV" |
+| **Tinjau jawaban** | jendela mengambang di tab "Form masuk"; halaman tersendiri dihapus |
+| **Kirim link tes** | satu tombol, tesnya dari paket lowongan — tidak ditanyakan lagi |
+
+**Tandai lolos CV menanyakan lowongannya.** Dua kotak pilihan yang **menyaring
+satu daftar** — jenjang dulu, lalu posisi — bukan dua daftar yang berdiri
+sendiri; kalau berdiri sendiri, HRD bisa memilih pasangan yang tidak punya baris
+di daftar lowongan. Ditanyakan di sini karena dari pilihan itulah naskah, form
+screening, dan paket tes orang itu ditentukan; kalau ditunda sampai link tes
+dibuat, kandidat sudah menerima form yang salah dan tidak ada cara
+memperbaikinya selain menerbitkan tautan baru. Jendelanya menampilkan akibat
+pilihannya **sebelum** tombolnya ditekan.
+
+**Kirim form screening massal — lewat email, bukan WhatsApp.** Aplikasi ini
+tidak pernah mengirim WhatsApp sendiri: tombol kirim terakhirnya ditekan
+manusia, jadi "massal" di sana cuma berarti membuka tiga puluh jendela sekaligus.
+Naskah dan formnya dibaca dari **lowongan masing-masing**, jadi satu tindakan
+boleh mengirim dua belas tautan yang isinya berbeda-beda. **Tautannya sama**
+dengan yang dibuka lewat tombol WhatsApp, bukan tautan kedua.
+
+Nilai baru **`JenisSurat.TAUTAN_SCREENING`** supaya kegagalannya punya tempat di
+"Surat belum terkirim" — tanpa itu, kandidat yang tautannya tidak sampai hanya
+menghilang. Mengirim ulang dari sana memakai **tautan yang sama**, menyimpang
+dari undangan tes yang justru menerbitkan link baru; sebabnya tanda tangan link
+tes memang tidak pernah disimpan, sedangkan tanda tangan tautan screening adalah
+HMAC atas `tokenId` yang tersimpan. Kuncinya tetap dari env, bukan dari database.
+
+**Tinjauan jawaban jadi jendela mengambang**, dan halaman
+`/hrd/screening/jawaban` **dihapus**. Ia menampilkan daftar yang sama dengan yang
+sudah ada di tab "Form masuk", dan dua daftar yang menjawab pertanyaan yang sama
+pasti berselisih angkanya suatu hari. Lencana merahnya pindah ke menu Progress
+rekrutmen. Isi jawabannya dibaca saat jendelanya dibuka, bukan ikut dimuat
+bersama 300 lamaran.
+
+**Kirim link tes satu klik.** Tesnya dibaca dari paket lowongan dan tidak
+ditanyakan lagi — pertanyaan yang muncul seratus kali dengan jawaban yang sama
+seratus kali bukan kehati-hatian, karena tiap kemunculannya menambah satu
+kemungkinan salah centang. Boleh **massal**, dan keberatan lamanya hilang bukan
+diabaikan: tidak ada pilihan borongan sama sekali, tiap orang memakai paketnya
+sendiri.
+
+**Yang harus dijaga sesudah ini:**
+
+- **Paket tes berhenti jadi "usulan" pada jalur utama.** Konsekuensinya diterima
+  terang-terangan: kalau paket lowongannya salah, seluruh kandidat lowongan itu
+  menerima tes yang salah, dan tidak ada layar yang menanyakan ulang — karena itu
+  jendela konfirmasinya menyebut isi paketnya per lowongan. Pengecualian
+  dikerjakan dari panel pembuatan link di halaman **Kandidat**, yang masih
+  memperbolehkan memilih tes satu per satu.
+- **`positionId` yang ditetapkan HRD menang atas ketikan `positionApplied`.**
+  Sejak lowongan ditanyakan di muka, yang pertama keputusan orang dan yang kedua
+  cuma ejaan yang terlanjur ada di subjek email.
+- **Pemetaan jawaban screening ke bentuk yang dibaca layar cuma di satu tempat**
+  (`src/lib/screening-tampil.ts`, murni). Dua pemetaan untuk satu bentuk data
+  pasti berselisih suatu hari.
+
+**Satu migrasi menunggu:** `20260822120000_tautan_screening_surat` — satu nilai
+enum, `ALTER TYPE … ADD VALUE`, tidak menyentuh satu baris data pun. Sampai
+dijalankan, pengiriman form screening lewat email gagal.
+
+**File utama:** `src/lib/screening-tampil.ts` (baru, murni) ·
+`src/app/hrd/_ui/TinjauJawaban.tsx` (baru) · `src/lib/screening-paket.ts`
+(`ringkasSemuaLowongan()`) · `src/lib/screening-token.ts`
+(`rebuildScreeningLink()`) · `src/lib/mailer.ts` (`kirimTautanScreening()`) ·
+`src/lib/pengiriman.ts` (`sasaranDariKunci()`) ·
+`src/app/api/hrd/lamaran/[id]/route.ts` · `src/app/api/hrd/screening/tautan/route.ts` ·
+`src/app/hrd/lamaran/LamaranList.tsx` · **dihapus:** `src/app/hrd/screening/jawaban/`
+
+---
 ### Progress rekrutmen: lima belas tab, satu tindakan per tab — Tahap 2 Bagian A
 
 Halaman **Lamaran masuk** berganti nama jadi **Progress rekrutmen** — ia sudah

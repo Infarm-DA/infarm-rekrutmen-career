@@ -14,6 +14,7 @@ const judulJenis: Record<JenisSurat, string> = {
   PENOLAKAN_TEST: 'Pemberitahuan tidak lolos tes',
   JADWAL_INTERVIEW: 'Undangan interview',
   JADWAL_INTERVIEW_INTERNAL: 'Jadwal interview untuk pewawancara',
+  TAUTAN_SCREENING: 'Tautan form screening',
 };
 
 export default async function SuratPage() {

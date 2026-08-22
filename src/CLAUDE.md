@@ -754,6 +754,24 @@ berganti, sedangkan judul naskah dikarang orang dan pasti disunting suatu hari.
 Aturannya di `src/lib/screening-paket.ts`. Inilah yang menjawab kebutuhan HRD
 "lowongan A memakai tes a,b,c dan form a,b,c".
 
+**Sejak 22 Agustus 2026 paket tes MENGIKAT pada jalur utama.** Tombol "Kirim
+link tes" di tab "Siap kirim tes" membacanya dari lowongan orang itu dan **tidak
+menanyakannya lagi** — pertanyaan yang muncul seratus kali dengan jawaban yang
+sama seratus kali bukan kehati-hatian, karena tiap kemunculannya menambah satu
+kemungkinan salah centang yang baru ketahuan setelah kandidat mengerjakan tes
+yang keliru. Konsekuensinya diterima terang-terangan: **kalau paket lowongannya
+salah, seluruh kandidat lowongan itu menerima tes yang salah**, dan tidak ada
+layar yang menanyakan ulang. Karena itu jendela konfirmasinya menyebut isi
+paketnya per lowongan sebelum tombolnya ditekan.
+
+Pengecualian tetap ada, hanya tidak dari tab itu: panel pembuatan link di
+halaman **Kandidat** masih memperbolehkan memilih tes satu per satu, dan di
+situlah kandidat yang memang perlu perlakuan berbeda dilayani. Di API, itu
+bedanya `testCodes` yang diisi versus dikosongkan.
+
+Kalimat lama di bawah ini berlaku untuk **paket form screening**, dan untuk
+panel Kandidat:
+
 Paket itu **usulan, bukan paksaan**: panel pembuatan link mengisinya lebih dulu
 dan menang atas tebakan riwayat, tetapi HRD masih boleh mengubahnya. Kalau
 dipaksakan, orang akan membuat lowongan palsu demi menyiasatinya.
@@ -1007,13 +1025,32 @@ dikirimi tautan" tempatnya di `tahap.ts` bersama dua tahap lain yang belum ada
 sekarang berarti dua tempat yang menjawab pertanyaan yang sama, dan keduanya
 pasti menyimpang.
 
-#### Meninjau jawaban screening (20 Agustus 2026)
+#### Meninjau jawaban screening (20 Agustus 2026, dipindah 22 Agustus)
 
-Halaman `/hrd/screening/jawaban`, dengan lencana merah di menu berisi jumlah
-yang belum ditinjau. Lencana dipakai di sini dengan alasan yang sama seperti
-surat gagal terkirim: kandidat di tahap ini sudah menyetujui perjanjian dan
-sedang menunggu kabar, dan keterlambatannya tidak menimbulkan keluhan dari siapa
-pun — orangnya cuma pergi melamar ke tempat lain.
+**Jendela mengambang di tab "Form masuk"** pada halaman Progress rekrutmen —
+komponennya `src/app/hrd/_ui/TinjauJawaban.tsx`.
+
+Halaman tersendiri `/hrd/screening/jawaban` **dihapus** (22 Agustus 2026). Ia
+menampilkan daftar yang sama dengan yang sudah ada di tab itu, dan dua daftar
+yang menjawab pertanyaan yang sama pasti berselisih angkanya suatu hari — lalu
+yang membacanya tidak punya cara tahu mana yang benar. Route API-nya **tetap**
+(`/api/hrd/screening/jawaban/[id]`), dan sekarang punya `GET` yang melayani
+jendela itu.
+
+**Isi jawabannya dibaca saat jendelanya dibuka**, bukan ikut dimuat bersama
+daftar lamaran: satu jawaban memuat seluruh pertanyaan beserta isiannya, dan
+memuat itu untuk 300 lamaran berarti mengirim ratusan jawaban ke browser yang
+hampir semuanya tidak akan dibuka siapa pun.
+
+Pemetaan baris database → bentuk yang dibaca layar ada di
+`src/lib/screening-tampil.ts`, **murni**, satu tempat. Sebelumnya ia menempel
+di halaman yang dihapus itu; kalau ikut ditulis ulang di jendela barunya, dua
+pemetaan untuk satu bentuk data pasti berselisih suatu hari.
+
+**Lencana merahnya pindah ke menu Progress rekrutmen.** Alasan lencananya tetap
+sama seperti surat gagal terkirim: kandidat di tahap ini sudah menyetujui
+perjanjian dan sedang menunggu kabar, dan keterlambatannya tidak menimbulkan
+keluhan dari siapa pun — orangnya cuma pergi melamar ke tempat lain.
 
 Tiga keputusan: **LANJUT · CADANGAN · TIDAK_LOLOS**, tersimpan di
 `screening_submissions` bersama catatan, siapa memutuskan, dan kapan.
@@ -1057,9 +1094,15 @@ sebagai temuan yang perlu diperiksa orang.
 
 Yang **belum** ada:
 
-- **Pengiriman tautan screening lewat email dari aplikasi**, untuk pelamar yang
-  nomornya tidak ada atau tidak terbaca. Sekarang tautannya disalin lalu dikirim
-  HRD sendiri.
+- ~~Pengiriman tautan screening lewat email dari aplikasi~~ — **sudah ada sejak
+  22 Agustus 2026**, beserta `JenisSurat.TAUTAN_SCREENING` supaya kegagalannya
+  ikut tercatat di "Surat belum terkirim". Lihat "Tindakan massal" di bawah.
+  Mengirim ulang dari halaman itu memakai **tautan yang sama**, bukan tautan
+  baru — menyimpang dari undangan tes, dan menyimpangnya beralasan: tanda tangan
+  link tes memang tidak bisa disusun ulang (tidak pernah disimpan), sedangkan
+  tanda tangan tautan screening adalah HMAC atas `tokenId` yang tersimpan, jadi
+  server bisa menyusunnya kembali. Kuncinya sendiri dari env, bukan dari
+  database — bocornya isi database tetap tidak cukup untuk mengarang tautan.
 
 ### Progress rekrutmen: tab mengikuti urutan proses (22 Agustus 2026)
 
@@ -1198,6 +1241,41 @@ sengaja ditaruh di **akhir** daftar: urutan nilai enum Postgres menentukan hasil
 `ORDER BY`, dan menyisipkannya di tengah menuntut enum-nya dibuat ulang beserta
 seluruh kolom yang memakainya.
 
+**Sejak 22 Agustus 2026 tombol itu menanyakan LOWONGANNYA lebih dulu**, lewat
+jendela mengambang berisi dua kotak pilihan: jenjang jabatan lalu posisi.
+Pilihannya disimpan sebagai `Application.positionId`.
+
+Ditanyakan **di sini**, bukan nanti saat link tes dibuat, karena dari pilihan
+itulah naskah, form screening, dan paket tes orang itu ditentukan. Kalau
+ditunda, kandidat sudah menerima form yang salah dan tidak ada cara
+memperbaikinya selain menerbitkan tautan baru. Jendelanya menampilkan naskah,
+form, dan paket tes yang akan diterima — **sebelum** tombolnya ditekan.
+
+Tiga hal yang dijaga di sana:
+
+- **Dua kotak itu MENYARING SATU DAFTAR**, bukan dua daftar yang berdiri
+  sendiri. Kalau berdiri sendiri, HRD bisa memilih pasangan jenjang+posisi yang
+  tidak punya baris di daftar lowongan — dan yang tersimpan jadi lowongan
+  karangan, atau tidak tersimpan sama sekali.
+- **Lowongan yang belum dirinci tetap bisa dipilih**, di bawah jenjang
+  "(belum dirinci)". Menyembunyikannya berarti sebagian besar daftar lama
+  hilang dari layar tanpa ada yang menyebutkan ke mana.
+- **Halangan ditampilkan tapi tidak menutup tombolnya.** Menandai lolos CV
+  tidak mengirim apa pun; yang benar-benar tertahan adalah pengiriman
+  tautannya nanti, di tempat yang bisa menerangkan sebabnya.
+
+**Kandidat tetap boleh mengubahnya lewat form screening**, dan perubahannya
+bukan kesalahan — sudah ditandai kuning ("melamar sebagai X, memilih Y"). Yang
+**tidak** ikut berubah kalau ia mengganti pilihannya: naskah, form, dan paket
+tes yang sudah dikirim, semuanya dibekukan saat tautan diterbitkan.
+
+Ikutannya di `BUAT_LINK`: **`positionId` yang sudah ditetapkan HRD menang atas
+`positionApplied`.** Sejak lowongan ditanyakan di muka, yang pertama adalah
+keputusan orang sedangkan yang kedua cuma ejaan yang terlanjur ada di subjek
+email. Kalau ketikan yang menang, naskah dan paket tes yang sudah dipilih bisa
+tertimpa baris lowongan lain yang namanya kebetulan mirip — tanpa memunculkan
+error.
+
 **Titik hijau pada tab menandai yang menunggu HRD** (`tabMenungguHrd()`). Tanpa
 itu, lima belas angka berjajar sama-sama terlihat seperti pekerjaan, padahal
 sebagian sedang menunggu orang lain.
@@ -1226,9 +1304,25 @@ semuanya. Dua sebabnya:
 Kemajuannya ditampilkan (`3/12`) karena pengiriman berurutan memang lambat, dan
 layar yang diam membuat orang menekan tombolnya dua kali.
 
-**Yang TIDAK bisa massal, dan itu disengaja:** WhatsApp (yang menekan kirim
-manusia) dan pembuatan link tes (menuntut memilih tes untuk masing-masing orang;
-pilihan borongan berarti sebagian mengerjakan tes yang tidak sesuai posisinya).
+**Yang TIDAK bisa massal, dan itu disengaja:** hanya **WhatsApp** — tombol
+kirim terakhirnya ditekan manusia, jadi "massal" di sana cuma berarti membuka
+tiga puluh jendela sekaligus, dan itu cara paling mudah mengirim tautan ke orang
+yang salah.
+
+**Pembuatan link tes sekarang BISA massal** (22 Agustus 2026), dan keberatan
+lamanya hilang bukan diabaikan. Keberatannya dulu: pilihan borongan membuat
+sebagian orang mengerjakan tes yang tidak sesuai posisinya. Sekarang tidak ada
+pilihan borongan sama sekali — tiap kandidat memakai paket lowongannya sendiri,
+jadi dua belas orang bisa menerima dua belas susunan tes yang berbeda dalam satu
+tindakan. Hanya di tab "Siap kirim tes".
+
+**Tautan form screening juga bisa massal, lewat EMAIL** (22 Agustus 2026), di
+tab "Lolos CV". Naskah dan formnya dibaca dari lowongan masing-masing: satu
+tindakan boleh mengirim dua belas tautan yang isinya berbeda-beda; yang tidak
+boleh adalah satu naskah dipilih di layar lalu dikenakan ke dua belas orang yang
+lowongannya berbeda. **Tautannya sama** dengan yang dibuka lewat tombol
+WhatsApp, bukan tautan kedua — satu orang yang memegang dua tautan berarti satu
+di antaranya pasti ada yang lupa dibuka.
 
 **Centangan dikosongkan tiap ganti tab.** Tindakan massal yang masih membawa
 pilihan dari tab lain akan mengenai orang yang tidak sedang dilihat siapa pun.

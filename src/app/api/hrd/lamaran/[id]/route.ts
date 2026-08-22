@@ -6,7 +6,7 @@ import { getApiHrdUser } from '@/lib/guards';
 import { createTestSession, tandaiUndanganTerkirim } from '@/lib/sessions';
 import { kirimPenolakan, kirimUndanganTest } from '@/lib/mailer';
 import { catatKirim } from '@/lib/pengiriman';
-import { pastikanPosisi } from '@/lib/posisi';
+import { paketLowongan, pastikanPosisi } from '@/lib/posisi';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,10 +32,40 @@ const bodySchema = z.discriminatedUnion('action', [
    *
    * Tidak mengirim surat apa pun.
    */
-  z.object({ action: z.literal('LOLOS_CV'), note: z.string().max(2000).optional() }),
+  z.object({
+    action: z.literal('LOLOS_CV'),
+    note: z.string().max(2000).optional(),
+    /**
+     * Lowongan yang ditetapkan HRD untuk pelamar ini.
+     *
+     * Ditanyakan DI SINI, bukan nanti saat link tes dibuat, karena dari
+     * pilihan inilah naskah, form screening, dan paket tes orang itu
+     * ditentukan. Kalau ditunda, kandidat sudah menerima form yang salah
+     * dan tidak ada cara memperbaikinya selain menerbitkan tautan baru.
+     *
+     * Boleh kosong: daftar lowongan belum tentu sudah dirinci HRD, dan
+     * mewajibkannya berarti menutup tombol ini untuk semua orang sampai
+     * perincian itu selesai. Yang kosong akan tertahan nanti, di tempat
+     * yang bisa menerangkan sebabnya.
+     */
+    positionId: z.string().min(1).nullish(),
+  }),
   z.object({
     action: z.literal('BUAT_LINK'),
-    testCodes: z.array(z.string().min(1)).min(1),
+    /**
+     * Tes yang akan dikerjakan. **Boleh kosong**, dan itu jalur utamanya.
+     *
+     * Kosong berarti "pakai paket lowongannya" — pertanyaan yang sudah
+     * dijawab sekali di halaman Lowongan tidak ditanyakan lagi seratus kali,
+     * dan setiap kali ditanyakan ada kemungkinan salah centang yang baru
+     * ketahuan setelah kandidat mengerjakan tes yang keliru.
+     *
+     * Diisi hanya untuk pengecualian, dari panel pembuatan link di halaman
+     * Kandidat. Konsekuensinya diterima terang-terangan: kalau paket
+     * lowongannya salah, SELURUH kandidat lowongan itu menerima tes yang
+     * salah, dan tidak ada layar yang menanyakan ulang.
+     */
+    testCodes: z.array(z.string().min(1)).min(1).optional(),
     validForDays: z.number().int().min(1).max(90).default(7),
     /**
      * Posisi yang dilamar, diketik/disetujui HRD saat membuat link.
@@ -98,17 +128,44 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         return NextResponse.json({ ok: true, email });
       }
 
-      case 'LOLOS_CV':
+      case 'LOLOS_CV': {
+        /**
+         * Lowongan diperiksa ADA sebelum disimpan.
+         *
+         * Kalau tidak, id yang keliru tersimpan begitu saja lewat
+         * `onDelete: SetNull` yang baru bekerja saat barisnya dihapus —
+         * dan yang terjadi bukan error, melainkan pelamar yang tercatat
+         * pada lowongan yang tidak ada, lalu tertahan saat tautannya
+         * hendak dikirim tanpa sebab yang bisa dibaca.
+         */
+        if (body.positionId) {
+          const ada = await prisma.position.findUnique({
+            where: { id: body.positionId },
+            select: { id: true },
+          });
+          if (!ada) {
+            return NextResponse.json(
+              { message: 'Lowongan yang dipilih tidak ditemukan.' },
+              { status: 400 },
+            );
+          }
+        }
+
         await prisma.application.update({
           where: { id: lamaran.id },
           data: {
             status: ApplicationStatus.LOLOS_CV,
             note: body.note || null,
+            // `undefined` = jangan disentuh. Membedakannya dari `null`
+            // penting: HRD yang membuka jendela ini tanpa memilih apa pun
+            // tidak sedang menghapus lowongan yang sudah tercatat.
+            ...(body.positionId === undefined ? {} : { positionId: body.positionId }),
             handledById: user.id,
             handledAt: new Date(),
           },
         });
         return NextResponse.json({ ok: true });
+      }
 
       case 'TUNDA':
         await prisma.application.update({
@@ -141,28 +198,70 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           );
         }
 
-        const { session, link, expiresAt } = await createTestSession({
-          testCodes: body.testCodes,
-          invitedEmail: lamaran.applicantEmail,
-          validForDays: body.validForDays,
-          createdById: user.id,
-        });
-
         // Posisi yang kosong tidak menimpa yang sudah ada — lamaran dari CSV
         // sudah membawa posisinya sendiri, dan kotak yang tidak sengaja
         // dikosongkan tidak boleh menghapusnya.
         const posisi = body.positionApplied?.trim();
 
         /**
-         * Ketikan posisi dicocokkan ke daftar lowongan di sini — di titik yang
-         * SAMA dengan tempat orangnya menekan tombol.
+         * Lowongan yang berlaku untuk lamaran ini.
          *
-         * Kalau pemetaannya ditunda ke pekerjaan berkala, akan selalu ada
-         * jeda ketika lamaran sudah masuk tapi belum terhitung di lowongan mana
-         * pun, dan angka corong yang dibaca pada jeda itu salah tanpa tanda apa
-         * pun. Lowongan yang belum ada dibuatkan sekarang juga.
+         * Ketikan posisi dicocokkan ke daftar lowongan di sini — di titik yang
+         * SAMA dengan tempat orangnya menekan tombol. Kalau pemetaannya ditunda
+         * ke pekerjaan berkala, akan selalu ada jeda ketika lamaran sudah masuk
+         * tapi belum terhitung di lowongan mana pun, dan angka corong yang dibaca
+         * pada jeda itu salah tanpa tanda apa pun.
+         *
+         * **Yang sudah ditetapkan HRD menang atas ketikan bebasnya.** Sejak
+         * "Tandai lolos CV" menanyakan lowongannya, `positionId` adalah keputusan
+         * orang, sedangkan `positionApplied` cuma ejaan yang terlanjur ada di
+         * subjek email. Kalau ketikan yang menang, naskah dan paket tes yang
+         * sudah dipilih HRD bisa tertimpa baris lowongan lain yang namanya
+         * kebetulan mirip — tanpa memunculkan error.
          */
-        const positionId = await pastikanPosisi(posisi ?? lamaran.positionApplied);
+        const positionId = posisi
+          ? await pastikanPosisi(posisi)
+          : (lamaran.positionId ?? (await pastikanPosisi(lamaran.positionApplied)));
+
+        /**
+         * Tes yang dikerjakan: dari paket lowongan, kecuali kalau dipilih sendiri.
+         *
+         * Ditolak di sini, sebelum sesinya dibuat. Sesi tanpa tes bukan tes yang
+         * lebih pendek — ia sesi yang tidak bisa diselesaikan siapa pun, dan
+         * kandidatnya tersangkut di halaman yang tidak punya tombol lanjut.
+         */
+        let kodeTes = body.testCodes ?? [];
+        if (kodeTes.length === 0) {
+          if (!positionId) {
+            return NextResponse.json(
+              {
+                message:
+                  'Lamaran ini belum terhubung ke lowongan mana pun, jadi paket tesnya tidak bisa dibaca. Tetapkan lowongannya lewat “Tandai lolos CV”, atau pilih tesnya sendiri dari halaman Kandidat.',
+              },
+              { status: 400 },
+            );
+          }
+          const paket = await paketLowongan(positionId);
+          // Tes yang sedang dimatikan dikeluarkan — createTestSession() akan
+          // menolaknya juga, tapi di sini pesannya bisa menyebut lowongannya.
+          kodeTes = paket.filter((t) => t.aktif).map((t) => t.kode);
+          if (kodeTes.length === 0) {
+            return NextResponse.json(
+              {
+                message:
+                  'Lowongan untuk lamaran ini belum punya paket tes yang aktif. Susun paketnya di halaman Lowongan — link tanpa tes adalah sesi yang tidak bisa diselesaikan siapa pun.',
+              },
+              { status: 400 },
+            );
+          }
+        }
+
+        const { session, link, expiresAt } = await createTestSession({
+          testCodes: kodeTes,
+          invitedEmail: lamaran.applicantEmail,
+          validForDays: body.validForDays,
+          createdById: user.id,
+        });
 
         await prisma.application.update({
           where: { id: lamaran.id },
@@ -192,7 +291,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         // errornya diteruskan, link yang sudah dibuat akan hilang selamanya:
         // signature-nya tidak pernah disimpan.
         const namaTest = await prisma.testDefinition.findMany({
-          where: { code: { in: body.testCodes }, isActive: true },
+          where: { code: { in: kodeTes }, isActive: true },
           orderBy: [{ code: 'asc' }, { version: 'desc' }],
           distinct: ['code'],
           select: { name: true },

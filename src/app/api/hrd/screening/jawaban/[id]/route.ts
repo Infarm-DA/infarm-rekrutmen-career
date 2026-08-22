@@ -3,7 +3,8 @@ import { HasilTinjauanScreening } from '@prisma/client';
 import { z } from 'zod';
 import { getApiHrdUser } from '@/lib/guards';
 import { ScreeningError } from '@/lib/screening-store';
-import { tinjauJawaban } from '@/lib/screening-link';
+import { jawabanSatu, tinjauJawaban } from '@/lib/screening-link';
+import { susunBarisJawaban } from '@/lib/screening-tampil';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +28,24 @@ const schema = z.object({
   ]),
   catatan: z.string().max(2000).nullable().optional(),
 });
+
+/**
+ * Satu jawaban screening, untuk jendela tinjauan di halaman Progress rekrutmen.
+ *
+ * Dibaca saat jendelanya dibuka, bukan ikut dimuat bersama daftar lamaran —
+ * lihat catatan pada `jawabanSatu()`. Pemetaannya lewat `susunBarisJawaban()`
+ * yang sama dengan yang dipakai layar mana pun, supaya tidak ada dua versi.
+ */
+export async function GET(_req: Request, { params }: { params: { id: string } }) {
+  const user = await getApiHrdUser();
+  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+
+  const baris = await jawabanSatu(params.id);
+  if (!baris) {
+    return NextResponse.json({ message: 'Jawaban tidak ditemukan.' }, { status: 404 });
+  }
+  return NextResponse.json({ ok: true, baris: susunBarisJawaban(baris, new Date()) });
+}
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   const user = await getApiHrdUser();

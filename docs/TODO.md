@@ -60,12 +60,36 @@ tabnya disusun ulang, dan tombolnya dirapikan jadi satu tindakan utama per tab.
 - ⬜ **Belum diuji terhadap database** — daftar ujinya bagian **L** di
   `uji-manual.md`, sekarang 39 butir
 
-### Tahap 3–7 — ⬜ belum dimulai
+### Tahap 3. Empat penyederhanaan alur — ✅ selesai 22 Agu 2026
 
-Ringkasnya: (3) tandai lolos CV dengan dropdown + kirim form massal lewat email +
-tinjauan jadi jendela mengambang + kirim link tes satu klik, (4) **penyimpanan
-berkas**, (5) buka kembali sesi + tab interview, (6) offering, (7) memuat menurut
-tab.
+Nomor 6, 7, 8, 9 pada tabel urutan.
+
+- ✅ **Tandai lolos CV menanyakan lowongannya** (nomor 6) — jendela mengambang
+  berisi jenjang jabatan + posisi, dua kotak yang menyaring satu daftar. Naskah,
+  form, dan paket tes yang akan diterima ditampilkan sebelum tombolnya ditekan
+- ✅ Ikutannya: `positionId` yang ditetapkan HRD **menang atas** ketikan
+  `positionApplied` saat link tes dibuat
+- ✅ **Kirim form screening massal lewat email** (nomor 7) di tab "Lolos CV".
+  Naskah & form dibaca dari lowongan masing-masing; satu permintaan per kandidat,
+  berurutan, yang gagal disebut namanya
+- ✅ Nilai baru `JenisSurat.TAUTAN_SCREENING` supaya kegagalannya masuk ke
+  "Surat belum terkirim". Kirim ulang memakai **tautan yang sama**, bukan tautan
+  baru — tanda tangannya HMAC atas `tokenId` yang tersimpan, jadi bisa disusun
+  ulang server (kuncinya dari env, bukan dari database)
+- ✅ **Tinjauan jawaban jadi jendela mengambang** (nomor 8) di tab "Form masuk";
+  halaman `/hrd/screening/jawaban` **dihapus**, lencananya pindah ke menu
+  Progress rekrutmen. Pemetaannya jadi satu tempat: `src/lib/screening-tampil.ts`
+- ✅ **Kirim link tes satu klik** (nomor 9) di tab "Siap kirim tes" — tesnya dari
+  paket lowongan, tidak ditanyakan lagi. Boleh massal, karena tiap orang memakai
+  paketnya sendiri
+- ⬜ **Migrasi `20260822120000_tautan_screening_surat` belum dijalankan** —
+  satu nilai enum. Sampai itu dijalankan, pengiriman form lewat email gagal
+- ⬜ Belum diuji terhadap database
+
+### Tahap 4–7 — ⬜ belum dimulai
+
+Ringkasnya: (4) **penyimpanan berkas**, (5) buka kembali sesi + tab interview,
+(6) offering, (7) memuat menurut tab.
 
 Catatan: tombol utama tab 8–12 sekarang **mengarah ke halaman sesi**, tempat
 panel jadwal/hasil/penawaran/masuk-kerja memang sudah ada. Memindahkannya jadi
@@ -129,8 +153,8 @@ yang tetap berlaku disebut di Lampiran A-lama pada `rencana-pengembangan.md`.
   keputusan LANJUT / CADANGAN / TIDAK_LOLOS beserta catatan dan jejaknya
 - ✅ Lencana merah di menu berisi jumlah yang belum ditinjau
 - ✅ Pilihan kandidat yang berbeda dari lowongan yang tercatat ditandai di layar
-- ⬜ Kirim tautan screening lewat **email** untuk yang nomornya tidak ada/tidak
-  terbaca. Butuh satu nilai `JenisSurat` baru supaya kegagalannya ikut tercatat
+- ✅ Kirim tautan screening lewat **email** — selesai 22 Agu 2026, beserta
+  `JenisSurat.TAUTAN_SCREENING`. Lihat Tahap 3 di atas
 - ⬜ Belum pernah dijalankan terhadap database — migrasinya belum masuk
 
 ### A3. Sub-tab halaman lamaran — ✅ selesai 20 Agu 2026

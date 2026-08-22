@@ -1,0 +1,182 @@
+import { tahapKandidat } from './tahap';
+import { tahapLabel } from './labels';
+
+/**
+ * Bentuk satu jawaban screening SEBAGAIMANA DIBACA LAYAR, beserta cara
+ * menyusunnya dari baris database.
+ *
+ * Berdiri di berkasnya sendiri karena dipakai dua tempat: route yang melayani
+ * jendela tinjauan di halaman Progress rekrutmen, dan komponen yang
+ * menggambarnya. Sebelum ini pemetaannya menempel di halaman
+ * `/hrd/screening/jawaban` — dan begitu tinjauannya pindah ke jendela
+ * mengambang, pemetaan yang sama akan ditulis dua kali. Dua pemetaan untuk satu
+ * bentuk data pasti berselisih suatu hari, dan bedanya cuma tampak sebagai dua
+ * layar yang tidak sepakat.
+ *
+ * **Modul ini MURNI** — tanpa database, tanpa env. Barisnya diterima sebagai
+ * argumen. Itu pula yang membuatnya boleh diimpor komponen layar: yang
+ * menyentuh Prisma tidak boleh ikut terbawa ke browser.
+ */
+
+export type BarisJawaban = {
+  id: string;
+  tahap: { kunci: string; text: string; cls: string } | null;
+  status: 'MENUNGGU' | 'SETUJU' | 'TIDAK_BERSEDIA';
+  dikirimKe: { nama: string | null; email: string | null; telepon: string | null };
+  diisi: {
+    nama: string | null;
+    email: string | null;
+    jabatan: string | null;
+    posisi: string | null;
+  };
+  lowonganTerbaca: { nama: string; jabatan: string | null; posisi: string | null } | null;
+  posisiDiketik: string | null;
+  formVersi: number | null;
+  pertanyaan: { id: string; nomor: number; label: string; wajib: boolean }[];
+  jawaban: unknown[];
+  dibuatPada: string;
+  berlakuSampai: string;
+  pertamaDibuka: string | null;
+  dijawabPada: string | null;
+  ditolakPada: string | null;
+  alasanTolak: string | null;
+  diterbitkanOleh: string | null;
+  tinjauan: {
+    hasil: 'LANJUT' | 'CADANGAN' | 'TIDAK_LOLOS';
+    catatan: string | null;
+    oleh: string | null;
+    pada: string | null;
+  } | null;
+  lamaranId: string | null;
+  sesiId: string | null;
+};
+
+/** Bentuk minimum baris database yang dibutuhkan `susunBarisJawaban()`. */
+export type BarisMentah = {
+  id: string;
+  status: 'MENUNGGU' | 'SETUJU' | 'TIDAK_BERSEDIA';
+  expiresAt: Date;
+  createdAt: Date;
+  firstAccessAt: Date | null;
+  agreedAt: Date | null;
+  declinedAt: Date | null;
+  alasanTolak: string | null;
+  namaTujuan: string | null;
+  emailTujuan: string | null;
+  teleponTujuan: string | null;
+  namaDiisi: string | null;
+  emailDiisi: string | null;
+  jabatanDiisi: string | null;
+  posisiDiisi: string | null;
+  jawaban: unknown;
+  hasilTinjauan: 'LANJUT' | 'CADANGAN' | 'TIDAK_LOLOS' | null;
+  catatanTinjauan: string | null;
+  reviewedAt: Date | null;
+  reviewedBy: { name: string } | null;
+  issuedBy: { name: string } | null;
+  position: { id: string; name: string; jabatan: string | null; posisi: string | null } | null;
+  application: {
+    id: string;
+    positionApplied: string | null;
+    testSessionId: string | null;
+  } | null;
+  agreement: { version: number | null };
+  forms: { form: { pertanyaan: { id: string; label: string; wajib: boolean }[] } }[];
+};
+
+export function susunBarisJawaban(b: BarisMentah, sekarang: Date): BarisJawaban {
+  /**
+   * Tahapnya dihitung lewat fungsi yang sama yang dipakai halaman lain, bukan
+   * disimpulkan sendiri dari kolom-kolomnya. Kesimpulan yang disusun dua kali
+   * pasti berbeda suatu hari, dan bedanya cuma tampak sebagai dua layar yang
+   * tidak sepakat.
+   *
+   * `sesi: null` disengaja: yang ditanyakan di sini adalah tahap TAUTANNYA.
+   */
+  const tahap = tahapKandidat(
+    {
+      screening: { status: b.status, expiresAt: b.expiresAt, hasilTinjauan: b.hasilTinjauan },
+      sesi: null,
+    },
+    sekarang,
+  );
+
+  return {
+    id: b.id,
+    tahap: tahap ? { ...tahapLabel[tahap], kunci: tahap } : null,
+    status: b.status,
+    dikirimKe: { nama: b.namaTujuan, email: b.emailTujuan, telepon: b.teleponTujuan },
+    diisi: {
+      nama: b.namaDiisi,
+      email: b.emailDiisi,
+      jabatan: b.jabatanDiisi,
+      posisi: b.posisiDiisi,
+    },
+    lowonganTerbaca: b.position
+      ? { nama: b.position.name, jabatan: b.position.jabatan, posisi: b.position.posisi }
+      : null,
+    posisiDiketik: b.application?.positionApplied ?? null,
+    formVersi: b.agreement.version,
+    // Pertanyaan dari SEMUA form yang ikut di tautan itu, urut. Nomornya
+    // dihitung menyeluruh, bukan per form: nomor yang berulang membuat dua baris
+    // jawaban tampak menjawab pertanyaan yang sama.
+    pertanyaan: b.forms.flatMap((f, fi) =>
+      f.form.pertanyaan.map((p, i) => ({
+        id: p.id,
+        nomor: b.forms.slice(0, fi).reduce((n, x) => n + x.form.pertanyaan.length, 0) + i + 1,
+        label: p.label,
+        wajib: p.wajib,
+      })),
+    ),
+    // JSONB — bentuknya diperiksa di layar, bukan dipercaya.
+    jawaban: Array.isArray(b.jawaban) ? (b.jawaban as unknown[]) : [],
+    dibuatPada: b.createdAt.toISOString(),
+    berlakuSampai: b.expiresAt.toISOString(),
+    pertamaDibuka: b.firstAccessAt?.toISOString() ?? null,
+    dijawabPada: b.agreedAt?.toISOString() ?? null,
+    ditolakPada: b.declinedAt?.toISOString() ?? null,
+    alasanTolak: b.alasanTolak,
+    diterbitkanOleh: b.issuedBy?.name ?? null,
+    tinjauan: b.hasilTinjauan
+      ? {
+          hasil: b.hasilTinjauan,
+          catatan: b.catatanTinjauan,
+          oleh: b.reviewedBy?.name ?? null,
+          pada: b.reviewedAt?.toISOString() ?? null,
+        }
+      : null,
+    lamaranId: b.application?.id ?? null,
+    sesiId: b.application?.testSessionId ?? null,
+  };
+}
+
+/**
+ * Membaca satu nilai jawaban dari JSONB.
+ *
+ * Bentuknya diperiksa, bukan dipercaya. Baris yang tersimpan sebelum bentuknya
+ * berubah — atau yang disunting langsung di database — tidak boleh membuat
+ * layar gagal dibuka; yang tidak dikenali ditampilkan sebagai "tidak terbaca"
+ * supaya kekeliruannya terlihat, bukan tersembunyi jadi kotak kosong.
+ */
+export function bacaNilaiJawaban(jawaban: unknown[], questionId: string): string | null {
+  for (const j of jawaban) {
+    if (typeof j !== 'object' || j === null) continue;
+    const baris = j as { questionId?: unknown; nilai?: unknown };
+    if (baris.questionId !== questionId) continue;
+    const nilai = baris.nilai;
+    if (typeof nilai === 'string') return nilai;
+    if (Array.isArray(nilai)) return nilai.filter((x) => typeof x === 'string').join(', ');
+    return '(tidak terbaca)';
+  }
+  return null;
+}
+
+/** Tanggal & jam dalam WIB. Jam peramban HRD boleh saja disetel ke zona lain. */
+export function waktuWib(iso: string | null): string {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleString('id-ID', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Jakarta',
+  });
+}

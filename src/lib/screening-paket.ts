@@ -302,3 +302,136 @@ export async function pilihanPustaka() {
     form: perKeluarga(form).map((f) => ({ ...f, jenis: jenisPer.get(f.akarId) ?? 'LANJUTAN' })),
   };
 }
+
+// ============================================================
+// RINGKASAN PAKET SELURUH LOWONGAN, SEKALI BACA
+// ============================================================
+
+export type RingkasLowongan = {
+  id: string;
+  /** Ejaan yang jadi jangkar seluruh lamaran lama. */
+  name: string;
+  /** Pecahannya. Boleh kosong — lowongan lama belum dirinci HRD. */
+  jabatan: string | null;
+  posisi: string | null;
+  isActive: boolean;
+  /** Judul naskah yang akan dikirim; null berarti ada yang menghalangi. */
+  naskah: string | null;
+  /** Judul form yang akan dikirim, urut. Boleh kosong — itu sah. */
+  forms: string[];
+  /** Form yang ada di paket tapi belum terbit. Dilewati, bukan menghalangi. */
+  dilewati: string[];
+  /** Apa yang membuat tautan screening tidak bisa diterbitkan. */
+  halangan: string[];
+  /** Kode tes yang akan dikirim, urut. Hanya yang aktif. */
+  tes: string[];
+  /** Tes di paket yang sedang dimatikan — disebutkan, tidak didiamkan. */
+  tesMati: string[];
+};
+
+/**
+ * Ringkasan "apa yang akan diterima orang" untuk SELURUH lowongan sekaligus.
+ *
+ * Ada karena layar butuh menjawab pertanyaan itu **sebelum** HRD menekan apa
+ * pun: begitu jenjang & posisi dipilih di jendela "Tandai lolos CV", naskah,
+ * form, dan paket tesnya harus langsung terbaca. Memanggil `paketScreening()`
+ * per lowongan berarti satu perjalanan ke server tiap kali dropdown digeser.
+ *
+ * Dibaca sekali dengan empat kueri, bukan tiga kueri dikali jumlah lowongan.
+ * Aturannya sendiri **tidak diduplikasi** — yang menentukan versi mana yang
+ * terbit tetap syarat yang sama dengan `naskahAktif()` dan `formAktifBanyak()`,
+ * dan kalimat halangannya sengaja disamakan dengan `paketScreening()`. Kalau
+ * suatu saat keduanya berselisih, yang dipercaya adalah `paketScreening()`:
+ * dialah yang benar-benar dipakai saat tautan diterbitkan, sedangkan yang di
+ * sini hanya menampilkan.
+ */
+export async function ringkasSemuaLowongan(): Promise<RingkasLowongan[]> {
+  const [posisi, naskahTerbit, formTerbit, judulAkarForm] = await Promise.all([
+    prisma.position.findMany({
+      orderBy: [{ isActive: 'desc' }, { name: 'asc' }],
+      select: {
+        id: true,
+        name: true,
+        jabatan: true,
+        posisi: true,
+        isActive: true,
+        naskahId: true,
+        screeningForms: {
+          orderBy: { sequence: 'asc' },
+          select: { formId: true },
+        },
+        tests: {
+          orderBy: { sequence: 'asc' },
+          select: { testCode: true, test: { select: { isActive: true } } },
+        },
+      },
+    }),
+    prisma.agreementDoc.findMany({
+      where: { isActive: true, publishedAt: { not: null } },
+      select: { id: true, akarId: true, judul: true },
+    }),
+    prisma.screeningForm.findMany({
+      where: { isActive: true, publishedAt: { not: null } },
+      select: { id: true, akarId: true, judul: true },
+    }),
+    // Judul baris AKAR, untuk form yang belum punya versi terbit. Tanpa ini HRD
+    // hanya melihat "satu form dilewati" tanpa cara mengetahui yang mana.
+    prisma.screeningForm.findMany({
+      where: { akarId: null },
+      select: { id: true, judul: true },
+    }),
+  ]);
+
+  const naskahPer = new Map(naskahTerbit.map((n) => [kunciKeluarga(n), n.judul]));
+  const formPer = new Map(formTerbit.map((f) => [kunciKeluarga(f), f.judul]));
+  const akarPer = new Map(judulAkarForm.map((f) => [f.id, f.judul]));
+
+  const bersih = (teks: string | null | undefined, ganti: string) => teks?.trim() || ganti;
+
+  return posisi.map((p) => {
+    const halangan: string[] = [];
+
+    let naskah: string | null = null;
+    if (!p.naskahId) {
+      halangan.push(
+        `Lowongan “${p.name}” belum punya naskah perjanjian. Pilih naskahnya di halaman ` +
+          'Lowongan — form tanpa naskah tidak menyetujui apa pun.',
+      );
+    } else {
+      const judul = naskahPer.get(p.naskahId);
+      if (judul === undefined) {
+        halangan.push(
+          `Naskah perjanjian untuk lowongan “${p.name}” belum punya versi yang terbit. ` +
+            'Terbitkan dulu di halaman Dokumen & Form — draf tidak bisa dibuka kandidat mana pun.',
+        );
+      } else {
+        naskah = bersih(judul, '(belum diberi judul)');
+      }
+    }
+
+    const forms: string[] = [];
+    const dilewati: string[] = [];
+    for (const f of p.screeningForms) {
+      const judul = formPer.get(f.formId);
+      if (judul === undefined) {
+        dilewati.push(bersih(akarPer.get(f.formId), 'form tanpa judul'));
+      } else {
+        forms.push(bersih(judul, '(belum diberi judul)'));
+      }
+    }
+
+    return {
+      id: p.id,
+      name: p.name,
+      jabatan: p.jabatan?.trim() || null,
+      posisi: p.posisi?.trim() || null,
+      isActive: p.isActive,
+      naskah,
+      forms,
+      dilewati,
+      halangan,
+      tes: p.tests.filter((t) => t.test.isActive).map((t) => t.testCode),
+      tesMati: p.tests.filter((t) => !t.test.isActive).map((t) => t.testCode),
+    };
+  });
+}

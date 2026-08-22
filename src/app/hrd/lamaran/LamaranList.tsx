@@ -5,6 +5,9 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Inisial, Pil } from '../_ui/Panel';
 import { IconUnduh } from '../_ui/Icons';
+import Modal from '../_ui/Modal';
+import TinjauJawaban from '../_ui/TinjauJawaban';
+import type { BarisJawaban } from '@/lib/screening-tampil';
 import { keadaanScreening, type KeadaanScreening } from '@/lib/screening';
 import { tabMenungguHrd, tabMenungguKandidat, type TabLamaran } from '@/lib/tahap';
 import { tabLamaranLabel } from '@/lib/labels';
@@ -36,6 +39,8 @@ export type LamaranItem = {
    */
   diamSejak: string | null;
   testSessionId: string | null;
+  /** Lowongan yang sudah ditetapkan HRD untuk lamaran ini, kalau ada. */
+  positionId: string | null;
   note: string | null;
   handledBy: string | null;
   /** Siapa yang memasukkan lamaran ini ke aplikasi. Kosong = penarikan cron. */
@@ -82,6 +87,8 @@ export type LamaranItem = {
    * diuji `npm run cek:screening`.
    */
   screening: {
+    /** Dipakai membuka jendela tinjauan jawabannya. */
+    id: string;
     status: 'MENUNGGU' | 'SETUJU' | 'TIDAK_BERSEDIA';
     expiresAt: string;
     firstAccessAt: string | null;
@@ -91,6 +98,30 @@ export type LamaranItem = {
 };
 
 export type TestOption = { code: string; name: string };
+
+/**
+ * Apa yang akan diterima orang kalau ditetapkan pada satu lowongan.
+ *
+ * Bentuknya sama persis dengan `RingkasLowongan` di `screening-paket.ts`,
+ * ditulis ulang di sini karena berkas ini komponen layar dan tidak boleh
+ * mengimpor apa pun yang menyentuh database.
+ */
+export type LowonganPilihan = {
+  id: string;
+  name: string;
+  jabatan: string | null;
+  posisi: string | null;
+  isActive: boolean;
+  naskah: string | null;
+  forms: string[];
+  dilewati: string[];
+  halangan: string[];
+  tes: string[];
+  tesMati: string[];
+};
+
+/** Dipakai dropdown jenjang untuk lowongan yang belum dirinci HRD. */
+const TANPA_JENJANG = '(belum dirinci)';
 
 /** Bentuk hasil pengiriman dari server — lihat src/lib/mailer.ts. */
 type HasilKirim =
@@ -237,6 +268,7 @@ type Tindakan =
   | 'KIRIM_FORM'
   | 'TINJAU_FORM'
   | 'BUAT_LINK'
+  | 'KIRIM_TES'
   | 'TINJAU_HASIL'
   | 'BUKA_SESI'
   | 'TUNDA'
@@ -252,7 +284,11 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
   // sedang ditunggu jawabannya; yang masuk akal cuma menagihnya kembali.
   DIKIRIM_WA: ['KIRIM_FORM'],
   FORM_MASUK: ['TINJAU_FORM'],
-  SIAP_TES: ['BUAT_LINK'],
+  // Satu tombol, tanpa memilih tes: paketnya dibaca dari lowongan orang itu.
+  // Pertanyaan yang muncul seratus kali dengan jawaban yang sama seratus kali
+  // bukan kehati-hatian — tiap kemunculannya menambah satu kemungkinan salah
+  // centang yang baru ketahuan setelah kandidat mengerjakan tes yang keliru.
+  SIAP_TES: ['KIRIM_TES'],
   DIKIRIM_TES: ['BUKA_SESI'],
   TES_SELESAI: ['TINJAU_HASIL'],
   PENJADWALAN: ['BUKA_SESI'],
@@ -278,12 +314,27 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
  * tes (menuntut memilih tes untuk masing-masing orang; pilihan borongan berarti
  * sebagian mengerjakan tes yang tidak sesuai posisinya).
  */
-const MASSAL_TAB: Record<TabLamaran, readonly ('LOLOS_CV' | 'TUNDA' | 'TIDAK_LOLOS')[]> = {
+const MASSAL_TAB: Record<
+  TabLamaran,
+  readonly ('LOLOS_CV' | 'TUNDA' | 'TIDAK_LOLOS' | 'KIRIM_TES' | 'KIRIM_FORM')[]
+> = {
   BELUM_SCREENING: ['LOLOS_CV', 'TUNDA', 'TIDAK_LOLOS'],
-  LOLOS_CV: ['TIDAK_LOLOS'],
+  // Kirim form screening massal — lewat EMAIL. WhatsApp tetap satu per satu,
+  // karena tombol kirim terakhirnya ditekan manusia.
+  LOLOS_CV: ['KIRIM_FORM', 'TIDAK_LOLOS'],
   DIKIRIM_WA: [],
   FORM_MASUK: [],
-  SIAP_TES: [],
+  /**
+   * Kirim link tes BOLEH massal, dan hanya di sini.
+   *
+   * Ini membalik aturan lama "pembuatan link tes tidak bisa massal", dan
+   * sebabnya hilang bukan diabaikan: keberatannya dulu adalah pilihan
+   * borongan membuat sebagian orang mengerjakan tes yang tidak sesuai
+   * posisinya. Sekarang tidak ada pilihan borongan — tiap kandidat memakai
+   * paket lowongannya sendiri, jadi dua belas orang bisa menerima dua belas
+   * susunan tes yang berbeda dalam satu tindakan.
+   */
+  SIAP_TES: ['KIRIM_TES'],
   DIKIRIM_TES: [],
   TES_SELESAI: [],
   PENJADWALAN: [],
@@ -310,6 +361,7 @@ export default function LamaranList({
   posisiTersedia,
   riwayatPosisi,
   paketPosisi,
+  lowongan,
   penolakanMenyala,
   formScreeningSiap,
   totalLamaran,
@@ -337,6 +389,16 @@ export default function LamaranList({
    * dipakai. Tebakan tidak boleh menimpa keputusan.
    */
   paketPosisi: Record<string, string[]>;
+  /**
+   * Seluruh lowongan beserta naskah, form, dan paket tesnya.
+   *
+   * Sampai ke layar utuh, bukan dibaca per permintaan, supaya jendela
+   * "Tandai lolos CV" bisa menampilkan akibat pilihannya **sebelum**
+   * tombolnya ditekan. Menetapkan lowongan yang salah tidak memunculkan
+   * error — yang terjadi adalah orangnya menerima form yang bukan untuk
+   * posisinya, dan itu baru ketahuan kalau ada yang membandingkan.
+   */
+  lowongan: LowonganPilihan[];
   /**
    * Apakah surat penolakan sedang menyala.
    *
@@ -440,6 +502,10 @@ export default function LamaranList({
   const [alasan, setAlasan] = useState<string>(ALASAN[0]);
   const [alasanLain, setAlasanLain] = useState('');
   const [tundaFor, setTundaFor] = useState<string | null>(null);
+  // Jendela "Tandai lolos CV": lamaran mana yang sedang dibuka, dan lowongan
+  // apa yang sedang dipilih di dalamnya.
+  const [lolosFor, setLolosFor] = useState<string | null>(null);
+  const [lolosPosisi, setLolosPosisi] = useState<string>('');
   const [catatanTunda, setCatatanTunda] = useState('');
   const [waFor, setWaFor] = useState<string | null>(null);
   const [waHari, setWaHari] = useState(7);
@@ -461,6 +527,129 @@ export default function LamaranList({
   const jumlah = (k: TabLamaran) => items.filter((i) => i.tab === k).length;
   const tampil = items.filter((i) => i.tab === tab);
   const terpilih = tampil.filter((i) => pilih.includes(i.id));
+
+  // --- Keadaan turunan jendela "Tandai lolos CV" ---
+  //
+  // Dua dropdown yang MENYARING SATU DAFTAR, bukan dua daftar yang berdiri
+  // sendiri. Kalau berdiri sendiri, HRD bisa memilih pasangan jenjang+posisi
+  // yang tidak ada barisnya di daftar lowongan — dan yang tersimpan jadi
+  // lowongan karangan, atau tidak tersimpan sama sekali.
+  const lolosLamaran = items.find((i) => i.id === lolosFor) ?? null;
+
+  // --- Jendela tinjauan jawaban screening ---
+  //
+  // Isinya dibaca saat jendelanya DIBUKA, bukan ikut dimuat bersama daftar
+  // lamaran: satu jawaban memuat seluruh pertanyaan beserta isiannya, dan
+  // memuat itu untuk 300 lamaran berarti mengirim ratusan jawaban ke browser
+  // yang hampir semuanya tidak akan dibuka siapa pun.
+  const [tinjauFor, setTinjauFor] = useState<string | null>(null);
+  const [tinjauBaris, setTinjauBaris] = useState<BarisJawaban | null>(null);
+  const [tinjauError, setTinjauError] = useState<string | null>(null);
+
+  async function bukaTinjauan(screeningId: string) {
+    setTinjauFor(screeningId);
+    setTinjauBaris(null);
+    setTinjauError(null);
+    const res = await fetch(`/api/hrd/screening/jawaban/${screeningId}`);
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}));
+      setTinjauError(json.message ?? 'Gagal membaca jawabannya.');
+      return;
+    }
+    const json = await res.json();
+    setTinjauBaris(json.baris as BarisJawaban);
+  }
+
+  // --- Jendela "Kirim link tes" ---
+  //
+  // Satu jendela untuk satu orang MAUPUN untuk banyak orang sekaligus: yang
+  // ditanyakan sama persis, dan dua jendela yang menanyakan hal yang sama pasti
+  // berselisih isinya suatu hari.
+  const [kirimTesFor, setKirimTesFor] = useState<string[] | null>(null);
+  const [formMassalFor, setFormMassalFor] = useState<string[] | null>(null);
+  const [formMassalHari, setFormMassalHari] = useState(7);
+  const [kirimTesHari, setKirimTesHari] = useState(7);
+
+  const kirimTesOrang = kirimTesFor
+    ? items.filter((i) => kirimTesFor.includes(i.id))
+    : [];
+
+  /**
+   * Dikelompokkan menurut lowongan, beserta tesnya.
+   *
+   * Inilah yang harus terbaca sebelum tombolnya ditekan. Konsekuensi memakai
+   * paket lowongan diterima terang-terangan: **kalau paketnya salah, seluruh
+   * kandidat lowongan itu menerima tes yang salah**, dan tidak ada layar lain
+   * yang menanyakan ulang. Jadi layar ini yang menyebutkannya.
+   */
+  const kirimTesKelompok = (() => {
+    const per = new Map<string, { judul: string; tes: string[]; orang: string[]; sebab: string | null }>();
+    for (const o of kirimTesOrang) {
+      const low = o.positionId ? (lowongan.find((l) => l.id === o.positionId) ?? null) : null;
+      const nama = o.applicantName ?? o.applicantEmail;
+
+      // Yang tidak bisa dikirim dikelompokkan menurut SEBABNYA, bukan disembunyikan.
+      const sebab = !low
+        ? 'belum terhubung ke lowongan mana pun'
+        : low.tes.length === 0
+          ? 'paket tes lowongannya masih kosong'
+          : null;
+
+      const kunci = low ? low.id : '(tanpa lowongan)';
+      const baris = per.get(kunci) ?? {
+        judul: low?.name ?? 'Tanpa lowongan',
+        tes: low?.tes ?? [],
+        orang: [],
+        sebab,
+      };
+      baris.orang.push(nama);
+      per.set(kunci, baris);
+    }
+    return [...per.values()].sort((a, b) => a.judul.localeCompare(b.judul, 'id-ID'));
+  })();
+
+  const kirimTesBisa = kirimTesOrang.filter((o) => {
+    const low = o.positionId ? lowongan.find((l) => l.id === o.positionId) : null;
+    return Boolean(low && low.tes.length > 0);
+  });
+  const lolosDipilih = lowongan.find((l) => l.id === lolosPosisi) ?? null;
+
+  // Lowongan yang belum dirinci HRD tetap bisa dipilih, di bawah satu nama
+  // yang mengatakannya apa adanya. Menyembunyikannya berarti sebagian besar
+  // daftar lama hilang dari layar tanpa ada yang menyebutkan ke mana.
+  const daftarJenjang = [...new Set(lowongan.map((l) => l.jabatan ?? TANPA_JENJANG))].sort(
+    (a, b) => a.localeCompare(b, 'id-ID'),
+  );
+
+  // Jenjang mengikuti lowongan yang sedang terpilih, bukan disimpan sendiri:
+  // dua keadaan untuk satu hal pasti berselisih suatu hari, dan yang terlihat
+  // adalah kotak jenjang yang tidak cocok dengan posisi di sebelahnya.
+  const [lolosJenjangDipilih, setLolosJenjang] = useState<string>('');
+  const lolosJenjang = lolosDipilih ? (lolosDipilih.jabatan ?? TANPA_JENJANG) : lolosJenjangDipilih;
+
+  const lowonganSejenjang = lowongan.filter(
+    (l) => (l.jabatan ?? TANPA_JENJANG) === lolosJenjang,
+  );
+
+  /**
+   * Mencocokkan ketikan bebas ke satu lowongan, untuk memilihkan lebih dulu.
+   *
+   * Hanya menyamakan besar-kecil huruf dan spasi berlebih — persis seperti
+   * `slugPosisi()` di server. Perbedaan yang lebih jauh ("Staff IT" versus "IT
+   * Support") sengaja TIDAK disatukan mesin: hanya orang yang tahu keduanya
+   * sama, dan tebakan yang salah di sini menetapkan naskah serta paket tes yang
+   * keliru untuk orang itu.
+   */
+  function cocokLowongan(nama: string | null): LowonganPilihan | null {
+    if (!nama) return null;
+    const kunci = samakan(nama);
+    if (!kunci) return null;
+    return (
+      lowongan.find((l) => samakan(l.name) === kunci) ??
+      lowongan.find((l) => l.posisi !== null && samakan(l.posisi) === kunci) ??
+      null
+    );
+  }
 
   async function act(id: string, body: Record<string, unknown>) {
     setBusy(id);
@@ -530,6 +719,76 @@ export default function LamaranList({
       setError(`${gagal.length} gagal — ${gagal.join(' · ')}`);
     }
     if (berhasil > 0) setNotice(kabar(berhasil));
+  }
+
+
+  /**
+   * Kirim tautan form screening lewat EMAIL, massal.
+   *
+   * Massalnya lewat email, bukan WhatsApp, dan itu bukan kemalasan: aplikasi ini
+   * tidak pernah mengirim WhatsApp sendiri — tombol kirim terakhirnya ditekan
+   * manusia. "Massal" untuk WhatsApp cuma berarti membuka tiga puluh jendela
+   * sekaligus, dan itu cara paling mudah mengirim tautan ke orang yang salah.
+   *
+   * **Naskah & form dibaca dari lowongan masing-masing.** Satu tindakan boleh
+   * mengirim dua belas tautan yang isinya berbeda-beda; yang tidak boleh adalah
+   * satu naskah dipilih di layar lalu dikenakan ke dua belas orang yang
+   * lowongannya berbeda.
+   *
+   * Satu permintaan per kandidat, berurutan — dua belas surat lewat SMTP dalam
+   * satu permintaan melewati batas umur function di Vercel, dan yang terpotong
+   * di tengah meninggalkan sebagian orang bertautan tanpa catatan dan sebagian
+   * bercatatan tanpa tautan.
+   */
+  async function kirimFormMassal(ids: string[], hari: number) {
+    setError(null);
+    setNotice(null);
+    setMassalBusy({ selesai: 0, total: ids.length });
+
+    const gagal: string[] = [];
+    let terkirim = 0;
+    let terbitTanpaEmail = 0;
+
+    for (const [i, id] of ids.entries()) {
+      const orang = items.find((it) => it.id === id);
+      const nama = orang?.applicantName ?? orang?.applicantEmail ?? id;
+
+      const res = await fetch('/api/hrd/screening/tautan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ applicationId: id, validForDays: hari, kirimEmail: true }),
+      });
+
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        gagal.push(`${nama}: ${json.message ?? 'gagal'}`);
+      } else {
+        const json = await res.json();
+        // Tautannya terbit walau suratnya gagal — dan bedanya harus terbaca.
+        // "12 terkirim" yang sebenarnya 9 membuat tiga orang menunggu kabar
+        // yang tidak pernah dikirim.
+        if (json.email?.terkirim) terkirim += 1;
+        else {
+          terbitTanpaEmail += 1;
+          gagal.push(`${nama}: tautan terbit, suratnya gagal — ${json.email?.alasan ?? 'sebab tidak diketahui'}`);
+        }
+      }
+      setMassalBusy({ selesai: i + 1, total: ids.length });
+    }
+
+    setMassalBusy(null);
+    setPilih([]);
+    router.refresh();
+
+    if (gagal.length > 0) setError(`${gagal.length} perlu diperiksa — ${gagal.join(' · ')}`);
+    if (terkirim > 0) {
+      setNotice(
+        `${terkirim} tautan form screening dikirim lewat email.` +
+          (terbitTanpaEmail > 0
+            ? ` ${terbitTanpaEmail} tautan terbit tapi suratnya gagal — ada di "Surat belum terkirim".`
+            : ''),
+      );
+    }
   }
 
   return (
@@ -635,6 +894,24 @@ export default function LamaranList({
               <>
                 {/* Yang belum diputuskan boleh ditandai lolos CV sekaligus.
                     Tidak ada surat yang keluar dari tindakan ini. */}
+                {MASSAL_TAB[tab].includes('KIRIM_FORM') && (
+                  <button
+                    onClick={() => setFormMassalFor(terpilih.map((i) => i.id))}
+                    className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700"
+                  >
+                    Kirim form screening lewat email…
+                  </button>
+                )}
+
+                {MASSAL_TAB[tab].includes('KIRIM_TES') && (
+                  <button
+                    onClick={() => setKirimTesFor(terpilih.map((i) => i.id))}
+                    className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700"
+                  >
+                    Kirim link tes…
+                  </button>
+                )}
+
                 {MASSAL_TAB[tab].includes('LOLOS_CV') && (
                   <button
                     onClick={() =>
@@ -1087,13 +1364,13 @@ export default function LamaranList({
                             : 'Buka sesinya'}
                   </Link>
                 )}
-                {bolehDiTab('TINJAU_FORM') && (
-                  <Link
-                    href="/hrd/screening/jawaban"
+                {bolehDiTab('TINJAU_FORM') && it.screening && (
+                  <button
+                    onClick={() => bukaTinjauan(it.screening!.id)}
                     className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700"
                   >
                     Tinjau jawabannya
-                  </Link>
+                  </button>
                 )}
                 {/* Langkah pertama pada alur sekarang: menandai lolos CV tanpa
                     mengirim apa pun. Dulu "lolos" berarti langsung membuat link
@@ -1102,9 +1379,25 @@ export default function LamaranList({
                     apa pun. */}
                 {bolehDiTab('LOLOS_CV') && (it.status === 'NEW' || it.status === 'ON_HOLD') && (
                   <button
-                    onClick={async () => {
-                      const out = await act(it.id, { action: 'LOLOS_CV' });
-                      if (out) setNotice('Ditandai lolos CV. Belum ada yang dikirim.');
+                    onClick={() => {
+                      // Lowongan yang sudah tercatat dipilihkan lebih dulu;
+                      // kalau belum ada, ditebak dari ketikan lamarannya —
+                      // tebakan yang tetap harus disetujui orang sebelum
+                      // tombolnya ditekan.
+                      const tebakan =
+                        it.positionId ??
+                        cocokLowongan(it.positionApplied ?? usulanPosisi(it.subject))?.id ??
+                        '';
+                      setLolosFor(it.id);
+                      setLolosPosisi(tebakan);
+                      // Dikosongkan kalau tidak ada tebakan: kalau tidak, jenjang
+                      // dari lamaran yang dibuka sebelumnya ikut terbawa ke sini,
+                      // dan kotak posisinya menampilkan daftar yang bukan miliknya.
+                      if (!tebakan) setLolosJenjang('');
+                      setOpenFor(null);
+                      setTolakFor(null);
+                      setTundaFor(null);
+                      setWaFor(null);
                     }}
                     disabled={sedang}
                     className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
@@ -1130,6 +1423,21 @@ export default function LamaranList({
                     className="rounded-lg border border-brand-300 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
                   >
                     {it.screening ? 'Kirim form screening lagi' : 'Kirim form screening'}
+                  </button>
+                )}
+                {bolehDiTab('KIRIM_TES') && it.status !== 'LINKED' && (
+                  <button
+                    onClick={() => {
+                      setKirimTesFor([it.id]);
+                      setOpenFor(null);
+                      setTolakFor(null);
+                      setTundaFor(null);
+                      setWaFor(null);
+                    }}
+                    disabled={sedang}
+                    className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+                  >
+                    Kirim link tes
                   </button>
                 )}
                 {bolehDiTab('BUAT_LINK') && it.status !== 'LINKED' && (
@@ -1570,6 +1878,378 @@ export default function LamaranList({
           </article>
         );
       })}
+
+      {/* Jendela "Tandai lolos CV".
+
+          Digambar sekali di sini, bukan di dalam tiap baris: dengan 300 lamaran,
+          menggambarnya per baris berarti 300 salinan dropdown yang isinya sama.
+
+          Yang ditanyakan cuma satu hal — lowongan mana — tapi dari jawabannya
+          naskah, form screening, dan paket tes orang itu ditentukan. Menanyakannya
+          nanti saat link tes dibuat berarti kandidat sudah menerima form yang salah,
+          dan tidak ada cara memperbaikinya selain menerbitkan tautan baru. */}
+      {lolosLamaran && (
+        <Modal
+          tutup={() => setLolosFor(null)}
+          label={`Tandai lolos CV — ${lolosLamaran.applicantName ?? lolosLamaran.applicantEmail}`}
+        >
+          <div className="space-y-4 p-5">
+            <div>
+              <h2 className="font-semibold text-slate-900">Tandai lolos CV</h2>
+              <p className="mt-0.5 text-sm text-slate-600">
+                {lolosLamaran.applicantName ?? lolosLamaran.applicantEmail}
+              </p>
+              {/* Ketikan aslinya tetap ditampilkan walau lowongannya sudah dipilih:
+                  kalau pemetaannya keliru, inilah satu-satunya jejak yang bisa
+                  ditelusuri. */}
+              {(lolosLamaran.positionApplied ?? usulanPosisi(lolosLamaran.subject)) && (
+                <p className="mt-1 text-xs text-slate-500">
+                  melamar:{' '}
+                  <span className="font-medium text-slate-700">
+                    “{lolosLamaran.positionApplied ?? usulanPosisi(lolosLamaran.subject)}”
+                  </span>
+                  {!lolosLamaran.positionApplied && ' (dibaca dari subjek email)'}
+                </p>
+              )}
+            </div>
+
+            {lowongan.length === 0 ? (
+              /* Tidak ada satu pun lowongan: tombolnya tetap jalan, tanpa lowongan.
+                 Menutupnya berarti seluruh proses berhenti sampai daftar lowongan
+                 disusun — dan yang bisa menyusunnya cuma HRD juga. */
+              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                Belum ada lowongan yang tercatat. Lamaran ini tetap bisa ditandai lolos CV,
+                tapi tautan form screening-nya belum bisa dikirim sampai lowongannya dibuat
+                di halaman{' '}
+                <Link href="/hrd/lowongan" className="font-medium underline">
+                  Lowongan
+                </Link>
+                .
+              </p>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-sm">
+                  <span className="mb-1 block font-medium text-slate-700">Jenjang jabatan</span>
+                  <select
+                    value={lolosJenjang}
+                    onChange={(e) => {
+                      const jenjangBaru = e.target.value;
+                      // Lowongan yang sedang dipilih ikut dilepas kalau jenjangnya
+                      // berganti — kalau dibiarkan, kotak posisi menampilkan daftar
+                      // baru sementara yang tersimpan masih yang lama.
+                      const masih = lowongan.find(
+                        (l) => l.id === lolosPosisi && (l.jabatan ?? TANPA_JENJANG) === jenjangBaru,
+                      );
+                      setLolosJenjang(jenjangBaru);
+                      if (!masih) setLolosPosisi('');
+                    }}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  >
+                    <option value="">— pilih —</option>
+                    {daftarJenjang.map((j) => (
+                      <option key={j} value={j}>
+                        {j}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="block text-sm">
+                  <span className="mb-1 block font-medium text-slate-700">Posisi</span>
+                  <select
+                    value={lolosPosisi}
+                    onChange={(e) => setLolosPosisi(e.target.value)}
+                    disabled={!lolosJenjang}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
+                  >
+                    <option value="">— pilih —</option>
+                    {lowonganSejenjang.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.posisi?.trim() || l.name}
+                        {l.isActive ? '' : ' (ditutup)'}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            )}
+
+            {/* Akibat pilihannya, terbaca SEBELUM tombolnya ditekan. */}
+            {lolosDipilih && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
+                <p className="font-medium text-slate-700">Yang akan diterima orang ini</p>
+
+                <dl className="mt-2 space-y-1.5 text-slate-600">
+                  <div className="flex flex-wrap gap-x-2">
+                    <dt className="text-xs uppercase tracking-wide text-slate-400">Naskah</dt>
+                    <dd>{lolosDipilih.naskah ?? <span className="text-amber-700">belum ada</span>}</dd>
+                  </div>
+                  <div className="flex flex-wrap gap-x-2">
+                    <dt className="text-xs uppercase tracking-wide text-slate-400">Form</dt>
+                    <dd>
+                      {lolosDipilih.forms.length > 0 ? (
+                        lolosDipilih.forms.join(' · ')
+                      ) : (
+                        /* Paket form yang kosong SAH — empat isian baku selalu ikut. */
+                        <span className="text-slate-500">
+                          tidak ada tambahan (empat isian baku tetap ikut)
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+                  <div className="flex flex-wrap gap-x-2">
+                    <dt className="text-xs uppercase tracking-wide text-slate-400">Tes</dt>
+                    <dd>
+                      {lolosDipilih.tes.length > 0 ? (
+                        lolosDipilih.tes.join(' · ')
+                      ) : (
+                        <span className="text-amber-700">paket tesnya belum diisi</span>
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+
+                {/* Yang dilewati TIDAK menghalangi, tapi disebutkan namanya —
+                    "satu form dilewati" tanpa nama tidak bisa ditindaklanjuti. */}
+                {lolosDipilih.dilewati.length > 0 && (
+                  <p className="mt-2 text-xs text-slate-500">
+                    Dilewati karena belum terbit: {lolosDipilih.dilewati.join(' · ')}
+                  </p>
+                )}
+                {lolosDipilih.tesMati.length > 0 && (
+                  <p className="mt-1 text-xs text-slate-500">
+                    Ada di paket tapi sedang dimatikan: {lolosDipilih.tesMati.join(' · ')}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Halangan ditampilkan, tapi TIDAK menutup tombolnya: menandai lolos CV
+                bukan mengirim apa pun, dan menahannya di sini cuma memindahkan
+                pekerjaan HRD ke tempat yang tidak menerangkan sebabnya. Yang benar-
+                benar tertahan adalah pengiriman tautannya nanti. */}
+            {lolosDipilih && lolosDipilih.halangan.length > 0 && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                <p className="font-medium">Tautan form belum bisa dikirim ke lowongan ini:</p>
+                <ul className="mt-1 list-disc space-y-1 pl-5">
+                  {lolosDipilih.halangan.map((h) => (
+                    <li key={h}>{h}</li>
+                  ))}
+                </ul>
+                <p className="mt-2">
+                  Menandai lolos CV tetap boleh — orangnya menunggu di tab “Lolos CV” sampai
+                  ini dibereskan.
+                </p>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <button
+                onClick={() => setLolosFor(null)}
+                className="rounded-lg px-3 py-2 text-sm text-slate-500 underline"
+              >
+                Batal
+              </button>
+              <button
+                onClick={async () => {
+                  const id = lolosLamaran.id;
+                  const out = await act(id, {
+                    action: 'LOLOS_CV',
+                    // null = lepaskan lowongannya. Dibedakan dari tidak mengirim
+                    // kolomnya sama sekali, yang berarti "jangan disentuh".
+                    positionId: lolosPosisi || null,
+                  });
+                  if (out) {
+                    setLolosFor(null);
+                    setNotice(
+                      lolosDipilih
+                        ? `Ditandai lolos CV sebagai “${lolosDipilih.name}”. Belum ada yang dikirim.`
+                        : 'Ditandai lolos CV. Belum ada yang dikirim.',
+                    );
+                  }
+                }}
+                disabled={busy === lolosLamaran.id}
+                className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+              >
+                {busy === lolosLamaran.id ? 'Menyimpan…' : 'Simpan'}
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-400">
+              Tidak ada surat yang dikirim dari sini. Kandidat tetap boleh memilih jenjang &
+              posisi yang berbeda saat mengisi form screening, dan perbedaannya ditandai
+              di layar — bukan dianggap kesalahan.
+            </p>
+          </div>
+        </Modal>
+      )}
+
+      {/* Jendela "Kirim link tes". Tesnya TIDAK ditanyakan — dibaca dari paket
+          lowongan masing-masing orang. Yang ditanyakan tinggal masa berlakunya. */}
+      {kirimTesFor && (
+        <Modal tutup={() => setKirimTesFor(null)} label="Kirim link tes">
+          <div className="space-y-4 p-5">
+            <h2 className="font-semibold text-slate-900">
+              Kirim link tes ke {kirimTesOrang.length} kandidat?
+            </h2>
+
+            <div className="space-y-2">
+              {kirimTesKelompok.map((k) => (
+                <div
+                  key={k.judul}
+                  className={`rounded-xl border p-3 text-sm ${
+                    k.sebab
+                      ? 'border-amber-200 bg-amber-50 text-amber-900'
+                      : 'border-slate-200 bg-slate-50 text-slate-700'
+                  }`}
+                >
+                  <p className="font-medium">
+                    {k.judul} <span className="font-normal">({k.orang.length} orang)</span>
+                  </p>
+                  <p className="mt-0.5">
+                    {k.sebab ? `Tidak bisa dikirim — ${k.sebab}.` : k.tes.join(' · ')}
+                  </p>
+                  {/* Nama disebutkan, tidak cuma jumlahnya: "3 tidak bisa dikirim"
+                      tanpa nama berarti HRD menebak siapa yang perlu dibereskan. */}
+                  {k.sebab && <p className="mt-1 text-xs">{k.orang.join(' · ')}</p>}
+                </div>
+              ))}
+            </div>
+
+            <label className="block text-sm">
+              <span className="mb-1 block font-medium text-slate-700">Link berlaku berapa hari</span>
+              <input
+                type="number"
+                min={1}
+                max={90}
+                value={kirimTesHari}
+                onChange={(e) => setKirimTesHari(Number(e.target.value))}
+                className="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </label>
+
+            <p className="rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-600">
+              Link dikirim lewat <strong>email</strong>, tidak pernah lewat WhatsApp — link tes
+              itu semacam kunci, dan alamat emailnya sudah terverifikasi sejak melamar. Surat
+              yang gagal masuk ke{' '}
+              <Link href="/hrd/surat" className="font-medium text-brand-700 underline">
+                Surat belum terkirim
+              </Link>{' '}
+              dan bisa dikirim ulang dari sana.
+            </p>
+
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                onClick={() => setKirimTesFor(null)}
+                className="rounded-lg px-3 py-2 text-sm text-slate-500 underline"
+              >
+                Batal
+              </button>
+              <button
+                disabled={kirimTesBisa.length === 0 || massalBusy !== null}
+                onClick={() => {
+                  const ids = kirimTesBisa.map((o) => o.id);
+                  setKirimTesFor(null);
+                  massal(
+                    ids,
+                    { action: 'BUAT_LINK', validForDays: kirimTesHari },
+                    (jml) => `${jml} link tes dibuat dan undangannya dikirim.`,
+                  );
+                }}
+                className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+              >
+                Kirim ke {kirimTesBisa.length} kandidat
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Jendela tinjauan jawaban screening.
+
+          Menggantikan halaman `/hrd/screening/jawaban` yang dihapus: halaman itu
+          menampilkan daftar yang sama dengan yang sudah ada di tab "Form masuk",
+          dan dua daftar yang menjawab pertanyaan yang sama pasti berselisih
+          angkanya suatu hari. */}
+      {tinjauFor && (
+        <Modal tutup={() => setTinjauFor(null)} label="Jawaban screening">
+          {tinjauError ? (
+            <p className="m-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              {tinjauError}
+            </p>
+          ) : tinjauBaris ? (
+            <TinjauJawaban
+              baris={tinjauBaris}
+              selesai={(kabar) => {
+                setTinjauFor(null);
+                setNotice(kabar);
+                router.refresh();
+              }}
+            />
+          ) : (
+            <p className="m-5 text-sm text-slate-500">Membaca jawabannya…</p>
+          )}
+        </Modal>
+      )}
+
+      {/* Jendela "Kirim form screening lewat email", massal. */}
+      {formMassalFor && (
+        <Modal tutup={() => setFormMassalFor(null)} label="Kirim form screening lewat email">
+          <div className="space-y-4 p-5">
+            <h2 className="font-semibold text-slate-900">
+              Kirim form screening ke {formMassalFor.length} kandidat?
+            </h2>
+
+            <p className="text-sm text-slate-600">
+              Naskah &amp; form dibaca dari <strong>lowongan masing-masing</strong>, jadi isinya
+              boleh berbeda antar orang. Yang lowongannya belum ditetapkan atau naskahnya belum
+              terbit akan <strong>gagal, dan namanya disebutkan</strong> — bukan didiamkan.
+            </p>
+
+            <label className="block text-sm">
+              <span className="mb-1 block font-medium text-slate-700">Tautan berlaku berapa hari</span>
+              <input
+                type="number"
+                min={1}
+                max={90}
+                value={formMassalHari}
+                onChange={(e) => setFormMassalHari(Number(e.target.value))}
+                className="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </label>
+
+            <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+              Tautan yang dikirim di sini <strong>sama</strong> dengan yang dibuka lewat tombol
+              WhatsApp — bukan tautan kedua. Yang suratnya gagal masuk ke{' '}
+              <Link href="/hrd/surat" className="font-medium text-brand-700 underline">
+                Surat belum terkirim
+              </Link>{' '}
+              dan bisa dikirim ulang dari sana.
+            </p>
+
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                onClick={() => setFormMassalFor(null)}
+                className="rounded-lg px-3 py-2 text-sm text-slate-500 underline"
+              >
+                Batal
+              </button>
+              <button
+                disabled={massalBusy !== null}
+                onClick={() => {
+                  const ids = formMassalFor;
+                  setFormMassalFor(null);
+                  kirimFormMassal(ids, formMassalHari);
+                }}
+                className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+              >
+                Kirim lewat email
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
     </div>
   );
 }

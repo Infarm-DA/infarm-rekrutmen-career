@@ -67,6 +67,25 @@ export function buildScreeningLink(publicToken: string): string {
   return `${env.APP_BASE_URL}/s/${publicToken}`;
 }
 
+/**
+ * Menyusun ulang tautan yang SAMA dari tokenId yang tersimpan.
+ *
+ * Bisa karena tanda tangannya HMAC atas tokenId — tetap, bukan acak. Yang
+ * tidak tersimpan di database adalah **kuncinya**, dan kunci itu diturunkan
+ * dari env; jadi bocornya isi database tetap tidak cukup untuk menyusun tautan
+ * yang sah. Yang bisa menyusunnya hanya server ini.
+ *
+ * Dipakai mengirim ULANG tautan yang gagal terkirim. Sengaja bukan tautan
+ * baru — itu menyimpang dari undangan tes, dan menyimpangnya beralasan: tanda
+ * tangan link tes memang tidak bisa disusun ulang, sedangkan yang ini bisa.
+ * Menerbitkan tautan baru di sini justru merugikan, karena kalau yang pertama
+ * ternyata sampai juga, orangnya memegang dua tautan dan yang satu pasti ada
+ * yang lupa dibuka.
+ */
+export function rebuildScreeningLink(tokenId: string): string {
+  return buildScreeningLink(`${tokenId}.${sign(tokenId)}`);
+}
+
 export function parseScreeningToken(publicToken: string): { tokenId: string; signature: string } | null {
   const parts = publicToken.split('.');
   if (parts.length !== 2) return null;

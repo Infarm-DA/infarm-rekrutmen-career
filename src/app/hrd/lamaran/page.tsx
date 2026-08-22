@@ -5,6 +5,7 @@ import { readMailEnv } from '@/lib/env';
 import { statusPengiriman } from '@/lib/mailer';
 import { formatDateTime } from '@/lib/labels';
 import { tahapLamaran } from '@/lib/tahap';
+import { ringkasSemuaLowongan } from '@/lib/screening-paket';
 import { daftarPaketPosisi, daftarPosisi } from '@/lib/posisi';
 import { jumlahNaskahSiap } from '@/lib/screening-store';
 import LamaranList, { type LamaranItem, type TestOption } from './LamaranList';
@@ -51,6 +52,7 @@ export default async function LamaranPage() {
     posisi,
     paketPosisi,
     formScreening,
+    lowongan,
   ] = await Promise.all([
     prisma.application.findMany({
       // Diurutkan menurut tanggal saja, bukan status lagi: pengelompokan
@@ -109,6 +111,7 @@ export default async function LamaranPage() {
           orderBy: { createdAt: 'desc' },
           take: 1,
           select: {
+            id: true,
             status: true,
             expiresAt: true,
             firstAccessAt: true,
@@ -140,6 +143,11 @@ export default async function LamaranPage() {
     daftarPosisi(),
     daftarPaketPosisi(),
     jumlahNaskahSiap(),
+    // Apa yang akan diterima orang kalau ditetapkan pada tiap lowongan —
+    // naskah, form, dan paket tesnya. Dibaca sekali di sini supaya jendela
+    // "Tandai lolos CV" bisa menampilkannya seketika, tanpa satu perjalanan
+    // ke server tiap kali dropdownnya digeser.
+    ringkasSemuaLowongan(),
   ]);
 
   // Berapa kali tiap alamat pernah dibuatkan link — dipakai memperingatkan
@@ -252,6 +260,10 @@ export default async function LamaranPage() {
     bodyText: a.bodyText,
     status: a.status,
     testSessionId: a.testSessionId,
+    // Lowongan yang sudah ditetapkan HRD, kalau ada. Dipakai jendela
+    // "Tandai lolos CV" untuk memilihkan yang sekarang berlaku, dan oleh
+    // baris untuk menyebutkan naskah & tes apa yang akan dikirim.
+    positionId: a.positionId,
     note: a.note,
     handledBy: a.handledBy?.name ?? null,
     importedBy: a.importedBy?.name ?? null,
@@ -281,6 +293,7 @@ export default async function LamaranPage() {
     // pemeriksaan otomatis membaca aturan yang sama.
     screening: screening
       ? {
+          id: screening.id,
           status: screening.status,
           expiresAt: screening.expiresAt.toISOString(),
           firstAccessAt: screening.firstAccessAt?.toISOString() ?? null,
@@ -442,6 +455,7 @@ export default async function LamaranPage() {
           posisiTersedia={posisi.filter((p) => p.isActive).map((p) => p.name)}
           riwayatPosisi={riwayatPosisi}
           paketPosisi={paketPosisi}
+          lowongan={lowongan}
           penolakanMenyala={kirim.penolakanMenyala}
           formScreeningSiap={formScreening > 0}
           totalLamaran={totalLamaran}

@@ -9,6 +9,7 @@ import { paketScreening } from './screening-paket';
 import {
   buildScreeningLink,
   issueScreeningToken,
+  rebuildScreeningLink,
   parseScreeningToken,
   sidikNaskah,
   verifyScreeningHash,
@@ -548,6 +549,52 @@ export async function daftarJawaban(batas = 200) {
     b.status === StatusScreening.SETUJU && b.hasilTinjauan === null ? 0 : 1;
 
   return [...baris].sort((a, b) => menunggu(a) - menunggu(b));
+}
+
+/**
+ * Tautan satu kiriman screening, disusun ulang untuk dikirim ULANG lewat email.
+ *
+ * Mengembalikan null kalau barisnya sudah tidak ada. Tautan yang masa
+ * berlakunya sudah lewat TETAP dikembalikan: yang memutuskan boleh atau tidak
+ * adalah pemanggilnya, dan halaman "Surat belum terkirim" perlu bisa
+ * menerangkan bedanya — "tautannya sudah kedaluwarsa" beda tindakan dari
+ * "barisnya sudah tidak ada".
+ */
+export async function tautanUntukKirimUlang(submissionId: string) {
+  const baris = await prisma.screeningSubmission.findUnique({
+    where: { id: submissionId },
+    select: {
+      tokenId: true,
+      expiresAt: true,
+      namaTujuan: true,
+      position: { select: { name: true } },
+      application: { select: { positionApplied: true } },
+    },
+  });
+  if (!baris) return null;
+
+  return {
+    link: rebuildScreeningLink(baris.tokenId),
+    berlakuSampai: baris.expiresAt,
+    nama: baris.namaTujuan,
+    // Nama lowongan yang tercatat dipakai lebih dulu; ketikan bebasnya jadi
+    // cadangan. Yang masuk ke surat cuma satu kalimat sapaan, jadi keliru di
+    // sini tidak mengubah isi formnya — form-nya sudah dibekukan sejak tautan
+    // ini diterbitkan.
+    posisi: baris.position?.name ?? baris.application?.positionApplied ?? null,
+  };
+}
+
+/**
+ * Satu jawaban screening, untuk jendela tinjauan di halaman Progress rekrutmen.
+ *
+ * Dibaca satu per satu, bukan ikut dimuat bersama daftar lamaran: isinya
+ * seluruh pertanyaan beserta jawabannya, dan memuat itu untuk 300 lamaran
+ * sekaligus berarti mengirim ratusan jawaban ke browser yang hampir semuanya
+ * tidak akan dibuka siapa pun.
+ */
+export function jawabanSatu(id: string) {
+  return prisma.screeningSubmission.findUnique({ where: { id }, select: isiJawaban });
 }
 
 /** Berapa jawaban yang sudah masuk tapi belum ditinjau siapa pun. */

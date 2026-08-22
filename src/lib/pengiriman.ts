@@ -5,9 +5,11 @@ import {
   type HasilKirim,
   kirimJadwalInterview,
   kirimPenolakan,
+  kirimTautanScreening,
   kirimUndanganTest,
 } from './mailer';
 import { reissueSessionLink, tandaiUndanganTerkirim } from './sessions';
+import { tautanUntukKirimUlang } from './screening-link';
 
 /**
  * Catatan pengiriman surat, dan pengiriman ulangnya.
@@ -33,6 +35,19 @@ export class PengirimanError extends Error {}
  */
 export function kunciSurat(jenis: JenisSurat, sasaranId: string): string {
   return `${jenis}:${sasaranId}`;
+}
+
+/**
+ * Membaca kembali sasaran dari kuncinya.
+ *
+ * Sasarannya tidak disimpan sebagai kolom tersendiri — ia bagian dari `kunci`,
+ * dan itu memang bentuk yang membuat pengiriman ulang menimpa baris yang sama
+ * alih-alih menumpuk. Yang perlu dijaga: jenisnya dipotong dari DEPAN, bukan
+ * dipecah pada tanda titik dua, karena id cuid bisa saja memuatnya.
+ */
+export function sasaranDariKunci(jenis: JenisSurat, kunci: string): string | null {
+  const awalan = `${jenis}:`;
+  return kunci.startsWith(awalan) ? kunci.slice(awalan.length) : null;
 }
 
 /**
@@ -210,6 +225,43 @@ export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
             '. Link lama tidak berlaku lagi.'
           : `Link baru diterbitkan, tetapi undangan tetap gagal terkirim ke ${baris.tujuan} — ${hasil.alasan}`,
       };
+    }
+
+    /**
+     * Tautan form screening.
+     *
+     * Dikirim ULANG apa adanya — tautan yang sama, bukan tautan baru. Ini
+     * berbeda dari undangan tes di atas, dan bedanya beralasan: tanda tangan
+     * link tes memang tidak pernah disimpan, sedangkan tautan screening bisa
+     * disusun ulang dari barisnya. Menerbitkan tautan baru di sini justru
+     * merugikan — kalau ternyata yang pertama sampai juga, orangnya memegang
+     * dua tautan dan yang satu pasti ada yang lupa dibuka.
+     */
+    case JenisSurat.TAUTAN_SCREENING: {
+      const sasaranId = sasaranDariKunci(baris.jenis, baris.kunci);
+      const tautan = sasaranId ? await tautanUntukKirimUlang(sasaranId) : null;
+      if (!sasaranId || !tautan) {
+        throw new PengirimanError(
+          'Tautan screening-nya sudah tidak ada. Terbitkan tautan baru dari halaman Progress rekrutmen.',
+        );
+      }
+
+      const hasil = await kirimTautanScreening({
+        ke: baris.tujuan,
+        nama: tautan.nama,
+        posisi: tautan.posisi,
+        link: tautan.link,
+        berlakuSampai: tautan.berlakuSampai,
+      });
+
+      await catatKirim({
+        jenis: baris.jenis,
+        sasaranId,
+        tujuan: baris.tujuan,
+        hasil,
+        applicationId: lamaran?.id ?? null,
+      });
+      return { hasil, catatan: pesanUmum(hasil, baris.tujuan) };
     }
 
     case JenisSurat.PENOLAKAN_SCREENING: {

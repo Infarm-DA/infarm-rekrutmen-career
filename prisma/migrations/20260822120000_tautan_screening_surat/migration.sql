@@ -1,0 +1,13 @@
+-- Nilai baru pada JenisSurat: tautan form screening yang dikirim lewat email.
+--
+-- Tanpa nilai ini, tautan yang gagal terkirim tidak punya tempat di daftar
+-- "Surat belum terkirim" — dan kandidat yang tautannya tidak sampai hanya
+-- menghilang, tanpa ada yang bisa membedakannya dari orang yang menerima lalu
+-- memilih diam.
+--
+-- Ditambahkan di AKHIR daftar dengan sengaja: urutan nilai enum Postgres
+-- menentukan hasil ORDER BY, dan menyisipkannya di tengah menuntut enum-nya
+-- dibuat ulang beserta seluruh kolom yang memakainya.
+--
+-- Menambah nilai enum tidak menyentuh satu baris data pun yang sudah ada.
+ALTER TYPE "JenisSurat" ADD VALUE IF NOT EXISTS 'TAUTAN_SCREENING';

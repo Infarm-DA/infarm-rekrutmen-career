@@ -172,6 +172,73 @@ export async function kirimUndanganTest(args: {
 }
 
 /**
+ * Tautan form screening awal, lewat email.
+ *
+ * Ada karena pengiriman massal **tidak mungkin lewat WhatsApp**: aplikasi ini
+ * tidak pernah mengirim WhatsApp sendiri — yang ada hanya tombol yang menyiapkan
+ * nomor dan naskahnya lalu membuka WhatsApp milik HRD, dan tombol kirim
+ * terakhirnya ditekan manusia. "Massal" untuk WhatsApp cuma berarti membuka tiga
+ * puluh jendela sekaligus, dan itu cara paling mudah mengirim tautan ke orang
+ * yang salah.
+ *
+ * **Tautan yang dikirim di sini SAMA dengan yang dibuka lewat WhatsApp.** Bukan
+ * tautan kedua: satu orang yang memegang dua tautan berarti satu di antaranya
+ * pasti ada yang lupa dibuka, dan yang gugur karena itu bukan orang yang tidak
+ * memenuhi syarat.
+ *
+ * Tiga hal di dalam naskahnya disengaja, sama seperti naskah WhatsApp-nya:
+ * pengirimnya jelas, tanggal batasnya ditulis terang-terangan, dan **tidak
+ * menjanjikan tes** — menyetujui perjanjian belum berarti lolos, dan kalimat
+ * yang menyiratkan sebaliknya membuat penolakan sesudahnya terasa seperti janji
+ * yang ditarik.
+ */
+export async function kirimTautanScreening(args: {
+  ke: string;
+  nama: string | null;
+  posisi: string | null;
+  link: string;
+  berlakuSampai: Date;
+}): Promise<HasilKirim> {
+  const sapaan = args.nama?.trim() ? `Yth. ${args.nama.trim()},` : 'Yth. Bapak/Ibu,';
+  const posisi = args.posisi?.trim() ? ` untuk posisi ${args.posisi.trim()}` : '';
+  const batas = new Intl.DateTimeFormat('id-ID', {
+    dateStyle: 'full',
+    timeStyle: 'short',
+    timeZone: 'Asia/Jakarta',
+  }).format(args.berlakuSampai);
+
+  return kirim({
+    ke: args.ke,
+    perihal: 'Perjanjian Awal & Form Screening — Infarm',
+    teks: [
+      sapaan,
+      '',
+      `Terima kasih atas lamaran yang Bapak/Ibu kirimkan${posisi} ke Infarm. Lamaran`,
+      'Bapak/Ibu sudah kami baca, dan kami ingin melanjutkan ke tahap berikutnya.',
+      '',
+      'Mohon luangkan waktu untuk membaca perjanjian awal kerja dan mengisi beberapa',
+      'pertanyaan singkat pada tautan berikut:',
+      '',
+      args.link,
+      '',
+      `Tautan berlaku sampai ${batas} WIB.`,
+      '',
+      'Setelah jawaban Bapak/Ibu masuk, tim kami akan meninjaunya dan mengabari',
+      'langkah selanjutnya lewat email ini.',
+      '',
+      'Tautan ini khusus untuk Bapak/Ibu, mohon tidak dibagikan.',
+      '',
+      'Apabila tautan tidak dapat dibuka, silakan balas email ini.',
+      '',
+      'Hormat kami,',
+      'Tim Rekrutmen Infarm',
+      '',
+      '---',
+      'Email ini dikirim otomatis oleh sistem rekrutmen Infarm.',
+    ].join('\n'),
+  });
+}
+/**
  * Kabar bahwa pelamar tidak dilanjutkan.
  *
  * DORMAN. Selama `MAIL_PENOLAKAN_AKTIF` bukan "true", fungsi ini tidak mengirim

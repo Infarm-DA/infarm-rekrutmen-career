@@ -1809,6 +1809,19 @@ enum JenisSurat {
   JADWAL_INTERVIEW
   /// Pemberitahuan jadwal interview untuk pewawancara & HRD.
   JADWAL_INTERVIEW_INTERNAL
+  /// Tautan form screening awal, untuk pelamar yang nomor WhatsApp-nya tidak
+  /// ada atau tidak terbaca — dan untuk pengiriman massal, yang memang tidak
+  /// mungkin lewat WhatsApp karena tombol kirim terakhirnya ditekan manusia.
+  ///
+  /// Nilainya ada supaya kegagalannya punya tempat: tanpa ini, tautan yang
+  /// tidak sampai tidak muncul di "Surat belum terkirim" dan kandidatnya
+  /// hanya menghilang.
+  ///
+  /// Ditaruh di AKHIR daftar, sama seperti `ApplicationStatus.LOLOS_CV`:
+  /// urutan nilai enum Postgres menentukan hasil `ORDER BY`, dan
+  /// menyisipkannya di tengah menuntut enum-nya dibuat ulang beserta seluruh
+  /// kolom yang memakainya.
+  TAUTAN_SCREENING
 }
 
 enum StatusKirim {
