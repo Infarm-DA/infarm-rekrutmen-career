@@ -8,6 +8,82 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 22 Agustus 2026
 
+### Progress rekrutmen: lima belas tab, satu tindakan per tab — Tahap 2 Bagian A
+
+Halaman **Lamaran masuk** berganti nama jadi **Progress rekrutmen** — ia sudah
+lama bukan kotak masuk, melainkan seluruh perjalanan satu lamaran sampai orangnya
+masuk kerja. **Alamatnya tetap `/hrd/lamaran`**: mengubahnya memutus tautan yang
+sudah disalin orang ke catatannya sendiri.
+
+| Yang berubah bagi HRD | |
+|---|---|
+| Nama halaman & menu | **Progress rekrutmen** |
+| Jumlah tab | 11 → **15** |
+| Tab "Interview & sesudahnya" | **hilang**, pecah jadi lima |
+| Tombol per baris | hanya yang masuk akal di tab itu |
+| Kotak centang massal | hanya di tab yang punya tindakan massal |
+| Tiap tab | membawa satu kalimat keterangan |
+
+**Tab "Interview & sesudahnya" pecah jadi lima.** Satu tab yang berisi "menunggu
+dijadwalkan", "menunggu hasil dicatat", "menunggu kandidat menjawab penawaran",
+dan "sudah diterima" sekaligus tidak menunjuk satu pun tindakan — dan tab yang
+tidak menunjuk tindakan dibuka sekali lalu tidak pernah dibuka lagi. Sekarang:
+Penjadwalan interview · Hasil interview · Offering · Form offering · Mengundurkan
+diri.
+
+**Tab "Hasil interview" terisi sendiri begitu jadwalnya lewat.** Tidak ada tombol
+"tandai sudah interview": itu keadaan yang bisa dihitung, dan keadaan yang bisa
+dihitung tidak disimpan. Batasnya **akhir** interview (`interviewAt` +
+`interviewMinutes`), bukan awalnya — kalau dari awal, interview pukul 09.00 sudah
+menuntut hasilnya dicatat pada pukul 09.01, selagi orangnya masih duduk di
+ruangan.
+
+**Yang menolak penawaran keluar dari "Tidak lolos".** Orang yang menolak adalah
+orang yang *kita* inginkan dan *dia* yang tidak mau; mencampurnya dengan yang kita
+gugurkan membuat angka yang paling perlu dibaca HRD tidak bisa dihitung lagi.
+Sebaliknya penawaran yang **ditarik perusahaan** tetap di "Tidak lolos".
+
+**Satu tab, satu tindakan utama.** Tombol yang muncul di tempat yang salah
+*dipakai* di tempat yang salah: "Kirim form screening" yang masih terpampang di
+tab "Siap kirim tes" akan menerbitkan tautan screening kedua untuk orang yang
+sudah lolos screening — dan tautan itu tidak bisa ditarik kembali. Yang
+dihilangkan: "Buat link tes" dari tab Lolos CV, semua tombol keputusan dari tab
+Form dikirim, dan "Batalkan lolos CV" dari tab Siap kirim tes.
+
+Tombol utama tab 8–12 **mengarah ke halaman sesi**, dengan tulisan yang mengikuti
+tabnya ("Atur jadwal & kirim", "Catat hasil interview", "Catat masuk kerja").
+Panelnya memang sudah ada di sana; memindahkannya jadi jendela mengambang di
+halaman ini pekerjaan tersendiri.
+
+**Yang harus dijaga sesudah ini:**
+
+- **Satu lamaran hanya boleh ada di satu tab.** `cek:tahap` menguji **560** bentuk
+  lamaran yang mungkin (dari 160) dan memastikan tiap satunya jatuh ke tepat satu
+  tab yang punya label — **dan** bahwa setiap tab benar-benar bisa dicapai.
+- **`SesiUntukTahap` sekarang mewajibkan `interviewAt` & `interviewMinutes`.**
+  Pemanggil yang lupa memuatnya ditolak typecheck; kalau opsional, ia diam-diam
+  menaruh semua orang di tab penjadwalan dan tidak ada yang gagal.
+- **Perbandingan jadwal memakai titik waktu mutlak, tidak digeser ke WIB** —
+  menyimpang dari catatan pada `rencana-pengembangan.md` A9, dan menyimpangnya
+  benar: `interviewAt` titik waktu yang jamnya sudah pasti, bukan kolom tanggal
+  tanpa jam.
+
+**Dua penyimpangan dari rancangan, beserta sebabnya:** tab `CADANGAN` tetap
+bernama "Cadangan" (bukan "Pertimbangkan") supaya sebutannya sama dengan dua
+tempat lain yang memakai kata itu; dan `BERGABUNG` ditaruh di tab "Form offering"
+karena rancangannya tidak menyebut ke mana orang yang sudah masuk kerja pergi,
+sementara setiap lamaran wajib punya tab. Tab "Bergabung" tersendiri = tab ke-16,
+keputusannya milik HRD.
+
+**File utama:** `src/lib/tahap.ts` (`tabSekitarInterview()`, murni) ·
+`src/lib/labels.ts` (`tabLamaranLabel`, kini dengan `keterangan`) ·
+`src/app/hrd/lamaran/LamaranList.tsx` (`TINDAKAN_TAB`, `MASSAL_TAB`) ·
+`src/app/hrd/lamaran/page.tsx` · `src/app/hrd/layout.tsx` ·
+`scripts/cek-tahap.ts` (105 → 124 pemeriksaan) · `docs/uji-manual.md` bagian L
+(22 → 39 butir)
+
+---
+
 ### Pustaka naskah & form screening — Tahap 1 Bagian A
 
 Naskah perjanjian dan pertanyaan screening **berhenti jadi satu form tunggal**.

@@ -112,7 +112,7 @@ export default async function JawabanScreeningPage() {
         Menyetujui perjanjian <strong>bukan berarti lolos</strong> — jawabannya bisa menggugurkan.
         Keputusan di halaman ini <strong>tidak mengirim surat apa pun</strong> dan{' '}
         <strong>tidak membuat link tes</strong>: link tes dibuat terpisah dari halaman{' '}
-        <strong>Lamaran masuk</strong>, supaya tes yang dikerjakan kandidat selalu tes yang
+        <strong>Progress rekrutmen</strong>, supaya tes yang dikerjakan kandidat selalu tes yang
         benar-benar dipilih orang.
       </p>
 

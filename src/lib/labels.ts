@@ -193,22 +193,98 @@ export function formatDateTime(d: Date, withSeconds = false): string {
 }
 
 /**
- * Tab pada halaman Lamaran masuk, beserta urutan tampilnya.
+ * Tab pada halaman Progress rekrutmen, beserta urutan tampilnya.
  *
  * `urut` mengikuti perjalanan satu lamaran, bukan abjad dan bukan jumlah isinya.
  * Tab yang menunggu HRD tidak diberi warna berbeda di sini — itu ditentukan
  * `tabMenungguHrd()`, supaya aturannya satu tempat dan bisa diuji.
+ *
+ * `keterangan` muncul sebagai satu kalimat di bawah bilah tab: apa arti tab
+ * yang sedang dibuka, dan apa tindakan yang diharapkan di sana. Dengan lima
+ * belas tab, judul dua kata saja tidak cukup — "Form masuk" dan "Form offering"
+ * berjajar dan bedanya tidak terbaca dari namanya.
  */
-export const tabLamaranLabel: Record<TabLamaran, { text: string; urut: number }> = {
-  BELUM_SCREENING: { text: 'Belum screening', urut: 1 },
-  LOLOS_CV: { text: 'Lolos CV', urut: 2 },
-  DIKIRIM_WA: { text: 'Dikirim WA', urut: 3 },
-  FORM_MASUK: { text: 'Form masuk', urut: 4 },
-  SIAP_TES: { text: 'Siap dikirim tes', urut: 5 },
-  DIKIRIM_TES: { text: 'Dikirim tes', urut: 6 },
-  TES_SELESAI: { text: 'Tes selesai', urut: 7 },
-  SETELAH_TES: { text: 'Interview & sesudahnya', urut: 8 },
-  CADANGAN: { text: 'Cadangan', urut: 9 },
-  TUNDA: { text: 'Tunda', urut: 10 },
-  TIDAK_LOLOS: { text: 'Tidak lolos', urut: 11 },
+export const tabLamaranLabel: Record<
+  TabLamaran,
+  { text: string; urut: number; keterangan: string }
+> = {
+  BELUM_SCREENING: {
+    text: 'Belum screening',
+    urut: 1,
+    keterangan: 'Lamaran yang belum diputuskan. Baca CV-nya, lalu tandai lolos CV atau tidak.',
+  },
+  LOLOS_CV: {
+    text: 'Lolos CV',
+    urut: 2,
+    keterangan:
+      'Sudah lolos CV, belum dikirimi apa pun. Langkah berikutnya: kirim form screening.',
+  },
+  DIKIRIM_WA: {
+    text: 'Form dikirim',
+    urut: 3,
+    keterangan: 'Tautan form sudah diterbitkan. Menunggu kandidat membuka dan menjawabnya.',
+  },
+  FORM_MASUK: {
+    text: 'Form masuk',
+    urut: 4,
+    keterangan: 'Jawaban screening sudah masuk dan menunggu ditinjau.',
+  },
+  SIAP_TES: {
+    text: 'Siap kirim tes',
+    urut: 5,
+    keterangan: 'Sudah diputuskan lanjut. Tinggal dibuatkan link tesnya.',
+  },
+  DIKIRIM_TES: {
+    text: 'Dikirim tes',
+    urut: 6,
+    keterangan: 'Link tes sudah dikirim. Menunggu kandidat mengerjakannya.',
+  },
+  TES_SELESAI: {
+    text: 'Tes selesai',
+    urut: 7,
+    keterangan: 'Tes sudah dikerjakan dan hasilnya menunggu ditinjau.',
+  },
+  PENJADWALAN: {
+    text: 'Penjadwalan interview',
+    urut: 8,
+    keterangan:
+      'Sudah diputuskan lanjut interview. Yang belum punya jadwal menunggu diatur; yang sudah, menunggu harinya tiba.',
+  },
+  HASIL_INTERVIEW: {
+    text: 'Hasil interview',
+    urut: 9,
+    keterangan:
+      'Jadwalnya sudah lewat, hasilnya belum dicatat — atau sudah lolos dan menunggu penawaran disiapkan.',
+  },
+  OFFERING: {
+    text: 'Offering',
+    urut: 10,
+    keterangan: 'Penawaran sudah disiapkan atau dikirim. Menunggu jawaban kandidat.',
+  },
+  FORM_OFFERING: {
+    text: 'Form offering',
+    urut: 11,
+    keterangan: 'Penawaran diterima. Tinggal dicatat tanggal masuk kerjanya.',
+  },
+  MENGUNDURKAN_DIRI: {
+    text: 'Mengundurkan diri',
+    urut: 12,
+    keterangan:
+      'Kandidat yang menolak penawaran. Sengaja terpisah dari Tidak lolos — orang ini kita inginkan, dia yang tidak mau.',
+  },
+  CADANGAN: {
+    text: 'Cadangan',
+    urut: 13,
+    keterangan: 'Ditahan sebagai pembanding, belum ditutup. Bisa dibuka kembali kapan pun.',
+  },
+  TUNDA: {
+    text: 'Tunda',
+    urut: 14,
+    keterangan: 'Ditahan di tahap CV, belum diputuskan.',
+  },
+  TIDAK_LOLOS: {
+    text: 'Tidak lolos',
+    urut: 15,
+    keterangan: 'Sudah ditutup, gugur di tahap mana pun. Sebab gugurnya tertulis di tiap baris.',
+  },
 };

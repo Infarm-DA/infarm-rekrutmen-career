@@ -81,9 +81,16 @@ export default async function LamaranPage() {
         // di tab "Tes selesai" selamanya.
         testSession: {
           select: {
+            id: true,
             status: true,
             hiringDecision: true,
             attempts: { select: { status: true } },
+            // Jadwal interview: inilah yang memisahkan tab "Penjadwalan
+            // interview" dari "Hasil interview". Tanpa keduanya, semua
+            // yang sudah diputuskan lanjut menumpuk di tab penjadwalan —
+            // termasuk yang interviewnya sudah lewat seminggu lalu.
+            interviewAt: true,
+            interviewMinutes: true,
             progress: {
               select: {
                 interviewOutcome: true,
@@ -206,6 +213,8 @@ export default async function LamaranPage() {
               status: a.testSession.status,
               hiringDecision: a.testSession.hiringDecision,
               attempts: a.testSession.attempts,
+              interviewAt: a.testSession.interviewAt,
+              interviewMinutes: a.testSession.interviewMinutes,
               progress: a.testSession.progress,
             }
           : null,
@@ -279,6 +288,19 @@ export default async function LamaranPage() {
           declinedAt: screening.declinedAt?.toISOString() ?? null,
         }
       : null,
+    // Fakta tahap sesudah tes, apa adanya. Kesimpulan tabnya sudah
+    // dihitung di atas; yang ini hanya untuk keterangan di tiap baris —
+    // "sudah dijadwalkan" berbeda tindakannya dari "belum", padahal
+    // keduanya duduk di tab yang sama.
+    sesudahTes: a.testSession
+      ? {
+          interviewAt: a.testSession.interviewAt?.toISOString() ?? null,
+          interviewMinutes: a.testSession.interviewMinutes,
+          interviewOutcome: a.testSession.progress?.interviewOutcome ?? null,
+          offerStatus: a.testSession.progress?.offerStatus ?? null,
+          onboardingStatus: a.testSession.progress?.onboardingStatus ?? null,
+        }
+      : null,
     // Lamaran yang sedang dilihat tidak dihitung sebagai "sebelumnya".
     linkSebelumnya: Math.max(
       0,
@@ -292,7 +314,7 @@ export default async function LamaranPage() {
   return (
     <main className="w-full px-6 py-6 lg:px-8">
       <PageHeader
-        judul="Lamaran masuk"
+        judul="Progress rekrutmen"
         keterangan={
           state?.lastRunAt
             ? `${baru} belum ditangani dari ${items.length} tercatat · penarikan terakhir ${formatDateTime(state.lastRunAt)}${state.lastError ? ' (gagal)' : ''}`

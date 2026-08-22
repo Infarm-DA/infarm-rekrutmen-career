@@ -56,6 +56,17 @@ export type SesiUntukTahap = {
   status: SessionStatus;
   hiringDecision: HiringDecision | null;
   attempts: { status: AttemptStatus }[];
+  /**
+   * Jadwal interview. Dipakai `tahapLamaran()` untuk memisahkan "belum
+   * diwawancara" dari "sudah lewat, hasilnya belum dicatat" — dua keadaan yang
+   * menuntut tindakan berbeda tapi sama-sama tampak sebagai kolom hasil kosong.
+   *
+   * Keduanya WAJIB diisi, bukan opsional. Pemanggil yang lupa memuatnya
+   * ditolak typecheck; kalau opsional, ia diam-diam menaruh semua orang di tab
+   * penjadwalan dan tidak ada yang gagal — hanya angka yang salah.
+   */
+  interviewAt: Date | null;
+  interviewMinutes: number;
   progress: {
     interviewOutcome: InterviewOutcome | null;
     offerStatus: OfferStatus | null;
@@ -210,7 +221,7 @@ export function tahapSudahSelesai(tahap: Tahap): boolean {
 // ============================================================
 
 /**
- * Tab pada halaman Lamaran masuk, mengikuti urutan proses.
+ * Tab pada halaman Progress rekrutmen, mengikuti urutan proses.
  *
  * **Satu lamaran hanya boleh ada di satu tab.** Kalau satu orang bisa muncul di
  * dua tempat, jumlah di tab tidak lagi bisa dijumlahkan, dan HRD yang
@@ -221,10 +232,21 @@ export function tahapSudahSelesai(tahap: Tahap): boolean {
  *
  *  - `SIAP_TES` dipisah dari `FORM_MASUK` karena tindakannya berbeda. Yang
  *    pertama menunggu dibuatkan link; yang kedua menunggu dibaca.
- *  - `SETELAH_TES` ada supaya kandidat yang sudah masuk tahap interview tidak
- *    menumpuk di `TES_SELESAI`, yang artinya "menunggu HRD meninjau hasil".
  *  - `TUNDA` dipertahankan karena sudah ada sebelum tab ini dibuat, dan
  *    menghapusnya akan membuat lamaran yang sedang ditahan hilang dari layar.
+ *
+ * **`SETELAH_TES` dibuang, isinya pecah jadi lima** (22 Agustus 2026). Satu tab
+ * berisi "menunggu dijadwalkan", "menunggu hasil dicatat", "menunggu kandidat
+ * menjawab penawaran", dan "sudah diterima" sekaligus berarti tab itu tidak
+ * menunjuk satu pun tindakan — dan tab yang tidak menunjuk tindakan dibuka
+ * sekali lalu tidak pernah dibuka lagi. Pecahannya mengikuti siapa yang
+ * ditunggu, bukan sekadar urutan waktu.
+ *
+ * Yang sengaja TIDAK dipecah: semua yang menutup proses tetap menumpuk di
+ * `TIDAK_LOLOS`, dengan sebab gugurnya dibaca dari tahapnya. Satu-satunya yang
+ * dikeluarkan dari sana adalah **penolakan penawaran** — orang yang menolak
+ * adalah orang yang kita inginkan dan dia yang tidak mau, dan mencampurnya
+ * dengan yang kita gugurkan membuat angka itu tidak bisa dihitung lagi.
  */
 export type TabLamaran =
   | 'BELUM_SCREENING'
@@ -234,7 +256,13 @@ export type TabLamaran =
   | 'SIAP_TES'
   | 'DIKIRIM_TES'
   | 'TES_SELESAI'
-  | 'SETELAH_TES'
+  // --- Sesudah tes: pecahan dari tab lama 'SETELAH_TES' ---
+  | 'PENJADWALAN'
+  | 'HASIL_INTERVIEW'
+  | 'OFFERING'
+  | 'FORM_OFFERING'
+  | 'MENGUNDURKAN_DIRI'
+  // --- Yang menutup, atau menahan ---
   | 'CADANGAN'
   | 'TUNDA'
   | 'TIDAK_LOLOS';
@@ -259,6 +287,46 @@ export type LamaranUntukTab = {
  * tidak boleh muncul kembali di tab yang menuntut tindakan hanya karena
  * tautan screening lamanya masih tercatat.
  */
+/**
+ * Di antara "diputuskan lanjut interview" dan "penawaran disiapkan", ada dua
+ * keadaan yang menuntut tindakan berbeda — dan keduanya sama-sama tampak
+ * sebagai kolom hasil yang kosong:
+ *
+ *   PENJADWALAN      belum dijadwalkan, atau harinya belum tiba
+ *   HASIL_INTERVIEW  harinya sudah lewat, hasilnya belum dicatat
+ *
+ * **Tidak ada tombol "tandai sudah interview".** Keadaan ini bisa dihitung dari
+ * jadwalnya, dan keadaan yang bisa dihitung tidak disimpan — prinsip yang sama
+ * dengan seluruh berkas ini.
+ *
+ * "Harinya sudah lewat" dihitung dari **akhir** interview (`interviewAt` +
+ * `interviewMinutes`), bukan dari awalnya. Kalau dari awal, interview pukul
+ * 09.00 sudah menuntut hasilnya dicatat pada pukul 09.01, selagi orangnya masih
+ * duduk di ruangan.
+ *
+ * Perbandingannya memakai titik waktu MUTLAK, tanpa diubah ke WIB lebih dulu.
+ * Ini berbeda dari tanggal buka/tutup lowongan di `lowongan.ts`, dan bedanya
+ * beralasan: yang di sana kolom tanggal tanpa jam, yang di sini titik waktu
+ * yang jamnya sudah pasti. Menggesernya ke WIB justru akan salah tujuh jam.
+ */
+function tabSekitarInterview(sesi: SesiUntukTahap, sekarang: Date): TabLamaran {
+  const hasil = sesi.progress?.interviewOutcome ?? null;
+
+  // Sudah diwawancara dan lolos, penawarannya belum disiapkan. Yang ditunggu
+  // HRD menekan "Lanjutkan offering", bukan menjadwalkan apa pun lagi.
+  if (hasil === InterviewOutcome.PASSED) return 'HASIL_INTERVIEW';
+
+  // Putaran berikutnya menuntut jadwal BARU. Jadwal lama yang masih tercatat
+  // sudah lewat, jadi tanpa cabang ini orangnya tersangkut di "Hasil interview"
+  // padahal hasilnya justru sudah dicatat.
+  if (hasil === InterviewOutcome.NEXT_ROUND) return 'PENJADWALAN';
+
+  if (sesi.interviewAt === null) return 'PENJADWALAN';
+
+  const selesai = sesi.interviewAt.getTime() + sesi.interviewMinutes * 60_000;
+  return selesai <= sekarang.getTime() ? 'HASIL_INTERVIEW' : 'PENJADWALAN';
+}
+
 export function tahapLamaran(lamaran: LamaranUntukTab, sekarang: Date): TabLamaran {
   if (lamaran.status === 'IGNORED') return 'TIDAK_LOLOS';
 
@@ -273,10 +341,25 @@ export function tahapLamaran(lamaran: LamaranUntukTab, sekarang: Date): TabLamar
       // berarti "menunggu HRD meninjau hasil", bukan campuran.
       case 'INTERVIEW':
       case 'INTERVIEW_ULANG':
+        // Sesi selalu ada di sini — kedua tahap ini hanya bisa datang dari
+        // tahapRekrutmen(). Cabang tanpa sesi tetap ditulis supaya tidak perlu
+        // tanda seru non-null, dan jatuhnya ke tab yang paling awal.
+        return lamaran.sesi ? tabSekitarInterview(lamaran.sesi, sekarang) : 'PENJADWALAN';
+
       case 'PENAWARAN':
+        return 'OFFERING';
+
+      // Sudah menerima penawaran. BERGABUNG ikut di sini, bukan di tab penutup:
+      // menaruh orang yang berhasil direkrut di "Tidak lolos" salah arti, dan
+      // rancangannya belum menyebut tab "Bergabung" tersendiri. Kalau HRD
+      // menginginkannya, itu tab ke-16 dan keputusannya milik HRD.
       case 'DITERIMA':
       case 'BERGABUNG':
-        return 'SETELAH_TES';
+        return 'FORM_OFFERING';
+
+      // Kandidat yang menolak penawaran, TERPISAH dari yang kita gugurkan.
+      case 'PENAWARAN_DITOLAK':
+        return 'MENGUNDURKAN_DIRI';
 
       case 'TEST_SELESAI':
         return 'TES_SELESAI';
@@ -301,7 +384,9 @@ export function tahapLamaran(lamaran: LamaranUntukTab, sekarang: Date): TabLamar
       case 'GAGAL_TEST':
       case 'GAGAL_INTERVIEW':
       case 'MANGKIR_INTERVIEW':
-      case 'PENAWARAN_DITOLAK':
+      // PENAWARAN_DITARIK tetap di sini: yang menarik penawaran adalah
+      // perusahaan, bukan kandidatnya. Menaruhnya di "Mengundurkan diri"
+      // membuat angka penolakan kandidat memuat keputusan kita sendiri.
       case 'PENAWARAN_DITARIK':
       case 'BATAL_MASUK':
       case 'KEDALUWARSA':
@@ -330,6 +415,13 @@ const TAB_MENUNGGU_HRD: ReadonlySet<TabLamaran> = new Set<TabLamaran>([
   'FORM_MASUK',
   'SIAP_TES',
   'TES_SELESAI',
+  // Penjadwalan ikut walau sebagian isinya sudah dijadwalkan dan tinggal
+  // menunggu harinya: yang belum dijadwalkan tidak akan bergerak sampai HRD
+  // membukanya, dan itu yang perlu terlihat. Barisnya sendiri menyebutkan mana
+  // yang sudah punya jadwal.
+  'PENJADWALAN',
+  'HASIL_INTERVIEW',
+  'FORM_OFFERING',
 ]);
 
 export function tabMenungguHrd(tab: TabLamaran): boolean {
@@ -346,6 +438,9 @@ export function tabMenungguHrd(tab: TabLamaran): boolean {
 const TAB_MENUNGGU_KANDIDAT: ReadonlySet<TabLamaran> = new Set<TabLamaran>([
   'DIKIRIM_WA',
   'DIKIRIM_TES',
+  // Penawaran yang sudah dikirim dan belum dijawab. Inilah tab yang paling
+  // mahal kalau didiamkan: kandidat di sini sedang menimbang tawaran lain.
+  'OFFERING',
 ]);
 
 export function tabMenungguKandidat(tab: TabLamaran): boolean {

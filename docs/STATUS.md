@@ -9,7 +9,46 @@ mana?** Isinya selalu ditimpa, bukan ditumpuk — riwayatnya ada di `CHANGELOG.m
 
 **Terakhir diperbarui: 22 Agustus 2026**
 
-### Yang dikerjakan 22 Agustus: Tahap 1 Bagian A — pustaka naskah & form
+### Yang dikerjakan 22 Agustus (sesi kedua): Tahap 2 Bagian A — Progress rekrutmen
+
+Halaman **Lamaran masuk** jadi **Progress rekrutmen**, tabnya disusun ulang, dan
+tombolnya dirapikan jadi satu tindakan utama per tab.
+
+| Pekerjaan | Keadaan |
+|---|---|
+| Nama halaman & menu jadi **Progress rekrutmen**, alamat tetap `/hrd/lamaran` | ✅ selesai |
+| Tab 11 → **15**; `SETELAH_TES` pecah jadi lima | ✅ selesai |
+| Tab "Hasil interview" terisi sendiri dari jadwalnya, tanpa tombol | ✅ selesai |
+| Penolakan penawaran keluar dari "Tidak lolos" | ✅ selesai |
+| `TINDAKAN_TAB` & `MASSAL_TAB` — satu tab, satu tindakan utama | ✅ selesai |
+| Centangan massal hanya di tab yang punya tindakan massal | ✅ selesai |
+| Satu kalimat keterangan per tab | ✅ selesai |
+| `cek:tahap` — 105 → **124 pemeriksaan**, 160 → **560 bentuk lamaran** | ✅ selesai |
+| `npm run typecheck` & `npm run build` | ✅ bersih |
+| **Diuji terhadap database** | ❌ belum — bagian **L** di `uji-manual.md`, 39 butir |
+
+Empat hal yang perlu diingat dari sesi ini:
+
+- **`SesiUntukTahap` sekarang mewajibkan `interviewAt` & `interviewMinutes`**,
+  sengaja bukan opsional. Pemanggil yang lupa memuatnya ditolak typecheck; kalau
+  opsional, ia diam-diam menaruh semua orang di tab penjadwalan dan tidak ada yang
+  gagal — hanya angka yang salah. Typecheck memang langsung menemukan empat
+  pemanggil saat kolomnya ditambahkan.
+- **Batas "sudah diinterview" memakai AKHIR interview**, bukan awalnya, dan
+  perbandingannya **titik waktu mutlak** — tidak digeser ke WIB. Ini menyimpang
+  dari catatan pada `rencana-pengembangan.md` A9; menyimpangnya benar, karena
+  `interviewAt` titik waktu yang jamnya sudah pasti, bukan kolom tanggal tanpa jam
+  seperti masa buka lowongan.
+- **Lima belas tab, bukan tiga belas.** Tabel rencana A3 punya 13 baris, tapi
+  baris ke-13 menyebut dua tab dan Tunda disebut di prosanya. Hitungannya ditulis
+  di `CLAUDE.md` supaya tidak ditanyakan ulang.
+- **Dua penyimpangan dari rancangan**, keduanya tercatat beserta sebabnya:
+  `CADANGAN` tetap bernama "Cadangan" (bukan "Pertimbangkan"), dan `BERGABUNG`
+  ditaruh di tab "Form offering" karena rancangannya tidak menyebut ke mana orang
+  yang sudah masuk kerja pergi. **Tab "Bergabung" tersendiri = tab ke-16,
+  keputusannya milik HRD.**
+
+### Yang dikerjakan 22 Agustus (sesi pertama): Tahap 1 Bagian A — pustaka naskah & form
 
 Naskah perjanjian dan pertanyaan screening dipecah jadi **dua pustaka berversi**,
 dan tiap lowongan memilih kombinasinya sendiri.
@@ -38,9 +77,8 @@ Tiga hal yang perlu diingat dari sesi ini:
   kompetensi menunggu HRD; menaruh contoh berarti contoh itu cepat atau lambat
   terbit apa adanya.
 
-Yang **belum** dikerjakan dari Tahap 1: tidak ada. Tahap berikutnya (Tahap 2) =
-mengganti nama halaman Lamaran jadi **Progress rekrutmen**, menyusun 13 sub-tab,
-dan merapikan tombol jadi satu tindakan utama per tab.
+Yang **belum** dikerjakan dari Tahap 1: tidak ada. Tahap 2 dikerjakan pada sesi
+kedua hari yang sama — lihat di atas.
 
 ### Yang dikerjakan sesi 21 Agustus
 
@@ -105,65 +143,56 @@ Yang perlu diingat dari sesi ini:
 
 | Commit | Isinya |
 |---|---|
-| `c6dd3e7` | A1 lowongan rinci + A2 sisi HRD (sesi sebelumnya) |
+| `c6dd3e7` | A1 lowongan rinci + A2 sisi HRD |
 | `e56254a` | dua belas berkas duplikat di `src/` — lihat catatan di bawah |
 | `94f1863` | halaman kandidat `/s/[token]` + tabel `screening_submissions` |
 | `0b25140` | tombol "buka WhatsApp" + `src/lib/whatsapp.ts` |
 | `dc3e930` | penampung jawaban + tahap + A3 |
-| belum | **modul CFIT** — masih di working tree |
+| `a519c57` | pustaka naskah & form screening + **modul CFIT** |
+| belum | **Tahap 2 — Progress rekrutmen 15 tab** — masih di working tree |
 
-### Yang HARUS dijalankan sebelum melanjutkan
+### Migrasi: sudah masuk semua (diperiksa 22 Agustus 2026)
 
-```bash
-npx prisma migrate deploy   # TUJUH migrasi belum masuk database
+**Koreksi atas catatan sebelumnya.** Berkas ini sempat menyebut delapan migrasi
+"belum masuk database" dan modul CFIT "belum pernah menyentuh database". Keduanya
+sudah tidak benar — diperiksa langsung ke database pada 22 Agustus:
+
+```
+DISC             v1 AKTIF   24 soal   norma DISC-CONV v1 aktif
+BELBIN           v1 AKTIF    7 soal   (belum punya tabel norma)
+PAPI             v1 AKTIF   90 soal   norma PAPI_KATEGORI v2 aktif
+KRAEPELIN_KOTAK  v1 AKTIF  130 soal   norma KRAEPELIN_KOTAK_SKALA v1 aktif
+CFIT             v1 AKTIF   50 soal   norma CFIT_IQ v1 aktif (45 baris)
+KRAEPELIN        v1 mati    50 soal   (bentuk kolom, sengaja dimatikan)
 ```
 
-Migrasi yang menunggu:
+Jadi seluruh migrasi sudah dijalankan, `db:seed` dan ketiga importer CFIT sudah
+jalan, dan CFIT **sudah aktif**. Yang belum: **mengujinya lewat layar** — bagian
+**M** di `uji-manual.md`.
 
-- `20260819000000_lowongan_rinci`
-- `20260820000000_form_screening`
-- `20260820120000_jawaban_screening`
-- `20260820140000_tinjauan_screening`
-- `20260820160000_lolos_cv`
-- `20260821000000_cfit` (dua nilai enum)
-- `20260821120000_bagian_dimulai` (tabel `attempt_sections`)
-- `20260822000000_pustaka_naskah_form` ← **baru 22 Agustus, MEMINDAHKAN DATA**
-
-Yang terakhir itu berbeda dari sembilan lainnya: ia bukan hanya menambah tabel,
-melainkan **memindahkan naskah yang sudah tersimpan** dari `screening_forms` ke
-`agreement_docs`, lalu membuang kolom `naskah`/`label_setuju`/`label_tolak`/
-`pesan_selesai` beserta `screening_submissions.form_id`. Kalau `20260820000000_form_screening`
-belum pernah masuk, tabelnya kosong dan pemindahannya tidak melakukan apa pun —
-aman. Kalau sudah ada isinya di database mana pun, **cadangkan dulu**: kolom yang
-sudah dibuang tidak bisa dipulihkan dari skema.
-
-Selama itu belum dijalankan, `/s/[token]`, tombol "Kirim form screening",
-halaman Jawaban screening, tombol "Tandai lolos CV", dan **seluruh modul CFIT**
-pasti gagal — tabel, kolom, dan nilai enumnya belum ada.
-Typecheck dan build tidak menangkapnya karena keduanya tidak menyentuh database.
-
-Khusus CFIT, setelah migrasinya masuk:
+Kalau ragu, perintah yang hanya MEMBACA:
 
 ```bash
-npm run db:seed                      # definisi CFIT (soal masih kosong)
-npm run import:cfit                  # 50 soal + kunci + lamanya tiap bagian
-npm run import:cfit-norma            # tabel konversi IQ
-npm run tes:aktif -- --kode CFIT     # baru bisa dikirim ke kandidat
+npm run tes:aktif            # daftar test & status aktifnya, tanpa mengubah apa pun
+npx prisma migrate status    # migrasi mana yang sudah masuk
 ```
 
-Urutannya tidak boleh ditukar: kedua importer mencari definisinya lewat metode
-scoring, jadi keduanya gagal sebelum `db:seed` dijalankan.
+Catatan yang tetap berlaku: `npm run build` menjalankan `prisma generate` lebih
+dulu, dan itu **gagal selama `npm run dev` menyala** (berkas engine-nya terkunci
+Windows). Hentikan dev server sebelum build, lalu nyalakan lagi.
 
-Catatan: `npm run build` menjalankan `prisma generate` lebih dulu, dan itu
-**gagal selama `npm run dev` menyala** (berkas engine-nya terkunci Windows).
-Dev server dihentikan sesi ini supaya generate bisa jalan — **nyalakan lagi**
-dengan `npm run dev`.
+Satu hal yang **tidak** terbaca dari layar mana pun: norma CFIT, DISC, dan
+Kraepelin kotak belum punya baris kategori, jadi halaman **Test & norma**
+menampilkan peringatan kuning pada kartu-kartu itu. Itu benar dan memang
+seharusnya muncul — batas kategorinya belum diberikan HRD. Peringatan itu
+**bukan** berarti tesnya tidak aktif.
 
-### Sasaran berikutnya: UJI COBA CFIT
+### Sasaran berikutnya: UJI COBA CFIT LEWAT LAYAR
 
-Ditetapkan 21 Agustus 2026. Bukan menambah fitur, melainkan menjalankan yang sudah
-jadi terhadap database sungguhan — seluruh modul CFIT belum pernah menyentuh
-database sama sekali.
+Ditetapkan 21 Agustus 2026, diperbarui 22 Agustus. Bukan menambah fitur,
+melainkan menjalankan yang sudah jadi terhadap database sungguhan. **Datanya
+sudah masuk** — lihat "Migrasi: sudah masuk semua" di atas. Yang belum adalah
+mengerjakannya lewat layar sebagai kandidat.
 
 **Tanpa video**, dan itu keputusan sadar: layar instruksi tiap bagian tetap muncul,
 tetap menunggu tombol "Mulai bagian ini", dan tetap menahan waktu. Yang tampil di
@@ -172,10 +201,9 @@ seluruh aturan waktu — bagian yang justru paling mudah salah.
 
 Urutannya:
 
-1. `npx prisma migrate deploy` — tujuh migrasi (lihat di atas)
-2. `npm run db:seed` → `import:cfit` → `import:cfit-norma` → `tes:aktif`
-3. `npm run link` untuk membuat link kandidat percobaan
-4. Jalankan bagian **M** di `uji-manual.md` — 43 butir, lewati M6/M14/M43
+1. ~~migrasi, seed, importer, aktifkan~~ — **sudah, semuanya**
+2. `npm run link` untuk membuat link kandidat percobaan
+3. Jalankan bagian **M** di `uji-manual.md` — 43 butir, lewati M6/M14/M43
 
 Empat butir yang paling ingin diketahui, dan tidak satu pun bisa dijawab typecheck:
 
@@ -202,9 +230,17 @@ nomor 1.
 | 6 | Batas kategori IQ CFIT ("rata-rata" dsb.) | 0,5 hari | 🟡 batasnya |
 | 7 | Video CFIT: pindahkan penyimpanannya ke Supabase Storage | 1 hari | 🟡 ukuran videonya |
 
-Nomor 1 paling mendesak menurut `rencana-pengembangan.md` C2: kemampuannya sudah
-ada di `src/lib/kalender.ts`, tinggal disambungkan tombolnya, dan tanpa itu
-kandidat datang ke interview yang sudah batal.
+**Tabel di atas dari rancangan lama.** Urutan Bagian A yang berlaku ada di
+`rencana-pengembangan.md`; Tahap 1 dan 2 sudah selesai, dan yang berikutnya
+**Tahap 3** = tandai lolos CV dengan dropdown jabatan & posisi (nomor 6), kirim
+form screening massal lewat email (nomor 7), tinjauan jawaban jadi jendela
+mengambang (nomor 8), dan kirim link tes tanpa memilih tes (nomor 9).
+
+Dari tabel di atas, nomor 1 paling mendesak menurut `rencana-pengembangan.md` C2:
+kemampuannya sudah ada di `src/lib/kalender.ts`, tinggal disambungkan tombolnya,
+dan tanpa itu kandidat datang ke interview yang sudah batal. Sekarang tab
+**Penjadwalan interview** membuat orang-orang itu mudah ditemukan, jadi
+menyambungkannya lebih murah daripada sebelumnya.
 
 Nomor 6 baru muncul sesi ini: halaman hasil CFIT menampilkan angka IQ tanpa
 sebutan tingkatan, karena batasnya belum diberikan HRD. Menyusunnya sendiri
@@ -266,14 +302,15 @@ verify:belbin              semua lolos
 verify:papi                semua lolos
 verify:kraepelin        31 lolos, 0 gagal
 verify:kraepelin-grid  116 lolos, 0 gagal
-cek:tahap              105 lolos, 0 gagal
-cek:screening          102 lolos, 0 gagal
+cek:tahap              124 lolos, 0 gagal   (dari 105)
+cek:screening          119 lolos, 0 gagal
 cek:whatsapp            43 lolos, 0 gagal
 cek:lowongan            36 lolos, 0 gagal
 ```
 
-Seluruh `verify:*` dijalankan sesi ini, bukan hanya yang CFIT: `resolveScale()`
-pada kontrak norma berubah bentuk, dan itu menyentuh semua engine.
+Seluruh `verify:*` dan `cek:*` dijalankan ulang pada sesi Tahap 2, bukan hanya
+`cek:tahap`: `tabLamaranLabel` berubah bentuk (bertambah `keterangan`), dan
+`cek:tahap` membacanya langsung.
 
 ### Yang perlu diingat
 

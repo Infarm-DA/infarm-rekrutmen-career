@@ -37,12 +37,40 @@ tunggal; tiap lowongan memilih kombinasinya.
 - 🟡 Pertanyaan lanjutan & pertanyaan kompetensi per posisi — **tidak** menghambat;
   tempatnya sudah ada, pustakanya sengaja berangkat kosong
 
-### Tahap 2–7 — ⬜ belum dimulai
+### Tahap 2. Progress rekrutmen — ✅ selesai 22 Agu 2026
 
-Ringkasnya: (2) halaman **Progress rekrutmen** 13 sub-tab + tombol dirapikan,
-(3) tandai lolos CV dengan dropdown + kirim form massal lewat email + tinjauan
-jadi jendela mengambang + kirim link tes satu klik, (4) **penyimpanan berkas**,
-(5) buka kembali sesi + tab interview, (6) offering, (7) memuat menurut tab.
+Nomor 5 pada tabel urutan. Halaman Lamaran masuk jadi **Progress rekrutmen**,
+tabnya disusun ulang, dan tombolnya dirapikan jadi satu tindakan utama per tab.
+
+- ✅ Nama halaman & menu jadi **Progress rekrutmen**; alamatnya tetap
+  `/hrd/lamaran` supaya tautan yang sudah disalin orang tidak putus
+- ✅ **Lima belas tab** (rencana menyebut 13; baris ke-13 pada tabelnya memuat
+  dua tab, dan Tunda disebut di prosanya — hitungannya di `CLAUDE.md`)
+- ✅ `SETELAH_TES` dibuang, pecah jadi `PENJADWALAN` · `HASIL_INTERVIEW` ·
+  `OFFERING` · `FORM_OFFERING` · `MENGUNDURKAN_DIRI`
+- ✅ Tab 9 terisi **sendiri** begitu jadwal interview lewat — tidak ada tombol
+  "tandai sudah interview". Batasnya AKHIR interview, bukan awalnya
+- ✅ Penolakan penawaran **keluar** dari Tidak lolos; penarikan penawaran oleh
+  perusahaan tetap di sana
+- ✅ `TINDAKAN_TAB` & `MASSAL_TAB`: satu tab, satu tindakan utama. Tombol yang
+  berbahaya di tempatnya dihilangkan (rinciannya di `CLAUDE.md`)
+- ✅ Centangan massal hanya di tab yang punya tindakan massal
+- ✅ Tiap tab membawa satu kalimat keterangan
+- ✅ `cek:tahap` diperluas: 560 bentuk lamaran (dari 160), 124 pemeriksaan
+- ⬜ **Belum diuji terhadap database** — daftar ujinya bagian **L** di
+  `uji-manual.md`, sekarang 39 butir
+
+### Tahap 3–7 — ⬜ belum dimulai
+
+Ringkasnya: (3) tandai lolos CV dengan dropdown + kirim form massal lewat email +
+tinjauan jadi jendela mengambang + kirim link tes satu klik, (4) **penyimpanan
+berkas**, (5) buka kembali sesi + tab interview, (6) offering, (7) memuat menurut
+tab.
+
+Catatan: tombol utama tab 8–12 sekarang **mengarah ke halaman sesi**, tempat
+panel jadwal/hasil/penawaran/masuk-kerja memang sudah ada. Memindahkannya jadi
+jendela mengambang di halaman Progress adalah nomor 8, 11, dan 13 — bukan
+pekerjaan yang terlewat.
 
 ---
 
@@ -110,7 +138,8 @@ yang tetap berlaku disebut di Lampiran A-lama pada `rencana-pengembangan.md`.
 - ✅ **Sebelas tab** mengikuti urutan proses, masing-masing membawa angka.
   Isinya dihitung `tahapLamaran()`, murni, diuji `npm run cek:tahap` —
   termasuk pemeriksaan bahwa 160 bentuk lamaran yang mungkin masing-masing
-  jatuh ke **tepat satu** tab
+  jatuh ke **tepat satu** tab. **Jadi lima belas tab & 560 bentuk pada
+  22 Agu 2026** — lihat Tahap 2 di atas
 - ✅ **Status baru `LOLOS_CV`** + tombol "Tandai lolos CV" yang tidak mengirim
   apa pun
 - ✅ Titik hijau menandai tab yang menunggu HRD (`tabMenungguHrd()`)

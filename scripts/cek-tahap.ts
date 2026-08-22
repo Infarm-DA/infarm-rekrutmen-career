@@ -33,6 +33,16 @@ import { tabLamaranLabel } from '../src/lib/labels';
 let lolos = 0;
 let gagal = 0;
 
+/**
+ * Sesi yang belum punya jadwal interview.
+ *
+ * Disebarkan ke tiap contoh sesi, bukan dijadikan nilai bawaan pada tipenya:
+ * `SesiUntukTahap` sengaja mewajibkan kedua kolom ini supaya pemanggil yang
+ * lupa memuatnya ditolak typecheck, bukan diam-diam menaruh semua orang di tab
+ * penjadwalan.
+ */
+const TANPA_JADWAL = { interviewAt: null, interviewMinutes: 60 } as const;
+
 function periksa(judul: string, sesi: SesiUntukTahap, harusnya: Tahap) {
   const dapat = tahapRekrutmen(sesi);
   if (dapat === harusnya) {
@@ -50,6 +60,7 @@ function dasar(over: Partial<SesiUntukTahap> = {}): SesiUntukTahap {
     status: 'COMPLETED',
     hiringDecision: 'INTERVIEW',
     attempts: [{ status: 'SUBMITTED' }],
+    ...TANPA_JADWAL,
     progress: null,
     ...over,
   };
@@ -71,27 +82,27 @@ console.log('=== Tahap corong rekrutmen ===\n');
 console.log('Sebelum keputusan:');
 periksa(
   'link baru, belum disentuh',
-  { status: 'PENDING', hiringDecision: null, attempts: [{ status: 'NOT_STARTED' }], progress: null },
+  { status: 'PENDING', hiringDecision: null, attempts: [{ status: 'NOT_STARTED' }], ...TANPA_JADWAL, progress: null },
   'BELUM_MULAI',
 );
 periksa(
   'satu test sedang dikerjakan',
-  { status: 'IN_PROGRESS', hiringDecision: null, attempts: [{ status: 'IN_PROGRESS' }], progress: null },
+  { status: 'IN_PROGRESS', hiringDecision: null, attempts: [{ status: 'IN_PROGRESS' }], ...TANPA_JADWAL, progress: null },
   'TEST_BERJALAN',
 );
 periksa(
   'test selesai, belum diputuskan',
-  { status: 'COMPLETED', hiringDecision: null, attempts: [{ status: 'SUBMITTED' }], progress: null },
+  { status: 'COMPLETED', hiringDecision: null, attempts: [{ status: 'SUBMITTED' }], ...TANPA_JADWAL, progress: null },
   'TEST_SELESAI',
 );
 periksa(
   'link kedaluwarsa sebelum dikerjakan',
-  { status: 'EXPIRED', hiringDecision: null, attempts: [{ status: 'NOT_STARTED' }], progress: null },
+  { status: 'EXPIRED', hiringDecision: null, attempts: [{ status: 'NOT_STARTED' }], ...TANPA_JADWAL, progress: null },
   'KEDALUWARSA',
 );
 periksa(
   'sesi dibatalkan HRD',
-  { status: 'CANCELLED', hiringDecision: null, attempts: [{ status: 'NOT_STARTED' }], progress: null },
+  { status: 'CANCELLED', hiringDecision: null, attempts: [{ status: 'NOT_STARTED' }], ...TANPA_JADWAL, progress: null },
   'DIBATALKAN',
 );
 
@@ -165,6 +176,7 @@ periksa(
     status: 'EXPIRED',
     hiringDecision: 'INTERVIEW',
     attempts: [{ status: 'SUBMITTED' }],
+    ...TANPA_JADWAL,
     progress: {
       interviewOutcome: 'PASSED',
       offerStatus: 'ACCEPTED',
@@ -179,6 +191,7 @@ periksa(
     status: 'CANCELLED',
     hiringDecision: 'INTERVIEW',
     attempts: [{ status: 'SUBMITTED' }],
+    ...TANPA_JADWAL,
     progress: {
       interviewOutcome: 'PASSED',
       offerStatus: 'ACCEPTED',
@@ -352,7 +365,7 @@ periksaKandidat(
   'sedang mengerjakan tes, tautan screening masih menunggu',
   {
     screening: scr(),
-    sesi: { status: 'IN_PROGRESS', hiringDecision: null, attempts: [{ status: 'IN_PROGRESS' }], progress: null },
+    sesi: { status: 'IN_PROGRESS', hiringDecision: null, attempts: [{ status: 'IN_PROGRESS' }], ...TANPA_JADWAL, progress: null },
   },
   'TEST_BERJALAN',
 );
@@ -364,6 +377,7 @@ periksaKandidat(
       status: 'COMPLETED',
       hiringDecision: 'INTERVIEW',
       attempts: [{ status: 'SUBMITTED' }],
+      ...TANPA_JADWAL,
       progress: { interviewOutcome: 'PASSED', offerStatus: 'ACCEPTED', onboardingStatus: 'JOINED' },
     },
   },
@@ -373,7 +387,7 @@ periksaKandidat(
   'link tes dibuat tanpa tautan screening sama sekali',
   {
     screening: null,
-    sesi: { status: 'PENDING', hiringDecision: null, attempts: [{ status: 'NOT_STARTED' }], progress: null },
+    sesi: { status: 'PENDING', hiringDecision: null, attempts: [{ status: 'NOT_STARTED' }], ...TANPA_JADWAL, progress: null },
   },
   'BELUM_MULAI',
 );
@@ -426,6 +440,7 @@ const sesiBelumMulai: SesiUntukTahap = {
   status: 'PENDING',
   hiringDecision: null,
   attempts: [{ status: 'NOT_STARTED' }],
+  ...TANPA_JADWAL,
   progress: null,
 };
 
@@ -502,25 +517,163 @@ periksaTab(
 // Kalau yang sudah masuk tahap interview tetap dihitung "tes selesai", tab itu
 // berhenti berarti "menunggu HRD meninjau hasil" dan isinya menumpuk selamanya.
 periksaTab(
-  'sudah lanjut interview',
+  'sudah lanjut interview, keluar dari Tes selesai',
   lam({
     status: 'LINKED',
     sesi: { ...sesiBelumMulai, status: 'COMPLETED', hiringDecision: 'INTERVIEW' },
   }),
-  'SETELAH_TES',
+  'PENJADWALAN',
+);
+
+// Tab "Setelah tes" dibuang, isinya pecah jadi lima. Yang dijaga di sini bukan
+// sekadar penempatannya, melainkan bahwa tiap pecahan benar-benar menunjuk satu
+// tindakan — dan itu berarti jadwal yang sudah lewat harus terbaca berbeda dari
+// jadwal yang belum tiba.
+console.log('\nSesudah tes — lima pecahan "Setelah tes":');
+
+/** Sesi yang sudah diputuskan lanjut interview, jadwalnya bisa disetel. */
+function sesiInterview(over: Partial<SesiUntukTahap> = {}): SesiUntukTahap {
+  return {
+    ...sesiBelumMulai,
+    status: 'COMPLETED',
+    hiringDecision: 'INTERVIEW',
+    attempts: [{ status: 'SUBMITTED' }],
+    ...over,
+  };
+}
+
+periksaTab(
+  'diputuskan interview, belum dijadwalkan',
+  lam({ status: 'LINKED', sesi: sesiInterview() }),
+  'PENJADWALAN',
+);
+periksaTab(
+  'sudah dijadwalkan, harinya belum tiba',
+  lam({ status: 'LINKED', sesi: sesiInterview({ interviewAt: BESOK_S }) }),
+  'PENJADWALAN',
+);
+// Kalau ini jatuh ke PENJADWALAN, interview yang sudah berlangsung tidak akan
+// pernah menuntut hasilnya dicatat — dan tidak ada error yang muncul.
+periksaTab(
+  'jadwalnya sudah lewat, hasilnya belum dicatat',
+  lam({ status: 'LINKED', sesi: sesiInterview({ interviewAt: KEMARIN_S }) }),
+  'HASIL_INTERVIEW',
+);
+// Batasnya akhir interview, bukan awalnya: pukul 09.00 selama 60 menit belum
+// menuntut apa pun pada pukul 09.30, selagi orangnya masih duduk di ruangan.
+periksaTab(
+  'sedang berlangsung — belum menuntut hasil',
+  lam({
+    status: 'LINKED',
+    sesi: sesiInterview({
+      interviewAt: new Date(SEKARANG_S.getTime() - 10 * 60_000),
+      interviewMinutes: 60,
+    }),
+  }),
+  'PENJADWALAN',
+);
+periksaTab(
+  'baru saja selesai — sudah menuntut hasil',
+  lam({
+    status: 'LINKED',
+    sesi: sesiInterview({
+      interviewAt: new Date(SEKARANG_S.getTime() - 61 * 60_000),
+      interviewMinutes: 60,
+    }),
+  }),
+  'HASIL_INTERVIEW',
+);
+periksaTab(
+  'lolos interview, penawaran belum disiapkan',
+  lam({
+    status: 'LINKED',
+    sesi: sesiInterview({
+      interviewAt: KEMARIN_S,
+      progress: { interviewOutcome: 'PASSED', offerStatus: null, onboardingStatus: null },
+    }),
+  }),
+  'HASIL_INTERVIEW',
+);
+// Putaran kedua butuh jadwal BARU. Jadwal lama yang masih tercatat sudah lewat,
+// jadi tanpa cabangnya sendiri orang ini tersangkut di "Hasil interview"
+// padahal hasilnya justru sudah dicatat.
+periksaTab(
+  'perlu putaran kedua — kembali menunggu dijadwalkan',
+  lam({
+    status: 'LINKED',
+    sesi: sesiInterview({
+      interviewAt: KEMARIN_S,
+      progress: { interviewOutcome: 'NEXT_ROUND', offerStatus: null, onboardingStatus: null },
+    }),
+  }),
+  'PENJADWALAN',
+);
+periksaTab(
+  'penawaran disiapkan',
+  lam({
+    status: 'LINKED',
+    sesi: sesiInterview({
+      progress: { interviewOutcome: 'PASSED', offerStatus: 'PREPARED', onboardingStatus: null },
+    }),
+  }),
+  'OFFERING',
+);
+periksaTab(
+  'penawaran dikirim, belum dijawab',
+  lam({
+    status: 'LINKED',
+    sesi: sesiInterview({
+      progress: { interviewOutcome: 'PASSED', offerStatus: 'SENT', onboardingStatus: null },
+    }),
+  }),
+  'OFFERING',
+);
+periksaTab(
+  'penawaran diterima',
+  lam({
+    status: 'LINKED',
+    sesi: sesiInterview({
+      progress: { interviewOutcome: 'PASSED', offerStatus: 'ACCEPTED', onboardingStatus: null },
+    }),
+  }),
+  'FORM_OFFERING',
 );
 periksaTab(
   'sudah bergabung',
   lam({
     status: 'LINKED',
-    sesi: {
-      ...sesiBelumMulai,
-      status: 'COMPLETED',
-      hiringDecision: 'INTERVIEW',
+    sesi: sesiInterview({
       progress: { interviewOutcome: 'PASSED', offerStatus: 'ACCEPTED', onboardingStatus: 'JOINED' },
-    },
+    }),
   }),
-  'SETELAH_TES',
+  'FORM_OFFERING',
+);
+
+// Yang MENOLAK penawaran terpisah dari yang KITA gugurkan. Kalau dicampur,
+// angka yang paling perlu dibaca HRD — berapa yang kita tawari lalu menolak —
+// tidak bisa dihitung lagi.
+periksaTab(
+  'kandidat menolak penawaran',
+  lam({
+    status: 'LINKED',
+    sesi: sesiInterview({
+      progress: { interviewOutcome: 'PASSED', offerStatus: 'DECLINED', onboardingStatus: null },
+    }),
+  }),
+  'MENGUNDURKAN_DIRI',
+);
+// Sebaliknya: penawaran yang DITARIK perusahaan tetap di Tidak lolos. Kalau
+// ikut ke "Mengundurkan diri", angka penolakan kandidat memuat keputusan kita
+// sendiri.
+periksaTab(
+  'penawaran ditarik perusahaan tetap Tidak lolos',
+  lam({
+    status: 'LINKED',
+    sesi: sesiInterview({
+      progress: { interviewOutcome: 'PASSED', offerStatus: 'WITHDRAWN', onboardingStatus: null },
+    }),
+  }),
+  'TIDAK_LOLOS',
 );
 
 console.log('\nArah pembacaan:');
@@ -577,11 +730,43 @@ console.log('\nSatu lamaran hanya masuk satu tab:');
       scr({ status: 'SETUJU', hasilTinjauan: 'TIDAK_LOLOS' }),
       scr({ expiresAt: KEMARIN_S }),
     ]) {
+      // Bentuk sesi yang mungkin. Diperluas 22 Agustus 2026 supaya kelima tab
+      // pecahan "Setelah tes" ikut terwakili — kalau tidak, pemeriksaan
+      // "setiap tab bisa dicapai" di bawah lolos tanpa pernah menyentuhnya.
       for (const sesi of [
         null,
         sesiBelumMulai,
         { ...sesiBelumMulai, status: 'COMPLETED' as const },
-        { ...sesiBelumMulai, status: 'COMPLETED' as const, hiringDecision: 'INTERVIEW' as const },
+        sesiInterview(),
+        sesiInterview({ interviewAt: BESOK_S }),
+        sesiInterview({ interviewAt: KEMARIN_S }),
+        sesiInterview({
+          interviewAt: KEMARIN_S,
+          progress: { interviewOutcome: 'NEXT_ROUND' as const, offerStatus: null, onboardingStatus: null },
+        }),
+        sesiInterview({
+          progress: { interviewOutcome: 'PASSED' as const, offerStatus: null, onboardingStatus: null },
+        }),
+        sesiInterview({
+          progress: { interviewOutcome: 'PASSED' as const, offerStatus: 'SENT' as const, onboardingStatus: null },
+        }),
+        sesiInterview({
+          progress: { interviewOutcome: 'PASSED' as const, offerStatus: 'ACCEPTED' as const, onboardingStatus: null },
+        }),
+        sesiInterview({
+          progress: {
+            interviewOutcome: 'PASSED' as const,
+            offerStatus: 'ACCEPTED' as const,
+            onboardingStatus: 'JOINED' as const,
+          },
+        }),
+        sesiInterview({
+          progress: { interviewOutcome: 'PASSED' as const, offerStatus: 'DECLINED' as const, onboardingStatus: null },
+        }),
+        sesiInterview({
+          progress: { interviewOutcome: 'FAILED' as const, offerStatus: null, onboardingStatus: null },
+        }),
+        sesiInterview({ hiringDecision: 'RESERVE' as const }),
       ]) {
         semua.push({ status, screening: s, sesi });
       }
@@ -609,14 +794,23 @@ sesuai('lolos CV = HRD (tinggal kirim WA)', tabMenungguHrd('LOLOS_CV'), true);
 sesuai('form masuk = HRD', tabMenungguHrd('FORM_MASUK'), true);
 sesuai('siap tes = HRD', tabMenungguHrd('SIAP_TES'), true);
 sesuai('tes selesai = HRD', tabMenungguHrd('TES_SELESAI'), true);
+sesuai('penjadwalan interview = HRD', tabMenungguHrd('PENJADWALAN'), true);
+sesuai('hasil interview = HRD', tabMenungguHrd('HASIL_INTERVIEW'), true);
+sesuai('form offering = HRD', tabMenungguHrd('FORM_OFFERING'), true);
 sesuai('dikirim WA = kandidat', tabMenungguHrd('DIKIRIM_WA'), false);
 sesuai('dikirim tes = kandidat', tabMenungguHrd('DIKIRIM_TES'), false);
+// Penawaran yang sudah dikirim menunggu KANDIDAT, dan itulah tab yang paling
+// mahal kalau didiamkan — orang di sini sedang menimbang tawaran lain.
+sesuai('offering = kandidat, bukan HRD', tabMenungguHrd('OFFERING'), false);
+sesuai('mengundurkan diri = tidak ada', tabMenungguHrd('MENGUNDURKAN_DIRI'), false);
 sesuai('tidak lolos = tidak ada', tabMenungguHrd('TIDAK_LOLOS'), false);
 
 // Penanda "sudah lama diam" hanya masuk akal di tab yang menunggu kandidat. Di
 // tab yang menunggu HRD, yang diam bukan kandidatnya melainkan kita sendiri.
 sesuai('dikirim WA bisa diam terlalu lama', tabMenungguKandidat('DIKIRIM_WA'), true);
 sesuai('dikirim tes bisa diam terlalu lama', tabMenungguKandidat('DIKIRIM_TES'), true);
+sesuai('offering bisa diam terlalu lama', tabMenungguKandidat('OFFERING'), true);
+sesuai('penjadwalan TIDAK ditandai diam', tabMenungguKandidat('PENJADWALAN'), false);
 sesuai('belum screening TIDAK ditandai diam', tabMenungguKandidat('BELUM_SCREENING'), false);
 sesuai('form masuk TIDAK ditandai diam', tabMenungguKandidat('FORM_MASUK'), false);
 

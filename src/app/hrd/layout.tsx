@@ -57,7 +57,17 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
       label: 'Kandidat',
       match: ['/hrd', '/hrd/sessions', '/hrd/results'],
     },
-    { key: 'lamaran', href: '/hrd/lamaran', label: 'Lamaran masuk', match: ['/hrd/lamaran'] },
+    // Namanya "Progress rekrutmen", bukan "Lamaran masuk": halaman ini sudah
+    // lama bukan kotak masuk, melainkan seluruh perjalanan satu lamaran sampai
+    // orangnya masuk kerja. Alamatnya sengaja TETAP /hrd/lamaran — mengubahnya
+    // memutus tautan yang sudah disalin orang ke catatannya sendiri, dan tidak
+    // ada yang didapat dari itu.
+    {
+      key: 'lamaran',
+      href: '/hrd/lamaran',
+      label: 'Progress rekrutmen',
+      match: ['/hrd/lamaran'],
+    },
     {
       key: 'surat',
       href: '/hrd/surat',

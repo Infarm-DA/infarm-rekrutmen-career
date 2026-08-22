@@ -487,26 +487,31 @@ Semuanya di menu **Jawaban screening**.
 
 ---
 
-## L · Halaman lamaran: tab & tindakan massal
+## L · Progress rekrutmen: tab & tindakan massal
 
 Belum pernah dijalankan. **Jalankan migrasinya dulu** — tanpa `LOLOS_CV`, tombol
 "Tandai lolos CV" gagal dengan pesan dari database.
 
 ### Tab
 
-- [ ] **L1** Buka `/hrd/lamaran`. Ada sebelas tab dengan angkanya masing-masing, dan
-      tab yang **menunggu HRD** diberi titik hijau.
+- [ ] **L1** Buka `/hrd/lamaran`. Judul halamannya **Progress rekrutmen** (menunya
+      juga), ada **lima belas tab** dengan angkanya masing-masing, dan tab yang
+      **menunggu HRD** diberi titik hijau.
+- [ ] **L1b** Di bawah bilah tab ada **satu kalimat keterangan** yang berganti tiap
+      kali tab dipindah.
 - [ ] **L2** Jumlahkan angka seluruh tab → hasilnya **sama dengan jumlah lamaran yang
       ditampilkan**. Kalau lebih besar, ada lamaran yang muncul di dua tab, dan itu
       kerusakan yang paling penting dilaporkan dari bagian ini.
 - [ ] **L3** Tekan **Tandai lolos CV** pada satu lamaran → ia **pindah sendiri** dari
       tab "Belum screening" ke "Lolos CV", dan **tidak ada email yang terkirim**.
-- [ ] **L4** Kirim tautan screening ke orang itu (bagian K) → pindah ke "Dikirim WA".
-      Setelah dia mengisi → pindah ke "Form masuk". Setelah ditinjau lanjut → "Siap
-      dikirim tes". Setelah dibuatkan link → "Dikirim tes".
-- [ ] **L5** Buka tab "Interview & sesudahnya" pada kandidat yang sudah diputuskan
-      lanjut interview → ia ada di situ, **tidak** menumpuk di "Tes selesai".
-- [ ] **L6** Tekan **Batalkan lolos CV** → kembali ke "Belum screening".
+- [ ] **L4** Kirim tautan screening ke orang itu (bagian K) → pindah ke "Form
+      dikirim". Setelah dia mengisi → pindah ke "Form masuk". Setelah ditinjau
+      lanjut → "Siap kirim tes". Setelah dibuatkan link → "Dikirim tes".
+- [ ] **L5** Tab "Interview & sesudahnya" sudah **tidak ada**. Kandidat yang
+      diputuskan lanjut interview ada di **"Penjadwalan interview"**, dan **tidak**
+      menumpuk di "Tes selesai". Rinciannya diuji L23–L31.
+- [ ] **L6** Tekan **Batalkan lolos CV** di tab "Lolos CV" → kembali ke "Belum
+      screening".
 - [ ] **L7** Kalau ada lebih dari 300 lamaran: muncul keterangan kuning bahwa yang
       ditampilkan hanya sebagian dan angka tab dihitung dari yang ditampilkan.
       **Yang tidak boleh terjadi**: angka tab yang terlihat lengkap padahal bukan.
@@ -515,8 +520,8 @@ Belum pernah dijalankan. **Jalankan migrasinya dulu** — tanpa `LOLOS_CV`, tomb
 
 ### Penanda diam
 
-- [ ] **L9** Pada tab "Dikirim WA" atau "Dikirim tes", baris yang sudah menunggu
-      lebih dari sehari diberi penanda **"diam N hari"**; yang melewati 7 hari
+- [ ] **L9** Pada tab "Form dikirim", "Dikirim tes", atau "Offering", baris yang
+      sudah menunggu lebih dari sehari diberi penanda **"diam N hari"**; yang melewati 7 hari
       berwarna kuning.
 - [ ] **L10** Pada tab yang menunggu HRD (mis. "Belum screening"), penanda itu
       **tidak muncul** — yang diam di situ kita sendiri, bukan pelamarnya.
@@ -552,6 +557,65 @@ Belum pernah dijalankan. **Jalankan migrasinya dulu** — tanpa `LOLOS_CV`, tomb
       mouse** dan lepaskan di luar kotak → jendelanya **tetap terbuka** dan isian
       yang sudah diketik tidak hilang.
 - [ ] **L22** Sama untuk **Impor CSV Glints**.
+
+### Lima tab sesudah tes
+
+Yang diuji di sini bukan tampilannya, melainkan bahwa satu orang **berpindah tab
+sendiri** mengikuti keadaannya. Tidak ada tombol "tandai sudah interview": itu
+keadaan yang dihitung dari jadwalnya, dan kalau harus ditekan, itu kerusakan.
+
+Semuanya dijalankan pada satu kandidat yang sudah selesai tes dan diputuskan
+lanjut interview.
+
+- [ ] **L23** Ia ada di tab **"Penjadwalan interview"**, barisnya bertanda **"belum
+      dijadwalkan"**, tombolnya berbunyi **"Atur jadwal & kirim"**.
+- [ ] **L24** Setel jadwalnya untuk **besok** → ia **tetap** di "Penjadwalan
+      interview", tandanya berubah jadi tanggal & jam interviewnya dalam **WIB**,
+      dan tombolnya jadi **"Ubah jadwal"**.
+- [ ] **L25** Setel jadwalnya ke **kemarin** → ia pindah sendiri ke tab **"Hasil
+      interview"** dengan tanda "hasil belum dicatat".
+- [ ] **L26** Catat hasilnya **Lolos** → ia **tetap** di "Hasil interview", tandanya
+      jadi "lolos interview, penawaran belum disiapkan", tombolnya **"Lanjutkan
+      offering"**.
+- [ ] **L27** Catat hasilnya **Perlu putaran kedua** → ia **kembali** ke "Penjadwalan
+      interview", bukan tersangkut di "Hasil interview".
+- [ ] **L28** Catat penawaran **disiapkan** atau **dikirim** → pindah ke tab
+      **"Offering"**. Tab ini menunggu **kandidat**, jadi **tidak** bertitik hijau,
+      dan barisnya bisa bertanda "diam N hari".
+- [ ] **L29** Catat penawaran **diterima** → pindah ke **"Form offering"** dengan
+      tanda "tanggal masuk belum dicatat". Catat **masuk kerja** → ia **tetap** di
+      situ dengan tanda "sudah masuk kerja", dan **tidak boleh** muncul di "Tidak
+      lolos".
+- [ ] **L30** Catat penawaran **ditolak kandidat** → pindah ke **"Mengundurkan
+      diri"**, **bukan** "Tidak lolos".
+- [ ] **L31** Catat penawaran **ditarik perusahaan** → masuk **"Tidak lolos"**,
+      **bukan** "Mengundurkan diri". Keduanya sengaja dibedakan: yang satu keputusan
+      kandidat, yang lain keputusan kita.
+
+### Satu tab, satu tindakan utama
+
+- [ ] **L32** Di tab **"Lolos CV"** tidak ada tombol "Buat link tes". Urutannya form
+      screening dulu; kalau tombol itu ada, kandidat bisa memegang tes sebelum
+      menyetujui apa pun.
+- [ ] **L33** Di tab **"Form dikirim"** tidak ada satu pun tombol keputusan (Tandai
+      lolos CV, Tidak lolos, Tunda) — yang ada hanya yang berhubungan dengan
+      tautannya.
+- [ ] **L34** Di tab **"Siap kirim tes"** tidak ada "Kirim form screening" dan tidak
+      ada "Batalkan lolos CV". Kalau yang pertama ada dan ditekan, orang yang sudah
+      lolos screening menerima tautan screening kedua — dan tautan itu **tidak bisa
+      ditarik kembali**.
+- [ ] **L35** Di tab **"Form masuk"** tombolnya **"Tinjau jawabannya"**, dan tidak
+      ada "Buat link tes".
+- [ ] **L36** Di tab **"Tes selesai"** tombolnya **"Tinjau hasil"** dan membuka
+      halaman hasil gabungan kandidat itu.
+- [ ] **L37** Di tab yang **tidak punya tindakan massal** (Form dikirim, Form masuk,
+      Siap kirim tes, Dikirim tes, Tes selesai, dan seluruh tab sesudah tes) **tidak
+      ada kotak centang sama sekali**, termasuk "Pilih semua yang ditampilkan".
+- [ ] **L38** Di tab **"Belum screening"** kotak centang ada, dan bilah tindakan
+      massalnya memuat Tandai lolos CV · Tunda · Tidak lolos. Di tab **"Lolos CV"**
+      bilah massalnya hanya memuat **Tidak lolos**.
+- [ ] **L39** Di tab **"Tidak lolos"** masih ada tombol membuka sesi untuk yang gugur
+      setelah tes, supaya alasannya bisa dibaca kembali.
 
 ---
 

@@ -1061,26 +1061,134 @@ Yang **belum** ada:
   nomornya tidak ada atau tidak terbaca. Sekarang tautannya disalin lalu dikirim
   HRD sendiri.
 
-### Halaman lamaran: tab mengikuti urutan proses (20 Agustus 2026)
+### Progress rekrutmen: tab mengikuti urutan proses (22 Agustus 2026)
 
-`/hrd/lamaran` tidak lagi disaring menurut status lamaran, melainkan dibagi
-**sebelas tab yang mengikuti perjalanan satu lamaran**. Isinya dihitung
-`tahapLamaran()` di `src/lib/tahap.ts` — murni, diuji `npm run cek:tahap`.
+Namanya **Progress rekrutmen**, bukan lagi "Lamaran masuk" — halaman ini sudah
+lama bukan kotak masuk, melainkan seluruh perjalanan satu lamaran sampai orangnya
+masuk kerja. **Alamatnya tetap `/hrd/lamaran`**: mengubahnya memutus tautan yang
+sudah disalin orang ke catatannya sendiri, dan tidak ada yang didapat dari itu.
+
+Halaman ini tidak disaring menurut status lamaran, melainkan dibagi **lima belas
+tab yang mengikuti perjalanan satu lamaran**. Isinya dihitung `tahapLamaran()` di
+`src/lib/tahap.ts` — murni, diuji `npm run cek:tahap`.
+
+Lima belas, bukan tiga belas seperti tulisan pada rencana. Tabel di
+`rencana-pengembangan.md` A3 memang punya tiga belas baris, tetapi baris ke-13
+menyebut **dua** tab ("Pertimbangkan · Tidak lolos") dan `TUNDA` disebut di
+prosanya, bukan di tabelnya. Dua belas tab bernomor + dua tab penutup + Tunda =
+lima belas.
 
 **Satu lamaran hanya boleh ada di satu tab.** Kalau satu orang bisa muncul di dua
 tempat, jumlah pada tab tidak bisa dijumlahkan lagi, dan HRD yang mengerjakan tab
 satu per satu akan menemukan orang yang sama dua kali — lalu berhenti memercayai
-angkanya. `cek:tahap` menguji 160 bentuk lamaran yang mungkin dan memastikan
-setiap satunya jatuh ke tepat satu tab yang punya label.
+angkanya. `cek:tahap` menguji **560** bentuk lamaran yang mungkin dan memastikan
+setiap satunya jatuh ke tepat satu tab yang punya label — **dan** bahwa setiap
+tab benar-benar bisa dicapai. Yang kedua itu penting sejak tabnya jadi lima
+belas: tab yang tidak pernah terisi hanya menambah kolom kosong yang bikin orang
+mengira ada yang hilang.
 
-Tidak persis delapan seperti rancangan aslinya, dan tiga bedanya disengaja:
+Empat hal yang berbeda dari rancangan aslinya, dan semuanya disengaja:
 
 - **`SIAP_TES` dipisah dari `FORM_MASUK`** karena tindakannya berbeda — yang satu
   menunggu dibaca, yang lain menunggu dibuatkan link.
-- **`SETELAH_TES`** ada supaya kandidat yang sudah masuk tahap interview tidak
-  menumpuk di `TES_SELESAI`, yang artinya "menunggu HRD meninjau hasil".
 - **`TUNDA`** dipertahankan karena sudah ada sebelumnya; menghapusnya membuat
   lamaran yang sedang ditahan hilang dari layar.
+- **`CADANGAN` tetap bernama "Cadangan"**, bukan "Pertimbangkan" seperti pada
+  tabel rencana. Kata yang sama sudah dipakai di dua tempat lain untuk hal yang
+  sama (`hasilTinjauan = CADANGAN` dan `HiringDecision.RESERVE`), dan satu
+  aplikasi yang menyebut satu hal dengan dua nama lebih membingungkan daripada
+  nama yang kurang tepat.
+- **`BERGABUNG` ditaruh di `FORM_OFFERING`.** Rancangannya menyebut tab itu
+  "tempat terakhir sebelum orangnya keluar dari corong", tapi tidak menyebut ke
+  mana ia keluar — sementara setiap lamaran wajib punya tab. Menaruh orang yang
+  berhasil direkrut di "Tidak lolos" jelas salah arti. **Kalau HRD menginginkan
+  tab "Bergabung" tersendiri, itu tab ke-16 dan keputusannya milik HRD.**
+
+#### `SETELAH_TES` dibuang, isinya pecah jadi lima
+
+Satu tab yang berisi "menunggu dijadwalkan", "menunggu hasil dicatat", "menunggu
+kandidat menjawab penawaran", dan "sudah diterima" sekaligus berarti tab itu
+tidak menunjuk satu pun tindakan — dan tab yang tidak menunjuk tindakan dibuka
+sekali lalu tidak pernah dibuka lagi.
+
+| Tab | Isinya | Yang ditunggu |
+|---|---|---|
+| `PENJADWALAN` | diputuskan lanjut interview; belum dijadwalkan, atau harinya belum tiba | HRD |
+| `HASIL_INTERVIEW` | jadwalnya sudah lewat & hasilnya belum dicatat, **atau** sudah lolos & penawaran belum disiapkan | HRD |
+| `OFFERING` | penawaran disiapkan atau dikirim | **kandidat** |
+| `FORM_OFFERING` | penawaran diterima; tanggal masuk belum dicatat | HRD |
+| `MENGUNDURKAN_DIRI` | kandidat menolak penawaran | — |
+
+Aturannya di `tabSekitarInterview()`, dan empat hal di dalamnya jangan diubah
+tanpa membaca ini:
+
+- **Tidak ada tombol "tandai sudah interview".** Keadaan ini dihitung dari
+  jadwalnya, dan keadaan yang bisa dihitung tidak disimpan — prinsip yang sama
+  dengan seluruh `tahap.ts`.
+- **Batasnya AKHIR interview** (`interviewAt` + `interviewMinutes`), bukan
+  awalnya. Kalau dari awal, interview pukul 09.00 sudah menuntut hasilnya dicatat
+  pada pukul 09.01 — selagi orangnya masih duduk di ruangan.
+- **Perbandingannya memakai titik waktu MUTLAK, tidak digeser ke WIB.** Ini
+  menyimpang dari catatan pada `rencana-pengembangan.md` A9, dan menyimpangnya
+  benar: `interviewAt` titik waktu yang jamnya sudah pasti, bukan kolom tanggal
+  tanpa jam seperti masa buka lowongan di `lowongan.ts`. Menggesernya ke WIB
+  justru akan salah tujuh jam.
+- **`NEXT_ROUND` kembali ke `PENJADWALAN`**, bukan tinggal di `HASIL_INTERVIEW`.
+  Putaran kedua menuntut jadwal baru, dan jadwal lamanya sudah lewat.
+
+**Yang menolak penawaran terpisah dari yang kita gugurkan.** `PENAWARAN_DITOLAK`
+keluar dari `TIDAK_LOLOS` — orang yang menolak adalah orang yang **kita**
+inginkan dan **dia** yang tidak mau, dan mencampurnya membuat angka yang paling
+perlu dibaca HRD tidak bisa dihitung lagi. Sebaliknya `PENAWARAN_DITARIK`
+**tetap** di `TIDAK_LOLOS`: yang menarik penawaran perusahaan, bukan kandidatnya.
+
+**`SesiUntukTahap` sekarang mewajibkan `interviewAt` & `interviewMinutes`**, bukan
+menjadikannya opsional. Pemanggil yang lupa memuatnya ditolak typecheck; kalau
+opsional, ia diam-diam menaruh semua orang di tab penjadwalan dan tidak ada yang
+gagal — hanya angka yang salah.
+
+#### Satu tab, satu tindakan utama
+
+Tombol mana boleh muncul di tab mana ditentukan `TINDAKAN_TAB` (per baris) dan
+`MASSAL_TAB` (tindakan massal) di `LamaranList.tsx`. **Keduanya di satu berkas
+dan dibaca dua kali** — kalau baris dan tindakan massal menyimpan daftarnya
+sendiri, suatu hari sebuah tombol hilang dari baris tapi tetap ada di tindakan
+massal, dan yang massal justru yang lebih berbahaya.
+
+Ini bukan soal kerapian. Tombol yang muncul di tempat yang salah **dipakai** di
+tempat yang salah: "Kirim form screening" yang masih terpampang di tab "Siap
+kirim tes" akan menerbitkan tautan screening kedua untuk orang yang sudah lolos
+screening — dan tautan itu tidak bisa ditarik kembali.
+
+Yang **dihilangkan**, beserta sebabnya:
+
+- **"Buat link tes" dari tab `LOLOS_CV`** — urutannya form screening dulu.
+  Melewatinya berarti kandidat memegang tes sebelum menyetujui apa pun.
+- **Semua tombol keputusan dari tab `DIKIRIM_WA`** — tautannya sudah di tangan
+  orang dan sedang ditunggu jawabannya.
+- **"Batalkan lolos CV" dari tab `SIAP_TES`** — di titik itu kandidat sudah
+  mengisi form dan sudah ditinjau. Membatalkannya tidak mengembalikan keadaan ke
+  semula; ia meninggalkan orang yang punya jawaban screening tapi tercatat belum
+  lolos CV, dan tidak ada layar yang bisa menjelaskan keadaan itu. Kalau HRD
+  berubah pikiran, yang benar **Tidak lolos** di tahap tempat orangnya sekarang.
+
+Satu yang sengaja **tidak** dihilangkan: tombol membuka sesi di tab
+`TIDAK_LOLOS`. Yang gugur setelah tes tidak punya tombol lain sama sekali, dan
+pertanyaan "kenapa orang ini tidak dilanjutkan" justru paling sering datang
+setelah lamarannya ditutup.
+
+**Centangan tindakan massal hanya muncul di tab yang punya tindakan massal.**
+Centangan yang tidak bisa dipakai apa-apa cuma mengajak orang mencentang lalu
+menunggu bilah tindakan yang tidak akan pernah muncul.
+
+**Tombol utama tab 8–12 mengarah ke halaman sesi**, dengan tulisan yang mengikuti
+tabnya ("Atur jadwal & kirim", "Catat hasil interview", "Catat masuk kerja").
+Panelnya memang sudah ada di sana; memindahkannya jadi jendela mengambang di
+halaman ini pekerjaan tersendiri — nomor 8, 11, dan 13 pada rencana.
+
+**Tiap tab membawa satu kalimat keterangan** (`tabLamaranLabel[].keterangan`).
+Dengan lima belas tab, judul dua kata saja tidak cukup — "Form masuk" dan "Form
+offering" berjajar di bilah yang sama dan bedanya tidak terbaca dari namanya.
 
 **Status baru `ApplicationStatus.LOLOS_CV`.** Sebelum ada tahap screening
 WhatsApp, keadaan "sudah diputuskan lolos, belum dikirimi apa pun" tidak pernah
@@ -1091,11 +1199,11 @@ sengaja ditaruh di **akhir** daftar: urutan nilai enum Postgres menentukan hasil
 seluruh kolom yang memakainya.
 
 **Titik hijau pada tab menandai yang menunggu HRD** (`tabMenungguHrd()`). Tanpa
-itu, sebelas angka berjajar sama-sama terlihat seperti pekerjaan, padahal
+itu, lima belas angka berjajar sama-sama terlihat seperti pekerjaan, padahal
 sebagian sedang menunggu orang lain.
 
 **Penanda "diam N hari" hanya di tab yang menunggu kandidat**
-(`tabMenungguKandidat()`). Di tab yang menunggu HRD, yang diam bukan kandidatnya
+(`tabMenungguKandidat()` — Form dikirim, Dikirim tes, Offering). Di tab yang menunggu HRD, yang diam bukan kandidatnya
 melainkan kita sendiri, dan menandainya sebagai keterlambatan orang lain
 menyesatkan. Dihitung dari kejadian yang **memulai** penantian — tautan
 diterbitkan, atau link tes dibuat — bukan dari tanggal lamaran masuk, yang bisa

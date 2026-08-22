@@ -36,7 +36,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ ok: true, ...hasil });
   } catch (error) {
     // Cron tidak ada yang menonton. Kegagalannya sudah dicatat ke
-    // mail_sync_state.lastError dan tampil di halaman Lamaran masuk.
+    // mail_sync_state.lastError dan tampil di halaman Progress rekrutmen.
     const pesan = error instanceof MailboxError ? error.message : 'Penarikan gagal.';
     return NextResponse.json({ ok: false, message: pesan }, { status: 200 });
   }

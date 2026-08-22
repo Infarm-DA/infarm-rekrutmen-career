@@ -133,7 +133,7 @@ export default function JawabanList({ items }: { items: BarisJawaban[] }) {
       }
       setKabar(
         hasil === 'LANJUT'
-          ? 'Ditandai lanjut. Link tesnya dibuat dari halaman Lamaran masuk — belum ada yang dikirim.'
+          ? 'Ditandai lanjut. Link tesnya dibuat dari halaman Progress rekrutmen — belum ada yang dikirim.'
           : 'Keputusan tercatat. Tidak ada surat yang dikirim.',
       );
       setCatatan('');
