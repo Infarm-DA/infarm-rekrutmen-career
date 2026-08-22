@@ -12,8 +12,44 @@ sudah pernah dikerjakan dan tidak diusulkan ulang.
 
 ## Bagian A — Alur rekrutmen ujung ke ujung
 
-Sepuluh pekerjaan, ±12 hari. Urutan aslinya di
-`rencana-pengembangan.md` Bagian A.
+Lima belas pekerjaan, ±20 hari, dikelompokkan jadi tujuh tahap. Urutannya di
+`rencana-pengembangan.md` Bagian A (revisi 22 Agustus 2026); rancangan lamanya
+ada di Lampiran A-lama pada berkas yang sama.
+
+### Tahap 1. Pustaka naskah & form — ✅ selesai 22 Agu 2026
+
+Nomor 1–4 pada tabel urutan. Naskah dan pertanyaan berhenti jadi satu form
+tunggal; tiap lowongan memilih kombinasinya.
+
+- ✅ Tabel `agreement_docs` — pustaka naskah, berversi per naskah (`akarId`)
+- ✅ `screening_forms` jadi pustaka form: `jenis` (LANJUTAN/KOMPETENSI), tanpa naskah
+- ✅ Migrasi data `20260822000000_pustaka_naskah_form` — naskah lama dipindahkan
+  dengan **id yang sama**, jadi persetujuan yang sudah tercatat tetap menunjuk
+  naskah yang benar
+- ✅ `positions.naskah_id` + `position_screening_forms` — satu naskah, beberapa form
+- ✅ Halaman kandidat: beberapa form dalam **satu** tautan, nomor pertanyaan menyeluruh
+- ✅ Bentuk jawaban `TAUTAN` untuk portofolio (bukan unggah berkas — lihat Tahap 4)
+- ✅ `/hrd/screening` jadi **Dokumen & Form**, dua sub-tab
+- ✅ Penyunting naskah & paket form di `/hrd/lowongan`
+- ✅ `cek:screening` diperluas (119 pemeriksaan)
+- ⬜ **Dijalankan terhadap database** — migrasinya belum masuk, lihat `STATUS.md`
+- 🟡 **Naskah perjanjian yang benar-benar dipakai** beserta judulnya — menghambat
+- 🟡 Pertanyaan lanjutan & pertanyaan kompetensi per posisi — **tidak** menghambat;
+  tempatnya sudah ada, pustakanya sengaja berangkat kosong
+
+### Tahap 2–7 — ⬜ belum dimulai
+
+Ringkasnya: (2) halaman **Progress rekrutmen** 13 sub-tab + tombol dirapikan,
+(3) tandai lolos CV dengan dropdown + kirim form massal lewat email + tinjauan
+jadi jendela mengambang + kirim link tes satu klik, (4) **penyimpanan berkas**,
+(5) buka kembali sesi + tab interview, (6) offering, (7) memuat menurut tab.
+
+---
+
+## Bagian A-lama — pekerjaan menurut rancangan 19 Agustus
+
+Ditandai selesai/belum apa adanya. Sebagian sudah digantikan Tahap 1–7 di atas;
+yang tetap berlaku disebut di Lampiran A-lama pada `rencana-pengembangan.md`.
 
 ### A1. Lowongan rinci — ✅ selesai 20 Agu 2026
 
@@ -34,6 +70,7 @@ Sepuluh pekerjaan, ±12 hari. Urutan aslinya di
 **Sisi HRD — ✅ selesai 20 Agu 2026**
 
 - ✅ Halaman `/hrd/screening`: naskah perjanjian + pertanyaan, disusun lewat layar
+  — **digantikan Tahap 1**: sekarang dua pustaka, dan lowongan yang memilih
 - ✅ Berversi. Versi terbit dibekukan, tidak bisa disunting selamanya
 - ✅ Draf paling banyak satu, disalin dari versi aktif
 - ✅ Tujuh bentuk jawaban; empat isian baku tidak bisa dihapus
@@ -165,11 +202,10 @@ Sepuluh pekerjaan, ±12 hari. Urutan aslinya di
 
 ## Muncul dari sesi 20 Agustus 2026
 
-- ⬜ **Pindahkan `public/CFIT/` keluar dari `public/`.** Berisi ±50 gambar soal,
-  dan **kunci jawabannya ada di nama berkasnya** (`14 B E.jpg`). Apa pun di
-  `public/` terbit ke internet dan bisa dibuka siapa saja tanpa login.
-  **Sudah ikut masuk git** di commit `c6dd3e7` — memindahkannya sekarang tidak
-  menghapusnya dari riwayat
+- ✅ **`public/CFIT/` dipindahkan keluar dari `public/`** (21 Agu 2026) — kini
+  `prisma/data/cfit/01.jpg`…`50.jpg`, nama netral tanpa kunci jawaban, dilayani
+  lewat route yang memeriksa token. Yang **tidak** bisa diperbaiki: nama-nama
+  lama tetap ada di riwayat git (commit `c6dd3e7`)
 - ✅ **Pernyataan basi di CLAUDE.md diperbaiki** (20 Agu 2026) — berkas itu
   menyebut "tidak ada pengiriman email", padahal aplikasi memang mengirim lewat
   nodemailer. Yang benar: aplikasi tidak pernah mengirim WhatsApp, dan link tes
@@ -189,3 +225,71 @@ Sepuluh pekerjaan, ±12 hari. Urutan aslinya di
   `src/.env.example` beserta password bawaan seed kini ada di riwayat, dan
   `src/.gitignore` berlaku untuk seluruh isi `src/` — pola yang ditambahkan ke
   sana nanti akan menyembunyikan kode dari git tanpa peringatan
+
+## Muncul dari sesi 21 Agustus 2026
+
+### CFIT — ✅ selesai 21 Agu 2026
+
+- ✅ Gambar soal keluar dari `public/`, dilayani route ber-otentikasi
+- ✅ Kunci jawaban jadi berkas data (`cfit-kunci.csv`), termasuk kunci ganda
+- ✅ Empat bagian dengan waktunya masing-masing (3 / 4 / 3 / 2,5 menit)
+- ✅ Layar instruksi + video per bagian, **tanpa perpindahan otomatis**
+- ✅ Batas bagian dicatat server (`attempt_sections`), memulai bagian idempoten
+- ✅ Route jawaban menolak bagian yang belum dimulai maupun yang sudah lewat
+- ✅ Tabel konversi jumlah benar → IQ, kedua ujungnya berupa batas
+- ✅ Engine + registry + runner + halaman hasil + `verify:cfit` (142 pemeriksaan)
+- ✅ Migrasi `20260821000000_cfit` + `20260821120000_bagian_dimulai`
+- ✅ Layar "Mulai" menyebut 12,5 menit dan pecahan tiap bagian, **bukan** batas
+  luar 45 menit — angka itu akan membuat kandidat mengatur tempo untuk waktu yang
+  tidak pernah ia punya
+
+### CFIT: video instruksi — ⬜ belum, TIDAK menghalangi uji coba
+
+Uji coba CFIT bisa jalan sekarang tanpa video: layar instruksi tiap bagian tetap
+muncul, tetap menunggu tombol "Mulai bagian ini" ditekan, dan tetap menahan waktu
+— hanya tanpa videonya. Yang tampil di tempat videonya sebuah keterangan.
+
+- ⬜ **Pindahkan penyimpanan video ke Supabase Storage** sebelum videonya dipasang.
+  Cara yang ada sekarang (berkas ikut dibungkus ke fungsi Vercel) sengaja dibuat
+  untuk berkas kecil seperti gambar soal, dan **tidak** cocok untuk video:
+  - Bungkusan fungsi Vercel dibatasi (~250 MB paket Hobby). Kalau terlampaui, yang
+    gagal bukan videonya saja — **seluruh aplikasi gagal terbit**
+  - Berkas besar masuk **riwayat git selamanya**, masalah yang sama dengan
+    `public/CFIT` yang tidak bisa diperbaiki lewat kode
+  - Tidak ada penyimpanan sementara (`no-store`), jadi tiap kandidat mengunduh
+    ulang tiap video: 100 kandidat × 4 video × 30 MB = 12 GB lalu lintas
+  - Fungsi Vercel punya batas umur (±10 detik paket Hobby). Video besar ke kandidat
+    yang koneksinya lambat bisa terputus di tengah, dan yang terlihat kandidat
+    adalah video yang rusak
+  - Mengganti video menuntut deploy ulang, bukan sekadar unggah
+- ⬜ Alamatnya diterbitkan **berjangka** (mis. 15 menit) oleh server, hanya untuk
+  kandidat yang tokennya sah — supaya tidak bisa disebar dan tidak bisa ditebak.
+  Butuh env baru: kunci `service_role` Supabase
+- 🟡 **Kalau HRD ingin videonya di YouTube**, itu perlu dibicarakan lebih dulu.
+  Supabase Storage **tidak menambah satu pihak pun** yang tahu tentang pelamar —
+  Supabase sudah memegang nama, email, CV, dan jawaban tesnya. YouTube menambah
+  Google, beserta alamat halaman tes yang memuat tanda tangan sesi kandidat
+- ⬜ Kalau videonya ternyata **di bawah 10 MB per bagian**, cara yang sekarang
+  sudah cukup dan tidak perlu diubah apa pun. Tanyakan perkiraan ukurannya dulu
+  sebelum mengerjakan butir-butir di atas
+
+### CFIT: uji coba — 🔄 sasaran sekarang
+
+Seluruh modul CFIT belum pernah menyentuh database. Ini yang dikerjakan berikutnya,
+**tanpa menunggu videonya**.
+
+- ⬜ `npx prisma migrate deploy` (tujuh migrasi menunggu)
+- ⬜ `npm run db:seed` → `import:cfit` → `import:cfit-norma`
+- ⬜ `npm run tes:aktif -- --kode CFIT` — sebelum ini, tesnya tidak bisa dikirim
+  ke siapa pun, termasuk lewat API langsung
+- ⬜ `npm run link` lalu jalankan bagian **M** di `uji-manual.md` (43 butir,
+  lewati M6/M14/M43 yang menyangkut video)
+- ⬜ Laporkan hasilnya sebelum CFIT dipakai kandidat sungguhan
+
+### CFIT: yang menunggu HRD
+
+- 🟡 **Batas kategori IQ** — belum diberikan. Halaman hasil menampilkan angkanya
+  tanpa sebutan tingkatan ("rata-rata" dan sejenisnya). Menyusunnya sendiri berarti
+  menerbitkan penilaian yang bukan milik siapa pun
+- 🟡 **Perkiraan ukuran & panjang video instruksi** — menentukan apakah penyimpanan
+  perlu dipindah ke Supabase Storage atau cara yang sekarang sudah cukup

@@ -59,13 +59,18 @@ export default async function JawabanScreeningPage() {
         ? { nama: b.position.name, jabatan: b.position.jabatan, posisi: b.position.posisi }
         : null,
       posisiDiketik: b.application?.positionApplied ?? null,
-      formVersi: b.form.version,
-      pertanyaan: b.form.pertanyaan.map((p) => ({
-        id: p.id,
-        nomor: p.sequence,
-        label: p.label,
-        wajib: p.wajib,
-      })),
+      formVersi: b.agreement.version,
+      // Pertanyaan dari SEMUA form yang ikut di tautan itu, urut. Nomornya
+      // dihitung menyeluruh, bukan per form: nomor yang berulang membuat dua
+      // baris jawaban tampak menjawab pertanyaan yang sama.
+      pertanyaan: b.forms.flatMap((f, fi) =>
+        f.form.pertanyaan.map((p, i) => ({
+          id: p.id,
+          nomor: b.forms.slice(0, fi).reduce((n, x) => n + x.form.pertanyaan.length, 0) + i + 1,
+          label: p.label,
+          wajib: p.wajib,
+        })),
+      ),
       // JSONB — bentuknya diperiksa di layar, bukan dipercaya. Baris yang
       // tersimpan sebelum bentuknya berubah tidak boleh membuat halaman ini
       // gagal dibuka; yang tidak dikenali ditampilkan sebagai "tidak terbaca".

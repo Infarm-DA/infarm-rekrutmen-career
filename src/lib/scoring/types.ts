@@ -163,8 +163,28 @@ export type NormLookup = {
     rawScore: number,
   ): {
     id: string;
+    /**
+     * Skor hasil konversi. Boleh `null` walaupun barisnya DITEMUKAN, dan itu
+     * bukan hal yang sama dengan baris yang tidak ada:
+     *
+     *   baris tidak ada (return null) = tabelnya tidak bicara soal nilai ini
+     *   baris ada, normedScore null   = tabelnya bicara, tapi tidak berupa angka
+     *
+     * CFIT memakai bentuk kedua di kedua ujung tabelnya. HRD menyatakan 0-6
+     * jawaban benar sebagai "di bawah skor 7 benar" tanpa menyebut angkanya, dan
+     * "di bawah 55" bukan 55 — kalau ditulis sebagai angka, ia akan ikut
+     * terhitung begitu ada yang merata-ratakan IQ sekelompok kandidat.
+     * Keterangannya ada di `label`.
+     */
     normedScore: number | null;
     percentile: number | null;
+    /**
+     * Keterangan siap tampil dari baris norma itu, mis. "IQ 100" atau
+     * "di bawah IQ 55". Null kalau baris normanya tidak memberi keterangan —
+     * engine lain (Kraepelin) menyusun labelnya sendiri dari angkanya dan
+     * mengabaikan kolom ini.
+     */
+    label: string | null;
   } | null;
 
   /** Konversi kategori. `basis` menentukan nilai mana yang dicocokkan. */

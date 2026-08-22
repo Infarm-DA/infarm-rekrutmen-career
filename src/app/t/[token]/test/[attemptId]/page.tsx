@@ -3,7 +3,9 @@ import { notFound, redirect } from 'next/navigation';
 import { AttemptStatus, ScoringMethod, TestType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { bolehBukaAttempt, resolveCandidateSession, timeState } from '@/lib/candidate-session';
+import { bacaBagianCfit, durasiTesCfit } from '@/lib/cfit';
 import BelbinRunner from './BelbinRunner';
+import CfitRunner from './CfitRunner';
 import DiscRunner from './DiscRunner';
 import KraepelinGridRunner from './KraepelinGridRunner';
 import KraepelinRunner from './KraepelinRunner';
@@ -43,12 +45,26 @@ export default async function TestPage({
         },
       },
       responses: true,
+      // Bagian yang sudah dimulai — hanya CFIT yang punya, dan runner-nya butuh
+      // batas waktunya untuk tahu bagian mana yang sedang berjalan.
+      sections: { orderBy: { bagian: 'asc' } },
     },
   });
 
   const def = attempt.testDefinition;
 
   if (attempt.status === AttemptStatus.NOT_STARTED) {
+    /**
+     * CFIT tidak bisa memakai `durationSeconds` sebagai durasi yang ditampilkan.
+     *
+     * Di sana angka itu batas LUAR (45 menit) yang harus melebihi waktu menonton
+     * video; yang benar-benar dikerjakan 12,5 menit, dipecah jadi empat bagian
+     * dengan waktunya masing-masing. Menampilkan 45 menit membuat kandidat
+     * mengatur tempo untuk waktu yang tidak pernah ia punya — dan tempo adalah
+     * hal yang sedang diukur.
+     */
+    const bagianCfit = def.type === TestType.CFIT ? bacaBagianCfit(def.config) : [];
+
     return (
       <StartPanel
         token={params.token}
@@ -64,6 +80,24 @@ export default async function TestPage({
               : 'soal'
         }
         instructions={def.instructions}
+        durasiSebutan={
+          bagianCfit.length > 0
+            ? `${bulatkanMenit(durasiTesCfit(bagianCfit))} menit, dibagi ${bagianCfit.length} bagian` +
+              ` (${bagianCfit.map((b) => bulatkanMenit(b.detik)).join(' / ')} menit)`
+            : undefined
+        }
+        catatan={
+          bagianCfit.length > 0
+            ? [
+                'Setiap bagian punya waktunya sendiri, dan waktunya BARU berjalan setelah Anda ' +
+                  'menekan "Mulai bagian ini" pada layar instruksi bagian itu.',
+                'Menonton instruksi tidak dihitung waktu — tidak perlu tergesa.',
+                'Bagian yang waktunya sudah habis tidak bisa dibuka lagi.',
+                'Menutup atau me-refresh halaman TIDAK mereset waktu.',
+                'Tidak ada tombol kirim: tes berhenti sendiri setelah bagian terakhir habis.',
+              ]
+            : undefined
+        }
       />
     );
   }
@@ -73,6 +107,7 @@ export default async function TestPage({
     TestType.BELBIN,
     TestType.PAPI_KOSTICK,
     TestType.KRAEPELIN,
+    TestType.CFIT,
   ];
   if (!SUPPORTED.includes(def.type)) {
     return (
@@ -163,6 +198,65 @@ export default async function TestPage({
     );
   }
 
+  if (def.type === TestType.CFIT) {
+    return (
+      <CfitRunner
+        token={params.token}
+        attemptId={attempt.id}
+        testName={def.name}
+        instructions={def.instructions}
+        /**
+         * Label DAN lamanya tiap bagian datang dari config, yang diisi importer
+         * dari `prisma/data/cfit-bagian.csv`. Runner tidak punya angka bawaan:
+         * kalau daftarnya kosong, ia menolak menjalankan tes alih-alih memakai
+         * waktu yang dikarang program — waktu yang salah menghasilkan IQ yang
+         * salah tanpa memunculkan error apa pun.
+         */
+        bagian={bacaBagianCfit(def.config)}
+        soal={def.items.map((item) => {
+          const p = item.payload as { bagian?: number; nomorDiBagian?: number } | null;
+          return {
+            id: item.id,
+            itemNumber: item.itemNumber,
+            bagian: typeof p?.bagian === 'number' ? p.bagian : 0,
+            nomorDiBagian:
+              typeof p?.nomorDiBagian === 'number' ? p.nomorDiBagian : item.itemNumber,
+            /**
+             * HANYA huruf pilihannya yang dikirim ke browser.
+             *
+             * `TestItemOption.weight` ADALAH kunci jawaban CFIT, dan kolom itu
+             * ikut terbaca di kueri ini. Mengirim seluruh objek pilihan ke
+             * komponen client berarti mengirimkan kunci jawaban ke setiap
+             * kandidat, tersembunyi di dalam data halaman — tidak terlihat di
+             * layar, tapi terbaca oleh siapa pun yang membuka sumber halamannya.
+             */
+            opsi: item.options.map((o) => o.optionKey),
+          };
+        })}
+        savedAnswers={Object.fromEntries(
+          attempt.responses.map((r) => [
+            r.testItemId,
+            (r.answer as { pilihan?: string | null })?.pilihan ?? null,
+          ]),
+        )}
+        /**
+         * Bagian yang SUDAH dimulai, beserta batasnya — dari server.
+         *
+         * Inilah yang membuat "menutup browser" tidak memberi waktu tambahan:
+         * batas tiap bagian sudah tercatat sejak tombol Mulai ditekan, jadi
+         * membuka ulang halaman melanjutkan pada batas yang sama, bukan mulai
+         * hitungan baru. Bagian yang belum ada barisnya berarti belum dimulai, dan
+         * kandidat akan menemukan layar instruksinya lagi.
+         */
+        sesiAwal={attempt.sections.map((s) => ({
+          bagian: s.bagian,
+          startedAt: s.startedAt.toISOString(),
+          deadlineAt: s.deadlineAt.toISOString(),
+        }))}
+      />
+    );
+  }
+
   if (def.type === TestType.PAPI_KOSTICK) {
     const savedChoices = Object.fromEntries(
       attempt.responses.map((r) => [
@@ -245,4 +339,9 @@ export default async function TestPage({
       savedAnswers={saved}
     />
   );
+}
+
+/** 150 detik -> "2,5". Dipakai layar Mulai; koma, bukan titik — ini bahasa Indonesia. */
+function bulatkanMenit(detik: number): string {
+  return String(Math.round((detik / 60) * 10) / 10).replace('.', ',');
 }

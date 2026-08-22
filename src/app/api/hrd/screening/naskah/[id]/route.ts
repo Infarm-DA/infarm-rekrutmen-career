@@ -1,21 +1,15 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getApiHrdUser } from '@/lib/guards';
-import { ScreeningError, aktifkan, hapusDraf, simpanDraf, terbitkan } from '@/lib/screening-store';
-import { SEMUA_BENTUK } from '@/lib/screening';
+import {
+  ScreeningError,
+  aktifkanNaskah,
+  hapusDrafNaskah,
+  simpanDrafNaskah,
+  terbitkanNaskah,
+} from '@/lib/screening-store';
 
 export const dynamic = 'force-dynamic';
-
-const pertanyaan = z.object({
-  label: z.string().max(400),
-  // Dicocokkan ke daftar bentuk yang benar-benar ditangani layar kandidat.
-  // Nilai enum yang lolos ke database tapi tidak dikenal layar akan muncul
-  // sebagai pertanyaan kosong di depan kandidat, tanpa error di mana pun.
-  bentuk: z.enum(SEMUA_BENTUK as [string, ...string[]]),
-  hint: z.string().max(400).nullable().optional(),
-  pilihan: z.array(z.string().max(200)).max(30),
-  wajib: z.boolean(),
-});
 
 const schema = z.discriminatedUnion('action', [
   z.object({
@@ -25,7 +19,6 @@ const schema = z.discriminatedUnion('action', [
     labelSetuju: z.string().max(120),
     labelTolak: z.string().max(120),
     pesanSelesai: z.string().max(2000).nullable().optional(),
-    pertanyaan: z.array(pertanyaan).max(40),
   }),
   z.object({ action: z.literal('TERBITKAN') }),
   z.object({ action: z.literal('PAKAI') }),
@@ -45,31 +38,24 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         // Draf sengaja disimpan APA ADANYA, tanpa pemeriksaan penerbitan. HRD
         // harus bisa meninggalkan pekerjaan setengah jadi dan melanjutkannya
         // besok; yang dijaga ketat adalah tombol Terbitkan.
-        const form = await simpanDraf(params.id, {
+        const naskah = await simpanDrafNaskah(params.id, {
           judul: body.judul,
           naskah: body.naskah,
           labelSetuju: body.labelSetuju,
           labelTolak: body.labelTolak,
           pesanSelesai: body.pesanSelesai ?? null,
-          pertanyaan: body.pertanyaan.map((p) => ({
-            label: p.label,
-            bentuk: p.bentuk as (typeof SEMUA_BENTUK)[number],
-            hint: p.hint ?? null,
-            pilihan: p.pilihan,
-            wajib: p.wajib,
-          })),
         });
-        return NextResponse.json({ ok: true, updatedAt: form.updatedAt });
+        return NextResponse.json({ ok: true, updatedAt: naskah.updatedAt });
       }
 
       case 'TERBITKAN': {
-        const form = await terbitkan(params.id);
-        return NextResponse.json({ ok: true, versi: form.version });
+        const naskah = await terbitkanNaskah(params.id);
+        return NextResponse.json({ ok: true, versi: naskah.version });
       }
 
       case 'PAKAI': {
-        const form = await aktifkan(params.id);
-        return NextResponse.json({ ok: true, versi: form.version });
+        const naskah = await aktifkanNaskah(params.id);
+        return NextResponse.json({ ok: true, versi: naskah.version });
       }
     }
   } catch (error) {
@@ -84,17 +70,17 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 /**
  * Membuang draf.
  *
- * Hanya draf. Form yang sudah terbit tidak pernah bisa dihapus — persetujuan
+ * Hanya draf. Versi yang sudah terbit tidak pernah bisa dihapus — persetujuan
  * kandidat merujuknya, dan riwayat yang hilang tidak bisa dipulihkan. Penolakan
- * itu ditegakkan di `hapusDraf()`, bukan di sini, supaya jalan mana pun yang
- * dipakai tetap kena aturan yang sama.
+ * itu ditegakkan di `hapusDrafNaskah()`, bukan di sini, supaya jalan mana pun
+ * yang dipakai tetap kena aturan yang sama.
  */
 export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
 
   try {
-    await hapusDraf(params.id);
+    await hapusDrafNaskah(params.id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     if (error instanceof ScreeningError) {

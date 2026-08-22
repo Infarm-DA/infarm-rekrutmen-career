@@ -84,7 +84,12 @@ function toLookup(table: {
         rawScore,
       );
       if (!band) return null;
-      return { id: band.id, normedScore: band.normedScore, percentile: band.percentile };
+      return {
+        id: band.id,
+        normedScore: band.normedScore,
+        percentile: band.percentile,
+        label: band.label,
+      };
     },
 
     resolveCategory(dimension, scoreSet, value, basis) {

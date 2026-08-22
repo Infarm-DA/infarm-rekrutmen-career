@@ -161,7 +161,8 @@ function loadNormFromCsv(): NormLookup {
       const key = Math.min(Math.max(rawScore, b.min), b.max);
       const value = scale.get(`${scoreSet}|${dimension}|${key}`);
       if (value === undefined) return null;
-      return { id: `csv-${scoreSet}-${dimension}-${key}`, normedScore: value, percentile: null };
+      // `label` diabaikan engine DISC — ia menyusun labelnya sendiri dari angkanya.
+      return { id: `csv-${scoreSet}-${dimension}-${key}`, normedScore: value, percentile: null, label: null };
     },
     // Batas kategori belum tersedia — sengaja selalu null.
     resolveCategory: () => null,

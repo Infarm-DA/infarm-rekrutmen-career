@@ -164,6 +164,8 @@ export default async function HasilGabunganPage({ params }: { params: { sessionI
                 <RingkasanBelbin summary={summary} />
               ) : a.testDefinition.type === TestType.PAPI_KOSTICK ? (
                 <RingkasanPapi summary={summary} />
+              ) : a.testDefinition.type === TestType.CFIT ? (
+                <RingkasanCfit summary={summary} />
               ) : (
                 <p className="text-sm text-slate-500">
                   Ringkasan untuk jenis test ini belum dibuat. Buka “Lihat rincian”.
@@ -174,11 +176,84 @@ export default async function HasilGabunganPage({ params }: { params: { sessionI
         })}
       </div>
 
+      {/*
+        Dulu berbunyi "skor ketiga test bersifat ipsatif". Setelah CFIT masuk,
+        kalimat itu jadi keliru dan kekeliruannya berbahaya ke dua arah: IQ CFIT
+        justru MEMANG dibuat untuk dibandingkan antar orang, sedangkan skor DISC,
+        Belbin, dan PAPI memang tidak. Menyamakan keduanya membuat yang satu
+        berhenti dipakai semestinya dan yang lain dipakai untuk hal yang tidak
+        bisa ditanggungnya.
+      */}
       <p className="mt-6 text-xs text-slate-400">
-        Skor ketiga test bersifat ipsatif — bermakna sebagai perbandingan antar dimensi pada diri
-        kandidat ini, bukan perbandingan dengan kandidat lain.
+        Skor DISC, Belbin, dan PAPI bersifat <strong>ipsatif</strong> — bermakna sebagai
+        perbandingan antar dimensi pada diri kandidat ini, bukan perbandingan dengan kandidat lain.
+        IQ CFIT berbeda: ia berasal dari tabel konversi, jadi boleh dibandingkan antar kandidat.
       </p>
     </main>
+  );
+}
+
+/**
+ * CFIT: satu angka IQ, jumlah benar/salah, lalu sebaran per bagian.
+ *
+ * Ringkas dengan sengaja — ini lembar yang dicetak, dan yang dibaca orang di
+ * lembar cetakan cuma IQ-nya. Rincian per soal beserta gambarnya ada di halaman
+ * "Lihat rincian".
+ */
+function RingkasanCfit({ summary }: { summary: Record<string, unknown> }) {
+  const iq = typeof summary.iq === 'number' ? summary.iq : null;
+  const iqTeks = typeof summary.iqTeks === 'string' ? summary.iqTeks : null;
+  const benar = Number(summary.benar ?? 0);
+  const bagian = (Array.isArray(summary.bagian) ? summary.bagian : []) as Array<{
+    nomor: number;
+    label: string;
+    jumlahSoal: number;
+    benar: number;
+  }>;
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-baseline gap-6">
+        <p>
+          <span className="text-xs uppercase tracking-wide text-slate-500">IQ</span>{' '}
+          {/* Batas ditulis apa adanya ("di atas IQ 183"), bukan sebagai angka —
+              lihat catatan panjangnya di CfitProfile.tsx. */}
+          <span
+            className={
+              iq !== null
+                ? 'font-mono text-3xl font-semibold tabular-nums'
+                : iqTeks
+                  ? 'font-mono text-xl font-semibold'
+                  : 'font-mono text-3xl font-semibold text-slate-300'
+            }
+          >
+            {iq ?? iqTeks ?? '—'}
+          </span>
+        </p>
+        <p className="text-sm text-slate-600">
+          {benar} benar · {Number(summary.salah ?? 0)} salah ·{' '}
+          {Number(summary.kosong ?? 0)} tidak dijawab dari {Number(summary.jumlahSoal ?? 0)} soal
+        </p>
+      </div>
+
+      {iq === null && (
+        <p className="mt-1 text-xs text-amber-700">
+          {iqTeks
+            ? `Untuk ${benar} jawaban benar, tabel HRD memberi batas — bukan angka. Hasil ini tidak bisa disandingkan sebagai angka dengan kandidat lain.`
+            : `Tabel konversi tidak punya baris untuk ${benar} jawaban benar. Angkanya tidak ditebak.`}
+        </p>
+      )}
+
+      {bagian.length > 0 && (
+        <p className="mt-3 text-xs text-slate-500">
+          Per bagian:{' '}
+          {bagian
+            .map((b) => `${b.label} ${b.benar}/${b.jumlahSoal}`)
+            .join(' · ')}
+          . Angka per bagian tidak ikut menentukan IQ.
+        </p>
+      )}
+    </div>
   );
 }
 

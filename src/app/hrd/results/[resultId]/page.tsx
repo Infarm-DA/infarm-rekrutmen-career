@@ -18,6 +18,7 @@ import { BelbinProfile, type BelbinRole, type BelbinTopRole } from './BelbinProf
 import { PapiProfile, type PapiFactor, type PapiGroup } from './PapiProfile';
 import { KraepelinProfile, type TitikKurva } from './KraepelinProfile';
 import { KraepelinGridProfile, type TitikSegmen } from './KraepelinGridProfile';
+import { CfitProfile, type BagianCfit } from './CfitProfile';
 
 export const dynamic = 'force-dynamic';
 
@@ -80,6 +81,7 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
   const isKraepelin = attempt.testDefinition.type === TestType.KRAEPELIN && !isKraepelinGrid;
   /// Hanya DISC yang punya tabel tally + skor standar per line.
   const isDisc = attempt.testDefinition.type === TestType.DISC;
+  const isCfit = attempt.testDefinition.type === TestType.CFIT;
 
   const selves = [
     summary?.maskPublicSelf,
@@ -222,6 +224,26 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
             </section>
           )}
 
+          {isCfit && (
+            <section className="mt-6">
+              <CfitProfile
+                iq={typeof summary.iq === 'number' ? summary.iq : null}
+                iqTeks={typeof summary.iqTeks === 'string' ? summary.iqTeks : null}
+                iqBerupaBatas={summary.iqBerupaBatas === true}
+                benar={Number(summary.benar ?? 0)}
+                salah={Number(summary.salah ?? 0)}
+                kosong={Number(summary.kosong ?? 0)}
+                jumlahSoal={Number(summary.jumlahSoal ?? 0)}
+                dapatDinilai={Number(summary.dapatDinilai ?? 0)}
+                bagian={(Array.isArray(summary.bagian) ? summary.bagian : []) as BagianCfit[]}
+                soalTanpaKunci={Number(summary.soalTanpaKunci ?? 0)}
+                soalKunciGanda={Number(summary.soalKunciGanda ?? 0)}
+                normaNama={typeof summary.normaNama === 'string' ? summary.normaNama : null}
+                normaVersi={typeof summary.normaVersi === 'number' ? summary.normaVersi : null}
+              />
+            </section>
+          )}
+
           {isDisc && selves.length > 0 && (
             <section className="mt-6">
               <DiscProfileCards profiles={selves} />
@@ -316,19 +338,108 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                 ? 'Pembagian poin tiap soal'
                 : isPapi
                   ? 'Pilihan tiap soal'
-                  : 'Kontribusi tiap blok'
+                  : isCfit
+                    ? 'Jawaban tiap soal beserta gambarnya'
+                    : 'Kontribusi tiap blok'
             }
             subtitle={
               isBelbin
                 ? 'Poin yang diberikan kandidat, dan peran mana yang bertambah.'
                 : isPapi
                   ? 'Pernyataan yang dipilih kandidat, dan faktor mana yang bertambah satu poin.'
-                  : 'Apa yang dipilih kandidat di tiap blok, dan menambah nilai ke dimensi mana.'
+                  : isCfit
+                    ? 'Soal mana yang salah, beserta kuncinya. Tekan gambarnya untuk membukanya.'
+                    : 'Apa yang dipilih kandidat di tiap blok, dan menambah nilai ke dimensi mana.'
             }
             collapsed
           >
             <div className="overflow-x-auto">
-              {isPapi ? (
+              {isCfit ? (
+                /**
+                 * Gambarnya ikut ditampilkan, dan itu bukan hiasan: tanpa gambar,
+                 * satu-satunya yang bisa dibaca HRD adalah "soal 23 dijawab c" —
+                 * dan itu tidak bisa ditelusuri siapa pun. Hasil yang tidak bisa
+                 * diperiksa hanya bisa dipercaya atau tidak dipercaya.
+                 *
+                 * Sumbernya route ber-otentikasi HRD, bukan public/ — kunci CFIT
+                 * dulu tertulis pada nama berkasnya, dan berkasnya terbit ke
+                 * internet.
+                 */
+                <table className="w-full text-sm">
+                  <thead className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+                    <tr>
+                      <th className="py-2 pr-3">Soal</th>
+                      <th className="py-2 pr-3">Gambar</th>
+                      <th className="py-2 pr-3">Dijawab</th>
+                      <th className="py-2 pr-3">Kunci</th>
+                      <th className="py-2 text-right">Nilai</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {attempt.responses.map((r) => {
+                      const pilihan = (r.answer as { pilihan?: string | null })?.pilihan ?? null;
+                      const kunci = r.testItem.options
+                        .filter((o) => o.weight > 0)
+                        .map((o) => o.optionKey);
+                      const benar = pilihan !== null && kunci.includes(pilihan);
+                      const bagian = (r.testItem.payload as { bagian?: number } | null)?.bagian;
+                      return (
+                        <tr
+                          key={r.id}
+                          className="border-b border-slate-100 align-middle last:border-0"
+                        >
+                          <td className="py-2 pr-3 tabular-nums text-slate-500">
+                            {r.itemNumber}
+                            {bagian && (
+                              <span className="ml-1 text-[10px] text-slate-400">b{bagian}</span>
+                            )}
+                          </td>
+                          <td className="py-2 pr-3">
+                            <a
+                              href={`/api/hrd/cfit/gambar/${r.itemNumber}`}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={`/api/hrd/cfit/gambar/${r.itemNumber}`}
+                                alt={`Soal ${r.itemNumber}`}
+                                className="h-12 w-auto max-w-[220px] rounded border border-slate-200 object-contain"
+                                loading="lazy"
+                              />
+                            </a>
+                          </td>
+                          <td className="py-2 pr-3 font-mono">
+                            {pilihan ? (
+                              pilihan.toLowerCase()
+                            ) : (
+                              <span className="text-slate-400">— kosong —</span>
+                            )}
+                          </td>
+                          <td className="py-2 pr-3 font-mono text-slate-500">
+                            {kunci.length === 0
+                              ? '—'
+                              : kunci.map((k) => k.toLowerCase()).join(' atau ')}
+                          </td>
+                          <td className="py-2 text-right">
+                            {pilihan === null ? (
+                              <span className="text-slate-400">—</span>
+                            ) : benar ? (
+                              <span className="rounded bg-brand-100 px-1.5 py-0.5 text-xs font-medium text-brand-700">
+                                +1
+                              </span>
+                            ) : (
+                              <span className="rounded bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-700">
+                                0
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              ) : isPapi ? (
                 <table className="w-full text-sm">
                   <thead className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
                     <tr>
@@ -521,7 +632,7 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                     Poin yang tersimpan
                   </th>
                 )}
-                {isPapi && (
+                {(isPapi || isCfit) && (
                   <th className="py-2 pr-3" colSpan={2}>
                     Pilihan yang tersimpan
                   </th>
@@ -556,6 +667,30 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                           <span className="text-slate-400">— kosong —</span>
                         ) : (
                           entries.map(([k, v]) => `${k}=${v}`).join('  ')
+                        )}
+                      </td>
+                      <td className="py-2 text-xs text-slate-500">
+                        {formatDateTime(r.answeredAt, true)}
+                        {r.isLate && (
+                          <span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-red-700">
+                            setelah waktu habis
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              {isCfit &&
+                attempt.responses.map((r) => {
+                  const pilihan = (r.answer as { pilihan?: string | null })?.pilihan ?? null;
+                  return (
+                    <tr key={r.id} className="border-b border-slate-100 align-top last:border-0">
+                      <td className="py-2 pr-3 tabular-nums text-slate-500">{r.itemNumber}</td>
+                      <td className="py-2 pr-3 font-mono" colSpan={2}>
+                        {pilihan ? (
+                          pilihan.toLowerCase()
+                        ) : (
+                          <span className="text-slate-400">— tidak dipilih —</span>
                         )}
                       </td>
                       <td className="py-2 text-xs text-slate-500">

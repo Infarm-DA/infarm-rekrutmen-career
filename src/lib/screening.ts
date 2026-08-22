@@ -56,7 +56,8 @@ export type BentukJawaban =
   | 'PILIHAN_SATU'
   | 'PILIHAN_BANYAK'
   | 'YA_TIDAK'
-  | 'TANGGAL';
+  | 'TANGGAL'
+  | 'TAUTAN';
 
 export const LABEL_BENTUK: Record<BentukJawaban, string> = {
   TEKS_SINGKAT: 'Teks singkat',
@@ -66,6 +67,7 @@ export const LABEL_BENTUK: Record<BentukJawaban, string> = {
   PILIHAN_BANYAK: 'Pilih beberapa',
   YA_TIDAK: 'Ya / Tidak',
   TANGGAL: 'Tanggal',
+  TAUTAN: 'Tautan (portofolio)',
 };
 
 export const SEMUA_BENTUK = Object.keys(LABEL_BENTUK) as BentukJawaban[];
@@ -74,6 +76,33 @@ export const SEMUA_BENTUK = Object.keys(LABEL_BENTUK) as BentukJawaban[];
 export function butuhPilihan(bentuk: BentukJawaban): boolean {
   return bentuk === 'PILIHAN_SATU' || bentuk === 'PILIHAN_BANYAK';
 }
+
+// ============================================================
+// JENIS FORM
+// ============================================================
+
+/**
+ * Jenis form yang bisa DISUSUN HRD.
+ *
+ * "Pertanyaan utama" tidak ada di sini dengan sengaja — lihat `ISIAN_BAKU` di
+ * atas. Keempatnya selalu ikut di paling atas pada form apa pun, dan tidak bisa
+ * dihapus, diubah urutannya, maupun disusun ulang HRD.
+ */
+export type JenisForm = 'LANJUTAN' | 'KOMPETENSI';
+
+export const LABEL_JENIS_FORM: Record<JenisForm, string> = {
+  LANJUTAN: 'Pertanyaan lanjutan',
+  KOMPETENSI: 'Penilaian kompetensi',
+};
+
+export const KETERANGAN_JENIS_FORM: Record<JenisForm, string> = {
+  LANJUTAN:
+    'Kesediaan & ekspektasi — tanggal bisa bergabung, gaji yang diharapkan, kesediaan ditempatkan di luar kota.',
+  KOMPETENSI:
+    'Pertanyaan yang menunjukkan kemampuan, biasanya berbeda tiap posisi. Boleh meminta tautan portofolio.',
+};
+
+export const SEMUA_JENIS_FORM = Object.keys(LABEL_JENIS_FORM) as JenisForm[];
 
 // ============================================================
 // PEMERIKSAAN
@@ -87,12 +116,25 @@ export type PertanyaanDraf = {
   wajib: boolean;
 };
 
-export type FormDraf = {
+/**
+ * Naskah perjanjian beserta tulisan kedua tombolnya.
+ *
+ * Terpisah dari `FormDraf` sejak 22 Agustus 2026, dan pemisahannya bukan
+ * kerapian: satu lowongan memakai SATU naskah tapi boleh memakai BEBERAPA form.
+ * Selama keduanya satu baris, memakai naskah yang sama untuk dua daftar
+ * pertanyaan berarti menyalin naskahnya — dan salinan itu pasti menyimpang.
+ */
+export type NaskahDraf = {
   judul: string;
   naskah: string;
   labelSetuju: string;
   labelTolak: string;
   pesanSelesai?: string | null;
+};
+
+export type FormDraf = {
+  judul: string;
+  jenis: JenisForm;
   pertanyaan: PertanyaanDraf[];
 };
 
@@ -117,13 +159,18 @@ const BATAS_PERTANYAAN = 40;
  * SEMUANYA, bukan berhenti di yang pertama: HRD yang harus menekan "terbitkan"
  * lima kali untuk menemukan lima kesalahan akan berhenti membaca pesannya.
  */
-export function periksaFormTerbit(form: FormDraf): Masalah[] {
+export function periksaNaskahTerbit(naskahDraf: NaskahDraf): Masalah[] {
   const masalah: Masalah[] = [];
 
-  const judul = form.judul.trim();
-  if (judul === '') masalah.push({ pertanyaan: null, pesan: 'Judul belum diisi.' });
+  const judul = naskahDraf.judul.trim();
+  if (judul === '') {
+    masalah.push({
+      pertanyaan: null,
+      pesan: 'Judul belum diisi. Judul inilah yang dibaca HRD saat memilih naskah di halaman Lowongan — tanpa itu, tiga naskah yang isinya mirip tidak bisa dibedakan.',
+    });
+  }
 
-  const naskah = form.naskah.trim();
+  const naskah = naskahDraf.naskah.trim();
   if (naskah === '') {
     masalah.push({
       pertanyaan: null,
@@ -136,13 +183,47 @@ export function periksaFormTerbit(form: FormDraf): Masalah[] {
     });
   }
 
-  if (form.labelSetuju.trim() === '') {
+  if (naskahDraf.labelSetuju.trim() === '') {
     masalah.push({ pertanyaan: null, pesan: 'Tulisan tombol persetujuan belum diisi.' });
   }
-  if (form.labelTolak.trim() === '') {
+  if (naskahDraf.labelTolak.trim() === '') {
     masalah.push({
       pertanyaan: null,
       pesan: 'Tulisan tombol menolak belum diisi. Pilihan yang cuma satu arah bukan persetujuan.',
+    });
+  }
+
+  return masalah;
+}
+
+/**
+ * Memeriksa satu form pertanyaan sebelum DITERBITKAN.
+ *
+ * Form yang pertanyaannya nol **ditolak**, berbeda dari keadaan sebelumnya. Dulu
+ * form tanpa pertanyaan masih berarti sesuatu — isinya naskah perjanjian. Sejak
+ * naskah pindah ke pustakanya sendiri, form tanpa pertanyaan tidak berisi apa
+ * pun, dan yang memilihnya di halaman Lowongan akan mengira sudah menambahkan
+ * pertanyaan.
+ */
+export function periksaFormTerbit(form: FormDraf): Masalah[] {
+  const masalah: Masalah[] = [];
+
+  const judul = form.judul.trim();
+  if (judul === '') {
+    masalah.push({
+      pertanyaan: null,
+      pesan: 'Judul belum diisi. Judul inilah yang dibaca HRD saat memilih form, dan yang dibaca kandidat sebagai kepala bagian.',
+    });
+  }
+
+  if (!SEMUA_JENIS_FORM.includes(form.jenis)) {
+    masalah.push({ pertanyaan: null, pesan: 'Jenis formnya tidak dikenal.' });
+  }
+
+  if (form.pertanyaan.length === 0) {
+    masalah.push({
+      pertanyaan: null,
+      pesan: 'Belum ada satu pertanyaan pun. Form tanpa pertanyaan tidak menanyakan apa pun — kalau yang dibutuhkan cuma perjanjian, lowongan tidak perlu memakai form sama sekali.',
     });
   }
 
@@ -217,13 +298,20 @@ export function periksaFormTerbit(form: FormDraf): Masalah[] {
  * baris yang sedang diketik orang adalah cara tercepat membuat orang berhenti
  * memakai satu halaman.
  */
+export function rapikanNaskah(naskahDraf: NaskahDraf): NaskahDraf {
+  return {
+    judul: naskahDraf.judul.trim(),
+    naskah: naskahDraf.naskah.replace(/\r\n/g, '\n').trimEnd(),
+    labelSetuju: naskahDraf.labelSetuju.trim(),
+    labelTolak: naskahDraf.labelTolak.trim(),
+    pesanSelesai: naskahDraf.pesanSelesai?.trim() || null,
+  };
+}
+
 export function rapikanDraf(form: FormDraf): FormDraf {
   return {
     judul: form.judul.trim(),
-    naskah: form.naskah.replace(/\r\n/g, '\n').trimEnd(),
-    labelSetuju: form.labelSetuju.trim(),
-    labelTolak: form.labelTolak.trim(),
-    pesanSelesai: form.pesanSelesai?.trim() || null,
+    jenis: form.jenis,
     pertanyaan: form.pertanyaan.map((p) => ({
       label: p.label.trim(),
       bentuk: p.bentuk,
@@ -254,6 +342,7 @@ export function rapikanDraf(form: FormDraf): FormDraf {
  */
 
 export const BATAS_TEKS_SINGKAT = 500;
+export const BATAS_TAUTAN = 500;
 export const BATAS_TEKS_PANJANG = 5000;
 export const BATAS_ALASAN_TOLAK = 2000;
 export const BATAS_NAMA = 200;
@@ -339,6 +428,40 @@ function tanggalSah(teks: string): boolean {
  */
 function tanpaPemisahRibuan(teks: string): string {
   return teks.replace(/[.\s](?=\d{3}(?:\D|$))/g, '');
+}
+
+/**
+ * Tautan portofolio yang bisa benar-benar dibuka HRD.
+ *
+ * Yang diterima hanya `http://` dan `https://`. Bentuk lain — `javascript:`,
+ * `data:`, `file:` — ditolak, dan itu bukan kehati-hatian yang berlebihan:
+ * jawaban ini ditampilkan sebagai tautan yang bisa diklik di layar HRD, dan
+ * `javascript:` yang diklik di sana berjalan di halaman yang sudah login.
+ *
+ * Alamat tanpa awalan (`github.com/nama`) DITERIMA dan dilengkapi jadi
+ * `https://` saat ditampilkan. Menolaknya berarti memindahkan pekerjaan
+ * mengetik "https://" ke orang yang sedang dinilai, padahal maksudnya sudah
+ * jelas. Yang tidak dilakukan: menebak apa pun selain awalannya.
+ */
+export function bacaTautan(teks: string): string | null {
+  const bersih = teks.trim();
+  if (bersih === '' || /\s/.test(bersih)) return null;
+
+  const berawalan = /^https?:\/\//i.test(bersih) ? bersih : `https://${bersih}`;
+
+  let url: URL;
+  try {
+    url = new URL(berawalan);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+
+  // Nama host harus punya titik. Tanpa ini, "portofolio" apa adanya lolos
+  // sebagai https://portofolio — tautan yang tidak mengarah ke mana pun.
+  if (!url.hostname.includes('.') || url.hostname.endsWith('.')) return null;
+
+  return url.toString();
 }
 
 export function periksaIsianKandidat(
@@ -460,6 +583,15 @@ export function periksaIsianKandidat(
         break;
       case 'PILIHAN_SATU':
         if (!p.pilihan.includes(teks)) tulis('Pilihan tidak dikenal: ' + teks + '.');
+        break;
+      case 'TAUTAN':
+        if (teks.length > BATAS_TAUTAN) {
+          tulis('Tautannya terlalu panjang.');
+        } else if (bacaTautan(teks) === null) {
+          tulis(
+            'Tautannya belum bisa dibuka. Tempelkan alamat lengkapnya, mis. https://drive.google.com/… — satu tautan saja, tanpa keterangan tambahan.',
+          );
+        }
         break;
     }
   });

@@ -35,16 +35,23 @@ type Pertanyaan = {
   wajib: boolean;
 };
 
+/** Satu bagian pertanyaan. Satu tautan bisa memuat beberapa. */
+type FormBagian = {
+  judul: string;
+  versi: number | null;
+  pertanyaan: Pertanyaan[];
+};
+
 type Props = {
   token: string;
-  form: {
+  naskah: {
     judul: string;
     versi: number | null;
-    naskah: string;
+    isi: string;
     labelSetuju: string;
     labelTolak: string;
-    pertanyaan: Pertanyaan[];
   };
+  forms: FormBagian[];
   isianBaku: { kunci: string; label: string }[];
   pilihan: PilihanLowongan;
   awal: { nama: string; email: string; jabatan: string; posisi: string };
@@ -56,7 +63,8 @@ const kotak =
 
 export default function FormScreeningKandidat({
   token,
-  form,
+  naskah,
+  forms,
   isianBaku,
   pilihan,
   awal,
@@ -76,15 +84,25 @@ export default function FormScreeningKandidat({
   const [alasan, setAlasan] = useState('');
   const [sibuk, setSibuk] = useState(false);
 
+  /**
+   * Seluruh pertanyaan dari semua form, dalam satu urutan.
+   *
+   * Nomor yang dipakai memeriksa isian dihitung MENYELURUH, bukan per form —
+   * kalau per form, "pertanyaan 2 belum dijawab" bisa menunjuk tiga kotak
+   * berbeda di satu halaman, dan yang membacanya tidak punya cara mengetahui
+   * yang mana. Nomor global itulah yang dipakai `nomorAwal` di bawah.
+   */
+  const semuaPertanyaan = useMemo(() => forms.flatMap((f) => f.pertanyaan), [forms]);
+
   const isian: IsianKandidat = useMemo(
     () => ({
       nama,
       email,
       jabatan,
       posisi,
-      jawaban: form.pertanyaan.map((p) => ({ questionId: p.id, nilai: jawaban[p.id] ?? null })),
+      jawaban: semuaPertanyaan.map((p) => ({ questionId: p.id, nilai: jawaban[p.id] ?? null })),
     }),
-    [nama, email, jabatan, posisi, jawaban, form.pertanyaan],
+    [nama, email, jabatan, posisi, jawaban, semuaPertanyaan],
   );
 
   const labelBaku = (kunci: string, bawaan: string) =>
@@ -95,7 +113,7 @@ export default function FormScreeningKandidat({
 
   async function kirim() {
     const temuan = periksaIsianKandidat(
-      form.pertanyaan.map((p) => ({
+      semuaPertanyaan.map((p) => ({
         id: p.id,
         label: p.label,
         bentuk: p.bentuk,
@@ -183,7 +201,7 @@ export default function FormScreeningKandidat({
     <main className="mx-auto min-h-screen max-w-2xl p-4 sm:p-6">
       <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div>
-          <h1 className="text-xl font-semibold text-slate-900">{form.judul}</h1>
+          <h1 className="text-xl font-semibold text-slate-900">{naskah.judul}</h1>
           <p className="mt-1 text-sm text-slate-500">
             Isi paling lambat <strong>{berlakuSampai}</strong>. Sesudah itu tautan ini tidak bisa
             dibuka lagi.
@@ -198,11 +216,11 @@ export default function FormScreeningKandidat({
             Perjanjian awal
           </h2>
           <div className="mt-2 max-h-96 overflow-y-auto whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-700">
-            {form.naskah}
+            {naskah.isi}
           </div>
           <p className="mt-1 text-xs text-slate-400">
             Bisa dicetak atau disimpan lewat menu cetak peramban Anda.
-            {form.versi !== null && ` Naskah versi ${form.versi}.`}
+            {naskah.versi !== null && ` Naskah versi ${naskah.versi}.`}
           </p>
         </section>
 
@@ -292,29 +310,38 @@ export default function FormScreeningKandidat({
           )}
         </section>
 
-        {form.pertanyaan.length > 0 && (
-          <section className="space-y-4">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-              Beberapa pertanyaan
-            </h2>
+        {/* Satu bagian per form, judulnya dari judul form itu. Dipisah begini,
+            bukan disatukan jadi satu daftar panjang, karena pertanyaan
+            kompetensi menuntut cara berpikir yang berbeda dari pertanyaan
+            kesediaan — dan yang menjawabnya perlu tahu ia sedang di bagian mana. */}
+        {forms.map((f, fi) => {
+          const nomorAwal = forms.slice(0, fi).reduce((n, x) => n + x.pertanyaan.length, 0);
+          if (f.pertanyaan.length === 0) return null;
 
-            {form.pertanyaan.map((p, i) => (
-              <Baris
-                key={p.id}
-                label={p.label}
-                wajib={p.wajib}
-                keterangan={p.hint ?? undefined}
-                salah={pesanUntuk(null, i + 1)}
-              >
-                <Isian
-                  pertanyaan={p}
-                  nilai={jawaban[p.id] ?? null}
-                  ubah={(nilai) => setJawaban((lama) => ({ ...lama, [p.id]: nilai }))}
-                />
-              </Baris>
-            ))}
-          </section>
-        )}
+          return (
+            <section key={`${f.judul}-${fi}`} className="space-y-4">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+                {f.judul}
+              </h2>
+
+              {f.pertanyaan.map((p, i) => (
+                <Baris
+                  key={p.id}
+                  label={p.label}
+                  wajib={p.wajib}
+                  keterangan={p.hint ?? undefined}
+                  salah={pesanUntuk(null, nomorAwal + i + 1)}
+                >
+                  <Isian
+                    pertanyaan={p}
+                    nilai={jawaban[p.id] ?? null}
+                    ubah={(nilai) => setJawaban((lama) => ({ ...lama, [p.id]: nilai }))}
+                  />
+                </Baris>
+              ))}
+            </section>
+          );
+        })}
 
         <section className="space-y-3 border-t border-slate-100 pt-4">
           <label className="flex items-start gap-2 text-sm text-slate-700">
@@ -338,7 +365,7 @@ export default function FormScreeningKandidat({
             disabled={sibuk}
             className="w-full rounded-lg bg-brand-600 px-4 py-3 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
-            {sibuk ? 'Mengirim…' : form.labelSetuju}
+            {sibuk ? 'Mengirim…' : naskah.labelSetuju}
           </button>
 
           {/* "Tidak bersedia" sengaja berupa tautan teks, bukan tombol sebesar
@@ -351,7 +378,7 @@ export default function FormScreeningKandidat({
               disabled={sibuk}
               className="w-full text-center text-sm text-slate-500 underline hover:text-slate-700 disabled:opacity-50"
             >
-              {form.labelTolak}
+
             </button>
           ) : (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">

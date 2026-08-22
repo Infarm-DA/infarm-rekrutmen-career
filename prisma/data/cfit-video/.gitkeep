@@ -1,0 +1,3 @@
+Tempat berkas video instruksi tiap bagian CFIT.
+Isi nama berkasnya di kolom `video` pada ../cfit-bagian.csv.
+Lihat catatan panjangnya di src/lib/cfit-video.ts.

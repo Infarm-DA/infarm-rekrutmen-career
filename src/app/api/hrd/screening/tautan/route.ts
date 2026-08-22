@@ -75,7 +75,14 @@ export async function POST(req: Request) {
       id: hasil.id,
       link: hasil.link,
       expiresAt: hasil.expiresAt,
-      formVersi: hasil.formVersi,
+      /** Apa yang benar-benar dikirim: naskah mana, versi berapa, dan form apa
+       *  saja. "Tautan terkirim" tanpa keterangan isinya tidak bisa diperiksa
+       *  siapa pun — dan sejak paketnya per lowongan, isinya memang berbeda
+       *  antar kandidat. */
+      naskahJudul: hasil.naskahJudul,
+      naskahVersi: hasil.naskahVersi,
+      formJudul: hasil.formJudul,
+      formDilewati: hasil.formDilewati,
       /** Nomor tujuan dikembalikan apa adanya — belum dirapikan jadi format
        *  internasional. Perapihan nomor beserta penanganan nomor yang tidak
        *  terbaca ikut pekerjaan tombol WhatsApp, karena di sanalah akibatnya

@@ -1,32 +1,67 @@
+import type { JenisForm as JenisFormDb } from '@prisma/client';
 import { prisma } from './prisma';
-import { periksaFormTerbit, rapikanDraf, type FormDraf } from './screening';
+import {
+  periksaFormTerbit,
+  periksaNaskahTerbit,
+  rapikanDraf,
+  rapikanNaskah,
+  type FormDraf,
+  type NaskahDraf,
+} from './screening';
 
 /**
- * Penyimpanan form screening.
+ * Pustaka naskah perjanjian & pustaka form screening.
  *
  * Aturannya di `screening.ts` (murni, bisa diuji tanpa database); yang di sini
  * hanya urusan menulis dan membaca. Pemisahan itu yang membuat `cek:screening`
  * bisa menguji aturannya tanpa Postgres menyala.
  *
- * Satu hal yang dijaga sepanjang berkas ini: **form yang sudah terbit tidak
- * pernah disunting dan tidak pernah dihapus.** Kandidat yang menekan "saya
- * setuju" terikat pada naskah yang dia baca; kalau naskah itu bisa berubah
- * sesudahnya, persetujuannya tidak membuktikan apa pun.
+ * DUA PUSTAKA, bukan satu form tunggal (22 Agustus 2026). Sebelumnya naskah dan
+ * daftar pertanyaan duduk di satu baris yang sama dan hanya satu yang aktif di
+ * seluruh aplikasi — cukup selama semua lowongan memakai naskah yang sama.
+ *
+ * Dua hal dijaga sepanjang berkas ini, dan keduanya berlaku untuk kedua pustaka:
+ *
+ *  - **Versi yang sudah terbit tidak pernah disunting dan tidak pernah
+ *    dihapus.** Kandidat yang menekan "saya setuju" terikat pada naskah yang dia
+ *    baca; kalau naskah itu bisa berubah sesudahnya, persetujuannya tidak
+ *    membuktikan apa pun.
+ *  - **Draf paling banyak satu per naskah/form.** Dua draf berarti dua naskah
+ *    yang kelihatan sama-sama siap, dan tidak ada layar yang bisa memberi tahu
+ *    mana yang akan terbit.
+ *
+ * Satu naskah = satu "keluarga" baris: versi pertama jadi AKAR, versi
+ * berikutnya menunjuk akar itu lewat `akarId`. Lowongan menunjuk akarnya, bukan
+ * versinya — kalau menunjuk versi, menerbitkan naskah baru tidak akan pernah
+ * sampai ke kandidat dan tidak ada layar yang menyebutkan kenapa.
  */
 
 export class ScreeningError extends Error {}
 
-/** Bawaan untuk draf pertama. Naskahnya SENGAJA kosong — lihat catatan di bawah. */
-const BAWAAN = {
-  judul: 'Screening awal',
-  /**
-   * Kosong, bukan contoh naskah.
-   *
-   * Naskah perjanjian adalah dokumen yang mengikat orang. Mengisinya dengan
-   * contoh berarti ada kemungkinan contoh itu terbit apa adanya — dan yang
-   * terikat padanya orang sungguhan. Kalau kosong, penerbitan ditolak dan
-   * tidak ada yang bisa lewat tanpa disengaja.
-   */
+/** Kunci keluarga satu baris: id akarnya, atau id barisnya sendiri kalau ia akar. */
+export function kunciKeluarga(baris: { id: string; akarId: string | null }): string {
+  return baris.akarId ?? baris.id;
+}
+
+/** Semua baris satu keluarga: akarnya sendiri + yang menunjuk akar itu. */
+function seKeluarga(akarId: string) {
+  return { OR: [{ id: akarId }, { akarId }] };
+}
+
+// ============================================================
+// PUSTAKA NASKAH PERJANJIAN
+// ============================================================
+
+/**
+ * Bawaan naskah baru. Isinya SENGAJA kosong — bukan contoh naskah.
+ *
+ * Naskah perjanjian adalah dokumen yang mengikat orang. Mengisinya dengan contoh
+ * berarti ada kemungkinan contoh itu terbit apa adanya, dan yang terikat
+ * padanya orang sungguhan. Kalau kosong, penerbitan ditolak dan tidak ada yang
+ * bisa lewat tanpa disengaja.
+ */
+const BAWAAN_NASKAH = {
+  judul: '',
   naskah: '',
   labelSetuju: 'Saya setuju dan bersedia lanjut',
   labelTolak: 'Saya tidak bersedia',
@@ -35,8 +70,9 @@ const BAWAAN = {
     'Kalau lanjut, link tes akan kami kirim ke email Anda.',
 };
 
-const isiForm = {
+const isiNaskah = {
   id: true,
+  akarId: true,
   version: true,
   judul: true,
   naskah: true,
@@ -48,6 +84,237 @@ const isiForm = {
   createdAt: true,
   updatedAt: true,
   createdBy: { select: { name: true } },
+  _count: { select: { submissions: true, lowongan: true } },
+} as const;
+
+export type BarisNaskah = Awaited<ReturnType<typeof daftarNaskah>>[number];
+
+/** Seluruh versi naskah, terbaru di atas. Draf selalu di atas versi terbitnya. */
+export async function daftarNaskah() {
+  return prisma.agreementDoc.findMany({
+    orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
+    select: isiNaskah,
+  });
+}
+
+/**
+ * Versi naskah yang dipakai tautan baru untuk satu keluarga.
+ *
+ * Yang diambil hanya versi TERBIT dan AKTIF — draf tidak boleh bisa dibuka
+ * siapa pun, walau alamatnya ditebak.
+ */
+export async function naskahAktif(akarId: string) {
+  return prisma.agreementDoc.findFirst({
+    where: { ...seKeluarga(akarId), isActive: true, publishedAt: { not: null } },
+    select: isiNaskah,
+  });
+}
+
+/** Berapa naskah (bukan versi) yang punya versi aktif. Dipakai layar peringatan. */
+export async function jumlahNaskahSiap() {
+  const baris = await prisma.agreementDoc.findMany({
+    where: { isActive: true, publishedAt: { not: null } },
+    select: { id: true, akarId: true },
+  });
+  return new Set(baris.map(kunciKeluarga)).size;
+}
+
+/**
+ * Membuat naskah BARU — keluarga baru, dimulai dari kosong.
+ *
+ * Berbeda dari `buatDrafNaskah()` yang menyalin naskah yang sudah ada. Dua
+ * tombol yang berbeda karena maksudnya berbeda: yang ini "tambah naskah", yang
+ * itu "ubah naskah yang sudah ada".
+ */
+export async function buatNaskah(olehId: string) {
+  return prisma.agreementDoc.create({
+    data: { ...BAWAAN_NASKAH, createdById: olehId },
+    select: isiNaskah,
+  });
+}
+
+/**
+ * Membuat draf versi baru dari satu naskah, DISALIN dari versi yang aktif.
+ *
+ * Disalin, bukan dimulai dari kosong: perubahan naskah perjanjian hampir selalu
+ * berupa penyesuaian satu-dua kalimat, dan mengetik ulang seluruhnya justru
+ * mengundang bagian yang seharusnya tetap ikut berubah tanpa disengaja.
+ *
+ * Kalau keluarga itu sudah punya draf, draf itu yang dikembalikan.
+ */
+export async function buatDrafNaskah(akarId: string, olehId: string) {
+  const ada = await prisma.agreementDoc.findFirst({
+    where: { ...seKeluarga(akarId), publishedAt: null },
+    select: isiNaskah,
+  });
+  if (ada) return ada;
+
+  const sumber =
+    (await naskahAktif(akarId)) ??
+    (await prisma.agreementDoc.findFirst({
+      where: seKeluarga(akarId),
+      orderBy: { version: 'desc' },
+      select: isiNaskah,
+    }));
+  if (!sumber) throw new ScreeningError('Naskah tidak ditemukan.');
+
+  return prisma.agreementDoc.create({
+    data: {
+      akarId,
+      judul: sumber.judul,
+      naskah: sumber.naskah,
+      labelSetuju: sumber.labelSetuju,
+      labelTolak: sumber.labelTolak,
+      pesanSelesai: sumber.pesanSelesai,
+      createdById: olehId,
+    },
+    select: isiNaskah,
+  });
+}
+
+async function ambilDrafNaskah(id: string) {
+  const baris = await prisma.agreementDoc.findUnique({
+    where: { id },
+    select: { id: true, akarId: true, publishedAt: true, _count: { select: { versiLain: true } } },
+  });
+  if (!baris) throw new ScreeningError('Naskah tidak ditemukan.');
+  if (baris.publishedAt !== null) {
+    throw new ScreeningError(
+      'Naskah ini sudah terbit dan tidak bisa disunting lagi. Kandidat yang menyetujuinya ' +
+        'terikat pada naskah itu. Buat versi baru untuk mengubahnya.',
+    );
+  }
+  return baris;
+}
+
+export async function simpanDrafNaskah(id: string, draf: NaskahDraf) {
+  await ambilDrafNaskah(id);
+  const bersih = rapikanNaskah(draf);
+
+  return prisma.agreementDoc.update({
+    where: { id },
+    data: {
+      judul: bersih.judul,
+      naskah: bersih.naskah,
+      labelSetuju: bersih.labelSetuju,
+      labelTolak: bersih.labelTolak,
+      pesanSelesai: bersih.pesanSelesai,
+    },
+    select: isiNaskah,
+  });
+}
+
+/** Membuang draf. Yang sudah terbit tidak pernah bisa dihapus. */
+export async function hapusDrafNaskah(id: string) {
+  const baris = await ambilDrafNaskah(id);
+
+  // Akar yang masih ditunjuk versi lain tidak boleh hilang: seluruh keluarganya
+  // ikut kehilangan penanda, dan lowongan yang memakainya menunjuk baris yang
+  // sudah tidak ada. Keadaan ini semestinya tidak mungkin — versi baru hanya
+  // dibuat dari keluarga yang akarnya sudah terbit — tapi dijaga di sini supaya
+  // tidak bergantung pada urutan tombol yang ditekan orang.
+  if (baris.akarId === null && baris._count.versiLain > 0) {
+    throw new ScreeningError('Versi pertama naskah ini tidak bisa dibuang karena sudah ada versi lanjutannya.');
+  }
+
+  await prisma.agreementDoc.delete({ where: { id } });
+}
+
+/**
+ * Menerbitkan draf naskah: diberi nomor versi, dibekukan, dan langsung dipakai.
+ *
+ * Nomor versi dihitung PER NASKAH, bukan menyeluruh. Kalau menyeluruh, naskah
+ * Staff bisa melompat dari v1 ke v5 hanya karena naskah lain ikut diterbitkan
+ * di antaranya — dan lompatan itu akan ditanyakan orang setiap kali riwayat
+ * persetujuan dibaca.
+ */
+export async function terbitkanNaskah(id: string) {
+  await ambilDrafNaskah(id);
+
+  const draf = await prisma.agreementDoc.findUniqueOrThrow({ where: { id }, select: isiNaskah });
+
+  const masalah = periksaNaskahTerbit({
+    judul: draf.judul,
+    naskah: draf.naskah,
+    labelSetuju: draf.labelSetuju,
+    labelTolak: draf.labelTolak,
+    pesanSelesai: draf.pesanSelesai,
+  });
+  if (masalah.length > 0) {
+    throw new ScreeningError(`Naskah belum bisa diterbitkan. ${masalah.map((m) => m.pesan).join(' • ')}`);
+  }
+
+  const akar = kunciKeluarga(draf);
+
+  return prisma.$transaction(async (tx) => {
+    const tertinggi = await tx.agreementDoc.aggregate({
+      where: seKeluarga(akar),
+      _max: { version: true },
+    });
+    const versi = (tertinggi._max.version ?? 0) + 1;
+
+    // Yang lama dinonaktifkan, TIDAK dihapus: persetujuan yang sudah tercatat
+    // merujuknya, dan riwayat yang hilang tidak bisa dipulihkan.
+    await tx.agreementDoc.updateMany({
+      where: { ...seKeluarga(akar), isActive: true },
+      data: { isActive: false },
+    });
+
+    return tx.agreementDoc.update({
+      where: { id },
+      data: { version: versi, publishedAt: new Date(), isActive: true },
+      select: isiNaskah,
+    });
+  });
+}
+
+/**
+ * Kembali memakai versi terbit yang lama dari naskah yang sama.
+ *
+ * Ada karena naskah baru bisa saja keliru dan sudah terbit. Yang tersedia bukan
+ * "batalkan" — versi yang terbit tidak pernah ditarik — melainkan berpindah
+ * kembali ke versi yang sebelumnya dipakai.
+ */
+export async function aktifkanNaskah(id: string) {
+  const baris = await prisma.agreementDoc.findUnique({
+    where: { id },
+    select: { id: true, akarId: true, publishedAt: true, isActive: true },
+  });
+  if (!baris) throw new ScreeningError('Naskah tidak ditemukan.');
+  if (baris.publishedAt === null) throw new ScreeningError('Draf belum bisa dipakai. Terbitkan dulu.');
+  if (baris.isActive) throw new ScreeningError('Versi ini memang yang sedang dipakai.');
+
+  const akar = kunciKeluarga(baris);
+
+  return prisma.$transaction(async (tx) => {
+    await tx.agreementDoc.updateMany({
+      where: { ...seKeluarga(akar), isActive: true },
+      data: { isActive: false },
+    });
+    return tx.agreementDoc.update({
+      where: { id },
+      data: { isActive: true },
+      select: isiNaskah,
+    });
+  });
+}
+
+// ============================================================
+// PUSTAKA FORM PERTANYAAN
+// ============================================================
+
+const isiForm = {
+  id: true,
+  akarId: true,
+  version: true,
+  judul: true,
+  jenis: true,
+  publishedAt: true,
+  isActive: true,
+  createdAt: true,
+  updatedAt: true,
+  createdBy: { select: { name: true } },
+  _count: { select: { terkirim: true, paketLowongan: true } },
   pertanyaan: {
     orderBy: { sequence: 'asc' },
     select: {
@@ -62,7 +329,8 @@ const isiForm = {
   },
 } as const;
 
-/** Seluruh form, yang terbaru di atas. Draf selalu paling atas. */
+export type BarisForm = Awaited<ReturnType<typeof daftarForm>>[number];
+
 export async function daftarForm() {
   return prisma.screeningForm.findMany({
     orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
@@ -70,58 +338,64 @@ export async function daftarForm() {
   });
 }
 
-/**
- * Form yang dipakai tautan baru. Null kalau HRD belum menerbitkan satu pun.
- *
- * Dipakai halaman kandidat nanti. Yang diambil hanya form TERBIT dan AKTIF —
- * draf tidak boleh bisa dibuka siapa pun, walau alamatnya ditebak.
- */
-export async function formAktif() {
+export async function formAktif(akarId: string) {
   return prisma.screeningForm.findFirst({
-    where: { isActive: true, publishedAt: { not: null } },
+    where: { ...seKeluarga(akarId), isActive: true, publishedAt: { not: null } },
     select: isiForm,
   });
 }
 
 /**
- * Draf yang sedang dikerjakan. Paling banyak SATU pada satu waktu.
+ * Versi aktif dari beberapa keluarga form sekaligus.
  *
- * Dibatasi satu dengan sengaja: dua draf berarti dua naskah yang kelihatan
- * sama-sama siap, dan tidak ada di layar mana pun yang memberi tahu mana yang
- * sebenarnya akan terbit.
+ * Satu kueri untuk seluruh paket, bukan satu kueri per form: paket bisa berisi
+ * tiga form, dan tiga kueri berurutan di jalur "terbitkan tautan" akan terasa
+ * saat pengiriman massal 100 orang.
  */
-export async function drafBerjalan() {
-  return prisma.screeningForm.findFirst({
-    where: { publishedAt: null },
+export async function formAktifBanyak(akarIds: string[]) {
+  if (akarIds.length === 0) return [];
+  return prisma.screeningForm.findMany({
+    where: {
+      isActive: true,
+      publishedAt: { not: null },
+      OR: [{ id: { in: akarIds } }, { akarId: { in: akarIds } }],
+    },
     select: isiForm,
   });
 }
 
-/**
- * Membuat draf baru, disalin dari versi yang sedang aktif.
- *
- * Disalin, bukan dimulai dari kosong: perubahan naskah perjanjian hampir selalu
- * berupa penyesuaian satu-dua kalimat, dan mengetik ulang seluruhnya justru
- * mengundang bagian yang seharusnya tetap ikut berubah tanpa disengaja.
- *
- * Kalau sudah ada draf, draf itu yang dikembalikan — bukan dibuat yang kedua.
- */
-export async function buatDraf(olehId: string) {
-  const ada = await drafBerjalan();
+export async function buatForm(olehId: string, jenis: JenisFormDb) {
+  return prisma.screeningForm.create({
+    data: { judul: '', jenis, createdById: olehId },
+    select: isiForm,
+  });
+}
+
+/** Draf versi baru satu form, disalin dari versi aktifnya. Lihat `buatDrafNaskah()`. */
+export async function buatDrafForm(akarId: string, olehId: string) {
+  const ada = await prisma.screeningForm.findFirst({
+    where: { ...seKeluarga(akarId), publishedAt: null },
+    select: isiForm,
+  });
   if (ada) return ada;
 
-  const sumber = await formAktif();
+  const sumber =
+    (await formAktif(akarId)) ??
+    (await prisma.screeningForm.findFirst({
+      where: seKeluarga(akarId),
+      orderBy: { version: 'desc' },
+      select: isiForm,
+    }));
+  if (!sumber) throw new ScreeningError('Form tidak ditemukan.');
 
-  const dibuat = await prisma.screeningForm.create({
+  return prisma.screeningForm.create({
     data: {
-      judul: sumber?.judul ?? BAWAAN.judul,
-      naskah: sumber?.naskah ?? BAWAAN.naskah,
-      labelSetuju: sumber?.labelSetuju ?? BAWAAN.labelSetuju,
-      labelTolak: sumber?.labelTolak ?? BAWAAN.labelTolak,
-      pesanSelesai: sumber?.pesanSelesai ?? BAWAAN.pesanSelesai,
+      akarId,
+      judul: sumber.judul,
+      jenis: sumber.jenis,
       createdById: olehId,
       pertanyaan: {
-        create: (sumber?.pertanyaan ?? []).map((p) => ({
+        create: sumber.pertanyaan.map((p) => ({
           sequence: p.sequence,
           label: p.label,
           bentuk: p.bentuk,
@@ -133,34 +407,32 @@ export async function buatDraf(olehId: string) {
     },
     select: isiForm,
   });
-
-  return dibuat;
 }
 
-async function ambilDraf(id: string) {
+async function ambilDrafForm(id: string) {
   const form = await prisma.screeningForm.findUnique({
     where: { id },
-    select: { id: true, publishedAt: true },
+    select: { id: true, akarId: true, publishedAt: true, _count: { select: { versiLain: true } } },
   });
   if (!form) throw new ScreeningError('Form tidak ditemukan.');
   if (form.publishedAt !== null) {
     throw new ScreeningError(
-      'Form ini sudah terbit dan tidak bisa disunting lagi. Kandidat yang menyetujuinya ' +
-        'terikat pada naskah itu. Buat draf baru untuk mengubahnya.',
+      'Form ini sudah terbit dan tidak bisa disunting lagi. Kandidat yang menjawabnya menjawab ' +
+        'pertanyaan itu. Buat versi baru untuk mengubahnya.',
     );
   }
   return form;
 }
 
 /**
- * Menyimpan draf. Pertanyaannya ditulis ulang seluruhnya, bukan ditambal.
+ * Menyimpan draf form. Pertanyaannya ditulis ulang seluruhnya, bukan ditambal.
  *
  * Ditulis ulang karena urutan pertanyaan bermakna dan bisa diacak HRD; menambal
  * baris per baris membuat nomor urut berlubang begitu ada satu yang dikeluarkan.
  * Aman dilakukan karena draf belum pernah dijawab siapa pun.
  */
-export async function simpanDraf(id: string, draf: FormDraf) {
-  await ambilDraf(id);
+export async function simpanDrafForm(id: string, draf: FormDraf) {
+  await ambilDrafForm(id);
   const bersih = rapikanDraf(draf);
 
   return prisma.$transaction(async (tx) => {
@@ -169,10 +441,7 @@ export async function simpanDraf(id: string, draf: FormDraf) {
       where: { id },
       data: {
         judul: bersih.judul,
-        naskah: bersih.naskah,
-        labelSetuju: bersih.labelSetuju,
-        labelTolak: bersih.labelTolak,
-        pesanSelesai: bersih.pesanSelesai,
+        jenis: bersih.jenis,
         pertanyaan: {
           create: bersih.pertanyaan.map((p, i) => ({
             sequence: i + 1,
@@ -189,33 +458,22 @@ export async function simpanDraf(id: string, draf: FormDraf) {
   });
 }
 
-/** Membuang draf. Yang sudah terbit tidak pernah bisa dihapus. */
-export async function hapusDraf(id: string) {
-  await ambilDraf(id);
+export async function hapusDrafForm(id: string) {
+  const form = await ambilDrafForm(id);
+  if (form.akarId === null && form._count.versiLain > 0) {
+    throw new ScreeningError('Versi pertama form ini tidak bisa dibuang karena sudah ada versi lanjutannya.');
+  }
   await prisma.screeningForm.delete({ where: { id } });
 }
 
-/**
- * Menerbitkan draf: diberi nomor versi, dibekukan, dan langsung dipakai.
- *
- * Pemeriksaannya dijalankan di sini juga, bukan hanya di layar. Layar bisa
- * dilewati — panggilan langsung ke API tidak melewati satu pun tombol — dan yang
- * menanggung akibat form cacat adalah kandidat.
- */
-export async function terbitkan(id: string) {
-  await ambilDraf(id);
+export async function terbitkanForm(id: string) {
+  await ambilDrafForm(id);
 
-  const draf = await prisma.screeningForm.findUniqueOrThrow({
-    where: { id },
-    select: isiForm,
-  });
+  const draf = await prisma.screeningForm.findUniqueOrThrow({ where: { id }, select: isiForm });
 
   const masalah = periksaFormTerbit({
     judul: draf.judul,
-    naskah: draf.naskah,
-    labelSetuju: draf.labelSetuju,
-    labelTolak: draf.labelTolak,
-    pesanSelesai: draf.pesanSelesai,
+    jenis: draf.jenis,
     pertanyaan: draf.pertanyaan.map((p) => ({
       label: p.label,
       bentuk: p.bentuk,
@@ -232,14 +490,17 @@ export async function terbitkan(id: string) {
     throw new ScreeningError(`Form belum bisa diterbitkan. ${daftar}`);
   }
 
+  const akar = kunciKeluarga(draf);
+
   return prisma.$transaction(async (tx) => {
-    const tertinggi = await tx.screeningForm.aggregate({ _max: { version: true } });
+    const tertinggi = await tx.screeningForm.aggregate({
+      where: seKeluarga(akar),
+      _max: { version: true },
+    });
     const versi = (tertinggi._max.version ?? 0) + 1;
 
-    // Yang lama dinonaktifkan, TIDAK dihapus: persetujuan yang sudah tercatat
-    // merujuknya, dan riwayat yang hilang tidak bisa dipulihkan.
     await tx.screeningForm.updateMany({
-      where: { isActive: true },
+      where: { ...seKeluarga(akar), isActive: true },
       data: { isActive: false },
     });
 
@@ -251,32 +512,22 @@ export async function terbitkan(id: string) {
   });
 }
 
-/**
- * Kembali memakai versi terbit yang lama.
- *
- * Ada karena naskah baru bisa saja keliru dan sudah terbit. Yang tersedia
- * bukan "batalkan" — form yang terbit tidak pernah ditarik — melainkan berpindah
- * kembali ke versi yang sebelumnya dipakai.
- */
-export async function aktifkan(id: string) {
+export async function aktifkanForm(id: string) {
   const form = await prisma.screeningForm.findUnique({
     where: { id },
-    select: { id: true, publishedAt: true, isActive: true },
+    select: { id: true, akarId: true, publishedAt: true, isActive: true },
   });
   if (!form) throw new ScreeningError('Form tidak ditemukan.');
-  if (form.publishedAt === null) {
-    throw new ScreeningError('Draf belum bisa dipakai. Terbitkan dulu.');
-  }
+  if (form.publishedAt === null) throw new ScreeningError('Draf belum bisa dipakai. Terbitkan dulu.');
   if (form.isActive) throw new ScreeningError('Versi ini memang yang sedang dipakai.');
 
+  const akar = kunciKeluarga(form);
+
   return prisma.$transaction(async (tx) => {
-    await tx.screeningForm.updateMany({ where: { isActive: true }, data: { isActive: false } });
-    return tx.screeningForm.update({
-      where: { id },
-      data: { isActive: true },
-      select: isiForm,
+    await tx.screeningForm.updateMany({
+      where: { ...seKeluarga(akar), isActive: true },
+      data: { isActive: false },
     });
+    return tx.screeningForm.update({ where: { id }, data: { isActive: true }, select: isiForm });
   });
 }
-
-export type FormScreening = Awaited<ReturnType<typeof daftarForm>>[number];

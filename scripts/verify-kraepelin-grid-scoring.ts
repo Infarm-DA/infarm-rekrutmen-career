@@ -41,7 +41,8 @@ function bacaNorma(): NormLookup {
     version: 1,
     resolveScale(dimension, _scoreSet, rawScore) {
       const b = bands.find((x) => x.dimensi === dimension && rawScore >= x.min && rawScore <= x.max);
-      return b ? { id: `${b.dimensi}-${b.skor}`, normedScore: b.skor, percentile: null } : null;
+      // `label` diabaikan engine Kraepelin — ia menyusun labelnya sendiri.
+      return b ? { id: `${b.dimensi}-${b.skor}`, normedScore: b.skor, percentile: null, label: null } : null;
     },
     resolveCategory() {
       return null;

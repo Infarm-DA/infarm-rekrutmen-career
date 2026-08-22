@@ -44,6 +44,21 @@ const nextConfig = {
   experimental: {
     // Body kecil saja — semua submit test berupa JSON ringkas.
     serverActions: { bodySizeLimit: '1mb' },
+    /**
+     * Gambar soal & video instruksi CFIT ikut terkirim ke Vercel.
+     *
+     * Berkasnya sengaja di luar `public/` (lihat `src/lib/cfit-gambar.ts` dan
+     * `src/lib/cfit-video.ts`), dan Next hanya menyertakan berkas yang bisa ia
+     * lacak dari kode. Nama berkasnya di sini dirangkai saat berjalan, jadi tidak
+     * ada yang bisa dilacak — tanpa baris ini, berkasnya ada saat `npm run dev`
+     * dan HILANG di produksi. Kegagalannya pun tidak terlihat sampai ada kandidat
+     * yang membuka tesnya dan menemukan kotak kosong.
+     */
+    outputFileTracingIncludes: {
+      '/api/candidate/[token]/attempt/[attemptId]/gambar/[nomor]': ['./prisma/data/cfit/**'],
+      '/api/candidate/[token]/attempt/[attemptId]/video/[nama]': ['./prisma/data/cfit-video/**'],
+      '/api/hrd/cfit/gambar/[nomor]': ['./prisma/data/cfit/**'],
+    },
   },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];

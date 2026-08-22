@@ -45,6 +45,18 @@ enum TestType {
   /// (`TestItemOption` kosong), satu `TestItem` = satu KOLOM, dan yang diukur
   /// bukan isi jawabannya melainkan kecepatan serta kestabilannya.
   KRAEPELIN
+  /// CFIT (Culture Fair Intelligence Test) — 50 soal gambar, empat bagian.
+  ///
+  /// Soalnya berupa GAMBAR, bukan teks: satu `TestItem` menyimpan nama berkas
+  /// gambarnya, dan `TestItemOption` hanya menyimpan huruf pilihannya (a..f)
+  /// tanpa pernyataan apa pun — yang menerangkan tiap pilihan adalah gambarnya
+  /// sendiri. Keluarannya satu angka IQ, hasil konversi jumlah jawaban benar
+  /// lewat tabel norma.
+  ///
+  /// Nilai enum ditaruh di AKHIR dengan sengaja: urutan nilai enum Postgres
+  /// menentukan hasil ORDER BY, dan menyisipkannya di tengah menuntut enum-nya
+  /// dibuat ulang beserta seluruh kolom yang memakainya.
+  CFIT
 }
 
 /// Menentukan fungsi scoring mana yang dipakai (lihat src/lib/scoring/registry.ts).
@@ -63,6 +75,10 @@ enum ScoringMethod {
   /// bawah dijumlahkan. Yang dinilai ketelitian membaca, bukan kecepatan
   /// berhitung — lihat catatan pada TestType.KRAEPELIN.
   KRAEPELIN_GRID_ACCURACY
+  /// CFIT: hitung jawaban benar, lalu ubah jadi IQ lewat tabel norma. Sebagian
+  /// soal punya lebih dari satu kunci, dan menjawab salah satunya sudah
+  /// dihitung benar.
+  CFIT_IQ
 }
 
 /// Keputusan rekrutmen setelah hasil test dibaca.
@@ -279,6 +295,25 @@ model Position {
   /// Paket tes untuk lowongan ini.
   tests PositionTest[]
 
+  // ----------------------------------------------------------------
+  // Naskah & form screening untuk lowongan ini (22 Agustus 2026)
+  //
+  // Keduanya menunjuk baris AKAR di pustaka, bukan versi tertentu. Versi yang
+  // benar-benar dikirim dibekukan saat tautan diterbitkan.
+  // ----------------------------------------------------------------
+
+  /// Naskah perjanjian yang dipakai lowongan ini.
+  ///
+  /// Boleh kosong, tapi TIDAK boleh kosong saat form screening dikirim — form
+  /// tanpa naskah bukan form yang belum lengkap, melainkan bukan form
+  /// persetujuan. Yang menjaganya `screening-paket.ts`, dan pesannya menyebut
+  /// halaman mana yang harus dibuka.
+  naskahId String?       @map("naskah_id")
+  naskah   AgreementDoc? @relation(fields: [naskahId], references: [id], onDelete: SetNull)
+
+  /// Paket form: pertanyaan lanjutan & penilaian kompetensi, urut.
+  screeningForms PositionScreeningForm[]
+
   applications Application[]
   sessions     TestSession[]
   screenings   ScreeningSubmission[]
@@ -339,9 +374,40 @@ enum BentukJawaban {
   PILIHAN_BANYAK
   YA_TIDAK
   TANGGAL
+
+  /// Tautan — dipakai pertanyaan kompetensi yang meminta portofolio.
+  ///
+  /// Sengaja BUKAN teks singkat. Tautan yang salah ketik baru ketahuan saat HRD
+  /// mengekliknya dan menemukan halaman kosong, dan pada saat itu kandidatnya
+  /// sudah tidak bisa memperbaiki. Bentuk ini memeriksa susunannya saat dikirim.
+  ///
+  /// Nilai ditaruh di AKHIR daftar: urutan nilai enum Postgres menentukan hasil
+  /// ORDER BY, dan menyisipkannya di tengah menuntut enum-nya dibuat ulang
+  /// beserta seluruh kolom yang memakainya.
+  TAUTAN
 }
 
-/// Satu versi form screening: naskah perjanjian awal + daftar pertanyaan.
+/// Jenis satu form screening.
+///
+/// UTAMA sengaja BUKAN nilai di sini. Empat isian baku — nama, jenjang jabatan,
+/// posisi, email — melekat pada kandidat dan lowongan, jadi tempatnya di kolom
+/// database (`ISIAN_BAKU` di `src/lib/screening.ts`). Kalau ia jadi nilai enum,
+/// HRD bisa menyusun "form utama" versinya sendiri, dan form kehilangan
+/// satu-satunya cara mengenali siapa yang mengisi.
+enum JenisForm {
+  /// Kesediaan & ekspektasi: tanggal bisa bergabung, gaji, penempatan luar kota.
+  LANJUTAN
+
+  /// Penilaian kompetensi, biasanya berbeda untuk tiap posisi.
+  KOMPETENSI
+}
+
+/// Satu versi naskah perjanjian awal.
+///
+/// PUSTAKA, bukan satu naskah tunggal (22 Agustus 2026). Sebelumnya naskah dan
+/// daftar pertanyaan duduk di satu baris `screening_forms` yang sama, dan hanya
+/// satu yang aktif di seluruh aplikasi. Itu cukup selama semua lowongan memakai
+/// naskah yang sama — dan HRD sekarang butuh naskah berbeda per jenjang jabatan.
 ///
 /// BERVERSI, dan itu bukan kerapian belaka. Kandidat yang menekan "saya setuju"
 /// terikat pada naskah yang DIA baca. Kalau naskahnya disunting di tempat,
@@ -354,21 +420,37 @@ enum BentukJawaban {
 ///    kandidat mana pun.
 ///  - **Terbit** (`publishedAt` terisi) — BEKU. Menyuntingnya berarti membuat
 ///    versi baru, dan versi lama tidak pernah dihapus.
-///
-/// Hanya satu versi yang `isActive` pada satu waktu — itu yang dipakai tautan
-/// baru. Versi lama tetap ada karena persetujuan yang sudah tercatat merujuknya.
-model ScreeningForm {
+model AgreementDoc {
   id String @id @default(cuid())
 
-  /// Nomor versi, naik satu tiap kali terbit.
+  /// Versi PERTAMA naskah ini; null berarti barisnya sendiri yang pertama.
+  ///
+  /// Inilah "nama" naskah yang dipakai lowongan menunjuknya, dan sengaja BUKAN
+  /// judulnya: judul dikarang orang dan pasti disunting suatu hari, sedangkan
+  /// rujukan yang ikut berubah saat judul diperbaiki ejaannya akan memutus
+  /// lowongan yang memakainya tanpa memunculkan error.
+  ///
+  /// Sengaja bukan tabel "keluarga" tersendiri: satu tabel tambahan yang
+  /// isinya cuma id akan ikut di setiap kueri tanpa menambah satu keterangan
+  /// pun. Yang dijaga sebagai gantinya ada di `screening-store.ts` — versi yang
+  /// jadi akar tidak bisa dihapus selama masih ada versi yang menunjuknya.
+  akarId String?       @map("akar_id")
+  akar   AgreementDoc? @relation("VersiNaskah", fields: [akarId], references: [id], onDelete: Restrict)
+
+  versiLain AgreementDoc[] @relation("VersiNaskah")
+
+  /// Nomor versi, naik satu tiap kali terbit — dihitung per naskah, bukan
+  /// menyeluruh.
   ///
   /// KOSONG selama masih draf, dan itu bukan kelalaian. Kalau nomor diberikan
   /// sejak draf dibuat, draf yang akhirnya dibatalkan meninggalkan nomor
   /// berlubang — dan "versi 3" yang tidak pernah ada akan ditanyakan orang
   /// setiap kali riwayat persetujuan dibaca.
-  version Int? @unique
+  version Int?
 
-  /// Judul yang dibaca kandidat di kepala halaman.
+  /// Judul yang dibaca HRD saat memilih naskah di halaman Lowongan, dan
+  /// kandidat di kepala halaman screening. Sebaiknya menyebut untuk siapa
+  /// naskah itu — "Perjanjian Awal Kerja — Staff", bukan "Perjanjian 2".
   judul String
 
   /// Naskah perjanjian awal. Disimpan sebagai teks apa adanya — bukan HTML.
@@ -387,6 +469,56 @@ model ScreeningForm {
   pesanSelesai String? @map("pesan_selesai") @db.Text
 
   publishedAt DateTime? @map("published_at")
+
+  /// Versi yang dipakai tautan baru. Satu per naskah, bukan satu menyeluruh.
+  isActive Boolean @default(false) @map("is_active")
+
+  createdById String?  @map("created_by_id")
+  createdBy   HrdUser? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  /// Persetujuan yang merujuk versi ini. Inilah alasan versi terbit tidak
+  /// pernah dihapus: menghapusnya memutus rujukan persetujuan orang.
+  submissions ScreeningSubmission[]
+
+  /// Lowongan yang memakai naskah ini. Hanya baris AKAR yang muncul di sini.
+  lowongan Position[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([akarId, version])
+  @@index([isActive])
+  @@map("agreement_docs")
+}
+
+/// Satu versi form screening: judul + daftar pertanyaan.
+///
+/// Sejak 22 Agustus 2026 naskah perjanjian TIDAK lagi di sini — pindah ke
+/// `AgreementDoc`. Yang tinggal adalah pertanyaannya, dan satu lowongan boleh
+/// memakai beberapa form sekaligus (`PositionScreeningForm`).
+///
+/// Aturan versinya sama persis dengan `AgreementDoc`, dan alasannya sama:
+/// pertanyaan yang disunting setelah dijawab membuat jawaban dua orang untuk
+/// lowongan yang sama tidak bisa disandingkan lagi.
+model ScreeningForm {
+  id String @id @default(cuid())
+
+  /// Lihat catatan pada `AgreementDoc.akarId` — persis sama.
+  akarId String?       @map("akar_id")
+  akar   ScreeningForm? @relation("VersiForm", fields: [akarId], references: [id], onDelete: Restrict)
+
+  versiLain ScreeningForm[] @relation("VersiForm")
+
+  version Int?
+
+  /// Judul yang dibaca HRD saat memilih, dan kandidat sebagai kepala bagian
+  /// pada halaman screening — "Kesediaan & ekspektasi", "Kompetensi — Data
+  /// Analyst".
+  judul String
+
+  jenis JenisForm @default(LANJUTAN)
+
+  publishedAt DateTime? @map("published_at")
   isActive    Boolean   @default(false) @map("is_active")
 
   createdById String?  @map("created_by_id")
@@ -394,15 +526,70 @@ model ScreeningForm {
 
   pertanyaan ScreeningQuestion[]
 
-  /// Jawaban yang masuk lewat versi ini. Inilah alasan versi terbit tidak
-  /// pernah dihapus: menghapusnya memutus rujukan persetujuan orang.
-  submissions ScreeningSubmission[]
+  /// Lowongan yang memakai form ini. Hanya baris AKAR yang muncul di sini.
+  paketLowongan PositionScreeningForm[]
+
+  /// Tautan yang benar-benar mengirim versi ini ke seseorang.
+  terkirim ScreeningSubmissionForm[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
+  @@unique([akarId, version])
   @@index([isActive])
   @@map("screening_forms")
+}
+
+/// Paket form screening satu lowongan: form apa saja, dan urutan tampilnya.
+///
+/// Merujuk baris AKAR, bukan versi tertentu — kalau merujuk versi, menerbitkan
+/// naskah baru tidak akan pernah sampai ke kandidat, dan tidak ada layar yang
+/// menyebutkan kenapa. Versi yang benar-benar dikirim dibekukan saat tautan
+/// diterbitkan, di `ScreeningSubmissionForm`.
+///
+/// Paket yang KOSONG bukan kelalaian: pertanyaan utama selalu ikut, jadi form
+/// yang hanya berisi naskah + empat isian baku sudah sah dikirim. Kalau paket
+/// ikut diwajibkan, seluruh alur berhenti sampai HRD selesai menuliskan
+/// pertanyaan kompetensi untuk semua posisi.
+model PositionScreeningForm {
+  id String @id @default(cuid())
+
+  positionId String   @map("position_id")
+  position   Position @relation(fields: [positionId], references: [id], onDelete: Cascade)
+
+  formId String        @map("form_id")
+  form   ScreeningForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+
+  /// Urutan tampil di halaman kandidat, mulai dari 1.
+  sequence Int
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([positionId, formId])
+  @@index([positionId, sequence])
+  @@map("position_screening_forms")
+}
+
+/// Satu form yang benar-benar dikirim lewat satu tautan screening.
+///
+/// Versi form DIBEKUKAN di sini saat tautan diterbitkan, bukan dibaca ulang dari
+/// paket lowongan saat dijawab. Kalau dibaca ulang, kandidat yang menerima
+/// tautan hari ini bisa menjawab pertanyaan yang baru ditambahkan besok — dan
+/// jawaban dua orang untuk lowongan yang sama jadi tidak bisa disandingkan.
+model ScreeningSubmissionForm {
+  id String @id @default(cuid())
+
+  submissionId String              @map("submission_id")
+  submission   ScreeningSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  formId String        @map("form_id")
+  form   ScreeningForm @relation(fields: [formId], references: [id])
+
+  sequence Int
+
+  @@unique([submissionId, formId])
+  @@index([submissionId, sequence])
+  @@map("screening_submission_forms")
 }
 
 /// Satu pertanyaan tambahan pada form screening.
@@ -484,14 +671,18 @@ enum StatusScreening {
 model ScreeningSubmission {
   id String @id @default(cuid())
 
-  /// Versi form yang DIBEKUKAN saat tautan diterbitkan, bukan saat dijawab.
+  /// Versi NASKAH yang DIBEKUKAN saat tautan diterbitkan, bukan saat dijawab.
   ///
   /// Kalau diambil saat dijawab, kandidat yang menerima tautan hari ini bisa
   /// membaca naskah yang baru terbit besok — naskah yang tidak pernah
   /// dimaksudkan untuknya. Ini sejalan dengan sesi tes: mengganti tes yang aktif
   /// tidak mengubah link yang sudah terbit.
-  formId String        @map("form_id")
-  form   ScreeningForm @relation(fields: [formId], references: [id])
+  agreementId String       @map("agreement_id")
+  agreement   AgreementDoc @relation(fields: [agreementId], references: [id])
+
+  /// Form pertanyaan yang ikut dikirim lewat tautan ini, urut. Boleh KOSONG —
+  /// naskah + empat isian baku sudah sah sebagai form screening.
+  forms ScreeningSubmissionForm[]
 
   tokenId      String @unique @map("token_id")
   tokenHash    String @map("token_hash")
@@ -597,7 +788,7 @@ model ScreeningSubmission {
 
   @@index([status])
   @@index([applicationId])
-  @@index([formId])
+  @@index([agreementId])
   @@index([hasilTinjauan])
   @@map("screening_submissions")
 }
@@ -984,6 +1175,7 @@ model TestAttempt {
 
   responses RawResponse[]
   result    TestResult?
+  sections  AttemptSection[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -992,6 +1184,50 @@ model TestAttempt {
   @@unique([testSessionId, sequence])
   @@index([status])
   @@map("test_attempts")
+}
+
+/// Satu bagian test yang sudah DIMULAI kandidat, beserta batas waktunya.
+///
+/// Baru dibutuhkan CFIT, dan dibutuhkannya nyata: bagian CFIT tidak berjalan
+/// berurutan tanpa jeda. Tiap bagian punya video instruksinya sendiri, ditonton
+/// tanpa dihitung waktu, dan waktunya baru berjalan setelah kandidat menekan
+/// "Mulai bagian ini". Jadi batas tiap bagian tidak bisa diturunkan dari
+/// `TestAttempt.startedAt` — ia harus dicatat saat kejadiannya.
+///
+/// Kenapa TABEL, bukan satu kolom JSON di TestAttempt: memulai bagian harus
+/// idempoten. Kandidat yang menekan tombolnya dua kali, atau memuat ulang
+/// halaman, tidak boleh mendapat waktu baru. Dengan `@@unique([testAttemptId,
+/// bagian])` yang menjaganya adalah database — bukan pemeriksaan di aplikasi
+/// yang dua permintaan bersamaan bisa sama-sama lolos.
+///
+/// Ini satu-satunya tempat skema berubah karena satu jenis test. Sebelumnya
+/// menambah jenis test memang tidak pernah mengubah tabel; yang berubah di sini
+/// bukan bentuk soal atau skornya, melainkan bentuk WAKTUNYA — dan waktu memang
+/// dipegang server, bukan browser.
+model AttemptSection {
+  id String @id @default(cuid())
+
+  testAttemptId String      @map("test_attempt_id")
+  testAttempt   TestAttempt @relation(fields: [testAttemptId], references: [id], onDelete: Cascade)
+
+  /// Nomor bagian, 1-based. Cocok dengan `TestItem.payload.bagian`.
+  bagian Int
+
+  /// Lamanya bagian ini, DISALIN saat dimulai — bukan dibaca ulang dari config
+  /// saat dinilai. Alasannya sama seperti `TestAttempt.durationSeconds`:
+  /// memperbarui berkas data tidak boleh mengubah bagian yang sedang berjalan.
+  durationSeconds Int @map("duration_seconds")
+
+  startedAt DateTime @default(now()) @map("started_at")
+  /// = startedAt + durationSeconds. Satu-satunya sumber kebenaran waktu habis
+  /// untuk bagian ini.
+  deadlineAt DateTime @map("deadline_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([testAttemptId, bagian])
+  @@index([testAttemptId])
+  @@map("attempt_sections")
 }
 
 /// Jawaban mentah kandidat. Disimpan apa adanya, tidak dihitung saat submit.
@@ -1344,6 +1580,7 @@ model HrdUser {
   importedApplications Application[] @relation("ApplicationImported")
   hiringProgress       HiringProgress[] @relation("HiringProgressUpdates")
   screeningForms       ScreeningForm[]
+  agreementDocs        AgreementDoc[]
   screeningIssued      ScreeningSubmission[] @relation("ScreeningIssued")
   screeningReviewed    ScreeningSubmission[] @relation("ScreeningReviewed")
 

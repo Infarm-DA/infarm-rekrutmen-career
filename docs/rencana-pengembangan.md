@@ -3,11 +3,12 @@
 Dokumen ini menjawab satu pertanyaan: **apa yang dibangun berikutnya, dan kenapa
 urutannya begitu?**
 
-Isinya tiga lapis, dari yang paling baru:
+Isinya empat lapis, dari yang paling baru:
 
 | Bagian | Isi | Tanggal |
 |---|---|---|
-| A | Alur rekrutmen ujung ke ujung — rancangan besar | 19 Agu 2026 |
+| A | Alur rekrutmen ujung ke ujung — **rancangan yang berlaku** | 21 Agu 2026 |
+| A-lama | Rancangan sebelumnya, sebagian sudah digantikan | 19 Agu 2026 |
 | B | Rekrutmen massal — sebagian sudah selesai | 12 Agu 2026 |
 | C | Perbaikan keadaan sekarang + undangan kalender | 11 & 19 Agu 2026 |
 
@@ -18,7 +19,770 @@ psikometri), lihat `acuan-teknis.md`.
 
 # Bagian A — Alur rekrutmen ujung ke ujung
 
-Dicatat 19 Agustus 2026, hasil pembahasan dengan HRD.
+> **Revisi 21 Agustus 2026.** Menggantikan rancangan 19 Agustus, yang tetap
+> disimpan utuh sebagai **Lampiran A-lama** di bawah bagian ini. Yang berubah
+> bukan arah alurnya, melainkan **berapa banyak yang harus disiapkan sebelum
+> alurnya jalan** — dan itu perubahan yang cukup besar untuk menuntut tabel baru.
+
+## Ringkasan perubahan dari rancangan 19 Agustus
+
+| Hal | 19 Agustus | 21 Agustus |
+|---|---|---|
+| Nama halaman | "Lamaran masuk" | **"Progress rekrutmen"** |
+| Jumlah sub-tab | 8 (rancangan) / 11 (yang jadi) | **13**, sampai kandidat masuk kerja |
+| Naskah perjanjian | **satu** naskah, berversi | **pustaka naskah** — banyak judul, HRD memilih per lowongan |
+| Pertanyaan screening | **satu** daftar, berversi | **pustaka form** — banyak form, satu lowongan boleh memakai beberapa |
+| Penilaian kompetensi | belum ada | **ada**, sebagai form tersendiri di pustaka yang sama |
+| Kirim form screening | satu per satu lewat WhatsApp | **massal**, lewat email; WhatsApp tetap satu per satu |
+| Memilih tes saat buat link | HRD mencentang, paket sebagai usulan | **tidak ditanyakan** — dibaca dari paket lowongan |
+| Link tes kedaluwarsa | terbitkan link baru | **sesinya dibuka kembali**, link lama tetap hidup, alasan wajib |
+| Halaman "Jawaban screening" | halaman tersendiri | **dihapus**, ditinjau lewat jendela mengambang di sub-tab "Form masuk" |
+| Kata "Cadangan" | Cadangan | **"Pertimbangkan"** di layar (nilai di database tetap) |
+| Setelah tes | "sudah ada di aplikasi" | dipecah jadi 5 sub-tab: jadwal, hasil, offering, form offering, mengundurkan diri |
+
+## Alur yang diinginkan, versi 21 Agustus
+
+```
+PERSIAPAN (sebelum ada kandidat mana pun)
+  a. Lowongan   : jabatan, posisi, kebutuhan, tanggal buka–tutup,
+                  paket TES, paket FORM, naskah perjanjian
+  b. Pustaka    : naskah perjanjian (banyak judul)
+                  form screening (banyak judul; pertanyaan utama /
+                  lanjutan / penilaian kompetensi)
+
+PROGRESS REKRUTMEN (satu kandidat, satu tab, berurutan)
+   1 Belum screening       → HRD baca CV
+   2 Lolos CV              → HRD isi jabatan + posisi (dropdown)
+   3 Form dikirim          → massal lewat email; WhatsApp satu per satu
+   4 Form masuk            → HRD tinjau di jendela mengambang
+   5 Siap kirim tes        → satu klik, paket tes dari lowongan
+   6 Dikirim tes           → kandidat mengerjakan; sesi bisa dibuka kembali
+   7 Tes selesai           → HRD tinjau hasil di jendela mengambang
+   8 Penjadwalan interview → dikirim satu per satu lewat email
+   9 Hasil interview       → terbaca sendiri setelah tanggalnya lewat
+  10 Offering              → dikirim lewat email + halaman untuk kandidat
+  11 Form offering         → yang menerima, beserta dokumen tertandatangan
+  12 Mengundurkan diri     → yang menolak offering, atau menarik diri
+  13 Pertimbangkan · Tidak lolos
+```
+
+**Kandidat masuk ke tab 1 begitu lamarannya tercatat**, dari sumber mana pun —
+email, ketik manual, atau CSV Glints. Tidak ada langkah antara.
+
+---
+
+## A1. Pustaka naskah & pustaka form
+
+**Dikerjakan pertama.** Ini yang menjawab empat pertanyaan terakhir HRD
+sekaligus, dan sepuluh sub-tab di belakangnya tidak bisa berdiri tanpanya.
+
+Keadaan sekarang: **hanya ada satu form screening di seluruh aplikasi.** Naskah
+perjanjian dan daftar pertanyaan duduk di satu baris `screening_forms` yang sama,
+berversi, dan hanya satu yang aktif. Itu cukup selama semua lowongan memakai
+naskah dan pertanyaan yang sama — dan HRD sekarang mengatakan tidak.
+
+Yang dibangun: **dua pustaka, satu halaman**, masing-masing dengan sub-tabnya.
+
+```
+Dokumen & Form                       [ + Tambah naskah ]  [ + Tambah form ]
+
+  ┌ Naskah perjanjian ┬ Form ┐
+  │
+  │  Perjanjian Awal Kerja — Staff         v3   aktif    2 lowongan
+  │  Perjanjian Awal Kerja — Koordinator   v1   aktif    1 lowongan
+  │  Perjanjian Magang                     —    draf     —
+  │
+```
+
+### Naskah perjanjian: judul + isi
+
+Tombol **Tambah naskah** meminta dua hal saja:
+
+| Isian | Gunanya |
+|---|---|
+| **Judul** | yang dibaca HRD saat memilih di halaman lowongan |
+| **Isi naskah** | yang dibaca kandidat |
+
+Judulnya **bukan hiasan** — ia satu-satunya cara HRD membedakan tiga naskah yang
+isinya mirip saat memilih di halaman lowongan. Karena itu judul wajib, harus
+unik, dan sebaiknya menyebut **untuk siapa** naskah itu, bukan "Perjanjian 2"
+atau "Revisi final".
+
+Aturan versi yang sudah berlaku sekarang **tidak berubah, hanya berlaku per
+naskah**: draf boleh disunting bebas, versi terbit beku selamanya, draf paling
+banyak satu per naskah, dan versi terbit tidak pernah dihapus. Alasannya tetap
+yang itu — kandidat yang menekan "saya setuju" terikat pada naskah yang *dia*
+baca, dan naskah yang bisa berubah sesudahnya tidak membuktikan apa pun.
+
+### Form: judul + daftar pertanyaan
+
+Tombol **Tambah form** meminta judul, jenis, dan pertanyaan-pertanyaannya. Satu
+form berisi beberapa pertanyaan — itu memang bentuk yang diminta HRD.
+
+Tiga jenis, dan bedanya bukan sekadar label:
+
+| Jenis | Isinya | Catatan |
+|---|---|---|
+| **UTAMA** | nama, jenjang jabatan, posisi, email | **tidak dibuat HRD** — sudah baku, lihat di bawah |
+| **LANJUTAN** | tanggal bisa bergabung, ekspektasi gaji, kesediaan penempatan luar kota, dan lain-lain | bebas disusun HRD |
+| **KOMPETENSI** | pertanyaan yang wajib dijawab untuk menunjukkan kemampuan, termasuk tautan portofolio | bebas disusun HRD |
+
+**Pertanyaan utama tidak masuk pustaka**, dan itu keputusan yang sudah berlaku
+sekarang (`ISIAN_BAKU` di `src/lib/screening.ts`). Keempatnya melekat pada
+kandidat dan lowongan, jadi tempatnya di kolom database. Kalau ikut jadi
+pertanyaan yang bisa disunting, HRD bisa menghapusnya tanpa sengaja dan form
+kehilangan satu-satunya cara mengenali siapa yang mengisi. Yang tampil di
+pustaka hanyalah keterangan bahwa keempatnya **selalu ikut**, di paling atas,
+pada form apa pun.
+
+**Untuk tautan portofolio dibutuhkan satu bentuk jawaban baru: `TAUTAN`.** Bukan
+teks singkat — tautan yang salah ketik baru ketahuan saat HRD mengekliknya dan
+menemukan halaman kosong, dan pada saat itu kandidatnya sudah tidak bisa
+memperbaiki. Bentuk `TAUTAN` memeriksa susunannya saat dikirim dan
+menampilkannya sebagai tautan yang bisa diklik saat ditinjau.
+
+**Yang TIDAK dikerjakan di sini: unggah berkas.** Portofolio berupa berkas
+menuntut penyimpanan, dan penyimpanan itu belum ada — masalah yang sama dengan
+"berkas CV bisa hilang" (A6d di lampiran) dan dengan dokumen offering
+tertandatangan di A10. Ketiganya menunggu satu pekerjaan yang sama, dan
+mengerjakannya tiga kali dengan tiga cara berbeda adalah cara paling cepat
+membuat berkas kandidat hilang tanpa ada yang tahu.
+
+### Perubahan database
+
+| Tabel | Perubahan |
+|---|---|
+| `agreement_docs` | **baru** — judul + isi naskah, berversi, terbit beku |
+| `screening_forms` | dapat `jenis`; **kehilangan** kolom `naskah` — naskah pindah ke tabel di atas |
+| `position_screening` | **baru** — lowongan mana memakai naskah mana + form apa saja, beserta urutannya |
+| `screening_submission_forms` | **baru** — salinan daftar form yang benar-benar dikirim ke satu kandidat |
+| `BentukJawaban` | nilai baru `TAUTAN` |
+
+Baris keempat yang paling mudah dilupakan dan paling mahal kalau dilupakan.
+**Daftar form dibekukan saat tautan diterbitkan**, bukan dibaca ulang saat
+dijawab — prinsip yang sudah dipakai `screening_submissions.form_id` sekarang.
+Kalau dibaca ulang, kandidat yang menerima tautan hari ini bisa menjawab
+pertanyaan yang baru ditambahkan besok, dan jawaban dua orang untuk lowongan
+yang sama jadi tidak bisa disandingkan.
+
+Kolom `naskah` yang dipindah menuntut **migrasi data**, bukan cuma migrasi
+skema: tiap versi form yang sudah terbit harus jadi satu baris naskah, dan
+persetujuan yang sudah tercatat harus tetap menunjuk naskah yang benar. Ini
+bagian yang tidak boleh dikerjakan cepat-cepat, dan paling murah dikerjakan
+**sekarang, selagi datanya masih sedikit.**
+
+### Pustaka berangkat KOSONG, dan itu keputusan (22 Agustus 2026)
+
+Pertanyaan kompetensi per posisi belum ada, dan **tidak perlu ada** sebelum
+pekerjaan ini dimulai. Yang dibangun adalah **tempat menuliskannya**; HRD
+mengisinya sendiri lewat layar, posisi per posisi, kapan pun ia siap.
+
+Yang **tidak** dilakukan: mengisi pustaka dengan contoh pertanyaan bikinan
+sendiri supaya layarnya "tidak kosong". Pertanyaan kompetensi adalah alat
+penilaian — orang digugurkan berdasarkan jawabannya. Pertanyaan karangan yang
+sudah terpasang di aplikasi akan dipakai apa adanya oleh orang yang menganggapnya
+sudah disetujui seseorang, dan tidak ada error yang muncul saat itu terjadi.
+Aturannya sama dengan angka psikometri: kalau sumbernya belum ada, biarkan
+kosong dan katakan kosong.
+
+Karena itu tiga hal harus benar sejak hari pertama:
+
+- **Halaman pustaka yang kosong tetap bisa dibuka**, dan menjelaskan apa yang
+  bisa dilakukan di sana — bukan tabel kosong tanpa keterangan.
+- **Lowongan boleh belum punya form tambahan sama sekali.** Pertanyaan utama
+  (nama, jenjang jabatan, posisi, email) selalu ikut, jadi form screening yang
+  hanya berisi naskah perjanjian + empat isian baku **sudah sah dikirim**. Itu
+  memang bentuk yang berlaku sekarang.
+- **Form kompetensi boleh ditambahkan belakangan** tanpa menyentuh lowongan yang
+  sudah jalan. Kandidat yang tautannya sudah terbit tetap menjawab paket yang
+  dibekukan untuknya — yang baru berlaku untuk tautan yang diterbitkan sesudahnya.
+
+---
+
+## A2. Satu lowongan menunjuk paket tes DAN paket form
+
+Ini jawaban langsung atas pertanyaan HRD: *bagaimana kalau lowongan A mengikuti
+tes a, b, c dan form a, b, c?*
+
+Halaman lowongan yang sudah ada (`/hrd/lowongan`) sudah menyimpan jenjang
+jabatan, posisi, kebutuhan, tanggal buka–tutup, dan **paket tes**
+(`position_tests`). Yang ditambahkan hanya dua baris lagi pada bentuk yang sama:
+
+```
+Lowongan: Staff Data Analyst
+
+  Jenjang jabatan   [ Staff        v ]
+  Posisi            [ Data Analyst v ]
+  Dibuka            [ 01/08/2026 ]  s.d. [ 31/08/2026 ]
+  Dibutuhkan        [ 2 ] orang
+
+  Naskah perjanjian [ Perjanjian Awal Kerja — Staff  v ]
+
+  Form screening        (urutannya = urutan tampil di satu halaman)
+    1. Pertanyaan utama            (selalu ikut, tidak bisa dihapus)
+    2. Kesediaan & ekspektasi      [ ubah ]  [ hapus ]
+    3. Kompetensi — Data Analyst   [ ubah ]  [ hapus ]
+    [ + tambah form ]
+
+  Paket tes
+    1. CFIT      2. DISC      3. Kraepelin
+    [ + tambah tes ]
+```
+
+**Satu tautan, bukan tiga.** Kandidat menerima satu tautan screening dan
+menemukan ketiga form itu berurutan di satu halaman, dengan naskah perjanjian
+dan kotak persetujuan di antaranya. Tiga tautan untuk satu orang berarti dua di
+antaranya pasti ada yang lupa dibuka — dan yang gugur karena itu bukan orang
+yang tidak memenuhi syarat.
+
+Rujukannya lewat **id form**, bukan judul: judul boleh diperbaiki ejaannya tanpa
+memutus lowongan yang memakainya. Ini berbeda dari `position_tests` yang merujuk
+lewat **kode tes**, dan bedanya beralasan — kode tes tidak pernah berganti
+sepanjang umur satu tes, sedangkan judul form dikarang orang dan pasti disunting.
+
+**Lowongan tanpa paket tidak menghalangi lamaran masuk.** Ia menghalangi langkah
+yang benar-benar membutuhkannya, dan mengatakan apa yang kurang:
+
+| Yang kosong | Yang terhalang | Yang dikatakan di layar |
+|---|---|---|
+| Naskah perjanjian | mengirim form screening | "Lowongan ini belum punya naskah perjanjian" + tautan ke halaman lowongan |
+| Paket tes | mengirim link tes | "Lowongan ini belum punya paket tes" + tautan ke halaman lowongan |
+
+**Paket form yang kosong tidak menghalangi apa pun** (keputusan 22 Agustus
+2026). Pertanyaan utama selalu ikut, jadi form screening yang hanya berisi
+naskah + empat isian baku sudah sah dikirim — dan itu memang bentuk yang berlaku
+sekarang. Kalau paket form ikut diwajibkan, seluruh alur berhenti sampai HRD
+selesai menuliskan pertanyaan kompetensi untuk semua posisi, padahal dua-duanya
+bisa berjalan berbarengan.
+
+Menghalanginya di layar saja tidak cukup — pemeriksaannya di server. Aturan ini
+sudah berlaku di seluruh aplikasi, dan alasannya selalu sama: menyembunyikan
+tombol tidak menutup jalurnya.
+
+---
+
+## A3. Halaman "Progress rekrutmen" — 13 sub-tab
+
+Nama "Lamaran masuk" diganti **"Progress rekrutmen"**. Alamatnya boleh tetap
+`/hrd/lamaran` — mengubah alamat memutus tautan yang sudah disalin orang ke
+catatannya sendiri, dan tidak ada gunanya.
+
+Sebelas tab yang ada sekarang tinggal disusun ulang dan ditambah dua:
+
+| # | Sub-tab | Yang ditunggu | Sudah ada? |
+|---|---|---|---|
+| 1 | Belum screening | **HRD** | ya |
+| 2 | Lolos CV | **HRD** | ya |
+| 3 | Form dikirim | kandidat | ya (nama lama "Dikirim WA") |
+| 4 | Form masuk | **HRD** | ya |
+| 5 | Siap kirim tes | **HRD** | ya (nama lama "Siap tes") |
+| 6 | Dikirim tes | kandidat | ya |
+| 7 | Tes selesai | **HRD** | ya |
+| 8 | Penjadwalan interview | **HRD** | dipecah dari "Setelah tes" |
+| 9 | Hasil interview | **HRD** | dipecah dari "Setelah tes" |
+| 10 | Offering | kandidat | dipecah dari "Setelah tes" |
+| 11 | Form offering | **HRD** | **baru** |
+| 12 | Mengundurkan diri | — | **baru** |
+| 13 | Pertimbangkan · Tidak lolos | — | ya (dua tab) |
+
+Tab "Setelah tes" **hilang**, isinya pecah jadi tab 8–12. Tab "Tunda"
+dipertahankan; menghapusnya membuat lamaran yang sedang ditahan hilang dari
+layar tanpa ada yang tahu ke mana.
+
+**Satu lamaran tetap hanya boleh ada di satu tab.** Aturan ini sudah dijaga
+`tahapLamaran()` dan diuji `npm run cek:tahap` untuk 160 bentuk lamaran.
+Menambah lima tab berarti daftar ujinya ikut tumbuh — dan itu justru bagian yang
+paling tidak boleh dilewati: satu orang yang muncul di dua tab membuat seluruh
+angka pada tab berhenti bisa dijumlahkan, lalu berhenti dipercaya.
+
+### Hanya tombol yang perlu, per tab
+
+Keluhan HRD tentang "terlalu banyak tombol yang tidak perlu" bukan soal rasa.
+Tombol yang muncul di tempat yang salah **dipakai** di tempat yang salah:
+"Kirim form screening" yang masih terpampang di tab "Siap kirim tes" akan
+menerbitkan tautan screening kedua untuk orang yang sudah lolos screening — dan
+tautan itu tidak bisa ditarik kembali.
+
+Aturannya: **satu tab, satu tindakan utama.**
+
+| Sub-tab | Tombol yang ada | Yang DIHILANGKAN dari tab ini |
+|---|---|---|
+| 1 Belum screening | Tandai lolos CV · Tidak lolos · Tunda | Kirim form · Buat link tes |
+| 2 Lolos CV | **Kirim form screening** (massal) | Buat link tes · Tandai lolos CV |
+| 3 Form dikirim | Buka WhatsApp · Salin tautan · Terbitkan ulang | semua tombol keputusan |
+| 4 Form masuk | **Tinjau** (jendela mengambang) | Tandai lolos CV · Buat link tes |
+| 5 Siap kirim tes | **Kirim link tes** | Kirim form screening · Batalkan lolos CV · pilihan tes |
+| 6 Dikirim tes | Buka kembali sesi · Ingatkan | Buat link tes baru |
+| 7 Tes selesai | **Tinjau hasil** (jendela mengambang) | — |
+| 8 Penjadwalan | Atur jadwal & kirim | tindakan massal |
+| 9 Hasil interview | Catat hasil · Lanjutkan offering | — |
+| 10 Offering | Kirim offering · Lihat jawaban kandidat | — |
+| 11 Form offering | Lihat dokumen · Catat masuk kerja | — |
+
+**"Batalkan lolos CV" hilang dari tab 5,** dan HRD benar meminta itu: pada tab
+itu kandidat sudah mengisi form dan sudah ditinjau. Membatalkan "lolos CV" di
+titik itu tidak mengembalikan keadaan ke semula — ia meninggalkan orang yang
+punya jawaban screening tapi tercatat belum lolos CV, dan tidak ada layar yang
+bisa menjelaskan keadaan itu. Kalau HRD memang berubah pikiran, yang benar
+adalah **Tidak lolos** beserta alasannya, di tahap tempat orangnya sekarang.
+
+### Penanda yang tetap ada
+
+- **Titik hijau pada tab yang menunggu HRD** (`tabMenungguHrd()`). Tiga belas
+  angka berjajar tanpa penanda sama-sama terlihat seperti pekerjaan, padahal
+  sebagian sedang menunggu orang lain.
+- **"Diam N hari" hanya di tab yang menunggu kandidat** (3, 6, 10). Di tab yang
+  menunggu HRD, yang diam bukan kandidatnya melainkan kita sendiri, dan
+  menandainya sebagai keterlambatan orang lain menyesatkan.
+
+### Batas 300 baris harus dibereskan sebelum tab ke-13
+
+Halaman sekarang memuat 300 lamaran terbaru dan **menghitung angka pada tab dari
+yang termuat**, lalu mengatakannya di layar kalau masih ada yang belum termuat.
+Itu pilihan yang sengaja: tab ditentukan `tahapLamaran()`, dan menuliskan aturan
+yang sama sebagai kueri SQL berarti dua aturan yang pasti menyimpang.
+
+Dengan 13 tab, angka yang dihitung dari 300 terbaru jadi menyesatkan lebih
+sering: kandidat yang sedang di tahap offering bisa saja lamarannya masuk empat
+bulan lalu dan sudah lewat dari 300 baris terbaru — lalu **hilang dari layar
+justru di tahap paling penting**. Dua jalan, dan yang kedua yang dipilih:
+
+1. Memuat lebih banyak. Menunda masalahnya, tidak menyelesaikan.
+2. **Memuat menurut tab.** Tab 8–12 isinya sedikit dan bisa dimuat seluruhnya
+   lewat sesi tesnya, bukan lewat lamarannya. Tab 1–3 yang isinya banyak tetap
+   dibatasi, dan batasnya tetap diumumkan.
+
+---
+
+## A4. Menandai lolos CV: jabatan & posisi diisi HRD
+
+Sekarang tombol **Tandai lolos CV** hanya mengubah status. Pada alur baru ia
+meminta dua hal lebih dulu:
+
+```
+Tandai lolos CV — Budi Santoso
+  melamar: "Staff IT"   (ketikan dari subjek email)
+
+  Jenjang jabatan  [ Staff       v ]
+  Posisi           [ IT Support  v ]
+
+  Naskah & form yang akan dikirim:
+    Perjanjian Awal Kerja — Staff
+    Kesediaan & ekspektasi · Kompetensi — IT Support
+
+          [ Batal ]   [ Simpan ]
+```
+
+**Kenapa di sini, bukan nanti:** dari pilihan inilah naskah, form, dan paket tes
+orang itu ditentukan. Kalau ditunda sampai link tes dibuat, kandidat sudah
+menerima form yang salah dan tidak ada cara memperbaikinya selain mengirim
+tautan baru.
+
+**Kandidat tetap boleh mengubahnya lewat form screening**, dan perubahannya
+**tidak dianggap kesalahan.** Ini sudah berlaku sekarang dan ditandai kuning
+("melamar sebagai X, memilih Y"); yang ditambahkan hanya membuat penanda itu
+muncul juga di baris tab, bukan cuma di dalam jendela tinjauan — HRD yang
+mengerjakan tab satu per satu tidak akan membuka semuanya.
+
+Yang **tidak** ikut berubah kalau kandidat mengganti pilihannya: naskah, form,
+dan paket tes yang sudah dikirim. Semuanya dibekukan saat tautan diterbitkan.
+Kalau perbedaannya penting, HRD menerbitkan tautan baru — dengan jejaknya.
+Mengganti isi tautan yang sudah dipegang orang berarti mengubah pertanyaan
+setelah orangnya mulai menjawab.
+
+---
+
+## A5. Kirim form screening massal — dan kenapa WhatsApp tetap satu per satu
+
+HRD meminta pengiriman form screening **secara massal**. Itu bisa, tapi tidak
+lewat WhatsApp, dan alasannya bukan kemalasan pengembang:
+
+**Aplikasi tidak pernah mengirim WhatsApp sendiri.** Yang ada sekarang adalah
+tombol yang menyiapkan nomor dan naskahnya lalu membuka WhatsApp milik HRD;
+tombol kirim terakhir ditekan manusia. Selama itu masih benar, "massal" untuk
+WhatsApp hanya berarti membuka 30 jendela WhatsApp sekaligus — bukan
+penghematan, melainkan cara paling mudah mengirim tautan ke orang yang salah.
+
+Jadi massalnya lewat **email**, dan yang dikirim tetap tautan yang sama:
+
+```
+  12 kandidat dipilih   ->   [ Kirim form screening lewat email ]
+
+  Naskah & form dibaca dari lowongan masing-masing.
+  3 kandidat tidak bisa dikirim:
+    Andi Wijaya    — lowongan "Staff IT" belum punya paket form
+    Rina Kartika   — sudah punya tautan yang masih berlaku
+    Dewi Lestari   — alamat email tidak terbaca
+```
+
+**Setiap kandidat menerima form yang sesuai lowongan yang dilamarnya** — itu
+permintaan HRD, dan itu sebabnya paket form menempel pada lowongan dan bukan
+pada tombolnya. Satu tindakan massal boleh mengirim dua belas tautan yang isinya
+berbeda-beda; yang tidak boleh adalah satu naskah dipilih di layar lalu
+dikenakan ke dua belas orang yang lowongannya berbeda.
+
+Tiga hal yang mengikat, semuanya sudah jadi aturan di aplikasi ini:
+
+- **Satu permintaan per kandidat, berurutan** — bukan satu permintaan untuk
+  semuanya. Dua belas surat lewat SMTP dalam satu permintaan melewati batas umur
+  function di Vercel, dan yang terpotong di tengah meninggalkan sebagian orang
+  bertautan tanpa catatan dan sebagian bercatatan tanpa tautan.
+- **Yang gagal disebut namanya.** "3 dari 12 gagal" tanpa nama berarti HRD
+  menebak siapa yang perlu diulang.
+- **Kegagalan masuk ke halaman "Surat belum terkirim".** Itu menuntut satu nilai
+  `JenisSurat` baru — **`TAUTAN_SCREENING`**. Tanpa nilai itu, surat yang gagal
+  tidak punya tempat, dan kandidat yang tautannya tidak sampai hanya menghilang.
+
+Tombol WhatsApp **tetap ada** di tab "Form dikirim", satu per satu, untuk yang
+emailnya tidak terbaca atau yang memang lebih mudah dihubungi lewat sana. Tautan
+yang dibuka lewat WhatsApp dan lewat email adalah tautan yang sama.
+
+---
+
+## A6. Meninjau jawaban screening: jendela mengambang, halaman lama dihapus
+
+Halaman `/hrd/screening/jawaban` **dihapus**, dan tinjauannya pindah ke jendela
+mengambang di sub-tab "Form masuk". HRD benar bahwa halaman itu tidak
+diperlukan: ia menampilkan daftar yang sama dengan yang sudah ada di tab "Form
+masuk", dan dua daftar yang menjawab pertanyaan yang sama pasti berselisih
+angkanya suatu hari.
+
+```
+Jawaban screening — Budi Santoso                          [ tutup ]
+
+  Melamar "Staff IT"  ·  memilih Staff / IT Support   (!) berbeda
+  Dijawab 20 Agu 2026 14:12  ·  Perjanjian Awal Kerja — Staff v3
+
+  Kesediaan & ekspektasi
+    Ekspektasi gaji            Rp 7.000.000
+    Bersedia ke luar kota?     Ya
+    Paling cepat bergabung     1 September 2026
+
+  Kompetensi — IT Support
+    Ceritakan satu masalah …   (jawaban panjang)
+    Tautan portofolio          github.com/…
+
+       [ Tidak lolos ]  [ Pertimbangkan ]  [ Lanjutkan psikotes ]
+```
+
+**"Lanjutkan psikotes" tidak membuat link tes.** Ia memindahkan orangnya ke tab
+"Siap kirim tes", dan di sana ada satu tombol yang mengirim. Bedanya penting:
+mengirim surat adalah tindakan yang tidak bisa ditarik, dan menggabungkannya
+dengan keputusan meninjau berarti setiap kali HRD menekan "lanjut", ada email
+yang meninggalkan server sebelum ia sempat memeriksa daftarnya.
+
+**"Pertimbangkan" adalah nama layar untuk nilai yang sudah ada** —
+`HasilTinjauanScreening.CADANGAN`, dan `HiringDecision.RESERVE` untuk tahap
+setelah tes. Nilainya **tidak diganti**: mengganti nama nilai enum Postgres
+menuntut migrasi beserta seluruh kolom yang memakainya, dan hasilnya persis sama
+dengan mengganti satu tulisan di layar. Yang perlu dijaga adalah **satu kata
+dipakai di semua layar** — sekarang ada tab bernama "Cadangan", tombol bernama
+"Cadangan", dan `HiringDecision.RESERVE`; ketiganya jadi "Pertimbangkan" di
+layar sekaligus, atau tidak sama sekali.
+
+**Yang tidak berubah:** jawaban ditampilkan apa adanya, tanpa penilaian
+otomatis. Tidak ada penyaring "gaji di atas anggaran" — batasnya tidak pernah
+diberikan HRD, dan menyusunnya sendiri berarti menggugurkan orang memakai angka
+karangan.
+
+---
+
+## A7. Mengirim link tes: satu klik, tanpa memilih tes
+
+Pada tab "Siap kirim tes", tombolnya satu: **Kirim link tes**. Tesnya dibaca
+dari paket lowongan dan tidak ditanyakan lagi — HRD benar bahwa pertanyaan itu
+sudah dijawab di halaman lowongan.
+
+**Ini menyimpang dari keputusan 19 Agustus** yang menyebut paket tes sebagai
+"usulan, bukan paksaan", dan penyimpangannya sengaja. Alasan lama masih ada tapi
+bobotnya berubah: kandidat yang memang perlu perlakuan berbeda tetap bisa
+dilayani, hanya tidak dari tab ini. Panel pembuatan link di `/hrd/sessions`
+tetap memperbolehkan memilih tes satu per satu, dan di situlah pengecualian
+dikerjakan. Yang dihilangkan hanyalah **pertanyaan yang muncul 100 kali dan
+jawabannya sama 100 kali** — dan setiap kali muncul, ada kemungkinan salah
+centang yang baru ketahuan setelah kandidat mengerjakan tes yang keliru.
+
+Konsekuensinya harus diterima terang-terangan: **kalau paket lowongannya salah,
+seluruh kandidat lowongan itu menerima tes yang salah,** dan tidak ada layar
+yang menanyakan ulang. Karena itu jendela konfirmasinya menyebut isi paketnya:
+
+```
+Kirim link tes ke 12 kandidat?
+
+  Staff Data Analyst (7 orang)   CFIT · DISC · Kraepelin
+  Staff IT (5 orang)             CFIT · Kraepelin
+
+  Link dikirim lewat email. Surat yang gagal masuk ke
+  "Surat belum terkirim" dan bisa dikirim ulang dari sana.
+
+          [ Batal ]   [ Kirim ]
+```
+
+Satu permintaan per kandidat, berurutan, dan yang gagal disebut namanya —
+aturan yang sama dengan A5. `CLAUDE.md` harus ikut diperbarui saat ini
+dikerjakan: kalimat "paket itu usulan, bukan paksaan" tidak lagi berlaku untuk
+jalur utama.
+
+---
+
+## A8. Membuka kembali sesi tes tanpa link baru
+
+Permintaan HRD, dan jawabannya: **bisa, dan memang itu yang benar.**
+
+Link kandidat **tidak diturunkan dari isi database** — yang tersimpan hanya
+`tokenId` dan SHA-256 dari tanda tangannya. Itu sebabnya link tidak bisa
+ditampilkan ulang. Tapi justru karena itu pula, **link lama tetap sah selama
+barisnya masih ada**: yang membuat sesi kedaluwarsa hanyalah perbandingan
+`expiresAt` dengan jam sekarang, beserta status `EXPIRED` yang ditulis
+`resolveCandidateSession()` saat menemukannya. Memajukan masa berlaku dan
+mengembalikan statusnya membuat tautan yang sudah dipegang kandidat hidup lagi,
+tanpa satu pun surat baru — dan itu memang yang diminta: HRD tidak perlu
+mengirim link berkali-kali, kandidat tidak perlu bingung link mana yang dipakai.
+
+```
+Buka kembali sesi — Budi Santoso                        [ tutup ]
+
+  Kedaluwarsa 18 Agu 2026. Belum ada tes yang dikerjakan.
+
+  Berlaku sampai   [ 28/08/2026 ]
+  Alasan  *wajib   [ Kandidat sakit, minta perpanjangan lewat WA ]
+
+          [ Batal ]   [ Buka kembali ]
+```
+
+**Alasan wajib, dan tercatat di `review_logs`** beserta siapa yang membukanya.
+Membuka kembali sesi berarti memberi satu orang kesempatan yang tidak diberikan
+kepada yang lain; tanpa catatan, tidak ada yang bisa menjawab kenapa. Kotak
+alasan yang boleh dikosongkan sama saja dengan tidak ada.
+
+**Yang dibuka kembali hanya tes yang belum dikerjakan.** Ini batasnya, dan tidak
+bisa dilonggarkan:
+
+| Keadaan | Bisa dibuka kembali? |
+|---|---|
+| Sesi kedaluwarsa, tes belum disentuh | **ya** |
+| Sesi kedaluwarsa, sebagian tes sudah dikirim | ya — hanya yang belum dikerjakan |
+| Satu tes yang sudah dikirim atau waktunya habis | **tidak** |
+| Sesi yang sudah `COMPLETED` | tidak — semua tesnya sudah dikirim |
+
+Alasannya psikometri, bukan teknis. Skor CFIT adalah IQ dan **memang dibuat
+untuk dibandingkan antar orang**; membuka kembali tes yang sudah dikirim berarti
+memberi satu orang waktu tambahan pada angka yang disandingkan dengan orang
+lain. Kraepelin sama: seluruh skala 1–7-nya diturunkan dari pengerjaan 8 menit.
+Tes yang sudah tertutup **tidak dibuka lagi dan tidak dinilai ulang.** Kalau HRD
+memang ingin kandidat mengerjakan ulang satu tes dari awal, yang benar adalah
+sesi baru — hasil lamanya tetap tersimpan dan tetap bisa dibaca, karena hasil
+yang hilang saat diulang menghapus jejak bahwa pengulangan itu pernah terjadi.
+
+---
+
+## A9. Penjadwalan interview & hasilnya
+
+Tab **8 Penjadwalan interview** dan **9 Hasil interview** memecah tab "Setelah
+tes" yang sekarang.
+
+Penjadwalan **satu per satu**, bukan massal, dan bukan karena belum dikerjakan:
+jam interview berbeda untuk setiap orang, dan tindakan massal untuk sesuatu yang
+isinya berbeda tiap baris hanya memindahkan pekerjaan ke dalam jendela yang
+lebih sempit. Yang dikirim tetap lewat email, dan **yang gagal masuk ke "Surat
+belum terkirim"** — `JenisSurat.JADWAL_INTERVIEW` sudah ada, jadi bagian ini
+tidak menuntut nilai baru.
+
+**Tab 9 terisi sendiri begitu tanggal interviewnya lewat.** Tidak ada tombol
+"tandai sudah interview": itu keadaan yang bisa dihitung, dan keadaan yang bisa
+dihitung tidak disimpan — prinsip yang sama dengan `tahap.ts` dan
+`keadaanScreening()`. Kolom turunan menyimpang dari sumbernya begitu ada satu
+jalur yang lupa memperbaruinya, dan penyimpangannya tidak menimbulkan error.
+
+Yang perlu diperhatikan: **"tanggalnya lewat" bukan berarti interviewnya
+terjadi.** Kandidat bisa tidak datang. Karena itu tab 9 sebenarnya berarti
+*"menunggu hasil dicatat"*, dan pilihan di dalamnya termasuk **mangkir** —
+`InterviewOutcome.NO_SHOW` sudah ada. Catatan hasil interview berupa teks bebas;
+daftar penilaian baku belum diberikan HRD, dan menyusunnya sendiri berarti
+mengarang instrumen penilaian.
+
+**Perbandingan tanggal memakai WIB, bukan UTC.** Vercel berjam UTC; interview
+pukul 09.00 WIB akan terbaca "sudah lewat" pukul 02.00 dini hari kalau jam UTC
+dipakai apa adanya. Aturannya sama dengan tanggal tutup lowongan di
+`src/lib/lowongan.ts`.
+
+---
+
+## A10. Offering, form offering, dan mengundurkan diri
+
+Tiga tab terakhir, dan **yang paling banyak pekerjaan barunya** — di sini
+kandidat kembali punya halaman sendiri, untuk pertama kalinya sejak form
+screening.
+
+### Tab 10 — Offering
+
+HRD mengirim surat penawaran lewat email beserta **tautan halaman offering**.
+Ini tautan ketiga yang dipegang kandidat, setelah tautan screening dan link tes,
+dan kuncinya **diturunkan tersendiri** — satu lapis HMAC berlabel tetap dari
+`CANDIDATE_TOKEN_SECRET`, sama seperti `screening-token.ts`. Tautan offering
+yang bocor tidak boleh sah sebagai link tes, dan sebaliknya.
+
+Di halaman itu kandidat punya tiga pilihan, dan ketiganya harus ada:
+
+| Pilihan | Akibatnya |
+|---|---|
+| **Terima** | mengunggah dokumen offering yang sudah ditandatangani → tab 11 |
+| **Tolak** | tab 12, beserta alasan kalau ia mau menuliskannya |
+| **Ingin membicarakan dulu** | **tetap di tab 10**, ditandai, HRD menghubunginya |
+
+Pilihan ketiga yang paling mudah dilupakan dan paling sering dibutuhkan. Tanpa
+itu, kandidat yang cuma ingin menanyakan satu hal tentang gajinya harus memilih
+antara menerima sesuatu yang belum ia pahami atau menolaknya — dan sebagian akan
+menolak. `OfferStatus` butuh satu nilai baru untuk ini, **`DIBICARAKAN`**, dan
+ia bukan penolakan.
+
+### Tab 11 — Form offering
+
+Yang menerima, beserta dokumen tertandatangan yang ia unggah. Dari sini HRD
+mencatat tanggal masuk kerja, dan tab ini tempat terakhir sebelum orangnya
+keluar dari corong sebagai **bergabung**.
+
+**Unggah berkas belum ada di aplikasi ini, sama sekali.** Ini pekerjaan
+tersendiri, dan yang paling besar di Bagian A. Empat hal yang harus diputuskan
+sebelum satu baris kodenya ditulis:
+
+- **Di mana disimpan.** Bukan di `public/` — apa pun di sana terbit ke internet
+  tanpa login, dan ini dokumen bertanda tangan. Alasan yang sama membuat gambar
+  soal CFIT dipindahkan keluar dari sana.
+- **Berapa besar yang diterima**, dan apa yang terjadi kalau lebih. Hasil pindai
+  satu halaman bisa 8 MB.
+- **Jenis berkas apa saja.** PDF dan gambar — bukan apa pun yang bisa diunggah.
+- **Berapa lama disimpan.** Ini dokumen bertanda tangan orang; menyimpannya
+  selamanya tanpa alasan adalah kewajiban yang tidak perlu dipikul.
+
+#### Masa simpan: angka sementara, dan tidak ada yang dihapus (22 Agustus 2026)
+
+HRD belum menentukan berapa lama dokumen offering disimpan. Angka sementaranya
+**12 bulan sejak kandidat mengunggahnya**, dan angka itu dipakai untuk satu hal
+saja: **ditampilkan** di halaman kandidat dan di layar HRD, supaya kalimatnya
+sudah ada di tempatnya dan tinggal diganti angkanya.
+
+**Tidak ada satu berkas pun yang dihapus sendiri.** Ini bagian yang tidak boleh
+disalahpahami sebagai kehati-hatian yang berlebihan: penghapusan otomatis
+berdasarkan angka karangan berarti dokumen bertanda tangan orang hilang pada
+tanggal yang tidak pernah diputuskan siapa pun, dan **kehilangannya tidak
+memunculkan error** — yang terjadi hanya HRD membuka berkas suatu hari dan
+menemukannya tidak ada.
+
+Tiga hal yang mengikat angka sementara ini:
+
+- **Satu tempat, bukan tersebar.** Angkanya satu nilai yang bisa diubah HRD dari
+  layar pengaturan, bukan angka yang ditulis ulang di setiap halaman yang
+  menyebutnya. Kalau tersebar, mengubahnya nanti berarti mencari semua tempatnya
+  — dan yang terlewat akan menampilkan janji yang berbeda kepada kandidat.
+- **Diberi tanda "sementara" di layar HRD**, bukan di halaman kandidat. Kandidat
+  tidak perlu tahu bahwa kebijakannya belum ditetapkan; HRD perlu.
+- **Penghapusannya pekerjaan tersendiri**, dikerjakan setelah angkanya
+  ditetapkan, dan **selalu bisa dibatalkan** — daftar "akan dihapus" yang
+  ditinjau orang, bukan tugas berkala yang berjalan diam-diam.
+
+Pekerjaan yang sama menyelesaikan tiga hal sekaligus: dokumen offering,
+portofolio di form kompetensi (A1), dan berkas CV yang sekarang bisa hilang
+kalau emailnya terhapus (A6d di lampiran). **Kerjakan sekali, untuk ketiganya.**
+
+### Tab 12 — Mengundurkan diri
+
+Yang menolak offering. Terpisah dari "Tidak lolos", dan itu bukan kerapian:
+orang yang menolak penawaran adalah orang yang **kita** inginkan dan **dia**
+yang tidak mau. Mencampurnya dengan yang kita gugurkan membuat satu angka yang
+paling perlu dibaca HRD — berapa banyak yang kita tawari lalu menolak, dan
+kenapa — tidak bisa dihitung lagi.
+
+Tab ini juga menampung yang menarik diri di tahap lebih awal, kalau HRD
+menandainya: ada kandidat yang memberi tahu bahwa ia sudah menerima tempat lain
+saat masih di tahap tes.
+
+---
+
+## Urutan pengerjaan Bagian A (revisi 21 Agustus 2026)
+
+| # | Pekerjaan | Perkiraan | Bergantung pada |
+|---|---|---|---|
+| 1 | Pustaka naskah + pustaka form + jenis form + bentuk `TAUTAN` | 3 hari | — |
+| 2 | Migrasi data: `screening_forms.naskah` → `agreement_docs` | 1 hari | 1 |
+| 3 | Lowongan menunjuk naskah + paket form | 1 hari | 1 |
+| 4 | Halaman kandidat: beberapa form dalam satu tautan | 1,5 hari | 1, 3 |
+| 5 | Ganti nama halaman + susun ulang 13 sub-tab + rapikan tombol | 2 hari | — |
+| 6 | Tandai lolos CV dengan dropdown jabatan + posisi | 0,5 hari | 3 |
+| 7 | Kirim form screening massal + `JenisSurat.TAUTAN_SCREENING` | 1,5 hari | 3, 4 |
+| 8 | Tinjauan jawaban jadi jendela mengambang; halaman lama dihapus | 1 hari | 5 |
+| 9 | Kirim link tes tanpa memilih tes | 0,5 hari | 5 |
+| 10 | Buka kembali sesi + alasan wajib + catatan | 1 hari | 5 |
+| 11 | Tab penjadwalan & hasil interview | 1,5 hari | 5 |
+| 12 | **Penyimpanan berkas** (dokumen offering, portofolio, CV) | 2 hari | — |
+| 13 | Halaman offering untuk kandidat + `OfferStatus.DIBICARAKAN` | 2 hari | 12 |
+| 14 | Tab form offering & mengundurkan diri | 1 hari | 13 |
+| 15 | Memuat menurut tab, batas 300 baris | 1 hari | 5 |
+
+**Sekitar 20 hari kerja.**
+
+Nomor 1 dan 2 didahulukan bukan karena paling mendesak, melainkan karena
+**semuanya duduk di atasnya**, dan karena nomor 2 satu-satunya pekerjaan di
+daftar ini yang **memindahkan data yang sudah ada** — pekerjaan seperti itu
+paling murah dikerjakan selagi datanya masih sedikit.
+
+Nomor 12 bisa dikerjakan kapan saja dan **sebaiknya lebih awal**: tiga pekerjaan
+lain menunggunya, dan salah satunya (berkas CV yang bisa hilang) sudah merugikan
+sekarang, bukan nanti.
+
+## Yang masih menunggu keputusan HRD
+
+**Tidak ada satu pun di sini yang bisa ditebak pengembang.** Tapi hanya dua yang
+benar-benar **menghambat** — sisanya diisi HRD sambil jalan.
+
+| # | Yang dibutuhkan | Menghambat | Keadaan |
+|---|---|---|---|
+| 1 | Naskah perjanjian yang dipakai beserta **judulnya** — berapa versi, untuk jenjang apa saja | 1, 3 | **menghambat** |
+| 2 | Paket tes tiap lowongan | 9 | **menghambat** |
+| 3 | Pertanyaan lanjutan: apa saja, bentuk jawabannya, mana yang wajib | — | diisi HRD di layar, kapan pun |
+| 4 | Pertanyaan kompetensi **per posisi** | — | diisi HRD di layar, kapan pun |
+| 5 | Berapa lama dokumen offering disimpan | — | angka sementara 12 bulan, tidak ada yang dihapus |
+| 6 | Daftar alasan tidak lolos, per tahap | A5 lampiran | menunggu |
+| 7 | Apakah "saya setuju" di layar sah sebagai perjanjian — pertanyaan untuk yang menyusun dokumennya, bukan untuk pengembang | 4 | menunggu |
+
+Nomor 3 dan 4 **berhenti menjadi penghambat** pada 22 Agustus 2026: yang
+dibangun adalah tempat menuliskannya, dan pustaka yang kosong tetap membuat
+seluruh alur berjalan. Lihat "Pustaka berangkat kosong" di A1 — termasuk alasan
+kenapa pustakanya **tidak** diisi contoh pertanyaan bikinan sendiri.
+
+Nomor 4 tetap layak disebut tersendiri sebagai **pekerjaan HRD**: satu form
+kompetensi per posisi berarti sebanyak posisi yang dibuka, sebanyak itu pula form
+yang harus ditulis. Itu pekerjaan menulis, bukan pekerjaan mengetik ke aplikasi,
+dan tidak ada bagian aplikasi yang bisa mempercepatnya. Yang bisa dilakukan
+aplikasi hanyalah memastikan form yang sudah ditulis **tidak perlu ditulis dua
+kali** — itu guna pustaka di A1.
+
+Nomor 1 dan 2 tetap menghambat, dan bedanya dari nomor 3–5 jelas: keduanya
+**tidak punya bentuk kosong yang masih sah.** Form screening tanpa naskah
+perjanjian bukan form screening yang belum lengkap, melainkan bukan form
+screening; link tes tanpa paket tes bukan tes yang lebih pendek, melainkan tidak
+ada tes sama sekali.
+
+---
+
+# Lampiran A-lama — rancangan 19 Agustus 2026
+
+Dicatat 19 Agustus 2026, hasil pembahasan dengan HRD. **Sebagian sudah
+digantikan** oleh Bagian A di atas (revisi 21 Agustus) — lihat tabel ringkasan
+perubahan di sana.
+
+Disimpan utuh, tidak dipangkas, karena dua hal:
+
+- **Alasan** di bawah ini sebagian besar masih berlaku, dan yang berubah
+  biasanya hanya bobotnya. Kalau alasannya dibuang, penggantinya akan diperdebatkan
+  ulang dari nol enam bulan lagi.
+- Beberapa bagian **belum digantikan sama sekali** dan masih menjadi rencana
+  yang sah: A5 (alasan tidak lolos di semua tahap), A6a (nomor telepon tidak
+  terbaca), A6b (kandidat ganda), A6c (berapa lama tertahan), A6d (berkas CV bisa
+  hilang), A6e (kapan lowongan dianggap selesai).
+
+Penomoran A1–A6 di bawah ini **milik lampiran ini sendiri** dan tidak sama
+dengan A1–A10 pada Bagian A yang baru.
 
 ## Alur yang diinginkan
 
@@ -424,7 +1188,7 @@ Tiga tahap antara "lolos screening CV" dan "tes berjalan":
 Tanpa ini, kandidat yang sudah dikirimi tautan tapi belum menjawab tidak muncul
 di mana pun — hilang di antara dua tahap.
 
-## Urutan pengerjaan Bagian A
+## Urutan pengerjaan menurut rancangan lama
 
 | # | Pekerjaan | Perkiraan |
 |---|---|---|
@@ -445,7 +1209,7 @@ Nomor 1 didahulukan bukan karena paling mendesak, tapi karena **nomor 2
 bergantung padanya** — daftar pilihan jabatan dan posisi di form berasal dari
 sana. Kalau dikerjakan terbalik, nomor 2 harus dibongkar lagi.
 
-## Yang menghambat, dan bukan pekerjaan pengembang
+## Yang menghambat menurut rancangan lama
 
 1. **Naskah perjanjian awal** — versi yang benar-benar akan dipakai
 2. **Daftar pertanyaan screening** beserta bentuk jawabannya
@@ -1167,3 +1931,17 @@ lalu isi otomatis begitu pewawancaranya dipilih.
 - **19 Agustus 2026** — C2 ditambahkan: empat kekurangan pada undangan
   interview & kalender, beserta alasan kenapa sambungan penuh ke Google Calendar
   sengaja tidak dikerjakan.
+- **21 Agustus 2026** — Bagian A ditulis ulang dari pembahasan dengan HRD.
+  Rancangan 19 Agustus dipindah ke bawahnya sebagai Lampiran A-lama, utuh.
+  Lima hal yang berubah dan menuntut tabel atau nilai enum baru: pustaka naskah
+  & form yang bisa dipilih per lowongan, pengiriman form screening massal lewat
+  email, membuka kembali sesi tes tanpa link baru, halaman offering untuk
+  kandidat, dan penyimpanan berkas. Tiga hal yang berubah tanpa menyentuh
+  database: nama halaman jadi "Progress rekrutmen", tombol dirapikan jadi satu
+  tindakan utama per tab, dan halaman "Jawaban screening" dihapus.
+- **22 Agustus 2026** — dua penghambat di Bagian A dilepas. Pertanyaan
+  kompetensi: yang dibangun hanya **tempat menuliskannya**, pustaka berangkat
+  kosong, dan paket form yang kosong tidak menghalangi pengiriman form screening.
+  Masa simpan dokumen offering: angka sementara **12 bulan**, hanya untuk
+  ditampilkan — **tidak ada berkas yang dihapus sendiri** sampai HRD
+  menetapkannya.

@@ -1,6 +1,11 @@
-import { HasilTinjauanScreening, StatusScreening } from '@prisma/client';
+import {
+  HasilTinjauanScreening,
+  StatusScreening,
+  type BentukJawaban as BentukJawabanDb,
+} from '@prisma/client';
 import { prisma } from './prisma';
-import { ScreeningError, formAktif } from './screening-store';
+import { ScreeningError } from './screening-store';
+import { paketScreening } from './screening-paket';
 import {
   buildScreeningLink,
   issueScreeningToken,
@@ -66,7 +71,7 @@ const isiTautan = {
   tokenHash: true,
   createdAt: true,
   position: { select: { id: true, name: true, jabatan: true, posisi: true } },
-  form: {
+  agreement: {
     select: {
       id: true,
       version: true,
@@ -75,21 +80,57 @@ const isiTautan = {
       labelSetuju: true,
       labelTolak: true,
       pesanSelesai: true,
-      pertanyaan: {
-        orderBy: { sequence: 'asc' },
+    },
+  },
+  forms: {
+    orderBy: { sequence: 'asc' },
+    select: {
+      sequence: true,
+      form: {
         select: {
           id: true,
-          sequence: true,
-          label: true,
-          bentuk: true,
-          hint: true,
-          pilihan: true,
-          wajib: true,
+          version: true,
+          judul: true,
+          jenis: true,
+          pertanyaan: {
+            orderBy: { sequence: 'asc' },
+            select: {
+              id: true,
+              sequence: true,
+              label: true,
+              bentuk: true,
+              hint: true,
+              pilihan: true,
+              wajib: true,
+            },
+          },
         },
       },
     },
   },
 } as const;
+
+/**
+ * Seluruh pertanyaan satu tautan, dari semua formnya, dalam satu urutan.
+ *
+ * Nomor urut yang dipakai memeriksa isian dihitung MENYELURUH, bukan per form.
+ * Kalau per form, pesan "pertanyaan 2 belum dijawab" muncul untuk tiga
+ * pertanyaan berbeda di satu halaman, dan yang membacanya tidak punya cara
+ * mengetahui yang mana.
+ */
+export function pertanyaanTautan(tautan: {
+  forms: { form: { pertanyaan: { id: string; label: string; bentuk: BentukJawabanDb; pilihan: string[]; wajib: boolean }[] } }[];
+}) {
+  return tautan.forms.flatMap((f) =>
+    f.form.pertanyaan.map((p) => ({
+      id: p.id,
+      label: p.label,
+      bentuk: p.bentuk,
+      pilihan: p.pilihan,
+      wajib: p.wajib,
+    })),
+  );
+}
 
 export type TautanTerbuka = NonNullable<Awaited<ReturnType<typeof cariTautan>>>;
 
@@ -117,20 +158,25 @@ export type TerbitkanTautanInput = {
 /**
  * Menerbitkan satu tautan screening.
  *
- * Naskahnya DIBEKUKAN di sini — `formId` disimpan saat tautan dibuat, bukan
- * dibaca ulang saat kandidat membukanya. Kalau dibaca ulang, orang yang menerima
- * tautan hari ini bisa membaca naskah yang baru terbit besok: naskah yang tidak
- * pernah dimaksudkan untuknya, dan yang tidak ada jejaknya pernah berganti.
+ * Naskah DAN daftar formnya DIBEKUKAN di sini — `agreementId` beserta baris
+ * `screening_submission_forms` disimpan saat tautan dibuat, bukan dibaca ulang
+ * dari paket lowongan saat kandidat membukanya. Kalau dibaca ulang, orang yang
+ * menerima tautan hari ini bisa membaca naskah yang baru terbit besok, dan
+ * menjawab pertanyaan yang baru ditambahkan sesudah tautannya dikirim.
  *
  * Tautannya HANYA dikembalikan sekali di sini. Yang tersimpan cuma sidiknya,
  * jadi tautan tidak bisa "ditampilkan ulang" — hanya bisa diterbitkan ulang.
  */
 export async function terbitkanTautan(input: TerbitkanTautanInput) {
-  const form = await formAktif();
-  if (!form) {
+  // Naskah DAN daftar form dibaca dari lowongannya, lalu dibekukan di barisnya
+  // sendiri. Sejak 22 Agustus 2026 tidak ada lagi "form yang aktif" menyeluruh:
+  // tiap lowongan punya naskah dan paketnya sendiri, dan yang menentukan isi
+  // tautan ini adalah lowongan yang dilamar orangnya.
+  const paket = await paketScreening(input.positionId ?? null);
+  if (paket.halangan.length > 0 || !paket.naskah) {
     throw new ScreeningError(
-      'Belum ada form screening yang terbit. Susun dan terbitkan dulu di halaman Form screening — ' +
-        'tautan tanpa naskah tidak menyetujui apa pun.',
+      paket.halangan.join(' ') ||
+        'Naskah perjanjian untuk lowongan ini belum siap, jadi tautannya belum bisa diterbitkan.',
     );
   }
 
@@ -138,6 +184,10 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
   if (!Number.isInteger(hari) || hari < 1 || hari > 90) {
     throw new ScreeningError('Masa berlaku tautan harus 1–90 hari.');
   }
+
+  // Disalin ke satu nama supaya penyempitan tipenya ikut masuk ke dalam
+  // transaksi di bawah — pemeriksa tipe melupakannya begitu masuk closure.
+  const naskah = paket.naskah;
 
   const token = issueScreeningToken();
   const expiresAt = new Date(Date.now() + hari * HARI);
@@ -161,7 +211,10 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
 
     return tx.screeningSubmission.create({
       data: {
-        formId: form.id,
+        agreementId: naskah.id,
+        forms: {
+          create: paket.forms.map((f, i) => ({ formId: f.id, sequence: i + 1 })),
+        },
         tokenId: token.tokenId,
         tokenHash: token.tokenHash,
         tokenVersion: token.tokenVersion,
@@ -181,7 +234,14 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
     id: dibuat.id,
     link: buildScreeningLink(token.publicToken),
     expiresAt: dibuat.expiresAt,
-    formVersi: form.version,
+    naskahJudul: naskah.judul,
+    naskahVersi: naskah.version,
+    /** Judul form yang ikut terkirim. Dipakai layar HRD menuliskan apa yang
+     *  benar-benar diterima orangnya — "tautan terkirim" tanpa keterangan isinya
+     *  tidak bisa diperiksa siapa pun. */
+    formJudul: paket.forms.map((f) => f.judul),
+    /** Form yang ada di paket tapi belum punya versi terbit, jadi DILEWATI. */
+    formDilewati: paket.dilewati,
   };
 }
 
@@ -317,17 +377,7 @@ export async function simpanPersetujuan(
   const bersih = rapikanIsianKandidat(isian);
   const pilihan = await pilihanLowongan();
 
-  const masalah = periksaIsianKandidat(
-    tautan.form.pertanyaan.map((p) => ({
-      id: p.id,
-      label: p.label,
-      bentuk: p.bentuk,
-      pilihan: p.pilihan,
-      wajib: p.wajib,
-    })),
-    bersih,
-    pilihan,
-  );
+  const masalah = periksaIsianKandidat(pertanyaanTautan(tautan), bersih, pilihan);
 
   if (masalah.length > 0) {
     throw new JawabanError('Ada isian yang belum benar.', masalah);
@@ -350,13 +400,13 @@ export async function simpanPersetujuan(
       agreedAt: new Date(),
       agreedIp: jejak.ip?.slice(0, 100) ?? null,
       agreedUserAgent: jejak.userAgent?.slice(0, 300) ?? null,
-      naskahHash: sidikNaskah(tautan.form.naskah),
+      naskahHash: sidikNaskah(tautan.agreement.naskah),
     },
   });
 
   if (hasil.count === 0) throw new JawabanError(pesanTolak('SUDAH_DIJAWAB'));
 
-  return { pesanSelesai: tautan.form.pesanSelesai };
+  return { pesanSelesai: tautan.agreement.pesanSelesai };
 }
 
 /**
@@ -456,15 +506,22 @@ const isiJawaban = {
       testSessionId: true,
     },
   },
-  form: {
+  agreement: { select: { id: true, version: true, judul: true } },
+  forms: {
+    orderBy: { sequence: 'asc' },
     select: {
-      id: true,
-      version: true,
-      judul: true,
-      naskah: true,
-      pertanyaan: {
-        orderBy: { sequence: 'asc' },
-        select: { id: true, sequence: true, label: true, bentuk: true, wajib: true },
+      sequence: true,
+      form: {
+        select: {
+          id: true,
+          version: true,
+          judul: true,
+          jenis: true,
+          pertanyaan: {
+            orderBy: { sequence: 'asc' },
+            select: { id: true, sequence: true, label: true, bentuk: true, wajib: true },
+          },
+        },
       },
     },
   },

@@ -90,6 +90,26 @@ export const kraepelinGridAnswerSchema = z.union([
 ]);
 
 /**
+ * Jawaban CFIT satu soal: satu huruf pilihan, atau `null`.
+ *
+ * `null` berarti kandidat membatalkan pilihannya — tetap disimpan, seperti PAPI,
+ * supaya pembatalan ikut tercatat dan tidak menyisakan jawaban lama yang sudah
+ * tidak dimaksudkan.
+ *
+ * Hurufnya tidak dibatasi sampai "F" di sini walaupun lembar sekarang paling
+ * banyak enam pilihan: yang benar-benar menjaga adalah route-nya, yang
+ * mencocokkan huruf ini ke pilihan yang MEMANG ADA pada soal itu. Membatasi di
+ * dua tempat dengan angka yang berbeda hanya menambah satu tempat lagi yang bisa
+ * menyimpang.
+ */
+export const cfitAnswerSchema = z.object({
+  pilihan: z
+    .string()
+    .regex(/^[A-Z]$/, 'Pilihan harus satu huruf')
+    .nullable(),
+});
+
+/**
  * Aturan password akun HRD. Angka & larangannya disamakan dengan
  * `npm run set-password` supaya syaratnya tidak berbeda antara terminal dan
  * layar — kalau berbeda, yang lebih longgar akan selalu jadi pintu masuknya.

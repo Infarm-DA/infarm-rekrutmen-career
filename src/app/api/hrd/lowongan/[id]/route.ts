@@ -10,6 +10,8 @@ import {
   slugPosisi,
 } from '@/lib/posisi';
 import { periksaRentang, rapikanJabatan } from '@/lib/lowongan';
+import { simpanPaketScreening } from '@/lib/screening-paket';
+import { ScreeningError } from '@/lib/screening-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -61,6 +63,23 @@ const schema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('PAKET'),
     testCodes: z.array(z.string().min(1)).max(20),
+  }),
+  /**
+   * Naskah perjanjian & paket form screening.
+   *
+   * Keduanya sekaligus, bukan dua tindakan terpisah: yang dikirim kandidat
+   * adalah satu tautan berisi naskah beserta formnya, dan menyimpannya
+   * setengah-setengah membuat keadaan yang tidak pernah dimaksudkan siapa
+   * pun — naskah baru dengan paket form yang lama.
+   *
+   * `naskahId` nullable, bukan optional: mengosongkan naskah adalah tindakan
+   * yang sah, dan kalau opsional, "lepaskan naskahnya" tidak bisa dibedakan
+   * dari "jangan sentuh naskahnya".
+   */
+  z.object({
+    action: z.literal('SCREENING'),
+    naskahId: z.string().min(1).max(60).nullable(),
+    formIds: z.array(z.string().min(1).max(60)).max(10),
   }),
 ]);
 
@@ -156,9 +175,17 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         const paket = await simpanPaketLowongan(posisi.id, body.testCodes);
         return NextResponse.json({ ok: true, jumlah: paket.length });
       }
+
+      case 'SCREENING': {
+        const hasil = await simpanPaketScreening(posisi.id, {
+          naskahAkarId: body.naskahId,
+          formAkarIds: body.formIds,
+        });
+        return NextResponse.json({ ok: true, jumlahForm: hasil.formAkarIds.length });
+      }
     }
   } catch (error) {
-    if (error instanceof PosisiError) {
+    if (error instanceof PosisiError || error instanceof ScreeningError) {
       return NextResponse.json({ message: error.message }, { status: 409 });
     }
     const pesan = error instanceof Error ? error.message : 'Tindakan gagal.';

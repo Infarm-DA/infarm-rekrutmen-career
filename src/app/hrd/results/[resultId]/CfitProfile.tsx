@@ -1,0 +1,194 @@
+/**
+ * Hasil CFIT.
+ *
+ * Satu angka yang dibaca lebih dulu — IQ — lalu jumlah benar per bagian di
+ * bawahnya. Urutannya begitu karena hanya IQ yang punya dasar tabel; sebaran per
+ * bagian bacaan tambahan, dan menaruhnya sejajar membuat keduanya terlihat
+ * sama-sama resmi.
+ *
+ * IQ BISA TAMPIL SEBAGAI KETERANGAN, bukan angka. HRD menyatakan kedua ujung
+ * tabelnya sebagai batas: 0-6 jawaban benar "di bawah IQ 55", 50 benar "di atas
+ * IQ 183". Kartu ini menampilkan keterangan itu apa adanya — bukan angka
+ * batasnya, dan bukan "—". Yang perlu dibaca HRD: hasil seperti itu tidak bisa
+ * disandingkan sebagai angka dengan kandidat lain, karena angkanya memang tidak
+ * ada.
+ *
+ * "—" hanya muncul kalau tabelnya tidak bicara apa pun tentang jumlah itu, dan
+ * itu semestinya tidak terjadi (importer menolak tabel yang berlubang).
+ *
+ * Server component: tidak ada yang perlu berubah setelah halaman terbuka.
+ */
+
+export type BagianCfit = {
+  nomor: number;
+  label: string;
+  /** Lamanya bagian ini, detik. Null kalau hasil lama tidak menyimpannya. */
+  detik: number | null;
+  jumlahSoal: number;
+  dijawab: number;
+  benar: number;
+  salah: number;
+};
+
+export function CfitProfile({
+  iq,
+  iqTeks,
+  iqBerupaBatas,
+  benar,
+  salah,
+  kosong,
+  jumlahSoal,
+  dapatDinilai,
+  bagian,
+  soalTanpaKunci,
+  soalKunciGanda,
+  normaNama,
+  normaVersi,
+}: {
+  /** Angka IQ. Null kalau tabelnya memberi batas, bukan angka. */
+  iq: number | null;
+  /** Keterangan siap tampil: "IQ 100", "di bawah IQ 55", atau null. */
+  iqTeks: string | null;
+  /** Tabelnya menjawab, tapi berupa batas. Bukan kesalahan data. */
+  iqBerupaBatas: boolean;
+  benar: number;
+  salah: number;
+  kosong: number;
+  jumlahSoal: number;
+  dapatDinilai: number;
+  bagian: BagianCfit[];
+  soalTanpaKunci: number;
+  soalKunciGanda: number;
+  normaNama: string | null;
+  normaVersi: number | null;
+}) {
+  return (
+    <div className="rounded-lg border border-slate-200 bg-white p-5">
+      <div className="flex flex-wrap items-start gap-6">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">IQ</p>
+          {/*
+            Tiga tampilan, dan bedanya harus terbaca dari layar tanpa membuka
+            audit trail: angka, batas, atau benar-benar tidak ada.
+          */}
+          {iq !== null ? (
+            <p className="mt-1 font-mono text-5xl font-semibold tabular-nums text-brand-700">
+              {iq}
+            </p>
+          ) : iqBerupaBatas ? (
+            <p className="mt-1 font-mono text-3xl font-semibold text-brand-700">{iqTeks}</p>
+          ) : (
+            <p className="mt-1 font-mono text-5xl font-semibold tabular-nums text-slate-300">—</p>
+          )}
+
+          {iqBerupaBatas && (
+            <p className="mt-1 max-w-xs text-xs text-slate-600">
+              Untuk {benar} jawaban benar, tabel HRD memberi <strong>batas</strong>, bukan angka.
+              Bukan kekurangan aplikasi — angka persisnya memang tidak ada, jadi hasil ini tidak
+              bisa disandingkan sebagai angka dengan kandidat lain.
+            </p>
+          )}
+          {iq === null && !iqBerupaBatas && (
+            <p className="mt-1 max-w-xs text-xs text-amber-700">
+              Tabel konversi tidak punya baris untuk {benar} jawaban benar. Ini semestinya tidak
+              mungkin — lihat peringatan di atas. Angkanya <strong>tidak ditebak</strong>.
+            </p>
+          )}
+        </div>
+
+        <dl className="grid grid-cols-3 gap-x-6 gap-y-2 text-sm">
+          <Angka label="Benar" nilai={benar} tebal />
+          <Angka label="Salah" nilai={salah} />
+          <Angka label="Tidak dijawab" nilai={kosong} />
+        </dl>
+      </div>
+
+      <p className="mt-4 text-xs text-slate-500">
+        Dari {jumlahSoal} soal, {dapatDinilai} bisa dinilai. IQ dihitung dari{' '}
+        <strong>jumlah benar saja</strong> — jawaban salah tidak mengurangi apa pun, dan tiap bagian
+        tidak punya bobot sendiri.
+        {soalKunciGanda > 0 && (
+          <>
+            {' '}
+            {soalKunciGanda} soal punya lebih dari satu kunci; menjawab salah satunya dihitung
+            benar.
+          </>
+        )}
+        {soalTanpaKunci > 0 && (
+          <>
+            {' '}
+            <span className="text-amber-700">
+              {soalTanpaKunci} soal tidak punya kunci dan dikeluarkan dari hitungan.
+            </span>
+          </>
+        )}
+      </p>
+
+      {bagian.length > 0 && (
+        <div className="mt-5 border-t border-slate-100 pt-4">
+          <h3 className="mb-2 text-sm font-semibold">Jumlah benar per bagian</h3>
+          <p className="mb-3 text-xs text-slate-500">
+            Bacaan tambahan, <strong>tidak</strong> ikut menentukan IQ. Jumlah soal{' '}
+            <em>dan waktunya</em> berbeda tiap bagian, jadi bandingkan persennya — bukan angkanya.
+            Bagian yang waktunya paling pendek wajar terisi paling sedikit.
+          </p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="py-2 pr-3">Bagian</th>
+                  <th className="py-2 pr-3 text-right">Benar</th>
+                  <th className="py-2 pr-3 text-right">Salah</th>
+                  <th className="py-2 pr-3 text-right">Kosong</th>
+                  <th className="py-2 text-right">Benar dari soalnya</th>
+                </tr>
+              </thead>
+              <tbody>
+                {bagian.map((b) => {
+                  const persen =
+                    b.jumlahSoal > 0 ? Math.round((b.benar / b.jumlahSoal) * 100) : null;
+                  return (
+                    <tr key={b.nomor} className="border-b border-slate-100 last:border-0">
+                      <td className="py-2 pr-3">
+                        <span className="text-slate-400">{b.nomor}.</span> {b.label}
+                        <span className="ml-1 text-xs text-slate-400">
+                          ({b.jumlahSoal} soal
+                          {b.detik !== null && `, ${Math.round((b.detik / 60) * 10) / 10} menit`})
+                        </span>
+                      </td>
+                      <td className="py-2 pr-3 text-right font-medium tabular-nums">{b.benar}</td>
+                      <td className="py-2 pr-3 text-right tabular-nums text-slate-600">{b.salah}</td>
+                      <td className="py-2 pr-3 text-right tabular-nums text-slate-600">
+                        {b.jumlahSoal - b.dijawab}
+                      </td>
+                      <td className="py-2 text-right tabular-nums text-slate-600">
+                        {persen === null ? '—' : `${persen}%`}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      <p className="mt-4 text-xs text-slate-400">
+        {normaNama
+          ? `Tabel konversi: ${normaNama} v${normaVersi}.`
+          : 'Tidak ada tabel konversi aktif, jadi IQ tidak bisa ditentukan.'}
+      </p>
+    </div>
+  );
+}
+
+function Angka({ label, nilai, tebal }: { label: string; nilai: number; tebal?: boolean }) {
+  return (
+    <div>
+      <dt className="text-xs uppercase tracking-wide text-slate-500">{label}</dt>
+      <dd className={`font-mono tabular-nums ${tebal ? 'text-xl font-semibold' : 'text-lg'}`}>
+        {nilai}
+      </dd>
+    </div>
+  );
+}

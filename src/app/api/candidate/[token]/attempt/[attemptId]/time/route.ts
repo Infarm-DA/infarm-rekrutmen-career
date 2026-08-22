@@ -31,5 +31,17 @@ export async function GET(
     reason: state.reason,
     status: state.attempt.status,
     time: timeState(state.attempt),
+    /**
+     * Jam server apa adanya.
+     *
+     * Dibutuhkan CFIT: batas tiap bagian datang dari server sebagai waktu
+     * mutlak, jadi menghitung sisanya dengan jam browser apa adanya akan salah
+     * sebanyak selisih kedua jam itu. Runner memakai ini untuk mengukur
+     * selisihnya, bukan untuk menggantikan `time.remainingSeconds`.
+     *
+     * Bukan kebocoran apa pun — jam sekarang sudah ada di header `Date` setiap
+     * jawaban HTTP.
+     */
+    serverNow: new Date().toISOString(),
   });
 }

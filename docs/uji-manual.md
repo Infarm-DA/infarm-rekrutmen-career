@@ -336,13 +336,45 @@ Tautannya diterbitkan dari tombol **Kirim form screening** di kartu lamaran
 (`/hrd/lamaran`). Bagian ini menguji dua sisi sekaligus: layar HRD dan halaman
 yang dibuka pelamar.
 
-### Penyiapan
+### Penyiapan — pustaka naskah & form (22 Agustus 2026)
 
-- [ ] **K1** Terbitkan dulu satu form screening di `/hrd/screening`. Sebelum itu,
-      panel tombolnya harus mengatakan bahwa naskahnya belum ada — dan **tidak**
-      menampilkan tombol "Terbitkan tautan" sama sekali.
-- [ ] **K2** Isi `jabatan` dan `posisi` pada minimal satu lowongan aktif di
-      `/hrd/lowongan`, supaya kedua kotak pilihan di form kandidat ada isinya.
+Sejak pustaka dipecah, penyiapannya **dua langkah**: menyusun isinya di
+`/hrd/screening`, lalu memilih kombinasinya per lowongan di `/hrd/lowongan`.
+Melewatkan langkah kedua adalah kekeliruan yang paling mungkin terjadi, jadi
+diuji tersendiri.
+
+- [ ] **KP1** Di `/hrd/screening`, sub-tab **Naskah perjanjian**: tekan
+      **+ Tambah naskah**. Isinya harus **kosong** — bukan contoh naskah. Beri
+      judul, tempel naskahnya, **Terbitkan**. Tanpa judul atau tanpa naskah,
+      tombol Terbitkan harus mati beserta daftar alasannya.
+- [ ] **KP2** Sub-tab **Form**: tambah satu form **Pertanyaan lanjutan** dan satu
+      **Penilaian kompetensi**. Form **tanpa satu pertanyaan pun harus DITOLAK**
+      saat diterbitkan — berbeda dari perilaku sebelum pustaka ada.
+- [ ] **KP3** Tambah satu pertanyaan berbentuk **Tautan (portofolio)** di form
+      kompetensi.
+- [ ] **KP4** Di `/hrd/lowongan`, tekan **Rinci** pada satu lowongan aktif: pilih
+      naskahnya dan kedua form tadi, atur urutannya, **Simpan**. Barisnya harus
+      menampilkan naskah + daftar form sesudah itu.
+- [ ] **KP5** Isi `jabatan` dan `posisi` pada lowongan yang sama, supaya kedua kotak
+      pilihan di halaman kandidat ada isinya.
+
+### Yang harus DITOLAK di penyiapan
+
+- [ ] **KP6** Lowongan **tanpa naskah**: tombol Kirim form screening harus menolak
+      beserta kalimat yang menyebut halaman Lowongan. Peringatan yang sama harus
+      muncul di kepala halaman `/hrd/lowongan` sebagai hitungan lowongan.
+- [ ] **KP7** Lowongan dengan naskah yang **masih draf** (belum terbit): ditolak
+      juga, dan kalimatnya menyebut bahwa naskahnya belum diterbitkan.
+- [ ] **KP8** Lowongan dengan naskah terbit tapi **paket form kosong**: harus
+      **BERHASIL**. Kandidat menerima naskah + empat isian baku saja. Ini bukan
+      keadaan yang perlu diperbaiki — ia sah.
+- [ ] **KP9** Paket form yang memuat form yang **belum terbit**: tautannya tetap
+      terbit, dan form itu **dilewati**. Nama form yang dilewati harus disebut,
+      bukan didiamkan.
+- [ ] **KP10** Menerbitkan **versi baru** satu naskah lalu menerbitkan tautan baru:
+      yang terkirim harus versi baru, **tanpa** menyentuh halaman Lowongan lagi —
+      lowongan menunjuk naskahnya, bukan versinya. Tautan yang sudah terbit
+      sebelumnya tetap memperlihatkan naskah **versi lama**.
 
 ### Sisi HRD — menerbitkan & mengirim
 
@@ -368,6 +400,14 @@ yang dibuka pelamar.
 - [ ] **K3** Buka tautannya di jendela penyamaran. Naskah perjanjian tampil utuh,
       nama & email sudah terisi dari lamaran, dan tanggal batas pengisian tertulis
       jelas di bawah judul.
+- [ ] **K3a** **Kedua form tampil sebagai dua bagian berurutan**, masing-masing
+      dengan judul formnya, di bawah empat isian baku. Bukan satu daftar panjang
+      tanpa pemisah.
+- [ ] **K3b** Kosongkan satu pertanyaan wajib di bagian **kedua**, tekan kirim →
+      keterangan merahnya muncul **di bawah pertanyaan itu**, bukan di bawah
+      pertanyaan bernomor sama di bagian pertama.
+- [ ] **K3c** Isi pertanyaan tautan dengan `portofolio saya` → ditolak. Isi
+      `github.com/nama` (tanpa `https://`) → **diterima**.
 - [ ] **K4** Tanggal batas itu **sesuai jam Indonesia**, bukan mundur satu hari.
 - [ ] **K5** Tekan tombol setuju tanpa mencentang persetujuan → ditolak, dengan
       keterangan bahwa centangnya belum diisi.
@@ -512,6 +552,154 @@ Belum pernah dijalankan. **Jalankan migrasinya dulu** — tanpa `LOLOS_CV`, tomb
       mouse** dan lepaskan di luar kotak → jendelanya **tetap terbuka** dan isian
       yang sudah diketik tidak hilang.
 - [ ] **L22** Sama untuk **Impor CSV Glints**.
+
+---
+
+## M · CFIT
+
+Belum pernah dijalankan. **Jalankan migrasinya dulu**, lalu:
+
+```bash
+npm run db:seed                      # definisi CFIT
+npm run import:cfit                  # 50 soal + kunci + lamanya & video bagian
+npm run import:cfit-norma            # tabel IQ
+npm run tes:aktif -- --kode CFIT     # baru bisa dikirim ke kandidat
+```
+
+Bagian ini yang paling panjang di berkas ini, dan sebabnya: perpindahan antar
+bagian, waktu yang berhenti di layar instruksi, dan penolakan di server tidak bisa
+diuji lewat typecheck sama sekali.
+
+**Bisa diuji tanpa video.** Videonya belum ada, dan layar instruksi tiap bagian
+tetap muncul, tetap menunggu tombol "Mulai bagian ini", dan tetap menahan waktu —
+di tempat videonya ada keterangan bahwa videonya belum tersedia. Butir yang
+menyangkut video (**M6**, **M14**, **M43**) dilewati dulu; sisanya bisa dijalankan
+seluruhnya sekarang.
+
+### Importer
+
+- [ ] **M1** `import:cfit` menyebut empat bagian beserta jumlah soal, jumlah
+      pilihan, lamanya, dan status videonya ("belum ada"), lalu total 750 detik.
+- [ ] **M2** Ia juga menyebut 14 soal berkunci ganda, nomor 14–27.
+- [ ] **M3** Ubah satu baris `cfit-kunci.csv` jadi kunci di luar jumlah
+      pilihannya (mis. `14,2,5,F`) → import **ditolak** dengan pesan yang
+      menyebut nomor soalnya. Kembalikan setelah diuji.
+- [ ] **M4** Ganti nama satu berkas di `prisma/data/cfit/` → import **ditolak**,
+      menyebut soal mana yang gambarnya tidak ada. Kembalikan.
+- [ ] **M5** Hapus satu baris `cfit-bagian.csv` → import **ditolak** karena ada
+      soal yang bagiannya tidak punya waktu. Kembalikan.
+- [ ] **M6** Tulis nama video yang tidak ada (mis. `1,Seri gambar,180,belum.mp4`)
+      → import **ditolak**, menyebut berkas yang tidak ada. Kembalikan ke kosong.
+- [ ] **M7** Hapus koma terakhir pada satu baris `cfit-bagian.csv` → import
+      **ditolak** karena kolomnya jadi tiga. Kembalikan.
+- [ ] **M8** `import:cfit-norma` mencetak baris batas dengan tanda `*` dan
+      menerangkan bahwa keduanya tidak menghasilkan angka.
+- [ ] **M9** Hapus satu baris tengah `cfit-norma.csv` (mis. `22,22,100,TEPAT`) →
+      import **ditolak** karena ada jumlah benar tanpa baris. Kembalikan.
+
+### Gambar & video tidak terbuka tanpa izin
+
+- [ ] **M10** Buka `/CFIT/14%20B%20E.jpg` dan `/cfit/14.jpg` di peramban tanpa
+      login → **404**. Ini yang paling penting di bagian ini: kalau salah satunya
+      terbuka, bank soal beserta kunci jawabannya terbit ke internet.
+- [ ] **M11** Buka `/api/hrd/cfit/gambar/14` di jendela tanpa login → **401**,
+      bukan gambarnya. Sambil login sebagai HRD → gambarnya muncul.
+- [ ] **M12** Ambil alamat gambar dari runner kandidat
+      (`/api/candidate/<token>/attempt/<id>/gambar/3`), lalu ganti `<id>`-nya
+      dengan id attempt milik kandidat lain → **404**.
+- [ ] **M13** Buka halaman tes CFIT, lihat **sumber halamannya** (Ctrl+U) dan cari
+      kata `weight`. **Tidak boleh ada.** Kalau ada, kunci jawaban CFIT terkirim
+      ke setiap kandidat.
+- [ ] **M14** Kalau videonya sudah dipasang: taruh berkas lain di
+      `prisma/data/cfit-video/` yang **tidak** tertulis di `cfit-bagian.csv`, lalu
+      mintalah lewat `…/video/<namanya>` dengan token yang sah → **404**. Yang
+      boleh diminta hanya video yang memang milik test itu.
+
+### Layar instruksi & memulai bagian
+
+- [ ] **M15** Mulai tes. Yang muncul **layar instruksi bagian 1**, bukan soal.
+      Ada judul bagian, jumlah soal, lamanya, dan tombol "Mulai bagian 1".
+- [ ] **M16** Layar itu mengatakan terang-terangan bahwa **waktu belum berjalan**.
+- [ ] **M17** Diamkan layar instruksi **tiga menit penuh**, lalu tekan Mulai →
+      hitungan mulai dari **03:00**, bukan 00:00 dan bukan angka yang sudah
+      berkurang. Ini butir terpenting di bagian ini: kalau waktunya sudah
+      berkurang, menonton video memakan waktu mengerjakan.
+- [ ] **M18** Setelah Mulai ditekan, **muat ulang halaman** → kembali ke soal
+      (bukan ke layar instruksi), dan sisa waktunya **lanjut berkurang** — tidak
+      kembali ke 03:00. Kalau kembali, memuat ulang halaman jadi cara mendapat
+      waktu tak terbatas.
+- [ ] **M19** Tekan tombol "Mulai bagian 1" **dua kali cepat** (atau kirim
+      `POST …/bagian/1` dua kali lewat DevTools) → batas waktunya **sama**, tidak
+      diperpanjang.
+- [ ] **M20** Kirim `POST …/bagian/3` sementara bagian 1 belum selesai → ditolak
+      **409**, dan alasannya menyebut bagian yang masih berjalan atau yang belum
+      dikerjakan. Bagian tidak boleh dilompati.
+- [ ] **M21** Tunggu waktu bagian 1 habis → **tidak** langsung masuk bagian 2.
+      Yang muncul layar instruksi bagian 2, beserta keterangan bahwa waktu bagian
+      1 sudah habis. **Tidak ada yang berpindah tanpa ditekan.**
+- [ ] **M22** Di layar instruksi bagian 2, tidak ada hitungan waktu yang berjalan.
+      Diamkan semenit, tekan Mulai → hitungan mulai dari **04:00**.
+- [ ] **M23** Kirim `POST …/bagian/1` setelah bagian 1 habis → ditolak **409**
+      dengan alasan waktunya sudah habis. Bagian yang lewat tertutup selamanya.
+- [ ] **M24** Setelah pindah ke bagian 2, navigasi soal bagian 1 **tidak ada
+      lagi** — bukan tombol mati, benar-benar hilang.
+
+### Mengerjakan & penjagaan di server
+
+- [ ] **M25** Catat alamat `answer` dari DevTools. Setelah bagian 1 habis, kirim
+      jawaban soal bagian 1 → ditolak **409** kode `BAGIAN_LEWAT`, dan jawabannya
+      **tidak** tersimpan. Ini penjagaan yang sebenarnya; M24 hanya membuatnya
+      terbaca.
+- [ ] **M26** Kirim jawaban soal **bagian 3** selagi baru bagian 1 yang pernah
+      dimulai → ditolak **409** kode `BAGIAN_BELUM_MULAI`.
+- [ ] **M27** Di dalam satu bagian, maju-mundur dan ganti jawaban beberapa kali →
+      semuanya tersimpan (muat ulang halaman, jawabannya masih ada).
+- [ ] **M28** Keterangan di bawah gambar menyebut angka pada gambar sama dengan
+      nomor soal di layar. Cocokkan: pada soal pertama bagian 2, gambar bertulis
+      **1** dan layar juga menyebut 1.
+- [ ] **M29** **Tidak ada tombol kirim** di layar mana pun.
+- [ ] **M30** Selesaikan sampai bagian 4 habis → tes menutup sendiri dan berpindah
+      ke halaman selesai, tanpa ditekan apa pun.
+- [ ] **M31** Kandidat baru: tutup peramban di tengah bagian 2, tunggu semenit,
+      buka lagi link-nya → melanjutkan di bagian 2 dengan sisa waktu yang **sudah
+      berkurang**. Menutup peramban tidak boleh jadi cara mendapat waktu tambahan.
+- [ ] **M32** Kandidat baru: **mundurkan** jam komputer 10 menit di tengah bagian
+      1 → dalam 15 detik hitungannya menyusul ke sisa waktu yang benar menurut jam
+      **server**, tidak bertambah 10 menit.
+- [ ] **M33** Kandidat baru: diamkan sampai batas luar 45 menit terlampaui (atau
+      turunkan `durationSeconds` di database untuk mengujinya) → attempt ditutup
+      server, dan kandidat dibawa ke halaman selesai.
+
+### Hasil di sisi HRD
+
+- [ ] **M34** Buka hasilnya. Kartu CFIT menampilkan **IQ** besar, jumlah benar /
+      salah / tidak dijawab, dan tabel per bagian beserta jumlah soal & menitnya.
+- [ ] **M35** Cocokkan IQ-nya dengan `cfit-norma.csv` untuk jumlah benar yang
+      sama. Harus **sama persis** — kalau berbeda, berhenti dan laporkan.
+- [ ] **M36** Buka bagian "Jawaban tiap soal beserta gambarnya" → gambar tiap soal
+      muncul, beserta jawaban kandidat, kuncinya, dan +1 / 0. Tekan gambarnya →
+      terbuka di tab baru.
+- [ ] **M37** Soal berkunci ganda (14–27) menampilkan kuncinya sebagai
+      "b atau e", dan **kedua-duanya** dihitung +1. Coba satu kandidat yang
+      menjawab `b` dan satu yang menjawab `e` pada soal 14 — keduanya benar.
+- [ ] **M38** Buka audit trail → empat langkah, dan langkah ke-4 menyebut nama
+      serta versi tabel konversinya.
+- [ ] **M39** **Batas bawah**: kandidat yang benarnya 0–6 → yang tampil
+      **"di bawah IQ 55"**, bukan angka 55 dan bukan "—". Ada keterangan bahwa
+      hasil itu tidak bisa disandingkan sebagai angka dengan kandidat lain.
+- [ ] **M40** **Batas atas**: kandidat yang benar 50 → **"di atas IQ 183"**.
+- [ ] **M41** Halaman hasil gabungan (`/hrd/sessions/<id>/hasil`) menampilkan
+      ringkasan CFIT, dan kalimat penutupnya menyebut bahwa DISC/Belbin/PAPI
+      ipsatif **sementara IQ CFIT boleh dibandingkan antar kandidat**. Kalau
+      kalimat lamanya ("skor ketiga test bersifat ipsatif") masih ada, itu keliru.
+
+### Produksi
+
+- [ ] **M42** Setelah deploy ke Vercel, buka satu soal CFIT dari link kandidat
+      sungguhan → **gambarnya muncul**. Kalau kotaknya kosong padahal `npm run
+      dev` baik-baik saja, penyebabnya `outputFileTracingIncludes` di
+      `next.config.mjs` — berkas di luar `public/` tidak ikut terkirim tanpa itu.
+- [ ] **M43** Sama untuk videonya, setelah videonya dipasang.
 
 ---
 

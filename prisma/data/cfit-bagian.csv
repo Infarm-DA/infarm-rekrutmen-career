@@ -1,0 +1,37 @@
+bagian,label,detik,video
+# Empat bagian CFIT: lamanya dan video instruksinya. DATA, bukan kode.
+# Jalankan `npm run import:cfit` setelah mengubahnya.
+#
+# Sumber: HRD Infarm, 21 Agustus 2026.
+#
+#   1  Seri gambar    3 menit    180 detik
+#   2  Klasifikasi    4 menit    240 detik
+#   3  Matriks        3 menit    180 detik
+#   4  Kondisi        2,5 menit  150 detik
+#                    ----------------------
+#                     12,5 menit  750 detik
+#
+# LAMANYA TIAP BAGIAN IKUT MENENTUKAN HASIL. Ia bukan pengaturan tampilan:
+# tabel konversi IQ diturunkan dari pengerjaan dengan waktu ini. Menambah satu
+# menit di salah satu bagian membuat jumlah benar naik, dan IQ-nya ikut naik
+# tanpa memunculkan error apa pun — jadi angka yang keluar bukan lagi angka yang
+# bisa disandingkan dengan hasil kandidat sebelumnya.
+#
+# Kalau HRD mengubah salah satunya, tuliskan tanggal perubahannya di sini, dan
+# ingat bahwa hasil lama tidak bisa dibandingkan lagi dengan hasil sesudahnya.
+#
+# Detik boleh berkoma di lembar HRD (2,5 menit), tapi DI SINI harus bilangan
+# bulat detik — pecahan detik tidak bisa ditampilkan sebagai hitungan waktu yang
+# bisa dibaca, dan pembulatannya lebih baik dilakukan orang daripada program.
+#
+# KOLOM "video": nama berkas video instruksi bagian itu, di prisma/data/cfit-video/.
+# Boleh DIKOSONGKAN — halaman instruksinya tetap muncul dan tetap menunggu
+# kandidat menekan "Mulai", hanya tanpa videonya. Itu keadaan sekarang: videonya
+# belum ada.
+#
+# Waktu bagian TIDAK berjalan selagi videonya ditonton. Ia mulai berjalan tepat
+# saat kandidat menekan "Mulai bagian ini", dan itu dicatat server.
+1,Seri gambar,180,
+2,Klasifikasi,240,
+3,Matriks,180,
+4,Kondisi,150,

@@ -1,0 +1,50 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { getApiHrdUser } from '@/lib/guards';
+import { ScreeningError, buatDrafNaskah, buatNaskah } from '@/lib/screening-store';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * Menambah naskah baru, atau membuat versi baru dari naskah yang sudah ada.
+ *
+ * Dua tindakan di satu route karena keduanya menghasilkan hal yang sama — satu
+ * draf yang siap disunting — tapi maksudnya berbeda dan tidak boleh tertukar:
+ *
+ *  - `BARU` membuat naskah yang belum pernah ada, dimulai dari KOSONG. Isinya
+ *    sengaja tidak diisi contoh: naskah perjanjian mengikat orang, dan contoh
+ *    yang terpasang di aplikasi cepat atau lambat terbit apa adanya.
+ *  - `VERSI` membuat draf berikutnya dari satu naskah, DISALIN dari versi
+ *    aktifnya — perubahan naskah hampir selalu berupa penyesuaian satu-dua
+ *    kalimat.
+ *
+ * Boleh HRD biasa, bukan hanya admin. Draf belum bisa dibuka kandidat mana pun,
+ * jadi membuatnya tidak berakibat apa-apa di luar aplikasi — yang dibatasi
+ * seharusnya penerbitan, bukan penyusunan.
+ */
+const schema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('BARU') }),
+  z.object({ action: z.literal('VERSI'), akarId: z.string().min(1).max(60) }),
+]);
+
+export async function POST(req: Request) {
+  const user = await getApiHrdUser();
+  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+
+  const parsed = schema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
+
+  try {
+    const naskah =
+      parsed.data.action === 'BARU'
+        ? await buatNaskah(user.id)
+        : await buatDrafNaskah(parsed.data.akarId, user.id);
+    return NextResponse.json({ ok: true, id: naskah.id });
+  } catch (error) {
+    if (error instanceof ScreeningError) {
+      return NextResponse.json({ message: error.message }, { status: 409 });
+    }
+    const pesan = error instanceof Error ? error.message : 'Tindakan gagal.';
+    return NextResponse.json({ message: pesan }, { status: 400 });
+  }
+}

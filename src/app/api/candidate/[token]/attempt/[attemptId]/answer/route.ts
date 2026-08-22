@@ -2,9 +2,11 @@ import { NextResponse } from 'next/server';
 import { ScoringMethod, TestType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { assertAttemptOpen, resolveCandidateSession, timeState } from '@/lib/candidate-session';
+import { bacaBagianCfit, KELONGGARAN_BAGIAN_DETIK } from '@/lib/cfit';
 import {
   answerPayloadSchema,
   belbinAnswerSchema,
+  cfitAnswerSchema,
   discAnswerSchema,
   kraepelinAnswerSchema,
   kraepelinGridAnswerSchema,
@@ -34,7 +36,9 @@ export async function POST(
     where: { id: params.attemptId },
     // scoringMethod ikut dibaca karena dua bentuk Kraepelin memakai TestType
     // yang sama; yang membedakannya cuma metode scoringnya.
-    include: { testDefinition: { select: { type: true, scoringMethod: true } } },
+    // config ikut dibaca karena CFIT perlu tahu soal ini milik bagian mana, untuk
+    // menolak jawaban atas bagian yang belum dimulai atau waktunya sudah lewat.
+    include: { testDefinition: { select: { type: true, scoringMethod: true, config: true } } },
   });
 
   if (attempt.status !== 'IN_PROGRESS' || !attempt.deadlineAt) {
@@ -128,6 +132,90 @@ export async function POST(
       return NextResponse.json({ message: 'Pilihan tidak dikenali.' }, { status: 400 });
     }
     answer = papi.data;
+  }
+
+  if (attempt.testDefinition.type === TestType.CFIT) {
+    const cfit = cfitAnswerSchema.safeParse(answer);
+    if (!cfit.success) {
+      return NextResponse.json({ message: 'Jawaban tidak valid.' }, { status: 400 });
+    }
+
+    /**
+     * BATAS BAGIAN DIJAGA DI SERVER, bukan hanya di layar.
+     *
+     * Runner-nya memang menyembunyikan bagian yang sudah lewat, tapi itu
+     * penjagaan di browser — dan browser milik kandidat. Tanpa pemeriksaan di
+     * sini, siapa pun yang membuka alat pengembang bisa mengerjakan seluruh 50
+     * soal tanpa batas waktu sama sekali.
+     *
+     * Bedanya dengan tes lain di aplikasi ini penting: skor DISC/Belbin/PAPI
+     * ipsatif, jadi waktu berlebih tidak membuat siapa pun "lebih baik" dari
+     * orang lain. IQ CFIT justru dibuat untuk dibandingkan antar orang, dan
+     * waktu tambahan langsung menaikkan angkanya.
+     *
+     * Batasnya dibaca dari `attempt_sections` — dicatat server saat kandidat
+     * menekan "Mulai bagian ini", BUKAN dihitung dari waktu mulai attempt. Sejak
+     * tiap bagian punya video instruksinya sendiri, jeda antar bagian tidak
+     * ditentukan siapa pun kecuali kandidatnya, jadi tidak ada jendela tetap yang
+     * bisa dihitung.
+     */
+    const bagianSoal = (item.payload as { bagian?: number } | null)?.bagian;
+    const punyaBagian = bacaBagianCfit(attempt.testDefinition.config).length > 0;
+
+    if (punyaBagian && typeof bagianSoal === 'number') {
+      const baris = await prisma.attemptSection.findUnique({
+        where: { testAttemptId_bagian: { testAttemptId: attempt.id, bagian: bagianSoal } },
+        select: { deadlineAt: true },
+      });
+
+      /**
+       * Belum ada barisnya = bagiannya belum pernah dimulai. Jawabannya ditolak,
+       * bukan disimpan: soal bagian 3 yang dijawab sebelum bagian 3 dimulai
+       * berarti kandidat menemukan cara melihat soalnya lebih dulu.
+       */
+      if (!baris) {
+        return NextResponse.json(
+          {
+            message: `Bagian ${bagianSoal} belum dimulai.`,
+            code: 'BAGIAN_BELUM_MULAI',
+          },
+          { status: 409 },
+        );
+      }
+
+      /**
+       * Yang diperiksa batas ATAS-nya, beserta kelonggaran jaringan. Batas
+       * bawahnya tidak perlu: barisnya baru ada setelah bagiannya dimulai, jadi
+       * "terlalu awal" tidak mungkin terjadi.
+       */
+      const lewatDetik = (Date.now() - baris.deadlineAt.getTime()) / 1000;
+      if (lewatDetik > KELONGGARAN_BAGIAN_DETIK) {
+        return NextResponse.json(
+          {
+            message: `Waktu bagian ${bagianSoal} sudah habis, jawabannya tidak bisa diubah.`,
+            code: 'BAGIAN_LEWAT',
+          },
+          { status: 409 },
+        );
+      }
+    }
+
+    /**
+     * Hurufnya harus ada pada SOAL ITU, bukan sekadar berupa huruf.
+     *
+     * Jumlah pilihan CFIT berbeda antar bagian: bagian 1 dan 3 punya enam, bagian
+     * 2 dan 4 punya lima. Kalau yang diperiksa hanya "satu huruf A-Z", jawaban
+     * "F" pada soal berpilihan lima akan tersimpan, lalu dihitung SALAH oleh
+     * engine — dan yang tampak adalah kandidat yang menjawab keliru, padahal
+     * pilihan itu tidak pernah ada di layarnya.
+     */
+    if (cfit.data.pilihan !== null) {
+      const keys = new Set(item.options.map((o) => o.optionKey));
+      if (!keys.has(cfit.data.pilihan)) {
+        return NextResponse.json({ message: 'Pilihan tidak dikenali.' }, { status: 400 });
+      }
+    }
+    answer = cfit.data;
   }
 
   if (

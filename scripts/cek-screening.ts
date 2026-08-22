@@ -12,11 +12,17 @@
 import {
   ISIAN_BAKU,
   LABEL_BENTUK,
+  LABEL_JENIS_FORM,
   SEMUA_BENTUK,
+  SEMUA_JENIS_FORM,
+  bacaTautan,
   butuhPilihan,
   periksaFormTerbit,
+  periksaNaskahTerbit,
   rapikanDraf,
+  rapikanNaskah,
   type FormDraf,
+  type NaskahDraf,
   type PertanyaanDraf,
   BATAS_TEKS_SINGKAT,
   periksaIsianKandidat,
@@ -57,13 +63,28 @@ function tanya(over: Partial<PertanyaanDraf> = {}): PertanyaanDraf {
   };
 }
 
-function form(over: Partial<FormDraf> = {}): FormDraf {
+/**
+ * Naskah perjanjian — sejak 22 Agustus 2026 terpisah dari formnya.
+ *
+ * Pemisahannya diuji tersendiri di bawah, karena keduanya sekarang bisa
+ * diterbitkan sendiri-sendiri: naskah tanpa form itu sah, dan form tanpa
+ * pertanyaan tidak.
+ */
+function naskah(over: Partial<NaskahDraf> = {}): NaskahDraf {
   return {
-    judul: 'Screening awal',
+    judul: 'Perjanjian Awal Kerja — Staff',
     naskah: 'Dengan mengisi form ini Anda menyatakan bersedia mengikuti proses seleksi.',
     labelSetuju: 'Saya setuju dan bersedia lanjut',
     labelTolak: 'Saya tidak bersedia',
     pesanSelesai: null,
+    ...over,
+  };
+}
+
+function form(over: Partial<FormDraf> = {}): FormDraf {
+  return {
+    judul: 'Kesediaan & ekspektasi',
+    jenis: 'LANJUTAN',
     pertanyaan: [tanya()],
     ...over,
   };
@@ -72,6 +93,11 @@ function form(over: Partial<FormDraf> = {}): FormDraf {
 /** Jumlah masalah, dan nomor pertanyaan tempat masalahnya ditemukan. */
 function ringkas(f: FormDraf) {
   return periksaFormTerbit(f).map((m) => m.pertanyaan);
+}
+
+/** Sama, untuk naskah — masalah naskah tidak pernah menunjuk pertanyaan. */
+function ringkasNaskah(n: NaskahDraf) {
+  return periksaNaskahTerbit(n).map((m) => m.pertanyaan);
 }
 
 console.log('=== Form screening ===\n');
@@ -90,32 +116,46 @@ sama(
 console.log('\nForm yang benar lolos tanpa keluhan:');
 
 sama('form lengkap', ringkas(form()), []);
-sama('tanpa pertanyaan tambahan pun boleh', ringkas(form({ pertanyaan: [] })), []);
-sama(
-  'pesan selesai boleh kosong',
-  ringkas(form({ pesanSelesai: '   ' })),
-  [],
-);
+sama('naskah lengkap', ringkasNaskah(naskah()), []);
+sama('pesan selesai boleh kosong', ringkasNaskah(naskah({ pesanSelesai: '   ' })), []);
 
 // ------------------------------------------------------------
-console.log('\nYang menyangkut form itu sendiri:');
+console.log('\nYang menyangkut naskah perjanjian:');
 
-sama('judul kosong ditolak', ringkas(form({ judul: '  ' })), [null]);
-sama('naskah kosong ditolak', ringkas(form({ naskah: '\n\n  ' })), [null]);
-sama('tombol setuju tanpa tulisan ditolak', ringkas(form({ labelSetuju: '' })), [null]);
-sama('tombol menolak tanpa tulisan ditolak', ringkas(form({ labelTolak: '' })), [null]);
+sama('judul kosong ditolak', ringkasNaskah(naskah({ judul: '  ' })), [null]);
+sama('naskah kosong ditolak', ringkasNaskah(naskah({ naskah: '\n\n  ' })), [null]);
+sama('tombol setuju tanpa tulisan ditolak', ringkasNaskah(naskah({ labelSetuju: '' })), [null]);
+sama('tombol menolak tanpa tulisan ditolak', ringkasNaskah(naskah({ labelTolak: '' })), [null]);
 
 // Semua masalah dikumpulkan sekaligus, bukan berhenti di yang pertama.
 sama(
   'empat kesalahan sekaligus dilaporkan sekaligus',
-  ringkas(form({ judul: '', naskah: '', labelSetuju: '', labelTolak: '' })).length,
+  ringkasNaskah(naskah({ judul: '', naskah: '', labelSetuju: '', labelTolak: '' })).length,
   4,
 );
 
 sama(
   'naskah kelewat panjang ditolak',
-  ringkas(form({ naskah: 'a'.repeat(20001) })),
+  ringkasNaskah(naskah({ naskah: 'a'.repeat(20001) })),
   [null],
+);
+
+// ------------------------------------------------------------
+console.log('\nYang menyangkut form itu sendiri:');
+
+sama('judul form kosong ditolak', ringkas(form({ judul: '  ' })), [null]);
+
+// Berbeda dari keadaan SEBELUM 22 Agustus 2026, ketika form tanpa pertanyaan
+// masih berarti sesuatu — isinya naskah perjanjian. Sejak naskah pindah ke
+// pustakanya sendiri, form tanpa pertanyaan tidak menanyakan apa pun, dan yang
+// memilihnya di halaman Lowongan akan mengira sudah menambahkan pertanyaan.
+sama('form tanpa pertanyaan DITOLAK', ringkas(form({ pertanyaan: [] })), [null]);
+
+sama('dua jenis form yang bisa disusun HRD', SEMUA_JENIS_FORM, ['LANJUTAN', 'KOMPETENSI']);
+sama(
+  'setiap jenis punya labelnya',
+  SEMUA_JENIS_FORM.filter((j) => !LABEL_JENIS_FORM[j]),
+  [],
 );
 
 sama(
@@ -184,7 +224,11 @@ sama(
 // ------------------------------------------------------------
 console.log('\nBentuk jawaban:');
 
-sama('ada tujuh bentuk', SEMUA_BENTUK.length, 7);
+// Delapan sejak `TAUTAN` ditambahkan (22 Agustus 2026) untuk portofolio pada
+// pertanyaan kompetensi. Angkanya diuji supaya bentuk baru tidak masuk tanpa
+// ada yang menambahkan penanganannya di layar kandidat — bentuk yang lolos ke
+// database tapi tidak dikenal layar muncul sebagai kotak kosong, tanpa error.
+sama('ada delapan bentuk', SEMUA_BENTUK.length, 8);
 sama(
   'semua bentuk punya nama untuk dibaca orang',
   SEMUA_BENTUK.every((b) => (LABEL_BENTUK[b] ?? '') !== ''),
@@ -199,11 +243,21 @@ sama(
 // ------------------------------------------------------------
 console.log('\nMerapikan draf:');
 
-const rapi = rapikanDraf(
-  form({
-    judul: '  Screening awal  ',
+const rapiNaskah = rapikanNaskah(
+  naskah({
+    judul: '  Perjanjian Awal Kerja — Staff  ',
     naskah: 'Baris satu\r\nBaris dua\n\n\n',
     pesanSelesai: '  Terima kasih.  ',
+  }),
+);
+
+sama('spasi di ujung judul naskah dibuang', rapiNaskah.judul, 'Perjanjian Awal Kerja — Staff');
+sama('akhir baris Windows disamakan', rapiNaskah.naskah, 'Baris satu\nBaris dua');
+sama('pesan selesai dirapikan', rapiNaskah.pesanSelesai, 'Terima kasih.');
+
+const rapi = rapikanDraf(
+  form({
+    judul: '  Kesediaan & ekspektasi  ',
     pertanyaan: [
       tanya({ label: '  Berapa gaji?  ', hint: '  dalam rupiah  ' }),
       tanya({ bentuk: 'PILIHAN_SATU', pilihan: ['  Pagi  ', '', '   ', 'Malam'] }),
@@ -213,9 +267,8 @@ const rapi = rapikanDraf(
   }),
 );
 
-sama('spasi di ujung judul dibuang', rapi.judul, 'Screening awal');
-sama('akhir baris Windows disamakan', rapi.naskah, 'Baris satu\nBaris dua');
-sama('pesan selesai dirapikan', rapi.pesanSelesai, 'Terima kasih.');
+sama('spasi di ujung judul form dibuang', rapi.judul, 'Kesediaan & ekspektasi');
+sama('jenis form ikut apa adanya', rapi.jenis, 'LANJUTAN');
 sama('spasi di ujung pertanyaan dibuang', rapi.pertanyaan[0].label, 'Berapa gaji?');
 sama('keterangan kosong jadi null', rapikanDraf(form()).pertanyaan[0].hint, null);
 sama('pilihan kosong dibuang', rapi.pertanyaan[1].pilihan, ['Pagi', 'Malam']);
@@ -369,6 +422,39 @@ for (const [teks, harusnya] of [
     harusnya,
   );
 }
+
+console.log('\nTautan portofolio:');
+for (const [teks, harusnya] of [
+  ['https://github.com/budi', []],
+  ['http://portofolio.co.id/karya', []],
+  // Tanpa awalan diterima dan dilengkapi jadi https:// — menolaknya berarti
+  // memindahkan pekerjaan mengetik "https://" ke orang yang sedang dinilai.
+  ['github.com/budi', []],
+  ['drive.google.com/file/d/abc/view?usp=sharing', []],
+  // Dua tautan dalam satu kotak: yang mana yang dimaksud tidak bisa ditebak.
+  ['github.com/budi dan behance.net/budi', [1]],
+  ['lihat portofolio saya', [1]],
+  // Tanpa titik pada nama host, "portofolio" apa adanya jadi https://portofolio
+  // — tautan yang tidak mengarah ke mana pun.
+  ['portofolio', [1]],
+  // Ditampilkan sebagai tautan yang bisa diklik di layar HRD yang sudah login,
+  // jadi selain http/https ditolak — bukan kehati-hatian yang berlebihan.
+  ['javascript:alert(1)', [1]],
+  ['data:text/html,<script>', [1]],
+] as const) {
+  sama(
+    `"${teks}" -> ${harusnya.length === 0 ? 'diterima' : 'ditolak'}`,
+    titik([per({ bentuk: 'TAUTAN' })], isi({ jawaban: [{ questionId: 'q1', nilai: teks }] })),
+    harusnya,
+  );
+}
+
+sama(
+  'awalan dilengkapi saat dibaca',
+  bacaTautan('github.com/budi'),
+  'https://github.com/budi',
+);
+sama('yang tidak terbaca mengembalikan null', bacaTautan('portofolio saya'), null);
 
 console.log('\nYa / Tidak:');
 sama(

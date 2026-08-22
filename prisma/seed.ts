@@ -285,6 +285,91 @@ async function main() {
   console.log(
     `Definisi test siap: ${kraepelinKotak.code} v${kraepelinKotak.version} bentuk kotak (soal masih kosong)`,
   );
+
+  /**
+   * CFIT — 50 soal gambar, keluarannya satu angka IQ.
+   *
+   * Soalnya berupa gambar dan gambarnya TIDAK di `public/`: ia dilayani lewat
+   * route yang memeriksa token kandidat. Alasannya panjang dan ada di
+   * `src/lib/cfit-gambar.ts`; ringkasnya, `public/` terbit ke internet tanpa
+   * login, dan bank soal yang terbuka membuat seluruh hasil tesnya tidak ada
+   * artinya.
+   */
+  const cfit = await prisma.testDefinition.upsert({
+    where: { code_version: { code: 'CFIT', version: 1 } },
+    update: {},
+    create: {
+      code: 'CFIT',
+      name: 'Tes CFIT',
+      type: TestType.CFIT,
+      version: 1,
+      /**
+       * Belum aktif karena bank soalnya masih kosong — seed hanya membuat
+       * definisinya, `npm run import:cfit` yang mengisi soal, kunci, dan lamanya
+       * tiap bagian. Nyalakan setelah importer jalan:
+       *   npm run tes:aktif -- --kode CFIT
+       */
+      isActive: false,
+      /**
+       * BATAS LUAR yang dipegang server, dan di CFIT ia JAUH lebih longgar
+       * daripada lamanya mengerjakan.
+       *
+       * Waktu mengerjakan seluruhnya 12,5 menit — jumlah keempat bagiannya
+       * (3 + 4 + 3 + 2,5). Angka itu ada di `prisma/data/cfit-bagian.csv`, bukan
+       * di sini, karena lamanya bagian ikut menentukan hasil.
+       *
+       * Yang membuat batas luar ini perlu selonggar 45 menit: di antara bagian
+       * ada layar instruksi berisi VIDEO, dan menontonnya tidak dihitung waktu.
+       * Empat video beserta jeda menyiapkan diri bisa memakan belasan menit, dan
+       * kandidat yang koneksinya lambat memerlukan lebih banyak lagi. Kalau batas
+       * ini terlampaui, attempt-nya ditutup server di tengah tes — dan itu tidak
+       * bisa diulang.
+       *
+       * Batas ini juga satu-satunya yang membatasi berapa lama kandidat boleh
+       * berhenti di layar instruksi. Pada tes yang diawasi, yang mengaturnya
+       * pengawas; di sini tidak ada pengawas, jadi 45 menit itulah pagarnya.
+       * Kalau videonya nanti ternyata panjang, angka ini yang harus dinaikkan —
+       * BUKAN lamanya bagian.
+       *
+       * Importer memperingatkan kalau angka ini sampai lebih kecil daripada
+       * jumlah lamanya bagian.
+       */
+      durationSeconds: 45 * 60,
+      scoringMethod: ScoringMethod.CFIT_IQ,
+      formulaVersion: 'v1',
+      instructions:
+        'Tes ini berisi 50 soal GAMBAR, dibagi EMPAT BAGIAN. Tiap bagian berisi jenis soal ' +
+        'yang berbeda.\n\n' +
+        'SEBELUM SETIAP BAGIAN ada layar instruksi beserta videonya. Selama Anda di layar itu ' +
+        'TIDAK ADA WAKTU YANG BERJALAN — tonton sampai selesai, tidak perlu tergesa. Waktu ' +
+        'bagian baru mulai berjalan setelah Anda menekan tombol "Mulai bagian ini".\n\n' +
+        'SETIAP BAGIAN PUNYA WAKTUNYA SENDIRI:\n' +
+        '  Bagian 1 — 3 menit\n' +
+        '  Bagian 2 — 4 menit\n' +
+        '  Bagian 3 — 3 menit\n' +
+        '  Bagian 4 — 2,5 menit\n\n' +
+        'Begitu waktu satu bagian habis, bagian itu TIDAK BISA dibuka lagi, dan Anda dibawa ke ' +
+        'layar instruksi bagian berikutnya. Karena itu jangan menyimpan soal untuk dikerjakan ' +
+        'nanti — kerjakan selagi bagiannya masih berjalan.\n\n' +
+        'Di dalam bagian yang sedang berjalan, Anda bebas maju, kembali, dan mengubah jawaban ' +
+        'sebanyak yang Anda mau.\n\n' +
+        'Setiap soal punya beberapa pilihan yang ditandai huruf a, b, c, dan seterusnya, ' +
+        'sesuai yang tergambar. Pilih SATU dengan menekan hurufnya. Jumlah pilihannya tidak ' +
+        'selalu sama — ikuti yang tergambar pada soal itu.\n\n' +
+        'Perhatikan: gambar tiap bagian menomori soalnya sendiri dari 1, jadi angka pada ' +
+        'gambar bisa berbeda dari nomor soal di layar. Itu normal — yang dipakai adalah nomor ' +
+        'di layar.\n\n' +
+        'Jawaban yang salah TIDAK mengurangi nilai. Jadi soal yang tidak Anda ketahui ' +
+        'sebaiknya tetap dijawab daripada dibiarkan kosong.\n\n' +
+        'Tidak ada tombol kirim: tes berhenti sendiri setelah bagian terakhir habis.',
+      config: {
+        scoreSets: ['MAIN'],
+        // jumlahSoal, durasiTesDetik, dan daftar bagian (label + lamanya) diisi
+        // importer dari prisma/data/cfit-kunci.csv & cfit-bagian.csv.
+      },
+    },
+  });
+  console.log(`Definisi test siap: ${cfit.code} v${cfit.version} (soal masih kosong)`);
 }
 
 main()

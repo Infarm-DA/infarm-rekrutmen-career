@@ -6,7 +6,7 @@ import { statusPengiriman } from '@/lib/mailer';
 import { formatDateTime } from '@/lib/labels';
 import { tahapLamaran } from '@/lib/tahap';
 import { daftarPaketPosisi, daftarPosisi } from '@/lib/posisi';
-import { formAktif } from '@/lib/screening-store';
+import { jumlahNaskahSiap } from '@/lib/screening-store';
 import LamaranList, { type LamaranItem, type TestOption } from './LamaranList';
 import SyncButton from './SyncButton';
 import ImporGlints from './ImporGlints';
@@ -132,7 +132,7 @@ export default async function LamaranPage() {
     }),
     daftarPosisi(),
     daftarPaketPosisi(),
-    formAktif(),
+    jumlahNaskahSiap(),
   ]);
 
   // Berapa kali tiap alamat pernah dibuatkan link — dipakai memperingatkan
@@ -421,8 +421,7 @@ export default async function LamaranPage() {
           riwayatPosisi={riwayatPosisi}
           paketPosisi={paketPosisi}
           penolakanMenyala={kirim.penolakanMenyala}
-          formScreeningSiap={formScreening !== null}
-          formScreeningVersi={formScreening?.version ?? null}
+          formScreeningSiap={formScreening > 0}
           totalLamaran={totalLamaran}
           batasDimuat={BATAS_LAMARAN}
           sesiTanpaLamaran={sesiTanpaLamaran}

@@ -53,8 +53,13 @@ menimbulkan error — hanya dua dokumen yang sama-sama terlihat benar.
 
 | Yang dicari | Ada di |
 |---|---|
-| Rencana alur rekrutmen ujung ke ujung | `rencana-pengembangan.md` Bagian A |
-| Rencana form screening WhatsApp & perjanjian awal | `rencana-pengembangan.md` A2 |
+| Rencana alur rekrutmen ujung ke ujung | `rencana-pengembangan.md` Bagian A (revisi 21 Agu 2026) |
+| Rancangan alur sebelum revisi, beserta alasannya | `rencana-pengembangan.md` Lampiran A-lama |
+| Pustaka naskah perjanjian & pustaka form screening | `rencana-pengembangan.md` A1 |
+| Satu lowongan menunjuk paket tes **dan** paket form | `rencana-pengembangan.md` A2 |
+| Ke-13 sub-tab "Progress rekrutmen" & tombol per tab | `rencana-pengembangan.md` A3 |
+| Membuka kembali sesi tes tanpa link baru | `rencana-pengembangan.md` A8 |
+| Offering, form offering, mengundurkan diri | `rencana-pengembangan.md` A10 |
 | Keputusan HRD soal rekrutmen massal ±100 undangan | `rencana-pengembangan.md` Bagian B |
 | Kekurangan undangan interview & kalender | `rencana-pengembangan.md` C2 |
 | Angka psikometri yang masih menunggu HRD | `rencana-pengembangan.md` C1 |

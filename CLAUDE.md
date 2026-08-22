@@ -42,7 +42,7 @@ benar adalah dua hal lain, dan keduanya jangan dilanggar:
 
 - **Aplikasi tidak pernah mengirim WhatsApp sendiri.** Tautan form screening
   dikirim HRD dari WhatsApp-nya sendiri; aplikasi hanya menyiapkan naskah dan
-  nomornya. Lihat "Form screening berversi" di bawah.
+  nomornya. Lihat "Pustaka naskah & form screening" di bawah.
 - **Link tes hanya lewat email, tidak pernah lewat WhatsApp.** Link itu semacam
   kunci: siapa pun yang memegangnya bisa mengerjakan tes atas nama orang lain.
   Alamat email sudah terverifikasi sejak melamar; nomor WhatsApp bisa salah
@@ -77,7 +77,7 @@ npm run dev
 npm run typecheck            # tsc --noEmit — INI pemeriksa utama
 npm run build                # prisma generate && next build
 
-npm run db:seed              # admin + definisi 3 test (item bank kosong)
+npm run db:seed              # admin + definisi 6 test (item bank kosong)
 npm run import:disc-items    # bank soal + kunci skoring
 npm run import:disc-norms    # tabel konversi tally -> skor standar
 npm run import:disc-profiles # 40 rumus + rujukan kepribadian
@@ -89,6 +89,8 @@ npm run buat:kolom-kraepelin     # bangkitkan ulang deret angkanya (benih tetap)
 npm run import:kraepelin-grid    # bentuk KOTAK: soal kotak angka — INI yang dipakai HRD
 npm run import:kraepelin-norma   # tabel Kecepatan & Ketelitian (skala 1-7)
 npm run buat:soal-kraepelin-grid # bangkitkan ulang soal contohnya (benih tetap)
+npm run import:cfit              # 50 soal gambar + kunci + lamanya & video tiap bagian
+npm run import:cfit-norma        # tabel konversi jumlah benar -> IQ
 
 npm run cek:papi-norms       # periksa rentang papi-norms.csv, TANPA database
 npm run cek:tahap            # periksa pembacaan tahap corong, TANPA database
@@ -101,6 +103,7 @@ npm run verify:belbin
 npm run verify:papi
 npm run verify:kraepelin
 npm run verify:kraepelin-grid
+npm run verify:cfit
 
 npm run link                 # buat link kandidat dari terminal
 npm run set-password -- --email admin@infarm.co.id
@@ -116,11 +119,11 @@ npm run tes:aktif -- --kode KRAEPELIN --versi 1 --matikan # matikan versi terten
 **`npm run lint` belum dikonfigurasi** — memanggilnya memunculkan wizard
 interaktif yang menggantung. Pakai `npm run typecheck` sebagai gantinya.
 
-Tidak ada test runner (Jest/Vitest). Yang menggantikannya adalah keempat
+Tidak ada test runner (Jest/Vitest). Yang menggantikannya adalah keenam
 `verify:*` — skrip mandiri yang membaca berkas di `prisma/data/` dan menjalankan
 engine scoring langsung, tanpa menyentuh database. **Jalankan yang relevan
 setiap kali menyentuh apa pun di `src/lib/scoring/` atau `prisma/data/`.**
-Ketiganya bisa dijalankan tanpa `.env` yang lengkap.
+Semuanya bisa dijalankan tanpa `.env` yang lengkap.
 
 ## Aturan yang tidak boleh dilanggar
 
@@ -211,7 +214,12 @@ berbahasa manusia, bukan dump data.
 
 Menambah jenis tes = tambah satu file engine + daftarkan di
 `src/lib/scoring/registry.ts` (kuncinya pasangan metode + versi formula) + tambah
-berkas data & importer + komponen runner/hasil. **Tabel database tidak berubah.**
+berkas data & importer + komponen runner/hasil. **Tabel database hampir selalu
+tidak berubah** — satu pengecualian sejauh ini, dan sebabnya bukan bentuk soal
+melainkan bentuk waktunya: CFIT butuh `attempt_sections` karena tiap bagiannya
+dimulai kandidat sendiri setelah menonton video, jadi batasnya tidak bisa
+diturunkan dari waktu mulai attempt. Kalau jenis tes berikutnya menuntut tabel
+baru, periksa dulu apakah yang sebenarnya berubah memang bukan soal atau skornya.
 
 ### Norma dibaca dari database, bukan hardcode
 
@@ -401,6 +409,258 @@ arahnya; engine tidak.
 menyaringnya, **dan** `createTestSession()` menolak kode test yang tidak aktif.
 Test yang dimatikan benar-benar tidak bisa dikirim, termasuk lewat API langsung.
 
+### CFIT: soalnya gambar, dan angkanya BOLEH dibandingkan antar kandidat
+
+Berbeda dari empat tes lain di aplikasi ini, dan tiga bedanya mengubah cara
+memperlakukannya:
+
+- **Soalnya gambar.** Satu `TestItem` menyimpan nama berkas gambarnya;
+  `TestItemOption` hanya menyimpan huruf pilihannya tanpa pernyataan apa pun —
+  yang menerangkan tiap pilihan adalah gambarnya sendiri.
+- **Instruksinya video, satu per bagian**, ditonton tanpa dihitung waktu. Ini
+  satu-satunya test yang waktunya tidak berjalan lurus dari awal sampai akhir.
+- **Keluarannya satu angka IQ**, hasil konversi jumlah jawaban benar.
+- **IQ-nya normatif, bukan ipsatif.** Ia memang dibuat untuk membandingkan orang.
+  Ini satu-satunya angka di aplikasi ini yang boleh dipakai begitu — dan itulah
+  yang membuat kebocoran bank soal serta waktu yang tidak dijaga jauh lebih
+  berbahaya di sini daripada di DISC/Belbin/PAPI.
+
+| | |
+|---|---|
+| `code` | `CFIT` |
+| `type` | `TestType.CFIT` |
+| `scoringMethod` | `CFIT_IQ` |
+| Satu `TestItem` | satu soal gambar |
+| Keluaran | **IQ** (angka, atau batas — lihat di bawah) |
+| Dipakai Infarm | ya (keputusan HRD, 21 Agustus 2026) |
+
+#### Gambar soal TIDAK boleh di `public/`
+
+Berkasnya di `prisma/data/cfit/` bernama angka saja (`14.jpg`), dan hanya bisa
+dibuka lewat route yang memeriksa izin — `src/lib/cfit-gambar.ts` beserta dua
+route pemakainya. Apa pun di `public/` terbit ke internet tanpa login, dan bank
+soal yang terbuka membuat seluruh hasil tes ini tidak ada artinya.
+
+Keadaan sebelumnya lebih buruk: berkasnya ada di `public/CFIT/` **dengan kunci
+jawaban pada nama berkasnya** (`14 B E.jpg`). Yang **tidak** bisa diperbaiki
+lewat kode: nama-nama lama sudah masuk riwayat git di commit `c6dd3e7`.
+
+Karena di luar `public/`, berkasnya disebut pada `outputFileTracingIncludes` di
+`next.config.mjs`. Tanpa baris itu gambarnya **ada saat `npm run dev` dan hilang
+di produksi**, dan kegagalannya baru terlihat setelah ada kandidat yang membuka
+tesnya dan menemukan kotak kosong.
+
+Runner-nya memakai `<img>` biasa, **bukan `next/image`**: pengoptimal gambar Next
+melayani hasilnya lewat URL-nya sendiri yang tidak memeriksa token.
+
+#### Kunci jawaban DISIMPAN — menyimpang dari Kraepelin, dan harus begitu
+
+Kraepelin menghitung kuncinya ulang dari soalnya setiap kali, supaya kotak dan
+kunci tidak mungkin berselisih. Di CFIT itu tidak mungkin: jawaban benar soal
+gambar tidak bisa diturunkan dari apa pun yang ada di database — ia keputusan
+penyusun tesnya. Yang bisa dijaga hanyalah **satu sumber tunggal**,
+`prisma/data/cfit-kunci.csv`, lewat importer.
+
+Kuncinya tersimpan sebagai `TestItemOption.weight = 1`. **Kolom itu tidak boleh
+sampai terkirim ke browser.** Halaman attempt memetakan pilihan menjadi huruf
+saja sebelum menyerahkannya ke runner; mengirim seluruh objek pilihan berarti
+mengirimkan kunci CFIT ke setiap kandidat — tidak terlihat di layar, tapi terbaca
+oleh siapa pun yang membuka sumber halamannya.
+
+#### Sebagian soal punya DUA kunci
+
+Seluruh 14 soal bagian 2 (klasifikasi) berkunci ganda. **Menjawab salah satunya
+sudah dihitung benar** — aturan HRD, dan kandidat memang cuma bisa memilih satu.
+Ini menyimpang dengan sengaja dari lembar CFIT umum yang meminta dua jawaban;
+jangan "membetulkannya" jadi harus dua-duanya, karena runner-nya hanya menerima
+satu pilihan dan akibatnya semua orang salah. `verify:cfit` menguncinya.
+
+#### Empat bagian, masing-masing punya VIDEO instruksi dan waktunya sendiri
+
+| Bagian | Jenis soal | Soal | Pilihan | Waktu |
+|---|---|---|---|---|
+| 1 | Seri gambar | 1–13 | a–f | 3 menit |
+| 2 | Klasifikasi | 14–27 | a–e | 4 menit |
+| 3 | Matriks | 28–40 | a–f | 3 menit |
+| 4 | Kondisi | 41–50 | a–e | 2,5 menit |
+| | | **50** | | **12,5 menit** |
+
+Ditetapkan HRD 21 Agustus 2026. Angkanya di `prisma/data/cfit-bagian.csv`,
+**bukan di kode** — lamanya bagian ikut menentukan hasil, jadi ia angka
+psikometri. Tabel konversi IQ diturunkan dari pengerjaan dengan waktu ini:
+menambah satu menit membuat jumlah benar naik dan IQ ikut naik **tanpa
+memunculkan error apa pun**.
+
+**TIDAK ADA PERPINDAHAN OTOMATIS ANTAR BAGIAN.** Sebelum tiap bagian ada layar
+instruksi berisi videonya sendiri, dan **selama di layar itu tidak ada waktu yang
+berjalan**. Waktu bagian mulai tepat saat kandidat menekan "Mulai bagian ini".
+Begitu habis, bagian itu tertutup selamanya dan kandidat dibawa ke layar
+instruksi bagian berikutnya — berhenti di situ sampai ia menekan tombolnya lagi.
+
+Rancangan pertama (21 Agu 2026, pagi) memindahkan bagian sendiri pada detik
+ke-180, 420, dan 600. Itu masuk akal selagi tidak ada instruksi di antaranya, tapi
+begitu tiap bagian punya videonya, perpindahan otomatis berarti video bagian
+berikutnya diputar sementara waktunya sudah berjalan. Yang habis adalah waktu
+mengerjakan soal, dan kandidat tidak punya cara menghentikannya. **Jangan
+mengembalikannya.**
+
+Di dalam bagian yang sedang berjalan kandidat bebas maju, kembali, dan mengubah
+jawaban. **Tidak ada tombol kirim** — tes berhenti sendiri setelah bagian terakhir
+habis. Tombol kirim hanya akan berarti "buang sisa waktu saya", dan kandidat yang
+menekannya karena mengira sudah selesai kehilangan bagian berikutnya.
+
+##### Waktu tiap bagian dicatat server: tabel `attempt_sections`
+
+Karena jeda antar bagian ditentukan kandidatnya sendiri, batas tiap bagian
+**tidak bisa** dihitung dari `TestAttempt.startedAt`. Ia dicatat saat tombol
+Mulai ditekan: satu baris per bagian, berisi lamanya (DISALIN, bukan dibaca ulang
+dari config saat dinilai — alasannya sama seperti `TestAttempt.durationSeconds`)
+dan `deadline_at`.
+
+**`UNIQUE (test_attempt_id, bagian)` yang membuat "mulai bagian" idempoten.**
+Menekan tombolnya dua kali atau memuat ulang halaman tidak memberi waktu baru,
+dan yang menjaganya database — bukan pemeriksaan di aplikasi yang dua permintaan
+bersamaan bisa sama-sama lolos. Route-nya menangani P2002 dengan mengembalikan
+baris yang sudah ada, bukan dengan mengulang penulisan.
+
+Ini **satu-satunya tempat skema berubah karena satu jenis test**, dan pernyataan
+lama "menambah jenis tes tidak mengubah tabel database" sekarang punya satu
+pengecualian. Yang berubah bukan bentuk soal atau skornya, melainkan bentuk
+**waktunya** — dan waktu memang dipegang server, bukan browser.
+
+Tiga aturan yang dijaga `POST …/attempt/[attemptId]/bagian/[nomor]`, semuanya di
+`bolehMulaiBagianCfit()` dan diuji `verify:cfit`:
+
+- **Bagian yang sudah pernah dimulai tidak bisa dimulai lagi.** Kalau boleh,
+  memuat ulang halaman mengembalikan seluruh waktunya.
+- **Tidak bisa melompati bagian.** Urutannya bagian dari tesnya.
+- **Tidak bisa memulai selagi ada yang berjalan.** Dua bagian terbuka bersamaan
+  di dua tab berarti satu waktu dipakai mengerjakan dua-duanya.
+
+Route jawaban menolak dua keadaan, dengan kode yang berbeda supaya bisa
+dibedakan saat menelusuri: `BAGIAN_BELUM_MULAI` dan `BAGIAN_LEWAT`. Yang pertama
+berarti ada yang menjawab soal bagian yang belum dibuka — itu bukan kelambatan
+jaringan, itu seseorang menemukan cara melihat soalnya lebih dulu.
+
+Kenapa penjagaan ini tidak ada di tes lain: skor DISC/Belbin/PAPI ipsatif, jadi
+waktu berlebih tidak membuat siapa pun "lebih baik" dari orang lain. IQ CFIT
+justru dibuat untuk dibandingkan, dan waktu tambahan langsung menaikkan angkanya.
+
+##### `durationSeconds` di CFIT adalah batas luar, BUKAN lamanya tes
+
+45 menit, jauh di atas 12,5 menit waktu mengerjakan. Selisihnya untuk menonton
+video beserta jeda menyiapkan diri — tidak dihitung waktu bagian, tapi tetap
+memakan umur attempt. Kalau terlampaui, attempt ditutup server di tengah tes, dan
+itu tidak bisa diulang.
+
+Batas ini juga **satu-satunya yang membatasi berapa lama kandidat boleh berhenti
+di layar instruksi**. Pada tes yang diawasi, yang mengaturnya pengawas; di sini
+tidak ada pengawas. Kalau videonya ternyata panjang, **naikkan `durationSeconds`**
+— jangan mengurangi lamanya bagian. Importer memperingatkan kalau angkanya kurang
+dari dua kali waktu mengerjakan.
+
+##### Video instruksi dilayani dari server sendiri, bukan YouTube
+
+Kolom `video` di `cfit-bagian.csv`, berkasnya di `prisma/data/cfit-video/`.
+**Sekarang masih kosong** — videonya belum ada, dan layar instruksinya tetap
+muncul serta tetap menunggu tombol Mulai, hanya tanpa videonya.
+
+Alasan tidak menanam dari YouTube sama seperti font Montserrat yang berkasnya
+ikut terbit alih-alih dimuat dari Google: halaman kandidat tidak melakukan satu
+pun permintaan ke server luar. Video yang ditanam dari YouTube berarti setiap
+pelamar dikirim ke Google beserta alamat halaman tesnya — dan alamat itu memuat
+tanda tangan sesinya. Kalau HRD lebih suka YouTube, **bicarakan dulu**; yang
+ditukar adalah privasi pelamar dengan kemudahan mengunggah.
+
+Route videonya mencocokkan nama berkas ke daftar di **config test itu**, bukan
+sekadar memeriksa bentuk namanya. Tanpa itu, apa pun yang berakhiran `.mp4` di
+folder itu bisa diminta siapa saja yang punya satu token sah.
+
+Berkasnya dibaca seluruhnya ke memori, **tanpa dukungan `Range`** — jadi peramban
+tidak bisa melompat ke tengah video dan berkasnya harus kecil. Itu batasan yang
+dipilih sadar. Kalau videonya nanti besar, yang benar bukan menambal fungsinya
+melainkan memindahkannya ke penyimpanan yang memang melayani video.
+
+Hal lain yang perlu diingat:
+
+- **Runner mengukur selisih jam browser terhadap jam server** tiap 15 detik, dari
+  `serverNow` pada route `/time`. Batas bagian datang sebagai waktu MUTLAK, jadi
+  menghitung sisanya dengan jam browser apa adanya akan salah sebanyak selisih
+  kedua jam itu — kandidat yang jamnya mundur lima menit melihat sisa waktu lima
+  menit lebih banyak, lalu kehilangan jawabannya di server.
+- **Melanjutkan setelah putus memakai jam server.** Batasnya sudah tercatat sejak
+  tombol Mulai ditekan, jadi menutup browser bukan cara mendapat waktu tambahan
+  — dan bagian yang belum dimulai tetap menampilkan layar instruksinya.
+- **Kelonggaran 10 detik** di server (`KELONGGARAN_BAGIAN_DETIK`), hanya untuk
+  batas ATAS. Batas bawah tidak perlu diperiksa: barisnya baru ada setelah
+  bagiannya dimulai, jadi "terlalu awal" tidak mungkin.
+- **Sisa waktu bagian DITAMPILKAN**, berbeda dari Kraepelin yang menyembunyikan
+  hitungan menuju batas. Di Kraepelin, mengetahui batas memungkinkan kandidat
+  mengulur supaya soal yang sulit yang hangus. Di sini tidak ada yang bisa
+  disiasati — ia bebas menjawab soal mana pun di bagiannya kapan pun.
+- **Runner menolak berjalan kalau config tidak punya daftar bagian.** Ia tidak
+  punya angka bawaan: waktu yang dikarang program menghasilkan IQ yang tidak sah.
+- **Nomor pada gambar berbeda dari nomor global.** Lembar CFIT menomori ulang
+  soalnya tiap bagian, jadi soal ke-15 bertulis "2". Karena runner hanya
+  menampilkan soal bagian yang berjalan, yang dipakai di layar adalah nomor dalam
+  bagiannya — dan itu memang angka yang sama dengan yang tercetak di gambarnya.
+
+#### Kedua ujung tabel IQ berupa BATAS, bukan angka
+
+| Jumlah benar | Hasil |
+|---|---|
+| 0–6 | **di bawah IQ 55** |
+| 7–49 | angka, 55 sampai 183 |
+| 50 | **di atas IQ 183** |
+
+Begitulah HRD menyatakannya (21 Agustus 2026), dan angka persisnya tidak
+diberikan. Baris batas **tidak menyimpan angka** (`normedScore = null`); yang
+tersimpan labelnya, dan engine mengembalikannya sebagai `iqTeks` dengan
+`iqBerupaBatas = true`.
+
+Kalau batas ditulis sebagai angka, "di bawah 55" tersimpan sebagai 55 dan akan
+ikut terhitung begitu ada yang merata-ratakan IQ sekelompok kandidat — tanpa ada
+yang menyadarinya. Karena itu `resolveScale()` di kontrak norma sekarang
+mengembalikan `label` juga: ada baris norma yang bicara tanpa memberi angka.
+Engine lain mengabaikan kolom itu dan menyusun labelnya sendiri.
+
+**Tiga keadaan, dan ketiganya berbeda arti** — jangan disatukan:
+
+```
+iq = 100, iqTeks "IQ 100"           angka dari tabel
+iq = null, iqTeks "di bawah IQ 55"  tabelnya bicara, tapi berupa batas
+iq = null, iqTeks null              tabelnya tidak punya baris sama sekali
+```
+
+Yang ketiga semestinya tidak mungkin — importer menolak tabel yang berlubang,
+diperiksa angka per angka dari 0 sampai jumlah soal — jadi kalau muncul, normanya
+disunting langsung di database.
+
+**Jangan menebak angka untuk mengisi batas.** Kenaikan IQ pada tabel itu tidak
+tetap: sebagian besar naik 3–4 poin per jawaban, tetapi 27→28 hanya naik 1
+(116 → 117), dan 21→22 naik 4 sementara 22→23 naik 3. Garis lurus yang ditarik
+dari ujung-ujungnya berbeda dari tabel aslinya di banyak tempat.
+
+**Batas kategori IQ belum ada.** Tidak ada "rata-rata", "di atas rata-rata", atau
+sebutan tingkatan apa pun — HRD belum memberikannya, dan menyusunnya sendiri
+berarti menerbitkan penilaian yang bukan milik siapa pun.
+
+#### Yang tidak boleh ditambahkan ke perhitungannya
+
+Tidak ada denda untuk jawaban salah, tidak ada bobot per bagian, tidak ada
+penyesuaian menurut waktu atau jumlah soal yang tidak terjawab. Itu memang isi
+lembar HRD. Soal yang tidak dijawab **bukan** jawaban salah — ia hanya tidak
+menambah jumlah benar, dan hanya jumlah benar yang menentukan IQ.
+
+Jumlah benar per bagian **dihitung dan ditampilkan**, tapi tidak ikut menentukan
+IQ. Ia bacaan tambahan, dan jumlah soal serta waktunya berbeda tiap bagian — jadi
+angkanya tidak bisa dibandingkan antar bagian tanpa memperhatikan penyebutnya.
+
+Soal tanpa kunci **dikeluarkan** dari hitungan beserta peringatan, bukan dianggap
+salah — itu cacat data, bukan kesalahan kandidat. Pilihan yang tidak ada pada
+soal itu justru dihitung **salah** dan ditandai: di situ soalnya utuh dan
+kandidat benar-benar mengirim sesuatu.
+
 ### Corong rekrutmen: tahap dihitung, tidak disimpan
 
 Perjalanan kandidat — lamaran → tes → interview → penawaran → masuk kerja —
@@ -486,17 +746,92 @@ Paket tes dirujuk lewat **kode** test (`position_tests.test_code` →
 `test_definitions.code`), bukan id — kode tidak pernah berganti sepanjang umur
 satu test, jadi rujukannya tidak basi setelah bank soalnya diperbarui.
 
+Sejak 22 Agustus 2026 lowongan juga menyimpan **naskah perjanjian** (`naskah_id`,
+satu) dan **paket form screening** (`position_screening_forms`, beberapa, urut).
+Keduanya menunjuk baris **akar** di pustaka, bukan versi tertentu — beda dari
+paket tes yang menunjuk kode, dan bedanya beralasan: kode tes tidak pernah
+berganti, sedangkan judul naskah dikarang orang dan pasti disunting suatu hari.
+Aturannya di `src/lib/screening-paket.ts`. Inilah yang menjawab kebutuhan HRD
+"lowongan A memakai tes a,b,c dan form a,b,c".
+
 Paket itu **usulan, bukan paksaan**: panel pembuatan link mengisinya lebih dulu
 dan menang atas tebakan riwayat, tetapi HRD masih boleh mengubahnya. Kalau
 dipaksakan, orang akan membuat lowongan palsu demi menyiasatinya.
 
-### Form screening berversi, dan versi terbit tidak pernah disunting
+### Pustaka naskah & form screening (22 Agustus 2026)
 
 Naskah perjanjian awal + pertanyaan screening disusun HRD lewat layar
-(`/hrd/screening`), bukan lewat berkas data + importer. Ini **pengecualian yang
-disengaja** dari aturan "data psikometri adalah berkas": HRD mengoperasikan
-aplikasi ini sepenuhnya lewat UI, dan naskah yang perlu terminal untuk
-memperbaruinya tidak akan pernah diperbarui.
+(`/hrd/screening`, judulnya **Dokumen & Form**), bukan lewat berkas data +
+importer. Ini **pengecualian yang disengaja** dari aturan "data psikometri adalah
+berkas": HRD mengoperasikan aplikasi ini sepenuhnya lewat UI, dan naskah yang
+perlu terminal untuk memperbaruinya tidak akan pernah diperbarui.
+
+**DUA pustaka yang berdiri sendiri, bukan satu form tunggal.** Sebelum 22 Agustus
+2026 naskah dan daftar pertanyaan duduk di satu baris `screening_forms` yang sama
+dan hanya satu yang `isActive` di seluruh aplikasi. Itu cukup selama semua
+lowongan memakai naskah yang sama — dan HRD butuh naskah berbeda per jenjang
+jabatan serta pertanyaan kompetensi berbeda per posisi.
+
+| | Tabel | Isinya |
+|---|---|---|
+| Naskah perjanjian | `agreement_docs` | judul + naskah + tulisan kedua tombol + pesan penutup |
+| Form pertanyaan | `screening_forms` | judul + `jenis` + daftar `screening_questions` |
+
+`JenisForm` hanya punya **dua** nilai: `LANJUTAN` dan `KOMPETENSI`. "Pertanyaan
+utama" **bukan** nilai enum dengan sengaja — empat isian bakunya melekat pada
+kandidat dan lowongan (`ISIAN_BAKU`), dan kalau HRD bisa menyusun versinya
+sendiri, form kehilangan satu-satunya cara mengenali siapa yang mengisi.
+
+**Satu naskah/form = satu KELUARGA baris berversi**, ditandai `akarId`:
+
+- Versi pertama jadi **akar** (`akarId` null); versi berikutnya menunjuk akar itu.
+- **Yang ditunjuk lowongan adalah akarnya, bukan versinya.** Kalau menunjuk
+  versi, menerbitkan naskah baru tidak akan pernah sampai ke kandidat dan tidak
+  ada layar yang menyebutkan kenapa.
+- Nomor versi dihitung **per keluarga**. Kalau menyeluruh, naskah Staff melompat
+  dari v1 ke v5 hanya karena naskah lain ikut diterbitkan di antaranya.
+- `isActive` juga **per keluarga** — bukan satu yang aktif di seluruh aplikasi.
+- Sengaja **bukan** tabel "keluarga" tersendiri: tabel yang isinya cuma id akan
+  ikut di setiap kueri tanpa menambah satu keterangan pun. Gantinya, akar yang
+  masih ditunjuk versi lain **tidak bisa dihapus** (dijaga `screening-store.ts`).
+
+**Lowongan yang menentukan isi tautan satu kandidat**, bukan "form yang aktif":
+`positions.naskah_id` (satu naskah) + `position_screening_forms` (beberapa form,
+urut). Rinciannya di "Lowongan adalah data" di atas.
+
+**Kandidat menerima SATU tautan** yang memuat naskah + semua formnya berurutan.
+Tiga tautan untuk satu orang berarti dua di antaranya pasti ada yang lupa dibuka,
+dan yang gugur karena itu bukan orang yang tidak memenuhi syarat.
+
+**Nomor pertanyaan dihitung menyeluruh, bukan per form** — di halaman kandidat,
+di server, dan di layar tinjauan HRD. Kalau per form, pesan "pertanyaan 2 belum
+dijawab" muncul untuk tiga kotak berbeda di satu halaman dan yang membacanya
+tidak punya cara mengetahui yang mana. `pertanyaanTautan()` di
+`screening-link.ts` yang meratakannya.
+
+**Paket form yang KOSONG bukan kelalaian.** Empat isian baku selalu ikut, jadi
+tautan berisi naskah + empat isian sudah sah dikirim — dan itu memang bentuk
+yang berlaku sebelum pustaka form ada. Yang **menghalangi** hanya naskah:
+lowongan tanpa naskah, atau naskah yang belum punya versi terbit, membuat
+`terbitkanTautan()` menolak beserta kalimat yang menyebut halaman mana yang harus
+dibuka. Form yang ada di paket tapi belum terbit **dilewati**, bukan menghalangi,
+dan yang dilewati disebutkan namanya.
+
+**Pustaka berangkat kosong, dan tidak diisi contoh** (keputusan 22 Agustus 2026).
+Pertanyaan kompetensi adalah alat penilaian — orang digugurkan berdasarkan
+jawabannya. Contoh yang sudah terpasang akan dipakai apa adanya oleh orang yang
+menganggapnya sudah disetujui seseorang, dan tidak ada error yang muncul saat itu
+terjadi. Aturannya sama dengan angka psikometri: kalau sumbernya belum ada,
+biarkan kosong dan katakan kosong.
+
+**Bentuk jawaban `TAUTAN`** untuk portofolio: memeriksa susunan alamatnya saat
+dikirim, hanya menerima `http`/`https`, dan melengkapi awalan yang tidak
+ditulis (`github.com/x` → `https://github.com/x`). Bukan teks singkat, karena
+tautan yang salah ketik baru ketahuan saat HRD mengekliknya dan menemukan halaman
+kosong. Selain http/https ditolak, dan itu bukan kehati-hatian berlebihan:
+jawabannya ditampilkan sebagai tautan yang bisa diklik di layar yang sudah login.
+**Unggah berkas belum ada di aplikasi ini** — lihat A10 di
+`docs/rencana-pengembangan.md`.
 
 Dua keadaan, bedanya tegas:
 
@@ -517,10 +852,11 @@ Nomor versi diberikan **saat terbit**, bukan saat draf dibuat. Kalau diberikan
 lebih awal, draf yang dibatalkan meninggalkan nomor berlubang, dan "versi 3" yang
 tidak pernah ada akan ditanyakan orang setiap kali riwayat dibaca.
 
-**Draf paling banyak satu.** Dua draf berarti dua naskah yang kelihatan
-sama-sama siap, dan tidak ada layar yang bisa memberi tahu mana yang akan terbit.
-Draf baru **disalin** dari versi aktif — perubahan naskah hampir selalu berupa
-penyesuaian satu-dua kalimat.
+**Draf paling banyak satu per naskah/form.** Dua draf berarti dua naskah yang
+kelihatan sama-sama siap, dan tidak ada layar yang bisa memberi tahu mana yang
+akan terbit. Draf baru **disalin** dari versi aktif — perubahan naskah hampir
+selalu berupa penyesuaian satu-dua kalimat. "Tambah naskah" berbeda dari "buat
+versi baru": yang pertama mulai dari kosong, yang kedua menyalin.
 
 **Empat isian baku** (nama, jenjang jabatan, posisi, email) ada di `ISIAN_BAKU`
 (`src/lib/screening.ts`), bukan sebagai `ScreeningQuestion`. Keempatnya melekat
@@ -568,12 +904,15 @@ sudah berakibat, satu klik mesin bisa mematikan lamaran orang tanpa ada yang
 tahu. `first_access_at` dipisah dari `last_access_at` karena "belum pernah
 dibuka" adalah satu-satunya pertanda awal bahwa tautannya tidak sampai.
 
-**Naskahnya dibekukan saat tautan diterbitkan**, bukan saat dijawab —
-`form_id` disimpan sejak awal. Kalau dibaca ulang saat dijawab, orang yang
-menerima tautan hari ini bisa membaca naskah yang baru terbit besok. Ini
-sejalan dengan sesi tes: mengganti yang aktif tidak mengubah tautan yang sudah
-terbit. Ikutannya, `screening_forms` yang sudah dijawab **tidak bisa dihapus**
-(foreign key `RESTRICT`).
+**Naskah DAN daftar formnya dibekukan saat tautan diterbitkan**, bukan saat
+dijawab — `agreement_id` beserta baris `screening_submission_forms` disimpan sejak
+awal. Kalau dibaca ulang dari paket lowongan saat dijawab, orang yang menerima
+tautan hari ini bisa membaca naskah yang baru terbit besok, dan menjawab
+pertanyaan yang baru ditambahkan sesudah tautannya dikirim — lalu jawaban dua
+orang untuk lowongan yang sama tidak bisa disandingkan lagi. Ini sejalan dengan
+sesi tes: mengganti yang aktif tidak mengubah tautan yang sudah terbit.
+Ikutannya, naskah dan form yang sudah terkirim **tidak bisa dihapus** (foreign
+key `RESTRICT`).
 
 **Sekali dijawab, tidak bisa diubah.** Kiriman kedua ditolak, bukan menimpa —
 dijaga lewat syarat `status = MENUNGGU` di dalam perintah tulisnya sendiri, bukan
@@ -830,7 +1169,11 @@ menunggu HRD.
 - **Skor DISC/Belbin/PAPI bersifat ipsatif** — bermakna relatif antar dimensi
   pada orang yang sama, bukan perbandingan antar kandidat. Jangan menambahkan
   perbandingan antar kandidat berdasarkan skor mentah tanpa membicarakannya
-  dulu.
+  dulu. **IQ CFIT satu-satunya pengecualian**: ia berasal dari tabel konversi dan
+  memang dibuat untuk dibandingkan antar orang. Kalimat "skor test ini ipsatif"
+  di layar mana pun harus menyebut pengecualian itu — menyamakan keduanya membuat
+  yang satu berhenti dipakai semestinya dan yang lain dipakai untuk hal yang
+  tidak bisa ditanggungnya.
 - Repo ini dikerjakan di Windows; `.gitattributes` menormalkan akhir baris.
 
 ## Dokumen lain

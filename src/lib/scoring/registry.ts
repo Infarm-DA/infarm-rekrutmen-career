@@ -1,5 +1,6 @@
 import { ScoringMethod } from '@prisma/client';
 import type { ScoringEngine } from './types';
+import { scoreCfit } from './cfit';
 import { scoreDisc } from './disc';
 import { scoreBelbin } from './belbin';
 import { scoreKraepelin } from './kraepelin';
@@ -34,6 +35,11 @@ const engines: Partial<Record<ScoringMethod, Record<string, ScoringEngine>>> = {
   // membaca, bukan kecepatan berhitung. Angkanya tidak boleh dibandingkan.
   [ScoringMethod.KRAEPELIN_GRID_ACCURACY]: {
     v1: scoreKraepelinGrid,
+  },
+  // CFIT — jumlah benar diubah jadi IQ lewat tabel norma. Sebagian soal punya
+  // lebih dari satu kunci; menjawab salah satunya sudah dihitung benar.
+  [ScoringMethod.CFIT_IQ]: {
+    v1: scoreCfit,
   },
   // [ScoringMethod.HOLLAND_RIASEC_COUNT]: { v1: scoreHolland },
 };

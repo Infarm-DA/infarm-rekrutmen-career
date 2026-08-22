@@ -52,7 +52,7 @@ export default async function HalamanScreening({ params }: { params: { token: st
               Baca ulang naskah yang Anda setujui
             </summary>
             <div className="mt-2 max-h-80 overflow-y-auto whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-700">
-              {t.form.naskah}
+              {t.agreement.naskah}
             </div>
           </details>
         )}
@@ -78,13 +78,21 @@ export default async function HalamanScreening({ params }: { params: { token: st
   return (
     <FormScreeningKandidat
       token={params.token}
-      form={{
-        judul: tautan.form.judul,
-        versi: tautan.form.version,
-        naskah: tautan.form.naskah,
-        labelSetuju: tautan.form.labelSetuju,
-        labelTolak: tautan.form.labelTolak,
-        pertanyaan: tautan.form.pertanyaan.map((p) => ({
+      naskah={{
+        judul: tautan.agreement.judul,
+        versi: tautan.agreement.version,
+        isi: tautan.agreement.naskah,
+        labelSetuju: tautan.agreement.labelSetuju,
+        labelTolak: tautan.agreement.labelTolak,
+      }}
+      /* Beberapa form dalam SATU tautan (22 Agustus 2026). Urutannya dibekukan
+         saat tautan diterbitkan, jadi yang di layar sama dengan yang dicatat —
+         dan nomor pertanyaannya dihitung menyeluruh, bukan per form, supaya
+         pesan "pertanyaan 2 belum dijawab" hanya menunjuk satu kotak. */
+      forms={tautan.forms.map((f) => ({
+        judul: f.form.judul,
+        versi: f.form.version,
+        pertanyaan: f.form.pertanyaan.map((p) => ({
           id: p.id,
           label: p.label,
           bentuk: p.bentuk,
@@ -92,7 +100,7 @@ export default async function HalamanScreening({ params }: { params: { token: st
           pilihan: p.pilihan,
           wajib: p.wajib,
         })),
-      }}
+      }))}
       isianBaku={ISIAN_BAKU.map((i) => ({ kunci: i.kunci, label: i.label }))}
       pilihan={pilihan}
       awal={awal}

@@ -26,6 +26,31 @@ export type BarisLowongan = {
   kuota: number | null;
   status: StatusLowongan;
   paket: { kode: string; nama: string; aktif: boolean }[];
+
+  // ----------------------------------------------------------------
+  // Naskah & form screening (22 Agustus 2026)
+  //
+  // Keduanya menunjuk baris AKAR di pustaka, bukan versi tertentu — jadi
+  // menerbitkan versi baru langsung berlaku untuk semua lowongan yang
+  // memakainya, tanpa ada yang harus kembali ke halaman ini.
+  // ----------------------------------------------------------------
+
+  /** Akar naskah yang dipakai, atau null kalau belum dipilih. */
+  naskahId: string | null;
+  /** Judul naskah yang berlaku sekarang — dibaca, bukan disimpan di sini. */
+  naskahJudul: string | null;
+  /** Naskahnya sudah punya versi terbit. Kalau tidak, tautan akan ditolak. */
+  naskahSiap: boolean;
+  /** Paket form, urut sesuai urutan tampil di halaman kandidat. */
+  paketForm: { akarId: string; judul: string; siap: boolean }[];
+};
+
+/** Satu pilihan di pustaka: yang disimpan adalah `akarId`-nya. */
+export type PilihanPustaka = {
+  akarId: string;
+  judul: string;
+  /** Nomor versi yang sedang aktif; null berarti belum ada yang terbit. */
+  versiAktif: number | null;
 };
 
 const WARNA_STATUS: Record<StatusLowongan, string> = {
@@ -58,6 +83,10 @@ type RincianDraft = {
   closeAt: string;
   kuota: string;
   paket: string[];
+  /** Akar naskah; kosong berarti belum dipilih. */
+  naskahId: string;
+  /** Akar form, urut. */
+  paketForm: string[];
 };
 
 function draftDari(b: BarisLowongan): RincianDraft {
@@ -68,6 +97,8 @@ function draftDari(b: BarisLowongan): RincianDraft {
     closeAt: b.closeAt ?? '',
     kuota: b.kuota === null ? '' : String(b.kuota),
     paket: b.paket.map((p) => p.kode),
+    naskahId: b.naskahId ?? '',
+    paketForm: b.paketForm.map((f) => f.akarId),
   };
 }
 
@@ -87,12 +118,23 @@ function draftDari(b: BarisLowongan): RincianDraft {
 export default function LowonganManager({
   baris,
   pilihanTest,
+  pilihanNaskah,
+  pilihanForm,
   belumDipetakan,
   admin,
 }: {
   baris: BarisLowongan[];
   /** Seluruh test yang terdaftar, yang dimatikan sekalipun. */
   pilihanTest: PilihanTest[];
+  /**
+   * Isi pustaka naskah & form — yang belum terbit IKUT, dengan penandanya.
+   *
+   * HRD sering menyiapkan lowongan dan naskahnya berbarengan, dan
+   * menyembunyikan yang masih draf berarti ia harus mengingat sendiri untuk
+   * kembali ke sini setelah menerbitkannya.
+   */
+  pilihanNaskah: PilihanPustaka[];
+  pilihanForm: PilihanPustaka[];
   /** Ketikan bebas dari lamaran lama yang belum punya lowongan bakunya. */
   belumDipetakan: { teks: string; jumlah: number }[];
   admin: boolean;
@@ -177,6 +219,24 @@ export default function LowonganManager({
       `paket-${b.id}`,
     );
     if (!paketOut) return;
+
+    // Naskah & form screening: permintaan ketiga, alasan yang sama seperti
+    // pemisahan di atas — pilihan naskah bisa ditolak sendiri (naskah yang
+    // dipilih ternyata sudah tidak ada), dan penolakannya tidak boleh ikut
+    // membuang tanggal yang sudah benar.
+    const screeningOut = await panggil(
+      `/api/hrd/lowongan/${b.id}`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'SCREENING',
+          naskahId: draft.naskahId || null,
+          formIds: draft.paketForm,
+        }),
+      },
+      `screening-${b.id}`,
+    );
+    if (!screeningOut) return;
 
     setRinciId(null);
     setKabar(`Rincian “${b.nama}” tersimpan.`);
@@ -327,6 +387,27 @@ export default function LowonganManager({
                         ))}
                       </span>
                     )}
+
+                    {/* Naskah & form screening ditaruh di sel yang sama dengan
+                        paket tes, bukan di kolom sendiri: ketiganya menjawab
+                        satu pertanyaan — "apa yang diterima kandidat lowongan
+                        ini" — dan memisahkannya membuat HRD harus menyandingkan
+                        dua kolom untuk tahu apakah lowongannya sudah siap. */}
+                    <span className="mt-1.5 block text-xs">
+                      {b.naskahId === null ? (
+                        <span className="text-amber-700">⚠ naskah belum dipilih</span>
+                      ) : (
+                        <span className={b.naskahSiap ? 'text-slate-500' : 'text-amber-700'}>
+                          Naskah: {b.naskahJudul ?? '(tanpa judul)'}
+                          {!b.naskahSiap && ' ⚠ belum terbit'}
+                        </span>
+                      )}
+                      {b.paketForm.length > 0 && (
+                        <span className="mt-0.5 block text-slate-400">
+                          Form: {b.paketForm.map((f) => f.judul + (f.siap ? '' : ' ⚠')).join(' · ')}
+                        </span>
+                      )}
+                    </span>
                   </td>
 
                   <td className={`${selIsi} tabular-nums text-slate-600`}>{b.lamaran}</td>
@@ -462,7 +543,14 @@ export default function LowonganManager({
           draft={draft}
           ubahDraft={ubahDraft}
           pilihanTest={pilihanTest}
-          menyimpan={busy?.startsWith('rinci-') || busy?.startsWith('paket-') || false}
+          pilihanNaskah={pilihanNaskah}
+          pilihanForm={pilihanForm}
+          menyimpan={
+            busy?.startsWith('rinci-') ||
+            busy?.startsWith('paket-') ||
+            busy?.startsWith('screening-') ||
+            false
+          }
           onSimpan={() => simpanRincian(baris.find((b) => b.id === rinciId)!)}
           onBatal={() => setRinciId(null)}
         />
@@ -512,6 +600,8 @@ function EditorRincian({
   draft,
   ubahDraft,
   pilihanTest,
+  pilihanNaskah,
+  pilihanForm,
   menyimpan,
   onSimpan,
   onBatal,
@@ -520,12 +610,26 @@ function EditorRincian({
   draft: RincianDraft;
   ubahDraft: (bagian: Partial<RincianDraft>) => void;
   pilihanTest: PilihanTest[];
+  pilihanNaskah: PilihanPustaka[];
+  pilihanForm: PilihanPustaka[];
   menyimpan: boolean;
   onSimpan: () => void;
   onBatal: () => void;
 }) {
   const terpilih = draft.paket;
   const belumDipilih = pilihanTest.filter((t) => !terpilih.includes(t.kode));
+
+  const naskahDipilih = pilihanNaskah.find((n) => n.akarId === draft.naskahId) ?? null;
+  const formTerpilih = draft.paketForm;
+  const formBelumDipilih = pilihanForm.filter((f) => !formTerpilih.includes(f.akarId));
+
+  function geserForm(dari: number, ke: number) {
+    if (ke < 0 || ke >= formTerpilih.length) return;
+    const salinan = [...formTerpilih];
+    const [diambil] = salinan.splice(dari, 1);
+    salinan.splice(ke, 0, diambil);
+    ubahDraft({ paketForm: salinan });
+  }
 
   const totalMenit = terpilih.reduce(
     (n, kode) => n + (pilihanTest.find((t) => t.kode === kode)?.menit ?? 0),
@@ -736,6 +840,140 @@ function EditorRincian({
               keluarkan dari paket.
             </p>
           )}
+        </div>
+
+        {/* --- Naskah & form screening --- */}
+        <div className="space-y-3">
+          <div>
+            <p className={labelIsian}>Naskah perjanjian</p>
+            <p className="mt-1 text-xs text-slate-500">
+              Yang disetujui kandidat sebelum tes. <strong>Satu</strong> per lowongan — kalau jenjang
+              yang berbeda memakai naskah berbeda, buat naskahnya di halaman{' '}
+              <strong>Dokumen &amp; Form</strong>.
+            </p>
+            <select
+              value={draft.naskahId}
+              onChange={(e) => ubahDraft({ naskahId: e.target.value })}
+              aria-label="Naskah perjanjian"
+              className={`mt-2 ${kotakIsian}`}
+            >
+              <option value="">— belum dipilih —</option>
+              {pilihanNaskah.map((n) => (
+                <option key={n.akarId} value={n.akarId}>
+                  {n.judul}
+                  {n.versiAktif === null ? ' (belum terbit)' : ` (v${n.versiAktif})`}
+                </option>
+              ))}
+            </select>
+
+            {draft.naskahId === '' && (
+              <p className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                Tanpa naskah, <strong>tautan screening untuk lowongan ini akan ditolak</strong>
+                beserta keterangannya. Lamaran tetap bisa masuk seperti biasa.
+              </p>
+            )}
+
+            {naskahDipilih && naskahDipilih.versiAktif === null && (
+              <p className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                Naskah ini <strong>belum punya versi yang terbit</strong> — masih draf, dan draf
+                tidak bisa dibuka kandidat mana pun. Terbitkan dulu di halaman Dokumen &amp; Form.
+              </p>
+            )}
+          </div>
+
+          <div>
+            <p className={labelIsian}>Form pertanyaan</p>
+            <p className="mt-1 text-xs text-slate-500">
+              Boleh <strong>beberapa</strong>, dan boleh <strong>kosong</strong>: empat isian baku —
+              nama, jenjang jabatan, posisi, email — selalu ikut. Kandidat tetap menerima{' '}
+              <strong>satu tautan</strong>; urutan di bawah ini urutan tampilnya.
+            </p>
+
+            {formTerpilih.length === 0 ? (
+              <p className="mt-2 rounded-xl border border-dashed border-slate-300 px-3 py-4 text-center text-xs text-slate-400">
+                Belum ada form. Tautannya tetap sah — isinya naskah perjanjian dan empat isian baku.
+              </p>
+            ) : (
+              <ol className="mt-2 space-y-1.5">
+                {formTerpilih.map((akarId, i) => {
+                  const f = pilihanForm.find((x) => x.akarId === akarId);
+                  return (
+                    <li
+                      key={akarId}
+                      className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2"
+                    >
+                      <span className="w-5 shrink-0 tabular-nums text-sm font-semibold text-slate-400">
+                        {i + 1}.
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm text-slate-800">
+                          {f?.judul ?? akarId}
+                        </span>
+                        <span className="text-xs text-slate-400">
+                          {f?.versiAktif === null
+                            ? 'belum terbit — akan dilewati'
+                            : `v${f?.versiAktif}`}
+                        </span>
+                      </span>
+                      <span className="flex shrink-0 gap-1">
+                        <button
+                          onClick={() => geserForm(i, i - 1)}
+                          disabled={i === 0}
+                          aria-label={`Naikkan ${f?.judul ?? akarId}`}
+                          className="rounded-lg border border-slate-200 px-2 py-1 text-xs disabled:opacity-30"
+                        >
+                          ▲
+                        </button>
+                        <button
+                          onClick={() => geserForm(i, i + 1)}
+                          disabled={i === formTerpilih.length - 1}
+                          aria-label={`Turunkan ${f?.judul ?? akarId}`}
+                          className="rounded-lg border border-slate-200 px-2 py-1 text-xs disabled:opacity-30"
+                        >
+                          ▼
+                        </button>
+                        <button
+                          onClick={() =>
+                            ubahDraft({ paketForm: formTerpilih.filter((x) => x !== akarId) })
+                          }
+                          aria-label={`Keluarkan ${f?.judul ?? akarId}`}
+                          className="rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-500"
+                        >
+                          ✕
+                        </button>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+
+            {formBelumDipilih.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {formBelumDipilih.map((f) => (
+                  <button
+                    key={f.akarId}
+                    onClick={() => ubahDraft({ paketForm: [...formTerpilih, f.akarId] })}
+                    className={tombolKecil}
+                    title={f.versiAktif === null ? 'Belum terbit — akan dilewati' : undefined}
+                  >
+                    + {f.judul}
+                    {f.versiAktif === null && ' ⚠'}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {formTerpilih.some(
+              (a) => pilihanForm.find((x) => x.akarId === a)?.versiAktif === null,
+            ) && (
+              <p className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                Ada form yang <strong>belum punya versi terbit</strong>. Form itu{' '}
+                <strong>dilewati</strong>, bukan menghalangi — tautannya tetap terbit, dan yang
+                dilewati disebutkan namanya saat tautan dibuat.
+              </p>
+            )}
+          </div>
         </div>
       </div>
 

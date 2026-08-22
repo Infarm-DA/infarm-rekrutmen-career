@@ -6,6 +6,156 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ---
 
+## 22 Agustus 2026
+
+### Pustaka naskah & form screening — Tahap 1 Bagian A
+
+Naskah perjanjian dan pertanyaan screening **berhenti jadi satu form tunggal**.
+Sekarang dua pustaka yang berdiri sendiri, dan tiap lowongan memilih
+kombinasinya: **satu naskah + beberapa form**. Ini yang menjawab kebutuhan HRD
+"lowongan A memakai tes a,b,c dan form a,b,c".
+
+| Yang berubah bagi HRD | |
+|---|---|
+| Halaman `/hrd/screening` | jadi **Dokumen & Form**, dua sub-tab: naskah dan form |
+| Tombol baru | **+ Tambah naskah** dan **+ Tambah form** (judul + isi / pertanyaan) |
+| Halaman Lowongan | memilih **naskah perjanjian** + **paket form**, urut |
+| Halaman kandidat `/s/[token]` | satu tautan, beberapa bagian pertanyaan berurutan |
+| Bentuk jawaban baru | **Tautan (portofolio)** — memeriksa alamatnya, bukan teks bebas |
+
+**Yang menghalangi pengiriman tautan hanya naskah.** Paket form yang kosong sah:
+empat isian baku (nama, jenjang, posisi, email) selalu ikut, jadi tautan berisi
+naskah + empat isian sudah bisa dikirim. Form yang ada di paket tapi belum
+terbit **dilewati**, dan yang dilewati disebutkan namanya — bukan menggagalkan
+pengiriman.
+
+**Pustaka berangkat kosong, dan sengaja tidak diisi contoh.** Pertanyaan
+kompetensi adalah alat penilaian; contoh yang sudah terpasang akan dipakai apa
+adanya oleh orang yang menganggapnya sudah disetujui seseorang.
+
+**Migrasi `20260822000000_pustaka_naskah_form` memindahkan data yang sudah ada** —
+satu-satunya migrasi Bagian A yang begitu. Naskah pada tiap versi `screening_forms`
+dipindahkan ke `agreement_docs` dengan **id yang sama**, jadi persetujuan yang
+sudah tercatat langsung menunjuk naskah yang benar tanpa tabel pemetaan. Versi
+form yang isinya cuma naskah dibuang dari pustaka form; seluruh lowongan yang
+sudah ada langsung memakai naskah yang tadinya aktif menyeluruh, supaya
+pengiriman tidak berhenti untuk semua orang pada saat migrasi dijalankan.
+
+Aturan versi **tidak berubah, hanya jadi per naskah/form**: draf bebas disunting,
+versi terbit beku selamanya, draf paling banyak satu, nomor versi diberikan saat
+terbit. `cek:screening` 119 pemeriksaan, semuanya lolos.
+
+---
+
+## 21 Agustus 2026
+
+### Modul CFIT — tes ke-lima
+
+50 soal **gambar**, empat bagian, keluarannya satu angka **IQ**. Kandidat memilih
+satu huruf per soal; jumlah jawaban benar diubah jadi IQ lewat tabel konversi HRD.
+
+**Empat bagian, masing-masing punya video instruksi dan waktunya sendiri**
+(keputusan HRD, 21 Agu 2026): 3 / 4 / 3 / 2,5 menit — 12,5 menit mengerjakan.
+
+**Tidak ada perpindahan otomatis antar bagian.** Sebelum tiap bagian ada layar
+instruksi berisi videonya, dan selama di layar itu **tidak ada waktu yang
+berjalan**. Waktu bagian mulai tepat saat kandidat menekan "Mulai bagian ini";
+begitu habis, bagian itu **tertutup selamanya** dan kandidat dibawa ke layar
+instruksi berikutnya — berhenti di situ sampai ia menekan tombolnya lagi. Tidak
+ada tombol kirim: tes berhenti sendiri setelah bagian terakhir habis.
+
+Rancangan pertama hari itu memindahkan bagian sendiri pada detik ke-180, 420, dan
+600. Begitu tiap bagian punya videonya, itu berarti video diputar sementara waktu
+mengerjakan sudah berjalan — jadi diganti.
+
+**Tabel baru `attempt_sections`.** Karena jeda antar bagian ditentukan
+kandidatnya sendiri, batas tiap bagian tidak bisa dihitung dari waktu mulai
+attempt; ia dicatat saat tombol Mulai ditekan. `UNIQUE (test_attempt_id, bagian)`
+yang membuatnya idempoten — memuat ulang halaman tidak memberi waktu baru, dan
+yang menjaganya database. Ini **satu-satunya tempat skema berubah karena satu
+jenis test**, dan yang berubah bukan bentuk soalnya melainkan bentuk waktunya.
+
+**Video dilayani dari server sendiri, bukan ditanam dari YouTube** — halaman
+kandidat tidak melakukan satu pun permintaan ke server luar, alasan yang sama
+seperti font yang berkasnya ikut terbit. Kolomnya masih kosong: videonya belum
+ada, dan layar instruksinya tetap muncul tanpa videonya.
+
+**`durationSeconds` CFIT jadi 45 menit**, jauh di atas 12,5 menit mengerjakan.
+Selisihnya untuk menonton video — tidak dihitung waktu bagian, tapi tetap memakan
+umur attempt. Ia juga satu-satunya yang membatasi berapa lama kandidat berhenti di
+layar instruksi.
+
+**Sebagian soal punya dua kunci.** Seluruh 14 soal bagian 2 (klasifikasi);
+menjawab salah satunya sudah dihitung benar (aturan HRD).
+
+**Kedua ujung tabel IQ berupa BATAS, bukan angka**: 0–6 benar "di bawah IQ 55",
+50 benar "di atas IQ 183". Keduanya tersimpan **tanpa angka** dan tampil sebagai
+keterangan apa adanya — kalau ditulis sebagai angka, "di bawah 55" akan ikut
+terhitung sebagai 55 begitu ada yang merata-ratakan IQ sekelompok kandidat.
+
+**Gambar soal dipindahkan keluar dari `public/`.** Sebelumnya 50 berkas ada di
+`public/CFIT/` **dengan kunci jawaban pada nama berkasnya** (`14 B E.jpg`), dan
+apa pun di `public/` terbit ke internet tanpa login. Sekarang berkasnya di
+`prisma/data/cfit/` bernama angka saja dan dilayani lewat route yang memeriksa
+token kandidat atau sesi HRD. Nama-nama lama **tetap ada di riwayat git**
+(commit `c6dd3e7`) — itu tidak bisa diperbaiki lewat kode.
+
+**IQ CFIT satu-satunya angka normatif di aplikasi ini.** Skor DISC, Belbin, dan
+PAPI ipsatif — bermakna antar dimensi pada satu orang. IQ justru dibuat untuk
+dibandingkan antar orang, dan kalimat "skor test ini ipsatif" di halaman hasil
+gabungan sudah diperbaiki supaya menyebut pengecualian itu.
+
+**File utama:** `src/lib/cfit.ts` (bagian, keadaannya, aturan memulainya — murni) ·
+`src/lib/cfit-gambar.ts` · `src/lib/cfit-video.ts` · `src/lib/scoring/cfit.ts` ·
+`prisma/import-cfit.ts` · `prisma/import-cfit-norma.ts` ·
+`src/app/t/[token]/test/[attemptId]/CfitRunner.tsx` ·
+`src/app/hrd/results/[resultId]/CfitProfile.tsx` ·
+`scripts/verify-cfit-scoring.ts` (142 pemeriksaan)
+
+**Route baru:** `POST …/attempt/[attemptId]/bagian/[nomor]` (memulai bagian,
+idempoten) · `GET …/attempt/[attemptId]/gambar/[nomor]` ·
+`GET …/attempt/[attemptId]/video/[nama]` · `GET /api/hrd/cfit/gambar/[nomor]`
+
+**Data:** `prisma/data/cfit-kunci.csv` · `cfit-bagian.csv` · `cfit-norma.csv` ·
+`cfit/01.jpg`…`50.jpg` · `cfit-video/` (masih kosong)
+
+**Migrasi:** `20260821000000_cfit` (nilai baru `TestType.CFIT` dan
+`ScoringMethod.CFIT_IQ`) · `20260821120000_bagian_dimulai` (tabel
+`attempt_sections`).
+
+**Perubahan yang menyentuh modul lain:** `resolveScale()` pada kontrak norma
+sekarang mengembalikan `label` juga — ada baris norma yang bicara tanpa memberi
+angka. Engine lain mengabaikannya dan menyusun labelnya sendiri; tiruan norma di
+`verify:disc` dan `verify:kraepelin-grid` ikut disesuaikan.
+
+**Invariant:** delapan, dan isinya ada di [CLAUDE.md](../CLAUDE.md) bagian *"CFIT:
+soalnya gambar"* — gambar & video tidak boleh di `public/` · kunci jawaban
+(`TestItemOption.weight`) tidak boleh terkirim ke browser · lamanya bagian ada di
+berkas data, bukan kode · **tidak ada perpindahan otomatis antar bagian** · batas
+bagian dicatat server dan "mulai bagian" idempoten lewat UNIQUE · route jawaban
+menolak bagian yang belum dimulai maupun yang sudah lewat · baris batas norma
+tidak menyimpan angka · tidak ada denda/bobot/penyesuaian waktu pada
+perhitungannya.
+
+**Layar "Mulai" tidak lagi menyebut batas luar sebagai durasi.** Untuk CFIT ia
+menyebut "12,5 menit, dibagi 4 bagian (3 / 4 / 3 / 2,5 menit)", bukan 45 menit.
+Angka batas luar akan membuat kandidat mengatur tempo untuk waktu yang tidak pernah
+ia punya — dan tempo adalah hal yang sedang diukur. `StartPanel` kini menerima
+sebutan durasi dan daftar catatan yang bisa diganti per jenis test.
+
+**Belum, dan keduanya tidak menghalangi uji coba:**
+
+(a) **Berkas videonya sendiri.** Kolomnya sudah ada dan importer sudah
+memeriksanya. Tapi sebelum videonya dipasang, penyimpanannya perlu dipindah ke
+Supabase Storage — membungkus video ke dalam fungsi Vercel bisa membuat seluruh
+aplikasi gagal terbit, dan berkas besar masuk riwayat git selamanya. Lihat
+`TODO.md` bagian "CFIT: video instruksi".
+
+(b) **Batas kategori IQ** (mis. mana yang disebut "rata-rata") belum diberikan
+HRD, jadi halaman hasil menampilkan angkanya tanpa sebutan tingkatan.
+
+---
+
 ## 20 Agustus 2026
 
 ### Halaman lamaran: tab mengikuti urutan proses (A3)

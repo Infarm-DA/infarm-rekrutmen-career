@@ -182,8 +182,10 @@ sebagai "Riwayat tindakan pada sesi ini" di halaman detail.
 ```
 prisma/
   schema.prisma            skema database + catatan desain
-  seed.ts                  admin + definisi ketiga test (tanpa item bank)
+  seed.ts                  admin + definisi keenam test (tanpa item bank)
   data/                    SELURUH data psikometri — CSV/TXT/JSON, bukan kode
+  data/cfit/               50 gambar soal CFIT (01.jpg..50.jpg) — SENGAJA bukan di public/
+  data/cfit-video/         video instruksi tiap bagian CFIT — idem, dan masih kosong
   import-*.ts              validator + importer per modul
 src/
   middleware.ts            proteksi /hrd/** dan /api/hrd/**
@@ -206,6 +208,12 @@ src/
       profile-rules.ts     evaluator 40 rumus No Profil (tanpa eval)
       belbin.ts            engine Belbin v1 (rekap poin + peringkat)
       papi.ts              engine PAPI v1 (hitung huruf + kategori norma)
+      kraepelin.ts         engine Kraepelin bentuk kolom v1
+      kraepelin-grid.ts    engine Kraepelin bentuk kotak v1 (Kecepatan & Ketelitian)
+      cfit.ts              engine CFIT v1 (jumlah benar -> IQ)
+    cfit.ts                aturan bentuk CFIT: bagian, jendela waktu — MURNI
+    cfit-gambar.ts         pembaca berkas gambar soal (Node runtime, bukan public/)
+    cfit-video.ts          pembaca berkas video instruksi (idem)
   app/
     t/[token]/             halaman kandidat (tanpa login) + runner per modul
     hrd/                   dashboard HRD (butuh login) + tampilan hasil per modul
@@ -219,7 +227,9 @@ scripts/
 
 Menambah modul test = tambah engine di `scoring/`, daftarkan di
 [registry.ts](src/lib/scoring/registry.ts), tambah berkas data + importer, dan
-tambah komponen runner/hasil. Tabel database tidak berubah.
+tambah komponen runner/hasil. Tabel database hampir selalu tidak berubah — satu
+pengecualian sejauh ini, `attempt_sections` untuk CFIT, dan sebabnya bukan bentuk
+soalnya melainkan bentuk waktunya.
 
 ## Keputusan desain penting
 
@@ -423,6 +433,227 @@ beserta nomor barisnya; `import:` membatalkan seluruh import.
 Durasi 25 menit di [seed.ts](prisma/seed.ts) masih asumsi — HRD memutuskan
 dibiarkan seperti ini dulu (11 Agustus 2026).
 
+## Alur perhitungan CFIT
+
+Berbeda dari empat tes lain: soalnya **gambar**, keluarannya **satu angka IQ**,
+dan angkanya **boleh dibandingkan antar kandidat** — bukan ipsatif.
+
+1. **Baca kunci jawaban.** 50 soal, tiap soal punya lima atau enam pilihan
+   (a–e / a–f) sesuai yang tergambar. Kuncinya dari
+   [cfit-kunci.csv](prisma/data/cfit-kunci.csv), disimpan sebagai `weight = 1`
+   pada `TestItemOption`.
+2. **Cocokkan jawaban kandidat.** Soal yang tidak dijawab **bukan** jawaban
+   salah — ia hanya tidak menambah jumlah benar, dan hanya jumlah benar yang
+   menentukan IQ.
+3. **Jumlah benar → IQ** lewat [cfit-norma.csv](prisma/data/cfit-norma.csv).
+   Tidak ada denda untuk jawaban salah, tidak ada bobot per bagian, tidak ada
+   penyesuaian menurut waktu.
+4. **Jumlah benar per bagian** dihitung dan ditampilkan sebagai bacaan tambahan.
+   Ia **tidak** ikut menentukan IQ.
+
+### Empat bagian, empat waktu, empat video instruksi
+
+| Bagian | Jenis soal | Soal | Pilihan | Waktu |
+|---|---|---|---|---|
+| 1 | Seri gambar | 1–13 | a–f | 3 menit |
+| 2 | Klasifikasi | 14–27 | a–e | 4 menit |
+| 3 | Matriks | 28–40 | a–f | 3 menit |
+| 4 | Kondisi | 41–50 | a–e | 2,5 menit |
+| | | **50** | | **12,5 menit** |
+
+Ditetapkan HRD 21 Agustus 2026, dan ada di
+[cfit-bagian.csv](prisma/data/cfit-bagian.csv) — bukan di kode. **Lamanya bagian
+ikut menentukan hasil**: tabel konversi IQ diturunkan dari pengerjaan dengan
+waktu ini, jadi menambah satu menit membuat jumlah benar naik dan IQ ikut naik
+tanpa memunculkan error apa pun.
+
+**Tidak ada perpindahan otomatis antar bagian.** Sebelum tiap bagian ada layar
+instruksi berisi videonya sendiri, dan **selama di layar itu tidak ada waktu yang
+berjalan**. Waktu bagian mulai tepat saat kandidat menekan "Mulai bagian ini".
+Begitu habis, bagian itu tertutup selamanya dan kandidat dibawa ke layar
+instruksi bagian berikutnya — berhenti di situ sampai ia menekan tombolnya lagi.
+
+Di dalam bagian yang sedang berjalan, kandidat bebas maju, kembali, dan mengubah
+jawaban. Tidak ada tombol kirim: tes berhenti sendiri setelah bagian terakhir
+habis.
+
+Kenapa bukan berpindah sendiri: kalau bagian berikutnya mulai bersamaan dengan
+habisnya yang sekarang, videonya diputar sementara waktunya sudah berjalan. Yang
+habis adalah waktu mengerjakan soal, dan kandidat tidak punya cara
+menghentikannya.
+
+#### Waktu tiap bagian dicatat server
+
+Karena jeda antar bagian ditentukan kandidatnya sendiri, batas tiap bagian tidak
+bisa dihitung dari `TestAttempt.startedAt`. Ia dicatat di tabel
+**`attempt_sections`** saat tombol Mulai ditekan: satu baris per bagian, berisi
+lamanya (disalin, bukan dibaca ulang) dan `deadline_at`.
+
+`UNIQUE (test_attempt_id, bagian)` yang membuat "mulai bagian" **idempoten**:
+menekan tombolnya dua kali atau memuat ulang halaman tidak memberi waktu baru,
+dan yang menjaganya database — bukan pemeriksaan di aplikasi yang dua permintaan
+bersamaan bisa sama-sama lolos.
+
+Ini satu-satunya tempat skema berubah karena satu jenis test. Yang berubah bukan
+bentuk soal atau skornya, melainkan bentuk **waktunya** — dan waktu memang
+dipegang server.
+
+Aturan yang dijaga route `POST …/bagian/[nomor]`, semuanya di
+[src/lib/cfit.ts](src/lib/cfit.ts) dan diuji `verify:cfit`:
+
+- **Bagian yang sudah pernah dimulai tidak bisa dimulai lagi.** Kalau boleh,
+  memuat ulang halaman mengembalikan seluruh waktunya.
+- **Tidak bisa melompati bagian.** Urutannya bagian dari tesnya.
+- **Tidak bisa memulai selagi ada yang berjalan.** Dua bagian terbuka bersamaan
+  di dua tab berarti satu waktu dipakai mengerjakan dua-duanya.
+
+Route jawaban menolak jawaban atas bagian yang **belum dimulai** maupun yang
+waktunya **sudah lewat** (kelonggaran jaringan 10 detik), memakai pembacaan yang
+sama. Tanpa itu, siapa pun yang membuka alat pengembang bisa mengerjakan 50 soal
+tanpa batas waktu. Bedanya dengan tes lain penting: skor DISC/Belbin/PAPI ipsatif
+sehingga waktu berlebih tidak membuat siapa pun "lebih baik" dari orang lain,
+sedangkan IQ CFIT justru dibuat untuk dibandingkan — waktu tambahan langsung
+menaikkan angkanya.
+
+Melanjutkan setelah putus memakai jam **server**: batasnya sudah tercatat sejak
+tombol Mulai ditekan, jadi menutup browser bukan cara mendapat waktu tambahan.
+Runner juga mengukur selisih jam browser terhadap jam server tiap 15 detik —
+batas datang sebagai waktu mutlak, jadi jam yang mundur akan menampilkan sisa
+waktu yang salah.
+
+#### `durationSeconds` di sini batas luar, bukan lamanya tes
+
+45 menit, jauh di atas 12,5 menit waktu mengerjakan. Selisihnya untuk **menonton
+video** beserta jeda menyiapkan diri — tidak dihitung waktu bagian, tapi tetap
+memakan umur attempt. Kalau batas ini terlampaui, attempt ditutup server di
+tengah tes, dan itu tidak bisa diulang.
+
+Batas ini juga satu-satunya yang membatasi berapa lama kandidat boleh berhenti di
+layar instruksi. Pada tes yang diawasi, yang mengaturnya pengawas; di sini tidak
+ada pengawas. Kalau videonya ternyata panjang, **naikkan `durationSeconds`** —
+jangan mengurangi lamanya bagian.
+
+#### Video instruksi
+
+Kolom `video` di `cfit-bagian.csv`, berisi nama berkas di
+`prisma/data/cfit-video/`. **Sekarang masih kosong** — videonya belum ada, dan
+layar instruksinya tetap muncul serta tetap menunggu tombol Mulai ditekan, hanya
+tanpa videonya.
+
+Dilayani dari server sendiri, **bukan ditanam dari YouTube**. Alasannya sama
+seperti font Montserrat yang berkasnya ikut terbit alih-alih dimuat dari Google:
+halaman kandidat tidak melakukan satu pun permintaan ke server luar. Video yang
+ditanam dari YouTube berarti setiap pelamar dikirim ke Google beserta alamat
+halaman tesnya — dan alamat itu memuat tanda tangan sesinya. Kalau HRD lebih suka
+YouTube, itu keputusan yang perlu dibicarakan lebih dulu.
+
+Batasan yang dipilih sadar: berkasnya dibaca seluruhnya ke memori, **tanpa
+dukungan `Range`**, jadi peramban tidak bisa melompat ke tengah video dan
+berkasnya harus kecil. Video instruksi hanya diputar dari awal sampai habis.
+Kalau nanti besar (lebih dari beberapa puluh MB), yang benar bukan menambal
+fungsinya melainkan memindahkannya ke penyimpanan yang memang melayani video.
+
+Importer **menolak** nama video yang berkasnya tidak ada: nama yang tertulis
+tanpa berkasnya tampil sebagai pemutar video yang gagal memuat, dan kandidat akan
+mengira jaringannya sendiri yang bermasalah lalu menunggu.
+
+### Sebagian soal punya DUA kunci
+
+Seluruh 14 soal bagian 2 (klasifikasi) berkunci ganda. **Menjawab salah satunya
+sudah dihitung benar** — aturan HRD, dan kandidat memang cuma bisa memilih satu.
+Ini menyimpang dengan sengaja dari lembar CFIT umum yang meminta dua jawaban;
+jangan "membetulkannya" jadi harus dua-duanya, karena runner-nya hanya menerima
+satu pilihan dan semua orang akan salah.
+
+### Kedua ujung tabel IQ berupa BATAS, bukan angka
+
+Tabel HRD memberi angka untuk 7–49 jawaban benar. Di luar itu ia memberi batas:
+
+| Jumlah benar | Hasil |
+|---|---|
+| 0–6 | **di bawah IQ 55** |
+| 7–49 | angka, 55 sampai 183 |
+| 50 | **di atas IQ 183** |
+
+Baris batas **tidak menyimpan angka** (`normedScore = null`); yang tersimpan
+labelnya. Kalau batas ditulis sebagai angka, "di bawah 55" tersimpan sebagai 55
+dan akan ikut terhitung begitu ada yang merata-ratakan IQ sekelompok kandidat —
+tanpa ada yang menyadarinya. Halaman hasil menampilkan keterangannya apa adanya
+beserta catatan bahwa hasil itu tidak bisa disandingkan sebagai angka.
+
+Kenaikan IQ pada tabel itu **tidak tetap**: sebagian besar naik 3–4 poin per
+jawaban, tetapi 27→28 hanya naik 1 (116 → 117). Jadi menarik garis lurus untuk
+menebak angka yang tidak ada akan berbeda dari tabel aslinya di banyak tempat.
+`verify:cfit` mengunci ini.
+
+### Gambar soal TIDAK di `public/`
+
+Berkasnya di `prisma/data/cfit/` dengan nama angka saja (`14.jpg`), dan hanya
+bisa dibuka lewat route yang memeriksa izin:
+
+| Route | Untuk | Penjagaan |
+|---|---|---|
+| `GET …/attempt/[attemptId]/gambar/[nomor]` | kandidat | token sah + attempt milik sesi itu + soal ada di bank soalnya |
+| `GET …/attempt/[attemptId]/video/[nama]` | kandidat | idem, **dan** nama berkasnya harus tertulis di config test itu |
+| `POST …/attempt/[attemptId]/bagian/[nomor]` | kandidat | idem + aturan urutan bagian |
+| `GET /api/hrd/cfit/gambar/[nomor]` | HRD | middleware + `getApiHrdUser()` |
+
+Pada route video, mencocokkan nama ke config **bukan** kehati-hatian berlebih:
+tanpa itu, apa pun yang berakhiran `.mp4` di folder itu bisa diminta siapa saja
+yang punya satu token sah.
+
+Sebelumnya berkas-berkas itu ada di `public/CFIT/` **dengan kunci jawaban pada
+nama berkasnya** (`14 B E.jpg`), dan apa pun di `public/` terbit ke internet
+tanpa login. Yang **tidak** bisa diperbaiki: nama-nama lama sudah masuk riwayat
+git di commit `c6dd3e7` — memindahkannya menghentikan penerbitannya, tapi tidak
+menghapusnya dari riwayat.
+
+Karena berkasnya di luar `public/`, ia disebut pada `outputFileTracingIncludes`
+di [next.config.mjs](next.config.mjs). Tanpa baris itu gambarnya ada saat
+`npm run dev` dan **hilang di produksi**, dan kegagalannya baru terlihat setelah
+ada kandidat yang membuka tesnya.
+
+### Berkas datanya
+
+```bash
+npm run import:cfit         # soal + kunci + label & lamanya bagian
+npm run import:cfit-norma   # tabel konversi jumlah benar -> IQ
+npm run verify:cfit         # uji engine dengan data asli, TANPA database
+```
+
+`cfit-kunci.csv` — `nomor,bagian,jumlah_opsi,kunci`, kunci ganda dipisah `|`:
+
+```
+14,2,5,B|E
+```
+
+`cfit-bagian.csv` — `bagian,label,detik,video` (video boleh kosong, komanya
+tidak):
+
+```
+2,Klasifikasi,240,
+2,Klasifikasi,240,bagian-2.mp4
+```
+
+`cfit-norma.csv` — `benar_min,benar_max,iq,arah` dengan arah
+`TEPAT` / `DI_BAWAH` / `DI_ATAS`:
+
+```
+0,6,55,DI_BAWAH
+22,22,100,TEPAT
+50,50,183,DI_ATAS
+```
+
+Importer menolak: nomor soal berlubang atau kembar, kunci di luar jumlah
+pilihannya, soal tanpa gambar, bagian yang tidak punya waktu, bagian yang tidak
+punya soal, nomor bagian yang berlubang, nama video yang berkasnya tidak ada,
+jumlah benar 0–50 yang tidak punya baris norma, rentang norma yang saling
+menelan, dan baris batas yang bukan di ujung tabel.
+
+Yang **jumlah pilihannya diperiksa satu per satu dari gambarnya**, bukan
+disimpulkan dari nomor bagiannya — kalau lembar aslinya nanti berbeda, yang benar
+adalah gambarnya dan angka di berkas yang harus diperbaiki.
+
 ## Deploy (Vercel)
 
 Environment variable yang harus diisi di Vercel:
@@ -463,14 +694,25 @@ Menunggu angka atau teks dari HRD/psikolog — program tidak mengarangnya:
 
 - **DISC** — aturan untuk dua kombinasi tanda yang belum tercakup 40 rumus.
 - **PAPI** — 40 dari 60 teks deskripsi hasil yang masih kosong.
-- **Durasi** ketiga test (15 / 15 / 25 menit) masih asumsi; HRD memutuskan
-  dibiarkan seperti ini dulu (11 Agustus 2026).
+- **Durasi** DISC/Belbin/PAPI (15 / 15 / 25 menit) masih asumsi; HRD memutuskan
+  dibiarkan seperti ini dulu (11 Agustus 2026). Durasi Kraepelin dan CFIT
+  **sudah** ditetapkan HRD dan bukan asumsi.
+- **CFIT** — batas kategori IQ (mis. mana yang disebut "rata-rata") belum
+  diberikan. Halaman hasil karena itu menampilkan angkanya saja, tanpa sebutan
+  tingkatan. Menyusunnya sendiri berarti menerbitkan penilaian yang bukan milik
+  siapa pun.
 
 Sudah dijawab HRD 11 Agustus 2026, tidak perlu ditanyakan lagi:
 
 - **DISC tidak memakai kategori tinggi/sedang/rendah.** Kolom kategori sengaja
   kosong — itu keadaan yang benar, bukan norma yang belum dimasukkan.
 - **DISC** sel Line 3 dimensi S pada selisih +6 = **4,3**, sudah diisi.
+
+Sudah dijawab HRD 21 Agustus 2026:
+
+- **CFIT** waktu per bagian: 3 / 4 / 3 / 2,5 menit.
+- **CFIT** kedua ujung tabel IQ: 0-6 benar "di bawah skor 7 benar", 50 benar
+  "di atas skor 49 benar". Keduanya batas, bukan angka — dan angkanya tidak ada.
 
 Pekerjaan aplikasi:
 

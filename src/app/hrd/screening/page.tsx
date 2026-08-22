@@ -1,94 +1,205 @@
 import { requireHrd } from '@/lib/guards';
 import { prisma } from '@/lib/prisma';
-import { daftarForm } from '@/lib/screening-store';
-import { ISIAN_BAKU } from '@/lib/screening';
+import { daftarForm, daftarNaskah, kunciKeluarga } from '@/lib/screening-store';
+import { ISIAN_BAKU, type JenisForm } from '@/lib/screening';
 import { PageHeader } from '../_ui/StatTile';
-import ScreeningManager, { type FormRingkas } from './ScreeningManager';
+import PustakaScreening from './PustakaScreening';
+import type { KeluargaNaskah, VersiNaskah } from './NaskahManager';
+import type { KeluargaForm, VersiForm } from './FormManager';
 
 export const dynamic = 'force-dynamic';
 
 /**
- * Penyusun form screening: naskah perjanjian awal + pertanyaan.
+ * Pustaka naskah perjanjian & form screening.
  *
  * Halaman ini ada karena HRD mengoperasikan aplikasi ini sepenuhnya lewat layar.
  * Menaruh naskah perjanjian sebagai berkas data yang masuk lewat importer —
  * seperti angka psikometri — berarti setiap perubahan satu kalimat menuntut
- * seseorang membuka terminal. Yang akan terjadi bukan naskah yang selalu mutakhir,
- * melainkan naskah yang tidak pernah diperbarui.
+ * seseorang membuka terminal. Yang akan terjadi bukan naskah yang selalu
+ * mutakhir, melainkan naskah yang tidak pernah diperbarui.
  *
- * Yang TIDAK ada di sini: pengiriman. Aplikasi tidak pernah mengirim WhatsApp
- * sendiri — HRD yang menekan kirim dari WhatsApp-nya sendiri. Lihat
- * `docs/rencana-pengembangan.md` Bagian A.
+ * Sejak 22 Agustus 2026 isinya PUSTAKA, bukan satu form tunggal: HRD menyusun
+ * beberapa naskah dan beberapa form, lalu memilih kombinasinya per lowongan di
+ * `/hrd/lowongan`. Yang menentukan isi tautan satu kandidat adalah lowongan yang
+ * dilamarnya, bukan "form yang sedang aktif".
+ *
+ * Yang TIDAK ada di sini: pengiriman. Tautannya dikirim dari halaman Progress
+ * rekrutmen.
  */
 export default async function ScreeningPage() {
   await requireHrd();
 
-  const [semua, lowonganSiap, lowonganTotal] = await Promise.all([
+  const [naskah, form, lowonganSiap, lowonganTotal, lowonganTanpaNaskah] = await Promise.all([
+    daftarNaskah(),
     daftarForm(),
     // Daftar pilihan jenjang & posisi di form kandidat berasal dari halaman
-    // Lowongan. Kalau belum ada satu pun yang dirinci, form terbit tapi
+    // Lowongan. Kalau belum ada satu pun yang dirinci, tautan tetap terbit tapi
     // kandidat menemukan dua kotak pilihan yang kosong — dan itu tidak
     // memunculkan error apa pun.
     prisma.position.count({
       where: { isActive: true, jabatan: { not: null }, posisi: { not: null } },
     }),
     prisma.position.count({ where: { isActive: true } }),
+    prisma.position.count({ where: { isActive: true, naskahId: null } }),
   ]);
 
-  const baris: FormRingkas[] = semua.map((f) => ({
-    id: f.id,
-    versi: f.version,
-    judul: f.judul,
-    naskah: f.naskah,
-    labelSetuju: f.labelSetuju,
-    labelTolak: f.labelTolak,
-    pesanSelesai: f.pesanSelesai,
-    terbitPada: f.publishedAt?.toISOString() ?? null,
-    dipakai: f.isActive,
-    disusunOleh: f.createdBy?.name ?? null,
-    diubahPada: f.updatedAt.toISOString(),
-    pertanyaan: f.pertanyaan.map((p) => ({
-      label: p.label,
-      bentuk: p.bentuk,
-      hint: p.hint,
-      pilihan: p.pilihan,
-      wajib: p.wajib,
-    })),
-  }));
+  /**
+   * Baris dikelompokkan per keluarga, versi terbaru di ATAS.
+   *
+   * Judul keluarga diambil dari versi aktif kalau ada, kalau tidak dari yang
+   * paling baru: judul akarnya sendiri bisa sudah diperbaiki ejaannya di versi
+   * berikutnya, dan yang harus dibaca HRD adalah judul yang berlaku sekarang.
+   */
+  const keluargaNaskah: KeluargaNaskah[] = [];
+  const petaNaskah = new Map<string, VersiNaskah[]>();
+  const lowonganPer = new Map<string, number>();
+
+  for (const n of naskah) {
+    const kunci = kunciKeluarga(n);
+    const daftar = petaNaskah.get(kunci) ?? [];
+    daftar.push({
+      id: n.id,
+      versi: n.version,
+      judul: n.judul,
+      naskah: n.naskah,
+      labelSetuju: n.labelSetuju,
+      labelTolak: n.labelTolak,
+      pesanSelesai: n.pesanSelesai,
+      terbitPada: n.publishedAt?.toISOString() ?? null,
+      dipakai: n.isActive,
+      disusunOleh: n.createdBy?.name ?? null,
+      diubahPada: n.updatedAt.toISOString(),
+      persetujuan: n._count.submissions,
+    });
+    petaNaskah.set(kunci, daftar);
+    // Hanya baris akar yang bisa ditunjuk lowongan, jadi angkanya cuma ada di sana.
+    if (n.akarId === null) lowonganPer.set(kunci, n._count.lowongan);
+  }
+
+  for (const [akarId, versi] of petaNaskah) {
+    const urut = [...versi].sort(urutVersi);
+    const berlaku = urut.find((v) => v.dipakai) ?? urut[0];
+    keluargaNaskah.push({
+      akarId,
+      judul: berlaku.judul,
+      lowongan: lowonganPer.get(akarId) ?? 0,
+      versi: urut,
+    });
+  }
+
+  const petaForm = new Map<string, VersiForm[]>();
+  const lowonganFormPer = new Map<string, number>();
+  const jenisPer = new Map<string, JenisForm>();
+
+  for (const f of form) {
+    const kunci = kunciKeluarga(f);
+    const daftar = petaForm.get(kunci) ?? [];
+    daftar.push({
+      id: f.id,
+      versi: f.version,
+      judul: f.judul,
+      jenis: f.jenis,
+      terbitPada: f.publishedAt?.toISOString() ?? null,
+      dipakai: f.isActive,
+      disusunOleh: f.createdBy?.name ?? null,
+      diubahPada: f.updatedAt.toISOString(),
+      terkirim: f._count.terkirim,
+      pertanyaan: f.pertanyaan.map((p) => ({
+        label: p.label,
+        bentuk: p.bentuk,
+        hint: p.hint,
+        pilihan: p.pilihan,
+        wajib: p.wajib,
+      })),
+    });
+    petaForm.set(kunci, daftar);
+    if (f.akarId === null) {
+      lowonganFormPer.set(kunci, f._count.paketLowongan);
+      jenisPer.set(kunci, f.jenis);
+    }
+  }
+
+  const keluargaForm: KeluargaForm[] = [];
+  for (const [akarId, versi] of petaForm) {
+    const urut = [...versi].sort(urutVersi);
+    const berlaku = urut.find((v) => v.dipakai) ?? urut[0];
+    keluargaForm.push({
+      akarId,
+      judul: berlaku.judul,
+      jenis: jenisPer.get(akarId) ?? berlaku.jenis,
+      lowongan: lowonganFormPer.get(akarId) ?? 0,
+      versi: urut,
+    });
+  }
+
+  const naskahTerbit = keluargaNaskah.filter((k) => k.versi.some((v) => v.dipakai)).length;
 
   return (
     <main className="w-full px-6 py-6 lg:px-8">
       <PageHeader
-        judul="Form screening"
-        keterangan="Naskah perjanjian awal beserta pertanyaan yang diisi kandidat sebelum tes."
+        judul="Dokumen & Form"
+        keterangan="Naskah perjanjian awal dan pertanyaan screening. Lowongan memilih mana yang dipakai."
       />
 
       <div className="mt-4 grid gap-3 lg:grid-cols-2">
         <p className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600 shadow-sm">
-          Tautannya dikirim <strong>HRD sendiri lewat WhatsApp</strong> — aplikasi tidak pernah
-          mengirimnya. Setelah kandidat menyetujui, jawabannya masuk ke sini untuk ditinjau; link tes
-          baru dikirim sesudah itu, dan <strong>hanya lewat email</strong>.
+          Satu lowongan memakai <strong>satu naskah</strong> dan boleh memakai{' '}
+          <strong>beberapa form</strong>. Kandidat tetap menerima <strong>satu tautan</strong> yang
+          memuat semuanya berurutan. Pemilihannya di halaman <strong>Lowongan</strong>, bukan di
+          sini — di sini isinya disusun.
         </p>
         <p className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600 shadow-sm">
-          Form yang sudah terbit <strong>tidak bisa disunting</strong>. Kandidat yang menekan “setuju”
-          terikat pada naskah yang dia baca; kalau naskah itu bisa berubah sesudahnya, persetujuannya
-          tidak membuktikan apa pun. Untuk mengubahnya, buat draf baru — versi lama tetap tersimpan.
+          Versi yang sudah terbit <strong>tidak bisa disunting</strong>. Kandidat yang menekan
+          “setuju” terikat pada naskah yang dia baca; kalau naskah itu bisa berubah sesudahnya,
+          persetujuannya tidak membuktikan apa pun. Untuk mengubahnya, buat versi baru — versi lama
+          tetap tersimpan.
         </p>
       </div>
 
-      {lowonganSiap === 0 && (
+      {naskahTerbit === 0 && (
         <p className="mt-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-          <strong>Belum ada lowongan yang dirinci.</strong> Dua kotak pilihan di form kandidat —
-          jenjang jabatan dan posisi — isinya diambil dari halaman <strong>Lowongan</strong>. Selama
-          belum ada yang dirinci, form ini boleh disusun dan diterbitkan, tetapi kandidat akan
-          menemukan kedua kotak itu kosong. Rinci dulu {lowonganTotal > 0 ? `${lowonganTotal} lowongan yang masih dibuka` : 'lowongannya'} di sana.
+          <strong>Belum ada naskah yang terbit,</strong> jadi tautan screening belum bisa dikirim ke
+          siapa pun. Susun satu naskah di bawah, terbitkan, lalu pilih naskahnya di halaman{' '}
+          <strong>Lowongan</strong>.
         </p>
       )}
 
-      <ScreeningManager
-        baris={baris}
+      {naskahTerbit > 0 && lowonganTanpaNaskah > 0 && (
+        <p className="mt-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          <strong>{lowonganTanpaNaskah} lowongan yang masih dibuka belum memilih naskah.</strong>{' '}
+          Tautan screening untuk lowongan itu akan ditolak beserta keterangannya — pilih naskahnya di
+          halaman <strong>Lowongan</strong>.
+        </p>
+      )}
+
+      {lowonganSiap === 0 && (
+        <p className="mt-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          <strong>Belum ada lowongan yang dirinci.</strong> Dua kotak pilihan di halaman kandidat —
+          jenjang jabatan dan posisi — isinya diambil dari halaman <strong>Lowongan</strong>. Selama
+          belum ada yang dirinci, naskah dan form tetap boleh disusun serta diterbitkan, tetapi
+          kandidat akan menemukan kedua kotak itu kosong. Rinci dulu{' '}
+          {lowonganTotal > 0 ? `${lowonganTotal} lowongan yang masih dibuka` : 'lowongannya'} di sana.
+        </p>
+      )}
+
+      <PustakaScreening
+        naskah={keluargaNaskah}
+        form={keluargaForm}
         isianBaku={ISIAN_BAKU.map((i) => ({ label: i.label, keterangan: i.keterangan }))}
       />
     </main>
   );
+}
+
+/**
+ * Draf paling atas, lalu versi terbit dari yang terbaru.
+ *
+ * Draf di atas karena itulah yang sedang dikerjakan orang. Kalau diurutkan murni
+ * menurut nomor versi, draf (yang nomornya belum ada) jatuh ke dasar daftar dan
+ * pekerjaan yang belum selesai justru paling sulit ditemukan.
+ */
+function urutVersi(a: { versi: number | null }, b: { versi: number | null }) {
+  if (a.versi === null) return -1;
+  if (b.versi === null) return 1;
+  return b.versi - a.versi;
 }

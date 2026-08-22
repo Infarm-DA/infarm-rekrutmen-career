@@ -164,7 +164,6 @@ export default function LamaranList({
   paketPosisi,
   penolakanMenyala,
   formScreeningSiap,
-  formScreeningVersi,
   totalLamaran,
   batasDimuat,
   sesiTanpaLamaran,
@@ -208,7 +207,6 @@ export default function LamaranList({
    * halaman dibuka.
    */
   formScreeningSiap: boolean;
-  formScreeningVersi: number | null;
   /**
    * Jumlah seluruh lamaran di database, dan berapa yang benar-benar dimuat.
    *
@@ -1140,7 +1138,6 @@ export default function LamaranList({
                 setNaskah={setWaNaskah}
                 sedang={sedang}
                 formSiap={formScreeningSiap}
-                formVersi={formScreeningVersi}
                 tutup={() => {
                   setWaFor(null);
                   setWaHasil(null);
@@ -1391,7 +1388,6 @@ function PanelWa({
   setNaskah,
   sedang,
   formSiap,
-  formVersi,
   tutup,
   terbitkan,
   salin,
@@ -1404,7 +1400,6 @@ function PanelWa({
   setNaskah: (t: string) => void;
   sedang: boolean;
   formSiap: boolean;
-  formVersi: number | null;
   tutup: () => void;
   terbitkan: () => void;
   salin: (teks: string) => void;
@@ -1415,15 +1410,16 @@ function PanelWa({
     <div className="mt-3 rounded-xl border border-brand-300 bg-brand-50/60 p-4">
       {!formSiap ? (
         <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-          <strong>Belum ada form screening yang terbit.</strong> Susun naskah perjanjian dan
-          pertanyaannya di halaman <strong>Form screening</strong> lalu terbitkan — tautan tanpa
-          naskah tidak menyetujui apa pun.
+          <strong>Belum ada naskah perjanjian yang terbit.</strong> Susun naskahnya di halaman{' '}
+          <strong>Dokumen &amp; Form</strong> lalu terbitkan — tautan tanpa naskah tidak menyetujui
+          apa pun.
         </p>
       ) : !hasil ? (
         <>
           <p className="text-sm text-slate-700">
             Tautan ini membuka <strong>perjanjian awal + pertanyaan screening</strong>, bukan tes.
-            {formVersi !== null && ` Memakai naskah versi ${formVersi}.`} Jawabannya ditinjau dulu
+            Naskah dan formnya diambil dari <strong>lowongan yang dilamar</strong> orang ini, jadi
+            dua pelamar untuk lowongan berbeda menerima isi yang berbeda. Jawabannya ditinjau dulu
             sebelum link tes dikirim.
           </p>
 

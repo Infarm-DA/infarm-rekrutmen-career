@@ -1,0 +1,634 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  keadaanBagianCfit,
+  type BacaanBagianCfit,
+  type BagianCfitConfig,
+  type SesiBagianCfit,
+} from '@/lib/cfit';
+
+/**
+ * Runner CFIT — 50 soal gambar, EMPAT BAGIAN yang masing-masing punya video
+ * instruksinya sendiri dan waktunya sendiri (3 / 4 / 3 / 2,5 menit).
+ *
+ * **TIDAK ADA PERPINDAHAN OTOMATIS ANTAR BAGIAN.** Begitu satu bagian habis,
+ * kandidat dibawa ke layar instruksi bagian berikutnya dan berhenti di situ
+ * sampai ia menekan "Mulai bagian ini". Menonton videonya **tidak dihitung
+ * waktu**.
+ *
+ * Rancangan sebelumnya memindahkan bagian sendiri pada detik ke-180, 420, dan
+ * 600 — itu masuk akal selagi tidak ada instruksi di antaranya, tapi begitu tiap
+ * bagian punya videonya, perpindahan otomatis berarti video bagian berikutnya
+ * diputar sementara waktunya sudah berjalan. Yang habis adalah waktu mengerjakan
+ * soal, dan kandidat tidak punya cara menghentikannya.
+ *
+ * Akibat rancangan baru: batas tiap bagian tidak bisa dihitung dari waktu mulai
+ * attempt. Ia dicatat server di `attempt_sections` saat tombol Mulai ditekan, dan
+ * itulah satu-satunya sumber kebenarannya. Layar hanya menampilkan hitungan.
+ *
+ * Empat hal lain yang tetap seperti sebelumnya:
+ *
+ *  - Bagian yang sudah habis **tertutup selamanya**. Di dalam bagian yang sedang
+ *    berjalan, kandidat bebas maju, kembali, dan mengubah jawaban.
+ *  - **Tidak ada tombol kirim.** Tes berhenti sendiri setelah bagian terakhir
+ *    habis. Tombol kirim hanya akan berarti "buang sisa waktu saya".
+ *  - Penjagaannya **juga di server**: route jawaban menolak jawaban atas bagian
+ *    yang belum dimulai atau yang waktunya sudah lewat.
+ *  - Gambar (dan video) diambil dari route yang memeriksa token — bukan dari
+ *    `public/`, dan bukan lewat `next/image` yang melayani hasilnya di URL-nya
+ *    sendiri tanpa memeriksa apa pun.
+ */
+
+type Soal = {
+  id: string;
+  itemNumber: number;
+  bagian: number;
+  nomorDiBagian: number;
+  opsi: string[];
+};
+
+const SYNC_MS = 15_000;
+
+export default function CfitRunner({
+  token,
+  attemptId,
+  testName,
+  instructions,
+  bagian,
+  soal,
+  savedAnswers,
+  sesiAwal,
+}: {
+  token: string;
+  attemptId: string;
+  testName: string;
+  instructions: string | null;
+  bagian: BagianCfitConfig[];
+  soal: Soal[];
+  savedAnswers: Record<string, string | null>;
+  /** Bagian yang sudah dimulai menurut SERVER, beserta batasnya. */
+  sesiAwal: Array<{ bagian: number; startedAt: string; deadlineAt: string }>;
+}) {
+  const router = useRouter();
+  const [answers, setAnswers] = useState<Record<string, string | null>>(savedAnswers);
+  const [sesi, setSesi] = useState<SesiBagianCfit[]>(() =>
+    sesiAwal.map((s) => ({
+      bagian: s.bagian,
+      startedAt: new Date(s.startedAt),
+      deadlineAt: new Date(s.deadlineAt),
+    })),
+  );
+  const [notice, setNotice] = useState<string | null>(null);
+  const [memulai, setMemulai] = useState(false);
+  const [index, setIndex] = useState(0);
+  const closedRef = useRef(false);
+  const masukSoalPada = useRef(Date.now());
+
+  /**
+   * Selisih jam browser terhadap jam server, milidetik.
+   *
+   * Batas bagian datang dari server sebagai waktu mutlak, jadi menghitung sisanya
+   * dengan jam browser apa adanya akan salah sebanyak selisih kedua jam itu.
+   * Kandidat yang jamnya mundur lima menit akan melihat sisa waktu lima menit
+   * lebih banyak — lalu kehilangan jawabannya di server.
+   */
+  const geserJam = useRef(0);
+  const [tik, setTik] = useState(0);
+
+  const sekarang = useMemo(
+    () => new Date(Date.now() + geserJam.current),
+    // `tik` sengaja jadi pemicunya: ia yang berubah tiap 250 ms.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tik],
+  );
+
+  const bacaan = useMemo(
+    () => keadaanBagianCfit(bagian, sesi, sekarang),
+    [bagian, sesi, sekarang],
+  );
+
+  const gambarUrl = useCallback(
+    (nomor: number) => `/api/candidate/${token}/attempt/${attemptId}/gambar/${nomor}`,
+    [attemptId, token],
+  );
+  const videoUrl = useCallback(
+    (nama: string) =>
+      `/api/candidate/${token}/attempt/${attemptId}/video/${encodeURIComponent(nama)}`,
+    [attemptId, token],
+  );
+
+  const finish = useCallback(
+    (reason: 'submitted' | 'timeup') => {
+      if (closedRef.current) return;
+      closedRef.current = true;
+      router.replace(`/t/${token}/done?reason=${reason}`);
+    },
+    [router, token],
+  );
+
+  const kirimOtomatis = useCallback(async () => {
+    if (closedRef.current) return;
+    closedRef.current = true;
+    await fetch(`/api/candidate/${token}/attempt/${attemptId}/submit`, { method: 'POST' }).catch(
+      () => undefined,
+    );
+    router.replace(`/t/${token}/done?reason=timeup`);
+  }, [attemptId, router, token]);
+
+  /**
+   * Menanyakan jam server berkala. Dua gunanya: menutup attempt yang lewat batas
+   * LUAR, dan menghitung ulang selisih jam supaya sisa waktu bagian tidak
+   * menyimpang.
+   */
+  const syncTime = useCallback(async () => {
+    const sebelum = Date.now();
+    try {
+      const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/time`, {
+        cache: 'no-store',
+      });
+      if (!res.ok) {
+        finish('timeup');
+        return;
+      }
+      const body = (await res.json()) as {
+        open: boolean;
+        serverNow?: string;
+        time: { remainingSeconds: number };
+      };
+      if (body.serverNow) {
+        // Tengah perjalanan pulang-pergi dianggap saat jawabannya dibuat.
+        const tengah = sebelum + (Date.now() - sebelum) / 2;
+        geserJam.current = new Date(body.serverNow).getTime() - tengah;
+      }
+      if (!body.open) finish('timeup');
+    } catch {
+      // Offline sementara: pakai selisih terakhir, tanyakan lagi nanti.
+    }
+  }, [attemptId, finish, token]);
+
+  useEffect(() => {
+    void syncTime();
+    const id = setInterval(syncTime, SYNC_MS);
+    return () => clearInterval(id);
+  }, [syncTime]);
+
+  /**
+   * Empat kali sedetik, bukan sekali.
+   *
+   * Bagian yang tertutup terlambat sampai hampir satu detik berarti kandidat
+   * masih bisa menekan tombol yang jawabannya akan ditolak server — dan itu
+   * tampak seperti aplikasi yang rusak, bukan seperti waktu yang habis.
+   */
+  useEffect(() => {
+    const id = setInterval(() => setTik((t) => t + 1), 250);
+    return () => clearInterval(id);
+  }, []);
+
+  /** Seluruh bagian habis → tutup sendiri, tanpa menunggu ditekan apa pun. */
+  useEffect(() => {
+    if (bacaan.selesaiSemua) void kirimOtomatis();
+  }, [bacaan.selesaiSemua, kirimOtomatis]);
+
+  const berjalan = bacaan.berjalan;
+  const soalBagian = useMemo(
+    () => soal.filter((s) => s.bagian === (berjalan?.nomor ?? -1)),
+    [berjalan?.nomor, soal],
+  );
+
+  /** Berganti bagian → kembali ke soal pertamanya. */
+  const bagianTerakhir = useRef<number | null>(null);
+  useEffect(() => {
+    const nomor = berjalan?.nomor ?? null;
+    if (nomor === bagianTerakhir.current) return;
+    bagianTerakhir.current = nomor;
+    setIndex(0);
+  }, [berjalan?.nomor]);
+
+  const item = soalBagian[Math.min(index, Math.max(0, soalBagian.length - 1))];
+
+  useEffect(() => {
+    masukSoalPada.current = Date.now();
+  }, [item?.id]);
+
+  /** Gambar tetangga dimuat lebih dulu — waktu memuat gambar adalah waktu berpikir. */
+  useEffect(() => {
+    for (const i of [index + 1, index - 1]) {
+      const s = soalBagian[i];
+      if (!s) continue;
+      const img = new Image();
+      img.src = gambarUrl(s.itemNumber);
+    }
+  }, [gambarUrl, index, soalBagian]);
+
+  async function mulaiBagian(nomor: number) {
+    setMemulai(true);
+    setNotice(null);
+    try {
+      const res = await fetch(
+        `/api/candidate/${token}/attempt/${attemptId}/bagian/${nomor}`,
+        { method: 'POST' },
+      );
+      const body = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        batasPada?: string;
+        sekarangServer?: string;
+        message?: string;
+        code?: string;
+      };
+
+      if (!res.ok || !body.ok || !body.batasPada) {
+        if (body.code === 'TIME_UP') {
+          finish('timeup');
+          return;
+        }
+        setNotice(body.message ?? 'Gagal memulai bagian ini. Coba lagi.');
+        return;
+      }
+
+      /**
+       * Batas datang dari SERVER, tidak dihitung di sini. Selisih jam ikut
+       * diperbarui dari jawaban yang sama supaya hitungan pertamanya sudah benar
+       * — bukan menunggu sync berikutnya.
+       */
+      if (body.sekarangServer) {
+        geserJam.current = new Date(body.sekarangServer).getTime() - Date.now();
+      }
+      setSesi((lama) => [
+        ...lama.filter((s) => s.bagian !== nomor),
+        {
+          bagian: nomor,
+          startedAt: new Date(body.sekarangServer ?? Date.now()),
+          deadlineAt: new Date(body.batasPada!),
+        },
+      ]);
+    } catch {
+      setNotice('Gagal memulai bagian ini. Periksa koneksi Anda, lalu coba lagi.');
+    } finally {
+      setMemulai(false);
+    }
+  }
+
+  const simpan = useCallback(
+    async (soalIni: Soal, pilihan: string | null) => {
+      const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/answer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          testItemId: soalIni.id,
+          answer: { pilihan },
+          timeSpentMs: Date.now() - masukSoalPada.current,
+        }),
+      });
+      if (res.status === 409) {
+        const body = (await res.json().catch(() => ({}))) as { code?: string };
+        if (body.code === 'TIME_UP' || body.code === 'CLOSED') {
+          finish('timeup');
+          return;
+        }
+        if (body.code === 'BAGIAN_LEWAT' || body.code === 'BAGIAN_BELUM_MULAI') {
+          /**
+           * Server dan layar tidak sepaham soal bagian mana yang berjalan.
+           * Selaraskan jamnya segera — kalau tidak, kandidat akan terus menekan
+           * tombol yang tidak menyimpan apa pun.
+           */
+          setNotice('Waktu bagian itu sudah habis, jawaban terakhir tidak tersimpan.');
+          void syncTime();
+          return;
+        }
+      }
+      if (!res.ok) setNotice('Jawaban terakhir gagal tersimpan. Periksa koneksi Anda.');
+      else setNotice(null);
+    },
+    [attemptId, finish, syncTime, token],
+  );
+
+  function pilih(opsi: string) {
+    if (!item) return;
+    const berikut = answers[item.id] === opsi ? null : opsi;
+    setAnswers((prev) => ({ ...prev, [item.id]: berikut }));
+    void simpan(item, berikut);
+  }
+
+  // ---------- keadaan yang bukan "sedang mengerjakan" ----------
+
+  if (bagian.length === 0) {
+    /**
+     * Config tanpa daftar bagian berarti bank soalnya diimport importer versi
+     * lama, atau config-nya disunting langsung. Tanpa bagian, tes ini tidak punya
+     * aturan main — dan menjalankannya dengan waktu yang dikarang program akan
+     * menghasilkan IQ yang tidak sah.
+     */
+    return (
+      <Pesan>
+        Tes ini belum punya pengaturan bagian dan waktunya, jadi belum bisa dikerjakan. Hubungi tim
+        rekrutmen — mereka perlu menjalankan <code>npm run import:cfit</code> lebih dulu.
+      </Pesan>
+    );
+  }
+
+  if (bacaan.selesaiSemua) {
+    return <Pesan>Seluruh bagian sudah selesai. Jawaban Anda sedang dikirim…</Pesan>;
+  }
+
+  /** Tidak ada yang berjalan → layar instruksi bagian berikutnya. */
+  if (!berjalan) {
+    const berikutnya = bacaan.berikutnya;
+    if (!berikutnya) {
+      return <Pesan>Menyiapkan bagian berikutnya…</Pesan>;
+    }
+    const sudahAda = bacaan.daftar.filter((b) => b.keadaan === 'SELESAI').length;
+    return (
+      <LayarInstruksi
+        testName={testName}
+        instructions={sudahAda === 0 ? instructions : null}
+        bagian={berikutnya}
+        urutan={sudahAda + 1}
+        jumlahBagian={bacaan.daftar.length}
+        baruSelesai={sudahAda > 0 ? sudahAda : null}
+        videoSrc={berikutnya.video ? videoUrl(berikutnya.video) : null}
+        notice={notice}
+        sedang={memulai}
+        onMulai={() => void mulaiBagian(berikutnya.nomor)}
+      />
+    );
+  }
+
+  if (!item) {
+    return (
+      <Pesan>
+        Bagian {berjalan.nomor} tidak punya soal. Hubungi tim rekrutmen — bank soalnya belum
+        lengkap.
+      </Pesan>
+    );
+  }
+
+  // ---------- sedang mengerjakan ----------
+
+  const sisa = berjalan.sisaDetik ?? 0;
+  const terjawab = soalBagian.filter((s) => answers[s.id]).length;
+
+  return (
+    <main className="mx-auto max-w-3xl p-4 sm:p-6">
+      <header className="sticky top-0 z-10 -mx-4 mb-4 border-b border-slate-200 bg-brand-50/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-medium">{testName}</p>
+            <p className="text-xs text-slate-500">
+              Bagian {berjalan.nomor} dari {bacaan.daftar.length} · {berjalan.label} · soal{' '}
+              {index + 1} dari {soalBagian.length} · {terjawab} terjawab
+            </p>
+          </div>
+          <div className="text-right">
+            <div
+              className={`rounded px-3 py-1.5 font-mono text-lg font-semibold tabular-nums ${
+                sisa <= 20 ? 'bg-red-100 text-red-700' : 'bg-slate-200 text-slate-800'
+              }`}
+            >
+              {formatClock(sisa)}
+            </div>
+            <p className="mt-0.5 text-[11px] text-slate-500">sisa waktu bagian ini</p>
+          </div>
+        </div>
+
+        {/* Kemajuan waktu BAGIAN INI, bukan seluruh tes: yang menentukan kapan
+            soal-soal ini tertutup adalah batas bagiannya. */}
+        <div className="mt-2 h-1.5 overflow-hidden rounded bg-slate-200">
+          <div
+            className="h-full bg-brand-500"
+            style={{ width: `${Math.min(100, ((berjalan.detik - sisa) / berjalan.detik) * 100)}%` }}
+          />
+        </div>
+      </header>
+
+      <p className="mb-3 rounded border border-brand-300 bg-brand-50 p-3 text-sm text-brand-800">
+        <strong>
+          Bagian {berjalan.nomor} · {berjalan.label}
+        </strong>{' '}
+        — {soalBagian.length} soal. Begitu waktunya habis, bagian ini tertutup dan tidak bisa dibuka
+        lagi.
+      </p>
+
+      <figure className="rounded-lg border border-slate-200 bg-white p-3">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          key={item.id}
+          src={gambarUrl(item.itemNumber)}
+          alt={`Soal ${item.nomorDiBagian} bagian ${item.bagian}`}
+          className="mx-auto max-h-[420px] w-full object-contain"
+        />
+        <figcaption className="mt-2 text-center text-xs text-slate-500">
+          Angka <strong>{item.nomorDiBagian}</strong> pada gambar adalah nomor soal ini di dalam
+          bagian {item.bagian} — angka yang sama dengan yang tertulis di atas.
+        </figcaption>
+      </figure>
+
+      <p className="mt-4 mb-2 text-sm text-slate-500">
+        Pilih satu jawaban sesuai huruf yang tergambar.
+      </p>
+
+      <div className="flex flex-wrap gap-2">
+        {item.opsi.map((opsi) => {
+          const aktif = answers[item.id] === opsi;
+          return (
+            <button
+              key={opsi}
+              type="button"
+              onClick={() => pilih(opsi)}
+              aria-pressed={aktif}
+              className={`h-14 w-14 rounded-lg border text-lg font-semibold transition ${
+                aktif
+                  ? 'border-brand-500 bg-brand-600 text-white ring-1 ring-brand-500'
+                  : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+              }`}
+            >
+              {opsi.toLowerCase()}
+            </button>
+          );
+        })}
+      </div>
+
+      <p className="mt-2 text-xs text-slate-500">
+        Tekan pilihan yang sama untuk membatalkannya. Jawaban yang salah tidak mengurangi nilai,
+        jadi soal yang tidak Anda ketahui sebaiknya tetap dijawab.
+      </p>
+
+      {notice && <p className="mt-3 rounded bg-amber-50 p-3 text-sm text-amber-800">{notice}</p>}
+
+      <div className="mt-6 flex items-center justify-between gap-3">
+        <button
+          onClick={() => setIndex((i) => Math.max(0, i - 1))}
+          disabled={index === 0}
+          className="rounded border border-slate-300 px-4 py-2 text-sm disabled:opacity-40"
+        >
+          Sebelumnya
+        </button>
+        <button
+          onClick={() => setIndex((i) => Math.min(soalBagian.length - 1, i + 1))}
+          disabled={index >= soalBagian.length - 1}
+          className="rounded bg-brand-600 px-6 py-2 text-sm font-medium text-white disabled:opacity-40"
+        >
+          Berikutnya
+        </button>
+      </div>
+
+      {/* Navigasi HANYA soal bagian yang sedang berjalan. Bagian yang sudah lewat
+          tidak digambar sama sekali — tombol mati akan ditekan berulang kali dan
+          membuat kandidat mengira aplikasinya macet. */}
+      <nav className="mt-6 flex flex-wrap gap-1" aria-label={`Soal bagian ${berjalan.nomor}`}>
+        {soalBagian.map((s, i) => {
+          const sudah = Boolean(answers[s.id]);
+          return (
+            <button
+              key={s.id}
+              onClick={() => setIndex(i)}
+              aria-label={`Soal ${s.nomorDiBagian}${sudah ? ', sudah dijawab' : ', belum dijawab'}`}
+              className={`h-7 w-7 rounded text-[11px] font-medium tabular-nums ${
+                i === index
+                  ? 'bg-slate-900 text-white'
+                  : sudah
+                    ? 'bg-brand-100 text-brand-700'
+                    : 'bg-slate-200 text-slate-600'
+              }`}
+            >
+              {s.nomorDiBagian}
+            </button>
+          );
+        })}
+      </nav>
+
+      <p className="mt-4 text-xs text-slate-500">
+        Urutan bagian:{' '}
+        {bacaan.daftar
+          .map((b) =>
+            b.keadaan === 'BERJALAN'
+              ? `[${b.nomor}. ${b.label} — sedang berjalan]`
+              : b.keadaan === 'SELESAI'
+                ? `${b.nomor}. ${b.label} (selesai)`
+                : `${b.nomor}. ${b.label}`,
+          )
+          .join(' · ')}
+        . Setiap bagian dimulai sendiri setelah Anda menonton instruksinya — tidak ada yang berpindah
+        tanpa Anda tekan, dan tidak ada tombol kirim di akhir.
+      </p>
+    </main>
+  );
+}
+
+/**
+ * Layar instruksi satu bagian: video (kalau ada), keterangan, lalu tombol Mulai.
+ *
+ * Waktu bagian TIDAK berjalan di layar ini, dan itu dikatakan terang-terangan.
+ * Kandidat yang tidak diberi tahu akan menonton videonya dengan tergesa-gesa
+ * karena mengira waktunya sedang habis — dan tergesa di layar instruksi adalah
+ * hal yang paling tidak perlu terjadi pada tes ini.
+ */
+function LayarInstruksi({
+  testName,
+  instructions,
+  bagian,
+  urutan,
+  jumlahBagian,
+  baruSelesai,
+  videoSrc,
+  notice,
+  sedang,
+  onMulai,
+}: {
+  testName: string;
+  /** Petunjuk umum seluruh tes; hanya ditampilkan sebelum bagian pertama. */
+  instructions: string | null;
+  bagian: BacaanBagianCfit;
+  urutan: number;
+  jumlahBagian: number;
+  /** Nomor bagian yang baru saja habis, kalau ada. */
+  baruSelesai: number | null;
+  videoSrc: string | null;
+  notice: string | null;
+  sedang: boolean;
+  onMulai: () => void;
+}) {
+  const menit = Math.round((bagian.detik / 60) * 10) / 10;
+
+  return (
+    <main className="mx-auto max-w-3xl p-4 sm:p-6">
+      <header className="mb-4 border-b border-slate-200 pb-3">
+        <p className="text-sm font-medium">{testName}</p>
+        <p className="text-xs text-slate-500">
+          Bagian {urutan} dari {jumlahBagian}
+        </p>
+      </header>
+
+      {baruSelesai !== null && (
+        <p
+          role="status"
+          className="mb-4 rounded border border-slate-300 bg-slate-100 p-3 text-sm text-slate-700"
+        >
+          Waktu bagian {baruSelesai} sudah habis. Bagian itu tertutup dan tidak bisa dibuka lagi.
+        </p>
+      )}
+
+      {instructions && (
+        <p className="mb-4 whitespace-pre-line rounded bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200">
+          {instructions}
+        </p>
+      )}
+
+      <h1 className="text-xl font-semibold">
+        Bagian {bagian.nomor} · {bagian.label}
+      </h1>
+      <p className="mt-1 text-sm text-slate-600">
+        {bagian.jumlahSoal} soal · waktu {menit} menit
+      </p>
+
+      {videoSrc ? (
+        <div className="mt-4 overflow-hidden rounded-lg border border-slate-200 bg-black">
+          {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+          <video src={videoSrc} controls preload="metadata" className="w-full" />
+        </div>
+      ) : (
+        <p className="mt-4 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          Video instruksi bagian ini belum tersedia. Perhatikan contoh pada soal pertama sebelum
+          menjawab, dan ingat bahwa jawaban salah tidak mengurangi nilai.
+        </p>
+      )}
+
+      <div className="mt-5 rounded-lg border border-brand-300 bg-brand-50 p-4 text-sm text-brand-900">
+        <p className="font-semibold">Waktu belum berjalan.</p>
+        <p className="mt-1">
+          Tonton instruksinya sampai selesai — selama Anda di layar ini, tidak ada waktu yang
+          berkurang. Hitungan {menit} menit baru mulai setelah Anda menekan tombol di bawah.
+        </p>
+        <p className="mt-1">
+          Setelah waktunya habis, bagian ini tertutup dan tidak bisa dibuka lagi.
+        </p>
+      </div>
+
+      {notice && <p className="mt-3 rounded bg-amber-50 p-3 text-sm text-amber-800">{notice}</p>}
+
+      <button
+        type="button"
+        onClick={onMulai}
+        disabled={sedang}
+        className="mt-5 w-full rounded bg-brand-600 px-6 py-3 text-base font-semibold text-white disabled:opacity-50 sm:w-auto"
+      >
+        {sedang ? 'Menyiapkan…' : `Mulai bagian ${bagian.nomor}`}
+      </button>
+    </main>
+  );
+}
+
+function Pesan({ children }: { children: React.ReactNode }) {
+  return (
+    <main className="mx-auto max-w-2xl p-6">
+      <p className="rounded bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200">{children}</p>
+    </main>
+  );
+}
+
+function formatClock(totalSeconds: number) {
+  const m = Math.floor(totalSeconds / 60);
+  const s = totalSeconds % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}

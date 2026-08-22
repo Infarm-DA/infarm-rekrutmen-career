@@ -10,22 +10,22 @@ Jangan mengerjakan apa pun dari sini tanpa membicarakannya dulu.
 
 ## Muncul dari sesi 20 Agustus 2026
 
-### Tes CFIT
+### ~~Tes CFIT~~ — SUDAH DIKERJAKAN 21 Agustus 2026
 
-`public/CFIT/` sudah berisi ±50 gambar soal — tanda bahwa tes ini direncanakan,
-tapi belum ada modulnya: tidak ada `TestDefinition`, tidak ada engine, tidak ada
-importer.
+Kedua hal yang harus diputuskan lebih dulu sudah terjawab, dan modulnya sudah
+jadi. Rinciannya di `CHANGELOG.md` dan `CLAUDE.md` bagian *"CFIT: soalnya
+gambar"*.
 
-Kalau dilanjutkan, dua hal harus diputuskan lebih dulu:
+Untuk catatan, keduanya diputuskan begini:
 
-- **Gambarnya disimpan di mana.** Bukan di `public/` — kunci jawaban ada di nama
-  berkasnya sekarang, dan `public/` terbit ke internet tanpa login. Pilihannya
-  Supabase Storage, atau berkas privat yang dilayani lewat route yang memeriksa
-  token kandidat.
-- **Norma dan kunci jawabannya** dari HRD, seperti tes lain. Jangan mengarang.
-
-Menambah jenis tes tidak mengubah tabel database — satu berkas engine, satu
-baris di `src/lib/scoring/registry.ts`, satu importer, satu komponen runner.
+- **Gambarnya** dipindah ke `prisma/data/cfit/` dengan nama netral, dilayani
+  lewat route yang memeriksa token kandidat — bukan Supabase Storage. Alasannya:
+  berkasnya kecil (1,2 MB seluruhnya), tidak pernah berubah, dan menaruhnya di
+  repo membuat ia ikut berversi bersama kunci jawabannya. Storage terpisah
+  menambah satu env, satu kegagalan yang mungkin, dan satu tempat lagi yang bisa
+  salah izin.
+- **Kunci dan tabel IQ-nya** datang dari HRD (21 Agustus 2026), termasuk kedua
+  ujung tabel yang dinyatakan sebagai batas, bukan angka.
 
 ### Halaman kandidat memakai ulang komponen Pratinjau
 
