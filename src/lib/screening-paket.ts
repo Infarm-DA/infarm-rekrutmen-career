@@ -249,7 +249,7 @@ export async function pilihanPustaka() {
         id: true,
         akarId: true,
         judul: true,
-        jenis: true,
+        jenisRef: { select: { nama: true } },
         version: true,
         isActive: true,
         publishedAt: true,
@@ -294,12 +294,14 @@ export async function pilihanPustaka() {
     return hasil.sort((a, b) => a.judul.localeCompare(b.judul, 'id-ID'));
   };
 
+  // Jenis dibaca dari baris AKAR, bukan dari versi yang kebetulan terpilih:
+  // itulah yang dilihat HRD sebagai "jenis form ini".
   const jenisPer = new Map<string, string>();
-  for (const f of form) jenisPer.set(kunciKeluarga(f), f.jenis);
+  for (const f of form) jenisPer.set(kunciKeluarga(f), f.jenisRef.nama);
 
   return {
     naskah: perKeluarga(naskah),
-    form: perKeluarga(form).map((f) => ({ ...f, jenis: jenisPer.get(f.akarId) ?? 'LANJUTAN' })),
+    form: perKeluarga(form).map((f) => ({ ...f, jenis: jenisPer.get(f.akarId) ?? '' })),
   };
 }
 

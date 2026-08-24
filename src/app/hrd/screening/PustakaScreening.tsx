@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import type { JenisFormPilihan } from '@/lib/screening';
 import FormManager, { type KeluargaForm } from './FormManager';
 import NaskahManager, { type KeluargaNaskah } from './NaskahManager';
 
@@ -17,10 +18,12 @@ import NaskahManager, { type KeluargaNaskah } from './NaskahManager';
 export default function PustakaScreening({
   naskah,
   form,
+  jenis,
   isianBaku,
 }: {
   naskah: KeluargaNaskah[];
   form: KeluargaForm[];
+  jenis: JenisFormPilihan[];
   isianBaku: { label: string; keterangan: string }[];
 }) {
   const [tab, setTab] = useState<'NASKAH' | 'FORM'>('NASKAH');
@@ -50,14 +53,14 @@ export default function PustakaScreening({
   return (
     <div className="mt-5">
       <div className="flex flex-wrap gap-2">
-        {tombol('NASKAH', 'Naskah perjanjian', naskah.length)}
+        {tombol('NASKAH', 'Naskah ketentuan', naskah.length)}
         {tombol('FORM', 'Form', form.length)}
       </div>
 
       {tab === 'NASKAH' ? (
         <NaskahManager keluarga={naskah} isianBaku={isianBaku} />
       ) : (
-        <FormManager keluarga={form} />
+        <FormManager keluarga={form} jenis={jenis} />
       )}
     </div>
   );

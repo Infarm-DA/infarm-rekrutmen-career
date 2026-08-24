@@ -796,10 +796,40 @@ jabatan serta pertanyaan kompetensi berbeda per posisi.
 | Naskah perjanjian | `agreement_docs` | judul + naskah + tulisan kedua tombol + pesan penutup |
 | Form pertanyaan | `screening_forms` | judul + `jenis` + daftar `screening_questions` |
 
-`JenisForm` hanya punya **dua** nilai: `LANJUTAN` dan `KOMPETENSI`. "Pertanyaan
-utama" **bukan** nilai enum dengan sengaja — empat isian bakunya melekat pada
-kandidat dan lowongan (`ISIAN_BAKU`), dan kalau HRD bisa menyusun versinya
-sendiri, form kehilangan satu-satunya cara mengenali siapa yang mengisi.
+**Jenis form adalah DATA, bukan enum** (24 Agustus 2026). Dulu
+`enum JenisForm { LANJUTAN, KOMPETENSI }`; sekarang tabel
+`screening_form_types`, dan HRD menambah jenisnya sendiri lewat layar. Sebabnya
+sama dengan alasan pustaka ini ada sejak awal: nilai enum Postgres hanya bisa
+ditambah lewat migrasi, artinya tiap jenis baru menuntut orang yang bisa membuka
+terminal — dan yang perlu terminal untuk mengubahnya tidak akan pernah diubah.
+
+Tiga jenis bawaan (`bawaan = true`, tidak bisa dihapus): **Screening awal**,
+**Pertanyaan lanjutan**, **Pertanyaan kompetensi**. Ini **bukan** pelanggaran
+"pustaka berangkat kosong, tidak diisi contoh" — yang dilarang di sana
+**pertanyaan**, alat penilaian yang menggugurkan orang. Ini cuma label
+pengelompokan, dan tanpa satu pun baris di sini form pertama tidak bisa dibuat
+sama sekali.
+
+Sengaja **bukan kolom teks bebas**: "Kompetensi" dan "kompetensi" akan jadi dua
+baris yang kelihatan sama di daftar pilihan, dan tidak ada error yang muncul
+saat itu terjadi. `slug` yang unik mencegahnya, lewat `slugJenisForm()` —
+prinsip yang sama dengan `slugPosisi()` pada daftar lowongan, termasuk batasnya:
+yang disamakan cuma besar-kecil huruf dan spasi berlebih. "Kompetensi" versus
+"Uji kompetensi" **tidak** disatukan mesin.
+
+Jenis yang **masih dipakai form tidak bisa dihapus** (`onDelete: Restrict`),
+dan pesannya menyebut berapa form yang memakainya — yang hilang bersama jenisnya
+adalah keterangan untuk apa form itu disusun.
+
+"Pertanyaan utama" tetap **bukan** salah satu jenisnya, dan itu tidak berubah
+karena jenisnya sekarang bisa ditambah. Empat isian bakunya melekat pada
+kandidat dan lowongan (`ISIAN_BAKU`), selalu ikut pada form **apa pun
+jenisnya**; kalau HRD bisa menyusun versinya sendiri, form kehilangan
+satu-satunya cara mengenali siapa yang mengisi.
+
+`jenisId` **tidak** dicocokkan ulang ke daftar jenis di zod maupun di
+`periksaFormTerbit()` — yang memastikan barisnya ada adalah foreign key-nya
+sendiri. Dua daftar jenis di dua tempat pasti menyimpang suatu hari.
 
 **Satu naskah/form = satu KELUARGA baris berversi**, ditandai `akarId`:
 
@@ -949,6 +979,29 @@ tombol mana pun.
 Naskah disimpan sebagai **teks apa adanya, bukan HTML**. Yang dikirim HRD adalah
 naskah; menerima HTML dari kotak isian berarti menerima juga skrip yang ikut
 tertempel di dalamnya.
+
+##### Layar form: pilih form dulu, lalu kelola pertanyaannya (24 Agu 2026)
+
+Menggantikan tabel yang menampilkan seluruh versi seluruh form sekaligus. Yang
+dikerjakan HRD di halaman ini hampir selalu **satu form pada satu waktu** —
+menambah pertanyaan, mengubah urutannya — dan tabel yang memuat semuanya membuat
+pekerjaan itu dimulai dengan mencari barisnya lebih dulu.
+
+Kiri: pilih form (chip) lalu daftar pertanyaannya, dengan kotak tambah cepat di
+bawah (Enter sudah cukup — menyusun daftar pertanyaan berarti mengetik belasan
+baris berturut-turut). Kanan: buat form baru, dan kelola jenis form.
+
+**Menambah pertanyaan pada form yang sudah terbit membuat versi baru lebih
+dulu**, otomatis, dan layar mengatakannya sebelum tombolnya ditekan. Tanpa itu,
+"tambah pertanyaan" akan menyunting versi yang sudah terbit — dan tautan yang
+sudah dikirim ikut berubah isinya.
+
+**Judul ditanyakan di muka** dan tombol "Buat form" mati selama judulnya kosong.
+Ini yang diminta HRD: pertanyaan baru diisi setelah formnya punya judul.
+
+Form juga memakai **terbit vs berlaku yang dipisah**, sama seperti naskah, dan
+disamakan dengan sengaja — dua pustaka yang aturannya sama sebaiknya juga sama
+cara memakainya.
 
 ##### Pustaka naskah: daftar di kiri, pratinjau di kanan (24 Agustus 2026)
 

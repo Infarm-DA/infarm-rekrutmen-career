@@ -1,7 +1,12 @@
 import { requireHrd } from '@/lib/guards';
 import { prisma } from '@/lib/prisma';
-import { daftarForm, daftarNaskah, kunciKeluarga } from '@/lib/screening-store';
-import { ISIAN_BAKU, type JenisForm } from '@/lib/screening';
+import {
+  daftarForm,
+  daftarJenisForm,
+  daftarNaskah,
+  kunciKeluarga,
+} from '@/lib/screening-store';
+import { ISIAN_BAKU, type JenisFormPilihan } from '@/lib/screening';
 import { PageHeader } from '../_ui/StatTile';
 import PustakaScreening from './PustakaScreening';
 import type { KeluargaNaskah, VersiNaskah } from './NaskahManager';
@@ -29,19 +34,28 @@ export const dynamic = 'force-dynamic';
 export default async function ScreeningPage() {
   await requireHrd();
 
-  const [naskah, form, lowonganSiap, lowonganTotal, lowonganTanpaNaskah] = await Promise.all([
-    daftarNaskah(),
-    daftarForm(),
+  const [naskah, form, jenisForm, lowonganSiap, lowonganTotal, lowonganTanpaNaskah] =
+    await Promise.all([
+      daftarNaskah(),
+      daftarForm(),
+      daftarJenisForm(),
     // Daftar pilihan jenjang & posisi di form kandidat berasal dari halaman
     // Lowongan. Kalau belum ada satu pun yang dirinci, tautan tetap terbit tapi
     // kandidat menemukan dua kotak pilihan yang kosong — dan itu tidak
     // memunculkan error apa pun.
-    prisma.position.count({
-      where: { isActive: true, jabatan: { not: null }, posisi: { not: null } },
-    }),
-    prisma.position.count({ where: { isActive: true } }),
-    prisma.position.count({ where: { isActive: true, naskahId: null } }),
-  ]);
+      prisma.position.count({
+        where: { isActive: true, jabatan: { not: null }, posisi: { not: null } },
+      }),
+      prisma.position.count({ where: { isActive: true } }),
+      prisma.position.count({ where: { isActive: true, naskahId: null } }),
+    ]);
+
+  const pilihanJenis: JenisFormPilihan[] = jenisForm.map((j) => ({
+    id: j.id,
+    nama: j.nama,
+    keterangan: j.keterangan,
+    bawaan: j.bawaan,
+  }));
 
   /**
    * Baris dikelompokkan per keluarga, versi terbaru di ATAS.
@@ -89,7 +103,7 @@ export default async function ScreeningPage() {
 
   const petaForm = new Map<string, VersiForm[]>();
   const lowonganFormPer = new Map<string, number>();
-  const jenisPer = new Map<string, JenisForm>();
+  const jenisPer = new Map<string, { id: string; nama: string }>();
 
   for (const f of form) {
     const kunci = kunciKeluarga(f);
@@ -98,7 +112,8 @@ export default async function ScreeningPage() {
       id: f.id,
       versi: f.version,
       judul: f.judul,
-      jenis: f.jenis,
+      jenisId: f.jenisId,
+      jenisNama: f.jenisRef.nama,
       terbitPada: f.publishedAt?.toISOString() ?? null,
       dipakai: f.isActive,
       disusunOleh: f.createdBy?.name ?? null,
@@ -115,7 +130,7 @@ export default async function ScreeningPage() {
     petaForm.set(kunci, daftar);
     if (f.akarId === null) {
       lowonganFormPer.set(kunci, f._count.paketLowongan);
-      jenisPer.set(kunci, f.jenis);
+      jenisPer.set(kunci, { id: f.jenisId, nama: f.jenisRef.nama });
     }
   }
 
@@ -126,7 +141,8 @@ export default async function ScreeningPage() {
     keluargaForm.push({
       akarId,
       judul: berlaku.judul,
-      jenis: jenisPer.get(akarId) ?? berlaku.jenis,
+      jenisId: jenisPer.get(akarId)?.id ?? berlaku.jenisId,
+      jenisNama: jenisPer.get(akarId)?.nama ?? berlaku.jenisNama,
       lowongan: lowonganFormPer.get(akarId) ?? 0,
       versi: urut,
     });
@@ -138,21 +154,18 @@ export default async function ScreeningPage() {
     <main className="w-full px-6 py-6 lg:px-8">
       <PageHeader
         judul="Dokumen & Form"
-        keterangan="Naskah perjanjian awal dan pertanyaan screening. Lowongan memilih mana yang dipakai."
+        keterangan="Tulis naskah ketentuan, template formulir screening, lalu petakan naskah dan formulir secara dinamis untuk setiap lowongan"
       />
 
       <div className="mt-4 grid gap-3 lg:grid-cols-2">
         <p className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600 shadow-sm">
-          Satu lowongan memakai <strong>satu naskah</strong> dan boleh memakai{' '}
-          <strong>beberapa form</strong>. Kandidat tetap menerima <strong>satu tautan</strong> yang
-          memuat semuanya berurutan. Pemilihannya di halaman <strong>Lowongan</strong>, bukan di
-          sini — di sini isinya disusun.
+          Satu lowongan memakai <strong>satu naskah perjanjian</strong> dan boleh memakai{' '}
+          <strong>beberapa form</strong>. Kandidat menerima <strong>satu tautan</strong> yang
+          memuat semuanya berurutan. Pemilihannya di halaman <strong>Lowongan</strong>.
         </p>
         <p className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600 shadow-sm">
-          Versi yang sudah terbit <strong>tidak bisa disunting</strong>. Kandidat yang menekan
-          “setuju” terikat pada naskah yang dia baca; kalau naskah itu bisa berubah sesudahnya,
-          persetujuannya tidak membuktikan apa pun. Untuk mengubahnya, buat versi baru — versi lama
-          tetap tersimpan.
+          Versi yang sudah terbit <strong>tidak bisa diedit</strong>. Kandidat yang menekan
+          “setuju” terikat pada naskah yang dia baca. Untuk mengubahnya, buat versi baru.
         </p>
       </div>
 
@@ -177,14 +190,15 @@ export default async function ScreeningPage() {
           <strong>Belum ada lowongan yang dirinci.</strong> Dua kotak pilihan di halaman kandidat —
           jenjang jabatan dan posisi — isinya diambil dari halaman <strong>Lowongan</strong>. Selama
           belum ada yang dirinci, naskah dan form tetap boleh disusun serta diterbitkan, tetapi
-          kandidat akan menemukan kedua kotak itu kosong. Rinci dulu{' '}
-          {lowonganTotal > 0 ? `${lowonganTotal} lowongan yang masih dibuka` : 'lowongannya'} di sana.
+          kandidat akan menemukan kedua kotak itu kosong. Rinci terlebih dahulu{' '}
+          {lowonganTotal > 0 ? `${lowonganTotal} lowongan yang masih dibuka` : 'lowongannya'}.
         </p>
       )}
 
       <PustakaScreening
         naskah={keluargaNaskah}
         form={keluargaForm}
+        jenis={pilihanJenis}
         isianBaku={ISIAN_BAKU.map((i) => ({ label: i.label, keterangan: i.keterangan }))}
       />
     </main>

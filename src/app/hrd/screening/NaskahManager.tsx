@@ -297,7 +297,7 @@ export default function NaskahManager({
 
       {keluarga.length === 0 && !sunting ? (
         <Panel className="mt-5">
-          <PanelHead judul="Naskah perjanjian" hitung="belum ada">
+          <PanelHead judul="Naskah ketentuan" hitung="belum ada">
             <button
               onClick={() => setTambah(true)}
               disabled={busy !== null}
@@ -309,12 +309,12 @@ export default function NaskahManager({
           <div className="px-5 py-10 text-center">
             <p className="text-sm font-medium text-slate-600">Pustaka naskah masih kosong.</p>
             <p className="mx-auto mt-2 max-w-xl text-sm text-slate-500">
-              Naskah perjanjian adalah yang disetujui kandidat sebelum tes. Kumpulkan semuanya di
+              Naskah ketentuan adalah yang disetujui kandidat sebelum tes. Kumpulkan semuanya di
               sini — satu naskah bisa dipakai beberapa lowongan, dan tiap lowongan memilih naskah
               mana yang dikirim ke pelamarnya di halaman <strong>Lowongan</strong>.
             </p>
             <p className="mx-auto mt-2 max-w-xl text-sm text-slate-500">
-              Isinya <strong>tidak</strong> kami isi dengan contoh: naskah perjanjian mengikat orang,
+              Isinya <strong>tidak</strong> kami isi dengan contoh: naskah ketentuan mengikat orang,
               dan contoh yang sudah terpasang cepat atau lambat terbit apa adanya.
             </p>
           </div>
@@ -362,7 +362,7 @@ export default function NaskahManager({
 
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                       {berlaku && berlaku.terbitPada !== null ? (
-                        <Pil text={`v${berlaku.versi} berlaku`} cls="bg-brand-100 text-brand-800" />
+                        <Pil text={`${berlaku.versi} berlaku`} cls="bg-brand-100 text-brand-800" />
                       ) : (
                         <Pil text="Belum pernah terbit" cls="bg-slate-100 text-slate-600" />
                       )}
@@ -374,7 +374,7 @@ export default function NaskahManager({
                           adalah Terbitkan sekali lagi. */}
                       {menunggu.length > 0 && (
                         <Pil
-                          text={`${menunggu.map((v) => `v${v.versi}`).join(', ')} terbit, belum berlaku`}
+                          text={`${menunggu.map((v) => `${v.versi}`).join(', ')} terbit, belum berlaku`}
                           cls="bg-sky-100 text-sky-800"
                         />
                       )}
@@ -390,12 +390,12 @@ export default function NaskahManager({
                           Dipakai <strong className="tabular-nums">{k.lowongan}</strong> lowongan
                         </>
                       )}
-                      {terbit > 0 && ` · ${terbit} versi terbit`}
+                      {terbit > 0 && ` · ${terbit} versi`}
                     </p>
 
                     <div className="mt-2.5 flex flex-wrap gap-1.5">
                       <button onClick={() => bacaNaskahIni(k)} className={tombolKecil}>
-                        Lihat
+                        Preview
                       </button>
 
                       {draft ? (
@@ -477,7 +477,7 @@ export default function NaskahManager({
                             : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50'
                         }`}
                       >
-                        {v.versi === null ? 'Draf' : `v${v.versi}`}
+                        {v.versi === null ? 'Draf' : `${v.versi}`}
                         {v.dipakai && <span className="ml-1">•</span>}
                       </button>
                     );
@@ -564,7 +564,7 @@ export default function NaskahManager({
             setSunting(null);
             setDraf(null);
           }}
-          label="Draf naskah perjanjian"
+          label="Draf naskah ketentuan"
         >
           <Panel className="border-brand-300">
             <PanelHead judul="Draf naskah" hitung="belum bisa dibuka kandidat">
@@ -599,12 +599,12 @@ export default function NaskahManager({
                     value={draf.judul}
                     onChange={(e) => setDraf({ ...draf, judul: e.target.value })}
                     maxLength={200}
-                    placeholder="Perjanjian Awal Kerja — Staff"
+                    placeholder="Ketentuan Awal Kerja — Staff"
                     className={`mt-1 ${kotakIsian}`}
                   />
                   <p className="mt-1 text-xs text-slate-500">
                     Inilah yang Anda baca saat memilih naskah di halaman <strong>Lowongan</strong>.
-                    Sebutkan untuk siapa naskah ini — “Perjanjian 2” tidak bisa dibedakan dari yang
+                    Sebutkan untuk siapa naskah ini — “Ketentuan 2” tidak bisa dibedakan dari yang
                     lain enam bulan lagi.
                   </p>
                 </div>
@@ -785,7 +785,7 @@ export default function NaskahManager({
             <p className="text-sm text-slate-600">
               {hapus.judul || '(belum diberi judul)'} —{' '}
               {hapus.versi === null
-                ? 'draf yang belum pernah terbit.'
+                ? 'draf belum pernah terbit.'
                 : `terbit ${hapus.terbitPada ? waktuTampil(hapus.terbitPada) : '—'}.`}
             </p>
 
@@ -834,7 +834,7 @@ export default function NaskahManager({
       {tambah && (
         <Modal tutup={() => setTambah(false)} label="Tambah naskah">
           <div className="space-y-4 rounded-2xl bg-white p-5 shadow-xl">
-            <h2 className="font-semibold text-slate-900">Tambah naskah perjanjian</h2>
+            <h2 className="font-semibold text-slate-900">Tambah naskah ketentuan</h2>
 
             <p className="text-sm text-slate-600">
               Naskah baru dimulai dari <strong>kosong</strong>, bukan disalin dari yang sudah ada —
@@ -851,7 +851,7 @@ export default function NaskahManager({
                 onChange={(e) => setJudulBaru(e.target.value)}
                 maxLength={200}
                 autoFocus
-                placeholder="Perjanjian Awal Kerja — Staff"
+                placeholder="Ketentuan Awal Kerja — Staff"
                 className={`mt-1 ${kotakIsian}`}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && judulBaru.trim() !== '' && busy === null) tambahNaskah();
@@ -859,7 +859,7 @@ export default function NaskahManager({
               />
               <p className="mt-1 text-xs text-slate-500">
                 Sebutkan untuk siapa naskah ini. Judul inilah yang Anda baca saat memilih naskah di
-                halaman <strong>Lowongan</strong> — “Perjanjian 2” tidak bisa dibedakan dari yang
+                halaman <strong>Lowongan</strong> — “Ketentuan 2” tidak bisa dibedakan dari yang
                 lain enam bulan lagi.
               </p>
             </div>
@@ -1006,7 +1006,7 @@ function Pratinjau({
             adalah pelamar — bukan HRD yang masih bisa memperbaikinya. */}
         {draf.naskah.trim() === '' ? (
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-400">
-            (naskah perjanjian masih kosong)
+            (naskah ketentuan masih kosong)
           </div>
         ) : (
           <NaskahTampil

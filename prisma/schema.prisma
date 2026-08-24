@@ -387,19 +387,50 @@ enum BentukJawaban {
   TAUTAN
 }
 
-/// Jenis satu form screening.
+/// Jenis satu form screening — TABEL, bukan enum (24 Agustus 2026).
 ///
-/// UTAMA sengaja BUKAN nilai di sini. Empat isian baku — nama, jenjang jabatan,
-/// posisi, email — melekat pada kandidat dan lowongan, jadi tempatnya di kolom
-/// database (`ISIAN_BAKU` di `src/lib/screening.ts`). Kalau ia jadi nilai enum,
-/// HRD bisa menyusun "form utama" versinya sendiri, dan form kehilangan
-/// satu-satunya cara mengenali siapa yang mengisi.
-enum JenisForm {
-  /// Kesediaan & ekspektasi: tanggal bisa bergabung, gaji, penempatan luar kota.
-  LANJUTAN
+/// Dulu `enum JenisForm { LANJUTAN, KOMPETENSI }`. Diubah karena HRD perlu
+/// menambah jenisnya sendiri lewat layar, dan nilai enum Postgres hanya bisa
+/// ditambah lewat migrasi — artinya setiap jenis baru menuntut orang yang bisa
+/// membuka terminal. Aplikasi ini dioperasikan HRD sepenuhnya lewat UI, dan
+/// yang perlu terminal untuk mengubahnya tidak akan pernah diubah.
+///
+/// Sengaja BUKAN kolom teks bebas: "Kompetensi" dan "kompetensi" akan jadi dua
+/// jenis yang kelihatan sama di daftar pilihan, dan tidak ada error yang muncul
+/// saat itu terjadi. `slug` yang unik itulah yang mencegahnya — prinsip yang
+/// sama dengan `slugPosisi()` pada daftar lowongan.
+///
+/// UTAMA sengaja BUKAN salah satu barisnya. Empat isian baku — nama, jenjang
+/// jabatan, posisi, email — melekat pada kandidat dan lowongan, jadi tempatnya
+/// di kolom database (`ISIAN_BAKU` di `src/lib/screening.ts`) dan selalu ikut
+/// pada form apa pun jenisnya. Kalau HRD bisa menyusun "form utama" versinya
+/// sendiri, form kehilangan satu-satunya cara mengenali siapa yang mengisi.
+model JenisFormScreening {
+  id String @id @default(cuid())
 
-  /// Penilaian kompetensi, biasanya berbeda untuk tiap posisi.
-  KOMPETENSI
+  /// Yang dibaca HRD, mis. "Pertanyaan kompetensi".
+  nama String
+
+  /// Bentuk ternormalkan dari `nama`, dipakai mencegah jenis kembar.
+  slug String @unique
+
+  /// Satu kalimat yang menerangkan isinya. Boleh kosong — HRD yang menambah
+  /// jenis sendiri belum tentu punya kalimatnya, dan memaksanya berarti
+  /// mengarang keterangan atas nama orang lain.
+  keterangan String?
+
+  /// Urutan tampil. Bukan alfabet: urutan jenis mengikuti urutan proses.
+  urut Int @default(0)
+
+  /// Jenis bawaan aplikasi. Tidak bisa dihapus — sebagian sudah dipakai form
+  /// lama, dan yang tersisa jadi rujukan bentuk yang benar bagi jenis baru.
+  bawaan Boolean @default(false)
+
+  forms ScreeningForm[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("screening_form_types")
 }
 
 /// Satu versi naskah perjanjian awal.
@@ -516,7 +547,11 @@ model ScreeningForm {
   /// Analyst".
   judul String
 
-  jenis JenisForm @default(LANJUTAN)
+  /// Jenis form, menunjuk `screening_form_types`. RESTRICT: jenis yang masih
+  /// dipakai form tidak boleh hilang, karena yang hilang bersamanya adalah
+  /// keterangan untuk apa form itu disusun.
+  jenisId  String             @map("jenis_id")
+  jenisRef JenisFormScreening @relation(fields: [jenisId], references: [id], onDelete: Restrict)
 
   publishedAt DateTime? @map("published_at")
   isActive    Boolean   @default(false) @map("is_active")
@@ -537,6 +572,7 @@ model ScreeningForm {
 
   @@unique([akarId, version])
   @@index([isActive])
+  @@index([jenisId])
   @@map("screening_forms")
 }
 

@@ -8,7 +8,7 @@ import {
   simpanDrafForm,
   terbitkanForm,
 } from '@/lib/screening-store';
-import { SEMUA_BENTUK, SEMUA_JENIS_FORM, type JenisForm } from '@/lib/screening';
+import { SEMUA_BENTUK } from '@/lib/screening';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,10 +27,14 @@ const schema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('SIMPAN'),
     judul: z.string().max(200),
-    jenis: z.enum(SEMUA_JENIS_FORM as [string, ...string[]]),
+    // Tidak dicocokkan ke daftar jenis di sini: yang memastikan barisnya ada
+    // adalah foreign key-nya sendiri. Dua daftar jenis pasti menyimpang.
+    jenisId: z.string().min(1).max(60),
     pertanyaan: z.array(pertanyaan).max(40),
   }),
-  z.object({ action: z.literal('TERBITKAN') }),
+  // Sama seperti naskah: memberlakukan harus diminta, bukan terjadi karena
+  // tidak disebut.
+  z.object({ action: z.literal('TERBITKAN'), berlakukan: z.boolean().default(false) }),
   z.object({ action: z.literal('PAKAI') }),
 ]);
 
@@ -47,7 +51,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       case 'SIMPAN': {
         const form = await simpanDrafForm(params.id, {
           judul: body.judul,
-          jenis: body.jenis as JenisForm,
+          jenisId: body.jenisId,
           pertanyaan: body.pertanyaan.map((p) => ({
             label: p.label,
             bentuk: p.bentuk as (typeof SEMUA_BENTUK)[number],
@@ -60,8 +64,13 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       }
 
       case 'TERBITKAN': {
-        const form = await terbitkanForm(params.id);
-        return NextResponse.json({ ok: true, versi: form.version });
+        const hasil = await terbitkanForm(params.id, body.berlakukan);
+        return NextResponse.json({
+          ok: true,
+          versi: hasil.baris.version,
+          berlaku: hasil.jadiBerlaku,
+          dipaksaBerlaku: hasil.dipaksaBerlaku,
+        });
       }
 
       case 'PAKAI': {

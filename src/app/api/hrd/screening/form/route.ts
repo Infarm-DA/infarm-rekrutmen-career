@@ -1,9 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import type { JenisForm } from '@prisma/client';
 import { getApiHrdUser } from '@/lib/guards';
 import { ScreeningError, buatDrafForm, buatForm } from '@/lib/screening-store';
-import { SEMUA_JENIS_FORM } from '@/lib/screening';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,12 +14,19 @@ export const dynamic = 'force-dynamic';
  *
  * "Pertanyaan utama" TIDAK ada di daftar jenis — empat isian baku melekat pada
  * kandidat dan lowongan, dan kalau HRD bisa menyusun versinya sendiri, form
- * kehilangan satu-satunya cara mengenali siapa yang mengisi.
+ * kehilangan satu-satunya cara mengenali siapa yang mengisi. Itu tetap berlaku
+ * setelah jenis form jadi data: HRD boleh menambah jenis apa pun, tapi keempat
+ * isian baku selalu ikut di luar form, apa pun jenisnya.
+ *
+ * `jenisId` tidak dicocokkan ke daftar di sini. Yang memastikan barisnya ada
+ * adalah foreign key-nya sendiri — memeriksanya dua kali berarti dua daftar
+ * jenis yang pasti menyimpang suatu hari.
  */
 const schema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('BARU'),
-    jenis: z.enum(SEMUA_JENIS_FORM as [string, ...string[]]),
+    jenisId: z.string().min(1).max(60),
+    judul: z.string().max(200).optional(),
   }),
   z.object({ action: z.literal('VERSI'), akarId: z.string().min(1).max(60) }),
 ]);
@@ -36,7 +41,7 @@ export async function POST(req: Request) {
   try {
     const form =
       parsed.data.action === 'BARU'
-        ? await buatForm(user.id, parsed.data.jenis as JenisForm)
+        ? await buatForm(user.id, parsed.data.jenisId, parsed.data.judul)
         : await buatDrafForm(parsed.data.akarId, user.id);
     return NextResponse.json({ ok: true, id: form.id });
   } catch (error) {

@@ -12,9 +12,9 @@
 import {
   ISIAN_BAKU,
   LABEL_BENTUK,
-  LABEL_JENIS_FORM,
+  periksaNamaJenisForm,
   SEMUA_BENTUK,
-  SEMUA_JENIS_FORM,
+  slugJenisForm,
   bacaTautan,
   butuhPilihan,
   periksaFormTerbit,
@@ -84,7 +84,7 @@ function naskah(over: Partial<NaskahDraf> = {}): NaskahDraf {
 function form(over: Partial<FormDraf> = {}): FormDraf {
   return {
     judul: 'Kesediaan & ekspektasi',
-    jenis: 'LANJUTAN',
+    jenisId: 'jft_lanjutan',
     pertanyaan: [tanya()],
     ...over,
   };
@@ -151,12 +151,31 @@ sama('judul form kosong ditolak', ringkas(form({ judul: '  ' })), [null]);
 // memilihnya di halaman Lowongan akan mengira sudah menambahkan pertanyaan.
 sama('form tanpa pertanyaan DITOLAK', ringkas(form({ pertanyaan: [] })), [null]);
 
-sama('dua jenis form yang bisa disusun HRD', SEMUA_JENIS_FORM, ['LANJUTAN', 'KOMPETENSI']);
+// Jenis form jadi DATA sejak 24 Agustus 2026 — daftarnya di database, bukan
+// enum, jadi yang bisa diuji tanpa database hanya aturan namanya.
+sama('form tanpa jenis DITOLAK', ringkas(form({ jenisId: '' })), [null]);
+sama('jenis berisi spasi saja DITOLAK', ringkas(form({ jenisId: '   ' })), [null]);
+
+console.log('\nNama jenis form');
+sama('nama kosong ditolak', periksaNamaJenisForm('', []).length, 1);
+sama('nama wajar diterima', periksaNamaJenisForm('Kesesuaian & gaji', []), []);
 sama(
-  'setiap jenis punya labelnya',
-  SEMUA_JENIS_FORM.filter((j) => !LABEL_JENIS_FORM[j]),
-  [],
+  'nama kembar ditolak',
+  periksaNamaJenisForm('Pertanyaan lanjutan', ['Pertanyaan lanjutan']).length,
+  1,
 );
+// Beda besar-kecil huruf BUKAN beda jenis: dua baris yang cuma beda kapital
+// tidak bisa dibedakan siapa pun di daftar pilihan.
+sama(
+  'beda besar-kecil huruf tetap kembar',
+  periksaNamaJenisForm('  pertanyaan   LANJUTAN ', ['Pertanyaan lanjutan']).length,
+  1,
+);
+sama('nama lain diterima walau mirip', periksaNamaJenisForm('Uji kompetensi', ['Kompetensi']), []);
+sama('nama kelewat panjang ditolak', periksaNamaJenisForm('x'.repeat(61), []).length, 1);
+
+sama('slug menyamakan spasi berlebih', slugJenisForm('  Uji   Kompetensi '), 'uji kompetensi');
+sama('slug menurunkan huruf', slugJenisForm('SCREENING Awal'), 'screening awal');
 
 sama(
   'pertanyaan kelewat banyak ditolak',
@@ -268,7 +287,7 @@ const rapi = rapikanDraf(
 );
 
 sama('spasi di ujung judul form dibuang', rapi.judul, 'Kesediaan & ekspektasi');
-sama('jenis form ikut apa adanya', rapi.jenis, 'LANJUTAN');
+sama('jenis form ikut apa adanya', rapi.jenisId, 'jft_lanjutan');
 sama('spasi di ujung pertanyaan dibuang', rapi.pertanyaan[0].label, 'Berapa gaji?');
 sama('keterangan kosong jadi null', rapikanDraf(form()).pertanyaan[0].hint, null);
 sama('pilihan kosong dibuang', rapi.pertanyaan[1].pilihan, ['Pagi', 'Malam']);

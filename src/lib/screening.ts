@@ -88,21 +88,68 @@ export function butuhPilihan(bentuk: BentukJawaban): boolean {
  * atas. Keempatnya selalu ikut di paling atas pada form apa pun, dan tidak bisa
  * dihapus, diubah urutannya, maupun disusun ulang HRD.
  */
-export type JenisForm = 'LANJUTAN' | 'KOMPETENSI';
-
-export const LABEL_JENIS_FORM: Record<JenisForm, string> = {
-  LANJUTAN: 'Pertanyaan lanjutan',
-  KOMPETENSI: 'Penilaian kompetensi',
+/**
+ * Satu jenis form, sebagaimana dibaca layar.
+ *
+ * Sejak 24 Agustus 2026 jenis form adalah DATA (tabel `screening_form_types`),
+ * bukan enum. Sebabnya HRD perlu menambahnya sendiri lewat layar, dan nilai
+ * enum Postgres hanya bisa ditambah lewat migrasi — artinya tiap jenis baru
+ * menuntut orang yang bisa membuka terminal.
+ */
+export type JenisFormPilihan = {
+  id: string;
+  nama: string;
+  keterangan: string | null;
+  /** Bawaan aplikasi; tidak bisa dihapus. */
+  bawaan: boolean;
 };
 
-export const KETERANGAN_JENIS_FORM: Record<JenisForm, string> = {
-  LANJUTAN:
-    'Kesediaan & ekspektasi — tanggal bisa bergabung, gaji yang diharapkan, kesediaan ditempatkan di luar kota.',
-  KOMPETENSI:
-    'Pertanyaan yang menunjukkan kemampuan, biasanya berbeda tiap posisi. Boleh meminta tautan portofolio.',
-};
+export const BATAS_NAMA_JENIS = 60;
 
-export const SEMUA_JENIS_FORM = Object.keys(LABEL_JENIS_FORM) as JenisForm[];
+/**
+ * Bentuk ternormalkan sebuah nama jenis, untuk mencegah jenis kembar.
+ *
+ * Hanya menyamakan besar-kecil huruf dan spasi berlebih — persis seperti
+ * `slugPosisi()` pada daftar lowongan, dan dengan alasan yang sama. Perbedaan
+ * yang lebih jauh ("Kompetensi" versus "Uji kompetensi") sengaja TIDAK
+ * disatukan mesin: hanya orang yang tahu keduanya memang sama.
+ */
+export function slugJenisForm(nama: string): string {
+  return nama.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+/**
+ * Memeriksa nama jenis baru terhadap yang sudah ada.
+ *
+ * Murni — `sudahAda` diserahkan pemanggil — supaya bisa diuji `cek:screening`
+ * tanpa database, dan supaya aturan yang sama dipakai layar DAN server.
+ */
+export function periksaNamaJenisForm(nama: string, sudahAda: string[]): Masalah[] {
+  const masalah: Masalah[] = [];
+  const bersih = nama.trim();
+
+  if (bersih === '') {
+    masalah.push({ pertanyaan: null, pesan: 'Nama jenis belum diisi.' });
+    return masalah;
+  }
+
+  if (bersih.length > BATAS_NAMA_JENIS) {
+    masalah.push({
+      pertanyaan: null,
+      pesan: `Nama jenis terlalu panjang (${bersih.length}). Batasnya ${BATAS_NAMA_JENIS} huruf — ia cuma label pengelompokan, bukan keterangan.`,
+    });
+  }
+
+  const slug = slugJenisForm(bersih);
+  if (sudahAda.map(slugJenisForm).includes(slug)) {
+    masalah.push({
+      pertanyaan: null,
+      pesan: `Jenis "${bersih}" sudah ada. Dua jenis yang namanya cuma beda besar-kecil huruf tidak bisa dibedakan siapa pun di daftar pilihan.`,
+    });
+  }
+
+  return masalah;
+}
 
 // ============================================================
 // PEMERIKSAAN
@@ -134,7 +181,8 @@ export type NaskahDraf = {
 
 export type FormDraf = {
   judul: string;
-  jenis: JenisForm;
+  /** Menunjuk satu baris `screening_form_types`. */
+  jenisId: string;
   pertanyaan: PertanyaanDraf[];
 };
 
@@ -216,8 +264,14 @@ export function periksaFormTerbit(form: FormDraf): Masalah[] {
     });
   }
 
-  if (!SEMUA_JENIS_FORM.includes(form.jenis)) {
-    masalah.push({ pertanyaan: null, pesan: 'Jenis formnya tidak dikenal.' });
+  // Jenisnya hanya diperiksa "ada atau tidak" di sini. Apakah id-nya benar-benar
+  // ada barisnya diperiksa database lewat foreign key — memeriksanya dua kali
+  // berarti dua daftar jenis yang pasti menyimpang suatu hari.
+  if (form.jenisId.trim() === '') {
+    masalah.push({
+      pertanyaan: null,
+      pesan: 'Jenis form belum dipilih. Jenis inilah yang menerangkan untuk apa form ini disusun saat dibaca enam bulan lagi.',
+    });
   }
 
   if (form.pertanyaan.length === 0) {
@@ -311,7 +365,7 @@ export function rapikanNaskah(naskahDraf: NaskahDraf): NaskahDraf {
 export function rapikanDraf(form: FormDraf): FormDraf {
   return {
     judul: form.judul.trim(),
-    jenis: form.jenis,
+    jenisId: form.jenisId,
     pertanyaan: form.pertanyaan.map((p) => ({
       label: p.label.trim(),
       bentuk: p.bentuk,

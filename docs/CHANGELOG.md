@@ -8,6 +8,54 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 24 Agustus 2026
 
+### Jenis form bisa ditambah HRD, dan layar form disusun ulang
+
+**`JenisForm` berhenti jadi enum Postgres.** Dulu dua nilai tetap (`LANJUTAN`,
+`KOMPETENSI`) yang hanya bisa ditambah lewat migrasi — artinya tiap jenis baru
+menuntut orang yang bisa membuka terminal, dan yang perlu terminal untuk
+mengubahnya tidak akan pernah diubah. Sekarang tabel `screening_form_types`,
+diisi HRD lewat layar.
+
+Tiga jenis bawaan yang tidak bisa dihapus: **Screening awal**, **Pertanyaan
+lanjutan**, **Pertanyaan kompetensi**. Ini bukan pelanggaran "pustaka berangkat
+kosong, tidak diisi contoh" — yang dilarang di sana **pertanyaan**, alat
+penilaian yang menggugurkan orang. Ini label pengelompokan, dan tanpa satu pun
+baris di sini form pertama tidak bisa dibuat sama sekali.
+
+Sengaja **bukan teks bebas**: "Kompetensi" dan "kompetensi" akan jadi dua baris
+yang kelihatan sama di daftar pilihan, tanpa error apa pun. `slug` yang unik
+mencegahnya lewat `slugJenisForm()` — prinsip dan batas yang sama dengan
+`slugPosisi()`: yang disamakan cuma besar-kecil huruf dan spasi berlebih,
+sedangkan "Kompetensi" versus "Uji kompetensi" tidak disatukan mesin.
+
+Jenis yang masih dipakai form **tidak bisa dihapus**, dan pesannya menyebut
+berapa form yang memakainya. "Pertanyaan utama" tetap bukan salah satu jenisnya:
+empat isian baku selalu ikut pada form apa pun jenisnya.
+
+**Layar form disusun ulang** jadi "pilih form dulu, lalu kelola pertanyaannya",
+menggantikan tabel yang menampilkan seluruh versi seluruh form sekaligus. Yang
+dikerjakan HRD hampir selalu satu form pada satu waktu, dan tabel yang memuat
+semuanya membuat pekerjaan itu dimulai dengan mencari barisnya lebih dulu.
+Judul ditanyakan di muka; pertanyaan baru bisa diisi setelah formnya punya
+judul.
+
+**Menambah pertanyaan pada form yang sudah terbit membuat versi baru lebih
+dulu**, otomatis, dan layar mengatakannya sebelum tombolnya ditekan — tanpa itu,
+tautan yang sudah dikirim ikut berubah isinya. Form juga ikut memakai **terbit
+vs berlaku yang dipisah**, disamakan dengan naskah.
+
+**Migrasi `20260824090000_jenis_form_jadi_tabel`** ditulis tangan supaya urutan
+pemindahan datanya terkendali: baris lama harus sudah punya `jenis_id` sebelum
+kolomnya jadi NOT NULL, dan kolom enum lama baru dibuang setelah itu. Kolom lama
+**dibuang**, tidak ditinggal — kolom yang tidak dibaca siapa pun cepat atau
+lambat menyimpang dari yang dibaca.
+
+**File:** `prisma/schema.prisma` · migrasi baru ·
+`src/lib/screening.ts` (`slugJenisForm`, `periksaNamaJenisForm`) ·
+`src/lib/screening-store.ts` · `src/lib/screening-paket.ts` ·
+`src/app/api/hrd/screening/jenis-form/route.ts` (baru) ·
+`src/app/hrd/screening/FormManager.tsx` · `page.tsx` · `PustakaScreening.tsx`
+
 ### Naskah: terbit dan berlaku dipisah, dan versi boleh dihapus
 
 Berlaku untuk **naskah perjanjian** saja. Form pertanyaan belum diubah.

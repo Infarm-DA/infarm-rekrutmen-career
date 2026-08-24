@@ -1,10 +1,11 @@
-import type { JenisForm as JenisFormDb } from '@prisma/client';
 import { prisma } from './prisma';
 import {
   periksaFormTerbit,
   periksaNaskahTerbit,
+  periksaNamaJenisForm,
   rapikanDraf,
   rapikanNaskah,
+  slugJenisForm,
   type FormDraf,
   type NaskahDraf,
 } from './screening';
@@ -395,12 +396,96 @@ export async function aktifkanNaskah(id: string) {
 // PUSTAKA FORM PERTANYAAN
 // ============================================================
 
+// ------------------------------------------------------------
+// JENIS FORM — data, bukan enum (24 Agustus 2026)
+// ------------------------------------------------------------
+
+/** Seluruh jenis form, urut proses lalu abjad. */
+export async function daftarJenisForm() {
+  return prisma.jenisFormScreening.findMany({
+    orderBy: [{ urut: 'asc' }, { nama: 'asc' }],
+    select: {
+      id: true,
+      nama: true,
+      keterangan: true,
+      bawaan: true,
+      _count: { select: { forms: true } },
+    },
+  });
+}
+
+/**
+ * Menambah jenis form.
+ *
+ * Nama diperiksa terhadap yang sudah ada memakai aturan yang SAMA dengan yang
+ * dipakai layar (`periksaNamaJenisForm`, murni). Kalau layar memakai aturannya
+ * sendiri, keduanya pasti menyimpang — dan penyimpangannya muncul sebagai
+ * "sudah saya isi kok ditolak".
+ *
+ * `urut` diletakkan di belakang yang sudah ada: jenis yang ditambah belakangan
+ * hampir selalu lebih khusus daripada yang bawaan, dan menaruhnya di atas
+ * membuat daftar pilihan berubah urutan setiap kali ada tambahan.
+ */
+export async function buatJenisForm(nama: string, keterangan?: string | null) {
+  const ada = await prisma.jenisFormScreening.findMany({ select: { nama: true } });
+  const masalah = periksaNamaJenisForm(nama, ada.map((x) => x.nama));
+  if (masalah.length > 0) throw new ScreeningError(masalah.map((m) => m.pesan).join(' • '));
+
+  const terakhir = await prisma.jenisFormScreening.aggregate({ _max: { urut: true } });
+
+  return prisma.jenisFormScreening.create({
+    data: {
+      nama: nama.trim().replace(/\s+/g, ' '),
+      slug: slugJenisForm(nama),
+      keterangan: keterangan?.trim() || null,
+      urut: (terakhir._max.urut ?? 0) + 1,
+    },
+    select: { id: true, nama: true },
+  });
+}
+
+/**
+ * Menghapus jenis form.
+ *
+ * DUA PENOLAKAN, dan keduanya soal keterangan yang hilang bersamanya:
+ *
+ *  - **Masih dipakai form.** Relasinya `RESTRICT`, jadi database ikut menolak —
+ *    tapi pesannya tidak bisa dibaca HRD, dan yang perlu dibaca justru berapa
+ *    form yang memakainya.
+ *  - **Jenis bawaan.** Ia rujukan bentuk yang benar bagi jenis yang disusun
+ *    sendiri; pustaka jenis yang bisa dikosongkan sampai habis membuat form
+ *    berikutnya tidak bisa dibuat sama sekali.
+ */
+export async function hapusJenisForm(id: string) {
+  const baris = await prisma.jenisFormScreening.findUnique({
+    where: { id },
+    select: { id: true, nama: true, bawaan: true, _count: { select: { forms: true } } },
+  });
+  if (!baris) throw new ScreeningError('Jenis form tidak ditemukan.');
+
+  if (baris.bawaan) {
+    throw new ScreeningError(
+      `"${baris.nama}" jenis bawaan aplikasi dan tidak bisa dihapus. Jenis yang Anda tambahkan sendiri bisa.`,
+    );
+  }
+
+  if (baris._count.forms > 0) {
+    throw new ScreeningError(
+      `"${baris.nama}" masih dipakai ${baris._count.forms} form. Pindahkan form itu ke jenis lain dulu — kalau jenisnya hilang, keterangan untuk apa form itu disusun ikut hilang.`,
+    );
+  }
+
+  await prisma.jenisFormScreening.delete({ where: { id } });
+  return { nama: baris.nama };
+}
+
 const isiForm = {
   id: true,
   akarId: true,
   version: true,
   judul: true,
-  jenis: true,
+  jenisId: true,
+  jenisRef: { select: { id: true, nama: true, keterangan: true, bawaan: true } },
   publishedAt: true,
   isActive: true,
   createdAt: true,
@@ -456,9 +541,12 @@ export async function formAktifBanyak(akarIds: string[]) {
   });
 }
 
-export async function buatForm(olehId: string, jenis: JenisFormDb) {
+export async function buatForm(olehId: string, jenisId: string, judul?: string) {
+  // Judul boleh ikut sejak awal, sama seperti naskah: form tanpa judul cuma
+  // bisa disebut "(belum diberi judul)" di halaman Lowongan, dan yang harus
+  // memilihnya di sana tidak punya cara membedakan dua di antaranya.
   return prisma.screeningForm.create({
-    data: { judul: '', jenis, createdById: olehId },
+    data: { judul: judul?.trim() || '', jenisId, createdById: olehId },
     select: isiForm,
   });
 }
@@ -484,7 +572,7 @@ export async function buatDrafForm(akarId: string, olehId: string) {
     data: {
       akarId,
       judul: sumber.judul,
-      jenis: sumber.jenis,
+      jenisId: sumber.jenisId,
       createdById: olehId,
       pertanyaan: {
         create: sumber.pertanyaan.map((p) => ({
@@ -533,7 +621,7 @@ export async function simpanDrafForm(id: string, draf: FormDraf) {
       where: { id },
       data: {
         judul: bersih.judul,
-        jenis: bersih.jenis,
+        jenisId: bersih.jenisId,
         pertanyaan: {
           create: bersih.pertanyaan.map((p, i) => ({
             sequence: i + 1,
@@ -558,14 +646,23 @@ export async function hapusDrafForm(id: string) {
   await prisma.screeningForm.delete({ where: { id } });
 }
 
-export async function terbitkanForm(id: string) {
+/**
+ * Menerbitkan draf form: diberi nomor versi dan dibekukan.
+ *
+ * TERBIT DAN BERLAKU DIPISAH, sama seperti naskah (24 Agustus 2026) — dan
+ * disamakan dengan sengaja: dua pustaka yang aturannya sama sebaiknya juga sama
+ * cara memakainya, supaya perbedaan perilaku di antara keduanya tidak muncul
+ * dari kelalaian. Kalau keluarganya belum punya versi berlaku, penerbitan
+ * pertama langsung berlaku walau tidak diminta.
+ */
+export async function terbitkanForm(id: string, berlakukan: boolean) {
   await ambilDrafForm(id);
 
   const draf = await prisma.screeningForm.findUniqueOrThrow({ where: { id }, select: isiForm });
 
   const masalah = periksaFormTerbit({
     judul: draf.judul,
-    jenis: draf.jenis,
+    jenisId: draf.jenisId,
     pertanyaan: draf.pertanyaan.map((p) => ({
       label: p.label,
       bentuk: p.bentuk,
@@ -591,16 +688,24 @@ export async function terbitkanForm(id: string) {
     });
     const versi = (tertinggi._max.version ?? 0) + 1;
 
-    await tx.screeningForm.updateMany({
-      where: { ...seKeluarga(akar), isActive: true },
-      data: { isActive: false },
+    const sudahAda = await tx.screeningForm.count({
+      where: { ...seKeluarga(akar), isActive: true, publishedAt: { not: null } },
     });
+    const jadiBerlaku = berlakukan || sudahAda === 0;
 
-    return tx.screeningForm.update({
+    if (jadiBerlaku) {
+      await tx.screeningForm.updateMany({
+        where: { ...seKeluarga(akar), isActive: true },
+        data: { isActive: false },
+      });
+    }
+
+    const baris = await tx.screeningForm.update({
       where: { id },
-      data: { version: versi, publishedAt: new Date(), isActive: true },
+      data: { version: versi, publishedAt: new Date(), isActive: jadiBerlaku },
       select: isiForm,
     });
+    return { baris, jadiBerlaku, dipaksaBerlaku: jadiBerlaku && !berlakukan };
   });
 }
 
