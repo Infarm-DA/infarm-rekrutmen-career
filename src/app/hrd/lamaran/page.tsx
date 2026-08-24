@@ -17,16 +17,34 @@ import { PageHeader } from '../_ui/StatTile';
 export const dynamic = 'force-dynamic';
 
 /**
- * Berapa lamaran yang dimuat sekali jalan.
+ * DUA KUERI, bukan satu — dan pembagiannya yang penting (24 Agustus 2026).
  *
  * Angka pada tab dihitung dari baris yang BENAR-BENAR dimuat, bukan dari
- * database. Sebabnya: tab ditentukan `tahapLamaran()`, dan menuliskan aturan
- * yang sama dalam bentuk kueri SQL berarti dua aturan yang pasti menyimpang.
- * Yang dipilih adalah menghitung dari yang termuat, lalu **mengatakannya di
- * layar** kalau masih ada yang belum termuat — batas yang tidak diumumkan
- * terbaca sebagai "sudah semuanya".
+ * database. Sebabnya tetap sama: tab ditentukan `tahapLamaran()`, dan menuliskan
+ * aturan yang sama dalam bentuk kueri SQL berarti dua aturan yang pasti
+ * menyimpang. Yang berubah adalah APA yang dibatasi.
+ *
+ * Sebelumnya batasnya satu: 300 lamaran terbaru menurut tanggal masuk. Dengan
+ * lima belas tab itu menyesatkan lebih sering daripada membantu — kandidat yang
+ * sedang di tahap offering bisa saja lamarannya masuk empat bulan lalu, sudah
+ * lewat dari 300 terbaru, lalu **hilang dari layar justru di tahap paling
+ * penting**. Tidak ada error, tidak ada tanda apa pun; angkanya cuma salah.
+ *
+ * Yang benar-benar tak terbatas adalah KOTAK MASUK: email lamaran datang terus
+ * tanpa ada yang menyentuhnya. Yang sudah masuk corong — pernah dikirimi tautan
+ * screening, pernah dibuatkan link tes, atau sudah ditandai HRD — jumlahnya
+ * dibatasi oleh keputusan manusia, dan itu selalu kecil. Jadi:
+ *
+ *   BATAS_BARU    membatasi kotak masuk mentah, urut tanggal
+ *   BATAS_PROSES  jaring pengaman untuk yang sudah masuk corong, jauh lebih longgar
+ *
+ * Yang bisa tertinggal sesudah ini cuma dua: email yang belum disentuh siapa pun
+ * (di luar 300 terbaru) dan yang digugurkan di screening CV tanpa pernah
+ * dikirimi apa pun. Keduanya tidak sedang menunggu tindakan, dan layar tetap
+ * mengatakannya — batas yang tidak diumumkan terbaca sebagai "sudah semuanya".
  */
-const BATAS_LAMARAN = 300;
+const BATAS_BARU = 300;
+const BATAS_PROSES = 1000;
 
 /**
  * Kotak masuk lamaran.
@@ -36,6 +54,103 @@ const BATAS_LAMARAN = 300;
  * bagi komputer cuma gambar; hasil bacaan yang meleset lebih berbahaya daripada
  * tidak membaca sama sekali. CV tetap dibaca manusia.
  */
+/**
+ * Kolom yang dibaca untuk tiap lamaran.
+ *
+ * Dipakai DUA kueri, jadi ditulis sekali. Kalau masing-masing menyimpan
+ * daftarnya sendiri, suatu hari satu kolom ditambahkan di salah satunya saja —
+ * dan yang terjadi bukan error, melainkan sebagian baris yang tabnya dihitung
+ * dari data yang kurang lengkap.
+ */
+const ISI_LAMARAN = {
+  attachments: {
+    select: { id: true, filename: true, sizeBytes: true, imapPartId: true, mimeType: true },
+  },
+  handledBy: { select: { name: true } },
+  importedBy: { select: { name: true } },
+  // Data diri yang diisi kandidat sendiri ikut dibaca supaya kartu lamaran
+  // tidak membeku di nama versi header email. HRD sering kembali ke halaman ini
+  // setelah kandidat mengerjakan tes, dan tanpa ini ia tidak punya cara tahu
+  // bahwa namanya sudah terisi lebih lengkap — atau ternyata milik orang lain.
+  //
+  // Dibaca lebih lengkap daripada sebelumnya karena tab dihitung dari tahap, dan
+  // tahap butuh keputusan hasil tes, attempt, serta kemajuan sesudahnya. Tanpa
+  // ini, kandidat yang sudah interview akan tertinggal di tab "Tes selesai"
+  // selamanya.
+  testSession: {
+    select: {
+      id: true,
+      status: true,
+      hiringDecision: true,
+      attempts: { select: { status: true } },
+      // Jadwal interview: inilah yang memisahkan tab "Penjadwalan interview"
+      // dari "Hasil interview". Tanpa keduanya, semua yang sudah diputuskan
+      // lanjut menumpuk di tab penjadwalan — termasuk yang interviewnya sudah
+      // lewat seminggu lalu.
+      interviewAt: true,
+      interviewMinutes: true,
+      progress: {
+        select: { interviewOutcome: true, offerStatus: true, onboardingStatus: true },
+      },
+      candidate: { select: { fullName: true, email: true } },
+    },
+  },
+  // Hanya tautan screening TERAKHIR yang dibaca. Yang lama tetap tersimpan
+  // sebagai jejak, tapi menampilkan semuanya di kartu lamaran membuat keadaan
+  // sekarang tenggelam di antara keadaan yang sudah lewat — dan yang perlu
+  // diputuskan HRD selalu yang terakhir.
+  screenings: {
+    orderBy: { createdAt: 'desc' },
+    take: 1,
+    select: {
+      id: true,
+      status: true,
+      expiresAt: true,
+      firstAccessAt: true,
+      agreedAt: true,
+      declinedAt: true,
+      hasilTinjauan: true,
+      createdAt: true,
+    },
+  },
+} as const;
+
+/**
+ * Lamaran yang sudah MASUK CORONG — apa pun umurnya.
+ *
+ * Sengaja SUPERSET dari "sedang menunggu tindakan", bukan terjemahan
+ * `tahapLamaran()` ke SQL. Menerjemahkannya berarti dua aturan yang pasti
+ * menyimpang, dan penyimpangannya muncul sebagai orang yang hilang dari tab
+ * tanpa ada yang menyadarinya. Yang aman adalah memuat lebih banyak daripada
+ * perlu, lalu membiarkan `tahapLamaran()` yang memilah.
+ *
+ * Tiga cabangnya, dan masing-masing dibatasi keputusan manusia — bukan oleh
+ * derasnya email masuk:
+ *
+ *  - pernah dibuatkan link tes  -> seluruh tab sesudah "Siap kirim tes"
+ *  - pernah dikirimi tautan screening -> tab Form dikirim/masuk, dan yang gugur
+ *    sesudahnya
+ *  - statusnya SUDAH DISENTUH HRD, apa pun itu selain `NEW` dan `IGNORED`
+ *
+ * Cabang ketiga sengaja ditulis sebagai `notIn`, bukan daftar status yang
+ * diizinkan. Bedanya baru terasa saat ada nilai status baru ditambahkan: dengan
+ * `notIn`, status baru itu otomatis ikut termuat, dan yang terburuk terjadi cuma
+ * memuat lebih banyak dari perlu. Dengan daftar `in`, status baru itu diam-diam
+ * tidak ikut — dan orang di tab yang bersangkutan hilang dari layar tanpa satu
+ * pun error. `npm run cek:tahap` mengunci syarat ini.
+ *
+ * `LINKED` masuk lewat cabang ketiga, bukan cuma lewat `testSessionId`: keduanya
+ * memang selalu diisi bersamaan oleh kode, tapi tidak ada yang memaksanya di
+ * database, dan yang dijaga di sini justru bentuk yang tidak seharusnya ada.
+ */
+const SUDAH_MASUK_CORONG = {
+  OR: [
+    { testSessionId: { not: null } },
+    { screenings: { some: {} } },
+    { status: { notIn: [ApplicationStatus.NEW, ApplicationStatus.IGNORED] } },
+  ],
+};
+
 export default async function LamaranPage() {
   await requireHrd();
 
@@ -44,7 +159,8 @@ export default async function LamaranPage() {
   const kirim = statusPengiriman();
 
   const [
-    applications,
+    lamaranBaru,
+    lamaranProses,
     totalLamaran,
     sesiTanpaLamaran,
     state,
@@ -54,74 +170,23 @@ export default async function LamaranPage() {
     formScreening,
     lowongan,
   ] = await Promise.all([
+    // (1) Kotak masuk: yang terbaru, dibatasi. Inilah satu-satunya bagian yang
+    // benar-benar tak terbatas — email datang terus tanpa ada yang menyentuhnya.
     prisma.application.findMany({
       // Diurutkan menurut tanggal saja, bukan status lagi: pengelompokan
       // sekarang dikerjakan tab, dan mengurutkan menurut status membuat urutan
       // di dalam satu tab jadi tidak beraturan.
       orderBy: { receivedAt: 'desc' },
-      take: BATAS_LAMARAN,
-      include: {
-        attachments: {
-          select: {
-            id: true,
-            filename: true,
-            sizeBytes: true,
-            imapPartId: true,
-            mimeType: true,
-          },
-        },
-        handledBy: { select: { name: true } },
-        importedBy: { select: { name: true } },
-        // Data diri yang diisi kandidat sendiri ikut dibaca supaya kartu lamaran
-        // tidak membeku di nama versi header email. HRD sering kembali ke
-        // halaman ini setelah kandidat mengerjakan tes, dan tanpa ini ia tidak
-        // punya cara tahu bahwa namanya sudah terisi lebih lengkap — atau
-        // ternyata milik orang lain.
-        // Dibaca lebih lengkap daripada sebelumnya karena tab dihitung dari
-        // tahap, dan tahap butuh keputusan hasil tes, attempt, serta kemajuan
-        // sesudahnya. Tanpa ini, kandidat yang sudah interview akan tertinggal
-        // di tab "Tes selesai" selamanya.
-        testSession: {
-          select: {
-            id: true,
-            status: true,
-            hiringDecision: true,
-            attempts: { select: { status: true } },
-            // Jadwal interview: inilah yang memisahkan tab "Penjadwalan
-            // interview" dari "Hasil interview". Tanpa keduanya, semua
-            // yang sudah diputuskan lanjut menumpuk di tab penjadwalan —
-            // termasuk yang interviewnya sudah lewat seminggu lalu.
-            interviewAt: true,
-            interviewMinutes: true,
-            progress: {
-              select: {
-                interviewOutcome: true,
-                offerStatus: true,
-                onboardingStatus: true,
-              },
-            },
-            candidate: { select: { fullName: true, email: true } },
-          },
-        },
-        // Hanya tautan screening TERAKHIR yang dibaca. Yang lama tetap tersimpan
-        // sebagai jejak, tapi menampilkan semuanya di kartu lamaran membuat
-        // keadaan sekarang tenggelam di antara keadaan yang sudah lewat — dan
-        // yang perlu diputuskan HRD selalu yang terakhir.
-        screenings: {
-          orderBy: { createdAt: 'desc' },
-          take: 1,
-          select: {
-            id: true,
-            status: true,
-            expiresAt: true,
-            firstAccessAt: true,
-            agreedAt: true,
-            declinedAt: true,
-            hasilTinjauan: true,
-            createdAt: true,
-          },
-        },
-      },
+      take: BATAS_BARU,
+      include: ISI_LAMARAN,
+    }),
+    // (2) Yang sudah masuk corong, BERAPA PUN umurnya. Batasnya cuma jaring
+    // pengaman; kalau sampai kena, layar mengatakannya.
+    prisma.application.findMany({
+      where: SUDAH_MASUK_CORONG,
+      orderBy: { receivedAt: 'desc' },
+      take: BATAS_PROSES,
+      include: ISI_LAMARAN,
     }),
     prisma.application.count(),
     /**
@@ -149,6 +214,19 @@ export default async function LamaranPage() {
     // ke server tiap kali dropdownnya digeser.
     ringkasSemuaLowongan(),
   ]);
+
+  /**
+   * Kedua kueri digabung, yang muncul dua kali dibuang.
+   *
+   * Digabung di sini, bukan lewat satu kueri `OR` yang pintar: dua `take` yang
+   * berbeda tidak bisa dinyatakan dalam satu kueri, dan yang penting justru
+   * bedanya — kotak masuk dibatasi ketat, corong hampir tidak.
+   */
+  const applications = [...new Map([...lamaranBaru, ...lamaranProses].map((a) => [a.id, a])).values()]
+    // Diurutkan ulang setelah digabung. Tanpa ini, seluruh isi kueri kedua
+    // menumpuk di bawah — dan di tab yang isinya campuran, urutannya jadi
+    // terbaca acak.
+    .sort((a, b) => b.receivedAt.getTime() - a.receivedAt.getTime());
 
   // Berapa kali tiap alamat pernah dibuatkan link — dipakai memperingatkan
   // pelamar berulang saat HRD hendak membuat link baru.
@@ -328,10 +406,13 @@ export default async function LamaranPage() {
     <main className="w-full px-6 py-6 lg:px-8">
       <PageHeader
         judul="Progress rekrutmen"
+        /* "dimuat", bukan "tercatat": sejak pemuatannya dipecah dua, angka ini
+           bukan lagi jumlah seluruh lamaran di database — dan `totalLamaran` yang
+           menjawab itu, di keterangan batas pemuatan. */
         keterangan={
           state?.lastRunAt
-            ? `${baru} belum ditangani dari ${items.length} tercatat · penarikan terakhir ${formatDateTime(state.lastRunAt)}${state.lastError ? ' (gagal)' : ''}`
-            : `${baru} belum ditangani dari ${items.length} tercatat.`
+            ? `${baru} belum ditangani dari ${items.length} dimuat · penarikan terakhir ${formatDateTime(state.lastRunAt)}${state.lastError ? ' (gagal)' : ''}`
+            : `${baru} belum ditangani dari ${items.length} dimuat.`
         }
         aksi={<SyncButton aktif={mailAktif} />}
       />
@@ -459,7 +540,10 @@ export default async function LamaranPage() {
           penolakanMenyala={kirim.penolakanMenyala}
           formScreeningSiap={formScreening > 0}
           totalLamaran={totalLamaran}
-          batasDimuat={BATAS_LAMARAN}
+          // `prosesTerpotong` diteruskan apa adanya, bukan disimpulkan di layar:
+          // hanya di sini yang tahu berapa baris yang benar-benar dikembalikan
+          // kueri kedua, dan itu satu-satunya cara mengetahui batasnya kena.
+          prosesTerpotong={lamaranProses.length >= BATAS_PROSES}
           sesiTanpaLamaran={sesiTanpaLamaran}
         />
       </div>

@@ -42,32 +42,47 @@ psikometri), lihat `acuan-teknis.md`.
 
 ## Alur yang diinginkan, versi 21 Agustus
 
+Penanda keadaan per **24 Agustus 2026**: ✅ jadi · ⚠️ jadi sebagian · ⛔ belum.
+
 ```
 PERSIAPAN (sebelum ada kandidat mana pun)
-  a. Lowongan   : jabatan, posisi, kebutuhan, tanggal buka–tutup,
+✅ a. Lowongan   : jabatan, posisi, kebutuhan, tanggal buka–tutup,
                   paket TES, paket FORM, naskah perjanjian
-  b. Pustaka    : naskah perjanjian (banyak judul)
+✅ b. Pustaka    : naskah perjanjian (banyak judul)
                   form screening (banyak judul; pertanyaan utama /
                   lanjutan / penilaian kompetensi)
 
 PROGRESS REKRUTMEN (satu kandidat, satu tab, berurutan)
-   1 Belum screening       → HRD baca CV
-   2 Lolos CV              → HRD isi jabatan + posisi (dropdown)
-   3 Form dikirim          → massal lewat email; WhatsApp satu per satu
-   4 Form masuk            → HRD tinjau di jendela mengambang
-   5 Siap kirim tes        → satu klik, paket tes dari lowongan
-   6 Dikirim tes           → kandidat mengerjakan; sesi bisa dibuka kembali
-   7 Tes selesai           → HRD tinjau hasil di jendela mengambang
-   8 Penjadwalan interview → dikirim satu per satu lewat email
-   9 Hasil interview       → terbaca sendiri setelah tanggalnya lewat
-  10 Offering              → dikirim lewat email + halaman untuk kandidat
-  11 Form offering         → yang menerima, beserta dokumen tertandatangan
-  12 Mengundurkan diri     → yang menolak offering, atau menarik diri
-  13 Pertimbangkan · Tidak lolos
+✅  1 Belum screening       → HRD baca CV
+✅  2 Lolos CV              → HRD isi jabatan + posisi (dropdown)
+✅  3 Form dikirim          → massal lewat email; WhatsApp satu per satu
+✅  4 Form masuk            → HRD tinjau di jendela mengambang
+✅  5 Siap kirim tes        → satu klik, paket tes dari lowongan
+✅  6 Dikirim tes           → kandidat mengerjakan; sesi bisa dibuka kembali
+✅  7 Tes selesai           → HRD tinjau hasil di jendela mengambang
+⚠️  8 Penjadwalan interview → dikirim satu per satu lewat email
+⚠️  9 Hasil interview       → terbaca sendiri setelah tanggalnya lewat
+⛔ 10 Offering              → dikirim lewat email + halaman untuk kandidat
+⛔ 11 Form offering         → yang menerima, beserta dokumen tertandatangan
+✅ 12 Mengundurkan diri     → yang menolak offering, atau menarik diri
+✅ 13 Pertimbangkan · Tidak lolos
 ```
 
 **Kandidat masuk ke tab 1 begitu lamarannya tercatat**, dari sumber mana pun —
 email, ketik manual, atau CSV Glints. Tidak ada langkah antara.
+
+**Yang dimaksud ⚠️ pada 8 & 9:** tabnya berjalan penuh — kandidat berpindah
+sendiri begitu tanggal interviewnya lewat, dan hasilnya bisa dicatat. Yang belum:
+panel jadwal & hasilnya ada di **halaman sesi**, bukan sebagai jendela mengambang
+di halaman Progress. Tombolnya mengantar ke sana. Itu pekerjaan tampilan
+(`rencana-tampilan.md` Tahap 1), bukan kemampuan yang hilang.
+
+**Yang dimaksud ⛔ pada 10 & 11:** kandidat belum punya halaman offering sendiri,
+dan `OfferStatus.DIBICARAKAN` belum ada. Keduanya menunggu **penyimpanan berkas**
+(nomor 12 pada tabel urutan), yang **dilewati atas keputusan HRD 24 Agustus
+2026** — dokumen penawaran bertanda tangan tidak bisa diunggah selama itu belum
+ada. Tab 10 & 11 sendiri **sudah ada** di layar dan sudah bisa dicatat HRD; yang
+belum adalah kandidat mengisinya sendiri.
 
 ---
 
@@ -352,6 +367,16 @@ justru di tahap paling penting**. Dua jalan, dan yang kedua yang dipilih:
    lewat sesi tesnya, bukan lewat lamarannya. Tab 1–3 yang isinya banyak tetap
    dibatasi, dan batasnya tetap diumumkan.
 
+> **✅ SELESAI 24 Agustus 2026.** Bentuk akhirnya sedikit berbeda dari rencana di
+> atas, dan bedanya beralasan. Yang dipisahkan bukan "per tab" melainkan
+> **"sudah masuk corong atau belum"** — punya sesi tes, punya tautan screening,
+> atau statusnya sudah disentuh HRD. Memilah per tab berarti menerjemahkan
+> `tahapLamaran()` jadi kueri SQL, dan itu persis dua-aturan-yang-menyimpang yang
+> dihindari di paragraf pertama. Syarat corongnya sengaja **superset**: memuat
+> lebih banyak dari perlu tidak berbahaya, memuat kurang justru yang
+> menghilangkan orang. Rinciannya di `CLAUDE.md` "Pemuatan dipecah DUA kueri",
+> dan syaratnya dikunci `npm run cek:tahap`.
+
 ---
 
 ## A4. Menandai lolos CV: jabatan & posisi diisi HRD
@@ -527,6 +552,12 @@ jalur utama.
 
 ## A8. Membuka kembali sesi tes tanpa link baru
 
+> **✅ SELESAI 24 Agustus 2026**, persis seperti rancangan di bawah. Aturannya di
+> `src/lib/sesi-buka.ts` (murni, diuji `npm run cek:sesi`), tombolnya di tab
+> "Dikirim tes". Tanpa migrasi. Satu tambahan yang tidak ada di rancangan:
+> tanggal yang tidak ada di kalender (`2026-02-31`) ditolak — `Date` menggesernya
+> diam-diam jadi 3 Maret, dan skrip ujinya yang menemukannya.
+
 Permintaan HRD, dan jawabannya: **bisa, dan memang itu yang benar.**
 
 Link kandidat **tidak diturunkan dari isi database** — yang tersimpan hanya
@@ -701,25 +732,46 @@ saat masih di tahap tes.
 
 ## Urutan pengerjaan Bagian A (revisi 21 Agustus 2026)
 
-| # | Pekerjaan | Perkiraan | Bergantung pada |
-|---|---|---|---|
-| 1 | Pustaka naskah + pustaka form + jenis form + bentuk `TAUTAN` | 3 hari | — |
-| 2 | Migrasi data: `screening_forms.naskah` → `agreement_docs` | 1 hari | 1 |
-| 3 | Lowongan menunjuk naskah + paket form | 1 hari | 1 |
-| 4 | Halaman kandidat: beberapa form dalam satu tautan | 1,5 hari | 1, 3 |
-| 5 | Ganti nama halaman + susun ulang 13 sub-tab + rapikan tombol | 2 hari | — |
-| 6 | Tandai lolos CV dengan dropdown jabatan + posisi | 0,5 hari | 3 |
-| 7 | Kirim form screening massal + `JenisSurat.TAUTAN_SCREENING` | 1,5 hari | 3, 4 |
-| 8 | Tinjauan jawaban jadi jendela mengambang; halaman lama dihapus | 1 hari | 5 |
-| 9 | Kirim link tes tanpa memilih tes | 0,5 hari | 5 |
-| 10 | Buka kembali sesi + alasan wajib + catatan | 1 hari | 5 |
-| 11 | Tab penjadwalan & hasil interview | 1,5 hari | 5 |
-| 12 | **Penyimpanan berkas** (dokumen offering, portofolio, CV) | 2 hari | — |
-| 13 | Halaman offering untuk kandidat + `OfferStatus.DIBICARAKAN` | 2 hari | 12 |
-| 14 | Tab form offering & mengundurkan diri | 1 hari | 13 |
-| 15 | Memuat menurut tab, batas 300 baris | 1 hari | 5 |
+| # | Pekerjaan | Perkiraan | Bergantung pada | Keadaan |
+|---|---|---|---|---|
+| 1 | Pustaka naskah + pustaka form + jenis form + bentuk `TAUTAN` | 3 hari | — | ✅ 22 Agu |
+| 2 | Migrasi data: `screening_forms.naskah` → `agreement_docs` | 1 hari | 1 | ✅ 22 Agu |
+| 3 | Lowongan menunjuk naskah + paket form | 1 hari | 1 | ✅ 22 Agu |
+| 4 | Halaman kandidat: beberapa form dalam satu tautan | 1,5 hari | 1, 3 | ✅ 22 Agu |
+| 5 | Ganti nama halaman + susun ulang 13 sub-tab + rapikan tombol | 2 hari | — | ✅ 22 Agu |
+| 6 | Tandai lolos CV dengan dropdown jabatan + posisi | 0,5 hari | 3 | ✅ 22 Agu |
+| 7 | Kirim form screening massal + `JenisSurat.TAUTAN_SCREENING` | 1,5 hari | 3, 4 | ✅ 22 Agu |
+| 8 | Tinjauan jawaban jadi jendela mengambang; halaman lama dihapus | 1 hari | 5 | ✅ 22 Agu |
+| 9 | Kirim link tes tanpa memilih tes | 0,5 hari | 5 | ✅ 22 Agu |
+| 10 | Buka kembali sesi + alasan wajib + catatan | 1 hari | 5 | ✅ 24 Agu |
+| 11 | Tab penjadwalan & hasil interview | 1,5 hari | 5 | ✅ 22 Agu (tab) · panelnya di halaman sesi |
+| 12 | **Penyimpanan berkas** (dokumen offering, portofolio, CV) | 2 hari | — | ⛔ **dilewati** 24 Agu |
+| 13 | Halaman offering untuk kandidat + `OfferStatus.DIBICARAKAN` | 2 hari | 12 | 🔒 terkunci 12 |
+| 14 | Tab form offering & mengundurkan diri | 1 hari | 13 | 🔒 terkunci 13 |
+| 15 | Memuat menurut tab, batas 300 baris | 1 hari | 5 | ✅ 24 Agu |
 
-**Sekitar 20 hari kerja.**
+**Sekitar 20 hari kerja.** Per 24 Agustus 2026: **12 dari 15 selesai**, dan tiga
+sisanya bukan menunggu pengerjaan melainkan menunggu keputusan.
+
+**Nomor 12 dilewati atas keputusan HRD (24 Agustus 2026).** Akibatnya dua, dan
+keduanya diterima terang-terangan:
+
+- **Nomor 13 & 14 ikut terkunci** — kandidat yang menerima penawaran harus
+  mengunggah dokumen bertanda tangan, dan unggah berkas belum ada sama sekali di
+  aplikasi ini. Nomor 13 **bisa** dikerjakan sebagian (pilihan **Tolak** dan
+  **Ingin membicarakan dulu** tidak butuh unggah), tapi itu mengubah arti tab 11
+  dari "yang menerima beserta dokumen tertandatangan" jadi "yang menerima" — dan
+  itu keputusan HRD, bukan pengembang.
+- **A6d tetap berlaku.** CV tidak disimpan di aplikasi; ia diambil dari mailbox
+  setiap kali diunduh. Kalau emailnya terhapus atau dipindah folder, CV-nya tidak
+  bisa dibuka lagi — dan pada alur baru penyaringan terakhir bisa berminggu-minggu
+  setelah lamaran masuk.
+
+**Nomor 11 sudah selesai lebih jauh dari yang tampak.** Tab 8 & 9 sudah berjalan
+sejak 22 Agustus, dan panel jadwal/hasil/penawaran memang sudah ada di halaman
+sesi. Yang tersisa cuma **memindahkannya jadi jendela mengambang** di halaman
+Progress — itu pekerjaan tampilan, dan tempatnya `rencana-tampilan.md` Tahap 1,
+bukan di sini.
 
 Nomor 1 dan 2 didahulukan bukan karena paling mendesak, melainkan karena
 **semuanya duduk di atasnya**, dan karena nomor 2 satu-satunya pekerjaan di

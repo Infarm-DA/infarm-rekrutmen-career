@@ -512,9 +512,11 @@ Belum pernah dijalankan. **Jalankan migrasinya dulu** — tanpa `LOLOS_CV`, tomb
       menumpuk di "Tes selesai". Rinciannya diuji L23–L31.
 - [ ] **L6** Tekan **Batalkan lolos CV** di tab "Lolos CV" → kembali ke "Belum
       screening".
-- [ ] **L7** Kalau ada lebih dari 300 lamaran: muncul keterangan kuning bahwa yang
-      ditampilkan hanya sebagian dan angka tab dihitung dari yang ditampilkan.
-      **Yang tidak boleh terjadi**: angka tab yang terlihat lengkap padahal bukan.
+- [ ] **L7** Kalau ada lebih dari 300 lamaran: muncul keterangan **abu** bahwa yang
+      ditampilkan hanya sebagian, dan ia menyebutkan bahwa yang tertinggal cuma
+      email lama atau yang digugurkan di screening CV. **Yang tidak boleh
+      terjadi**: angka tab yang terlihat lengkap padahal bukan. Diuji lebih jauh
+      di L72a–L72d.
 - [ ] **L8** Kalau ada kandidat yang dibuatkan link tes tanpa lamaran: muncul
       keterangan berapa orang, beserta tautan ke halaman Kandidat.
 
@@ -712,6 +714,24 @@ dijalankan, seluruh butir di bagian ini gagal.
 - [ ] **L71** Panel **"Buat link kandidat"** di halaman **Kandidat** masih
       memperbolehkan memilih tes satu per satu — itu jalur pengecualiannya, dan
       harus tetap ada.
+
+### Batas pemuatan
+
+Yang diuji di sini satu hal: **orang di tahap akhir tidak boleh hilang hanya
+karena lamarannya tua.** Butuh data uji yang lamarannya sengaja dibuat lama —
+ubah `received_at`-nya lewat Prisma Studio.
+
+- [ ] **L72a** Buat satu kandidat sampai tahap **Offering**, lalu mundurkan
+      `received_at` lamarannya ke **setahun lalu** → ia **tetap muncul** di tab
+      Offering, dan angka tabnya menghitungnya.
+- [ ] **L72b** Sama untuk kandidat di tab **Dikirim tes**, **Form dikirim**, dan
+      **Lolos CV** — ketiganya menunggu tindakan, jadi tidak boleh hilang.
+- [ ] **L72c** Kalau ada lamaran yang belum termuat, keterangannya **abu**, bukan
+      merah, dan menyebutkan bahwa yang tertinggal cuma email lama atau yang
+      digugurkan di screening CV.
+- [ ] **L72d** Keterangan **merah** ("ada lamaran yang sudah diproses tapi belum
+      termuat") **tidak boleh muncul** pada data yang wajar. Kalau muncul,
+      batasnya memang kena dan harus dinaikkan — bukan diabaikan.
 
 ### Buka kembali sesi tes yang kedaluwarsa
 

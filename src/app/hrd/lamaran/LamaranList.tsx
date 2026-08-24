@@ -370,7 +370,7 @@ export default function LamaranList({
   penolakanMenyala,
   formScreeningSiap,
   totalLamaran,
-  batasDimuat,
+  prosesTerpotong,
   sesiTanpaLamaran,
 }: {
   items: LamaranItem[];
@@ -431,7 +431,15 @@ export default function LamaranList({
    * memunculkan error apa pun.
    */
   totalLamaran: number;
-  batasDimuat: number;
+  /**
+   * Apakah jaring pengaman kueri kedua kena.
+   *
+   * Kalau `true`, ada lamaran yang **sudah masuk corong** tapi tidak termuat —
+   * dan itu keadaan yang berbeda jauh dari sekadar "email lama belum termuat".
+   * Yang pertama bisa berarti orang yang sedang menunggu tindakan hilang dari
+   * layar; yang kedua tidak.
+   */
+  prosesTerpotong: boolean;
   /**
    * Sesi tes yang tidak punya lamaran sama sekali — dibuat langsung dari halaman
    * Kandidat. Orang-orang itu tidak muncul di halaman ini, dan itu harus
@@ -938,13 +946,30 @@ export default function LamaranList({
 
       {/* Batas pemuatan diumumkan, tidak didiamkan. Angka tab dihitung dari yang
           termuat; kalau ada yang belum termuat, angka itu bukan jumlah
-          sebenarnya — dan pembaca berhak tahu sebelum memakainya. */}
-      {totalLamaran > items.length && (
-        <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-          Menampilkan <strong>{items.length}</strong> lamaran terbaru dari{' '}
-          <strong>{totalLamaran}</strong> yang tercatat. Angka pada tab dihitung dari yang
-          ditampilkan saja, jadi lamaran lama belum ikut terhitung.
+          sebenarnya — dan pembaca berhak tahu sebelum memakainya.
+
+          DUA KEADAAN, dan bedanya besar. Yang biasa: email lama yang belum
+          disentuh siapa pun tidak ikut termuat — tidak apa-apa, tidak ada yang
+          menunggu di sana. Yang genting: jaring pengaman corong sampai kena,
+          yang berarti orang yang SEDANG menunggu tindakan bisa hilang dari
+          layar. Menyatukan keduanya dalam satu kalimat membuat yang genting
+          terbaca seperti yang biasa. */}
+      {prosesTerpotong ? (
+        <p className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+          <strong>Ada lamaran yang sudah diproses tapi belum termuat.</strong> Angka pada tab
+          kurang dari yang sebenarnya, dan bisa saja ada orang yang sedang menunggu tindakan tidak
+          muncul di sini. Ini batas yang dipasang untuk menjaga halaman tetap ringan — sebutkan ke
+          pengembang supaya dinaikkan.
         </p>
+      ) : (
+        totalLamaran > items.length && (
+          <p className="rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-600 shadow-sm">
+            Menampilkan <strong>{items.length}</strong> dari <strong>{totalLamaran}</strong> lamaran
+            yang tercatat. Yang belum termuat adalah <strong>email lama</strong> yang belum
+            disentuh atau yang <strong>digugurkan di screening CV</strong> tanpa pernah dikirimi
+            apa pun — semua yang sudah masuk corong ikut termuat, berapa pun umurnya.
+          </p>
+        )
       )}
 
       {sesiTanpaLamaran > 0 && (

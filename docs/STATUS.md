@@ -7,7 +7,46 @@ mana?** Isinya selalu ditimpa, bukan ditumpuk — riwayatnya ada di `CHANGELOG.m
 
 ## Sedang Dikerjakan
 
-**Terakhir diperbarui: 22 Agustus 2026**
+**Terakhir diperbarui: 24 Agustus 2026**
+
+### Yang dikerjakan 24 Agustus
+
+Enam hal. Bagian A sekarang **selesai untuk semua yang tidak terhalang**.
+
+| Pekerjaan | Keadaan |
+|---|---|
+| Hapus naskah/form seutuhnya — hapus kalau belum dipakai, arsip kalau sudah | ✅ selesai |
+| Keterangan kepala halaman Dokumen & Form jadi buka-tutup | ✅ selesai |
+| Daftar **jenis form dikosongkan** (tiga bawaan dibuang) | ✅ selesai |
+| **A8 — buka kembali sesi tes** (nomor 10 pada urutan Bagian A) | ✅ selesai |
+| **Nomor 15 — pemuatan dipecah dua kueri** | ✅ selesai |
+| `typecheck` · `next build` · enam `cek:*` | ✅ bersih |
+| **Diuji terhadap database** | ❌ belum |
+
+Tiga hal yang perlu diingat dari sesi ini:
+
+- **`ui-reference/` masuk repo** sebagai acuan tampilan — mockup Google AI
+  Studio, SPA terpisah, tidak diimpor dari `src/`. Ia sempat **menggagalkan
+  `npm run typecheck`** karena ikut terjaring `tsconfig.json`; sekarang ada di
+  `exclude`. Bacaannya di `rencana-tampilan.md`.
+- **Penyimpanan berkas (nomor 12) DILEWATI** atas keputusan HRD. Ikutannya:
+  nomor 13 & 14 (offering) terkunci, dan **A6d tetap berlaku** — CV masih
+  diambil dari mailbox saat diunduh, jadi email lamaran tidak boleh dihapus.
+- **Dua kali skrip uji menemukan bug sungguhan**, bukan sekadar lolos:
+  `cek:sesi` menemukan `2026-02-31` diterima diam-diam dan digeser jadi 3 Maret;
+  `cek:tahap` menemukan `status = LINKED` tanpa relasi sesi jatuh ke tab
+  "Dikirim tes" — bentuk yang membuat orang hilang dari layar.
+
+#### Kalau melanjutkan besok
+
+Yang paling berguna: **jalankan uji manual bagian K & L** (`uji-manual.md`,
+sekarang ~88 butir). Seluruh alur screening, lima belas tab, buka kembali sesi,
+dan pemuatan dua kueri **belum pernah dijalankan ujung ke ujung** terhadap
+database. `cek:*` hanya menguji fungsi murni; apa pun yang menyentuh database
+belum punya pengaman.
+
+Sesudah itu: `rencana-tampilan.md` Tahap 0 + 1 (pasang `lucide-react`, bilah
+sub-tab bergaris bawah, kotak pencarian di halaman Progress).
 
 ### Yang dikerjakan 22 Agustus (sesi kedua): Tahap 2 & 3 Bagian A
 
@@ -188,11 +227,22 @@ Yang perlu diingat dari sesi ini:
 | `a519c57` | pustaka naskah & form screening + **modul CFIT** |
 | belum | **Tahap 2 — Progress rekrutmen 15 tab** — masih di working tree |
 
-### Migrasi: sudah masuk semua (diperiksa 22 Agustus 2026)
+### Migrasi: sudah masuk semua (diperiksa ulang 24 Agustus 2026)
 
-**Koreksi atas catatan sebelumnya.** Berkas ini sempat menyebut delapan migrasi
-"belum masuk database" dan modul CFIT "belum pernah menyentuh database". Keduanya
-sudah tidak benar — diperiksa langsung ke database pada 22 Agustus:
+`npx prisma migrate status` pada 24 Agustus 2026: **22 migrasi, database up to
+date.** Dua migrasi yang berkas ini sempat sebut "belum dijalankan" —
+`20260822120000_tautan_screening_surat` dan
+`20260824090000_jenis_form_jadi_tabel` — keduanya sudah masuk, ditambah
+`20260824120000_arsip_naskah_form` yang dibuat hari itu juga.
+
+Isi database sesudah reset 24 Agustus: **0 kandidat, 0 sesi tes, 1 lamaran uji,
+0 form screening, 0 jenis form.** Bank soal, tabel norma, dan akun admin tidak
+ikut dihapus — daftarnya di bawah ini masih berlaku.
+
+### Bank soal & norma (diperiksa 22 Agustus 2026)
+
+Diperiksa langsung ke database pada 22 Agustus, dan **tidak ikut terhapus** oleh
+reset 24 Agustus:
 
 ```
 DISC             v1 AKTIF   24 soal   norma DISC-CONV v1 aktif
@@ -203,14 +253,19 @@ CFIT             v1 AKTIF   50 soal   norma CFIT_IQ v1 aktif (45 baris)
 KRAEPELIN        v1 mati    50 soal   (bentuk kolom, sengaja dimatikan)
 ```
 
-Jadi seluruh migrasi sudah dijalankan, `db:seed` dan ketiga importer CFIT sudah
-jalan, dan CFIT **sudah aktif**. Yang belum: **mengujinya lewat layar** — bagian
-**M** di `uji-manual.md`.
+`db:seed` dan ketiga importer CFIT sudah jalan, dan CFIT **sudah aktif**. Yang
+belum: **mengujinya lewat layar** — bagian **M** di `uji-manual.md`.
+
+**`KRAEPELIN` bentuk kolom sudah DIHAPUS** dari database dan dari `prisma/seed.ts`
+pada 24 Agustus 2026, atas permintaan HRD. Engine, importer, berkas data, dan
+`verify:kraepelin` tetap ada di repo — yang dibuang cuma barisnya. Baris terakhir
+tabel di atas sudah tidak berlaku.
 
 Kalau ragu, perintah yang hanya MEMBACA:
 
 ```bash
 npm run tes:aktif            # daftar test & status aktifnya, tanpa mengubah apa pun
+npm run reset:jenis-form     # daftar jenis form, tanpa menghapus
 npx prisma migrate status    # migrasi mana yang sudah masuk
 ```
 
@@ -268,10 +323,14 @@ nomor 1.
 | 7 | Video CFIT: pindahkan penyimpanannya ke Supabase Storage | 1 hari | 🟡 ukuran videonya |
 
 **Tabel di atas dari rancangan lama.** Urutan Bagian A yang berlaku ada di
-`rencana-pengembangan.md`; Tahap 1 dan 2 sudah selesai, dan yang berikutnya
-**Tahap 3** = tandai lolos CV dengan dropdown jabatan & posisi (nomor 6), kirim
-form screening massal lewat email (nomor 7), tinjauan jawaban jadi jendela
-mengambang (nomor 8), dan kirim link tes tanpa memilih tes (nomor 9).
+`rencana-pengembangan.md`. Per 24 Agustus 2026 **Bagian A selesai untuk semua
+yang tidak terhalang** — nomor 1–11 dan 15. Yang tersisa:
+
+| Nomor | Pekerjaan | Kenapa belum |
+|---|---|---|
+| 12 | Penyimpanan berkas | **dilewati** atas keputusan HRD, 24 Agu 2026 |
+| 13, 14 | Offering & form offering | terkunci nomor 12 (kandidat mengunggah dokumen) |
+| 5b | Panel interview jadi jendela mengambang | pekerjaan **tampilan**; `rencana-tampilan.md` Tahap 1 |
 
 Dari tabel di atas, nomor 1 paling mendesak menurut `rencana-pengembangan.md` C2:
 kemampuannya sudah ada di `src/lib/kalender.ts`, tinggal disambungkan tombolnya,
@@ -325,8 +384,15 @@ Yang **berhenti karena diganti**, bukan ditunda — jangan dikembalikan:
 | `src/lib/whatsapp.ts` | `bacaNomor()`, `naskahScreeningWa()` — MURNI |
 | `src/app/hrd/screening/jawaban/` | halaman peninjauan |
 | `src/app/hrd/lamaran/LamaranList.tsx` | `PanelWa` + kolom Screening WA |
-| `scripts/cek-tahap.ts` · `cek-screening.ts` · `cek-whatsapp.ts` | 105 + 102 + 43 pemeriksaan |
+| `scripts/cek-tahap.ts` · `cek-screening.ts` · `cek-whatsapp.ts` | 125 + 127 + 43 pemeriksaan |
 | `scripts/verify-cfit-scoring.ts` | 142 pemeriksaan, membaca ketiga berkas data CFIT |
+| `src/lib/sesi-buka.ts` | aturan membuka kembali sesi tes — MURNI, diuji `cek:sesi` |
+| `src/lib/attempt-status.ts` | `isAttemptFinished()` — modul DAUN, aman untuk browser |
+| `src/lib/naskah-format.ts` | penanda susunan naskah (tebal/miring/rata) — MURNI |
+| `src/app/_ui/NaskahTampil.tsx` | penampil naskah, dipakai HRD **dan** kandidat |
+| `src/app/hrd/_ui/Rincian.tsx` | keterangan buka-tutup & peringatan |
+| `src/app/hrd/lamaran/page.tsx` | pemuatan **dua kueri** + `SUDAH_MASUK_CORONG` |
+| `docs/rencana-tampilan.md` | rencana penyelarasan tampilan & aturan `ui-reference/` |
 
 ### Keadaan pemeriksaan pada akhir sesi
 
@@ -339,24 +405,34 @@ verify:belbin              semua lolos
 verify:papi                semua lolos
 verify:kraepelin        31 lolos, 0 gagal
 verify:kraepelin-grid  116 lolos, 0 gagal
-cek:tahap              124 lolos, 0 gagal   (dari 105)
-cek:screening          119 lolos, 0 gagal
+cek:tahap              125 lolos, 0 gagal   (24 Agu: +1 syarat pemuatan dua kueri)
+cek:screening          127 lolos, 0 gagal   (24 Agu: +8 nama jenis form)
+cek:naskah              52 lolos, 0 gagal   (24 Agu: baru)
+cek:sesi                28 lolos, 0 gagal   (24 Agu: baru)
 cek:whatsapp            43 lolos, 0 gagal
 cek:lowongan            36 lolos, 0 gagal
 ```
 
-Seluruh `verify:*` dan `cek:*` dijalankan ulang pada sesi Tahap 2, bukan hanya
-`cek:tahap`: `tabLamaranLabel` berubah bentuk (bertambah `keterangan`), dan
-`cek:tahap` membacanya langsung.
+Seluruh `verify:*` dan `cek:*` dijalankan ulang tiap sesi, bukan hanya yang
+disentuh — `cek:tahap` membaca `tabLamaranLabel` langsung, dan `cek:sesi` ikut
+menyentuh `candidate-session.ts` lewat `attempt-status.ts`.
+
+**Dua di antaranya menemukan bug sungguhan pada 24 Agustus**, bukan sekadar
+lolos: `cek:sesi` menemukan tanggal `2026-02-31` diterima diam-diam lalu digeser
+jadi 3 Maret, dan `cek:tahap` menemukan lamaran berstatus `LINKED` tanpa relasi
+sesi jatuh ke tab "Dikirim tes" — bentuk yang membuat orang hilang dari layar
+begitu lamarannya lebih tua dari 300 terbaru.
 
 ### Yang perlu diingat
 
 - **Belum diuji terhadap database.** Migrasinya sudah masuk semua sejak
   24 Agustus 2026, tapi seluruh alur screening dan tab halaman lamaran belum
   pernah dijalankan sungguhan dari ujung ke ujung.
-  Daftar ujinya bagian **K** dan **L** di `uji-manual.md` — pada bagian L,
-  butir **L2** yang paling penting: jumlah seluruh tab harus sama dengan jumlah
-  lamaran yang ditampilkan.
+  Daftar ujinya bagian **K** dan **L** di `uji-manual.md`, sekarang **L1–L84**.
+  Tiga butir yang paling penting: **L2** (jumlah seluruh tab harus sama dengan
+  jumlah lamaran yang ditampilkan), **L72a** (kandidat di tahap Offering yang
+  lamarannya setahun lalu tetap muncul), dan **L76** (tes yang sudah dikerjakan
+  tetap tertutup setelah sesinya dibuka kembali).
 - **Vercel masih ketinggalan** dari database.
 - **`public/CFIT/` sudah dipindah** ke `prisma/data/cfit/` dengan nama netral,
   dan sekarang dilayani lewat route yang memeriksa izin. Yang **tetap** jadi

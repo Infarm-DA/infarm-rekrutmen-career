@@ -1690,13 +1690,50 @@ pilihan dari tab lain akan mengenai orang yang tidak sedang dilihat siapa pun.
 di luar layar adalah cara paling mudah mengirim surat ke orang yang tidak
 diniatkan.
 
-#### Batas pemuatan diumumkan, tidak didiamkan
+#### Pemuatan dipecah DUA kueri (24 Agustus 2026)
 
-Halaman memuat 300 lamaran terbaru, dan **angka pada tab dihitung dari yang
-termuat**. Tab ditentukan `tahapLamaran()`; menuliskan aturan yang sama dalam
-bentuk kueri SQL berarti dua aturan yang pasti menyimpang. Yang dipilih adalah
-menghitung dari yang termuat lalu **mengatakannya di layar** kalau masih ada yang
-belum termuat — batas yang tidak diumumkan terbaca sebagai "sudah semuanya".
+**Angka pada tab dihitung dari baris yang benar-benar dimuat**, bukan dari
+database. Tab ditentukan `tahapLamaran()`; menuliskan aturan yang sama dalam
+bentuk kueri SQL berarti dua aturan yang pasti menyimpang. Yang berubah bukan
+itu, melainkan **apa yang dibatasi**.
+
+Sebelumnya batasnya satu: 300 lamaran terbaru menurut tanggal masuk. Dengan lima
+belas tab itu menyesatkan lebih sering daripada membantu — kandidat di tahap
+offering bisa saja lamarannya masuk empat bulan lalu, sudah lewat dari 300
+terbaru, lalu **hilang dari layar justru di tahap paling penting**. Tanpa error,
+tanpa tanda apa pun.
+
+Yang benar-benar tak terbatas adalah **kotak masuk**: email datang terus tanpa
+ada yang menyentuhnya. Yang sudah masuk corong jumlahnya dibatasi keputusan
+manusia, dan itu selalu kecil.
+
+| Kueri | Isinya | Batas |
+|---|---|---|
+| 1 | seluruh lamaran, terbaru dulu | `BATAS_BARU` = **300** |
+| 2 | yang cocok `SUDAH_MASUK_CORONG` | `BATAS_PROSES` = **1000**, jaring pengaman |
+
+`SUDAH_MASUK_CORONG` sengaja **superset**, bukan terjemahan `tahapLamaran()` ke
+SQL: punya sesi tes, **atau** punya tautan screening, **atau** statusnya bukan
+`NEW`/`IGNORED`. Memuat lebih banyak dari perlu tidak berbahaya; memuat kurang
+justru itu yang menghilangkan orang dari layar.
+
+Cabang ketiga ditulis `notIn`, **bukan** daftar `in`. Bedanya baru terasa saat
+ada nilai `ApplicationStatus` baru: dengan `notIn` ia otomatis ikut termuat, dan
+yang terburuk cuma memuat berlebih. Dengan `in` ia diam-diam tidak ikut.
+
+**Syaratnya dikunci `npm run cek:tahap`:** tab selain `BELUM_SCREENING` dan
+`TIDAK_LOLOS` tidak boleh bisa dicapai lamaran tanpa sesi, tanpa tautan, dan
+berstatus `NEW`/`IGNORED`. Kalau suatu hari ada tab baru yang melanggarnya,
+orang di tab itu hilang begitu lamarannya lebih tua dari 300 terbaru. Pemeriksaan
+itu yang menemukan bahwa `status = LINKED` tanpa relasi sesi jatuh ke
+`DIKIRIM_TES` — bentuk yang tidak seharusnya ada di database, tapi tidak ada yang
+memaksanya di sana.
+
+**Dua keadaan "belum termuat", dan jangan disatukan.** Yang biasa: email lama
+yang belum disentuh, atau yang digugurkan di screening CV — abu, karena tidak ada
+yang menunggu di sana. Yang genting: `prosesTerpotong`, artinya `BATAS_PROSES`
+kena dan orang yang **sedang menunggu tindakan** bisa hilang — merah. Menyatukan
+keduanya membuat yang genting terbaca seperti yang biasa.
 
 Hal yang sama untuk **sesi tanpa lamaran**: link tes bisa dibuat langsung dari
 halaman Kandidat, dan orang-orang itu tidak muncul di halaman ini sama sekali.

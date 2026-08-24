@@ -786,6 +786,43 @@ console.log('\nSatu lamaran hanya masuk satu tab:');
   const tercapai = new Set(semua.map((l) => tahapLamaran(l, SEKARANG_S)));
   const takTercapai = daftarTab.filter((t) => !tercapai.has(t as TabLamaran));
   sesuai('setiap tab bisa dicapai dari data yang mungkin', takTercapai.join(',') || '(tidak ada)', '(tidak ada)');
+
+  /**
+   * Syarat yang membuat halaman Progress boleh memuat dua kueri (24 Agu 2026).
+   *
+   * `page.tsx` memuat kotak masuk yang dibatasi 300 baris, DITAMBAH seluruh
+   * lamaran yang cocok `SUDAH_MASUK_CORONG` — punya sesi tes, punya tautan
+   * screening, atau statusnya sudah disentuh HRD (apa pun selain `NEW` dan
+   * `IGNORED`). Pembagian itu hanya aman kalau berlaku satu hal: **tab selain
+   * "Belum screening" dan "Tidak lolos" tidak pernah bisa dicapai lamaran yang
+   * tidak memenuhi salah satu dari ketiganya.**
+   *
+   * Kalau syarat itu suatu hari dilanggar — misalnya ada tab baru yang bisa
+   * dicapai dari lamaran berstatus NEW tanpa apa-apa — orang di tab itu akan
+   * HILANG dari layar begitu lamarannya lebih tua dari 300 terbaru. Tidak ada
+   * error, tidak ada tanda apa pun; angkanya cuma kurang.
+   *
+   * Kedua tab yang dikecualikan memang sengaja dibatasi: "Belum screening" itu
+   * kotak masuk mentah yang tak terbatas, dan "Tidak lolos" tanpa sesi maupun
+   * tautan berarti digugurkan di screening CV — tidak ada yang menunggu di sana.
+   */
+  const BOLEH_TANPA_JEJAK: TabLamaran[] = ['BELUM_SCREENING', 'TIDAK_LOLOS'];
+  const bocor = semua
+    .filter((l) => {
+      const masukCorong =
+        l.sesi !== null ||
+        l.screening !== null ||
+        (l.status !== 'NEW' && l.status !== 'IGNORED');
+      if (masukCorong) return false;
+      return !BOLEH_TANPA_JEJAK.includes(tahapLamaran(l, SEKARANG_S));
+    })
+    .map((l) => tahapLamaran(l, SEKARANG_S));
+
+  sesuai(
+    'tab yang menunggu tindakan selalu punya jejak (sesi/tautan/status) — syarat pemuatan dua kueri',
+    [...new Set(bocor)].join(',') || '(tidak ada)',
+    '(tidak ada)',
+  );
 }
 
 console.log('\nSiapa yang ditunggu tiap tab:');

@@ -8,6 +8,38 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 24 Agustus 2026
 
+### Kandidat di tahap akhir tidak lagi hilang dari layar
+
+Halaman Progress rekrutmen dulu memuat **300 lamaran terbaru** dan menghitung
+angka tab dari situ. Dengan lima belas tab itu punya akibat yang tidak terlihat:
+kandidat di tahap **offering** yang lamarannya masuk empat bulan lalu sudah lewat
+dari 300 terbaru, lalu **hilang dari layar justru di tahap paling penting**.
+Tanpa error, tanpa tanda apa pun — angkanya cuma kurang.
+
+Sekarang pemuatannya **dipecah dua**, dan yang dibatasi ketat hanya kotak masuk
+mentah:
+
+| Yang dimuat | Batas |
+|---|---|
+| Lamaran terbaru (kotak masuk) | 300 |
+| **Semua yang sudah masuk corong**, berapa pun umurnya | 1000, jaring pengaman |
+
+"Sudah masuk corong" = pernah dibuatkan link tes, pernah dikirimi tautan
+screening, atau statusnya sudah disentuh HRD. Jumlahnya dibatasi keputusan
+manusia, jadi selalu kecil — berbeda dari email masuk yang datang terus tanpa
+ada yang menyentuhnya.
+
+Keterangan di layar sekarang **membedakan dua keadaan** yang dulu disatukan.
+Yang biasa (abu): email lama yang belum disentuh atau yang digugurkan di
+screening CV belum termuat — tidak ada yang menunggu di sana. Yang genting
+(merah): jaring pengamannya kena, artinya ada orang yang **sedang menunggu
+tindakan** bisa tidak muncul.
+
+Syaratnya dikunci `npm run cek:tahap`. Pemeriksaan itu langsung menemukan satu
+kebocoran: lamaran berstatus `LINKED` tanpa relasi sesi jatuh ke tab "Dikirim
+tes" — bentuk yang tidak seharusnya ada di database, tapi tidak ada yang
+memaksanya di sana.
+
 ### Sesi tes yang kedaluwarsa bisa dibuka kembali — tanpa link baru
 
 Permintaan HRD (rencana A8). Tombol **"Buka kembali"** di tab **Dikirim tes**

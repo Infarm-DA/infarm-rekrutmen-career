@@ -22,7 +22,9 @@ Nomor 1–4 pada tabel urutan. Naskah dan pertanyaan berhenti jadi satu form
 tunggal; tiap lowongan memilih kombinasinya.
 
 - ✅ Tabel `agreement_docs` — pustaka naskah, berversi per naskah (`akarId`)
-- ✅ `screening_forms` jadi pustaka form: `jenis` (LANJUTAN/KOMPETENSI), tanpa naskah
+- ✅ `screening_forms` jadi pustaka form, tanpa naskah. Jenisnya sempat berupa
+  enum `LANJUTAN`/`KOMPETENSI`; sejak 24 Agu 2026 jadi tabel `screening_form_types`
+  yang diisi HRD lewat layar, dan **daftarnya sekarang kosong**
 - ✅ Migrasi data `20260822000000_pustaka_naskah_form` — naskah lama dipindahkan
   dengan **id yang sama**, jadi persetujuan yang sudah tercatat tetap menunjuk
   naskah yang benar
@@ -107,16 +109,37 @@ yang menghalangi nomor 13 & 14.
 - ✅ Tanpa migrasi; `ReviewAction` tidak ditambah nilai baru
 - ⬜ Belum diuji terhadap database
 
-### Tahap 4, 5b, 6, 7 — ⬜ belum dimulai
+### Tahap 7. Memuat menurut tab — ✅ selesai 24 Agu 2026
 
-Ringkasnya: (4) **penyimpanan berkas** — **dilewati** 24 Agu 2026, dan itu
-mengunci (6) offering yang bergantung padanya; (5b) memindahkan panel interview
-jadi jendela mengambang; (7) memuat menurut tab.
+Nomor 15 pada tabel urutan.
 
-**Yang tersisa dan tidak terhalang: nomor 15** — memuat menurut tab, batas 300
-baris. Bukan fitur melainkan kesalahan yang tumbuh diam-diam: kandidat di tahap
-offering yang lamarannya lebih tua dari 300 terbaru hilang dari layar justru di
-tahap paling penting, tanpa error apa pun.
+- ✅ Pemuatan dipecah **dua kueri**: kotak masuk dibatasi 300, yang sudah masuk
+  corong dimuat berapa pun umurnya (jaring pengaman 1000)
+- ✅ `SUDAH_MASUK_CORONG` sengaja **superset**, bukan `tahapLamaran()` yang
+  diterjemahkan ke SQL — memuat berlebih tidak berbahaya, memuat kurang justru
+  yang menghilangkan orang dari layar
+- ✅ Cabang statusnya `notIn [NEW, IGNORED]`, bukan daftar `in`: nilai
+  `ApplicationStatus` baru otomatis ikut termuat
+- ✅ Keterangan di layar **membedakan** "email lama belum termuat" (abu, tidak
+  ada yang menunggu) dari "jaring pengaman kena" (merah, ada yang bisa hilang)
+- ✅ Syaratnya dikunci `cek:tahap` — dan pemeriksaannya langsung menemukan
+  kebocoran `status = LINKED` tanpa relasi sesi
+- ⬜ Belum diuji terhadap database
+
+### Tahap 4, 5b, 6 — ⬜ belum dimulai
+
+- ⬜ **(4) Penyimpanan berkas** — **dilewati** atas keputusan 24 Agu 2026.
+  Ikutannya: A6d (CV bisa hilang) tetap berlaku, dan **(6) offering terkunci**
+  karena kandidat perlu mengunggah dokumen bertanda tangan
+- ⬜ **(5b)** Memindahkan panel jadwal/hasil/penawaran jadi jendela mengambang
+  di halaman Progress — nomor 8, 11, 13 pada rencana. Panelnya sudah ada di
+  halaman sesi, jadi ini pekerjaan **tampilan**; tempatnya `rencana-tampilan.md`
+- ⬜ **(6) Offering** — bisa dikerjakan sebagian tanpa unggah berkas (Tolak &
+  Ingin membicarakan dulu tidak membutuhkannya), tapi itu mengubah arti tab
+  "Form offering" dan keputusannya milik HRD
+
+**Seluruh Bagian A yang tidak terhalang sekarang selesai.** Yang tersisa
+menunggu keputusan, bukan menunggu pengerjaan.
 
 Catatan: tombol utama tab 8–12 sekarang **mengarah ke halaman sesi**, tempat
 panel jadwal/hasil/penawaran/masuk-kerja memang sudah ada. Memindahkannya jadi
