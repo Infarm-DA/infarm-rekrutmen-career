@@ -8,6 +8,160 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 24 Agustus 2026
 
+### Naskah: terbit dan berlaku dipisah, dan versi boleh dihapus
+
+Berlaku untuk **naskah perjanjian** saja. Form pertanyaan belum diubah.
+
+**Menerbitkan tidak lagi selalu memberlakukan.** Sebelumnya sekali tekan
+"Terbitkan", seluruh kandidat lowongan yang memakai naskah itu langsung menerima
+naskah baru — termasuk kalau HRD baru mau memakainya bulan depan. Tidak ada cara
+menyiapkan naskah pengganti lebih dulu. Sekarang tiga tombol:
+
+| Tombol | Akibatnya |
+|---|---|
+| **Simpan draf** | tetap draf; tidak berakibat apa pun di luar layar |
+| **Terbitkan** | dibekukan + diberi nomor versi, **belum** diterima kandidat |
+| **Terbitkan & berlakukan** | dibekukan + langsung diterima kandidat |
+
+`berlakukan` di API sengaja **bukan** `default(true)`: memberlakukan harus
+diminta, bukan terjadi karena tidak disebut. Satu pengecualian — kalau naskah itu
+belum punya versi berlaku sama sekali, penerbitan pertama langsung berlaku walau
+tidak diminta, **dan layar mengatakannya**. "Berlaku" menjawab *versi mana dari
+naskah ini yang diterima kandidat*, bukan *apakah naskah ini dipakai* (itu urusan
+lowongan); keluarga tanpa versi berlaku menjawab pertanyaan itu dengan "tidak
+ada", dan itu tidak pernah keadaan yang sengaja dituju siapa pun.
+
+**Versi terbit sekarang boleh dihapus — kalau belum ada yang menyetujuinya.**
+Menyimpang dari aturan lama "yang sudah terbit tidak pernah bisa dihapus". Yang
+sebenarnya dijaga aturan itu bukan barisnya melainkan **bukti persetujuan
+orang**; versi terbit yang belum pernah disetujui siapa pun tidak menyimpan bukti
+apa-apa — ia cuma salah ketik yang terlanjur diterbitkan, dan memaksanya tinggal
+selamanya membuat daftar versi penuh baris yang tidak boleh dipakai tapi tidak
+bisa dibuang.
+
+Tiga penolakan, semuanya soal rujukan yang akan putus:
+
+1. **Sudah ada yang menyetujuinya** — tidak pernah boleh ditawar.
+2. **Versi pertama yang masih punya versi lanjutan** — sisanya jadi yatim.
+3. **Masih dipakai lowongan.** Relasinya `onDelete: SetNull`, jadi database
+   **tidak** menolak: ia diam-diam mengosongkan naskah lowongan itu, dan yang
+   ketahuan belakangan adalah tautan screening yang berhenti bisa diterbitkan.
+   Ini satu-satunya dari ketiganya yang tidak dijaga skema.
+
+Menghapus versi yang sedang berlaku memindahkan status berlaku ke versi terbit
+tertinggi yang tersisa — kalau tidak, keluarganya kehilangan versi berlaku tanpa
+ada yang menyebutkannya.
+
+Tombol hapusnya **tetap muncul walau nanti ditolak**: alasan penolakannya —
+berapa orang sudah menyetujui, lowongan mana yang memakainya — justru yang perlu
+dibaca HRD.
+
+**Penyunting draf pindah ke jendela mengambang**, menyusul "Tambah naskah".
+Menyusun naskah adalah satu pekerjaan utuh: daftar naskah lain di belakangnya
+tidak menambah keterangan apa pun, sedangkan lebar yang terpotong bidang kiri
+mempersempit tempat membaca kalimat panjang. Bidang kanan halaman tinggal satu
+tugas — pratinjau.
+
+**Versi terbit yang belum berlaku ditandai di kartunya** ("v3 terbit, belum
+berlaku"). Tanpa itu, HRD menerbitkan v3 lalu kartunya tetap berbunyi "v2
+berlaku" — terbaca seolah tombolnya tidak bekerja.
+
+**File:** `src/lib/screening-store.ts` (`terbitkanNaskah` bertambah argumen,
+`hapusDrafNaskah` → `hapusVersiNaskah`) ·
+`src/app/api/hrd/screening/naskah/[id]/route.ts` ·
+`src/app/hrd/screening/NaskahManager.tsx`
+
+### Pustaka naskah disusun ulang: daftar di kiri, pratinjau di kanan
+
+Bentuknya **dua bidang**, bukan satu tabel. Gunanya pustaka ini mengumpulkan
+banyak naskah supaya HRD bisa memilih yang mana untuk tiap lowongan — dan
+memilih menuntut membaca isinya, bukan cuma judulnya. Pada bentuk tabel,
+membuka satu naskah mendorong seluruh daftar ke bawah, jadi membandingkan dua
+naskah berarti buka-tutup bergantian sambil mengingat isi yang barusan hilang
+dari layar.
+
+Bidang kanan punya tiga keadaan dan hanya satu tampil pada satu waktu:
+pratinjau, penyunting draf, atau ajakan memilih. Membuka salah satunya menutup
+yang lain **dengan sengaja** — dua isi di satu bidang berarti salah satunya
+tertutup tanpa disadari, dan yang tertutup diam-diam adalah draf yang sedang
+diketik.
+
+**Pemilih versi pindah ke bidang kanan**, jadi versi lama bisa dibaca apa
+adanya. Pertanyaan "apa yang sebenarnya disetujui orang ini" datang
+berbulan-bulan setelah versinya diganti.
+
+**Kata "dipakai" berhenti menunjuk dua hal sekaligus.** Sebelumnya satu baris
+menampilkan lencana hijau "Dipakai" bersebelahan dengan kolom "0 lowongan" —
+yang pertama berarti "versi ini yang berlaku di keluarganya", yang kedua "belum
+ada lowongan yang memilih naskah ini". Dua arti yang terbaca berlawanan di satu
+baris membuat orang berhenti memercayai keduanya.
+
+| Sekarang di layar | Artinya |
+|---|---|
+| **v2 berlaku** | versi inilah yang diterima kandidat |
+| **Ada draf** | ada versi yang belum terbit |
+| **Belum dipakai lowongan mana pun** | belum ada lowongan yang memilih naskah ini |
+| **Dipakai N lowongan** | N lowongan mengirimkan naskah ini |
+
+Nama bidang `VersiNaskah.dipakai` **tetap** begitu di kode; yang diganti
+tulisan di layarnya. Menggantinya juga di data berarti menyentuh route dan
+halaman yang tidak ada urusannya dengan keluhan ini.
+
+**"+ Tambah naskah" jadi jendela mengambang** yang menanyakan judulnya lebih
+dulu — `buatNaskah()` dan route `BARU` sekarang menerima `judul`. Naskah tanpa
+judul cuma bisa disebut "(belum diberi judul)" di daftar dan di halaman
+Lowongan, dan yang harus memilihnya di sana tidak punya cara membedakan dua di
+antaranya. Jendelanya menyebut dua hal yang paling sering dikira sudah beres:
+yang dibuat masih **draf**, dan belum terpasang di lowongan mana pun.
+
+**File:** `src/app/hrd/screening/NaskahManager.tsx` ·
+`src/lib/screening-store.ts` · `src/app/api/hrd/screening/naskah/route.ts`
+
+### Naskah perjanjian bisa diatur tebal, miring, dan perataannya
+
+Bilah tombol di atas kotak naskah: **B**, **I**, dan empat perataan (kiri,
+tengah, kanan, kiri-kanan). Menekan tombol yang sedang berlaku melepasnya.
+Sorotan yang menyentuh tiga paragraf mengenai ketiganya — perataan sifatnya
+per baris.
+
+**Aturan "naskah adalah teks, bukan HTML" TIDAK berubah**, dan itu yang
+menentukan bentuk fiturnya. Tombolnya cuma menaruh penanda di dalam teksnya
+(`**tebal**`, `_miring_`, `::tengah::` di awal baris); yang menerjemahkannya
+jadi elemen React adalah `src/lib/naskah-format.ts`. **Tidak ada
+`dangerouslySetInnerHTML` di jalur naskah, dan jangan ditambahkan** — itulah
+satu-satunya hal yang membuat penanda ini sama amannya dengan teks polos.
+`<script>` yang ikut tertempel saat menyalin dari Word tampil sebagai tulisan,
+bukan dijalankan.
+
+**Tiga hal yang dijaga `npm run cek:naskah` (52 pemeriksaan):**
+
+- **Naskah tanpa penanda terbaca persis seperti sebelumnya.** Versi terbit
+  dibekukan dan tidak bisa disunting lagi, jadi tampilannya tidak boleh berubah
+  di belakang HRD yang menerbitkannya.
+- **Penanda menggantung dibiarkan apa adanya.** Naskah hukum memakai `*)` untuk
+  catatan kaki dan `nama_lengkap` untuk isian — `**` hanya berlaku kalau ada
+  pasangannya di baris yang sama, `_` hanya kalau berdiri di batas kata. Kalau
+  ikut dimakan, tulisan HRD hilang tanpa ada yang memberitahunya.
+- **Gaya tidak menyeberang baris.** Satu bintang yang lupa ditutup merusak
+  barisnya sendiri, bukan menebalkan sisa perjanjiannya.
+
+**Halaman kandidat dan pratinjau HRD sekarang memakai penampil yang SAMA**
+(`src/app/_ui/NaskahTampil.tsx`). Ini tidak melanggar aturan "layar HRD dan
+halaman kandidat bukan satu komponen": yang dipisah di sana adalah formnya —
+kotak isian, tombol, penanganan kiriman. Yang disatukan cuma cara membaca
+naskah, dan justru itulah bagian yang wajib sama persis. Gunanya pratinjau
+adalah memperlihatkan apa yang akan dibaca pelamar.
+
+Tombolnya **tidak menyimpan keadaan sendiri** — ia membaca sorotan dari
+kotaknya tiap kali ditekan. Kalau menyimpan "sedang tebal", keadaan itu
+menyimpang begitu HRD menyunting langsung di kotaknya, dan yang terlihat cuma
+tombol menyala padahal tulisannya tidak tebal.
+
+**File:** `src/lib/naskah-format.ts` (baru, murni) ·
+`src/app/_ui/NaskahTampil.tsx` (baru) · `scripts/cek-naskah.ts` (baru) ·
+`src/app/hrd/screening/NaskahManager.tsx` ·
+`src/app/s/[token]/FormScreeningKandidat.tsx`
+
 ### Kraepelin bentuk KOLOM dihapus — tinggal 5 test
 
 `TestDefinition` berkode `KRAEPELIN` (bentuk kolom, `KRAEPELIN_SPEED_ACCURACY`)

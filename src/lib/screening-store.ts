@@ -126,9 +126,13 @@ export async function jumlahNaskahSiap() {
  * tombol yang berbeda karena maksudnya berbeda: yang ini "tambah naskah", yang
  * itu "ubah naskah yang sudah ada".
  */
-export async function buatNaskah(olehId: string) {
+export async function buatNaskah(olehId: string, judul?: string) {
+  // Judul boleh ikut sejak awal — jendela "Tambah naskah" menanyakannya lebih
+  // dulu. Naskah tanpa judul cuma bisa disebut "(belum diberi judul)" di daftar
+  // dan di halaman Lowongan, dan yang harus memilihnya di sana tidak punya cara
+  // membedakan dua di antaranya.
   return prisma.agreementDoc.create({
-    data: { ...BAWAAN_NASKAH, createdById: olehId },
+    data: { ...BAWAAN_NASKAH, judul: judul?.trim() || '', createdById: olehId },
     select: isiNaskah,
   });
 }
@@ -204,31 +208,111 @@ export async function simpanDrafNaskah(id: string, draf: NaskahDraf) {
   });
 }
 
-/** Membuang draf. Yang sudah terbit tidak pernah bisa dihapus. */
-export async function hapusDrafNaskah(id: string) {
-  const baris = await ambilDrafNaskah(id);
+/**
+ * Menghapus SATU versi naskah — draf maupun yang sudah terbit.
+ *
+ * Sejak 24 Agustus 2026 versi terbit boleh dihapus, menyimpang dari aturan lama
+ * "yang sudah terbit tidak pernah bisa dihapus". Yang sebenarnya dijaga aturan
+ * itu bukan barisnya, melainkan **bukti persetujuan orang**: kandidat yang
+ * menekan "saya setuju" terikat pada naskah yang dia baca, dan naskah itu harus
+ * tetap bisa dibuka bertahun-tahun kemudian. Versi terbit yang **belum pernah
+ * disetujui siapa pun** tidak menyimpan bukti apa-apa — ia cuma salah ketik yang
+ * terlanjur diterbitkan, dan memaksanya tinggal selamanya membuat daftar versi
+ * penuh baris yang tidak boleh dipakai tapi tidak bisa dibuang.
+ *
+ * TIGA PENOLAKAN, dan ketiganya soal rujukan yang akan putus:
+ *
+ *  1. **Sudah ada yang menyetujuinya.** Ini yang tidak pernah boleh ditawar.
+ *  2. **Akar yang masih ditunjuk versi lain.** Seluruh keluarganya kehilangan
+ *     penanda, dan versi-versi lain jadi yatim.
+ *  3. **Akar yang masih dipakai lowongan.** Relasinya `onDelete: SetNull`, jadi
+ *     database TIDAK akan menolak — ia justru diam-diam mengosongkan naskah
+ *     lowongan itu, dan yang ketahuan belakangan adalah tautan screening yang
+ *     berhenti bisa diterbitkan.
+ *
+ * Kalau yang dihapus versi yang sedang BERLAKU, versi terbit tertinggi yang
+ * tersisa menggantikannya. Tanpa itu, keluarganya tidak punya versi berlaku
+ * sama sekali — dan pertanyaan "versi mana yang diterima kandidat" dijawab
+ * "tidak ada", yang tidak pernah merupakan jawaban yang berguna.
+ */
+export async function hapusVersiNaskah(id: string) {
+  const baris = await prisma.agreementDoc.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      akarId: true,
+      version: true,
+      publishedAt: true,
+      isActive: true,
+      _count: { select: { versiLain: true, submissions: true, lowongan: true } },
+    },
+  });
+  if (!baris) throw new ScreeningError('Naskah tidak ditemukan.');
 
-  // Akar yang masih ditunjuk versi lain tidak boleh hilang: seluruh keluarganya
-  // ikut kehilangan penanda, dan lowongan yang memakainya menunjuk baris yang
-  // sudah tidak ada. Keadaan ini semestinya tidak mungkin — versi baru hanya
-  // dibuat dari keluarga yang akarnya sudah terbit — tapi dijaga di sini supaya
-  // tidak bergantung pada urutan tombol yang ditekan orang.
-  if (baris.akarId === null && baris._count.versiLain > 0) {
-    throw new ScreeningError('Versi pertama naskah ini tidak bisa dibuang karena sudah ada versi lanjutannya.');
+  if (baris._count.submissions > 0) {
+    throw new ScreeningError(
+      `Versi ini tidak bisa dihapus: ${baris._count.submissions} kandidat sudah menyetujuinya. ` +
+        'Naskah yang mereka baca harus tetap bisa dibuka — itulah yang membuktikan apa yang ' +
+        'mereka setujui. Kalau tidak dipakai lagi, berlakukan versi lain.',
+    );
   }
 
-  await prisma.agreementDoc.delete({ where: { id } });
+  if (baris.akarId === null && baris._count.versiLain > 0) {
+    throw new ScreeningError(
+      'Versi pertama naskah ini tidak bisa dihapus karena sudah ada versi lanjutannya. ' +
+        'Hapus versi lanjutannya lebih dulu, atau hapus seluruh naskahnya.',
+    );
+  }
+
+  if (baris._count.lowongan > 0) {
+    throw new ScreeningError(
+      `Naskah ini masih dipakai ${baris._count.lowongan} lowongan. Lepaskan dulu di halaman ` +
+        'Lowongan — kalau dihapus sekarang, lowongan itu kehilangan naskahnya tanpa ada yang ' +
+        'memberi tahu, dan tautan screening-nya berhenti bisa diterbitkan.',
+    );
+  }
+
+  const akar = kunciKeluarga(baris);
+
+  return prisma.$transaction(async (tx) => {
+    await tx.agreementDoc.delete({ where: { id } });
+
+    if (!baris.isActive) return { versi: baris.version, gantinya: null as number | null };
+
+    const sisa = await tx.agreementDoc.findFirst({
+      where: { ...seKeluarga(akar), publishedAt: { not: null } },
+      orderBy: { version: 'desc' },
+      select: { id: true, version: true },
+    });
+    if (!sisa) return { versi: baris.version, gantinya: null as number | null };
+
+    await tx.agreementDoc.update({ where: { id: sisa.id }, data: { isActive: true } });
+    return { versi: baris.version, gantinya: sisa.version };
+  });
 }
 
 /**
- * Menerbitkan draf naskah: diberi nomor versi, dibekukan, dan langsung dipakai.
+ * Menerbitkan draf naskah: diberi nomor versi dan dibekukan.
  *
  * Nomor versi dihitung PER NASKAH, bukan menyeluruh. Kalau menyeluruh, naskah
  * Staff bisa melompat dari v1 ke v5 hanya karena naskah lain ikut diterbitkan
  * di antaranya — dan lompatan itu akan ditanyakan orang setiap kali riwayat
  * persetujuan dibaca.
+ *
+ * TERBIT DAN BERLAKU DIPISAH (24 Agustus 2026). Sebelumnya menerbitkan selalu
+ * sekaligus memberlakukan, jadi tidak ada cara menyiapkan naskah pengganti lebih
+ * dulu: begitu tombolnya ditekan, seluruh kandidat lowongan itu langsung
+ * menerima naskah baru — termasuk kalau HRD baru mau memakainya bulan depan.
+ * Sekarang menerbitkan hanya membekukan; memberlakukan tindakan tersendiri.
+ *
+ * SATU PENGECUALIAN: kalau keluarganya belum punya satu pun versi berlaku,
+ * penerbitan pertama LANGSUNG berlaku walau tidak diminta. "Berlaku" menjawab
+ * pertanyaan *versi mana dari naskah ini yang diterima kandidat* — bukan
+ * *apakah naskah ini dipakai*, yang ditentukan lowongan. Keluarga tanpa versi
+ * berlaku menjawab pertanyaan itu dengan "tidak ada", dan itu tidak pernah
+ * merupakan keadaan yang sengaja dituju siapa pun.
  */
-export async function terbitkanNaskah(id: string) {
+export async function terbitkanNaskah(id: string, berlakukan: boolean) {
   await ambilDrafNaskah(id);
 
   const draf = await prisma.agreementDoc.findUniqueOrThrow({ where: { id }, select: isiNaskah });
@@ -253,18 +337,26 @@ export async function terbitkanNaskah(id: string) {
     });
     const versi = (tertinggi._max.version ?? 0) + 1;
 
-    // Yang lama dinonaktifkan, TIDAK dihapus: persetujuan yang sudah tercatat
-    // merujuknya, dan riwayat yang hilang tidak bisa dipulihkan.
-    await tx.agreementDoc.updateMany({
-      where: { ...seKeluarga(akar), isActive: true },
-      data: { isActive: false },
+    const sudahAda = await tx.agreementDoc.count({
+      where: { ...seKeluarga(akar), isActive: true, publishedAt: { not: null } },
     });
+    const jadiBerlaku = berlakukan || sudahAda === 0;
 
-    return tx.agreementDoc.update({
+    if (jadiBerlaku) {
+      // Yang lama dinonaktifkan, TIDAK dihapus: persetujuan yang sudah tercatat
+      // merujuknya, dan riwayat yang hilang tidak bisa dipulihkan.
+      await tx.agreementDoc.updateMany({
+        where: { ...seKeluarga(akar), isActive: true },
+        data: { isActive: false },
+      });
+    }
+
+    const baris = await tx.agreementDoc.update({
       where: { id },
-      data: { version: versi, publishedAt: new Date(), isActive: true },
+      data: { version: versi, publishedAt: new Date(), isActive: jadiBerlaku },
       select: isiNaskah,
     });
+    return { baris, jadiBerlaku, dipaksaBerlaku: jadiBerlaku && !berlakukan };
   });
 }
 

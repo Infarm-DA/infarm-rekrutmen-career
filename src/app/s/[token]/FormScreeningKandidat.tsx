@@ -10,6 +10,7 @@ import {
   type NilaiJawaban,
   type PilihanLowongan,
 } from '@/lib/screening';
+import { NaskahTampil } from '@/app/_ui/NaskahTampil';
 
 /**
  * Form screening sebagaimana dilihat kandidat.
@@ -208,16 +209,19 @@ export default function FormScreeningKandidat({
           </p>
         </div>
 
-        {/* Naskah perjanjian. Teks apa adanya, bukan HTML — yang dikirim HRD
-            adalah naskah, dan menerima HTML dari kotak isian berarti menerima
-            juga skrip yang ikut tertempel di dalamnya. */}
+        {/* Naskah perjanjian. Yang tersimpan tetap teks apa adanya, bukan HTML —
+            menerima HTML dari kotak isian berarti menerima juga skrip yang ikut
+            tertempel di dalamnya. NaskahTampil membaca penanda susunannya
+            (tebal, miring, perataan) jadi elemen React satu per satu; tidak ada
+            dangerouslySetInnerHTML di jalur ini, dan jangan ditambahkan. */}
         <section>
           <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
             Perjanjian awal
           </h2>
-          <div className="mt-2 max-h-96 overflow-y-auto whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-700">
-            {naskah.isi}
-          </div>
+          <NaskahTampil
+            naskah={naskah.isi}
+            className="mt-2 max-h-96 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-700"
+          />
           <p className="mt-1 text-xs text-slate-400">
             Bisa dicetak atau disimpan lewat menu cetak peramban Anda.
             {naskah.versi !== null && ` Naskah versi ${naskah.versi}.`}

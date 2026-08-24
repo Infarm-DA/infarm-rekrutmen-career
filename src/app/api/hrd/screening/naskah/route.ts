@@ -23,7 +23,7 @@ export const dynamic = 'force-dynamic';
  * seharusnya penerbitan, bukan penyusunan.
  */
 const schema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('BARU') }),
+  z.object({ action: z.literal('BARU'), judul: z.string().max(200).optional() }),
   z.object({ action: z.literal('VERSI'), akarId: z.string().min(1).max(60) }),
 ]);
 
@@ -37,7 +37,7 @@ export async function POST(req: Request) {
   try {
     const naskah =
       parsed.data.action === 'BARU'
-        ? await buatNaskah(user.id)
+        ? await buatNaskah(user.id, parsed.data.judul)
         : await buatDrafNaskah(parsed.data.akarId, user.id);
     return NextResponse.json({ ok: true, id: naskah.id });
   } catch (error) {

@@ -97,6 +97,7 @@ npm run cek:tahap            # periksa pembacaan tahap corong, TANPA database
 npm run cek:lowongan         # periksa masa buka & paket tes lowongan, TANPA database
 npm run cek:screening        # periksa aturan penyusunan form screening, TANPA database
 npm run cek:whatsapp         # periksa pembacaan nomor WA & naskah pesannya, TANPA database
+npm run cek:naskah           # periksa penanda susunan naskah perjanjian, TANPA database
 
 npm run verify:disc          # uji engine dengan data asli, TANPA database
 npm run verify:belbin
@@ -859,12 +860,67 @@ Dua keadaan, bedanya tegas:
 | `version` | **null** | 1, 2, 3, … tanpa lubang |
 | Disunting | bebas | **tidak bisa, selamanya** |
 | Dibuka kandidat | tidak | ya, kalau `isActive` |
-| Dihapus | boleh | **tidak pernah** |
+| Dihapus | boleh | boleh, **kalau belum ada yang menyetujuinya** — naskah saja |
 
 **Kenapa versi terbit dibekukan:** kandidat yang menekan "saya setuju" terikat
 pada naskah yang *dia* baca. Kalau naskah itu bisa berubah sesudahnya,
 persetujuannya tidak membuktikan apa pun — dan tidak ada error yang muncul saat
 hal itu terjadi.
+
+##### Naskah: terbit dan berlaku DIPISAH, dan versi boleh dihapus (24 Agu 2026)
+
+Keduanya berlaku untuk **naskah** (`agreement_docs`) saja. Form pertanyaan
+belum diubah; kalau nanti disamakan, samakan alasannya juga, jangan kodenya
+saja.
+
+**`terbitkanNaskah(id, berlakukan)` tidak lagi selalu memberlakukan.**
+Sebelumnya menerbitkan sekaligus memberlakukan, jadi tidak ada cara menyiapkan
+naskah pengganti lebih dulu: begitu tombolnya ditekan, seluruh kandidat lowongan
+itu langsung menerima naskah baru — termasuk kalau HRD baru mau memakainya bulan
+depan. Sekarang tiga tindakan, dan bedanya tegas:
+
+| Tombol | Akibatnya |
+|---|---|
+| **Simpan draf** | tetap draf; tidak berakibat apa pun di luar layar |
+| **Terbitkan** | dibekukan + diberi nomor versi, **belum** diterima kandidat |
+| **Terbitkan & berlakukan** | dibekukan + langsung diterima kandidat |
+
+`berlakukan` di API **bukan** `default(true)`: memberlakukan harus diminta,
+bukan terjadi karena tidak disebut.
+
+**Satu pengecualian:** kalau keluarganya belum punya satu pun versi berlaku,
+penerbitan pertama langsung berlaku walau tidak diminta — dan layar
+mengatakannya (`dipaksaBerlaku`). "Berlaku" menjawab *versi mana dari naskah ini
+yang diterima kandidat*, bukan *apakah naskah ini dipakai* (itu urusan lowongan).
+Keluarga tanpa versi berlaku menjawab pertanyaan itu dengan "tidak ada", dan itu
+tidak pernah keadaan yang sengaja dituju siapa pun.
+
+**`hapusVersiNaskah()` menggantikan `hapusDrafNaskah()`** dan menerima versi
+terbit juga. Yang sebenarnya dijaga aturan lama bukan barisnya melainkan **bukti
+persetujuan orang**; versi terbit yang belum pernah disetujui siapa pun tidak
+menyimpan bukti apa-apa — ia cuma salah ketik yang terlanjur diterbitkan, dan
+memaksanya tinggal selamanya membuat daftar versi penuh baris yang tidak boleh
+dipakai tapi tidak bisa dibuang.
+
+Tiga penolakan, semuanya soal rujukan yang akan putus:
+
+1. **Sudah ada yang menyetujuinya** (`_count.submissions > 0`). Ini yang tidak
+   pernah boleh ditawar.
+2. **Akar yang masih ditunjuk versi lain** — versi-versi lain jadi yatim.
+3. **Masih dipakai lowongan** (`_count.lowongan > 0`). Relasinya
+   `onDelete: SetNull`, jadi database **tidak** akan menolak: ia justru
+   diam-diam mengosongkan naskah lowongan itu, dan yang ketahuan belakangan
+   adalah tautan screening yang berhenti bisa diterbitkan. Inilah satu-satunya
+   dari ketiganya yang tidak dijaga skema.
+
+Menghapus versi yang sedang **berlaku** memindahkan status berlaku ke versi
+terbit tertinggi yang tersisa. Tanpa itu, keluarganya kehilangan versi berlaku
+tanpa ada yang menyebutkannya.
+
+Tombol hapusnya sengaja **tetap muncul** walau nanti ditolak: alasan
+penolakannya — berapa orang sudah menyetujui, lowongan mana yang memakainya —
+justru yang perlu dibaca HRD. Menyembunyikan tombolnya hanya menyembunyikan
+keterangan itu.
 
 Nomor versi diberikan **saat terbit**, bukan saat draf dibuat. Kalau diberikan
 lebih awal, draf yang dibatalkan meninggalkan nomor berlubang, dan "versi 3" yang
@@ -893,6 +949,102 @@ tombol mana pun.
 Naskah disimpan sebagai **teks apa adanya, bukan HTML**. Yang dikirim HRD adalah
 naskah; menerima HTML dari kotak isian berarti menerima juga skrip yang ikut
 tertempel di dalamnya.
+
+##### Pustaka naskah: daftar di kiri, pratinjau di kanan (24 Agustus 2026)
+
+Bentuknya **dua bidang**, bukan satu tabel. Gunanya pustaka ini mengumpulkan
+banyak naskah supaya HRD bisa memilih yang mana untuk tiap lowongan — dan
+memilih menuntut **membaca isinya**, bukan cuma judulnya. Pada bentuk tabel,
+membuka satu naskah mendorong seluruh daftar ke bawah, jadi membandingkan dua
+naskah berarti buka-tutup bergantian sambil mengingat isi yang barusan hilang
+dari layar.
+
+Bidang kanan punya **tiga keadaan**, dan hanya satu tampil pada satu waktu:
+pratinjau naskah yang dipilih, penyunting draf, atau ajakan memilih. Membuka
+salah satunya **menutup** yang lain dengan sengaja — dua isi di satu bidang
+berarti salah satunya tertutup tanpa disadari, dan yang tertutup diam-diam
+adalah draf yang sedang diketik.
+
+**Pemilih versi ada di bidang kanan**, jadi versi lama bisa dibaca apa adanya.
+Pertanyaan "apa yang sebenarnya disetujui orang ini" datang berbulan-bulan
+setelah versinya diganti.
+
+**Kata "dipakai" tidak lagi dipakai untuk dua hal sekaligus.** Sebelumnya satu
+baris bisa menampilkan lencana "Dipakai" bersebelahan dengan kolom "0 lowongan"
+— yang pertama berarti "versi ini yang berlaku di keluarganya", yang kedua
+"belum ada lowongan yang memilih naskah ini". Dua arti yang terbaca berlawanan
+di satu baris membuat orang berhenti memercayai keduanya. Sekarang:
+
+| Di layar | Artinya |
+|---|---|
+| **v2 berlaku** | versi inilah yang diterima kandidat |
+| **Ada draf** | ada versi yang belum terbit |
+| **Belum dipakai lowongan mana pun** | belum ada lowongan yang memilih naskah ini |
+| **Dipakai N lowongan** | N lowongan mengirimkan naskah ini |
+
+Bidang `VersiNaskah.dipakai` **tetap** bernama begitu di kode; yang diganti
+tulisan di layarnya. Menggantinya juga di data berarti menyentuh route dan
+halaman yang tidak ada urusannya dengan keluhan ini.
+
+**"+ Tambah naskah" berupa jendela mengambang** yang menanyakan **judulnya lebih
+dulu**. Naskah tanpa judul cuma bisa disebut "(belum diberi judul)" di daftar dan
+di halaman Lowongan, dan yang harus memilihnya di sana tidak punya cara
+membedakan dua di antaranya. Jendelanya juga menyebut dua hal yang paling sering
+dikira sudah beres: yang dibuat masih **draf** (belum bisa dibuka kandidat) dan
+belum terpasang di lowongan mana pun.
+
+**Penyunting drafnya juga jendela**, bukan bidang di halaman. Menyusun naskah
+adalah satu pekerjaan utuh yang menuntut seluruh perhatian: selama mengetik,
+daftar naskah lain di belakangnya tidak menambah satu keterangan pun, sedangkan
+lebarnya yang terpotong bidang kiri justru mempersempit tempat membaca kalimat
+panjang. Bidang kanan halaman tinggal satu tugas: **pratinjau**.
+
+**Versi yang sudah terbit tapi belum berlaku ditandai di kartunya**
+("v3 terbit, belum berlaku"). Tanpa itu, HRD menerbitkan v3 lalu kartunya tetap
+berbunyi "v2 berlaku" — terbaca seolah tombolnya tidak bekerja, dan yang
+berikutnya ditekan adalah Terbitkan sekali lagi.
+
+##### Susunan naskah: penanda, bukan HTML (24 Agustus 2026)
+
+HRD bisa mengatur **tebal**, **miring**, dan **perataan** (kiri, tengah, kanan,
+kiri-kanan) lewat bilah tombol di atas kotak naskah. Aturan di atas **tidak
+berubah**: yang tersimpan tetap teks. Tombolnya cuma menaruh penanda di dalam
+teks itu, dan `src/lib/naskah-format.ts` yang menerjemahkannya jadi elemen
+React saat ditampilkan.
+
+```
+::tengah:: **PERJANJIAN AWAL**      perataan: di awal baris
+::kanan::  Jakarta, 24 Agustus      ::kiri:: ::tengah:: ::kanan:: ::rata::
+::rata::   Paragraf _panjang_ ini   tanpa penanda = rata kiri
+```
+
+**Tidak ada `dangerouslySetInnerHTML` di jalur naskah, dan jangan
+ditambahkan.** Itulah satu-satunya hal yang membuat penanda ini setara aman
+dengan teks polos: `<script>` yang ikut tertempel saat HRD menyalin dari Word
+tampil sebagai tulisan, bukan dijalankan.
+
+**Penanda yang menggantung dibiarkan apa adanya, bukan dibuang.** Naskah hukum
+memakai `*)` untuk catatan kaki dan `nama_lengkap` untuk isian. Karena itu `**`
+hanya berlaku kalau ada pasangannya **di baris yang sama**, dan `_` hanya
+berlaku kalau ia berdiri di **batas kata**. Kalau penanda yang menggantung ikut
+dimakan, tulisan HRD hilang tanpa ada yang memberitahunya.
+
+**Naskah tanpa satu penanda pun terbaca persis seperti sebelumnya** — satu baris
+jadi satu baris, rata kiri, tanpa gaya. Ini syarat, bukan kebetulan: versi
+terbit **dibekukan dan tidak bisa disunting lagi**, jadi tampilannya tidak boleh
+berubah di belakang HRD yang menerbitkannya. `npm run cek:naskah` menguncinya.
+
+**Halaman kandidat dan pratinjau HRD memakai penampil yang SAMA**
+(`src/app/_ui/NaskahTampil.tsx`). Ini tidak berbenturan dengan aturan "layar HRD
+dan halaman kandidat bukan satu komponen": yang dipisah di sana adalah formnya —
+kotak isian, tombol, penanganan kiriman. Yang disatukan di sini cuma cara
+membaca naskah, dan justru itulah satu-satunya bagian yang **wajib** sama
+persis. Gunanya pratinjau adalah memperlihatkan apa yang akan dibaca pelamar;
+dua penampil pasti berselisih suatu hari, dan yang menemukan selisihnya adalah
+orang yang sedang dinilai.
+
+Gaya **tidak menyeberang baris**: satu tanda bintang yang lupa ditutup hanya
+merusak barisnya sendiri, bukan menebalkan sisa perjanjiannya.
 
 #### Tautan screening & jawaban kandidat (20 Agustus 2026)
 

@@ -35,6 +35,7 @@
     "cek:lowongan": "tsx scripts/cek-lowongan.ts",
     "cek:screening": "tsx scripts/cek-screening.ts",
     "cek:whatsapp": "tsx scripts/cek-whatsapp.ts",
+    "cek:naskah": "tsx scripts/cek-naskah.ts",
     "verify:disc": "tsx scripts/verify-disc-scoring.ts",
     "verify:belbin": "tsx scripts/verify-belbin-scoring.ts",
     "verify:papi": "tsx scripts/verify-papi-scoring.ts",

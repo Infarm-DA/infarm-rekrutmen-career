@@ -4,7 +4,7 @@ import { getApiHrdUser } from '@/lib/guards';
 import {
   ScreeningError,
   aktifkanNaskah,
-  hapusDrafNaskah,
+  hapusVersiNaskah,
   simpanDrafNaskah,
   terbitkanNaskah,
 } from '@/lib/screening-store';
@@ -20,7 +20,10 @@ const schema = z.discriminatedUnion('action', [
     labelTolak: z.string().max(120),
     pesanSelesai: z.string().max(2000).nullable().optional(),
   }),
-  z.object({ action: z.literal('TERBITKAN') }),
+  // `berlakukan` sengaja BUKAN default true. Menerbitkan berarti membekukan;
+  // memberlakukan berarti seluruh kandidat lowongan itu langsung menerima
+  // naskah baru. Yang kedua harus diminta, bukan terjadi karena tidak disebut.
+  z.object({ action: z.literal('TERBITKAN'), berlakukan: z.boolean().default(false) }),
   z.object({ action: z.literal('PAKAI') }),
 ]);
 
@@ -49,8 +52,16 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       }
 
       case 'TERBITKAN': {
-        const naskah = await terbitkanNaskah(params.id);
-        return NextResponse.json({ ok: true, versi: naskah.version });
+        const hasil = await terbitkanNaskah(params.id, body.berlakukan);
+        return NextResponse.json({
+          ok: true,
+          versi: hasil.baris.version,
+          berlaku: hasil.jadiBerlaku,
+          // Penerbitan pertama berlaku sendiri walau tidak diminta. Layar harus
+          // bisa mengatakannya, bukan diam-diam menampilkan hasil yang berbeda
+          // dari tombol yang barusan ditekan.
+          dipaksaBerlaku: hasil.dipaksaBerlaku,
+        });
       }
 
       case 'PAKAI': {
@@ -68,20 +79,20 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 }
 
 /**
- * Membuang draf.
+ * Menghapus satu versi — draf maupun yang sudah terbit.
  *
- * Hanya draf. Versi yang sudah terbit tidak pernah bisa dihapus — persetujuan
- * kandidat merujuknya, dan riwayat yang hilang tidak bisa dipulihkan. Penolakan
- * itu ditegakkan di `hapusDrafNaskah()`, bukan di sini, supaya jalan mana pun
- * yang dipakai tetap kena aturan yang sama.
+ * Yang dijaga bukan "terbit atau belum", melainkan apakah ada rujukan yang akan
+ * putus: persetujuan kandidat, versi lanjutan, atau lowongan yang memakainya.
+ * Ketiganya ditegakkan di `hapusVersiNaskah()`, bukan di sini, supaya jalan mana
+ * pun yang dipakai tetap kena aturan yang sama.
  */
 export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
 
   try {
-    await hapusDrafNaskah(params.id);
-    return NextResponse.json({ ok: true });
+    const hasil = await hapusVersiNaskah(params.id);
+    return NextResponse.json({ ok: true, versi: hasil.versi, gantinya: hasil.gantinya });
   } catch (error) {
     if (error instanceof ScreeningError) {
       return NextResponse.json({ message: error.message }, { status: 409 });
