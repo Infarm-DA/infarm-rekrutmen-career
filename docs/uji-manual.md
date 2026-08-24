@@ -713,6 +713,49 @@ dijalankan, seluruh butir di bagian ini gagal.
       memperbolehkan memilih tes satu per satu — itu jalur pengecualiannya, dan
       harus tetap ada.
 
+### Buka kembali sesi tes yang kedaluwarsa
+
+Yang paling penting di sini **L76**: kalau tes yang sudah dikerjakan ikut
+terbuka, satu orang mendapat waktu tambahan pada IQ CFIT yang justru dibuat
+untuk dibandingkan dengan orang lain — dan tidak ada layar yang berubah warna
+saat itu terjadi.
+
+Siapkan satu kandidat bersesi dua tes, lalu majukan `expires_at`-nya lewat
+Prisma Studio sampai lewat.
+
+- [ ] **L72** Tombol **"Buka kembali"** hanya ada di tab **"Dikirim tes"**. Periksa
+      tab lain — tidak boleh ada di mana pun selain itu.
+- [ ] **L73** Tekan → jendela terbuka, memuat keadaannya, lalu menyebut
+      **"Kedaluwarsa …"** dengan tanggal & jam **WIB**.
+- [ ] **L74** Kotak **"Berlaku sampai"** sudah terisi **tujuh hari dari hari ini**,
+      dan di bawahnya tertulis bahwa batasnya **akhir hari** waktu Jakarta.
+- [ ] **L75** Tombol **"Buka kembali"** **mati** selama alasannya kosong. Ketik satu
+      huruf → muncul keterangan merah bahwa alasannya terlalu pendek, tombolnya
+      tetap mati.
+- [ ] **L76** Kerjakan **satu** tes sampai dikirim, biarkan satunya, lalu buka
+      jendelanya → **"Bisa dikerjakan lagi"** hanya menyebut yang belum, dan muncul
+      kotak **"Tetap tertutup"** yang menyebut yang sudah dikirim beserta alasan
+      psikometrinya.
+- [ ] **L77** Isi alasan yang wajar → tekan Buka kembali → kabar di layar menyebut
+      **tanggal barunya**, tes mana yang bisa dikerjakan, dan tes mana yang tetap
+      tertutup.
+- [ ] **L78** Buka **link lama** yang sudah pernah dipakai kandidat → **bisa dibuka
+      lagi**, dan hanya tes yang belum dikerjakan yang tersedia. Tes yang sudah
+      dikirim tetap tertutup.
+- [ ] **L79** **Tidak ada email apa pun** yang terkirim, dan tidak ada baris baru di
+      "Surat belum terkirim".
+- [ ] **L80** Buka halaman sesinya → riwayatnya memuat satu baris berisi tanggal
+      barunya **dan alasan yang Anda ketik apa adanya**, beserta nama Anda.
+- [ ] **L81** Kerjakan **seluruh** tes sampai selesai, lalu buka jendelanya lagi →
+      **ditolak** dengan kalimat kuning yang menyarankan **sesi baru**, dan tombolnya
+      mati.
+- [ ] **L82** Batalkan sesi lewat halaman sesinya, lalu buka jendelanya → ditolak
+      dengan kalimat yang membedakan **"dibatalkan"** dari **"kedaluwarsa"**.
+- [ ] **L83** Isi tanggal **kemarin** → keterangan merah, tombol mati. Isi tanggal
+      **lebih dari 90 hari** ke depan → ditolak juga.
+- [ ] **L84** Pada sesi yang **masih berlaku**, jendelanya berbunyi "Masih berlaku
+      sampai …" — bukan "Kedaluwarsa". Tombolnya tetap bekerja: ia memajukan batas.
+
 ---
 
 ## M · CFIT

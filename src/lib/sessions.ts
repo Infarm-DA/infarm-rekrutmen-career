@@ -3,6 +3,7 @@ import { prisma } from './prisma';
 import { buildCandidateLink, issueCandidateToken } from './candidate-token';
 import { isAttemptFinished } from './candidate-session';
 import { uidInterview } from './kalender';
+import { periksaAlasanBuka, periksaBukaKembali, periksaTanggalBuka } from './sesi-buka';
 
 export type CreateSessionInput = {
   /** Kode test URUT sesuai urutan pengerjaan, mis. ["DISC", "HOLLAND", "PAPI"]. */
@@ -188,6 +189,136 @@ export async function extendSession(sessionId: string, days: number) {
         session.status === SessionStatus.EXPIRED ? statusFromAttempts(session) : session.status,
     },
   });
+}
+
+/**
+ * Keadaan satu sesi untuk jendela "Buka kembali" — dibaca saat jendelanya
+ * dibuka, bukan ikut dimuat bersama daftar lamaran.
+ *
+ * Dibaca saat dibuka karena dua sebab. Yang pertama sama dengan tinjauan
+ * jawaban: memuat ini untuk 300 lamaran berarti mengirim ratusan keterangan ke
+ * browser yang hampir semuanya tidak akan dibuka siapa pun. Yang kedua lebih
+ * penting — **isinya bergantung pada jam**. Sesi yang masih hidup saat halaman
+ * dimuat bisa sudah mati saat tombolnya ditekan, dan angka yang ikut dimuat di
+ * awal akan menampilkan keadaan yang sudah tidak berlaku.
+ */
+export async function ringkasBukaKembali(sessionId: string) {
+  const session = await prisma.testSession.findUnique({
+    where: { id: sessionId },
+    select: {
+      id: true,
+      status: true,
+      expiresAt: true,
+      invitedEmail: true,
+      candidate: { select: { fullName: true } },
+      attempts: {
+        orderBy: { sequence: 'asc' },
+        select: { status: true, testDefinition: { select: { name: true } } },
+      },
+    },
+  });
+  if (!session) throw new SessionActionError('Sesi tidak ditemukan.');
+
+  const pengerjaan = session.attempts.map((a) => ({
+    nama: a.testDefinition.name,
+    status: a.status,
+  }));
+
+  return {
+    nama: session.candidate?.fullName ?? session.invitedEmail,
+    expiresAt: session.expiresAt,
+    kedaluwarsa: session.expiresAt.getTime() <= Date.now(),
+    periksa: periksaBukaKembali({ status: session.status, pengerjaan }),
+  };
+}
+
+/**
+ * Membuka kembali sesi yang kedaluwarsa TANPA menerbitkan link baru.
+ *
+ * Bedanya dari `extendSession()` ada tiga, dan ketiganya disengaja:
+ *
+ *  - **Tanggalnya mutlak, bukan "+N hari".** HRD menjanjikan tanggal kepada
+ *    orangnya lewat WhatsApp; "tambah 7 hari" menuntut dia menghitung sendiri
+ *    dari batas lama yang tidak sedang dilihatnya.
+ *  - **Alasan wajib**, dan tercatat di `review_logs` beserta siapa yang
+ *    membukanya. Lihat `periksaAlasanBuka()`.
+ *  - **Menolak kalau tidak ada yang bisa dibuka.** `extendSession()` dengan
+ *    senang hati memajukan masa berlaku sesi yang seluruh tesnya sudah dikirim —
+ *    hasilnya link yang hidup lagi tapi tidak membuka apa pun, dan kandidat yang
+ *    membukanya menemukan halaman yang mengatakan semuanya sudah selesai.
+ *
+ * Yang TIDAK dilakukan fungsi ini: menyentuh `test_attempts`. Pengerjaan yang
+ * sudah tertutup tetap tertutup, dan itu bukan kelalaian melainkan justru
+ * jaminannya — lihat catatan panjang di `sesi-buka.ts`. Menambah waktu satu tes
+ * yang sudah tertutup tetap bisa, tapi lewat pintu lain (`grantExtraTime`), yang
+ * memang meminta HRD menyebut tes mana.
+ */
+export async function bukaKembaliSesi(args: {
+  sessionId: string;
+  /** `YYYY-MM-DD`. Dibaca sebagai akhir hari itu menurut WIB. */
+  tanggal: string;
+  alasan: string;
+}) {
+  const { sessionId, tanggal, alasan } = args;
+
+  const session = await prisma.testSession.findUnique({
+    where: { id: sessionId },
+    select: {
+      id: true,
+      status: true,
+      candidateId: true,
+      expiresAt: true,
+      attempts: {
+        orderBy: { sequence: 'asc' },
+        select: { status: true, testDefinition: { select: { name: true } } },
+      },
+    },
+  });
+  if (!session) throw new SessionActionError('Sesi tidak ditemukan.');
+
+  const masalahAlasan = periksaAlasanBuka(alasan);
+  if (masalahAlasan) throw new SessionActionError(masalahAlasan);
+
+  const periksa = periksaBukaKembali({
+    status: session.status,
+    pengerjaan: session.attempts.map((a) => ({
+      nama: a.testDefinition.name,
+      status: a.status,
+    })),
+  });
+  if (!periksa.bisa) throw new SessionActionError(periksa.pesan);
+
+  const sekarang = new Date();
+  const tanggalnya = periksaTanggalBuka(tanggal, sekarang);
+  if (!tanggalnya.ok) throw new SessionActionError(tanggalnya.pesan);
+
+  const tadinyaMati = session.expiresAt.getTime() <= sekarang.getTime();
+
+  const updated = await prisma.testSession.update({
+    where: { id: sessionId },
+    data: {
+      expiresAt: tanggalnya.berlakuSampai,
+      // Status dihitung ULANG dari keadaan attempt, bukan dikembalikan ke status
+      // sebelum mati — status sebelumnya bisa saja sudah basi.
+      status:
+        session.status === SessionStatus.EXPIRED
+          ? statusFromAttempts({
+              id: session.id,
+              status: session.status,
+              candidateId: session.candidateId,
+              expiresAt: session.expiresAt,
+              attempts: session.attempts.map((a) => ({ status: a.status })),
+            })
+          : session.status,
+    },
+  });
+
+  return {
+    session: updated,
+    tadinyaMati,
+    akanTerbuka: periksa.akanTerbuka,
+    tetapTertutup: periksa.tetapTertutup,
+  };
 }
 
 /**

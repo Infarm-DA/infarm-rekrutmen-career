@@ -98,6 +98,7 @@ npm run cek:lowongan         # periksa masa buka & paket tes lowongan, TANPA dat
 npm run cek:screening        # periksa aturan penyusunan form screening, TANPA database
 npm run cek:whatsapp         # periksa pembacaan nomor WA & naskah pesannya, TANPA database
 npm run cek:naskah           # periksa penanda susunan naskah perjanjian, TANPA database
+npm run cek:sesi             # periksa aturan membuka kembali sesi tes, TANPA database
 
 npm run verify:disc          # uji engine dengan data asli, TANPA database
 npm run verify:belbin
@@ -188,6 +189,75 @@ sisa waktu tiap 15 detik. `startAttempt()` idempoten, jadi reload tidak mereset
 timer.
 
 Jangan pernah menerima durasi atau deadline dari client.
+
+#### Membuka kembali sesi kedaluwarsa (24 Agustus 2026)
+
+Link kandidat **tidak diturunkan dari isi database** — yang tersimpan cuma
+`tokenId` + SHA-256 tanda tangannya, jadi link tidak bisa ditampilkan ulang.
+Tapi justru karena itu pula **link lama tetap sah selama barisnya masih ada**:
+yang membuat sesi mati hanyalah perbandingan `expiresAt` dengan jam sekarang
+beserta status `EXPIRED` yang ditulis `resolveCandidateSession()` saat
+menemukannya. Memajukan masa berlaku dan mengembalikan statusnya menghidupkan
+tautan yang sudah dipegang kandidat — **tanpa satu pun surat baru**, dan tanpa
+kandidat perlu menebak link mana yang dipakai.
+
+Aturannya di `src/lib/sesi-buka.ts`, **murni**, diuji `npm run cek:sesi`.
+Pelaksanaannya `bukaKembaliSesi()` di `sessions.ts`; layar di tab
+**"Dikirim tes"** pada Progress rekrutmen, dan **hanya di sana** — di tab lain
+link tesnya sudah bukan yang ditunggu.
+
+**YANG DIBUKA HANYA TES YANG BELUM DIKERJAKAN**, dan batas ini tidak bisa
+dilonggarkan:
+
+| Keadaan | Bisa dibuka kembali |
+|---|---|
+| Sesi kedaluwarsa, tes belum disentuh | ya |
+| Sesi kedaluwarsa, sebagian sudah dikirim | ya — **hanya yang belum** |
+| Satu tes yang sudah dikirim atau waktunya habis | **tidak** |
+| Seluruh tesnya sudah selesai | **tidak** |
+| Sesi yang **dibatalkan** | tidak — aktifkan dulu, itu keputusan orang |
+
+Alasannya psikometri, bukan teknis: IQ CFIT memang dibuat untuk dibandingkan
+antar orang, dan seluruh skala Kraepelin 1–7 diturunkan dari pengerjaan 8 menit.
+Membuka tes yang sudah dikirim berarti memberi satu orang waktu tambahan pada
+angka yang disandingkan dengan orang lain — tanpa memunculkan error apa pun.
+Kalau kandidat memang perlu mengulang, yang benar **sesi baru**; hasil lamanya
+tetap tersimpan, karena hasil yang hilang saat diulang menghapus jejak bahwa
+pengulangan itu pernah terjadi.
+
+Jaminan itu dijaga dengan **tidak menyentuh `test_attempts` sama sekali** —
+fungsinya hanya mengubah `expiresAt` dan status sesi. Menambah waktu satu tes
+yang sudah tertutup tetap bisa, tapi lewat pintu lain (`grantExtraTime`), yang
+memang meminta HRD menyebut tes mana.
+
+Tiga hal lain yang jangan diubah tanpa membaca ini:
+
+- **Tanggalnya MUTLAK, bukan "+N hari"** — beda dari `extendSession()`. HRD
+  menjanjikan tanggal kepada orangnya; "tambah 7 hari" menuntut dia menghitung
+  sendiri dari batas lama yang tidak sedang dilihatnya. Dibaca sebagai **akhir
+  hari itu menurut WIB** (`akhirHariWib()`): batas yang dihitung memakai UTC apa
+  adanya mati pukul 07.00 pagi di hari yang disebutkan HRD.
+- **Tanggal yang tidak ada di kalender ditolak.** `new Date('2026-02-31')`
+  digeser diam-diam jadi 3 Maret; kotak isian tidak bisa menghasilkannya, tapi
+  panggilan langsung ke API bisa. Karena itu hasilnya dibaca ulang dan
+  dibandingkan dengan yang diketik.
+- **Alasan WAJIB**, minimal 10 huruf, dan masuk ke `review_logs` **apa adanya**
+  beserta siapa yang membukanya. Membuka kembali sesi berarti memberi satu orang
+  kesempatan yang tidak diberikan kepada yang lain; kotak alasan yang boleh
+  dikosongkan sama saja dengan tidak ada, dan ringkasan buatan program tidak
+  menjawab pertanyaan "kenapa dia boleh" yang datang berbulan-bulan kemudian.
+
+`ReviewAction` **tidak** ditambah nilai baru — seluruh aksi tingkat sesi memakai
+`COMMENT` dan dibedakan lewat teks `note`, sesuai keputusan yang sudah tercatat
+di kepala `api/hrd/sessions/[sessionId]/route.ts`.
+
+**`isAttemptFinished()` pindah ke `src/lib/attempt-status.ts`**, modul daun tanpa
+impor apa pun selain tipe enum. Sebabnya bukan kerapian: ia tadinya di
+`candidate-session.ts`, yang menarik `candidate-token.ts` dan lewat situ
+`node:crypto`. Begitu satu komponen `'use client'` ikut memakainya, seluruh
+rantai itu masuk bundel browser dan **`next build` gagal** — bukan gagal di
+layar, gagal saat terbit. `candidate-session.ts` mengekspornya kembali supaya
+pemanggil lama tidak perlu disentuh.
 
 ### Alur scoring
 

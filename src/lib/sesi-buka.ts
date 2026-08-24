@@ -1,0 +1,192 @@
+import { AttemptStatus, SessionStatus } from '@prisma/client';
+// Dari modul DAUN, bukan dari `candidate-session.ts`: berkas ini ikut dipakai
+// jendela di halaman Progress rekrutmen yang `'use client'`, dan lewat sana
+// `candidate-session` menyeret `node:crypto` ke bundel browser.
+import { isAttemptFinished } from './attempt-status';
+
+/**
+ * Aturan membuka kembali sesi tes yang sudah kedaluwarsa.
+ *
+ * MURNI — tanpa database, tanpa env, tanpa jam sistem yang dibaca sendiri.
+ * Itulah yang membuat `npm run cek:sesi` bisa mengujinya, prinsip yang sama
+ * dengan `tahap.ts` dan engine scoring.
+ *
+ * Kenapa fitur ini ada, dan kenapa bentuknya begini: link kandidat TIDAK
+ * diturunkan dari isi database — yang tersimpan hanya `tokenId` dan SHA-256 dari
+ * tanda tangannya. Itu sebabnya link tidak bisa ditampilkan ulang. Tapi justru
+ * karena itu pula link lama **tetap sah selama barisnya masih ada**: yang
+ * membuat sesi mati hanyalah perbandingan `expiresAt` dengan jam sekarang,
+ * beserta status `EXPIRED` yang ditulis `resolveCandidateSession()` saat
+ * menemukannya. Memajukan masa berlaku dan mengembalikan statusnya membuat
+ * tautan yang sudah dipegang kandidat hidup lagi — tanpa satu pun surat baru,
+ * dan tanpa kandidat perlu menebak link mana yang dipakai.
+ *
+ * YANG DIBUKA KEMBALI HANYA TES YANG BELUM DIKERJAKAN, dan batas itu tidak bisa
+ * dilonggarkan. Alasannya psikometri, bukan teknis: IQ CFIT memang dibuat untuk
+ * dibandingkan antar orang, dan seluruh skala Kraepelin 1–7 diturunkan dari
+ * pengerjaan 8 menit. Membuka kembali tes yang sudah dikirim berarti memberi
+ * satu orang waktu tambahan pada angka yang disandingkan dengan orang lain —
+ * dan tidak ada error yang muncul saat itu terjadi, hanya angka yang tidak lagi
+ * berarti apa yang dikira orang.
+ *
+ * Kalau HRD memang ingin seseorang mengerjakan ulang satu tes dari awal, yang
+ * benar adalah SESI BARU. Hasil lamanya tetap tersimpan dan tetap bisa dibaca,
+ * karena hasil yang hilang saat diulang menghapus jejak bahwa pengulangan itu
+ * pernah terjadi.
+ */
+
+/** Sejauh mana masa berlaku boleh dimajukan sekali tekan. Sama dengan `EXTEND`. */
+export const MAKS_HARI_BUKA = 90;
+
+export type PengerjaanUntukBuka = {
+  /** Nama test yang dibaca HRD, mis. "Tes Kraepelin". */
+  nama: string;
+  status: AttemptStatus;
+};
+
+export type SesiUntukBuka = {
+  status: SessionStatus;
+  pengerjaan: PengerjaanUntukBuka[];
+};
+
+export type HasilPeriksaBuka =
+  | {
+      bisa: true;
+      /** Test yang jadi bisa dikerjakan lagi begitu masa berlakunya dimajukan. */
+      akanTerbuka: string[];
+      /** Test yang TETAP tertutup — sudah dikirim, atau waktunya sudah habis. */
+      tetapTertutup: string[];
+    }
+  | {
+      bisa: false;
+      /** Kalimat yang langsung bisa dibaca HRD di layar, bukan kode error. */
+      pesan: string;
+    };
+
+/**
+ * Boleh atau tidak, dan apa akibatnya.
+ *
+ * Dipakai layar DAN server. Kalau layar memakai aturannya sendiri, keduanya
+ * pasti menyimpang, dan penyimpangannya muncul sebagai "tombolnya ada kok
+ * ditolak" dari orang yang tidak bisa memperbaiki apa pun.
+ */
+export function periksaBukaKembali(sesi: SesiUntukBuka): HasilPeriksaBuka {
+  if (sesi.status === SessionStatus.CANCELLED) {
+    return {
+      bisa: false,
+      pesan:
+        'Sesi ini dibatalkan, bukan kedaluwarsa. Aktifkan kembali dulu di halaman sesinya — ' +
+        'membatalkan dan kedaluwarsa dua hal yang berbeda, dan yang ini keputusan seseorang.',
+    };
+  }
+
+  if (sesi.pengerjaan.length === 0) {
+    return {
+      bisa: false,
+      pesan: 'Sesi ini tidak punya satu test pun, jadi tidak ada yang bisa dibuka kembali.',
+    };
+  }
+
+  const terbuka = sesi.pengerjaan.filter((p) => !isAttemptFinished(p.status));
+  const tertutup = sesi.pengerjaan.filter((p) => isAttemptFinished(p.status));
+
+  if (terbuka.length === 0) {
+    return {
+      bisa: false,
+      pesan:
+        'Seluruh test pada sesi ini sudah dikerjakan atau waktunya sudah habis. Membukanya ' +
+        'kembali berarti memberi satu orang waktu tambahan pada angka yang dibandingkan dengan ' +
+        'orang lain. Kalau kandidat memang perlu mengulang, buatkan sesi baru — hasil lamanya ' +
+        'tetap tersimpan.',
+    };
+  }
+
+  return {
+    bisa: true,
+    akanTerbuka: terbuka.map((p) => p.nama),
+    tetapTertutup: tertutup.map((p) => p.nama),
+  };
+}
+
+/**
+ * `YYYY-MM-DD` -> titik waktu akhir hari itu menurut WIB.
+ *
+ * Akhir hari, bukan awalnya: "berlaku sampai 28 Agustus" yang mati pukul 00.00
+ * tanggal 28 sebenarnya berlaku sampai 27, dan yang menemukan selisihnya adalah
+ * kandidat yang membuka linknya di hari yang disebutkan HRD.
+ *
+ * WIB, bukan UTC: Vercel berjam UTC, jadi batas yang dihitung apa adanya akan
+ * mati pukul 07.00 pagi WIB. Aturan yang sama dengan tanggal tutup lowongan di
+ * `lowongan.ts`.
+ */
+export function akhirHariWib(tanggal: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) return null;
+  const d = new Date(`${tanggal}T23:59:59.999+07:00`);
+  if (Number.isNaN(d.getTime())) return null;
+
+  // Tanggal yang tidak ada di kalender TIDAK ditolak peramban maupun `Date`:
+  // "2026-02-31" digeser diam-diam jadi 3 Maret. Kotak isian tanggal memang
+  // tidak bisa menghasilkannya, tapi panggilan langsung ke API bisa — dan yang
+  // tersimpan jadi tanggal yang tidak pernah diketik siapa pun, tanpa satu pun
+  // error. Karena itu hasilnya dibaca ULANG: kalau tanggalnya bergeser,
+  // yang masuk bukan tanggal yang dimaksud.
+  const kembali = new Date(d.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return kembali === tanggal ? d : null;
+}
+
+export type HasilPeriksaTanggal =
+  | { ok: true; berlakuSampai: Date }
+  | { ok: false; pesan: string };
+
+/**
+ * Tanggal yang diketik HRD, diperiksa terhadap jam server.
+ *
+ * `sekarang` selalu diterima sebagai argumen, tidak dibaca sendiri — itulah yang
+ * membuat fungsi ini bisa diuji tanpa menunggu tanggal tertentu tiba.
+ */
+export function periksaTanggalBuka(tanggal: string, sekarang: Date): HasilPeriksaTanggal {
+  const berlakuSampai = akhirHariWib(tanggal);
+  if (!berlakuSampai) {
+    return { ok: false, pesan: 'Tanggal tidak terbaca. Isi dengan tanggal yang benar.' };
+  }
+
+  if (berlakuSampai.getTime() <= sekarang.getTime()) {
+    return {
+      ok: false,
+      pesan:
+        'Tanggalnya sudah lewat, jadi linknya akan langsung mati lagi. Pilih tanggal setelah hari ini.',
+    };
+  }
+
+  const batas = sekarang.getTime() + MAKS_HARI_BUKA * 24 * 60 * 60 * 1000;
+  if (berlakuSampai.getTime() > batas) {
+    return {
+      ok: false,
+      pesan: `Paling lama ${MAKS_HARI_BUKA} hari dari sekarang. Link tes yang berlaku bertahun-tahun bukan link yang dijaga siapa pun.`,
+    };
+  }
+
+  return { ok: true, berlakuSampai };
+}
+
+/**
+ * Alasan wajib, dan bukan formalitas.
+ *
+ * Membuka kembali sesi berarti memberi satu orang kesempatan yang tidak
+ * diberikan kepada yang lain. Tanpa catatan, pertanyaan "kenapa dia boleh"
+ * beberapa bulan kemudian tidak ada yang bisa menjawab — dan kotak alasan yang
+ * boleh dikosongkan sama saja dengan tidak ada.
+ *
+ * Batas bawahnya sengaja bukan sekadar "tidak kosong": satu huruf lolos dari
+ * pemeriksaan seperti itu, dan yang tertulis di catatan jadi "a".
+ */
+export const MIN_ALASAN_BUKA = 10;
+
+export function periksaAlasanBuka(alasan: string): string | null {
+  const bersih = alasan.trim();
+  if (bersih === '') return 'Alasan wajib diisi.';
+  if (bersih.length < MIN_ALASAN_BUKA) {
+    return `Alasannya terlalu pendek. Tuliskan yang bisa dibaca orang lain beberapa bulan lagi — minimal ${MIN_ALASAN_BUKA} huruf.`;
+  }
+  return null;
+}

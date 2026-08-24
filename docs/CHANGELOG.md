@@ -8,6 +8,37 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 24 Agustus 2026
 
+### Sesi tes yang kedaluwarsa bisa dibuka kembali — tanpa link baru
+
+Permintaan HRD (rencana A8). Tombol **"Buka kembali"** di tab **Dikirim tes**
+pada Progress rekrutmen. **Link yang sudah dipegang kandidat berlaku lagi** —
+tidak ada link kedua, tidak ada surat yang dikirim aplikasi, dan kandidat tidak
+perlu menebak link mana yang dipakai. Kabari sendiri lewat WhatsApp atau email;
+jendelanya mengatakan itu sebelum tombolnya ditekan.
+
+**Yang dibuka hanya tes yang belum dikerjakan.** Tes yang sudah dikirim atau
+waktunya sudah habis **tetap tertutup**, dan jendelanya menyebutkan namanya satu
+per satu. Ini tidak bisa dilonggarkan: IQ CFIT dan skala Kraepelin dibandingkan
+antar kandidat, jadi waktu tambahan mengubah angkanya tanpa memunculkan error
+apa pun. Kalau kandidat memang perlu mengulang dari awal, yang benar **sesi
+baru** — hasil lamanya tetap tersimpan.
+
+Ditolak juga: sesi yang seluruh tesnya sudah selesai, dan sesi yang
+**dibatalkan** (itu keputusan seseorang, bukan tanggal yang lewat — aktifkan
+dulu di halaman sesinya).
+
+**Alasan wajib**, minimal 10 huruf, tercatat apa adanya beserta nama yang
+membukanya. Membuka kembali sesi berarti memberi satu orang kesempatan yang
+tidak diberikan kepada yang lain; pertanyaan "kenapa dia boleh" datang
+berbulan-bulan kemudian, dan catatan itu satu-satunya yang menjawabnya.
+
+Tanggalnya diisi **mutlak** ("berlaku sampai 28 Agustus"), bukan "+N hari" —
+HRD menjanjikan tanggal kepada orangnya, bukan selisih hari. Dibaca sebagai
+**akhir hari itu waktu Jakarta**, paling lama 90 hari.
+
+Aturannya di `src/lib/sesi-buka.ts`, murni, diuji `npm run cek:sesi`
+(28 pemeriksaan). Tanpa migrasi.
+
 ### Daftar jenis form dikosongkan
 
 Tiga jenis yang ikut terpasang saat migrasi — Screening awal, Pertanyaan

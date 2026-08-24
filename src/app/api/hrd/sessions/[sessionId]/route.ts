@@ -5,11 +5,13 @@ import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
 import {
   SessionActionError,
+  bukaKembaliSesi,
   cancelSession,
   extendSession,
   grantExtraTime,
   reactivateSession,
   reissueSessionLink,
+  ringkasBukaKembali,
   setHiringDecision,
   setJadwalInterview,
 } from '@/lib/sessions';
@@ -32,6 +34,22 @@ const bodySchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('CANCEL'), note: z.string().max(2000).optional() }),
   z.object({ action: z.literal('REACTIVATE'), note: z.string().max(2000).optional() }),
   z.object({ action: z.literal('EXTEND'), days: z.number().int().min(1).max(90) }),
+  /**
+   * Membuka kembali sesi kedaluwarsa TANPA link baru.
+   *
+   * Tanggalnya mutlak, bukan "+N hari" seperti EXTEND: HRD menjanjikan tanggal
+   * kepada orangnya, dan menuntutnya menghitung sendiri dari batas lama yang
+   * tidak sedang dilihatnya hanya mengundang salah hitung.
+   *
+   * `alasan` tidak `.optional()`, dan panjangnya diperiksa lagi di
+   * `periksaAlasanBuka()` — yang di sini menjaga bentuk, yang di sana menjaga
+   * isinya.
+   */
+  z.object({
+    action: z.literal('REOPEN'),
+    tanggal: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    alasan: z.string().min(1).max(2000),
+  }),
   z.object({ action: z.literal('RELINK') }),
   z.object({
     action: z.literal('EXTRA_TIME'),
@@ -151,6 +169,34 @@ function rupiah(n: number) {
   }).format(n);
 }
 
+/**
+ * Keadaan sesi untuk jendela "Buka kembali".
+ *
+ * Dibaca saat jendelanya dibuka, bukan ikut dimuat bersama daftar lamaran —
+ * alasannya di `ringkasBukaKembali()`, dan yang kedua di sana yang penting:
+ * isinya bergantung pada jam, jadi angka yang dimuat di awal halaman bisa sudah
+ * tidak berlaku saat tombolnya ditekan.
+ */
+export async function GET(_req: Request, { params }: { params: { sessionId: string } }) {
+  const user = await getApiHrdUser();
+  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+
+  try {
+    const ringkas = await ringkasBukaKembali(params.sessionId);
+    return NextResponse.json({
+      nama: ringkas.nama,
+      expiresAt: ringkas.expiresAt,
+      kedaluwarsa: ringkas.kedaluwarsa,
+      ...ringkas.periksa,
+    });
+  } catch (error) {
+    if (error instanceof SessionActionError) {
+      return NextResponse.json({ message: error.message }, { status: 404 });
+    }
+    return NextResponse.json({ message: 'Gagal membaca sesi.' }, { status: 400 });
+  }
+}
+
 export async function POST(req: Request, { params }: { params: { sessionId: string } }) {
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
@@ -187,6 +233,33 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         const session = await extendSession(params.sessionId, body.days);
         note = `Memperpanjang masa berlaku link ${body.days} hari, sampai ${fmt(session.expiresAt)}.`;
         payload = { expiresAt: session.expiresAt, status: session.status };
+        break;
+      }
+      case 'REOPEN': {
+        const out = await bukaKembaliSesi({
+          sessionId: params.sessionId,
+          tanggal: body.tanggal,
+          alasan: body.alasan,
+        });
+
+        // Alasannya masuk ke catatan APA ADANYA, bukan diringkas. Yang membaca
+        // riwayat ini beberapa bulan lagi menanyakan "kenapa dia boleh", dan
+        // ringkasan buatan program tidak menjawab itu.
+        const apa = out.tadinyaMati ? 'Membuka kembali sesi yang kedaluwarsa' : 'Memajukan masa berlaku sesi';
+        note =
+          `${apa} sampai ${fmt(out.session.expiresAt)}. ` +
+          `Yang bisa dikerjakan lagi: ${out.akanTerbuka.join(', ')}.` +
+          (out.tetapTertutup.length > 0
+            ? ` Tetap tertutup: ${out.tetapTertutup.join(', ')}.`
+            : '') +
+          ` Alasan: ${body.alasan.trim()}`;
+
+        payload = {
+          expiresAt: out.session.expiresAt,
+          status: out.session.status,
+          akanTerbuka: out.akanTerbuka,
+          tetapTertutup: out.tetapTertutup,
+        };
         break;
       }
       case 'RELINK': {

@@ -25,7 +25,7 @@ menyederhanakan empat langkah di dalamnya.
 | Tinjauan jawaban jadi jendela mengambang; halaman lama **dihapus** | ✅ selesai |
 | Kirim link tes satu klik dari paket lowongan, boleh massal | ✅ selesai |
 | `npm run typecheck` & `npm run build` | ✅ bersih |
-| **Migrasi `20260822120000_tautan_screening_surat`** | ❌ **belum dijalankan** |
+| **Migrasi `20260822120000_tautan_screening_surat`** | ✅ sudah dijalankan (24 Agu 2026) |
 | **Diuji terhadap database** | ❌ belum |
 
 Empat hal yang perlu diingat dari Tahap 3:
@@ -100,7 +100,7 @@ dan tiap lowongan memilih kombinasinya sendiri.
 | `/hrd/screening` jadi **Dokumen & Form** dengan dua sub-tab | ✅ selesai |
 | `cek:screening` diperluas — 119 pemeriksaan, semuanya lolos | ✅ selesai |
 | `npm run typecheck` & `npm run build` | ✅ bersih |
-| **Dijalankan terhadap database** | ❌ belum — migrasinya belum masuk |
+| **Dijalankan terhadap database** | ✅ seluruh migrasi masuk (24 Agu 2026); **pengujiannya** belum |
 
 Tiga hal yang perlu diingat dari sesi ini:
 
@@ -351,8 +351,9 @@ Seluruh `verify:*` dan `cek:*` dijalankan ulang pada sesi Tahap 2, bukan hanya
 
 ### Yang perlu diingat
 
-- **Belum diuji terhadap database.** Seluruh alur screening dan tab halaman
-  lamaran belum pernah dijalankan sungguhan karena migrasinya belum masuk.
+- **Belum diuji terhadap database.** Migrasinya sudah masuk semua sejak
+  24 Agustus 2026, tapi seluruh alur screening dan tab halaman lamaran belum
+  pernah dijalankan sungguhan dari ujung ke ujung.
   Daftar ujinya bagian **K** dan **L** di `uji-manual.md` — pada bagian L,
   butir **L2** yang paling penting: jumlah seluruh tab harus sama dengan jumlah
   lamaran yang ditampilkan.

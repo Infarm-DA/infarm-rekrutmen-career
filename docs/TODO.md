@@ -32,7 +32,8 @@ tunggal; tiap lowongan memilih kombinasinya.
 - ✅ `/hrd/screening` jadi **Dokumen & Form**, dua sub-tab
 - ✅ Penyunting naskah & paket form di `/hrd/lowongan`
 - ✅ `cek:screening` diperluas (119 pemeriksaan)
-- ⬜ **Dijalankan terhadap database** — migrasinya belum masuk, lihat `STATUS.md`
+- ✅ **Migrasinya dijalankan** — seluruhnya masuk 24 Agu 2026
+- ⬜ **Diuji terhadap database** — belum pernah dijalankan ujung ke ujung
 - 🟡 **Naskah perjanjian yang benar-benar dipakai** beserta judulnya — menghambat
 - 🟡 Pertanyaan lanjutan & pertanyaan kompetensi per posisi — **tidak** menghambat;
   tempatnya sudah ada, pustakanya sengaja berangkat kosong
@@ -82,14 +83,40 @@ Nomor 6, 7, 8, 9 pada tabel urutan.
 - ✅ **Kirim link tes satu klik** (nomor 9) di tab "Siap kirim tes" — tesnya dari
   paket lowongan, tidak ditanyakan lagi. Boleh massal, karena tiap orang memakai
   paketnya sendiri
-- ⬜ **Migrasi `20260822120000_tautan_screening_surat` belum dijalankan** —
-  satu nilai enum. Sampai itu dijalankan, pengiriman form lewat email gagal
+- ✅ **Migrasi `20260822120000_tautan_screening_surat` dijalankan** 24 Agu 2026
 - ⬜ Belum diuji terhadap database
 
-### Tahap 4–7 — ⬜ belum dimulai
+### Tahap 5a. Buka kembali sesi tes — ✅ selesai 24 Agu 2026
 
-Ringkasnya: (4) **penyimpanan berkas**, (5) buka kembali sesi + tab interview,
-(6) offering, (7) memuat menurut tab.
+Nomor 10 pada tabel urutan. Dikerjakan lebih dulu dari nomor 12 karena
+**penyimpanan berkas dilewati** atas keputusan 24 Agu 2026 — dan nomor 12 itu
+yang menghalangi nomor 13 & 14.
+
+- ✅ `src/lib/sesi-buka.ts` — aturannya, **murni**, diuji `npm run cek:sesi`
+  (28 pemeriksaan)
+- ✅ `bukaKembaliSesi()` + `ringkasBukaKembali()` di `sessions.ts`
+- ✅ `POST …/sessions/[id]` aksi `REOPEN` + `GET` untuk keadaan jendelanya
+- ✅ Tombol **"Buka kembali"** di tab Dikirim tes, dengan jendela mengambang
+- ✅ **Tes yang sudah dikerjakan tetap tertutup**, dan disebutkan namanya
+- ✅ Alasan **wajib** (min. 10 huruf), masuk `review_logs` apa adanya
+- ✅ Tanggal mutlak, dibaca sebagai akhir hari WIB; tanggal yang tidak ada di
+  kalender ditolak (`2026-02-31` tadinya digeser diam-diam jadi 3 Maret)
+- ✅ `isAttemptFinished()` pindah ke `src/lib/attempt-status.ts` — modul daun,
+  supaya komponen browser tidak ikut menyeret `node:crypto` dan menggagalkan
+  `next build`
+- ✅ Tanpa migrasi; `ReviewAction` tidak ditambah nilai baru
+- ⬜ Belum diuji terhadap database
+
+### Tahap 4, 5b, 6, 7 — ⬜ belum dimulai
+
+Ringkasnya: (4) **penyimpanan berkas** — **dilewati** 24 Agu 2026, dan itu
+mengunci (6) offering yang bergantung padanya; (5b) memindahkan panel interview
+jadi jendela mengambang; (7) memuat menurut tab.
+
+**Yang tersisa dan tidak terhalang: nomor 15** — memuat menurut tab, batas 300
+baris. Bukan fitur melainkan kesalahan yang tumbuh diam-diam: kandidat di tahap
+offering yang lamarannya lebih tua dari 300 terbaru hilang dari layar justru di
+tahap paling penting, tanpa error apa pun.
 
 Catatan: tombol utama tab 8–12 sekarang **mengarah ke halaman sesi**, tempat
 panel jadwal/hasil/penawaran/masuk-kerja memang sudah ada. Memindahkannya jadi
@@ -155,7 +182,7 @@ yang tetap berlaku disebut di Lampiran A-lama pada `rencana-pengembangan.md`.
 - ✅ Pilihan kandidat yang berbeda dari lowongan yang tercatat ditandai di layar
 - ✅ Kirim tautan screening lewat **email** — selesai 22 Agu 2026, beserta
   `JenisSurat.TAUTAN_SCREENING`. Lihat Tahap 3 di atas
-- ⬜ Belum pernah dijalankan terhadap database — migrasinya belum masuk
+- ⬜ Belum pernah diuji terhadap database (migrasinya sudah masuk semua, 24 Agu 2026)
 
 ### A3. Sub-tab halaman lamaran — ✅ selesai 20 Agu 2026
 

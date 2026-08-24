@@ -2,6 +2,7 @@ import { AttemptStatus, ResultStatus, SessionStatus } from '@prisma/client';
 import { prisma } from './prisma';
 import { parsePublicToken, verifySignature, verifyTokenHash } from './candidate-token';
 import { calculateAttemptResult } from './scoring/run';
+import { isAttemptFinished } from './attempt-status';
 
 /**
  * Semua akses kandidat lewat sini. Tidak ada route kandidat yang boleh
@@ -133,13 +134,10 @@ export function bolehBukaAttempt(session: ResolvedSession, attemptId: string): I
   return { boleh: true };
 }
 
-export function isAttemptFinished(status: AttemptStatus) {
-  return (
-    status === AttemptStatus.SUBMITTED ||
-    status === AttemptStatus.AUTO_SUBMITTED ||
-    status === AttemptStatus.EXPIRED
-  );
-}
+// Diekspor kembali — definisinya pindah ke `attempt-status.ts` supaya komponen
+// browser bisa memakainya tanpa ikut menyeret `node:crypto`. Pemanggil lama
+// tetap bisa mengimpornya dari sini.
+export { isAttemptFinished };
 
 /**
  * Mulai attempt. deadlineAt dihitung DI SERVER dari waktu server + durasi
