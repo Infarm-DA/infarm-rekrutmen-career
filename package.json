@@ -45,6 +45,7 @@
     "link": "tsx scripts/create-link.ts",
     "set-password": "tsx scripts/set-password.ts",
     "reset:data": "tsx scripts/reset-data.ts",
+    "reset:jenis-form": "tsx scripts/reset-jenis-form.ts",
     "posisi:rapikan": "tsx scripts/rapikan-posisi.ts",
     "tes:aktif": "tsx scripts/aktifkan-test.ts"
   },

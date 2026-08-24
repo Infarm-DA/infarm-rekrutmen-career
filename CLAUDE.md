@@ -109,6 +109,10 @@ npm run verify:cfit
 npm run link                 # buat link kandidat dari terminal
 npm run set-password -- --email admin@infarm.co.id
 
+npm run reset:jenis-form                # lihat daftar jenis form, TANPA menghapus
+npm run reset:jenis-form -- --hapus     # kosongkan (yang masih dipakai form ditolak)
+npm run reset:jenis-form -- --pulihkan  # kembalikan tiga jenis bawaan
+
 npm run posisi:rapikan            # lihat rencana perapihan daftar lowongan
 npm run posisi:rapikan -- --tulis # benar-benar menyimpan
 
@@ -803,12 +807,22 @@ sama dengan alasan pustaka ini ada sejak awal: nilai enum Postgres hanya bisa
 ditambah lewat migrasi, artinya tiap jenis baru menuntut orang yang bisa membuka
 terminal — dan yang perlu terminal untuk mengubahnya tidak akan pernah diubah.
 
-Tiga jenis bawaan (`bawaan = true`, tidak bisa dihapus): **Screening awal**,
-**Pertanyaan lanjutan**, **Pertanyaan kompetensi**. Ini **bukan** pelanggaran
-"pustaka berangkat kosong, tidak diisi contoh" — yang dilarang di sana
-**pertanyaan**, alat penilaian yang menggugurkan orang. Ini cuma label
-pengelompokan, dan tanpa satu pun baris di sini form pertama tidak bisa dibuat
-sama sekali.
+**Daftarnya sekarang KOSONG** (24 Agustus 2026), dan itu keputusan HRD.
+Migrasi memasang tiga jenis bawaan — Screening awal, Pertanyaan lanjutan,
+Pertanyaan kompetensi — lalu ketiganya dibuang lewat
+`npm run reset:jenis-form -- --hapus`. Alasannya sejalan dengan "pustaka
+berangkat kosong": nama dan keterangan ketiganya disusun saat membangun
+aplikasi, bukan diambil dari dokumen siapa pun, dan begitu HRD memakai kata yang
+berbeda ada dua kosakata untuk satu hal yang hidup berdampingan tanpa ada yang
+menyadarinya. Skripnya bisa mengembalikannya (`--pulihkan`) kalau ternyata
+dibutuhkan.
+
+Ikutannya: kolom `bawaan` masih ada di skema dan `hapusJenisForm()` masih
+menolak baris yang bertanda itu, tapi **sekarang tidak ada satu pun barisnya**.
+Alasan lama penolakan itu ("tanpa satu pun baris, form pertama tidak bisa dibuat
+sama sekali") ternyata keliru — layar form sudah menangani daftar kosong dengan
+mengajak menambah jenis lebih dulu, dan tombol "Buat form" mati sampai ada.
+Jangan memasang jenis contoh lagi tanpa diminta.
 
 Sengaja **bukan kolom teks bebas**: "Kompetensi" dan "kompetensi" akan jadi dua
 baris yang kelihatan sama di daftar pilihan, dan tidak ada error yang muncul

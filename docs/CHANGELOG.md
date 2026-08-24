@@ -8,6 +8,22 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 24 Agustus 2026
 
+### Daftar jenis form dikosongkan
+
+Tiga jenis yang ikut terpasang saat migrasi — Screening awal, Pertanyaan
+lanjutan, Pertanyaan kompetensi — **dibuang**. Nama dan keterangannya disusun
+saat membangun aplikasi, bukan diambil dari dokumen siapa pun; begitu HRD
+memakai kata yang berbeda, dua kosakata untuk satu hal hidup berdampingan tanpa
+ada yang menyadarinya. Aturannya sama dengan pustaka naskah dan pertanyaan:
+kalau sumbernya belum ada, biarkan kosong.
+
+Halaman Dokumen & Form sekarang meminta jenis ditambahkan lebih dulu sebelum
+form pertama bisa dibuat — tombol "Buat form" mati sampai ada satu.
+
+Skrip barunya `npm run reset:jenis-form` (menghitung saja), `-- --hapus`
+(mengosongkan; yang masih dipakai form ditolak beserta namanya), dan
+`-- --pulihkan` (mengembalikan ketiganya kalau ternyata dibutuhkan).
+
 ### Naskah & form bisa dibuang seutuhnya — tanpa mengubah jawaban yang sudah masuk
 
 Sebelumnya yang bisa dihapus cuma satu versi pada satu waktu, dan naskah yang
