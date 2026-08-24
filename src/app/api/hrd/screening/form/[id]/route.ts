@@ -4,7 +4,8 @@ import { getApiHrdUser } from '@/lib/guards';
 import {
   ScreeningError,
   aktifkanForm,
-  hapusDrafForm,
+  hapusKeluargaForm,
+  hapusVersiForm,
   simpanDrafForm,
   terbitkanForm,
 } from '@/lib/screening-store';
@@ -87,13 +88,20 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   }
 }
 
-export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
+/** Lihat catatan yang sama pada route naskah — aturannya disamakan dengan sengaja. */
+export async function DELETE(req: Request, { params }: { params: { id: string } }) {
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
 
+  const keluarga = new URL(req.url).searchParams.get('keluarga') === '1';
+
   try {
-    await hapusDrafForm(params.id);
-    return NextResponse.json({ ok: true });
+    if (keluarga) {
+      const hasil = await hapusKeluargaForm(params.id);
+      return NextResponse.json({ ok: true, ...hasil });
+    }
+    const hasil = await hapusVersiForm(params.id);
+    return NextResponse.json({ ok: true, versi: hasil.versi, gantinya: hasil.gantinya });
   } catch (error) {
     if (error instanceof ScreeningError) {
       return NextResponse.json({ message: error.message }, { status: 409 });

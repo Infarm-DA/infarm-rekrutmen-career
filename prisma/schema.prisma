@@ -514,11 +514,32 @@ model AgreementDoc {
   /// Lowongan yang memakai naskah ini. Hanya baris AKAR yang muncul di sini.
   lowongan Position[]
 
+  /// Terisi berarti naskah ini DIBUANG dari pustaka, tapi barisnya tetap ada.
+  ///
+  /// Ada karena "hapus" punya dua arti yang tidak bisa disatukan. Naskah yang
+  /// belum pernah disetujui siapa pun benar-benar dihapus barisnya. Naskah yang
+  /// sudah disetujui TIDAK BOLEH hilang: yang ditandatangani orang harus tetap
+  /// bisa dibuka bertahun-tahun kemudian, dan itulah satu-satunya bukti apa yang
+  /// mereka setujui. Yang bisa dilakukan untuk yang kedua hanyalah
+  /// menyingkirkannya dari layar.
+  ///
+  /// Diisi untuk SELURUH versi satu keluarga sekaligus, tidak pernah satu versi
+  /// saja: setengah keluarga yang hilang dari daftar sementara setengahnya
+  /// tinggal berarti pemilih versi di halaman ini menampilkan riwayat yang
+  /// bolong, dan tidak ada layar yang bisa menerangkan ke mana perginya.
+  ///
+  /// Setiap kueri yang melayani PILIHAN — pustaka, halaman Lowongan, penerbitan
+  /// tautan — wajib menyaring `arsipPada: null`. Kueri yang membaca apa yang
+  /// SUDAH terkirim tidak boleh menyaringnya: di sana justru barisnya yang
+  /// dicari.
+  arsipPada DateTime? @map("arsip_pada")
+
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@unique([akarId, version])
   @@index([isActive])
+  @@index([arsipPada])
   @@map("agreement_docs")
 }
 
@@ -567,12 +588,18 @@ model ScreeningForm {
   /// Tautan yang benar-benar mengirim versi ini ke seseorang.
   terkirim ScreeningSubmissionForm[]
 
+  /// Lihat catatan pada `AgreementDoc.arsipPada` — persis sama, dan alasannya
+  /// sama: jawaban yang sudah masuk merujuk pertanyaannya, dan pertanyaan yang
+  /// hilang membuat jawaban lama tidak bisa dibaca lagi.
+  arsipPada DateTime? @map("arsip_pada")
+
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@unique([akarId, version])
   @@index([isActive])
   @@index([jenisId])
+  @@index([arsipPada])
   @@map("screening_forms")
 }
 

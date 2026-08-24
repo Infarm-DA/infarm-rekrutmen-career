@@ -111,6 +111,11 @@ export default function FormManager({
   const [judulBaru, setJudulBaru] = useState('');
   const [jenisBaru, setJenisBaru] = useState(jenis[0]?.id ?? '');
 
+  /** Versi yang sedang dikonfirmasi penghapusannya. */
+  const [hapus, setHapus] = useState<VersiForm | null>(null);
+  /** Form UTUH yang sedang dikonfirmasi pembuangannya — seluruh versinya. */
+  const [buang, setBuang] = useState<KeluargaForm | null>(null);
+
   /** Jendela "Tambah jenis form". */
   const [tambahJenis, setTambahJenis] = useState(false);
   const [namaJenis, setNamaJenis] = useState('');
@@ -258,6 +263,57 @@ export default function FormManager({
     }
   }
 
+  async function hapusVersi(v: VersiForm) {
+    const out = await panggil(`/api/hrd/screening/form/${v.id}`, { method: 'DELETE' }, `hapus-${v.id}`);
+    setHapus(null);
+    if (!out) return;
+
+    if (sunting === v.id) {
+      setSunting(null);
+      setDraf(null);
+    }
+    setKabar(
+      v.versi === null
+        ? 'Draf dibuang. Versi yang terbit tidak ikut berubah.'
+        : `Versi ${v.versi} dihapus.` +
+          (out.gantinya ? ` Versi ${out.gantinya} yang sekarang berlaku.` : ''),
+    );
+  }
+
+  /**
+   * Membuang seluruh form. Caranya ditentukan server, bukan di sini.
+   *
+   * Berbeda dari naskah, lowongan yang kehilangan formnya TIDAK berhenti bisa
+   * menerbitkan tautan: empat isian baku selalu ikut, jadi paket form yang
+   * kosong tetap sah. Yang tetap harus disebutkan adalah nama lowongannya —
+   * pertanyaan yang hilang dari sana tidak memunculkan error apa pun, dan yang
+   * menemukannya belakangan cuma orang yang membaca jawaban dan bertanya ke mana
+   * perginya satu bagian.
+   */
+  async function buangForm(k: KeluargaForm) {
+    const out = await panggil(
+      `/api/hrd/screening/form/${k.akarId}?keluarga=1`,
+      { method: 'DELETE' },
+      `buang-${k.akarId}`,
+    );
+    setBuang(null);
+    if (!out) return;
+
+    if (pilih === k.akarId) setPilih(keluarga.find((x) => x.akarId !== k.akarId)?.akarId ?? null);
+    setSunting(null);
+    setDraf(null);
+
+    const lowongan = Array.isArray(out.lowongan) ? (out.lowongan as string[]) : [];
+    setKabar(
+      (out.cara === 'ARSIP'
+        ? `"${out.judul}" dikeluarkan dari pustaka. Form ini sudah dikirim ke ${out.dipakaiKandidat} kandidat, jadi pertanyaannya TIDAK dihapus — jawaban yang sudah masuk tetap bisa dibaca lengkap. Yang hilang hanya tempatnya di daftar ini dan di halaman Lowongan.`
+        : `"${out.judul}" dihapus beserta ${out.versi} versinya. Belum pernah dikirim ke siapa pun, jadi tidak ada jawaban yang terpengaruh.`) +
+        (lowongan.length > 0
+          ? ` Dilepaskan dari ${lowongan.length} lowongan: ${lowongan.join(', ')} — tautan screening lowongan itu tetap bisa diterbitkan, hanya tanpa bagian pertanyaan ini.`
+          : ''),
+    );
+  }
+
   const adaJenis = jenis.length > 0;
 
   return (
@@ -373,8 +429,76 @@ export default function FormManager({
                       Tutup tanpa menyimpan
                     </button>
                   )}
+                  <button
+                    onClick={() => setBuang(dipilih)}
+                    disabled={busy !== null}
+                    className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                  >
+                    Hapus form
+                  </button>
                 </div>
               </div>
+
+              {/* Riwayat versi DITUTUP secara bawaan. Yang dikerjakan di halaman
+                  ini hampir selalu versi yang berlaku; daftar versi lama cuma
+                  dibuka saat ada yang perlu dibuang atau ditelusuri, dan kalau
+                  selalu terbentang ia mendorong daftar pertanyaan ke bawah. */}
+              <details className="group border-b border-slate-100 px-5 py-2">
+                <summary className="flex cursor-pointer list-none items-center gap-2 text-xs font-medium text-slate-500 transition hover:text-slate-800">
+                  <span aria-hidden className="text-[10px] transition group-open:rotate-90">
+                    ▶
+                  </span>
+                  Riwayat versi ({dipilih.versi.length})
+                </summary>
+                <ul className="mt-2 space-y-1">
+                  {dipilih.versi.map((v) => (
+                    <li
+                      key={v.id}
+                      className="flex flex-wrap items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-slate-50"
+                    >
+                      <span className="font-medium tabular-nums text-slate-700">
+                        {v.versi === null ? 'Draf' : `v${v.versi}`}
+                      </span>
+                      {v.dipakai && v.terbitPada !== null && (
+                        <Pil text="berlaku" cls="bg-brand-100 text-brand-800" />
+                      )}
+                      <span className="text-slate-500">
+                        {v.terkirim === 0
+                          ? 'belum dikirim ke siapa pun'
+                          : `terkirim ke ${v.terkirim} kandidat`}
+                      </span>
+                      <span className="ml-auto flex gap-1.5">
+                        {v.terbitPada !== null && !v.dipakai && (
+                          <button
+                            onClick={async () => {
+                              const out = await panggil(
+                                `/api/hrd/screening/form/${v.id}`,
+                                { method: 'POST', body: JSON.stringify({ action: 'PAKAI' }) },
+                                `pakai-${v.id}`,
+                              );
+                              if (out) setKabar(`Versi ${out.versi} sekarang yang berlaku.`);
+                            }}
+                            disabled={busy !== null}
+                            className="rounded px-2 py-1 font-medium text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
+                          >
+                            Berlakukan
+                          </button>
+                        )}
+                        {/* Tombolnya tetap muncul walau nanti ditolak: alasan
+                            penolakannya — berapa kandidat sudah menerimanya —
+                            justru yang perlu dibaca HRD. */}
+                        <button
+                          onClick={() => setHapus(v)}
+                          disabled={busy !== null}
+                          className="rounded px-2 py-1 font-medium text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                        >
+                          Hapus
+                        </button>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
 
               {draf && (
                 <div className="grid gap-3 border-b border-slate-100 bg-slate-50/60 px-5 py-4 sm:grid-cols-[2fr,1fr]">
@@ -830,6 +954,112 @@ export default function FormManager({
           </Panel>
         </div>
       </div>
+
+      {/* ------------------------------------------------ JENDELA: hapus versi */}
+      {hapus && (
+        <Modal tutup={() => setHapus(null)} label="Hapus versi form">
+          <div className="space-y-4 rounded-2xl bg-white p-5 shadow-xl">
+            <h2 className="font-semibold text-slate-900">
+              {hapus.versi === null ? 'Buang draf ini?' : `Hapus versi ${hapus.versi}?`}
+            </h2>
+
+            <p className="text-sm text-slate-600">
+              {hapus.judul || '(belum diberi judul)'} — {hapus.pertanyaan.length} pertanyaan.
+            </p>
+
+            {hapus.terkirim > 0 && (
+              <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                <strong>Versi ini sudah dikirim ke {hapus.terkirim} kandidat.</strong> Server akan
+                menolak menghapusnya. Pertanyaan yang mereka baca harus tetap bisa dibuka — itulah
+                yang menerangkan jawaban mereka. Kalau tidak dipakai lagi, berlakukan versi lain.
+              </p>
+            )}
+
+            {hapus.dipakai && hapus.terkirim === 0 && (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                Ini versi yang <strong>sedang berlaku</strong>. Setelah dihapus, versi terbit
+                tertinggi yang tersisa otomatis menggantikannya. Kalau tidak ada yang tersisa, form
+                ini tidak lagi ikut di tautan mana pun — tautannya tetap terbit, hanya tanpa bagian
+                pertanyaan ini.
+              </p>
+            )}
+
+            <p className="text-sm text-slate-500">Penghapusan ini tidak bisa dibatalkan.</p>
+
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                onClick={() => setHapus(null)}
+                className="rounded-lg px-3 py-2 text-sm text-slate-500 underline"
+              >
+                Batal
+              </button>
+              <button
+                onClick={() => hapusVersi(hapus)}
+                disabled={busy !== null}
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
+              >
+                {busy?.startsWith('hapus-') ? 'Menghapus…' : 'Hapus'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* ----------------------------------------- JENDELA: buang seluruh form */}
+      {buang && (
+        <Modal tutup={() => setBuang(null)} label="Hapus form">
+          <div className="space-y-4 rounded-2xl bg-white p-5 shadow-xl">
+            <h2 className="font-semibold text-slate-900">
+              Hapus “{buang.judul || '(belum diberi judul)'}” beserta semua versinya?
+            </h2>
+
+            {(() => {
+              const terkirim = buang.versi.reduce((n, v) => n + v.terkirim, 0);
+              return terkirim > 0 ? (
+                <p className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
+                  <strong>Form ini sudah dikirim ke {terkirim} kandidat,</strong> jadi
+                  pertanyaannya tidak dihapus — hanya dikeluarkan dari pustaka. Jawaban yang sudah
+                  masuk tetap bisa dibaca lengkap dengan pertanyaannya. Yang hilang cuma tempatnya
+                  di daftar ini dan pilihannya di halaman <strong>Lowongan</strong>.
+                </p>
+              ) : (
+                <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+                  Belum pernah dikirim ke siapa pun, jadi{' '}
+                  <strong>
+                    {buang.versi.length} versinya benar-benar dihapus dan tidak bisa dikembalikan
+                  </strong>
+                  .
+                </p>
+              );
+            })()}
+
+            {buang.lowongan > 0 && (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                <strong>{buang.lowongan} lowongan memakai form ini</strong> dan akan dilepaskan.
+                Tautan screening lowongan itu <strong>tetap bisa diterbitkan</strong> — empat isian
+                baku selalu ikut — hanya tanpa bagian pertanyaan ini. Namanya kami sebutkan setelah
+                ini.
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                onClick={() => setBuang(null)}
+                className="rounded-lg px-3 py-2 text-sm text-slate-500 underline"
+              >
+                Batal
+              </button>
+              <button
+                onClick={() => buangForm(buang)}
+                disabled={busy !== null}
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
+              >
+                {busy?.startsWith('buang-') ? 'Memproses…' : 'Hapus form'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       {/* -------------------------------------------- JENDELA: tambah jenis form */}
       {tambahJenis && (

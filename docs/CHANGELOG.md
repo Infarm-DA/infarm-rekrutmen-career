@@ -8,6 +8,45 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 24 Agustus 2026
 
+### Naskah & form bisa dibuang seutuhnya — tanpa mengubah jawaban yang sudah masuk
+
+Sebelumnya yang bisa dihapus cuma satu versi pada satu waktu, dan naskah yang
+sudah pernah dipakai kandidat tidak bisa dibuang sama sekali. Sekarang ada
+**"Hapus naskah"** dan **"Hapus form"** yang membuang seluruh versinya
+sekaligus.
+
+**Caranya ditentukan keadaannya, bukan ditanyakan ke HRD** — karena tidak ada
+jawaban yang boleh dipilih:
+
+| Keadaan | Yang terjadi |
+|---|---|
+| Belum ada kandidat yang menyetujui / menerimanya | barisnya benar-benar dihapus |
+| Sudah pernah | barisnya **tinggal**, cuma dikeluarkan dari pustaka |
+
+Yang kedua inti perubahannya: **hasil yang sudah dikirim kandidat tidak
+terpengaruh.** Persetujuan merujuk versi naskah yang orang itu baca, dan jawaban
+merujuk pertanyaan yang dia jawab — jadi yang dibuang cuma tempatnya di layar.
+Jendela konfirmasinya menyebutkan cara mana yang akan dipakai **sebelum**
+tombolnya ditekan.
+
+**Lowongan yang memakainya dilepaskan, tidak menghalangi**, dan namanya
+disebutkan sesudahnya. Untuk naskah itu berarti tautan screening lowongan itu
+berhenti bisa diterbitkan sampai dipilihkan naskah lain; untuk form tidak —
+empat isian baku selalu ikut, jadi tautannya tetap terbit, hanya tanpa bagian
+pertanyaan itu.
+
+Ikutannya: **hapus per versi sekarang ada juga di form**, disamakan dengan
+naskah. Riwayat versinya ada di layar form, tertutup secara bawaan.
+
+Kolom baru `arsip_pada` di `agreement_docs` dan `screening_forms`.
+
+### Keterangan di kepala halaman Dokumen & Form bisa ditutup
+
+Empat paragraf yang selalu benar menggeser daftar naskah — hal yang sebenarnya
+dibuka orang di halaman itu — ke bawah layar. Sekarang tertutup secara bawaan.
+**Peringatan tidak ikut ditutup**: kalimat yang menyebutkan apa yang harus
+dikerjakan tetap terbaca, dan yang bisa dilipat cuma alasannya.
+
 ### Jenis form bisa ditambah HRD, dan layar form disusun ulang
 
 **`JenisForm` berhenti jadi enum Postgres.** Dulu dua nilai tetap (`LANJUTAN`,

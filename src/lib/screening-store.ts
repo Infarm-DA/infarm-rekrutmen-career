@@ -49,6 +49,20 @@ function seKeluarga(akarId: string) {
   return { OR: [{ id: akarId }, { akarId }] };
 }
 
+/**
+ * Yang masih ada di pustaka.
+ *
+ * Naskah dan form yang sudah pernah dipakai kandidat tidak bisa dihapus —
+ * persetujuan dan jawaban yang masuk merujuknya. Yang bisa dilakukan hanya
+ * mengarsipkannya, dan sejak itu barisnya harus hilang dari setiap layar yang
+ * menawarkan PILIHAN: pustaka, halaman Lowongan, penerbitan tautan.
+ *
+ * Kueri yang membaca apa yang SUDAH terkirim sengaja tidak memakai saringan ini
+ * — di sana justru barisnya yang dicari, dan menyembunyikannya berarti jawaban
+ * kandidat berhenti bisa dibaca.
+ */
+const belumDiarsipkan = { arsipPada: null } as const;
+
 // ============================================================
 // PUSTAKA NASKAH PERJANJIAN
 // ============================================================
@@ -93,6 +107,7 @@ export type BarisNaskah = Awaited<ReturnType<typeof daftarNaskah>>[number];
 /** Seluruh versi naskah, terbaru di atas. Draf selalu di atas versi terbitnya. */
 export async function daftarNaskah() {
   return prisma.agreementDoc.findMany({
+    where: belumDiarsipkan,
     orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
     select: isiNaskah,
   });
@@ -106,7 +121,12 @@ export async function daftarNaskah() {
  */
 export async function naskahAktif(akarId: string) {
   return prisma.agreementDoc.findFirst({
-    where: { ...seKeluarga(akarId), isActive: true, publishedAt: { not: null } },
+    where: {
+      ...seKeluarga(akarId),
+      ...belumDiarsipkan,
+      isActive: true,
+      publishedAt: { not: null },
+    },
     select: isiNaskah,
   });
 }
@@ -114,7 +134,7 @@ export async function naskahAktif(akarId: string) {
 /** Berapa naskah (bukan versi) yang punya versi aktif. Dipakai layar peringatan. */
 export async function jumlahNaskahSiap() {
   const baris = await prisma.agreementDoc.findMany({
-    where: { isActive: true, publishedAt: { not: null } },
+    where: { ...belumDiarsipkan, isActive: true, publishedAt: { not: null } },
     select: { id: true, akarId: true },
   });
   return new Set(baris.map(kunciKeluarga)).size;
@@ -289,6 +309,101 @@ export async function hapusVersiNaskah(id: string) {
 
     await tx.agreementDoc.update({ where: { id: sisa.id }, data: { isActive: true } });
     return { versi: baris.version, gantinya: sisa.version };
+  });
+}
+
+/** Hasil membuang satu keluarga naskah/form dari pustaka. */
+export type HasilBuang = {
+  /** `HAPUS` = barisnya benar-benar hilang. `ARSIP` = tinggal, cuma disembunyikan. */
+  cara: 'HAPUS' | 'ARSIP';
+  judul: string;
+  versi: number;
+  /** Berapa kandidat sudah menyetujui / menjawab. Nol berarti barisnya boleh hilang. */
+  dipakaiKandidat: number;
+  /** Lowongan yang tadinya memakainya, sudah dilepaskan. Namanya disebut. */
+  lowongan: string[];
+};
+
+/**
+ * Membuang SELURUH naskah — semua versinya sekaligus.
+ *
+ * DUA CARA, dan yang menentukan bukan pilihan HRD melainkan keadaannya:
+ *
+ *  - **Belum pernah disetujui siapa pun** → barisnya benar-benar dihapus. Yang
+ *    hilang cuma naskah yang tidak pernah sampai ke orang.
+ *  - **Sudah pernah disetujui** → barisnya TINGGAL, hanya ditandai arsip.
+ *    Persetujuan kandidat merujuk versi yang dia baca, dan itulah satu-satunya
+ *    bukti apa yang dia setujui. Menghapusnya berarti hasil yang sudah dikirim
+ *    kandidat berhenti bisa dibuka — jadi yang dibuang cuma tempatnya di layar,
+ *    bukan isinya.
+ *
+ * Caranya tidak ditanyakan ke HRD karena tidak ada jawaban yang boleh dipilih:
+ * yang punya persetujuan tidak boleh hilang, dan yang tidak punya tidak ada
+ * gunanya disimpan. Yang ditampilkan layar adalah cara mana yang akan dipakai,
+ * sebelum tombolnya ditekan.
+ *
+ * **Lowongan yang memakainya DILEPASKAN, bukan menghalangi.** Berbeda dari
+ * `hapusVersiNaskah()` yang menolaknya: di sana menghapus satu versi hampir
+ * selalu keliru kalau lowongan masih memakainya, sedangkan di sini HRD memang
+ * menyatakan naskah ini tidak dipakai lagi. Yang wajib adalah **menyebut nama
+ * lowongannya** — sebelum dan sesudah — karena relasinya `onDelete: SetNull`:
+ * database akan mengosongkannya diam-diam, dan yang ketahuan belakangan adalah
+ * tautan screening yang berhenti bisa diterbitkan.
+ */
+export async function hapusKeluargaNaskah(akarId: string): Promise<HasilBuang> {
+  const versi = await prisma.agreementDoc.findMany({
+    where: { ...seKeluarga(akarId), ...belumDiarsipkan },
+    orderBy: { version: 'asc' },
+    select: {
+      id: true,
+      judul: true,
+      isActive: true,
+      _count: { select: { submissions: true } },
+    },
+  });
+  if (versi.length === 0) throw new ScreeningError('Naskah tidak ditemukan.');
+
+  const judul = (versi.find((v) => v.isActive) ?? versi[versi.length - 1]).judul;
+  const dipakaiKandidat = versi.reduce((n, v) => n + v._count.submissions, 0);
+
+  const lowongan = await prisma.position.findMany({
+    where: { naskahId: akarId },
+    select: { name: true },
+  });
+  const namaLowongan = lowongan.map((l) => l.name);
+
+  return prisma.$transaction(async (tx) => {
+    // Dilepaskan LEBIH DULU. Kalau barisnya dihapus duluan, `SetNull` sudah
+    // mengosongkannya sendiri dan tidak ada lagi yang bisa disebutkan namanya.
+    if (namaLowongan.length > 0) {
+      await tx.position.updateMany({ where: { naskahId: akarId }, data: { naskahId: null } });
+    }
+
+    if (dipakaiKandidat > 0) {
+      await tx.agreementDoc.updateMany({
+        where: seKeluarga(akarId),
+        data: { arsipPada: new Date(), isActive: false },
+      });
+      return {
+        cara: 'ARSIP' as const,
+        judul,
+        versi: versi.length,
+        dipakaiKandidat,
+        lowongan: namaLowongan,
+      };
+    }
+
+    // Versi lanjutan dulu, akarnya terakhir: `akar` berelasi `Restrict`, jadi
+    // menghapus akar selagi versi lain masih menunjuknya akan ditolak database.
+    await tx.agreementDoc.deleteMany({ where: { akarId } });
+    await tx.agreementDoc.delete({ where: { id: akarId } });
+    return {
+      cara: 'HAPUS' as const,
+      judul,
+      versi: versi.length,
+      dipakaiKandidat: 0,
+      lowongan: namaLowongan,
+    };
   });
 }
 
@@ -510,6 +625,7 @@ export type BarisForm = Awaited<ReturnType<typeof daftarForm>>[number];
 
 export async function daftarForm() {
   return prisma.screeningForm.findMany({
+    where: belumDiarsipkan,
     orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
     select: isiForm,
   });
@@ -517,7 +633,12 @@ export async function daftarForm() {
 
 export async function formAktif(akarId: string) {
   return prisma.screeningForm.findFirst({
-    where: { ...seKeluarga(akarId), isActive: true, publishedAt: { not: null } },
+    where: {
+      ...seKeluarga(akarId),
+      ...belumDiarsipkan,
+      isActive: true,
+      publishedAt: { not: null },
+    },
     select: isiForm,
   });
 }
@@ -533,6 +654,7 @@ export async function formAktifBanyak(akarIds: string[]) {
   if (akarIds.length === 0) return [];
   return prisma.screeningForm.findMany({
     where: {
+      ...belumDiarsipkan,
       isActive: true,
       publishedAt: { not: null },
       OR: [{ id: { in: akarIds } }, { akarId: { in: akarIds } }],
@@ -638,12 +760,141 @@ export async function simpanDrafForm(id: string, draf: FormDraf) {
   });
 }
 
-export async function hapusDrafForm(id: string) {
-  const form = await ambilDrafForm(id);
-  if (form.akarId === null && form._count.versiLain > 0) {
-    throw new ScreeningError('Versi pertama form ini tidak bisa dibuang karena sudah ada versi lanjutannya.');
+/**
+ * Menghapus SATU versi form — draf maupun yang sudah terbit.
+ *
+ * Menggantikan `hapusDrafForm()`, dan disamakan dengan `hapusVersiNaskah()`
+ * dengan sengaja: dua pustaka yang aturannya sama sebaiknya juga sama cara
+ * memakainya, supaya perbedaan perilaku di antara keduanya tidak muncul dari
+ * kelalaian. Bacalah catatan di sana — ketiga penolakannya sama persis, cuma
+ * "sudah menyetujui" di sini berarti "sudah menerima pertanyaan ini".
+ *
+ * Yang dihitung `_count.terkirim` adalah tautan yang benar-benar MEMBAWA versi
+ * ini, bukan yang sudah dijawab. Itu memang lebih ketat, dan sengaja: kandidat
+ * yang tautannya masih terbuka sedang membaca pertanyaan ini sekarang, dan
+ * jawabannya masuk beberapa menit lagi.
+ */
+export async function hapusVersiForm(id: string) {
+  const form = await prisma.screeningForm.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      akarId: true,
+      version: true,
+      isActive: true,
+      _count: { select: { versiLain: true, terkirim: true, paketLowongan: true } },
+    },
+  });
+  if (!form) throw new ScreeningError('Form tidak ditemukan.');
+
+  if (form._count.terkirim > 0) {
+    throw new ScreeningError(
+      `Versi ini tidak bisa dihapus: sudah dikirim ke ${form._count.terkirim} kandidat. ` +
+        'Pertanyaan yang mereka baca harus tetap bisa dibuka — itulah yang menerangkan jawaban ' +
+        'mereka. Kalau tidak dipakai lagi, berlakukan versi lain.',
+    );
   }
-  await prisma.screeningForm.delete({ where: { id } });
+
+  if (form.akarId === null && form._count.versiLain > 0) {
+    throw new ScreeningError(
+      'Versi pertama form ini tidak bisa dihapus karena sudah ada versi lanjutannya. ' +
+        'Hapus versi lanjutannya lebih dulu, atau hapus seluruh formnya.',
+    );
+  }
+
+  if (form._count.paketLowongan > 0) {
+    throw new ScreeningError(
+      `Form ini masih dipakai ${form._count.paketLowongan} lowongan. Lepaskan dulu di halaman ` +
+        'Lowongan, atau hapus seluruh formnya sekaligus.',
+    );
+  }
+
+  const akar = kunciKeluarga(form);
+
+  return prisma.$transaction(async (tx) => {
+    await tx.screeningForm.delete({ where: { id } });
+
+    if (!form.isActive) return { versi: form.version, gantinya: null as number | null };
+
+    const sisa = await tx.screeningForm.findFirst({
+      where: { ...seKeluarga(akar), publishedAt: { not: null } },
+      orderBy: { version: 'desc' },
+      select: { id: true, version: true },
+    });
+    if (!sisa) return { versi: form.version, gantinya: null as number | null };
+
+    await tx.screeningForm.update({ where: { id: sisa.id }, data: { isActive: true } });
+    return { versi: form.version, gantinya: sisa.version };
+  });
+}
+
+/**
+ * Membuang SELURUH form — semua versinya sekaligus.
+ *
+ * Cerminan `hapusKeluargaNaskah()`; bacalah catatan di sana. Bedanya cuma dua,
+ * dan keduanya karena bentuk relasinya:
+ *
+ *  - Yang menandai "sudah dipakai kandidat" adalah `terkirim` — tautan yang
+ *    benar-benar membawa versi ini ke seseorang.
+ *  - Melepaskan dari lowongan berarti membuang baris `position_screening_forms`,
+ *    bukan mengosongkan kolom. Paket form yang KOSONG bukan kelalaian: empat
+ *    isian baku selalu ikut, jadi lowongan yang kehilangan seluruh formnya tetap
+ *    bisa menerbitkan tautan. Itu sebabnya di sini pelepasannya tidak menghalangi
+ *    apa pun — beda dari naskah, yang tanpa itu tautannya berhenti bisa terbit.
+ */
+export async function hapusKeluargaForm(akarId: string): Promise<HasilBuang> {
+  const versi = await prisma.screeningForm.findMany({
+    where: { ...seKeluarga(akarId), ...belumDiarsipkan },
+    orderBy: { version: 'asc' },
+    select: {
+      id: true,
+      judul: true,
+      isActive: true,
+      _count: { select: { terkirim: true } },
+    },
+  });
+  if (versi.length === 0) throw new ScreeningError('Form tidak ditemukan.');
+
+  const judul = (versi.find((v) => v.isActive) ?? versi[versi.length - 1]).judul;
+  const dipakaiKandidat = versi.reduce((n, v) => n + v._count.terkirim, 0);
+
+  const paket = await prisma.positionScreeningForm.findMany({
+    where: { formId: akarId },
+    select: { position: { select: { name: true } } },
+  });
+  const namaLowongan = paket.map((p) => p.position.name);
+
+  return prisma.$transaction(async (tx) => {
+    if (namaLowongan.length > 0) {
+      await tx.positionScreeningForm.deleteMany({ where: { formId: akarId } });
+    }
+
+    if (dipakaiKandidat > 0) {
+      await tx.screeningForm.updateMany({
+        where: seKeluarga(akarId),
+        data: { arsipPada: new Date(), isActive: false },
+      });
+      return {
+        cara: 'ARSIP' as const,
+        judul,
+        versi: versi.length,
+        dipakaiKandidat,
+        lowongan: namaLowongan,
+      };
+    }
+
+    // Pertanyaannya ikut lewat `onDelete: Cascade`; versi lanjutan dulu karena
+    // `akar` berelasi `Restrict`.
+    await tx.screeningForm.deleteMany({ where: { akarId } });
+    await tx.screeningForm.delete({ where: { id: akarId } });
+    return {
+      cara: 'HAPUS' as const,
+      judul,
+      versi: versi.length,
+      dipakaiKandidat: 0,
+      lowongan: namaLowongan,
+    };
+  });
 }
 
 /**

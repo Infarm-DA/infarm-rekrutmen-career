@@ -8,6 +8,7 @@ import {
 } from '@/lib/screening-store';
 import { ISIAN_BAKU, type JenisFormPilihan } from '@/lib/screening';
 import { PageHeader } from '../_ui/StatTile';
+import { Peringatan, Rincian } from '../_ui/Rincian';
 import PustakaScreening from './PustakaScreening';
 import type { KeluargaNaskah, VersiNaskah } from './NaskahManager';
 import type { KeluargaForm, VersiForm } from './FormManager';
@@ -157,43 +158,68 @@ export default async function ScreeningPage() {
         keterangan="Tulis naskah ketentuan, template formulir screening, lalu petakan naskah dan formulir secara dinamis untuk setiap lowongan"
       />
 
-      <div className="mt-4 grid gap-3 lg:grid-cols-2">
-        <p className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600 shadow-sm">
-          Satu lowongan memakai <strong>satu naskah perjanjian</strong> dan boleh memakai{' '}
-          <strong>beberapa form</strong>. Kandidat menerima <strong>satu tautan</strong> yang
-          memuat semuanya berurutan. Pemilihannya di halaman <strong>Lowongan</strong>.
+      {/*
+        Keterangan yang selalu benar ditutup; peringatan yang menuntut tindakan
+        tetap terbaca. Yang tergeser oleh empat paragraf di sini adalah daftar
+        naskahnya sendiri — hal yang sebenarnya dibuka orang di halaman ini.
+      */}
+      <Rincian judul="Cara kerja halaman ini" className="mt-4">
+        <p>
+          Satu lowongan memakai <strong>satu naskah ketentuan</strong> dan boleh memakai{' '}
+          <strong>beberapa form</strong>. Kandidat menerima <strong>satu tautan</strong> yang memuat
+          semuanya berurutan. Pemilihannya di halaman <strong>Lowongan</strong>.
         </p>
-        <p className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600 shadow-sm">
-          Versi yang sudah terbit <strong>tidak bisa diedit</strong>. Kandidat yang menekan
-          “setuju” terikat pada naskah yang dia baca. Untuk mengubahnya, buat versi baru.
+        <p>
+          Versi yang sudah terbit <strong>tidak bisa diedit</strong>. Kandidat yang menekan “setuju”
+          terikat pada naskah yang dia baca. Untuk mengubahnya, buat versi baru.
         </p>
+        <p>
+          Menghapus naskah atau form <strong>tidak mengubah jawaban yang sudah masuk</strong>. Yang
+          pernah dijawab kandidat disimpan, cuma tidak lagi muncul di pustaka ini maupun di halaman
+          Lowongan.
+        </p>
+      </Rincian>
+
+      <div className="mt-3 space-y-3">
+        {naskahTerbit === 0 && (
+          <Peringatan
+            ringkas={
+              <>
+                <strong>Belum ada naskah yang terbit,</strong> jadi tautan screening belum bisa
+                dikirim ke siapa pun.
+              </>
+            }
+          >
+            Susun satu naskah di bawah, terbitkan, lalu pilih naskahnya di halaman{' '}
+            <strong>Lowongan</strong>.
+          </Peringatan>
+        )}
+
+        {naskahTerbit > 0 && lowonganTanpaNaskah > 0 && (
+          <Peringatan
+            ringkas={
+              <>
+                <strong>
+                  {lowonganTanpaNaskah} lowongan yang masih dibuka belum memilih naskah.
+                </strong>
+              </>
+            }
+          >
+            Tautan screening untuk lowongan itu akan ditolak beserta keterangannya — pilih naskahnya
+            di halaman <strong>Lowongan</strong>.
+          </Peringatan>
+        )}
+
+        {lowonganSiap === 0 && (
+          <Peringatan ringkas={<strong>Belum ada lowongan yang dirinci.</strong>}>
+            Dua kotak pilihan di halaman kandidat — jenjang jabatan dan posisi — isinya diambil dari
+            halaman <strong>Lowongan</strong>. Selama belum ada yang dirinci, naskah dan form tetap
+            boleh disusun serta diterbitkan, tetapi kandidat akan menemukan kedua kotak itu kosong.
+            Rinci terlebih dahulu{' '}
+            {lowonganTotal > 0 ? `${lowonganTotal} lowongan yang masih dibuka` : 'lowongannya'}.
+          </Peringatan>
+        )}
       </div>
-
-      {naskahTerbit === 0 && (
-        <p className="mt-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-          <strong>Belum ada naskah yang terbit,</strong> jadi tautan screening belum bisa dikirim ke
-          siapa pun. Susun satu naskah di bawah, terbitkan, lalu pilih naskahnya di halaman{' '}
-          <strong>Lowongan</strong>.
-        </p>
-      )}
-
-      {naskahTerbit > 0 && lowonganTanpaNaskah > 0 && (
-        <p className="mt-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-          <strong>{lowonganTanpaNaskah} lowongan yang masih dibuka belum memilih naskah.</strong>{' '}
-          Tautan screening untuk lowongan itu akan ditolak beserta keterangannya — pilih naskahnya di
-          halaman <strong>Lowongan</strong>.
-        </p>
-      )}
-
-      {lowonganSiap === 0 && (
-        <p className="mt-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-          <strong>Belum ada lowongan yang dirinci.</strong> Dua kotak pilihan di halaman kandidat —
-          jenjang jabatan dan posisi — isinya diambil dari halaman <strong>Lowongan</strong>. Selama
-          belum ada yang dirinci, naskah dan form tetap boleh disusun serta diterbitkan, tetapi
-          kandidat akan menemukan kedua kotak itu kosong. Rinci terlebih dahulu{' '}
-          {lowonganTotal > 0 ? `${lowonganTotal} lowongan yang masih dibuka` : 'lowongannya'}.
-        </p>
-      )}
 
       <PustakaScreening
         naskah={keluargaNaskah}

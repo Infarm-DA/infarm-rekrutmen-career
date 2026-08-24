@@ -4,6 +4,7 @@ import { getApiHrdUser } from '@/lib/guards';
 import {
   ScreeningError,
   aktifkanNaskah,
+  hapusKeluargaNaskah,
   hapusVersiNaskah,
   simpanDrafNaskah,
   terbitkanNaskah,
@@ -79,18 +80,31 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 }
 
 /**
- * Menghapus satu versi — draf maupun yang sudah terbit.
+ * Menghapus satu versi, atau seluruh naskah beserta semua versinya.
  *
- * Yang dijaga bukan "terbit atau belum", melainkan apakah ada rujukan yang akan
- * putus: persetujuan kandidat, versi lanjutan, atau lowongan yang memakainya.
- * Ketiganya ditegakkan di `hapusVersiNaskah()`, bukan di sini, supaya jalan mana
- * pun yang dipakai tetap kena aturan yang sama.
+ * DUA TINDAKAN yang dibedakan `?keluarga=1`, bukan dua route: yang dikerjakan
+ * sama — membuang naskah — dan yang berbeda cuma cakupannya. Dua alamat untuk
+ * satu maksud berarti dua tempat yang harus sama-sama diingat saat aturannya
+ * berubah.
+ *
+ * Menghapus satu versi menolak kalau ada rujukan yang akan putus: persetujuan
+ * kandidat, versi lanjutan, atau lowongan yang memakainya. Menghapus seluruh
+ * naskah tidak menolak lowongan — di situ HRD memang menyatakan naskah ini tidak
+ * dipakai lagi — dan naskah yang sudah pernah disetujui diarsipkan, bukan
+ * dihapus. Semuanya ditegakkan di `screening-store.ts`, bukan di sini, supaya
+ * jalan mana pun yang dipakai tetap kena aturan yang sama.
  */
-export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(req: Request, { params }: { params: { id: string } }) {
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
 
+  const keluarga = new URL(req.url).searchParams.get('keluarga') === '1';
+
   try {
+    if (keluarga) {
+      const hasil = await hapusKeluargaNaskah(params.id);
+      return NextResponse.json({ ok: true, ...hasil });
+    }
     const hasil = await hapusVersiNaskah(params.id);
     return NextResponse.json({ ok: true, versi: hasil.versi, gantinya: hasil.gantinya });
   } catch (error) {

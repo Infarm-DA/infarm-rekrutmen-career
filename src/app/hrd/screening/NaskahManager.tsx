@@ -126,6 +126,8 @@ export default function NaskahManager({
 
   /** Versi yang sedang dikonfirmasi penghapusannya. */
   const [hapus, setHapus] = useState<VersiNaskah | null>(null);
+  /** Naskah UTUH yang sedang dikonfirmasi pembuangannya — seluruh versinya. */
+  const [buang, setBuang] = useState<KeluargaNaskah | null>(null);
 
   // Tombol susunan perlu tahu bagian mana yang sedang disorot, dan sesudah
   // menyunting harus mengembalikan sorotannya ke tempat yang benar — dua hal
@@ -282,6 +284,41 @@ export default function NaskahManager({
     );
   }
 
+  /**
+   * Membuang seluruh naskah. Caranya ditentukan server, bukan di sini.
+   *
+   * Kabarnya menyebut lowongan yang dilepaskan **satu per satu**. Relasinya
+   * `onDelete: SetNull`: kalau tidak disebutkan, lowongan itu kehilangan
+   * naskahnya tanpa ada yang memberi tahu, dan yang ketahuan belakangan adalah
+   * tautan screening yang berhenti bisa diterbitkan.
+   */
+  async function buangNaskah(k: KeluargaNaskah) {
+    const out = await panggil(
+      `/api/hrd/screening/naskah/${k.akarId}?keluarga=1`,
+      { method: 'DELETE' },
+      `buang-${k.akarId}`,
+    );
+    setBuang(null);
+    if (!out) return;
+
+    if (lihatAkar === k.akarId) setLihatAkar(null);
+    if (sunting !== null && k.versi.some((v) => v.id === sunting)) {
+      setSunting(null);
+      setDraf(null);
+    }
+    setLihatVersi(null);
+
+    const lowongan = Array.isArray(out.lowongan) ? (out.lowongan as string[]) : [];
+    setKabar(
+      (out.cara === 'ARSIP'
+        ? `"${out.judul}" dikeluarkan dari pustaka. ${out.dipakaiKandidat} kandidat sudah menyetujuinya, jadi naskahnya TIDAK dihapus — jawaban mereka tetap bisa dibuka seperti semula. Yang hilang hanya tempatnya di daftar ini dan di halaman Lowongan.`
+        : `"${out.judul}" dihapus beserta ${out.versi} versinya. Belum ada kandidat yang menyetujuinya, jadi tidak ada yang hilang.`) +
+        (lowongan.length > 0
+          ? ` Dilepaskan dari ${lowongan.length} lowongan: ${lowongan.join(', ')} — lowongan itu sekarang tanpa naskah, dan tautan screening-nya belum bisa diterbitkan sampai dipilihkan naskah lain.`
+          : ''),
+    );
+  }
+
   return (
     <>
       {error && (
@@ -432,6 +469,18 @@ export default function NaskahManager({
                           Buat versi baru
                         </button>
                       )}
+
+                      {/* Membuang SELURUH naskah, semua versinya sekaligus.
+                          Tombolnya di kartu — bukan di bidang kanan — karena yang
+                          dibuang keluarganya, bukan versi yang sedang dibaca; di
+                          sebelah pemilih versi ia terbaca sebagai "hapus yang ini". */}
+                      <button
+                        onClick={() => setBuang(k)}
+                        disabled={busy !== null}
+                        className="rounded-lg px-2.5 py-1 text-xs font-medium text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                      >
+                        Hapus naskah
+                      </button>
                     </div>
                   </div>
                 );
@@ -821,6 +870,65 @@ export default function NaskahManager({
                 className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
               >
                 {busy?.startsWith('hapus-') ? 'Menghapus…' : 'Hapus'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* --------------------------------------- JENDELA: buang seluruh naskah */}
+      {buang && (
+        <Modal tutup={() => setBuang(null)} label="Hapus naskah">
+          <div className="space-y-4 rounded-2xl bg-white p-5 shadow-xl">
+            <h2 className="font-semibold text-slate-900">
+              Hapus “{buang.judul || '(belum diberi judul)'}” beserta semua versinya?
+            </h2>
+
+            {/* Yang menentukan hapus atau arsip adalah keadaannya, bukan pilihan
+                HRD — jadi yang ditampilkan di sini bukan pertanyaan, melainkan
+                apa yang akan terjadi. */}
+            {(() => {
+              const disetujui = buang.versi.reduce((n, v) => n + v.persetujuan, 0);
+              return disetujui > 0 ? (
+                <p className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
+                  <strong>{disetujui} kandidat sudah menyetujui naskah ini,</strong> jadi naskahnya
+                  tidak dihapus — hanya dikeluarkan dari pustaka. Jawaban yang sudah masuk tetap
+                  bisa dibuka apa adanya, lengkap dengan naskah yang mereka baca. Yang hilang cuma
+                  tempatnya di daftar ini dan pilihannya di halaman <strong>Lowongan</strong>.
+                </p>
+              ) : (
+                <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+                  Belum ada kandidat yang menyetujui naskah ini, jadi{' '}
+                  <strong>
+                    {buang.versi.length} versinya benar-benar dihapus dan tidak bisa dikembalikan
+                  </strong>
+                  .
+                </p>
+              );
+            })()}
+
+            {buang.lowongan > 0 && (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                <strong>{buang.lowongan} lowongan memakai naskah ini</strong> dan akan dilepaskan.
+                Lowongan itu jadi tanpa naskah, dan tautan screening-nya{' '}
+                <strong>berhenti bisa diterbitkan</strong> sampai dipilihkan naskah lain di halaman{' '}
+                <strong>Lowongan</strong>. Namanya kami sebutkan setelah ini.
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                onClick={() => setBuang(null)}
+                className="rounded-lg px-3 py-2 text-sm text-slate-500 underline"
+              >
+                Batal
+              </button>
+              <button
+                onClick={() => buangNaskah(buang)}
+                disabled={busy !== null}
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
+              >
+                {busy?.startsWith('buang-') ? 'Memproses…' : 'Hapus naskah'}
               </button>
             </div>
           </div>

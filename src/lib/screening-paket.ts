@@ -126,7 +126,7 @@ export async function paketScreening(positionId: string | null): Promise<PaketSc
  */
 async function paketTanpaLowongan(): Promise<PaketScreening> {
   const aktif = await prisma.agreementDoc.findMany({
-    where: { isActive: true, publishedAt: { not: null } },
+    where: { arsipPada: null, isActive: true, publishedAt: { not: null } },
     select: { id: true, akarId: true },
   });
   const keluarga = [...new Set(aktif.map(kunciKeluarga))];
@@ -177,8 +177,11 @@ export async function simpanPaketScreening(
   const formIds = [...new Set(input.formAkarIds)];
 
   if (input.naskahAkarId) {
-    const naskah = await prisma.agreementDoc.findUnique({
-      where: { id: input.naskahAkarId },
+    // `arsipPada` ikut disaring: naskah yang sudah dibuang tidak boleh bisa
+    // dipasang kembali lewat panggilan langsung ke API. Layar memang tidak
+    // menawarkannya lagi, tapi layar bukan yang menjaga.
+    const naskah = await prisma.agreementDoc.findFirst({
+      where: { id: input.naskahAkarId, arsipPada: null },
       select: { id: true, akarId: true },
     });
     if (!naskah) throw new ScreeningError('Naskah yang dipilih tidak ditemukan.');
@@ -191,7 +194,7 @@ export async function simpanPaketScreening(
 
   if (formIds.length > 0) {
     const ada = await prisma.screeningForm.findMany({
-      where: { id: { in: formIds } },
+      where: { id: { in: formIds }, arsipPada: null },
       select: { id: true, akarId: true },
     });
     if (ada.length !== formIds.length) throw new ScreeningError('Ada form yang tidak ditemukan.');
@@ -240,10 +243,12 @@ export type PilihanPustaka = {
 export async function pilihanPustaka() {
   const [naskah, form] = await Promise.all([
     prisma.agreementDoc.findMany({
+      where: { arsipPada: null },
       orderBy: [{ createdAt: 'asc' }],
       select: { id: true, akarId: true, judul: true, version: true, isActive: true, publishedAt: true },
     }),
     prisma.screeningForm.findMany({
+      where: { arsipPada: null },
       orderBy: [{ createdAt: 'asc' }],
       select: {
         id: true,
@@ -369,11 +374,11 @@ export async function ringkasSemuaLowongan(): Promise<RingkasLowongan[]> {
       },
     }),
     prisma.agreementDoc.findMany({
-      where: { isActive: true, publishedAt: { not: null } },
+      where: { arsipPada: null, isActive: true, publishedAt: { not: null } },
       select: { id: true, akarId: true, judul: true },
     }),
     prisma.screeningForm.findMany({
-      where: { isActive: true, publishedAt: { not: null } },
+      where: { arsipPada: null, isActive: true, publishedAt: { not: null } },
       select: { id: true, akarId: true, judul: true },
     }),
     // Judul baris AKAR, untuk form yang belum punya versi terbit. Tanpa ini HRD

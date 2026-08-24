@@ -890,7 +890,7 @@ Dua keadaan, bedanya tegas:
 | `version` | **null** | 1, 2, 3, … tanpa lubang |
 | Disunting | bebas | **tidak bisa, selamanya** |
 | Dibuka kandidat | tidak | ya, kalau `isActive` |
-| Dihapus | boleh | boleh, **kalau belum ada yang menyetujuinya** — naskah saja |
+| Dihapus | boleh | boleh, **kalau belum ada yang menyetujuinya**; kalau sudah, diarsipkan |
 
 **Kenapa versi terbit dibekukan:** kandidat yang menekan "saya setuju" terikat
 pada naskah yang *dia* baca. Kalau naskah itu bisa berubah sesudahnya,
@@ -979,6 +979,77 @@ tombol mana pun.
 Naskah disimpan sebagai **teks apa adanya, bukan HTML**. Yang dikirim HRD adalah
 naskah; menerima HTML dari kotak isian berarti menerima juga skrip yang ikut
 tertempel di dalamnya.
+
+##### Membuang SELURUH naskah/form: hapus atau arsip, database yang memutuskan (24 Agu 2026)
+
+Di samping hapus per versi, ada **hapus seluruh keluarga** —
+`hapusKeluargaNaskah()` dan `hapusKeluargaForm()`. Tombolnya "Hapus naskah" di
+kartu pustaka dan "Hapus form" di kepala form yang dipilih.
+
+**Caranya BUKAN pilihan HRD**, dan itu disengaja: tidak ada jawaban yang boleh
+dipilih di sini.
+
+| Keadaan | Yang terjadi | `cara` |
+|---|---|---|
+| Belum ada kandidat yang menyetujui / menerimanya | barisnya benar-benar dihapus | `HAPUS` |
+| Sudah pernah | barisnya **tinggal**, cuma ditandai `arsipPada` | `ARSIP` |
+
+Yang kedua itu inti permintaannya: **penghapusan tidak boleh mengubah hasil yang
+sudah dikirim kandidat.** Persetujuan merujuk versi naskah yang orang itu baca,
+dan jawaban merujuk pertanyaan yang dia jawab; menghapus barisnya membuat
+jawaban lama berhenti bisa dibaca — dan foreign key-nya `RESTRICT`, jadi yang
+muncul bukan data yang salah melainkan tombol yang gagal tanpa keterangan. Yang
+bisa dibuang cuma **tempatnya di layar**.
+
+`arsipPada` diisi untuk **seluruh versi satu keluarga sekaligus**, tidak pernah
+satu versi saja. Setengah keluarga yang hilang dari daftar sementara setengahnya
+tinggal berarti pemilih versi menampilkan riwayat yang bolong, dan tidak ada
+layar yang bisa menerangkan ke mana perginya.
+
+**Setiap kueri yang menawarkan PILIHAN wajib menyaring `arsipPada: null`** —
+pustaka, halaman Lowongan (`pilihanPustaka()`), penerbitan tautan
+(`naskahAktif`/`formAktif`/`formAktifBanyak`), dan **validasi `simpanPaket()`**.
+Yang terakhir bukan hiasan: layar memang tidak menawarkannya lagi, tapi layar
+bukan yang menjaga — panggilan langsung ke API tidak melewati tombol mana pun.
+Kueri yang membaca apa yang **sudah terkirim** justru tidak boleh menyaringnya;
+di sana barisnya yang dicari. Saringannya satu tempat, `belumDiarsipkan` di
+`screening-store.ts`.
+
+**Lowongan yang memakainya DILEPASKAN, bukan menghalangi** — menyimpang dari
+`hapusVersiNaskah()` yang menolaknya, dan menyimpangnya beralasan: menghapus
+satu versi selagi lowongan memakainya hampir selalu keliru, sedangkan menghapus
+seluruh naskah adalah pernyataan bahwa naskah itu tidak dipakai lagi.
+Pelepasannya dikerjakan **sebelum** barisnya disentuh, dan **nama lowongannya
+disebutkan** di kabar sesudahnya. Relasinya `onDelete: SetNull`: kalau tidak
+disebutkan, lowongan itu kehilangan naskahnya tanpa ada yang memberi tahu, dan
+yang ketahuan belakangan adalah tautan screening yang berhenti bisa
+diterbitkan.
+
+Bedanya form dari naskah cuma satu, dan itu karena bentuk paketnya: lowongan
+yang kehilangan seluruh formnya **tetap** bisa menerbitkan tautan — empat isian
+baku selalu ikut — sedangkan yang kehilangan naskahnya tidak bisa sama sekali.
+
+`hapusVersiForm()` menggantikan `hapusDrafForm()` dan menerima versi terbit
+juga, disamakan dengan `hapusVersiNaskah()` dengan sengaja. Yang menandai "sudah
+dipakai" di sana adalah `terkirim` — tautan yang **membawa** versi ini, bukan
+yang sudah dijawab. Lebih ketat, dan sengaja: kandidat yang tautannya masih
+terbuka sedang membaca pertanyaan itu sekarang.
+
+##### Keterangan yang selalu benar ditutup, peringatan tidak (24 Agu 2026)
+
+`src/app/hrd/_ui/Rincian.tsx`, dua komponen memakai `<details>` bawaan peramban
+— bukan state React, jadi ia bekerja di server component tanpa menambah satu
+baris JavaScript pun.
+
+- **`Rincian`** untuk keterangan yang selalu benar. Ia berhenti dibaca setelah
+  kali kedua tapi tetap memakan tempat yang sama setiap hari, dan yang tergeser
+  olehnya adalah daftar naskah — hal yang sebenarnya dibuka orang di halaman itu.
+- **`Peringatan`** untuk yang menuntut tindakan. **Kalimat pertamanya selalu
+  terlihat**; yang boleh ditutup cuma alasannya. Peringatan yang tertutup adalah
+  peringatan yang tidak dibaca siapa pun — jangan memakai `Rincian` untuk itu.
+
+Riwayat versi di layar form memakai aturan yang sama: tertutup secara bawaan,
+karena yang dikerjakan di sana hampir selalu versi yang berlaku.
 
 ##### Layar form: pilih form dulu, lalu kelola pertanyaannya (24 Agu 2026)
 
