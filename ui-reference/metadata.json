@@ -1,0 +1,6 @@
+{
+  "name": "Mockup Alur Rekrutmen HRD",
+  "description": "Aplikasi simulasi dan interaktif untuk alur rekrutmen karyawan mulai dari lamaran masuk, screening CV, form WhatsApp, tes email, hingga penawaran kerja.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

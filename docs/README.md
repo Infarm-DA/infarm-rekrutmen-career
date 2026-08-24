@@ -8,6 +8,7 @@ pertanyaan.
 | Berkas | Menjawab | Untuk siapa |
 |---|---|---|
 | **`rencana-pengembangan.md`** | Apa yang dibangun berikutnya, dan kenapa urutannya begitu? | HRD & pengembang |
+| **`rencana-tampilan.md`** | Layarnya mau dirapikan jadi seperti apa, dan bagian mana dari `ui-reference/` yang tidak diikuti? | HRD & pengembang |
 | **`acuan-teknis.md`** | Yang sudah berjalan itu cara kerjanya bagaimana? | pengembang, sebagian bisa dibaca HRD |
 | **`uji-manual.md`** | Sebelum dipakai kandidat sungguhan, apa saja yang harus dicoba? | HRD |
 | **`uji-abe.html`** | Daftar uji bagian A, B, E — dibuka di browser | HRD |
@@ -44,6 +45,7 @@ menimbulkan error — hanya dua dokumen yang sama-sama terlihat benar.
 | Invariant & keputusan arsitektur, beserta alasannya | `../CLAUDE.md` | merujuk namanya |
 | Rincian pelaksanaan (nama endpoint, nama status, angka) | `../README.md` | — |
 | Rencana beserta alasan urutannya | `rencana-pengembangan.md` | — |
+| Rencana penyelarasan tampilan & aturan soal `ui-reference/` | `rencana-tampilan.md` | — |
 | Daftar periksa selesai/belum | `TODO.md` | — |
 | Cara kerja yang sudah berjalan | `acuan-teknis.md` | — |
 
