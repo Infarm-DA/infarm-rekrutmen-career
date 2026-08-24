@@ -121,81 +121,20 @@ async function main() {
   console.log(`Definisi test siap: ${papi.code} v${papi.version} (item bank masih kosong)`);
 
   /**
-   * Kraepelin berbeda sendiri dari tiga di atas.
+   * Kraepelin bentuk KOLOM (kode `KRAEPELIN`) DIHAPUS 24 Agustus 2026.
    *
-   * `durationSeconds` di sini adalah **batas luar** yang dipegang server, bukan
-   * lamanya test. Lamanya test ditentukan tempo per kolom dikali jumlah kolom
-   * (50 x 15 detik = 12,5 menit), dan yang menghentikannya adalah runner-nya
-   * sendiri. Batas server hanya menutup attempt yang ditinggalkan — kalau
-   * disamakan persis, kandidat yang mulai terlambat beberapa detik akan
-   * kehilangan kolom terakhirnya tanpa sebab yang bisa dijelaskan.
+   * Ia sudah lama dimatikan — yang dipakai Infarm bentuk KOTAK di bawah ini.
+   * Alasan lama untuk menyimpannya adalah "hasil lama harus tetap bisa
+   * dibuka"; alasan itu habis begitu database dikosongkan dan pengerjaannya
+   * nol. Menyimpan definisi yang tidak pernah dipakai berarti daftar test
+   * selalu memuat satu baris bernama "Tes Kraepelin" yang bukan Tes Kraepelin
+   * yang dimaksud siapa pun.
    *
-   * `config` di sini sengaja minimal: jumlah kolom dan panjangnya diisi oleh
-   * `npm run import:kraepelin` dari berkas datanya. Kalau dua-duanya ditulis di
-   * dua tempat, suatu saat keduanya akan berbeda — dan yang lebih berbahaya,
-   * tidak ada yang error, cuma skornya salah.
+   * Yang MASIH ADA di repo dan sengaja tidak ikut dihapus: engine
+   * `KRAEPELIN_SPEED_ACCURACY`, `npm run import:kraepelin`, berkas deret
+   * angkanya, dan `npm run verify:kraepelin`. Kalau bentuk kolom suatu saat
+   * dibutuhkan lagi, yang perlu dikembalikan hanya blok upsert ini.
    */
-  const kraepelin = await prisma.testDefinition.upsert({
-    where: { code_version: { code: 'KRAEPELIN', version: 1 } },
-    update: {},
-    create: {
-      code: 'KRAEPELIN',
-      name: 'Tes Kraepelin',
-      type: TestType.KRAEPELIN,
-      version: 1,
-      /**
-       * BELUM AKTIF saat dibuat, walau halaman pengerjaannya sudah ada.
-       *
-       * Bukan karena modulnya belum siap, melainkan karena deret angkanya belum
-       * masuk: seed hanya membuat definisinya, dan `npm run import:kraepelin`
-       * yang mengisi kolomnya. Definisi aktif dengan bank soal kosong berarti
-       * kandidat bisa dikirimi test yang tidak punya satu soal pun.
-       *
-       * `isActive: false` menutup dua pintu sekaligus, bukan cuma
-       * menyembunyikan tombolnya: daftar pembuatan link menyaringnya, DAN
-       * createTestSession() menolak kode test yang tidak aktif — jadi lewat API
-       * langsung pun tidak bisa.
-       *
-       * Nyalakan setelah importer dijalankan:
-       *   npm run tes:aktif -- --kode KRAEPELIN
-       * Perintah itu menolak menyalakan test yang bank soalnya masih kosong.
-       */
-      isActive: false,
-      durationSeconds: 18 * 60,
-      scoringMethod: ScoringMethod.KRAEPELIN_SPEED_ACCURACY,
-      formulaVersion: 'v1',
-      instructions:
-        'Anda akan melihat satu kolom angka. Jumlahkan setiap dua angka yang ' +
-        'bersebelahan, lalu ketik SATUAN dari hasilnya — kalau hasilnya 12, ketik 2. ' +
-        'Kerjakan secepat dan seteliti mungkin.\n\n' +
-        'Setiap 15 detik kolom akan berpindah sendiri, di mana pun Anda berada. ' +
-        'Anda tidak bisa kembali ke kolom sebelumnya dan tidak bisa memperbaiki ' +
-        'jawaban yang sudah diketik. Kolom tidak perlu diselesaikan — memang ' +
-        'dibuat lebih panjang daripada yang bisa dikerjakan siapa pun.\n\n' +
-        'Test ini memakai tombol angka di keyboard, jadi kerjakan dari komputer ' +
-        'atau laptop.',
-      config: {
-        /** Tempo perpindahan kolom, detik. Ditetapkan HRD, 14 Agustus 2026. */
-        tempoDetik: 15,
-        /**
-         * Arah pengerjaan di dalam kolom, untuk TAMPILAN saja.
-         * Deret angka di berkas data sudah tersimpan menurut urutan kerja, jadi
-         * engine tidak perlu tahu arahnya.
-         *
-         * BELUM DIKONFIRMASI HRD — versi Indonesia umumnya dari bawah ke atas,
-         * tapi harus disamakan dengan buku yang dipakai Infarm.
-         */
-        arah: 'BAWAH_KE_ATAS',
-        /** Satu kolom latihan sebelum yang dinilai, seperti administrasi aslinya. */
-        kolomLatihan: 1,
-        scoreSets: ['MAIN'],
-        // jumlahKolom & panjangKolom diisi importer dari berkas datanya.
-      },
-    },
-  });
-  console.log(
-    `Definisi test siap: ${kraepelin.code} v${kraepelin.version} (deret angka masih kosong)`,
-  );
 
   /**
    * Kraepelin bentuk KOTAK — inilah yang dipakai Infarm.
@@ -206,14 +145,14 @@ async function main() {
    * `@@unique([code, version])` yang juga ada di skema itu menyesatkan: ia
    * seolah mengizinkan beberapa versi per kode, padahal tidak.
    *
-   * `name` sengaja sama-sama "Tes Kraepelin": itu yang dilihat HRD di daftar
-   * pembuatan link, dan bagi mereka memang cuma ada satu Tes Kraepelin. Yang
-   * membedakan kedua baris ini urusan dalam, bukan urusan HRD.
+   * `name` "Tes Kraepelin": itu yang dilihat HRD di daftar pembuatan link, dan
+   * bagi mereka memang cuma ada satu Tes Kraepelin.
    *
-   * Bentuk kolom (KRAEPELIN) sengaja ditinggalkan, tidak dihapus: hasil lama
-   * tetap harus bisa dibuka. Ia dimatikan supaya tidak muncul berdampingan
-   * dengan nama yang sama:
-   *   npm run tes:aktif -- --kode KRAEPELIN --matikan
+   * Sejak bentuk kolom dihapus (24 Agustus 2026) nama itu tidak lagi dipakai
+   * dua baris, jadi aturan "hanya satu boleh aktif" tidak punya lawan lagi.
+   * Aturannya sendiri TETAP berlaku di `npm run tes:aktif` — kalau bentuk
+   * kolom suatu saat dikembalikan, ia langsung berlaku lagi tanpa perlu
+   * diingat siapa pun.
    */
   const kraepelinKotak = await prisma.testDefinition.upsert({
     where: { code_version: { code: 'KRAEPELIN_KOTAK', version: 1 } },

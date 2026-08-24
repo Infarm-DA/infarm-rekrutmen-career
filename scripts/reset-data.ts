@@ -3,7 +3,8 @@ import { stdin, stdout } from 'node:process';
 import { prisma } from '../src/lib/prisma';
 
 /**
- * Mengosongkan data uji coba: kandidat, sesi test, hasil, dan lamaran masuk.
+ * Mengosongkan data uji coba: kandidat, sesi test, hasil, lamaran masuk, dan
+ * tautan form screening.
  *
  *   npm run reset:data              -> hanya menghitung, TIDAK menghapus
  *   npm run reset:data -- --hapus   -> benar-benar menghapus (minta konfirmasi)
@@ -33,6 +34,7 @@ async function hitung() {
     hasil,
     skor,
     tinjauan,
+    tautan,
     penarikan,
   ] = await prisma.$transaction([
     prisma.application.count(),
@@ -44,10 +46,13 @@ async function hitung() {
     prisma.testResult.count(),
     prisma.testResultScore.count(),
     prisma.reviewLog.count(),
+    prisma.screeningSubmission.count(),
     prisma.mailSyncState.count(),
   ]);
 
-  return { lamaran, lampiran, kandidat, sesi, pengerjaan, jawaban, hasil, skor, tinjauan, penarikan };
+  return {
+    lamaran, lampiran, kandidat, sesi, pengerjaan, jawaban, hasil, skor, tinjauan, tautan, penarikan,
+  };
 }
 
 async function main() {
@@ -67,6 +72,7 @@ async function main() {
     ['  hasil test', sebelum.hasil],
     ['  rincian skor', sebelum.skor],
     ['Jejak tinjauan HRD', sebelum.tinjauan],
+    ['Tautan form screening', sebelum.tautan],
     ['Posisi penarikan email', sebelum.penarikan],
   ];
   for (const [nama, jumlah] of baris) {
@@ -86,7 +92,7 @@ async function main() {
   console.log(`  ${'Akun HRD'.padEnd(24)} ${String(akun).padStart(6)}`);
 
   const total =
-    sebelum.lamaran + sebelum.kandidat + sebelum.sesi + sebelum.tinjauan;
+    sebelum.lamaran + sebelum.kandidat + sebelum.sesi + sebelum.tinjauan + sebelum.tautan;
 
   if (!sungguhan) {
     console.log(
@@ -123,17 +129,25 @@ async function main() {
   //    sesinya kehilangan pemilik, bukan ikut terhapus.
   const hasilHapus = await prisma.$transaction(async (tx) => {
     const tinjauan = await tx.reviewLog.deleteMany({});
+    // Tautan screening SEBELUM lamaran. Relasinya `onDelete: SetNull`, bukan
+    // cascade — menghapus lamaran lebih dulu hanya memutus penunjuknya, dan
+    // tautannya tertinggal sebagai baris yatim yang MASIH BISA DIBUKA orang.
+    // SetNull-nya sendiri benar dan jangan diubah: pada pemakaian sehari-hari,
+    // persetujuan yang sudah ditandatangani kandidat tidak boleh ikut lenyap
+    // hanya karena lamarannya dirapikan.
+    const tautan = await tx.screeningSubmission.deleteMany({});
     const lamaran = await tx.application.deleteMany({});
     const sesi = await tx.testSession.deleteMany({});
     const kandidat = await tx.candidate.deleteMany({});
     const penarikan = sisakanPenarikan
       ? { count: 0 }
       : await tx.mailSyncState.deleteMany({});
-    return { tinjauan, lamaran, sesi, kandidat, penarikan };
+    return { tinjauan, tautan, lamaran, sesi, kandidat, penarikan };
   });
 
   console.log('\nSelesai. Yang dihapus:\n');
   console.log(`  ${'Jejak tinjauan HRD'.padEnd(24)} ${String(hasilHapus.tinjauan.count).padStart(6)}`);
+  console.log(`  ${'Tautan form screening'.padEnd(24)} ${String(hasilHapus.tautan.count).padStart(6)}`);
   console.log(`  ${'Lamaran masuk'.padEnd(24)} ${String(hasilHapus.lamaran.count).padStart(6)}`);
   console.log(`  ${'Sesi test'.padEnd(24)} ${String(hasilHapus.sesi.count).padStart(6)}`);
   console.log(`  ${'Kandidat'.padEnd(24)} ${String(hasilHapus.kandidat.count).padStart(6)}`);
@@ -151,7 +165,8 @@ async function main() {
     sesudah.jawaban +
     sesudah.hasil +
     sesudah.skor +
-    sesudah.tinjauan;
+    sesudah.tinjauan +
+    sesudah.tautan;
 
   if (sisa > 0) {
     console.log(

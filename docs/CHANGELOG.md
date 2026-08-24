@@ -6,6 +6,76 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ---
 
+## 24 Agustus 2026
+
+### Kraepelin bentuk KOLOM dihapus — tinggal 5 test
+
+`TestDefinition` berkode `KRAEPELIN` (bentuk kolom, `KRAEPELIN_SPEED_ACCURACY`)
+dihapus beserta 50 soalnya, dan **dicabut dari `prisma/seed.ts`** — tanpa itu
+`npm run db:seed` memunculkannya lagi lewat upsert, dan penghapusannya jadi
+sia-sia.
+
+Alasan lama menyimpannya adalah "hasil lama harus tetap bisa dibuka". Alasan itu
+habis: pengerjaannya nol, tabel normanya nol, tidak ada lowongan yang memakainya.
+Skrip penghapusnya memeriksa ketiganya dan **membatalkan diri** kalau salah satu
+tidak nol — hasil test orang tidak boleh hilang karena definisinya dirapikan.
+
+Sisa **5 test, semuanya aktif**: DISC (24 soal), Belbin (7), PAPI (90),
+Kraepelin bentuk KOTAK (130), CFIT (50).
+
+**Yang sengaja TIDAK ikut dihapus:** engine `KRAEPELIN_SPEED_ACCURACY` beserta
+pendaftarannya di registry, `npm run import:kraepelin`, berkas deret angkanya di
+`prisma/data/`, `npm run buat:kolom-kraepelin`, dan `npm run verify:kraepelin`
+(31 pemeriksaan, masih lolos). Kalau bentuk kolom dibutuhkan lagi, yang perlu
+dikembalikan hanya satu blok `upsert` di seed.
+
+Aturan **"dua test aktif dengan nama layar yang sama ditolak"** tetap berlaku di
+`npm run tes:aktif` walau sekarang tidak punya lawan — supaya ia langsung
+bekerja lagi kalau bentuk kolom dikembalikan, tanpa perlu diingat siapa pun.
+
+**File:** `prisma/seed.ts`
+
+### Lowongan, naskah, form, dan dua akun HRD dihapus
+
+Menyusul pengosongan data kandidat: 4 lowongan (+4 baris paket tes), 4 naskah
+perjanjian, 1 form screening draf, dan 2 akun HRD (`budi@pusat.com`,
+`usher@trial.com`). Sisa satu akun: `admin@infarm.co.id`.
+
+Urutan hapusnya dijaga karena dua sebab: `positions.naskah_id` menunjuk naskah,
+jadi naskahnya tidak bisa dihapus lebih dulu; dan `akar_id` pada naskah/form
+menunjuk baris di tabel yang sama, jadi turunannya dihapus sebelum akarnya.
+
+**Akibatnya alur screening tertutup sampai diisi ulang lewat layar.** Tanpa
+lowongan, jendela "Tandai lolos CV" berisi daftar kosong; tanpa naskah,
+`terbitkanTautan()` menolak. Itu penjagaan yang memang dirancang begitu, bukan
+kerusakan. Urutan mengisinya: **Dokumen & Form** (naskah lalu form, keduanya
+harus **diterbitkan** — draf tidak terbaca kandidat) → **Lowongan**.
+
+### `reset:data` meninggalkan tautan screening — diperbaiki
+
+Database dikosongkan dari sisa uji coba: 17 lamaran, 7 kandidat, 10 sesi tes,
+470 jawaban mentah, 10 hasil, 24 jejak tinjauan, dan posisi penarikan email.
+Bank soal, tabel norma, rumus profil, lowongan, naskah perjanjian, form
+screening, dan akun HRD **tidak disentuh**.
+
+Saat memeriksa hasilnya, **3 tautan form screening tertinggal**. Skripnya dibuat
+sebelum modul screening ada, jadi `screening_submissions` tidak pernah masuk
+daftar hapusnya — dan relasinya ke lamaran `onDelete: SetNull`, bukan cascade.
+Akibatnya menghapus lamaran cuma memutus penunjuknya: tautannya tetap ada,
+**dan masih bisa dibuka orang** yang memegang alamatnya.
+
+Yang diperbaiki: `scripts/reset-data.ts` sekarang menghitung dan menghapus
+tautan screening, **sebelum** lamarannya. Urutannya penting karena SetNull tadi.
+
+`SetNull`-nya sendiri **benar dan jangan diubah jadi cascade**: pada pemakaian
+sehari-hari, persetujuan yang sudah ditandatangani kandidat tidak boleh ikut
+lenyap hanya karena lamarannya dirapikan. Yang perlu tahu soal itu adalah skrip
+resetnya, bukan skemanya.
+
+**File:** `scripts/reset-data.ts`
+
+---
+
 ## 22 Agustus 2026
 
 ### Empat penyederhanaan alur — Tahap 3 Bagian A
