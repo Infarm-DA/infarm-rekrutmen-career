@@ -1280,6 +1280,67 @@ baca-saja beserta tautan ke tab ini — "lowongan ini sudah siap dikirimi pelama
 atau belum" adalah pertanyaan yang dibaca sambil memandang daftar lowongan,
 bukan sambil menyusun naskah.
 
+##### Halaman Lowongan: kartu + formulir menetap (26 Agustus 2026)
+
+Tabel tujuh kolom diganti **kisi kartu 2/3 + formulir "Buka lowongan baru"
+menetap di 1/3 kanan** (`lg:sticky`), mengikuti
+`ui-reference/src/components/LowonganScreen.tsx`. Sejak pemetaan pindah, yang
+dikerjakan orang di halaman ini hampir selalu membuka lowongan baru — dan pada
+bentuk tabel isiannya cuma satu kotak sempit yang menumpang di kepala panel.
+
+**Formulirnya membuat lowongan lewat DUA permintaan**: `POST /api/hrd/lowongan`
+(hanya menerima nama) lalu `action: 'RINCI'`. Kalau yang kedua gagal,
+**lowongannya tetap terbentuk** dan kabarnya menyebutkan itu beserta ajakan
+memperbaikinya lewat tombol Rincian. Membatalkan pembuatan karena satu tanggal
+keliru berarti mengetik ulang namanya.
+
+**Hanya `nama` yang wajib**, dan itu bukan kelonggaran melainkan syarat: nama
+adalah jangkar seluruh lamaran, sedangkan rinciannya boleh kosong dan boleh
+diperbaiki kapan saja. Formulir yang menuntut enam isian akan dilewati orang,
+lalu posisi kembali diketik bebas — persis kebiasaan yang hendak dihentikan
+daftar ini.
+
+Empat hal yang jangan diubah tanpa membaca ini:
+
+- **Saklar buka/tutup di pojok kartu**, bentuknya saklar sungguhan. Inilah
+  tindakan yang paling sering dipakai pada satu lowongan; pada bentuk tabel ia
+  tenggelam di antara lima tombol seukuran.
+- **Rincian berupa jendela mengambang**, bukan panel di bawah. Pada kisi kartu,
+  panel di bawah berarti kartu yang sedang disunting bisa berada di luar layar —
+  dan yang mengetik tidak punya cara memastikan sedang menyunting lowongan yang
+  mana.
+- **Kotak ringkasan pemetaan berubah amber** kalau naskahnya belum dipilih atau
+  belum terbit. Tautan screening lowongan itu akan ditolak, dan kartunya harus
+  mengatakannya tanpa membuka halaman lain.
+- **Departemen & anggaran gaji tidak diambil** dari mockup — kolomnya belum ada
+  di database. Menambahkannya migrasi, bukan penyelarasan tampilan; masih
+  pertanyaan terbuka nomor 3 di `docs/rencana-tampilan.md`.
+
+**Tombol Hapus SELALU muncul untuk admin, walau nanti ditolak** — aturan yang
+sama dengan hapus versi naskah di Dokumen & Form, dan alasannya sama:
+penolakannya sendiri yang perlu dibaca. Sebelumnya tombolnya disembunyikan
+kecuali `lamaran + sesi === 0`, dan akibatnya HRD tidak punya cara mengetahui
+bahwa fiturnya ada, apalagi kenapa lowongan ini tidak bisa dihapus sementara
+yang di sebelahnya bisa.
+
+Dua keadaan, dan bentuknya sengaja dibedakan:
+
+| Keadaan | Yang muncul |
+|---|---|
+| Belum pernah dipakai | kotak **merah** + tombol "Hapus sekarang" |
+| Sudah ada lamaran/kandidat | kotak **amber** menyebut angkanya, **tanpa tombol hapus** — menyarankan Tutup atau Gabungkan |
+
+**Menekan Hapus tidak langsung menghapus.** Sebelum ini tombolnya memanggil
+`DELETE` seketika: satu salah klik menghapus satu lowongan, dan penghapusan itu
+tidak bisa dibatalkan. Penegasannya inline di kartunya sendiri — bukan
+`window.confirm` seperti mockup, karena kotak bawaan peramban tidak bisa
+menyebutkan berapa lamaran yang terpengaruh.
+
+Server tetap yang menjaga: route `DELETE` menolak lowongan yang sudah dipakai
+dengan 409 beserta kalimatnya sendiri. Kotak amber di layar hanya menyampaikan
+alasan itu lebih awal — panggilan langsung ke API tidak melewati tombol mana
+pun.
+
 ##### Susunan naskah: penanda, bukan HTML (24 Agustus 2026)
 
 HRD bisa mengatur **tebal**, **miring**, dan **perataan** (kiri, tengah, kanan,

@@ -11,7 +11,7 @@ mana?** Isinya selalu ditimpa, bukan ditumpuk — riwayatnya ada di `CHANGELOG.m
 
 ### Yang dikerjakan 26 Agustus
 
-Dua hal, keduanya **penataan layar** — tidak ada aturan, rumus, maupun tabel
+Tiga hal, semuanya **penataan layar** — tidak ada aturan, rumus, maupun tabel
 database yang berubah.
 
 **Pemetaan lowongan pindah ke halaman Dokumen & Form**, sebagai sub-tab ketiga
@@ -45,10 +45,27 @@ Tiga hal yang perlu diingat:
 |---|---|---|
 | 0b | pasang `lucide-react` | ⬜ ditunda — ikon yang dibutuhkan sudah ada |
 | 0c | `Tab.tsx` — bilah sub-tab bergaris bawah | ✅ |
-| 0c | `Cari.tsx` — kotak pencarian bersama | ⬜ |
+| 0c | `Cari.tsx` — kotak pencarian bersama | ⬜ bentuknya sudah ada di halaman Lowongan, belum diangkat jadi komponen |
 | 3a | sub-tab Dokumen & Form disamakan | ✅ |
 | 3b | kepadatan tulisan | 🟡 tab Pemetaan saja |
-| 1, 2, 4, 5, 6 | halaman lain | ⬜ |
+| 3c | pemetaan pindah ke Dokumen & Form | ✅ |
+| **4** | **halaman Lowongan jadi kartu + formulir menetap** | **✅** |
+| 1, 2, 5, 6 | halaman lain | ⬜ |
+
+**Halaman Lowongan** ditulis ulang jadi kisi kartu 2/3 + formulir "Buka lowongan
+baru" menetap di kanan; tabel tujuh kolomnya dibuang. Formulirnya sekarang
+menerima nama + jenjang + posisi + jumlah dicari + masa buka sekaligus,
+**hanya nama yang wajib**. Ditambah kotak pencarian, saklar buka/tutup di kartu,
+dan jendela rincian mengambang.
+
+**Hapus lowongan diperbaiki**, dan ini bukan soal tampilan: tombolnya dulu
+disembunyikan kecuali lowongannya belum pernah dipakai, jadi fiturnya nyaris
+tidak bisa ditemukan; dan menekannya **langsung menghapus tanpa penegasan
+apa pun**. Sekarang tombolnya selalu ada untuk admin, dan penolakannya
+menerangkan berapa lamaran & kandidat yang menunjuk lowongan itu beserta apa
+yang benar dilakukan. Aturannya sendiri tidak berubah.
+
+Butir ujinya **KL1–KL12** di `uji-manual.md` — KL9–KL12 khusus penghapusan.
 
 `Tab.tsx` **belum dipasang di Progress rekrutmen**, dan di sanalah untungnya
 paling besar (lima belas tab yang membungkus jadi tiga baris). Bilah di sana

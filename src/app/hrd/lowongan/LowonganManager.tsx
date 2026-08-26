@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { JENJANG_JABATAN, LABEL_STATUS_LOWONGAN, type StatusLowongan } from '@/lib/lowongan';
-import { Panel, PanelHead, Pil, TableHead, selIsi, selKepala } from '../_ui/Panel';
+import { IconCari, IconLowongan } from '../_ui/Icons';
+import Modal from '../_ui/Modal';
 
 export type BarisLowongan = {
   id: string;
@@ -25,7 +26,7 @@ export type BarisLowongan = {
   // Hasil pemetaan — BACA-SAJA di halaman ini sejak 26 Agustus 2026.
   //
   // Yang mengubahnya tab "Pemetaan lowongan" di Dokumen & Form. Ketiganya tetap
-  // dibaca di sini supaya daftar lowongan bisa menjawab "sudah siap dikirimi
+  // dibaca di sini supaya kartu lowongan bisa menjawab "sudah siap dikirimi
   // pelamar atau belum" tanpa berpindah halaman.
   // ----------------------------------------------------------------
 
@@ -40,17 +41,23 @@ export type BarisLowongan = {
 };
 
 const WARNA_STATUS: Record<StatusLowongan, string> = {
-  BUKA: 'bg-brand-100 text-brand-800',
-  BELUM_BUKA: 'bg-slate-200 text-slate-600',
-  LEWAT_TANGGAL: 'bg-amber-100 text-amber-800',
-  DITUTUP: 'bg-slate-200 text-slate-500',
+  BUKA: 'border-brand-200 bg-brand-50 text-brand-800',
+  BELUM_BUKA: 'border-slate-200 bg-slate-100 text-slate-600',
+  LEWAT_TANGGAL: 'border-amber-200 bg-amber-50 text-amber-800',
+  DITUTUP: 'border-slate-200 bg-slate-100 text-slate-500',
 };
 
-const tombolKecil =
-  'rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50';
+// Kepadatan tulisan mengikuti `ui-reference/`: label huruf besar 10px, isi
+// text-xs, kartu putih ber-`rounded-xl`. Konstanta supaya tidak menyimpang satu
+// per satu saat disunting nanti.
+const kartu = 'rounded-xl border border-slate-200 bg-white p-5 shadow-sm';
 const kotakIsian =
-  'w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300';
-const labelIsian = 'block text-xs font-semibold uppercase tracking-wide text-slate-500';
+  'w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs outline-none transition focus:border-brand-600';
+const labelIsian = 'block text-[10px] font-bold uppercase tracking-wider text-slate-500';
+const tombolKecil =
+  'rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold text-slate-600 transition hover:bg-slate-50';
+const tombolUtama =
+  'rounded-lg bg-brand-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-brand-700 disabled:opacity-50';
 
 /** Tanggal untuk dibaca orang, bukan untuk kotak isian. */
 function tanggalTampil(iso: string | null): string {
@@ -80,15 +87,39 @@ function draftDari(b: BarisLowongan): RincianDraft {
   };
 }
 
+/** Isian formulir "Buka lowongan baru" di bidang kanan. */
+type FormBaru = {
+  nama: string;
+  jabatan: string;
+  posisi: string;
+  kuota: string;
+  openAt: string;
+  closeAt: string;
+};
+
+const FORM_KOSONG: FormBaru = {
+  nama: '',
+  jabatan: '',
+  posisi: '',
+  kuota: '',
+  openAt: '',
+  closeAt: '',
+};
+
 /**
- * Kelola daftar lowongan: tambah, rinci, ganti nama, tutup, gabungkan, hapus.
+ * Kelola daftar lowongan: buka baru, rinci, ganti nama, tutup, gabungkan, hapus.
+ *
+ * Bentuknya **kartu dalam kisi 2/3 + formulir menetap di 1/3 kanan**, mengikuti
+ * `ui-reference/src/components/LowonganScreen.tsx`. Menggantikan tabel tujuh
+ * kolom. Alasannya bukan selera: sejak pemetaan naskah/form/tes pindah ke
+ * halaman Dokumen & Form, yang dikerjakan orang di halaman ini hampir selalu
+ * **membuka lowongan baru** — dan pada bentuk tabel, kotak isiannya menumpang di
+ * kepala panel dengan satu kotak sempit yang hanya muat nama.
  *
  * Sejak 26 Agustus 2026 halaman ini TIDAK LAGI memilih naskah, form, maupun
- * paket tes — semuanya pindah ke tab "Pemetaan lowongan" di halaman Dokumen &
- * Form, karena memilih dari pustaka menuntut pustakanya ada di layar yang sama.
- * Yang tersisa di sini: keterangan tentang lowongannya sendiri. Isinya tetap
- * DITAMPILKAN sebagai ringkasan, karena "lowongan ini sudah siap dikirimi
- * pelamar atau belum" adalah pertanyaan yang dibaca justru di daftar ini.
+ * paket tes. Isinya tetap DITAMPILKAN di tiap kartu, karena "lowongan ini sudah
+ * siap dikirimi pelamar atau belum" adalah pertanyaan yang dibaca sambil
+ * memandang daftar lowongan, bukan sambil menyusun naskah.
  *
  * Tindakan yang mirip tapi akibatnya jauh berbeda, jadi masing-masing dijelaskan
  * di tempatnya:
@@ -114,11 +145,13 @@ export default function LowonganManager({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [kabar, setKabar] = useState<string | null>(null);
-  const [namaBaru, setNamaBaru] = useState('');
+  const [cari, setCari] = useState('');
+  const [form, setForm] = useState<FormBaru>(FORM_KOSONG);
   const [ubahId, setUbahId] = useState<string | null>(null);
   const [ubahNama, setUbahNama] = useState('');
   const [gabungId, setGabungId] = useState<string | null>(null);
   const [gabungKe, setGabungKe] = useState('');
+  const [hapusId, setHapusId] = useState<string | null>(null);
   const [rinciId, setRinciId] = useState<string | null>(null);
   const [draft, setDraft] = useState<RincianDraft | null>(null);
 
@@ -140,23 +173,95 @@ export default function LowonganManager({
     return json as Record<string, unknown>;
   }
 
-  function bukaRincian(b: BarisLowongan) {
-    setRinciId(rinciId === b.id ? null : b.id);
-    setDraft(draftDari(b));
-    setUbahId(null);
-    setGabungId(null);
+  const tersaring = useMemo(() => {
+    const k = cari.trim().toLowerCase();
+    if (!k) return baris;
+    return baris.filter(
+      (b) =>
+        b.nama.toLowerCase().includes(k) ||
+        (b.jabatan ?? '').toLowerCase().includes(k) ||
+        (b.posisi ?? '').toLowerCase().includes(k),
+    );
+  }, [baris, cari]);
+
+  function bacaKuota(teks: string): number | null | 'salah' {
+    if (teks.trim() === '') return null;
+    const n = Number(teks);
+    return Number.isInteger(n) && n >= 1 && n <= 999 ? n : 'salah';
   }
 
-  function ubahDraft(bagian: Partial<RincianDraft>) {
-    setDraft((d) => (d ? { ...d, ...bagian } : d));
+  /**
+   * Membuka lowongan baru: satu permintaan membuat barisnya, satu lagi mengisi
+   * rinciannya.
+   *
+   * Dipisah karena route pembuatan memang hanya menerima nama — dan itu
+   * disengaja: nama adalah jangkar seluruh lamaran, sedangkan rinciannya boleh
+   * kosong dan boleh diperbaiki kapan saja. Kalau permintaan kedua gagal,
+   * lowongannya **tetap terbentuk** dan kabarnya menyebutkan itu; membatalkan
+   * pembuatan hanya karena satu tanggal keliru berarti mengetik ulang namanya.
+   */
+  async function bukaLowongan() {
+    const kuota = bacaKuota(form.kuota);
+    if (kuota === 'salah') {
+      setError('Jumlah yang dicari harus bilangan bulat antara 1 dan 999.');
+      return;
+    }
+
+    const out = await panggil(
+      '/api/hrd/lowongan',
+      { method: 'POST', body: JSON.stringify({ nama: form.nama.trim() }) },
+      'tambah',
+    );
+    if (!out) return;
+
+    // Route pembuatan mengembalikan `{ ok, posisi }`. Dibaca dengan hati-hati,
+    // bukan diasumsikan: kalau bentuknya berubah suatu hari, yang terjadi cukup
+    // "rinciannya belum tersimpan" — bukan halaman yang gagal.
+    const dibuat = out.posisi as { id?: string } | undefined;
+    const id = typeof dibuat?.id === 'string' ? dibuat.id : null;
+    const adaRincian =
+      form.jabatan.trim() !== '' ||
+      form.posisi.trim() !== '' ||
+      form.openAt !== '' ||
+      form.closeAt !== '' ||
+      kuota !== null;
+
+    if (id && adaRincian) {
+      const rinci = await panggil(
+        `/api/hrd/lowongan/${id}`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'RINCI',
+            jabatan: form.jabatan.trim() || null,
+            posisi: form.posisi.trim() || null,
+            openAt: form.openAt || null,
+            closeAt: form.closeAt || null,
+            kuota,
+          }),
+        },
+        'tambah-rinci',
+      );
+      if (!rinci) {
+        setError(
+          `Lowongan “${form.nama.trim()}” sudah dibuat, tetapi rinciannya belum tersimpan. ` +
+            'Perbaiki lewat tombol Rincian di kartunya.',
+        );
+        setForm(FORM_KOSONG);
+        return;
+      }
+    }
+
+    setKabar(`Lowongan “${form.nama.trim()}” dibuka.`);
+    setForm(FORM_KOSONG);
   }
 
   async function simpanRincian(b: BarisLowongan) {
     if (!draft) return;
 
-    const kuota = draft.kuota.trim() === '' ? null : Number(draft.kuota);
-    if (kuota !== null && (!Number.isInteger(kuota) || kuota < 1)) {
-      setError('Jumlah yang dicari harus bilangan bulat minimal 1.');
+    const kuota = bacaKuota(draft.kuota);
+    if (kuota === 'salah') {
+      setError('Jumlah yang dicari harus bilangan bulat antara 1 dan 999.');
       return;
     }
 
@@ -181,349 +286,639 @@ export default function LowonganManager({
     setKabar(`Rincian “${b.nama}” tersimpan.`);
   }
 
+  const dirinci = rinciId === null ? null : baris.find((b) => b.id === rinciId) ?? null;
+
   return (
     <>
-      <Panel className="mt-5">
-        <PanelHead judul="Daftar lowongan" hitung={`${baris.length} lowongan`}>
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              value={namaBaru}
-              onChange={(e) => setNamaBaru(e.target.value)}
-              placeholder="Nama lowongan baru"
-              maxLength={120}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300"
-            />
-            <button
-              onClick={async () => {
-                const out = await panggil(
-                  '/api/hrd/lowongan',
-                  { method: 'POST', body: JSON.stringify({ nama: namaBaru.trim() }) },
-                  'tambah',
-                );
-                if (out) setNamaBaru('');
-              }}
-              disabled={namaBaru.trim().length < 2 || busy === 'tambah'}
-              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
-            >
-              {busy === 'tambah' ? 'Menyimpan…' : 'Tambah'}
-            </button>
-          </div>
-        </PanelHead>
-
-        {error && <p className="border-b border-red-100 bg-red-50 px-5 py-3 text-sm text-red-700">{error}</p>}
-        {kabar && (
-          <p className="border-b border-brand-100 bg-brand-50 px-5 py-3 text-sm text-brand-700">
-            {kabar}
-          </p>
-        )}
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <TableHead>
-              <tr>
-                <th className={selKepala}>Lowongan</th>
-                <th className={selKepala}>Jenjang &amp; posisi</th>
-                <th className={selKepala}>Masa buka</th>
-                <th className={selKepala}>Dokumen &amp; tes</th>
-                <th className={selKepala}>Lamaran</th>
-                <th className={selKepala}>Kandidat</th>
-                <th className={`${selKepala} text-right`}>Aksi</th>
-              </tr>
-            </TableHead>
-            <tbody>
-              {baris.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="px-5 py-14 text-center text-slate-500">
-                    Belum ada lowongan. Tambahkan di atas, atau jalankan{' '}
-                    <code>npm run posisi:rapikan</code> untuk menyusunnya dari lamaran yang sudah
-                    tercatat.
-                  </td>
-                </tr>
-              )}
-
-              {baris.map((b) => (
-                <tr key={b.id} className="border-b border-slate-100 last:border-0 hover:bg-brand-50/60">
-                  <td className={selIsi}>
-                    {ubahId === b.id ? (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <input
-                          value={ubahNama}
-                          onChange={(e) => setUbahNama(e.target.value)}
-                          maxLength={120}
-                          className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
-                        />
-                        <button
-                          onClick={async () => {
-                            const out = await panggil(
-                              `/api/hrd/lowongan/${b.id}`,
-                              {
-                                method: 'POST',
-                                body: JSON.stringify({ action: 'RENAME', nama: ubahNama.trim() }),
-                              },
-                              `rename-${b.id}`,
-                            );
-                            if (out) setUbahId(null);
-                          }}
-                          disabled={ubahNama.trim().length < 2}
-                          className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
-                        >
-                          Simpan
-                        </button>
-                        <button
-                          onClick={() => setUbahId(null)}
-                          className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
-                        >
-                          Batal
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium text-slate-900">{b.nama}</span>
-                        <Pil text={LABEL_STATUS_LOWONGAN[b.status]} cls={WARNA_STATUS[b.status]} />
-                      </div>
-                    )}
-                  </td>
-
-                  <td className={selIsi}>
-                    {b.jabatan || b.posisi ? (
-                      <span className="text-slate-700">
-                        {b.jabatan ?? '—'} · {b.posisi ?? '—'}
-                      </span>
-                    ) : (
-                      <span className="text-slate-400">belum dirinci</span>
-                    )}
-                  </td>
-
-                  <td className={`${selIsi} whitespace-nowrap text-slate-600`}>
-                    {b.openAt || b.closeAt ? (
-                      <>
-                        {tanggalTampil(b.openAt)} – {tanggalTampil(b.closeAt)}
-                      </>
-                    ) : (
-                      <span className="text-slate-400">tanpa batas</span>
-                    )}
-                    {b.kuota !== null && (
-                      <span className="ml-2 tabular-nums text-slate-400">· cari {b.kuota}</span>
-                    )}
-                  </td>
-
-                  {/*
-                    BACA-SAJA sejak 26 Agustus 2026 — yang mengubahnya tab
-                    "Pemetaan lowongan" di halaman Dokumen & Form. Tetap
-                    ditampilkan di sini karena pertanyaan "lowongan ini sudah
-                    siap dikirimi pelamar atau belum" dibaca justru sambil
-                    memandang daftar lowongannya, bukan sambil menyusun naskah.
-                    Ketiganya di satu sel, bukan tiga kolom: ketiganya menjawab
-                    satu pertanyaan yang sama.
-                  */}
-                  <td className={selIsi}>
-                    <span className="block text-xs">
-                      {b.naskahId === null ? (
-                        <span className="text-amber-700">⚠ naskah belum dipilih</span>
-                      ) : (
-                        <span className={b.naskahSiap ? 'text-slate-600' : 'text-amber-700'}>
-                          Naskah: {b.naskahJudul ?? '(tanpa judul)'}
-                          {!b.naskahSiap && ' ⚠ belum terbit'}
-                        </span>
-                      )}
-                      <span className="mt-0.5 block text-slate-400">
-                        Form:{' '}
-                        {b.paketForm.length === 0
-                          ? 'tidak ada'
-                          : b.paketForm.map((f) => f.judul + (f.siap ? '' : ' ⚠')).join(' · ')}
-                      </span>
-                      <span className="mt-0.5 block text-slate-400">
-                        Tes:{' '}
-                        {b.paket.length === 0
-                          ? 'belum diatur'
-                          : b.paket.map((p) => p.nama + (p.aktif ? '' : ' ⚠')).join(' · ')}
-                      </span>
-                    </span>
-
-                    <Link
-                      href="/hrd/screening"
-                      className="mt-1.5 inline-block text-xs font-semibold text-brand-700 underline-offset-2 hover:underline"
-                    >
-                      Atur di Dokumen &amp; Form →
-                    </Link>
-                  </td>
-
-                  <td className={`${selIsi} tabular-nums text-slate-600`}>{b.lamaran}</td>
-                  <td className={`${selIsi} tabular-nums text-slate-600`}>{b.sesi}</td>
-                  <td className={`${selIsi} text-right`}>
-                    <div className="flex flex-wrap justify-end gap-1.5">
-                      <button
-                        onClick={() => bukaRincian(b)}
-                        className={
-                          rinciId === b.id
-                            ? 'rounded-lg border border-brand-600 bg-brand-50 px-2.5 py-1.5 text-xs font-semibold text-brand-700'
-                            : tombolKecil
-                        }
-                      >
-                        Rincian
-                      </button>
-                      <button
-                        onClick={() => {
-                          setUbahId(b.id);
-                          setUbahNama(b.nama);
-                          setGabungId(null);
-                          setRinciId(null);
-                        }}
-                        className={tombolKecil}
-                      >
-                        Ganti nama
-                      </button>
-                      <button
-                        onClick={() =>
-                          panggil(
-                            `/api/hrd/lowongan/${b.id}`,
-                            {
-                              method: 'POST',
-                              body: JSON.stringify({ action: 'AKTIF', aktif: !b.aktif }),
-                            },
-                            `aktif-${b.id}`,
-                          )
-                        }
-                        className={tombolKecil}
-                      >
-                        {b.aktif ? 'Tutup' : 'Buka lagi'}
-                      </button>
-                      {admin && baris.length > 1 && (
-                        <button
-                          onClick={() => {
-                            setGabungId(gabungId === b.id ? null : b.id);
-                            setGabungKe('');
-                            setUbahId(null);
-                            setRinciId(null);
-                          }}
-                          className={tombolKecil}
-                        >
-                          Gabungkan
-                        </button>
-                      )}
-                      {admin && b.lamaran + b.sesi === 0 && (
-                        <button
-                          onClick={() =>
-                            panggil(`/api/hrd/lowongan/${b.id}`, { method: 'DELETE' }, `hapus-${b.id}`)
-                          }
-                          className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-500"
-                        >
-                          Hapus
-                        </button>
-                      )}
-                    </div>
-
-                    {gabungId === b.id && (
-                      <div className="mt-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-left">
-                        <p className="text-xs text-amber-900">
-                          Seluruh lamaran dan kandidat <strong>{b.nama}</strong> dipindahkan ke
-                          lowongan yang dipilih, lalu <strong>{b.nama}</strong> dihapus.{' '}
-                          <strong>Tidak bisa dibatalkan.</strong>
-                        </p>
-                        <div className="mt-2 flex flex-wrap items-center gap-2">
-                          <select
-                            value={gabungKe}
-                            onChange={(e) => setGabungKe(e.target.value)}
-                            aria-label="Gabungkan ke lowongan"
-                            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
-                          >
-                            <option value="">— pilih lowongan tujuan —</option>
-                            {baris
-                              .filter((o) => o.id !== b.id)
-                              .map((o) => (
-                                <option key={o.id} value={o.id}>
-                                  {o.nama}
-                                </option>
-                              ))}
-                          </select>
-                          <button
-                            onClick={async () => {
-                              const out = await panggil(
-                                `/api/hrd/lowongan/${b.id}`,
-                                {
-                                  method: 'POST',
-                                  body: JSON.stringify({ action: 'GABUNG', keId: gabungKe }),
-                                },
-                                `gabung-${b.id}`,
-                              );
-                              if (out) {
-                                setGabungId(null);
-                                setKabar(
-                                  `“${out.dari}” digabungkan ke “${out.ke}” — ${out.lamaran} lamaran dan ${out.sesi} kandidat dipindahkan.`,
-                                );
-                              }
-                            }}
-                            disabled={!gabungKe || busy === `gabung-${b.id}`}
-                            className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
-                          >
-                            {busy === `gabung-${b.id}` ? 'Menggabungkan…' : 'Gabungkan sekarang'}
-                          </button>
-                          <button
-                            onClick={() => setGabungId(null)}
-                            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs"
-                          >
-                            Batal
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Panel>
-
-      {rinciId !== null && draft !== null && (
-        <EditorRincian
-          lowongan={baris.find((b) => b.id === rinciId)!}
-          draft={draft}
-          ubahDraft={ubahDraft}
-          menyimpan={busy?.startsWith('rinci-') ?? false}
-          onSimpan={() => simpanRincian(baris.find((b) => b.id === rinciId)!)}
-          onBatal={() => setRinciId(null)}
-        />
+      {error && (
+        <p className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-700">
+          {error}
+        </p>
+      )}
+      {kabar && (
+        <p className="mt-4 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-xs font-semibold text-brand-700">
+          {kabar}
+        </p>
       )}
 
-      {belumDipetakan.length > 0 && (
-        <Panel className="mt-5">
-          <PanelHead
-            judul="Ketikan lama yang belum masuk daftar"
-            hitung={`${belumDipetakan.length} ketikan`}
-          />
-          <div className="px-5 py-4">
-            <p className="mb-3 text-sm text-slate-600">
-              Lamaran ini tercatat sebelum daftar lowongan ada, jadi posisinya masih berupa ketikan
-              lepas dan <strong>belum ikut terhitung</strong> di laporan per lowongan. Jalankan{' '}
-              <code>npm run posisi:rapikan</code> sekali untuk memasukkan semuanya — perintah itu
-              menyusun daftar lowongan dari ketikan yang sudah ada, tanpa mengubah teks aslinya.
-            </p>
-            <ul className="flex flex-wrap gap-2">
-              {belumDipetakan.map((b) => (
-                <li
-                  key={b.teks}
-                  className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600"
-                >
-                  {b.teks}{' '}
-                  <span className="tabular-nums font-semibold text-slate-500">×{b.jumlah}</span>
-                </li>
-              ))}
-            </ul>
+      <div className="mt-5 grid grid-cols-1 items-start gap-5 lg:grid-cols-3">
+        {/* ---------- Kiri: kisi kartu lowongan ---------- */}
+        <div className="space-y-4 lg:col-span-2">
+          <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="relative flex-1">
+              <IconCari className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <input
+                value={cari}
+                onChange={(e) => setCari(e.target.value)}
+                placeholder="Cari lowongan, jenjang, atau posisi…"
+                aria-label="Cari lowongan"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-4 text-xs outline-none transition focus:border-brand-600 focus:bg-white"
+              />
+            </div>
+            <span className="shrink-0 text-[11px] font-semibold text-slate-400">
+              Menampilkan {tersaring.length} dari {baris.length}
+            </span>
           </div>
-        </Panel>
+
+          {baris.length === 0 ? (
+            <div className="rounded-xl border border-slate-200 bg-white p-12 text-center text-xs text-slate-400">
+              Belum ada lowongan. Buka satu lewat formulir di kanan, atau jalankan{' '}
+              <code>npm run posisi:rapikan</code> untuk menyusunnya dari lamaran yang sudah
+              tercatat.
+            </div>
+          ) : tersaring.length === 0 ? (
+            <div className="rounded-xl border border-slate-200 bg-white p-12 text-center text-xs text-slate-400">
+              Tidak ada lowongan yang cocok dengan “{cari}”.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {tersaring.map((b) => (
+                <KartuLowongan
+                  key={b.id}
+                  b={b}
+                  admin={admin}
+                  banyakBaris={baris.length > 1}
+                  busy={busy}
+                  sedangUbahNama={ubahId === b.id}
+                  ubahNama={ubahNama}
+                  setUbahNama={setUbahNama}
+                  sedangGabung={gabungId === b.id}
+                  gabungKe={gabungKe}
+                  setGabungKe={setGabungKe}
+                  sedangHapus={hapusId === b.id}
+                  daftarLain={baris.filter((o) => o.id !== b.id)}
+                  onRinci={() => {
+                    setRinciId(b.id);
+                    setDraft(draftDari(b));
+                    setUbahId(null);
+                    setGabungId(null);
+                    setHapusId(null);
+                  }}
+                  onMulaiUbahNama={() => {
+                    setUbahId(b.id);
+                    setUbahNama(b.nama);
+                    setGabungId(null);
+                    setHapusId(null);
+                  }}
+                  onBatalUbahNama={() => setUbahId(null)}
+                  onSimpanNama={async () => {
+                    const out = await panggil(
+                      `/api/hrd/lowongan/${b.id}`,
+                      {
+                        method: 'POST',
+                        body: JSON.stringify({ action: 'RENAME', nama: ubahNama.trim() }),
+                      },
+                      `rename-${b.id}`,
+                    );
+                    if (out) setUbahId(null);
+                  }}
+                  onToggleAktif={() =>
+                    panggil(
+                      `/api/hrd/lowongan/${b.id}`,
+                      { method: 'POST', body: JSON.stringify({ action: 'AKTIF', aktif: !b.aktif }) },
+                      `aktif-${b.id}`,
+                    )
+                  }
+                  onMulaiGabung={() => {
+                    setGabungId(gabungId === b.id ? null : b.id);
+                    setGabungKe('');
+                    setUbahId(null);
+                    setHapusId(null);
+                  }}
+                  onBatalGabung={() => setGabungId(null)}
+                  onMulaiHapus={() => {
+                    setHapusId(hapusId === b.id ? null : b.id);
+                    setUbahId(null);
+                    setGabungId(null);
+                  }}
+                  onBatalHapus={() => setHapusId(null)}
+                  onGabung={async () => {
+                    const out = await panggil(
+                      `/api/hrd/lowongan/${b.id}`,
+                      {
+                        method: 'POST',
+                        body: JSON.stringify({ action: 'GABUNG', keId: gabungKe }),
+                      },
+                      `gabung-${b.id}`,
+                    );
+                    if (out) {
+                      setGabungId(null);
+                      setKabar(
+                        `“${out.dari}” digabungkan ke “${out.ke}” — ${out.lamaran} lamaran dan ${out.sesi} kandidat dipindahkan.`,
+                      );
+                    }
+                  }}
+                  onHapus={async () => {
+                    const out = await panggil(
+                      `/api/hrd/lowongan/${b.id}`,
+                      { method: 'DELETE' },
+                      `hapus-${b.id}`,
+                    );
+                    if (out) {
+                      setHapusId(null);
+                      setKabar(`Lowongan “${b.nama}” dihapus.`);
+                    }
+                  }}
+                />
+              ))}
+            </div>
+          )}
+
+          {belumDipetakan.length > 0 && (
+            <div className={kartu}>
+              <p className={labelIsian}>
+                Ketikan lama yang belum masuk daftar ({belumDipetakan.length})
+              </p>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">
+                Lamaran ini tercatat sebelum daftar lowongan ada, jadi posisinya masih berupa
+                ketikan lepas dan <strong>belum ikut terhitung</strong> di laporan per lowongan.
+                Jalankan <code>npm run posisi:rapikan</code> sekali untuk memasukkan semuanya —
+                perintah itu menyusun daftar lowongan dari ketikan yang sudah ada, tanpa mengubah
+                teks aslinya.
+              </p>
+              <ul className="mt-3 flex flex-wrap gap-1.5">
+                {belumDipetakan.map((x) => (
+                  <li
+                    key={x.teks}
+                    className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] text-slate-600"
+                  >
+                    {x.teks}{' '}
+                    <span className="font-bold tabular-nums text-slate-500">×{x.jumlah}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+
+        {/* ---------- Kanan: buka lowongan baru ---------- */}
+        <div className={`${kartu} space-y-4 lg:sticky lg:top-5`}>
+          <div className="border-b border-slate-100 pb-3">
+            <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-800">
+              <IconLowongan className="h-4 w-4 text-brand-600" />
+              Buka lowongan baru
+            </h2>
+            <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+              Hanya <strong>nama</strong> yang wajib. Sisanya boleh menyusul lewat tombol Rincian —
+              lowongan baru muncul kapan saja, dan memaksa mengisi semuanya lebih dulu membuat
+              halaman ini macet di saat paling sibuk.
+            </p>
+          </div>
+
+          <div className="space-y-3">
+            <div>
+              <label className={labelIsian} htmlFor="baru-nama">
+                Nama lowongan
+              </label>
+              <input
+                id="baru-nama"
+                value={form.nama}
+                onChange={(e) => setForm({ ...form, nama: e.target.value })}
+                placeholder="Contoh: Staff IT"
+                maxLength={120}
+                className={`mt-1 ${kotakIsian}`}
+              />
+              <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
+                Inilah yang dicocokkan dengan ketikan di subjek email lamaran. Besar-kecil huruf
+                dan spasi berlebih diabaikan.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className={labelIsian} htmlFor="baru-jabatan">
+                  Jenjang jabatan
+                </label>
+                <input
+                  id="baru-jabatan"
+                  list="daftar-jenjang"
+                  value={form.jabatan}
+                  onChange={(e) => setForm({ ...form, jabatan: e.target.value })}
+                  placeholder="Staff"
+                  maxLength={80}
+                  className={`mt-1 ${kotakIsian}`}
+                />
+              </div>
+              <div>
+                <label className={labelIsian} htmlFor="baru-kuota">
+                  Dicari (orang)
+                </label>
+                <input
+                  id="baru-kuota"
+                  type="number"
+                  min={1}
+                  max={999}
+                  value={form.kuota}
+                  onChange={(e) => setForm({ ...form, kuota: e.target.value })}
+                  placeholder="—"
+                  className={`mt-1 ${kotakIsian} tabular-nums`}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className={labelIsian} htmlFor="baru-posisi">
+                Posisi
+              </label>
+              <input
+                id="baru-posisi"
+                value={form.posisi}
+                onChange={(e) => setForm({ ...form, posisi: e.target.value })}
+                placeholder="Data Analyst"
+                maxLength={120}
+                className={`mt-1 ${kotakIsian}`}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className={labelIsian} htmlFor="baru-buka">
+                  Tanggal buka
+                </label>
+                <input
+                  id="baru-buka"
+                  type="date"
+                  value={form.openAt}
+                  onChange={(e) => setForm({ ...form, openAt: e.target.value })}
+                  className={`mt-1 ${kotakIsian}`}
+                />
+              </div>
+              <div>
+                <label className={labelIsian} htmlFor="baru-tutup">
+                  Tanggal tutup
+                </label>
+                <input
+                  id="baru-tutup"
+                  type="date"
+                  value={form.closeAt}
+                  onChange={(e) => setForm({ ...form, closeAt: e.target.value })}
+                  className={`mt-1 ${kotakIsian}`}
+                />
+              </div>
+            </div>
+
+            <button
+              onClick={bukaLowongan}
+              disabled={form.nama.trim().length < 2 || busy === 'tambah' || busy === 'tambah-rinci'}
+              className={`w-full ${tombolUtama}`}
+            >
+              {busy === 'tambah' || busy === 'tambah-rinci' ? 'Menyimpan…' : '+ Buka lowongan'}
+            </button>
+          </div>
+
+          <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-[11px] leading-relaxed text-slate-600">
+            Naskah ketentuan, form screening, dan paket tesnya dipilih di halaman{' '}
+            <Link href="/hrd/screening" className="font-bold text-brand-700 hover:underline">
+              Dokumen &amp; Form
+            </Link>
+            , tab <strong>Pemetaan lowongan</strong>. Selama naskahnya belum dipilih, tautan
+            screening untuk lowongan ini <strong>akan ditolak</strong>.
+          </p>
+        </div>
+      </div>
+
+      {/* Daftar usulan jenjang, bukan daftar tertutup — jenjang di luar kelima
+          ini tetap boleh diketik. Ditaruh sekali di sini supaya formulir baru
+          dan jendela rincian sama-sama memakainya. */}
+      <datalist id="daftar-jenjang">
+        {JENJANG_JABATAN.map((j) => (
+          <option key={j} value={j} />
+        ))}
+      </datalist>
+
+      {dirinci && draft && (
+        <Modal tutup={() => setRinciId(null)} label={`Rincian ${dirinci.nama}`}>
+          <EditorRincian
+            lowongan={dirinci}
+            draft={draft}
+            ubahDraft={(bagian) => setDraft((d) => (d ? { ...d, ...bagian } : d))}
+            menyimpan={busy?.startsWith('rinci-') ?? false}
+            onSimpan={() => simpanRincian(dirinci)}
+            onBatal={() => setRinciId(null)}
+          />
+        </Modal>
       )}
     </>
   );
 }
 
 /**
- * Editor rincian satu lowongan.
+ * Satu lowongan sebagai kartu.
  *
- * Ditaruh di panel tersendiri di bawah tabel, bukan disisipkan sebagai baris di
- * dalamnya. Isinya terlalu lebar untuk satu sel, dan menyisipkannya membuat
- * seluruh kolom tabel bergeser tiap kali dibuka — persis keluhan yang membuat
- * "catat lamaran" nanti dijadikan jendela mengambang.
+ * Menggantikan satu baris tabel. Bedanya bukan cuma bentuk: pada baris tabel,
+ * naskah/form/tes berdesakan di satu sel sempit dan hampir selalu terpotong,
+ * sedangkan pertanyaan yang dibawa ketiganya — "sudah siap dikirimi pelamar
+ * atau belum" — justru yang paling sering dibaca di halaman ini.
+ */
+function KartuLowongan({
+  b,
+  admin,
+  banyakBaris,
+  busy,
+  sedangUbahNama,
+  ubahNama,
+  setUbahNama,
+  sedangGabung,
+  gabungKe,
+  setGabungKe,
+  sedangHapus,
+  daftarLain,
+  onRinci,
+  onMulaiUbahNama,
+  onBatalUbahNama,
+  onSimpanNama,
+  onToggleAktif,
+  onMulaiGabung,
+  onBatalGabung,
+  onGabung,
+  onMulaiHapus,
+  onBatalHapus,
+  onHapus,
+}: {
+  b: BarisLowongan;
+  admin: boolean;
+  banyakBaris: boolean;
+  busy: string | null;
+  sedangUbahNama: boolean;
+  ubahNama: string;
+  setUbahNama: (v: string) => void;
+  sedangGabung: boolean;
+  gabungKe: string;
+  setGabungKe: (v: string) => void;
+  sedangHapus: boolean;
+  daftarLain: BarisLowongan[];
+  onRinci: () => void;
+  onMulaiUbahNama: () => void;
+  onBatalUbahNama: () => void;
+  onSimpanNama: () => void;
+  onToggleAktif: () => void;
+  onMulaiGabung: () => void;
+  onBatalGabung: () => void;
+  onGabung: () => void;
+  onMulaiHapus: () => void;
+  onBatalHapus: () => void;
+  onHapus: () => void;
+}) {
+  const siap = b.naskahId !== null && b.naskahSiap;
+  const terpakai = b.lamaran + b.sesi;
+
+  return (
+    <div
+      className={`flex flex-col justify-between gap-4 rounded-xl border bg-white p-5 shadow-sm transition ${
+        b.aktif ? 'border-slate-200' : 'border-slate-200/60 opacity-75'
+      }`}
+    >
+      <div className="space-y-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1.5">
+            <div className="flex flex-wrap gap-1">
+              <span
+                className={`rounded border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${WARNA_STATUS[b.status]}`}
+              >
+                {LABEL_STATUS_LOWONGAN[b.status]}
+              </span>
+              {b.jabatan && (
+                <span className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-slate-600">
+                  {b.jabatan}
+                </span>
+              )}
+            </div>
+
+            {sedangUbahNama ? (
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <input
+                  value={ubahNama}
+                  onChange={(e) => setUbahNama(e.target.value)}
+                  maxLength={120}
+                  aria-label="Nama lowongan"
+                  className="min-w-0 flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs outline-none focus:border-brand-600"
+                />
+                <button
+                  onClick={onSimpanNama}
+                  disabled={ubahNama.trim().length < 2}
+                  className="rounded-lg bg-brand-600 px-2.5 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+                >
+                  Simpan
+                </button>
+                <button onClick={onBatalUbahNama} className={tombolKecil}>
+                  Batal
+                </button>
+              </div>
+            ) : (
+              <h3 className="pt-0.5 text-sm font-extrabold leading-snug text-slate-900">
+                {b.nama}
+              </h3>
+            )}
+
+            <p className="text-[11px] text-slate-400">
+              {b.posisi ? `Posisi: ${b.posisi}` : 'Posisi belum dirinci'}
+            </p>
+          </div>
+
+          {/* Saklar buka/tutup ditaruh di pojok, bentuknya saklar sungguhan —
+              inilah tindakan yang paling sering dipakai pada satu lowongan, dan
+              pada bentuk tabel ia tenggelam di antara lima tombol seukuran. */}
+          <button
+            onClick={onToggleAktif}
+            disabled={busy === `aktif-${b.id}`}
+            aria-pressed={b.aktif}
+            title={b.aktif ? 'Tutup lowongan' : 'Buka lagi'}
+            className={`relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-50 ${
+              b.aktif ? 'bg-brand-600' : 'bg-slate-300'
+            }`}
+          >
+            <span className="sr-only">{b.aktif ? 'Tutup lowongan' : 'Buka lagi'}</span>
+            <span
+              className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
+                b.aktif ? 'left-[1.375rem]' : 'left-0.5'
+              }`}
+            />
+          </button>
+        </div>
+
+        <dl className="space-y-1 text-[11px] text-slate-500">
+          <div className="flex justify-between gap-2">
+            <dt>Masa buka</dt>
+            <dd className="text-right font-semibold text-slate-700">
+              {b.openAt || b.closeAt
+                ? `${tanggalTampil(b.openAt)} – ${tanggalTampil(b.closeAt)}`
+                : 'tanpa batas'}
+            </dd>
+          </div>
+          <div className="flex justify-between gap-2">
+            <dt>Dicari</dt>
+            <dd className="text-right font-semibold tabular-nums text-slate-700">
+              {b.kuota === null ? '—' : `${b.kuota} orang`}
+            </dd>
+          </div>
+          <div className="flex justify-between gap-2">
+            <dt>Lamaran · kandidat</dt>
+            <dd className="text-right font-semibold tabular-nums text-slate-700">
+              {b.lamaran} · {b.sesi}
+            </dd>
+          </div>
+        </dl>
+
+        {/* Ringkasan pemetaan — BACA-SAJA. Yang mengubahnya halaman Dokumen &
+            Form; ketiganya menjawab satu pertanyaan yang sama, jadi satu kotak. */}
+        <div
+          className={`space-y-0.5 rounded-lg border px-2.5 py-2 text-[10px] leading-relaxed ${
+            siap ? 'border-slate-200 bg-slate-50 text-slate-600' : 'border-amber-200 bg-amber-50 text-amber-900'
+          }`}
+        >
+          <p className="font-bold">
+            {b.naskahId === null ? (
+              <>⚠ Naskah belum dipilih — tautan screening akan ditolak</>
+            ) : (
+              <>
+                Naskah: {b.naskahJudul ?? '(tanpa judul)'}
+                {!b.naskahSiap && ' ⚠ belum terbit'}
+              </>
+            )}
+          </p>
+          <p className={siap ? 'text-slate-400' : undefined}>
+            Form:{' '}
+            {b.paketForm.length === 0
+              ? 'tidak ada'
+              : b.paketForm.map((f) => f.judul + (f.siap ? '' : ' ⚠')).join(' · ')}
+          </p>
+          <p className={siap ? 'text-slate-400' : undefined}>
+            Tes:{' '}
+            {b.paket.length === 0
+              ? 'belum diatur'
+              : b.paket.map((p) => p.nama + (p.aktif ? '' : ' ⚠')).join(' · ')}
+          </p>
+          <Link
+            href="/hrd/screening"
+            className="inline-block pt-0.5 font-bold text-brand-700 underline-offset-2 hover:underline"
+          >
+            Atur di Dokumen &amp; Form →
+          </Link>
+        </div>
+      </div>
+
+      <div className="space-y-2 border-t border-slate-100 pt-3">
+        <div className="flex flex-wrap gap-1.5">
+          <button onClick={onRinci} className={tombolKecil}>
+            Rincian
+          </button>
+          <button onClick={onMulaiUbahNama} className={tombolKecil}>
+            Ganti nama
+          </button>
+          {admin && banyakBaris && (
+            <button onClick={onMulaiGabung} className={tombolKecil}>
+              Gabungkan
+            </button>
+          )}
+          {/*
+            Tombol Hapus SELALU muncul untuk admin, walau nanti ditolak.
+            Aturannya sama dengan hapus versi naskah di Dokumen & Form: alasan
+            penolakannya — berapa lamaran dan kandidat yang menunjuk lowongan ini,
+            dan apa yang benar dilakukan sebagai gantinya — justru itulah yang
+            perlu dibaca HRD. Menyembunyikan tombolnya hanya menyembunyikan
+            keterangan itu, lalu orangnya mengira fiturnya memang tidak ada.
+          */}
+          {admin && (
+            <button
+              onClick={onMulaiHapus}
+              className={
+                sedangHapus
+                  ? 'rounded-lg border border-red-300 bg-red-50 px-2.5 py-1.5 text-[11px] font-bold text-red-700'
+                  : 'rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold text-slate-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600'
+              }
+            >
+              Hapus
+            </button>
+          )}
+        </div>
+
+        {sedangHapus &&
+          (terpakai === 0 ? (
+            <div className="rounded-lg border border-red-300 bg-red-50 p-3">
+              <p className="text-[11px] leading-relaxed text-red-900">
+                <strong>{b.nama}</strong> dihapus dari daftar. Lowongan ini{' '}
+                <strong>belum pernah dipakai</strong> — tidak ada lamaran maupun kandidat yang
+                terpengaruh. <strong>Tidak bisa dibatalkan.</strong>
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                <button
+                  onClick={onHapus}
+                  disabled={busy === `hapus-${b.id}`}
+                  className="rounded-lg bg-red-600 px-2.5 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+                >
+                  {busy === `hapus-${b.id}` ? 'Menghapus…' : 'Hapus sekarang'}
+                </button>
+                <button onClick={onBatalHapus} className={`${tombolKecil} bg-white`}>
+                  Batal
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3">
+              <p className="text-[11px] leading-relaxed text-amber-900">
+                <strong>Tidak bisa dihapus.</strong> Ada{' '}
+                <strong className="tabular-nums">{b.lamaran} lamaran</strong> dan{' '}
+                <strong className="tabular-nums">{b.sesi} kandidat</strong> yang menunjuk lowongan
+                ini. Menghapusnya akan memutus hubungan itu tanpa peringatan apa pun, dan laporan
+                per lowongan untuk periode itu langsung berubah.
+              </p>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-amber-900">
+                Yang benar: <strong>Tutup</strong> lowongannya lewat saklar di atas — data lamanya
+                utuh dan bisa dibuka lagi kapan saja. Kalau ini sebenarnya lowongan yang sama
+                dengan yang lain, pakai <strong>Gabungkan</strong>.
+              </p>
+              <button onClick={onBatalHapus} className={`${tombolKecil} mt-2 bg-white`}>
+                Mengerti
+              </button>
+            </div>
+          ))}
+
+        {sedangGabung && (
+          <div className="rounded-lg border border-amber-300 bg-amber-50 p-3">
+            <p className="text-[11px] leading-relaxed text-amber-900">
+              Seluruh lamaran dan kandidat <strong>{b.nama}</strong> dipindahkan ke lowongan yang
+              dipilih, lalu <strong>{b.nama}</strong> dihapus.{' '}
+              <strong>Tidak bisa dibatalkan.</strong>
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <select
+                value={gabungKe}
+                onChange={(e) => setGabungKe(e.target.value)}
+                aria-label="Gabungkan ke lowongan"
+                className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px]"
+              >
+                <option value="">— pilih lowongan tujuan —</option>
+                {daftarLain.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.nama}
+                  </option>
+                ))}
+              </select>
+              <button
+                onClick={onGabung}
+                disabled={!gabungKe || busy === `gabung-${b.id}`}
+                className="rounded-lg bg-amber-600 px-2.5 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+              >
+                {busy === `gabung-${b.id}` ? 'Menggabungkan…' : 'Gabungkan'}
+              </button>
+              <button onClick={onBatalGabung} className={`${tombolKecil} bg-white`}>
+                Batal
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Editor rincian satu lowongan, sebagai jendela mengambang.
+ *
+ * Dulu panel di bawah tabel. Pada kisi kartu, panel di bawah berarti kartu yang
+ * sedang disunting bisa berada di luar layar — dan yang mengetik tidak punya
+ * cara memastikan sedang menyunting lowongan yang mana. Jendelanya menyebutkan
+ * namanya di kepala.
  */
 function EditorRincian({
   lowongan,
@@ -541,126 +936,120 @@ function EditorRincian({
   onBatal: () => void;
 }) {
   return (
-    <Panel className="mt-5 border-brand-300">
-      <PanelHead judul={`Rincian — ${lowongan.nama}`} hitung="tersimpan saat ditekan Simpan" />
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+      <div className="border-b border-slate-100 bg-slate-50/70 px-5 py-4">
+        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+          Rincian — {lowongan.nama}
+        </h2>
+        <p className="mt-1 text-[11px] text-slate-500">
+          Tersimpan saat ditekan Simpan. Semua isian boleh dikosongkan.
+        </p>
+      </div>
 
-      <div className="px-5 py-5">
-        <div className="max-w-2xl space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className={labelIsian} htmlFor={`jabatan-${lowongan.id}`}>
-                Jenjang jabatan
-              </label>
-              <input
-                id={`jabatan-${lowongan.id}`}
-                list="daftar-jenjang"
-                value={draft.jabatan}
-                onChange={(e) => ubahDraft({ jabatan: e.target.value })}
-                placeholder="Staff"
-                maxLength={80}
-                className={`mt-1 ${kotakIsian}`}
-              />
-              {/* Daftar usulan, bukan daftar tertutup — jenjang di luar kelima
-                  ini tetap boleh diketik. */}
-              <datalist id="daftar-jenjang">
-                {JENJANG_JABATAN.map((j) => (
-                  <option key={j} value={j} />
-                ))}
-              </datalist>
-            </div>
-
-            <div>
-              <label className={labelIsian} htmlFor={`posisi-${lowongan.id}`}>
-                Posisi
-              </label>
-              <input
-                id={`posisi-${lowongan.id}`}
-                value={draft.posisi}
-                onChange={(e) => ubahDraft({ posisi: e.target.value })}
-                placeholder="Data Analyst"
-                maxLength={120}
-                className={`mt-1 ${kotakIsian}`}
-              />
-            </div>
+      <div className="space-y-4 px-5 py-5">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className={labelIsian} htmlFor={`jabatan-${lowongan.id}`}>
+              Jenjang jabatan
+            </label>
+            <input
+              id={`jabatan-${lowongan.id}`}
+              list="daftar-jenjang"
+              value={draft.jabatan}
+              onChange={(e) => ubahDraft({ jabatan: e.target.value })}
+              placeholder="Staff"
+              maxLength={80}
+              className={`mt-1 ${kotakIsian}`}
+            />
           </div>
 
-          <p className="text-xs text-slate-500">
-            Nama lowongan <strong>{lowongan.nama}</strong> tidak ikut berubah. Ia jangkar seluruh
-            lamaran yang sudah tercatat — yang dirinci di sini adalah pecahannya, supaya bisa
-            ditampilkan sebagai daftar pilihan di form screening.
-          </p>
-
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div>
-              <label className={labelIsian} htmlFor={`buka-${lowongan.id}`}>
-                Tanggal buka
-              </label>
-              <input
-                id={`buka-${lowongan.id}`}
-                type="date"
-                value={draft.openAt}
-                onChange={(e) => ubahDraft({ openAt: e.target.value })}
-                className={`mt-1 ${kotakIsian}`}
-              />
-            </div>
-            <div>
-              <label className={labelIsian} htmlFor={`tutup-${lowongan.id}`}>
-                Tanggal tutup
-              </label>
-              <input
-                id={`tutup-${lowongan.id}`}
-                type="date"
-                value={draft.closeAt}
-                onChange={(e) => ubahDraft({ closeAt: e.target.value })}
-                className={`mt-1 ${kotakIsian}`}
-              />
-            </div>
-            <div>
-              <label className={labelIsian} htmlFor={`kuota-${lowongan.id}`}>
-                Dicari
-              </label>
-              <input
-                id={`kuota-${lowongan.id}`}
-                type="number"
-                min={1}
-                max={999}
-                value={draft.kuota}
-                onChange={(e) => ubahDraft({ kuota: e.target.value })}
-                placeholder="—"
-                className={`mt-1 ${kotakIsian} tabular-nums`}
-              />
-            </div>
+          <div>
+            <label className={labelIsian} htmlFor={`posisi-${lowongan.id}`}>
+              Posisi
+            </label>
+            <input
+              id={`posisi-${lowongan.id}`}
+              value={draft.posisi}
+              onChange={(e) => ubahDraft({ posisi: e.target.value })}
+              placeholder="Data Analyst"
+              maxLength={120}
+              className={`mt-1 ${kotakIsian}`}
+            />
           </div>
-
-          <p className="text-xs text-slate-500">
-            Tanggal tutup <strong>termasuk hari itu sendiri</strong> — lowongan yang ditutup 20
-            Agustus masih menerima lamaran sepanjang tanggal 20, menurut waktu Indonesia Barat.
-            Dikosongkan berarti tanpa batas.
-          </p>
-
-          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-600">
-            Naskah ketentuan, form screening, dan paket tes lowongan ini diatur di halaman{' '}
-            <Link href="/hrd/screening" className="font-semibold text-brand-700 hover:underline">
-              Dokumen &amp; Form
-            </Link>
-            , tab <strong>Pemetaan lowongan</strong> — di sana pustakanya ada di layar yang sama,
-            jadi naskah yang baru diterbitkan bisa langsung dipasang.
-          </p>
         </div>
+
+        <p className="text-[11px] leading-relaxed text-slate-500">
+          Nama lowongan <strong>{lowongan.nama}</strong> tidak ikut berubah. Ia jangkar seluruh
+          lamaran yang sudah tercatat — yang dirinci di sini adalah pecahannya, supaya bisa
+          ditampilkan sebagai daftar pilihan di form screening.
+        </p>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div>
+            <label className={labelIsian} htmlFor={`buka-${lowongan.id}`}>
+              Tanggal buka
+            </label>
+            <input
+              id={`buka-${lowongan.id}`}
+              type="date"
+              value={draft.openAt}
+              onChange={(e) => ubahDraft({ openAt: e.target.value })}
+              className={`mt-1 ${kotakIsian}`}
+            />
+          </div>
+          <div>
+            <label className={labelIsian} htmlFor={`tutup-${lowongan.id}`}>
+              Tanggal tutup
+            </label>
+            <input
+              id={`tutup-${lowongan.id}`}
+              type="date"
+              value={draft.closeAt}
+              onChange={(e) => ubahDraft({ closeAt: e.target.value })}
+              className={`mt-1 ${kotakIsian}`}
+            />
+          </div>
+          <div>
+            <label className={labelIsian} htmlFor={`kuota-${lowongan.id}`}>
+              Dicari
+            </label>
+            <input
+              id={`kuota-${lowongan.id}`}
+              type="number"
+              min={1}
+              max={999}
+              value={draft.kuota}
+              onChange={(e) => ubahDraft({ kuota: e.target.value })}
+              placeholder="—"
+              className={`mt-1 ${kotakIsian} tabular-nums`}
+            />
+          </div>
+        </div>
+
+        <p className="text-[11px] leading-relaxed text-slate-500">
+          Tanggal tutup <strong>termasuk hari itu sendiri</strong> — lowongan yang ditutup 20
+          Agustus masih menerima lamaran sepanjang tanggal 20, menurut waktu Indonesia Barat.
+          Dikosongkan berarti tanpa batas.
+        </p>
+
+        <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-[11px] leading-relaxed text-slate-600">
+          Naskah ketentuan, form screening, dan paket tes lowongan ini diatur di halaman{' '}
+          <Link href="/hrd/screening" className="font-bold text-brand-700 hover:underline">
+            Dokumen &amp; Form
+          </Link>
+          , tab <strong>Pemetaan lowongan</strong> — di sana pustakanya ada di layar yang sama, jadi
+          naskah yang baru diterbitkan bisa langsung dipasang.
+        </p>
       </div>
 
       <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 px-5 py-4">
-        <button onClick={onBatal} className="rounded-lg border border-slate-200 px-4 py-2 text-sm">
+        <button onClick={onBatal} className={tombolKecil}>
           Batal
         </button>
-        <button
-          onClick={onSimpan}
-          disabled={menyimpan}
-          className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
-        >
+        <button onClick={onSimpan} disabled={menyimpan} className={tombolUtama}>
           {menyimpan ? 'Menyimpan…' : 'Simpan rincian'}
         </button>
       </div>
-    </Panel>
+    </div>
   );
 }

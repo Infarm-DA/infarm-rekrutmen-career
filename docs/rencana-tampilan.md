@@ -180,13 +180,38 @@ mencentang, karena datanya memang tidak berurutan di sana.
 
 ## Tahap 4 — Lowongan (`/hrd/lowongan`)
 
-Sejak 26 Agustus 2026 halaman ini **hanya soal lowongannya sendiri** — pemetaan
-naskah/form/tes sudah pindah ke Tahap 3c. Yang tersisa untuk dirapikan:
+**✅ SELESAI 26 Agustus 2026.** Halaman ini sekarang hanya soal lowongannya
+sendiri — pemetaan naskah/form/tes sudah pindah ke Tahap 3c.
 
-Kartu lowongan dalam kisi 2/3, formulir "Tambah lowongan" menempel di 1/3 kanan.
-Tiap kartu memuat nama, jenjang, masa buka, jumlah dicari, dan **jumlah
-pelamarnya** — yang terakhir itu ada di mockup dan belum ada di kita, padahal
-angkanya sudah tersimpan.
+Bentuknya: **kartu lowongan dalam kisi 2/3**, formulir "Buka lowongan baru"
+menetap di **1/3 kanan** (`lg:sticky`). Tiap kartu memuat lencana status +
+jenjang, nama, posisi, masa buka, jumlah dicari, **jumlah lamaran & kandidat**,
+dan ringkasan naskah/form/tes yang baca-saja. Tabel tujuh kolom dibuang.
+
+Yang **berbeda dari mockup**, dan semuanya disengaja:
+
+| Di mockup | Di sini |
+|---|---|
+| Departemen & anggaran gaji di kartu | tidak ada — kolomnya belum ada di database (pertanyaan terbuka nomor 3) |
+| "Pilih template ujian" di formulir | pindah ke Dokumen & Form; formulir ini tidak menyentuh tes |
+| `window.confirm` sebelum hapus | tombol Hapus **hanya muncul** untuk lowongan yang belum pernah dipakai; yang sudah dipakai tidak punya tombolnya sama sekali |
+| Semua isian formulir wajib | hanya **nama** yang wajib — lowongan baru muncul saat rekrutmen sedang berjalan, dan formulir yang menuntut enam isian akan dilewati orang |
+
+Tiga tambahan yang tidak ada di mockup:
+
+- **Kotak pencarian + "Menampilkan N dari M"** — bentuk yang nanti jadi
+  `Cari.tsx` di Tahap 0c.
+- **Saklar buka/tutup** di pojok kartu, bentuknya saklar sungguhan. Inilah
+  tindakan yang paling sering dipakai pada satu lowongan; pada bentuk tabel ia
+  tenggelam di antara lima tombol seukuran.
+- **Jendela rincian mengambang**, menggantikan panel di bawah tabel. Pada kisi
+  kartu, panel di bawah berarti kartu yang sedang disunting bisa berada di luar
+  layar — dan yang mengetik tidak punya cara memastikan sedang menyunting
+  lowongan yang mana.
+
+Keterangan panjang di kepala halaman dipindah ke `Rincian` (tertutup), dan dua
+peringatannya ke `Peringatan` (kalimat pertamanya tetap terlihat) — sama seperti
+halaman Dokumen & Form.
 
 ---
 
@@ -239,7 +264,8 @@ Kecil-kecil, boleh dikerjakan kapan saja:
    Dokumen & Form?~~ — **dijawab 26 Agustus 2026: pindah.** Lihat Tahap 3c.
 2. **Bagan corong** — empat tahap besar, atau lima belas apa adanya?
 3. **Rincian lowongan** — mockup menyimpan departemen dan anggaran gaji; kita
-   tidak. Perlu?
+   tidak. Perlu? *(Kalau ya, itu migrasi + dua kolom baru, bukan penyelarasan
+   tampilan. Kartu lowongan sudah punya tempatnya.)*
 4. **Identitas yang bisa diubah** — mockup memperbolehkan HRD mengganti nama
    perusahaan, subjudul, dan warna logo dari layar. Fitur baru, bukan tampilan.
 
@@ -248,6 +274,10 @@ Kecil-kecil, boleh dikerjakan kapan saja:
 ## Urutan yang disarankan
 
 Tahap 0 → 1 → 3 → 4 → 6 → 5 → 2.
+
+Keadaan 26 Agustus 2026: **3a ✅, 3b 🟡, 3c ✅, 4 ✅, 0c sebagian.** Berikutnya
+yang paling menguntungkan adalah **Tahap 1** — halaman yang dibuka HRD tiap
+hari, dan satu-satunya yang bilah tabnya membungkus jadi tiga baris.
 
 Tahap 2 ditaruh terakhir bukan karena tidak berguna, melainkan karena ia
 menyusun ulang satu halaman utuh sementara enam tahap lain hanya merapikan.

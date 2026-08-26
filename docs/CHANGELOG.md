@@ -77,6 +77,66 @@ menambah dependensi).
 kartu gaya lama. Bentuknya tidak berubah, cuma kepadatan tulisannya. Dicatat
 sebagai Tahap 3b di `rencana-tampilan.md`.
 
+### Halaman Lowongan jadi kartu + formulir menetap
+
+Tabel tujuh kolom diganti **kisi kartu 2/3 dengan formulir "Buka lowongan baru"
+menetap di 1/3 kanan**, mengikuti `ui-reference`. Sejak pemetaan naskah/form/tes
+pindah, yang dikerjakan orang di halaman ini hampir selalu membuka lowongan
+baru — dan pada bentuk tabel, isiannya cuma satu kotak sempit yang menumpang di
+kepala panel dan hanya muat nama.
+
+Formulir barunya menerima **nama, jenjang jabatan, posisi, jumlah dicari, dan
+masa buka** sekaligus. **Hanya nama yang wajib**: lowongan baru muncul justru
+saat rekrutmen sedang berjalan, dan formulir yang menuntut enam isian akan
+dilewati orang. Kalau rinciannya ditolak, lowongannya **tetap terbentuk** dan
+kabarnya menyebutkan itu — membatalkan pembuatan karena satu tanggal keliru
+berarti mengetik ulang namanya.
+
+Tiap kartu memuat lencana status + jenjang, nama, posisi, masa buka, jumlah
+dicari, jumlah lamaran & kandidat, dan ringkasan naskah/form/tes yang baca-saja.
+Kotaknya **berubah amber** kalau naskahnya belum dipilih atau belum terbit.
+
+Tiga hal yang berubah cara pakainya:
+
+- **Ada kotak pencarian** beserta "Menampilkan N dari M". Sebelumnya tidak ada
+  sama sekali.
+- **Buka/tutup jadi saklar** di pojok kartu. Inilah tindakan yang paling sering
+  dipakai pada satu lowongan; di tabel ia tenggelam di antara lima tombol
+  seukuran.
+- **Rincian jadi jendela mengambang.** Pada kisi kartu, panel di bawah berarti
+  kartu yang sedang disunting bisa berada di luar layar, dan yang mengetik tidak
+  punya cara memastikan sedang menyunting lowongan yang mana.
+
+**Departemen dan anggaran gaji tidak ikut diambil** dari mockup — kolomnya belum
+ada di database, dan menambahkannya adalah migrasi, bukan penyelarasan tampilan.
+Masih jadi pertanyaan terbuka nomor 3.
+
+### Hapus lowongan: tombolnya tidak lagi disembunyikan, dan tidak lagi seketika
+
+Dua perbaikan pada fitur yang sebenarnya sudah ada tapi hampir tidak bisa
+ditemukan.
+
+**Tombol Hapus sekarang selalu muncul untuk administrator.** Sebelumnya ia hanya
+tampil kalau lowongannya belum pernah dipakai sama sekali — jadi HRD tidak punya
+cara mengetahui bahwa fiturnya ada, apalagi kenapa lowongan ini tidak bisa
+dihapus sementara yang di sebelahnya bisa. Aturannya sekarang sama dengan hapus
+versi naskah di Dokumen & Form: **penolakannya sendiri yang perlu dibaca.**
+
+| Keadaan lowongan | Yang muncul saat Hapus ditekan |
+|---|---|
+| Belum pernah dipakai | kotak **merah** + tombol "Hapus sekarang" |
+| Sudah ada lamaran / kandidat | kotak **amber** yang menyebut berapa lamaran dan berapa kandidat, lalu menyarankan **Tutup** atau **Gabungkan** — tanpa tombol hapus |
+
+**Menekan Hapus tidak lagi langsung menghapus.** Sebelumnya tombolnya memanggil
+penghapusan seketika: satu salah klik menghapus satu lowongan, dan itu tidak
+bisa dibatalkan. Sekarang ada penegasan di kartunya sendiri — bukan kotak bawaan
+peramban seperti mockup, karena kotak bawaan tidak bisa menyebutkan berapa
+lamaran yang terpengaruh.
+
+Aturannya sendiri **tidak berubah**: lowongan yang sudah dipakai tetap tidak bisa
+dihapus, dan yang menolaknya tetap server. Yang berubah cuma kapan alasannya
+sampai ke orang yang membacanya.
+
 ---
 
 ## 24 Agustus 2026

@@ -221,6 +221,49 @@ dua kali oleh dua orang HRD yang berbeda, lalu dikirimi dua link test.
 - [ ] **G36** Setelah semua lamaran diputuskan, saringan Belum discreening berbunyi "Semua sudah
       diputuskan", bukan halaman kosong tanpa penjelasan.
 
+## KL · Halaman Lowongan (bentuk kartu, 26 Agustus 2026)
+
+Tabel tujuh kolomnya diganti kisi kartu + formulir menetap di kanan. Yang diuji
+di sini **bentuknya**, bukan aturannya — aturan masa buka tetap diuji
+`npm run cek:lowongan`.
+
+- [ ] **KL1** Isi **hanya nama** di formulir kanan → tombol **Buka lowongan**
+      menyala, dan lowongannya terbentuk. Nama di bawah 2 huruf → tombol mati.
+- [ ] **KL2** Isi nama + jenjang + posisi + jumlah dicari + kedua tanggal →
+      **satu tekan** menghasilkan lowongan yang sudah lengkap rinciannya. Kartunya
+      langsung menampilkan semuanya.
+- [ ] **KL3** Isi tanggal tutup **lebih awal** dari tanggal buka → lowongannya
+      **tetap terbentuk**, tapi muncul kabar merah bahwa rinciannya belum
+      tersimpan beserta ajakan memperbaikinya lewat tombol Rincian. Periksa bahwa
+      lowongannya memang ada di daftar.
+- [ ] **KL4** Kotak pencarian menyaring menurut nama, jenjang, dan posisi.
+      Hitungan **"Menampilkan N dari M"** ikut berubah.
+- [ ] **KL5** **Saklar** di pojok kartu menutup lowongan sekali tekan; kartunya
+      meredup dan lencana statusnya berubah. Tekan lagi → terbuka kembali.
+- [ ] **KL6** Tombol **Rincian** membuka **jendela mengambang** yang menyebut nama
+      lowongannya di kepala. Esc menutup; menekan latar gelap menutup; menekan di
+      dalam isinya **tidak** menutup.
+- [ ] **KL7** Kotak ringkasan di kartu berlatar **amber** selama naskahnya belum
+      dipilih atau belum terbit, dan **abu** kalau sudah. Tautan "Atur di Dokumen
+      & Form" membuka halaman yang benar.
+- [ ] **KL8** Tombol **Gabungkan** hanya untuk admin, dan hanya kalau ada lebih
+      dari satu lowongan.
+- [ ] **KL9** Sebagai **admin**, tombol **Hapus** muncul di **setiap** kartu —
+      termasuk lowongan yang sudah punya lamaran. Sebagai HRD biasa, tombolnya
+      tidak ada, dan keterangan "Cara kerja halaman ini" menyebutkan bahwa
+      Hapus & Gabungkan khusus administrator.
+- [ ] **KL10** Tekan Hapus pada lowongan yang **belum pernah dipakai** → kotak
+      **merah** meminta penegasan. Menekan **Hapus sekarang** benar-benar
+      menghapusnya dan muncul kabar hijau. **Batal** menutup kotaknya tanpa
+      menghapus apa pun.
+- [ ] **KL11** Tekan Hapus pada lowongan yang **sudah punya lamaran atau
+      kandidat** → kotak **amber** menyebutkan berapa lamaran dan berapa
+      kandidat yang menunjuknya, lalu menyarankan **Tutup** atau **Gabungkan**.
+      **Tidak ada tombol hapus di kotak itu** — hanya "Mengerti".
+- [ ] **KL12** Menekan Hapus **tidak langsung menghapus**. Periksa ini
+      terang-terangan: satu tekan pada tombol Hapus tidak boleh mengubah apa pun
+      sebelum penegasannya ditekan.
+
 ## H · Navigasi
 
 - [ ] **H1** Menu aktif menyala sesuai halaman yang dibuka.

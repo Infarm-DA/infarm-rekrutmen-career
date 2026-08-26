@@ -3,6 +3,7 @@ import { requireHrd } from '@/lib/guards';
 import { statusLowongan } from '@/lib/lowongan';
 import { pilihanPustaka } from '@/lib/screening-paket';
 import { PageHeader } from '../_ui/StatTile';
+import { Peringatan, Rincian } from '../_ui/Rincian';
 import LowonganManager, { type BarisLowongan } from './LowonganManager';
 
 export const dynamic = 'force-dynamic';
@@ -128,39 +129,77 @@ export default async function LowonganPage() {
     <main className="w-full px-6 py-6 lg:px-8">
       <PageHeader
         judul="Lowongan"
+        lencana="penyiapan"
         keterangan="Daftar posisi yang dibuka beserta rinciannya. Naskah, form, dan paket tesnya dipetakan di halaman Dokumen & Form."
       />
 
-      <p className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600 shadow-sm">
-        Posisi masih boleh diketik bebas saat menangani lamaran — lowongan baru memang muncul kapan
-        saja, dan memaksa membuatnya dulu akan membuat halaman lamaran macet di saat paling sibuk.
-        Yang dikerjakan aplikasi: ketikan itu dicocokkan ke daftar ini dengan mengabaikan besar-kecil
-        huruf dan spasi berlebih, jadi ejaan yang sedikit berbeda jatuh ke baris yang sama.
-        Perbedaan yang lebih jauh — <strong>“Staff IT”</strong> dan <strong>“IT Support”</strong>,
-        misalnya — tetap jadi dua baris, dan hanya orang yang bisa memutuskan keduanya sama.
-        Untuk itulah tombol <strong>Gabungkan</strong>.
-      </p>
-
-      {belumRinci > 0 && (
-        <p className="mt-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-          <strong>{belumRinci} lowongan yang masih dibuka belum dirinci.</strong> Daftar ini
-          terbentuk sendiri dari ketikan di subjek email, jadi isinya masih berupa nama gabungan
-          seperti “Staff IT”. Memecahnya jadi <strong>jenjang jabatan</strong> + <strong>posisi</strong>{' '}
-          tidak bisa dilakukan mesin — hanya orang yang tahu keduanya sama atau bukan. Selama belum
-          dirinci, form screening tidak punya daftar pilihan yang bisa ditampilkan ke kandidat.
+      {/*
+        Keterangan yang selalu benar ditutup; peringatan yang menuntut tindakan
+        tetap terbaca. Yang tergeser oleh tiga paragraf di sini adalah kartu
+        lowongannya sendiri — hal yang sebenarnya dibuka orang di halaman ini.
+      */}
+      <Rincian judul="Cara kerja halaman ini" className="mt-4">
+        <p>
+          Posisi masih boleh <strong>diketik bebas</strong> saat menangani lamaran — lowongan baru
+          memang muncul kapan saja, dan memaksa membuatnya dulu akan membuat halaman lamaran macet
+          di saat paling sibuk.
         </p>
-      )}
-
-      {belumNaskah > 0 && (
-        <p className="mt-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-          <strong>
-            {belumNaskah} lowongan yang masih dibuka belum punya naskah perjanjian yang terbit.
-          </strong>{' '}
-          Tautan screening untuk lowongan itu <strong>akan ditolak</strong> beserta keterangannya —
-          lamaran tetap masuk seperti biasa, tapi tidak bisa dikirimi form. Pilih naskahnya di
-          halaman <strong>Dokumen &amp; Form</strong>, tab <strong>Pemetaan lowongan</strong>.
+        <p>
+          Ketikan itu dicocokkan ke daftar ini dengan mengabaikan besar-kecil huruf dan spasi
+          berlebih, jadi ejaan yang sedikit berbeda jatuh ke baris yang sama. Perbedaan yang lebih
+          jauh — <strong>“Staff IT”</strong> dan <strong>“IT Support”</strong>, misalnya — tetap
+          jadi dua baris, dan hanya orang yang bisa memutuskan keduanya sama. Untuk itulah tombol{' '}
+          <strong>Gabungkan</strong>.
         </p>
-      )}
+        <p>
+          <strong>Tutup</strong> berbeda dari <strong>Hapus</strong>: yang ditutup berhenti
+          diusulkan tapi data lamanya utuh dan bisa dibuka lagi kapan saja, sedangkan yang dihapus
+          hilang. Karena itu <strong>Hapus hanya berhasil untuk lowongan yang belum pernah
+          dipakai</strong> — begitu ada satu lamaran atau kandidat yang menunjuknya, aplikasi
+          menolak beserta keterangannya, dan yang benar adalah Tutup atau Gabungkan.
+          {user.role !== 'ADMIN' && (
+            <>
+              {' '}
+              Tombol Hapus dan Gabungkan hanya muncul untuk <strong>administrator</strong>:
+              keduanya tidak bisa dibatalkan.
+            </>
+          )}
+        </p>
+      </Rincian>
+
+      <div className="mt-3 space-y-3">
+        {belumRinci > 0 && (
+          <Peringatan
+            ringkas={
+              <>
+                <strong>{belumRinci} lowongan yang masih dibuka belum dirinci.</strong>
+              </>
+            }
+          >
+            Daftar ini terbentuk sendiri dari ketikan di subjek email, jadi isinya masih berupa nama
+            gabungan seperti “Staff IT”. Memecahnya jadi <strong>jenjang jabatan</strong> +{' '}
+            <strong>posisi</strong> tidak bisa dilakukan mesin — hanya orang yang tahu keduanya sama
+            atau bukan. Selama belum dirinci, form screening tidak punya daftar pilihan yang bisa
+            ditampilkan ke kandidat.
+          </Peringatan>
+        )}
+
+        {belumNaskah > 0 && (
+          <Peringatan
+            ringkas={
+              <>
+                <strong>
+                  {belumNaskah} lowongan yang masih dibuka belum punya naskah yang terbit.
+                </strong>
+              </>
+            }
+          >
+            Tautan screening untuk lowongan itu <strong>akan ditolak</strong> beserta keterangannya
+            — lamaran tetap masuk seperti biasa, tapi tidak bisa dikirimi form. Pilih naskahnya di
+            halaman <strong>Dokumen &amp; Form</strong>, tab <strong>Pemetaan lowongan</strong>.
+          </Peringatan>
+        )}
+      </div>
 
       <LowonganManager
         baris={baris}
