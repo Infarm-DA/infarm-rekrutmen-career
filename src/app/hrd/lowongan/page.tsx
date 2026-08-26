@@ -3,7 +3,7 @@ import { requireHrd } from '@/lib/guards';
 import { statusLowongan } from '@/lib/lowongan';
 import { pilihanPustaka } from '@/lib/screening-paket';
 import { PageHeader } from '../_ui/StatTile';
-import LowonganManager, { type BarisLowongan, type PilihanTest } from './LowonganManager';
+import LowonganManager, { type BarisLowongan } from './LowonganManager';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,15 +26,20 @@ function keIsoTanggal(nilai: Date | null): string | null {
  * Dua bagian alur rekrutmen bergantung padanya — daftar pilihan di form
  * screening, dan pengisian otomatis tes saat link dibuat.
  *
- * Sejak 22 Agustus 2026 di sini juga dipilih **naskah perjanjian** dan **paket
- * form** screening lowongan itu. Isinya disusun di halaman Dokumen & Form;
- * yang diputuskan di sini adalah kombinasinya — dan kombinasi itulah yang
- * menentukan apa yang benar-benar diterima satu pelamar.
+ * Sejak 26 Agustus 2026 pemilihan **naskah**, **form**, dan **paket tes** TIDAK
+ * lagi di sini — semuanya pindah ke tab "Pemetaan lowongan" di halaman Dokumen
+ * & Form, karena memilih dari pustaka menuntut pustakanya ada di layar yang
+ * sama. Yang tersisa di halaman ini adalah keterangan tentang lowongannya
+ * sendiri.
+ *
+ * Hasil pemetaannya tetap DIBACA di sini dan ditampilkan sebagai ringkasan:
+ * "lowongan ini sudah siap dikirimi pelamar atau belum" adalah pertanyaan yang
+ * dibaca sambil memandang daftar lowongan, bukan sambil menyusun naskah.
  */
 export default async function LowonganPage() {
   const user = await requireHrd();
 
-  const [posisi, definisiTest, pustaka] = await Promise.all([
+  const [posisi, pustaka] = await Promise.all([
     prisma.position.findMany({
       orderBy: [{ isActive: 'desc' }, { name: 'asc' }],
       select: {
@@ -58,14 +63,8 @@ export default async function LowonganPage() {
         _count: { select: { applications: true, sessions: true } },
       },
     }),
-    // Yang dimatikan ikut ditampilkan supaya paket lama tetap terbaca utuh —
-    // lihat catatan pada paketLowongan().
-    prisma.testDefinition.findMany({
-      orderBy: [{ isActive: 'desc' }, { name: 'asc' }],
-      select: { code: true, name: true, isActive: true, durationSeconds: true },
-    }),
-    // Isi pustaka naskah & form. Yang belum terbit ikut, dengan penandanya —
-    // lihat catatan pada `pilihanPustaka()`.
+    // Dipakai hanya untuk membaca JUDUL naskah & form yang sudah terpasang.
+    // Pemilihannya sendiri ada di halaman Dokumen & Form.
     pilihanPustaka(),
   ]);
 
@@ -122,13 +121,6 @@ export default async function LowonganPage() {
     }),
   }));
 
-  const pilihanTest: PilihanTest[] = definisiTest.map((t) => ({
-    kode: t.code,
-    nama: t.name,
-    aktif: t.isActive,
-    menit: Math.round(t.durationSeconds / 60),
-  }));
-
   const belumRinci = baris.filter((b) => b.aktif && (!b.jabatan || !b.posisi)).length;
   const belumNaskah = baris.filter((b) => b.aktif && !b.naskahSiap).length;
 
@@ -136,7 +128,7 @@ export default async function LowonganPage() {
     <main className="w-full px-6 py-6 lg:px-8">
       <PageHeader
         judul="Lowongan"
-        keterangan="Daftar posisi yang dibuka. Dipakai mengelompokkan lamaran dan kandidat."
+        keterangan="Daftar posisi yang dibuka beserta rinciannya. Naskah, form, dan paket tesnya dipetakan di halaman Dokumen & Form."
       />
 
       <p className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600 shadow-sm">
@@ -165,17 +157,13 @@ export default async function LowonganPage() {
             {belumNaskah} lowongan yang masih dibuka belum punya naskah perjanjian yang terbit.
           </strong>{' '}
           Tautan screening untuk lowongan itu <strong>akan ditolak</strong> beserta keterangannya —
-          lamaran tetap masuk seperti biasa, tapi tidak bisa dikirimi form. Pilih naskahnya lewat
-          tombol <strong>Rinci</strong> di bawah; isinya disusun di halaman{' '}
-          <strong>Dokumen &amp; Form</strong>.
+          lamaran tetap masuk seperti biasa, tapi tidak bisa dikirimi form. Pilih naskahnya di
+          halaman <strong>Dokumen &amp; Form</strong>, tab <strong>Pemetaan lowongan</strong>.
         </p>
       )}
 
       <LowonganManager
         baris={baris}
-        pilihanTest={pilihanTest}
-        pilihanNaskah={pustaka.naskah}
-        pilihanForm={pustaka.form}
         belumDipetakan={belumDipetakan
           .filter((b) => b.positionApplied)
           .map((b) => ({ teks: b.positionApplied as string, jumlah: b._count._all }))}

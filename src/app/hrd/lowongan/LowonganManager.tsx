@@ -1,16 +1,10 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { JENJANG_JABATAN, LABEL_STATUS_LOWONGAN, type StatusLowongan } from '@/lib/lowongan';
 import { Panel, PanelHead, Pil, TableHead, selIsi, selKepala } from '../_ui/Panel';
-
-export type PilihanTest = {
-  kode: string;
-  nama: string;
-  aktif: boolean;
-  menit: number;
-};
 
 export type BarisLowongan = {
   id: string;
@@ -28,11 +22,11 @@ export type BarisLowongan = {
   paket: { kode: string; nama: string; aktif: boolean }[];
 
   // ----------------------------------------------------------------
-  // Naskah & form screening (22 Agustus 2026)
+  // Hasil pemetaan — BACA-SAJA di halaman ini sejak 26 Agustus 2026.
   //
-  // Keduanya menunjuk baris AKAR di pustaka, bukan versi tertentu — jadi
-  // menerbitkan versi baru langsung berlaku untuk semua lowongan yang
-  // memakainya, tanpa ada yang harus kembali ke halaman ini.
+  // Yang mengubahnya tab "Pemetaan lowongan" di Dokumen & Form. Ketiganya tetap
+  // dibaca di sini supaya daftar lowongan bisa menjawab "sudah siap dikirimi
+  // pelamar atau belum" tanpa berpindah halaman.
   // ----------------------------------------------------------------
 
   /** Akar naskah yang dipakai, atau null kalau belum dipilih. */
@@ -43,14 +37,6 @@ export type BarisLowongan = {
   naskahSiap: boolean;
   /** Paket form, urut sesuai urutan tampil di halaman kandidat. */
   paketForm: { akarId: string; judul: string; siap: boolean }[];
-};
-
-/** Satu pilihan di pustaka: yang disimpan adalah `akarId`-nya. */
-export type PilihanPustaka = {
-  akarId: string;
-  judul: string;
-  /** Nomor versi yang sedang aktif; null berarti belum ada yang terbit. */
-  versiAktif: number | null;
 };
 
 const WARNA_STATUS: Record<StatusLowongan, string> = {
@@ -82,11 +68,6 @@ type RincianDraft = {
   openAt: string;
   closeAt: string;
   kuota: string;
-  paket: string[];
-  /** Akar naskah; kosong berarti belum dipilih. */
-  naskahId: string;
-  /** Akar form, urut. */
-  paketForm: string[];
 };
 
 function draftDari(b: BarisLowongan): RincianDraft {
@@ -96,19 +77,23 @@ function draftDari(b: BarisLowongan): RincianDraft {
     openAt: b.openAt ?? '',
     closeAt: b.closeAt ?? '',
     kuota: b.kuota === null ? '' : String(b.kuota),
-    paket: b.paket.map((p) => p.kode),
-    naskahId: b.naskahId ?? '',
-    paketForm: b.paketForm.map((f) => f.akarId),
   };
 }
 
 /**
  * Kelola daftar lowongan: tambah, rinci, ganti nama, tutup, gabungkan, hapus.
  *
+ * Sejak 26 Agustus 2026 halaman ini TIDAK LAGI memilih naskah, form, maupun
+ * paket tes — semuanya pindah ke tab "Pemetaan lowongan" di halaman Dokumen &
+ * Form, karena memilih dari pustaka menuntut pustakanya ada di layar yang sama.
+ * Yang tersisa di sini: keterangan tentang lowongannya sendiri. Isinya tetap
+ * DITAMPILKAN sebagai ringkasan, karena "lowongan ini sudah siap dikirimi
+ * pelamar atau belum" adalah pertanyaan yang dibaca justru di daftar ini.
+ *
  * Tindakan yang mirip tapi akibatnya jauh berbeda, jadi masing-masing dijelaskan
  * di tempatnya:
  *
- *  - **Rincian** — jenjang, posisi, masa buka, dan paket tes. Bisa diubah kapan saja.
+ *  - **Rincian** — jenjang, posisi, masa buka, jumlah dicari. Bisa diubah kapan saja.
  *  - **Tutup** — lowongan tidak lagi diusulkan, data lama utuh. Bisa dibuka lagi.
  *  - **Ganti nama** — hanya tulisannya. Ditolak kalau bentrok dengan yang lain,
  *    karena "ganti nama sampai bertabrakan" sebenarnya penggabungan.
@@ -117,24 +102,10 @@ function draftDari(b: BarisLowongan): RincianDraft {
  */
 export default function LowonganManager({
   baris,
-  pilihanTest,
-  pilihanNaskah,
-  pilihanForm,
   belumDipetakan,
   admin,
 }: {
   baris: BarisLowongan[];
-  /** Seluruh test yang terdaftar, yang dimatikan sekalipun. */
-  pilihanTest: PilihanTest[];
-  /**
-   * Isi pustaka naskah & form — yang belum terbit IKUT, dengan penandanya.
-   *
-   * HRD sering menyiapkan lowongan dan naskahnya berbarengan, dan
-   * menyembunyikan yang masih draf berarti ia harus mengingat sendiri untuk
-   * kembali ke sini setelah menerbitkannya.
-   */
-  pilihanNaskah: PilihanPustaka[];
-  pilihanForm: PilihanPustaka[];
   /** Ketikan bebas dari lamaran lama yang belum punya lowongan bakunya. */
   belumDipetakan: { teks: string; jumlah: number }[];
   admin: boolean;
@@ -180,13 +151,6 @@ export default function LowonganManager({
     setDraft((d) => (d ? { ...d, ...bagian } : d));
   }
 
-  /**
-   * Menyimpan rincian dan paket sebagai DUA permintaan berurutan.
-   *
-   * Dipisah karena keduanya menyentuh hal yang berbeda dan salah satunya bisa
-   * ditolak sendiri — kode test yang tidak dikenal, misalnya. Kalau digabung,
-   * satu penolakan membuang juga isian tanggal yang sudah benar.
-   */
   async function simpanRincian(b: BarisLowongan) {
     if (!draft) return;
 
@@ -212,31 +176,6 @@ export default function LowonganManager({
       `rinci-${b.id}`,
     );
     if (!out) return;
-
-    const paketOut = await panggil(
-      `/api/hrd/lowongan/${b.id}`,
-      { method: 'POST', body: JSON.stringify({ action: 'PAKET', testCodes: draft.paket }) },
-      `paket-${b.id}`,
-    );
-    if (!paketOut) return;
-
-    // Naskah & form screening: permintaan ketiga, alasan yang sama seperti
-    // pemisahan di atas — pilihan naskah bisa ditolak sendiri (naskah yang
-    // dipilih ternyata sudah tidak ada), dan penolakannya tidak boleh ikut
-    // membuang tanggal yang sudah benar.
-    const screeningOut = await panggil(
-      `/api/hrd/lowongan/${b.id}`,
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          action: 'SCREENING',
-          naskahId: draft.naskahId || null,
-          formIds: draft.paketForm,
-        }),
-      },
-      `screening-${b.id}`,
-    );
-    if (!screeningOut) return;
 
     setRinciId(null);
     setKabar(`Rincian “${b.nama}” tersimpan.`);
@@ -285,7 +224,7 @@ export default function LowonganManager({
                 <th className={selKepala}>Lowongan</th>
                 <th className={selKepala}>Jenjang &amp; posisi</th>
                 <th className={selKepala}>Masa buka</th>
-                <th className={selKepala}>Paket tes</th>
+                <th className={selKepala}>Dokumen &amp; tes</th>
                 <th className={selKepala}>Lamaran</th>
                 <th className={selKepala}>Kandidat</th>
                 <th className={`${selKepala} text-right`}>Aksi</th>
@@ -368,46 +307,45 @@ export default function LowonganManager({
                     )}
                   </td>
 
+                  {/*
+                    BACA-SAJA sejak 26 Agustus 2026 — yang mengubahnya tab
+                    "Pemetaan lowongan" di halaman Dokumen & Form. Tetap
+                    ditampilkan di sini karena pertanyaan "lowongan ini sudah
+                    siap dikirimi pelamar atau belum" dibaca justru sambil
+                    memandang daftar lowongannya, bukan sambil menyusun naskah.
+                    Ketiganya di satu sel, bukan tiga kolom: ketiganya menjawab
+                    satu pertanyaan yang sama.
+                  */}
                   <td className={selIsi}>
-                    {b.paket.length === 0 ? (
-                      <span className="text-slate-400">belum diatur</span>
-                    ) : (
-                      <span className="flex flex-wrap gap-1">
-                        {b.paket.map((p, i) => (
-                          <span
-                            key={p.kode}
-                            title={p.aktif ? p.nama : `${p.nama} — test ini sedang dimatikan`}
-                            className={`rounded-full px-2 py-0.5 text-xs ${
-                              p.aktif ? 'bg-brand-100 text-brand-800' : 'bg-amber-100 text-amber-800'
-                            }`}
-                          >
-                            {i + 1}. {p.nama}
-                            {!p.aktif && ' ⚠'}
-                          </span>
-                        ))}
-                      </span>
-                    )}
-
-                    {/* Naskah & form screening ditaruh di sel yang sama dengan
-                        paket tes, bukan di kolom sendiri: ketiganya menjawab
-                        satu pertanyaan — "apa yang diterima kandidat lowongan
-                        ini" — dan memisahkannya membuat HRD harus menyandingkan
-                        dua kolom untuk tahu apakah lowongannya sudah siap. */}
-                    <span className="mt-1.5 block text-xs">
+                    <span className="block text-xs">
                       {b.naskahId === null ? (
                         <span className="text-amber-700">⚠ naskah belum dipilih</span>
                       ) : (
-                        <span className={b.naskahSiap ? 'text-slate-500' : 'text-amber-700'}>
+                        <span className={b.naskahSiap ? 'text-slate-600' : 'text-amber-700'}>
                           Naskah: {b.naskahJudul ?? '(tanpa judul)'}
                           {!b.naskahSiap && ' ⚠ belum terbit'}
                         </span>
                       )}
-                      {b.paketForm.length > 0 && (
-                        <span className="mt-0.5 block text-slate-400">
-                          Form: {b.paketForm.map((f) => f.judul + (f.siap ? '' : ' ⚠')).join(' · ')}
-                        </span>
-                      )}
+                      <span className="mt-0.5 block text-slate-400">
+                        Form:{' '}
+                        {b.paketForm.length === 0
+                          ? 'tidak ada'
+                          : b.paketForm.map((f) => f.judul + (f.siap ? '' : ' ⚠')).join(' · ')}
+                      </span>
+                      <span className="mt-0.5 block text-slate-400">
+                        Tes:{' '}
+                        {b.paket.length === 0
+                          ? 'belum diatur'
+                          : b.paket.map((p) => p.nama + (p.aktif ? '' : ' ⚠')).join(' · ')}
+                      </span>
                     </span>
+
+                    <Link
+                      href="/hrd/screening"
+                      className="mt-1.5 inline-block text-xs font-semibold text-brand-700 underline-offset-2 hover:underline"
+                    >
+                      Atur di Dokumen &amp; Form →
+                    </Link>
                   </td>
 
                   <td className={`${selIsi} tabular-nums text-slate-600`}>{b.lamaran}</td>
@@ -542,15 +480,7 @@ export default function LowonganManager({
           lowongan={baris.find((b) => b.id === rinciId)!}
           draft={draft}
           ubahDraft={ubahDraft}
-          pilihanTest={pilihanTest}
-          pilihanNaskah={pilihanNaskah}
-          pilihanForm={pilihanForm}
-          menyimpan={
-            busy?.startsWith('rinci-') ||
-            busy?.startsWith('paket-') ||
-            busy?.startsWith('screening-') ||
-            false
-          }
+          menyimpan={busy?.startsWith('rinci-') ?? false}
           onSimpan={() => simpanRincian(baris.find((b) => b.id === rinciId)!)}
           onBatal={() => setRinciId(null)}
         />
@@ -599,9 +529,6 @@ function EditorRincian({
   lowongan,
   draft,
   ubahDraft,
-  pilihanTest,
-  pilihanNaskah,
-  pilihanForm,
   menyimpan,
   onSimpan,
   onBatal,
@@ -609,47 +536,16 @@ function EditorRincian({
   lowongan: BarisLowongan;
   draft: RincianDraft;
   ubahDraft: (bagian: Partial<RincianDraft>) => void;
-  pilihanTest: PilihanTest[];
-  pilihanNaskah: PilihanPustaka[];
-  pilihanForm: PilihanPustaka[];
   menyimpan: boolean;
   onSimpan: () => void;
   onBatal: () => void;
 }) {
-  const terpilih = draft.paket;
-  const belumDipilih = pilihanTest.filter((t) => !terpilih.includes(t.kode));
-
-  const naskahDipilih = pilihanNaskah.find((n) => n.akarId === draft.naskahId) ?? null;
-  const formTerpilih = draft.paketForm;
-  const formBelumDipilih = pilihanForm.filter((f) => !formTerpilih.includes(f.akarId));
-
-  function geserForm(dari: number, ke: number) {
-    if (ke < 0 || ke >= formTerpilih.length) return;
-    const salinan = [...formTerpilih];
-    const [diambil] = salinan.splice(dari, 1);
-    salinan.splice(ke, 0, diambil);
-    ubahDraft({ paketForm: salinan });
-  }
-
-  const totalMenit = terpilih.reduce(
-    (n, kode) => n + (pilihanTest.find((t) => t.kode === kode)?.menit ?? 0),
-    0,
-  );
-
-  function geser(dari: number, ke: number) {
-    if (ke < 0 || ke >= terpilih.length) return;
-    const salinan = [...terpilih];
-    const [diambil] = salinan.splice(dari, 1);
-    salinan.splice(ke, 0, diambil);
-    ubahDraft({ paket: salinan });
-  }
-
   return (
     <Panel className="mt-5 border-brand-300">
       <PanelHead judul={`Rincian — ${lowongan.nama}`} hitung="tersimpan saat ditekan Simpan" />
 
-      <div className="grid gap-5 px-5 py-5 lg:grid-cols-2">
-        <div className="space-y-4">
+      <div className="px-5 py-5">
+        <div className="max-w-2xl space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className={labelIsian} htmlFor={`jabatan-${lowongan.id}`}>
@@ -741,239 +637,15 @@ function EditorRincian({
             Agustus masih menerima lamaran sepanjang tanggal 20, menurut waktu Indonesia Barat.
             Dikosongkan berarti tanpa batas.
           </p>
-        </div>
 
-        <div className="space-y-3">
-          <div>
-            <p className={labelIsian}>Paket tes</p>
-            <p className="mt-1 text-xs text-slate-500">
-              Tes yang harus dikerjakan pelamar lowongan ini, beserta urutannya. Ini{' '}
-              <strong>usulan</strong>: layar pembuatan link mengisinya lebih dulu, dan HRD masih
-              boleh mengubahnya sebelum mengirim.
-            </p>
-          </div>
-
-          {terpilih.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400">
-              Belum ada tes dipilih.
-            </p>
-          ) : (
-            <ol className="space-y-1.5">
-              {terpilih.map((kode, i) => {
-                const t = pilihanTest.find((x) => x.kode === kode);
-                return (
-                  <li
-                    key={kode}
-                    className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2"
-                  >
-                    <span className="w-5 shrink-0 tabular-nums text-sm font-semibold text-slate-400">
-                      {i + 1}.
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm text-slate-800">
-                        {t?.nama ?? kode}
-                      </span>
-                      <span className="text-xs text-slate-400">
-                        {kode}
-                        {t && ` · ${t.menit} menit`}
-                        {t && !t.aktif && ' · sedang dimatikan'}
-                      </span>
-                    </span>
-                    <span className="flex shrink-0 gap-1">
-                      <button
-                        onClick={() => geser(i, i - 1)}
-                        disabled={i === 0}
-                        aria-label={`Naikkan ${t?.nama ?? kode}`}
-                        className="rounded-lg border border-slate-200 px-2 py-1 text-xs disabled:opacity-30"
-                      >
-                        ▲
-                      </button>
-                      <button
-                        onClick={() => geser(i, i + 1)}
-                        disabled={i === terpilih.length - 1}
-                        aria-label={`Turunkan ${t?.nama ?? kode}`}
-                        className="rounded-lg border border-slate-200 px-2 py-1 text-xs disabled:opacity-30"
-                      >
-                        ▼
-                      </button>
-                      <button
-                        onClick={() => ubahDraft({ paket: terpilih.filter((k) => k !== kode) })}
-                        aria-label={`Keluarkan ${t?.nama ?? kode}`}
-                        className="rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-500"
-                      >
-                        ✕
-                      </button>
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-
-          {terpilih.length > 0 && (
-            <p className="text-xs text-slate-500">
-              Perkiraan total pengerjaan{' '}
-              <strong className="tabular-nums">{totalMenit} menit</strong>.
-            </p>
-          )}
-
-          {belumDipilih.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {belumDipilih.map((t) => (
-                <button
-                  key={t.kode}
-                  onClick={() => ubahDraft({ paket: [...terpilih, t.kode] })}
-                  className={tombolKecil}
-                  title={t.aktif ? `${t.menit} menit` : 'Test ini sedang dimatikan'}
-                >
-                  + {t.nama}
-                  {!t.aktif && ' ⚠'}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {terpilih.some((k) => pilihanTest.find((t) => t.kode === k)?.aktif === false) && (
-            <p className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-              Ada tes di paket ini yang sedang <strong>dimatikan</strong>. Tes yang dimatikan tidak
-              bisa dikirim ke kandidat — pembuatan link akan menolaknya. Nyalakan tesnya, atau
-              keluarkan dari paket.
-            </p>
-          )}
-        </div>
-
-        {/* --- Naskah & form screening --- */}
-        <div className="space-y-3">
-          <div>
-            <p className={labelIsian}>Naskah perjanjian</p>
-            <p className="mt-1 text-xs text-slate-500">
-              Yang disetujui kandidat sebelum tes. <strong>Satu</strong> per lowongan — kalau jenjang
-              yang berbeda memakai naskah berbeda, buat naskahnya di halaman{' '}
-              <strong>Dokumen &amp; Form</strong>.
-            </p>
-            <select
-              value={draft.naskahId}
-              onChange={(e) => ubahDraft({ naskahId: e.target.value })}
-              aria-label="Naskah perjanjian"
-              className={`mt-2 ${kotakIsian}`}
-            >
-              <option value="">— belum dipilih —</option>
-              {pilihanNaskah.map((n) => (
-                <option key={n.akarId} value={n.akarId}>
-                  {n.judul}
-                  {n.versiAktif === null ? ' (belum terbit)' : ` (v${n.versiAktif})`}
-                </option>
-              ))}
-            </select>
-
-            {draft.naskahId === '' && (
-              <p className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                Tanpa naskah, <strong>tautan screening untuk lowongan ini akan ditolak</strong>
-                beserta keterangannya. Lamaran tetap bisa masuk seperti biasa.
-              </p>
-            )}
-
-            {naskahDipilih && naskahDipilih.versiAktif === null && (
-              <p className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                Naskah ini <strong>belum punya versi yang terbit</strong> — masih draf, dan draf
-                tidak bisa dibuka kandidat mana pun. Terbitkan dulu di halaman Dokumen &amp; Form.
-              </p>
-            )}
-          </div>
-
-          <div>
-            <p className={labelIsian}>Form pertanyaan</p>
-            <p className="mt-1 text-xs text-slate-500">
-              Boleh <strong>beberapa</strong>, dan boleh <strong>kosong</strong>: empat isian baku —
-              nama, jenjang jabatan, posisi, email — selalu ikut. Kandidat tetap menerima{' '}
-              <strong>satu tautan</strong>; urutan di bawah ini urutan tampilnya.
-            </p>
-
-            {formTerpilih.length === 0 ? (
-              <p className="mt-2 rounded-xl border border-dashed border-slate-300 px-3 py-4 text-center text-xs text-slate-400">
-                Belum ada form. Tautannya tetap sah — isinya naskah perjanjian dan empat isian baku.
-              </p>
-            ) : (
-              <ol className="mt-2 space-y-1.5">
-                {formTerpilih.map((akarId, i) => {
-                  const f = pilihanForm.find((x) => x.akarId === akarId);
-                  return (
-                    <li
-                      key={akarId}
-                      className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2"
-                    >
-                      <span className="w-5 shrink-0 tabular-nums text-sm font-semibold text-slate-400">
-                        {i + 1}.
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm text-slate-800">
-                          {f?.judul ?? akarId}
-                        </span>
-                        <span className="text-xs text-slate-400">
-                          {f?.versiAktif === null
-                            ? 'belum terbit — akan dilewati'
-                            : `v${f?.versiAktif}`}
-                        </span>
-                      </span>
-                      <span className="flex shrink-0 gap-1">
-                        <button
-                          onClick={() => geserForm(i, i - 1)}
-                          disabled={i === 0}
-                          aria-label={`Naikkan ${f?.judul ?? akarId}`}
-                          className="rounded-lg border border-slate-200 px-2 py-1 text-xs disabled:opacity-30"
-                        >
-                          ▲
-                        </button>
-                        <button
-                          onClick={() => geserForm(i, i + 1)}
-                          disabled={i === formTerpilih.length - 1}
-                          aria-label={`Turunkan ${f?.judul ?? akarId}`}
-                          className="rounded-lg border border-slate-200 px-2 py-1 text-xs disabled:opacity-30"
-                        >
-                          ▼
-                        </button>
-                        <button
-                          onClick={() =>
-                            ubahDraft({ paketForm: formTerpilih.filter((x) => x !== akarId) })
-                          }
-                          aria-label={`Keluarkan ${f?.judul ?? akarId}`}
-                          className="rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-500"
-                        >
-                          ✕
-                        </button>
-                      </span>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-
-            {formBelumDipilih.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {formBelumDipilih.map((f) => (
-                  <button
-                    key={f.akarId}
-                    onClick={() => ubahDraft({ paketForm: [...formTerpilih, f.akarId] })}
-                    className={tombolKecil}
-                    title={f.versiAktif === null ? 'Belum terbit — akan dilewati' : undefined}
-                  >
-                    + {f.judul}
-                    {f.versiAktif === null && ' ⚠'}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {formTerpilih.some(
-              (a) => pilihanForm.find((x) => x.akarId === a)?.versiAktif === null,
-            ) && (
-              <p className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                Ada form yang <strong>belum punya versi terbit</strong>. Form itu{' '}
-                <strong>dilewati</strong>, bukan menghalangi — tautannya tetap terbit, dan yang
-                dilewati disebutkan namanya saat tautan dibuat.
-              </p>
-            )}
-          </div>
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-600">
+            Naskah ketentuan, form screening, dan paket tes lowongan ini diatur di halaman{' '}
+            <Link href="/hrd/screening" className="font-semibold text-brand-700 hover:underline">
+              Dokumen &amp; Form
+            </Link>
+            , tab <strong>Pemetaan lowongan</strong> — di sana pustakanya ada di layar yang sama,
+            jadi naskah yang baru diterbitkan bisa langsung dipasang.
+          </p>
         </div>
       </div>
 

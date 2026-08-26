@@ -829,6 +829,10 @@ berganti, sedangkan judul naskah dikarang orang dan pasti disunting suatu hari.
 Aturannya di `src/lib/screening-paket.ts`. Inilah yang menjawab kebutuhan HRD
 "lowongan A memakai tes a,b,c dan form a,b,c".
 
+**Sejak 26 Agustus 2026 pemilihannya TIDAK di halaman Lowongan** — lihat
+"Pemetaan lowongan" di bawah. Halaman Lowongan tinggal mendaftar lowongannya dan
+menampilkan hasil pemetaannya sebagai ringkasan baca-saja.
+
 **Sejak 22 Agustus 2026 paket tes MENGIKAT pada jalur utama.** Tombol "Kirim
 link tes" di tab "Siap kirim tes" membacanya dari lowongan orang itu dan **tidak
 menanyakannya lagi** — pertanyaan yang muncul seratus kali dengan jawaban yang
@@ -1211,6 +1215,70 @@ panjang. Bidang kanan halaman tinggal satu tugas: **pratinjau**.
 ("v3 terbit, belum berlaku"). Tanpa itu, HRD menerbitkan v3 lalu kartunya tetap
 berbunyi "v2 berlaku" — terbaca seolah tombolnya tidak bekerja, dan yang
 berikutnya ditekan adalah Terbitkan sekali lagi.
+
+##### Pemetaan lowongan: tab ketiga di Dokumen & Form (26 Agustus 2026)
+
+`src/app/hrd/screening/PemetaanManager.tsx`. Di satu layar: pilih lowongan
+(chip), lalu naskahnya (satu), formnya (beberapa, urut), dan paket tesnya
+(beberapa, urut). Bidang kanan menampilkan **ringkasan apa yang akan diterima
+pelamar** lowongan itu.
+
+Sebelumnya ketiganya dipilih di editor rincian pada `/hrd/lowongan`. Pindahnya
+punya satu alasan: **memilih dari pustaka menuntut pustakanya ada di layar yang
+sama.** Menyusun naskah lalu memasangnya ke lowongan adalah satu pekerjaan yang
+utuh, dan memotongnya jadi dua halaman berarti bagian keduanya sering
+terlupakan — naskah terbit, tapi tidak ada satu lowongan pun yang memakainya,
+dan tidak ada error yang muncul saat itu terjadi.
+
+Ini menjawab pertanyaan terbuka nomor 1 pada `docs/rencana-tampilan.md`
+(Tahap 3c), dan mengikuti `ui-reference` yang memang menaruhnya di sana.
+
+**TIDAK ADA API BARU.** Disimpan lewat route lowongan yang sudah ada, dua
+permintaan berurutan: `PAKET` lalu `SCREENING`. Dipisah dengan alasan yang sama
+seperti di editor lama — paket tes bisa ditolak sendiri (kode tes yang sudah
+tidak ada), dan penolakan itu tidak boleh ikut membuang pilihan naskah yang
+sudah benar. Menambah satu `action` gabungan berarti dua jalan tulis untuk satu
+hal yang sama, dan keduanya pasti menyimpang.
+
+Lima hal yang jangan diubah tanpa membaca ini:
+
+- **Draf disimpan PER LOWONGAN**, bukan satu draf tunggal. HRD sering
+  membandingkan dua lowongan sebelum memutuskan; pilihan yang hilang begitu chip
+  lain ditekan adalah pekerjaan yang harus diulang tanpa ada yang
+  memberitahunya. Chip yang punya draf ditandai `•`.
+- **Urutan dan pilihan di SATU kotak.** Bentuk "centang di atas, daftar urut di
+  bawah" menampilkan satu hal yang sama dua kali di layar — yang menekan ✕ di
+  daftar bawah lalu menemukan centangnya masih menyala berhenti percaya pada
+  keduanya. Nomor urut tampil di dalam kotak centangnya sendiri.
+- **Lowongan yang sudah DITUTUP tetap ikut**, tidak disaring. Pertanyaan "waktu
+  itu dia menerima form yang mana" datang justru setelah lowongannya tutup.
+- **Daftar pilihan naskah & form diturunkan dari keluarga yang sudah disusun
+  halaman ini**, bukan dari `pilihanPustaka()` lagi. Dua kueri untuk satu daftar
+  berarti tab Pemetaan bisa menawarkan naskah yang tidak ada di tab sebelahnya,
+  dan tidak ada layar yang bisa menerangkan selisihnya.
+- **Angka pada tab memakai latar amber** kalau ada lowongan yang masih dibuka
+  tapi belum memilih naskah. Tautan screening lowongan itu akan ditolak, dan
+  judul tab tidak bisa mengatakannya.
+
+Tampilannya mengikuti `ui-reference/`: kartu putih `rounded-xl`, label huruf
+besar 10px, isi `text-xs`, dan kartu ringkasan **hijau tua** (`brand-900`) yang
+ikut menggulir di kanan. Mockup memakai `zinc-900` di sana; kita memakai
+`brand-900` supaya tetap di dalam palet perusahaan.
+
+Bilah sub-tabnya memakai **`src/app/hrd/_ui/Tab.tsx`** — bergaris bawah, bukan
+tombol berlatar penuh. Komponen bersama, bukan ditulis di halamannya: empat
+halaman akan memakainya, dan yang ditulis ulang tiap halaman suatu hari ada satu
+yang beda sendiri. Tiga hal yang **tidak** ada di mockup dan sengaja
+dipertahankan di sana — angka per tab, titik hijau "menunggu HRD", dan latar
+amber pada angkanya — ketiganya menjawab masalah yang nyata pada bilah yang
+tabnya banyak.
+
+Yang **tetap** di `/hrd/lowongan`: menambah lowongan, mengganti namanya,
+merinci jenjang & posisi, masa buka, jumlah yang dicari, menutup, menggabungkan,
+menghapus. Hasil pemetaannya **ditampilkan** di sana sebagai ringkasan
+baca-saja beserta tautan ke tab ini — "lowongan ini sudah siap dikirimi pelamar
+atau belum" adalah pertanyaan yang dibaca sambil memandang daftar lowongan,
+bukan sambil menyusun naskah.
 
 ##### Susunan naskah: penanda, bukan HTML (24 Agustus 2026)
 

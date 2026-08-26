@@ -7,7 +7,58 @@ mana?** Isinya selalu ditimpa, bukan ditumpuk — riwayatnya ada di `CHANGELOG.m
 
 ## Sedang Dikerjakan
 
-**Terakhir diperbarui: 24 Agustus 2026**
+**Terakhir diperbarui: 26 Agustus 2026**
+
+### Yang dikerjakan 26 Agustus
+
+Dua hal, keduanya **penataan layar** — tidak ada aturan, rumus, maupun tabel
+database yang berubah.
+
+**Pemetaan lowongan pindah ke halaman Dokumen & Form**, sebagai sub-tab ketiga
+(`src/app/hrd/screening/PemetaanManager.tsx`). Memilih naskah, form, dan paket
+tes untuk satu lowongan sekarang dikerjakan di sana; halaman Lowongan tinggal
+mendaftar lowongannya dan **menampilkan hasilnya baca-saja**.
+
+| | Keadaan |
+|---|---|
+| Tab baru "Pemetaan lowongan" | ✅ |
+| Editor lama di `/hrd/lowongan` **dicabut** | ✅ |
+| Ringkasan baca-saja + tautan di daftar lowongan | ✅ |
+| API baru | **tidak ada** — memakai `PAKET` + `SCREENING` yang sudah ada |
+| Migrasi | **tidak ada** |
+| `npm run typecheck` | bersih |
+| `npx next build` | berhasil |
+| Diuji terhadap database | ⬜ **belum** — KP4–KP4e di `uji-manual.md` |
+
+Tiga hal yang perlu diingat:
+
+- **Yang lama ikut dicabut, bukan dibiarkan berdampingan.** Dua tempat yang
+  menyimpan hal yang sama pasti berselisih suatu hari.
+- **Draf pemetaan disimpan per lowongan** selama layarnya terbuka — berpindah
+  chip tidak membuang pilihan yang belum disimpan.
+- Ini menjawab **pertanyaan terbuka nomor 1** pada `rencana-tampilan.md`
+  (Tahap 3c).
+
+**Penyelarasan tampilan mulai jalan** — Tahap 0c dan 3a selesai, 3b sebagian.
+
+| Tahap | Isinya | Keadaan |
+|---|---|---|
+| 0b | pasang `lucide-react` | ⬜ ditunda — ikon yang dibutuhkan sudah ada |
+| 0c | `Tab.tsx` — bilah sub-tab bergaris bawah | ✅ |
+| 0c | `Cari.tsx` — kotak pencarian bersama | ⬜ |
+| 3a | sub-tab Dokumen & Form disamakan | ✅ |
+| 3b | kepadatan tulisan | 🟡 tab Pemetaan saja |
+| 1, 2, 4, 5, 6 | halaman lain | ⬜ |
+
+`Tab.tsx` **belum dipasang di Progress rekrutmen**, dan di sanalah untungnya
+paling besar (lima belas tab yang membungkus jadi tiga baris). Bilah di sana
+membawa titik hijau, keterangan per tab, dan pengosongan centangan tiap ganti
+tab — jadi pemindahannya pekerjaan tersendiri, bukan penggantian kelas CSS.
+
+`NaskahManager.tsx` dan `FormManager.tsx` **belum disentuh**: 1.150 baris
+masing-masing, dan yang berbeda cuma kepadatan tulisannya. Jalan yang lebih
+murah kalau nanti dikerjakan: turunkan kepadatan di `Panel.tsx` sekali, seluruh
+dashboard ikut.
 
 ### Yang dikerjakan 24 Agustus
 

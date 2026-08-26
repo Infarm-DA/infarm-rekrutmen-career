@@ -1,0 +1,659 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useMemo, useState } from 'react';
+
+/** Satu lowongan beserta pemetaannya yang berlaku sekarang. */
+export type BarisPemetaan = {
+  id: string;
+  nama: string;
+  aktif: boolean;
+  jabatan: string | null;
+  posisi: string | null;
+  /** Akar naskah, atau null kalau belum dipilih. */
+  naskahId: string | null;
+  /** Akar form, URUT sesuai urutan tampil di halaman kandidat. */
+  formIds: string[];
+  /** Kode tes, URUT sesuai urutan pengerjaan. */
+  testCodes: string[];
+};
+
+/** Satu pilihan pustaka: yang disimpan `akarId`-nya, bukan id versinya. */
+export type PilihanDokumen = {
+  akarId: string;
+  judul: string;
+  /** Nomor versi yang sedang berlaku; null berarti belum ada yang terbit. */
+  versiAktif: number | null;
+};
+
+export type PilihanTest = {
+  kode: string;
+  nama: string;
+  aktif: boolean;
+  menit: number;
+};
+
+// Kepadatan tulisan mengikuti `ui-reference/`: label huruf besar 10px, isi
+// text-xs, kartu putih ber-`rounded-xl`. Ditulis sebagai konstanta supaya
+// keempatnya tidak menyimpang satu per satu saat disunting nanti.
+const kartu = 'rounded-xl border border-slate-200 bg-white p-5 shadow-sm';
+const kotakIsian =
+  'w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs outline-none transition focus:border-brand-600';
+const labelIsian = 'block text-[10px] font-bold uppercase tracking-wider text-slate-500';
+const catatan = 'mt-1 text-[11px] leading-relaxed text-slate-500';
+const kotakAmber =
+  'mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900';
+const kotakKosong =
+  'mt-2 rounded-lg border border-dashed border-slate-200 px-3 py-5 text-center text-[11px] text-slate-400';
+const geserKecil =
+  'rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] text-slate-500 disabled:opacity-30';
+
+/**
+ * Memetakan satu lowongan ke naskah, form, dan paket tesnya.
+ *
+ * Ditaruh di halaman Dokumen & Form, bukan di halaman Lowongan, karena yang
+ * dikerjakan di sini adalah **memilih dari pustaka** — dan pustakanya ada di
+ * halaman ini. Sebelumnya pemilihan itu menempel pada editor rincian lowongan,
+ * jadi menyusun naskah dan memasangnya ke lowongan berarti berpindah halaman
+ * bolak-balik sambil mengingat judul mana yang barusan diterbitkan.
+ *
+ * Yang TETAP di halaman Lowongan: menambah lowongan, merinci jenjang & posisi,
+ * masa buka, dan jumlah yang dicari. Itu keterangan tentang lowongannya sendiri;
+ * yang di sini keterangan tentang dokumen apa yang dikirimkan kepadanya.
+ *
+ * Susunan dua bidang 2:1 beserta kartu ringkasannya diambil dari
+ * `ui-reference/src/components/FormScreeningScreen.tsx` — ringkasan itu yang
+ * menjawab satu-satunya pertanyaan yang penting di layar ini: "kalau saya kirim
+ * sekarang, orangnya menerima apa?"
+ *
+ * Disimpan lewat DUA permintaan berurutan ke route lowongan yang sudah ada
+ * (`PAKET` lalu `SCREENING`), bukan satu tindakan baru. Alasannya sama seperti
+ * pemisahan di editor lama: paket tes bisa ditolak sendiri — kode tes yang sudah
+ * tidak ada, misalnya — dan penolakan itu tidak boleh ikut membuang pilihan
+ * naskah yang sudah benar.
+ */
+export default function PemetaanManager({
+  lowongan,
+  pilihanNaskah,
+  pilihanForm,
+  pilihanTest,
+}: {
+  lowongan: BarisPemetaan[];
+  pilihanNaskah: PilihanDokumen[];
+  pilihanForm: PilihanDokumen[];
+  pilihanTest: PilihanTest[];
+}) {
+  const router = useRouter();
+  const [pilihId, setPilihId] = useState<string | null>(lowongan[0]?.id ?? null);
+  const [cari, setCari] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [kabar, setKabar] = useState<string | null>(null);
+
+  // Draf per lowongan, bukan satu draf tunggal: HRD sering membandingkan dua
+  // lowongan sebelum memutuskan, dan pilihan yang hilang begitu chip lain
+  // ditekan berarti pekerjaan yang harus diulang tanpa ada yang memberitahunya.
+  const [draf, setDraf] = useState<
+    Record<string, { naskahId: string; formIds: string[]; testCodes: string[] }>
+  >({});
+
+  const terpilih = lowongan.find((l) => l.id === pilihId) ?? null;
+
+  const isi = terpilih
+    ? draf[terpilih.id] ?? {
+        naskahId: terpilih.naskahId ?? '',
+        formIds: terpilih.formIds,
+        testCodes: terpilih.testCodes,
+      }
+    : null;
+
+  const berubah =
+    terpilih !== null &&
+    isi !== null &&
+    (isi.naskahId !== (terpilih.naskahId ?? '') ||
+      isi.formIds.join('|') !== terpilih.formIds.join('|') ||
+      isi.testCodes.join('|') !== terpilih.testCodes.join('|'));
+
+  const tersaring = useMemo(() => {
+    const k = cari.trim().toLowerCase();
+    if (!k) return lowongan;
+    return lowongan.filter(
+      (l) =>
+        l.nama.toLowerCase().includes(k) ||
+        (l.jabatan ?? '').toLowerCase().includes(k) ||
+        (l.posisi ?? '').toLowerCase().includes(k),
+    );
+  }, [lowongan, cari]);
+
+  function ubah(bagian: Partial<{ naskahId: string; formIds: string[]; testCodes: string[] }>) {
+    if (!terpilih || !isi) return;
+    setDraf((d) => ({ ...d, [terpilih.id]: { ...isi, ...bagian } }));
+    setKabar(null);
+  }
+
+  function buangDraf(id: string) {
+    setDraf((d) => {
+      const sisa = { ...d };
+      delete sisa[id];
+      return sisa;
+    });
+  }
+
+  function geser<T>(daftar: T[], dari: number, ke: number): T[] {
+    if (ke < 0 || ke >= daftar.length) return daftar;
+    const salinan = [...daftar];
+    const [diambil] = salinan.splice(dari, 1);
+    salinan.splice(ke, 0, diambil);
+    return salinan;
+  }
+
+  async function simpan() {
+    if (!terpilih || !isi) return;
+    setBusy(true);
+    setError(null);
+    setKabar(null);
+
+    async function kirim(body: unknown): Promise<boolean> {
+      const res = await fetch(`/api/hrd/lowongan/${terpilih!.id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (res.ok) return true;
+      const json = (await res.json().catch(() => ({}))) as { message?: string };
+      setError(json.message ?? 'Tindakan gagal.');
+      return false;
+    }
+
+    const okPaket = await kirim({ action: 'PAKET', testCodes: isi.testCodes });
+    if (!okPaket) {
+      setBusy(false);
+      return;
+    }
+
+    const okScreening = await kirim({
+      action: 'SCREENING',
+      naskahId: isi.naskahId || null,
+      formIds: isi.formIds,
+    });
+    setBusy(false);
+    if (!okScreening) return;
+
+    // Draf dibuang supaya barisnya dibaca dari database lagi — kalau ditinggal,
+    // layar menampilkan pilihan yang kebetulan sama dengan yang tersimpan
+    // padahal sumbernya berbeda.
+    buangDraf(terpilih.id);
+    setKabar(`Pemetaan “${terpilih.nama}” tersimpan.`);
+    router.refresh();
+  }
+
+  const naskahDipilih = isi ? pilihanNaskah.find((n) => n.akarId === isi.naskahId) ?? null : null;
+
+  return (
+    <div className="mt-5 grid grid-cols-1 items-start gap-5 lg:grid-cols-3">
+      <div className="space-y-5 lg:col-span-2">
+        {/* --- Pemilih lowongan --- */}
+        <div className={kartu}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className={labelIsian}>Pilih lowongan untuk dipetakan</p>
+            <input
+              value={cari}
+              onChange={(e) => setCari(e.target.value)}
+              placeholder="Cari lowongan…"
+              aria-label="Cari lowongan"
+              className="w-44 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs outline-none transition focus:border-brand-600"
+            />
+          </div>
+
+          {lowongan.length === 0 ? (
+            <p className="py-8 text-center text-xs text-slate-400">
+              Belum ada lowongan. Tambahkan dulu di halaman <strong>Lowongan</strong>.
+            </p>
+          ) : tersaring.length === 0 ? (
+            <p className="py-8 text-center text-xs text-slate-400">
+              Tidak ada lowongan yang cocok dengan “{cari}”.
+            </p>
+          ) : (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {tersaring.map((l) => {
+                const aktifChip = l.id === pilihId;
+                return (
+                  <button
+                    key={l.id}
+                    onClick={() => {
+                      setPilihId(l.id);
+                      setError(null);
+                      setKabar(null);
+                    }}
+                    className={`rounded-lg border px-3 py-2 text-left text-xs font-bold transition ${
+                      aktifChip
+                        ? 'border-brand-600 bg-brand-600 text-white shadow-sm'
+                        : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    <span className="block">
+                      {l.nama}
+                      {l.naskahId === null && ' ⚠'}
+                      {draf[l.id] && ' •'}
+                    </span>
+                    <span
+                      className={`block text-[10px] font-medium ${
+                        aktifChip ? 'text-white/70' : 'text-slate-400'
+                      }`}
+                    >
+                      {l.jabatan || l.posisi
+                        ? `${l.jabatan ?? '—'} · ${l.posisi ?? '—'}`
+                        : 'belum dirinci'}
+                      {!l.aktif && ' · ditutup'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <p className="mt-3 text-[11px] text-slate-400">
+            <strong>⚠</strong> belum memilih naskah — tautan screeningnya akan ditolak.{' '}
+            <strong>•</strong> ada perubahan yang belum disimpan.
+          </p>
+        </div>
+
+        {/* --- Tiga bagian pemetaan --- */}
+        {terpilih && isi && (
+          <div className={`${kartu} space-y-6`}>
+            {error && (
+              <p className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
+                {error}
+              </p>
+            )}
+            {kabar && (
+              <p className="rounded-lg border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-xs font-semibold text-brand-700">
+                {kabar}
+              </p>
+            )}
+
+            {/* 1 · Naskah */}
+            <div>
+              <p className={labelIsian}>1 · Pilih naskah ketentuan</p>
+              <p className={catatan}>
+                Yang disetujui kandidat sebelum tes. <strong>Satu</strong> per lowongan.
+              </p>
+              <select
+                value={isi.naskahId}
+                onChange={(e) => ubah({ naskahId: e.target.value })}
+                aria-label="Naskah ketentuan"
+                className={`mt-2 ${kotakIsian} font-semibold text-slate-700`}
+              >
+                <option value="">— belum dipilih —</option>
+                {pilihanNaskah.map((n) => (
+                  <option key={n.akarId} value={n.akarId}>
+                    {n.judul}
+                    {n.versiAktif === null ? ' (belum terbit)' : ` (v${n.versiAktif} berlaku)`}
+                  </option>
+                ))}
+              </select>
+
+              {pilihanNaskah.length === 0 && (
+                <p className={kotakAmber}>
+                  Pustaka naskah masih kosong. Susun satu naskah di tab{' '}
+                  <strong>Naskah ketentuan</strong> lebih dulu.
+                </p>
+              )}
+
+              {isi.naskahId === '' && pilihanNaskah.length > 0 && (
+                <p className={kotakAmber}>
+                  Tanpa naskah, <strong>tautan screening untuk lowongan ini akan ditolak</strong>{' '}
+                  beserta keterangannya. Lamaran tetap bisa masuk seperti biasa.
+                </p>
+              )}
+
+              {naskahDipilih && naskahDipilih.versiAktif === null && (
+                <p className={kotakAmber}>
+                  Naskah ini <strong>belum punya versi yang terbit</strong> — masih draf, dan draf
+                  tidak bisa dibuka kandidat mana pun. Terbitkan dulu di tab{' '}
+                  <strong>Naskah ketentuan</strong>.
+                </p>
+              )}
+            </div>
+
+            {/* 2 · Form */}
+            <div>
+              <p className={labelIsian}>2 · Hubungkan form screening (boleh beberapa)</p>
+              <p className={catatan}>
+                Boleh <strong>kosong</strong>: empat isian baku — nama, jenjang jabatan, posisi,
+                email — selalu ikut. Kandidat tetap menerima <strong>satu tautan</strong>; angka di
+                dalam kotaknya urutan tampil.
+              </p>
+
+              {pilihanForm.length === 0 ? (
+                <p className={kotakKosong}>
+                  Pustaka form masih kosong. Tautannya tetap sah — isinya naskah dan empat isian
+                  baku.
+                </p>
+              ) : (
+                <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {pilihanForm.map((f) => {
+                    const urutan = isi.formIds.indexOf(f.akarId);
+                    const dicentang = urutan >= 0;
+                    return (
+                      <KartuPilih
+                        key={f.akarId}
+                        dicentang={dicentang}
+                        urutan={urutan}
+                        total={isi.formIds.length}
+                        judul={f.judul}
+                        keterangan={
+                          f.versiAktif === null
+                            ? 'belum terbit — akan dilewati'
+                            : `v${f.versiAktif} berlaku`
+                        }
+                        peringatan={f.versiAktif === null}
+                        onToggle={() =>
+                          ubah({
+                            formIds: dicentang
+                              ? isi.formIds.filter((x) => x !== f.akarId)
+                              : [...isi.formIds, f.akarId],
+                          })
+                        }
+                        onGeser={(arah) =>
+                          ubah({ formIds: geser(isi.formIds, urutan, urutan + arah) })
+                        }
+                      />
+                    );
+                  })}
+                </div>
+              )}
+
+              {isi.formIds.some(
+                (a) => pilihanForm.find((x) => x.akarId === a)?.versiAktif === null,
+              ) && (
+                <p className={kotakAmber}>
+                  Ada form yang <strong>belum punya versi terbit</strong>. Form itu{' '}
+                  <strong>dilewati</strong>, bukan menghalangi — tautannya tetap terbit, dan yang
+                  dilewati disebutkan namanya saat tautan dibuat.
+                </p>
+              )}
+            </div>
+
+            {/* 3 · Tes */}
+            <div>
+              <p className={labelIsian}>3 · Hubungkan paket tes psikometri</p>
+              <p className={catatan}>
+                Tes yang dikerjakan pelamar lowongan ini, beserta urutannya. Tombol{' '}
+                <strong>Kirim link tes</strong> membacanya dari sini dan tidak menanyakannya lagi.
+              </p>
+
+              {pilihanTest.length === 0 ? (
+                <p className={kotakKosong}>Belum ada test yang terdaftar.</p>
+              ) : (
+                <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {pilihanTest.map((t) => {
+                    const urutan = isi.testCodes.indexOf(t.kode);
+                    const dicentang = urutan >= 0;
+                    return (
+                      <KartuPilih
+                        key={t.kode}
+                        dicentang={dicentang}
+                        urutan={urutan}
+                        total={isi.testCodes.length}
+                        judul={t.nama}
+                        keterangan={`${t.kode} · ${t.menit} menit${
+                          t.aktif ? '' : ' · sedang dimatikan'
+                        }`}
+                        peringatan={!t.aktif}
+                        onToggle={() =>
+                          ubah({
+                            testCodes: dicentang
+                              ? isi.testCodes.filter((x) => x !== t.kode)
+                              : [...isi.testCodes, t.kode],
+                          })
+                        }
+                        onGeser={(arah) =>
+                          ubah({ testCodes: geser(isi.testCodes, urutan, urutan + arah) })
+                        }
+                      />
+                    );
+                  })}
+                </div>
+              )}
+
+              {isi.testCodes.some((k) => pilihanTest.find((t) => t.kode === k)?.aktif === false) && (
+                <p className={kotakAmber}>
+                  Ada tes di paket ini yang sedang <strong>dimatikan</strong>. Tes yang dimatikan
+                  tidak bisa dikirim ke kandidat — pembuatan link akan menolaknya. Nyalakan tesnya,
+                  atau keluarkan dari paket.
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-4">
+              {berubah && (
+                <button
+                  onClick={() => buangDraf(terpilih.id)}
+                  className="rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-600 transition hover:bg-slate-50"
+                >
+                  Kembalikan
+                </button>
+              )}
+              <button
+                onClick={simpan}
+                disabled={busy || !berubah}
+                className="rounded-lg bg-brand-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-brand-700 disabled:opacity-50"
+              >
+                {busy
+                  ? 'Menyimpan…'
+                  : berubah
+                    ? 'Simpan & terapkan pemetaan'
+                    : 'Tidak ada perubahan'}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* --- Ringkasan --- */}
+      <div className="lg:col-span-1">
+        <div className="sticky top-5 space-y-4 rounded-2xl border border-brand-800 bg-brand-900 p-5 text-white shadow-md">
+          <div>
+            <h3 className="text-[11px] font-bold uppercase tracking-widest text-brand-300">
+              Yang diterima pelamar
+            </h3>
+            {terpilih ? (
+              <p className="mt-1 text-sm font-extrabold text-white">{terpilih.nama}</p>
+            ) : (
+              <p className="mt-1 text-xs text-white/60">Pilih lowongan di sebelah kiri.</p>
+            )}
+          </div>
+
+          {terpilih && isi && (
+            <>
+              <dl className="space-y-4 border-t border-white/10 pt-4 text-xs">
+                <Ringkas nomor="01" judul="Naskah ketentuan">
+                  {naskahDipilih ? (
+                    <>
+                      {naskahDipilih.judul}
+                      {naskahDipilih.versiAktif === null && (
+                        <span className="text-amber-300"> ⚠ belum terbit</span>
+                      )}
+                    </>
+                  ) : (
+                    <span className="text-amber-300">⚠ belum dipilih — tautan akan ditolak</span>
+                  )}
+                </Ringkas>
+
+                <Ringkas nomor="02" judul={`Form screening (${isi.formIds.length})`}>
+                  {isi.formIds.length === 0 ? (
+                    <span className="text-white/50">Tidak ada — empat isian baku tetap ikut.</span>
+                  ) : (
+                    isi.formIds.map((a, i) => {
+                      const f = pilihanForm.find((x) => x.akarId === a);
+                      return (
+                        <p key={a}>
+                          {i + 1}. {f?.judul ?? a}
+                          {f?.versiAktif === null && (
+                            <span className="text-amber-300"> ⚠ dilewati</span>
+                          )}
+                        </p>
+                      );
+                    })
+                  )}
+                </Ringkas>
+
+                <Ringkas nomor="03" judul={`Paket tes (${isi.testCodes.length})`}>
+                  {isi.testCodes.length === 0 ? (
+                    <span className="text-white/50">Belum ada tes dipilih.</span>
+                  ) : (
+                    isi.testCodes.map((k, i) => {
+                      const t = pilihanTest.find((x) => x.kode === k);
+                      return (
+                        <p key={k}>
+                          {i + 1}. {t?.nama ?? k}
+                          {t && !t.aktif && <span className="text-amber-300"> ⚠ dimatikan</span>}
+                        </p>
+                      );
+                    })
+                  )}
+                </Ringkas>
+              </dl>
+
+              {isi.testCodes.length > 0 && (
+                <p className="border-t border-white/10 pt-3 text-[11px] text-white/70">
+                  Perkiraan total pengerjaan{' '}
+                  <strong className="tabular-nums text-white">
+                    {isi.testCodes.reduce(
+                      (n, k) => n + (pilihanTest.find((t) => t.kode === k)?.menit ?? 0),
+                      0,
+                    )}{' '}
+                    menit
+                  </strong>
+                  .
+                </p>
+              )}
+
+              {berubah && (
+                <p className="rounded-lg bg-amber-400/15 px-3 py-2 text-[11px] leading-relaxed text-amber-200">
+                  Ini <strong>belum tersimpan</strong>. Yang diterima kandidat masih pemetaan yang
+                  lama sampai tombol Simpan ditekan.
+                </p>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Satu baris bernomor di kartu ringkasan. */
+function Ringkas({
+  nomor,
+  judul,
+  children,
+}: {
+  nomor: string;
+  judul: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex gap-2.5">
+      <dt className="mt-0.5 shrink-0 text-xs font-bold text-brand-300">{nomor}.</dt>
+      <dd className="min-w-0 space-y-0.5">
+        <p className="font-extrabold text-white">{judul}</p>
+        <div className="text-[11px] leading-relaxed text-white/70">{children}</div>
+      </dd>
+    </div>
+  );
+}
+
+/**
+ * Satu kotak pilihan yang sekaligus menampilkan nomor urutnya.
+ *
+ * Urutan dan pilihan disatukan di satu kotak dengan sengaja: pada bentuk
+ * "centang di atas, daftar urut di bawah", satu hal yang sama muncul dua kali di
+ * layar, dan yang menekan tombol ✕ di daftar bawah lalu mencari centangnya yang
+ * masih menyala berhenti percaya pada keduanya.
+ *
+ * Mockup hanya mencentang tanpa urutan — di sana datanya memang tidak berurutan.
+ * Di aplikasi ini urutan form dan tes ikut tersimpan dan benar-benar menentukan
+ * apa yang dilihat kandidat, jadi ia harus terbaca dari kotaknya.
+ */
+function KartuPilih({
+  dicentang,
+  urutan,
+  total,
+  judul,
+  keterangan,
+  peringatan,
+  onToggle,
+  onGeser,
+}: {
+  dicentang: boolean;
+  /** Posisi dalam daftar terpilih, atau -1. */
+  urutan: number;
+  total: number;
+  judul: string;
+  keterangan: string;
+  peringatan: boolean;
+  onToggle: () => void;
+  onGeser: (arah: -1 | 1) => void;
+}) {
+  return (
+    <div
+      className={`flex items-start gap-3 rounded-lg border px-3 py-3 transition ${
+        dicentang
+          ? 'border-brand-300 bg-brand-50'
+          : 'border-slate-200 bg-slate-50 hover:bg-slate-100'
+      }`}
+    >
+      <button
+        onClick={onToggle}
+        aria-pressed={dicentang}
+        className="flex min-w-0 flex-1 items-start gap-3 text-left"
+      >
+        <span
+          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded text-[10px] font-extrabold tabular-nums ${
+            dicentang
+              ? 'bg-brand-600 text-white'
+              : 'border border-slate-300 bg-white text-transparent'
+          }`}
+        >
+          {dicentang ? urutan + 1 : '·'}
+        </span>
+        <span className="min-w-0 space-y-0.5">
+          <span
+            className={`block truncate text-xs font-bold leading-snug ${
+              dicentang ? 'text-brand-900' : 'text-slate-700'
+            }`}
+          >
+            {judul}
+          </span>
+          <span className={`block text-[10px] ${peringatan ? 'text-amber-700' : 'text-slate-400'}`}>
+            {peringatan && '⚠ '}
+            {keterangan}
+          </span>
+        </span>
+      </button>
+
+      {dicentang && total > 1 && (
+        <span className="flex shrink-0 flex-col gap-1">
+          <button
+            onClick={() => onGeser(-1)}
+            disabled={urutan === 0}
+            aria-label={`Naikkan ${judul}`}
+            className={geserKecil}
+          >
+            ▲
+          </button>
+          <button
+            onClick={() => onGeser(1)}
+            disabled={urutan === total - 1}
+            aria-label={`Turunkan ${judul}`}
+            className={geserKecil}
+          >
+            ▼
+          </button>
+        </span>
+      )}
+    </div>
+  );
+}

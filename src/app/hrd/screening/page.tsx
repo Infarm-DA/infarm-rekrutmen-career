@@ -12,6 +12,7 @@ import { Peringatan, Rincian } from '../_ui/Rincian';
 import PustakaScreening from './PustakaScreening';
 import type { KeluargaNaskah, VersiNaskah } from './NaskahManager';
 import type { KeluargaForm, VersiForm } from './FormManager';
+import type { BarisPemetaan, PilihanDokumen, PilihanTest } from './PemetaanManager';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,9 +26,14 @@ export const dynamic = 'force-dynamic';
  * mutakhir, melainkan naskah yang tidak pernah diperbarui.
  *
  * Sejak 22 Agustus 2026 isinya PUSTAKA, bukan satu form tunggal: HRD menyusun
- * beberapa naskah dan beberapa form, lalu memilih kombinasinya per lowongan di
- * `/hrd/lowongan`. Yang menentukan isi tautan satu kandidat adalah lowongan yang
- * dilamarnya, bukan "form yang sedang aktif".
+ * beberapa naskah dan beberapa form, lalu memilih kombinasinya per lowongan.
+ * Yang menentukan isi tautan satu kandidat adalah lowongan yang dilamarnya,
+ * bukan "form yang sedang aktif".
+ *
+ * Sejak 26 Agustus 2026 pemilihan kombinasi itu ada DI SINI (tab "Pemetaan
+ * lowongan"), bukan lagi di `/hrd/lowongan`. Yang dikerjakan di sana adalah
+ * mendaftar lowongannya; yang dikerjakan di sini memilih dari pustaka — dan
+ * pustakanya ada di halaman ini.
  *
  * Yang TIDAK ada di sini: pengiriman. Tautannya dikirim dari halaman Progress
  * rekrutmen.
@@ -35,21 +41,64 @@ export const dynamic = 'force-dynamic';
 export default async function ScreeningPage() {
   await requireHrd();
 
-  const [naskah, form, jenisForm, lowonganSiap, lowonganTotal, lowonganTanpaNaskah] =
-    await Promise.all([
-      daftarNaskah(),
-      daftarForm(),
-      daftarJenisForm(),
-    // Daftar pilihan jenjang & posisi di form kandidat berasal dari halaman
-    // Lowongan. Kalau belum ada satu pun yang dirinci, tautan tetap terbit tapi
-    // kandidat menemukan dua kotak pilihan yang kosong — dan itu tidak
-    // memunculkan error apa pun.
-      prisma.position.count({
-        where: { isActive: true, jabatan: { not: null }, posisi: { not: null } },
-      }),
-      prisma.position.count({ where: { isActive: true } }),
-      prisma.position.count({ where: { isActive: true, naskahId: null } }),
-    ]);
+  const [naskah, form, jenisForm, posisi, definisiTest] = await Promise.all([
+    daftarNaskah(),
+    daftarForm(),
+    daftarJenisForm(),
+    // Seluruh lowongan, yang sudah ditutup sekalipun: pemetaannya tetap perlu
+    // bisa dibaca setelah lowongannya tutup — pertanyaan "waktu itu dia
+    // menerima form yang mana" datang justru sesudahnya.
+    prisma.position.findMany({
+      orderBy: [{ isActive: 'desc' }, { name: 'asc' }],
+      select: {
+        id: true,
+        name: true,
+        isActive: true,
+        jabatan: true,
+        posisi: true,
+        naskahId: true,
+        screeningForms: { orderBy: { sequence: 'asc' }, select: { formId: true } },
+        tests: { orderBy: { sequence: 'asc' }, select: { testCode: true } },
+      },
+    }),
+    // Yang dimatikan ikut ditampilkan supaya paket lama tetap terbaca utuh —
+    // paket yang barisnya hilang dari layar terbaca seperti paket yang kosong.
+    prisma.testDefinition.findMany({
+      orderBy: [{ isActive: 'desc' }, { name: 'asc' }],
+      select: { code: true, name: true, isActive: true, durationSeconds: true },
+    }),
+  ]);
+
+  // Dua angka yang dipakai peringatan di bawah. Dihitung dari baris yang sudah
+  // dimuat, bukan lewat kueri hitung tersendiri — dua sumber untuk satu angka
+  // pasti berselisih suatu hari, dan yang membacanya tidak punya cara tahu mana
+  // yang benar.
+  const lowonganAktif = posisi.filter((p) => p.isActive);
+  const lowonganTotal = lowonganAktif.length;
+  const lowonganTanpaNaskah = lowonganAktif.filter((p) => p.naskahId === null).length;
+  // Daftar pilihan jenjang & posisi di form kandidat berasal dari rincian
+  // lowongan. Kalau belum ada satu pun yang dirinci, tautan tetap terbit tapi
+  // kandidat menemukan dua kotak pilihan yang kosong — dan itu tidak
+  // memunculkan error apa pun.
+  const lowonganSiap = lowonganAktif.filter((p) => p.jabatan && p.posisi).length;
+
+  const barisPemetaan: BarisPemetaan[] = posisi.map((p) => ({
+    id: p.id,
+    nama: p.name,
+    aktif: p.isActive,
+    jabatan: p.jabatan,
+    posisi: p.posisi,
+    naskahId: p.naskahId,
+    formIds: p.screeningForms.map((f) => f.formId),
+    testCodes: p.tests.map((t) => t.testCode),
+  }));
+
+  const pilihanTest: PilihanTest[] = definisiTest.map((t) => ({
+    kode: t.code,
+    nama: t.name,
+    aktif: t.isActive,
+    menit: Math.round(t.durationSeconds / 60),
+  }));
 
   const pilihanJenis: JenisFormPilihan[] = jenisForm.map((j) => ({
     id: j.id,
@@ -151,11 +200,37 @@ export default async function ScreeningPage() {
 
   const naskahTerbit = keluargaNaskah.filter((k) => k.versi.some((v) => v.dipakai)).length;
 
+  /**
+   * Daftar pilihan untuk tab Pemetaan, diturunkan dari keluarga yang sudah
+   * disusun di atas — bukan dari `pilihanPustaka()`.
+   *
+   * Dua kueri untuk satu daftar berarti tab Pemetaan bisa menawarkan naskah yang
+   * tidak ada di tab sebelahnya, dan tidak ada layar yang bisa menerangkan
+   * selisihnya. Yang belum terbit IKUT beserta penandanya: HRD sering menyiapkan
+   * lowongan dan naskahnya berbarengan, dan menyembunyikan yang masih draf
+   * berarti ia harus mengingat sendiri untuk kembali ke sini.
+   */
+  const asalVersi = (k: { versi: { versi: number | null; dipakai: boolean }[] }): number | null =>
+    k.versi.find((v) => v.dipakai)?.versi ?? null;
+
+  const pilihanNaskah: PilihanDokumen[] = keluargaNaskah.map((k) => ({
+    akarId: k.akarId,
+    judul: k.judul,
+    versiAktif: asalVersi(k),
+  }));
+
+  const pilihanForm: PilihanDokumen[] = keluargaForm.map((k) => ({
+    akarId: k.akarId,
+    judul: k.judul,
+    versiAktif: asalVersi(k),
+  }));
+
   return (
     <main className="w-full px-6 py-6 lg:px-8">
       <PageHeader
         judul="Dokumen & Form"
-        keterangan="Tulis naskah ketentuan, template formulir screening, lalu petakan naskah dan formulir secara dinamis untuk setiap lowongan"
+        lencana="penyiapan"
+        keterangan="Tulis naskah ketentuan dan form screening, lalu petakan naskah, form, serta paket tes untuk tiap lowongan"
       />
 
       {/*
@@ -165,9 +240,15 @@ export default async function ScreeningPage() {
       */}
       <Rincian judul="Cara kerja halaman ini" className="mt-4">
         <p>
-          Satu lowongan memakai <strong>satu naskah ketentuan</strong> dan boleh memakai{' '}
-          <strong>beberapa form</strong>. Kandidat menerima <strong>satu tautan</strong> yang memuat
-          semuanya berurutan. Pemilihannya di halaman <strong>Lowongan</strong>.
+          Satu lowongan memakai <strong>satu naskah ketentuan</strong>, boleh memakai{' '}
+          <strong>beberapa form</strong>, dan punya <strong>paket tesnya sendiri</strong>. Kandidat
+          menerima <strong>satu tautan</strong> yang memuat naskah dan formnya berurutan.
+          Pemilihannya di tab <strong>Pemetaan lowongan</strong>.
+        </p>
+        <p>
+          Lowongannya sendiri — namanya, jenjang, posisi, masa buka, jumlah yang dicari — diatur di
+          halaman <strong>Lowongan</strong>. Yang diatur di sini hanya dokumen apa yang dikirimkan
+          kepadanya.
         </p>
         <p>
           Versi yang sudah terbit <strong>tidak bisa diedit</strong>. Kandidat yang menekan “setuju”
@@ -190,8 +271,8 @@ export default async function ScreeningPage() {
               </>
             }
           >
-            Susun satu naskah di bawah, terbitkan, lalu pilih naskahnya di halaman{' '}
-            <strong>Lowongan</strong>.
+            Susun satu naskah di bawah, terbitkan, lalu pasangkan ke lowongannya di tab{' '}
+            <strong>Pemetaan lowongan</strong>.
           </Peringatan>
         )}
 
@@ -206,7 +287,7 @@ export default async function ScreeningPage() {
             }
           >
             Tautan screening untuk lowongan itu akan ditolak beserta keterangannya — pilih naskahnya
-            di halaman <strong>Lowongan</strong>.
+            di tab <strong>Pemetaan lowongan</strong>.
           </Peringatan>
         )}
 
@@ -226,6 +307,10 @@ export default async function ScreeningPage() {
         form={keluargaForm}
         jenis={pilihanJenis}
         isianBaku={ISIAN_BAKU.map((i) => ({ label: i.label, keterangan: i.keterangan }))}
+        lowongan={barisPemetaan}
+        pilihanNaskah={pilihanNaskah}
+        pilihanForm={pilihanForm}
+        pilihanTest={pilihanTest}
       />
     </main>
   );

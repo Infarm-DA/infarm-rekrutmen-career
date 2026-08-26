@@ -1,0 +1,178 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useMemo, useState } from 'react';
+import { Panel, PanelHead } from '../_ui/Panel';
+
+/** Satu lowongan beserta pemetaannya yang berlaku sekarang. */
+export type BarisPemetaan = {
+  id: string;
+  nama: string;
+  aktif: boolean;
+  jabatan: string | null;
+  posisi: string | null;
+  /** Akar naskah, atau null kalau belum dipilih. */
+  naskahId: string | null;
+  /** Akar form, URUT sesuai urutan tampil di halaman kandidat. */
+  formIds: string[];
+  /** Kode tes, URUT sesuai urutan pengerjaan. */
+  testCodes: string[];
+};
+
+/** Satu pilihan pustaka: yang disimpan `akarId`-nya, bukan id versinya. */
+export type PilihanDokumen = {
+  akarId: string;
+  judul: string;
+  /** Nomor versi yang sedang berlaku; null berarti belum ada yang terbit. */
+  versiAktif: number | null;
+};
+
+export type PilihanTest = {
+  kode: string;
+  nama: string;
+  aktif: boolean;
+  menit: number;
+};
+
+// Kepadatan tulisan mengikuti `ui-reference/`: label huruf besar 10–11px, isi
+// text-xs, kartu putih ber-`rounded-xl`. Ditulis sebagai konstanta supaya
+// ketiganya tidak menyimpang satu per satu saat disunting nanti.
+const kartu = 'rounded-xl border border-slate-200 bg-white p-5 shadow-sm';
+const kotakIsian =
+  'w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs outline-none transition focus:border-brand-600 focus:ring-1 focus:ring-brand-300';
+const labelIsian = 'block text-[10px] font-bold uppercase tracking-wider text-slate-500';
+const catatan = 'mt-1 text-[11px] leading-relaxed text-slate-500';
+const kotakAmber =
+  'mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900';
+const geserKecil =
+  'rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] text-slate-500 disabled:opacity-30';
+
+/**
+ * Memetakan satu lowongan ke naskah, form, dan paket tesnya.
+ *
+ * Ditaruh di halaman Dokumen & Form, bukan di halaman Lowongan, karena yang
+ * dikerjakan di sini adalah **memilih dari pustaka** — dan pustakanya ada di
+ * halaman ini. Sebelumnya pemilihan itu menempel pada editor rincian lowongan,
+ * jadi menyusun naskah dan memasangnya ke lowongan berarti berpindah halaman
+ * bolak-balik sambil mengingat judul mana yang barusan diterbitkan.
+ *
+ * Yang TETAP di halaman Lowongan: menambah lowongan, merinci jenjang & posisi,
+ * masa buka, dan jumlah yang dicari. Itu keterangan tentang lowongannya sendiri;
+ * yang di sini keterangan tentang dokumen apa yang dikirimkan kepadanya.
+ *
+ * Disimpan lewat DUA permintaan berurutan ke route lowongan yang sudah ada
+ * (`PAKET` lalu `SCREENING`), bukan satu tindakan baru. Alasannya sama seperti
+ * pemisahan di editor lama: paket tes bisa ditolak sendiri — kode tes yang sudah
+ * tidak ada, misalnya — dan penolakan itu tidak boleh ikut membuang pilihan
+ * naskah yang sudah benar.
+ */
+export default function PemetaanManager({
+  lowongan,
+  pilihanNaskah,
+  pilihanForm,
+  pilihanTest,
+}: {
+  lowongan: BarisPemetaan[];
+  pilihanNaskah: PilihanDokumen[];
+  pilihanForm: PilihanDokumen[];
+  pilihanTest: PilihanTest[];
+}) {
+  const router = useRouter();
+  const [pilihId, setPilihId] = useState<string | null>(lowongan[0]?.id ?? null);
+  const [cari, setCari] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [kabar, setKabar] = useState<string | null>(null);
+
+  // Draf per lowongan, bukan satu draf tunggal: HRD sering membandingkan dua
+  // lowongan sebelum memutuskan, dan pilihan yang hilang begitu chip lain
+  // ditekan berarti pekerjaan yang harus diulang tanpa ada yang memberitahunya.
+  const [draf, setDraf] = useState<Record<string, { naskahId: string; formIds: string[]; testCodes: string[] }>>({});
+
+  const terpilih = lowongan.find((l) => l.id === pilihId) ?? null;
+
+  const isi = terpilih
+    ? draf[terpilih.id] ?? {
+        naskahId: terpilih.naskahId ?? '',
+        formIds: terpilih.formIds,
+        testCodes: terpilih.testCodes,
+      }
+    : null;
+
+  const berubah =
+    terpilih !== null &&
+    isi !== null &&
+    (isi.naskahId !== (terpilih.naskahId ?? '') ||
+      isi.formIds.join('|') !== terpilih.formIds.join('|') ||
+      isi.testCodes.join('|') !== terpilih.testCodes.join('|'));
+
+  const tersaring = useMemo(() => {
+    const k = cari.trim().toLowerCase();
+    if (!k) return lowongan;
+    return lowongan.filter(
+      (l) =>
+        l.nama.toLowerCase().includes(k) ||
+        (l.jabatan ?? '').toLowerCase().includes(k) ||
+        (l.posisi ?? '').toLowerCase().includes(k),
+    );
+  }, [lowongan, cari]);
+
+  function ubah(bagian: Partial<{ naskahId: string; formIds: string[]; testCodes: string[] }>) {
+    if (!terpilih || !isi) return;
+    setDraf((d) => ({ ...d, [terpilih.id]: { ...isi, ...bagian } }));
+    setKabar(null);
+  }
+
+  function geser<T>(daftar: T[], dari: number, ke: number): T[] {
+    if (ke < 0 || ke >= daftar.length) return daftar;
+    const salinan = [...daftar];
+    const [diambil] = salinan.splice(dari, 1);
+    salinan.splice(ke, 0, diambil);
+    return salinan;
+  }
+
+  async function simpan() {
+    if (!terpilih || !isi) return;
+    setBusy(true);
+    setError(null);
+    setKabar(null);
+
+    async function kirim(body: unknown): Promise<boolean> {
+      const res = await fetch(`/api/hrd/lowongan/${terpilih!.id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (res.ok) return true;
+      const json = (await res.json().catch(() => ({}))) as { message?: string };
+      setError(json.message ?? 'Tindakan gagal.');
+      return false;
+    }
+
+    const okPaket = await kirim({ action: 'PAKET', testCodes: isi.testCodes });
+    if (!okPaket) {
+      setBusy(false);
+      return;
+    }
+
+    const okScreening = await kirim({
+      action: 'SCREENING',
+      naskahId: isi.naskahId || null,
+      formIds: isi.formIds,
+    });
+    setBusy(false);
+    if (!okScreening) return;
+
+    // Draf dibuang supaya baris berikutnya dibaca dari database lagi — kalau
+    // ditinggal, layar akan menampilkan pilihan yang kebetulan sama dengan yang
+    // tersimpan padahal sumbernya berbeda.
+    setDraf((d) => {
+      const sisa = { ...d };
+      delete sisa[terpilih!.id];
+      return sisa;
+    });
+    setKabar(`Pemetaan “${terpilih.nama}” tersimpan.`);
+    router.refresh();
+  }
+
+  const naskahDipilih = isi ? pilihanNaskah.find((n) => n.akarId === isi.naskahId) ?? null : null;

@@ -6,6 +6,79 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ---
 
+## 26 Agustus 2026
+
+### Pemetaan lowongan pindah ke halaman Dokumen & Form
+
+Memilih **naskah**, **form screening**, dan **paket tes** untuk satu lowongan
+sekarang dikerjakan di halaman **Dokumen & Form**, tab baru **“Pemetaan
+lowongan”** — bukan lagi lewat tombol *Rinci* di halaman Lowongan.
+
+Alasannya satu: memilih dari pustaka menuntut pustakanya ada di layar yang sama.
+Menyusun naskah lalu memasangkannya ke lowongan adalah satu pekerjaan yang utuh,
+dan memotongnya jadi dua halaman berarti bagian keduanya sering terlupakan —
+naskah terbit, tapi tidak ada satu lowongan pun yang memakainya, dan tidak ada
+error yang muncul saat itu terjadi.
+
+Bentuknya mengikuti `ui-reference`: pilih lowongan lewat chip di kiri, tiga
+bagian bernomor (naskah → form → tes) di bawahnya, dan **ringkasan “yang
+diterima pelamar”** yang ikut menggulir di kanan.
+
+Yang berubah bagi pemakainya:
+
+| | Sebelum | Sekarang |
+|---|---|---|
+| Memilih naskah, form, tes | Lowongan → Rinci | **Dokumen & Form → Pemetaan lowongan** |
+| Menambah & merinci lowongan | Lowongan | Lowongan — tidak berubah |
+| Melihat pemetaan yang berlaku | Lowongan | **keduanya** — di Lowongan baca-saja |
+
+**Halaman Lowongan tetap menampilkan hasilnya.** Kolom “Paket tes” diganti
+“Dokumen & tes”, berisi naskah + form + tes yang terpasang beserta tanda ⚠ dan
+tautan ke tab barunya. “Lowongan ini sudah siap dikirimi pelamar atau belum”
+adalah pertanyaan yang dibaca sambil memandang daftar lowongan, bukan sambil
+menyusun naskah.
+
+Aturan yang dijaga di layar barunya:
+
+- **Draf disimpan per lowongan.** Berpindah chip tidak membuang pilihan yang
+  belum disimpan; yang punya perubahan ditandai `•`.
+- **Lowongan yang sudah ditutup ikut ditampilkan** — pertanyaan “waktu itu dia
+  menerima form yang mana” datang justru sesudahnya.
+- **Angka pada tab berubah amber** kalau ada lowongan yang masih dibuka tapi
+  belum memilih naskah, karena tautan screening lowongan itu akan ditolak.
+- **Tidak ada API baru.** Disimpan lewat route lowongan yang sudah ada, dua
+  permintaan berurutan, supaya paket tes yang ditolak tidak ikut membuang
+  pilihan naskah yang sudah benar.
+
+Ini menjawab pertanyaan terbuka nomor 1 pada `rencana-tampilan.md` (Tahap 3c).
+
+### Bilah sub-tab bergaris bawah
+
+Tampilan halaman Dokumen & Form disamakan dengan `ui-reference/`:
+
+- **Sub-tabnya bergaris bawah**, bukan tombol berlatar penuh — tinggi bilahnya
+  separuh, dan tabnya digulir mendatar alih-alih membungkus jadi beberapa baris.
+  Komponennya baru dan **dipakai bersama**, `src/app/hrd/_ui/Tab.tsx`, supaya
+  halaman lain tidak menulis ulang bentuknya sendiri-sendiri.
+- **Judul halaman boleh membawa lencana** — "Dokumen & Form · penyiapan".
+  Menyebut peran halamannya, bukan mengulang judulnya.
+- **Tab Pemetaan lowongan memakai kepadatan mockup**: kartu putih, label huruf
+  besar 10px, isi `text-xs`, dan kartu ringkasan **hijau tua** di kanan yang
+  ikut menggulir.
+
+Tiga hal di mockup yang **sengaja tidak diikuti**: penimpaan warna amber/merah
+jadi hijau (peringatan harus tetap terbaca sebagai peringatan), kotak centang
+tanpa urutan (urutan form dan tes benar-benar menentukan apa yang dilihat
+kandidat, jadi nomornya tampil di dalam kotaknya), dan pustaka ikon
+`lucide-react` (tiga ikon yang dibutuhkan sudah ada, jadi belum ada gunanya
+menambah dependensi).
+
+**Layar Naskah dan Form belum ikut** — keduanya 1.150 baris dan masih memakai
+kartu gaya lama. Bentuknya tidak berubah, cuma kepadatan tulisannya. Dicatat
+sebagai Tahap 3b di `rencana-tampilan.md`.
+
+---
+
 ## 24 Agustus 2026
 
 ### Kandidat di tahap akhir tidak lagi hilang dari layar

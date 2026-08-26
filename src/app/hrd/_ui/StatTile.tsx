@@ -56,16 +56,33 @@ export function StatTile({
 export function PageHeader({
   judul,
   keterangan,
+  lencana,
   aksi,
 }: {
   judul: string;
   keterangan?: string;
+  /**
+   * Kata kecil di samping judul, misalnya "penyiapan".
+   *
+   * Gunanya menyebut PERAN halaman, bukan mengulang judulnya: halaman yang
+   * dipakai menyiapkan sesuatu berbeda dari halaman yang dipakai setiap hari,
+   * dan bedanya tidak terbaca dari nama menu. Bentuknya diambil dari
+   * `ui-reference/`.
+   */
+  lencana?: string;
   aksi?: React.ReactNode;
 }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-slate-900">{judul}</h1>
+        <h1 className="flex flex-wrap items-center gap-2 text-xl font-semibold tracking-tight text-slate-900">
+          {judul}
+          {lencana && (
+            <span className="rounded-full border border-brand-200 bg-brand-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand-700">
+              {lencana}
+            </span>
+          )}
+        </h1>
         {keterangan && <p className="mt-1 text-sm text-slate-500">{keterangan}</p>}
       </div>
       {aksi}

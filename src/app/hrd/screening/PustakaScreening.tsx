@@ -2,15 +2,27 @@
 
 import { useState } from 'react';
 import type { JenisFormPilihan } from '@/lib/screening';
+import { IconJawaban, IconLowongan, IconPerjanjian } from '../_ui/Icons';
+import { BilahTab, type ButirTab } from '../_ui/Tab';
 import FormManager, { type KeluargaForm } from './FormManager';
 import NaskahManager, { type KeluargaNaskah } from './NaskahManager';
+import PemetaanManager, {
+  type BarisPemetaan,
+  type PilihanDokumen,
+  type PilihanTest,
+} from './PemetaanManager';
+
+type Tab = 'NASKAH' | 'FORM' | 'PEMETAAN';
 
 /**
- * Dua pustaka di satu halaman: naskah perjanjian dan form pertanyaan.
+ * Dua pustaka + pemetaannya, di satu halaman.
  *
- * Satu halaman, bukan dua, karena keduanya selalu disiapkan berbarengan dan
- * dipilih berbarengan di halaman Lowongan. Dua halaman berarti dua tempat yang
- * harus diingat, dan yang terlupakan biasanya yang kedua.
+ * Satu halaman, bukan dua, karena keduanya selalu disiapkan berbarengan.
+ * Sejak 26 Agustus 2026 tab ketiga menutup lingkarannya: naskah dan form yang
+ * baru disusun langsung dipasangkan ke lowongannya di sini juga. Sebelumnya
+ * pemasangan itu ada di halaman Lowongan, jadi satu pekerjaan yang utuh —
+ * "siapkan dokumen untuk lowongan X" — terpotong jadi dua halaman, dan yang
+ * sering terlupakan adalah bagian kedua.
  *
  * Sub-tabnya di sini — bukan di alamat halaman — supaya berpindah tab tidak
  * memuat ulang seluruh halaman dan membuang draf yang sedang diketik.
@@ -20,47 +32,62 @@ export default function PustakaScreening({
   form,
   jenis,
   isianBaku,
+  lowongan,
+  pilihanNaskah,
+  pilihanForm,
+  pilihanTest,
 }: {
   naskah: KeluargaNaskah[];
   form: KeluargaForm[];
   jenis: JenisFormPilihan[];
   isianBaku: { label: string; keterangan: string }[];
+  lowongan: BarisPemetaan[];
+  pilihanNaskah: PilihanDokumen[];
+  pilihanForm: PilihanDokumen[];
+  pilihanTest: PilihanTest[];
 }) {
-  const [tab, setTab] = useState<'NASKAH' | 'FORM'>('NASKAH');
+  const [tab, setTab] = useState<Tab>('NASKAH');
 
-  const tombol = (kunci: 'NASKAH' | 'FORM', teks: string, jumlah: number) => (
-    <button
-      key={kunci}
-      onClick={() => setTab(kunci)}
-      aria-current={tab === kunci ? 'page' : undefined}
-      className={`flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
-        tab === kunci
-          ? 'bg-brand-600 text-white shadow-sm'
-          : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50'
-      }`}
-    >
-      {teks}
-      <span
-        className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${
-          tab === kunci ? 'bg-white/20' : 'bg-slate-100 text-slate-500'
-        }`}
-      >
-        {jumlah}
-      </span>
-    </button>
-  );
+  // Lowongan yang masih dibuka tapi belum memilih naskah. Ditampilkan sebagai
+  // angka pada tab karena tab yang isinya "ada yang perlu dikerjakan" tidak
+  // terbaca dari judulnya — dan tautan screening lowongan itu akan ditolak.
+  const belumLengkap = lowongan.filter((l) => l.aktif && l.naskahId === null).length;
+
+  const butir: ButirTab<Tab>[] = [
+    {
+      kunci: 'NASKAH',
+      teks: 'Naskah ketentuan',
+      jumlah: naskah.length,
+      ikon: <IconPerjanjian className="h-4 w-4" />,
+    },
+    {
+      kunci: 'FORM',
+      teks: 'Form screening',
+      jumlah: form.length,
+      ikon: <IconJawaban className="h-4 w-4" />,
+    },
+    {
+      kunci: 'PEMETAAN',
+      teks: 'Pemetaan lowongan',
+      jumlah: lowongan.length,
+      ikon: <IconLowongan className="h-4 w-4" />,
+      perhatian: belumLengkap > 0,
+    },
+  ];
 
   return (
     <div className="mt-5">
-      <div className="flex flex-wrap gap-2">
-        {tombol('NASKAH', 'Naskah ketentuan', naskah.length)}
-        {tombol('FORM', 'Form', form.length)}
-      </div>
+      <BilahTab butir={butir} aktif={tab} onPilih={setTab} label="Sub-tab dokumen & form" />
 
-      {tab === 'NASKAH' ? (
-        <NaskahManager keluarga={naskah} isianBaku={isianBaku} />
-      ) : (
-        <FormManager keluarga={form} jenis={jenis} />
+      {tab === 'NASKAH' && <NaskahManager keluarga={naskah} isianBaku={isianBaku} />}
+      {tab === 'FORM' && <FormManager keluarga={form} jenis={jenis} />}
+      {tab === 'PEMETAAN' && (
+        <PemetaanManager
+          lowongan={lowongan}
+          pilihanNaskah={pilihanNaskah}
+          pilihanForm={pilihanForm}
+          pilihanTest={pilihanTest}
+        />
       )}
     </div>
   );

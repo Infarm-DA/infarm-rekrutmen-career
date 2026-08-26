@@ -53,7 +53,11 @@ Dikerjakan lebih dulu karena semua tahap sesudahnya memakainya.
 **0a. `tsconfig.json` mengecualikan `ui-reference`** — sudah dikerjakan
 24 Agustus 2026. Lihat alasannya di atas.
 
-**0b. Pasang `lucide-react`.** Sekarang ikon digambar sendiri di
+**0b. Pasang `lucide-react` — ⬜ BELUM, dan sengaja ditunda.** Tiga ikon pertama
+yang dibutuhkan (`IconPerjanjian`, `IconJawaban`, `IconLowongan`) ternyata sudah
+ada di `Icons.tsx`, jadi menambah dependensi belum ada gunanya. Kerjakan saat
+ada layar yang benar-benar menuntut ikon yang belum digambar — bukan sebelum
+itu. Sekarang ikon digambar sendiri di
 `src/app/hrd/_ui/Icons.tsx`. Itu cukup selama ikonnya belasan; rencana ini
 menambah banyak layar, dan menggambar ikon satu per satu adalah pekerjaan tanpa
 akhir yang hasilnya tidak pernah seragam. `lucide-react` ikut ter-*tree-shake*,
@@ -66,10 +70,20 @@ berkas.
 
 **0c. Komponen bersama baru di `src/app/hrd/_ui/`:**
 
-| Komponen | Isinya | Kenapa jadi komponen |
+| Komponen | Isinya | Keadaan |
 |---|---|---|
-| `Tab.tsx` | bilah sub-tab bergaris bawah, pil angka, titik hijau, gulir mendatar | dipakai 4 halaman; kalau ditulis ulang tiap halaman, suatu hari ada satu yang beda sendiri |
-| `Cari.tsx` | kotak pencarian + hitungan "Menampilkan N" | sama, dan hitungannya sering lupa ikut |
+| `Tab.tsx` | bilah sub-tab bergaris bawah, pil angka, titik hijau, latar amber, gulir mendatar | ✅ **26 Agu 2026** — dipakai halaman Dokumen & Form |
+| `Cari.tsx` | kotak pencarian + hitungan "Menampilkan N" | ⬜ belum |
+
+`PageHeader` juga mendapat satu tambahan: **`lencana`**, kata kecil di samping
+judul yang menyebut PERAN halaman ("penyiapan"). Bentuknya dari mockup. Gunanya
+bukan hiasan — halaman yang dipakai menyiapkan sesuatu berbeda dari halaman yang
+dibuka setiap hari, dan bedanya tidak terbaca dari nama menu.
+
+`Tab.tsx` **belum dipasang** di halaman Progress rekrutmen. Di sanalah untungnya
+paling besar (lima belas tab), tapi bilah tab di sana juga membawa titik hijau,
+keterangan per tab, dan pengosongan centangan tiap ganti tab — jadi
+pemindahannya pekerjaan tersendiri, bukan penggantian kelas CSS. Itu Tahap 1a.
 
 ---
 
@@ -129,27 +143,45 @@ Ini pekerjaan paling besar di seluruh rencana. Boleh ditunda.
 
 ## Tahap 3 — Dokumen & Form (`/hrd/screening`)
 
-**3a. Sub-tab disamakan** memakai `Tab.tsx` dari tahap 0. Sekarang berupa tombol
-berlatar penuh; setelah tahap 1 dan 3 selesai, dua halaman dengan sub-tab akan
-terlihat sama.
+**3a. Sub-tab disamakan — ✅ SELESAI 26 Agustus 2026.** Memakai `Tab.tsx`:
+bergaris bawah, ikon di kiri judul, angka di kanan. Menggantikan tiga tombol
+berlatar penuh.
 
-**3b. Kepadatan tulisan diturunkan** mengikuti mockup — label huruf besar
-10–11px, isi `text-xs`. Halaman ini baru disusun ulang kemarin, jadi
-perubahannya kosmetik saja.
+**3b. Kepadatan tulisan diturunkan — 🟡 SEBAGIAN.** Sudah dikerjakan di tab
+**Pemetaan lowongan** (label 10px huruf besar, isi `text-xs`, kartu
+`rounded-xl`) beserta kartu ringkasan hijau tua di kanan.
 
-**3c. MENUNGGU KEPUTUSAN — pemetaan lowongan pindah ke sini?** Mockup menaruh
-"⚙️ Pemetaan per Lowongan" sebagai tab keempat di halaman ini: pilih lowongan,
-lalu centang naskah + beberapa form + beberapa tes di satu layar. Kita menaruhnya
-di `/hrd/lowongan`.
+**Belum** dikerjakan di `NaskahManager.tsx` dan `FormManager.tsx` — keduanya
+1.150 baris dan masih memakai `Panel`/`PanelHead`. Bentuknya tetap masuk akal
+(dua bidang, daftar di kiri, pratinjau di kanan), yang berbeda cuma kepadatan
+tulisannya. Menukarnya berarti diff dua ribu baris pada layar yang tidak punya
+satu pun pengaman otomatis, jadi sebaiknya dikerjakan sebagai satu pekerjaan
+tersendiri, bukan disisipkan.
 
-Keduanya masuk akal, dan bedanya soal dari mana HRD berangkat: dari **lowongan
-yang sedang dibuka**, atau dari **dokumen yang sedang disusun**. Jangan
-dikerjakan sebelum ditanyakan — memindahkannya berarti dua tempat yang menyimpan
-hal yang sama kalau yang lama tidak ikut dicabut.
+Kalau nanti dikerjakan, jalan yang lebih murah adalah **menurunkan kepadatan di
+`Panel.tsx`** — satu berkas, dan seluruh dashboard ikut. Yang perlu diperiksa
+sebelum itu: halaman mana saja yang memakainya, karena semuanya ikut berubah.
+
+**3c. Pemetaan lowongan — ✅ SELESAI 26 Agustus 2026.** Diputuskan HRD:
+**pindah ke sini**, sebagai tab ketiga. Mockup memang menaruhnya di halaman ini,
+dan alasannya terbukti kuat — memilih dari pustaka menuntut pustakanya ada di
+layar yang sama.
+
+Yang lama **ikut dicabut**, bukan dibiarkan berdampingan: editor rincian di
+`/hrd/lowongan` tidak lagi memilih naskah, form, maupun paket tes. Yang tinggal
+di sana cuma ringkasan baca-saja beserta tautan ke tab ini. Dua tempat yang
+menyimpan hal yang sama pasti berselisih suatu hari.
+
+Bedanya dari mockup, dan sengaja: **urutan form dan tes ikut disimpan**, jadi
+kotak centangnya sekaligus menampilkan nomor urut dan tombol ▲▼. Mockup hanya
+mencentang, karena datanya memang tidak berurutan di sana.
 
 ---
 
 ## Tahap 4 — Lowongan (`/hrd/lowongan`)
+
+Sejak 26 Agustus 2026 halaman ini **hanya soal lowongannya sendiri** — pemetaan
+naskah/form/tes sudah pindah ke Tahap 3c. Yang tersisa untuk dirapikan:
 
 Kartu lowongan dalam kisi 2/3, formulir "Tambah lowongan" menempel di 1/3 kanan.
 Tiap kartu memuat nama, jenjang, masa buka, jumlah dicari, dan **jumlah
@@ -203,8 +235,8 @@ Kecil-kecil, boleh dikerjakan kapan saja:
 
 ## Yang menunggu keputusan HRD
 
-1. **Pemetaan lowongan** — tetap di halaman Lowongan, atau pindah jadi tab di
-   Dokumen & Form? (Tahap 3c)
+1. ~~**Pemetaan lowongan** — tetap di halaman Lowongan, atau pindah jadi tab di
+   Dokumen & Form?~~ — **dijawab 26 Agustus 2026: pindah.** Lihat Tahap 3c.
 2. **Bagan corong** — empat tahap besar, atau lima belas apa adanya?
 3. **Rincian lowongan** — mockup menyimpan departemen dan anggaran gaji; kita
    tidak. Perlu?

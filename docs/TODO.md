@@ -158,7 +158,8 @@ yang tetap berlaku disebut di Lampiran A-lama pada `rencana-pengembangan.md`.
 - ✅ Kolom jenjang jabatan, posisi, tanggal buka/tutup, jumlah dicari
 - ✅ Tabel paket tes (`position_tests`), berurutan, dirujuk lewat kode test
 - ✅ Aturan masa buka memakai WIB, bukan UTC — diuji `npm run cek:lowongan`
-- ✅ Penyunting rincian di `/hrd/lowongan`
+- ✅ Penyunting rincian di `/hrd/lowongan` — sejak 26 Agu 2026 hanya jenjang,
+  posisi, masa buka, dan jumlah dicari; paket tesnya pindah ke Dokumen & Form
 - ✅ Paket terisi otomatis saat link dibuat, menang atas tebakan riwayat
 - ✅ Peringatan di layar kalau ada lowongan aktif yang belum dirinci
 - 🟡 **HRD memecah daftar lowongan** jadi jenjang + posisi — tidak bisa otomatis

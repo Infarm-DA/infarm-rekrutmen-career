@@ -338,10 +338,12 @@ yang dibuka pelamar.
 
 ### Penyiapan — pustaka naskah & form (22 Agustus 2026)
 
-Sejak pustaka dipecah, penyiapannya **dua langkah**: menyusun isinya di
-`/hrd/screening`, lalu memilih kombinasinya per lowongan di `/hrd/lowongan`.
-Melewatkan langkah kedua adalah kekeliruan yang paling mungkin terjadi, jadi
-diuji tersendiri.
+Sejak pustaka dipecah, penyiapannya **dua langkah**: menyusun isinya, lalu
+memilih kombinasinya per lowongan. Melewatkan langkah kedua adalah kekeliruan
+yang paling mungkin terjadi, jadi diuji tersendiri.
+
+Sejak **26 Agustus 2026** keduanya di halaman yang sama, `/hrd/screening` — lihat
+KP4 di bawah.
 
 - [ ] **KP1** Di `/hrd/screening`, sub-tab **Naskah perjanjian**: tekan
       **+ Tambah naskah**. Isinya harus **kosong** — bukan contoh naskah. Beri
@@ -352,11 +354,24 @@ diuji tersendiri.
       saat diterbitkan — berbeda dari perilaku sebelum pustaka ada.
 - [ ] **KP3** Tambah satu pertanyaan berbentuk **Tautan (portofolio)** di form
       kompetensi.
-- [ ] **KP4** Di `/hrd/lowongan`, tekan **Rinci** pada satu lowongan aktif: pilih
-      naskahnya dan kedua form tadi, atur urutannya, **Simpan**. Barisnya harus
-      menampilkan naskah + daftar form sesudah itu.
-- [ ] **KP5** Isi `jabatan` dan `posisi` pada lowongan yang sama, supaya kedua kotak
-      pilihan di halaman kandidat ada isinya.
+- [ ] **KP4** Sub-tab **Pemetaan lowongan**: pilih satu lowongan aktif, lalu
+      naskahnya, kedua form tadi, dan paket tesnya. Atur urutannya lewat ▲▼,
+      **Simpan pemetaan**. Ringkasan di kanan harus berubah mengikutinya.
+- [ ] **KP4a** Ganti chip ke lowongan lain **tanpa menyimpan** → chip yang
+      ditinggalkan bertanda `•`, dan kembali ke sana **pilihannya masih utuh**.
+- [ ] **KP4b** Tombol **Simpan pemetaan** **mati** kalau tidak ada yang diubah,
+      dan berbunyi "Tidak ada perubahan".
+- [ ] **KP4c** Lowongan yang sudah **ditutup** tetap muncul di daftar chip,
+      bertanda "ditutup".
+- [ ] **KP4d** Angka pada tab **Pemetaan lowongan** berlatar **amber** selama ada
+      lowongan yang masih dibuka tapi belum memilih naskah.
+- [ ] **KP4e** Di `/hrd/lowongan`, kolom **Dokumen & tes** menampilkan naskah,
+      form, dan tes yang barusan dipetakan — **baca-saja**, dengan tautan
+      "Atur di Dokumen & Form". Tombol **Rincian** di sana **tidak lagi**
+      menawarkan naskah, form, maupun paket tes.
+- [ ] **KP5** Isi `jabatan` dan `posisi` lowongan yang sama lewat tombol
+      **Rincian** di `/hrd/lowongan`, supaya kedua kotak pilihan di halaman
+      kandidat ada isinya.
 
 ### Yang harus DITOLAK di penyiapan
 
@@ -633,7 +648,7 @@ lanjut interview.
 - [ ] **L42** Lowongan yang belum dirinci HRD muncul di bawah jenjang **"(belum
       dirinci)"** — tidak hilang dari daftar.
 - [ ] **L43** Begitu posisi dipilih, muncul kotak **"Yang akan diterima orang ini"**
-      berisi naskah, form, dan paket tes. Cocokkan dengan halaman Lowongan.
+      berisi naskah, form, dan paket tes. Cocokkan dengan tab Pemetaan lowongan.
 - [ ] **L44** Pilih lowongan yang **belum punya naskah** → muncul peringatan kuning
       yang menyebut halaman mana yang harus dibuka, **tapi tombol Simpan tetap
       bisa ditekan** — menandai lolos CV tidak mengirim apa pun.
@@ -699,7 +714,7 @@ dijalankan, seluruh butir di bagian ini gagal.
 - [ ] **L65** Di tab **"Siap kirim tes"**, tombolnya **"Kirim link tes"** — tidak ada
       daftar centang tes sama sekali.
 - [ ] **L66** Tekan → jendela konfirmasi menyebut **lowongan, jumlah orang, dan kode
-      tesnya**. Cocokkan dengan paket di halaman Lowongan.
+      tesnya**. Cocokkan dengan paket di tab Pemetaan lowongan.
 - [ ] **L67** Jalankan → link dibuat, undangan terkirim lewat email, orangnya pindah
       ke tab "Dikirim tes". Tes yang muncul di halaman kandidat **persis** isi
       paketnya.
