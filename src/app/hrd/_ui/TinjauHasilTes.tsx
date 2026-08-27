@@ -69,6 +69,17 @@ const judulKecil = 'text-[11px] font-bold uppercase tracking-wider text-slate-50
 
 /** Kunci tab: `FORM` untuk jawaban screening, sisanya id attempt tiap test. */
 const TAB_FORM = 'FORM';
+/**
+ * Tab ujian tulis, tepat setelah "Hasil form" dan sebelum test pertama.
+ *
+ * Di situ karena urutannya memang begitu: jawaban tulisan dibaca lebih dulu —
+ * form, lalu ujiannya — dan angka psikotes dibaca sesudah tahu orang ini menulis
+ * apa. Tabnya **selalu ada** kalau tautan screeningnya sudah dijawab, walau
+ * kandidatnya tidak diuji: tab yang hilang tidak bisa membedakan "tidak diuji"
+ * dari "ujiannya belum termuat", dan yang pertama itu keterangan yang justru
+ * perlu dibaca sebelum memutuskan.
+ */
+const TAB_UJIAN = 'UJIAN';
 
 function waktuWib(iso: string | null): string {
   if (!iso) return '—';
@@ -122,8 +133,8 @@ export default function TinjauHasilTes({
   const [jawabanError, setJawabanError] = useState<string | null>(null);
   const [memuatJawaban, setMemuatJawaban] = useState(false);
 
-  async function bukaTabForm() {
-    setTab(TAB_FORM);
+  async function bukaTabForm(kunci: string = TAB_FORM) {
+    setTab(kunci);
     if (jawaban || memuatJawaban || !hasil.screeningId) return;
 
     setMemuatJawaban(true);
@@ -176,7 +187,12 @@ export default function TinjauHasilTes({
   }
 
   const butirTab: ButirTab<string>[] = [
-    ...(hasil.screeningId ? [{ kunci: TAB_FORM, teks: 'Hasil form' }] : []),
+    ...(hasil.screeningId
+      ? [
+          { kunci: TAB_FORM, teks: 'Hasil form' },
+          { kunci: TAB_UJIAN, teks: 'Ujian tulis' },
+        ]
+      : []),
     ...hasil.tes.map((t) => ({
       kunci: t.attemptId,
       teks: namaTab(t.nama),
@@ -224,20 +240,20 @@ export default function TinjauHasilTes({
             label="Bagian hasil"
             butir={butirTab}
             aktif={tab}
-            onPilih={(k) => (k === TAB_FORM ? bukaTabForm() : setTab(k))}
+            onPilih={(k) => (k === TAB_FORM || k === TAB_UJIAN ? bukaTabForm(k) : setTab(k))}
           />
         </div>
       </div>
 
       {/* -------------------------------------------------- ISI YANG BERGULIR */}
       <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50/50 px-4 py-3">
-        {tab === TAB_FORM ? (
+        {tab === TAB_FORM || tab === TAB_UJIAN ? (
           jawabanError ? (
             <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
               {jawabanError}
             </p>
           ) : jawaban ? (
-            <IsiJawabanScreening baris={jawaban} />
+            <IsiJawabanScreening baris={jawaban} bagian={tab === TAB_UJIAN ? 'UJIAN' : 'FORM'} />
           ) : (
             <p className="py-8 text-center text-sm text-slate-500">Membaca jawaban formnya…</p>
           )

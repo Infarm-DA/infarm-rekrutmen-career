@@ -9,7 +9,7 @@ import {
   simpanDrafForm,
   terbitkanForm,
 } from '@/lib/screening-store';
-import { SEMUA_BENTUK } from '@/lib/screening';
+import { BATAS_PERTANYAAN, SEMUA_BENTUK } from '@/lib/screening';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,8 +30,15 @@ const schema = z.discriminatedUnion('action', [
     judul: z.string().max(200),
     // Tidak dicocokkan ke daftar jenis di sini: yang memastikan barisnya ada
     // adalah foreign key-nya sendiri. Dua daftar jenis pasti menyimpang.
-    jenisId: z.string().min(1).max(60),
-    pertanyaan: z.array(pertanyaan).max(40),
+    //
+    // Boleh kosong sejak ada ujian tulis, yang memang tidak berjenis. Yang
+    // mewajibkannya untuk form biasa `periksaFormTerbit()`.
+    jenisId: z.string().min(1).max(60).nullish(),
+    // Batasnya dibaca dari `BATAS_PERTANYAAN`, bukan angka yang ditulis lagi di
+    // sini. Sebelum ini tertulis 40 sementara aturannya sudah 250 — form 130
+    // pertanyaan ditolak di batas sistem, jauh sebelum aturan yang sebenarnya
+    // sempat membacanya, dan pesannya cuma "Data tidak valid."
+    pertanyaan: z.array(pertanyaan).max(BATAS_PERTANYAAN),
   }),
   // Sama seperti naskah: memberlakukan harus diminta, bukan terjadi karena
   // tidak disebut.
@@ -52,7 +59,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       case 'SIMPAN': {
         const form = await simpanDrafForm(params.id, {
           judul: body.judul,
-          jenisId: body.jenisId,
+          jenisId: body.jenisId ?? null,
           pertanyaan: body.pertanyaan.map((p) => ({
             label: p.label,
             bentuk: p.bentuk as (typeof SEMUA_BENTUK)[number],

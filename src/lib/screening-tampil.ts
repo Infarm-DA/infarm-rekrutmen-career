@@ -55,6 +55,15 @@ export type BarisJawaban = {
     wajib: boolean;
     formJudul: string;
     formVersi: number | null;
+    /**
+     * Berasal dari UJIAN TULIS, bukan form screening.
+     *
+     * Dibawa per pertanyaan, bukan sebagai dua daftar terpisah, karena
+     * penomorannya tetap MENYELURUH — satu deret untuk seluruh tautan. Kalau
+     * dipisah jadi dua daftar, masing-masing menomori ulang dari 1, dan pesan
+     * "pertanyaan 3 belum dijawab" menunjuk dua kotak sekaligus.
+     */
+    ujian: boolean;
   }[];
   jawaban: unknown[];
   dibuatPada: string;
@@ -108,6 +117,7 @@ export type BarisMentah = {
     form: {
       judul: string;
       version: number | null;
+      ujian: boolean;
       pertanyaan: { id: string; label: string; bentuk: BentukJawaban; wajib: boolean }[];
     };
   }[];
@@ -162,7 +172,12 @@ export function susunBarisJawaban(b: BarisMentah, sekarang: Date): BarisJawaban 
     // nomor yang dilihat orang yang mengisinya. Judul bagian dilewati.
     pertanyaan: (() => {
       const datar = b.forms.flatMap((f) =>
-        f.form.pertanyaan.map((p) => ({ p, judul: f.form.judul, versi: f.form.version })),
+        f.form.pertanyaan.map((p) => ({
+          p,
+          judul: f.form.judul,
+          versi: f.form.version,
+          ujian: f.form.ujian,
+        })),
       );
       const nomor = nomorPertanyaan(datar.map((x) => x.p));
       return datar.map((x, i) => ({
@@ -173,6 +188,7 @@ export function susunBarisJawaban(b: BarisMentah, sekarang: Date): BarisJawaban 
         wajib: x.p.wajib,
         formJudul: x.judul,
         formVersi: x.versi,
+        ujian: x.ujian,
       }));
     })(),
     // JSONB — bentuknya diperiksa di layar, bukan dipercaya.

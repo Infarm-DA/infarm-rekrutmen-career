@@ -92,6 +92,7 @@ export default async function HalamanScreening({ params }: { params: { token: st
       forms={tautan.forms.map((f) => ({
         judul: f.form.judul,
         versi: f.form.version,
+        ujian: f.form.ujian,
         pertanyaan: f.form.pertanyaan.map((p) => ({
           id: p.id,
           label: p.label,

@@ -48,6 +48,7 @@ export default function TinjauJawaban({
   selesai: (kabar: string) => void;
 }) {
   const b = baris;
+  const adaUjian = b.status === 'SETUJU' && b.pertanyaan.some((p) => p.ujian);
   const [catatan, setCatatan] = useState(b.tinjauan?.catatan ?? '');
   const [sibuk, setSibuk] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -125,9 +126,39 @@ export default function TinjauJawaban({
       </div>
 
       {/* -------------------------------------------------- ISI YANG BERGULIR */}
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
-        <IsiJawabanScreening baris={b} />
-      </div>
+      {/*
+        DUA BIDANG kalau kandidatnya diberi ujian tulis: kiri naskah + jawaban
+        form, kanan jawaban ujiannya saja.
+
+        Sebabnya bukan kerapian. Jawaban ujian adalah karangan panjang yang
+        dibaca kata per kata, sedangkan jawaban form dibaca sambil dilewati —
+        dan begitu ujian berada di ekor daftar yang sama, membacanya berarti
+        menggulir melewati seratus tiga puluh kartu lebih dulu, setiap kali,
+        untuk setiap orang.
+
+        Masing-masing bidang bergulir SENDIRI. Kalau satu gulungan untuk
+        keduanya, bidang yang pendek menyisakan ruang kosong sepanjang bidang
+        yang panjang.
+
+        Kalau tidak ada ujiannya, satu bidang penuh — bidang kanan yang isinya
+        cuma "tidak ada ujian" mempersempit yang memang dibaca, tanpa menambah
+        keterangan yang tidak sudah disebut di daftar keterangan tautannya.
+      */}
+      {adaUjian ? (
+        <div className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-slate-200 overflow-hidden lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+          <div className="min-h-0 overflow-y-auto px-5 py-4">
+            <IsiJawabanScreening baris={b} bagian="FORM" />
+          </div>
+          <div className="min-h-0 overflow-y-auto bg-slate-50/60 px-5 py-4">
+            <h3 className={`${judulKecil} mb-3`}>Jawaban ujian tulis</h3>
+            <IsiJawabanScreening baris={b} bagian="UJIAN" />
+          </div>
+        </div>
+      ) : (
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          <IsiJawabanScreening baris={b} bagian="FORM" />
+        </div>
+      )}
 
       {/* ------------------------------------------------ TOMBOL KEPUTUSAN */}
       {/* Hanya untuk yang sudah menjawab. Memutuskan atas tautan yang belum

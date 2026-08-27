@@ -57,7 +57,10 @@ export default async function ScreeningPage() {
         jabatan: true,
         posisi: true,
         naskahId: true,
-        screeningForms: { orderBy: { sequence: 'asc' }, select: { formId: true } },
+        screeningForms: {
+        orderBy: { sequence: 'asc' },
+        select: { formId: true, form: { select: { ujian: true } } },
+      },
         tests: { orderBy: { sequence: 'asc' }, select: { testCode: true } },
       },
     }),
@@ -89,7 +92,12 @@ export default async function ScreeningPage() {
     jabatan: p.jabatan,
     posisi: p.posisi,
     naskahId: p.naskahId,
-    formIds: p.screeningForms.map((f) => f.formId),
+    // Dipisah menurut kolomnya sendiri, bukan dengan mencocokkan ke daftar
+    // pilihan di layar: baris yang formnya sudah diarsipkan tidak ada di daftar
+    // pilihan mana pun, dan kalau dipisah lewat daftar itu ia jatuh ke kotak
+    // yang salah tanpa ada yang menyebutkannya.
+    formIds: p.screeningForms.filter((f) => !f.form.ujian).map((f) => f.formId),
+    ujianIds: p.screeningForms.filter((f) => f.form.ujian).map((f) => f.formId),
     testCodes: p.tests.map((t) => t.testCode),
   }));
 
@@ -154,6 +162,7 @@ export default async function ScreeningPage() {
   const petaForm = new Map<string, VersiForm[]>();
   const lowonganFormPer = new Map<string, number>();
   const jenisPer = new Map<string, { id: string; nama: string }>();
+  const ujianPer = new Map<string, boolean>();
 
   for (const f of form) {
     const kunci = kunciKeluarga(f);
@@ -163,7 +172,8 @@ export default async function ScreeningPage() {
       versi: f.version,
       judul: f.judul,
       jenisId: f.jenisId,
-      jenisNama: f.jenisRef.nama,
+      jenisNama: f.jenisRef?.nama ?? null,
+      ujian: f.ujian,
       terbitPada: f.publishedAt?.toISOString() ?? null,
       dipakai: f.isActive,
       disusunOleh: f.createdBy?.name ?? null,
@@ -180,7 +190,8 @@ export default async function ScreeningPage() {
     petaForm.set(kunci, daftar);
     if (f.akarId === null) {
       lowonganFormPer.set(kunci, f._count.paketLowongan);
-      jenisPer.set(kunci, { id: f.jenisId, nama: f.jenisRef.nama });
+      if (f.jenisRef) jenisPer.set(kunci, { id: f.jenisId ?? '', nama: f.jenisRef.nama });
+      ujianPer.set(kunci, f.ujian);
     }
   }
 
@@ -193,10 +204,20 @@ export default async function ScreeningPage() {
       judul: berlaku.judul,
       jenisId: jenisPer.get(akarId)?.id ?? berlaku.jenisId,
       jenisNama: jenisPer.get(akarId)?.nama ?? berlaku.jenisNama,
+      // Dibaca dari baris AKAR, bukan dari versi yang kebetulan terpilih: itulah
+      // yang menentukan tab mana yang menampilkannya, dan seluruh versi satu
+      // keluarga selalu sama nilainya (`buatDrafForm()` menyalinnya).
+      ujian: ujianPer.get(akarId) ?? berlaku.ujian,
       lowongan: lowonganFormPer.get(akarId) ?? 0,
       versi: urut,
     });
   }
+
+  // Satu pustaka, dua tab. Yang memisahkan halaman ini, bukan dua kueri: dua
+  // kueri yang hampir sama akan menyimpang begitu ada kolom baru yang lupa
+  // ditambahkan ke salah satunya.
+  const keluargaUjian = keluargaForm.filter((k) => k.ujian);
+  const keluargaFormBiasa = keluargaForm.filter((k) => !k.ujian);
 
   const naskahTerbit = keluargaNaskah.filter((k) => k.versi.some((v) => v.dipakai)).length;
 
@@ -219,7 +240,13 @@ export default async function ScreeningPage() {
     versiAktif: asalVersi(k),
   }));
 
-  const pilihanForm: PilihanDokumen[] = keluargaForm.map((k) => ({
+  const pilihanForm: PilihanDokumen[] = keluargaFormBiasa.map((k) => ({
+    akarId: k.akarId,
+    judul: k.judul,
+    versiAktif: asalVersi(k),
+  }));
+
+  const pilihanUjian: PilihanDokumen[] = keluargaUjian.map((k) => ({
     akarId: k.akarId,
     judul: k.judul,
     versiAktif: asalVersi(k),
@@ -304,12 +331,14 @@ export default async function ScreeningPage() {
 
       <PustakaScreening
         naskah={keluargaNaskah}
-        form={keluargaForm}
+        form={keluargaFormBiasa}
+        ujian={keluargaUjian}
         jenis={pilihanJenis}
         isianBaku={ISIAN_BAKU.map((i) => ({ label: i.label, keterangan: i.keterangan }))}
         lowongan={barisPemetaan}
         pilihanNaskah={pilihanNaskah}
         pilihanForm={pilihanForm}
+        pilihanUjian={pilihanUjian}
         pilihanTest={pilihanTest}
       />
     </main>

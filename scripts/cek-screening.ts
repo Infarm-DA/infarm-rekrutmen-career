@@ -14,6 +14,8 @@ import {
   LABEL_BENTUK,
   periksaNamaJenisForm,
   SEMUA_BENTUK,
+  BENTUK_UJIAN,
+  bentukTersedia,
   slugJenisForm,
   bacaTautan,
   butuhPilihan,
@@ -89,9 +91,21 @@ function form(over: Partial<FormDraf> = {}): FormDraf {
   return {
     judul: 'Kesediaan & ekspektasi',
     jenisId: 'jft_lanjutan',
+    ujian: false,
     pertanyaan: [tanya()],
     ...over,
   };
+}
+
+/** Ujian tulis: tanpa jenis, dan bentuk jawabannya dibatasi. */
+function ujian(over: Partial<FormDraf> = {}): FormDraf {
+  return form({
+    judul: 'Ujian tulis — Data Analyst',
+    jenisId: null,
+    ujian: true,
+    pertanyaan: [tanya({ label: 'Ceritakan satu masalah data yang pernah Anda selesaikan.', bentuk: 'TEKS_PANJANG' })],
+    ...over,
+  });
 }
 
 /** Jumlah masalah, dan nomor pertanyaan tempat masalahnya ditemukan. */
@@ -840,5 +854,65 @@ sama(
   false,
 );
 
+// ============================================================
+// UJIAN TULIS (27 Agustus 2026)
+//
+// Ujian memakai tabel, pemeriksa, dan jalur pembekuan yang SAMA dengan form
+// screening. Yang diuji di sini cuma dua hal yang benar-benar berbeda: jenis
+// tidak diwajibkan, dan bentuk jawabannya dibatasi.
+// ============================================================
+
+console.log('');
+console.log('Ujian tulis:');
+
+sama('ujian yang benar lolos tanpa keluhan', ringkas(ujian()), []);
+
+// Ini yang membuat ujian pertama bisa dibuat sama sekali: daftar jenis di
+// aplikasi ini sengaja berangkat kosong, dan mewajibkan jenis berarti menuntut
+// HRD mengarang satu nama jenis lebih dulu.
+sama('ujian TANPA jenis tetap lolos', ringkas(ujian({ jenisId: null })), []);
+sama('ujian dengan jenis kosong tetap lolos', ringkas(ujian({ jenisId: '' })), []);
+
+// Sebaliknya untuk form biasa — aturan lamanya tidak berubah.
+sama('form biasa tanpa jenis TETAP ditolak', ringkas(form({ jenisId: null })), [null]);
+
+sama('ujian tanpa soal DITOLAK', ringkas(ujian({ pertanyaan: [] })), [null]);
+
+// Bentuk yang kandidatnya tinggal mencentang tidak boleh ada di lembar ujian —
+// lihat catatan pada `BENTUK_UJIAN`. Diperiksa di sini, bukan cuma dengan
+// memperpendek daftar pilihan di layar: yang masuk lewat panggilan langsung ke
+// API tampil sebagai soal biasa, dan yang menemukannya kandidat yang diuji.
+for (const b of SEMUA_BENTUK) {
+  const boleh = BENTUK_UJIAN.includes(b);
+  sama(
+    `bentuk ${b} di ujian ${boleh ? 'diterima' : 'DITOLAK'}`,
+    ringkas(ujian({ pertanyaan: [tanya({ bentuk: b, label: 'Soal contoh' })] })).length === 0,
+    boleh,
+  );
+}
+
+// Judul bagian ikut boleh: ujian panjang pun perlu pemisah, dan judul bukan soal.
+sama('JUDUL_BAGIAN termasuk bentuk ujian', BENTUK_UJIAN.includes('JUDUL_BAGIAN'), true);
+
+// Seluruh bentuk ujian harus ada di daftar bentuk yang dikenal layar. Kalau
+// tidak, soalnya tampil sebagai kotak isian polos yang jawabannya tidak pernah
+// diperiksa — tanpa satu error pun.
+sama(
+  'seluruh BENTUK_UJIAN ada di SEMUA_BENTUK',
+  BENTUK_UJIAN.every((b) => SEMUA_BENTUK.includes(b)),
+  true,
+);
+
+sama('bentukTersedia(true) sama dengan BENTUK_UJIAN', bentukTersedia(true), BENTUK_UJIAN);
+sama('bentukTersedia(false) sama dengan SEMUA_BENTUK', bentukTersedia(false), SEMUA_BENTUK);
+
+// Jenis pada ujian selalu dibuang saat disimpan — jenis yang menempel pada
+// ujian akan tampil sebagai lencana di tab yang sama sekali tidak menampilkan
+// ujian, dan tidak ada error yang muncul saat itu terjadi.
+sama('rapikanDraf membuang jenis pada ujian', rapikanDraf(ujian({ jenisId: 'jft_x' })).jenisId, null);
+sama('rapikanDraf mempertahankan jenis pada form', rapikanDraf(form()).jenisId, 'jft_lanjutan');
+sama('rapikanDraf mempertahankan tanda ujian', rapikanDraf(ujian()).ujian, true);
+
+console.log('');
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

@@ -91,6 +91,19 @@ export function IconJawaban(p: Props) {
   );
 }
 
+/** Ujian tulis: lembar bergaris beserta penanya. */
+export function IconUjian(p: Props) {
+  return (
+    <Svg {...p}>
+      <path d="M5 4.5A1.5 1.5 0 0 1 6.5 3h7L19 8.5V13" />
+      <path d="M13 3v5.5h5.5" />
+      <path d="M5 4.5V19A1.5 1.5 0 0 0 6.5 20.5H11" />
+      <path d="M8.5 9.5h2M8.5 13h4" />
+      <path d="m19.5 15.5-4.5 4.5-2.5.5.5-2.5 4.5-4.5a1.4 1.4 0 0 1 2 2Z" />
+    </Svg>
+  );
+}
+
 export function IconTes(p: Props) {
   return (
     <Svg {...p}>

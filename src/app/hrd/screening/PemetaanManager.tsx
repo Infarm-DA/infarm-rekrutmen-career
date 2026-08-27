@@ -14,6 +14,8 @@ export type BarisPemetaan = {
   naskahId: string | null;
   /** Akar form, URUT sesuai urutan tampil di halaman kandidat. */
   formIds: string[];
+  /** Ujian tulis yang dipasang di lowongan ini, urut. Boleh kosong. */
+  ujianIds: string[];
   /** Kode tes, URUT sesuai urutan pengerjaan. */
   testCodes: string[];
 };
@@ -76,11 +78,13 @@ export default function PemetaanManager({
   lowongan,
   pilihanNaskah,
   pilihanForm,
+  pilihanUjian,
   pilihanTest,
 }: {
   lowongan: BarisPemetaan[];
   pilihanNaskah: PilihanDokumen[];
   pilihanForm: PilihanDokumen[];
+  pilihanUjian: PilihanDokumen[];
   pilihanTest: PilihanTest[];
 }) {
   const router = useRouter();
@@ -94,7 +98,7 @@ export default function PemetaanManager({
   // lowongan sebelum memutuskan, dan pilihan yang hilang begitu chip lain
   // ditekan berarti pekerjaan yang harus diulang tanpa ada yang memberitahunya.
   const [draf, setDraf] = useState<
-    Record<string, { naskahId: string; formIds: string[]; testCodes: string[] }>
+    Record<string, { naskahId: string; formIds: string[]; ujianIds: string[]; testCodes: string[] }>
   >({});
 
   const terpilih = lowongan.find((l) => l.id === pilihId) ?? null;
@@ -103,6 +107,7 @@ export default function PemetaanManager({
     ? draf[terpilih.id] ?? {
         naskahId: terpilih.naskahId ?? '',
         formIds: terpilih.formIds,
+        ujianIds: terpilih.ujianIds,
         testCodes: terpilih.testCodes,
       }
     : null;
@@ -112,6 +117,7 @@ export default function PemetaanManager({
     isi !== null &&
     (isi.naskahId !== (terpilih.naskahId ?? '') ||
       isi.formIds.join('|') !== terpilih.formIds.join('|') ||
+      isi.ujianIds.join('|') !== terpilih.ujianIds.join('|') ||
       isi.testCodes.join('|') !== terpilih.testCodes.join('|'));
 
   const tersaring = useMemo(() => {
@@ -125,7 +131,14 @@ export default function PemetaanManager({
     );
   }, [lowongan, cari]);
 
-  function ubah(bagian: Partial<{ naskahId: string; formIds: string[]; testCodes: string[] }>) {
+  function ubah(
+    bagian: Partial<{
+      naskahId: string;
+      formIds: string[];
+      ujianIds: string[];
+      testCodes: string[];
+    }>,
+  ) {
     if (!terpilih || !isi) return;
     setDraf((d) => ({ ...d, [terpilih.id]: { ...isi, ...bagian } }));
     setKabar(null);
@@ -175,6 +188,7 @@ export default function PemetaanManager({
       action: 'SCREENING',
       naskahId: isi.naskahId || null,
       formIds: isi.formIds,
+      ujianIds: isi.ujianIds,
     });
     setBusy(false);
     if (!okScreening) return;
@@ -375,9 +389,68 @@ export default function PemetaanManager({
               )}
             </div>
 
-            {/* 3 · Tes */}
+            {/* 3 · Ujian tulis */}
             <div>
-              <p className={labelIsian}>3 · Hubungkan paket tes psikometri</p>
+              <p className={labelIsian}>3 · Hubungkan ujian tulis (boleh beberapa)</p>
+              <p className={catatan}>
+                Boleh <strong>kosong</strong> — sebagian besar lowongan memang tidak diuji tertulis,
+                dan kandidatnya tercatat begitu apa adanya. Yang dipasang di sini ikut di{' '}
+                <strong>tautan yang sama</strong> dengan form screening, di bagian paling bawah.
+              </p>
+
+              {pilihanUjian.length === 0 ? (
+                <p className={kotakKosong}>
+                  Pustaka ujian masih kosong. Susun dulu di tab <strong>Ujian tulis</strong> kalau
+                  lowongan ini memang perlu diuji.
+                </p>
+              ) : (
+                <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {pilihanUjian.map((f) => {
+                    const urutan = isi.ujianIds.indexOf(f.akarId);
+                    const dicentang = urutan >= 0;
+                    return (
+                      <KartuPilih
+                        key={f.akarId}
+                        dicentang={dicentang}
+                        urutan={urutan}
+                        total={isi.ujianIds.length}
+                        judul={f.judul}
+                        keterangan={
+                          f.versiAktif === null
+                            ? 'belum terbit — akan dilewati'
+                            : `v${f.versiAktif} berlaku`
+                        }
+                        peringatan={f.versiAktif === null}
+                        onToggle={() =>
+                          ubah({
+                            ujianIds: dicentang
+                              ? isi.ujianIds.filter((x) => x !== f.akarId)
+                              : [...isi.ujianIds, f.akarId],
+                          })
+                        }
+                        onGeser={(arah) =>
+                          ubah({ ujianIds: geser(isi.ujianIds, urutan, urutan + arah) })
+                        }
+                      />
+                    );
+                  })}
+                </div>
+              )}
+
+              {isi.ujianIds.some(
+                (a) => pilihanUjian.find((x) => x.akarId === a)?.versiAktif === null,
+              ) && (
+                <p className={kotakAmber}>
+                  Ada ujian yang <strong>belum punya versi terbit</strong>. Ujian itu{' '}
+                  <strong>dilewati</strong>, bukan menghalangi — tautannya tetap terbit tanpa
+                  bagian ujiannya, dan yang dilewati disebutkan namanya saat tautan dibuat.
+                </p>
+              )}
+            </div>
+
+            {/* 4 · Tes */}
+            <div>
+              <p className={labelIsian}>4 · Hubungkan paket tes psikometri</p>
               <p className={catatan}>
                 Tes yang dikerjakan pelamar lowongan ini, beserta urutannya. Tombol{' '}
                 <strong>Kirim link tes</strong> membacanya dari sini dan tidak menanyakannya lagi.
@@ -499,7 +572,28 @@ export default function PemetaanManager({
                   )}
                 </Ringkas>
 
-                <Ringkas nomor="03" judul={`Paket tes (${isi.testCodes.length})`}>
+                <Ringkas nomor="03" judul={`Ujian tulis (${isi.ujianIds.length})`}>
+                  {isi.ujianIds.length === 0 ? (
+                    // Ditulis apa adanya, bukan dikosongkan: "tidak diuji" adalah
+                    // keterangan yang dibaca HRD berbulan-bulan kemudian, dan
+                    // baris kosong tidak bisa membedakannya dari "lupa dipasang".
+                    <span className="text-white/50">Lowongan ini tidak memakai ujian tulis.</span>
+                  ) : (
+                    isi.ujianIds.map((a, i) => {
+                      const f = pilihanUjian.find((x) => x.akarId === a);
+                      return (
+                        <p key={a}>
+                          {i + 1}. {f?.judul ?? a}
+                          {f?.versiAktif === null && (
+                            <span className="text-amber-300"> ⚠ dilewati</span>
+                          )}
+                        </p>
+                      );
+                    })
+                  )}
+                </Ringkas>
+
+                <Ringkas nomor="04" judul={`Paket tes (${isi.testCodes.length})`}>
                   {isi.testCodes.length === 0 ? (
                     <span className="text-white/50">Belum ada tes dipilih.</span>
                   ) : (

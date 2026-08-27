@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { JenisFormPilihan } from '@/lib/screening';
-import { IconJawaban, IconLowongan, IconPerjanjian } from '../_ui/Icons';
+import { IconJawaban, IconLowongan, IconPerjanjian, IconUjian } from '../_ui/Icons';
 import { BilahTab, type ButirTab } from '../_ui/Tab';
 import FormManager, { type KeluargaForm } from './FormManager';
 import NaskahManager, { type KeluargaNaskah } from './NaskahManager';
@@ -12,10 +12,10 @@ import PemetaanManager, {
   type PilihanTest,
 } from './PemetaanManager';
 
-type Tab = 'NASKAH' | 'FORM' | 'PEMETAAN';
+type Tab = 'NASKAH' | 'FORM' | 'UJIAN' | 'PEMETAAN';
 
 /**
- * Dua pustaka + pemetaannya, di satu halaman.
+ * Tiga pustaka + pemetaannya, di satu halaman.
  *
  * Satu halaman, bukan dua, karena keduanya selalu disiapkan berbarengan.
  * Sejak 26 Agustus 2026 tab ketiga menutup lingkarannya: naskah dan form yang
@@ -26,24 +26,36 @@ type Tab = 'NASKAH' | 'FORM' | 'PEMETAAN';
  *
  * Sub-tabnya di sini — bukan di alamat halaman — supaya berpindah tab tidak
  * memuat ulang seluruh halaman dan membuang draf yang sedang diketik.
+ *
+ * Tab keempat, **Ujian tulis** (27 Agustus 2026), memakai pustaka yang sama
+ * dengan form — satu tabel, dibedakan satu kolom. Yang berbeda cuma bentuk
+ * jawaban yang ditawarkan penyusunnya dan tempatnya saat dibaca HRD; lihat
+ * catatan pada `ScreeningForm.ujian` di skema. Ia berdiri sebagai tab sendiri
+ * karena menyusun soal ujian dan menyusun pertanyaan screening adalah dua
+ * pekerjaan yang tidak pernah dikerjakan bersamaan, dan satu daftar berisi
+ * keduanya membuat tiap kali menyusun dimulai dengan memilah dulu.
  */
 export default function PustakaScreening({
   naskah,
   form,
+  ujian,
   jenis,
   isianBaku,
   lowongan,
   pilihanNaskah,
   pilihanForm,
+  pilihanUjian,
   pilihanTest,
 }: {
   naskah: KeluargaNaskah[];
   form: KeluargaForm[];
+  ujian: KeluargaForm[];
   jenis: JenisFormPilihan[];
   isianBaku: { label: string; keterangan: string }[];
   lowongan: BarisPemetaan[];
   pilihanNaskah: PilihanDokumen[];
   pilihanForm: PilihanDokumen[];
+  pilihanUjian: PilihanDokumen[];
   pilihanTest: PilihanTest[];
 }) {
   const [tab, setTab] = useState<Tab>('NASKAH');
@@ -67,6 +79,12 @@ export default function PustakaScreening({
       ikon: <IconJawaban className="h-4 w-4" />,
     },
     {
+      kunci: 'UJIAN',
+      teks: 'Ujian tulis',
+      jumlah: ujian.length,
+      ikon: <IconUjian className="h-4 w-4" />,
+    },
+    {
       kunci: 'PEMETAAN',
       teks: 'Pemetaan lowongan',
       jumlah: lowongan.length,
@@ -81,11 +99,13 @@ export default function PustakaScreening({
 
       {tab === 'NASKAH' && <NaskahManager keluarga={naskah} isianBaku={isianBaku} />}
       {tab === 'FORM' && <FormManager keluarga={form} jenis={jenis} />}
+      {tab === 'UJIAN' && <FormManager keluarga={ujian} jenis={jenis} ujian />}
       {tab === 'PEMETAAN' && (
         <PemetaanManager
           lowongan={lowongan}
           pilihanNaskah={pilihanNaskah}
           pilihanForm={pilihanForm}
+          pilihanUjian={pilihanUjian}
           pilihanTest={pilihanTest}
         />
       )}

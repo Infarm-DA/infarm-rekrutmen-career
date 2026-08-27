@@ -874,6 +874,7 @@ jabatan serta pertanyaan kompetensi berbeda per posisi.
 |---|---|---|
 | Naskah perjanjian | `agreement_docs` | judul + naskah + tulisan kedua tombol + pesan penutup |
 | Form pertanyaan | `screening_forms` | judul + `jenis` + daftar `screening_questions` |
+| Ujian tulis | `screening_forms` **yang sama** | dibedakan kolom `ujian` — lihat bagiannya sendiri di bawah |
 
 **Jenis form adalah DATA, bukan enum** (24 Agustus 2026). Dulu
 `enum JenisForm { LANJUTAN, KOMPETENSI }`; sekarang tabel
@@ -1035,6 +1036,155 @@ benar bukan menaikkan angkanya melainkan memeriksa tiga tempat lebih dulu:
 `FormScreeningKandidat.tsx`, `periksaIsianKandidat()`, dan `TinjauJawaban.tsx`.
 Bentuk yang lolos ke database tapi tidak dikenal layar muncul sebagai kotak
 isian polos yang jawabannya tidak pernah diperiksa — tanpa satu error pun.
+
+##### Ujian tulis: pustaka keempat, tabel yang SAMA (27 Agustus 2026)
+
+Tab **Ujian tulis** di `/hrd/screening`, jadi sub-tabnya empat: Naskah
+ketentuan · Formulir screening · **Ujian tulis** · Pemetaan lowongan.
+
+**Ujian memakai `screening_forms` yang sama**, dibedakan satu kolom boolean
+`ujian`. Bentuk datanya memang sama persis dengan form screening: daftar
+pertanyaan berversi yang dibekukan saat tautan diterbitkan, dikirim lewat tautan
+yang sama, jawabannya masuk ke JSONB yang sama, diperiksa
+`periksaIsianKandidat()` yang sama. Tabel kedua berarti mesin versi kedua, jalur
+pembekuan kedua, dan pemeriksa jawaban kedua — dan yang kedua pasti menyimpang
+dari yang pertama suatu hari, tanpa memunculkan error.
+
+Yang benar-benar berbeda cuma tiga, dan ketiganya di layar:
+
+| | Form screening | Ujian tulis |
+|---|---|---|
+| Bentuk jawaban | 13 (`SEMUA_BENTUK`) | **4** (`BENTUK_UJIAN`) |
+| `jenisId` | wajib | **null** — ujian tidak berjenis |
+| Kotak di Pemetaan | nomor 2 | nomor 3, terpisah |
+| Saat ditinjau HRD | bidang kiri | **bidang kanan sendiri** |
+
+`BENTUK_UJIAN` = `TEKS_PANJANG`, `TEKS_SINGKAT`, `TAUTAN`, `JUDUL_BAGIAN`.
+Dibatasi bukan karena bentuk lain tidak bisa digambar — semuanya bisa, ujian
+memakai penampil yang sama — melainkan karena artinya: ujian tulis menilai
+bagaimana orangnya menyusun jawabannya sendiri. Soal pilihan ganda pada lembar
+ujian menghasilkan angka yang tampak seperti nilai padahal tidak pernah ada
+kuncinya. **Tidak ada satu pun perhitungan di jalur ini**, dan tidak akan ada
+tanpa kunci dari HRD.
+
+Diperiksa saat **terbit**, bukan saat draf disimpan — sama seperti aturan form
+lainnya — dan diperiksa di `periksaFormTerbit()`, bukan cuma dengan
+memperpendek daftar pilihan di layar: soal yang masuk lewat panggilan langsung
+ke API tampil sebagai soal biasa, dan yang menemukannya kandidat yang diuji.
+
+**`jenisId` jadi NULLABLE**, dan itu bukan pelonggaran. "Jenis" menjawab *untuk
+apa form ini disusun*; ujian sudah menjawabnya lewat namanya sendiri. Daftar
+jenis di aplikasi ini sengaja berangkat kosong, jadi mewajibkannya berarti ujian
+pertama tidak bisa dibuat sama sekali sampai ada yang mengarang satu nama jenis
+lebih dulu. Yang tetap mewajibkannya untuk form biasa `periksaFormTerbit()`,
+bukan database: aturannya bergantung pada isi kolom lain, dan itu bukan hal yang
+bisa dinyatakan sebagai NOT NULL.
+
+**`ujian` kolom SKEMA, bukan salah satu nilai `screening_form_types`.** Tiga
+layar bercabang pada nilai ini; kalau ia baris data yang bisa diganti nama atau
+dihapus HRD, ketiga percabangan itu berhenti bekerja tanpa memunculkan error —
+yang muncul cuma ujian yang tidak lagi tampil di tabnya.
+
+**TIDAK bisa diubah setelah barisnya dibuat.** Form yang berubah jadi ujian
+berpindah tab dan berpindah kotak pemetaan sendiri, dan lowongan yang memilihnya
+di kotak lama tidak punya cara menyebutkan ke mana perginya. Dijaga di
+`simpanDrafForm()`, yang membaca kolomnya dari **barisnya sendiri**, bukan dari
+pemanggil — menyimpan draf adalah menyunting isinya, dan kalau kolom ini ikut
+bisa dikirim, satu permintaan yang menyebutkannya memindahkan formnya.
+`buatDrafForm()` menyalinnya dari versi sumbernya.
+
+###### Satu layar untuk dua pustaka
+
+`FormManager.tsx` menerima prop `ujian`. Satu komponen, bukan dua berkas yang
+disalin: yang berbeda cuma sebutan di layar, daftar bentuk yang ditawarkan, dan
+ada-tidaknya pemilih jenis. Salinan sepanjang seribu baris pasti menyimpang, dan
+yang menyimpang di sini muncul sebagai dua layar yang aturan penerbitannya
+berbeda tanpa ada yang memutuskannya begitu. Sebutannya lewat satu objek `kata`,
+bukan percabangan yang ditulis ulang di dua puluh tempat.
+
+Panel "Jenis form" **tidak muncul** di tab Ujian — menampilkannya di sana cuma
+mengajak HRD menambah jenis yang tidak akan dipakai apa pun di layar itu.
+
+###### Pemetaan: kotak ketiga, satu deret nomor urut
+
+Ujian dipasang per lowongan lewat `position_screening_forms` yang **sama**, di
+kotak yang terpisah. Form dulu (`1..n`), ujian di ekornya (`n+1..`), dalam
+**satu** deret nomor urut — itu urutan tampil di halaman kandidat, dan urutannya
+memang begitu: orang membaca perjanjian, mengisi keterangan dirinya, lalu baru
+mengerjakan ujiannya. Deret kedua yang berdiri sendiri berarti dua urutan yang
+harus tetap sepadan, dan yang menyimpang tidak memunculkan error.
+
+`PaketScreening.forms` **tetap satu daftar yang memuat keduanya**, bukan dipecah
+jadi dua bidang. Itulah daftar yang dibekukan `terbitkanTautan()`; kalau ujian
+jadi bidang tersendiri, setiap pemanggil yang sudah ada terus bekerja seperti
+biasa sambil diam-diam berhenti mengirimkan ujiannya. Yang memisahkannya untuk
+keperluan layar `pisahPaket()`, satu fungsi — saringan yang ditulis ulang di
+tiap layar suatu hari ada satu yang terbalik.
+
+Dua hal yang dijaga `simpanPaketScreening()`:
+
+- **`ujianAkarIds` yang TIDAK DISEBUT berarti "jangan sentuh"**, bukan
+  "kosongkan". Paketnya ditulis ulang seluruhnya, jadi pemanggil lama yang belum
+  tahu soal ujian akan menghapus ujian lowongan itu setiap kali ia menyimpan
+  naskah — dan yang ketahuan belakangan adalah kandidat yang menerima tautan
+  tanpa ujian di dalamnya. Yang mengosongkan adalah daftar kosong yang dikirim
+  dengan sengaja.
+- **Kotak yang salah isi DITOLAK** beserta judulnya. Layar memang tidak
+  menawarkan ujian di kotak form, tapi layar bukan yang menjaga — dan yang salah
+  kotak tidak gagal di mana pun: ia cuma disebut "form" di ringkasan yang dibaca
+  sebelum tautan dikirim.
+
+**TIDAK ADA API BARU.** Disimpan lewat `action: 'SCREENING'` pada route lowongan
+yang sudah ada, sekaligus bersama naskah dan formnya — ketiganya bagian dari satu
+tautan yang sama, dan menyimpannya setengah-setengah membuat keadaan yang tidak
+pernah dimaksudkan siapa pun.
+
+###### Membacanya: dua bidang di jendela tinjauan
+
+`IsiJawabanScreening` menerima `bagian` — `SEMUA`, `FORM`, atau `UJIAN`. Satu
+komponen dengan satu saringan, bukan komponen kedua: cara membaca jawabannya
+persis sama — rupiah dirapikan, yang wajib tapi kosong ditandai, yang tidak
+terbaca ditampilkan apa adanya.
+
+**`TinjauJawaban` membelah layarnya jadi dua** kalau kandidatnya diberi ujian:
+kiri naskah + jawaban form, kanan jawaban ujiannya saja. Sebabnya bukan
+kerapian — jawaban ujian adalah karangan panjang yang dibaca kata per kata,
+sedangkan jawaban form dibaca sambil dilewati, dan begitu ujian berada di ekor
+daftar yang sama, membacanya berarti menggulir melewati seratus tiga puluh kartu
+lebih dulu, setiap kali, untuk setiap orang. Masing-masing bidang bergulir
+**sendiri**; satu gulungan untuk keduanya membuat bidang yang pendek menyisakan
+ruang kosong sepanjang bidang yang panjang.
+
+Kalau tidak ada ujiannya, **satu bidang penuh** — bidang kanan yang isinya cuma
+"tidak ada ujian" mempersempit yang memang dibaca. Gantinya, satu baris
+keterangan **"Ujian tulis — tidak diberikan"** muncul di daftar keterangan
+tautannya. Baris yang tidak ada tidak bisa membedakan "tidak diuji" dari
+"ujiannya belum dibaca".
+
+**Nomor soal tetap MENYELURUH**, satu deret untuk seluruh tautan, walau di layar
+ia berdiri di bidang terpisah. Kalau bidang kanan menomori ulang dari 1, pesan
+"pertanyaan 3 belum dijawab" menunjuk dua kotak sekaligus. Penanda "form baru"
+dibandingkan terhadap daftar yang **sudah disaring** — kalau terhadap yang
+penuh, kartu pertama di bidang kanan bisa kehilangan judulnya.
+
+**Tab `Ujian tulis` di jendela hasil psikotes**, tepat setelah "Hasil form" dan
+sebelum test pertama. **Selalu ada** kalau tautan screeningnya sudah dijawab,
+walau kandidatnya tidak diuji: tab yang hilang tidak bisa membedakan "tidak
+diuji" dari "ujiannya belum termuat", dan yang pertama itu keterangan yang justru
+perlu dibaca sebelum memutuskan.
+
+###### Halaman kandidat
+
+Ujian tampil sebagai bagian terakhir pada tautan yang sama, dengan kotak
+keterangan yang menyebut terang-terangan bahwa itu ujian dan jawabannya dibaca
+langsung oleh tim rekrutmen. Tanpa itu, soal uraian di ekor form screening
+terbaca seperti pertanyaan isian biasa — dan yang dijawab sekenanya adalah bagian
+yang justru dinilai.
+
+**Tetap SATU tautan**, bukan tautan kedua. Aturan lamanya tidak berubah: satu
+orang yang memegang dua tautan berarti satu di antaranya pasti ada yang lupa
+dibuka, dan yang gugur karena itu bukan orang yang tidak memenuhi syarat.
+
 
 ##### Menyusun form panjang: tempel banyak & duplikat bagian (27 Agu 2026)
 
@@ -1315,7 +1465,11 @@ panjang. Bidang kanan halaman tinggal satu tugas: **pratinjau**.
 berbunyi "v2 berlaku" — terbaca seolah tombolnya tidak bekerja, dan yang
 berikutnya ditekan adalah Terbitkan sekali lagi.
 
-##### Pemetaan lowongan: tab ketiga di Dokumen & Form (26 Agustus 2026)
+##### Pemetaan lowongan: tab terakhir di Dokumen & Form (26 Agustus 2026)
+
+Tadinya tab ketiga; sejak ada tab Ujian tulis (27 Agustus 2026) ia tab keempat.
+Tetap yang paling kanan, dan memang harus: yang dipilih di sana berasal dari
+ketiga tab sebelumnya.
 
 `src/app/hrd/screening/PemetaanManager.tsx`. Di satu layar: pilih lowongan
 (chip), lalu naskahnya (satu), formnya (beberapa, urut), dan paket tesnya

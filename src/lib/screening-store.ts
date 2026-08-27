@@ -602,6 +602,7 @@ const isiForm = {
   judul: true,
   jenisId: true,
   jenisRef: { select: { id: true, nama: true, keterangan: true, bawaan: true } },
+  ujian: true,
   publishedAt: true,
   isActive: true,
   createdAt: true,
@@ -624,6 +625,14 @@ const isiForm = {
 
 export type BarisForm = Awaited<ReturnType<typeof daftarForm>>[number];
 
+/**
+ * Seluruh baris pustaka — form screening DAN ujian tulis — dalam satu kueri.
+ *
+ * Sengaja tidak dipecah jadi dua fungsi walau layarnya memang dua tab: yang
+ * memisahkan cuma satu kolom boolean, dan dua kueri yang hampir sama akan
+ * menyimpang begitu ada kolom baru yang lupa ditambahkan ke salah satunya.
+ * Yang memisahkannya adalah halaman yang membacanya.
+ */
 export async function daftarForm() {
   return prisma.screeningForm.findMany({
     where: belumDiarsipkan,
@@ -664,12 +673,26 @@ export async function formAktifBanyak(akarIds: string[]) {
   });
 }
 
-export async function buatForm(olehId: string, jenisId: string, judul?: string) {
+/**
+ * Membuat baris pustaka baru — form screening atau ujian tulis.
+ *
+ * `ujian` ditetapkan DI SINI dan tidak pernah bisa diubah sesudahnya; lihat
+ * catatan pada `ScreeningForm.ujian` di skema.
+ */
+export async function buatForm(
+  olehId: string,
+  input: { jenisId: string | null; judul?: string; ujian: boolean },
+) {
   // Judul boleh ikut sejak awal, sama seperti naskah: form tanpa judul cuma
   // bisa disebut "(belum diberi judul)" di halaman Lowongan, dan yang harus
   // memilihnya di sana tidak punya cara membedakan dua di antaranya.
   return prisma.screeningForm.create({
-    data: { judul: judul?.trim() || '', jenisId, createdById: olehId },
+    data: {
+      judul: input.judul?.trim() || '',
+      jenisId: input.ujian ? null : input.jenisId,
+      ujian: input.ujian,
+      createdById: olehId,
+    },
     select: isiForm,
   });
 }
@@ -696,6 +719,9 @@ export async function buatDrafForm(akarId: string, olehId: string) {
       akarId,
       judul: sumber.judul,
       jenisId: sumber.jenisId,
+      // Disalin dari versi sumbernya, bukan diterima dari pemanggil: versi baru
+      // satu ujian tetap ujian, dan tidak ada layar yang menawarkan sebaliknya.
+      ujian: sumber.ujian,
       createdById: olehId,
       pertanyaan: {
         create: sumber.pertanyaan.map((p) => ({
@@ -715,7 +741,13 @@ export async function buatDrafForm(akarId: string, olehId: string) {
 async function ambilDrafForm(id: string) {
   const form = await prisma.screeningForm.findUnique({
     where: { id },
-    select: { id: true, akarId: true, publishedAt: true, _count: { select: { versiLain: true } } },
+    select: {
+      id: true,
+      akarId: true,
+      publishedAt: true,
+      ujian: true,
+      _count: { select: { versiLain: true } },
+    },
   });
   if (!form) throw new ScreeningError('Form tidak ditemukan.');
   if (form.publishedAt !== null) {
@@ -734,9 +766,13 @@ async function ambilDrafForm(id: string) {
  * baris per baris membuat nomor urut berlubang begitu ada satu yang dikeluarkan.
  * Aman dilakukan karena draf belum pernah dijawab siapa pun.
  */
-export async function simpanDrafForm(id: string, draf: FormDraf) {
-  await ambilDrafForm(id);
-  const bersih = rapikanDraf(draf);
+export async function simpanDrafForm(id: string, draf: Omit<FormDraf, 'ujian'>) {
+  const baris = await ambilDrafForm(id);
+  // `ujian` dibaca dari barisnya sendiri, TIDAK diterima dari pemanggil.
+  // Menyimpan draf adalah menyunting isinya; kalau kolom ini ikut bisa dikirim,
+  // satu permintaan yang menyebutkannya memindahkan form ke tab lain — beserta
+  // seluruh lowongan yang sudah memilihnya di kotak pemetaan yang lama.
+  const bersih = rapikanDraf({ ...draf, ujian: baris.ujian });
 
   return prisma.$transaction(async (tx) => {
     await tx.screeningQuestion.deleteMany({ where: { formId: id } });
@@ -915,6 +951,7 @@ export async function terbitkanForm(id: string, berlakukan: boolean) {
   const masalah = periksaFormTerbit({
     judul: draf.judul,
     jenisId: draf.jenisId,
+    ujian: draf.ujian,
     pertanyaan: draf.pertanyaan.map((p) => ({
       label: p.label,
       bentuk: p.bentuk,
@@ -928,7 +965,9 @@ export async function terbitkanForm(id: string, berlakukan: boolean) {
     const daftar = masalah
       .map((m) => (m.pertanyaan ? `Pertanyaan ${m.pertanyaan}: ${m.pesan}` : m.pesan))
       .join(' • ');
-    throw new ScreeningError(`Form belum bisa diterbitkan. ${daftar}`);
+    throw new ScreeningError(
+      `${draf.ujian ? 'Ujian' : 'Form'} belum bisa diterbitkan. ${daftar}`,
+    );
   }
 
   const akar = kunciKeluarga(draf);

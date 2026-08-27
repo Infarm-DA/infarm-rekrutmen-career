@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import {
   KETERANGAN_BENTUK,
   LABEL_BENTUK,
-  SEMUA_BENTUK,
+  bentukTersedia,
   adalahJudul,
   butuhPilihan,
   nomorPertanyaan,
@@ -23,8 +23,11 @@ export type VersiForm = {
   id: string;
   versi: number | null;
   judul: string;
-  jenisId: string;
-  jenisNama: string;
+  /** Kosong untuk ujian tulis — ujian tidak berjenis. */
+  jenisId: string | null;
+  jenisNama: string | null;
+  /** Ujian tulis, bukan form screening. Sama untuk seluruh versi satu keluarga. */
+  ujian: boolean;
   terbitPada: string | null;
   dipakai: boolean;
   disusunOleh: string | null;
@@ -37,8 +40,9 @@ export type VersiForm = {
 export type KeluargaForm = {
   akarId: string;
   judul: string;
-  jenisId: string;
-  jenisNama: string;
+  jenisId: string | null;
+  jenisNama: string | null;
+  ujian: boolean;
   /** Berapa lowongan memakai form ini. */
   lowongan: number;
   versi: VersiForm[];
@@ -46,7 +50,8 @@ export type KeluargaForm = {
 
 type Draf = {
   judul: string;
-  jenisId: string;
+  jenisId: string | null;
+  ujian: boolean;
   pertanyaan: PertanyaanDraf[];
 };
 
@@ -54,6 +59,7 @@ function drafDari(v: VersiForm): Draf {
   return {
     judul: v.judul,
     jenisId: v.jenisId,
+    ujian: v.ujian,
     pertanyaan: v.pertanyaan.map((p) => ({ ...p, pilihan: [...p.pilihan] })),
   };
 }
@@ -90,9 +96,20 @@ function drafnya(k: KeluargaForm): VersiForm | undefined {
 export default function FormManager({
   keluarga,
   jenis,
+  ujian = false,
 }: {
   keluarga: KeluargaForm[];
   jenis: JenisFormPilihan[];
+  /**
+   * Layar ini mengelola UJIAN TULIS, bukan form screening.
+   *
+   * Satu komponen untuk dua pustaka, bukan dua berkas yang disalin: yang
+   * berbeda cuma sebutan di layar, daftar bentuk jawaban yang ditawarkan, dan
+   * ada-tidaknya pemilih jenis. Salinan sepanjang seribu baris pasti menyimpang
+   * — dan yang menyimpang di sini muncul sebagai dua layar yang aturan
+   * penerbitannya berbeda tanpa ada yang memutuskannya begitu.
+   */
+  ujian?: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -108,11 +125,15 @@ export default function FormManager({
 
   /** Kotak "tambah pertanyaan" di bawah daftar. */
   const [teksBaru, setTeksBaru] = useState('');
-  const [bentukBaru, setBentukBaru] = useState<BentukJawaban>('TEKS_SINGKAT');
+  const [bentukBaru, setBentukBaru] = useState<BentukJawaban>(
+    ujian ? 'TEKS_PANJANG' : 'TEKS_SINGKAT',
+  );
 
   /** Kotak "tempel banyak sekaligus". */
   const [tempel, setTempel] = useState('');
-  const [bentukTempel, setBentukTempel] = useState<BentukJawaban>('TEKS_SINGKAT');
+  const [bentukTempel, setBentukTempel] = useState<BentukJawaban>(
+    ujian ? 'TEKS_PANJANG' : 'TEKS_SINGKAT',
+  );
   const [wajibTempel, setWajibTempel] = useState(true);
 
   /** Jendela "Buat form baru". */
@@ -128,6 +149,24 @@ export default function FormManager({
   const [tambahJenis, setTambahJenis] = useState(false);
   const [namaJenis, setNamaJenis] = useState('');
   const [keteranganJenis, setKeteranganJenis] = useState('');
+
+  /**
+   * Sebutan yang dipakai di seluruh layar ini.
+   *
+   * Satu tempat, bukan `ujian ? … : …` yang ditulis ulang di dua puluh tempat:
+   * yang ditulis ulang suatu hari ada satu yang tertinggal, dan tab Ujian
+   * menampilkan tombol bertuliskan "Buat form" yang membuat orang mengira dia
+   * salah tab.
+   */
+  const kata = ujian
+    ? { ini: 'ujian', Ini: 'Ujian', butir: 'soal', Butir: 'Soal' }
+    : { ini: 'form', Ini: 'Form', butir: 'pertanyaan', Butir: 'Pertanyaan' };
+
+  // Ujian tulis hanya menawarkan bentuk yang kandidatnya MENULIS jawabannya —
+  // lihat `BENTUK_UJIAN`. Diambil dari modul aturannya, bukan didaftar ulang di
+  // sini: daftar kedua pasti menyimpang dari yang diperiksa saat terbit, dan
+  // yang menemukan selisihnya HRD yang soalnya ditolak tanpa tahu sebabnya.
+  const bentukPilihan = useMemo(() => bentukTersedia(ujian), [ujian]);
 
   const masalah = useMemo(() => (draf ? periksaFormTerbit(draf) : []), [draf]);
   const masalahJenis = useMemo(
@@ -358,7 +397,7 @@ export default function FormManager({
       setSunting(null);
       setDraf(null);
       setKabar(
-        `Terbit sebagai versi ${out.versi}. Pilih form ini di halaman Lowongan supaya ikut terkirim.`,
+        `Terbit sebagai versi ${out.versi}. Pasang ${kata.ini} ini di tab Pemetaan lowongan supaya ikut terkirim.`,
       );
     }
   }
@@ -414,7 +453,10 @@ export default function FormManager({
     );
   }
 
-  const adaJenis = jenis.length > 0;
+  // Ujian tulis tidak berjenis, jadi daftar jenis yang kosong tidak
+  // menghalanginya. Kalau tetap dihalangi, ujian pertama tidak bisa dibuat
+  // sampai ada yang mengarang satu nama jenis lebih dulu.
+  const adaJenis = ujian || jenis.length > 0;
 
   return (
     <>
@@ -433,14 +475,28 @@ export default function FormManager({
         {/* ============================================ KIRI: kelola satu form */}
         <Panel>
           <div className="border-b border-slate-100 px-5 py-4">
-            <p className={labelIsian}>Pilih form untuk dikelola pertanyaannya</p>
+            <p className={labelIsian}>
+              Pilih {kata.ini} untuk dikelola {kata.butir}nya
+            </p>
 
             {keluarga.length === 0 ? (
               <p className="mt-2 text-sm text-slate-500">
-                Belum ada form. Empat isian baku — <strong>nama, jenjang jabatan, posisi,
-                email</strong> — selalu ikut di setiap tautan screening, jadi{' '}
-                <strong>alurnya tetap jalan tanpa satu form pun</strong>. Buat form di sebelah kanan
-                kalau ada yang perlu ditanyakan lebih dari itu.
+                {ujian ? (
+                  <>
+                    Belum ada ujian tulis. Ujian bersifat <strong>tambahan</strong> — lowongan yang
+                    tidak memasangnya tetap bisa mengirim tautan screening seperti biasa, dan
+                    kandidatnya tercatat memang tidak diberi ujian. Buat ujian di sebelah kanan
+                    kalau ada posisi yang perlu diuji tertulis.
+                  </>
+                ) : (
+                  <>
+                    Belum ada form. Empat isian baku —{' '}
+                    <strong>nama, jenjang jabatan, posisi, email</strong> — selalu ikut di setiap
+                    tautan screening, jadi{' '}
+                    <strong>alurnya tetap jalan tanpa satu form pun</strong>. Buat form di sebelah
+                    kanan kalau ada yang perlu ditanyakan lebih dari itu.
+                  </>
+                )}
               </p>
             ) : (
               <div className="mt-2 flex flex-wrap gap-2">
@@ -485,13 +541,17 @@ export default function FormManager({
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
                 <div className="min-w-0">
                   <h3 className="font-semibold text-slate-900">
-                    Butir pertanyaan: {dipilih.judul || '(belum diberi judul)'}
+                    Butir {kata.butir}: {dipilih.judul || '(belum diberi judul)'}
                   </h3>
                   <p className="mt-1 text-xs text-slate-500">
-                    Daftar pertanyaan yang harus dijawab pelamar kalau form ini dipakai lowongannya.
+                    {ujian
+                      ? 'Soal yang harus dikerjakan pelamar kalau ujian ini dipasang di lowongannya. Kandidat menuliskan jawabannya sendiri — tidak ada pilihan yang tinggal dicentang, dan tidak ada nilai yang dihitung aplikasi.'
+                      : `Daftar pertanyaan yang harus dijawab pelamar kalau form ini dipakai lowongannya.`}
                   </p>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    <Pil text={dipilih.jenisNama} cls="bg-slate-100 text-slate-700" />
+                    {dipilih.jenisNama && (
+                      <Pil text={dipilih.jenisNama} cls="bg-slate-100 text-slate-700" />
+                    )}
                     {berlaku && berlaku.terbitPada !== null ? (
                       <Pil text={`v${berlaku.versi} berlaku`} cls="bg-brand-100 text-brand-800" />
                     ) : (
@@ -611,32 +671,34 @@ export default function FormManager({
                       value={draf.judul}
                       onChange={(e) => ubah({ judul: e.target.value })}
                       maxLength={200}
-                      placeholder="Kompetensi — Data Analyst"
+                      placeholder={ujian ? 'Ujian tulis — Data Analyst' : 'Kompetensi — Data Analyst'}
                       className={`mt-1 ${kotakIsian}`}
                     />
                   </div>
-                  <div>
-                    <label className={labelIsian} htmlFor="jenis-form">
-                      Jenis form
-                    </label>
-                    <select
-                      id="jenis-form"
-                      value={draf.jenisId}
-                      onChange={(e) => ubah({ jenisId: e.target.value })}
-                      className={`mt-1 ${kotakIsian}`}
-                    >
-                      {jenis.map((j) => (
-                        <option key={j.id} value={j.id}>
-                          {j.nama}
-                        </option>
-                      ))}
-                    </select>
-                    {jenisPer.get(draf.jenisId)?.keterangan && (
-                      <p className="mt-1 text-xs text-slate-500">
-                        {jenisPer.get(draf.jenisId)!.keterangan}
-                      </p>
-                    )}
-                  </div>
+                  {!ujian && (
+                    <div>
+                      <label className={labelIsian} htmlFor="jenis-form">
+                        Jenis form
+                      </label>
+                      <select
+                        id="jenis-form"
+                        value={draf.jenisId ?? ''}
+                        onChange={(e) => ubah({ jenisId: e.target.value })}
+                        className={`mt-1 ${kotakIsian}`}
+                      >
+                        {jenis.map((j) => (
+                          <option key={j.id} value={j.id}>
+                            {j.nama}
+                          </option>
+                        ))}
+                      </select>
+                      {jenisPer.get(draf.jenisId ?? '')?.keterangan && (
+                        <p className="mt-1 text-xs text-slate-500">
+                          {jenisPer.get(draf.jenisId ?? '')!.keterangan}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -659,7 +721,7 @@ export default function FormManager({
               <div className="space-y-3 px-5 py-4">
                 {tampil.pertanyaan.length === 0 ? (
                   <p className="rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-400">
-                    Belum ada pertanyaan. Form tanpa pertanyaan tidak bisa diterbitkan — kalau yang
+                    Belum ada {kata.butir}. {kata.Ini} tanpa {kata.butir} tidak bisa diterbitkan — kalau yang
                     dibutuhkan cuma perjanjian, lowongan tidak perlu memakai form sama sekali.
                   </p>
                 ) : (
@@ -778,7 +840,7 @@ export default function FormManager({
                                 }
                                 className={`mt-1 ${kotakIsian}`}
                               >
-                                {SEMUA_BENTUK.map((b) => (
+                                {bentukPilihan.map((b) => (
                                   <option key={b} value={b}>
                                     {LABEL_BENTUK[b]}
                                   </option>
@@ -885,7 +947,7 @@ export default function FormManager({
                     aria-label="Bentuk jawaban pertanyaan baru"
                     className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                   >
-                    {SEMUA_BENTUK.map((b) => (
+                    {bentukPilihan.map((b) => (
                       <option key={b} value={b}>
                         {LABEL_BENTUK[b]}
                       </option>
@@ -901,7 +963,7 @@ export default function FormManager({
                 </div>
                 {!draf && (
                   <p className="mt-2 text-xs text-slate-500">
-                    Form ini sudah terbit dan tidak bisa disunting. Menambah pertanyaan akan{' '}
+                    {kata.Ini} ini sudah terbit dan tidak bisa disunting. Menambah {kata.butir} akan{' '}
                     <strong>membuat versi baru</strong> lebih dulu — tautan yang sudah dikirim tidak
                     ikut berubah.
                   </p>
@@ -915,7 +977,7 @@ export default function FormManager({
                     langsung dari dokumen HRD menghapus keduanya. */}
                 <details className="mt-3 border-t border-slate-200 pt-3">
                   <summary className="cursor-pointer text-xs font-semibold text-brand-700">
-                    Tempel banyak pertanyaan sekaligus
+                    Tempel banyak {kata.butir} sekaligus
                   </summary>
 
                   <p className="mt-2 text-xs text-slate-500">
@@ -948,7 +1010,7 @@ export default function FormManager({
                       aria-label="Bentuk jawaban untuk semua baris yang ditempel"
                       className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                     >
-                      {SEMUA_BENTUK.filter((b) => !adalahJudul(b)).map((b) => (
+                      {bentukPilihan.filter((b) => !adalahJudul(b)).map((b) => (
                         <option key={b} value={b}>
                           {LABEL_BENTUK[b]}
                         </option>
@@ -1040,16 +1102,20 @@ export default function FormManager({
         {/* ============================================ KANAN: buat form & jenis */}
         <div className="space-y-5 lg:sticky lg:top-4">
           <Panel>
-            <PanelHead judul="Buat form baru" hitung={`${keluarga.length} form`} />
+            <PanelHead
+              judul={`Buat ${kata.ini} baru`}
+              hitung={`${keluarga.length} ${kata.ini}`}
+            />
             <div className="space-y-3 px-5 py-4">
               <p className="text-sm text-slate-600">
-                Satu lowongan boleh memakai <strong>beberapa</strong> form sekaligus. Kandidat tetap
-                menerima <strong>satu</strong> tautan.
+                Satu lowongan boleh memakai <strong>beberapa</strong> {kata.ini} sekaligus. Kandidat
+                tetap menerima <strong>satu</strong> tautan — {kata.ini}nya ikut di dalam tautan
+                screening yang sama.
               </p>
 
               <div>
                 <label className={labelIsian} htmlFor="judul-baru">
-                  Judul form
+                  Judul {kata.ini}
                 </label>
                 <input
                   id="judul-baru"
@@ -1064,24 +1130,29 @@ export default function FormManager({
                 </p>
               </div>
 
-              <div>
-                <label className={labelIsian} htmlFor="jenis-baru">
-                  Jenis form
-                </label>
-                <select
-                  id="jenis-baru"
-                  value={jenisBaru}
-                  onChange={(e) => setJenisBaru(e.target.value)}
-                  disabled={!adaJenis}
-                  className={`mt-1 ${kotakIsian}`}
-                >
-                  {jenis.map((j) => (
-                    <option key={j.id} value={j.id}>
-                      {j.nama}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {/* Jenis hanya untuk form screening. Ujian tulis tidak berjenis —
+                  "jenis" menjawab untuk apa sebuah form disusun, dan ujian
+                  sudah menjawabnya lewat namanya sendiri. */}
+              {!ujian && (
+                <div>
+                  <label className={labelIsian} htmlFor="jenis-baru">
+                    Jenis form
+                  </label>
+                  <select
+                    id="jenis-baru"
+                    value={jenisBaru}
+                    onChange={(e) => setJenisBaru(e.target.value)}
+                    disabled={!adaJenis}
+                    className={`mt-1 ${kotakIsian}`}
+                  >
+                    {jenis.map((j) => (
+                      <option key={j.id} value={j.id}>
+                        {j.nama}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <button
                 onClick={async () => {
@@ -1091,33 +1162,45 @@ export default function FormManager({
                       method: 'POST',
                       body: JSON.stringify({
                         action: 'BARU',
-                        jenisId: jenisBaru,
+                        jenisId: ujian ? null : jenisBaru,
                         judul: judulBaru,
+                        ujian,
                       }),
                     },
                     'baru',
                   );
                   if (out && typeof out.id === 'string') {
                     setSunting(out.id);
-                    setDraf({ judul: judulBaru.trim(), jenisId: jenisBaru, pertanyaan: [] });
+                    setDraf({
+                      judul: judulBaru.trim(),
+                      jenisId: ujian ? null : jenisBaru,
+                      ujian,
+                      pertanyaan: [],
+                    });
                     setPilih(out.id);
                     setJudulBaru('');
-                    setKabar('Form baru dibuat. Tambahkan pertanyaannya di sebelah kiri.');
+                    setKabar(
+                      `${kata.Ini} baru dibuat. Tambahkan ${kata.butir}nya di sebelah kiri.`,
+                    );
                   }
                 }}
                 disabled={busy !== null || judulBaru.trim() === '' || !adaJenis}
                 title={
                   judulBaru.trim() === ''
-                    ? 'Beri judul dulu — pertanyaan baru bisa diisi setelah formnya punya judul.'
+                    ? `Beri judul dulu — ${kata.butir} baru bisa diisi setelah ${kata.ini}nya punya judul.`
                     : undefined
                 }
                 className={`w-full ${tombolUtama}`}
               >
-                {busy === 'baru' ? 'Membuat…' : '+ Buat form'}
+                {busy === 'baru' ? 'Membuat…' : `+ Buat ${kata.ini}`}
               </button>
             </div>
           </Panel>
 
+          {/* Panel jenis TIDAK muncul di tab Ujian: ujian tidak berjenis, dan
+              menampilkannya di sana cuma mengajak HRD menambah jenis yang tidak
+              akan pernah dipakai apa pun di layar itu. */}
+          {!ujian && (
           <Panel>
             <PanelHead judul="Jenis form" hitung={`${jenis.length} jenis`}>
               <button onClick={() => setTambahJenis(true)} className={tombolKecil}>
@@ -1170,6 +1253,7 @@ export default function FormManager({
               </p>
             </div>
           </Panel>
+          )}
         </div>
       </div>
 

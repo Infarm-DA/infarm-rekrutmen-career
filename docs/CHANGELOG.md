@@ -8,6 +8,77 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 27 Agustus 2026
 
+### Ujian tulis: pustaka keempat, dikirim bersama form screening
+
+HRD sekarang bisa menyusun **ujian tulis** untuk lowongan tertentu. Tab
+**Ujian tulis** di halaman Dokumen & Form, jadi sub-tabnya empat: Naskah
+ketentuan · Formulir screening · **Ujian tulis** · Pemetaan lowongan.
+
+Bedanya dari form screening, dan cuma inilah bedanya:
+
+| | Form screening | Ujian tulis |
+|---|---|---|
+| Bentuk jawaban | tiga belas bentuk | **empat**: teks panjang, teks singkat, tautan, judul bagian |
+| Jenis form | wajib | **tidak ada** — ujian tidak berjenis |
+| Kotak di Pemetaan | nomor 2 | nomor 3, terpisah |
+| Saat ditinjau | bidang kiri | **bidang kanan sendiri** |
+
+Kandidat menulis jawabannya sendiri; tidak ada pilihan yang tinggal dicentang,
+dan **tidak ada nilai apa pun yang dihitung aplikasi** — jawabannya dibaca orang.
+
+**Tetap SATU tautan untuk kandidat.** Ujian ikut di tautan screening yang sama,
+di bagian paling bawah, dengan kepala bagian yang menyebut bahwa itu ujian.
+Bukan tautan kedua: satu orang yang memegang dua tautan berarti satu di
+antaranya pasti ada yang lupa dibuka.
+
+**Ujian bersifat tambahan.** Lowongan yang tidak memasangnya tetap berjalan
+seperti biasa, dan kandidatnya tercatat **"tidak diberi ujian tulis"** —
+ditulis apa adanya di layar, bukan dibiarkan kosong. Baris kosong tidak bisa
+membedakan "tidak diuji" dari "ujiannya belum termuat".
+
+Membacanya, dua tempat:
+
+- **Tinjau jawaban** di tab "Form masuk" — jendelanya kini **dua bidang**: kiri
+  naskah + jawaban form, kanan jawaban ujiannya saja, masing-masing bergulir
+  sendiri. Kalau kandidatnya tidak diuji, satu bidang penuh seperti sebelumnya.
+- **Jendela hasil psikotes** di tab "Tes selesai" — tab **Ujian tulis**, tepat
+  setelah "Hasil form" dan sebelum DISC.
+
+Kenapa dibelah dua, bukan disambung di bawah form: jawaban ujian adalah
+karangan panjang yang dibaca kata per kata, sedangkan jawaban form dibaca sambil
+dilewati. Di ekor daftar yang sama, membacanya berarti menggulir melewati
+seratus tiga puluh kartu lebih dulu — setiap kali, untuk setiap orang.
+
+**Yang wajib dijaga:**
+
+- **Ujian memakai TABEL YANG SAMA dengan form** (`screening_forms`), dibedakan
+  satu kolom `ujian`. Bentuk datanya memang sama persis; tabel kedua berarti
+  mesin versi kedua, jalur pembekuan kedua, dan pemeriksa jawaban kedua — dan
+  yang kedua pasti menyimpang dari yang pertama, tanpa memunculkan error.
+- **`ujian` kolom skema, BUKAN salah satu jenis form.** Tiga layar bercabang
+  padanya; kalau ia baris data yang bisa diganti nama atau dihapus HRD, ketiga
+  percabangan itu berhenti bekerja diam-diam.
+- **Tidak bisa diubah setelah dibuat.** Form yang berubah jadi ujian berpindah
+  tab dan berpindah kotak pemetaan sendiri, dan lowongan yang memilihnya di
+  kotak lama tidak punya cara menyebutkan ke mana perginya. Karena itu
+  `simpanDrafForm()` membaca kolomnya dari barisnya sendiri, tidak dari
+  pemanggil.
+- **Nomor soal tetap MENYELURUH** — satu deret untuk seluruh tautan, walau di
+  layar tinjauan ia berdiri di bidang yang terpisah. Nomor yang diulang dari 1
+  di bidang kanan membuat "pertanyaan 3 belum dijawab" menunjuk dua kotak.
+- **`ujianIds` yang tidak disebut = jangan disentuh**, bukan "kosongkan".
+  Paketnya ditulis ulang seluruhnya, jadi pemanggil lama akan menghapus ujian
+  lowongan itu setiap kali menyimpan naskah — dan yang ketahuan belakangan
+  adalah kandidat yang menerima tautan tanpa ujian di dalamnya.
+- **Salah kotak ditolak di server**, bukan cuma tidak ditawarkan di layar.
+
+Ikutannya, satu bug lama yang ikut terbetulkan: batas jumlah pertanyaan di
+route penyimpanan form masih tertulis **40** sementara aturannya sudah **250**
+sejak pagi ini. Form 130 pertanyaan ditolak di batas sistem — jauh sebelum
+aturan yang sebenarnya sempat membacanya — dan pesannya cuma "Data tidak valid."
+
+`npm run cek:screening` naik dari 167 jadi **192** pemeriksaan.
+
 ### Jendela hasil psikotes: lebar, berfilter, lengkap dengan grafiknya
 
 Bentuk pertamanya (lihat di bawah) cuma menampilkan beberapa angka per test lalu

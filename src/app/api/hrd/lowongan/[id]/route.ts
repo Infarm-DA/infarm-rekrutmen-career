@@ -80,6 +80,14 @@ const schema = z.discriminatedUnion('action', [
     action: z.literal('SCREENING'),
     naskahId: z.string().min(1).max(60).nullable(),
     formIds: z.array(z.string().min(1).max(60)).max(10),
+    // Ujian tulis disimpan lewat tindakan yang SAMA, bukan tindakan keempat:
+    // ketiganya bagian dari satu tautan yang sama, dan menyimpannya
+    // setengah-setengah membuat keadaan yang tidak pernah dimaksudkan siapa pun.
+    //
+    // Optional, bukan wajib: pemanggil lama yang belum menyebutkannya tidak
+    // boleh diam-diam MENGOSONGKAN ujian lowongan itu. Yang mengosongkan
+    // adalah daftar kosong yang dikirim dengan sengaja.
+    ujianIds: z.array(z.string().min(1).max(60)).max(10).optional(),
   }),
 ]);
 
@@ -180,8 +188,13 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         const hasil = await simpanPaketScreening(posisi.id, {
           naskahAkarId: body.naskahId,
           formAkarIds: body.formIds,
+          ujianAkarIds: body.ujianIds,
         });
-        return NextResponse.json({ ok: true, jumlahForm: hasil.formAkarIds.length });
+        return NextResponse.json({
+          ok: true,
+          jumlahForm: hasil.formAkarIds.length,
+          jumlahUjian: hasil.ujianAkarIds.length,
+        });
       }
     }
   } catch (error) {

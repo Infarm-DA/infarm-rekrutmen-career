@@ -26,8 +26,37 @@ import { bacaNilaiJawaban, waktuWib, type BarisJawaban } from '@/lib/screening-t
 
 const judulKecil = 'text-[11px] font-bold uppercase tracking-wider text-slate-500';
 
-export default function IsiJawabanScreening({ baris }: { baris: BarisJawaban }) {
+/**
+ * Bagian mana yang digambar.
+ *
+ * `FORM` dan `UJIAN` dipakai jendela tinjauan yang membelah layarnya jadi dua
+ * bidang; `SEMUA` dipakai layar yang memang menampilkannya berurutan.
+ *
+ * Sengaja satu komponen dengan satu saringan, bukan komponen kedua untuk ujian:
+ * cara membaca jawabannya persis sama — rupiah dirapikan, yang wajib tapi
+ * kosong ditandai, yang tidak terbaca ditampilkan apa adanya — dan komponen
+ * kedua yang menyalin aturan itu pasti menyimpang suatu hari.
+ */
+export type BagianJawaban = 'SEMUA' | 'FORM' | 'UJIAN';
+
+export default function IsiJawabanScreening({
+  baris,
+  bagian = 'SEMUA',
+}: {
+  baris: BarisJawaban;
+  bagian?: BagianJawaban;
+}) {
   const b = baris;
+
+  // Penomorannya sudah dihitung MENYELURUH di `susunBarisJawaban()`, jadi
+  // menyaring di sini tidak menomori ulang apa pun. Itu memang yang dituju:
+  // nomor yang dibaca HRD di bidang kanan adalah nomor yang dilihat orang yang
+  // mengerjakannya, walau di layar ini ia berdiri sendiri.
+  const pertanyaan = b.pertanyaan.filter((p) =>
+    bagian === 'SEMUA' ? true : bagian === 'UJIAN' ? p.ujian : !p.ujian,
+  );
+  const adaUjian = b.pertanyaan.some((p) => p.ujian);
+  const hanyaUjian = bagian === 'UJIAN';
   const [naskahTerbuka, setNaskahTerbuka] = useState(false);
 
   // Pilihan kandidat yang berbeda dari yang tercatat BUKAN kesalahan — itu
@@ -40,6 +69,21 @@ export default function IsiJawabanScreening({ baris }: { baris: BarisJawaban }) 
     b.diisi.jabatan &&
     b.lowonganTerbaca?.jabatan &&
     b.diisi.jabatan.trim().toLowerCase() !== b.lowonganTerbaca.jabatan.trim().toLowerCase();
+
+  if (hanyaUjian) {
+    return (
+      <div className="space-y-3">
+        {pertanyaan.length === 0 ? (
+          <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
+            Kandidat ini <strong>tidak diberi ujian tulis</strong>. Lowongannya memang tidak
+            memasang ujian di tab Pemetaan lowongan saat tautannya diterbitkan.
+          </p>
+        ) : (
+          <KartuJawaban baris={b} pertanyaan={pertanyaan} />
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -117,6 +161,14 @@ export default function IsiJawabanScreening({ baris }: { baris: BarisJawaban }) 
           {b.diisi.jabatan && <Baris label="Jenjang dipilih">{b.diisi.jabatan}</Baris>}
           {b.diisi.posisi && <Baris label="Posisi dipilih">{b.diisi.posisi}</Baris>}
           {b.posisiDiketik && <Baris label="Posisi pada lamaran">{b.posisiDiketik}</Baris>}
+          {/* Disebut apa adanya, bukan dihilangkan. "Tidak diuji" adalah
+              keterangan yang perlu dibaca orang yang memutuskan — baris yang
+              tidak ada tidak bisa membedakannya dari "ujiannya belum dibaca". */}
+          {bagian === 'FORM' && !adaUjian && (
+            <Baris label="Ujian tulis">
+              <span className="text-slate-500">tidak diberikan</span>
+            </Baris>
+          )}
         </dl>
 
         {b.alasanTolak && (
@@ -128,12 +180,40 @@ export default function IsiJawabanScreening({ baris }: { baris: BarisJawaban }) 
         {/* Satu pertanyaan = satu kartu, bukan satu baris tabel. Pada tabel dua
             kolom, pertanyaan memakan separuh lebar dan jawaban panjang terjepit
             di separuh sisanya — padahal justru jawabannya yang dibaca. */}
-        {b.status === 'SETUJU' && b.pertanyaan.length > 0 && (
+        {b.status === 'SETUJU' && pertanyaan.length > 0 && (
           <div className="space-y-3">
             <h3 className={judulKecil}>
-              Jawaban pertanyaan ({b.pertanyaan.filter((p) => !adalahJudul(p.bentuk)).length})
+              Jawaban pertanyaan ({pertanyaan.filter((p) => !adalahJudul(p.bentuk)).length})
             </h3>
-            {b.pertanyaan.map((p, i) => {
+            <KartuJawaban baris={b} pertanyaan={pertanyaan} />
+          </div>
+        )}
+
+        {b.tinjauan && (
+          <p className="text-xs text-slate-500">
+            Diputuskan {waktuWib(b.tinjauan.pada)}
+            {b.tinjauan.oleh && ` oleh ${b.tinjauan.oleh}`}
+            {b.tinjauan.catatan && ` · catatan: ${b.tinjauan.catatan}`}
+          </p>
+        )}
+    </div>
+  );
+}
+
+/**
+ * Deretan kartu jawaban. Dipisah supaya bidang kiri dan bidang kanan
+ * menggambarnya dengan cara yang sama persis.
+ */
+function KartuJawaban({
+  baris: b,
+  pertanyaan,
+}: {
+  baris: BarisJawaban;
+  pertanyaan: BarisJawaban['pertanyaan'];
+}) {
+  return (
+    <>
+            {pertanyaan.map((p, i) => {
               // Judul bagian ditampilkan sebagai judul, bukan sebagai kartu
               // pertanyaan yang jawabannya kosong — kalau jadi kartu, tiap
               // bagian menambah satu baris "tidak dijawab" yang terbaca seperti
@@ -153,12 +233,18 @@ export default function IsiJawabanScreening({ baris }: { baris: BarisJawaban }) 
               // Judul form disebut sekali di kartu pertama tiap form. Menuliskan
               // "Form: X" di dua belas kartu berturut-turut hanya jadi derau,
               // sedangkan yang perlu terlihat adalah tempat pergantiannya.
-              const formBaru = i === 0 || b.pertanyaan[i - 1].formJudul !== p.formJudul;
+              //
+              // Dibandingkan terhadap daftar yang SUDAH disaring, bukan terhadap
+              // daftar penuh: kalau terhadap yang penuh, kartu pertama di bidang
+              // kanan bisa kehilangan judulnya hanya karena pertanyaan sebelumnya
+              // — yang tidak tampil di bidang itu — kebetulan berasal dari form
+              // yang judulnya sama.
+              const formBaru = i === 0 || pertanyaan[i - 1].formJudul !== p.formJudul;
               return (
                 <div key={p.id}>
                   {formBaru && (
                     <p className="mb-1.5 mt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Form: {p.formJudul}
+                      {p.ujian ? 'Ujian' : 'Form'}: {p.formJudul}
                       {p.formVersi !== null && ` · v${p.formVersi}`}
                     </p>
                   )}
@@ -187,17 +273,7 @@ export default function IsiJawabanScreening({ baris }: { baris: BarisJawaban }) 
                 </div>
               );
             })}
-          </div>
-        )}
-
-        {b.tinjauan && (
-          <p className="text-xs text-slate-500">
-            Diputuskan {waktuWib(b.tinjauan.pada)}
-            {b.tinjauan.oleh && ` oleh ${b.tinjauan.oleh}`}
-            {b.tinjauan.catatan && ` · catatan: ${b.tinjauan.catatan}`}
-          </p>
-        )}
-    </div>
+    </>
   );
 }
 

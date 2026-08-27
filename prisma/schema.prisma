@@ -604,8 +604,35 @@ model ScreeningForm {
   /// Jenis form, menunjuk `screening_form_types`. RESTRICT: jenis yang masih
   /// dipakai form tidak boleh hilang, karena yang hilang bersamanya adalah
   /// keterangan untuk apa form itu disusun.
-  jenisId  String             @map("jenis_id")
-  jenisRef JenisFormScreening @relation(fields: [jenisId], references: [id], onDelete: Restrict)
+  ///
+  /// KOSONG untuk ujian tulis (`ujian = true`), dan itu bukan kelonggaran.
+  /// "Jenis" menjawab *untuk apa form ini disusun* — pertanyaan yang sudah
+  /// dijawab namanya sendiri pada ujian. Kalau tetap diwajibkan, HRD harus
+  /// mengarang satu jenis bernama "Ujian" sebelum bisa membuat ujian pertama,
+  /// dan daftar jenis yang sekarang sengaja kosong berarti ujian pertama tidak
+  /// bisa dibuat sama sekali.
+  jenisId  String?             @map("jenis_id")
+  jenisRef JenisFormScreening? @relation(fields: [jenisId], references: [id], onDelete: Restrict)
+
+  /// Ujian tulis, bukan form screening biasa.
+  ///
+  /// Bedanya BUKAN bentuk datanya — keduanya sama-sama daftar pertanyaan yang
+  /// dijawab lewat satu tautan, dibekukan versinya, dan jawabannya masuk ke
+  /// JSONB yang sama. Yang berbeda cuma tiga hal, dan ketiganya di layar:
+  /// bentuk jawaban yang ditawarkan penyusunnya (kandidat menulis dan menaruh
+  /// tautan, tidak mencentang), tempatnya di pemetaan lowongan, dan tempatnya
+  /// saat jawabannya dibaca HRD.
+  ///
+  /// Sengaja kolom skema, BUKAN salah satu nilai `screening_form_types`. Tiga
+  /// layar bercabang pada nilai ini; kalau ia baris data yang bisa diganti nama
+  /// atau dihapus HRD, ketiga percabangan itu berhenti bekerja tanpa
+  /// memunculkan error — yang muncul cuma ujian yang tidak lagi tampil di
+  /// tabnya.
+  ///
+  /// TIDAK bisa diubah setelah barisnya dibuat: form yang berubah jadi ujian
+  /// akan berpindah tab dan berpindah kotak pemetaan sendiri, dan lowongan yang
+  /// memilihnya di kotak lama tidak punya cara menyebutkan ke mana perginya.
+  ujian Boolean @default(false)
 
   publishedAt DateTime? @map("published_at")
   isActive    Boolean   @default(false) @map("is_active")
@@ -633,6 +660,7 @@ model ScreeningForm {
   @@index([isActive])
   @@index([jenisId])
   @@index([arsipPada])
+  @@index([ujian])
   @@map("screening_forms")
 }
 

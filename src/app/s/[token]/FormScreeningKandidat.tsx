@@ -45,6 +45,14 @@ type Pertanyaan = {
 type FormBagian = {
   judul: string;
   versi: number | null;
+  /**
+   * Bagian ini UJIAN TULIS, bukan pertanyaan screening.
+   *
+   * Hanya mengubah kepala bagiannya. Kotak isian, penomoran, dan pemeriksaannya
+   * persis sama — dan memang harus sama: ujian dikirim lewat tautan yang sama,
+   * disimpan di tempat yang sama, dan diperiksa aturan yang sama.
+   */
+  ujian: boolean;
   pertanyaan: Pertanyaan[];
 };
 
@@ -345,6 +353,18 @@ export default function FormScreeningKandidat({
               <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
                 {f.judul}
               </h2>
+
+              {/* Disebutkan terang-terangan bahwa ini ujian, dan bahwa jawabannya
+                  dibaca orang. Tanpa itu, soal uraian di ekor form screening
+                  terbaca seperti pertanyaan isian biasa — dan yang dijawab
+                  sekenanya adalah bagian yang justru dinilai. */}
+              {f.ujian && (
+                <p className="rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm text-brand-900">
+                  <strong>Bagian ini ujian tulis.</strong> Jawabannya dibaca langsung oleh tim
+                  rekrutmen — tulis selengkap yang Anda perlukan. Kalau ada yang meminta tautan
+                  (portofolio, contoh pekerjaan), pastikan tautannya bisa dibuka orang lain.
+                </p>
+              )}
 
               {f.pertanyaan.map((p) =>
                 // Judul bagian bukan pertanyaan: tidak ada kotak isian, tidak

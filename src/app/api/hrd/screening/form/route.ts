@@ -25,8 +25,13 @@ export const dynamic = 'force-dynamic';
 const schema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('BARU'),
-    jenisId: z.string().min(1).max(60),
+    // Ujian tulis TIDAK memakai jenis — lihat catatan pada
+    // `ScreeningForm.jenisId` di skema. Karena itu boleh kosong di sini, dan
+    // yang mewajibkannya untuk form biasa adalah `periksaFormTerbit()`, bukan
+    // zod: aturannya bergantung pada isi kolom lain.
+    jenisId: z.string().min(1).max(60).nullish(),
     judul: z.string().max(200).optional(),
+    ujian: z.boolean().default(false),
   }),
   z.object({ action: z.literal('VERSI'), akarId: z.string().min(1).max(60) }),
 ]);
@@ -41,7 +46,11 @@ export async function POST(req: Request) {
   try {
     const form =
       parsed.data.action === 'BARU'
-        ? await buatForm(user.id, parsed.data.jenisId, parsed.data.judul)
+        ? await buatForm(user.id, {
+            jenisId: parsed.data.jenisId ?? null,
+            judul: parsed.data.judul,
+            ujian: parsed.data.ujian,
+          })
         : await buatDrafForm(parsed.data.akarId, user.id);
     return NextResponse.json({ ok: true, id: form.id });
   } catch (error) {

@@ -103,6 +103,11 @@ const isiTautan = {
           id: true,
           version: true,
           judul: true,
+          // Ujian tulis ikut lewat tautan yang sama dan dibekukan dengan cara
+          // yang sama; yang membedakannya cuma kolom ini, dan halaman kandidat
+          // memakainya untuk menyebut bagiannya "Ujian tulis" alih-alih
+          // membiarkannya tampak seperti pertanyaan screening berikutnya.
+          ujian: true,
           // `jenis` TIDAK diminta di sini, dan itu bukan kelalaian: sejak jenis
           // form jadi tabel tersendiri (24 Agu 2026) kolomnya tidak ada lagi —
           // yang tersisa `jenisId` + relasi `jenisRef`. Halaman kandidat memang
@@ -255,7 +260,11 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
     /** Judul form yang ikut terkirim. Dipakai layar HRD menuliskan apa yang
      *  benar-benar diterima orangnya — "tautan terkirim" tanpa keterangan isinya
      *  tidak bisa diperiksa siapa pun. */
-    formJudul: paket.forms.map((f) => f.judul),
+    formJudul: paket.forms.filter((f) => !f.ujian).map((f) => f.judul),
+    /** Judul ujian tulis yang ikut terkirim. Disebut terpisah dari form karena
+     *  itulah yang ditanyakan HRD sesudahnya: "orang ini dapat ujian atau
+     *  tidak". Kosong berarti lowongannya memang tidak memakai ujian. */
+    ujianJudul: paket.forms.filter((f) => f.ujian).map((f) => f.judul),
     /** Form yang ada di paket tapi belum punya versi terbit, jadi DILEWATI. */
     formDilewati: paket.dilewati,
   };
@@ -539,6 +548,8 @@ const isiJawaban = {
           id: true,
           version: true,
           judul: true,
+          // Yang memisahkan jawaban ujian dari jawaban form di jendela tinjauan.
+          ujian: true,
           // Lihat catatan pada `isiTautan` — kolom `jenis` sudah tidak ada.
           pertanyaan: {
             orderBy: { sequence: 'asc' },

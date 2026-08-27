@@ -26,7 +26,16 @@ import {
 export type PaketScreening = {
   /** Versi naskah yang akan dikirim. Null berarti ada yang menghalangi. */
   naskah: BarisNaskah | null;
-  /** Versi form yang akan dikirim, urut sesuai paket. Boleh kosong. */
+  /**
+   * Versi form yang akan dikirim, urut sesuai paket — **ujian tulis IKUT di
+   * sini**, di ekornya.
+   *
+   * Sengaja satu daftar, bukan `forms` + `ujian` yang terpisah. Inilah daftar
+   * yang dibekukan `terbitkanTautan()`; kalau ujian jadi bidang tersendiri,
+   * setiap pemanggil yang sudah ada terus bekerja seperti biasa sambil
+   * diam-diam berhenti mengirimkan ujiannya — tanpa satu pun error. Yang
+   * memisahkannya untuk keperluan layar adalah `pisahPaket()`.
+   */
   forms: BarisForm[];
   /**
    * Apa yang menghalangi pengiriman, dalam kalimat yang bisa dibaca HRD.
@@ -46,6 +55,22 @@ export type PaketScreening = {
    */
   dilewati: string[];
 };
+
+/**
+ * Memisahkan satu daftar paket jadi form screening dan ujian tulis.
+ *
+ * Dipakai layar yang perlu menyebut keduanya terpisah — jendela konfirmasi
+ * pengiriman, ringkasan pemetaan, kartu lowongan. Satu fungsi, bukan
+ * `.filter()` yang ditulis ulang di tiap layar: yang ditulis ulang suatu hari
+ * ada satu yang memfilter terbalik, dan yang terbaca "tanpa ujian" adalah
+ * lowongan yang justru punya ujian.
+ */
+export function pisahPaket<T extends { ujian: boolean }>(daftar: T[]) {
+  return {
+    form: daftar.filter((f) => !f.ujian),
+    ujian: daftar.filter((f) => f.ujian),
+  };
+}
 
 /**
  * Membaca paket satu lowongan.
@@ -108,9 +133,10 @@ export async function paketScreening(positionId: string | null): Promise<PaketSc
     // punya cara mengetahui form yang mana.
     const akar = await prisma.screeningForm.findUnique({
       where: { id: baris.formId },
-      select: { judul: true },
+      select: { judul: true, ujian: true },
     });
-    dilewati.push(akar?.judul?.trim() || 'form tanpa judul');
+    const sebutan = akar?.ujian ? 'ujian' : 'form';
+    dilewati.push(akar?.judul?.trim() || `${sebutan} tanpa judul`);
   }
 
   return { naskah, forms, halangan, dilewati };
@@ -169,12 +195,37 @@ async function paketTanpaLowongan(): Promise<PaketScreening> {
  */
 export async function simpanPaketScreening(
   positionId: string,
-  input: { naskahAkarId: string | null; formAkarIds: string[] },
+  input: { naskahAkarId: string | null; formAkarIds: string[]; ujianAkarIds?: string[] },
 ) {
   // Rangkap dibuang, urutan pertama yang dipertahankan. Satu form dua kali di
   // satu halaman bukan pertanyaan yang ditanyakan dua kali — ia dua kotak
   // dengan id pertanyaan yang sama, dan jawabannya saling menimpa.
+  //
+  // Form dulu, ujian di ekornya, dalam SATU deret nomor urut. Itu urutan tampil
+  // di halaman kandidat, dan urutannya memang begitu: orang membaca perjanjian,
+  // mengisi keterangan dirinya, lalu baru mengerjakan ujiannya. Deret nomor
+  // kedua yang berdiri sendiri berarti dua urutan yang harus tetap sepadan, dan
+  // yang menyimpang tidak memunculkan error.
   const formIds = [...new Set(input.formAkarIds)];
+
+  // `ujianAkarIds` yang TIDAK DISEBUT berarti "jangan sentuh ujiannya", bukan
+  // "kosongkan". Paketnya ditulis ulang seluruhnya di bawah, jadi pemanggil
+  // lama yang belum tahu soal ujian akan menghapus ujian lowongan itu setiap
+  // kali ia menyimpan naskah — tanpa memunculkan error, dan yang ketahuan
+  // belakangan adalah kandidat yang menerima tautan tanpa ujian di dalamnya.
+  const ujianLama =
+    input.ujianAkarIds === undefined
+      ? (
+          await prisma.positionScreeningForm.findMany({
+            where: { positionId, form: { ujian: true } },
+            orderBy: { sequence: 'asc' },
+            select: { formId: true },
+          })
+        ).map((f) => f.formId)
+      : input.ujianAkarIds;
+
+  const ujianIds = [...new Set(ujianLama)].filter((id) => !formIds.includes(id));
+  const semuaIds = [...formIds, ...ujianIds];
 
   if (input.naskahAkarId) {
     // `arsipPada` ikut disaring: naskah yang sudah dibuang tidak boleh bisa
@@ -192,14 +243,37 @@ export async function simpanPaketScreening(
     }
   }
 
-  if (formIds.length > 0) {
+  if (semuaIds.length > 0) {
     const ada = await prisma.screeningForm.findMany({
-      where: { id: { in: formIds }, arsipPada: null },
-      select: { id: true, akarId: true },
+      where: { id: { in: semuaIds }, arsipPada: null },
+      select: { id: true, akarId: true, judul: true, ujian: true },
     });
-    if (ada.length !== formIds.length) throw new ScreeningError('Ada form yang tidak ditemukan.');
+    if (ada.length !== semuaIds.length) throw new ScreeningError('Ada form yang tidak ditemukan.');
     if (ada.some((f) => f.akarId !== null)) {
       throw new ScreeningError('Yang dipilih harus formnya, bukan salah satu versinya.');
+    }
+
+    // Kotak yang salah isi ditolak, bukan diterima diam-diam. Layar memang tidak
+    // menawarkan ujian di kotak form, tapi layar bukan yang menjaga — dan yang
+    // salah kotak tidak gagal di mana pun: ia cuma disebut "form" di ringkasan
+    // yang dibaca sebelum tautan dikirim, lalu jadi ujian yang tidak ada yang
+    // menyangka sudah terkirim.
+    const per = new Map(ada.map((f) => [f.id, f]));
+    for (const id of formIds) {
+      const f = per.get(id);
+      if (f?.ujian) {
+        throw new ScreeningError(
+          `“${f.judul.trim() || 'Tanpa judul'}” adalah ujian tulis, bukan form screening. Pilih di kotak ujian.`,
+        );
+      }
+    }
+    for (const id of ujianIds) {
+      const f = per.get(id);
+      if (f && !f.ujian) {
+        throw new ScreeningError(
+          `“${f.judul.trim() || 'Tanpa judul'}” adalah form screening, bukan ujian tulis. Pilih di kotak form.`,
+        );
+      }
     }
   }
 
@@ -209,14 +283,14 @@ export async function simpanPaketScreening(
       data: { naskahId: input.naskahAkarId },
     });
     await tx.positionScreeningForm.deleteMany({ where: { positionId } });
-    if (formIds.length > 0) {
+    if (semuaIds.length > 0) {
       await tx.positionScreeningForm.createMany({
-        data: formIds.map((formId, i) => ({ positionId, formId, sequence: i + 1 })),
+        data: semuaIds.map((formId, i) => ({ positionId, formId, sequence: i + 1 })),
       });
     }
   });
 
-  return { naskahAkarId: input.naskahAkarId, formAkarIds: formIds };
+  return { naskahAkarId: input.naskahAkarId, formAkarIds: formIds, ujianAkarIds: ujianIds };
 }
 
 // ============================================================
@@ -255,6 +329,7 @@ export async function pilihanPustaka() {
         akarId: true,
         judul: true,
         jenisRef: { select: { nama: true } },
+        ujian: true,
         version: true,
         isActive: true,
         publishedAt: true,
@@ -302,7 +377,9 @@ export async function pilihanPustaka() {
   // Jenis dibaca dari baris AKAR, bukan dari versi yang kebetulan terpilih:
   // itulah yang dilihat HRD sebagai "jenis form ini".
   const jenisPer = new Map<string, string>();
-  for (const f of form) jenisPer.set(kunciKeluarga(f), f.jenisRef.nama);
+  // Ujian tulis tidak berjenis, jadi barisnya memang tidak menyumbang apa pun
+  // ke peta ini — dan pembacanya sudah menuliskannya sebagai teks kosong.
+  for (const f of form) if (f.jenisRef) jenisPer.set(kunciKeluarga(f), f.jenisRef.nama);
 
   return {
     naskah: perKeluarga(naskah),
@@ -326,6 +403,8 @@ export type RingkasLowongan = {
   naskah: string | null;
   /** Judul form yang akan dikirim, urut. Boleh kosong — itu sah. */
   forms: string[];
+  /** Judul ujian tulis yang akan dikirim, urut. Kosong = lowongan ini tanpa ujian. */
+  ujian: string[];
   /** Form yang ada di paket tapi belum terbit. Dilewati, bukan menghalangi. */
   dilewati: string[];
   /** Apa yang membuat tautan screening tidak bisa diterbitkan. */
@@ -379,19 +458,19 @@ export async function ringkasSemuaLowongan(): Promise<RingkasLowongan[]> {
     }),
     prisma.screeningForm.findMany({
       where: { arsipPada: null, isActive: true, publishedAt: { not: null } },
-      select: { id: true, akarId: true, judul: true },
+      select: { id: true, akarId: true, judul: true, ujian: true },
     }),
     // Judul baris AKAR, untuk form yang belum punya versi terbit. Tanpa ini HRD
     // hanya melihat "satu form dilewati" tanpa cara mengetahui yang mana.
     prisma.screeningForm.findMany({
       where: { akarId: null },
-      select: { id: true, judul: true },
+      select: { id: true, judul: true, ujian: true },
     }),
   ]);
 
   const naskahPer = new Map(naskahTerbit.map((n) => [kunciKeluarga(n), n.judul]));
-  const formPer = new Map(formTerbit.map((f) => [kunciKeluarga(f), f.judul]));
-  const akarPer = new Map(judulAkarForm.map((f) => [f.id, f.judul]));
+  const formPer = new Map(formTerbit.map((f) => [kunciKeluarga(f), f]));
+  const akarPer = new Map(judulAkarForm.map((f) => [f.id, f]));
 
   const bersih = (teks: string | null | undefined, ganti: string) => teks?.trim() || ganti;
 
@@ -416,14 +495,21 @@ export async function ringkasSemuaLowongan(): Promise<RingkasLowongan[]> {
       }
     }
 
+    // Ujian dipisahkan dari form di sini, bukan dibiarkan tercampur: yang
+    // dibaca HRD sebelum menekan kirim adalah "orang ini akan menerima form apa
+    // dan ujian apa", dan satu daftar gabungan tidak bisa menjawabnya. Yang
+    // DILEWATI sengaja tidak ikut dipisah — sebabnya sama untuk keduanya (belum
+    // ada versi yang terbit) dan tindakannya juga sama.
     const forms: string[] = [];
+    const ujian: string[] = [];
     const dilewati: string[] = [];
     for (const f of p.screeningForms) {
-      const judul = formPer.get(f.formId);
-      if (judul === undefined) {
-        dilewati.push(bersih(akarPer.get(f.formId), 'form tanpa judul'));
+      const terbit = formPer.get(f.formId);
+      if (terbit === undefined) {
+        const akar = akarPer.get(f.formId);
+        dilewati.push(bersih(akar?.judul, akar?.ujian ? 'ujian tanpa judul' : 'form tanpa judul'));
       } else {
-        forms.push(bersih(judul, '(belum diberi judul)'));
+        (terbit.ujian ? ujian : forms).push(bersih(terbit.judul, '(belum diberi judul)'));
       }
     }
 
@@ -435,6 +521,7 @@ export async function ringkasSemuaLowongan(): Promise<RingkasLowongan[]> {
       isActive: p.isActive,
       naskah,
       forms,
+      ujian,
       dilewati,
       halangan,
       tes: p.tests.filter((t) => t.test.isActive).map((t) => t.testCode),

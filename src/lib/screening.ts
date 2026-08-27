@@ -103,6 +103,35 @@ export const KETERANGAN_BENTUK: Partial<Record<BentukJawaban, string>> = {
 
 export const SEMUA_BENTUK = Object.keys(LABEL_BENTUK) as BentukJawaban[];
 
+/**
+ * Bentuk jawaban yang boleh dipakai UJIAN TULIS.
+ *
+ * Sengaja lebih sempit dari `SEMUA_BENTUK`, dan bukan karena bentuk lain tidak
+ * bisa digambar — semuanya bisa, ujian memakai penampil yang sama. Yang
+ * dijaga adalah artinya: ujian tulis menilai bagaimana orangnya menyusun
+ * jawabannya sendiri. Pertanyaan pilihan ganda pada lembar ujian menghasilkan
+ * angka yang tampak seperti nilai padahal tidak pernah ada kuncinya — tidak ada
+ * satu pun perhitungan di jalur ini, dan tidak akan ada tanpa kunci dari HRD.
+ *
+ * `TAUTAN` ikut karena itulah yang diminta: tempat menempelkan tautan
+ * portofolio. `JUDUL_BAGIAN` ikut karena ujian panjang pun perlu pemisah, dan
+ * ia bukan pertanyaan.
+ *
+ * Diperiksa saat TERBIT, bukan saat draf disimpan — sama seperti aturan form
+ * lainnya, HRD harus bisa menyimpan pekerjaan setengah jadi.
+ */
+export const BENTUK_UJIAN: BentukJawaban[] = [
+  'TEKS_PANJANG',
+  'TEKS_SINGKAT',
+  'TAUTAN',
+  'JUDUL_BAGIAN',
+];
+
+/** Bentuk yang ditawarkan penyusun, menurut jenis pustakanya. */
+export function bentukTersedia(ujian: boolean): BentukJawaban[] {
+  return ujian ? BENTUK_UJIAN : SEMUA_BENTUK;
+}
+
 /** Bentuk yang isinya tidak ada artinya tanpa daftar pilihan. */
 export function butuhPilihan(bentuk: BentukJawaban): boolean {
   return bentuk === 'PILIHAN_SATU' || bentuk === 'PILIHAN_BANYAK';
@@ -313,8 +342,22 @@ export type NaskahDraf = {
 
 export type FormDraf = {
   judul: string;
-  /** Menunjuk satu baris `screening_form_types`. */
-  jenisId: string;
+  /**
+   * Menunjuk satu baris `screening_form_types`. KOSONG untuk ujian tulis —
+   * lihat catatan pada `ScreeningForm.jenisId` di skema.
+   */
+  jenisId: string | null;
+  /**
+   * Ujian tulis, bukan form screening biasa.
+   *
+   * Ikut di draf karena aturan penerbitannya berbeda: ujian tidak menuntut
+   * jenis, dan bentuk jawabannya dibatasi `BENTUK_UJIAN`. Nilainya sendiri
+   * ditetapkan saat barisnya dibuat dan TIDAK ikut disimpan lewat penyuntingan
+   * — form yang berubah jadi ujian berpindah tab dan berpindah kotak pemetaan
+   * sendiri, dan lowongan yang sudah memilihnya kehilangan pilihannya tanpa ada
+   * yang menyebutkan ke mana perginya.
+   */
+  ujian: boolean;
   pertanyaan: PertanyaanDraf[];
 };
 
@@ -334,7 +377,7 @@ const BATAS_NASKAH = 20000;
  * form itu diterbitkan. Angkanya tetap ada sebagai jaring pengaman terhadap
  * salah tempel, bukan sebagai aturan psikometri.
  */
-const BATAS_PERTANYAAN = 250;
+export const BATAS_PERTANYAAN = 250;
 
 /**
  * Memeriksa form sebelum DITERBITKAN.
@@ -396,18 +439,23 @@ export function periksaNaskahTerbit(naskahDraf: NaskahDraf): Masalah[] {
 export function periksaFormTerbit(form: FormDraf): Masalah[] {
   const masalah: Masalah[] = [];
 
+  const sebutan = form.ujian ? 'ujian' : 'form';
+
   const judul = form.judul.trim();
   if (judul === '') {
     masalah.push({
       pertanyaan: null,
-      pesan: 'Judul belum diisi. Judul inilah yang dibaca HRD saat memilih form, dan yang dibaca kandidat sebagai kepala bagian.',
+      pesan: `Judul belum diisi. Judul inilah yang dibaca HRD saat memilih ${sebutan}, dan yang dibaca kandidat sebagai kepala bagian.`,
     });
   }
 
   // Jenisnya hanya diperiksa "ada atau tidak" di sini. Apakah id-nya benar-benar
   // ada barisnya diperiksa database lewat foreign key — memeriksanya dua kali
   // berarti dua daftar jenis yang pasti menyimpang suatu hari.
-  if (form.jenisId.trim() === '') {
+  //
+  // Ujian tulis TIDAK menuntutnya: "jenis" menjawab untuk apa sebuah form
+  // disusun, dan ujian sudah menjawabnya lewat namanya sendiri.
+  if (!form.ujian && (form.jenisId ?? '').trim() === '') {
     masalah.push({
       pertanyaan: null,
       pesan: 'Jenis form belum dipilih. Jenis inilah yang menerangkan untuk apa form ini disusun saat dibaca enam bulan lagi.',
@@ -417,7 +465,9 @@ export function periksaFormTerbit(form: FormDraf): Masalah[] {
   if (form.pertanyaan.length === 0) {
     masalah.push({
       pertanyaan: null,
-      pesan: 'Belum ada satu pertanyaan pun. Form tanpa pertanyaan tidak menanyakan apa pun — kalau yang dibutuhkan cuma perjanjian, lowongan tidak perlu memakai form sama sekali.',
+      pesan: form.ujian
+        ? 'Belum ada satu soal pun. Ujian tanpa soal tidak menanyakan apa pun — kalau lowongan ini memang tidak memakai ujian tulis, jangan pasangkan ujian di pemetaan lowongan.'
+        : 'Belum ada satu pertanyaan pun. Form tanpa pertanyaan tidak menanyakan apa pun — kalau yang dibutuhkan cuma perjanjian, lowongan tidak perlu memakai form sama sekali.',
     });
   }
 
@@ -441,6 +491,19 @@ export function periksaFormTerbit(form: FormDraf): Masalah[] {
 
     if (!SEMUA_BENTUK.includes(p.bentuk)) {
       masalah.push({ pertanyaan: nomor, pesan: 'Bentuk jawabannya tidak dikenal.' });
+      return;
+    }
+
+    // Ujian tulis hanya menerima bentuk yang kandidatnya MENULIS jawabannya.
+    // Lihat catatan pada `BENTUK_UJIAN`. Diperiksa di sini, bukan cuma dengan
+    // memperpendek daftar pilihan di layar: soal pilihan ganda yang masuk lewat
+    // panggilan langsung ke API tampil sebagai soal biasa, dan yang menemukannya
+    // kandidat yang sedang diuji.
+    if (form.ujian && !BENTUK_UJIAN.includes(p.bentuk)) {
+      masalah.push({
+        pertanyaan: nomor,
+        pesan: `“${LABEL_BENTUK[p.bentuk]}” tidak bisa dipakai di ujian tulis. Yang bisa: ${BENTUK_UJIAN.map((b) => LABEL_BENTUK[b]).join(', ')}.`,
+      });
       return;
     }
 
@@ -524,7 +587,11 @@ export function rapikanNaskah(naskahDraf: NaskahDraf): NaskahDraf {
 export function rapikanDraf(form: FormDraf): FormDraf {
   return {
     judul: form.judul.trim(),
-    jenisId: form.jenisId,
+    // Ujian tidak pernah menyimpan jenis, walau pemanggilnya terlanjur
+    // mengirimkannya. Jenis yang menempel pada ujian akan tampil sebagai lencana
+    // di daftar form — di tab yang sama sekali tidak menampilkan ujian.
+    jenisId: form.ujian ? null : form.jenisId,
+    ujian: form.ujian,
     pertanyaan: form.pertanyaan.map((p) => ({
       label: p.label.trim(),
       bentuk: p.bentuk,
