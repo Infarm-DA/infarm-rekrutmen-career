@@ -182,7 +182,7 @@ export default function ImporGlints() {
 
   return (
     <Modal tutup={() => setBuka(false)} label="Impor CSV Glints">
-    <div className="w-full rounded-xl border border-slate-200 bg-white p-5">
+    <div className="p-5">
       <div className="mb-3 flex items-start justify-between gap-4">
         <div>
           <h2 className="font-semibold">Impor CSV Glints</h2>

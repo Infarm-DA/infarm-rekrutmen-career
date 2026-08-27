@@ -522,7 +522,14 @@ const isiJawaban = {
       testSessionId: true,
     },
   },
-  agreement: { select: { id: true, version: true, judul: true } },
+  // `naskah` dan `labelSetuju` ikut supaya jendela tinjauan bisa menampilkan
+  // apa yang orang ini SEBENARNYA setujui, bukan cuma nomor versinya.
+  // Pertanyaan "dia menyetujui apa" datang berbulan-bulan setelah versinya
+  // diganti, dan baris inilah satu-satunya yang menyimpan jawabannya —
+  // versi terbit dibekukan justru untuk itu.
+  agreement: {
+    select: { id: true, version: true, judul: true, naskah: true, labelSetuju: true },
+  },
   forms: {
     orderBy: { sequence: 'asc' },
     select: {

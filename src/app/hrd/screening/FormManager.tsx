@@ -958,7 +958,7 @@ export default function FormManager({
       {/* ------------------------------------------------ JENDELA: hapus versi */}
       {hapus && (
         <Modal tutup={() => setHapus(null)} label="Hapus versi form">
-          <div className="space-y-4 rounded-2xl bg-white p-5 shadow-xl">
+          <div className="space-y-4 p-5">
             <h2 className="font-semibold text-slate-900">
               {hapus.versi === null ? 'Buang draf ini?' : `Hapus versi ${hapus.versi}?`}
             </h2>
@@ -1008,7 +1008,7 @@ export default function FormManager({
       {/* ----------------------------------------- JENDELA: buang seluruh form */}
       {buang && (
         <Modal tutup={() => setBuang(null)} label="Hapus form">
-          <div className="space-y-4 rounded-2xl bg-white p-5 shadow-xl">
+          <div className="space-y-4 p-5">
             <h2 className="font-semibold text-slate-900">
               Hapus “{buang.judul || '(belum diberi judul)'}” beserta semua versinya?
             </h2>
@@ -1064,7 +1064,7 @@ export default function FormManager({
       {/* -------------------------------------------- JENDELA: tambah jenis form */}
       {tambahJenis && (
         <Modal tutup={() => setTambahJenis(false)} label="Tambah jenis form">
-          <div className="space-y-4 rounded-2xl bg-white p-5 shadow-xl">
+          <div className="space-y-4 p-5">
             <h2 className="font-semibold text-slate-900">Tambah jenis form</h2>
 
             <p className="text-sm text-slate-600">

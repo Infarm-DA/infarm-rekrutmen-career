@@ -32,7 +32,27 @@ export type BarisJawaban = {
   lowonganTerbaca: { nama: string; jabatan: string | null; posisi: string | null } | null;
   posisiDiketik: string | null;
   formVersi: number | null;
-  pertanyaan: { id: string; nomor: number; label: string; wajib: boolean }[];
+  /**
+   * Naskah perjanjian yang BENAR-BENAR dibaca orang ini, apa adanya.
+   *
+   * Dibekukan sejak tautannya diterbitkan, jadi ia tetap naskah yang sama walau
+   * versi barunya sudah terbit sesudahnya. `labelSetuju` adalah tulisan pada
+   * tombol yang dia tekan — bukan kalimat karangan layar ini.
+   */
+  naskah: { judul: string; versi: number | null; teks: string; labelSetuju: string };
+  /**
+   * `formJudul` menyebut form asal tiap pertanyaan; `nomor` tetap dihitung
+   * MENYELURUH, bukan diulang dari 1 tiap form. Nomor yang berulang membuat
+   * pesan "pertanyaan 2 belum dijawab" menunjuk tiga kotak sekaligus.
+   */
+  pertanyaan: {
+    id: string;
+    nomor: number;
+    label: string;
+    wajib: boolean;
+    formJudul: string;
+    formVersi: number | null;
+  }[];
   jawaban: unknown[];
   dibuatPada: string;
   berlakuSampai: string;
@@ -80,8 +100,14 @@ export type BarisMentah = {
     positionApplied: string | null;
     testSessionId: string | null;
   } | null;
-  agreement: { version: number | null };
-  forms: { form: { pertanyaan: { id: string; label: string; wajib: boolean }[] } }[];
+  agreement: { version: number | null; judul: string; naskah: string; labelSetuju: string };
+  forms: {
+    form: {
+      judul: string;
+      version: number | null;
+      pertanyaan: { id: string; label: string; wajib: boolean }[];
+    };
+  }[];
 };
 
 export function susunBarisJawaban(b: BarisMentah, sekarang: Date): BarisJawaban {
@@ -117,15 +143,24 @@ export function susunBarisJawaban(b: BarisMentah, sekarang: Date): BarisJawaban 
       : null,
     posisiDiketik: b.application?.positionApplied ?? null,
     formVersi: b.agreement.version,
+    naskah: {
+      judul: b.agreement.judul,
+      versi: b.agreement.version,
+      teks: b.agreement.naskah,
+      labelSetuju: b.agreement.labelSetuju,
+    },
     // Pertanyaan dari SEMUA form yang ikut di tautan itu, urut. Nomornya
     // dihitung menyeluruh, bukan per form: nomor yang berulang membuat dua baris
-    // jawaban tampak menjawab pertanyaan yang sama.
+    // jawaban tampak menjawab pertanyaan yang sama. Judul formnya ikut supaya
+    // layar bisa mengelompokkannya tanpa menomori ulang.
     pertanyaan: b.forms.flatMap((f, fi) =>
       f.form.pertanyaan.map((p, i) => ({
         id: p.id,
         nomor: b.forms.slice(0, fi).reduce((n, x) => n + x.form.pertanyaan.length, 0) + i + 1,
         label: p.label,
         wajib: p.wajib,
+        formJudul: f.form.judul,
+        formVersi: f.form.version,
       })),
     ),
     // JSONB — bentuknya diperiksa di layar, bukan dipercaya.

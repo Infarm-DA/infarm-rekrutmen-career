@@ -1581,6 +1581,54 @@ Pilihan kandidat yang **berbeda** dari lowongan yang terbaca sistem ("melamar
 sebagai X, memilih Y") ditandai kuning — bukan sebagai kesalahan, melainkan
 sebagai temuan yang perlu diperiksa orang.
 
+##### Susunan jendelanya: kepala · isi bergulir · tombol (27 Agustus 2026)
+
+Mengikuti `ui-reference/src/components/ProgressRekrutmenScreen.tsx`. Empat hal
+yang jangan diubah tanpa membaca ini:
+
+- **Kepala dan tombol keputusan TIDAK ikut bergulir** (`tinggiTetap` pada
+  `Modal`). Pada jawaban panjang, tombol yang terdorong ke bawah membuat orang
+  mengira keputusannya belum bisa diambil.
+- **Ada tombol silang di kepala.** Esc dan latar gelap memang sudah menutup,
+  tapi keduanya tidak terlihat — dan jendela yang jalan keluarnya harus ditebak
+  ditutup dengan menutup seluruh tab.
+- **Naskah yang disetujui ditampilkan**, tertutup secara bawaan, memakai
+  `NaskahTampil` yang sama dengan halaman kandidat — bukan penampil kedua.
+  Sebelumnya jendela ini cuma menulis "naskah versi 1", jadi pertanyaan
+  "orang ini sebenarnya menyetujui apa" tidak bisa dijawab layar mana pun.
+  Yang tampil di bawahnya **tulisan tombol yang benar-benar dia tekan**
+  (`labelSetuju`), bukan kalimat karangan layar: naskah dan tombolnya dibekukan
+  bersama saat tautan diterbitkan.
+- **Satu pertanyaan = satu kartu, bukan satu baris tabel.** Pada tabel dua
+  kolom, pertanyaan memakan separuh lebar dan jawaban panjang terjepit di
+  separuh sisanya — padahal justru jawabannya yang dibaca.
+
+**Judul form disebut sekali di tiap pergantian form**, bukan di tiap kartu:
+"Form: X" dua belas kali berturut-turut cuma derau, sedangkan yang perlu
+terlihat tempat pergantiannya. **Penomorannya tetap MENYELURUH** — mockup
+menomori ulang per form, dan itu justru yang sudah ditolak alasannya di atas.
+
+**Ketiga tombol keputusan berlatar penuh** (merah · biru · hijau). Dua di
+antaranya dulu bergaris tepi, dan tombol bergaris tepi hanya terbaca sebagai
+tombol kalau ada kartu putih di belakangnya — yang justru tidak ada. Keputusannya
+sendiri boleh diubah dan tidak mengirim apa pun, jadi tidak ada yang perlu
+diredupkan supaya tidak tertekan. Warna `CADANGAN` mengikuti lencananya
+(`sky`), **bukan** amber seperti mockup: satu hal dengan dua warna di dua layar
+membuat orang mengira keduanya berbeda.
+
+**Tiga hal di mockup yang sengaja TIDAK diambil:**
+
+- **Isian bawaan karangan.** Mockup memasang "Rp 10.000.000", "Ya", dan
+  "Segera (Immediate)" sebagai nilai cadangan kalau datanya kosong. Itu
+  mengarang jawaban orang, dan tidak ada error yang muncul saat terjadi. Yang
+  benar tetap: kosong ditulis kosong, dan yang **wajib tapi kosong** dibedakan
+  dari yang boleh dilewati.
+- **Empat pertanyaan tetap di kotak atas** (gaji, tanggal masuk, relokasi,
+  portofolio). Pertanyaan di sini disusun HRD per form, jadi belum tentu ada —
+  kotak tetap akan kosong terus untuk lowongan yang tidak menanyakannya.
+- **`window.confirm` sebelum "Tidak lolos".** Kotak bawaan peramban tidak bisa
+  menyebut nama orangnya, dan keputusannya sendiri masih bisa diubah.
+
 Yang **belum** ada:
 
 - ~~Pengiriman tautan screening lewat email dari aplikasi~~ — **sudah ada sejak
@@ -1902,6 +1950,25 @@ jumlahnya kurang dari kenyataan lebih menyesatkan daripada tab yang tidak ada.
 (`src/app/hrd/_ui/Modal.tsx`), bukan panel yang mendorong tabel ke bawah. Esc
 menutup, menekan latar gelap menutup, tapi menekan di dalam isinya tidak — kalau
 tidak, satu geseran saat memilih teks akan membuang isian yang sedang diketik.
+
+**Kartu putihnya disediakan `Modal` sendiri** (27 Agustus 2026), bukan oleh
+isinya. Sebelumnya tiap pemakai menyusun kartunya masing-masing dan **lima di
+antaranya lupa** — Tinjau jawaban, Tandai lolos CV, Kirim link tes, Buka kembali
+sesi, dan Kirim form lewat email semuanya tergambar langsung di atas lapisan
+gelap yang buram. Tulisannya nyaris tidak terbaca, dan tombol bergaris tepi
+berhenti kelihatan seperti tombol. Tidak ada error yang muncul; yang
+menemukannya HRD yang sedang memakainya. Yang punya kartu sendiri sudah
+dilepaskan supaya tidak jadi kotak di dalam kotak.
+
+**Jangan mengembalikan kartu putih ke isinya.** Bentuk yang ditulis ulang di
+tiap pemakai cepat atau lambat ada satu yang tertinggal, dan yang tertinggal
+itu tidak gagal — ia cuma tidak terbaca.
+
+`tinggiTetap` mengunci tinggi kartunya setinggi layar dan menjadikannya kolom
+flex, supaya isinya sendiri yang mengatur bagian mana yang bergulir. Dipakai
+jendela yang kepala dan tombol keputusannya harus tetap terlihat; bawaannya
+`false` karena jendela pendek yang dikunci tingginya menyisakan ruang kosong di
+bawah tombolnya.
 
 Yang **belum** ada: penanda "cadangan" di tahap screening CV. Cadangan sudah ada
 untuk tahap screening WhatsApp (`hasilTinjauan = CADANGAN`) dan setelah tes

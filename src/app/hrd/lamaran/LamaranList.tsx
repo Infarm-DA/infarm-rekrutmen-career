@@ -2337,7 +2337,14 @@ export default function LamaranList({
           dan dua daftar yang menjawab pertanyaan yang sama pasti berselisih
           angkanya suatu hari. */}
       {tinjauFor && (
-        <Modal tutup={() => setTinjauFor(null)} label="Jawaban screening">
+        // `tinggiTetap` hanya saat isinya sudah ada: kepala dan tombol keputusan
+        // tidak boleh ikut bergulir, tapi jendela yang isinya baru satu kalimat
+        // ("Membaca jawabannya…") akan jadi kotak setinggi layar yang kosong.
+        <Modal
+          tutup={() => setTinjauFor(null)}
+          label="Jawaban screening"
+          tinggiTetap={Boolean(tinjauBaris) && !tinjauError}
+        >
           {tinjauError ? (
             <p className="m-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
               {tinjauError}
@@ -2345,6 +2352,7 @@ export default function LamaranList({
           ) : tinjauBaris ? (
             <TinjauJawaban
               baris={tinjauBaris}
+              tutup={() => setTinjauFor(null)}
               selesai={(kabar) => {
                 setTinjauFor(null);
                 setNotice(kabar);

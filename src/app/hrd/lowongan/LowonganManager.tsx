@@ -936,7 +936,7 @@ function EditorRincian({
   onBatal: () => void;
 }) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+    <div>
       <div className="border-b border-slate-100 bg-slate-50/70 px-5 py-4">
         <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800">
           Rincian — {lowongan.nama}

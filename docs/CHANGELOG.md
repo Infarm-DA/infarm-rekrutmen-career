@@ -8,6 +8,43 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 27 Agustus 2026
 
+### Jendela mengambang tembus pandang — diperbaiki
+
+Isi jendela tergambar langsung di atas lapisan gelap yang buram: tulisannya
+nyaris tidak terbaca, dan tombol bergaris tepi berhenti kelihatan seperti
+tombol.
+
+Sebabnya `Modal.tsx` tidak menyediakan kartu putih apa pun — tiap pemakai harus
+menyusunnya sendiri, dan **lima lupa**: Tinjau jawaban, Tandai lolos CV, Kirim
+link tes, Buka kembali sesi, dan Kirim form lewat email. Semuanya di halaman
+Progress rekrutmen. Tidak ada error yang muncul.
+
+Kartu putihnya sekarang di `Modal` sendiri, dan yang punya kartu ganda sudah
+dilepaskan. **Jangan mengembalikannya ke isinya** — bentuk yang ditulis ulang
+di tiap pemakai cepat atau lambat ada satu yang tertinggal, dan yang tertinggal
+itu tidak gagal, ia cuma tidak terbaca.
+
+### Jendela Tinjau jawaban disusun ulang
+
+Mengikuti `ui-reference`. Yang berubah bagi HRD:
+
+- **Kepala dan tombol keputusan tidak lagi ikut bergulir.** Pada jawaban
+  panjang, tombolnya dulu terdorong ke bawah dan terbaca seperti belum bisa
+  ditekan.
+- **Ada tombol silang.** Esc dan latar gelap memang sudah menutup, tapi
+  keduanya tidak terlihat.
+- **Naskah perjanjian yang disetujui bisa dibaca di situ**, beserta tulisan
+  tombol yang benar-benar ditekan kandidat. Sebelumnya hanya tertulis "naskah
+  versi 1" — pertanyaan *"orang ini menyetujui apa"* tidak bisa dijawab layar
+  mana pun.
+- **Jawaban berupa kartu, bukan tabel dua kolom**, dan tiap pertanyaan disebut
+  berasal dari form yang mana. Penomorannya tetap menyeluruh.
+- **Ketiga tombol keputusan berlatar penuh** — merah, biru, hijau.
+
+Tiga hal di mockup sengaja tidak diambil: isian bawaan karangan
+("Rp 10.000.000", "Ya"), empat pertanyaan tetap yang belum tentu ditanyakan
+formnya, dan `window.confirm` sebelum "Tidak lolos". Alasannya di `CLAUDE.md`.
+
 ### Halaman screening kandidat GAGAL DIBUKA — diperbaiki
 
 Kandidat yang mengeklik tautan screening mendapat layar putih:

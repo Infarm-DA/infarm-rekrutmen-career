@@ -615,7 +615,7 @@ export default function NaskahManager({
           }}
           label="Draf naskah ketentuan"
         >
-          <Panel className="border-brand-300">
+          <div>
             <PanelHead judul="Draf naskah" hitung="belum bisa dibuka kandidat">
               <button onClick={() => setPratinjau((v) => !v)} className={tombolKecil}>
                 {pratinjau ? 'Kembali menyunting' : 'Pratinjau'}
@@ -819,7 +819,7 @@ export default function NaskahManager({
                 </button>
               </div>
             </div>
-          </Panel>
+          </div>
         </Modal>
       )}
 

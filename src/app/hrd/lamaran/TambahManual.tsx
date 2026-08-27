@@ -100,7 +100,7 @@ export default function TambahManual() {
 
   return (
     <Modal tutup={() => setBuka(false)} label="Catat lamaran">
-    <div className="w-full rounded-xl border border-slate-200 bg-white p-5">
+    <div className="p-5">
       <div className="mb-4 flex items-start justify-between gap-4">
         <div>
           <h2 className="font-semibold">Catat lamaran</h2>
