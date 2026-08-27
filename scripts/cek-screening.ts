@@ -34,6 +34,10 @@ import {
   keadaanScreening,
   menungguKandidat,
   type TautanUntukKeadaan,
+  bacaRupiah,
+  tulisRupiah,
+  bacaRentangRupiah,
+  nomorPertanyaan,
 } from '../src/lib/screening';
 
 let lolos = 0;
@@ -177,11 +181,24 @@ sama('nama kelewat panjang ditolak', periksaNamaJenisForm('x'.repeat(61), []).le
 sama('slug menyamakan spasi berlebih', slugJenisForm('  Uji   Kompetensi '), 'uji kompetensi');
 sama('slug menurunkan huruf', slugJenisForm('SCREENING Awal'), 'screening awal');
 
+// Batasnya dinaikkan 40 -> 250 pada 27 Agustus 2026. Form kandidat Infarm yang
+// sebenarnya berisi sekitar 130 pertanyaan dalam sebelas bagian, dan batas lama
+// menolaknya diterbitkan. Yang tersisa cuma jaring pengaman terhadap salah
+// tempel — bukan aturan psikometri.
+sama(
+  'seratus tiga puluh pertanyaan DITERIMA',
+  ringkas(
+    form({
+      pertanyaan: Array.from({ length: 130 }, (_, i) => tanya({ label: `Pertanyaan ${i + 1}` })),
+    }),
+  ),
+  [],
+);
 sama(
   'pertanyaan kelewat banyak ditolak',
   ringkas(
     form({
-      pertanyaan: Array.from({ length: 41 }, (_, i) => tanya({ label: `Pertanyaan ${i + 1}` })),
+      pertanyaan: Array.from({ length: 251 }, (_, i) => tanya({ label: `Pertanyaan ${i + 1}` })),
     }),
   ),
   [null],
@@ -243,11 +260,16 @@ sama(
 // ------------------------------------------------------------
 console.log('\nBentuk jawaban:');
 
-// Delapan sejak `TAUTAN` ditambahkan (22 Agustus 2026) untuk portofolio pada
-// pertanyaan kompetensi. Angkanya diuji supaya bentuk baru tidak masuk tanpa
-// ada yang menambahkan penanganannya di layar kandidat — bentuk yang lolos ke
-// database tapi tidak dikenal layar muncul sebagai kotak kosong, tanpa error.
-sama('ada delapan bentuk', SEMUA_BENTUK.length, 8);
+// Tiga belas sejak rupiah, rentang rupiah, email, telepon, dan judul bagian
+// ditambahkan (27 Agustus 2026) untuk form kandidat Infarm yang sebenarnya.
+//
+// Angkanya diuji supaya bentuk baru tidak masuk tanpa ada yang menambahkan
+// penanganannya di layar kandidat — bentuk yang lolos ke database tapi tidak
+// dikenal layar muncul sebagai kotak isian polos yang jawabannya tidak pernah
+// diperiksa, tanpa satu error pun. Kalau baris ini gagal, yang benar bukan
+// menaikkan angkanya melainkan memeriksa tiga tempat lebih dulu:
+// `FormScreeningKandidat.tsx`, `periksaIsianKandidat()`, dan `TinjauJawaban.tsx`.
+sama('ada tiga belas bentuk', SEMUA_BENTUK.length, 13);
 sama(
   'semua bentuk punya nama untuk dibaca orang',
   SEMUA_BENTUK.every((b) => (LABEL_BENTUK[b] ?? '') !== ''),
@@ -676,6 +698,147 @@ for (const k of [
 ] as const) {
   sama(k, (LABEL_KEADAAN_SCREENING[k] ?? '').length > 0, true);
 }
+
+
+// ============================================================
+// BENTUK JAWABAN TAMBAHAN (27 Agustus 2026)
+// ============================================================
+//
+// Rupiah, rentang rupiah, email, telepon, dan judul bagian. Ditambahkan untuk
+// form kandidat Infarm yang sebenarnya — 130 pertanyaan dalam sebelas bagian,
+// dengan ekspektasi gaji berupa rentang dan gaji terakhir berupa rupiah.
+
+console.log('\nMembaca rupiah:');
+sama('angka polos', bacaRupiah('15000000'), 15_000_000);
+sama('bertitik', bacaRupiah('15.000.000'), 15_000_000);
+sama('berspasi', bacaRupiah('15 000 000'), 15_000_000);
+sama('berawalan Rp', bacaRupiah('Rp 15.000.000'), 15_000_000);
+sama('berawalan Rp.', bacaRupiah('Rp. 15000000'), 15_000_000);
+sama('nol diterima', bacaRupiah('0'), 0);
+// "15jt" tidak ditebak: yang bisa ditebak jadi 15.000.000 juga bisa jadi 15,
+// dan tebakan yang meleset di kolom gaji tidak memunculkan apa pun.
+sama('bersingkatan ditolak', bacaRupiah('15jt'), null);
+sama('berkoma ditolak', bacaRupiah('15000000,50'), null);
+sama('negatif ditolak', bacaRupiah('-15000'), null);
+sama('kosong ditolak', bacaRupiah('   '), null);
+sama('kelewat besar ditolak', bacaRupiah('9999999999999'), null);
+
+console.log('\nMenulis rupiah:');
+sama('lima belas juta', tulisRupiah(15_000_000), 'Rp 15.000.000');
+sama('nol', tulisRupiah(0), 'Rp 0');
+
+console.log('\nMembaca rentang rupiah:');
+sama('rentang biasa', bacaRentangRupiah('8000000-12000000'), { dari: 8_000_000, sampai: 12_000_000 });
+sama('dua angka sama', bacaRentangRupiah('9000000-9000000'), { dari: 9_000_000, sampai: 9_000_000 });
+// Tidak ditukar diam-diam: kandidat yang keliru mengisi tidak akan pernah tahu
+// bahwa jawabannya berubah.
+sama('terbalik ditolak, bukan ditukar', bacaRentangRupiah('12000000-8000000'), null);
+sama('satu sisi kosong ditolak', bacaRentangRupiah('8000000-'), null);
+sama('tanpa pemisah ditolak', bacaRentangRupiah('8000000'), null);
+sama('tiga bagian ditolak', bacaRentangRupiah('1-2-3'), null);
+
+console.log('\nJawaban bentuk baru:');
+const rupiah = per({ bentuk: 'RUPIAH' });
+sama('rupiah sah', titik([rupiah], isi({ jawaban: [{ questionId: 'q1', nilai: '15.000.000' }] })), []);
+sama('rupiah bercampur huruf ditolak', titik([rupiah], isi({ jawaban: [{ questionId: 'q1', nilai: '15jt' }] })), [1]);
+
+const rentang = per({ bentuk: 'RENTANG_RUPIAH' });
+sama('rentang sah', titik([rentang], isi({ jawaban: [{ questionId: 'q1', nilai: '8000000-12000000' }] })), []);
+sama('rentang terbalik ditolak', titik([rentang], isi({ jawaban: [{ questionId: 'q1', nilai: '12000000-8000000' }] })), [1]);
+
+const surel = per({ bentuk: 'EMAIL' });
+sama('email sah', titik([surel], isi({ jawaban: [{ questionId: 'q1', nilai: 'a@b.co.id' }] })), []);
+sama('email tanpa @ ditolak', titik([surel], isi({ jawaban: [{ questionId: 'q1', nilai: 'a.b.co.id' }] })), [1]);
+
+// Aturannya SAMA dengan tombol WhatsApp, bukan aturan kedua. Kalau menyimpang,
+// kandidat menemukan nomor yang diterima di satu layar ditolak di layar lain.
+const hp = per({ bentuk: 'TELEPON' });
+sama('nomor 08 sah', titik([hp], isi({ jawaban: [{ questionId: 'q1', nilai: '081234567890' }] })), []);
+sama('nomor +62 sah', titik([hp], isi({ jawaban: [{ questionId: 'q1', nilai: '+62 812-3456-7890' }] })), []);
+sama('nomor berhuruf ditolak', titik([hp], isi({ jawaban: [{ questionId: 'q1', nilai: '081234567890 (WA)' }] })), [1]);
+sama('telepon rumah ditolak', titik([hp], isi({ jawaban: [{ questionId: 'q1', nilai: '0215551234' }] })), [1]);
+
+console.log('\nJudul bagian BUKAN pertanyaan:');
+const judulA = per({ id: 'j1', label: 'A. Data Pribadi', bentuk: 'JUDUL_BAGIAN', wajib: true });
+const tanyaB = per({ id: 'q2', label: 'Nama lengkap', bentuk: 'TEKS_SINGKAT', wajib: true });
+
+// Judul bertanda wajib TIDAK boleh menggagalkan pengiriman. Kalau ikut
+// diperiksa, satu judul yang tertinggal bertanda wajib membuat SELURUH form
+// tidak bisa dikirim siapa pun — dan yang menemukannya kandidat.
+sama(
+  'judul wajib tidak menuntut jawaban',
+  titik([judulA, tanyaB], isi({ jawaban: [{ questionId: 'q2', nilai: 'Budi' }] })),
+  [],
+);
+sama(
+  'jawaban untuk judul ditolak',
+  titik([judulA, tanyaB], isi({ jawaban: [{ questionId: 'j1', nilai: 'x' }, { questionId: 'q2', nilai: 'Budi' }] })),
+  [null],
+);
+
+// Penomoran: judul dilewati, jadi pertanyaan sesudahnya tetap nomor 1.
+sama('judul dilewati saat menomori', nomorPertanyaan([judulA, tanyaB]), [null, 1]);
+sama(
+  'nomor masalah menghitung pertanyaan saja',
+  titik([judulA, tanyaB], isi({ jawaban: [] })),
+  [1],
+);
+sama(
+  'dua bagian: nomor berlanjut menyeluruh',
+  nomorPertanyaan([judulA, tanyaB, judulA, tanyaB, tanyaB]),
+  [null, 1, null, 2, 3],
+);
+
+console.log('\nJudul bagian saat form diterbitkan:');
+const judulDraf: PertanyaanDraf = {
+  label: 'A. Data Pribadi',
+  bentuk: 'JUDUL_BAGIAN',
+  hint: null,
+  pilihan: [],
+  wajib: false,
+};
+sama(
+  'form berisi judul + pertanyaan lolos',
+  ringkas(form({ pertanyaan: [judulDraf, tanya()] })),
+  [],
+);
+sama(
+  'judul tanpa tulisan ditolak',
+  ringkas(form({ pertanyaan: [{ ...judulDraf, label: '  ' }, tanya()] })),
+  [null],
+);
+
+// Pertanyaan kembar DI BAGIAN YANG SAMA tetap ditolak — jawabannya berjajar
+// tanpa cara membedakannya. Tapi bunyi yang sama di DUA bagian berbeda memang
+// wajar: "Nama perusahaan" pada Riwayat Pekerjaan A, B, dan C bukan salah
+// salin, itu memang tiga pekerjaan.
+sama(
+  'kembar di satu bagian ditolak',
+  ringkas(form({ pertanyaan: [judulDraf, tanya(), tanya()] })),
+  [2],
+);
+sama(
+  'bunyi sama di dua bagian diterima',
+  ringkas(
+    form({
+      pertanyaan: [
+        { ...judulDraf, label: 'H. Riwayat Pekerjaan A' },
+        tanya({ label: 'Nama perusahaan' }),
+        { ...judulDraf, label: 'H. Riwayat Pekerjaan B' },
+        tanya({ label: 'Nama perusahaan' }),
+      ],
+    }),
+  ),
+  [],
+);
+
+// Judul bagian tidak pernah wajib, dan itu dipaksa saat disimpan — bukan
+// sekadar disembunyikan tombolnya di layar.
+sama(
+  'wajib pada judul dipaksa jadi false',
+  rapikanDraf(form({ pertanyaan: [{ ...judulDraf, wajib: true }] })).pertanyaan[0].wajib,
+  false,
+);
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

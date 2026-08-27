@@ -2,8 +2,13 @@
 
 import { useMemo, useState } from 'react';
 import {
+  adalahJudul,
+  bacaRupiah,
   butuhPilihan,
+  nomorPertanyaan,
   periksaIsianKandidat,
+  tulisRentangRupiah,
+  tulisRupiah,
   type BentukJawaban,
   type IsianKandidat,
   type MasalahIsian,
@@ -94,6 +99,20 @@ export default function FormScreeningKandidat({
    * yang mana. Nomor global itulah yang dipakai `nomorAwal` di bawah.
    */
   const semuaPertanyaan = useMemo(() => forms.flatMap((f) => f.pertanyaan), [forms]);
+
+  /**
+   * Nomor tiap pertanyaan, dihitung MENYELURUH dan lewat fungsi yang sama yang
+   * dipakai server. Judul bagian dilewati.
+   *
+   * Sebelumnya layar ini menghitungnya sendiri (`nomorAwal + i + 1`). Selama
+   * belum ada judul bagian hasilnya kebetulan sama; begitu ada, penghitungan
+   * sendiri menggeser seluruh nomor sesudahnya — dan pesan "pertanyaan 12
+   * belum dijawab" menempel pada kotak yang salah, tanpa satu error pun.
+   */
+  const nomorPer = useMemo(() => {
+    const nomor = nomorPertanyaan(semuaPertanyaan);
+    return new Map(semuaPertanyaan.map((p, i) => [p.id, nomor[i]]));
+  }, [semuaPertanyaan]);
 
   const isian: IsianKandidat = useMemo(
     () => ({
@@ -319,7 +338,6 @@ export default function FormScreeningKandidat({
             kompetensi menuntut cara berpikir yang berbeda dari pertanyaan
             kesediaan — dan yang menjawabnya perlu tahu ia sedang di bagian mana. */}
         {forms.map((f, fi) => {
-          const nomorAwal = forms.slice(0, fi).reduce((n, x) => n + x.pertanyaan.length, 0);
           if (f.pertanyaan.length === 0) return null;
 
           return (
@@ -328,21 +346,38 @@ export default function FormScreeningKandidat({
                 {f.judul}
               </h2>
 
-              {f.pertanyaan.map((p, i) => (
-                <Baris
-                  key={p.id}
-                  label={p.label}
-                  wajib={p.wajib}
-                  keterangan={p.hint ?? undefined}
-                  salah={pesanUntuk(null, nomorAwal + i + 1)}
-                >
-                  <Isian
-                    pertanyaan={p}
-                    nilai={jawaban[p.id] ?? null}
-                    ubah={(nilai) => setJawaban((lama) => ({ ...lama, [p.id]: nilai }))}
-                  />
-                </Baris>
-              ))}
+              {f.pertanyaan.map((p) =>
+                // Judul bagian bukan pertanyaan: tidak ada kotak isian, tidak
+                // ada tanda wajib, tidak ada nomor. Ia cuma memecah daftar
+                // panjang jadi bagian yang bisa dikerjakan satu per satu.
+                adalahJudul(p.bentuk) ? (
+                  <h3
+                    key={p.id}
+                    className="border-t border-slate-200 pt-4 text-sm font-bold text-slate-800"
+                  >
+                    {p.label}
+                    {p.hint && (
+                      <span className="mt-0.5 block text-xs font-normal text-slate-500">
+                        {p.hint}
+                      </span>
+                    )}
+                  </h3>
+                ) : (
+                  <Baris
+                    key={p.id}
+                    label={p.label}
+                    wajib={p.wajib}
+                    keterangan={p.hint ?? undefined}
+                    salah={pesanUntuk(null, nomorPer.get(p.id) ?? null)}
+                  >
+                    <Isian
+                      pertanyaan={p}
+                      nilai={jawaban[p.id] ?? null}
+                      ubah={(nilai) => setJawaban((lama) => ({ ...lama, [p.id]: nilai }))}
+                    />
+                  </Baris>
+                ),
+              )}
             </section>
           );
         })}
@@ -542,7 +577,115 @@ function Isian({
           className={kotak}
         />
       );
+    case 'EMAIL':
+      return (
+        <input
+          value={teks}
+          onChange={(e) => ubah(e.target.value)}
+          inputMode="email"
+          autoComplete="email"
+          className={kotak}
+        />
+      );
+    case 'TELEPON':
+      return (
+        <input
+          value={teks}
+          onChange={(e) => ubah(e.target.value)}
+          inputMode="tel"
+          autoComplete="tel"
+          placeholder="08…"
+          className={kotak}
+        />
+      );
+    case 'RUPIAH':
+      return <IsianRupiah nilai={teks} ubah={ubah} />;
+    case 'RENTANG_RUPIAH':
+      return <IsianRentangRupiah nilai={teks} ubah={ubah} />;
     default:
       return <input value={teks} onChange={(e) => ubah(e.target.value)} className={kotak} />;
   }
+}
+
+/**
+ * Satu kotak rupiah.
+ *
+ * Yang DISIMPAN angka bulat tanpa pemisah; yang ditampilkan di bawah kotak
+ * bentuk rupiahnya. Sengaja tidak merapikan isi kotaknya sambil diketik:
+ * menyisipkan titik di tengah ketikan memindahkan kursor, dan orang yang
+ * sedang membetulkan satu angka di tengah malah menghapus angka lain.
+ */
+function IsianRupiah({ nilai, ubah }: { nilai: string; ubah: (n: NilaiJawaban) => void }) {
+  const angka = bacaRupiah(nilai);
+  return (
+    <div>
+      <div className="mt-1 flex items-center gap-2">
+        <span className="text-sm text-slate-500">Rp</span>
+        <input
+          value={nilai}
+          onChange={(e) => ubah(e.target.value)}
+          inputMode="numeric"
+          placeholder="15000000"
+          className={`${kotak} mt-0`}
+        />
+      </div>
+      {nilai.trim() !== '' && (
+        <span className={`mt-1 block text-xs ${angka === null ? 'text-red-600' : 'text-slate-500'}`}>
+          {angka === null ? 'Belum terbaca sebagai angka rupiah.' : tulisRupiah(angka)}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Dua kotak rupiah, "dari" dan "sampai", disimpan sebagai satu nilai.
+ *
+ * Sengaja bukan dua pertanyaan terpisah: batas bawah tanpa batas atasnya bukan
+ * jawaban yang bisa dibaca, dan dua pertanyaan bisa dijawab separuh lalu
+ * separuhnya lagi tidak pernah ketahuan hilang.
+ */
+function IsianRentangRupiah({ nilai, ubah }: { nilai: string; ubah: (n: NilaiJawaban) => void }) {
+  const [dariTeks, sampaiTeks] = nilai.includes('-') ? nilai.split('-') : [nilai, ''];
+  const dari = bacaRupiah(dariTeks ?? '');
+  const sampai = bacaRupiah(sampaiTeks ?? '');
+
+  // Disimpan apa adanya walau salah satunya belum terbaca — yang menolaknya
+  // periksaIsianKandidat(), satu tempat. Kalau kotak ini menolak sendiri,
+  // ketikan yang belum selesai ("800") hilang di tengah jalan.
+  const tulis = (kiri: string, kanan: string) =>
+    ubah(kiri.trim() === '' && kanan.trim() === '' ? '' : `${kiri.trim()}-${kanan.trim()}`);
+
+  return (
+    <div>
+      <div className="mt-1 grid gap-2 sm:grid-cols-[1fr,auto,1fr] sm:items-center">
+        <input
+          value={dariTeks ?? ''}
+          onChange={(e) => tulis(e.target.value, sampaiTeks ?? '')}
+          inputMode="numeric"
+          placeholder="dari — mis. 8000000"
+          aria-label="Dari"
+          className={`${kotak} mt-0`}
+        />
+        <span className="text-center text-sm text-slate-400">sampai</span>
+        <input
+          value={sampaiTeks ?? ''}
+          onChange={(e) => tulis(dariTeks ?? '', e.target.value)}
+          inputMode="numeric"
+          placeholder="sampai — mis. 12000000"
+          aria-label="Sampai"
+          className={`${kotak} mt-0`}
+        />
+      </div>
+      {dari !== null && sampai !== null && (
+        <span
+          className={`mt-1 block text-xs ${dari > sampai ? 'text-red-600' : 'text-slate-500'}`}
+        >
+          {dari > sampai
+            ? 'Angka “dari” lebih besar daripada “sampai”.'
+            : `${tulisRupiah(dari)} – ${tulisRupiah(sampai)}`}
+        </span>
+      )}
+    </div>
+  );
 }

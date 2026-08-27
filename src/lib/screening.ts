@@ -9,6 +9,13 @@
  * Kemurnian inilah yang membuat `npm run cek:screening` bisa mengujinya.
  */
 
+// `whatsapp.ts` sama-sama murni, jadi impor ini tidak merusak kemurnian di
+// atas. Nomor telepon diperiksa dengan aturan yang SAMA seperti tombol
+// WhatsApp — aturan kedua untuk hal yang sama pasti menyimpang suatu hari, dan
+// yang menemukan selisihnya kandidat yang nomornya ditolak di satu layar tapi
+// diterima di layar lain.
+import { bacaNomor } from './whatsapp';
+
 // ============================================================
 // ISIAN YANG SELALU ADA
 // ============================================================
@@ -57,7 +64,12 @@ export type BentukJawaban =
   | 'PILIHAN_BANYAK'
   | 'YA_TIDAK'
   | 'TANGGAL'
-  | 'TAUTAN';
+  | 'TAUTAN'
+  | 'RUPIAH'
+  | 'RENTANG_RUPIAH'
+  | 'EMAIL'
+  | 'TELEPON'
+  | 'JUDUL_BAGIAN';
 
 export const LABEL_BENTUK: Record<BentukJawaban, string> = {
   TEKS_SINGKAT: 'Teks singkat',
@@ -68,6 +80,25 @@ export const LABEL_BENTUK: Record<BentukJawaban, string> = {
   YA_TIDAK: 'Ya / Tidak',
   TANGGAL: 'Tanggal',
   TAUTAN: 'Tautan (portofolio)',
+  RUPIAH: 'Rupiah',
+  RENTANG_RUPIAH: 'Rentang rupiah (dari–sampai)',
+  EMAIL: 'Alamat email',
+  TELEPON: 'Nomor HP / WhatsApp',
+  JUDUL_BAGIAN: 'Judul bagian (bukan pertanyaan)',
+};
+
+/** Keterangan yang muncul di layar HRD saat bentuknya dipilih. */
+export const KETERANGAN_BENTUK: Partial<Record<BentukJawaban, string>> = {
+  RUPIAH:
+    'Kandidat mengetik angkanya saja; layar merapikannya jadi "Rp 15.000.000". Yang tersimpan angka bulat, supaya dua jawaban untuk jumlah yang sama tidak tersimpan berbeda.',
+  RENTANG_RUPIAH:
+    'Dua kotak, "dari" dan "sampai". Batas bawah tanpa batas atasnya bukan jawaban yang bisa dibaca, jadi keduanya diisi sekaligus.',
+  TELEPON:
+    'Diperiksa dengan aturan yang sama seperti tombol WhatsApp: hanya nomor ponsel Indonesia, satu nomor, tanpa huruf yang menempel.',
+  JUDUL_BAGIAN:
+    'Bukan pertanyaan — hanya judul pemisah, mis. "A. Data Pribadi". Tidak menyimpan jawaban dan tidak ikut dinomori.',
+  TAUTAN:
+    'Kandidat menempelkan satu alamat, mis. tautan Drive atau GitHub. Bukan unggah berkas — penyimpanan berkas belum ada di aplikasi ini.',
 };
 
 export const SEMUA_BENTUK = Object.keys(LABEL_BENTUK) as BentukJawaban[];
@@ -75,6 +106,107 @@ export const SEMUA_BENTUK = Object.keys(LABEL_BENTUK) as BentukJawaban[];
 /** Bentuk yang isinya tidak ada artinya tanpa daftar pilihan. */
 export function butuhPilihan(bentuk: BentukJawaban): boolean {
   return bentuk === 'PILIHAN_SATU' || bentuk === 'PILIHAN_BANYAK';
+}
+
+/**
+ * Baris yang BUKAN pertanyaan — judul pemisah bagian.
+ *
+ * Dipakai di enam tempat (penomoran, pemeriksaan penerbitan, pemeriksaan
+ * isian, layar kandidat, layar tinjauan HRD, penyusun form) dan sengaja satu
+ * fungsi: `bentuk === 'JUDUL_BAGIAN'` yang ditulis ulang di enam tempat suatu
+ * hari ada satu yang tertinggal, dan yang tertinggal itu akan meminta kandidat
+ * "menjawab" sebuah judul.
+ */
+export function adalahJudul(bentuk: BentukJawaban): boolean {
+  return bentuk === 'JUDUL_BAGIAN';
+}
+
+/**
+ * Nomor tiap baris, dengan judul bagian DILEWATI (`null`).
+ *
+ * Satu tempat, dipakai layar kandidat, server, dan jendela tinjauan HRD.
+ * Penomoran yang dihitung sendiri-sendiri di tiga tempat pasti menyimpang, dan
+ * penyimpangannya muncul sebagai "pertanyaan 12 belum dijawab" yang menunjuk
+ * kotak yang bertuliskan 11 — dari orang yang tidak bisa memperbaiki apa pun.
+ */
+export function nomorPertanyaan(daftar: { bentuk: BentukJawaban }[]): (number | null)[] {
+  let n = 0;
+  return daftar.map((p) => (adalahJudul(p.bentuk) ? null : ++n));
+}
+
+// ============================================================
+// RUPIAH
+// ============================================================
+
+/** Batas atas rupiah yang masuk akal — 999 miliar. Menahan salah ketik nol. */
+export const BATAS_RUPIAH = 999_000_000_000;
+
+/**
+ * Membaca angka rupiah yang diketik orang jadi angka bulat.
+ *
+ * Menerima "15000000", "15.000.000", "15 000 000", dan "Rp 15.000.000".
+ * Menolak yang berkoma, bernilai negatif, atau memuat huruf lain — rupiah
+ * dalam gaji tidak pernah pecahan, dan "15jt" yang ditebak jadi 15.000.000
+ * juga bisa ditebak jadi 15.
+ *
+ * Mengembalikan `null` kalau tidak terbaca. Tidak pernah menebak.
+ */
+export function bacaRupiah(teks: string): number | null {
+  const bersih = teks.trim().replace(/^Rp\.?\s*/i, '');
+  if (bersih === '') return null;
+  if (!/^[\d.\s]+$/.test(bersih)) return null;
+
+  const angka = bersih.replace(/[.\s]/g, '');
+  if (!/^\d+$/.test(angka)) return null;
+
+  const nilai = Number(angka);
+  if (!Number.isSafeInteger(nilai) || nilai > BATAS_RUPIAH) return null;
+  return nilai;
+}
+
+/** "15000000" -> "Rp 15.000.000". Dipakai layar kandidat dan layar HRD. */
+export function tulisRupiah(nilai: number): string {
+  return 'Rp ' + nilai.toLocaleString('id-ID');
+}
+
+/**
+ * Membaca rentang rupiah `"<terendah>-<tertinggi>"`.
+ *
+ * Pemisahnya tanda hubung, dan itu tidak ambigu karena kedua sisinya hanya
+ * boleh angka. Batas bawah yang lebih besar dari batas atas ditolak, bukan
+ * ditukar diam-diam: kalau ditukar, kandidat yang keliru mengisi tidak pernah
+ * tahu bahwa jawabannya berubah.
+ */
+export function bacaRentangRupiah(teks: string): { dari: number; sampai: number } | null {
+  const bagian = teks.trim().split('-');
+  if (bagian.length !== 2) return null;
+
+  const dari = bacaRupiah(bagian[0]);
+  const sampai = bacaRupiah(bagian[1]);
+  if (dari === null || sampai === null) return null;
+  if (dari > sampai) return null;
+
+  return { dari, sampai };
+}
+
+/** Bentuk yang disimpan untuk `RENTANG_RUPIAH`. */
+export function tulisRentangRupiah(dari: number, sampai: number): string {
+  return `${dari}-${sampai}`;
+}
+
+/**
+ * Susunan alamat email yang diterima.
+ *
+ * Sengaja longgar — satu `@`, ada titik di belakangnya, tanpa spasi. Aturan
+ * email yang benar-benar lengkap (RFC 5322) menolak alamat yang sebenarnya
+ * sah, dan yang ditolak di sini adalah orang yang tidak bisa memperbaiki
+ * apa pun. Yang benar-benar membuktikan alamatnya hidup cuma surat yang
+ * terkirim.
+ */
+export function emailSah(teks: string): boolean {
+  const bersih = teks.trim();
+  if (bersih.length > BATAS_EMAIL || /\s/.test(bersih)) return false;
+  return /^[^@]+@[^@]+\.[^@.]+$/.test(bersih);
 }
 
 // ============================================================
@@ -194,7 +326,15 @@ export type Masalah = {
 };
 
 const BATAS_NASKAH = 20000;
-const BATAS_PERTANYAAN = 40;
+/**
+ * Batas jumlah baris satu form — pertanyaan beserta judul bagiannya.
+ *
+ * Dinaikkan dari 40 (27 Agustus 2026). Form kandidat Infarm yang sebenarnya
+ * berisi sekitar 130 pertanyaan dalam sebelas bagian, dan batas lama menolak
+ * form itu diterbitkan. Angkanya tetap ada sebagai jaring pengaman terhadap
+ * salah tempel, bukan sebagai aturan psikometri.
+ */
+const BATAS_PERTANYAAN = 250;
 
 /**
  * Memeriksa form sebelum DITERBITKAN.
@@ -293,9 +433,33 @@ export function periksaFormTerbit(form: FormDraf): Masalah[] {
   // karena beda besar-kecil huruf bukan beda pertanyaan.
   const terlihat = new Map<string, number>();
 
+  const nomorBarisForm = nomorPertanyaan(form.pertanyaan);
+
   form.pertanyaan.forEach((p, i) => {
-    const nomor = i + 1;
+    const nomor = nomorBarisForm[i];
     const label = p.label.trim();
+
+    if (!SEMUA_BENTUK.includes(p.bentuk)) {
+      masalah.push({ pertanyaan: nomor, pesan: 'Bentuk jawabannya tidak dikenal.' });
+      return;
+    }
+
+    // Judul bagian diperiksa sendiri: yang berlaku untuknya cuma "ada
+    // tulisannya". Judul yang berulang justru wajar — "Riwayat pekerjaan A"
+    // dan "B" memang bersaudara, dan pada form panjang judul yang sama bisa
+    // muncul dua kali dengan sengaja.
+    if (adalahJudul(p.bentuk)) {
+      if (label === '') {
+        masalah.push({ pertanyaan: null, pesan: 'Ada judul bagian yang belum ditulis.' });
+      }
+      // Pemeriksaan pertanyaan kembar dimulai ulang tiap bagian. Pada form
+      // panjang, "Nama perusahaan" memang muncul di Riwayat Pekerjaan A, B,
+      // dan C — itu bukan salah salin, itu memang tiga pekerjaan. Yang tetap
+      // tidak boleh dua pertanyaan berbunyi sama di SATU bagian: jawabannya
+      // berjajar tanpa ada cara membedakannya.
+      terlihat.clear();
+      return;
+    }
 
     if (label === '') {
       masalah.push({ pertanyaan: nomor, pesan: 'Pertanyaannya belum ditulis.' });
@@ -307,14 +471,9 @@ export function periksaFormTerbit(form: FormDraf): Masalah[] {
           pertanyaan: nomor,
           pesan: `Bunyinya sama dengan pertanyaan nomor ${sebelumnya}.`,
         });
-      } else {
+      } else if (nomor !== null) {
         terlihat.set(kunci, nomor);
       }
-    }
-
-    if (!SEMUA_BENTUK.includes(p.bentuk)) {
-      masalah.push({ pertanyaan: nomor, pesan: 'Bentuk jawabannya tidak dikenal.' });
-      return;
     }
 
     if (butuhPilihan(p.bentuk)) {
@@ -373,7 +532,11 @@ export function rapikanDraf(form: FormDraf): FormDraf {
       pilihan: butuhPilihan(p.bentuk)
         ? p.pilihan.map((x) => x.trim()).filter((x) => x !== '')
         : [],
-      wajib: p.wajib,
+      // Judul bagian tidak pernah wajib, dan itu dipaksakan di sini — bukan
+      // sekadar disembunyikan tombolnya di layar. Judul bertanda wajib yang
+      // lolos ke database tidak memunculkan error; ia cuma membuat form itu
+      // tidak bisa dikirim siapa pun, dan yang menemukannya kandidat.
+      wajib: adalahJudul(p.bentuk) ? false : p.wajib,
     })),
   };
 }
@@ -564,8 +727,10 @@ export function periksaIsianKandidat(
     }
   }
 
-  const nomorPer = new Map<string, number>();
-  pertanyaan.forEach((p, i) => nomorPer.set(p.id, i + 1));
+  // Judul bagian tidak ikut dinomori — lihat `nomorPertanyaan()`.
+  const nomorBaris = nomorPertanyaan(pertanyaan);
+  const nomorPer = new Map<string, number | null>();
+  pertanyaan.forEach((p, i) => nomorPer.set(p.id, nomorBaris[i]));
 
   const terjawab = new Set<string>();
   for (const j of isian.jawaban) {
@@ -587,9 +752,19 @@ export function periksaIsianKandidat(
   const jawabanPer = new Map(isian.jawaban.map((j) => [j.questionId, j.nilai]));
 
   pertanyaan.forEach((p, i) => {
-    const nomor = i + 1;
+    const nomor = nomorBaris[i];
     const nilai = jawabanPer.get(p.id) ?? null;
     const tulis = (pesan: string) => masalah.push({ kunci: null, nomor, pesan });
+
+    // Judul bagian tidak punya kotak isian di layar, jadi jawaban untuknya
+    // hanya bisa datang dari panggilan langsung ke API. `wajib` diabaikan di
+    // sini dengan sengaja: kalau ikut diperiksa, satu judul yang tertinggal
+    // bertanda wajib membuat SELURUH form tidak bisa dikirim siapa pun, dan
+    // yang menemukannya kandidat yang tidak bisa memperbaiki apa-apa.
+    if (adalahJudul(p.bentuk)) {
+      if (!kosong(nilai)) tulis('Ini judul bagian, bukan pertanyaan.');
+      return;
+    }
 
     if (kosong(nilai)) {
       if (p.wajib) tulis('Belum dijawab.');
@@ -647,6 +822,36 @@ export function periksaIsianKandidat(
           );
         }
         break;
+      case 'RUPIAH':
+        if (bacaRupiah(teks) === null) {
+          tulis('Isi angkanya saja, mis. 15000000. Tanpa koma dan tanpa huruf.');
+        }
+        break;
+      case 'RENTANG_RUPIAH':
+        if (bacaRentangRupiah(teks) === null) {
+          // Dua sebab, dan bedanya perlu terbaca: yang satu salah ketik, yang
+          // lain isian yang tertukar.
+          const bagian = teks.split('-');
+          tulis(
+            bagian.length === 2 &&
+              bacaRupiah(bagian[0]) !== null &&
+              bacaRupiah(bagian[1]) !== null
+              ? 'Angka "dari" lebih besar daripada "sampai".'
+              : 'Isi kedua kotaknya dengan angka saja, mis. 8000000 dan 12000000.',
+          );
+        }
+        break;
+      case 'EMAIL':
+        if (!emailSah(teks)) tulis('Alamat emailnya belum benar.');
+        break;
+      case 'TELEPON': {
+        const nomor = bacaNomor(teks);
+        // Alasannya diambil apa adanya dari `bacaNomor()`, bukan disusun ulang
+        // di sini: kalimat kedua untuk penolakan yang sama pasti menyimpang
+        // dari yang dibaca HRD di panel WhatsApp.
+        if (!nomor.ok) tulis(nomor.alasan);
+        break;
+      }
     }
   });
 

@@ -8,6 +8,52 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 27 Agustus 2026
 
+### Bentuk jawaban baru + judul bagian, untuk form kandidat yang panjang
+
+Form kandidat Infarm yang sebenarnya berisi sekitar **130 pertanyaan dalam
+sebelas bagian**, dan delapan bentuk jawaban yang ada tidak cukup.
+
+**Lima bentuk baru:**
+
+| Bentuk | Untuk |
+|---|---|
+| Rupiah | "Jumlah Gaji Terakhir" — layar merapikannya jadi Rp 15.000.000 |
+| Rentang rupiah | "Ekspektasi Gaji" — dua kotak, dari dan sampai |
+| Alamat email | |
+| Nomor HP / WhatsApp | diperiksa aturan yang sama seperti tombol WhatsApp |
+| **Judul bagian** | "A. Data Pribadi" — bukan pertanyaan |
+
+Yang tersimpan untuk rupiah adalah **angka bulatnya**, bukan seperti diketik:
+`15.000.000` dan `15000000` untuk jumlah yang sama harus tersimpan sama, kalau
+tidak keduanya tidak bisa dibandingkan lagi. Singkatan seperti `15jt` **tidak
+ditebak** — yang bisa ditebak jadi 15 juta juga bisa ditebak jadi 15.
+
+Rentang yang terbalik **ditolak, bukan ditukar diam-diam**: kandidat yang keliru
+mengisi tidak akan pernah tahu jawabannya berubah.
+
+**Judul bagian tidak menyimpan jawaban, tidak pernah wajib, dan tidak ikut
+dinomori.** Batas jumlah pertanyaan dinaikkan 40 → 250.
+
+**Pertanyaan kembar sekarang diperiksa per bagian.** "Nama perusahaan" pada
+Riwayat Pekerjaan A, B, dan C bukan salah salin — itu memang tiga pekerjaan.
+
+### Menyusun form panjang jadi jauh lebih cepat
+
+- **"Tempel banyak pertanyaan sekaligus"** di bawah daftar pertanyaan: satu
+  baris jadi satu pertanyaan, baris berawalan `#` jadi judul bagian. 130
+  pertanyaan bisa ditempel sekali dari dokumen HRD.
+- **Tombol duplikat (⧉)** di tiap baris. Pada baris judul ia menyalin **seluruh
+  bagian beserta isinya** — untuk Riwayat Pekerjaan A/B/C dan Training 1–4.
+
+Bentuk jawabannya **tidak ditebak** dari bunyi pertanyaan: semua baris yang
+ditempel memakai satu bentuk yang dipilih di muka, lalu dibetulkan per baris.
+
+**Yang belum ada, dan terlihat di form contoh HRD:** kelompok berulang yang
+kandidat sendiri menambah barisnya, tombol "sama seperti KTP" pada alamat,
+"Jika Ya, sebutkan…" yang muncul mengikuti jawaban, dan satu pertanyaan berisi
+beberapa kotak ("Identitas Ayah": nama, usia, pendidikan, pekerjaan). Keempatnya
+menuntut perubahan bentuk data pertanyaan, bukan satu nilai enum baru.
+
 ### Jendela mengambang tembus pandang — diperbaiki
 
 Isi jendela tergambar langsung di atas lapisan gelap yang buram: tulisannya

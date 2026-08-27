@@ -1,5 +1,6 @@
 import { tahapKandidat } from './tahap';
 import { tahapLabel } from './labels';
+import { nomorPertanyaan, type BentukJawaban } from './screening';
 
 /**
  * Bentuk satu jawaban screening SEBAGAIMANA DIBACA LAYAR, beserta cara
@@ -47,8 +48,10 @@ export type BarisJawaban = {
    */
   pertanyaan: {
     id: string;
-    nomor: number;
+    /** `null` untuk judul bagian — judul tidak ikut dinomori. */
+    nomor: number | null;
     label: string;
+    bentuk: BentukJawaban;
     wajib: boolean;
     formJudul: string;
     formVersi: number | null;
@@ -105,7 +108,7 @@ export type BarisMentah = {
     form: {
       judul: string;
       version: number | null;
-      pertanyaan: { id: string; label: string; wajib: boolean }[];
+      pertanyaan: { id: string; label: string; bentuk: BentukJawaban; wajib: boolean }[];
     };
   }[];
 };
@@ -153,16 +156,25 @@ export function susunBarisJawaban(b: BarisMentah, sekarang: Date): BarisJawaban 
     // dihitung menyeluruh, bukan per form: nomor yang berulang membuat dua baris
     // jawaban tampak menjawab pertanyaan yang sama. Judul formnya ikut supaya
     // layar bisa mengelompokkannya tanpa menomori ulang.
-    pertanyaan: b.forms.flatMap((f, fi) =>
-      f.form.pertanyaan.map((p, i) => ({
-        id: p.id,
-        nomor: b.forms.slice(0, fi).reduce((n, x) => n + x.form.pertanyaan.length, 0) + i + 1,
-        label: p.label,
-        wajib: p.wajib,
-        formJudul: f.form.judul,
-        formVersi: f.form.version,
-      })),
-    ),
+    //
+    // Penomorannya lewat `nomorPertanyaan()` — fungsi yang sama yang dipakai
+    // layar kandidat dan server, supaya nomor yang dibaca HRD di sini adalah
+    // nomor yang dilihat orang yang mengisinya. Judul bagian dilewati.
+    pertanyaan: (() => {
+      const datar = b.forms.flatMap((f) =>
+        f.form.pertanyaan.map((p) => ({ p, judul: f.form.judul, versi: f.form.version })),
+      );
+      const nomor = nomorPertanyaan(datar.map((x) => x.p));
+      return datar.map((x, i) => ({
+        id: x.p.id,
+        nomor: nomor[i],
+        label: x.p.label,
+        bentuk: x.p.bentuk,
+        wajib: x.p.wajib,
+        formJudul: x.judul,
+        formVersi: x.versi,
+      }));
+    })(),
     // JSONB — bentuknya diperiksa di layar, bukan dipercaya.
     jawaban: Array.isArray(b.jawaban) ? (b.jawaban as unknown[]) : [],
     dibuatPada: b.createdAt.toISOString(),

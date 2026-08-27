@@ -970,6 +970,104 @@ jawabannya ditampilkan sebagai tautan yang bisa diklik di layar yang sudah login
 **Unggah berkas belum ada di aplikasi ini** — lihat A10 di
 `docs/rencana-pengembangan.md`.
 
+##### Lima bentuk jawaban tambahan + judul bagian (27 Agustus 2026)
+
+Ditambahkan karena form kandidat Infarm yang sebenarnya — sekitar **130
+pertanyaan dalam sebelas bagian** — tidak bisa disusun dengan delapan bentuk
+yang ada.
+
+| Bentuk | Untuk | Yang tersimpan |
+|---|---|---|
+| `RUPIAH` | gaji terakhir | angka bulat, `"15000000"` |
+| `RENTANG_RUPIAH` | ekspektasi gaji | `"8000000-12000000"` |
+| `EMAIL` | alamat email | teks |
+| `TELEPON` | No. HP/WA | teks |
+| `JUDUL_BAGIAN` | "A. Data Pribadi" | **tidak ada** |
+
+**Rupiah disimpan sebagai ANGKA BULAT, bukan seperti yang diketik.** Kalau
+pemisahnya ikut tersimpan, dua kandidat yang menulis `15.000.000` dan
+`15000000` tersimpan berbeda untuk jumlah yang sama, dan membandingkan keduanya
+jadi mustahil tanpa menebak. `bacaRupiah()` menerima titik, spasi, dan awalan
+`Rp`; ia **tidak menebak singkatan** — `15jt` ditolak, karena yang bisa ditebak
+jadi 15.000.000 juga bisa ditebak jadi 15.
+
+**Rentang yang terbalik DITOLAK, bukan ditukar diam-diam.** Kalau ditukar,
+kandidat yang keliru mengisi tidak akan pernah tahu jawabannya berubah. Sengaja
+juga **bukan dua pertanyaan terpisah**: batas bawah tanpa batas atasnya bukan
+jawaban yang bisa dibaca, dan dua pertanyaan bisa dijawab separuh.
+
+**`TELEPON` memakai `bacaNomor()`**, pemeriksa yang sama dengan tombol
+WhatsApp — bukan aturan kedua. Karena itu `screening.ts` mengimpor
+`whatsapp.ts`; keduanya murni, jadi kemurniannya tidak rusak. Aturan kedua untuk
+hal yang sama pasti menyimpang, dan yang menemukan selisihnya kandidat yang
+nomornya diterima di satu layar tapi ditolak di layar lain.
+
+**`JUDUL_BAGIAN` bukan pertanyaan.** Tidak menyimpan jawaban, **tidak pernah
+wajib**, dan **tidak ikut dinomori**. Ditaruh sebagai nilai `BentukJawaban`,
+bukan tabel bagian tersendiri: urutannya sudah dijaga `sequence` yang sama, dan
+tabel kedua berarti dua urutan yang harus tetap sepadan — yang menyimpang tidak
+memunculkan error.
+
+Tiga hal yang dijaga soal judul bagian:
+
+- **`wajib` dipaksa `false` saat disimpan** (`rapikanDraf`), bukan sekadar
+  disembunyikan tombolnya. Judul bertanda wajib yang lolos ke database membuat
+  form itu **tidak bisa dikirim siapa pun**, dan yang menemukannya kandidat.
+- **`periksaIsianKandidat()` mengabaikan `wajib` pada judul** dengan sengaja,
+  sebagai lapis kedua atas hal yang sama.
+- **Penomoran lewat `nomorPertanyaan()`**, satu fungsi, dipakai layar kandidat,
+  server, jendela tinjauan HRD, DAN penyusun form. Empat penghitungan sendiri
+  pasti menyimpang, dan penyimpangannya muncul sebagai "pertanyaan 12 belum
+  dijawab" yang menempel pada kotak bertuliskan 9.
+
+**Pertanyaan kembar diperiksa PER BAGIAN, bukan menyeluruh.** "Nama perusahaan"
+pada Riwayat Pekerjaan A, B, dan C bukan salah salin — itu memang tiga
+pekerjaan. Yang tetap ditolak dua pertanyaan berbunyi sama di satu bagian:
+jawabannya berjajar tanpa cara membedakannya.
+
+`BATAS_PERTANYAAN` naik **40 → 250**. Batas lama menolak form Infarm
+diterbitkan. Yang tersisa jaring pengaman terhadap salah tempel, bukan aturan
+psikometri.
+
+`cek:screening` mengunci **jumlah bentuknya (13)**. Kalau baris itu gagal, yang
+benar bukan menaikkan angkanya melainkan memeriksa tiga tempat lebih dulu:
+`FormScreeningKandidat.tsx`, `periksaIsianKandidat()`, dan `TinjauJawaban.tsx`.
+Bentuk yang lolos ke database tapi tidak dikenal layar muncul sebagai kotak
+isian polos yang jawabannya tidak pernah diperiksa — tanpa satu error pun.
+
+##### Menyusun form panjang: tempel banyak & duplikat bagian (27 Agu 2026)
+
+Dua tambahan di `FormManager.tsx`, keduanya **murni di layar** — tidak ada API
+baru, karena drafnya memang sudah state di browser yang disimpan sekaligus.
+
+- **"Tempel banyak pertanyaan sekaligus"** — satu baris jadi satu pertanyaan;
+  baris berawalan `#` jadi judul bagian. Memasukkan 130 pertanyaan lewat kotak
+  satu-satu berarti 130 kali mengetik, dan tiap ketikan ulang menambah satu
+  kemungkinan bunyi yang berbeda dari dokumen aslinya.
+- **Tombol duplikat (⧉)** pada tiap baris. Pada baris **judul**, ia menyalin
+  **seluruh bagian** beserta isinya — inilah yang menjawab Riwayat Pekerjaan
+  A/B/C (15 pertanyaan yang sama, tiga kali) dan Training 1–4.
+
+**Bentuk jawabannya TIDAK ditebak dari bunyi pertanyaan.** "Tanggal Lahir" →
+tanggal terdengar membantu sampai tebakannya meleset pada satu baris di tengah,
+dan sesudah itu tidak ada yang memeriksanya lagi. Semua baris yang ditempel
+memakai satu bentuk yang dipilih di muka, lalu dibetulkan per baris.
+
+**Yang BELUM ada, dan semuanya terlihat di form contoh HRD:**
+
+| Kebutuhan | Di form contoh |
+|---|---|
+| Kelompok berulang yang kandidat sendiri menambah barisnya | Saudara kandung, anak, training |
+| Tombol "sama seperti KTP" pada alamat | Bagian B |
+| "Jika Ya, sebutkan…" yang muncul mengikuti jawaban | Bagian I dan J |
+| Satu pertanyaan berisi beberapa kotak | "Identitas Ayah" (nama, usia, pendidikan, pekerjaan) |
+| Unggah berkas | — (A10) |
+
+Empat yang pertama menuntut perubahan bentuk data pertanyaan, bukan cuma satu
+nilai enum baru. Sekarang jalan keluarnya: pertanyaan diulang manual lewat
+duplikat bagian, dan "jika ya sebutkan" ditulis sebagai pertanyaan tersendiri
+yang tidak wajib.
+
 Dua keadaan, bedanya tegas:
 
 | | Draf | Terbit |

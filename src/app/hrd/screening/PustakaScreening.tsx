@@ -62,7 +62,7 @@ export default function PustakaScreening({
     },
     {
       kunci: 'FORM',
-      teks: 'Form screening',
+      teks: 'Formulir screening',
       jumlah: form.length,
       ikon: <IconJawaban className="h-4 w-4" />,
     },

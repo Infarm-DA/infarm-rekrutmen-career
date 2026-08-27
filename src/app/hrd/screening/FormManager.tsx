@@ -3,9 +3,12 @@
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import {
+  KETERANGAN_BENTUK,
   LABEL_BENTUK,
   SEMUA_BENTUK,
+  adalahJudul,
   butuhPilihan,
+  nomorPertanyaan,
   periksaFormTerbit,
   periksaNamaJenisForm,
   type BentukJawaban,
@@ -107,6 +110,11 @@ export default function FormManager({
   const [teksBaru, setTeksBaru] = useState('');
   const [bentukBaru, setBentukBaru] = useState<BentukJawaban>('TEKS_SINGKAT');
 
+  /** Kotak "tempel banyak sekaligus". */
+  const [tempel, setTempel] = useState('');
+  const [bentukTempel, setBentukTempel] = useState<BentukJawaban>('TEKS_SINGKAT');
+  const [wajibTempel, setWajibTempel] = useState(true);
+
   /** Jendela "Buat form baru". */
   const [judulBaru, setJudulBaru] = useState('');
   const [jenisBaru, setJenisBaru] = useState(jenis[0]?.id ?? '');
@@ -136,6 +144,16 @@ export default function FormManager({
 
   /** Yang sedang ditampilkan daftar pertanyaannya. */
   const tampil: Draf | null = draf ?? (berlaku ? drafDari(berlaku) : null);
+
+  /**
+   * Nomor tiap baris, judul bagian dilewati.
+   *
+   * Lewat fungsi yang sama yang dipakai layar kandidat dan server. Kalau layar
+   * ini menomori sendiri dengan `i + 1`, HRD menyunting "pertanyaan 12"
+   * sementara kandidat melihatnya sebagai nomor 9 — dan pesan kesalahan yang
+   * menyebut nomor jadi tidak bisa dirujuk di antara keduanya.
+   */
+  const nomorBaris = tampil ? nomorPertanyaan(tampil.pertanyaan) : [];
 
   async function panggil(url: string, init: RequestInit, tag: string) {
     setBusy(tag);
@@ -173,6 +191,78 @@ export default function FormManager({
       daftar.splice(ke, 0, diambil);
       return { ...d, pertanyaan: daftar };
     });
+  }
+
+  /** Menyisipkan beberapa baris tepat SESUDAH baris ke-`i`. */
+  function sisipkan(i: number, baris: PertanyaanDraf[]) {
+    setDraf((d) => {
+      if (!d) return d;
+      const daftar = [...d.pertanyaan];
+      daftar.splice(i + 1, 0, ...baris);
+      return { ...d, pertanyaan: daftar };
+    });
+  }
+
+  /**
+   * Batas satu bagian: dari baris judul sampai tepat sebelum judul berikutnya.
+   *
+   * Dipakai tombol "Duplikat bagian" — inilah yang menjawab bentuk form Infarm
+   * yang sebenarnya: lima belas pertanyaan Riwayat Pekerjaan yang sama persis
+   * diulang untuk pekerjaan A, B, dan C. Mengetiknya tiga kali bukan cuma
+   * lama; tiap ketikan ulang menambah satu kemungkinan bunyi yang berbeda
+   * sendiri, dan jawaban dua kolom yang pertanyaannya tidak persis sama tidak
+   * bisa disandingkan lagi.
+   */
+  function batasBagian(awal: number): number {
+    if (!draf) return awal;
+    let akhir = awal + 1;
+    while (akhir < draf.pertanyaan.length && !adalahJudul(draf.pertanyaan[akhir].bentuk)) akhir++;
+    return akhir;
+  }
+
+  /**
+   * Menambahkan banyak baris sekaligus dari teks yang ditempel.
+   *
+   * Satu baris = satu pertanyaan; baris berawalan `#` jadi judul bagian. Ini
+   * yang membuat form 130 pertanyaan bisa dimasukkan sekali tempel dari
+   * dokumen HRD, alih-alih diketik satu per satu lewat kotak tambah cepat.
+   *
+   * Bentuk jawabannya SEMUA disetel sama, lalu dibetulkan per baris. Menebak
+   * bentuknya dari bunyi pertanyaan ("Tanggal Lahir" → tanggal) terdengar
+   * membantu sampai tebakannya meleset pada satu baris di tengah dan tidak ada
+   * yang memeriksanya lagi.
+   */
+  async function tempelBanyak() {
+    if (!dipilih) return;
+
+    const baris = tempel
+      .split('\n')
+      .map((x) => x.trim())
+      .filter((x) => x !== '')
+      .map<PertanyaanDraf>((x) =>
+        x.startsWith('#')
+          ? {
+              label: x.replace(/^#+\s*/, ''),
+              bentuk: 'JUDUL_BAGIAN',
+              hint: null,
+              pilihan: [],
+              wajib: false,
+            }
+          : { label: x, bentuk: bentukTempel, hint: null, pilihan: [], wajib: wajibTempel },
+      );
+
+    if (baris.length === 0) return;
+
+    if (!draf) {
+      const siap = await bukaDraf(dipilih);
+      if (!siap) return;
+    }
+
+    setDraf((d) => (d ? { ...d, pertanyaan: [...d.pertanyaan, ...baris] } : d));
+    setTempel('');
+    setKabar(
+      `${baris.length} baris ditambahkan. Betulkan bentuk jawabannya per baris, lalu simpan.`,
+    );
   }
 
   /**
@@ -223,7 +313,17 @@ export default function FormManager({
             ...d,
             pertanyaan: [
               ...d.pertanyaan,
-              { label: teksBaru.trim(), bentuk: bentukBaru, hint: null, pilihan: [], wajib: true },
+              {
+                label: teksBaru.trim(),
+                bentuk: bentukBaru,
+                hint: null,
+                pilihan: [],
+                // Judul bagian tidak pernah wajib. Dipaksa di sini juga, bukan
+                // hanya saat disimpan: kotak centangnya memang disembunyikan,
+                // dan baris yang tersimpan bertanda wajib akan membuat form itu
+                // tidak bisa dikirim siapa pun.
+                wajib: !adalahJudul(bentukBaru),
+              },
             ],
           }
         : d,
@@ -564,28 +664,50 @@ export default function FormManager({
                   </p>
                 ) : (
                   <ol className="space-y-2">
-                    {tampil.pertanyaan.map((p, i) => (
+                    {tampil.pertanyaan.map((p, i) => {
+                      // Judul bagian tidak ikut dinomori — nomor yang dilihat
+                      // HRD di sini harus sama dengan yang dilihat kandidat,
+                      // dan `nomorPertanyaan()` yang menjamin keduanya sama.
+                      const nomor = nomorBaris[i];
+                      const judul = adalahJudul(p.bentuk);
+                      const sebutan = judul ? `judul bagian` : `pertanyaan ${nomor}`;
+
+                      return (
                       <li
                         key={i}
-                        className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm"
+                        className={
+                          judul
+                            ? 'rounded-xl border border-brand-300 bg-brand-50 p-3'
+                            : 'rounded-xl border border-slate-200 bg-white p-3 shadow-sm'
+                        }
                       >
                         <div className="flex flex-wrap items-start gap-2">
-                          <span className="mt-2 w-5 shrink-0 tabular-nums text-sm font-semibold text-slate-400">
-                            {i + 1}.
+                          <span
+                            className={`mt-2 w-5 shrink-0 tabular-nums text-sm font-semibold ${
+                              judul ? 'text-brand-600' : 'text-slate-400'
+                            }`}
+                          >
+                            {judul ? '§' : `${nomor}.`}
                           </span>
 
                           {draf ? (
                             <input
                               value={p.label}
                               onChange={(e) => ubahPertanyaan(i, { label: e.target.value })}
-                              placeholder="Tulis pertanyaannya"
+                              placeholder={judul ? 'Judul bagian' : 'Tulis pertanyaannya'}
                               maxLength={400}
-                              aria-label={`Pertanyaan ${i + 1}`}
-                              className={`min-w-0 flex-1 ${kotakIsian}`}
+                              aria-label={sebutan}
+                              className={`min-w-0 flex-1 ${kotakIsian} ${
+                                judul ? 'font-bold' : ''
+                              }`}
                             />
                           ) : (
-                            <span className="min-w-0 flex-1 py-2 text-sm font-medium text-slate-800">
-                              {p.label || `(pertanyaan ${i + 1} belum ditulis)`}
+                            <span
+                              className={`min-w-0 flex-1 py-2 text-sm text-slate-800 ${
+                                judul ? 'font-bold uppercase tracking-wide' : 'font-medium'
+                              }`}
+                            >
+                              {p.label || `(${sebutan} belum ditulis)`}
                             </span>
                           )}
 
@@ -594,7 +716,7 @@ export default function FormManager({
                               <button
                                 onClick={() => geser(i, i - 1)}
                                 disabled={i === 0}
-                                aria-label={`Naikkan pertanyaan ${i + 1}`}
+                                aria-label={`Naikkan ${sebutan}`}
                                 className="rounded-lg border border-slate-200 px-2 py-2 text-xs disabled:opacity-30"
                               >
                                 ▲
@@ -602,16 +724,38 @@ export default function FormManager({
                               <button
                                 onClick={() => geser(i, i + 1)}
                                 disabled={i === tampil.pertanyaan.length - 1}
-                                aria-label={`Turunkan pertanyaan ${i + 1}`}
+                                aria-label={`Turunkan ${sebutan}`}
                                 className="rounded-lg border border-slate-200 px-2 py-2 text-xs disabled:opacity-30"
                               >
                                 ▼
+                              </button>
+                              {/* Menyalin, bukan mengetik ulang. Pada form yang
+                                  pertanyaannya berulang — Training 1–4,
+                                  Riwayat Pekerjaan A/B/C — ketikan ulang
+                                  menghasilkan bunyi yang sedikit berbeda, dan
+                                  jawaban yang pertanyaannya tidak persis sama
+                                  tidak bisa disandingkan lagi. */}
+                              <button
+                                onClick={() =>
+                                  sisipkan(judul ? batasBagian(i) - 1 : i, [
+                                    ...(judul
+                                      ? draf.pertanyaan
+                                          .slice(i, batasBagian(i))
+                                          .map((x) => ({ ...x, pilihan: [...x.pilihan] }))
+                                      : [{ ...p, pilihan: [...p.pilihan] }]),
+                                  ])
+                                }
+                                title={judul ? 'Duplikat bagian ini beserta isinya' : 'Duplikat'}
+                                aria-label={`Duplikat ${sebutan}`}
+                                className="rounded-lg border border-slate-200 px-2 py-2 text-xs text-slate-600 transition hover:bg-slate-50"
+                              >
+                                ⧉
                               </button>
                               <button
                                 onClick={() =>
                                   ubah({ pertanyaan: draf.pertanyaan.filter((_, j) => j !== i) })
                                 }
-                                aria-label={`Hapus pertanyaan ${i + 1}`}
+                                aria-label={`Hapus ${sebutan}`}
                                 className="rounded-lg border border-red-200 px-2 py-2 text-xs text-red-600 transition hover:bg-red-50"
                               >
                                 ✕
@@ -655,31 +799,36 @@ export default function FormManager({
                               />
                             </div>
 
-                            <div className="self-end">
-                              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700">
-                                <input
-                                  type="checkbox"
-                                  checked={p.wajib}
-                                  onChange={(e) => ubahPertanyaan(i, { wajib: e.target.checked })}
-                                  className="h-4 w-4 accent-brand-600"
-                                />
-                                Wajib
-                              </label>
-                            </div>
+                            {/* Judul bagian tidak menyimpan jawaban, jadi
+                                "wajib" tidak berarti apa-apa di sana.
+                                Disembunyikan DAN dipaksa false saat disimpan —
+                                yang disembunyikan di layar tetap bisa datang
+                                lewat baris lama yang bentuknya diubah. */}
+                            {!judul && (
+                              <div className="self-end">
+                                <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700">
+                                  <input
+                                    type="checkbox"
+                                    checked={p.wajib}
+                                    onChange={(e) => ubahPertanyaan(i, { wajib: e.target.checked })}
+                                    className="h-4 w-4 accent-brand-600"
+                                  />
+                                  Wajib
+                                </label>
+                              </div>
+                            )}
                           </div>
                         ) : (
                           <p className="mt-1 pl-7 text-xs text-slate-500">
                             {LABEL_BENTUK[p.bentuk]}
-                            {p.wajib ? ' · wajib' : ' · boleh dilewati'}
+                            {judul ? '' : p.wajib ? ' · wajib' : ' · boleh dilewati'}
                             {p.hint ? ` · ${p.hint}` : ''}
                           </p>
                         )}
 
-                        {draf && p.bentuk === 'TAUTAN' && (
+                        {draf && KETERANGAN_BENTUK[p.bentuk] && (
                           <p className="mt-2 pl-7 text-xs text-slate-500">
-                            Kandidat menempelkan satu alamat, mis. tautan Drive atau GitHub.{' '}
-                            <strong>Bukan unggah berkas</strong> — penyimpanan berkas belum ada di
-                            aplikasi ini.
+                            {KETERANGAN_BENTUK[p.bentuk]}
                           </p>
                         )}
 
@@ -704,7 +853,8 @@ export default function FormManager({
                           </div>
                         )}
                       </li>
-                    ))}
+                      );
+                    })}
                   </ol>
                 )}
               </div>
@@ -756,6 +906,74 @@ export default function FormManager({
                     ikut berubah.
                   </p>
                 )}
+
+                {/* Tempel banyak sekaligus. Form kandidat Infarm yang
+                    sebenarnya berisi sekitar 130 pertanyaan; memasukkannya
+                    lewat kotak satu-satu di atas berarti 130 kali mengetik lalu
+                    menekan Enter, dan tiap ketikan ulang menambah satu
+                    kemungkinan bunyi yang berbeda dari dokumen aslinya. Menempel
+                    langsung dari dokumen HRD menghapus keduanya. */}
+                <details className="mt-3 border-t border-slate-200 pt-3">
+                  <summary className="cursor-pointer text-xs font-semibold text-brand-700">
+                    Tempel banyak pertanyaan sekaligus
+                  </summary>
+
+                  <p className="mt-2 text-xs text-slate-500">
+                    Satu baris = satu pertanyaan. Baris yang diawali <strong>#</strong> jadi{' '}
+                    <strong>judul bagian</strong>, mis. <code>#A. Data Pribadi</code>. Baris kosong
+                    dilewati.
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Bentuk jawabannya disetel sama untuk semuanya, lalu dibetulkan per baris
+                    sesudahnya. Bentuknya sengaja <strong>tidak ditebak</strong> dari bunyi
+                    pertanyaan: tebakan yang meleset di satu baris di tengah tidak akan diperiksa
+                    siapa pun lagi.
+                  </p>
+
+                  <textarea
+                    value={tempel}
+                    onChange={(e) => setTempel(e.target.value)}
+                    rows={8}
+                    placeholder={
+                      '#A. Data Pribadi\nNama Lengkap\nNama Panggilan\nTempat Lahir\n\n#B. Alamat\nAlamat KTP'
+                    }
+                    aria-label="Daftar pertanyaan untuk ditempel"
+                    className={`mt-2 ${kotakIsian}`}
+                  />
+
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <select
+                      value={bentukTempel}
+                      onChange={(e) => setBentukTempel(e.target.value as BentukJawaban)}
+                      aria-label="Bentuk jawaban untuk semua baris yang ditempel"
+                      className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                    >
+                      {SEMUA_BENTUK.filter((b) => !adalahJudul(b)).map((b) => (
+                        <option key={b} value={b}>
+                          {LABEL_BENTUK[b]}
+                        </option>
+                      ))}
+                    </select>
+
+                    <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={wajibTempel}
+                        onChange={(e) => setWajibTempel(e.target.checked)}
+                        className="h-4 w-4 accent-brand-600"
+                      />
+                      Wajib
+                    </label>
+
+                    <button
+                      onClick={tempelBanyak}
+                      disabled={busy !== null || tempel.trim() === ''}
+                      className={tombolUtama}
+                    >
+                      + Tambahkan {tempel.split('\n').filter((x) => x.trim() !== '').length} baris
+                    </button>
+                  </div>
+                </details>
               </div>
 
               {draf && (

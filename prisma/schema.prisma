@@ -385,6 +385,39 @@ enum BentukJawaban {
   /// ORDER BY, dan menyisipkannya di tengah menuntut enum-nya dibuat ulang
   /// beserta seluruh kolom yang memakainya.
   TAUTAN
+
+  /// Uang rupiah. Disimpan sebagai ANGKA BULAT tanpa pemisah ("15000000");
+  /// yang berbentuk "Rp 15.000.000" cuma tampilannya.
+  ///
+  /// Kalau pemisahnya ikut tersimpan, dua kandidat yang menulis "15.000.000"
+  /// dan "15000000" tersimpan berbeda untuk jumlah yang sama, dan
+  /// membandingkan keduanya jadi mustahil tanpa menebak.
+  RUPIAH
+
+  /// Rentang rupiah — ekspektasi gaji "dari sekian sampai sekian".
+  ///
+  /// Disimpan sebagai `"<terendah>-<tertinggi>"`, dua angka bulat. Sengaja
+  /// bukan dua pertanyaan terpisah: batas bawah tanpa batas atasnya bukan
+  /// jawaban yang bisa dibaca, dan dua pertanyaan bisa dijawab separuh.
+  RENTANG_RUPIAH
+
+  /// Alamat email. Diperiksa susunannya saat dikirim.
+  EMAIL
+
+  /// Nomor ponsel Indonesia, diperiksa `bacaNomor()` — pemeriksa yang sama
+  /// dengan tombol WhatsApp, bukan aturan kedua yang pasti menyimpang.
+  TELEPON
+
+  /// BUKAN pertanyaan: judul yang memisahkan bagian pada form panjang.
+  ///
+  /// Tidak menyimpan jawaban, tidak pernah wajib, dan TIDAK ikut dinomori —
+  /// nomor yang dipakai memberi tahu kandidat "pertanyaan 12 belum dijawab"
+  /// harus menghitung pertanyaan saja.
+  ///
+  /// Ditaruh di sini, bukan sebagai tabel bagian tersendiri, karena urutannya
+  /// sudah dijaga `sequence` yang sama: tabel kedua berarti dua urutan yang
+  /// harus dijaga tetap sepadan, dan yang menyimpang tidak memunculkan error.
+  JUDUL_BAGIAN
 }
 
 /// Jenis satu form screening — TABEL, bukan enum (24 Agustus 2026).

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { Pil } from './Panel';
 import { NaskahTampil } from '@/app/_ui/NaskahTampil';
+import { adalahJudul, bacaRentangRupiah, bacaRupiah, tulisRupiah } from '@/lib/screening';
 import { bacaNilaiJawaban, waktuWib, type BarisJawaban } from '@/lib/screening-tampil';
 
 /**
@@ -216,8 +217,25 @@ export default function TinjauJawaban({
             di separuh sisanya — padahal justru jawabannya yang dibaca. */}
         {b.status === 'SETUJU' && b.pertanyaan.length > 0 && (
           <div className="space-y-3">
-            <h3 className={judulKecil}>Jawaban pertanyaan ({b.pertanyaan.length})</h3>
+            <h3 className={judulKecil}>
+              Jawaban pertanyaan ({b.pertanyaan.filter((p) => !adalahJudul(p.bentuk)).length})
+            </h3>
             {b.pertanyaan.map((p, i) => {
+              // Judul bagian ditampilkan sebagai judul, bukan sebagai kartu
+              // pertanyaan yang jawabannya kosong — kalau jadi kartu, tiap
+              // bagian menambah satu baris "tidak dijawab" yang terbaca seperti
+              // kelalaian kandidat.
+              if (adalahJudul(p.bentuk)) {
+                return (
+                  <h4
+                    key={p.id}
+                    className="border-t border-slate-200 pt-3 text-sm font-bold text-slate-800"
+                  >
+                    {p.label}
+                  </h4>
+                );
+              }
+
               const nilai = bacaNilaiJawaban(b.jawaban, p.id);
               // Judul form disebut sekali di kartu pertama tiap form. Menuliskan
               // "Form: X" di dua belas kartu berturut-turut hanya jadi derau,
@@ -238,7 +256,7 @@ export default function TinjauJawaban({
                     </p>
                     {nilai !== null ? (
                       <p className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-50 p-2.5 text-sm text-slate-900">
-                        {nilai}
+                        {tampilkanNilai(p.bentuk, nilai)}
                       </p>
                     ) : (
                       // Pertanyaan tidak wajib yang dilewati bukan kekeliruan;
@@ -347,6 +365,31 @@ export default function TinjauJawaban({
       </div>
     </>
   );
+}
+
+/**
+ * Nilai jawaban sebagaimana dibaca HRD.
+ *
+ * Rupiah dirapikan jadi "Rp 15.000.000" — yang tersimpan angka bulat, dan
+ * deretan angka tanpa pemisah adalah cara paling mudah salah membaca satu nol.
+ *
+ * Nilai yang **tidak terbaca ditampilkan apa adanya**, bukan disembunyikan atau
+ * diganti tanda hubung: baris yang tersimpan sebelum bentuknya berubah adalah
+ * hal yang perlu dilihat HRD, bukan hal yang perlu dirapikan dari layarnya.
+ */
+function tampilkanNilai(bentuk: BarisJawaban['pertanyaan'][number]['bentuk'], nilai: string) {
+  if (bentuk === 'RUPIAH') {
+    const angka = bacaRupiah(nilai);
+    return angka === null ? nilai : tulisRupiah(angka);
+  }
+  if (bentuk === 'RENTANG_RUPIAH') {
+    const rentang = bacaRentangRupiah(nilai);
+    return rentang === null
+      ? nilai
+      : `${tulisRupiah(rentang.dari)} – ${tulisRupiah(rentang.sampai)}`;
+  }
+  if (bentuk === 'YA_TIDAK') return nilai === 'YA' ? 'Ya' : nilai === 'TIDAK' ? 'Tidak' : nilai;
+  return nilai;
 }
 
 function Baris({ label, children }: { label: string; children: React.ReactNode }) {
