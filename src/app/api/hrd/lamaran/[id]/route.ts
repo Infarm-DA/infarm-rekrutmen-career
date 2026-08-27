@@ -49,6 +49,29 @@ const bodySchema = z.discriminatedUnion('action', [
      * yang bisa menerangkan sebabnya.
      */
     positionId: z.string().min(1).nullish(),
+    /**
+     * Nomor WhatsApp yang diketik HRD (27 Agustus 2026).
+     *
+     * Ditanyakan bersama lowongannya, bukan nanti saat tombol WhatsApp
+     * ditekan, karena keduanya dibaca dari sumber yang sama: **CV yang baru
+     * saja dibaca HRD**. Nomor di lamaran email sering tidak terbaca —
+     * pengirimnya menaruhnya di badan surat, di lampiran, atau tidak sama
+     * sekali — dan sebelum ini satu-satunya jalan adalah menyalinnya
+     * tangan ke WhatsApp, yang berarti tautan bisa dikirim ke orang yang
+     * salah tanpa ada yang menyadarinya.
+     *
+     * `nullish`, dan ketiga keadaannya berbeda arti — jangan disatukan:
+     *   tidak disebut  -> jangan disentuh (jendela dibuka tanpa mengubah)
+     *   null           -> kosongkan nomornya
+     *   berisi         -> ganti dengan yang ini
+     *
+     * Bentuknya TIDAK diperiksa di sini. `bacaNomor()` yang menilainya saat
+     * tombol WhatsApp hendak dipakai, dan penilaian itu sengaja tidak
+     * menghalangi penyimpanan: nomor yang bentuknya aneh tetap perlu
+     * tersimpan supaya bisa dibaca dan diperbaiki orang, bukan hilang
+     * karena ditolak kotak isian.
+     */
+    telepon: z.string().max(60).nullish(),
   }),
   z.object({
     action: z.literal('BUAT_LINK'),
@@ -160,6 +183,12 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             // penting: HRD yang membuka jendela ini tanpa memilih apa pun
             // tidak sedang menghapus lowongan yang sudah tercatat.
             ...(body.positionId === undefined ? {} : { positionId: body.positionId }),
+            // Alasan `undefined` vs `null` sama seperti lowongan di atas.
+            // Spasi berlebih dirapikan, tapi bentuknya tidak dinilai — lihat
+            // catatan pada skemanya.
+            ...(body.telepon === undefined
+              ? {}
+              : { phone: body.telepon === null ? null : body.telepon.trim() || null }),
             handledById: user.id,
             handledAt: new Date(),
           },

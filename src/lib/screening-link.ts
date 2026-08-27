@@ -1,5 +1,6 @@
 import {
   HasilTinjauanScreening,
+  Prisma,
   StatusScreening,
   type BentukJawaban as BentukJawabanDb,
 } from '@prisma/client';
@@ -54,6 +55,16 @@ export type AlasanTolakTautan =
   | 'SUDAH_DIJAWAB'
   | 'FORM_TIDAK_LENGKAP';
 
+/**
+ * Bentuk yang dibaca dari satu baris tautan.
+ *
+ * `satisfies` BUKAN hiasan. Objek select yang berdiri sendiri seperti ini TIDAK
+ * diperiksa TypeScript saat diserahkan ke Prisma — pemeriksaan kolom berlebih
+ * hanya berlaku untuk objek yang ditulis langsung di tempatnya. Akibatnya kolom
+ * yang sudah dihapus dari skema tetap lolos `npm run typecheck` dan baru gagal
+ * saat halamannya dibuka KANDIDAT, sebagai layar putih tanpa keterangan. Itu
+ * benar-benar terjadi pada kolom `jenis` (27 Agustus 2026).
+ */
 const isiTautan = {
   id: true,
   status: true,
@@ -92,7 +103,11 @@ const isiTautan = {
           id: true,
           version: true,
           judul: true,
-          jenis: true,
+          // `jenis` TIDAK diminta di sini, dan itu bukan kelalaian: sejak jenis
+          // form jadi tabel tersendiri (24 Agu 2026) kolomnya tidak ada lagi —
+          // yang tersisa `jenisId` + relasi `jenisRef`. Halaman kandidat memang
+          // tidak menampilkan jenisnya; yang dibacanya cuma judul dan
+          // pertanyaannya.
           pertanyaan: {
             orderBy: { sequence: 'asc' },
             select: {
@@ -109,7 +124,7 @@ const isiTautan = {
       },
     },
   },
-} as const;
+} satisfies Prisma.ScreeningSubmissionSelect;
 
 /**
  * Seluruh pertanyaan satu tautan, dari semua formnya, dalam satu urutan.
@@ -517,7 +532,7 @@ const isiJawaban = {
           id: true,
           version: true,
           judul: true,
-          jenis: true,
+          // Lihat catatan pada `isiTautan` — kolom `jenis` sudah tidak ada.
           pertanyaan: {
             orderBy: { sequence: 'asc' },
             select: { id: true, sequence: true, label: true, bentuk: true, wajib: true },
@@ -526,7 +541,7 @@ const isiJawaban = {
       },
     },
   },
-} as const;
+} satisfies Prisma.ScreeningSubmissionSelect;
 
 export type JawabanScreening = Awaited<ReturnType<typeof daftarJawaban>>[number];
 

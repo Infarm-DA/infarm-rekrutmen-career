@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 import {
   periksaFormTerbit,
@@ -100,7 +101,7 @@ const isiNaskah = {
   updatedAt: true,
   createdBy: { select: { name: true } },
   _count: { select: { submissions: true, lowongan: true } },
-} as const;
+} satisfies Prisma.AgreementDocSelect;
 
 export type BarisNaskah = Awaited<ReturnType<typeof daftarNaskah>>[number];
 
@@ -619,7 +620,7 @@ const isiForm = {
       wajib: true,
     },
   },
-} as const;
+} satisfies Prisma.ScreeningFormSelect;
 
 export type BarisForm = Awaited<ReturnType<typeof daftarForm>>[number];
 

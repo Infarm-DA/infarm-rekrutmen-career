@@ -519,6 +519,15 @@ export default function LamaranList({
   // apa yang sedang dipilih di dalamnya.
   const [lolosFor, setLolosFor] = useState<string | null>(null);
   const [lolosPosisi, setLolosPosisi] = useState<string>('');
+  /**
+   * Nomor WhatsApp yang diketik HRD di jendela "Tandai lolos CV".
+   *
+   * Ditanyakan di sini karena sumbernya sama dengan lowongannya: CV yang baru
+   * saja dibaca. Nomor pada lamaran email sering tidak terbaca — pengirimnya
+   * menaruhnya di badan surat atau di lampiran — dan sebelum ini satu-satunya
+   * jalan adalah menyalinnya tangan ke WhatsApp.
+   */
+  const [lolosTelepon, setLolosTelepon] = useState<string>('');
   const [catatanTunda, setCatatanTunda] = useState('');
   const [waFor, setWaFor] = useState<string | null>(null);
   const [waHari, setWaHari] = useState(7);
@@ -1509,6 +1518,10 @@ export default function LamaranList({
                         '';
                       setLolosFor(it.id);
                       setLolosPosisi(tebakan);
+                      // Diisi dari yang sudah tercatat, bukan dikosongkan: kalau
+                      // kosong, HRD yang cuma mau membetulkan lowongannya akan
+                      // menghapus nomor yang sudah benar tanpa menyadarinya.
+                      setLolosTelepon(it.phone ?? '');
                       // Dikosongkan kalau tidak ada tebakan: kalau tidak, jenjang
                       // dari lamaran yang dibuka sebelumnya ikut terbawa ke sini,
                       // dan kotak posisinya menampilkan daftar yang bukan miliknya.
@@ -2093,6 +2106,38 @@ export default function LamaranList({
               </div>
             )}
 
+            {/*
+              Nomor WhatsApp — ditanyakan bersama lowongannya (27 Agu 2026).
+
+              Sumbernya sama: CV yang baru saja dibaca. Nomor pada lamaran email
+              sering tidak terbaca sama sekali, dan sebelum ini satu-satunya
+              jalan adalah menyalinnya tangan ke WhatsApp — cara paling mudah
+              mengirim tautan ke orang yang salah.
+
+              BOLEH KOSONG, dan bentuk yang meragukan TIDAK menghalangi
+              penyimpanan: yang menilai bentuknya `bacaNomor()` saat tombol
+              WhatsApp hendak dipakai. Nomor aneh yang tersimpan masih bisa
+              dibaca dan diperbaiki orang; nomor yang ditolak kotak isian hilang
+              begitu saja.
+            */}
+            <label className="block text-sm">
+              <span className="mb-1 block font-medium text-slate-700">
+                Nomor WhatsApp <span className="font-normal text-slate-400">— boleh kosong</span>
+              </span>
+              <input
+                value={lolosTelepon}
+                onChange={(e) => setLolosTelepon(e.target.value)}
+                placeholder="08xxxxxxxxxx"
+                maxLength={60}
+                inputMode="tel"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none transition focus:border-brand-600"
+              />
+              <PetunjukNomor
+                diketik={lolosTelepon}
+                tercatat={lolosLamaran.phone}
+              />
+            </label>
+
             {/* Akibat pilihannya, terbaca SEBELUM tombolnya ditekan. */}
             {lolosDipilih && (
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
@@ -2177,6 +2222,7 @@ export default function LamaranList({
                     // null = lepaskan lowongannya. Dibedakan dari tidak mengirim
                     // kolomnya sama sekali, yang berarti "jangan disentuh".
                     positionId: lolosPosisi || null,
+                    telepon: lolosTelepon.trim() || null,
                   });
                   if (out) {
                     setLolosFor(null);
@@ -2532,6 +2578,45 @@ export default function LamaranList({
  * tangan, naskah tidak diketik ulang, dan tautan tidak mungkin tertukar antar
  * kandidat. Yang terakhir itu yang paling berbahaya sebelum tombol ini ada.
  */
+/**
+ * Keterangan di bawah kotak nomor WhatsApp di jendela "Tandai lolos CV".
+ *
+ * Memakai `bacaNomor()` — pemeriksa yang SAMA dengan tombol WhatsApp. Kalau
+ * jendela ini memakai aturannya sendiri, keduanya pasti menyimpang suatu hari,
+ * dan penyimpangannya muncul sebagai "sudah saya isi kok tombolnya mati" dari
+ * orang yang tidak punya cara mengetahui bedanya.
+ *
+ * Nada penolakannya sengaja **abu, bukan merah**: menyimpan nomor yang bentuknya
+ * aneh tidak merusak apa pun, dan yang benar-benar tertahan adalah tombol
+ * WhatsApp nanti — di tempat yang bisa menerangkan sebabnya. Peringatan merah di
+ * sini akan terbaca seolah tombol Simpan tidak akan bekerja.
+ */
+function PetunjukNomor({ diketik, tercatat }: { diketik: string; tercatat: string | null }) {
+  const bersih = diketik.trim();
+
+  if (bersih === '') {
+    return (
+      <span className="mt-1 block text-xs text-slate-400">
+        {tercatat
+          ? 'Dikosongkan — nomor yang tercatat akan dihapus, dan tombol WhatsApp jadi tidak bisa dipakai.'
+          : 'Tanpa nomor, tautannya tetap bisa diterbitkan lalu dikirim lewat email atau disalin sendiri.'}
+      </span>
+    );
+  }
+
+  const nomor = bacaNomor(bersih);
+  return nomor.ok ? (
+    <span className="mt-1 block text-xs text-brand-700">
+      Terbaca sebagai <strong>{nomor.tampil}</strong> — inilah bentuk yang dipakai membuka
+      WhatsApp.
+    </span>
+  ) : (
+    <span className="mt-1 block text-xs text-slate-500">
+      {nomor.alasan} Tetap boleh disimpan; yang tertahan cuma tombol WhatsApp-nya.
+    </span>
+  );
+}
+
 function PanelWa({
   it,
   hari,
@@ -2686,9 +2771,18 @@ function PanelWa({
                 Buka WhatsApp ke {nomor.tampil} ↗
               </a>
             ) : (
+              // Petunjuknya menyebut jalur yang BENAR-BENAR ADA (27 Agu 2026).
+              // Sebelumnya berbunyi "salin tautan lalu kirim lewat email", yang
+              // sudah keliru sejak pengiriman lewat email masuk 22 Agustus:
+              // menyuruh menyalin tangan berarti menyuruh mengerjakan sendiri
+              // hal yang sudah bisa dikerjakan aplikasi — dan yang dikirim
+              // tangan tidak tercatat di "Surat belum terkirim" kalau gagal.
               <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-                Nomornya tidak bisa dipakai membuka WhatsApp ({nomor.alasan}) — salin tautan di atas
-                lalu kirim lewat email. Tidak ada nomor telepon <strong>bukan penghalang</strong>.
+                Nomornya tidak bisa dipakai membuka WhatsApp ({nomor.alasan}).{' '}
+                <strong>Bukan penghalang</strong> — tutup panel ini, centang kotak di baris
+                orangnya, lalu pakai <strong>“Kirim form screening lewat email…”</strong> di
+                bilah yang muncul. Tautannya dikirim aplikasi, dan kalau gagal ikut tercatat di
+                “Surat belum terkirim”. Menyalinnya tangan tidak meninggalkan catatan apa pun.
               </p>
             )}
             <button

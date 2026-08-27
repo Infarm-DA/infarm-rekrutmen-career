@@ -1753,6 +1753,33 @@ Tiga hal yang dijaga di sana:
   tidak mengirim apa pun; yang benar-benar tertahan adalah pengiriman
   tautannya nanti, di tempat yang bisa menerangkan sebabnya.
 
+**Sejak 27 Agustus 2026 jendela itu juga menanyakan NOMOR WHATSAPP.** Alasannya
+sama dengan lowongan: sumbernya CV yang baru saja dibaca. Nomor pada lamaran
+email sering tidak terbaca sama sekali — pengirimnya menaruhnya di badan surat
+atau di lampiran — dan sebelum ini satu-satunya jalan menyalinnya tangan ke
+WhatsApp, cara paling mudah mengirim tautan ke orang yang salah.
+
+Tiga hal yang dijaga di sana:
+
+- **Boleh kosong**, dan kosong bukan penghalang: tautannya tetap terbit lalu
+  dikirim lewat email.
+- **Bentuk yang meragukan TIDAK menghalangi penyimpanan.** Yang menilai
+  `bacaNomor()` — pemeriksa yang sama dengan tombol WhatsApp, bukan aturan
+  kedua — dan hasilnya tampil sebagai keterangan, bukan penolakan. Nomor aneh
+  yang tersimpan masih bisa dibaca dan diperbaiki orang; yang ditolak kotak
+  isian hilang begitu saja.
+- **Terisi dari yang sudah tercatat**, bukan dikosongkan. Kalau kosong, HRD yang
+  cuma membetulkan lowongannya akan menghapus nomor yang sudah benar tanpa
+  menyadarinya.
+
+`telepon` di API `nullish`, dan ketiga keadaannya berbeda arti — sama seperti
+`positionId`: tidak disebut = jangan disentuh, `null` = kosongkan, berisi =
+ganti.
+
+**Yang BELUM ada:** memperbaiki nomor setelah orangnya lewat dari tahap lolos
+CV. Jendela ini hanya muncul untuk lamaran berstatus `NEW`/`ON_HOLD`, jadi nomor
+yang keliru baru ketahuan di panel WhatsApp tidak bisa dibetulkan dari sana.
+
 **Kandidat tetap boleh mengubahnya lewat form screening**, dan perubahannya
 bukan kesalahan — sudah ditandai kuning ("melamar sebagai X, memilih Y"). Yang
 **tidak** ikut berubah kalau ia mengganti pilihannya: naskah, form, dan paket
@@ -1902,6 +1929,15 @@ menunggu HRD.
   di layar mana pun harus menyebut pengecualian itu — menyamakan keduanya membuat
   yang satu berhenti dipakai semestinya dan yang lain dipakai untuk hal yang
   tidak bisa ditanggungnya.
+- **Objek `select` Prisma yang ditulis sebagai VARIABEL tidak diperiksa
+  TypeScript.** Pemeriksaan kolom berlebih hanya berlaku untuk objek yang
+  ditulis langsung di tempat pemanggilan. Akibatnya kolom yang sudah dihapus
+  dari skema tetap lolos `npm run typecheck`, `next build`, dan seluruh
+  `cek:*` — lalu gagal saat halamannya dibuka **kandidat**, sebagai layar putih
+  tanpa keterangan. Terjadi pada kolom `jenis` (27 Agustus 2026): halaman
+  `/s/[token]` dan jendela Tinjau jawaban sama-sama mati sejak 24 Agustus tanpa
+  ada yang tahu. **Tulis `satisfies Prisma.XxxSelect` pada setiap objek select
+  yang berdiri sendiri** — itu yang menangkapnya.
 - **`.env` HANYA dibaca dari akar repo.** `src/.env` diabaikan sepenuhnya —
   Next.js tidak melihatnya, dan `scripts/cek-mail.ts` membacanya dari
   `process.cwd()`. Ini jebakan nyata di repo ini karena `CLAUDE.md` memang

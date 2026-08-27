@@ -6,6 +6,70 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ---
 
+## 27 Agustus 2026
+
+### Halaman screening kandidat GAGAL DIBUKA — diperbaiki
+
+Kandidat yang mengeklik tautan screening mendapat layar putih:
+*"Application error: a server-side exception has occurred."* Sejak kapan tidak
+diketahui pasti, tetapi sejak **24 Agustus** — saat jenis form dipindah jadi
+tabel tersendiri.
+
+Sebabnya satu baris: `screening-link.ts` masih meminta kolom `jenis` pada form,
+padahal kolom itu sudah tidak ada lagi (yang tersisa `jenisId` + relasi
+`jenisRef`). Prisma menolak kuerinya, dan halamannya gagal sebelum sempat
+menampilkan apa pun.
+
+**Ikut rusak, dan belum sempat ketahuan:** jendela **Tinjau jawaban** di tab
+"Form masuk" memakai kueri yang sama.
+
+**Kenapa lolos dari `npm run typecheck`** — dan ini yang lebih penting daripada
+kesalahannya sendiri: objek `select` yang ditulis sebagai variabel tersendiri
+**tidak diperiksa** TypeScript saat diserahkan ke Prisma. Pemeriksaan kolom
+berlebih hanya berlaku untuk objek yang ditulis langsung di tempatnya. Jadi
+kolom yang sudah dihapus dari skema tetap lolos seluruh pemeriksa, dan gagalnya
+baru muncul di layar orang yang sedang dinilai.
+
+Keempat objek `select` seperti itu di `screening-link.ts` dan
+`screening-store.ts` sekarang memakai **`satisfies Prisma.…Select`**. Diuji:
+menyisipkan kembali kolom `jenis` sekarang membuat `typecheck` gagal beserta
+sarannya (*"Did you mean to write 'jenisId'?"*). Sebelumnya lolos tanpa suara.
+
+### Nomor WhatsApp diisi HRD saat menandai lolos CV
+
+Jendela **Tandai lolos CV** sekarang punya kotak **Nomor WhatsApp**, di samping
+jenjang jabatan dan posisi.
+
+Sebabnya: nomor pada lamaran email sering tidak terbaca sama sekali —
+pengirimnya menaruhnya di badan surat, di lampiran, atau memang tidak
+mencantumkannya. Sebelum ini satu-satunya jalan adalah menyalinnya tangan ke
+WhatsApp, dan itu cara paling mudah mengirim tautan ke orang yang salah.
+
+Ditanyakan **di sini** karena sumbernya sama dengan lowongannya: CV yang baru
+saja dibaca HRD.
+
+- **Boleh kosong.** Tanpa nomor, tautannya tetap bisa diterbitkan lalu dikirim
+  lewat email.
+- **Bentuk yang meragukan tidak menghalangi penyimpanan.** Yang menilai
+  `bacaNomor()` — pemeriksa yang sama dengan tombol WhatsApp — dan hasilnya
+  tampil di bawah kotaknya sebagai keterangan, bukan penolakan. Nomor aneh yang
+  tersimpan masih bisa diperbaiki orang; nomor yang ditolak kotak isian hilang.
+- **Terisi dari yang sudah tercatat**, bukan dikosongkan — kalau kosong, HRD
+  yang cuma membetulkan lowongannya akan menghapus nomor yang sudah benar.
+
+### Petunjuk "kirim lewat email" tidak lagi menyesatkan
+
+Panel WhatsApp berbunyi *"salin tautan lalu kirim lewat email"* saat nomornya
+tidak terpakai. Itu sudah keliru sejak **22 Agustus**, ketika pengiriman tautan
+lewat email masuk: menyalinnya tangan berarti mengerjakan sendiri hal yang sudah
+bisa dikerjakan aplikasi — **dan yang dikirim tangan tidak tercatat** di "Surat
+belum terkirim" kalau gagal.
+
+Sekarang petunjuknya menyebut jalur yang benar-benar ada: centang barisnya, lalu
+**"Kirim form screening lewat email…"**.
+
+---
+
 ## 26 Agustus 2026
 
 ### Pemetaan lowongan pindah ke halaman Dokumen & Form
