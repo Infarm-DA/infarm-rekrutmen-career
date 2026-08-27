@@ -42,7 +42,7 @@ psikometri), lihat `acuan-teknis.md`.
 
 ## Alur yang diinginkan, versi 21 Agustus
 
-Penanda keadaan per **24 Agustus 2026**: ✅ jadi · ⚠️ jadi sebagian · ⛔ belum.
+Penanda keadaan per **26 Agustus 2026**: ✅ jadi · ⚠️ jadi sebagian · ⛔ belum.
 
 ```
 PERSIAPAN (sebelum ada kandidat mana pun)
@@ -70,6 +70,11 @@ PROGRESS REKRUTMEN (satu kandidat, satu tab, berurutan)
 
 **Kandidat masuk ke tab 1 begitu lamarannya tercatat**, dari sumber mana pun —
 email, ketik manual, atau CSV Glints. Tidak ada langkah antara.
+
+**Baris (a) berpindah tempat 26 Agustus 2026, isinya tidak berubah.** Jabatan,
+posisi, kebutuhan, dan masa buka tetap di halaman **Lowongan**; paket tes, paket
+form, dan naskah perjanjian pindah ke halaman **Dokumen & Form**, tab "Pemetaan
+lowongan" — memilih dari pustaka menuntut pustakanya ada di layar yang sama.
 
 **Yang dimaksud ⚠️ pada 8 & 9:** tabnya berjalan penuh — kandidat berpindah
 sendiri begitu tanggal interviewnya lewat, dan hasilnya bisa dicatat. Yang belum:

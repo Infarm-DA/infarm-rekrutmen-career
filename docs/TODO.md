@@ -148,6 +148,35 @@ pekerjaan yang terlewat.
 
 ---
 
+## Penyelarasan tampilan — 26 Agustus 2026
+
+Rencananya di `rencana-tampilan.md`. Semuanya **penataan layar**: tidak ada
+aturan, rumus, maupun tabel database yang berubah.
+
+- ✅ **Tahap 3c** — pemetaan naskah + form + paket tes pindah dari halaman
+  Lowongan ke tab **"Pemetaan lowongan"** di Dokumen & Form; yang lama dicabut
+- ✅ **Tahap 0c** — `Tab.tsx`, bilah sub-tab bergaris bawah, dipakai bersama
+- ✅ **Tahap 3a** — sub-tab Dokumen & Form disamakan
+- ✅ **Tahap 4** — halaman Lowongan jadi kisi kartu + formulir "Buka lowongan
+  baru" menetap di kanan; tabel tujuh kolom dibuang
+- ✅ **Hapus lowongan** — tombolnya tidak lagi disembunyikan, dan tidak lagi
+  menghapus seketika tanpa penegasan
+- ✅ `PageHeader` menerima `lencana`
+- 🔄 **Tahap 3b** — kepadatan tulisan; baru tab Pemetaan. `NaskahManager.tsx`
+  dan `FormManager.tsx` (1.150 baris masing-masing) belum
+- ⬜ **Tahap 0c** — `Cari.tsx`; bentuknya sudah ada di halaman Lowongan, belum
+  diangkat jadi komponen
+- ⬜ **Tahap 0b** — `lucide-react`; ditunda, ikon yang dibutuhkan sudah ada
+- ⬜ **Tahap 1** — Progress rekrutmen: bilah tab bergaris bawah + kotak
+  pencarian. **Untung terbesar berikutnya** — lima belas tab yang sekarang
+  membungkus jadi tiga baris
+- ⬜ **Tahap 2, 5, 6** — Kandidat, Test & norma, halaman kecil
+
+Butir uji: **KL1–KL12** (halaman Lowongan) dan **KP4–KP4e** (pemetaan) di
+`uji-manual.md`. **Belum satu pun dijalankan.**
+
+---
+
 ## Bagian A-lama — pekerjaan menurut rancangan 19 Agustus
 
 Ditandai selesai/belum apa adanya. Sebagian sudah digantikan Tahap 1–7 di atas;
