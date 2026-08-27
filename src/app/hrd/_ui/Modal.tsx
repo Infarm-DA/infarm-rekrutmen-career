@@ -33,6 +33,7 @@ export default function Modal({
   children,
   label,
   tinggiTetap = false,
+  lebar = false,
 }: {
   tutup: () => void;
   children: React.ReactNode;
@@ -49,6 +50,15 @@ export default function Modal({
    * kosong di bawah tombolnya.
    */
   tinggiTetap?: boolean;
+  /**
+   * Melebarkan kartunya dari `max-w-3xl` jadi `max-w-6xl`.
+   *
+   * Dipakai jendela yang isinya grafik — radar Belbin dan PAPI, tiga grafik
+   * DISC bersebelahan, kurva Kraepelin. Pada lebar biasa grafik itu terjepit
+   * jadi lajur sempit, dan yang hilang justru bentuk sebarannya: itulah satu-
+   * satunya hal yang dibaca orang dari sebuah grafik.
+   */
+  lebar?: boolean;
 }) {
   useEffect(() => {
     function tekan(e: KeyboardEvent) {
@@ -75,14 +85,20 @@ export default function Modal({
       aria-modal="true"
       aria-label={label}
       onClick={tutup}
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 backdrop-blur-sm sm:p-8"
+      // Jarak ke tepi layar dibuat tipis pada jendela lebar: yang dikorbankan
+      // oleh jarak itu adalah lebar grafiknya sendiri.
+      className={`fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 backdrop-blur-sm ${
+        lebar ? 'p-2 sm:p-4' : 'p-4 sm:p-8'
+      }`}
     >
       <div
         // Penekanan di dalam isinya tidak diteruskan ke latar. Tanpa ini, memilih
         // teks di dalam form bisa berakhir dengan jendelanya tertutup dan
         // isiannya hilang.
         onClick={(e) => e.stopPropagation()}
-        className={`w-full max-w-3xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl ${
+        className={`w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl ${
+          lebar ? 'max-w-6xl' : 'max-w-3xl'
+        } ${
           tinggiTetap ? 'flex max-h-[calc(100vh-2rem)] flex-col sm:max-h-[calc(100vh-4rem)]' : ''
         }`}
       >

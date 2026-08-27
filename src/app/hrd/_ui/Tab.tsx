@@ -77,6 +77,17 @@ export function BilahTab<K extends string>({
                 aria-label="menunggu tindakan"
               />
             )}
+            {/* Tab tanpa angka tapi bertanda `perhatian` tetap perlu penanda.
+                Tanpa ini, `perhatian` diam-diam tidak berakibat apa pun pada
+                bilah yang tabnya tidak berangka — dan yang mengandalkannya
+                (jendela hasil psikotes: test yang angkanya belum bisa dibaca)
+                tampak baik-baik saja. */}
+            {b.perhatian && b.jumlah === undefined && (
+              <span
+                className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500"
+                aria-label="perlu diperiksa"
+              />
+            )}
             {b.ikon}
             <span className="whitespace-nowrap">{b.teks}</span>
             {b.jumlah !== undefined && (

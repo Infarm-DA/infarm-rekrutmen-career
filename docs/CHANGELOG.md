@@ -8,6 +8,69 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 27 Agustus 2026
 
+### Jendela hasil psikotes: lebar, berfilter, lengkap dengan grafiknya
+
+Bentuk pertamanya (lihat di bawah) cuma menampilkan beberapa angka per test lalu
+menautkan **"Lihat rincian"** — dan tautan itu membawa HRD keluar lagi, persis
+masalah yang hendak dihilangkan.
+
+Sekarang:
+
+- **Jendelanya lebar**, jarak tepinya tipis. Radar Belbin dan PAPI serta tiga
+  grafik DISC yang bersebelahan butuh lebar; terjepit, yang hilang justru bentuk
+  sebarannya.
+- **Ada bilah filter di atasnya**: **Hasil form · DISC · Belbin · PAPI ·
+  CFIT · Kraepelin**. Daftarnya mengikuti test yang benar-benar ada di sesi itu,
+  jadi lowongan dengan paket berbeda menampilkan tab yang berbeda pula.
+- **Tiap tab berisi rincian penuh beserta grafiknya** — sama persis dengan
+  halaman hasil, karena keduanya sekarang digambar satu komponen yang sama.
+- **Tab pertama "Hasil form"**: jawaban screening yang orang itu tulis di awal,
+  beserta naskah yang disetujuinya. Dibaca dulu sebelum angkanya.
+- Tab yang hasilnya belum bisa dibaca ditandai **titik amber**, supaya
+  ketahuan sebelum tombol keputusan ditekan.
+
+**Tidak ada lagi satu pun tautan keluar dari jendela ini.** Seluruh peninjauan
+selesai di tempat.
+
+Yang **masih** menautkan ke halaman sesi: baris di tab Hasil interview,
+Offering, dan Form offering — ketiganya belum punya jendelanya sendiri.
+
+### Meninjau hasil psikotes tidak lagi membawa keluar dari daftar
+
+Tombol **Tinjau hasil** di tab "Tes selesai" dulu membuka halaman sesi
+kandidat — HRD keluar dari daftar, dan sesudah memutuskan satu orang harus
+mencari yang berikutnya dari awal.
+
+Sekarang jendela mengambang: hasil **tiap psikotesnya** berjajar (IQ CFIT,
+Kecepatan & Ketelitian Kraepelin, profil DISC, peran Belbin, faktor tertinggi &
+terendah PAPI), lalu **tiga tombol keputusan** — Tidak lolos · Cadangan ·
+Lolos, lanjut interview.
+
+Angkanya **dibaca apa adanya** dari hasil yang sudah dihitung; tidak ada satu
+pun perhitungan di jendela itu. Kalau angkanya belum ada, disebutkan **kenapa**
+— belum dikerjakan, belum dihitung, atau perhitungannya gagal — bukan
+ditampilkan sebagai nol.
+
+Yang memilih **Lolos** langsung pindah ke tab **Penjadwalan**, dan kabarnya
+menyebutkan itu. Yang **Tidak lolos** tetap mengirim surat penolakan, dan
+alasannya wajib diisi.
+
+Lembar hasil lengkapnya **tetap ada** — tautannya di bawah jendela, dan tiap
+test menautkan rinciannya sendiri.
+
+### Menjadwalkan interview langsung dari tab Penjadwalan
+
+Jendela kedua, di tab "Penjadwalan": waktu, lama, tempat atau tautan rapat, nama
+pewawancara, email pewawancara yang ikut diundang, dan pesan untuk kandidat.
+
+Bisa **simpan tanpa kirim** — berguna saat waktunya masih mungkin bergeser;
+undangan yang sebentar lagi ditarik lagi lebih buruk daripada belum ada
+undangan. Kalau jadwalnya tersimpan tapi undangannya gagal terkirim, kabarnya
+**mengatakan itu** dan meminta HRD mengabari sendiri.
+
+Panel di halaman sesi tetap ada untuk menyunting jadwal yang sudah berjalan dan
+mencatat hasil interviewnya.
+
 ### Bentuk jawaban baru + judul bagian, untuk form kandidat yang panjang
 
 Form kandidat Infarm yang sebenarnya berisi sekitar **130 pertanyaan dalam

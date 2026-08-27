@@ -1,0 +1,133 @@
+import { NextResponse } from 'next/server';
+import { Prisma, ResultStatus } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
+import { getApiHrdUser } from '@/lib/guards';
+import { bolehDibandingkan, ringkasHasil } from '@/lib/hasil-ringkas';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * Intisari hasil seluruh test satu kandidat, untuk jendela "Tinjau hasil
+ * psikotes" di halaman Progress rekrutmen.
+ *
+ * **Dibaca saat jendelanya dibuka**, bukan ikut dimuat bersama daftar lamaran —
+ * alasannya sama dengan jendela tinjau jawaban screening: satu hasil memuat
+ * angka seluruh testnya, dan memuat itu untuk ratusan lamaran berarti
+ * mengirimkan hampir semuanya ke browser tanpa ada yang membukanya.
+ *
+ * Halaman hasil gabungan (`/hrd/sessions/[id]/hasil`) TETAP ada dan tetap jadi
+ * rujukan lengkap. Yang di sini cukup untuk memutuskan lanjut atau tidak;
+ * begitu perlu lebih, tautannya ada di tiap baris.
+ */
+const isiHasil = {
+  id: true,
+  status: true,
+  hiringDecision: true,
+  decisionNote: true,
+  decidedAt: true,
+  completedAt: true,
+  invitedEmail: true,
+  candidate: { select: { fullName: true, email: true, positionApplied: true } },
+  position: { select: { name: true, jabatan: true, posisi: true } },
+  decidedBy: { select: { name: true } },
+  attempts: {
+    orderBy: { sequence: 'asc' },
+    select: {
+      id: true,
+      status: true,
+      submittedAt: true,
+      // `scoringMethod` ikut karena dua bentuk Kraepelin memakai `type` yang
+      // sama — itulah satu-satunya yang membedakan kartu hasilnya, dan
+      // angkanya tidak boleh saling dibandingkan.
+      testDefinition: { select: { name: true, type: true, scoringMethod: true } },
+      result: { select: { id: true, status: true, summary: true, warnings: true } },
+    },
+  },
+  // Jawaban form screening ikut ditautkan supaya jendela hasil punya tab
+  // "Hasil form": keputusan setelah tes dibaca bersama apa yang orang itu
+  // tuliskan di awal, dan membuka dua jendela untuk satu orang berarti salah
+  // satunya ditutup sebelum sempat dibaca.
+  applications: {
+    orderBy: { receivedAt: 'desc' },
+    take: 1,
+    select: {
+      screenings: {
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+        select: { id: true, status: true },
+      },
+    },
+  },
+} satisfies Prisma.TestSessionSelect;
+
+export async function GET(_req: Request, { params }: { params: { sessionId: string } }) {
+  const user = await getApiHrdUser();
+  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+
+  const sesi = await prisma.testSession.findUnique({
+    where: { id: params.sessionId },
+    select: isiHasil,
+  });
+  if (!sesi) return NextResponse.json({ message: 'Sesi tidak ditemukan.' }, { status: 404 });
+
+  const tes = sesi.attempts.map((a) => {
+    const hasilSiap =
+      a.result !== null &&
+      a.result.status !== ResultStatus.PENDING_CALCULATION &&
+      a.result.status !== ResultStatus.CALCULATION_FAILED;
+
+    return {
+      attemptId: a.id,
+      nama: a.testDefinition.name,
+      jenis: a.testDefinition.type as string,
+      metodeScoring: a.testDefinition.scoringMethod as string,
+      // Summary UTUH, supaya jendelanya bisa menggambar grafik yang sama
+      // persis dengan halaman hasil — lewat `ProfilHasil`, satu pemetaan.
+      // Hanya dikirim kalau hasilnya siap; JSONB yang setengah jadi lebih
+      // berbahaya daripada tidak ada, karena ia tetap tergambar.
+      summary: hasilSiap ? a.result?.summary : null,
+      statusPengerjaan: a.status as string,
+      dikirimPada: a.submittedAt?.toISOString() ?? null,
+      resultId: a.result?.id ?? null,
+      /** Kenapa angkanya belum ada — dibedakan dari "sudah ada tapi kosong". */
+      statusHasil: (a.result?.status ?? 'BELUM_ADA') as string,
+      // Angka dibaca APA ADANYA dari summary; tidak ada yang dihitung di sini.
+      // Kalau hasilnya belum siap, daftarnya kosong — bukan diisi nol.
+      butir: hasilSiap ? ringkasHasil(a.testDefinition.type, a.result?.summary) : [],
+      peringatan: Array.isArray(a.result?.warnings)
+        ? (a.result.warnings as unknown[]).filter((w): w is string => typeof w === 'string')
+        : [],
+      // Ditandai per test, bukan satu kalimat untuk seluruh layar: menyamakan
+      // keduanya membuat IQ berhenti dipakai semestinya dan skor ipsatif
+      // dipakai untuk hal yang tidak bisa ditanggungnya.
+      bolehDibandingkan: bolehDibandingkan(a.testDefinition.type),
+    };
+  });
+
+  return NextResponse.json({
+    ok: true,
+    hasil: {
+      sesiId: sesi.id,
+      nama: sesi.candidate?.fullName ?? sesi.invitedEmail ?? '(tanpa nama)',
+      email: sesi.candidate?.email ?? sesi.invitedEmail ?? null,
+      posisi:
+        [sesi.position?.jabatan, sesi.position?.posisi].filter(Boolean).join(' · ') ||
+        sesi.position?.name ||
+        sesi.candidate?.positionApplied ||
+        null,
+      selesaiPada: sesi.completedAt?.toISOString() ?? null,
+      keputusan: sesi.hiringDecision as string | null,
+      catatanKeputusan: sesi.decisionNote,
+      diputuskanOleh: sesi.decidedBy?.name ?? null,
+      diputuskanPada: sesi.decidedAt?.toISOString() ?? null,
+      // Hanya jawaban yang benar-benar MASUK yang punya isi untuk dibaca.
+      // Tautan yang belum dijawab tidak diberi tab — tab kosong mengajak orang
+      // membukanya lalu menemukan tidak ada apa-apa.
+      screeningId:
+        sesi.applications[0]?.screenings[0]?.status === 'SETUJU'
+          ? sesi.applications[0].screenings[0].id
+          : null,
+      tes,
+    },
+  });
+}

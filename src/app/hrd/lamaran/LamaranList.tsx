@@ -7,6 +7,8 @@ import { Inisial, Pil } from '../_ui/Panel';
 import { IconUnduh } from '../_ui/Icons';
 import Modal from '../_ui/Modal';
 import TinjauJawaban from '../_ui/TinjauJawaban';
+import TinjauHasilTes, { type HasilSesi } from '../_ui/TinjauHasilTes';
+import JadwalInterview, { type JadwalSesi } from '../_ui/JadwalInterview';
 import type { BarisJawaban } from '@/lib/screening-tampil';
 import { keadaanScreening, type KeadaanScreening } from '@/lib/screening';
 import { tabMenungguHrd, tabMenungguKandidat, type TabLamaran } from '@/lib/tahap';
@@ -271,6 +273,7 @@ type Tindakan =
   | 'BUAT_LINK'
   | 'KIRIM_TES'
   | 'TINJAU_HASIL'
+  | 'ATUR_JADWAL'
   | 'BUKA_SESI'
   | 'BUKA_KEMBALI'
   | 'TUNDA'
@@ -295,8 +298,13 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
   // soal — yang ditunggu bukan pengerjaannya lagi, dan tombol yang muncul di
   // tempat yang salah dipakai di tempat yang salah.
   DIKIRIM_TES: ['BUKA_SESI', 'BUKA_KEMBALI'],
+  // 'TINJAU_HASIL' membuka JENDELA, bukan membawa HRD ke halaman sesi.
+  // Meninjau setumpuk hasil adalah pekerjaan berturut-turut, dan berpindah
+  // halaman tiap orang berarti antrean yang sedang dikerjakan hilang tiap kali.
   TES_SELESAI: ['TINJAU_HASIL'],
-  PENJADWALAN: ['BUKA_SESI'],
+  // 'BUKA_SESI' tetap ikut, tapi bukan tombol utamanya: menjadwalkan dikerjakan
+  // di jendela, mencatat hasil interviewnya masih di halaman sesi.
+  PENJADWALAN: ['ATUR_JADWAL', 'BUKA_SESI'],
   HASIL_INTERVIEW: ['BUKA_SESI'],
   OFFERING: ['BUKA_SESI'],
   FORM_OFFERING: ['BUKA_SESI'],
@@ -580,6 +588,49 @@ export default function LamaranList({
     }
     const json = await res.json();
     setTinjauBaris(json.baris as BarisJawaban);
+  }
+
+  // --- Jendela tinjauan HASIL PSIKOTES ---
+  //
+  // Menggantikan tautan yang MEMBAWA HRD KELUAR ke halaman sesi. Meninjau
+  // setumpuk hasil adalah pekerjaan berturut-turut: begitu halamannya
+  // berpindah, antrean yang sedang dikerjakan hilang dan orang berikutnya harus
+  // dicari lagi dari awal. Alasan memuatnya saat dibuka sama dengan di atas.
+  const [hasilFor, setHasilFor] = useState<string | null>(null);
+  const [hasilSesi, setHasilSesi] = useState<HasilSesi | null>(null);
+  const [hasilError, setHasilError] = useState<string | null>(null);
+
+  async function bukaHasil(sessionId: string) {
+    setHasilFor(sessionId);
+    setHasilSesi(null);
+    setHasilError(null);
+    const res = await fetch(`/api/hrd/sessions/${sessionId}/hasil`);
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}));
+      setHasilError(json.message ?? 'Gagal membaca hasil testnya.');
+      return;
+    }
+    const json = await res.json();
+    setHasilSesi(json.hasil as HasilSesi);
+  }
+
+  // --- Jendela penjadwalan interview ---
+  const [jadwalFor, setJadwalFor] = useState<string | null>(null);
+  const [jadwalSesi, setJadwalSesi] = useState<JadwalSesi | null>(null);
+  const [jadwalError, setJadwalError] = useState<string | null>(null);
+
+  async function bukaJadwal(sessionId: string) {
+    setJadwalFor(sessionId);
+    setJadwalSesi(null);
+    setJadwalError(null);
+    const res = await fetch(`/api/hrd/sessions/${sessionId}/jadwal`);
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}));
+      setJadwalError(json.message ?? 'Gagal membaca jadwalnya.');
+      return;
+    }
+    const json = await res.json();
+    setJadwalSesi(json.jadwal as JadwalSesi);
   }
 
   // --- Jendela "Buka kembali sesi tes" ---
@@ -1448,26 +1499,41 @@ export default function LamaranList({
                     memindahkannya ke jendela mengambang di sini pekerjaan
                     tersendiri (nomor 8, 11, dan 13 pada rencana). */}
                 {it.testSessionId && bolehDiTab('TINJAU_HASIL') && (
-                  <Link
-                    href={`/hrd/sessions/${it.testSessionId}/hasil`}
+                  <button
+                    onClick={() => bukaHasil(it.testSessionId!)}
                     className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700"
                   >
                     Tinjau hasil
-                  </Link>
+                  </button>
+                )}
+                {it.testSessionId && bolehDiTab('ATUR_JADWAL') && (
+                  <button
+                    onClick={() => bukaJadwal(it.testSessionId!)}
+                    className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700"
+                  >
+                    {it.sesudahTes?.interviewAt ? 'Ubah jadwal' : 'Atur jadwal & kirim'}
+                  </button>
                 )}
                 {it.testSessionId && bolehDiTab('BUKA_SESI') && (
                   <Link
                     href={`/hrd/sessions/${it.testSessionId}`}
                     className={
-                      it.tab === 'DIKIRIM_TES' || it.tab === 'MENGUNDURKAN_DIRI'
+                      // PENJADWALAN ikut jadi tombol sekunder sejak tab itu
+                      // punya tombol utamanya sendiri.
+                      it.tab === 'DIKIRIM_TES' ||
+                      it.tab === 'MENGUNDURKAN_DIRI' ||
+                      it.tab === 'PENJADWALAN'
                         ? 'rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-brand-300 hover:text-brand-700'
                         : 'rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700'
                     }
                   >
+                    {/* Penjadwalan sudah punya tombol utamanya sendiri (jendela
+                        di atas), jadi tautan ini tinggal jadi jalan ke halaman
+                        sesi. Dua tombol bertuliskan sama persis di satu baris
+                        membuat orang menekan yang mana saja lalu menemukan
+                        layar yang tidak diharapkannya. */}
                     {it.tab === 'PENJADWALAN'
-                      ? it.sesudahTes?.interviewAt
-                        ? 'Ubah jadwal'
-                        : 'Atur jadwal & kirim'
+                      ? 'Buka sesinya'
                       : it.tab === 'HASIL_INTERVIEW'
                         ? it.sesudahTes?.interviewOutcome === 'PASSED'
                           ? 'Lanjutkan offering'
@@ -2361,6 +2427,61 @@ export default function LamaranList({
             />
           ) : (
             <p className="m-5 text-sm text-slate-500">Membaca jawabannya…</p>
+          )}
+        </Modal>
+      )}
+
+      {/* ------------------------------------ Jendela "Tinjau hasil psikotes" */}
+      {hasilFor && (
+        <Modal
+          tutup={() => setHasilFor(null)}
+          label="Hasil psikotes"
+          lebar
+          tinggiTetap={Boolean(hasilSesi) && !hasilError}
+        >
+          {hasilError ? (
+            <p className="m-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              {hasilError}
+            </p>
+          ) : hasilSesi ? (
+            <TinjauHasilTes
+              hasil={hasilSesi}
+              tutup={() => setHasilFor(null)}
+              selesai={(kabar) => {
+                setHasilFor(null);
+                setNotice(kabar);
+                router.refresh();
+              }}
+            />
+          ) : (
+            <p className="m-5 text-sm text-slate-500">Membaca hasil testnya…</p>
+          )}
+        </Modal>
+      )}
+
+      {/* --------------------------------- Jendela "Atur jadwal interview" */}
+      {jadwalFor && (
+        <Modal
+          tutup={() => setJadwalFor(null)}
+          label="Jadwal interview"
+          tinggiTetap={Boolean(jadwalSesi) && !jadwalError}
+        >
+          {jadwalError ? (
+            <p className="m-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              {jadwalError}
+            </p>
+          ) : jadwalSesi ? (
+            <JadwalInterview
+              jadwal={jadwalSesi}
+              tutup={() => setJadwalFor(null)}
+              selesai={(kabar) => {
+                setJadwalFor(null);
+                setNotice(kabar);
+                router.refresh();
+              }}
+            />
+          ) : (
+            <p className="m-5 text-sm text-slate-500">Membaca jadwalnya…</p>
           )}
         </Modal>
       )}

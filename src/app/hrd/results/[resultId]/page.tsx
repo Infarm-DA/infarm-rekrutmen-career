@@ -11,14 +11,9 @@ import {
   signedNumber,
 } from '@/lib/labels';
 import type { CalculationStep } from '@/lib/scoring/types';
-import { ScoringMethod, TestType } from '@prisma/client';
+import { TestType } from '@prisma/client';
 import ReviewActions from './ReviewActions';
-import { DiscProfileCards, type LineProfile } from './DiscProfile';
-import { BelbinProfile, type BelbinRole, type BelbinTopRole } from './BelbinProfile';
-import { PapiProfile, type PapiFactor, type PapiGroup } from './PapiProfile';
-import { KraepelinProfile, type TitikKurva } from './KraepelinProfile';
-import { KraepelinGridProfile, type TitikSegmen } from './KraepelinGridProfile';
-import { CfitProfile, type BagianCfit } from './CfitProfile';
+import { ProfilHasil } from '../../_ui/ProfilHasil';
 
 export const dynamic = 'force-dynamic';
 
@@ -73,21 +68,9 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
 
   const isBelbin = attempt.testDefinition.type === TestType.BELBIN;
   const isPapi = attempt.testDefinition.type === TestType.PAPI_KOSTICK;
-  // Dua bentuk Kraepelin memakai TestType yang sama. Yang membedakan tampilan
-  // hasilnya adalah metode scoringnya — angkanya berbeda arti dan tidak boleh
-  // saling dibandingkan, jadi kartunya pun tidak boleh tertukar.
-  const isKraepelinGrid =
-    attempt.testDefinition.scoringMethod === ScoringMethod.KRAEPELIN_GRID_ACCURACY;
-  const isKraepelin = attempt.testDefinition.type === TestType.KRAEPELIN && !isKraepelinGrid;
   /// Hanya DISC yang punya tabel tally + skor standar per line.
   const isDisc = attempt.testDefinition.type === TestType.DISC;
   const isCfit = attempt.testDefinition.type === TestType.CFIT;
-
-  const selves = [
-    summary?.maskPublicSelf,
-    summary?.corePrivateSelf,
-    summary?.mirrorPerceivedSelf,
-  ].filter(Boolean) as LineProfile[];
 
   // Skor dipetakan ke bentuk tabel: baris = dimensi, kolom = line.
   const scoreAt = (dimension: string, scoreSet: string) =>
@@ -149,106 +132,21 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
         </p>
       ) : (
         <>
-          {isBelbin && Array.isArray(summary.roles) && (
-            <section className="mt-6">
-              <BelbinProfile
-                roles={summary.roles as BelbinRole[]}
-                topRoles={(summary.topRoles ?? []) as BelbinTopRole[]}
-                totalPoin={Number(summary.totalPoin ?? 0)}
-                totalPoinSeharusnya={Number(summary.totalPoinSeharusnya ?? 0)}
-              />
-            </section>
-          )}
-
-          {isPapi && Array.isArray(summary.factors) && (
-            <section className="mt-6">
-              <PapiProfile
-                factors={summary.factors as PapiFactor[]}
-                groups={(summary.groups ?? []) as PapiGroup[]}
-                tertinggi={(summary.tertinggi ?? []) as PapiFactor[]}
-                terendah={(summary.terendah ?? []) as PapiFactor[]}
-                soalDijawab={Number(summary.soalDijawab ?? 0)}
-                soalTotal={Number(summary.soalTotal ?? 0)}
-              />
-            </section>
-          )}
-
-          {isKraepelin && Array.isArray(summary.kurva) && (
-            <section className="mt-6">
-              <KraepelinProfile
-                kurva={summary.kurva as TitikKurva[]}
-                rataRata={Number(summary.rataRataPerKolom ?? 0)}
-                puncak={Number(summary.puncak ?? 0)}
-                terendah={Number(summary.terendah ?? 0)}
-                rentang={Number(summary.rentang ?? 0)}
-                totalBenar={Number(summary.totalBenar ?? 0)}
-                totalSalah={Number(summary.totalSalah ?? 0)}
-                totalDikerjakan={Number(summary.totalDikerjakan ?? 0)}
-                persenBenar={
-                  typeof summary.persenBenar === 'number' ? summary.persenBenar : null
-                }
-                kolomTersedia={Number(summary.kolomTersedia ?? 0)}
-                kolomDikerjakan={Number(summary.kolomDikerjakan ?? 0)}
-                tempoDetik={typeof summary.tempoDetik === 'number' ? summary.tempoDetik : null}
-              />
-            </section>
-          )}
-
-          {isKraepelinGrid && (
-            <section className="mt-6">
-              <KraepelinGridProfile
-                segmen={(Array.isArray(summary.segmen) ? summary.segmen : []) as TitikSegmen[]}
-                jumlahSoal={Number(summary.jumlahSoal ?? 0)}
-                dikerjakan={Number(summary.dikerjakan ?? 0)}
-                benar={Number(summary.benar ?? 0)}
-                salah={Number(summary.salah ?? 0)}
-                akurasi={Number(summary.akurasi ?? 0)}
-                belumDijawab={Number(summary.belumDijawab ?? 0)}
-                jumlahPindah={Number(summary.jumlahPindah ?? 0)}
-                soalTerakhir={Number(summary.soalTerakhir ?? 0)}
-                skorKecepatan={
-                  typeof summary.skorKecepatan === 'number' ? summary.skorKecepatan : null
-                }
-                skorKetelitian={
-                  typeof summary.skorKetelitian === 'number' ? summary.skorKetelitian : null
-                }
-                skorNol={Number(summary.skorNol ?? 0)}
-                penandaSeharusnya={
-                  typeof summary.penandaSeharusnya === 'number' ? summary.penandaSeharusnya : null
-                }
-                selisihPindah={Number(summary.selisihPindah ?? 0)}
-                totalSalah={Number(summary.totalSalah ?? 0)}
-                normaNama={typeof summary.normaNama === 'string' ? summary.normaNama : null}
-                normaVersi={typeof summary.normaVersi === 'number' ? summary.normaVersi : null}
-              />
-            </section>
-          )}
-
-          {isCfit && (
-            <section className="mt-6">
-              <CfitProfile
-                iq={typeof summary.iq === 'number' ? summary.iq : null}
-                iqTeks={typeof summary.iqTeks === 'string' ? summary.iqTeks : null}
-                iqBerupaBatas={summary.iqBerupaBatas === true}
-                benar={Number(summary.benar ?? 0)}
-                salah={Number(summary.salah ?? 0)}
-                kosong={Number(summary.kosong ?? 0)}
-                jumlahSoal={Number(summary.jumlahSoal ?? 0)}
-                dapatDinilai={Number(summary.dapatDinilai ?? 0)}
-                bagian={(Array.isArray(summary.bagian) ? summary.bagian : []) as BagianCfit[]}
-                soalTanpaKunci={Number(summary.soalTanpaKunci ?? 0)}
-                soalKunciGanda={Number(summary.soalKunciGanda ?? 0)}
-                normaNama={typeof summary.normaNama === 'string' ? summary.normaNama : null}
-                normaVersi={typeof summary.normaVersi === 'number' ? summary.normaVersi : null}
-              />
-            </section>
-          )}
-
-          {isDisc && selves.length > 0 && (
-            <section className="mt-6">
-              <DiscProfileCards profiles={selves} />
-            </section>
-          )}
+          {/* Kartu profil beserta grafiknya. Pemetaan summary -> props ada di
+              `ProfilHasil`, SATU tempat — jendela tinjauan di Progress
+              rekrutmen menggambar yang sama persis dari sana. Kalau pemetaannya
+              disalin, dua layar itu pasti menyimpang suatu hari, dan HRD
+              melihat angka berbeda untuk kandidat yang sama tanpa cara
+              mengetahui mana yang benar. */}
+          <section className="mt-6">
+            <ProfilHasil
+              tes={{
+                jenis: attempt.testDefinition.type,
+                metodeScoring: attempt.testDefinition.scoringMethod,
+                summary,
+              }}
+            />
+          </section>
 
           {typeof summary.deskripsiKepribadian === 'string' && (
             <section className="mt-4 rounded-lg border border-slate-200 bg-white p-5">

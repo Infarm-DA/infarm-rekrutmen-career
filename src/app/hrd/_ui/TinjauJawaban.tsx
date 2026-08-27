@@ -1,11 +1,9 @@
 'use client';
 
-import Link from 'next/link';
 import { useState } from 'react';
 import { Pil } from './Panel';
-import { NaskahTampil } from '@/app/_ui/NaskahTampil';
-import { adalahJudul, bacaRentangRupiah, bacaRupiah, tulisRupiah } from '@/lib/screening';
-import { bacaNilaiJawaban, waktuWib, type BarisJawaban } from '@/lib/screening-tampil';
+import IsiJawabanScreening from './IsiJawabanScreening';
+import { type BarisJawaban } from '@/lib/screening-tampil';
 
 /**
  * Satu jawaban screening beserta tombol keputusannya.
@@ -53,8 +51,6 @@ export default function TinjauJawaban({
   const [catatan, setCatatan] = useState(b.tinjauan?.catatan ?? '');
   const [sibuk, setSibuk] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [naskahTerbuka, setNaskahTerbuka] = useState(false);
-
   async function tinjau(hasil: 'LANJUT' | 'CADANGAN' | 'TIDAK_LOLOS') {
     setSibuk(true);
     setError(null);
@@ -130,168 +126,7 @@ export default function TinjauJawaban({
 
       {/* -------------------------------------------------- ISI YANG BERGULIR */}
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
-        {(bedaPosisi || bedaJabatan) && (
-          <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-            <strong>Pilihan kandidat berbeda dari yang tercatat.</strong>{' '}
-            {bedaJabatan &&
-              `Jenjang: tercatat “${b.lowonganTerbaca?.jabatan}”, dipilih “${b.diisi.jabatan}”. `}
-            {bedaPosisi &&
-              `Posisi: tercatat “${b.lowonganTerbaca?.posisi}”, dipilih “${b.diisi.posisi}”. `}
-            Bukan kesalahan — salah satu dari keduanya perlu diperiksa.
-          </p>
-        )}
-
-        {/* Naskah yang BENAR-BENAR dibaca orang ini. Tertutup secara bawaan:
-            yang dikerjakan di jendela ini hampir selalu membaca jawabannya,
-            sedangkan naskahnya sama untuk semua pelamar satu lowongan. Yang
-            menuntutnya ada adalah pertanyaan "dia menyetujui apa" yang datang
-            berbulan-bulan kemudian — dan sebelum ini tidak ada layar mana pun
-            yang bisa menjawabnya. */}
-        {b.status === 'SETUJU' && (
-          <div className="overflow-hidden rounded-xl border border-brand-200 bg-brand-50">
-            <button
-              onClick={() => setNaskahTerbuka((v) => !v)}
-              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-brand-100/50"
-            >
-              <span className="min-w-0">
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-brand-700">
-                  Perjanjian yang disetujui
-                </span>
-                <span className="mt-0.5 block truncate text-sm font-semibold text-brand-900">
-                  {b.naskah.judul}
-                  {b.naskah.versi !== null && (
-                    <span className="font-normal text-brand-700"> · versi {b.naskah.versi}</span>
-                  )}
-                </span>
-              </span>
-              <span className="shrink-0 text-xs font-semibold text-brand-700">
-                {naskahTerbuka ? 'Tutup' : 'Baca naskahnya'}
-              </span>
-            </button>
-
-            {naskahTerbuka && (
-              <div className="border-t border-brand-200 bg-white px-4 py-3">
-                <NaskahTampil naskah={b.naskah.teks} className="text-sm text-slate-800" />
-              </div>
-            )}
-
-            {/* Tulisan tombol yang benar-benar dia tekan, bukan kalimat
-                karangan layar ini — naskah dan tombolnya dibekukan bersama. */}
-            <p className="border-t border-brand-200 px-4 py-2 text-xs font-semibold text-brand-800">
-              ✓ “{b.naskah.labelSetuju}” · {waktuWib(b.dijawabPada)}
-            </p>
-          </div>
-        )}
-
-        <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-          <Baris label="Tautan diterbitkan">
-            {waktuWib(b.dibuatPada)}
-            {b.diterbitkanOleh && (
-              <span className="text-slate-400"> · oleh {b.diterbitkanOleh}</span>
-            )}
-          </Baris>
-          <Baris label="Berlaku sampai">{waktuWib(b.berlakuSampai)}</Baris>
-          <Baris label="Pertama dibuka">
-            {b.pertamaDibuka ? (
-              waktuWib(b.pertamaDibuka)
-            ) : (
-              <span className="text-amber-700">belum pernah dibuka</span>
-            )}
-          </Baris>
-          <Baris label={b.ditolakPada ? 'Menyatakan tidak bersedia' : 'Dijawab'}>
-            {waktuWib(b.ditolakPada ?? b.dijawabPada)}
-          </Baris>
-          {b.diisi.jabatan && <Baris label="Jenjang dipilih">{b.diisi.jabatan}</Baris>}
-          {b.diisi.posisi && <Baris label="Posisi dipilih">{b.diisi.posisi}</Baris>}
-          {b.posisiDiketik && <Baris label="Posisi pada lamaran">{b.posisiDiketik}</Baris>}
-        </dl>
-
-        {b.alasanTolak && (
-          <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
-            <strong>Alasan tidak bersedia:</strong> {b.alasanTolak}
-          </p>
-        )}
-
-        {/* Satu pertanyaan = satu kartu, bukan satu baris tabel. Pada tabel dua
-            kolom, pertanyaan memakan separuh lebar dan jawaban panjang terjepit
-            di separuh sisanya — padahal justru jawabannya yang dibaca. */}
-        {b.status === 'SETUJU' && b.pertanyaan.length > 0 && (
-          <div className="space-y-3">
-            <h3 className={judulKecil}>
-              Jawaban pertanyaan ({b.pertanyaan.filter((p) => !adalahJudul(p.bentuk)).length})
-            </h3>
-            {b.pertanyaan.map((p, i) => {
-              // Judul bagian ditampilkan sebagai judul, bukan sebagai kartu
-              // pertanyaan yang jawabannya kosong — kalau jadi kartu, tiap
-              // bagian menambah satu baris "tidak dijawab" yang terbaca seperti
-              // kelalaian kandidat.
-              if (adalahJudul(p.bentuk)) {
-                return (
-                  <h4
-                    key={p.id}
-                    className="border-t border-slate-200 pt-3 text-sm font-bold text-slate-800"
-                  >
-                    {p.label}
-                  </h4>
-                );
-              }
-
-              const nilai = bacaNilaiJawaban(b.jawaban, p.id);
-              // Judul form disebut sekali di kartu pertama tiap form. Menuliskan
-              // "Form: X" di dua belas kartu berturut-turut hanya jadi derau,
-              // sedangkan yang perlu terlihat adalah tempat pergantiannya.
-              const formBaru = i === 0 || b.pertanyaan[i - 1].formJudul !== p.formJudul;
-              return (
-                <div key={p.id}>
-                  {formBaru && (
-                    <p className="mb-1.5 mt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Form: {p.formJudul}
-                      {p.formVersi !== null && ` · v${p.formVersi}`}
-                    </p>
-                  )}
-                  <div className="rounded-xl border border-slate-200 bg-white p-3.5">
-                    <p className="text-sm font-semibold text-slate-800">
-                      <span className="text-slate-400">{p.nomor}.</span> {p.label}
-                      {p.wajib && <span className="ml-1 text-xs text-slate-400">(wajib)</span>}
-                    </p>
-                    {nilai !== null ? (
-                      <p className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-50 p-2.5 text-sm text-slate-900">
-                        {tampilkanNilai(p.bentuk, nilai)}
-                      </p>
-                    ) : (
-                      // Pertanyaan tidak wajib yang dilewati bukan kekeliruan;
-                      // yang wajib tapi kosong berarti ada yang salah, dan
-                      // bedanya harus terlihat.
-                      <p
-                        className={`mt-2 text-sm italic ${
-                          p.wajib ? 'text-amber-700' : 'text-slate-400'
-                        }`}
-                      >
-                        {p.wajib ? 'wajib, tapi kosong' : 'tidak dijawab'}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {b.tinjauan && (
-          <p className="text-xs text-slate-500">
-            Diputuskan {waktuWib(b.tinjauan.pada)}
-            {b.tinjauan.oleh && ` oleh ${b.tinjauan.oleh}`}
-            {b.tinjauan.catatan && ` · catatan: ${b.tinjauan.catatan}`}
-          </p>
-        )}
-
-        {b.sesiId && (
-          <p className="text-xs">
-            <Link href={`/hrd/sessions/${b.sesiId}`} className="text-brand-700 underline">
-              Buka sesi tesnya
-            </Link>
-          </p>
-        )}
+        <IsiJawabanScreening baris={b} />
       </div>
 
       {/* ------------------------------------------------ TOMBOL KEPUTUSAN */}
@@ -364,39 +199,5 @@ export default function TinjauJawaban({
         )}
       </div>
     </>
-  );
-}
-
-/**
- * Nilai jawaban sebagaimana dibaca HRD.
- *
- * Rupiah dirapikan jadi "Rp 15.000.000" — yang tersimpan angka bulat, dan
- * deretan angka tanpa pemisah adalah cara paling mudah salah membaca satu nol.
- *
- * Nilai yang **tidak terbaca ditampilkan apa adanya**, bukan disembunyikan atau
- * diganti tanda hubung: baris yang tersimpan sebelum bentuknya berubah adalah
- * hal yang perlu dilihat HRD, bukan hal yang perlu dirapikan dari layarnya.
- */
-function tampilkanNilai(bentuk: BarisJawaban['pertanyaan'][number]['bentuk'], nilai: string) {
-  if (bentuk === 'RUPIAH') {
-    const angka = bacaRupiah(nilai);
-    return angka === null ? nilai : tulisRupiah(angka);
-  }
-  if (bentuk === 'RENTANG_RUPIAH') {
-    const rentang = bacaRentangRupiah(nilai);
-    return rentang === null
-      ? nilai
-      : `${tulisRupiah(rentang.dari)} – ${tulisRupiah(rentang.sampai)}`;
-  }
-  if (bentuk === 'YA_TIDAK') return nilai === 'YA' ? 'Ya' : nilai === 'TIDAK' ? 'Tidak' : nilai;
-  return nilai;
-}
-
-function Baris({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <dt className="text-xs uppercase tracking-wide text-slate-400">{label}</dt>
-      <dd className="text-slate-800">{children}</dd>
-    </div>
   );
 }

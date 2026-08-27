@@ -1,0 +1,150 @@
+/**
+ * Memeriksa pembacaan intisari hasil test — TANPA database, tanpa .env.
+ *
+ *   npm run cek:hasil
+ *
+ * Kenapa ini perlu: jendela keputusan setelah tes menampilkan angka yang
+ * dipakai menggugurkan orang. Angka yang salah dibaca di sana tidak memunculkan
+ * error — ia cuma tampil, dan yang membacanya tidak punya cara tahu bahwa
+ * summary-nya sebenarnya berkata lain.
+ *
+ * Yang diuji terutama SATU HAL: kalau fieldnya tidak ada, barisnya tidak muncul
+ * — bukan diisi nol atau tanda hubung yang terbaca seperti hasil sungguhan.
+ */
+
+import { bolehDibandingkan, ringkasHasil } from '../src/lib/hasil-ringkas';
+
+let lolos = 0;
+let gagal = 0;
+
+function sama(judul: string, dapat: unknown, harusnya: unknown) {
+  const a = JSON.stringify(dapat);
+  const b = JSON.stringify(harusnya);
+  if (a === b) {
+    lolos++;
+    console.log(`  ✓ ${judul}`);
+  } else {
+    gagal++;
+    console.log(`  ✗ ${judul}\n      dapat    : ${a}\n      harusnya : ${b}`);
+  }
+}
+
+console.log('CFIT:');
+sama(
+  'IQ berupa angka',
+  ringkasHasil('CFIT', { iq: 112, iqTeks: 'IQ 112', benar: 31, jumlahSoal: 50 }),
+  [
+    { label: 'IQ', nilai: '112' },
+    { label: 'Benar', nilai: '31 dari 50' },
+  ],
+);
+
+// Batas ditulis apa adanya. Kalau ditampilkan sebagai 55, ia akan ikut
+// terhitung begitu ada yang merata-ratakan IQ sekelompok kandidat.
+sama(
+  'IQ berupa batas ditulis apa adanya',
+  ringkasHasil('CFIT', { iq: null, iqTeks: 'di bawah IQ 55', benar: 4, jumlahSoal: 50 }),
+  [
+    { label: 'IQ', nilai: 'di bawah IQ 55' },
+    { label: 'Benar', nilai: '4 dari 50' },
+  ],
+);
+
+sama(
+  'tabel tanpa baris: "—", bukan angka',
+  ringkasHasil('CFIT', { iq: null, iqTeks: null, benar: 7, jumlahSoal: 50 }),
+  [
+    { label: 'IQ', nilai: '—' },
+    { label: 'Benar', nilai: '7 dari 50' },
+  ],
+);
+
+sama('summary kosong tidak mengarang apa pun', ringkasHasil('CFIT', {}), [
+  { label: 'IQ', nilai: '—' },
+]);
+
+console.log('\nKraepelin — dua bentuk, tidak boleh tertukar:');
+
+// Bercabang pada `summary.bentuk`, BUKAN pada TestType: kedua bentuk memakai
+// TestType yang sama, dan bentuk kolom tidak punya skala 1-7 sama sekali.
+sama(
+  'bentuk KOTAK: dua skala 1-7',
+  ringkasHasil('KRAEPELIN', {
+    bentuk: 'KOTAK',
+    skorKecepatan: 5,
+    skorKetelitian: 3,
+    benar: 85,
+    salah: 8,
+  }),
+  [
+    { label: 'Kecepatan', nilai: '5 dari 7' },
+    { label: 'Ketelitian', nilai: '3 dari 7' },
+    { label: 'Jawaban', nilai: '85 benar · 8 salah' },
+  ],
+);
+
+// Norma bentuk kolom diturunkan dari pengerjaan tulis tangan, jadi tidak boleh
+// dipakai untuk versi layar. Karena itu tidak ada skala apa pun di sini.
+sama(
+  'bentuk KOLOM: angka mentah saja, tanpa skala',
+  ringkasHasil('KRAEPELIN', { totalBenar: 240, totalSalah: 12, rataRataPerKolom: 41.3 }),
+  [
+    { label: 'Jawaban', nilai: '240 benar · 12 salah' },
+    { label: 'Rata-rata per kolom', nilai: '41.3' },
+  ],
+);
+
+sama(
+  'bentuk KOTAK tanpa skor: barisnya tidak muncul',
+  ringkasHasil('KRAEPELIN', { bentuk: 'KOTAK', benar: 85, salah: 8 }),
+  [{ label: 'Jawaban', nilai: '85 benar · 8 salah' }],
+);
+
+console.log('\nDISC, Belbin, PAPI:');
+sama(
+  'DISC: kode profil + kepribadian',
+  ringkasHasil('DISC', { code: 'D-3', deskripsiKepribadian: 'Pendorong' }),
+  [
+    { label: 'Profil', nilai: 'D-3' },
+    { label: 'Kepribadian', nilai: 'Pendorong' },
+  ],
+);
+sama('DISC tanpa profil: kosong, bukan tanda hubung', ringkasHasil('DISC', { code: null }), []);
+
+sama(
+  'Belbin: tiga peran teratas',
+  ringkasHasil('BELBIN', {
+    topRoles: [{ name: 'Plant' }, { name: 'Shaper' }, { name: 'Completer' }, { name: 'Ke-4' }],
+  }),
+  [{ label: 'Peran teratas', nilai: 'Plant, Shaper, Completer' }],
+);
+
+sama(
+  'PAPI: tertinggi & terendah',
+  ringkasHasil('PAPI_KOSTICK', {
+    tertinggi: [{ name: 'N — Kebutuhan menyelesaikan' }, { name: 'G — Peran pekerja keras' }],
+    terendah: [{ name: 'X — Kebutuhan diperhatikan' }],
+  }),
+  [
+    { label: 'Tertinggi', nilai: 'N — Kebutuhan menyelesaikan, G — Peran pekerja keras' },
+    { label: 'Terendah', nilai: 'X — Kebutuhan diperhatikan' },
+  ],
+);
+
+console.log('\nBentuk summary yang tidak terduga tidak menggagalkan layar:');
+sama('summary null', ringkasHasil('CFIT', null), []);
+sama('summary berupa teks', ringkasHasil('DISC', 'rusak'), []);
+sama('summary berupa daftar', ringkasHasil('BELBIN', [1, 2, 3]), []);
+sama('jenis test yang tidak dikenal', ringkasHasil('ENTAH_APA', { iq: 100 }), []);
+sama('topRoles bukan daftar', ringkasHasil('BELBIN', { topRoles: 'Plant' }), []);
+sama('topRoles berisi sampah', ringkasHasil('BELBIN', { topRoles: [1, null, {}] }), []);
+
+console.log('\nHanya CFIT yang boleh dibandingkan antar kandidat:');
+sama('CFIT boleh', bolehDibandingkan('CFIT'), true);
+sama('DISC tidak', bolehDibandingkan('DISC'), false);
+sama('Belbin tidak', bolehDibandingkan('BELBIN'), false);
+sama('PAPI tidak', bolehDibandingkan('PAPI_KOSTICK'), false);
+sama('Kraepelin tidak', bolehDibandingkan('KRAEPELIN'), false);
+
+console.log(`\n${lolos} lolos, ${gagal} gagal.`);
+if (gagal > 0) process.exitCode = 1;

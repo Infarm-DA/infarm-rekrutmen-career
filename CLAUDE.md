@@ -99,6 +99,7 @@ npm run cek:screening        # periksa aturan penyusunan form screening, TANPA d
 npm run cek:whatsapp         # periksa pembacaan nomor WA & naskah pesannya, TANPA database
 npm run cek:naskah           # periksa penanda susunan naskah perjanjian, TANPA database
 npm run cek:sesi             # periksa aturan membuka kembali sesi tes, TANPA database
+npm run cek:hasil            # periksa pembacaan intisari hasil test, TANPA database
 
 npm run verify:disc          # uji engine dengan data asli, TANPA database
 npm run verify:belbin
@@ -1859,10 +1860,128 @@ setelah lamarannya ditutup.
 Centangan yang tidak bisa dipakai apa-apa cuma mengajak orang mencentang lalu
 menunggu bilah tindakan yang tidak akan pernah muncul.
 
-**Tombol utama tab 8–12 mengarah ke halaman sesi**, dengan tulisan yang mengikuti
-tabnya ("Atur jadwal & kirim", "Catat hasil interview", "Catat masuk kerja").
-Panelnya memang sudah ada di sana; memindahkannya jadi jendela mengambang di
-halaman ini pekerjaan tersendiri — nomor 8, 11, dan 13 pada rencana.
+**Dua tab sudah punya jendela mengambangnya sendiri** (27 Agustus 2026) —
+"Tes selesai" dan "Penjadwalan"; lihat bagian di bawah. **Tab 10–12 masih
+mengarah ke halaman sesi**, dengan tulisan yang mengikuti tabnya ("Catat hasil
+interview", "Catat jawaban penawaran", "Catat masuk kerja"). Panelnya memang
+sudah ada di sana; memindahkan sisanya pekerjaan tersendiri — nomor 11 dan 13
+pada rencana.
+
+##### Meninjau hasil psikotes & menjadwalkan interview: dua jendela (27 Agu 2026)
+
+`src/app/hrd/_ui/TinjauHasilTes.tsx` dan `JadwalInterview.tsx`. Keduanya
+menggantikan **tautan yang membawa HRD keluar** dari daftar.
+
+Sebabnya bukan kerapian: meninjau setumpuk hasil dan menjadwalkan setumpuk
+interview adalah pekerjaan **berturut-turut**. Begitu halamannya berpindah,
+antrean yang sedang dikerjakan hilang — dan orang berikutnya harus dicari lagi
+dari awal, di tab yang harus dipilih ulang.
+
+**Alur setelah tes, dan urutannya tidak boleh dipotong:**
+
+```
+Tes selesai  →  Tinjau hasil (jendela)  →  Lolos, lanjut interview
+             →  Penjadwalan   →  Atur jadwal & kirim (jendela)
+             →  Hasil interview  →  (masih di halaman sesi)
+```
+
+Perpindahan tabnya **dihitung, bukan disimpan** — `hiringDecision = INTERVIEW`
+membuat `tahapRekrutmen()` mengembalikan `INTERVIEW`, dan `tabSekitarInterview()`
+menaruhnya di `PENJADWALAN` selama `interviewAt` masih kosong. Tidak ada satu
+baris pun yang "memindahkan" orangnya.
+
+**TIDAK ADA JALAN TULIS BARU.** Keduanya memakai `POST` sesi yang sudah ada:
+`action: 'DECIDE'` dan `action: 'SCHEDULE_INTERVIEW'` — persis yang dipakai
+`DecisionPanel` dan `InterviewPanel` di halaman sesi. Dua jalan tulis untuk satu
+hal pasti menyimpang, dan yang menyimpang di penjadwalan berarti **nomor revisi
+undangan kalender yang tidak berurutan**: kandidat melihat dua acara dengan jam
+berbeda, dan tidak ada yang bisa menghapus yang lama dari kalendernya.
+
+Yang baru hanya **dua route baca**: `GET …/hasil` dan `GET …/jadwal`. Isinya
+dibaca **saat jendelanya dibuka**, bukan ikut dimuat bersama daftar lamaran —
+alasan yang sama dengan jendela tinjau jawaban screening.
+
+**Isinya RINCIAN PENUH, bukan ringkasan** (27 Agustus 2026, sore). Bentuk
+pertama jendela ini cuma menampilkan beberapa angka per test lalu menautkan
+"Lihat rincian" — dan tautan itu membawa HRD keluar lagi, persis masalah yang
+hendak dihilangkan. Sekarang:
+
+- **Jendelanya LEBAR** (`lebar` pada `Modal`, `max-w-6xl`) dengan jarak tepi
+  tipis. Pada lebar biasa, radar Belbin dan PAPI serta tiga grafik DISC yang
+  bersebelahan terjepit jadi lajur sempit — dan yang hilang justru bentuk
+  sebarannya, satu-satunya hal yang dibaca orang dari sebuah grafik.
+- **Bilah filter di atas isinya**, memakai `BilahTab` yang sama dengan Dokumen
+  & Form: **Hasil form** (jawaban screening) + satu tab per test. Daftarnya
+  **diturunkan dari test yang benar-benar ada di sesi itu**, bukan ditulis
+  tetap — paket tes berbeda per lowongan, dan tab tetap akan menampilkan test
+  yang tidak pernah dikerjakan orang itu.
+- **Tab pertama "Hasil form"** kalau tautan screeningnya sudah dijawab. Yang
+  dibaca HRD lebih dulu memang jawaban tulisannya; angka psikotes dibaca sesudah
+  tahu orang ini melamar dengan alasan apa.
+- **Jawaban form dibaca saat tabnya dibuka**, bukan ikut dimuat bersama hasil
+  test. Pada form 130 pertanyaan itu bukan tambahan yang kecil, dan sebagian
+  besar peninjauan setelah tes tidak membukanya sama sekali.
+
+**Grafiknya digambar `ProfilHasil`** (`src/app/hrd/_ui/ProfilHasil.tsx`) — SATU
+pemetaan `summary` → props, dan **`results/[resultId]/page.tsx` sekarang memakai
+yang sama**. Sebelumnya pemetaan itu hanya ada di halaman hasil; menyalinnya ke
+jendela berarti dua tempat yang membaca satu bentuk data, dan yang menyimpang
+tidak memunculkan error — hanya dua layar yang menunjukkan angka berbeda untuk
+kandidat yang sama.
+
+`ProfilHasil` sengaja **tanpa `'use client'`**: server component memakainya di
+halaman hasil, dan jendela klien menariknya ikut ke bundel browser. Empat dari
+enam kartunya tidak mengimpor apa pun sama sekali; dua Kraepelin memang klien.
+
+Ia bercabang pada **jenis test**, kecuali Kraepelin yang bercabang pada
+**`metodeScoring`**. Kedua bentuk Kraepelin memakai `TestType` yang sama, dan
+bercabang pada `TestType` di sana akan menampilkan kartu bentuk kotak untuk
+bentuk kolom — angka yang berbeda arti, disajikan seolah sama.
+
+**`ringkasHasil()`** (`src/lib/hasil-ringkas.ts`, murni, diuji
+`npm run cek:hasil`) **tetap dipakai**, sekarang untuk menandai tab yang
+hasilnya belum bisa dibaca (titik amber). Tidak ada satu pun perhitungan di
+jendela itu; kalau `summary` tidak punya fieldnya, barisnya tidak muncul —
+bukan diisi nol.
+
+**Isi jawaban screening dipisah jadi `IsiJawabanScreening.tsx`**, dipakai
+jendela tinjauan di tab "Form masuk" DAN tab "Hasil form" di sini. Yang **tidak**
+ikut: tombol keputusan screening — keputusan atas jawaban form hanya boleh
+diambil di tab "Form masuk"; di jendela hasil psikotes ia cuma bahan bacaan.
+
+**TIDAK ADA SATU PUN TAUTAN KELUAR dari ketiga jendela ini** — tidak ke halaman
+hasil, tidak ke halaman sesi. Itulah gunanya jendelanya dibuat. **Jangan
+menambahkannya kembali**; kalau ada yang belum bisa dikerjakan di dalam
+jendela, yang benar memindahkannya ke sini, bukan menautkan keluar.
+
+Yang **masih** menautkan ke halaman sesi: baris di tab **Hasil interview**,
+**Offering**, dan **Form offering** — ketiganya belum punya jendelanya sendiri,
+dan tanpa tautan itu tidak ada cara mencatat hasilnya sama sekali.
+
+Lima hal yang jangan diubah tanpa membaca ini:
+
+- **Kalimat ipsatif WAJIB menyebut pengecualian CFIT.** Di jendela keputusan
+  godaan membandingkan paling besar — dua kandidat dibuka berturut-turut dan
+  angkanya berjajar seolah bisa disandingkan.
+- **Batas IQ ditulis apa adanya** ("di bawah IQ 55"), dan tabel yang tidak punya
+  barisnya jadi "—". Ketiganya berbeda arti; menyatukannya membuat batas ikut
+  terhitung saat ada yang merata-ratakan IQ sekelompok orang.
+- **Alasan wajib untuk "Tidak lolos"**, ditahan di layar DAN di server. Yang di
+  layar supaya HRD tidak menekan tombolnya lalu menerima penolakan tanpa tahu
+  apa yang kurang; yang di server yang benar-benar menjaga.
+- **"Tidak lolos" MENGIRIM surat penolakan**, dua tombol lain tidak. Ini satu-
+  satunya tombol di halaman Progress rekrutmen yang mengirim surat sebagai
+  akibat keputusan, dan kalimat di bawah kotak catatan menyebutkannya sebelum
+  ditekan.
+- **Jadwal tetap tersimpan walau undangannya gagal terkirim**, dan kabarnya
+  mengatakan itu apa adanya. Kalau ditulis "tersimpan" saja, HRD mengira
+  kandidat sudah tahu jadwalnya.
+
+Panel di halaman sesi **tetap ada** — di situlah jadwal yang sudah berjalan
+disunting dan hasil interviewnya dicatat. Tab Penjadwalan tetap punya tautan
+"Buka sesinya", tapi sebagai tombol **sekunder**: dua tombol bertuliskan sama
+persis di satu baris membuat orang menekan yang mana saja lalu menemukan layar
+yang tidak diharapkannya.
 
 **Tiap tab membawa satu kalimat keterangan** (`tabLamaranLabel[].keterangan`).
 Dengan lima belas tab, judul dua kata saja tidak cukup — "Form masuk" dan "Form
