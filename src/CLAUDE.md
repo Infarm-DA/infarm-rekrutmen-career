@@ -1902,6 +1902,13 @@ menunggu HRD.
   di layar mana pun harus menyebut pengecualian itu — menyamakan keduanya membuat
   yang satu berhenti dipakai semestinya dan yang lain dipakai untuk hal yang
   tidak bisa ditanggungnya.
+- **`next build` MEMATIKAN `npm run dev` yang sedang berjalan.** Keduanya memakai
+  `.next/` yang sama: build menimpa isinya, lalu server dev yang masih hidup
+  kehilangan potongan yang sudah dimuatnya dan **setiap halaman jadi 500**
+  (`Cannot find module './vendor-chunks/….js'`). Ia **tidak pulih sendiri** —
+  dev harus dijalankan ulang. Yang menyesatkan: 500-nya terlihat persis seperti
+  kerusakan aplikasi, jadi mudah dikira temuan uji. Kalau perlu memeriksa
+  keduanya, hentikan dev dulu, atau jalankan build setelah pengujian selesai.
 - Repo ini dikerjakan di Windows; `.gitattributes` menormalkan akhir baris.
 
 ## Dokumen lain
