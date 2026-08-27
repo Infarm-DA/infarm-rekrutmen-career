@@ -1902,6 +1902,13 @@ menunggu HRD.
   di layar mana pun harus menyebut pengecualian itu — menyamakan keduanya membuat
   yang satu berhenti dipakai semestinya dan yang lain dipakai untuk hal yang
   tidak bisa ditanggungnya.
+- **`.env` HANYA dibaca dari akar repo.** `src/.env` diabaikan sepenuhnya —
+  Next.js tidak melihatnya, dan `scripts/cek-mail.ts` membacanya dari
+  `process.cwd()`. Ini jebakan nyata di repo ini karena `CLAUDE.md` memang
+  digandakan ke `src/`, jadi wajar mengira `.env` juga. Yang terjadi kalau
+  keliru: kredensial lama tetap dipakai, dan kegagalannya muncul sebagai
+  "Command failed" dari server mail — bukan sebagai berkas yang tidak ditemukan.
+  Terjadi 27 Agustus 2026.
 - **`next build` MEMATIKAN `npm run dev` yang sedang berjalan.** Keduanya memakai
   `.next/` yang sama: build menimpa isinya, lalu server dev yang masih hidup
   kehilangan potongan yang sudah dimuatnya dan **setiap halaman jadi 500**
