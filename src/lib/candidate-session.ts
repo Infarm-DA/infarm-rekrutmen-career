@@ -1,5 +1,6 @@
-import { AttemptStatus, ResultStatus, SessionStatus } from '@prisma/client';
+import { AttemptStatus, ResultStatus, ScoringMethod, SessionStatus } from '@prisma/client';
 import { prisma } from './prisma';
+import { benihBaru } from './kraepelin-soal';
 import { parsePublicToken, verifySignature, verifyTokenHash } from './candidate-token';
 import { calculateAttemptResult } from './scoring/run';
 import { isAttemptFinished } from './attempt-status';
@@ -146,7 +147,10 @@ export { isAttemptFinished };
  * (reload halaman tidak mereset timer).
  */
 export async function startAttempt(attemptId: string) {
-  const attempt = await prisma.testAttempt.findUniqueOrThrow({ where: { id: attemptId } });
+  const attempt = await prisma.testAttempt.findUniqueOrThrow({
+    where: { id: attemptId },
+    include: { testDefinition: { select: { scoringMethod: true } } },
+  });
 
   if (attempt.status === AttemptStatus.IN_PROGRESS && attempt.deadlineAt) return attempt;
   if (isAttemptFinished(attempt.status)) return attempt;
@@ -154,10 +158,30 @@ export async function startAttempt(attemptId: string) {
   const startedAt = new Date();
   const deadlineAt = new Date(startedAt.getTime() + attempt.durationSeconds * 1000);
 
+  /**
+   * Benih penyusun soal, untuk test yang soalnya diacak per kandidat.
+   *
+   * Diberikan DI SINI dan hanya sekali — `attempt.soalSeed` yang sudah terisi
+   * dipertahankan. Fungsi ini idempoten, dan itu memang syaratnya di sini:
+   * benih baru di tengah pengerjaan berarti kandidat tiba-tiba melihat kotak
+   * yang berbeda, sedangkan jawaban yang sudah masuk dinilai terhadap kotak
+   * yang tidak pernah ia lihat. Tidak ada error yang muncul; hanya skor yang
+   * salah untuk orang itu.
+   *
+   * Bercabang pada METODE SCORING, bukan pada `TestType` — kedua bentuk
+   * Kraepelin memakai tipe yang sama, dan bentuk kolom soalnya justru tidak
+   * boleh diacak.
+   */
+  const soalSeed =
+    attempt.soalSeed ??
+    (attempt.testDefinition.scoringMethod === ScoringMethod.KRAEPELIN_GRID_ACCURACY
+      ? benihBaru()
+      : null);
+
   const [updated] = await prisma.$transaction([
     prisma.testAttempt.update({
       where: { id: attemptId },
-      data: { status: AttemptStatus.IN_PROGRESS, startedAt, deadlineAt },
+      data: { status: AttemptStatus.IN_PROGRESS, startedAt, deadlineAt, soalSeed },
     }),
     prisma.testSession.update({
       where: { id: attempt.testSessionId },

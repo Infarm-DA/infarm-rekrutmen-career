@@ -316,8 +316,9 @@ importer untuk memilih cabang. **Jangan bercabang pada `TestType`.**
 | `name` (dilihat HRD) | `Tes Kraepelin` | `Tes Kraepelin` — sama, sengaja |
 | `scoringMethod` | `KRAEPELIN_SPEED_ACCURACY` | `KRAEPELIN_GRID_ACCURACY` |
 | Satu `TestItem` | satu kolom 60 angka | satu kotak 5×5 |
+| Soal | sama untuk semua kandidat | **diacak per kandidat** |
 | Yang diukur | kecepatan berhitung | **ketelitian membaca** |
-| Perpindahan | otomatis tiap 15 detik | otomatis tiap 15 detik |
+| Perpindahan | otomatis tiap 15 detik | **ditekan kandidat**, aba-aba tiap 15 detik |
 | Keluaran | angka mentah, tanpa norma | **Kecepatan & Ketelitian 1–7** |
 | Dipakai Infarm | tidak (dimatikan) | **ya** (keputusan HRD, 18 Agustus 2026) |
 
@@ -372,37 +373,133 @@ Kecepatan jadi salah **tanpa memunculkan error apa pun**. Ketiganya ada di
 
 | Skala | Dihitung dari | Arah |
 |---|---|---|
-| `KECEPATAN` | jumlah jawaban **benar**, apa adanya | makin banyak makin tinggi |
-| `KETELITIAN` | jumlah jawaban **salah**, apa adanya | makin **sedikit** makin tinggi |
+| `KECEPATAN` | jumlah jawaban **benar**, dikoreksi selisih pindah | makin banyak makin tinggi |
+| `KETELITIAN` | jumlah jawaban **salah**, dikoreksi selisih pindah | makin **sedikit** makin tinggi |
 
-**Tidak ada koreksi, denda, maupun bonus.** Ini keputusan HRD 19 Agustus 2026,
-dan menyimpang dengan sengaja dari lembar kerja Excel mereka — jangan
-"membetulkannya" kembali.
+##### Perpindahan MANUAL & koreksi selisih pindah — formula v2 (28 Agustus 2026)
 
-Pada tes **manual**, jumlah pindah ikut mengoreksi nilai, dua arah:
+Sejak 28 Agustus 2026 **kandidat sendiri yang menekan tombol PINDAH**. Aba-abanya
+tetap dari mesin tiap `tempoDetik`, tapi yang menekan orangnya — persis seperti
+tes manual, tempat pengawas mengucapkan "pindah".
+
+Ikutannya: jumlah pindah **tidak lagi dijamin tepat 31**, dan begitu ia bisa
+meleset, selisihnya kembali bermakna. Keputusan HRD: **kelebihan maupun
+kekurangan dihitung sebagai jawaban salah.**
 
 ```
-pindah > 31  -> kelebihannya dihitung sebagai soal BENAR
-pindah < 31  -> kekurangannya dihitung sebagai soal SALAH
+kekurangan = maks(0, 31 - jumlahPindah)
+kelebihan  = maks(0, jumlahPindah - 31)
+
+KECEPATAN  <- benar - kekurangan        (minimal 0)
+KETELITIAN <- salah + kekurangan + kelebihan
 ```
 
-Gunanya menaksir jumlah salah yang sebenarnya, karena kandidat dikhawatirkan
-curang. *Alasan persisnya masih ditanyakan HRD ke psikolog — khususnya kenapa
-kelebihan pindah justru dihitung benar. Jangan menebak.*
+| Jumlah pindah | Jumlah benar | Jumlah salah |
+|---|---|---|
+| tepat 31 | apa adanya | apa adanya |
+| **kurang** dari 31 | dikurangi sebanyak kekurangannya | ditambah sebanyak itu |
+| **lebih** dari 31 | **tidak** dikurangi | ditambah sebanyak kelebihannya |
 
-Di **aplikasi** koreksi itu tidak dipakai, karena dua sebabnya sama-sama hilang:
+**Kekurangan mengurangi jumlah benar, kelebihan tidak — dan itu bukan
+kelalaian.** Kekurangan berarti kandidat sempat menjawab soal yang semestinya
+hangus jadi penanda; jawaban sebanyak itu tidak pernah jadi haknya, dan tanpa
+koreksi ia bisa menembus 99 yang jadi puncak skala Kecepatan. Kelebihan justru
+mengurangi soal yang bisa ia jawab, jadi angka benarnya sudah tertahan dengan
+sendirinya — menguranginya lagi berarti menghukum dua kali.
 
-- Perpindahan otomatis, jadi jumlah pindah **tidak mungkin melebihi 31** —
-  8 menit / 15 detik hanya menghasilkan 31 batas. Arah pertama mustahil.
-- Kurang dari 31 hanya berarti kandidat kehabisan soal lebih cepat. Yang ia
-  dapat cuma **sisa waktu, bukan sisa soal** — dan sisa waktu tidak bisa dipakai
-  apa-apa, karena soal tidak ditambah dan jawaban sebelumnya tidak bisa
-  dikoreksi. Tidak ada keuntungan yang perlu dinetralkan.
+Contoh yang disebut HRD, dan `verify:kraepelin-grid` menguncinya: 130 soal
+dijawab benar semua tanpa satu pun pindah → **Kecepatan tetap berhenti di 99**
+(130 − 31), Ketelitian jadi 31. Batas 99 terjaga persis seperti kandidat yang
+menekan 31 kali.
+
+**Pembagian arah itu BACAAN KAMI**, bukan kalimat HRD. Yang disebutkan HRD:
+"kelebihan dan kekurangan dihitung sebagai jawaban salah", "tidak menekan sama
+sekali = 31 soal salah tambahan", dan "batas jawaban benar tetap 99". Ketiganya
+hanya konsisten kalau kekurangan memindahkan benar→salah sementara kelebihan
+hanya menambah salah. **Kalau HRD memaksudkan kelebihan juga mengurangi jumlah
+benar, yang diubah satu baris di `hitungKraepelinGrid()` — tapi jangan
+mengubahnya tanpa menanyakannya lebih dulu.**
+
+Perhatikan bahwa arah ini **menyimpang dari lembar kerja Excel HRD**, yang
+menghitung kelebihan pindah sebagai soal BENAR:
+
+```
+Excel HRD:   pindah > 31  -> kelebihannya dihitung sebagai soal BENAR
+             pindah < 31  -> kekurangannya dihitung sebagai soal SALAH
+```
+
+Penyimpangan itu **diminta HRD secara eksplisit** dan sudah dikonfirmasi ulang
+setelah diangkat. Jangan "membetulkannya" kembali ke lembar Excel.
+
+**v1 ditinggalkan, TIDAK dihapus.** Ia bentuk perpindahan otomatis: selisih
+pindah dihitung dan ditampilkan sebagai pembanding lembar kerja, tapi tidak
+menyentuh skor. Hasil yang pernah dihitung dengannya harus tetap bisa dihitung
+ulang persis sama — termasuk kolom `selisihPindah` di rincian, yang pada v1
+berhenti di nol saat pindah berlebih dan **tidak boleh ikut berubah arti**.
+`verify:kraepelin-grid` menguncinya.
+
+Kedua versi satu fungsi dengan satu saklar (`Aturan.koreksiPindah`), bukan dua
+berkas yang disalin: salinan sepanjang empat ratus baris pasti menyimpang, dan
+yang menyimpang di sini tidak memunculkan error — hanya dua versi yang
+menghitung jumlah benar dengan cara berbeda tanpa ada yang memutuskannya begitu.
+
+`summary` menyimpan `benarDinilai`, `salahDinilai`, `kekuranganPindah`,
+`kelebihanPindah`, dan `koreksiPindah` di samping angka mentahnya. Kartu hasil
+HRD menyebut angka yang **benar-benar dinilai** sebagai dasar skalanya —
+menyebut angka mentah di sebelah skala yang dihitung dari angka lain membuat
+orang mengira ada salah hitung. Hasil lama yang tidak punya bidang itu jatuh
+kembali ke angka mentah.
+
+##### Soal DIACAK per kandidat (28 Agustus 2026)
+
+Sebelumnya seluruh kandidat mengerjakan 130 kotak yang sama persis dari bank
+soal bersama. Kotak yang sama untuk semua orang berarti jawabannya bisa dihafal
+dan diedarkan, dan tidak ada satu pun tanda saat itu terjadi.
+
+**Yang disimpan cuma BENIH-nya** — satu angka di `TestAttempt.soalSeed`, bukan
+130 baris soal per kandidat. Kotaknya disusun ulang dari benih itu setiap kali
+dibutuhkan; penyusunnya deterministik, jadi layar kandidat dan engine penilaian
+membaca kotak yang identik tanpa pernah saling berkirim data.
+
+Menyimpan barisnya akan mengotori bank soal — `TestItem` menempel pada
+`TestDefinition`, bukan pada attempt — dan membuat kebijakan "bank soal
+berversi" kehilangan artinya.
+
+**Bebannya tidak ada.** Menyusun 130 kotak ≈ 3.250 angka acak, terukur **1 ms**.
+
+Empat hal yang jangan diubah tanpa membaca ini:
+
+- **Penyusunnya SATU**, `src/lib/kraepelin-soal.ts`, murni dan tanpa database.
+  Dipakai layar kandidat (`t/[token]/test/[attemptId]/page.tsx`), engine
+  penilaian (`scoring/run.ts`), DAN skrip pembangkit berkas soal. Kalau salah
+  satunya menyusun sendiri, kandidat mengerjakan kotak yang berbeda dari yang
+  dinilai — tanpa satu pun error, hanya skor yang salah untuk semua orang.
+- **Acaknya xorshift32 dari benih, BUKAN `Math.random()`.** Kotak yang disusun
+  saat kandidat mengerjakan harus identik dengan kotak yang disusun
+  berbulan-bulan kemudian saat hasilnya dihitung ulang. `Math.random()` hanya
+  dipakai untuk membuat benihnya, sekali, di `benihBaru()`.
+- **Benih diberikan di `startAttempt()`**, sekali, dan yang sudah ada tidak
+  ditimpa. Benih baru di tengah pengerjaan berarti kandidat tiba-tiba melihat
+  kotak yang berbeda sementara jawaban yang sudah masuk dinilai terhadap kotak
+  yang tidak pernah ia lihat.
+- **Benihnya TIDAK pernah dikirim ke browser** — yang dikirim kotak yang sudah
+  jadi. Benih yang bocor lebih awal memungkinkan seluruh 130 jawaban dihitung
+  di muka.
+
+`soalSeed` **kosong berarti "pakai `TestItem.payload` apa adanya"**: seluruh
+test lain yang soalnya memang tetap, dan attempt lama yang dikerjakan sebelum
+pengacakan ada.
+
+Berkas `prisma/data/kraepelin-grid.txt` **masih tetap ada dan masih diimpor** —
+`TestItem` tetap jadi baris "slot" yang dirujuk `raw_responses.test_item_id`, dan
+payload-nya jadi cadangan. Begitu lembar soal asli HRD tersedia, keputusan
+"acak atau pakai lembar asli" harus diambil ulang: mengacak berarti membuang
+lembar itu.
 
 Kolom `skorNol`, `selisihPindah`, dan `totalSalah` **tetap dihitung dan
-ditampilkan** supaya hasil di layar bisa disandingkan dengan Excel HRD, tapi
-tidak menyentuh nilai. `penandaSeharusnya` diturunkan dari config
-(`durasiTesDetik / tempoDetik - 1`), bukan ditulis 31.
+ditampilkan** supaya hasil di layar bisa disandingkan dengan Excel HRD.
+`penandaSeharusnya` diturunkan dari config (`durasiTesDetik / tempoDetik - 1`),
+bukan ditulis 31.
 
 Akibat yang harus diingat: **untuk angka mentah yang sama, nilai Ketelitian di
 aplikasi bisa berbeda dari hitungan Excel.** Contoh baris HRD (85 benar, 30
@@ -422,11 +519,17 @@ Hal lain yang perlu diingat:
   setiap kali. Kunci yang ikut tersimpan cepat atau lambat berbeda dari kotaknya,
   dan perbedaan itu tidak memunculkan error — hanya skor yang salah.
 - **Penanda perpindahan bukan jawaban.** Ia tidak dihitung benar maupun salah.
-  Soal yang sedang terbuka saat batas tiba **hangus** — itu bukan pemborosan,
+  Soal yang sedang terbuka saat PINDAH ditekan **hangus** — itu bukan pemborosan,
   melainkan penopang angka 99 di atas.
-- **Hitungan menuju batas tidak ditampilkan ke kandidat.** Kalau ditampilkan, ia
-  bisa mengulur supaya soal yang kelihatan sulit yang hangus. Tulisan "PINDAH"
-  muncul **setelah** kejadian.
+- **Hitungan menuju aba-aba DITAMPILKAN ke kandidat** (28 Agustus 2026),
+  kebalikan dari aturan sebelumnya. Pembalikannya wajib: kalau kandidat harus
+  menekan sendiri, ia harus tahu kapan — menyembunyikannya berarti meminta orang
+  menebak waktu, lalu menghukumnya karena tebakannya meleset.
+
+  Keberatan lama — "kandidat bisa mengulur supaya soal sulit yang hangus" —
+  memang jadi mungkin lagi. Yang menahannya sekarang bukan ketidaktahuan
+  melainkan harganya: mengulur berarti berhenti menjawab, dan jumlah benar turun
+  lebih cepat daripada keuntungan satu soal yang dihindari.
 - **Tempo dihitung di browser** dari satu titik acuan `performance.now()`, bukan
   penambahan bertahap — penambahan bertahap menumpuk kesalahan kalau tab
   dipindah. `deadlineAt` server tetap batas luar, dan sengaja lebih longgar
@@ -442,9 +545,14 @@ Hal lain yang perlu diingat:
   kesalahan kandidat.
 - Grafik per bagian **tidak masuk** skor resmi. Ia bacaan tambahan.
 
-Berkas `prisma/data/kraepelin-grid.txt` yang ada sekarang **bukan lembar resmi
-Infarm**; isinya 130 kotak angka acak berbenih tetap supaya modulnya bisa diuji.
-Ganti begitu lembar asli HRD tersedia.
+Berkas `prisma/data/kraepelin-grid.txt` **bukan lembar resmi Infarm**; isinya
+130 kotak angka acak berbenih tetap. Sejak soal diacak per kandidat
+(28 Agustus 2026) isinya **tidak lagi sampai ke kandidat** — barisnya tetap
+diimpor sebagai "slot" yang dirujuk `raw_responses.test_item_id`, dan
+payload-nya jadi cadangan untuk attempt tanpa benih.
+
+Begitu lembar asli HRD tersedia, keputusan **"acak atau pakai lembar asli"**
+harus diambil ulang: mengacak berarti membuang lembar itu.
 
 Tiga koreksi pada lembar norma HRD, dikonfirmasi 18 Agustus 2026 — aslinya
 menyisakan angka yang tidak masuk baris mana pun: 98 benar (→ skor 7), 59 benar

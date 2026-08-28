@@ -154,9 +154,46 @@ async function main() {
    * kolom suatu saat dikembalikan, ia langsung berlaku lagi tanpa perlu
    * diingat siapa pun.
    */
+  /**
+   * Petunjuk & versi formula ikut DIPERBARUI, tidak cuma dibuat.
+   *
+   * Menyimpang dari `update: {}` yang dipakai definisi test lain di berkas ini,
+   * dan menyimpangnya beralasan: perpindahan jadi manual pada 28 Agustus 2026,
+   * jadi petunjuk lama ("soal akan dilewati dengan sendirinya") sekarang
+   * BERBOHONG kepada kandidat — ia menunggu perpindahan yang tidak akan pernah
+   * datang, lalu kehilangan nilai karena tidak menekan apa pun.
+   *
+   * Aman ditimpa karena keduanya tidak bisa disunting HRD di layar mana pun;
+   * berkas ini satu-satunya sumbernya. Yang TIDAK ikut ditimpa: `isActive`,
+   * `durationSeconds`, dan `config` — ketiganya bisa diubah lewat perkakas lain
+   * (`npm run tes:aktif`, importer), dan seed yang mengembalikannya diam-diam
+   * akan mematikan test yang sedang dipakai.
+   */
+  const petunjukKraepelinKotak =
+    'Pada setiap soal Anda akan melihat satu kotak berisi angka. Di dalamnya ada ' +
+    'angka bergaris BAWAH, angka bergaris ATAS, dan angka tanpa garis.\n\n' +
+    'Perhatikan dengan teliti: jumlahkan DUA angka yang bergaris BAWAH. Setiap soal ' +
+    'selalu punya tepat dua angka bergaris bawah. Angka bergaris atas hanya pengecoh ' +
+    'dan tidak ikut dijumlahkan.\n\n' +
+    'Jawabannya adalah angka TERAKHIR dari hasil penjumlahan. Kalau hasilnya satu ' +
+    'angka, itulah jawabannya — 3 + 4 = 7, jawab 7. Kalau hasilnya lebih dari satu ' +
+    'angka, ambil angka terakhirnya — 9 + 5 = 14, jawab 4.\n\n' +
+    'Kerjakan berurutan, secepat dan seteliti mungkin. Jawaban yang sudah dipilih ' +
+    'tidak bisa diubah dan Anda tidak bisa kembali ke soal sebelumnya.\n\n' +
+    'PENTING — TOMBOL PINDAH. Setiap 15 detik akan muncul aba-aba "TEKAN PINDAH ' +
+    'SEKARANG". Saat itu tekan tombol PINDAH (atau spasi pada papan ketik). Soal yang ' +
+    'sedang terbuka akan dilewati — itu memang seharusnya, bukan kesalahan Anda.\n\n' +
+    'Sepanjang tes, tombol PINDAH ditekan 31 kali. Layar menunjukkan hitungan mundur ke ' +
+    'aba-aba berikutnya serta sudah berapa kali Anda menekannya, jadi Anda tidak perlu ' +
+    'menghitung sendiri.\n\n' +
+    'Menekan TERLALU SEDIKIT maupun TERLALU BANYAK sama-sama mengurangi nilai. Ikuti ' +
+    'aba-abanya saja: jangan menekan sebelum aba-abanya muncul, dan jangan melewatkannya.\n\n' +
+    'Tes berlangsung 8 menit dan berhenti sendiri. Soalnya memang lebih banyak daripada ' +
+    'yang bisa diselesaikan siapa pun, jadi jangan cemas kalau belum sampai soal terakhir.';
+
   const kraepelinKotak = await prisma.testDefinition.upsert({
     where: { code_version: { code: 'KRAEPELIN_KOTAK', version: 1 } },
-    update: {},
+    update: { formulaVersion: 'v2', instructions: petunjukKraepelinKotak },
     create: {
       code: 'KRAEPELIN_KOTAK',
       name: 'Tes Kraepelin',
@@ -180,23 +217,11 @@ async function main() {
        */
       durationSeconds: 11 * 60,
       scoringMethod: ScoringMethod.KRAEPELIN_GRID_ACCURACY,
-      formulaVersion: 'v1',
-      instructions:
-        'Pada setiap soal Anda akan melihat satu kotak berisi angka. Di dalamnya ada ' +
-        'angka bergaris BAWAH, angka bergaris ATAS, dan angka tanpa garis.\n\n' +
-        'Perhatikan dengan teliti: jumlahkan DUA angka yang bergaris BAWAH. Setiap soal ' +
-        'selalu punya tepat dua angka bergaris bawah. Angka bergaris atas hanya pengecoh ' +
-        'dan tidak ikut dijumlahkan.\n\n' +
-        'Jawabannya adalah angka TERAKHIR dari hasil penjumlahan. Kalau hasilnya satu ' +
-        'angka, itulah jawabannya — 3 + 4 = 7, jawab 7. Kalau hasilnya lebih dari satu ' +
-        'angka, ambil angka terakhirnya — 9 + 5 = 14, jawab 4.\n\n' +
-        'Kerjakan berurutan, secepat dan seteliti mungkin. Jawaban yang sudah dipilih ' +
-        'tidak bisa diubah dan Anda tidak bisa kembali ke soal sebelumnya.\n\n' +
-        'Setiap 15 detik akan muncul tulisan "PINDAH". Soal yang sedang terbuka saat itu ' +
-        'dilewati dengan sendirinya dan Anda langsung dibawa ke soal berikutnya. Itu ' +
-        'normal, bukan kesalahan Anda, dan soal yang dilewati tidak dihitung salah.\n\n' +
-        'Tes berlangsung 8 menit dan berhenti sendiri. Soalnya memang lebih banyak daripada ' +
-        'yang bisa diselesaikan siapa pun, jadi jangan cemas kalau belum sampai soal terakhir.',
+      // v2 = perpindahan MANUAL beserta koreksi selisih pindah (keputusan HRD,
+      // 28 Agustus 2026). v1 ditinggalkan di registry, tidak dihapus, supaya
+      // hasil yang pernah dihitung dengannya tetap bisa dihitung ulang sama.
+      formulaVersion: 'v2',
+      instructions: petunjukKraepelinKotak,
       config: {
         scoreSets: ['MAIN'],
         /** Bentuknya, dibaca halaman kandidat & hasil untuk memilih tampilan. */

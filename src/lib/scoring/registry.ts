@@ -4,7 +4,7 @@ import { scoreCfit } from './cfit';
 import { scoreDisc } from './disc';
 import { scoreBelbin } from './belbin';
 import { scoreKraepelin } from './kraepelin';
-import { scoreKraepelinGrid } from './kraepelin-grid';
+import { scoreKraepelinGrid, scoreKraepelinGridV2 } from './kraepelin-grid';
 import { scorePapi } from './papi';
 
 /**
@@ -33,8 +33,18 @@ const engines: Partial<Record<ScoringMethod, Record<string, ScoringEngine>>> = {
   // Bentuk kotak — meniru lembar/form yang dipakai HRD. Engine terpisah dari
   // bentuk kolom di atas karena yang diukurnya memang berbeda: ketelitian
   // membaca, bukan kecepatan berhitung. Angkanya tidak boleh dibandingkan.
+  //
+  // v1 = perpindahan OTOMATIS tiap 15 detik; selisih jumlah pindah tidak
+  // menyentuh skor. v2 = perpindahan MANUAL, kandidat sendiri yang menekan
+  // tombol PINDAH, dan kelebihan maupun kekurangannya dihitung sebagai jawaban
+  // salah (keputusan HRD, 28 Agustus 2026).
+  //
+  // v1 ditinggalkan, tidak dihapus: hasil yang pernah dihitung dengannya harus
+  // tetap bisa dihitung ulang persis sama. Yang menentukan versi mana yang
+  // dipakai satu attempt adalah TestDefinition.formulaVersion saat itu.
   [ScoringMethod.KRAEPELIN_GRID_ACCURACY]: {
     v1: scoreKraepelinGrid,
+    v2: scoreKraepelinGridV2,
   },
   // CFIT — jumlah benar diubah jadi IQ lewat tabel norma. Sebagian soal punya
   // lebih dari satu kunci; menjawab salah satunya sudah dihitung benar.

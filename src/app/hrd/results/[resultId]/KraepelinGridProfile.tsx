@@ -54,6 +54,9 @@ export function KraepelinGridProfile({
   penandaSeharusnya,
   selisihPindah,
   totalSalah,
+  benarDinilai,
+  salahDinilai,
+  koreksiPindah = false,
   normaNama,
   normaVersi,
 }: {
@@ -74,6 +77,19 @@ export function KraepelinGridProfile({
   penandaSeharusnya: number | null;
   selisihPindah: number;
   totalSalah: number;
+  /**
+   * Angka yang BENAR-BENAR dicocokkan ke tabel norma.
+   *
+   * Sama dengan benar/salah pada v1 (perpindahan otomatis). Pada v2 sudah
+   * dikoreksi selisih pindah — dan kalau kartu ini tetap menyebut angka
+   * mentahnya sebagai dasar skor, HRD membaca "99 jawaban benar" di sebelah
+   * skala yang sebenarnya dihitung dari angka lain.
+   *
+   * Boleh kosong: hasil yang dihitung sebelum kolom ini ada tidak memilikinya.
+   */
+  benarDinilai?: number;
+  salahDinilai?: number;
+  koreksiPindah?: boolean;
   normaNama: string | null;
   normaVersi: number | null;
 }) {
@@ -100,6 +116,14 @@ export function KraepelinGridProfile({
   const tingkat = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(maks * f));
   const tingkatUnik = [...new Set(tingkat)];
 
+  /**
+   * Hasil lama tidak menyimpan kedua angka ini — ia dihitung sebelum kolomnya
+   * ada. Jatuh kembali ke angka mentah, yang memang nilainya sama pada bentuk
+   * perpindahan otomatis.
+   */
+  const dinilaiBenar = benarDinilai ?? benar;
+  const dinilaiSalah = salahDinilai ?? salah;
+
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-5">
       <h2 className="text-sm font-semibold text-slate-900">Hasil Kraepelin (bentuk kotak)</h2>
@@ -108,11 +132,44 @@ export function KraepelinGridProfile({
         dilewati saat perpindahan bagian tidak dihitung benar maupun salah.
       </p>
 
-      {/* Dua skala inilah hasil resminya; angka mentah di bawahnya pendukung. */}
+      {/* Dua skala inilah hasil resminya; angka mentah di bawahnya pendukung.
+
+          Yang disebut sebagai dasar adalah angka yang BENAR-BENAR dicocokkan ke
+          tabel norma, bukan angka mentahnya. Pada bentuk perpindahan manual
+          keduanya bisa berbeda, dan menyebut angka mentah di sebelah skala yang
+          dihitung dari angka lain membuat HRD mengira ada salah hitung. */}
       <div className="mt-4 grid grid-cols-2 gap-3">
-        <Skala label="Kecepatan" skor={skorKecepatan} dasar={`${benar} jawaban benar`} />
-        <Skala label="Ketelitian" skor={skorKetelitian} dasar={`${salah} jawaban salah`} />
+        <Skala
+          label="Kecepatan"
+          skor={skorKecepatan}
+          dasar={
+            dinilaiBenar === benar
+              ? `${benar} jawaban benar`
+              : `${dinilaiBenar} jawaban benar (dari ${benar}, dikoreksi jumlah pindah)`
+          }
+        />
+        <Skala
+          label="Ketelitian"
+          skor={skorKetelitian}
+          dasar={
+            dinilaiSalah === salah
+              ? `${salah} jawaban salah`
+              : `${dinilaiSalah} jawaban salah (dari ${salah}, ditambah selisih pindah)`
+          }
+        />
       </div>
+
+      {koreksiPindah && selisihPindah > 0 && (
+        <p className="mt-3 rounded border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+          <strong>
+            Tombol PINDAH ditekan {jumlahPindah} kali dari {penandaSeharusnya ?? '?'} yang
+            seharusnya.
+          </strong>{' '}
+          Selisihnya ikut menentukan nilai: kekurangan memindahkan sebanyak itu dari benar ke
+          salah, kelebihan menambah salah. Angka mentahnya tetap terbaca di tabel bawah — yang
+          turun bukan hitungannya, melainkan jumlah pindahnya.
+        </p>
+      )}
 
       {/* Kolom-kolom antara pada lembar kerja HRD. Ditampilkan supaya hasil di
           layar bisa disandingkan baris demi baris dengan berkas Excel mereka —
@@ -151,18 +208,31 @@ export function KraepelinGridProfile({
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-xs text-slate-500">
-          Tiga baris terakhir <strong>tidak menentukan nilai apa pun</strong> di aplikasi — ada di
-          sini supaya bisa disandingkan dengan berkas Excel HRD. Pada tes manual, selisih pindah
-          ikut menambah jumlah salah; di aplikasi tidak, karena perpindahan berjalan otomatis
-          sehingga kandidat hanya bisa berkelebihan <strong>waktu</strong>, bukan berkelebihan soal
-          — dan sisa waktu tidak bisa dipakai apa-apa karena jawaban sebelumnya tidak bisa
-          dikoreksi.
-        </p>
-        <p className="mt-1 text-xs text-slate-500">
-          Akibatnya, untuk angka mentah yang sama, <strong>nilai ketelitian di sini bisa berbeda
-          dari hitungan Excel</strong>. Itu bukan salah hitung.
-        </p>
+        {koreksiPindah ? (
+          <p className="mt-2 text-xs text-slate-500">
+            Pada bentuk ini kandidat sendiri yang menekan PINDAH, jadi{' '}
+            <strong>selisihnya IKUT menentukan nilai</strong>. Kekurangan memindahkan sebanyak itu
+            dari benar ke salah — soal yang terjawab karena tidak menekan pindah memang tidak
+            pernah jadi haknya, dan tanpa koreksi jumlah benar bisa menembus 99 yang jadi puncak
+            skala. Kelebihan hanya menambah salah: soal yang bisa dijawab sudah berkurang dengan
+            sendirinya.
+          </p>
+        ) : (
+          <>
+            <p className="mt-2 text-xs text-slate-500">
+              Tiga baris terakhir <strong>tidak menentukan nilai apa pun</strong> pada bentuk ini —
+              ada di sini supaya bisa disandingkan dengan berkas Excel HRD. Pada tes manual,
+              selisih pindah ikut menambah jumlah salah; pada bentuk perpindahan otomatis tidak,
+              karena kandidat hanya bisa berkelebihan <strong>waktu</strong>, bukan berkelebihan
+              soal — dan sisa waktu tidak bisa dipakai apa-apa karena jawaban sebelumnya tidak
+              bisa dikoreksi.
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Akibatnya, untuk angka mentah yang sama, <strong>nilai ketelitian di sini bisa
+              berbeda dari hitungan Excel</strong>. Itu bukan salah hitung.
+            </p>
+          </>
+        )}
       </details>
 
       {selisihPindah > 0 ? (

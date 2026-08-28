@@ -1,0 +1,18 @@
+-- Soal Kraepelin bentuk kotak diacak per kandidat (28 Agustus 2026)
+--
+-- Sebelum ini seluruh kandidat mengerjakan 130 kotak yang sama persis dari bank
+-- soal bersama. Kotak yang sama untuk semua orang berarti jawabannya bisa
+-- dihafal dan diedarkan, dan tidak ada satu pun tanda saat itu terjadi.
+--
+-- Yang disimpan cuma BENIH-nya, satu angka per attempt — bukan 130 baris soal
+-- per kandidat. Kotaknya disusun ulang dari benih itu setiap kali dibutuhkan
+-- (`src/lib/kraepelin-soal.ts`, deterministik), jadi layar kandidat dan engine
+-- penilaian membaca kotak yang identik tanpa pernah saling berkirim data.
+--
+-- Menyimpan barisnya akan mengotori bank soal: `test_items` menempel pada
+-- `test_definitions`, bukan pada attempt.
+--
+-- NULL berarti "pakai payload apa adanya" — seluruh baris lama, dan seluruh
+-- test lain yang soalnya memang tetap. Hasil lama harus tetap bisa dihitung
+-- ulang persis seperti saat pertama dinilai.
+ALTER TABLE "test_attempts" ADD COLUMN "soal_seed" INTEGER;

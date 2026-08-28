@@ -96,7 +96,27 @@ type Segmen = {
   salah: number;
 };
 
-export function scoreKraepelinGrid(input: ScoringInput): ScoringResult {
+/**
+ * Apa yang membedakan v1 dari v2 — hanya satu hal, dan hanya di ujung.
+ *
+ * Seluruh pembacaan kotak, pencocokan jawaban, dan pembagian segmen sama
+ * persis. Yang berbeda cuma apakah selisih jumlah "pindah" ikut menentukan
+ * nilai. Karena itu satu fungsi dengan satu saklar, bukan dua berkas yang
+ * disalin: salinan sepanjang empat ratus baris pasti menyimpang, dan yang
+ * menyimpang di sini tidak memunculkan error — hanya dua versi yang menghitung
+ * jumlah benar dengan cara yang berbeda tanpa ada yang memutuskannya begitu.
+ */
+type Aturan = {
+  /**
+   * Selisih jumlah pindah ikut menentukan nilai (v2, perpindahan MANUAL).
+   *
+   * `false` = v1, bentuk perpindahan otomatis: selisihnya dihitung dan
+   * ditampilkan sebagai pembanding lembar kerja HRD, tapi tidak menyentuh skor.
+   */
+  koreksiPindah: boolean;
+};
+
+function hitungKraepelinGrid(input: ScoringInput, aturan: Aturan): ScoringResult {
   const warnings: string[] = [];
   const contributions: ScoreContribution[] = [];
   const steps: CalculationStep[] = [];
@@ -265,10 +285,64 @@ export function scoreKraepelinGrid(input: ScoringInput): ScoringResult {
    * Angkanya tetap dihitung dan ditampilkan supaya hasil di layar bisa
    * disandingkan baris demi baris dengan berkas Excel HRD.
    */
-  const selisihPindah =
+  /**
+   * Selisih jumlah pindah, DIPISAH menurut arahnya.
+   *
+   * Dipisah karena kedua arah tidak berakibat sama, dan itu bukan pilihan gaya
+   * melainkan aritmetika:
+   *
+   *   KEKURANGAN pindah — kandidat menekan lebih sedikit dari 31, jadi ia
+   *   sempat menjawab soal yang semestinya hangus jadi penanda. Jawaban
+   *   sebanyak itu memang tidak pernah jadi haknya, dan tanpa koreksi ia bisa
+   *   menembus 99 — puncak skala Kecepatan. Karena itu di v2 kekurangan
+   *   MEMINDAHKAN sebanyak itu dari benar ke salah: 130 soal dijawab semua
+   *   tanpa satu pun pindah tetap berhenti di 99, persis seperti yang menekan
+   *   31 kali.
+   *
+   *   KELEBIHAN pindah — kandidat menekan lebih dari 31, jadi soal yang bisa
+   *   ia jawab justru berkurang. Tidak ada jawaban berlebih yang perlu
+   *   dipindahkan; angka benarnya sudah tertahan dengan sendirinya. Yang
+   *   ditambahkan cuma angka salahnya.
+   *
+   * Pembagian arah itu BACAAN KAMI atas instruksi HRD 28 Agustus 2026
+   * ("kelebihan dan kekurangan pindah dihitung sebagai jawaban salah") beserta
+   * dua angka yang disebutkan di sana: tidak menekan sama sekali = 31 soal
+   * salah tambahan, dan batas jawaban benar tetap 99. Keduanya hanya konsisten
+   * kalau kekurangan memindahkan benar->salah sementara kelebihan hanya
+   * menambah salah. Kalau HRD memaksudkan kelebihan juga mengurangi jumlah
+   * benar, yang diubah cukup satu baris di bawah — tapi jangan mengubahnya
+   * tanpa menanyakannya lebih dulu.
+   */
+  const kekuranganPindah =
     penandaSeharusnya === null ? 0 : Math.max(0, penandaSeharusnya - jumlahPindah);
+  const kelebihanPindah =
+    penandaSeharusnya === null ? 0 : Math.max(0, jumlahPindah - penandaSeharusnya);
+
+  /**
+   * `selisihPindah` yang tampil di rincian — dan v1 TIDAK boleh ikut berubah.
+   *
+   * Pada v1 ia menyalin kolom lembar kerja HRD apa adanya, termasuk sifatnya
+   * yang berhenti di nol saat pindah berlebih. Angka itu ikut tersimpan di
+   * `summary` dan terbaca di halaman hasil; kalau ia berubah arti sekarang,
+   * hasil lama yang dihitung ulang menampilkan angka berbeda dari saat pertama
+   * dinilai — persis hal yang dicegah oleh pemversian formula.
+   *
+   * Pada v2 kedua arah dihitung, karena keduanya memang menambah jumlah salah.
+   */
+  const selisihPindah = aturan.koreksiPindah
+    ? kekuranganPindah + kelebihanPindah
+    : kekuranganPindah;
   const skorNol = jumlahPindah + salah;
   const totalSalah = salah + selisihPindah;
+
+  /**
+   * Angka mentah yang benar-benar dicocokkan ke tabel norma.
+   *
+   * Pada v1 keduanya apa adanya. Pada v2 koreksi pindah dipakai — lihat catatan
+   * panjang di atas.
+   */
+  const benarDinilai = aturan.koreksiPindah ? Math.max(0, benar - kekuranganPindah) : benar;
+  const salahDinilai = aturan.koreksiPindah ? totalSalah : salah;
 
   /**
    * Dua skala utama. `rawScore`-nya angka mentah yang dicocokkan, `normedScore`
@@ -280,10 +354,8 @@ export function scoreKraepelinGrid(input: ScoringInput): ScoringResult {
    * pembalikan tambahan di tempat ini.
    */
   const skala: Array<{ dimension: string; rawScore: number }> = [
-    { dimension: 'KECEPATAN', rawScore: benar },
-    // Jumlah SALAH apa adanya, bukan "total salah" — koreksi selisih pindah
-    // tidak dipakai di aplikasi. Lihat catatan panjang di atas.
-    { dimension: 'KETELITIAN', rawScore: salah },
+    { dimension: 'KECEPATAN', rawScore: benarDinilai },
+    { dimension: 'KETELITIAN', rawScore: salahDinilai },
   ];
 
   const tanpaBand: string[] = [];
@@ -396,27 +468,47 @@ export function scoreKraepelinGrid(input: ScoringInput): ScoringResult {
     label: 'Mengubah jumlah benar & salah menjadi skor 1-7',
     description:
       (input.norm
-        ? `Jumlah benar (${benar}) dicocokkan ke skala KECEPATAN, jumlah salah (${salah}) ke ` +
-          'skala KETELITIAN. Keduanya 1-7 dan keduanya "7 = terbaik" — pada KETELITIAN, ' +
-          'makin sedikit salah makin tinggi skornya. Batas rentangnya berasal dari tabel ' +
-          `norma "${input.norm.name}" versi ${input.norm.version}, bukan dari program.`
+        ? `Jumlah benar (${benarDinilai}) dicocokkan ke skala KECEPATAN, jumlah salah ` +
+          `(${salahDinilai}) ke skala KETELITIAN. Keduanya 1-7 dan keduanya "7 = terbaik" — ` +
+          'pada KETELITIAN, makin sedikit salah makin tinggi skornya. Batas rentangnya berasal ' +
+          `dari tabel norma "${input.norm.name}" versi ${input.norm.version}, bukan dari program.`
         : 'Tidak ada tabel norma aktif, jadi kedua skor dikosongkan. Yang bisa dibaca hanya ' +
           'angka mentahnya.') +
-      '\n\nAngka pembanding lembar kerja HRD, DITAMPILKAN SAJA dan tidak ikut menentukan ' +
-      `skor: skor 0 = ${jumlahPindah} + ${salah} = ${skorNol}; selisih pindah = ` +
-      `${penandaSeharusnya ?? '?'} - ${jumlahPindah} = ${selisihPindah}; total salah = ` +
-      `${salah} + ${selisihPindah} = ${totalSalah}. Pada tes manual, selisih itu ikut ` +
-      'menentukan nilai; di aplikasi tidak, karena perpindahan berjalan otomatis sehingga ' +
-      'kandidat hanya bisa berkelebihan WAKTU, bukan berkelebihan soal — dan sisa waktu tidak ' +
-      'bisa dipakai apa-apa karena jawaban sebelumnya tidak bisa dikoreksi. (Keputusan HRD, ' +
-      '19 Agustus 2026.)',
+      '\n\n' +
+      (aturan.koreksiPindah
+        ? `Selisih pindah IKUT menentukan nilai. Penanda seharusnya ` +
+          `${penandaSeharusnya ?? '?'} kali, terjadi ${jumlahPindah} kali — kurang ` +
+          `${kekuranganPindah}, lebih ${kelebihanPindah}. Kekurangan memindahkan sebanyak itu ` +
+          `dari benar ke salah (${benar} - ${kekuranganPindah} = ${benarDinilai}), karena soal ` +
+          'yang terjawab akibat tidak menekan pindah memang tidak pernah jadi haknya. ' +
+          `Kelebihan hanya menambah salah. Jumlah salah dinilai: ${salah} + ${selisihPindah} = ` +
+          `${salahDinilai}.`
+        : `Angka pembanding lembar kerja HRD, DITAMPILKAN SAJA dan tidak ikut menentukan ` +
+          `skor: skor 0 = ${jumlahPindah} + ${salah} = ${skorNol}; selisih pindah = ` +
+          `${penandaSeharusnya ?? '?'} - ${jumlahPindah} = ${selisihPindah}; total salah = ` +
+          `${salah} + ${selisihPindah} = ${totalSalah}. Pada bentuk ini perpindahan berjalan ` +
+          'otomatis, jadi kandidat hanya bisa berkelebihan WAKTU, bukan berkelebihan soal — dan ' +
+          'sisa waktu tidak bisa dipakai apa-apa karena jawaban sebelumnya tidak bisa ' +
+          'dikoreksi. (Keputusan HRD, 19 Agustus 2026.)'),
     input: { benar, salah },
     output: {
       KECEPATAN: skorKecepatan ?? '—',
       KETELITIAN: skorKetelitian ?? '—',
-      pembandingLembarKerja: { skorNol, jumlahPindah, penandaSeharusnya, selisihPindah, totalSalah },
+      benarDinilai,
+      salahDinilai,
+      pembandingLembarKerja: {
+        skorNol,
+        jumlahPindah,
+        penandaSeharusnya,
+        kekuranganPindah,
+        kelebihanPindah,
+        selisihPindah,
+        totalSalah,
+      },
     },
-    formula: 'KECEPATAN <- benar; KETELITIAN <- salah',
+    formula: aturan.koreksiPindah
+      ? 'KECEPATAN <- benar - kekuranganPindah; KETELITIAN <- salah + kekuranganPindah + kelebihanPindah'
+      : 'KECEPATAN <- benar; KETELITIAN <- salah',
   });
 
   if (!input.norm) {
@@ -433,9 +525,29 @@ export function scoreKraepelinGrid(input: ScoringInput): ScoringResult {
         'TIDAK terpengaruh — keduanya dihitung dari jumlah benar dan salah saja. ' +
         'Jalankan npm run db:seed untuk melengkapinya.',
     );
+  } else if (aturan.koreksiPindah && selisihPindah > 0) {
+    /**
+     * Di v2 selisih pindah MENGUBAH NILAI, jadi ini keterangan yang wajib
+     * terbaca — bukan catatan pinggir. HRD yang melihat Kecepatan 3 pada
+     * kandidat yang menjawab 99 soal dengan benar berhak tahu bahwa yang
+     * menurunkannya adalah jumlah pindah, bukan hitungannya.
+     */
+    warnings.push(
+      kekuranganPindah > 0
+        ? `Tombol PINDAH ditekan ${jumlahPindah} kali dari ${penandaSeharusnya} yang ` +
+          `seharusnya — kurang ${kekuranganPindah}. Kekurangan itu memindahkan ` +
+          `${kekuranganPindah} soal dari benar ke salah: Kecepatan dinilai dari ${benarDinilai} ` +
+          `(bukan ${benar}), Ketelitian dari ${salahDinilai} (bukan ${salah}).`
+        : `Tombol PINDAH ditekan ${jumlahPindah} kali dari ${penandaSeharusnya} yang ` +
+          `seharusnya — lebih ${kelebihanPindah}. Kelebihan itu menambah ${kelebihanPindah} ` +
+          `pada jumlah salah: Ketelitian dinilai dari ${salahDinilai} (bukan ${salah}). Jumlah ` +
+          'benar tidak dikurangi — soal yang bisa dijawab memang sudah berkurang dengan ' +
+          'sendirinya.',
+    );
   } else if (selisihPindah > 0) {
     /**
-     * Dua sebab yang berbeda, gejalanya sama — dan HRD perlu tahu bedanya.
+     * v1 saja. Dua sebab yang berbeda, gejalanya sama — dan HRD perlu tahu
+     * bedanya.
      *
      * Kehabisan soal itu PRESTASI: kandidat menyelesaikan seluruh bank soal
      * sebelum waktunya habis. Berhenti sendiri itu lain hal. Kalau keduanya
@@ -472,9 +584,13 @@ export function scoreKraepelinGrid(input: ScoringInput): ScoringResult {
 
   if (jumlahPindah === 0 && dikerjakan > 0) {
     warnings.push(
-      'Tidak ada satu pun penanda perpindahan, sehingga grafik kerja tidak bisa dibuat. ' +
-        'Perpindahan seharusnya berjalan otomatis tiap beberapa detik, jadi ini menandakan ' +
-        'pengerjaannya berhenti sangat cepat atau ada yang tidak berjalan semestinya.',
+      aturan.koreksiPindah
+        ? 'Tombol PINDAH tidak ditekan sama sekali, sehingga grafik kerja tidak bisa dibuat. ' +
+          'Penekanannya memang tugas kandidat pada bentuk ini — nilainya sudah dikoreksi ' +
+          'sepenuhnya, tapi periksa juga apakah instruksinya terbaca olehnya.'
+        : 'Tidak ada satu pun penanda perpindahan, sehingga grafik kerja tidak bisa dibuat. ' +
+          'Perpindahan seharusnya berjalan otomatis tiap beberapa detik, jadi ini menandakan ' +
+          'pengerjaannya berhenti sangat cepat atau ada yang tidak berjalan semestinya.',
     );
   }
 
@@ -522,8 +638,21 @@ export function scoreKraepelinGrid(input: ScoringInput): ScoringResult {
       // Kolom-kolom lembar kerja HRD, dinamai sama supaya bisa disandingkan.
       skorNol,
       penandaSeharusnya,
+      kekuranganPindah,
+      kelebihanPindah,
       selisihPindah,
       totalSalah,
+      /**
+       * Angka yang BENAR-BENAR dicocokkan ke tabel norma.
+       *
+       * Pada v1 sama dengan `benar` dan `salah`; pada v2 sudah dikoreksi selisih
+       * pindah. Ikut disimpan supaya halaman hasil bisa memperlihatkan keduanya
+       * bersebelahan — HRD yang melihat Kecepatan turun berhak tahu angka mana
+       * yang menurunkannya.
+       */
+      benarDinilai,
+      salahDinilai,
+      koreksiPindah: aturan.koreksiPindah,
       skorKecepatan,
       skorKetelitian,
       normaNama: input.norm?.name ?? null,
@@ -537,4 +666,30 @@ export function scoreKraepelinGrid(input: ScoringInput): ScoringResult {
     contributions,
     warnings,
   };
+}
+
+/**
+ * v1 — bentuk dengan perpindahan OTOMATIS tiap 15 detik.
+ *
+ * Selisih jumlah pindah dihitung dan ditampilkan, tapi tidak menyentuh skor.
+ * Ditinggalkan, tidak dihapus: hasil yang pernah dihitung dengan formula ini
+ * harus tetap bisa dihitung ulang persis sama. Lihat catatan `Aturan`.
+ */
+export function scoreKraepelinGrid(input: ScoringInput): ScoringResult {
+  return hitungKraepelinGrid(input, { koreksiPindah: false });
+}
+
+/**
+ * v2 — bentuk dengan perpindahan MANUAL (28 Agustus 2026).
+ *
+ * Kandidat sendiri yang menekan tombol PINDAH tiap kali aba-aba 15 detik
+ * muncul, jadi jumlah pindah tidak lagi dijamin tepat 31 — dan begitu ia bisa
+ * meleset, selisihnya kembali bermakna. Keputusan HRD: kelebihan maupun
+ * kekurangan dihitung sebagai jawaban salah.
+ *
+ * Rumus persisnya beserta alasan pembagian arahnya ada di dalam
+ * `hitungKraepelinGrid()`, pada catatan `kekuranganPindah`.
+ */
+export function scoreKraepelinGridV2(input: ScoringInput): ScoringResult {
+  return hitungKraepelinGrid(input, { koreksiPindah: true });
 }

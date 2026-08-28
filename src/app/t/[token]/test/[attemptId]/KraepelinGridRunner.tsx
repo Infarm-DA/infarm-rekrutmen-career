@@ -8,24 +8,34 @@ import { useRouter } from 'next/navigation';
  *
  * Keputusan yang membentuk layar ini, beserta alasannya:
  *
- *  1. **Perpindahan bagian OTOMATIS tiap `tempoDetik`.** Semula aba-aba "pindah"
- *     diucapkan pengawas (meniru Google Form yang dipakai HRD). Diubah jadi
- *     otomatis atas keputusan HRD, 18 Agustus 2026, dan itu justru membuat tabel
- *     normanya lebih sah: pengawas manusia dalam 8 menit bisa berbicara 29 atau
- *     33 kali, jadi jumlah soal yang hangus berbeda tiap kandidat dan angka 99 di
- *     puncak skala Kecepatan hanya kira-kira. Mesin memberi tepat 31, selalu.
+ *  1. **Perpindahan bagian MANUAL — kandidat sendiri yang menekan PINDAH.**
+ *     Ditetapkan HRD, 28 Agustus 2026, menggantikan perpindahan otomatis yang
+ *     berlaku sejak 18 Agustus. Aba-abanya tetap dari mesin (tiap `tempoDetik`),
+ *     tapi yang menekan orangnya — persis seperti tes manual, tempat pengawas
+ *     mengucapkan "pindah" dan peserta memindahkan penanya sendiri.
  *
- *  2. **Soal yang sedang terbuka saat batas tiba HANGUS jadi penanda.** Terlihat
- *     seperti pemborosan, tapi justru inilah penopang tabel normanya: 130 soal
- *     dikurangi 31 penanda menyisakan 99 jawaban, dan 99 itu puncak skala
- *     Kecepatan. Menghapus penghangusan berarti kandidat bisa menjawab sampai
- *     130 dan angka 99 kehilangan artinya.
+ *     Ikutannya: jumlah pindah **tidak lagi dijamin tepat 31**. Kandidat bisa
+ *     tertinggal atau menekan berlebih, dan selisihnya kembali bermakna — itulah
+ *     yang dikoreksi engine v2. Kekurangan memindahkan sebanyak itu dari benar
+ *     ke salah, kelebihan menambah salah.
  *
- *  3. **Hitungan menuju batas TIDAK ditampilkan.** Kalau kandidat tahu batasnya
- *     hampir tiba, ia bisa mengulur supaya soal yang kelihatan sulit jadi yang
- *     hangus. Ia baru diberi tahu setelah kejadian — persis seperti mendengar
- *     pengawas mengucapkan "pindah". Sisa waktu keseluruhan tetap ditampilkan;
- *     yang itu tidak bisa dimanfaatkan.
+ *  2. **Soal yang sedang terbuka saat PINDAH ditekan HANGUS jadi penanda.**
+ *     Terlihat seperti pemborosan, tapi justru inilah penopang tabel normanya:
+ *     130 soal dikurangi 31 penanda menyisakan 99 jawaban, dan 99 itu puncak
+ *     skala Kecepatan. Yang menjaga angka itu sekarang bukan mesin melainkan
+ *     koreksi di engine — kandidat yang menekan kurang dari 31 kali tetap
+ *     berhenti di 99 karena kelebihan jawabannya dipindahkan jadi salah.
+ *
+ *  3. **Hitungan menuju aba-aba DITAMPILKAN.** Ini kebalikan dari rancangan
+ *     18 Agustus, dan pembalikannya wajib: kalau kandidat harus menekan sendiri,
+ *     ia harus tahu kapan. Menyembunyikan hitungannya berarti meminta orang
+ *     menebak waktu, lalu menghukumnya karena tebakannya meleset.
+ *
+ *     Keberatan lama — "kandidat bisa mengulur supaya soal sulit yang hangus" —
+ *     memang jadi mungkin lagi. Yang menahannya sekarang bukan
+ *     ketidaktahuan melainkan harganya: mengulur berarti berhenti menjawab, dan
+ *     jumlah benar turun lebih cepat daripada keuntungan satu soal yang
+ *     dihindari.
  *
  *  4. **Tempo dihitung di browser.** Kalau tiap perpindahan menunggu jawaban
  *     server, jeda jaringan ikut terhitung sebagai waktu kerja. Server tetap
@@ -103,10 +113,34 @@ export default function KraepelinGridRunner({
     return i === -1 ? soal.length : i;
   }, [soal, sudahDijawab]);
 
+  /**
+   * Berapa kali aba-aba SEHARUSNYA muncul sepanjang tes.
+   *
+   * 8 menit / 15 detik = 32 selang, dipisahkan 31 batas. Diturunkan dari config,
+   * bukan ditulis 31: kalau durasi atau temponya diubah dan angka ini
+   * tertinggal, sasaran di layar berbeda dari yang dipakai engine menilai — dan
+   * kandidat dihukum karena mengikuti angka yang salah.
+   */
+  const sasaranPindah = Math.max(
+    0,
+    Math.floor(durasiTesDetik / Math.max(1, tempoDetik)) - 1,
+  );
+
   const [idx, setIdx] = useState(mulaiDari);
   const [terjawab, setTerjawab] = useState(sudahDijawab.length);
   const [bagian, setBagian] = useState(Math.floor(terpakaiDetik / Math.max(1, tempoDetik)) + 1);
   const [sisa, setSisa] = useState(Math.max(0, durasiTesDetik - terpakaiDetik));
+  /** Sisa detik menuju aba-aba berikutnya. Ditampilkan — lihat catatan 3. */
+  const [sisaAba, setSisaAba] = useState(tempoDetik);
+  /**
+   * Berapa aba-aba yang SUDAH lewat, dan berapa kali kandidat sudah menekan.
+   *
+   * Bedanya yang dipakai layar memberi tahu "Anda tertinggal". Keduanya dihitung
+   * terpisah dengan sengaja: aba-aba berjalan menurut jam, penekanan menurut
+   * orangnya, dan justru selisih itulah yang dinilai.
+   */
+  const [abaLewat, setAbaLewat] = useState(0);
+  const [jumlahPindah, setJumlahPindah] = useState(0);
   const [pesan, setPesan] = useState<string | null>(null);
   const [menutup, setMenutup] = useState(false);
   const [pilihan, setPilihan] = useState<number | null>(null);
@@ -194,13 +228,19 @@ export default function KraepelinGridRunner({
   }, [attemptId, tutup, token]);
 
   /**
-   * Metronom. Satu-satunya tempat yang memutuskan kapan bagian berganti dan
-   * kapan tes berakhir.
+   * Metronom. Sejak perpindahan jadi manual (28 Agustus 2026) ia **tidak lagi
+   * memindahkan apa pun** — tugasnya tinggal dua: memberi aba-aba, dan
+   * menghentikan tes saat waktunya habis.
    *
    * Semuanya dihitung dari SATU titik acuan, bukan dari penambahan bertahap.
    * Penambahan bertahap ("tambah 1 tiap detik") menumpuk kesalahan kalau tab
    * dipindah atau browser menahan timer-nya, dan yang melenceng justru tempo
    * yang sedang diukur.
+   *
+   * Jadwal aba-abanya MUTLAK dari awal tes, bukan dihitung ulang dari penekanan
+   * terakhir. Kalau ikut penekanan, kandidat yang menekan terlambat menggeser
+   * seluruh jadwal sesudahnya dan bisa tetap mencapai 31 — padahal ia memang
+   * tertinggal, dan tertinggal itulah yang sedang diukur.
    */
   useEffect(() => {
     if (menutup) return;
@@ -216,43 +256,14 @@ export default function KraepelinGridRunner({
         return;
       }
 
-      const bagianSeharusnya = Math.floor(berjalan / tempoMs) + 1;
-      if (bagianSeharusnya <= bagianRef.current) return;
-
-      /**
-       * Batas terlampaui: soal yang sedang terbuka hangus jadi penanda.
-       *
-       * Perbandingannya lewat ref, bukan lewat pembaruan state — fungsi
-       * pembaruan state boleh dipanggil dua kali oleh React di mode
-       * pengembangan, dan di dalamnya ada pengiriman ke server yang tidak boleh
-       * berjalan dua kali.
-       *
-       * Soal yang sudah dijawab tidak boleh ditimpa. Itu bisa terjadi kalau
-       * batasnya tiba pada milidetik yang sama dengan jawaban kandidat — dan
-       * kalau ditimpa, jawaban yang benar berubah jadi soal hangus.
-       */
-      bagianRef.current = bagianSeharusnya;
-      setBagian(bagianSeharusnya);
-
-      const i = idxRef.current;
-      const item = soal[i];
-      if (!item || terpakai.current.has(item.itemNumber)) return;
-
-      terpakai.current.add(item.itemNumber);
-      void simpan(item, { pindah: true }, Math.round(performance.now() - masukSoalPada.current));
-      setTerjawab((n) => n + 1);
-      setKedip({ soal: item.itemNumber, bagian: bagianSeharusnya });
-      if (timerKedip.current) clearTimeout(timerKedip.current);
-      timerKedip.current = setTimeout(() => setKedip(null), KEDIP_MS);
-
-      idxRef.current = i + 1;
-      setIdx(i + 1);
-      setPilihan(null);
-      masukSoalPada.current = performance.now();
+      // Aba-aba ke berapa yang sudah lewat. Dibatasi sasaran supaya hitungan di
+      // layar tidak melampaui angka yang dipakai engine menilai.
+      setAbaLewat(Math.min(sasaranPindah, Math.floor(berjalan / tempoMs)));
+      setSisaAba(Math.max(0, Math.ceil((tempoMs - (berjalan % tempoMs)) / 1000)));
     }, 100);
 
     return () => clearInterval(id);
-  }, [durasiTesDetik, kirim, menutup, simpan, soal, tempoMs, terpakaiDetik]);
+  }, [durasiTesDetik, kirim, menutup, sasaranPindah, tempoMs, terpakaiDetik]);
 
   // Acuan waktu dipasang sekali, setelah render pertama.
   useEffect(() => {
@@ -321,17 +332,58 @@ export default function KraepelinGridRunner({
     [idx, item, menutup, simpan],
   );
 
+  /**
+   * Tombol PINDAH. Soal yang sedang terbuka hangus jadi penanda batas segmen.
+   *
+   * Bentuknya sama persis dengan penanda yang dulu dipasang metronom, jadi
+   * engine tidak perlu tahu bedanya — yang berubah cuma siapa yang menekannya.
+   *
+   * Soal yang sudah dijawab TIDAK ditimpa. Itu bisa terjadi kalau tombolnya
+   * ditekan pada milidetik yang sama dengan jawaban, dan kalau ditimpa, jawaban
+   * yang benar berubah jadi soal hangus.
+   */
+  const pindah = useCallback(() => {
+    const sekarang = performance.now();
+    if (!item || menutup || sekarang < jedaSampai.current) return;
+    if (terpakai.current.has(item.itemNumber)) return;
+
+    terpakai.current.add(item.itemNumber);
+    jedaSampai.current = sekarang + JEDA_KLIK_MS;
+
+    bagianRef.current += 1;
+    setBagian(bagianRef.current);
+    setJumlahPindah((n) => n + 1);
+
+    void simpan(item, { pindah: true }, Math.round(sekarang - masukSoalPada.current));
+    setTerjawab((n) => n + 1);
+    setKedip({ soal: item.itemNumber, bagian: bagianRef.current });
+    if (timerKedip.current) clearTimeout(timerKedip.current);
+    timerKedip.current = setTimeout(() => setKedip(null), KEDIP_MS);
+
+    idxRef.current = idx + 1;
+    setIdx(idx + 1);
+    setPilihan(null);
+    masukSoalPada.current = sekarang;
+  }, [idx, item, menutup, simpan]);
+
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.ctrlKey || e.altKey || e.metaKey) return;
       if (/^[0-9]$/.test(e.key)) {
         e.preventDefault();
         jawab(Number(e.key));
+        return;
+      }
+      // Spasi untuk PINDAH. Bukan Enter: Enter menekan ulang tombol yang sedang
+      // terpilih, dan pada layar ini tombol itu bisa saja salah satu angka.
+      if (e.key === ' ') {
+        e.preventDefault();
+        pindah();
       }
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [jawab]);
+  }, [jawab, pindah]);
 
   // Soal habis sebelum waktunya — jarang, tapi harus tertutup rapi.
   useEffect(() => {
@@ -341,6 +393,15 @@ export default function KraepelinGridRunner({
   const menit = Math.floor(sisa / 60);
   const detik = sisa % 60;
   const totalBagian = Math.max(1, Math.ceil(durasiTesDetik / Math.max(1, tempoDetik)));
+
+  /**
+   * Berapa aba-aba yang lewat tanpa ditekan.
+   *
+   * Ditampilkan apa adanya, bukan disembunyikan. Kandidat yang tertinggal berhak
+   * tahu — nilainya memang berkurang karenanya, dan menyembunyikannya berarti
+   * menghukum orang atas hal yang tidak pernah diberitahukan kepadanya.
+   */
+  const tertinggal = Math.max(0, abaLewat - jumlahPindah);
 
   return (
     <main className="mx-auto max-w-2xl p-4 sm:p-6">
@@ -371,15 +432,28 @@ export default function KraepelinGridRunner({
         </p>
       ) : (
         <>
-          {/* Diberitahukan SETELAH kejadian, bukan sebelum — lihat catatan 3 di
-              kepala berkas. Tempatnya disediakan tetap supaya kotak soal tidak
-              bergeser naik-turun saat tulisannya muncul dan hilang. */}
+          {/* Aba-aba. DITAMPILKAN sebelum kejadian sejak perpindahan jadi
+              manual — kalau kandidat harus menekan sendiri, ia harus tahu
+              kapan. Tempatnya disediakan tetap supaya kotak soal tidak bergeser
+              naik-turun saat tulisannya berganti. */}
           <div className="mb-3 flex h-8 items-center justify-center" aria-live="polite">
             {kedip ? (
-              <p className="rounded bg-amber-500 px-3 py-1 text-xs font-semibold tracking-wide text-white">
-                PINDAH — bagian {kedip.bagian}, soal {kedip.soal} dilewati
+              <p className="rounded bg-slate-700 px-3 py-1 text-xs font-semibold tracking-wide text-white">
+                Soal {kedip.soal} dilewati — sekarang bagian {kedip.bagian}
               </p>
-            ) : null}
+            ) : tertinggal > 0 ? (
+              <p className="animate-pulse rounded bg-amber-500 px-3 py-1 text-xs font-bold tracking-widest text-white">
+                TEKAN PINDAH SEKARANG
+              </p>
+            ) : (
+              <p className="text-xs text-slate-500">
+                Pindah berikutnya dalam{' '}
+                <span className="font-mono font-semibold tabular-nums text-slate-700">
+                  {sisaAba}
+                </span>{' '}
+                detik
+              </p>
+            )}
           </div>
 
           <section className="rounded-lg border border-slate-200 bg-white p-6">
@@ -419,6 +493,36 @@ export default function KraepelinGridRunner({
               Bisa juga langsung menekan angka <span className="font-mono">0</span>–
               <span className="font-mono">9</span> di papan ketik. Jawaban tidak bisa diubah dan
               tidak bisa kembali ke soal sebelumnya.
+            </p>
+          </section>
+
+          {/* Tombol PINDAH.
+              Sengaja BESAR dan terpisah dari deretan angka, dengan jarak yang
+              lebar di antaranya: menekannya berarti melewatkan soal yang sedang
+              terbuka, dan itu tidak bisa dibatalkan. Tombol yang berdempetan
+              dengan angka jadi salah tekan, dan salah tekan di sini memakan satu
+              soal. */}
+          <section className="mt-6">
+            <button
+              type="button"
+              onClick={pindah}
+              disabled={menutup}
+              className={`w-full rounded-lg border-2 py-4 text-base font-bold tracking-widest transition disabled:opacity-50 ${
+                tertinggal > 0
+                  ? 'border-amber-500 bg-amber-500 text-white hover:bg-amber-600'
+                  : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50'
+              }`}
+            >
+              PINDAH
+            </button>
+            <p className="mt-2 text-center text-xs text-slate-500">
+              Sudah <span className="font-semibold tabular-nums">{jumlahPindah}</span> dari{' '}
+              <span className="font-semibold tabular-nums">{sasaranPindah}</span> kali
+              {tertinggal > 0 && (
+                <span className="text-amber-700"> · tertinggal {tertinggal}</span>
+              )}
+              . Bisa juga dengan menekan <span className="font-mono">spasi</span>. Soal yang sedang
+              terbuka akan dilewati — itu memang seharusnya.
             </p>
           </section>
         </>

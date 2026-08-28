@@ -89,6 +89,13 @@ export function ProfilHasil({ tes }: { tes: TestUntukProfil }) {
         }
         selisihPindah={Number(summary.selisihPindah ?? 0)}
         totalSalah={Number(summary.totalSalah ?? 0)}
+        benarDinilai={
+          summary.benarDinilai === undefined ? undefined : Number(summary.benarDinilai)
+        }
+        salahDinilai={
+          summary.salahDinilai === undefined ? undefined : Number(summary.salahDinilai)
+        }
+        koreksiPindah={summary.koreksiPindah === true}
         normaNama={typeof summary.normaNama === 'string' ? summary.normaNama : null}
         normaVersi={typeof summary.normaVersi === 'number' ? summary.normaVersi : null}
       />

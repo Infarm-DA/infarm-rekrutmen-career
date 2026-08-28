@@ -16,32 +16,18 @@
 
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import {
+  BARIS_KOTAK as BARIS,
+  GARIS_ATAS,
+  KOLOM_KOTAK as KOLOM,
+  soalKraepelinGrid,
+} from '../src/lib/kraepelin-soal';
 
 const TUJUAN = 'prisma/data/kraepelin-grid.txt';
-
-const BARIS = 5;
-const KOLOM = 5;
-/** Angka yang dijumlahkan. Aturannya: tepat dua, tidak kurang tidak lebih. */
-const GARIS_BAWAH = 2;
-/** Pengecoh. Justru inilah yang membuat soal ini menguji ketelitian. */
-const GARIS_ATAS = 4;
 
 function argumen(nama: string): string | null {
   const i = process.argv.indexOf(`--${nama}`);
   return i !== -1 && process.argv[i + 1] ? process.argv[i + 1] : null;
-}
-
-/** xorshift32 — pendek, tanpa dependensi, dan hasilnya sama di mesin mana pun. */
-function acak(benih: number) {
-  let s = benih >>> 0 || 1;
-  return () => {
-    s ^= s << 13;
-    s >>>= 0;
-    s ^= s >> 17;
-    s ^= s << 5;
-    s >>>= 0;
-    return s / 0x1_0000_0000;
-  };
 }
 
 function main() {
@@ -51,30 +37,15 @@ function main() {
   const benih = Number(argumen('benih') ?? 20260818);
   if (!Number.isInteger(jumlah) || jumlah < 5) throw new Error('--jumlah minimal 5.');
 
-  const rnd = acak(benih);
+  // Penyusunnya SATU, dipakai bersama layar kandidat dan engine penilaian.
+  // Menyalinnya ke sini berarti dua penyusun untuk bentuk soal yang sama, dan
+  // yang menyimpang tidak memunculkan error — hanya kunci yang berbeda dari
+  // kotaknya.
   const potongan: string[] = [];
+  const soal = soalKraepelinGrid(benih, jumlah);
 
   for (let n = 1; n <= jumlah; n++) {
-    const angka: number[][] = [];
-    for (let b = 0; b < BARIS; b++) {
-      angka.push(Array.from({ length: KOLOM }, () => 1 + Math.floor(rnd() * 9)));
-    }
-
-    // Posisi tanda diacak tanpa pengulangan supaya tidak ada sel yang mendapat
-    // dua tanda sekaligus — sel seperti itu tidak punya arti yang jelas.
-    const semuaSel = Array.from({ length: BARIS * KOLOM }, (_, i) => i);
-    for (let i = semuaSel.length - 1; i > 0; i--) {
-      const j = Math.floor(rnd() * (i + 1));
-      [semuaSel[i], semuaSel[j]] = [semuaSel[j], semuaSel[i]];
-    }
-
-    const tanda: string[][] = Array.from({ length: BARIS }, () => Array(KOLOM).fill('.'));
-    semuaSel.slice(0, GARIS_BAWAH).forEach((sel) => {
-      tanda[Math.floor(sel / KOLOM)][sel % KOLOM] = 'B';
-    });
-    semuaSel.slice(GARIS_BAWAH, GARIS_BAWAH + GARIS_ATAS).forEach((sel) => {
-      tanda[Math.floor(sel / KOLOM)][sel % KOLOM] = 'A';
-    });
+    const { kotak: angka, tanda } = soal[n - 1];
 
     const baris = angka.map((r, b) =>
       r

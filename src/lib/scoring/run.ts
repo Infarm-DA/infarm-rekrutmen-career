@@ -2,6 +2,7 @@ import { Prisma, ResultStatus } from '@prisma/client';
 import { prisma } from '../prisma';
 import { getScoringEngine } from './registry';
 import { loadActiveNorm } from './norms';
+import { terapkanSoalAcak } from '../kraepelin-soal';
 import type { ScoringInput } from './types';
 
 /**
@@ -36,8 +37,23 @@ export async function calculateAttemptResult(attemptId: string) {
   const def = attempt.testDefinition;
   const norm = await loadActiveNorm(def.id);
 
+  /**
+   * Soal yang BENAR-BENAR dilihat kandidat.
+   *
+   * Untuk test yang soalnya diacak per kandidat (Kraepelin bentuk kotak),
+   * `TestItem.payload` cuma cadangan — kotak yang sesungguhnya disusun dari
+   * `attempt.soalSeed`. Fungsinya sama persis dengan yang dipakai halaman
+   * pengerjaan; kalau di sini disusun sendiri, kandidat mengerjakan kotak yang
+   * berbeda dari yang dinilai, dan itu tidak memunculkan error — hanya skor
+   * yang salah untuk semua orang.
+   *
+   * Benih `null` berarti pakai payload apa adanya: seluruh test lain, dan
+   * attempt lama yang dikerjakan sebelum pengacakan ada.
+   */
+  const items = terapkanSoalAcak(def.items, attempt.soalSeed);
+
   const input: ScoringInput = {
-    items: def.items.map((item) => ({
+    items: items.map((item) => ({
       id: item.id,
       itemNumber: item.itemNumber,
       payload: item.payload,

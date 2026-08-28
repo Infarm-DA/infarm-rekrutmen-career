@@ -8,6 +8,86 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 28 Agustus 2026
 
+### Kraepelin: tombol PINDAH ditekan kandidat, dan soalnya diacak per orang
+
+Dua perubahan sekaligus pada Kraepelin bentuk kotak, keduanya keputusan HRD
+28 Agustus 2026.
+
+**1 · Perpindahan jadi MANUAL.** Sebelumnya sistem memindahkan sendiri tiap 15
+detik. Sekarang aba-abanya tetap dari mesin, tapi yang menekan kandidat —
+persis seperti tes manual, tempat pengawas mengucapkan "pindah" dan peserta
+memindahkan penanya sendiri.
+
+Di layar kandidat: hitungan mundur ke aba-aba berikutnya, tulisan **"TEKAN
+PINDAH SEKARANG"** saat waktunya tiba, tombol PINDAH besar terpisah dari
+deretan angka (bisa juga spasi), dan penghitung **"sudah N dari 31 kali"**
+beserta penanda kalau tertinggal.
+
+Hitungan mundurnya sengaja **ditampilkan** — kebalikan dari rancangan
+18 Agustus yang menyembunyikannya. Kalau kandidat harus menekan sendiri, ia
+harus tahu kapan; menyembunyikannya berarti meminta orang menebak waktu lalu
+menghukumnya karena tebakannya meleset.
+
+**2 · Selisih pindah ikut menentukan nilai.** Sasarannya 31 kali. Kurang
+maupun lebih sama-sama dihitung sebagai jawaban salah:
+
+| Jumlah pindah | Jumlah benar | Jumlah salah |
+|---|---|---|
+| tepat 31 | apa adanya | apa adanya |
+| **kurang** dari 31 | dikurangi sebanyak kekurangannya | ditambah sebanyak itu |
+| **lebih** dari 31 | tidak dikurangi | ditambah sebanyak kelebihannya |
+
+Contoh yang diminta HRD: kandidat menjawab seluruh 130 soal dengan benar tanpa
+menekan pindah sama sekali → **Kecepatan tetap berhenti di 99**, dan 31 jadi
+jawaban salah. Batas 99 terjaga persis seperti orang yang menekan 31 kali.
+
+Kekurangan mengurangi jumlah benar karena soal yang terjawab akibat tidak
+menekan pindah memang tidak pernah jadi haknya. Kelebihan tidak: soal yang bisa
+dijawab sudah berkurang dengan sendirinya, jadi menguranginya lagi berarti
+menghukum dua kali. *Pembagian arah itu bacaan kami atas instruksi HRD —
+kalau kelebihan juga harus mengurangi jumlah benar, sebutkan; yang diubah satu
+baris.*
+
+**3 · Tiap kandidat mendapat kotak angkanya sendiri.** Sebelumnya semua orang
+mengerjakan 130 kotak yang sama persis — jawabannya bisa dihafal dan diedarkan,
+tanpa satu pun tanda saat itu terjadi.
+
+Yang disimpan cuma **satu angka benih** per kandidat, bukan 130 baris soal.
+Kotaknya disusun ulang dari benih itu setiap kali dibutuhkan. Menyusun 130
+kotak makan **1 milidetik** — jadi tidak, ini tidak membebani sistem sama
+sekali.
+
+Kuncinya tetap **tidak pernah disimpan**: sistem menjumlahkan dua angka
+bergaris bawah lalu mengambil satuannya, dihitung ulang dari kotaknya setiap
+kali menilai. Itu sudah begitu sejak awal dan tidak berubah.
+
+**Halaman hasil HRD ikut menyesuaikan.** Kalau nilainya terkoreksi, kartunya
+menyebut angka yang benar-benar dinilai ("99 jawaban benar dari 130, dikoreksi
+jumlah pindah") beserta kotak keterangan yang menyebut berapa kali PINDAH
+ditekan. Angka mentahnya tetap terbaca di tabel bawah — yang turun bukan
+hitungannya, melainkan jumlah pindahnya.
+
+**Yang wajib dijaga:**
+
+- **Ini formula v2; v1 ditinggalkan, tidak dihapus.** Hasil yang pernah
+  dihitung dengan v1 harus tetap bisa dihitung ulang persis sama —
+  `verify:kraepelin-grid` menguncinya, termasuk bahwa angka pembanding di
+  rincian v1 tidak ikut berubah artinya.
+- **Tiga angka yang saling mengikat tetap 130 soal · 8 menit · 15 detik.**
+  Yang menjaga batas 99 sekarang bukan mesin melainkan koreksi di engine.
+- **Benihnya tidak pernah dikirim ke browser** — yang dikirim kotak yang sudah
+  jadi. Benih yang bocor lebih awal memungkinkan seluruh 130 jawaban dihitung
+  di muka.
+- **Penyusun kotaknya satu**, dipakai layar kandidat, engine penilaian, dan
+  skrip pembangkit berkas soal. Kalau ada yang menyusun sendiri, kandidat
+  mengerjakan kotak yang berbeda dari yang dinilai — tanpa satu pun error.
+
+Perlu dijalankan setelah menarik perubahan ini: `npm run db:seed` (memperbarui
+petunjuk tes & versi formula — petunjuk lama menjanjikan perpindahan otomatis
+yang tidak akan pernah datang).
+
+`npm run verify:kraepelin-grid` naik dari 116 jadi **153** pemeriksaan.
+
 ### Naskah ketentuan jadi opsional — form tetap terkirim tanpanya
 
 Sebelum ini naskah adalah **satu-satunya** hal yang bisa menghalangi tautan

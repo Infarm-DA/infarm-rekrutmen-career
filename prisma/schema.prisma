@@ -1297,6 +1297,28 @@ model TestAttempt {
   startedAt   DateTime? @map("started_at")
   /// = startedAt + durationSeconds. SATU-SATUNYA sumber kebenaran waktu habis.
   deadlineAt  DateTime? @map("deadline_at")
+
+  /// Benih penyusun soal, untuk test yang soalnya diacak per kandidat
+  /// (Kraepelin bentuk kotak, 28 Agustus 2026).
+  ///
+  /// Yang disimpan cuma SATU ANGKA, bukan 130 baris soal per kandidat: kotaknya
+  /// disusun ulang dari benih ini setiap kali dibutuhkan, dan penyusunnya
+  /// deterministik (`src/lib/kraepelin-soal.ts`). Menyimpan barisnya akan
+  /// mengotori bank soal — `TestItem` menempel pada `TestDefinition`, bukan pada
+  /// attempt — dan membuat kebijakan "bank soal berversi" kehilangan artinya.
+  ///
+  /// Diisi saat `startAttempt()`, bukan saat attempt dibuat: sebelum tombol
+  /// Mulai ditekan tidak ada yang perlu disusun, dan benih yang sudah ada sejak
+  /// link dibuat berarti soalnya sudah tertentu berhari-hari sebelum dikerjakan.
+  ///
+  /// KOSONG berarti "pakai `TestItem.payload` apa adanya" — jalur attempt lama
+  /// yang dikerjakan sebelum pengacakan ada, dan jalur seluruh test lain yang
+  /// soalnya memang tetap. Hasil lama harus tetap bisa dihitung ulang persis
+  /// seperti saat pertama dinilai.
+  ///
+  /// TIDAK pernah dikirim ke browser. Yang dikirim kotak yang sudah jadi; benih
+  /// yang bocor lebih awal memungkinkan seluruh 130 jawaban dihitung di muka.
+  soalSeed Int? @map("soal_seed")
   submittedAt DateTime? @map("submitted_at")
 
   /// True kalau submit dipaksa server karena deadline terlewat.

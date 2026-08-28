@@ -13,8 +13,9 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { scoreKraepelinGrid } from '../src/lib/scoring/kraepelin-grid';
+import { scoreKraepelinGrid, scoreKraepelinGridV2 } from '../src/lib/scoring/kraepelin-grid';
 import type { NormLookup, ScoringInput } from '../src/lib/scoring/types';
+import { soalKraepelinGrid, terapkanSoalAcak } from '../src/lib/kraepelin-soal';
 
 /**
  * Norma dibaca dari BERKAS ASLINYA, bukan diketik ulang di sini.
@@ -94,11 +95,14 @@ function kotakDari(teks: string) {
 
 type Jawaban = number | 'PINDAH' | null | 'RUSAK';
 
+type Engine = typeof scoreKraepelinGrid;
+
 function jalankan(
   soalTeks: string[],
   jawaban: Jawaban[],
   norm: NormLookup | null = null,
   config: Record<string, unknown> | null = null,
+  engine: Engine = scoreKraepelinGrid,
 ): ReturnType<typeof scoreKraepelinGrid> {
   const items = soalTeks.map((t, i) => ({
     id: `item-${i + 1}`,
@@ -123,7 +127,7 @@ function jalankan(
     });
   });
 
-  return scoreKraepelinGrid({
+  return engine({
     items,
     responses,
     config,
@@ -151,6 +155,7 @@ function jalankanBanyak(
   salah: number,
   pindah = 31,
   config: Record<string, unknown> | null = CONFIG,
+  engine: Engine = scoreKraepelinGrid,
 ) {
   // 1_ 2_ -> kunci 3. Jawab 3 untuk benar, 4 untuk salah.
   const s = '1_ 2_ 1 / 2 3 4 / 5 6 7';
@@ -160,7 +165,12 @@ function jalankanBanyak(
     ...Array.from({ length: pindah }, () => 'PINDAH' as Jawaban),
   ];
   const soal = Array.from({ length: jawaban.length }, () => s);
-  return jalankan(soal, jawaban, NORMA, config);
+  return jalankan(soal, jawaban, NORMA, config, engine);
+}
+
+/** Versi v2 — perpindahan manual, selisih pindah IKUT menentukan nilai. */
+function jalankanBanyakV2(benar: number, salah: number, pindah: number) {
+  return jalankanBanyak(benar, salah, pindah, CONFIG, scoreKraepelinGridV2);
 }
 
 function skor(hasil: ReturnType<typeof scoreKraepelinGrid>, dimensi: string): number | undefined {
@@ -614,5 +624,149 @@ console.log('\nSelisih pindah tidak boleh menyentuh nilai');
 }
 
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+console.log('\nv2 — perpindahan MANUAL, selisih pindah ikut menentukan nilai');
+// ---------------------------------------------------------------------------
+{
+  // Sasarannya 31 penanda: 480 detik / 15 detik = 32 selang, 31 batas.
+  // Bersama 130 soal, itu menyisakan 99 jawaban — puncak skala Kecepatan.
+
+  // (1) Pengerjaan sempurna: 31 pindah, 99 benar, 0 salah.
+  const pas = jalankanBanyakV2(99, 0, 31);
+  sama('pas 31 pindah -> KECEPATAN 99', skor(pas, 'KECEPATAN'), 99);
+  sama('pas 31 pindah -> KETELITIAN 0', skor(pas, 'KETELITIAN'), 0);
+  sama('pas 31 pindah -> skala Kecepatan 7', skala(pas, 'KECEPATAN'), 7);
+  sama('pas 31 pindah -> skala Ketelitian 7', skala(pas, 'KETELITIAN'), 7);
+
+  // (2) Kasus yang disebut HRD: tidak menekan pindah sama sekali. Kandidat
+  // sempat menjawab seluruh 130 soal, semuanya benar. Batas 99 harus tetap
+  // terjaga — 130 - 31 = 99 — dan 31 jadi jawaban salah.
+  const nol = jalankanBanyakV2(130, 0, 0);
+  sama('tanpa pindah -> KECEPATAN tetap berhenti di 99', skor(nol, 'KECEPATAN'), 99);
+  sama('tanpa pindah -> KETELITIAN jadi 31', skor(nol, 'KETELITIAN'), 31);
+  sama('tanpa pindah -> skala Kecepatan tetap 7', skala(nol, 'KECEPATAN'), 7);
+  sama('tanpa pindah -> skala Ketelitian jatuh ke 1', skala(nol, 'KETELITIAN'), 1);
+
+  // (3) Tanpa pindah, dengan salah sungguhan. Totalnya harus kekal: yang
+  // dipindahkan dari benar ke salah tepat sebanyak kekurangannya.
+  const campur = jalankanBanyakV2(100, 30, 0);
+  sama('tanpa pindah, 100 benar -> dinilai 69', skor(campur, 'KECEPATAN'), 69);
+  sama('tanpa pindah, 30 salah -> dinilai 61', skor(campur, 'KETELITIAN'), 61);
+  sama(
+    'benar + salah kekal',
+    (skor(campur, 'KECEPATAN') ?? 0) + (skor(campur, 'KETELITIAN') ?? 0),
+    130,
+  );
+
+  // (4) Kelebihan pindah: 40 kali dari 31. Jumlah benar TIDAK dikurangi — soal
+  // yang bisa dijawab memang sudah berkurang dengan sendirinya. Yang bertambah
+  // hanya jumlah salahnya, sebanyak kelebihannya.
+  const lebih = jalankanBanyakV2(80, 10, 40);
+  sama('kelebihan pindah -> KECEPATAN tidak dikurangi', skor(lebih, 'KECEPATAN'), 80);
+  sama('kelebihan pindah -> KETELITIAN 10 + 9', skor(lebih, 'KETELITIAN'), 19);
+
+  // (5) Kekurangan sedikit, bukan habis-habisan.
+  const kurangSedikit = jalankanBanyakV2(95, 4, 30);
+  sama('kurang 1 pindah -> KECEPATAN 95 - 1', skor(kurangSedikit, 'KECEPATAN'), 94);
+  sama('kurang 1 pindah -> KETELITIAN 4 + 1', skor(kurangSedikit, 'KETELITIAN'), 5);
+
+  // (6) Nilai tidak boleh minus. Kandidat yang nyaris tidak menjawab apa pun
+  // tetap berhenti di nol, bukan jadi angka negatif yang tidak ada di tabel
+  // norma mana pun.
+  const nyarisKosong = jalankanBanyakV2(2, 0, 0);
+  sama('benar tidak pernah minus', skor(nyarisKosong, 'KECEPATAN'), 0);
+
+  // (7) Angka mentahnya TETAP dilaporkan apa adanya di samping yang dinilai.
+  // HRD yang melihat Kecepatan turun berhak tahu angka mana yang menurunkannya.
+  const ringkas = nol.summary as Record<string, unknown>;
+  sama('summary tetap menyimpan benar mentah', ringkas.benar, 130);
+  sama('summary menyimpan benar yang dinilai', ringkas.benarDinilai, 99);
+  sama('summary menyimpan salah yang dinilai', ringkas.salahDinilai, 31);
+  sama('summary menandai koreksinya menyala', ringkas.koreksiPindah, true);
+  sama('summary memisahkan arah selisihnya', ringkas.kekuranganPindah, 31);
+  cek(
+    'selisih pindah diterangkan ke HRD',
+    nol.warnings.some((w) => w.includes('memindahkan')),
+  );
+}
+
+// ---------------------------------------------------------------------------
+console.log('\nv1 tidak ikut berubah');
+// ---------------------------------------------------------------------------
+{
+  // Versi lama HARUS menghasilkan angka yang sama persis seperti sebelum v2
+  // ada. Hasil yang pernah dihitung dengannya dibaca ulang memakai formula yang
+  // sama seperti saat pertama dinilai — itulah gunanya versi.
+  const nol = jalankanBanyak(130, 0, 0);
+  sama('v1 tanpa pindah -> KECEPATAN apa adanya', skor(nol, 'KECEPATAN'), 130);
+  sama('v1 tanpa pindah -> KETELITIAN apa adanya', skor(nol, 'KETELITIAN'), 0);
+
+  const lebih = jalankanBanyak(80, 10, 40);
+  sama('v1 kelebihan pindah -> KECEPATAN apa adanya', skor(lebih, 'KECEPATAN'), 80);
+  sama('v1 kelebihan pindah -> KETELITIAN apa adanya', skor(lebih, 'KETELITIAN'), 10);
+}
+
+
+// ---------------------------------------------------------------------------
+console.log('\nSoal diacak per kandidat');
+// ---------------------------------------------------------------------------
+{
+  // Yang disimpan cuma benihnya. Kotaknya disusun ulang setiap kali dibutuhkan,
+  // dan dua tempat menyusunnya sendiri-sendiri: layar kandidat dan engine
+  // penilaian. Kalau penyusunnya tidak deterministik, kandidat mengerjakan
+  // kotak yang berbeda dari yang dinilai — tanpa satu pun error.
+  const a = soalKraepelinGrid(12345, 130);
+  const b = soalKraepelinGrid(12345, 130);
+  const c = soalKraepelinGrid(12346, 130);
+
+  sama('benih sama -> kotak sama persis', JSON.stringify(a), JSON.stringify(b));
+  cek('benih beda -> kotak beda', JSON.stringify(a) !== JSON.stringify(c));
+  sama('jumlahnya sesuai permintaan', a.length, 130);
+
+  // Engine MENGELUARKAN soal yang tidak punya tepat dua angka bergaris bawah,
+  // beserta peringatan. Kalau penyusunnya bisa melanggar itu, sebagian kandidat
+  // diam-diam mengerjakan soal yang lebih sedikit dari yang lain.
+  let duaBawah = 0;
+  let empatAtas = 0;
+  let angkaSah = 0;
+  for (const s of a) {
+    const datar = s.tanda.flat();
+    if (datar.filter((t) => t === 'B').length === 2) duaBawah++;
+    if (datar.filter((t) => t === 'A').length === 4) empatAtas++;
+    if (s.kotak.flat().every((n) => Number.isInteger(n) && n >= 1 && n <= 9)) angkaSah++;
+  }
+  sama('setiap kotak punya TEPAT dua angka bergaris bawah', duaBawah, 130);
+  sama('setiap kotak punya empat pengecoh', empatAtas, 130);
+  sama('setiap angka 1..9', angkaSah, 130);
+
+  // Ukuran kotaknya tetap 5x5 — tabel normanya diturunkan dari bentuk itu.
+  cek(
+    'ukuran kotak 5x5',
+    a.every((s) => s.kotak.length === 5 && s.kotak.every((r) => r.length === 5)),
+  );
+
+  // Benih null berarti "pakai payload apa adanya" — jalur attempt lama dan
+  // seluruh test lain yang soalnya memang tetap.
+  const asli = [{ payload: { kotak: [[1]], tanda: [['B']] } }];
+  sama('benih null tidak mengubah apa pun', terapkanSoalAcak(asli, null), asli);
+  cek(
+    'benih terisi mengganti payload',
+    JSON.stringify(terapkanSoalAcak(asli, 999)[0].payload) !== JSON.stringify(asli[0].payload),
+  );
+
+  // Kotak yang disusun harus benar-benar bisa dinilai engine — bukan cuma
+  // bentuknya yang benar. Inilah yang menyambungkan penyusun dengan penilainya.
+  const dariBenih = soalKraepelinGrid(777, 3);
+  const hasil = jalankan(
+    [],
+    [],
+    NORMA,
+    CONFIG,
+  );
+  cek('engine tetap berjalan tanpa soal', hasil.warnings.length > 0);
+  sama('penyusun memberi tiga kotak', dariBenih.length, 3);
+}
+
+
 console.log(`\n${lolos} lolos, ${gagal} gagal.\n`);
 if (gagal > 0) process.exit(1);

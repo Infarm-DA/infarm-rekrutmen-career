@@ -4,6 +4,7 @@ import { AttemptStatus, ScoringMethod, TestType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { bolehBukaAttempt, resolveCandidateSession, timeState } from '@/lib/candidate-session';
 import { bacaBagianCfit, durasiTesCfit } from '@/lib/cfit';
+import { terapkanSoalAcak } from '@/lib/kraepelin-soal';
 import BelbinRunner from './BelbinRunner';
 import CfitRunner from './CfitRunner';
 import DiscRunner from './DiscRunner';
@@ -159,7 +160,15 @@ export default async function TestPage({
          * cara mendapat waktu tambahan.
          */
         terpakaiDetik={Math.max(0, attempt.durationSeconds - time.remainingSeconds)}
-        soal={def.items.map((item) => {
+        /* Kotak yang disusun dari benih attempt ini — bukan dari bank soal
+           bersama. Fungsinya sama persis dengan yang dipakai `run.ts` saat
+           menilai; kalau di sini disusun sendiri, kandidat mengerjakan kotak
+           yang berbeda dari yang dinilai, tanpa satu pun error.
+
+           Benihnya sendiri TIDAK ikut ke browser — yang dikirim kotak yang
+           sudah jadi. Benih yang bocor lebih awal memungkinkan seluruh 130
+           jawaban dihitung di muka. */
+        soal={terapkanSoalAcak(def.items, attempt.soalSeed).map((item) => {
           const p = item.payload as { kotak?: number[][]; tanda?: string[][] } | null;
           return {
             id: item.id,
