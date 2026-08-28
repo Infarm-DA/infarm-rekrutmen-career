@@ -252,6 +252,7 @@ export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
         posisi: tautan.posisi,
         link: tautan.link,
         berlakuSampai: tautan.berlakuSampai,
+        adaNaskah: tautan.adaNaskah,
       });
 
       await catatKirim({

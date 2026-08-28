@@ -24,7 +24,15 @@ import {
  */
 
 export type PaketScreening = {
-  /** Versi naskah yang akan dikirim. Null berarti ada yang menghalangi. */
+  /**
+   * Versi naskah yang akan dikirim. **Null adalah keadaan yang SAH**
+   * (28 Agustus 2026): sebagian lowongan memang tidak memakai naskah
+   * ketentuan, dan tautannya tetap terbit tanpa itu.
+   *
+   * Sebelumnya null berarti "ada yang menghalangi". Kalau ada kode lama yang
+   * masih membacanya begitu, ia sekarang menolak tautan yang seharusnya boleh
+   * terbit — periksa `halangan`, jangan periksa kolom ini.
+   */
   naskah: BarisNaskah | null;
   /**
    * Versi form yang akan dikirim, urut sesuai paket — **ujian tulis IKUT di
@@ -43,15 +51,25 @@ export type PaketScreening = {
    * Kosong berarti tautan bisa diterbitkan. Sengaja daftar, bukan satu pesan:
    * HRD yang harus menekan tombolnya tiga kali untuk menemukan tiga kekurangan
    * akan berhenti membaca pesannya.
+   *
+   * **Sejak 28 Agustus 2026 tidak ada lagi yang mengisinya.** Naskah dulu
+   * satu-satunya penghalang, dan sekarang ia opsional. Bidangnya sengaja
+   * DIPERTAHANKAN, bukan dibuang: seluruh layar sudah membacanya dan
+   * menampilkan isinya, jadi penghalang berikutnya — apa pun itu — punya
+   * tempat yang sudah terpasang di mana-mana. Membuangnya lalu memasangnya
+   * kembali nanti berarti ada satu layar yang akan tertinggal.
    */
   halangan: string[];
   /**
-   * Form yang ada di paket tapi belum punya versi terbit. TIDAK menghalangi —
-   * ia dilewati, dan dilewatinya disebutkan.
+   * Yang ada di paket tapi belum punya versi terbit — form, ujian, **dan sejak
+   * 28 Agustus 2026 naskah juga**. TIDAK menghalangi: ia dilewati, dan
+   * dilewatinya disebutkan namanya.
    *
-   * Dibedakan dari `halangan` karena tindakannya berbeda: yang di sini boleh
-   * dibiarkan (HRD masih menyusun pertanyaannya) sementara yang di halangan
-   * membuat tautannya tidak berarti apa pun.
+   * Naskah yang DIPILIH tapi belum terbit tetap disebut di sini, berbeda dari
+   * lowongan yang memang tidak memilih naskah sama sekali. Yang pertama
+   * pekerjaan setengah jadi — seseorang bermaksud mengirimkan naskah itu dan
+   * naskahnya tidak akan sampai; yang kedua keputusan, dan tidak ada yang perlu
+   * dikabarkan.
    */
   dilewati: string[];
 };
@@ -101,19 +119,21 @@ export async function paketScreening(positionId: string | null): Promise<PaketSc
   const halangan: string[] = [];
   const dilewati: string[] = [];
 
+  // Lowongan tanpa naskah TIDAK dihalangi (28 Agustus 2026). Sebagian lowongan
+  // memang tidak memakai naskah ketentuan, dan formnya tetap harus bisa dikirim.
+  // Tidak ada yang dikabarkan di sini pula: ia keputusan, bukan kelalaian, dan
+  // peringatan yang muncul pada keadaan yang disengaja berhenti dibaca orang.
   let naskah: BarisNaskah | null = null;
-  if (!posisi.naskahId) {
-    halangan.push(
-      `Lowongan “${posisi.name}” belum punya naskah perjanjian. Pilih naskahnya di halaman Lowongan — ` +
-        'form tanpa naskah tidak menyetujui apa pun.',
-    );
-  } else {
+  if (posisi.naskahId) {
     naskah = await naskahAktif(posisi.naskahId);
     if (!naskah) {
-      halangan.push(
-        `Naskah perjanjian untuk lowongan “${posisi.name}” belum punya versi yang terbit. ` +
-          'Terbitkan dulu di halaman Dokumen & Form — draf tidak bisa dibuka kandidat mana pun.',
-      );
+      // Ini yang tetap dikabarkan: ada yang BERMAKSUD mengirimkan naskah, dan
+      // naskahnya tidak akan sampai. Dilewati, bukan menghalangi.
+      const akar = await prisma.agreementDoc.findUnique({
+        where: { id: posisi.naskahId },
+        select: { judul: true },
+      });
+      dilewati.push(`${akar?.judul?.trim() || 'Naskah tanpa judul'} (naskah, belum terbit)`);
     }
   }
 
@@ -157,33 +177,34 @@ async function paketTanpaLowongan(): Promise<PaketScreening> {
   });
   const keluarga = [...new Set(aktif.map(kunciKeluarga))];
 
-  if (keluarga.length === 0) {
-    return {
-      naskah: null,
-      forms: [],
-      halangan: [
-        'Belum ada naskah perjanjian yang terbit. Susun dan terbitkan dulu di halaman Dokumen & Form.',
-      ],
-      dilewati: [],
-    };
+  // Satu naskah di seluruh pustaka: tidak ada yang bisa tertukar, jadi itu yang
+  // dipakai. Formnya tetap kosong — paket form menempel pada lowongan, dan
+  // lowongannya belum ada.
+  if (keluarga.length === 1) {
+    return { naskah: await naskahAktif(keluarga[0]), forms: [], halangan: [], dilewati: [] };
   }
 
-  if (keluarga.length > 1) {
-    return {
-      naskah: null,
-      forms: [],
-      halangan: [
-        'Lamaran ini belum terhubung ke lowongan mana pun, dan di pustaka ada ' +
-          `${keluarga.length} naskah perjanjian — tidak ada dasar untuk memilih salah satunya. ` +
-          'Tetapkan lowongannya dulu di halaman Progress rekrutmen.',
-      ],
-      dilewati: [],
-    };
-  }
-
-  // Satu naskah di seluruh pustaka: tidak ada yang bisa tertukar. Formnya tetap
-  // kosong — paket form menempel pada lowongan, dan lowongannya belum ada.
-  return { naskah: await naskahAktif(keluarga[0]), forms: [], halangan: [], dilewati: [] };
+  // Tidak ada naskah, atau ada beberapa dan tidak ada dasar untuk memilih salah
+  // satunya. Keduanya sekarang TANPA NASKAH, bukan ditolak (28 Agustus 2026).
+  //
+  // Sebelum naskah jadi opsional, menolak memang benar: satu-satunya alternatif
+  // adalah menebak naskah mana, dan naskah yang salah kirim tidak memunculkan
+  // error — orang menyetujui perjanjian yang bukan untuk posisinya. Sekarang
+  // ada alternatif ketiga yang tidak menebak apa pun, yaitu tidak mengirimkan
+  // naskah sama sekali. Yang diterima kandidat cuma empat isian baku, dan itu
+  // memang seluruh isi tautan untuk lamaran yang lowongannya belum ditetapkan.
+  return {
+    naskah: null,
+    forms: [],
+    halangan: [],
+    dilewati:
+      keluarga.length > 1
+        ? [
+            `naskah — ada ${keluarga.length} di pustaka dan lamaran ini belum terhubung ke lowongan mana pun, ` +
+              'jadi tidak ada dasar untuk memilih salah satunya. Tetapkan lowongannya di halaman Progress rekrutmen.',
+          ]
+        : [],
+  };
 }
 
 /**
@@ -432,7 +453,7 @@ export type RingkasLowongan = {
  * sini hanya menampilkan.
  */
 export async function ringkasSemuaLowongan(): Promise<RingkasLowongan[]> {
-  const [posisi, naskahTerbit, formTerbit, judulAkarForm] = await Promise.all([
+  const [posisi, naskahTerbit, formTerbit, judulAkarForm, judulAkarNaskah] = await Promise.all([
     prisma.position.findMany({
       orderBy: [{ isActive: 'desc' }, { name: 'asc' }],
       select: {
@@ -466,9 +487,12 @@ export async function ringkasSemuaLowongan(): Promise<RingkasLowongan[]> {
       where: { akarId: null },
       select: { id: true, judul: true, ujian: true },
     }),
+    // Judul baris AKAR naskah, untuk naskah yang dipilih tapi belum terbit.
+    prisma.agreementDoc.findMany({ where: { akarId: null }, select: { id: true, judul: true } }),
   ]);
 
   const naskahPer = new Map(naskahTerbit.map((n) => [kunciKeluarga(n), n.judul]));
+  const akarNaskahPer = new Map(judulAkarNaskah.map((n) => [n.id, n.judul]));
   const formPer = new Map(formTerbit.map((f) => [kunciKeluarga(f), f]));
   const akarPer = new Map(judulAkarForm.map((f) => [f.id, f]));
 
@@ -477,32 +501,29 @@ export async function ringkasSemuaLowongan(): Promise<RingkasLowongan[]> {
   return posisi.map((p) => {
     const halangan: string[] = [];
 
+    // Ujian dipisahkan dari form di sini, bukan dibiarkan tercampur: yang
+    // dibaca HRD sebelum menekan kirim adalah "orang ini akan menerima form apa
+    // dan ujian apa", dan satu daftar gabungan tidak bisa menjawabnya. Yang
+    // DILEWATI sengaja tidak ikut dipisah — sebabnya sama untuk ketiganya (belum
+    // ada versi yang terbit) dan tindakannya juga sama.
+    const forms: string[] = [];
+    const ujian: string[] = [];
+    const dilewati: string[] = [];
+
+    // Sejalan dengan `paketScreening()`: tanpa naskah bukan halangan, sedangkan
+    // naskah yang dipilih tapi belum terbit tetap disebut sebagai dilewati.
     let naskah: string | null = null;
-    if (!p.naskahId) {
-      halangan.push(
-        `Lowongan “${p.name}” belum punya naskah perjanjian. Pilih naskahnya di halaman ` +
-          'Lowongan — form tanpa naskah tidak menyetujui apa pun.',
-      );
-    } else {
+    if (p.naskahId) {
       const judul = naskahPer.get(p.naskahId);
       if (judul === undefined) {
-        halangan.push(
-          `Naskah perjanjian untuk lowongan “${p.name}” belum punya versi yang terbit. ` +
-            'Terbitkan dulu di halaman Dokumen & Form — draf tidak bisa dibuka kandidat mana pun.',
+        dilewati.push(
+          `${bersih(akarNaskahPer.get(p.naskahId), 'Naskah tanpa judul')} (naskah, belum terbit)`,
         );
       } else {
         naskah = bersih(judul, '(belum diberi judul)');
       }
     }
 
-    // Ujian dipisahkan dari form di sini, bukan dibiarkan tercampur: yang
-    // dibaca HRD sebelum menekan kirim adalah "orang ini akan menerima form apa
-    // dan ujian apa", dan satu daftar gabungan tidak bisa menjawabnya. Yang
-    // DILEWATI sengaja tidak ikut dipisah — sebabnya sama untuk keduanya (belum
-    // ada versi yang terbit) dan tindakannya juga sama.
-    const forms: string[] = [];
-    const ujian: string[] = [];
-    const dilewati: string[] = [];
     for (const f of p.screeningForms) {
       const terbit = formPer.get(f.formId);
       if (terbit === undefined) {

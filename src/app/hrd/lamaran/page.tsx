@@ -7,7 +7,6 @@ import { formatDateTime } from '@/lib/labels';
 import { tahapLamaran } from '@/lib/tahap';
 import { ringkasSemuaLowongan } from '@/lib/screening-paket';
 import { daftarPaketPosisi, daftarPosisi } from '@/lib/posisi';
-import { jumlahNaskahSiap } from '@/lib/screening-store';
 import LamaranList, { type LamaranItem, type TestOption } from './LamaranList';
 import SyncButton from './SyncButton';
 import ImporGlints from './ImporGlints';
@@ -167,7 +166,6 @@ export default async function LamaranPage() {
     tests,
     posisi,
     paketPosisi,
-    formScreening,
     lowongan,
   ] = await Promise.all([
     // (1) Kotak masuk: yang terbaru, dibatasi. Inilah satu-satunya bagian yang
@@ -207,7 +205,6 @@ export default async function LamaranPage() {
     }),
     daftarPosisi(),
     daftarPaketPosisi(),
-    jumlahNaskahSiap(),
     // Apa yang akan diterima orang kalau ditetapkan pada tiap lowongan —
     // naskah, form, dan paket tesnya. Dibaca sekali di sini supaya jendela
     // "Tandai lolos CV" bisa menampilkannya seketika, tanpa satu perjalanan
@@ -538,7 +535,6 @@ export default async function LamaranPage() {
           paketPosisi={paketPosisi}
           lowongan={lowongan}
           penolakanMenyala={kirim.penolakanMenyala}
-          formScreeningSiap={formScreening > 0}
           totalLamaran={totalLamaran}
           // `prosesTerpotong` diteruskan apa adanya, bukan disimpulkan di layar:
           // hanya di sini yang tahu berapa baris yang benar-benar dikembalikan

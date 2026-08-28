@@ -60,10 +60,19 @@ export default function PustakaScreening({
 }) {
   const [tab, setTab] = useState<Tab>('NASKAH');
 
-  // Lowongan yang masih dibuka tapi belum memilih naskah. Ditampilkan sebagai
-  // angka pada tab karena tab yang isinya "ada yang perlu dikerjakan" tidak
-  // terbaca dari judulnya — dan tautan screening lowongan itu akan ditolak.
-  const belumLengkap = lowongan.filter((l) => l.aktif && l.naskahId === null).length;
+  // Lowongan yang masih dibuka DAN naskahnya dipilih tapi belum terbit.
+  //
+  // Bukan lagi "belum memilih naskah" (28 Agustus 2026): tanpa naskah adalah
+  // keadaan yang sah, dan menandainya amber selamanya membuat angka amber itu
+  // berhenti berarti apa-apa. Yang masih ditandai adalah pekerjaan setengah
+  // jadi — seseorang bermaksud mengirimkan naskah, dan naskahnya tidak akan
+  // sampai ke kandidat mana pun.
+  const belumLengkap = lowongan.filter(
+    (l) =>
+      l.aktif &&
+      l.naskahId !== null &&
+      pilihanNaskah.find((n) => n.akarId === l.naskahId)?.versiAktif === null,
+  ).length;
 
   const butir: ButirTab<Tab>[] = [
     {

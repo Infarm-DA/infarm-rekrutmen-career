@@ -247,7 +247,9 @@ export default function PemetaanManager({
                   >
                     <span className="block">
                       {l.nama}
-                      {l.naskahId === null && ' ⚠'}
+                      {l.naskahId !== null &&
+                        pilihanNaskah.find((n) => n.akarId === l.naskahId)?.versiAktif === null &&
+                        ' ⚠'}
                       {draf[l.id] && ' •'}
                     </span>
                     <span
@@ -290,7 +292,8 @@ export default function PemetaanManager({
             <div>
               <p className={labelIsian}>1 · Pilih naskah ketentuan</p>
               <p className={catatan}>
-                Yang disetujui kandidat sebelum tes. <strong>Satu</strong> per lowongan.
+                Yang disetujui kandidat sebelum tes. <strong>Satu</strong> per lowongan, dan{' '}
+                <strong>boleh kosong</strong>.
               </p>
               <select
                 value={isi.naskahId}
@@ -314,10 +317,15 @@ export default function PemetaanManager({
                 </p>
               )}
 
-              {isi.naskahId === '' && pilihanNaskah.length > 0 && (
-                <p className={kotakAmber}>
-                  Tanpa naskah, <strong>tautan screening untuk lowongan ini akan ditolak</strong>{' '}
-                  beserta keterangannya. Lamaran tetap bisa masuk seperti biasa.
+              {/* Tanpa naskah BUKAN peringatan lagi (28 Agustus 2026): sebagian
+                  lowongan memang tidak memakai naskah ketentuan, dan tautannya
+                  tetap terbit. Kotak amber pada keadaan yang disengaja cuma
+                  membuat orang berhenti membaca kotak amber. */}
+              {isi.naskahId === '' && (
+                <p className={catatan}>
+                  Boleh <strong>dikosongkan</strong>. Tautan screeningnya tetap terbit — yang
+                  diterima kandidat langsung isian datanya dan formnya, tanpa halaman perjanjian
+                  dan tanpa tombol persetujuan.
                 </p>
               )}
 
@@ -550,7 +558,9 @@ export default function PemetaanManager({
                       )}
                     </>
                   ) : (
-                    <span className="text-amber-300">⚠ belum dipilih — tautan akan ditolak</span>
+                    <span className="text-white/50">
+                      Tanpa naskah — kandidat langsung ke isian dan formnya.
+                    </span>
                   )}
                 </Ringkas>
 

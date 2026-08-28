@@ -194,11 +194,11 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
   // tiap lowongan punya naskah dan paketnya sendiri, dan yang menentukan isi
   // tautan ini adalah lowongan yang dilamar orangnya.
   const paket = await paketScreening(input.positionId ?? null);
-  if (paket.halangan.length > 0 || !paket.naskah) {
-    throw new ScreeningError(
-      paket.halangan.join(' ') ||
-        'Naskah perjanjian untuk lowongan ini belum siap, jadi tautannya belum bisa diterbitkan.',
-    );
+  // Naskah TIDAK lagi diperiksa di sini (28 Agustus 2026). Lowongan yang memang
+  // tidak memakai naskah ketentuan tetap boleh mengirim formnya; yang menahan
+  // hanya `halangan`, dan sekarang tidak ada satu pun yang mengisinya.
+  if (paket.halangan.length > 0) {
+    throw new ScreeningError(paket.halangan.join(' '));
   }
 
   const hari = input.validForDays ?? MASA_BERLAKU_BAWAAN;
@@ -206,8 +206,8 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
     throw new ScreeningError('Masa berlaku tautan harus 1–90 hari.');
   }
 
-  // Disalin ke satu nama supaya penyempitan tipenya ikut masuk ke dalam
-  // transaksi di bawah — pemeriksa tipe melupakannya begitu masuk closure.
+  // Disalin ke satu nama supaya pembacaannya di dalam transaksi tidak berubah
+  // di tengah jalan. Boleh null — lihat catatan pada `PaketScreening.naskah`.
   const naskah = paket.naskah;
 
   const token = issueScreeningToken();
@@ -232,7 +232,7 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
 
     return tx.screeningSubmission.create({
       data: {
-        agreementId: naskah.id,
+        agreementId: naskah?.id ?? null,
         forms: {
           create: paket.forms.map((f, i) => ({ formId: f.id, sequence: i + 1 })),
         },
@@ -255,8 +255,9 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
     id: dibuat.id,
     link: buildScreeningLink(token.publicToken),
     expiresAt: dibuat.expiresAt,
-    naskahJudul: naskah.judul,
-    naskahVersi: naskah.version,
+    /** Judul naskah yang ikut terkirim; null berarti tautannya tanpa naskah. */
+    naskahJudul: naskah?.judul ?? null,
+    naskahVersi: naskah?.version ?? null,
     /** Judul form yang ikut terkirim. Dipakai layar HRD menuliskan apa yang
      *  benar-benar diterima orangnya — "tautan terkirim" tanpa keterangan isinya
      *  tidak bisa diperiksa siapa pun. */
@@ -425,13 +426,15 @@ export async function simpanPersetujuan(
       agreedAt: new Date(),
       agreedIp: jejak.ip?.slice(0, 100) ?? null,
       agreedUserAgent: jejak.userAgent?.slice(0, 300) ?? null,
-      naskahHash: sidikNaskah(tautan.agreement.naskah),
+      // Null kalau tautannya tanpa naskah — tidak ada dokumen yang bisa disidik,
+      // dan sidik atas teks kosong akan terbaca seolah ada naskahnya.
+      naskahHash: tautan.agreement ? sidikNaskah(tautan.agreement.naskah) : null,
     },
   });
 
   if (hasil.count === 0) throw new JawabanError(pesanTolak('SUDAH_DIJAWAB'));
 
-  return { pesanSelesai: tautan.agreement.pesanSelesai };
+  return { pesanSelesai: tautan.agreement?.pesanSelesai ?? null };
 }
 
 /**
@@ -600,6 +603,9 @@ export async function tautanUntukKirimUlang(submissionId: string) {
       tokenId: true,
       expiresAt: true,
       namaTujuan: true,
+      // Cukup id-nya: yang ditanyakan surat cuma "tautan ini memuat naskah atau
+      // tidak", bukan naskah yang mana.
+      agreementId: true,
       position: { select: { name: true } },
       application: { select: { positionApplied: true } },
     },
@@ -615,6 +621,8 @@ export async function tautanUntukKirimUlang(submissionId: string) {
     // sini tidak mengubah isi formnya — form-nya sudah dibekukan sejak tautan
     // ini diterbitkan.
     posisi: baris.position?.name ?? baris.application?.positionApplied ?? null,
+    /** Dibaca dari baris tautannya sendiri — naskah dibekukan di sana saat terbit. */
+    adaNaskah: baris.agreementId !== null,
   };
 }
 

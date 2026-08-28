@@ -163,6 +163,25 @@ export function nomorPertanyaan(daftar: { bentuk: BentukJawaban }[]): (number | 
   return daftar.map((p) => (adalahJudul(p.bentuk) ? null : ++n));
 }
 
+/**
+ * Tulisan layar untuk tautan screening TANPA naskah ketentuan (28 Agu 2026).
+ *
+ * Bukan pelanggaran aturan "jangan mengarang teks": yang tidak boleh dikarang
+ * adalah isi dokumen dan angka psikometri. Ini tulisan tombol dan judul
+ * halaman — tanpa naskah, tidak ada `labelSetuju` yang bisa dibaca dari mana
+ * pun, dan tombol tanpa tulisan tidak bisa ditekan siapa pun.
+ *
+ * Tulisannya sengaja **tidak menyiratkan persetujuan atas apa pun**: "Kirim
+ * jawaban", bukan "Saya setuju". Di tautan ini kandidat memang tidak menyetujui
+ * dokumen apa pun, dan tombol yang mengatakan sebaliknya membuat catatan
+ * persetujuan yang tidak pernah terjadi.
+ */
+export const TANPA_NASKAH = {
+  judul: 'Form screening',
+  labelSetuju: 'Kirim jawaban',
+  labelTolak: 'Saya tidak bersedia melanjutkan',
+} as const;
+
 // ============================================================
 // RUPIAH
 // ============================================================

@@ -78,7 +78,15 @@ export default async function ScreeningPage() {
   // yang benar.
   const lowonganAktif = posisi.filter((p) => p.isActive);
   const lowonganTotal = lowonganAktif.length;
-  const lowonganTanpaNaskah = lowonganAktif.filter((p) => p.naskahId === null).length;
+  // Naskah yang DIPILIH tapi belum punya versi terbit. Bukan lagi "belum
+  // memilih naskah" (28 Agustus 2026) — tanpa naskah adalah keadaan yang sah,
+  // dan peringatan yang muncul pada keadaan yang disengaja berhenti dibaca.
+  const naskahBerlaku = new Set(
+    naskah.filter((n) => n.isActive && n.publishedAt !== null).map(kunciKeluarga),
+  );
+  const lowonganNaskahBelumTerbit = lowonganAktif.filter(
+    (p) => p.naskahId !== null && !naskahBerlaku.has(p.naskahId),
+  ).length;
   // Daftar pilihan jenjang & posisi di form kandidat berasal dari rincian
   // lowongan. Kalau belum ada satu pun yang dirinci, tautan tetap terbit tapi
   // kandidat menemukan dua kotak pilihan yang kosong — dan itu tidak
@@ -219,8 +227,6 @@ export default async function ScreeningPage() {
   const keluargaUjian = keluargaForm.filter((k) => k.ujian);
   const keluargaFormBiasa = keluargaForm.filter((k) => !k.ujian);
 
-  const naskahTerbit = keluargaNaskah.filter((k) => k.versi.some((v) => v.dipakai)).length;
-
   /**
    * Daftar pilihan untuk tab Pemetaan, diturunkan dari keluarga yang sudah
    * disusun di atas — bukan dari `pilihanPustaka()`.
@@ -267,15 +273,21 @@ export default async function ScreeningPage() {
       */}
       <Rincian judul="Cara kerja halaman ini" className="mt-4">
         <p>
-          Satu lowongan memakai <strong>satu naskah ketentuan</strong>, boleh memakai{' '}
-          <strong>beberapa form</strong>, dan punya <strong>paket tesnya sendiri</strong>. Kandidat
-          menerima <strong>satu tautan</strong> yang memuat naskah dan formnya berurutan.
-          Pemilihannya di tab <strong>Pemetaan lowongan</strong>.
+          Satu lowongan memakai <strong>paling banyak satu naskah ketentuan</strong>, boleh
+          memakai <strong>beberapa form</strong> dan <strong>beberapa ujian tulis</strong>, serta
+          punya <strong>paket tesnya sendiri</strong>. Kandidat menerima{' '}
+          <strong>satu tautan</strong> yang memuat semuanya berurutan. Pemilihannya di tab{' '}
+          <strong>Pemetaan lowongan</strong>.
         </p>
         <p>
           Lowongannya sendiri — namanya, jenjang, posisi, masa buka, jumlah yang dicari — diatur di
           halaman <strong>Lowongan</strong>. Yang diatur di sini hanya dokumen apa yang dikirimkan
           kepadanya.
+        </p>
+        <p>
+          <strong>Naskah ketentuan boleh dikosongkan.</strong> Lowongan yang tidak memakainya
+          tetap bisa mengirim tautan screening — kandidat langsung menemukan isian datanya dan
+          formnya, tanpa halaman perjanjian dan tanpa tombol persetujuan.
         </p>
         <p>
           Versi yang sudah terbit <strong>tidak bisa diedit</strong>. Kandidat yang menekan “setuju”
@@ -289,32 +301,25 @@ export default async function ScreeningPage() {
       </Rincian>
 
       <div className="mt-3 space-y-3">
-        {naskahTerbit === 0 && (
-          <Peringatan
-            ringkas={
-              <>
-                <strong>Belum ada naskah yang terbit,</strong> jadi tautan screening belum bisa
-                dikirim ke siapa pun.
-              </>
-            }
-          >
-            Susun satu naskah di bawah, terbitkan, lalu pasangkan ke lowongannya di tab{' '}
-            <strong>Pemetaan lowongan</strong>.
-          </Peringatan>
-        )}
-
-        {naskahTerbit > 0 && lowonganTanpaNaskah > 0 && (
+        {/* Naskah yang belum terbit padahal sudah dipasang di lowongan. Inilah
+            satu-satunya keadaan naskah yang masih diperingatkan sejak naskah
+            jadi opsional (28 Agustus 2026): seseorang bermaksud mengirimkan
+            naskah itu, dan naskahnya tidak akan sampai ke siapa pun — tanpa
+            error, tanpa penolakan. Tidak adanya naskah sama sekali BUKAN
+            peringatan; itu keadaan yang sah dan sering disengaja. */}
+        {lowonganNaskahBelumTerbit > 0 && (
           <Peringatan
             ringkas={
               <>
                 <strong>
-                  {lowonganTanpaNaskah} lowongan yang masih dibuka belum memilih naskah.
+                  {lowonganNaskahBelumTerbit} lowongan memakai naskah yang belum terbit.
                 </strong>
               </>
             }
           >
-            Tautan screening untuk lowongan itu akan ditolak beserta keterangannya — pilih naskahnya
-            di tab <strong>Pemetaan lowongan</strong>.
+            Tautannya <strong>tetap terbit</strong>, hanya tanpa naskah itu — kandidat langsung
+            menemukan isian datanya. Terbitkan naskahnya di tab{' '}
+            <strong>Naskah ketentuan</strong> kalau memang harus ikut terkirim.
           </Peringatan>
         )}
 

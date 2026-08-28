@@ -801,8 +801,16 @@ model ScreeningSubmission {
   /// membaca naskah yang baru terbit besok — naskah yang tidak pernah
   /// dimaksudkan untuknya. Ini sejalan dengan sesi tes: mengganti tes yang aktif
   /// tidak mengubah link yang sudah terbit.
-  agreementId String       @map("agreement_id")
-  agreement   AgreementDoc @relation(fields: [agreementId], references: [id])
+  /// KOSONG kalau lowongannya memang tidak memakai naskah ketentuan
+  /// (28 Agustus 2026). Sebelumnya naskah wajib, dan ia satu-satunya hal yang
+  /// bisa menghalangi tautan screening terbit.
+  ///
+  /// Akibat yang harus diingat: pada tautan tanpa naskah, `status = SETUJU`
+  /// berarti **"mengirim jawabannya"**, bukan "menyetujui sesuatu" — tidak ada
+  /// dokumen yang disetujui, jadi `naskahHash` juga null. Layar mana pun yang
+  /// menuliskan "menyetujui perjanjian" harus memeriksa kolom ini dulu.
+  agreementId String?       @map("agreement_id")
+  agreement   AgreementDoc? @relation(fields: [agreementId], references: [id])
 
   /// Form pertanyaan yang ikut dikirim lewat tautan ini, urut. Boleh KOSONG —
   /// naskah + empat isian baku sudah sah sebagai form screening.

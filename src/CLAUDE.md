@@ -949,12 +949,14 @@ tidak punya cara mengetahui yang mana. `pertanyaanTautan()` di
 `screening-link.ts` yang meratakannya.
 
 **Paket form yang KOSONG bukan kelalaian.** Empat isian baku selalu ikut, jadi
-tautan berisi naskah + empat isian sudah sah dikirim — dan itu memang bentuk
-yang berlaku sebelum pustaka form ada. Yang **menghalangi** hanya naskah:
-lowongan tanpa naskah, atau naskah yang belum punya versi terbit, membuat
-`terbitkanTautan()` menolak beserta kalimat yang menyebut halaman mana yang harus
-dibuka. Form yang ada di paket tapi belum terbit **dilewati**, bukan menghalangi,
-dan yang dilewati disebutkan namanya.
+tautan berisi empat isian saja sudah sah dikirim — dan itu memang bentuk yang
+berlaku sebelum pustaka form ada.
+
+**Sejak 28 Agustus 2026 TIDAK ADA LAGI yang menghalangi penerbitan tautan.**
+Naskah dulu satu-satunya penghalang, dan sekarang ia opsional — lihat "Naskah
+ketentuan OPSIONAL" di bawah. Naskah, form, maupun ujian yang ada di paket tapi
+belum punya versi terbit **dilewati**, bukan menghalangi, dan yang dilewati
+disebutkan namanya.
 
 **Pustaka berangkat kosong, dan tidak diisi contoh** (keputusan 22 Agustus 2026).
 Pertanyaan kompetensi adalah alat penilaian — orang digugurkan berdasarkan
@@ -1036,6 +1038,117 @@ benar bukan menaikkan angkanya melainkan memeriksa tiga tempat lebih dulu:
 `FormScreeningKandidat.tsx`, `periksaIsianKandidat()`, dan `TinjauJawaban.tsx`.
 Bentuk yang lolos ke database tapi tidak dikenal layar muncul sebagai kotak
 isian polos yang jawabannya tidak pernah diperiksa — tanpa satu error pun.
+
+##### Naskah ketentuan OPSIONAL (28 Agustus 2026)
+
+Sebelum ini naskah adalah **satu-satunya** hal yang bisa menghalangi tautan
+screening terbit. Sekarang tidak ada yang menghalanginya sama sekali.
+
+| Keadaan | Dulu | Sekarang |
+|---|---|---|
+| Lowongan tanpa naskah | tautan **ditolak** | terbit, tanpa halaman perjanjian |
+| Naskah dipilih tapi masih draf | tautan **ditolak** | terbit, naskahnya masuk `dilewati` |
+| Tanpa lowongan, pustaka punya >1 naskah | tautan **ditolak** | terbit, tanpa naskah |
+
+`ScreeningSubmission.agreementId` jadi **nullable**. Kalimat lama di berkas ini
+yang menyebut "form tanpa naskah tidak menyetujui apa pun" sudah **tidak
+berlaku** sebagai penghalang — yang tetap benar cuma pernyataannya, dan itulah
+sebabnya tulisan di layar berubah (lihat di bawah).
+
+**Aturan barunya satu kalimat, dan seluruh layar mengikutinya:**
+
+> **Tidak memilih naskah itu SAH. Memilih naskah yang belum terbit tetap
+> diperingatkan.**
+
+Yang pertama keputusan — sebagian lowongan memang tidak memakai naskah
+ketentuan. Yang kedua pekerjaan setengah jadi: seseorang bermaksud mengirimkan
+naskah itu, dan naskahnya tidak akan sampai ke siapa pun tanpa error apa pun.
+
+Kotak amber pada keadaan yang disengaja membuat orang berhenti membaca kotak
+amber, dan yang ikut berhenti dibaca adalah peringatan yang benar-benar
+menuntut tindakan. Karena itu:
+
+| Layar | Yang berubah |
+|---|---|
+| Kartu lowongan | "Naskah: tidak dipakai", kotak **abu** — bukan amber, bukan ⚠ |
+| Tab Pemetaan | angka ambernya menghitung naskah **belum terbit**, bukan yang tidak ada |
+| Chip lowongan di Pemetaan | ⚠ hanya untuk naskah yang belum terbit |
+| Dokumen & Form | peringatan "belum ada naskah yang terbit" **dihapus** — sudah tidak benar |
+| Panel WhatsApp | **tidak lagi terkunci** oleh ketiadaan naskah |
+
+Yang terakhir itu yang paling menghalangi: seluruh isi panel dulu diganti
+peringatan, jadi tautan screening tidak bisa dikirim sama sekali sampai ada
+naskah. Prop `formScreeningSiap` beserta kueri `jumlahNaskahSiap()` di halaman
+Progress rekrutmen ikut dibuang — fungsinya masih ada di `screening-store.ts`,
+tapi tidak ada lagi yang memanggilnya.
+
+###### `halangan` sekarang selalu kosong, dan bidangnya sengaja tinggal
+
+`PaketScreening.halangan` tidak diisi siapa pun lagi. Bidangnya **dipertahankan**
+bukan karena lupa: seluruh layar sudah membacanya dan menampilkan isinya, jadi
+penghalang berikutnya — apa pun itu — punya tempat yang sudah terpasang di
+mana-mana. Membuangnya lalu memasangnya kembali nanti berarti ada satu layar
+yang akan tertinggal.
+
+**`paket.naskah === null` BUKAN lagi tanda ada yang menghalangi.** Kode lama yang
+membacanya begitu sekarang menolak tautan yang seharusnya boleh terbit —
+periksa `halangan`, jangan periksa `naskah`.
+
+Naskah yang **dipilih tapi belum terbit** masuk ke `dilewati`, sejajar dengan
+form dan ujian yang belum terbit, beserta judulnya. Lowongan yang memang tidak
+memilih naskah tidak menghasilkan baris apa pun di sana — tidak ada yang perlu
+dikabarkan tentang keputusan.
+
+###### Halaman kandidat tanpa naskah
+
+Tidak ada bagian perjanjian, tidak ada centangan persetujuan. Tombol kirimnya
+berbunyi **"Kirim jawaban"**, bukan "Saya setuju" — tulisannya dari
+`TANPA_NASKAH` di `screening.ts`.
+
+Ini **bukan** pelanggaran aturan "jangan mengarang teks": yang tidak boleh
+dikarang adalah isi dokumen dan angka psikometri. Tanpa naskah tidak ada
+`labelSetuju` yang bisa dibaca dari mana pun, dan tombol tanpa tulisan tidak bisa
+ditekan siapa pun. Tulisannya sengaja **tidak menyiratkan persetujuan atas apa
+pun** — tombol yang mengatakan sebaliknya membuat catatan persetujuan yang tidak
+pernah terjadi.
+
+Centangan "saya menyetujui perjanjian di atas" **dihilangkan**, tidak sekadar
+disembunyikan tombolnya: `kirim()` juga berhenti menahan kiriman karenanya.
+Kalau cuma disembunyikan, tombolnya tidak bisa ditekan siapa pun dan kandidat
+tidak punya cara tahu kenapa.
+
+###### `SETUJU` berarti dua hal berbeda sekarang
+
+Pada tautan **dengan** naskah: menyetujui dokumennya lalu mengirim jawabannya.
+Pada tautan **tanpa** naskah: mengirim jawabannya, titik. `naskahHash` ikut null
+di sana — sidik atas teks kosong akan terbaca seolah ada naskahnya.
+
+Layar mana pun yang menuliskan kata "menyetujui" **wajib memeriksa
+`agreementId` dulu**. Jendela Tinjau jawaban menuliskannya apa adanya —
+**"Perjanjian awal: tidak ada"** — bukan menghilangkan barisnya: pertanyaan
+"orang ini menyetujui apa" tetap datang berbulan-bulan kemudian, dan baris yang
+hilang tidak bisa membedakan "tidak ada naskahnya" dari "belum dibaca".
+
+###### Pesan WhatsApp & surat email ikut menyesuaikan
+
+`naskahScreeningWa()` dan `kirimTautanScreening()` menerima `adaNaskah`,
+**bawaannya `true`** supaya pemanggil lama tidak berubah perilakunya. Kalau
+`false`, kalimat "membaca perjanjian awal kerja" dibuang dan perihal suratnya
+jadi "Form Screening — Infarm".
+
+Nilainya **dibaca dari barisnya sendiri** (`agreementId`), bukan ditebak layar:
+yang tahu naskah mana yang benar-benar ikut adalah yang membekukannya saat
+tautan diterbitkan. Menjanjikan dokumen yang tidak ada di dalam tautan membuat
+orang mencari-carinya, lalu mengira tautannya rusak. `cek:whatsapp`
+menguncinya, termasuk bahwa pesannya **tetap tidak menjanjikan tes**.
+
+###### Bug lama yang ikut ketemu: tombol "tidak bersedia" tanpa tulisan
+
+`labelTolak` disimpan HRD, dibekukan saat tautan diterbitkan, lalu **tidak
+pernah digambar** — yang tampil di halaman kandidat cuma garis bawah tanpa satu
+huruf pun. Tidak ada error yang muncul; yang menemukannya kandidat yang mencari
+cara menyatakan tidak bersedia. Sudah diperbaiki.
+
 
 ##### Ujian tulis: pustaka keempat, tabel yang SAMA (27 Agustus 2026)
 
@@ -1276,9 +1389,14 @@ Tiga penolakan, semuanya soal rujukan yang akan putus:
 2. **Akar yang masih ditunjuk versi lain** — versi-versi lain jadi yatim.
 3. **Masih dipakai lowongan** (`_count.lowongan > 0`). Relasinya
    `onDelete: SetNull`, jadi database **tidak** akan menolak: ia justru
-   diam-diam mengosongkan naskah lowongan itu, dan yang ketahuan belakangan
-   adalah tautan screening yang berhenti bisa diterbitkan. Inilah satu-satunya
-   dari ketiganya yang tidak dijaga skema.
+   diam-diam mengosongkan naskah lowongan itu. Inilah satu-satunya dari
+   ketiganya yang tidak dijaga skema.
+
+   Sejak naskah jadi opsional (28 Agustus 2026) akibatnya **lebih halus, bukan
+   lebih ringan**: tautannya tetap terbit, jadi tidak ada yang gagal sama
+   sekali — kandidat lowongan itu cuma berhenti menerima naskah yang HRD kira
+   masih dikirimkan, tanpa satu pun tanda di layar mana pun. Penolakan ini
+   justru makin perlu.
 
 Menghapus versi yang sedang **berlaku** memindahkan status berlaku ke versi
 terbit tertinggi yang tersisa. Tanpa itu, keluarganya kehilangan versi berlaku
@@ -1358,13 +1476,15 @@ satu versi selagi lowongan memakainya hampir selalu keliru, sedangkan menghapus
 seluruh naskah adalah pernyataan bahwa naskah itu tidak dipakai lagi.
 Pelepasannya dikerjakan **sebelum** barisnya disentuh, dan **nama lowongannya
 disebutkan** di kabar sesudahnya. Relasinya `onDelete: SetNull`: kalau tidak
-disebutkan, lowongan itu kehilangan naskahnya tanpa ada yang memberi tahu, dan
-yang ketahuan belakangan adalah tautan screening yang berhenti bisa
-diterbitkan.
+disebutkan, lowongan itu kehilangan naskahnya tanpa ada yang memberi tahu — dan
+sejak naskah jadi opsional (28 Agustus 2026) tidak ada apa pun yang gagal
+sesudahnya, jadi penyebutan itulah satu-satunya jejaknya.
 
-Bedanya form dari naskah cuma satu, dan itu karena bentuk paketnya: lowongan
-yang kehilangan seluruh formnya **tetap** bisa menerbitkan tautan — empat isian
-baku selalu ikut — sedangkan yang kehilangan naskahnya tidak bisa sama sekali.
+Bedanya form dari naskah dulu satu, dan itu karena bentuk paketnya: lowongan
+yang kehilangan seluruh formnya tetap bisa menerbitkan tautan, sedangkan yang
+kehilangan naskahnya tidak bisa sama sekali. **Sejak 28 Agustus 2026 bedanya
+hilang** — keduanya sama-sama tidak menghalangi. Yang tinggal cuma isi
+tautannya: tanpa naskah, kandidat langsung menemukan empat isian bakunya.
 
 `hapusVersiForm()` menggantikan `hapusDrafForm()` dan menerima versi terbit
 juga, disamakan dengan `hapusVersiNaskah()` dengan sengaja. Yang menandai "sudah
@@ -1510,8 +1630,10 @@ Lima hal yang jangan diubah tanpa membaca ini:
   berarti tab Pemetaan bisa menawarkan naskah yang tidak ada di tab sebelahnya,
   dan tidak ada layar yang bisa menerangkan selisihnya.
 - **Angka pada tab memakai latar amber** kalau ada lowongan yang masih dibuka
-  tapi belum memilih naskah. Tautan screening lowongan itu akan ditolak, dan
-  judul tab tidak bisa mengatakannya.
+  dan naskahnya **dipilih tapi belum terbit** (28 Agustus 2026 — sebelumnya:
+  belum memilih naskah). Tautannya tetap terbit, hanya tanpa naskah itu, dan
+  judul tab tidak bisa mengatakannya. Lowongan yang memang **tidak** memakai
+  naskah tidak ditandai sama sekali; itu keputusan, bukan kelalaian.
 
 Tampilannya mengikuti `ui-reference/`: kartu putih `rounded-xl`, label huruf
 besar 10px, isi `text-xs`, dan kartu ringkasan **hijau tua** (`brand-900`) yang
@@ -1562,9 +1684,9 @@ Empat hal yang jangan diubah tanpa membaca ini:
   panel di bawah berarti kartu yang sedang disunting bisa berada di luar layar —
   dan yang mengetik tidak punya cara memastikan sedang menyunting lowongan yang
   mana.
-- **Kotak ringkasan pemetaan berubah amber** kalau naskahnya belum dipilih atau
-  belum terbit. Tautan screening lowongan itu akan ditolak, dan kartunya harus
-  mengatakannya tanpa membuka halaman lain.
+- **Kotak ringkasan pemetaan berubah amber** kalau naskahnya dipilih tapi
+  **belum terbit** — bukan kalau tidak dipilih (28 Agustus 2026). Yang tanpa
+  naskah berbunyi "Naskah: tidak dipakai" dengan kotak abu biasa.
 - **Departemen & anggaran gaji tidak diambil** dari mockup — kolomnya belum ada
   di database. Menambahkannya migrasi, bukan penyelarasan tampilan; masih
   pertanyaan terbuka nomor 3 di `docs/rencana-tampilan.md`.

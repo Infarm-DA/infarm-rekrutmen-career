@@ -6,6 +6,64 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ---
 
+## 28 Agustus 2026
+
+### Naskah ketentuan jadi opsional — form tetap terkirim tanpanya
+
+Sebelum ini naskah adalah **satu-satunya** hal yang bisa menghalangi tautan
+screening terbit. Lowongan yang belum memilih naskah, atau yang naskahnya masih
+draf, tidak bisa mengirim form ke siapa pun. Sekarang bisa.
+
+| Keadaan | Dulu | Sekarang |
+|---|---|---|
+| Lowongan tanpa naskah | tautan **ditolak** | **terbit**, tanpa halaman perjanjian |
+| Naskah dipilih tapi masih draf | tautan **ditolak** | **terbit**, naskahnya dilewati + disebut namanya |
+| Lamaran tanpa lowongan, pustaka punya >1 naskah | tautan **ditolak** | **terbit**, tanpa naskah |
+
+Yang diterima kandidat pada tautan tanpa naskah: langsung isian datanya dan
+formnya. Tidak ada halaman perjanjian, tidak ada centangan persetujuan, dan
+tombol kirimnya berbunyi **"Kirim jawaban"** — bukan "Saya setuju".
+
+**Aturan barunya satu kalimat: tidak memilih naskah itu SAH, memilih naskah yang
+belum terbit tetap diperingatkan.** Yang pertama keputusan; yang kedua pekerjaan
+setengah jadi — seseorang bermaksud mengirimkan naskah itu dan naskahnya tidak
+akan sampai. Semua peringatan di layar mengikuti pembagian ini:
+
+- Kartu lowongan: **"Naskah: tidak dipakai"**, kotak abu — bukan amber, bukan ⚠.
+- Tab Pemetaan: angka ambernya sekarang menghitung lowongan yang naskahnya
+  **belum terbit**, bukan yang tidak punya naskah.
+- Halaman Dokumen & Form: peringatan "belum ada naskah yang terbit" **dihapus**
+  (sudah tidak benar), diganti peringatan naskah-belum-terbit.
+- Panel WhatsApp: **tidak lagi terkunci**. Sebelumnya seluruh isinya diganti
+  peringatan, jadi tautan screening tidak bisa dikirim sama sekali sampai ada
+  naskah.
+
+**Pesan WhatsApp dan surat emailnya ikut menyesuaikan.** Kalimat "membaca
+perjanjian awal kerja" dibuang kalau tautannya memang tanpa naskah, dan perihal
+suratnya jadi "Form Screening — Infarm". Menjanjikan dokumen yang tidak ada di
+dalam tautan membuat orang mencari-carinya, lalu mengira tautannya rusak.
+
+**Yang berubah artinya, dan harus diingat:** pada tautan tanpa naskah,
+`status = SETUJU` berarti **"mengirim jawabannya"**, bukan "menyetujui sesuatu".
+Tidak ada dokumen yang disetujui, jadi `naskah_hash` juga kosong. Jendela Tinjau
+jawaban menuliskannya apa adanya — **"Perjanjian awal: tidak ada"** — bukan
+menghilangkan barisnya, karena pertanyaan "orang ini menyetujui apa" tetap
+datang berbulan-bulan kemudian dan jawabannya harus bisa dibaca.
+
+### Bug lama: tombol "tidak bersedia" di halaman kandidat tanpa tulisan
+
+Ditemukan sambil mengerjakan yang di atas. `labelTolak` disimpan HRD, dibekukan
+saat tautan diterbitkan, lalu **tidak pernah digambar** — yang tampil di halaman
+kandidat cuma garis bawah tanpa satu huruf pun. Tidak ada error; yang
+menemukannya kandidat yang mencari cara menyatakan tidak bersedia.
+
+Sudah diperbaiki. Tulisannya diambil dari naskah yang dibekukan, sama seperti
+tombol setuju.
+
+`npm run cek:whatsapp` naik dari 43 jadi **50** pemeriksaan.
+
+---
+
 ## 27 Agustus 2026
 
 ### Ujian tulis: pustaka keempat, dikirim bersama form screening

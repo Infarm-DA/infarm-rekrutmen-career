@@ -112,6 +112,7 @@ export async function POST(req: Request) {
         posisi: lamaran.position?.name ?? lamaran.positionApplied,
         link: hasil.link,
         berlakuSampai: hasil.expiresAt,
+        adaNaskah: hasil.naskahJudul !== null,
       });
       await catatKirim({
         jenis: JenisSurat.TAUTAN_SCREENING,
@@ -133,9 +134,11 @@ export async function POST(req: Request) {
        *  saja. "Tautan terkirim" tanpa keterangan isinya tidak bisa diperiksa
        *  siapa pun — dan sejak paketnya per lowongan, isinya memang berbeda
        *  antar kandidat. */
+      /** null = tautannya memang tanpa naskah, dan itu sah. */
       naskahJudul: hasil.naskahJudul,
       naskahVersi: hasil.naskahVersi,
       formJudul: hasil.formJudul,
+      ujianJudul: hasil.ujianJudul,
       formDilewati: hasil.formDilewati,
       /** Nomor tujuan dikembalikan apa adanya — belum dirapikan jadi format
        *  internasional. Perapihan nomor beserta penanganan nomor yang tidak

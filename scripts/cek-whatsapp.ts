@@ -154,5 +154,49 @@ sama('& disandikan', alamat.includes('%26'), true);
 sama('baris baru disandikan', alamat.includes('%0A'), true);
 sama('tidak menyisakan spasi mentah', /\s/.test(alamat), false);
 
+// ============================================================
+// Tautan TANPA naskah ketentuan (28 Agustus 2026)
+//
+// Sejak naskah jadi opsional, pesannya tidak boleh menjanjikan dokumen yang
+// tidak ada di dalam tautan — orang akan mencari-carinya, lalu mengira
+// tautannya rusak.
+// ============================================================
+
+console.log('');
+console.log('Pesan untuk tautan tanpa naskah:');
+
+const tanpaNaskah = naskahScreeningWa({
+  nama: 'Ainur',
+  posisi: 'Data Analyst',
+  tautan: 'https://rekrutmen.infarm.co.id/s/abc',
+  berlakuSampai: '3 September 2026',
+  adaNaskah: false,
+});
+
+sama('tidak menyebut perjanjian', /perjanjian/i.test(tanpaNaskah), false);
+sama('tetap mengajak mengisi pertanyaan', tanpaNaskah.includes('pertanyaan singkat'), true);
+sama('tautannya tetap ada', tanpaNaskah.includes('https://rekrutmen.infarm.co.id/s/abc'), true);
+sama('tanggal batas tetap ditulis', tanpaNaskah.includes('3 September 2026'), true);
+sama('pengirimnya tetap jelas', tanpaNaskah.includes('Tim Rekrutmen Infarm'), true);
+// Aturan lama yang tidak berubah: tidak menjanjikan tes. Menyetujui atau
+// mengisi form belum berarti lolos, dan kalimat yang menyiratkan sebaliknya
+// membuat penolakan sesudahnya terasa seperti janji yang ditarik.
+sama('tetap tidak menjanjikan tes', /\btes\b|psikotes/i.test(tanpaNaskah), false);
+
+// Bawaannya TETAP menyebut perjanjian — pemanggil lama tidak boleh berubah
+// perilakunya hanya karena satu argumen baru ditambahkan.
+sama(
+  'tanpa argumen, perilakunya tidak berubah',
+  naskahScreeningWa({
+    nama: 'Ainur',
+    posisi: 'Data Analyst',
+    tautan: 'https://rekrutmen.infarm.co.id/s/abc',
+    berlakuSampai: '3 September 2026',
+  }).includes('perjanjian awal kerja'),
+  true,
+);
+
+console.log('');
+
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

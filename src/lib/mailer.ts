@@ -198,6 +198,15 @@ export async function kirimTautanScreening(args: {
   posisi: string | null;
   link: string;
   berlakuSampai: Date;
+  /**
+   * Apakah tautannya memuat naskah ketentuan (28 Agustus 2026).
+   *
+   * Bawaannya `true` supaya pemanggil lama tidak berubah perilakunya.
+   * Perihal surat dan satu kalimat di dalamnya mengikutinya: menjanjikan
+   * perjanjian yang tidak ada di dalam tautan membuat orang mencari-carinya,
+   * lalu mengira tautannya rusak.
+   */
+  adaNaskah?: boolean;
 }): Promise<HasilKirim> {
   const sapaan = args.nama?.trim() ? `Yth. ${args.nama.trim()},` : 'Yth. Bapak/Ibu,';
   const posisi = args.posisi?.trim() ? ` untuk posisi ${args.posisi.trim()}` : '';
@@ -209,15 +218,22 @@ export async function kirimTautanScreening(args: {
 
   return kirim({
     ke: args.ke,
-    perihal: 'Perjanjian Awal & Form Screening — Infarm',
+    perihal:
+      args.adaNaskah === false
+        ? 'Form Screening — Infarm'
+        : 'Perjanjian Awal & Form Screening — Infarm',
     teks: [
       sapaan,
       '',
       `Terima kasih atas lamaran yang Bapak/Ibu kirimkan${posisi} ke Infarm. Lamaran`,
       'Bapak/Ibu sudah kami baca, dan kami ingin melanjutkan ke tahap berikutnya.',
       '',
-      'Mohon luangkan waktu untuk membaca perjanjian awal kerja dan mengisi beberapa',
-      'pertanyaan singkat pada tautan berikut:',
+      ...(args.adaNaskah === false
+        ? ['Mohon luangkan waktu untuk mengisi beberapa pertanyaan singkat pada tautan', 'berikut:']
+        : [
+            'Mohon luangkan waktu untuk membaca perjanjian awal kerja dan mengisi beberapa',
+            'pertanyaan singkat pada tautan berikut:',
+          ]),
       '',
       args.link,
       '',

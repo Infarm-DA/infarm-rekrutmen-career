@@ -1,0 +1,16 @@
+-- Naskah ketentuan jadi OPSIONAL (28 Agustus 2026)
+--
+-- Sebelum ini naskah adalah satu-satunya hal yang bisa menghalangi tautan
+-- screening terbit: lowongan tanpa naskah, atau naskah yang belum punya versi
+-- terbit, membuat `terbitkanTautan()` menolak. Keputusan HRD: sebagian lowongan
+-- memang tidak memakai naskah ketentuan sama sekali, dan formnya tetap harus
+-- bisa dikirim.
+--
+-- Baris lama TIDAK terpengaruh — semuanya sudah punya naskah, dan yang berubah
+-- cuma boleh-tidaknya kosong.
+--
+-- Yang berubah artinya, dan harus diingat setiap kali kolom ini dibaca:
+-- pada tautan tanpa naskah, `status = SETUJU` berarti "mengirim jawabannya",
+-- bukan "menyetujui sesuatu". `naskah_hash` ikut null di sana — tidak ada
+-- dokumen yang bisa disidik.
+ALTER TABLE "screening_submissions" ALTER COLUMN "agreement_id" DROP NOT NULL;

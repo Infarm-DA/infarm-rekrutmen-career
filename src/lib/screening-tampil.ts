@@ -39,8 +39,13 @@ export type BarisJawaban = {
    * Dibekukan sejak tautannya diterbitkan, jadi ia tetap naskah yang sama walau
    * versi barunya sudah terbit sesudahnya. `labelSetuju` adalah tulisan pada
    * tombol yang dia tekan — bukan kalimat karangan layar ini.
+   *
+   * **NULL kalau tautannya memang tanpa naskah** (28 Agustus 2026). Di situ
+   * `status = SETUJU` berarti "mengirim jawabannya", bukan "menyetujui
+   * sesuatu" — layar yang menuliskan kata "menyetujui" harus memeriksa kolom
+   * ini dulu.
    */
-  naskah: { judul: string; versi: number | null; teks: string; labelSetuju: string };
+  naskah: { judul: string; versi: number | null; teks: string; labelSetuju: string } | null;
   /**
    * `formJudul` menyebut form asal tiap pertanyaan; `nomor` tetap dihitung
    * MENYELURUH, bukan diulang dari 1 tiap form. Nomor yang berulang membuat
@@ -112,7 +117,12 @@ export type BarisMentah = {
     positionApplied: string | null;
     testSessionId: string | null;
   } | null;
-  agreement: { version: number | null; judul: string; naskah: string; labelSetuju: string };
+  agreement: {
+    version: number | null;
+    judul: string;
+    naskah: string;
+    labelSetuju: string;
+  } | null;
   forms: {
     form: {
       judul: string;
@@ -155,13 +165,15 @@ export function susunBarisJawaban(b: BarisMentah, sekarang: Date): BarisJawaban 
       ? { nama: b.position.name, jabatan: b.position.jabatan, posisi: b.position.posisi }
       : null,
     posisiDiketik: b.application?.positionApplied ?? null,
-    formVersi: b.agreement.version,
-    naskah: {
-      judul: b.agreement.judul,
-      versi: b.agreement.version,
-      teks: b.agreement.naskah,
-      labelSetuju: b.agreement.labelSetuju,
-    },
+    formVersi: b.agreement?.version ?? null,
+    naskah: b.agreement
+      ? {
+          judul: b.agreement.judul,
+          versi: b.agreement.version,
+          teks: b.agreement.naskah,
+          labelSetuju: b.agreement.labelSetuju,
+        }
+      : null,
     // Pertanyaan dari SEMUA form yang ikut di tautan itu, urut. Nomornya
     // dihitung menyeluruh, bukan per form: nomor yang berulang membuat dua baris
     // jawaban tampak menjawab pertanyaan yang sama. Judul formnya ikut supaya

@@ -14,6 +14,7 @@ import {
   type MasalahIsian,
   type NilaiJawaban,
   type PilihanLowongan,
+  TANPA_NASKAH,
 } from '@/lib/screening';
 import { NaskahTampil } from '@/app/_ui/NaskahTampil';
 
@@ -58,13 +59,19 @@ type FormBagian = {
 
 type Props = {
   token: string;
+  /**
+   * Naskah ketentuan. **Null kalau lowongannya tidak memakainya**
+   * (28 Agustus 2026) — halamannya tetap tampil dan tetap bisa dikirim, yang
+   * hilang cuma bagian perjanjiannya beserta tulisan tombol yang berasal
+   * darinya.
+   */
   naskah: {
     judul: string;
     versi: number | null;
     isi: string;
     labelSetuju: string;
     labelTolak: string;
-  };
+  } | null;
   forms: FormBagian[];
   isianBaku: { kunci: string; label: string }[];
   pilihan: PilihanLowongan;
@@ -157,7 +164,11 @@ export default function FormScreeningKandidat({
       setKabar('Ada isian yang belum benar. Periksa keterangan merah di bawah.');
       return;
     }
-    if (!setuju) {
+    // Centangan persetujuan hanya berlaku kalau ada yang disetujui. Tanpa
+    // naskah, menahan kiriman karena kotak yang tidak ditampilkan berarti tombol
+    // yang tidak bisa ditekan siapa pun — dan kandidat tidak punya cara tahu
+    // kenapa.
+    if (naskah && !setuju) {
       setKabar('Centang persetujuan dulu sebelum mengirim.');
       return;
     }
@@ -229,7 +240,9 @@ export default function FormScreeningKandidat({
     <main className="mx-auto min-h-screen max-w-2xl p-4 sm:p-6">
       <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div>
-          <h1 className="text-xl font-semibold text-slate-900">{naskah.judul}</h1>
+          <h1 className="text-xl font-semibold text-slate-900">
+            {naskah?.judul ?? TANPA_NASKAH.judul}
+          </h1>
           <p className="mt-1 text-sm text-slate-500">
             Isi paling lambat <strong>{berlakuSampai}</strong>. Sesudah itu tautan ini tidak bisa
             dibuka lagi.
@@ -241,19 +254,21 @@ export default function FormScreeningKandidat({
             tertempel di dalamnya. NaskahTampil membaca penanda susunannya
             (tebal, miring, perataan) jadi elemen React satu per satu; tidak ada
             dangerouslySetInnerHTML di jalur ini, dan jangan ditambahkan. */}
-        <section>
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-            Perjanjian awal
-          </h2>
-          <NaskahTampil
-            naskah={naskah.isi}
-            className="mt-2 max-h-96 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-700"
-          />
-          <p className="mt-1 text-xs text-slate-400">
-            Bisa dicetak atau disimpan lewat menu cetak peramban Anda.
-            {naskah.versi !== null && ` Naskah versi ${naskah.versi}.`}
-          </p>
-        </section>
+        {naskah && (
+          <section>
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+              Perjanjian awal
+            </h2>
+            <NaskahTampil
+              naskah={naskah.isi}
+              className="mt-2 max-h-96 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-700"
+            />
+            <p className="mt-1 text-xs text-slate-400">
+              Bisa dicetak atau disimpan lewat menu cetak peramban Anda.
+              {naskah.versi !== null && ` Naskah versi ${naskah.versi}.`}
+            </p>
+          </section>
+        )}
 
         {/* Empat isian baku. Terisi dari lamaran, boleh dikoreksi. */}
         <section className="space-y-4">
@@ -403,15 +418,21 @@ export default function FormScreeningKandidat({
         })}
 
         <section className="space-y-3 border-t border-slate-100 pt-4">
-          <label className="flex items-start gap-2 text-sm text-slate-700">
-            <input
-              type="checkbox"
-              checked={setuju}
-              onChange={(e) => setSetuju(e.target.checked)}
-              className="mt-1 h-4 w-4"
-            />
-            <span>Saya sudah membaca dan menyetujui perjanjian di atas.</span>
-          </label>
+          {/* Tidak ada centangan kalau tidak ada naskahnya: mencentang
+              "menyetujui perjanjian di atas" pada halaman yang tidak memuat
+              perjanjian apa pun akan tersimpan sebagai persetujuan yang tidak
+              pernah terjadi. */}
+          {naskah && (
+            <label className="flex items-start gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={setuju}
+                onChange={(e) => setSetuju(e.target.checked)}
+                className="mt-1 h-4 w-4"
+              />
+              <span>Saya sudah membaca dan menyetujui perjanjian di atas.</span>
+            </label>
+          )}
 
           {kabar && (
             <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
@@ -424,7 +445,7 @@ export default function FormScreeningKandidat({
             disabled={sibuk}
             className="w-full rounded-lg bg-brand-600 px-4 py-3 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
-            {sibuk ? 'Mengirim…' : naskah.labelSetuju}
+            {sibuk ? 'Mengirim…' : (naskah?.labelSetuju ?? TANPA_NASKAH.labelSetuju)}
           </button>
 
           {/* "Tidak bersedia" sengaja berupa tautan teks, bukan tombol sebesar
@@ -437,7 +458,12 @@ export default function FormScreeningKandidat({
               disabled={sibuk}
               className="w-full text-center text-sm text-slate-500 underline hover:text-slate-700 disabled:opacity-50"
             >
-
+              {/* Tulisannya dari naskah yang dibekukan saat tautan diterbitkan,
+                  sama seperti tombol setuju. Sebelum 28 Agustus 2026 tombol ini
+                  KOSONG — `labelTolak` tersimpan, dibekukan, lalu tidak pernah
+                  digambar. Yang tampil cuma garis bawah tanpa tulisan, dan tidak
+                  ada error yang muncul; yang menemukannya kandidat. */}
+              {naskah?.labelTolak ?? TANPA_NASKAH.labelTolak}
             </button>
           ) : (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">

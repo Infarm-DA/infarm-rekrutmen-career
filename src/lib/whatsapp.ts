@@ -135,6 +135,15 @@ export function naskahScreeningWa(args: {
   posisi: string | null;
   tautan: string;
   berlakuSampai: string;
+  /**
+   * Apakah tautannya memuat naskah ketentuan (28 Agustus 2026).
+   *
+   * Bawaannya `true` supaya pemanggil lama tidak berubah perilakunya. Kalau
+   * `false`, kalimat "membaca perjanjian awal kerja" dibuang — menjanjikan
+   * dokumen yang tidak ada di dalam tautan membuat orang mencari-carinya, lalu
+   * mengira tautannya rusak.
+   */
+  adaNaskah?: boolean;
 }): string {
   const sapaan = args.nama?.trim() ? `Halo ${args.nama.trim()},` : 'Halo,';
   const posisi = args.posisi?.trim() ? ` untuk posisi ${args.posisi.trim()}` : '';
@@ -144,7 +153,9 @@ export function naskahScreeningWa(args: {
     '',
     `Terima kasih sudah mengirimkan lamaran${posisi} ke Infarm. Lamaran Anda sudah kami baca, dan kami ingin melanjutkan ke tahap berikutnya.`,
     '',
-    'Mohon luangkan waktu untuk membaca perjanjian awal kerja dan mengisi beberapa pertanyaan singkat di tautan berikut:',
+    args.adaNaskah === false
+      ? 'Mohon luangkan waktu untuk mengisi beberapa pertanyaan singkat di tautan berikut:'
+      : 'Mohon luangkan waktu untuk membaca perjanjian awal kerja dan mengisi beberapa pertanyaan singkat di tautan berikut:',
     args.tautan,
     '',
     `Tautan berlaku sampai ${args.berlakuSampai}.`,

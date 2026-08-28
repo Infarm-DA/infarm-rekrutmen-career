@@ -659,7 +659,10 @@ function KartuLowongan({
   onBatalHapus: () => void;
   onHapus: () => void;
 }) {
-  const siap = b.naskahId !== null && b.naskahSiap;
+  // Lowongan tanpa naskah SIAP (28 Agustus 2026) — tautannya tetap terbit.
+  // Yang belum siap hanya naskah yang dipilih tapi belum punya versi terbit:
+  // itu pekerjaan setengah jadi, bukan pilihan.
+  const siap = b.naskahId === null || b.naskahSiap;
   const terpakai = b.lamaran + b.sesi;
 
   return (
@@ -768,7 +771,7 @@ function KartuLowongan({
         >
           <p className="font-bold">
             {b.naskahId === null ? (
-              <>⚠ Naskah belum dipilih — tautan screening akan ditolak</>
+              <>Naskah: tidak dipakai</>
             ) : (
               <>
                 Naskah: {b.naskahJudul ?? '(tanpa judul)'}

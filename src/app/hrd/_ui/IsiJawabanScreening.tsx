@@ -104,7 +104,7 @@ export default function IsiJawabanScreening({
             menuntutnya ada adalah pertanyaan "dia menyetujui apa" yang datang
             berbulan-bulan kemudian — dan sebelum ini tidak ada layar mana pun
             yang bisa menjawabnya. */}
-        {b.status === 'SETUJU' && (
+        {b.status === 'SETUJU' && b.naskah && (
           <div className="overflow-hidden rounded-xl border border-brand-200 bg-brand-50">
             <button
               onClick={() => setNaskahTerbuka((v) => !v)}
@@ -161,6 +161,17 @@ export default function IsiJawabanScreening({
           {b.diisi.jabatan && <Baris label="Jenjang dipilih">{b.diisi.jabatan}</Baris>}
           {b.diisi.posisi && <Baris label="Posisi dipilih">{b.diisi.posisi}</Baris>}
           {b.posisiDiketik && <Baris label="Posisi pada lamaran">{b.posisiDiketik}</Baris>}
+          {/* Disebut apa adanya. Tautan tanpa naskah adalah keadaan yang SAH
+              sejak 28 Agustus 2026 — tapi pertanyaan "orang ini menyetujui apa"
+              tetap datang berbulan-bulan kemudian, dan jawabannya di sini harus
+              "tidak ada", bukan baris yang hilang begitu saja. Di tautan
+              seperti ini, "dijawab" berarti mengirim jawabannya — bukan
+              menyetujui sesuatu. */}
+          {b.naskah === null && (
+            <Baris label="Perjanjian awal">
+              <span className="text-slate-500">tidak ada — lowongan ini tanpa naskah ketentuan</span>
+            </Baris>
+          )}
           {/* Disebut apa adanya, bukan dihilangkan. "Tidak diuji" adalah
               keterangan yang perlu dibaca orang yang memutuskan — baris yang
               tidak ada tidak bisa membedakannya dari "ujiannya belum dibaca". */}

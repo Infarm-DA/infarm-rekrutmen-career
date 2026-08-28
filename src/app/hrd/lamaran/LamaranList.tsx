@@ -376,7 +376,6 @@ export default function LamaranList({
   paketPosisi,
   lowongan,
   penolakanMenyala,
-  formScreeningSiap,
   totalLamaran,
   prosesTerpotong,
   sesiTanpaLamaran,
@@ -421,15 +420,6 @@ export default function LamaranList({
    * bukan sesudah.
    */
   penolakanMenyala: boolean;
-  /**
-   * Apakah sudah ada form screening yang terbit.
-   *
-   * Sampai ke layar ini supaya tombolnya bisa menerangkan keadaannya SEBELUM
-   * ditekan. Tanpa itu HRD menekan, menunggu, lalu menerima keterangan dari
-   * server bahwa naskahnya belum ada — padahal itu sudah diketahui sejak
-   * halaman dibuka.
-   */
-  formScreeningSiap: boolean;
   /**
    * Jumlah seluruh lamaran di database, dan berapa yang benar-benar dimuat.
    *
@@ -1851,7 +1841,6 @@ export default function LamaranList({
                 naskah={waNaskah}
                 setNaskah={setWaNaskah}
                 sedang={sedang}
-                formSiap={formScreeningSiap}
                 tutup={() => {
                   setWaFor(null);
                   setWaHasil(null);
@@ -1882,6 +1871,10 @@ export default function LamaranList({
                         posisi: it.positionApplied,
                         tautan: String(out.link),
                         berlakuSampai,
+                        // Dari jawaban server, bukan tebakan layar: yang tahu
+                        // naskah mana yang benar-benar ikut adalah yang
+                        // membekukannya saat tautan diterbitkan.
+                        adaNaskah: out.naskahJudul !== null,
                       }),
                     );
                     // Kolom keadaan di kartu ikut berubah. Dimuat ulang supaya
@@ -2212,7 +2205,14 @@ export default function LamaranList({
                 <dl className="mt-2 space-y-1.5 text-slate-600">
                   <div className="flex flex-wrap gap-x-2">
                     <dt className="text-xs uppercase tracking-wide text-slate-400">Naskah</dt>
-                    <dd>{lolosDipilih.naskah ?? <span className="text-amber-700">belum ada</span>}</dd>
+                    <dd>
+                      {lolosDipilih.naskah ?? (
+                        /* Tanpa naskah SAH sejak 28 Agustus 2026 — abu, bukan
+                           amber. Warna peringatan pada keadaan yang disengaja
+                           membuat orang berhenti memercayai warnanya. */
+                        <span className="text-slate-500">tidak dipakai lowongan ini</span>
+                      )}
+                    </dd>
                   </div>
                   <div className="flex flex-wrap gap-x-2">
                     <dt className="text-xs uppercase tracking-wide text-slate-400">Form</dt>
@@ -2642,8 +2642,9 @@ export default function LamaranList({
 
             <p className="text-sm text-slate-600">
               Naskah &amp; form dibaca dari <strong>lowongan masing-masing</strong>, jadi isinya
-              boleh berbeda antar orang. Yang lowongannya belum ditetapkan atau naskahnya belum
-              terbit akan <strong>gagal, dan namanya disebutkan</strong> — bukan didiamkan.
+              boleh berbeda antar orang. Lowongan yang tidak memakai naskah tetap terkirim, hanya
+              tanpa halaman perjanjiannya. Yang gagal <strong>disebutkan namanya</strong> — bukan
+              didiamkan.
             </p>
 
             <label className="block text-sm">
@@ -2754,7 +2755,6 @@ function PanelWa({
   naskah,
   setNaskah,
   sedang,
-  formSiap,
   tutup,
   terbitkan,
   salin,
@@ -2766,7 +2766,6 @@ function PanelWa({
   naskah: string;
   setNaskah: (t: string) => void;
   sedang: boolean;
-  formSiap: boolean;
   tutup: () => void;
   terbitkan: () => void;
   salin: (teks: string) => void;
@@ -2775,19 +2774,18 @@ function PanelWa({
 
   return (
     <div className="mt-3 rounded-xl border border-brand-300 bg-brand-50/60 p-4">
-      {!formSiap ? (
-        <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-          <strong>Belum ada naskah perjanjian yang terbit.</strong> Susun naskahnya di halaman{' '}
-          <strong>Dokumen &amp; Form</strong> lalu terbitkan — tautan tanpa naskah tidak menyetujui
-          apa pun.
-        </p>
-      ) : !hasil ? (
+      {/* Panel ini TIDAK lagi dihalangi ketiadaan naskah (28 Agustus 2026).
+          Sebelumnya seluruh isinya diganti peringatan "belum ada naskah
+          perjanjian yang terbit", jadi tautan screening tidak bisa dikirim sama
+          sekali sampai ada naskah — padahal sebagian lowongan memang tidak
+          memakai naskah, dan formnya tetap harus sampai ke orangnya. */}
+      {!hasil ? (
         <>
           <p className="text-sm text-slate-700">
-            Tautan ini membuka <strong>perjanjian awal + pertanyaan screening</strong>, bukan tes.
-            Naskah dan formnya diambil dari <strong>lowongan yang dilamar</strong> orang ini, jadi
-            dua pelamar untuk lowongan berbeda menerima isi yang berbeda. Jawabannya ditinjau dulu
-            sebelum link tes dikirim.
+            Tautan ini membuka <strong>pertanyaan screening</strong> — beserta perjanjian awal,
+            kalau lowongannya memakainya. Isinya diambil dari{' '}
+            <strong>lowongan yang dilamar</strong> orang ini, jadi dua pelamar untuk lowongan
+            berbeda menerima isi yang berbeda. Jawabannya ditinjau dulu sebelum link tes dikirim.
           </p>
 
           {/* Keadaan nomornya ditunjukkan SEBELUM tautan diterbitkan. Kalau

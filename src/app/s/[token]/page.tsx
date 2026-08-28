@@ -46,7 +46,7 @@ export default async function HalamanScreening({ params }: { params: { token: st
             terikat pada sebuah dokumen berhak membacanya kembali, dan
             menyembunyikannya setelah tombol ditekan justru membuat
             persetujuannya terasa seperti jebakan. */}
-        {t?.status === StatusScreening.SETUJU && (
+        {t?.status === StatusScreening.SETUJU && t.agreement && (
           <details className="mt-4">
             <summary className="cursor-pointer text-sm font-medium text-brand-700">
               Baca ulang naskah yang Anda setujui
@@ -78,13 +78,20 @@ export default async function HalamanScreening({ params }: { params: { token: st
   return (
     <FormScreeningKandidat
       token={params.token}
-      naskah={{
-        judul: tautan.agreement.judul,
-        versi: tautan.agreement.version,
-        isi: tautan.agreement.naskah,
-        labelSetuju: tautan.agreement.labelSetuju,
-        labelTolak: tautan.agreement.labelTolak,
-      }}
+      /* Null kalau lowongannya memang tidak memakai naskah ketentuan
+         (28 Agustus 2026). Halamannya tetap tampil dan tetap bisa dikirim —
+         yang hilang cuma bagian perjanjiannya. */
+      naskah={
+        tautan.agreement
+          ? {
+              judul: tautan.agreement.judul,
+              versi: tautan.agreement.version,
+              isi: tautan.agreement.naskah,
+              labelSetuju: tautan.agreement.labelSetuju,
+              labelTolak: tautan.agreement.labelTolak,
+            }
+          : null
+      }
       /* Beberapa form dalam SATU tautan (22 Agustus 2026). Urutannya dibekukan
          saat tautan diterbitkan, jadi yang di layar sama dengan yang dicatat —
          dan nomor pertanyaannya dihitung menyeluruh, bukan per form, supaya
