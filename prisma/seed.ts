@@ -180,14 +180,15 @@ async function main() {
     'angka, ambil angka terakhirnya — 9 + 5 = 14, jawab 4.\n\n' +
     'Kerjakan berurutan, secepat dan seteliti mungkin. Jawaban yang sudah dipilih ' +
     'tidak bisa diubah dan Anda tidak bisa kembali ke soal sebelumnya.\n\n' +
-    'PENTING — TOMBOL PINDAH. Setiap 15 detik akan muncul aba-aba "TEKAN PINDAH ' +
-    'SEKARANG". Saat itu tekan tombol PINDAH (atau spasi pada papan ketik). Soal yang ' +
-    'sedang terbuka akan dilewati — itu memang seharusnya, bukan kesalahan Anda.\n\n' +
-    'Sepanjang tes, tombol PINDAH ditekan 31 kali. Layar menunjukkan hitungan mundur ke ' +
-    'aba-aba berikutnya serta sudah berapa kali Anda menekannya, jadi Anda tidak perlu ' +
-    'menghitung sendiri.\n\n' +
+    'PENTING — TOMBOL PINDAH. Setiap 15 detik Anda akan MENDENGAR kata "pindah". ' +
+    'Begitu mendengarnya, tekan tombol PINDAH yang ada di sebelah kanan angka 9. Soal ' +
+    'yang sedang terbuka akan dilewati — itu memang seharusnya, bukan kesalahan Anda.\n\n' +
+    'PINDAH hanya bisa lewat tombolnya; tidak ada tombol papan ketik untuk itu.\n\n' +
+    'Pastikan suara perangkat Anda menyala sebelum memulai. Aba-abanya hanya terdengar, ' +
+    'tidak ada tanda apa pun di layar. Kalau tombol "Aktifkan suara aba-aba" muncul, ' +
+    'tekan tombol itu lebih dulu.\n\n' +
     'Menekan TERLALU SEDIKIT maupun TERLALU BANYAK sama-sama mengurangi nilai. Ikuti ' +
-    'aba-abanya saja: jangan menekan sebelum aba-abanya muncul, dan jangan melewatkannya.\n\n' +
+    'aba-abanya saja: jangan menekan sebelum terdengar, dan jangan melewatkannya.\n\n' +
     'Tes berlangsung 8 menit dan berhenti sendiri. Soalnya memang lebih banyak daripada ' +
     'yang bisa diselesaikan siapa pun, jadi jangan cemas kalau belum sampai soal terakhir.';
 

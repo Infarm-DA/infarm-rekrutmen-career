@@ -8,6 +8,54 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 28 Agustus 2026
 
+### Kraepelin: aba-aba berupa kata "pindah" yang diucapkan, layar tidak lagi menghitungnya
+
+Empat penyesuaian atas layar pengerjaan, semuanya keputusan HRD sore hari ini —
+menggantikan bentuk yang dipasang pagi tadi.
+
+- **Aba-abanya kata "PINDAH" yang diucapkan.** Persis seperti tes manual:
+  pengawas mengucapkannya, dan peserta tidak melihat stopwatch siapa pun. Kata,
+  bukan nada — nada perlu dihafal artinya lebih dulu, dan yang salah
+  menghafalnya menekan pada waktu yang salah selama delapan menit penuh.
+
+  Diucapkan pengucap bawaan peramban, bukan berkas rekaman yang diunduh, jadi
+  halaman kandidat tetap tidak meminta apa pun ke server luar. Suara yang
+  tersimpan di perangkat diutamakan, karena sebagian peramban mengambil
+  suaranya dari server pembuatnya.
+
+  **Petunjuk tesnya sekarang meminta kandidat menyalakan suara lebih dulu.**
+  Kalau peramban menahan suaranya, tombol **"Aktifkan suara aba-aba"** muncul —
+  bukan diam-diam diganti tulisan. Kandidat yang tidak mendengar apa pun tanpa
+  diberi tahu akan menekan menurut tebakannya sendiri, lalu nilainya turun
+  karena hal yang tidak pernah diberitahukan kepadanya.
+
+- **Layar tidak mengatakan apa pun soal perpindahan.** Hitungan mundur,
+  penghitung "sudah N dari 31 kali", kabar "soal 24 dilewati", dan nomor bagian
+  di kepala halaman — keempatnya dihapus. Nomor bagian ikut karena ia cara lain
+  mengatakan hal yang sama: "bagian 8" berarti sudah tujuh kali menekan.
+
+  Semuanya memberi kandidat cara memeriksa apakah penekanannya "masuk", lalu
+  perhatiannya berpindah ke situ setiap 15 detik — padahal yang diukur tes ini
+  adalah apa yang dikerjakannya di antara aba-aba. Yang tinggal di kepala
+  halaman cuma nomor soal dan sisa waktu tes.
+
+- **Tombol PINDAH pindah ke samping angka 9, satu deret dengan 0–9**, dan
+  **pintasan spasi dibuang** — PINDAH hanya lewat tombolnya. Sebelumnya ia
+  tombol besar yang terpisah jauh di bawah. Tombol yang berdiri sendiri di
+  tempat yang tidak mungkin salah tekan membuat perpindahan jadi gerakan yang
+  berbeda sama sekali dari menjawab, dan spasi lebih jauh lagi — padahal yang
+  diukur tes ini justru ketelitian memilih di antara pilihan yang berdempetan.
+  Angka 0–9 tetap bisa ditekan lewat papan ketik untuk menjawab.
+
+- **Sorotan jawaban tidak lagi tertinggal saat soal berganti.** Dua sebabnya
+  diperbaiki sekaligus: sorotan sekarang terikat pada nomor soalnya, dan latar
+  hijau yang muncul saat tetikus berada di atas tombol dibuang — pada tetikus
+  yang diam di tempat, tombol yang barusan ditekan tetap tersorot walau soalnya
+  sudah berganti.
+
+Perlu dijalankan: `npm run db:seed` (petunjuk tesnya berubah — yang lama
+menjanjikan hitungan mundur yang sudah tidak ada).
+
 ### Kraepelin: tombol PINDAH ditekan kandidat, dan soalnya diacak per orang
 
 Dua perubahan sekaligus pada Kraepelin bentuk kotak, keduanya keputusan HRD

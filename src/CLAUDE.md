@@ -521,15 +521,65 @@ Hal lain yang perlu diingat:
 - **Penanda perpindahan bukan jawaban.** Ia tidak dihitung benar maupun salah.
   Soal yang sedang terbuka saat PINDAH ditekan **hangus** — itu bukan pemborosan,
   melainkan penopang angka 99 di atas.
-- **Hitungan menuju aba-aba DITAMPILKAN ke kandidat** (28 Agustus 2026),
-  kebalikan dari aturan sebelumnya. Pembalikannya wajib: kalau kandidat harus
-  menekan sendiri, ia harus tahu kapan — menyembunyikannya berarti meminta orang
-  menebak waktu, lalu menghukumnya karena tebakannya meleset.
+- **Aba-abanya KATA "pindah" YANG DIUCAPKAN, dan layar tidak mengatakan apa pun
+  soal perpindahan** (ditetapkan HRD 28 Agustus 2026, sore — menggantikan
+  hitungan mundur yang sempat dipasang pagi harinya). Persis seperti tes manual:
+  pengawas mengucapkan "pindah", dan peserta tidak melihat stopwatch siapa pun.
+  Hitungan mundur mengembalikan celah yang justru hendak ditutup — kandidat yang
+  melihat sisa tiga detik bisa menahan diri supaya soal yang sulit yang hangus.
 
-  Keberatan lama — "kandidat bisa mengulur supaya soal sulit yang hangus" —
-  memang jadi mungkin lagi. Yang menahannya sekarang bukan ketidaktahuan
-  melainkan harganya: mengulur berarti berhenti menjawab, dan jumlah benar turun
-  lebih cepat daripada keuntungan satu soal yang dihindari.
+  **Kata, bukan nada**: kata tidak perlu dihafal artinya lebih dulu, sedangkan
+  nada perlu — dan yang salah menghafalnya menekan pada waktu yang salah selama
+  delapan menit penuh.
+
+  Diucapkan pengucap bawaan peramban (`speechSynthesis`), bukan berkas rekaman —
+  alasan yang sama dengan font Montserrat dan video CFIT: halaman kandidat tidak
+  melakukan satu pun permintaan ke server luar. Karena itu pula suaranya
+  **diutamakan yang tersimpan di perangkat** (`localService`); sebagian peramban
+  menyimpan sebagian suaranya di server pembuatnya, dan yang memakainya
+  mengirimkan kata itu ke luar setiap 15 detik.
+
+  Peramban menahan suara sampai ada yang ditekan orangnya. Kalau itu terjadi,
+  ketiadaannya **dikatakan** lewat tombol "Aktifkan suara aba-aba" — bukan
+  diam-diam diganti tulisan. Kandidat yang tidak mendengar apa pun tanpa diberi
+  tahu akan menekan PINDAH menurut tebakannya sendiri, lalu nilainya turun karena
+  hal yang tidak pernah diberitahukan kepadanya.
+
+  Aba-aba yang sudah lewat sebelum halaman dibuka kembali **tidak** diucapkan
+  susulan, dan ucapannya **berhenti pada aba-aba ke-31**: yang ke-32 menyuruh
+  kandidat menekan sekali lebih banyak daripada sasarannya, lalu kelebihan itu
+  menambah jawaban salahnya.
+- **Tombol PINDAH berdempetan dengan angka 0–9, dalam satu deret** (28 Agustus
+  2026, sore — sebelumnya tombol besar terpisah jauh di bawah). Alasannya bagian
+  dari tesnya: tombol yang berdiri sendiri di tempat yang tidak mungkin salah
+  tekan membuat perpindahan jadi gerakan yang berbeda sama sekali dari menjawab,
+  padahal yang diukur justru ketelitian memilih di antara pilihan yang
+  berdempetan.
+
+  Karena itu pula **PINDAH tidak punya pintasan papan ketik** (spasi dibuang,
+  28 Agustus 2026 sore) — spasi tidak berdempetan dengan apa pun, jadi ia
+  menghapus persis hal yang diukur. Angka 0–9 tetap bisa ditekan lewat papan
+  ketik untuk menjawab.
+- **TIGA hal yang TIDAK boleh diberitahukan ke kandidat**, semuanya keputusan
+  HRD 28 Agustus 2026 sore, dan ketiganya sudah pernah ada di layar lalu dibuang:
+
+  | Dibuang | Sebabnya |
+  |---|---|
+  | hitungan mundur ke aba-aba | mengembalikan celah mengulur |
+  | "sudah N dari 31 kali" | jadi papan skor yang ditengok tiap 15 detik |
+  | "soal 24 dilewati — sekarang bagian 8" | sama, dan nomor bagian = jumlah pindah + 1 |
+
+  Yang ketiga menyeret ikut **nomor bagian di kepala halaman** — "bagian 8 dari
+  32" adalah cara lain mengatakan "sudah tujuh kali menekan". Yang tinggal di
+  kepala cuma nomor soal dan sisa waktu tes.
+
+  Ketiganya memberi kandidat cara memeriksa apakah penekanannya "masuk", lalu
+  perhatiannya berpindah ke situ setiap 15 detik — padahal yang diukur tes ini
+  adalah apa yang dikerjakannya di antara aba-aba.
+- **Sorotan jawaban dibandingkan terhadap NOMOR SOAL, bukan cuma angkanya**, dan
+  latar hijau saat disentuh tetikus dibuang. Keduanya menjawab keluhan yang sama:
+  sorotan soal sebelumnya tertinggal di layar pada soal yang baru, dan yang
+  melihatnya mengira jawabannya belum berpindah.
 - **Tempo dihitung di browser** dari satu titik acuan `performance.now()`, bukan
   penambahan bertahap — penambahan bertahap menumpuk kesalahan kalau tab
   dipindah. `deadlineAt` server tetap batas luar, dan sengaja lebih longgar
@@ -778,8 +828,8 @@ Hal lain yang perlu diingat:
 - **Kelonggaran 10 detik** di server (`KELONGGARAN_BAGIAN_DETIK`), hanya untuk
   batas ATAS. Batas bawah tidak perlu diperiksa: barisnya baru ada setelah
   bagiannya dimulai, jadi "terlalu awal" tidak mungkin.
-- **Sisa waktu bagian DITAMPILKAN**, berbeda dari Kraepelin yang menyembunyikan
-  hitungan menuju batas. Di Kraepelin, mengetahui batas memungkinkan kandidat
+- **Sisa waktu bagian DITAMPILKAN**, berbeda dari Kraepelin yang tidak
+  menampilkan hitungan menuju aba-aba. Di Kraepelin, mengetahui batas memungkinkan kandidat
   mengulur supaya soal yang sulit yang hangus. Di sini tidak ada yang bisa
   disiasati — ia bebas menjawab soal mana pun di bagiannya kapan pun.
 - **Runner menolak berjalan kalau config tidak punya daftar bagian.** Ia tidak
