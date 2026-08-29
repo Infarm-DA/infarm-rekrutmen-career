@@ -288,9 +288,154 @@ export default function PemetaanManager({
               </p>
             )}
 
+            {/* ===== KIRIMAN 1 ===== */}
+            <section className="rounded-xl border border-slate-200 bg-white">
+              <div className="flex items-start gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-brand-600 text-[11px] font-bold tabular-nums text-white">1</span>
+                <div>
+                  <p className="text-[13px] font-bold text-slate-900">Link psikotes</p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">Dikirim saat kandidat ditandai lolos CV</p>
+                </div>
+              </div>
+              <div className="space-y-5 p-4">
+            {/* 4 · Tes */}
+            <div>
+              <p className={labelIsian}>Paket tes psikometri</p>
+              <p className={catatan}>
+                Tes yang dikerjakan pelamar lowongan ini, beserta urutannya. Tombol{' '}
+                <strong>Kirim link tes</strong> membacanya dari sini dan tidak menanyakannya lagi.
+              </p>
+
+              {pilihanTest.length === 0 ? (
+                <p className={kotakKosong}>Belum ada test yang terdaftar.</p>
+              ) : (
+                <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {pilihanTest.map((t) => {
+                    const urutan = isi.testCodes.indexOf(t.kode);
+                    const dicentang = urutan >= 0;
+                    return (
+                      <KartuPilih
+                        key={t.kode}
+                        dicentang={dicentang}
+                        urutan={urutan}
+                        total={isi.testCodes.length}
+                        judul={t.nama}
+                        keterangan={`${t.kode} · ${t.menit} menit${
+                          t.aktif ? '' : ' · sedang dimatikan'
+                        }`}
+                        peringatan={!t.aktif}
+                        onToggle={() =>
+                          ubah({
+                            testCodes: dicentang
+                              ? isi.testCodes.filter((x) => x !== t.kode)
+                              : [...isi.testCodes, t.kode],
+                          })
+                        }
+                        onGeser={(arah) =>
+                          ubah({ testCodes: geser(isi.testCodes, urutan, urutan + arah) })
+                        }
+                      />
+                    );
+                  })}
+                </div>
+              )}
+
+              {isi.testCodes.some((k) => pilihanTest.find((t) => t.kode === k)?.aktif === false) && (
+                <p className={kotakAmber}>
+                  Ada tes di paket ini yang sedang <strong>dimatikan</strong>. Tes yang dimatikan
+                  tidak bisa dikirim ke kandidat — pembuatan link akan menolaknya. Nyalakan tesnya,
+                  atau keluarkan dari paket.
+                </p>
+              )}
+            </div>
+              </div>
+            </section>
+
+            {/* ===== KIRIMAN 2 ===== */}
+            <section className="rounded-xl border border-slate-200 bg-white">
+              <div className="flex items-start gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-brand-600 text-[11px] font-bold tabular-nums text-white">2</span>
+                <div>
+                  <p className="text-[13px] font-bold text-slate-900">Link tes teknis</p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">Dikirim setelah kandidat lolos psikotes</p>
+                </div>
+              </div>
+              <div className="space-y-5 p-4">
+            {/* 3 · Ujian tulis */}
+            <div>
+              <p className={labelIsian}>Ujian tulis (boleh beberapa, urut)</p>
+              <p className={catatan}>
+                Boleh <strong>kosong</strong> — sebagian besar lowongan memang tidak diuji tertulis,
+                dan kandidatnya tercatat begitu apa adanya. Yang dipasang di sini ikut di{' '}
+                <strong>tautan yang sama</strong> dengan form screening, di bagian paling bawah.
+              </p>
+
+              {pilihanUjian.length === 0 ? (
+                <p className={kotakKosong}>
+                  Pustaka ujian masih kosong. Susun dulu di tab <strong>Ujian tulis</strong> kalau
+                  lowongan ini memang perlu diuji.
+                </p>
+              ) : (
+                <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {pilihanUjian.map((f) => {
+                    const urutan = isi.ujianIds.indexOf(f.akarId);
+                    const dicentang = urutan >= 0;
+                    return (
+                      <KartuPilih
+                        key={f.akarId}
+                        dicentang={dicentang}
+                        urutan={urutan}
+                        total={isi.ujianIds.length}
+                        judul={f.judul}
+                        keterangan={
+                          f.versiAktif === null
+                            ? 'belum terbit — akan dilewati'
+                            : `v${f.versiAktif} berlaku`
+                        }
+                        peringatan={f.versiAktif === null}
+                        onToggle={() =>
+                          ubah({
+                            ujianIds: dicentang
+                              ? isi.ujianIds.filter((x) => x !== f.akarId)
+                              : [...isi.ujianIds, f.akarId],
+                          })
+                        }
+                        onGeser={(arah) =>
+                          ubah({ ujianIds: geser(isi.ujianIds, urutan, urutan + arah) })
+                        }
+                      />
+                    );
+                  })}
+                </div>
+              )}
+
+              {isi.ujianIds.some(
+                (a) => pilihanUjian.find((x) => x.akarId === a)?.versiAktif === null,
+              ) && (
+                <p className={kotakAmber}>
+                  Ada ujian yang <strong>belum punya versi terbit</strong>. Ujian itu{' '}
+                  <strong>dilewati</strong>, bukan menghalangi — tautannya tetap terbit tanpa
+                  bagian ujiannya, dan yang dilewati disebutkan namanya saat tautan dibuat.
+                </p>
+              )}
+            </div>
+
+              </div>
+            </section>
+
+            {/* ===== KIRIMAN 3 ===== */}
+            <section className="rounded-xl border border-slate-200 bg-white">
+              <div className="flex items-start gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-brand-600 text-[11px] font-bold tabular-nums text-white">3</span>
+                <div>
+                  <p className="text-[13px] font-bold text-slate-900">Link form kandidat</p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">Dikirim bersama undangan interview</p>
+                </div>
+              </div>
+              <div className="space-y-5 p-4">
             {/* 1 · Naskah */}
             <div>
-              <p className={labelIsian}>1 · Pilih naskah ketentuan</p>
+              <p className={labelIsian}>Naskah ketentuan</p>
               <p className={catatan}>
                 Yang disetujui kandidat sebelum tes. <strong>Satu</strong> per lowongan, dan{' '}
                 <strong>boleh kosong</strong>.
@@ -397,115 +542,9 @@ export default function PemetaanManager({
               )}
             </div>
 
-            {/* 3 · Ujian tulis */}
-            <div>
-              <p className={labelIsian}>3 · Hubungkan ujian tulis (boleh beberapa)</p>
-              <p className={catatan}>
-                Boleh <strong>kosong</strong> — sebagian besar lowongan memang tidak diuji tertulis,
-                dan kandidatnya tercatat begitu apa adanya. Yang dipasang di sini ikut di{' '}
-                <strong>tautan yang sama</strong> dengan form screening, di bagian paling bawah.
-              </p>
+              </div>
+            </section>
 
-              {pilihanUjian.length === 0 ? (
-                <p className={kotakKosong}>
-                  Pustaka ujian masih kosong. Susun dulu di tab <strong>Ujian tulis</strong> kalau
-                  lowongan ini memang perlu diuji.
-                </p>
-              ) : (
-                <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {pilihanUjian.map((f) => {
-                    const urutan = isi.ujianIds.indexOf(f.akarId);
-                    const dicentang = urutan >= 0;
-                    return (
-                      <KartuPilih
-                        key={f.akarId}
-                        dicentang={dicentang}
-                        urutan={urutan}
-                        total={isi.ujianIds.length}
-                        judul={f.judul}
-                        keterangan={
-                          f.versiAktif === null
-                            ? 'belum terbit — akan dilewati'
-                            : `v${f.versiAktif} berlaku`
-                        }
-                        peringatan={f.versiAktif === null}
-                        onToggle={() =>
-                          ubah({
-                            ujianIds: dicentang
-                              ? isi.ujianIds.filter((x) => x !== f.akarId)
-                              : [...isi.ujianIds, f.akarId],
-                          })
-                        }
-                        onGeser={(arah) =>
-                          ubah({ ujianIds: geser(isi.ujianIds, urutan, urutan + arah) })
-                        }
-                      />
-                    );
-                  })}
-                </div>
-              )}
-
-              {isi.ujianIds.some(
-                (a) => pilihanUjian.find((x) => x.akarId === a)?.versiAktif === null,
-              ) && (
-                <p className={kotakAmber}>
-                  Ada ujian yang <strong>belum punya versi terbit</strong>. Ujian itu{' '}
-                  <strong>dilewati</strong>, bukan menghalangi — tautannya tetap terbit tanpa
-                  bagian ujiannya, dan yang dilewati disebutkan namanya saat tautan dibuat.
-                </p>
-              )}
-            </div>
-
-            {/* 4 · Tes */}
-            <div>
-              <p className={labelIsian}>4 · Hubungkan paket tes psikometri</p>
-              <p className={catatan}>
-                Tes yang dikerjakan pelamar lowongan ini, beserta urutannya. Tombol{' '}
-                <strong>Kirim link tes</strong> membacanya dari sini dan tidak menanyakannya lagi.
-              </p>
-
-              {pilihanTest.length === 0 ? (
-                <p className={kotakKosong}>Belum ada test yang terdaftar.</p>
-              ) : (
-                <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {pilihanTest.map((t) => {
-                    const urutan = isi.testCodes.indexOf(t.kode);
-                    const dicentang = urutan >= 0;
-                    return (
-                      <KartuPilih
-                        key={t.kode}
-                        dicentang={dicentang}
-                        urutan={urutan}
-                        total={isi.testCodes.length}
-                        judul={t.nama}
-                        keterangan={`${t.kode} · ${t.menit} menit${
-                          t.aktif ? '' : ' · sedang dimatikan'
-                        }`}
-                        peringatan={!t.aktif}
-                        onToggle={() =>
-                          ubah({
-                            testCodes: dicentang
-                              ? isi.testCodes.filter((x) => x !== t.kode)
-                              : [...isi.testCodes, t.kode],
-                          })
-                        }
-                        onGeser={(arah) =>
-                          ubah({ testCodes: geser(isi.testCodes, urutan, urutan + arah) })
-                        }
-                      />
-                    );
-                  })}
-                </div>
-              )}
-
-              {isi.testCodes.some((k) => pilihanTest.find((t) => t.kode === k)?.aktif === false) && (
-                <p className={kotakAmber}>
-                  Ada tes di paket ini yang sedang <strong>dimatikan</strong>. Tes yang dimatikan
-                  tidak bisa dikirim ke kandidat — pembuatan link akan menolaknya. Nyalakan tesnya,
-                  atau keluarkan dari paket.
-                </p>
-              )}
-            </div>
 
             <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-4">
               {berubah && (
@@ -549,40 +588,28 @@ export default function PemetaanManager({
           {terpilih && isi && (
             <>
               <dl className="space-y-4 border-t border-white/10 pt-4 text-xs">
-                <Ringkas nomor="01" judul="Naskah ketentuan">
-                  {naskahDipilih ? (
-                    <>
-                      {naskahDipilih.judul}
-                      {naskahDipilih.versiAktif === null && (
-                        <span className="text-amber-300"> ⚠ belum terbit</span>
-                      )}
-                    </>
+                <div className="space-y-3 border-t border-white/10 pt-3 first:border-t-0 first:pt-0">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-brand-300">Saat lolos CV · link psikotes</p>
+                <Ringkas nomor="1" judul={`Paket tes (${isi.testCodes.length})`}>
+                  {isi.testCodes.length === 0 ? (
+                    <span className="text-white/50">Belum ada tes dipilih.</span>
                   ) : (
-                    <span className="text-white/50">
-                      Tanpa naskah — kandidat langsung ke isian dan formnya.
-                    </span>
-                  )}
-                </Ringkas>
-
-                <Ringkas nomor="02" judul={`Form screening (${isi.formIds.length})`}>
-                  {isi.formIds.length === 0 ? (
-                    <span className="text-white/50">Tidak ada — empat isian baku tetap ikut.</span>
-                  ) : (
-                    isi.formIds.map((a, i) => {
-                      const f = pilihanForm.find((x) => x.akarId === a);
+                    isi.testCodes.map((k, i) => {
+                      const t = pilihanTest.find((x) => x.kode === k);
                       return (
-                        <p key={a}>
-                          {i + 1}. {f?.judul ?? a}
-                          {f?.versiAktif === null && (
-                            <span className="text-amber-300"> ⚠ dilewati</span>
-                          )}
+                        <p key={k}>
+                          {i + 1}. {t?.nama ?? k}
+                          {t && !t.aktif && <span className="text-amber-300"> ⚠ dimatikan</span>}
                         </p>
                       );
                     })
                   )}
                 </Ringkas>
+                </div>
 
-                <Ringkas nomor="03" judul={`Ujian tulis (${isi.ujianIds.length})`}>
+                <div className="space-y-3 border-t border-white/10 pt-3 first:border-t-0 first:pt-0">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-brand-300">Setelah lolos psikotes · link tes teknis</p>
+                <Ringkas nomor="2" judul={`Ujian tulis (${isi.ujianIds.length})`}>
                   {isi.ujianIds.length === 0 ? (
                     // Ditulis apa adanya, bukan dikosongkan: "tidak diuji" adalah
                     // keterangan yang dibaca HRD berbulan-bulan kemudian, dan
@@ -602,22 +629,43 @@ export default function PemetaanManager({
                     })
                   )}
                 </Ringkas>
+                </div>
 
-                <Ringkas nomor="04" judul={`Paket tes (${isi.testCodes.length})`}>
-                  {isi.testCodes.length === 0 ? (
-                    <span className="text-white/50">Belum ada tes dipilih.</span>
+                <div className="space-y-3 border-t border-white/10 pt-3 first:border-t-0 first:pt-0">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-brand-300">Bersama undangan interview · link form kandidat</p>
+                <Ringkas nomor="3" judul="Naskah ketentuan">
+                  {naskahDipilih ? (
+                    <>
+                      {naskahDipilih.judul}
+                      {naskahDipilih.versiAktif === null && (
+                        <span className="text-amber-300"> ⚠ belum terbit</span>
+                      )}
+                    </>
                   ) : (
-                    isi.testCodes.map((k, i) => {
-                      const t = pilihanTest.find((x) => x.kode === k);
+                    <span className="text-white/50">
+                      Tanpa naskah — kandidat langsung ke isian dan formnya.
+                    </span>
+                  )}
+                </Ringkas>
+
+                <Ringkas nomor="3" judul={`Form screening (${isi.formIds.length})`}>
+                  {isi.formIds.length === 0 ? (
+                    <span className="text-white/50">Tidak ada — empat isian baku tetap ikut.</span>
+                  ) : (
+                    isi.formIds.map((a, i) => {
+                      const f = pilihanForm.find((x) => x.akarId === a);
                       return (
-                        <p key={k}>
-                          {i + 1}. {t?.nama ?? k}
-                          {t && !t.aktif && <span className="text-amber-300"> ⚠ dimatikan</span>}
+                        <p key={a}>
+                          {i + 1}. {f?.judul ?? a}
+                          {f?.versiAktif === null && (
+                            <span className="text-amber-300"> ⚠ dilewati</span>
+                          )}
                         </p>
                       );
                     })
                   )}
                 </Ringkas>
+                </div>
               </dl>
 
               {isi.testCodes.length > 0 && (
