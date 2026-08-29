@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pil } from './Panel';
 import { BilahTab, type ButirTab } from './Tab';
 import { ProfilHasil, bacaDeskripsiKepribadian } from './ProfilHasil';
@@ -165,30 +165,66 @@ export default function TinjauHasilTes({
   const [memuat, setMemuat] = useState<string | null>(null);
 
   /**
-   * Dibaca PER TAB, dan disimpan menurut tabnya.
+   * Tab jawaban mana yang SUDAH pernah diminta ke server.
    *
-   * Satu kotak simpanan untuk dua tautan berarti membuka tab Ujian setelah tab
-   * Form akan menampilkan isi form lagi — barisnya sudah ada, jadi pembacaan
-   * keduanya dilewati. Tidak ada error yang muncul; yang terbaca cuma jawaban
-   * orang yang salah tempat.
+   * Disimpan di ref, bukan di state, karena ia cuma penjaga terhadap
+   * permintaan ganda — bukan sesuatu yang digambar. Kalau di state, mengubahnya
+   * memicu render ulang, dan render ulang memicu effect di bawah lagi.
    */
-  async function bukaTabJawaban(kunci: string) {
-    setTab(kunci);
-    const id = kunci === TAB_UJIAN ? hasil.ujianId : hasil.screeningId;
-    if (!id || jawaban[kunci] || memuat === kunci) return;
+  const diminta = useRef<Set<string>>(new Set());
 
-    setMemuat(kunci);
+  /**
+   * Pembacaannya dipicu EFFECT, bukan penangan klik (29 Agustus 2026).
+   *
+   * Sebelumnya hanya `onPilih` yang memanggilnya — padahal tab pertama sudah
+   * "Hasil form" sejak jendelanya dibuka, dan tab itu **tidak pernah diklik
+   * siapa pun**. Akibatnya jendelanya berhenti selamanya di "Membaca
+   * jawabannya…", dan satu-satunya cara memunculkan isinya adalah pindah ke
+   * tab lain lalu kembali. Tidak ada error yang muncul; yang terlihat cuma
+   * jendela yang seolah lambat.
+   *
+   * Dengan effect, tab yang aktif SELALU dibaca — tidak peduli ia terpilih
+   * karena diklik atau karena memang tab pertama. Satu jalur, bukan dua.
+   *
+   * Dibaca PER TAB dan disimpan menurut tabnya: satu kotak simpanan untuk dua
+   * tautan berarti membuka tab Ujian setelah tab Form menampilkan isi form
+   * lagi — barisnya sudah ada, jadi pembacaan keduanya dilewati, dan yang
+   * terbaca jawaban orang di tempat yang salah.
+   */
+  useEffect(() => {
+    if (tab !== TAB_FORM && tab !== TAB_UJIAN) return;
+    const id = tab === TAB_UJIAN ? hasil.ujianId : hasil.screeningId;
+    if (!id || diminta.current.has(tab)) return;
+
+    diminta.current.add(tab);
+    let batal = false;
+    setMemuat(tab);
     setJawabanError(null);
-    const res = await fetch(`/api/hrd/screening/jawaban/${id}`);
-    setMemuat(null);
-    if (!res.ok) {
-      const json = await res.json().catch(() => ({}));
-      setJawabanError(json.message ?? 'Gagal membaca jawabannya.');
-      return;
-    }
-    const json = await res.json();
-    setJawaban((lama) => ({ ...lama, [kunci]: json.baris as BarisJawaban }));
-  }
+
+    (async () => {
+      const res = await fetch(`/api/hrd/screening/jawaban/${id}`);
+      // Jendelanya bisa sudah ditutup sebelum jawabannya sampai. Menulis state
+      // komponen yang sudah hilang tidak menampilkan apa pun, cuma peringatan
+      // di konsol yang menutupi hal lain.
+      if (batal) return;
+      setMemuat(null);
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        // Penandanya dilepas supaya masih bisa dicoba lagi dengan berpindah
+        // tab — kalau tetap ditandai, kegagalan sekali berarti tabnya mati
+        // sampai jendelanya ditutup.
+        diminta.current.delete(tab);
+        setJawabanError(json.message ?? 'Gagal membaca jawabannya.');
+        return;
+      }
+      const json = await res.json();
+      setJawaban((lama) => ({ ...lama, [tab]: json.baris as BarisJawaban }));
+    })();
+
+    return () => {
+      batal = true;
+    };
+  }, [tab, hasil.screeningId, hasil.ujianId]);
 
   async function putuskan(decision: 'INTERVIEW' | 'RESERVE' | 'REJECTED') {
     // Alasan wajib untuk yang digugurkan. Dijaga juga di server
@@ -279,7 +315,10 @@ export default function TinjauHasilTes({
             label="Bagian hasil"
             butir={butirTab}
             aktif={tab}
-            onPilih={(k) => (k === TAB_FORM || k === TAB_UJIAN ? bukaTabJawaban(k) : setTab(k))}
+            // Satu jalur untuk semua tab: yang membaca jawabannya effect di
+            // atas, bukan penangan klik. Dua jalur berarti tab yang terpilih
+            // tanpa diklik tidak pernah terbaca — persis bug yang barusan.
+            onPilih={(k) => setTab(k)}
           />
         </div>
       </div>
@@ -296,8 +335,17 @@ export default function TinjauHasilTes({
             // baris LAMA (sebelum tautannya dipecah) memuat form dan ujian
             // sekaligus, dan tanpa saringan keduanya tertumpuk di satu tab.
             <IsiJawabanScreening baris={jawaban[tab]} bagian={tab === TAB_UJIAN ? 'UJIAN' : 'FORM'} />
-          ) : (
+          ) : memuat === tab ? (
             <p className="py-8 text-center text-sm text-slate-500">Membaca jawabannya…</p>
+          ) : (
+            // Keadaan ketiga, dan sengaja dibedakan: bukan sedang dibaca, bukan
+            // gagal, tapi juga tidak ada isinya. Kalau disatukan dengan yang
+            // pertama, jendelanya berbunyi "Membaca jawabannya…" selamanya —
+            // persis kekeliruan yang baru saja diperbaiki, dan tidak ada yang
+            // bisa membedakannya dari sambungan yang lambat.
+            <p className="py-8 text-center text-sm text-slate-400">
+              Jawabannya belum bisa dibaca. Tutup jendelanya lalu buka lagi.
+            </p>
           )
         ) : tesAktif ? (
           <div className="space-y-3">
