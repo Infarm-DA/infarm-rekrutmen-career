@@ -532,12 +532,37 @@ Hal lain yang perlu diingat:
   nada perlu — dan yang salah menghafalnya menekan pada waktu yang salah selama
   delapan menit penuh.
 
-  Diucapkan pengucap bawaan peramban (`speechSynthesis`), bukan berkas rekaman —
-  alasan yang sama dengan font Montserrat dan video CFIT: halaman kandidat tidak
-  melakukan satu pun permintaan ke server luar. Karena itu pula suaranya
-  **diutamakan yang tersimpan di perangkat** (`localService`); sebagian peramban
-  menyimpan sebagian suaranya di server pembuatnya, dan yang memakainya
-  mengirimkan kata itu ke luar setiap 15 detik.
+  **REKAMAN HRD lebih dulu, pengucap peramban jadi cadangan.** Berkasnya
+  `public/suara/pindah.mp3`, satu nama tetap yang dibaca kode — begitu ada,
+  itulah yang terdengar.
+
+  | Keadaan | Yang terdengar |
+  |---|---|
+  | `public/suara/pindah.mp3` ada | rekaman HRD |
+  | berkasnya tidak ada / gagal dimuat | pengucap bawaan peramban |
+  | keduanya tidak bisa | tombol "Aktifkan suara aba-aba" |
+
+  Cadangannya **jangan dibuang.** Rekaman memang lebih baik — satu suara yang
+  sama untuk semua kandidat di semua perangkat, sedangkan pengucap bawaan
+  berbeda logat dan kecepatan, bahkan ada perangkat yang tidak punya suara
+  Indonesia sama sekali. Tapi tes yang berjalan **tanpa satu aba-aba pun** jauh
+  lebih buruk daripada tes beraksen aneh: kandidat tidak akan menekan PINDAH
+  sama sekali, dan nilainya turun karena hal yang bukan salahnya.
+
+  Berkasnya **boleh** di `public/`, berbeda dari gambar soal CFIT. Yang dijaga
+  di sana isi bank soal; ini cuma satu kata yang memang akan didengar setiap
+  kandidat, tanpa kunci jawaban dan tanpa keterangan siapa pun. Karena di
+  `public/`, ia juga **tidak** perlu disebut di `outputFileTracingIncludes`.
+
+  Rekamannya harus **pendek — di bawah satu detik**. Aba-abanya datang tiap 15
+  detik; rekaman panjang masih terdengar saat kandidat sudah kembali
+  mengerjakan soal, dan yang terganggu justru hal yang sedang diukur. Yang
+  belum selesai saat aba-aba berikutnya tiba **dipotong**, bukan ditumpuk.
+
+  Suara cadangannya **diutamakan yang tersimpan di perangkat** (`localService`);
+  sebagian peramban menyimpan sebagian suaranya di server pembuatnya, dan yang
+  memakainya mengirimkan kata itu ke luar setiap 15 detik dari halaman yang
+  alamatnya memuat tanda tangan sesi kandidat.
 
   Peramban menahan suara sampai ada yang ditekan orangnya. Kalau itu terjadi,
   ketiadaannya **dikatakan** lewat tombol "Aktifkan suara aba-aba" — bukan

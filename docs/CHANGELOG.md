@@ -18,10 +18,18 @@ menggantikan bentuk yang dipasang pagi tadi.
   bukan nada — nada perlu dihafal artinya lebih dulu, dan yang salah
   menghafalnya menekan pada waktu yang salah selama delapan menit penuh.
 
-  Diucapkan pengucap bawaan peramban, bukan berkas rekaman yang diunduh, jadi
-  halaman kandidat tetap tidak meminta apa pun ke server luar. Suara yang
-  tersimpan di perangkat diutamakan, karena sebagian peramban mengambil
-  suaranya dari server pembuatnya.
+  **Rekaman HRD dipakai kalau ada.** Taruh berkasnya di
+  **`public/suara/pindah.mp3`** — begitu ada, itulah yang terdengar. Isinya satu
+  kata "pindah", dan harus **pendek, di bawah satu detik**: aba-abanya datang
+  tiap 15 detik, dan rekaman panjang masih terdengar saat kandidat sudah kembali
+  mengerjakan soal.
+
+  Kalau berkasnya belum ada, aplikasi memakai pengucap bawaan peramban. Cadangan
+  itu sengaja dipertahankan: tes yang berjalan tanpa satu aba-aba pun jauh lebih
+  buruk daripada tes beraksen aneh — kandidat tidak akan menekan PINDAH sama
+  sekali, lalu nilainya turun karena hal yang bukan salahnya. Suara yang
+  tersimpan di perangkat diutamakan, karena sebagian peramban mengambil suaranya
+  dari server pembuatnya.
 
   **Petunjuk tesnya sekarang meminta kandidat menyalakan suara lebih dulu.**
   Kalau peramban menahan suaranya, tombol **"Aktifkan suara aba-aba"** muncul —

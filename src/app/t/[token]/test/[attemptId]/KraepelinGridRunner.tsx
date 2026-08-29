@@ -79,18 +79,29 @@ const JEDA_KLIK_MS = 150;
  * mengucapkannya — dan kata tidak perlu dihafal artinya lebih dulu, sedangkan
  * nada perlu.
  *
- * Diucapkan pengucap bawaan peramban, bukan berkas rekaman. Alasannya sama
- * dengan font Montserrat yang berkasnya ikut terbit dan video instruksi CFIT
- * yang dilayani server sendiri: halaman kandidat tidak melakukan satu pun
- * permintaan ke server luar, dan berkas suara sekecil apa pun tetap satu
- * permintaan lagi yang bisa gagal justru pada aba-aba pertama.
+ * **REKAMAN HRD lebih dulu, pengucap peramban jadi cadangan** (28 Agustus 2026,
+ * sore). Taruh berkasnya di `public/suara/pindah.mp3`; begitu ada, itulah yang
+ * terdengar — suara orang sungguhan, satu suara yang sama untuk semua kandidat
+ * di semua perangkat.
  *
- * Karena itu pula suara yang dipakai **diutamakan yang tersimpan di
- * perangkatnya** (`localService`): sebagian peramban menyimpan sebagian
- * suaranya di server pembuatnya, dan yang memakainya mengirimkan kata itu ke
- * luar setiap 15 detik.
+ * Cadangannya `speechSynthesis` sengaja **tidak** dibuang. Pengucap bawaan
+ * berbeda-beda tiap perangkat — logat, kecepatan, bahkan ada yang tidak punya
+ * suara Indonesia sama sekali — jadi rekaman memang lebih baik. Tapi kalau
+ * berkasnya belum ada atau gagal dimuat, tes yang berjalan tanpa satu aba-aba
+ * pun jauh lebih buruk daripada tes beraksen aneh: kandidat tidak akan menekan
+ * PINDAH sama sekali, dan nilainya turun karena hal yang bukan salahnya.
+ *
+ * Berkasnya **boleh** di `public/`, berbeda dari gambar soal CFIT. Yang dijaga
+ * di sana isi bank soal; ini cuma satu kata yang memang akan didengar semua
+ * kandidat, tanpa kunci jawaban dan tanpa keterangan siapa pun.
+ *
+ * Suara cadangan yang dipakai **diutamakan yang tersimpan di perangkatnya**
+ * (`localService`): sebagian peramban menyimpan sebagian suaranya di server
+ * pembuatnya, dan yang memakainya mengirimkan kata itu ke luar setiap 15 detik
+ * dari halaman yang alamatnya memuat tanda tangan sesi kandidat.
  */
 const ABA_ABA = 'pindah';
+const BERKAS_ABA = '/suara/pindah.mp3';
 
 export default function KraepelinGridRunner({
   token,
@@ -171,6 +182,15 @@ export default function KraepelinGridRunner({
   const jedaSampai = useRef(0);
 
   const suara = useRef<SpeechSynthesisVoice | null>(null);
+  /**
+   * Rekaman HRD, kalau berkasnya ada.
+   *
+   * `null` berarti belum diperiksa; elemen yang ada tapi `rekamanSiap` masih
+   * false berarti sedang dimuat atau gagal — dan yang gagal jatuh ke pengucap
+   * peramban, bukan ke diam.
+   */
+  const rekaman = useRef<HTMLAudioElement | null>(null);
+  const rekamanSiap = useRef(false);
   /** Aba-aba terakhir yang sudah dibunyikan, supaya satu aba-aba tidak berbunyi berulang. */
   const abaTerakhir = useRef(0);
 
@@ -221,25 +241,89 @@ export default function KraepelinGridRunner({
    * setelah halaman dibuka — karena itu ia diperiksa ulang, bukan sekali saja.
    */
   const siapkanAudio = useCallback(() => {
+    if (typeof window === 'undefined') return;
+
+    // Rekaman lebih dulu. Elemennya dibuat sekali dan dipakai terus — elemen
+    // baru tiap aba-aba berarti berkasnya dimuat ulang tiap 15 detik, dan yang
+    // pertama kali gagal justru saat jaringannya sedang tersendat.
+    if (!rekaman.current) {
+      try {
+        const el = new Audio(BERKAS_ABA);
+        el.preload = 'auto';
+        el.addEventListener('canplaythrough', () => {
+          rekamanSiap.current = true;
+        });
+        el.addEventListener('error', () => {
+          rekamanSiap.current = false;
+        });
+        rekaman.current = el;
+      } catch {
+        rekaman.current = null;
+      }
+    }
+
+    // Peramban menahan pemutaran sampai ada yang ditekan orangnya. Memutar lalu
+    // langsung menghentikannya di dalam penekanan itu yang membuka izinnya.
+    const el = rekaman.current;
+    if (el) {
+      const dulu = el.volume;
+      el.volume = 0;
+      void el
+        .play()
+        .then(() => {
+          el.pause();
+          el.currentTime = 0;
+          el.volume = dulu;
+        })
+        .catch(() => {
+          el.volume = dulu;
+        });
+    }
+
     try {
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-        setSuaraMati(true);
+      if (!('speechSynthesis' in window)) {
+        setSuaraMati(!el);
         return;
       }
       suara.current = pilihSuara();
       setSuaraMati(false);
     } catch {
-      setSuaraMati(true);
+      setSuaraMati(!el);
     }
   }, [pilihSuara]);
 
-  /** Mengucapkan "pindah". Dipakai HANYA untuk aba-aba, tidak untuk apa pun yang lain. */
+  /**
+   * Aba-aba "pindah". Dipakai HANYA untuk ini, tidak untuk apa pun yang lain.
+   *
+   * Rekaman HRD kalau ada; kalau tidak, pengucap peramban. Urutannya tidak boleh
+   * dibalik — pengucap bawaan berbeda-beda tiap perangkat, sedangkan rekaman
+   * terdengar sama untuk semua kandidat, dan tes yang membandingkan orang tidak
+   * boleh memberi aba-aba yang berbeda-beda kejelasannya.
+   */
   const bunyikan = useCallback(() => {
+    if (typeof window === 'undefined') return;
+
+    const el = rekaman.current;
+    if (el && rekamanSiap.current) {
+      try {
+        // Diputar dari awal, bukan dilanjutkan. Aba-aba yang belum selesai saat
+        // yang berikutnya tiba akan terpotong — itu memang yang diinginkan;
+        // yang tidak boleh adalah dua aba-aba terdengar bertumpuk.
+        el.currentTime = 0;
+        void el.play().catch(() => {
+          rekamanSiap.current = false;
+        });
+        return;
+      } catch {
+        rekamanSiap.current = false;
+      }
+    }
+
     try {
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-      // Aba-aba yang belum sempat selesai diucapkan dibatalkan lebih dulu.
-      // Kalau ditumpuk, ucapan yang tertunda berbunyi di tengah selang
-      // berikutnya — dan kandidat menekan PINDAH pada waktu yang salah.
+      if (!('speechSynthesis' in window)) return;
+      // Ucapan yang belum selesai dibatalkan lebih dulu. Kalau ditumpuk, yang
+      // tertunda berbunyi di tengah selang berikutnya — dan kandidat menekan
+      // PINDAH pada waktu yang salah.
       window.speechSynthesis.cancel();
       const ucap = new SpeechSynthesisUtterance(ABA_ABA);
       const dipilih = suara.current ?? pilihSuara();
@@ -397,6 +481,7 @@ export default function KraepelinGridRunner({
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
       }
+      rekaman.current?.pause();
     },
     [],
   );
