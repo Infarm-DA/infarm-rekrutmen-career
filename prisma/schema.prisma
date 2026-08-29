@@ -779,6 +779,25 @@ enum StatusScreening {
   TIDAK_BERSEDIA
 }
 
+/// Tautan ini membawa apa (29 Agustus 2026).
+///
+/// Sampai sekarang tiap kandidat cuma menerima SATU tautan yang memuat naskah,
+/// formulir, dan ujian sekaligus, jadi pertanyaan "ini tautan jenis apa" tidak
+/// pernah ada. Sejak alur rekrutmen dipecah — psikotes dulu, lalu tes teknis,
+/// lalu form kandidat bersama undangan interview — satu orang bisa memegang
+/// DUA tautan screening yang hidup pada waktu yang berbeda.
+///
+/// Disimpan sebagai kolom, BUKAN ditebak dari isinya. Menebak dari isi berarti
+/// tautan yang formnya kebetulan kosong terbaca sebagai jenis yang lain — dan
+/// orangnya tersangkut di tab yang keliru tanpa satu pun error. Sebabnya sama
+/// dengan `ScreeningForm.ujian` yang juga kolom, bukan baris data.
+enum JenisTautan {
+  /// Naskah ketentuan + formulir kandidat. Dikirim bersama undangan interview.
+  FORM
+  /// Ujian tulis saja. Dikirim setelah kandidat lolos psikotes.
+  UJIAN
+}
+
 /// Satu tautan screening beserta jawaban yang masuk lewatnya.
 ///
 /// Sengaja satu tabel, bukan dua (tautan + jawaban): satu tautan hanya bisa
@@ -841,6 +860,10 @@ model ScreeningSubmission {
   namaTujuan    String? @map("nama_tujuan")
   emailTujuan   String? @map("email_tujuan")
   teleponTujuan String? @map("telepon_tujuan")
+
+  /// Bawaannya FORM supaya seluruh baris LAMA terbaca sebagai tautan form —
+  /// dan itu memang benar: sebelum 29 Agustus 2026 hanya jenis itu yang ada.
+  jenis JenisTautan @default(FORM)
 
   status StatusScreening @default(MENUNGGU)
 

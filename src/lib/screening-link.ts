@@ -1,12 +1,13 @@
 import {
   HasilTinjauanScreening,
+  JenisTautan,
   Prisma,
   StatusScreening,
   type BentukJawaban as BentukJawabanDb,
 } from '@prisma/client';
 import { prisma } from './prisma';
 import { ScreeningError } from './screening-store';
-import { paketScreening } from './screening-paket';
+import { paketScreening, pisahPaket } from './screening-paket';
 import {
   buildScreeningLink,
   issueScreeningToken,
@@ -174,6 +175,14 @@ export type TerbitkanTautanInput = {
   telepon?: string | null;
   validForDays?: number;
   olehId?: string | null;
+  /**
+   * Tautan ini membawa apa (29 Agustus 2026).
+   *
+   * Bawaannya `FORM` supaya seluruh pemanggil lama tidak berubah perilakunya —
+   * kecuali satu hal: tautan form sekarang TIDAK lagi membawa ujian tulis.
+   * Ujiannya diterbitkan sendiri, di tahapnya sendiri.
+   */
+  jenis?: JenisTautan;
 };
 
 /**
@@ -206,9 +215,24 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
     throw new ScreeningError('Masa berlaku tautan harus 1–90 hari.');
   }
 
-  // Disalin ke satu nama supaya pembacaannya di dalam transaksi tidak berubah
-  // di tengah jalan. Boleh null — lihat catatan pada `PaketScreening.naskah`.
-  const naskah = paket.naskah;
+  /**
+   * Isi tautan ditentukan JENISNYA (29 Agustus 2026).
+   *
+   * Sebelum ini satu tautan membawa naskah, formulir, dan ujian sekaligus.
+   * Sejak alurnya dipecah, keduanya berangkat di waktu yang berbeda:
+   *
+   *   UJIAN -> ujian tulis saja, tanpa naskah. Dikirim setelah lolos psikotes.
+   *   FORM  -> naskah + formulir. Dikirim bersama undangan interview.
+   *
+   * Naskah sengaja TIDAK ikut di tautan ujian. Tautan ujian datang di tengah
+   * seleksi, sedangkan naskah ketentuan adalah perjanjian awal kerja — menaruh
+   * persetujuan kerja di lembar ujian membuat orang menyetujuinya sambil
+   * mengira itu bagian dari soal.
+   */
+  const jenis = input.jenis ?? JenisTautan.FORM;
+  const naskah = jenis === JenisTautan.FORM ? paket.naskah : null;
+  const bagian = pisahPaket(paket.forms);
+  const isiKiriman = jenis === JenisTautan.UJIAN ? bagian.ujian : bagian.form;
 
   const token = issueScreeningToken();
   const expiresAt = new Date(Date.now() + hari * HARI);
@@ -223,6 +247,11 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
       await tx.screeningSubmission.updateMany({
         where: {
           applicationId: input.applicationId,
+          // HANYA tautan sejenis yang dimatikan (29 Agustus 2026). Tanpa syarat
+          // ini, menerbitkan form kandidat menjelang interview akan mematikan
+          // tautan ujian yang mungkin masih terbuka — dan yang menemukannya
+          // kandidat yang tautannya tiba-tiba kedaluwarsa di tengah pengerjaan.
+          jenis,
           status: StatusScreening.MENUNGGU,
           expiresAt: { gt: new Date() },
         },
@@ -232,9 +261,13 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
 
     return tx.screeningSubmission.create({
       data: {
+        jenis,
         agreementId: naskah?.id ?? null,
+        // Nomor urut dihitung ulang dari 1 untuk tautan ini sendiri. Kalau
+        // meneruskan deret paket lowongan, ujian yang di sana bernomor 4 akan
+        // tampil sebagai "bagian 4" di tautan yang isinya cuma ujian.
         forms: {
-          create: paket.forms.map((f, i) => ({ formId: f.id, sequence: i + 1 })),
+          create: isiKiriman.map((f, i) => ({ formId: f.id, sequence: i + 1 })),
         },
         tokenId: token.tokenId,
         tokenHash: token.tokenHash,
@@ -253,6 +286,7 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
 
   return {
     id: dibuat.id,
+    jenis,
     link: buildScreeningLink(token.publicToken),
     expiresAt: dibuat.expiresAt,
     /** Judul naskah yang ikut terkirim; null berarti tautannya tanpa naskah. */
@@ -261,11 +295,11 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
     /** Judul form yang ikut terkirim. Dipakai layar HRD menuliskan apa yang
      *  benar-benar diterima orangnya — "tautan terkirim" tanpa keterangan isinya
      *  tidak bisa diperiksa siapa pun. */
-    formJudul: paket.forms.filter((f) => !f.ujian).map((f) => f.judul),
+    formJudul: bagian.form.map((f) => f.judul),
     /** Judul ujian tulis yang ikut terkirim. Disebut terpisah dari form karena
      *  itulah yang ditanyakan HRD sesudahnya: "orang ini dapat ujian atau
      *  tidak". Kosong berarti lowongannya memang tidak memakai ujian. */
-    ujianJudul: paket.forms.filter((f) => f.ujian).map((f) => f.judul),
+    ujianJudul: bagian.ujian.map((f) => f.judul),
     /** Form yang ada di paket tapi belum punya versi terbit, jadi DILEWATI. */
     formDilewati: paket.dilewati,
   };

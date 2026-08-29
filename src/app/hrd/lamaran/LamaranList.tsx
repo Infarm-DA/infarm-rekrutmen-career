@@ -305,6 +305,7 @@ const KOLOM_TABEL = 7;
 type Tindakan =
   | 'LOLOS_CV'
   | 'KIRIM_FORM'
+  | 'KIRIM_UJIAN'
   | 'TINJAU_FORM'
   | 'BUAT_LINK'
   | 'KIRIM_TES'
@@ -355,10 +356,12 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
    * Tabnya sendiri belum bisa dicapai siapa pun selama `adaUjian` masih
    * `false` di `lamaran/page.tsx`.
    */
-  TES_TEKNIS: ['BUKA_SESI'],
+  // Tautan ujian diterbitkan DI SINI, bukan ikut paket form.
+  TES_TEKNIS: ['KIRIM_UJIAN', 'TINJAU_FORM', 'BUKA_SESI'],
   // 'BUKA_SESI' tetap ikut, tapi bukan tombol utamanya: menjadwalkan dikerjakan
   // di jendela, mencatat hasil interviewnya masih di halaman sesi.
-  INTERVIEW: ['ATUR_JADWAL', 'BUKA_SESI'],
+  // Form kandidat menyusul undangan interview — dua-duanya di tab ini.
+  INTERVIEW: ['ATUR_JADWAL', 'KIRIM_FORM', 'BUKA_SESI'],
   HASIL_INTERVIEW: ['BUKA_SESI'],
   OFFERING: ['BUKA_SESI'],
   BERGABUNG: ['BUKA_SESI'],
@@ -845,22 +848,42 @@ export default function LamaranList({
                     Urutan alurnya: form screening dulu, link tes menyusul
                     setelah jawabannya ditinjau — menyetujui perjanjian belum
                     berarti lolos. */}
-                {bolehDiTab('KIRIM_FORM') && it.status !== 'LINKED' && it.status !== 'IGNORED' && (
-                  <button
-                    onClick={() => {
-                      const buka = waFor === it.id ? null : it.id;
-                      setWaFor(buka);
-                      setWaHasil(null);
-                      setOpenFor(null);
-                      setTolakFor(null);
-                      setTundaFor(null);
-                    }}
-                    disabled={sedang}
-                    className="rounded-lg border border-brand-300 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
-                  >
-                    {it.screening ? 'Kirim form screening lagi' : 'Kirim form screening'}
-                  </button>
-                )}
+                {/**
+                 * SATU tombol untuk dua tautan (29 Agustus 2026).
+                 *
+                 * Isinya ditentukan tab tempat orangnya berada: di "Tes teknis"
+                 * yang terbit tautan UJIAN, di "Interview & form" yang terbit
+                 * tautan FORM. Satu tombol, bukan dua yang saling menyembunyikan
+                 * — panel penyusun pesannya sama persis, dan menyalinnya jadi
+                 * dua berarti dua panel yang suatu hari berbeda isinya.
+                 *
+                 * Syarat `status !== 'LINKED'` yang dulu ada DIBUANG: kedua tab
+                 * ini justru datang sesudah link tes dibuat, jadi statusnya
+                 * memang selalu LINKED di sana.
+                 */}
+                {(bolehDiTab('KIRIM_FORM') || bolehDiTab('KIRIM_UJIAN')) &&
+                  it.status !== 'IGNORED' && (
+                    <button
+                      onClick={() => {
+                        const buka = waFor === it.id ? null : it.id;
+                        setWaFor(buka);
+                        setWaHasil(null);
+                        setOpenFor(null);
+                        setTolakFor(null);
+                        setTundaFor(null);
+                      }}
+                      disabled={sedang}
+                      className="rounded-lg border border-brand-300 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
+                    >
+                      {bolehDiTab('KIRIM_UJIAN')
+                        ? it.keadaan === 'BELUM_DIKIRIM'
+                          ? 'Kirim tautan ujian'
+                          : 'Kirim tautan ujian lagi'
+                        : it.screening
+                          ? 'Kirim form kandidat lagi'
+                          : 'Kirim form kandidat'}
+                    </button>
+                  )}
                 {bolehDiTab('KIRIM_TES') && it.status !== 'LINKED' && (
                   <button
                     onClick={() => {
@@ -2166,7 +2189,14 @@ export default function LamaranList({
                     const res = await fetch('/api/hrd/screening/tautan', {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ applicationId: it.id, validForDays: waHari }),
+                      // Jenis tautan ditentukan TAB tempat orangnya berada — bukan
+                      // pilihan di layar. Di tab Tes teknis yang terbit ujian,
+                      // di tab Interview & form yang terbit form kandidat.
+                      body: JSON.stringify({
+                        applicationId: it.id,
+                        validForDays: waHari,
+                        jenis: it.tab === 'TES_TEKNIS' ? 'UJIAN' : 'FORM',
+                      }),
                     });
                     const out = await res.json().catch(() => null);
                     if (!res.ok) {

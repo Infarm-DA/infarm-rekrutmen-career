@@ -34,7 +34,7 @@ export const JENJANG_JABATAN = [
   // benar untuknya di antara Staff dan Direksi. Menyisipkannya di tengah
   // membuat urutan daftar berhenti berarti apa pun.
   'Freelance',
-  'Internship',
+  'Internship / Magang',
 ] as const;
 
 /**
@@ -45,13 +45,31 @@ export const JENJANG_JABATAN = [
  * dan "Spv" tidak jadi tiga jenjang berbeda di daftar pilihan. Ketikan di luar
  * daftar diterima apa adanya, hanya spasinya dirapikan.
  */
+/**
+ * Kata lain untuk jenjang yang sama.
+ *
+ * Ada karena satu jenjang bisa punya dua sebutan yang sama-sama wajar, dan
+ * keduanya PASTI diketik: "Internship / Magang" tidak akan pernah diketik utuh
+ * oleh orang yang buru-buru — yang diketik "magang" atau "internship". Tanpa
+ * daftar ini keduanya jadi jenjang baru, dan daftar pilihan di form screening
+ * berisi tiga baris untuk satu hal yang sama.
+ *
+ * Sengaja SEMPIT: hanya untuk jenjang yang namanya memang memuat dua kata
+ * bersinonim. Ini bukan tempat menebak-nebak — "Asisten Manajer" tetap diterima
+ * apa adanya, karena tidak ada yang bisa memastikan itu maksudnya "Manajer".
+ */
+const PADANAN: Record<string, (typeof JENJANG_JABATAN)[number]> = {
+  internship: 'Internship / Magang',
+  magang: 'Internship / Magang',
+};
+
 export function rapikanJabatan(nilai: string | null | undefined): string | null {
   const bersih = (nilai ?? '').trim().replace(/\s+/g, ' ');
   if (!bersih) return null;
 
   const kunci = bersih.toLowerCase();
   const baku = JENJANG_JABATAN.find((j) => j.toLowerCase() === kunci);
-  return baku ?? bersih;
+  return baku ?? PADANAN[kunci] ?? bersih;
 }
 
 // ============================================================

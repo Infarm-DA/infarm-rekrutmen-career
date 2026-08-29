@@ -38,6 +38,14 @@ const schema = z.object({
    * hanya karena kolom baru ditambahkan. Yang meminta pengiriman menyebutkannya.
    */
   kirimEmail: z.boolean().default(false),
+  /**
+   * Tautan ini membawa apa (29 Agustus 2026).
+   *
+   * Bawaannya `FORM` supaya pemanggil lama tidak berubah perilakunya. Yang
+   * meminta tautan ujian menyebutkannya sendiri — dan sejak alurnya dipecah,
+   * tautan `FORM` TIDAK lagi membawa ujian di dalamnya.
+   */
+  jenis: z.enum(['FORM', 'UJIAN']).default('FORM'),
 });
 
 export async function POST(req: Request) {
@@ -90,6 +98,7 @@ export async function POST(req: Request) {
       telepon: lamaran?.phone ?? null,
       validForDays: body.validForDays,
       olehId: user.id,
+      jenis: body.jenis,
     });
 
     /**

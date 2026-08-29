@@ -1,4 +1,4 @@
-import { ApplicationStatus } from '@prisma/client';
+import { ApplicationStatus, JenisTautan } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { requireHrd } from '@/lib/guards';
 import { readMailEnv } from '@/lib/env';
@@ -102,11 +102,23 @@ const ISI_LAMARAN = {
   // sebagai jejak, tapi menampilkan semuanya di kartu lamaran membuat keadaan
   // sekarang tenggelam di antara keadaan yang sudah lewat — dan yang perlu
   // diputuskan HRD selalu yang terakhir.
+  /**
+   * Tautan screening — DUA jenis, dan keduanya perlu dibaca (29 Agustus 2026).
+   *
+   * `take: 1` tidak lagi cukup: satu orang bisa memegang tautan ujian dan
+   * tautan form kandidat pada waktu yang berbeda. Kalau cuma yang terbaru yang
+   * dibaca, tautan ujian yang masih ditunggu jawabannya hilang dari layar
+   * begitu form kandidatnya dikirim.
+   *
+   * `take: 4` — dua jenis, dan tiap jenis bisa diterbitkan ulang sekali dua
+   * kali. Yang dipakai tetap yang TERBARU per jenis; sisanya jejak.
+   */
   screenings: {
     orderBy: { createdAt: 'desc' },
-    take: 1,
+    take: 4,
     select: {
       id: true,
+      jenis: true,
       status: true,
       expiresAt: true,
       firstAccessAt: true,
@@ -146,6 +158,20 @@ const ISI_LAMARAN = {
  * memang selalu diisi bersamaan oleh kode, tapi tidak ada yang memaksanya di
  * database, dan yang dijaga di sini justru bentuk yang tidak seharusnya ada.
  */
+/**
+ * Satu baris tautan screening jadi bentuk yang dibaca `tahapLamaran()`.
+ *
+ * Ditulis sekali karena dipakai dua kali — tautan form dan tautan ujian.
+ * Kalau masing-masing memetakannya sendiri, suatu hari salah satunya lupa satu
+ * kolom, dan yang terjadi bukan error melainkan orang yang jatuh ke tab yang
+ * keliru.
+ */
+function bacaTautan(
+  t: { status: 'MENUNGGU' | 'SETUJU' | 'TIDAK_BERSEDIA'; expiresAt: Date; hasilTinjauan: 'LANJUT' | 'CADANGAN' | 'TIDAK_LOLOS' | null } | null,
+) {
+  return t ? { status: t.status, expiresAt: t.expiresAt, hasilTinjauan: t.hasilTinjauan } : null;
+}
+
 const SUDAH_MASUK_CORONG = {
   OR: [
     { testSessionId: { not: null } },
@@ -280,8 +306,27 @@ export default async function LamaranPage({
 
   const sekarang = new Date();
 
+  /**
+   * Lowongan mana yang memakai ujian teknis.
+   *
+   * Diambil dari ringkasan lowongan yang sudah dimuat halaman ini — bukan kueri
+   * tersendiri. Ujian yang terdaftar tapi belum terbit TETAP dihitung memakai
+   * ujian: tahapnya tetap ada, cuma isinya yang kosong, dan itu keadaan yang
+   * perlu dilihat HRD di tab Tes teknis alih-alih dilewati diam-diam.
+   */
+  const lowonganBerujian = new Set(
+    lowongan.filter((l) => l.ujian.length > 0 || l.dilewati.length > 0).map((l) => l.id),
+  );
+
   const items: LamaranItem[] = applications.map((a) => {
-    const screening = a.screenings[0] ?? null;
+    // TERBARU per jenis. Tautan yang diterbitkan ulang membuat beberapa baris
+    // sejenis; yang menentukan tahap selalu yang paling akhir diterbitkan —
+    // yang lama sudah dimatikan saat penerbitan ulang.
+    const tautanForm = a.screenings.find((s) => s.jenis === JenisTautan.FORM) ?? null;
+    const tautanUjian = a.screenings.find((s) => s.jenis === JenisTautan.UJIAN) ?? null;
+    // Kolom "Screening WA" dan penanda diam masih membaca tautan FORM — itulah
+    // tautan yang dikirim HRD lewat WhatsApp.
+    const screening = tautanForm;
 
     /**
      * Tab dihitung di satu tempat — `tahapLamaran()`, yang murni dan diuji
@@ -291,27 +336,18 @@ export default async function LamaranPage({
      */
     const untukTab: LamaranUntukTab = {
         status: a.status,
-        formKandidat: screening
-          ? {
-              status: screening.status,
-              expiresAt: screening.expiresAt,
-              hasilTinjauan: screening.hasilTinjauan,
-            }
-          : null,
-
+        formKandidat: bacaTautan(tautanForm),
+        ujian: bacaTautan(tautanUjian),
         /**
-         * BELUM TERSAMBUNG — menunggu langkah 2 (memisahkan penerbitan ujian
-         * teknis dari paket form screening).
+         * Lowongan orang ini memakai ujian teknis atau tidak.
          *
-         * Selama `adaUjian` masih `false`, `tahapLamaran()` melewati tahap tes
-         * teknis seluruhnya dan kandidat berjalan langsung dari "Psikotes
-         * selesai" ke "Penjadwalan" — persis alur sebelum 29 Agustus 2026.
-         * Ditulis begini, bukan dibiarkan gagal typecheck, supaya urutan tab
-         * yang baru bisa dipakai dan diuji lebih dulu tanpa menunggu kolom
-         * pembeda tautannya ada.
+         * Dibaca dari paket lowongannya, bukan dari ada-tidaknya tautan ujian:
+         * kalau dari tautan, kandidat yang tautannya belum dikirim akan terbaca
+         * seolah lowongannya memang tidak memakai ujian — dan tahap tes teknis
+         * dilewati diam-diam untuk orang yang seharusnya diuji.
          */
-        ujian: null,
-        adaUjian: false,
+        adaUjian: a.positionId ? (lowonganBerujian.has(a.positionId) ?? false) : false,
+
         sesi: a.testSession
           ? {
               status: a.testSession.status,

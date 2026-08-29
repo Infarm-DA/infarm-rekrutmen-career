@@ -159,6 +159,10 @@ sama('tiap usulan tetap terbaca sebagai dirinya sendiri', JENJANG_JABATAN.map((j
 // paling mudah diketik dengan huruf kecil semua — dan tanpa perapian ejaan,
 // "internship" dan "Internship" jadi dua jenjang berbeda di daftar pilihan.
 sama('"freelance" jadi ejaan bakunya', rapikanJabatan('freelance'), 'Freelance');
+// Dua sebutan untuk satu jenjang. Keduanya PASTI diketik — tidak ada yang
+// mengetik 'Internship / Magang' utuh — dan tanpa padanan, keduanya jadi
+// jenjang baru di daftar pilihan form screening.
+sama('"magang" jadi ejaan bakunya', rapikanJabatan('magang'), 'Internship / Magang');
 sama('"INTERNSHIP" jadi ejaan bakunya', rapikanJabatan('INTERNSHIP'), 'Internship / Magang');
 
 // ------------------------------------------------------------
