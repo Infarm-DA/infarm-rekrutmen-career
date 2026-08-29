@@ -339,12 +339,19 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
    * Tab PSIKOTES memuat yang sedang mengerjakan DAN yang hasilnya menunggu
    * dibaca — dua keadaan, satu tab (29 Agustus 2026).
    *
-   * Ketiga tombolnya boleh berdampingan karena masing-masing sudah menjaga
-   * syarat keadaannya sendiri: "Tinjau hasil" hanya muncul untuk yang hasilnya
+   * Keduanya boleh berdampingan karena masing-masing sudah menjaga syarat
+   * keadaannya sendiri: "Tinjau hasil" hanya muncul untuk yang hasilnya
    * benar-benar ada, dan "Buka kembali" hanya untuk sesi yang kedaluwarsa.
    * Izin dari tab dan syarat keadaan lamaran harus sama-sama terpenuhi.
+   *
+   * **'BUKA_SESI' sengaja DIBUANG dari sini** (29 Agustus 2026). Ia membawa
+   * HRD keluar dari daftar, dan seluruh yang dikerjakan di halaman sesi pada
+   * tahap ini sudah bisa dikerjakan dari jendela "Tinjau hasil". Dua tombol
+   * yang mengarah ke hal yang sama — satu ke jendela, satu ke halaman lain —
+   * membuat orang menekan yang mana saja lalu kehilangan antrean yang sedang
+   * dikerjakannya.
    */
-  PSIKOTES: ['TINJAU_HASIL', 'BUKA_SESI', 'BUKA_KEMBALI'],
+  PSIKOTES: ['TINJAU_HASIL', 'BUKA_KEMBALI'],
   /**
    * Tab TES TEKNIS — TOMBOL KIRIM & TINJAUNYA MENYUSUL di langkah 2 & 3.
    *
@@ -650,6 +657,15 @@ export default function LamaranList({
   const [alasan, setAlasan] = useState<string>(ALASAN[0]);
   const [alasanLain, setAlasanLain] = useState('');
   const [tundaFor, setTundaFor] = useState<string | null>(null);
+  /**
+   * Jendela "Rincian lamaran": lamaran mana yang sedang dibuka.
+   *
+   * Isinya sudah ikut termuat bersama daftarnya — subjek, isi email, dan
+   * keterangan penariknya semua ada di `LamaranItem`. Jadi jendela ini TIDAK
+   * memanggil apa pun ke server, berbeda dari jendela tinjauan jawaban
+   * screening yang isinya memang belum ada.
+   */
+  const [rincianFor, setRincianFor] = useState<string | null>(null);
   // Jendela "Tandai lolos CV": lamaran mana yang sedang dibuka, dan lowongan
   // apa yang sedang dipilih di dalamnya.
   const [lolosFor, setLolosFor] = useState<string | null>(null);
@@ -756,9 +772,7 @@ export default function LamaranList({
                     className={
                       // PENJADWALAN ikut jadi tombol sekunder sejak tab itu
                       // punya tombol utamanya sendiri.
-                      it.tab === 'PSIKOTES' ||
-                      it.tab === 'MENGUNDURKAN_DIRI' ||
-                      it.tab === 'INTERVIEW'
+                      it.tab === 'MENGUNDURKAN_DIRI' || it.tab === 'INTERVIEW'
                         ? 'rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-brand-300 hover:text-brand-700'
                         : 'rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700'
                     }
@@ -983,6 +997,7 @@ export default function LamaranList({
   // yang tidak ada barisnya di daftar lowongan — dan yang tersimpan jadi
   // lowongan karangan, atau tidak tersimpan sama sekali.
   const lolosLamaran = items.find((i) => i.id === lolosFor) ?? null;
+  const rincianLamaran = items.find((i) => i.id === rincianFor) ?? null;
 
   // --- Jendela tinjauan jawaban screening ---
   //
@@ -1777,6 +1792,28 @@ export default function LamaranList({
           if (samakan(it.kandidat.email) !== samakan(it.applicantEmail)) beda.push('email');
         }
 
+        /**
+         * Apakah baris kedua di bawah lamaran ini perlu digambar sama sekali.
+         *
+         * Baris itu hanya wadah untuk panel yang terbuka dari menu Tindakan —
+         * kotak alasan, naskah WhatsApp, tautan yang baru terbit — beserta
+         * catatan yang sudah tersimpan. Sejak "Rincian lamaran" pindah jadi
+         * jendela mengambang, isinya kosong pada hampir semua baris, dan sel
+         * kosong yang tetap digambar tetap memakan tinggi `pb-3`-nya: tiga
+         * ratus lamaran berarti separuh daftar tergeser keluar layar tanpa satu
+         * pun keterangan tambahan yang didapat.
+         */
+        const adaPanel =
+          tundaFor === it.id ||
+          tolakFor === it.id ||
+          waFor === it.id ||
+          // Syaratnya disalin PERSIS dari kedua panelnya, termasuk `!link`.
+          // Kalau disederhanakan jadi `openFor === it.id` saja, baris ini
+          // tergambar kosong selama tautan milik lamaran LAIN sedang terbuka.
+          (openFor === it.id && !link) ||
+          link?.id === it.id ||
+          Boolean(it.note);
+
         return (
           <Fragment key={it.id}>
             <tr className="border-t border-slate-100 align-top transition-colors hover:bg-slate-50/70">
@@ -1833,17 +1870,18 @@ export default function LamaranList({
                    * tetap dipakai untuk dua hal yang tidak bisa dikatakan
                    * lencana: mengurutkan baris (yang selesai naik ke atas) dan
                    * angka amber di nama tab.
+                   *
+                   * **"Selesai" MENGGANTIKAN, bukan menemani** (29 Agustus
+                   * 2026). Yang sudah mengerjakan tesnya tetap berstatus
+                   * `LINKED` di database — status itu menjawab "sudah dibuatkan
+                   * link", dan jawabannya tidak berubah setelah tesnya dikirim.
+                   * Menampilkan keduanya berdampingan berarti satu baris
+                   * berbunyi "Lolos — sudah dibuatkan link · Selesai", dan yang
+                   * membacanya berhenti untuk menebak mana yang berlaku
+                   * sekarang. Yang dicari HRD di tab Psikotes cuma satu:
+                   * hasilnya sudah bisa dibaca atau belum.
                    */}
-                  <Pil {...badge} />
-
-                  {/* Satu-satunya keadaan baris yang TETAP digambar: "Selesai".
-                      Status lamaran tidak bisa mengatakannya — di tab Psikotes
-                      yang sedang mengerjakan dan yang sudah mengirim sama-sama
-                      berstatus "sudah dibuatkan link", dan bedanya justru itu
-                      yang dicari HRD di sana. */}
-                  {it.keadaan === 'SIAP_DITINJAU' && (
-                    <Pil {...keadaanBarisLabel.SIAP_DITINJAU!} />
-                  )}
+                  <Pil {...(it.keadaan === 'SIAP_DITINJAU' ? keadaanBarisLabel.SIAP_DITINJAU! : badge)} />
                   {/* Penanda diam hanya muncul di baris yang menunggu kandidat —
                       lihat catatan pada BATAS_DIAM_HARI. Hari ke-0 tidak
                       ditandai: yang baru dikirim tadi pagi bukan orang yang
@@ -1890,6 +1928,29 @@ export default function LamaranList({
                   dateStyle: 'medium',
                   timeStyle: 'short',
                 })}
+
+                {/**
+                 * SATU tombol menggantikan dua panah, dan letaknya DI DALAM sel
+                 * tanggal (29 Agustus 2026).
+                 *
+                 * Sebelumnya ada dua `<details>` bertumpuk di baris tersendiri
+                 * di bawah tiap lamaran: "Rincian lamaran" dan "Isi email".
+                 * Keduanya menjawab satu pertanyaan yang sama — *lamaran ini
+                 * isinya apa* — dan membukanya MENDORONG seluruh baris di
+                 * bawahnya, memindahkan baris yang sedang dibaca orang.
+                 *
+                 * Ditaruh di bawah tanggal, bukan di baris sendiri, karena
+                 * baris tersendiri menambah tinggi pada SETIAP lamaran hanya
+                 * untuk satu tombol kecil — pada tiga ratus baris itu berarti
+                 * separuh daftar tergeser keluar layar. Sel tanggal isinya cuma
+                 * satu baris pendek dan ruang di bawahnya memang kosong.
+                 */}
+                <button
+                  onClick={() => setRincianFor(it.id)}
+                  className="mt-1.5 block rounded-lg border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-500 transition hover:border-brand-300 hover:text-brand-700"
+                >
+                  Rincian
+                </button>
               </td>
 
               <td className="py-3 pr-3 align-top">
@@ -1944,104 +2005,16 @@ export default function LamaranList({
               </td>
             </tr>
 
-            {/* BARIS RINCIAN — selebar tabel.
-                Di sinilah keterangan yang tidak muat jadi kolom, beserta
-                seluruh panel yang terbuka dari tombol di baris atasnya. Panel
-                yang digambar di dalam satu sel akan menyempit seukuran kolomnya,
-                dan kotak alasan selebar empat sentimeter tidak bisa diisi
-                siapa pun. */}
+            {/* BARIS PANEL — selebar tabel, dan hanya digambar kalau memang
+                ada isinya.
+
+                Panel yang digambar di dalam satu sel akan menyempit seukuran
+                kolomnya, dan kotak alasan selebar empat sentimeter tidak bisa
+                diisi siapa pun. Karena itu ia baris tersendiri, bukan menumpang
+                sel Tindakan. */}
+            {adaPanel && (
             <tr>
               <td colSpan={KOLOM_TABEL} className="px-4 pb-3">
-                <details className="text-xs">
-                  <summary className="cursor-pointer text-slate-500 hover:text-slate-700">
-                    Rincian lamaran
-                  </summary>
-
-                  <div className="mt-2 flex flex-wrap items-start gap-x-3 gap-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
-                    {/* Hanya ada setelah link dibuat — sebelum itu konsepnya
-                        belum berlaku, dan "—" pada semua lamaran yang belum
-                        discreening cuma jadi derau. */}
-                    {it.testSessionId && (
-                      <>
-                        <Kolom label="Data diri kandidat">
-                          {it.kandidat ? (
-                            it.kandidat.nama
-                          ) : (
-                            <span className="text-slate-400">belum diisi kandidat</span>
-                          )}
-                        </Kolom>
-                        <Pemisah />
-                      </>
-                    )}
-
-                    {it.screening && (
-                      <>
-                        <Kolom label="Screening WA">
-                          <Pil
-                            {...keadaanLabel[
-                              keadaanScreening(
-                                {
-                                  status: it.screening.status,
-                                  expiresAt: new Date(it.screening.expiresAt),
-                                  firstAccessAt: it.screening.firstAccessAt
-                                    ? new Date(it.screening.firstAccessAt)
-                                    : null,
-                                },
-                                new Date(),
-                              )
-                            ]}
-                          />
-                        </Kolom>
-                        <Pemisah />
-                      </>
-                    )}
-
-                    {/* Tiga keadaan yang berbeda artinya, jadi tidak boleh
-                        diseragamkan jadi satu tanda hubung. */}
-                    <Kolom label="Ditarik oleh">
-                      {it.importedBy ? (
-                        it.importedBy
-                      ) : it.importedAt ? (
-                        <span className="text-slate-500">otomatis (terjadwal)</span>
-                      ) : (
-                        <span className="text-slate-400">tidak tercatat</span>
-                      )}
-                    </Kolom>
-
-                    <Pemisah />
-                    <Kolom label="Subjek" lebar="max-w-[26rem]">
-                      {it.subject ?? <span className="text-slate-400">—</span>}
-                    </Kolom>
-
-                    {/* Skema sudah disaring saat disimpan; diperiksa lagi di
-                        sini supaya baris lama atau yang masuk lewat jalur lain
-                        tetap tidak bisa menanam alamat `javascript:` di halaman
-                        HRD. */}
-                    {it.sourceUrl && /^https?:\/\//i.test(it.sourceUrl) && (
-                      <>
-                        <Pemisah />
-                        <a
-                          href={it.sourceUrl}
-                          target="_blank"
-                          rel="noreferrer noopener"
-                          className="text-xs font-medium text-brand-600 underline"
-                        >
-                          Buka di {sumberLabel[it.source].text} ↗
-                        </a>
-                      </>
-                    )}
-                  </div>
-                </details>
-
-
-            {it.bodyText && (
-              <details className="mt-3">
-                <summary className="cursor-pointer text-xs text-slate-500">Isi email</summary>
-                <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-700">
-                  {it.bodyText}
-                </pre>
-              </details>
-            )}
 
             {tundaFor === it.id && (
               <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
@@ -2411,6 +2384,7 @@ export default function LamaranList({
             )}
               </td>
             </tr>
+            )}
           </Fragment>
         );
       })}
@@ -2465,6 +2439,135 @@ export default function LamaranList({
           </div>
         );
       })()}
+
+      {/**
+       * Jendela "Rincian lamaran" — menggantikan dua panah `<details>` yang
+       * dulu menempel di bawah tiap baris (29 Agustus 2026).
+       *
+       * Digambar SEKALI di sini untuk baris yang sedang dibuka, bukan satu
+       * jendela per baris yang disembunyikan: dengan 300 lamaran, itu berarti
+       * 300 salinan isi email yang tidak pernah dilihat siapa pun ikut
+       * digambar.
+       *
+       * Isinya tidak memanggil server sama sekali — semuanya sudah ikut
+       * termuat bersama daftarnya.
+       */}
+      {rincianLamaran && (
+        <Modal
+          tutup={() => setRincianFor(null)}
+          label={`Rincian lamaran — ${rincianLamaran.applicantName ?? rincianLamaran.applicantEmail}`}
+        >
+          <div className="space-y-4 p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="font-semibold text-slate-900">Rincian lamaran</h2>
+                <p className="mt-0.5 truncate text-sm text-slate-600">
+                  {rincianLamaran.applicantName ?? rincianLamaran.applicantEmail}
+                </p>
+              </div>
+              {/* Tombol silang: Esc dan latar gelap memang sudah menutup, tapi
+                  keduanya tidak terlihat — dan jendela yang jalan keluarnya
+                  harus ditebak ditutup dengan menutup seluruh tab. */}
+              <button
+                onClick={() => setRincianFor(null)}
+                aria-label="Tutup"
+                className="shrink-0 rounded-lg border border-slate-200 px-2 py-1 text-sm text-slate-500 transition hover:border-slate-300 hover:text-slate-700"
+              >
+                ✕
+              </button>
+            </div>
+
+            <dl className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm sm:grid-cols-2">
+              <Baris label="Alamat email">{rincianLamaran.applicantEmail}</Baris>
+              <Baris label="Nomor telepon">
+                {rincianLamaran.phone ?? <span className="text-slate-400">tidak tercatat</span>}
+              </Baris>
+
+              {/* Hanya ada setelah link dibuat — sebelum itu konsepnya belum
+                  berlaku, dan "—" pada semua lamaran yang belum discreening
+                  cuma jadi derau. */}
+              {rincianLamaran.testSessionId && (
+                <Baris label="Data diri kandidat">
+                  {rincianLamaran.kandidat ? (
+                    rincianLamaran.kandidat.nama
+                  ) : (
+                    <span className="text-slate-400">belum diisi kandidat</span>
+                  )}
+                </Baris>
+              )}
+
+              {rincianLamaran.screening && (
+                <Baris label="Screening WA">
+                  <Pil
+                    {...keadaanLabel[
+                      keadaanScreening(
+                        {
+                          status: rincianLamaran.screening.status,
+                          expiresAt: new Date(rincianLamaran.screening.expiresAt),
+                          firstAccessAt: rincianLamaran.screening.firstAccessAt
+                            ? new Date(rincianLamaran.screening.firstAccessAt)
+                            : null,
+                        },
+                        new Date(),
+                      )
+                    ]}
+                  />
+                </Baris>
+              )}
+
+              {/* Tiga keadaan yang berbeda artinya, jadi tidak boleh
+                  diseragamkan jadi satu tanda hubung. */}
+              <Baris label="Ditarik oleh">
+                {rincianLamaran.importedBy ? (
+                  rincianLamaran.importedBy
+                ) : rincianLamaran.importedAt ? (
+                  <span className="text-slate-500">otomatis (terjadwal)</span>
+                ) : (
+                  <span className="text-slate-400">tidak tercatat</span>
+                )}
+              </Baris>
+
+              {/* Subjek ditulis UTUH di sini, tidak dipotong. Itu gunanya
+                  pindah ke jendela: di dalam sel tabel ia terpotong seukuran
+                  kolomnya, padahal dari subjek itulah posisi yang dilamar
+                  dibaca kalau lowongannya belum dipetakan. */}
+              <Baris label="Subjek" penuh>
+                {rincianLamaran.subject ?? <span className="text-slate-400">—</span>}
+              </Baris>
+            </dl>
+
+            {/* Skema sudah disaring saat disimpan; diperiksa lagi di sini
+                supaya baris lama atau yang masuk lewat jalur lain tetap tidak
+                bisa menanam alamat `javascript:` di halaman HRD. */}
+            {rincianLamaran.sourceUrl && /^https?:\/\//i.test(rincianLamaran.sourceUrl) && (
+              <a
+                href={rincianLamaran.sourceUrl}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="inline-block text-xs font-medium text-brand-600 underline"
+              >
+                Buka di {sumberLabel[rincianLamaran.source].text} ↗
+              </a>
+            )}
+
+            {rincianLamaran.bodyText ? (
+              <div>
+                <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Isi email
+                </p>
+                <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-700">
+                  {rincianLamaran.bodyText}
+                </pre>
+              </div>
+            ) : (
+              // Dikatakan, bukan dihilangkan: baris yang hilang tidak bisa
+              // membedakan "suratnya memang tanpa isi" dari "isinya belum
+              // termuat".
+              <p className="text-xs text-slate-400">Surat ini tidak punya isi yang tersimpan.</p>
+            )}
+          </div>
+        </Modal>
+      )}
 
       {/* Jendela "Tandai lolos CV".
 
@@ -3328,34 +3431,33 @@ function PanelWa({
 }
 
 /**
- * Satu keterangan dalam barisan memanjang: label kecil di atas, isi di bawahnya.
+ * Satu keterangan di jendela rincian: label kecil di atas, isi di bawahnya.
  *
  * Label tetap ditulis walau memakan tempat. Tanpa label, dua tanggal atau dua
  * nama yang berdampingan tidak bisa dibedakan artinya — pembaca harus menebak
  * mana "diterima" dan mana "ditinjau".
+ *
+ * Isinya **tidak dipotong** (`break-words`, bukan `truncate`), berbeda dari
+ * bentuk lamanya yang menempel di bawah baris tabel. Di sana pemotongan memang
+ * perlu supaya lebar kolom tidak berubah tiap baris; di dalam jendela tidak ada
+ * yang bergeser, dan subjek email yang terpotong justru menghilangkan
+ * satu-satunya tempat posisi yang dilamar bisa dibaca.
  */
-function Kolom({
+function Baris({
   label,
-  lebar = '',
+  penuh = false,
   children,
 }: {
   label: string;
-  /** Batas lebar, untuk isi yang bisa sangat panjang seperti subjek email. */
-  lebar?: string;
+  /** Melebar ke seluruh kisi — untuk isi panjang seperti subjek email. */
+  penuh?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <span className={`flex min-w-0 flex-col ${lebar}`}>
-      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</span>
-      <span className="truncate text-slate-700">{children}</span>
-    </span>
-  );
-}
-
-/** Garis tipis pemisah antar keterangan. */
-function Pemisah() {
-  return (
-    <span className="hidden h-7 w-px shrink-0 self-center bg-slate-200 sm:block" aria-hidden />
+    <div className={`flex min-w-0 flex-col ${penuh ? 'sm:col-span-2' : ''}`}>
+      <dt className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</dt>
+      <dd className="break-words text-slate-700">{children}</dd>
+    </div>
   );
 }
 
