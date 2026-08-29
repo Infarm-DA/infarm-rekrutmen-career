@@ -28,6 +28,13 @@ export const JENJANG_JABATAN = [
   'Koordinator',
   'Manajer',
   'Direksi',
+  // Ditambahkan 29 Agustus 2026, dan sengaja di EKOR daftar — bukan disisipkan
+  // menurut tingkatan. Kelima yang di atas adalah tingkatan jabatan yang
+  // berurutan; kedua ini bentuk hubungan kerjanya, dan tidak ada tempat yang
+  // benar untuknya di antara Staff dan Direksi. Menyisipkannya di tengah
+  // membuat urutan daftar berhenti berarti apa pun.
+  'Freelance',
+  'Internship',
 ] as const;
 
 /**

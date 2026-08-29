@@ -154,7 +154,12 @@ sama('ketikan di luar daftar diterima apa adanya', rapikanJabatan('Asisten Manaj
 sama('spasi ganda dirapatkan', rapikanJabatan('Kepala   Divisi'), 'Kepala Divisi');
 sama('kosong jadi null', rapikanJabatan('   '), null);
 sama('tidak diisi jadi null', rapikanJabatan(null), null);
-sama('kelima usulan tetap terbaca sebagai dirinya sendiri', JENJANG_JABATAN.map((j) => rapikanJabatan(j)), [...JENJANG_JABATAN]);
+sama('tiap usulan tetap terbaca sebagai dirinya sendiri', JENJANG_JABATAN.map((j) => rapikanJabatan(j)), [...JENJANG_JABATAN]);
+// Dua yang ditambahkan 29 Agustus 2026. Diperiksa terpisah karena keduanya
+// paling mudah diketik dengan huruf kecil semua — dan tanpa perapian ejaan,
+// "internship" dan "Internship" jadi dua jenjang berbeda di daftar pilihan.
+sama('"freelance" jadi ejaan bakunya', rapikanJabatan('freelance'), 'Freelance');
+sama('"INTERNSHIP" jadi ejaan bakunya', rapikanJabatan('INTERNSHIP'), 'Internship');
 
 // ------------------------------------------------------------
 console.log('\nPaket tes:');
