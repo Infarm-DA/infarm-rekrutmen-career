@@ -89,7 +89,7 @@ export default function PustakaScreening({
     },
     {
       kunci: 'UJIAN',
-      teks: 'Ujian tulis',
+      teks: 'Tes Teknis',
       jumlah: ujian.length,
       ikon: <IconUjian className="h-4 w-4" />,
     },
