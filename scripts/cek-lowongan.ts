@@ -159,7 +159,7 @@ sama('tiap usulan tetap terbaca sebagai dirinya sendiri', JENJANG_JABATAN.map((j
 // paling mudah diketik dengan huruf kecil semua — dan tanpa perapian ejaan,
 // "internship" dan "Internship" jadi dua jenjang berbeda di daftar pilihan.
 sama('"freelance" jadi ejaan bakunya', rapikanJabatan('freelance'), 'Freelance');
-sama('"INTERNSHIP" jadi ejaan bakunya', rapikanJabatan('INTERNSHIP'), 'Internship');
+sama('"INTERNSHIP" jadi ejaan bakunya', rapikanJabatan('INTERNSHIP'), 'Internship / Magang');
 
 // ------------------------------------------------------------
 console.log('\nPaket tes:');
