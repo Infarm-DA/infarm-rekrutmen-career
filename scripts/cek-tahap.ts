@@ -21,8 +21,12 @@ import {
   tahapSudahSelesai,
   type ScreeningUntukTahap,
   type SesiUntukTahap,
-  tabMenungguHrd,
-  tabMenungguKandidat,
+  keadaanBaris,
+  keadaanMenungguHrd,
+  urutanKeadaan,
+  TAB_PERJALANAN,
+  TAB_TERTUTUP,
+  type KeadaanBaris,
   tahapLamaran,
   type LamaranUntukTab,
   type TabLamaran,
@@ -422,7 +426,17 @@ sesuai('lolos screening = MASIH berjalan', tahapSudahSelesai('LOLOS_SCREENING'),
 console.log('\n=== Tab halaman lamaran ===\n');
 
 function lam(over: Partial<LamaranUntukTab> = {}): LamaranUntukTab {
-  return { status: 'NEW', screening: null, sesi: null, ...over };
+  // `adaUjian: false` jadi bawaan supaya seluruh pemeriksaan yang tidak
+  // berurusan dengan tes teknis membaca alur yang sama seperti sebelumnya —
+  // lowongan tanpa ujian berjalan lurus dari psikotes ke penjadwalan.
+  return {
+    status: 'NEW',
+    formKandidat: null,
+    ujian: null,
+    adaUjian: false,
+    sesi: null,
+    ...over,
+  };
 }
 
 function periksaTab(judul: string, l: LamaranUntukTab, harusnya: TabLamaran) {
@@ -450,36 +464,40 @@ periksaTab('diputuskan lolos CV', lam({ status: 'LOLOS_CV' }), 'LOLOS_CV');
 periksaTab('ditunda', lam({ status: 'ON_HOLD' }), 'TUNDA');
 periksaTab('tidak lolos', lam({ status: 'IGNORED' }), 'TIDAK_LOLOS');
 
-console.log('\nTahap screening:');
+// Baris LAMA dari masa form screening masih dikirim di depan. Ketiganya
+// dipulangkan ke tab yang menunggu link psikotes dikirimkan — bukan digugurkan,
+// karena orang-orang itu tidak diputuskan siapa pun; alurnya yang berubah di
+// belakang mereka.
+console.log('\nTautan form kandidat tanpa sesi (baris lama, alur sebelum 29 Agu):');
 periksaTab(
   'tautan dikirim, belum dijawab',
-  lam({ status: 'LOLOS_CV', screening: scr() }),
-  'DIKIRIM_WA',
+  lam({ status: 'LOLOS_CV', formKandidat: scr() }),
+  'LOLOS_CV',
 );
 periksaTab(
   'form masuk, belum ditinjau',
-  lam({ status: 'LOLOS_CV', screening: scr({ status: 'SETUJU' }) }),
-  'FORM_MASUK',
+  lam({ status: 'LOLOS_CV', formKandidat: scr({ status: 'SETUJU' }) }),
+  'LOLOS_CV',
 );
 periksaTab(
-  'ditinjau lanjut, link tes belum dibuat',
-  lam({ status: 'LOLOS_CV', screening: scr({ status: 'SETUJU', hasilTinjauan: 'LANJUT' }) }),
-  'SIAP_TES',
+  'ditinjau lanjut, psikotes belum dikirim',
+  lam({ status: 'LOLOS_CV', formKandidat: scr({ status: 'SETUJU', hasilTinjauan: 'LANJUT' }) }),
+  'LOLOS_CV',
 );
 periksaTab(
   'ditinjau cadangan',
-  lam({ status: 'LOLOS_CV', screening: scr({ status: 'SETUJU', hasilTinjauan: 'CADANGAN' }) }),
+  lam({ status: 'LOLOS_CV', formKandidat: scr({ status: 'SETUJU', hasilTinjauan: 'CADANGAN' }) }),
   'CADANGAN',
 );
 
 console.log('\nSemua yang menutup proses ditampung jadi satu:');
 for (const [judul, l] of [
-  ['kandidat tidak bersedia', lam({ screening: scr({ status: 'TIDAK_BERSEDIA' }) })],
+  ['kandidat tidak bersedia', lam({ formKandidat: scr({ status: 'TIDAK_BERSEDIA' }) })],
   [
     'gugur setelah form screening',
-    lam({ screening: scr({ status: 'SETUJU', hasilTinjauan: 'TIDAK_LOLOS' }) }),
+    lam({ formKandidat: scr({ status: 'SETUJU', hasilTinjauan: 'TIDAK_LOLOS' }) }),
   ],
-  ['tautan screening kedaluwarsa', lam({ screening: scr({ expiresAt: KEMARIN_S }) })],
+  ['tautan screening kedaluwarsa', lam({ formKandidat: scr({ expiresAt: KEMARIN_S }) })],
   [
     'gugur setelah tes',
     lam({
@@ -499,7 +517,7 @@ console.log('\nTahap tes dan sesudahnya:');
 periksaTab(
   'link dibuat, belum dikerjakan',
   lam({ status: 'LINKED', sesi: sesiBelumMulai }),
-  'DIKIRIM_TES',
+  'PSIKOTES',
 );
 periksaTab(
   'sedang mengerjakan',
@@ -507,12 +525,12 @@ periksaTab(
     status: 'LINKED',
     sesi: { ...sesiBelumMulai, status: 'IN_PROGRESS', attempts: [{ status: 'IN_PROGRESS' }] },
   }),
-  'DIKIRIM_TES',
+  'PSIKOTES',
 );
 periksaTab(
   'tes selesai, hasil belum ditinjau',
   lam({ status: 'LINKED', sesi: { ...sesiBelumMulai, status: 'COMPLETED' } }),
-  'TES_SELESAI',
+  'PSIKOTES',
 );
 // Kalau yang sudah masuk tahap interview tetap dihitung "tes selesai", tab itu
 // berhenti berarti "menunggu HRD meninjau hasil" dan isinya menumpuk selamanya.
@@ -522,7 +540,7 @@ periksaTab(
     status: 'LINKED',
     sesi: { ...sesiBelumMulai, status: 'COMPLETED', hiringDecision: 'INTERVIEW' },
   }),
-  'PENJADWALAN',
+  'INTERVIEW',
 );
 
 // Tab "Setelah tes" dibuang, isinya pecah jadi lima. Yang dijaga di sini bukan
@@ -545,12 +563,12 @@ function sesiInterview(over: Partial<SesiUntukTahap> = {}): SesiUntukTahap {
 periksaTab(
   'diputuskan interview, belum dijadwalkan',
   lam({ status: 'LINKED', sesi: sesiInterview() }),
-  'PENJADWALAN',
+  'INTERVIEW',
 );
 periksaTab(
   'sudah dijadwalkan, harinya belum tiba',
   lam({ status: 'LINKED', sesi: sesiInterview({ interviewAt: BESOK_S }) }),
-  'PENJADWALAN',
+  'INTERVIEW',
 );
 // Kalau ini jatuh ke PENJADWALAN, interview yang sudah berlangsung tidak akan
 // pernah menuntut hasilnya dicatat — dan tidak ada error yang muncul.
@@ -570,7 +588,7 @@ periksaTab(
       interviewMinutes: 60,
     }),
   }),
-  'PENJADWALAN',
+  'INTERVIEW',
 );
 periksaTab(
   'baru saja selesai — sudah menuntut hasil',
@@ -606,7 +624,7 @@ periksaTab(
       progress: { interviewOutcome: 'NEXT_ROUND', offerStatus: null, onboardingStatus: null },
     }),
   }),
-  'PENJADWALAN',
+  'INTERVIEW',
 );
 periksaTab(
   'penawaran disiapkan',
@@ -628,15 +646,19 @@ periksaTab(
   }),
   'OFFERING',
 );
+// Penawaran DITERIMA tapi tanggal masuknya belum dicatat masih di tab Offering,
+// bukan Bergabung. Tab Bergabung disediakan untuk orang yang benar-benar sudah
+// masuk kerja; menaruh yang baru menerima penawaran di sana membuat angka
+// "berapa yang sudah bergabung" terbaca lebih besar daripada kenyataannya.
 periksaTab(
-  'penawaran diterima',
+  'penawaran diterima, tanggal masuk belum dicatat',
   lam({
     status: 'LINKED',
     sesi: sesiInterview({
       progress: { interviewOutcome: 'PASSED', offerStatus: 'ACCEPTED', onboardingStatus: null },
     }),
   }),
-  'FORM_OFFERING',
+  'OFFERING',
 );
 periksaTab(
   'sudah bergabung',
@@ -646,7 +668,7 @@ periksaTab(
       progress: { interviewOutcome: 'PASSED', offerStatus: 'ACCEPTED', onboardingStatus: 'JOINED' },
     }),
   }),
-  'FORM_OFFERING',
+  'BERGABUNG',
 );
 
 // Yang MENOLAK penawaran terpisah dari yang KITA gugurkan. Kalau dicampur,
@@ -682,20 +704,20 @@ console.log('\nArah pembacaan:');
 // tindakan.
 periksaTab(
   'tidak lolos MENANG atas tautan screening yang masih menunggu',
-  lam({ status: 'IGNORED', screening: scr() }),
+  lam({ status: 'IGNORED', formKandidat: scr() }),
   'TIDAK_LOLOS',
 );
 periksaTab(
   'tidak lolos menang atas jawaban yang sudah masuk',
-  lam({ status: 'IGNORED', screening: scr({ status: 'SETUJU' }) }),
+  lam({ status: 'IGNORED', formKandidat: scr({ status: 'SETUJU' }) }),
   'TIDAK_LOLOS',
 );
-// Sesi lebih jauh dari screening: kalau tidak, orang yang sedang mengerjakan tes
+// Sesi lebih jauh dari formKandidat: kalau tidak, orang yang sedang mengerjakan tes
 // tetap tampil di tab "Form masuk" dan ditinjau dua kali.
 periksaTab(
   'sesi tes menang atas tautan screening',
-  lam({ status: 'LINKED', screening: scr({ status: 'SETUJU' }), sesi: sesiBelumMulai }),
-  'DIKIRIM_TES',
+  lam({ status: 'LINKED', formKandidat: scr({ status: 'SETUJU' }), sesi: sesiBelumMulai }),
+  'PSIKOTES',
 );
 // Status LINKED tanpa sesi yang terbaca: dianggap sudah dikirimi tes. Kalau
 // dianggap belum discreening, HRD akan membuatkan link kedua untuk orang yang
@@ -703,15 +725,133 @@ periksaTab(
 periksaTab(
   'LINKED tanpa sesi terbaca tetap dianggap sudah dikirimi tes',
   lam({ status: 'LINKED' }),
-  'DIKIRIM_TES',
+  'PSIKOTES',
 );
 // Tunda hanya berlaku selama belum ada tautan. Begitu tautannya terbit, yang
 // benar adalah tahap tautannya — kalau tidak, orang yang sudah dikirimi form
 // tetap tampil "ditunda" dan tidak pernah ditagih.
 periksaTab(
   'tautan yang sudah terbit menang atas Tunda',
-  lam({ status: 'ON_HOLD', screening: scr() }),
-  'DIKIRIM_WA',
+  lam({ status: 'ON_HOLD', formKandidat: scr() }),
+  'LOLOS_CV',
+);
+
+// ============================================================
+// TES TEKNIS — tahap baru 29 Agustus 2026
+//
+// Duduk di antara "lolos psikotes" dan "dijadwalkan". Yang menentukan bukan
+// kolom keputusan tersendiri melainkan keadaan tautan ujiannya:
+// `hiringDecision = INTERVIEW` sekarang berarti "lolos psikotes".
+// ============================================================
+console.log('\nTahap tes teknis:');
+
+/** Sesi yang psikotesnya sudah selesai dan diputuskan lolos. */
+const lolosPsikotes = sesiInterview();
+
+periksaTab(
+  'lolos psikotes, tautan teknis belum dikirim',
+  lam({ status: 'LINKED', sesi: lolosPsikotes, adaUjian: true }),
+  'TES_TEKNIS',
+);
+periksaTab(
+  'tautan teknis dikirim, belum dikerjakan',
+  lam({ status: 'LINKED', sesi: lolosPsikotes, adaUjian: true, ujian: scr() }),
+  'TES_TEKNIS',
+);
+periksaTab(
+  'jawaban teknis masuk, belum dibaca',
+  lam({
+    status: 'LINKED',
+    sesi: lolosPsikotes,
+    adaUjian: true,
+    ujian: scr({ status: 'SETUJU' }),
+  }),
+  'TES_TEKNIS',
+);
+periksaTab(
+  'lolos teknis, lanjut dijadwalkan',
+  lam({
+    status: 'LINKED',
+    sesi: lolosPsikotes,
+    adaUjian: true,
+    ujian: scr({ status: 'SETUJU', hasilTinjauan: 'LANJUT' }),
+  }),
+  'INTERVIEW',
+);
+periksaTab(
+  'ditahan setelah teknis',
+  lam({
+    status: 'LINKED',
+    sesi: lolosPsikotes,
+    adaUjian: true,
+    ujian: scr({ status: 'SETUJU', hasilTinjauan: 'CADANGAN' }),
+  }),
+  'CADANGAN',
+);
+periksaTab(
+  'gugur setelah teknis',
+  lam({
+    status: 'LINKED',
+    sesi: lolosPsikotes,
+    adaUjian: true,
+    ujian: scr({ status: 'SETUJU', hasilTinjauan: 'TIDAK_LOLOS' }),
+  }),
+  'TIDAK_LOLOS',
+);
+
+// Lowongan tanpa ujian teknis MELEWATI tahap ini seluruhnya. Tanpa cabang itu,
+// kandidatnya menunggu tautan yang memang tidak akan pernah diterbitkan siapa
+// pun — dan tidak ada layar yang bisa menerangkan kenapa.
+periksaTab(
+  'lowongan tanpa ujian langsung ke penjadwalan',
+  lam({ status: 'LINKED', sesi: lolosPsikotes, adaUjian: false }),
+  'INTERVIEW',
+);
+periksaTab(
+  'lowongan tanpa ujian: tautan ujian yang terlanjur ada TIDAK menyangkutkan',
+  lam({ status: 'LINKED', sesi: lolosPsikotes, adaUjian: false, ujian: scr() }),
+  'INTERVIEW',
+);
+
+// Yang sudah DIWAWANCARA tidak boleh ditarik kembali ke tahap teknis. Kalau
+// bisa, orang yang interviewnya diulang muncul lagi di "Siap kirim teknis" —
+// dan tombol di sana menerbitkan tautan ujian kedua untuk orang yang sudah
+// mengerjakannya.
+periksaTab(
+  'putaran interview kedua TIDAK kembali ke teknis',
+  lam({
+    status: 'LINKED',
+    adaUjian: true,
+    sesi: sesiInterview({
+      interviewAt: KEMARIN_S,
+      progress: { interviewOutcome: 'NEXT_ROUND', offerStatus: null, onboardingStatus: null },
+    }),
+  }),
+  'INTERVIEW',
+);
+periksaTab(
+  'sudah lolos interview TIDAK kembali ke teknis',
+  lam({
+    status: 'LINKED',
+    adaUjian: true,
+    sesi: sesiInterview({
+      progress: { interviewOutcome: 'PASSED', offerStatus: null, onboardingStatus: null },
+    }),
+  }),
+  'HASIL_INTERVIEW',
+);
+
+// Psikotes belum diputuskan: tahap teknis belum boleh terbaca sama sekali,
+// walau tautan ujiannya entah bagaimana sudah ada.
+periksaTab(
+  'psikotes belum ditinjau, teknis belum berlaku',
+  lam({
+    status: 'LINKED',
+    adaUjian: true,
+    ujian: scr(),
+    sesi: { ...sesiBelumMulai, status: 'COMPLETED' },
+  }),
+  'PSIKOTES',
 );
 
 console.log('\nSatu lamaran hanya masuk satu tab:');
@@ -768,7 +908,25 @@ console.log('\nSatu lamaran hanya masuk satu tab:');
         }),
         sesiInterview({ hiringDecision: 'RESERVE' as const }),
       ]) {
-        semua.push({ status, screening: s, sesi });
+        // Bentuk tautan UJIAN TEKNIS ikut disilangkan (29 Agustus 2026).
+        // `adaUjian` ikut dua-duanya: lowongan yang memakai ujian dan yang
+        // tidak menempuh jalur yang berbeda, dan yang TIDAK memakai ujian
+        // itulah yang paling mudah menyangkutkan orang — kalau tahap teknis
+        // tidak dilewati, ia menunggu tautan yang memang tidak akan pernah ada.
+        for (const adaUjian of [false, true]) {
+          for (const u of [
+            null,
+            scr(),
+            scr({ status: 'SETUJU' }),
+            scr({ status: 'TIDAK_BERSEDIA' }),
+            scr({ status: 'SETUJU', hasilTinjauan: 'LANJUT' }),
+            scr({ status: 'SETUJU', hasilTinjauan: 'CADANGAN' }),
+            scr({ status: 'SETUJU', hasilTinjauan: 'TIDAK_LOLOS' }),
+            scr({ expiresAt: KEMARIN_S }),
+          ]) {
+            semua.push({ status, formKandidat: s, ujian: u, adaUjian, sesi });
+          }
+        }
       }
     }
   }
@@ -811,7 +969,7 @@ console.log('\nSatu lamaran hanya masuk satu tab:');
     .filter((l) => {
       const masukCorong =
         l.sesi !== null ||
-        l.screening !== null ||
+        l.formKandidat !== null ||
         (l.status !== 'NEW' && l.status !== 'IGNORED');
       if (masukCorong) return false;
       return !BOLEH_TANPA_JEJAK.includes(tahapLamaran(l, SEKARANG_S));
@@ -825,31 +983,147 @@ console.log('\nSatu lamaran hanya masuk satu tab:');
   );
 }
 
-console.log('\nSiapa yang ditunggu tiap tab:');
-sesuai('belum screening = HRD', tabMenungguHrd('BELUM_SCREENING'), true);
-sesuai('lolos CV = HRD (tinggal kirim WA)', tabMenungguHrd('LOLOS_CV'), true);
-sesuai('form masuk = HRD', tabMenungguHrd('FORM_MASUK'), true);
-sesuai('siap tes = HRD', tabMenungguHrd('SIAP_TES'), true);
-sesuai('tes selesai = HRD', tabMenungguHrd('TES_SELESAI'), true);
-sesuai('penjadwalan interview = HRD', tabMenungguHrd('PENJADWALAN'), true);
-sesuai('hasil interview = HRD', tabMenungguHrd('HASIL_INTERVIEW'), true);
-sesuai('form offering = HRD', tabMenungguHrd('FORM_OFFERING'), true);
-sesuai('dikirim WA = kandidat', tabMenungguHrd('DIKIRIM_WA'), false);
-sesuai('dikirim tes = kandidat', tabMenungguHrd('DIKIRIM_TES'), false);
-// Penawaran yang sudah dikirim menunggu KANDIDAT, dan itulah tab yang paling
-// mahal kalau didiamkan — orang di sini sedang menimbang tawaran lain.
-sesuai('offering = kandidat, bukan HRD', tabMenungguHrd('OFFERING'), false);
-sesuai('mengundurkan diri = tidak ada', tabMenungguHrd('MENGUNDURKAN_DIRI'), false);
-sesuai('tidak lolos = tidak ada', tabMenungguHrd('TIDAK_LOLOS'), false);
+// ============================================================
+// KEADAAN PER BARIS — pengganti penanda tingkat tab
+//
+// Sejak tabnya digabung jadi delapan (29 Agustus 2026), satu tab memuat orang
+// yang sedang mengerjakan tesnya DAN orang yang hasilnya menunggu dibaca.
+// Penanda tingkat tab tidak bisa membedakan keduanya; inilah yang bisa.
+// ============================================================
+console.log('\nKeadaan tiap baris:');
 
-// Penanda "sudah lama diam" hanya masuk akal di tab yang menunggu kandidat. Di
-// tab yang menunggu HRD, yang diam bukan kandidatnya melainkan kita sendiri.
-sesuai('dikirim WA bisa diam terlalu lama', tabMenungguKandidat('DIKIRIM_WA'), true);
-sesuai('dikirim tes bisa diam terlalu lama', tabMenungguKandidat('DIKIRIM_TES'), true);
-sesuai('offering bisa diam terlalu lama', tabMenungguKandidat('OFFERING'), true);
-sesuai('penjadwalan TIDAK ditandai diam', tabMenungguKandidat('PENJADWALAN'), false);
-sesuai('belum screening TIDAK ditandai diam', tabMenungguKandidat('BELUM_SCREENING'), false);
-sesuai('form masuk TIDAK ditandai diam', tabMenungguKandidat('FORM_MASUK'), false);
+function periksaKeadaan(judul: string, l: LamaranUntukTab, harusnya: KeadaanBaris) {
+  sesuai(judul, keadaanBaris(l, SEKARANG_S), harusnya);
+}
+
+periksaKeadaan('CV belum dibaca', lam(), 'PERLU_TINDAKAN');
+periksaKeadaan('lolos CV, psikotes belum dikirim', lam({ status: 'LOLOS_CV' }), 'BELUM_DIKIRIM');
+
+// INILAH yang membuat penggabungan tab tidak menghilangkan keterangan: dua
+// baris di tab PSIKOTES yang sama, dua keadaan yang berbeda.
+periksaKeadaan(
+  'psikotes dikirim, sedang dikerjakan',
+  lam({ status: 'LINKED', sesi: sesiBelumMulai }),
+  'MENUNGGU_KANDIDAT',
+);
+periksaKeadaan(
+  'psikotes selesai, menunggu ditinjau',
+  lam({ status: 'LINKED', sesi: { ...sesiBelumMulai, status: 'COMPLETED' } }),
+  'SIAP_DITINJAU',
+);
+
+periksaKeadaan(
+  'teknis belum dikirim',
+  lam({ status: 'LINKED', sesi: sesiInterview(), adaUjian: true }),
+  'BELUM_DIKIRIM',
+);
+periksaKeadaan(
+  'teknis dikirim, sedang dikerjakan',
+  lam({ status: 'LINKED', sesi: sesiInterview(), adaUjian: true, ujian: scr() }),
+  'MENUNGGU_KANDIDAT',
+);
+periksaKeadaan(
+  'teknis selesai, menunggu dibaca',
+  lam({
+    status: 'LINKED',
+    sesi: sesiInterview(),
+    adaUjian: true,
+    ujian: scr({ status: 'SETUJU' }),
+  }),
+  'SIAP_DITINJAU',
+);
+
+// Sudah dijadwalkan tapi harinya belum tiba: TIDAK ditandai menunggu HRD.
+// Inilah yang selama ini salah — seluruh tab penjadwalan ditandai menunggu
+// HRD, padahal sebagian isinya cuma menunggu tanggalnya tiba.
+periksaKeadaan(
+  'interview belum dijadwalkan',
+  lam({ status: 'LINKED', sesi: sesiInterview() }),
+  'PERLU_TINDAKAN',
+);
+periksaKeadaan(
+  'interview sudah dijadwalkan, harinya belum tiba',
+  lam({ status: 'LINKED', sesi: sesiInterview({ interviewAt: BESOK_S }) }),
+  'TERJADWAL',
+);
+
+periksaKeadaan(
+  'penawaran dikirim, menunggu jawaban kandidat',
+  lam({
+    status: 'LINKED',
+    sesi: sesiInterview({
+      progress: { interviewOutcome: 'PASSED', offerStatus: 'SENT', onboardingStatus: null },
+    }),
+  }),
+  'MENUNGGU_KANDIDAT',
+);
+periksaKeadaan(
+  'penawaran diterima, tanggal masuk belum dicatat',
+  lam({
+    status: 'LINKED',
+    sesi: sesiInterview({
+      progress: { interviewOutcome: 'PASSED', offerStatus: 'ACCEPTED', onboardingStatus: null },
+    }),
+  }),
+  'PERLU_TINDAKAN',
+);
+periksaKeadaan(
+  'sudah bergabung = tertutup',
+  lam({
+    status: 'LINKED',
+    sesi: sesiInterview({
+      progress: { interviewOutcome: 'PASSED', offerStatus: 'ACCEPTED', onboardingStatus: 'JOINED' },
+    }),
+  }),
+  'TERTUTUP',
+);
+periksaKeadaan('tidak lolos = tertutup', lam({ status: 'IGNORED' }), 'TERTUTUP');
+
+console.log('\nPenanda menunggu HRD & urutan tampil:');
+sesuai('belum dikirim = menunggu HRD', keadaanMenungguHrd('BELUM_DIKIRIM'), true);
+sesuai('siap ditinjau = menunggu HRD', keadaanMenungguHrd('SIAP_DITINJAU'), true);
+sesuai('perlu tindakan = menunggu HRD', keadaanMenungguHrd('PERLU_TINDAKAN'), true);
+sesuai('menunggu kandidat BUKAN menunggu HRD', keadaanMenungguHrd('MENUNGGU_KANDIDAT'), false);
+// Sudah dijadwalkan bukan pekerjaan yang menumpuk: tidak ada yang bisa
+// dikerjakan siapa pun sampai harinya tiba.
+sesuai('terjadwal BUKAN menunggu HRD', keadaanMenungguHrd('TERJADWAL'), false);
+sesuai('tertutup BUKAN menunggu HRD', keadaanMenungguHrd('TERTUTUP'), false);
+
+// Yang sudah dikerjakan kandidat harus naik ke ATAS. Tanpa itu, penggabungan
+// tab menyembunyikan pekerjaan: hasil yang sudah masuk tenggelam di antara
+// orang-orang yang tesnya masih berjalan.
+sesuai(
+  'yang siap ditinjau naik di atas yang masih dikerjakan',
+  urutanKeadaan('SIAP_DITINJAU') < urutanKeadaan('MENUNGGU_KANDIDAT'),
+  true,
+);
+sesuai(
+  'yang menunggu HRD naik di atas yang sudah terjadwal',
+  urutanKeadaan('BELUM_DIKIRIM') < urutanKeadaan('TERJADWAL'),
+  true,
+);
+sesuai(
+  'yang tertutup turun paling bawah',
+  urutanKeadaan('TERTUTUP') > urutanKeadaan('MENUNGGU_KANDIDAT'),
+  true,
+);
+
+// Delapan tab perjalanan + empat tab tertutup = seluruh TabLamaran, tanpa
+// tumpang tindih. Kalau ada satu tab yang tidak masuk salah satunya, ia tidak
+// akan pernah tergambar di bilah mana pun — dan orang di dalamnya hilang dari
+// layar tanpa satu pun tanda.
+console.log('\nPembagian bilah tab:');
+sesuai('delapan tab perjalanan', TAB_PERJALANAN.length, 8);
+sesuai('empat tab tertutup', TAB_TERTUTUP.length, 4);
+{
+  const gabungan = [...TAB_PERJALANAN, ...TAB_TERTUTUP];
+  sesuai('tidak ada tab yang masuk dua-duanya', new Set(gabungan).size, gabungan.length);
+  sesuai(
+    'seluruh tab berlabel terwakili di salah satu bilah',
+    gabungan.length,
+    Object.keys(tabLamaranLabel).length,
+  );
+}
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

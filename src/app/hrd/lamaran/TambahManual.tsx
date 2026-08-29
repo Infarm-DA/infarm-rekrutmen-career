@@ -2,7 +2,6 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import Modal from '../_ui/Modal';
 
 /**
  * Mencatat lamaran satu per satu.
@@ -44,9 +43,17 @@ const KOSONG: Isian = {
   note: '',
 };
 
-export default function TambahManual() {
+/**
+ * Isi tab "Ketik manual" pada jendela Input lamaran.
+ *
+ * Sejak 29 Agustus 2026 komponen ini **tidak lagi membawa tombol pemicu maupun
+ * jendelanya sendiri** — ketiga cara memasukkan lamaran (tarik email, ketik
+ * manual, CSV Glints) berbagi satu jendela di `InputLamaran.tsx`. Tiga tombol
+ * berjajar di kepala halaman untuk satu pekerjaan yang sama membuat orang
+ * memilih lebih dulu sebelum tahu bedanya apa.
+ */
+export function IsiManual() {
   const router = useRouter();
-  const [buka, setBuka] = useState(false);
   const [isi, setIsi] = useState<Isian>(KOSONG);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -87,41 +94,12 @@ export default function TambahManual() {
     router.refresh();
   }
 
-  if (!buka) {
-    return (
-      <button
-        onClick={() => setBuka(true)}
-        className="rounded bg-brand-600 px-4 py-2 text-sm font-medium text-white"
-      >
-        + Catat lamaran
-      </button>
-    );
-  }
-
   return (
-    <Modal tutup={() => setBuka(false)} label="Catat lamaran">
-    <div className="p-5">
-      <div className="mb-4 flex items-start justify-between gap-4">
-        <div>
-          <h2 className="font-semibold">Catat lamaran</h2>
-          <p className="mt-1 text-sm text-slate-500">
-            Untuk pelamar yang datanya tidak bisa ditarik otomatis. Hanya email yang wajib diisi —
-            sisanya boleh menyusul.
-          </p>
-        </div>
-        <button
-          onClick={() => {
-            setBuka(false);
-            setIsi(KOSONG);
-            setError(null);
-            setDuplikat(null);
-            setSukses(null);
-          }}
-          className="shrink-0 text-sm text-slate-500 underline"
-        >
-          Tutup
-        </button>
-      </div>
+    <div>
+      <p className="mb-4 text-sm text-slate-500">
+        Untuk pelamar yang datanya tidak bisa ditarik otomatis. Hanya email yang wajib diisi —
+        sisanya boleh menyusul.
+      </p>
 
       {sukses && (
         <p className="mb-3 rounded border border-brand-500 bg-brand-50 p-3 text-sm text-brand-700">
@@ -261,7 +239,6 @@ export default function TambahManual() {
         kolom “Link CV atau profil”.
       </p>
     </div>
-    </Modal>
   );
 }
 

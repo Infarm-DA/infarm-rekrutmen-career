@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Inisial, Pil } from '../_ui/Panel';
 import { IconUnduh } from '../_ui/Icons';
 import Modal from '../_ui/Modal';
@@ -11,9 +11,16 @@ import TinjauHasilTes, { type HasilSesi } from '../_ui/TinjauHasilTes';
 import JadwalInterview, { type JadwalSesi } from '../_ui/JadwalInterview';
 import type { BarisJawaban } from '@/lib/screening-tampil';
 import { keadaanScreening, type KeadaanScreening } from '@/lib/screening';
-import { tabMenungguHrd, tabMenungguKandidat, type TabLamaran } from '@/lib/tahap';
+import {
+  keadaanMenungguHrd,
+  urutanKeadaan,
+  TAB_TERTUTUP,
+  type KeadaanBaris,
+  type TabLamaran,
+} from '@/lib/tahap';
 import { periksaAlasanBuka, periksaTanggalBuka } from '@/lib/sesi-buka';
-import { tabLamaranLabel } from '@/lib/labels';
+import { keadaanBarisLabel, tabLamaranLabel } from '@/lib/labels';
+import { BilahTab } from '../_ui/Tab';
 import { bacaNomor, naskahScreeningWa, tautanWa } from '@/lib/whatsapp';
 
 export type LamaranItem = {
@@ -35,6 +42,8 @@ export type LamaranItem = {
    * tempat, dan layar tidak boleh punya versinya sendiri.
    */
   tab: TabLamaran;
+  /** Apa yang sedang ditunggu dari orang ini — dihitung server, per baris. */
+  keadaan: KeadaanBaris;
   /**
    * Sejak kapan bolanya di tangan kandidat, kalau memang sedang di tangannya.
    * null berarti yang ditunggu bukan kandidat — jadi tidak ada yang perlu
@@ -168,7 +177,7 @@ function keadaanSesudahTes(it: LamaranItem): { text: string; cls: string } | nul
   const s = it.sesudahTes;
   if (!s) return null;
 
-  if (it.tab === 'PENJADWALAN') {
+  if (it.tab === 'INTERVIEW') {
     if (!s.interviewAt) {
       return { text: 'belum dijadwalkan', cls: 'bg-amber-100 text-amber-800' };
     }
@@ -192,7 +201,7 @@ function keadaanSesudahTes(it: LamaranItem): { text: string; cls: string } | nul
       : { text: 'penawaran belum dikirim', cls: 'bg-amber-100 text-amber-800' };
   }
 
-  if (it.tab === 'FORM_OFFERING') {
+  if (it.tab === 'BERGABUNG') {
     if (s.onboardingStatus === 'JOINED') {
       return { text: 'sudah masuk kerja', cls: 'bg-brand-100 text-brand-700' };
     }
@@ -250,6 +259,30 @@ const TABS = (Object.keys(tabLamaranLabel) as TabLamaran[]).sort(
 );
 
 /**
+ * Tab yang prosesnya sudah berhenti disembunyikan di belakang satu tombol
+ * (29 Agustus 2026, keputusan HRD).
+ *
+ * Yang dikerjakan tiap hari cuma delapan tab perjalanan. Keempat tab tertutup
+ * dibuka waktu ada yang bertanya "dulu orang ini kenapa" — dan menjajarkannya di
+ * bilah yang sama membuat delapan yang utama menyempit demi empat yang jarang
+ * dibuka.
+ *
+ * Disembunyikan, bukan DIHAPUS: tiap lamaran wajib punya tepat satu tab, dan
+ * tab yang tidak ada di layar berarti orangnya hilang tanpa satu pun tanda.
+ */
+const TERTUTUP: ReadonlySet<TabLamaran> = new Set(TAB_TERTUTUP);
+
+/**
+ * Jumlah kolom tabel lamaran — dipakai `colSpan` pada baris rincian.
+ *
+ * Ditulis sebagai tetapan, bukan angka yang diketik ulang di tempatnya:
+ * `colSpan` yang tertinggal saat ada kolom ditambah tidak memunculkan error,
+ * ia cuma membuat baris rincian berhenti sebelum ujung tabel — dan yang
+ * melihatnya mengira ada kolom yang gagal tergambar.
+ */
+const KOLOM_TABEL = 7;
+
+/**
  * Tindakan apa yang boleh muncul di tab mana. **Satu tab, satu tindakan utama.**
  *
  * Ini bukan soal kerapian. Tombol yang muncul di tempat yang salah DIPAKAI di
@@ -282,32 +315,50 @@ type Tindakan =
 
 const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
   BELUM_SCREENING: ['LOLOS_CV', 'TIDAK_LOLOS', 'TUNDA'],
-  // "Buat link tes" DIHILANGKAN: urutannya form screening dulu. Melewatinya
-  // berarti kandidat memegang tes sebelum menyetujui apa pun.
-  LOLOS_CV: ['KIRIM_FORM', 'TIDAK_LOLOS', 'BUKA_LAGI'],
-  // Semua tombol keputusan hilang di sini. Tautannya sudah di tangan orang dan
-  // sedang ditunggu jawabannya; yang masuk akal cuma menagihnya kembali.
-  DIKIRIM_WA: ['KIRIM_FORM'],
-  FORM_MASUK: ['TINJAU_FORM'],
-  // Satu tombol, tanpa memilih tes: paketnya dibaca dari lowongan orang itu.
-  // Pertanyaan yang muncul seratus kali dengan jawaban yang sama seratus kali
-  // bukan kehati-hatian — tiap kemunculannya menambah satu kemungkinan salah
-  // centang yang baru ketahuan setelah kandidat mengerjakan tes yang keliru.
-  SIAP_TES: ['KIRIM_TES'],
-  // "Buka kembali" hanya di sini. Di tab lain link tesnya sudah tidak jadi
-  // soal — yang ditunggu bukan pengerjaannya lagi, dan tombol yang muncul di
-  // tempat yang salah dipakai di tempat yang salah.
-  DIKIRIM_TES: ['BUKA_SESI', 'BUKA_KEMBALI'],
-  // 'TINJAU_HASIL' membuka JENDELA, bukan membawa HRD ke halaman sesi.
-  // Meninjau setumpuk hasil adalah pekerjaan berturut-turut, dan berpindah
-  // halaman tiap orang berarti antrean yang sedang dikerjakan hilang tiap kali.
-  TES_SELESAI: ['TINJAU_HASIL'],
+  /**
+   * "Kirim link tes" KEMBALI ke sini (29 Agustus 2026), dan larangan lama
+   * hilang bukan karena diabaikan.
+   *
+   * Aturan lamanya: "urutannya form screening dulu — melewatinya berarti
+   * kandidat memegang tes sebelum menyetujui apa pun." Sejak urutannya
+   * berubah, tidak ada lagi yang harus disetujui lebih dulu: naskah ketentuan
+   * jadi opsional (28 Agustus 2026), dan form kandidat pindah ke belakang,
+   * dikirim bersama undangan interview.
+   *
+   * Satu tombol, tanpa memilih tes: paketnya dibaca dari lowongan orang itu.
+   * Pertanyaan yang muncul seratus kali dengan jawaban yang sama seratus kali
+   * bukan kehati-hatian — tiap kemunculannya menambah satu kemungkinan salah
+   * centang yang baru ketahuan setelah kandidat mengerjakan tes yang keliru.
+   */
+  LOLOS_CV: ['KIRIM_TES', 'TIDAK_LOLOS', 'BUKA_LAGI'],
+  /**
+   * Tab PSIKOTES memuat yang sedang mengerjakan DAN yang hasilnya menunggu
+   * dibaca — dua keadaan, satu tab (29 Agustus 2026).
+   *
+   * Ketiga tombolnya boleh berdampingan karena masing-masing sudah menjaga
+   * syarat keadaannya sendiri: "Tinjau hasil" hanya muncul untuk yang hasilnya
+   * benar-benar ada, dan "Buka kembali" hanya untuk sesi yang kedaluwarsa.
+   * Izin dari tab dan syarat keadaan lamaran harus sama-sama terpenuhi.
+   */
+  PSIKOTES: ['TINJAU_HASIL', 'BUKA_SESI', 'BUKA_KEMBALI'],
+  /**
+   * Tab TES TEKNIS — TOMBOL KIRIM & TINJAUNYA MENYUSUL di langkah 2 & 3.
+   *
+   * Dibiarkan tanpa tombol pengiriman dengan sengaja, bukan diisi tombol yang
+   * paling mirip: "Kirim form screening" di sini akan menerbitkan tautan form
+   * kandidat, bukan tautan ujian — dan tautan yang salah tidak bisa ditarik
+   * kembali setelah dikirim.
+   *
+   * Tabnya sendiri belum bisa dicapai siapa pun selama `adaUjian` masih
+   * `false` di `lamaran/page.tsx`.
+   */
+  TES_TEKNIS: ['BUKA_SESI'],
   // 'BUKA_SESI' tetap ikut, tapi bukan tombol utamanya: menjadwalkan dikerjakan
   // di jendela, mencatat hasil interviewnya masih di halaman sesi.
-  PENJADWALAN: ['ATUR_JADWAL', 'BUKA_SESI'],
+  INTERVIEW: ['ATUR_JADWAL', 'BUKA_SESI'],
   HASIL_INTERVIEW: ['BUKA_SESI'],
   OFFERING: ['BUKA_SESI'],
-  FORM_OFFERING: ['BUKA_SESI'],
+  BERGABUNG: ['BUKA_SESI'],
   MENGUNDURKAN_DIRI: ['BUKA_SESI'],
   // Cadangan belum tertutup: yang ditahan sebagai pembanding bisa dipanggil
   // kembali, dan itu berarti dibuatkan link tes.
@@ -334,11 +385,9 @@ const MASSAL_TAB: Record<
   BELUM_SCREENING: ['LOLOS_CV', 'TUNDA', 'TIDAK_LOLOS'],
   // Kirim form screening massal — lewat EMAIL. WhatsApp tetap satu per satu,
   // karena tombol kirim terakhirnya ditekan manusia.
-  LOLOS_CV: ['KIRIM_FORM', 'TIDAK_LOLOS'],
-  DIKIRIM_WA: [],
-  FORM_MASUK: [],
   /**
-   * Kirim link tes BOLEH massal, dan hanya di sini.
+   * Kirim link PSIKOTES boleh massal, dan sekarang di sinilah tempatnya —
+   * pindah dari tab "Siap kirim tes" yang sudah tidak ada (29 Agustus 2026).
    *
    * Ini membalik aturan lama "pembuatan link tes tidak bisa massal", dan
    * sebabnya hilang bukan diabaikan: keberatannya dulu adalah pilihan
@@ -347,13 +396,14 @@ const MASSAL_TAB: Record<
    * paket lowongannya sendiri, jadi dua belas orang bisa menerima dua belas
    * susunan tes yang berbeda dalam satu tindakan.
    */
-  SIAP_TES: ['KIRIM_TES'],
-  DIKIRIM_TES: [],
-  TES_SELESAI: [],
-  PENJADWALAN: [],
+  LOLOS_CV: ['KIRIM_TES', 'TIDAK_LOLOS'],
+  PSIKOTES: [],
+  // Menyusul bersama tombolnya di langkah 2 — lihat catatan di TINDAKAN_TAB.
+  TES_TEKNIS: [],
+  INTERVIEW: [],
   HASIL_INTERVIEW: [],
   OFFERING: [],
-  FORM_OFFERING: [],
+  BERGABUNG: [],
   MENGUNDURKAN_DIRI: [],
   CADANGAN: ['TIDAK_LOLOS'],
   TUNDA: ['LOLOS_CV', 'TIDAK_LOLOS'],
@@ -379,6 +429,7 @@ export default function LamaranList({
   totalLamaran,
   prosesTerpotong,
   sesiTanpaLamaran,
+  tabAwal,
 }: {
   items: LamaranItem[];
   tests: TestOption[];
@@ -444,6 +495,8 @@ export default function LamaranList({
    * dikatakan, bukan dibiarkan sebagai angka yang kurang.
    */
   sesiTanpaLamaran: number;
+  /** Tab yang dibuka pertama, dari `?tab=` pada alamat halaman. */
+  tabAwal?: TabLamaran;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -504,11 +557,58 @@ export default function LamaranList({
   const [days, setDays] = useState(7);
   const [link, setLink] = useState<{ id: string; url: string } | null>(null);
   const [emailStatus, setEmailStatus] = useState<HasilKirim | null>(null);
-  const [tab, setTab] = useState<TabLamaran>('BELUM_SCREENING');
+  // Tab pembuka boleh ditentukan dari luar lewat alamat halaman (?tab=...),
+  // supaya corong di halaman Kandidat bisa mengantar langsung ke tahap yang
+  // ditekan. Tanpa itu, angka di corong cuma bisa dibaca, dan yang membacanya
+  // harus mencari sendiri tabnya di halaman ini.
+  const [tab, setTab] = useState<TabLamaran>(tabAwal ?? 'BELUM_SCREENING');
   /** Baris yang tercentang untuk tindakan massal. Dikosongkan tiap ganti tab. */
   const [pilih, setPilih] = useState<string[]>([]);
   const [massalBusy, setMassalBusy] = useState<{ selesai: number; total: number } | null>(null);
   const [massalTolak, setMassalTolak] = useState(false);
+  /** Keempat tab yang prosesnya sudah berhenti sedang ditampilkan atau tidak. */
+  const [bukaTertutup, setBukaTertutup] = useState(false);
+
+  /**
+   * Menu tindakan yang sedang terbuka, beserta letak tombolnya di layar.
+   *
+   * Letaknya ikut disimpan karena menunya digambar `position: fixed` di luar
+   * tabel. Pembungkus tabel bergulir mendatar, dan wadah yang bergulir memotong
+   * apa pun yang keluar dari batasnya — menu yang digambar di dalam sel akan
+   * terpotong begitu isinya lebih tinggi daripada barisnya.
+   */
+  const [menuFor, setMenuFor] = useState<{ id: string; x: number; y: number } | null>(null);
+
+  /**
+   * Menu ditutup saat menekan di luar, menekan Esc, atau menggulir.
+   *
+   * Menggulir ikut menutup karena letaknya dicatat SEKALI saat dibuka: kalau
+   * halamannya digulir sementara menunya terbuka, menu itu tinggal menggantung
+   * di tempat lamanya, jauh dari baris yang dimaksudnya — dan yang menekannya
+   * mengira sedang menindak orang yang salah.
+   */
+  useEffect(() => {
+    if (!menuFor) return;
+
+    const tutup = () => setMenuFor(null);
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuFor(null);
+    };
+
+    // `capture` supaya penekanan tertangkap sebelum tombol lain sempat
+    // menanganinya; tanpa itu, menekan "Tindakan" pada baris lain menutup dan
+    // membuka menu pada saat yang sama, lalu tidak ada yang terbuka.
+    window.addEventListener('mousedown', tutup, true);
+    window.addEventListener('keydown', esc);
+    window.addEventListener('scroll', tutup, true);
+    window.addEventListener('resize', tutup);
+    return () => {
+      window.removeEventListener('mousedown', tutup, true);
+      window.removeEventListener('keydown', esc);
+      window.removeEventListener('scroll', tutup, true);
+      window.removeEventListener('resize', tutup);
+    };
+  }, [menuFor]);
   const [tolakFor, setTolakFor] = useState<string | null>(null);
   const [alasan, setAlasan] = useState<string>(ALASAN[0]);
   const [alasanLain, setAlasanLain] = useState('');
@@ -545,8 +645,273 @@ export default function LamaranList({
   const [waNaskah, setWaNaskah] = useState('');
 
   const jumlah = (k: TabLamaran) => items.filter((i) => i.tab === k).length;
-  const tampil = items.filter((i) => i.tab === tab);
+
+  /**
+   * Berapa orang di tab ini yang benar-benar menunggu HRD.
+   *
+   * Inilah yang menggantikan titik hijau tingkat tab. Pada tab gabungan,
+   * angka utuhnya tidak lagi memberi tahu apa pun — "Psikotes 12" bisa berarti
+   * dua belas orang masih mengerjakan (tidak ada kerjaan) atau dua belas hasil
+   * menunggu dibaca (setengah hari kerja). Angka kedua ini yang membedakannya.
+   */
+  const perluTinjau = (k: TabLamaran) =>
+    items.filter((i) => i.tab === k && keadaanMenungguHrd(i.keadaan)).length;
+
+  /**
+   * Yang menuntut tindakan naik ke atas.
+   *
+   * Tanpa ini, penggabungan tab menyembunyikan pekerjaan: hasil yang sudah
+   * masuk tenggelam di antara orang-orang yang tesnya masih berjalan, dan HRD
+   * harus menggulir mencarinya. Urutan di dalam satu keadaan dibiarkan seperti
+   * datangnya — sudah terurut tanggal dari server.
+   */
+  const tampil = items
+    .filter((i) => i.tab === tab)
+    .slice()
+    .sort((a, b) => urutanKeadaan(a.keadaan) - urutanKeadaan(b.keadaan));
   const terpilih = tampil.filter((i) => pilih.includes(i.id));
+
+  /**
+   * Isi menu tindakan satu baris.
+   *
+   * Dipisah jadi fungsi karena menunya digambar DI LUAR tabel — kalau digambar
+   * di dalam selnya, ia terpotong pembungkus tabel yang bergulir mendatar.
+   * Isinya sama persis dengan tombol-tombol yang dulu berjajar di sel terakhir;
+   * yang berubah cuma tempatnya berdiri.
+   *
+   * Aturan lamanya tetap: izin dari TAB diperiksa `bolehDiTab`, dan syarat
+   * keadaan lamarannya diperiksa terpisah di tiap tombol. Keduanya harus
+   * sama-sama terpenuhi — tombol yang muncul di tempat yang salah DIPAKAI di
+   * tempat yang salah.
+   */
+  function isiMenuTindakan(it: LamaranItem) {
+    const sedang = busy === it.id;
+    const bolehDiTab = (t: Tindakan) => TINDAKAN_TAB[it.tab].includes(t);
+
+    return (
+      <>
+                {/* Tindakan utama tab ini. Tulisannya mengikuti tabnya, bukan
+                    satu kata "Buka sesinya" untuk tujuh keadaan yang berbeda:
+                    tombol yang tidak menyebut apa yang akan dikerjakan bikin
+                    orang membukanya sekadar untuk memeriksa, lalu menutupnya
+                    lagi. Panel yang dituju memang sudah ada di halaman sesi;
+                    memindahkannya ke jendela mengambang di sini pekerjaan
+                    tersendiri (nomor 8, 11, dan 13 pada rencana). */}
+                {it.testSessionId && bolehDiTab('TINJAU_HASIL') && (
+                  <button
+                    onClick={() => bukaHasil(it.testSessionId!)}
+                    className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700"
+                  >
+                    Tinjau hasil
+                  </button>
+                )}
+                {it.testSessionId && bolehDiTab('ATUR_JADWAL') && (
+                  <button
+                    onClick={() => bukaJadwal(it.testSessionId!)}
+                    className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700"
+                  >
+                    {it.sesudahTes?.interviewAt ? 'Ubah jadwal' : 'Atur jadwal & kirim'}
+                  </button>
+                )}
+                {it.testSessionId && bolehDiTab('BUKA_SESI') && (
+                  <Link
+                    href={`/hrd/sessions/${it.testSessionId}`}
+                    className={
+                      // PENJADWALAN ikut jadi tombol sekunder sejak tab itu
+                      // punya tombol utamanya sendiri.
+                      it.tab === 'PSIKOTES' ||
+                      it.tab === 'MENGUNDURKAN_DIRI' ||
+                      it.tab === 'INTERVIEW'
+                        ? 'rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-brand-300 hover:text-brand-700'
+                        : 'rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700'
+                    }
+                  >
+                    {/* Penjadwalan sudah punya tombol utamanya sendiri (jendela
+                        di atas), jadi tautan ini tinggal jadi jalan ke halaman
+                        sesi. Dua tombol bertuliskan sama persis di satu baris
+                        membuat orang menekan yang mana saja lalu menemukan
+                        layar yang tidak diharapkannya. */}
+                    {it.tab === 'INTERVIEW'
+                      ? 'Buka sesinya'
+                      : it.tab === 'HASIL_INTERVIEW'
+                        ? it.sesudahTes?.interviewOutcome === 'PASSED'
+                          ? 'Lanjutkan offering'
+                          : 'Catat hasil interview'
+                        : it.tab === 'OFFERING'
+                          ? // Tab Offering memuat penawaran yang masih ditunggu
+                            // jawabannya DAN yang sudah diterima. Tulisannya
+                            // mengikuti mana yang sedang dilihat — tombol yang
+                            // menyuruh "catat jawaban" pada orang yang sudah
+                            // menjawab membuat orang mengira ada yang terlewat.
+                            it.sesudahTes?.offerStatus === 'ACCEPTED'
+                            ? 'Catat masuk kerja'
+                            : 'Catat jawaban penawaran'
+                          : 'Buka sesinya'}
+                  </Link>
+                )}
+                {/* Tombolnya TIDAK disembunyikan walau nanti ditolak. Alasan
+                    penolakannya — tes mana yang sudah dikerjakan, sesi yang
+                    ternyata dibatalkan — justru yang perlu dibaca HRD, dan
+                    menyembunyikan tombolnya hanya menyembunyikan keterangan itu.
+                    Yang menjaga tetap server. */}
+                {it.testSessionId && bolehDiTab('BUKA_KEMBALI') && (
+                  <button
+                    onClick={() => bukaJendelaBuka(it)}
+                    className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700"
+                  >
+                    Buka kembali
+                  </button>
+                )}
+                {bolehDiTab('TINJAU_FORM') && it.screening && (
+                  <button
+                    onClick={() => bukaTinjauan(it.screening!.id)}
+                    className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700"
+                  >
+                    Tinjau jawabannya
+                  </button>
+                )}
+                {/* Langkah pertama pada alur sekarang: menandai lolos CV tanpa
+                    mengirim apa pun. Dulu "lolos" berarti langsung membuat link
+                    tes; sekarang masih ada dua langkah di antaranya, dan
+                    melewatinya berarti kandidat memegang tes sebelum menyetujui
+                    apa pun. */}
+                {bolehDiTab('LOLOS_CV') && (it.status === 'NEW' || it.status === 'ON_HOLD') && (
+                  <button
+                    onClick={() => {
+                      // Lowongan yang sudah tercatat dipilihkan lebih dulu;
+                      // kalau belum ada, ditebak dari ketikan lamarannya —
+                      // tebakan yang tetap harus disetujui orang sebelum
+                      // tombolnya ditekan.
+                      const tebakan =
+                        it.positionId ??
+                        cocokLowongan(it.positionApplied ?? usulanPosisi(it.subject))?.id ??
+                        '';
+                      setLolosFor(it.id);
+                      setLolosPosisi(tebakan);
+                      // Diisi dari yang sudah tercatat, bukan dikosongkan: kalau
+                      // kosong, HRD yang cuma mau membetulkan lowongannya akan
+                      // menghapus nomor yang sudah benar tanpa menyadarinya.
+                      setLolosTelepon(it.phone ?? '');
+                      // Dikosongkan kalau tidak ada tebakan: kalau tidak, jenjang
+                      // dari lamaran yang dibuka sebelumnya ikut terbawa ke sini,
+                      // dan kotak posisinya menampilkan daftar yang bukan miliknya.
+                      if (!tebakan) setLolosJenjang('');
+                      setOpenFor(null);
+                      setTolakFor(null);
+                      setTundaFor(null);
+                      setWaFor(null);
+                    }}
+                    disabled={sedang}
+                    className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+                  >
+                    Tandai lolos CV
+                  </button>
+                )}
+                {/* Ditawarkan pada lamaran yang belum dibuatkan link tes.
+                    Urutan alurnya: form screening dulu, link tes menyusul
+                    setelah jawabannya ditinjau — menyetujui perjanjian belum
+                    berarti lolos. */}
+                {bolehDiTab('KIRIM_FORM') && it.status !== 'LINKED' && it.status !== 'IGNORED' && (
+                  <button
+                    onClick={() => {
+                      const buka = waFor === it.id ? null : it.id;
+                      setWaFor(buka);
+                      setWaHasil(null);
+                      setOpenFor(null);
+                      setTolakFor(null);
+                      setTundaFor(null);
+                    }}
+                    disabled={sedang}
+                    className="rounded-lg border border-brand-300 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
+                  >
+                    {it.screening ? 'Kirim form screening lagi' : 'Kirim form screening'}
+                  </button>
+                )}
+                {bolehDiTab('KIRIM_TES') && it.status !== 'LINKED' && (
+                  <button
+                    onClick={() => {
+                      setKirimTesFor([it.id]);
+                      setOpenFor(null);
+                      setTolakFor(null);
+                      setTundaFor(null);
+                      setWaFor(null);
+                    }}
+                    disabled={sedang}
+                    className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+                  >
+                    Kirim link tes
+                  </button>
+                )}
+                {bolehDiTab('BUAT_LINK') && it.status !== 'LINKED' && (
+                  <button
+                    onClick={() => {
+                      const buka = openFor === it.id ? null : it.id;
+                      setOpenFor(buka);
+                      setLink(null);
+                      setTolakFor(null);
+                      setWaFor(null);
+                      if (buka) {
+                        setCentangDisentuh(false);
+                        // Posisi yang sudah tercatat (CSV/manual) dipakai apa
+                        // adanya; lamaran dari email diberi usulan dari subjek.
+                        terapkanPosisi(it.positionApplied ?? usulanPosisi(it.subject), true);
+                      }
+                    }}
+                    disabled={sedang}
+                    className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+                  >
+                    Buat link tes
+                  </button>
+                )}
+                {/* Tunda hanya ditawarkan pada lamaran yang belum diputuskan.
+                    Menawarkannya lagi pada yang SUDAH ditunda tidak berarti apa-
+                    apa, dan pada yang sudah tidak lolos justru membingungkan. */}
+                {bolehDiTab('TUNDA') && it.status === 'NEW' && (
+                  <button
+                    onClick={() => {
+                      setTundaFor(tundaFor === it.id ? null : it.id);
+                      setCatatanTunda('');
+                      setOpenFor(null);
+                      setTolakFor(null);
+                    }}
+                    disabled={sedang}
+                    className="rounded-lg border border-amber-300 px-3 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-50 disabled:opacity-50"
+                  >
+                    Tunda
+                  </button>
+                )}
+                {bolehDiTab('TIDAK_LOLOS') && (it.status === 'NEW' || it.status === 'ON_HOLD') ? (
+                  <button
+                    onClick={() => {
+                      setTolakFor(tolakFor === it.id ? null : it.id);
+                      setAlasan(ALASAN[0]);
+                      setAlasanLain('');
+                      setOpenFor(null);
+                      setTundaFor(null);
+                    }}
+                    disabled={sedang}
+                    className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 disabled:opacity-50"
+                  >
+                    Tidak lolos
+                  </button>
+                ) : null}
+                {bolehDiTab('BUKA_LAGI') &&
+                (it.status === 'IGNORED' || it.status === 'ON_HOLD' || it.status === 'LOLOS_CV') ? (
+                  <button
+                    onClick={() => act(it.id, { action: 'BUKA_LAGI' })}
+                    disabled={sedang}
+                    className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-brand-300 hover:text-brand-700 disabled:opacity-50"
+                  >
+                    {it.status === 'ON_HOLD'
+                      ? 'Batalkan tunda'
+                      : it.status === 'LOLOS_CV'
+                        ? 'Batalkan lolos CV'
+                        : 'Buka lagi'}
+                  </button>
+                ) : null}
+      </>
+    );
+  }
 
   // --- Keadaan turunan jendela "Tandai lolos CV" ---
   //
@@ -941,52 +1306,55 @@ export default function LamaranList({
         ))}
       </datalist>
 
-      {/* Tab mengikuti urutan proses. Dikurung dalam satu kotak supaya terbaca
-          sebagai satu pilihan yang berganti-ganti, bukan sebelas tombol tindakan
-          yang berdiri sendiri.
+      {/**
+       * Bilah tab BERGARIS BAWAH, sama dengan halaman Dokumen & Form
+       * (29 Agustus 2026). Sebelumnya tombol berlatar penuh di dalam kotak
+       * putih — bentuk itu memakan tinggi dua kali lipat dan membungkus jadi
+       * beberapa baris, persis masalah yang sudah dijawab `BilahTab`.
+       *
+       * Titik hijau + angka amber dihitung PER BARIS, bukan per tab: sejak tab
+       * digabung, satu tab memuat orang yang sedang mengerjakan tesnya dan orang
+       * yang hasilnya menunggu dibaca. Angka amber itulah yang membedakannya.
+       */}
+      <div className="flex items-end justify-between gap-3 border-b border-slate-200">
+        <div className="min-w-0 flex-1">
+          <BilahTab<TabLamaran>
+            label="Tahap rekrutmen"
+            aktif={tab}
+            onPilih={(k) => {
+              setTab(k);
+              // Centangan dikosongkan tiap ganti tab: tindakan massal yang
+              // masih membawa pilihan dari tab lain akan mengenai orang yang
+              // tidak sedang dilihat siapa pun.
+              setPilih([]);
+              setMassalTolak(false);
+            }}
+            butir={TABS.filter((k) => !TERTUTUP.has(k) || bukaTertutup || tab === k).map((k) => ({
+              kunci: k,
+              teks: tabLamaranLabel[k].text,
+              jumlah: jumlah(k),
+              menunggu: perluTinjau(k) > 0,
+              // Latar amber pada angkanya hanya kalau SEBAGIAN isinya menunggu
+              // dikerjakan. Kalau seluruhnya menunggu, angka utuhnya sudah
+              // mengatakan itu — dan menandai semuanya membuat penandanya
+              // berhenti berarti apa-apa.
+              perhatian: perluTinjau(k) > 0 && perluTinjau(k) !== jumlah(k),
+            }))}
+          />
+        </div>
 
-          Titik hijau menandai tab yang menunggu HRD. Tanpa itu, sebelas angka
-          berjajar sama-sama terlihat seperti pekerjaan, padahal empat di
-          antaranya sedang menunggu orang lain. */}
-      <div className="flex flex-wrap gap-0.5 rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
-        {TABS.map((k) => {
-          const aktif = tab === k;
-          const kosong = jumlah(k) === 0;
-          return (
-            <button
-              key={k}
-              onClick={() => {
-                setTab(k);
-                // Centangan dikosongkan tiap ganti tab: tindakan massal yang
-                // masih membawa pilihan dari tab lain akan mengenai orang yang
-                // tidak sedang dilihat siapa pun.
-                setPilih([]);
-                setMassalTolak(false);
-              }}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition ${
-                aktif
-                  ? 'bg-brand-600 font-semibold text-white'
-                  : kosong
-                    ? 'text-slate-400 hover:bg-slate-100'
-                    : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              {tabMenungguHrd(k) && jumlah(k) > 0 && (
-                <span
-                  aria-label="menunggu tindakan HRD"
-                  title="Menunggu tindakan HRD"
-                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                    aktif ? 'bg-white' : 'bg-brand-600'
-                  }`}
-                />
-              )}
-              {tabLamaranLabel[k].text}
-              <span className={`tabular-nums ${aktif ? 'text-brand-100' : 'text-slate-400'}`}>
-                {jumlah(k)}
-              </span>
-            </button>
-          );
-        })}
+        {/* Satu tombol untuk keempat tab yang prosesnya sudah berhenti.
+            Di luar `BilahTab` supaya ia tidak terbaca sebagai tab kesembilan. */}
+        <button
+          onClick={() => setBukaTertutup((v) => !v)}
+          className="mb-2 shrink-0 rounded-lg px-3 py-1.5 text-xs text-slate-500 transition hover:bg-slate-100"
+          title="Cadangan, Tunda, Mengundurkan diri, Tidak lolos"
+        >
+          {bukaTertutup ? 'Sembunyikan yang tertutup' : 'Sudah tertutup'}
+          <span className="ml-1.5 tabular-nums text-slate-400">
+            {TAB_TERTUTUP.reduce((n, k) => n + jumlah(k), 0)}
+          </span>
+        </button>
       </div>
 
       {/* Satu kalimat tentang tab yang sedang dibuka. Dengan lima belas tab,
@@ -1252,25 +1620,67 @@ export default function LamaranList({
         </p>
       )}
 
-      {items.length > 0 && tampil.length === 0 && (
-        <p className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 shadow-sm">
-          {/* Kosongnya tab yang menunggu HRD adalah kabar baik, dan kalimatnya
-              sebaiknya mengatakan begitu — bukan "tidak ada data", yang terbaca
-              seperti sesuatu yang hilang. */}
-          {tab === 'BELUM_SCREENING'
-            ? 'Tidak ada lamaran yang menunggu discreening. Semua sudah diputuskan.'
-            : tabMenungguHrd(tab)
-              ? `Tidak ada yang menunggu di “${tabLamaranLabel[tab].text}”. Bagian ini beres.`
-              : `Belum ada lamaran di “${tabLamaranLabel[tab].text}”.`}
-        </p>
+      {/**
+       * Daftar lamaran berbentuk TABEL (29 Agustus 2026).
+       *
+       * Sebelumnya tiap lamaran satu kartu setinggi ±140px: nama beserta
+       * lencananya di baris pertama, lalu delapan keterangan berlabel yang
+       * mengalir memanjang, lalu tombolnya. Bentuk itu terbaca enak untuk SATU
+       * orang — dan screening justru berarti membandingkan banyak orang
+       * berturut-turut. Pada kartu, tiap keterangan berhenti di tempat yang
+       * berbeda-beda tergantung panjang nama dan posisinya, jadi mata harus
+       * mencari kolomnya lagi di tiap baris.
+       *
+       * Yang TIDAK muat jadi kolom tidak dibuang, melainkan pindah ke baris
+       * rincian di bawah tiap baris: subjek email, siapa yang menarik, isi
+       * emailnya, dan tautan ke sumbernya.
+       *
+       * Bergulir mendatar di layar sempit (`overflow-x-auto`) — bukan
+       * membungkus. Kolom yang membungkus ke baris berikutnya berhenti jadi
+       * kolom, dan tabel yang setengah membungkus lebih sulit dibaca daripada
+       * kartu yang tidak pernah berpura-pura jadi tabel.
+       *
+       * **Tabelnya TETAP tergambar walau tabnya kosong** (29 Agustus 2026).
+       * Sebelumnya seluruh tabel diganti satu kalimat di tengah kotak putih,
+       * dan akibatnya tiap berpindah ke tab yang kosong, kepala kolomnya ikut
+       * hilang — lalu muncul lagi di tab berikutnya. Bilah tab yang isinya
+       * berganti-ganti bentuk membuat orang ragu apakah ia sedang melihat
+       * layar yang sama.
+       */}
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <table className="w-full min-w-[68rem] border-collapse text-sm">
+        <thead>
+          <tr className="border-b border-slate-200 bg-slate-50 text-left text-[10px] font-bold uppercase tracking-wide text-slate-500">
+            <th scope="col" className="w-9 py-2.5 pl-4">
+              <span className="sr-only">Pilih</span>
+            </th>
+            <th scope="col" className="py-2.5 pr-3">Pelamar</th>
+            <th scope="col" className="py-2.5 pr-3">Keadaan</th>
+            <th scope="col" className="py-2.5 pr-3">Posisi</th>
+            <th scope="col" className="py-2.5 pr-3">Diterima</th>
+            <th scope="col" className="py-2.5 pr-3">CV</th>
+            <th scope="col" className="py-2.5 pr-4 text-right">Tindakan</th>
+          </tr>
+        </thead>
+        <tbody>
+      {/* Kosongnya tab yang menunggu HRD adalah KABAR BAIK, dan kalimatnya
+          sebaiknya mengatakan begitu — bukan "tidak ada data", yang terbaca
+          seperti sesuatu yang hilang. */}
+      {tampil.length === 0 && (
+        <tr>
+          <td colSpan={KOLOM_TABEL} className="px-4 py-12 text-center text-sm text-slate-500">
+            {items.length === 0
+              ? 'Belum ada lamaran tercatat.'
+              : tab === 'BELUM_SCREENING'
+                ? 'Tidak ada lamaran yang menunggu discreening. Semua sudah diputuskan.'
+                : `Belum ada lamaran di “${tabLamaranLabel[tab].text}”.`}
+          </td>
+        </tr>
       )}
 
       {tampil.map((it) => {
         const badge = statusLabel[it.status];
         const sedang = busy === it.id;
-        // Izin dari tabnya. Syarat keadaan lamarannya diperiksa terpisah di
-        // tiap tombol — keduanya harus sama-sama terpenuhi.
-        const bolehDiTab = (t: Tindakan) => TINDAKAN_TAB[it.tab].includes(t);
         // Lamaran dari email tidak membawa posisi; subjeknya ditebak di sini
         // hanya untuk ditampilkan, tidak pernah disimpan tanpa dilihat HRD.
         const usulan = it.positionApplied ? null : usulanPosisi(it.subject);
@@ -1292,12 +1702,12 @@ export default function LamaranList({
         }
 
         return (
-          <article
-            key={it.id}
-            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-colors hover:border-slate-300"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex min-w-0 flex-1 gap-3">
+          <Fragment key={it.id}>
+            <tr className="border-t border-slate-100 align-top transition-colors hover:bg-slate-50/70">
+              {/* Kolom centang selalu ada walau tabnya tidak punya tindakan
+                  massal — kolom yang muncul-hilang membuat lebar seluruh tabel
+                  bergeser tiap ganti tab, dan mata kehilangan tempat membaca. */}
+              <td className="w-9 py-3 pl-4">
                 {MASSAL_TAB[it.tab].length > 0 && (
                   <input
                     type="checkbox"
@@ -1308,82 +1718,167 @@ export default function LamaranList({
                         e.target.checked ? [...lama, it.id] : lama.filter((x) => x !== it.id),
                       )
                     }
-                    className="mt-1 h-4 w-4 shrink-0 accent-brand-600"
+                    className="mt-0.5 h-4 w-4 accent-brand-600"
                   />
                 )}
-                <Inisial nama={it.applicantName} />
-                <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-center gap-2 font-medium text-slate-900">
-                    {it.applicantName ?? it.applicantEmail}
-                    <Pil {...badge} />
-                    <Pil {...sumberLabel[it.source]} />
-                    {/* Penanda diam hanya di tab yang menunggu kandidat — lihat
-                        catatan pada BATAS_DIAM_HARI. Hari ke-0 tidak ditandai:
-                        yang baru dikirim tadi pagi bukan orang yang menghilang. */}
-                    {it.diamSejak &&
-                      tabMenungguKandidat(it.tab) &&
-                      hariSejak(it.diamSejak) >= 1 && (
-                        <Pil
-                          text={`diam ${hariSejak(it.diamSejak)} hari`}
-                          cls={
-                            hariSejak(it.diamSejak) >= BATAS_DIAM_HARI
-                              ? 'bg-amber-100 text-amber-800'
-                              : 'bg-slate-100 text-slate-500'
-                          }
-                        />
-                      )}
-                    {(() => {
-                      const k = keadaanSesudahTes(it);
-                      return k ? <Pil {...k} /> : null;
-                    })()}
-                  </p>
+              </td>
 
-                  {/*
-                    Keterangan lamaran disusun memanjang ke kanan, bukan bertumpuk
-                    ke bawah. Screening berarti membandingkan banyak pelamar
-                    berturut-turut; kalau tiap keterangan menempati barisnya
-                    sendiri, satu kartu jadi tinggi dan hanya dua tiga pelamar
-                    yang muat di layar.
+              {/* PELAMAR — nama, alamat, nomor. Ketiganya satu kolom karena
+                  ketiganya menjawab satu pertanyaan: ini siapa. */}
+              <td className="min-w-[15rem] py-3 pr-3">
+                <div className="flex gap-2.5">
+                  <Inisial nama={it.applicantName} />
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-slate-900">
+                      {it.applicantName ?? it.applicantEmail}
+                    </p>
+                    <p className="truncate text-xs text-slate-500">{it.applicantEmail}</p>
+                    {it.phone && <p className="truncate text-xs text-slate-400">{it.phone}</p>}
+                  </div>
+                </div>
+              </td>
 
-                    Tiap kolom tetap berlabel walau memakan tempat — tanpa label,
-                    dua tanggal atau dua nama yang berdampingan tidak bisa
-                    dibedakan artinya.
-                  */}
-                  <div className="mt-2.5 flex flex-wrap items-start gap-x-3 gap-y-2 text-sm">
-                    <Kolom label="Email">
-                      <span className="font-semibold text-slate-900">{it.applicantEmail}</span>
-                      {it.phone && <span className="ml-1.5 text-slate-400">· {it.phone}</span>}
-                    </Kolom>
+              {/* KEADAAN — seluruh penanda dikumpulkan di satu kolom. Sebelum
+                  jadi tabel, lencana-lencana ini berbaris di samping nama dan
+                  mendorong panjang barisnya berbeda-beda tiap orang. */}
+              <td className="min-w-[13rem] py-3 pr-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(() => {
+                    const k = keadaanBarisLabel[it.keadaan];
+                    return k ? <Pil {...k} /> : null;
+                  })()}
+                  <Pil {...badge} />
+                  {/* Penanda diam hanya muncul di baris yang menunggu kandidat —
+                      lihat catatan pada BATAS_DIAM_HARI. Hari ke-0 tidak
+                      ditandai: yang baru dikirim tadi pagi bukan orang yang
+                      menghilang. */}
+                  {it.diamSejak && hariSejak(it.diamSejak) >= 1 && (
+                    <Pil
+                      text={`diam ${hariSejak(it.diamSejak)} hari`}
+                      cls={
+                        hariSejak(it.diamSejak) >= BATAS_DIAM_HARI
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-slate-100 text-slate-500'
+                      }
+                    />
+                  )}
+                  {(() => {
+                    const k = keadaanSesudahTes(it);
+                    return k ? <Pil {...k} /> : null;
+                  })()}
+                  {/* Data diri kandidat yang berbeda dari lamarannya BUKAN
+                      kesalahan — itu temuan yang perlu diperiksa orang, dan
+                      karena itu tetap tampil di baris, bukan disembunyikan di
+                      dalam rincian. */}
+                  {beda.length > 0 && (
+                    <Pil
+                      text={`${beda.join(' & ')} berbeda`}
+                      cls="bg-amber-100 text-amber-800"
+                    />
+                  )}
+                </div>
+              </td>
 
-                    {/* Kolom ini hanya ada setelah link dibuat — sebelum itu
-                        konsepnya belum berlaku, dan menampilkan "—" pada semua
-                        lamaran yang belum discreening hanya jadi derau. */}
+              <td className="min-w-[10rem] py-3 pr-3 text-slate-700">
+                {it.positionApplied ? (
+                  it.positionApplied
+                ) : usulan ? (
+                  usulan
+                ) : (
+                  <span className="text-slate-400">—</span>
+                )}
+              </td>
+
+              <td className="min-w-[8rem] py-3 pr-3 text-xs text-slate-500">
+                {new Date(it.receivedAt).toLocaleString('id-ID', {
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                })}
+              </td>
+
+              <td className="min-w-[9rem] py-3 pr-3">
+                {it.attachments.length === 0 ? (
+                  <span className="text-xs text-slate-400">
+                    {it.source === 'EMAIL' ? 'tidak ada lampiran' : 'buka di sumbernya'}
+                  </span>
+                ) : (
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    {it.attachments.map((a) => (
+                      <Lampiran key={a.id} lamaranId={it.id} berkas={a} />
+                    ))}
+                  </span>
+                )}
+              </td>
+
+              <td className="py-3 pr-4 text-right">
+                {/**
+                 * Seluruh tindakan dikumpulkan jadi SATU menu (29 Agustus 2026).
+                 *
+                 * Sebelumnya tombolnya berjajar di sel ini — sampai empat pada
+                 * sebagian tab. Di dalam tabel, deretan tombol yang panjangnya
+                 * berbeda-beda tiap baris membuat kolom terakhir berhenti di
+                 * tempat yang berlainan, dan itu persis hal yang hendak
+                 * dihilangkan waktu kartu diganti tabel.
+                 *
+                 * Tindakan UTAMA tab ini tetap yang paling atas di menu dan
+                 * tetap berlatar penuh — "satu tab, satu tindakan utama" tidak
+                 * berubah, yang berubah cuma tempat tombolnya berdiri.
+                 */}
+                <button
+                  aria-haspopup="menu"
+                  aria-expanded={menuFor?.id === it.id}
+                  onClick={(e) => {
+                    if (menuFor?.id === it.id) {
+                      setMenuFor(null);
+                      return;
+                    }
+                    // Letaknya dicatat dari tombolnya, dan menunya digambar
+                    // `fixed` di luar tabel. Menu yang digambar di dalam sel
+                    // akan TERPOTONG — pembungkus tabel ini bergulir mendatar,
+                    // dan wadah yang bergulir memotong apa pun yang keluar dari
+                    // batasnya, termasuk ke bawah.
+                    const r = e.currentTarget.getBoundingClientRect();
+                    setMenuFor({ id: it.id, x: r.right, y: r.bottom + 4 });
+                  }}
+                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-brand-300 hover:text-brand-700"
+                >
+                  Tindakan ▾
+                </button>
+              </td>
+            </tr>
+
+            {/* BARIS RINCIAN — selebar tabel.
+                Di sinilah keterangan yang tidak muat jadi kolom, beserta
+                seluruh panel yang terbuka dari tombol di baris atasnya. Panel
+                yang digambar di dalam satu sel akan menyempit seukuran kolomnya,
+                dan kotak alasan selebar empat sentimeter tidak bisa diisi
+                siapa pun. */}
+            <tr>
+              <td colSpan={KOLOM_TABEL} className="px-4 pb-3">
+                <details className="text-xs">
+                  <summary className="cursor-pointer text-slate-500 hover:text-slate-700">
+                    Rincian lamaran
+                  </summary>
+
+                  <div className="mt-2 flex flex-wrap items-start gap-x-3 gap-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
+                    {/* Hanya ada setelah link dibuat — sebelum itu konsepnya
+                        belum berlaku, dan "—" pada semua lamaran yang belum
+                        discreening cuma jadi derau. */}
                     {it.testSessionId && (
                       <>
-                        <Pemisah />
                         <Kolom label="Data diri kandidat">
                           {it.kandidat ? (
-                            <>
-                              {it.kandidat.nama}
-                              {beda.length > 0 && (
-                                <span className="ml-1.5 text-xs font-medium text-amber-700">
-                                  ({beda.join(' & ')} berbeda)
-                                </span>
-                              )}
-                            </>
+                            it.kandidat.nama
                           ) : (
                             <span className="text-slate-400">belum diisi kandidat</span>
                           )}
                         </Kolom>
+                        <Pemisah />
                       </>
                     )}
 
-                    {/* Hanya muncul setelah tautan screening pernah
-                        diterbitkan. Menampilkan "belum dikirim" pada semua
-                        lamaran yang bahkan belum discreening cuma jadi derau. */}
                     {it.screening && (
                       <>
-                        <Pemisah />
                         <Kolom label="Screening WA">
                           <Pil
                             {...keadaanLabel[
@@ -1400,32 +1895,10 @@ export default function LamaranList({
                             ]}
                           />
                         </Kolom>
+                        <Pemisah />
                       </>
                     )}
 
-                    <Pemisah />
-                    <Kolom label="Posisi">
-                      {it.positionApplied ? (
-                        it.positionApplied
-                      ) : usulan ? (
-                        <>
-                          {usulan}
-                          <span className="ml-1.5 text-xs text-slate-400"></span>
-                        </>
-                      ) : (
-                        <span className="text-slate-400">—</span>
-                      )}
-                    </Kolom>
-
-                    <Pemisah />
-                    <Kolom label="Diterima">
-                      {new Date(it.receivedAt).toLocaleString('id-ID', {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                      })}
-                    </Kolom>
-
-                    <Pemisah />
                     {/* Tiga keadaan yang berbeda artinya, jadi tidak boleh
                         diseragamkan jadi satu tanda hubung. */}
                     <Kolom label="Ditarik oleh">
@@ -1439,30 +1912,14 @@ export default function LamaranList({
                     </Kolom>
 
                     <Pemisah />
-                    <Kolom label="Subjek" lebar="max-w-[22rem]">
+                    <Kolom label="Subjek" lebar="max-w-[26rem]">
                       {it.subject ?? <span className="text-slate-400">—</span>}
                     </Kolom>
 
-                    <Pemisah />
-                    <Kolom label="CV">
-                      {it.attachments.length === 0 ? (
-                        <span className="text-xs text-slate-400">
-                          {it.source === 'EMAIL'
-                            ? 'tidak ada lampiran'
-                            : 'buka di sumbernya'}
-                        </span>
-                      ) : (
-                        <span className="inline-flex flex-wrap items-center gap-1.5">
-                          {it.attachments.map((a) => (
-                            <Lampiran key={a.id} lamaranId={it.id} berkas={a} />
-                          ))}
-                        </span>
-                      )}
-                    </Kolom>
-
-                    {/* Skema sudah disaring saat disimpan; diperiksa lagi di sini supaya
-                        baris lama atau yang masuk lewat jalur lain tetap tidak bisa
-                        menanam alamat `javascript:` di halaman HRD. */}
+                    {/* Skema sudah disaring saat disimpan; diperiksa lagi di
+                        sini supaya baris lama atau yang masuk lewat jalur lain
+                        tetap tidak bisa menanam alamat `javascript:` di halaman
+                        HRD. */}
                     {it.sourceUrl && /^https?:\/\//i.test(it.sourceUrl) && (
                       <>
                         <Pemisah />
@@ -1477,226 +1934,7 @@ export default function LamaranList({
                       </>
                     )}
                   </div>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {/* Tindakan utama tab ini. Tulisannya mengikuti tabnya, bukan
-                    satu kata "Buka sesinya" untuk tujuh keadaan yang berbeda:
-                    tombol yang tidak menyebut apa yang akan dikerjakan bikin
-                    orang membukanya sekadar untuk memeriksa, lalu menutupnya
-                    lagi. Panel yang dituju memang sudah ada di halaman sesi;
-                    memindahkannya ke jendela mengambang di sini pekerjaan
-                    tersendiri (nomor 8, 11, dan 13 pada rencana). */}
-                {it.testSessionId && bolehDiTab('TINJAU_HASIL') && (
-                  <button
-                    onClick={() => bukaHasil(it.testSessionId!)}
-                    className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700"
-                  >
-                    Tinjau hasil
-                  </button>
-                )}
-                {it.testSessionId && bolehDiTab('ATUR_JADWAL') && (
-                  <button
-                    onClick={() => bukaJadwal(it.testSessionId!)}
-                    className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700"
-                  >
-                    {it.sesudahTes?.interviewAt ? 'Ubah jadwal' : 'Atur jadwal & kirim'}
-                  </button>
-                )}
-                {it.testSessionId && bolehDiTab('BUKA_SESI') && (
-                  <Link
-                    href={`/hrd/sessions/${it.testSessionId}`}
-                    className={
-                      // PENJADWALAN ikut jadi tombol sekunder sejak tab itu
-                      // punya tombol utamanya sendiri.
-                      it.tab === 'DIKIRIM_TES' ||
-                      it.tab === 'MENGUNDURKAN_DIRI' ||
-                      it.tab === 'PENJADWALAN'
-                        ? 'rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-brand-300 hover:text-brand-700'
-                        : 'rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700'
-                    }
-                  >
-                    {/* Penjadwalan sudah punya tombol utamanya sendiri (jendela
-                        di atas), jadi tautan ini tinggal jadi jalan ke halaman
-                        sesi. Dua tombol bertuliskan sama persis di satu baris
-                        membuat orang menekan yang mana saja lalu menemukan
-                        layar yang tidak diharapkannya. */}
-                    {it.tab === 'PENJADWALAN'
-                      ? 'Buka sesinya'
-                      : it.tab === 'HASIL_INTERVIEW'
-                        ? it.sesudahTes?.interviewOutcome === 'PASSED'
-                          ? 'Lanjutkan offering'
-                          : 'Catat hasil interview'
-                        : it.tab === 'OFFERING'
-                          ? 'Catat jawaban penawaran'
-                          : it.tab === 'FORM_OFFERING'
-                            ? 'Catat masuk kerja'
-                            : 'Buka sesinya'}
-                  </Link>
-                )}
-                {/* Tombolnya TIDAK disembunyikan walau nanti ditolak. Alasan
-                    penolakannya — tes mana yang sudah dikerjakan, sesi yang
-                    ternyata dibatalkan — justru yang perlu dibaca HRD, dan
-                    menyembunyikan tombolnya hanya menyembunyikan keterangan itu.
-                    Yang menjaga tetap server. */}
-                {it.testSessionId && bolehDiTab('BUKA_KEMBALI') && (
-                  <button
-                    onClick={() => bukaJendelaBuka(it)}
-                    className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700"
-                  >
-                    Buka kembali
-                  </button>
-                )}
-                {bolehDiTab('TINJAU_FORM') && it.screening && (
-                  <button
-                    onClick={() => bukaTinjauan(it.screening!.id)}
-                    className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700"
-                  >
-                    Tinjau jawabannya
-                  </button>
-                )}
-                {/* Langkah pertama pada alur sekarang: menandai lolos CV tanpa
-                    mengirim apa pun. Dulu "lolos" berarti langsung membuat link
-                    tes; sekarang masih ada dua langkah di antaranya, dan
-                    melewatinya berarti kandidat memegang tes sebelum menyetujui
-                    apa pun. */}
-                {bolehDiTab('LOLOS_CV') && (it.status === 'NEW' || it.status === 'ON_HOLD') && (
-                  <button
-                    onClick={() => {
-                      // Lowongan yang sudah tercatat dipilihkan lebih dulu;
-                      // kalau belum ada, ditebak dari ketikan lamarannya —
-                      // tebakan yang tetap harus disetujui orang sebelum
-                      // tombolnya ditekan.
-                      const tebakan =
-                        it.positionId ??
-                        cocokLowongan(it.positionApplied ?? usulanPosisi(it.subject))?.id ??
-                        '';
-                      setLolosFor(it.id);
-                      setLolosPosisi(tebakan);
-                      // Diisi dari yang sudah tercatat, bukan dikosongkan: kalau
-                      // kosong, HRD yang cuma mau membetulkan lowongannya akan
-                      // menghapus nomor yang sudah benar tanpa menyadarinya.
-                      setLolosTelepon(it.phone ?? '');
-                      // Dikosongkan kalau tidak ada tebakan: kalau tidak, jenjang
-                      // dari lamaran yang dibuka sebelumnya ikut terbawa ke sini,
-                      // dan kotak posisinya menampilkan daftar yang bukan miliknya.
-                      if (!tebakan) setLolosJenjang('');
-                      setOpenFor(null);
-                      setTolakFor(null);
-                      setTundaFor(null);
-                      setWaFor(null);
-                    }}
-                    disabled={sedang}
-                    className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
-                  >
-                    Tandai lolos CV
-                  </button>
-                )}
-                {/* Ditawarkan pada lamaran yang belum dibuatkan link tes.
-                    Urutan alurnya: form screening dulu, link tes menyusul
-                    setelah jawabannya ditinjau — menyetujui perjanjian belum
-                    berarti lolos. */}
-                {bolehDiTab('KIRIM_FORM') && it.status !== 'LINKED' && it.status !== 'IGNORED' && (
-                  <button
-                    onClick={() => {
-                      const buka = waFor === it.id ? null : it.id;
-                      setWaFor(buka);
-                      setWaHasil(null);
-                      setOpenFor(null);
-                      setTolakFor(null);
-                      setTundaFor(null);
-                    }}
-                    disabled={sedang}
-                    className="rounded-lg border border-brand-300 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
-                  >
-                    {it.screening ? 'Kirim form screening lagi' : 'Kirim form screening'}
-                  </button>
-                )}
-                {bolehDiTab('KIRIM_TES') && it.status !== 'LINKED' && (
-                  <button
-                    onClick={() => {
-                      setKirimTesFor([it.id]);
-                      setOpenFor(null);
-                      setTolakFor(null);
-                      setTundaFor(null);
-                      setWaFor(null);
-                    }}
-                    disabled={sedang}
-                    className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
-                  >
-                    Kirim link tes
-                  </button>
-                )}
-                {bolehDiTab('BUAT_LINK') && it.status !== 'LINKED' && (
-                  <button
-                    onClick={() => {
-                      const buka = openFor === it.id ? null : it.id;
-                      setOpenFor(buka);
-                      setLink(null);
-                      setTolakFor(null);
-                      setWaFor(null);
-                      if (buka) {
-                        setCentangDisentuh(false);
-                        // Posisi yang sudah tercatat (CSV/manual) dipakai apa
-                        // adanya; lamaran dari email diberi usulan dari subjek.
-                        terapkanPosisi(it.positionApplied ?? usulanPosisi(it.subject), true);
-                      }
-                    }}
-                    disabled={sedang}
-                    className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
-                  >
-                    Buat link tes
-                  </button>
-                )}
-                {/* Tunda hanya ditawarkan pada lamaran yang belum diputuskan.
-                    Menawarkannya lagi pada yang SUDAH ditunda tidak berarti apa-
-                    apa, dan pada yang sudah tidak lolos justru membingungkan. */}
-                {bolehDiTab('TUNDA') && it.status === 'NEW' && (
-                  <button
-                    onClick={() => {
-                      setTundaFor(tundaFor === it.id ? null : it.id);
-                      setCatatanTunda('');
-                      setOpenFor(null);
-                      setTolakFor(null);
-                    }}
-                    disabled={sedang}
-                    className="rounded-lg border border-amber-300 px-3 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-50 disabled:opacity-50"
-                  >
-                    Tunda
-                  </button>
-                )}
-                {bolehDiTab('TIDAK_LOLOS') && (it.status === 'NEW' || it.status === 'ON_HOLD') ? (
-                  <button
-                    onClick={() => {
-                      setTolakFor(tolakFor === it.id ? null : it.id);
-                      setAlasan(ALASAN[0]);
-                      setAlasanLain('');
-                      setOpenFor(null);
-                      setTundaFor(null);
-                    }}
-                    disabled={sedang}
-                    className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 disabled:opacity-50"
-                  >
-                    Tidak lolos
-                  </button>
-                ) : null}
-                {bolehDiTab('BUKA_LAGI') &&
-                (it.status === 'IGNORED' || it.status === 'ON_HOLD' || it.status === 'LOLOS_CV') ? (
-                  <button
-                    onClick={() => act(it.id, { action: 'BUKA_LAGI' })}
-                    disabled={sedang}
-                    className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-brand-300 hover:text-brand-700 disabled:opacity-50"
-                  >
-                    {it.status === 'ON_HOLD'
-                      ? 'Batalkan tunda'
-                      : it.status === 'LOLOS_CV'
-                        ? 'Batalkan lolos CV'
-                        : 'Buka lagi'}
-                  </button>
-                ) : null}
-              </div>
-            </div>
+                </details>
 
 
             {it.bodyText && (
@@ -2066,9 +2304,60 @@ export default function LamaranList({
                 {it.status === 'IGNORED' ? 'Alasan tidak lolos' : 'Catatan'}: {it.note}
               </p>
             )}
-          </article>
+              </td>
+            </tr>
+          </Fragment>
         );
       })}
+        </tbody>
+      </table>
+      </div>
+
+      {/**
+       * MENU TINDAKAN — digambar di luar tabel, `position: fixed`.
+       *
+       * Bukan di dalam selnya: pembungkus tabel bergulir mendatar, dan wadah
+       * yang bergulir memotong apa pun yang keluar dari batasnya. Menu yang
+       * digambar di dalam sel akan terpotong begitu isinya lebih tinggi
+       * daripada barisnya — dan yang terpotong justru tindakan paling bawah,
+       * yang di sebagian tab adalah "Tidak lolos".
+       *
+       * Digambar SEKALI untuk baris yang sedang dipilih, bukan satu menu per
+       * baris yang disembunyikan. Dengan tiga ratus lamaran, tiga ratus menu
+       * tersembunyi berarti tiga ratus kali tombol yang tidak pernah dilihat
+       * siapa pun ikut digambar.
+       */}
+      {menuFor && (() => {
+        const it = tampil.find((i) => i.id === menuFor.id);
+        if (!it) return null;
+        return (
+          <div
+            role="menu"
+            // Penekanan di dalam menu tidak boleh ikut menutupnya — penutupnya
+            // dipasang di window dengan `capture`, jadi tanpa ini tiap tombol
+            // di dalam menu tertutup lebih dulu sebelum sempat bekerja.
+            onMouseDown={(e) => e.stopPropagation()}
+            // Menu ditutup SESUDAH tombolnya bekerja — `onClick` di wadah
+            // berjalan setelah `onClick` tombol di dalamnya. Tanpa ini, menu
+            // tetap menggantung di atas panel yang baru saja dibukanya (kotak
+            // alasan tunda, naskah WhatsApp), menutupi persis hal yang harus
+            // diisi berikutnya.
+            onClick={() => setMenuFor(null)}
+            style={{
+              position: 'fixed',
+              top: menuFor.y,
+              // Ditarik dari tepi KANAN tombolnya supaya menu tidak menjorok
+              // keluar layar pada kolom terakhir.
+              left: Math.max(8, menuFor.x - 224),
+              width: 216,
+              zIndex: 50,
+            }}
+            className="flex flex-col items-stretch gap-1 rounded-xl border border-slate-200 bg-white p-2 shadow-lg [&_a]:w-full [&_a]:text-left [&_button]:w-full [&_button]:text-left"
+          >
+            {isiMenuTindakan(it)}
+          </div>
+        );
+      })()}
 
       {/* Jendela "Tandai lolos CV".
 

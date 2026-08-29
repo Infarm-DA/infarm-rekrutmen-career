@@ -49,7 +49,8 @@
     "cek:sesi": "tsx scripts/cek-sesi-buka.ts",
     "cek:hasil": "tsx scripts/cek-hasil.ts",
     "posisi:rapikan": "tsx scripts/rapikan-posisi.ts",
-    "tes:aktif": "tsx scripts/aktifkan-test.ts"
+    "tes:aktif": "tsx scripts/aktifkan-test.ts",
+    "reset:lamaran": "tsx scripts/reset-lamaran.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

@@ -3,14 +3,18 @@ import { prisma } from '@/lib/prisma';
 import { requireHrd } from '@/lib/guards';
 import { readMailEnv } from '@/lib/env';
 import { statusPengiriman } from '@/lib/mailer';
-import { formatDateTime } from '@/lib/labels';
-import { tahapLamaran } from '@/lib/tahap';
+import { formatDateTime, tabLamaranLabel } from '@/lib/labels';
+import {
+  keadaanBaris,
+  tahapLamaran,
+  type LamaranUntukTab,
+  type TabLamaran,
+} from '@/lib/tahap';
 import { ringkasSemuaLowongan } from '@/lib/screening-paket';
 import { daftarPaketPosisi, daftarPosisi } from '@/lib/posisi';
 import LamaranList, { type LamaranItem, type TestOption } from './LamaranList';
-import SyncButton from './SyncButton';
-import ImporGlints from './ImporGlints';
-import TambahManual from './TambahManual';
+import InputLamaran from './InputLamaran';
+import { Info } from '../_ui/Info';
 import { PageHeader } from '../_ui/StatTile';
 
 export const dynamic = 'force-dynamic';
@@ -150,7 +154,11 @@ const SUDAH_MASUK_CORONG = {
   ],
 };
 
-export default async function LamaranPage() {
+export default async function LamaranPage({
+  searchParams,
+}: {
+  searchParams?: { tab?: string };
+}) {
   await requireHrd();
 
   const mail = readMailEnv();
@@ -281,16 +289,29 @@ export default async function LamaranPage() {
      * kolom-kolom mentahnya: kesimpulan yang disusun dua kali pasti berbeda
      * suatu hari, dan bedanya hanya tampak sebagai dua angka yang tidak sepakat.
      */
-    const tab = tahapLamaran(
-      {
+    const untukTab: LamaranUntukTab = {
         status: a.status,
-        screening: screening
+        formKandidat: screening
           ? {
               status: screening.status,
               expiresAt: screening.expiresAt,
               hasilTinjauan: screening.hasilTinjauan,
             }
           : null,
+
+        /**
+         * BELUM TERSAMBUNG — menunggu langkah 2 (memisahkan penerbitan ujian
+         * teknis dari paket form screening).
+         *
+         * Selama `adaUjian` masih `false`, `tahapLamaran()` melewati tahap tes
+         * teknis seluruhnya dan kandidat berjalan langsung dari "Psikotes
+         * selesai" ke "Penjadwalan" — persis alur sebelum 29 Agustus 2026.
+         * Ditulis begini, bukan dibiarkan gagal typecheck, supaya urutan tab
+         * yang baru bisa dipakai dan diuji lebih dulu tanpa menunggu kolom
+         * pembeda tautannya ada.
+         */
+        ujian: null,
+        adaUjian: false,
         sesi: a.testSession
           ? {
               status: a.testSession.status,
@@ -301,28 +322,32 @@ export default async function LamaranPage() {
               progress: a.testSession.progress,
             }
           : null,
-      },
-      sekarang,
-    );
+    };
+
+    const tab = tahapLamaran(untukTab, sekarang);
 
     /**
-     * Sejak kapan bolanya ada di tangan kandidat.
+     * Apa yang sedang ditunggu dari orang ini — dihitung PER BARIS, bukan
+     * diturunkan dari tabnya.
      *
-     * Dipakai menandai yang sudah lama diam. Diambil dari kejadian yang MEMULAI
-     * penantiannya — tautan screening diterbitkan, atau link tes dibuat — bukan
-     * dari tanggal lamaran masuk, yang bisa berbulan-bulan lebih awal dan
-     * membuat semua orang tampak terlambat.
+     * Sejak tab digabung (29 Agustus 2026), satu tab memuat orang yang sedang
+     * mengerjakan tesnya DAN orang yang hasilnya menunggu dibaca. Keterangan
+     * tingkat tab tidak bisa membedakan keduanya; ini yang bisa.
      */
+    const keadaan = keadaanBaris(untukTab, sekarang);
+
+    // Penanda "diam N hari" hanya masuk akal selama yang ditunggu kandidatnya.
+    // Di baris yang menunggu HRD, yang diam bukan kandidatnya melainkan kita
+    // sendiri — menandainya sebagai keterlambatan orang lain menyesatkan.
     const diamSejak =
-      tab === 'DIKIRIM_WA'
-        ? (screening?.createdAt ?? null)
-        : tab === 'DIKIRIM_TES'
-          ? (a.handledAt ?? null)
-          : null;
+      keadaan === 'MENUNGGU_KANDIDAT'
+        ? (tab === 'TES_TEKNIS' ? (screening?.createdAt ?? null) : (a.handledAt ?? null))
+        : null;
 
     return {
     id: a.id,
     tab,
+    keadaan,
     diamSejak: diamSejak?.toISOString() ?? null,
     source: a.source,
     applicantEmail: a.applicantEmail,
@@ -411,66 +436,88 @@ export default async function LamaranPage() {
             ? `${baru} belum ditangani dari ${items.length} dimuat · penarikan terakhir ${formatDateTime(state.lastRunAt)}${state.lastError ? ' (gagal)' : ''}`
             : `${baru} belum ditangani dari ${items.length} dimuat.`
         }
-        aksi={<SyncButton aktif={mailAktif} />}
+        aksi={<InputLamaran mailAktif={mailAktif} />}
       />
 
-      <div className="mt-4 flex flex-wrap items-start gap-3">
-        <TambahManual />
-        <ImporGlints />
-      </div>
+      {/**
+       * Keterangan yang SELALU BENAR dipadatkan jadi ikon (29 Agustus 2026).
+       *
+       * Kedua kalimat di bawah — aturan penarikan email dan keadaan saklar surat
+       * penolakan — tidak pernah berubah dari hari ke hari, jadi ia berhenti
+       * dibaca setelah kali kedua. Yang tidak berhenti adalah tempat yang
+       * dimakannya: dua kotak setinggi lima baris, tepat di atas daftar yang
+       * sebenarnya dibuka orang di halaman ini.
+       *
+       * Yang TIDAK ikut dipadatkan: seluruh kotak amber di bawah. Itu peringatan
+       * yang menuntut tindakan, dan peringatan yang harus ditekan dulu untuk
+       * dibaca adalah peringatan yang tidak dibaca siapa pun.
+       */}
+      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-500">
+        {mail && (
+          <span className="flex items-center gap-1.5">
+            <Info judul="Aturan penarikan email">
+              {mail.IMAP_HANYA_BERTANDA ? (
+                <>
+                  Yang ditarik dari <strong>{mail.IMAP_MAILBOX}</strong> hanya email yang{' '}
+                  <strong>diberi bendera</strong> di webmail
+                  {mail.IMAP_SUBJEK_LAMARAN && (
+                    <>
+                      , atau yang subjeknya berformat <strong>Lamaran - Posisi - Nama</strong>
+                    </>
+                  )}
+                  . Selebihnya diabaikan, jadi lamaran yang tidak lolos screening CV tidak perlu
+                  ditandai apa pun. Bendera boleh dipasang kapan saja — termasuk pada email lama.
+                  {mail.IMAP_SUBJEK_LAMARAN && (
+                    <>
+                      {' '}
+                      Untuk yang lewat format subjek, posisinya ikut tercatat otomatis, dan
+                      balasan (<code>Re:</code>, <code>Fwd:</code>) sengaja tidak ditarik.
+                    </>
+                  )}
+                  {/* Batas tanggal wajib disebut: tanpa keterangan ini, HRD yang
+                      menandai email lama lalu tidak melihatnya muncul akan
+                      mengira aplikasinya rusak. */}
+                  {mail.IMAP_SEJAK && (
+                    <>
+                      {' '}
+                      Email yang diterima sebelum{' '}
+                      <strong>
+                        {new Intl.DateTimeFormat('id-ID', {
+                          dateStyle: 'long',
+                          timeZone: 'UTC',
+                        }).format(mail.IMAP_SEJAK)}
+                      </strong>{' '}
+                      tidak ikut ditarik walau diberi bendera — batas itu menjaga email lama di
+                      mailbox ini tidak ikut masuk sebagai lamaran.
+                    </>
+                  )}
+                </>
+              ) : (
+                <>
+                  Yang ditarik adalah <strong>seluruh email baru</strong> di folder{' '}
+                  <strong>{mail.IMAP_MAILBOX}</strong>. Kalau ingin memilih sendiri mana yang
+                  masuk, isi <code>IMAP_HANYA_BERTANDA=&quot;true&quot;</code> — aplikasi hanya
+                  akan menarik email yang Anda beri bendera.
+                </>
+              )}
+            </Info>
+            Aturan penarikan email
+          </span>
+        )}
 
-      {/* Aturan pemilihan email ditulis terang-terangan. Tanpa ini, HRD yang
-          menandai email lalu tidak melihatnya muncul akan mengira aplikasinya
-          rusak — padahal mungkin modenya memang bukan itu. */}
-      {mail && (
-        <p className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600 shadow-sm">
-          {mail.IMAP_HANYA_BERTANDA ? (
-            <>
-              Yang ditarik dari <strong>{mail.IMAP_MAILBOX}</strong> hanya email yang{' '}
-              <strong>diberi bendera</strong> di webmail
-              {mail.IMAP_SUBJEK_LAMARAN && (
-                <>
-                  , atau yang subjeknya berformat{' '}
-                  <strong>Lamaran - Posisi - Nama</strong>
-                </>
-              )}
-              . Selebihnya diabaikan, jadi lamaran yang tidak lolos screening CV tidak perlu
-              ditandai apa pun. Bendera boleh dipasang kapan saja — termasuk pada email lama.
-              {mail.IMAP_SUBJEK_LAMARAN && (
-                <>
-                  {' '}
-                  Untuk yang lewat format subjek, posisinya ikut tercatat otomatis, dan balasan
-                  (<code>Re:</code>, <code>Fwd:</code>) sengaja tidak ditarik.
-                </>
-              )}
-              {/* Batas tanggal wajib disebut: tanpa keterangan ini, HRD yang
-                  menandai email lama lalu tidak melihatnya muncul akan mengira
-                  aplikasinya rusak. */}
-              {mail.IMAP_SEJAK && (
-                <>
-                  {' '}
-                  Email yang diterima sebelum{' '}
-                  <strong>
-                    {new Intl.DateTimeFormat('id-ID', {
-                      dateStyle: 'long',
-                      timeZone: 'UTC',
-                    }).format(mail.IMAP_SEJAK)}
-                  </strong>{' '}
-                  tidak ikut ditarik walau diberi bendera — batas itu menjaga email lama di
-                  mailbox ini tidak ikut masuk sebagai lamaran.
-                </>
-              )}
-            </>
-          ) : (
-            <>
-              Yang ditarik adalah <strong>seluruh email baru</strong> di folder{' '}
-              <strong>{mail.IMAP_MAILBOX}</strong>. Kalau ingin memilih sendiri mana yang masuk,
-              isi <code>IMAP_HANYA_BERTANDA=&quot;true&quot;</code> — aplikasi hanya akan menarik
-              email yang Anda beri bendera.
-            </>
-          )}
-        </p>
-      )}
+        {kirim.smtpSiap && !kirim.penolakanMenyala && (
+          <span className="flex items-center gap-1.5">
+            <Info judul="Surat penolakan sedang dimatikan">
+              Surat pemberitahuan untuk pelamar yang <strong>tidak lolos</strong> sudah tersedia
+              tetapi <strong>sedang dimatikan</strong> — menandai tidak lolos hanya tercatat di
+              aplikasi, tidak ada email yang terkirim. Nyalakan dengan mengisi{' '}
+              <code>MAIL_PENOLAKAN_AKTIF=&quot;true&quot;</code> kalau kebijakannya sudah
+              diputuskan.
+            </Info>
+            Surat penolakan dimatikan
+          </span>
+        )}
+      </div>
 
       {!kirim.smtpSiap && (
         <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
@@ -482,15 +529,6 @@ export default async function LamaranPage() {
             <code>SMTP_FROM_EMAIL</code> untuk mengaktifkannya.
           </p>
         </div>
-      )}
-
-      {kirim.smtpSiap && !kirim.penolakanMenyala && (
-        <p className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600 shadow-sm">
-          Surat pemberitahuan untuk pelamar yang <strong>tidak lolos</strong> sudah tersedia tetapi{' '}
-          <strong>sedang dimatikan</strong> — menandai tidak lolos hanya tercatat di aplikasi, tidak
-          ada email yang terkirim. Nyalakan dengan mengisi <code>MAIL_PENOLAKAN_AKTIF=&quot;true&quot;</code>{' '}
-          kalau kebijakannya sudah diputuskan.
-        </p>
       )}
 
       {/* Keadaan sebaliknya justru lebih perlu diumumkan: menandai "tidak lolos"

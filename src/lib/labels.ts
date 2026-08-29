@@ -9,7 +9,7 @@ import type {
   SessionStatus,
   UserRole,
 } from '@prisma/client';
-import type { Tahap, TabLamaran } from './tahap';
+import type { KeadaanBaris, Tahap, TabLamaran } from './tahap';
 
 /**
  * Terjemahan istilah teknis ke bahasa yang dipakai HRD sehari-hari.
@@ -217,74 +217,83 @@ export const tabLamaranLabel: Record<
     text: 'Lolos CV',
     urut: 2,
     keterangan:
-      'Sudah lolos CV, belum dikirimi apa pun. Langkah berikutnya: kirim form screening.',
+      'Sudah lolos CV, belum dikirimi apa pun. Langkah berikutnya: kirim link psikotes.',
   },
-  DIKIRIM_WA: {
-    text: 'Form dikirim',
+  PSIKOTES: {
+    text: 'Psikotes',
     urut: 3,
-    keterangan: 'Tautan form sudah diterbitkan. Menunggu kandidat membuka dan menjawabnya.',
-  },
-  FORM_MASUK: {
-    text: 'Form masuk',
-    urut: 4,
-    keterangan: 'Jawaban screening sudah masuk dan menunggu ditinjau.',
-  },
-  SIAP_TES: {
-    text: 'Siap kirim tes',
-    urut: 5,
-    keterangan: 'Sudah diputuskan lanjut. Tinggal dibuatkan link tesnya.',
-  },
-  DIKIRIM_TES: {
-    text: 'Dikirim tes',
-    urut: 6,
-    keterangan: 'Link tes sudah dikirim. Menunggu kandidat mengerjakannya.',
-  },
-  TES_SELESAI: {
-    text: 'Tes selesai',
-    urut: 7,
-    keterangan: 'Tes sudah dikerjakan dan hasilnya menunggu ditinjau.',
-  },
-  PENJADWALAN: {
-    text: 'Penjadwalan interview',
-    urut: 8,
     keterangan:
-      'Sudah diputuskan lanjut interview. Yang belum punya jadwal menunggu diatur; yang sudah, menunggu harinya tiba.',
+      'Link psikotes sudah dikirim. Yang sudah selesai naik ke atas dan menunggu ditinjau.',
+  },
+  TES_TEKNIS: {
+    text: 'Tes teknis',
+    urut: 4,
+    keterangan:
+      'Lolos psikotes. Kirim tautan tes teknisnya di sini; yang sudah selesai naik ke atas.',
+  },
+  INTERVIEW: {
+    text: 'Interview & form',
+    urut: 5,
+    keterangan:
+      'Lolos tes teknis. Atur jadwal, kirim undangannya ke kandidat & pewawancara, beserta form kandidat.',
   },
   HASIL_INTERVIEW: {
     text: 'Hasil interview',
-    urut: 9,
+    urut: 6,
     keterangan:
-      'Jadwalnya sudah lewat, hasilnya belum dicatat — atau sudah lolos dan menunggu penawaran disiapkan.',
+      'Jadwalnya sudah lewat. Baca catatan pewawancara, lalu putuskan lanjut ke penawaran atau tidak.',
   },
   OFFERING: {
     text: 'Offering',
-    urut: 10,
-    keterangan: 'Penawaran sudah disiapkan atau dikirim. Menunggu jawaban kandidat.',
-  },
-  FORM_OFFERING: {
-    text: 'Form offering',
-    urut: 11,
-    keterangan: 'Penawaran diterima. Tinggal dicatat tanggal masuk kerjanya.',
-  },
-  MENGUNDURKAN_DIRI: {
-    text: 'Mengundurkan diri',
-    urut: 12,
+    urut: 7,
     keterangan:
-      'Kandidat yang menolak penawaran. Sengaja terpisah dari Tidak lolos — orang ini kita inginkan, dia yang tidak mau.',
+      'Penawaran sudah disiapkan atau dikirim. Yang sudah diterima tinggal dicatat tanggal masuk kerjanya.',
   },
+  BERGABUNG: {
+    text: 'Bergabung',
+    urut: 8,
+    keterangan: 'Sudah masuk kerja. Perjalanannya selesai.',
+  },
+
+  // ---- Yang sudah berhenti: di belakang satu tombol, tidak berjajar di bilah ----
   CADANGAN: {
     text: 'Cadangan',
-    urut: 13,
+    urut: 9,
     keterangan: 'Ditahan sebagai pembanding, belum ditutup. Bisa dibuka kembali kapan pun.',
   },
   TUNDA: {
     text: 'Tunda',
-    urut: 14,
+    urut: 10,
     keterangan: 'Ditahan di tahap CV, belum diputuskan.',
+  },
+  MENGUNDURKAN_DIRI: {
+    text: 'Mengundurkan diri',
+    urut: 11,
+    keterangan:
+      'Kandidat yang menolak penawaran. Sengaja terpisah dari Tidak lolos — orang ini kita inginkan, dia yang tidak mau.',
   },
   TIDAK_LOLOS: {
     text: 'Tidak lolos',
-    urut: 15,
+    urut: 12,
     keterangan: 'Sudah ditutup, gugur di tahap mana pun. Sebab gugurnya tertulis di tiap baris.',
   },
+};
+
+/**
+ * Keterangan keadaan di tiap baris tabel.
+ *
+ * Inilah yang menggantikan tab-tab yang digabung (29 Agustus 2026): bedanya
+ * "sudah dikirimkan link" dan "selesai" tidak hilang, ia cuma pindah dari nama
+ * tab ke kolom di barisnya sendiri.
+ *
+ * `TERTUTUP` sengaja tanpa tulisan — di tab yang memang sudah berhenti, lencana
+ * "tertutup" pada tiap baris cuma mengulang judul tabnya.
+ */
+export const keadaanBarisLabel: Record<KeadaanBaris, { text: string; cls: string } | null> = {
+  BELUM_DIKIRIM: { text: 'Belum dikirim', cls: 'bg-amber-100 text-amber-800' },
+  MENUNGGU_KANDIDAT: { text: 'Sudah dikirimkan link', cls: 'bg-slate-100 text-slate-600' },
+  SIAP_DITINJAU: { text: 'Selesai', cls: 'bg-brand-100 text-brand-800' },
+  TERJADWAL: { text: 'Sudah dijadwalkan', cls: 'bg-sky-100 text-sky-700' },
+  PERLU_TINDAKAN: { text: 'Perlu ditindaklanjuti', cls: 'bg-amber-100 text-amber-800' },
+  TERTUTUP: null,
 };

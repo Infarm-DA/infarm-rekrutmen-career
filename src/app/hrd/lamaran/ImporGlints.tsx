@@ -2,7 +2,6 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import Modal from '../_ui/Modal';
 
 /**
  * Impor lamaran dari CSV Glints.
@@ -110,9 +109,14 @@ function tebakPemetaan(headers: string[]) {
   return map;
 }
 
-export default function ImporGlints() {
+/**
+ * Isi tab "CSV Glints" pada jendela Input lamaran.
+ *
+ * Tanpa tombol pemicu dan tanpa jendelanya sendiri sejak 29 Agustus 2026 —
+ * lihat catatan yang sama di `TambahManual.tsx`.
+ */
+export function IsiGlints() {
   const router = useRouter();
-  const [buka, setBuka] = useState(false);
   const [headers, setHeaders] = useState<string[]>([]);
   const [rows, setRows] = useState<Record<string, string>[]>([]);
   const [map, setMap] = useState<Partial<Record<Tujuan, string>>>({});
@@ -169,45 +173,18 @@ export default function ImporGlints() {
     router.refresh();
   }
 
-  if (!buka) {
-    return (
-      <button
-        onClick={() => setBuka(true)}
-        className="rounded border border-slate-300 px-4 py-2 text-sm text-slate-700"
-      >
-        Impor CSV Glints
-      </button>
-    );
-  }
-
   return (
-    <Modal tutup={() => setBuka(false)} label="Impor CSV Glints">
-    <div className="p-5">
-      <div className="mb-3 flex items-start justify-between gap-4">
-        <div>
-          <h2 className="font-semibold">Impor CSV Glints</h2>
-          <p className="mt-1 text-sm text-slate-500">
-            Di dashboard Glints: pilih lowongan → <strong>Kelola Kandidat</strong> →{' '}
-            <strong>Export CSV</strong>, lalu unggah berkasnya di sini. Glints tidak menyediakan
-            API untuk employer, jadi langkah unduh-unggah ini memang manual.
-          </p>
-          <p className="mt-2 text-sm text-amber-800">
-            Ekspor CSV hanya tersedia pada paket berbayar tertentu. Kalau menu itu tidak ada di
-            akun Anda, pakai <strong>Catat lamaran</strong> untuk memasukkan pelamar satu per satu.
-          </p>
-        </div>
-        <button
-          onClick={() => {
-            setBuka(false);
-            setRows([]);
-            setHeaders([]);
-            setError(null);
-            setHasil(null);
-          }}
-          className="shrink-0 text-sm text-slate-500 underline"
-        >
-          Tutup
-        </button>
+    <div>
+      <div className="mb-3">
+        <p className="text-sm text-slate-500">
+          Di dashboard Glints: pilih lowongan → <strong>Kelola Kandidat</strong> →{' '}
+          <strong>Export CSV</strong>, lalu unggah berkasnya di sini. Glints tidak menyediakan
+          API untuk employer, jadi langkah unduh-unggah ini memang manual.
+        </p>
+        <p className="mt-2 text-sm text-amber-800">
+          Ekspor CSV hanya tersedia pada paket berbayar tertentu. Kalau menu itu tidak ada di
+          akun Anda, pakai <strong>Ketik manual</strong> untuk memasukkan pelamar satu per satu.
+        </p>
       </div>
 
       {hasil && (
@@ -313,6 +290,5 @@ export default function ImporGlints() {
         </>
       )}
     </div>
-    </Modal>
   );
 }
