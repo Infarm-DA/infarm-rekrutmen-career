@@ -244,8 +244,12 @@ export function tahapSudahSelesai(tahap: Tahap): boolean {
  *    untuk sesuatu yang selalu dikirim bersama hal lain hanya akan kosong terus.
  *  - **Tiga tab tes teknis menggantikannya**, dengan pembagian yang sama persis
  *    seperti psikotes: menunggu dikirim, menunggu dikerjakan, menunggu dibaca.
- *  - **`TUNDA`** dipertahankan karena sudah ada sebelum tab ini dibuat, dan
- *    menghapusnya akan membuat lamaran yang sedang ditahan hilang dari layar.
+ *  - **`TUNDA` dibuang** (29 Agustus 2026, keputusan HRD). Lamaran yang ditahan
+ *    di tahap CV sekarang jatuh ke `CADANGAN`. Keduanya menjawab hal yang sama —
+ *    "ditahan, belum ditutup" — cuma di tahap yang berbeda, dan dua tab untuk
+ *    satu keadaan menuntut orang memeriksa dua tempat tiap kali bertanya siapa
+ *    yang sedang ditahan. Tombol **Tunda** sendiri TETAP ADA di tab "Belum
+ *    screening"; yang berubah cuma ke mana orangnya pergi sesudah ditekan.
  *
  * `DIKIRIM_TES` dan `TES_SELESAI` **tidak diganti namanya di kode** walau di
  * layar keduanya sekarang berbunyi "psikotes". Menggantinya juga di sini berarti
@@ -277,7 +281,6 @@ export type TabLamaran =
   | 'BERGABUNG'
   // ---------------- TERTUTUP: di belakang satu tombol ----------------
   | 'CADANGAN'
-  | 'TUNDA'
   | 'MENGUNDURKAN_DIRI'
   | 'TIDAK_LOLOS';
 
@@ -311,7 +314,6 @@ export const TAB_PERJALANAN = [
  */
 export const TAB_TERTUTUP = [
   'CADANGAN',
-  'TUNDA',
   'MENGUNDURKAN_DIRI',
   'TIDAK_LOLOS',
 ] as const satisfies readonly TabLamaran[];
@@ -562,7 +564,9 @@ export function tahapLamaran(lamaran: LamaranUntukTab, sekarang: Date): TabLamar
 
   // Belum ada tautan screening maupun sesi tes: yang menentukan tinggal
   // keputusan HRD atas CV-nya.
-  if (lamaran.status === 'ON_HOLD') return 'TUNDA';
+  // Ditahan di tahap CV. Sejak 29 Agustus 2026 ia jatuh ke CADANGAN, bukan tab
+  // Tunda tersendiri — lihat catatan pada `TabLamaran`.
+  if (lamaran.status === 'ON_HOLD') return 'CADANGAN';
   if (lamaran.status === 'LOLOS_CV') return 'LOLOS_CV';
 
   // LINKED tanpa sesi yang bisa dibaca terjadi kalau sesinya dihapus atau belum
@@ -663,7 +667,6 @@ export function keadaanBaris(lamaran: LamaranUntukTab, sekarang: Date): KeadaanB
 
   switch (tab) {
     case 'CADANGAN':
-    case 'TUNDA':
     case 'MENGUNDURKAN_DIRI':
     case 'TIDAK_LOLOS':
     case 'BERGABUNG':

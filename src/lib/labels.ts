@@ -259,22 +259,21 @@ export const tabLamaranLabel: Record<
   CADANGAN: {
     text: 'Cadangan',
     urut: 9,
-    keterangan: 'Ditahan sebagai pembanding, belum ditutup. Bisa dibuka kembali kapan pun.',
-  },
-  TUNDA: {
-    text: 'Tunda',
-    urut: 10,
-    keterangan: 'Ditahan di tahap CV, belum diputuskan.',
+    // Sejak 29 Agustus 2026 tab ini juga menampung yang DITUNDA di tahap CV —
+    // tab "Tunda" tersendiri dibuang. Keterangannya menyebut keduanya, supaya
+    // yang membukanya tidak mengira isinya cuma pembanding setelah tes.
+    keterangan:
+      'Ditahan dan belum ditutup — baik yang ditunda di tahap CV maupun yang disimpan sebagai pembanding. Bisa dibuka kembali kapan pun.',
   },
   MENGUNDURKAN_DIRI: {
     text: 'Mengundurkan diri',
-    urut: 11,
+    urut: 10,
     keterangan:
       'Kandidat yang menolak penawaran. Sengaja terpisah dari Tidak lolos — orang ini kita inginkan, dia yang tidak mau.',
   },
   TIDAK_LOLOS: {
     text: 'Tidak lolos',
-    urut: 12,
+    urut: 11,
     keterangan: 'Sudah ditutup, gugur di tahap mana pun. Sebab gugurnya tertulis di tiap baris.',
   },
 };

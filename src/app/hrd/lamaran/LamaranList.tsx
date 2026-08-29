@@ -360,10 +360,17 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
   OFFERING: ['BUKA_SESI'],
   BERGABUNG: ['BUKA_SESI'],
   MENGUNDURKAN_DIRI: ['BUKA_SESI'],
-  // Cadangan belum tertutup: yang ditahan sebagai pembanding bisa dipanggil
-  // kembali, dan itu berarti dibuatkan link tes.
-  CADANGAN: ['BUAT_LINK', 'BUKA_SESI', 'TIDAK_LOLOS'],
-  TUNDA: ['LOLOS_CV', 'TIDAK_LOLOS', 'BUKA_LAGI'],
+  /**
+   * Cadangan belum tertutup: yang ditahan bisa dipanggil kembali.
+   *
+   * Sejak tab "Tunda" dibuang (29 Agustus 2026), tab ini memuat DUA rombongan
+   * yang ditahan di tahap berbeda — yang ditunda di screening CV, dan yang
+   * disimpan sebagai pembanding sesudah tes. Tombolnya gabungan keduanya, dan
+   * itu aman karena tiap tombol memeriksa syarat keadaan lamarannya sendiri:
+   * "Tandai lolos CV" cuma muncul untuk yang berstatus NEW/ON_HOLD, dan
+   * "Buat link tes" tidak pernah muncul untuk yang belum lolos CV.
+   */
+  CADANGAN: ['LOLOS_CV', 'BUAT_LINK', 'BUKA_SESI', 'TIDAK_LOLOS', 'BUKA_LAGI'],
   // 'BUKA_SESI' tetap ada walau tab ini sudah tertutup: yang gugur setelah tes
   // tidak punya tombol lain sama sekali, dan pertanyaan "kenapa orang ini
   // tidak dilanjutkan" justru paling sering datang setelah lamarannya ditutup.
@@ -405,8 +412,9 @@ const MASSAL_TAB: Record<
   OFFERING: [],
   BERGABUNG: [],
   MENGUNDURKAN_DIRI: [],
-  CADANGAN: ['TIDAK_LOLOS'],
-  TUNDA: ['LOLOS_CV', 'TIDAK_LOLOS'],
+  // Gabungan tindakan massal tab Cadangan dan Tunda yang lama — "Tandai lolos
+  // CV" ikut karena tab ini sekarang juga memuat yang ditunda di tahap CV.
+  CADANGAN: ['LOLOS_CV', 'TIDAK_LOLOS'],
   TIDAK_LOLOS: [],
 };
 
@@ -842,7 +850,13 @@ export default function LamaranList({
                     Kirim link tes
                   </button>
                 )}
-                {bolehDiTab('BUAT_LINK') && it.status !== 'LINKED' && (
+                {/* `ON_HOLD` ikut ditahan sejak tab Tunda dilebur ke Cadangan
+                    (29 Agustus 2026). Orang yang ditunda di tahap CV belum
+                    punya lowongan yang ditetapkan HRD, dan paket tesnya dibaca
+                    dari sana — membuatkan link untuknya berarti mengirim tes
+                    yang tidak pernah dipilih siapa pun. Yang benar: tandai
+                    lolos CV dulu. */}
+                {bolehDiTab('BUAT_LINK') && it.status !== 'LINKED' && it.status !== 'ON_HOLD' && (
                   <button
                     onClick={() => {
                       const buka = openFor === it.id ? null : it.id;

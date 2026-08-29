@@ -461,7 +461,9 @@ const sesiBelumMulai: SesiUntukTahap = {
 console.log('Sebelum ada tautan maupun sesi:');
 periksaTab('baru masuk', lam(), 'BELUM_SCREENING');
 periksaTab('diputuskan lolos CV', lam({ status: 'LOLOS_CV' }), 'LOLOS_CV');
-periksaTab('ditunda', lam({ status: 'ON_HOLD' }), 'TUNDA');
+// Ditunda di tahap CV jatuh ke CADANGAN sejak 29 Agustus 2026 — tab "Tunda"
+// tersendiri dibuang. Keduanya menjawab hal yang sama: ditahan, belum ditutup.
+periksaTab('ditunda di tahap CV masuk Cadangan', lam({ status: 'ON_HOLD' }), 'CADANGAN');
 periksaTab('tidak lolos', lam({ status: 'IGNORED' }), 'TIDAK_LOLOS');
 
 // Baris LAMA dari masa form screening masih dikirim di depan. Ketiganya
@@ -1114,7 +1116,8 @@ sesuai(
 // layar tanpa satu pun tanda.
 console.log('\nPembagian bilah tab:');
 sesuai('delapan tab perjalanan', TAB_PERJALANAN.length, 8);
-sesuai('empat tab tertutup', TAB_TERTUTUP.length, 4);
+// Tiga sejak tab "Tunda" dilebur ke Cadangan (29 Agustus 2026).
+sesuai('tiga tab tertutup', TAB_TERTUTUP.length, 3);
 {
   const gabungan = [...TAB_PERJALANAN, ...TAB_TERTUTUP];
   sesuai('tidak ada tab yang masuk dua-duanya', new Set(gabungan).size, gabungan.length);
