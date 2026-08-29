@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Inisial, Pil } from '../_ui/Panel';
 import { IconUnduh } from '../_ui/Icons';
 import Modal from '../_ui/Modal';
@@ -144,7 +144,10 @@ const statusLabel: Record<LamaranItem['status'], { text: string; cls: string }> 
   NEW: { text: 'Belum discreening', cls: 'bg-sky-100 text-sky-800' },
   LOLOS_CV: { text: 'Lolos CV', cls: 'bg-brand-100 text-brand-700' },
   LINKED: { text: 'Lolos — sudah dibuatkan link', cls: 'bg-brand-100 text-brand-700' },
-  ON_HOLD: { text: 'Tunda — masih dipertimbangkan', cls: 'bg-amber-100 text-amber-800' },
+  // Nilai enum di database tetap ON_HOLD; yang diganti tulisan di layarnya
+  // (29 Agustus 2026). Mengganti nilai enum Postgres butuh migrasi dan memutus
+  // baris lama yang sudah tercatat — dan tidak ada yang didapat dari itu.
+  ON_HOLD: { text: 'Dipertimbangkan', cls: 'bg-amber-100 text-amber-800' },
   IGNORED: { text: 'Tidak lolos', cls: 'bg-slate-200 text-slate-600' },
 };
 
@@ -586,6 +589,9 @@ export default function LamaranList({
    * terpotong begitu isinya lebih tinggi daripada barisnya.
    */
   const [menuFor, setMenuFor] = useState<{ id: string; x: number; y: number } | null>(null);
+  /** Menu yang sedang tergambar & tombol yang membukanya — lihat `tutup()`. */
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const pemicuRef = useRef<HTMLButtonElement | null>(null);
 
   /**
    * Menu ditutup saat menekan di luar, menekan Esc, atau menggulir.
@@ -598,14 +604,34 @@ export default function LamaranList({
   useEffect(() => {
     if (!menuFor) return;
 
-    const tutup = () => setMenuFor(null);
+    /**
+     * Penekanan DI DALAM menu tidak boleh menutupnya.
+     *
+     * Diperiksa lewat `contains`, bukan `stopPropagation` di komponennya.
+     * Sebabnya bukan selera — ini bug yang sempat terjadi (29 Agustus 2026) dan
+     * membuat SELURUH tombol di menu tidak bekerja sama sekali:
+     *
+     * Penutup ini dipasang di `window` pada fase CAPTURE, sedangkan React
+     * memasang penanganannya di akar dokumen. Jadi penutup ini selalu berjalan
+     * LEBIH DULU daripada `onMouseDown` mana pun di dalam menu —
+     * `stopPropagation` di sana tidak akan pernah sempat menahannya. Menunya
+     * lenyap saat tombolnya baru ditekan, tombolnya hilang dari halaman, dan
+     * peristiwa `click`-nya tidak pernah sampai ke mana-mana.
+     *
+     * Tombol pembuka menu ikut dikecualikan supaya penekanan keduanya kembali
+     * menutup menu, bukan menutup lalu membukanya lagi seketika.
+     */
+    const tutup = (e?: Event) => {
+      const t = e?.target;
+      if (t instanceof Node && (menuRef.current?.contains(t) || pemicuRef.current?.contains(t))) {
+        return;
+      }
+      setMenuFor(null);
+    };
     const esc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setMenuFor(null);
     };
 
-    // `capture` supaya penekanan tertangkap sebelum tombol lain sempat
-    // menanganinya; tanpa itu, menekan "Tindakan" pada baris lain menutup dan
-    // membuka menu pada saat yang sama, lalu tidak ada yang terbuka.
     window.addEventListener('mousedown', tutup, true);
     window.addEventListener('keydown', esc);
     window.addEventListener('scroll', tutup, true);
@@ -891,7 +917,7 @@ export default function LamaranList({
                     disabled={sedang}
                     className="rounded-lg border border-amber-300 px-3 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-50 disabled:opacity-50"
                   >
-                    Tunda
+                    Pertimbangkan
                   </button>
                 )}
                 {bolehDiTab('TIDAK_LOLOS') && (it.status === 'NEW' || it.status === 'ON_HOLD') ? (
@@ -917,7 +943,7 @@ export default function LamaranList({
                     className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-brand-300 hover:text-brand-700 disabled:opacity-50"
                   >
                     {it.status === 'ON_HOLD'
-                      ? 'Batalkan tunda'
+                      ? 'Batalkan pertimbangkan'
                       : it.status === 'LOLOS_CV'
                         ? 'Batalkan lolos CV'
                         : 'Buka lagi'}
@@ -1362,7 +1388,7 @@ export default function LamaranList({
         <button
           onClick={() => setBukaTertutup((v) => !v)}
           className="mb-2 shrink-0 rounded-lg px-3 py-1.5 text-xs text-slate-500 transition hover:bg-slate-100"
-          title="Cadangan, Tunda, Mengundurkan diri, Tidak lolos"
+          title="Cadangan, Mengundurkan diri, Tidak lolos"
         >
           {bukaTertutup ? 'Sembunyikan yang tertutup' : 'Sudah tertutup'}
           <span className="ml-1.5 tabular-nums text-slate-400">
@@ -1471,12 +1497,12 @@ export default function LamaranList({
                       massal(
                         terpilih.map((i) => i.id),
                         { action: 'TUNDA' },
-                        (n) => `${n} lamaran ditandai Tunda.`,
+                        (n) => `${n} lamaran ditandai Pertimbangkan.`,
                       )
                     }
                     className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-50"
                   >
-                    Tunda
+                    Pertimbangkan
                   </button>
                 )}
 
@@ -1839,6 +1865,7 @@ export default function LamaranList({
                  * berubah, yang berubah cuma tempat tombolnya berdiri.
                  */}
                 <button
+                  ref={menuFor?.id === it.id ? pemicuRef : null}
                   aria-haspopup="menu"
                   aria-expanded={menuFor?.id === it.id}
                   onClick={(e) => {
@@ -1966,7 +1993,8 @@ export default function LamaranList({
                   className="mb-1 block text-sm font-medium text-amber-900"
                   htmlFor={`tunda-${it.id}`}
                 >
-                  Kenapa ditunda? <span className="font-normal text-amber-700">(boleh kosong)</span>
+                  Kenapa dipertimbangkan dulu?{' '}
+                  <span className="font-normal text-amber-700">(boleh kosong)</span>
                 </label>
                 <input
                   id={`tunda-${it.id}`}
@@ -1976,9 +2004,9 @@ export default function LamaranList({
                   className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300 sm:max-w-md"
                 />
                 <p className="mt-2 text-xs text-amber-800">
-                  Pelamar <strong>tidak</strong> menerima surat apa pun. Lamarannya pindah ke
-                  saringan <strong>Tunda</strong> dan tetap terhitung sebagai pekerjaan yang belum
-                  selesai, jadi tidak hilang dari perhatian.
+                  Pelamar <strong>tidak</strong> menerima surat apa pun. Lamarannya pindah ke tab{' '}
+                  <strong>Cadangan</strong> dan tetap bisa dilanjutkan kapan pun, jadi tidak
+                  hilang dari perhatian.
                 </p>
 
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -1990,12 +2018,12 @@ export default function LamaranList({
                       });
                       if (!out) return;
                       setTundaFor(null);
-                      setNotice('Lamaran ditandai Tunda. Tidak ada surat yang dikirim.');
+                      setNotice('Lamaran ditandai Pertimbangkan. Tidak ada surat yang dikirim.');
                     }}
                     disabled={sedang}
                     className="rounded-lg bg-amber-600 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-amber-700 disabled:opacity-50"
                   >
-                    {sedang ? 'Menyimpan…' : 'Tandai tunda'}
+                    {sedang ? 'Menyimpan…' : 'Tandai pertimbangkan'}
                   </button>
                   <button
                     onClick={() => setTundaFor(null)}
@@ -2347,10 +2375,12 @@ export default function LamaranList({
         return (
           <div
             role="menu"
-            // Penekanan di dalam menu tidak boleh ikut menutupnya — penutupnya
-            // dipasang di window dengan `capture`, jadi tanpa ini tiap tombol
-            // di dalam menu tertutup lebih dulu sebelum sempat bekerja.
-            onMouseDown={(e) => e.stopPropagation()}
+            // Dipakai `tutup()` untuk mengenali penekanan DI DALAM menu.
+            // JANGAN diganti `onMouseDown` + `stopPropagation`: penutupnya
+            // dipasang di window pada fase capture, jadi ia selalu berjalan
+            // lebih dulu daripada penangan React mana pun di sini — dan
+            // akibatnya seluruh tombol menu berhenti bekerja.
+            ref={menuRef}
             // Menu ditutup SESUDAH tombolnya bekerja — `onClick` di wadah
             // berjalan setelah `onClick` tombol di dalamnya. Tanpa ini, menu
             // tetap menggantung di atas panel yang baru saja dibukanya (kotak
