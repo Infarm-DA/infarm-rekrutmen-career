@@ -315,6 +315,41 @@ export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
       // jawaban "Ya/Tidak" berhenti terbaca oleh sebagian orang.
       if (!keKandidat) throw new PengirimanError('Kandidat tidak punya alamat email.');
 
+      /**
+       * Form kandidat ikut lagi pada pengiriman ulang (29 Agustus 2026).
+       *
+       * Tanpa ini, undangan yang gagal lalu dikirim ulang berangkat **tanpa
+       * tautan formnya** — padahal formnya sudah terbit dan masa berlakunya
+       * sudah mulai berjalan. Tidak ada error yang muncul; kandidat cuma
+       * menerima undangan yang tidak menyebutkan form apa pun, lalu datang
+       * wawancara tanpa data dirinya pernah terisi. Terjadi 29 Agustus 2026,
+       * ditemukan HRD dari isi surat yang diterima kandidat.
+       *
+       * Bisa disusun ulang karena tanda tangan tautan screening adalah HMAC
+       * atas `tokenId` yang tersimpan — berbeda dari link tes, yang tanda
+       * tangannya memang tidak pernah disimpan. Jadi yang dikirim ulang
+       * **tautan yang sama**, bukan tautan baru: menerbitkan yang baru akan
+       * mematikan yang lama, dan kandidat yang terlanjur membuka tautan dari
+       * surat pertama menemukan halaman mati.
+       *
+       * Yang dicari hanya tautan yang BELUM dijawab. Kalau formnya sudah
+       * diisi, menyebutkannya lagi di surat cuma menyuruh orang mengerjakan
+       * hal yang sudah selesai — dan tautannya memang akan menolaknya.
+       */
+      const barisForm = await prisma.screeningSubmission.findFirst({
+        // Dicari lewat lamaran yang menempel pada sesi ini, bukan lewat
+        // `lamaran` di atas: baris surat undangan interview menyimpan
+        // `testSessionId`, dan belum tentu ikut membawa lamarannya.
+        where: {
+          application: { testSessionId: sesi.id },
+          jenis: 'FORM',
+          status: 'MENUNGGU',
+        },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true },
+      });
+      const formKirim = barisForm ? await tautanUntukKirimUlang(barisForm.id) : null;
+
       const hasilPenuh = await kirimJadwalInterview({
         ke: keKandidat,
         nama: sesi.candidate?.fullName ?? null,
@@ -327,6 +362,8 @@ export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
         catatan: sesi.interviewNote,
         posisi: sesi.candidate?.positionApplied ?? null,
         tautanSesi: `${env.APP_BASE_URL}/hrd/sessions/${sesi.id}`,
+        tautanForm: formKirim?.link ?? null,
+        formSampai: formKirim?.berlakuSampai ?? null,
         uid: sesi.interviewUid,
         revisi: sesi.interviewRevision,
         perubahan: false,
