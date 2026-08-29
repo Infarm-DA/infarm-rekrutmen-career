@@ -5,7 +5,13 @@ import {
   simpanPenolakan,
   simpanPersetujuan,
 } from '@/lib/screening-link';
-import { BATAS_ALASAN_TOLAK, BATAS_EMAIL, BATAS_NAMA } from '@/lib/screening';
+import {
+  BATAS_ALASAN_TOLAK,
+  BATAS_EMAIL,
+  BATAS_NAMA,
+  BATAS_PERTANYAAN,
+  BATAS_TEKS_PANJANG,
+} from '@/lib/screening';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,7 +33,16 @@ const jawaban = z.object({
   // Panjangnya dibatasi di sini juga, bukan hanya di pemeriksaan isian: yang di
   // sana memberi pesan yang enak dibaca, yang di sini menolak kiriman yang
   // ukurannya memang dimaksudkan untuk membebani.
-  nilai: z.union([z.string().max(6000), z.array(z.string().max(300)).max(60), z.null()]),
+  //
+  // Angkanya DITURUNKAN dari `BATAS_TEKS_PANJANG`, bukan angka bulat yang
+  // kebetulan cukup — alasannya sama dengan `jawaban` di bawah. Kelonggarannya
+  // disengaja: yang menolak dengan pesan yang bisa dibaca orang
+  // `periksaIsianKandidat()`, dan pemeriksaan itu harus sempat berjalan.
+  nilai: z.union([
+    z.string().max(BATAS_TEKS_PANJANG + 1000),
+    z.array(z.string().max(300)).max(100),
+    z.null(),
+  ]),
 });
 
 const schema = z.discriminatedUnion('aksi', [
@@ -37,7 +52,30 @@ const schema = z.discriminatedUnion('aksi', [
     email: z.string().max(BATAS_EMAIL + 50),
     jabatan: z.string().max(200),
     posisi: z.string().max(200),
-    jawaban: z.array(jawaban).max(60),
+    /**
+     * Batasnya diturunkan dari `BATAS_PERTANYAAN`, BUKAN angka tersendiri
+     * (29 Agustus 2026).
+     *
+     * Sebelumnya `.max(60)`, ditulis waktu form paling panjang masih belasan
+     * pertanyaan. Batas penyusunan form dinaikkan 40 → 250 pada 27 Agustus
+     * supaya form kandidat Infarm yang ±130 pertanyaan bisa diterbitkan —
+     * tetapi angka di sini ikut tertinggal. Akibatnya form itu **bisa disusun,
+     * bisa diterbitkan, bisa dibuka kandidat, lalu ditolak saat dikirim**,
+     * dengan pesan "Data yang dikirim tidak dikenali" yang tidak menerangkan
+     * apa pun dan tidak bisa diperbaiki orang yang membacanya.
+     *
+     * Tidak ada error di sisi HRD saat itu terjadi: yang menemukannya kandidat,
+     * setelah mengisi seratus tiga puluh kotak.
+     *
+     * Karena itu angkanya sekarang DITURUNKAN dari sumber yang sama. Dua angka
+     * untuk satu batas pasti menyimpang lagi suatu hari — dan penyimpangannya
+     * muncul persis di titik ini, di tangan orang yang sedang dinilai.
+     *
+     * Kelonggaran sedikit di atasnya disengaja: tautan yang membawa beberapa
+     * form sekaligus (formulir + ujian) menghasilkan jawaban sebanyak jumlah
+     * seluruh pertanyaannya, bukan satu form saja.
+     */
+    jawaban: z.array(jawaban).max(BATAS_PERTANYAAN * 4),
   }),
   z.object({
     aksi: z.literal('TOLAK'),
@@ -48,6 +86,23 @@ const schema = z.discriminatedUnion('aksi', [
 export async function POST(req: Request, { params }: { params: { token: string } }) {
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
+    /**
+     * Sebabnya DICATAT di server, walau tidak diteruskan ke layar kandidat.
+     *
+     * Tanpa ini, penolakan di sini tidak meninggalkan jejak di mana pun:
+     * "Data yang dikirim tidak dikenali" muncul di layar orang luar, halamannya
+     * ditutup, dan tidak ada satu pun tempat yang bisa ditengok untuk mengetahui
+     * apa yang sebenarnya ditolak. Itulah yang terjadi 29 Agustus 2026, ketika
+     * batas jumlah jawaban di sini tertinggal di 60 sementara form yang terbit
+     * berisi ±130 pertanyaan.
+     *
+     * Yang dicatat cuma BENTUK masalahnya — jalur dan jenis kesalahannya, bukan
+     * isi jawabannya: baris log ini menyangkut orang yang sedang dinilai.
+     */
+    console.error(
+      '[screening] kiriman ditolak zod',
+      parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.code}`).join(' · '),
+    );
     return NextResponse.json({ message: 'Data yang dikirim tidak dikenali.' }, { status: 400 });
   }
   const body = parsed.data;
