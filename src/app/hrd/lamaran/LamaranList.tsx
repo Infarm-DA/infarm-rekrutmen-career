@@ -141,7 +141,7 @@ type HasilKirim =
   | { terkirim: false; alasan: string; sebab: 'BELUM_DIATUR' | 'DIMATIKAN' | 'GAGAL' };
 
 const statusLabel: Record<LamaranItem['status'], { text: string; cls: string }> = {
-  NEW: { text: 'Belum discreening', cls: 'bg-sky-100 text-sky-800' },
+  NEW: { text: 'Belum screening', cls: 'bg-sky-100 text-sky-800' },
   LOLOS_CV: { text: 'Lolos CV', cls: 'bg-brand-100 text-brand-700' },
   LINKED: { text: 'Lolos — sudah dibuatkan link', cls: 'bg-brand-100 text-brand-700' },
   // Nilai enum di database tetap ON_HOLD; yang diganti tulisan di layarnya
@@ -1688,14 +1688,27 @@ export default function LamaranList({
        * layar yang sama.
        */}
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <table className="w-full min-w-[68rem] border-collapse text-sm">
+      {/* `table-fixed` + colgroup: lebar kolom ditentukan DI SINI, bukan oleh
+          isinya. Tanpa itu, tiap tab menghitung lebarnya sendiri dari isi yang
+          kebetulan ada — nama panjang di satu tab menggeser seluruh kolom, dan
+          berpindah tab terasa seperti berpindah tabel. */}
+      <table className="w-full min-w-[68rem] table-fixed border-collapse text-sm">
+        <colgroup>
+          <col className="w-10" />
+          <col className="w-[24%]" />
+          <col className="w-[17%]" />
+          <col className="w-[16%]" />
+          <col className="w-[13%]" />
+          <col className="w-[17%]" />
+          <col className="w-[13%]" />
+        </colgroup>
         <thead>
           <tr className="border-b border-slate-200 bg-slate-50 text-left text-[10px] font-bold uppercase tracking-wide text-slate-500">
-            <th scope="col" className="w-9 py-2.5 pl-4">
+            <th scope="col" className="py-2.5 pl-4">
               <span className="sr-only">Pilih</span>
             </th>
             <th scope="col" className="py-2.5 pr-3">Pelamar</th>
-            <th scope="col" className="py-2.5 pr-3">Keadaan</th>
+            <th scope="col" className="py-2.5 pr-3">Status</th>
             <th scope="col" className="py-2.5 pr-3">Posisi</th>
             <th scope="col" className="py-2.5 pr-3">Diterima</th>
             <th scope="col" className="py-2.5 pr-3">CV</th>
@@ -1747,7 +1760,7 @@ export default function LamaranList({
               {/* Kolom centang selalu ada walau tabnya tidak punya tindakan
                   massal — kolom yang muncul-hilang membuat lebar seluruh tabel
                   bergeser tiap ganti tab, dan mata kehilangan tempat membaca. */}
-              <td className="w-9 py-3 pl-4">
+              <td className="py-3 pl-4 align-top">
                 {MASSAL_TAB[it.tab].length > 0 && (
                   <input
                     type="checkbox"
@@ -1765,7 +1778,7 @@ export default function LamaranList({
 
               {/* PELAMAR — nama, alamat, nomor. Ketiganya satu kolom karena
                   ketiganya menjawab satu pertanyaan: ini siapa. */}
-              <td className="min-w-[15rem] py-3 pr-3">
+              <td className="py-3 pr-3 align-top">
                 <div className="flex gap-2.5">
                   <Inisial nama={it.applicantName} />
                   <div className="min-w-0">
@@ -1781,13 +1794,33 @@ export default function LamaranList({
               {/* KEADAAN — seluruh penanda dikumpulkan di satu kolom. Sebelum
                   jadi tabel, lencana-lencana ini berbaris di samping nama dan
                   mendorong panjang barisnya berbeda-beda tiap orang. */}
-              <td className="min-w-[13rem] py-3 pr-3">
+              <td className="py-3 pr-3 align-top">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {(() => {
-                    const k = keadaanBarisLabel[it.keadaan];
-                    return k ? <Pil {...k} /> : null;
-                  })()}
+                  {/**
+                   * SATU lencana status per baris (29 Agustus 2026).
+                   *
+                   * Sebelumnya dua: keadaan baris ("Perlu ditindaklanjuti") dan
+                   * status lamaran ("Belum screening"). Keduanya menjawab
+                   * pertanyaan yang sama dengan kata yang berbeda, dan yang
+                   * membacanya berhenti untuk menebak bedanya apa — padahal
+                   * tidak ada bedanya.
+                   *
+                   * Yang dipertahankan status lamarannya, karena itu yang
+                   * menyebut DI MANA orangnya. Keadaan baris tetap dihitung dan
+                   * tetap dipakai untuk dua hal yang tidak bisa dikatakan
+                   * lencana: mengurutkan baris (yang selesai naik ke atas) dan
+                   * angka amber di nama tab.
+                   */}
                   <Pil {...badge} />
+
+                  {/* Satu-satunya keadaan baris yang TETAP digambar: "Selesai".
+                      Status lamaran tidak bisa mengatakannya — di tab Psikotes
+                      yang sedang mengerjakan dan yang sudah mengirim sama-sama
+                      berstatus "sudah dibuatkan link", dan bedanya justru itu
+                      yang dicari HRD di sana. */}
+                  {it.keadaan === 'SIAP_DITINJAU' && (
+                    <Pil {...keadaanBarisLabel.SIAP_DITINJAU!} />
+                  )}
                   {/* Penanda diam hanya muncul di baris yang menunggu kandidat —
                       lihat catatan pada BATAS_DIAM_HARI. Hari ke-0 tidak
                       ditandai: yang baru dikirim tadi pagi bukan orang yang
@@ -1819,7 +1852,7 @@ export default function LamaranList({
                 </div>
               </td>
 
-              <td className="min-w-[10rem] py-3 pr-3 text-slate-700">
+              <td className="truncate py-3 pr-3 align-top text-slate-700">
                 {it.positionApplied ? (
                   it.positionApplied
                 ) : usulan ? (
@@ -1829,14 +1862,14 @@ export default function LamaranList({
                 )}
               </td>
 
-              <td className="min-w-[8rem] py-3 pr-3 text-xs text-slate-500">
+              <td className="py-3 pr-3 align-top text-xs text-slate-500">
                 {new Date(it.receivedAt).toLocaleString('id-ID', {
                   dateStyle: 'medium',
                   timeStyle: 'short',
                 })}
               </td>
 
-              <td className="min-w-[9rem] py-3 pr-3">
+              <td className="py-3 pr-3 align-top">
                 {it.attachments.length === 0 ? (
                   <span className="text-xs text-slate-400">
                     {it.source === 'EMAIL' ? 'tidak ada lampiran' : 'buka di sumbernya'}
@@ -1850,7 +1883,7 @@ export default function LamaranList({
                 )}
               </td>
 
-              <td className="py-3 pr-4 text-right">
+              <td className="py-3 pr-4 text-right align-top">
                 {/**
                  * Seluruh tindakan dikumpulkan jadi SATU menu (29 Agustus 2026).
                  *
