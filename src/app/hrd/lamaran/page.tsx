@@ -172,6 +172,40 @@ function bacaTautan(
   return t ? { status: t.status, expiresAt: t.expiresAt, hasilTinjauan: t.hasilTinjauan } : null;
 }
 
+/**
+ * Satu baris tautan jadi bentuk yang dikirim ke layar.
+ *
+ * Berbeda dari `bacaTautan()` di atas: yang itu untuk `tahapLamaran()` dan
+ * membawa `hasilTinjauan`; yang ini untuk barisnya di tabel dan membawa `id`
+ * beserta tanggal dalam bentuk teks. Ditulis sekali karena dipakai dua kali —
+ * tautan form dan tautan ujian.
+ *
+ * **Keadaannya TIDAK dihitung di sini**, hanya datanya yang diteruskan.
+ * Perhitungannya di `keadaanScreening()`, satu tempat, supaya layar HRD dan
+ * pemeriksaan otomatis membaca aturan yang sama.
+ */
+function barisTautan(
+  t: {
+    id: string;
+    status: 'MENUNGGU' | 'SETUJU' | 'TIDAK_BERSEDIA';
+    expiresAt: Date;
+    firstAccessAt: Date | null;
+    agreedAt: Date | null;
+    declinedAt: Date | null;
+  } | null,
+) {
+  return t
+    ? {
+        id: t.id,
+        status: t.status,
+        expiresAt: t.expiresAt.toISOString(),
+        firstAccessAt: t.firstAccessAt?.toISOString() ?? null,
+        agreedAt: t.agreedAt?.toISOString() ?? null,
+        declinedAt: t.declinedAt?.toISOString() ?? null,
+      }
+    : null;
+}
+
 const SUDAH_MASUK_CORONG = {
   OR: [
     { testSessionId: { not: null } },
@@ -427,16 +461,10 @@ export default async function LamaranPage({
     // Keadaannya TIDAK dihitung di sini, hanya datanya yang diteruskan.
     // Perhitungannya di keadaanScreening(), satu tempat, supaya layar HRD dan
     // pemeriksaan otomatis membaca aturan yang sama.
-    screening: screening
-      ? {
-          id: screening.id,
-          status: screening.status,
-          expiresAt: screening.expiresAt.toISOString(),
-          firstAccessAt: screening.firstAccessAt?.toISOString() ?? null,
-          agreedAt: screening.agreedAt?.toISOString() ?? null,
-          declinedAt: screening.declinedAt?.toISOString() ?? null,
-        }
-      : null,
+    screening: barisTautan(screening),
+    // Dipisah dari `screening`: satu orang bisa memegang keduanya sekaligus,
+    // dan satu bidang berarti salah satunya hilang dari layar tanpa error.
+    ujian: barisTautan(tautanUjian),
     // Fakta tahap sesudah tes, apa adanya. Kesimpulan tabnya sudah
     // dihitung di atas; yang ini hanya untuk keterangan di tiap baris —
     // "sudah dijadwalkan" berbeda tindakannya dari "belum", padahal

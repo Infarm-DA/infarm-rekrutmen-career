@@ -1,0 +1,131 @@
+import { NextResponse } from 'next/server';
+import { ReviewAction } from '@prisma/client';
+import { z } from 'zod';
+import { prisma } from '@/lib/prisma';
+import { getApiHrdUser } from '@/lib/guards';
+import { periksaTanggalBuka } from '@/lib/sesi-buka';
+import { periksaBukaTautan, sebutanTautan } from '@/lib/tautan-buka';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * Membuka kembali tautan screening/ujian yang sudah kedaluwarsa —
+ * **TANPA menerbitkan tautan baru** (29 Agustus 2026).
+ *
+ * Ini pintu yang berbeda dari `POST /api/hrd/screening/tautan`, dan bedanya
+ * bukan kerapian:
+ *
+ * | | Terbitkan | Buka kembali |
+ * |---|---|---|
+ * | Tautan lama | **mati** | tetap hidup |
+ * | Isian yang sedang diketik kandidat | hilang | utuh |
+ * | Naskah & daftar form | dibekukan ulang | tetap yang lama |
+ * | Kandidat perlu tautan baru | ya | **tidak** |
+ *
+ * Yang disentuh **hanya `expiresAt`**. Isi tautannya tidak dibaca ulang dari
+ * paket lowongan: kalau ikut diperbarui, orang yang menerima tautannya minggu
+ * lalu tiba-tiba menjawab pertanyaan yang baru ditambahkan sesudahnya, dan
+ * jawaban dua pelamar untuk lowongan yang sama berhenti bisa disandingkan.
+ *
+ * Tanggalnya MUTLAK, bukan "+N hari" — sama seperti `bukaKembaliSesi()`. HRD
+ * menjanjikan tanggal kepada orangnya; "tambah 7 hari" menuntut dia menghitung
+ * sendiri dari batas lama yang tidak sedang dilihatnya.
+ */
+const schema = z.object({
+  action: z.literal('BUKA_KEMBALI'),
+  /** `YYYY-MM-DD`, dibaca sebagai AKHIR hari itu menurut WIB. */
+  berlakuSampai: z.string().min(10).max(10),
+  /**
+   * Catatan, BOLEH KOSONG — menyimpang dari `bukaKembaliSesi()` yang
+   * mewajibkannya, dan menyimpangnya beralasan.
+   *
+   * Di sana alasannya wajib karena membuka kembali sesi tes berarti memberi
+   * satu orang waktu tambahan pada angka yang disandingkan dengan orang lain.
+   * Di sini tidak ada angka yang disandingkan: form screening dan ujian tulis
+   * tidak dihitung waktunya. Yang tersisa cuma tenggat administratif, dan kotak
+   * alasan wajib untuk hal yang tidak menuntut pembelaan hanya membuat orang
+   * mengetik "perpanjang" seratus kali.
+   */
+  catatan: z.string().max(500).optional(),
+});
+
+export async function POST(req: Request, { params }: { params: { id: string } }) {
+  const user = await getApiHrdUser();
+  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+
+  const parsed = schema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
+  const body = parsed.data;
+
+  const tautan = await prisma.screeningSubmission.findUnique({
+    where: { id: params.id },
+    select: {
+      id: true,
+      status: true,
+      jenis: true,
+      expiresAt: true,
+      applicationId: true,
+      emailTujuan: true,
+    },
+  });
+  if (!tautan) return NextResponse.json({ message: 'Tautan tidak ditemukan.' }, { status: 404 });
+
+  const sekarang = new Date();
+
+  // Aturan yang SAMA dengan yang dipakai layar. Kalau server memakai versinya
+  // sendiri, keduanya pasti menyimpang — dan yang menemukan selisihnya HRD yang
+  // melihat tombolnya menyala lalu ditolak tanpa tahu apa yang salah.
+  const boleh = periksaBukaTautan(tautan, sekarang);
+  if (!boleh.bisa) return NextResponse.json({ message: boleh.pesan }, { status: 409 });
+
+  const tanggal = periksaTanggalBuka(body.berlakuSampai, sekarang);
+  if (!tanggal.ok) return NextResponse.json({ message: tanggal.pesan }, { status: 400 });
+
+  await prisma.screeningSubmission.update({
+    where: { id: tautan.id },
+    data: { expiresAt: tanggal.berlakuSampai },
+  });
+
+  /**
+   * Dicatat di `review_logs` beserta siapa yang membukanya.
+   *
+   * `ReviewAction` sengaja TIDAK ditambah nilai baru — seluruh aksi tingkat
+   * sesi memakai `COMMENT` dan dibedakan lewat teks `note`, sesuai keputusan
+   * yang sudah tercatat di kepala route sesi. Tanpa catatan ini, pertanyaan
+   * "kenapa tenggat orang ini berbeda" tidak ada yang bisa menjawab.
+   *
+   * Hanya dicatat kalau lamarannya ada sesi tesnya — `review_logs` menempel di
+   * sana. Tautan yang diterbitkan untuk orang tanpa sesi tidak punya tempat
+   * mencatatnya, dan itu bukan alasan menggagalkan pembukaannya.
+   */
+  const sesi = tautan.applicationId
+    ? await prisma.application.findUnique({
+        where: { id: tautan.applicationId },
+        select: { testSessionId: true },
+      })
+    : null;
+
+  if (sesi?.testSessionId) {
+    const kapan = new Intl.DateTimeFormat('id-ID', {
+      dateStyle: 'long',
+      timeZone: 'Asia/Jakarta',
+    }).format(tanggal.berlakuSampai);
+    await prisma.reviewLog.create({
+      data: {
+        testSessionId: sesi.testSessionId,
+        reviewerId: user.id,
+        action: ReviewAction.COMMENT,
+        note:
+          `Membuka kembali ${sebutanTautan(tautan.jenis)} sampai ${kapan}, tanpa menerbitkan ` +
+          `tautan baru.${body.catatan?.trim() ? ` Catatan: ${body.catatan.trim()}` : ''}`,
+      },
+    });
+  }
+
+  return NextResponse.json({
+    ok: true,
+    expiresAt: tanggal.berlakuSampai,
+    /** Tautannya sendiri TIDAK dikembalikan: ia tidak berubah, dan yang
+     *  tersimpan cuma sidiknya. Yang dipegang kandidat tetap berlaku. */
+  });
+}

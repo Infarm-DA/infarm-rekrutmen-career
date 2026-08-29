@@ -55,7 +55,17 @@ export type HasilSesi = {
   catatanKeputusan: string | null;
   diputuskanOleh: string | null;
   diputuskanPada: string | null;
+  /** Jawaban FORM kandidat yang sudah masuk. null = belum dijawab / tidak ada. */
   screeningId: string | null;
+  /**
+   * Jawaban UJIAN tulis yang sudah masuk — baris yang BERBEDA dari form.
+   *
+   * Dipisah sejak tautannya dipecah (29 Agustus 2026). Sebelumnya tab "Ujian
+   * tulis" menyaring jawaban ujian dari baris form, dan sejak form tidak lagi
+   * membawa ujian di dalamnya, tab itu selalu kosong — ujian yang sudah
+   * dikerjakan orang terbaca seolah tidak pernah ada, tanpa satu pun error.
+   */
+  ujianId: string | null;
   tes: TesRingkas[];
 };
 
@@ -104,11 +114,28 @@ export default function TinjauHasilTes({
   hasil,
   tutup,
   selesai,
+  bacaSaja = false,
 }: {
   hasil: HasilSesi;
   tutup: () => void;
   /** Dipanggil setelah keputusan tersimpan, supaya pemanggilnya menyegarkan. */
   selesai: (kabar: string) => void;
+  /**
+   * Sembunyikan tombol keputusan; jendelanya jadi bahan bacaan saja
+   * (29 Agustus 2026).
+   *
+   * Dipakai begitu "Tinjau hasil" bisa dibuka dari tahap mana pun. Keputusan
+   * lanjut/cadangan/tidak-lolos adalah keputusan SETELAH TES, dan tempatnya di
+   * tab Psikotes atau Tes teknis. Membiarkan tombolnya di tab Offering berarti
+   * satu klik bisa **mengirim surat penolakan** kepada orang yang penawarannya
+   * sedang ditunggu jawabannya, lalu memundurkannya melewati jadwal interview
+   * yang sudah terkirim ke kalendernya — tanpa satu pun layar yang menanyakan
+   * ulang.
+   *
+   * Kalau keputusannya memang harus dicabut, jalannya lewat halaman sesi, yang
+   * memang menampilkan seluruh riwayatnya.
+   */
+  bacaSaja?: boolean;
 }) {
   const [catatan, setCatatan] = useState(hasil.catatanKeputusan ?? '');
   const [sibuk, setSibuk] = useState(false);
@@ -118,7 +145,11 @@ export default function TinjauHasilTes({
   // HRD lebih dulu memang jawaban tulisannya — angka psikotes dibaca sesudah
   // tahu orang ini melamar dengan alasan apa.
   const [tab, setTab] = useState<string>(
-    hasil.screeningId ? TAB_FORM : (hasil.tes[0]?.attemptId ?? TAB_FORM),
+    hasil.screeningId
+      ? TAB_FORM
+      : hasil.ujianId
+        ? TAB_UJIAN
+        : (hasil.tes[0]?.attemptId ?? TAB_FORM),
   );
 
   /**
@@ -129,25 +160,34 @@ export default function TinjauHasilTes({
    * pertanyaan itu bukan tambahan yang kecil, dan sebagian besar peninjauan
    * setelah tes tidak membukanya sama sekali.
    */
-  const [jawaban, setJawaban] = useState<BarisJawaban | null>(null);
+  const [jawaban, setJawaban] = useState<Record<string, BarisJawaban>>({});
   const [jawabanError, setJawabanError] = useState<string | null>(null);
-  const [memuatJawaban, setMemuatJawaban] = useState(false);
+  const [memuat, setMemuat] = useState<string | null>(null);
 
-  async function bukaTabForm(kunci: string = TAB_FORM) {
+  /**
+   * Dibaca PER TAB, dan disimpan menurut tabnya.
+   *
+   * Satu kotak simpanan untuk dua tautan berarti membuka tab Ujian setelah tab
+   * Form akan menampilkan isi form lagi — barisnya sudah ada, jadi pembacaan
+   * keduanya dilewati. Tidak ada error yang muncul; yang terbaca cuma jawaban
+   * orang yang salah tempat.
+   */
+  async function bukaTabJawaban(kunci: string) {
     setTab(kunci);
-    if (jawaban || memuatJawaban || !hasil.screeningId) return;
+    const id = kunci === TAB_UJIAN ? hasil.ujianId : hasil.screeningId;
+    if (!id || jawaban[kunci] || memuat === kunci) return;
 
-    setMemuatJawaban(true);
+    setMemuat(kunci);
     setJawabanError(null);
-    const res = await fetch(`/api/hrd/screening/jawaban/${hasil.screeningId}`);
-    setMemuatJawaban(false);
+    const res = await fetch(`/api/hrd/screening/jawaban/${id}`);
+    setMemuat(null);
     if (!res.ok) {
       const json = await res.json().catch(() => ({}));
-      setJawabanError(json.message ?? 'Gagal membaca jawaban formnya.');
+      setJawabanError(json.message ?? 'Gagal membaca jawabannya.');
       return;
     }
     const json = await res.json();
-    setJawaban(json.baris as BarisJawaban);
+    setJawaban((lama) => ({ ...lama, [kunci]: json.baris as BarisJawaban }));
   }
 
   async function putuskan(decision: 'INTERVIEW' | 'RESERVE' | 'REJECTED') {
@@ -187,12 +227,11 @@ export default function TinjauHasilTes({
   }
 
   const butirTab: ButirTab<string>[] = [
-    ...(hasil.screeningId
-      ? [
-          { kunci: TAB_FORM, teks: 'Hasil form' },
-          { kunci: TAB_UJIAN, teks: 'Ujian tulis' },
-        ]
-      : []),
+    // Masing-masing muncul kalau jawabannya memang MASUK. Tab yang tetap
+    // digambar untuk tautan yang belum dijawab cuma mengajak orang membukanya
+    // lalu menemukan tidak ada apa-apa.
+    ...(hasil.screeningId ? [{ kunci: TAB_FORM, teks: 'Hasil form' }] : []),
+    ...(hasil.ujianId ? [{ kunci: TAB_UJIAN, teks: 'Ujian tulis' }] : []),
     ...hasil.tes.map((t) => ({
       kunci: t.attemptId,
       teks: namaTab(t.nama),
@@ -240,7 +279,7 @@ export default function TinjauHasilTes({
             label="Bagian hasil"
             butir={butirTab}
             aktif={tab}
-            onPilih={(k) => (k === TAB_FORM || k === TAB_UJIAN ? bukaTabForm(k) : setTab(k))}
+            onPilih={(k) => (k === TAB_FORM || k === TAB_UJIAN ? bukaTabJawaban(k) : setTab(k))}
           />
         </div>
       </div>
@@ -252,10 +291,13 @@ export default function TinjauHasilTes({
             <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
               {jawabanError}
             </p>
-          ) : jawaban ? (
-            <IsiJawabanScreening baris={jawaban} bagian={tab === TAB_UJIAN ? 'UJIAN' : 'FORM'} />
+          ) : jawaban[tab] ? (
+            // `bagian` tetap disaring walau barisnya sudah jenis yang benar:
+            // baris LAMA (sebelum tautannya dipecah) memuat form dan ujian
+            // sekaligus, dan tanpa saringan keduanya tertumpuk di satu tab.
+            <IsiJawabanScreening baris={jawaban[tab]} bagian={tab === TAB_UJIAN ? 'UJIAN' : 'FORM'} />
           ) : (
-            <p className="py-8 text-center text-sm text-slate-500">Membaca jawaban formnya…</p>
+            <p className="py-8 text-center text-sm text-slate-500">Membaca jawabannya…</p>
           )
         ) : tesAktif ? (
           <div className="space-y-3">
@@ -318,6 +360,29 @@ export default function TinjauHasilTes({
       {/* Tetap terlihat di tab mana pun. Keputusannya diambil atas satu orang
           secara utuh, bukan per test — kalau tombolnya ikut berpindah tab, HRD
           harus kembali ke tab tertentu hanya untuk menekannya. */}
+      {/* Keadaannya DIKATAKAN, bukan bidangnya dihilangkan diam-diam. Kalau
+          tombolnya cuma hilang, yang membuka jendela ini dari tab Offering akan
+          mengira jendelanya belum termuat penuh. */}
+      {bacaSaja ? (
+        <div className="shrink-0 border-t border-slate-200 bg-slate-50/70 px-4 py-3">
+          <p className="text-xs text-slate-500">
+            {hasil.keputusan && keputusanLabel[hasil.keputusan] && (
+              <>
+                Sudah diputuskan <strong>{keputusanLabel[hasil.keputusan].text}</strong> pada{' '}
+                {waktuWib(hasil.diputuskanPada)}
+                {hasil.diputuskanOleh && ` oleh ${hasil.diputuskanOleh}`}.{' '}
+              </>
+            )}
+            Di tahap ini hasilnya <strong>hanya dibaca</strong> — keputusan setelah tes diambil di
+            tab Psikotes atau Tes teknis. Kalau memang harus dicabut, buka halaman sesinya.
+          </p>
+          {hasil.catatanKeputusan && (
+            <p className="mt-1 text-xs text-slate-600">
+              Catatan waktu itu: {hasil.catatanKeputusan}
+            </p>
+          )}
+        </div>
+      ) : (
       <div className="shrink-0 border-t border-slate-200 bg-slate-50/70 px-4 py-3">
         {error && (
           <p className="mb-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
@@ -382,6 +447,7 @@ export default function TinjauHasilTes({
           mengirim apa pun.
         </p>
       </div>
+      )}
     </>
   );
 }

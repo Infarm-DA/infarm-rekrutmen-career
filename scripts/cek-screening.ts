@@ -41,6 +41,12 @@ import {
   bacaRentangRupiah,
   nomorPertanyaan,
 } from '../src/lib/screening';
+import {
+  periksaBukaTautan,
+  sebutanTautan,
+  tautanKedaluwarsa,
+  type TautanUntukBuka,
+} from '../src/lib/tautan-buka';
 
 let lolos = 0;
 let gagal = 0;
@@ -912,6 +918,69 @@ sama('bentukTersedia(false) sama dengan SEMUA_BENTUK', bentukTersedia(false), SE
 sama('rapikanDraf membuang jenis pada ujian', rapikanDraf(ujian({ jenisId: 'jft_x' })).jenisId, null);
 sama('rapikanDraf mempertahankan jenis pada form', rapikanDraf(form()).jenisId, 'jft_lanjutan');
 sama('rapikanDraf mempertahankan tanda ujian', rapikanDraf(ujian()).ujian, true);
+
+// ============================================================
+// MEMBUKA KEMBALI TAUTAN (29 Agustus 2026)
+// ============================================================
+//
+// Aturannya dipakai layar DAN server. Kalau keduanya menyimpang, yang muncul
+// bukan error melainkan tombol yang menyala lalu ditolak — dari orang yang
+// tidak bisa memperbaiki apa pun.
+
+const KEMARIN_TAUTAN = new Date('2026-08-28T00:00:00Z');
+const SEKARANG_TAUTAN = new Date('2026-08-29T00:00:00Z');
+
+function tautan(
+  status: 'MENUNGGU' | 'SETUJU' | 'TIDAK_BERSEDIA',
+  expiresAt: Date,
+): TautanUntukBuka {
+  return { status, jenis: 'UJIAN' as TautanUntukBuka['jenis'], expiresAt };
+}
+
+sama(
+  'tautan yang belum dijawab boleh dibuka kembali',
+  periksaBukaTautan(tautan('MENUNGGU', KEMARIN_TAUTAN), SEKARANG_TAUTAN).bisa,
+  true,
+);
+
+// Yang belum kedaluwarsa TIDAK ditolak: memajukan tanggal pada tautan yang
+// masih hidup adalah cara memperpanjang tenggat yang terlanjur terlalu pendek.
+sama(
+  'tautan yang masih hidup juga boleh dimajukan tanggalnya',
+  periksaBukaTautan(tautan('MENUNGGU', new Date('2026-09-30T00:00:00Z')), SEKARANG_TAUTAN).bisa,
+  true,
+);
+
+// Sekali dijawab, kiriman kedua memang ditolak — jadi membukanya kembali cuma
+// memberi kandidat halaman yang menolaknya.
+sama(
+  'tautan yang sudah dijawab TIDAK bisa dibuka kembali',
+  periksaBukaTautan(tautan('SETUJU', KEMARIN_TAUTAN), SEKARANG_TAUTAN).bisa,
+  false,
+);
+
+sama(
+  'tautan yang ditolak kandidat TIDAK bisa dibuka kembali',
+  periksaBukaTautan(tautan('TIDAK_BERSEDIA', KEMARIN_TAUTAN), SEKARANG_TAUTAN).bisa,
+  false,
+);
+
+// Kedaluwarsa dihitung, tidak disimpan — prinsip yang sama dengan tahap.ts.
+sama(
+  'yang sudah lewat tanggalnya terbaca kedaluwarsa',
+  tautanKedaluwarsa(tautan('MENUNGGU', KEMARIN_TAUTAN), SEKARANG_TAUTAN),
+  true,
+);
+sama(
+  'yang sudah dijawab TIDAK pernah terbaca kedaluwarsa',
+  tautanKedaluwarsa(tautan('SETUJU', KEMARIN_TAUTAN), SEKARANG_TAUTAN),
+  false,
+);
+
+// Sebutannya ikut jenisnya. Satu tautan yang disebut "form" padahal ujian
+// membuat HRD membuka kembali yang bukan dimaksudnya.
+sama('sebutan tautan ujian', sebutanTautan('UJIAN' as never), 'tautan ujian');
+sama('sebutan tautan form', sebutanTautan('FORM' as never), 'tautan form kandidat');
 
 console.log('');
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

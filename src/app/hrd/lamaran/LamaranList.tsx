@@ -21,7 +21,7 @@ import {
 import { periksaAlasanBuka, periksaTanggalBuka } from '@/lib/sesi-buka';
 import { keadaanBarisLabel, tabLamaranLabel } from '@/lib/labels';
 import { BilahTab } from '../_ui/Tab';
-import { bacaNomor, naskahScreeningWa, tautanWa } from '@/lib/whatsapp';
+import { bacaNomor, naskahScreeningWa, naskahTesWa, tautanWa } from '@/lib/whatsapp';
 
 export type LamaranItem = {
   id: string;
@@ -98,15 +98,28 @@ export type LamaranItem = {
    * `keadaanScreening()` — satu tempat, sehingga tidak bisa menyimpang dari yang
    * diuji `npm run cek:screening`.
    */
-  screening: {
-    /** Dipakai membuka jendela tinjauan jawabannya. */
-    id: string;
-    status: 'MENUNGGU' | 'SETUJU' | 'TIDAK_BERSEDIA';
-    expiresAt: string;
-    firstAccessAt: string | null;
-    agreedAt: string | null;
-    declinedAt: string | null;
-  } | null;
+  screening: TautanBaris | null;
+  /**
+   * Tautan UJIAN terakhir, kalau ada (29 Agustus 2026).
+   *
+   * Dipisah dari `screening` — bukan satu bidang yang isinya bergantung tab —
+   * karena satu orang bisa memegang keduanya sekaligus: form kandidat yang
+   * dikirim bersama undangan interview, dan ujian tulis yang dikirim sebelum
+   * itu. Satu bidang berarti salah satunya hilang dari layar, dan yang hilang
+   * tidak memunculkan error.
+   */
+  ujian: TautanBaris | null;
+};
+
+/** Keadaan satu tautan screening/ujian, apa adanya dari database. */
+type TautanBaris = {
+  /** Dipakai membuka jendela tinjauan jawabannya, dan membukanya kembali. */
+  id: string;
+  status: 'MENUNGGU' | 'SETUJU' | 'TIDAK_BERSEDIA';
+  expiresAt: string;
+  firstAccessAt: string | null;
+  agreedAt: string | null;
+  declinedAt: string | null;
 };
 
 export type TestOption = { code: string; name: string };
@@ -364,15 +377,34 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
    * `false` di `lamaran/page.tsx`.
    */
   // Tautan ujian diterbitkan DI SINI, bukan ikut paket form.
-  TES_TEKNIS: ['KIRIM_UJIAN', 'TINJAU_FORM', 'BUKA_SESI'],
-  // 'BUKA_SESI' tetap ikut, tapi bukan tombol utamanya: menjadwalkan dikerjakan
-  // di jendela, mencatat hasil interviewnya masih di halaman sesi.
-  // Form kandidat menyusul undangan interview — dua-duanya di tab ini.
-  INTERVIEW: ['ATUR_JADWAL', 'KIRIM_FORM', 'BUKA_SESI'],
-  HASIL_INTERVIEW: ['BUKA_SESI'],
-  OFFERING: ['BUKA_SESI'],
-  BERGABUNG: ['BUKA_SESI'],
-  MENGUNDURKAN_DIRI: ['BUKA_SESI'],
+  //
+  // 'TINJAU_FORM' DIBUANG (29 Agustus 2026): ia membuka jawaban form kandidat,
+  // dan form kandidat sekarang baru berangkat bersama undangan interview — jadi
+  // di tab ini tautannya belum ada sama sekali. Yang menggantikannya
+  // 'TINJAU_HASIL', yang memang memuat semuanya.
+  TES_TEKNIS: ['KIRIM_UJIAN', 'TINJAU_HASIL', 'BUKA_SESI'],
+  /**
+   * Tab INTERVIEW punya SATU tombol pengiriman, bukan dua (29 Agustus 2026).
+   *
+   * 'KIRIM_FORM' dibuang dari sini: menerbitkan form kandidat sekarang bagian
+   * dari "Atur jadwal & kirim", dan tautannya ikut di undangan yang sama.
+   * Sebelumnya dua tindakan terpisah di menu ini, dan urutan antar keduanya
+   * tidak dijaga apa pun — yang sering terjadi jadwalnya terkirim, formnya
+   * lupa. Kandidat datang wawancara tanpa data dirinya pernah terisi, dan
+   * tidak ada layar yang menyebutkan itu sebelum harinya.
+   *
+   * Membiarkan keduanya berdampingan justru lebih buruk daripada dulu:
+   * menerbitkan form dari tombol terpisah SESUDAH undangannya terkirim akan
+   * mematikan tautan yang barusan dikirim di dalam undangan itu.
+   *
+   * 'BUKA_SESI' tetap ikut sebagai tombol sekunder — di situlah jadwal yang
+   * sudah berjalan disunting dan hasil interviewnya dicatat.
+   */
+  INTERVIEW: ['ATUR_JADWAL', 'TINJAU_HASIL', 'BUKA_SESI'],
+  HASIL_INTERVIEW: ['TINJAU_HASIL', 'BUKA_SESI'],
+  OFFERING: ['TINJAU_HASIL', 'BUKA_SESI'],
+  BERGABUNG: ['TINJAU_HASIL', 'BUKA_SESI'],
+  MENGUNDURKAN_DIRI: ['TINJAU_HASIL', 'BUKA_SESI'],
   /**
    * Cadangan belum tertutup: yang ditahan bisa dipanggil kembali.
    *
@@ -383,11 +415,11 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
    * "Tandai lolos CV" cuma muncul untuk yang berstatus NEW/ON_HOLD, dan
    * "Buat link tes" tidak pernah muncul untuk yang belum lolos CV.
    */
-  CADANGAN: ['LOLOS_CV', 'BUAT_LINK', 'BUKA_SESI', 'TIDAK_LOLOS', 'BUKA_LAGI'],
+  CADANGAN: ['LOLOS_CV', 'BUAT_LINK', 'TINJAU_HASIL', 'BUKA_SESI', 'TIDAK_LOLOS', 'BUKA_LAGI'],
   // 'BUKA_SESI' tetap ada walau tab ini sudah tertutup: yang gugur setelah tes
   // tidak punya tombol lain sama sekali, dan pertanyaan "kenapa orang ini
   // tidak dilanjutkan" justru paling sering datang setelah lamarannya ditutup.
-  TIDAK_LOLOS: ['BUKA_SESI', 'BUKA_LAGI'],
+  TIDAK_LOLOS: ['TINJAU_HASIL', 'BUKA_SESI', 'BUKA_LAGI'],
 };
 
 /**
@@ -400,7 +432,15 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
  */
 const MASSAL_TAB: Record<
   TabLamaran,
-  readonly ('LOLOS_CV' | 'TUNDA' | 'TIDAK_LOLOS' | 'KIRIM_TES' | 'KIRIM_FORM')[]
+  readonly (
+    | 'LOLOS_CV'
+    | 'TUNDA'
+    | 'TIDAK_LOLOS'
+    | 'KIRIM_TES'
+    | 'KIRIM_FORM'
+    | 'KIRIM_UJIAN'
+    | 'KIRIM_UNDANGAN'
+  )[]
 > = {
   BELUM_SCREENING: ['LOLOS_CV', 'TUNDA', 'TIDAK_LOLOS'],
   // Kirim form screening massal — lewat EMAIL. WhatsApp tetap satu per satu,
@@ -417,10 +457,23 @@ const MASSAL_TAB: Record<
    * susunan tes yang berbeda dalam satu tindakan.
    */
   LOLOS_CV: ['KIRIM_TES', 'TIDAK_LOLOS'],
+  /**
+   * Psikotes TIDAK punya tindakan massal, dan itu keputusan.
+   *
+   * Yang dikerjakan di tab ini meninjau hasil — dan meninjau borongan bukan
+   * meninjau. Kalau tombolnya ada, dua belas orang bisa diputuskan sekaligus
+   * tanpa satu pun angkanya dibaca.
+   */
   PSIKOTES: [],
-  // Menyusul bersama tombolnya di langkah 2 — lihat catatan di TINDAKAN_TAB.
-  TES_TEKNIS: [],
-  INTERVIEW: [],
+  TES_TEKNIS: ['KIRIM_UJIAN'],
+  /**
+   * Undangan interview boleh dikirim massal — TAPI jadwalnya tidak.
+   *
+   * Jamnya berbeda-beda tiap orang, jadi menjadwalkan memang satu per satu.
+   * Yang bisa diborong pengirimannya: HRD menjadwalkan semua orang dulu
+   * (simpan tanpa kirim), lalu mengirimkan undangannya sekaligus dari sini.
+   */
+  INTERVIEW: ['KIRIM_UNDANGAN'],
   HASIL_INTERVIEW: [],
   OFFERING: [],
   BERGABUNG: [],
@@ -683,6 +736,13 @@ export default function LamaranList({
   const [waFor, setWaFor] = useState<string | null>(null);
   const [waHari, setWaHari] = useState(7);
   /**
+   * Lewat mana tautan ujian dikirim (29 Agustus 2026).
+   *
+   * Bawaannya WhatsApp — itulah perilaku panel ini sejak awal, dan pemanggil
+   * lama tidak boleh berubah artinya karena pilihannya baru ditambahkan.
+   */
+  const [waLewat, setWaLewat] = useState<'EMAIL' | 'WA'>('WA');
+  /**
    * Hasil penerbitan tautan screening.
    *
    * Tautannya HANYA ada di sini. Di database cuma sidiknya, jadi begitu panel
@@ -692,6 +752,8 @@ export default function LamaranList({
     id: string;
     link: string;
     berlakuSampai: string;
+    /** null = memang tidak diminta dikirim lewat email, bukan gagal. */
+    email: HasilKirim | null;
   } | null>(null);
   // Naskahnya boleh disunting sebelum dikirim. Yang menekan kirim manusia, jadi
   // kalimatnya juga harus boleh disesuaikan manusia.
@@ -750,12 +812,38 @@ export default function LamaranList({
                     lagi. Panel yang dituju memang sudah ada di halaman sesi;
                     memindahkannya ke jendela mengambang di sini pekerjaan
                     tersendiri (nomor 8, 11, dan 13 pada rencana). */}
+                {/**
+                 * "Tinjau" ADA DI SETIAP TAHAP sejak psikotes (29 Agustus
+                 * 2026), bukan cuma di tab Psikotes.
+                 *
+                 * Jendela yang dibukanya memang menumpuk sendiri: tabnya
+                 * bertambah mengikuti sejauh mana orangnya sudah berjalan —
+                 * Hasil form, Ujian tulis, lalu satu tab per test. Jadi
+                 * menjadwalkan interview, mencatat hasilnya, dan menyiapkan
+                 * penawaran semuanya bisa dikerjakan sambil membaca apa yang
+                 * sudah dikumpulkan orang itu.
+                 *
+                 * Sebelum ini tombolnya cuma ada di tab Psikotes: setelah
+                 * lewat dari sana, satu-satunya jalan membaca hasilnya adalah
+                 * membuka halaman sesi — yang membawa HRD keluar dari
+                 * antreannya, persis hal yang hendak dihilangkan waktu jendela
+                 * ini dibuat.
+                 *
+                 * Berlatar penuh HANYA di tab Psikotes, tempat meninjau memang
+                 * tindakan utamanya. Di tab lain ia tombol pendamping — dua
+                 * tombol berlatar penuh di satu menu membuat orang menekan
+                 * yang mana saja.
+                 */}
                 {it.testSessionId && bolehDiTab('TINJAU_HASIL') && (
                   <button
-                    onClick={() => bukaHasil(it.testSessionId!)}
-                    className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700"
+                    onClick={() => bukaHasil(it.testSessionId!, it.tab)}
+                    className={
+                      it.tab === 'PSIKOTES'
+                        ? 'rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700'
+                        : 'rounded-lg border border-brand-300 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50'
+                    }
                   >
-                    Tinjau hasil
+                    {it.tab === 'PSIKOTES' ? 'Tinjau hasil' : 'Tinjau hasil sebelumnya'}
                   </button>
                 )}
                 {it.testSessionId && bolehDiTab('ATUR_JADWAL') && (
@@ -863,41 +951,37 @@ export default function LamaranList({
                     setelah jawabannya ditinjau — menyetujui perjanjian belum
                     berarti lolos. */}
                 {/**
-                 * SATU tombol untuk dua tautan (29 Agustus 2026).
+                 * Menerbitkan tautan UJIAN, di tab Tes teknis.
                  *
-                 * Isinya ditentukan tab tempat orangnya berada: di "Tes teknis"
-                 * yang terbit tautan UJIAN, di "Interview & form" yang terbit
-                 * tautan FORM. Satu tombol, bukan dua yang saling menyembunyikan
-                 * — panel penyusun pesannya sama persis, dan menyalinnya jadi
-                 * dua berarti dua panel yang suatu hari berbeda isinya.
+                 * Dulu tombol ini juga melayani tautan FORM; sejak form
+                 * kandidat berangkat bersama undangan interview (29 Agustus
+                 * 2026), 'KIRIM_FORM' tidak lagi ada di tab mana pun — lihat
+                 * catatan pada `TINDAKAN_TAB.INTERVIEW`. Panelnya tetap satu
+                 * (`PanelWa`) supaya kalau nanti ada tautan jenis ketiga, ia
+                 * tidak disalin jadi panel kedua yang suatu hari beda isinya.
                  *
-                 * Syarat `status !== 'LINKED'` yang dulu ada DIBUANG: kedua tab
-                 * ini justru datang sesudah link tes dibuat, jadi statusnya
-                 * memang selalu LINKED di sana.
+                 * Syarat `status !== 'LINKED'` yang dulu ada DIBUANG: tab ini
+                 * justru datang sesudah link tes dibuat, jadi statusnya memang
+                 * selalu LINKED di sana.
                  */}
-                {(bolehDiTab('KIRIM_FORM') || bolehDiTab('KIRIM_UJIAN')) &&
-                  it.status !== 'IGNORED' && (
-                    <button
-                      onClick={() => {
-                        const buka = waFor === it.id ? null : it.id;
-                        setWaFor(buka);
-                        setWaHasil(null);
-                        setOpenFor(null);
-                        setTolakFor(null);
-                        setTundaFor(null);
-                      }}
-                      disabled={sedang}
-                      className="rounded-lg border border-brand-300 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
-                    >
-                      {bolehDiTab('KIRIM_UJIAN')
-                        ? it.keadaan === 'BELUM_DIKIRIM'
-                          ? 'Kirim tautan ujian'
-                          : 'Kirim tautan ujian lagi'
-                        : it.screening
-                          ? 'Kirim form kandidat lagi'
-                          : 'Kirim form kandidat'}
-                    </button>
-                  )}
+                {bolehDiTab('KIRIM_UJIAN') && it.status !== 'IGNORED' && (
+                  <button
+                    onClick={() => {
+                      const buka = waFor === it.id ? null : it.id;
+                      setWaFor(buka);
+                      setWaHasil(null);
+                      setOpenFor(null);
+                      setTolakFor(null);
+                      setTundaFor(null);
+                    }}
+                    disabled={sedang}
+                    className="rounded-lg border border-brand-300 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
+                  >
+                    {it.keadaan === 'BELUM_DIKIRIM'
+                      ? 'Kirim tautan ujian'
+                      : 'Kirim tautan ujian lagi'}
+                  </button>
+                )}
                 {bolehDiTab('KIRIM_TES') && it.status !== 'LINKED' && (
                   <button
                     onClick={() => {
@@ -1032,9 +1116,19 @@ export default function LamaranList({
   const [hasilFor, setHasilFor] = useState<string | null>(null);
   const [hasilSesi, setHasilSesi] = useState<HasilSesi | null>(null);
   const [hasilError, setHasilError] = useState<string | null>(null);
+  /**
+   * Tab tempat jendela hasil dibuka — yang menentukan tombol keputusannya
+   * hidup atau tidak (29 Agustus 2026).
+   *
+   * Dicatat saat tombolnya ditekan, bukan disimpulkan ulang dari isi hasilnya:
+   * yang tahu orang ini sedang di tahap mana `tahapLamaran()`, dan aturan yang
+   * ditulis dua kali pasti menyimpang.
+   */
+  const [hasilTab, setHasilTab] = useState<TabLamaran | null>(null);
 
-  async function bukaHasil(sessionId: string) {
+  async function bukaHasil(sessionId: string, dariTab: TabLamaran) {
     setHasilFor(sessionId);
+    setHasilTab(dariTab);
     setHasilSesi(null);
     setHasilError(null);
     const res = await fetch(`/api/hrd/sessions/${sessionId}/hasil`);
@@ -1149,8 +1243,42 @@ export default function LamaranList({
   // berselisih isinya suatu hari.
   const [kirimTesFor, setKirimTesFor] = useState<string[] | null>(null);
   const [formMassalFor, setFormMassalFor] = useState<string[] | null>(null);
+  /** Kirim tautan ujian massal, dari tab Tes teknis. Lewat email saja. */
+  const [ujianMassalFor, setUjianMassalFor] = useState<string[] | null>(null);
+  const [ujianMassalHari, setUjianMassalHari] = useState(7);
+  /** Kirim undangan interview massal, dari tab Interview. Lewat email saja. */
+  const [undanganMassalFor, setUndanganMassalFor] = useState<string[] | null>(null);
+  const [undanganMassalHari, setUndanganMassalHari] = useState(14);
   const [formMassalHari, setFormMassalHari] = useState(7);
   const [kirimTesHari, setKirimTesHari] = useState(7);
+  /**
+   * Lewat mana link psikotesnya dikirim (29 Agustus 2026).
+   *
+   * Bawaannya **email**, dan itu bukan sekadar kebiasaan: hanya email yang
+   * punya catatan pengiriman — terkirim, gagal, kapan — sehingga kandidat yang
+   * tautannya tidak sampai muncul di daftar "Surat belum terkirim". WhatsApp
+   * tidak punya itu sama sekali, karena yang menekan kirim manusia.
+   *
+   * **WhatsApp hanya untuk SATU kandidat.** Bukan pembatasan yang dibuat-buat:
+   * tombol kirim terakhirnya memang ditekan orang, jadi "massal" di sana cuma
+   * berarti membuka tiga puluh jendela sekaligus — cara paling mudah mengirim
+   * tautan ke orang yang salah.
+   */
+  const [kirimTesLewat, setKirimTesLewat] = useState<'EMAIL' | 'WA'>('EMAIL');
+  /**
+   * Link psikotes yang baru terbit, untuk disalin ke WhatsApp.
+   *
+   * Ditahan di state karena inilah **satu-satunya kali** tautan itu bisa
+   * dibaca: yang tersimpan di database cuma sidiknya. Begitu jendelanya
+   * ditutup, tautannya hilang selamanya dan yang tersisa cuma menerbitkan
+   * ulang.
+   */
+  const [tesHasil, setTesHasil] = useState<{
+    id: string;
+    link: string;
+    berlakuSampai: string;
+    naskah: string;
+  } | null>(null);
 
   const kirimTesOrang = kirimTesFor
     ? items.filter((i) => kirimTesFor.includes(i.id))
@@ -1322,7 +1450,7 @@ export default function LamaranList({
    * di tengah meninggalkan sebagian orang bertautan tanpa catatan dan sebagian
    * bercatatan tanpa tautan.
    */
-  async function kirimFormMassal(ids: string[], hari: number) {
+  async function kirimFormMassal(ids: string[], hari: number, jenis: 'FORM' | 'UJIAN' = 'FORM') {
     setError(null);
     setNotice(null);
     setMassalBusy({ selesai: 0, total: ids.length });
@@ -1338,7 +1466,7 @@ export default function LamaranList({
       const res = await fetch('/api/hrd/screening/tautan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ applicationId: id, validForDays: hari, kirimEmail: true }),
+        body: JSON.stringify({ applicationId: id, validForDays: hari, kirimEmail: true, jenis }),
       });
 
       if (!res.ok) {
@@ -1365,11 +1493,83 @@ export default function LamaranList({
     if (gagal.length > 0) setError(`${gagal.length} perlu diperiksa — ${gagal.join(' · ')}`);
     if (terkirim > 0) {
       setNotice(
-        `${terkirim} tautan form screening dikirim lewat email.` +
+        `${terkirim} ${jenis === 'UJIAN' ? 'tautan ujian' : 'tautan form kandidat'} dikirim lewat email.` +
           (terbitTanpaEmail > 0
             ? ` ${terbitTanpaEmail} tautan terbit tapi suratnya gagal — ada di "Surat belum terkirim".`
             : ''),
       );
+    }
+  }
+
+  /**
+   * Kirim undangan interview + form kandidat, MASSAL, lewat email
+   * (29 Agustus 2026).
+   *
+   * Alurnya yang diminta HRD: jadwalkan semua orang dulu satu per satu — jamnya
+   * memang berbeda-beda dan tidak bisa diborong — lalu kirim undangannya
+   * sekaligus dari sini.
+   *
+   * **Jadwalnya tidak disentuh sama sekali.** Yang dipanggil `KIRIM_UNDANGAN`,
+   * bukan `SCHEDULE_INTERVIEW`: yang kedua menaikkan nomor revisi undangan
+   * kalender tiap kali dipanggil, jadi kandidat yang jadwalnya tidak berubah
+   * sedikit pun akan menerima surat berjudul "Perubahan Jadwal Interview"
+   * beserta acara kalender baru — lalu mencari-cari apa yang berubah.
+   *
+   * Satu permintaan per orang, berurutan. Dua belas surat lewat SMTP dalam satu
+   * permintaan melewati batas umur function di Vercel, dan yang terpotong di
+   * tengah meninggalkan sebagian orang bersurat tanpa catatan.
+   */
+  async function kirimUndanganMassal(ids: string[], hari: number) {
+    setError(null);
+    setNotice(null);
+    setMassalBusy({ selesai: 0, total: ids.length });
+
+    const gagal: string[] = [];
+    let terkirim = 0;
+
+    for (const [i, id] of ids.entries()) {
+      const orang = items.find((it) => it.id === id);
+      const nama = orang?.applicantName ?? orang?.applicantEmail ?? id;
+
+      // Tanpa sesi tidak ada jadwal yang bisa dikirim. Dilewati beserta
+      // namanya, bukan diam-diam dianggap berhasil.
+      if (!orang?.testSessionId) {
+        gagal.push(`${nama}: belum punya sesi tes`);
+        setMassalBusy({ selesai: i + 1, total: ids.length });
+        continue;
+      }
+
+      const res = await fetch(`/api/hrd/sessions/${orang.testSessionId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'KIRIM_UNDANGAN',
+          sertakanForm: true,
+          formValidForDays: hari,
+        }),
+      });
+
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        gagal.push(`${nama}: ${json.message ?? 'gagal'}`);
+      } else {
+        const json = await res.json();
+        // Surat yang gagal dibedakan dari yang terkirim, walau permintaannya
+        // sendiri berhasil. "12 terkirim" yang sebenarnya 9 membuat tiga orang
+        // menunggu jadwal yang tidak pernah sampai.
+        if (json.email?.terkirim) terkirim += 1;
+        else gagal.push(`${nama}: undangannya gagal — ${json.email?.alasan ?? 'sebab tidak diketahui'}`);
+      }
+      setMassalBusy({ selesai: i + 1, total: ids.length });
+    }
+
+    setMassalBusy(null);
+    setPilih([]);
+    router.refresh();
+
+    if (gagal.length > 0) setError(`${gagal.length} perlu diperiksa — ${gagal.join(' · ')}`);
+    if (terkirim > 0) {
+      setNotice(`${terkirim} undangan interview beserta form kandidatnya dikirim lewat email.`);
     }
   }
 
@@ -1511,6 +1711,24 @@ export default function LamaranList({
                     className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700"
                   >
                     Kirim link tes…
+                  </button>
+                )}
+
+                {MASSAL_TAB[tab].includes('KIRIM_UJIAN') && (
+                  <button
+                    onClick={() => setUjianMassalFor(terpilih.map((i) => i.id))}
+                    className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700"
+                  >
+                    Kirim tautan ujian…
+                  </button>
+                )}
+
+                {MASSAL_TAB[tab].includes('KIRIM_UNDANGAN') && (
+                  <button
+                    onClick={() => setUndanganMassalFor(terpilih.map((i) => i.id))}
+                    className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700"
+                  >
+                    Kirim undangan interview…
                   </button>
                 )}
 
@@ -1871,17 +2089,57 @@ export default function LamaranList({
                    * lencana: mengurutkan baris (yang selesai naik ke atas) dan
                    * angka amber di nama tab.
                    *
-                   * **"Selesai" MENGGANTIKAN, bukan menemani** (29 Agustus
-                   * 2026). Yang sudah mengerjakan tesnya tetap berstatus
-                   * `LINKED` di database — status itu menjawab "sudah dibuatkan
-                   * link", dan jawabannya tidak berubah setelah tesnya dikirim.
-                   * Menampilkan keduanya berdampingan berarti satu baris
-                   * berbunyi "Lolos — sudah dibuatkan link · Selesai", dan yang
-                   * membacanya berhenti untuk menebak mana yang berlaku
-                   * sekarang. Yang dicari HRD di tab Psikotes cuma satu:
-                   * hasilnya sudah bisa dibaca atau belum.
+                   * **`ApplicationStatus` BERHENTI BERGERAK di `LINKED`.**
+                   * Tidak ada nilai enum untuk "sedang ujian teknis", "sudah
+                   * dijadwalkan", atau "sudah masuk kerja" — dan memang tidak
+                   * boleh ada, karena tahap dihitung, tidak disimpan (lihat
+                   * `tahap.ts`). Akibatnya lencana itu berbunyi "Lolos — sudah
+                   * dibuatkan link" pada SETIAP orang dari tab Psikotes sampai
+                   * Bergabung: benar secara harfiah, dan tidak menjawab satu
+                   * pun pertanyaan yang dibawa orang ke tab itu.
+                   *
+                   * Karena itu yang digambar bergantung SEBERAPA JAUH orangnya,
+                   * dan ketiganya menjawab pertanyaan yang berbeda:
                    */}
-                  <Pil {...(it.keadaan === 'SIAP_DITINJAU' ? keadaanBarisLabel.SIAP_DITINJAU! : badge)} />
+                  {(() => {
+                    // Sebelum link tes ada, status lamaran memang jawabannya —
+                    // "Belum screening", "Lolos CV", "Dipertimbangkan".
+                    if (it.tab === 'BELUM_SCREENING' || it.tab === 'LOLOS_CV') {
+                      return <Pil {...badge} />;
+                    }
+
+                    /**
+                     * Dua tab tertutup memuat DUA rombongan yang berhenti di
+                     * tahap berbeda, dan statusnya cuma benar untuk yang satu.
+                     *
+                     * Yang gugur di screening CV berstatus `IGNORED`, dan
+                     * "Tidak lolos" memang jawabannya. Yang gugur SESUDAH tes
+                     * berstatus `LINKED` — jadi lencananya berbunyi
+                     * **"Lolos — sudah dibuatkan link" di dalam tab Tidak
+                     * lolos**. Bukan cuma tidak berguna: ia terbaca berlawanan
+                     * dengan nama tabnya sendiri, dan yang membacanya berhenti
+                     * memercayai keduanya. Hal yang sama di tab Cadangan.
+                     */
+                    if (it.tab === 'CADANGAN' || it.tab === 'TIDAK_LOLOS') {
+                      return it.status === 'LINKED' ? null : <Pil {...badge} />;
+                    }
+
+                    // Psikotes & Tes teknis: yang dicari cuma satu — hasilnya
+                    // sudah bisa dibaca atau masih ditunggu.
+                    if (it.tab === 'PSIKOTES' || it.tab === 'TES_TEKNIS') {
+                      const k = keadaanBarisLabel[it.keadaan];
+                      return k ? <Pil {...k} /> : null;
+                    }
+
+                    // Sesudah tes: `keadaanSesudahTes()` di bawah sudah
+                    // menyebutkan keadaannya dengan kalimat yang benar-benar
+                    // menerangkan — "belum dijadwalkan", "interview 3 Sep 09.00
+                    // WIB", "penawaran sudah dikirim". Menambahkan lencana
+                    // kedua di sebelahnya cuma mengulang, dan yang diulang
+                    // dengan kata yang berbeda membuat orang menebak mana yang
+                    // berlaku.
+                    return null;
+                  })()}
                   {/* Penanda diam hanya muncul di baris yang menunggu kandidat —
                       lihat catatan pada BATAS_DIAM_HARI. Hari ke-0 tidak
                       ditandai: yang baru dikirim tadi pagi bukan orang yang
@@ -2146,6 +2404,8 @@ export default function LamaranList({
                 it={it}
                 hari={waHari}
                 setHari={setWaHari}
+                lewat={waLewat}
+                setLewat={setWaLewat}
                 hasil={waHasil?.id === it.id ? waHasil : null}
                 naskah={waNaskah}
                 setNaskah={setWaNaskah}
@@ -2163,12 +2423,15 @@ export default function LamaranList({
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json' },
                       // Jenis tautan ditentukan TAB tempat orangnya berada — bukan
-                      // pilihan di layar. Di tab Tes teknis yang terbit ujian,
-                      // di tab Interview & form yang terbit form kandidat.
+                      // pilihan di layar. Sejak form kandidat berangkat bersama
+                      // undangan interview (29 Agustus 2026), panel ini cuma
+                      // dipakai tab Tes teknis; percabangannya tetap ditulis
+                      // supaya jenis ketiga nanti tidak diam-diam jadi FORM.
                       body: JSON.stringify({
                         applicationId: it.id,
                         validForDays: waHari,
                         jenis: it.tab === 'TES_TEKNIS' ? 'UJIAN' : 'FORM',
+                        kirimEmail: waLewat === 'EMAIL',
                       }),
                     });
                     const out = await res.json().catch(() => null);
@@ -2180,7 +2443,16 @@ export default function LamaranList({
                       dateStyle: 'long',
                       timeZone: 'Asia/Jakarta',
                     }).format(new Date(String(out.expiresAt)));
-                    setWaHasil({ id: it.id, link: String(out.link), berlakuSampai });
+                    setWaHasil({
+                      id: it.id,
+                      link: String(out.link),
+                      berlakuSampai,
+                      // Apa adanya dari server: `null` kalau memang tidak
+                      // diminta dikirim. Layar tidak menyimpulkan sendiri dari
+                      // pilihan salurannya — yang tahu suratnya berangkat atau
+                      // tidak cuma yang mencoba mengirimkannya.
+                      email: (out.email as HasilKirim | null) ?? null,
+                    });
                     setWaNaskah(
                       naskahScreeningWa({
                         nama: it.applicantName,
@@ -2201,6 +2473,44 @@ export default function LamaranList({
                     setError(
                       'Sambungan terputus. Tautannya belum tentu gagal — muat ulang halaman dan periksa dulu sebelum menerbitkan lagi.',
                     );
+                  } finally {
+                    setBusy(null);
+                  }
+                }}
+                bukaKembali={async (tanggal: string) => {
+                  // Tautan yang dibuka SELALU yang tersimpan di barisnya, bukan
+                  // yang barusan diterbitkan panel ini — kalau dari yang barusan,
+                  // tombolnya tidak berarti apa-apa (yang baru belum kedaluwarsa).
+                  const target = it.ujian;
+                  if (!target) return;
+                  setBusy(it.id);
+                  setError(null);
+                  setNotice(null);
+                  try {
+                    const res = await fetch(`/api/hrd/screening/tautan/${target.id}`, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ action: 'BUKA_KEMBALI', berlakuSampai: tanggal }),
+                    });
+                    const out = await res.json().catch(() => null);
+                    if (!res.ok) {
+                      setError(out?.message ?? 'Tautan gagal dibuka kembali.');
+                      return;
+                    }
+                    const sampai = new Intl.DateTimeFormat('id-ID', {
+                      dateStyle: 'long',
+                      timeZone: 'Asia/Jakarta',
+                    }).format(new Date(String(out.expiresAt)));
+                    setWaFor(null);
+                    // Dikatakan terang-terangan bahwa tidak ada yang dikirim —
+                    // itu justru gunanya jalur ini, dan HRD yang mengira ada
+                    // pesan baru akan menunggu balasan yang tidak akan datang.
+                    setNotice(
+                      `Tautan ujian dibuka kembali sampai ${sampai}. Tautan yang sudah dipegang kandidat berlaku lagi — tidak ada pesan baru yang dikirim.`,
+                    );
+                    router.refresh();
+                  } catch {
+                    setError('Sambungan terputus. Muat ulang halaman dan periksa tanggalnya.');
                   } finally {
                     setBusy(null);
                   }
@@ -2817,7 +3127,32 @@ export default function LamaranList({
       {/* Jendela "Kirim link tes". Tesnya TIDAK ditanyakan — dibaca dari paket
           lowongan masing-masing orang. Yang ditanyakan tinggal masa berlakunya. */}
       {kirimTesFor && (
-        <Modal tutup={() => setKirimTesFor(null)} label="Kirim link tes">
+        <Modal
+          tutup={() => {
+            setKirimTesFor(null);
+            setTesHasil(null);
+          }}
+          label="Kirim link tes"
+        >
+          {tesHasil ? (
+            <PanelTesWa
+              hasil={tesHasil}
+              orang={kirimTesOrang[0] ?? null}
+              setNaskah={(naskah) => setTesHasil((l) => (l ? { ...l, naskah } : l))}
+              tutup={() => {
+                setKirimTesFor(null);
+                setTesHasil(null);
+              }}
+              salin={async (teks: string) => {
+                try {
+                  await navigator.clipboard.writeText(teks);
+                  setNotice('Tersalin.');
+                } catch {
+                  setError('Browser menolak menyalin — blok teksnya lalu salin manual.');
+                }
+              }}
+            />
+          ) : (
           <div className="space-y-4 p-5">
             <h2 className="font-semibold text-slate-900">
               Kirim link tes ke {kirimTesOrang.length} kandidat?
@@ -2858,15 +3193,72 @@ export default function LamaranList({
               />
             </label>
 
-            <p className="rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-600">
-              Link dikirim lewat <strong>email</strong>, tidak pernah lewat WhatsApp — link tes
-              itu semacam kunci, dan alamat emailnya sudah terverifikasi sejak melamar. Surat
-              yang gagal masuk ke{' '}
-              <Link href="/hrd/surat" className="font-medium text-brand-700 underline">
-                Surat belum terkirim
-              </Link>{' '}
-              dan bisa dikirim ulang dari sana.
-            </p>
+            {/**
+             * PILIHAN SALURAN (29 Agustus 2026).
+             *
+             * Aturan lama "link tes hanya lewat email, tidak pernah lewat
+             * WhatsApp" DILONGGARKAN atas permintaan HRD, dan yang ditukar
+             * tetap disebutkan di layar — bukan disembunyikan supaya
+             * pilihannya kelihatan setara. Keduanya tidak setara:
+             *
+             *   email → tercatat. Gagal kirim masuk "Surat belum terkirim".
+             *   WA    → tidak tercatat sama sekali. Yang menekan kirim orang.
+             *
+             * Alamat email juga sudah terverifikasi sejak melamar, sedangkan
+             * nomor WhatsApp bisa salah ketik atau dipakai bersama.
+             */}
+            <fieldset className="rounded-xl border border-slate-200 bg-white p-3">
+              <legend className="px-1 text-xs font-semibold text-slate-700">Kirim lewat</legend>
+
+              <label className="flex cursor-pointer items-start gap-2 text-sm">
+                <input
+                  type="radio"
+                  name="kirim-tes-lewat"
+                  checked={kirimTesLewat === 'EMAIL'}
+                  onChange={() => setKirimTesLewat('EMAIL')}
+                  className="mt-1 h-4 w-4 accent-brand-600"
+                />
+                <span>
+                  <strong>Email</strong> — dikirim aplikasi sekarang juga.
+                  <span className="mt-0.5 block text-xs text-slate-500">
+                    Tercatat: yang gagal masuk ke{' '}
+                    <Link href="/hrd/surat" className="font-medium text-brand-700 underline">
+                      Surat belum terkirim
+                    </Link>{' '}
+                    dan bisa dikirim ulang dari sana. Alamatnya sudah terverifikasi sejak melamar.
+                  </span>
+                </span>
+              </label>
+
+              <label
+                className={`mt-2 flex items-start gap-2 text-sm ${
+                  kirimTesBisa.length === 1 ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="kirim-tes-lewat"
+                  checked={kirimTesLewat === 'WA'}
+                  disabled={kirimTesBisa.length !== 1}
+                  onChange={() => setKirimTesLewat('WA')}
+                  className="mt-1 h-4 w-4 accent-brand-600"
+                />
+                <span>
+                  <strong>WhatsApp</strong> — linknya disiapkan, Anda yang menekan kirim.
+                  <span className="mt-0.5 block text-xs text-slate-500">
+                    {kirimTesBisa.length === 1 ? (
+                      <>
+                        <strong>Tidak tercatat</strong> — aplikasi tidak pernah tahu pesannya
+                        sampai atau tidak, jadi kalau tautannya tidak masuk, tidak ada daftar mana
+                        pun yang menyebutkannya.
+                      </>
+                    ) : (
+                      'Hanya bisa untuk satu kandidat — tombol kirim terakhirnya ditekan orang, jadi mengirim massal lewat WhatsApp berarti membuka puluhan jendela sekaligus.'
+                    )}
+                  </span>
+                </span>
+              </label>
+            </fieldset>
 
             <div className="flex flex-wrap items-center justify-end gap-2">
               <button
@@ -2876,22 +3268,80 @@ export default function LamaranList({
                 Batal
               </button>
               <button
-                disabled={kirimTesBisa.length === 0 || massalBusy !== null}
-                onClick={() => {
+                disabled={kirimTesBisa.length === 0 || massalBusy !== null || busy !== null}
+                onClick={async () => {
                   const ids = kirimTesBisa.map((o) => o.id);
-                  setKirimTesFor(null);
-                  massal(
-                    ids,
-                    { action: 'BUAT_LINK', validForDays: kirimTesHari },
-                    (jml) => `${jml} link tes dibuat dan undangannya dikirim.`,
-                  );
+
+                  if (kirimTesLewat === 'EMAIL') {
+                    setKirimTesFor(null);
+                    massal(
+                      ids,
+                      { action: 'BUAT_LINK', validForDays: kirimTesHari },
+                      (jml) => `${jml} link tes dibuat dan undangannya dikirim.`,
+                    );
+                    return;
+                  }
+
+                  // Jalur WhatsApp: satu orang, satu permintaan, dan linknya
+                  // ditahan di layar. TIDAK lewat `massal()` — fungsi itu
+                  // membuang responsnya, dan yang terbuang di sini justru
+                  // satu-satunya salinan tautannya.
+                  const orang = kirimTesBisa[0];
+                  if (!orang) return;
+                  setBusy(orang.id);
+                  setError(null);
+                  try {
+                    const res = await fetch(`/api/hrd/lamaran/${orang.id}`, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        action: 'BUAT_LINK',
+                        validForDays: kirimTesHari,
+                        kirimEmail: false,
+                      }),
+                    });
+                    const out = await res.json().catch(() => null);
+                    if (!res.ok) {
+                      setError(out?.message ?? 'Link gagal dibuat.');
+                      return;
+                    }
+                    const berlakuSampai = new Intl.DateTimeFormat('id-ID', {
+                      dateStyle: 'long',
+                      timeZone: 'Asia/Jakarta',
+                    }).format(new Date(String(out.expiresAt)));
+                    setTesHasil({
+                      id: orang.id,
+                      link: String(out.link),
+                      berlakuSampai,
+                      naskah: naskahTesWa({
+                        nama: orang.applicantName,
+                        posisi: orang.positionApplied,
+                        tautan: String(out.link),
+                        berlakuSampai,
+                        // Nama tesnya tidak dikirim balik oleh route; yang ada
+                        // di layar adalah paket lowongannya, dan itu memang
+                        // paket yang barusan dipakai.
+                        namaTest: kirimTesKelompok[0]?.tes ?? [],
+                      }),
+                    });
+                    router.refresh();
+                  } catch {
+                    setError(
+                      'Sambungan terputus. Linknya belum tentu gagal — muat ulang halaman dan periksa dulu sebelum membuat lagi.',
+                    );
+                  } finally {
+                    setBusy(null);
+                  }
                 }}
                 className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
               >
-                Kirim ke {kirimTesBisa.length} kandidat
+                {kirimTesLewat === 'WA'
+                  ? 'Buat link & siapkan pesan WhatsApp'
+                  : `Kirim ke ${kirimTesBisa.length} kandidat`}
               </button>
             </div>
           </div>
+          )}
         </Modal>
       )}
 
@@ -2945,6 +3395,25 @@ export default function LamaranList({
           ) : hasilSesi ? (
             <TinjauHasilTes
               hasil={hasilSesi}
+              /**
+               * Tombol keputusannya hanya hidup SEBELUM interview dijadwalkan.
+               *
+               * Keputusan lanjut/cadangan/tidak-lolos adalah keputusan setelah
+               * tes; tempatnya tab Psikotes (setelah psikotes) dan Tes teknis
+               * (setelah ujiannya masuk). Dari tab Interview ke belakang,
+               * jendela ini cuma bahan bacaan — satu klik "Tidak lolos" di tab
+               * Offering akan mengirim surat penolakan kepada orang yang
+               * penawarannya sedang ditunggu jawabannya, dan memundurkannya
+               * melewati jadwal yang sudah masuk kalendernya.
+               *
+               * Dibaca dari tab baris yang membukanya, bukan dari isi
+               * `hasilSesi`: yang tahu orang ini sedang di tahap mana adalah
+               * `tahapLamaran()`, dan menyimpulkannya ulang di sini berarti dua
+               * aturan yang pasti menyimpang.
+               */
+              bacaSaja={
+                hasilTab !== null && hasilTab !== 'PSIKOTES' && hasilTab !== 'TES_TEKNIS'
+              }
               tutup={() => setHasilFor(null)}
               selesai={(kabar) => {
                 setHasilFor(null);
@@ -3132,6 +3601,137 @@ export default function LamaranList({
       )}
 
       {/* Jendela "Kirim form screening lewat email", massal. */}
+      {/**
+       * Jendela kirim TAUTAN UJIAN massal, dari tab Tes teknis.
+       *
+       * Lewat email saja, dan peringatannya ditulis terang-terangan — bukan
+       * disembunyikan supaya pilihannya kelihatan tidak ada. Yang membaca layar
+       * ini baru saja memakai tombol WhatsApp per orang di tab yang sama, jadi
+       * pertanyaan "kenapa di sini tidak ada" pasti muncul.
+       */}
+      {ujianMassalFor && (
+        <Modal tutup={() => setUjianMassalFor(null)} label="Kirim tautan ujian lewat email">
+          <div className="space-y-4 p-5">
+            <h2 className="font-semibold text-slate-900">
+              Kirim tautan ujian ke {ujianMassalFor.length} kandidat?
+            </h2>
+
+            <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+              Isi ujiannya dibaca dari <strong>lowongan masing-masing</strong>, jadi kandidat untuk
+              lowongan berbeda menerima soal yang berbeda. Yang lowongannya belum punya ujian akan
+              gagal, dan namanya disebutkan.
+            </p>
+
+            <PeringatanMassalWa />
+
+            <label className="block text-sm">
+              <span className="mb-1 block font-medium text-slate-700">
+                Ujian bisa dikerjakan berapa hari
+              </span>
+              <input
+                type="number"
+                min={1}
+                max={90}
+                value={ujianMassalHari}
+                onChange={(e) => setUjianMassalHari(Number(e.target.value))}
+                className="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </label>
+
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                onClick={() => setUjianMassalFor(null)}
+                className="rounded-lg px-3 py-2 text-sm text-slate-500 underline"
+              >
+                Batal
+              </button>
+              <button
+                disabled={massalBusy !== null}
+                onClick={() => {
+                  const ids = ujianMassalFor;
+                  setUjianMassalFor(null);
+                  kirimFormMassal(ids, ujianMassalHari, 'UJIAN');
+                }}
+                className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+              >
+                Kirim ke {ujianMassalFor.length} kandidat
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/**
+       * Jendela kirim UNDANGAN INTERVIEW massal, dari tab Interview.
+       *
+       * Jadwalnya TIDAK disentuh di sini — yang dikirim jadwal yang sudah
+       * tersimpan. Itulah alurnya: jadwalkan semua orang dulu satu per satu
+       * (jamnya memang berbeda-beda), lalu kirim sekaligus.
+       */}
+      {undanganMassalFor && (
+        <Modal
+          tutup={() => setUndanganMassalFor(null)}
+          label="Kirim undangan interview lewat email"
+        >
+          <div className="space-y-4 p-5">
+            <h2 className="font-semibold text-slate-900">
+              Kirim undangan interview ke {undanganMassalFor.length} kandidat?
+            </h2>
+
+            <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+              Yang dikirim adalah <strong>jadwal yang sudah tersimpan</strong> masing-masing orang.
+              Jadwalnya <strong>tidak diubah</strong> — yang belum punya jadwal akan gagal, dan
+              namanya disebutkan. <strong>Form kandidat ikut</strong> di dalam undangan yang sama.
+            </p>
+
+            {/* Alasannya perlu disebut supaya tidak dikira tombolnya rusak:
+                mengirim ulang lewat jalur ini TIDAK menaikkan nomor revisi
+                kalender, jadi kandidat yang jadwalnya tidak berubah tidak
+                menerima surat berjudul "Perubahan Jadwal". */}
+            <p className="text-xs text-slate-500">
+              Kandidat yang undangannya sudah pernah terkirim akan menerimanya lagi sebagai
+              perubahan jadwal. Yang belum, menerimanya sebagai undangan pertama.
+            </p>
+
+            <PeringatanMassalWa />
+
+            <label className="block text-sm">
+              <span className="mb-1 block font-medium text-slate-700">
+                Form kandidat bisa diisi berapa hari
+              </span>
+              <input
+                type="number"
+                min={1}
+                max={90}
+                value={undanganMassalHari}
+                onChange={(e) => setUndanganMassalHari(Number(e.target.value))}
+                className="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </label>
+
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                onClick={() => setUndanganMassalFor(null)}
+                className="rounded-lg px-3 py-2 text-sm text-slate-500 underline"
+              >
+                Batal
+              </button>
+              <button
+                disabled={massalBusy !== null}
+                onClick={() => {
+                  const ids = undanganMassalFor;
+                  setUndanganMassalFor(null);
+                  kirimUndanganMassal(ids, undanganMassalHari);
+                }}
+                className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+              >
+                Kirim ke {undanganMassalFor.length} kandidat
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
       {formMassalFor && (
         <Modal tutup={() => setFormMassalFor(null)} label="Kirim form screening lewat email">
           <div className="space-y-4 p-5">
@@ -3250,26 +3850,48 @@ function PanelWa({
   it,
   hari,
   setHari,
+  lewat,
+  setLewat,
   hasil,
   naskah,
   setNaskah,
   sedang,
   tutup,
   terbitkan,
+  bukaKembali,
   salin,
 }: {
   it: LamaranItem;
   hari: number;
   setHari: (n: number) => void;
-  hasil: { id: string; link: string; berlakuSampai: string } | null;
+  /** Lewat mana tautannya dikirim setelah terbit. */
+  lewat: 'EMAIL' | 'WA';
+  setLewat: (v: 'EMAIL' | 'WA') => void;
+  hasil: { id: string; link: string; berlakuSampai: string; email: HasilKirim | null } | null;
   naskah: string;
   setNaskah: (t: string) => void;
   sedang: boolean;
   tutup: () => void;
   terbitkan: () => void;
+  /**
+   * Memajukan masa berlaku tautan yang SUDAH ADA, tanpa menerbitkan yang baru.
+   *
+   * Dipisah dari `terbitkan` karena akibatnya berlawanan: menerbitkan ulang
+   * MEMATIKAN tautan lama beserta isian yang sedang diketik kandidat, sedangkan
+   * ini membiarkan tautan yang sudah dipegangnya tetap hidup.
+   */
+  bukaKembali: (tanggal: string) => void;
   salin: (teks: string) => void;
 }) {
   const nomor = bacaNomor(it.phone);
+  const [tanggalBuka, setTanggalBuka] = useState('');
+
+  // Tautan yang ditangani panel ini SELALU ujian — lihat catatan pada tombol
+  // pemanggilnya. Dibaca dari bidangnya sendiri, bukan dari `screening`, supaya
+  // yang dibuka kembali tidak pernah tertukar dengan form kandidat.
+  const lama = it.ujian;
+  const kedaluwarsa =
+    lama !== null && lama.status === 'MENUNGGU' && new Date(lama.expiresAt).getTime() <= Date.now();
 
   return (
     <div className="mt-3 rounded-xl border border-brand-300 bg-brand-50/60 p-4">
@@ -3312,26 +3934,130 @@ function PanelWa({
             )}
           </div>
 
-          {it.screening && (
+          {lama && (
             <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-              Pelamar ini <strong>sudah pernah</strong> dikirimi tautan screening. Menerbitkan yang
+              Pelamar ini <strong>sudah pernah</strong> dikirimi tautan ujian. Menerbitkan yang
               baru <strong>mematikan tautan yang lama</strong> — kalau dia sedang mengisinya,
               isiannya hilang.
             </p>
           )}
 
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <select
-              value={hari}
-              onChange={(e) => setHari(Number(e.target.value))}
-              aria-label="Masa berlaku tautan screening"
-              className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300"
+          {/**
+           * BUKA KEMBALI — memajukan tanggalnya tanpa tautan baru
+           * (29 Agustus 2026).
+           *
+           * Ditawarkan di atas tombol Terbitkan, bukan di bawahnya, karena
+           * inilah yang benar hampir setiap kali tautannya cuma kedaluwarsa:
+           * kandidat sudah memegang tautannya, dan menerbitkan yang baru
+           * memaksanya mencari pesan yang mana yang berlaku sekarang.
+           *
+           * Tanggalnya MUTLAK, bukan "+N hari" — sama seperti membuka kembali
+           * sesi tes. HRD menjanjikan tanggal kepada orangnya; "tambah 7 hari"
+           * menuntut dia menghitung sendiri dari batas lama yang tidak sedang
+           * dilihatnya.
+           */}
+          {kedaluwarsa && (
+            <div className="mt-3 rounded-xl border border-brand-300 bg-white p-3">
+              <p className="text-sm font-semibold text-brand-800">
+                Tautan lamanya cuma kedaluwarsa — bisa dihidupkan lagi
+              </p>
+              <p className="mt-1 text-xs text-slate-600">
+                Tautan yang sudah dipegang kandidat tetap berlaku; yang berubah cuma
+                tanggalnya. <strong>Tidak ada pesan baru yang perlu dikirim</strong>, dan isian
+                yang sedang diketiknya tidak hilang.
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <input
+                  type="date"
+                  value={tanggalBuka}
+                  onChange={(e) => setTanggalBuka(e.target.value)}
+                  aria-label="Berlaku sampai tanggal"
+                  className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300"
+                />
+                <button
+                  onClick={() => bukaKembali(tanggalBuka)}
+                  disabled={sedang || tanggalBuka === ''}
+                  className="rounded-lg bg-brand-600 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+                >
+                  Buka kembali sampai tanggal ini
+                </button>
+              </div>
+              <p className="mt-2 text-xs text-slate-500">
+                Kalau isinya memang harus berubah — pertanyaan ujiannya diperbarui —
+                terbitkan tautan baru di bawah.
+              </p>
+            </div>
+          )}
+
+          {/**
+           * PILIHAN SALURAN (29 Agustus 2026).
+           *
+           * Sebelumnya panel ini selalu berakhir di WhatsApp. Sekarang
+           * ditanyakan lebih dulu, dan yang ditukar tetap disebutkan — email
+           * tercatat (gagal kirim masuk "Surat belum terkirim"), WhatsApp
+           * tidak tercatat sama sekali karena yang menekan kirim orang.
+           */}
+          <fieldset className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
+            <legend className="px-1 text-xs font-semibold text-slate-700">Kirim lewat</legend>
+
+            <label className="flex cursor-pointer items-start gap-2 text-sm">
+              <input
+                type="radio"
+                name={`tautan-lewat-${it.id}`}
+                checked={lewat === 'WA'}
+                onChange={() => setLewat('WA')}
+                className="mt-1 h-4 w-4 accent-brand-600"
+              />
+              <span>
+                <strong>WhatsApp</strong> — naskahnya disiapkan, Anda yang menekan kirim.
+                <span className="mt-0.5 block text-xs text-slate-500">
+                  Tidak tercatat: aplikasi tidak pernah tahu pesannya sampai atau tidak.
+                </span>
+              </span>
+            </label>
+
+            <label
+              className={`mt-2 flex items-start gap-2 text-sm ${
+                it.applicantEmail ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'
+              }`}
             >
-              <option value={3}>3 hari</option>
-              <option value={7}>7 hari</option>
-              <option value={14}>14 hari</option>
-              <option value={30}>30 hari</option>
-            </select>
+              <input
+                type="radio"
+                name={`tautan-lewat-${it.id}`}
+                checked={lewat === 'EMAIL'}
+                disabled={!it.applicantEmail}
+                onChange={() => setLewat('EMAIL')}
+                className="mt-1 h-4 w-4 accent-brand-600"
+              />
+              <span>
+                <strong>Email</strong> — dikirim aplikasi sekarang juga ke {it.applicantEmail}.
+                <span className="mt-0.5 block text-xs text-slate-500">
+                  Tercatat: yang gagal masuk ke daftar “Surat belum terkirim” dan bisa dikirim
+                  ulang dari sana.
+                </span>
+              </span>
+            </label>
+          </fieldset>
+
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {/* Angka bebas, BUKAN daftar 3/7/14/30 lagi (29 Agustus 2026).
+                Batas bawahnya 1 hari — HRD memang meminta tenggat sehari untuk
+                ujian yang harus dikerjakan hari itu juga, dan daftar tetap
+                memaksanya memilih tiga. Batas atas 90 tetap, sama dengan yang
+                dijaga server. */}
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              Berlaku
+              <input
+                type="number"
+                min={1}
+                max={90}
+                value={hari}
+                onChange={(e) => setHari(Number(e.target.value))}
+                aria-label="Masa berlaku tautan, dalam hari"
+                className="w-20 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300"
+              />
+              hari
+            </label>
             <button
               onClick={terbitkan}
               disabled={sedang}
@@ -3349,10 +4075,33 @@ function PanelWa({
         </>
       ) : (
         <>
-          <p className="text-sm font-medium text-brand-800">
-            Tautan sudah diterbitkan, berlaku sampai {hasil.berlakuSampai}. Belum ada yang dikirim —
-            langkah terakhir ada di WhatsApp Anda.
-          </p>
+          {/* Kabar pengirimannya menyebut apa yang BENAR-BENAR terjadi, dan
+              ketiga keadaannya berbeda arti — terkirim, gagal, dan "memang
+              tidak dikirim aplikasi". Menyatukan yang ketiga dengan yang
+              pertama membuat HRD mengira tautannya sudah berangkat. */}
+          {hasil.email ? (
+            hasil.email.terkirim ? (
+              <p className="rounded-xl border border-brand-300 bg-white p-3 text-sm text-brand-800">
+                Tautan diterbitkan dan <strong>sudah dikirim lewat email</strong> ke{' '}
+                {it.applicantEmail}. Berlaku sampai {hasil.berlakuSampai}.
+              </p>
+            ) : (
+              <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                Tautan diterbitkan, tetapi <strong>emailnya tidak terkirim</strong>:{' '}
+                {hasil.email.alasan} Salin tautannya di bawah lalu kirim sendiri, atau kirim ulang
+                dari{' '}
+                <Link href="/hrd/surat" className="font-medium text-brand-700 underline">
+                  Surat belum terkirim
+                </Link>
+                .
+              </p>
+            )
+          ) : (
+            <p className="text-sm font-medium text-brand-800">
+              Tautan sudah diterbitkan, berlaku sampai {hasil.berlakuSampai}. Belum ada yang
+              dikirim — langkah terakhir ada di WhatsApp Anda.
+            </p>
+          )}
 
           <label className="mt-3 block text-xs uppercase tracking-wide text-slate-500">
             Naskah pesan (boleh disunting)
@@ -3427,6 +4176,153 @@ function PanelWa({
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * Link psikotes yang baru terbit, siap dikirim lewat WhatsApp (29 Agustus 2026).
+ *
+ * Sengaja BUKAN `PanelWa` yang dipakai ulang: yang di sana melayani tautan
+ * screening — panel yang bisa menerbitkan ulang, punya peringatan "tautan lama
+ * mati", dan naskahnya bicara soal perjanjian. Di sini linknya sudah terbit
+ * sebelum panel ini muncul, dan menerbitkan ulang bukan tindakan yang boleh
+ * ditawarkan sambil lalu: link tes kedua untuk orang yang sama berarti dua
+ * sesi, dan hasil yang tercatat di sesi yang salah.
+ *
+ * Kesamaannya cuma bentuk — kotak naskah, tombol salin, tombol buka WhatsApp —
+ * dan menyatukan dua hal yang cuma sebentuk berarti tiap perubahan pada salah
+ * satunya harus diperiksa terhadap yang lain.
+ */
+function PanelTesWa({
+  hasil,
+  orang,
+  setNaskah,
+  tutup,
+  salin,
+}: {
+  hasil: { id: string; link: string; berlakuSampai: string; naskah: string };
+  orang: LamaranItem | null;
+  setNaskah: (teks: string) => void;
+  tutup: () => void;
+  salin: (teks: string) => void;
+}) {
+  const nomor = bacaNomor(orang?.phone);
+
+  return (
+    <div className="space-y-4 p-5">
+      <div>
+        <h2 className="font-semibold text-slate-900">Link tes sudah dibuat</h2>
+        <p className="mt-0.5 text-sm text-slate-600">
+          {orang ? (orang.applicantName ?? orang.applicantEmail) : '—'} · berlaku sampai{' '}
+          {hasil.berlakuSampai}
+        </p>
+      </div>
+
+      {/* Dikatakan terang-terangan, bukan disiratkan. HRD yang mengira
+          aplikasi sudah mengirimkan sesuatu tidak akan menekan tombol
+          terakhirnya, dan kandidatnya menunggu tautan yang tidak pernah
+          berangkat. */}
+      <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        <strong>Belum ada yang dikirim.</strong> Aplikasi tidak mengirimkan apa pun lewat
+        WhatsApp — langkah terakhirnya ada di WhatsApp Anda, dan pengiriman ini{' '}
+        <strong>tidak tercatat di mana pun</strong>. Kalau pesannya tidak sampai, tidak ada daftar
+        yang bisa menyebutkannya.
+      </p>
+
+      <div>
+        <label className="block text-xs uppercase tracking-wide text-slate-500">
+          Naskah pesan (boleh disunting)
+        </label>
+        <textarea
+          value={hasil.naskah}
+          onChange={(e) => setNaskah(e.target.value)}
+          rows={12}
+          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300"
+        />
+      </div>
+
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <input
+          readOnly
+          value={hasil.link}
+          onFocus={(e) => e.currentTarget.select()}
+          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs"
+        />
+        <button
+          onClick={() => salin(hasil.link)}
+          className="shrink-0 rounded-lg border border-brand-300 bg-white px-4 py-2 text-sm font-semibold text-brand-700"
+        >
+          Salin link
+        </button>
+      </div>
+
+      {/* Peringatan yang sama dengan tautan screening, dan alasannya sama:
+          tanda tangannya tidak pernah disimpan, jadi link ini benar-benar
+          hilang begitu jendelanya ditutup. */}
+      <p className="text-xs text-amber-800">
+        Link ini <strong>tidak bisa ditampilkan lagi</strong> setelah jendela ditutup — yang
+        tersimpan hanya sidiknya. Salin dulu, atau kirim sekarang.
+      </p>
+
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <button onClick={tutup} className="rounded-lg px-3 py-2 text-sm text-slate-500 underline">
+          Tutup
+        </button>
+        {nomor.ok ? (
+          // Tautan sungguhan, bukan window.open: pemblokir jendela sembulan
+          // menghentikan yang kedua tanpa pemberitahuan, dan yang tampak rusak
+          // adalah tombolnya.
+          <a
+            href={tautanWa(nomor.e164, hasil.naskah)}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700"
+          >
+            Buka WhatsApp ke {nomor.tampil} ↗
+          </a>
+        ) : (
+          // Nomornya TIDAK ditebak — menebak berarti sesekali mengirim link tes
+          // orang ini ke nomor orang lain, dan siapa pun yang memegangnya bisa
+          // mengerjakan tesnya.
+          <span className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            {nomor.alasan} Salin linknya lalu kirim sendiri.
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Peringatan tetap pada setiap jendela pengiriman massal (29 Agustus 2026).
+ *
+ * **Ditulis terang-terangan, bukan dihilangkan diam-diam.** Yang membaca layar
+ * ini baru saja memakai tombol WhatsApp per orang di tab yang sama, jadi
+ * pertanyaan "kenapa di sini tidak ada pilihan WhatsApp" pasti muncul — dan
+ * layar yang tidak menjawabnya membuat orang mengira fiturnya rusak, lalu
+ * mencari-carinya.
+ *
+ * Sebabnya bukan kemalasan: aplikasi ini tidak pernah mengirim WhatsApp
+ * sendiri. Tombol kirim terakhirnya ditekan manusia, jadi "massal" di sana cuma
+ * berarti membuka puluhan jendela WhatsApp sekaligus — dan itu cara paling
+ * mudah mengirim tautan ke orang yang salah.
+ *
+ * Satu komponen, dipakai semua jendela massal: kalimat yang ditulis ulang di
+ * tiap jendela suatu hari ada satu yang berbeda, dan yang berbeda di sini
+ * adalah keterangan tentang hal yang tidak tercatat di mana pun.
+ */
+function PeringatanMassalWa() {
+  return (
+    <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+      <strong>Pengiriman massal hanya lewat email.</strong> WhatsApp tidak bisa diborong — tombol
+      kirim terakhirnya ditekan orang, jadi “massal” di sana berarti membuka puluhan jendela
+      sekaligus. Kalau ada satu-dua orang yang harus lewat WhatsApp, kirimkan lewat menu{' '}
+      <strong>Tindakan</strong> di barisnya masing-masing.
+      <span className="mt-1 block text-xs">
+        Lewat email pengirimannya <strong>tercatat</strong>: yang gagal masuk ke “Surat belum
+        terkirim” dan bisa dikirim ulang. Lewat WhatsApp tidak ada catatan sama sekali.
+      </span>
+    </p>
   );
 }
 

@@ -34,6 +34,26 @@ const isiJadwal = {
   interviewSentAt: true,
   candidate: { select: { fullName: true, email: true } },
   position: { select: { name: true, jabatan: true, posisi: true } },
+  /**
+   * Lamaran yang jadi asal sesi ini — dipakai untuk dua hal, dan keduanya soal
+   * form kandidat yang sekarang berangkat bersama undangan interview.
+   *
+   * `take: 1` sudah cukup: satu sesi hanya pernah punya satu lamaran. Kalau
+   * suatu hari tidak lagi begitu, yang benar bukan menaikkan angkanya melainkan
+   * memutuskan lamaran mana yang formnya — dan itu keputusan orang.
+   */
+  applications: {
+    select: {
+      id: true,
+      screenings: {
+        where: { jenis: 'FORM' },
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+        select: { status: true, expiresAt: true, createdAt: true },
+      },
+    },
+    take: 1,
+  },
 } satisfies Prisma.TestSessionSelect;
 
 export async function GET(_req: Request, { params }: { params: { sessionId: string } }) {
@@ -62,6 +82,19 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
       /** Hanya yang diputuskan lanjut yang boleh dijadwalkan. */
       bolehDijadwalkan: sesi.hiringDecision === 'INTERVIEW',
       smtpSiap: statusPengiriman().smtpSiap,
+      /**
+       * Sesi tanpa lamaran tidak bisa diterbitkan form kandidat — isinya
+       * diambil dari lowongan yang dilamar, dan itu tersimpan di lamarannya.
+       * Dikatakan di layar, bukan dibiarkan tombolnya gagal diam-diam.
+       */
+      bisaKirimForm: sesi.applications.length > 0,
+      /** Tautan form terakhir, kalau sudah pernah ada. `null` = belum pernah. */
+      formSebelumnya: sesi.applications[0]?.screenings[0]
+        ? {
+            status: sesi.applications[0].screenings[0].status,
+            expiresAt: sesi.applications[0].screenings[0].expiresAt.toISOString(),
+          }
+        : null,
       tersimpan: sesi.interviewAt
         ? {
             mulai: untukKotakIsian(sesi.interviewAt),

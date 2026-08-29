@@ -43,11 +43,31 @@ benar adalah dua hal lain, dan keduanya jangan dilanggar:
 - **Aplikasi tidak pernah mengirim WhatsApp sendiri.** Tautan form screening
   dikirim HRD dari WhatsApp-nya sendiri; aplikasi hanya menyiapkan naskah dan
   nomornya. Lihat "Pustaka naskah & form screening" di bawah.
-- **Link tes hanya lewat email, tidak pernah lewat WhatsApp.** Link itu semacam
-  kunci: siapa pun yang memegangnya bisa mengerjakan tes atas nama orang lain.
-  Alamat email sudah terverifikasi sejak melamar; nomor WhatsApp bisa salah
-  ketik atau dipakai bersama. Email juga punya catatan pengiriman — terkirim,
-  gagal, kapan — sedangkan WhatsApp tidak, karena yang menekan kirim manusia.
+- **Link tes boleh lewat WhatsApp sejak 29 Agustus 2026 — atas permintaan HRD
+  yang sudah dikonfirmasi ulang.** Pernyataan lama "link tes hanya lewat email,
+  tidak pernah lewat WhatsApp" **tidak berlaku lagi sebagai larangan**, tapi
+  seluruh alasannya masih benar dan tetap harus terbaca di layar:
+
+  | | Email | WhatsApp |
+  |---|---|---|
+  | Catatan pengiriman | ada — terkirim, gagal, kapan | **tidak ada sama sekali** |
+  | Muncul di "Surat belum terkirim" kalau gagal | ya | **tidak pernah** |
+  | Alamat/nomornya | terverifikasi sejak melamar | bisa salah ketik atau dipakai bersama |
+  | Yang menekan kirim | aplikasi | **manusia** |
+  | Bisa massal | ya | **tidak** |
+
+  Link tes tetap semacam kunci: siapa pun yang memegangnya bisa mengerjakan tes
+  atas nama orang lain. Karena itu naskah WhatsApp-nya (`naskahTesWa()`) **wajib
+  memuat kalimat "mohon tidak diteruskan kepada orang lain"** — `cek:whatsapp`
+  menguncinya. Bawaan di layar tetap **email**, dan WhatsApp hanya bisa dipilih
+  untuk **satu** kandidat: tombol kirim terakhirnya ditekan orang, jadi "massal"
+  di sana cuma berarti membuka puluhan jendela sekaligus.
+
+  Di API itu `kirimEmail` pada `action: 'BUAT_LINK'`, **bawaannya `true`** —
+  pemanggil lama tidak berubah perilakunya. Yang `false` **tidak** dicatat
+  sebagai kegagalan surat; ia dicatat di `review_logs` sebagai "undangan TIDAK
+  dikirim aplikasi", karena mencampurnya membuat daftar "belum terkirim" penuh
+  oleh baris yang tidak menuntut tindakan apa pun.
 
 Pengiriman bisa dimatikan lewat env, dan surat yang sengaja dimatikan **tidak**
 dicatat sebagai kegagalan — mencampurnya membuat daftar "belum terkirim" penuh
@@ -1940,6 +1960,88 @@ orang yang sedang dinilai.
 
 Gaya **tidak menyeberang baris**: satu tanda bintang yang lupa ditutup hanya
 merusak barisnya sendiri, bukan menebalkan sisa perjanjiannya.
+
+#### Tiga tautan yang berangkat terpisah (29 Agustus 2026)
+
+Sejak alurnya dipecah, satu kandidat menerima **tiga** tautan pada waktu yang
+berbeda — dan ketiganya jenis yang berbeda, bukan satu tautan yang isinya
+berubah:
+
+| Tautan | Kapan | Isinya | Tempatnya di layar |
+|---|---|---|---|
+| **Psikotes** | setelah lolos CV | sesi tes (`test_sessions`) | tab Lolos CV, "Kirim link tes" |
+| **Ujian tulis** | setelah lolos psikotes | `jenis = UJIAN` | tab Tes teknis, "Kirim tautan ujian" |
+| **Form kandidat** | bersama undangan interview | naskah + `jenis = FORM` | tab Interview, **di dalam** "Atur jadwal & kirim" |
+
+**Form kandidat TIDAK punya tombolnya sendiri lagi.** `KIRIM_FORM` dibuang dari
+`TINDAKAN_TAB`; penerbitannya jadi bagian dari `action: 'SCHEDULE_INTERVIEW'`
+lewat `sertakanForm`, dan tautannya ikut di badan undangan interview yang sama.
+
+Dua sebabnya, dan yang kedua yang menentukan:
+
+- Dua tindakan terpisah untuk satu langkah berarti urutannya tidak dijaga apa
+  pun — yang sering terjadi jadwalnya terkirim, formnya lupa. Kandidat datang
+  wawancara tanpa data dirinya pernah terisi, dan tidak ada layar yang
+  menyebutkan itu sebelum harinya.
+- Membiarkan keduanya berdampingan justru **lebih buruk daripada sebelumnya**:
+  menerbitkan form dari tombol terpisah SESUDAH undangannya terkirim akan
+  mematikan tautan yang barusan dikirim di dalam undangan itu.
+
+Penerbitannya dikerjakan **di server**, bukan dua panggilan dari layar. Kalau
+layar yang menjahitnya, tautannya harus singgah di browser dulu supaya bisa
+ditempel ke surat — dan yang singgah di layar lebih mudah bocor. Dua panggilan
+juga bisa putus di tengah: yang tertinggal jadi tautan form yang terbit tanpa
+satu pun surat yang menyebutkannya.
+
+Kegagalan menerbitkan form **tidak** membatalkan jadwalnya: jadwal sudah
+tersimpan lebih dulu, dan membatalkannya karena paket form lowongannya
+bermasalah berarti kandidat kehilangan jadwal karena hal yang tidak ada
+hubungannya. Suratnya tetap berangkat tanpa form, dan sebabnya masuk ke `note`.
+
+##### Membuka kembali tautan yang kedaluwarsa, TANPA tautan baru
+
+`POST /api/hrd/screening/tautan/[id]` dengan `action: 'BUKA_KEMBALI'`. Aturannya
+di `src/lib/tautan-buka.ts`, **murni**, diuji `npm run cek:screening`.
+
+Bisa dikerjakan karena `KEDALUWARSA` bukan nilai status — ia turunan dari
+`expires_at` dibandingkan jam sekarang. Tautannya sendiri tidak berubah: tanda
+tangannya HMAC atas `tokenId` yang tersimpan, dan barisnya masih ada.
+
+| | Terbitkan ulang | Buka kembali |
+|---|---|---|
+| Tautan lama | **mati** | tetap hidup |
+| Isian yang sedang diketik kandidat | hilang | utuh |
+| Naskah & daftar form | dibekukan ulang | tetap yang lama |
+| Kandidat perlu tautan baru | ya | **tidak** |
+
+**Yang bisa dibuka hanya yang BELUM DIJAWAB.** Sekali dijawab, kiriman kedua
+memang ditolak — jadi membuka kembali tautan yang sudah dijawab tidak
+mengembalikan apa pun, ia cuma memberi kandidat halaman yang menolaknya. Yang
+benar untuk kasus itu tautan baru, dan jawaban lamanya tetap tersimpan.
+
+Yang **belum kedaluwarsa** tidak ditolak: memajukan tanggal pada tautan yang
+masih hidup adalah cara HRD memperpanjang tenggat yang terlanjur terlalu
+pendek, dan menolaknya berarti menyuruh dia menunggu tautannya mati dulu.
+
+Tiga hal yang jangan diubah tanpa membaca ini:
+
+- **Tanggalnya MUTLAK, bukan "+N hari"** — sama seperti `bukaKembaliSesi()`, dan
+  memakai `periksaTanggalBuka()` yang sama, jadi tanggal yang tidak ada di
+  kalender ikut ditolak.
+- **Alasannya TIDAK wajib**, menyimpang dari `bukaKembaliSesi()`. Di sana wajib
+  karena membuka kembali sesi tes berarti memberi satu orang waktu tambahan pada
+  angka yang disandingkan dengan orang lain. Di sini tidak ada angka yang
+  disandingkan: form screening dan ujian tulis tidak dihitung waktunya. Kotak
+  alasan wajib untuk hal yang tidak menuntut pembelaan cuma membuat orang
+  mengetik "perpanjang" seratus kali.
+- **Isi tautannya TIDAK dibaca ulang** dari paket lowongan. Kalau ikut
+  diperbarui, orang yang menerima tautannya minggu lalu tiba-tiba menjawab
+  pertanyaan yang baru ditambahkan sesudahnya, dan jawaban dua pelamar untuk
+  lowongan yang sama berhenti bisa disandingkan.
+
+Masa berlakunya sekarang **angka bebas 1–90 hari**, bukan daftar 3/7/14/30.
+Batas bawah 1 hari diminta HRD untuk ujian yang harus dikerjakan hari itu juga;
+daftar tetap memaksanya memilih tiga.
 
 #### Tautan screening & jawaban kandidat (20 Agustus 2026)
 

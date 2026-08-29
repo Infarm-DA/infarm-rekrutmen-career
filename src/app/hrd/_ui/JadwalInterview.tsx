@@ -32,6 +32,10 @@ export type JadwalSesi = {
   posisi: string | null;
   bolehDijadwalkan: boolean;
   smtpSiap: boolean;
+  /** Sesi tanpa lamaran tidak punya lowongan, jadi formnya tidak bisa disusun. */
+  bisaKirimForm: boolean;
+  /** Tautan form kandidat terakhir. `null` = belum pernah diterbitkan. */
+  formSebelumnya: { status: 'MENUNGGU' | 'SETUJU' | 'TIDAK_BERSEDIA'; expiresAt: string } | null;
   tersimpan: {
     mulai: string;
     mulaiTeks: string;
@@ -73,6 +77,21 @@ export default function JadwalInterview({
   const [error, setError] = useState<string | null>(null);
 
   /**
+   * Form kandidat ikut atau tidak (29 Agustus 2026).
+   *
+   * Dicentang lebih dulu kalau kandidatnya belum pernah menerima formnya —
+   * itulah jalur utamanya, dan tahap ini memang tempat formnya berangkat.
+   * Kalau sudah pernah, sengaja TIDAK dicentang: menerbitkan yang baru
+   * mematikan tautan lama, dan HRD yang cuma menggeser jamnya tidak boleh
+   * membuang isian yang sedang diketik kandidat tanpa memilihnya sendiri.
+   */
+  const [sertakanForm, setSertakanForm] = useState(
+    jadwal.bisaKirimForm && jadwal.formSebelumnya === null,
+  );
+  const [formHari, setFormHari] = useState(14);
+  const formSudahDijawab = jadwal.formSebelumnya?.status === 'SETUJU';
+
+  /**
    * Alamat pewawancara dipisah koma. Dibersihkan di sini supaya kesalahan ketik
    * yang paling umum — spasi berlebih dan koma di ujung — tidak jadi alasan
    * seluruh penyimpanan ditolak server.
@@ -106,6 +125,12 @@ export default function JadwalInterview({
         catatan: catatan.trim() || undefined,
         tamu: daftarTamu,
         kirim,
+        // Formnya hanya boleh ikut kalau undangannya memang dikirim: tautan
+        // yang terbit tanpa satu pun surat yang menyebutkannya adalah tautan
+        // yang tidak pernah sampai ke siapa pun, dan masa berlakunya sudah
+        // mulai berjalan.
+        sertakanForm: kirim && sertakanForm,
+        formValidForDays: formHari,
       }),
     });
     const json = await res.json().catch(() => ({}));
@@ -120,12 +145,16 @@ export default function JadwalInterview({
     // harus mengatakan itu apa adanya — kalau ditulis "tersimpan" saja, HRD
     // mengira kandidat sudah tahu jadwalnya.
     const email = json.email as HasilKirim | undefined;
+    // Formnya disebut terpisah dari jadwalnya: keduanya bisa berbeda nasib —
+    // undangan terkirim sementara formnya gagal diterbitkan. Kabar yang
+    // menggabungkannya jadi satu kalimat membuat HRD mengira dua-duanya beres.
+    const ikutForm = kirim && sertakanForm ? ' Form kandidat ikut di dalam undangannya.' : '';
     selesai(
       !kirim
-        ? 'Jadwal tersimpan. Undangannya BELUM dikirim — kandidat belum tahu jadwalnya.'
+        ? 'Jadwal tersimpan. Undangannya BELUM dikirim — kandidat belum tahu jadwalnya, dan form kandidat belum diterbitkan.'
         : email && !email.terkirim
           ? `Jadwal tersimpan, tetapi undangannya tidak terkirim: ${email.alasan} Kabari kandidat sendiri.`
-          : 'Jadwal tersimpan dan undangannya terkirim ke kandidat.',
+          : `Jadwal tersimpan dan undangannya terkirim ke kandidat.${ikutForm}`,
     );
   }
 
@@ -288,6 +317,85 @@ export default function JadwalInterview({
             className={kotak}
           />
         </div>
+
+        {/* ------------------------------------------- FORM KANDIDAT
+
+            Digabung ke jendela ini (29 Agustus 2026), menggantikan tombol
+            "Kirim form kandidat" yang berdiri sendiri di menu Tindakan.
+
+            Alasannya bukan kerapian: dua tindakan terpisah untuk satu langkah
+            yang sama berarti urutan antar keduanya tidak dijaga apa pun — dan
+            yang sering terjadi jadwalnya terkirim, formnya lupa. Kandidat
+            datang wawancara tanpa data dirinya pernah terisi, dan tidak ada
+            layar yang menyebutkan itu sebelum harinya. */}
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <p className={judulKecil}>Form kandidat</p>
+
+          {!jadwal.bisaKirimForm ? (
+            <p className="mt-2 text-xs text-slate-600">
+              Sesi ini tidak terhubung ke lamaran mana pun, jadi form kandidatnya tidak bisa
+              disusun — isinya diambil dari lowongan yang dilamar. Jadwalnya tetap bisa dikirim.
+            </p>
+          ) : (
+            <>
+              {jadwal.formSebelumnya && (
+                <p
+                  className={`mt-2 rounded-lg border p-2 text-xs ${
+                    formSudahDijawab
+                      ? 'border-brand-200 bg-brand-50 text-brand-800'
+                      : 'border-amber-300 bg-amber-50 text-amber-900'
+                  }`}
+                >
+                  {formSudahDijawab ? (
+                    <>
+                      Kandidat ini <strong>sudah mengisi</strong> form kandidatnya. Menerbitkan yang
+                      baru berarti dia diminta mengisi ulang dari kosong.
+                    </>
+                  ) : (
+                    <>
+                      Kandidat ini <strong>sudah pernah</strong> dikirimi form kandidat.
+                      Menerbitkan yang baru <strong>mematikan tautan yang lama</strong> — kalau dia
+                      sedang mengisinya, isiannya hilang.
+                    </>
+                  )}
+                </p>
+              )}
+
+              <label className="mt-2 flex cursor-pointer items-start gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={sertakanForm}
+                  disabled={!kirim}
+                  onChange={(e) => setSertakanForm(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-brand-600"
+                />
+                <span>
+                  Sertakan <strong>tautan form kandidat</strong> di undangan yang sama.
+                  <span className="mt-0.5 block text-xs text-slate-500">
+                    Satu surat, satu tautan — bukan surat kedua. Dua surat untuk satu orang berarti
+                    satu di antaranya pasti ada yang lupa dibuka.
+                    {!kirim && ' Tidak bisa dicentang selama undangannya tidak dikirim.'}
+                  </span>
+                </span>
+              </label>
+
+              {sertakanForm && kirim && (
+                <label className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                  Form bisa diisi selama
+                  <input
+                    type="number"
+                    min={1}
+                    max={90}
+                    value={formHari}
+                    onChange={(e) => setFormHari(Number(e.target.value))}
+                    className="w-20 rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm"
+                  />
+                  hari sejak dikirim.
+                </label>
+              )}
+            </>
+          )}
+        </div>
       </div>
 
       {/* -------------------------------------------------------- TOMBOL */}
@@ -329,13 +437,22 @@ export default function JadwalInterview({
             disabled={!bisaSimpan || !jadwal.bolehDijadwalkan}
             className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
           >
+            {/* Tulisannya menyebut APA YANG BENAR-BENAR AKAN TERKIRIM. Tombol
+                yang cuma berbunyi "kirim undangan" sementara formnya ikut
+                membuat orang mengira formnya belum berangkat, lalu dia
+                menerbitkannya sekali lagi — dan yang kedua mematikan yang
+                pertama. */}
             {sibuk
               ? 'Menyimpan…'
-              : kirim
-                ? t
-                  ? 'Simpan & kirim ulang undangan'
-                  : 'Simpan & kirim undangan'
-                : 'Simpan jadwalnya saja'}
+              : !kirim
+                ? 'Simpan jadwalnya saja'
+                : sertakanForm
+                  ? t
+                    ? 'Simpan & kirim ulang undangan + form'
+                    : 'Simpan & kirim undangan + form'
+                  : t
+                    ? 'Simpan & kirim ulang undangan'
+                    : 'Simpan & kirim undangan'}
           </button>
         </div>
       </div>

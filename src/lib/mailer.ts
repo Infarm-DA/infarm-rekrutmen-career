@@ -364,6 +364,17 @@ export async function kirimJadwalInterview(args: {
   posisi: string | null;
   /** Alamat halaman sesi di dashboard, untuk membaca hasil tes sebelum bertemu. */
   tautanSesi?: string | null;
+  /**
+   * Tautan **form kandidat**, kalau diterbitkan bersama undangan ini
+   * (29 Agustus 2026). Null = tidak disertakan.
+   *
+   * Ikut di surat yang SAMA, bukan surat kedua. Dua surat untuk satu orang
+   * berarti satu di antaranya pasti ada yang lupa dibuka — dan yang datang
+   * wawancara tanpa data dirinya terisi bukan orang yang tidak memenuhi syarat.
+   */
+  tautanForm?: string | null;
+  /** Sampai kapan form itu bisa diisi. Ditulis terang-terangan dalam WIB. */
+  formSampai?: Date | null;
   /** Penanda tetap acara & nomor revisinya, dari sesi yang bersangkutan. */
   uid: string;
   revisi: number;
@@ -431,6 +442,30 @@ export async function kirimJadwalInterview(args: {
       ...rincianKandidat,
       '',
       ...(args.catatan ? [args.catatan, ''] : []),
+      // Form kandidat, kalau ikut. Ditaruh SEBELUM keterangan berkas jadwal
+      // supaya tidak tenggelam di ekor surat: yang perlu dikerjakan kandidat
+      // sebelum hari H adalah ini, bukan menambahkan acara ke kalendernya.
+      ...(args.tautanForm
+        ? [
+            'Sebelum hari tersebut, mohon Bapak/Ibu melengkapi formulir data kandidat',
+            'melalui tautan berikut:',
+            '',
+            `  ${args.tautanForm}`,
+            ...(args.formSampai
+              ? [
+                  '',
+                  `  Mohon diisi paling lambat ${new Intl.DateTimeFormat('id-ID', {
+                    dateStyle: 'long',
+                    timeZone: 'Asia/Jakarta',
+                  }).format(args.formSampai)}.`,
+                ]
+              : []),
+            '',
+            'Tautan tersebut hanya berlaku untuk Bapak/Ibu, mohon tidak diteruskan',
+            'kepada orang lain.',
+            '',
+          ]
+        : []),
       'Undangan ini disertai berkas jadwal. Apabila Bapak/Ibu membuka email melalui',
       'Gmail, jadwalnya dapat langsung ditambahkan ke Google Calendar lewat tombol',
       'yang muncul di atas pesan ini.',

@@ -16,10 +16,10 @@ import {
   setJadwalInterview,
 } from '@/lib/sessions';
 import { setHasilInterview, setOnboarding, setPenawaran } from '@/lib/pipeline';
-import { kirimJadwalInterview, kirimPenolakan } from '@/lib/mailer';
+import { kirimPenolakan } from '@/lib/mailer';
 import { bacaWaktuWib } from '@/lib/kalender';
-import { env, readSmtpEnv } from '@/lib/env';
 import { catatKirim } from '@/lib/pengiriman';
+import { kirimUndanganInterview } from '@/lib/undangan-interview';
 
 /**
  * Kendali HRD atas sesi yang sudah terlanjur dibuat: batalkan, aktifkan lagi,
@@ -77,6 +77,55 @@ const bodySchema = z.discriminatedUnion('action', [
      * menerima undangan yang sebentar lagi ditarik lagi.
      */
     kirim: z.boolean().default(true),
+    /**
+     * Terbitkan **form kandidat** sekalian, dan sertakan tautannya di undangan
+     * yang sama (29 Agustus 2026).
+     *
+     * Ini yang membuat "atur jadwal" dan "kirim form kandidat" jadi SATU
+     * tombol. Sebelumnya dua tindakan terpisah di menu yang sama, dan urutan
+     * antar keduanya tidak dijaga apa pun — yang sering terjadi: jadwalnya
+     * terkirim, formnya lupa. Kandidat datang wawancara tanpa data dirinya
+     * pernah terisi, dan tidak ada layar yang menyebutkan itu sebelum harinya.
+     *
+     * Dikerjakan di SERVER, bukan dengan dua panggilan dari layar. Kalau layar
+     * yang menjahitnya, tautannya harus melewati browser dulu supaya bisa
+     * ditempel ke surat — dan tautan yang sudah singgah di layar lebih mudah
+     * bocor daripada yang tidak pernah keluar dari server. Selain itu dua
+     * panggilan bisa putus di tengah: yang tertinggal jadi tautan form yang
+     * terbit tanpa ada satu pun surat yang menyebutkannya.
+     *
+     * Bawaannya **false** supaya pemanggil lama — panel jadwal di halaman
+     * sesi — tidak berubah perilakunya.
+     */
+    sertakanForm: z.boolean().default(false),
+    /** Masa berlaku form kandidat, hanya dipakai kalau `sertakanForm`. */
+    formValidForDays: z.number().int().min(1).max(90).default(14),
+  }),
+
+  /**
+   * Mengirim undangan interview yang jadwalnya SUDAH tersimpan (29 Agustus
+   * 2026) — inilah yang membuat pengiriman massal mungkin.
+   *
+   * Alurnya yang diminta HRD: jadwalkan semua orang dulu satu per satu (jamnya
+   * memang berbeda-beda), simpan tanpa mengirim, lalu kirim undangannya
+   * sekaligus dari tab Interview.
+   *
+   * **Sengaja BUKAN memanggil `SCHEDULE_INTERVIEW` lagi.** Fungsi itu
+   * menaikkan nomor revisi undangan kalender tiap kali dipanggil — jadi
+   * kandidat yang jadwalnya tidak berubah sedikit pun akan menerima surat
+   * berjudul "Perubahan Jadwal Interview" beserta acara kalender bernomor
+   * revisi baru, lalu mencari-cari apa yang berubah. Yang di sini tidak
+   * menyentuh jadwalnya sama sekali.
+   *
+   * Aturan "tidak ada dua jalan tulis untuk satu hal" tetap dijaga: yang
+   * MENETAPKAN jadwal cuma `setJadwalInterview()`, dan yang MENGIRIM cuma
+   * `kirimUndanganInterview()`. Kedua action di berkas ini memakai keduanya,
+   * tidak ada yang menyalin.
+   */
+  z.object({
+    action: z.literal('KIRIM_UNDANGAN'),
+    sertakanForm: z.boolean().default(true),
+    formValidForDays: z.number().int().min(1).max(90).default(14),
   }),
 
   /**
@@ -401,99 +450,56 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           break;
         }
 
-        const tujuan = await prisma.testSession.findUniqueOrThrow({
-          where: { id: params.sessionId },
-          select: {
-            invitedEmail: true,
-            candidate: {
-              select: { fullName: true, email: true, phone: true, positionApplied: true },
-            },
-            applications: { select: { positionApplied: true }, take: 1 },
-          },
-        });
-        const ke = tujuan.invitedEmail ?? tujuan.candidate?.email ?? null;
-
-        if (!ke) {
-          note += ' Undangan tidak dikirim: kandidat tidak punya alamat email.';
-          break;
-        }
-
-        /**
-         * Penerima surat internal: pewawancara yang diketik HRD, ditambah alamat
-         * pengirim aplikasi sendiri.
-         *
-         * Alamat sendiri disertakan bukan sekadar sebagai arsip — ia ikut
-         * tercatat sebagai peserta pada undangan kalendernya, sehingga jadwal
-         * yang sama muncul di kalender kotak surat HRD. Tanpa itu, satu-satunya
-         * yang memegang jadwalnya di kalender adalah kandidat.
-         */
-        const smtp = readSmtpEnv();
-        const tembusan = Array.from(
-          new Set(
-            [...body.tamu.map((t) => t.toLowerCase().trim()), smtp?.SMTP_FROM_EMAIL ?? null]
-              .filter((v): v is string => Boolean(v))
-              // Kandidat sudah menerima suratnya sendiri; jangan sampai dobel.
-              .filter((v) => v !== ke.toLowerCase()),
-          ),
-        );
-
-        const hasil = await kirimJadwalInterview({
-          ke,
-          nama: tujuan.candidate?.fullName ?? null,
-          telepon: tujuan.candidate?.phone ?? null,
-          tembusan,
-          mulai,
-          menit: body.menit,
-          lokasi: body.lokasi?.trim() || null,
-          pewawancara: body.pewawancara?.trim() || null,
-          catatan: body.catatan?.trim() || null,
-          posisi:
-            tujuan.candidate?.positionApplied ?? tujuan.applications[0]?.positionApplied ?? null,
-          tautanSesi: `${env.APP_BASE_URL}/hrd/sessions/${params.sessionId}`,
-          uid: session.interviewUid!,
-          revisi: session.interviewRevision,
+        // Bagian KIRIMNYA dipisah ke satu fungsi supaya jalur massal memakai
+        // yang persis sama. Salinan sepanjang seratus baris pasti menyimpang,
+        // dan yang menyimpang di sini adalah isi surat yang diterima pelamar.
+        const kirimHasil = await kirimUndanganInterview({
+          sessionId: params.sessionId,
+          olehId: user.id,
+          sertakanForm: body.sertakanForm,
+          formValidForDays: body.formValidForDays,
           perubahan,
         });
+        note += ' ' + kirimHasil.catatan;
+        payload = { ...payload, email: kirimHasil.email, emailInternal: kirimHasil.emailInternal };
+        break;
+      }
 
-        // Ditandai terkirim kalau KANDIDAT menerimanya. Surat internal yang gagal
-        // merepotkan, tapi tidak membuat kandidat kehilangan jadwalnya.
-        if (hasil.kandidat.terkirim) {
-          await prisma.testSession.update({
-            where: { id: params.sessionId },
-            data: { interviewSentAt: new Date() },
-          });
-        }
-
-        await catatKirim({
-          jenis: JenisSurat.JADWAL_INTERVIEW,
-          sasaranId: params.sessionId,
-          tujuan: ke,
-          hasil: hasil.kandidat,
-          testSessionId: params.sessionId,
+      case 'KIRIM_UNDANGAN': {
+        // `perubahan` dibaca dari apakah undangannya PERNAH terkirim. Pada
+        // pengiriman massal ini hampir selalu false — jadwalnya baru disimpan
+        // tanpa dikirim — tapi tombolnya juga dipakai mengirim ulang, dan di
+        // situ suratnya memang harus berjudul "Perubahan Jadwal".
+        const sebelumKirim = await prisma.testSession.findUnique({
+          where: { id: params.sessionId },
+          select: { interviewSentAt: true, interviewAt: true },
         });
-        if (hasil.internal) {
-          await catatKirim({
-            jenis: JenisSurat.JADWAL_INTERVIEW_INTERNAL,
-            sasaranId: params.sessionId,
-            tujuan: tembusan.join(', '),
-            hasil: hasil.internal,
-            testSessionId: params.sessionId,
-          });
+        if (!sebelumKirim?.interviewAt) {
+          return NextResponse.json(
+            {
+              message:
+                'Jadwal interviewnya belum diatur, jadi belum ada undangan yang bisa dikirim. ' +
+                'Atur jadwalnya dulu lewat tombol “Atur jadwal”.',
+            },
+            { status: 409 },
+          );
         }
 
-        payload = { ...payload, email: hasil.kandidat, emailInternal: hasil.internal };
-        note +=
-          ' ' +
-          (hasil.kandidat.terkirim
-            ? `Undangan dikirim ke ${ke}.`
-            : `Undangan TIDAK terkirim ke ${ke} — ${hasil.kandidat.alasan}`);
-        if (hasil.internal) {
-          note +=
-            ' ' +
-            (hasil.internal.terkirim
-              ? `Pemberitahuan internal dikirim ke ${tembusan.join(', ')}.`
-              : `Pemberitahuan internal TIDAK terkirim ke ${tembusan.join(', ')} — ${hasil.internal.alasan}`);
-        }
+        const kirim = await kirimUndanganInterview({
+          sessionId: params.sessionId,
+          olehId: user.id,
+          sertakanForm: body.sertakanForm,
+          formValidForDays: body.formValidForDays,
+          perubahan: sebelumKirim.interviewSentAt !== null,
+        });
+
+        // Kegagalan kirim TIDAK dijadikan error HTTP: pada pengiriman massal,
+        // satu surat yang gagal tidak boleh menghentikan sisanya, dan yang
+        // gagal sudah tercatat di "Surat belum terkirim". Yang benar-benar
+        // menghentikan cuma keadaan yang tidak bisa dikirim sama sekali —
+        // jadwal yang belum ada, di atas.
+        note = kirim.catatan;
+        payload = { email: kirim.email, emailInternal: kirim.emailInternal };
         break;
       }
 

@@ -51,14 +51,44 @@ const isiHasil = {
     orderBy: { receivedAt: 'desc' },
     take: 1,
     select: {
+      /**
+       * `take: 4`, BUKAN 1 (29 Agustus 2026).
+       *
+       * Sejak tautannya dipecah jadi FORM dan UJIAN, satu orang memegang dua
+       * baris. `take: 1` mengambil yang paling akhir diterbitkan — dan karena
+       * form kandidat sekarang berangkat bersama undangan interview, yang
+       * paling akhir hampir selalu FORM. Akibatnya tab "Ujian tulis" menyaring
+       * jawaban ujian dari baris yang tidak pernah memuat ujian, lalu tampil
+       * kosong **tanpa satu pun error** — ujian yang sudah dikerjakan orang
+       * terbaca seolah tidak pernah ada.
+       *
+       * Empat cukup untuk dua jenis beserta satu penerbitan ulang masing-masing.
+       */
       screenings: {
         orderBy: { createdAt: 'desc' },
-        take: 1,
-        select: { id: true, status: true },
+        take: 4,
+        select: { id: true, status: true, jenis: true },
       },
     },
   },
 } satisfies Prisma.TestSessionSelect;
+
+/**
+ * Jawaban terakhir yang benar-benar MASUK untuk satu jenis tautan.
+ *
+ * Ditulis sekali karena dipakai dua kali — form dan ujian. Kalau masing-masing
+ * menyaringnya sendiri, suatu hari salah satunya lupa memeriksa `SETUJU`, dan
+ * yang terjadi adalah tab yang mengajak dibuka lalu ternyata kosong.
+ *
+ * Daftarnya sudah urut terbaru dulu, jadi `find` yang pertama cocok memang yang
+ * paling akhir diterbitkan.
+ */
+function jawabanTerakhir(
+  daftar: { id: string; status: string; jenis: string }[],
+  jenis: 'FORM' | 'UJIAN',
+): string | null {
+  return daftar.find((s) => s.jenis === jenis && s.status === 'SETUJU')?.id ?? null;
+}
 
 export async function GET(_req: Request, { params }: { params: { sessionId: string } }) {
   const user = await getApiHrdUser();
@@ -123,10 +153,13 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
       // Hanya jawaban yang benar-benar MASUK yang punya isi untuk dibaca.
       // Tautan yang belum dijawab tidak diberi tab — tab kosong mengajak orang
       // membukanya lalu menemukan tidak ada apa-apa.
-      screeningId:
-        sesi.applications[0]?.screenings[0]?.status === 'SETUJU'
-          ? sesi.applications[0].screenings[0].id
-          : null,
+      //
+      // DUA id, bukan satu: form kandidat dan ujian tulis sekarang dua baris
+      // yang berdiri sendiri, dan satu id berarti salah satunya tidak pernah
+      // terbaca. Yang diambil selalu yang PALING AKHIR per jenis — penerbitan
+      // ulang mematikan yang lama, jadi yang lama bukan jawaban yang dicari.
+      screeningId: jawabanTerakhir(sesi.applications[0]?.screenings ?? [], 'FORM'),
+      ujianId: jawabanTerakhir(sesi.applications[0]?.screenings ?? [], 'UJIAN'),
       tes,
     },
   });

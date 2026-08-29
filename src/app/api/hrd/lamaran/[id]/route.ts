@@ -99,6 +99,29 @@ const bodySchema = z.discriminatedUnion('action', [
      * berasal dari orang, bukan dari tebakan mesin.
      */
     positionApplied: z.string().max(120).optional(),
+    /**
+     * Kirimkan undangan tesnya lewat email (29 Agustus 2026).
+     *
+     * Bawaannya **true**, berbeda dari `kirimEmail` pada tautan screening yang
+     * bawaannya false: pengiriman lewat email sudah jadi perilaku jalur ini
+     * sejak awal, dan pemanggil lama tidak boleh berubah artinya karena kolom
+     * baru ditambahkan. Yang meminta jalur lain menyebutkannya.
+     *
+     * `false` berarti HRD akan mengirimkan sendiri lewat WhatsApp — linknya
+     * dikembalikan ke layar dan **hanya di sana**, sama seperti biasa.
+     *
+     * **Ini menyimpang dari aturan lama "link tes hanya lewat email".** Yang
+     * ditukar nyata dan harus tetap terbaca: email punya catatan pengiriman
+     * (terkirim, gagal, kapan) dan alamatnya sudah terverifikasi sejak
+     * melamar, sedangkan WhatsApp tidak punya keduanya — nomor bisa salah
+     * ketik atau dipakai bersama, dan yang menekan kirim manusia, jadi
+     * aplikasi tidak pernah tahu pesannya sampai atau tidak. Diminta HRD
+     * secara eksplisit dan dikonfirmasi ulang setelah diangkat.
+     *
+     * Karena tidak tercatat, jalur WhatsApp **tidak bisa dijalankan massal** —
+     * itu dijaga di layar, tempat tombol kirimnya memang ditekan satu-satu.
+     */
+    kirimEmail: z.boolean().default(true),
   }),
 ]);
 
@@ -325,13 +348,24 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           distinct: ['code'],
           select: { name: true },
         });
-        const email = await kirimUndanganTest({
-          ke: lamaran.applicantEmail,
-          nama: lamaran.applicantName,
-          link,
-          berlakuSampai: expiresAt,
-          namaTest: namaTest.map((t) => t.name),
-        });
+        /**
+         * `null` = memang tidak diminta dikirim; HRD mengirimkannya sendiri
+         * lewat WhatsApp dari layar.
+         *
+         * Dibedakan dari kegagalan dengan sengaja: surat yang **sengaja tidak
+         * dikirim** tidak boleh masuk daftar "Surat belum terkirim". Kalau
+         * dicampur, daftar itu penuh oleh baris yang tidak menuntut tindakan
+         * apa pun, dan yang benar-benar gagal tenggelam di antaranya.
+         */
+        const email = body.kirimEmail
+          ? await kirimUndanganTest({
+              ke: lamaran.applicantEmail,
+              nama: lamaran.applicantName,
+              link,
+              berlakuSampai: expiresAt,
+              namaTest: namaTest.map((t) => t.name),
+            })
+          : null;
 
         /**
          * Masa berlaku baru mulai berjalan sekarang, bukan sejak sesi dibuat.
@@ -340,27 +374,35 @@ export async function POST(req: Request, { params }: { params: { id: string } })
          * dari waktu pembuatan tetap berlaku sebagai pengaman, dan hitungannya
          * baru diperbarui ketika undangan itu benar-benar terkirim.
          */
-        const berlakuSampai = email.terkirim
+        const berlakuSampai = email?.terkirim
           ? ((await tandaiUndanganTerkirim(session.id)) ?? expiresAt)
           : expiresAt;
 
-        await catatKirim({
-          jenis: JenisSurat.UNDANGAN_TEST,
-          sasaranId: session.id,
-          tujuan: lamaran.applicantEmail,
-          hasil: email,
-          testSessionId: session.id,
-          applicationId: lamaran.id,
-        });
+        if (email) {
+          await catatKirim({
+            jenis: JenisSurat.UNDANGAN_TEST,
+            sasaranId: session.id,
+            tujuan: lamaran.applicantEmail,
+            hasil: email,
+            testSessionId: session.id,
+            applicationId: lamaran.id,
+          });
+        }
 
         await prisma.reviewLog.create({
           data: {
             testSessionId: session.id,
             reviewerId: user.id,
             action: ReviewAction.COMMENT,
-            note: email.terkirim
-              ? `Undangan test dikirim ke ${lamaran.applicantEmail}.`
-              : `Undangan test TIDAK terkirim ke ${lamaran.applicantEmail} — ${email.alasan}`,
+            note: !email
+              ? // Dicatat terang-terangan bahwa aplikasi TIDAK mengirim apa pun.
+                // Kalau tidak, jejaknya terbaca seolah undangannya sudah lewat
+                // jalur biasa — padahal apakah pesannya sampai atau tidak, di
+                // jalur WhatsApp tidak pernah ada yang tahu.
+                `Link test dibuat, undangan TIDAK dikirim aplikasi — akan dikirim HRD lewat WhatsApp.`
+              : email.terkirim
+                ? `Undangan test dikirim ke ${lamaran.applicantEmail}.`
+                : `Undangan test TIDAK terkirim ke ${lamaran.applicantEmail} — ${email.alasan}`,
           },
         });
 
@@ -370,7 +412,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           sessionId: session.id,
           link,
           expiresAt: berlakuSampai,
-          terkirim: email.terkirim,
+          /** `null` = memang tidak diminta dikirim, bukan gagal. */
+          terkirim: email ? email.terkirim : null,
           email,
         });
       }

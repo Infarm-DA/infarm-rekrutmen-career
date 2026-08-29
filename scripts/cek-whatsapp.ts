@@ -13,7 +13,7 @@
  * nomor yang HARUS DITOLAK.
  */
 
-import { bacaNomor, naskahScreeningWa, tautanWa } from '../src/lib/whatsapp';
+import { bacaNomor, naskahScreeningWa, naskahTesWa, tautanWa } from '../src/lib/whatsapp';
 
 let lolos = 0;
 let gagal = 0;
@@ -194,6 +194,65 @@ sama(
     berlakuSampai: '3 September 2026',
   }).includes('perjanjian awal kerja'),
   true,
+);
+
+// ============================================================
+// NASKAH LINK PSIKOTES (29 Agustus 2026)
+// ============================================================
+//
+// Ada sejak HRD meminta setiap tautan punya pilihan WhatsApp atau email. Yang
+// dijaga di sini sama dengan naskah screening: pengirimnya jelas, tanggal batas
+// ditulis terang-terangan, dan tautannya disebut hanya untuk orang itu.
+
+console.log('\nNaskah link psikotes:');
+
+const pesanTes = naskahTesWa({
+  nama: 'Ainur',
+  posisi: 'Data Analyst',
+  tautan: 'https://rekrutmen.infarm.co.id/t/xyz',
+  berlakuSampai: '3 September 2026',
+  namaTest: ['Tes Kraepelin', 'CFIT'],
+});
+
+sama('menyapa dengan namanya', pesanTes.startsWith('Halo Ainur,'), true);
+sama('menyebut posisinya', pesanTes.includes('Data Analyst'), true);
+sama('tautannya ada', pesanTes.includes('https://rekrutmen.infarm.co.id/t/xyz'), true);
+sama('tanggal batas ditulis', pesanTes.includes('3 September 2026'), true);
+sama('nama testnya disebut', pesanTes.includes('Tes Kraepelin, CFIT'), true);
+sama('pengirimnya jelas', pesanTes.includes('Tim Rekrutmen Infarm'), true);
+
+// Link tes semacam kunci: siapa pun yang memegangnya bisa mengerjakan tes atas
+// nama orang lain. Kalimat itu HARUS ada — tanpa peringatan, tautannya
+// diteruskan ke grup pencari kerja tanpa ada yang merasa melakukan kesalahan.
+sama(
+  'memperingatkan supaya tidak diteruskan',
+  pesanTes.includes('tidak diteruskan kepada orang lain'),
+  true,
+);
+
+// Tanpa nama, sapaannya tetap sopan dan tidak berbunyi "Halo null,".
+sama(
+  'tanpa nama tetap tersapa',
+  naskahTesWa({
+    nama: null,
+    posisi: null,
+    tautan: 'https://x/t/1',
+    berlakuSampai: '3 September 2026',
+  }).startsWith('Halo,'),
+  true,
+);
+
+// Daftar test boleh kosong — paket lowongannya mungkin belum terbaca layar, dan
+// baris "Tes yang dikerjakan: ." yang kosong lebih buruk daripada tidak ada.
+sama(
+  'tanpa daftar test, barisnya tidak muncul',
+  naskahTesWa({
+    nama: 'Ainur',
+    posisi: null,
+    tautan: 'https://x/t/1',
+    berlakuSampai: '3 September 2026',
+  }).includes('Tes yang dikerjakan'),
+  false,
 );
 
 console.log('');

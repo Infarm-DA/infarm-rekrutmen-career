@@ -168,6 +168,54 @@ export function naskahScreeningWa(args: {
 }
 
 /**
+ * Naskah pesan pengantar **link psikotes** (29 Agustus 2026).
+ *
+ * Ada karena HRD meminta setiap tautan punya pilihan WhatsApp atau email — dan
+ * pesan yang ditulis ulang tiap kali adalah pesan yang suatu hari lupa menyebut
+ * tanggal batasnya.
+ *
+ * Yang ditukar dengan memakai jalur ini harus tetap terbaca oleh yang
+ * memutuskan: WhatsApp **tidak punya catatan pengiriman**. Aplikasi tidak
+ * pernah tahu pesannya sampai atau tidak, jadi kandidat yang tautannya tidak
+ * masuk tidak akan pernah muncul di daftar "Surat belum terkirim". Lewat email,
+ * kegagalannya tercatat.
+ *
+ * Tiga hal di dalamnya disengaja, dan ketiganya sama dengan naskah screening:
+ * nama pengirimnya jelas, tanggal batas ditulis terang-terangan, dan
+ * **tautannya disebut hanya untuk orang itu** — link tes semacam kunci, siapa
+ * pun yang memegangnya bisa mengerjakan tes atas nama orang lain.
+ */
+export function naskahTesWa(args: {
+  nama: string | null;
+  posisi: string | null;
+  tautan: string;
+  berlakuSampai: string;
+  /** Nama test yang akan dikerjakan, kalau diketahui. */
+  namaTest?: string[];
+}): string {
+  const sapaan = args.nama?.trim() ? `Halo ${args.nama.trim()},` : 'Halo,';
+  const posisi = args.posisi?.trim() ? ` untuk posisi ${args.posisi.trim()}` : '';
+  const daftar = (args.namaTest ?? []).filter((t) => t.trim());
+
+  return [
+    sapaan,
+    '',
+    `Selamat, lamaran Anda${posisi} di Infarm lolos ke tahap tes psikotes.`,
+    '',
+    ...(daftar.length > 0 ? [`Tes yang dikerjakan: ${daftar.join(', ')}.`, ''] : []),
+    'Silakan kerjakan lewat tautan berikut:',
+    args.tautan,
+    '',
+    `Tautan berlaku sampai ${args.berlakuSampai}.`,
+    '',
+    'Tautan ini hanya untuk Anda, mohon tidak diteruskan kepada orang lain. Kerjakan di tempat yang tenang dan pastikan sambungan internet stabil, karena waktunya berjalan sejak Anda menekan tombol Mulai.',
+    '',
+    'Terima kasih,',
+    'Tim Rekrutmen Infarm',
+  ].join('\n');
+}
+
+/**
  * Alamat yang membuka percakapan WhatsApp dengan naskah sudah terisi.
  *
  * `wa.me`, bukan `api.whatsapp.com`: keduanya milik Meta dan sama-sama sah, tapi
