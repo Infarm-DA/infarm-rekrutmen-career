@@ -6,6 +6,7 @@ import Modal from '../_ui/Modal';
 import { BilahTab } from '../_ui/Tab';
 import { IsiManual } from './TambahManual';
 import { IsiGlints } from './ImporGlints';
+import type { LowonganPilihan } from './LamaranList';
 
 /**
  * SATU jendela untuk ketiga cara lamaran masuk (29 Agustus 2026).
@@ -26,7 +27,22 @@ import { IsiGlints } from './ImporGlints';
  */
 type TabInput = 'EMAIL' | 'MANUAL' | 'CSV';
 
-export default function InputLamaran({ mailAktif }: { mailAktif: boolean }) {
+export default function InputLamaran({
+  mailAktif,
+  lowongan,
+}: {
+  mailAktif: boolean;
+  /**
+   * Daftar lowongan beserta paket tesnya.
+   *
+   * Sampai ke sini karena tab "Ketik manual" bisa memasukkan kandidat langsung
+   * di tahap psikotes, dan paket tesnya dibaca dari lowongan orang itu. Dibaca
+   * sekali di halaman, bukan dijemput jendela ini saat dibuka: isinya sudah
+   * dimuat untuk daftar di bawah, dan satu perjalanan ke server lagi hanya
+   * menunda jendelanya terbuka.
+   */
+  lowongan: LowonganPilihan[];
+}) {
   const [buka, setBuka] = useState(false);
   // Tab pembuka mengikuti apa yang benar-benar bisa dikerjakan: kalau mailbox
   // belum diatur, membuka jendela di tab yang tombolnya mati membuat orang
@@ -81,7 +97,7 @@ export default function InputLamaran({ mailAktif }: { mailAktif: boolean }) {
 
       <div className="min-h-0 flex-1 overflow-y-auto p-5">
         {tab === 'EMAIL' && <IsiTarikEmail aktif={mailAktif} />}
-        {tab === 'MANUAL' && <IsiManual />}
+        {tab === 'MANUAL' && <IsiManual lowongan={lowongan} />}
         {tab === 'CSV' && <IsiGlints />}
       </div>
     </Modal>

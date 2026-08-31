@@ -145,8 +145,15 @@ export type LowonganPilihan = {
   tesMati: string[];
 };
 
-/** Dipakai dropdown jenjang untuk lowongan yang belum dirinci HRD. */
-const TANPA_JENJANG = '(belum dirinci)';
+/**
+ * Dipakai dropdown jenjang untuk lowongan yang belum dirinci HRD.
+ *
+ * DIEKSPOR karena formulir "Input lamaran" memakai pemilih jenjang+posisi yang
+ * sama. Dua tulisan untuk keadaan yang sama membuat orang mengira keduanya
+ * berbeda — dan yang menyalinnya suatu hari mengetik "(belum dirinci)" dengan
+ * ejaan yang sedikit lain, lalu daftarnya pecah jadi dua kelompok.
+ */
+export const TANPA_JENJANG = '(belum dirinci)';
 
 /** Bentuk hasil pengiriman dari server — lihat src/lib/mailer.ts. */
 type HasilKirim =

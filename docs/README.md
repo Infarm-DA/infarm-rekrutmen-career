@@ -1,7 +1,8 @@
 # Peta dokumen
 
-Satu tingkat, tanpa subfolder. Delapan berkas, masing-masing menjawab satu
-pertanyaan.
+Satu tingkat, tanpa subfolder. Masing-masing berkas menjawab satu pertanyaan.
+Jumlahnya sengaja tidak disebut di sini — angka yang harus diperbarui tiap ada
+berkas baru pasti tertinggal suatu hari.
 
 ## Yang jarang berubah
 
@@ -9,6 +10,7 @@ pertanyaan.
 |---|---|---|
 | **`rencana-pengembangan.md`** | Apa yang dibangun berikutnya, dan kenapa urutannya begitu? | HRD & pengembang |
 | **`rencana-tampilan.md`** | Layarnya mau dirapikan jadi seperti apa, dan bagian mana dari `ui-reference/` yang tidak diikuti? | HRD & pengembang |
+| **`rencana-tautan-pewawancara.md`** | Pewawancara membaca hasil tes tanpa login, lalu menuliskan hasil interviewnya sendiri — **masih rancangan** | HRD & pengembang |
 | **`acuan-teknis.md`** | Yang sudah berjalan itu cara kerjanya bagaimana? | pengembang, sebagian bisa dibaca HRD |
 | **`uji-manual.md`** | Sebelum dipakai kandidat sungguhan, apa saja yang harus dicoba? | HRD |
 | **`uji-abe.html`** | Daftar uji bagian A, B, E — dibuka di browser | HRD |
@@ -64,6 +66,9 @@ menimbulkan error — hanya dua dokumen yang sama-sama terlihat benar.
 | Offering, form offering, mengundurkan diri | `rencana-pengembangan.md` A10 |
 | Keputusan HRD soal rekrutmen massal ±100 undangan | `rencana-pengembangan.md` Bagian B |
 | Kekurangan undangan interview & kalender | `rencana-pengembangan.md` C2 |
+| Memasukkan kandidat yang diproses di luar aplikasi | `../CLAUDE.md` “Memasukkan kandidat DI TAHAP TERTENTU” |
+| Tautan hasil tes tanpa login untuk pewawancara | `rencana-tautan-pewawancara.md` |
+| Pewawancara menuliskan hasil interview sendiri | `rencana-tautan-pewawancara.md` |
 | Angka psikometri yang masih menunggu HRD | `rencana-pengembangan.md` C1 |
 | Cara lamaran masuk (email / manual / Glints) | `acuan-teknis.md` Bagian A |
 | Hasil pemeriksaan keamanan | `acuan-teknis.md` B1 |

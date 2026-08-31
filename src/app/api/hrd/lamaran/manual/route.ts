@@ -1,10 +1,49 @@
 import { NextResponse } from 'next/server';
 import { ApplicationSource } from '@prisma/client';
 import { z } from 'zod';
+import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
 import { DuplikatError, ImportError, createManualApplication } from '@/lib/applications';
+import { AksiLamaranError, tandaiLolosCv, terbitkanLinkTes } from '@/lib/lamaran-aksi';
+import { catatanMasuk, periksaMasukTahap, type TahapMasuk } from '@/lib/masuk-tahap';
 
 export const dynamic = 'force-dynamic';
+
+/**
+ * Mencatat satu lamaran — dan, kalau diminta, langsung membawanya ke tahap
+ * tempat kandidatnya sekarang (31 Agustus 2026).
+ *
+ * ## Kenapa ketiga langkahnya dijalankan DI SERVER
+ *
+ * Layar bisa saja memanggil tiga endpoint berurutan — dan itu bentuk pertamanya.
+ * Yang menggagalkannya bukan keamanan (link tesnya toh dikembalikan ke layar
+ * juga), melainkan dua hal:
+ *
+ *  - **Aturannya jadi hanya ada di layar.** `periksaMasukTahap()` memang murni
+ *    dan dipakai keduanya, tapi kalau servernya tidak ikut memeriksa, panggilan
+ *    langsung ke API bisa membuat lamaran tanpa tanggal masuk proses lalu
+ *    menandainya lolos CV — dan tidak ada yang gagal.
+ *  - **Penanda "diproses di luar aplikasi" jadi bisa hilang.** Kalau layar yang
+ *    menyusunnya, permintaan yang tidak menyertakannya tetap berhasil, dan
+ *    kandidat yang masuk di tengah tidak bisa dibedakan lagi dari yang
+ *    benar-benar discreening di sini.
+ *
+ * ## Kegagalan langkah kedua/ketiga BUKAN error HTTP
+ *
+ * Lamarannya sudah terbentuk, dan itu hasil yang harus dilaporkan sebagai
+ * berhasil-dengan-catatan. Membatalkan semuanya karena SMTP sedang mati berarti
+ * HRD mengetik ulang seluruh isian; melaporkannya sebagai gagal membuat dia
+ * mengulang dari awal lalu menemukan dua baris untuk satu orang.
+ *
+ * Karena itu `tahapTercapai` selalu dikembalikan, dan layar membaca ITU — bukan
+ * tahap yang diminta.
+ */
+
+const TAHAP: readonly [TahapMasuk, ...TahapMasuk[]] = [
+  'BELUM_SCREENING',
+  'LOLOS_CV',
+  'PSIKOTES',
+];
 
 const bodySchema = z.object({
   source: z.enum(['GLINTS', 'MANUAL']),
@@ -17,6 +56,38 @@ const bodySchema = z.object({
   note: z.string().max(1000).optional(),
   /** Diisi setelah HRD melihat peringatan duplikat dan tetap ingin lanjut. */
   paksa: z.boolean().optional(),
+  /**
+   * Tahap tempat kandidat ini masuk. **Bawaannya titik awal**, supaya pemanggil
+   * lama tidak berubah perilakunya karena kolom baru ditambahkan.
+   */
+  tahap: z.enum(TAHAP).default('BELUM_SCREENING'),
+  /**
+   * Lowongan yang ditetapkan HRD. Wajib untuk `PSIKOTES` — paket tesnya dibaca
+   * dari sana. Yang menjaganya `periksaMasukTahap()`, bukan zod: aturannya
+   * bergantung pada nilai `tahap`, dan itu bukan hal yang bisa dinyatakan
+   * sebagai kolom wajib.
+   */
+  positionId: z.string().min(1).nullish(),
+  validForDays: z.number().int().min(1).max(90).default(7),
+  /**
+   * `false` = HRD akan mengirimkan sendiri lewat WhatsApp. Linknya dikembalikan
+   * ke layar dan **hanya di sana**; yang tidak dikirim aplikasi tidak dicatat
+   * sebagai kegagalan surat.
+   */
+  kirimEmail: z.boolean().default(true),
+  /**
+   * "Pakai lamaran yang sudah ada" — jawaban HRD atas peringatan duplikat.
+   *
+   * Ada karena kandidat jalur luar **sering sudah pernah melamar lewat email
+   * berbulan-bulan lalu**: orang yang direkomendasikan seseorang biasanya sudah
+   * mencoba sendiri lebih dulu. Tanpa pilihan ini, satu orang jadi dua baris di
+   * dua tab berbeda — dan dua-duanya kelihatan benar.
+   *
+   * Kalau diisi, langkah pertama DILEWATI: tidak ada lamaran baru yang dibuat,
+   * dan nama/email/posisi yang diketik di formulir diabaikan. Baris yang sudah
+   * ada lebih tepercaya daripada ketikan cepat di jendela ini.
+   */
+  pakaiLamaranId: z.string().min(1).optional(),
 });
 
 export async function POST(req: Request) {
@@ -31,34 +102,143 @@ export async function POST(req: Request) {
     );
   }
 
-  const { paksa, source, ...isi } = parsed.data;
+  const { paksa, source, tahap, positionId, validForDays, kirimEmail, pakaiLamaranId, ...isi } =
+    parsed.data;
 
-  try {
-    const dibuat = await createManualApplication(
-      { ...isi, source: source as ApplicationSource },
-      { olehId: user.id, paksa },
-    );
-    return NextResponse.json({ ok: true, id: dibuat.id });
-  } catch (error) {
-    if (error instanceof DuplikatError) {
-      // 409 dipakai supaya layar bisa membedakan "salah isi" dari "sudah ada" —
-      // yang kedua bukan kesalahan, cuma butuh keputusan HRD.
-      return NextResponse.json(
-        {
-          message: error.message,
-          duplikat: error.serupa.map((s) => ({
-            id: s.id,
-            positionApplied: s.positionApplied,
-            receivedAt: s.receivedAt.toISOString(),
-            status: s.status,
-          })),
-        },
-        { status: 409 },
+  /**
+   * Aturannya diperiksa di layar DAN di sini.
+   *
+   * Yang di layar menunjukkan masalahnya sebelum tombol ditekan; yang di sini
+   * yang benar-benar menjaga — panggilan langsung ke API tidak melewati tombol
+   * mana pun. Fungsinya murni dan sama, jadi keduanya tidak mungkin menyimpang.
+   */
+  const periksa = periksaMasukTahap(
+    {
+      tahap,
+      email: isi.applicantEmail,
+      positionId: positionId ?? null,
+      tanggal: isi.receivedAt ?? '',
+      catatan: isi.note ?? '',
+    },
+    new Date(),
+  );
+  if (!periksa.boleh) {
+    return NextResponse.json({ message: periksa.masalah.join(' ') }, { status: 400 });
+  }
+
+  const catatan = catatanMasuk({ tahap, tanggal: isi.receivedAt ?? '', catatan: isi.note ?? '' });
+
+  // ── Langkah 1: lamarannya ──────────────────────────────────────────────────
+  let lamaranId: string;
+  /**
+   * Catatan untuk langkah kedua.
+   *
+   * `undefined` pada jalur lamaran baru — penandanya sudah ikut saat barisnya
+   * dibuat, dan menuliskannya dua kali tidak menambah apa pun. Pada jalur "pakai
+   * yang sudah ada", penandanya DISISIPKAN di atas catatan lama alih-alih
+   * menimpanya: catatan itu bisa memuat hasil screening CV yang sudah ditulis
+   * orang, dan menghapusnya berarti membuang keterangan yang tidak bisa
+   * dikembalikan.
+   */
+  let catatanLangkahDua: string | undefined;
+
+  if (pakaiLamaranId) {
+    const ada = await prisma.application.findUnique({
+      where: { id: pakaiLamaranId },
+      select: { id: true, note: true },
+    });
+    if (!ada) {
+      return NextResponse.json({ message: 'Lamaran yang dipilih tidak ditemukan.' }, { status: 404 });
+    }
+    lamaranId = ada.id;
+    // Tanggal masuk proses TIDAK menimpa `receivedAt` yang sudah ada: tanggal
+    // lamaran aslinya kejadian sungguhan, dan yang diketik HRD di jendela ini
+    // menerangkan kapan proses di luar aplikasi dimulai. Keduanya benar, dan
+    // yang kedua tempatnya di catatan.
+    catatanLangkahDua = ada.note ? `${catatan}\n${ada.note}` : catatan;
+  } else {
+    try {
+      const dibuat = await createManualApplication(
+        { ...isi, note: catatan, source: source as ApplicationSource },
+        { olehId: user.id, paksa },
       );
+      lamaranId = dibuat.id;
+    } catch (error) {
+      if (error instanceof DuplikatError) {
+        // 409 dipakai supaya layar bisa membedakan "salah isi" dari "sudah ada" —
+        // yang kedua bukan kesalahan, cuma butuh keputusan HRD.
+        return NextResponse.json(
+          {
+            message: error.message,
+            duplikat: error.serupa.map((s) => ({
+              id: s.id,
+              positionApplied: s.positionApplied,
+              receivedAt: s.receivedAt.toISOString(),
+              status: s.status,
+            })),
+          },
+          { status: 409 },
+        );
+      }
+      if (error instanceof ImportError) {
+        return NextResponse.json({ message: error.message }, { status: 400 });
+      }
+      throw error;
     }
-    if (error instanceof ImportError) {
-      return NextResponse.json({ message: error.message }, { status: 400 });
-    }
-    throw error;
+  }
+
+  if (tahap === 'BELUM_SCREENING') {
+    return NextResponse.json({ ok: true, id: lamaranId, tahapTercapai: 'BELUM_SCREENING' });
+  }
+
+  // ── Langkah 2: lolos CV ────────────────────────────────────────────────────
+  try {
+    await tandaiLolosCv({
+      lamaranId,
+      olehId: user.id,
+      note: catatanLangkahDua,
+      positionId: positionId ?? null,
+      // Nomor yang baru saja dibaca dari CV ikut tersimpan. Kosong berarti
+      // "jangan disentuh", bukan "kosongkan" — HRD yang membetulkan lowongannya
+      // saja tidak sedang menghapus nomor yang sudah benar.
+      telepon: isi.phone?.trim() ? isi.phone : undefined,
+    });
+  } catch (error) {
+    const pesan = error instanceof Error ? error.message : 'Langkah kedua gagal.';
+    return NextResponse.json({
+      ok: true,
+      id: lamaranId,
+      tahapTercapai: 'BELUM_SCREENING',
+      langkahGagal: `Lamaran sudah tercatat, tapi belum ditandai lolos CV — ${pesan}`,
+    });
+  }
+
+  if (tahap === 'LOLOS_CV') {
+    return NextResponse.json({ ok: true, id: lamaranId, tahapTercapai: 'LOLOS_CV' });
+  }
+
+  // ── Langkah 3: link tes ────────────────────────────────────────────────────
+  try {
+    const hasil = await terbitkanLinkTes({
+      lamaranId,
+      olehId: user.id,
+      // Tesnya TIDAK dipilih di sini — dibaca dari paket lowongannya, seperti
+      // tombol "Kirim link tes" di tab Lolos CV. Pilihan tes satu per satu tetap
+      // ada, tapi tempatnya panel pembuatan link di halaman Kandidat.
+      validForDays,
+      kirimEmail,
+    });
+    return NextResponse.json({ ok: true, id: lamaranId, tahapTercapai: 'PSIKOTES', ...hasil });
+  } catch (error) {
+    const pesan =
+      error instanceof AksiLamaranError || error instanceof Error
+        ? error.message
+        : 'Langkah ketiga gagal.';
+    return NextResponse.json({
+      ok: true,
+      id: lamaranId,
+      tahapTercapai: 'LOLOS_CV',
+      langkahGagal: `Lamaran sudah tercatat dan ditandai lolos CV, tapi link tesnya belum terbit — ${pesan}`,
+    });
   }
 }

@@ -120,6 +120,7 @@ npm run cek:whatsapp         # periksa pembacaan nomor WA & naskah pesannya, TAN
 npm run cek:naskah           # periksa penanda susunan naskah perjanjian, TANPA database
 npm run cek:sesi             # periksa aturan membuka kembali sesi tes, TANPA database
 npm run cek:hasil            # periksa pembacaan intisari hasil test, TANPA database
+npm run cek:masuk            # periksa aturan memasukkan kandidat di tahap tertentu, TANPA database
 
 npm run verify:disc          # uji engine dengan data asli, TANPA database
 npm run verify:belbin
@@ -2402,8 +2403,14 @@ screening — dan tautan itu tidak bisa ditarik kembali.
 
 Yang **dihilangkan**, beserta sebabnya:
 
-- **"Buat link tes" dari tab `LOLOS_CV`** — urutannya form screening dulu.
-  Melewatinya berarti kandidat memegang tes sebelum menyetujui apa pun.
+- ~~**"Buat link tes" dari tab `LOLOS_CV`**~~ — larangan ini **sudah tidak
+  berlaku sejak 29 Agustus 2026**, dan hilangnya bukan karena diabaikan.
+  Alasan lamanya: "urutannya form screening dulu — melewatinya berarti kandidat
+  memegang tes sebelum menyetujui apa pun." Sejak alurnya dibalik, tidak ada lagi
+  yang harus disetujui lebih dulu: naskah ketentuan jadi opsional (28 Agustus
+  2026), dan form kandidat pindah ke belakang, dikirim bersama undangan
+  interview. Tombolnya sekarang **kembali** ke tab itu, dan `KIRIM_TES` juga jadi
+  tindakan massalnya. Catatan lengkapnya di kepala `TINDAKAN_TAB`.
 - **Semua tombol keputusan dari tab `DIKIRIM_WA`** — tautannya sudah di tangan
   orang dan sedang ditunggu jawabannya.
 - **"Batalkan lolos CV" dari tab `SIAP_TES`** — di titik itu kandidat sudah
@@ -2753,6 +2760,171 @@ untuk tahap screening WhatsApp (`hasilTinjauan = CADANGAN`) dan setelah tes
 (`HiringDecision.RESERVE`), keduanya terbaca sebagai tab `CADANGAN`; yang belum
 adalah menahan orang di tahap CV. Itu bagian A5, dan daftar alasannya masih
 menunggu HRD.
+
+#### Memasukkan kandidat DI TAHAP TERTENTU (31 Agustus 2026)
+
+Sebagian kandidat sudah diproses di **luar** aplikasi — datang dari rekomendasi,
+CV-nya sudah dibaca, kadang sudah diwawancara awal — lalu perlu dimasukkan pada
+tahap tempat dia sekarang, bukan diulang dari awal. Yang paling sering diminta
+HRD: langsung ke **psikotes**, supaya tesnya dikerjakan lewat tautan dan dinilai
+aplikasi alih-alih dihitung tangan.
+
+Tempatnya tab **"Ketik manual"** pada jendela Input lamaran, kotak "Masuk di
+tahap". Tiga pilihan, dan hanya tiga:
+
+| Pilihan | Langkah yang dijalankan server |
+|---|---|
+| Belum screening | catat lamaran |
+| Lolos CV | catat lamaran → tandai lolos CV |
+| **Psikotes** | catat lamaran → tandai lolos CV → buat & kirim link tes |
+
+**PILIHANNYA PERINTAH, BUKAN NILAI YANG DISIMPAN.** Ini yang paling penting di
+seluruh bagian ini. Tahap di aplikasi ini **dihitung** dari jejak yang ada
+(`tahapLamaran()`); kalau pilihan ini ikut tersimpan sebagai "tahap sekarang", ia
+benar di hari pertama lalu menyimpang — kandidat mengerjakan tesnya, hasilnya
+masuk, dan kolomnya masih berbunyi "Psikotes". Di layar orangnya tidak pindah ke
+mana-mana, **tanpa satu pun error**. Jadi `TahapMasuk` hidup selama satu
+permintaan saja, lalu tabnya dihitung seperti kandidat lain.
+
+Ini juga **bukan menerobos pengaman apa pun**: pada alur sejak 29 Agustus 2026
+tidak ada apa-apa antara "Lolos CV" dan "Psikotes" — form kandidat sudah pindah
+ke belakang (ikut undangan interview) dan naskah sudah opsional. Yang dipotong
+klik, bukan syarat.
+
+##### Kenapa berhenti di PSIKOTES
+
+Seluruh tahap sesudahnya menempel pada **sesi tes**: keputusan lolos, jadwal
+interview, hasilnya, penawaran, tanggal masuk kerja. Untuk kandidat yang tidak
+dites di sini sesi itu tidak ada, jadi menaruhnya di tahap interview menuntut
+sesi tes bisa berdiri **tanpa tes sama sekali** — pekerjaan tersendiri yang
+menyentuh fungsi paling banyak diuji di aplikasi ini. Keputusan HRD 31 Agustus
+2026: kerjakan tiga dulu. Kalau nanti dibuka, pilihannya ditambah **di
+`masuk-tahap.ts`**, bukan di daftar kedua.
+
+##### Aturannya murni, dan diperiksa dua kali
+
+`src/lib/masuk-tahap.ts`, tanpa database dan tanpa env, diuji
+`npm run cek:masuk`. Dipakai layar **dan** server: yang di layar menunjukkan
+masalahnya sebelum tombol ditekan, yang di server yang benar-benar menjaga —
+panggilan langsung ke API tidak melewati tombol mana pun.
+
+Empat hal yang dijaga di sana:
+
+- **Lowongan WAJIB untuk tahap Psikotes**, karena paket tesnya dibaca dari sana.
+  Kalau tidak dijaga, lamarannya sudah terbentuk lalu langkah ketiga gagal — dan
+  yang tertinggal orang di tab Lolos CV beserta pesan gagal yang tidak menyebut
+  bahwa sebabnya ada di layar sebelumnya. Untuk **Lolos CV** sengaja TIDAK wajib,
+  disamakan dengan tombol "Tandai lolos CV" yang sudah ada: daftar lowongan belum
+  tentu sudah dirinci HRD, dan dua layar dengan aturan berbeda untuk satu langkah
+  yang sama pasti menyimpang.
+- **Tanggal masuk proses WAJIB** untuk kedua tahap yang bukan titik awal
+  (diminta HRD). Kalau dikosongkan, aplikasi memakai hari ini — dan seluruh
+  riwayat orang yang sudah berminggu-minggu diproses di luar menumpuk di satu
+  tanggal. Yang rusak sesudahnya bukan satu layar: penanda "diam N hari" dihitung
+  dari sana, dan lama proses per lowongan jadi tidak bisa dibaca. Tanggal yang
+  **tidak ada di kalender** dan tanggal **di masa depan** ditolak.
+- **Email tetap wajib**, pada semua tahap (keputusan HRD 31 Agustus 2026). Untuk
+  kandidat referensi yang cuma punya nomor WA ini penghalang nyata, tapi alamat
+  palsu lebih buruk: surat penolakan nanti berangkat ke alamat yang tidak ada,
+  atau ke orang lain yang kebetulan memilikinya.
+- **Seluruh masalah dikembalikan sekaligus**, bukan yang pertama saja. Formulir
+  ini punya banyak kotak, dan menyebut satu kesalahan per penekanan tombol
+  berarti HRD menekannya empat kali untuk tahu apa saja yang kurang.
+
+##### Penanda "diproses di luar aplikasi" WAJIB tersimpan
+
+`catatanMasuk()` menyisipkan satu baris di atas catatan HRD:
+
+```
+Dimasukkan langsung di tahap Psikotes — tahap sebelumnya diproses di luar
+aplikasi sejak 20 Agustus 2026.
+```
+
+Tanpa itu, kandidat yang masuk di tengah tampil **persis** seperti kandidat yang
+melamar lewat email lalu discreening di aplikasi — padahal tidak ada satu pun
+jejak screening, dan tanggal lamarannya ditetapkan orang. Pertanyaan "kok bisa
+begitu?" pasti datang, dan tanpa baris ini tidak ada layar yang bisa
+menjawabnya.
+
+`BELUM_SCREENING` **tidak** diberi penanda: di sana tidak ada tahap yang
+dilewati, dan penanda pada keadaan yang memang biasa membuat orang berhenti
+membaca penanda.
+
+##### Duplikat: "pakai lamaran yang sudah ada"
+
+Kandidat jalur luar **sering sudah pernah melamar lewat email berbulan-bulan
+lalu** — orang yang direkomendasikan seseorang biasanya sudah mencoba sendiri
+lebih dulu. Karena itu peringatan duplikat yang sudah ada sekarang menawarkan
+**dua** jalan keluar, dan yang pertama hampir selalu yang benar:
+
+| Tombol | Akibatnya |
+|---|---|
+| **Pakai lamaran ini** (`pakaiLamaranId`) | langkah pertama dilewati; baris lama diteruskan ke tahap yang dipilih |
+| Buat lamaran baru terpisah (`paksa`) | seperti sebelumnya |
+
+Tanpa yang pertama, satu orang jadi **dua baris di dua tab berbeda**, dan
+dua-duanya kelihatan benar.
+
+Dua hal yang dijaga pada jalur "pakai yang sudah ada":
+
+- **`receivedAt` TIDAK ditimpa.** Tanggal lamaran aslinya kejadian sungguhan;
+  yang diketik HRD di jendela ini menerangkan kapan proses di luar aplikasi
+  dimulai. Keduanya benar, dan yang kedua tempatnya di catatan.
+- **Catatan lama TIDAK dihapus** — penandanya disisipkan di atasnya. Catatan itu
+  bisa memuat hasil screening CV yang sudah ditulis orang.
+
+##### Kegagalan langkah kedua/ketiga BUKAN error HTTP
+
+Lamarannya sudah terbentuk, dan itu hasil yang harus dilaporkan sebagai
+**berhasil-dengan-catatan**. Membatalkan semuanya karena SMTP sedang mati berarti
+HRD mengetik ulang seluruh isian; melaporkannya sebagai gagal membuat dia
+mengulang dari awal lalu menemukan dua baris untuk satu orang.
+
+Karena itu response selalu membawa **`tahapTercapai`**, dan layar membaca ITU —
+bukan tahap yang diminta. Bentuknya sama seperti formulir "Buka lowongan baru"
+yang sudah berjalan begitu.
+
+##### Link tes menahan layarnya sampai ditutup HRD
+
+Kalau tahapnya Psikotes, layar sesudah berhasil **mengganti** formulirnya, bukan
+muncul di atasnya. Sebabnya link tes: ia **hanya muncul sekali**, karena tanda
+tangannya tidak pernah disimpan. Kalau formulirnya masih terpampang di bawah, HRD
+yang langsung mengetik pelamar berikutnya akan mendorong link itu keluar layar —
+dan satu-satunya jalan mendapatkannya kembali adalah menerbitkan link baru, yang
+**mematikan** link yang barusan dibuat.
+
+Pilihan **email atau WhatsApp** ada di sini juga, sama seperti tombol "Kirim link
+tes" di tab Lolos CV, beserta peringatan yang sama: lewat WhatsApp aplikasi tidak
+mengirim apa pun, jadi tidak ada catatan terkirim/gagal. Peringatannya ditulis
+**sebelum** tombolnya ditekan, bukan setelah linknya terbit — yang ditukar adalah
+catatan pengiriman, dan itu keputusan yang harus diambil lebih dulu.
+
+Sesi yang kedaluwarsa tetap bisa **dibuka kembali** dari tab Psikotes tanpa
+membuat link baru — layar ini menyebutkannya, supaya HRD tidak menerbitkan link
+kedua untuk orang yang linknya cuma kehabisan waktu.
+
+##### `lamaran-aksi.ts`: satu jalan tulis untuk dua pemanggil
+
+`tandaiLolosCv()` dan `terbitkanLinkTes()` dipindahkan dari dalam `switch` pada
+`api/hrd/lamaran/[id]/route.ts` ke **`src/lib/lamaran-aksi.ts`**. Sebabnya bukan
+kerapian: kedua langkah itu sekarang punya dua pemanggil — tombol per baris di
+Progress rekrutmen, dan formulir Input lamaran. Salinan kedua akan menyimpang
+suatu hari, dan yang menyimpang di sini tidak memunculkan error: satu jalur
+berhenti menuliskan `positionId` pada sesinya, atau berhenti mencatat di
+`review_logs`, dan yang menemukannya orang yang membaca corong per lowongan
+berbulan-bulan kemudian.
+
+Tidak ada perubahan perilaku saat dipindahkan. Yang ditambahkan hanya
+`AksiLamaranError` yang **membawa kode statusnya sendiri** — tanpa itu, "sudah
+pernah dibuatkan link" yang dulu 409 ikut jatuh jadi 400, dan layar kehilangan
+cara membedakan "ulangi setelah dibetulkan" dari "jangan diulang, orangnya sudah
+punya". Yang kedua itu yang berbahaya: mengulanginya membuat sesi kedua untuk
+satu orang.
+
+**TIDAK ADA API BARU.** Ketiga langkahnya dijalankan
+`POST /api/hrd/lamaran/manual` yang sudah ada, dengan kolom tambahan `tahap`,
+`positionId`, `validForDays`, `kirimEmail`, dan `pakaiLamaranId`. Bawaan `tahap`
+adalah `BELUM_SCREENING`, jadi pemanggil lama tidak berubah perilakunya.
 
 ## Jebakan yang sudah ditemukan
 

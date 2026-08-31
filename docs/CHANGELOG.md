@@ -6,6 +6,68 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ---
 
+## 31 Agustus 2026
+
+### Kandidat bisa dimasukkan langsung di tahap psikotes
+
+Untuk kandidat yang sudah diproses di **luar** aplikasi — dari rekomendasi, CV
+sudah dibaca, kadang sudah diwawancara awal. Sebelum ini bisa, tapi lewat tiga
+tombol di tiga tempat (Catat lamaran → Tandai lolos CV → Kirim link tes); tiga
+tombol berturut-turut untuk satu pekerjaan utuh adalah tiga kesempatan untuk lupa
+di tengah jalan.
+
+Sekarang satu kotak di tab **"Ketik manual"** pada jendela Input lamaran:
+
+| Masuk di tahap | Yang dijalankan |
+|---|---|
+| Belum screening | catat lamaran |
+| Lolos CV | catat lamaran → tandai lolos CV |
+| **Psikotes** | catat lamaran → tandai lolos CV → buat & kirim link tes |
+
+Berhenti di psikotes atas keputusan HRD. Tahap sesudahnya (interview, offering)
+menempel pada sesi tes, jadi menaruh orang di sana menuntut sesi tes bisa berdiri
+tanpa tes — pekerjaan tersendiri, dikerjakan kalau memang dibutuhkan.
+
+**Yang perlu diketahui HRD:**
+
+- **Lowongan wajib dipilih untuk tahap Psikotes** — paket tesnya dibaca dari
+  sana, dan isinya disebutkan di layar sebelum tombolnya ditekan.
+- **Tanggal masuk proses wajib diisi** untuk dua tahap yang bukan awal. Kalau
+  dikosongkan, aplikasi memakai hari ini dan lama prosesnya jadi salah.
+- **Email tetap wajib.** Jangan mengarang alamat palsu: surat penolakan nanti
+  berangkat ke alamat yang tidak ada, atau ke orang lain yang memilikinya.
+- **Link tesnya bisa lewat email atau WhatsApp**, seperti tombol "Kirim link
+  tes". Lewat WhatsApp aplikasi tidak mengirim apa pun — tidak ada catatan
+  terkirim/gagal.
+- **Kalau namanya sudah pernah tercatat**, ada tombol **"Pakai lamaran ini"**.
+  Pakai itu — kandidat rekomendasi sering sudah pernah melamar lewat email
+  berbulan-bulan lalu, dan membuat baris baru berarti satu orang jadi dua data di
+  dua tab berbeda.
+- **Ada penanda di catatannya**: "Dimasukkan langsung di tahap … — tahap
+  sebelumnya diproses di luar aplikasi sejak …". Jangan dihapus; itu satu-satunya
+  jawaban atas pertanyaan "kok orang ini tidak punya jejak screening".
+
+**Aturan yang wajib dijaga:** pilihan tahapnya **perintah, bukan nilai yang
+disimpan** — tidak ada kolom "tahap sekarang" di mana pun, dan jangan
+menambahkannya. Rinciannya beserta alasannya di `CLAUDE.md`, bagian "Memasukkan
+kandidat DI TAHAP TERTENTU"; aturannya di `src/lib/masuk-tahap.ts`, diuji
+`npm run cek:masuk` (41 pemeriksaan).
+
+### Dua langkah dipindahkan ke `src/lib/lamaran-aksi.ts`
+
+`tandaiLolosCv()` dan `terbitkanLinkTes()` keluar dari `switch` pada route
+lamaran, karena pemanggilnya jadi dua. **Tanpa perubahan perilaku.** Satu
+tambahan: `AksiLamaranError` membawa kode statusnya sendiri, supaya "sudah pernah
+dibuatkan link" tetap 409 dan tidak jatuh jadi 400.
+
+### Satu kalimat di `CLAUDE.md` yang sudah tidak benar, diperbaiki
+
+Berkas itu masih menulis bahwa tombol "Buat link tes" **dihilangkan** dari tab
+Lolos CV. Tombolnya kembali 29 Agustus 2026 — larangan lamanya hilang karena
+naskah jadi opsional dan form kandidat pindah ke belakang.
+
+---
+
 ## 28 Agustus 2026
 
 ### Kraepelin: aba-aba berupa kata "pindah" yang diucapkan, layar tidak lagi menghitungnya

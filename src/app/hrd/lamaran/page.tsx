@@ -500,7 +500,10 @@ export default async function LamaranPage({
             ? `${baru} belum ditangani dari ${items.length} dimuat · penarikan terakhir ${formatDateTime(state.lastRunAt)}${state.lastError ? ' (gagal)' : ''}`
             : `${baru} belum ditangani dari ${items.length} dimuat.`
         }
-        aksi={<InputLamaran mailAktif={mailAktif} />}
+        /* `lowongan` ikut ke jendela input karena tab "Ketik manual" bisa
+           memasukkan kandidat langsung di tahap psikotes — dan paket tesnya
+           dibaca dari lowongan orang itu, bukan dicentang sendiri. */
+        aksi={<InputLamaran mailAktif={mailAktif} lowongan={lowongan} />}
       />
 
       {/**

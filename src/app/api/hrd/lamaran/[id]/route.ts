@@ -1,12 +1,11 @@
 import { NextResponse } from 'next/server';
-import { ApplicationStatus, JenisSurat, ReviewAction } from '@prisma/client';
+import { ApplicationStatus, JenisSurat } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
-import { createTestSession, tandaiUndanganTerkirim } from '@/lib/sessions';
-import { kirimPenolakan, kirimUndanganTest } from '@/lib/mailer';
+import { kirimPenolakan } from '@/lib/mailer';
 import { catatKirim } from '@/lib/pengiriman';
-import { paketLowongan, pastikanPosisi } from '@/lib/posisi';
+import { AksiLamaranError, tandaiLolosCv, terbitkanLinkTes } from '@/lib/lamaran-aksi';
 
 export const dynamic = 'force-dynamic';
 
@@ -175,46 +174,20 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       }
 
       case 'LOLOS_CV': {
-        /**
-         * Lowongan diperiksa ADA sebelum disimpan.
-         *
-         * Kalau tidak, id yang keliru tersimpan begitu saja lewat
-         * `onDelete: SetNull` yang baru bekerja saat barisnya dihapus —
-         * dan yang terjadi bukan error, melainkan pelamar yang tercatat
-         * pada lowongan yang tidak ada, lalu tertahan saat tautannya
-         * hendak dikirim tanpa sebab yang bisa dibaca.
-         */
-        if (body.positionId) {
-          const ada = await prisma.position.findUnique({
-            where: { id: body.positionId },
-            select: { id: true },
-          });
-          if (!ada) {
-            return NextResponse.json(
-              { message: 'Lowongan yang dipilih tidak ditemukan.' },
-              { status: 400 },
-            );
-          }
-        }
-
-        await prisma.application.update({
-          where: { id: lamaran.id },
-          data: {
-            status: ApplicationStatus.LOLOS_CV,
-            note: body.note || null,
-            // `undefined` = jangan disentuh. Membedakannya dari `null`
-            // penting: HRD yang membuka jendela ini tanpa memilih apa pun
-            // tidak sedang menghapus lowongan yang sudah tercatat.
-            ...(body.positionId === undefined ? {} : { positionId: body.positionId }),
-            // Alasan `undefined` vs `null` sama seperti lowongan di atas.
-            // Spasi berlebih dirapikan, tapi bentuknya tidak dinilai — lihat
-            // catatan pada skemanya.
-            ...(body.telepon === undefined
-              ? {}
-              : { phone: body.telepon === null ? null : body.telepon.trim() || null }),
-            handledById: user.id,
-            handledAt: new Date(),
-          },
+        // Isinya di `src/lib/lamaran-aksi.ts` — dipakai juga oleh formulir
+        // "Input lamaran" yang bisa memasukkan kandidat langsung di tahap
+        // psikotes. Dua salinan untuk satu langkah pasti menyimpang, dan yang
+        // menyimpang di sini tidak memunculkan error.
+        //
+        // `note` diteruskan APA ADANYA, termasuk `undefined`: jendela yang
+        // dibuka tanpa mengetik apa pun tidak sedang menghapus catatan yang
+        // sudah tersimpan.
+        await tandaiLolosCv({
+          lamaranId: lamaran.id,
+          olehId: user.id,
+          note: body.note,
+          positionId: body.positionId,
+          telepon: body.telepon,
         });
         return NextResponse.json({ ok: true });
       }
@@ -239,186 +212,43 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         return NextResponse.json({ ok: true });
 
       case 'BUAT_LINK': {
-        if (lamaran.testSessionId) {
-          return NextResponse.json(
-            {
-              message:
-                'Lamaran ini sudah pernah dibuatkan link. Kalau linknya hilang, terbitkan link ' +
-                'baru dari halaman sesinya — jangan membuat sesi kedua untuk orang yang sama.',
-            },
-            { status: 409 },
-          );
-        }
-
-        // Posisi yang kosong tidak menimpa yang sudah ada — lamaran dari CSV
-        // sudah membawa posisinya sendiri, dan kotak yang tidak sengaja
-        // dikosongkan tidak boleh menghapusnya.
-        const posisi = body.positionApplied?.trim();
-
         /**
-         * Lowongan yang berlaku untuk lamaran ini.
+         * Isinya di `src/lib/lamaran-aksi.ts`.
          *
-         * Ketikan posisi dicocokkan ke daftar lowongan di sini — di titik yang
-         * SAMA dengan tempat orangnya menekan tombol. Kalau pemetaannya ditunda
-         * ke pekerjaan berkala, akan selalu ada jeda ketika lamaran sudah masuk
-         * tapi belum terhitung di lowongan mana pun, dan angka corong yang dibaca
-         * pada jeda itu salah tanpa tanda apa pun.
+         * Dipindahkan 31 Agustus 2026 karena pemanggilnya jadi dua: tombol per
+         * baris di Progress rekrutmen, dan formulir "Input lamaran" yang bisa
+         * memasukkan kandidat langsung di tahap psikotes. Salinan kedua akan
+         * menyimpang suatu hari, dan yang menyimpang di sini tidak memunculkan
+         * error — hanya satu jalur yang berhenti menuliskan `positionId` pada
+         * sesinya, atau berhenti mencatat di `review_logs`.
          *
-         * **Yang sudah ditetapkan HRD menang atas ketikan bebasnya.** Sejak
-         * "Tandai lolos CV" menanyakan lowongannya, `positionId` adalah keputusan
-         * orang, sedangkan `positionApplied` cuma ejaan yang terlanjur ada di
-         * subjek email. Kalau ketikan yang menang, naskah dan paket tes yang
-         * sudah dipilih HRD bisa tertimpa baris lowongan lain yang namanya
-         * kebetulan mirip — tanpa memunculkan error.
+         * `link` hanya muncul di response ini, sekali — signature-nya tidak
+         * pernah disimpan.
          */
-        const positionId = posisi
-          ? await pastikanPosisi(posisi)
-          : (lamaran.positionId ?? (await pastikanPosisi(lamaran.positionApplied)));
-
-        /**
-         * Tes yang dikerjakan: dari paket lowongan, kecuali kalau dipilih sendiri.
-         *
-         * Ditolak di sini, sebelum sesinya dibuat. Sesi tanpa tes bukan tes yang
-         * lebih pendek — ia sesi yang tidak bisa diselesaikan siapa pun, dan
-         * kandidatnya tersangkut di halaman yang tidak punya tombol lanjut.
-         */
-        let kodeTes = body.testCodes ?? [];
-        if (kodeTes.length === 0) {
-          if (!positionId) {
-            return NextResponse.json(
-              {
-                message:
-                  'Lamaran ini belum terhubung ke lowongan mana pun, jadi paket tesnya tidak bisa dibaca. Tetapkan lowongannya lewat “Tandai lolos CV”, atau pilih tesnya sendiri dari halaman Kandidat.',
-              },
-              { status: 400 },
-            );
-          }
-          const paket = await paketLowongan(positionId);
-          // Tes yang sedang dimatikan dikeluarkan — createTestSession() akan
-          // menolaknya juga, tapi di sini pesannya bisa menyebut lowongannya.
-          kodeTes = paket.filter((t) => t.aktif).map((t) => t.kode);
-          if (kodeTes.length === 0) {
-            return NextResponse.json(
-              {
-                message:
-                  'Lowongan untuk lamaran ini belum punya paket tes yang aktif. Susun paketnya di halaman Lowongan — link tanpa tes adalah sesi yang tidak bisa diselesaikan siapa pun.',
-              },
-              { status: 400 },
-            );
-          }
-        }
-
-        const { session, link, expiresAt } = await createTestSession({
-          testCodes: kodeTes,
-          invitedEmail: lamaran.applicantEmail,
+        const hasil = await terbitkanLinkTes({
+          lamaranId: lamaran.id,
+          olehId: user.id,
+          testCodes: body.testCodes,
           validForDays: body.validForDays,
-          createdById: user.id,
+          kirimEmail: body.kirimEmail,
+          positionApplied: body.positionApplied,
         });
-
-        await prisma.application.update({
-          where: { id: lamaran.id },
-          data: {
-            status: ApplicationStatus.LINKED,
-            testSessionId: session.id,
-            handledById: user.id,
-            handledAt: new Date(),
-            ...(posisi ? { positionApplied: posisi } : {}),
-            ...(positionId ? { positionId } : {}),
-          },
-        });
-
-        // Lowongan juga melekat pada SESI, bukan hanya lamaran. Sesi yang dibuat
-        // manual tidak punya lamaran sama sekali; tanpa kolom ini, corong per
-        // lowongan bocor persis pada kandidat yang dimasukkan HRD sendiri.
-        if (positionId) {
-          await prisma.testSession.update({
-            where: { id: session.id },
-            data: { positionId },
-          });
-        }
-
-        // Undangan dikirim SETELAH sesi tersimpan, dan kegagalannya tidak
-        // membatalkan apa pun — linknya tetap dikembalikan ke layar supaya HRD
-        // bisa menyalin dan mengirimnya sendiri. Kalau urutannya dibalik atau
-        // errornya diteruskan, link yang sudah dibuat akan hilang selamanya:
-        // signature-nya tidak pernah disimpan.
-        const namaTest = await prisma.testDefinition.findMany({
-          where: { code: { in: kodeTes }, isActive: true },
-          orderBy: [{ code: 'asc' }, { version: 'desc' }],
-          distinct: ['code'],
-          select: { name: true },
-        });
-        /**
-         * `null` = memang tidak diminta dikirim; HRD mengirimkannya sendiri
-         * lewat WhatsApp dari layar.
-         *
-         * Dibedakan dari kegagalan dengan sengaja: surat yang **sengaja tidak
-         * dikirim** tidak boleh masuk daftar "Surat belum terkirim". Kalau
-         * dicampur, daftar itu penuh oleh baris yang tidak menuntut tindakan
-         * apa pun, dan yang benar-benar gagal tenggelam di antaranya.
-         */
-        const email = body.kirimEmail
-          ? await kirimUndanganTest({
-              ke: lamaran.applicantEmail,
-              nama: lamaran.applicantName,
-              link,
-              berlakuSampai: expiresAt,
-              namaTest: namaTest.map((t) => t.name),
-            })
-          : null;
-
-        /**
-         * Masa berlaku baru mulai berjalan sekarang, bukan sejak sesi dibuat.
-         *
-         * Kalau suratnya gagal, jamnya sengaja TIDAK dijalankan: batas sementara
-         * dari waktu pembuatan tetap berlaku sebagai pengaman, dan hitungannya
-         * baru diperbarui ketika undangan itu benar-benar terkirim.
-         */
-        const berlakuSampai = email?.terkirim
-          ? ((await tandaiUndanganTerkirim(session.id)) ?? expiresAt)
-          : expiresAt;
-
-        if (email) {
-          await catatKirim({
-            jenis: JenisSurat.UNDANGAN_TEST,
-            sasaranId: session.id,
-            tujuan: lamaran.applicantEmail,
-            hasil: email,
-            testSessionId: session.id,
-            applicationId: lamaran.id,
-          });
-        }
-
-        await prisma.reviewLog.create({
-          data: {
-            testSessionId: session.id,
-            reviewerId: user.id,
-            action: ReviewAction.COMMENT,
-            note: !email
-              ? // Dicatat terang-terangan bahwa aplikasi TIDAK mengirim apa pun.
-                // Kalau tidak, jejaknya terbaca seolah undangannya sudah lewat
-                // jalur biasa — padahal apakah pesannya sampai atau tidak, di
-                // jalur WhatsApp tidak pernah ada yang tahu.
-                `Link test dibuat, undangan TIDAK dikirim aplikasi — akan dikirim HRD lewat WhatsApp.`
-              : email.terkirim
-                ? `Undangan test dikirim ke ${lamaran.applicantEmail}.`
-                : `Undangan test TIDAK terkirim ke ${lamaran.applicantEmail} — ${email.alasan}`,
-          },
-        });
-
-        // `link` hanya muncul di response ini — sama seperti pembuatan sesi biasa.
-        return NextResponse.json({
-          ok: true,
-          sessionId: session.id,
-          link,
-          expiresAt: berlakuSampai,
-          /** `null` = memang tidak diminta dikirim, bukan gagal. */
-          terkirim: email ? email.terkirim : null,
-          email,
-        });
+        return NextResponse.json({ ok: true, ...hasil });
       }
     }
   } catch (error) {
+    /**
+     * Kesalahan yang membawa kode statusnya sendiri diteruskan apa adanya.
+     *
+     * Tanpa ini, "sudah pernah dibuatkan link" — yang dulu 409 — ikut jatuh jadi
+     * 400 saat isinya dipindahkan ke `lamaran-aksi.ts`, dan layar kehilangan
+     * cara membedakan "ulangi setelah dibetulkan" dari "jangan diulang, orangnya
+     * sudah punya". Yang kedua itu yang berbahaya: mengulanginya membuat sesi
+     * kedua untuk satu orang.
+     */
+    if (error instanceof AksiLamaranError) {
+      return NextResponse.json({ message: error.message }, { status: error.status });
+    }
     const pesan = error instanceof Error ? error.message : 'Tindakan gagal.';
     return NextResponse.json({ message: pesan }, { status: 400 });
   }

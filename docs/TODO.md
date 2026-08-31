@@ -330,6 +330,28 @@ yang tetap berlaku disebut di Lampiran A-lama pada `rencana-pengembangan.md`.
 - ⬜ Jawaban Ya/Tidak masuk ke aplikasi — 1 hari
 - ⬜ Peringatan bentrok jadwal — 0,5 hari
 - ⬜ Tautan rapat tetap per pewawancara — 0,5 hari
+- ⬜ **Tautan pewawancara: baca hasil tes tanpa login + tulis hasil interview** —
+  rancangannya utuh di `rencana-tautan-pewawancara.md`, **masih dibahas**, jangan
+  dikerjakan sebelum empat pertanyaan di bagian akhirnya terjawab. Ini juga yang
+  akhirnya membuat tab **Hasil interview** punya jendelanya sendiri
+
+---
+
+## Memasukkan kandidat yang diproses di luar aplikasi
+
+- ✅ **Masuk langsung di tahap tertentu** — selesai 31 Agu 2026. Tiga pilihan di
+  tab "Ketik manual": Belum screening · Lolos CV · **Psikotes**. Aturannya
+  `src/lib/masuk-tahap.ts`, diuji `npm run cek:masuk` (41 pemeriksaan)
+- ⬜ **Masuk di tahap interview / offering** — menuntut sesi tes bisa berdiri
+  **tanpa tes sama sekali**, karena seluruh tahap sesudah psikotes menempel pada
+  sesi. Menyentuh `tahap.ts`, fungsi paling banyak diuji di aplikasi ini.
+  Keputusan HRD 31 Agu 2026: **tunggu sampai ada kandidat yang benar-benar
+  membutuhkannya.** Kalau dikerjakan, pilihannya ditambah di `masuk-tahap.ts` —
+  bukan di daftar kedua
+- ⬜ **Memperbaiki nomor WA setelah orangnya lewat dari tahap lolos CV** — masih
+  belum ada, dan sekarang jadi lebih terasa: formulir ini bisa menyimpan nomor
+  saat memasukkan orangnya, tapi kalau nomornya keliru dan orangnya sudah di tab
+  Psikotes, tidak ada layar yang bisa membetulkannya
 
 ---
 

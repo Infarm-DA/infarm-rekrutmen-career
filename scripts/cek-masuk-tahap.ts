@@ -1,0 +1,259 @@
+/**
+ * Memeriksa aturan "masukkan kandidat langsung di tahap tertentu" — TANPA
+ * database, tanpa .env.
+ *
+ *   npm run cek:masuk
+ *
+ * Tiga hal yang dijaga di sini, dan ketiganya jenis kesalahan yang tidak
+ * memunculkan error apa pun:
+ *
+ *  - **Lowongan wajib untuk tahap Psikotes.** Kalau bocor, lamarannya sudah
+ *    terbentuk lalu langkah ketiga gagal — dan yang tertinggal orang di tab Lolos
+ *    CV beserta pesan gagal yang tidak menyebut bahwa sebabnya ada di layar
+ *    sebelumnya.
+ *  - **Tanggal masuk proses wajib untuk tahap yang bukan titik awal.** Kalau
+ *    kosong, aplikasi memakai hari ini; penanda "diam N hari" dihitung dari sana,
+ *    dan lama proses per lowongan jadi tidak bisa dibaca sama sekali.
+ *  - **Penanda "diproses di luar aplikasi" selalu ikut tersimpan.** Tanpa itu,
+ *    kandidat yang masuk di tengah tidak bisa dibedakan dari yang benar-benar
+ *    discreening di sini — dan tidak ada layar yang bisa menjelaskannya.
+ */
+
+import {
+  TAHAP_MASUK,
+  catatanMasuk,
+  langkahMasuk,
+  perluLowongan,
+  perluTanggal,
+  periksaMasukTahap,
+  type IsianMasuk,
+  type TahapMasuk,
+} from '../src/lib/masuk-tahap';
+
+let lolos = 0;
+let gagal = 0;
+
+function sama(judul: string, dapat: unknown, harusnya: unknown) {
+  const cocok = JSON.stringify(dapat) === JSON.stringify(harusnya);
+  if (cocok) {
+    lolos += 1;
+    console.log(`  ✓ ${judul}`);
+  } else {
+    gagal += 1;
+    console.log(
+      `  ✗ ${judul}\n      harusnya ${JSON.stringify(harusnya)}, dapat ${JSON.stringify(dapat)}`,
+    );
+  }
+}
+
+function benar(judul: string, nilai: boolean) {
+  sama(judul, nilai, true);
+}
+
+const SEKARANG = new Date('2026-08-31T04:00:00.000Z'); // 11.00 WIB
+
+function isi(ubah: Partial<IsianMasuk> = {}): IsianMasuk {
+  return {
+    tahap: 'PSIKOTES',
+    email: 'budi@gmail.com',
+    positionId: 'pos-1',
+    tanggal: '2026-08-20',
+    catatan: '',
+    ...ubah,
+  };
+}
+
+console.log('\n== Daftar tahap ==');
+
+// Kalau baris ini gagal, yang benar bukan menaikkan angkanya melainkan memeriksa
+// dulu: layar, `periksaMasukTahap()`, dan urutan langkah di route-nya. Tahap yang
+// lolos ke API tapi tidak dikenal salah satunya berjalan separuh, tanpa error.
+sama('tiga tahap, tidak lebih', TAHAP_MASUK.length, 3);
+sama(
+  'urutannya mengikuti corong',
+  TAHAP_MASUK.map((t) => t.kunci),
+  ['BELUM_SCREENING', 'LOLOS_CV', 'PSIKOTES'],
+);
+benar(
+  'setiap tahap punya label & keterangan',
+  TAHAP_MASUK.every((t) => t.label.trim() !== '' && t.keterangan.trim() !== ''),
+);
+
+console.log('\n== Langkah yang dijalankan ==');
+
+sama('belum screening: satu langkah', langkahMasuk('BELUM_SCREENING').length, 1);
+sama('lolos CV: dua langkah', langkahMasuk('LOLOS_CV').length, 2);
+sama('psikotes: tiga langkah', langkahMasuk('PSIKOTES').length, 3);
+benar(
+  'langkah tahap sebelumnya selalu awalan dari tahap sesudahnya',
+  langkahMasuk('PSIKOTES')
+    .slice(0, 2)
+    .every((l, i) => l === langkahMasuk('LOLOS_CV')[i]),
+);
+
+console.log('\n== Lowongan wajib atau tidak ==');
+
+sama('psikotes wajib berlowongan', perluLowongan('PSIKOTES'), true);
+// Sengaja disamakan dengan tombol "Tandai lolos CV" yang sudah ada: daftar
+// lowongan belum tentu sudah dirinci HRD, dan dua layar dengan aturan berbeda
+// untuk satu langkah yang sama pasti menyimpang.
+sama('lolos CV tidak wajib berlowongan', perluLowongan('LOLOS_CV'), false);
+sama('belum screening tidak wajib berlowongan', perluLowongan('BELUM_SCREENING'), false);
+
+sama(
+  'psikotes tanpa lowongan ditolak',
+  periksaMasukTahap(isi({ positionId: null }), SEKARANG).boleh,
+  false,
+);
+sama(
+  'lolos CV tanpa lowongan diterima',
+  periksaMasukTahap(isi({ tahap: 'LOLOS_CV', positionId: null }), SEKARANG).boleh,
+  true,
+);
+
+console.log('\n== Tanggal masuk proses ==');
+
+sama('psikotes wajib bertanggal', perluTanggal('PSIKOTES'), true);
+sama('lolos CV wajib bertanggal', perluTanggal('LOLOS_CV'), true);
+// Di titik awal, "hari ini" memang jawaban yang benar.
+sama('belum screening boleh tanpa tanggal', perluTanggal('BELUM_SCREENING'), false);
+
+sama(
+  'psikotes tanpa tanggal ditolak',
+  periksaMasukTahap(isi({ tanggal: '' }), SEKARANG).boleh,
+  false,
+);
+sama(
+  'belum screening tanpa tanggal diterima',
+  periksaMasukTahap(isi({ tahap: 'BELUM_SCREENING', tanggal: '', positionId: null }), SEKARANG)
+    .boleh,
+  true,
+);
+// `new Date('2026-02-31')` digeser diam-diam jadi 3 Maret. Kotak isian bertipe
+// date tidak bisa menghasilkannya; panggilan langsung ke API bisa.
+sama(
+  '31 Februari ditolak',
+  periksaMasukTahap(isi({ tanggal: '2026-02-31' }), SEKARANG).boleh,
+  false,
+);
+sama(
+  '29 Februari tahun kabisat diterima',
+  periksaMasukTahap(isi({ tanggal: '2024-02-29' }), SEKARANG).boleh,
+  true,
+);
+sama(
+  '29 Februari tahun bukan kabisat ditolak',
+  periksaMasukTahap(isi({ tanggal: '2026-02-29' }), SEKARANG).boleh,
+  false,
+);
+sama(
+  'bentuk tanggal ngawur ditolak',
+  periksaMasukTahap(isi({ tanggal: '20 Agustus 2026' }), SEKARANG).boleh,
+  false,
+);
+// Tanggal di depan membuat penanda "diam N hari" jadi angka negatif, dan
+// barisnya berhenti terbaca sebagai pekerjaan yang tertunda.
+sama(
+  'tanggal besok ditolak',
+  periksaMasukTahap(isi({ tanggal: '2026-09-01' }), SEKARANG).boleh,
+  false,
+);
+sama(
+  'tanggal hari ini diterima',
+  periksaMasukTahap(isi({ tanggal: '2026-08-31' }), SEKARANG).boleh,
+  true,
+);
+
+console.log('\n== Email ==');
+
+sama('email kosong ditolak', periksaMasukTahap(isi({ email: '' }), SEKARANG).boleh, false);
+sama('email spasi saja ditolak', periksaMasukTahap(isi({ email: '   ' }), SEKARANG).boleh, false);
+// Email wajib pada SEMUA tahap, termasuk yang paling awal — ke alamat itulah
+// link tes dan surat penolakan dikirim nanti.
+sama(
+  'belum screening pun wajib email',
+  periksaMasukTahap(isi({ tahap: 'BELUM_SCREENING', email: '', positionId: null, tanggal: '' }), SEKARANG)
+    .boleh,
+  false,
+);
+
+console.log('\n== Seluruh masalah disebut sekaligus ==');
+
+// Menyebut satu kesalahan per penekanan tombol berarti HRD menekannya empat kali
+// untuk mengetahui apa saja yang kurang.
+sama(
+  'tiga isian kosong -> tiga masalah',
+  periksaMasukTahap(isi({ email: '', positionId: null, tanggal: '' }), SEKARANG).masalah.length,
+  3,
+);
+benar(
+  'setiap masalah berupa kalimat yang bisa dibaca orang',
+  periksaMasukTahap(isi({ email: '', positionId: null, tanggal: '' }), SEKARANG).masalah.every(
+    (m) => m.trim().length > 15 && m.trim().endsWith('.'),
+  ),
+);
+
+console.log('\n== Penanda "diproses di luar aplikasi" ==');
+
+for (const tahap of ['LOLOS_CV', 'PSIKOTES'] as TahapMasuk[]) {
+  const teks = catatanMasuk({ tahap, tanggal: '2026-08-20', catatan: '' });
+  benar(`${tahap}: penandanya ada`, teks.includes('di luar aplikasi'));
+  benar(`${tahap}: menyebut tahapnya`, teks.includes(tahap === 'PSIKOTES' ? 'Psikotes' : 'Lolos CV'));
+  // Tanggalnya dibaca dalam WIB. Kalau memakai UTC apa adanya, tanggal yang
+  // diketik HRD bisa tercatat sehari lebih awal di catatannya sendiri.
+  benar(`${tahap}: menyebut tanggalnya`, teks.includes('20 Agustus 2026'));
+}
+
+// Penanda pada keadaan yang memang biasa membuat orang berhenti membaca penanda.
+sama(
+  'belum screening tidak diberi penanda',
+  catatanMasuk({ tahap: 'BELUM_SCREENING', tanggal: '2026-08-20', catatan: 'dari Jobstreet' }),
+  'dari Jobstreet',
+);
+
+benar(
+  'catatan HRD tetap utuh di bawah penandanya',
+  catatanMasuk({
+    tahap: 'PSIKOTES',
+    tanggal: '2026-08-20',
+    catatan: 'Rekomendasi Pak Andi, CV & interview awal sudah dilakukan langsung.',
+  }).includes('Rekomendasi Pak Andi, CV & interview awal sudah dilakukan langsung.'),
+);
+
+benar(
+  'tanpa catatan HRD, penandanya tetap sendirian tanpa baris kosong',
+  !catatanMasuk({ tahap: 'PSIKOTES', tanggal: '2026-08-20', catatan: '' }).includes('\n'),
+);
+
+benar(
+  'tanggal kosong: penandanya tetap ada, tanpa menyebut tanggal karangan',
+  (() => {
+    const teks = catatanMasuk({ tahap: 'LOLOS_CV', tanggal: '', catatan: '' });
+    return teks.includes('di luar aplikasi') && !/\d{4}/.test(teks);
+  })(),
+);
+
+console.log('\n== Catatan yang terlalu panjang ==');
+
+// Batasnya milik `POST /api/hrd/lamaran/manual`. Kalau penandanya membuat total
+// melewati batas, yang ditolak API adalah kiriman yang di layar tampak sah.
+sama(
+  'catatan 1000 huruf + penanda ditolak',
+  periksaMasukTahap(isi({ catatan: 'a'.repeat(1000) }), SEKARANG).boleh,
+  false,
+);
+sama(
+  'catatan pendek diterima',
+  periksaMasukTahap(isi({ catatan: 'Rekomendasi internal.' }), SEKARANG).boleh,
+  true,
+);
+benar(
+  'catatan panjang pada BELUM_SCREENING tetap dibatasi',
+  !periksaMasukTahap(
+    isi({ tahap: 'BELUM_SCREENING', positionId: null, tanggal: '', catatan: 'a'.repeat(1001) }),
+    SEKARANG,
+  ).boleh,
+);
+
+console.log(`\n${lolos} lolos, ${gagal} gagal.`);
+if (gagal > 0) process.exitCode = 1;
