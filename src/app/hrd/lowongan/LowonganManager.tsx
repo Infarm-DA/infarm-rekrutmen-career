@@ -3,7 +3,12 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { JENJANG_JABATAN, LABEL_STATUS_LOWONGAN, type StatusLowongan } from '@/lib/lowongan';
+import {
+  JENJANG_JABATAN,
+  LABEL_STATUS_LOWONGAN,
+  namaLowongan,
+  type StatusLowongan,
+} from '@/lib/lowongan';
 import { IconCari, IconLowongan } from '../_ui/Icons';
 import Modal from '../_ui/Modal';
 
@@ -87,9 +92,14 @@ function draftDari(b: BarisLowongan): RincianDraft {
   };
 }
 
-/** Isian formulir "Buka lowongan baru" di bidang kanan. */
+/**
+ * Isian formulir "Buka lowongan baru" di bidang kanan.
+ *
+ * `nama` DIBUANG dari sini 31 Agustus 2026 — ia sekarang dihitung dari jenjang +
+ * posisi lewat `namaLowongan()`. Menyimpannya sebagai state ketiga berarti tiga
+ * tempat untuk dua keterangan, dan yang ketiga pasti berselisih suatu hari.
+ */
 type FormBaru = {
-  nama: string;
   jabatan: string;
   posisi: string;
   kuota: string;
@@ -98,7 +108,6 @@ type FormBaru = {
 };
 
 const FORM_KOSONG: FormBaru = {
-  nama: '',
   jabatan: '',
   posisi: '',
   kuota: '',
@@ -107,7 +116,7 @@ const FORM_KOSONG: FormBaru = {
 };
 
 /**
- * Kelola daftar lowongan: buka baru, rinci, ganti nama, tutup, gabungkan, hapus.
+ * Kelola daftar lowongan: buka baru, rinci, tutup, gabungkan, hapus.
  *
  * Bentuknya **kartu dalam kisi 2/3 + formulir menetap di 1/3 kanan**, mengikuti
  * `ui-reference/src/components/LowonganScreen.tsx`. Menggantikan tabel tujuh
@@ -126,8 +135,9 @@ const FORM_KOSONG: FormBaru = {
  *
  *  - **Rincian** — jenjang, posisi, masa buka, jumlah dicari. Bisa diubah kapan saja.
  *  - **Tutup** — lowongan tidak lagi diusulkan, data lama utuh. Bisa dibuka lagi.
- *  - **Ganti nama** — hanya tulisannya. Ditolak kalau bentrok dengan yang lain,
- *    karena "ganti nama sampai bertabrakan" sebenarnya penggabungan.
+ *  - **Namanya tidak disunting langsung** — ia dihitung dari jenjang + posisi,
+ *    jadi yang menggantinya adalah tombol Rincian. Kotak ketik tersendiri akan
+ *    tertimpa sendiri pada penyimpanan rincian berikutnya.
  *  - **Gabungkan** — dua baris jadi satu. TIDAK BISA DIBATALKAN.
  *  - **Hapus** — hanya untuk yang belum pernah dipakai sama sekali.
  */
@@ -147,8 +157,6 @@ export default function LowonganManager({
   const [kabar, setKabar] = useState<string | null>(null);
   const [cari, setCari] = useState('');
   const [form, setForm] = useState<FormBaru>(FORM_KOSONG);
-  const [ubahId, setUbahId] = useState<string | null>(null);
-  const [ubahNama, setUbahNama] = useState('');
   const [gabungId, setGabungId] = useState<string | null>(null);
   const [gabungKe, setGabungKe] = useState('');
   const [hapusId, setHapusId] = useState<string | null>(null);
@@ -191,14 +199,31 @@ export default function LowonganManager({
   }
 
   /**
-   * Membuka lowongan baru: satu permintaan membuat barisnya, satu lagi mengisi
-   * rinciannya.
+   * Nama hasil hitungan, untuk pratinjau dan untuk menentukan tombolnya hidup.
    *
-   * Dipisah karena route pembuatan memang hanya menerima nama — dan itu
-   * disengaja: nama adalah jangkar seluruh lamaran, sedangkan rinciannya boleh
-   * kosong dan boleh diperbaiki kapan saja. Kalau permintaan kedua gagal,
-   * lowongannya **tetap terbentuk** dan kabarnya menyebutkan itu; membatalkan
-   * pembuatan hanya karena satu tanggal keliru berarti mengetik ulang namanya.
+   * `null` berarti salah satu bagiannya belum diisi — dan itu sekaligus satu
+   * satunya syarat tombolnya: nama yang tidak bisa dihitung berarti lowongan yang
+   * tidak bisa dinamai.
+   */
+  const namaBaru = namaLowongan(form.jabatan, form.posisi);
+
+  /**
+   * Membuka lowongan baru: satu permintaan membuat barisnya, satu lagi mengisi
+   * masa buka & jumlah dicarinya.
+   *
+   * Jenjang + posisi ikut di permintaan PERTAMA sejak 31 Agustus 2026 — keduanya
+   * yang menyusun namanya, jadi baris tanpa keduanya adalah baris yang namanya
+   * tidak bisa dihitung ulang. Yang tinggal di permintaan kedua hanya rincian
+   * yang memang boleh kosong.
+   *
+   * Tetap dipisah dua: kalau yang kedua gagal, lowongannya **tetap terbentuk**
+   * dan kabarnya menyebutkan itu. Membatalkan pembuatan hanya karena satu tanggal
+   * keliru berarti mengetik ulang semuanya.
+   *
+   * **Permintaan kedua MENGULANG jenjang & posisi**, dan itu bukan kelebihan:
+   * `RINCI` menulis ulang kedua kolom itu apa adanya, jadi mengirimnya tanpa
+   * keduanya akan mengosongkan yang barusan tersimpan — lalu namanya tidak bisa
+   * dihitung ulang lagi.
    */
   async function bukaLowongan() {
     const kuota = bacaKuota(form.kuota);
@@ -206,10 +231,17 @@ export default function LowonganManager({
       setError('Jumlah yang dicari harus bilangan bulat antara 1 dan 999.');
       return;
     }
+    if (!namaBaru) {
+      setError('Jenjang jabatan dan posisi wajib diisi — keduanya menyusun nama lowongannya.');
+      return;
+    }
 
     const out = await panggil(
       '/api/hrd/lowongan',
-      { method: 'POST', body: JSON.stringify({ nama: form.nama.trim() }) },
+      {
+        method: 'POST',
+        body: JSON.stringify({ jabatan: form.jabatan.trim(), posisi: form.posisi.trim() }),
+      },
       'tambah',
     );
     if (!out) return;
@@ -219,12 +251,7 @@ export default function LowonganManager({
     // "rinciannya belum tersimpan" — bukan halaman yang gagal.
     const dibuat = out.posisi as { id?: string } | undefined;
     const id = typeof dibuat?.id === 'string' ? dibuat.id : null;
-    const adaRincian =
-      form.jabatan.trim() !== '' ||
-      form.posisi.trim() !== '' ||
-      form.openAt !== '' ||
-      form.closeAt !== '' ||
-      kuota !== null;
+    const adaRincian = form.openAt !== '' || form.closeAt !== '' || kuota !== null;
 
     if (id && adaRincian) {
       const rinci = await panggil(
@@ -233,8 +260,8 @@ export default function LowonganManager({
           method: 'POST',
           body: JSON.stringify({
             action: 'RINCI',
-            jabatan: form.jabatan.trim() || null,
-            posisi: form.posisi.trim() || null,
+            jabatan: form.jabatan.trim(),
+            posisi: form.posisi.trim(),
             openAt: form.openAt || null,
             closeAt: form.closeAt || null,
             kuota,
@@ -244,15 +271,15 @@ export default function LowonganManager({
       );
       if (!rinci) {
         setError(
-          `Lowongan “${form.nama.trim()}” sudah dibuat, tetapi rinciannya belum tersimpan. ` +
-            'Perbaiki lewat tombol Rincian di kartunya.',
+          `Lowongan “${namaBaru}” sudah dibuat, tetapi masa buka dan jumlah yang dicari belum ` +
+            'tersimpan. Perbaiki lewat tombol Rincian di kartunya.',
         );
         setForm(FORM_KOSONG);
         return;
       }
     }
 
-    setKabar(`Lowongan “${form.nama.trim()}” dibuka.`);
+    setKabar(`Lowongan “${namaBaru}” dibuka.`);
     setForm(FORM_KOSONG);
   }
 
@@ -339,9 +366,6 @@ export default function LowonganManager({
                   admin={admin}
                   banyakBaris={baris.length > 1}
                   busy={busy}
-                  sedangUbahNama={ubahId === b.id}
-                  ubahNama={ubahNama}
-                  setUbahNama={setUbahNama}
                   sedangGabung={gabungId === b.id}
                   gabungKe={gabungKe}
                   setGabungKe={setGabungKe}
@@ -350,27 +374,8 @@ export default function LowonganManager({
                   onRinci={() => {
                     setRinciId(b.id);
                     setDraft(draftDari(b));
-                    setUbahId(null);
                     setGabungId(null);
                     setHapusId(null);
-                  }}
-                  onMulaiUbahNama={() => {
-                    setUbahId(b.id);
-                    setUbahNama(b.nama);
-                    setGabungId(null);
-                    setHapusId(null);
-                  }}
-                  onBatalUbahNama={() => setUbahId(null)}
-                  onSimpanNama={async () => {
-                    const out = await panggil(
-                      `/api/hrd/lowongan/${b.id}`,
-                      {
-                        method: 'POST',
-                        body: JSON.stringify({ action: 'RENAME', nama: ubahNama.trim() }),
-                      },
-                      `rename-${b.id}`,
-                    );
-                    if (out) setUbahId(null);
                   }}
                   onToggleAktif={() =>
                     panggil(
@@ -382,13 +387,11 @@ export default function LowonganManager({
                   onMulaiGabung={() => {
                     setGabungId(gabungId === b.id ? null : b.id);
                     setGabungKe('');
-                    setUbahId(null);
                     setHapusId(null);
                   }}
                   onBatalGabung={() => setGabungId(null)}
                   onMulaiHapus={() => {
                     setHapusId(hapusId === b.id ? null : b.id);
-                    setUbahId(null);
                     setGabungId(null);
                   }}
                   onBatalHapus={() => setHapusId(null)}
@@ -459,74 +462,87 @@ export default function LowonganManager({
               Buka lowongan baru
             </h2>
             <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
-              Hanya <strong>nama</strong> yang wajib. Sisanya boleh menyusul lewat tombol Rincian —
-              lowongan baru muncul kapan saja, dan memaksa mengisi semuanya lebih dulu membuat
-              halaman ini macet di saat paling sibuk.
+              <strong>Jenjang jabatan</strong> dan <strong>posisi</strong> yang wajib — keduanya
+              menyusun nama lowongannya. Masa buka dan jumlah yang dicari boleh menyusul lewat
+              tombol Rincian.
             </p>
           </div>
 
           <div className="space-y-3">
-            <div>
-              <label className={labelIsian} htmlFor="baru-nama">
-                Nama lowongan
-              </label>
-              <input
-                id="baru-nama"
-                value={form.nama}
-                onChange={(e) => setForm({ ...form, nama: e.target.value })}
-                placeholder="Contoh: Staff IT"
-                maxLength={120}
-                className={`mt-1 ${kotakIsian}`}
-              />
-              <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
-                Inilah yang dicocokkan dengan ketikan di subjek email lamaran. Besar-kecil huruf
-                dan spasi berlebih diabaikan.
-              </p>
-            </div>
-
+            {/* Jenjang & posisi berdampingan dan di paling atas: keduanya satu
+                keterangan yang dipecah dua, bukan dua isian yang berdiri
+                sendiri. Kotak "Dicari (orang)" yang dulu menyelip di antaranya
+                dipindah ke bawah — ia tidak ada hubungannya dengan nama. */}
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className={labelIsian} htmlFor="baru-jabatan">
-                  Jenjang jabatan
+                  Jenjang jabatan <span className="text-status-critical">*</span>
                 </label>
                 <input
                   id="baru-jabatan"
                   list="daftar-jenjang"
                   value={form.jabatan}
                   onChange={(e) => setForm({ ...form, jabatan: e.target.value })}
-                  placeholder="Staff"
+                  placeholder="Internship / Magang"
                   maxLength={80}
                   className={`mt-1 ${kotakIsian}`}
                 />
               </div>
               <div>
-                <label className={labelIsian} htmlFor="baru-kuota">
-                  Dicari (orang)
+                <label className={labelIsian} htmlFor="baru-posisi">
+                  Posisi <span className="text-status-critical">*</span>
                 </label>
                 <input
-                  id="baru-kuota"
-                  type="number"
-                  min={1}
-                  max={999}
-                  value={form.kuota}
-                  onChange={(e) => setForm({ ...form, kuota: e.target.value })}
-                  placeholder="—"
-                  className={`mt-1 ${kotakIsian} tabular-nums`}
+                  id="baru-posisi"
+                  value={form.posisi}
+                  onChange={(e) => setForm({ ...form, posisi: e.target.value })}
+                  placeholder="Data Analyst"
+                  maxLength={120}
+                  className={`mt-1 ${kotakIsian}`}
                 />
               </div>
             </div>
 
+            {/**
+             * Nama hasil hitungannya DIPERLIHATKAN sebelum disimpan.
+             *
+             * Nama yang disusun program tanpa ditampilkan adalah nama yang baru
+             * ketahuan keliru setelah dipakai — dan ia bukan sekadar tulisan di
+             * kartu: inilah yang dicocokkan dengan ketikan posisi di subjek email
+             * lamaran. Jenjang bertanda garis miring dipendekkan sampai sebelum
+             * garisnya ("Internship / Magang" → "Internship"), dan itu justru
+             * yang paling perlu terlihat.
+             */}
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                Nama lowongan
+              </p>
+              <p
+                className={`mt-0.5 text-sm font-bold ${
+                  namaBaru ? 'text-slate-900' : 'text-slate-400'
+                }`}
+              >
+                {namaBaru ?? 'terisi sendiri dari jenjang + posisi'}
+              </p>
+              <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
+                Inilah yang dicocokkan dengan ketikan posisi di subjek email lamaran. Besar-kecil
+                huruf dan spasi berlebih diabaikan.
+              </p>
+            </div>
+
             <div>
-              <label className={labelIsian} htmlFor="baru-posisi">
-                Posisi
+              <label className={labelIsian} htmlFor="baru-kuota">
+                Dicari (orang)
               </label>
               <input
-                id="baru-posisi"
-                value={form.posisi}
-                onChange={(e) => setForm({ ...form, posisi: e.target.value })}
-                placeholder="Data Analyst"
-                maxLength={120}
-                className={`mt-1 ${kotakIsian}`}
+                id="baru-kuota"
+                type="number"
+                min={1}
+                max={999}
+                value={form.kuota}
+                onChange={(e) => setForm({ ...form, kuota: e.target.value })}
+                placeholder="—"
+                className={`mt-1 ${kotakIsian} tabular-nums`}
               />
             </div>
 
@@ -559,7 +575,7 @@ export default function LowonganManager({
 
             <button
               onClick={bukaLowongan}
-              disabled={form.nama.trim().length < 2 || busy === 'tambah' || busy === 'tambah-rinci'}
+              disabled={namaBaru === null || busy === 'tambah' || busy === 'tambah-rinci'}
               className={`w-full ${tombolUtama}`}
             >
               {busy === 'tambah' || busy === 'tambah-rinci' ? 'Menyimpan…' : '+ Buka lowongan'}
@@ -615,18 +631,12 @@ function KartuLowongan({
   admin,
   banyakBaris,
   busy,
-  sedangUbahNama,
-  ubahNama,
-  setUbahNama,
   sedangGabung,
   gabungKe,
   setGabungKe,
   sedangHapus,
   daftarLain,
   onRinci,
-  onMulaiUbahNama,
-  onBatalUbahNama,
-  onSimpanNama,
   onToggleAktif,
   onMulaiGabung,
   onBatalGabung,
@@ -639,18 +649,12 @@ function KartuLowongan({
   admin: boolean;
   banyakBaris: boolean;
   busy: string | null;
-  sedangUbahNama: boolean;
-  ubahNama: string;
-  setUbahNama: (v: string) => void;
   sedangGabung: boolean;
   gabungKe: string;
   setGabungKe: (v: string) => void;
   sedangHapus: boolean;
   daftarLain: BarisLowongan[];
   onRinci: () => void;
-  onMulaiUbahNama: () => void;
-  onBatalUbahNama: () => void;
-  onSimpanNama: () => void;
   onToggleAktif: () => void;
   onMulaiGabung: () => void;
   onBatalGabung: () => void;
@@ -687,31 +691,11 @@ function KartuLowongan({
               )}
             </div>
 
-            {sedangUbahNama ? (
-              <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <input
-                  value={ubahNama}
-                  onChange={(e) => setUbahNama(e.target.value)}
-                  maxLength={120}
-                  aria-label="Nama lowongan"
-                  className="min-w-0 flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs outline-none focus:border-brand-600"
-                />
-                <button
-                  onClick={onSimpanNama}
-                  disabled={ubahNama.trim().length < 2}
-                  className="rounded-lg bg-brand-600 px-2.5 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
-                >
-                  Simpan
-                </button>
-                <button onClick={onBatalUbahNama} className={tombolKecil}>
-                  Batal
-                </button>
-              </div>
-            ) : (
-              <h3 className="pt-0.5 text-sm font-extrabold leading-snug text-slate-900">
-                {b.nama}
-              </h3>
-            )}
+            {/* Namanya tidak bisa disunting di sini lagi (31 Agustus 2026) — ia
+                dihitung dari jenjang + posisi, dan diubah lewat tombol Rincian.
+                Kotak ketik di sini akan tertimpa sendiri begitu rinciannya
+                disimpan berikutnya, tanpa ada yang menyebutkan kenapa. */}
+            <h3 className="pt-0.5 text-sm font-extrabold leading-snug text-slate-900">{b.nama}</h3>
 
             <p className="text-[11px] text-slate-400">
               {b.posisi ? `Posisi: ${b.posisi}` : 'Posisi belum dirinci'}
@@ -804,9 +788,6 @@ function KartuLowongan({
         <div className="flex flex-wrap gap-1.5">
           <button onClick={onRinci} className={tombolKecil}>
             Rincian
-          </button>
-          <button onClick={onMulaiUbahNama} className={tombolKecil}>
-            Ganti nama
           </button>
           {admin && banyakBaris && (
             <button onClick={onMulaiGabung} className={tombolKecil}>

@@ -85,6 +85,118 @@ export function rapikanJabatan(nilai: string | null | undefined): string | null 
  * tanggal 20 kalau jam UTC yang dipakai. Tidak ada error, hanya lamaran yang
  * hilang selama tujuh jam.
  */
+// ============================================================
+// NAMA LOWONGAN — DIHITUNG, bukan diketik (31 Agustus 2026)
+// ============================================================
+
+/**
+ * Nama lowongan disusun dari jenjang + posisi.
+ *
+ * Sebelum ini `name` adalah kotak isian tersendiri di formulir "Buka lowongan
+ * baru", berdampingan dengan jenjang dan posisi. Tiga kotak untuk dua keterangan
+ * berarti nama bisa berbunyi "Staff IT" sementara pecahannya "Staff" + "IT
+ * Support" — dan tidak ada satu pun layar yang bisa memberi tahu mana yang
+ * benar. Keputusan HRD: namanya memang jenjang + posisi, jadi kotak ketiganya
+ * dibuang dan namanya dihitung.
+ *
+ * **Kolomnya TETAP tersimpan di database, dan itu bukan kelalaian.** `name`
+ * adalah kunci yang dicocokkan dengan ketikan posisi di subjek email lamaran
+ * (lewat `slugPosisi()`); kalau kolomnya ikut dibuang, tidak ada lagi yang bisa
+ * dicocokkan dan seluruh lamaran email berhenti terpetakan. Yang berubah cuma
+ * asalnya: berhenti diketik, mulai dihitung.
+ *
+ * Mengembalikan `null` kalau salah satu bagiannya belum ada — pemanggilnya
+ * mempertahankan nama yang sudah tersimpan. Nama separuh ("Staff" saja) lebih
+ * buruk daripada nama lama yang utuh: ia terbaca seperti nama sungguhan, dan
+ * ikut jadi kunci pencocokan email.
+ */
+export function namaLowongan(
+  jabatan: string | null | undefined,
+  posisi: string | null | undefined,
+): string | null {
+  const j = ringkasJenjang(jabatan);
+  const p = (posisi ?? '').trim().replace(/\s+/g, ' ');
+  if (!j || !p) return null;
+  return `${j} ${p}`;
+}
+
+/**
+ * Bagian jenjang yang dipakai di dalam nama.
+ *
+ * Diambil sebelum garis miring: `JENJANG_JABATAN` memuat "Internship / Magang",
+ * dua kata untuk satu hal yang sama, dan menyalinnya apa adanya menghasilkan
+ * "Internship / Magang Data Analyst" — nama yang tidak akan ditulis siapa pun di
+ * iklan lowongan, lalu tidak pernah cocok dengan subjek email mana pun.
+ *
+ * Yang diambil bagian PERTAMA, bukan yang terpanjang atau yang paling umum:
+ * aturan yang bisa ditebak lebih berguna daripada aturan yang paling pas, karena
+ * yang menyusun iklannya harus bisa menebak namanya tanpa membuka kode.
+ */
+function ringkasJenjang(jabatan: string | null | undefined): string {
+  return (jabatan ?? '')
+    .split('/')[0]
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+/**
+ * Sebutan posisi satu lamaran, untuk kolom di tabel dan naskah surat.
+ *
+ * **Yang ditampilkan adalah PEMETAAN HRD**, bukan ketikan pelamarnya — keputusan
+ * HRD 31 Agustus 2026. Ketikan di subjek email cuma ejaan yang kebetulan dipakai
+ * orangnya; yang menentukan tes, naskah, dan ujian adalah lowongan yang dipilih
+ * orang.
+ *
+ * Ketikan itu tetap punya tempat, tapi hanya selama **belum** ada pemetaan —
+ * dan di sana ia ditandai `dipetakan: false`, supaya layar bisa membedakannya.
+ * Kalau tidak dibedakan, kolom itu kadang berisi keputusan orang dan kadang
+ * berisi tulisan pelamar, tanpa cara membedakan keduanya.
+ *
+ * SATU fungsi, dipakai tabel, jendela tinjauan, dan naskah surat. Empat
+ * penyusunan sendiri pasti menyimpang, dan penyimpangannya muncul sebagai
+ * kandidat yang di tabel tertulis "Internship Data Analyst" sementara surat
+ * undangannya menyebut "Data Analyst" — lalu orangnya bertanya mana yang benar.
+ */
+export type LowonganUntukSebutan = {
+  name: string;
+  jabatan: string | null;
+  posisi: string | null;
+};
+
+/**
+ * Satu baris lowongan jadi tulisan yang dibaca orang.
+ *
+ * Dipakai daftar pilihan di layar — di sana barisnya SELALU terpetakan, jadi
+ * tidak perlu membedakan "belum dipetakan" seperti `sebutanPosisi()`.
+ *
+ * Ini yang membuat pemilih posisi cukup SATU dropdown: namanya sudah menyebut
+ * jenjang dan posisinya sekaligus ("Internship Data Analyst"), jadi kotak
+ * penyaring jenjang di sebelahnya cuma menambah satu ketukan tanpa menambah satu
+ * keterangan pun. Urutan menurut tulisan ini juga mengelompok sendiri menurut
+ * jenjang, karena jenjangnya ada di depan.
+ *
+ * Lowongan lama yang belum dirinci jatuh ke namanya sendiri — menampilkannya
+ * sebagai "(belum dirinci)" berarti menghilangkan satu-satunya keterangan yang
+ * dipunyainya.
+ */
+export function sebutanLowongan(l: LowonganUntukSebutan): string {
+  return namaLowongan(l.jabatan, l.posisi) ?? l.name;
+}
+
+export function sebutanPosisi(
+  lowongan: LowonganUntukSebutan | null,
+  ketikan: string | null | undefined,
+): { teks: string | null; dipetakan: boolean } {
+  if (lowongan) {
+    // Lowongan lama boleh saja belum dirinci jenjang & posisinya; namanya yang
+    // tersimpan tetap sebutan yang sah, dan menggantinya dengan "—" berarti
+    // menghilangkan keterangan yang sudah ada.
+    return { teks: namaLowongan(lowongan.jabatan, lowongan.posisi) ?? lowongan.name, dipetakan: true };
+  }
+  const teks = (ketikan ?? '').trim().replace(/\s+/g, ' ');
+  return { teks: teks || null, dipetakan: false };
+}
+
 export function tanggalWib(waktu: Date): string {
   return new Date(waktu.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }

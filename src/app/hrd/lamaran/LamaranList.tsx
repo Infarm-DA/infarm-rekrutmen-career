@@ -22,10 +22,14 @@ import { periksaAlasanBuka, periksaTanggalBuka } from '@/lib/sesi-buka';
 import { keadaanBarisLabel, tabLamaranLabel } from '@/lib/labels';
 import { BilahTab } from '../_ui/Tab';
 import { bacaNomor, naskahScreeningWa, naskahTesWa, tautanWa } from '@/lib/whatsapp';
+import { sebutanLowongan, sebutanPosisi } from '@/lib/lowongan';
+import { LABEL_SUMBER, sebutanSumber, type SumberLamaran } from '@/lib/sumber-lamaran';
 
 export type LamaranItem = {
   id: string;
-  source: 'EMAIL' | 'GLINTS' | 'MANUAL';
+  source: SumberLamaran;
+  /** Keterangan saluran kalau `source` = LAINNYA. */
+  sourceLain: string | null;
   applicantEmail: string;
   applicantName: string | null;
   phone: string | null;
@@ -144,16 +148,6 @@ export type LowonganPilihan = {
   tes: string[];
   tesMati: string[];
 };
-
-/**
- * Dipakai dropdown jenjang untuk lowongan yang belum dirinci HRD.
- *
- * DIEKSPOR karena formulir "Input lamaran" memakai pemilih jenjang+posisi yang
- * sama. Dua tulisan untuk keadaan yang sama membuat orang mengira keduanya
- * berbeda — dan yang menyalinnya suatu hari mengetik "(belum dirinci)" dengan
- * ejaan yang sedikit lain, lalu daftarnya pecah jadi dua kelompok.
- */
-export const TANPA_JENJANG = '(belum dirinci)';
 
 /** Bentuk hasil pengiriman dari server — lihat src/lib/mailer.ts. */
 type HasilKirim =
@@ -491,10 +485,20 @@ const MASSAL_TAB: Record<
   TIDAK_LOLOS: [],
 };
 
-const sumberLabel: Record<LamaranItem['source'], { text: string; cls: string }> = {
-  EMAIL: { text: 'Email', cls: 'bg-slate-100 text-slate-600' },
-  GLINTS: { text: 'Glints', cls: 'bg-indigo-100 text-indigo-700' },
-  MANUAL: { text: 'Diketik manual', cls: 'bg-slate-100 text-slate-600' },
+/**
+ * Warna lencana per sumber. **Tulisannya** dari `LABEL_SUMBER`, bukan disalin
+ * ke sini — dua daftar untuk satu hal pasti berselisih begitu ada saluran baru,
+ * dan yang menyimpang muncul sebagai lencana bertulisan lama di satu layar saja.
+ */
+const warnaSumber: Record<SumberLamaran, string> = {
+  EMAIL: 'bg-slate-100 text-slate-600',
+  REFERENSI: 'bg-brand-100 text-brand-700',
+  GLINTS: 'bg-indigo-100 text-indigo-700',
+  JOBSTREET: 'bg-sky-100 text-sky-700',
+  PINTARNYA: 'bg-amber-100 text-amber-800',
+  LINKEDIN: 'bg-blue-100 text-blue-700',
+  LAINNYA: 'bg-slate-100 text-slate-600',
+  MANUAL: 'bg-slate-100 text-slate-500',
 };
 
 export type RiwayatPosisi = Record<string, { codes: string[]; tanggal: string | null }>;
@@ -938,10 +942,6 @@ export default function LamaranList({
                       // kosong, HRD yang cuma mau membetulkan lowongannya akan
                       // menghapus nomor yang sudah benar tanpa menyadarinya.
                       setLolosTelepon(it.phone ?? '');
-                      // Dikosongkan kalau tidak ada tebakan: kalau tidak, jenjang
-                      // dari lamaran yang dibuka sebelumnya ikut terbawa ke sini,
-                      // dan kotak posisinya menampilkan daftar yang bukan miliknya.
-                      if (!tebakan) setLolosJenjang('');
                       setOpenFor(null);
                       setTolakFor(null);
                       setTundaFor(null);
@@ -1331,21 +1331,21 @@ export default function LamaranList({
   });
   const lolosDipilih = lowongan.find((l) => l.id === lolosPosisi) ?? null;
 
-  // Lowongan yang belum dirinci HRD tetap bisa dipilih, di bawah satu nama
-  // yang mengatakannya apa adanya. Menyembunyikannya berarti sebagian besar
-  // daftar lama hilang dari layar tanpa ada yang menyebutkan ke mana.
-  const daftarJenjang = [...new Set(lowongan.map((l) => l.jabatan ?? TANPA_JENJANG))].sort(
-    (a, b) => a.localeCompare(b, 'id-ID'),
-  );
-
-  // Jenjang mengikuti lowongan yang sedang terpilih, bukan disimpan sendiri:
-  // dua keadaan untuk satu hal pasti berselisih suatu hari, dan yang terlihat
-  // adalah kotak jenjang yang tidak cocok dengan posisi di sebelahnya.
-  const [lolosJenjangDipilih, setLolosJenjang] = useState<string>('');
-  const lolosJenjang = lolosDipilih ? (lolosDipilih.jabatan ?? TANPA_JENJANG) : lolosJenjangDipilih;
-
-  const lowonganSejenjang = lowongan.filter(
-    (l) => (l.jabatan ?? TANPA_JENJANG) === lolosJenjang,
+  /**
+   * Daftar pilihan posisi — SATU dropdown, urut menurut sebutannya.
+   *
+   * Kotak penyaring jenjang dibuang 31 Agustus 2026: sejak nama lowongan
+   * dihitung dari jenjang + posisi, satu barisnya sudah menyebut keduanya
+   * sekaligus, jadi penyaringnya cuma menambah satu ketukan tanpa menambah satu
+   * keterangan pun. Urutan menurut sebutannya mengelompok sendiri menurut
+   * jenjang, karena jenjangnya ada di depan nama.
+   *
+   * Lowongan yang belum dirinci tetap ikut, di bawah namanya sendiri —
+   * menyembunyikannya berarti sebagian besar daftar lama hilang dari layar tanpa
+   * ada yang menyebutkan ke mana.
+   */
+  const lowonganTerurut = [...lowongan].sort((a, b) =>
+    sebutanLowongan(a).localeCompare(sebutanLowongan(b), 'id-ID'),
   );
 
   /**
@@ -1357,6 +1357,24 @@ export default function LamaranList({
    * sama, dan tebakan yang salah di sini menetapkan naskah serta paket tes yang
    * keliru untuk orang itu.
    */
+  /**
+   * Sebutan posisi satu lamaran — untuk naskah surat & pesan WhatsApp.
+   *
+   * Fungsi yang SAMA dengan yang dipakai kolom di tabel (`sebutanPosisi()`).
+   * Kalau naskah suratnya menyusun sendiri dari `positionApplied`, kandidat yang
+   * dimasukkan lewat "Ketik manual" tidak punya ketikan apa pun — dan pesannya
+   * berangkat tanpa menyebut posisi sama sekali, tanpa error.
+   */
+  function sebutanUntuk(o: { positionId: string | null; positionApplied: string | null }): string {
+    const low = o.positionId ? (lowongan.find((l) => l.id === o.positionId) ?? null) : null;
+    return (
+      sebutanPosisi(
+        low ? { name: low.name, jabatan: low.jabatan, posisi: low.posisi } : null,
+        o.positionApplied,
+      ).teks ?? ''
+    );
+  }
+
   function cocokLowongan(nama: string | null): LowonganPilihan | null {
     if (!nama) return null;
     const kunci = samakan(nama);
@@ -2002,6 +2020,29 @@ export default function LamaranList({
         const usulan = it.positionApplied ? null : usulanPosisi(it.subject);
 
         /**
+         * Sebutan posisinya, lewat SATU fungsi bersama (`sebutanPosisi()`).
+         *
+         * Dipakai kolom ini, jendela tinjauan, dan naskah surat. Kalau masing-
+         * masing menyusunnya sendiri, penyimpangannya muncul sebagai kandidat
+         * yang di tabel tertulis "Internship Data Analyst" sementara surat
+         * undangannya menyebut "Data Analyst" — lalu orangnya bertanya mana yang
+         * benar.
+         */
+        const lowonganTerpetakan = it.positionId
+          ? (lowongan.find((l) => l.id === it.positionId) ?? null)
+          : null;
+        const sebutan = sebutanPosisi(
+          lowonganTerpetakan
+            ? {
+                name: lowonganTerpetakan.name,
+                jabatan: lowonganTerpetakan.jabatan,
+                posisi: lowonganTerpetakan.posisi,
+              }
+            : null,
+          it.positionApplied ?? usulan,
+        );
+
+        /**
          * Bagian mana dari data diri kandidat yang tidak cocok dengan lamarannya.
          *
          * Nama yang di lamaran memang kosong TIDAK dihitung berbeda — banyak
@@ -2178,11 +2219,32 @@ export default function LamaranList({
                 </div>
               </td>
 
-              <td className="truncate py-3 pr-3 align-top text-slate-700">
-                {it.positionApplied ? (
-                  it.positionApplied
-                ) : usulan ? (
-                  usulan
+              {/**
+               * Kolom posisi menampilkan **PEMETAAN HRD**, bukan ketikan
+               * pelamarnya (31 Agustus 2026, keputusan HRD).
+               *
+               * Bentuknya jenjang + posisi — "Internship Data Analyst" — karena
+               * satu posisi bisa dibuka di dua jenjang sekaligus, dan "Data
+               * Analyst" saja tidak bisa membedakannya.
+               *
+               * Yang BELUM dipetakan tidak dikosongkan: ketikan dari subjek email
+               * tetap ditampilkan, dengan penanda supaya tidak tertukar dengan
+               * keputusan orang. Kalau tidak dibedakan, kolom ini kadang berisi
+               * pilihan HRD dan kadang berisi tulisan pelamar, tanpa cara
+               * membedakan keduanya.
+               */}
+              <td className="py-3 pr-3 align-top text-slate-700">
+                {sebutan.teks ? (
+                  <>
+                    <span className={sebutan.dipetakan ? '' : 'text-slate-500'}>
+                      {sebutan.teks}
+                    </span>
+                    {!sebutan.dipetakan && (
+                      <span className="mt-0.5 block text-[10px] font-medium text-amber-700">
+                        belum dipetakan
+                      </span>
+                    )}
+                  </>
                 ) : (
                   <span className="text-slate-400">—</span>
                 )}
@@ -2463,7 +2525,7 @@ export default function LamaranList({
                     setWaNaskah(
                       naskahScreeningWa({
                         nama: it.applicantName,
-                        posisi: it.positionApplied,
+                        posisi: sebutanUntuk(it),
                         tautan: String(out.link),
                         berlakuSampai,
                         // Dari jawaban server, bukan tebakan layar: yang tahu
@@ -2832,6 +2894,22 @@ export default function LamaranList({
                 </Baris>
               )}
 
+              {/**
+               * DARI MANA kandidatnya datang — bukan bagaimana lamarannya masuk.
+               *
+               * Ditampilkan di sini, bukan sebagai kolom tabel: pertanyaannya
+               * ("saluran mana yang layak dibayar") dibaca sesekali sambil
+               * menelusuri satu orang, bukan sambil memindai daftar. Satu kolom
+               * lagi di tabel yang sudah selebar ini justru mempersempit kolom
+               * yang memang dipakai setiap hari.
+               */}
+              <Baris label="Sumber">
+                <Pil
+                  text={sebutanSumber(rincianLamaran.source, rincianLamaran.sourceLain)}
+                  cls={warnaSumber[rincianLamaran.source]}
+                />
+              </Baris>
+
               {/* Tiga keadaan yang berbeda artinya, jadi tidak boleh
                   diseragamkan jadi satu tanda hubung. */}
               <Baris label="Ditarik oleh">
@@ -2863,7 +2941,7 @@ export default function LamaranList({
                 rel="noreferrer noopener"
                 className="inline-block text-xs font-medium text-brand-600 underline"
               >
-                Buka di {sumberLabel[rincianLamaran.source].text} ↗
+                Buka di {LABEL_SUMBER[rincianLamaran.source]} ↗
               </a>
             )}
 
@@ -2934,51 +3012,32 @@ export default function LamaranList({
                 .
               </p>
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block text-sm">
-                  <span className="mb-1 block font-medium text-slate-700">Jenjang jabatan</span>
-                  <select
-                    value={lolosJenjang}
-                    onChange={(e) => {
-                      const jenjangBaru = e.target.value;
-                      // Lowongan yang sedang dipilih ikut dilepas kalau jenjangnya
-                      // berganti — kalau dibiarkan, kotak posisi menampilkan daftar
-                      // baru sementara yang tersimpan masih yang lama.
-                      const masih = lowongan.find(
-                        (l) => l.id === lolosPosisi && (l.jabatan ?? TANPA_JENJANG) === jenjangBaru,
-                      );
-                      setLolosJenjang(jenjangBaru);
-                      if (!masih) setLolosPosisi('');
-                    }}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  >
-                    <option value="">— pilih —</option>
-                    {daftarJenjang.map((j) => (
-                      <option key={j} value={j}>
-                        {j}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="block text-sm">
-                  <span className="mb-1 block font-medium text-slate-700">Posisi</span>
-                  <select
-                    value={lolosPosisi}
-                    onChange={(e) => setLolosPosisi(e.target.value)}
-                    disabled={!lolosJenjang}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
-                  >
-                    <option value="">— pilih —</option>
-                    {lowonganSejenjang.map((l) => (
-                      <option key={l.id} value={l.id}>
-                        {l.posisi?.trim() || l.name}
-                        {l.isActive ? '' : ' (ditutup)'}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
+              /**
+               * SATU dropdown, disamakan dengan formulir Input lamaran
+               * (31 Agustus 2026 sore).
+               *
+               * Kotak penyaring jenjang di sebelahnya dibuang: sejak nama
+               * lowongan dihitung dari jenjang + posisi, satu barisnya sudah
+               * menyebut keduanya ("Internship Data Analyst"). Dua layar yang
+               * memilih hal yang sama dengan dua bentuk berbeda membuat orang
+               * mengira keduanya menunjuk hal yang berbeda.
+               */
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium text-slate-700">Posisi</span>
+                <select
+                  value={lolosPosisi}
+                  onChange={(e) => setLolosPosisi(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                >
+                  <option value="">— pilih —</option>
+                  {lowonganTerurut.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {sebutanLowongan(l)}
+                      {l.isActive ? '' : ' (ditutup)'}
+                    </option>
+                  ))}
+                </select>
+              </label>
             )}
 
             {/*
@@ -3322,7 +3381,7 @@ export default function LamaranList({
                       berlakuSampai,
                       naskah: naskahTesWa({
                         nama: orang.applicantName,
-                        posisi: orang.positionApplied,
+                        posisi: sebutanUntuk(orang),
                         tautan: String(out.link),
                         berlakuSampai,
                         // Nama tesnya tidak dikirim balik oleh route; yang ada

@@ -348,6 +348,16 @@ yang tetap berlaku disebut di Lampiran A-lama pada `rencana-pengembangan.md`.
   Keputusan HRD 31 Agu 2026: **tunggu sampai ada kandidat yang benar-benar
   membutuhkannya.** Kalau dikerjakan, pilihannya ditambah di `masuk-tahap.ts` —
   bukan di daftar kedua
+- ✅ **Lowongan hanya lahir di halaman Lowongan** — selesai 31 Agu 2026.
+  `pastikanPosisi()` (upsert) diganti `cocokkanPosisi()` (cocok saja) di keempat
+  jalurnya
+- ✅ **Nama lowongan dihitung dari jenjang + posisi** — selesai 31 Agu 2026.
+  `namaLowongan()` di `src/lib/lowongan.ts`, diuji `npm run cek:lowongan`
+- ⬜ **Membereskan lamaran yang "belum dipetakan"** — sekarang keadaan itu jadi
+  biasa, bukan langka: subjek email yang tidak cocok masuk tanpa lowongan. Kolom
+  posisinya sudah menandainya, dan HRD memetakannya saat menandai lolos CV. Yang
+  belum ada: **cara memetakan beberapa sekaligus** dari halaman Lowongan, di
+  daftar "belum dipetakan" yang memang sudah tampil di sana
 - ⬜ **Memperbaiki nomor WA setelah orangnya lewat dari tahap lolos CV** — masih
   belum ada, dan sekarang jadi lebih terasa: formulir ini bisa menyimpan nomor
   saat memasukkan orangnya, tapi kalau nomornya keliru dan orangnya sudah di tab

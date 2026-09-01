@@ -1,7 +1,7 @@
 import { ImapFlow, type FetchMessageObject, type MessageStructureObject } from 'imapflow';
 import { ApplicationSource } from '@prisma/client';
 import { prisma } from './prisma';
-import { pastikanPosisi } from './posisi';
+import { cocokkanPosisi } from './posisi';
 import { readMailEnv, type MailEnv } from './env';
 
 /**
@@ -402,11 +402,26 @@ export async function syncMailbox(olehId?: string | null): Promise<SyncOutcome> 
             // posisinya dinyatakan pelamar di tempat yang ditentukan iklan
             // lowongan, bukan ditebak dari kalimat bebas.
             positionApplied: dariSubjek?.posisi ?? null,
-            // Dipetakan ke daftar lowongan sejak email ditarik. Format subjek
-            // sudah menyatakan posisinya secara tegas, jadi tidak ada yang
-            // ditebak di sini — dan lamaran yang nanti tidak lolos screening
-            // tetap terhitung sebagai pelamar lowongan itu.
-            positionId: await pastikanPosisi(dariSubjek?.posisi),
+            /**
+             * DICOCOKKAN ke lowongan yang sudah ada — tidak pernah membuat yang
+             * baru (31 Agustus 2026, keputusan HRD).
+             *
+             * Yang ditarik dari subjek hanya **posisi yang ditulis pelamar**,
+             * supaya keterangannya terbaca di layar sebelum HRD memetakannya
+             * sendiri. Kalau ejaannya kebetulan sama dengan satu lowongan, ia
+             * langsung terhubung; kalau tidak, `positionId` tinggal null dan
+             * lamarannya tampil sebagai **belum dipetakan**.
+             *
+             * Sebelum ini penarikan email meng-upsert: subjek yang tidak cocok
+             * membuat baris lowongan sendiri, tanpa masa buka, tanpa jumlah
+             * dicari, dan tanpa paket tes. Daftar lowongan itulah yang dipakai
+             * memilih tes, naskah, dan ujian — jadi barisnya bukan cuma sampah,
+             * ia bisa dipilih orang lalu menghasilkan kandidat tanpa tes.
+             *
+             * Ketikan pelamarnya tidak hilang: ia tetap di `positionApplied`,
+             * dan itu satu-satunya jejak kalau pemetaan HRD nanti keliru.
+             */
+            positionId: await cocokkanPosisi(dariSubjek?.posisi),
             subject: msg.envelope?.subject?.trim() || null,
             receivedAt: msg.envelope?.date ?? new Date(),
             bodyText: teks,

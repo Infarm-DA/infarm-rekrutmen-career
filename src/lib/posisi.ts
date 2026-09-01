@@ -43,16 +43,30 @@ export function rapikanNama(nama: string): string {
 }
 
 /**
- * Cari lowongan yang cocok, buat kalau belum ada.
+ * Cari lowongan yang cocok. **TIDAK PERNAH membuat yang baru.**
  *
- * Nama TIDAK ditimpa kalau lowongannya sudah ada. Ejaan yang tercatat pertama
- * kali dianggap ejaan resminya; kalau HRD ingin mengubahnya, tempatnya di
- * halaman lowongan — bukan sebagai efek samping menangani satu lamaran.
+ * Menggantikan `pastikanPosisi()` yang meng-upsert (31 Agustus 2026, keputusan
+ * HRD). Yang lama membuat baris lowongan diam-diam setiap kali ada ketikan yang
+ * tidak cocok — dari subjek email, dari CSV Glints, dari kotak posisi di panel
+ * pembuatan link. Akibatnya daftar lowongan perlahan penuh baris yang **tidak
+ * punya masa buka, tidak punya jumlah dicari, tidak punya paket tes, dan tidak
+ * pernah diputuskan siapa pun** — padahal daftar itulah yang dipakai memilih
+ * paket tes, naskah, dan ujian satu kandidat.
+ *
+ * Tidak ada error yang muncul saat itu terjadi. Yang terjadi: "12 pelamar"
+ * terhitung ke lowongan hantu "Data Analyst" sementara lowongan sungguhannya
+ * "Internship Data Analyst" berbunyi 0 — dan tidak ada layar yang bisa
+ * menerangkan selisihnya.
+ *
+ * **Lowongan baru sekarang HANYA lahir di halaman Lowongan.** Ketikan yang tidak
+ * cocok tidak hilang: ia tetap tersimpan di `Application.positionApplied`, dan
+ * lamarannya tampil sebagai **belum dipetakan** sampai HRD memilih lowongannya —
+ * yang memang sudah ditanyakan saat menandai lolos CV.
  *
  * `tx` diterima supaya pemanggilnya bisa memasukkan ini ke dalam transaksi yang
  * sudah berjalan.
  */
-export async function pastikanPosisi(
+export async function cocokkanPosisi(
   nama: string | null | undefined,
   tx: Prisma.TransactionClient = prisma,
 ): Promise<string | null> {
@@ -62,14 +76,8 @@ export async function pastikanPosisi(
   const slug = slugPosisi(bersih);
   if (!slug) return null;
 
-  const posisi = await tx.position.upsert({
-    where: { slug },
-    // Sengaja kosong: baris yang sudah ada tidak disentuh sama sekali.
-    update: {},
-    create: { name: bersih, slug },
-    select: { id: true },
-  });
-  return posisi.id;
+  const posisi = await tx.position.findUnique({ where: { slug }, select: { id: true } });
+  return posisi?.id ?? null;
 }
 
 export type PosisiRingkas = { id: string; name: string; isActive: boolean };

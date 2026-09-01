@@ -6,6 +6,7 @@ import { getApiHrdUser } from '@/lib/guards';
 import { DuplikatError, ImportError, createManualApplication } from '@/lib/applications';
 import { AksiLamaranError, tandaiLolosCv, terbitkanLinkTes } from '@/lib/lamaran-aksi';
 import { catatanMasuk, periksaMasukTahap, type TahapMasuk } from '@/lib/masuk-tahap';
+import { periksaSumber } from '@/lib/sumber-lamaran';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,11 +47,23 @@ const TAHAP: readonly [TahapMasuk, ...TahapMasuk[]] = [
 ];
 
 const bodySchema = z.object({
-  source: z.enum(['GLINTS', 'MANUAL']),
+  /**
+   * Dari mana kandidatnya datang.
+   *
+   * `EMAIL` sengaja **tidak** diterima di sini: ia ditetapkan mesin saat
+   * lamarannya ditarik dari mailbox. Kalau boleh dipilih, lamaran ketikan bisa
+   * tercatat "dari email" padahal tidak ada satu pun pesan yang pernah ditarik —
+   * lalu tombol "buka di sumbernya" menunjuk pesan yang tidak ada.
+   *
+   * `MANUAL` juga tidak, walau nilainya masih ada di enum untuk baris lama:
+   * "diketik manual" bukan sumber, itu cara masuk.
+   */
+  source: z.enum(['REFERENSI', 'GLINTS', 'JOBSTREET', 'PINTARNYA', 'LINKEDIN', 'LAINNYA']),
+  /** Wajib kalau `source` = LAINNYA — dijaga `periksaSumber()`, bukan zod. */
+  sourceLain: z.string().max(120).optional(),
   applicantEmail: z.string().min(3).max(200),
   applicantName: z.string().max(200).optional(),
   phone: z.string().max(50).optional(),
-  positionApplied: z.string().max(200).optional(),
   receivedAt: z.string().max(30).optional(),
   sourceUrl: z.string().max(500).optional(),
   note: z.string().max(1000).optional(),
@@ -122,8 +135,15 @@ export async function POST(req: Request) {
     },
     new Date(),
   );
-  if (!periksa.boleh) {
-    return NextResponse.json({ message: periksa.masalah.join(' ') }, { status: 400 });
+  // Sumbernya diperiksa aturan yang sama dengan yang dipakai layar. "Lainnya"
+  // tanpa menyebutkan apa tidak lebih berguna daripada tidak diisi sama sekali.
+  const masalahSumber = periksaSumber(source, isi.sourceLain);
+
+  if (!periksa.boleh || masalahSumber) {
+    return NextResponse.json(
+      { message: [...periksa.masalah, masalahSumber].filter(Boolean).join(' ') },
+      { status: 400 },
+    );
   }
 
   const catatan = catatanMasuk({ tahap, tanggal: isi.receivedAt ?? '', catatan: isi.note ?? '' });
@@ -159,7 +179,17 @@ export async function POST(req: Request) {
   } else {
     try {
       const dibuat = await createManualApplication(
-        { ...isi, note: catatan, source: source as ApplicationSource },
+        {
+          ...isi,
+          note: catatan,
+          source: source as ApplicationSource,
+          // Lowongan tercatat sejak barisnya dibuat, bukan menunggu langkah
+          // kedua. Pada tahap paling awal langkah kedua memang tidak dijalankan,
+          // dan tanpa ini pelamarnya tidak terhitung di lowongan mana pun sampai
+          // ia diloloskan — persis bias yang dihindari aturan "dipetakan sejak
+          // lamaran masuk".
+          positionId: positionId ?? null,
+        },
         { olehId: user.id, paksa },
       );
       lamaranId = dibuat.id;

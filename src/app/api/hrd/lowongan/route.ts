@@ -2,11 +2,27 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
-import { rapikanNama, slugPosisi } from '@/lib/posisi';
+import { slugPosisi } from '@/lib/posisi';
+import { namaLowongan, rapikanJabatan } from '@/lib/lowongan';
 
 export const dynamic = 'force-dynamic';
 
-const schema = z.object({ nama: z.string().min(2).max(120) });
+/**
+ * Jenjang + posisi, bukan nama.
+ *
+ * Kotak "Nama lowongan" dibuang 31 Agustus 2026 (keputusan HRD): namanya memang
+ * jenjang + posisi, jadi mengetiknya lagi di kotak ketiga cuma mengundang
+ * selisih — nama "Staff IT" sementara pecahannya "Staff" + "IT Support", dan
+ * tidak ada layar yang bisa memberi tahu mana yang benar.
+ *
+ * Keduanya jadi **wajib**, dan itu bukan pelanggaran aturan lama "hanya nama
+ * yang wajib": ini bukan dua isian tambahan, melainkan satu isian yang dipecah
+ * dua. Yang hilang justru kotak ketiga yang isinya pengulangan.
+ */
+const schema = z.object({
+  jabatan: z.string().min(1).max(60),
+  posisi: z.string().min(2).max(120),
+});
 
 /**
  * Menambah lowongan.
@@ -14,6 +30,13 @@ const schema = z.object({ nama: z.string().min(2).max(120) });
  * Boleh dilakukan HRD biasa, bukan hanya admin. Lowongan baru muncul justru
  * saat rekrutmen sedang berjalan, dan memaksa menunggu admin akan membuat orang
  * kembali mengetik bebas — persis kebiasaan yang hendak dihentikan daftar ini.
+ *
+ * **Ini satu-satunya tempat lowongan lahir** (31 Agustus 2026). Penarikan email,
+ * impor CSV, dan panel pembuatan link sekarang hanya MENCOCOKKAN ke daftar ini;
+ * yang tidak cocok tinggal sebagai ketikan sampai HRD memetakannya. Lowongan
+ * yang terbentuk sendiri di jalur lain tidak punya masa buka, jumlah dicari,
+ * maupun paket tes — dan daftar inilah yang dipakai memilih tes, naskah, serta
+ * ujian satu kandidat.
  */
 export async function POST(req: Request) {
   const user = await getApiHrdUser();
@@ -21,10 +44,21 @@ export async function POST(req: Request) {
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ message: 'Nama lowongan minimal 2 huruf.' }, { status: 400 });
+    return NextResponse.json(
+      { message: 'Jenjang jabatan dan posisi wajib diisi — keduanya menyusun nama lowongannya.' },
+      { status: 400 },
+    );
   }
 
-  const nama = rapikanNama(parsed.data.nama);
+  const jabatan = rapikanJabatan(parsed.data.jabatan);
+  const nama = namaLowongan(jabatan, parsed.data.posisi);
+  if (!jabatan || !nama) {
+    return NextResponse.json(
+      { message: 'Jenjang jabatan dan posisi wajib diisi — keduanya menyusun nama lowongannya.' },
+      { status: 400 },
+    );
+  }
+  const posisiBersih = parsed.data.posisi.trim().replace(/\s+/g, ' ');
   const slug = slugPosisi(nama);
 
   const ada = await prisma.position.findUnique({ where: { slug }, select: { id: true, name: true } });
@@ -35,6 +69,11 @@ export async function POST(req: Request) {
     );
   }
 
-  const posisi = await prisma.position.create({ data: { name: nama, slug } });
+  // Jenjang & posisi ikut tersimpan sejak barisnya dibuat, bukan menyusul lewat
+  // tombol Rincian: keduanya yang menyusun namanya, jadi baris tanpa keduanya
+  // adalah baris yang namanya tidak bisa dihitung ulang.
+  const posisi = await prisma.position.create({
+    data: { name: nama, slug, jabatan, posisi: posisiBersih },
+  });
   return NextResponse.json({ ok: true, posisi });
 }

@@ -23,7 +23,7 @@ import { prisma } from '@/lib/prisma';
 import { createTestSession, tandaiUndanganTerkirim } from '@/lib/sessions';
 import { kirimUndanganTest } from '@/lib/mailer';
 import { catatKirim } from '@/lib/pengiriman';
-import { paketLowongan, pastikanPosisi } from '@/lib/posisi';
+import { cocokkanPosisi, paketLowongan } from '@/lib/posisi';
 
 /** Bentuk hasil pengiriman dari `src/lib/mailer.ts`. */
 type HasilKirim =
@@ -175,8 +175,8 @@ export async function terbitkanLinkTes(args: {
    * kebetulan mirip — tanpa memunculkan error.
    */
   const positionId = posisi
-    ? await pastikanPosisi(posisi)
-    : (lamaran.positionId ?? (await pastikanPosisi(lamaran.positionApplied)));
+    ? await cocokkanPosisi(posisi)
+    : (lamaran.positionId ?? (await cocokkanPosisi(lamaran.positionApplied)));
 
   /**
    * Tes yang dikerjakan: dari paket lowongan, kecuali kalau dipilih sendiri.

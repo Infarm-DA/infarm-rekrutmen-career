@@ -420,6 +420,7 @@ export default async function LamaranPage({
     keadaan,
     diamSejak: diamSejak?.toISOString() ?? null,
     source: a.source,
+    sourceLain: a.sourceLain,
     applicantEmail: a.applicantEmail,
     applicantName: a.applicantName,
     phone: a.phone,

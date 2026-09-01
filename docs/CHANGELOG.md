@@ -6,6 +6,107 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ---
 
+## 31 Agustus 2026 (sore)
+
+### Lowongan hanya lahir di halaman Lowongan, dan namanya tidak diketik lagi
+
+Dua perubahan yang saling mengikat, keduanya keputusan HRD.
+
+**1. Tidak ada lagi lowongan yang terbentuk sendiri.**
+
+Sebelum ini, ketikan posisi yang tidak cocok akan **membuat baris lowongan
+baru** — dari subjek email, dari CSV Glints, dari kotak "Posisi dilamar", dan
+dari panel pembuatan link. Baris seperti itu tidak punya masa buka, jumlah
+dicari, maupun paket tes, dan tidak pernah diputuskan siapa pun. Daftar lowongan
+itulah yang dipakai memilih tes, naskah, dan ujian, jadi barisnya bukan sekadar
+sampah: ia bisa dipilih orang lalu menghasilkan kandidat tanpa tes.
+
+Sekarang keempat jalur itu hanya **mencocokkan**. Yang tidak cocok tinggal
+sebagai ketikan, dan lamarannya tampil **"belum dipetakan"** di kolom posisi
+sampai HRD memilihnya — yang memang sudah ditanyakan saat menandai lolos CV.
+
+Akibat yang perlu diketahui: sebagian lamaran email sekarang masuk **tanpa
+lowongan**, jadi jumlah pelamar per lowongan tidak menghitung mereka sejak awal.
+Itu lebih jujur daripada sebelumnya — dulu 12 pelamar terhitung ke lowongan hantu
+"Data Analyst" sementara lowongan sungguhannya "Internship Data Analyst" berbunyi
+0.
+
+**2. Nama lowongan disusun dari jenjang + posisi.**
+
+Kotak "Nama lowongan" dibuang dari formulir "Buka lowongan baru". Sekarang HRD
+mengisi **jenjang jabatan** dan **posisi**, dan namanya terbentuk sendiri —
+"Internship" + "Data Analyst" → **Internship Data Analyst**, ditampilkan di layar
+sebelum disimpan.
+
+Sebelumnya tiga kotak untuk dua keterangan: nama bisa berbunyi "Staff IT"
+sementara pecahannya "Staff" + "IT Support", dan tidak ada layar yang bisa
+memberi tahu mana yang benar.
+
+Yang perlu diketahui HRD:
+
+- **Jenjang & posisi jadi wajib.** Bukan isian tambahan — itu nama yang sama,
+  cuma dipecah dua. Masa buka dan jumlah dicari tetap boleh kosong.
+- **Jenjang bergaris miring dipendekkan** sampai sebelum garisnya:
+  "Internship / Magang" jadi "Internship". Kalau tidak, namanya berbunyi
+  "Internship / Magang Data Analyst" dan tidak akan pernah cocok dengan subjek
+  email mana pun.
+- **Tombol "Ganti nama" dihapus.** Namanya diganti lewat tombol **Rincian**,
+  dengan mengubah jenjang atau posisinya. Kotak ketik tersendiri akan tertimpa
+  sendiri pada penyimpanan rincian berikutnya.
+- **Mengubah rincian ikut mengubah namanya**, dan layar mengatakannya. Email baru
+  yang subjeknya masih menulis nama lama berhenti cocok; yang sudah terhubung
+  tidak terpengaruh.
+
+**3. Kolom posisi di Progress rekrutmen menampilkan pemetaan HRD.**
+
+Bentuknya jenjang + posisi ("Internship Data Analyst"), bukan ketikan pelamarnya
+— satu posisi bisa dibuka di dua jenjang, dan "Data Analyst" saja tidak bisa
+membedakannya. Yang **belum** dipetakan tetap menampilkan ketikan pelamarnya,
+dengan penanda **"belum dipetakan"** supaya tidak tertukar dengan keputusan
+orang.
+
+**4. Formulir "Ketik manual": tahap dipilih di paling atas.**
+
+Pilihan tahap itulah yang menentukan isian mana yang wajib, jadi menaruhnya di
+bawah berarti HRD mengisi seluruh formulir lalu menemukan bintang merah yang
+tadinya tidak ada. Kotak ketikan **"Posisi dilamar" dibuang**; gantinya kotak
+pilihan posisi yang muncul di ketiga tahap.
+
+**5. Memilih posisi cukup SATU dropdown.**
+
+Kotak penyaring "jenjang jabatan" di sebelahnya dibuang — di formulir Input
+lamaran **dan** di jendela "Tandai lolos CV". Sejak nama lowongan dihitung dari
+jenjang + posisi, satu barisnya sudah menyebut keduanya ("Internship Data
+Analyst"), jadi penyaringnya cuma menambah satu ketukan tanpa menambah satu
+keterangan pun. Urutannya menurut nama, yang sudah mengelompok sendiri menurut
+jenjang.
+
+**6. Sumber lamaran: dari mana kandidatnya datang.**
+
+Daftar lamanya cuma dua — "Glints" dan "Lainnya (WhatsApp, titipan, dsb.)" — dan
+yang kedua tersimpan sebagai nilai yang artinya "diketik manual". Akibatnya
+seluruh lamaran ketikan tercatat berasal dari tempat yang sama, padahal justru
+merekalah yang paling beragam asalnya. Pertanyaan "saluran mana yang layak
+dibayar" tidak bisa dijawab sama sekali.
+
+Sekarang pilihannya: **Referensi · Glints · Jobstreet · Pintarnya · LinkedIn ·
+Lainnya**. Kalau "Lainnya" dipilih, ada kotak isian yang **wajib** — "Lainnya"
+tanpa menyebutkan apa tidak lebih berguna daripada tidak diisi sama sekali.
+
+**Email tidak ada di daftar**, dan itu disengaja: ia ditetapkan sendiri saat
+lamarannya ditarik dari mailbox. Kalau boleh dipilih, lamaran ketikan bisa
+tercatat "dari email" padahal tidak ada satu pun pesan yang pernah ditarik.
+
+Sumbernya terbaca di jendela **Rincian lamaran** — bukan sebagai kolom tabel,
+karena pertanyaannya dibaca sesekali sambil menelusuri satu orang, bukan sambil
+memindai daftar.
+
+**Butuh migrasi database** (`20260831160000_sumber_lamaran`): menambah lima nilai
+enum dan satu kolom keterangan. Hanya menambah — tidak menghapus apa pun, dan
+baris lama tetap utuh.
+
+---
+
 ## 31 Agustus 2026
 
 ### Kandidat bisa dimasukkan langsung di tahap psikotes

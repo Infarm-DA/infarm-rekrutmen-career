@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getApiHrdUser } from '@/lib/guards';
 import { createTestSession } from '@/lib/sessions';
-import { pastikanPosisi } from '@/lib/posisi';
+import { cocokkanPosisi } from '@/lib/posisi';
 
 const bodySchema = z.object({
   testCodes: z.array(z.string().min(1)).min(1),
@@ -33,7 +33,7 @@ export async function POST(req: Request) {
   const { posisi, ...isi } = parsed.data;
 
   try {
-    const positionId = await pastikanPosisi(posisi);
+    const positionId = await cocokkanPosisi(posisi);
     const { session, link, expiresAt } = await createTestSession({
       ...isi,
       positionId,

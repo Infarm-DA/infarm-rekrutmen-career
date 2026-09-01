@@ -29,6 +29,13 @@ import {
   type IsianMasuk,
   type TahapMasuk,
 } from '../src/lib/masuk-tahap';
+import {
+  LABEL_SUMBER,
+  SUMBER_PILIHAN,
+  perluKeterangan,
+  periksaSumber,
+  sebutanSumber,
+} from '../src/lib/sumber-lamaran';
 
 let lolos = 0;
 let gagal = 0;
@@ -254,6 +261,61 @@ benar(
     SEKARANG,
   ).boleh,
 );
+
+// ------------------------------------------------------------
+// SUMBER LAMARAN — dari mana kandidatnya datang (31 Agustus 2026)
+//
+// Kotak ini duduk di formulir yang sama, jadi diperiksa di skrip yang sama.
+// Yang dijaga: EMAIL tidak pernah bisa dipilih orang, dan "Lainnya" tidak
+// pernah tersimpan tanpa keterangan.
+// ------------------------------------------------------------
+console.log('\n== Sumber lamaran ==');
+
+// EMAIL ditetapkan mesin saat lamarannya ditarik dari mailbox. Kalau ikut jadi
+// pilihan, lamaran ketikan bisa tercatat "dari email" padahal tidak ada satu pun
+// pesan yang pernah ditarik — lalu tombol "buka di sumbernya" menunjuk pesan
+// yang tidak ada.
+benar(
+  'EMAIL tidak ada di daftar pilihan',
+  !SUMBER_PILIHAN.some((s) => (s.kunci as string) === 'EMAIL'),
+);
+// "Diketik manual" bukan sumber, itu cara masuk.
+benar(
+  'MANUAL tidak ada di daftar pilihan',
+  !SUMBER_PILIHAN.some((s) => (s.kunci as string) === 'MANUAL'),
+);
+benar(
+  'setiap pilihan punya tulisan di layar',
+  SUMBER_PILIHAN.every((s) => LABEL_SUMBER[s.kunci]?.trim()),
+);
+benar(
+  'setiap nilai enum punya tulisan di layar',
+  (['EMAIL', 'REFERENSI', 'GLINTS', 'JOBSTREET', 'PINTARNYA', 'LINKEDIN', 'LAINNYA', 'MANUAL'] as const).every(
+    (s) => LABEL_SUMBER[s]?.trim(),
+  ),
+);
+
+sama('hanya LAINNYA yang butuh keterangan', perluKeterangan('LAINNYA'), true);
+sama('REFERENSI tidak butuh keterangan', perluKeterangan('REFERENSI'), false);
+sama('EMAIL tidak butuh keterangan', perluKeterangan('EMAIL'), false);
+
+sama('LAINNYA tanpa keterangan ditolak', periksaSumber('LAINNYA', '') !== null, true);
+sama('LAINNYA berisi spasi saja ditolak', periksaSumber('LAINNYA', '   ') !== null, true);
+sama('LAINNYA satu huruf ditolak', periksaSumber('LAINNYA', 'x') !== null, true);
+sama('LAINNYA dengan keterangan diterima', periksaSumber('LAINNYA', 'Job fair UGM'), null);
+sama('sumber lain tanpa keterangan diterima', periksaSumber('GLINTS', null), null);
+
+// Keterangan ditulis di DALAM kurung, bukan menggantikan labelnya: kalau
+// menggantikan, saluran karangan HRD berjajar di kolom yang sama dengan
+// nama-nama baku dan tidak ada cara membedakan mana yang termasuk daftar resmi.
+sama('sebutan LAINNYA memuat labelnya', sebutanSumber('LAINNYA', 'Job fair UGM'), 'Lainnya — Job fair UGM');
+sama('sebutan sumber baku tanpa embel-embel', sebutanSumber('GLINTS', null), 'Glints');
+sama(
+  'keterangan pada sumber baku diabaikan',
+  sebutanSumber('LINKEDIN', 'entah dari mana'),
+  'LinkedIn',
+);
+sama('LAINNYA tanpa keterangan tetap terbaca', sebutanSumber('LAINNYA', null), 'Lainnya');
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

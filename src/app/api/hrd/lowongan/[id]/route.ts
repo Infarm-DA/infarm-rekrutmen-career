@@ -5,11 +5,10 @@ import { getApiAdminUser, getApiHrdUser } from '@/lib/guards';
 import {
   PosisiError,
   gabungPosisi,
-  rapikanNama,
   simpanPaketLowongan,
   slugPosisi,
 } from '@/lib/posisi';
-import { periksaRentang, rapikanJabatan } from '@/lib/lowongan';
+import { namaLowongan, periksaRentang, rapikanJabatan } from '@/lib/lowongan';
 import { simpanPaketScreening } from '@/lib/screening-paket';
 import { ScreeningError } from '@/lib/screening-store';
 
@@ -33,8 +32,16 @@ function atauNull(nilai: string | null): string | null {
   return bersih === '' ? null : bersih;
 }
 
+/**
+ * `RENAME` DIBUANG 31 Agustus 2026.
+ *
+ * Nama lowongan sekarang dihitung dari jenjang + posisi, jadi mengganti namanya
+ * sendiri bukan cuma tidak konsisten — ia **tidak berfungsi**: penyimpanan
+ * `RINCI` berikutnya menghitung ulang namanya dan menimpa apa pun yang diketik
+ * di sini, tanpa ada layar yang menyebutkan kenapa. Yang mengganti nama sekarang
+ * mengganti jenjang atau posisinya.
+ */
 const schema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('RENAME'), nama: z.string().min(2).max(120) }),
   z.object({ action: z.literal('AKTIF'), aktif: z.boolean() }),
   /**
    * Menggabungkan lowongan yang ternyata satu. Yang di URL adalah lowongan yang
@@ -105,35 +112,6 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
   try {
     switch (body.action) {
-      case 'RENAME': {
-        const nama = rapikanNama(body.nama);
-        const slug = slugPosisi(nama);
-
-        // Mengganti nama sampai bentuk bakunya bertabrakan dengan lowongan lain
-        // BUKAN penggantian nama — itu penggabungan, dan penggabungan menghapus
-        // satu baris. Bedanya terlalu besar untuk terjadi diam-diam.
-        const bentrok = await prisma.position.findUnique({
-          where: { slug },
-          select: { id: true, name: true },
-        });
-        if (bentrok && bentrok.id !== posisi.id) {
-          return NextResponse.json(
-            {
-              message:
-                `Nama itu bentrok dengan lowongan “${bentrok.name}”. Kalau keduanya memang ` +
-                'lowongan yang sama, pakai "Gabungkan" — bukan ganti nama.',
-            },
-            { status: 409 },
-          );
-        }
-
-        const out = await prisma.position.update({
-          where: { id: posisi.id },
-          data: { name: nama, slug },
-        });
-        return NextResponse.json({ ok: true, posisi: out });
-      }
-
       case 'AKTIF': {
         const out = await prisma.position.update({
           where: { id: posisi.id },
@@ -166,17 +144,70 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           );
         }
 
+        const jabatan = rapikanJabatan(body.jabatan);
+        const posisiBaru = atauNull(body.posisi);
+
+        /**
+         * Nama IKUT BERUBAH kalau jenjang atau posisinya disunting.
+         *
+         * Sejak 31 Agustus 2026 nama lowongan dihitung dari kedua bagian itu,
+         * bukan diketik. Kalau di sini tidak ikut diperbarui, nama dan pecahannya
+         * berselisih persis seperti sebelum kotaknya dibuang — dan yang membaca
+         * daftar tidak punya cara tahu mana yang berlaku.
+         *
+         * Nama juga kunci pencocokan subjek email, jadi slug-nya ikut. Akibatnya
+         * nyata dan disebutkan di layar sebelum tombolnya ditekan: email baru
+         * yang subjeknya masih menulis nama lama berhenti cocok. Yang sudah
+         * terhubung tidak terpengaruh — hubungannya lewat id, bukan nama.
+         *
+         * `null` kalau salah satu bagiannya dikosongkan: nama lama dipertahankan.
+         * Nama separuh ("Staff" saja) lebih buruk daripada nama lama yang utuh —
+         * ia terbaca seperti nama sungguhan lalu ikut jadi kunci pencocokan.
+         */
+        const namaBaru = namaLowongan(jabatan, posisiBaru);
+        let gantiNama: { name: string; slug: string } | null = null;
+        if (namaBaru && namaBaru !== posisi.name) {
+          const slugBaru = slugPosisi(namaBaru);
+          const bentrok = await prisma.position.findUnique({
+            where: { slug: slugBaru },
+            select: { id: true, name: true },
+          });
+          // Nama hasil hitungan yang bertabrakan dengan lowongan lain BUKAN
+          // penggantian nama — itu dua lowongan yang ternyata sama, dan
+          // menyatukannya menghapus satu baris. Terlalu besar untuk terjadi
+          // sebagai efek samping mengisi kotak jenjang.
+          if (bentrok && bentrok.id !== posisi.id) {
+            return NextResponse.json(
+              {
+                message:
+                  `Jenjang & posisi itu menghasilkan nama “${namaBaru}”, yang bentrok dengan ` +
+                  `lowongan “${bentrok.name}”. Kalau keduanya memang lowongan yang sama, pakai ` +
+                  '"Gabungkan" — bukan mengubah rinciannya.',
+              },
+              { status: 409 },
+            );
+          }
+          gantiNama = { name: namaBaru, slug: slugBaru };
+        }
+
         const out = await prisma.position.update({
           where: { id: posisi.id },
           data: {
-            jabatan: rapikanJabatan(body.jabatan),
-            posisi: atauNull(body.posisi),
+            jabatan,
+            posisi: posisiBaru,
             openAt,
             closeAt,
             kuota: body.kuota,
+            ...(gantiNama ?? {}),
           },
         });
-        return NextResponse.json({ ok: true, posisi: out });
+        return NextResponse.json({
+          ok: true,
+          posisi: out,
+          // Layar menyebutkan penggantian namanya apa adanya. Nama yang berubah
+          // sendiri tanpa dikabarkan terbaca seperti data yang rusak.
+          namaLama: gantiNama ? posisi.name : null,
+        });
       }
 
       case 'PAKET': {

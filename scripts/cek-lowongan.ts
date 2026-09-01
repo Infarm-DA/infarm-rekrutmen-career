@@ -17,8 +17,10 @@
 import {
   JENJANG_JABATAN,
   menerimaLamaran,
+  namaLowongan,
   periksaRentang,
   rapikanJabatan,
+  sebutanPosisi,
   statusLowongan,
   susunPaket,
   tanggalWib,
@@ -39,6 +41,10 @@ function sama(judul: string, dapat: unknown, harusnya: unknown) {
       `  ✗ ${judul}\n      harusnya ${JSON.stringify(harusnya)}, dapat ${JSON.stringify(dapat)}`,
     );
   }
+}
+
+function benar(judul: string, nilai: boolean) {
+  sama(judul, nilai, true);
 }
 
 /** Tanggal murni, seperti yang dikembalikan kolom DATE Postgres (tengah malam UTC). */
@@ -182,6 +188,85 @@ sama('nomor urut ditulis ulang rapat dari 1', susunPaket(['  BELBIN  ', '', 'DIS
   { testCode: 'DISC', sequence: 2 },
 ]);
 sama('paket kosong boleh', susunPaket([]), []);
+
+// ------------------------------------------------------------
+// NAMA LOWONGAN — dihitung dari jenjang + posisi (31 Agustus 2026)
+//
+// Bukan cuma tulisan di kartu: nama inilah yang dicocokkan dengan ketikan posisi
+// di subjek email lamaran. Nama yang berubah bentuk membuat email yang subjeknya
+// masih menulis nama lama berhenti cocok — tanpa error, hanya lamaran yang
+// tiba-tiba tidak terpetakan.
+// ------------------------------------------------------------
+console.log('\nNama lowongan:');
+
+sama('jenjang + posisi digabung', namaLowongan('Staff', 'IT Support'), 'Staff IT Support');
+// `JENJANG_JABATAN` memuat "Internship / Magang" — dua kata untuk satu hal.
+// Menyalinnya apa adanya menghasilkan nama yang tidak akan ditulis siapa pun di
+// iklan lowongan, lalu tidak pernah cocok dengan subjek email mana pun.
+sama(
+  'jenjang bergaris miring dipendekkan sampai sebelum garisnya',
+  namaLowongan('Internship / Magang', 'Data Analyst'),
+  'Internship Data Analyst',
+);
+sama('spasi berlebih dirapikan', namaLowongan('  Staff  ', '  IT   Support '), 'Staff IT Support');
+
+// Nama separuh ("Staff" saja) lebih buruk daripada nama lama yang utuh: ia
+// terbaca seperti nama sungguhan lalu ikut jadi kunci pencocokan email.
+sama('tanpa posisi -> null', namaLowongan('Staff', null), null);
+sama('tanpa jenjang -> null', namaLowongan(null, 'Data Analyst'), null);
+sama('keduanya kosong -> null', namaLowongan('', ''), null);
+sama('spasi saja -> null', namaLowongan('   ', 'Data Analyst'), null);
+
+benar(
+  'setiap jenjang bawaan menghasilkan nama',
+  JENJANG_JABATAN.every((j) => namaLowongan(j, 'Data Analyst') !== null),
+);
+benar(
+  'tidak ada nama bawaan yang menyisakan garis miring',
+  JENJANG_JABATAN.every((j) => !(namaLowongan(j, 'X') ?? '').includes('/')),
+);
+
+// ------------------------------------------------------------
+// SEBUTAN POSISI di kolom tabel
+//
+// Yang ditampilkan PEMETAAN HRD, bukan ketikan pelamarnya. Ketikan tetap punya
+// tempat selama belum ada pemetaan — dan di sana ia ditandai, supaya kolomnya
+// tidak kadang berisi keputusan orang dan kadang berisi tulisan pelamar tanpa
+// cara membedakan keduanya.
+// ------------------------------------------------------------
+console.log('\nSebutan posisi:');
+
+const LOW_LENGKAP = { name: 'Staff IT Support', jabatan: 'Staff', posisi: 'IT Support' };
+const LOW_BELUM_DIRINCI = { name: 'Staff IT', jabatan: null, posisi: null };
+
+sama('terpetakan -> jenjang + posisi', sebutanPosisi(LOW_LENGKAP, 'apa pun'), {
+  teks: 'Staff IT Support',
+  dipetakan: true,
+});
+// Lowongan lama boleh saja belum dirinci; namanya yang tersimpan tetap sebutan
+// yang sah, dan menggantinya dengan "—" menghilangkan keterangan yang sudah ada.
+sama('terpetakan tapi belum dirinci -> nama apa adanya', sebutanPosisi(LOW_BELUM_DIRINCI, null), {
+  teks: 'Staff IT',
+  dipetakan: true,
+});
+sama('belum dipetakan -> ketikan pelamarnya, ditandai', sebutanPosisi(null, 'Data Analyst'), {
+  teks: 'Data Analyst',
+  dipetakan: false,
+});
+sama('belum dipetakan & tanpa ketikan -> kosong', sebutanPosisi(null, null), {
+  teks: null,
+  dipetakan: false,
+});
+sama('ketikan berisi spasi saja dianggap kosong', sebutanPosisi(null, '   '), {
+  teks: null,
+  dipetakan: false,
+});
+// Pemetaan HRD MENANG atas ketikan pelamarnya — itu keputusan orang, sedangkan
+// ketikannya cuma ejaan yang kebetulan ada di subjek email.
+benar(
+  'pemetaan menang atas ketikan yang berbeda',
+  sebutanPosisi(LOW_LENGKAP, 'Staf IT').teks === 'Staff IT Support',
+);
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

@@ -120,7 +120,7 @@ npm run cek:whatsapp         # periksa pembacaan nomor WA & naskah pesannya, TAN
 npm run cek:naskah           # periksa penanda susunan naskah perjanjian, TANPA database
 npm run cek:sesi             # periksa aturan membuka kembali sesi tes, TANPA database
 npm run cek:hasil            # periksa pembacaan intisari hasil test, TANPA database
-npm run cek:masuk            # periksa aturan memasukkan kandidat di tahap tertentu, TANPA database
+npm run cek:masuk            # periksa aturan input lamaran: tahap masuk & sumber, TANPA database
 
 npm run verify:disc          # uji engine dengan data asli, TANPA database
 npm run verify:belbin
@@ -997,10 +997,227 @@ besar-kecil huruf dan spasi berlebih. Perbedaan yang lebih jauh — "Staff IT"
 versus "IT Support" — sengaja **tidak** disatukan mesin; itu tombol "Gabungkan"
 di `/hrd/lowongan`, karena hanya orang yang tahu keduanya sama.
 
-Pemetaan dilakukan **saat lamaran masuk**, bukan menunggu link dibuat. Lamaran
-yang ditolak tidak pernah sampai ke pembuatan link, dan kalau pemetaannya
-menunggu sampai sana, penyebutnya hilang — jumlah pelamar per lowongan hanya
-akan menghitung yang lolos screening.
+Pemetaan dicoba **saat lamaran masuk**, bukan menunggu link dibuat. Lamaran yang
+ditolak tidak pernah sampai ke pembuatan link, dan kalau pemetaannya menunggu
+sampai sana, penyebutnya hilang — jumlah pelamar per lowongan hanya akan
+menghitung yang lolos screening.
+
+**Sejak 31 Agustus 2026 pemetaan itu hanya MENCOCOKKAN, tidak lagi membuat
+lowongan baru** — lihat bagian di bawah. Yang tidak cocok tinggal sebagai
+ketikan, dan lamarannya tampil "belum dipetakan" sampai HRD memilih posisinya.
+
+#### Nama lowongan DIHITUNG, dan lowongan hanya lahir di satu tempat (31 Agustus 2026)
+
+Dua keputusan HRD yang saling mengikat, dan keduanya menutup sumber "lowongan
+hantu" — baris di daftar lowongan yang **tidak punya masa buka, tidak punya
+jumlah dicari, tidak punya paket tes, dan tidak pernah diputuskan siapa pun**.
+Daftar itulah yang dipakai memilih tes, naskah, dan ujian satu kandidat, jadi
+barisnya bukan sekadar sampah: ia bisa dipilih orang lalu menghasilkan kandidat
+tanpa tes.
+
+##### 1. `pastikanPosisi()` DIBUANG, diganti `cocokkanPosisi()`
+
+Yang lama meng-`upsert`: setiap ketikan yang tidak cocok **membuat baris
+lowongan sendiri**. Ada empat pemanggilnya, dan keempatnya berjalan tanpa ada
+yang menekan tombol apa pun di halaman Lowongan:
+
+| Jalur | Dulu | Sekarang |
+|---|---|---|
+| Penarikan email (subjek) | membuat lowongan | **mencocokkan saja** |
+| Impor CSV Glints | membuat lowongan | **mencocokkan saja** |
+| Ketik manual | membuat lowongan | kotaknya dibuang — HRD memilih |
+| Panel pembuatan link | membuat lowongan | **mencocokkan saja** |
+
+**Lowongan baru sekarang HANYA lahir di `POST /api/hrd/lowongan`**, yaitu
+formulir "Buka lowongan baru" di halaman Lowongan.
+
+Ketikan pelamarnya **tidak hilang**: ia tetap di `Application.positionApplied`,
+dan lamarannya tampil sebagai **belum dipetakan** sampai HRD memilih posisinya —
+yang memang sudah ditanyakan saat menandai lolos CV.
+
+Akibat yang diterima terang-terangan: sebagian lamaran email masuk **tanpa
+lowongan**, jadi jumlah pelamar per lowongan tidak lagi menghitung mereka sejak
+detik pertama. Itu **lebih jujur** daripada sebelumnya — dulu 12 pelamar
+terhitung ke lowongan hantu "Data Analyst" sementara lowongan sungguhannya
+"Internship Data Analyst" berbunyi 0, dan tidak ada layar yang bisa menerangkan
+selisihnya.
+
+##### 2. Nama lowongan disusun dari jenjang + posisi
+
+Kotak "Nama lowongan" dibuang dari formulir. Namanya `namaLowongan(jabatan,
+posisi)` di `src/lib/lowongan.ts` — **murni**, diuji `npm run cek:lowongan`.
+
+Sebelumnya tiga kotak untuk dua keterangan: nama bisa berbunyi "Staff IT"
+sementara pecahannya "Staff" + "IT Support", dan tidak ada satu pun layar yang
+bisa memberi tahu mana yang benar.
+
+**Kolom `name` TETAP tersimpan di database**, dan itu bukan kelalaian: ia kunci
+yang dicocokkan dengan ketikan posisi di subjek email lamaran (lewat
+`slugPosisi()`). Kalau kolomnya ikut dibuang, tidak ada lagi yang bisa
+dicocokkan dan seluruh lamaran email berhenti terpetakan. Yang berubah cuma
+asalnya: **berhenti diketik, mulai dihitung.**
+
+Empat hal yang jangan diubah tanpa membaca ini:
+
+- **Jenjang & posisi jadi WAJIB** di formulir pembuatan, dan itu **bukan**
+  pelanggaran aturan lama "hanya nama yang wajib". Ini bukan dua isian tambahan,
+  melainkan satu isian yang dipecah dua — yang hilang justru kotak ketiga yang
+  isinya pengulangan. Masa buka dan jumlah dicari tetap boleh kosong.
+- **Jenjang bergaris miring dipendekkan sampai sebelum garisnya.**
+  `JENJANG_JABATAN` memuat "Internship / Magang" — dua kata untuk satu hal yang
+  sama — dan menyalinnya apa adanya menghasilkan "Internship / Magang Data
+  Analyst", nama yang tidak akan ditulis siapa pun di iklan lowongan lalu tidak
+  pernah cocok dengan subjek email mana pun. Yang diambil bagian **pertama**,
+  bukan yang paling pas: aturan yang bisa ditebak lebih berguna daripada aturan
+  yang paling tepat, karena yang menyusun iklannya harus bisa menebak namanya
+  tanpa membuka kode.
+- **Namanya diperlihatkan sebelum disimpan.** Nama yang disusun program tanpa
+  ditampilkan adalah nama yang baru ketahuan keliru setelah dipakai — dan ia
+  bukan sekadar tulisan di kartu.
+- **Menyunting rincian IKUT MENGGANTI nama dan slug-nya.** Layar mengatakannya
+  apa adanya (`namaLama` pada response `RINCI`). Akibatnya nyata: email baru yang
+  subjeknya masih menulis nama lama berhenti cocok. Yang **sudah** terhubung
+  tidak terpengaruh — hubungannya lewat id, bukan nama. Nama hasil hitungan yang
+  bertabrakan dengan lowongan lain **ditolak** dan diarahkan ke "Gabungkan":
+  menyatukan dua baris menghapus satu, dan itu terlalu besar untuk terjadi
+  sebagai efek samping mengisi kotak jenjang.
+
+`namaLowongan()` mengembalikan **`null`** kalau salah satu bagiannya belum ada,
+dan pemanggilnya **mempertahankan nama lama**. Nama separuh ("Staff" saja) lebih
+buruk daripada nama lama yang utuh: ia terbaca seperti nama sungguhan, lalu ikut
+jadi kunci pencocokan email.
+
+##### 3. `RENAME` dibuang dari route lowongan
+
+Bukan sekadar tidak konsisten — ia **tidak berfungsi**: penyimpanan `RINCI`
+berikutnya menghitung ulang namanya dan menimpa apa pun yang diketik, tanpa ada
+layar yang menyebutkan kenapa. Tombol "Ganti nama" ikut hilang dari kartu.
+Sekarang yang mengganti nama adalah mengganti jenjang atau posisinya, lewat
+tombol Rincian.
+
+##### 4. Kolom posisi di Progress rekrutmen: yang tampil PEMETAAN HRD
+
+`sebutanPosisi()` di `src/lib/lowongan.ts`, **murni**, satu fungsi untuk tabel,
+jendela tinjauan, dan naskah surat. Empat penyusunan sendiri pasti menyimpang,
+dan penyimpangannya muncul sebagai kandidat yang di tabel tertulis "Internship
+Data Analyst" sementara surat undangannya menyebut "Data Analyst" — lalu orangnya
+bertanya mana yang benar.
+
+| Keadaan | Yang tampil |
+|---|---|
+| terpetakan, jenjang + posisi lengkap | **Internship Data Analyst** |
+| terpetakan, belum dirinci | nama lowongannya apa adanya |
+| **belum dipetakan** | ketikan pelamarnya + penanda "belum dipetakan" |
+| belum dipetakan, tanpa ketikan | — |
+
+Baris ketiga yang menentukan: ketikan pelamarnya **tidak dikosongkan**, tapi
+**ditandai**. Kalau tidak dibedakan, kolom ini kadang berisi keputusan orang dan
+kadang berisi tulisan pelamar, tanpa cara membedakan keduanya — dan sejak jalur
+email berhenti memetakan sendiri, keadaan ketiga itu jadi biasa, bukan langka.
+
+##### 5. Formulir "Ketik manual": tahap dipilih DI PALING ATAS
+
+Sebelumnya kotak "Masuk di tahap" ada di bawah, dan itu keliru: pilihan itulah
+yang menentukan isian mana yang wajib — tanggal masuk proses, posisi, dan dua
+kotak pengiriman yang baru muncul saat Psikotes dipilih. HRD mengisi seluruh
+formulir dari atas, sampai di bawah memilih tahapnya, lalu tiba-tiba ada bintang
+merah yang tadinya tidak ada. **Formulir yang syaratnya berubah setelah diisi
+adalah formulir yang harus diulang dari atas.**
+
+Kotak ketikan **"Posisi dilamar" dibuang** dari formulir ini; gantinya dua kotak
+pilihan (jenjang → posisi) yang muncul di **ketiga tahap**. Wajib hanya untuk
+Psikotes; pada tahap lain boleh kosong dan ditanyakan lagi saat lolos CV.
+
+`positionApplied` **sengaja tidak diisi** pada jalur ketikan. Kolom itu menyimpan
+*apa yang ditulis pelamarnya sendiri* — dari subjek email atau kolom posisi CSV.
+Di jalur ini tidak ada pelamar yang menulis apa pun; kalau nama lowongan yang
+dipilih ikut disalin ke sana, kolomnya berhenti bisa dipakai membedakan "yang
+ditulis orangnya" dari "yang dipetakan kami", dan pertanyaan itu justru yang
+datang saat pemetaannya dicurigai keliru.
+
+##### Satu dropdown posisi, bukan jenjang + posisi (31 Agustus 2026 sore)
+
+Bentuk dua kotak bersyarat — jenjang menyaring daftar posisi — adalah peninggalan
+dari masa nama lowongan masih diketik bebas: penyaringnya ada supaya daftar
+posisinya tidak sepanjang seluruh daftar lowongan.
+
+Sejak namanya **dihitung** dari jenjang + posisi, satu barisnya sudah menyebutkan
+keduanya sekaligus ("Internship Data Analyst"), jadi kotak penyaringnya cuma
+menambah satu ketukan tanpa menambah satu keterangan pun.
+
+Berlaku di **dua layar sekaligus** — formulir Input lamaran dan jendela "Tandai
+lolos CV". Dua layar yang memilih hal yang sama dengan dua bentuk berbeda membuat
+orang mengira keduanya menunjuk hal yang berbeda.
+
+Tulisannya dari `sebutanLowongan()` di `src/lib/lowongan.ts`, dan urutannya
+menurut tulisan itu — yang **sudah mengelompok sendiri menurut jenjang**, karena
+jenjangnya ada di depan nama. Tidak perlu `optgroup`, tidak perlu penyaring.
+
+`TANPA_JENJANG` ikut dibuang: tidak ada lagi yang memakainya.
+
+##### Sumber lamaran: DARI MANA, bukan bagaimana masuknya (31 Agustus 2026 sore)
+
+`ApplicationSource` dulu tiga nilai — `EMAIL`, `GLINTS`, `MANUAL` — dan ketiganya
+mencampur dua pertanyaan yang berbeda:
+
+```
+BAGAIMANA lamarannya masuk ke aplikasi   ditarik / diimpor / diketik
+DARI MANA  kandidatnya datang            Glints / LinkedIn / referensi / …
+```
+
+Yang dijawab kolom ini sekarang **hanya yang kedua**. Akibat percampuran itu
+nyata: seluruh lamaran ketikan tercatat berasal dari tempat yang sama — lewat
+`MANUAL`, yang artinya "diketik HRD" — padahal justru merekalah yang paling
+beragam asalnya, dan pertanyaan "saluran mana yang layak dibayar" tidak bisa
+dijawab sama sekali.
+
+| | Boleh dipilih HRD | Keterangan |
+|---|---|---|
+| `EMAIL` | **tidak** | ditetapkan mesin saat lamarannya ditarik dari mailbox |
+| `REFERENSI` `GLINTS` `JOBSTREET` `PINTARNYA` `LINKEDIN` | ya | — |
+| `LAINNYA` | ya | `sourceLain` **wajib** |
+| `MANUAL` | **tidak** | nilai lama, tidak ditawarkan lagi |
+
+Aturannya di `src/lib/sumber-lamaran.ts`, **murni**, diuji `npm run cek:masuk`.
+Dipakai layar DAN server.
+
+Lima hal yang jangan diubah tanpa membaca ini:
+
+- **`EMAIL` tidak pernah bisa dipilih orang** — dijaga zod di route DAN
+  `SUMBER_PILIHAN`. Kalau bocor, lamaran ketikan bisa tercatat "dari email"
+  padahal tidak ada satu pun pesan yang pernah ditarik — lalu tombol "buka di
+  sumbernya" menunjuk pesan yang tidak ada.
+- **`MANUAL` TIDAK dihapus dari enum.** Baris lama masih memakainya, dan
+  menghapus nilai enum Postgres menuntut seluruh kolom yang memakainya dibuat
+  ulang. Ia cuma berhenti ditawarkan, dan tulisannya di layar mengatakan apa
+  adanya: "Diketik manual (lama)".
+- **Nilai baru ditaruh di EKOR daftar enum**, bukan disisipkan menurut abjad.
+  Urutan nilai enum Postgres menentukan hasil `ORDER BY`; menyisipkan di tengah
+  menuntut enum-nya dibuat ulang beserta seluruh kolom yang memakainya. Aturan
+  yang sama dengan `ApplicationStatus.LOLOS_CV`.
+- **"Lainnya" WAJIB berketerangan** (`periksaSumber()`). "Lainnya" tanpa
+  menyebutkan apa tidak lebih berguna daripada tidak diisi sama sekali — dan
+  pertanyaan "dari mana sebenarnya orang ini" datang justru saat HRD hendak
+  menakar saluran mana yang layak dibayar. Dijaga aplikasi, bukan NOT NULL:
+  aturannya bergantung pada isi kolom lain.
+- **Keterangannya ditulis di DALAM kurung** (`sebutanSumber()`), bukan
+  menggantikan labelnya — "Lainnya — Job fair UGM". Kalau menggantikan, saluran
+  karangan HRD berjajar di kolom yang sama dengan nama-nama baku dan tidak ada
+  cara membedakan mana yang termasuk daftar resmi.
+
+Tulisan di layar dari `LABEL_SUMBER`, warnanya dari `warnaSumber` di
+`LamaranList.tsx` — **dua daftar, tapi hanya satu yang memuat kata-katanya.**
+Kalau tulisannya ikut disalin ke peta warna, keduanya pasti berselisih begitu ada
+saluran baru, dan yang menyimpang muncul sebagai lencana bertulisan lama di satu
+layar saja.
+
+Sumbernya **ditampilkan di jendela "Rincian lamaran"**, bukan sebagai kolom
+tabel: pertanyaannya dibaca sesekali sambil menelusuri satu orang, bukan sambil
+memindai daftar, dan satu kolom lagi di tabel yang sudah selebar itu justru
+mempersempit kolom yang dipakai setiap hari.
+
+Migrasinya `20260831160000_sumber_lamaran` — hanya menambah nilai enum dan satu
+kolom, tidak menghapus apa pun.
 
 #### Rincian lowongan (19 Agustus 2026)
 
@@ -1009,8 +1226,10 @@ akan menghitung yang lolos screening.
 seluruh baris lama terbentuk sendiri dari ketikan subjek email, dan memecah
 "Staff IT" jadi jenjang + posisi hanya bisa dilakukan orang.
 
-`name` **tidak** ikut dirinci. Ia jangkar seluruh lamaran lama; yang ditambahkan
-adalah pecahannya, supaya bisa jadi daftar pilihan di form screening.
+`name` dulu **tidak** ikut dirinci — ia jangkar seluruh lamaran lama, dan yang
+ditambahkan cuma pecahannya. **Sejak 31 Agustus 2026 arahnya dibalik**: nama
+DIHITUNG dari kedua pecahan itu, dan kotak isiannya dibuang. Lihat "Nama lowongan
+DIHITUNG" di bawah.
 
 Aturan tanggalnya ada di `src/lib/lowongan.ts`, **murni** (tanpa database, waktu
 sekarang selalu diterima sebagai argumen) supaya `npm run cek:lowongan` bisa
@@ -1852,9 +2071,10 @@ dipertahankan di sana — angka per tab, titik hijau "menunggu HRD", dan latar
 amber pada angkanya — ketiganya menjawab masalah yang nyata pada bilah yang
 tabnya banyak.
 
-Yang **tetap** di `/hrd/lowongan`: menambah lowongan, mengganti namanya,
-merinci jenjang & posisi, masa buka, jumlah yang dicari, menutup, menggabungkan,
-menghapus. Hasil pemetaannya **ditampilkan** di sana sebagai ringkasan
+Yang **tetap** di `/hrd/lowongan`: menambah lowongan, merinci jenjang & posisi,
+masa buka, jumlah yang dicari, menutup, menggabungkan, menghapus. **Mengganti
+nama sendiri sudah tidak ada** sejak 31 Agustus 2026 — namanya dihitung dari
+jenjang + posisi, jadi yang menggantinya tombol Rincian. Hasil pemetaannya **ditampilkan** di sana sebagai ringkasan
 baca-saja beserta tautan ke tab ini — "lowongan ini sudah siap dikirimi pelamar
 atau belum" adalah pertanyaan yang dibaca sambil memandang daftar lowongan,
 bukan sambil menyusun naskah.
@@ -1868,16 +2088,21 @@ dikerjakan orang di halaman ini hampir selalu membuka lowongan baru — dan pada
 bentuk tabel isiannya cuma satu kotak sempit yang menumpang di kepala panel.
 
 **Formulirnya membuat lowongan lewat DUA permintaan**: `POST /api/hrd/lowongan`
-(hanya menerima nama) lalu `action: 'RINCI'`. Kalau yang kedua gagal,
-**lowongannya tetap terbentuk** dan kabarnya menyebutkan itu beserta ajakan
-memperbaikinya lewat tombol Rincian. Membatalkan pembuatan karena satu tanggal
-keliru berarti mengetik ulang namanya.
+(jenjang + posisi) lalu `action: 'RINCI'` untuk masa buka & jumlah dicari. Kalau
+yang kedua gagal, **lowongannya tetap terbentuk** dan kabarnya menyebutkan itu
+beserta ajakan memperbaikinya lewat tombol Rincian. Membatalkan pembuatan karena
+satu tanggal keliru berarti mengetik ulang semuanya.
 
-**Hanya `nama` yang wajib**, dan itu bukan kelonggaran melainkan syarat: nama
-adalah jangkar seluruh lamaran, sedangkan rinciannya boleh kosong dan boleh
-diperbaiki kapan saja. Formulir yang menuntut enam isian akan dilewati orang,
-lalu posisi kembali diketik bebas — persis kebiasaan yang hendak dihentikan
-daftar ini.
+Permintaan kedua **mengulang jenjang & posisi**, dan itu bukan kelebihan:
+`RINCI` menulis ulang kedua kolom itu apa adanya, jadi mengirimnya tanpa keduanya
+akan mengosongkan yang barusan tersimpan — lalu namanya tidak bisa dihitung ulang
+lagi.
+
+**Yang wajib `jabatan` + `posisi`** (31 Agustus 2026 — sebelumnya `nama`). Itu
+bukan pengetatan: keduanya MENYUSUN namanya, jadi ini satu isian yang dipecah
+dua, bukan dua isian tambahan. Masa buka dan jumlah yang dicari tetap boleh
+kosong — formulir yang menuntut enam isian akan dilewati orang, lalu posisi
+kembali diketik bebas, persis kebiasaan yang hendak dihentikan daftar ini.
 
 Empat hal yang jangan diubah tanpa membaca ini:
 

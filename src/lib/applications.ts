@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ApplicationSource, ApplicationStatus, Prisma } from '@prisma/client';
 import { prisma } from './prisma';
-import { pastikanPosisi } from './posisi';
+import { cocokkanPosisi } from './posisi';
 
 /**
  * Memasukkan lamaran dari sumber yang TIDAK bisa ditarik otomatis.
@@ -145,11 +145,19 @@ export async function importApplications(args: {
         applicantName: ambil(mapping.applicantName),
         phone: ambil(mapping.phone),
         positionApplied: posisiTeks,
-        // Dipetakan sejak lamaran MASUK, bukan menunggu link dibuat. Lamaran
-        // yang ditolak atau ditunda tidak pernah sampai ke pembuatan link, dan
-        // kalau pemetaannya menunggu sampai sana, penyebutnya hilang: jumlah
-        // pelamar per lowongan hanya menghitung yang lolos screening.
-        positionId: await pastikanPosisi(posisiTeks),
+        /**
+         * DICOCOKKAN saja — tidak membuat lowongan baru (31 Agustus 2026).
+         *
+         * Aturannya sama dengan penarikan email, dan sengaja disamakan: kalau
+         * satu jalur masih boleh membuat lowongan sendiri, daftar lowongan tetap
+         * tumbuh tanpa ada yang memutuskannya — dan yang menemukannya orang yang
+         * membuka halaman Lowongan lalu menemukan baris yang tidak dikenalnya.
+         *
+         * Yang cocok langsung terhubung; yang tidak tinggal sebagai ketikan di
+         * `positionApplied`, dan lamarannya tampil **belum dipetakan** sampai HRD
+         * memilih lowongannya saat menandai lolos CV.
+         */
+        positionId: await cocokkanPosisi(posisiTeks),
         sourceUrl: tautanAman(ambil(mapping.sourceUrl)),
         // Tanggal yang tidak terbaca TIDAK dikarang jadi hari ini secara diam-diam;
         // dicatat sebagai waktu impor dan barisnya tetap masuk, karena kehilangan
@@ -183,7 +191,21 @@ export type LamaranManual = {
   applicantEmail: string;
   applicantName?: string | null;
   phone?: string | null;
-  positionApplied?: string | null;
+  /** Keterangan saluran kalau `source` = LAINNYA. Lihat `sumber-lamaran.ts`. */
+  sourceLain?: string | null;
+  /**
+   * Lowongan yang DIPILIH HRD dari daftar (31 Agustus 2026).
+   *
+   * Menggantikan kotak ketikan "Posisi dilamar", yang dibuang dari formulir.
+   * Ketikan bebas di sana bukan cuma berlebihan: ia meng-upsert daftar lowongan,
+   * jadi mengetik "Staff IT" lalu memilih "IT Support" meninggalkan lowongan
+   * "Staff IT" di daftar selamanya — tanpa masa buka, tanpa paket tes, dan tanpa
+   * ada yang memutuskannya.
+   *
+   * Boleh kosong pada tahap paling awal: HRD belum tentu tahu lowongannya saat
+   * mencatat orangnya, dan itu ditanyakan lagi saat menandai lolos CV.
+   */
+  positionId?: string | null;
   /** YYYY-MM-DD dari input tanggal; kosong berarti hari ini. */
   receivedAt?: string | null;
   sourceUrl?: string | null;
@@ -257,6 +279,17 @@ export async function createManualApplication(
     }
   }
 
+  // Lowongan diperiksa ADA sebelum disimpan. Tanpa ini yang muncul adalah
+  // pelanggaran foreign key mentah dari database — pesan yang menyebut nama
+  // tabel dan kolom, di layar yang dibaca HRD.
+  if (data.positionId) {
+    const ada = await prisma.position.findUnique({
+      where: { id: data.positionId },
+      select: { id: true },
+    });
+    if (!ada) throw new ImportError('Lowongan yang dipilih tidak ditemukan.');
+  }
+
   const bersih = (v?: string | null) => {
     const t = (v ?? '').trim();
     return t || null;
@@ -269,8 +302,22 @@ export async function createManualApplication(
       applicantEmail: email,
       applicantName: bersih(data.applicantName),
       phone: bersih(data.phone),
-      positionApplied: bersih(data.positionApplied),
-      positionId: await pastikanPosisi(data.positionApplied),
+      // Keterangan hanya disimpan kalau sumbernya memang LAINNYA. Kalau ikut
+      // tersimpan pada sumber lain, ia jadi keterangan yang tidak pernah
+      // ditampilkan di mana pun — lalu terbaca sebagai data yang hilang saat ada
+      // yang membukanya di database.
+      sourceLain: data.source === ApplicationSource.LAINNYA ? bersih(data.sourceLain) : null,
+      /**
+       * `positionApplied` sengaja TIDAK diisi pada jalur ketikan.
+       *
+       * Kolom itu menyimpan **apa yang ditulis pelamarnya sendiri** — dari subjek
+       * email, atau dari kolom posisi pada CSV Glints. Di jalur ini tidak ada
+       * pelamar yang menulis apa pun: HRD memilih lowongannya dari daftar. Kalau
+       * nama lowongan yang dipilih ikut disalin ke sini, kolomnya berhenti bisa
+       * dipakai membedakan "yang ditulis orangnya" dari "yang dipetakan kami" —
+       * dan pertanyaan itu justru yang datang saat pemetaannya dicurigai keliru.
+       */
+      positionId: data.positionId ?? null,
       sourceUrl,
       note: bersih(data.note),
       receivedAt,

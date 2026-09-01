@@ -1805,14 +1805,38 @@ model ReviewLog {
 
 /// Dari mana satu lamaran datang. Ini bukan sekadar label: menentukan cara
 /// datanya masuk dan cara CV-nya dibuka.
+/// DARI MANA kandidatnya datang — bukan bagaimana lamarannya masuk ke aplikasi.
+///
+/// Kedua pertanyaan itu dulu bercampur di sini (31 Agustus 2026): `MANUAL`
+/// menjawab "diketik HRD", yang cara masuknya, sementara `GLINTS` menjawab
+/// asalnya. Akibatnya seluruh lamaran ketikan tercatat berasal dari tempat yang
+/// sama — padahal justru merekalah yang paling beragam asalnya, dan pertanyaan
+/// "saluran mana yang layak dibayar" tidak bisa dijawab sama sekali.
+///
+/// Cara masuknya tetap bisa dibaca dari jejak lain: `imapUid` (ditarik email),
+/// `importedById` + awalan `manual:` pada `externalId` (diketik), `rawData`
+/// (impor CSV).
 enum ApplicationSource {
-  /// Ditarik sendiri oleh aplikasi dari mailbox lewat IMAP.
+  /// Ditarik sendiri oleh aplikasi dari mailbox lewat IMAP. Ditetapkan mesin,
+  /// tidak pernah bisa dipilih HRD di layar.
   EMAIL
-  /// Diimpor dari CSV yang diunduh HRD dari dashboard Glints. Glints tidak
-  /// menyediakan API employer, jadi tidak bisa ditarik otomatis.
+  /// Diimpor dari CSV yang diunduh HRD dari dashboard Glints, atau dipilih HRD
+  /// saat mengetik lamaran. Glints tidak menyediakan API employer, jadi tidak
+  /// bisa ditarik otomatis.
   GLINTS
-  /// Diketik HRD — mis. lamaran lewat WhatsApp atau titipan.
+  /// Nilai LAMA, artinya "diketik HRD". Tidak ditawarkan lagi di layar sejak
+  /// 31 Agustus 2026 — "diketik manual" bukan sumber, itu cara masuk.
+  ///
+  /// TIDAK dihapus: baris lama masih memakainya, dan menghapus nilai enum
+  /// Postgres menuntut seluruh kolom yang memakainya dibuat ulang.
   MANUAL
+  /// Direkomendasikan orang dalam.
+  REFERENSI
+  JOBSTREET
+  PINTARNYA
+  LINKEDIN
+  /// Saluran di luar daftar. `sourceLain` WAJIB diisi — lihat kolomnya.
+  LAINNYA
 }
 
 /// Tahap penanganan satu lamaran oleh HRD.
@@ -1859,6 +1883,15 @@ model Application {
   id String @id @default(cuid())
 
   source ApplicationSource @default(EMAIL)
+
+  /// Keterangan saluran kalau `source` = LAINNYA. Kosong untuk yang lain.
+  ///
+  /// WAJIB diisi saat LAINNYA dipilih, dan itu dijaga `periksaSumber()` di
+  /// `src/lib/sumber-lamaran.ts` — bukan di sini: aturannya bergantung pada isi
+  /// kolom lain, dan itu bukan hal yang bisa dinyatakan sebagai NOT NULL.
+  /// "Lainnya" tanpa menyebutkan apa tidak lebih berguna daripada tidak diisi
+  /// sama sekali.
+  sourceLain String? @map("source_lain")
 
   /// Penanda unik DI DALAM sumbernya:
   ///   EMAIL  -> Message-ID header RFC 5322 (tetap walau pesan dipindah folder)
