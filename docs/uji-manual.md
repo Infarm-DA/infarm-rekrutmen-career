@@ -961,8 +961,17 @@ seluruhnya sekarang.
       muncul, beserta jawaban kandidat, kuncinya, dan +1 / 0. Tekan gambarnya →
       terbuka di tab baru.
 - [ ] **M37** Soal berkunci ganda (14–27) menampilkan kuncinya sebagai
-      "b atau e", dan **kedua-duanya** dihitung +1. Coba satu kandidat yang
-      menjawab `b` dan satu yang menjawab `e` pada soal 14 — keduanya benar.
+      "b + e", dan **hanya jawaban yang memuat keduanya** dihitung +1. Kandidat
+      yang menjawab `b` saja pada soal 14 → **0**, dan kolom "Dijawab" menyebut
+      "(1 dari 2)". Yang menjawab `b + e` maupun `e + b` → **+1**.
+- [ ] **M37b** Di layar kandidat, bagian 2 menulis **"Pilih 2 huruf"**. Isi satu
+      huruf lalu tinggalkan → nomor soalnya jadi **amber** di peta soal, dan
+      kotak amber muncul di bawah tombol huruf. Isi huruf kedua → hijau.
+- [ ] **M37c** Dengan dua huruf sudah menyala, tekan huruf ketiga → yang paling
+      awal dipilih **lepas**, huruf baru menyala. Tidak ada yang macet.
+- [ ] **M37d** Kartu hasil CFIT menyebut jumlah soal berkunci ganda, dan kalau
+      ada yang dijawab kurang lengkap, jumlahnya disebut terpisah dengan warna
+      amber — bukan dilebur ke jumlah salah.
 - [ ] **M38** Buka audit trail → empat langkah, dan langkah ke-4 menyebut nama
       serta versi tabel konversinya.
 - [ ] **M39** **Batas bawah**: kandidat yang benarnya 0–6 → yang tampil

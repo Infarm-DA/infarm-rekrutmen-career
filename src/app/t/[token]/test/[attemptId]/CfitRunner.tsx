@@ -67,12 +67,12 @@ export default function CfitRunner({
   instructions: string | null;
   bagian: BagianCfitConfig[];
   soal: Soal[];
-  savedAnswers: Record<string, string | null>;
+  savedAnswers: Record<string, string[]>;
   /** Bagian yang sudah dimulai menurut SERVER, beserta batasnya. */
   sesiAwal: Array<{ bagian: number; startedAt: string; deadlineAt: string }>;
 }) {
   const router = useRouter();
-  const [answers, setAnswers] = useState<Record<string, string | null>>(savedAnswers);
+  const [answers, setAnswers] = useState<Record<string, string[]>>(savedAnswers);
   const [sesi, setSesi] = useState<SesiBagianCfit[]>(() =>
     sesiAwal.map((s) => ({
       bagian: s.bagian,
@@ -271,7 +271,7 @@ export default function CfitRunner({
   }
 
   const simpan = useCallback(
-    async (soalIni: Soal, pilihan: string | null) => {
+    async (soalIni: Soal, pilihan: string[]) => {
       const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/answer`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -304,9 +304,33 @@ export default function CfitRunner({
     [attemptId, finish, syncTime, token],
   );
 
+  /**
+   * Menekan satu huruf.
+   *
+   * Berapa huruf yang boleh dipilih ditentukan BAGIANNYA (`jumlahJawaban`),
+   * bukan soalnya satu per satu — angka per soal sama saja dengan mengirimkan
+   * bentuk kuncinya ke browser.
+   *
+   * Kalau pilihannya sudah penuh dan kandidat menekan huruf lain, yang PALING
+   * AWAL dipilih dilepas dan huruf baru masuk. Sengaja tidak diabaikan: tombol
+   * yang ditekan tapi tidak melakukan apa-apa terbaca sebagai aplikasi yang
+   * macet, dan ini tes yang waktunya berjalan. Menekan huruf yang sudah menyala
+   * tetap melepasnya.
+   */
   function pilih(opsi: string) {
     if (!item) return;
-    const berikut = answers[item.id] === opsi ? null : opsi;
+    const maks = Math.max(1, berjalan?.jumlahJawaban ?? 1);
+    const sekarangIni = answers[item.id] ?? [];
+
+    let berikut: string[];
+    if (sekarangIni.includes(opsi)) {
+      berikut = sekarangIni.filter((h) => h !== opsi);
+    } else if (sekarangIni.length < maks) {
+      berikut = [...sekarangIni, opsi];
+    } else {
+      berikut = [...sekarangIni.slice(sekarangIni.length - maks + 1), opsi];
+    }
+
     setAnswers((prev) => ({ ...prev, [item.id]: berikut }));
     void simpan(item, berikut);
   }
@@ -367,7 +391,21 @@ export default function CfitRunner({
   // ---------- sedang mengerjakan ----------
 
   const sisa = berjalan.sisaDetik ?? 0;
-  const terjawab = soalBagian.filter((s) => answers[s.id]).length;
+  /** Berapa huruf yang diminta bagian ini. Satu untuk hampir semua bagian. */
+  const perluHuruf = Math.max(1, berjalan.jumlahJawaban);
+  /**
+   * "Terjawab" berarti LENGKAP, bukan tersentuh.
+   *
+   * Pada bagian yang meminta dua huruf, soal yang baru terisi satu belum jadi
+   * jawaban apa pun — ia dihitung salah. Menghitungnya sebagai terjawab membuat
+   * kandidat mengira bagiannya sudah beres.
+   */
+  const terjawab = soalBagian.filter((s) => (answers[s.id] ?? []).length >= perluHuruf).length;
+  const separuh = soalBagian.filter((s) => {
+    const n = (answers[s.id] ?? []).length;
+    return n > 0 && n < perluHuruf;
+  }).length;
+  const dipilihIni = answers[item.id] ?? [];
 
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-6">
@@ -378,6 +416,7 @@ export default function CfitRunner({
             <p className="text-xs text-slate-500">
               Bagian {berjalan.nomor} dari {bacaan.daftar.length} · {berjalan.label} · soal{' '}
               {index + 1} dari {soalBagian.length} · {terjawab} terjawab
+              {separuh > 0 ? ` · ${separuh} belum lengkap` : ''}
             </p>
           </div>
           <div className="text-right">
@@ -424,13 +463,25 @@ export default function CfitRunner({
         </figcaption>
       </figure>
 
-      <p className="mt-4 mb-2 text-sm text-slate-500">
-        Pilih satu jawaban sesuai huruf yang tergambar.
+      {/* Berapa huruf yang diminta dikatakan TERANG-TERANGAN, dan pada bagian
+          yang meminta lebih dari satu ia ditulis tebal beserta akibat menjawab
+          kurang. Kandidat yang mengira cukup satu akan salah pada seluruh soal
+          bagian itu — dan tidak ada satu pun tanda di layar kalau tidak
+          dikatakan. */}
+      <p className="mt-4 mb-2 text-sm text-slate-600">
+        {perluHuruf > 1 ? (
+          <>
+            Pilih <strong>{perluHuruf} huruf</strong> pada setiap soal bagian ini. Jawaban dihitung
+            benar hanya kalau kedua-duanya tepat — memilih satu huruf saja dihitung salah.
+          </>
+        ) : (
+          'Pilih satu jawaban sesuai huruf yang tergambar.'
+        )}
       </p>
 
       <div className="flex flex-wrap gap-2">
         {item.opsi.map((opsi) => {
-          const aktif = answers[item.id] === opsi;
+          const aktif = dipilihIni.includes(opsi);
           return (
             <button
               key={opsi}
@@ -450,9 +501,23 @@ export default function CfitRunner({
       </div>
 
       <p className="mt-2 text-xs text-slate-500">
-        Tekan pilihan yang sama untuk membatalkannya. Jawaban yang salah tidak mengurangi nilai,
-        jadi soal yang tidak Anda ketahui sebaiknya tetap dijawab.
+        Tekan pilihan yang sama untuk membatalkannya.
+        {perluHuruf > 1
+          ? ` Kalau ${perluHuruf} huruf sudah menyala dan Anda menekan huruf lain, yang paling awal Anda pilih akan dilepas.`
+          : ''}{' '}
+        Jawaban yang salah tidak mengurangi nilai, jadi soal yang tidak Anda ketahui sebaiknya tetap
+        dijawab.
       </p>
+
+      {/* Soal yang baru terisi separuh diberi tahu di sini, bukan didiamkan.
+          Ia dihitung salah, dan kandidat masih punya waktu membetulkannya
+          selama bagian ini berjalan. */}
+      {perluHuruf > 1 && dipilihIni.length > 0 && dipilihIni.length < perluHuruf ? (
+        <p className="mt-2 rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
+          Soal ini baru terisi {dipilihIni.length} dari {perluHuruf} huruf. Kalau dibiarkan
+          begitu, jawabannya dihitung salah.
+        </p>
+      ) : null}
 
       {notice && <p className="mt-3 rounded bg-amber-50 p-3 text-sm text-amber-800">{notice}</p>}
 
@@ -478,18 +543,34 @@ export default function CfitRunner({
           membuat kandidat mengira aplikasinya macet. */}
       <nav className="mt-6 flex flex-wrap gap-1" aria-label={`Soal bagian ${berjalan.nomor}`}>
         {soalBagian.map((s, i) => {
-          const sudah = Boolean(answers[s.id]);
+          const banyak = (answers[s.id] ?? []).length;
+          const sudah = banyak >= perluHuruf;
+          /**
+           * Tiga warna, bukan dua. Pada bagian yang meminta dua huruf, soal yang
+           * baru terisi satu bukan "sudah dijawab" — ia akan dihitung salah, dan
+           * warnanya yang sama dengan yang lengkap membuatnya tidak pernah
+           * ketemu lagi.
+           */
+          const separuhIni = banyak > 0 && !sudah;
           return (
             <button
               key={s.id}
               onClick={() => setIndex(i)}
-              aria-label={`Soal ${s.nomorDiBagian}${sudah ? ', sudah dijawab' : ', belum dijawab'}`}
+              aria-label={`Soal ${s.nomorDiBagian}${
+                sudah
+                  ? ', sudah dijawab'
+                  : separuhIni
+                    ? `, baru ${banyak} dari ${perluHuruf} huruf`
+                    : ', belum dijawab'
+              }`}
               className={`h-7 w-7 rounded text-[11px] font-medium tabular-nums ${
                 i === index
                   ? 'bg-slate-900 text-white'
                   : sudah
                     ? 'bg-brand-100 text-brand-700'
-                    : 'bg-slate-200 text-slate-600'
+                    : separuhIni
+                      ? 'bg-amber-100 text-amber-800'
+                      : 'bg-slate-200 text-slate-600'
               }`}
             >
               {s.nomorDiBagian}

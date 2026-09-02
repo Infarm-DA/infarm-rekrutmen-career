@@ -42,6 +42,8 @@
     "verify:kraepelin": "tsx scripts/verify-kraepelin-scoring.ts",
     "verify:kraepelin-grid": "tsx scripts/verify-kraepelin-grid-scoring.ts",
     "verify:cfit": "tsx scripts/verify-cfit-scoring.ts",
+    "cfit:jumlah-jawaban": "tsx scripts/cfit-jumlah-jawaban.ts",
+    "reset:kandidat": "tsx scripts/reset-kandidat.ts",
     "link": "tsx scripts/create-link.ts",
     "set-password": "tsx scripts/set-password.ts",
     "reset:data": "tsx scripts/reset-data.ts",

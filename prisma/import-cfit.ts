@@ -49,6 +49,12 @@ type Soal = {
 };
 
 /**
+ * Yang dibaca dari berkas: semua kecuali `jumlahJawaban`. Angka itu diturunkan
+ * dari KUNCI soalnya, jadi ia baru bisa diisi setelah soalnya ikut terbaca.
+ */
+type BagianBerkas = Omit<BagianCfitConfig, 'jumlahJawaban'>;
+
+/**
  * Membaca `cfit-bagian.csv`: label dan LAMANYA tiap bagian.
  *
  * Lamanya bagian dibaca dari berkas, bukan ditulis di kode, karena ia ikut
@@ -56,9 +62,9 @@ type Soal = {
  * itu. Menaruhnya di kode berarti mengubah hasil tes lewat commit, tanpa jejak
  * di tempat orang mencari angka psikometri.
  */
-async function bacaBagian(): Promise<BagianCfitConfig[]> {
+async function bacaBagian(): Promise<BagianBerkas[]> {
   const teks = readFileSync(resolve(BAGIAN_PATH), 'utf8').replace(/^﻿/, '');
-  const bagian: Array<BagianCfitConfig & { line: number }> = [];
+  const bagian: Array<BagianBerkas & { line: number }> = [];
   const masalah: string[] = [];
   /** Nama video yang bentuknya sah; keberadaan berkasnya diperiksa sesudah ini. */
   const perluDiperiksa: Array<{ line: number; nama: string }> = [];
@@ -320,6 +326,35 @@ async function main() {
     );
   }
 
+  /**
+   * Dalam SATU bagian, jumlah kunci tiap soal harus sama.
+   *
+   * Sejak 2 September 2026 banyaknya kunci menentukan berapa huruf yang harus
+   * dipilih kandidat, dan angka itu diberitahukan per BAGIAN — layar tidak boleh
+   * tahu kunci soal per soal, karena itu berarti mengirim kuncinya ke browser.
+   * Kalau di dalam satu bagian ada soal berkunci satu dan berkunci dua, tidak ada
+   * satu angka pun yang benar untuk keduanya: yang satu jadi tidak bisa dijawab
+   * penuh, yang lain tidak bisa dijawab benar sama sekali.
+   */
+  const campur = bagian
+    .map((b) => ({
+      nomor: b.nomor,
+      ragam: [...new Set(soal.filter((s) => s.bagian === b.nomor).map((s) => s.kunci.length))].sort(
+        (x, y) => x - y,
+      ),
+    }))
+    .filter((b) => b.ragam.length > 1);
+  if (campur.length > 0) {
+    throw new Error(
+      `Import dibatalkan: bagian ${campur
+        .map((b) => `${b.nomor} (kunci ${b.ragam.join(' dan ')})`)
+        .join(', ')} punya soal dengan jumlah kunci berbeda-beda. Dalam satu bagian, semua soal ` +
+        `harus berkunci sama banyak — itulah angka yang diberitahukan ke layar sebagai "pilih N ` +
+        'huruf". Perbaiki kolom kunci di ' +
+        `${DATA_PATH}.`,
+    );
+  }
+
   const prisma = new PrismaClient();
   try {
     /**
@@ -350,11 +385,26 @@ async function main() {
       );
     }
 
-    /** Daftar bagian beserta jumlah soalnya — inilah yang masuk ke config. */
-    const isiBagian: BagianCfitConfig[] = bagian.map((b) => ({
-      ...b,
-      jumlahSoal: soal.filter((s) => s.bagian === b.nomor).length,
-    }));
+    /**
+     * Daftar bagian beserta jumlah soalnya — inilah yang masuk ke config.
+     *
+     * `jumlahJawaban` DITURUNKAN dari banyaknya kunci soal-soal bagian itu,
+     * bukan dari kolom tersendiri. Sejak 2 September 2026 kandidat harus
+     * memilih sebanyak kuncinya (bagian klasifikasi: dua), dan menjawab kurang
+     * dari itu dihitung salah — jadi angka yang dipakai layar wajib berasal dari
+     * kunci yang sama dengan yang dipakai menilai. Kolom sendiri di berkas data
+     * bisa berselisih dengan kuncinya, dan selisihnya tidak memunculkan error:
+     * yang muncul cuma soal yang tidak mungkin dijawab benar oleh siapa pun.
+     */
+    const isiBagian: BagianCfitConfig[] = bagian.map((b) => {
+      const soalBagian = soal.filter((s) => s.bagian === b.nomor);
+      const jumlahKunci = [...new Set(soalBagian.map((s) => s.kunci.length))];
+      return {
+        ...b,
+        jumlahSoal: soalBagian.length,
+        jumlahJawaban: jumlahKunci[0] ?? 1,
+      };
+    });
 
     const config = { ...((def.config as Record<string, unknown> | null) ?? {}) };
 

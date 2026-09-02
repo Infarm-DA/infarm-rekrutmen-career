@@ -275,11 +275,30 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                   </thead>
                   <tbody>
                     {attempt.responses.map((r) => {
-                      const pilihan = (r.answer as { pilihan?: string | null })?.pilihan ?? null;
+                      /**
+                       * Dua bentuk jawaban, dan keduanya harus terbaca: satu
+                       * huruf (sebelum 2 September 2026) dan daftar huruf.
+                       */
+                      const isi = (r.answer as { pilihan?: string | string[] | null })?.pilihan;
+                      const pilihan =
+                        isi === null || isi === undefined ? [] : Array.isArray(isi) ? isi : [isi];
                       const kunci = r.testItem.options
                         .filter((o) => o.weight > 0)
                         .map((o) => o.optionKey);
-                      const benar = pilihan !== null && kunci.includes(pilihan);
+                      /**
+                       * SAMA PERSIS dengan kuncinya — sama seperti `scoreCfit()`.
+                       * Soal berkunci dua yang dijawab satu huruf dihitung salah
+                       * (aturan HRD, 2 September 2026).
+                       *
+                       * Aturannya memang ditulis dua kali: di engine dan di sini.
+                       * Kalau keduanya menyimpang, tabel ini menampilkan +1 untuk
+                       * soal yang engine hitung 0 — dan yang membacanya tidak
+                       * punya cara tahu mana yang benar. Ubah keduanya bersamaan.
+                       */
+                      const benar =
+                        pilihan.length > 0 &&
+                        pilihan.length === kunci.length &&
+                        pilihan.every((h) => kunci.includes(h));
                       const bagian = (r.testItem.payload as { bagian?: number } | null)?.bagian;
                       return (
                         <tr
@@ -308,8 +327,20 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                             </a>
                           </td>
                           <td className="py-2 pr-3 font-mono">
-                            {pilihan ? (
-                              pilihan.toLowerCase()
+                            {pilihan.length > 0 ? (
+                              <>
+                                {pilihan.map((h) => h.toLowerCase()).join(' + ')}
+                                {/* Jawaban yang kurang dari yang diminta ditandai
+                                    di barisnya sendiri: tanpa itu, "b" pada soal
+                                    berkunci dua terbaca seperti jawaban yang
+                                    salah pilih, padahal ia jawaban yang belum
+                                    selesai. */}
+                                {kunci.length > 1 && pilihan.length < kunci.length && (
+                                  <span className="ml-1 text-[10px] font-sans text-amber-700">
+                                    ({pilihan.length} dari {kunci.length})
+                                  </span>
+                                )}
+                              </>
                             ) : (
                               <span className="text-slate-400">— kosong —</span>
                             )}
@@ -317,10 +348,10 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                           <td className="py-2 pr-3 font-mono text-slate-500">
                             {kunci.length === 0
                               ? '—'
-                              : kunci.map((k) => k.toLowerCase()).join(' atau ')}
+                              : kunci.map((k) => k.toLowerCase()).join(' + ')}
                           </td>
                           <td className="py-2 text-right">
-                            {pilihan === null ? (
+                            {pilihan.length === 0 ? (
                               <span className="text-slate-400">—</span>
                             ) : benar ? (
                               <span className="rounded bg-brand-100 px-1.5 py-0.5 text-xs font-medium text-brand-700">

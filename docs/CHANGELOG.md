@@ -6,6 +6,133 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ---
 
+## 2 September 2026
+
+### CFIT: soal klasifikasi minta DUA huruf, dan keduanya harus tepat
+
+Keputusan HRD, dan ia **membalik** aturan sebelumnya. Sampai kemarin, soal
+berkunci ganda — seluruh 14 soal bagian 2 — dihitung benar kalau kandidat
+menjawab salah satu kuncinya, karena layarnya memang cuma bisa menerima satu
+pilihan. Sekarang layarnya menerima dua, dan **menjawab satu huruf saja dihitung
+salah**. Ini bukan pengetatan yang dikarang: lembar CFIT aslinya memang meminta
+dua jawaban di bagian klasifikasi.
+
+Yang berubah di layar kandidat:
+
+- Kalimat di atas tombol huruf menyebut terang-terangan **"Pilih 2 huruf"**
+  beserta akibat menjawab kurang.
+- Soal yang baru terisi separuh diberi **kotak amber** dan lencana **amber** di
+  peta nomor soal — dibedakan dari yang sudah lengkap (hijau) dan yang kosong
+  (abu). Kalau warnanya disamakan, soal setengah jadi tidak akan pernah ketemu
+  lagi, padahal ia dihitung salah.
+- Kalau dua huruf sudah menyala dan kandidat menekan huruf ketiga, yang **paling
+  awal dipilih dilepas**. Sengaja tidak diabaikan: tombol yang ditekan tapi tidak
+  melakukan apa-apa terbaca sebagai aplikasi macet, dan waktu bagian sedang
+  berjalan.
+- Hitungan "N terjawab" di kepala halaman hanya menghitung yang **lengkap**.
+
+Empat hal yang jangan diubah tanpa membaca ini:
+
+- **Berapa huruf yang diminta DITURUNKAN dari kuncinya**, bukan ditulis sebagai
+  kolom di berkas data. Importer menghitungnya dari `cfit-kunci.csv` dan
+  menyimpannya di `config.bagian[].jumlahJawaban`. Kolom yang berdiri sendiri
+  bisa berselisih dengan kuncinya, dan selisihnya tidak memunculkan error — yang
+  muncul cuma soal yang tidak mungkin dijawab benar oleh siapa pun.
+- **Yang sampai ke browser cuma ANGKA-nya**, tidak pernah huruf kuncinya. Angka
+  itu per **bagian**, bukan per soal: angka per soal sama saja dengan
+  mengirimkan bentuk kunci tiap soal ke halaman kandidat.
+- **Dalam satu bagian, semua soal harus berkunci sama banyak.** Importer
+  menolaknya kalau campur — tidak ada satu angka pun yang benar untuk bagian
+  yang isinya campur.
+- **Setengah benar tidak ada.** Tabel konversi IQ cuma punya satu kolom jumlah
+  benar; nilai pecahan di sana menghasilkan angka yang bukan milik tabel siapa
+  pun.
+
+Bentuk jawaban di `raw_responses` sekarang boleh berupa daftar
+(`{ pilihan: ["B","E"] }`) di samping bentuk lamanya (`{ pilihan: "B" }`).
+Keduanya tetap dibaca — attempt lama harus tetap bisa dihitung ulang, dan
+kandidat yang tesnya sedang berjalan tidak boleh kehilangan jawabannya.
+
+**Hasil lama yang dihitung ulang akan turun** untuk kandidat yang menjawab satu
+huruf di bagian 2. Itu memang konsekuensinya, dan angka lamanya tetap tersimpan
+sampai ada yang menekan "Hitung ulang".
+
+Bank soal CFIT sudah dipakai kandidat, jadi `npm run import:cfit` menolak
+menimpanya — dan penolakan itu benar. Untuk mengisi angkanya pada definisi yang
+sudah ada, ada `npm run cfit:jumlah-jawaban` (`-- --tulis` untuk menyimpan): ia
+hanya menyentuh `config`, dan angkanya dihitung dari kunci yang **sudah**
+tersimpan di database.
+
+### Kraepelin: boleh menengok soal sebelumnya, dan tombol kirim dibuang
+
+Dua permintaan HRD, keduanya di runner bentuk kotak.
+
+**1. Kembali ke soal sebelumnya.** Sebelumnya jawaban sama sekali tidak bisa
+diubah. Sekarang ada tombol "← Soal sebelumnya", dan menjawab ulang **menimpa**
+jawaban lama — tidak dihitung dua kali.
+
+Kembalinya **dibatasi sampai aba-aba terakhir**, dan batas itu bukan kerapian:
+
+- Soal yang dipakai sebagai **penanda PINDAH** tidak boleh dijawab lagi. Ia
+  mencatat kejadian sungguhan; penanda yang bisa dihapus belakangan membuat
+  jumlah pindah berhenti menggambarkan apa yang terjadi — dan jumlah itulah yang
+  mengoreksi skor Kecepatan dan Ketelitian.
+- Kalau kembalinya bebas sampai soal 1, letak tiap penanda jadi terbaca di layar.
+  Itu sama saja dengan menampilkan "sudah N kali menekan" — keterangan yang
+  sengaja tidak diberikan kepada kandidat sejak 28 Agustus 2026.
+
+Dari soal yang sedang ditengok ulang, menjawab membawa kandidat **langsung ke
+soal terdepan**, bukan satu langkah. Kalau satu langkah, membetulkan satu
+jawaban berarti menelusuri lagi seluruh soal yang sudah dikerjakan — dan waktu
+itu terhitung sebagai waktu kerja pada tes yang mengukur kecepatan.
+
+Tombolnya sengaja **berdiri sendiri di bawah**, tidak ikut di deret angka.
+Deret itu berdempetan karena memilih di antara tombol yang mirip adalah bagian
+dari yang diukur; menengok soal sebelumnya bukan bagian dari itu, dan salah
+tekan di sana justru membuang soal yang sedang dikerjakan.
+
+**2. Tidak ada tombol kirim lagi.** Menggantikan "Berhenti & kirim" yang selalu
+tersedia. Tes berhenti sendiri saat waktunya habis, sama seperti CFIT — tombol
+kirim berarti "buang sisa waktu saya", dan kandidat yang menekannya karena
+mengira sudah selesai lalu dibandingkan dengan orang yang mengerjakan penuh.
+Ketiadaannya **dikatakan** di layar, tidak didiamkan: yang mencari tombol kirim
+dan tidak menemukannya akan mengira halamannya belum termuat penuh.
+
+### Kraepelin: sorotan jawaban tidak lagi tertinggal di soal berikutnya
+
+Keluhan HRD: menjawab satu soal lalu berpindah, dan tombol angka jawaban
+sebelumnya masih menyala pada soal yang baru — terbaca seolah soal itu sudah
+dijawab.
+
+Sorotannya sekarang dibaca dari **jawaban yang tersimpan untuk soal yang sedang
+terbuka**, bukan dari ingatan tentang penekanan terakhir. Bentuk lamanya
+membandingkan nomor soal dan secara logika sudah benar; yang tersisa adalah
+`hover:border-brand-600` — tetikus yang diam di atas tombol terakhir membuat
+bingkainya tetap hijau setelah soalnya berganti. Warna sentuhnya diturunkan jadi
+abu.
+
+Cara barunya juga yang membuat "kembali ke soal sebelumnya" ada gunanya: soal
+yang ditengok ulang menampilkan jawaban yang benar-benar tersimpan untuknya.
+
+### Kode test tidak lagi tampil di Pemetaan lowongan
+
+Kartu paket tes di tab Pemetaan berbunyi "Tes Kraepelin · KRAEPELIN_KOTAK ·
+8 menit". Kode itu nama untuk mesin, dan "_KOTAK" tidak berarti apa pun bagi
+yang memilih paket tes — bagi HRD memang cuma ada satu Tes Kraepelin. Sekarang
+tinggal lamanya.
+
+Kodenya **tetap** tampil di `/hrd/tes`: di sana ia memang dibutuhkan, karena
+itulah argumen `npm run tes:aktif -- --kode`.
+
+### Lama pengerjaan: sudah sesuai, tidak ada yang diubah
+
+Dikonfirmasi terhadap database: Belbin 15 menit, DISC 15 menit, PAPI Kostick
+25 menit — persis seperti yang diminta. CFIT 45 menit adalah **batas luar**,
+bukan lama tesnya (12,5 menit mengerjakan, sisanya untuk menonton video
+instruksi); Kraepelin 11 menit juga batas luar untuk tes 8 menit.
+
+---
+
 ## 31 Agustus 2026 (sore)
 
 ### Lowongan hanya lahir di halaman Lowongan, dan namanya tidak diketik lagi

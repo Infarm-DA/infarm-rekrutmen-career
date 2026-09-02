@@ -242,11 +242,18 @@ export default async function TestPage({
             opsi: item.options.map((o) => o.optionKey),
           };
         })}
+        /**
+         * Jawaban CFIT bisa berisi lebih dari satu huruf sejak 2 September 2026
+         * (bagian klasifikasi meminta dua). Bentuk lamanya — satu huruf, bukan
+         * daftar — tetap dibaca: attempt yang dikerjakan sebelum tanggal itu
+         * masih bisa dilanjutkan, dan jawabannya tidak boleh hilang dari layar.
+         */
         savedAnswers={Object.fromEntries(
-          attempt.responses.map((r) => [
-            r.testItemId,
-            (r.answer as { pilihan?: string | null })?.pilihan ?? null,
-          ]),
+          attempt.responses.map((r) => {
+            const p = (r.answer as { pilihan?: string | string[] | null })?.pilihan ?? null;
+            const daftar = p === null ? [] : Array.isArray(p) ? p : [p];
+            return [r.testItemId, daftar.filter((h) => typeof h === 'string' && h !== '')];
+          }),
         )}
         /**
          * Bagian yang SUDAH dimulai, beserta batasnya — dari server.

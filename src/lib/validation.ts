@@ -102,11 +102,27 @@ export const kraepelinGridAnswerSchema = z.union([
  * dua tempat dengan angka yang berbeda hanya menambah satu tempat lagi yang bisa
  * menyimpang.
  */
+/**
+ * Jawaban satu soal CFIT.
+ *
+ * Bentuknya DUA, dan keduanya harus tetap diterima:
+ *
+ *   { pilihan: "B" }          satu huruf — bentuk sebelum 2 September 2026
+ *   { pilihan: ["B", "D"] }   beberapa huruf — bagian yang meminta lebih dari satu
+ *
+ * Bentuk lamanya tidak dibuang karena `raw_responses` menyimpan apa yang dulu
+ * dikirim: attempt yang dikerjakan sebelum tanggal itu harus tetap bisa dihitung
+ * ulang persis sama.
+ *
+ * Berapa huruf yang WAJIB dipilih tidak diperiksa di sini — angkanya ada di
+ * config bagian, dan jawaban yang belum genap tetap disimpan supaya isian
+ * kandidat tidak hilang saat ia berpindah soal. Yang menilai lengkap-tidaknya
+ * engine, dan yang kurang dihitung salah.
+ */
+const hurufCfit = z.string().regex(/^[A-Z]$/, 'Pilihan harus satu huruf');
+
 export const cfitAnswerSchema = z.object({
-  pilihan: z
-    .string()
-    .regex(/^[A-Z]$/, 'Pilihan harus satu huruf')
-    .nullable(),
+  pilihan: z.union([hurufCfit, z.array(hurufCfit).max(8), z.null()]),
 });
 
 /**

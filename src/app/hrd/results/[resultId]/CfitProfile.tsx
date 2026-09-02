@@ -42,6 +42,7 @@ export function CfitProfile({
   bagian,
   soalTanpaKunci,
   soalKunciGanda,
+  jawabanKurangLengkap,
   normaNama,
   normaVersi,
 }: {
@@ -58,6 +59,12 @@ export function CfitProfile({
   dapatDinilai: number;
   bagian: BagianCfit[];
   soalTanpaKunci: number;
+  /**
+   * Soal berkunci ganda yang dijawab, tapi hurufnya kurang dari yang diminta.
+   * Hasil lama yang dihitung sebelum 2 September 2026 tidak punya bidang ini —
+   * karena itu bawaannya nol, bukan penolakan.
+   */
+  jawabanKurangLengkap?: number;
   soalKunciGanda: number;
   normaNama: string | null;
   normaVersi: number | null;
@@ -110,8 +117,21 @@ export function CfitProfile({
         {soalKunciGanda > 0 && (
           <>
             {' '}
-            {soalKunciGanda} soal punya lebih dari satu kunci; menjawab salah satunya dihitung
-            benar.
+            {soalKunciGanda} soal punya lebih dari satu kunci; kandidat harus memilih semua
+            hurufnya, dan dihitung benar hanya kalau semuanya tepat.
+          </>
+        )}
+        {/* Yang menjawab kurang dari yang diminta disebut TERPISAH, bukan
+            dilebur ke jumlah salah. Kalau angkanya besar, yang keliru hampir
+            selalu bukan kemampuan kandidat melainkan pemahamannya atas
+            instruksi bagian itu — dan itu keterangan yang mengubah keputusan. */}
+        {(jawabanKurangLengkap ?? 0) > 0 && (
+          <>
+            {' '}
+            <span className="text-amber-700">
+              {jawabanKurangLengkap} di antaranya dijawab dengan huruf yang kurang dari yang
+              diminta, jadi dihitung salah.
+            </span>
           </>
         )}
         {soalTanpaKunci > 0 && (

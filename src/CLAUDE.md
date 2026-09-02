@@ -111,6 +111,8 @@ npm run import:kraepelin-norma   # tabel Kecepatan & Ketelitian (skala 1-7)
 npm run buat:soal-kraepelin-grid # bangkitkan ulang soal contohnya (benih tetap)
 npm run import:cfit              # 50 soal gambar + kunci + lamanya & video tiap bagian
 npm run import:cfit-norma        # tabel konversi jumlah benar -> IQ
+npm run cfit:jumlah-jawaban      # isi config "pilih N huruf" dari kunci yang sudah ada
+npm run cfit:jumlah-jawaban -- --tulis
 
 npm run cek:papi-norms       # periksa rentang papi-norms.csv, TANPA database
 npm run cek:tahap            # periksa pembacaan tahap corong, TANPA database
@@ -131,6 +133,10 @@ npm run verify:cfit
 
 npm run link                 # buat link kandidat dari terminal
 npm run set-password -- --email admin@infarm.co.id
+
+npm run reset:kandidat                  # lihat data kandidat, TANPA menghapus
+npm run reset:kandidat -- --hapus       # kosongkan; pustaka & bank soal TIDAK disentuh
+npm run reset:kandidat -- --hapus --mailbox   # sekalian lupakan email yang sudah ditarik
 
 npm run reset:jenis-form                # lihat daftar jenis form, TANPA menghapus
 npm run reset:jenis-form -- --hapus     # kosongkan (yang masih dipakai form ditolak)
@@ -622,10 +628,16 @@ Hal lain yang perlu diingat:
   Ketiganya memberi kandidat cara memeriksa apakah penekanannya "masuk", lalu
   perhatiannya berpindah ke situ setiap 15 detik — padahal yang diukur tes ini
   adalah apa yang dikerjakannya di antara aba-aba.
-- **Sorotan jawaban dibandingkan terhadap NOMOR SOAL, bukan cuma angkanya**, dan
-  latar hijau saat disentuh tetikus dibuang. Keduanya menjawab keluhan yang sama:
-  sorotan soal sebelumnya tertinggal di layar pada soal yang baru, dan yang
-  melihatnya mengira jawabannya belum berpindah.
+- **Sorotan jawaban dibaca dari JAWABAN YANG TERSIMPAN untuk soal yang sedang
+  terbuka** (2 September 2026), bukan dari ingatan tentang penekanan terakhir.
+  Bentuk sebelumnya membandingkan nomor soal dan secara logika sudah benar; yang
+  masih tertinggal `hover:border-brand-600` — tetikus yang diam di atas tombol
+  terakhir membuat bingkainya tetap hijau setelah soalnya berganti, dan yang
+  melihatnya mengira jawabannya belum berpindah. Warna sentuhnya diturunkan jadi
+  abu, dan latar hijau saat disentuh sudah dibuang lebih dulu.
+
+  Cara ini juga yang membuat "kembali ke soal sebelumnya" ada gunanya: soal yang
+  ditengok ulang menampilkan jawaban yang benar-benar tersimpan untuknya.
 - **Tempo dihitung di browser** dari satu titik acuan `performance.now()`, bukan
   penambahan bertahap — penambahan bertahap menumpuk kesalahan kalau tab
   dipindah. `deadlineAt` server tetap batas luar, dan sengaja lebih longgar
@@ -633,9 +645,39 @@ Hal lain yang perlu diingat:
 - **Melanjutkan setelah putus memakai jam SERVER** (`terpakaiDetik`), bukan
   mulai dari nol. Kalau dari nol, menutup browser jadi cara mendapat waktu
   tambahan.
-- **Tombol kirim selalu tersedia**, menyimpang dari aturan runner test lain yang
-  menyembunyikannya sampai semua soal terisi. Test ini memang dirancang supaya
-  tidak habis dikerjakan siapa pun.
+- **TIDAK ADA TOMBOL KIRIM** (2 September 2026, keputusan HRD — menggantikan
+  "Berhenti & kirim" yang sebelumnya selalu tersedia). Tes berhenti sendiri saat
+  waktunya habis, sama seperti CFIT.
+
+  Sebabnya bukan kerapian layar: Kecepatan diukur dari berapa banyak yang
+  dikerjakan dalam delapan menit yang **sama untuk semua orang**, dan tombol
+  kirim berarti "buang sisa waktu saya". Kandidat yang menekannya karena mengira
+  sudah selesai lalu disandingkan dengan orang yang mengerjakan penuh — dan di
+  sini soalnya memang tidak dirancang untuk habis, jadi "sudah selesai" tidak
+  pernah benar.
+
+  Ketiadaannya **dikatakan** di layar, tidak didiamkan: yang mencari tombol
+  kirim dan tidak menemukannya akan mengira halamannya belum termuat penuh, lalu
+  menghabiskan waktunya mencari-cari.
+- **Boleh menengok soal sebelumnya, sebatas aba-aba terakhir** (2 September
+  2026, permintaan HRD — sebelumnya jawaban sama sekali tidak bisa diubah).
+  Menjawab ulang **menimpa** jawaban lama, tidak dihitung dua kali.
+
+  Batasnya bukan kerapian. Soal yang dipakai sebagai **penanda PINDAH** tidak
+  boleh dijawab lagi: ia mencatat kejadian sungguhan, dan penanda yang bisa
+  dihapus belakangan membuat jumlah pindah berhenti menggambarkan apa yang
+  terjadi — padahal jumlah itulah yang mengoreksi kedua skalanya. Dan kalau
+  kembalinya bebas sampai soal 1, letak tiap penanda jadi terbaca di layar,
+  yang sama saja dengan menampilkan "sudah N kali menekan".
+
+  Dari soal yang ditengok ulang, menjawab membawa kandidat **langsung ke soal
+  terdepan**, bukan satu langkah — kalau satu langkah, membetulkan satu jawaban
+  berarti menelusuri lagi seluruh soal yang sudah dikerjakan, dan waktu itu
+  terhitung sebagai waktu kerja.
+
+  Tombolnya **berdiri sendiri di bawah**, tidak ikut di deret angka: deret itu
+  berdempetan karena memilih di antara tombol yang mirip adalah bagian dari yang
+  diukur, dan menengok soal sebelumnya bukan bagian dari itu.
 - Soal yang kotaknya tidak memuat tepat dua angka bergaris bawah **dikeluarkan**
   dari hitungan beserta peringatan, bukan dianggap salah — itu cacat data, bukan
   kesalahan kandidat.
@@ -747,13 +789,50 @@ saja sebelum menyerahkannya ke runner; mengirim seluruh objek pilihan berarti
 mengirimkan kunci CFIT ke setiap kandidat — tidak terlihat di layar, tapi terbaca
 oleh siapa pun yang membuka sumber halamannya.
 
-#### Sebagian soal punya DUA kunci
+#### Sebagian soal punya DUA kunci, dan KEDUANYA harus dijawab
 
-Seluruh 14 soal bagian 2 (klasifikasi) berkunci ganda. **Menjawab salah satunya
-sudah dihitung benar** — aturan HRD, dan kandidat memang cuma bisa memilih satu.
-Ini menyimpang dengan sengaja dari lembar CFIT umum yang meminta dua jawaban;
-jangan "membetulkannya" jadi harus dua-duanya, karena runner-nya hanya menerima
-satu pilihan dan akibatnya semua orang salah. `verify:cfit` menguncinya.
+Seluruh 14 soal bagian 2 (klasifikasi) berkunci ganda. Kandidat memilih **dua
+huruf**, dan dihitung benar hanya kalau **kedua-duanya tepat** — memilih satu
+saja dihitung **salah**.
+
+Ditetapkan HRD **2 September 2026**, menggantikan aturan sebelumnya ("menjawab
+salah satunya sudah dihitung benar"). Aturan lama itu ada karena layar kandidat
+memang cuma bisa menerima satu pilihan; sekarang bisa dua, dan ini justru
+mengembalikannya ke lembar CFIT aslinya. `verify:cfit` menguncinya dari kedua
+arah — yang lengkap benar apa pun urutan hurufnya, yang satu huruf salah baik
+kunci pertama maupun kedua.
+
+**Berapa huruf yang diminta DITURUNKAN dari kuncinya**, bukan ditulis sebagai
+kolom di berkas data. Importer menghitungnya dari `cfit-kunci.csv` dan
+menyimpannya di `config.bagian[].jumlahJawaban`. Kolom yang berdiri sendiri
+bisa berselisih dengan kuncinya, dan selisihnya **tidak memunculkan error** —
+yang muncul cuma soal yang tidak mungkin dijawab benar oleh siapa pun.
+
+Empat hal lain yang jangan diubah tanpa membaca ini:
+
+- **Yang sampai ke browser cuma ANGKA-nya**, tidak pernah huruf kuncinya. Dan
+  angka itu per **BAGIAN**, bukan per soal: angka per soal sama saja dengan
+  mengirimkan bentuk kunci tiap soal ke halaman kandidat.
+- **Dalam satu bagian, semua soal harus berkunci sama banyak.** Importer
+  menolak yang campur — tidak ada satu angka pun yang benar untuk bagian yang
+  isinya campur, dan akibatnya sebagian soal jadi tidak mungkin dijawab penuh
+  sementara sebagian lain tidak mungkin dijawab benar.
+- **Setengah benar tidak ada.** Tabel konversi IQ hanya punya satu kolom jumlah
+  benar; nilai pecahan di sana menghasilkan angka yang bukan milik tabel siapa
+  pun.
+- **Bentuk jawaban tersimpan ADA DUA**, dan keduanya harus tetap dibaca:
+  `{ pilihan: "B" }` (sebelum 2 September 2026) dan `{ pilihan: ["B","E"] }`.
+  `raw_responses` menyimpan apa yang dulu dikirim, dan menghitung ulang hasil
+  lama tidak boleh gagal hanya karena bentuknya bertambah. Ikutannya: **hasil
+  lama yang dihitung ulang akan turun** untuk yang menjawab satu huruf di
+  bagian 2 — itu memang konsekuensinya.
+
+Bank soal CFIT sudah dipakai kandidat, jadi `npm run import:cfit` menolak
+menimpanya — dan penolakan itu benar, jangan dilonggarkan. Untuk mengisi
+`jumlahJawaban` pada definisi yang sudah ada: **`npm run cfit:jumlah-jawaban`**
+(`-- --tulis` untuk menyimpan). Ia hanya menyentuh `config`, dan angkanya
+dihitung dari kunci yang **sudah** tersimpan di database — jadi ia mustahil
+berselisih dengan yang dipakai engine menilai.
 
 #### Empat bagian, masing-masing punya VIDEO instruksi dan waktunya sendiri
 

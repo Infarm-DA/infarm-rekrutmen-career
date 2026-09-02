@@ -27,6 +27,22 @@ export type BagianCfitConfig = {
   /** Lamanya bagian ini, detik. */
   detik: number;
   /**
+   * Berapa huruf yang HARUS dipilih kandidat pada tiap soal bagian ini.
+   *
+   * Satu untuk hampir semua bagian; **dua** untuk bagian klasifikasi, tempat
+   * lembar CFIT memang meminta dua jawaban (ditetapkan HRD, 2 September 2026 —
+   * menggantikan aturan lama "menjawab salah satunya sudah dihitung benar").
+   *
+   * Angkanya TIDAK ditulis di berkas data tersendiri: importer menurunkannya
+   * dari banyaknya kunci soal-soal bagian itu di `cfit-kunci.csv`. Kalau ia
+   * kolom sendiri, ia bisa berselisih dengan kuncinya — dan selisihnya tidak
+   * memunculkan error, hanya soal yang tidak mungkin dijawab benar oleh siapa
+   * pun.
+   *
+   * Yang sampai ke browser cuma ANGKA-nya, tidak pernah huruf kuncinya.
+   */
+  jumlahJawaban: number;
+  /**
    * Nama berkas video instruksi bagian ini, atau null kalau belum ada.
    *
    * Null bukan keadaan darurat: halaman instruksinya tetap muncul dan tetap
@@ -59,6 +75,15 @@ export function bacaBagianCfit(config: unknown): BagianCfitConfig[] {
       label: typeof o.label === 'string' && o.label !== '' ? o.label : `Bagian ${o.nomor}`,
       jumlahSoal: typeof o.jumlahSoal === 'number' ? o.jumlahSoal : 0,
       detik: o.detik,
+      /**
+       * Config lama tidak punya bidang ini — attempt yang dibuat sebelum
+       * 2 September 2026 memakai satu jawaban per soal, dan itu memang yang
+       * berlaku waktu itu. Jadi bawaannya 1, bukan penolakan.
+       */
+      jumlahJawaban:
+        typeof o.jumlahJawaban === 'number' && Number.isInteger(o.jumlahJawaban)
+          ? Math.max(1, o.jumlahJawaban)
+          : 1,
       video: typeof o.video === 'string' && o.video !== '' ? o.video : null,
     });
   }

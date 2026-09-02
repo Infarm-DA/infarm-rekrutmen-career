@@ -557,13 +557,28 @@ Importer **menolak** nama video yang berkasnya tidak ada: nama yang tertulis
 tanpa berkasnya tampil sebagai pemutar video yang gagal memuat, dan kandidat akan
 mengira jaringannya sendiri yang bermasalah lalu menunggu.
 
-### Sebagian soal punya DUA kunci
+### Sebagian soal punya DUA kunci, dan keduanya harus dijawab
 
-Seluruh 14 soal bagian 2 (klasifikasi) berkunci ganda. **Menjawab salah satunya
-sudah dihitung benar** — aturan HRD, dan kandidat memang cuma bisa memilih satu.
-Ini menyimpang dengan sengaja dari lembar CFIT umum yang meminta dua jawaban;
-jangan "membetulkannya" jadi harus dua-duanya, karena runner-nya hanya menerima
-satu pilihan dan semua orang akan salah.
+Seluruh 14 soal bagian 2 (klasifikasi) berkunci ganda. Kandidat memilih **dua
+huruf**, dan dihitung benar hanya kalau **kedua-duanya tepat** — memilih satu
+saja dihitung **salah**.
+
+Ditetapkan HRD **2 September 2026**, menggantikan aturan sebelumnya ("menjawab
+salah satunya sudah dihitung benar"). Aturan lama itu ada karena layar kandidat
+memang cuma bisa menerima satu pilihan; sekarang bisa dua, dan ini justru
+mengembalikannya ke lembar CFIT aslinya.
+
+Berapa huruf yang diminta **diturunkan dari kuncinya** — importer menghitungnya
+dari `cfit-kunci.csv` lalu menyimpannya di `config.bagian[].jumlahJawaban`.
+Bukan kolom tersendiri: kolom yang berdiri sendiri bisa berselisih dengan
+kuncinya, dan selisihnya tidak memunculkan error, hanya soal yang tidak mungkin
+dijawab benar oleh siapa pun. Yang sampai ke browser cuma **angkanya**, per
+bagian, tidak pernah huruf kuncinya.
+
+Untuk definisi test yang bank soalnya sudah dipakai kandidat — importer menolak
+menimpanya, dan penolakan itu benar — angka ini diisi lewat
+`npm run cfit:jumlah-jawaban -- --tulis`, yang hanya menyentuh `config` dan
+menghitungnya dari kunci yang sudah tersimpan di database.
 
 ### Kedua ujung tabel IQ berupa BATAS, bukan angka
 

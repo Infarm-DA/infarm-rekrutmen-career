@@ -320,9 +320,17 @@ export default function PemetaanManager({
                         urutan={urutan}
                         total={isi.testCodes.length}
                         judul={t.nama}
-                        keterangan={`${t.kode} · ${t.menit} menit${
-                          t.aktif ? '' : ' · sedang dimatikan'
-                        }`}
+                        /**
+                         * Kode test TIDAK ditampilkan (2 September 2026,
+                         * permintaan HRD). Ia nama untuk mesin — `KRAEPELIN_KOTAK`
+                         * membuat kartu ini berbunyi "Tes Kraepelin ·
+                         * KRAEPELIN_KOTAK", dan "_kotak" itu tidak berarti apa pun
+                         * bagi yang memilih paket tes: bagi HRD memang cuma ada
+                         * satu Tes Kraepelin. Kodenya tetap tampil di
+                         * `/hrd/tes`, tempat ia memang dibutuhkan — itu argumen
+                         * `npm run tes:aktif -- --kode`.
+                         */
+                        keterangan={`${t.menit} menit${t.aktif ? '' : ' · sedang dimatikan'}`}
                         peringatan={!t.aktif}
                         onToggle={() =>
                           ubah({

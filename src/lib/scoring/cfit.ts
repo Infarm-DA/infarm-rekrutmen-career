@@ -18,9 +18,22 @@ import type {
  *
  * Dua hal yang membedakannya dari empat tes lain di aplikasi ini:
  *
- *  1. **Sebagian soal punya lebih dari satu kunci.** Seluruh 14 soal bagian 2
- *     (klasifikasi) punya dua. Aturan HRD: menjawab SALAH SATU dihitung benar,
- *     dan memang kandidat cuma bisa memilih satu.
+ *  1. **Sebagian soal punya lebih dari satu kunci, dan SEMUANYA harus dijawab.**
+ *     Seluruh 14 soal bagian 2 (klasifikasi) punya dua. Kandidat memilih dua
+ *     huruf, dan benar hanya kalau **kedua-duanya** tepat — memilih satu saja
+ *     dihitung SALAH.
+ *
+ *     Ditetapkan HRD 2 September 2026, menggantikan aturan sebelumnya
+ *     ("menjawab salah satunya sudah dihitung benar") yang berlaku selama layar
+ *     kandidat hanya bisa menerima satu pilihan. Yang berubah bukan cuma
+ *     hitungannya: layarnya sekarang meminta dua huruf, dan banyaknya diambil
+ *     dari `config.bagian[].jumlahJawaban` — yang diturunkan importer dari
+ *     kunci yang sama dengan yang dipakai di sini.
+ *
+ *     **Hasil lama ikut berubah kalau dihitung ulang**, dan itu memang
+ *     konsekuensinya: kandidat yang dulu menjawab satu huruf pada bagian 2 akan
+ *     turun jumlah benarnya. Angka lamanya tetap tersimpan di `test_results`
+ *     sampai ada yang menekan "Hitung ulang".
  *
  *  2. **Kuncinya disimpan**, berbeda dari Kraepelin yang menghitungnya ulang
  *     dari soalnya. Di sini tidak ada yang bisa dihitung: jawaban benar soal
@@ -64,15 +77,41 @@ type PayloadCfit = {
   gambar?: string;
 };
 
-/** Bentuk jawaban satu soal, sesuai cfitAnswerSchema. */
-type JawabanSoal = { pilihan: string | null };
+/**
+ * Bentuk jawaban satu soal, sesuai cfitAnswerSchema — sudah dirapikan jadi
+ * daftar huruf. Kosong berarti tidak dijawab.
+ */
+type JawabanSoal = { pilihan: string[] };
 
+/**
+ * Membaca jawaban yang tersimpan, DUA bentuk sekaligus:
+ *
+ *   { pilihan: "B" }          bentuk sebelum 2 September 2026
+ *   { pilihan: ["B", "D"] }   sejak bagian yang meminta dua huruf ada
+ *
+ * Bentuk lamanya tetap dibaca karena `raw_responses` menyimpan apa yang dulu
+ * dikirim; menghitung ulang hasil lama tidak boleh gagal hanya karena bentuk
+ * jawabannya bertambah.
+ */
 function bacaJawaban(answer: unknown): JawabanSoal | null {
   const a = answer as Record<string, unknown> | null;
   if (!a || typeof a !== 'object') return null;
-  if (a.pilihan === null) return { pilihan: null };
-  if (typeof a.pilihan === 'string' && a.pilihan.length > 0) return { pilihan: a.pilihan };
+  if (a.pilihan === null || a.pilihan === undefined) return { pilihan: [] };
+  if (typeof a.pilihan === 'string') {
+    return { pilihan: a.pilihan.length > 0 ? [a.pilihan] : [] };
+  }
+  if (Array.isArray(a.pilihan)) {
+    const huruf = a.pilihan.filter((h): h is string => typeof h === 'string' && h.length > 0);
+    return { pilihan: [...new Set(huruf)] };
+  }
   return null;
+}
+
+/** Dua daftar huruf berisi hal yang sama, tanpa memedulikan urutannya. */
+function samaPersis(jawaban: string[], kunci: string[]): boolean {
+  if (jawaban.length !== kunci.length) return false;
+  const kumpulan = new Set(kunci);
+  return jawaban.every((h) => kumpulan.has(h));
 }
 
 type RingkasanBagian = {
@@ -99,6 +138,8 @@ export function scoreCfit(input: ScoringInput): ScoringResult {
   let kosong = 0;
   let soalTanpaKunci = 0;
   let soalKunciGanda = 0;
+  /** Soal berkunci ganda yang dijawab, tapi hurufnya kurang dari yang diminta. */
+  let jawabanKurangLengkap = 0;
 
   /**
    * Label dan lamanya bagian dibaca dari `config`, bukan dari daftar di dalam
@@ -150,9 +191,9 @@ export function scoreCfit(input: ScoringInput): ScoringResult {
 
     const resp = jawabanPer.get(item.itemNumber);
     const jawab = resp ? bacaJawaban(resp.answer) : null;
-    const pilihan = jawab?.pilihan ?? null;
+    const pilihan = jawab?.pilihan ?? [];
 
-    if (!resp || pilihan === null) {
+    if (!resp || pilihan.length === 0) {
       kosong++;
       rincian.push({ soal: item.itemNumber, jawaban: null });
       continue;
@@ -164,10 +205,19 @@ export function scoreCfit(input: ScoringInput): ScoringResult {
      * kandidat benar-benar mengirim sesuatu. Yang ganjil cuma isinya, dan itu
      * dicatat sebagai peringatan supaya kelihatan.
      */
-    const dikenali = item.options.some((o) => o.optionKey === pilihan);
+    const dikenali = pilihan.every((h) => item.options.some((o) => o.optionKey === h));
     if (!dikenali) pilihanAsing.push(item.itemNumber);
 
-    const cocok = kunci.includes(pilihan);
+    /**
+     * BENAR HANYA KALAU SELURUH KUNCINYA DIJAWAB — dan tidak ada yang berlebih.
+     *
+     * Soal berkunci dua yang dijawab satu huruf dihitung SALAH (aturan HRD,
+     * 2 September 2026). Bukan "setengah benar": tabel konversi IQ hanya punya
+     * satu kolom jumlah benar, dan nilai pecahan di sana menghasilkan angka
+     * yang bukan milik tabel siapa pun.
+     */
+    const cocok = samaPersis(pilihan, kunci);
+    if (kunci.length > 1 && pilihan.length < kunci.length) jawabanKurangLengkap++;
     bag.dijawab++;
     if (cocok) {
       benar++;
@@ -177,22 +227,35 @@ export function scoreCfit(input: ScoringInput): ScoringResult {
       bag.salah++;
     }
 
+    /**
+     * Satu contribution per SOAL, bukan per huruf, walau hurufnya bisa dua.
+     * Yang menentukan IQ adalah soal yang benar, dan baris per huruf akan
+     * terbaca seolah setengah jawaban bernilai setengah.
+     */
     contributions.push({
       itemNumber: item.itemNumber,
-      testItemOptionId: item.options.find((o) => o.optionKey === pilihan)?.id ?? null,
+      testItemOptionId:
+        pilihan.length === 1
+          ? (item.options.find((o) => o.optionKey === pilihan[0])?.id ?? null)
+          : null,
       dimension: 'IQ',
       scoreSet: SCORE_SET,
       selectionType: 'ANSWER',
       value: cocok ? 1 : 0,
-      statementSnapshot: `dijawab ${pilihan}; kunci ${kunci.join(' atau ')}`,
+      statementSnapshot:
+        `dijawab ${pilihan.join('+')}; kunci ${kunci.join('+')}` +
+        (kunci.length > 1 ? ` (harus ${kunci.length} huruf, semuanya tepat)` : ''),
     });
 
     rincian.push({
       soal: item.itemNumber,
       bagian: nomorBagian,
-      jawaban: pilihan,
+      jawaban: pilihan.length === 1 ? pilihan[0] : pilihan,
       kunci,
       benar: cocok,
+      ...(kunci.length > 1 && pilihan.length !== kunci.length
+        ? { masalah: `harus ${kunci.length} huruf, dijawab ${pilihan.length}` }
+        : {}),
     });
 
     if (resp.isLate) {
@@ -271,8 +334,9 @@ export function scoreCfit(input: ScoringInput): ScoringResult {
       'yang diimport dari lembar HRD, bukan dihitung sendiri — jawaban benar soal gambar tidak ' +
       'bisa diturunkan dari apa pun. ' +
       (soalKunciGanda > 0
-        ? `${soalKunciGanda} soal punya lebih dari satu kunci; menjawab salah satunya sudah ` +
-          'dihitung benar (aturan HRD).'
+        ? `${soalKunciGanda} soal punya lebih dari satu kunci. Pada soal seperti itu kandidat ` +
+          'harus memilih SEMUA hurufnya, dan dihitung benar hanya kalau semuanya tepat — ' +
+          'memilih satu saja dihitung salah (aturan HRD, 2 September 2026).'
         : 'Tidak ada soal yang berkunci ganda.'),
     output: { jumlahSoal: items.length, soalKunciGanda, soalTanpaKunci },
   });
@@ -380,6 +444,21 @@ export function scoreCfit(input: ScoringInput): ScoringResult {
     );
   }
 
+  if (jawabanKurangLengkap > 0) {
+    /**
+     * Bukan cacat data dan bukan kekeliruan aplikasi — ini keadaan yang memang
+     * mungkin terjadi, dan pembacanya perlu tahu supaya tidak mengira angkanya
+     * salah hitung. Kandidat yang tidak memahami instruksi "pilih dua huruf"
+     * akan tampak jauh lebih rendah daripada kemampuannya.
+     */
+    warnings.push(
+      `${jawabanKurangLengkap} soal berkunci ganda dijawab dengan huruf yang kurang dari yang ` +
+        'diminta, jadi dihitung SALAH — aturan HRD: semua kuncinya harus dijawab. Kalau ' +
+        'jumlahnya banyak, kemungkinan besar yang keliru bukan kemampuan kandidat melainkan ' +
+        'pemahamannya atas instruksi bagian itu.',
+    );
+  }
+
   if (kosong > 0 && dinilai > 0) {
     warnings.push(
       `${kosong} soal tidak dijawab. IQ dihitung dari ${benar} benar apa adanya — tabel HRD ` +
@@ -414,6 +493,8 @@ export function scoreCfit(input: ScoringInput): ScoringResult {
       normaVersi: input.norm?.version ?? null,
       soalTanpaKunci,
       soalKunciGanda,
+      /** Soal berkunci ganda yang dijawab kurang dari jumlah kuncinya. */
+      jawabanKurangLengkap,
       bagian: daftarBagian,
     },
     contributions,

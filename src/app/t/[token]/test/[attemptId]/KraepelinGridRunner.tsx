@@ -47,13 +47,35 @@ import { useRouter } from 'next/navigation';
  *     memegang batas luar lewat `deadlineAt`, dan jam server ikut disimpan pada
  *     tiap jawaban sehingga selisihnya bisa diperiksa di halaman hasil.
  *
- *  5. **Sekali dijawab, langsung maju dan tidak bisa diubah.** Di form, kandidat
- *     sebenarnya masih bisa menggulir ke atas dan membetulkan jawaban lama —
- *     termasuk saat aba-aba berbunyi. Itu celah form, bukan bagian tesnya.
+ *  5. **Sekali dijawab langsung maju, TAPI boleh kembali** (2 September 2026,
+ *     atas permintaan HRD). Sebelumnya jawaban sama sekali tidak bisa diubah.
  *
- *  6. **Tombol kirim selalu tersedia**, berbeda dari runner test lain yang
- *     menyembunyikannya sampai semua soal terisi. Test ini memang dirancang
- *     supaya tidak habis dikerjakan siapa pun.
+ *     Kembalinya **dibatasi sampai aba-aba terakhir** — kandidat boleh menengok
+ *     ulang soal-soal yang dikerjakannya sejak PINDAH terakhir ditekan, tidak
+ *     lebih jauh. Batas itu bukan kerapian:
+ *
+ *       - Soal yang dipakai sebagai penanda PINDAH tidak boleh dijawab lagi. Ia
+ *         mencatat satu kejadian sungguhan — kapan kandidat berpindah — dan
+ *         penanda yang bisa dihapus belakangan berarti kandidat bisa membatalkan
+ *         perpindahan yang sudah terlanjur, lalu jumlah pindahnya tidak lagi
+ *         menggambarkan apa yang benar-benar terjadi.
+ *       - Kalau kembalinya bebas sampai soal 1, letak tiap penanda jadi terbaca
+ *         di layar — dan itu sama saja dengan menampilkan "sudah N kali menekan",
+ *         keterangan yang sengaja tidak diberikan kepada kandidat.
+ *
+ *     Menjawab ulang soal yang sudah dijawab MENIMPA jawabannya; ia tidak
+ *     dihitung dua kali. Yang tersimpan tetap satu baris per soal.
+ *
+ *  6. **TIDAK ADA TOMBOL KIRIM** (2 September 2026, keputusan HRD — sebelumnya
+ *     tombol "Berhenti & kirim" selalu tersedia). Tes berhenti sendiri saat
+ *     waktunya habis, sama seperti CFIT.
+ *
+ *     Sebabnya bukan kerapian layar. Kecepatan diukur dari berapa banyak yang
+ *     dikerjakan dalam delapan menit yang sama untuk semua orang; tombol kirim
+ *     berarti "buang sisa waktu saya", dan kandidat yang menekannya karena
+ *     mengira sudah selesai dibandingkan dengan orang yang mengerjakan penuh.
+ *     Yang membedakan dari tes lain: di sini soalnya memang tidak dirancang
+ *     untuk habis, jadi "sudah selesai" tidak pernah benar.
  */
 
 type Soal = {
@@ -159,19 +181,33 @@ export default function KraepelinGridRunner({
   );
 
   const [idx, setIdx] = useState(mulaiDari);
-  const [terjawab, setTerjawab] = useState(sudahDijawab.length);
+  /**
+   * Soal paling jauh yang sudah pernah dibuka. Dipakai supaya menekan "kembali"
+   * lalu menjawab tidak menyeret kandidat mengulang soal yang sudah dilewatinya:
+   * dari soal yang ditengok, ia kembali ke sini.
+   */
+  const [terdepan, setTerdepan] = useState(mulaiDari);
+  /**
+   * Soal paling awal yang masih boleh ditengok — soal pertama SESUDAH aba-aba
+   * terakhir yang ditanggapi. Lihat catatan 5 di kepala berkas.
+   */
+  const [batasKembali, setBatasKembali] = useState(mulaiDari);
   const [sisa, setSisa] = useState(Math.max(0, durasiTesDetik - terpakaiDetik));
   const [pesan, setPesan] = useState<string | null>(null);
   const [menutup, setMenutup] = useState(false);
   /**
-   * Jawaban yang barusan ditekan, BESERTA nomor soalnya.
+   * Jawaban yang tersimpan, per NOMOR SOAL.
    *
-   * Nomor soalnya ikut disimpan bukan untuk hiasan: tanpa itu, sorotan pada
-   * tombol angka bisa tertinggal di layar sesudah soalnya berganti — dan yang
-   * membacanya mengira jawaban soal sebelumnya masih terpasang pada soal yang
-   * baru. Karena nomornya ikut dibandingkan, sorotan itu mustahil menyeberang.
+   * Menggantikan penanda "jawaban yang barusan ditekan" (2 September 2026).
+   * Sorotan pada tombol angka sekarang dibaca dari jawaban soal yang SEDANG
+   * TERBUKA — bukan dari ingatan tentang penekanan terakhir — jadi ia mustahil
+   * tertinggal di layar pada soal berikutnya. Keluhan HRD: soal baru tampak
+   * seperti sudah dijawab karena tombolnya masih menyala.
+   *
+   * Ini juga yang membuat "kembali ke soal sebelumnya" ada gunanya: soal yang
+   * ditengok ulang menampilkan jawaban yang benar-benar tersimpan untuknya.
    */
-  const [pilihan, setPilihan] = useState<{ soal: number; angka: number } | null>(null);
+  const [jawabanPer, setJawabanPer] = useState<Record<number, number>>({});
   /**
    * Peramban menolak mengucapkan apa pun sebelum ada yang ditekan orangnya.
    * Kalau itu terjadi, kandidat harus diberi tahu — lihat catatan 3.
@@ -210,6 +246,13 @@ export default function KraepelinGridRunner({
 
   /** Soal yang sudah punya jawaban, supaya penanda tidak menimpa jawaban. */
   const terpakai = useRef(new Set(sudahDijawab));
+  /**
+   * Soal yang dipakai sebagai PENANDA perpindahan pada sesi ini.
+   *
+   * Hanya yang ditekan di layar ini — penanda dari sesi sebelumnya tidak perlu
+   * ikut, karena soal-soal itu sudah di luar batas kembali sejak awal.
+   */
+  const penanda = useRef(new Set<number>());
 
   /**
    * Memilih suara yang akan mengucapkan aba-abanya.
@@ -493,28 +536,43 @@ export default function KraepelinGridRunner({
     (nilai: number) => {
       const sekarang = performance.now();
       if (!item || menutup || sekarang < jedaSampai.current) return;
-      if (terpakai.current.has(item.itemNumber)) return;
+
+      /**
+       * Soal yang dipakai sebagai penanda PINDAH tidak bisa dijawab, walau
+       * kandidat kembali ke sana. Penanda mencatat kejadian sungguhan, dan
+       * penanda yang bisa dihapus belakangan membuat jumlah pindah berhenti
+       * menggambarkan apa yang terjadi. Sekarang ini mustahil tercapai lewat
+       * layar — batas kembali berhenti tepat sesudah penanda terakhir — tapi
+       * penjagaannya tetap ada, karena batas itu bisa berubah suatu hari.
+       */
+      if (penanda.current.has(item.itemNumber)) return;
+
+      /** Menjawab ulang MENIMPA; yang bertambah cuma yang belum pernah dijawab. */
+      const baru = !terpakai.current.has(item.itemNumber);
 
       terpakai.current.add(item.itemNumber);
       jedaSampai.current = sekarang + JEDA_KLIK_MS;
       siapkanAudio();
 
       void simpan(item, { angka: nilai }, Math.round(sekarang - masukSoalPada.current));
-      setTerjawab((n) => n + 1);
+      setJawabanPer((lama) => ({ ...lama, [item.itemNumber]: nilai }));
 
-      // Maju seketika. Menundanya, walau seperempat detik, ikut terhitung
-      // sebagai waktu kerja pada test yang mengukur kecepatan.
-      //
-      // Sorotannya ditandai dengan nomor soal yang BARUSAN dijawab, bukan
-      // dikosongkan lalu diisi lagi: soal berikutnya sudah tergambar pada
-      // render yang sama, dan sorotan yang cuma "angka" akan menempel di sana
-      // seolah soal baru itu sudah terjawab.
-      setPilihan({ soal: item.itemNumber, angka: nilai });
-      idxRef.current = idx + 1;
-      setIdx(idx + 1);
+      /**
+       * Maju seketika. Menundanya, walau seperempat detik, ikut terhitung
+       * sebagai waktu kerja pada test yang mengukur kecepatan.
+       *
+       * Dari soal yang sedang DITENGOK ULANG, majunya langsung ke soal terdepan
+       * — bukan satu langkah. Kalau satu langkah, membetulkan satu jawaban lama
+       * berarti menelusuri lagi seluruh soal yang sudah dikerjakan, dan waktu
+       * itu terhitung sebagai waktu kerja.
+       */
+      const berikut = idx < terdepan ? terdepan : idx + 1;
+      idxRef.current = berikut;
+      setIdx(berikut);
+      setTerdepan((t) => Math.max(t, berikut));
       masukSoalPada.current = sekarang;
     },
-    [idx, item, menutup, siapkanAudio, simpan],
+    [idx, item, menutup, siapkanAudio, simpan, terdepan],
   );
 
   /**
@@ -533,17 +591,38 @@ export default function KraepelinGridRunner({
     if (terpakai.current.has(item.itemNumber)) return;
 
     terpakai.current.add(item.itemNumber);
+    penanda.current.add(item.itemNumber);
     jedaSampai.current = sekarang + JEDA_KLIK_MS;
     siapkanAudio();
 
     void simpan(item, { pindah: true }, Math.round(sekarang - masukSoalPada.current));
-    setTerjawab((n) => n + 1);
-
-    idxRef.current = idx + 1;
-    setIdx(idx + 1);
-    setPilihan(null);
+    /**
+     * PINDAH selalu dari soal terdepan, dan ia MENUTUP soal-soal sebelumnya:
+     * batas kembali maju ke soal sesudah penandanya. Bagian yang sudah lewat
+     * tidak bisa ditengok lagi — sama seperti tes manual, tempat pengawas sudah
+     * menyuruh pindah kolom.
+     */
+    const berikut = Math.max(idx, terdepan) + 1;
+    idxRef.current = berikut;
+    setIdx(berikut);
+    setTerdepan(berikut);
+    setBatasKembali(berikut);
     masukSoalPada.current = sekarang;
-  }, [idx, item, menutup, siapkanAudio, simpan]);
+  }, [idx, item, menutup, siapkanAudio, simpan, terdepan]);
+
+  /**
+   * Menengok soal sebelumnya. Tidak menyimpan apa pun dan tidak mengubah
+   * jawaban — yang mengubah cuma menekan angkanya lagi.
+   */
+  const kembali = useCallback(() => {
+    if (menutup) return;
+    setIdx((i) => {
+      const tujuan = Math.max(batasKembali, i - 1);
+      idxRef.current = tujuan;
+      return tujuan;
+    });
+    masukSoalPada.current = performance.now();
+  }, [batasKembali, menutup]);
 
   /**
    * Angka 0–9 pada papan ketik tetap bisa dipakai menjawab.
@@ -668,9 +747,9 @@ export default function KraepelinGridRunner({
                   onClick={() => jawab(n)}
                   disabled={menutup}
                   className={`h-12 rounded border font-mono text-lg transition disabled:opacity-50 ${
-                    pilihan !== null && pilihan.soal === item.itemNumber && pilihan.angka === n
+                    jawabanPer[item.itemNumber] === n
                       ? 'border-brand-600 bg-brand-600 text-white'
-                      : 'border-slate-300 bg-white text-slate-900 hover:border-brand-600'
+                      : 'border-slate-300 bg-white text-slate-900 hover:border-slate-500'
                   }`}
                 >
                   {n}
@@ -685,10 +764,27 @@ export default function KraepelinGridRunner({
                 PINDAH
               </button>
             </div>
+            {/* Tombol kembali BERDIRI SENDIRI di bawah, bukan ikut di deret
+                angka. Deret itu sengaja berdempetan karena memilih di antara
+                tombol yang mirip adalah bagian dari yang diukur — dan menengok
+                soal sebelumnya bukan bagian dari itu. Salah tekan di sana
+                justru membuang soal yang sedang dikerjakan. */}
+            <div className="mt-3 flex items-center justify-center">
+              <button
+                type="button"
+                onClick={kembali}
+                disabled={menutup || idx <= batasKembali}
+                className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-600 transition hover:border-slate-500 disabled:opacity-40"
+              >
+                ← Soal sebelumnya
+              </button>
+            </div>
+
             <p className="mt-2 text-center text-xs text-slate-500">
               Jawaban bisa juga ditekan lewat angka <span className="font-mono">0</span>–
               <span className="font-mono">9</span> di papan ketik. PINDAH hanya lewat tombolnya.
-              Jawaban tidak bisa diubah dan tidak bisa kembali ke soal sebelumnya.
+              Anda boleh menengok kembali soal yang baru dikerjakan dan mengubah jawabannya;
+              yang sudah lewat dari aba-aba terakhir tidak bisa dibuka lagi.
             </p>
           </section>
         </>
@@ -703,24 +799,15 @@ export default function KraepelinGridRunner({
         ) : null}
 
         {/*
-          Selalu tersedia, berbeda dari runner test lain. Test ini memang tidak
-          dirancang untuk habis dikerjakan — lihat catatan 6 di kepala berkas.
+          TIDAK ADA TOMBOL KIRIM — lihat catatan 6 di kepala berkas.
+
+          Ketiadaannya DIKATAKAN, tidak didiamkan: kandidat yang mencari tombol
+          kirim dan tidak menemukannya akan mengira halamannya belum termuat
+          penuh, lalu menghabiskan waktunya mencari-cari.
         */}
-        <button
-          type="button"
-          onClick={() => {
-            if (window.confirm('Berhenti dan kirim sekarang? Sisa soal tidak bisa dikerjakan lagi.')) {
-              void kirim();
-            }
-          }}
-          disabled={menutup}
-          className="w-full rounded border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-        >
-          {menutup ? 'Mengirim…' : 'Berhenti & kirim'}
-        </button>
-        <p className="mt-2 text-center text-xs text-slate-500">
-          Tidak perlu ditekan kalau Anda mengerjakan sampai waktunya habis — pengiriman berjalan
-          sendiri.
+        <p className="text-center text-xs text-slate-500">
+          Tidak ada tombol kirim. Kerjakan terus sampai waktunya habis — jawaban Anda tersimpan
+          satu per satu, dan pengiriman berjalan sendiri saat waktu selesai.
         </p>
       </footer>
     </main>

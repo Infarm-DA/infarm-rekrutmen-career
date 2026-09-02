@@ -58,15 +58,11 @@ function fillFor() {
 export function PapiProfile({
   factors,
   groups,
-  tertinggi,
-  terendah,
   soalDijawab,
   soalTotal,
 }: {
   factors: PapiFactor[];
   groups: PapiGroup[];
-  tertinggi: Array<{ dimension: string; name: string; score: number; categoryLabel: string | null }>;
-  terendah: Array<{ dimension: string; name: string; score: number; categoryLabel: string | null }>;
   soalDijawab: number;
   soalTotal: number;
 }) {
@@ -75,21 +71,29 @@ export function PapiProfile({
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 lg:grid-cols-[auto_1fr]">
-        <section className="rounded-lg border border-slate-200 bg-white p-5">
-          <h3 className="mb-1 text-sm font-semibold">Profil dua puluh faktor</h3>
-          <p className="mb-2 text-xs text-slate-500">
-            {soalDijawab} dari {soalTotal} soal dijawab · skala 0–{maksimal}
-            {soalDijawab !== soalTotal && ' — belum lengkap, periksa peringatan di atas'}
-          </p>
-          <RadarChart factors={factors} maksimal={maksimal} />
-        </section>
-
-        <section className="grid gap-4 sm:grid-cols-2">
-          <Highlight title="Lima faktor tertinggi" items={tertinggi} maksimal={maksimal} />
-          <Highlight title="Lima faktor terendah" items={terendah} maksimal={maksimal} />
-        </section>
-      </div>
+      {/**
+       * Radar berdiri SENDIRI di tengah atas (2 September 2026, keputusan HRD).
+       *
+       * Kartu "Lima faktor tertinggi" & "Lima faktor terendah" di sebelahnya
+       * dibuang. Keduanya tidak menambah satu keterangan pun — kedua puluh
+       * faktornya sudah tergambar di radar dan tertulis lengkap beserta skornya
+       * di bawah — sementara keberadaannya di sebelah radar menyiratkan
+       * peringkat yang tidak dimaksudkan tes ini.
+       *
+       * Itu bukan sekadar soal ruang: **skor PAPI ipsatif**, bermakna relatif
+       * antar faktor pada satu orang. "Lima tertinggi" mudah dibaca sebagai
+       * kekuatan dan "lima terendah" sebagai kelemahan, padahal keduanya cuma
+       * urutan di dalam diri orang itu sendiri — dan pada skala 0–9 selisih satu
+       * angka bisa memindahkan satu faktor dari daftar yang satu ke yang lain.
+       */}
+      <section className="mx-auto w-fit rounded-lg border border-slate-200 bg-white p-5">
+        <h3 className="mb-1 text-sm font-semibold">Profil dua puluh faktor</h3>
+        <p className="mb-2 text-xs text-slate-500">
+          {soalDijawab} dari {soalTotal} soal dijawab · skala 0–{maksimal}
+          {soalDijawab !== soalTotal && ' — belum lengkap, periksa peringatan di atas'}
+        </p>
+        <RadarChart factors={factors} maksimal={maksimal} />
+      </section>
 
       {groups.map((group) => {
         const members = group.factors.map((c) => byCode.get(c)).filter(Boolean) as PapiFactor[];
@@ -112,35 +116,6 @@ export function PapiProfile({
           </section>
         );
       })}
-    </div>
-  );
-}
-
-function Highlight({
-  title,
-  items,
-  maksimal,
-}: {
-  title: string;
-  items: Array<{ dimension: string; name: string; score: number; categoryLabel: string | null }>;
-  maksimal: number;
-}) {
-  return (
-    <div className="rounded-lg border border-slate-200 bg-white p-5">
-      <h3 className="mb-3 text-sm font-semibold">{title}</h3>
-      <ul className="space-y-2 text-sm">
-        {items.map((f) => (
-          <li key={f.dimension} className="flex items-baseline justify-between gap-3">
-            <span className="truncate">
-              {f.name} <span className="font-mono text-xs text-slate-400">{f.dimension}</span>
-            </span>
-            <span className="shrink-0 tabular-nums text-slate-600">
-              {f.score}/{maksimal}
-              {f.categoryLabel && <span className="ml-1 text-xs text-slate-400">{f.categoryLabel}</span>}
-            </span>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }
@@ -195,21 +170,35 @@ function FactorCard({ factor: f }: { factor: PapiFactor }) {
         </>
       )}
 
-      {f.deskripsi.length === 0 && (
-        <p className="mt-2 text-xs text-amber-700">
-          Deskripsi hasil untuk rentang skor ini belum tersedia di tabel norma.
-        </p>
-      )}
+      {/**
+       * Peringatan "deskripsi untuk rentang skor ini belum ada di tabel norma"
+       * DIBUANG (2 September 2026, keputusan HRD).
+       *
+       * Ia benar secara teknis tapi tidak menuntut tindakan siapa pun: kolom
+       * deskripsi per rentang skor memang tidak dipakai Infarm — yang dibaca
+       * arti skor rendah & tinggi di bawah, dan itu selalu ada. Peringatan yang
+       * muncul pada keadaan yang memang biasa membuat orang berhenti membaca
+       * peringatan, dan yang ikut berhenti dibaca adalah yang benar-benar
+       * menuntut tindakan.
+       *
+       * Yang TIDAK ikut dibuang: catatan `deskripsiSumber === 'arti-skor'` di
+       * atas. Di sana ada teks yang benar-benar ditampilkan, dan pembacanya
+       * berhak tahu teks itu bukan berasal dari rentang skornya sendiri.
+       */}
 
-      <details className="mt-2">
-        <summary className="cursor-pointer text-xs text-slate-500">
-          Arti skor rendah &amp; tinggi
-        </summary>
-        <div className="mt-2 grid gap-3 sm:grid-cols-2">
-          <Meaning title="Kalau skornya rendah" items={f.artiSkorRendah} />
-          <Meaning title="Kalau skornya tinggi" items={f.artiSkorTinggi} />
-        </div>
-      </details>
+      {/**
+       * Arti skor rendah & tinggi TERBUKA TERUS, tidak lagi di balik `<details>`.
+       *
+       * Inilah satu-satunya keterangan yang benar-benar dibaca HRD pada tiap
+       * faktor — kolom deskripsi per rentang skor tidak dipakai. Menaruhnya di
+       * balik tombol berarti dua puluh kali menekan untuk membaca satu hasil,
+       * dan keterangan yang harus ditekan dulu adalah keterangan yang tidak
+       * dibaca siapa pun.
+       */}
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <Meaning title="Kalau skornya rendah" items={f.artiSkorRendah} />
+        <Meaning title="Kalau skornya tinggi" items={f.artiSkorTinggi} />
+      </div>
     </article>
   );
 }

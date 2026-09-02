@@ -13,8 +13,11 @@
  *
  * Yang paling penting dikunci di sini ada dua:
  *
- *   1. Soal berkunci ganda benar kalau dijawab SALAH SATU kuncinya. Ini aturan
- *      HRD, dan ia menyimpang dari lembar CFIT umum yang meminta dua jawaban.
+ *   1. Soal berkunci ganda benar hanya kalau SELURUH kuncinya dijawab.
+ *      Ditetapkan HRD 2 September 2026, menggantikan aturan sebelumnya
+ *      ("menjawab salah satunya sudah dihitung benar") yang berlaku selama
+ *      layar kandidat cuma bisa menerima satu pilihan. Menjawab satu huruf pada
+ *      soal berkunci dua dihitung SALAH, bukan setengah benar.
  *   2. Kedua ujung tabel HRD (0-6 dan 50 benar) berupa BATAS, bukan angka.
  *      Keduanya harus menghasilkan iq === null beserta keterangan "di bawah IQ
  *      55" / "di atas IQ 183" — bukan angka terdekat, bukan hasil garis lurus,
@@ -55,6 +58,12 @@ function bacaBagianBerkas(): BagianCfitConfig[] {
       jumlahSoal: 0,
       detik: Number(detik),
       video: video === '' || video === undefined ? null : video,
+      /**
+       * Diisi belakangan dari kunci soalnya — persis seperti importer. Berkas
+       * bagian tidak menyimpannya, dan memang tidak boleh: angka yang berdiri
+       * sendiri bisa berselisih dengan kuncinya.
+       */
+      jumlahJawaban: 1,
     });
   }
   return bagian.sort((a, b) => a.nomor - b.nomor);
@@ -176,8 +185,14 @@ function bangunItems(): ScoringInput['items'] {
 const ITEMS = bangunItems();
 
 /** `jawaban[nomor]` = huruf yang dipilih, atau `null`/tidak ada = tidak dijawab. */
+/**
+ * Boleh berupa DAFTAR huruf: sejak 2 September 2026 soal berkunci ganda harus
+ * dijawab seluruh kuncinya. Bentuk satu huruf tetap diuji juga — itu bentuk
+ * jawaban yang tersimpan pada attempt lama, dan menghitungnya ulang tidak boleh
+ * gagal.
+ */
 function jalankan(
-  jawaban: Record<number, string | null>,
+  jawaban: Record<number, string | string[] | null>,
   norm: NormLookup | null = NORMA,
   items: ScoringInput['items'] = ITEMS,
 ) {
@@ -206,16 +221,23 @@ function jalankan(
       bagian: BAGIAN.map((b) => ({
         ...b,
         jumlahSoal: SOAL.filter((s) => s.bagian === b.nomor).length,
+        jumlahJawaban: SOAL.find((s) => s.bagian === b.nomor)?.kunci.length ?? 1,
       })),
     },
     norm,
   });
 }
 
-/** Menjawab N soal pertama dengan kunci PERTAMA-nya; sisanya dibiarkan kosong. */
-function benarSebanyak(n: number): Record<number, string | null> {
-  const jawaban: Record<number, string | null> = {};
-  for (const s of SOAL.slice(0, n)) jawaban[s.nomor] = s.kunci[0];
+/**
+ * Menjawab N soal pertama dengan SELURUH kuncinya; sisanya dibiarkan kosong.
+ *
+ * Seluruh kuncinya, bukan yang pertama saja: sejak 2 September 2026 soal
+ * berkunci ganda yang dijawab satu huruf dihitung SALAH, jadi "benar sebanyak N"
+ * baru benar kalau semua hurufnya ikut.
+ */
+function benarSebanyak(n: number): Record<number, string | string[] | null> {
+  const jawaban: Record<number, string | string[] | null> = {};
+  for (const s of SOAL.slice(0, n)) jawaban[s.nomor] = s.kunci.length > 1 ? s.kunci : s.kunci[0];
   return jawaban;
 }
 
@@ -533,24 +555,54 @@ console.log('\n== Menghitung: 22 benar -> IQ 100 ==');
   );
 }
 
-console.log('\n== Kunci ganda: dua-duanya dihitung benar ==');
+console.log('\n== Kunci ganda: KEDUANYA harus dijawab (2 September 2026) ==');
 {
   const ganda = SOAL.filter((s) => s.kunci.length > 1);
+
+  // Seluruh kuncinya dijawab -> benar. Urutan huruf tidak boleh berpengaruh:
+  // kandidat menekan tombolnya sesuka dia.
+  const lengkap = jalankan(Object.fromEntries(ganda.map((s) => [s.nomor, s.kunci])));
+  const terbalik = jalankan(Object.fromEntries(ganda.map((s) => [s.nomor, [...s.kunci].reverse()])));
+  sama('menjawab kedua kuncinya: semua benar', lengkap.summary.benar, ganda.length);
+  sama('urutan huruf tidak berpengaruh', terbalik.summary.benar, ganda.length);
+  sama('yang lengkap tidak ada yang salah', lengkap.summary.salah, 0);
+
+  // Satu kunci saja -> SALAH. Inilah perubahan aturannya, dan ia diuji dari
+  // kedua arah supaya bukan cuma kunci pertama yang terjaga.
   const pertama = jalankan(Object.fromEntries(ganda.map((s) => [s.nomor, s.kunci[0]])));
   const kedua = jalankan(Object.fromEntries(ganda.map((s) => [s.nomor, s.kunci[1]])));
-  sama('menjawab kunci pertama: semua benar', pertama.summary.benar, ganda.length);
-  sama('menjawab kunci kedua: semua benar', kedua.summary.benar, ganda.length);
-  sama('IQ keduanya sama', pertama.summary.iq, kedua.summary.iq);
-  sama('salah pada kunci kedua', kedua.summary.salah, 0);
+  sama('kunci pertama saja: tidak ada yang benar', pertama.summary.benar, 0);
+  sama('kunci kedua saja: tidak ada yang benar', kedua.summary.benar, 0);
+  sama('kunci pertama saja: semuanya salah', pertama.summary.salah, ganda.length);
+  sama(
+    'yang kurang lengkap dihitung dan disebut',
+    pertama.summary.jawabanKurangLengkap,
+    ganda.length,
+  );
+  cek(
+    'ada peringatan tentang jawaban yang kurang lengkap',
+    pertama.warnings.some((w) => w.includes('kurang dari yang diminta')),
+    pertama.warnings.join(' | '),
+  );
 
   // Satu contoh yang disebut namanya, supaya kegagalannya bisa dibaca tanpa
-  // menebak: soal 14 berkunci B atau E.
+  // menebak: soal 14 berkunci B dan E.
   const soal14 = SOAL.find((s) => s.nomor === 14)!;
   sama('soal 14 berkunci dua', soal14.kunci.length, 2);
-  sama('soal 14 dijawab B -> benar', jalankan({ 14: 'B' }).summary.benar, 1);
-  sama('soal 14 dijawab E -> benar', jalankan({ 14: 'E' }).summary.benar, 1);
-  sama('soal 14 dijawab A -> salah', jalankan({ 14: 'A' }).summary.salah, 1);
-  sama('soal 14 dijawab A -> tidak benar', jalankan({ 14: 'A' }).summary.benar, 0);
+  sama('soal 14 dijawab B+E -> benar', jalankan({ 14: ['B', 'E'] }).summary.benar, 1);
+  sama('soal 14 dijawab E+B -> benar', jalankan({ 14: ['E', 'B'] }).summary.benar, 1);
+  sama('soal 14 dijawab B saja -> salah', jalankan({ 14: 'B' }).summary.salah, 1);
+  sama('soal 14 dijawab B saja -> tidak benar', jalankan({ 14: 'B' }).summary.benar, 0);
+  sama('soal 14 dijawab B+A -> salah', jalankan({ 14: ['B', 'A'] }).summary.salah, 1);
+  sama('soal 14 dijawab A saja -> salah', jalankan({ 14: 'A' }).summary.salah, 1);
+
+  /**
+   * Daftar KOSONG bukan jawaban. Kandidat yang melepas kedua hurufnya kembali ke
+   * keadaan "belum dijawab", dan itu tidak boleh dihitung salah — sama seperti
+   * pilihan yang dibatalkan pada soal berkunci satu.
+   */
+  sama('soal 14 dijawab daftar kosong -> kosong', jalankan({ 14: [] }).summary.kosong, 50);
+  sama('soal 14 dijawab daftar kosong -> tidak salah', jalankan({ 14: [] }).summary.salah, 0);
 }
 
 console.log('\n== Salah, kosong, dan pilihan yang tidak ada ==');
@@ -591,9 +643,10 @@ console.log('\n== Salah, kosong, dan pilihan yang tidak ada ==');
 
 console.log('\n== Per bagian ==');
 {
-  // Menjawab benar HANYA bagian 2, sisanya dibiarkan kosong.
+  // Menjawab benar HANYA bagian 2, sisanya dibiarkan kosong. Seluruh kuncinya
+  // ikut: bagian 2 berkunci dua, dan satu huruf saja dihitung salah.
   const hanyaBagian2 = SOAL.filter((s) => s.bagian === 2);
-  const hasil = jalankan(Object.fromEntries(hanyaBagian2.map((s) => [s.nomor, s.kunci[0]])));
+  const hasil = jalankan(Object.fromEntries(hanyaBagian2.map((s) => [s.nomor, s.kunci])));
   const bagian = hasil.summary.bagian as Array<{
     nomor: number;
     label: string;

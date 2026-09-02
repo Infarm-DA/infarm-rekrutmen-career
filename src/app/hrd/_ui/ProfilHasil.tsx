@@ -61,8 +61,6 @@ export function ProfilHasil({ tes }: { tes: TestUntukProfil }) {
       <PapiProfile
         factors={summary.factors as PapiFactor[]}
         groups={(summary.groups ?? []) as PapiGroup[]}
-        tertinggi={(summary.tertinggi ?? []) as PapiFactor[]}
-        terendah={(summary.terendah ?? []) as PapiFactor[]}
         soalDijawab={Number(summary.soalDijawab ?? 0)}
         soalTotal={Number(summary.soalTotal ?? 0)}
       />
@@ -135,6 +133,8 @@ export function ProfilHasil({ tes }: { tes: TestUntukProfil }) {
         bagian={(Array.isArray(summary.bagian) ? summary.bagian : []) as BagianCfit[]}
         soalTanpaKunci={Number(summary.soalTanpaKunci ?? 0)}
         soalKunciGanda={Number(summary.soalKunciGanda ?? 0)}
+        /* Hasil yang dihitung sebelum 2 September 2026 tidak punya bidang ini. */
+        jawabanKurangLengkap={Number(summary.jawabanKurangLengkap ?? 0)}
         normaNama={typeof summary.normaNama === 'string' ? summary.normaNama : null}
         normaVersi={typeof summary.normaVersi === 'number' ? summary.normaVersi : null}
       />

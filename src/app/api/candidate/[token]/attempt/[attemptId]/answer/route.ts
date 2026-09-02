@@ -209,10 +209,34 @@ export async function POST(
      * engine — dan yang tampak adalah kandidat yang menjawab keliru, padahal
      * pilihan itu tidak pernah ada di layarnya.
      */
-    if (cfit.data.pilihan !== null) {
+    /**
+     * Jawabannya bisa satu huruf atau beberapa — bagian klasifikasi meminta dua
+     * (2 September 2026). Yang diperiksa sama untuk keduanya, dan yang kembar
+     * ditolak: dua kali huruf yang sama bukan dua jawaban, dan kalau dibiarkan
+     * ia lolos sebagai "sudah memilih dua".
+     */
+    const dipilih =
+      cfit.data.pilihan === null
+        ? []
+        : Array.isArray(cfit.data.pilihan)
+          ? cfit.data.pilihan
+          : [cfit.data.pilihan];
+
+    if (dipilih.length > 0) {
       const keys = new Set(item.options.map((o) => o.optionKey));
-      if (!keys.has(cfit.data.pilihan)) {
-        return NextResponse.json({ message: 'Pilihan tidak dikenali.' }, { status: 400 });
+      for (const huruf of dipilih) {
+        if (!keys.has(huruf)) {
+          return NextResponse.json({ message: 'Pilihan tidak dikenali.' }, { status: 400 });
+        }
+      }
+      if (new Set(dipilih).size !== dipilih.length) {
+        return NextResponse.json({ message: 'Ada pilihan yang dikirim dua kali.' }, { status: 400 });
+      }
+      if (dipilih.length > item.options.length) {
+        return NextResponse.json(
+          { message: 'Pilihan lebih banyak daripada yang ada pada soal ini.' },
+          { status: 400 },
+        );
       }
     }
     answer = cfit.data;
