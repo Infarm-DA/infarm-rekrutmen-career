@@ -1981,8 +1981,14 @@ export default function LamaranList({
           <col className="w-[17%]" />
           <col className="w-[16%]" />
           <col className="w-[13%]" />
-          <col className="w-[17%]" />
-          <col className="w-[13%]" />
+          {/* CV sengaja SEMPIT (4 September 2026). Nama berkas kiriman pelamar
+              bisa sepanjang apa pun — "2. [8-6-26] Pelaksanaan sidang skripsi
+              Juni 26 - Revisi.pdf" — dan kolom yang dilebarkan untuk memuatnya
+              akan tetap kurang lebar untuk nama berikutnya, sambil memakan
+              tempat kolom yang dibaca setiap hari. Yang benar memotongnya, dan
+              nama utuhnya tetap terbaca dari tooltip. */}
+          <col className="w-[14%]" />
+          <col className="w-[16%]" />
         </colgroup>
         <thead>
           <tr className="border-b border-slate-200 bg-slate-50 text-left text-[10px] font-bold uppercase tracking-wide text-slate-500">
@@ -2281,13 +2287,20 @@ export default function LamaranList({
                 </button>
               </td>
 
-              <td className="py-3 pr-3 align-top">
+              {/* `overflow-hidden` DI SEL-nya, bukan cuma di dalamnya.
+                  Sel tabel bawaannya membiarkan isinya meluber walau tabelnya
+                  `table-fixed`, dan yang meluber di sini menabrak kolom
+                  Tindakan sampai tombolnya tidak bisa ditekan. */}
+              <td className="overflow-hidden py-3 pr-3 align-top">
                 {it.attachments.length === 0 ? (
                   <span className="text-xs text-slate-400">
                     {it.source === 'EMAIL' ? 'tidak ada lampiran' : 'buka di sumbernya'}
                   </span>
                 ) : (
-                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                  /* `w-full min-w-0`, bukan `inline-flex` polos: tanpa lebar yang
+                     pasti, `max-w-full` pada tiap keping tidak mengurung apa pun
+                     — itu yang membuat nama panjang tetap meluber. */
+                  <span className="flex w-full min-w-0 flex-wrap items-center gap-1.5">
                     {it.attachments.map((a) => (
                       <Lampiran key={a.id} lamaranId={it.id} berkas={a} />
                     ))}
@@ -2862,6 +2875,36 @@ export default function LamaranList({
               <Baris label="Nomor telepon">
                 {rincianLamaran.phone ?? <span className="text-slate-400">tidak tercatat</span>}
               </Baris>
+
+              {/**
+               * Nama berkas UTUH, dan di sinilah tempatnya.
+               *
+               * Di tabel namanya dipotong — harus, karena nama kiriman pelamar
+               * bisa sepanjang apa pun dan kolom yang mengikutinya akan menabrak
+               * kolom sebelahnya. Tapi nama yang dipotong tanpa satu pun tempat
+               * membaca sisanya bukan penyempitan, itu keterangan yang hilang:
+               * satu pelamar bisa mengirim beberapa berkas yang dua puluh huruf
+               * pertamanya sama persis.
+               *
+               * Tooltip di tabel tidak cukup jadi satu-satunya jalan — ia tidak
+               * ada sama sekali di layar sentuh.
+               */}
+              {rincianLamaran.attachments.length > 0 && (
+                <Baris label="Berkas terlampir" penuh>
+                  <ul className="space-y-1">
+                    {rincianLamaran.attachments.map((a) => (
+                      <li key={a.id} className="flex flex-wrap items-baseline gap-x-2">
+                        {/* Dibungkus, bukan dipotong: di jendela ini ruangnya ada. */}
+                        <span className="break-all">{a.filename}</span>
+                        <span className="shrink-0 text-xs text-slate-400">
+                          {ukuran(a.sizeBytes)}
+                          {a.dariEmail ? '' : ' · buka di sumbernya'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </Baris>
+              )}
 
               {/* Hanya ada setelah link dibuat — sebelum itu konsepnya belum
                   berlaku, dan "—" pada semua lamaran yang belum discreening
@@ -4442,24 +4485,31 @@ function Lampiran({
   // login ke sana, jadi tidak ditawarkan.
   if (!berkas.dariEmail) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-slate-300 px-2 py-1 text-xs text-slate-500">
-        {berkas.filename} · buka di sumbernya
+      <span
+        title={`${berkas.filename} — buka di sumbernya`}
+        className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-lg border border-dashed border-slate-300 px-2 py-1 text-xs text-slate-500"
+      >
+        <span className="truncate">{berkas.filename}</span>
       </span>
     );
   }
 
   const alamat = `/api/hrd/lamaran/${lamaranId}/lampiran/${berkas.id}`;
   return (
-    <span className="inline-flex max-w-full items-stretch overflow-hidden rounded-lg border border-slate-200">
+    <span className="inline-flex max-w-full min-w-0 items-stretch overflow-hidden rounded-lg border border-slate-200">
       <a
         href={berkas.bisaDilihat ? `${alamat}?tampil=1` : alamat}
         target={berkas.bisaDilihat ? '_blank' : undefined}
         rel={berkas.bisaDilihat ? 'noreferrer noopener' : undefined}
-        title={berkas.bisaDilihat ? 'Buka di tab baru' : 'Unduh berkas'}
+        /* Nama UTUH beserta ukurannya ada di tooltip. Nama yang dipotong tidak
+           berguna kalau tidak ada cara membaca sisanya — dan satu pelamar bisa
+           mengirim beberapa berkas yang dua puluh huruf pertamanya sama. */
+        title={`${berkas.filename} · ${ukuran(berkas.sizeBytes)} — ${
+          berkas.bisaDilihat ? 'buka di tab baru' : 'unduh'
+        }`}
         className="inline-flex min-w-0 items-center gap-1.5 px-2 py-1 text-xs text-slate-700 transition hover:bg-brand-50/60 hover:text-brand-700"
       >
         <span className="truncate">{berkas.filename}</span>
-        <span className="shrink-0 text-slate-400">{ukuran(berkas.sizeBytes)}</span>
       </a>
       {berkas.bisaDilihat && (
         <a

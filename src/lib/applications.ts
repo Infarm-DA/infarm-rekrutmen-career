@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ApplicationSource, ApplicationStatus, Prisma } from '@prisma/client';
 import { prisma } from './prisma';
+import { awalHariWib } from './kalender';
 import { cocokkanPosisi } from './posisi';
 
 /**
@@ -40,26 +41,45 @@ const MAX_BARIS = 2000;
  * tafsiran bawaan JavaScript. Salah tafsir di sini membuat 3 April jadi
  * 4 Maret tanpa ada yang sadar, jadi urutannya ditentukan eksplisit.
  */
+/**
+ * Tanggal yang diketik orang -> titik waktu AWAL hari itu menurut WIB.
+ *
+ * Sebelumnya dirakit lewat `new Date(y, m, d)`, yang menghasilkan tengah malam
+ * menurut **zona mesin yang menjalankannya**. Di laptop ber-WIB hasilnya 00.00
+ * WIB; di Vercel yang berjam UTC hasilnya 00.00 UTC — dan itu terbaca
+ * **"07.00"** di kolom Diterima. Itulah sebabnya seluruh lamaran ketikan
+ * tampak masuk pada jam yang sama persis.
+ *
+ * Sekarang zonanya dipasang tegas lewat `awalHariWib()`, jadi tanggal yang sama
+ * menghasilkan titik waktu yang sama di mana pun aplikasinya berjalan.
+ *
+ * Jamnya 00.00, dan itu memang jujur: yang diketik HRD cuma TANGGAL. Jam mana
+ * pun yang lain terbaca seperti waktu sungguhan yang tidak pernah dikatakan
+ * siapa pun.
+ */
 function bacaTanggal(nilai: string | undefined): Date | null {
   const teks = (nilai ?? '').trim();
   if (!teks) return null;
 
+  // D/M/YYYY dari CSV Glints. Dirapikan jadi YYYY-MM-DD lebih dulu supaya
+  // keduanya lewat satu jalan yang sama — dua cara membaca tanggal pasti
+  // menyimpang suatu hari, dan yang menyimpang di sini bergeser tujuh jam.
   const dmy = teks.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
   if (dmy) {
     const [, d, m, y] = dmy;
-    const tgl = new Date(Number(y), Number(m) - 1, Number(d));
-    return Number.isNaN(tgl.getTime()) ? null : tgl;
+    return awalHariWib(`${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`);
   }
 
-  // YYYY-MM-DD dirakit per bagian, bukan lewat `new Date(teks)` — yang itu
-  // dibaca sebagai UTC dan bisa memundurkan tanggalnya sehari di zona negatif.
   const ymd = teks.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
   if (ymd) {
     const [, y, m, d] = ymd;
-    const tgl = new Date(Number(y), Number(m) - 1, Number(d));
-    return Number.isNaN(tgl.getTime()) ? null : tgl;
+    return awalHariWib(`${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`);
   }
 
+  /**
+   * Bentuk lain — mis. tanggal ISO lengkap dengan jam dari sumber luar.
+   * Di situ jamnya memang ada dan zonanya ikut tertulis, jadi dibaca apa adanya.
+   */
   const iso = new Date(teks);
   return Number.isNaN(iso.getTime()) ? null : iso;
 }

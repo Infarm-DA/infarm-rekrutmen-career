@@ -171,6 +171,44 @@ sama(
   true,
 );
 
+/**
+ * DINI HARI WIB — jebakan zona yang pernah benar-benar terjadi.
+ *
+ * Tanggalnya dulu dibaca sebagai tengah malam UTC. Pada pukul 02.00 WIB tanggal
+ * 31, jam UTC masih tanggal 30 — jadi "31 Agustus" terbaca sebagai masa depan
+ * dan DITOLAK, padahal itu hari ini. Formulirnya jadi tidak bisa dipakai sama
+ * sekali antara tengah malam dan pukul tujuh pagi, tanpa satu pun keterangan
+ * yang masuk akal bagi yang mengisinya.
+ */
+{
+  const diniHari = new Date('2026-08-30T19:00:00.000Z'); // 02.00 WIB, 31 Agustus
+  sama(
+    'dini hari: tanggal hari ini tetap diterima',
+    periksaMasukTahap(isi({ tanggal: '2026-08-31' }), diniHari).boleh,
+    true,
+  );
+  sama(
+    'dini hari: besok tetap ditolak',
+    periksaMasukTahap(isi({ tanggal: '2026-09-01' }), diniHari).boleh,
+    false,
+  );
+}
+
+/**
+ * Penanda catatannya menyebut TANGGAL YANG DIKETIK, bukan sehari sebelumnya.
+ *
+ * Kalau tanggalnya dibaca di zona yang salah, kalimat ini akan berbunyi
+ * "sejak 30 Agustus" untuk isian "2026-08-31" — dan itu jejak yang keliru pada
+ * satu-satunya baris yang menerangkan kenapa kandidatnya masuk di tengah alur.
+ */
+sama(
+  'penanda catatan menyebut tanggal yang diketik',
+  catatanMasuk({ tahap: 'PSIKOTES', tanggal: '2026-08-31', catatan: '' }).includes(
+    '31 Agustus 2026',
+  ),
+  true,
+);
+
 console.log('\n== Email ==');
 
 sama('email kosong ditolak', periksaMasukTahap(isi({ email: '' }), SEKARANG).boleh, false);

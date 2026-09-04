@@ -8,6 +8,94 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 4 September 2026
 
+### Tanggal lamaran dibaca sebagai WIB, bukan zona mesinnya
+
+Tanggal yang diketik HRD dirakit lewat `new Date(y, m, d)` — tengah malam
+menurut **zona mesin yang menjalankannya**. Vercel berjam UTC, jadi yang
+tersimpan 00.00 UTC, dan itu terbaca **07.00 WIB** di kolom Diterima. Semua
+lamaran ketikan jatuh ke jam yang sama persis karena semuanya dirakit dengan
+cara yang sama.
+
+Sekarang lewat `awalHariWib()` di `kalender.ts` — pasangan `akhirHariWib()`
+yang sudah ada di `sesi-buka.ts`. Tanggal yang sama menghasilkan titik waktu
+yang sama di mana pun aplikasinya berjalan, dan jamnya **00.00**: yang diketik
+HRD memang cuma TANGGAL, jadi jam mana pun yang lain terbaca seperti waktu
+sungguhan yang tidak pernah dikatakan siapa pun.
+
+#### Akibat kedua, dan ini yang lebih tajam
+
+Pemeriksa isian (`periksaMasukTahap()`) memakai jebakan yang sama, dan
+akibatnya bukan sekadar tampilan:
+
+```
+sekarang       : 3 Sep 19.00 UTC  (= 4 Sep 02.00 WIB)
+tengah malam UTC: 4 Sep 00.00 UTC  ->  ditolak "tidak boleh di masa depan"
+awalHariWib     : 3 Sep 17.00 UTC  ->  diterima
+```
+
+Artinya formulir Input lamaran **menolak tanggal hari ini setiap kali dibuka
+antara tengah malam dan pukul tujuh pagi WIB**. Tidak ada yang salah dengan
+isiannya; yang salah zonanya, dan pesannya tidak memberi petunjuk apa pun.
+
+`npm run cek:masuk` menguncinya sekarang: pada pukul 02.00 WIB, tanggal hari ini
+harus diterima dan besok tetap ditolak.
+
+#### Baris yang terlanjur tersimpan
+
+`npm run rapikan:tanggal` (`-- --tulis` untuk menyimpan). Hanya menyentuh baris
+yang jam UTC-nya tepat `00:00:00.000` — penanda pasti tanggal-tanpa-jam yang
+dirakit di mesin ber-UTC. Lamaran email membawa jam sungguhan dari pesannya dan
+mustahil jatuh persis pada milidetik nol, jadi tidak ikut tersaring.
+
+Pergeserannya tepat −7 jam, dan skripnya **membatalkan diri** kalau ada baris
+yang berpindah HARI, bukan cuma jam: yang dibetulkan jamnya, dan hari yang ikut
+bergeser membuat penanda "diam N hari" salah satu hari untuk setiap barisnya.
+
+### Tanggal & jam sekarang di bilah atas HRD
+
+`src/app/hrd/_ui/JamSekarang.tsx`, di sebelah nama yang sedang masuk. Hari,
+tanggal, dan jam berjalan, berdetak tiap detik.
+
+Gunanya bukan hiasan: hampir semua angka waktu di aplikasi ini WIB sementara
+servernya berjam UTC, dan selisih tujuh jam itu sudah beberapa kali muncul
+sebagai keluhan yang kelihatan seperti kerusakan lain — "kenapa jamnya 07.00
+semua", "kenapa tanggal hari ini ditolak". Jam yang terpampang membuat selisih
+semacam itu langsung terlihat.
+
+Tiga hal yang jangan diubah tanpa membaca ini:
+
+- **Kosong dulu, terisi setelah komponennya terpasang di browser.** Jam tidak
+  boleh dirender di server: yang tergambar di sana jam saat halamannya disusun,
+  dan React mengeluh karena hasil server berbeda dari hasil browser. Ruangnya
+  tetap disediakan supaya bilahnya tidak bergeser saat jamnya muncul.
+- **Zonanya DIPASANG TEGAS ke WIB**, bukan mengikuti jam laptop yang membuka —
+  dan tulisan "WIB" ikut ditampilkan. Jam yang mengikuti zona laptop akan
+  berselisih dengan semua angka lain begitu ada satu komputer yang zonanya belum
+  dibetulkan, dan yang membacanya tidak punya cara tahu mana yang benar.
+- **Detiknya ditampilkan.** Jam yang cuma menampilkan menit terlihat menggantung
+  selama satu menit penuh, dan yang melihatnya mengira layarnya berhenti memuat.
+
+### Kolom CV di Progress rekrutmen: nama berkas dipotong
+
+Nama berkas kiriman pelamar **meluber keluar selnya** sampai menimpa kolom
+Tindakan — tombolnya jadi tidak bisa ditekan. Sebabnya halus: kepingnya sudah
+punya `max-w-full`, tapi pembungkusnya `inline-flex` tanpa lebar yang pasti,
+jadi batasnya mengacu ke lebar yang mengikuti isinya sendiri. Ditambah sel tabel
+yang bawaannya membiarkan isinya meluber, walau tabelnya `table-fixed`.
+
+Yang berubah: sel diberi `overflow-hidden`, pembungkusnya diberi lebar penuh,
+kolom CV menyempit 17% → 14% (selisihnya ke kolom Tindakan), dan ukuran berkas
+dilepas dari sel — dengan kolom selebar itu, nama + ukuran menyisakan enam huruf
+untuk namanya.
+
+**Nama utuhnya tetap ada tempat membacanya**, dan itu bagian dari perbaikannya,
+bukan tambahan: nama yang dipotong tanpa cara membaca sisanya bukan penyempitan
+melainkan keterangan yang hilang — satu pelamar bisa mengirim beberapa berkas
+yang dua puluh huruf pertamanya sama persis. Tempatnya dua: tooltip di tabel
+(nama + ukuran + tindakannya), dan baris **"Berkas terlampir"** di jendela
+Rincian lamaran, dibungkus bukan dipotong. Tooltip saja tidak cukup — ia tidak
+ada sama sekali di layar sentuh.
+
 ### Norma DISC Line 3: satu sel yang bolong, diisi 4,35
 
 Tabel Line 3 tidak punya nilai untuk dimensi **S pada selisih 6** — barisnya

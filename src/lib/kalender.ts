@@ -168,6 +168,37 @@ export function bacaWaktuWib(teks: string): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+/**
+ * `YYYY-MM-DD` -> titik waktu AWAL hari itu menurut WIB.
+ *
+ * Pasangan `akhirHariWib()` di `sesi-buka.ts`, dan bedanya bukan gaya: yang itu
+ * untuk batas berlaku ("sampai tanggal 28" harus mencakup seluruh tanggal 28),
+ * yang ini untuk tanggal kejadian yang jamnya memang tidak diketahui.
+ *
+ * Kenapa perlu ada: `new Date(2026, 8, 4)` menghasilkan tengah malam menurut
+ * **zona mesin yang menjalankannya**. Di laptop ber-WIB hasilnya 00.00 WIB; di
+ * Vercel yang berjam UTC hasilnya 00.00 UTC — yang terbaca **07.00 WIB** di
+ * layar. Tanggal yang sama yang diketik orang yang sama menghasilkan dua titik
+ * waktu berbeda tergantung di mana ia disimpan, dan tidak ada error yang muncul
+ * saat itu terjadi.
+ *
+ * Jam 00.00 dipilih dengan sengaja, bukan jam kerja: HRD hanya mengetik
+ * TANGGAL, jadi jamnya memang tidak diketahui. 00.00 terbaca sebagai "tidak ada
+ * jamnya"; jam mana pun yang lain terbaca seperti waktu sungguhan yang tidak
+ * pernah dikatakan siapa pun.
+ *
+ * Tanggal yang tidak ada di kalender dikembalikan `null` — `new Date` menggeser
+ * "2026-02-31" jadi 3 Maret tanpa satu pun keluhan.
+ */
+export function awalHariWib(tanggal: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) return null;
+  const d = new Date(`${tanggal}T00:00:00.000+07:00`);
+  if (Number.isNaN(d.getTime())) return null;
+
+  const kembali = new Date(d.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return kembali === tanggal ? d : null;
+}
+
 /** Tanggal & jam untuk dibaca manusia, selalu dalam WIB. */
 export function tulisWaktuWib(d: Date): string {
   const teks = new Intl.DateTimeFormat('id-ID', {

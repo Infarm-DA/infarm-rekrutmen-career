@@ -40,6 +40,8 @@
  */
 
 /** Batas panjang catatan pada `POST /api/hrd/lamaran/manual`. */
+import { awalHariWib } from './kalender';
+
 const BATAS_CATATAN = 1000;
 
 export type TahapMasuk = 'BELUM_SCREENING' | 'LOLOS_CV' | 'PSIKOTES';
@@ -123,25 +125,26 @@ export type HasilPeriksaMasuk = {
 };
 
 /**
- * Tanggal yang tidak ada di kalender ditolak.
+ * Tanggal yang tidak ada di kalender ditolak, dan yang sah dibaca sebagai AWAL
+ * HARI MENURUT WIB.
  *
  * `new Date('2026-02-31')` digeser diam-diam jadi 3 Maret. Kotak isian bertipe
  * `date` tidak bisa menghasilkannya, tapi panggilan langsung ke API bisa — jadi
  * hasilnya dibaca ulang dan dibandingkan dengan yang diketik. Aturan yang sama
  * dengan `periksaTanggalBuka()` di `sesi-buka.ts`.
+ *
+ * **WIB, bukan UTC** (4 September 2026). Sebelumnya tengah malam UTC, dan itu
+ * menolak tanggal HARI INI setiap kali formulirnya dibuka antara 00.00 dan
+ * 07.00 WIB: pada pukul 02.00 WIB tanggal 4, jam UTC masih tanggal 3, jadi
+ * "4 September" terbaca sebagai masa depan lalu ditolak. Tidak ada yang salah
+ * dengan isiannya; yang salah zonanya.
+ *
+ * Fungsinya `awalHariWib()` — sama dengan yang dipakai menyimpan tanggalnya di
+ * `applications.ts`. Dua cara membaca tanggal yang sama pasti menyimpang suatu
+ * hari, dan yang menyimpang di sini menolak isian yang benar.
  */
 function tanggalNyata(teks: string): Date | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(teks)) return null;
-  const [y, m, d] = teks.split('-').map(Number);
-  const jadi = new Date(Date.UTC(y, m - 1, d));
-  if (
-    jadi.getUTCFullYear() !== y ||
-    jadi.getUTCMonth() !== m - 1 ||
-    jadi.getUTCDate() !== d
-  ) {
-    return null;
-  }
-  return jadi;
+  return awalHariWib(teks);
 }
 
 /**

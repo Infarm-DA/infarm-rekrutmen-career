@@ -7,6 +7,7 @@ import { hitungMenungguTinjauan } from '@/lib/screening-link';
 import { roleLabel } from '@/lib/labels';
 import Nav, { type NavItem } from './Nav';
 import { IconKeluar } from './_ui/Icons';
+import { JamSekarang } from './_ui/JamSekarang';
 
 /** Dua huruf awal nama, untuk ubin di bilah atas. */
 function inisial(nama?: string | null) {
@@ -194,7 +195,12 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
           <p className="truncate text-xs font-semibold uppercase tracking-wider text-slate-400">
             Sistem Manajemen Rekrutmen
           </p>
-          <div className="flex shrink-0 items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-4">
+            {/* Jam WIB di sebelah nama yang sedang masuk. Seluruh angka waktu di
+                aplikasi ini WIB sementara servernya berjam UTC, dan selisih
+                tujuh jam itu sudah beberapa kali muncul sebagai keluhan yang
+                kelihatan seperti kerusakan lain. */}
+            <JamSekarang />
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-xs font-semibold text-white">
               {inisial(session.user.name)}
             </span>
