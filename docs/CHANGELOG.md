@@ -8,6 +8,26 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 4 September 2026
 
+### Halaman hasil user: sub-tab, dan tanpa kotak kuning
+
+Keputusan HRD: hasilnya **dibacakan bersama HRD**, bukan ditinggal untuk dibaca
+sendiri.
+
+- **Semua kotak kuning dibuang dari `/u/[token]`** — keterangan cara membaca
+  angka ipsatif dan daftar peringatan perhitungan. Kalimat ipsatif **tetap** di
+  suratnya (surat bisa diteruskan tanpa tautannya pernah dibuka) dan di jendela
+  "Tinjau hasil" HRD; peringatan perhitungan tetap penuh di layar HRD.
+  `PERINGATAN_IPSATIF` beserta pemeriksaannya tidak disentuh.
+- **Isinya dipecah sub-tab**: satu tab per test + "Jawaban ujian tulis" kalau
+  ada. Daftarnya diturunkan dari apa yang benar-benar ada. Alasannya sama
+  dengan jendela tinjauan HRD — user membuka tautan ini berkali-kali dan yang
+  dicarinya berbeda tiap kali, sementara masih banyak yang harus dilihatnya
+  selain hasil hari itu.
+
+Tabnya dirakit di server (`PanelTab` cuma menyimpan tab mana yang terbuka),
+seluruh tab dirender sekaligus dan disembunyikan supaya gulungannya tidak
+terlempar, dan bilahnya `BilahTab` yang sama dengan layar HRD.
+
 ### Hasil tes dikirim ke USER, tanpa login (4 September 2026)
 
 Jalur otentikasi **KEEMPAT**, sesudah kandidat (`/t/**`), screening & ujian

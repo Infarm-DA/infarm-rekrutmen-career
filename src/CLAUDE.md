@@ -1241,11 +1241,12 @@ Pertanyaan "waktu itu dikirim ke siapa" datang berbulan-bulan kemudian.
   semuanya ikut terserialisasi ke halaman, tidak terlihat di layar tapi terbaca
   oleh siapa pun yang membuka sumbernya. Catatan internal HRD tentang seorang
   pelamar adalah hal terakhir yang boleh sampai ke user.
-- **Peringatan ipsatif WAJIB, dan di ATAS angkanya.** Kalimatnya dari
-  `PERINGATAN_IPSATIF` di `hasil-user.ts`, bukan diketik ulang — dan ia menyebut
-  pengecualian IQ CFIT. User adalah pembaca yang paling mungkin menjajarkan dua
-  kandidat. Peringatan itu ikut di **suratnya juga**: sebagian orang membaca
-  surat lalu meneruskannya tanpa pernah membuka tautannya.
+- **Peringatan ipsatif ada di SURATNYA, tidak lagi di halamannya**
+  (4 September 2026 — sebelumnya wajib, dan di atas angkanya). Kalimatnya dari
+  `PERINGATAN_IPSATIF` di `hasil-user.ts`, bukan diketik ulang, dan ia menyebut
+  pengecualian IQ CFIT. Kenapa tetap di surat: sebagian orang membaca surat lalu
+  meneruskannya tanpa pernah membuka tautannya, dan di situ tidak ada HRD yang
+  mendampingi. Lihat "Halaman user: sub-tab, tanpa kotak kuning" di bawah.
 - **User harus milik lowongan sesi itu**, dijaga di server. Tanpa itu satu
   panggilan langsung ke API bisa mengirimkan hasil psikometri seorang pelamar ke
   manajer departemen yang tidak menangani lowongannya.
@@ -1255,6 +1256,66 @@ Pertanyaan "waktu itu dikirim ke siapa" datang berbulan-bulan kemudian.
 - **Membuka tautan tidak mengubah apa pun** selain `firstAccessAt` /
   `lastAccessAt`. Pemindai antivirus membuka setiap tautan di dalam pesan sebelum
   orangnya sempat membaca.
+
+#### Halaman user: sub-tab, tanpa kotak kuning (4 September 2026)
+
+Dua perubahan yang diminta HRD sekaligus, dan keduanya berangkat dari satu
+kenyataan yang baru disebutkan: **hasilnya dibacakan bersama HRD**, bukan
+ditinggal untuk dibaca sendiri.
+
+##### 1. Tidak ada satu pun kotak kuning di `/u/[token]`
+
+Dua yang dulu ada dibuang: keterangan cara membaca angka ipsatif, dan daftar
+peringatan perhitungan tiap test.
+
+Keterangan yang disampaikan orang tidak perlu diulang sebagai kotak peringatan.
+Peringatan perhitungan lebih tajam lagi: user **tidak bisa menindaklanjutinya** —
+itu pekerjaan HRD — jadi yang tersisa cuma keraguan atas angka yang sedang
+diterangkan kepadanya.
+
+**Keduanya tidak hilang dari aplikasi**, dan itu syaratnya:
+
+| Yang dibuang dari `/u/` | Masih terbaca di |
+|---|---|
+| kalimat ipsatif | **surat** pengantarnya (`mailer.ts`) dan jendela "Tinjau hasil" HRD |
+| peringatan perhitungan | jendela tinjauan HRD dan halaman hasil per test |
+
+`PERINGATAN_IPSATIF` **tetap ada** di `hasil-user.ts` beserta seluruh
+pemeriksaan `cek:hasil-user` atasnya — yang berubah cuma satu layar yang
+berhenti menampilkannya, bukan aturannya. Jangan memasangnya kembali di halaman
+user tanpa menanyakan lebih dulu.
+
+##### 2. Isinya dipecah SUB-TAB, bukan satu halaman yang digulir
+
+Satu tab per test, ditambah **Jawaban ujian tulis** kalau ujiannya sudah
+dijawab. Daftarnya **diturunkan dari apa yang benar-benar ada** — paket tes
+berbeda per lowongan, dan tab yang isinya kosong membuat pembacanya mengira
+hasilnya hilang.
+
+Sebabnya sama dengan jendela "Tinjau hasil" HRD: user membuka tautan ini
+berkali-kali dan yang dicarinya berbeda tiap kali — sebelum wawancara,
+sesudahnya, lalu lagi saat keputusan diambil. Pada bentuk gulungan, membaca
+jawaban ujian berarti melewati seluruh grafik psikotes lebih dulu, setiap kali,
+untuk setiap kandidat.
+
+Empat hal yang jangan diubah tanpa membaca ini:
+
+- **Isinya dirakit di SERVER**, lalu diserahkan ke `PanelTab` sebagai `isi`.
+  Yang pindah ke browser cuma penyimpan tab mana yang terbuka; grafiknya tetap
+  digambar server component, jadi tidak ada satu pun data tambahan yang ikut ke
+  peramban. Kalau panelnya yang mengambil datanya sendiri, halaman tanpa login
+  ini mendapat route API-nya sendiri — dan itu permukaan baru yang tidak ada
+  gunanya di sini.
+- **Seluruh tab dirender sekaligus, hanya disembunyikan** (`hidden`). Berpindah
+  tab jadi seketika, dan gulungan tiap tab tidak ikut terlempar ke atas saat
+  orangnya bolak-balik membandingkan dua bacaan.
+- **Satu tab tidak menampilkan bilahnya.** Bilah berisi satu tombol yang tidak
+  bisa ditekan ke mana-mana cuma mengesankan ada bacaan lain yang tidak ketemu.
+- **`BilahTab` yang sama dengan layar HRD**, bukan bilah kedua. Yang ditulis
+  ulang suatu hari ada satu yang beda sendiri.
+
+Aturan "bertahap dan kumulatif" tidak berubah: tab ujian tulis muncul sendiri
+begitu jawabannya masuk, pada tautan yang sama.
 
 #### Di layar
 

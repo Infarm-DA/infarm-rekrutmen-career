@@ -4,11 +4,12 @@ import {
   verifyResultHash,
   verifyResultSignature,
 } from '@/lib/hasil-token';
-import { PERINGATAN_IPSATIF, tautanMasihHidup } from '@/lib/hasil-user';
+import { tautanMasihHidup } from '@/lib/hasil-user';
 import { sebutanLowongan } from '@/lib/lowongan';
 import { sebutanTesHrd } from '@/lib/nama-tes';
 import { ProfilHasil } from '@/app/hrd/_ui/ProfilHasil';
 import { bacaNilaiJawaban } from '@/lib/screening-tampil';
+import { PanelTab, type ButirHasil } from './PanelTab';
 
 export const dynamic = 'force-dynamic';
 
@@ -197,6 +198,67 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
     );
   const ujian = soalUjian.length > 0 ? soalUjian : null;
 
+  /**
+   * Satu bagian = satu tab, BUKAN satu halaman panjang yang digulir
+   * (4 September 2026, permintaan HRD).
+   *
+   * User membuka tautan ini berkali-kali dan yang dicarinya berbeda tiap kali —
+   * sebelum wawancara, sesudahnya, lalu lagi saat keputusan diambil. Pada bentuk
+   * gulungan, membaca jawaban ujian berarti melewati seluruh grafik psikotes
+   * lebih dulu, setiap kali, untuk setiap kandidat.
+   *
+   * Daftarnya **diturunkan dari apa yang benar-benar ada**, bukan ditulis tetap:
+   * paket tes berbeda per lowongan, dan tab yang isinya kosong membuat
+   * pembacanya mengira hasilnya hilang. Ini juga yang membuat aturan "bertahap
+   * dan kumulatif" tetap terpenuhi — tab ujian tulis muncul sendiri begitu
+   * jawabannya masuk, pada tautan yang sama.
+   */
+  const butir: ButirHasil[] = [
+    ...sudahDihitung.map((a) => ({
+      kunci: a.id,
+      teks: sebutanTesHrd(a.testDefinition.name, a.testDefinition.code),
+      isi: (
+        <ProfilHasil
+          tes={{
+            jenis: a.testDefinition.type,
+            metodeScoring: a.testDefinition.scoringMethod,
+            summary: a.result?.summary ?? {},
+          }}
+        />
+      ),
+    })),
+    ...(ujian
+      ? [
+          {
+            kunci: 'ujian',
+            teks: 'Jawaban ujian tulis',
+            isi: (
+              /* Satu pertanyaan = satu kartu, bukan baris tabel. Jawaban ujian
+                 adalah karangan panjang yang dibaca kata per kata; pada tabel
+                 dua kolom ia terjepit di separuh lebar. */
+              <div className="space-y-3">
+                {ujian.map((q) => (
+                  <div key={q.id} className="rounded-xl border border-slate-200 bg-white p-4">
+                    <p className="text-xs font-semibold text-slate-500">{q.label}</p>
+                    {q.nilai ? (
+                      <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-slate-800">
+                        {q.nilai}
+                      </p>
+                    ) : (
+                      /* Kosong ditulis kosong. Mengarang isian orang tidak
+                         pernah boleh, dan di sini pembacanya sedang menilai
+                         orang itu. */
+                      <p className="mt-1.5 text-sm italic text-slate-400">tidak dijawab</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ),
+          },
+        ]
+      : []),
+  ];
+
   return (
     <main className="mx-auto min-h-screen max-w-5xl p-4 sm:p-6">
       <header className="rounded-xl border border-slate-200 bg-white p-5">
@@ -209,69 +271,38 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
         </p>
       </header>
 
-      {/* Peringatan ipsatif WAJIB ada, dan di ATAS angkanya — bukan di kaki
-          halaman. User adalah pembaca yang paling mungkin menjajarkan dua
-          kandidat, dan peringatan yang dibaca sesudah angkanya tidak menolong
-          siapa pun. Kalimatnya dari `hasil-user.ts`, bukan diketik ulang. */}
-      <p className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-relaxed text-amber-900">
-        <strong>Cara membaca angkanya.</strong> {PERINGATAN_IPSATIF}
-      </p>
+      {/**
+        * TIDAK ADA KOTAK KUNING DI HALAMAN INI (4 September 2026, keputusan
+        * HRD). Dua yang dulu ada dibuang: keterangan cara membaca angka
+        * ipsatif, dan daftar peringatan perhitungan tiap test.
+        *
+        * Sebabnya satu, dan disebutkan HRD sendiri: **hasilnya dibacakan
+        * bersama HRD**, bukan ditinggal untuk dibaca sendiri. Keterangan yang
+        * disampaikan orang tidak perlu diulang sebagai kotak peringatan, dan
+        * peringatan perhitungan memang pekerjaan HRD — user tidak bisa
+        * menindaklanjutinya, jadi yang tersisa cuma keraguan atas angka yang
+        * sedang diterangkan kepadanya.
+        *
+        * Keduanya TIDAK hilang dari aplikasi:
+        *
+        *  - kalimat ipsatif tetap ada di SURATNYA (`mailer.ts`, dari
+        *    `PERINGATAN_IPSATIF`) — sebagian orang membaca surat lalu
+        *    meneruskannya tanpa pernah membuka tautannya, dan di situ tidak ada
+        *    HRD yang mendampingi;
+        *  - kalimat ipsatif juga tetap ada di jendela "Tinjau hasil" HRD;
+        *  - peringatan perhitungan tetap terbaca penuh di layar HRD (jendela
+        *    tinjauan dan halaman hasil per test).
+        *
+        * Jangan memasangnya kembali di sini tanpa menanyakan lebih dulu.
+        */}
 
-      {sudahDihitung.length === 0 && !ujian && (
+      {butir.length === 0 ? (
         <p className="mt-4 rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">
           Belum ada hasil yang bisa ditampilkan. Kalau kandidatnya baru saja mengerjakan tes,
           hasilnya menyusul — tautan ini akan menampilkannya sendiri tanpa perlu tautan baru.
         </p>
-      )}
-
-      {sudahDihitung.map((a) => (
-        <section key={a.id} className="mt-4">
-          <h2 className="mb-2 text-sm font-semibold text-slate-800">
-            {sebutanTesHrd(a.testDefinition.name, a.testDefinition.code)}
-          </h2>
-          <ProfilHasil
-            tes={{
-              jenis: a.testDefinition.type,
-              metodeScoring: a.testDefinition.scoringMethod,
-              summary: a.result?.summary ?? {},
-            }}
-          />
-          {/* Peringatan perhitungan ikut ditampilkan apa adanya. Yang
-              disembunyikan dari pembaca luar akan ditanyakan ke HRD juga, dan
-              di sana jawabannya sudah terlambat. */}
-          {Array.isArray(a.result?.warnings) && a.result.warnings.length > 0 && (
-            <ul className="mt-2 list-disc space-y-1 rounded-lg border border-amber-200 bg-amber-50 py-2 pl-8 pr-4 text-xs text-amber-900">
-              {(a.result.warnings as string[]).map((w, i) => (
-                <li key={i}>{w}</li>
-              ))}
-            </ul>
-          )}
-        </section>
-      ))}
-
-      {ujian && (
-        <section className="mt-6">
-          <h2 className="mb-2 text-sm font-semibold text-slate-800">Jawaban ujian tulis</h2>
-          {/* Satu pertanyaan = satu kartu, bukan baris tabel. Jawaban ujian
-              adalah karangan panjang yang dibaca kata per kata; pada tabel dua
-              kolom ia terjepit di separuh lebar. */}
-          <div className="space-y-3">
-            {ujian.map((q) => (
-              <div key={q.id} className="rounded-xl border border-slate-200 bg-white p-4">
-                <p className="text-xs font-semibold text-slate-500">{q.label}</p>
-                {q.nilai ? (
-                  <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-slate-800">
-                    {q.nilai}
-                  </p>
-                ) : (
-                  /* Kosong ditulis kosong. Mengarang isian orang tidak pernah
-                     boleh, dan di sini pembacanya sedang menilai orang itu. */
-                  <p className="mt-1.5 text-sm italic text-slate-400">tidak dijawab</p>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
+      ) : (
+        <PanelTab butir={butir} />
       )}
 
       <footer className="mt-8 border-t border-slate-200 pt-4 text-xs leading-relaxed text-slate-500">
