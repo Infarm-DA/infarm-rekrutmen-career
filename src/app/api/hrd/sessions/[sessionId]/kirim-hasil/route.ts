@@ -1,0 +1,181 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { prisma } from '@/lib/prisma';
+import { getApiHrdUser } from '@/lib/guards';
+import { HasilLinkError, kirimHasilKeSatuUser } from '@/lib/hasil-link';
+import {
+  HARI_BAWAAN,
+  LABEL_BAGIAN,
+  MAX_HARI,
+  MIN_HARI,
+  bagianTersedia,
+  keadaanTautan,
+} from '@/lib/hasil-user';
+
+/**
+ * Mengirim hasil tes satu kandidat ke user departemen pengguna.
+ *
+ * `GET`  — siapa saja user lowongan ini, apa yang sudah bisa dikirim, dan
+ *          keadaan tautan tiap orang.
+ * `POST` — kirim ke beberapa user sekaligus.
+ *
+ * ## Satu permintaan, beberapa penerima — tapi dikirim SATU PER SATU
+ *
+ * Aturan yang sama dengan tindakan massal di Progress rekrutmen: tiap surat
+ * dikirim berurutan, dan yang gagal disebut NAMANYA. Satu pengiriman borongan
+ * hanya bisa berhasil atau gagal seluruhnya, dan "1 dari 3 gagal" tanpa nama
+ * berarti HRD menebak siapa yang perlu diulang.
+ *
+ * Kegagalan satu orang tidak menghentikan sisanya — tautannya sudah terbit, dan
+ * pengiriman ulang tersedia dari daftar "Surat belum terkirim".
+ */
+
+const schema = z.object({
+  userIds: z.array(z.string().min(1).max(60)).min(1).max(20),
+  hari: z.number().int().min(MIN_HARI).max(MAX_HARI).default(HARI_BAWAAN),
+});
+
+export async function GET(_req: Request, { params }: { params: { sessionId: string } }) {
+  const hrd = await getApiHrdUser();
+  if (!hrd) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+
+  const sesi = await prisma.testSession.findUnique({
+    where: { id: params.sessionId },
+    select: {
+      id: true,
+      positionId: true,
+      candidate: { select: { fullName: true } },
+      invitedEmail: true,
+      position: { select: { name: true } },
+      attempts: {
+        select: { testDefinition: { select: { code: true, name: true } }, result: { select: { id: true } } },
+      },
+      applications: {
+        select: {
+          screenings: {
+            where: { jenis: 'UJIAN', status: 'SETUJU' },
+            select: { id: true },
+            take: 1,
+          },
+        },
+      },
+      resultLinks: {
+        select: {
+          positionUserId: true,
+          expiresAt: true,
+          revokedAt: true,
+          firstAccessAt: true,
+          lastSentAt: true,
+        },
+      },
+    },
+  });
+  if (!sesi) return NextResponse.json({ message: 'Sesi tidak ditemukan.' }, { status: 404 });
+
+  const bagian = bagianTersedia({
+    hasilTes: sesi.attempts
+      .filter((a) => a.result)
+      .map((a) => ({ kode: a.testDefinition.code, nama: a.testDefinition.name })),
+    ujianDijawab: sesi.applications.some((a) => a.screenings.length > 0),
+  });
+
+  /**
+   * Daftar user diambil dari LOWONGAN sesi ini. Sesi tanpa lowongan tidak punya
+   * daftar sama sekali — dan itu memang keadaan yang harus dikatakan, bukan
+   * disembunyikan: tanpa lowongan, tidak ada yang bisa memutuskan siapa yang
+   * berhak menerima hasil psikometri orang ini.
+   */
+  const users = sesi.positionId
+    ? await prisma.positionUser.findMany({
+        where: { positionId: sesi.positionId, isActive: true },
+        orderBy: { nama: 'asc' },
+        select: { id: true, nama: true, email: true, peran: true },
+      })
+    : [];
+
+  const sekarang = new Date();
+  const perTautan = new Map(sesi.resultLinks.map((t) => [t.positionUserId, t]));
+
+  return NextResponse.json({
+    ok: true,
+    namaKandidat: sesi.candidate?.fullName ?? sesi.invitedEmail ?? 'Kandidat',
+    lowongan: sesi.position?.name ?? null,
+    bagian,
+    labelBagian: bagian.map((b) => LABEL_BAGIAN[b]),
+    hariBawaan: HARI_BAWAAN,
+    users: users.map((u) => {
+      const t = perTautan.get(u.id) ?? null;
+      return {
+        ...u,
+        keadaan: keadaanTautan(t, sekarang),
+        terakhirDikirim: t?.lastSentAt?.toISOString() ?? null,
+        berlakuSampai: t?.expiresAt?.toISOString() ?? null,
+      };
+    }),
+  });
+}
+
+export async function POST(req: Request, { params }: { params: { sessionId: string } }) {
+  const hrd = await getApiHrdUser();
+  if (!hrd) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+
+  const parsed = schema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json(
+      { message: parsed.error.issues[0]?.message ?? 'Data tidak valid.' },
+      { status: 400 },
+    );
+  }
+
+  const hasil: {
+    nama: string;
+    email: string;
+    terkirim: boolean;
+    alasan: string | null;
+  }[] = [];
+  const gagalKeras: string[] = [];
+
+  for (const userId of parsed.data.userIds) {
+    try {
+      const satu = await kirimHasilKeSatuUser({
+        sessionId: params.sessionId,
+        positionUserId: userId,
+        hari: parsed.data.hari,
+        olehId: hrd.id,
+      });
+      hasil.push({
+        nama: satu.nama,
+        email: satu.email,
+        terkirim: satu.terkirim,
+        alasan: satu.alasan,
+      });
+    } catch (error) {
+      /**
+       * Kegagalan satu orang TIDAK menghentikan sisanya, dan alasannya ikut
+       * disebut. Kalau seluruh permintaan dibatalkan, HRD kehilangan pengiriman
+       * yang sudah berhasil dan harus menebak mana yang perlu diulang.
+       *
+       * Yang gagal di sini bukan surat — surat yang gagal tetap masuk `hasil`
+       * dengan `terkirim: false`. Ini kegagalan sebelum suratnya sempat
+       * disusun: user yang bukan milik lowongan itu, atau tidak ada hasil sama
+       * sekali.
+       */
+      const pesan =
+        error instanceof HasilLinkError || error instanceof Error
+          ? error.message
+          : 'Pengiriman gagal.';
+      gagalKeras.push(pesan);
+    }
+  }
+
+  /**
+   * Seluruhnya gagal sebelum satu surat pun disusun = permintaannya sendiri
+   * yang keliru, dan itu 400. Kalau sebagian berhasil, statusnya tetap 200
+   * beserta rinciannya — layar yang menyampaikan apa yang terjadi.
+   */
+  if (hasil.length === 0 && gagalKeras.length > 0) {
+    return NextResponse.json({ message: gagalKeras.join(' ') }, { status: 400 });
+  }
+
+  return NextResponse.json({ ok: true, hasil, gagal: gagalKeras });
+}

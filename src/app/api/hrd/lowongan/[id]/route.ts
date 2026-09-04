@@ -96,6 +96,28 @@ const schema = z.discriminatedUnion('action', [
     // adalah daftar kosong yang dikirim dengan sengaja.
     ujianIds: z.array(z.string().min(1).max(60)).max(10).optional(),
   }),
+
+  /**
+   * Daftar user departemen pengguna pada lowongan ini.
+   *
+   * Merekalah yang menerima hasil tes kandidat lewat tautan tanpa login.
+   * Melekat pada LOWONGAN, bukan pada kandidat: yang menentukan siapa user-nya
+   * adalah posisi yang dilamar, dan dengan begitu HRD memilih dari daftar
+   * alih-alih mengetik alamat setiap kali. Alamat yang diketik berulang kali
+   * adalah alamat yang cepat atau lambat salah ketik — lalu hasil psikometri
+   * seseorang berangkat ke orang yang tidak dikenal.
+   */
+  z.object({
+    action: z.literal('USER_TAMBAH'),
+    nama: z.string().trim().min(2).max(120),
+    email: z.string().trim().email().max(200),
+    peran: z.string().trim().max(120).optional(),
+  }),
+  z.object({
+    action: z.literal('USER_AKTIF'),
+    userId: z.string().min(1).max(60),
+    aktif: z.boolean(),
+  }),
 ]);
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {
@@ -213,6 +235,73 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       case 'PAKET': {
         const paket = await simpanPaketLowongan(posisi.id, body.testCodes);
         return NextResponse.json({ ok: true, jumlah: paket.length });
+      }
+
+      case 'USER_TAMBAH': {
+        const email = body.email.toLowerCase();
+        /**
+         * Alamat kembar ditolak dengan pesannya sendiri, bukan dibiarkan jadi
+         * P2002 tanpa keterangan. Dua baris untuk satu orang berarti dua
+         * tautan, dan salah satunya pasti ada yang lupa dibuka.
+         */
+        const sudahAda = await prisma.positionUser.findUnique({
+          where: { positionId_email: { positionId: posisi.id, email } },
+          select: { id: true, nama: true, isActive: true },
+        });
+        if (sudahAda) {
+          if (!sudahAda.isActive) {
+            /**
+             * Yang pernah dinonaktifkan DIHIDUPKAN lagi, bukan ditolak — dan
+             * barisnya yang lama dipakai, bukan baris kedua. Tautan hasil yang
+             * sudah terbit menunjuk baris itu; membuat yang baru berarti
+             * orangnya menerima tautan kedua untuk kandidat yang sama.
+             */
+            await prisma.positionUser.update({
+              where: { id: sudahAda.id },
+              data: { isActive: true, nama: body.nama, peran: body.peran || null },
+            });
+            return NextResponse.json({ ok: true, dihidupkanLagi: true });
+          }
+          return NextResponse.json(
+            { message: `${email} sudah ada di daftar user lowongan ini (${sudahAda.nama}).` },
+            { status: 409 },
+          );
+        }
+
+        const baru = await prisma.positionUser.create({
+          data: {
+            positionId: posisi.id,
+            nama: body.nama,
+            email,
+            peran: body.peran || null,
+            createdById: user.id,
+          },
+          select: { id: true, nama: true, email: true, peran: true },
+        });
+        return NextResponse.json({ ok: true, user: baru });
+      }
+
+      case 'USER_AKTIF': {
+        /**
+         * DINONAKTIFKAN, tidak dihapus. Tautan hasil yang sudah terbit
+         * merujuknya (`onDelete: Restrict`), dan pertanyaan "waktu itu
+         * dikirim ke siapa" datang berbulan-bulan kemudian.
+         */
+        const sasaran = await prisma.positionUser.findUnique({
+          where: { id: body.userId },
+          select: { id: true, positionId: true },
+        });
+        if (!sasaran || sasaran.positionId !== posisi.id) {
+          return NextResponse.json(
+            { message: 'User itu bukan bagian dari lowongan ini.' },
+            { status: 404 },
+          );
+        }
+        await prisma.positionUser.update({
+          where: { id: sasaran.id },
+          data: { isActive: body.aktif },
+        });
+        return NextResponse.json({ ok: true });
       }
 
       case 'SCREENING': {

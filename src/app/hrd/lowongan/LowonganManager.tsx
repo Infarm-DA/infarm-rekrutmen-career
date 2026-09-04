@@ -11,6 +11,7 @@ import {
 } from '@/lib/lowongan';
 import { IconCari, IconLowongan } from '../_ui/Icons';
 import Modal from '../_ui/Modal';
+import { UserLowongan, type UserLowonganBaris } from './UserLowongan';
 
 export type BarisLowongan = {
   id: string;
@@ -26,6 +27,8 @@ export type BarisLowongan = {
   kuota: number | null;
   status: StatusLowongan;
   paket: { kode: string; nama: string; aktif: boolean }[];
+  /** Orang yang berhak menerima hasil tes kandidat lowongan ini. */
+  users: UserLowonganBaris[];
 
   // ----------------------------------------------------------------
   // Hasil pemetaan — BACA-SAJA di halaman ini sejak 26 Agustus 2026.
@@ -603,15 +606,42 @@ export default function LowonganManager({
       </datalist>
 
       {dirinci && draft && (
-        <Modal tutup={() => setRinciId(null)} label={`Rincian ${dirinci.nama}`}>
-          <EditorRincian
-            lowongan={dirinci}
-            draft={draft}
-            ubahDraft={(bagian) => setDraft((d) => (d ? { ...d, ...bagian } : d))}
-            menyimpan={busy?.startsWith('rinci-') ?? false}
-            onSimpan={() => simpanRincian(dirinci)}
-            onBatal={() => setRinciId(null)}
-          />
+        /**
+         * `tinggiTetap` — jendela ini SUDAH melampaui tinggi layar sejak daftar
+         * user ditambahkan, dan tanpa ini bagian bawahnya benar-benar tidak
+         * bisa dicapai: kartunya tumbuh melewati viewport sementara pembungkus
+         * flex-nya memotong ujungnya. Yang hilang tombol "Tambah user" —
+         * jadi fiturnya ada tapi tidak bisa dipakai, tanpa satu pun error.
+         */
+        <Modal tutup={() => setRinciId(null)} label={`Rincian ${dirinci.nama}`} tinggiTetap>
+          {/* Satu bidang bergulir untuk KEDUA bagian. Kalau masing-masing
+              bergulir sendiri, bidang yang pendek menyisakan ruang kosong
+              sepanjang bidang yang panjang — dan di jendela setinggi layar itu
+              berarti separuh layar kosong. */}
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <EditorRincian
+              lowongan={dirinci}
+              draft={draft}
+              ubahDraft={(bagian) => setDraft((d) => (d ? { ...d, ...bagian } : d))}
+              menyimpan={busy?.startsWith('rinci-') ?? false}
+              onSimpan={() => simpanRincian(dirinci)}
+              onBatal={() => setRinciId(null)}
+            />
+
+            {/* Daftar user DI BAWAH editor rinciannya, dan disimpan TERPISAH.
+                Dipisah dengan sengaja: menambah satu user tidak boleh menuntut
+                HRD menekan "Simpan rincian" — dan sebaliknya, membatalkan
+                suntingan tanggal tidak boleh ikut membuang user yang barusan
+                ditambahkan.
+
+                Garis pemisahnya TEBAL (`border-t-4`), bukan garis tipis biasa:
+                tepat di atasnya ada tombol "Simpan rincian", dan tanpa pemisah
+                yang tegas bagian ini terbaca seperti ekor formulir yang sama —
+                lalu HRD menekan Simpan dan mengira usernya ikut tersimpan. */}
+            <div className="border-t-4 border-slate-100 px-5 py-5">
+              <UserLowongan lowonganId={dirinci.id} users={dirinci.users} />
+            </div>
+          </div>
         </Modal>
       )}
     </>

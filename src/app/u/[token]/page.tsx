@@ -1,0 +1,289 @@
+import { prisma } from '@/lib/prisma';
+import {
+  parseResultToken,
+  verifyResultHash,
+  verifyResultSignature,
+} from '@/lib/hasil-token';
+import { PERINGATAN_IPSATIF, tautanMasihHidup } from '@/lib/hasil-user';
+import { sebutanLowongan } from '@/lib/lowongan';
+import { sebutanTesHrd } from '@/lib/nama-tes';
+import { ProfilHasil } from '@/app/hrd/_ui/ProfilHasil';
+import { bacaNilaiJawaban } from '@/lib/screening-tampil';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * Halaman hasil tes untuk USER departemen pengguna — TANPA LOGIN.
+ *
+ * Jalur otentikasi keempat, di luar `middleware.ts` seperti `/t/**` dan `/s/**`.
+ *
+ * ## Isinya dibaca LANGSUNG, tidak dibekukan
+ *
+ * Inilah yang memenuhi aturan HRD 4 September 2026: hasil dikirim bertahap —
+ * psikotes dulu, ujian tulis menyusul — dan kiriman kedua ikut memuat yang
+ * pertama. Halaman ini selalu menampilkan apa pun yang sudah ada, jadi
+ * "kumulatif" bukan sesuatu yang perlu dijahit; ia sifat halamannya.
+ *
+ * ## Yang TIDAK ikut, dan itu keputusan
+ *
+ * Form kandidat — alamat, susunan keluarga, gaji terakhir — tidak ditampilkan.
+ * Tidak ada yang membutuhkannya untuk menilai kecocokan kerja, dan tautan tanpa
+ * login yang bocor akan membawa semuanya keluar. Kalau suatu saat ada user yang
+ * memintanya, yang benar HRD memilih bagian mana yang ikut, bukan membuka
+ * seluruh formnya.
+ *
+ * ## Membuka tidak mengubah apa pun
+ *
+ * Kecuali `firstAccessAt` / `lastAccessAt`. Pemindai antivirus dan penyaring
+ * spam membuka setiap tautan di dalam pesan sebelum orangnya sempat membaca;
+ * kalau membuka saja sudah berakibat, satu klik mesin sudah mengubah keadaan.
+ */
+
+function Pesan({ judul, children }: { judul: string; children: React.ReactNode }) {
+  return (
+    <main className="mx-auto min-h-screen max-w-2xl p-6">
+      <div className="mt-10 rounded-xl border border-slate-200 bg-white p-6">
+        <h1 className="text-lg font-semibold text-slate-900">{judul}</h1>
+        <p className="mt-2 text-sm text-slate-600">{children}</p>
+      </div>
+    </main>
+  );
+}
+
+export default async function HalamanHasilUser({ params }: { params: { token: string } }) {
+  const parsed = parseResultToken(params.token);
+  /**
+   * Tanda tangan diperiksa SEBELUM menyentuh database. Tautan yang dikarang
+   * tidak boleh sampai jadi satu kueri pun — dan pesannya sengaja tidak
+   * membedakan "tidak ada" dari "tanda tangannya salah".
+   */
+  if (!parsed || !verifyResultSignature(parsed.tokenId, parsed.signature)) {
+    return (
+      <Pesan judul="Tautan tidak dikenali">
+        Alamatnya mungkin terpotong saat disalin. Coba buka langsung dari email yang Anda terima,
+        atau hubungi tim rekrutmen Infarm.
+      </Pesan>
+    );
+  }
+
+  const tautan = await prisma.resultLink.findUnique({
+    where: { tokenId: parsed.tokenId },
+    select: {
+      id: true,
+      tokenHash: true,
+      nama: true,
+      expiresAt: true,
+      revokedAt: true,
+      firstAccessAt: true,
+      testSession: {
+        select: {
+          id: true,
+          candidate: { select: { fullName: true } },
+          invitedEmail: true,
+          position: { select: { name: true, jabatan: true, posisi: true } },
+          attempts: {
+            orderBy: { sequence: 'asc' },
+            select: {
+              id: true,
+              testDefinition: {
+                select: { code: true, name: true, type: true, scoringMethod: true },
+              },
+              result: {
+                select: {
+                  id: true,
+                  summary: true,
+                  warnings: true,
+                  calculatedAt: true,
+                },
+              },
+            },
+          },
+          applications: {
+            select: {
+              /**
+               * Ujian tulis yang sudah dijawab. Yang diambil HANYA pertanyaan
+               * dan jawabannya.
+               *
+               * Sengaja TIDAK memakai `IsiJawabanScreening` milik HRD, walau
+               * tampilannya mirip: komponen itu menerima seluruh baris kiriman,
+               * dan baris itu membawa `hasilTinjauan`, `catatanTinjauan`, serta
+               * nama peninjaunya. Semuanya akan ikut terserialisasi ke halaman
+               * ini — tidak terlihat di layar, tapi terbaca oleh siapa pun yang
+               * membuka sumber halamannya. Catatan internal HRD tentang seorang
+               * pelamar adalah hal terakhir yang boleh sampai ke tangan user.
+               */
+              screenings: {
+                where: { jenis: 'UJIAN', status: 'SETUJU' },
+                orderBy: { agreedAt: 'desc' },
+                take: 1,
+                select: {
+                  id: true,
+                  jawaban: true,
+                  forms: {
+                    orderBy: { sequence: 'asc' },
+                    select: {
+                      form: {
+                        select: {
+                          judul: true,
+                          ujian: true,
+                          pertanyaan: {
+                            orderBy: { sequence: 'asc' },
+                            select: { id: true, label: true, bentuk: true },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!tautan || !verifyResultHash(parsed.signature, tautan.tokenHash)) {
+    return (
+      <Pesan judul="Tautan tidak dikenali">
+        Tautan ini sudah tidak ada. Hubungi tim rekrutmen Infarm kalau Anda masih memerlukannya.
+      </Pesan>
+    );
+  }
+
+  if (!tautanMasihHidup(tautan, new Date())) {
+    return (
+      <Pesan judul="Tautan sudah tidak berlaku">
+        Masa berlakunya sudah lewat atau tautannya ditutup tim rekrutmen. Hubungi tim rekrutmen
+        Infarm untuk meminta tautan baru — hasil kandidatnya masih tersimpan.
+      </Pesan>
+    );
+  }
+
+  /**
+   * Jejak akses. `firstAccessAt` hanya diisi sekali — "belum pernah dibuka"
+   * adalah satu-satunya pertanda awal bahwa tautannya tidak sampai, dan
+   * menimpanya menghapus keterangan itu.
+   */
+  await prisma.resultLink.update({
+    where: { id: tautan.id },
+    data: {
+      lastAccessAt: new Date(),
+      ...(tautan.firstAccessAt ? {} : { firstAccessAt: new Date() }),
+    },
+  });
+
+  const sesi = tautan.testSession;
+  const namaKandidat = sesi.candidate?.fullName ?? sesi.invitedEmail ?? 'Kandidat';
+  const posisi = sesi.position ? sebutanLowongan(sesi.position) : null;
+  const sudahDihitung = sesi.attempts.filter((a) => a.result);
+  const kiriman = sesi.applications.flatMap((a) => a.screenings)[0] ?? null;
+  const jawabanMentah = Array.isArray(kiriman?.jawaban) ? (kiriman.jawaban as unknown[]) : [];
+  /**
+   * Hanya form bertanda `ujian`. Form kandidat — data pribadi, susunan
+   * keluarga, gaji terakhir — TIDAK ikut, dan saringannya di kueri, bukan cuma
+   * di tampilan: yang tidak diambil tidak bisa bocor.
+   */
+  const soalUjian = (kiriman?.forms ?? [])
+    .filter((f) => f.form.ujian)
+    .flatMap((f) =>
+      f.form.pertanyaan
+        .filter((q) => q.bentuk !== 'JUDUL_BAGIAN')
+        .map((q) => ({
+          id: q.id,
+          label: q.label,
+          nilai: bacaNilaiJawaban(jawabanMentah, q.id),
+        })),
+    );
+  const ujian = soalUjian.length > 0 ? soalUjian : null;
+
+  return (
+    <main className="mx-auto min-h-screen max-w-5xl p-4 sm:p-6">
+      <header className="rounded-xl border border-slate-200 bg-white p-5">
+        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          Hasil tes kandidat · Infarm
+        </p>
+        <h1 className="mt-1 text-xl font-semibold text-slate-900">{namaKandidat}</h1>
+        <p className="mt-0.5 text-sm text-slate-600">
+          {posisi ?? 'Posisi belum dicatat'} · untuk {tautan.nama}
+        </p>
+      </header>
+
+      {/* Peringatan ipsatif WAJIB ada, dan di ATAS angkanya — bukan di kaki
+          halaman. User adalah pembaca yang paling mungkin menjajarkan dua
+          kandidat, dan peringatan yang dibaca sesudah angkanya tidak menolong
+          siapa pun. Kalimatnya dari `hasil-user.ts`, bukan diketik ulang. */}
+      <p className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-relaxed text-amber-900">
+        <strong>Cara membaca angkanya.</strong> {PERINGATAN_IPSATIF}
+      </p>
+
+      {sudahDihitung.length === 0 && !ujian && (
+        <p className="mt-4 rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">
+          Belum ada hasil yang bisa ditampilkan. Kalau kandidatnya baru saja mengerjakan tes,
+          hasilnya menyusul — tautan ini akan menampilkannya sendiri tanpa perlu tautan baru.
+        </p>
+      )}
+
+      {sudahDihitung.map((a) => (
+        <section key={a.id} className="mt-4">
+          <h2 className="mb-2 text-sm font-semibold text-slate-800">
+            {sebutanTesHrd(a.testDefinition.name, a.testDefinition.code)}
+          </h2>
+          <ProfilHasil
+            tes={{
+              jenis: a.testDefinition.type,
+              metodeScoring: a.testDefinition.scoringMethod,
+              summary: a.result?.summary ?? {},
+            }}
+          />
+          {/* Peringatan perhitungan ikut ditampilkan apa adanya. Yang
+              disembunyikan dari pembaca luar akan ditanyakan ke HRD juga, dan
+              di sana jawabannya sudah terlambat. */}
+          {Array.isArray(a.result?.warnings) && a.result.warnings.length > 0 && (
+            <ul className="mt-2 list-disc space-y-1 rounded-lg border border-amber-200 bg-amber-50 py-2 pl-8 pr-4 text-xs text-amber-900">
+              {(a.result.warnings as string[]).map((w, i) => (
+                <li key={i}>{w}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
+
+      {ujian && (
+        <section className="mt-6">
+          <h2 className="mb-2 text-sm font-semibold text-slate-800">Jawaban ujian tulis</h2>
+          {/* Satu pertanyaan = satu kartu, bukan baris tabel. Jawaban ujian
+              adalah karangan panjang yang dibaca kata per kata; pada tabel dua
+              kolom ia terjepit di separuh lebar. */}
+          <div className="space-y-3">
+            {ujian.map((q) => (
+              <div key={q.id} className="rounded-xl border border-slate-200 bg-white p-4">
+                <p className="text-xs font-semibold text-slate-500">{q.label}</p>
+                {q.nilai ? (
+                  <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-slate-800">
+                    {q.nilai}
+                  </p>
+                ) : (
+                  /* Kosong ditulis kosong. Mengarang isian orang tidak pernah
+                     boleh, dan di sini pembacanya sedang menilai orang itu. */
+                  <p className="mt-1.5 text-sm italic text-slate-400">tidak dijawab</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <footer className="mt-8 border-t border-slate-200 pt-4 text-xs leading-relaxed text-slate-500">
+        <p>
+          Halaman ini berisi data pribadi pelamar dan khusus untuk {tautan.nama}. Mohon tidak
+          diteruskan kepada orang lain.
+        </p>
+        <p className="mt-1">
+          Kalau ada hasil tahap berikutnya, halaman ini akan menampilkannya sendiri — tautannya
+          tetap sama.
+        </p>
+      </footer>
+    </main>
+  );
+}

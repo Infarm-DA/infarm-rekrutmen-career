@@ -7,10 +7,13 @@ import {
   kirimPenolakan,
   kirimTautanScreening,
   kirimUndanganTest,
+  kirimHasilKeUser,
 } from './mailer';
 import { reissueSessionLink, tandaiUndanganTerkirim } from './sessions';
 import { tautanUntukKirimUlang } from './screening-link';
 import { emailKandidat } from './profil-kandidat';
+import { tautanHasilUntukKirimUlang } from './hasil-link';
+import { LABEL_BAGIAN, PERINGATAN_IPSATIF } from './hasil-user';
 
 /**
  * Catatan pengiriman surat, dan pengiriman ulangnya.
@@ -262,6 +265,56 @@ export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
         tujuan: baris.tujuan,
         hasil,
         applicationId: lamaran?.id ?? null,
+      });
+      return { hasil, catatan: pesanUmum(hasil, baris.tujuan) };
+    }
+
+    /**
+     * Hasil tes untuk user departemen pengguna.
+     *
+     * Tautannya DISUSUN ULANG dari tokenId yang tersimpan, bukan diterbitkan
+     * baru — pola yang sama dengan TAUTAN_SCREENING, dan sebabnya sama:
+     * tanda tangannya HMAC atas tokenId, jadi server bisa menyusunnya kembali.
+     * Menerbitkan tautan baru justru merugikan di sini, karena kalau surat
+     * pertama ternyata sampai juga, user memegang dua tautan.
+     */
+    case JenisSurat.HASIL_KE_USER: {
+      const sasaranId = sasaranDariKunci(baris.jenis, baris.kunci);
+      const tautan = sasaranId ? await tautanHasilUntukKirimUlang(sasaranId) : null;
+      if (!sasaranId || !tautan) {
+        throw new PengirimanError(
+          'Tautan hasilnya sudah tidak ada. Kirim ulang dari tab Psikotes atau Tes teknis.',
+        );
+      }
+      if (tautan.bagian.length === 0) {
+        throw new PengirimanError(
+          'Belum ada hasil yang bisa dikirim lewat tautan ini — psikotesnya belum dihitung dan ujiannya belum dijawab.',
+        );
+      }
+
+      const hasil = await kirimHasilKeUser({
+        ke: baris.tujuan,
+        nama: tautan.nama,
+        namaKandidat: tautan.namaKandidat,
+        posisi: tautan.posisi,
+        link: tautan.link,
+        berlakuSampai: tautan.berlakuSampai,
+        bagian: tautan.bagian.map((b) => LABEL_BAGIAN[b]),
+        /**
+         * Kosong dengan sengaja: ini kiriman ULANG dari surat yang gagal, jadi
+         * user belum pernah menerima apa pun. Menyebutnya "ada hasil tambahan"
+         * mengacu pada surat yang tidak pernah sampai.
+         */
+        bagianBaru: [],
+        peringatan: PERINGATAN_IPSATIF,
+      });
+
+      await catatKirim({
+        jenis: baris.jenis,
+        sasaranId,
+        tujuan: baris.tujuan,
+        hasil,
+        testSessionId: tautan.testSessionId,
       });
       return { hasil, catatan: pesanUmum(hasil, baris.tujuan) };
     }

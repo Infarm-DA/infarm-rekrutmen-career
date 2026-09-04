@@ -125,6 +125,7 @@ npm run cek:hasil            # periksa pembacaan intisari hasil test, TANPA data
 npm run cek:masuk            # periksa aturan input lamaran: tahap masuk & sumber, TANPA database
 npm run cek:profil           # periksa formulir data diri & tujuan kabar, TANPA database
 npm run cek:undangan         # periksa naskah undangan tes & penandanya, TANPA database
+npm run cek:hasil-user       # periksa aturan kirim hasil ke user, TANPA database
 
 npm run verify:disc          # uji engine dengan data asli, TANPA database
 npm run verify:belbin
@@ -1172,6 +1173,121 @@ yang sama.
 Naskahnya **tidak disimpan** di mana pun: ia berlaku untuk satu pengiriman saja.
 Pustaka template yang bisa dipakai ulang adalah pekerjaan tersendiri — lihat
 `docs/rencana-pengembangan.md`.
+
+### Hasil tes dikirim ke USER, tanpa login (4 September 2026)
+
+Jalur otentikasi **KEEMPAT**, sesudah kandidat (`/t/**`), screening & ujian
+(`/s/**`), dan HRD. Halamannya `/u/[token]`, di luar `middleware.ts`.
+
+Yang dijawab: user departemen pengguna tidak punya akun dashboard, jadi hasil
+tes selama ini disampaikan lewat **tangkapan layar** — yang tidak pernah
+kedaluwarsa, tidak tercatat siapa membukanya, tinggal di galeri ponsel
+selamanya, dan kehilangan peringatan bahwa skor DISC/Belbin/PAPI tidak boleh
+dibandingkan antar orang.
+
+#### Bertahap DAN kumulatif — dipenuhi dengan TIDAK membekukan isinya
+
+Hasil dikirim per tahap: psikotes lebih dulu, ujian tulis menyusul. Kiriman
+kedua **ikut memuat yang pertama**.
+
+Aturan itu dipenuhi bukan dengan menjahit isi tiap kiriman, melainkan dengan
+**membaca hasil terkini setiap kali halamannya dibuka**. Satu tautan per orang
+per kandidat, diterbitkan sekali (`upsert` pada pasangan sesi+user), dikirim
+berkali-kali; kiriman kedua cuma surat pemberitahuan yang berbunyi "ada hasil
+tambahan".
+
+**Menyimpang dari `ScreeningSubmission`, dan menyimpangnya beralasan.** Yang
+dibekukan di sana **pertanyaan** — supaya jawaban dua pelamar bisa disandingkan.
+Di sini yang ditampilkan **hasil**, dan hasil harus terbaca sebagaimana adanya
+sekarang. Kalau dibekukan, "kumulatif" harus disusun tangan dan tiap pengiriman
+jadi tautan baru yang mematikan yang lama — user yang membuka surat pertama
+menemukan halaman mati tepat saat ia hendak membacanya.
+
+Bisa begitu karena tanda tangannya HMAC atas `tokenId` yang tersimpan, jadi
+server bisa menyusunnya ulang (`rebuildResultLink`). Bedanya dari undangan tes,
+yang tanda tangannya memang tidak pernah disimpan — di sana "kirim ulang" berarti
+menerbitkan link baru.
+
+#### Penerimanya DIPILIH dari daftar, tidak diketik
+
+Tabel baru `position_users`: nama, email, jabatan, melekat pada **lowongan**.
+Dikelola di `/hrd/lowongan` → Rincian.
+
+Melekat pada lowongan, bukan kandidat: yang menentukan siapa user-nya adalah
+posisi yang dilamar. Kalau alamatnya diketik tiap kali hasil dikirim, ia diketik
+puluhan kali untuk satu lowongan — dan alamat yang diketik berulang kali cepat
+atau lambat salah ketik. Yang berangkat ke alamat yang salah di sini bukan
+undangan melainkan **hasil psikometri seseorang**, dan tidak bisa ditarik
+kembali.
+
+Satu orang **satu baris per lowongan** (`@@unique([positionId, email])`). Alamat
+kembar berarti dua tautan untuk orang yang sama, dan salah satunya pasti ada yang
+lupa dibuka. Yang sudah ada tapi nonaktif **dihidupkan lagi**, bukan dibuatkan
+baris kedua — tautan yang sudah terbit menunjuk baris itu.
+
+**Dinonaktifkan, tidak dihapus** (`onDelete: Restrict` dari `result_links`).
+Pertanyaan "waktu itu dikirim ke siapa" datang berbulan-bulan kemudian.
+
+#### Enam hal yang jangan diubah tanpa membaca ini
+
+- **Form kandidat TIDAK ikut**, dan saringannya di **kueri**, bukan di tampilan.
+  Data pribadi, susunan keluarga, dan gaji terakhir tidak dibutuhkan siapa pun
+  untuk menilai kecocokan kerja; yang tidak diambil tidak bisa bocor. Kalau
+  suatu saat ada user yang memintanya, yang benar HRD memilih bagian mana yang
+  ikut — bukan membuka seluruh formnya.
+- **`IsiJawabanScreening` milik HRD TIDAK dipakai di halaman user**, walau
+  tampilannya mirip. Komponen itu menerima seluruh baris kiriman, dan baris itu
+  membawa `hasilTinjauan`, `catatanTinjauan`, serta nama peninjaunya —
+  semuanya ikut terserialisasi ke halaman, tidak terlihat di layar tapi terbaca
+  oleh siapa pun yang membuka sumbernya. Catatan internal HRD tentang seorang
+  pelamar adalah hal terakhir yang boleh sampai ke user.
+- **Peringatan ipsatif WAJIB, dan di ATAS angkanya.** Kalimatnya dari
+  `PERINGATAN_IPSATIF` di `hasil-user.ts`, bukan diketik ulang — dan ia menyebut
+  pengecualian IQ CFIT. User adalah pembaca yang paling mungkin menjajarkan dua
+  kandidat. Peringatan itu ikut di **suratnya juga**: sebagian orang membaca
+  surat lalu meneruskannya tanpa pernah membuka tautannya.
+- **User harus milik lowongan sesi itu**, dijaga di server. Tanpa itu satu
+  panggilan langsung ke API bisa mengirimkan hasil psikometri seorang pelamar ke
+  manajer departemen yang tidak menangani lowongannya.
+- **`lastSentAt` hanya diisi kalau suratnya BENAR-BENAR terkirim.** Kalau gagal,
+  kiriman berikutnya harus tetap terbaca sebagai kiriman pertama — bukan
+  "ada hasil tambahan" yang mengacu pada surat yang tidak pernah sampai.
+- **Membuka tautan tidak mengubah apa pun** selain `firstAccessAt` /
+  `lastAccessAt`. Pemindai antivirus membuka setiap tautan di dalam pesan sebelum
+  orangnya sempat membaca.
+
+#### Di layar
+
+Tombol **"Kirim hasil ke user"** ada di tab **Psikotes** dan **Tes teknis** —
+dan hanya di keduanya. Tidak ditaruh di tab Interview ke belakang: di sana
+hasilnya sudah lama dikirim, dan tombol yang masih terpampang mengundang kiriman
+kedua yang tidak membawa apa-apa.
+
+Jendelanya menyebut **apa yang akan terbaca user** sebelum tombolnya ditekan,
+menampilkan keadaan tautan tiap orang, dan mencentang lebih dulu yang **belum
+pernah** dikirimi — mengirim ulang boleh tapi harus diminta.
+
+"Terkirim, belum dibuka" ditandai **amber**, bukan hijau: itu pertanda paling
+awal bahwa suratnya tidak sampai, dan hijau di situ membuatnya terbaca sebagai
+beres.
+
+Pengirimannya **satu per satu, berurutan**, dan yang gagal disebut **namanya** —
+aturan yang sama dengan tindakan massal di Progress rekrutmen.
+
+`JenisSurat.HASIL_KE_USER` ditambahkan di **ekor** daftar enum (urutan nilai enum
+Postgres menentukan hasil `ORDER BY`), supaya kegagalannya punya tempat di
+"Surat belum terkirim". Kirim ulang dari sana memakai **tautan yang sama**.
+
+Aturannya `src/lib/hasil-user.ts`, **murni**, diuji `npm run cek:hasil-user`.
+Migrasinya `20260904120000_tautan_hasil_user` — hanya menambah satu nilai enum
+dan dua tabel.
+
+#### Yang BELUM ada
+
+Form penilaian interview di tautan yang sama — rancangannya di
+`docs/rencana-tautan-pewawancara.md`, dan sekarang tinggal menempel pada tautan
+ini alih-alih menjadi tautan kelima. Empat pertanyaan HRD di dokumen itu masih
+menunggu jawaban.
 
 ### Nama test disamarkan di layar kandidat
 

@@ -61,6 +61,16 @@ export default async function LowonganPage() {
           orderBy: { sequence: 'asc' },
           select: { formId: true },
         },
+        /**
+         * User departemen pengguna. Yang MATI ikut dimuat — layarnya
+         * menampilkannya sebagai baris redup yang bisa dihidupkan lagi, dan
+         * menyembunyikannya berarti HRD menambah orang yang sama lalu ditolak
+         * karena alamatnya kembar.
+         */
+        users: {
+          orderBy: { nama: 'asc' },
+          select: { id: true, nama: true, email: true, peran: true, isActive: true },
+        },
         _count: { select: { applications: true, sessions: true } },
       },
     }),
@@ -101,6 +111,13 @@ export default async function LowonganPage() {
       kode: t.testCode,
       nama: t.test.name,
       aktif: t.test.isActive,
+    })),
+    users: p.users.map((u) => ({
+      id: u.id,
+      nama: u.nama,
+      email: u.email,
+      peran: u.peran,
+      aktif: u.isActive,
     })),
     naskahId: p.naskahId,
     naskahJudul: p.naskahId

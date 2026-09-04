@@ -314,6 +314,10 @@ model Position {
   /// Paket form: pertanyaan lanjutan & penilaian kompetensi, urut.
   screeningForms PositionScreeningForm[]
 
+  /// Orang dari departemen pengguna yang berhak menerima hasil tes kandidat
+  /// lowongan ini. Lihat PositionUser.
+  users PositionUser[]
+
   applications Application[]
   sessions     TestSession[]
   screenings   ScreeningSubmission[]
@@ -589,7 +593,7 @@ model ScreeningForm {
   id String @id @default(cuid())
 
   /// Lihat catatan pada `AgreementDoc.akarId` — persis sama.
-  akarId String?       @map("akar_id")
+  akarId String?        @map("akar_id")
   akar   ScreeningForm? @relation("VersiForm", fields: [akarId], references: [id], onDelete: Restrict)
 
   versiLain ScreeningForm[] @relation("VersiForm")
@@ -977,6 +981,138 @@ model Candidate {
   @@map("candidates")
 }
 
+/// Orang dari departemen pengguna ("user") pada satu lowongan.
+///
+/// Merekalah yang menerima hasil tes kandidat lewat tautan tanpa login, dan
+/// nanti mengisi penilaian interview lewat tautan yang sama.
+///
+/// TABEL, bukan kolom teks di Position: satu lowongan bisa punya beberapa user
+/// (manajer + calon atasan langsung), dan tiap orang harus punya BARIS SENDIRI
+/// karena alamatnya adalah identitas penilainya — tautan hasil diterbitkan satu
+/// per orang, dan penilaian yang masuk harus bisa ditunjuk pemiliknya.
+/// Menyimpannya sebagai satu kolom berisi alamat yang dipisah koma membuat
+/// pertanyaan "ini pendapat siapa" tidak bisa dijawab.
+///
+/// Melekat pada LOWONGAN, bukan pada kandidat: yang menentukan siapa user-nya
+/// adalah posisi yang dilamar, bukan orangnya. Dengan begitu HRD memilih dari
+/// daftar alih-alih mengetik alamat setiap kali — dan alamat yang diketik
+/// berulang kali adalah alamat yang cepat atau lambat salah ketik, lalu hasil
+/// psikometri seseorang berangkat ke orang yang tidak dikenal.
+model PositionUser {
+  id String @id @default(cuid())
+
+  positionId String   @map("position_id")
+  position   Position @relation(fields: [positionId], references: [id], onDelete: Cascade)
+
+  nama  String
+  email String
+  /// Jabatan/keterangan singkat, mis. "Manajer Operasional". Boleh kosong.
+  peran String?
+
+  /// Baris yang dimatikan tidak dihapus: tautan hasil yang sudah terbit
+  /// merujuknya, dan pertanyaan "waktu itu dikirim ke siapa" datang belakangan.
+  isActive Boolean @default(true) @map("is_active")
+
+  /// Tautan hasil yang pernah diterbitkan untuk orang ini.
+  tautan ResultLink[]
+
+  createdById String?  @map("created_by_id")
+  createdBy   HrdUser? @relation("PositionUserDibuat", fields: [createdById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  /// Satu orang satu baris per lowongan. Alamat kembar berarti dua tautan untuk
+  /// orang yang sama, dan salah satunya pasti ada yang lupa dibuka.
+  @@unique([positionId, email])
+  @@index([positionId])
+  @@map("position_users")
+}
+
+/// Tautan hasil tes untuk user — tanpa login, satu per orang per kandidat.
+///
+/// ## Isinya DIBACA LANGSUNG, tidak dibekukan
+///
+/// Menyimpang dari ScreeningSubmission, yang membekukan naskah dan daftar
+/// pertanyaannya saat tautan diterbitkan. Menyimpangnya beralasan: yang
+/// dibekukan di sana PERTANYAAN — supaya jawaban dua pelamar bisa disandingkan.
+/// Di sini yang ditampilkan HASIL, dan hasil harus terbaca sebagaimana adanya
+/// sekarang.
+///
+/// Itu pula yang memenuhi aturan HRD (4 September 2026): hasil dikirim bertahap
+/// — psikotes dulu, ujian tulis menyusul — dan kiriman kedua HARUS ikut memuat
+/// yang pertama. Kalau isinya dibekukan, "kumulatif" harus dijahit tangan dan
+/// tiap pengiriman jadi tautan baru yang mematikan yang lama; user yang membuka
+/// surat pertama menemukan halaman mati tepat saat ia hendak membacanya.
+///
+/// Jadi: SATU tautan per orang per sesi, diterbitkan sekali, dikirim
+/// berkali-kali. Pengiriman kedua cuma surat pemberitahuan.
+///
+/// ## Kuncinya bukan kunci sesi tes
+///
+/// Diturunkan dari CANDIDATE_TOKEN_SECRET lewat satu lapis HMAC berlabel
+/// tetap — pola yang sama dengan src/lib/screening-token.ts. Jalur otentikasi
+/// KEEMPAT, sesudah kandidat, screening, dan HRD.
+model ResultLink {
+  id String @id @default(cuid())
+
+  testSessionId String      @map("test_session_id")
+  testSession   TestSession @relation(fields: [testSessionId], references: [id], onDelete: Cascade)
+
+  /// Siapa penerimanya. Identitas penilainya melekat di sini, BUKAN pada kotak
+  /// isian nama di halamannya — yang membuka tautan A adalah user A, titik.
+  positionUserId String       @map("position_user_id")
+  positionUser   PositionUser @relation(fields: [positionUserId], references: [id], onDelete: Restrict)
+
+  /// Alamat & nama DISALIN saat tautan diterbitkan.
+  ///
+  /// Bukan kelebihan: kalau nanti barisnya di daftar user disunting — orangnya
+  /// pindah bagian, alamatnya berganti — pertanyaan "waktu itu dikirim ke mana"
+  /// tetap bisa dijawab. Yang dipakai mengirim ULANG tetap yang tersimpan di
+  /// sini, karena tautannya memang milik alamat itu.
+  email String
+  nama  String
+
+  /// Bagian publik tautan: /u/[tokenId].[signature]
+  tokenId      String @unique @map("token_id")
+  /// SHA-256 dari signature. Signature aslinya tidak pernah disimpan.
+  tokenHash    String @map("token_hash")
+  tokenVersion Int    @default(1) @map("token_version")
+
+  /// Setelah ini tautannya mati. Ditentukan HRD.
+  expiresAt DateTime  @map("expires_at")
+  /// Dimatikan lebih awal oleh HRD. Kosong = masih berlaku sampai expiresAt.
+  revokedAt DateTime? @map("revoked_at")
+
+  /// Kapan hasil terakhir dikirimkan lewat tautan ini.
+  ///
+  /// Disimpan supaya layar bisa mengatakan "sudah dikirim 4 Sep" tanpa
+  /// menelusuri catatan surat — dan supaya HRD tahu apakah kiriman keduanya
+  /// benar-benar membawa sesuatu yang baru.
+  lastSentAt DateTime? @map("last_sent_at")
+
+  /// Jejak akses, pola yang sama dengan screening_submissions.
+  ///
+  /// firstAccessAt dipisah karena "belum pernah dibuka" adalah satu-satunya
+  /// pertanda awal bahwa tautannya tidak sampai. Membuka tautan TIDAK mengubah
+  /// apa pun selain kedua kolom ini — pemindai antivirus membuka setiap tautan
+  /// di dalam pesan sebelum orangnya sempat membaca.
+  firstAccessAt DateTime? @map("first_access_at")
+  lastAccessAt  DateTime? @map("last_access_at")
+
+  createdById String?  @map("created_by_id")
+  createdBy   HrdUser? @relation("ResultLinkDibuat", fields: [createdById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  /// Satu tautan per orang per sesi. Inilah yang membuat pengiriman kedua
+  /// memakai tautan yang SAMA alih-alih menerbitkan yang baru.
+  @@unique([testSessionId, positionUserId])
+  @@index([testSessionId])
+  @@map("result_links")
+}
+
 /// Satu paket pengerjaan test untuk satu kandidat, diakses via link unik tanpa login.
 model TestSession {
   id String @id @default(cuid())
@@ -1008,18 +1144,18 @@ model TestSession {
   /// adalah pengiriman yang GAGAL: HRD menyalin linknya lalu mengirim sendiri
   /// keesokan harinya, dan tanpa perhitungan ulang kandidat menerima link tujuh
   /// hari yang sisanya tinggal enam.
-  expiresAt   DateTime  @map("expires_at")
+  expiresAt    DateTime  @map("expires_at")
   /// Berapa hari link ini berlaku, disimpan supaya expiresAt bisa dihitung ulang
   /// saat pengiriman berhasil — bukan sekadar diperpanjang menebak-nebak.
-  validForDays Int      @default(7) @map("valid_for_days")
+  validForDays Int       @default(7) @map("valid_for_days")
   /// Kapan undangannya benar-benar terkirim. Kosong = belum pernah sampai.
   ///
   /// Hanya diisi SEKALI, pada pengiriman pertama yang berhasil. Kalau kiriman
   /// ulang ikut mengisinya, tombol "kirim ulang" berubah jadi perpanjangan masa
   /// berlaku tanpa batas — dan itu bukan keputusan yang boleh diambil diam-diam.
-  linkSentAt  DateTime? @map("link_sent_at")
-  startedAt   DateTime? @map("started_at")
-  completedAt DateTime? @map("completed_at")
+  linkSentAt   DateTime? @map("link_sent_at")
+  startedAt    DateTime? @map("started_at")
+  completedAt  DateTime? @map("completed_at")
 
   /// Jejak akses kandidat untuk investigasi kalau ada sengketa.
   lastAccessIp        String?   @map("last_access_ip")
@@ -1036,13 +1172,13 @@ model TestSession {
   ///
   /// Melekat pada sesi, bukan pada satu hasil test, karena keputusannya
   /// diambil setelah membaca seluruh test yang dikerjakan orang itu.
-  hiringDecision   HiringDecision? @map("hiring_decision")
+  hiringDecision HiringDecision? @map("hiring_decision")
   /// Alasan keputusan. Wajib diisi untuk keputusan menolak — supaya bisa
   /// dijawab kalau pelamar bertanya, dan supaya polanya bisa ditinjau.
-  decisionNote     String?         @map("decision_note")
-  decidedById      String?         @map("decided_by_id")
-  decidedBy        HrdUser?        @relation("SessionDecisions", fields: [decidedById], references: [id], onDelete: SetNull)
-  decidedAt        DateTime?       @map("decided_at")
+  decisionNote   String?         @map("decision_note")
+  decidedById    String?         @map("decided_by_id")
+  decidedBy      HrdUser?        @relation("SessionDecisions", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt      DateTime?       @map("decided_at")
 
   // --- Jadwal interview (hanya untuk keputusan INTERVIEW) ---
   //
@@ -1088,6 +1224,8 @@ model TestSession {
   reviewLogs   ReviewLog[]
   applications Application[]
   deliveries   MailDelivery[]
+  /// Tautan hasil tanpa login untuk user departemen pengguna.
+  resultLinks  ResultLink[]
   /// Tahap setelah interview. Baru ada begitu hasil wawancara dicatat.
   progress     HiringProgress?
 
@@ -1156,7 +1294,7 @@ model HiringProgress {
   /// Tanggal masuk yang BENAR-BENAR terjadi. Sengaja terpisah dari tanggal yang
   /// direncanakan: selisih keduanya, dan kekosongannya, yang menunjukkan berapa
   /// sering hari pertama bergeser atau batal.
-  onboardingJoinedOn  DateTime?         @db.Date @map("onboarding_joined_on")
+  onboardingJoinedOn  DateTime?         @map("onboarding_joined_on") @db.Date
   onboardingNote      String?           @map("onboarding_note")
 
   updatedById String?  @map("updated_by_id")
@@ -1317,9 +1455,9 @@ model TestAttempt {
   durationSeconds Int @map("duration_seconds")
 
   /// Di-set server saat kandidat menekan "Mulai".
-  startedAt   DateTime? @map("started_at")
+  startedAt  DateTime? @map("started_at")
   /// = startedAt + durationSeconds. SATU-SATUNYA sumber kebenaran waktu habis.
-  deadlineAt  DateTime? @map("deadline_at")
+  deadlineAt DateTime? @map("deadline_at")
 
   /// Benih penyusun soal, untuk test yang soalnya diacak per kandidat
   /// (Kraepelin bentuk kotak, 28 Agustus 2026).
@@ -1341,7 +1479,7 @@ model TestAttempt {
   ///
   /// TIDAK pernah dikirim ke browser. Yang dikirim kotak yang sudah jadi; benih
   /// yang bocor lebih awal memungkinkan seluruh 130 jawaban dihitung di muka.
-  soalSeed Int? @map("soal_seed")
+  soalSeed    Int?      @map("soal_seed")
   submittedAt DateTime? @map("submitted_at")
 
   /// True kalau submit dipaksa server karena deadline terlewat.
@@ -1395,7 +1533,7 @@ model AttemptSection {
   /// memperbarui berkas data tidak boleh mengubah bagian yang sedang berjalan.
   durationSeconds Int @map("duration_seconds")
 
-  startedAt DateTime @default(now()) @map("started_at")
+  startedAt  DateTime @default(now()) @map("started_at")
   /// = startedAt + durationSeconds. Satu-satunya sumber kebenaran waktu habis
   /// untuk bagian ini.
   deadlineAt DateTime @map("deadline_at")
@@ -1750,16 +1888,18 @@ model HrdUser {
   isActive     Boolean   @default(true) @map("is_active")
   lastLoginAt  DateTime? @map("last_login_at")
 
-  createdSessions     TestSession[]
-  decidedSessions     TestSession[] @relation("SessionDecisions")
+  createdSessions      TestSession[]
+  decidedSessions      TestSession[]         @relation("SessionDecisions")
   reviewLogs           ReviewLog[]
-  handledApplications  Application[] @relation("ApplicationHandled")
-  importedApplications Application[] @relation("ApplicationImported")
-  hiringProgress       HiringProgress[] @relation("HiringProgressUpdates")
+  handledApplications  Application[]         @relation("ApplicationHandled")
+  importedApplications Application[]         @relation("ApplicationImported")
+  hiringProgress       HiringProgress[]      @relation("HiringProgressUpdates")
   screeningForms       ScreeningForm[]
   agreementDocs        AgreementDoc[]
   screeningIssued      ScreeningSubmission[] @relation("ScreeningIssued")
   screeningReviewed    ScreeningSubmission[] @relation("ScreeningReviewed")
+  positionUsersDibuat  PositionUser[]        @relation("PositionUserDibuat")
+  resultLinksDibuat    ResultLink[]          @relation("ResultLinkDibuat")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -1901,8 +2041,8 @@ model Application {
   /// impor ulang tidak pernah menggandakan lamaran yang sama.
   externalId String @map("external_id")
 
-  applicantEmail  String   @map("applicant_email")
-  applicantName   String?  @map("applicant_name")
+  applicantEmail  String    @map("applicant_email")
+  applicantName   String?   @map("applicant_name")
   phone           String?
   /// Posisi yang dilamar, APA ADANYA dari sumbernya. Ada di CSV Glints; email
   /// biasa jarang memuatnya.
@@ -1910,11 +2050,11 @@ model Application {
   /// Tetap disimpan walau `positionId` sudah terisi — kalau pemetaan ke daftar
   /// lowongan ternyata keliru, ini satu-satunya jejak yang bisa dipakai
   /// menelusuri asalnya.
-  positionApplied String?  @map("position_applied")
+  positionApplied String?   @map("position_applied")
   /// Lowongan yang sama dalam bentuk baku, dipakai untuk penghitungan.
-  positionId      String?  @map("position_id")
+  positionId      String?   @map("position_id")
   position        Position? @relation(fields: [positionId], references: [id], onDelete: SetNull)
-  receivedAt      DateTime @map("received_at")
+  receivedAt      DateTime  @map("received_at")
 
   subject  String?
   /// Isi email dalam teks polos, atau catatan pelamar dari sumber lain.
@@ -2032,6 +2172,16 @@ enum JenisSurat {
   /// menyisipkannya di tengah menuntut enum-nya dibuat ulang beserta seluruh
   /// kolom yang memakainya.
   TAUTAN_SCREENING
+  /// Hasil tes kandidat untuk user departemen pengguna, berisi tautan tanpa
+  /// login. Dikirim bertahap: psikotes dulu, ujian tulis menyusul.
+  ///
+  /// Nilainya ada supaya kegagalannya punya tempat di "Surat belum terkirim" —
+  /// surat yang tidak sampai berarti user memutuskan tanpa membaca hasil tes,
+  /// dan tidak ada satu pun layar yang akan menyebutkannya.
+  ///
+  /// Di EKOR daftar, aturan yang sama dengan TAUTAN_SCREENING: urutan nilai
+  /// enum Postgres menentukan hasil ORDER BY.
+  HASIL_KE_USER
 }
 
 enum StatusKirim {
@@ -2067,7 +2217,7 @@ model MailDelivery {
   status StatusKirim
 
   /// Berapa kali sudah dicoba, termasuk yang gagal.
-  percobaan Int @default(1)
+  percobaan Int     @default(1)
   /// Pesan apa adanya dari server email saat gagal. Kosong kalau berhasil.
   alasan    String?
   /// BELUM_DIATUR | DIMATIKAN | GAGAL — memisahkan "belum dikonfigurasi" dari

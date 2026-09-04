@@ -8,6 +8,7 @@ import { IconUnduh } from '../_ui/Icons';
 import Modal from '../_ui/Modal';
 import TinjauJawaban from '../_ui/TinjauJawaban';
 import TinjauHasilTes, { type HasilSesi } from '../_ui/TinjauHasilTes';
+import KirimHasilUser from '../_ui/KirimHasilUser';
 import JadwalInterview, { type JadwalSesi } from '../_ui/JadwalInterview';
 import type { BarisJawaban } from '@/lib/screening-tampil';
 import { keadaanScreening, type KeadaanScreening } from '@/lib/screening';
@@ -325,6 +326,7 @@ type Tindakan =
   | 'BUAT_LINK'
   | 'KIRIM_TES'
   | 'TINJAU_HASIL'
+  | 'KIRIM_HASIL_USER'
   | 'ATUR_JADWAL'
   | 'BUKA_SESI'
   | 'BUKA_KEMBALI'
@@ -366,7 +368,21 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
    * membuat orang menekan yang mana saja lalu kehilangan antrean yang sedang
    * dikerjakannya.
    */
-  PSIKOTES: ['TINJAU_HASIL', 'BUKA_KEMBALI'],
+  /**
+   * 'KIRIM_HASIL_USER' ada di SINI dan di Tes teknis, dan hanya di keduanya
+   * (4 September 2026).
+   *
+   * Itulah dua tahap yang hasilnya memang dikirim ke user departemen pengguna,
+   * dan bukan kebetulan keduanya: hasilnya dikirim BERTAHAP — psikotes dulu,
+   * ujian tulis menyusul lewat tautan yang sama.
+   *
+   * Tidak ditaruh di tab Interview ke belakang: di sana hasilnya sudah lama
+   * dikirim, dan tombol yang masih terpampang mengundang kiriman kedua yang
+   * tidak membawa apa-apa. Kalau user memang kehilangan tautannya, jalan yang
+   * benar mengirim ulang dari tab ini — tautannya sama, jadi tidak ada yang
+   * mati.
+   */
+  PSIKOTES: ['TINJAU_HASIL', 'KIRIM_HASIL_USER', 'BUKA_KEMBALI'],
   /**
    * Tab TES TEKNIS — TOMBOL KIRIM & TINJAUNYA MENYUSUL di langkah 2 & 3.
    *
@@ -384,7 +400,7 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
   // dan form kandidat sekarang baru berangkat bersama undangan interview — jadi
   // di tab ini tautannya belum ada sama sekali. Yang menggantikannya
   // 'TINJAU_HASIL', yang memang memuat semuanya.
-  TES_TEKNIS: ['KIRIM_UJIAN', 'TINJAU_HASIL', 'BUKA_SESI'],
+  TES_TEKNIS: ['KIRIM_UJIAN', 'TINJAU_HASIL', 'KIRIM_HASIL_USER', 'BUKA_SESI'],
   /**
    * Tab INTERVIEW punya SATU tombol pengiriman, bukan dua (29 Agustus 2026).
    *
@@ -846,6 +862,18 @@ export default function LamaranList({
                  * tombol berlatar penuh di satu menu membuat orang menekan
                  * yang mana saja.
                  */}
+                {/* Tombol pendamping, BUKAN berlatar penuh: tindakan utama di
+                    kedua tab ini tetap meninjau hasilnya sendiri. Dua tombol
+                    berlatar penuh di satu menu membuat orang menekan yang mana
+                    saja. */}
+                {it.testSessionId && bolehDiTab('KIRIM_HASIL_USER') && (
+                  <button
+                    onClick={() => setKirimHasilFor(it.testSessionId!)}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
+                  >
+                    Kirim hasil ke user
+                  </button>
+                )}
                 {it.testSessionId && bolehDiTab('TINJAU_HASIL') && (
                   <button
                     onClick={() => bukaHasil(it.testSessionId!, it.tab)}
@@ -1122,6 +1150,8 @@ export default function LamaranList({
   // berpindah, antrean yang sedang dikerjakan hilang dan orang berikutnya harus
   // dicari lagi dari awal. Alasan memuatnya saat dibuka sama dengan di atas.
   const [hasilFor, setHasilFor] = useState<string | null>(null);
+  /** Sesi yang hasilnya sedang dikirim ke user. Null = jendelanya tertutup. */
+  const [kirimHasilFor, setKirimHasilFor] = useState<string | null>(null);
   const [hasilSesi, setHasilSesi] = useState<HasilSesi | null>(null);
   const [hasilError, setHasilError] = useState<string | null>(null);
   /**
@@ -3488,6 +3518,20 @@ export default function LamaranList({
             <p className="m-5 text-sm text-slate-500">Membaca jawabannya…</p>
           )}
         </Modal>
+      )}
+
+      {/* --------------------------------------- Jendela "Kirim hasil ke user" */}
+      {kirimHasilFor && (
+        <KirimHasilUser
+          sessionId={kirimHasilFor}
+          tutup={() => {
+            setKirimHasilFor(null);
+            /* Daftar dibaca ulang: keadaan tautan tiap user berubah setelah
+               dikirim, dan yang tertinggal di layar akan mengajak HRD
+               mengirimnya lagi. */
+            router.refresh();
+          }}
+        />
       )}
 
       {/* ------------------------------------ Jendela "Tinjau hasil psikotes" */}

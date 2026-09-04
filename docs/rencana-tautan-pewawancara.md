@@ -1,14 +1,82 @@
-# Tautan pewawancara — rencana, belum dikerjakan
+# Tautan pewawancara — rencana
 
-**Keadaan: RANCANGAN. Belum ada satu baris kode pun.** Dibahas 30–31 Agustus
-2026. Berkas ini mencatat apa yang sudah disepakati, apa yang masih terbuka, dan
+**Keadaan: SEPARUH SUDAH DIKERJAKAN** (4 September 2026). Bagian membacanya
+sudah jalan sebagai tautan hasil untuk user; yang tersisa form penilaiannya.
+Dibahas 30–31 Agustus 2026, diubah 4 September 2026.
+
+Berkas ini mencatat apa yang sudah disepakati, apa yang masih terbuka, dan
 **alasan** tiap keputusan — supaya pembahasan berikutnya tidak mengulang dari
 nol.
 
-Jangan mengerjakannya sebelum bagian "Yang masih menunggu keputusan HRD" di
-bawah terjawab.
+Jangan mengerjakan FORM PENILAIANNYA sebelum bagian "Yang masih menunggu
+keputusan HRD" di bawah terjawab. Bagian membacanya sudah jalan.
 
 ---
+
+## PEMBARUAN 4 September 2026 — separuhnya sudah dikerjakan
+
+Bagian **BACA** dari rancangan ini sudah jadi, tapi bukan sebagai tautan
+pewawancara: ia jadi **tautan hasil untuk user** (`/u/[token]`), yang dikirim
+HRD dari tab Psikotes & Tes teknis. Rinciannya di `CLAUDE.md` bagian "Hasil tes
+dikirim ke USER, tanpa login".
+
+Tiga keputusan HRD yang mengubah rancangan di bawah:
+
+| | Rancangan lama | Yang berlaku sekarang |
+|---|---|---|
+| Kapan tautannya terbit | saat interview dijadwalkan | **kapan pun ada hasilnya**, sejak tahap psikotes |
+| Identitas penerimanya | dari `interviewGuests` | dari **daftar user per lowongan** (`position_users`) |
+| Isinya | dibekukan saat terbit | **dibaca langsung**, jadi kumulatif dengan sendirinya |
+
+Yang terakhir itu yang paling menentukan, dan ia menjawab permintaan HRD
+"kalau dikirim saat kandidat sudah di tes teknis, hasilnya juga meliputi
+psikotes" **tanpa satu baris pun kode penggabungan**: halamannya memang selalu
+menampilkan apa yang ada sekarang.
+
+Yang **masih berlaku apa adanya**: satu tautan satu orang, kunci diturunkan,
+form kandidat tidak ikut, peringatan ipsatif wajib, akses dicatat, dan
+pewawancara tidak memindahkan siapa pun di corong.
+
+Yang **tinggal dikerjakan**: form penilaiannya — nilai 1–10, alasan,
+rekomendasi. Ia menempel pada tautan yang **sudah ada**, muncul begitu orang itu
+dijadwalkan interview. Bukan tautan kelima, dan bukan tabel tautan kedua.
+
+Keempat pertanyaan di bagian "Yang masih menunggu keputusan HRD" **masih
+menunggu**, dan semuanya hanya menyangkut form penilaian itu — bukan bagian yang
+sudah jalan.
+
+---
+
+### Catatan HRD 4 September 2026 — daftar user MENGISI kotak tamu interview
+
+**Belum dikerjakan. Dicatat supaya tidak hilang.**
+
+Saat HRD menjadwalkan interview, kotak alamat pewawancara (`interviewGuests`)
+**terisi sendiri dari daftar user lowongan itu** — orang yang sama, yang sudah
+menerima hasil tesnya.
+
+Kenapa masuk akal: keduanya menunjuk orang yang sama. User departemen pengguna
+yang dikirimi hasil psikotes adalah orang yang akan mewawancarai, dan sekarang
+alamatnya diketik dua kali — sekali saat ditambahkan ke daftar user, sekali lagi
+saat menjadwalkan. Ketikan kedua itu yang bisa salah, dan yang salah di sana
+membuat pewawancara tidak menerima undangannya sama sekali.
+
+Tiga hal yang harus dijaga saat mengerjakannya, dan ketiganya sudah terlihat
+dari sekarang:
+
+- **TERISI, bukan TERKUNCI.** Tamu interview tidak selalu sama dengan daftar
+  user: kadang ada atasan yang ikut sekali, kadang salah satu user berhalangan.
+  Kotaknya harus tetap bisa disunting — yang dihemat ketikan, bukan keputusan.
+- **Yang NONAKTIF tidak ikut**, sama seperti saat mengirim hasil. Baris yang
+  dinonaktifkan tetap ada demi jejak tautan lama; memasukkannya ke undangan
+  berarti mengundang orang yang sudah tidak menangani lowongan itu.
+- **Tautan hasilnya DIPAKAI ULANG, bukan diterbitkan lagi.** Orang itu sudah
+  punya tautan untuk kandidat ini sejak tahap psikotes; menerbitkan yang kedua
+  akan mematikan yang pertama, dan yang menyimpan surat lama menemukan halaman
+  mati. `ResultLink` sudah unik per (sesi, user) justru untuk ini.
+
+Ini juga yang menyambungkan kedua bagian rancangan ini: begitu jadwalnya ada,
+tautan yang SAMA menampilkan form penilaiannya.
 
 ## Masalah yang dijawab
 

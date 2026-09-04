@@ -585,3 +585,104 @@ export function kirimUji(ke: string): Promise<HasilKirim> {
 export function statusPengiriman() {
   return { smtpSiap: readSmtpEnv() !== null, penolakanMenyala: penolakanAktif() };
 }
+
+/**
+ * Hasil tes kandidat untuk USER departemen pengguna.
+ *
+ * Dikirim bertahap: psikotes lebih dulu, ujian tulis menyusul. Tautannya SAMA
+ * setiap kali — halamannya membaca hasil terkini, jadi kiriman kedua otomatis
+ * ikut memuat yang pertama. Karena itu surat ini menyebutkan apa yang BARU,
+ * bukan berpura-pura ini kiriman pertama.
+ *
+ * Peringatan ipsatif ikut DI SURATNYA, tidak cuma di halamannya. Sebagian orang
+ * membaca surat lalu meneruskannya tanpa pernah membuka tautannya, dan
+ * peringatan yang cuma ada di balik tautan tidak menolong siapa pun di situ.
+ */
+export async function kirimHasilKeUser(args: {
+  ke: string;
+  /** Nama user penerimanya, bukan nama kandidat. */
+  nama: string | null;
+  namaKandidat: string;
+  posisi: string | null;
+  link: string;
+  berlakuSampai: Date;
+  /** Bagian yang sudah bisa dibaca sekarang, mis. ["Hasil psikotes"]. */
+  bagian: string[];
+  /** Bagian yang BARU sejak kiriman terakhir. Kosong = kiriman pertama. */
+  bagianBaru: string[];
+  /** Peringatan ipsatif, dari `src/lib/hasil-user.ts` — bukan diketik ulang. */
+  peringatan: string;
+}): Promise<HasilKirim> {
+  const sapaan = args.nama?.trim() ? `Yth. ${args.nama.trim()},` : 'Yth. Bapak/Ibu,';
+  const posisi = args.posisi?.trim() ? ` untuk posisi ${args.posisi.trim()}` : '';
+  const batas = new Intl.DateTimeFormat('id-ID', {
+    dateStyle: 'full',
+    timeStyle: 'short',
+    timeZone: 'Asia/Jakarta',
+  }).format(args.berlakuSampai);
+
+  const susulan = args.bagianBaru.length > 0 && args.bagianBaru.length < args.bagian.length;
+
+  return kirim({
+    ke: args.ke,
+    perihal: `Hasil Tes Kandidat: ${args.namaKandidat} — Infarm`,
+    teks: [
+      sapaan,
+      '',
+      susulan
+        ? `Ada hasil tambahan untuk kandidat ${args.namaKandidat}${posisi}:`
+        : `Berikut hasil tes kandidat ${args.namaKandidat}${posisi}:`,
+      '',
+      ...(susulan ? args.bagianBaru : args.bagian).map((b) => `  - ${b}`),
+      '',
+      ...(susulan
+        ? [
+            'Tautannya sama dengan yang kami kirim sebelumnya, dan sekarang sudah',
+            'memuat seluruh hasil yang tersedia — termasuk yang terdahulu:',
+          ]
+        : ['Silakan buka tautan berikut untuk membacanya:']),
+      '',
+      args.link,
+      '',
+      'Tautan ini tidak memerlukan login. Bapak/Ibu bisa membukanya langsung.',
+      '',
+      `Berlaku sampai ${batas} WIB. Kalau ada hasil tahap berikutnya, kami kirimkan`,
+      'lagi lewat tautan yang sama.',
+      '',
+      'PENTING — cara membaca angkanya:',
+      '',
+      ...bungkus(args.peringatan, 72).map((baris) => `  ${baris}`),
+      '',
+      'Tautan ini berisi data pribadi pelamar dan khusus untuk Bapak/Ibu.',
+      'Mohon tidak diteruskan kepada orang lain.',
+      '',
+      'Hormat kami,',
+      'Tim Rekrutmen Infarm',
+      '',
+      '---',
+      'Email ini dikirim otomatis oleh sistem rekrutmen Infarm.',
+    ].join('\n'),
+  });
+}
+
+/**
+ * Memotong satu paragraf panjang jadi baris-baris pendek.
+ *
+ * Suratnya teks polos, dan paragraf tanpa potongan tampil sebagai satu baris
+ * yang menggantung jauh ke kanan di sebagian aplikasi email.
+ */
+function bungkus(teks: string, lebar: number): string[] {
+  const kata = teks.split(/\s+/).filter(Boolean);
+  const baris: string[] = [];
+  let sekarang = '';
+  for (const k of kata) {
+    if (sekarang === '') sekarang = k;
+    else if (`${sekarang} ${k}`.length <= lebar) sekarang = `${sekarang} ${k}`;
+    else {
+      baris.push(sekarang);
+      sekarang = k;
+    }
+  }
+  if (sekarang !== '') baris.push(sekarang);
+  return baris;
+}
