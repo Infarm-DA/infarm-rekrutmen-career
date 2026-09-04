@@ -8,6 +8,140 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 4 September 2026
 
+### Pesan undangan ditinjau HRD sebelum dikirim
+
+Kotak baru di kaki formulir **Input lamaran → Ketik manual**, muncul hanya pada
+tahap Psikotes — hanya di sana ada tautan yang dikirim. Isinya naskah yang
+benar-benar akan berangkat, dan HRD boleh menyuntingnya.
+
+Sebelum ini naskahnya disusun aplikasi lalu berangkat **tanpa pernah dilihat
+siapa pun**: satu-satunya cara HRD mengetahui bunyinya adalah menjadi kandidat
+sendiri, dan surat yang sudah berangkat tidak bisa ditarik kembali.
+
+Aturannya `src/lib/naskah-undangan.ts`, **murni**, diuji `npm run cek:undangan`.
+
+#### Penanda `{{link}}` — dan kenapa harus ada
+
+Tautan tesnya **belum ada** saat naskahnya ditinjau: ia baru diterbitkan server
+setelah tombol Simpan ditekan, dan tanda tangannya tidak pernah disimpan sehingga
+tidak bisa disusun lebih dulu di browser. Jadi yang disunting HRD adalah naskah
+bertanda `{{link}}`, dan server menggantinya tepat sebelum mengirim.
+
+Ikutan yang menguntungkan: pada jalur **email**, tautannya tidak pernah singgah
+di layar siapa pun — dan yang singgah di layar lebih mudah bocor.
+
+**Naskah tanpa penanda DITOLAK, bukan ditambal.** Ia undangan tes tanpa satu pun
+cara membuka tesnya, dan tidak ada error yang muncul di mana pun: kandidatnya
+cuma diam, lalu HRD mengira dia tidak berminat. Menambalnya sendiri — menempelkan
+tautan di ekor naskah — sama buruknya, karena HRD mengira ia menghapusnya dengan
+sengaja lalu kalimat penutupnya berbunyi ganjil.
+
+Diperiksa di layar **dan** di server (`periksaNaskahUndangan()`), dengan fungsi
+yang sama.
+
+#### Empat hal lain yang jangan diubah tanpa membaca ini
+
+- **Naskah bawaannya BUKAN salinan.** Jalur email memakai
+  `naskahUndanganTesEmail()` — fungsi yang sama dengan yang dipakai
+  `kirimUndanganTest()` di `mailer.ts`; jalur WhatsApp memakai `naskahTesWa()`
+  yang sudah ada, hanya dengan penanda sebagai ganti tautannya. Kalau layar
+  menyusun naskahnya sendiri, yang ditinjau HRD berbeda dari yang dikirim, dan
+  selisihnya baru ketahuan dari kandidat.
+- **Suntingan berhenti ditimpa begitu HRD mengetik satu huruf.** Selama belum
+  disentuh, naskahnya dihitung ulang tiap kali nama, posisi, atau masa berlakunya
+  berubah. Naskah yang berubah sendiri saat orang mengganti kotak lain adalah
+  pekerjaan yang hilang tanpa peringatan.
+- **Kaki surat "dikirim otomatis oleh sistem" tetap ditambahkan**, juga pada
+  naskah suntingan. Yang membalas ke alamat pengirimnya perlu tahu ia tidak
+  sedang membalas orang.
+- **Jalur WhatsApp tidak mengirim naskahnya ke server sama sekali.** Di sana
+  aplikasi tidak mengirim apa pun; naskahnya tinggal di browser sampai tombol
+  WhatsApp ditekan, lalu tautannya disisipkan di sana. Layar sesudah berhasil
+  memakai naskah yang **sudah ditinjau**, bukan menyusunnya ulang — kalau
+  disusun ulang, suntingan yang barusan diketik hilang tanpa ada yang
+  menyebutkannya.
+
+Naskahnya **tidak disimpan** di mana pun: ia berlaku untuk satu pengiriman saja.
+Pustaka template yang bisa dipakai ulang adalah pekerjaan tersendiri — lihat
+`docs/rencana-pengembangan.md`.
+
+### Nama test disamarkan di layar kandidat
+
+Ditetapkan HRD 4 September 2026. Kandidat tidak lagi melihat nama aslinya:
+
+| Kode | HRD | Kandidat |
+|---|---|---|
+| `PAPI` | Tes PAPI Kostick | **Tes A** |
+| `DISC` | Tes DISC | **Tes B** |
+| `BELBIN` | Tes Belbin Team Roles | **Tes C** |
+| `KRAEPELIN_KOTAK` | Tes Kraepelin | **Tes Kerja A** |
+| `CFIT` | Tes CFIT | **Tes Kerja B** |
+
+Sebabnya: nama aslinya bisa dicari. "Kunci jawaban PAPI Kostick" dan "cara cepat
+Kraepelin" benar-benar beredar, dan kandidat yang menghafalnya menghasilkan
+angka yang tidak menggambarkan dirinya — **tanpa satu pun tanda bahwa itu
+terjadi**. Yang paling terpengaruh CFIT, karena IQ-nya memang dibuat untuk
+dibandingkan antar orang.
+
+Ini **penyamaran, bukan pengamanan**: yang mengenali tesnya dari bentuk soalnya
+tetap bisa. Yang dihalangi cuma jalan yang paling mudah, dan itu memang sudah
+cukup untuk sebagian besar orang.
+
+Aturannya `src/lib/nama-tes.ts`, **murni**, diuji `npm run cek:profil`.
+
+Empat hal yang jangan diubah tanpa membaca ini:
+
+- **`TestDefinition.name` TIDAK diubah.** Itu nama yang dipakai HRD di seluruh
+  layarnya; menggantinya berarti HRD kehilangan cara menyebut tesnya sendiri.
+  Yang ditambahkan cuma lapisan tampilan di sisi kandidat.
+- **Di kode, bukan di database.** Ini pemetaan tetap dari KODE test — bukan
+  angka psikometri, dan bukan sesuatu yang disusun HRD lewat layar. Kalau ia
+  kolom di `test_definitions`, mengubahnya menuntut migrasi atau importer, dan
+  yang paling mungkin terjadi adalah kolomnya kosong pada satu baris lalu nama
+  aslinya bocor tanpa ada yang menyadarinya.
+- **Kode yang belum didaftarkan TIDAK jatuh kembali ke nama aslinya** — itu
+  justru kebocoran yang hendak dicegah. Gantinya nomor urutnya di dalam sesi
+  ("Tes 4"). Test baru **wajib** didaftarkan namanya di `nama-tes.ts`.
+- **Dua kode Kraepelin, satu nama samaran.** Keduanya memang bernama sama di
+  layar HRD juga, dan hanya satu yang boleh aktif pada satu waktu.
+
+#### Layar HRD menyebut KEDUANYA
+
+`sebutanTesHrd()` menghasilkan "Tes Kraepelin (Tes Kerja A)". Dipakai di
+pemilih tes (Pemetaan lowongan, panel pembuatan link, Progress rekrutmen),
+`/hrd/tes`, halaman sesi, dan halaman hasil.
+
+Keduanya disebut, bukan salah satu: HRD bekerja dengan nama aslinya, tapi
+pertanyaan kandidat datang memakai nama samarannya — "Tes Kerja A saya
+bagaimana?" — dan tanpa pemetaan di layar, pertanyaan itu tidak bisa dijawab
+tanpa membuka kode.
+
+### Lamanya tes hanya muncul di layar pengerjaan
+
+Keputusan HRD 4 September 2026. Angka waktu sekarang **satu tempat saja**:
+hitungan mundur di halaman pengerjaannya.
+
+Yang dibuang:
+
+| Layar | Dulu |
+|---|---|
+| Daftar test di halaman pembuka kandidat | "Durasi 25 menit" per test |
+| Layar "Mulai test sekarang" | kotak **Durasi** |
+| Layar instruksi tiap bagian CFIT | "waktu 3 menit", "Hitungan 3 menit baru mulai…" |
+
+Sebelumnya angka itu muncul di tiga layar dengan tiga arti yang berbeda — dan
+pada CFIT ia bahkan **bukan lama tesnya** melainkan batas luar 45 menit, sehingga
+kandidat mengatur tempo untuk waktu yang tidak pernah ia punya.
+
+**Yang TETAP dikatakan: CARA waktunya berjalan.** Itu aturan main, bukan angka —
+waktu mulai saat tombol ditekan, menutup halaman tidak mereset, bagian CFIT yang
+habis tertutup selamanya, dan tidak ada tombol kirim. Membuang keterangan itu
+membuat kandidat kehilangan hal yang benar-benar perlu diketahuinya sebelum
+mulai.
+
+`durasiSebutan` pada `StartPanel` ikut dibuang — ia hanya ada untuk menyebut
+angka CFIT yang sekarang tidak disebut sama sekali.
+
 ### Formulir data diri kandidat: terisi sendiri, dan perubahannya berakibat
 
 Tiga isian pada `/t/[token]/profile` datang terisi dari apa yang sudah
@@ -67,10 +201,15 @@ Empat hal yang jangan diubah tanpa membaca ini:
 
 #### Pendidikan terakhir: dropdown, bukan ketikan bebas
 
-`S2 · S1 · D3 · D2 · D1 · SMA · Lainnya` — daftarnya dari HRD (4 September
-2026) dan **tidak ditambah sendiri**. Tidak ada S3 dan tidak ada D4 di sana;
-yang tidak tercantum masuk lewat "Lainnya" beserta keterangannya, dan justru
-itulah gunanya pilihan terakhir ada. `cek:profil` menguncinya.
+`SD · SMP · SMA/SMK · D1 · D2 · D3 · S1/D4 · S2 · S3 · Lainnya` — daftarnya
+dari HRD (4 September 2026) dan **tidak ditambah sendiri**. Yang tidak tercantum
+masuk lewat "Lainnya" beserta keterangannya, dan justru itulah gunanya pilihan
+terakhir ada. `cek:profil` menguncinya.
+
+**D4 digabung dengan S1, SMK digabung dengan SMA** — itu memang begitu di daftar
+HRD, bukan penyederhanaan kami. Keduanya setara jenjangnya, dan memisahkannya
+cuma membuat dua baris yang harus dijumlahkan lagi setiap kali ada yang
+menghitung pelamar per jenjang.
 
 Sebelumnya kotak isian bebas: "S1", "s1", "Sarjana", dan "Strata 1" jadi empat
 nilai berbeda untuk satu hal yang sama, tanpa satu error pun — yang muncul cuma

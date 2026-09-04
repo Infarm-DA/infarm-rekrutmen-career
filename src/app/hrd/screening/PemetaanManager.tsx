@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
+import { sebutanTesHrd } from '@/lib/nama-tes';
 
 /** Satu lowongan beserta pemetaannya yang berlaku sekarang. */
 export type BarisPemetaan = {
@@ -319,7 +320,7 @@ export default function PemetaanManager({
                         dicentang={dicentang}
                         urutan={urutan}
                         total={isi.testCodes.length}
-                        judul={t.nama}
+                        judul={sebutanTesHrd(t.nama, t.kode)}
                         /**
                          * Kode test TIDAK ditampilkan (2 September 2026,
                          * permintaan HRD). Ia nama untuk mesin — `KRAEPELIN_KOTAK`
@@ -606,7 +607,7 @@ export default function PemetaanManager({
                       const t = pilihanTest.find((x) => x.kode === k);
                       return (
                         <p key={k}>
-                          {i + 1}. {t?.nama ?? k}
+                          {i + 1}. {t ? sebutanTesHrd(t.nama, t.kode) : k}
                           {t && !t.aktif && <span className="text-amber-300"> ⚠ dimatikan</span>}
                         </p>
                       );

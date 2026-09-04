@@ -14,11 +14,20 @@
  */
 
 /**
- * Pilihan pendidikan terakhir, urut dari yang tertinggi.
+ * Pilihan pendidikan terakhir, urut dari yang terendah.
  *
- * Daftarnya dari HRD (4 September 2026) dan **tidak ditambah sendiri**. Tidak
- * ada S3 dan tidak ada D4 di sana; yang tidak tercantum masuk lewat "Lainnya"
- * beserta keterangannya, dan justru itulah gunanya pilihan terakhir ada.
+ * Daftarnya dari HRD (4 September 2026) dan **tidak ditambah sendiri**. Yang
+ * tidak tercantum masuk lewat "Lainnya" beserta keterangannya, dan justru itulah
+ * gunanya pilihan terakhir ada.
+ *
+ * **D4 digabung dengan S1, SMK digabung dengan SMA** — itu memang begitu di
+ * daftar HRD, dan bukan penyederhanaan kami. Keduanya setara jenjangnya, dan
+ * memisahkannya cuma membuat dua baris yang harus dijumlahkan lagi setiap kali
+ * ada yang menghitung pelamar per jenjang.
+ *
+ * Urutannya dari SD ke S3, bukan sebaliknya. Kebanyakan pelamar Infarm ada di
+ * tengah daftar, dan arah mana pun sama jauhnya — yang menentukan cuma
+ * kebiasaan membaca jenjang pendidikan dari yang paling rendah.
  *
  * Sengaja bukan kotak isian bebas seperti sebelumnya: "S1", "s1", "Sarjana",
  * dan "Strata 1" akan jadi empat nilai berbeda untuk satu hal yang sama, dan
@@ -26,12 +35,15 @@
  * kandidat yang tidak bisa disaring menurut pendidikannya.
  */
 export const PENDIDIKAN = [
-  { kunci: 'S2', label: 'S2' },
-  { kunci: 'S1', label: 'S1' },
-  { kunci: 'D3', label: 'D3' },
-  { kunci: 'D2', label: 'D2' },
+  { kunci: 'SD', label: 'SD' },
+  { kunci: 'SMP', label: 'SMP' },
+  { kunci: 'SMA/SMK', label: 'SMA/SMK' },
   { kunci: 'D1', label: 'D1' },
-  { kunci: 'SMA', label: 'SMA' },
+  { kunci: 'D2', label: 'D2' },
+  { kunci: 'D3', label: 'D3' },
+  { kunci: 'S1/D4', label: 'S1/D4' },
+  { kunci: 'S2', label: 'S2' },
+  { kunci: 'S3', label: 'S3' },
   { kunci: 'LAINNYA', label: 'Lainnya' },
 ] as const;
 

@@ -52,6 +52,7 @@
     "cek:hasil": "tsx scripts/cek-hasil.ts",
     "cek:masuk": "tsx scripts/cek-masuk-tahap.ts",
     "cek:profil": "tsx scripts/cek-profil.ts",
+    "cek:undangan": "tsx scripts/cek-undangan.ts",
     "posisi:rapikan": "tsx scripts/rapikan-posisi.ts",
     "tes:aktif": "tsx scripts/aktifkan-test.ts",
     "reset:lamaran": "tsx scripts/reset-lamaran.ts"

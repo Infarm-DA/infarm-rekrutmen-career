@@ -14,6 +14,7 @@ import type { CalculationStep } from '@/lib/scoring/types';
 import { TestType } from '@prisma/client';
 import ReviewActions from './ReviewActions';
 import { ProfilHasil } from '../../_ui/ProfilHasil';
+import { sebutanTesHrd } from '@/lib/nama-tes';
 
 export const dynamic = 'force-dynamic';
 
@@ -92,7 +93,7 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
           <h1 className="text-2xl font-semibold">
             {candidate?.fullName ?? 'Kandidat'}
             <span className="ml-2 text-base font-normal text-slate-500">
-              · {attempt.testDefinition.name}
+              · {sebutanTesHrd(attempt.testDefinition.name, attempt.testDefinition.code)}
             </span>
           </h1>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">

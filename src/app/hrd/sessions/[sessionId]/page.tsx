@@ -18,6 +18,7 @@ import { ExtraTimeButton, SessionActions } from './SessionActions';
 import { DecisionPanel } from './DecisionPanel';
 import { InterviewPanel } from './InterviewPanel';
 import { TahapanPanel } from './TahapanPanel';
+import { sebutanTesHrd } from '@/lib/nama-tes';
 
 export const dynamic = 'force-dynamic';
 
@@ -204,7 +205,7 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
           >
             <div>
               <p className="font-medium">
-                {a.sequence}. {a.testDefinition.name}
+                {a.sequence}. {sebutanTesHrd(a.testDefinition.name, a.testDefinition.code)}
               </p>
               <p className="text-xs text-slate-500">
                 {attemptStatusLabel[a.status]} · {a._count.responses} jawaban tersimpan

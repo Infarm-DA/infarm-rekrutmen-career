@@ -8,6 +8,7 @@ import {
   touchAccess,
   type SessionGuardError,
 } from '@/lib/candidate-session';
+import { namaUntukKandidat } from '@/lib/nama-tes';
 
 export const dynamic = 'force-dynamic';
 
@@ -83,10 +84,18 @@ export default async function SessionLandingPage({ params }: { params: { token: 
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-medium">
-                    {i + 2}. {attempt.testDefinition.name}
+                    {i + 2}. {namaUntukKandidat(attempt.testDefinition.code, i + 1)}
                   </p>
+                  {/* LAMANYA TES TIDAK DISEBUT DI SINI (4 September 2026,
+                      keputusan HRD). Yang tampil hanya keadaannya.
+
+                      Angka waktu cuma ada satu tempat sekarang: hitungan mundur
+                      di halaman pengerjaannya. Sebelumnya ia muncul di tiga
+                      layar dengan tiga arti yang berbeda — dan pada CFIT
+                      angkanya bahkan bukan lama tesnya melainkan batas luar 45
+                      menit, sehingga kandidat mengatur tempo untuk waktu yang
+                      tidak pernah ia punya. */}
                   <p className="text-sm text-slate-500">
-                    Durasi {Math.round(attempt.durationSeconds / 60)} menit ·{' '}
                     {finished
                       ? 'Selesai'
                       : attempt.status === AttemptStatus.IN_PROGRESS

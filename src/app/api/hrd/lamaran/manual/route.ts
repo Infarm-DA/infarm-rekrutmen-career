@@ -6,6 +6,10 @@ import { getApiHrdUser } from '@/lib/guards';
 import { DuplikatError, ImportError, createManualApplication } from '@/lib/applications';
 import { AksiLamaranError, tandaiLolosCv, terbitkanLinkTes } from '@/lib/lamaran-aksi';
 import { catatanMasuk, periksaMasukTahap, type TahapMasuk } from '@/lib/masuk-tahap';
+import {
+  periksaNaskahUndangan,
+  periksaPerihalUndangan,
+} from '@/lib/naskah-undangan';
 import { periksaSumber } from '@/lib/sumber-lamaran';
 
 export const dynamic = 'force-dynamic';
@@ -89,6 +93,18 @@ const bodySchema = z.object({
    */
   kirimEmail: z.boolean().default(true),
   /**
+   * Naskah undangan yang sudah ditinjau — dan kalau perlu disunting — HRD.
+   *
+   * Boleh kosong: pemanggil lama tidak mengirimkannya, dan naskah bawaannya
+   * dipakai apa adanya. Kalau diisi, ia WAJIB memuat `{{link}}` — lihat
+   * pemeriksaan di bawah.
+   *
+   * Hanya berarti pada jalur EMAIL. Pada jalur WhatsApp yang mengirim orangnya
+   * dari layar, jadi naskahnya tidak pernah sampai ke server sama sekali.
+   */
+  pesan: z.string().max(8000).optional(),
+  perihal: z.string().max(200).optional(),
+  /**
    * "Pakai lamaran yang sudah ada" — jawaban HRD atas peringatan duplikat.
    *
    * Ada karena kandidat jalur luar **sering sudah pernah melamar lewat email
@@ -115,7 +131,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const { paksa, source, tahap, positionId, validForDays, kirimEmail, pakaiLamaranId, ...isi } =
+  const { paksa, source, tahap, positionId, validForDays, kirimEmail, pesan, perihal, pakaiLamaranId, ...isi } =
     parsed.data;
 
   /**
@@ -139,9 +155,26 @@ export async function POST(req: Request) {
   // tanpa menyebutkan apa tidak lebih berguna daripada tidak diisi sama sekali.
   const masalahSumber = periksaSumber(source, isi.sourceLain);
 
-  if (!periksa.boleh || masalahSumber) {
+  /**
+   * Naskah undangan — hanya kalau HRD memang menyuntingnya DAN suratnya memang
+   * dikirim aplikasi.
+   *
+   * Yang dijaga cuma satu hal: penanda `{{link}}` harus ada. Naskah tanpa itu
+   * adalah undangan tes tanpa satu pun cara membuka tesnya, dan tidak ada error
+   * yang muncul di mana pun — kandidatnya cuma diam.
+   *
+   * Ditolak SEBELUM lamarannya dibuat, bukan sesudah: kalau diperiksa
+   * belakangan, lamaran sudah terbentuk dan HRD harus membetulkan naskahnya
+   * lewat layar lain.
+   */
+  const masalahNaskah =
+    tahap === 'PSIKOTES' && kirimEmail && pesan !== undefined
+      ? (periksaNaskahUndangan(pesan) ?? (perihal !== undefined ? periksaPerihalUndangan(perihal) : null))
+      : null;
+
+  if (!periksa.boleh || masalahSumber || masalahNaskah) {
     return NextResponse.json(
-      { message: [...periksa.masalah, masalahSumber].filter(Boolean).join(' ') },
+      { message: [...periksa.masalah, masalahSumber, masalahNaskah].filter(Boolean).join(' ') },
       { status: 400 },
     );
   }
@@ -257,6 +290,8 @@ export async function POST(req: Request) {
       // ada, tapi tempatnya panel pembuatan link di halaman Kandidat.
       validForDays,
       kirimEmail,
+      pesan,
+      perihal,
     });
     return NextResponse.json({ ok: true, id: lamaranId, tahapTercapai: 'PSIKOTES', ...hasil });
   } catch (error) {

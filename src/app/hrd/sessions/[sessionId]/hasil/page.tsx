@@ -7,6 +7,7 @@ import { formatDateTime, resultStatusLabel, signedNumber } from '@/lib/labels';
 import type { LineProfile } from '../../../results/[resultId]/DiscProfile';
 import type { BelbinRole, BelbinTopRole } from '../../../results/[resultId]/BelbinProfile';
 import PrintButton from './PrintButton';
+import { sebutanTesHrd } from '@/lib/nama-tes';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,7 +43,7 @@ export default async function HasilGabunganPage({ params }: { params: { sessionI
       attempts: {
         orderBy: { sequence: 'asc' },
         include: {
-          testDefinition: { select: { name: true, type: true } },
+          testDefinition: { select: { name: true, code: true, type: true } },
           result: {
             select: {
               id: true,
@@ -137,7 +138,9 @@ export default async function HasilGabunganPage({ params }: { params: { sessionI
             >
               <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
                 <div className="flex flex-wrap items-baseline gap-2">
-                  <h2 className="font-semibold">{a.testDefinition.name}</h2>
+                  <h2 className="font-semibold">
+                    {sebutanTesHrd(a.testDefinition.name, a.testDefinition.code)}
+                  </h2>
                   {status && (
                     <span className={`rounded px-2 py-0.5 text-xs font-medium ${status.cls}`}>
                       {status.text}

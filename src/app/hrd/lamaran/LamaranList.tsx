@@ -24,6 +24,7 @@ import { BilahTab } from '../_ui/Tab';
 import { bacaNomor, naskahScreeningWa, naskahTesWa, tautanWa } from '@/lib/whatsapp';
 import { sebutanLowongan, sebutanPosisi } from '@/lib/lowongan';
 import { LABEL_SUMBER, sebutanSumber, type SumberLamaran } from '@/lib/sumber-lamaran';
+import { sebutanTesHrd } from '@/lib/nama-tes';
 
 export type LamaranItem = {
   id: string;
@@ -2669,7 +2670,7 @@ export default function LamaranList({
                         }}
                         className="h-4 w-4 accent-brand-600"
                       />
-                      {t.name}
+                      {sebutanTesHrd(t.name, t.code)}
                     </label>
                   ))}
                 </fieldset>

@@ -3,7 +3,8 @@ import { notFound, redirect } from 'next/navigation';
 import { AttemptStatus, ScoringMethod, TestType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { bolehBukaAttempt, resolveCandidateSession, timeState } from '@/lib/candidate-session';
-import { bacaBagianCfit, durasiTesCfit } from '@/lib/cfit';
+import { bacaBagianCfit } from '@/lib/cfit';
+import { namaUntukKandidat } from '@/lib/nama-tes';
 import { terapkanSoalAcak } from '@/lib/kraepelin-soal';
 import BelbinRunner from './BelbinRunner';
 import CfitRunner from './CfitRunner';
@@ -53,16 +54,21 @@ export default async function TestPage({
   });
 
   const def = attempt.testDefinition;
+  /**
+   * Nama yang DILIHAT KANDIDAT — bukan nama aslinya (4 September 2026).
+   * Alasannya di `src/lib/nama-tes.ts`: nama asli tes psikometri bisa dicari,
+   * dan yang menghafal kunci beredarnya menghasilkan angka yang tidak
+   * menggambarkan dirinya, tanpa satu pun tanda bahwa itu terjadi.
+   */
+  const namaKandidat = namaUntukKandidat(def.code, attempt.sequence);
 
   if (attempt.status === AttemptStatus.NOT_STARTED) {
     /**
-     * CFIT tidak bisa memakai `durationSeconds` sebagai durasi yang ditampilkan.
-     *
-     * Di sana angka itu batas LUAR (45 menit) yang harus melebihi waktu menonton
-     * video; yang benar-benar dikerjakan 12,5 menit, dipecah jadi empat bagian
-     * dengan waktunya masing-masing. Menampilkan 45 menit membuat kandidat
-     * mengatur tempo untuk waktu yang tidak pernah ia punya — dan tempo adalah
-     * hal yang sedang diukur.
+     * Daftar bagian CFIT dibaca bukan untuk menyebut angkanya — sejak
+     * 4 September 2026 lamanya tes tidak ditampilkan sama sekali sebelum tes
+     * dimulai — melainkan untuk memilih catatan mana yang muncul. Aturan waktu
+     * CFIT memang berbeda: tiap bagian dimulai kandidat sendiri, dan yang sudah
+     * lewat tertutup selamanya.
      */
     const bagianCfit = def.type === TestType.CFIT ? bacaBagianCfit(def.config) : [];
 
@@ -70,8 +76,7 @@ export default async function TestPage({
       <StartPanel
         token={params.token}
         attemptId={attempt.id}
-        name={def.name}
-        durationSeconds={attempt.durationSeconds}
+        name={namaKandidat}
         itemCount={def.items.length}
         itemLabel={
           def.type === TestType.DISC
@@ -81,12 +86,6 @@ export default async function TestPage({
               : 'soal'
         }
         instructions={def.instructions}
-        durasiSebutan={
-          bagianCfit.length > 0
-            ? `${bulatkanMenit(durasiTesCfit(bagianCfit))} menit, dibagi ${bagianCfit.length} bagian` +
-              ` (${bagianCfit.map((b) => bulatkanMenit(b.detik)).join(' / ')} menit)`
-            : undefined
-        }
         catatan={
           bagianCfit.length > 0
             ? [
@@ -114,7 +113,7 @@ export default async function TestPage({
     return (
       <main className="mx-auto max-w-2xl p-6">
         <p className="rounded bg-amber-50 p-4 text-sm text-amber-800">
-          Modul test <strong>{def.name}</strong> belum tersedia.{' '}
+          Modul test <strong>{namaKandidat}</strong> belum tersedia.{' '}
           <Link href={`/t/${params.token}`} className="underline">
             Kembali
           </Link>
@@ -148,7 +147,7 @@ export default async function TestPage({
       <KraepelinGridRunner
         token={params.token}
         attemptId={attempt.id}
-        testName={def.name}
+        testName={namaKandidat}
         instructions={def.instructions}
         tempoDetik={tempoDetik}
         durasiTesDetik={durasiTesDetik}
@@ -192,7 +191,7 @@ export default async function TestPage({
       <KraepelinRunner
         token={params.token}
         attemptId={attempt.id}
-        testName={def.name}
+        testName={namaKandidat}
         instructions={def.instructions}
         tempoDetik={tempoDetik}
         kolom={def.items.map((item) => ({
@@ -212,7 +211,7 @@ export default async function TestPage({
       <CfitRunner
         token={params.token}
         attemptId={attempt.id}
-        testName={def.name}
+        testName={namaKandidat}
         instructions={def.instructions}
         /**
          * Label DAN lamanya tiap bagian datang dari config, yang diisi importer
@@ -285,7 +284,7 @@ export default async function TestPage({
       <PapiRunner
         token={params.token}
         attemptId={attempt.id}
-        testName={def.name}
+        testName={namaKandidat}
         instructions={def.instructions}
         initialRemainingSeconds={time.remainingSeconds}
         items={def.items.map((item) => ({
@@ -313,7 +312,7 @@ export default async function TestPage({
       <BelbinRunner
         token={params.token}
         attemptId={attempt.id}
-        testName={def.name}
+        testName={namaKandidat}
         instructions={def.instructions}
         initialRemainingSeconds={time.remainingSeconds}
         items={def.items.map((item) => ({
@@ -341,7 +340,7 @@ export default async function TestPage({
     <DiscRunner
       token={params.token}
       attemptId={attempt.id}
-      testName={def.name}
+      testName={namaKandidat}
       instructions={def.instructions}
       initialRemainingSeconds={time.remainingSeconds}
       items={def.items.map((item) => ({

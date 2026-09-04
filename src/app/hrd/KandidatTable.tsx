@@ -6,6 +6,7 @@ import type { Tahap } from '@/lib/tahap';
 import { formatDateTime, sessionStatusLabel, tahapLabel } from '@/lib/labels';
 import { IconCari } from './_ui/Icons';
 import { Pil } from './_ui/Panel';
+import { sebutanTesHrd } from '@/lib/nama-tes';
 
 /**
  * Halaman Kandidat: DUA BIDANG, dan HANYA MEMANTAU (29 Agustus 2026).
@@ -302,7 +303,7 @@ export default function KandidatTable({
                       key={t.kode}
                       className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 px-3 py-2"
                     >
-                      <span className="text-sm text-slate-700">{t.nama}</span>
+                      <span className="text-sm text-slate-700">{sebutanTesHrd(t.nama, t.kode)}</span>
                       <Pil {...attemptLabel(t.status)} />
                     </li>
                   ))}

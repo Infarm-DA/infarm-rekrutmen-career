@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { sebutanTesHrd } from '@/lib/nama-tes';
 
 export type TestOption = { code: string; name: string; durationSeconds: number };
 
@@ -188,7 +189,7 @@ export default function CreateLinkPanel({
                     className="h-4 w-4 accent-brand-600"
                   />
                   <span>
-                    {t.name}{' '}
+                    {sebutanTesHrd(t.name, t.code)}{' '}
                     <span className="text-slate-500">
                       ({Math.round(t.durationSeconds / 60)} menit)
                     </span>

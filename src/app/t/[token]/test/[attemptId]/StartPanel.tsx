@@ -7,31 +7,19 @@ export default function StartPanel({
   token,
   attemptId,
   name,
-  durationSeconds,
   itemCount,
   itemLabel,
   instructions,
-  durasiSebutan,
   catatan,
 }: {
   token: string;
   attemptId: string;
+  /** Nama SAMARAN — "Tes A", "Tes Kerja B". Lihat `src/lib/nama-tes.ts`. */
   name: string;
-  durationSeconds: number;
   itemCount: number;
   /** Sebutan satuan soal: "blok" untuk DISC, "soal" untuk Belbin. */
   itemLabel: string;
   instructions: string | null;
-  /**
-   * Sebutan durasi yang menggantikan `durationSeconds`.
-   *
-   * Dibutuhkan CFIT, dan bukan urusan tampilan: di sana `durationSeconds` adalah
-   * batas LUAR (45 menit), sedangkan yang benar-benar dikerjakan 12,5 menit yang
-   * dipecah jadi empat bagian. Menampilkan 45 menit ke kandidat bukan sekadar
-   * kurang tepat — ia membuat orang mengatur tempo untuk waktu yang tidak pernah
-   * ia punya.
-   */
-  durasiSebutan?: string;
   /** Menggantikan tiga butir bawaan di bawah, kalau aturan waktunya berbeda. */
   catatan?: string[];
 }) {
@@ -58,13 +46,11 @@ export default function StartPanel({
     <main className="mx-auto max-w-2xl p-6">
       <div className="rounded-lg border border-slate-200 bg-white p-6">
         <h1 className="text-xl font-semibold">{name}</h1>
-        <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-          <div className="rounded bg-slate-50 p-3">
-            <dt className="text-slate-500">Durasi</dt>
-            <dd className="font-medium">
-              {durasiSebutan ?? `${Math.round(durationSeconds / 60)} menit`}
-            </dd>
-          </div>
+        {/* KOTAK "DURASI" DIBUANG (4 September 2026, keputusan HRD).
+            Lamanya tes hanya muncul sebagai hitungan mundur di halaman
+            pengerjaannya. Butir catatan di bawah tetap menerangkan CARA waktunya
+            berjalan — itu aturan main, bukan angka. */}
+        <dl className="mt-4 text-sm">
           <div className="rounded bg-slate-50 p-3">
             <dt className="text-slate-500">Jumlah soal</dt>
             <dd className="font-medium">
@@ -82,7 +68,7 @@ export default function StartPanel({
         <ul className="mt-4 list-disc space-y-1 pl-5 text-sm text-slate-600">
           {(
             catatan ?? [
-              'Waktu mulai berjalan begitu Anda menekan tombol di bawah dan dicatat di server.',
+              'Waktu mulai berjalan begitu Anda menekan tombol di bawah dan dicatat di server. Sisa waktunya terlihat di layar pengerjaan.',
               'Menutup atau me-refresh halaman TIDAK mereset waktu.',
               'Saat waktu habis, jawaban Anda otomatis terkirim.',
             ]

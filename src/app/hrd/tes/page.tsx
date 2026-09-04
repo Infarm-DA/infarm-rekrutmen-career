@@ -5,6 +5,7 @@ import { hasScoringEngine } from '@/lib/scoring/registry';
 import { formatDateTime } from '@/lib/labels';
 import { PageHeader } from '../_ui/StatTile';
 import { Pil, TableHead } from '../_ui/Panel';
+import { sebutanTesHrd } from '@/lib/nama-tes';
 
 export const dynamic = 'force-dynamic';
 
@@ -104,7 +105,7 @@ export default async function TesPage() {
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="font-semibold text-slate-900">
-                  {t.name}{' '}
+                  {sebutanTesHrd(t.name, t.code)}{' '}
                   <span className="font-mono text-sm font-normal text-slate-500">
                     {t.code} v{t.version}
                   </span>

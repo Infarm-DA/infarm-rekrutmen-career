@@ -13,6 +13,14 @@ import {
 } from '@/lib/masuk-tahap';
 import { sebutanLowongan } from '@/lib/lowongan';
 import {
+  naskahUndanganTesEmail,
+  PENANDA_LINK,
+  periksaNaskahUndangan,
+  periksaPerihalUndangan,
+  PERIHAL_UNDANGAN_TES,
+  pasangTautan,
+} from '@/lib/naskah-undangan';
+import {
   SUMBER_PILIHAN,
   perluKeterangan,
   periksaSumber,
@@ -82,6 +90,14 @@ type Hasil = {
   posisi: string;
   /** Nama tes yang benar-benar ikut, untuk disebut di naskah WhatsApp-nya. */
   namaTest: string[];
+  /**
+   * Naskah yang sudah ditinjau HRD, masih memuat `{{link}}`.
+   *
+   * Dibawa ke layar sesudahnya untuk jalur WhatsApp: di sana yang menekan kirim
+   * orangnya, jadi tautannya baru disisipkan di browser. Kalau naskahnya
+   * disusun ulang di sana, suntingan HRD hilang tanpa ada yang menyebutkannya.
+   */
+  pesan: string;
 };
 
 /**
@@ -118,6 +134,16 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
   const [posisiId, setPosisiId] = useState<string>('');
   const [lewat, setLewat] = useState<'EMAIL' | 'WA'>('EMAIL');
   const [hari, setHari] = useState(7);
+  /**
+   * Naskah undangan yang sedang ditinjau HRD.
+   *
+   * String kosong berarti "belum disentuh" — dan selama begitu, naskahnya
+   * DIHITUNG ULANG dari isian yang sekarang. Begitu HRD mengetik satu huruf,
+   * suntingannya berhenti ditimpa: naskah yang berubah sendiri saat orang
+   * mengganti kotak lain adalah pekerjaan yang hilang tanpa peringatan.
+   */
+  const [pesanSuntingan, setPesanSuntingan] = useState('');
+  const [perihalSuntingan, setPerihalSuntingan] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [duplikat, setDuplikat] = useState<{ pesan: string; daftar: Duplikat[] } | null>(null);
@@ -153,9 +179,57 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
    * server. Digabung jadi satu daftar supaya HRD melihat semuanya sekaligus,
    * bukan satu per satu tiap kali tombolnya ditekan.
    */
-  const masalah = [...periksa.masalah, periksaSumber(isi.source, isi.sourceLain)].filter(
-    (m): m is string => Boolean(m),
-  );
+  /**
+   * Batas berlakunya, dihitung dari kotak "Link berlaku" yang sama dengan yang
+   * dipakai server. Bedanya dengan yang tersimpan nanti paling banyak beberapa
+   * detik — sesinya dibuat sesaat setelah tombolnya ditekan.
+   */
+  const berlakuSampai = tanggalWib(new Date(Date.now() + hari * 24 * 60 * 60 * 1000));
+
+  /**
+   * Naskah bawaan, disusun ulang setiap kali isian yang disebutnya berubah.
+   *
+   * Dua naskah, dan keduanya dari sumber yang SUDAH ADA — bukan disalin ke sini:
+   * email dari `naskahUndanganTesEmail()` (dipakai juga oleh pengirimnya), dan
+   * WhatsApp dari `naskahTesWa()` (dikunci `cek:whatsapp`, termasuk kalimat
+   * "mohon tidak diteruskan kepada orang lain"). Salinan di layar pasti
+   * menyimpang dari yang benar-benar dikirim suatu hari.
+   */
+  const pesanBawaan =
+    lewat === 'EMAIL'
+      ? naskahUndanganTesEmail({
+          nama: isi.applicantName || null,
+          namaTest: dipilih?.tes ?? [],
+          berlakuSampai,
+          tautan: PENANDA_LINK,
+        })
+      : naskahTesWa({
+          nama: isi.applicantName || null,
+          posisi: dipilih ? sebutanLowongan(dipilih) : null,
+          tautan: PENANDA_LINK,
+          berlakuSampai,
+          namaTest: dipilih?.tes ?? [],
+        });
+
+  const pesan = pesanSuntingan || pesanBawaan;
+  const perihal = perihalSuntingan || PERIHAL_UNDANGAN_TES;
+
+  /**
+   * Seluruh masalah isian, dari pemeriksa yang sama dengan yang dipakai server.
+   * Digabung jadi satu daftar supaya HRD melihat semuanya sekaligus, bukan satu
+   * per satu tiap kali tombolnya ditekan.
+   */
+  const masalah = [
+    ...periksa.masalah,
+    periksaSumber(isi.source, isi.sourceLain),
+    // Naskahnya hanya berarti pada tahap yang benar-benar mengirim tautan.
+    ...(tahap === 'PSIKOTES'
+      ? [
+          periksaNaskahUndangan(pesan),
+          lewat === 'EMAIL' ? periksaPerihalUndangan(perihal) : null,
+        ]
+      : []),
+  ].filter((m): m is string => Boolean(m));
 
   function ubah(key: keyof Isian, nilai: string) {
     setIsi((prev) => ({ ...prev, [key]: nilai }));
@@ -167,6 +241,11 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
     setPosisiId('');
     setError(null);
     setDuplikat(null);
+    // Naskah suntingan ikut dibuang: ia menyebut nama dan posisi pelamar yang
+    // barusan, dan naskah lama yang tertinggal untuk pelamar berikutnya adalah
+    // surat yang menyapa orang yang salah.
+    setPesanSuntingan('');
+    setPerihalSuntingan('');
   }
 
   async function simpan(opsi: { paksa?: boolean; pakaiLamaranId?: string } = {}) {
@@ -184,6 +263,12 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
         // WhatsApp berarti aplikasi TIDAK mengirim apa pun — linknya dikembalikan
         // ke layar dan HRD yang menekan kirim.
         kirimEmail: tahap === 'PSIKOTES' ? lewat === 'EMAIL' : true,
+        /**
+         * Naskahnya hanya dikirim pada jalur EMAIL — di jalur WhatsApp server
+         * tidak mengirim apa pun, jadi naskahnya tidak punya urusan di sana dan
+         * cukup tinggal di browser sampai tombol WhatsApp ditekan.
+         */
+        ...(tahap === 'PSIKOTES' && lewat === 'EMAIL' ? { pesan, perihal } : {}),
         ...opsi,
       }),
     });
@@ -211,12 +296,15 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
       // ketikan bebas yang bisa berselisih dengannya.
       posisi: dipilih ? sebutanLowongan(dipilih) : '',
       namaTest: dipilih?.tes ?? [],
+      pesan,
     });
     // Sumber & tahap dipertahankan supaya HRD bisa mencatat beberapa pelamar
     // berturut-turut dari sumber dan tahap yang sama tanpa memilih ulang.
     setIsi({ ...KOSONG, source: isi.source });
     setPosisiId('');
     setDuplikat(null);
+    setPesanSuntingan('');
+    setPerihalSuntingan('');
     router.refresh();
   }
 
@@ -564,6 +652,82 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
         </div>
       )}
 
+
+      {/**
+        * ── Pesan untuk kandidat ─────────────────────────────────────────────
+        *
+        * Ditinjau — dan kalau perlu disunting — SEBELUM dikirim. Sebelum ini
+        * naskahnya disusun aplikasi lalu berangkat tanpa pernah dilihat siapa
+        * pun; satu-satunya cara HRD mengetahui bunyinya adalah menjadi kandidat
+        * sendiri, dan surat yang sudah berangkat tidak bisa ditarik kembali.
+        *
+        * Tautannya BELUM ADA di sini: ia baru diterbitkan server setelah tombol
+        * Simpan ditekan, dan tanda tangannya tidak pernah disimpan sehingga tidak
+        * bisa disusun lebih dulu di browser. Karena itu naskahnya memuat penanda
+        * {{link}}, dan yang menggantinya server tepat sebelum mengirim — pada
+        * jalur email tautannya jadi tidak perlu singgah di layar sama sekali.
+        */}
+      {tahap === 'PSIKOTES' && (
+        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+              Pesan untuk kandidat
+            </p>
+            {/* Hanya muncul kalau memang ada yang disunting — tombol yang tidak
+                mengerjakan apa-apa membuat orang menekannya untuk mencari tahu. */}
+            {(pesanSuntingan || perihalSuntingan) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPesanSuntingan('');
+                  setPerihalSuntingan('');
+                }}
+                className="rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600"
+              >
+                Kembalikan ke naskah bawaan
+              </button>
+            )}
+          </div>
+          <p className="mt-1 text-xs text-slate-500">
+            {lewat === 'EMAIL'
+              ? 'Inilah yang benar-benar dikirim aplikasi. Silakan disunting seperlunya sebelum menekan Simpan.'
+              : 'Naskah ini yang terbuka di WhatsApp Anda setelah link terbit. Masih bisa disunting lagi di sana sebelum ditekan kirim.'}
+          </p>
+
+          {lewat === 'EMAIL' && (
+            <div className="mt-3">
+              <Bidang label="Perihal">
+                <input
+                  value={perihal}
+                  onChange={(e) => setPerihalSuntingan(e.target.value)}
+                  className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+                />
+              </Bidang>
+            </div>
+          )}
+
+          <div className="mt-3">
+            <textarea
+              value={pesan}
+              onChange={(e) => setPesanSuntingan(e.target.value)}
+              rows={16}
+              spellCheck={false}
+              className="w-full rounded border border-slate-300 bg-white px-3 py-2 font-mono text-xs leading-relaxed"
+            />
+          </div>
+
+          {/* Penanda dijelaskan sekali, di tempat ia dipakai. Keterangan yang
+              ditaruh jauh dari kotaknya tidak dibaca siapa pun, dan yang
+              menghapusnya baru tahu akibatnya dari kandidat yang diam. */}
+          <p className="mt-2 text-xs text-slate-500">
+            Tulisan <code className="rounded bg-white px-1 font-mono">{PENANDA_LINK}</code> diganti
+            tautan tes yang sebenarnya saat dikirim — <strong>jangan dihapus</strong>. Nama, posisi,
+            daftar tes, dan tanggal berlakunya sudah terisi dari isian di atas; kalau salah satunya
+            diubah, naskah ini ikut menyesuaikan selama Anda belum menyuntingnya.
+          </p>
+        </div>
+      )}
+
       {masalah.length > 0 && (
         <ul className="mt-4 list-disc space-y-0.5 rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-4 py-3 text-xs text-slate-600">
           {masalah.map((m) => (
@@ -658,19 +822,29 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
 
   const sampai = hasil.expiresAt ? new Date(hasil.expiresAt) : null;
   const sampaiTeks = sampai ? tanggalWib(sampai) : '';
-  const naskah =
-    hasil.link && sampai
-      ? naskahTesWa({
-          nama: hasil.nama,
-          posisi: hasil.posisi,
-          tautan: hasil.link,
-          berlakuSampai: sampaiTeks,
-          // Nama tesnya ikut disebut di pesannya — kandidat yang tahu akan
-          // mengerjakan apa bisa menyiapkan waktu yang cukup, dan yang tidak
-          // tahu membuka tautannya di sela-sela pekerjaan lain.
-          namaTest: hasil.namaTest,
-        })
-      : '';
+
+  /**
+   * Naskah yang SUDAH DITINJAU HRD di formulir, tautannya baru disisipkan di
+   * sini. Bukan disusun ulang: kalau disusun ulang, suntingan yang barusan
+   * diketik hilang tanpa ada yang menyebutkannya — dan HRD baru menyadarinya
+   * setelah pesannya terbuka di WhatsApp.
+   *
+   * Cadangannya naskah bawaan, untuk hasil yang datang tanpa `pesan` (mis. dari
+   * pemanggil lama).
+   */
+  const naskah = hasil.link
+    ? pasangTautan(
+        hasil.pesan ||
+          naskahTesWa({
+            nama: hasil.nama,
+            posisi: hasil.posisi,
+            tautan: PENANDA_LINK,
+            berlakuSampai: sampaiTeks,
+            namaTest: hasil.namaTest,
+          }),
+        hasil.link,
+      )
+    : '';
 
   return (
     <div>

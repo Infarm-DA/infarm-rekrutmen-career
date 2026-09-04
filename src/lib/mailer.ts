@@ -1,4 +1,10 @@
 import nodemailer from 'nodemailer';
+import {
+  KAKI_SURAT_OTOMATIS,
+  naskahUndanganTesEmail,
+  pasangTautan,
+  PERIHAL_UNDANGAN_TES,
+} from './naskah-undangan';
 import { penolakanAktif, readSmtpEnv } from './env';
 import { buatIcs, tulisWaktuWib } from './kalender';
 
@@ -126,48 +132,45 @@ export async function kirimUndanganTest(args: {
   link: string;
   berlakuSampai: Date;
   namaTest: string[];
+  /**
+   * Naskah suntingan HRD, memuat `{{link}}`. Kosong = pakai naskah bawaan.
+   *
+   * Tautannya disisipkan DI SINI, bukan di browser: pada jalur email tautan itu
+   * tidak pernah perlu singgah di layar siapa pun, dan yang singgah di layar
+   * lebih mudah bocor.
+   */
+  teks?: string | null;
+  /** Perihal suntingan HRD. Kosong = pakai perihal bawaan. */
+  perihal?: string | null;
 }): Promise<HasilKirim> {
-  const sapaan = args.nama ? `Yth. ${args.nama},` : 'Yth. Bapak/Ibu,';
-  const batas = new Intl.DateTimeFormat('id-ID', {
+  const batas = `${new Intl.DateTimeFormat('id-ID', {
     dateStyle: 'full',
     timeStyle: 'short',
     timeZone: 'Asia/Jakarta',
-  }).format(args.berlakuSampai);
+  }).format(args.berlakuSampai)} WIB`;
+
+  /**
+   * Naskah bawaannya disusun `naskah-undangan.ts` — SATU sumber, dipakai juga
+   * oleh pratinjau di layar HRD. Kalau di sini disusun sendiri, yang ditinjau
+   * HRD berbeda dari yang benar-benar dikirim, dan selisihnya baru ketahuan
+   * dari kandidat.
+   */
+  const badan = args.teks?.trim()
+    ? pasangTautan(args.teks, args.link)
+    : naskahUndanganTesEmail({
+        nama: args.nama,
+        namaTest: args.namaTest,
+        berlakuSampai: batas,
+        tautan: args.link,
+      });
 
   return kirim({
     ke: args.ke,
-    perihal: 'Undangan Mengerjakan Tes Rekrutmen — Infarm',
-    teks: [
-      sapaan,
-      '',
-      'Terima kasih atas lamaran yang Bapak/Ibu kirimkan ke Infarm. Sebagai bagian',
-      'dari proses seleksi, kami mengundang Bapak/Ibu untuk mengerjakan tes berikut:',
-      '',
-      ...args.namaTest.map((n) => `  - ${n}`),
-      '',
-      'Silakan buka tautan di bawah ini untuk memulai:',
-      '',
-      args.link,
-      '',
-      `Tautan berlaku sampai ${batas} WIB.`,
-      '',
-      'Beberapa hal yang perlu diperhatikan:',
-      '',
-      '  - Tautan ini khusus untuk Bapak/Ibu, mohon tidak dibagikan.',
-      '  - Tes memiliki batas waktu yang berjalan sejak tombol "Mulai" ditekan,',
-      '    jadi sebaiknya dikerjakan saat sedang tidak terganggu.',
-      '  - Kerjakan di tempat dengan koneksi internet yang stabil.',
-      '  - Tidak ada jawaban benar atau salah. Jawablah sesuai diri Bapak/Ibu',
-      '    yang sebenarnya.',
-      '',
-      'Apabila tautan tidak dapat dibuka, silakan balas email ini.',
-      '',
-      'Hormat kami,',
-      'Tim Rekrutmen Infarm',
-      '',
-      '---',
-      'Email ini dikirim otomatis oleh sistem rekrutmen Infarm.',
-    ].join('\n'),
+    perihal: args.perihal?.trim() || PERIHAL_UNDANGAN_TES,
+    // Kaki surat otomatis ikut pada naskah suntingan juga: keterangan bahwa
+    // surat ini dikirim mesin bukan bagian yang boleh dihapus HRD — yang
+    // membalas ke alamat pengirimnya perlu tahu ia tidak sedang membalas orang.
+    teks: badan + KAKI_SURAT_OTOMATIS,
   });
 }
 

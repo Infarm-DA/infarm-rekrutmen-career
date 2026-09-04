@@ -630,8 +630,6 @@ function LayarInstruksi({
   sedang: boolean;
   onMulai: () => void;
 }) {
-  const menit = Math.round((bagian.detik / 60) * 10) / 10;
-
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-6">
       <header className="mb-4 border-b border-slate-200 pb-3">
@@ -659,9 +657,11 @@ function LayarInstruksi({
       <h1 className="text-xl font-semibold">
         Bagian {bagian.nomor} · {bagian.label}
       </h1>
-      <p className="mt-1 text-sm text-slate-600">
-        {bagian.jumlahSoal} soal · waktu {menit} menit
-      </p>
+      {/* LAMANYA BAGIAN TIDAK DISEBUT (4 September 2026, keputusan HRD):
+          angka waktu hanya ada di layar pengerjaannya, sebagai hitungan mundur.
+          Yang tetap dikatakan CARA waktunya berjalan — itu aturan main, dan
+          tanpa itu kandidat tidak tahu bahwa bagian ini tertutup selamanya. */}
+      <p className="mt-1 text-sm text-slate-600">{bagian.jumlahSoal} soal</p>
 
       {videoSrc ? (
         <div className="mt-4 overflow-hidden rounded-lg border border-slate-200 bg-black">
@@ -679,7 +679,8 @@ function LayarInstruksi({
         <p className="font-semibold">Waktu belum berjalan.</p>
         <p className="mt-1">
           Tonton instruksinya sampai selesai — selama Anda di layar ini, tidak ada waktu yang
-          berkurang. Hitungan {menit} menit baru mulai setelah Anda menekan tombol di bawah.
+          berkurang. Hitungannya baru mulai setelah Anda menekan tombol di bawah, dan sisa waktunya
+          terlihat di layar pengerjaan.
         </p>
         <p className="mt-1">
           Setelah waktunya habis, bagian ini tertutup dan tidak bisa dibuka lagi.

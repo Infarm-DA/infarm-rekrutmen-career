@@ -142,6 +142,16 @@ export async function terbitkanLinkTes(args: {
   kirimEmail: boolean;
   /** Ketikan posisi dari layar; kosong berarti pakai yang sudah tercatat. */
   positionApplied?: string;
+  /**
+   * Naskah undangan suntingan HRD, memuat penanda `{{link}}`.
+   *
+   * Kosong berarti pakai naskah bawaan — itulah perilaku seluruh pemanggil lama,
+   * dan tidak ada yang berubah untuk mereka. Bentuknya diperiksa PEMANGGIL
+   * (route), bukan di sini: yang di sini tidak punya cara menyampaikan
+   * kesalahannya ke layar tanpa membatalkan sesi yang sudah terbentuk.
+   */
+  pesan?: string | null;
+  perihal?: string | null;
 }): Promise<HasilLinkTes> {
   const lamaran = await prisma.application.findUnique({ where: { id: args.lamaranId } });
   if (!lamaran) throw new AksiLamaranError('Lamaran tidak ditemukan.', 404);
@@ -258,6 +268,8 @@ export async function terbitkanLinkTes(args: {
         link,
         berlakuSampai: expiresAt,
         namaTest: namaTest.map((t) => t.name),
+        teks: args.pesan ?? null,
+        perihal: args.perihal ?? null,
       })
     : null;
 

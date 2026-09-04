@@ -11,8 +11,12 @@
  *      nomor. Kalau urutan ini terbalik, kandidat yang membetulkan alamatnya
  *      tetap tidak pernah menerima surat berikutnya — dan layar sudah terlanjur
  *      menjanjikan sebaliknya.
- *   2. Daftar pendidikan persis seperti yang diberikan HRD. Tidak ada S3, tidak
- *      ada D4; yang di luar daftar masuk lewat "Lainnya".
+ *   2. Daftar pendidikan persis seperti yang diberikan HRD, termasuk D4 yang
+ *      digabung ke S1 dan SMK yang digabung ke SMA. Yang di luar daftar masuk
+ *      lewat "Lainnya".
+ *   4. Nama test yang dilihat KANDIDAT tidak pernah jatuh kembali ke nama
+ *      aslinya. Kebocoran di sana tidak memunculkan error apa pun — yang
+ *      terjadi cuma kandidat yang bisa mencari kunci jawabannya.
  *   3. "Lainnya" wajib berketerangan — sama seperti sumber lamaran.
  */
 
@@ -25,6 +29,7 @@ import {
   periksaPendidikan,
   perluKeteranganPendidikan,
 } from '../src/lib/profil-kandidat';
+import { namaUntukKandidat, punyaNamaKandidat, sebutanTesHrd } from '../src/lib/nama-tes';
 
 let lolos = 0;
 let gagal = 0;
@@ -48,12 +53,15 @@ function benar(nama: string, nilai: boolean, keterangan = '') {
 console.log('\n== Daftar pendidikan: persis dari HRD ==');
 {
   sama(
-    'tujuh pilihan, urut dari yang tertinggi',
+    'sepuluh pilihan, urut dari yang terendah',
     PENDIDIKAN.map((p) => p.kunci),
-    ['S2', 'S1', 'D3', 'D2', 'D1', 'SMA', 'LAINNYA'],
+    ['SD', 'SMP', 'SMA/SMK', 'D1', 'D2', 'D3', 'S1/D4', 'S2', 'S3', 'LAINNYA'],
   );
-  benar('tidak ada S3', !KUNCI_PENDIDIKAN.includes('S3' as never));
-  benar('tidak ada D4', !KUNCI_PENDIDIKAN.includes('D4' as never));
+  /** D4 dan SMK TIDAK berdiri sendiri — keduanya digabung, dan itu daftar HRD. */
+  benar('D4 tidak berdiri sendiri', !KUNCI_PENDIDIKAN.includes('D4' as never));
+  benar('SMK tidak berdiri sendiri', !KUNCI_PENDIDIKAN.includes('SMK' as never));
+  benar('SMA polos juga tidak', !KUNCI_PENDIDIKAN.includes('SMA' as never));
+  benar('S1 polos juga tidak', !KUNCI_PENDIDIKAN.includes('S1' as never));
   benar('"Lainnya" ada, dan itu jalan keluarnya', KUNCI_PENDIDIKAN.includes('LAINNYA'));
   sama('label sama dengan kuncinya kecuali Lainnya', PENDIDIKAN.filter((p) => p.kunci !== p.label).map((p) => p.kunci), ['LAINNYA']);
 }
@@ -61,10 +69,10 @@ console.log('\n== Daftar pendidikan: persis dari HRD ==');
 console.log('\n== "Lainnya" wajib berketerangan ==');
 {
   benar('Lainnya perlu keterangan', perluKeteranganPendidikan('LAINNYA'));
-  benar('S1 tidak perlu', !perluKeteranganPendidikan('S1'));
+  benar('S1/D4 tidak perlu', !perluKeteranganPendidikan('S1/D4'));
 
   sama('kosong boleh — pendidikan tidak wajib', periksaPendidikan('', ''), null);
-  sama('S1 tanpa keterangan lolos', periksaPendidikan('S1', ''), null);
+  sama('S1/D4 tanpa keterangan lolos', periksaPendidikan('S1/D4', ''), null);
   benar('Lainnya tanpa keterangan ditolak', periksaPendidikan('LAINNYA', '') !== null);
   benar('Lainnya satu huruf ditolak', periksaPendidikan('LAINNYA', 'x') !== null);
   sama('Lainnya berketerangan lolos', periksaPendidikan('LAINNYA', 'Paket C'), null);
@@ -80,13 +88,14 @@ console.log('\n== "Lainnya" wajib berketerangan ==');
 
 console.log('\n== Yang benar-benar tersimpan ==');
 {
-  sama('S1 tersimpan sebagai "S1"', bacaPendidikan('S1', ''), 'S1');
+  sama('S1/D4 tersimpan apa adanya', bacaPendidikan('S1/D4', ''), 'S1/D4');
+  sama('SMA/SMK tersimpan apa adanya', bacaPendidikan('SMA/SMK', ''), 'SMA/SMK');
   sama('Lainnya tersimpan sebagai keterangannya', bacaPendidikan('LAINNYA', 'Paket C'), 'Paket C');
   sama('keterangan dirapikan spasinya', bacaPendidikan('LAINNYA', '  Paket C  '), 'Paket C');
   sama('kosong jadi null, bukan string kosong', bacaPendidikan('', ''), null);
   sama('Lainnya tanpa keterangan jadi null', bacaPendidikan('LAINNYA', ''), null);
   /** Keterangan pilihan lain DIABAIKAN — kalau ikut tersimpan, "S1" bisa jadi "SMA". */
-  sama('keterangan diabaikan untuk pilihan baku', bacaPendidikan('S1', 'SMA'), 'S1');
+  sama('keterangan diabaikan untuk pilihan baku', bacaPendidikan('S3', 'SMA/SMK'), 'S3');
   sama('kunci karangan tidak tersimpan', bacaPendidikan('SARJANA', ''), null);
 }
 
@@ -154,6 +163,33 @@ console.log('\n== Nomor tujuan: kandidat menang atas HRD ==');
     nomorKandidat({ candidate: null, applications: [{ phone: '  ' }, { phone: '0812' }] }),
     '0812',
   );
+}
+
+console.log('\n== Nama test: kandidat lihat samarannya, HRD lihat keduanya ==');
+{
+  sama('PAPI', namaUntukKandidat('PAPI', 1), 'Tes A');
+  sama('DISC', namaUntukKandidat('DISC', 1), 'Tes B');
+  sama('BELBIN', namaUntukKandidat('BELBIN', 1), 'Tes C');
+  sama('CFIT', namaUntukKandidat('CFIT', 1), 'Tes Kerja B');
+
+  /** Dua kode Kraepelin, satu nama — di layar HRD pun namanya memang sama. */
+  sama('KRAEPELIN_KOTAK', namaUntukKandidat('KRAEPELIN_KOTAK', 1), 'Tes Kerja A');
+  sama('KRAEPELIN bentuk kolom', namaUntukKandidat('KRAEPELIN', 1), 'Tes Kerja A');
+
+  /**
+   * Kode yang belum didaftarkan TIDAK boleh jatuh ke nama aslinya — itu justru
+   * kebocoran yang hendak dicegah, dan ia tidak memunculkan error apa pun.
+   */
+  sama('kode asing jadi nomor urut, bukan nama aslinya', namaUntukKandidat('WARTEGG', 4), 'Tes 4');
+  benar('kode asing ditandai belum punya nama', !punyaNamaKandidat('WARTEGG'));
+  benar('kode yang terdaftar dikenali', punyaNamaKandidat('CFIT'));
+
+  sama(
+    'layar HRD menyebut keduanya',
+    sebutanTesHrd('Tes Kraepelin', 'KRAEPELIN_KOTAK'),
+    'Tes Kraepelin (Tes Kerja A)',
+  );
+  sama('kode asing: nama aslinya saja', sebutanTesHrd('Tes Wartegg', 'WARTEGG'), 'Tes Wartegg');
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
