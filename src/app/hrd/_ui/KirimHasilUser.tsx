@@ -1,15 +1,19 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Modal from './Modal';
 
 /**
  * Mengirim hasil tes satu kandidat ke user departemen pengguna.
  *
- * Ditetapkan HRD 4 September 2026. Muncul di tab **Psikotes** dan **Tes
- * teknis** — dua tahap yang hasilnya memang dikirim, dan bukan kebetulan
- * keduanya: hasilnya dikirim **bertahap**, psikotes dulu lalu ujian tulis
- * menyusul.
+ * **Panel di dalam jendela "Tinjau hasil", bukan jendelanya sendiri**
+ * (4 September 2026, permintaan HRD — menggantikan tombol terpisah di baris
+ * tabel yang membuka jendela kedua).
+ *
+ * Sebabnya bukan kerapian: mengirim hasil adalah hal yang diputuskan **sesudah
+ * membacanya**. Tombol yang berdiri di baris tabel menuntut HRD memutuskan
+ * sebelum membuka apa pun — atau membuka jendela tinjauan, menutupnya, lalu
+ * mencari tombol yang lain. Di sini keduanya di satu layar: baca dulu, kirim
+ * kalau memang layak dikirim.
  *
  * ## Satu tautan, dikirim berkali-kali
  *
@@ -79,13 +83,7 @@ function tanggal(iso: string | null): string {
   }).format(new Date(iso));
 }
 
-export default function KirimHasilUser({
-  sessionId,
-  tutup,
-}: {
-  sessionId: string;
-  tutup: () => void;
-}) {
+export function PanelKirimUser({ sessionId }: { sessionId: string }) {
   const [isi, setIsi] = useState<Isi | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pilih, setPilih] = useState<string[]>([]);
@@ -94,9 +92,10 @@ export default function KirimHasilUser({
   const [kabar, setKabar] = useState<string[] | null>(null);
 
   /**
-   * Isinya dibaca SAAT jendelanya dibuka, bukan ikut dimuat bersama daftar
-   * lamaran — alasan yang sama dengan jendela tinjau hasil: daftar user dan
-   * keadaan tautannya hanya dibutuhkan orang yang benar-benar mengirim.
+   * Isinya dibaca saat panelnya DIBUKA, bukan saat jendelanya dibuka.
+   *
+   * Sebagian besar peninjauan hasil tidak berujung pada pengiriman — daftar
+   * user dan keadaan tautannya cuma dibutuhkan orang yang benar-benar mengirim.
    */
   useEffect(() => {
     let batal = false;
@@ -157,148 +156,130 @@ export default function KirimHasilUser({
 
   const adaHasil = (isi?.labelBagian.length ?? 0) > 0;
 
+  if (error && !isi) {
+    return (
+      <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+        {error}
+      </p>
+    );
+  }
+  if (!isi) return <p className="text-xs text-slate-400">Memuat daftar user…</p>;
+
   return (
-    <Modal tutup={tutup} label="Kirim hasil ke user">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 className="text-base font-semibold text-slate-900">Kirim hasil ke user</h2>
-          <p className="mt-0.5 text-xs text-slate-500">
-            {isi ? `${isi.namaKandidat}${isi.lowongan ? ` · ${isi.lowongan}` : ''}` : 'Memuat…'}
+    <div>
+      {/* Apa yang akan terbaca user disebut SEBELUM tombolnya ditekan. Tanpa
+          itu HRD tidak punya cara tahu apakah kiriman ini membawa sesuatu yang
+          baru atau mengulang yang sama. */}
+      <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
+        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+          Yang bisa dibaca lewat tautannya
+        </p>
+        {adaHasil ? (
+          <p className="mt-0.5 text-xs text-slate-700">{isi.labelBagian.join(' · ')}</p>
+        ) : (
+          <p className="mt-0.5 text-xs text-amber-800">
+            Belum ada hasil yang bisa dikirim — psikotesnya belum selesai dihitung dan ujian
+            tulisnya belum dijawab.
           </p>
-        </div>
+        )}
+        <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+          Tautannya <strong>satu per orang dan tidak berganti</strong>. Kalau nanti ada hasil tahap
+          berikutnya, kirim lagi dari sini — user membuka tautan yang sama dan menemukan semuanya.
+        </p>
+      </div>
+
+      {isi.users.length === 0 ? (
+        <p className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+          Lowongan kandidat ini belum punya daftar user. Tambahkan di halaman{' '}
+          <strong>Lowongan → Rincian</strong> lebih dulu — tanpa itu, tidak ada yang bisa dikirimi
+          hasilnya.
+        </p>
+      ) : (
+        <ul className="mt-2 space-y-1.5">
+          {isi.users.map((u) => {
+            const dicentang = pilih.includes(u.id);
+            return (
+              <li key={u.id}>
+                <label
+                  className={`flex cursor-pointer flex-wrap items-center gap-2 rounded-lg border px-3 py-1.5 ${
+                    dicentang ? 'border-brand-500 bg-brand-50/50' : 'border-slate-200 bg-white'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={dicentang}
+                    onChange={() =>
+                      setPilih((p) =>
+                        p.includes(u.id) ? p.filter((x) => x !== u.id) : [...p, u.id],
+                      )
+                    }
+                    className="h-4 w-4 accent-brand-600"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-xs font-medium text-slate-800">
+                      {u.nama}
+                      {u.peran && <span className="font-normal text-slate-400"> · {u.peran}</span>}
+                    </span>
+                    <span className="block truncate text-[11px] text-slate-500">{u.email}</span>
+                  </span>
+                  <span
+                    className={`shrink-0 rounded px-2 py-0.5 text-[10px] font-medium ${WARNA[u.keadaan]}`}
+                  >
+                    {LABEL_KEADAAN[u.keadaan]}
+                    {u.terakhirDikirim && ` · ${tanggal(u.terakhirDikirim)}`}
+                  </span>
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2 text-xs text-slate-600">
+          <span className="font-medium">Tautan berlaku</span>
+          <input
+            type="number"
+            min={1}
+            max={90}
+            value={hari}
+            onChange={(e) => setHari(Math.max(1, Math.min(90, Number(e.target.value) || 1)))}
+            className="w-20 rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+          />
+          <span className="text-[11px] text-slate-400">hari</span>
+        </label>
         <button
-          onClick={tutup}
-          aria-label="Tutup"
-          className="shrink-0 rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-100"
+          onClick={() => void kirim()}
+          disabled={busy || pilih.length === 0 || !adaHasil}
+          className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-40"
         >
-          ✕
+          {busy ? 'Mengirim…' : `Kirim ke ${pilih.length} user`}
         </button>
       </div>
 
       {error && (
-        <p className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        <p className="mt-2 rounded-lg border border-red-200 bg-red-50 p-2 text-xs text-red-700">
           {error}
         </p>
       )}
 
-      {isi && (
-        <>
-          {/* Apa yang akan terbaca user disebut SEBELUM tombolnya ditekan.
-              Tanpa itu HRD tidak punya cara tahu apakah kiriman ini membawa
-              sesuatu yang baru atau mengulang yang sama. */}
-          <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-              Yang bisa dibaca lewat tautannya
-            </p>
-            {adaHasil ? (
-              <ul className="mt-1 list-disc pl-5 text-xs text-slate-700">
-                {isi.labelBagian.map((b) => (
-                  <li key={b}>{b}</li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-1 text-xs text-amber-800">
-                Belum ada hasil yang bisa dikirim — psikotesnya belum selesai dihitung dan ujian
-                tulisnya belum dijawab.
-              </p>
-            )}
-            <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
-              Tautannya <strong>satu per orang dan tidak berganti</strong>. Kalau nanti ada hasil
-              tahap berikutnya, kirim lagi dari sini — user membuka tautan yang sama dan menemukan
-              semuanya, termasuk yang sudah dikirim sebelumnya.
-            </p>
-          </div>
+      {/* Kalimat ini muncul SEBELUM tombolnya ditekan, bukan sesudah. Yang
+          dikirim data pribadi orang, dan keputusan itu harus diambil sadar. */}
+      <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">
+        Suratnya memuat tautan tanpa login beserta peringatan bahwa skor DISC, Belbin, dan PAPI
+        tidak boleh dipakai membandingkan kandidat. Form kandidat <strong>tidak ikut</strong> —
+        yang terbaca hanya hasil psikotes dan jawaban ujian tulis.
+      </p>
 
-          {isi.users.length === 0 ? (
-            <p className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-              Lowongan kandidat ini belum punya daftar user. Tambahkan di halaman{' '}
-              <strong>Lowongan → Rincian</strong> lebih dulu — tanpa itu, tidak ada yang bisa
-              dikirimi hasilnya.
-            </p>
-          ) : (
-            <ul className="mt-4 space-y-1.5">
-              {isi.users.map((u) => {
-                const dicentang = pilih.includes(u.id);
-                return (
-                  <li key={u.id}>
-                    <label
-                      className={`flex cursor-pointer flex-wrap items-center gap-2 rounded-lg border px-3 py-2 ${
-                        dicentang ? 'border-brand-500 bg-brand-50/50' : 'border-slate-200 bg-white'
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={dicentang}
-                        onChange={() =>
-                          setPilih((p) =>
-                            p.includes(u.id) ? p.filter((x) => x !== u.id) : [...p, u.id],
-                          )
-                        }
-                        className="h-4 w-4 accent-brand-600"
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm text-slate-800">
-                          {u.nama}
-                          {u.peran && <span className="text-slate-400"> · {u.peran}</span>}
-                        </span>
-                        <span className="block truncate text-[11px] text-slate-500">{u.email}</span>
-                      </span>
-                      <span
-                        className={`shrink-0 rounded px-2 py-0.5 text-[10px] font-medium ${WARNA[u.keadaan]}`}
-                      >
-                        {LABEL_KEADAAN[u.keadaan]}
-                        {u.terakhirDikirim && ` · ${tanggal(u.terakhirDikirim)}`}
-                      </span>
-                    </label>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-
-          <div className="mt-4 flex flex-wrap items-end gap-3">
-            <label className="text-xs text-slate-600">
-              <span className="mb-1 block font-medium">Tautan berlaku</span>
-              <input
-                type="number"
-                min={1}
-                max={90}
-                value={hari}
-                onChange={(e) => setHari(Math.max(1, Math.min(90, Number(e.target.value) || 1)))}
-                className="w-24 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-              <span className="mt-1 block text-[11px] text-slate-400">1–90 hari</span>
-            </label>
-            <button
-              onClick={() => void kirim()}
-              disabled={busy || pilih.length === 0 || !adaHasil}
-              className="rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-40"
-            >
-              {busy ? 'Mengirim…' : `Kirim ke ${pilih.length} user`}
-            </button>
-          </div>
-
-          {/* Kalimat ini muncul SEBELUM tombolnya ditekan, bukan sesudah.
-              Yang dikirim data pribadi orang, dan keputusan itu harus diambil
-              sadar. */}
-          <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
-            Suratnya memuat tautan tanpa login beserta peringatan bahwa skor DISC, Belbin, dan PAPI
-            tidak boleh dipakai membandingkan kandidat. Form kandidat{' '}
-            <strong>tidak ikut</strong> — yang terbaca hanya hasil psikotes dan jawaban ujian
-            tulis.
-          </p>
-
-          {kabar && (
-            <ul className="mt-3 space-y-1 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
-              {kabar.map((k, i) => (
-                <li key={i} className={k.startsWith('✓') ? 'text-brand-700' : 'text-red-700'}>
-                  {k}
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
+      {kabar && (
+        <ul className="mt-2 space-y-1 rounded-lg border border-slate-200 bg-white p-2 text-xs">
+          {kabar.map((k, i) => (
+            <li key={i} className={k.startsWith('✓') ? 'text-brand-700' : 'text-red-700'}>
+              {k}
+            </li>
+          ))}
+        </ul>
       )}
-    </Modal>
+    </div>
   );
 }

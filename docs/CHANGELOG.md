@@ -92,12 +92,29 @@ Pertanyaan "waktu itu dikirim ke siapa" datang berbulan-bulan kemudian.
 
 #### Di layar
 
-Tombol **"Kirim hasil ke user"** ada di tab **Psikotes** dan **Tes teknis** —
-dan hanya di keduanya. Tidak ditaruh di tab Interview ke belakang: di sana
-hasilnya sudah lama dikirim, dan tombol yang masih terpampang mengundang kiriman
-kedua yang tidak membawa apa-apa.
+**Panelnya ada DI DALAM jendela "Tinjau hasil"**, bukan sebagai tombol
+tersendiri di baris tabel (permintaan HRD, 4 September 2026 — bentuk pertamanya
+memang jendela kedua yang dibuka dari baris).
 
-Jendelanya menyebut **apa yang akan terbaca user** sebelum tombolnya ditekan,
+Sebabnya bukan kerapian: mengirim hasil adalah hal yang diputuskan **sesudah
+membacanya**. Tombol di baris tabel menuntut HRD memutuskan sebelum membuka apa
+pun — atau membuka jendela tinjauan, menutupnya, lalu mencari tombol yang lain.
+
+Bloknya **berdiri sendiri di atas tombol keputusan**, bukan berjajar sebagai
+tombol keempat: mengirim hasil bukan keputusan atas nasib orangnya, dan
+menaruhnya berdampingan dengan "Tidak lolos" membuat keduanya terbaca sebagai
+pilihan yang setara.
+
+**Tertutup secara bawaan**, dan **tersedia juga saat `bacaSaja`** — berbeda dari
+tombol keputusan. Di tahap interview ke belakang hasilnya memang sudah lama
+dikirim, tapi user baru bisa ditambahkan sesudahnya, dan tautan yang sama tetap
+dipakai. Yang dilarang di tahap itu mengubah nasib orangnya, bukan mengirimkan
+bacaan.
+
+Isinya dibaca saat panelnya **dibuka**, bukan saat jendelanya dibuka: sebagian
+besar peninjauan hasil tidak berujung pada pengiriman.
+
+Panelnya menyebut **apa yang akan terbaca user** sebelum tombolnya ditekan,
 menampilkan keadaan tautan tiap orang, dan mencentang lebih dulu yang **belum
 pernah** dikirimi — mengirim ulang boleh tapi harus diminta.
 

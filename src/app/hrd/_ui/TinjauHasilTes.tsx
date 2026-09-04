@@ -5,6 +5,7 @@ import { Pil } from './Panel';
 import { BilahTab, type ButirTab } from './Tab';
 import { ProfilHasil, bacaDeskripsiKepribadian } from './ProfilHasil';
 import IsiJawabanScreening from './IsiJawabanScreening';
+import { PanelKirimUser } from './KirimHasilUser';
 import type { BarisJawaban } from '@/lib/screening-tampil';
 
 /**
@@ -139,6 +140,12 @@ export default function TinjauHasilTes({
 }) {
   const [catatan, setCatatan] = useState(hasil.catatanKeputusan ?? '');
   const [sibuk, setSibuk] = useState(false);
+  /**
+   * Panelnya TERTUTUP secara bawaan. Yang dikerjakan di jendela ini hampir
+   * selalu membaca hasilnya lalu memutuskan; panel yang terbuka sendiri
+   * mendorong tombol keputusan ke bawah setiap kali jendelanya dibuka.
+   */
+  const [kirimTerbuka, setKirimTerbuka] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Tab pertama: jawaban form kalau ada, kalau tidak test pertama. Yang dibaca
@@ -405,6 +412,45 @@ export default function TinjauHasilTes({
       </div>
 
       {/* ------------------------------------------------ TOMBOL KEPUTUSAN */}
+      {/**
+        * ── Kirim hasil ke user ────────────────────────────────────────────
+        *
+        * Disatukan ke jendela ini 4 September 2026 (permintaan HRD),
+        * menggantikan tombol terpisah di baris tabel yang membuka jendela
+        * kedua. Mengirim hasil adalah hal yang diputuskan SESUDAH membacanya;
+        * tombol di baris tabel menuntut HRD memutuskan sebelum membuka apa pun.
+        *
+        * Berdiri di bloknya SENDIRI, di atas tombol keputusan — bukan berjajar
+        * sebagai tombol keempat. Mengirim hasil bukan keputusan atas nasib
+        * orangnya, dan menaruhnya berdampingan dengan "Tidak lolos" membuat
+        * keduanya terbaca sebagai pilihan yang setara.
+        *
+        * TERSEDIA JUGA saat `bacaSaja` — berbeda dari tombol keputusan. Di tahap
+        * interview ke belakang hasilnya memang sudah lama dikirim, tapi user
+        * baru bisa saja ditambahkan sesudahnya, dan tautan yang sama tetap
+        * dipakai. Yang dilarang di tahap itu mengubah nasib orangnya, bukan
+        * mengirimkan bacaan.
+        */}
+      <div className="shrink-0 border-t border-slate-200 bg-white px-4 py-2">
+        <button
+          onClick={() => setKirimTerbuka((v) => !v)}
+          aria-expanded={kirimTerbuka}
+          className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+        >
+          <span>Kirim hasil ke user departemen pengguna</span>
+          <span className="text-xs text-slate-400">{kirimTerbuka ? 'Tutup ▲' : 'Buka ▼'}</span>
+        </button>
+        {/* Panelnya dibatasi tingginya dan bergulir sendiri: jendela ini sudah
+            setinggi layar, dan panel yang tumbuh bebas akan mendorong tombol
+            keputusan keluar layar — persis hal yang `tinggiTetap` hendak
+            cegah. */}
+        {kirimTerbuka && (
+          <div className="mt-1 max-h-64 overflow-y-auto rounded-lg bg-slate-50/70 p-3">
+            <PanelKirimUser sessionId={hasil.sesiId} />
+          </div>
+        )}
+      </div>
+
       {/* Tetap terlihat di tab mana pun. Keputusannya diambil atas satu orang
           secara utuh, bukan per test — kalau tombolnya ikut berpindah tab, HRD
           harus kembali ke tab tertentu hanya untuk menekannya. */}
