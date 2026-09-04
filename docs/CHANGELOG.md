@@ -8,6 +8,37 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 4 September 2026
 
+### Norma DISC Line 3: satu sel yang bolong, diisi 4,35
+
+Tabel Line 3 tidak punya nilai untuk dimensi **S pada selisih 6** — barisnya
+melompat dari 5 langsung ke 7. Akibatnya kandidat yang selisih S-nya tepat 6
+mendapat titik kosong (`n/a`) di Graph 3, **dan** kotak "tidak ada rumus yang
+cocok": ke-40 rumus profil diuji terhadap keempat skor sekaligus, jadi satu yang
+kosong membuat tidak ada satu pun yang bisa bernilai benar. Satu sel, dua gejala.
+
+Nilainya **4,35**, ditetapkan HRD 4 September 2026.
+
+Aplikasi **tidak menebak** sel yang kosong — itu memang aturannya — jadi yang
+tampil "—" beserta peringatan, bukan angka hasil interpolasi. Yang salah
+datanya, dan perbaikannya di berkas datanya.
+
+**Jalankan `npm run import:disc-norms` setelah mengubah berkas ini.** Impor
+membuat tabel norma versi baru dan menonaktifkan yang lama; versi lama TIDAK
+dihapus karena `test_results.norm_table_id` merujuknya. Hasil yang sudah
+terlanjur dihitung tetap memakai versi lamanya sampai ada yang menekan "Hitung
+ulang".
+
+#### Celah yang membuatnya lolos berminggu-minggu
+
+Sel ini sebenarnya sudah pernah diisi di berkasnya (commit `71fb98f`,
+11 Agustus 2026), tapi **importernya tidak pernah dijalankan ulang sesudah itu**
+— jadi berkas dan database berselisih hampir sebulan tanpa ada yang tahu.
+
+Yang tidak menangkapnya: **`verify:disc` membaca berkas CSV, sedangkan aplikasi
+membaca database, dan tidak ada yang membandingkan keduanya.** Verifier selalu
+lolos walau isi database-nya bolong. Berlaku untuk keempat tes bernorma, bukan
+cuma DISC.
+
 ### Pesan undangan ditinjau HRD sebelum dikirim
 
 Kotak baru di kaki formulir **Input lamaran → Ketik manual**, muncul hanya pada
