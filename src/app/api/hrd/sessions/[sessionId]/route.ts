@@ -20,6 +20,7 @@ import { kirimPenolakan } from '@/lib/mailer';
 import { bacaWaktuWib } from '@/lib/kalender';
 import { catatKirim } from '@/lib/pengiriman';
 import { kirimUndanganInterview } from '@/lib/undangan-interview';
+import { emailKandidat } from '@/lib/profil-kandidat';
 
 /**
  * Kendali HRD atas sesi yang sudah terlanjur dibuat: batalkan, aktifkan lagi,
@@ -382,7 +383,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
 
           // Alamat lamaran didahulukan atas alamat ketikan kandidat: ke sanalah
           // undangan dulu dikirim, jadi alamat itu sudah terbukti dipakai.
-          const ke = tujuan?.invitedEmail ?? tujuan?.candidate?.email ?? null;
+          const ke = tujuan ? emailKandidat(tujuan) : null;
 
           if (ke) {
             const email = await kirimPenolakan({

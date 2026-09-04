@@ -7,7 +7,15 @@ export const candidateProfileSchema = z.object({
   birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal YYYY-MM-DD'),
   gender: z.enum(['MALE', 'FEMALE']),
   address: z.string().max(400).optional().or(z.literal('')),
-  lastEducation: z.string().max(100).optional().or(z.literal('')),
+  /**
+   * KUNCI pilihan ("S1", "LAINNYA", …), bukan teks bebas seperti sebelumnya.
+   * Yang memeriksa isinya `periksaPendidikan()` — aturannya bergantung pada isi
+   * kolom di sebelahnya, dan itu bukan hal yang bisa dinyatakan sebagai enum di
+   * sini tanpa menuliskan daftarnya dua kali.
+   */
+  lastEducation: z.string().max(20).optional().or(z.literal('')),
+  /** Keterangan kalau pilihannya "Lainnya". Diabaikan untuk pilihan lain. */
+  lastEducationLainnya: z.string().max(100).optional().or(z.literal('')),
   major: z.string().max(120).optional().or(z.literal('')),
   positionApplied: z.string().max(120).optional().or(z.literal('')),
 });

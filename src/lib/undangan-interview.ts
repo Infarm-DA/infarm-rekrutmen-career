@@ -4,6 +4,7 @@ import { env, readSmtpEnv } from './env';
 import { kirimJadwalInterview } from './mailer';
 import { catatKirim } from './pengiriman';
 import { terbitkanTautan } from './screening-link';
+import { emailKandidat } from './profil-kandidat';
 
 /**
  * Mengirim undangan interview beserta form kandidatnya.
@@ -95,7 +96,7 @@ export async function kirimUndanganInterview(args: {
     };
   }
 
-  const ke = sesi.invitedEmail ?? sesi.candidate?.email ?? null;
+  const ke = emailKandidat(sesi);
   if (!ke) {
     return {
       terkirim: null,

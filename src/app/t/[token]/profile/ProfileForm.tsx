@@ -2,27 +2,84 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { PENDIDIKAN, perluKeteranganPendidikan, periksaPendidikan } from '@/lib/profil-kandidat';
 
-const field = 'w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none';
+/**
+ * Formulir data diri kandidat.
+ *
+ * Tiga isian datang TERISI dari apa yang sudah diketahui aplikasi (4 September
+ * 2026), dan ketiganya berbeda perlakuan:
+ *
+ *   Email     terisi dari alamat lamarannya   — boleh diubah
+ *   No. WA    terisi dari yang diketik HRD    — boleh diubah
+ *   Posisi    terisi dari pemetaan HRD        — TIDAK boleh diubah
+ *
+ * Bedanya bukan kerapian. Email dan nomor adalah milik kandidat: dialah yang
+ * paling tahu mana yang benar, dan yang salah membuat kabar berikutnya tidak
+ * pernah sampai. Posisi adalah keputusan HRD — kandidat yang menggantinya
+ * sendiri akan mengerjakan tes satu lowongan sambil tercatat melamar lowongan
+ * lain, dan tidak ada layar yang bisa menerangkan selisihnya. Ketidaksesuaian
+ * di sana diselesaikan orang, bukan kotak isian.
+ *
+ * Perubahan email/nomor **benar-benar berakibat** — lihat `emailKandidat()` dan
+ * `nomorKandidat()` di `src/lib/profil-kandidat.ts`. Kalimat di layar
+ * menyebutkannya sebelum diubah, bukan sesudah: kandidat yang mengetik alamat
+ * kantornya sekadar supaya kotaknya terisi perlu tahu ke situlah surat
+ * penolakan atau undangan interviewnya akan berangkat.
+ */
+
+const field =
+  'w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none';
 const label = 'mb-1 block text-sm font-medium text-slate-700';
 
 export default function ProfileForm({
   token,
   defaultEmail,
+  defaultPhone,
+  posisiTerpetakan,
+  posisiKetikan,
 }: {
   token: string;
+  /** Alamat yang dipakai HRD mengundang — dari lamaran yang ditarik. */
   defaultEmail: string;
+  /** Nomor yang diketik HRD saat menandai lolos CV. Kosong kalau belum ada. */
+  defaultPhone: string;
+  /**
+   * Lowongan yang dipetakan HRD untuk sesi ini. Kalau ada, kotaknya terkunci —
+   * ini keputusan orang, bukan isian.
+   */
+  posisiTerpetakan: string | null;
+  /** Yang ditulis pelamar sendiri, dipakai sebagai bawaan kalau belum dipetakan. */
+  posisiKetikan: string;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [pendidikan, setPendidikan] = useState('');
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setSaving(true);
     setError(null);
 
-    const data = Object.fromEntries(new FormData(e.currentTarget).entries());
+    const form = new FormData(e.currentTarget);
+    const data = Object.fromEntries(form.entries());
+
+    /**
+     * Diperiksa di layar DULU supaya kandidat tidak menekan tombol lalu menerima
+     * penolakan tanpa tahu apa yang kurang. Yang benar-benar menjaga tetap
+     * server — aturannya satu fungsi yang sama, jadi keduanya tidak bisa
+     * menyimpang.
+     */
+    const masalah = periksaPendidikan(
+      String(data.lastEducation ?? ''),
+      String(data.lastEducationLainnya ?? ''),
+    );
+    if (masalah) {
+      setError(masalah);
+      return;
+    }
+
+    setSaving(true);
     const res = await fetch(`/api/candidate/${token}/profile`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -39,32 +96,67 @@ export default function ProfileForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="mt-6 space-y-4 rounded-lg border border-slate-200 bg-white p-6">
+    <form
+      onSubmit={onSubmit}
+      className="mt-6 space-y-4 rounded-lg border border-slate-200 bg-white p-6"
+    >
       <div>
-        <label className={label} htmlFor="fullName">Nama lengkap *</label>
+        <label className={label} htmlFor="fullName">
+          Nama lengkap *
+        </label>
         <input id="fullName" name="fullName" required className={field} />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label className={label} htmlFor="email">Email *</label>
-          <input id="email" name="email" type="email" required defaultValue={defaultEmail} className={field} />
+          <label className={label} htmlFor="email">
+            Email *
+          </label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            required
+            defaultValue={defaultEmail}
+            className={field}
+          />
         </div>
         <div>
-          <label className={label} htmlFor="phone">No. HP / WhatsApp *</label>
-          <input id="phone" name="phone" required className={field} />
+          <label className={label} htmlFor="phone">
+            No. HP / WhatsApp *
+          </label>
+          <input id="phone" name="phone" required defaultValue={defaultPhone} className={field} />
         </div>
       </div>
 
+      {/* Akibat mengubah kedua kotak di atas DIKATAKAN, dan dikatakan sebelum
+          diubah. Kandidat yang mengetik alamat asal-asalan supaya kotaknya
+          terisi perlu tahu ke situlah surat berikutnya berangkat — dan kalau
+          nomornya keliru, tidak ada catatan pengiriman apa pun di WhatsApp yang
+          bisa memberi tahu bahwa pesannya sampai ke orang lain. */}
+      <p className="rounded border border-brand-300 bg-brand-50 p-3 text-xs text-brand-900">
+        Email dan nomor di atas sudah kami isi dari data lamaran Anda.{' '}
+        <strong>Boleh Anda ubah</strong> kalau ada yang keliru — dan kalau diubah,{' '}
+        <strong>ke situlah</strong> seluruh kabar rekrutmen berikutnya kami kirim: undangan
+        wawancara, form lanjutan, sampai hasil akhirnya. Pastikan keduanya yang benar-benar Anda
+        pakai.
+      </p>
+
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label className={label} htmlFor="birthDate">Tanggal lahir *</label>
+          <label className={label} htmlFor="birthDate">
+            Tanggal lahir *
+          </label>
           <input id="birthDate" name="birthDate" type="date" required className={field} />
         </div>
         <div>
-          <label className={label} htmlFor="gender">Jenis kelamin *</label>
+          <label className={label} htmlFor="gender">
+            Jenis kelamin *
+          </label>
           <select id="gender" name="gender" required defaultValue="" className={field}>
-            <option value="" disabled>Pilih…</option>
+            <option value="" disabled>
+              Pilih…
+            </option>
             <option value="MALE">Laki-laki</option>
             <option value="FEMALE">Perempuan</option>
           </select>
@@ -73,22 +165,85 @@ export default function ProfileForm({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label className={label} htmlFor="lastEducation">Pendidikan terakhir</label>
-          <input id="lastEducation" name="lastEducation" className={field} />
+          <label className={label} htmlFor="lastEducation">
+            Pendidikan terakhir
+          </label>
+          <select
+            id="lastEducation"
+            name="lastEducation"
+            value={pendidikan}
+            onChange={(e) => setPendidikan(e.target.value)}
+            className={field}
+          >
+            <option value="">Pilih…</option>
+            {PENDIDIKAN.map((p) => (
+              <option key={p.kunci} value={p.kunci}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+
+          {/* Kotak keterangan muncul HANYA saat "Lainnya" dipilih. Kotak yang
+              selalu ada tapi hampir selalu kosong cuma mengajak orang
+              mengisinya dua kali. */}
+          {perluKeteranganPendidikan(pendidikan) && (
+            <input
+              name="lastEducationLainnya"
+              placeholder="Tuliskan pendidikan terakhir Anda"
+              className={`${field} mt-2`}
+              maxLength={100}
+            />
+          )}
         </div>
         <div>
-          <label className={label} htmlFor="major">Jurusan</label>
+          <label className={label} htmlFor="major">
+            Jurusan
+          </label>
           <input id="major" name="major" className={field} />
         </div>
       </div>
 
       <div>
-        <label className={label} htmlFor="positionApplied">Posisi yang dilamar</label>
-        <input id="positionApplied" name="positionApplied" className={field} />
+        <label className={label} htmlFor="positionApplied">
+          Posisi yang dilamar
+        </label>
+        {posisiTerpetakan ? (
+          <>
+            {/*
+              Terkunci, dan terlihat terkunci. `disabled` sengaja TIDAK dipakai
+              sendirian: kotak yang redup tanpa keterangan terbaca seperti
+              halaman yang belum selesai termuat. Nilainya juga tidak dikirim
+              dari sini — server membacanya dari pemetaan HRD, karena apa pun
+              yang dikirim browser bisa diganti sebelum dikirim.
+            */}
+            <p className="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+              {posisiTerpetakan}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Diisi tim rekrutmen dan tidak bisa diubah di sini. Kalau ini bukan posisi yang Anda
+              lamar, <strong>hubungi tim rekrutmen</strong> sebelum mengerjakan tesnya — jangan
+              dilanjutkan dulu.
+            </p>
+          </>
+        ) : (
+          <>
+            <input
+              id="positionApplied"
+              name="positionApplied"
+              defaultValue={posisiKetikan}
+              className={field}
+            />
+            <p className="mt-1 text-xs text-slate-500">
+              Posisi Anda belum dicatat tim rekrutmen. Tuliskan posisi yang Anda lamar.
+            </p>
+          </>
+        )}
       </div>
 
       <div>
-        <label className={label} htmlFor="address">Alamat domisili</label>
+        <label className={label} htmlFor="address">
+          Alamat domisili
+        </label>
         <textarea id="address" name="address" rows={3} className={field} />
       </div>
 

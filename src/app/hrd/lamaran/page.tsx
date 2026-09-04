@@ -14,6 +14,7 @@ import { ringkasSemuaLowongan } from '@/lib/screening-paket';
 import { daftarPaketPosisi, daftarPosisi } from '@/lib/posisi';
 import LamaranList, { type LamaranItem, type TestOption } from './LamaranList';
 import InputLamaran from './InputLamaran';
+import { nomorKandidat } from '@/lib/profil-kandidat';
 import { Info } from '../_ui/Info';
 import { PageHeader } from '../_ui/StatTile';
 
@@ -95,7 +96,7 @@ const ISI_LAMARAN = {
       progress: {
         select: { interviewOutcome: true, offerStatus: true, onboardingStatus: true },
       },
-      candidate: { select: { fullName: true, email: true } },
+      candidate: { select: { fullName: true, email: true, phone: true } },
     },
   },
   // Hanya tautan screening TERAKHIR yang dibaca. Yang lama tetap tersimpan
@@ -423,7 +424,19 @@ export default async function LamaranPage({
     sourceLain: a.sourceLain,
     applicantEmail: a.applicantEmail,
     applicantName: a.applicantName,
-    phone: a.phone,
+    /**
+     * Nomor yang BERLAKU, bukan yang pertama kali dicatat.
+     *
+     * Kandidat boleh membetulkan nomornya sendiri di formulir data diri, dan
+     * kalau yang tampil tetap ketikan HRD, tombol WhatsApp membuka percakapan
+     * ke nomor yang sudah diketahui salah — tanpa satu pun catatan pengiriman
+     * yang bisa memberi tahu bahwa pesannya sampai ke orang lain.
+     * Aturannya , satu tempat untuk seluruh aplikasi.
+     */
+    phone: nomorKandidat({
+      candidate: a.testSession?.candidate ?? null,
+      applications: [{ phone: a.phone }],
+    }),
     positionApplied: a.positionApplied,
     subject: a.subject,
     sourceUrl: a.sourceUrl,

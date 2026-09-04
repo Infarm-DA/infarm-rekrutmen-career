@@ -10,6 +10,7 @@ import {
 } from './mailer';
 import { reissueSessionLink, tandaiUndanganTerkirim } from './sessions';
 import { tautanUntukKirimUlang } from './screening-link';
+import { emailKandidat } from './profil-kandidat';
 
 /**
  * Catatan pengiriman surat, dan pengiriman ulangnya.
@@ -306,7 +307,7 @@ export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
         throw new PengirimanError('Jadwal interviewnya sudah dihapus atau belum pernah diatur.');
       }
 
-      const keKandidat = sesi.invitedEmail ?? sesi.candidate?.email ?? null;
+      const keKandidat = emailKandidat(sesi);
       const internal = baris.jenis === JenisSurat.JADWAL_INTERVIEW_INTERNAL;
 
       // Undangan disusun ulang UTUH — kandidat dan pihak internal sekaligus —

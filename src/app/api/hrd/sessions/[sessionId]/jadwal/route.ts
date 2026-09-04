@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
 import { tulisWaktuWib, untukKotakIsian } from '@/lib/kalender';
 import { statusPengiriman } from '@/lib/mailer';
+import { emailKandidat } from '@/lib/profil-kandidat';
 
 export const dynamic = 'force-dynamic';
 
@@ -74,7 +75,7 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
       // Alamat yang akan menerima undangan. Sama persis dengan yang dipakai
       // panel di halaman sesi — kalau berbeda, HRD melihat satu alamat di layar
       // dan suratnya pergi ke alamat lain.
-      tujuan: sesi.invitedEmail ?? sesi.candidate?.email ?? null,
+      tujuan: emailKandidat(sesi),
       posisi:
         [sesi.position?.jabatan, sesi.position?.posisi].filter(Boolean).join(' · ') ||
         sesi.position?.name ||

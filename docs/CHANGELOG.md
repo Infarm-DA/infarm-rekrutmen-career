@@ -6,6 +6,91 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ---
 
+## 4 September 2026
+
+### Formulir data diri kandidat: terisi sendiri, dan perubahannya berakibat
+
+Tiga isian pada `/t/[token]/profile` datang terisi dari apa yang sudah
+diketahui aplikasi, dan **ketiganya berbeda perlakuan** — bedanya bukan
+kerapian:
+
+| Isian | Terisi dari | Boleh diubah kandidat |
+|---|---|---|
+| Email | alamat lamarannya (`TestSession.invitedEmail`) | **ya** |
+| No. HP / WhatsApp | yang diketik HRD saat menandai lolos CV (`Application.phone`) | **ya** |
+| Posisi yang dilamar | pemetaan HRD (`TestSession.position`) | **tidak** |
+
+Email dan nomor milik kandidat: dialah yang paling tahu mana yang benar, dan
+yang salah membuat kabar berikutnya tidak pernah sampai. Posisi adalah keputusan
+HRD — kandidat yang menggantinya sendiri akan mengerjakan tes satu lowongan
+sambil tercatat melamar lowongan lain, dan tidak ada layar yang bisa menerangkan
+selisihnya. Ketidaksesuaian di sana diselesaikan orang, dan layar menyuruh
+menghubungi tim rekrutmen **sebelum** tesnya dikerjakan.
+
+**Posisi dibaca ulang di SERVER, bukan diterima dari browser.** Layar memang
+mengunci kotaknya, tapi layar bukan yang menjaga: apa pun yang dikirim browser
+bisa diganti sebelum dikirim. Ketikan kandidat baru dipakai kalau sesinya memang
+belum punya lowongan — dan di situ kotaknya memang terbuka, beserta keterangan
+bahwa posisinya belum dicatat.
+
+#### Perubahan email/nomor BENAR-BENAR mengubah tujuan
+
+Aturannya `emailKandidat()` dan `nomorKandidat()` di
+`src/lib/profil-kandidat.ts`, **murni**, diuji `npm run cek:profil`. Keduanya
+satu kalimat: **yang dikatakan kandidat menang atas yang diketik HRD.**
+
+Sebelum 4 September 2026 arahnya terbalik — `invitedEmail ?? candidate.email` —
+di keempat tempat yang mengirim surat. Akibatnya kandidat yang membetulkan
+alamatnya di formulir tetap tidak pernah menerima surat berikutnya, dan tidak
+ada satu layar pun yang menyebutkan kenapa. Lebih buruk lagi, layar HRD sudah
+menampilkan `candidate.email` sebagai "Email", jadi **yang terbaca di layar
+berbeda dari yang benar-benar dikirimi**.
+
+Empat hal yang jangan diubah tanpa membaca ini:
+
+- **`invitedEmail` TIDAK ditimpa** saat kandidat membetulkannya. Ia mencatat ke
+  mana undangan tes dulu dikirim — kejadian sungguhan, dan pertanyaan "kok dia
+  tidak pernah menerima linknya" cuma bisa dijawab kalau alamat itu masih ada.
+  Yang berubah urutan bacanya, bukan isinya.
+- **Tipenya dipecah dua** (`SesiUntukEmail`, `SesiUntukNomor`). Email dan nomor
+  tidak berasal dari kolom yang sama, dan menyatukannya memaksa setiap pemanggil
+  yang cuma mau mengirim surat ikut memuat daftar lamaran — join yang dibayar
+  tanpa satu pun kegunaan.
+- **Nomornya juga mengikat**, walau aplikasi tidak pernah mengirim WhatsApp
+  sendiri. Nomor yang salah berarti pesan yang berangkat ke orang lain, dan di
+  WhatsApp **tidak ada satu pun catatan pengiriman** yang bisa memberi tahu
+  bahwa itu terjadi. Kolom nomor di Progress rekrutmen sekarang menampilkan hasil
+  `nomorKandidat()`, bukan `Application.phone` apa adanya.
+- **Akibatnya DIKATAKAN di layar, sebelum diubah.** Kandidat yang mengetik
+  alamat asal-asalan supaya kotaknya terisi perlu tahu ke situlah surat
+  penolakan dan undangan interviewnya berangkat.
+
+#### Pendidikan terakhir: dropdown, bukan ketikan bebas
+
+`S2 · S1 · D3 · D2 · D1 · SMA · Lainnya` — daftarnya dari HRD (4 September
+2026) dan **tidak ditambah sendiri**. Tidak ada S3 dan tidak ada D4 di sana;
+yang tidak tercantum masuk lewat "Lainnya" beserta keterangannya, dan justru
+itulah gunanya pilihan terakhir ada. `cek:profil` menguncinya.
+
+Sebelumnya kotak isian bebas: "S1", "s1", "Sarjana", dan "Strata 1" jadi empat
+nilai berbeda untuk satu hal yang sama, tanpa satu error pun — yang muncul cuma
+daftar kandidat yang tidak bisa disaring menurut pendidikannya.
+
+Tiga hal yang dijaga:
+
+- **"Lainnya" WAJIB berketerangan**, aturan yang sama dengan sumber lamaran.
+  "Lainnya" tanpa menyebutkan apa tidak lebih berguna daripada tidak diisi.
+- **Yang tersimpan TEKSNYA, bukan kuncinya** (`bacaPendidikan()`). Kolomnya
+  sudah berisi teks bebas dari kandidat lama, dan menyimpan "LAINNYA" di sebelah
+  "S1" membuat kolom itu berisi dua jenis nilai yang tidak bisa dibedakan tanpa
+  membaca kolom lain.
+- **Diperiksa di layar DAN di server**, dengan fungsi yang sama. Kunci karangan
+  yang dikirim lewat panggilan langsung ke API ditolak — nilai yang lolos ke
+  database tampil sebagai pendidikan yang tidak ada di daftar mana pun.
+
+Pendidikan tetap **boleh dikosongkan**; yang wajib cuma keterangannya kalau
+"Lainnya" yang dipilih.
+
 ## 2 September 2026
 
 ### CFIT: soal klasifikasi minta DUA huruf, dan keduanya harus tepat
