@@ -45,17 +45,40 @@ console.log('\nMeloloskan tulisan dari luar\n');
 
 console.log('\nTautan\n');
 {
+  /**
+   * Tautan yang berdiri sendiri jadi TOMBOL, bukan huruf acak sepanjang dua
+   * baris. Alamatnya di aplikasi ini memuat tanda tangan sesi, jadi ditulis apa
+   * adanya ia tidak memberi tahu pembacanya akan dibawa ke mana — dan bentuk
+   * seperti itu justru mirip tautan penipuan.
+   */
   const html = suratHtml('Silakan buka:\n\nhttps://infarm-rekrutmen.vercel.app/u/AbC.dEf');
   benar(
-    'jadi tautan yang bisa diklik',
+    'alamatnya tetap jadi tujuan tautannya',
     html.includes('<a href="https://infarm-rekrutmen.vercel.app/u/AbC.dEf"'),
   );
+  benar('alamatnya TIDAK tertulis sebagai isi tombol', !html.includes('>https://'));
+  benar('tulisannya diturunkan dari alamatnya', html.includes('Lihat hasil tes'));
+
+  const tes = suratHtml('https://infarm-rekrutmen.vercel.app/t/AbC.dEf');
+  benar('tautan tes berbunyi "Mulai tes"', tes.includes('Mulai tes'));
+  const form = suratHtml('https://infarm-rekrutmen.vercel.app/s/AbC.dEf');
+  benar('tautan screening berbunyi "Buka formulir"', form.includes('Buka formulir'));
+
   /**
-   * Tautan di aplikasi ini SELALU panjang — isinya tanda tangan sesi. Tanpa
-   * pelipatan, ia melebarkan seluruh surat sampai pembacanya harus menggeser
-   * layarnya ke samping untuk membaca kalimat biasa.
+   * Yang tidak dikenali TETAP punya tulisan. Tombol tanpa tulisan tidak bisa
+   * ditekan siapa pun, dan tidak ada error yang muncul saat itu terjadi.
    */
-  benar('tautan panjang boleh melipat', html.includes('word-break:break-all'));
+  const lain = suratHtml('https://contoh.co.id/apa-saja');
+  benar('alamat lain tetap bertulisan', lain.includes('Buka tautan'));
+
+  /**
+   * Tautan yang MENEMPEL di tengah kalimat tidak boleh jadi tombol — itu
+   * memutus kalimatnya jadi dua. Ia tetap tautan biasa, dan tetap boleh
+   * melipat supaya tidak melebarkan seluruh surat.
+   */
+  const tengah = suratHtml('Kalau gagal, buka https://infarm-rekrutmen.vercel.app/t/AbC lalu ulangi.');
+  benar('tautan di tengah kalimat tetap tertulis', tengah.includes('>https://'));
+  benar('tautan panjang boleh melipat', tengah.includes('word-break:break-all'));
 }
 
 console.log('\nDaftar berbutir\n');

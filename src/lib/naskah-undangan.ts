@@ -95,12 +95,23 @@ export function naskahUndanganTesEmail(args: {
   ].join('\n');
 }
 
-/** Sisipan yang ditambahkan mesin di kaki surat — bukan bagian yang disunting HRD. */
-export const KAKI_SURAT_OTOMATIS = [
-  '',
-  '---',
-  'Email ini dikirim otomatis oleh sistem rekrutmen Infarm.',
-].join('\n');
+/**
+ * `KAKI_SURAT_OTOMATIS` DIBUANG (7 September 2026, permintaan HRD).
+ *
+ * Isinya "Email ini dikirim otomatis oleh sistem rekrutmen Infarm.", di bawah
+ * satu garis pemisah. Alasan lamanya: yang membalas ke alamat pengirimnya perlu
+ * tahu ia tidak sedang membalas orang.
+ *
+ * Alasan itu ternyata **tidak berlaku di sini**, dan sudah lama bertentangan
+ * dengan surat-suratnya sendiri: `replyTo` diisi alamat sungguhan
+ * (`SMTP_REPLY_TO`, atau alamat pengirimnya), dan hampir setiap surat justru
+ * MENGAJAK membalas — "Apabila tautan tidak dapat dibuka, silakan balas email
+ * ini", "Mohon balas email ini apabila waktu tersebut berhalangan". Kaki surat
+ * yang menyatakan sebaliknya membuat sebagian orang tidak jadi membalas, lalu
+ * kandidat yang tautannya rusak diam saja.
+ *
+ * Suratnya sekarang berhenti di "Tim Rekrutmen Infarm".
+ */
 
 /** Batas panjang naskah. Jaring pengaman terhadap salah tempel, bukan aturan isi. */
 const BATAS_NASKAH = 8000;

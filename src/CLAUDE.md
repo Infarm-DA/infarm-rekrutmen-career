@@ -1268,9 +1268,16 @@ yang sama.
   disentuh, naskahnya dihitung ulang tiap kali nama, posisi, atau masa berlakunya
   berubah. Naskah yang berubah sendiri saat orang mengganti kotak lain adalah
   pekerjaan yang hilang tanpa peringatan.
-- **Kaki surat "dikirim otomatis oleh sistem" tetap ditambahkan**, juga pada
-  naskah suntingan. Yang membalas ke alamat pengirimnya perlu tahu ia tidak
-  sedang membalas orang.
+- **Kaki surat "dikirim otomatis oleh sistem" DIBUANG** (7 September 2026,
+  permintaan HRD). Suratnya berhenti di "Tim Rekrutmen Infarm".
+
+  Alasan lamanya — "yang membalas ke alamat pengirimnya perlu tahu ia tidak
+  sedang membalas orang" — ternyata tidak berlaku di sini, dan sudah lama
+  bertentangan dengan surat-suratnya sendiri: `replyTo` diisi alamat sungguhan,
+  dan hampir setiap surat justru MENGAJAK membalas ("Apabila tautan tidak dapat
+  dibuka, silakan balas email ini"). Kaki surat yang menyatakan sebaliknya
+  membuat sebagian orang tidak jadi membalas, lalu kandidat yang tautannya rusak
+  diam saja. Konstanta `KAKI_SURAT_OTOMATIS` ikut dihapus.
 - **Jalur WhatsApp tidak mengirim naskahnya ke server sama sekali.** Di sana
   aplikasi tidak mengirim apa pun; naskahnya tinggal di browser sampai tombol
   WhatsApp ditekan, lalu tautannya disisipkan di sana. Layar sesudah berhasil

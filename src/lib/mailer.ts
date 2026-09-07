@@ -1,10 +1,5 @@
 import nodemailer from 'nodemailer';
-import {
-  KAKI_SURAT_OTOMATIS,
-  naskahUndanganTesEmail,
-  pasangTautan,
-  PERIHAL_UNDANGAN_TES,
-} from './naskah-undangan';
+import { naskahUndanganTesEmail, pasangTautan, PERIHAL_UNDANGAN_TES } from './naskah-undangan';
 import { penolakanAktif, readSmtpEnv } from './env';
 import { buatIcs, tulisWaktuWib } from './kalender';
 import { suratHtml } from './surat-html';
@@ -185,10 +180,7 @@ export async function kirimUndanganTest(args: {
   return kirim({
     ke: args.ke,
     perihal: args.perihal?.trim() || PERIHAL_UNDANGAN_TES,
-    // Kaki surat otomatis ikut pada naskah suntingan juga: keterangan bahwa
-    // surat ini dikirim mesin bukan bagian yang boleh dihapus HRD — yang
-    // membalas ke alamat pengirimnya perlu tahu ia tidak sedang membalas orang.
-    teks: badan + KAKI_SURAT_OTOMATIS,
+    teks: badan,
   });
 }
 
@@ -264,9 +256,6 @@ export async function kirimTautanScreening(args: {
       '',
       'Hormat kami,',
       'Tim Rekrutmen Infarm',
-      '',
-      '---',
-      'Email ini dikirim otomatis oleh sistem rekrutmen Infarm.',
     ].join('\n'),
   });
 }
@@ -320,9 +309,6 @@ export async function kirimPenolakan(args: {
       '',
       'Hormat kami,',
       'Tim Rekrutmen Infarm',
-      '',
-      '---',
-      'Email ini dikirim otomatis oleh sistem rekrutmen Infarm.',
     ].join('\n'),
   });
 }
@@ -491,9 +477,6 @@ export async function kirimJadwalInterview(args: {
       '',
       'Hormat kami,',
       'Tim Rekrutmen Infarm',
-      '',
-      '---',
-      'Email ini dikirim otomatis oleh sistem rekrutmen Infarm.',
     ].join('\n'),
     ics: lampiran,
   });
@@ -542,9 +525,6 @@ export async function kirimJadwalInterview(args: {
       'Jadwalnya terlampir sebagai berkas kalender — silakan tambahkan ke kalender Anda lewat tombol yang muncul di atas pesan ini.',
       '',
       'Apabila berhalangan, mohon segera kabari tim rekrutmen agar dijadwalkan ulang.',
-      '',
-      '---',
-      'Email ini dikirim otomatis oleh sistem rekrutmen Infarm.',
     ].join('\n'),
     ics: lampiran,
   });
@@ -682,9 +662,6 @@ export async function kirimHasilKeUser(args: {
       '',
       'Hormat kami,',
       'Tim Rekrutmen Infarm',
-      '',
-      '---',
-      'Email ini dikirim otomatis oleh sistem rekrutmen Infarm.',
     ].join('\n'),
   });
 }

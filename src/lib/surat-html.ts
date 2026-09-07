@@ -72,6 +72,41 @@ const POLA_RINCIAN = /^([^:]{1,30}):[ \t]+(.+)$/;
 
 const WARNA_TAUTAN = '#00843b';
 
+/**
+ * Tulisan tombol untuk tautan yang berdiri sendiri di satu baris.
+ *
+ * ## Kenapa tautannya tidak ditulis mentah
+ *
+ * Tautan di aplikasi ini panjang — isinya tanda tangan sesi — jadi ditulis apa
+ * adanya ia jadi dua baris huruf acak di tengah surat. Yang membacanya tidak
+ * bisa menebak itu akan membawanya ke mana, dan bentuk seperti itu justru mirip
+ * tautan penipuan.
+ *
+ * ## Tulisannya diturunkan dari ALAMATNYA
+ *
+ * Bukan dari penanda baru yang harus diketik HRD: naskah undangan boleh
+ * disunting, dan penanda yang bisa terhapus berarti tombol tanpa tulisan.
+ * Bukan pula satu kata umum untuk semuanya — "Buka tautan" tidak memberi tahu
+ * apa pun, padahal satu surat undangan interview bisa memuat DUA tautan yang
+ * berbeda (formulir kandidat dan halaman sesi).
+ *
+ * Alamatnya sendiri sudah menyatakan jenisnya, dan ketiga awalan ini nama route
+ * yang tidak berganti sepanjang umur aplikasi. Yang tidak dikenali jatuh ke
+ * "Buka tautan" — tidak pernah kosong, karena tombol tanpa tulisan tidak bisa
+ * ditekan siapa pun.
+ *
+ * TEKS POLOSNYA TIDAK BERUBAH: di sana alamatnya tetap tertulis utuh. Aplikasi
+ * email yang tidak menggambar HTML tidak punya tombol untuk ditekan, dan
+ * mengganti alamat dengan kata "Buka tautan" di situ berarti mengirim surat
+ * yang menyuruh membuka sesuatu tanpa menyebutkan apa.
+ */
+function sebutanTautan(url: string): string {
+  if (url.includes('/t/')) return 'Mulai tes';
+  if (url.includes('/s/')) return 'Buka formulir';
+  if (url.includes('/u/')) return 'Lihat hasil tes';
+  return 'Buka tautan';
+}
+
 /** Mengubah tautan telanjang jadi tautan yang bisa diklik, sisanya diloloskan. */
 function tautkan(teks: string): string {
   let hasil = '';
@@ -145,6 +180,25 @@ export function suratHtml(teks: string): string {
     const gaya = sesudahPemisah
       ? 'margin:0 0 4px;font-size:12px;line-height:1.5;color:#64748b'
       : 'margin:0 0 14px;font-size:14px;line-height:1.6;color:#1e293b';
+
+    /**
+     * Tautan yang BERDIRI SENDIRI di satu blok jadi tombol, bukan tulisan.
+     *
+     * Syaratnya sengaja ketat — satu blok, satu baris, dan barisnya HANYA
+     * alamat. Tautan yang menempel di tengah kalimat tetap digambar sebagai
+     * tautan biasa oleh `tautkan()`: mengubahnya jadi tombol akan memutus
+     * kalimatnya jadi dua.
+     */
+    if (blok.length === 1 && /^https?:\/\/\S+$/.test(blok[0])) {
+      const url = lolos(blok[0]);
+      isi.push(
+        `<p style="${gaya};margin-top:4px"><a href="${url}" ` +
+          `style="display:inline-block;background:${WARNA_TAUTAN};color:#ffffff;` +
+          `text-decoration:none;font-weight:600;padding:11px 22px;border-radius:8px">` +
+          `${lolos(sebutanTautan(blok[0]))}</a></p>`,
+      );
+      continue;
+    }
 
     if (blok.every((b) => b.startsWith('- '))) {
       const butir = blok
