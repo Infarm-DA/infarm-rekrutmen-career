@@ -29,6 +29,7 @@ import {
   type IsianMasuk,
   type TahapMasuk,
 } from '../src/lib/masuk-tahap';
+import { tanggalWibJamSimpan } from '../src/lib/kalender';
 import {
   LABEL_SUMBER,
   SUMBER_PILIHAN,
@@ -354,6 +355,46 @@ sama(
   'LinkedIn',
 );
 sama('LAINNYA tanpa keterangan tetap terbaca', sebutanSumber('LAINNYA', null), 'Lainnya');
+
+/**
+ * Jam yang tersimpan pada tanggal lamaran ketikan (7 September 2026).
+ *
+ * Sebelumnya 00.00 WIB. Itu jujur secara teknis — HRD cuma mengetik tanggal —
+ * tapi di kolom Diterima ia terbaca sebagai jam sungguhan yang mustahil, dan
+ * seluruh lamaran ketikan tampak masuk pada detik yang sama. Sekarang jamnya
+ * diambil dari jam simpan.
+ */
+console.log('\nJam pada tanggal lamaran\n');
+{
+  // 4 September 2026 pukul 14.32.05,123 WIB = 07.32.05,123 UTC.
+  const sekarang = new Date('2026-09-04T07:32:05.123Z');
+  const hasil = tanggalWibJamSimpan('2026-08-20', sekarang);
+
+  sama(
+    'tanggalnya tetap yang diketik HRD, jamnya jam simpan',
+    hasil?.toISOString(),
+    // 20 Agustus 2026 pukul 14.32.05,123 WIB = 07.32.05,123 UTC.
+    '2026-08-20T07:32:05.123Z',
+  );
+
+  /**
+   * Ini yang paling mudah luput: pada pukul 02.00 WIB, jam UTC-nya masih HARI
+   * SEBELUMNYA. Kalau jamnya dibaca dari bagian UTC tanpa digeser dulu,
+   * tanggalnya ikut mundur satu hari — dan yang tersimpan bukan tanggal yang
+   * diketik siapa pun.
+   */
+  const dinihari = tanggalWibJamSimpan('2026-08-20', new Date('2026-09-03T19:00:00.000Z'));
+  sama(
+    'disimpan pukul 02.00 WIB tidak menggeser tanggalnya',
+    dinihari?.toISOString(),
+    // 20 Agustus 2026 pukul 02.00 WIB = 19 Agustus 19.00 UTC.
+    '2026-08-19T19:00:00.000Z',
+  );
+
+  // Tanggal yang tidak ada di kalender tetap ditolak, sama seperti awalHariWib().
+  sama('tanggal yang tidak ada ditolak', tanggalWibJamSimpan('2026-02-31', sekarang), null);
+  sama('bentuk yang bukan tanggal ditolak', tanggalWibJamSimpan('20 Agustus', sekarang), null);
+}
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

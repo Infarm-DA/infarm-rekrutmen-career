@@ -143,7 +143,11 @@ export function DecisionPanel({
           <p className="mt-1 text-xs text-slate-400">
             Diputuskan {decidedBy ?? 'entah siapa'}
             {decidedAt
-              ? ` · ${new Date(decidedAt).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}`
+              ? ` · ${new Date(decidedAt).toLocaleString('id-ID', {
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                  timeZone: 'Asia/Jakarta',
+                })}`
               : ''}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">

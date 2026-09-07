@@ -19,5 +19,14 @@ export const tombolUtama =
   'rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50';
 
 export function waktuTampil(iso: string): string {
-  return new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+  // WIB, bukan zona laptop yang membuka. Hampir semua angka waktu di aplikasi
+  // ini WIB sementara servernya berjam UTC; satu penampil yang mengikuti zona
+  // laptop akan berselisih dengan semua angka lain begitu ada satu komputer
+  // yang zonanya belum dibetulkan, dan yang membacanya tidak punya cara tahu
+  // mana yang benar.
+  return new Date(iso).toLocaleString('id-ID', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Jakarta',
+  });
 }

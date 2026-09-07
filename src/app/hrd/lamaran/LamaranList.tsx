@@ -637,7 +637,10 @@ export default function LamaranList({
     const riwayat = kunci ? riwayatPosisi[kunci] : undefined;
     if (!riwayat) return { codes: [] as string[], catatan: null };
     const tanggal = riwayat.tanggal
-      ? new Date(riwayat.tanggal).toLocaleDateString('id-ID', { dateStyle: 'medium' })
+      ? new Date(riwayat.tanggal).toLocaleDateString('id-ID', {
+          dateStyle: 'medium',
+          timeZone: 'Asia/Jakarta',
+        })
       : null;
     return {
       codes: riwayat.codes,
@@ -2264,9 +2267,15 @@ export default function LamaranList({
               </td>
 
               <td className="py-3 pr-3 align-top text-xs text-slate-500">
+                {/* Zonanya DIPASANG TEGAS ke WIB, bukan mengikuti jam laptop
+                    yang membuka. Aturan yang sama dengan JamSekarang di bilah
+                    atas, dan di kolom ini akibatnya bukan cuma jamnya: tanggal
+                    lamaran ketikan tersimpan pukul 00.00 WIB, jadi di komputer
+                    yang zonanya belum dibetulkan ia mundur satu HARI. */}
                 {new Date(it.receivedAt).toLocaleString('id-ID', {
                   dateStyle: 'medium',
                   timeStyle: 'short',
+                  timeZone: 'Asia/Jakarta',
                 })}
 
                 {/**

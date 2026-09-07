@@ -11,8 +11,15 @@
  * tersimpan 00.00 UTC, dan 00.00 UTC persis sama dengan **07.00 WIB**. Itulah
  * sebabnya seluruh lamaran ketikan tampak masuk pada jam yang sama.
  *
- * Sejak 4 September 2026 `bacaTanggal()` memakai `awalHariWib()`, jadi lamaran
- * baru tersimpan sebagai 00.00 WIB. Skrip ini untuk baris yang terlanjur ada.
+ * Sejak 4 September 2026 `bacaTanggal()` memasang zonanya tegas, jadi lamaran
+ * baru tidak lagi bisa jatuh ke jam yang keliru. Skrip ini untuk baris yang
+ * terlanjur ada.
+ *
+ * Sejak 7 September 2026 jamnya bahkan bukan 00.00 lagi melainkan JAM SIMPAN
+ * (`tanggalWibJamSimpan()`), atas permintaan HRD — "00.00" di kolom Diterima
+ * terbaca sebagai jam sungguhan yang mustahil. Itu membuat skrip ini makin
+ * aman: baris baru membawa jam dan milidetik sungguhan, jadi mustahil tersaring
+ * oleh penanda `00:00:00.000` di bawah.
  *
  * ## Yang disentuh, dan kenapa cuma itu
  *

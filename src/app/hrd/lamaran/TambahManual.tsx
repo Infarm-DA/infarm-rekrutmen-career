@@ -753,7 +753,11 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
               <li key={d.id} className="flex flex-wrap items-center gap-2">
                 <span>
                   {d.positionApplied ?? 'posisi tidak dicatat'} ·{' '}
-                  {new Date(d.receivedAt).toLocaleDateString('id-ID', { dateStyle: 'medium' })} ·{' '}
+                  {new Date(d.receivedAt).toLocaleDateString('id-ID', {
+                    dateStyle: 'medium',
+                    timeZone: 'Asia/Jakarta',
+                  })}{' '}
+                  ·{' '}
                   {d.status}
                 </span>
                 {/* Tidak muncul pada tahap paling awal: di sana meneruskan

@@ -199,6 +199,48 @@ export function awalHariWib(tanggal: string): Date | null {
   return kembali === tanggal ? d : null;
 }
 
+/**
+ * `YYYY-MM-DD` + JAM SAAT INI menurut WIB (7 September 2026, permintaan HRD).
+ *
+ * Menggantikan `awalHariWib()` pada jalur yang MENYIMPAN tanggal lamaran. Kolom
+ * Diterima dulu berbunyi "00.00" untuk setiap lamaran ketikan — jujur secara
+ * teknis (yang diketik HRD memang cuma tanggal), tapi di layar ia terbaca
+ * seperti jam sungguhan yang mustahil: tidak ada lamaran yang benar-benar masuk
+ * tengah malam, apalagi seluruhnya.
+ *
+ * Yang ditukar disebutkan terang-terangan: pada lamaran yang ditanggali MUNDUR,
+ * jam yang tersimpan adalah jam HRD mengetiknya, bukan jam kejadiannya.
+ * Tanggalnya tetap yang diketik HRD — dan tanggal itulah yang dipakai menghitung
+ * "diam N hari" serta lama proses per lowongan, jadi tidak ada angka yang
+ * berubah artinya.
+ *
+ * `sekarang` DITERIMA sebagai argumen, tidak dibaca sendiri dari jam mesin:
+ * fungsinya harus murni supaya bisa diuji, dan satu impor bisa memberikan jam
+ * yang sama untuk seluruh barisnya — ratusan lamaran yang masuk dalam satu
+ * penekanan tombol memang satu kejadian, bukan ratusan.
+ *
+ * Milidetiknya SENGAJA ikut. Tanpa itu, menyimpan tepat pukul 07.00.00 WIB
+ * menghasilkan `00:00:00.000` UTC — penanda yang dipakai `npm run
+ * rapikan:tanggal` untuk mengenali baris lama yang perlu digeser. Dengan
+ * milidetik ikut, kebetulan itu praktis tidak mungkin.
+ */
+export function tanggalWibJamSimpan(tanggal: string, sekarang: Date): Date | null {
+  const awal = awalHariWib(tanggal);
+  if (!awal) return null;
+
+  // WIB tidak pernah punya waktu musim panas, jadi menggeser +7 jam lalu membaca
+  // bagian UTC-nya sama persis dengan membaca jam dindingnya. Cara yang sama
+  // dipakai `awalHariWib()` di atas.
+  const wib = new Date(sekarang.getTime() + 7 * 60 * 60 * 1000);
+  const sejakTengahMalam =
+    wib.getUTCHours() * 3_600_000 +
+    wib.getUTCMinutes() * 60_000 +
+    wib.getUTCSeconds() * 1_000 +
+    wib.getUTCMilliseconds();
+
+  return new Date(awal.getTime() + sejakTengahMalam);
+}
+
 /** Tanggal & jam untuk dibaca manusia, selalu dalam WIB. */
 export function tulisWaktuWib(d: Date): string {
   const teks = new Intl.DateTimeFormat('id-ID', {

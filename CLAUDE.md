@@ -1039,11 +1039,58 @@ tersimpan 00.00 UTC, dan itu terbaca **07.00 WIB** di kolom Diterima. Semua
 lamaran ketikan jatuh ke jam yang sama persis karena semuanya dirakit dengan
 cara yang sama.
 
-Sekarang lewat `awalHariWib()` di `kalender.ts` — pasangan `akhirHariWib()`
-yang sudah ada di `sesi-buka.ts`. Tanggal yang sama menghasilkan titik waktu
-yang sama di mana pun aplikasinya berjalan, dan jamnya **00.00**: yang diketik
-HRD memang cuma TANGGAL, jadi jam mana pun yang lain terbaca seperti waktu
-sungguhan yang tidak pernah dikatakan siapa pun.
+Sekarang lewat `kalender.ts` — pasangan `akhirHariWib()` yang sudah ada di
+`sesi-buka.ts`. Tanggal yang sama menghasilkan titik waktu yang sama di mana
+pun aplikasinya berjalan.
+
+##### Jamnya JAM SIMPAN, bukan 00.00 (7 September 2026)
+
+`bacaTanggal()` memakai **`tanggalWibJamSimpan()`**, bukan `awalHariWib()`.
+Tanggalnya tetap yang diketik HRD; jamnya diambil dari jam WIB saat tombol
+Simpan ditekan.
+
+Alasan lamanya ("jamnya 00.00 — yang diketik HRD memang cuma TANGGAL, jadi jam
+mana pun yang lain terbaca seperti waktu sungguhan yang tidak pernah dikatakan
+siapa pun") **sudah tidak berlaku**, dan yang membatalkannya bukan teori
+melainkan layar: kolom Diterima berbunyi "00.00" pada setiap lamaran ketikan,
+dan tengah malam adalah jam yang mustahil bagi lamaran mana pun — apalagi bagi
+semuanya sekaligus. Yang dimaksudkan sebagai "tidak ada jamnya" justru terbaca
+sebagai jam sungguhan yang salah. Keputusan HRD, 7 September 2026.
+
+Yang ditukar disebutkan terang-terangan: pada lamaran yang **ditanggali
+mundur**, jam yang tersimpan adalah jam pengetikannya, bukan jam kejadiannya.
+Itu diterima karena tidak ada angka yang berubah artinya — "diam N hari" dan
+lama proses per lowongan dihitung dari TANGGALNYA, dan tanggal itu tetap yang
+diketik HRD.
+
+Tiga hal yang jangan diubah tanpa membaca ini:
+
+- **`sekarang` diterima sebagai argumen**, tidak dibaca sendiri dari jam mesin.
+  Fungsinya jadi murni dan bisa diuji `npm run cek:masuk`, dan satu impor CSV
+  bisa memberikan jam yang sama untuk seluruh barisnya — dua ratus lamaran dalam
+  satu penekanan tombol memang satu kejadian, bukan dua ratus.
+- **Jamnya dibaca setelah digeser +7 jam**, bukan dari bagian UTC apa adanya.
+  Pada pukul 02.00 WIB jam UTC-nya masih hari sebelumnya, dan yang tersimpan
+  jadi tanggal yang tidak pernah diketik siapa pun. `cek:masuk` menguncinya.
+- **Milidetiknya ikut.** Tanpa itu, menyimpan tepat pukul 07.00.00 WIB
+  menghasilkan `00:00:00.000` UTC — penanda yang dipakai `npm run
+  rapikan:tanggal` mengenali baris lama yang perlu digeser.
+
+`awalHariWib()` **tetap dipakai** untuk memeriksa isian (`periksaMasukTahap()`):
+di sana yang ditanyakan "tanggal ini di masa depan atau tidak", dan yang benar
+dibandingkan awal harinya.
+
+##### Jam di layar HRD dikunci ke WIB
+
+Enam penampil di layar HRD dulu mengikuti **zona laptop yang membuka**: kolom
+Diterima, daftar duplikat di Input lamaran, riwayat pilihan posisi, login
+terakhir di Pengguna, waktu di Dokumen & Form, dan waktu keputusan di halaman
+sesi. Semuanya sekarang `timeZone: 'Asia/Jakarta'`, aturan yang sama dengan
+`JamSekarang` di bilah atas.
+
+Di kolom Diterima akibatnya bukan cuma jamnya: tanggal lamaran ketikan
+tersimpan pukul 00.00 WIB, jadi di komputer yang zonanya belum dibetulkan ia
+mundur **satu hari** — dan tidak ada layar yang bisa menerangkan selisihnya.
 
 #### Akibat kedua, dan ini yang lebih tajam
 

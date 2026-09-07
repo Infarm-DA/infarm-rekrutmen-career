@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ApplicationSource, ApplicationStatus, Prisma } from '@prisma/client';
 import { prisma } from './prisma';
-import { awalHariWib } from './kalender';
+import { tanggalWibJamSimpan } from './kalender';
 import { cocokkanPosisi } from './posisi';
 
 /**
@@ -50,14 +50,24 @@ const MAX_BARIS = 2000;
  * **"07.00"** di kolom Diterima. Itulah sebabnya seluruh lamaran ketikan
  * tampak masuk pada jam yang sama persis.
  *
- * Sekarang zonanya dipasang tegas lewat `awalHariWib()`, jadi tanggal yang sama
- * menghasilkan titik waktu yang sama di mana pun aplikasinya berjalan.
+ * Sekarang zonanya dipasang tegas, jadi tanggal yang sama menghasilkan titik
+ * waktu yang sama di mana pun aplikasinya berjalan.
  *
- * Jamnya 00.00, dan itu memang jujur: yang diketik HRD cuma TANGGAL. Jam mana
- * pun yang lain terbaca seperti waktu sungguhan yang tidak pernah dikatakan
- * siapa pun.
+ * JAMNYA DIAMBIL DARI JAM SIMPAN, bukan 00.00 (7 September 2026, permintaan
+ * HRD). Sebelumnya `awalHariWib()`, dan alasan lamanya masuk akal — yang diketik
+ * HRD memang cuma tanggal, jadi 00.00 dibaca "tidak ada jamnya". Yang tidak
+ * diperhitungkan: di layar ia tidak terbaca begitu. Kolom Diterima berisi
+ * "00.00" untuk setiap baris ketikan, dan tengah malam adalah jam yang mustahil
+ * bagi lamaran mana pun — apalagi bagi semuanya sekaligus.
+ *
+ * Yang ditukar disebutkan terang-terangan di `tanggalWibJamSimpan()`: pada
+ * lamaran yang ditanggali mundur, jamnya jadi jam pengetikan. Tanggalnya tetap
+ * yang diketik HRD, dan tanggal itulah yang dipakai seluruh hitungan.
+ *
+ * `sekarang` diterima sebagai argumen supaya seluruh baris satu impor CSV
+ * membawa jam yang sama — satu penekanan tombol memang satu kejadian.
  */
-function bacaTanggal(nilai: string | undefined): Date | null {
+function bacaTanggal(nilai: string | undefined, sekarang: Date): Date | null {
   const teks = (nilai ?? '').trim();
   if (!teks) return null;
 
@@ -67,13 +77,13 @@ function bacaTanggal(nilai: string | undefined): Date | null {
   const dmy = teks.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
   if (dmy) {
     const [, d, m, y] = dmy;
-    return awalHariWib(`${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`);
+    return tanggalWibJamSimpan(`${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`, sekarang);
   }
 
   const ymd = teks.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
   if (ymd) {
     const [, y, m, d] = ymd;
-    return awalHariWib(`${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`);
+    return tanggalWibJamSimpan(`${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`, sekarang);
   }
 
   /**
@@ -124,6 +134,16 @@ export async function importApplications(args: {
   }
 
   const hasil: HasilImpor = { masuk: 0, dilewati: 0, ditolak: [] };
+
+  /**
+   * SATU jam untuk seluruh baris impor ini, diambil sekali di luar perulangan.
+   *
+   * Kalau dibaca ulang tiap baris, dua ratus lamaran yang masuk lewat satu
+   * penekanan tombol tersimpan pada dua ratus jam yang berbeda-beda — lalu
+   * urutan "terbaru dulu" di layar ditentukan oleh urutan baris di dalam
+   * berkasnya, sesuatu yang tidak berarti apa pun bagi yang membacanya.
+   */
+  const sekarang = new Date();
 
   for (const [i, baris] of rows.entries()) {
     // +2 supaya nomornya cocok dengan yang dilihat HRD di aplikasi spreadsheet
@@ -182,7 +202,9 @@ export async function importApplications(args: {
         // Tanggal yang tidak terbaca TIDAK dikarang jadi hari ini secara diam-diam;
         // dicatat sebagai waktu impor dan barisnya tetap masuk, karena kehilangan
         // lamaran lebih buruk daripada tanggal yang meleset.
-        receivedAt: bacaTanggal(mapping.receivedAt ? baris[mapping.receivedAt] : undefined) ?? new Date(),
+        receivedAt:
+          bacaTanggal(mapping.receivedAt ? baris[mapping.receivedAt] : undefined, sekarang) ??
+          sekarang,
         // Baris asli disimpan supaya kekeliruan pemetaan kolom bisa ditelusuri
         // tanpa mengunduh ulang dari sumbernya.
         rawData: baris as Prisma.InputJsonValue,
@@ -282,7 +304,7 @@ export async function createManualApplication(
     throw new ImportError('Link CV harus diawali http:// atau https://.');
   }
 
-  const receivedAt = bacaTanggal(data.receivedAt ?? undefined) ?? new Date();
+  const receivedAt = bacaTanggal(data.receivedAt ?? undefined, new Date()) ?? new Date();
   if (receivedAt.getTime() > Date.now() + 86_400_000) {
     throw new ImportError('Tanggal melamar ada di masa depan — periksa lagi isiannya.');
   }

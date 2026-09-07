@@ -140,6 +140,7 @@ export default function UserManager({
                       ? new Date(u.lastLoginAt).toLocaleString('id-ID', {
                           dateStyle: 'medium',
                           timeStyle: 'short',
+                          timeZone: 'Asia/Jakarta',
                         })
                       : 'belum pernah'}
                   </td>
