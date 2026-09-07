@@ -846,6 +846,13 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
       )
     : '';
 
+  /**
+   * Dipakai meredupkan tombol penutup. Ditulis terpisah dari penjaga JSX-nya
+   * karena `NomorTerbaca` union: `nomor.ok` harus diperiksa di tempat pemakaian
+   * supaya `e164`/`tampil` ikut terbaca TypeScript.
+   */
+  const adaTombolWa = Boolean(hasil.link && nomor.ok && naskah);
+
   return (
     <div>
       <div
@@ -910,7 +917,7 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
                 href={tautanWa(nomor.e164, naskah)}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white"
+                className="rounded bg-brand-600 px-5 py-2 text-sm font-semibold text-white"
               >
                 Buka WhatsApp ke {nomor.tampil}
               </a>
@@ -925,9 +932,24 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
         </div>
       )}
 
+      {/**
+       * Tombol penutup DIREDUPKAN selagi tombol WhatsApp ada di layar.
+       *
+       * Dulu keduanya sama-sama hijau penuh dan yang penutup justru lebih besar,
+       * jadi tombol paling menonjol di jendela ini adalah tombol yang MEMBUANG
+       * linknya — link tes hanya muncul sekali, dan yang tertutup sebelum
+       * pesannya berangkat cuma bisa diterbitkan ulang (mematikan yang lama).
+       * HRD yang terbiasa menekan tombol hijau besar menekan yang salah.
+       *
+       * Satu jendela, satu tombol hijau: yang menjalankan tindakannya.
+       */}
       <button
         onClick={tutup}
-        className="mt-4 rounded bg-brand-600 px-5 py-2 text-sm font-medium text-white"
+        className={`mt-4 rounded px-5 py-2 text-sm font-medium ${
+          adaTombolWa
+            ? 'border border-slate-300 bg-white text-slate-700'
+            : 'bg-brand-600 text-white'
+        }`}
       >
         {hasil.link ? 'Selesai — catat pelamar berikutnya' : 'Catat pelamar berikutnya'}
       </button>
