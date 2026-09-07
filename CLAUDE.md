@@ -126,6 +126,8 @@ npm run cek:masuk            # periksa aturan input lamaran: tahap masuk & sumbe
 npm run cek:profil           # periksa formulir data diri & tujuan kabar, TANPA database
 npm run cek:undangan         # periksa naskah undangan tes & penandanya, TANPA database
 npm run cek:hasil-user       # periksa aturan kirim hasil ke user, TANPA database
+npm run cek:surat            # periksa penyusun HTML surat, TANPA database
+npm run cek:mail -- --kirim alamat@anda   # kirim surat percobaan sungguhan
 
 npm run verify:disc          # uji engine dengan data asli, TANPA database
 npm run verify:belbin

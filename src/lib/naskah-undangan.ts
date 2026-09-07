@@ -55,13 +55,25 @@ export function naskahUndanganTesEmail(args: {
   const sapaan = args.nama?.trim() ? `Yth. ${args.nama.trim()},` : 'Yth. Bapak/Ibu,';
   const daftar = args.namaTest.filter((t) => t.trim());
 
+  /**
+   * SATU PARAGRAF = SATU BARIS, tanpa potongan tangan.
+   *
+   * Naskah ini dulu dipotong sendiri pada ~75 huruf supaya "rapi" di jendela
+   * yang sempit. Yang terjadi sebaliknya: Gmail menghormati setiap `\n`, jadi
+   * kalimatnya patah di tengah sementara sisa lebar jendelanya dibiarkan
+   * kosong. Membiarkan aplikasi email yang melipat berarti melipatnya pas
+   * dengan lebar yang benar-benar dipakai pembacanya.
+   *
+   * Butir daftar juga tidak lagi menjorok dua spasi: spasi di awal baris tidak
+   * ikut melipat, jadi butir yang panjang kembali ke tepi kiri di baris
+   * keduanya dan berhenti terbaca sebagai satu butir.
+   */
   return [
     sapaan,
     '',
-    'Terima kasih atas lamaran yang Bapak/Ibu kirimkan ke Infarm. Sebagai bagian',
-    'dari proses seleksi, kami mengundang Bapak/Ibu untuk mengerjakan tes berikut:',
+    'Terima kasih atas lamaran yang Bapak/Ibu kirimkan ke Infarm. Sebagai bagian dari proses seleksi, kami mengundang Bapak/Ibu untuk mengerjakan tes berikut:',
     '',
-    ...(daftar.length > 0 ? daftar.map((n) => `  - ${n}`) : ['  - (paket tes menyusul)']),
+    ...(daftar.length > 0 ? daftar.map((n) => `- ${n}`) : ['- (paket tes menyusul)']),
     '',
     'Silakan buka tautan di bawah ini untuk memulai:',
     '',
@@ -71,12 +83,10 @@ export function naskahUndanganTesEmail(args: {
     '',
     'Beberapa hal yang perlu diperhatikan:',
     '',
-    '  - Tautan ini khusus untuk Bapak/Ibu, mohon tidak dibagikan.',
-    '  - Tes memiliki batas waktu yang berjalan sejak tombol "Mulai" ditekan,',
-    '    jadi sebaiknya dikerjakan saat sedang tidak terganggu.',
-    '  - Kerjakan di tempat dengan koneksi internet yang stabil.',
-    '  - Tidak ada jawaban benar atau salah. Jawablah sesuai diri Bapak/Ibu',
-    '    yang sebenarnya.',
+    '- Tautan ini khusus untuk Bapak/Ibu, mohon tidak dibagikan.',
+    '- Tes memiliki batas waktu yang berjalan sejak tombol "Mulai" ditekan, jadi sebaiknya dikerjakan saat sedang tidak terganggu.',
+    '- Kerjakan di tempat dengan koneksi internet yang stabil.',
+    '- Tidak ada jawaban benar atau salah. Jawablah sesuai diri Bapak/Ibu yang sebenarnya.',
     '',
     'Apabila tautan tidak dapat dibuka, silakan balas email ini.',
     '',

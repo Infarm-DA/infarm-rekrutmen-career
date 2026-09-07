@@ -7,6 +7,7 @@ import {
 } from './naskah-undangan';
 import { penolakanAktif, readSmtpEnv } from './env';
 import { buatIcs, tulisWaktuWib } from './kalender';
+import { suratHtml } from './surat-html';
 
 /**
  * Pengiriman email keluar.
@@ -81,10 +82,27 @@ async function kirim(args: {
       to: args.ke,
       cc: args.tembusan?.length ? args.tembusan : undefined,
       subject: args.perihal,
-      // Teks polos saja, bukan HTML. Lebih kecil kemungkinannya masuk folder
-      // spam, terbaca di semua aplikasi email, dan tidak ada gambar yang gagal
-      // muncul di koneksi lambat.
+      /**
+       * DUA bentuk sekaligus (`multipart/alternative`): teks polos DAN HTML.
+       *
+       * Catatan lama di sini berbunyi "teks polos saja, bukan HTML", dengan
+       * tiga alasan yang semuanya masih benar — dan semuanya tetap dipenuhi.
+       * Teks polosnya tetap berangkat utuh, jadi aplikasi yang tidak mau
+       * menggambar HTML membaca yang itu; tidak ada satu pun gambar yang bisa
+       * gagal muncul; dan surat yang punya kedua bentuk bukan penanda spam —
+       * yang justru mencurigakan adalah surat HTML tanpa versi teksnya.
+       *
+       * Yang membuatnya perlu: Gmail menggambar teks polos dengan huruf
+       * PROPORSIONAL dan menghormati setiap `\n`. Paragraf yang dipotong tangan
+       * jadi patah di tengah kalimat, dan blok rincian yang diratakan dengan
+       * spasi jadi bergerigi. Yang membacanya kandidat dan user departemen.
+       *
+       * HTML-nya DITURUNKAN dari teksnya, tidak diketik terpisah — dua naskah
+       * untuk satu surat pasti menyimpang, dan yang menyimpang tidak
+       * memunculkan error, cuma dua penerima yang membaca kalimat berbeda.
+       */
       text: args.teks,
+      html: suratHtml(args.teks),
       /**
        * Undangan kalender dikirim DUA KALI dalam satu surat, dan itu memang
        * yang benar:
@@ -228,22 +246,17 @@ export async function kirimTautanScreening(args: {
     teks: [
       sapaan,
       '',
-      `Terima kasih atas lamaran yang Bapak/Ibu kirimkan${posisi} ke Infarm. Lamaran`,
-      'Bapak/Ibu sudah kami baca, dan kami ingin melanjutkan ke tahap berikutnya.',
+      `Terima kasih atas lamaran yang Bapak/Ibu kirimkan${posisi} ke Infarm. Lamaran Bapak/Ibu sudah kami baca, dan kami ingin melanjutkan ke tahap berikutnya.`,
       '',
-      ...(args.adaNaskah === false
-        ? ['Mohon luangkan waktu untuk mengisi beberapa pertanyaan singkat pada tautan', 'berikut:']
-        : [
-            'Mohon luangkan waktu untuk membaca perjanjian awal kerja dan mengisi beberapa',
-            'pertanyaan singkat pada tautan berikut:',
-          ]),
+      args.adaNaskah === false
+        ? 'Mohon luangkan waktu untuk mengisi beberapa pertanyaan singkat pada tautan berikut:'
+        : 'Mohon luangkan waktu untuk membaca perjanjian awal kerja dan mengisi beberapa pertanyaan singkat pada tautan berikut:',
       '',
       args.link,
       '',
       `Tautan berlaku sampai ${batas} WIB.`,
       '',
-      'Setelah jawaban Bapak/Ibu masuk, tim kami akan meninjaunya dan mengabari',
-      'langkah selanjutnya lewat email ini.',
+      'Setelah jawaban Bapak/Ibu masuk, tim kami akan meninjaunya dan mengabari langkah selanjutnya lewat email ini.',
       '',
       'Tautan ini khusus untuk Bapak/Ibu, mohon tidak dibagikan.',
       '',
@@ -297,15 +310,11 @@ export async function kirimPenolakan(args: {
     teks: [
       sapaan,
       '',
-      'Terima kasih atas minat dan waktu yang Bapak/Ibu berikan dalam proses',
-      'rekrutmen di Infarm.',
+      'Terima kasih atas minat dan waktu yang Bapak/Ibu berikan dalam proses rekrutmen di Infarm.',
       '',
-      `${tahapKalimat} kami belum dapat melanjutkan proses seleksi Bapak/Ibu`,
-      'untuk posisi yang dilamar saat ini.',
+      `${tahapKalimat} kami belum dapat melanjutkan proses seleksi Bapak/Ibu untuk posisi yang dilamar saat ini.`,
       '',
-      'Keputusan ini tidak mengurangi penghargaan kami terhadap kemampuan dan',
-      'pengalaman Bapak/Ibu. Data Bapak/Ibu tetap kami simpan, dan kami akan',
-      'menghubungi kembali apabila ada posisi yang sesuai di kemudian hari.',
+      'Keputusan ini tidak mengurangi penghargaan kami terhadap kemampuan dan pengalaman Bapak/Ibu. Data Bapak/Ibu tetap kami simpan, dan kami akan menghubungi kembali apabila ada posisi yang sesuai di kemudian hari.',
       '',
       'Kami mengucapkan terima kasih dan selamat berkarya.',
       '',
@@ -422,11 +431,20 @@ export async function kirimJadwalInterview(args: {
   // ---- Surat 1: untuk kandidat ----
 
   const sapaan = args.nama ? `Yth. ${args.nama},` : 'Yth. Bapak/Ibu,';
+  /**
+   * TITIK DUANYA TIDAK LAGI DIRATAKAN DENGAN SPASI.
+   *
+   * Perataan itu cuma lurus di huruf monospasi, dan tidak ada aplikasi email
+   * arus utama yang menggambar teks polos begitu — Gmail memakai huruf
+   * proporsional, jadi yang terlihat justru deretan titik dua yang bergerigi.
+   * Pada versi HTML-nya blok ini digambar sebagai tabel dua lajur, dan di situ
+   * perataannya betul-betul lurus tanpa satu spasi tambahan pun.
+   */
   const rincianKandidat = [
-    `  Hari & waktu : ${waktu}`,
-    `  Perkiraan    : ${args.menit} menit`,
-    ...(args.lokasi ? [`  Tempat       : ${args.lokasi}`] : []),
-    ...(args.pewawancara ? [`  Bertemu      : ${args.pewawancara}`] : []),
+    `Hari & waktu: ${waktu}`,
+    `Perkiraan: ${args.menit} menit`,
+    ...(args.lokasi ? [`Tempat: ${args.lokasi}`] : []),
+    ...(args.pewawancara ? [`Bertemu: ${args.pewawancara}`] : []),
   ];
 
   const kandidat = await kirim({
@@ -450,31 +468,26 @@ export async function kirimJadwalInterview(args: {
       // sebelum hari H adalah ini, bukan menambahkan acara ke kalendernya.
       ...(args.tautanForm
         ? [
-            'Sebelum hari tersebut, mohon Bapak/Ibu melengkapi formulir data kandidat',
-            'melalui tautan berikut:',
+            'Sebelum hari tersebut, mohon Bapak/Ibu melengkapi formulir data kandidat melalui tautan berikut:',
             '',
-            `  ${args.tautanForm}`,
+            args.tautanForm,
             ...(args.formSampai
               ? [
                   '',
-                  `  Mohon diisi paling lambat ${new Intl.DateTimeFormat('id-ID', {
+                  `Mohon diisi paling lambat ${new Intl.DateTimeFormat('id-ID', {
                     dateStyle: 'long',
                     timeZone: 'Asia/Jakarta',
                   }).format(args.formSampai)}.`,
                 ]
               : []),
             '',
-            'Tautan tersebut hanya berlaku untuk Bapak/Ibu, mohon tidak diteruskan',
-            'kepada orang lain.',
+            'Tautan tersebut hanya berlaku untuk Bapak/Ibu, mohon tidak diteruskan kepada orang lain.',
             '',
           ]
         : []),
-      'Undangan ini disertai berkas jadwal. Apabila Bapak/Ibu membuka email melalui',
-      'Gmail, jadwalnya dapat langsung ditambahkan ke Google Calendar lewat tombol',
-      'yang muncul di atas pesan ini.',
+      'Undangan ini disertai berkas jadwal. Apabila Bapak/Ibu membuka email melalui Gmail, jadwalnya dapat langsung ditambahkan ke Google Calendar lewat tombol yang muncul di atas pesan ini.',
       '',
-      'Mohon balas email ini apabila waktu tersebut berhalangan, agar dapat kami',
-      'jadwalkan ulang.',
+      'Mohon balas email ini apabila waktu tersebut berhalangan, agar dapat kami jadwalkan ulang.',
       '',
       'Hormat kami,',
       'Tim Rekrutmen Infarm',
@@ -491,15 +504,15 @@ export async function kirimJadwalInterview(args: {
 
   const namaKandidat = args.nama ?? args.ke;
   const rincianInternal = [
-    `  Kandidat     : ${namaKandidat}`,
-    ...(args.posisi ? [`  Posisi       : ${args.posisi}`] : []),
-    `  Email        : ${args.ke}`,
-    ...(args.telepon ? [`  No. HP       : ${args.telepon}`] : []),
+    `Kandidat: ${namaKandidat}`,
+    ...(args.posisi ? [`Posisi: ${args.posisi}`] : []),
+    `Email: ${args.ke}`,
+    ...(args.telepon ? [`No. HP: ${args.telepon}`] : []),
     '',
-    `  Hari & waktu : ${waktu}`,
-    `  Perkiraan    : ${args.menit} menit`,
-    ...(args.lokasi ? [`  Tempat       : ${args.lokasi}`] : []),
-    ...(args.pewawancara ? [`  Pewawancara  : ${args.pewawancara}`] : []),
+    `Hari & waktu: ${waktu}`,
+    `Perkiraan: ${args.menit} menit`,
+    ...(args.lokasi ? [`Tempat: ${args.lokasi}`] : []),
+    ...(args.pewawancara ? [`Pewawancara: ${args.pewawancara}`] : []),
   ];
 
   const internal = await kirim({
@@ -510,23 +523,23 @@ export async function kirimJadwalInterview(args: {
       : `Jadwal interview: ${namaKandidat}`,
     teks: [
       args.perubahan
-        ? 'Jadwal interview berikut telah DIUBAH. Undangan pembaruan sudah dikirim ke'
-        : 'Anda dijadwalkan mengikuti interview berikut. Undangannya sudah dikirim ke',
-      'kandidat yang bersangkutan.',
+        ? 'Jadwal interview berikut telah DIUBAH. Undangan pembaruan sudah dikirim ke kandidat yang bersangkutan.'
+        : 'Anda dijadwalkan mengikuti interview berikut. Undangannya sudah dikirim ke kandidat yang bersangkutan.',
       '',
       ...rincianInternal,
       '',
-      ...(args.catatan ? ['Catatan yang dikirim ke kandidat:', `  ${args.catatan}`, ''] : []),
+      ...(args.catatan ? ['Catatan yang dikirim ke kandidat:', args.catatan, ''] : []),
       ...(args.tautanSesi
         ? [
             'Hasil tes kandidat ini bisa dibaca sebelum pertemuan di:',
-            `  ${args.tautanSesi}`,
+            '',
+            args.tautanSesi,
+            '',
             '(perlu login dashboard rekrutmen)',
             '',
           ]
         : []),
-      'Jadwalnya terlampir sebagai berkas kalender — silakan tambahkan ke kalender',
-      'Anda lewat tombol yang muncul di atas pesan ini.',
+      'Jadwalnya terlampir sebagai berkas kalender — silakan tambahkan ke kalender Anda lewat tombol yang muncul di atas pesan ini.',
       '',
       'Apabila berhalangan, mohon segera kabari tim rekrutmen agar dijadwalkan ulang.',
       '',
@@ -573,8 +586,21 @@ export function kirimUji(ke: string): Promise<HasilKirim> {
     teks: [
       'Ini surat percobaan dari sistem rekrutmen Infarm.',
       '',
-      'Kalau surat ini sampai, berarti pengaturan pengiriman sudah benar dan',
-      'undangan tes bisa terkirim otomatis ke pelamar.',
+      'Kalau surat ini sampai, berarti pengaturan pengiriman sudah benar dan undangan tes bisa terkirim otomatis ke pelamar.',
+      '',
+      // Blok rincian dipasang sengaja: surat percobaan inilah cara memeriksa
+      // bahwa tabel dua lajur dan daftar berbutir benar-benar tergambar rapi di
+      // aplikasi email penerimanya, bukan cuma di layar yang mengarangnya.
+      'Susunan yang dipakai surat-surat lain:',
+      '',
+      'Hari & waktu: Senin, 1 Januari 2027 pukul 08.00 WIB',
+      'Perkiraan: 60 menit',
+      'Tempat: Kantor Infarm',
+      '',
+      'Yang perlu diperhatikan:',
+      '',
+      '- Baris ini butir daftar.',
+      '- Butir yang panjang akan melipat sendiri mengikuti lebar jendela pembacanya, bukan dipotong di tengah kalimat seperti sebelumnya.',
       '',
       'Tidak ada tindakan yang perlu dilakukan atas surat ini.',
     ].join('\n'),
@@ -633,28 +659,26 @@ export async function kirimHasilKeUser(args: {
         ? `Ada hasil tambahan untuk kandidat ${args.namaKandidat}${posisi}:`
         : `Berikut hasil tes kandidat ${args.namaKandidat}${posisi}:`,
       '',
-      ...(susulan ? args.bagianBaru : args.bagian).map((b) => `  - ${b}`),
+      ...(susulan ? args.bagianBaru : args.bagian).map((b) => `- ${b}`),
       '',
-      ...(susulan
-        ? [
-            'Tautannya sama dengan yang kami kirim sebelumnya, dan sekarang sudah',
-            'memuat seluruh hasil yang tersedia — termasuk yang terdahulu:',
-          ]
-        : ['Silakan buka tautan berikut untuk membacanya:']),
+      susulan
+        ? 'Tautannya sama dengan yang kami kirim sebelumnya, dan sekarang sudah memuat seluruh hasil yang tersedia — termasuk yang terdahulu:'
+        : 'Silakan buka tautan berikut untuk membacanya:',
       '',
       args.link,
       '',
       'Tautan ini tidak memerlukan login. Bapak/Ibu bisa membukanya langsung.',
       '',
-      `Berlaku sampai ${batas} WIB. Kalau ada hasil tahap berikutnya, kami kirimkan`,
-      'lagi lewat tautan yang sama.',
+      `Berlaku sampai ${batas} WIB. Kalau ada hasil tahap berikutnya, kami kirimkan lagi lewat tautan yang sama.`,
       '',
       'PENTING — cara membaca angkanya:',
       '',
-      ...bungkus(args.peringatan, 72).map((baris) => `  ${baris}`),
+      // Peringatannya TIDAK dipotong-potong lagi. Ia satu paragraf utuh, dan
+      // memotongnya tangan pada 72 huruf membuatnya patah di tengah kalimat
+      // persis di bagian surat yang paling perlu dibaca sampai habis.
+      args.peringatan,
       '',
-      'Tautan ini berisi data pribadi pelamar dan khusus untuk Bapak/Ibu.',
-      'Mohon tidak diteruskan kepada orang lain.',
+      'Tautan ini berisi data pribadi pelamar dan khusus untuk Bapak/Ibu. Mohon tidak diteruskan kepada orang lain.',
       '',
       'Hormat kami,',
       'Tim Rekrutmen Infarm',
@@ -666,23 +690,14 @@ export async function kirimHasilKeUser(args: {
 }
 
 /**
- * Memotong satu paragraf panjang jadi baris-baris pendek.
+ * `bungkus()` DIBUANG (7 September 2026).
  *
- * Suratnya teks polos, dan paragraf tanpa potongan tampil sebagai satu baris
- * yang menggantung jauh ke kanan di sebagian aplikasi email.
+ * Ia memotong paragraf pada 72 huruf supaya tidak "menggantung jauh ke kanan".
+ * Kekhawatiran itu tidak terbukti — aplikasi email arus utama melipat sendiri —
+ * sementara akibat buruknya terlihat di setiap surat yang terkirim: kalimat
+ * patah di tengah, dan sisa lebar jendela pembacanya dibiarkan kosong.
+ *
+ * Yang menggantikannya bukan fungsi lain, melainkan tidak memotong sama sekali:
+ * satu paragraf ditulis satu baris, dan yang melipat aplikasi email pembacanya
+ * — pas dengan lebar yang benar-benar ia pakai.
  */
-function bungkus(teks: string, lebar: number): string[] {
-  const kata = teks.split(/\s+/).filter(Boolean);
-  const baris: string[] = [];
-  let sekarang = '';
-  for (const k of kata) {
-    if (sekarang === '') sekarang = k;
-    else if (`${sekarang} ${k}`.length <= lebar) sekarang = `${sekarang} ${k}`;
-    else {
-      baris.push(sekarang);
-      sekarang = k;
-    }
-  }
-  if (sekarang !== '') baris.push(sekarang);
-  return baris;
-}
