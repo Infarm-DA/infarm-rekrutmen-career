@@ -49,6 +49,49 @@ export function buildCandidateLink(publicToken: string): string {
   return `${env.APP_BASE_URL}/t/${publicToken}`;
 }
 
+/**
+ * Menyusun ulang link kandidat dari `tokenId` yang tersimpan (7 September 2026).
+ *
+ * ## Kenapa ini BISA, padahal berkas ini dulu menyebut linknya "hanya muncul
+ * sekali"
+ *
+ * Tanda tangannya `HMAC(CANDIDATE_TOKEN_SECRET, tokenId)` — **deterministik**,
+ * tanpa satu pun angka acak yang dibuang. `tokenId` sendiri memang tersimpan di
+ * database. Jadi server selalu bisa menghitung tanda tangan yang sama persis;
+ * yang selama ini menghalangi cuma tidak adanya fungsi ini.
+ *
+ * ## Kenapa ini TIDAK melemahkan apa pun
+ *
+ * Kalimat yang benar-benar dijaga berkas ini adalah **"bocornya isi database
+ * tidak cukup untuk menyusun link yang valid"**, dan itu **tetap berlaku**:
+ * menghitung tanda tangan menuntut `CANDIDATE_TOKEN_SECRET`, yang ada di env —
+ * bukan di database. Menyimpan SHA-256 tanda tangan alih-alih tanda tangannya
+ * sendiri ternyata tidak menambah pengamanan apa pun: siapa pun yang sanggup
+ * menghitungnya sudah memegang kuncinya, dan dengan kunci itu ia bisa
+ * menghitungnya dari `tokenId` yang memang tersimpan.
+ *
+ * Pola yang sama sudah dipakai dua tautan lain di aplikasi ini —
+ * `rebuildScreeningLink()` dan `rebuildResultLink()` — dengan skema penyimpanan
+ * yang identik. Link tes satu-satunya yang tidak punya, tanpa alasan yang
+ * membedakannya.
+ *
+ * ## Yang benar-benar ditukar, dan itu bukan kriptografi
+ *
+ * Link tes semacam kunci: siapa pun yang memegangnya bisa mengerjakan tes atas
+ * nama orang lain. Membuatnya bisa ditampilkan ulang berarti ia lebih sering
+ * muncul di layar — dan layar bisa terbagi saat rapat, atau terpotret. Karena
+ * itu pemanggilnya WAJIB mencatat siapa yang membukanya di `review_logs`, dan
+ * layar tidak boleh menampilkannya tanpa ada yang menekan tombolnya lebih dulu.
+ *
+ * Yang ditukarkan dengan itu jauh lebih besar: tanpa fungsi ini, satu-satunya
+ * jalan keluar dari "HRD lupa menyalin" adalah menerbitkan link BARU — dan itu
+ * mematikan link yang sudah dipegang kandidat, termasuk kandidat yang sedang
+ * mengerjakan tesnya.
+ */
+export function rebuildCandidateLink(tokenId: string): string {
+  return buildCandidateLink(`${tokenId}.${sign(tokenId)}`);
+}
+
 export type ParsedToken = { tokenId: string; signature: string };
 
 export function parsePublicToken(publicToken: string): ParsedToken | null {

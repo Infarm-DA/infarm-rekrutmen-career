@@ -21,6 +21,7 @@ import { bacaWaktuWib } from '@/lib/kalender';
 import { catatKirim } from '@/lib/pengiriman';
 import { kirimUndanganInterview } from '@/lib/undangan-interview';
 import { emailKandidat } from '@/lib/profil-kandidat';
+import { rebuildCandidateLink } from '@/lib/candidate-token';
 
 /**
  * Kendali HRD atas sesi yang sudah terlanjur dibuat: batalkan, aktifkan lagi,
@@ -52,6 +53,15 @@ const bodySchema = z.discriminatedUnion('action', [
     alasan: z.string().min(1).max(2000),
   }),
   z.object({ action: z.literal('RELINK') }),
+  /**
+   * Menampilkan ulang link yang SUDAH ADA — bukan menerbitkan yang baru.
+   *
+   * Dipisah tegas dari `RELINK`, dan itu bukan kerapian: `RELINK` **mematikan
+   * link lama**, termasuk milik kandidat yang sedang mengerjakan tesnya.
+   * Sebelum ini keduanya jadi satu pintu, jadi HRD yang cuma lupa menyalin
+   * linknya tidak punya pilihan selain memutus tautan orang itu.
+   */
+  z.object({ action: z.literal('LIHAT_LINK') }),
   z.object({
     action: z.literal('EXTRA_TIME'),
     attemptId: z.string().min(1),
@@ -317,6 +327,32 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         note = 'Menerbitkan link baru. Link lama tidak berlaku lagi.';
         // `link` hanya muncul di response ini — sama seperti saat sesi dibuat.
         payload = { link: out.link, expiresAt: out.expiresAt, expired: out.expired };
+        break;
+      }
+      case 'LIHAT_LINK': {
+        // Barisnya sudah dipastikan ada oleh pemeriksaan `exists` di atas.
+        // `findUniqueOrThrow` dipakai supaya TypeScript ikut tahu itu, tanpa
+        // menambah jalan keluar kedua yang artinya sama.
+        const sesi = await prisma.testSession.findUniqueOrThrow({
+          where: { id: params.sessionId },
+          select: { tokenId: true, expiresAt: true, status: true },
+        });
+
+        /**
+         * LINK LAMA disusun ulang — tidak ada yang diterbitkan, tidak ada yang
+         * dimatikan. Kandidat tetap memakai tautan yang sudah dipegangnya.
+         *
+         * Aman karena tanda tangannya deterministik dari `tokenId` + kunci di
+         * env; alasan lengkapnya di `rebuildCandidateLink()`.
+         */
+        note =
+          'Menampilkan ulang link tes yang sudah ada. Tidak ada link baru yang ' +
+          'diterbitkan, dan link lama tetap berlaku.';
+        payload = {
+          link: rebuildCandidateLink(sesi.tokenId),
+          expiresAt: sesi.expiresAt,
+          status: sesi.status,
+        };
         break;
       }
       case 'EXTRA_TIME': {

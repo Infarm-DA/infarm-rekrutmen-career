@@ -240,10 +240,32 @@ cookie session sama sekali. HRD memakai NextAuth JWT + role. `src/middleware.ts`
 melindungi `/hrd/**` dan `/api/hrd/**`; halaman kandidat `/t/**` tidak lewat sana
 dan divalidasi per request lewat `resolveCandidateSession()`.
 
-Di database hanya tersimpan `tokenId` + SHA-256 dari signature-nya. **Link
-kandidat hanya muncul sekali** di response saat dibuat — bocornya isi database
-tidak cukup untuk menyusun link yang valid. Konsekuensi praktisnya: link tidak
-bisa "ditampilkan ulang", hanya bisa diterbitkan ulang (mematikan yang lama).
+Di database hanya tersimpan `tokenId` + SHA-256 dari signature-nya, dan
+**bocornya isi database tidak cukup untuk menyusun link yang valid** — menghitung
+tanda tangan menuntut `CANDIDATE_TOKEN_SECRET`, yang ada di env.
+
+**Tapi link kandidat BISA ditampilkan ulang** (7 September 2026), lewat
+`rebuildCandidateLink()`. Kalimat lama di sini — "link hanya muncul sekali,
+hanya bisa diterbitkan ulang" — **sudah tidak berlaku**, dan yang membatalkannya
+bukan pelonggaran melainkan kenyataan: tanda tangannya `HMAC(secret, tokenId)`,
+deterministik, tanpa satu pun angka acak yang dibuang, dan `tokenId` memang
+tersimpan. Menyimpan SHA-256-nya alih-alih tanda tangannya sendiri ternyata
+tidak menambah pengamanan apa pun — siapa pun yang sanggup menghitungnya sudah
+memegang kuncinya. Pola yang sama sudah lama dipakai `rebuildScreeningLink()`
+dan `rebuildResultLink()`; link tes satu-satunya yang tertinggal.
+
+Yang ditukar bukan kriptografi melainkan **seberapa sering kunci itu muncul di
+layar**. Karena itu dua syarat, dan keduanya jangan dilepas:
+
+- **Setiap pembukaan DICATAT** di `review_logs` beserta siapa yang membukanya.
+- **Harus ada yang menekan tombolnya** — link tidak pernah ikut dimuat bersama
+  daftar, jadi ia tidak terbaca dari sumber halaman oleh siapa pun yang
+  kebetulan membukanya.
+
+Tindakannya `action: 'LIHAT_LINK'` pada route sesi, dipisah tegas dari
+`RELINK`: yang kedua **mematikan link lama**, termasuk milik kandidat yang
+sedang mengerjakan tesnya. Tombolnya "Lihat link tes" di tab **Psikotes** —
+hanya di sana, karena hanya di sana link tes masih jadi hal yang ditunggu.
 
 **Peran & status HRD selalu dibaca dari database, bukan dari JWT.** NextAuth
 tidak pernah mencocokkan ulang isi token ke database, jadi `requireHrd()` /
@@ -270,8 +292,7 @@ Jangan pernah menerima durasi atau deadline dari client.
 #### Membuka kembali sesi kedaluwarsa (24 Agustus 2026)
 
 Link kandidat **tidak diturunkan dari isi database** — yang tersimpan cuma
-`tokenId` + SHA-256 tanda tangannya, jadi link tidak bisa ditampilkan ulang.
-Tapi justru karena itu pula **link lama tetap sah selama barisnya masih ada**:
+`tokenId` + SHA-256 tanda tangannya. Tapi justru karena itu pula **link lama tetap sah selama barisnya masih ada**:
 yang membuat sesi mati hanyalah perbandingan `expiresAt` dengan jam sekarang
 beserta status `EXPIRED` yang ditulis `resolveCandidateSession()` saat
 menemukannya. Memajukan masa berlaku dan mengembalikan statusnya menghidupkan

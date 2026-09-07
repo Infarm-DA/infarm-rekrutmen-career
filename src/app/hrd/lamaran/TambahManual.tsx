@@ -225,7 +225,11 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
    * TERBENTUK, lalu layar sesudahnya tidak punya tombol "Buka WhatsApp" sama
    * sekali karena nomornya tidak bisa dipakai.
    *
-   * Yang membuatnya parah: **link tes hanya muncul sekali**. Satu-satunya jalan
+   * Yang membuatnya parah dulu: link tes tidak bisa ditampilkan ulang. Sejak
+   * 7 September 2026 ada tombol "Lihat link tes" di tab Psikotes, jadi
+   * keadaannya bisa dipulihkan — tapi penjagaan ini TETAP, karena membetulkan
+   * nomor sebelum menekan Simpan jauh lebih murah daripada menelusuri orangnya
+   * kembali di daftar lalu membuka linknya satu per satu. Satu-satunya jalan
    * keluar dari keadaan itu adalah menerbitkan link baru, dan itu mematikan link
    * yang barusan dibuat. Jadi penjagaannya harus ada di sini — di titik yang
    * masih bisa dibatalkan tanpa kehilangan apa pun.
@@ -244,7 +248,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
           periksaNaskahUndangan(pesan),
           lewat === 'EMAIL' ? periksaPerihalUndangan(perihal) : null,
           lewat === 'WA' && !nomorWa.ok
-            ? `Nomornya belum bisa dipakai membuka WhatsApp — ${nomorWa.alasan} Betulkan dulu, atau kirim lewat email: link tes hanya muncul sekali, dan sesudah terbit ia tidak bisa ditampilkan ulang.`
+            ? `Nomornya belum bisa dipakai membuka WhatsApp — ${nomorWa.alasan} Betulkan dulu, atau kirim lewat email.`
             : null,
         ]
       : []),
@@ -330,11 +334,10 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
    * Layar sesudah berhasil, dan ia MENGGANTI formulirnya — bukan muncul di
    * atasnya.
    *
-   * Sebabnya link tes: ia **hanya muncul sekali**, karena tanda tangannya tidak
-   * pernah disimpan. Kalau formulirnya masih terpampang di bawah, HRD yang
-   * langsung mengetik pelamar berikutnya akan mendorong link itu keluar layar —
-   * dan satu-satunya jalan mendapatkannya kembali adalah menerbitkan link baru,
-   * yang mematikan link yang barusan dibuat.
+   * Sebabnya link tes. Kalau formulirnya masih terpampang di bawah, HRD yang
+   * langsung mengetik pelamar berikutnya akan mendorong link itu keluar layar,
+   * lalu harus menelusuri orangnya kembali di daftar untuk membukanya lagi —
+   * pekerjaan yang tidak perlu ada.
    */
   if (hasil) {
     return <SetelahSimpan hasil={hasil} tutup={() => setHasil(null)} />;
@@ -836,12 +839,47 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
           disabled={busy || masalah.length > 0}
           className="rounded bg-brand-600 px-5 py-2 text-sm font-medium text-white disabled:opacity-50"
         >
-          {busy ? 'Menyimpan…' : tahap === 'BELUM_SCREENING' ? 'Simpan' : 'Simpan & jalankan'}
+          {busy
+            ? 'Menyimpan…'
+            : tahap === 'BELUM_SCREENING'
+              ? 'Simpan'
+              : /**
+                 * Tombolnya MENYEBUT WhatsApp pada jalur itu.
+                 *
+                 * "Simpan & jalankan" tidak memberi tahu apa pun tentang langkah
+                 * berikutnya, dan HRD mencari tombol "Buka WhatsApp" di
+                 * formulir ini — tombol yang memang tidak mungkin ada di sini.
+                 */
+                tahap === 'PSIKOTES' && lewat === 'WA'
+                ? 'Simpan & siapkan pesan WhatsApp'
+                : 'Simpan & jalankan'}
         </button>
         <button onClick={kosongkan} className="rounded border border-slate-300 px-4 py-2 text-sm">
           Kosongkan
         </button>
       </div>
+
+      {/**
+       * Kenapa tombol WhatsApp-nya TIDAK ADA di formulir ini, dikatakan
+       * terang-terangan (7 September 2026).
+       *
+       * Tautannya belum ada saat formulir ini diisi — ia baru diterbitkan server
+       * setelah Simpan ditekan, dan tanda tangannya tidak pernah disimpan
+       * sehingga tidak bisa disusun lebih dulu di browser. Itu sebabnya naskah
+       * di atas masih memuat `{{link}}`.
+       *
+       * Tanpa kalimat ini, yang mencari tombolnya di sini menyimpulkan fiturnya
+       * belum ada — lalu menyalin nomor dan naskahnya sendiri, persis kerepotan
+       * yang hendak dihapus tombol itu.
+       */}
+      {tahap === 'PSIKOTES' && lewat === 'WA' && (
+        <p className="mt-2 text-xs text-slate-500">
+          Tombol <strong className="text-slate-700">Buka WhatsApp</strong> muncul di layar
+          berikutnya, setelah linknya terbit. Di sini tautannya memang belum ada — itulah yang
+          diwakili tulisan <code className="rounded bg-slate-100 px-1">{'{{link}}'}</code> pada
+          naskah di atas.
+        </p>
+      )}
 
       <p className="mt-3 text-xs text-slate-400">
         Berkas CV tidak diunggah ke sini. Simpan CV-nya di tempat biasa, lalu tempelkan tautannya di
@@ -920,16 +958,20 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
       {/**
        * Link tes ditahan di layar sampai HRD menutupnya sendiri.
        *
-       * Ia **hanya muncul sekali** — tanda tangannya tidak pernah disimpan, jadi
-       * tidak bisa ditampilkan ulang, hanya diterbitkan ulang (yang mematikan
-       * yang lama). Pada jalur WhatsApp yang menekan kirim orangnya, jadi
-       * jendelanya harus tetap memegang link itu sampai pesannya benar-benar
-       * berangkat.
+       * Pada jalur WhatsApp yang menekan kirim orangnya, jadi jendelanya harus
+       * tetap memegang link itu sampai pesannya benar-benar berangkat.
+       *
+       * Alasan lamanya ("hanya muncul sekali, tidak bisa ditampilkan ulang")
+       * sudah TIDAK berlaku sejak 7 September 2026 — tombol "Lihat link tes" di
+       * tab Psikotes bisa menampilkannya kembali. Yang tersisa alasan di atas,
+       * dan itu sudah cukup: menutup jendela ini sebelum pesannya berangkat
+       * berarti menelusuri orangnya kembali di daftar, dan itu pekerjaan yang
+       * tidak perlu ada.
        */}
       {hasil.link && (
         <div className="mt-4 rounded-lg border border-slate-200 p-4">
           <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-            Link tes — hanya muncul sekali
+            Link tes
           </p>
           <p className="mt-2 break-all rounded bg-slate-50 p-2 font-mono text-xs text-slate-700">
             {hasil.link}
@@ -978,10 +1020,9 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
        * Tombol penutup DIREDUPKAN selagi tombol WhatsApp ada di layar.
        *
        * Dulu keduanya sama-sama hijau penuh dan yang penutup justru lebih besar,
-       * jadi tombol paling menonjol di jendela ini adalah tombol yang MEMBUANG
-       * linknya — link tes hanya muncul sekali, dan yang tertutup sebelum
-       * pesannya berangkat cuma bisa diterbitkan ulang (mematikan yang lama).
-       * HRD yang terbiasa menekan tombol hijau besar menekan yang salah.
+       * jadi tombol paling menonjol di jendela ini adalah tombol yang MENUTUP
+       * linknya sebelum pesannya berangkat. HRD yang terbiasa menekan tombol
+       * hijau besar menekan yang salah.
        *
        * Satu jendela, satu tombol hijau: yang menjalankan tindakannya.
        */}

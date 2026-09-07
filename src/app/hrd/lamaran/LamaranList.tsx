@@ -328,6 +328,7 @@ type Tindakan =
   | 'ATUR_JADWAL'
   | 'BUKA_SESI'
   | 'BUKA_KEMBALI'
+  | 'LIHAT_LINK'
   | 'TUNDA'
   | 'TIDAK_LOLOS'
   | 'BUKA_LAGI';
@@ -372,7 +373,15 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
    * hasil", karena mengirim hasil adalah hal yang diputuskan sesudah
    * membacanya — bukan sebelum membuka apa pun.
    */
-  PSIKOTES: ['TINJAU_HASIL', 'BUKA_KEMBALI'],
+  /**
+   * 'LIHAT_LINK' ada DI SINI SAJA, dan itu bukan kelalaian.
+   *
+   * Inilah satu-satunya tab tempat link tes masih jadi hal yang ditunggu:
+   * orangnya sudah dikirimi tautan dan belum selesai mengerjakan. Di tab
+   * sesudahnya tesnya sudah lewat, jadi menampilkan linknya cuma memunculkan
+   * kunci yang tidak dibutuhkan siapa pun di layar yang bisa terpotret.
+   */
+  PSIKOTES: ['TINJAU_HASIL', 'BUKA_KEMBALI', 'LIHAT_LINK'],
   /**
    * Tab TES TEKNIS — TOMBOL KIRIM & TINJAUNYA MENYUSUL di langkah 2 & 3.
    *
@@ -922,6 +931,25 @@ export default function LamaranList({
                     Buka kembali
                   </button>
                 )}
+                {/**
+                 * "Lihat link tes" — MENAMPILKAN ULANG yang sudah ada, tidak
+                 * menerbitkan yang baru (7 September 2026).
+                 *
+                 * Tombol SEKUNDER (bergaris tepi), bukan hijau penuh: yang
+                 * dikerjakan di tab ini meninjau hasil dan membuka sesi;
+                 * menyalin link cuma dibutuhkan saat kandidat kehilangan
+                 * pesannya. Kalau ia sehijau tombol di sebelahnya, ia ikut
+                 * tertekan tanpa alasan — dan link tes tidak perlu muncul di
+                 * layar lebih sering daripada yang benar-benar dibutuhkan.
+                 */}
+                {it.testSessionId && bolehDiTab('LIHAT_LINK') && (
+                  <button
+                    onClick={() => bukaJendelaLink(it)}
+                    className="rounded-lg border border-brand-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50"
+                  >
+                    Lihat link tes
+                  </button>
+                )}
                 {bolehDiTab('TINJAU_FORM') && it.screening && (
                   <button
                     onClick={() => bukaTinjauan(it.screening!.id)}
@@ -1198,6 +1226,47 @@ export default function LamaranList({
   const bukaMasalahAlasan = bukaAlasan === '' ? null : periksaAlasanBuka(bukaAlasan);
   const bukaMasalahTanggal =
     bukaTanggal === '' ? null : ambilPesanTanggal(periksaTanggalBuka(bukaTanggal, new Date()));
+
+  /**
+   * Jendela "Lihat link tes" — MENAMPILKAN ULANG yang sudah ada.
+   *
+   * Isinya dibaca saat tombolnya ditekan, bukan ikut dimuat bersama daftar.
+   * Bukan soal ukuran data: link tes semacam kunci, dan yang tidak pernah
+   * dikirim ke browser tidak bisa terbaca dari sumber halaman oleh siapa pun
+   * yang kebetulan membukanya.
+   */
+  const [linkFor, setLinkFor] = useState<string | null>(null);
+  const [linkIsi, setLinkIsi] = useState<string | null>(null);
+  const [linkError, setLinkError] = useState<string | null>(null);
+  const [linkTersalin, setLinkTersalin] = useState(false);
+
+  const linkLamaran = items.find((i) => i.id === linkFor) ?? null;
+
+  async function bukaJendelaLink(it: LamaranItem) {
+    setLinkFor(it.id);
+    setLinkIsi(null);
+    setLinkError(null);
+    setLinkTersalin(false);
+
+    if (!it.testSessionId) {
+      setLinkError('Lamaran ini belum punya sesi tes.');
+      return;
+    }
+    // POST, bukan GET: pembukaannya DICATAT di `review_logs`. Link tes bisa
+    // dipakai mengerjakan tes atas nama orang lain, jadi pertanyaan "siapa yang
+    // pernah membukanya" harus tetap bisa dijawab berbulan-bulan kemudian.
+    const res = await fetch(`/api/hrd/sessions/${it.testSessionId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'LIHAT_LINK' }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setLinkError(json.message ?? 'Gagal membaca linknya.');
+      return;
+    }
+    setLinkIsi(String(json.link));
+  }
 
   async function bukaJendelaBuka(it: LamaranItem) {
     setBukaFor(it.id);
@@ -3571,6 +3640,69 @@ export default function LamaranList({
           ) : (
             <p className="m-5 text-sm text-slate-500">Membaca jadwalnya…</p>
           )}
+        </Modal>
+      )}
+
+      {/* --------------------------------------- Jendela "Lihat link tes" */}
+      {linkLamaran && (
+        <Modal tutup={() => setLinkFor(null)} label="Lihat link tes">
+          <div className="p-5">
+            <h2 className="text-sm font-semibold text-slate-900">
+              Link tes — {linkLamaran.applicantName ?? linkLamaran.applicantEmail}
+            </h2>
+            {/**
+             * Dikatakan terang-terangan bahwa ini link LAMA.
+             *
+             * Tanpa kalimat ini, jendela yang memunculkan link akan dikira
+             * menerbitkan yang baru — dan yang mengira begitu akan mengirim
+             * ulang ke kandidat sambil menyangka tautan sebelumnya sudah mati.
+             */}
+            <p className="mt-1 text-xs text-slate-500">
+              Ini <strong className="text-slate-700">link yang sama</strong> dengan yang sudah
+              dikirim — bukan link baru. Yang lama tetap berlaku, dan tidak ada yang dimatikan.
+            </p>
+
+            {linkError && (
+              <p className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+                {linkError}
+              </p>
+            )}
+
+            {!linkError && !linkIsi && <p className="mt-4 text-xs text-slate-500">Memuat…</p>}
+
+            {linkIsi && (
+              <>
+                <p className="mt-3 break-all rounded-lg bg-slate-50 p-3 font-mono text-xs text-slate-700">
+                  {linkIsi}
+                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={() => {
+                      void navigator.clipboard
+                        .writeText(linkIsi)
+                        .then(() => setLinkTersalin(true));
+                    }}
+                    className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700"
+                  >
+                    {linkTersalin ? 'Tersalin' : 'Salin link'}
+                  </button>
+                  <button
+                    onClick={() => setLinkFor(null)}
+                    className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700"
+                  >
+                    Tutup
+                  </button>
+                </div>
+                {/* Pembukaannya tercatat, dan itu DIKATAKAN. Catatan yang
+                    diam-diam terasa seperti pengawasan; catatan yang disebutkan
+                    terbaca sebagai apa adanya — jejak supaya pertanyaan "siapa
+                    yang pernah membukanya" bisa dijawab nanti. */}
+                <p className="mt-3 text-xs text-slate-400">
+                  Pembukaan link ini tercatat di riwayat sesi beserta nama Anda.
+                </p>
+              </>
+            )}
+          </div>
         </Modal>
       )}
 
