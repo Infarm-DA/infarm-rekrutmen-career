@@ -63,6 +63,44 @@ benar adalah dua hal lain, dan keduanya jangan dilanggar:
   untuk **satu** kandidat: tombol kirim terakhirnya ditekan orang, jadi "massal"
   di sana cuma berarti membuka puluhan jendela sekaligus.
 
+  **Naskahnya diperbarui 7 September 2026**, atas permintaan HRD. Dua hal yang
+  berubah, dan keduanya jangan dikembalikan tanpa membaca ini:
+
+  - **Nama tesnya TIDAK lagi disebut.** Baris "Tes yang dikerjakan: …" dibuang.
+    Selain memang diminta, ia menutup satu kebocoran: yang disebut di situ
+    `TestDefinition.name` — nama ASLINYA — sementara sejak 4 September 2026
+    layar kandidat sengaja menyamarkannya jadi "Tes A" dan "Tes Kerja A". Nama
+    asli yang bocor lewat WhatsApp membuat penyamaran itu tidak ada artinya,
+    karena yang dicari orang justru "kunci jawaban PAPI Kostick". **Naskah
+    undangan lewat EMAIL masih menyebutnya** — itu belum dibereskan.
+  - **Tenggatnya berupa LAMANYA, bukan tanggal batas** — "Tautan berlaku 24 jam
+    setelah tes dikirim" — dan **"24 jam" DITULIS TETAP, berapa pun
+    `validForDays` yang dipilih HRD.** Bawaannya 7 hari dan HRD boleh memilih
+    1–90, jadi kalimat ini memang **tidak sama dengan masa berlaku
+    sesungguhnya**. Itu disengaja: tenggat panjang membuat kandidat mengulur
+    lalu mengerjakan tesnya terburu-buru di hari terakhir, dan yang diukur
+    Kraepelin serta CFIT justru terpengaruh oleh itu. Diminta HRD dan sudah
+    dikonfirmasi ulang setelah diangkat.
+
+    **Yang dijaga ARAH selisihnya, dan itu tidak boleh dibalik.** Naskah boleh
+    menyebut tenggat lebih PENDEK daripada sebenarnya — tautannya tetap hidup,
+    jadi yang terlambat masih bisa mengerjakan. Yang tidak pernah boleh adalah
+    menyebut yang lebih PANJANG: di situ orangnya benar-benar kehilangan
+    tesnya. Karena itu naskahnya tidak boleh menyebut lamanya dalam HARI sama
+    sekali, dan angkanya **tidak boleh diturunkan dari `validForDays`**.
+    `cek:whatsapp` menguncinya.
+
+  **Nomornya diperiksa SEBELUM tombol Simpan** di formulir Input lamaran
+  (7 September 2026). Kotak "No. HP / WhatsApp" sudah lama bertuliskan "wajib
+  untuk mengirim lewat WhatsApp", tapi tidak ada yang menahannya: HRD memilih
+  WhatsApp, kotaknya kosong atau isinya tidak terbaca (`081234567890 (WA)` sudah
+  cukup), Simpan ditekan — sesi tes TERBENTUK, lalu layar sesudahnya tidak punya
+  tombol "Buka WhatsApp" sama sekali. Yang membuatnya tidak bisa dibatalkan:
+  **link tes hanya muncul sekali**, dan satu-satunya jalan keluar adalah
+  menerbitkan link baru yang mematikan link yang barusan dibuat. Pemeriksanya
+  `bacaNomor()` yang sama dengan tombolnya, bukan aturan kedua, dan nomornya
+  dibacakan kembali dalam bentuk internasional selagi diketik.
+
   Di API itu `kirimEmail` pada `action: 'BUAT_LINK'`, **bawaannya `true`** —
   pemanggil lama tidak berubah perilakunya. Yang `false` **tidak** dicatat
   sebagai kegagalan surat; ia dicatat di `review_logs` sebagai "undangan TIDAK

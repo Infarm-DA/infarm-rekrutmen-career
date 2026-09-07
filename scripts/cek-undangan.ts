@@ -103,8 +103,6 @@ console.log('\n== Naskah bawaan WhatsApp ==');
     nama: CONTOH.nama,
     posisi: 'Internship Data Analyst',
     tautan: PENANDA_LINK,
-    berlakuSampai: CONTOH.berlakuSampai,
-    namaTest: CONTOH.namaTest,
   });
 
   benar('penandanya tetap utuh', teks.includes(PENANDA_LINK));

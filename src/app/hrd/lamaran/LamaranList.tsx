@@ -3442,11 +3442,6 @@ export default function LamaranList({
                         nama: orang.applicantName,
                         posisi: sebutanUntuk(orang),
                         tautan: String(out.link),
-                        berlakuSampai,
-                        // Nama tesnya tidak dikirim balik oleh route; yang ada
-                        // di layar adalah paket lowongannya, dan itu memang
-                        // paket yang barusan dipakai.
-                        namaTest: kirimTesKelompok[0]?.tes ?? [],
                       }),
                     });
                     router.refresh();

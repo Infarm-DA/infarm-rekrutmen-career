@@ -210,16 +210,29 @@ const pesanTes = naskahTesWa({
   nama: 'Ainur',
   posisi: 'Data Analyst',
   tautan: 'https://rekrutmen.infarm.co.id/t/xyz',
-  berlakuSampai: '3 September 2026',
-  namaTest: ['Tes Kraepelin', 'CFIT'],
 });
 
 sama('menyapa dengan namanya', pesanTes.startsWith('Halo Ainur,'), true);
 sama('menyebut posisinya', pesanTes.includes('Data Analyst'), true);
 sama('tautannya ada', pesanTes.includes('https://rekrutmen.infarm.co.id/t/xyz'), true);
-sama('tanggal batas ditulis', pesanTes.includes('3 September 2026'), true);
-sama('nama testnya disebut', pesanTes.includes('Tes Kraepelin, CFIT'), true);
+sama('menyebut 24 jam', pesanTes.includes('berlaku 24 jam setelah tes dikirim'), true);
 sama('pengirimnya jelas', pesanTes.includes('Tim Rekrutmen Infarm'), true);
+
+/**
+ * "24 JAM" DITULIS TETAP, berapa pun masa berlaku yang dipilih HRD.
+ *
+ * Keputusan HRD 7 September 2026, dikonfirmasi ulang setelah diangkat: tenggat
+ * yang panjang membuat kandidat mengulur lalu mengerjakan tesnya terburu-buru
+ * di hari terakhir — dan yang diukur Kraepelin serta CFIT justru terpengaruh
+ * oleh itu.
+ *
+ * Yang dikunci di sini ARAH selisihnya. Naskah boleh menyebut tenggat yang
+ * lebih PENDEK daripada sebenarnya — tautannya tetap hidup, jadi yang terlambat
+ * masih bisa mengerjakan — tapi tidak pernah boleh menyebut yang lebih PANJANG,
+ * karena itu yang membuat orang kehilangan tesnya. Karena itu naskahnya tidak
+ * boleh menyebut lamanya dalam HARI sama sekali.
+ */
+sama('tidak pernah menyebut lamanya dalam hari', /\b\d+\s*hari\b/.test(pesanTes), false);
 
 // Link tes semacam kunci: siapa pun yang memegangnya bisa mengerjakan tes atas
 // nama orang lain. Kalimat itu HARUS ada — tanpa peringatan, tautannya
@@ -237,20 +250,25 @@ sama(
     nama: null,
     posisi: null,
     tautan: 'https://x/t/1',
-    berlakuSampai: '3 September 2026',
   }).startsWith('Halo,'),
   true,
 );
 
-// Daftar test boleh kosong — paket lowongannya mungkin belum terbaca layar, dan
-// baris "Tes yang dikerjakan: ." yang kosong lebih buruk daripada tidak ada.
+/**
+ * NAMA TESNYA TIDAK BOLEH DISEBUT (7 September 2026).
+ *
+ * Dibuang atas permintaan HRD, dan kebetulan menutup satu kebocoran: yang dulu
+ * disebut di situ `TestDefinition.name` — nama ASLINYA — sementara sejak
+ * 4 September 2026 layar kandidat sengaja menyamarkannya jadi "Tes A" dan
+ * "Tes Kerja A". Nama asli yang bocor lewat WhatsApp membuat penyamaran itu
+ * tidak ada artinya: yang dicari orang justru "kunci jawaban PAPI Kostick".
+ */
 sama(
-  'tanpa daftar test, barisnya tidak muncul',
+  'tidak menyebut nama tesnya sama sekali',
   naskahTesWa({
     nama: 'Ainur',
     posisi: null,
     tautan: 'https://x/t/1',
-    berlakuSampai: '3 September 2026',
   }).includes('Tes yang dikerjakan'),
   false,
 );

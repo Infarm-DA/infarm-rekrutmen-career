@@ -172,7 +172,7 @@ export function naskahScreeningWa(args: {
  *
  * Ada karena HRD meminta setiap tautan punya pilihan WhatsApp atau email — dan
  * pesan yang ditulis ulang tiap kali adalah pesan yang suatu hari lupa menyebut
- * tanggal batasnya.
+ * tenggatnya.
  *
  * Yang ditukar dengan memakai jalur ini harus tetap terbaca oleh yang
  * memutuskan: WhatsApp **tidak punya catatan pengiriman**. Aplikasi tidak
@@ -181,32 +181,65 @@ export function naskahScreeningWa(args: {
  * kegagalannya tercatat.
  *
  * Tiga hal di dalamnya disengaja, dan ketiganya sama dengan naskah screening:
- * nama pengirimnya jelas, tanggal batas ditulis terang-terangan, dan
- * **tautannya disebut hanya untuk orang itu** — link tes semacam kunci, siapa
- * pun yang memegangnya bisa mengerjakan tes atas nama orang lain.
+ * nama pengirimnya jelas, **lamanya tautan berlaku** ditulis terang-terangan,
+ * dan **tautannya disebut hanya untuk orang itu** — link tes semacam kunci,
+ * siapa pun yang memegangnya bisa mengerjakan tes atas nama orang lain.
+ *
+ * Yang kedua dulu berupa TANGGAL batas ("berlaku sampai 3 September 2026"),
+ * diganti jadi lamanya atas permintaan HRD, 7 September 2026. Keduanya
+ * sama-sama terang: yang penting tenggatnya tidak bisa dibaca sebagai
+ * "kapan saja".
  */
 export function naskahTesWa(args: {
   nama: string | null;
   posisi: string | null;
   tautan: string;
-  berlakuSampai: string;
-  /** Nama test yang akan dikerjakan, kalau diketahui. */
-  namaTest?: string[];
 }): string {
   const sapaan = args.nama?.trim() ? `Halo ${args.nama.trim()},` : 'Halo,';
   const posisi = args.posisi?.trim() ? ` untuk posisi ${args.posisi.trim()}` : '';
-  const daftar = (args.namaTest ?? []).filter((t) => t.trim());
 
   return [
     sapaan,
     '',
     `Selamat, lamaran Anda${posisi} di Infarm lolos ke tahap tes psikotes.`,
     '',
-    ...(daftar.length > 0 ? [`Tes yang dikerjakan: ${daftar.join(', ')}.`, ''] : []),
+    /**
+     * BARIS "Tes yang dikerjakan: …" DIBUANG (7 September 2026).
+     *
+     * Diminta HRD, dan kebetulan menutup satu kebocoran: yang disebut di situ
+     * `TestDefinition.name` — nama ASLINYA ("Tes PAPI Kostick", "Tes Kraepelin")
+     * — sementara sejak 4 September 2026 layar kandidat sengaja menyamarkannya
+     * jadi "Tes A" dan "Tes Kerja A". Nama asli yang bocor lewat WhatsApp
+     * membuat penyamaran itu tidak ada artinya: yang dicari orang justru
+     * "kunci jawaban PAPI Kostick".
+     *
+     * Naskah undangan lewat EMAIL masih menyebutnya, dan itu belum dibereskan —
+     * lihat catatan di `naskah-undangan.ts`.
+     */
     'Silakan kerjakan lewat tautan berikut:',
     args.tautan,
     '',
-    `Tautan berlaku sampai ${args.berlakuSampai}.`,
+    /**
+     * "24 jam" DITULIS TETAP, berapa pun masa berlaku yang dipilih HRD.
+     *
+     * Ini keputusan HRD 7 September 2026, dan sudah dikonfirmasi ulang setelah
+     * diangkat: tenggat yang panjang membuat kandidat mengulur, lalu mengerjakan
+     * tes pada hari terakhir dalam keadaan terburu-buru — dan yang diukur di
+     * Kraepelin serta CFIT justru terpengaruh oleh itu. Angka pendek yang
+     * disebut lebih dulu adalah dorongan supaya tesnya dikerjakan segera.
+     *
+     * YANG DITUKAR, dan ini harus tetap terbaca oleh yang mengubahnya nanti:
+     * kalimat ini **tidak sama dengan masa berlaku sesungguhnya** kalau HRD
+     * memilih lebih dari 1 hari. Tautannya tetap hidup sesudah 24 jam, jadi
+     * kandidat yang terlambat masih bisa mengerjakannya — yang tidak boleh
+     * terjadi adalah kebalikannya, yaitu naskah menjanjikan LEBIH LAMA daripada
+     * yang sebenarnya. Itu yang membuat orang kehilangan tesnya.
+     *
+     * Karena itu angkanya tidak boleh diturunkan dari `validForDays`: satu-
+     * satunya arah yang aman untuk berbeda adalah menyebut tenggat yang lebih
+     * pendek. `cek:whatsapp` menguncinya.
+     */
+    'Tautan berlaku 24 jam setelah tes dikirim.',
     '',
     'Tautan ini hanya untuk Anda, mohon tidak diteruskan kepada orang lain. Kerjakan di tempat yang tenang dan pastikan sambungan internet stabil, karena waktunya berjalan sejak Anda menekan tombol Mulai.',
     '',

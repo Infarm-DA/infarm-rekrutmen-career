@@ -88,8 +88,6 @@ type Hasil = {
    *  walau formulirnya sudah dikosongkan untuk pelamar berikutnya. */
   telepon: string;
   posisi: string;
-  /** Nama tes yang benar-benar ikut, untuk disebut di naskah WhatsApp-nya. */
-  namaTest: string[];
   /**
    * Naskah yang sudah ditinjau HRD, masih memuat `{{link}}`.
    *
@@ -207,8 +205,6 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
           nama: isi.applicantName || null,
           posisi: dipilih ? sebutanLowongan(dipilih) : null,
           tautan: PENANDA_LINK,
-          berlakuSampai,
-          namaTest: dipilih?.tes ?? [],
         });
 
   const pesan = pesanSuntingan || pesanBawaan;
@@ -219,6 +215,26 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
    * Digabung jadi satu daftar supaya HRD melihat semuanya sekaligus, bukan satu
    * per satu tiap kali tombolnya ditekan.
    */
+  /**
+   * NOMORNYA DIPERIKSA SEBELUM TOMBOL SIMPAN, bukan sesudah linknya terbit.
+   *
+   * Kotak "No. HP / WhatsApp" sudah lama bertuliskan "wajib untuk mengirim lewat
+   * WhatsApp", tapi tidak ada yang benar-benar menahannya. Akibatnya nyata dan
+   * tidak bisa dibatalkan: HRD memilih WhatsApp, kotaknya kosong atau isinya
+   * tidak terbaca (`081234567890 (WA)` sudah cukup), Simpan ditekan — sesi tes
+   * TERBENTUK, lalu layar sesudahnya tidak punya tombol "Buka WhatsApp" sama
+   * sekali karena nomornya tidak bisa dipakai.
+   *
+   * Yang membuatnya parah: **link tes hanya muncul sekali**. Satu-satunya jalan
+   * keluar dari keadaan itu adalah menerbitkan link baru, dan itu mematikan link
+   * yang barusan dibuat. Jadi penjagaannya harus ada di sini — di titik yang
+   * masih bisa dibatalkan tanpa kehilangan apa pun.
+   *
+   * `bacaNomor()` yang sama dengan tombol WhatsApp, bukan aturan kedua: yang
+   * diterima di sini harus persis yang bisa membuka WhatsApp nanti.
+   */
+  const nomorWa = bacaNomor(isi.phone);
+
   const masalah = [
     ...periksa.masalah,
     periksaSumber(isi.source, isi.sourceLain),
@@ -227,6 +243,9 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
       ? [
           periksaNaskahUndangan(pesan),
           lewat === 'EMAIL' ? periksaPerihalUndangan(perihal) : null,
+          lewat === 'WA' && !nomorWa.ok
+            ? `Nomornya belum bisa dipakai membuka WhatsApp — ${nomorWa.alasan} Betulkan dulu, atau kirim lewat email: link tes hanya muncul sekali, dan sesudah terbit ia tidak bisa ditampilkan ulang.`
+            : null,
         ]
       : []),
   ].filter((m): m is string => Boolean(m));
@@ -295,7 +314,6 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
       // Sebutan posisinya diambil dari lowongan yang DIPILIH — tidak ada lagi
       // ketikan bebas yang bisa berselisih dengannya.
       posisi: dipilih ? sebutanLowongan(dipilih) : '',
-      namaTest: dipilih?.tes ?? [],
       pesan,
     });
     // Sumber & tahap dipertahankan supaya HRD bisa mencatat beberapa pelamar
@@ -408,6 +426,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
 
         <Bidang
           label="No. HP / WhatsApp"
+          wajib={tahap === 'PSIKOTES' && lewat === 'WA'}
           petunjuk={
             tahap === 'PSIKOTES' && lewat === 'WA'
               ? 'wajib untuk mengirim lewat WhatsApp'
@@ -420,6 +439,27 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
             placeholder="0812…"
             className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
           />
+          {/**
+           * Nomornya dibacakan kembali dalam bentuk INTERNASIONAL, selagi
+           * diketik.
+           *
+           * Itulah bentuk yang benar-benar dipakai membuka WhatsApp; kalau layar
+           * cuma menampilkan `08…` sementara yang dikirim `62…`, HRD tidak punya
+           * cara memeriksa apakah nomornya tertukar. Dan yang lebih penting: ia
+           * memperlihatkan nomornya terbaca atau tidak SEKARANG, bukan setelah
+           * link tesnya terbit dan tidak bisa ditampilkan ulang.
+           *
+           * Hanya muncul di jalur WhatsApp — di jalur email nomornya tidak
+           * dipakai mengirim apa pun, dan keterangan yang tidak menuntut
+           * tindakan apa-apa cuma jadi derau.
+           */}
+          {tahap === 'PSIKOTES' && lewat === 'WA' && isi.phone.trim() !== '' && (
+            <p
+              className={`mt-1 text-xs ${nomorWa.ok ? 'text-brand-700' : 'text-amber-800'}`}
+            >
+              {nomorWa.ok ? `Terbaca: ${nomorWa.tampil}` : nomorWa.alasan}
+            </p>
+          )}
         </Bidang>
 
         <Bidang
@@ -843,8 +883,6 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
             nama: hasil.nama,
             posisi: hasil.posisi,
             tautan: PENANDA_LINK,
-            berlakuSampai: sampaiTeks,
-            namaTest: hasil.namaTest,
           }),
         hasil.link,
       )
