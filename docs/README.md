@@ -12,6 +12,7 @@ berkas baru pasti tertinggal suatu hari.
 | **`rencana-tampilan.md`** | Layarnya mau dirapikan jadi seperti apa, dan bagian mana dari `ui-reference/` yang tidak diikuti? | HRD & pengembang |
 | **`rencana-tautan-pewawancara.md`** | Pewawancara membaca hasil tes tanpa login, lalu menuliskan hasil interviewnya sendiri — **masih rancangan** | HRD & pengembang |
 | **`acuan-teknis.md`** | Yang sudah berjalan itu cara kerjanya bagaimana? | pengembang, sebagian bisa dibaca HRD |
+| **`cara-penggunaan.md`** | Urutan memakai layarnya — dari membuka lowongan sampai hasil psikotes dibaca. Tombolnya di mana? | HRD |
 | **`uji-manual.md`** | Sebelum dipakai kandidat sungguhan, apa saja yang harus dicoba? | HRD |
 | **`uji-abe.html`** | Daftar uji bagian A, B, E — dibuka di browser | HRD |
 
@@ -50,6 +51,7 @@ menimbulkan error — hanya dua dokumen yang sama-sama terlihat benar.
 | Rencana penyelarasan tampilan & aturan soal `ui-reference/` | `rencana-tampilan.md` | — |
 | Daftar periksa selesai/belum | `TODO.md` | — |
 | Cara kerja yang sudah berjalan | `acuan-teknis.md` | — |
+| Urutan langkah memakai layarnya | `cara-penggunaan.md` | — |
 
 ---
 
@@ -75,6 +77,9 @@ menimbulkan error — hanya dua dokumen yang sama-sama terlihat benar.
 | Hal yang tidak bisa diperbaiki lewat kode | `acuan-teknis.md` B2 |
 | Catatan koreksi kunci faktor PAPI | `acuan-teknis.md` Bagian C |
 | Cara memasang logo Infarm | `acuan-teknis.md` Bagian D |
+| Urutan menyiapkan lowongan, naskah, form, dan pemetaan | `cara-penggunaan.md` bagian 1–4 |
+| Arti kesebelas tab Progress rekrutmen | `cara-penggunaan.md` bagian 6 |
+| Membetulkan salah ketik setelah link terkirim | `cara-penggunaan.md` bagian 9 |
 | Mulai dari mana besok | `STATUS.md` |
 
 ---
