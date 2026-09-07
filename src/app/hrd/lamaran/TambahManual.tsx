@@ -833,6 +833,45 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
         </div>
       )}
 
+      {/**
+       * PERIKSA LAGI — data yang akan tersimpan, dibacakan kembali tepat di
+       * atas tombolnya (7 September 2026, permintaan HRD).
+       *
+       * Bukan jendela penegasan yang menuntut satu klik lagi: yang muncul tiap
+       * kali dengan jawaban yang sama tiap kali berhenti dibaca setelah hari
+       * ketiga, dan yang tersisa cuma satu ketukan tambahan. Yang dibaca orang
+       * adalah yang terpampang di jalan yang memang dilaluinya.
+       *
+       * Disusun ulang dari isian yang sekarang, jadi ia berubah selagi diketik.
+       * Nama dan email sengaja ditampilkan APA ADANYA termasuk huruf besar
+       * kecilnya — salah ketik paling sering ada di situ, dan yang dirapikan
+       * layar justru menyembunyikannya.
+       */}
+      <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          Periksa lagi sebelum disimpan
+        </p>
+        <dl className="mt-2 grid gap-x-6 gap-y-1 text-xs sm:grid-cols-2">
+          <PeriksaBaris label="Nama" nilai={isi.applicantName} />
+          <PeriksaBaris label="Email" nilai={isi.applicantEmail} />
+          <PeriksaBaris
+            label="No. HP"
+            nilai={isi.phone}
+            catatan={isi.phone.trim() && nomorWa.ok ? nomorWa.tampil : null}
+          />
+          <PeriksaBaris label="Lowongan" nilai={dipilih ? sebutanLowongan(dipilih) : ''} />
+          <PeriksaBaris label="Tanggal masuk proses" nilai={isi.receivedAt} />
+          <PeriksaBaris
+            label="Masuk di tahap"
+            nilai={TAHAP_MASUK.find((t) => t.kunci === tahap)?.label ?? ''}
+          />
+        </dl>
+        <p className="mt-3 text-xs text-slate-500">
+          Salah ketik masih bisa dibetulkan sesudahnya — buka <strong>Rincian</strong> pada baris
+          orangnya, lalu tekan <strong>Ubah data</strong>. Tidak perlu mencatat lamaran baru.
+        </p>
+      </div>
+
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <button
           onClick={() => simpan()}
@@ -1036,6 +1075,28 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
       >
         {hasil.link ? 'Selesai — catat pelamar berikutnya' : 'Catat pelamar berikutnya'}
       </button>
+    </div>
+  );
+}
+
+/** Satu baris pada kotak "Periksa lagi". Kosong ditulis kosong, bukan disamarkan. */
+function PeriksaBaris({
+  label,
+  nilai,
+  catatan,
+}: {
+  label: string;
+  nilai: string;
+  catatan?: string | null;
+}) {
+  const isi = nilai.trim();
+  return (
+    <div className="flex gap-2">
+      <dt className="shrink-0 text-slate-500">{label}:</dt>
+      <dd className="min-w-0 break-words font-medium text-slate-800">
+        {isi === '' ? <span className="font-normal text-slate-400">belum diisi</span> : isi}
+        {catatan && <span className="ml-1 font-normal text-slate-400">({catatan})</span>}
+      </dd>
     </div>
   );
 }

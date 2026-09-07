@@ -1,17 +1,45 @@
 import { NextResponse } from 'next/server';
-import { ApplicationStatus, JenisSurat } from '@prisma/client';
+import { ApplicationSource, ApplicationStatus, JenisSurat, ReviewAction } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
 import { kirimPenolakan } from '@/lib/mailer';
 import { catatKirim } from '@/lib/pengiriman';
 import { AksiLamaranError, tandaiLolosCv, terbitkanLinkTes } from '@/lib/lamaran-aksi';
+import { catatanSunting, periksaSunting, ringkasPerubahan } from '@/lib/lamaran-sunting';
+import { tanggalWibJamSimpan } from '@/lib/kalender';
 
 export const dynamic = 'force-dynamic';
 
 const bodySchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('ABAIKAN'), note: z.string().max(2000).optional() }),
   z.object({ action: z.literal('BUKA_LAGI') }),
+  /**
+   * Membetulkan data yang salah ketik (7 September 2026, permintaan HRD).
+   *
+   * Sebelum ini tidak ada cara membetulkan apa pun: satu-satunya jalan mencatat
+   * lamaran BARU, yang meninggalkan dua baris untuk satu orang di dua tab
+   * berbeda — dan dua-duanya kelihatan benar.
+   *
+   * Yang bisa disunting hanya keterangan yang memang DIKETIK orang. Status,
+   * tahap, sesi tes, dan jawaban tidak ada di sini: itu jejak kejadian, bukan
+   * ketikan, dan masing-masing sudah punya pintunya sendiri.
+   */
+  z.object({
+    action: z.literal('SUNTING'),
+    applicantName: z.string().max(200),
+    applicantEmail: z.string().max(200),
+    phone: z.string().max(100),
+    positionId: z.string().nullable(),
+    // Daftar yang sama dengan route 'manual'. EMAIL sengaja tidak ada: ia
+    // ditetapkan mesin saat lamarannya ditarik dari mailbox, dan lamaran
+    // ketikan yang tercatat "dari email" menunjuk pesan yang tidak pernah ada.
+    source: z.enum(['REFERENSI', 'GLINTS', 'JOBSTREET', 'PINTARNYA', 'LINKEDIN', 'LAINNYA']),
+    sourceLain: z.string().max(200),
+    sourceUrl: z.string().max(2000),
+    receivedAt: z.string().max(20),
+    note: z.string().max(2000),
+  }),
   /**
    * Ditahan dulu: CV sudah dibaca, keputusannya belum diambil.
    *
@@ -203,6 +231,157 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           },
         });
         return NextResponse.json({ ok: true });
+
+      case 'SUNTING': {
+        const masalah = periksaSunting(
+          {
+            applicantName: body.applicantName,
+            applicantEmail: body.applicantEmail,
+            phone: body.phone,
+            positionId: body.positionId,
+            source: body.source,
+            sourceLain: body.sourceLain,
+            sourceUrl: body.sourceUrl,
+            receivedAt: body.receivedAt,
+            note: body.note,
+          },
+          new Date(),
+        );
+        // Layar memakai pemeriksa yang SAMA, tapi layar bukan yang menjaga:
+        // panggilan langsung ke API tidak melewati kotak isian mana pun.
+        if (masalah.length > 0) {
+          return NextResponse.json({ message: masalah.join(' ') }, { status: 400 });
+        }
+
+        /**
+         * Tanggalnya mempertahankan JAM yang sudah tersimpan.
+         *
+         * `tanggalWibJamSimpan()` mengambil jam dindingnya dari argumen kedua —
+         * di sini baris lamanya sendiri, bukan jam sekarang. Untuk lamaran
+         * EMAIL jam itu waktu sungguhan dari pesannya; membetulkan tanggal yang
+         * salah ketik tidak boleh ikut membuang jamnya.
+         */
+        const tanggalBaru =
+          tanggalWibJamSimpan(body.receivedAt.trim(), lamaran.receivedAt) ?? lamaran.receivedAt;
+
+        const posisiLama = lamaran.positionId
+          ? ((await prisma.position.findUnique({
+              where: { id: lamaran.positionId },
+              select: { name: true },
+            })) ?? null)
+          : null;
+        const posisiBaru = body.positionId
+          ? ((await prisma.position.findUnique({
+              where: { id: body.positionId },
+              select: { name: true },
+            })) ?? null)
+          : null;
+        if (body.positionId && !posisiBaru) {
+          return NextResponse.json({ message: 'Lowongannya tidak ditemukan.' }, { status: 400 });
+        }
+
+        const tglTeks = (d: Date) =>
+          new Intl.DateTimeFormat('id-ID', {
+            dateStyle: 'medium',
+            timeZone: 'Asia/Jakarta',
+          }).format(d);
+
+        const perubahan = ringkasPerubahan(
+          {
+            applicantName: lamaran.applicantName,
+            applicantEmail: lamaran.applicantEmail,
+            phone: lamaran.phone,
+            posisiLama: posisiLama?.name ?? null,
+            source: lamaran.source,
+            sourceLain: lamaran.sourceLain,
+            sourceUrl: lamaran.sourceUrl,
+            receivedAt: tglTeks(lamaran.receivedAt),
+            note: lamaran.note,
+          },
+          {
+            applicantName: body.applicantName.trim(),
+            applicantEmail: body.applicantEmail.trim(),
+            phone: body.phone.trim(),
+            posisiBaru: posisiBaru?.name ?? null,
+            source: body.source,
+            sourceLain: body.sourceLain.trim(),
+            sourceUrl: body.sourceUrl.trim(),
+            receivedAt: tglTeks(tanggalBaru),
+            note: body.note.trim(),
+          },
+        );
+
+        await prisma.application.update({
+          where: { id: lamaran.id },
+          data: {
+            applicantName: body.applicantName.trim() || null,
+            applicantEmail: body.applicantEmail.trim().toLowerCase(),
+            phone: body.phone.trim() || null,
+            positionId: body.positionId,
+            source: body.source as ApplicationSource,
+            sourceLain: body.source === 'LAINNYA' ? body.sourceLain.trim() : null,
+            sourceUrl: body.sourceUrl.trim() || null,
+            receivedAt: tanggalBaru,
+            note: body.note.trim() || null,
+            handledById: user.id,
+            handledAt: new Date(),
+          },
+        });
+
+        /**
+         * SESI TES ikut dibetulkan alamatnya — kalau ada, dan kalau berubah.
+         *
+         * Ini menyimpang dari aturan "`invitedEmail` TIDAK ditimpa", dan
+         * menyimpangnya beralasan. Aturan itu dibuat untuk kandidat yang
+         * membetulkan alamatnya sendiri di formulir data diri: di sana
+         * `invitedEmail` mencatat ke mana undangan DULU dikirim — kejadian
+         * sungguhan yang menjawab "kok dia tidak pernah menerima linknya".
+         *
+         * Di sini yang dibetulkan SALAH KETIK HRD. Alamat yang tersimpan bukan
+         * catatan pengiriman yang berhasil, melainkan catatan alamat yang tidak
+         * pernah ada — dan membiarkannya berarti surat penolakan serta undangan
+         * interview berikutnya ikut berangkat ke sana, karena `emailKandidat()`
+         * membaca `invitedEmail` selama kandidat belum mengisi formulirnya.
+         * Membetulkan satu kolom lalu membiarkan surat tetap salah alamat
+         * bukan perbaikan.
+         *
+         * Alamat lamanya TIDAK hilang: ia tercatat di `review_logs` di bawah,
+         * lengkap dengan alamat baru dan siapa yang mengubahnya. Itu tempat
+         * yang benar untuk jejak, dan tidak bisa ditimpa penyuntingan berikutnya.
+         */
+        const emailBerubah =
+          lamaran.applicantEmail.trim().toLowerCase() !== body.applicantEmail.trim().toLowerCase();
+        if (emailBerubah && lamaran.testSessionId) {
+          await prisma.testSession.update({
+            where: { id: lamaran.testSessionId },
+            data: { invitedEmail: body.applicantEmail.trim().toLowerCase() },
+          });
+        }
+
+        /**
+         * Dicatat WALAU tidak ada yang berubah.
+         *
+         * Membuka formulir lalu menyimpannya tanpa mengubah apa pun tetap
+         * kejadian: seseorang memeriksa data orang ini pada tanggal itu.
+         * `ReviewAction.COMMENT` dipakai apa adanya — seluruh aksi di aplikasi
+         * ini dibedakan lewat teks `note`, bukan lewat nilai enum baru.
+         */
+        await prisma.reviewLog.create({
+          data: {
+            testSessionId: lamaran.testSessionId,
+            testResultId: null,
+            reviewerId: user.id,
+            action: ReviewAction.COMMENT,
+            note:
+              catatanSunting(perubahan) +
+              (emailBerubah && lamaran.testSessionId
+                ? ' Alamat tujuan surat berikutnya ikut dibetulkan pada sesi tesnya.'
+                : ''),
+          },
+        });
+
+        return NextResponse.json({ ok: true, perubahan });
+      }
 
       case 'BUKA_LAGI':
         await prisma.application.update({

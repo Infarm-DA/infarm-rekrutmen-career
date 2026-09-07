@@ -30,6 +30,7 @@ import {
   type TahapMasuk,
 } from '../src/lib/masuk-tahap';
 import { tanggalWibJamSimpan } from '../src/lib/kalender';
+import { catatanSunting, periksaSunting, ringkasPerubahan } from '../src/lib/lamaran-sunting';
 import {
   LABEL_SUMBER,
   SUMBER_PILIHAN,
@@ -394,6 +395,108 @@ console.log('\nJam pada tanggal lamaran\n');
   // Tanggal yang tidak ada di kalender tetap ditolak, sama seperti awalHariWib().
   sama('tanggal yang tidak ada ditolak', tanggalWibJamSimpan('2026-02-31', sekarang), null);
   sama('bentuk yang bukan tanggal ditolak', tanggalWibJamSimpan('20 Agustus', sekarang), null);
+}
+
+/**
+ * Menyunting data lamaran yang salah ketik (7 September 2026).
+ *
+ * Yang paling penting dikunci di sini: catatan riwayatnya menyebut nilai LAMA
+ * dan BARU. Nilai lama justru bagian yang tidak bisa dibaca dari mana pun lagi
+ * setelah barisnya ditimpa — dan pertanyaan yang datang nanti persis itu:
+ * "dulu alamatnya apa, dan kenapa suratnya tidak pernah sampai".
+ */
+console.log('\nMenyunting data lamaran\n');
+{
+  const dasar = {
+    applicantName: 'Budi Santoso',
+    applicantEmail: 'budi@gmail.com',
+    phone: '081234567890',
+    positionId: null,
+    source: 'REFERENSI' as const,
+    sourceLain: '',
+    sourceUrl: '',
+    receivedAt: '2026-09-01',
+    note: '',
+  };
+  const sekarang = new Date('2026-09-07T03:00:00.000Z');
+
+  sama('isian yang wajar diterima', periksaSunting(dasar, sekarang), []);
+
+  benar(
+    'email kosong ditolak',
+    periksaSunting({ ...dasar, applicantEmail: '' }, sekarang).length > 0,
+  );
+  benar(
+    'email tanpa @ ditolak',
+    periksaSunting({ ...dasar, applicantEmail: 'budi.gmail.com' }, sekarang).length > 0,
+  );
+  benar(
+    'tanggal di masa depan ditolak',
+    periksaSunting({ ...dasar, receivedAt: '2026-09-20' }, sekarang).length > 0,
+  );
+  benar(
+    'tanggal yang tidak ada di kalender ditolak',
+    periksaSunting({ ...dasar, receivedAt: '2026-02-31' }, sekarang).length > 0,
+  );
+  benar(
+    'LAINNYA tanpa keterangan ditolak',
+    periksaSunting({ ...dasar, source: 'LAINNYA', sourceLain: '' }, sekarang).length > 0,
+  );
+  benar(
+    'link CV tanpa http ditolak',
+    periksaSunting({ ...dasar, sourceUrl: 'drive.google.com/x' }, sekarang).length > 0,
+  );
+
+  /**
+   * Nomor yang meragukan DIPERINGATKAN, bukan menghalangi — beda dari formulir
+   * kirim WhatsApp. Di sini nomornya tidak dipakai mengirim apa pun, dan yang
+   * ditolak kotak isian hilang begitu saja.
+   */
+  benar(
+    'nomor kosong tidak dipermasalahkan',
+    periksaSunting({ ...dasar, phone: '' }, sekarang).length === 0,
+  );
+
+  // Seluruh masalah sekaligus, bukan yang pertama saja.
+  benar(
+    'beberapa masalah dilaporkan bersamaan',
+    periksaSunting({ ...dasar, applicantEmail: '', receivedAt: '' }, sekarang).length === 2,
+  );
+
+  const lama = {
+    applicantName: 'Budi Santoso',
+    applicantEmail: 'budi@gmial.com',
+    phone: null,
+    posisiLama: null,
+    source: 'REFERENSI',
+    sourceLain: null,
+    sourceUrl: null,
+    receivedAt: '1 Sep 2026',
+    note: null,
+  };
+  const baru = {
+    applicantName: 'Budi Santoso',
+    applicantEmail: 'budi@gmail.com',
+    phone: '081234567890',
+    posisiBaru: null,
+    source: 'REFERENSI',
+    sourceLain: '',
+    sourceUrl: '',
+    receivedAt: '1 Sep 2026',
+    note: '',
+  };
+  const ubah = ringkasPerubahan(lama, baru);
+
+  sama('hanya yang berubah yang disebut', ubah.length, 2);
+  benar(
+    'nilai lama ikut tercatat',
+    catatanSunting(ubah).includes('budi@gmial.com → budi@gmail.com'),
+  );
+  benar('yang tadinya kosong disebut kosong', catatanSunting(ubah).includes('(kosong) → 0812'));
+  benar(
+    'tanpa perubahan tetap punya catatan',
+    catatanSunting([]).includes('tanpa ada yang berubah'),
+  );
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

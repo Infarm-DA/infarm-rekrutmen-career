@@ -23,6 +23,7 @@ import { keadaanBarisLabel, tabLamaranLabel } from '@/lib/labels';
 import { BilahTab } from '../_ui/Tab';
 import { bacaNomor, naskahScreeningWa, naskahTesWa, tautanWa } from '@/lib/whatsapp';
 import { sebutanLowongan, sebutanPosisi } from '@/lib/lowongan';
+import { SuntingLamaran } from './SuntingLamaran';
 import { LABEL_SUMBER, sebutanSumber, type SumberLamaran } from '@/lib/sumber-lamaran';
 import { sebutanTesHrd } from '@/lib/nama-tes';
 
@@ -749,6 +750,8 @@ export default function LamaranList({
    * screening yang isinya memang belum ada.
    */
   const [rincianFor, setRincianFor] = useState<string | null>(null);
+  /** Jendela Rincian sedang menampilkan formulir suntingnya, bukan bacaannya. */
+  const [sunting, setSunting] = useState(false);
   // Jendela "Tandai lolos CV": lamaran mana yang sedang dibuka, dan lowongan
   // apa yang sedang dipilih di dalamnya.
   const [lolosFor, setLolosFor] = useState<string | null>(null);
@@ -2931,9 +2934,32 @@ export default function LamaranList({
        */}
       {rincianLamaran && (
         <Modal
-          tutup={() => setRincianFor(null)}
+          tutup={() => {
+            setRincianFor(null);
+            setSunting(false);
+          }}
           label={`Rincian lamaran — ${rincianLamaran.applicantName ?? rincianLamaran.applicantEmail}`}
         >
+          {/**
+           * Formulir sunting MENGGANTI isi jendela ini, bukan jendela kedua.
+           *
+           * Membetulkan salah ketik selalu dimulai dari membaca datanya dulu —
+           * dan itu memang isi jendela ini. Jendela kedua di atas jendela
+           * pertama berarti dua lapis latar gelap, dan yang menutup salah
+           * satunya kehilangan keduanya.
+           */}
+          {sunting ? (
+            <SuntingLamaran
+              lamaran={rincianLamaran}
+              lowongan={lowongan}
+              batal={() => setSunting(false)}
+              selesai={() => {
+                setSunting(false);
+                setRincianFor(null);
+                router.refresh();
+              }}
+            />
+          ) : (
           <div className="space-y-4 p-5">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -2942,16 +2968,28 @@ export default function LamaranList({
                   {rincianLamaran.applicantName ?? rincianLamaran.applicantEmail}
                 </p>
               </div>
-              {/* Tombol silang: Esc dan latar gelap memang sudah menutup, tapi
-                  keduanya tidak terlihat — dan jendela yang jalan keluarnya
-                  harus ditebak ditutup dengan menutup seluruh tab. */}
-              <button
-                onClick={() => setRincianFor(null)}
-                aria-label="Tutup"
-                className="shrink-0 rounded-lg border border-slate-200 px-2 py-1 text-sm text-slate-500 transition hover:border-slate-300 hover:text-slate-700"
-              >
-                ✕
-              </button>
+              <div className="flex shrink-0 items-center gap-2">
+                {/* Tombol sunting ada DI SINI, di jendela yang memang dibuka
+                    untuk membaca datanya — bukan sebagai tombol kesembilan di
+                    baris tabel. Yang menyadari ada salah ketik menyadarinya
+                    sambil membaca, dan di situlah tombolnya harus berada. */}
+                <button
+                  onClick={() => setSunting(true)}
+                  className="rounded-lg border border-brand-300 bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50"
+                >
+                  Ubah data
+                </button>
+                {/* Tombol silang: Esc dan latar gelap memang sudah menutup, tapi
+                    keduanya tidak terlihat — dan jendela yang jalan keluarnya
+                    harus ditebak ditutup dengan menutup seluruh tab. */}
+                <button
+                  onClick={() => setRincianFor(null)}
+                  aria-label="Tutup"
+                  className="rounded-lg border border-slate-200 px-2 py-1 text-sm text-slate-500 transition hover:border-slate-300 hover:text-slate-700"
+                >
+                  ✕
+                </button>
+              </div>
             </div>
 
             <dl className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm sm:grid-cols-2">
@@ -3089,6 +3127,7 @@ export default function LamaranList({
               <p className="text-xs text-slate-400">Surat ini tidak punya isi yang tersimpan.</p>
             )}
           </div>
+          )}
         </Modal>
       )}
 
