@@ -57,6 +57,10 @@ export type LamaranItem = {
    */
   diamSejak: string | null;
   testSessionId: string | null;
+  /** Paket tes sesinya sudah tidak cocok dengan lowongannya. */
+  tesTidakCocok: boolean;
+  /** Undangan tesnya pernah dikirim aplikasi (bukan lewat WhatsApp). */
+  undanganPernahDikirim: boolean;
   /** Lowongan yang sudah ditetapkan HRD untuk lamaran ini, kalau ada. */
   positionId: string | null;
   note: string | null;
@@ -964,7 +968,7 @@ export default function LamaranList({
                  * salah ketik yang domainnya benar diterima server email, jadi
                  * kegagalannya tidak pernah muncul di "Surat belum terkirim".
                  */}
-                {it.testSessionId && bolehDiTab('SESUAIKAN_TES') && (
+                {it.testSessionId && it.tesTidakCocok && bolehDiTab('SESUAIKAN_TES') && (
                   <button
                     onClick={() => sesuaikanTes(it)}
                     disabled={busy === `tes-${it.id}`}
@@ -973,7 +977,7 @@ export default function LamaranList({
                     {busy === `tes-${it.id}` ? 'Menyesuaikan…' : 'Sesuaikan tes'}
                   </button>
                 )}
-                {it.testSessionId && bolehDiTab('KIRIM_ULANG') && (
+                {it.testSessionId && it.undanganPernahDikirim && bolehDiTab('KIRIM_ULANG') && (
                   <button
                     onClick={() => kirimUlangUndangan(it)}
                     disabled={busy === `ulang-${it.id}`}

@@ -1,4 +1,4 @@
-import { ApplicationStatus, JenisTautan } from '@prisma/client';
+import { ApplicationStatus, JenisSurat, JenisTautan } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { requireHrd } from '@/lib/guards';
 import { readMailEnv } from '@/lib/env';
@@ -86,7 +86,16 @@ const ISI_LAMARAN = {
       id: true,
       status: true,
       hiringDecision: true,
-      attempts: { select: { status: true } },
+      /**
+       * `positionId` dibaca untuk menentukan apakah tombol "Sesuaikan tes" perlu
+       * MUNCUL — lihat "tesTidakCocok" di bawah. Yang dipakai lowongan pada
+       * SESI, bukan pada lamaran: keduanya dijaga sejalan, tapi yang dibaca
+       * server saat menyesuaikan adalah milik sesinya.
+       */
+      positionId: true,
+      // Kode testnya ikut dibaca supaya paket sesi bisa dibandingkan dengan
+      // paket lowongannya. `status` tetap dipakai menghitung tahap.
+      attempts: { select: { status: true, testDefinition: { select: { code: true } } } },
       // Jadwal interview: inilah yang memisahkan tab "Penjadwalan interview"
       // dari "Hasil interview". Tanpa keduanya, semua yang sudah diputuskan
       // lanjut menumpuk di tab penjadwalan — termasuk yang interviewnya sudah
@@ -353,6 +362,51 @@ export default async function LamaranPage({
     lowongan.filter((l) => l.ujian.length > 0 || l.dilewati.length > 0).map((l) => l.id),
   );
 
+  /**
+   * Paket tes tiap lowongan, untuk menandai sesi yang PAKETNYA SUDAH TIDAK
+   * COCOK (7 September 2026).
+   *
+   * Dipakai memutuskan apakah tombol "Sesuaikan tes" perlu muncul di baris ini.
+   * Sebelumnya tombol itu muncul di SETIAP baris tab Psikotes — lima tombol
+   * berjajar, dan yang benar-benar dikerjakan tiap hari (Tinjau hasil)
+   * tenggelam di antara empat tombol perbaikan yang hampir tidak pernah
+   * dipakai.
+   *
+   * Layar hanya MENANDAI, tidak memutuskan: perbandingannya sederhana — kode
+   * tes yang sama atau tidak. Yang menentukan apa yang ditambah, apa yang
+   * dibuang, dan kapan harus menolak tetap `sesuaikanTesDenganLowongan()` di
+   * server. Kalau layar ikut memutuskan, dua aturan untuk satu hal pasti
+   * menyimpang.
+   */
+  const paketLowongan = new Map(lowongan.map((l) => [l.id, [...l.tes].sort().join(',')]));
+
+  /**
+   * Ke mana undangan tes TERAKHIR benar-benar dikirim aplikasi.
+   *
+   * Dibaca sekali untuk seluruh baris yang dimuat, bukan per baris. Dipakai
+   * memutuskan apakah tombol "Kirim ulang undangan" perlu muncul: tombolnya
+   * hanya berarti kalau alamat tujuannya sekarang BERBEDA dari yang dulu
+   * dikirimi, atau kalau pengirimannya memang gagal.
+   *
+   * Sesi yang linknya dikirim HRD lewat WhatsApp tidak punya baris di sini, dan
+   * itu benar — aplikasi tidak pernah mengirim apa pun untuk mereka, jadi
+   * "kirim ulang" bukan kata yang tepat. Untuk mereka yang berguna "Lihat link
+   * tes".
+   */
+  const idSesi = applications.map((a) => a.testSessionId).filter((id): id is string => Boolean(id));
+  const undanganTerkirim = new Map(
+    idSesi.length === 0
+      ? []
+      : (
+          await prisma.mailDelivery.findMany({
+            where: { jenis: JenisSurat.UNDANGAN_TEST, testSessionId: { in: idSesi } },
+            // Yang dibutuhkan cuma ADA-TIDAKNYA barisnya; `tujuan` ikut dibaca
+            // supaya bisa disebut kalau suatu saat layar perlu menampilkannya.
+            select: { testSessionId: true, tujuan: true },
+          })
+        ).map((m) => [m.testSessionId ?? '', { tujuan: m.tujuan }]),
+  );
+
   const items: LamaranItem[] = applications.map((a) => {
     // TERBARU per jenis. Tautan yang diterbitkan ulang membuat beberapa baris
     // sejenis; yang menentukan tahap selalu yang paling akhir diterbitkan —
@@ -444,6 +498,43 @@ export default async function LamaranPage({
     bodyText: a.bodyText,
     status: a.status,
     testSessionId: a.testSessionId,
+
+    /**
+     * Paket tes sesinya sudah tidak cocok dengan lowongannya.
+     *
+     * Dibandingkan memakai lowongan yang tercatat di SESI, bukan di lamaran:
+     * keduanya dijaga sejalan oleh "Ubah data", tapi baris lama bisa saja
+     * berbeda — dan yang dibaca `sesuaikanTesDenganLowongan()` di server adalah
+     * lowongan sesinya. Kalau layar membandingkan yang lain, tombolnya muncul
+     * untuk pekerjaan yang tidak ada.
+     *
+     * Sesi tanpa lowongan tidak ditandai: paketnya memang tidak bisa dibaca,
+     * dan tombolnya nanti menolak dengan kalimatnya sendiri.
+     */
+    tesTidakCocok: Boolean(
+      a.testSession?.positionId &&
+        paketLowongan.has(a.testSession.positionId) &&
+        paketLowongan.get(a.testSession.positionId) !==
+          [...new Set(a.testSession.attempts.map((t) => t.testDefinition.code))].sort().join(','),
+    ),
+
+    /**
+     * Undangan tesnya PERNAH dikirim aplikasi — jadi mengirim ulang masuk akal.
+     *
+     * Syaratnya sengaja selonggar ini (7 September 2026, keputusan HRD).
+     * Bentuk yang lebih ketat sempat dipakai — "hanya kalau alamatnya berubah
+     * atau pengirimannya gagal" — dan ditolak karena menutup kasus yang justru
+     * sering: kandidat yang alamatnya SUDAH BENAR tapi suratnya tidak pernah
+     * dia baca, karena masuk folder spam. Di situ tidak ada yang berubah dan
+     * tidak ada yang gagal, jadi tombolnya tidak pernah muncul — padahal itulah
+     * saat ia paling dibutuhkan.
+     *
+     * Yang TIDAK ditandai: sesi yang linknya dikirim HRD lewat WhatsApp. Untuk
+     * mereka aplikasi tidak pernah mengirim apa pun, jadi "kirim ulang" bukan
+     * kata yang tepat — yang berguna di sana "Lihat link tes".
+     */
+    undanganPernahDikirim: Boolean(a.testSessionId && undanganTerkirim.has(a.testSessionId)),
+
     // Lowongan yang sudah ditetapkan HRD, kalau ada. Dipakai jendela
     // "Tandai lolos CV" untuk memilihkan yang sekarang berlaku, dan oleh
     // baris untuk menyebutkan naskah & tes apa yang akan dikirim.
