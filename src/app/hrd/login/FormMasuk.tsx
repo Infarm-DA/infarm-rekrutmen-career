@@ -14,7 +14,7 @@ import { useState } from 'react';
  * "password salah". Membedakannya akan memberi tahu orang luar alamat mana yang
  * punya akun di sini, dan itu separuh pekerjaan penebak password.
  */
-export default function HrdLoginPage() {
+export function FormMasuk() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [lihatSandi, setLihatSandi] = useState(false);

@@ -92,6 +92,25 @@ export default function ProfileForm({
       setSaving(false);
       return;
     }
+    /**
+     * `refresh()` WAJIB ikut, dan urutannya refresh dulu baru pindah.
+     *
+     * Halaman `/t/[token]` server component, dan App Router menyimpan hasil
+     * render-nya di browser. Tanpa `refresh()`, yang digambar setelah pindah
+     * adalah salinan LAMA — yang disusun sebelum formulir ini diisi. Akibatnya
+     * persis yang dikeluhkan: daftar tes masih berbunyi "Isi sekarang" untuk
+     * formulir yang barusan dikirim, dan tombol Mulai tidak bisa ditekan sampai
+     * kandidat menekan muat ulang sendiri.
+     *
+     * Tidak ada error yang muncul saat itu terjadi — halamannya tergambar
+     * sempurna, isinya saja yang tertinggal satu langkah. Yang menemukannya
+     * kandidat, di tengah tes yang sedang dinilai.
+     *
+     * `refresh()` dipanggil LEBIH DULU supaya pembaruan datanya sudah berjalan
+     * saat halaman tujuannya digambar; kalau sesudah `push()`, kandidat sempat
+     * melihat halaman lama sekejap lalu isinya berubah sendiri.
+     */
+    router.refresh();
     router.push(`/t/${token}`);
   }
 
