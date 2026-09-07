@@ -4,6 +4,7 @@ import { buildCandidateLink, issueCandidateToken } from './candidate-token';
 import { isAttemptFinished } from './candidate-session';
 import { uidInterview } from './kalender';
 import { periksaAlasanBuka, periksaBukaKembali, periksaTanggalBuka } from './sesi-buka';
+import { paketLowongan } from './posisi';
 
 export type CreateSessionInput = {
   /** Kode test URUT sesuai urutan pengerjaan, mis. ["DISC", "HOLLAND", "PAPI"]. */
@@ -588,4 +589,156 @@ export async function setJadwalInterview(args: {
       interviewRevision: pertamaKali ? 0 : session.interviewRevision + 1,
     },
   });
+}
+
+/**
+ * Menyesuaikan tes pada sesi yang sudah ada dengan paket lowongannya
+ * (7 September 2026).
+ *
+ * ## Kenapa perlu
+ *
+ * Paket tes dibekukan sebagai `test_attempts` saat link dibuat — dan itu memang
+ * benar: kandidat yang sudah mulai mengerjakan tidak boleh tiba-tiba menemukan
+ * daftar tes yang berbeda. Tapi ada satu keadaan yang tidak terlayani: HRD
+ * memetakan lowongan yang KELIRU, linknya terlanjur dibuat, lalu lowongannya
+ * dibetulkan lewat "Ubah data". Sesudah itu tesnya tetap milik lowongan lama,
+ * dan tidak ada satu pun jalan membetulkannya — "Buat link tes" menolak karena
+ * orangnya sudah punya sesi, dan "Terbitkan link baru" cuma mengganti tautannya
+ * tanpa menyentuh daftar tesnya.
+ *
+ * Terjadi sungguhan: satu kandidat dipetakan ke Data Analyst Internship
+ * (PAPI, DISC, BELBIN), lowongannya dibetulkan jadi Freelance Telemarketing
+ * (yang juga memuat CFIT & Kraepelin), dan undangan yang dikirim ulang tetap
+ * menyebut tiga tes yang lama.
+ *
+ * ## Yang dijaga
+ *
+ * **TAUTANNYA TIDAK BERUBAH.** Tidak ada token baru, jadi kandidat yang sudah
+ * memegang linknya tetap memakainya.
+ *
+ * **Tes yang SUDAH DISENTUH tidak pernah dibuang.** Kalau paket barunya tidak
+ * memuat tes yang sudah dikerjakan, fungsi ini MENOLAK seluruhnya — bukan
+ * membuang sebagian. Pengerjaan orang bukan sesuatu yang boleh hilang sebagai
+ * efek samping membetulkan pemetaan, dan sesi yang separuh disesuaikan lebih
+ * buruk daripada sesi yang jelas-jelas keliru: yang kedua masih kelihatan.
+ *
+ * Yang boleh dibuang hanya `NOT_STARTED` — barisnya belum punya jawaban sama
+ * sekali, jadi tidak ada yang hilang bersamanya.
+ */
+export async function sesuaikanTesDenganLowongan(sessionId: string) {
+  const session = await prisma.testSession.findUnique({
+    where: { id: sessionId },
+    select: {
+      positionId: true,
+      position: { select: { name: true } },
+      attempts: {
+        select: {
+          id: true,
+          status: true,
+          testDefinition: { select: { id: true, code: true, name: true } },
+        },
+      },
+    },
+  });
+  if (!session) throw new SessionActionError('Sesi tidak ditemukan.');
+  if (!session.positionId) {
+    throw new SessionActionError(
+      'Sesi ini belum terhubung ke lowongan mana pun, jadi paket tesnya tidak bisa dibaca. Tetapkan lowongannya dulu lewat “Ubah data” pada lamarannya.',
+    );
+  }
+
+  // Tes yang sedang dimatikan dikeluarkan — sama seperti saat link dibuat.
+  const paket = (await paketLowongan(session.positionId)).filter((t) => t.aktif);
+  if (paket.length === 0) {
+    throw new SessionActionError(
+      `Lowongan “${session.position?.name ?? '—'}” belum punya paket tes yang aktif.`,
+    );
+  }
+
+  const kodePaket = paket.map((t) => t.kode);
+  const kodeSekarang = session.attempts.map((a) => a.testDefinition.code);
+
+  const dibuang = session.attempts.filter((a) => !kodePaket.includes(a.testDefinition.code));
+  const tertahan = dibuang.filter((a) => a.status !== AttemptStatus.NOT_STARTED);
+  if (tertahan.length > 0) {
+    throw new SessionActionError(
+      `Tidak bisa disesuaikan: ${tertahan
+        .map((a) => a.testDefinition.name)
+        .join(', ')} sudah dikerjakan kandidat, sementara paket lowongan yang baru tidak memuatnya. ` +
+        'Kalau memang harus diganti, buat sesi baru — hasil yang sudah ada tetap tersimpan.',
+    );
+  }
+
+  const ditambah = paket.filter((t) => !kodeSekarang.includes(t.kode));
+
+  if (dibuang.length === 0 && ditambah.length === 0) {
+    return { ditambah: [] as string[], dibuang: [] as string[], sudahCocok: true };
+  }
+
+  const defs = await prisma.testDefinition.findMany({
+    where: { code: { in: ditambah.map((t) => t.kode) }, isActive: true },
+    select: { id: true, code: true, durationSeconds: true },
+  });
+
+  /**
+   * `@@unique([test_session_id, sequence])` yang menentukan URUTAN langkahnya.
+   *
+   * Nomor urut tidak bisa ditulis langsung ke nilai akhirnya: menaikkan satu
+   * baris ke nomor yang masih dipegang baris lain ditolak database, dan
+   * membuat dua baris baru bernomor sama juga. Jadi seluruh baris dipindahkan
+   * dulu ke rentang sementara yang pasti kosong (1000+), baru diturunkan ke
+   * nomor akhirnya.
+   *
+   * Rentang sementara dipilih jauh di atas jumlah tes yang mungkin — satu sesi
+   * tidak akan pernah punya seribu tes.
+   */
+  const SEMENTARA = 1000;
+
+  await prisma.$transaction(async (tx) => {
+    if (dibuang.length > 0) {
+      await tx.testAttempt.deleteMany({ where: { id: { in: dibuang.map((a) => a.id) } } });
+    }
+
+    const tinggal = session.attempts.filter((a) => kodePaket.includes(a.testDefinition.code));
+    for (const [i, a] of tinggal.entries()) {
+      await tx.testAttempt.update({ where: { id: a.id }, data: { sequence: SEMENTARA + i } });
+    }
+
+    for (const [i, t] of defs.entries()) {
+      await tx.testAttempt.create({
+        data: {
+          testSessionId: sessionId,
+          testDefinitionId: t.id,
+          sequence: SEMENTARA + tinggal.length + i,
+          // Durasi DISALIN, sama seperti saat sesi dibuat: perubahan pada
+          // TestDefinition nanti tidak boleh mengubah attempt yang sudah ada.
+          durationSeconds: t.durationSeconds,
+        },
+      });
+    }
+
+    /**
+     * Nomor urut disusun MENGIKUTI paket lowongannya.
+     *
+     * Kalau yang baru sekadar ditempel di ekor, urutan tes yang dilihat
+     * kandidat berbeda dari urutan yang disusun HRD di halaman Pemetaan — dan
+     * urutan itu bagian dari keputusannya.
+     */
+    const tersisa = await tx.testAttempt.findMany({
+      where: { testSessionId: sessionId },
+      select: { id: true, testDefinition: { select: { code: true } } },
+    });
+    for (const a of tersisa) {
+      await tx.testAttempt.update({
+        where: { id: a.id },
+        data: { sequence: kodePaket.indexOf(a.testDefinition.code) + 1 },
+      });
+    }
+  });
+
+  return {
+    ditambah: ditambah.map((t) => t.nama),
+    dibuang: dibuang.map((a) => a.testDefinition.name),
+    sudahCocok: false,
+  };
 }

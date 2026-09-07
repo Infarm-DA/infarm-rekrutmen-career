@@ -3641,6 +3641,55 @@ menyimpulkan seleksinya yang bermasalah:
 Masa berlakunya **tidak** diperpanjang diam-diam: memperpanjang adalah pintu
 tersendiri yang memang meminta tanggal dan alasannya.
 
+##### 4. "Sesuaikan tes" di tab Psikotes
+
+`action: 'SESUAIKAN_TES'` pada route sesi; isinya
+`sesuaikanTesDenganLowongan()` di `sessions.ts`.
+
+Untuk keadaan yang tidak terlayani apa pun sebelumnya: lowongan yang KELIRU
+dipetakan, linknya terlanjur dibuat, lalu lowongannya dibetulkan lewat "Ubah
+data". Paket tes dibekukan sebagai `test_attempts` saat link dibuat — dan itu
+memang benar, kandidat yang sudah mulai mengerjakan tidak boleh menemukan
+daftar yang berbeda — tapi akibatnya tesnya tetap milik lowongan lama. "Buat
+link tes" menolak karena orangnya sudah punya sesi, dan "Terbitkan link baru"
+cuma mengganti tautannya.
+
+Terjadi sungguhan 7 September 2026: satu kandidat dipetakan ke Data Analyst
+Internship (PAPI, DISC, BELBIN), dibetulkan jadi Freelance Telemarketing (yang
+juga memuat CFIT & Kraepelin), dan undangan yang dikirim ulang tetap menyebut
+tiga tes yang lama.
+
+Empat hal yang jangan diubah tanpa membaca ini:
+
+- **TAUTANNYA TIDAK BERUBAH.** Tidak ada token baru, jadi kandidat yang sudah
+  memegang linknya tetap memakainya — termasuk yang sedang mengerjakan.
+- **Tes yang SUDAH DISENTUH tidak pernah dibuang.** Kalau paket barunya tidak
+  memuatnya, fungsinya MENOLAK seluruhnya, bukan membuang sebagian. Sesi yang
+  separuh disesuaikan lebih buruk daripada yang jelas-jelas keliru: yang kedua
+  masih kelihatan.
+
+  Penolakan itu hanya terjadi kalau paket barunya **kehilangan** tes yang sudah
+  dikerjakan. Paket yang justru bertambah — kasus yang jauh lebih sering —
+  berjalan bahkan saat kandidat sedang di tengah pengerjaan.
+- **Nomor urut disusun ulang MENGIKUTI paket lowongannya**, bukan menempel yang
+  baru di ekor: urutan tes bagian dari keputusan HRD di halaman Pemetaan.
+- **Penulisannya tiga tahap karena `@@unique([test_session_id, sequence])`.**
+  Nomor urut tidak bisa langsung ditulis ke nilai akhirnya — menaikkan satu
+  baris ke nomor yang masih dipegang baris lain ditolak database. Jadi seluruh
+  baris dipindahkan dulu ke rentang sementara (1000+), baru diturunkan.
+
+`TestSession.positionId` **ikut dibetulkan oleh `SUNTING`**, dan itu bagian
+dari pasangan ini: tanpa itu sesinya tetap menunjuk lowongan lama, "Sesuaikan
+tes" membaca paket yang salah, dan corong per lowongan menghitung satu orang di
+dua tempat. Layar mengatakan sendiri sesudah lowongan disunting bahwa paket
+tesnya belum ikut berubah (`tesPerluDisesuaikan` pada response).
+
+**Sesi tes KEDUA sengaja tidak dibuat.** `Application.testSessionId` satu kolom,
+satu sesi: menimpanya membuat hasil tes lama hilang dari corong dan dari jendela
+Tinjau hasil, sementara menjadikannya banyak-sesi menyentuh `tahap.ts`, seluruh
+perhitungan tab, dan halaman hasil. Kalau kandidat memang harus MENGULANG tes
+yang sudah dikerjakan, itu kebutuhan lain yang jarang — biarkan ditangani orang.
+
 ##### "Terkirim" berarti DITERIMA SERVER, bukan SAMPAI
 
 Ini yang membuat ketiganya perlu ada. `catatKirim()` menandai GAGAL hanya kalau

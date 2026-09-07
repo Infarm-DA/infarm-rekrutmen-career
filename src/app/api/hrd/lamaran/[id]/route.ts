@@ -351,10 +351,30 @@ export async function POST(req: Request, { params }: { params: { id: string } })
          */
         const emailBerubah =
           lamaran.applicantEmail.trim().toLowerCase() !== body.applicantEmail.trim().toLowerCase();
-        if (emailBerubah && lamaran.testSessionId) {
+        const posisiBerubah = (lamaran.positionId ?? null) !== body.positionId;
+
+        /**
+         * LOWONGAN pada sesinya ikut dibetulkan — alasannya sama dengan email.
+         *
+         * `TestSession.positionId` bukan salinan yang boleh ketinggalan: ia yang
+         * dipakai menghitung corong per lowongan. Kalau lamarannya sudah pindah
+         * ke lowongan yang benar sementara sesinya tinggal di lowongan lama,
+         * satu kandidat terhitung di dua tempat sekaligus — dan tidak ada layar
+         * yang bisa menerangkan selisihnya.
+         *
+         * Yang TIDAK ikut berubah: paket tesnya. `test_attempts` sudah terbentuk
+         * saat link dibuat, dan kandidat yang sudah mulai mengerjakan tidak
+         * boleh menemukan daftar tes yang berbeda. Menyesuaikannya pintu
+         * tersendiri — "Sesuaikan tes" di tab Psikotes — yang memang memeriksa
+         * dulu apakah ada tes yang sudah disentuh.
+         */
+        if ((emailBerubah || posisiBerubah) && lamaran.testSessionId) {
           await prisma.testSession.update({
             where: { id: lamaran.testSessionId },
-            data: { invitedEmail: body.applicantEmail.trim().toLowerCase() },
+            data: {
+              ...(emailBerubah ? { invitedEmail: body.applicantEmail.trim().toLowerCase() } : {}),
+              ...(posisiBerubah ? { positionId: body.positionId } : {}),
+            },
           });
         }
 
@@ -380,7 +400,17 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           },
         });
 
-        return NextResponse.json({ ok: true, perubahan });
+        /**
+         * `tesPerluDisesuaikan` dikembalikan supaya LAYAR bisa mengatakannya
+         * seketika. Tanpa itu, HRD membetulkan lowongannya lalu mengira
+         * selesai — dan kandidatnya mengerjakan paket tes lowongan yang lain,
+         * tanpa satu pun tanda di mana pun.
+         */
+        return NextResponse.json({
+          ok: true,
+          perubahan,
+          tesPerluDisesuaikan: posisiBerubah && Boolean(lamaran.testSessionId),
+        });
       }
 
       case 'BUKA_LAGI':

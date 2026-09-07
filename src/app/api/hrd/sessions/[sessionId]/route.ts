@@ -13,6 +13,7 @@ import {
   reissueSessionLink,
   ringkasBukaKembali,
   setHiringDecision,
+  sesuaikanTesDenganLowongan,
   setJadwalInterview,
 } from '@/lib/sessions';
 import { setHasilInterview, setOnboarding, setPenawaran } from '@/lib/pipeline';
@@ -76,6 +77,18 @@ const bodySchema = z.discriminatedUnion('action', [
    * jadi kegagalan yang kedua pun tidak akan terlihat.
    */
   z.object({ action: z.literal('KIRIM_ULANG_UNDANGAN') }),
+  /**
+   * Menyesuaikan daftar tes sesi ini dengan paket lowongannya (7 September
+   * 2026).
+   *
+   * Untuk satu keadaan yang tidak terlayani apa pun: lowongan yang keliru
+   * dipetakan, linknya terlanjur dibuat, lalu lowongannya dibetulkan. Tesnya
+   * tetap milik lowongan lama — "Buat link tes" menolak karena orangnya sudah
+   * punya sesi, dan "Terbitkan link baru" cuma mengganti tautannya.
+   *
+   * Tautannya TIDAK berubah, dan tes yang sudah disentuh tidak pernah dibuang.
+   */
+  z.object({ action: z.literal('SESUAIKAN_TES') }),
   z.object({
     action: z.literal('EXTRA_TIME'),
     attemptId: z.string().min(1),
@@ -458,6 +471,17 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           alasan: hasil.terkirim ? null : hasil.alasan,
           expiresAt: sesi.expiresAt,
         };
+        break;
+      }
+
+      case 'SESUAIKAN_TES': {
+        const out = await sesuaikanTesDenganLowongan(params.sessionId);
+        note = out.sudahCocok
+          ? 'Memeriksa paket tes sesi ini — sudah sesuai dengan lowongannya.'
+          : 'Menyesuaikan tes dengan paket lowongan.' +
+            (out.ditambah.length > 0 ? ` Ditambahkan: ${out.ditambah.join(', ')}.` : '') +
+            (out.dibuang.length > 0 ? ` Dikeluarkan: ${out.dibuang.join(', ')}.` : '');
+        payload = { ...out };
         break;
       }
 

@@ -31,7 +31,8 @@ export function SuntingLamaran({
   lamaran: LamaranItem;
   lowongan: LowonganPilihan[];
   batal: () => void;
-  selesai: () => void;
+  /** Pesan susulan yang perlu dibaca HRD, kalau ada. */
+  selesai: (kabar?: string) => void;
 }) {
   /**
    * Tanggalnya dipotong jadi `YYYY-MM-DD` menurut WIB, bukan menurut zona
@@ -106,7 +107,17 @@ export function SuntingLamaran({
       setError(json.message ?? 'Gagal menyimpan.');
       return;
     }
-    selesai();
+    /**
+     * Kalau lowongannya berubah pada orang yang SUDAH punya sesi, paket tesnya
+     * tidak ikut berubah — ia dibekukan saat link dibuat. Dikatakan sekarang,
+     * bukan didiamkan: tanpa ini HRD membetulkan lowongannya lalu mengira
+     * selesai, dan kandidatnya mengerjakan paket lowongan yang lain.
+     */
+    selesai(
+      json.tesPerluDisesuaikan
+        ? 'Data lamaran tersimpan. Lowongannya berubah, tapi paket TESNYA belum — ia dibekukan saat link dibuat. Tekan “Sesuaikan tes” pada baris orangnya di tab Psikotes.'
+        : undefined,
+    );
   }
 
   return (

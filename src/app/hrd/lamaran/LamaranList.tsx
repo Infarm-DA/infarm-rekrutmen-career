@@ -331,6 +331,7 @@ type Tindakan =
   | 'BUKA_KEMBALI'
   | 'LIHAT_LINK'
   | 'KIRIM_ULANG'
+  | 'SESUAIKAN_TES'
   | 'TUNDA'
   | 'TIDAK_LOLOS'
   | 'BUKA_LAGI';
@@ -383,7 +384,7 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
    * sesudahnya tesnya sudah lewat, jadi menampilkan linknya cuma memunculkan
    * kunci yang tidak dibutuhkan siapa pun di layar yang bisa terpotret.
    */
-  PSIKOTES: ['TINJAU_HASIL', 'BUKA_KEMBALI', 'LIHAT_LINK', 'KIRIM_ULANG'],
+  PSIKOTES: ['TINJAU_HASIL', 'BUKA_KEMBALI', 'LIHAT_LINK', 'KIRIM_ULANG', 'SESUAIKAN_TES'],
   /**
    * Tab TES TEKNIS — TOMBOL KIRIM & TINJAUNYA MENYUSUL di langkah 2 & 3.
    *
@@ -963,6 +964,15 @@ export default function LamaranList({
                  * salah ketik yang domainnya benar diterima server email, jadi
                  * kegagalannya tidak pernah muncul di "Surat belum terkirim".
                  */}
+                {it.testSessionId && bolehDiTab('SESUAIKAN_TES') && (
+                  <button
+                    onClick={() => sesuaikanTes(it)}
+                    disabled={busy === `tes-${it.id}`}
+                    className="rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    {busy === `tes-${it.id}` ? 'Menyesuaikan…' : 'Sesuaikan tes'}
+                  </button>
+                )}
                 {it.testSessionId && bolehDiTab('KIRIM_ULANG') && (
                   <button
                     onClick={() => kirimUlangUndangan(it)}
@@ -1303,6 +1313,47 @@ export default function LamaranList({
       setError(
         `Undangannya tetap tidak terkirim ke ${json.tujuan}. ${json.alasan ?? ''} ` +
           'Kegagalan ini tercatat di “Surat belum terkirim”.',
+      );
+    }
+    router.refresh();
+  }
+
+  /**
+   * Menyesuaikan tes sesi dengan paket lowongannya.
+   *
+   * Dipakai setelah lowongan dibetulkan lewat "Ubah data": paket tes dibekukan
+   * saat link dibuat, jadi membetulkan lowongannya saja tidak mengubah tes yang
+   * akan dikerjakan kandidat — dan tidak ada satu pun tanda bahwa keduanya
+   * berselisih.
+   */
+  async function sesuaikanTes(it: LamaranItem) {
+    if (!it.testSessionId) return;
+    setBusy(`tes-${it.id}`);
+    setError(null);
+    setNotice(null);
+
+    const res = await fetch(`/api/hrd/sessions/${it.testSessionId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'SESUAIKAN_TES' }),
+    });
+    const json = await res.json().catch(() => ({}));
+    setBusy(null);
+
+    if (!res.ok) {
+      setError(json.message ?? 'Gagal menyesuaikan tesnya.');
+      return;
+    }
+    if (json.sudahCocok) {
+      setNotice('Paket tesnya sudah sesuai dengan lowongan orang ini — tidak ada yang diubah.');
+    } else {
+      const bagian = [
+        json.ditambah?.length ? `ditambahkan ${json.ditambah.join(', ')}` : null,
+        json.dibuang?.length ? `dikeluarkan ${json.dibuang.join(', ')}` : null,
+      ].filter(Boolean);
+      setNotice(
+        `Tes disesuaikan dengan lowongannya: ${bagian.join('; ')}. Tautannya tidak berubah — ` +
+          'kirim ulang undangannya kalau daftar tes yang sudah diterima kandidat perlu diperbarui.',
       );
     }
     router.refresh();
@@ -3016,9 +3067,10 @@ export default function LamaranList({
               lamaran={rincianLamaran}
               lowongan={lowongan}
               batal={() => setSunting(false)}
-              selesai={() => {
+              selesai={(kabar) => {
                 setSunting(false);
                 setRincianFor(null);
+                if (kabar) setNotice(kabar);
                 router.refresh();
               }}
             />
