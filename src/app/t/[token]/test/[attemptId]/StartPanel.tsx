@@ -3,6 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
+import { InstruksiTampil } from '@/app/_ui/InstruksiTampil';
+
 export default function StartPanel({
   token,
   attemptId,
@@ -60,9 +62,10 @@ export default function StartPanel({
         </dl>
 
         {instructions && (
-          <div className="mt-4 whitespace-pre-line rounded bg-slate-50 p-4 text-sm text-slate-700">
-            {instructions}
-          </div>
+          <InstruksiTampil
+            teks={instructions}
+            className="mt-4 rounded bg-slate-50 p-4 text-sm text-slate-700"
+          />
         )}
 
         <ul className="mt-4 list-disc space-y-1 pl-5 text-sm text-slate-600">

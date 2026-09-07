@@ -8,6 +8,7 @@ import {
   type BagianCfitConfig,
   type SesiBagianCfit,
 } from '@/lib/cfit';
+import { InstruksiTampil } from '@/app/_ui/InstruksiTampil';
 
 /**
  * Runner CFIT — 50 soal gambar, EMPAT BAGIAN yang masing-masing punya video
@@ -649,9 +650,10 @@ function LayarInstruksi({
       )}
 
       {instructions && (
-        <p className="mb-4 whitespace-pre-line rounded bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200">
-          {instructions}
-        </p>
+        <InstruksiTampil
+          teks={instructions}
+          className="mb-4 rounded bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200"
+        />
       )}
 
       <h1 className="text-xl font-semibold">

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
+import { InstruksiTampil } from '@/app/_ui/InstruksiTampil';
+
 /**
  * Layar pengerjaan Kraepelin bentuk KOTAK.
  *
@@ -794,7 +796,7 @@ export default function KraepelinGridRunner({
         {instructions ? (
           <details className="mb-4">
             <summary className="cursor-pointer text-xs text-slate-600">Baca ulang petunjuk</summary>
-            <p className="mt-2 whitespace-pre-line text-xs text-slate-600">{instructions}</p>
+            <InstruksiTampil teks={instructions} className="mt-2 text-xs text-slate-600" />
           </details>
         ) : null}
 

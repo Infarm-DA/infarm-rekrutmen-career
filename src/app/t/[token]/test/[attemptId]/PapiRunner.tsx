@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import AksiKirim from './AksiKirim';
+import { InstruksiTampil } from '@/app/_ui/InstruksiTampil';
 
 type Item = {
   id: string;
@@ -179,9 +180,10 @@ export default function PapiRunner({
       </header>
 
       {instructions && index === 0 && (
-        <p className="mb-4 whitespace-pre-line rounded bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200">
-          {instructions}
-        </p>
+        <InstruksiTampil
+          teks={instructions}
+          className="mb-4 rounded bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200"
+        />
       )}
 
       <p className="mb-2 text-sm text-slate-500">

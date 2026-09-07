@@ -26,9 +26,38 @@ async function main() {
   });
   console.log(`Admin siap: ${admin.email}`);
 
+  /**
+   * PETUNJUK KETIGA TEST DI BAWAH IKUT DIPERBARUI, tidak cuma dibuat.
+   *
+   * `update: {}` yang dipakai sebelumnya berarti berkas ini hanya mengisi baris
+   * yang belum ada: petunjuk yang disunting di sini tidak akan pernah sampai ke
+   * database yang definisinya sudah terbentuk, dan **tidak ada error apa pun**
+   * yang muncul — seed berjalan mulus, lalu kandidat tetap membaca teks lama.
+   *
+   * Aman ditimpa karena petunjuk tidak bisa disunting HRD di layar mana pun;
+   * berkas ini satu-satunya sumbernya. Alasan yang sama sudah dipakai
+   * KRAEPELIN_KOTAK di bawah. Yang TETAP tidak ikut ditimpa: `isActive`,
+   * `durationSeconds`, dan `config` — ketiganya bisa diubah lewat perkakas lain
+   * (`npm run tes:aktif`, importer), dan seed yang mengembalikannya diam-diam
+   * akan mematikan test yang sedang dipakai.
+   */
+
+  /**
+   * Ditetapkan HRD 7 September 2026. `**` menebalkan — dibaca
+   * `src/lib/instruksi-format.ts`, bukan HTML.
+   *
+   * PALING & KURANG ditebalkan karena keduanyalah satu-satunya hal yang bisa
+   * tertukar di layar ini: dua kolom bersebelahan, dan yang salah kolom
+   * menghasilkan profil yang terbalik seluruhnya tanpa satu pun tanda.
+   */
+  const petunjukDisc =
+    'Pada setiap blok terdapat 4 pernyataan. Pilih satu pernyataan yang **PALING** ' +
+    'menggambarkan diri Anda dan satu yang **KURANG** menggambarkan diri Anda. ' +
+    'Tidak ada jawaban benar atau salah — jawab sesuai kondisi Anda sebenarnya.';
+
   const disc = await prisma.testDefinition.upsert({
     where: { code_version: { code: 'DISC', version: 1 } },
-    update: {},
+    update: { instructions: petunjukDisc },
     create: {
       code: 'DISC',
       name: 'Tes DISC',
@@ -38,10 +67,7 @@ async function main() {
       durationSeconds: 15 * 60,
       scoringMethod: ScoringMethod.DISC_FORCED_CHOICE,
       formulaVersion: 'v1',
-      instructions:
-        'Pada setiap blok terdapat 4 pernyataan. Pilih satu pernyataan yang PALING ' +
-        'menggambarkan diri Anda dan satu yang KURANG menggambarkan diri Anda. ' +
-        'Tidak ada jawaban benar atau salah — jawab sesuai kondisi Anda sebenarnya.',
+      instructions: petunjukDisc,
       config: {
         dimensions: ['D', 'I', 'S', 'C'],
         scoreSets: ['GRAPH_I', 'GRAPH_II', 'GRAPH_III'],
@@ -51,9 +77,31 @@ async function main() {
   });
   console.log(`Definisi test siap: ${disc.code} v${disc.version} (item bank masih kosong)`);
 
+  /**
+   * Ditetapkan HRD 7 September 2026, menyalin lembar yang selama ini dipakai.
+   *
+   * Sapaannya "kamu", berbeda dari test lain yang memakai "Anda" — itu memang
+   * bunyi lembar HRD-nya, bukan kelalaian penyalinan. Kalau suatu saat
+   * diseragamkan, yang menyeragamkan HRD.
+   *
+   * Kalimat terakhirnya diulang dari kalimat pertama dengan sengaja: batas 10
+   * poin adalah satu-satunya aturan yang membuat jawaban dua kandidat bisa
+   * disandingkan, dan yang melanggarnya baru ketahuan setelah tesnya selesai.
+   */
+  const petunjukBelbin =
+    'Baca kalimat-kalimat di bawah ini. **Kamu hanya punya 10 poin** untuk dibagi ke ' +
+    'kalimat yang paling menggambarkan dirimu. Boleh pilih 1, 2, atau 3 kalimat saja.\n\n' +
+    '1. Pilih **1 kalimat → beri 10 poin penuh**\n' +
+    '2. Pilih **2–3 kalimat → bagi 10 poin sesuai seberapa cocok tiap kalimat dengan dirimu**\n\n' +
+    'Contoh:\n' +
+    '1. Kalimat A sangat menggambarkanmu, kalimat B kadang-kadang saja → A = 7 poin, ' +
+    'B = 3 poin. Kalau dua kalimat sama-sama cocok, bisa dibagi 5–5.\n' +
+    '2. Semakin besar poin yang kamu beri, semakin kalimat itu menggambarkan dirimu.\n\n' +
+    '**Jangan lupa bahwa total poin dalam satu pertanyaan hanya 10 poin maksimal**';
+
   const belbin = await prisma.testDefinition.upsert({
     where: { code_version: { code: 'BELBIN', version: 1 } },
-    update: {},
+    update: { instructions: petunjukBelbin },
     create: {
       code: 'BELBIN',
       name: 'Tes Belbin Team Roles',
@@ -63,11 +111,7 @@ async function main() {
       durationSeconds: 15 * 60,
       scoringMethod: ScoringMethod.BELBIN_POINT_ALLOCATION,
       formulaVersion: 'v1',
-      instructions:
-        'Setiap soal berisi 9 pernyataan. Bagikan 10 poin di antara pernyataan yang ' +
-        'paling menggambarkan diri Anda. Anda boleh memberikan 10 poin pada satu ' +
-        'pernyataan saja, atau memecahnya ke beberapa pernyataan — asalkan jumlahnya ' +
-        'tepat 10 pada setiap soal. Tidak ada jawaban benar atau salah.',
+      instructions: petunjukBelbin,
       config: {
         // Urutan ini yang dipakai engine dan tampilan hasil.
         dimensions: ['IM', 'CO', 'SH', 'PL', 'RI', 'ME', 'TW', 'CF', 'SP'],
@@ -79,9 +123,26 @@ async function main() {
   });
   console.log(`Definisi test siap: ${belbin.code} v${belbin.version} (item bank masih kosong)`);
 
+  /**
+   * Ditetapkan HRD 7 September 2026, menyalin lembar yang selama ini dipakai.
+   *
+   * ANGKA 90 DITULIS DI DALAM TEKSNYA, dan itu menuntut kehati-hatian: jumlah
+   * soal yang sebenarnya datang dari `prisma/data/papi-items.csv` (180
+   * pernyataan = 90 soal), bukan dari kalimat ini. Kalau bank soalnya suatu
+   * hari berubah, kalimat ini ikut diperbarui — angka yang berselisih dengan
+   * layarnya tidak memunculkan error, cuma kandidat yang menghitung mundur ke
+   * nomor yang tidak pernah datang.
+   */
+  const petunjukPapi =
+    'Pada tes ini, anda akan dihadapkan dengan 90 soal, dimana tiap soalnya terdiri ' +
+    'dari 2 pernyataan. Tugas anda adalah untuk **memilih 1 pernyataan yang paling ' +
+    'mencerminkan diri anda**.\n\n' +
+    'Tidak ada jawaban benar dan salah pada tes ini. Jawaban harus terisi lengkap ' +
+    'mulai dari nomor 1 sampai 90.';
+
   const papi = await prisma.testDefinition.upsert({
     where: { code_version: { code: 'PAPI', version: 1 } },
-    update: {},
+    update: { instructions: petunjukPapi },
     create: {
       code: 'PAPI',
       name: 'Tes PAPI Kostick',
@@ -91,11 +152,7 @@ async function main() {
       durationSeconds: 25 * 60,
       scoringMethod: ScoringMethod.PAPI_PAIRED_COMPARISON,
       formulaVersion: 'v1',
-      instructions:
-        'Setiap soal berisi dua pernyataan. Pilih SATU pernyataan yang paling ' +
-        'menggambarkan diri Anda, meskipun keduanya terasa cocok atau keduanya terasa ' +
-        'kurang cocok. Tidak ada jawaban benar atau salah — jawab spontan sesuai ' +
-        'kondisi Anda sebenarnya.',
+      instructions: petunjukPapi,
       config: {
         // Urutan ini yang dipakai engine dan tampilan hasil (dikelompokkan
         // Arah Kerja, Tipe Kerja, Aktivitas Kerja, Kepatuhan, Kepemimpinan,
