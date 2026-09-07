@@ -1127,6 +1127,23 @@ model TestSession {
   /// Versi secret yang memakai token ini, untuk rotasi secret.
   tokenVersion Int    @default(1) @map("token_version")
 
+  /// SESI LATIHAN milik HRD, bukan kandidat sungguhan (7 September 2026).
+  ///
+  /// Dibuat dari halaman "Simulasi psikotes" supaya HRD bisa merasakan sendiri
+  /// apa yang dialami kandidat — timer, aba-aba Kraepelin, gambar CFIT — tanpa
+  /// perlu menerbitkan link untuk siapa pun.
+  ///
+  /// Sengaja SESI SUNGGUHAN, bukan halaman tiruan: yang ditiru pasti menyimpang
+  /// dari yang asli suatu hari, dan yang menemukan selisihnya HRD yang terlanjur
+  /// menerangkan tesnya keliru kepada kandidat. Konsekuensinya barisnya benar-
+  /// benar ada di tabel ini, dan kolom inilah yang membedakannya.
+  ///
+  /// Yang WAJIB menyaringnya: daftar kandidat dan angka mana pun yang dibaca
+  /// sebagai jumlah pelamar. Simulasi yang ikut terhitung membuat angka
+  /// rekrutmen salah tanpa satu pun error — dan angka itu dibaca orang untuk
+  /// mengambil keputusan.
+  simulasi Boolean @default(false)
+
   status SessionStatus @default(PENDING)
 
   /// Email tujuan undangan (diisi HRD sebelum kandidat mengisi form).

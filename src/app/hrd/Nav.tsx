@@ -28,6 +28,7 @@ export type NavKey =
   | 'lowongan'
   | 'screening'
   | 'tes'
+  | 'simulasi'
   | 'pengguna'
   | 'akun';
 
@@ -64,6 +65,10 @@ const ikon: Record<NavKey, (p: { className?: string }) => React.ReactElement> = 
   lowongan: IconLowongan,
   screening: IconPerjanjian,
   tes: IconTes,
+  // Ikonnya sama dengan "Test & norma" dengan sengaja: keduanya soal tesnya
+  // sendiri, bukan soal orang yang mengerjakannya. Ikon ketiga yang dikarang
+  // cuma menambah bentuk baru untuk dihafal tanpa menerangkan apa pun.
+  simulasi: IconTes,
   pengguna: IconPengguna,
   akun: IconAkun,
 };

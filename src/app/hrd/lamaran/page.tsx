@@ -273,7 +273,10 @@ export default async function LamaranPage({
      * apa adanya, karena tab yang jumlahnya kurang dari kenyataan lebih
      * menyesatkan daripada tab yang tidak ada sama sekali.
      */
-    prisma.testSession.count({ where: { applications: { none: {} } } }),
+    // `simulasi: false` — sesi latihan HRD memang tidak punya lamaran, jadi
+    // tanpa saringan ini ia ikut terhitung sebagai "kandidat yang tidak muncul
+    // di halaman ini", lalu memancing orang mencarinya.
+    prisma.testSession.count({ where: { applications: { none: {} }, simulasi: false } }),
     prisma.mailSyncState.findUnique({ where: { id: 'default' } }),
     prisma.testDefinition.findMany({
       where: { isActive: true },

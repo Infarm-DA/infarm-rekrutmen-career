@@ -106,6 +106,10 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
     },
 
     { key: 'tes', href: '/hrd/tes', label: 'Test & norma', match: ['/hrd/tes'] },
+    // Ditaruh tepat di bawah "Test & norma": keduanya soal tesnya sendiri,
+    // bukan soal orang yang mengerjakannya. Halaman di atasnya menjawab "apa
+    // isinya", yang ini menjawab "rasanya bagaimana".
+    { key: 'simulasi', href: '/hrd/simulasi', label: 'Simulasi psikotes', match: ['/hrd/simulasi'] },
     ...(session?.user.role === UserRole.ADMIN
       ? [
           {

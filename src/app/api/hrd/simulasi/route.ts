@@ -1,0 +1,61 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { getApiHrdUser } from '@/lib/guards';
+import { SimulasiError, hapusSimulasi, mulaiSimulasi } from '@/lib/simulasi';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * Simulasi psikotes untuk HRD.
+ *
+ * Di balik `middleware.ts` seperti seluruh `/api/hrd/**`, jadi tidak ada
+ * kandidat yang bisa menyentuhnya. Aturannya sendiri di `src/lib/simulasi.ts`.
+ */
+const bodySchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('MULAI'),
+    testCodes: z.array(z.string().min(1)).min(1, 'Pilih dulu test yang ingin dicoba.'),
+  }),
+  z.object({ action: z.literal('HAPUS'), sessionId: z.string().min(1) }),
+]);
+
+export async function POST(req: Request) {
+  const user = await getApiHrdUser();
+  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+
+  const parsed = bodySchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json(
+      { message: parsed.error.issues[0]?.message ?? 'Permintaan tidak dikenali.' },
+      { status: 400 },
+    );
+  }
+  const body = parsed.data;
+
+  try {
+    if (body.action === 'MULAI') {
+      const out = await mulaiSimulasi({
+        testCodes: body.testCodes,
+        olehId: user.id,
+        email: user.email ?? null,
+      });
+      /**
+       * Tautannya dikembalikan supaya layar bisa langsung membukanya.
+       *
+       * Berbeda dari link kandidat, tidak ada alasan menyembunyikannya di sini:
+       * ia milik orang yang sedang menekan tombolnya sendiri, dan sesi ini tidak
+       * pernah dikirim ke siapa pun.
+       */
+      return NextResponse.json({ ok: true, ...out });
+    }
+
+    await hapusSimulasi({ sessionId: body.sessionId, olehId: user.id });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    if (error instanceof SimulasiError) {
+      return NextResponse.json({ message: error.message }, { status: 400 });
+    }
+    const pesan = error instanceof Error ? error.message : 'Terjadi kesalahan.';
+    return NextResponse.json({ message: pesan }, { status: 500 });
+  }
+}

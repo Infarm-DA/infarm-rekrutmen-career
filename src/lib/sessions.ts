@@ -21,6 +21,14 @@ export type CreateSessionInput = {
    * layar yang memberitahukannya.
    */
   positionId?: string | null;
+
+  /**
+   * Sesi LATIHAN milik HRD, bukan kandidat sungguhan.
+   *
+   * Bawaannya `false` supaya seluruh pemanggil lama tidak berubah artinya.
+   * Yang mengisinya cuma halaman "Simulasi psikotes".
+   */
+  simulasi?: boolean;
 };
 
 /**
@@ -58,6 +66,7 @@ export async function createTestSession(input: CreateSessionInput) {
       validForDays,
       createdById: input.createdById ?? null,
       positionId: input.positionId ?? null,
+      simulasi: input.simulasi ?? false,
       attempts: {
         create: input.testCodes.map((code, i) => {
           const def = byCode.get(code)!;

@@ -22,8 +22,21 @@ export default async function HrdDashboardPage() {
    */
   const [totalSesi, sessions, lamaran] =
     await Promise.all([
-    prisma.testSession.count(),
+    /**
+     * SIMULASI HRD DISARING, di daftar maupun di angkanya (7 September 2026).
+     *
+     * Sesi latihan dari halaman "Simulasi psikotes" adalah sesi sungguhan —
+     * itulah yang membuatnya berguna. Tapi ia bukan calon karyawan, dan
+     * membiarkannya ikut terhitung membuat "N kandidat" salah tanpa satu pun
+     * error. Angka itu dibaca orang untuk mengambil keputusan.
+     *
+     * Disaring di KEDUANYA, bukan cuma di daftarnya: kalau cuma daftarnya,
+     * keterangan "menampilkan N dari M" menyebut M yang tidak akan pernah bisa
+     * ditemukan orang di layar mana pun.
+     */
+    prisma.testSession.count({ where: { simulasi: false } }),
     prisma.testSession.findMany({
+      where: { simulasi: false },
       orderBy: { createdAt: 'desc' },
       take: BATAS_DAFTAR,
       include: {
