@@ -64,6 +64,29 @@ export default async function SuratPage() {
         dari daftar hanya kalau pengirimannya akhirnya berhasil.
       </p>
 
+      {/**
+       * BATAS DAFTAR INI DIKATAKAN, bukan didiamkan (7 September 2026).
+       *
+       * "Terkirim" di aplikasi ini berarti *diterima server email*, bukan
+       * *sampai ke orangnya*. Selisih itu bukan soal teori: alamat salah ketik
+       * yang domainnya benar (`budii@gmail.com`) DITERIMA server Gmail, jadi
+       * suratnya tercatat berhasil dan tidak pernah muncul di daftar ini —
+       * sementara pantulannya datang belakangan ke kotak masuk Infarm, yang
+       * tidak dibaca aplikasi.
+       *
+       * Sudah terjadi sekali, dan yang menemukannya HRD setelah kandidatnya
+       * diam berhari-hari. Daftar yang kosong lalu terbaca sebagai "semuanya
+       * beres" adalah cara paling mudah kejadian itu terulang.
+       */}
+      <p className="mt-2 max-w-2xl rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
+        <strong className="text-slate-700">Yang tidak bisa dilihat daftar ini:</strong> “terkirim”
+        berarti suratnya diterima server email tujuan — bukan berarti sudah dibaca orangnya.
+        Alamat yang salah ketik tapi domainnya benar tetap diterima, lalu pantulannya masuk ke
+        kotak surat Infarm tanpa diketahui aplikasi. Kalau kandidat tidak juga menjawab, periksa
+        lagi ejaan alamatnya lewat <strong>Rincian → Ubah data</strong>, lalu tekan{' '}
+        <strong>Kirim ulang undangan</strong> di tab Psikotes.
+      </p>
+
       {!kirim.smtpSiap && (
         <p className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
           <strong>Pengaturan pengiriman email belum diisi.</strong> Semua pengiriman ulang akan
@@ -75,8 +98,12 @@ export default async function SuratPage() {
       {baris.length === 0 ? (
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
           <p className="font-medium text-slate-700">Tidak ada surat yang tertinggal.</p>
+          {/* Kalimat lamanya berbunyi "semua surat sudah sampai ke tujuannya",
+              dan itu menjanjikan sesuatu yang tidak bisa diketahui aplikasi:
+              yang tercatat cuma diterima-tidaknya oleh server email. */}
           <p className="mt-1 text-sm text-slate-500">
-            Semua surat yang pernah dikirim aplikasi sudah sampai ke tujuannya.
+            Tidak ada pengiriman yang ditolak server email. Sampai atau tidaknya ke orangnya tidak
+            bisa dipastikan dari sini.
           </p>
         </div>
       ) : (

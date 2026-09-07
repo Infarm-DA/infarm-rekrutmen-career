@@ -330,6 +330,7 @@ type Tindakan =
   | 'BUKA_SESI'
   | 'BUKA_KEMBALI'
   | 'LIHAT_LINK'
+  | 'KIRIM_ULANG'
   | 'TUNDA'
   | 'TIDAK_LOLOS'
   | 'BUKA_LAGI';
@@ -382,7 +383,7 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
    * sesudahnya tesnya sudah lewat, jadi menampilkan linknya cuma memunculkan
    * kunci yang tidak dibutuhkan siapa pun di layar yang bisa terpotret.
    */
-  PSIKOTES: ['TINJAU_HASIL', 'BUKA_KEMBALI', 'LIHAT_LINK'],
+  PSIKOTES: ['TINJAU_HASIL', 'BUKA_KEMBALI', 'LIHAT_LINK', 'KIRIM_ULANG'],
   /**
    * Tab TES TEKNIS — TOMBOL KIRIM & TINJAUNYA MENYUSUL di langkah 2 & 3.
    *
@@ -953,6 +954,24 @@ export default function LamaranList({
                     Lihat link tes
                   </button>
                 )}
+                {/**
+                 * "Kirim ulang undangan" — link yang SAMA, alamat yang terkini.
+                 *
+                 * Tombol sekunder seperti tetangganya: yang dikerjakan di tab
+                 * ini meninjau hasil, dan mengirim ulang cuma perlu saat
+                 * suratnya tidak sampai. Yang membuatnya perlu ada: alamat
+                 * salah ketik yang domainnya benar diterima server email, jadi
+                 * kegagalannya tidak pernah muncul di "Surat belum terkirim".
+                 */}
+                {it.testSessionId && bolehDiTab('KIRIM_ULANG') && (
+                  <button
+                    onClick={() => kirimUlangUndangan(it)}
+                    disabled={busy === `ulang-${it.id}`}
+                    className="rounded-lg border border-brand-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
+                  >
+                    {busy === `ulang-${it.id}` ? 'Mengirim…' : 'Kirim ulang undangan'}
+                  </button>
+                )}
                 {bolehDiTab('TINJAU_FORM') && it.screening && (
                   <button
                     onClick={() => bukaTinjauan(it.screening!.id)}
@@ -1244,6 +1263,50 @@ export default function LamaranList({
   const [linkTersalin, setLinkTersalin] = useState(false);
 
   const linkLamaran = items.find((i) => i.id === linkFor) ?? null;
+
+  /**
+   * Mengirim ulang undangan tes ke alamat yang TERKINI.
+   *
+   * Tanpa jendela penegasan: tindakannya tidak bisa merusak apa pun — link
+   * lamanya dipakai lagi, tidak ada yang diterbitkan dan tidak ada yang
+   * dimatikan. Yang terburuk terjadi cuma satu surat kembar, dan itu jauh
+   * lebih ringan daripada kandidat yang tidak pernah menerima apa-apa.
+   *
+   * Hasilnya DISEBUTKAN beserta alamat tujuannya. Itu bagian yang penting:
+   * tombol ini dipakai justru karena alamatnya pernah salah, jadi yang perlu
+   * dibaca HRD bukan "berhasil" melainkan *ke mana* perginya.
+   */
+  async function kirimUlangUndangan(it: LamaranItem) {
+    if (!it.testSessionId) return;
+    setBusy(`ulang-${it.id}`);
+    setError(null);
+    setNotice(null);
+
+    const res = await fetch(`/api/hrd/sessions/${it.testSessionId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'KIRIM_ULANG_UNDANGAN' }),
+    });
+    const json = await res.json().catch(() => ({}));
+    setBusy(null);
+
+    if (!res.ok) {
+      setError(json.message ?? 'Gagal mengirim ulang undangannya.');
+      return;
+    }
+    if (json.terkirim) {
+      setNotice(
+        `Undangan tes dikirim ulang ke ${json.tujuan}. Link yang dipakai tetap yang lama — ` +
+          'kalau kandidat sudah menerima yang pertama, keduanya membuka tes yang sama.',
+      );
+    } else {
+      setError(
+        `Undangannya tetap tidak terkirim ke ${json.tujuan}. ${json.alasan ?? ''} ` +
+          'Kegagalan ini tercatat di “Surat belum terkirim”.',
+      );
+    }
+    router.refresh();
+  }
 
   async function bukaJendelaLink(it: LamaranItem) {
     setLinkFor(it.id);

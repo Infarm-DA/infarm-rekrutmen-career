@@ -3568,6 +3568,99 @@ diterbitkan, atau link tes dibuat — bukan dari tanggal lamaran masuk, yang bis
 berbulan-bulan lebih awal dan membuat semua orang tampak terlambat. Batas 7 hari
 masih **tetapan di kode**, menunggu A6c.
 
+#### Membetulkan salah ketik (7 September 2026)
+
+HRD mengetik data pelamar sendiri, dan ketikan sesekali keliru. Sebelum ini
+**tidak ada cara membetulkannya sama sekali** — satu-satunya jalan mencatat
+lamaran BARU, yang meninggalkan dua baris untuk satu orang di dua tab berbeda,
+dan dua-duanya kelihatan benar.
+
+Tiga bagian, dan ketiganya menjawab satu kejadian nyata: undangan tes terkirim
+ke alamat yang salah ketik, kandidatnya diam, dan tidak ada satu layar pun yang
+menunjukkan ada yang salah.
+
+##### 1. "Periksa lagi" sebelum Simpan
+
+Kotak di kaki formulir Input lamaran, membacakan ulang isian yang sedang
+diketik: nama, email, no. HP (beserta bentuk internasionalnya), lowongan,
+tanggal, dan tahapnya. Yang kosong ditulis **"belum diisi"**.
+
+Sengaja **bukan jendela penegasan yang menuntut satu klik lagi**: penegasan yang
+muncul tiap kali dengan jawaban yang sama tiap kali berhenti dibaca setelah hari
+ketiga, dan yang tersisa cuma satu ketukan tambahan. Yang dibaca orang adalah
+yang terpampang di jalan yang memang dilaluinya.
+
+##### 2. "Ubah data" di jendela Rincian lamaran
+
+`action: 'SUNTING'` pada route lamaran; aturannya `src/lib/lamaran-sunting.ts`,
+**murni**, diuji `npm run cek:masuk`. Tombolnya di jendela Rincian — yang
+menyadari ada salah ketik menyadarinya sambil membaca, bukan sambil memindai
+tabel.
+
+Yang bisa disunting hanya keterangan yang **diketik orang**. Status, tahap, sesi
+tes, dan jawaban tidak ada di sini: itu jejak kejadian, bukan ketikan, dan
+masing-masing sudah punya pintunya sendiri.
+
+Tiga hal yang jangan diubah tanpa membaca ini:
+
+- **Jam pada tanggal TIDAK ikut berubah.** `tanggalWibJamSimpan()` dipanggil
+  dengan baris lamanya sebagai sumber jam, bukan jam sekarang. Pada lamaran
+  EMAIL jam itu waktu sungguhan dari pesannya, dan membetulkan tanggal yang
+  salah ketik tidak boleh membuangnya.
+- **Nilai LAMA ikut tercatat** di `review_logs` (`ringkasPerubahan()`), bukan
+  cuma "data disunting". Nilai lama justru bagian yang tidak bisa dibaca dari
+  mana pun lagi setelah barisnya ditimpa — dan pertanyaan yang datang nanti
+  persis itu: *dulu alamatnya apa, dan kenapa suratnya tidak pernah sampai*.
+- **`TestSession.invitedEmail` IKUT dibetulkan** kalau emailnya berubah dan
+  sesinya ada. Ini menyimpang dari aturan "`invitedEmail` tidak ditimpa", dan
+  menyimpangnya beralasan: aturan itu dibuat untuk kandidat yang membetulkan
+  alamatnya sendiri, tempat kolom itu mencatat pengiriman yang sungguhan
+  terjadi. Di sini yang tersimpan catatan alamat yang **tidak pernah ada**, dan
+  `emailKandidat()` membacanya selama kandidat belum mengisi formulir — jadi
+  membetulkan satu kolom lalu membiarkan surat berikutnya tetap salah alamat
+  bukan perbaikan. Layar mengatakannya sebelum tombolnya ditekan.
+
+##### 3. "Kirim ulang undangan" di tab Psikotes
+
+`action: 'KIRIM_ULANG_UNDANGAN'` pada route sesi. **Link yang sama** —
+`rebuildCandidateLink()`, tidak ada yang diterbitkan dan tidak ada yang
+dimatikan, jadi kandidat yang sedang mengerjakan tesnya tidak terganggu.
+
+Alamatnya **dibaca ulang** lewat `emailKandidat()`, bukan disalin dari undangan
+yang dulu. Itulah inti tombolnya.
+
+Ditolak pada dua keadaan, karena mengirim tautan yang tidak bisa dibuka lebih
+buruk daripada tidak mengirim apa pun — kandidat mencobanya, gagal, lalu
+menyimpulkan seleksinya yang bermasalah:
+
+| Keadaan | Yang benar |
+|---|---|
+| Sesi dibatalkan | aktifkan dulu |
+| Masa berlakunya sudah lewat | **Buka kembali** dulu, baru kirim ulang |
+
+Masa berlakunya **tidak** diperpanjang diam-diam: memperpanjang adalah pintu
+tersendiri yang memang meminta tanggal dan alasannya.
+
+##### "Terkirim" berarti DITERIMA SERVER, bukan SAMPAI
+
+Ini yang membuat ketiganya perlu ada. `catatKirim()` menandai GAGAL hanya kalau
+SMTP menolak. Alamat salah ketik yang **domainnya benar** (`budii@gmail.com`)
+diterima server Gmail, jadi suratnya tercatat **terkirim** dan tidak pernah
+muncul di "Surat belum terkirim"; pantulannya datang belakangan ke kotak masuk
+Infarm, yang tidak dibaca aplikasi.
+
+Batas itu sekarang **dikatakan di halaman Surat belum terkirim**, beserta jalan
+keluarnya. Kalimat lama pada daftar kosong — "semua surat yang pernah dikirim
+aplikasi sudah sampai ke tujuannya" — dibuang: ia menjanjikan sesuatu yang tidak
+bisa diketahui aplikasi, dan daftar kosong yang terbaca sebagai "semuanya beres"
+adalah cara paling mudah kejadian itu terulang.
+
+**Menghapus kandidat sengaja TIDAK dibuat.** Ia memperbaiki tampilan daftar,
+bukan masalahnya — orangnya tetap tidak menerima surat — sementara ongkosnya
+besar: data diketik ulang (sumber salah ketik yang pertama), link tesnya mati,
+dan jejaknya hilang. Kalau suatu saat memang dibutuhkan untuk baris dobel,
+batasnya: hanya yang tesnya belum disentuh sama sekali, dan tetap dicatat.
+
 #### Tindakan massal
 
 **Satu permintaan per lamaran, berurutan** — bukan satu permintaan untuk

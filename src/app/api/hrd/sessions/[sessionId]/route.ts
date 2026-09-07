@@ -16,7 +16,7 @@ import {
   setJadwalInterview,
 } from '@/lib/sessions';
 import { setHasilInterview, setOnboarding, setPenawaran } from '@/lib/pipeline';
-import { kirimPenolakan } from '@/lib/mailer';
+import { kirimPenolakan, kirimUndanganTest } from '@/lib/mailer';
 import { bacaWaktuWib } from '@/lib/kalender';
 import { catatKirim } from '@/lib/pengiriman';
 import { kirimUndanganInterview } from '@/lib/undangan-interview';
@@ -62,6 +62,20 @@ const bodySchema = z.discriminatedUnion('action', [
    * linknya tidak punya pilihan selain memutus tautan orang itu.
    */
   z.object({ action: z.literal('LIHAT_LINK') }),
+  /**
+   * Mengirim ULANG undangan tes — link yang sama, alamat yang terkini.
+   *
+   * Ada karena satu kegagalan yang tidak bisa dilihat siapa pun: alamat salah
+   * ketik yang DOMAINNYA benar (`budii@gmail.com`) diterima server email, jadi
+   * aplikasi mencatatnya **terkirim** dan ia tidak pernah muncul di "Surat
+   * belum terkirim". Pantulannya datang belakangan ke kotak masuk Infarm, dan
+   * aplikasi tidak pernah tahu.
+   *
+   * Sebelum ini satu-satunya jalan keluar adalah menyalin linknya lalu
+   * mengirimkannya tangan — dan yang dikirim tangan tidak tercatat sama sekali,
+   * jadi kegagalan yang kedua pun tidak akan terlihat.
+   */
+  z.object({ action: z.literal('KIRIM_ULANG_UNDANGAN') }),
   z.object({
     action: z.literal('EXTRA_TIME'),
     attemptId: z.string().min(1),
@@ -355,6 +369,98 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         };
         break;
       }
+      case 'KIRIM_ULANG_UNDANGAN': {
+        const sesi = await prisma.testSession.findUniqueOrThrow({
+          where: { id: params.sessionId },
+          select: {
+            tokenId: true,
+            expiresAt: true,
+            status: true,
+            invitedEmail: true,
+            candidate: { select: { email: true, fullName: true } },
+            applications: { select: { applicantName: true }, take: 1 },
+            attempts: { select: { testDefinition: { select: { name: true } } } },
+          },
+        });
+
+        /**
+         * Sesi yang sudah MATI tidak dikirim ulang.
+         *
+         * Mengirimkan tautan yang tidak bisa dibuka lebih buruk daripada tidak
+         * mengirim apa pun: kandidat mencobanya, gagal, lalu menyimpulkan
+         * seleksinya yang bermasalah — dan HRD mengira suratnya sudah beres.
+         * Yang benar membuka kembali sesinya dulu, lewat pintu yang memang
+         * meminta tanggal dan alasannya.
+         */
+        if (sesi.status === 'CANCELLED') {
+          return NextResponse.json(
+            { message: 'Sesi ini dibatalkan. Aktifkan dulu sebelum undangannya dikirim ulang.' },
+            { status: 409 },
+          );
+        }
+        if (sesi.expiresAt.getTime() <= Date.now()) {
+          return NextResponse.json(
+            {
+              message:
+                'Masa berlaku link ini sudah lewat, jadi tautannya tidak bisa dibuka kandidat. Buka kembali sesinya dulu lewat tombol “Buka kembali”, baru kirim ulang undangannya.',
+            },
+            { status: 409 },
+          );
+        }
+
+        /**
+         * Alamatnya dibaca ULANG lewat `emailKandidat()`, bukan disalin dari
+         * undangan yang dulu. Itulah inti tombol ini: yang dibetulkan HRD lewat
+         * "Ubah data" — atau yang dibetulkan kandidat sendiri di formulir data
+         * diri — harus jadi tujuan kiriman kali ini.
+         */
+        const tujuan = emailKandidat(sesi);
+        if (!tujuan) {
+          return NextResponse.json(
+            { message: 'Sesi ini tidak punya alamat email tujuan. Betulkan lewat “Ubah data”.' },
+            { status: 400 },
+          );
+        }
+
+        const hasil = await kirimUndanganTest({
+          ke: tujuan,
+          nama: sesi.candidate?.fullName ?? sesi.applications[0]?.applicantName ?? null,
+          // Link LAMA disusun ulang — tidak ada yang diterbitkan, tidak ada
+          // yang dimatikan. Kandidat yang terlanjur menerima yang pertama tetap
+          // bisa memakainya.
+          link: rebuildCandidateLink(sesi.tokenId),
+          berlakuSampai: sesi.expiresAt,
+          namaTest: sesi.attempts.map((a) => a.testDefinition.name),
+        });
+
+        /**
+         * Dicatat lewat `catatKirim()` yang sama dengan pengiriman pertama.
+         *
+         * Kuncinya pasangan (jenis, sesi), jadi barisnya DITIMPA, bukan
+         * bertambah — `percobaan` naik dan `terakhirDicoba` diperbarui. Itu
+         * yang benar: yang perlu dibaca HRD keadaan TERAKHIR surat ini, bukan
+         * daftar setiap kali tombolnya ditekan.
+         */
+        await catatKirim({
+          jenis: JenisSurat.UNDANGAN_TEST,
+          sasaranId: params.sessionId,
+          tujuan,
+          hasil,
+          testSessionId: params.sessionId,
+        });
+
+        note = hasil.terkirim
+          ? `Mengirim ulang undangan tes ke ${tujuan}. Link lama dipakai lagi, tidak ada link baru.`
+          : `Gagal mengirim ulang undangan tes ke ${tujuan}. ${hasil.alasan}`;
+        payload = {
+          terkirim: hasil.terkirim,
+          tujuan,
+          alasan: hasil.terkirim ? null : hasil.alasan,
+          expiresAt: sesi.expiresAt,
+        };
+        break;
+      }
+
       case 'EXTRA_TIME': {
         // Attempt harus benar-benar milik sesi ini — id di URL yang menentukan
         // hak akses, bukan id di body.
