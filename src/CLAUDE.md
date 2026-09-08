@@ -1124,17 +1124,30 @@ Ditetapkan HRD 8 September 2026. Aturannya `src/lib/simulasi-soal.ts`,
 
 | Test | Di simulasi |
 |---|---|
-| DISC · PAPI · Belbin | **dipotong 5 soal** (`BATAS_SOAL_SIMULASI`) |
-| Kraepelin | **utuh** — 130 soal, 8 menit |
+| DISC · PAPI · Belbin | **dipotong 5 soal** |
+| Kraepelin | **dipotong 20 soal** |
 | CFIT | **diganti** bank soal contoh (`CFIT_CONTOH`) |
+
+Angkanya di `BATAS_SOAL`, per KODE test; kode yang tidak ada di sana tidak
+dipotong sama sekali.
 
 **Pemotongan menempel pada `simulasi`, bukan pada kodenya.**
 `batasiSoalSimulasi(false, …)` mengembalikan daftar yang sama persis — bukan
 salinan. Kandidat yang mengerjakan 5 dari 90 blok PAPI menghasilkan profil yang
 tampak sah padahal tidak diturunkan dari tesnya, dan tidak ada error yang muncul.
 
-**Kraepelin sengaja tidak dipotong.** Ketiga angkanya saling mengikat (130 soal,
-8 menit, 31 penanda), dan yang membuat aba-abanya terasa justru berjalan penuh.
+**Kraepelin 20, bukan 5** (8 September 2026 sore): yang diperagakan di sana
+bukan bentuk soalnya — kotak angkanya seragam — melainkan RITMENYA (menjawab,
+menekan PINDAH, menengok soal sebelumnya), dan lima soal habis sebelum ritme itu
+terbentuk.
+
+Catatan lama "Kraepelin sengaja TIDAK dipotong, karena ketiga angkanya saling
+mengikat (130 soal · 8 menit · 31 penanda)" **sudah tidak berlaku untuk
+simulasi**, dan yang membatalkannya bukan perubahan pikiran melainkan keputusan
+sebelumnya di bagian ini: sejak waktunya tidak berjalan dan aba-abanya
+dimatikan, tidak ada lagi tempo yang bisa dirasakan dari 130 soal — yang tersisa
+cuma seratus tiga puluh kotak yang sama. **Untuk KANDIDAT ketiga angka itu tetap
+mengikat penuh**, dan `cek:simulasi` menguncinya dari arah itu.
 
 **Hasilnya TIDAK dihitung sama sekali** — `closeAttempt()` melewati
 `recalculateQuietly()` untuk sesi simulasi. Ini penerapan aturan "jangan
@@ -1254,10 +1267,16 @@ datang dari luar, satu huruf pada alamatnya cukup untuk meminta soal aslinya
 lewat sesi simulasi. Karena di luar `public/`, folder itu disebut pada
 `outputFileTracingIncludes` di `next.config.mjs`.
 
-**Nama samarannya SAMA dengan CFIT asli** ("Tes Kerja B") di `nama-tes.ts`.
-Rekaman video instruksinya ditonton kandidat, jadi nama yang terbaca di sana
-harus nama yang nanti dilihat kandidat juga — nama yang memuat kata "contoh"
-membuat kandidat mencari layar yang tidak pernah ada.
+**Namanya SAMA dengan CFIT asli** — `TestDefinition.name` "Tes CFIT" dan nama
+samaran "Tes Kerja B" di `nama-tes.ts`. Rekaman video instruksinya ditonton
+kandidat, jadi nama yang terbaca di sana harus nama yang nanti dilihat kandidat
+juga; nama yang memuat kata "contoh" membuat kandidat mencari layar yang tidak
+pernah ada.
+
+Ikutannya: di layar HRD keduanya berbunyi sama persis, jadi **bedanya disebut di
+baris keterangan** panel simulasi ("11 soal contoh — bukan soal aslinya"). Tanpa
+itu tidak ada satu pun cara membedakan keduanya — dan yang salah pilih merekam
+video memakai soal sungguhan.
 
 **CFIT yang asli tidak ditawarkan di halaman simulasi** begitu contohnya ada.
 Dua baris CFIT berdampingan berarti HRD memilih salah satunya tanpa cara

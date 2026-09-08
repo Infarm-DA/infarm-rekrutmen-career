@@ -18,8 +18,8 @@
  */
 
 import {
-  BATAS_SOAL_SIMULASI,
   batasiSoalSimulasi,
+  batasSoalSimulasi,
   dipotongDiSimulasi,
   GANTI_DI_SIMULASI,
   KODE_CFIT_CONTOH,
@@ -62,8 +62,8 @@ console.log('\nSesi kandidat TIDAK pernah dipotong\n');
 
 console.log('\nSimulasi: DISC, PAPI, dan Belbin dipotong 5\n');
 {
-  benar('batasnya lima', BATAS_SOAL_SIMULASI === 5);
   for (const kode of ['DISC', 'PAPI', 'BELBIN']) {
+    benar(`${kode}: batasnya lima`, batasSoalSimulasi(kode) === 5);
     benar(`${kode}: 90 soal jadi 5`, batasiSoalSimulasi(true, kode, soal(90)).length === 5);
     benar(`${kode}: ditandai dipotong`, dipotongDiSimulasi(kode));
   }
@@ -79,14 +79,31 @@ console.log('\nSimulasi: DISC, PAPI, dan Belbin dipotong 5\n');
   benar('yang diambil lima soal pertama', dipotong[0].nomor === 1 && dipotong[4].nomor === 5);
 }
 
-console.log('\nKraepelin & CFIT TIDAK dipotong\n');
+console.log('\nKraepelin dipotong 20\n');
 {
+  /**
+   * Dua puluh, bukan lima: yang diperagakan di Kraepelin bukan bentuk soalnya
+   * — kotak angkanya seragam — melainkan ritmenya (menjawab, menekan PINDAH,
+   * menengok soal sebelumnya), dan lima soal habis sebelum ritme itu terbentuk.
+   */
+  benar('KRAEPELIN_KOTAK: batasnya dua puluh', batasSoalSimulasi('KRAEPELIN_KOTAK') === 20);
   benar(
-    'KRAEPELIN_KOTAK utuh di simulasi',
-    batasiSoalSimulasi(true, 'KRAEPELIN_KOTAK', soal(130)).length === 130,
+    'KRAEPELIN_KOTAK: 130 soal jadi 20',
+    batasiSoalSimulasi(true, 'KRAEPELIN_KOTAK', soal(130)).length === 20,
   );
-  benar('KRAEPELIN_KOTAK tidak ditandai dipotong', !dipotongDiSimulasi('KRAEPELIN_KOTAK'));
-  benar('KRAEPELIN (bentuk kolom) utuh', batasiSoalSimulasi(true, 'KRAEPELIN', soal(60)).length === 60);
+  benar('KRAEPELIN_KOTAK: ditandai dipotong', dipotongDiSimulasi('KRAEPELIN_KOTAK'));
+  /**
+   * Kandidat tetap mengerjakan 130. Ini pemeriksaan yang paling penting di
+   * seluruh berkas: 130 soal, 8 menit, dan 31 penanda saling mengikat, dan
+   * memotongnya untuk kandidat membuat skala Kecepatan salah tanpa satu pun
+   * error.
+   */
+  benar(
+    'KANDIDAT tetap 130 soal',
+    batasiSoalSimulasi(false, 'KRAEPELIN_KOTAK', soal(130)).length === 130,
+  );
+  /** Bentuk KOLOM tidak didaftarkan — ia tidak aktif, dan tempo per kolomnya lain. */
+  benar('KRAEPELIN (bentuk kolom) tidak dipotong', batasSoalSimulasi('KRAEPELIN') === null);
   /**
    * CFIT tidak dipotong karena ia DIGANTI — dan bank soal penggantinya sendiri
    * juga tidak boleh dipotong: tiap bagian cuma punya beberapa contoh, dan

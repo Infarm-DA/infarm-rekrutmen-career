@@ -16,6 +16,8 @@ type TestPilihan = {
    * selesai muncul setelah soal kelima.
    */
   soalDitampilkan: number;
+  /** Bank soal CONTOH — namanya sama dengan tes aslinya, jadi harus disebut. */
+  contoh: boolean;
 };
 
 type Simulasi = {
@@ -148,9 +150,11 @@ export default function SimulasiPanel({
                   <span className="block text-xs text-slate-500">
                     {t.jumlahSoal === 0
                       ? 'bank soalnya masih kosong'
-                      : t.soalDitampilkan < t.jumlahSoal
-                        ? `${t.soalDitampilkan} soal contoh — di tes sungguhan ${t.jumlahSoal}`
-                        : `${t.jumlahSoal} soal`}
+                      : t.contoh
+                        ? `${t.jumlahSoal} soal contoh — bukan soal aslinya`
+                        : t.soalDitampilkan < t.jumlahSoal
+                          ? `${t.soalDitampilkan} soal — di tes sungguhan ${t.jumlahSoal}`
+                          : `${t.jumlahSoal} soal`}
                   </span>
                 </span>
               </label>
@@ -195,13 +199,16 @@ export default function SimulasiPanel({
          * orang yang sebenarnya akan menemukan sembilan puluh.
          */}
         <p className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-          Dua hal yang <strong className="text-slate-800">berbeda</strong> dari yang dikerjakan
-          kandidat: Tes DISC, PAPI, dan Belbin di sini dipotong{' '}
-          <strong className="text-slate-800">5 soal</strong> saja, dan CFIT memakai{' '}
+          Yang <strong className="text-slate-800">berbeda</strong> dari yang dikerjakan kandidat:
+          soalnya dipotong (DISC, PAPI, dan Belbin{' '}
+          <strong className="text-slate-800">5 soal</strong>; Kraepelin{' '}
+          <strong className="text-slate-800">20 soal</strong>), CFIT memakai{' '}
           <strong className="text-slate-800">soal contoh</strong> — bukan soal aslinya, supaya bank
-          soalnya tidak ikut terekam saat Anda membuat video instruksi. Karena itu pula{' '}
+          soalnya tidak ikut terekam saat Anda membuat video instruksi —{' '}
+          <strong className="text-slate-800">waktunya tidak berjalan</strong>, dan aba-aba
+          &ldquo;pindah&rdquo; di Kraepelin dimatikan supaya tidak masuk rekaman. Karena itu pula{' '}
           <strong className="text-slate-800">hasilnya tidak dihitung</strong>: angka dari 5 soal
-          bukan profil siapa pun. Yang lain — timer, aba-aba, dan urutan bagian — sama persis.
+          bukan profil siapa pun. Bentuk soal, cara menjawab, dan urutan bagiannya sama persis.
         </p>
       </section>
 

@@ -236,7 +236,7 @@ async function main() {
           where: { code: KODE_CFIT_CONTOH },
           create: {
             code: KODE_CFIT_CONTOH,
-            name: 'Tes CFIT — soal contoh (simulasi)',
+            name: 'Tes CFIT',
             type: TestType.CFIT,
             scoringMethod: ScoringMethod.CFIT_IQ,
             durationSeconds: asli.durationSeconds,
@@ -250,7 +250,7 @@ async function main() {
             isActive: false,
           },
           update: {
-            name: 'Tes CFIT — soal contoh (simulasi)',
+            name: 'Tes CFIT',
             durationSeconds: asli.durationSeconds,
             instructions: asli.instructions,
             isActive: false,

@@ -16,7 +16,7 @@
  * Karena itu dua penyimpangan, dan HANYA dua — keduanya ditetapkan HRD
  * 8 September 2026:
  *
- *   1. **DISC, PAPI, dan Belbin dipotong 5 soal** (`BATAS_SOAL_SIMULASI`).
+ *   1. **Soalnya dipotong** — lihat `BATAS_SOAL`.
  *   2. **CFIT diganti bank soal CONTOH-nya sendiri** (`CFIT_CONTOH`), yang
  *      tidak punya kunci jawaban sama sekali.
  *
@@ -27,22 +27,37 @@
  * bukan karena rapi, melainkan karena kandidat yang mengerjakan 5 dari 90 blok
  * PAPI menghasilkan profil yang tampak sah padahal tidak diturunkan dari
  * tesnya. Tidak ada error yang muncul saat itu terjadi.
- *
- * ## Kraepelin sengaja TIDAK dipotong
- *
- * Ketiga angkanya saling mengikat — 130 soal, 8 menit, pindah tiap 15 detik —
- * dan yang membuat aba-abanya terasa justru berjalan penuh. Memotongnya berarti
- * memperlihatkan tes yang tidak pernah dialami siapa pun, padahal justru
- * Kraepelin yang paling sering ditanyakan kandidat.
  */
 
 /**
- * Berapa soal yang ditampilkan di simulasi untuk tes yang dipotong.
+ * Berapa soal yang ditampilkan di simulasi, per KODE test.
  *
- * Lima: cukup untuk merasakan bentuk soal, cara memilih, dan tombolnya, tapi
- * masih di bawah ambang orang mulai mengerjakannya sungguh-sungguh.
+ * Kode yang tidak ada di sini tidak dipotong sama sekali.
+ *
+ * **Lima** untuk DISC, PAPI, dan Belbin: cukup untuk merasakan bentuk soal,
+ * cara memilih, dan tombolnya, tapi masih di bawah ambang orang mulai
+ * mengerjakannya sungguh-sungguh.
+ *
+ * **Dua puluh** untuk Kraepelin (ditetapkan HRD, 8 September 2026 sore).
+ * Angkanya lebih besar karena yang diperagakan di sana bukan bentuk soalnya —
+ * kotak angkanya seragam — melainkan RITMENYA: menjawab, menekan PINDAH,
+ * menengok soal sebelumnya. Lima soal habis sebelum ritme itu terbentuk.
+ *
+ * Catatan lama di berkas ini menyebut Kraepelin "sengaja TIDAK dipotong",
+ * dengan alasan ketiga angkanya saling mengikat (130 soal, 8 menit, pindah tiap
+ * 15 detik). **Alasan itu sudah tidak berlaku di sini**, dan yang
+ * membatalkannya bukan perubahan pikiran melainkan keputusan sebelumnya: sejak
+ * waktunya tidak berjalan dan aba-abanya dimatikan di simulasi, tidak ada lagi
+ * tempo yang bisa dirasakan dari mengerjakan seluruh 130 soal — yang tersisa
+ * cuma seratus tiga puluh kotak yang sama. Yang mengikat ketiga angka itu tetap
+ * berlaku penuh untuk KANDIDAT, dan di sanalah ia memang harus berlaku.
  */
-export const BATAS_SOAL_SIMULASI = 5;
+const BATAS_SOAL: Readonly<Record<string, number>> = {
+  DISC: 5,
+  PAPI: 5,
+  BELBIN: 5,
+  KRAEPELIN_KOTAK: 20,
+};
 
 /** Kode bank soal contoh CFIT — TIDAK punya kunci jawaban. */
 export const KODE_CFIT_CONTOH = 'CFIT_CONTOH';
@@ -74,13 +89,17 @@ export const GANTI_DI_SIMULASI: Readonly<Record<string, string>> = {
 };
 
 /**
- * Tes yang soalnya dipotong di simulasi.
+ * Berapa soal yang ditampilkan di simulasi untuk kode ini, atau `null` kalau
+ * tidak dipotong sama sekali.
  *
- * Ketiganya ipsatif dan soalnya seragam — blok ke-6 tidak memperlihatkan apa
- * pun yang belum terlihat di blok ke-1. Kraepelin dan CFIT sengaja tidak ada di
- * sini; lihat catatan di kepala berkas.
+ * CFIT tidak ada di `BATAS_SOAL` dengan sengaja: ia DIGANTI, bukan dipotong,
+ * dan bank soal contohnya sendiri juga tidak boleh dipotong — tiap bagian cuma
+ * punya beberapa contoh, dan memotongnya bisa menghabiskan seluruh contoh
+ * bagian tiga dan empat.
  */
-const DIPOTONG: string[] = ['DISC', 'PAPI', 'BELBIN'];
+export function batasSoalSimulasi(kode: string): number | null {
+  return BATAS_SOAL[kode] ?? null;
+}
 
 /**
  * Daftar soal yang benar-benar ditampilkan.
@@ -90,13 +109,14 @@ const DIPOTONG: string[] = ['DISC', 'PAPI', 'BELBIN'];
  */
 export function batasiSoalSimulasi<T>(simulasi: boolean, kode: string, soal: T[]): T[] {
   if (!simulasi) return soal;
-  if (!DIPOTONG.includes(kode)) return soal;
-  return soal.slice(0, BATAS_SOAL_SIMULASI);
+  const batas = batasSoalSimulasi(kode);
+  if (batas === null) return soal;
+  return soal.slice(0, batas);
 }
 
 /** Kode ini dipotong di simulasi? Dipakai layar untuk mengatakannya lebih dulu. */
 export function dipotongDiSimulasi(kode: string): boolean {
-  return DIPOTONG.includes(kode);
+  return batasSoalSimulasi(kode) !== null;
 }
 
 /**

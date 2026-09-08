@@ -2,12 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { requireHrd } from '@/lib/guards';
 import { sebutanTesHrd } from '@/lib/nama-tes';
 import { daftarSimulasi } from '@/lib/simulasi';
-import {
-  BATAS_SOAL_SIMULASI,
-  dipotongDiSimulasi,
-  GANTI_DI_SIMULASI,
-  KODE_CONTOH,
-} from '@/lib/simulasi-soal';
+import { batasSoalSimulasi, GANTI_DI_SIMULASI, KODE_CONTOH } from '@/lib/simulasi-soal';
 import { PageHeader } from '../_ui/StatTile';
 import SimulasiPanel from './SimulasiPanel';
 
@@ -99,9 +94,19 @@ export default async function SimulasiPage() {
            * simulasi. Angka yang tidak dipotong di sini membuat HRD mengira
            * simulasinya rusak setelah soal kelima.
            */
-          soalDitampilkan: dipotongDiSimulasi(t.code)
-            ? Math.min(t._count.items, BATAS_SOAL_SIMULASI)
-            : t._count.items,
+          soalDitampilkan: Math.min(
+            t._count.items,
+            batasSoalSimulasi(t.code) ?? t._count.items,
+          ),
+          /**
+           * Soalnya bank CONTOH, bukan bank soal yang sungguhan.
+           *
+           * Disebut di layar karena namanya sengaja dibuat SAMA dengan tes
+           * aslinya ("Tes CFIT") — supaya rekaman video instruksinya menyebut
+           * nama yang nanti dilihat kandidat. Tanpa keterangan ini, tidak ada
+           * satu pun cara membedakan keduanya di layar HRD.
+           */
+          contoh: KODE_CONTOH.includes(t.code),
         }))}
         simulasi={simulasi}
       />
