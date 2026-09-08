@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { InstruksiTampil } from '@/app/_ui/InstruksiTampil';
+import { PenandaLatihan } from './PenandaLatihan';
 
 /**
  * Layar pengerjaan Kraepelin bentuk KOTAK.
@@ -137,6 +138,7 @@ export default function KraepelinGridRunner({
   tempoDetik,
   durasiTesDetik,
   terpakaiDetik,
+  tanpaWaktu,
 }: {
   token: string;
   attemptId: string;
@@ -158,6 +160,19 @@ export default function KraepelinGridRunner({
    * browsernya mendapat waktu tambahan.
    */
   terpakaiDetik: number;
+  /**
+   * Sesi SIMULASI HRD (8 September 2026).
+   *
+   * Tiga hal dimatikan sekaligus, dan ketiganya soal WAKTU: hitungan mundur,
+   * penutupan otomatis saat delapan menitnya habis, dan **aba-aba "pindah"**.
+   * Yang terakhir diminta HRD terang-terangan — layar ini dipakai merekam video
+   * instruksi, dan satu kata yang diucapkan tiap lima belas detik masuk ke
+   * seluruh rekamannya.
+   *
+   * Tombol PINDAH sendiri TETAP ADA. Yang diperagakan justru cara menekannya di
+   * antara deretan angka; membuangnya berarti memperagakan tes yang berbeda.
+   */
+  tanpaWaktu: boolean;
 }) {
   const router = useRouter();
   const tempoMs = Math.max(1, tempoDetik) * 1000;
@@ -453,6 +468,15 @@ export default function KraepelinGridRunner({
    */
   useEffect(() => {
     if (menutup) return;
+    /**
+     * SIMULASI: metronomnya tidak dijalankan sama sekali.
+     *
+     * Ketiga tugasnya soal waktu — hitungan mundur, penutupan otomatis, dan
+     * aba-aba — dan ketiganya memang yang diminta HRD dimatikan. Dihentikan di
+     * SATU tempat, di pangkalnya: mematikan bunyinya saja akan menyisakan tes
+     * yang tetap menutup sendiri setelah delapan menit, di tengah perekaman.
+     */
+    if (tanpaWaktu) return;
 
     const id = setInterval(() => {
       if (acuan.current === null) return;
@@ -477,7 +501,7 @@ export default function KraepelinGridRunner({
     }, 100);
 
     return () => clearInterval(id);
-  }, [bunyikan, durasiTesDetik, kirim, menutup, sasaranPindah, tempoMs, terpakaiDetik]);
+  }, [bunyikan, durasiTesDetik, kirim, menutup, sasaranPindah, tanpaWaktu, tempoMs, terpakaiDetik]);
 
   // Acuan waktu dipasang sekali, setelah render pertama.
   useEffect(() => {
@@ -669,9 +693,13 @@ export default function KraepelinGridRunner({
               Soal {Math.min(idx + 1, soal.length)} dari {soal.length}
             </p>
           </div>
-          <p className="font-mono text-sm tabular-nums text-slate-600" aria-live="off">
-            {menit}:{String(detik).padStart(2, '0')}
-          </p>
+          {tanpaWaktu ? (
+            <PenandaLatihan />
+          ) : (
+            <p className="font-mono text-sm tabular-nums text-slate-600" aria-live="off">
+              {menit}:{String(detik).padStart(2, '0')}
+            </p>
+          )}
         </div>
       </header>
 
@@ -700,7 +728,10 @@ export default function KraepelinGridRunner({
               Tempatnya tetap disediakan setinggi satu baris supaya kotak soal
               tidak bergeser naik-turun saat peringatan suara muncul. */}
           <div className="mb-3 flex h-8 items-center justify-center" aria-live="polite">
-            {suaraMati ? (
+            {/* Di simulasi tidak ada aba-aba sama sekali, jadi tidak ada pula
+                yang perlu "diaktifkan" — tombolnya justru akan menjanjikan
+                suara yang memang sengaja dimatikan. */}
+            {suaraMati && !tanpaWaktu ? (
               <button
                 type="button"
                 onClick={siapkanAudio}
@@ -807,10 +838,40 @@ export default function KraepelinGridRunner({
           kirim dan tidak menemukannya akan mengira halamannya belum termuat
           penuh, lalu menghabiskan waktunya mencari-cari.
         */}
-        <p className="text-center text-xs text-slate-500">
-          Tidak ada tombol kirim. Kerjakan terus sampai waktunya habis — jawaban Anda tersimpan
-          satu per satu, dan pengiriman berjalan sendiri saat waktu selesai.
-        </p>
+        {tanpaWaktu ? (
+          /**
+           * SIMULASI: satu-satunya jalan keluar.
+           *
+           * Pada tes yang sungguhan tidak ada tombol kirim — tesnya berhenti
+           * sendiri saat delapan menitnya habis. Di simulasi waktunya memang
+           * tidak berjalan, jadi tanpa tombol ini HRD tidak punya cara mengakhiri
+           * latihannya selain menutup tab, dan sesi yang ditinggalkan begitu
+           * tetap tercatat berjalan selama tiga puluh hari.
+           *
+           * Tulisannya menyebut bahwa tombol ini TIDAK ADA di layar kandidat —
+           * kalau tidak, yang merekam video instruksi bisa menerangkan tombol
+           * yang tidak akan ditemukan siapa pun.
+           */
+          <div className="text-center">
+            <button
+              type="button"
+              onClick={() => void kirim()}
+              disabled={menutup}
+              className="rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+            >
+              {menutup ? 'Menutup…' : 'Selesai latihan'}
+            </button>
+            <p className="mt-2 text-xs text-slate-500">
+              Tombol ini hanya ada di latihan. Kandidat tidak punya tombol kirim — tesnya berhenti
+              sendiri saat waktunya habis.
+            </p>
+          </div>
+        ) : (
+          <p className="text-center text-xs text-slate-500">
+            Tidak ada tombol kirim. Kerjakan terus sampai waktunya habis — jawaban Anda tersimpan
+            satu per satu, dan pengiriman berjalan sendiri saat waktu selesai.
+          </p>
+        )}
       </footer>
     </main>
   );

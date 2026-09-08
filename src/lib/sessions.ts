@@ -6,6 +6,21 @@ import { uidInterview } from './kalender';
 import { periksaAlasanBuka, periksaBukaKembali, periksaTanggalBuka } from './sesi-buka';
 import { paketLowongan } from './posisi';
 
+/**
+ * Umur attempt SIMULASI: 30 hari.
+ *
+ * Di simulasi tidak ada waktu yang berjalan (keputusan HRD, 8 September 2026) —
+ * layar ini dipakai merekam video instruksi, dan rekaman yang terpotong karena
+ * tesnya menutup sendiri harus diulang dari awal.
+ *
+ * Dikerjakan dengan MEMPERPANJANG batasnya, bukan dengan mematikan penjaganya.
+ * `assertAttemptOpen()` adalah gerbang tunggal setiap request kandidat; menambah
+ * cabang "kecuali simulasi" di sana berarti gerbang itu punya jalan pintas yang
+ * suatu hari kena ke sesi yang bukan simulasi. Batas yang jauh mencapai hal yang
+ * sama tanpa menyentuh satu baris pun aturannya.
+ */
+export const DURASI_SIMULASI_DETIK = 30 * 24 * 60 * 60;
+
 export type CreateSessionInput = {
   /** Kode test URUT sesuai urutan pengerjaan, mis. ["DISC", "HOLLAND", "PAPI"]. */
   testCodes: string[];
@@ -39,8 +54,26 @@ export type CreateSessionInput = {
 export async function createTestSession(input: CreateSessionInput) {
   if (input.testCodes.length === 0) throw new Error('Minimal satu test harus dipilih.');
 
+  /**
+   * `isActive` biasanya MENGIKAT: test yang dimatikan benar-benar tidak bisa
+   * dikirim, termasuk lewat panggilan langsung ke API.
+   *
+   * Satu pengecualian, dan hanya satu — **sesi simulasi**. Bank soal CONTOH
+   * CFIT (`CFIT_CONTOH`) sengaja tidak pernah aktif: ia tidak punya kunci
+   * jawaban, jadi kandidat yang menerimanya akan dihitung salah pada setiap
+   * soal tanpa satu pun error. Justru karena itu ia harus tetap bisa dipakai
+   * dari halaman Simulasi psikotes, yang sesinya tidak pernah dikirim ke siapa
+   * pun dan hasilnya tidak pernah dihitung.
+   *
+   * Pelonggaran ini menempel pada `simulasi`, bukan pada kodenya: yang menjaga
+   * bukan daftar kode istimewa melainkan kenyataan bahwa sesi bertanda simulasi
+   * hanya lahir di satu tempat, dari HRD yang sudah masuk.
+   */
   const definitions = await prisma.testDefinition.findMany({
-    where: { code: { in: input.testCodes }, isActive: true },
+    where: {
+      code: { in: input.testCodes },
+      ...(input.simulasi ? {} : { isActive: true }),
+    },
   });
 
   const byCode = new Map(definitions.map((d) => [d.code, d]));
@@ -75,7 +108,14 @@ export async function createTestSession(input: CreateSessionInput) {
             sequence: i + 1,
             // Durasi disalin sekarang supaya perubahan di TestDefinition nanti
             // tidak mengubah attempt yang sudah dibuat.
-            durationSeconds: input.durationOverrides?.[code] ?? def.durationSeconds,
+            //
+            // Pada SIMULASI batasnya dibuat sepanjang mungkin: HRD memakai layar
+            // ini untuk merekam video instruksi, dan rekaman yang terpotong di
+            // tengah karena tesnya menutup sendiri harus diulang dari awal.
+            // Lihat DURASI_SIMULASI_DETIK.
+            durationSeconds: input.simulasi
+              ? DURASI_SIMULASI_DETIK
+              : (input.durationOverrides?.[code] ?? def.durationSeconds),
           };
         }),
       },

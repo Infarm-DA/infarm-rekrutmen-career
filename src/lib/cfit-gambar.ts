@@ -31,6 +31,37 @@ import { JUMLAH_SOAL_CFIT } from './cfit';
  */
 const DIR = 'prisma/data/cfit';
 
+/**
+ * Folder soal CONTOH, yang dipakai halaman Simulasi psikotes.
+ *
+ * Isinya bukan bank soal: gambar-gambar ini memang dibuat untuk diperagakan,
+ * termasuk direkam jadi video instruksi yang ditonton semua kandidat. Ia tetap
+ * di luar `public/` karena alasan yang berbeda dari soal aslinya — bukan supaya
+ * tidak bocor, melainkan supaya kedua bank gambar ini diperlakukan dengan
+ * aturan yang sama. Satu folder yang terbit dan satu yang tidak, di aplikasi
+ * yang sama, adalah cara paling mudah menaruh berkas di folder yang keliru.
+ */
+const DIR_CONTOH = 'prisma/data/cfit-contoh';
+
+/**
+ * Bank gambar mana yang dibaca.
+ *
+ * Ditentukan dari KODE test pada attempt-nya di server, tidak pernah dari apa
+ * yang dikirim peramban — kalau ia datang dari luar, satu huruf pada URL sudah
+ * cukup untuk meminta berkas dari folder yang lain.
+ */
+export type SumberGambarCfit = 'ASLI' | 'CONTOH';
+
+/**
+ * Batas atas nomor soal contoh.
+ *
+ * Bukan angka psikometri — banyaknya soal contoh ditentukan HRD lewat
+ * `prisma/data/cfit-contoh.csv`. Ini cuma penjaga supaya nomor pada URL tidak
+ * bisa dipakai menyisir disk; penjagaan yang sesungguhnya tetap pemeriksaan
+ * "soal ini memang ada di bank soal tes itu" di route-nya.
+ */
+const MAKS_SOAL_CONTOH = 99;
+
 export type GambarCfit = { isi: Buffer; tipe: string };
 
 /**
@@ -41,14 +72,20 @@ export type GambarCfit = { isi: Buffer; tipe: string };
  * yang berasal dari luar, sebersih apa pun kelihatannya, adalah cara paling
  * lazim untuk membuat pembaca berkas melayani berkas lain di komputer yang sama.
  */
-export async function bacaGambarCfit(nomor: unknown): Promise<GambarCfit | null> {
+export async function bacaGambarCfit(
+  nomor: unknown,
+  sumber: SumberGambarCfit = 'ASLI',
+): Promise<GambarCfit | null> {
   const n = typeof nomor === 'string' ? Number(nomor) : nomor;
   if (typeof n !== 'number' || !Number.isInteger(n)) return null;
-  if (n < 1 || n > JUMLAH_SOAL_CFIT) return null;
+  const maks = sumber === 'CONTOH' ? MAKS_SOAL_CONTOH : JUMLAH_SOAL_CFIT;
+  if (n < 1 || n > maks) return null;
 
   const namaBerkas = `${String(n).padStart(2, '0')}.jpg`;
   try {
-    const isi = await readFile(join(process.cwd(), DIR, namaBerkas));
+    const isi = await readFile(
+      join(process.cwd(), sumber === 'CONTOH' ? DIR_CONTOH : DIR, namaBerkas),
+    );
     return { isi, tipe: 'image/jpeg' };
   } catch {
     // Berkasnya tidak ada. Bedanya dengan nomor yang tidak sah tidak perlu

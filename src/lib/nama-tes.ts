@@ -50,6 +50,16 @@ const NAMA_KANDIDAT: Record<string, string> = {
   KRAEPELIN: 'Tes Kerja A',
   KRAEPELIN_KOTAK: 'Tes Kerja A',
   CFIT: 'Tes Kerja B',
+  /**
+   * Bank soal CONTOH CFIT, dipakai halaman Simulasi psikotes.
+   *
+   * Namanya SAMA dengan CFIT yang asli, dan itu memang syaratnya: layar
+   * simulasi dipakai merekam video instruksi yang ditonton kandidat, jadi nama
+   * yang terbaca di rekaman harus nama yang nanti dilihat kandidat juga. Nama
+   * yang berbeda — apalagi yang memuat kata "contoh" — membuat kandidat mencari
+   * layar yang tidak pernah ada.
+   */
+  CFIT_CONTOH: 'Tes Kerja B',
 };
 
 /**

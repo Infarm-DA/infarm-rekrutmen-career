@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import AksiKirim from './AksiKirim';
 import { InstruksiTampil } from '@/app/_ui/InstruksiTampil';
+import { PenandaLatihan } from './PenandaLatihan';
 
 type Item = {
   id: string;
@@ -22,6 +23,7 @@ export default function DiscRunner({
   testName,
   instructions,
   initialRemainingSeconds,
+  tanpaWaktu,
   items,
   savedAnswers,
 }: {
@@ -30,6 +32,8 @@ export default function DiscRunner({
   testName: string;
   instructions: string | null;
   initialRemainingSeconds: number;
+  /** Sesi SIMULASI HRD: jamnya tidak ditampilkan, dan tidak akan pernah habis. */
+  tanpaWaktu: boolean;
   items: Item[];
   savedAnswers: Record<string, Answer>;
 }) {
@@ -166,14 +170,18 @@ export default function DiscRunner({
             Blok {item.itemNumber} dari {items.length} · {completed} terisi
           </p>
         </div>
-        <div
-          className={`rounded px-3 py-1.5 font-mono text-lg font-semibold tabular-nums ${
-            remaining <= 60 ? 'bg-red-100 text-red-700' : 'bg-slate-200 text-slate-800'
-          }`}
-          aria-live="off"
-        >
-          {formatClock(remaining)}
-        </div>
+        {tanpaWaktu ? (
+          <PenandaLatihan />
+        ) : (
+          <div
+            className={`rounded px-3 py-1.5 font-mono text-lg font-semibold tabular-nums ${
+              remaining <= 60 ? 'bg-red-100 text-red-700' : 'bg-slate-200 text-slate-800'
+            }`}
+            aria-live="off"
+          >
+            {formatClock(remaining)}
+          </div>
+        )}
       </header>
 
       {instructions && index === 0 && (

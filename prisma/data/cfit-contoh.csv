@@ -1,0 +1,82 @@
+# SOAL CONTOH CFIT — untuk SIMULASI HRD, bukan untuk kandidat.
+#
+# Dipakai halaman "Simulasi psikotes" (/hrd/simulasi). Gunanya HRD bisa
+# memperagakan cara mengerjakan CFIT — termasuk MEREKAM VIDEO INSTRUKSI yang
+# nanti ditonton kandidat — tanpa satu pun soal aslinya terlihat.
+#
+# BERKAS INI TIDAK PUNYA KOLOM KUNCI, dan itu disengaja. Soal contoh tidak
+# pernah dinilai: hasil sesi simulasi memang tidak dihitung sama sekali. Kunci
+# yang ikut ditulis di sini cuma menambah satu tempat lagi yang bisa bocor,
+# tanpa satu pun kegunaan.
+#
+# ---------------------------------------------------------------------------
+# CARA MENGISI
+#
+# 1. Taruh gambar soal contohnya di  prisma/data/cfit-contoh/
+#    Namanya ANGKA DUA DIGIT saja, berurutan mulai 01:
+#
+#        prisma/data/cfit-contoh/01.jpg
+#        prisma/data/cfit-contoh/02.jpg
+#        prisma/data/cfit-contoh/03.jpg
+#        ...
+#
+#    JPG, dan namanya tidak boleh memuat huruf apa pun — nama berkas ikut
+#    terbaca siapa pun yang membuka alamatnya, dan dulu kunci jawaban CFIT
+#    memang pernah bocor lewat sana ("14 B E.jpg").
+#
+#    JANGAN menaruhnya di public/. Berkas di sana terbit ke internet tanpa
+#    login. Alasan panjangnya di src/lib/cfit-gambar.ts.
+#
+# 2. Daftarkan tiap gambarnya di bawah, satu baris satu soal.
+#
+# 3. Jalankan:  npm run import:cfit-contoh
+#
+# ---------------------------------------------------------------------------
+# KOLOM
+#
+#   nomor        urutan soalnya, 1..N tanpa lubang. Menunjuk berkas
+#                prisma/data/cfit-contoh/<nomor 2 digit>.jpg
+#   bagian       bagian ke berapa soal ini dipakai memperagakan (1..4),
+#                mengikuti prisma/data/cfit-bagian.csv
+#   jumlah_opsi  berapa huruf pilihan yang muncul di layar (2..8).
+#                Ikuti lembar aslinya: bagian 1 & 3 enam pilihan (A-F),
+#                bagian 2 & 4 lima pilihan (A-E).
+#
+# SETIAP BAGIAN WAJIB PUNYA MINIMAL SATU SOAL CONTOH. Bagian yang kosong
+# tampil sebagai layar yang waktunya berjalan tanpa ada yang bisa dikerjakan,
+# dan yang merekam videonya akan mengira halamannya belum termuat.
+#
+# Berapa banyak per bagian terserah HRD — satu sudah cukup untuk memperagakan,
+# dua atau tiga membuat tombol "berikutnya" ikut terlihat di video.
+#
+# Lamanya tiap bagian TIDAK diatur di sini: ia dibaca dari
+# prisma/data/cfit-bagian.csv, sama persis dengan tes aslinya. Simulasi yang
+# waktunya berbeda dari tes sungguhan akan membuat HRD menerangkan tempo yang
+# tidak pernah dialami kandidat.
+#
+# ---------------------------------------------------------------------------
+# Isi di bawah ini dari HRD, 8 September 2026. Berkas aslinya bernama
+# "1.jpg".."11.jpg" dan dua di antaranya bertuliskan "(2 jawaban)" pada nama
+# berkasnya; keduanya diganti nama jadi angka dua digit saat dipindahkan ke
+# prisma/data/cfit-contoh/. Keterangan "2 jawaban" tidak hilang — ia memang
+# tidak pernah tempatnya di nama berkas: berapa huruf yang diminta diturunkan
+# dari BAGIAN-nya (bagian 2 = klasifikasi = dua jawaban), sama persis seperti
+# tes aslinya.
+#
+# Bagian 4 baru punya TIGA contoh (9, 10, 11). HRD menyebut 9-12, tapi berkas
+# 12.jpg tidak ada di folder yang dikirim. Kalau nanti ada, taruh sebagai
+# prisma/data/cfit-contoh/12.jpg, tambahkan baris "12,4,5" di bawah, lalu
+# jalankan lagi npm run import:cfit-contoh.
+
+nomor,bagian,jumlah_opsi
+1,1,6
+2,1,6
+3,1,6
+4,2,5
+5,2,5
+6,3,6
+7,3,6
+8,3,6
+9,4,5
+10,4,5
+11,4,5

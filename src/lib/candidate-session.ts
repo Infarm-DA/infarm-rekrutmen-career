@@ -234,7 +234,12 @@ export function timeState(attempt: { deadlineAt: Date | null }): TimeState {
 export async function closeAttempt(attemptId: string, reason: 'MANUAL' | 'TIMEOUT') {
   const attempt = await prisma.testAttempt.findUniqueOrThrow({
     where: { id: attemptId },
-    include: { _count: { select: { responses: true } } },
+    include: {
+      _count: { select: { responses: true } },
+      // Untuk memutuskan dihitung atau tidak — lihat catatan sebelum
+      // recalculateQuietly() di bawah.
+      testSession: { select: { simulasi: true } },
+    },
   });
 
   if (isAttemptFinished(attempt.status)) return attempt;
@@ -295,8 +300,25 @@ export async function closeAttempt(attemptId: string, reason: 'MANUAL' | 'TIMEOU
    *
    * Perhitungan ulang dengan formula/norma baru tetap bisa dilakukan kapan pun —
    * itu sebabnya raw_responses tidak pernah disentuh di sini.
+   *
+   * ## Sesi SIMULASI tidak dihitung sama sekali
+   *
+   * Bukan penghematan, melainkan aturan "jangan mengarang angka psikometri".
+   * Di simulasi, DISC/PAPI/Belbin dipotong lima soal dan CFIT memakai bank soal
+   * contoh yang tidak punya kunci jawaban (lihat `src/lib/simulasi-soal.ts`).
+   * Skor ipsatif dari lima blok, dan IQ dari nol jawaban benar, adalah angka
+   * yang **tampak sah** padahal tidak diturunkan dari tes siapa pun — dan tidak
+   * ada satu error pun yang muncul saat ada yang membacanya.
+   *
+   * Hasilnya tetap dibuat sebagai baris `PENDING_CALCULATION` oleh transaksi di
+   * atas, jadi tidak ada bentuk data baru yang lahir dari sini; ia hanya tidak
+   * pernah berisi angka. Kalau suatu saat simulasi memang perlu memperlihatkan
+   * halaman hasil, yang benar memberinya soal LENGKAP lebih dulu — bukan
+   * menghitung yang dipotong.
    */
-  await recalculateQuietly(attemptId);
+  if (!attempt.testSession.simulasi) {
+    await recalculateQuietly(attemptId);
+  }
 
   return prisma.testAttempt.findUniqueOrThrow({ where: { id: attemptId } });
 }

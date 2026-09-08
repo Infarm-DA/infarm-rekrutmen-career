@@ -3,6 +3,7 @@ import { Prisma, TestType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { assertAttemptOpen, resolveCandidateSession, timeState } from '@/lib/candidate-session';
 import { bacaBagianCfit, bolehMulaiBagianCfit, keadaanBagianCfit } from '@/lib/cfit';
+import { DURASI_SIMULASI_DETIK } from '@/lib/sessions';
 
 /**
  * Memulai satu bagian CFIT.
@@ -76,6 +77,37 @@ export async function POST(
   }
 
   const sekarang = new Date();
+  const simulasi = guard.session.simulasi;
+
+  /**
+   * SIMULASI: menekan "Lanjut" menutup bagian yang sedang berjalan.
+   *
+   * Di simulasi tidak ada waktu yang berjalan, jadi bagiannya tidak akan pernah
+   * habis sendiri — padahal HRD justru perlu berpindah bagian untuk merekam
+   * video instruksi keempatnya. Yang menutupnya penekanan tombol, dan
+   * penutupannya dikerjakan DI SINI dengan memajukan batasnya ke sekarang.
+   *
+   * Sengaja begitu, bukan dengan melonggarkan `bolehMulaiBagianCfit()`: aturan
+   * itu yang menjaga kandidat tidak membuka dua bagian sekaligus di dua tab, dan
+   * ia tetap berlaku apa adanya sesudah baris ini. Yang berubah cuma keadaannya
+   * — bagian sebelumnya benar-benar sudah selesai saat aturannya dibaca.
+   *
+   * Hanya bagian yang nomornya LEBIH KECIL yang ditutup. Tanpa syarat itu,
+   * memuat ulang halaman di tengah bagian akan menutup bagian itu sendiri.
+   */
+  if (simulasi) {
+    const berjalanSebelumnya = attempt.sections.filter(
+      (s) => s.bagian < nomor && s.deadlineAt.getTime() > sekarang.getTime(),
+    );
+    if (berjalanSebelumnya.length > 0) {
+      await prisma.attemptSection.updateMany({
+        where: { id: { in: berjalanSebelumnya.map((s) => s.id) } },
+        data: { deadlineAt: sekarang },
+      });
+      for (const s of berjalanSebelumnya) s.deadlineAt = sekarang;
+    }
+  }
+
   const bacaan = keadaanBagianCfit(bagian, attempt.sections, sekarang);
   const izin = bolehMulaiBagianCfit(bacaan.daftar, nomor);
 
@@ -102,7 +134,18 @@ export async function POST(
   }
 
   const detik = bacaan.daftar.find((b) => b.nomor === nomor)!.detik;
-  const batasPada = new Date(sekarang.getTime() + detik * 1000);
+  /**
+   * Batasnya. Di simulasi dibuat sangat jauh — tidak ada waktu yang berjalan di
+   * sana, dan bagian yang menutup sendiri di tengah perekaman memaksa videonya
+   * diulang dari awal.
+   *
+   * `durationSeconds` pada barisnya TETAP lamanya yang sebenarnya, bukan angka
+   * simulasi: kolom itu menjawab "bagian ini berapa lama", dan jawabannya tidak
+   * berubah hanya karena yang mengerjakan HRD.
+   */
+  const batasPada = new Date(
+    sekarang.getTime() + (simulasi ? DURASI_SIMULASI_DETIK : detik) * 1000,
+  );
 
   try {
     const baris = await prisma.attemptSection.create({

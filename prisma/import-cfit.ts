@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PrismaClient, ScoringMethod } from '@prisma/client';
 import { JENIS_VIDEO_CFIT, namaVideoSah, videoCfitAda } from '../src/lib/cfit-video';
+import { KODE_CONTOH } from '../src/lib/simulasi-soal';
 import {
   durasiTesCfit,
   hurufOpsi,
@@ -362,9 +363,15 @@ async function main() {
      * Alasannya sama: metode scoring yang menentukan engine mana yang
      * menghitungnya, jadi salah sasaran di sini berarti bank soal tes lain
      * tertimpa — tanpa error, hanya kandidat yang menemukan soal yang salah.
+     *
+     * Bank soal CONTOH dikeluarkan (`KODE_CONTOH`). Ia memakai `CFIT_IQ` yang
+     * sama karena memang dijalankan runner yang sama, jadi tanpa saringan ini
+     * satu kali import bisa menimpa soal contoh dengan 50 soal sungguhan
+     * beserta kuncinya — dan sesudah itu HRD merekam video instruksi memakai
+     * soal aslinya tanpa ada yang menyadarinya.
      */
     const def = await prisma.testDefinition.findFirst({
-      where: { scoringMethod: ScoringMethod.CFIT_IQ },
+      where: { scoringMethod: ScoringMethod.CFIT_IQ, code: { notIn: KODE_CONTOH } },
       orderBy: { version: 'desc' },
     });
     if (!def) {

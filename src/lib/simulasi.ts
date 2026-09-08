@@ -1,5 +1,6 @@
 import { prisma } from './prisma';
 import { createTestSession } from './sessions';
+import { KODE_CONTOH } from './simulasi-soal';
 
 /**
  * Simulasi psikotes untuk HRD (7 September 2026).
@@ -52,11 +53,23 @@ export async function mulaiSimulasi(args: {
     throw new SimulasiError('Pilih dulu test yang ingin dicoba.');
   }
 
-  const aktif = await prisma.testDefinition.findMany({
-    where: { code: { in: args.testCodes }, isActive: true },
+  /**
+   * Yang boleh dicoba: test yang AKTIF, ditambah bank soal CONTOH.
+   *
+   * Bank soal contoh (`KODE_CONTOH`) sengaja selamanya tidak aktif — ia tidak
+   * punya kunci jawaban, jadi kandidat yang menerimanya dihitung salah pada
+   * setiap soal. Di simulasi justru ia yang benar: tidak ada yang dinilai, dan
+   * layar ini dipakai merekam video instruksi, jadi soal aslinya tidak boleh
+   * ikut terekam.
+   */
+  const ada = await prisma.testDefinition.findMany({
+    where: {
+      code: { in: args.testCodes },
+      OR: [{ isActive: true }, { code: { in: KODE_CONTOH } }],
+    },
     select: { code: true },
   });
-  const hilang = args.testCodes.filter((c) => !aktif.some((a) => a.code === c));
+  const hilang = args.testCodes.filter((c) => !ada.some((a) => a.code === c));
   if (hilang.length > 0) {
     throw new SimulasiError(
       `Test berikut tidak aktif, jadi tidak bisa dicoba: ${hilang.join(', ')}. ` +

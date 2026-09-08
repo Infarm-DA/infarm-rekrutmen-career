@@ -6,6 +6,7 @@ import { bolehBukaAttempt, resolveCandidateSession, timeState } from '@/lib/cand
 import { bacaBagianCfit } from '@/lib/cfit';
 import { namaUntukKandidat } from '@/lib/nama-tes';
 import { terapkanSoalAcak } from '@/lib/kraepelin-soal';
+import { batasiSoalSimulasi } from '@/lib/simulasi-soal';
 import BelbinRunner from './BelbinRunner';
 import CfitRunner from './CfitRunner';
 import DiscRunner from './DiscRunner';
@@ -54,6 +55,22 @@ export default async function TestPage({
   });
 
   const def = attempt.testDefinition;
+
+  /**
+   * Soal yang benar-benar ditampilkan.
+   *
+   * Untuk KANDIDAT ini selalu `def.items` apa adanya — `batasiSoalSimulasi()`
+   * mengembalikan daftar yang sama persis kalau sesinya bukan simulasi. Yang
+   * dipotong hanya sesi latihan HRD, dan hanya pada DISC/PAPI/Belbin; aturan
+   * beserta alasannya di `src/lib/simulasi-soal.ts`.
+   *
+   * Dipakai di SELURUH cabang di bawah, termasuk yang tidak pernah dipotong.
+   * Kalau sebagian cabang membaca `def.items` sendiri, yang tertinggal suatu
+   * hari adalah cabang yang menampilkan sembilan puluh soal di layar yang
+   * mengatakan lima — tanpa satu pun error.
+   */
+  const soal = batasiSoalSimulasi(guard.session.simulasi, def.code, def.items);
+
   /**
    * Nama yang DILIHAT KANDIDAT — bukan nama aslinya (4 September 2026).
    * Alasannya di `src/lib/nama-tes.ts`: nama asli tes psikometri bisa dicari,
@@ -77,7 +94,7 @@ export default async function TestPage({
         token={params.token}
         attemptId={attempt.id}
         name={namaKandidat}
-        itemCount={def.items.length}
+        itemCount={soal.length}
         itemLabel={
           def.type === TestType.DISC
             ? 'blok'
@@ -122,7 +139,7 @@ export default async function TestPage({
     );
   }
 
-  if (def.items.length === 0) {
+  if (soal.length === 0) {
     return (
       <main className="mx-auto max-w-2xl p-6">
         <p className="rounded bg-amber-50 p-4 text-sm text-amber-800">
@@ -146,6 +163,7 @@ export default async function TestPage({
     return (
       <KraepelinGridRunner
         token={params.token}
+        tanpaWaktu={guard.session.simulasi}
         attemptId={attempt.id}
         testName={namaKandidat}
         instructions={def.instructions}
@@ -167,7 +185,7 @@ export default async function TestPage({
            Benihnya sendiri TIDAK ikut ke browser — yang dikirim kotak yang
            sudah jadi. Benih yang bocor lebih awal memungkinkan seluruh 130
            jawaban dihitung di muka. */
-        soal={terapkanSoalAcak(def.items, attempt.soalSeed).map((item) => {
+        soal={terapkanSoalAcak(soal, attempt.soalSeed).map((item) => {
           const p = item.payload as { kotak?: number[][]; tanda?: string[][] } | null;
           return {
             id: item.id,
@@ -194,7 +212,7 @@ export default async function TestPage({
         testName={namaKandidat}
         instructions={def.instructions}
         tempoDetik={tempoDetik}
-        kolom={def.items.map((item) => ({
+        kolom={soal.map((item) => ({
           id: item.id,
           itemNumber: item.itemNumber,
           angka: ((item.payload as { angka?: number[] } | null)?.angka ?? []),
@@ -210,6 +228,7 @@ export default async function TestPage({
     return (
       <CfitRunner
         token={params.token}
+        tanpaWaktu={guard.session.simulasi}
         attemptId={attempt.id}
         testName={namaKandidat}
         instructions={def.instructions}
@@ -221,7 +240,7 @@ export default async function TestPage({
          * salah tanpa memunculkan error apa pun.
          */
         bagian={bacaBagianCfit(def.config)}
-        soal={def.items.map((item) => {
+        soal={soal.map((item) => {
           const p = item.payload as { bagian?: number; nomorDiBagian?: number } | null;
           return {
             id: item.id,
@@ -283,11 +302,12 @@ export default async function TestPage({
     return (
       <PapiRunner
         token={params.token}
+        tanpaWaktu={guard.session.simulasi}
         attemptId={attempt.id}
         testName={namaKandidat}
         instructions={def.instructions}
         initialRemainingSeconds={time.remainingSeconds}
-        items={def.items.map((item) => ({
+        items={soal.map((item) => ({
           id: item.id,
           itemNumber: item.itemNumber,
           options: item.options.map((o) => ({
@@ -311,11 +331,12 @@ export default async function TestPage({
     return (
       <BelbinRunner
         token={params.token}
+        tanpaWaktu={guard.session.simulasi}
         attemptId={attempt.id}
         testName={namaKandidat}
         instructions={def.instructions}
         initialRemainingSeconds={time.remainingSeconds}
-        items={def.items.map((item) => ({
+        items={soal.map((item) => ({
           id: item.id,
           itemNumber: item.itemNumber,
           prompt: item.prompt,
@@ -339,11 +360,12 @@ export default async function TestPage({
   return (
     <DiscRunner
       token={params.token}
+      tanpaWaktu={guard.session.simulasi}
       attemptId={attempt.id}
       testName={namaKandidat}
       instructions={def.instructions}
       initialRemainingSeconds={time.remainingSeconds}
-      items={def.items.map((item) => ({
+      items={soal.map((item) => ({
         id: item.id,
         itemNumber: item.itemNumber,
         options: item.options.map((o) => ({

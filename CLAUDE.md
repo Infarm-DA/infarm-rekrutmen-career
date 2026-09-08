@@ -148,6 +148,7 @@ npm run import:kraepelin-grid    # bentuk KOTAK: soal kotak angka — INI yang d
 npm run import:kraepelin-norma   # tabel Kecepatan & Ketelitian (skala 1-7)
 npm run buat:soal-kraepelin-grid # bangkitkan ulang soal contohnya (benih tetap)
 npm run import:cfit              # 50 soal gambar + kunci + lamanya & video tiap bagian
+npm run import:cfit-contoh       # soal CONTOH untuk simulasi HRD — TANPA kunci jawaban
 npm run import:cfit-norma        # tabel konversi jumlah benar -> IQ
 npm run cfit:jumlah-jawaban      # isi config "pilih N huruf" dari kunci yang sudah ada
 npm run cfit:jumlah-jawaban -- --tulis
@@ -165,6 +166,7 @@ npm run cek:profil           # periksa formulir data diri & tujuan kabar, TANPA 
 npm run cek:undangan         # periksa naskah undangan tes & penandanya, TANPA database
 npm run cek:hasil-user       # periksa aturan kirim hasil ke user, TANPA database
 npm run cek:surat            # periksa penyusun HTML surat, TANPA database
+npm run cek:simulasi         # periksa aturan soal di halaman simulasi, TANPA database
 npm run cek:mail -- --kirim alamat@anda   # kirim surat percobaan sungguhan
 
 npm run verify:disc          # uji engine dengan data asli, TANPA database
@@ -1089,6 +1091,177 @@ Soal tanpa kunci **dikeluarkan** dari hitungan beserta peringatan, bukan diangga
 salah — itu cacat data, bukan kesalahan kandidat. Pilihan yang tidak ada pada
 soal itu justru dihitung **salah** dan ditandai: di situ soalnya utuh dan
 kandidat benar-benar mengirim sesuatu.
+
+### Simulasi psikotes untuk HRD (7 September 2026)
+
+Halaman `/hrd/simulasi`. HRD menerangkan tes ini kepada kandidat setiap hari,
+tapi sebelum halaman ini ada, satu-satunya cara mengetahui bunyinya adalah
+**menjadi kandidat sendiri** — menerbitkan link atas nama alamat pribadi lalu
+mengerjakannya. Yang dilakukan orang bukan itu; yang dilakukan orang adalah
+menebak, lalu menerangkan tesnya dengan kalimat yang tidak pernah ada di layar.
+
+**Sesi SUNGGUHAN, bukan halaman tiruan.** Tombolnya membuat `TestSession`
+betulan lalu membukanya di `/t/[token]` — layar kandidat yang sama persis.
+**Tidak ada satu baris pun kode pengerjaan kandidat yang ditulis khusus untuk
+fitur ini**, dan itu memang syaratnya: layar tiruan pasti menyimpang dari yang
+asli suatu hari, dan yang menemukan selisihnya HRD yang terlanjur menerangkannya
+keliru.
+
+Yang membedakannya kolom `TestSession.simulasi` (migrasi
+`20260907120000_sesi_simulasi`). **Setiap tempat yang membaca sesi sebagai calon
+karyawan wajib menyaringnya** — daftar Kandidat, angkanya, dan hitungan "sesi
+tanpa lamaran" di Progress rekrutmen. Simulasi yang ikut terhitung membuat angka
+rekrutmen salah tanpa satu pun error.
+
+Menghapus simulasi dijaga **dua** syarat: barisnya harus bertanda `simulasi`
+**dan** dibuat oleh orang yang menghapusnya. Tanpa yang pertama, satu id yang
+salah ketik menghapus sesi kandidat sungguhan beserta hasil tesnya.
+
+#### DUA penyimpangan dari yang dikerjakan kandidat, dan hanya dua
+
+Ditetapkan HRD 8 September 2026. Aturannya `src/lib/simulasi-soal.ts`,
+**murni**, diuji `npm run cek:simulasi`.
+
+| Test | Di simulasi |
+|---|---|
+| DISC · PAPI · Belbin | **dipotong 5 soal** (`BATAS_SOAL_SIMULASI`) |
+| Kraepelin | **utuh** — 130 soal, 8 menit |
+| CFIT | **diganti** bank soal contoh (`CFIT_CONTOH`) |
+
+**Pemotongan menempel pada `simulasi`, bukan pada kodenya.**
+`batasiSoalSimulasi(false, …)` mengembalikan daftar yang sama persis — bukan
+salinan. Kandidat yang mengerjakan 5 dari 90 blok PAPI menghasilkan profil yang
+tampak sah padahal tidak diturunkan dari tesnya, dan tidak ada error yang muncul.
+
+**Kraepelin sengaja tidak dipotong.** Ketiga angkanya saling mengikat (130 soal,
+8 menit, 31 penanda), dan yang membuat aba-abanya terasa justru berjalan penuh.
+
+**Hasilnya TIDAK dihitung sama sekali** — `closeAttempt()` melewati
+`recalculateQuietly()` untuk sesi simulasi. Ini penerapan aturan "jangan
+mengarang angka psikometri", bukan penghematan: skor ipsatif dari lima blok, dan
+IQ dari nol jawaban benar, adalah angka yang **tampak sah** padahal bukan milik
+siapa pun. Barisnya tetap dibuat sebagai `PENDING_CALCULATION`, jadi tidak ada
+bentuk data baru — ia hanya tidak pernah berisi angka.
+
+Kedua penyimpangan itu **dikatakan di layar sebelum tombolnya ditekan**.
+Simulasi ini dipakai menerangkan tes kepada kandidat, dan yang mengira soalnya
+sama persis akan menjanjikan "lima soal saja" kepada orang yang sebenarnya akan
+menemukan sembilan puluh.
+
+#### WAKTUNYA TIDAK BERJALAN (8 September 2026)
+
+Keputusan HRD. Layar ini dipakai **merekam video instruksi**, dan rekaman yang
+terpotong karena tesnya menutup sendiri harus diulang dari awal.
+
+Dikerjakan dengan **memperpanjang batasnya**, bukan dengan mematikan
+penjaganya — `DURASI_SIMULASI_DETIK` = 30 hari, dipasang di `createTestSession()`
+untuk seluruh attempt sesi simulasi, dan dipakai juga sebagai batas tiap bagian
+CFIT di route "mulai bagian". `assertAttemptOpen()` adalah gerbang tunggal setiap
+request kandidat; menambah cabang "kecuali simulasi" di sana berarti gerbang itu
+punya jalan pintas yang suatu hari kena ke sesi yang bukan simulasi. Batas yang
+jauh mencapai hal yang sama tanpa menyentuh satu baris pun aturannya.
+
+Di layar, `tanpaWaktu` diteruskan `page.tsx` ke lima runner. Yang berubah:
+
+| Runner | Yang berubah |
+|---|---|
+| DISC · PAPI · Belbin | jamnya diganti `PenandaLatihan` |
+| Kraepelin kotak | jam + **metronomnya tidak dijalankan sama sekali** + tombol "Selesai latihan" |
+| CFIT | jam + bilah kemajuan + tombol **Lanjut ke bagian berikutnya** |
+
+**Aba-aba "pindah" Kraepelin DIMATIKAN di simulasi**, diminta HRD: satu kata
+yang diucapkan tiap lima belas detik masuk ke seluruh rekaman videonya.
+Dihentikan **di pangkalnya** — effect metronomnya `return` lebih awal — bukan
+dengan membisukan suaranya saja: yang kedua menyisakan tes yang tetap menutup
+sendiri setelah delapan menit, di tengah perekaman. **Tombol PINDAH sendiri
+tetap ada**; yang diperagakan justru cara menekannya di antara deretan angka.
+
+**Dua tombol yang TIDAK ADA di layar kandidat**, dan keduanya menyebutkan itu
+sendiri di layar:
+
+- **"Selesai latihan"** pada Kraepelin. Tes yang sungguhan tidak punya tombol
+  kirim — ia berhenti sendiri saat waktunya habis. Tanpa tombol ini HRD tidak
+  punya cara mengakhiri latihannya selain menutup tab, dan sesi yang
+  ditinggalkan begitu tercatat berjalan selama tiga puluh hari.
+- **"Lanjut ke bagian N"** pada CFIT. Bagian berpindah karena waktunya habis;
+  di simulasi waktunya tidak berjalan, jadi tanpa tombol ini HRD terjebak di
+  bagian pertama dan tiga video sisanya tidak bisa direkam.
+
+Yang **tidak** dilonggarkan: bagian yang ditinggalkan tetap **tertutup
+selamanya**, dan urutan bagiannya tetap dijaga `bolehMulaiBagianCfit()` apa
+adanya. Route "mulai bagian" menutup bagian sebelumnya lebih dulu (memajukan
+`deadlineAt` ke sekarang) **lalu** membaca aturannya — jadi aturan itu tidak
+disentuh sama sekali, yang berubah cuma keadaan yang dibacanya. Hanya bagian
+bernomor LEBIH KECIL yang ditutup; tanpa syarat itu, memuat ulang halaman di
+tengah bagian akan menutup bagian itu sendiri.
+
+`AttemptSection.durationSeconds` **tetap lamanya yang sebenarnya**, bukan angka
+simulasi: kolom itu menjawab "bagian ini berapa lama", dan jawabannya tidak
+berubah hanya karena yang mengerjakan HRD. Yang dipanjangkan `deadlineAt`.
+
+**`KraepelinRunner` (bentuk kolom) sengaja tidak diikutkan** — ia tidak aktif,
+dan tempo per kolomnya bentuk yang berbeda sama sekali. Kalau suatu hari bentuk
+itu dinyalakan lagi, simulasinya masih akan berjalan dengan jam yang hidup.
+
+#### Bank soal CONTOH CFIT — `CFIT_CONTOH`, tanpa kunci jawaban
+
+Bank soal kedua, `TestDefinition` tersendiri. Sumbernya
+`prisma/data/cfit-contoh.csv` (`nomor,bagian,jumlah_opsi`) + gambar di
+`prisma/data/cfit-contoh/NN.jpg`, masuk lewat `npm run import:cfit-contoh`.
+
+Kenapa bukan soal aslinya: gunanya layar ini **merekam video instruksi** yang
+ditonton setiap kandidat. Merekam layar berisi soal aslinya sama dengan
+menerbitkan bank soalnya — dan IQ CFIT satu-satunya angka di aplikasi ini yang
+memang dibuat untuk dibandingkan antar orang, jadi bank soal yang terbuka
+membuat seluruh angka itu tidak ada artinya.
+
+Enam hal yang jangan diubah tanpa membaca ini:
+
+- **TIDAK ADA KOLOM KUNCI di berkasnya, dan seluruh `weight` = 0.** Soal contoh
+  tidak pernah dinilai. Kunci yang ikut ditulis cuma menambah satu tempat lagi
+  yang bisa bocor, tanpa satu pun kegunaan.
+- **`isActive` DIPAKSA `false`, selamanya.** Kalau ia menyala, ia muncul di
+  pemilih tes Pemetaan lowongan, lalu kandidat bisa dikirimi tes yang setiap
+  jawabannya dihitung salah — tanpa satu pun error. Yang mengizinkannya di
+  simulasi bukan `isActive` melainkan `simulasi` pada `createTestSession()`:
+  satu-satunya pelonggaran atas aturan "test yang dimatikan benar-benar tidak
+  bisa dikirim", dan ia menempel pada tanda sesinya, bukan pada daftar kode
+  istimewa.
+- **Bagian, lamanya, videonya, dan `jumlahJawaban` DISALIN dari CFIT asli**,
+  tidak dibaca ulang dari `cfit-bagian.csv`. Pembaca kedua untuk berkas yang
+  sama pasti menyimpang, dan yang menyimpang di sini muncul sebagai HRD yang
+  menerangkan tempo yang tidak pernah dialami kandidat. Termasuk **"pilih dua
+  huruf" pada bagian klasifikasi** — justru itu yang paling perlu diperagakan.
+  Yang dihitung sendiri cuma `jumlahSoal` per bagian.
+- **`import:cfit` MENGECUALIKAN `KODE_CONTOH`.** Keduanya memakai `CFIT_IQ`,
+  dan importer aslinya mencari lewat metode scoring — tanpa saringan itu, satu
+  kali import bisa menimpa soal contoh dengan 50 soal sungguhan beserta
+  kuncinya, lalu HRD merekam video instruksi memakai soal aslinya tanpa ada yang
+  menyadarinya.
+- **Setiap bagian wajib punya minimal satu contoh.** Bagian kosong tampil
+  sebagai layar yang waktunya berjalan tanpa ada yang bisa dikerjakan.
+- **Jumlah pilihannya diperiksa terhadap lembar aslinya.** Peragaan yang
+  pilihannya A–E sementara tes sungguhannya A–F mengajarkan layar yang tidak
+  akan ditemui kandidat.
+
+**Gambarnya TIDAK di `public/`**, sama seperti soal aslinya — walau alasannya
+berbeda. Di sini bukan supaya tidak bocor (gambarnya memang akan tampil di video
+yang ditonton semua orang), melainkan supaya **satu route saja** yang melayani
+kedua bank gambar. Dua jalur pengambilan gambar di satu runner pasti menyimpang,
+dan yang menyimpang di sini menampilkan soal yang salah. Foldernya dipilih dari
+**kode test pada attempt-nya, di server** — tidak pernah dari URL; kalau ia
+datang dari luar, satu huruf pada alamatnya cukup untuk meminta soal aslinya
+lewat sesi simulasi. Karena di luar `public/`, folder itu disebut pada
+`outputFileTracingIncludes` di `next.config.mjs`.
+
+**Nama samarannya SAMA dengan CFIT asli** ("Tes Kerja B") di `nama-tes.ts`.
+Rekaman video instruksinya ditonton kandidat, jadi nama yang terbaca di sana
+harus nama yang nanti dilihat kandidat juga — nama yang memuat kata "contoh"
+membuat kandidat mencari layar yang tidak pernah ada.
+
+**CFIT yang asli tidak ditawarkan di halaman simulasi** begitu contohnya ada.
+Dua baris CFIT berdampingan berarti HRD memilih salah satunya tanpa cara
+mengetahui bedanya — dan yang salah pilih merekam video memakai soal sungguhan.
 
 ### Tanggal lamaran dibaca sebagai WIB, bukan zona mesinnya
 

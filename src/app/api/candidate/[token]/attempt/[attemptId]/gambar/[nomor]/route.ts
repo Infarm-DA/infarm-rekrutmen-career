@@ -3,6 +3,7 @@ import { TestType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { resolveCandidateSession } from '@/lib/candidate-session';
 import { bacaGambarCfit, HEADER_GAMBAR_CFIT } from '@/lib/cfit-gambar';
+import { KODE_CONTOH } from '@/lib/simulasi-soal';
 
 /**
  * Pelayan gambar soal CFIT untuk KANDIDAT.
@@ -52,7 +53,7 @@ export async function GET(
     where: { id: params.attemptId },
     select: {
       testDefinitionId: true,
-      testDefinition: { select: { type: true } },
+      testDefinition: { select: { type: true, code: true } },
     },
   });
   if (!attempt || attempt.testDefinition.type !== TestType.CFIT) {
@@ -67,7 +68,18 @@ export async function GET(
     return NextResponse.json({ message: 'Soal tidak ditemukan.' }, { status: 404 });
   }
 
-  const gambar = await bacaGambarCfit(nomor);
+  /**
+   * Bank gambar mana yang dibaca — ditentukan KODE test pada attempt-nya, di
+   * server.
+   *
+   * Sengaja bukan dari URL: kalau foldernya ikut datang dari luar, satu huruf
+   * pada alamatnya sudah cukup untuk meminta soal aslinya lewat sesi simulasi,
+   * dan justru soal asli itulah yang tidak boleh terlihat di luar pengerjaan
+   * kandidat.
+   */
+  const sumber = KODE_CONTOH.includes(attempt.testDefinition.code) ? 'CONTOH' : 'ASLI';
+
+  const gambar = await bacaGambarCfit(nomor, sumber);
   if (!gambar) {
     return NextResponse.json({ message: 'Gambar soal tidak ditemukan.' }, { status: 404 });
   }

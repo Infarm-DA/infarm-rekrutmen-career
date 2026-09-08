@@ -55,7 +55,13 @@ const nextConfig = {
      * yang membuka tesnya dan menemukan kotak kosong.
      */
     outputFileTracingIncludes: {
-      '/api/candidate/[token]/attempt/[attemptId]/gambar/[nomor]': ['./prisma/data/cfit/**'],
+      // Dua folder gambar: soal aslinya, dan soal CONTOH yang dipakai halaman
+      // Simulasi psikotes. Keduanya dilayani route yang sama — yang memilih
+      // foldernya kode test pada attempt-nya, dibaca di server.
+      '/api/candidate/[token]/attempt/[attemptId]/gambar/[nomor]': [
+        './prisma/data/cfit/**',
+        './prisma/data/cfit-contoh/**',
+      ],
       '/api/candidate/[token]/attempt/[attemptId]/video/[nama]': ['./prisma/data/cfit-video/**'],
       '/api/hrd/cfit/gambar/[nomor]': ['./prisma/data/cfit/**'],
     },

@@ -9,6 +9,7 @@ import {
   type SesiBagianCfit,
 } from '@/lib/cfit';
 import { InstruksiTampil } from '@/app/_ui/InstruksiTampil';
+import { PenandaLatihan } from './PenandaLatihan';
 
 /**
  * Runner CFIT — 50 soal gambar, EMPAT BAGIAN yang masing-masing punya video
@@ -61,6 +62,7 @@ export default function CfitRunner({
   soal,
   savedAnswers,
   sesiAwal,
+  tanpaWaktu,
 }: {
   token: string;
   attemptId: string;
@@ -71,6 +73,19 @@ export default function CfitRunner({
   savedAnswers: Record<string, string[]>;
   /** Bagian yang sudah dimulai menurut SERVER, beserta batasnya. */
   sesiAwal: Array<{ bagian: number; startedAt: string; deadlineAt: string }>;
+  /**
+   * Sesi SIMULASI HRD (8 September 2026).
+   *
+   * Waktunya tidak berjalan — jadi bagiannya tidak akan pernah habis sendiri.
+   * Yang menggantikannya tombol **Lanjut**: HRD merekam video instruksi keempat
+   * bagiannya satu per satu, dan tanpa tombol itu ia terjebak di bagian pertama
+   * selamanya.
+   *
+   * Bagian yang ditinggalkan tetap TERTUTUP, persis seperti pada kandidat —
+   * yang berubah cuma apa yang menutupnya: penekanan tombol, bukan habisnya
+   * waktu. Urutan bagiannya sendiri tidak dilonggarkan sama sekali.
+   */
+  tanpaWaktu: boolean;
 }) {
   const router = useRouter();
   const [answers, setAnswers] = useState<Record<string, string[]>>(savedAnswers);
@@ -256,11 +271,24 @@ export default function CfitRunner({
       if (body.sekarangServer) {
         geserJam.current = new Date(body.sekarangServer).getTime() - Date.now();
       }
+      const kini = new Date(body.sekarangServer ?? Date.now());
       setSesi((lama) => [
-        ...lama.filter((s) => s.bagian !== nomor),
+        /**
+         * Di SIMULASI, membuka bagian berikutnya menutup yang sebelumnya —
+         * server sudah melakukannya, dan keadaan di layar harus mengikutinya.
+         * Kalau tidak, dua bagian terbaca BERJALAN sekaligus dan yang tampil
+         * tetap yang pertama: tombol Lanjut jadi seperti tidak bekerja.
+         */
+        ...lama
+          .filter((s) => s.bagian !== nomor)
+          .map((s) =>
+            tanpaWaktu && s.bagian < nomor && s.deadlineAt.getTime() > kini.getTime()
+              ? { ...s, deadlineAt: kini }
+              : s,
+          ),
         {
           bagian: nomor,
-          startedAt: new Date(body.sekarangServer ?? Date.now()),
+          startedAt: kini,
           deadlineAt: new Date(body.batasPada!),
         },
       ]);
@@ -408,6 +436,37 @@ export default function CfitRunner({
   }).length;
   const dipilihIni = answers[item.id] ?? [];
 
+  /** Nomor bagian sesudah yang berjalan; null kalau ini yang terakhir. */
+  const bagianSesudahIni =
+    bacaan.daftar
+      .map((b) => b.nomor)
+      .sort((a, b) => a - b)
+      .find((n) => n > berjalan.nomor) ?? null;
+
+  /**
+   * Tombol Lanjut di SIMULASI.
+   *
+   * Keduanya memakai jalan yang sudah ada, bukan jalan baru: berpindah bagian
+   * memanggil `mulaiBagian()` yang sama dengan tombol "Mulai bagian ini"
+   * (server yang menutup bagian sebelumnya), dan mengakhiri latihan cukup
+   * menutup bagian terakhir — `selesaiSemua` lalu memicu pengiriman lewat
+   * effect yang sama persis dengan yang dipakai kandidat saat waktunya habis.
+   */
+  // Nomornya disalin ke variabel biasa: di dalam fungsi di bawah, TypeScript
+  // tidak lagi memegang penyempitan `berjalan` yang bukan null — fungsinya bisa
+  // dipanggil kapan saja sesudah render ini.
+  const nomorBerjalan = berjalan.nomor;
+  function lanjutSimulasi() {
+    if (bagianSesudahIni === null) {
+      const kini = new Date(Date.now() + geserJam.current);
+      setSesi((lama) =>
+        lama.map((s) => (s.bagian === nomorBerjalan ? { ...s, deadlineAt: kini } : s)),
+      );
+      return;
+    }
+    void mulaiBagian(bagianSesudahIni);
+  }
+
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-6">
       <header className="sticky top-0 z-10 -mx-4 mb-4 border-b border-slate-200 bg-brand-50/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
@@ -420,34 +479,47 @@ export default function CfitRunner({
               {separuh > 0 ? ` · ${separuh} belum lengkap` : ''}
             </p>
           </div>
-          <div className="text-right">
-            <div
-              className={`rounded px-3 py-1.5 font-mono text-lg font-semibold tabular-nums ${
-                sisa <= 20 ? 'bg-red-100 text-red-700' : 'bg-slate-200 text-slate-800'
-              }`}
-            >
-              {formatClock(sisa)}
+          {tanpaWaktu ? (
+            <PenandaLatihan />
+          ) : (
+            <div className="text-right">
+              <div
+                className={`rounded px-3 py-1.5 font-mono text-lg font-semibold tabular-nums ${
+                  sisa <= 20 ? 'bg-red-100 text-red-700' : 'bg-slate-200 text-slate-800'
+                }`}
+              >
+                {formatClock(sisa)}
+              </div>
+              <p className="mt-0.5 text-[11px] text-slate-500">sisa waktu bagian ini</p>
             </div>
-            <p className="mt-0.5 text-[11px] text-slate-500">sisa waktu bagian ini</p>
-          </div>
+          )}
         </div>
 
         {/* Kemajuan waktu BAGIAN INI, bukan seluruh tes: yang menentukan kapan
-            soal-soal ini tertutup adalah batas bagiannya. */}
-        <div className="mt-2 h-1.5 overflow-hidden rounded bg-slate-200">
-          <div
-            className="h-full bg-brand-500"
-            style={{ width: `${Math.min(100, ((berjalan.detik - sisa) / berjalan.detik) * 100)}%` }}
-          />
-        </div>
+            soal-soal ini tertutup adalah batas bagiannya.
+
+            Di simulasi bilahnya dibuang — tidak ada waktu yang berjalan, jadi
+            bilah yang diam di nol cuma terbaca sebagai tes yang macet. */}
+        {tanpaWaktu ? null : (
+          <div className="mt-2 h-1.5 overflow-hidden rounded bg-slate-200">
+            <div
+              className="h-full bg-brand-500"
+              style={{
+                width: `${Math.min(100, ((berjalan.detik - sisa) / berjalan.detik) * 100)}%`,
+              }}
+            />
+          </div>
+        )}
       </header>
 
       <p className="mb-3 rounded border border-brand-300 bg-brand-50 p-3 text-sm text-brand-800">
         <strong>
           Bagian {berjalan.nomor} · {berjalan.label}
         </strong>{' '}
-        — {soalBagian.length} soal. Begitu waktunya habis, bagian ini tertutup dan tidak bisa dibuka
-        lagi.
+        — {soalBagian.length} soal.{' '}
+        {tanpaWaktu
+          ? 'Waktunya tidak berjalan di latihan. Tekan "Lanjut" di bawah kalau bagian ini sudah selesai direkam.'
+          : 'Begitu waktunya habis, bagian ini tertutup dan tidak bisa dibuka lagi.'}
       </p>
 
       <figure className="rounded-lg border border-slate-200 bg-white p-3">
@@ -538,6 +610,42 @@ export default function CfitRunner({
           Berikutnya
         </button>
       </div>
+
+      {/**
+       * SIMULASI: satu-satunya jalan berpindah bagian.
+       *
+       * Pada tes yang sungguhan bagian berpindah karena WAKTUNYA habis, dan
+       * tombol semacam ini tidak ada sama sekali. Di simulasi waktunya tidak
+       * berjalan, jadi tanpa tombol ini HRD terjebak di bagian pertama dan tiga
+       * video instruksi sisanya tidak bisa direkam.
+       *
+       * Ditaruh TERPISAH dari "Sebelumnya/Berikutnya" dan diberi kotaknya
+       * sendiri: kedua tombol di atas berpindah SOAL dan bisa dibatalkan, yang
+       * ini berpindah BAGIAN dan tidak bisa — persis seperti pada kandidat,
+       * bagian yang ditinggalkan tertutup selamanya.
+       */}
+      {tanpaWaktu ? (
+        <div className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-center">
+          <button
+            type="button"
+            onClick={lanjutSimulasi}
+            disabled={memulai}
+            className="rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+          >
+            {memulai
+              ? 'Menyiapkan…'
+              : bagianSesudahIni === null
+                ? 'Selesai latihan'
+                : `Lanjut ke bagian ${bagianSesudahIni}`}
+          </button>
+          <p className="mt-2 text-xs text-amber-900">
+            {bagianSesudahIni === null
+              ? 'Ini bagian terakhir. Menekan tombol ini mengakhiri latihan.'
+              : `Bagian ${berjalan.nomor} akan ditutup dan tidak bisa dibuka lagi — sama seperti yang dialami kandidat saat waktunya habis.`}{' '}
+            Tombol ini hanya ada di latihan.
+          </p>
+        </div>
+      ) : null}
 
       {/* Navigasi HANYA soal bagian yang sedang berjalan. Bagian yang sudah lewat
           tidak digambar sama sekali — tombol mati akan ditekan berulang kali dan

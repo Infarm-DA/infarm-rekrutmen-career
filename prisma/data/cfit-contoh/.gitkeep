@@ -1,0 +1,16 @@
+Gambar SOAL CONTOH CFIT — dipakai halaman Simulasi psikotes (/hrd/simulasi),
+tidak pernah sampai ke kandidat.
+
+Taruh berkasnya di folder ini dengan nama ANGKA DUA DIGIT saja:
+
+    01.jpg  02.jpg  03.jpg  ...
+
+lalu daftarkan tiap nomornya di prisma/data/cfit-contoh.csv dan jalankan
+`npm run import:cfit-contoh`.
+
+Folder ini sengaja BUKAN di public/ — apa pun di sana terbit ke internet tanpa
+login. Alasan panjangnya di src/lib/cfit-gambar.ts. Karena di luar public/,
+folder ini juga disebut pada `outputFileTracingIncludes` di next.config.mjs;
+tanpa baris itu gambarnya ada saat `npm run dev` dan hilang di produksi.
+
+Sekarang masih kosong.

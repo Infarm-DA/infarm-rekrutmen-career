@@ -3,7 +3,20 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-type TestPilihan = { kode: string; nama: string; jumlahSoal: number };
+type TestPilihan = {
+  kode: string;
+  nama: string;
+  jumlahSoal: number;
+  /**
+   * Berapa soal yang benar-benar muncul di simulasi.
+   *
+   * Berbeda dari `jumlahSoal` pada DISC, PAPI, dan Belbin — ketiganya dipotong
+   * lima soal. Disebutkan di layar SEBELUM tombolnya ditekan: yang mengira
+   * simulasinya menampilkan seluruh soal akan mengira tesnya rusak begitu layar
+   * selesai muncul setelah soal kelima.
+   */
+  soalDitampilkan: number;
+};
 
 type Simulasi = {
   id: string;
@@ -133,7 +146,11 @@ export default function SimulasiPanel({
                 <span className="min-w-0">
                   <span className="block text-sm font-medium text-slate-800">{t.nama}</span>
                   <span className="block text-xs text-slate-500">
-                    {t.jumlahSoal > 0 ? `${t.jumlahSoal} soal` : 'bank soalnya masih kosong'}
+                    {t.jumlahSoal === 0
+                      ? 'bank soalnya masih kosong'
+                      : t.soalDitampilkan < t.jumlahSoal
+                        ? `${t.soalDitampilkan} soal contoh — di tes sungguhan ${t.jumlahSoal}`
+                        : `${t.jumlahSoal} soal`}
                   </span>
                 </span>
               </label>
@@ -165,9 +182,26 @@ export default function SimulasiPanel({
          * kembali dengan waktu yang sudah berjalan — dan bingung kenapa.
          */}
         <p className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-          Ini <strong className="text-slate-800">tes yang sungguhan</strong>, bukan tiruan. Waktunya
-          berjalan sejak tombol Mulai ditekan dan dicatat server, jadi menutup tab tidak
+          Ini <strong className="text-slate-800">layar yang sungguhan</strong>, bukan tiruan.
+          Waktunya berjalan sejak tombol Mulai ditekan dan dicatat server, jadi menutup tab tidak
           menghentikannya. Isi dulu formulir data dirinya seperti kandidat — boleh diisi apa saja.
+        </p>
+
+        {/**
+         * Kedua penyimpangannya disebutkan APA ADANYA.
+         *
+         * Simulasi ini dipakai menerangkan tes kepada kandidat — dan yang
+         * mengira soalnya sama persis akan menjanjikan "lima soal saja" kepada
+         * orang yang sebenarnya akan menemukan sembilan puluh.
+         */}
+        <p className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+          Dua hal yang <strong className="text-slate-800">berbeda</strong> dari yang dikerjakan
+          kandidat: Tes DISC, PAPI, dan Belbin di sini dipotong{' '}
+          <strong className="text-slate-800">5 soal</strong> saja, dan CFIT memakai{' '}
+          <strong className="text-slate-800">soal contoh</strong> — bukan soal aslinya, supaya bank
+          soalnya tidak ikut terekam saat Anda membuat video instruksi. Karena itu pula{' '}
+          <strong className="text-slate-800">hasilnya tidak dihitung</strong>: angka dari 5 soal
+          bukan profil siapa pun. Yang lain — timer, aba-aba, dan urutan bagian — sama persis.
         </p>
       </section>
 

@@ -2,6 +2,12 @@ import { prisma } from '@/lib/prisma';
 import { requireHrd } from '@/lib/guards';
 import { sebutanTesHrd } from '@/lib/nama-tes';
 import { daftarSimulasi } from '@/lib/simulasi';
+import {
+  BATAS_SOAL_SIMULASI,
+  dipotongDiSimulasi,
+  GANTI_DI_SIMULASI,
+  KODE_CONTOH,
+} from '@/lib/simulasi-soal';
 import { PageHeader } from '../_ui/StatTile';
 import SimulasiPanel from './SimulasiPanel';
 
@@ -35,16 +41,34 @@ export default async function SimulasiPage() {
   const user = await requireHrd();
 
   /**
-   * Hanya test yang AKTIF yang ditawarkan.
+   * Test yang AKTIF, ditambah bank soal CONTOH.
    *
    * Yang dimatikan memang tidak bisa dikirim ke kandidat, jadi menawarkannya di
-   * sini akan memperlihatkan pengalaman yang tidak akan dialami siapa pun —
-   * dan `createTestSession()` toh menolaknya.
+   * sini akan memperlihatkan pengalaman yang tidak akan dialami siapa pun.
+   * Pengecualiannya bank soal contoh — lihat `src/lib/simulasi-soal.ts`.
    */
-  const tests = await prisma.testDefinition.findMany({
-    where: { isActive: true },
+  const semua = await prisma.testDefinition.findMany({
+    where: { OR: [{ isActive: true }, { code: { in: KODE_CONTOH } }] },
     orderBy: [{ code: 'asc' }],
     select: { code: true, name: true, _count: { select: { items: true } } },
+  });
+
+  /**
+   * CFIT yang asli DIBUANG dari daftar kalau contohnya sudah ada.
+   *
+   * Dua baris CFIT berdampingan berarti HRD memilih salah satunya tanpa cara
+   * mengetahui bedanya — dan yang salah pilih merekam video instruksi memakai
+   * soal yang sungguhan. Selama contohnya belum diimpor, CFIT tidak ditawarkan
+   * sama sekali di sini; itu lebih baik daripada menawarkan bank soal aslinya
+   * untuk pekerjaan yang justru tidak boleh memakainya.
+   */
+  const punyaContoh = new Set(
+    semua.filter((t) => KODE_CONTOH.includes(t.code)).map((t) => t.code),
+  );
+  const tests = semua.filter((t) => {
+    const gantinya = GANTI_DI_SIMULASI[t.code];
+    if (gantinya) return false;
+    return !KODE_CONTOH.includes(t.code) || punyaContoh.has(t.code);
   });
 
   const simulasi = await daftarSimulasi(user.id);
@@ -62,8 +86,22 @@ export default async function SimulasiPage() {
           kode: t.code,
           // Kedua namanya disebut — HRD bekerja dengan nama aslinya, tapi yang
           // dilihatnya di layar simulasi nanti nama samarannya.
-          nama: sebutanTesHrd(t.code, t.name),
+          //
+          // Urutan argumennya (nama, kode) — sebelumnya tertukar di sini, dan
+          // akibatnya nama samarannya tidak pernah muncul sementara yang tampil
+          // justru KODE-nya ("DISC", bukan "Tes DISC (Tes B)").
+          nama: sebutanTesHrd(t.name, t.code),
           jumlahSoal: t._count.items,
+          /**
+           * Berapa soal yang benar-benar akan muncul.
+           *
+           * Bukan `_count.items` apa adanya: DISC, PAPI, dan Belbin dipotong di
+           * simulasi. Angka yang tidak dipotong di sini membuat HRD mengira
+           * simulasinya rusak setelah soal kelima.
+           */
+          soalDitampilkan: dipotongDiSimulasi(t.code)
+            ? Math.min(t._count.items, BATAS_SOAL_SIMULASI)
+            : t._count.items,
         }))}
         simulasi={simulasi}
       />
