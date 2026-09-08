@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import KonfirmasiKirim from '@/app/hrd/_ui/KonfirmasiKirim';
 
 /**
  * Jadwal interview untuk kandidat yang diputuskan lanjut.
@@ -37,11 +38,14 @@ const DURASI = [30, 45, 60, 90, 120] as const;
 
 export function InterviewPanel({
   sessionId,
+  nama,
   tujuan,
   jadwal,
   smtpSiap,
 }: {
   sessionId: string;
+  /** Nama kandidat, untuk penegasan sebelum undangannya berangkat. */
+  nama: string;
   /** Alamat kandidat yang akan menerima undangan. null = tidak punya email. */
   tujuan: string | null;
   jadwal: JadwalTersimpan | null;
@@ -62,6 +66,8 @@ export function InterviewPanel({
   // Surat internal untuk pewawancara & HRD — dilaporkan terpisah dari surat
   // kandidat, karena yang satu gagal tidak berarti yang lain ikut gagal.
   const [hasilInternal, setHasilInternal] = useState<HasilKirim | null>(null);
+  /** Penegasan sebelum undangan interview berangkat. Lihat `KonfirmasiKirim`. */
+  const [tanyaKirim, setTanyaKirim] = useState(false);
 
   /**
    * Alamat pewawancara dipisah koma. Dibersihkan di sini supaya kesalahan ketik
@@ -344,7 +350,16 @@ export function InterviewPanel({
 
           <div className="flex flex-wrap gap-2">
             <button
-              onClick={simpan}
+              onClick={() => {
+                // Penegasan hanya kalau undangannya memang berangkat. Tanpa
+                // centangan kirim (atau tanpa alamat), tombol ini cuma
+                // menyimpan jadwal.
+                if (kirim && tujuan) {
+                  setTanyaKirim(true);
+                  return;
+                }
+                void simpan();
+              }}
               disabled={!bisaSimpan}
               className="rounded bg-brand-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
             >
@@ -369,6 +384,33 @@ export function InterviewPanel({
             )}
           </div>
         </div>
+      )}
+
+      {tanyaKirim && (
+        <KonfirmasiKirim
+          judul={jadwal ? 'Kirim ulang undangan interview?' : 'Kirim undangan interview?'}
+          jenisSurat="undangan interview"
+          penerima={[{ nama, email: tujuan }]}
+          sedang={busy}
+          labelLanjut="Ya, simpan & kirim"
+          catatan={
+            <>
+              Jadwalnya <strong>{mulai.replace('T', ' ')} WIB</strong>, {menit} menit
+              {lokasi.trim() ? ` · ${lokasi.trim()}` : ''}.
+              {daftarTamu.length > 0 && (
+                <>
+                  {' '}
+                  Pewawancara yang ikut dikabari: {daftarTamu.join(', ')}.
+                </>
+              )}
+            </>
+          }
+          onBatal={() => setTanyaKirim(false)}
+          onLanjut={() => {
+            setTanyaKirim(false);
+            void simpan();
+          }}
+        />
       )}
     </section>
   );

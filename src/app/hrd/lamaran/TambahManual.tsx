@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { bacaNomor, naskahTesWa, tautanWa } from '@/lib/whatsapp';
+import KonfirmasiKirim from '../_ui/KonfirmasiKirim';
 import {
   TAHAP_MASUK,
   langkahMasuk,
@@ -143,9 +144,41 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
   const [pesanSuntingan, setPesanSuntingan] = useState('');
   const [perihalSuntingan, setPerihalSuntingan] = useState('');
   const [busy, setBusy] = useState(false);
+  /**
+   * Penegasan sebelum undangan psikotes berangkat. Lihat `KonfirmasiKirim`.
+   *
+   * Isinya PILIHAN yang sedang ditunda — tombol "Simpan", "Pakai lamaran ini",
+   * dan "Buat lamaran baru terpisah" ketiganya mengirim surat yang sama, dan
+   * ketiganya lewat sini. Kalau hanya tombol pertama yang ditahan, dua tombol
+   * di kotak duplikat mengirim tanpa bertanya.
+   */
+  const [tanyaKirim, setTanyaKirim] = useState<{
+    paksa?: boolean;
+    pakaiLamaranId?: string;
+  } | null>(null);
+
   const [error, setError] = useState<string | null>(null);
   const [duplikat, setDuplikat] = useState<{ pesan: string; daftar: Duplikat[] } | null>(null);
   const [hasil, setHasil] = useState<Hasil | null>(null);
+
+  /**
+   * Yang ditekan seluruh tombol simpan.
+   *
+   * Penegasan hanya pada jalur yang MENGIRIM: tahap Psikotes lewat EMAIL.
+   * Lewat WhatsApp aplikasi tidak mengirim apa pun — linknya dikembalikan ke
+   * layar dan HRD yang menekan kirim; dua tahap lain tidak mengirim apa pun.
+   *
+   * Kotak "Periksa lagi" di atas TIDAK menggantikan ini: ia membacakan ulang
+   * isian, sedangkan yang ditanyakan di sini keputusan mengirimnya.
+   */
+  function mintaSimpan(opsi: { paksa?: boolean; pakaiLamaranId?: string } = {}) {
+    if (tahap === 'PSIKOTES' && lewat === 'EMAIL') {
+      setTanyaKirim(opsi);
+      return;
+    }
+    void simpan(opsi);
+  }
+
 
   const dipilih = lowongan.find((l) => l.id === posisiId) ?? null;
 
@@ -809,7 +842,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
                     jendelanya rusak. */}
                 {tahap !== 'BELUM_SCREENING' && (
                   <button
-                    onClick={() => simpan({ pakaiLamaranId: d.id })}
+                    onClick={() => mintaSimpan({ pakaiLamaranId: d.id })}
                     disabled={busy}
                     className="rounded bg-amber-600 px-3 py-1 text-xs font-medium text-white disabled:opacity-50"
                   >
@@ -824,7 +857,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
             email yang baru diketik diabaikan, dan catatan lamanya tidak dihapus.
           </p>
           <button
-            onClick={() => simpan({ paksa: true })}
+            onClick={() => mintaSimpan({ paksa: true })}
             disabled={busy}
             className="mt-3 rounded border border-amber-500 bg-white px-4 py-1.5 text-sm font-medium text-amber-900 disabled:opacity-50"
           >
@@ -874,7 +907,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <button
-          onClick={() => simpan()}
+          onClick={() => mintaSimpan()}
           disabled={busy || masalah.length > 0}
           className="rounded bg-brand-600 px-5 py-2 text-sm font-medium text-white disabled:opacity-50"
         >
@@ -924,6 +957,34 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
         Berkas CV tidak diunggah ke sini. Simpan CV-nya di tempat biasa, lalu tempelkan tautannya di
         kolom “Link CV atau profil”.
       </p>
+
+      {tanyaKirim && (
+        <KonfirmasiKirim
+          judul="Simpan & kirim undangan psikotes?"
+          jenisSurat="undangan psikotes beserta link tesnya"
+          penerima={[
+            {
+              nama: isi.applicantName.trim() || isi.applicantEmail.trim(),
+              email: isi.applicantEmail.trim() || null,
+            },
+          ]}
+          labelLanjut="Ya, simpan & kirim"
+          sedang={busy}
+          catatan={
+            <>
+              Lamarannya dicatat, ditandai lolos CV, lalu link tesnya diterbitkan dan undangannya
+              dikirim — <strong>tiga langkah sekaligus</strong>. Link berlaku {hari} hari.
+              {dipilih && <> Paket tes: {dipilih.tes.join(', ') || '—'}.</>}
+            </>
+          }
+          onBatal={() => setTanyaKirim(null)}
+          onLanjut={() => {
+            const opsi = tanyaKirim;
+            setTanyaKirim(null);
+            void simpan(opsi);
+          }}
+        />
+      )}
     </div>
   );
 }

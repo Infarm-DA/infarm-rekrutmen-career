@@ -14,6 +14,7 @@ import { tulisTanggal } from '@/lib/pipeline';
 import { tahapRekrutmen } from '@/lib/tahap';
 import { tulisWaktuWib, untukKotakIsian } from '@/lib/kalender';
 import { statusPengiriman } from '@/lib/mailer';
+import { emailKandidat } from '@/lib/profil-kandidat';
 import { ExtraTimeButton, SessionActions } from './SessionActions';
 import { DecisionPanel } from './DecisionPanel';
 import { InterviewPanel } from './InterviewPanel';
@@ -50,6 +51,21 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
   if (!session) notFound();
 
   const c = session.candidate;
+
+  /**
+   * KE MANA surat berikutnya benar-benar dikirim.
+   *
+   * Lewat `emailKandidat()`, fungsi yang sama dengan yang dipakai server saat
+   * mengirim — bukan `invitedEmail ?? candidate.email` seperti sebelumnya.
+   * Urutan itu TERBALIK sejak 4 September 2026: yang dikatakan kandidat menang
+   * atas yang diketik HRD. Akibatnya panel di halaman ini bisa menampilkan satu
+   * alamat sementara suratnya berangkat ke alamat lain — persis kekeliruan yang
+   * hendak dicegah penegasan sebelum kirim.
+   */
+  const tujuanSurat = emailKandidat({
+    candidate: c ? { email: c.email } : null,
+    invitedEmail: session.invitedEmail,
+  });
   const badge = sessionStatusLabel[session.status];
   const tahap = tahapLabel[tahapRekrutmen(session)];
 
@@ -93,6 +109,8 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
           decidedBy={session.decidedBy?.name ?? null}
           decidedAt={session.decidedAt?.toISOString() ?? null}
           adaHasil={session.attempts.some((a) => a.result)}
+          nama={c?.fullName ?? 'Kandidat belum isi data'}
+          tujuan={tujuanSurat}
           penolakanMenyala={statusPengiriman().penolakanMenyala}
         />
       </div>
@@ -104,8 +122,9 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
         <div className="mt-4">
           <InterviewPanel
             sessionId={session.id}
-            tujuan={session.invitedEmail ?? c?.email ?? null}
+            tujuan={tujuanSurat}
             smtpSiap={statusPengiriman().smtpSiap}
+            nama={c?.fullName ?? 'Kandidat belum isi data'}
             jadwal={
               session.interviewAt
                 ? {

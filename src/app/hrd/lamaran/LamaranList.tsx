@@ -9,6 +9,7 @@ import Modal from '../_ui/Modal';
 import TinjauJawaban from '../_ui/TinjauJawaban';
 import TinjauHasilTes, { type HasilSesi } from '../_ui/TinjauHasilTes';
 import JadwalInterview, { type JadwalSesi } from '../_ui/JadwalInterview';
+import KonfirmasiKirim, { type PenerimaSurat } from '../_ui/KonfirmasiKirim';
 import type { BarisJawaban } from '@/lib/screening-tampil';
 import { keadaanScreening, type KeadaanScreening } from '@/lib/screening';
 import {
@@ -610,6 +611,34 @@ export default function LamaranList({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /**
+   * Penegasan sebelum surat berangkat ke kandidat (8 September 2026, keputusan
+   * HRD). SATU state untuk seluruh tombol di halaman ini, bukan satu per
+   * tombol: yang ditulis ulang tiap tombol suatu hari ada satu yang tertinggal,
+   * dan yang tertinggal itu mengirim surat tanpa bertanya.
+   *
+   * Isinya termasuk `jalankan` — tindakan yang ditunda sampai HRD menekan "Ya".
+   */
+  const [tanyaKirim, setTanyaKirim] = useState<{
+    judul: string;
+    jenisSurat: string;
+    penerima: PenerimaSurat[];
+    catatan?: React.ReactNode;
+    labelLanjut?: string;
+    jalankan: () => void;
+  } | null>(null);
+
+  /**
+   * Satu lamaran jadi satu baris penerima di jendela penegasan.
+   *
+   * Alamat yang dipakai `applicantEmail` — yang sama dengan yang tampil di
+   * tabel. Kalau namanya belum tercatat, alamatnya yang dipakai sebagai nama:
+   * baris tanpa keterangan apa pun tidak bisa diperiksa siapa pun.
+   */
+  const penerimaDari = (it: LamaranItem): PenerimaSurat => ({
+    nama: it.applicantName ?? it.applicantEmail,
+    email: it.applicantEmail,
+  });
   const [openFor, setOpenFor] = useState<string | null>(null);
   // Sengaja KOSONG di awal, bukan semua tercentang: tidak semua pelamar
   // mengerjakan ketiga test, dan centang bawaan yang salah baru ketahuan setelah
@@ -979,7 +1008,22 @@ export default function LamaranList({
                 )}
                 {it.testSessionId && it.undanganPernahDikirim && bolehDiTab('KIRIM_ULANG') && (
                   <button
-                    onClick={() => kirimUlangUndangan(it)}
+                    onClick={() =>
+                      setTanyaKirim({
+                        judul: 'Kirim ulang undangan tes?',
+                        jenisSurat: 'undangan psikotes',
+                        penerima: [penerimaDari(it)],
+                        catatan: (
+                          <>
+                            <strong>Link tesnya tidak berubah</strong> — yang lama tetap berlaku,
+                            tidak ada yang diterbitkan dan tidak ada yang dimatikan. Alamatnya
+                            dibaca ulang, jadi kalau baru dibetulkan lewat “Ubah data”, surat ini
+                            yang berangkat ke alamat barunya.
+                          </>
+                        ),
+                        jalankan: () => void kirimUlangUndangan(it),
+                      })
+                    }
                     disabled={busy === `ulang-${it.id}`}
                     className="rounded-lg border border-brand-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
                   >
@@ -1281,10 +1325,14 @@ export default function LamaranList({
   /**
    * Mengirim ulang undangan tes ke alamat yang TERKINI.
    *
-   * Tanpa jendela penegasan: tindakannya tidak bisa merusak apa pun — link
-   * lamanya dipakai lagi, tidak ada yang diterbitkan dan tidak ada yang
-   * dimatikan. Yang terburuk terjadi cuma satu surat kembar, dan itu jauh
-   * lebih ringan daripada kandidat yang tidak pernah menerima apa-apa.
+   * **Sejak 8 September 2026 ada jendela penegasannya**, sama seperti seluruh
+   * tombol yang mengirim surat — keputusan HRD. Catatan lama di sini ("tanpa
+   * jendela penegasan: tindakannya tidak bisa merusak apa pun") masih benar
+   * soal LINK-nya: yang lama dipakai lagi, tidak ada yang diterbitkan dan tidak
+   * ada yang dimatikan. Yang tidak dijawabnya adalah alamatnya — dan tombol ini
+   * dipakai justru karena alamatnya pernah salah. Jendelanya menyebut alamat
+   * tujuan sebelum suratnya berangkat; itu satu-satunya tempat salah ketik yang
+   * domainnya benar masih bisa ketahuan.
    *
    * Hasilnya DISEBUTKAN beserta alamat tujuannya. Itu bagian yang penting:
    * tombol ini dipakai justru karena alamatnya pernah salah, jadi yang perlu
@@ -2077,14 +2125,35 @@ export default function LamaranList({
                       setError('Alasannya belum diisi.');
                       return;
                     }
-                    massal(
-                      terpilih.map((i) => i.id),
-                      { action: 'ABAIKAN', note },
-                      (n) =>
-                        penolakanMenyala
-                          ? `${n} lamaran ditandai tidak lolos, suratnya dikirim.`
-                          : `${n} lamaran ditandai tidak lolos. Tidak ada surat yang dikirim.`,
-                    );
+                    const kerjakan = () =>
+                      massal(
+                        terpilih.map((i) => i.id),
+                        { action: 'ABAIKAN', note },
+                        (n) =>
+                          penolakanMenyala
+                            ? `${n} lamaran ditandai tidak lolos, suratnya dikirim.`
+                            : `${n} lamaran ditandai tidak lolos. Tidak ada surat yang dikirim.`,
+                      );
+
+                    // Tanpa surat penolakan yang menyala, ini cuma pencatatan —
+                    // tidak ada yang keluar, jadi tidak ada yang ditegaskan.
+                    if (!penolakanMenyala) {
+                      kerjakan();
+                      return;
+                    }
+                    setTanyaKirim({
+                      judul: `Kirim surat penolakan ke ${terpilih.length} kandidat?`,
+                      jenisSurat: 'surat penolakan',
+                      penerima: terpilih.map(penerimaDari),
+                      labelLanjut: 'Ya, tandai & kirim semua',
+                      catatan: (
+                        <>
+                          Dikirim <strong>satu per satu</strong>; yang gagal disebut namanya
+                          sesudahnya. Alasan yang Anda pilih <strong>tidak</strong> ikut dikirim.
+                        </>
+                      ),
+                      jalankan: kerjakan,
+                    });
                   }}
                   className="rounded-lg bg-slate-700 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-slate-800"
                 >
@@ -2654,23 +2723,56 @@ export default function LamaranList({
 
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button
-                    onClick={async () => {
+                    onClick={() => {
                       const teks = alasan === 'LAINNYA' ? alasanLain.trim() : alasan;
-                      const out = await act(it.id, { action: 'ABAIKAN', note: teks || undefined });
-                      if (!out) return;
-                      setTolakFor(null);
 
-                      // Hasil kirim TIDAK boleh dibuang diam-diam. Kalau
-                      // suratnya gagal, HRD perlu tahu supaya bisa mengabari
-                      // sendiri — penandaannya sendiri sudah tersimpan.
-                      const kirim = out.email as HasilKirim | undefined;
-                      if (kirim?.terkirim) {
-                        setNotice(`Ditandai tidak lolos. Surat pemberitahuan dikirim ke ${it.applicantEmail}.`);
-                      } else if (kirim && kirim.sebab !== 'DIMATIKAN') {
-                        setError(
-                          `Ditandai tidak lolos, tetapi surat ke ${it.applicantEmail} gagal terkirim — ${kirim.alasan}`,
-                        );
+                      const kerjakan = async () => {
+                        const out = await act(it.id, {
+                          action: 'ABAIKAN',
+                          note: teks || undefined,
+                        });
+                        if (!out) return;
+                        setTolakFor(null);
+
+                        // Hasil kirim TIDAK boleh dibuang diam-diam. Kalau
+                        // suratnya gagal, HRD perlu tahu supaya bisa mengabari
+                        // sendiri — penandaannya sendiri sudah tersimpan.
+                        const kirim = out.email as HasilKirim | undefined;
+                        if (kirim?.terkirim) {
+                          setNotice(
+                            `Ditandai tidak lolos. Surat pemberitahuan dikirim ke ${it.applicantEmail}.`,
+                          );
+                        } else if (kirim && kirim.sebab !== 'DIMATIKAN') {
+                          setError(
+                            `Ditandai tidak lolos, tetapi surat ke ${it.applicantEmail} gagal terkirim — ${kirim.alasan}`,
+                          );
+                        }
+                      };
+
+                      /**
+                       * Penegasan hanya kalau suratnya MEMANG berangkat.
+                       *
+                       * Dengan surat penolakan dimatikan lewat env, tombol ini
+                       * cuma mencatat keputusan di aplikasi — tidak ada yang
+                       * keluar, jadi tidak ada yang perlu ditegaskan.
+                       */
+                      if (!penolakanMenyala) {
+                        void kerjakan();
+                        return;
                       }
+                      setTanyaKirim({
+                        judul: 'Kirim surat penolakan?',
+                        jenisSurat: 'surat penolakan',
+                        penerima: [penerimaDari(it)],
+                        labelLanjut: 'Ya, tandai & kirim',
+                        catatan: (
+                          <>
+                            Alasan yang Anda pilih <strong>tidak</strong> ikut dikirim — ia catatan
+                            internal.
+                          </>
+                        ),
+                        jalankan: () => void kerjakan(),
+                      });
                     }}
                     disabled={sedang || (alasan === 'LAINNYA' && alasanLain.trim() === '')}
                     className="rounded-lg bg-slate-700 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50"
@@ -2702,6 +2804,35 @@ export default function LamaranList({
                   setWaFor(null);
                   setWaHasil(null);
                 }}
+                /**
+                 * Lewat EMAIL, aplikasi yang mengirim — jadi ditegaskan dulu.
+                 * Lewat WhatsApp tidak ada yang dikirim aplikasi: tautannya
+                 * cuma disiapkan, dan yang menekan kirim terakhir HRD sendiri
+                 * di WhatsApp-nya.
+                 */
+                minta={
+                  waLewat === 'EMAIL'
+                    ? (lanjut) =>
+                        setTanyaKirim({
+                          judul:
+                            it.tab === 'TES_TEKNIS'
+                              ? 'Kirim tautan ujian tulis?'
+                              : 'Kirim tautan form?',
+                          jenisSurat:
+                            it.tab === 'TES_TEKNIS' ? 'tautan ujian tulis' : 'tautan form',
+                          penerima: [penerimaDari(it)],
+                          labelLanjut: 'Ya, terbitkan & kirim',
+                          catatan: (
+                            <>
+                              Tautannya <strong>baru diterbitkan sekarang</strong> dan berlaku{' '}
+                              {waHari} hari. Kalau orang ini sudah pernah dikirimi tautan sejenis,{' '}
+                              <strong>yang lama mati</strong>.
+                            </>
+                          ),
+                          jalankan: lanjut,
+                        })
+                    : null
+                }
                 terbitkan={async () => {
                   setBusy(it.id);
                   setError(null);
@@ -2906,18 +3037,35 @@ export default function LamaranList({
                     <option value={30}>30 hari</option>
                   </select>
                   <button
-                    onClick={async () => {
-                      const out = await act(it.id, {
-                        action: 'BUAT_LINK',
-                        testCodes: selected,
-                        validForDays: days,
-                        positionApplied: posisi.trim() || undefined,
+                    onClick={() => {
+                      const kerjakan = async () => {
+                        const out = await act(it.id, {
+                          action: 'BUAT_LINK',
+                          testCodes: selected,
+                          validForDays: days,
+                          positionApplied: posisi.trim() || undefined,
+                        });
+                        if (out?.link) {
+                          setLink({ id: it.id, url: String(out.link) });
+                          setEmailStatus((out.email as HasilKirim) ?? null);
+                          setOpenFor(null);
+                        }
+                      };
+                      // `BUAT_LINK` mengirim undangannya sekalian (`kirimEmail`
+                      // bawaannya true di server), jadi tombol ini memang
+                      // mengirim surat.
+                      setTanyaKirim({
+                        judul: 'Buat link tes & kirim undangannya?',
+                        jenisSurat: 'undangan psikotes beserta link tesnya',
+                        penerima: [penerimaDari(it)],
+                        labelLanjut: 'Ya, buat link & kirim',
+                        catatan: (
+                          <>
+                            Tesnya: {selected.join(', ')}. Link berlaku {days} hari.
+                          </>
+                        ),
+                        jalankan: () => void kerjakan(),
                       });
-                      if (out?.link) {
-                        setLink({ id: it.id, url: String(out.link) });
-                        setEmailStatus((out.email as HasilKirim) ?? null);
-                        setOpenFor(null);
-                      }
                     }}
                     disabled={sedang || selected.length === 0}
                     className="rounded-lg bg-brand-600 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
@@ -3625,12 +3773,39 @@ export default function LamaranList({
                   const ids = kirimTesBisa.map((o) => o.id);
 
                   if (kirimTesLewat === 'EMAIL') {
-                    setKirimTesFor(null);
-                    massal(
-                      ids,
-                      { action: 'BUAT_LINK', validForDays: kirimTesHari },
-                      (jml) => `${jml} link tes dibuat dan undangannya dikirim.`,
-                    );
+                    /**
+                     * Penegasan terakhir sebelum undangannya berangkat.
+                     *
+                     * Jendela ini memang sudah menampilkan siapa saja dan paket
+                     * tes apa — tapi yang belum pernah terbaca di mana pun
+                     * ALAMATNYA, dan justru alamat itulah yang paling sering
+                     * salah ketik. Jendela penegasannya menyebutkannya satu per
+                     * satu.
+                     */
+                    setTanyaKirim({
+                      judul:
+                        ids.length === 1
+                          ? 'Kirim undangan psikotes?'
+                          : `Kirim undangan psikotes ke ${ids.length} kandidat?`,
+                      jenisSurat: 'undangan psikotes beserta link tesnya',
+                      penerima: kirimTesBisa.map(penerimaDari),
+                      labelLanjut: 'Ya, buat link & kirim',
+                      catatan: (
+                        <>
+                          Link tesnya <strong>baru diterbitkan sekarang</strong>, dan masa
+                          berlakunya {kirimTesHari} hari. Paket tesnya dibaca dari lowongan
+                          masing-masing.
+                        </>
+                      ),
+                      jalankan: () => {
+                        setKirimTesFor(null);
+                        massal(
+                          ids,
+                          { action: 'BUAT_LINK', validForDays: kirimTesHari },
+                          (jml) => `${jml} link tes dibuat dan undangannya dikirim.`,
+                        );
+                      },
+                    });
                     return;
                   }
 
@@ -4059,8 +4234,22 @@ export default function LamaranList({
                 disabled={massalBusy !== null}
                 onClick={() => {
                   const ids = ujianMassalFor;
-                  setUjianMassalFor(null);
-                  kirimFormMassal(ids, ujianMassalHari, 'UJIAN');
+                  setTanyaKirim({
+                    judul: `Kirim tautan ujian tulis ke ${ids.length} kandidat?`,
+                    jenisSurat: 'tautan ujian tulis',
+                    penerima: items.filter((i) => ids.includes(i.id)).map(penerimaDari),
+                    labelLanjut: 'Ya, terbitkan & kirim semua',
+                    catatan: (
+                      <>
+                        Tautannya <strong>baru diterbitkan sekarang</strong> dan berlaku{' '}
+                        {ujianMassalHari} hari. Dikirim satu per satu; yang gagal disebut namanya.
+                      </>
+                    ),
+                    jalankan: () => {
+                      setUjianMassalFor(null);
+                      void kirimFormMassal(ids, ujianMassalHari, 'UJIAN');
+                    },
+                  });
                 }}
                 className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
               >
@@ -4130,8 +4319,23 @@ export default function LamaranList({
                 disabled={massalBusy !== null}
                 onClick={() => {
                   const ids = undanganMassalFor;
-                  setUndanganMassalFor(null);
-                  kirimUndanganMassal(ids, undanganMassalHari);
+                  setTanyaKirim({
+                    judul: `Kirim undangan interview ke ${ids.length} kandidat?`,
+                    jenisSurat: 'undangan interview beserta tautan form kandidat',
+                    penerima: items.filter((i) => ids.includes(i.id)).map(penerimaDari),
+                    labelLanjut: 'Ya, kirim semua',
+                    catatan: (
+                      <>
+                        Tautan formnya berlaku {undanganMassalHari} hari, dan{' '}
+                        <strong>tautan form sebelumnya (kalau ada) akan mati</strong>. Dikirim satu
+                        per satu; yang gagal disebut namanya.
+                      </>
+                    ),
+                    jalankan: () => {
+                      setUndanganMassalFor(null);
+                      void kirimUndanganMassal(ids, undanganMassalHari);
+                    },
+                  });
                 }}
                 className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
               >
@@ -4188,8 +4392,23 @@ export default function LamaranList({
                 disabled={massalBusy !== null}
                 onClick={() => {
                   const ids = formMassalFor;
-                  setFormMassalFor(null);
-                  kirimFormMassal(ids, formMassalHari);
+                  setTanyaKirim({
+                    judul: `Kirim tautan form ke ${ids.length} kandidat?`,
+                    jenisSurat: 'tautan form screening',
+                    penerima: items.filter((i) => ids.includes(i.id)).map(penerimaDari),
+                    labelLanjut: 'Ya, terbitkan & kirim semua',
+                    catatan: (
+                      <>
+                        Tautannya <strong>baru diterbitkan sekarang</strong> dan berlaku{' '}
+                        {formMassalHari} hari. Naskah dan formnya dibaca dari lowongan
+                        masing-masing.
+                      </>
+                    ),
+                    jalankan: () => {
+                      setFormMassalFor(null);
+                      void kirimFormMassal(ids, formMassalHari);
+                    },
+                  });
                 }}
                 className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
               >
@@ -4200,6 +4419,29 @@ export default function LamaranList({
         </Modal>
       )}
 
+      {/**
+       * SATU jendela penegasan untuk seluruh halaman ini.
+       *
+       * Digambar paling akhir supaya ia berada di atas jendela lain yang sedang
+       * terbuka — sebagian tombol yang mengirim surat memang duduk di dalam
+       * jendela (Kirim link tes, tindakan massal).
+       */}
+      {tanyaKirim && (
+        <KonfirmasiKirim
+          judul={tanyaKirim.judul}
+          jenisSurat={tanyaKirim.jenisSurat}
+          penerima={tanyaKirim.penerima}
+          catatan={tanyaKirim.catatan}
+          labelLanjut={tanyaKirim.labelLanjut}
+          sedang={busy !== null || massalBusy !== null}
+          onBatal={() => setTanyaKirim(null)}
+          onLanjut={() => {
+            const aksi = tanyaKirim.jalankan;
+            setTanyaKirim(null);
+            aksi();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -4267,6 +4509,7 @@ function PanelWa({
   setNaskah,
   sedang,
   tutup,
+  minta,
   terbitkan,
   bukaKembali,
   salin,
@@ -4282,6 +4525,15 @@ function PanelWa({
   setNaskah: (t: string) => void;
   sedang: boolean;
   tutup: () => void;
+  /**
+   * Penegasan sebelum tautannya dikirim lewat EMAIL.
+   *
+   * `null` berarti tidak perlu ditegaskan — itu jalur WhatsApp, tempat aplikasi
+   * tidak mengirim apa pun. Dipisah dari `terbitkan` supaya panel ini tidak
+   * perlu tahu apa-apa tentang bentuk jendelanya; ia cuma menyerahkan tindakan
+   * yang ditunda.
+   */
+  minta: ((lanjut: () => void) => void) | null;
   terbitkan: () => void;
   /**
    * Memajukan masa berlaku tautan yang SUDAH ADA, tanpa menerbitkan yang baru.
@@ -4469,7 +4721,7 @@ function PanelWa({
               hari
             </label>
             <button
-              onClick={terbitkan}
+              onClick={() => (minta ? minta(terbitkan) : terbitkan())}
               disabled={sedang}
               className="rounded-lg bg-brand-600 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
             >
@@ -4841,14 +5093,31 @@ function usulanPosisi(subject: string | null): string {
   let teks = (subject ?? '').trim();
   if (!teks) return '';
 
-  // Buang pembuka yang lazim: "Lamaran Pekerjaan - Data Analyst", "CV - ...".
+  /**
+   * Buang pembuka yang lazim: "Lamaran Pekerjaan - Data Analyst", "CV - ...".
+   *
+   * `(?![a-z0-9])` menggantikan `\b` supaya **garis bawah** ikut terpotong:
+   * `_` adalah huruf-kata bagi regex, jadi `\b` TIDAK ada di antara "Lamaran"
+   * dan "_" — dan akibatnya "Lamaran_Data Analyst" dulu diusulkan apa adanya,
+   * lengkap dengan kata "Lamaran" di depannya. Penjagaannya tetap sama: yang
+   * diikuti huruf atau angka ("Lamaranku") tidak dipotong.
+   */
   teks = teks.replace(
-    /^(lamaran(\s+(pekerjaan|kerja))?|melamar(\s+(posisi|sebagai))?|application(\s+for)?|job\s+application|berkas\s+lamaran|cv)\b[\s:–—-]*/i,
+    /^(lamaran(\s+(pekerjaan|kerja))?|melamar(\s+(posisi|sebagai))?|application(\s+for)?|job\s+application|berkas\s+lamaran|cv)(?![a-z0-9])[\s:_–—-]*/i,
     '',
   );
 
-  // Pola paling umum: "Posisi - Nama Pelamar". Ambil bagian sebelum pemisah.
-  const potong = teks.split(/\s+[-–—|]\s+/)[0] ?? '';
+  /**
+   * Pola paling umum: "Posisi - Nama Pelamar". Ambil bagian sebelum pemisah.
+   *
+   * Yang BERSPASI dicoba lebih dulu, sama seperti `bacaSubjekLamaran()`: pada
+   * "Data_Analyst - Ainur" pemisah sesungguhnya dikenali dari spasi di kedua
+   * sisinya, jadi garis bawah di dalam posisinya tidak ikut memotong. Baru
+   * kalau tidak ada pemisah berspasi sama sekali, garis bawah rapat dipakai —
+   * itu bentuk "Lamaran_Posisi_Nama" yang sisanya tinggal "Posisi_Nama".
+   */
+  const berspasi = teks.split(/\s+[-–—|_]\s+/);
+  const potong = berspasi.length > 1 ? berspasi[0] : (teks.split('_')[0] ?? '');
   const bersih = potong.replace(/\s+/g, ' ').trim();
 
   // Hanya panjangnya yang diperiksa. Sisa satu kata TIDAK dibuang, karena

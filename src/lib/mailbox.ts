@@ -123,6 +123,20 @@ async function bacaTeks(client: ImapFlow, uid: number, part: string): Promise<st
 /**
  * Membaca subjek berformat `Lamaran - Posisi - Nama`.
  *
+ * Pemisahnya boleh **tanda hubung atau garis bawah**, berspasi maupun rapat —
+ * keempat bentuk di bawah dibaca sama (permintaan HRD, 8 September 2026):
+ *
+ * ```
+ * Lamaran - Data Analyst - Ainur      Lamaran-Data Analyst-Ainur
+ * Lamaran _ Data Analyst _ Ainur      Lamaran_Data Analyst_Ainur
+ * ```
+ *
+ * Pelamar menyalin format itu dari iklan lowongan, dan yang menyalinnya lewat
+ * ponsel sering mendapat garis bawah — sebagian papan ketik menaruh `_` dan `-`
+ * di tombol yang sama. Subjek yang tidak terbaca tidak menghasilkan error apa
+ * pun: lamarannya tetap masuk, hanya tanpa posisi, lalu tampil "belum
+ * dipetakan" sampai ada yang memilihkan posisinya tangan.
+ *
  * Berbeda dari tebakan longgar di halaman Lamaran (yang memotong subjek apa pun
  * di tanda hubung pertama), yang ini menuntut format persis. Kalau tidak cocok,
  * hasilnya null — tidak ada yang dipaksakan. Karena itulah posisinya boleh
@@ -142,21 +156,32 @@ export function bacaSubjekLamaran(subject?: string | null): { posisi: string; na
   const rapikan = (v: string) => v.replace(/\s+/g, ' ').trim();
 
   /**
-   * Dua bentuk, diuji berurutan.
+   * Empat bentuk, dan URUTANNYA menentukan hasilnya — jangan ditukar.
    *
-   * Yang berspasi didahulukan supaya posisi yang mengandung tanda hubung tetap
-   * utuh: pada "Lamaran - Front-End Developer - Ainur", pemisah sesungguhnya
-   * dikenali dari spasi di kedua sisinya, sehingga tanda hubung di dalam
-   * "Front-End" tidak ikut memotong.
+   * **Yang BERSPASI didahulukan seluruhnya**, baru yang rapat. Sebabnya posisi
+   * yang mengandung pemisah: pada "Lamaran - Data_Analyst - Ainur", pemisah
+   * sesungguhnya dikenali dari spasi di kedua sisinya, sehingga garis bawah di
+   * dalam "Data_Analyst" tidak ikut memotong. Kalau bentuk rapat diuji lebih
+   * dulu, subjek itu terbaca sebagai posisi "Data" — tanpa satu pun error, dan
+   * posisi itulah yang nanti menentukan tes apa yang diterima pelamarnya.
    *
-   * Pada bentuk tanpa spasi sama sekali, perbedaan itu tidak bisa dilihat —
+   * Hal yang sama untuk tanda hubung: "Lamaran - Front-End Developer - Ainur"
+   * hanya utuh kalau yang berspasi menang.
+   *
+   * Pada bentuk RAPAT perbedaan itu tidak bisa dilihat sama sekali —
    * "Lamaran-Front-End Developer-Ainur" memang tidak punya cara dibaca yang
-   * pasti benar. Di situ posisi dianggap tidak boleh mengandung tanda hubung,
-   * dan yang tidak cocok dilewatkan begitu saja.
+   * pasti benar. Di situ posisi dianggap tidak boleh mengandung pemisah yang
+   * sama, dan yang tidak cocok dilewatkan begitu saja.
+   *
+   * **Pemisahnya tidak boleh dicampur.** "Lamaran_Data Analyst - Ainur" ditolak,
+   * bukan ditebak: yang mencampurnya hampir pasti mengetik bebas, dan di situ
+   * tidak ada satu bacaan pun yang lebih benar dari yang lain.
    */
-  const berspasi = teks.match(/^lamaran\s+[-–—]\s+(.+?)\s+[-–—]\s+(.+)$/i);
-  const rapat = teks.match(/^lamaran\s*[-–—]\s*([^-–—]+?)\s*[-–—]\s*(.+)$/i);
-  const cocok = berspasi ?? rapat;
+  const berspasiHubung = teks.match(/^lamaran\s+[-–—]\s+(.+?)\s+[-–—]\s+(.+)$/i);
+  const berspasiGaris = teks.match(/^lamaran\s+_\s+(.+?)\s+_\s+(.+)$/i);
+  const rapatHubung = teks.match(/^lamaran\s*[-–—]\s*([^-–—]+?)\s*[-–—]\s*(.+)$/i);
+  const rapatGaris = teks.match(/^lamaran\s*_\s*([^_]+?)\s*_\s*(.+)$/i);
+  const cocok = berspasiHubung ?? berspasiGaris ?? rapatHubung ?? rapatGaris;
   if (!cocok) return null;
 
   const posisi = rapikan(cocok[1]);

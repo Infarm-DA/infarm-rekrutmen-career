@@ -6,6 +6,7 @@ import { BilahTab, type ButirTab } from './Tab';
 import { ProfilHasil, bacaDeskripsiKepribadian } from './ProfilHasil';
 import IsiJawabanScreening from './IsiJawabanScreening';
 import { PanelKirimUser } from './KirimHasilUser';
+import KonfirmasiKirim from './KonfirmasiKirim';
 import type { BarisJawaban } from '@/lib/screening-tampil';
 
 /**
@@ -139,6 +140,8 @@ export default function TinjauHasilTes({
   bacaSaja?: boolean;
 }) {
   const [catatan, setCatatan] = useState(hasil.catatanKeputusan ?? '');
+  /** Penegasan sebelum surat penolakan berangkat. Lihat `KonfirmasiKirim`. */
+  const [tanyaTolak, setTanyaTolak] = useState(false);
   const [sibuk, setSibuk] = useState(false);
   /**
    * Panelnya TERTUTUP secara bawaan. Yang dikerjakan di jendela ini hampir
@@ -232,6 +235,27 @@ export default function TinjauHasilTes({
       batal = true;
     };
   }, [tab, hasil.screeningId, hasil.ujianId]);
+
+  /**
+   * Yang ditekan tombolnya. Hanya "Tidak lolos" yang MENGIRIM surat, jadi hanya
+   * ia yang ditahan penegasan — dua tombol lain tidak mengirim apa pun, dan
+   * penegasan pada tindakan yang tidak berakibat ke luar membuat orang berhenti
+   * membaca penegasan yang berakibat.
+   */
+  function mintaPutuskan(decision: 'INTERVIEW' | 'RESERVE' | 'REJECTED') {
+    if (decision !== 'REJECTED') {
+      void putuskan(decision);
+      return;
+    }
+    // Alasannya diperiksa SEBELUM penegasan muncul: jendela yang terbuka lalu
+    // ditutup lagi oleh pesan kesalahan cuma menambah satu langkah.
+    if (catatan.trim() === '') {
+      setError('Alasan wajib diisi untuk keputusan tidak lolos.');
+      return;
+    }
+    setError(null);
+    setTanyaTolak(true);
+  }
 
   async function putuskan(decision: 'INTERVIEW' | 'RESERVE' | 'REJECTED') {
     // Alasan wajib untuk yang digugurkan. Dijaga juga di server
@@ -512,7 +536,7 @@ export default function TinjauHasilTes({
 
           <div className="flex flex-wrap items-center gap-2">
             <button
-              onClick={() => putuskan('REJECTED')}
+              onClick={() => mintaPutuskan('REJECTED')}
               disabled={sibuk}
               className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
             >
@@ -541,6 +565,30 @@ export default function TinjauHasilTes({
           mengirim apa pun.
         </p>
       </div>
+      )}
+
+      {/* Penegasan terakhir sebelum surat penolakan berangkat. Ia menyebut nama
+          dan ALAMATNYA — itulah satu-satunya tempat alamat yang salah ketik
+          masih bisa ketahuan sebelum suratnya tidak bisa ditarik lagi. */}
+      {tanyaTolak && (
+        <KonfirmasiKirim
+          judul="Kirim surat penolakan?"
+          jenisSurat="surat penolakan"
+          penerima={[{ nama: hasil.nama, email: hasil.email }]}
+          sedang={sibuk}
+          labelLanjut="Ya, tandai tidak lolos & kirim"
+          catatan={
+            <>
+              Keputusannya tercatat sebagai <strong>tidak lolos</strong>. Catatan alasan yang Anda
+              tulis <strong>tidak</strong> ikut dikirim — ia hanya tersimpan untuk HRD.
+            </>
+          }
+          onBatal={() => setTanyaTolak(false)}
+          onLanjut={() => {
+            setTanyaTolak(false);
+            void putuskan('REJECTED');
+          }}
+        />
       )}
     </>
   );

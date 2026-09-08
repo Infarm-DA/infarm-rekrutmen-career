@@ -637,7 +637,9 @@ export default async function LamaranPage({
                   <strong>diberi bendera</strong> di webmail
                   {mail.IMAP_SUBJEK_LAMARAN && (
                     <>
-                      , atau yang subjeknya berformat <strong>Lamaran - Posisi - Nama</strong>
+                      , atau yang subjeknya berformat <strong>Lamaran - Posisi - Nama</strong>{' '}
+                      (pemisahnya boleh tanda hubung atau garis bawah, berspasi maupun rapat —{' '}
+                      <code>Lamaran_Posisi_Nama</code> juga terbaca)
                     </>
                   )}
                   . Selebihnya diabaikan, jadi lamaran yang tidak lolos screening CV tidak perlu

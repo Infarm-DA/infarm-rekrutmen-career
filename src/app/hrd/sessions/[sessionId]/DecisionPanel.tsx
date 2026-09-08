@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { HiringDecision } from '@prisma/client';
+import KonfirmasiKirim from '@/app/hrd/_ui/KonfirmasiKirim';
 
 /**
  * Keputusan rekrutmen setelah hasil test dibaca.
@@ -46,6 +47,8 @@ export function DecisionPanel({
   decidedBy,
   decidedAt,
   adaHasil,
+  nama,
+  tujuan,
   penolakanMenyala,
 }: {
   sessionId: string;
@@ -55,6 +58,14 @@ export function DecisionPanel({
   decidedAt: string | null;
   /** Minimal satu test sudah selesai. Tanpa ini keputusan tidak bisa diambil. */
   adaHasil: boolean;
+  /** Nama kandidat, untuk penegasan sebelum surat penolakan berangkat. */
+  nama: string;
+  /**
+   * Alamat yang BENAR-BENAR dituju — hasil `emailKandidat()`, bukan
+   * `invitedEmail` apa adanya. Halaman yang menampilkan alamat berbeda dari
+   * yang dikirimi membuat penegasan ini berbohong.
+   */
+  tujuan: string | null;
   /** Surat penolakan sedang menyala — memutuskan "tidak lolos" akan mengirim surat. */
   penolakanMenyala: boolean;
 }) {
@@ -64,6 +75,8 @@ export function DecisionPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ubah, setUbah] = useState(decision === null);
+  /** Penegasan sebelum surat penolakan berangkat. Lihat `KonfirmasiKirim`. */
+  const [tanyaTolak, setTanyaTolak] = useState(false);
   // Hasil pengiriman surat pemberitahuan, kalau keputusannya "tidak lolos".
   const [emailStatus, setEmailStatus] = useState<HasilKirim | null>(null);
 
@@ -212,7 +225,19 @@ export function DecisionPanel({
 
           <div className="mt-3 flex flex-wrap gap-2">
             <button
-              onClick={() => pilih && simpan(pilih)}
+              onClick={() => {
+                if (!pilih) return;
+                /**
+                 * Hanya "tidak lolos" yang MENGIRIM surat, dan hanya kalau
+                 * pengirimannya memang menyala. Penegasan pada keputusan yang
+                 * tidak berakibat ke luar membuat orang berhenti membacanya.
+                 */
+                if (pilih === 'REJECTED' && penolakanMenyala) {
+                  setTanyaTolak(true);
+                  return;
+                }
+                void simpan(pilih);
+              }}
               disabled={busy || !pilih || wajibAlasan}
               className="rounded bg-brand-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
             >
@@ -253,6 +278,27 @@ export function DecisionPanel({
             </p>
           )}
         </div>
+      )}
+
+      {tanyaTolak && (
+        <KonfirmasiKirim
+          judul="Kirim surat penolakan?"
+          jenisSurat="surat penolakan"
+          penerima={[{ nama, email: tujuan }]}
+          sedang={busy}
+          labelLanjut="Ya, simpan & kirim"
+          catatan={
+            <>
+              Alasan yang Anda tulis <strong>tidak</strong> ikut dikirim — ia hanya tersimpan untuk
+              HRD.
+            </>
+          }
+          onBatal={() => setTanyaTolak(false)}
+          onLanjut={() => {
+            setTanyaTolak(false);
+            void simpan('REJECTED');
+          }}
+        />
       )}
     </section>
   );

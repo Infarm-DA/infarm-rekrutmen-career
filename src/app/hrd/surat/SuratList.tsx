@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { JenisSurat } from '@prisma/client';
+import KonfirmasiKirim from '../_ui/KonfirmasiKirim';
 
 /**
  * Daftar surat yang gagal terkirim, beserta tombol kirim ulang.
@@ -39,6 +40,13 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
   const [antre, setAntre] = useState<{ selesai: number; total: number } | null>(null);
   const [hasil, setHasil] = useState<Record<string, Hasil>>({});
   const [error, setError] = useState<string | null>(null);
+  /**
+   * Penegasan sebelum surat benar-benar dikirim ulang.
+   *
+   * `null` = tidak ada; `'SEMUA'` = seluruh daftar; selain itu id satu barisnya.
+   * Lihat `KonfirmasiKirim`.
+   */
+  const [tanya, setTanya] = useState<string | null>(null);
 
   async function ulang(id: string): Promise<boolean> {
     setSedang(id);
@@ -96,7 +104,7 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
             </span>
           )}
           <button
-            onClick={ulangSemua}
+            onClick={() => setTanya('SEMUA')}
             disabled={Boolean(sedang) || Boolean(antre) || sisa === 0}
             className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
           >
@@ -151,7 +159,7 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
                     </Link>
                   )}
                   <button
-                    onClick={() => ulang(b.id).then(() => router.refresh())}
+                    onClick={() => setTanya(b.id)}
                     disabled={Boolean(sedang) || Boolean(antre) || h?.terkirim}
                     className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
                   >
@@ -207,6 +215,55 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
           );
         })}
       </ul>
+
+      {/**
+       * Penegasan sebelum surat berangkat lagi.
+       *
+       * Di halaman ini ia menjawab pertanyaan yang lain daripada di layar
+       * keputusan: seluruh baris di sini SUDAH pernah gagal, dan sebagian
+       * gagalnya karena alamatnya memang keliru. Mengirim ulang ke alamat yang
+       * sama akan gagal lagi — daftar penerimanya di jendela ini tempat
+       * kekeliruan itu terlihat sebelum tombolnya ditekan.
+       */}
+      {tanya && (
+        <KonfirmasiKirim
+          judul={tanya === 'SEMUA' ? 'Kirim ulang semua surat?' : 'Kirim ulang surat ini?'}
+          jenisSurat={
+            tanya === 'SEMUA'
+              ? 'surat yang sebelumnya gagal'
+              : (baris.find((b) => b.id === tanya)?.judulJenis ?? 'surat')
+          }
+          penerima={(tanya === 'SEMUA'
+            ? baris.filter((b) => !hasil[b.id]?.terkirim)
+            : baris.filter((b) => b.id === tanya)
+          ).map((b) => ({ nama: b.nama ?? '(nama belum tercatat)', email: b.tujuan }))}
+          catatan={
+            <>
+              Seluruh surat ini <strong>pernah gagal terkirim</strong>. Kalau alasannya alamat yang
+              keliru, mengirim ulang ke alamat yang sama akan gagal lagi — betulkan dulu lewat
+              “Ubah data” di Progress rekrutmen.
+              {(tanya === 'SEMUA'
+                ? baris.some((b) => b.terbitkanLinkBaru)
+                : Boolean(baris.find((b) => b.id === tanya)?.terbitkanLinkBaru)) && (
+                <>
+                  {' '}
+                  Sebagian di antaranya <strong>menerbitkan link tes baru</strong>, dan link lama
+                  ikut mati.
+                </>
+              )}
+            </>
+          }
+          sedang={Boolean(sedang) || Boolean(antre)}
+          labelLanjut={tanya === 'SEMUA' ? 'Ya, kirim ulang semua' : 'Ya, kirim ulang'}
+          onBatal={() => setTanya(null)}
+          onLanjut={() => {
+            const pilih = tanya;
+            setTanya(null);
+            if (pilih === 'SEMUA') void ulangSemua();
+            else if (pilih) void ulang(pilih).then(() => router.refresh());
+          }}
+        />
+      )}
     </div>
   );
 }

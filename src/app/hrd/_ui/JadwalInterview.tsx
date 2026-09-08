@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import KonfirmasiKirim from './KonfirmasiKirim';
 
 /**
  * Menjadwalkan interview satu kandidat, dari tab "Penjadwalan".
@@ -75,6 +76,8 @@ export default function JadwalInterview({
   const [kirim, setKirim] = useState(true);
   const [sibuk, setSibuk] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Penegasan sebelum undangan interview berangkat. Lihat `KonfirmasiKirim`. */
+  const [tanyaKirim, setTanyaKirim] = useState(false);
 
   /**
    * Form kandidat ikut atau tidak (29 Agustus 2026).
@@ -108,6 +111,22 @@ export default function JadwalInterview({
   // yang diketiknya — dan yang datang salah jam kandidatnya.
   const sudahLewat = mulai !== '' && new Date(`${mulai}:00+07:00`).getTime() <= Date.now();
   const bisaSimpan = mulai !== '' && !sudahLewat && tamuSalah.length === 0 && !sibuk;
+
+  /**
+   * Yang ditekan tombolnya.
+   *
+   * Penegasan hanya muncul kalau undangannya MEMANG dikirim. Dengan centangan
+   * "kirim" dimatikan, tombol ini cuma menyimpan jadwal — tidak ada surat yang
+   * berangkat, jadi tidak ada yang perlu ditegaskan.
+   */
+  function mintaSimpan() {
+    if (!kirim) {
+      void simpan();
+      return;
+    }
+    setError(null);
+    setTanyaKirim(true);
+  }
 
   async function simpan() {
     setSibuk(true);
@@ -433,7 +452,7 @@ export default function JadwalInterview({
             Batal
           </button>
           <button
-            onClick={simpan}
+            onClick={mintaSimpan}
             disabled={!bisaSimpan || !jadwal.bolehDijadwalkan}
             className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
           >
@@ -456,6 +475,36 @@ export default function JadwalInterview({
           </button>
         </div>
       </div>
+
+      {tanyaKirim && (
+        <KonfirmasiKirim
+          judul={t ? 'Kirim ulang undangan interview?' : 'Kirim undangan interview?'}
+          jenisSurat={
+            sertakanForm ? 'undangan interview beserta tautan form kandidat' : 'undangan interview'
+          }
+          penerima={[{ nama: jadwal.nama, email: jadwal.tujuan }]}
+          sedang={sibuk}
+          labelLanjut="Ya, simpan & kirim"
+          catatan={
+            <>
+              Jadwalnya <strong>{mulai.replace('T', ' ')} WIB</strong>, {menit} menit
+              {lokasi.trim() ? ` · ${lokasi.trim()}` : ''}.
+              {sertakanForm && (
+                <>
+                  {' '}
+                  Tautan form kandidat ikut diterbitkan di dalam undangan yang sama —{' '}
+                  <strong>tautan form sebelumnya (kalau ada) akan mati.</strong>
+                </>
+              )}
+            </>
+          }
+          onBatal={() => setTanyaKirim(false)}
+          onLanjut={() => {
+            setTanyaKirim(false);
+            void simpan();
+          }}
+        />
+      )}
     </>
   );
 }

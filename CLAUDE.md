@@ -90,6 +90,37 @@ benar adalah dua hal lain, dan keduanya jangan dilanggar:
     sekali, dan angkanya **tidak boleh diturunkan dari `validForDays`**.
     `cek:whatsapp` menguncinya.
 
+  **Subjek lamaran boleh bergaris bawah** (8 September 2026, permintaan HRD).
+  `bacaSubjekLamaran()` menerima empat bentuk — tanda hubung atau garis bawah,
+  berspasi maupun rapat:
+
+  ```
+  Lamaran - Data Analyst - Ainur      Lamaran-Data Analyst-Ainur
+  Lamaran _ Data Analyst _ Ainur      Lamaran_Data Analyst_Ainur
+  ```
+
+  Sebagian papan ketik ponsel menaruh `_` dan `-` di tombol yang sama, jadi
+  pelamar yang menyalin format dari iklan lowongan sering mendapat yang
+  bergaris bawah.
+
+  **Urutan pengujiannya yang menentukan, dan jangan ditukar.** Seluruh bentuk
+  BERSPASI diuji lebih dulu, baru yang rapat: pada "Lamaran - Front-End
+  Developer - Ainur" dan "Lamaran - Data_Analyst - Ainur", pemisah sesungguhnya
+  dikenali dari spasi di kedua sisinya. Kalau yang rapat menang, keduanya
+  terbaca sebagai posisi "Front" dan "Data" — tanpa satu pun error, dan posisi
+  itulah yang menentukan paket tes pelamar berikutnya. `cek:subjek`
+  menguncinya.
+
+  **Pemisahnya tidak boleh dicampur** — "Lamaran_Data Analyst - Ainur" ditolak,
+  bukan ditebak: yang mencampurnya hampir pasti mengetik bebas, dan di situ
+  tidak ada satu bacaan pun yang lebih benar daripada yang lain. Lamarannya
+  tetap masuk, hanya tanpa posisi, lalu tampil "belum dipetakan".
+
+  Tebakan longgar di layar (`usulanPosisi()` di `LamaranList.tsx`) ikut
+  menyesuaikan. Di sana `\b` diganti `(?![a-z0-9])` karena `_` adalah huruf-kata
+  bagi regex — tanpa itu "Lamaran_Data Analyst" diusulkan apa adanya, lengkap
+  dengan kata "Lamaran" di depannya.
+
   **Nomornya diperiksa SEBELUM tombol Simpan** di formulir Input lamaran
   (7 September 2026). Kotak "No. HP / WhatsApp" sudah lama bertuliskan "wajib
   untuk mengirim lewat WhatsApp", tapi tidak ada yang menahannya: HRD memilih
@@ -3901,6 +3932,56 @@ bukan masalahnya — orangnya tetap tidak menerima surat — sementara ongkosnya
 besar: data diketik ulang (sumber salah ketik yang pertama), link tesnya mati,
 dan jejaknya hilang. Kalau suatu saat memang dibutuhkan untuk baris dobel,
 batasnya: hanya yang tesnya belum disentuh sama sekali, dan tetap dicatat.
+
+#### Penegasan sebelum surat berangkat (8 September 2026)
+
+Keputusan HRD: **setiap tombol yang langsung mengirim email ke kandidat harus
+bertanya lebih dulu.** Komponennya `src/app/hrd/_ui/KonfirmasiKirim.tsx`, satu
+untuk seluruh aplikasi.
+
+**BUKAN `window.confirm`**, dan penolakan lama atasnya tetap berlaku persis:
+kotak bawaan peramban tidak bisa menyebut nama orangnya. Penegasan yang cuma
+berbunyi "Anda yakin?" tidak menambah satu keterangan pun — ia hanya menambah
+satu ketukan, lalu berhenti dibaca setelah hari ketiga. Yang membuatnya ada
+gunanya justru isinya: **surat apa, ke siapa, ke alamat mana**, ditulis lengkap
+satu per satu.
+
+Alamatnya disebut karena kejadian yang melahirkan seluruh bagian "Membetulkan
+salah ketik": undangan yang berangkat ke alamat salah ketik yang **domainnya
+benar** — diterima server, tercatat "terkirim", tidak pernah muncul di daftar
+surat gagal. Jendela ini satu-satunya tempat kekeliruan itu masih bisa dilihat
+orang.
+
+| Layar | Tombol yang ditahan |
+|---|---|
+| Progress rekrutmen | Tidak lolos (satuan & massal) · Kirim link tes · Buat link · Kirim ulang undangan · Terbitkan tautan (lewat email) · ketiga tindakan massal |
+| Input lamaran → Ketik manual | Simpan pada tahap **Psikotes lewat email** — termasuk kedua tombol di kotak duplikat |
+| Jendela Tinjau hasil | Tidak lolos |
+| Jendela Atur jadwal | Simpan & kirim undangan |
+| Halaman sesi | Keputusan "tidak lolos" · Simpan & kirim undangan interview |
+| Surat belum terkirim | Kirim ulang (satuan & semua) |
+
+**Yang TIDAK ditahan, dan itu disengaja:** tombol yang tidak mengirim surat
+(Tandai lolos CV, Pertimbangkan, Buka kembali, Lihat link, Sesuaikan tes,
+seluruh pencatatan tahap), jalur **WhatsApp** (aplikasi tidak mengirim apa pun
+di sana — yang menekan kirim terakhir manusia), dan keputusan yang suratnya
+sedang **dimatikan lewat env**. Penegasan pada tindakan yang tidak berakibat ke
+luar membuat orang berhenti membaca penegasan yang berakibat.
+
+Di Progress rekrutmen penegasannya **satu state untuk seluruh halaman**
+(`tanyaKirim`, membawa `jalankan` yang ditunda), bukan satu per tombol: yang
+ditulis ulang tiap tombol suatu hari ada satu yang tertinggal, dan yang
+tertinggal itu mengirim surat tanpa bertanya.
+
+##### Ikutan: halaman sesi menampilkan alamat yang SALAH
+
+Ditemukan saat memasang ini. `sessions/[sessionId]/page.tsx` menyusun alamat
+tujuannya sendiri sebagai `invitedEmail ?? candidate.email` — urutan yang sudah
+**terbalik sejak 4 September 2026**, karena yang dikatakan kandidat menang atas
+yang diketik HRD. Akibatnya panel di sana bisa menampilkan satu alamat sementara
+suratnya berangkat ke alamat lain, dan penegasan yang menampilkan alamat keliru
+lebih buruk daripada tidak ada penegasan sama sekali. Sekarang lewat
+`emailKandidat()`, fungsi yang sama dengan yang dipakai server saat mengirim.
 
 #### Tindakan massal
 
