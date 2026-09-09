@@ -875,39 +875,32 @@ function jalankanV2(benar: number, salah: number, pindah: number) {
 const ringkas = (h: ReturnType<typeof scoreKraepelinGridV3>) =>
   h.summary as Record<string, unknown>;
 
-console.log('\nv3 — waktunya HABIS: PEMBANDINGNYA sama dengan v2\n');
+console.log('\nv3 — waktunya HABIS: sama persis dengan v2\n');
 {
   /**
-   * Yang dijaga di sini PEMBANDINGNYA, bukan seluruh angkanya.
+   * Ini pemeriksaan terpenting di seluruh bagian ini. Yang berubah pada v3
+   * HANYA cara `penandaSeharusnya` dihitung, dan untuk kandidat yang waktunya
+   * habis angkanya tetap 31 — jadi tidak boleh ada satu angka pun yang
+   * bergeser.
    *
-   * Kalimat lama di tempat ini — "v3 tidak boleh menggeser satu angka pun untuk
-   * kandidat yang mengerjakan 8 menit penuh" — benar untuk keputusan 8
-   * September 2026, yang memang cuma menyentuh cara pembandingnya dihitung.
-   * Keputusan 9 September 2026 menambah yang kedua: **jumlah benar berhenti
-   * dikurangi**, dan itu berlaku untuk SEMUA kandidat, termasuk yang waktunya
-   * habis. Jadi Kecepatan v3 memang boleh berbeda dari v2 di sini.
-   *
-   * Yang tetap harus sama: pembandingnya (31), jumlah salah, dan Ketelitian —
-   * ketiganya tidak disentuh keputusan mana pun.
+   * Koreksinya sendiri tidak disentuh v3 sama sekali: bagian 4 dokumen HRD
+   * "Revisi Business Logic PINDAH" menulisnya persis seperti v2 —
+   * `benar_dinilai = max(0, benar - kurang_pindah)`.
    */
   const v2 = jalankanBanyakV2(60, 8, 25);
   const v3 = jalankanV3(60, 8, 25, 480, 37);
   sama('pembandingnya tetap 31', Number(ringkas(v3).penandaSeharusnya), 31);
+  sama('benar dinilai sama dengan v2', ringkas(v3).benarDinilai, ringkas(v2).benarDinilai);
   sama('salah dinilai sama dengan v2', ringkas(v3).salahDinilai, ringkas(v2).salahDinilai);
+  sama('Kecepatan sama dengan v2', skor(v3, 'KECEPATAN'), skor(v2, 'KECEPATAN'));
   sama('Ketelitian sama dengan v2', skor(v3, 'KETELITIAN'), skor(v2, 'KETELITIAN'));
   sama('ditandai bukan kehabisan soal', ringkas(v3).kehabisanSoal, false);
   sama('lamanya pengerjaan = lamanya tes', Number(ringkas(v3).waktuPengerjaanDetik), 480);
 
-  // Di sinilah keputusan 9 September 2026 terlihat: kekurangan 6 kali menekan
-  // membuat v2 menilai 54, sedangkan v3 tetap menilai 60 jawaban benar yang
-  // memang dikerjakannya. Hukumannya pindah seluruhnya ke Ketelitian.
-  sama('v2 mengurangi benar jadi 54', ringkas(v2).benarDinilai, 54);
-  sama('v3 TIDAK mengurangi, tetap 60', ringkas(v3).benarDinilai, 60);
-  // `skor()` membaca angka MENTAH yang dicocokkan ke norma, bukan skala 1-7.
-  sama('dasar Kecepatan v2 = 54', skor(v2, 'KECEPATAN'), 54);
-  sama('dasar Kecepatan v3 = 60', skor(v3, 'KECEPATAN'), 60);
-  sama('skala Kecepatan v2 -> 1', skala(v2, 'KECEPATAN'), 1);
-  sama('skala Kecepatan v3 -> 2', skala(v3, 'KECEPATAN'), 2);
+  // Angka persisnya ikut dikunci, supaya yang membacanya tidak perlu menjalankan
+  // v2 di kepala: kurang 6 kali menekan -> benar 60 - 6 = 54, salah 8 + 6 = 14.
+  sama('kekurangan 6 -> benar 54', ringkas(v3).benarDinilai, 54);
+  sama('kekurangan 6 -> salah 14', ringkas(v3).salahDinilai, 14);
 }
 
 console.log('\nv3 — selesai lebih CEPAT: pembandingnya mengecil\n');
@@ -984,35 +977,28 @@ console.log('\nv3 — yang MENURUT SEMPURNA berselisih NOL (aturan pokok HRD)\n'
   sama('8:00, ditekan 28 -> kurang 3', Number(ringkas(habis).kekuranganPindah), 3);
 }
 
-console.log('\nv3 — jumlah benar TIDAK PERNAH dikurangi (9 September 2026)\n');
+console.log('\nv3 — celah "jangan menekan sama sekali" TETAP tertutup\n');
 {
   /**
-   * Keputusan HRD, dan ia membalik salah satu bagian v2.
+   * Yang paling mudah rusak kalau suatu hari koreksinya ikut dimatikan untuk
+   * kandidat cepat. Tanpa koreksi, mengabaikan seluruh aba-aba lalu ngebut jadi
+   * cara terbaik mengerjakan tes ini — persis yang ditutup keputusan
+   * 28 Agustus 2026, dan yang dipertahankan bagian 4 dokumen HRD
+   * "Revisi Business Logic PINDAH":
    *
-   * KECEPATAN mengukur berapa soal yang dikerjakan dengan benar — angka itu
-   * tidak berubah karena hal lain. Selisih pindah, ke arah mana pun, hanya
-   * menambah jumlah SALAH, jadi yang meleset menekan dihukum di skala yang
-   * memang mengukurnya: KETELITIAN.
+   *   benar_dinilai = max(0, benar - kurang_pindah)
    *
-   * Yang ditukar disebutkan terang-terangan: menekan PINDAH membuang satu soal,
-   * dan sejak sini tidak ada lagi yang menyeimbangkannya di sisi Kecepatan.
-   * Kandidat di bawah menjawab 120 benar tanpa menekan sama sekali, dan
-   * Kecepatannya memang dinilai dari 120 — bukan 101 seperti pada v2. Yang
-   * menahannya Ketelitian, yang jatuh ke nilai terendah.
-   *
-   * Syarat yang membuatnya bisa diterima, dan ia sudah dipenuhi layar: kedua
-   * skala SELALU ditampilkan berpasangan di kartu hasil. Kalau suatu hari ada
-   * layar yang menampilkan Kecepatan sendirian, keputusan ini harus ditinjau
-   * ulang lebih dulu.
+   * Kandidat di bawah menjawab 120 benar tanpa menekan sama sekali di 300
+   * detik. Pembandingnya 19, jadi Kecepatannya dinilai dari 101 — bukan 120.
    */
   const abai = jalankanV3(120, 0, 0, 300);
   sama('pembandingnya 19', Number(abai.summary.penandaSeharusnya), 19);
-  sama('benar TIDAK dikurangi', ringkas(abai).benarDinilai, 120);
+  sama('benar dikurangi 19', ringkas(abai).benarDinilai, 101);
   sama('salah ditambah 19', ringkas(abai).salahDinilai, 19);
   sama('benar mentahnya tetap terbaca', Number(abai.summary.benar), 120);
 
-  // Kelebihan juga tidak pernah mengurangi benar — arahnya tidak berubah sejak
-  // v2, hanya kekurangan yang berhenti mengurangi.
+  // Kelebihan TIDAK mengurangi benar — arahnya memang dipisah sejak v2, dan
+  // dokumen HRD menuliskannya persis begitu.
   const lebih = jalankanV3(60, 3, 25, 300);
   sama('kelebihan tidak mengurangi benar', ringkas(lebih).benarDinilai, 60);
   sama('kelebihan menambah salah', ringkas(lebih).salahDinilai, 3 + 6);

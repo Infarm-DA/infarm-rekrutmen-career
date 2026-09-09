@@ -193,21 +193,9 @@ export function KraepelinGridProfile({
             Tombol PINDAH ditekan {jumlahPindah} kali dari {penandaSeharusnya ?? '?'} yang
             seharusnya.
           </strong>{' '}
-          {dinilaiBenar === benar ? (
-            <>
-              Selisihnya menambah <strong>{selisihPindah}</strong> pada jumlah salah, jadi yang
-              turun <strong>Ketelitian</strong> — bukan Kecepatan. Kecepatannya tetap dinilai dari{' '}
-              {benar} jawaban benar yang memang dikerjakannya. Baca kedua angka itu bersama-sama:
-              Ketelitian rendah di sini berarti aba-abanya banyak yang meleset, bukan jawabannya
-              yang banyak salah.
-            </>
-          ) : (
-            <>
-              Selisihnya ikut menentukan nilai: kekurangan memindahkan sebanyak itu dari benar ke
-              salah, kelebihan menambah salah. Angka mentahnya tetap terbaca di tabel bawah — yang
-              turun bukan hitungannya, melainkan jumlah pindahnya.
-            </>
-          )}
+          Selisihnya ikut menentukan nilai: kekurangan memindahkan sebanyak itu dari benar ke
+          salah, kelebihan menambah salah. Angka mentahnya tetap terbaca di tabel bawah — yang
+          turun bukan hitungannya, melainkan jumlah pindahnya.
         </p>
       )}
 
