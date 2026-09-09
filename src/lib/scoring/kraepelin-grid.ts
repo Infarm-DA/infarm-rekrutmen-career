@@ -47,6 +47,23 @@ type JawabanSoal = { angka: number } | { pindah: true };
 
 const SCORE_SET = 'MAIN';
 
+/**
+ * Detik jadi "7 menit 12 detik".
+ *
+ * Ditulis dalam menit + detik, bukan detik saja: yang mencocokkannya dengan
+ * lembar kerja membaca menit, dan "432 detik" menuntut pembagian di kepala tiap
+ * kali. Detiknya tetap disebut — pembanding jumlah aba-aba dihitung dari
+ * detiknya, jadi membulatkannya ke menit membuat angkanya tidak bisa
+ * dicocokkan lagi.
+ */
+function tulisDurasi(detik: number | null): string {
+  if (detik === null) return '—';
+  const m = Math.floor(detik / 60);
+  const d = detik % 60;
+  if (m === 0) return `${d} detik`;
+  return d === 0 ? `${m} menit` : `${m} menit ${d} detik`;
+}
+
 function bacaKotak(payload: unknown): KotakSoal | null {
   const p = payload as Partial<KotakSoal> | null;
   if (!p || !Array.isArray(p.kotak) || !Array.isArray(p.tanda)) return null;
@@ -114,6 +131,23 @@ type Aturan = {
    * ditampilkan sebagai pembanding lembar kerja HRD, tapi tidak menyentuh skor.
    */
   koreksiPindah: boolean;
+  /**
+   * Pembandingnya mengikuti LAMANYA PENGERJAAN, bukan lamanya tes (v3,
+   * 8 September 2026 — keputusan HRD).
+   *
+   * `false` = v2: pembandingnya selalu 31, diturunkan dari 8 menit penuh. Siapa
+   * pun yang menekan kurang dari itu dihukum — termasuk kandidat yang
+   * menghabiskan seluruh 130 soal di menit kelima, padahal aba-aba yang
+   * seharusnya ia dengar memang baru 19 kali. Itu menghukum kecepatan, dan
+   * kecepatan justru salah satu dari dua hal yang diukur tes ini.
+   *
+   * `true` = v3: pembandingnya **jumlah aba-aba yang benar-benar terdengar**
+   * sampai ia selesai. Yang mengerjakan penuh 8 menit tetap dibandingkan
+   * dengan 31 — jadi v3 menghasilkan angka yang SAMA PERSIS dengan v2 untuk
+   * seluruh kandidat yang waktunya habis, dan hanya berbeda untuk yang selesai
+   * lebih cepat.
+   */
+  waktuMenyesuaikan: boolean;
 };
 
 function hitungKraepelinGrid(input: ScoringInput, aturan: Aturan): ScoringResult {
@@ -250,10 +284,73 @@ function hitungKraepelinGrid(input: ScoringInput, aturan: Aturan): ScoringResult
   const cfg = input.config ?? {};
   const durasiTesDetik = typeof cfg.durasiTesDetik === 'number' ? cfg.durasiTesDetik : null;
   const tempoDetik = typeof cfg.tempoDetik === 'number' ? cfg.tempoDetik : null;
-  const penandaSeharusnya =
+
+  /** Pembanding kalau kandidat memakai seluruh waktunya — 8 menit → 31. */
+  const penandaPenuh =
     durasiTesDetik && tempoDetik && tempoDetik > 0
       ? Math.max(0, Math.floor(durasiTesDetik / tempoDetik) - 1)
       : null;
+
+  /**
+   * Seluruh 130 soal sudah dilewati — entah dijawab atau ditandai pindah.
+   *
+   * Inilah SATU-SATUNYA cara tes ini berakhir lebih awal: tidak ada tombol
+   * kirim yang bisa ditekan sebelum soalnya habis. Kalau ini `false`, tesnya
+   * berhenti karena waktunya habis, dan lamanya pengerjaan = lamanya tes.
+   */
+  const kehabisanSoal = items.length > 0 && soalTerakhir >= items[items.length - 1].itemNumber;
+
+  /**
+   * Berapa lama kandidat BENAR-BENAR mengerjakan, detik.
+   *
+   * Dihitung dari jam server: menekan "Mulai" sampai jawaban terakhir
+   * tersimpan. **Bukan** sampai tombol Kirim ditekan — kalau dari situ,
+   * kandidat yang ragu beberapa menit sebelum menekannya akan mendapat
+   * pembanding yang lebih besar lalu dihukum karena keraguannya, bukan karena
+   * pengerjaannya.
+   *
+   * Yang waktunya habis memakai lamanya tes apa adanya. Memakai jawaban
+   * terakhir untuk mereka justru salah: kandidat yang jawaban terakhirnya
+   * tersimpan pada detik ke-470 tetap mengerjakan 8 menit penuh — sepuluh detik
+   * terakhir memang tidak ada yang bisa dikerjakan lagi.
+   */
+  const jawabanTerakhirPada = input.responses.reduce<Date | null>((paling, r) => {
+    if (!r.answeredAt) return paling;
+    return paling === null || r.answeredAt.getTime() > paling.getTime() ? r.answeredAt : paling;
+  }, null);
+
+  const waktuPengerjaanDetik =
+    kehabisanSoal && input.mulaiPada && jawabanTerakhirPada
+      ? Math.max(
+          0,
+          Math.min(
+            durasiTesDetik ?? Number.POSITIVE_INFINITY,
+            Math.round((jawabanTerakhirPada.getTime() - input.mulaiPada.getTime()) / 1000),
+          ),
+        )
+      : durasiTesDetik;
+
+  /**
+   * Berapa penanda yang SEHARUSNYA terjadi.
+   *
+   * v2: selalu `penandaPenuh` (31) — diturunkan dari 8 menit penuh.
+   *
+   * v3: **jumlah aba-aba yang benar-benar terdengar** sampai kandidat selesai.
+   * Aba-abanya dibunyikan tiap `tempoDetik` sejak tes mulai, dan berhenti pada
+   * yang ke-`penandaPenuh` — jadi angkanya `floor(waktu / tempo)`, dibatasi
+   * `penandaPenuh`. Yang memakai seluruh waktunya tetap mendapat 31, karena
+   * batas itulah yang mengikat.
+   *
+   * Dihitung dari aba-aba yang TERDENGAR, bukan dari "jumlah bagian dikurangi
+   * satu". Bedanya cuma pada detik yang tepat kelipatan tempo, tapi arahnya
+   * penting: dengan cara ini kandidat yang menekan PINDAH setiap kali aba-aba
+   * berbunyi selalu mendapat kekurangan NOL. Rumus mana pun yang meleset satu
+   * dari jumlah aba-aba akan menghukum kandidat yang menurut sempurna.
+   */
+  const penandaSeharusnya =
+    aturan.waktuMenyesuaikan && waktuPengerjaanDetik !== null && tempoDetik && tempoDetik > 0
+      ? Math.min(penandaPenuh ?? Number.POSITIVE_INFINITY, Math.floor(waktuPengerjaanDetik / tempoDetik))
+      : penandaPenuh;
 
   /**
    * KOLOM ANTARA LEMBAR KERJA HRD — ditampilkan, TIDAK ikut menentukan skor.
@@ -476,7 +573,18 @@ function hitungKraepelinGrid(input: ScoringInput, aturan: Aturan): ScoringResult
           'angka mentahnya.') +
       '\n\n' +
       (aturan.koreksiPindah
-        ? `Selisih pindah IKUT menentukan nilai. Penanda seharusnya ` +
+        ? (aturan.waktuMenyesuaikan
+            ? `Angka pembandingnya mengikuti LAMANYA PENGERJAAN: kandidat mengerjakan ` +
+              `${tulisDurasi(waktuPengerjaanDetik)}` +
+              (kehabisanSoal
+                ? ' (seluruh soal habis sebelum waktunya)'
+                : ' (waktunya habis)') +
+              `, jadi aba-aba "pindah" berbunyi ${penandaSeharusnya ?? '?'} kali. ` +
+              'Yang mengerjakan penuh dibandingkan dengan ' +
+              `${penandaPenuh ?? '?'}; yang selesai lebih cepat dibandingkan dengan aba-aba ` +
+              'yang benar-benar sempat ia dengar. '
+            : '') +
+          `Selisih pindah IKUT menentukan nilai. Penanda seharusnya ` +
           `${penandaSeharusnya ?? '?'} kali, terjadi ${jumlahPindah} kali — kurang ` +
           `${kekuranganPindah}, lebih ${kelebihanPindah}. Kekurangan memindahkan sebanyak itu ` +
           `dari benar ke salah (${benar} - ${kekuranganPindah} = ${benarDinilai}), karena soal ` +
@@ -556,7 +664,6 @@ function hitungKraepelinGrid(input: ScoringInput, aturan: Aturan): ScoringResult
      *
      * Keduanya keterangan, bukan peringatan: tidak ada nilai yang berkurang.
      */
-    const kehabisanSoal = items.length > 0 && soalTerakhir >= items[items.length - 1].itemNumber;
     warnings.push(
       kehabisanSoal
         ? `Kandidat menyelesaikan seluruh ${items.length} soal sebelum waktunya habis, sehingga ` +
@@ -638,6 +745,16 @@ function hitungKraepelinGrid(input: ScoringInput, aturan: Aturan): ScoringResult
       // Kolom-kolom lembar kerja HRD, dinamai sama supaya bisa disandingkan.
       skorNol,
       penandaSeharusnya,
+      /**
+       * Berapa lama kandidat mengerjakan, detik — DITAMPILKAN di kartu hasil.
+       *
+       * Diminta HRD (8 September 2026) supaya jumlah pindah dan lamanya
+       * pengerjaan bisa dicocokkan tangan dengan lembar kerjanya. Sejak v3 ia
+       * bukan sekadar keterangan: angka inilah yang menentukan `penandaSeharusnya`.
+       */
+      waktuPengerjaanDetik,
+      /** Seluruh bank soal habis sebelum waktunya — satu-satunya cara selesai lebih awal. */
+      kehabisanSoal,
       kekuranganPindah,
       kelebihanPindah,
       selisihPindah,
@@ -676,7 +793,7 @@ function hitungKraepelinGrid(input: ScoringInput, aturan: Aturan): ScoringResult
  * harus tetap bisa dihitung ulang persis sama. Lihat catatan `Aturan`.
  */
 export function scoreKraepelinGrid(input: ScoringInput): ScoringResult {
-  return hitungKraepelinGrid(input, { koreksiPindah: false });
+  return hitungKraepelinGrid(input, { koreksiPindah: false, waktuMenyesuaikan: false });
 }
 
 /**
@@ -691,5 +808,28 @@ export function scoreKraepelinGrid(input: ScoringInput): ScoringResult {
  * `hitungKraepelinGrid()`, pada catatan `kekuranganPindah`.
  */
 export function scoreKraepelinGridV2(input: ScoringInput): ScoringResult {
-  return hitungKraepelinGrid(input, { koreksiPindah: true });
+  return hitungKraepelinGrid(input, { koreksiPindah: true, waktuMenyesuaikan: false });
+}
+
+/**
+ * v3 — pembandingnya mengikuti LAMANYA PENGERJAAN (8 September 2026).
+ *
+ * Ditetapkan HRD. Yang berubah dari v2 hanya satu angka: berapa kali PINDAH
+ * yang "seharusnya" terjadi. v2 selalu memakai 31, diturunkan dari 8 menit
+ * penuh; v3 memakai jumlah aba-aba yang benar-benar terdengar sampai kandidat
+ * selesai.
+ *
+ * **Untuk kandidat yang waktunya habis, v3 = v2 persis.** Ia hanya berbeda
+ * untuk yang menghabiskan seluruh 130 soal lebih cepat — dan di sanalah v2
+ * keliru: ia menghukum kandidat sebanyak aba-aba yang tidak pernah sempat
+ * berbunyi.
+ *
+ * Koreksinya sendiri TIDAK berubah, dan itu disengaja: kekurangan tetap
+ * memindahkan benar -> salah, kelebihan tetap hanya menambah salah. Yang
+ * bergeser cuma titik nolnya. Dengan begitu celah "jangan menekan sama sekali
+ * lalu ngebut" tetap tertutup — kandidat yang tidak menekan tetap kekurangan
+ * sebanyak aba-aba yang ia abaikan.
+ */
+export function scoreKraepelinGridV3(input: ScoringInput): ScoringResult {
+  return hitungKraepelinGrid(input, { koreksiPindah: true, waktuMenyesuaikan: true });
 }

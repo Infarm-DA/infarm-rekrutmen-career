@@ -13,7 +13,11 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { scoreKraepelinGrid, scoreKraepelinGridV2 } from '../src/lib/scoring/kraepelin-grid';
+import {
+  scoreKraepelinGrid,
+  scoreKraepelinGridV2,
+  scoreKraepelinGridV3,
+} from '../src/lib/scoring/kraepelin-grid';
 import type { NormLookup, ScoringInput } from '../src/lib/scoring/types';
 import { soalKraepelinGrid, terapkanSoalAcak } from '../src/lib/kraepelin-soal';
 
@@ -770,3 +774,143 @@ console.log('\nSoal diacak per kandidat');
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.\n`);
 if (gagal > 0) process.exit(1);
+
+// ---------------------------------------------------------------------------
+// v3 — pembandingnya mengikuti LAMANYA PENGERJAAN (8 September 2026)
+// ---------------------------------------------------------------------------
+
+/**
+ * Menjalankan v3 dengan lamanya pengerjaan yang ditentukan.
+ *
+ * `sisaBelumDibuka > 0` berarti kandidat KEHABISAN WAKTU — soalnya masih ada,
+ * jadi lamanya pengerjaan = lamanya tes dan pembandingnya tetap 31. Nol berarti
+ * seluruh bank soal habis, dan di situlah v3 berbeda dari v2.
+ */
+function jalankanV3(
+  benar: number,
+  salah: number,
+  pindah: number,
+  detikPengerjaan: number,
+  sisaBelumDibuka = 0,
+  pakaiMulaiPada = true,
+) {
+  const s = '1_ 2_ 1 / 2 3 4 / 5 6 7';
+  const jawaban: Jawaban[] = [
+    ...Array.from({ length: benar }, () => 3 as Jawaban),
+    ...Array.from({ length: salah }, () => 4 as Jawaban),
+    ...Array.from({ length: pindah }, () => 'PINDAH' as Jawaban),
+    ...Array.from({ length: sisaBelumDibuka }, () => null as Jawaban),
+  ];
+  const items = jawaban.map((_, i) => ({
+    id: `item-${i + 1}`,
+    itemNumber: i + 1,
+    payload: kotakDari(s),
+    options: [],
+  }));
+
+  const mulai = new Date('2026-09-08T02:00:00.000Z');
+  const responses: ScoringInput['responses'] = [];
+  jawaban.forEach((j, i) => {
+    if (j === null) return;
+    responses.push({
+      testItemId: `item-${i + 1}`,
+      itemNumber: i + 1,
+      answer: j === 'PINDAH' ? { pindah: true } : { angka: j },
+      isLate: false,
+      // Yang dibaca engine cuma yang PALING AKHIR; sisanya dipasang di titik
+      // mulai supaya jelas bahwa urutannya tidak ikut menentukan apa pun.
+      answeredAt: new Date(mulai.getTime()),
+    });
+  });
+  if (responses.length > 0) {
+    responses[responses.length - 1].answeredAt = new Date(mulai.getTime() + detikPengerjaan * 1000);
+  }
+
+  return scoreKraepelinGridV3({
+    items,
+    responses,
+    config: CONFIG,
+    mulaiPada: pakaiMulaiPada ? mulai : null,
+    norm: NORMA,
+    profileRules: null,
+    dimensionRefs: null,
+    profiles: null,
+  });
+}
+
+const ringkas = (h: ReturnType<typeof scoreKraepelinGridV3>) =>
+  h.summary as Record<string, unknown>;
+
+console.log('\nv3 — waktunya HABIS: sama persis dengan v2\n');
+{
+  /**
+   * Ini pemeriksaan terpenting di seluruh bagian ini. HRD menetapkan bahwa
+   * kandidat yang mengerjakan 8 menit penuh tetap memakai perhitungan yang
+   * sekarang — jadi v3 tidak boleh menggeser satu angka pun untuk mereka.
+   */
+  const v2 = jalankanBanyakV2(60, 8, 25);
+  const v3 = jalankanV3(60, 8, 25, 480, 37);
+  sama('pembandingnya tetap 31', Number(ringkas(v3).penandaSeharusnya), 31);
+  sama('benar dinilai sama dengan v2', ringkas(v3).benarDinilai, ringkas(v2).benarDinilai);
+  sama('salah dinilai sama dengan v2', ringkas(v3).salahDinilai, ringkas(v2).salahDinilai);
+  sama('Kecepatan sama dengan v2', skor(v3, 'KECEPATAN'), skor(v2, 'KECEPATAN'));
+  sama('Ketelitian sama dengan v2', skor(v3, 'KETELITIAN'), skor(v2, 'KETELITIAN'));
+  sama('ditandai bukan kehabisan soal', ringkas(v3).kehabisanSoal, false);
+  sama('lamanya pengerjaan = lamanya tes', Number(ringkas(v3).waktuPengerjaanDetik), 480);
+}
+
+console.log('\nv3 — selesai lebih CEPAT: pembandingnya mengecil\n');
+{
+  /**
+   * Contoh HRD: "mengerjakannya 7 menit, maka total pindah maks 27".
+   *
+   * Pembandingnya dihitung dari aba-aba yang BENAR-BENAR terdengar —
+   * `floor(waktu / 15)` — jadi selesai di mana pun sepanjang detik 405..419
+   * memberi 27. Lihat catatan `penandaSeharusnya` di mesinnya.
+   */
+  const h = jalankanV3(80, 5, 27, 419);
+  sama('7 menit -> pembandingnya 27', Number(ringkas(h).penandaSeharusnya), 27);
+  sama('ditandai kehabisan soal', ringkas(h).kehabisanSoal, true);
+  sama('lamanya pengerjaan tercatat', Number(ringkas(h).waktuPengerjaanDetik), 419);
+  // Menekan tepat sebanyak aba-abanya: tidak ada yang dikurangi sama sekali.
+  sama('menekan tepat -> benar utuh', ringkas(h).benarDinilai, 80);
+  sama('menekan tepat -> salah utuh', ringkas(h).salahDinilai, 5);
+
+  // 300 detik / 15 = 20 aba-aba. Bukan 19: yang dihitung aba-aba yang BERBUNYI,
+  // bukan "jumlah bagian dikurangi satu". Lihat catatan penandaSeharusnya.
+  const lima = jalankanV3(60, 4, 20, 300);
+  sama('5 menit -> pembandingnya 20', Number(ringkas(lima).penandaSeharusnya), 20);
+  sama('menekan tepat -> benar utuh', ringkas(lima).benarDinilai, 60);
+  sama('menekan tepat -> salah utuh', ringkas(lima).salahDinilai, 4);
+}
+
+console.log('\nv3 — celah "jangan menekan sama sekali" TETAP tertutup\n');
+{
+  /**
+   * Yang paling mudah rusak kalau suatu hari koreksinya ikut dimatikan untuk
+   * kandidat cepat. Tanpa koreksi, mengabaikan seluruh aba-aba lalu ngebut jadi
+   * cara terbaik mengerjakan tes ini — persis yang ditutup keputusan
+   * 28 Agustus 2026.
+   */
+  const curang = jalankanV3(120, 0, 0, 300);
+  sama('pembandingnya 20', Number(curang.summary.penandaSeharusnya), 20);
+  sama('benar dikurangi 20', ringkas(curang).benarDinilai, 100);
+  sama('salah ditambah 20', ringkas(curang).salahDinilai, 20);
+
+  // Kelebihan tetap hanya menambah salah, tidak mengurangi benar — arah yang
+  // sama dengan v2, dan itu memang keputusan HRD 28 Agustus 2026.
+  const lebih = jalankanV3(60, 3, 25, 300);
+  sama('kelebihan tidak mengurangi benar', ringkas(lebih).benarDinilai, 60);
+  sama('kelebihan menambah salah', ringkas(lebih).salahDinilai, 3 + 5);
+}
+
+console.log('\nv3 — tanpa titik mulai, jatuh kembali ke perilaku v2\n');
+{
+  /**
+   * Attempt yang tidak punya `startedAt` tidak bisa dihitung lamanya. Yang benar
+   * memakai pembanding penuh, bukan menebak — menebak di sini berarti
+   * mengarang angka yang menentukan nilai orang.
+   */
+  const tanpa = jalankanV3(80, 5, 27, 419, 0, false);
+  sama('pembandingnya kembali 31', Number(ringkas(tanpa).penandaSeharusnya), 31);
+}

@@ -74,6 +74,9 @@ export async function calculateAttemptResult(attemptId: string) {
       answeredAt: r.answeredAt,
     })),
     config: (def.config as Record<string, unknown> | null) ?? null,
+    // Kraepelin v3 menurunkan jumlah aba-aba dari LAMANYA pengerjaan, dan
+    // lamanya itu hanya bisa dihitung kalau titik mulainya ikut diberikan.
+    mulaiPada: attempt.startedAt,
     norm,
     profileRules: def.profileRules.map((r) => ({
       ruleNumber: r.ruleNumber,

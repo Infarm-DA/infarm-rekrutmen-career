@@ -671,10 +671,25 @@ export default function KraepelinGridRunner({
     return () => window.removeEventListener('keydown', onKey);
   }, [jawab]);
 
-  // Soal habis sebelum waktunya — jarang, tapi harus tertutup rapi.
-  useEffect(() => {
-    if (habis && !menutup) void kirim();
-  }, [habis, kirim, menutup]);
+  /**
+   * Soal habis sebelum waktunya — TIDAK lagi dikirim sendiri (8 September 2026,
+   * keputusan HRD).
+   *
+   * Sebelumnya layar langsung menutup dan mengirim begitu soal ke-130 selesai.
+   * Sejak jumlah aba-aba yang "seharusnya" mengikuti lamanya pengerjaan, kandidat
+   * yang menghabiskan seluruh soal lebih cepat memang berhenti lebih awal — dan
+   * berhenti tanpa satu pun tombol yang pernah ia tekan terbaca seperti tes yang
+   * putus di tengah. Sekarang tombol **Kirim jawaban** muncul di layar itu.
+   *
+   * Ini TIDAK mengembalikan tombol kirim yang dibuang 2 September 2026. Yang itu
+   * selalu tersedia dan berarti "buang sisa waktu saya"; yang ini baru ada
+   * setelah tidak ada satu soal pun yang tersisa, jadi tidak ada yang bisa
+   * dibuang. Selama masih ada soal, tombolnya tetap tidak ada.
+   *
+   * **Menunda menekannya tidak merugikan.** Lamanya pengerjaan dihitung sampai
+   * JAWABAN terakhir, bukan sampai tombol ini ditekan — lihat catatan
+   * `waktuPengerjaanDetik` di `scoring/kraepelin-grid.ts`.
+   */
 
   const menit = Math.floor(sisa / 60);
   const detik = sisa % 60;
@@ -710,9 +725,36 @@ export default function KraepelinGridRunner({
       ) : null}
 
       {habis || menutup ? (
-        <p className="rounded-lg border border-slate-200 bg-white p-6 text-center text-sm text-slate-600">
-          {habis ? 'Semua soal sudah dikerjakan.' : 'Waktu selesai.'} Sedang mengirim…
-        </p>
+        <div className="rounded-lg border border-slate-200 bg-white p-6 text-center">
+          {menutup ? (
+            <p className="text-sm text-slate-600">
+              {habis ? 'Semua soal sudah dikerjakan.' : 'Waktu selesai.'} Sedang mengirim…
+            </p>
+          ) : (
+            <>
+              <p className="text-sm font-semibold text-slate-800">
+                Semua soal sudah dikerjakan.
+              </p>
+              <p className="mt-1 text-sm text-slate-600">
+                Tidak ada soal yang tersisa. Tekan tombol di bawah untuk mengirim jawaban Anda.
+              </p>
+              <button
+                type="button"
+                onClick={() => void kirim()}
+                className="mt-4 rounded-lg bg-brand-600 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700"
+              >
+                Kirim jawaban
+              </button>
+              {/* Ditulis apa adanya: yang menunda menekannya tidak kehilangan
+                  apa pun, dan tanpa kalimat ini sebagian orang akan menekan
+                  buru-buru karena mengira waktunya masih berjalan. */}
+              <p className="mt-3 text-xs text-slate-500">
+                Waktu pengerjaan Anda sudah berhenti dihitung pada jawaban terakhir tadi —
+                menunggu sebentar di layar ini tidak mengurangi nilai.
+              </p>
+            </>
+          )}
+        </div>
       ) : (
         <>
           {/* Aba-abanya DIUCAPKAN, dan layar tidak mengatakan apa pun tentang
@@ -838,9 +880,13 @@ export default function KraepelinGridRunner({
           kirim dan tidak menemukannya akan mengira halamannya belum termuat
           penuh, lalu menghabiskan waktunya mencari-cari.
         */}
-        {tanpaWaktu ? (
+        {tanpaWaktu && !habis && !menutup ? (
           /**
-           * SIMULASI: satu-satunya jalan keluar.
+           * SIMULASI: satu-satunya jalan keluar SELAMA masih ada soal.
+           *
+           * Begitu soalnya habis, tombol "Kirim jawaban" di atas sudah jadi
+           * jalan keluarnya — dua tombol yang mengerjakan hal yang sama di satu
+           * layar membuat orang mengira keduanya berbeda.
            *
            * Pada tes yang sungguhan tidak ada tombol kirim — tesnya berhenti
            * sendiri saat delapan menitnya habis. Di simulasi waktunya memang

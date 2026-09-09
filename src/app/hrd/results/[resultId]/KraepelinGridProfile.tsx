@@ -38,6 +38,20 @@ const KANAN = 16;
 const ATAS = 16;
 const BAWAH = 34;
 
+/**
+ * Detik jadi "7 menit 12 detik".
+ *
+ * Detiknya tetap disebut, tidak dibulatkan ke menit: pembanding jumlah aba-aba
+ * dihitung dari detiknya, jadi angka yang dibulatkan tidak bisa dicocokkan lagi
+ * dengan lembar kerja HRD.
+ */
+function tulisDurasi(detik: number): string {
+  const m = Math.floor(detik / 60);
+  const d = detik % 60;
+  if (m === 0) return `${d} detik`;
+  return d === 0 ? `${m} menit` : `${m} menit ${d} detik`;
+}
+
 export function KraepelinGridProfile({
   segmen,
   jumlahSoal,
@@ -57,6 +71,8 @@ export function KraepelinGridProfile({
   benarDinilai,
   salahDinilai,
   koreksiPindah = false,
+  waktuPengerjaanDetik,
+  kehabisanSoal = false,
   normaNama,
   normaVersi,
 }: {
@@ -90,6 +106,18 @@ export function KraepelinGridProfile({
   benarDinilai?: number;
   salahDinilai?: number;
   koreksiPindah?: boolean;
+  /**
+   * Berapa lama kandidat BENAR-BENAR mengerjakan, detik.
+   *
+   * Diminta HRD (8 September 2026) supaya jumlah pindah dan lamanya pengerjaan
+   * bisa dicocokkan tangan dengan lembar kerjanya. Sejak formula v3 ia bukan
+   * sekadar keterangan: dari angka inilah "penanda seharusnya" diturunkan.
+   *
+   * Boleh kosong — hasil yang dihitung sebelum kolom ini ada tidak memilikinya.
+   */
+  waktuPengerjaanDetik?: number;
+  /** Seluruh soal habis sebelum waktunya. Membedakan "cepat" dari "kehabisan waktu". */
+  kehabisanSoal?: boolean;
   normaNama: string | null;
   normaVersi: number | null;
 }) {
@@ -268,6 +296,39 @@ export function KraepelinGridProfile({
         <Angka label="Salah" nilai={String(salah)} />
         <Angka label="Persen benar" nilai={`${akurasi}%`} catatan="dari yang dikerjakan" />
       </div>
+
+      {/**
+       * Lamanya pengerjaan berdiri SENDIRI, tidak diselipkan di antara empat
+       * angka di atas.
+       *
+       * Sebabnya bukan kerapian: sejak formula v3, angka inilah yang menentukan
+       * berapa kali PINDAH yang "seharusnya" terjadi — jadi ia bukan keterangan
+       * tambahan melainkan salah satu dasar hitungannya. HRD memakai baris ini
+       * untuk mencocokkan tangan dengan lembar kerjanya: lama pengerjaan,
+       * jumlah aba-aba, dan jumlah pindah yang benar-benar terjadi, berjajar.
+       */}
+      {waktuPengerjaanDetik === undefined ? null : (
+        <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm">
+            <span className="text-slate-600">
+              Lama mengerjakan{' '}
+              <strong className="text-slate-900">{tulisDurasi(waktuPengerjaanDetik)}</strong>
+            </span>
+            <span className="text-slate-600">
+              Aba-aba berbunyi <strong className="text-slate-900">{penandaSeharusnya ?? '—'}</strong>{' '}
+              kali
+            </span>
+            <span className="text-slate-600">
+              PINDAH ditekan <strong className="text-slate-900">{jumlahPindah}</strong> kali
+            </span>
+          </div>
+          <p className="mt-1.5 text-xs text-slate-500">
+            {kehabisanSoal
+              ? 'Seluruh soal habis sebelum waktunya. Karena itu jumlah aba-aba yang dibandingkan mengikuti lamanya ia mengerjakan, bukan 8 menit penuh.'
+              : 'Waktunya habis, jadi jumlah aba-aba yang dibandingkan sama dengan tes penuh.'}
+          </p>
+        </div>
+      )}
 
       {adaGrafik ? (
         <>
@@ -450,6 +511,10 @@ export function KraepelinGridProfile({
         <Baris label="Belum dibuka" nilai={String(belumDijawab)} />
         <Baris label="Soal hangus jadi penanda" nilai={`${jumlahPindah}`} />
         <Baris label="Jumlah bagian" nilai={String(Math.max(1, segmen.length))} />
+        <Baris
+          label="Lama mengerjakan"
+          nilai={waktuPengerjaanDetik === undefined ? '—' : tulisDurasi(waktuPengerjaanDetik)}
+        />
       </dl>
 
       <p className="mt-4 rounded border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">

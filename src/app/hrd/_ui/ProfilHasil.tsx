@@ -94,6 +94,12 @@ export function ProfilHasil({ tes }: { tes: TestUntukProfil }) {
           summary.salahDinilai === undefined ? undefined : Number(summary.salahDinilai)
         }
         koreksiPindah={summary.koreksiPindah === true}
+        waktuPengerjaanDetik={
+          typeof summary.waktuPengerjaanDetik === 'number'
+            ? summary.waktuPengerjaanDetik
+            : undefined
+        }
+        kehabisanSoal={summary.kehabisanSoal === true}
         normaNama={typeof summary.normaNama === 'string' ? summary.normaNama : null}
         normaVersi={typeof summary.normaVersi === 'number' ? summary.normaVersi : null}
       />

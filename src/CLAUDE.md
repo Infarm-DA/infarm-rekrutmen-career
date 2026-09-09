@@ -506,6 +506,55 @@ Kecepatan jadi salah **tanpa memunculkan error apa pun**. Ketiganya ada di
 | `KECEPATAN` | jumlah jawaban **benar**, dikoreksi selisih pindah | makin banyak makin tinggi |
 | `KETELITIAN` | jumlah jawaban **salah**, dikoreksi selisih pindah | makin **sedikit** makin tinggi |
 
+##### Pembandingnya mengikuti LAMANYA PENGERJAAN — formula v3 (8 September 2026)
+
+Keputusan HRD. Yang berubah dari v2 **hanya satu angka**: berapa kali PINDAH
+yang "seharusnya" terjadi.
+
+| Kandidat | Pembanding | Perhitungan |
+|---|---|---|
+| Waktunya habis (8 menit) | **31** | **sama persis dengan v2** |
+| Seluruh 130 soal habis lebih cepat | mengikuti waktunya | koreksinya sama |
+
+v2 selalu memakai 31, diturunkan dari 8 menit penuh — jadi kandidat yang
+menghabiskan seluruh bank soal di menit kelima dihukum sebanyak aba-aba yang
+**tidak pernah sempat berbunyi**. Itu menghukum kecepatan, padahal kecepatan
+salah satu dari dua hal yang diukur tes ini.
+
+**Koreksinya sendiri TIDAK berubah**, dan itu yang menutup celahnya: kekurangan
+tetap memindahkan benar → salah, kelebihan tetap hanya menambah salah. Yang
+bergeser cuma titik nolnya. Kandidat yang tidak menekan sama sekali lalu ngebut
+tetap kekurangan sebanyak aba-aba yang ia abaikan — `verify:kraepelin-grid`
+menguncinya sebagai pemeriksaan tersendiri.
+
+**Pembandingnya = jumlah aba-aba yang BENAR-BENAR BERBUNYI**, yaitu
+`min(31, floor(waktu / tempo))` — bukan "jumlah bagian dikurangi satu". Bedanya
+cuma pada detik yang tepat kelipatan tempo, tapi arahnya menentukan: dengan cara
+ini kandidat yang menekan PINDAH setiap kali aba-aba berbunyi **selalu** mendapat
+kekurangan nol. Rumus yang meleset satu dari jumlah aba-aba menghukum kandidat
+yang menurut sempurna.
+
+Perhatikan bahwa ini **menyimpang satu angka dari contoh yang disebut HRD**
+("7 menit → maks 27"). Pada detik ke-420 tepat, aba-aba sudah berbunyi 28 kali,
+jadi pembandingnya 28; angka 27 berlaku untuk detik 405–419. Sudah diangkat ke
+HRD beserta alasannya.
+
+###### Lamanya pengerjaan: dari mana dihitung
+
+`ScoringInput.mulaiPada` (jam server saat "Mulai" ditekan) ditambahkan untuk ini.
+Lamanya dihitung sampai **jawaban TERAKHIR**, bukan sampai tombol Kirim ditekan —
+kalau dari tombol, kandidat yang ragu beberapa menit sebelum menekannya mendapat
+pembanding yang lebih besar lalu dihukum karena keraguannya.
+
+Yang **waktunya habis** memakai lamanya tes apa adanya (480 detik), bukan waktu
+jawaban terakhirnya: kandidat yang jawaban terakhirnya tersimpan pada detik
+ke-470 tetap mengerjakan 8 menit penuh — sepuluh detik terakhir memang tidak ada
+yang bisa dikerjakan lagi. Bedanya dibaca dari `kehabisanSoal`, yaitu apakah
+seluruh 130 soal sudah dilewati.
+
+Attempt tanpa `mulaiPada` **jatuh kembali ke pembanding penuh** (= v2). Menebak
+di sini berarti mengarang angka yang menentukan nilai orang.
+
 ##### Perpindahan MANUAL & koreksi selisih pindah — formula v2 (28 Agustus 2026)
 
 Sejak 28 Agustus 2026 **kandidat sendiri yang menekan tombol PINDAH**. Aba-abanya
@@ -628,8 +677,16 @@ lembar itu.
 
 Kolom `skorNol`, `selisihPindah`, dan `totalSalah` **tetap dihitung dan
 ditampilkan** supaya hasil di layar bisa disandingkan dengan Excel HRD.
-`penandaSeharusnya` diturunkan dari config (`durasiTesDetik / tempoDetik - 1`),
-bukan ditulis 31.
+`penandaSeharusnya` diturunkan dari config, bukan ditulis 31 — dan sejak v3 ia
+mengikuti **lamanya pengerjaan**, bukan lamanya tes. Lihat "Pembandingnya
+mengikuti LAMANYA PENGERJAAN" di atas.
+
+**Lamanya pengerjaan DITAMPILKAN di kartu hasil** (permintaan HRD, 8 September
+2026): satu baris berisi lama mengerjakan · berapa kali aba-aba berbunyi · berapa
+kali PINDAH ditekan, berjajar supaya bisa langsung disandingkan dengan lembar
+kerja HRD. Ia berdiri sendiri, tidak diselipkan di antara empat angka ringkasan:
+sejak v3 angka itu bukan keterangan tambahan melainkan **salah satu dasar
+hitungannya**.
 
 Akibat yang harus diingat: **untuk angka mentah yang sama, nilai Ketelitian di
 aplikasi bisa berbeda dari hitungan Excel.** Contoh baris HRD (85 benar, 30
@@ -748,9 +805,21 @@ Hal lain yang perlu diingat:
 - **Melanjutkan setelah putus memakai jam SERVER** (`terpakaiDetik`), bukan
   mulai dari nol. Kalau dari nol, menutup browser jadi cara mendapat waktu
   tambahan.
-- **TIDAK ADA TOMBOL KIRIM** (2 September 2026, keputusan HRD — menggantikan
-  "Berhenti & kirim" yang sebelumnya selalu tersedia). Tes berhenti sendiri saat
-  waktunya habis, sama seperti CFIT.
+- **TIDAK ADA TOMBOL KIRIM SELAMA MASIH ADA SOAL** (2 September 2026, keputusan
+  HRD — menggantikan "Berhenti & kirim" yang sebelumnya selalu tersedia). Tes
+  berhenti sendiri saat waktunya habis, sama seperti CFIT.
+
+  **Satu pengecualian sejak 8 September 2026**: begitu soal ke-130 selesai,
+  tombol **"Kirim jawaban"** muncul. Ini bukan pengembalian tombol yang dibuang —
+  yang itu selalu tersedia dan berarti "buang sisa waktu saya"; yang ini baru ada
+  ketika tidak ada satu soal pun tersisa, jadi tidak ada yang bisa dibuang.
+  Sebelumnya layar langsung menutup dan mengirim sendiri, dan berhenti tanpa satu
+  pun tombol yang pernah ditekan terbaca seperti tes yang putus di tengah.
+
+  Layar itu **mengatakan** bahwa menunda menekannya tidak merugikan — dan itu
+  benar karena lamanya pengerjaan dihitung sampai jawaban terakhir, bukan sampai
+  tombolnya ditekan. Tanpa kalimat itu sebagian orang menekan buru-buru karena
+  mengira waktunya masih berjalan.
 
   Sebabnya bukan kerapian layar: Kecepatan diukur dari berapa banyak yang
   dikerjakan dalam delapan menit yang **sama untuk semua orang**, dan tombol

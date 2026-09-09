@@ -251,7 +251,7 @@ async function main() {
 
   const kraepelinKotak = await prisma.testDefinition.upsert({
     where: { code_version: { code: 'KRAEPELIN_KOTAK', version: 1 } },
-    update: { formulaVersion: 'v2', instructions: petunjukKraepelinKotak },
+    update: { formulaVersion: 'v3', instructions: petunjukKraepelinKotak },
     create: {
       code: 'KRAEPELIN_KOTAK',
       name: 'Tes Kraepelin',
@@ -275,10 +275,15 @@ async function main() {
        */
       durationSeconds: 11 * 60,
       scoringMethod: ScoringMethod.KRAEPELIN_GRID_ACCURACY,
-      // v2 = perpindahan MANUAL beserta koreksi selisih pindah (keputusan HRD,
-      // 28 Agustus 2026). v1 ditinggalkan di registry, tidak dihapus, supaya
-      // hasil yang pernah dihitung dengannya tetap bisa dihitung ulang sama.
-      formulaVersion: 'v2',
+      // v3 = seperti v2 (perpindahan MANUAL beserta koreksi selisih pindah,
+      // keputusan HRD 28 Agustus 2026), TAPI angka pembandingnya mengikuti
+      // LAMANYA PENGERJAAN alih-alih 8 menit penuh — keputusan HRD 8 September
+      // 2026. Untuk kandidat yang waktunya habis keduanya sama persis; yang
+      // berbeda hanya yang menghabiskan seluruh soal lebih cepat.
+      //
+      // v1 dan v2 ditinggalkan di registry, tidak dihapus, supaya hasil yang
+      // pernah dihitung dengannya tetap bisa dihitung ulang persis sama.
+      formulaVersion: 'v3',
       instructions: petunjukKraepelinKotak,
       config: {
         scoreSets: ['MAIN'],

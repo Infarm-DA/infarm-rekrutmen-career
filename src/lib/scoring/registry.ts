@@ -4,7 +4,11 @@ import { scoreCfit } from './cfit';
 import { scoreDisc } from './disc';
 import { scoreBelbin } from './belbin';
 import { scoreKraepelin } from './kraepelin';
-import { scoreKraepelinGrid, scoreKraepelinGridV2 } from './kraepelin-grid';
+import {
+  scoreKraepelinGrid,
+  scoreKraepelinGridV2,
+  scoreKraepelinGridV3,
+} from './kraepelin-grid';
 import { scorePapi } from './papi';
 
 /**
@@ -45,6 +49,10 @@ const engines: Partial<Record<ScoringMethod, Record<string, ScoringEngine>>> = {
   [ScoringMethod.KRAEPELIN_GRID_ACCURACY]: {
     v1: scoreKraepelinGrid,
     v2: scoreKraepelinGridV2,
+    // v3 sama persis dengan v2 untuk kandidat yang waktunya habis. Bedanya cuma
+    // pada yang menghabiskan seluruh soal lebih cepat: pembandingnya mengikuti
+    // lamanya pengerjaan, bukan 8 menit penuh. Lihat mesinnya.
+    v3: scoreKraepelinGridV3,
   },
   // CFIT — jumlah benar diubah jadi IQ lewat tabel norma. Sebagian soal punya
   // lebih dari satu kunci; menjawab salah satunya sudah dihitung benar.

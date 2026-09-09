@@ -111,6 +111,22 @@ export type ScoringInput = {
   /** Parameter dari test_definitions.config. */
   config: Record<string, unknown> | null;
 
+  /**
+   * Jam SERVER saat kandidat menekan "Mulai" pada test ini.
+   *
+   * Dipakai Kraepelin bentuk kotak sejak formula v3 (8 September 2026): berapa
+   * aba-aba "pindah" yang seharusnya terdengar diturunkan dari **berapa lama
+   * kandidat benar-benar mengerjakan**, bukan dari lamanya tes menurut
+   * rancangan. Tanpa titik mulai ini, lamanya pengerjaan tidak bisa dihitung
+   * dari apa pun — `answeredAt` sendirian cuma memberi tahu kapan jawaban
+   * terakhir tersimpan, bukan sudah berapa lama ia bekerja.
+   *
+   * Opsional, dan engine lain mengabaikannya. Attempt yang tidak punya (dibuat
+   * sebelum bidang ini ada, atau belum dimulai) membuat v3 jatuh kembali ke
+   * lamanya tes menurut config — yaitu perilaku v2.
+   */
+  mulaiPada?: Date | null;
+
   /** Rumus penentuan No Profil, urut menaik. Null kalau belum diimport. */
   profileRules?: Array<{ ruleNumber: number; expression: unknown }> | null;
 
