@@ -772,9 +772,6 @@ console.log('\nSoal diacak per kandidat');
 }
 
 
-console.log(`\n${lolos} lolos, ${gagal} gagal.\n`);
-if (gagal > 0) process.exit(1);
-
 // ---------------------------------------------------------------------------
 // v3 — pembandingnya mengikuti LAMANYA PENGERJAAN (8 September 2026)
 // ---------------------------------------------------------------------------
@@ -838,25 +835,79 @@ function jalankanV3(
   });
 }
 
+/**
+ * v2 dengan bahan yang SAMA PERSIS, supaya bedanya bisa disandingkan baris demi
+ * baris. Lamanya pengerjaan tidak disebut karena v2 memang tidak membacanya.
+ */
+function jalankanV2(benar: number, salah: number, pindah: number) {
+  const s = '1_ 2_ 1 / 2 3 4 / 5 6 7';
+  const jawaban: Jawaban[] = [
+    ...Array.from({ length: benar }, () => 3 as Jawaban),
+    ...Array.from({ length: salah }, () => 4 as Jawaban),
+    ...Array.from({ length: pindah }, () => 'PINDAH' as Jawaban),
+  ];
+  const items = jawaban.map((_, i) => ({
+    id: `item-${i + 1}`,
+    itemNumber: i + 1,
+    payload: kotakDari(s),
+    options: [],
+  }));
+  const responses: ScoringInput['responses'] = jawaban.map((j, i) => ({
+    testItemId: `item-${i + 1}`,
+    itemNumber: i + 1,
+    answer: j === 'PINDAH' ? { pindah: true } : { angka: j as number },
+    isLate: false,
+    answeredAt: null,
+  }));
+
+  return scoreKraepelinGridV2({
+    items,
+    responses,
+    config: CONFIG,
+    mulaiPada: null,
+    norm: NORMA,
+    profileRules: null,
+    dimensionRefs: null,
+    profiles: null,
+  });
+}
+
 const ringkas = (h: ReturnType<typeof scoreKraepelinGridV3>) =>
   h.summary as Record<string, unknown>;
 
-console.log('\nv3 — waktunya HABIS: sama persis dengan v2\n');
+console.log('\nv3 — waktunya HABIS: PEMBANDINGNYA sama dengan v2\n');
 {
   /**
-   * Ini pemeriksaan terpenting di seluruh bagian ini. HRD menetapkan bahwa
-   * kandidat yang mengerjakan 8 menit penuh tetap memakai perhitungan yang
-   * sekarang — jadi v3 tidak boleh menggeser satu angka pun untuk mereka.
+   * Yang dijaga di sini PEMBANDINGNYA, bukan seluruh angkanya.
+   *
+   * Kalimat lama di tempat ini — "v3 tidak boleh menggeser satu angka pun untuk
+   * kandidat yang mengerjakan 8 menit penuh" — benar untuk keputusan 8
+   * September 2026, yang memang cuma menyentuh cara pembandingnya dihitung.
+   * Keputusan 9 September 2026 menambah yang kedua: **jumlah benar berhenti
+   * dikurangi**, dan itu berlaku untuk SEMUA kandidat, termasuk yang waktunya
+   * habis. Jadi Kecepatan v3 memang boleh berbeda dari v2 di sini.
+   *
+   * Yang tetap harus sama: pembandingnya (31), jumlah salah, dan Ketelitian —
+   * ketiganya tidak disentuh keputusan mana pun.
    */
   const v2 = jalankanBanyakV2(60, 8, 25);
   const v3 = jalankanV3(60, 8, 25, 480, 37);
   sama('pembandingnya tetap 31', Number(ringkas(v3).penandaSeharusnya), 31);
-  sama('benar dinilai sama dengan v2', ringkas(v3).benarDinilai, ringkas(v2).benarDinilai);
   sama('salah dinilai sama dengan v2', ringkas(v3).salahDinilai, ringkas(v2).salahDinilai);
-  sama('Kecepatan sama dengan v2', skor(v3, 'KECEPATAN'), skor(v2, 'KECEPATAN'));
   sama('Ketelitian sama dengan v2', skor(v3, 'KETELITIAN'), skor(v2, 'KETELITIAN'));
   sama('ditandai bukan kehabisan soal', ringkas(v3).kehabisanSoal, false);
   sama('lamanya pengerjaan = lamanya tes', Number(ringkas(v3).waktuPengerjaanDetik), 480);
+
+  // Di sinilah keputusan 9 September 2026 terlihat: kekurangan 6 kali menekan
+  // membuat v2 menilai 54, sedangkan v3 tetap menilai 60 jawaban benar yang
+  // memang dikerjakannya. Hukumannya pindah seluruhnya ke Ketelitian.
+  sama('v2 mengurangi benar jadi 54', ringkas(v2).benarDinilai, 54);
+  sama('v3 TIDAK mengurangi, tetap 60', ringkas(v3).benarDinilai, 60);
+  // `skor()` membaca angka MENTAH yang dicocokkan ke norma, bukan skala 1-7.
+  sama('dasar Kecepatan v2 = 54', skor(v2, 'KECEPATAN'), 54);
+  sama('dasar Kecepatan v3 = 60', skor(v3, 'KECEPATAN'), 60);
+  sama('skala Kecepatan v2 -> 1', skala(v2, 'KECEPATAN'), 1);
+  sama('skala Kecepatan v3 -> 2', skala(v3, 'KECEPATAN'), 2);
 }
 
 console.log('\nv3 — selesai lebih CEPAT: pembandingnya mengecil\n');
@@ -909,24 +960,50 @@ console.log('\nv3 — akibat pembulatan ke bawah: diketahui dan diterima HRD\n')
   sama('kelebihan TIDAK mengurangi benar', ringkas(patuh).benarDinilai, 60);
 }
 
-console.log('\nv3 — celah "jangan menekan sama sekali" TETAP tertutup\n');
+console.log('\nv3 — jumlah benar TIDAK PERNAH dikurangi (9 September 2026)\n');
 {
   /**
-   * Yang paling mudah rusak kalau suatu hari koreksinya ikut dimatikan untuk
-   * kandidat cepat. Tanpa koreksi, mengabaikan seluruh aba-aba lalu ngebut jadi
-   * cara terbaik mengerjakan tes ini — persis yang ditutup keputusan
-   * 28 Agustus 2026.
+   * Keputusan HRD, dan ia membalik salah satu bagian v2.
+   *
+   * KECEPATAN mengukur berapa soal yang dikerjakan dengan benar — angka itu
+   * tidak berubah karena hal lain. Selisih pindah, ke arah mana pun, hanya
+   * menambah jumlah SALAH, jadi yang meleset menekan dihukum di skala yang
+   * memang mengukurnya: KETELITIAN.
+   *
+   * Yang ditukar disebutkan terang-terangan: menekan PINDAH membuang satu soal,
+   * dan sejak sini tidak ada lagi yang menyeimbangkannya di sisi Kecepatan.
+   * Kandidat di bawah menjawab 120 benar tanpa menekan sama sekali, dan
+   * Kecepatannya memang dinilai dari 120 — bukan 101 seperti pada v2. Yang
+   * menahannya Ketelitian, yang jatuh ke nilai terendah.
+   *
+   * Syarat yang membuatnya bisa diterima, dan ia sudah dipenuhi layar: kedua
+   * skala SELALU ditampilkan berpasangan di kartu hasil. Kalau suatu hari ada
+   * layar yang menampilkan Kecepatan sendirian, keputusan ini harus ditinjau
+   * ulang lebih dulu.
    */
-  const curang = jalankanV3(120, 0, 0, 300);
-  sama('pembandingnya 19', Number(curang.summary.penandaSeharusnya), 19);
-  sama('benar dikurangi 19', ringkas(curang).benarDinilai, 101);
-  sama('salah ditambah 19', ringkas(curang).salahDinilai, 19);
+  const abai = jalankanV3(120, 0, 0, 300);
+  sama('pembandingnya 19', Number(abai.summary.penandaSeharusnya), 19);
+  sama('benar TIDAK dikurangi', ringkas(abai).benarDinilai, 120);
+  sama('salah ditambah 19', ringkas(abai).salahDinilai, 19);
+  sama('benar mentahnya tetap terbaca', Number(abai.summary.benar), 120);
 
-  // Kelebihan tetap hanya menambah salah, tidak mengurangi benar — arah yang
-  // sama dengan v2, dan itu memang keputusan HRD 28 Agustus 2026.
+  // Kelebihan juga tidak pernah mengurangi benar — arahnya tidak berubah sejak
+  // v2, hanya kekurangan yang berhenti mengurangi.
   const lebih = jalankanV3(60, 3, 25, 300);
   sama('kelebihan tidak mengurangi benar', ringkas(lebih).benarDinilai, 60);
   sama('kelebihan menambah salah', ringkas(lebih).salahDinilai, 3 + 6);
+}
+
+console.log('\nv2 TIDAK ikut berubah — hasil lamanya tetap bisa dihitung ulang\n');
+{
+  /**
+   * Perubahan 9 September 2026 hanya menyentuh v3. v2 harus tetap mengurangi
+   * jumlah benar, karena hasil yang pernah dihitung dengannya wajib bisa
+   * dihitung ulang persis sama — itu seluruh gunanya rumusnya berversi.
+   */
+  const v2 = jalankanV2(120, 0, 0);
+  sama('v2: benar tetap dikurangi 31', ringkas(v2).benarDinilai, 89);
+  sama('v2: salah tetap ditambah 31', ringkas(v2).salahDinilai, 31);
 }
 
 console.log('\nv3 — tanpa titik mulai, jatuh kembali ke perilaku v2\n');
@@ -939,3 +1016,30 @@ console.log('\nv3 — tanpa titik mulai, jatuh kembali ke perilaku v2\n');
   const tanpa = jalankanV3(80, 5, 27, 419, 0, false);
   sama('pembandingnya kembali 31', Number(ringkas(tanpa).penandaSeharusnya), 31);
 }
+
+console.log('\nSoal yang TIDAK DICAPAI tidak dihitung apa-apa\n');
+{
+  /**
+   * Ditetapkan HRD 9 September 2026, dan ini angka pertama dari tiga yang
+   * menyusun hitungannya:
+   *
+   *   soal dicapai - pindah = soal terjawab -> benar + salah
+   *
+   * Kandidat di bawah berjalan sampai soal 89 dari 130: 50 benar, 8 salah,
+   * 31 penanda. Empat puluh satu soal sisanya tidak pernah ia lihat, dan
+   * KEEMPAT PULUH SATU itu tidak boleh menambah jumlah salahnya — kelambatannya
+   * sudah terbaca dari jumlah benarnya yang sedikit, dan menghitungnya dua kali
+   * berarti menghukum orang atas soal yang tidak pernah sampai ke layarnya.
+   */
+  const berhenti = jalankanV3(50, 8, 31, 480, 41);
+  const r = ringkas(berhenti);
+  sama('soal dicapai tercatat', Number(r.soalDicapai), 89);
+  sama('yang belum dibuka dihitung terpisah', Number(r.belumDijawab), 41);
+  sama('benar apa adanya', Number(r.benarDinilai), 50);
+  sama('salah TIDAK ditambah sisa soal', Number(r.salahDinilai), 8);
+  sama('dicapai - pindah = terjawab', Number(r.soalDicapai) - Number(r.jumlahPindah), 58);
+  cek('waktunya habis, bukan kehabisan soal', r.kehabisanSoal === false);
+}
+
+console.log(`\n${lolos} lolos, ${gagal} gagal.\n`);
+if (gagal > 0) process.exit(1);

@@ -193,9 +193,21 @@ export function KraepelinGridProfile({
             Tombol PINDAH ditekan {jumlahPindah} kali dari {penandaSeharusnya ?? '?'} yang
             seharusnya.
           </strong>{' '}
-          Selisihnya ikut menentukan nilai: kekurangan memindahkan sebanyak itu dari benar ke
-          salah, kelebihan menambah salah. Angka mentahnya tetap terbaca di tabel bawah — yang
-          turun bukan hitungannya, melainkan jumlah pindahnya.
+          {dinilaiBenar === benar ? (
+            <>
+              Selisihnya menambah <strong>{selisihPindah}</strong> pada jumlah salah, jadi yang
+              turun <strong>Ketelitian</strong> — bukan Kecepatan. Kecepatannya tetap dinilai dari{' '}
+              {benar} jawaban benar yang memang dikerjakannya. Baca kedua angka itu bersama-sama:
+              Ketelitian rendah di sini berarti aba-abanya banyak yang meleset, bukan jawabannya
+              yang banyak salah.
+            </>
+          ) : (
+            <>
+              Selisihnya ikut menentukan nilai: kekurangan memindahkan sebanyak itu dari benar ke
+              salah, kelebihan menambah salah. Angka mentahnya tetap terbaca di tabel bawah — yang
+              turun bukan hitungannya, melainkan jumlah pindahnya.
+            </>
+          )}
         </p>
       )}
 
@@ -263,7 +275,12 @@ export function KraepelinGridProfile({
         )}
       </details>
 
-      {selisihPindah > 0 ? (
+      {/* Hanya v1 (perpindahan OTOMATIS). Di sana selisih pindah memang tidak
+          menyentuh nilai, jadi kalimat "nilainya tidak dikurangi" benar. Pada
+          v2/v3 ia menyesatkan — kotak amber di atas yang bicara, dan dua
+          keterangan yang berlawanan di satu layar membuat keduanya berhenti
+          dipercaya. */}
+      {!koreksiPindah && selisihPindah > 0 ? (
         <p className="mt-3 rounded border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
           {soalTerakhir >= jumlahSoal ? (
             <>
@@ -296,6 +313,33 @@ export function KraepelinGridProfile({
         <Angka label="Salah" nilai={String(salah)} />
         <Angka label="Persen benar" nilai={`${akurasi}%`} catatan="dari yang dikerjakan" />
       </div>
+
+      {/**
+       * Rantai tiga angka yang menyusun seluruh hitungannya, ditulis sebagai
+       * satu kalimat yang bisa dicocokkan tangan (permintaan HRD, 9 September
+       * 2026):
+       *
+       *   soal dicapai − pindah = soal terjawab
+       *
+       * Tanpa baris ini, "Dikerjakan 58 dari 130" di atas terbaca seolah 72
+       * soal dijawab salah — padahal 41 di antaranya tidak pernah sampai ke
+       * layar kandidat, dan memang tidak dihitung apa-apa.
+       */}
+      {soalTerakhir > 0 && (
+        <p className="mt-2 text-xs text-slate-500">
+          Berjalan sampai soal <strong className="text-slate-700">{soalTerakhir}</strong> dari{' '}
+          {jumlahSoal}; {soalTerakhir} − {jumlahPindah} penanda ={' '}
+          <strong className="text-slate-700">{dikerjakan}</strong> soal terjawab.
+          {soalTerakhir < jumlahSoal && (
+            <>
+              {' '}
+              Sisa {jumlahSoal - soalTerakhir} soal tidak pernah terbuka dan{' '}
+              <strong className="text-slate-700">tidak dihitung apa-apa</strong> — bukan benar,
+              bukan salah.
+            </>
+          )}
+        </p>
+      )}
 
       {/**
        * Lamanya pengerjaan berdiri SENDIRI, tidak diselipkan di antara empat

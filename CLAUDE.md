@@ -503,8 +503,87 @@ Kecepatan jadi salah **tanpa memunculkan error apa pun**. Ketiganya ada di
 
 | Skala | Dihitung dari | Arah |
 |---|---|---|
-| `KECEPATAN` | jumlah jawaban **benar**, dikoreksi selisih pindah | makin banyak makin tinggi |
-| `KETELITIAN` | jumlah jawaban **salah**, dikoreksi selisih pindah | makin **sedikit** makin tinggi |
+| `KECEPATAN` | jumlah jawaban **benar**, apa adanya | makin banyak makin tinggi |
+| `KETELITIAN` | jumlah jawaban **salah** + selisih pindah | makin **sedikit** makin tinggi |
+
+##### TIGA angka soal, bukan dua (9 September 2026)
+
+Ditetapkan HRD, dan angka pertamanya yang selama ini hilang dari penjelasan:
+
+```
+soal DICAPAI    sampai soal ke berapa kandidat berjalan   (mis. 120 dari 130)
+  − PINDAH      soal yang hangus jadi penanda             (mis. 31)
+  = TERJAWAB    dari sini dihitung benar & salah          (mis. 89)
+```
+
+**Soal di atas yang dicapai tidak dihitung apa-apa** — bukan benar, bukan
+salah. Kandidat yang berhenti di soal 120 tidak dibebani sepuluh soal yang
+tidak pernah sampai ke layarnya; kelambatannya sudah terbaca dari jumlah
+benarnya yang sedikit, dan menghitungnya dua kali menghukum orang atas hal yang
+sama.
+
+Angkanya `summary.soalDicapai` (isinya sama dengan `soalTerakhir`), dan kartu
+hasil menuliskan rantainya apa adanya — "berjalan sampai soal 120 dari 130;
+120 − 31 penanda = 89 soal terjawab". Tanpa baris itu, "Dikerjakan 89 dari 130"
+terbaca seolah 41 soal dijawab salah.
+
+##### JUMLAH BENAR TIDAK PERNAH DIKURANGI — formula v3 (9 September 2026)
+
+Keputusan HRD, dan ia **membalik** salah satu bagian v2. Yang berlaku sekarang:
+
+```
+kekurangan = maks(0, seharusnya − jumlahPindah)
+kelebihan  = maks(0, jumlahPindah − seharusnya)
+
+KECEPATAN  <- benar                                    ← apa adanya, SELALU
+KETELITIAN <- salah + kekurangan + kelebihan
+```
+
+| Jumlah pindah | Jumlah benar | Jumlah salah |
+|---|---|---|
+| tepat pembandingnya | apa adanya | apa adanya |
+| **kurang** | **apa adanya** | ditambah kekurangannya |
+| **lebih** | **apa adanya** | ditambah kelebihannya |
+
+Alasannya satu kalimat: **Kecepatan mengukur berapa soal yang dikerjakan dengan
+benar, dan angka itu tidak berubah karena hal lain.** Yang meleset menekan
+PINDAH dihukum di skala yang memang mengukurnya — Ketelitian. Aturannya jadi
+bisa diterangkan ke kandidat tanpa satu pun catatan kaki, dan itu bagian dari
+nilainya: layar simulasi dipakai merekam video instruksi.
+
+**Yang ditukar disebutkan terang-terangan.** Menekan PINDAH MEMBUANG satu soal,
+dan sejak sini tidak ada lagi yang menyeimbangkannya di sisi Kecepatan. Dua
+orang yang sama-sama sampai soal 100 dengan seluruh jawaban benar:
+
+| | menekan 31 kali | tidak menekan sama sekali |
+|---|---|---|
+| Soal terjawab | 69 | 100 |
+| **Kecepatan** | **2** | **7** |
+| **Ketelitian** | **7** | **1** |
+
+Lima tingkat, dan yang mengabaikan aba-aba yang lebih tinggi. Diangkat ke HRD
+9 September 2026 dan **diterima**, dengan satu syarat yang sudah dipenuhi
+layar: **Kecepatan dan Ketelitian SELALU ditampilkan berpasangan**, jadi yang
+mengabaikan aba-aba selalu terbaca lewat Ketelitiannya yang jatuh ke 1.
+
+**Kalau suatu hari ada layar yang menampilkan Kecepatan sendirian, keputusan
+ini harus ditinjau ulang lebih dulu** — bukan layarnya yang ditambal.
+
+Ikutan yang harus diingat: **batas 99 tidak lagi mengikat jumlah benar.**
+Sebelumnya `benar − kekurangan` menahannya persis di 99; sekarang angka di atas
+99 mungkin, dan engine memunculkan peringatan yang menyebut bahwa skalanya
+sudah tidak membedakan di rentang itu. Skornya tetap 7 dan tetap sah — 99 pun
+sudah masuk "98 ke atas".
+
+Kalau nanti perlu ditutup, yang **tidak** benar mengembalikan `benar −
+kekurangan` (ia menghukum dua kali pada kandidat yang jawabannya banyak salah).
+Yang benar membatasi di "yang bisa dijawab kalau ia menurut":
+`min(benar, soalDicapai − penandaSeharusnya)`. Sudah dibahas 9 September 2026
+dan **tidak** dipilih, karena tidak bisa diterangkan dalam satu kalimat.
+
+**v2 TIDAK ikut berubah** — ia tetap mengurangi jumlah benar, dan
+`verify:kraepelin-grid` menguncinya dari kedua arah. Itu seluruh guna rumusnya
+berversi.
 
 ##### Pembandingnya mengikuti LAMANYA PENGERJAAN — formula v3 (8 September 2026)
 
@@ -521,11 +600,11 @@ menghabiskan seluruh bank soal di menit kelima dihukum sebanyak aba-aba yang
 **tidak pernah sempat berbunyi**. Itu menghukum kecepatan, padahal kecepatan
 salah satu dari dua hal yang diukur tes ini.
 
-**Koreksinya sendiri TIDAK berubah**, dan itu yang menutup celahnya: kekurangan
-tetap memindahkan benar → salah, kelebihan tetap hanya menambah salah. Yang
-bergeser cuma titik nolnya. Kandidat yang tidak menekan sama sekali lalu ngebut
-tetap kekurangan sebanyak aba-aba yang ia abaikan — `verify:kraepelin-grid`
-menguncinya sebagai pemeriksaan tersendiri.
+Kalimat lama di sini — "koreksinya sendiri TIDAK berubah: kekurangan tetap
+memindahkan benar → salah" — **sudah tidak berlaku sejak 9 September 2026**.
+Kekurangan sekarang hanya menambah jumlah salah; lihat "JUMLAH BENAR TIDAK
+PERNAH DIKURANGI" di atas. Yang tetap benar dari kalimat itu cuma bagian
+kelebihannya.
 
 **Pembandingnya `floor(waktu ÷ tempo) − 1`**, dibatasi 31 — rumus yang sama
 dengan yang menghasilkan 31 untuk tes penuh, hanya dengan lamanya pengerjaan
@@ -585,6 +664,12 @@ Attempt tanpa `mulaiPada` **jatuh kembali ke pembanding penuh** (= v2). Menebak
 di sini berarti mengarang angka yang menentukan nilai orang.
 
 ##### Perpindahan MANUAL & koreksi selisih pindah — formula v2 (28 Agustus 2026)
+
+> **Bagian ini menerangkan v2, yang sudah DITINGGALKAN.** Ia tetap di sini
+> karena hasil yang pernah dihitung dengannya wajib bisa dihitung ulang persis
+> sama. Untuk yang berlaku sekarang, baca "JUMLAH BENAR TIDAK PERNAH DIKURANGI"
+> di atas — **kekurangan pindah tidak lagi mengurangi jumlah benar.**
+
 
 Sejak 28 Agustus 2026 **kandidat sendiri yang menekan tombol PINDAH**. Aba-abanya
 tetap dari mesin tiap `tempoDetik`, tapi yang menekan orangnya — persis seperti

@@ -148,6 +148,29 @@ type Aturan = {
    * lebih cepat.
    */
   waktuMenyesuaikan: boolean;
+  /**
+   * Kekurangan pindah ikut MENGURANGI jumlah benar (v2), atau hanya menambah
+   * jumlah salah (v3, 9 September 2026 — keputusan HRD).
+   *
+   * `true` = v2. Kekurangan memindahkan benar -> salah, supaya kandidat yang
+   * mengabaikan aba-aba tidak menembus 99 lewat soal yang semestinya hangus.
+   *
+   * `false` = v3. **Jumlah benar apa adanya, selalu.** Yang diukur Kecepatan
+   * adalah berapa soal yang benar-benar dikerjakan dengan benar, dan angka itu
+   * tidak berubah karena hal lain. Kekurangan maupun kelebihan tetap menambah
+   * jumlah salah — jadi yang mengabaikan aba-aba tetap dihukum, tapi di skala
+   * yang memang mengukurnya: KETELITIAN.
+   *
+   * Ikutannya yang harus disadari: menekan PINDAH membuang satu soal, dan
+   * sejak v3 tidak ada lagi yang menyeimbangkannya di sisi Kecepatan. Dua orang
+   * yang sama-sama sampai soal 100 bisa berbeda lima tingkat Kecepatan-nya
+   * hanya karena yang satu menekan 31 kali dan yang lain tidak sama sekali.
+   * Diangkat ke HRD 9 September 2026 dan diterima, dengan syarat yang sudah
+   * dipenuhi layar: **Kecepatan dan Ketelitian selalu ditampilkan berpasangan**,
+   * jadi yang mengabaikan aba-aba selalu terbaca lewat Ketelitiannya yang
+   * jatuh. Jangan memasang pengurangan itu kembali tanpa menanyakannya.
+   */
+  benarDikoreksi: boolean;
 };
 
 function hitungKraepelinGrid(input: ScoringInput, aturan: Aturan): ScoringResult {
@@ -453,10 +476,13 @@ function hitungKraepelinGrid(input: ScoringInput, aturan: Aturan): ScoringResult
   /**
    * Angka mentah yang benar-benar dicocokkan ke tabel norma.
    *
-   * Pada v1 keduanya apa adanya. Pada v2 koreksi pindah dipakai — lihat catatan
-   * panjang di atas.
+   * Jumlah SALAH dikoreksi selisih pindah sejak v2. Jumlah BENAR hanya
+   * dikoreksi di v2; sejak v3 ia apa adanya — lihat `Aturan.benarDikoreksi`.
    */
-  const benarDinilai = aturan.koreksiPindah ? Math.max(0, benar - kekuranganPindah) : benar;
+  const benarDinilai =
+    aturan.koreksiPindah && aturan.benarDikoreksi
+      ? Math.max(0, benar - kekuranganPindah)
+      : benar;
   const salahDinilai = aturan.koreksiPindah ? totalSalah : salah;
 
   /**
@@ -602,13 +628,20 @@ function hitungKraepelinGrid(input: ScoringInput, aturan: Aturan): ScoringResult
               'jatuh saat pengerjaannya sudah selesai — tidak ada soal lagi untuk dipindahkan. ' +
               `Yang mengerjakan penuh dibandingkan dengan ${penandaPenuh ?? '?'}. `
             : '') +
-          `Selisih pindah IKUT menentukan nilai. Penanda seharusnya ` +
-          `${penandaSeharusnya ?? '?'} kali, terjadi ${jumlahPindah} kali — kurang ` +
-          `${kekuranganPindah}, lebih ${kelebihanPindah}. Kekurangan memindahkan sebanyak itu ` +
-          `dari benar ke salah (${benar} - ${kekuranganPindah} = ${benarDinilai}), karena soal ` +
-          'yang terjawab akibat tidak menekan pindah memang tidak pernah jadi haknya. ' +
-          `Kelebihan hanya menambah salah. Jumlah salah dinilai: ${salah} + ${selisihPindah} = ` +
-          `${salahDinilai}.`
+          `Kandidat berjalan sampai soal ${soalTerakhir} dari ${items.length}; sisanya tidak ` +
+          'dihitung apa-apa — bukan benar, bukan salah. Dari soal yang dicapai itu, ' +
+          `${jumlahPindah} hangus jadi penanda PINDAH, jadi yang terjawab ${dikerjakan}. ` +
+          `Penanda seharusnya ${penandaSeharusnya ?? '?'} kali, terjadi ${jumlahPindah} kali — ` +
+          `kurang ${kekuranganPindah}, lebih ${kelebihanPindah}.` +
+          (aturan.benarDikoreksi
+            ? ` Kekurangan memindahkan sebanyak itu dari benar ke salah ` +
+              `(${benar} - ${kekuranganPindah} = ${benarDinilai}), karena soal yang terjawab ` +
+              'akibat tidak menekan pindah memang tidak pernah jadi haknya. Kelebihan hanya ' +
+              'menambah salah.'
+            : ` Jumlah benar dipakai APA ADANYA (${benarDinilai}) — selisih pindah tidak ` +
+              'pernah mengurangi Kecepatan. Kekurangan maupun kelebihan hanya menambah jumlah ' +
+              'salah, jadi yang meleset menekan terbaca lewat Ketelitiannya.') +
+          ` Jumlah salah dinilai: ${salah} + ${selisihPindah} = ${salahDinilai}.`
         : `Angka pembanding lembar kerja HRD, DITAMPILKAN SAJA dan tidak ikut menentukan ` +
           `skor: skor 0 = ${jumlahPindah} + ${salah} = ${skorNol}; selisih pindah = ` +
           `${penandaSeharusnya ?? '?'} - ${jumlahPindah} = ${selisihPindah}; total salah = ` +
@@ -632,9 +665,11 @@ function hitungKraepelinGrid(input: ScoringInput, aturan: Aturan): ScoringResult
         totalSalah,
       },
     },
-    formula: aturan.koreksiPindah
-      ? 'KECEPATAN <- benar - kekuranganPindah; KETELITIAN <- salah + kekuranganPindah + kelebihanPindah'
-      : 'KECEPATAN <- benar; KETELITIAN <- salah',
+    formula: !aturan.koreksiPindah
+      ? 'KECEPATAN <- benar; KETELITIAN <- salah'
+      : aturan.benarDikoreksi
+        ? 'KECEPATAN <- benar - kekuranganPindah; KETELITIAN <- salah + kekuranganPindah + kelebihanPindah'
+        : 'KECEPATAN <- benar; KETELITIAN <- salah + kekuranganPindah + kelebihanPindah',
   });
 
   if (!input.norm) {
@@ -658,17 +693,22 @@ function hitungKraepelinGrid(input: ScoringInput, aturan: Aturan): ScoringResult
      * kandidat yang menjawab 99 soal dengan benar berhak tahu bahwa yang
      * menurunkannya adalah jumlah pindah, bukan hitungannya.
      */
+    const arah =
+      kekuranganPindah > 0 ? `kurang ${kekuranganPindah}` : `lebih ${kelebihanPindah}`;
+    const pembuka =
+      `Tombol PINDAH ditekan ${jumlahPindah} kali dari ${penandaSeharusnya} yang ` +
+      `seharusnya — ${arah}.`;
+
     warnings.push(
-      kekuranganPindah > 0
-        ? `Tombol PINDAH ditekan ${jumlahPindah} kali dari ${penandaSeharusnya} yang ` +
-          `seharusnya — kurang ${kekuranganPindah}. Kekurangan itu memindahkan ` +
-          `${kekuranganPindah} soal dari benar ke salah: Kecepatan dinilai dari ${benarDinilai} ` +
-          `(bukan ${benar}), Ketelitian dari ${salahDinilai} (bukan ${salah}).`
-        : `Tombol PINDAH ditekan ${jumlahPindah} kali dari ${penandaSeharusnya} yang ` +
-          `seharusnya — lebih ${kelebihanPindah}. Kelebihan itu menambah ${kelebihanPindah} ` +
-          `pada jumlah salah: Ketelitian dinilai dari ${salahDinilai} (bukan ${salah}). Jumlah ` +
-          'benar tidak dikurangi — soal yang bisa dijawab memang sudah berkurang dengan ' +
-          'sendirinya.',
+      aturan.benarDikoreksi && kekuranganPindah > 0
+        ? `${pembuka} Kekurangan itu memindahkan ${kekuranganPindah} soal dari benar ke salah: ` +
+          `Kecepatan dinilai dari ${benarDinilai} (bukan ${benar}), Ketelitian dari ` +
+          `${salahDinilai} (bukan ${salah}).`
+        : `${pembuka} Selisih itu menambah ${selisihPindah} pada jumlah salah: Ketelitian ` +
+          `dinilai dari ${salahDinilai} (bukan ${salah}). **Kecepatan tidak terpengaruh** — ` +
+          `ia tetap dinilai dari ${benarDinilai} jawaban benar. Baca kedua angka itu ` +
+          'bersama-sama: Ketelitian yang rendah di sini menandakan aba-aba banyak yang ' +
+          'meleset, bukan jawabannya yang banyak salah.',
     );
   } else if (selisihPindah > 0) {
     /**
@@ -736,17 +776,18 @@ function hitungKraepelinGrid(input: ScoringInput, aturan: Aturan): ScoringResult
    * habis, skala berhenti membedakan. Dua kandidat yang sama-sama menghabiskan
    * soal dengan jumlah benar berbeda bisa sama-sama mendapat skor 7.
    */
-  if (
-    items.length > 0 &&
-    soalTerakhir >= items[items.length - 1].itemNumber &&
-    benar > 99 // di bawah itu skalanya masih membedakan, jadi tidak perlu diributkan
-  ) {
+  if (benarDinilai > 99) {
     warnings.push(
-      `Kandidat menghabiskan seluruh ${items.length} soal dan mengumpulkan ${benar} jawaban benar ` +
-        '— di atas 99, yaitu angka tertinggi yang dirancang. Skor Kecepatan tetap 7 dan tetap sah, ' +
-        'tapi pada rentang ini skalanya sudah tidak membedakan: kandidat lain dengan jumlah benar ' +
+      `Jumlah benar yang dinilai ${benarDinilai} — di atas 99, yaitu angka tertinggi yang ` +
+        'dirancang (130 soal dikurangi 31 penanda). Skor Kecepatan tetap 7 dan tetap sah, tapi ' +
+        'pada rentang ini skalanya sudah tidak membedakan: kandidat lain dengan jumlah benar ' +
         'berbeda bisa mendapat skor yang sama. Pakai jumlah benar mentahnya untuk membandingkan ' +
-        'kandidat-kandidat terbaik.',
+        'kandidat-kandidat terbaik.' +
+        (kekuranganPindah > 0
+          ? ` Perhatikan juga bahwa ia menekan PINDAH ${kekuranganPindah} kali lebih sedikit ` +
+            'daripada seharusnya — soal yang semestinya hangus jadi penanda ikut terjawab, dan ' +
+            'itulah sebagian dari kelebihan ini. Ketelitiannya sudah menghitung selisih itu.'
+          : ''),
     );
   }
 
@@ -756,6 +797,21 @@ function hitungKraepelinGrid(input: ScoringInput, aturan: Aturan): ScoringResult
     summary: {
       bentuk: 'KOTAK',
       jumlahSoal: items.length,
+      /**
+       * Sampai soal ke berapa kandidat berjalan — angka PERTAMA dari tiga yang
+       * menyusun hitungannya (dicapai - pindah = terjawab), dan sejak
+       * 9 September 2026 ia ditampilkan di kartu hasil.
+       *
+       * Soal di atasnya tidak dihitung apa-apa: bukan benar, bukan salah.
+       * Kandidat yang berhenti di soal 120 tidak boleh dibebani sepuluh soal
+       * yang tidak pernah ia lihat — yang terbaca dari kelambatannya sudah
+       * cukup lewat jumlah benarnya yang sedikit.
+       *
+       * Isinya sama dengan `soalTerakhir`; namanya diulang di sini karena
+       * itulah sebutan yang dipakai HRD di lembar kerjanya, dan yang membaca
+       * `summary` mentah tidak bisa menebak keduanya satu hal.
+       */
+      soalDicapai: soalTerakhir,
       dikerjakan,
       benar,
       salah,
@@ -811,7 +867,11 @@ function hitungKraepelinGrid(input: ScoringInput, aturan: Aturan): ScoringResult
  * harus tetap bisa dihitung ulang persis sama. Lihat catatan `Aturan`.
  */
 export function scoreKraepelinGrid(input: ScoringInput): ScoringResult {
-  return hitungKraepelinGrid(input, { koreksiPindah: false, waktuMenyesuaikan: false });
+  return hitungKraepelinGrid(input, {
+    koreksiPindah: false,
+    waktuMenyesuaikan: false,
+    benarDikoreksi: false,
+  });
 }
 
 /**
@@ -826,7 +886,11 @@ export function scoreKraepelinGrid(input: ScoringInput): ScoringResult {
  * `hitungKraepelinGrid()`, pada catatan `kekuranganPindah`.
  */
 export function scoreKraepelinGridV2(input: ScoringInput): ScoringResult {
-  return hitungKraepelinGrid(input, { koreksiPindah: true, waktuMenyesuaikan: false });
+  return hitungKraepelinGrid(input, {
+    koreksiPindah: true,
+    waktuMenyesuaikan: false,
+    benarDikoreksi: true,
+  });
 }
 
 /**
@@ -842,12 +906,17 @@ export function scoreKraepelinGridV2(input: ScoringInput): ScoringResult {
  * keliru: ia menghukum kandidat sebanyak aba-aba yang tidak pernah sempat
  * berbunyi.
  *
- * Koreksinya sendiri TIDAK berubah, dan itu disengaja: kekurangan tetap
- * memindahkan benar -> salah, kelebihan tetap hanya menambah salah. Yang
- * bergeser cuma titik nolnya. Dengan begitu celah "jangan menekan sama sekali
- * lalu ngebut" tetap tertutup — kandidat yang tidak menekan tetap kekurangan
- * sebanyak aba-aba yang ia abaikan.
+ * **Yang KEDUA berubah (9 September 2026, keputusan HRD): jumlah benar tidak
+ * lagi dikurangi.** Kekurangan maupun kelebihan pindah hanya menambah jumlah
+ * SALAH. Kecepatan mengukur berapa soal yang dikerjakan dengan benar, titik;
+ * yang mengabaikan aba-aba dihukum di skala yang memang mengukurnya —
+ * Ketelitian. Lihat `Aturan.benarDikoreksi` untuk akibatnya beserta syarat yang
+ * membuatnya bisa diterima.
  */
 export function scoreKraepelinGridV3(input: ScoringInput): ScoringResult {
-  return hitungKraepelinGrid(input, { koreksiPindah: true, waktuMenyesuaikan: true });
+  return hitungKraepelinGrid(input, {
+    koreksiPindah: true,
+    waktuMenyesuaikan: true,
+    benarDikoreksi: false,
+  });
 }
