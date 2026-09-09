@@ -862,26 +862,51 @@ console.log('\nv3 — waktunya HABIS: sama persis dengan v2\n');
 console.log('\nv3 — selesai lebih CEPAT: pembandingnya mengecil\n');
 {
   /**
-   * Contoh HRD: "mengerjakannya 7 menit, maka total pindah maks 27".
+   * Keenam angka ini DARI HRD (8 September 2026), bukan turunan kami.
    *
-   * Pembandingnya dihitung dari aba-aba yang BENAR-BENAR terdengar —
-   * `floor(waktu / 15)` — jadi selesai di mana pun sepanjang detik 405..419
-   * memberi 27. Lihat catatan `penandaSeharusnya` di mesinnya.
+   *   480 dtk (8:00) -> 31     420 dtk (7:00) -> 27
+   *   465 dtk (7:45) -> 30     412 dtk (6:52) -> 26
+   *   450 dtk (7:30) -> 29     300 dtk (5:00) -> 19
+   *
+   * Rumusnya `floor(waktu / 15) - 1`. Yang 412 detik paling penting dikunci: ia
+   * satu-satunya contoh yang waktunya TIDAK pas kelipatan 15, jadi ia yang
+   * menentukan arah pembulatannya — ke bawah, bukan ke atas.
    */
-  const h = jalankanV3(80, 5, 27, 419);
-  sama('7 menit -> pembandingnya 27', Number(ringkas(h).penandaSeharusnya), 27);
-  sama('ditandai kehabisan soal', ringkas(h).kehabisanSoal, true);
-  sama('lamanya pengerjaan tercatat', Number(ringkas(h).waktuPengerjaanDetik), 419);
-  // Menekan tepat sebanyak aba-abanya: tidak ada yang dikurangi sama sekali.
-  sama('menekan tepat -> benar utuh', ringkas(h).benarDinilai, 80);
-  sama('menekan tepat -> salah utuh', ringkas(h).salahDinilai, 5);
+  const contohHrd: Array<[number, number]> = [
+    [465, 30],
+    [450, 29],
+    [420, 27],
+    [412, 26],
+    [300, 19],
+  ];
+  for (const [detik, harap] of contohHrd) {
+    const h = jalankanV3(60, 4, harap, detik);
+    sama(`${detik} detik -> pembandingnya ${harap}`, Number(ringkas(h).penandaSeharusnya), harap);
+    // Menekan tepat sebanyak pembandingnya: tidak ada yang dikurangi sama sekali.
+    sama(`${detik} detik, menekan tepat -> benar utuh`, ringkas(h).benarDinilai, 60);
+    sama(`${detik} detik, menekan tepat -> salah utuh`, ringkas(h).salahDinilai, 4);
+  }
 
-  // 300 detik / 15 = 20 aba-aba. Bukan 19: yang dihitung aba-aba yang BERBUNYI,
-  // bukan "jumlah bagian dikurangi satu". Lihat catatan penandaSeharusnya.
-  const lima = jalankanV3(60, 4, 20, 300);
-  sama('5 menit -> pembandingnya 20', Number(ringkas(lima).penandaSeharusnya), 20);
-  sama('menekan tepat -> benar utuh', ringkas(lima).benarDinilai, 60);
-  sama('menekan tepat -> salah utuh', ringkas(lima).salahDinilai, 4);
+  const h = jalankanV3(80, 5, 27, 420);
+  sama('ditandai kehabisan soal', ringkas(h).kehabisanSoal, true);
+  sama('lamanya pengerjaan tercatat', Number(ringkas(h).waktuPengerjaanDetik), 420);
+}
+
+console.log('\nv3 — akibat pembulatan ke bawah: diketahui dan diterima HRD\n');
+{
+  /**
+   * Kandidat yang selesai di TENGAH bagian dan menekan pada setiap aba-aba yang
+   * ia dengar tercatat KELEBIHAN SATU: di detik ke-412 ia mendengar 27 aba-aba
+   * (yang terakhir pada detik ke-405), sementara pembandingnya 26.
+   *
+   * Dikunci di sini supaya ia terbaca sebagai keputusan, bukan kekeliruan — dan
+   * supaya siapa pun yang suatu hari mengubah arah pembulatannya tahu persis
+   * angka mana yang ikut berubah.
+   */
+  const patuh = jalankanV3(60, 4, 27, 412);
+  sama('pembandingnya tetap 26', Number(ringkas(patuh).penandaSeharusnya), 26);
+  sama('kelebihan satu -> salah + 1', ringkas(patuh).salahDinilai, 5);
+  sama('kelebihan TIDAK mengurangi benar', ringkas(patuh).benarDinilai, 60);
 }
 
 console.log('\nv3 — celah "jangan menekan sama sekali" TETAP tertutup\n');
@@ -893,15 +918,15 @@ console.log('\nv3 — celah "jangan menekan sama sekali" TETAP tertutup\n');
    * 28 Agustus 2026.
    */
   const curang = jalankanV3(120, 0, 0, 300);
-  sama('pembandingnya 20', Number(curang.summary.penandaSeharusnya), 20);
-  sama('benar dikurangi 20', ringkas(curang).benarDinilai, 100);
-  sama('salah ditambah 20', ringkas(curang).salahDinilai, 20);
+  sama('pembandingnya 19', Number(curang.summary.penandaSeharusnya), 19);
+  sama('benar dikurangi 19', ringkas(curang).benarDinilai, 101);
+  sama('salah ditambah 19', ringkas(curang).salahDinilai, 19);
 
   // Kelebihan tetap hanya menambah salah, tidak mengurangi benar — arah yang
   // sama dengan v2, dan itu memang keputusan HRD 28 Agustus 2026.
   const lebih = jalankanV3(60, 3, 25, 300);
   sama('kelebihan tidak mengurangi benar', ringkas(lebih).benarDinilai, 60);
-  sama('kelebihan menambah salah', ringkas(lebih).salahDinilai, 3 + 5);
+  sama('kelebihan menambah salah', ringkas(lebih).salahDinilai, 3 + 6);
 }
 
 console.log('\nv3 — tanpa titik mulai, jatuh kembali ke perilaku v2\n');

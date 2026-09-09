@@ -315,17 +315,21 @@ export function KraepelinGridProfile({
               <strong className="text-slate-900">{tulisDurasi(waktuPengerjaanDetik)}</strong>
             </span>
             <span className="text-slate-600">
-              Aba-aba berbunyi <strong className="text-slate-900">{penandaSeharusnya ?? '—'}</strong>{' '}
-              kali
+              Seharusnya pindah{' '}
+              <strong className="text-slate-900">{penandaSeharusnya ?? '—'}</strong> kali
             </span>
             <span className="text-slate-600">
               PINDAH ditekan <strong className="text-slate-900">{jumlahPindah}</strong> kali
             </span>
           </div>
+          {/* Rumusnya ditulis apa adanya supaya bisa dihitung ulang di kepala:
+              itulah gunanya baris ini ada. Tanpa rumusnya, HRD hanya bisa
+              memercayai angkanya — dan yang tidak bisa dihitung ulang tidak bisa
+              dibantah kalau suatu hari terasa keliru. */}
           <p className="mt-1.5 text-xs text-slate-500">
             {kehabisanSoal
-              ? 'Seluruh soal habis sebelum waktunya. Karena itu jumlah aba-aba yang dibandingkan mengikuti lamanya ia mengerjakan, bukan 8 menit penuh.'
-              : 'Waktunya habis, jadi jumlah aba-aba yang dibandingkan sama dengan tes penuh.'}
+              ? `Seluruh soal habis sebelum waktunya, jadi pembandingnya mengikuti lamanya ia mengerjakan: ${waktuPengerjaanDetik} detik ÷ 15 detik − 1 = ${penandaSeharusnya ?? '—'}. Dikurangi satu karena aba-aba terakhir jatuh saat pengerjaannya sudah selesai — tidak ada soal lagi untuk dipindahkan.`
+              : 'Waktunya habis, jadi pembandingnya sama dengan tes penuh: 480 detik ÷ 15 detik − 1 = 31.'}
           </p>
         </div>
       )}

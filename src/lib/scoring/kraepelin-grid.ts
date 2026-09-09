@@ -335,21 +335,39 @@ function hitungKraepelinGrid(input: ScoringInput, aturan: Aturan): ScoringResult
    *
    * v2: selalu `penandaPenuh` (31) — diturunkan dari 8 menit penuh.
    *
-   * v3: **jumlah aba-aba yang benar-benar terdengar** sampai kandidat selesai.
-   * Aba-abanya dibunyikan tiap `tempoDetik` sejak tes mulai, dan berhenti pada
-   * yang ke-`penandaPenuh` — jadi angkanya `floor(waktu / tempo)`, dibatasi
-   * `penandaPenuh`. Yang memakai seluruh waktunya tetap mendapat 31, karena
-   * batas itulah yang mengikat.
+   * v3: **`floor(waktu / tempo) - 1`**, dibatasi `penandaPenuh`. Rumus yang sama
+   * dengan yang menghasilkan 31 untuk tes penuh, hanya dengan lamanya
+   * pengerjaan sebagai gantinya lamanya tes. Ditetapkan HRD 8 September 2026,
+   * dan angkanya dikunci `verify:kraepelin-grid`:
    *
-   * Dihitung dari aba-aba yang TERDENGAR, bukan dari "jumlah bagian dikurangi
-   * satu". Bedanya cuma pada detik yang tepat kelipatan tempo, tapi arahnya
-   * penting: dengan cara ini kandidat yang menekan PINDAH setiap kali aba-aba
-   * berbunyi selalu mendapat kekurangan NOL. Rumus mana pun yang meleset satu
-   * dari jumlah aba-aba akan menghukum kandidat yang menurut sempurna.
+   *   480 dtk (8:00) -> 31     420 dtk (7:00) -> 27
+   *   465 dtk (7:45) -> 30     412 dtk (6:52) -> 26
+   *   450 dtk (7:30) -> 29     300 dtk (5:00) -> 19
+   *
+   * **Kenapa dikurangi satu**, dan ini alasan HRD sendiri: aba-aba terakhir
+   * jatuh tepat saat pengerjaannya sudah selesai, dan di situ tidak ada soal
+   * lagi untuk dipindahkan. Logika yang sama sudah dipakai untuk tes penuh —
+   * 8 menit berisi 32 bagian, tapi hanya 31 perpindahan DI ANTARA bagian-bagian
+   * itu, dan runner-nya memang berhenti membunyikan aba-aba ke-32.
+   *
+   * **Dibulatkan ke BAWAH**, jadi sisa waktu yang belum genap satu tempo tidak
+   * dihitung: kandidat yang selesai di detik ke-412 diperlakukan seperti yang
+   * mengerjakan 27 bagian penuh, dan 27 bagian punya 26 perpindahan.
+   *
+   * Akibat yang harus diingat: kandidat yang selesai di tengah bagian dan
+   * menekan PINDAH pada SETIAP aba-aba yang ia dengar akan tercatat **kelebihan
+   * satu** — pada contoh 412 detik ia mendengar 27 aba-aba tapi yang dihitung
+   * 26. Kelebihan hanya menambah jumlah salah, tidak mengurangi jumlah benar.
+   * Ini konsekuensi yang diketahui dan diterima HRD, bukan kekeliruan
+   * perhitungan; kalau suatu hari mau dihilangkan, yang diubah pembulatannya
+   * (ke atas) — bukan koreksinya.
    */
   const penandaSeharusnya =
     aturan.waktuMenyesuaikan && waktuPengerjaanDetik !== null && tempoDetik && tempoDetik > 0
-      ? Math.min(penandaPenuh ?? Number.POSITIVE_INFINITY, Math.floor(waktuPengerjaanDetik / tempoDetik))
+      ? Math.min(
+          penandaPenuh ?? Number.POSITIVE_INFINITY,
+          Math.max(0, Math.floor(waktuPengerjaanDetik / tempoDetik) - 1),
+        )
       : penandaPenuh;
 
   /**
@@ -579,10 +597,10 @@ function hitungKraepelinGrid(input: ScoringInput, aturan: Aturan): ScoringResult
               (kehabisanSoal
                 ? ' (seluruh soal habis sebelum waktunya)'
                 : ' (waktunya habis)') +
-              `, jadi aba-aba "pindah" berbunyi ${penandaSeharusnya ?? '?'} kali. ` +
-              'Yang mengerjakan penuh dibandingkan dengan ' +
-              `${penandaPenuh ?? '?'}; yang selesai lebih cepat dibandingkan dengan aba-aba ` +
-              'yang benar-benar sempat ia dengar. '
+              `, dan ${waktuPengerjaanDetik ?? '?'} detik : ${tempoDetik ?? '?'} detik - 1 = ` +
+              `${penandaSeharusnya ?? '?'} perpindahan. Dikurangi satu karena aba-aba terakhir ` +
+              'jatuh saat pengerjaannya sudah selesai — tidak ada soal lagi untuk dipindahkan. ' +
+              `Yang mengerjakan penuh dibandingkan dengan ${penandaPenuh ?? '?'}. `
             : '') +
           `Selisih pindah IKUT menentukan nilai. Penanda seharusnya ` +
           `${penandaSeharusnya ?? '?'} kali, terjadi ${jumlahPindah} kali — kurang ` +

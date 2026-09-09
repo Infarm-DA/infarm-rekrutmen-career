@@ -527,17 +527,46 @@ bergeser cuma titik nolnya. Kandidat yang tidak menekan sama sekali lalu ngebut
 tetap kekurangan sebanyak aba-aba yang ia abaikan — `verify:kraepelin-grid`
 menguncinya sebagai pemeriksaan tersendiri.
 
-**Pembandingnya = jumlah aba-aba yang BENAR-BENAR BERBUNYI**, yaitu
-`min(31, floor(waktu / tempo))` — bukan "jumlah bagian dikurangi satu". Bedanya
-cuma pada detik yang tepat kelipatan tempo, tapi arahnya menentukan: dengan cara
-ini kandidat yang menekan PINDAH setiap kali aba-aba berbunyi **selalu** mendapat
-kekurangan nol. Rumus yang meleset satu dari jumlah aba-aba menghukum kandidat
-yang menurut sempurna.
+**Pembandingnya `floor(waktu ÷ tempo) − 1`**, dibatasi 31 — rumus yang sama
+dengan yang menghasilkan 31 untuk tes penuh, hanya dengan lamanya pengerjaan
+sebagai gantinya lamanya tes. **Keenam angka ini dari HRD**, dan
+`verify:kraepelin-grid` menguncinya:
 
-Perhatikan bahwa ini **menyimpang satu angka dari contoh yang disebut HRD**
-("7 menit → maks 27"). Pada detik ke-420 tepat, aba-aba sudah berbunyi 28 kali,
-jadi pembandingnya 28; angka 27 berlaku untuk detik 405–419. Sudah diangkat ke
-HRD beserta alasannya.
+| Kirim di | Detik | Seharusnya pindah |
+|---|---|---|
+| 8:00 (waktu habis) | 480 | 31 |
+| 7:45 | 465 | 30 |
+| 7:30 | 450 | 29 |
+| 7:00 | 420 | 27 |
+| 6:52 | 412 | **26** |
+| 5:00 | 300 | 19 |
+
+**Kenapa dikurangi satu**, dan ini alasan HRD sendiri: aba-aba terakhir jatuh
+tepat saat pengerjaannya sudah selesai, dan di situ **tidak ada soal lagi untuk
+dipindahkan**. Logika yang sama sudah lama dipakai untuk tes penuh — 8 menit
+berisi 32 bagian tapi hanya 31 perpindahan DI ANTARA-nya, dan runner-nya memang
+berhenti membunyikan aba-aba ke-32.
+
+**Dibulatkan ke BAWAH.** Baris 6:52 itu yang menentukannya, dan ia satu-satunya
+contoh yang waktunya tidak pas kelipatan 15 — jadi jangan menggantinya tanpa
+menanyakan ulang. Sisa waktu yang belum genap satu tempo tidak dihitung:
+kandidat yang selesai di detik ke-412 diperlakukan seperti yang mengerjakan 27
+bagian penuh, dan 27 bagian punya 26 perpindahan.
+
+**Akibatnya, dan ini sudah diangkat ke HRD lalu diterima:** kandidat yang selesai
+di tengah bagian dan menekan PINDAH pada SETIAP aba-aba yang ia dengar tercatat
+**kelebihan satu** — pada 412 detik ia mendengar 27 aba-aba (terakhir di detik
+ke-405) sementara pembandingnya 26. Kelebihan hanya menambah jumlah salah, tidak
+mengurangi jumlah benar. Kalau suatu hari mau dihilangkan, yang diubah **arah
+pembulatannya** (ke atas), bukan koreksinya — dan lima dari enam angka di tabel
+tidak ikut berubah, hanya baris 6:52 yang jadi 27. `verify:kraepelin-grid`
+mengunci akibat itu sebagai keputusan, bukan kekeliruan.
+
+Riwayat yang perlu diingat kalau membaca commit lamanya: bentuk pertama yang
+terbangun memakai `floor(waktu ÷ tempo)` **tanpa** dikurangi satu, dengan alasan
+"jangan menghukum kandidat yang menurut". Alasan itu keliru pada kasus batas —
+aba-aba yang jatuh bersamaan dengan selesainya pengerjaan memang tidak bisa
+ditekan — dan HRD mengoreksinya. Jangan mengembalikannya.
 
 ###### Lamanya pengerjaan: dari mana dihitung
 
@@ -682,11 +711,16 @@ mengikuti **lamanya pengerjaan**, bukan lamanya tes. Lihat "Pembandingnya
 mengikuti LAMANYA PENGERJAAN" di atas.
 
 **Lamanya pengerjaan DITAMPILKAN di kartu hasil** (permintaan HRD, 8 September
-2026): satu baris berisi lama mengerjakan · berapa kali aba-aba berbunyi · berapa
-kali PINDAH ditekan, berjajar supaya bisa langsung disandingkan dengan lembar
-kerja HRD. Ia berdiri sendiri, tidak diselipkan di antara empat angka ringkasan:
-sejak v3 angka itu bukan keterangan tambahan melainkan **salah satu dasar
+2026): satu baris berisi lama mengerjakan · seharusnya pindah · berapa kali
+PINDAH ditekan, berjajar supaya bisa langsung disandingkan dengan lembar kerja
+HRD. Ia berdiri sendiri, tidak diselipkan di antara empat angka ringkasan: sejak
+v3 angka itu bukan keterangan tambahan melainkan **salah satu dasar
 hitungannya**.
+
+**Rumusnya ditulis apa adanya di bawah baris itu** ("412 detik ÷ 15 detik − 1 =
+26"), bukan cuma hasilnya. Itulah gunanya baris ini ada: yang tidak bisa dihitung
+ulang di kepala tidak bisa dibantah kalau suatu hari terasa keliru — dan HRD
+memang memakainya untuk mencocokkan tangan.
 
 Akibat yang harus diingat: **untuk angka mentah yang sama, nilai Ketelitian di
 aplikasi bisa berbeda dari hitungan Excel.** Contoh baris HRD (85 benar, 30
