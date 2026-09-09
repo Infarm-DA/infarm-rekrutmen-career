@@ -372,7 +372,7 @@ export function KraepelinGridProfile({
               dibantah kalau suatu hari terasa keliru. */}
           <p className="mt-1.5 text-xs text-slate-500">
             {kehabisanSoal
-              ? `Seluruh soal habis sebelum waktunya, jadi pembandingnya mengikuti lamanya ia mengerjakan: ${waktuPengerjaanDetik} detik ÷ 15 detik − 1 = ${penandaSeharusnya ?? '—'}. Dikurangi satu karena aba-aba terakhir jatuh saat pengerjaannya sudah selesai — tidak ada soal lagi untuk dipindahkan.`
+              ? `Seluruh soal habis sebelum waktunya, jadi pembandingnya mengikuti lamanya ia mengerjakan: ${waktuPengerjaanDetik} detik ÷ 15 detik, dibulatkan ke ATAS, lalu − 1 = ${penandaSeharusnya ?? '—'}. Dibulatkan ke atas karena setiap aba-aba yang sempat berbunyi sudah jadi kewajibannya; dikurangi satu karena aba-aba yang jatuh tepat saat pengerjaannya selesai tidak bisa ditekan.`
               : 'Waktunya habis, jadi pembandingnya sama dengan tes penuh: 480 detik ÷ 15 detik − 1 = 31.'}
           </p>
         </div>

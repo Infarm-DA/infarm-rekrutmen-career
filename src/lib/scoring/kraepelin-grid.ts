@@ -358,38 +358,42 @@ function hitungKraepelinGrid(input: ScoringInput, aturan: Aturan): ScoringResult
    *
    * v2: selalu `penandaPenuh` (31) — diturunkan dari 8 menit penuh.
    *
-   * v3: **`floor(waktu / tempo) - 1`**, dibatasi `penandaPenuh`. Rumus yang sama
-   * dengan yang menghasilkan 31 untuk tes penuh, hanya dengan lamanya
-   * pengerjaan sebagai gantinya lamanya tes. Ditetapkan HRD 8 September 2026,
-   * dan angkanya dikunci `verify:kraepelin-grid`:
+   * v3: **`ceil(waktu / tempo) - 1`**, dibatasi `penandaPenuh`. Ditetapkan HRD
+   * lewat dokumen "Revisi Business Logic PINDAH — Kraepelin Online"
+   * (9 September 2026), dan angkanya dikunci `verify:kraepelin-grid`:
    *
    *   480 dtk (8:00) -> 31     420 dtk (7:00) -> 27
-   *   465 dtk (7:45) -> 30     412 dtk (6:52) -> 26
-   *   450 dtk (7:30) -> 29     300 dtk (5:00) -> 19
+   *   465 dtk (7:45) -> 30     412 dtk (6:52) -> 27
+   *   450 dtk (7:30) -> 29     439 dtk (7:19) -> 29
+   *                            300 dtk (5:00) -> 19
    *
-   * **Kenapa dikurangi satu**, dan ini alasan HRD sendiri: aba-aba terakhir
-   * jatuh tepat saat pengerjaannya sudah selesai, dan di situ tidak ada soal
-   * lagi untuk dipindahkan. Logika yang sama sudah dipakai untuk tes penuh —
-   * 8 menit berisi 32 bagian, tapi hanya 31 perpindahan DI ANTARA bagian-bagian
-   * itu, dan runner-nya memang berhenti membunyikan aba-aba ke-32.
+   * **Aturan pokoknya satu kalimat, dan seluruh rumus ini turunannya:** kandidat
+   * yang mengikuti SELURUH aba-aba yang benar-benar berbunyi sampai soal
+   * terakhirnya selesai harus berselisih NOL.
    *
-   * **Dibulatkan ke BAWAH**, jadi sisa waktu yang belum genap satu tempo tidak
-   * dihitung: kandidat yang selesai di detik ke-412 diperlakukan seperti yang
-   * mengerjakan 27 bagian penuh, dan 27 bagian punya 26 perpindahan.
+   * **Dibulatkan ke ATAS**, dan itu yang memenuhinya. Pada 412 detik aba-aba
+   * sudah berbunyi 27 kali (yang terakhir di detik ke-405); semuanya sudah jadi
+   * kewajiban, jadi pembandingnya 27. `ceil(412/15) - 1 = 28 - 1 = 27`.
    *
-   * Akibat yang harus diingat: kandidat yang selesai di tengah bagian dan
-   * menekan PINDAH pada SETIAP aba-aba yang ia dengar akan tercatat **kelebihan
-   * satu** — pada contoh 412 detik ia mendengar 27 aba-aba tapi yang dihitung
-   * 26. Kelebihan hanya menambah jumlah salah, tidak mengurangi jumlah benar.
-   * Ini konsekuensi yang diketahui dan diterima HRD, bukan kekeliruan
-   * perhitungan; kalau suatu hari mau dihilangkan, yang diubah pembulatannya
-   * (ke atas) — bukan koreksinya.
+   * **Yang dikurangi satu menangani kasus batas**: kalau pengerjaannya selesai
+   * TEPAT pada detik aba-aba, aba-aba itu tidak jadi kewajiban — tidak ada soal
+   * lagi untuk dipindahkan. Pada 300 detik aba-aba ke-20 jatuh persis di detik
+   * ke-300, jadi yang dihitung 19. Logika yang sama menghasilkan 31 untuk tes
+   * penuh: 480 detik berisi 32 aba-aba, yang ke-32 jatuh saat tesnya sudah
+   * berakhir.
+   *
+   * Riwayat yang perlu diingat kalau membaca commit lamanya: bentuk sebelumnya
+   * memakai `floor`, yang menghasilkan 26 untuk 412 detik. Akibatnya kandidat
+   * yang menurut sempurna tercatat KELEBIHAN SATU — sempat diterima sebagai
+   * konsekuensi, lalu dikoreksi HRD lewat dokumen di atas. `ceil` menghapusnya,
+   * dan lima dari enam angka lama tidak ikut berubah: yang bergeser cuma waktu
+   * yang bukan kelipatan tempo.
    */
   const penandaSeharusnya =
     aturan.waktuMenyesuaikan && waktuPengerjaanDetik !== null && tempoDetik && tempoDetik > 0
       ? Math.min(
           penandaPenuh ?? Number.POSITIVE_INFINITY,
-          Math.max(0, Math.floor(waktuPengerjaanDetik / tempoDetik) - 1),
+          Math.max(0, Math.ceil(waktuPengerjaanDetik / tempoDetik) - 1),
         )
       : penandaPenuh;
 
@@ -623,9 +627,11 @@ function hitungKraepelinGrid(input: ScoringInput, aturan: Aturan): ScoringResult
               (kehabisanSoal
                 ? ' (seluruh soal habis sebelum waktunya)'
                 : ' (waktunya habis)') +
-              `, dan ${waktuPengerjaanDetik ?? '?'} detik : ${tempoDetik ?? '?'} detik - 1 = ` +
-              `${penandaSeharusnya ?? '?'} perpindahan. Dikurangi satu karena aba-aba terakhir ` +
-              'jatuh saat pengerjaannya sudah selesai — tidak ada soal lagi untuk dipindahkan. ' +
+              `, dan ${waktuPengerjaanDetik ?? '?'} detik : ${tempoDetik ?? '?'} detik ` +
+              `dibulatkan ke ATAS lalu dikurangi 1 = ${penandaSeharusnya ?? '?'} perpindahan. ` +
+              'Dibulatkan ke atas karena seluruh aba-aba yang sempat berbunyi sudah jadi ' +
+              'kewajibannya; dikurangi satu karena aba-aba yang jatuh tepat saat pengerjaannya ' +
+              'selesai tidak bisa ditekan — tidak ada soal lagi untuk dipindahkan. ' +
               `Yang mengerjakan penuh dibandingkan dengan ${penandaPenuh ?? '?'}. `
             : '') +
           `Kandidat berjalan sampai soal ${soalTerakhir} dari ${items.length}; sisanya tidak ` +

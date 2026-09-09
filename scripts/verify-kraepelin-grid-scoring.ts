@@ -913,21 +913,30 @@ console.log('\nv3 — waktunya HABIS: PEMBANDINGNYA sama dengan v2\n');
 console.log('\nv3 — selesai lebih CEPAT: pembandingnya mengecil\n');
 {
   /**
-   * Keenam angka ini DARI HRD (8 September 2026), bukan turunan kami.
+   * Angka-angka ini DARI HRD, bukan turunan kami — tabel UAT pada dokumen
+   * "Revisi Business Logic PINDAH — Kraepelin Online" (9 September 2026).
    *
    *   480 dtk (8:00) -> 31     420 dtk (7:00) -> 27
-   *   465 dtk (7:45) -> 30     412 dtk (6:52) -> 26
-   *   450 dtk (7:30) -> 29     300 dtk (5:00) -> 19
+   *   465 dtk (7:45) -> 30     412 dtk (6:52) -> 27
+   *   450 dtk (7:30) -> 29     439 dtk (7:19) -> 29
+   *                            300 dtk (5:00) -> 19
    *
-   * Rumusnya `floor(waktu / 15) - 1`. Yang 412 detik paling penting dikunci: ia
-   * satu-satunya contoh yang waktunya TIDAK pas kelipatan 15, jadi ia yang
-   * menentukan arah pembulatannya — ke bawah, bukan ke atas.
+   * Rumusnya `ceil(waktu / 15) - 1`, dibatasi 31. Dua barisnya yang menentukan
+   * arah pembulatan, dan keduanya wajib tetap terkunci:
+   *
+   *   412 dan 439 BUKAN kelipatan 15. Aba-aba sudah berbunyi 27 dan 29 kali;
+   *   semuanya sudah jadi kewajiban, jadi pembandingnya 27 dan 29 — bukan 26
+   *   dan 28. Inilah yang menuntut pembulatan KE ATAS.
+   *
+   *   300 PAS kelipatan 15. Aba-aba ke-20 jatuh tepat saat pengerjaannya
+   *   selesai, jadi ia tidak jadi kewajiban: 19. Inilah yang menuntut "- 1".
    */
   const contohHrd: Array<[number, number]> = [
     [465, 30],
     [450, 29],
+    [439, 29],
     [420, 27],
-    [412, 26],
+    [412, 27],
     [300, 19],
   ];
   for (const [detik, harap] of contohHrd) {
@@ -943,21 +952,36 @@ console.log('\nv3 — selesai lebih CEPAT: pembandingnya mengecil\n');
   sama('lamanya pengerjaan tercatat', Number(ringkas(h).waktuPengerjaanDetik), 420);
 }
 
-console.log('\nv3 — akibat pembulatan ke bawah: diketahui dan diterima HRD\n');
+console.log('\nv3 — yang MENURUT SEMPURNA berselisih NOL (aturan pokok HRD)\n');
 {
   /**
-   * Kandidat yang selesai di TENGAH bagian dan menekan pada setiap aba-aba yang
-   * ia dengar tercatat KELEBIHAN SATU: di detik ke-412 ia mendengar 27 aba-aba
-   * (yang terakhir pada detik ke-405), sementara pembandingnya 26.
+   * Ini pemeriksaan terpenting di seluruh bagian v3, dan ia menyalin kalimat
+   * HRD sendiri: *"apabila kandidat telah mengikuti seluruh aba-aba PINDAH yang
+   * terjadi sampai soal terakhir selesai, maka selisih PINDAH harus 0."*
    *
-   * Dikunci di sini supaya ia terbaca sebagai keputusan, bukan kekeliruan — dan
-   * supaya siapa pun yang suatu hari mengubah arah pembulatannya tahu persis
-   * angka mana yang ikut berubah.
+   * Di detik ke-412 aba-aba sudah berbunyi 27 kali (yang terakhir pada detik
+   * ke-405). Kandidat yang menekan ke-27-duanya menurut sempurna, jadi tidak
+   * ada satu pun angkanya yang boleh bergeser.
+   *
+   * Bentuk sebelumnya memakai `floor` dan menghasilkan 26 di sini, jadi orang
+   * ini tercatat KELEBIHAN SATU — sempat diterima sebagai konsekuensi, lalu
+   * dikoreksi HRD. Kalau baris ini gagal, pembulatannya kembali ke bawah.
    */
   const patuh = jalankanV3(60, 4, 27, 412);
-  sama('pembandingnya tetap 26', Number(ringkas(patuh).penandaSeharusnya), 26);
-  sama('kelebihan satu -> salah + 1', ringkas(patuh).salahDinilai, 5);
-  sama('kelebihan TIDAK mengurangi benar', ringkas(patuh).benarDinilai, 60);
+  sama('pembandingnya 27, bukan 26', Number(ringkas(patuh).penandaSeharusnya), 27);
+  sama('menurut sempurna -> salah utuh', ringkas(patuh).salahDinilai, 4);
+  sama('menurut sempurna -> benar utuh', ringkas(patuh).benarDinilai, 60);
+
+  // Ketiga baris "Early complete 6:52" pada tabel UAT dokumen itu.
+  const kurang = jalankanV3(60, 4, 25, 412);
+  sama('412 dtk, ditekan 25 -> kurang 2', Number(ringkas(kurang).kekuranganPindah), 2);
+  const lebih = jalankanV3(60, 4, 29, 412);
+  sama('412 dtk, ditekan 29 -> lebih 2', Number(ringkas(lebih).kelebihanPindah), 2);
+
+  // "Waktu habis 8:00, actual 28 -> kurang 3".
+  const habis = jalankanV3(60, 4, 28, 480, 38);
+  sama('8:00, ditekan 28 -> pembandingnya 31', Number(ringkas(habis).penandaSeharusnya), 31);
+  sama('8:00, ditekan 28 -> kurang 3', Number(ringkas(habis).kekuranganPindah), 3);
 }
 
 console.log('\nv3 — jumlah benar TIDAK PERNAH dikurangi (9 September 2026)\n');

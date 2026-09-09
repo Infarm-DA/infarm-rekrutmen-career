@@ -606,46 +606,50 @@ Kekurangan sekarang hanya menambah jumlah salah; lihat "JUMLAH BENAR TIDAK
 PERNAH DIKURANGI" di atas. Yang tetap benar dari kalimat itu cuma bagian
 kelebihannya.
 
-**Pembandingnya `floor(waktu ÷ tempo) − 1`**, dibatasi 31 — rumus yang sama
-dengan yang menghasilkan 31 untuk tes penuh, hanya dengan lamanya pengerjaan
-sebagai gantinya lamanya tes. **Keenam angka ini dari HRD**, dan
-`verify:kraepelin-grid` menguncinya:
+**Pembandingnya `ceil(waktu ÷ tempo) − 1`**, dibatasi 31. Ditetapkan HRD lewat
+dokumen **"Revisi Business Logic PINDAH — Kraepelin Online"** (9 September
+2026), dan angka-angka pada tabel UAT-nya dikunci `verify:kraepelin-grid`:
 
 | Kirim di | Detik | Seharusnya pindah |
 |---|---|---|
 | 8:00 (waktu habis) | 480 | 31 |
 | 7:45 | 465 | 30 |
 | 7:30 | 450 | 29 |
+| 7:19 | 439 | **29** |
 | 7:00 | 420 | 27 |
-| 6:52 | 412 | **26** |
+| 6:52 | 412 | **27** |
 | 5:00 | 300 | 19 |
 
-**Kenapa dikurangi satu**, dan ini alasan HRD sendiri: aba-aba terakhir jatuh
-tepat saat pengerjaannya sudah selesai, dan di situ **tidak ada soal lagi untuk
-dipindahkan**. Logika yang sama sudah lama dipakai untuk tes penuh — 8 menit
-berisi 32 bagian tapi hanya 31 perpindahan DI ANTARA-nya, dan runner-nya memang
-berhenti membunyikan aba-aba ke-32.
+**Aturan pokoknya satu kalimat HRD, dan seluruh rumus ini turunannya:**
 
-**Dibulatkan ke BAWAH.** Baris 6:52 itu yang menentukannya, dan ia satu-satunya
-contoh yang waktunya tidak pas kelipatan 15 — jadi jangan menggantinya tanpa
-menanyakan ulang. Sisa waktu yang belum genap satu tempo tidak dihitung:
-kandidat yang selesai di detik ke-412 diperlakukan seperti yang mengerjakan 27
-bagian penuh, dan 27 bagian punya 26 perpindahan.
+> Apabila kandidat telah mengikuti **seluruh aba-aba PINDAH yang terjadi**
+> sampai soal terakhir selesai, maka **selisih PINDAH harus 0**.
 
-**Akibatnya, dan ini sudah diangkat ke HRD lalu diterima:** kandidat yang selesai
-di tengah bagian dan menekan PINDAH pada SETIAP aba-aba yang ia dengar tercatat
-**kelebihan satu** — pada 412 detik ia mendengar 27 aba-aba (terakhir di detik
-ke-405) sementara pembandingnya 26. Kelebihan hanya menambah jumlah salah, tidak
-mengurangi jumlah benar. Kalau suatu hari mau dihilangkan, yang diubah **arah
-pembulatannya** (ke atas), bukan koreksinya — dan lima dari enam angka di tabel
-tidak ikut berubah, hanya baris 6:52 yang jadi 27. `verify:kraepelin-grid`
-mengunci akibat itu sebagai keputusan, bukan kekeliruan.
+**Dibulatkan ke ATAS**, dan itu yang memenuhinya. Pada 412 detik aba-aba sudah
+berbunyi 27 kali (yang terakhir di detik ke-405); semuanya sudah jadi kewajiban,
+jadi pembandingnya 27 — `ceil(412 ÷ 15) − 1 = 28 − 1 = 27`.
 
-Riwayat yang perlu diingat kalau membaca commit lamanya: bentuk pertama yang
-terbangun memakai `floor(waktu ÷ tempo)` **tanpa** dikurangi satu, dengan alasan
-"jangan menghukum kandidat yang menurut". Alasan itu keliru pada kasus batas —
-aba-aba yang jatuh bersamaan dengan selesainya pengerjaan memang tidak bisa
-ditekan — dan HRD mengoreksinya. Jangan mengembalikannya.
+**Yang dikurangi satu menangani kasus batas**: kalau pengerjaannya selesai TEPAT
+pada detik aba-aba, aba-aba itu **tidak** jadi kewajiban — tidak ada soal lagi
+untuk dipindahkan. Pada 300 detik aba-aba ke-20 jatuh persis di detik ke-300,
+jadi yang dihitung 19. Logika yang sama menghasilkan 31 untuk tes penuh: 480
+detik berisi 32 aba-aba, dan yang ke-32 jatuh saat tesnya sudah berakhir.
+
+**Dua baris yang menentukan arah pembulatan, dan keduanya wajib tetap
+terkunci:** 412 dan 439 (bukan kelipatan 15) menuntut pembulatan **ke atas**;
+300 (pas kelipatan 15) menuntut **−1**. Jangan mengubah salah satunya tanpa
+menanyakan ulang.
+
+Riwayat yang perlu diingat kalau membaca commit lamanya, dan **jangan
+mengembalikan keduanya**:
+
+- Bentuk pertama memakai `floor(waktu ÷ tempo)` **tanpa** −1, dengan alasan
+  "jangan menghukum kandidat yang menurut". Keliru pada kasus batas.
+- Bentuk kedua memakai **`floor` dengan −1**, menghasilkan 26 untuk 412 detik.
+  Akibatnya kandidat yang menurut sempurna tercatat **kelebihan satu** — sempat
+  ditulis di sini sebagai konsekuensi yang diterima, lalu **dikoreksi HRD** lewat
+  dokumen di atas. `ceil` menghapusnya, dan lima dari enam angka lama tidak ikut
+  berubah: yang bergeser cuma waktu yang bukan kelipatan tempo.
 
 ###### Lamanya pengerjaan: dari mana dihitung
 
