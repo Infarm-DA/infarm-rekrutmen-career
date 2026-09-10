@@ -7,6 +7,7 @@ import { kirimPenolakan } from '@/lib/mailer';
 import { catatKirim } from '@/lib/pengiriman';
 import { AksiLamaranError, tandaiLolosCv, terbitkanLinkTes } from '@/lib/lamaran-aksi';
 import { catatanSunting, periksaSunting, ringkasPerubahan } from '@/lib/lamaran-sunting';
+import { periksaNaskahUndangan, periksaPerihalUndangan } from '@/lib/naskah-undangan';
 import { tanggalWibJamSimpan } from '@/lib/kalender';
 
 export const dynamic = 'force-dynamic';
@@ -149,6 +150,29 @@ const bodySchema = z.discriminatedUnion('action', [
      * itu dijaga di layar, tempat tombol kirimnya memang ditekan satu-satu.
      */
     kirimEmail: z.boolean().default(true),
+    /**
+     * Naskah undangan suntingan HRD, memuat penanda `{{link}}` (10 September
+     * 2026).
+     *
+     * Kolom yang sama sudah lama diterima route "Input lamaran"; yang ditambah
+     * di sini cuma jalannya, supaya jendela "Kirim link tes" bisa menampilkan
+     * naskah yang benar-benar akan berangkat — bukan mengirim naskah yang tidak
+     * pernah dilihat siapa pun.
+     *
+     * Tidak disebut = pakai naskah bawaan, jadi pemanggil lama tidak berubah
+     * perilakunya. Bentuknya diperiksa di bawah dengan fungsi yang sama dengan
+     * yang dipakai layar — bukan aturan kedua.
+     */
+    pesan: z.string().max(8000).optional(),
+    perihal: z.string().max(200).optional(),
+    /**
+     * Nomor WhatsApp, kalau tautannya hendak dikirim lewat sana.
+     *
+     * Ditanyakan di jendela itu karena jalur WhatsApp tidak bisa berjalan tanpa
+     * nomor, sementara kotak nomornya di "Tandai lolos CV" boleh dikosongkan —
+     * dan yang dikosongkan di sana baru ketahuan di sini.
+     */
+    telepon: z.string().max(60).optional(),
   }),
 ]);
 
@@ -434,6 +458,27 @@ export async function POST(req: Request, { params }: { params: { id: string } })
          * `link` hanya muncul di response ini, sekali — signature-nya tidak
          * pernah disimpan.
          */
+        /**
+         * Naskahnya diperiksa SEBELUM sesinya dibuat.
+         *
+         * Kalau diperiksa sesudahnya, link yang sudah terbit tidak bisa
+         * dibatalkan lagi — signature-nya tidak pernah disimpan — dan yang
+         * tertinggal adalah sesi hidup beserta pesan gagal. Fungsi pemeriksanya
+         * sama dengan yang dipakai layar, bukan aturan kedua: aturan kedua
+         * pasti menyimpang, dan yang menemukan selisihnya HRD yang naskahnya
+         * diterima di satu layar lalu ditolak di layar lain.
+         *
+         * Hanya berarti pada jalur EMAIL. Di jalur WhatsApp server tidak
+         * mengirim apa pun — naskahnya tinggal di browser sampai tombol
+         * WhatsApp ditekan.
+         */
+        if (body.kirimEmail) {
+          const salah =
+            (body.pesan !== undefined ? periksaNaskahUndangan(body.pesan) : null) ??
+            (body.perihal !== undefined ? periksaPerihalUndangan(body.perihal) : null);
+          if (salah) return NextResponse.json({ message: salah }, { status: 400 });
+        }
+
         const hasil = await terbitkanLinkTes({
           lamaranId: lamaran.id,
           olehId: user.id,
@@ -441,6 +486,9 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           validForDays: body.validForDays,
           kirimEmail: body.kirimEmail,
           positionApplied: body.positionApplied,
+          pesan: body.pesan,
+          perihal: body.perihal,
+          telepon: body.telepon,
         });
         return NextResponse.json({ ok: true, ...hasil });
       }

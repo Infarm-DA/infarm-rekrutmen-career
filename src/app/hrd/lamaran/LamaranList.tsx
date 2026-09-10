@@ -23,6 +23,12 @@ import { periksaAlasanBuka, periksaTanggalBuka } from '@/lib/sesi-buka';
 import { keadaanBarisLabel, tabLamaranLabel } from '@/lib/labels';
 import { BilahTab } from '../_ui/Tab';
 import { bacaNomor, naskahScreeningWa, naskahTesWa, tautanWa } from '@/lib/whatsapp';
+import {
+  naskahUndanganTesEmail,
+  pasangTautan,
+  PENANDA_LINK,
+  PERIHAL_UNDANGAN_TES,
+} from '@/lib/naskah-undangan';
 import { sebutanLowongan, sebutanPosisi } from '@/lib/lowongan';
 import { SuntingLamaran } from './SuntingLamaran';
 import { LABEL_SUMBER, sebutanSumber, type SumberLamaran } from '@/lib/sumber-lamaran';
@@ -1125,6 +1131,14 @@ export default function LamaranList({
                   <button
                     onClick={() => {
                       setKirimTesFor([it.id]);
+                      // Isian jendelanya dikosongkan tiap kali dibuka: naskah
+                      // suntingan menyebut nama dan posisi pelamar sebelumnya, dan
+                      // yang tertinggal untuk orang berikutnya adalah surat yang
+                      // menyapa orang lain.
+                      setKirimTesNomor('');
+                      setKirimTesPesan('');
+                      setKirimTesPerihal('');
+                      setKirimTesLewat('EMAIL');
                       setOpenFor(null);
                       setTolakFor(null);
                       setTundaFor(null);
@@ -1535,6 +1549,30 @@ export default function LamaranList({
    */
   const [kirimTesLewat, setKirimTesLewat] = useState<'EMAIL' | 'WA'>('EMAIL');
   /**
+   * Nomor WhatsApp yang diketik di jendela "Kirim link tes" (10 September 2026).
+   *
+   * Kotak nomor di "Tandai lolos CV" boleh dikosongkan — dan yang dikosongkan
+   * di sana baru ketahuan DI SINI, tepat saat jalur WhatsApp hendak dipakai.
+   * Sebelum ada kotak ini, pilihan WhatsApp-nya tetap bisa ditekan lalu
+   * layar sesudahnya tidak punya tombol "Buka WhatsApp" sama sekali; dan karena
+   * link tes hanya muncul sekali, satu-satunya jalan keluar adalah menerbitkan
+   * link baru yang mematikan link yang barusan dibuat.
+   *
+   * Kosong berarti "pakai yang sudah tercatat pada lamarannya".
+   */
+  const [kirimTesNomor, setKirimTesNomor] = useState('');
+  /**
+   * Naskah undangan yang sedang ditinjau HRD, dan perihalnya.
+   *
+   * String kosong berarti **belum disentuh** — dan selama begitu, naskahnya
+   * dihitung ulang tiap kali masa berlaku atau salurannya berubah. Begitu HRD
+   * mengetik satu huruf, suntingannya berhenti ditimpa: naskah yang berubah
+   * sendiri saat orang mengganti kotak lain adalah pekerjaan yang hilang tanpa
+   * peringatan. Aturan yang sama dengan formulir Input lamaran.
+   */
+  const [kirimTesPesan, setKirimTesPesan] = useState('');
+  const [kirimTesPerihal, setKirimTesPerihal] = useState('');
+  /**
    * Link psikotes yang baru terbit, untuk disalin ke WhatsApp.
    *
    * Ditahan di state karena inilah **satu-satunya kali** tautan itu bisa
@@ -1591,6 +1629,72 @@ export default function LamaranList({
     const low = o.positionId ? lowongan.find((l) => l.id === o.positionId) : null;
     return Boolean(low && low.tes.length > 0);
   });
+  /**
+   * Kandidat tunggal pada jendela "Kirim link tes", atau `null` kalau massal.
+   *
+   * Naskah dan nomor cuma berarti untuk SATU orang: naskahnya menyebut nama dan
+   * posisinya, jadi satu naskah yang disunting lalu dikenakan ke dua belas orang
+   * mengirimkan nama yang salah kepada sebelas di antaranya.
+   */
+  const kirimTesSatu = kirimTesBisa.length === 1 ? (kirimTesBisa[0] ?? null) : null;
+
+  /** Nomor yang berlaku: yang baru diketik menang atas yang sudah tercatat. */
+  const kirimTesNomorDipakai = kirimTesNomor.trim() || (kirimTesSatu?.phone ?? '');
+  const kirimTesNomorBaca = bacaNomor(kirimTesNomorDipakai);
+
+  /**
+   * WhatsApp hidup hanya kalau nomornya benar-benar terbaca.
+   *
+   * Dua syarat, dan keduanya sebab yang berbeda: satu kandidat (tombol kirim
+   * terakhirnya ditekan orang), DAN nomornya ada. Yang kedua ditambahkan
+   * 10 September 2026 — sebelum itu pilihannya bisa ditekan tanpa nomor, lalu
+   * kegagalannya baru terlihat di layar sesudah linknya terbit.
+   */
+  const kirimTesWaBisa = kirimTesSatu !== null && kirimTesNomorBaca.ok;
+
+  /**
+   * Saluran yang BENAR-BENAR berlaku.
+   *
+   * Dihitung, tidak dibaca mentah dari state: HRD bisa memilih WhatsApp saat
+   * nomornya masih terbaca lalu menghapus nomornya lagi, dan yang tertinggal
+   * adalah pilihan yang radionya sudah mati tapi tombolnya masih bertuliskan
+   * "siapkan pesan WhatsApp". Yang dipulangkan ke email adalah bacaannya, bukan
+   * state-nya — mengubah state dari dalam render berarti pilihan HRD terhapus
+   * diam-diam begitu ia salah ketik satu huruf di kotak nomor.
+   */
+  const kirimTesJalur: 'EMAIL' | 'WA' = kirimTesWaBisa ? kirimTesLewat : 'EMAIL';
+
+  /** Masa berlaku yang akan tertulis di naskahnya, mengikuti kotak "berapa hari". */
+  const kirimTesBerlaku = new Intl.DateTimeFormat('id-ID', {
+    dateStyle: 'long',
+    timeZone: 'Asia/Jakarta',
+  }).format(new Date(Date.now() + kirimTesHari * 24 * 60 * 60 * 1000));
+
+  /**
+   * Naskah bawaannya, dan keduanya dari sumber yang SUDAH ADA — bukan disalin
+   * ke sini: email dari `naskahUndanganTesEmail()` (dipakai juga oleh
+   * pengirimnya di `mailer.ts`), WhatsApp dari `naskahTesWa()` (dikunci
+   * `cek:whatsapp`, termasuk kalimat "mohon tidak diteruskan"). Kalau layar
+   * menyusun naskahnya sendiri, yang ditinjau HRD berbeda dari yang dikirim,
+   * dan selisihnya baru ketahuan dari kandidat.
+   */
+  const kirimTesPesanBawaan = kirimTesSatu
+    ? kirimTesJalur === 'EMAIL'
+      ? naskahUndanganTesEmail({
+          nama: kirimTesSatu.applicantName,
+          namaTest: kirimTesKelompok[0]?.tes ?? [],
+          berlakuSampai: kirimTesBerlaku,
+          tautan: PENANDA_LINK,
+        })
+      : naskahTesWa({
+          nama: kirimTesSatu.applicantName,
+          posisi: sebutanUntuk(kirimTesSatu),
+          tautan: PENANDA_LINK,
+        })
+    : '';
+  const kirimTesPesanDipakai = kirimTesPesan || kirimTesPesanBawaan;
+  const kirimTesPerihalDipakai = kirimTesPerihal || PERIHAL_UNDANGAN_TES;
+
   const lolosDipilih = lowongan.find((l) => l.id === lolosPosisi) ?? null;
 
   // Tindakan massal "Tandai lolos CV" — orang yang tercentang, dan lowongan
@@ -2002,7 +2106,13 @@ export default function LamaranList({
 
                 {MASSAL_TAB[tab].includes('KIRIM_TES') && (
                   <button
-                    onClick={() => setKirimTesFor(terpilih.map((i) => i.id))}
+                    onClick={() => {
+                      setKirimTesNomor('');
+                      setKirimTesPesan('');
+                      setKirimTesPerihal('');
+                      setKirimTesLewat('EMAIL');
+                      setKirimTesFor(terpilih.map((i) => i.id));
+                    }}
                     className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700"
                   >
                     Kirim link tes…
@@ -3898,7 +4008,7 @@ export default function LamaranList({
                 <input
                   type="radio"
                   name="kirim-tes-lewat"
-                  checked={kirimTesLewat === 'EMAIL'}
+                  checked={kirimTesJalur === 'EMAIL'}
                   onChange={() => setKirimTesLewat('EMAIL')}
                   className="mt-1 h-4 w-4 accent-brand-600"
                 />
@@ -3914,35 +4024,180 @@ export default function LamaranList({
                 </span>
               </label>
 
+              {/**
+               * WhatsApp MATI selama nomornya belum terbaca (10 September 2026,
+               * permintaan HRD).
+               *
+               * Sebelum ini pilihannya bisa ditekan tanpa nomor sama sekali —
+               * kotak nomor di "Tandai lolos CV" memang boleh dikosongkan — lalu
+               * layar sesudah linknya terbit tidak punya tombol "Buka WhatsApp".
+               * Yang membuatnya tidak bisa dibatalkan: link tes hanya muncul
+               * sekali, jadi satu-satunya jalan keluar adalah menerbitkan link
+               * baru yang MEMATIKAN link yang barusan dibuat.
+               *
+               * Yang mati cuma radionya; kotak nomornya tetap terbuka di
+               * bawahnya. Pilihan yang mati tanpa cara menghidupkannya adalah
+               * jalan buntu, dan yang menemuinya tidak punya petunjuk apa pun.
+               */}
               <label
                 className={`mt-2 flex items-start gap-2 text-sm ${
-                  kirimTesBisa.length === 1 ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'
+                  kirimTesWaBisa ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'
                 }`}
               >
                 <input
                   type="radio"
                   name="kirim-tes-lewat"
-                  checked={kirimTesLewat === 'WA'}
-                  disabled={kirimTesBisa.length !== 1}
+                  checked={kirimTesJalur === 'WA'}
+                  disabled={!kirimTesWaBisa}
                   onChange={() => setKirimTesLewat('WA')}
                   className="mt-1 h-4 w-4 accent-brand-600"
                 />
                 <span>
                   <strong>WhatsApp</strong> — linknya disiapkan, Anda yang menekan kirim.
                   <span className="mt-0.5 block text-xs text-slate-500">
-                    {kirimTesBisa.length === 1 ? (
+                    {kirimTesBisa.length !== 1 ? (
+                      'Hanya bisa untuk satu kandidat — tombol kirim terakhirnya ditekan orang, jadi mengirim massal lewat WhatsApp berarti membuka puluhan jendela sekaligus.'
+                    ) : !kirimTesNomorBaca.ok ? (
+                      <>
+                        <strong>Nomornya belum ada</strong> — isi di bawah dulu. Tanpa nomor yang
+                        terbaca, tautannya terbit tapi tidak ada tombol WhatsApp yang bisa
+                        ditekan.
+                      </>
+                    ) : (
                       <>
                         <strong>Tidak tercatat</strong> — aplikasi tidak pernah tahu pesannya
                         sampai atau tidak, jadi kalau tautannya tidak masuk, tidak ada daftar mana
                         pun yang menyebutkannya.
                       </>
-                    ) : (
-                      'Hanya bisa untuk satu kandidat — tombol kirim terakhirnya ditekan orang, jadi mengirim massal lewat WhatsApp berarti membuka puluhan jendela sekaligus.'
                     )}
                   </span>
                 </span>
               </label>
+
+              {/* Kotak nomornya hanya untuk kandidat tunggal — nomor berbeda tiap
+                  orang, dan satu kotak yang dikenakan ke dua belas orang adalah
+                  nomor yang salah untuk sebelas di antaranya. */}
+              {kirimTesSatu && (
+                <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-3 pl-8">
+                  <label className="block text-sm">
+                    <span className="mb-1 block text-xs font-medium text-slate-700">
+                      Nomor WhatsApp{' '}
+                      {kirimTesSatu.phone ? (
+                        <span className="font-normal text-slate-400">— sudah tercatat</span>
+                      ) : (
+                        <span className="font-normal text-slate-400">— belum pernah diisi</span>
+                      )}
+                    </span>
+                    <input
+                      value={kirimTesNomor || kirimTesSatu.phone || ''}
+                      onChange={(e) => setKirimTesNomor(e.target.value)}
+                      placeholder="08xxxxxxxxxx"
+                      maxLength={60}
+                      inputMode="tel"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none transition focus:border-brand-600"
+                    />
+                    <PetunjukNomor
+                      diketik={kirimTesNomor || kirimTesSatu.phone || ''}
+                      tercatat={kirimTesSatu.phone}
+                    />
+                  </label>
+                  {/* Nomor yang dipakai mengirim ikut TERSIMPAN, bukan dipakai
+                      sekali lalu hilang — kalau tidak, orang berikutnya yang
+                      membuka lamaran ini mengetiknya lagi dari awal. */}
+                  <p className="mt-1.5 text-[11px] text-slate-500">
+                    Nomor ini ikut tersimpan di lamarannya, jadi tidak perlu diketik ulang nanti.
+                  </p>
+                </div>
+              )}
             </fieldset>
+
+            {/**
+             * NASKAHNYA DITINJAU SEBELUM BERANGKAT (10 September 2026,
+             * permintaan HRD) — bentuk yang sama dengan formulir Input lamaran.
+             *
+             * Sebelum ini naskah undangan dari jendela ini disusun aplikasi lalu
+             * berangkat **tanpa pernah dilihat siapa pun**; satu-satunya cara HRD
+             * mengetahui bunyinya adalah menjadi kandidat sendiri, dan surat yang
+             * sudah berangkat tidak bisa ditarik kembali.
+             *
+             * Tautannya BELUM ADA di sini — ia baru diterbitkan server setelah
+             * tombolnya ditekan, dan tanda tangannya tidak pernah disimpan
+             * sehingga tidak bisa disusun lebih dulu di browser. Karena itu
+             * naskahnya memuat {{link}}, dan yang menggantinya server tepat
+             * sebelum mengirim: pada jalur email tautannya jadi tidak perlu
+             * singgah di layar sama sekali.
+             *
+             * Hanya untuk kandidat TUNGGAL. Naskahnya menyebut nama dan posisi
+             * orangnya, jadi satu naskah yang disunting lalu dikenakan ke dua
+             * belas orang mengirimkan nama yang salah kepada sebelas di antaranya.
+             */}
+            {kirimTesSatu && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                    Pesan untuk kandidat
+                  </p>
+                  {/* Muncul hanya kalau memang ada yang disunting — tombol yang
+                      tidak mengerjakan apa-apa membuat orang menekannya untuk
+                      mencari tahu. */}
+                  {(kirimTesPesan || kirimTesPerihal) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setKirimTesPesan('');
+                        setKirimTesPerihal('');
+                      }}
+                      className="rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600"
+                    >
+                      Kembalikan ke naskah bawaan
+                    </button>
+                  )}
+                </div>
+                <p className="mt-1 text-xs text-slate-500">
+                  {kirimTesJalur === 'EMAIL'
+                    ? 'Inilah yang benar-benar dikirim aplikasi. Silakan disunting seperlunya sebelum menekan tombol di bawah.'
+                    : 'Naskah ini yang terbuka di WhatsApp Anda setelah link terbit. Masih bisa disunting lagi di sana sebelum ditekan kirim.'}
+                </p>
+
+                {kirimTesJalur === 'EMAIL' && (
+                  <label className="mt-3 block text-sm">
+                    <span className="mb-1 block text-xs font-medium text-slate-700">Perihal</span>
+                    <input
+                      value={kirimTesPerihalDipakai}
+                      onChange={(e) => setKirimTesPerihal(e.target.value)}
+                      className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </label>
+                )}
+
+                <textarea
+                  value={kirimTesPesanDipakai}
+                  onChange={(e) => setKirimTesPesan(e.target.value)}
+                  rows={14}
+                  spellCheck={false}
+                  className="mt-3 w-full rounded border border-slate-300 bg-white px-3 py-2 font-mono text-xs leading-relaxed"
+                />
+
+                {/* Penanda dijelaskan sekali, di tempat ia dipakai. Keterangan
+                    yang ditaruh jauh dari kotaknya tidak dibaca siapa pun, dan
+                    yang menghapusnya baru tahu akibatnya dari kandidat yang
+                    diam. */}
+                <p className="mt-2 text-xs text-slate-500">
+                  Tulisan <code className="rounded bg-white px-1 font-mono">{PENANDA_LINK}</code>{' '}
+                  diganti tautan tes yang sebenarnya saat dikirim —{' '}
+                  <strong>jangan dihapus</strong>. Nama, posisi, daftar tes, dan tanggal berlakunya
+                  sudah terisi; kalau masa berlakunya diubah, naskah ini ikut menyesuaikan selama
+                  Anda belum menyuntingnya.
+                </p>
+
+                {kirimTesJalur === 'EMAIL' && !kirimTesPesanDipakai.includes(PENANDA_LINK) && (
+                  <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+                    Naskahnya belum memuat {PENANDA_LINK} — kandidat akan menerima undangan tanpa
+                    satu pun cara membuka tesnya.
+                  </p>
+                )}
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center justify-end gap-2">
               <button
@@ -3952,11 +4207,21 @@ export default function LamaranList({
                 Batal
               </button>
               <button
-                disabled={kirimTesBisa.length === 0 || massalBusy !== null || busy !== null}
+                disabled={
+                  kirimTesBisa.length === 0 ||
+                  massalBusy !== null ||
+                  busy !== null ||
+                  // Naskah tanpa penanda ditahan DI LAYAR juga, bukan cuma di
+                  // server: yang di layar menunjukkan masalahnya sebelum
+                  // tombolnya ditekan, yang di server yang benar-benar menjaga.
+                  (kirimTesJalur === 'EMAIL' &&
+                    kirimTesSatu !== null &&
+                    !kirimTesPesanDipakai.includes(PENANDA_LINK))
+                }
                 onClick={async () => {
                   const ids = kirimTesBisa.map((o) => o.id);
 
-                  if (kirimTesLewat === 'EMAIL') {
+                  if (kirimTesJalur === 'EMAIL') {
                     /**
                      * Penegasan terakhir sebelum undangannya berangkat.
                      *
@@ -3985,7 +4250,21 @@ export default function LamaranList({
                         setKirimTesFor(null);
                         massal(
                           ids,
-                          { action: 'BUAT_LINK', validForDays: kirimTesHari },
+                          {
+                            action: 'BUAT_LINK',
+                            validForDays: kirimTesHari,
+                            /**
+                             * Naskah suntingan ikut HANYA untuk kandidat
+                             * tunggal. Pada pengiriman massal tiap orang punya
+                             * nama dan posisinya sendiri, jadi satu naskah yang
+                             * dikenakan ke semuanya mengirimkan nama yang salah
+                             * kepada sebagian besar dari mereka — dan yang
+                             * menemukannya kandidat, bukan layar mana pun.
+                             */
+                            ...(kirimTesSatu
+                              ? { pesan: kirimTesPesanDipakai, perihal: kirimTesPerihalDipakai }
+                              : {}),
+                          },
                           (jml) => `${jml} link tes dibuat dan undangannya dikirim.`,
                         );
                       },
@@ -4009,6 +4288,18 @@ export default function LamaranList({
                         action: 'BUAT_LINK',
                         validForDays: kirimTesHari,
                         kirimEmail: false,
+                        /**
+                         * Nomornya ikut tersimpan — bukan dipakai sekali lalu
+                         * hilang. Kalau tidak, orang berikutnya yang membuka
+                         * lamaran ini menemukan kolom nomor yang masih kosong
+                         * dan mengetiknya lagi dari CV yang sama.
+                         *
+                         * Naskahnya TIDAK dikirim ke server: di jalur WhatsApp
+                         * aplikasi tidak mengirim apa pun, jadi naskahnya tidak
+                         * punya urusan di sana — ia tinggal di browser sampai
+                         * tombol WhatsApp ditekan.
+                         */
+                        telepon: kirimTesNomorDipakai,
                       }),
                     });
                     const out = await res.json().catch(() => null);
@@ -4024,11 +4315,13 @@ export default function LamaranList({
                       id: orang.id,
                       link: String(out.link),
                       berlakuSampai,
-                      naskah: naskahTesWa({
-                        nama: orang.applicantName,
-                        posisi: sebutanUntuk(orang),
-                        tautan: String(out.link),
-                      }),
+                      /**
+                       * Naskah yang SUDAH DITINJAU HRD, tautannya baru
+                       * disisipkan sekarang — bukan disusun ulang dari bawaan.
+                       * Kalau disusun ulang, suntingan yang barusan diketik
+                       * hilang tanpa ada yang menyebutkannya.
+                       */
+                      naskah: pasangTautan(kirimTesPesanDipakai, String(out.link)),
                     });
                     router.refresh();
                   } catch {
@@ -4041,7 +4334,7 @@ export default function LamaranList({
                 }}
                 className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
               >
-                {kirimTesLewat === 'WA'
+                {kirimTesJalur === 'WA'
                   ? 'Buat link & siapkan pesan WhatsApp'
                   : `Kirim ke ${kirimTesBisa.length} kandidat`}
               </button>

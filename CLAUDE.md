@@ -3933,6 +3933,65 @@ Tiga hal yang jangan diubah tanpa membaca ini:
   kosongkan, berisi = ganti), dan karena kotaknya wajib, yang sampai ke sana
   selalu berisi.
 
+##### Jendela "Kirim link tes": nomor & naskah ditinjau di sana (10 September 2026)
+
+Keputusan HRD, dan ketiganya menutup lubang yang sama: jendela itu satu-satunya
+tempat undangan psikotes benar-benar berangkat, tapi dua hal yang menentukan
+berhasil-tidaknya justru tidak ada di sana.
+
+**1. WhatsApp MATI selama nomornya belum terbaca.** Kotak nomor di "Tandai lolos
+CV" boleh dikosongkan — dan yang dikosongkan di sana baru ketahuan **di sini**.
+Sebelumnya pilihannya tetap bisa ditekan tanpa nomor, lalu layar sesudah linknya
+terbit tidak punya tombol "Buka WhatsApp" sama sekali. Yang membuatnya tidak
+bisa dibatalkan: **link tes hanya muncul sekali**, jadi satu-satunya jalan keluar
+adalah menerbitkan link baru yang **mematikan** link yang barusan dibuat. Persis
+lubang yang sama sudah ditutup di formulir Input lamaran 7 September 2026;
+jendela ini tertinggal.
+
+**2. Kotak nomornya ada di jendela itu juga**, di bawah pilihan salurannya.
+Pilihan yang mati tanpa cara menghidupkannya adalah jalan buntu — yang
+menemuinya tidak punya petunjuk apa pun. Pemeriksanya `bacaNomor()` yang sama
+dengan tombolnya, bukan aturan kedua, dan nomornya dibacakan kembali dalam
+bentuk internasional selagi diketik lewat `PetunjukNomor` yang sudah ada.
+
+**Nomornya IKUT TERSIMPAN** lewat `telepon` pada `BUAT_LINK` — bukan dipakai
+sekali lalu hilang. Kalau tidak, orang berikutnya yang membuka lamaran itu
+menemukan kolom nomor yang masih kosong lalu mengetiknya lagi dari CV yang sama.
+
+**3. Naskahnya ditinjau sebelum berangkat**, bentuk yang sama persis dengan
+formulir Input lamaran: perihal + naskah bertanda `{{link}}`, boleh disunting,
+dengan tombol "Kembalikan ke naskah bawaan" yang cuma muncul kalau memang ada
+yang disunting. Sebelum ini naskahnya disusun aplikasi lalu berangkat **tanpa
+pernah dilihat siapa pun**.
+
+Empat hal yang jangan diubah tanpa membaca ini:
+
+- **Naskahnya hanya untuk kandidat TUNGGAL.** Ia menyebut nama dan posisi
+  orangnya, jadi satu naskah yang disunting lalu dikenakan ke dua belas orang
+  mengirimkan nama yang salah kepada sebelas di antaranya — tanpa satu pun error,
+  dan yang menemukannya kandidat. Pada pengiriman massal `pesan` sengaja **tidak
+  dikirim sama sekali**, jadi tiap orang mendapat naskah bawaannya sendiri.
+- **Salurannya DIHITUNG, bukan dibaca mentah dari state** (`kirimTesJalur`). HRD
+  bisa memilih WhatsApp saat nomornya masih terbaca lalu menghapus nomornya
+  lagi; yang tertinggal adalah pilihan yang radionya sudah mati sementara
+  tombolnya masih bertuliskan "siapkan pesan WhatsApp". Yang dipulangkan ke email
+  **bacaannya**, bukan state-nya — mengubah state dari dalam render berarti
+  pilihan HRD terhapus diam-diam begitu ia salah ketik satu huruf.
+- **`pesan` & `perihal` diperiksa di route SEBELUM sesinya dibuat**, memakai
+  `periksaNaskahUndangan()` / `periksaPerihalUndangan()` yang sama dengan layar.
+  Kalau diperiksa sesudahnya, link yang sudah terbit tidak bisa dibatalkan lagi —
+  signature-nya tidak pernah disimpan — dan yang tertinggal sesi hidup beserta
+  pesan gagal.
+- **Di jalur WhatsApp naskahnya TIDAK dikirim ke server.** Aplikasi tidak
+  mengirim apa pun di sana; naskahnya tinggal di browser, lalu tautannya
+  disisipkan lewat `pasangTautan()` ke naskah yang **sudah ditinjau** — bukan
+  disusun ulang dari bawaan. Kalau disusun ulang, suntingan yang barusan diketik
+  hilang tanpa ada yang menyebutkannya.
+
+Isian jendelanya **dikosongkan tiap kali dibuka**. Naskah suntingan menyebut nama
+pelamar sebelumnya, dan yang tertinggal untuk orang berikutnya adalah surat yang
+menyapa orang lain.
+
 **Sejak 27 Agustus 2026 jendela itu juga menanyakan NOMOR WHATSAPP.** Alasannya
 sama dengan lowongan: sumbernya CV yang baru saja dibaca. Nomor pada lamaran
 email sering tidak terbaca sama sekali — pengirimnya menaruhnya di badan surat

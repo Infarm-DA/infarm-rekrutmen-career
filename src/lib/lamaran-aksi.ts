@@ -152,6 +152,20 @@ export async function terbitkanLinkTes(args: {
    */
   pesan?: string | null;
   perihal?: string | null;
+  /**
+   * Nomor WhatsApp yang diketik HRD di jendela "Kirim link tes".
+   *
+   * Ada di sini karena jalur WhatsApp **tidak bisa berjalan tanpa nomor**, dan
+   * satu-satunya tempat nomor itu ditanyakan sebelumnya — jendela "Tandai lolos
+   * CV" — sudah lewat. Nomor yang dipakai mengirim ikut TERSIMPAN, bukan cuma
+   * dipakai sekali lalu hilang: kalau tidak, orang berikutnya yang membuka
+   * lamaran ini menemukan kolom nomor yang masih kosong dan mengetiknya lagi.
+   *
+   * Tidak disebut = jangan disentuh. Bentuknya TIDAK dinilai di sini —
+   * `bacaNomor()` yang menilainya di layar, aturan yang sama dengan
+   * `tandaiLolosCv()`.
+   */
+  telepon?: string | null;
 }): Promise<HasilLinkTes> {
   const lamaran = await prisma.application.findUnique({ where: { id: args.lamaranId } });
   if (!lamaran) throw new AksiLamaranError('Lamaran tidak ditemukan.', 404);
@@ -231,6 +245,9 @@ export async function terbitkanLinkTes(args: {
       handledAt: new Date(),
       ...(posisi ? { positionApplied: posisi } : {}),
       ...(positionId ? { positionId } : {}),
+      ...(args.telepon === undefined || args.telepon === null
+        ? {}
+        : { phone: args.telepon.trim() || null }),
     },
   });
 
