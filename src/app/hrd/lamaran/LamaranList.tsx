@@ -800,6 +800,20 @@ export default function LamaranList({
    * jalan adalah menyalinnya tangan ke WhatsApp.
    */
   const [lolosTelepon, setLolosTelepon] = useState<string>('');
+  /**
+   * Tindakan massal "Tandai lolos CV": id yang tercentang, dan lowongan yang
+   * dipilih untuk mereka semua.
+   *
+   * Sebelum 10 September 2026 tombolnya langsung menjalankan `massal()` tanpa
+   * menyebut lowongan sama sekali — dan itu yang terjadi sungguhan: dua puluh
+   * tiga lamaran ditandai lolos CV sekaligus, semuanya tanpa posisi, lalu tiap
+   * orangnya harus dibuka satu per satu untuk memetakannya. Dari lowongan itu
+   * pula naskah, form screening, dan paket tes orang itu dibaca, jadi yang
+   * kosong bukan sekadar kolom yang belum terisi: tautannya tidak bisa
+   * dikirim sampai ada yang membetulkannya.
+   */
+  const [lolosMassalFor, setLolosMassalFor] = useState<string[] | null>(null);
+  const [lolosMassalPosisi, setLolosMassalPosisi] = useState<string>('');
   const [catatanTunda, setCatatanTunda] = useState('');
   const [waFor, setWaFor] = useState<string | null>(null);
   const [waHari, setWaHari] = useState(7);
@@ -1579,6 +1593,14 @@ export default function LamaranList({
   });
   const lolosDipilih = lowongan.find((l) => l.id === lolosPosisi) ?? null;
 
+  // Tindakan massal "Tandai lolos CV" — orang yang tercentang, dan lowongan
+  // yang akan dikenakan ke mereka semua.
+  const lolosMassalOrang = (lolosMassalFor ?? []).flatMap((id) => {
+    const it = items.find((i) => i.id === id);
+    return it ? [it] : [];
+  });
+  const lolosMassalDipilih = lowongan.find((l) => l.id === lolosMassalPosisi) ?? null;
+
   /**
    * Daftar pilihan posisi — SATU dropdown, urut menurut sebutannya.
    *
@@ -2005,18 +2027,19 @@ export default function LamaranList({
                   </button>
                 )}
 
+                {/* Lowongannya DITANYAKAN lebih dulu, sama seperti tombol per
+                    baris. Tanpa itu, satu tekan bisa menandai dua puluh orang
+                    lolos CV tanpa posisi — lalu masing-masingnya tetap harus
+                    dibuka satu per satu untuk dipetakan. */}
                 {MASSAL_TAB[tab].includes('LOLOS_CV') && (
                   <button
-                    onClick={() =>
-                      massal(
-                        terpilih.map((i) => i.id),
-                        { action: 'LOLOS_CV' },
-                        (n) => `${n} lamaran ditandai lolos CV. Tidak ada surat yang dikirim.`,
-                      )
-                    }
+                    onClick={() => {
+                      setLolosMassalPosisi('');
+                      setLolosMassalFor(terpilih.map((i) => i.id));
+                    }}
                     className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700"
                   >
-                    Tandai lolos CV
+                    Tandai lolos CV…
                   </button>
                 )}
 
@@ -3457,7 +3480,9 @@ export default function LamaranList({
                * mengira keduanya menunjuk hal yang berbeda.
                */
               <label className="block text-sm">
-                <span className="mb-1 block font-medium text-slate-700">Posisi</span>
+                <span className="mb-1 block font-medium text-slate-700">
+                  Posisi <span className="text-rose-600">*</span>
+                </span>
                 <select
                   value={lolosPosisi}
                   onChange={(e) => setLolosPosisi(e.target.value)}
@@ -3471,6 +3496,12 @@ export default function LamaranList({
                     </option>
                   ))}
                 </select>
+                {!lolosPosisi && (
+                  <p className="mt-1 text-xs text-slate-500">
+                    Wajib dipilih — dari sinilah naskah, form screening, dan paket tes orang
+                    ini dibaca.
+                  </p>
+                )}
               </label>
             )}
 
@@ -3608,7 +3639,7 @@ export default function LamaranList({
                     );
                   }
                 }}
-                disabled={busy === lolosLamaran.id}
+                disabled={busy === lolosLamaran.id || (lowongan.length > 0 && !lolosPosisi)}
                 className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
               >
                 {busy === lolosLamaran.id ? 'Menyimpan…' : 'Simpan'}
@@ -3619,6 +3650,159 @@ export default function LamaranList({
               Tidak ada surat yang dikirim dari sini. Kandidat tetap boleh memilih jenjang &
               posisi yang berbeda saat mengisi form screening, dan perbedaannya ditandai
               di layar — bukan dianggap kesalahan.
+            </p>
+          </div>
+        </Modal>
+      )}
+
+      {/* Jendela "Tandai lolos CV" MASSAL (10 September 2026).
+
+          Bentuknya sengaja mengikuti jendela per baris di atas: satu dropdown
+          lowongan, lalu ringkasan apa yang akan diterima orangnya. Yang berbeda
+          cuma satu — pilihannya dikenakan ke SELURUH yang tercentang, dan itu
+          disebutkan terang-terangan sebelum tombolnya ditekan.
+
+          Nomor WhatsApp TIDAK ditanyakan di sini: ia berbeda tiap orang, dan
+          satu kotak yang dikenakan ke dua puluh orang adalah nomor yang salah
+          untuk sembilan belas di antaranya. */}
+      {lolosMassalFor && (
+        <Modal
+          tutup={() => setLolosMassalFor(null)}
+          label="Tandai lolos CV — beberapa pelamar"
+        >
+          <div className="space-y-4 p-5">
+            <div>
+              <h2 className="font-semibold text-slate-900">
+                Tandai lolos CV — {lolosMassalFor.length} pelamar
+              </h2>
+              <p className="mt-0.5 text-sm text-slate-600">
+                Posisi yang dipilih di bawah dipakai untuk mereka semua.
+              </p>
+            </div>
+
+            {/* Namanya disebut, bukan cuma jumlahnya: yang salah centang baru
+                ketahuan dari nama, dan sesudah tombolnya ditekan tidak ada
+                layar yang bisa mengembalikannya sekaligus. */}
+            <div className="max-h-32 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+              {lolosMassalOrang
+                .map((o) => o.applicantName ?? o.applicantEmail)
+                .join(' · ')}
+            </div>
+
+            {lowongan.length === 0 ? (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                Belum ada lowongan yang tercatat, jadi posisinya belum bisa dipilih. Buat
+                lowongannya dulu di halaman{' '}
+                <Link href="/hrd/lowongan" className="font-medium underline">
+                  Lowongan
+                </Link>
+                .
+              </p>
+            ) : (
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium text-slate-700">
+                  Posisi <span className="text-rose-600">*</span>
+                </span>
+                <select
+                  value={lolosMassalPosisi}
+                  onChange={(e) => setLolosMassalPosisi(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                >
+                  <option value="">— pilih —</option>
+                  {lowonganTerurut.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {sebutanLowongan(l)}
+                      {l.isActive ? '' : ' (ditutup)'}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-slate-500">
+                  Wajib dipilih — dari sinilah naskah, form screening, dan paket tes mereka
+                  dibaca. Yang lowongannya berbeda-beda, tandai satu per satu.
+                </p>
+              </label>
+            )}
+
+            {lolosMassalDipilih && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
+                <p className="font-medium text-slate-700">
+                  Yang akan diterima {lolosMassalFor.length} orang ini
+                </p>
+                <dl className="mt-2 space-y-1.5 text-slate-600">
+                  <div className="flex flex-wrap gap-x-2">
+                    <dt className="text-xs uppercase tracking-wide text-slate-400">Naskah</dt>
+                    <dd>
+                      {lolosMassalDipilih.naskah ?? (
+                        <span className="text-slate-500">tidak dipakai lowongan ini</span>
+                      )}
+                    </dd>
+                  </div>
+                  <div className="flex flex-wrap gap-x-2">
+                    <dt className="text-xs uppercase tracking-wide text-slate-400">Form</dt>
+                    <dd>
+                      {lolosMassalDipilih.forms.length > 0 ? (
+                        lolosMassalDipilih.forms.join(' · ')
+                      ) : (
+                        <span className="text-slate-500">
+                          tidak ada tambahan (empat isian baku tetap ikut)
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+                  <div className="flex flex-wrap gap-x-2">
+                    <dt className="text-xs uppercase tracking-wide text-slate-400">Tes</dt>
+                    <dd>
+                      {lolosMassalDipilih.tes.length > 0 ? (
+                        lolosMassalDipilih.tes.join(' · ')
+                      ) : (
+                        <span className="text-amber-700">paket tesnya belum diisi</span>
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+                {lolosMassalDipilih.dilewati.length > 0 && (
+                  <p className="mt-2 text-xs text-slate-500">
+                    Dilewati karena belum terbit: {lolosMassalDipilih.dilewati.join(' · ')}
+                  </p>
+                )}
+                {lolosMassalDipilih.tesMati.length > 0 && (
+                  <p className="mt-1 text-xs text-slate-500">
+                    Ada di paket tapi sedang dimatikan: {lolosMassalDipilih.tesMati.join(' · ')}
+                  </p>
+                )}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <button
+                onClick={() => setLolosMassalFor(null)}
+                className="rounded-lg px-3 py-2 text-sm text-slate-500 underline"
+              >
+                Batal
+              </button>
+              <button
+                onClick={async () => {
+                  const ids = lolosMassalFor;
+                  const nama = lolosMassalDipilih?.name;
+                  setLolosMassalFor(null);
+                  await massal(
+                    ids,
+                    { action: 'LOLOS_CV', positionId: lolosMassalPosisi },
+                    (n) =>
+                      nama
+                        ? `${n} lamaran ditandai lolos CV sebagai “${nama}”. Tidak ada surat yang dikirim.`
+                        : `${n} lamaran ditandai lolos CV. Tidak ada surat yang dikirim.`,
+                  );
+                }}
+                disabled={massalBusy !== null || !lolosMassalPosisi}
+                className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+              >
+                Tandai {lolosMassalFor.length} lolos CV
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-400">
+              Tidak ada surat yang dikirim dari sini.
             </p>
           </div>
         </Modal>

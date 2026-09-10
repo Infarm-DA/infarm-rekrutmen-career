@@ -3887,6 +3887,52 @@ Tiga hal yang dijaga di sana:
   tidak mengirim apa pun; yang benar-benar tertahan adalah pengiriman
   tautannya nanti, di tempat yang bisa menerangkan sebabnya.
 
+##### Posisinya WAJIB, dan tindakan massalnya ikut menanyakannya (10 September 2026)
+
+Keputusan HRD, dan yang melahirkannya kejadian sungguhan: dua puluh tiga
+lamaran ditandai lolos CV lewat tindakan massal di tab "Belum screening" —
+tombol yang saat itu **tidak menanyakan lowongan sama sekali** — lalu ketiga
+puluh sekian orang itu tinggal di tab "Lolos CV" tanpa posisi, dan sebagiannya
+tampil "belum dipetakan". Memetakannya berarti membuka jendelanya satu per
+satu, persis pekerjaan yang hendak dihemat tindakan massalnya.
+
+Dua yang berubah, keduanya di `LamaranList.tsx`:
+
+| | Dulu | Sekarang |
+|---|---|---|
+| Jendela per baris | posisi boleh kosong | **wajib** — Simpan mati sampai dipilih |
+| Tindakan massal | jalan seketika, tanpa posisi | **jendela**, dengan dropdown posisi |
+
+Jendela massalnya sengaja **menyalin bentuk yang per baris** — satu dropdown,
+lalu ringkasan naskah · form · tes yang akan diterima — supaya keduanya tidak
+jadi dua layar yang menanyakan hal sama dengan cara berbeda. Yang **tidak**
+ikut: kotak nomor WhatsApp. Nomor berbeda tiap orang, dan satu kotak yang
+dikenakan ke dua puluh orang adalah nomor yang salah untuk sembilan belas di
+antaranya.
+
+**Pilihannya dikenakan ke SEMUA yang tercentang**, dan itu ditulis di jendelanya
+beserta nama-nama orangnya — bukan cuma jumlahnya. Yang lowongannya
+berbeda-beda memang harus ditandai satu per satu, dan layar mengatakan itu.
+
+Tiga hal yang jangan diubah tanpa membaca ini:
+
+- **Penjagaannya DI LAYAR, bukan di API.** `action: 'LOLOS_CV'` pada route
+  lamaran tetap menerima `positionId` kosong, dan itu bukan kelalaian:
+  `tandaiLolosCv()` yang sama dipakai formulir **Input lamaran**, tempat HRD
+  memutuskan (31 Agustus 2026) bahwa lowongan **tidak** wajib untuk tahap Lolos
+  CV — daftar lowongan belum tentu sudah dirinci, dan menutupnya di sana berarti
+  lamaran pertama tidak bisa dicatat sama sekali. Yang diwajibkan **tombol di
+  Progress rekrutmen**, tempat daftar lowongannya memang sudah ada di layar.
+- **Kalau BELUM ADA satu pun lowongan, jendela per baris tetap bisa disimpan.**
+  Kotak posisinya tidak digambar sama sekali di keadaan itu, dan mewajibkan
+  kotak yang tidak ada berarti tombolnya mati tanpa ada yang bisa dilakukan
+  orangnya. Jendela massalnya justru berhenti di situ — ia mengarahkan ke
+  halaman Lowongan.
+- **`positionId` dikirim APA ADANYA pada jalur massal**, bukan `|| null`.
+  Ketiga keadaannya berbeda arti di API (tidak disebut = jangan disentuh, null =
+  kosongkan, berisi = ganti), dan karena kotaknya wajib, yang sampai ke sana
+  selalu berisi.
+
 **Sejak 27 Agustus 2026 jendela itu juga menanyakan NOMOR WHATSAPP.** Alasannya
 sama dengan lowongan: sumbernya CV yang baru saja dibaca. Nomor pada lamaran
 email sering tidak terbaca sama sekali — pengirimnya menaruhnya di badan surat
