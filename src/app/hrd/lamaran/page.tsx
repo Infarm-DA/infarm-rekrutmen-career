@@ -10,6 +10,7 @@ import {
   type LamaranUntukTab,
   type TabLamaran,
 } from '@/lib/tahap';
+import { bacaCorongRingkas, hitungTabCorong, type HitunganTab } from '@/lib/hitung-tab';
 import { ringkasSemuaLowongan } from '@/lib/screening-paket';
 import { daftarPaketPosisi, daftarPosisi } from '@/lib/posisi';
 import LamaranList, { type LamaranItem, type TestOption } from './LamaranList';
@@ -313,6 +314,7 @@ export default async function LamaranPage({
     posisi,
     paketPosisi,
     lowongan,
+    corongRingkas,
   ] = await Promise.all([
     /**
      * (1) Kotak masuk — HANYA SATU HALAMAN (11 September 2026).
@@ -420,6 +422,16 @@ export default async function LamaranPage({
     // "Tandai lolos CV" bisa menampilkannya seketika, tanpa satu perjalanan
     // ke server tiap kali dropdownnya digeser.
     ringkasSemuaLowongan(),
+    /**
+     * Bahan HITUNGAN BARU — baris corong ringkas, TANPA BATAS.
+     *
+     * Bukan pengganti kueri (2) di atas, melainkan pendampingnya selama masa
+     * pemeriksaan: yang itu memuat baris utuh untuk digambar, yang ini cuma
+     * belasan kolom per orang untuk dihitung. Keduanya berjalan berdampingan
+     * supaya angkanya bisa dibandingkan di layar sebelum yang lama dilepas —
+     * lihat `hitunganBaru` di bawah.
+     */
+    bacaCorongRingkas(),
   ]);
 
   /**
@@ -514,6 +526,25 @@ export default async function LamaranPage({
    * server. Kalau layar ikut memutuskan, dua aturan untuk satu hal pasti
    * menyimpang.
    */
+  /**
+   * HITUNGAN BARU — angka tab yang tidak diturunkan dari baris yang dimuat.
+   *
+   * Corong dihitung dari baris ringkas yang dibaca tanpa batas; kotak masuk
+   * tetap dari `COUNT` database. Keduanya tidak bisa saling menghitung dua kali
+   * karena `KOTAK_MASUK` dan `SUDAH_MASUK_CORONG` kebalikan tepat.
+   *
+   * **Belum dipakai menggambar apa pun.** Untuk sekarang ia cuma disandingkan
+   * dengan angka lama di layar (`hitunganBaru` pada `LamaranList`), supaya
+   * selisihnya — kalau ada — terlihat SEBELUM angka lama dilepas. Kalau
+   * keduanya sepakat, langkah berikutnya tinggal membuang yang lama beserta
+   * `BATAS_PROSES`.
+   */
+  const hitunganBaru: HitunganTab = hitungTabCorong(corongRingkas, lowonganBerujian, sekarang);
+  hitunganBaru.BELUM_SCREENING +=
+    jumlahKotakMasuk.find((j) => j.status === ApplicationStatus.NEW)?._count._all ?? 0;
+  hitunganBaru.TIDAK_LOLOS +=
+    jumlahKotakMasuk.find((j) => j.status === ApplicationStatus.IGNORED)?._count._all ?? 0;
+
   const paketLowongan = new Map(lowongan.map((l) => [l.id, [...l.tes].sort().join(',')]));
 
   /**
@@ -928,6 +959,13 @@ export default async function LamaranPage({
            * memuat ulang halaman tidak mengembalikannya ke dua puluh baris
            * pertama, dan tombol "kembali" peramban bekerja.
            */
+          /**
+           * Angka tab versi baru, hanya untuk DIBANDINGKAN — belum menggambar
+           * apa pun. Layar menampilkan kotak merah kalau ia berselisih dengan
+           * angka lama, dan diamnya kotak itu yang jadi bukti sebelum angka
+           * lama dilepas.
+           */
+          hitunganBaru={hitunganBaru}
           ukuranHalaman={ukuranHalaman}
           halaman={halaman}
           urutKotak={urutKotak === 'asc' ? 'lama' : 'baru'}

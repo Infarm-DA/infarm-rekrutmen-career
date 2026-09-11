@@ -551,6 +551,7 @@ export default function LamaranList({
   totalLamaran,
   prosesTerpotong,
   jumlahKotakMasuk,
+  hitunganBaru,
   ukuranHalaman,
   halaman,
   urutKotak,
@@ -635,6 +636,18 @@ export default function LamaranList({
    * baris-barisnya memang dimuat seluruhnya.
    */
   jumlahKotakMasuk: { BELUM_SCREENING: number; TIDAK_LOLOS: number };
+
+  /**
+   * Angka tab versi BARU — dihitung server dari kolom ringkas seluruh lamaran,
+   * tanpa batas pemuatan. Lihat `src/lib/hitung-tab.ts`.
+   *
+   * **Tidak menggambar apa pun.** Untuk sekarang ia hanya disandingkan dengan
+   * angka lama, dan selisihnya — kalau ada — muncul sebagai kotak merah. Kotak
+   * yang diam itulah buktinya sebelum angka lama dilepas beserta
+   * `BATAS_PROSES`; melepasnya lebih dulu berarti menukar satu cara menghitung
+   * dengan cara lain tanpa satu pun yang pernah membandingkan keduanya.
+   */
+  hitunganBaru: Record<TabLamaran, number>;
   /** Berapa baris per halaman, dari alamat. Jadi bawaan pemilih 20/50/100. */
   ukuranHalaman: 20 | 50 | 100;
   /** Halaman keberapa yang sedang dibuka, mulai dari 1. */
@@ -970,6 +983,26 @@ export default function LamaranList({
    */
   const jumlahSeluruhTab = TABS.reduce((n, k) => n + jumlah(k), 0);
   const selisihHitungan = totalLamaran - jumlahSeluruhTab;
+
+  /**
+   * PEMERIKSAAN KEDUA: angka lama versus angka baru, per tab.
+   *
+   * Yang di atas menjaga JUMLAHNYA; yang ini menjaga PEMBAGIANNYA. Keduanya
+   * perlu, dan bedanya nyata: dua tab yang sama-sama meleset ke arah berlawanan
+   * menghasilkan total yang tetap pas, lalu pemeriksaan pertama diam.
+   *
+   * Sifatnya sementara — ia ada supaya cara hitung yang baru bisa dibuktikan di
+   * layar SEBELUM yang lama dilepas, bukan sesudah. Begitu angka lama dibuang
+   * beserta `BATAS_PROSES`, tidak ada lagi yang bisa dibandingkan dan bagian
+   * ini ikut dibuang.
+   *
+   * Selisihnya disebut PER TAB beserta kedua angkanya. "Ada yang tidak cocok"
+   * tanpa menyebut tab mana menuntut orangnya menghitung ulang sendiri, dan
+   * yang bisa menghitung ulang di sini cuma pengembang.
+   */
+  const bedaHitungan = TABS.map((k) => ({ tab: k, lama: jumlah(k), baru: hitunganBaru[k] })).filter(
+    (b) => b.lama !== b.baru,
+  );
 
   /**
    * Berapa orang di tab ini yang benar-benar menunggu HRD.
@@ -2296,6 +2329,33 @@ export default function LamaranList({
           pada tab tidak bisa dipercaya sampai ini dibereskan — sebutkan ke pengembang, dan
           sertakan kedua angka di atas.
         </p>
+      )}
+
+      {/**
+        * Perbandingan cara hitung lama versus baru — sementara, dan sengaja
+        * MERAH. Selama keduanya sepakat kotak ini tidak pernah muncul, jadi ia
+        * tidak menambah derau; begitu muncul, ia berarti salah satu cara
+        * menghitung keliru dan tidak ada yang tahu yang mana.
+        */}
+      {bedaHitungan.length > 0 && (
+        <div className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+          <p>
+            <strong>Dua cara menghitung angka tab tidak sepakat.</strong> Cara lama menghitung
+            dari baris yang dimuat halaman; cara baru menghitung seluruh lamaran di database.
+            Selisihnya:
+          </p>
+          <ul className="mt-1 list-disc pl-5">
+            {bedaHitungan.map((b) => (
+              <li key={b.tab}>
+                {tabLamaranLabel[b.tab].text}: lama {b.lama}, baru {b.baru}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1">
+            Sebutkan ke pengembang beserta daftar di atas — jangan menambahkan atau menghapus
+            kandidat sampai ini dibereskan.
+          </p>
+        </div>
       )}
 
       {prosesTerpotong && (
