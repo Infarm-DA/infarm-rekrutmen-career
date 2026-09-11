@@ -98,6 +98,14 @@ export default function CfitRunner({
   );
   const [notice, setNotice] = useState<string | null>(null);
   const [memulai, setMemulai] = useState(false);
+  /**
+   * Penegasan tombol "Lanjut ke bagian berikutnya" sedang terbuka.
+   *
+   * Dua langkah karena sekali ditekan sisa waktunya hangus dan bagiannya
+   * tertutup selamanya — dan yang menekannya sedang dikejar waktu, keadaan
+   * tempat salah tekan paling mudah terjadi.
+   */
+  const [tanyaLanjut, setTanyaLanjut] = useState(false);
   const [index, setIndex] = useState(0);
   const closedRef = useRef(false);
   const masukSoalPada = useRef(Date.now());
@@ -220,6 +228,14 @@ export default function CfitRunner({
     if (nomor === bagianTerakhir.current) return;
     bagianTerakhir.current = nomor;
     setIndex(0);
+    /**
+     * Penegasan "Lanjut" ikut ditutup.
+     *
+     * Bagiannya bisa berpindah sendiri karena waktunya habis selagi kotak itu
+     * terbuka; kalau tidak ditutup, yang tertinggal adalah pertanyaan tentang
+     * bagian yang sudah lewat, terpampang di atas bagian yang baru.
+     */
+    setTanyaLanjut(false);
   }, [berjalan?.nomor]);
 
   const item = soalBagian[Math.min(index, Math.max(0, soalBagian.length - 1))];
@@ -238,13 +254,25 @@ export default function CfitRunner({
     }
   }, [gambarUrl, index, soalBagian]);
 
-  async function mulaiBagian(nomor: number) {
+  /**
+   * `lanjut` = permintaan menutup bagian yang sedang berjalan lebih dulu.
+   *
+   * Dikirim HANYA oleh tombol Lanjut, tidak pernah oleh "Mulai bagian ini" di
+   * layar instruksi. Dengan begitu aturan "tidak bisa memulai selagi ada yang
+   * berjalan" tetap menjaga jalur biasa, dan yang menutup bagian berjalan selalu
+   * orang yang memang menekan tombolnya.
+   */
+  async function mulaiBagian(nomor: number, lanjut = false) {
     setMemulai(true);
     setNotice(null);
     try {
       const res = await fetch(
         `/api/candidate/${token}/attempt/${attemptId}/bagian/${nomor}`,
-        { method: 'POST' },
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ lanjut }),
+        },
       );
       const body = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
@@ -274,15 +302,15 @@ export default function CfitRunner({
       const kini = new Date(body.sekarangServer ?? Date.now());
       setSesi((lama) => [
         /**
-         * Di SIMULASI, membuka bagian berikutnya menutup yang sebelumnya —
-         * server sudah melakukannya, dan keadaan di layar harus mengikutinya.
-         * Kalau tidak, dua bagian terbaca BERJALAN sekaligus dan yang tampil
-         * tetap yang pertama: tombol Lanjut jadi seperti tidak bekerja.
+         * Menekan Lanjut menutup bagian sebelumnya — server sudah
+         * melakukannya, dan keadaan di layar harus mengikutinya. Kalau tidak,
+         * dua bagian terbaca BERJALAN sekaligus dan yang tampil tetap yang
+         * pertama: tombol Lanjut jadi seperti tidak bekerja.
          */
         ...lama
           .filter((s) => s.bagian !== nomor)
           .map((s) =>
-            tanpaWaktu && s.bagian < nomor && s.deadlineAt.getTime() > kini.getTime()
+            (tanpaWaktu || lanjut) && s.bagian < nomor && s.deadlineAt.getTime() > kini.getTime()
               ? { ...s, deadlineAt: kini }
               : s,
           ),
@@ -435,6 +463,15 @@ export default function CfitRunner({
     return n > 0 && n < perluHuruf;
   }).length;
   const dipilihIni = answers[item.id] ?? [];
+  /**
+   * Soal bagian ini yang jawabannya BELUM LENGKAP — dipakai penegasan Lanjut.
+   *
+   * Dihitung dari `terjawab`, yang sudah berarti "lengkap": pada bagian yang
+   * meminta dua huruf, soal yang baru terisi satu belum jadi jawaban apa pun.
+   * Menyebutnya sudah beres di penegasan itu berarti kandidat menutup bagiannya
+   * sambil mengira tidak ada yang tertinggal.
+   */
+  const belumLengkap = soalBagian.length - terjawab;
 
   /** Nomor bagian sesudah yang berjalan; null kalau ini yang terakhir. */
   const bagianSesudahIni =
@@ -464,7 +501,7 @@ export default function CfitRunner({
       );
       return;
     }
-    void mulaiBagian(bagianSesudahIni);
+    void mulaiBagian(bagianSesudahIni, true);
   }
 
   return (
@@ -642,8 +679,80 @@ export default function CfitRunner({
             {bagianSesudahIni === null
               ? 'Ini bagian terakhir. Menekan tombol ini mengakhiri latihan.'
               : `Bagian ${berjalan.nomor} akan ditutup dan tidak bisa dibuka lagi — sama seperti yang dialami kandidat saat waktunya habis.`}{' '}
-            Tombol ini hanya ada di latihan.
+            Tombol “Selesai latihan” hanya ada di latihan.
           </p>
+        </div>
+      ) : bagianSesudahIni !== null ? (
+        /**
+         * LANJUT KE BAGIAN BERIKUTNYA — untuk kandidat (11 September 2026,
+         * keputusan HRD).
+         *
+         * Sebelumnya bagian hanya berpindah saat waktunya habis, jadi yang
+         * sudah selesai memeriksa jawabannya duduk menunggu. Naskah instruksi
+         * yang baru memang menjanjikan pilihan ini.
+         *
+         * TIDAK ADA pada bagian TERAKHIR, dan itu batas yang sengaja dijaga: di
+         * sana tombolnya bukan "lanjut" melainkan "kirim", dan CFIT memang
+         * tidak punya tombol kirim — ia berhenti sendiri setelah bagian terakhir
+         * habis. Tombol kirim hanya berarti "buang sisa waktu saya", dan yang
+         * menekannya karena mengira sudah selesai kehilangan waktu yang tidak
+         * bisa dikembalikan.
+         *
+         * Penegasannya DUA LANGKAH dan inline — bukan `window.confirm`, yang
+         * tidak bisa menyebut bagian mana dan berapa sisa waktunya. Sekali
+         * ditekan, sisa waktu bagian ini hangus dan bagiannya tertutup
+         * selamanya.
+         */
+        <div className="mt-4 rounded-lg border border-slate-200 bg-white p-3">
+          {tanyaLanjut ? (
+            <>
+              <p className="text-sm font-medium text-slate-800">
+                Tutup bagian {berjalan.nomor} dan lanjut ke bagian {bagianSesudahIni}?
+              </p>
+              <p className="mt-1 text-xs text-slate-600">
+                Sisa waktu bagian ini <strong>hangus</strong>, dan bagian {berjalan.nomor}{' '}
+                <strong>tidak bisa dibuka lagi</strong> — termasuk{' '}
+                {belumLengkap > 0
+                  ? `${belumLengkap} soal yang jawabannya belum lengkap.`
+                  : 'kalau Anda ingin memeriksanya lagi nanti.'}
+              </p>
+              <div className="mt-3 flex flex-wrap justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTanyaLanjut(false)}
+                  className="rounded-lg px-3 py-2 text-sm text-slate-500 underline"
+                >
+                  Batal, saya periksa lagi
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTanyaLanjut(false);
+                    void mulaiBagian(bagianSesudahIni, true);
+                  }}
+                  disabled={memulai}
+                  className="rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+                >
+                  {memulai ? 'Menyiapkan…' : `Ya, lanjut ke bagian ${bagianSesudahIni}`}
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="text-center">
+              <button
+                type="button"
+                onClick={() => setTanyaLanjut(true)}
+                disabled={memulai}
+                className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+              >
+                Lanjut ke bagian {bagianSesudahIni}
+              </button>
+              <p className="mt-2 text-xs text-slate-500">
+                Kalau sudah selesai memeriksa bagian ini. Tidak wajib — bagiannya berpindah
+                sendiri saat waktunya habis.
+              </p>
+            </div>
+          )}
         </div>
       ) : null}
 

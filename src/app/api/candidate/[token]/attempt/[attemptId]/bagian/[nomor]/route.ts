@@ -24,9 +24,26 @@ import { DURASI_SIMULASI_DETIK } from '@/lib/sessions';
  * datang hampir bersamaan — dan yang kedua memberi waktu baru.
  */
 export async function POST(
-  _req: Request,
+  req: Request,
   { params }: { params: { token: string; attemptId: string; nomor: string } },
 ) {
+  /**
+   * `lanjut: true` berarti "tutup bagian yang sedang berjalan, lalu buka yang
+   * ini" — ditekan kandidat dari dalam bagian yang sedang berjalan.
+   *
+   * Harus DIMINTA TEGAS, bukan jadi efek samping dari memulai bagian mana pun.
+   * Tombol "Mulai bagian ini" di layar instruksi TIDAK mengirimnya, jadi aturan
+   * "tidak bisa memulai selagi ada yang berjalan" tetap menjaga jalur itu apa
+   * adanya: yang melompat lewat panggilan langsung ke API tetap ditolak, dan
+   * satu-satunya yang bisa menutup bagian berjalan adalah orang yang memang
+   * menekan tombol Lanjut.
+   *
+   * Badannya boleh kosong — seluruh pemanggil lama tidak mengirim apa pun, dan
+   * perilakunya tidak berubah.
+   */
+  const minta = (await req.json().catch(() => null)) as { lanjut?: unknown } | null;
+  const lanjut = minta?.lanjut === true;
+
   const guard = await resolveCandidateSession(params.token);
   if (!guard.ok) {
     return NextResponse.json({ message: 'Sesi tidak valid.', code: guard.error }, { status: 403 });
@@ -80,22 +97,32 @@ export async function POST(
   const simulasi = guard.session.simulasi;
 
   /**
-   * SIMULASI: menekan "Lanjut" menutup bagian yang sedang berjalan.
+   * Menekan "Lanjut" menutup bagian yang sedang berjalan.
    *
-   * Di simulasi tidak ada waktu yang berjalan, jadi bagiannya tidak akan pernah
-   * habis sendiri — padahal HRD justru perlu berpindah bagian untuk merekam
-   * video instruksi keempatnya. Yang menutupnya penekanan tombol, dan
-   * penutupannya dikerjakan DI SINI dengan memajukan batasnya ke sekarang.
+   * DUA pemakainya, dan sebabnya berbeda:
    *
-   * Sengaja begitu, bukan dengan melonggarkan `bolehMulaiBagianCfit()`: aturan
-   * itu yang menjaga kandidat tidak membuka dua bagian sekaligus di dua tab, dan
-   * ia tetap berlaku apa adanya sesudah baris ini. Yang berubah cuma keadaannya
-   * — bagian sebelumnya benar-benar sudah selesai saat aturannya dibaca.
+   *   simulasi → di sana tidak ada waktu yang berjalan, jadi bagiannya tidak
+   *              akan pernah habis sendiri; tanpa tombol ini HRD terjebak di
+   *              bagian pertama dan tiga video sisanya tidak bisa direkam.
+   *   kandidat → sejak 11 September 2026, yang sudah selesai memeriksa
+   *              jawabannya boleh maju tanpa menunggu sisa waktunya habis
+   *              (keputusan HRD, sekalian dengan naskah instruksinya yang
+   *              memang sudah menjanjikannya).
+   *
+   * Penutupannya dikerjakan DI SINI dengan memajukan batasnya ke sekarang —
+   * sengaja begitu, bukan dengan melonggarkan `bolehMulaiBagianCfit()`. Aturan
+   * itu yang menjaga kandidat tidak membuka dua bagian sekaligus di dua tab,
+   * dan ia tetap berlaku apa adanya sesudah baris ini. Yang berubah cuma
+   * keadaannya — bagian sebelumnya benar-benar sudah selesai saat aturannya
+   * dibaca.
+   *
+   * **Sisa waktunya HANGUS, dan bagian itu tertutup selamanya.** Itu memang
+   * artinya maju lebih awal, dan layar mengatakannya sebelum tombolnya ditekan.
    *
    * Hanya bagian yang nomornya LEBIH KECIL yang ditutup. Tanpa syarat itu,
    * memuat ulang halaman di tengah bagian akan menutup bagian itu sendiri.
    */
-  if (simulasi) {
+  if (simulasi || lanjut) {
     const berjalanSebelumnya = attempt.sections.filter(
       (s) => s.bagian < nomor && s.deadlineAt.getTime() > sekarang.getTime(),
     );

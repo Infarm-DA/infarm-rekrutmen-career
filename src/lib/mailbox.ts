@@ -325,7 +325,37 @@ export async function syncMailbox(olehId?: string | null): Promise<SyncOutcome> 
         });
         const lewati = new Set(sudahTercatat.map((a) => a.imapUid));
 
-        const perlu = uids.filter((u) => !lewati.has(u)).sort((a, b) => a - b);
+        /**
+         * YANG SUDAH PERNAH DIPERIKSA TIDAK DIPERIKSA LAGI (11 September 2026).
+         *
+         * Ini memperbaiki penyumbatan yang membuat penarikan seperti macet.
+         *
+         * Pesan yang diperiksa lalu DITOLAK — subjeknya bukan format lamaran,
+         * pengirimnya tidak terbaca, tanggalnya di luar batas — tidak pernah
+         * meninggalkan jejak apa pun: barisnya tidak dibuat, jadi `lewati` tidak
+         * memuatnya. Akibatnya pesan itu **kembali ke antrean setiap kali**, dan
+         * karena `perlu` diurutkan dari UID terkecil, ia menumpuk di KEPALA
+         * antrean.
+         *
+         * Yang terjadi di layar HRD persis seperti yang dilaporkan: satu
+         * penarikan mengambil 25 pesan, 22 di antaranya pesan tolakan yang itu-
+         * itu juga, dan cuma 3 yang benar-benar baru. Setiap penekanan berikutnya
+         * mengulang 22 yang sama. `masihAda` pun tidak pernah jadi `false`,
+         * karena antreannya memang tidak pernah menyusut.
+         *
+         * `lastUid` menandai UID TERTINGGI yang pernah diperiksa — bukan yang
+         * pernah ditarik. Semua yang berada di bawahnya sudah pernah lewat satu
+         * batch: entah tercatat, entah ditolak. Jadi ia aman dilewati.
+         *
+         * KECUALI yang BERTANDA. Itu inti mode ini: bendera bisa dipasang HRD
+         * pada email lama yang UID-nya jauh di bawah posisi terakhir, dan email
+         * itu justru yang paling ingin ditarik. Yang bertanda selalu ikut
+         * diperiksa lagi, berapa pun UID-nya.
+         */
+        const perlu = uids
+          .filter((u) => !lewati.has(u))
+          .filter((u) => u > mulaiDari || setBertanda.has(u))
+          .sort((a, b) => a - b);
         masihAda = perlu.length > BATCH;
 
         const ambil = perlu.slice(0, BATCH);

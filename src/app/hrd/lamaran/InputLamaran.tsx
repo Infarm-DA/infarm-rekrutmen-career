@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Modal from '../_ui/Modal';
 import { BilahTab } from '../_ui/Tab';
 import { IsiManual } from './TambahManual';
@@ -118,26 +118,92 @@ function IsiTarikEmail({ aktif }: { aktif: boolean }) {
   const [busy, setBusy] = useState(false);
   const [pesan, setPesan] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Sudah berapa putaran, dan berapa yang masuk — ditampilkan selagi berjalan. */
+  const [maju, setMaju] = useState<{ putaran: number; ditarik: number } | null>(null);
+  /** Ditekan orangnya untuk berhenti di sela dua putaran. */
+  const berhenti = useRef(false);
 
+  /**
+   * BATAS PUTARAN, bukan batas email.
+   *
+   * Server memproses paling banyak 25 pesan per panggilan — itu tuntutan Vercel
+   * paket Hobby, tempat function berumur pendek. Jadi 200 putaran ≈ 5.000 email,
+   * jauh di atas isi mailbox mana pun yang masuk akal.
+   *
+   * Ada batasnya sama sekali karena `masihAda` datang dari server: kalau suatu
+   * hari ia tidak pernah berubah jadi `false` — mailbox yang penomorannya terus
+   * bergeser, misalnya — perulangan tanpa batas akan menghantam server terus
+   * menerus dari tab yang ditinggalkan terbuka.
+   */
+  const BATAS_PUTARAN = 200;
+
+  /**
+   * Menarik SAMPAI HABIS, bukan satu batch per penekanan.
+   *
+   * Sebelumnya satu penekanan = satu batch 25 pesan, dan layar cuma berkata
+   * "masih ada sisa — tekan sekali lagi". Dengan tumpukan 700 email itu berarti
+   * dua puluh delapan kali menekan tombol yang sama, dan yang berhenti di tengah
+   * meninggalkan lamaran yang tidak pernah ditarik siapa pun — tanpa satu pun
+   * layar yang menyebutkan berapa sisanya.
+   *
+   * Yang TIDAK diubah: batasnya tetap di server, dan tetap 25 per panggilan.
+   * Perulangannya di sini, satu permintaan demi satu permintaan — pola yang sama
+   * dengan tindakan massal di Progress rekrutmen, dan alasannya sama: satu
+   * permintaan borongan akan melewati batas umur function, lalu yang terpotong
+   * di tengah meninggalkan separuh pekerjaan tanpa ada yang tahu bagian mana.
+   *
+   * `router.refresh()` dipanggil SEKALI di akhir, bukan tiap putaran: memuat
+   * ulang seluruh daftar dua puluh delapan kali membuat halamannya tersendat
+   * justru selagi orangnya menunggu.
+   */
   async function tarik() {
     setBusy(true);
     setError(null);
     setPesan(null);
+    berhenti.current = false;
 
-    const res = await fetch('/api/hrd/lamaran/sync', { method: 'POST' });
-    const json = await res.json().catch(() => ({}));
-    setBusy(false);
+    let totalDitarik = 0;
+    let totalDilewati = 0;
+    let putaran = 0;
+    let masihAda = false;
+    let uidBerubah = false;
 
-    if (!res.ok) {
-      setError(json.message ?? 'Penarikan gagal.');
-      return;
+    try {
+      do {
+        putaran += 1;
+        setMaju({ putaran, ditarik: totalDitarik });
+
+        const res = await fetch('/api/hrd/lamaran/sync', { method: 'POST' });
+        const json = await res.json().catch(() => ({}));
+
+        if (!res.ok) {
+          setError(json.message ?? 'Penarikan gagal.');
+          break;
+        }
+
+        totalDitarik += Number(json.ditarik ?? 0);
+        totalDilewati += Number(json.dilewati ?? 0);
+        masihAda = Boolean(json.masihAda);
+        if (json.uidValidityBerubah) uidBerubah = true;
+      } while (masihAda && !berhenti.current && putaran < BATAS_PUTARAN);
+    } finally {
+      setBusy(false);
+      setMaju(null);
     }
 
-    const bagian: string[] = [`${json.ditarik ?? 0} lamaran baru`];
-    if (json.dilewati) bagian.push(`${json.dilewati} dilewati (sudah pernah tercatat)`);
-    if (json.masihAda) bagian.push('masih ada sisa — tekan sekali lagi');
-    if (json.uidValidityBerubah) {
-      bagian.push('penomoran mailbox berubah, penarikan diulang dari awal');
+    const bagian: string[] = [`${totalDitarik} lamaran baru`];
+    if (totalDilewati) bagian.push(`${totalDilewati} dilewati (sudah pernah tercatat)`);
+    if (uidBerubah) bagian.push('penomoran mailbox berubah, penarikan diulang dari awal');
+    if (masihAda) {
+      // Berhenti sebelum habis punya DUA sebab, dan bedanya perlu terbaca:
+      // yang satu keputusan orangnya, yang lain batas pengaman di atas.
+      bagian.push(
+        berhenti.current
+          ? 'dihentikan — masih ada sisa, tekan lagi untuk melanjutkan'
+          : `berhenti di batas ${BATAS_PUTARAN} putaran — tekan lagi untuk melanjutkan`,
+      );
+    } else {
+      bagian.push('mailbox sudah tertarik sampai habis');
     }
     setPesan(bagian.join(' · '));
     router.refresh();
@@ -158,13 +224,38 @@ function IsiTarikEmail({ aktif }: { aktif: boolean }) {
         </p>
       )}
 
-      <button
-        onClick={tarik}
-        disabled={busy || !aktif}
-        className="mt-4 rounded-lg bg-brand-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
-      >
-        {busy ? 'Menarik…' : 'Tarik email sekarang'}
-      </button>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <button
+          onClick={tarik}
+          disabled={busy || !aktif}
+          className="rounded-lg bg-brand-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+        >
+          {busy ? 'Menarik…' : 'Tarik email sekarang'}
+        </button>
+
+        {/* Kemajuannya ditampilkan karena penarikan berurutan memang lambat —
+            25 pesan per putaran — dan layar yang diam membuat orang menekan
+            tombolnya dua kali atau menutup tabnya di tengah jalan. */}
+        {busy && maju && (
+          <span className="text-sm text-slate-600">
+            Putaran {maju.putaran} · {maju.ditarik} lamaran masuk…
+          </span>
+        )}
+
+        {/* Berhentinya di SELA dua putaran, bukan memutus yang sedang berjalan:
+            yang diputus di tengah meninggalkan batch yang separuh tercatat, dan
+            posisi terakhirnya belum tersimpan. */}
+        {busy && (
+          <button
+            onClick={() => {
+              berhenti.current = true;
+            }}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-600 transition hover:bg-slate-50"
+          >
+            Hentikan
+          </button>
+        )}
+      </div>
 
       {pesan && <p className="mt-3 text-sm text-slate-600">{pesan}</p>}
       {error && <p className="mt-3 text-sm text-red-700">{error}</p>}

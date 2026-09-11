@@ -1118,6 +1118,84 @@ jawaban. **Tidak ada tombol kirim** — tes berhenti sendiri setelah bagian tera
 habis. Tombol kirim hanya akan berarti "buang sisa waktu saya", dan kandidat yang
 menekannya karena mengira sudah selesai kehilangan bagian berikutnya.
 
+##### "Lanjut ke bagian berikutnya" untuk KANDIDAT (11 September 2026)
+
+Keputusan HRD, diambil bersama naskah instruksi barunya — naskah itu memang
+sudah menjanjikan pilihan ini, dan tanpa tombolnya kandidat akan mencari sesuatu
+yang tidak pernah ada.
+
+Sebelumnya tombol itu **hanya ada di simulasi**, dan layarnya menyebut sendiri
+"tombol ini hanya ada di latihan". Sekarang kandidat yang sudah selesai memeriksa
+jawabannya boleh menutup bagiannya lebih awal.
+
+| | Simulasi | Kandidat |
+|---|---|---|
+| Bagian 1–3 | "Lanjut ke bagian N" | **"Lanjut ke bagian N"** |
+| Bagian terakhir | "Selesai latihan" | **tidak ada tombol** |
+
+**TIDAK ADA pada bagian TERAKHIR**, dan batas itu yang menjaga aturan lama tetap
+utuh: di sana tombolnya bukan "lanjut" melainkan "kirim", dan CFIT memang tidak
+punya tombol kirim. Seluruh alasannya di alinea atas masih berlaku persis.
+
+Empat hal yang jangan diubah tanpa membaca ini:
+
+- **Penutupannya HARUS DIMINTA TEGAS** — `lanjut: true` pada badan `POST
+  …/bagian/[nomor]`. Tombol "Mulai bagian ini" di layar instruksi **tidak**
+  mengirimnya, jadi `bolehMulaiBagianCfit()` tetap menjaga jalur itu apa adanya:
+  yang melompati bagian lewat panggilan langsung ke API tetap ditolak. Kalau
+  penutupannya dibuat tanpa syarat, satu permintaan yang menyebut nomor bagian
+  mana pun bisa menghanguskan bagian yang sedang berjalan.
+- **Aturannya sendiri TIDAK dilonggarkan.** Yang berubah cuma keadaan yang
+  dibacanya: bagian sebelumnya benar-benar sudah selesai saat
+  `bolehMulaiBagianCfit()` membacanya. Hanya bagian bernomor **lebih kecil** yang
+  ditutup — tanpa syarat itu, memuat ulang halaman di tengah bagian akan menutup
+  bagian itu sendiri.
+- **Penegasannya DUA LANGKAH dan inline**, bukan `window.confirm` — kotak bawaan
+  peramban tidak bisa menyebut bagian mana dan berapa soal yang jawabannya belum
+  lengkap. Sekali ditekan, sisa waktunya **hangus** dan bagiannya tertutup
+  selamanya; yang menekannya sedang dikejar waktu, keadaan tempat salah tekan
+  paling mudah terjadi.
+- **Yang dihitung "belum lengkap" memakai `terjawab`**, yang sudah berarti
+  lengkap. Pada bagian 2 yang meminta dua huruf, soal yang baru terisi satu belum
+  jadi jawaban apa pun — menyebutnya beres berarti kandidat menutup bagiannya
+  sambil mengira tidak ada yang tertinggal.
+
+Penegasannya **ditutup sendiri kalau bagiannya berpindah** karena waktunya habis:
+kotak yang tertinggal menanyakan bagian yang sudah lewat, terpampang di atas
+bagian yang baru.
+
+##### Petunjuknya diperbarui (11 September 2026)
+
+Naskah HRD, diganti seluruhnya di `prisma/seed.ts`. Tiga yang berubah:
+
+- **Lamanya tiap bagian tidak lagi disebut satu per satu.** Naskah lama memuat
+  daftar "Bagian 1 — 3 menit …", dan itu sebenarnya sudah bertentangan dengan
+  keputusan 4 September 2026 ("lamanya tes hanya muncul di layar pengerjaan").
+  Sekarang cuma "setiap bagian memiliki waktu pengerjaan yang berbeda-beda".
+- **Bagian 2 minta DUA jawaban, dan naskahnya menyebutkannya.** Naskah lama
+  menulis "Pilih SATU" untuk semua bagian — padahal seluruh 14 soal bagian 2
+  berkunci ganda sejak 2 September 2026, dan **memilih satu huruf dihitung
+  salah**. Kandidat yang menurut naskah lama kehilangan seluruh bagian itu.
+- **Sisa waktu boleh dipakai memeriksa, atau maju lebih awal** — pasangan dari
+  tombol di atas.
+
+Kalimat "jawaban salah tidak mengurangi nilai" **dibuang**, mengikuti naskah HRD.
+Pernyataannya sendiri masih benar (tidak ada denda di engine-nya), jadi kalau
+suatu hari dikembalikan ia tidak perlu diperiksa ulang.
+
+**`update: {}` pada upsert CFIT diganti `update: { instructions }`.** Sebelumnya
+menjalankan `npm run db:seed` lagi TIDAK memperbarui petunjuknya — naskah baru
+cuma sampai ke pemasangan yang databasenya masih kosong, tanpa satu pun error.
+Pola yang sama sudah dipakai DISC/Belbin/PAPI.
+
+**`CFIT_CONTOH` ikut disamakan.** Importernya memang menyalin petunjuk dari CFIT
+asli, tapi `npm run import:cfit-contoh` menolak jalan begitu soal contohnya sudah
+dirujuk `raw_responses` dari sesi simulasi — dan penolakan itu benar. Yang
+disamakan cukup kolom `instructions`-nya. **Wajib sama**, karena layar simulasi
+dipakai HRD merekam video instruksi yang ditonton setiap kandidat: naskah yang
+berbeda di sana berarti videonya menerangkan aturan yang tidak pernah dibaca
+kandidat.
+
 ##### Waktu tiap bagian dicatat server: tabel `attempt_sections`
 
 Karena jeda antar bagian ditentukan kandidatnya sendiri, batas tiap bagian
@@ -4315,6 +4393,60 @@ orang di tab itu hilang begitu lamarannya lebih tua dari 300 terbaru. Pemeriksaa
 itu yang menemukan bahwa `status = LINKED` tanpa relasi sesi jatuh ke
 `DIKIRIM_TES` — bentuk yang tidak seharusnya ada di database, tapi tidak ada yang
 memaksanya di sana.
+
+##### `BATAS_BARU` dinaikkan 300 → 1000 (11 September 2026)
+
+Kalimat "yang tertinggal tidak sedang menunggu tindakan" di atas **ternyata tidak
+benar pada angka 300**, dan kekeliruannya terlihat di layar HRD: tab "Belum
+screening" berbunyi **149** sementara lamaran berstatus `NEW` sebenarnya **198**.
+Empat puluh sembilan tidak pernah termuat — dan justru merekalah antrean
+screening, persis yang paling menunggu tindakan.
+
+Sebabnya halus, dan tidak memunculkan error apa pun: lamaran yang ditarik dari
+email membawa **tanggal suratnya sendiri**, bukan tanggal penarikannya. Menarik
+tumpukan email lama berarti menambah baris yang langsung jatuh **di luar** "300
+terbaru" — tabelnya bertambah untuk yang barunya, angka tabnya diam untuk yang
+lamanya, dan HRD yang mengerjakan tab itu sampai habis mengira sudah selesai.
+
+Disamakan dengan `BATAS_PROSES` yang sudah lama 1000 dan memakai `include` yang
+sama, jadi ukuran itu memang sudah dianggap sanggup dipikul halaman ini. Keduanya
+tetap ada dan tetap diumumkan kalau sampai kena — yang berubah cuma angkanya.
+
+##### Penarikan email berjalan SAMPAI HABIS (11 September 2026)
+
+Server tetap memproses **25 pesan per panggilan** — itu tuntutan Vercel paket
+Hobby, dan `BATCH` di `src/lib/mailbox.ts` tidak disentuh. Yang berubah cuma
+layarnya: tombol "Tarik email sekarang" sekarang **mengulang panggilannya sendiri
+selama `masihAda` masih `true`**.
+
+Sebelumnya satu penekanan = satu batch, dan layar cuma berkata "masih ada sisa —
+tekan sekali lagi". Dengan tumpukan 700 email itu dua puluh delapan kali menekan
+tombol yang sama, dan yang berhenti di tengah meninggalkan lamaran yang tidak
+pernah ditarik siapa pun — tanpa satu layar pun yang menyebutkan berapa sisanya.
+
+Polanya sama dengan tindakan massal di Progress rekrutmen, dan alasannya sama:
+satu permintaan borongan akan melewati batas umur function, lalu yang terpotong
+di tengah meninggalkan separuh pekerjaan tanpa ada yang tahu bagian mana.
+
+Empat hal yang jangan diubah tanpa membaca ini:
+
+- **`BATAS_PUTARAN` = 200 putaran (≈5.000 email), bukan batas email.** Ada
+  batasnya sama sekali karena `masihAda` datang dari server: kalau suatu hari ia
+  tidak pernah berubah jadi `false`, perulangan tanpa batas menghantam server
+  terus-menerus dari tab yang ditinggalkan terbuka.
+- **Ada tombol "Hentikan"**, dan ia berhenti di **sela dua putaran** — bukan
+  memutus permintaan yang sedang berjalan. Yang diputus di tengah meninggalkan
+  batch yang separuh tercatat sementara posisi terakhirnya belum tersimpan.
+- **`router.refresh()` sekali di akhir**, bukan tiap putaran. Memuat ulang
+  seluruh daftar dua puluh delapan kali membuat halamannya tersendat justru
+  selagi orangnya menunggu.
+- **Berhenti sebelum habis DIKATAKAN, dan sebabnya dibedakan** — dihentikan
+  orangnya versus kena batas putaran. Keduanya menyisakan email yang belum
+  ditarik, tapi yang kedua pertanda ada yang tidak beres.
+
+Kalimat penutupnya sekarang menyebut **"mailbox sudah tertarik sampai habis"**
+kalau memang habis. Tanpa itu, layar yang diam sesudah penarikan terbaca sama
+saja dengan penarikan yang berhenti di tengah.
 
 **Dua keadaan "belum termuat", dan jangan disatukan.** Yang biasa: email lama
 yang belum disentuh, atau yang digugurkan di screening CV — abu, karena tidak ada

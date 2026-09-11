@@ -43,11 +43,30 @@ export const dynamic = 'force-dynamic';
  *   BATAS_PROSES  jaring pengaman untuk yang sudah masuk corong, jauh lebih longgar
  *
  * Yang bisa tertinggal sesudah ini cuma dua: email yang belum disentuh siapa pun
- * (di luar 300 terbaru) dan yang digugurkan di screening CV tanpa pernah
+ * (di luar jendela terbaru) dan yang digugurkan di screening CV tanpa pernah
  * dikirimi apa pun. Keduanya tidak sedang menunggu tindakan, dan layar tetap
  * mengatakannya — batas yang tidak diumumkan terbaca sebagai "sudah semuanya".
+ *
+ * ## `BATAS_BARU` DINAIKKAN 300 → 1000 (11 September 2026)
+ *
+ * Kalimat "yang tertinggal tidak sedang menunggu tindakan" di atas TERNYATA
+ * TIDAK BENAR pada angka 300, dan kekeliruannya terlihat di layar HRD: tab
+ * "Belum screening" berbunyi **149** sementara lamaran berstatus `NEW`
+ * sebenarnya **198**. Empat puluh sembilan di antaranya tidak pernah termuat —
+ * dan justru merekalah antrean screening, persis yang paling menunggu tindakan.
+ *
+ * Sebabnya halus: lamaran yang ditarik dari email membawa **tanggal suratnya
+ * sendiri**, bukan tanggal penarikannya. Menarik tumpukan email lama berarti
+ * menambah baris yang langsung jatuh DI LUAR "300 terbaru" — tabelnya bertambah
+ * untuk yang barunya, angka tabnya diam untuk yang lamanya, dan tidak ada error
+ * yang muncul. HRD yang mengerjakan tab itu sampai habis mengira sudah selesai.
+ *
+ * Disamakan dengan `BATAS_PROSES` yang sudah lama 1000 dan memakai `include`
+ * yang sama — jadi ukuran ini memang sudah dianggap sanggup dipikul halaman
+ * ini. Keduanya tetap ada: yang ini membatasi kotak masuk, yang itu jaring
+ * pengaman corong, dan keduanya masih diumumkan kalau sampai kena.
  */
-const BATAS_BARU = 300;
+const BATAS_BARU = 1000;
 const BATAS_PROSES = 1000;
 
 /**

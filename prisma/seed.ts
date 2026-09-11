@@ -322,9 +322,65 @@ async function main() {
    * login, dan bank soal yang terbuka membuat seluruh hasil tesnya tidak ada
    * artinya.
    */
+  /**
+   * Petunjuk CFIT — naskah HRD, diperbarui 11 September 2026.
+   *
+   * Dipisah jadi konstanta supaya bisa dipakai `update` DAN `create`, sama
+   * seperti DISC/Belbin/PAPI. Sebelumnya `update: {}`, jadi menjalankan seed
+   * lagi TIDAK memperbarui petunjuknya — naskah baru cuma sampai ke pemasangan
+   * yang databasenya masih kosong, dan tidak ada error yang muncul saat itu
+   * terjadi.
+   *
+   * Yang berubah dari naskah lama, dan ketiganya diminta HRD:
+   *
+   *   - Lamanya tiap bagian TIDAK lagi disebut satu per satu. Sejalan dengan
+   *     keputusan 4 September 2026 ("lamanya tes hanya muncul di layar
+   *     pengerjaan"): angka yang disebut di layar sebelum tesnya dimulai
+   *     membuat kandidat mengatur tempo untuk waktu yang belum tentu dilihatnya.
+   *   - Bagian 2 minta DUA jawaban — sebelumnya naskahnya menulis "pilih SATU"
+   *     untuk semua bagian, padahal seluruh 14 soal bagian 2 berkunci ganda
+   *     sejak 2 September 2026. Kandidat yang menurut naskah lama menjawab satu
+   *     huruf dihitung SALAH di seluruh bagian itu.
+   *   - Sisa waktu boleh dipakai memeriksa jawaban, atau maju lebih awal.
+   *
+   * Kalimat "jawaban salah tidak mengurangi nilai" DIBUANG mengikuti naskah
+   * HRD. Pernyataannya sendiri masih benar — tidak ada denda di
+   * `hitungCfit()` — jadi kalau suatu hari mau dikembalikan, ia tidak perlu
+   * diperiksa ulang.
+   */
+  const petunjukCfit =
+    'Tes ini berisi soal gambar, dibagi menjadi empat bagian. Tiap bagian berisi jenis soal ' +
+    'yang berbeda.\n\n' +
+    'Sebelum setiap bagian, akan ada layar instruksi beserta videonya. Selama berada di layar ' +
+    'itu, waktu pengerjaan belum berjalan — tonton sampai selesai, tidak perlu tergesa. Waktu ' +
+    'pengerjaan bagian baru mulai berjalan setelah Anda menekan tombol "Mulai bagian ini".\n\n' +
+    'Setiap bagian memiliki waktu pengerjaan yang berbeda-beda.\n\n' +
+    'Begitu waktu satu bagian habis, bagian itu tidak bisa dibuka lagi, dan Anda akan dibawa ' +
+    'ke layar instruksi bagian berikutnya. Karena itu, jangan menyimpan soal untuk dikerjakan ' +
+    'nanti — kerjakan selagi bagiannya masih berjalan.\n\n' +
+    'Di dalam bagian yang sedang berjalan, Anda bebas maju, kembali, dan mengubah jawaban ' +
+    'sebanyak yang Anda mau.\n\n' +
+    'Setiap soal punya beberapa pilihan jawaban yang ditandai huruf a, b, c, dan seterusnya, ' +
+    'sesuai yang tergambar. Jumlah pilihannya tidak selalu sama — ikuti yang tergambar pada ' +
+    'soal itu. Pada umumnya Anda memilih satu jawaban dengan menekan hurufnya, **kecuali pada ' +
+    'Bagian 2** — pada bagian ini Anda diminta memilih **dua** jawaban.\n\n' +
+    'Perhatikan: gambar tiap bagian menomori soalnya sendiri mulai dari 1, sehingga angka pada ' +
+    'gambar bisa berbeda dari nomor soal di layar. Ini normal — nomor yang berlaku adalah ' +
+    'nomor di layar.\n\n' +
+    'Jika waktu pada suatu bagian masih tersisa, Anda dapat memeriksa kembali jawaban Anda ' +
+    'pada bagian tersebut, atau memilih untuk langsung melanjutkan ke bagian berikutnya. ' +
+    'Sebaliknya, begitu waktu suatu bagian habis — baik soal sudah maupun belum selesai ' +
+    'dikerjakan — Anda akan otomatis diarahkan ke bagian berikutnya.\n\n' +
+    '**Ringkasan:**\n\n' +
+    '1. Setiap bagian punya waktunya sendiri, dan waktu baru berjalan setelah Anda menekan ' +
+    '"Mulai bagian ini" pada layar instruksi bagian itu.\n' +
+    '2. Menonton instruksi tidak dihitung waktu — tidak perlu tergesa.\n' +
+    '3. Bagian yang waktunya sudah habis tidak bisa dibuka lagi.\n' +
+    '4. Menutup atau merefresh halaman tidak mereset waktu.';
+
   const cfit = await prisma.testDefinition.upsert({
     where: { code_version: { code: 'CFIT', version: 1 } },
-    update: {},
+    update: { instructions: petunjukCfit },
     create: {
       code: 'CFIT',
       name: 'Tes CFIT',
@@ -364,31 +420,7 @@ async function main() {
       durationSeconds: 45 * 60,
       scoringMethod: ScoringMethod.CFIT_IQ,
       formulaVersion: 'v1',
-      instructions:
-        'Tes ini berisi 50 soal GAMBAR, dibagi EMPAT BAGIAN. Tiap bagian berisi jenis soal ' +
-        'yang berbeda.\n\n' +
-        'SEBELUM SETIAP BAGIAN ada layar instruksi beserta videonya. Selama Anda di layar itu ' +
-        'TIDAK ADA WAKTU YANG BERJALAN — tonton sampai selesai, tidak perlu tergesa. Waktu ' +
-        'bagian baru mulai berjalan setelah Anda menekan tombol "Mulai bagian ini".\n\n' +
-        'SETIAP BAGIAN PUNYA WAKTUNYA SENDIRI:\n' +
-        '  Bagian 1 — 3 menit\n' +
-        '  Bagian 2 — 4 menit\n' +
-        '  Bagian 3 — 3 menit\n' +
-        '  Bagian 4 — 2,5 menit\n\n' +
-        'Begitu waktu satu bagian habis, bagian itu TIDAK BISA dibuka lagi, dan Anda dibawa ke ' +
-        'layar instruksi bagian berikutnya. Karena itu jangan menyimpan soal untuk dikerjakan ' +
-        'nanti — kerjakan selagi bagiannya masih berjalan.\n\n' +
-        'Di dalam bagian yang sedang berjalan, Anda bebas maju, kembali, dan mengubah jawaban ' +
-        'sebanyak yang Anda mau.\n\n' +
-        'Setiap soal punya beberapa pilihan yang ditandai huruf a, b, c, dan seterusnya, ' +
-        'sesuai yang tergambar. Pilih SATU dengan menekan hurufnya. Jumlah pilihannya tidak ' +
-        'selalu sama — ikuti yang tergambar pada soal itu.\n\n' +
-        'Perhatikan: gambar tiap bagian menomori soalnya sendiri dari 1, jadi angka pada ' +
-        'gambar bisa berbeda dari nomor soal di layar. Itu normal — yang dipakai adalah nomor ' +
-        'di layar.\n\n' +
-        'Jawaban yang salah TIDAK mengurangi nilai. Jadi soal yang tidak Anda ketahui ' +
-        'sebaiknya tetap dijawab daripada dibiarkan kosong.\n\n' +
-        'Tidak ada tombol kirim: tes berhenti sendiri setelah bagian terakhir habis.',
+      instructions: petunjukCfit,
       config: {
         scoreSets: ['MAIN'],
         // jumlahSoal, durasiTesDetik, dan daftar bagian (label + lamanya) diisi
