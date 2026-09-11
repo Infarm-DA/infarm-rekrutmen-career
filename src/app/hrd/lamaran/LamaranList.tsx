@@ -543,6 +543,9 @@ export default function LamaranList({
   penolakanMenyala,
   totalLamaran,
   prosesTerpotong,
+  jumlahKotakMasuk,
+  kotakDimuat,
+  urutKotak,
   sesiTanpaLamaran,
   tabAwal,
 }: {
@@ -604,6 +607,30 @@ export default function LamaranList({
    * layar; yang kedua tidak.
    */
   prosesTerpotong: boolean;
+  /**
+   * Apakah batas kueri PERTAMA (kotak masuk) kena.
+   *
+   * Ditambahkan 11 September 2026. Sebelumnya batas itu tidak punya penanda
+   * sama sekali, dan kekeliruan 300 — 49 lamaran berstatus `NEW` tidak termuat,
+   * angka tab kurang 49 — berlalu tanpa satu pun tanda di layar. Yang tampil
+   * malah kalimat abu yang menenangkan.
+   */
+  /**
+   * Jumlah baris kotak masuk per tab, DIHITUNG DATABASE (11 September 2026).
+   *
+   * Dua tab ini — "Belum screening" dan "Tidak lolos" — satu-satunya yang
+   * tumbuh tanpa batas, dan barisnya tidak lagi dimuat seluruhnya. Angkanya
+   * datang dari hitungan database, jadi ia **selalu benar** berapa pun isinya:
+   * tidak bisa lagi kurang karena ada batas yang kena.
+   *
+   * Tab lain tetap dihitung dari baris yang dimuat, dan itu tetap benar karena
+   * baris-barisnya memang dimuat seluruhnya.
+   */
+  jumlahKotakMasuk: { BELUM_SCREENING: number; TIDAK_LOLOS: number };
+  /** Berapa baris kotak masuk yang sedang dimuat server, per tab. */
+  kotakDimuat: number;
+  /** Urutan baris kotak masuk yang sedang berlaku. */
+  urutKotak: 'baru' | 'lama';
   /**
    * Sesi tes yang tidak punya lamaran sama sekali — dibuat langsung dari halaman
    * Kandidat. Orang-orang itu tidak muncul di halaman ini, dan itu harus
@@ -723,6 +750,21 @@ export default function LamaranList({
    * apa pun yang keluar dari batasnya — menu yang digambar di dalam sel akan
    * terpotong begitu isinya lebih tinggi daripada barisnya.
    */
+  /**
+   * Berapa baris yang ditampilkan per tab (permintaan HRD, 11 September 2026).
+   *
+   * **Bawaannya 20**, dan itu bukan angka asal: tabel yang membuka dengan dua
+   * ratus baris membuat halaman ini berat dibuka setiap pagi, sementara yang
+   * dikerjakan orang hampir selalu beberapa baris teratas.
+   *
+   * Pilihannya ukuran SATU MUATAN, bukan batas keras — tombol "Tampilkan lebih
+   * banyak" menambah satu muatan lagi. Tanpa itu, tab "Belum screening" yang
+   * isinya 198 baris tidak akan pernah bisa dibaca sampai habis walau 100
+   * dipilih, dan yang tertinggal tidak kelihatan dari mana pun. Itu persis
+   * kekeliruan yang baru saja dibetulkan pada `BATAS_BARU`.
+   */
+  const [barisMaks, setBarisMaks] = useState<20 | 50 | 100>(20);
+  const [kelipatan, setKelipatan] = useState(1);
   const [menuFor, setMenuFor] = useState<{ id: string; x: number; y: number } | null>(null);
   /** Menu yang sedang tergambar & tombol yang membukanya — lihat `tutup()`. */
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -847,7 +889,18 @@ export default function LamaranList({
   // kalimatnya juga harus boleh disesuaikan manusia.
   const [waNaskah, setWaNaskah] = useState('');
 
-  const jumlah = (k: TabLamaran) => items.filter((i) => i.tab === k).length;
+  /**
+   * Angka pada tab.
+   *
+   * Dua tab kotak masuk memakai hitungan DATABASE; sisanya dihitung dari baris
+   * yang dimuat. Pembagian itu bukan kerapian — dua tab itu barisnya memang
+   * tidak dimuat seluruhnya, dan menghitungnya dari yang termuat berarti
+   * angkanya berhenti di 20.
+   */
+  const jumlah = (k: TabLamaran) =>
+    k === 'BELUM_SCREENING' || k === 'TIDAK_LOLOS'
+      ? jumlahKotakMasuk[k]
+      : items.filter((i) => i.tab === k).length;
 
   /**
    * Berapa orang di tab ini yang benar-benar menunggu HRD.
@@ -857,8 +910,21 @@ export default function LamaranList({
    * dua belas orang masih mengerjakan (tidak ada kerjaan) atau dua belas hasil
    * menunggu dibaca (setengah hari kerja). Angka kedua ini yang membedakannya.
    */
-  const perluTinjau = (k: TabLamaran) =>
-    items.filter((i) => i.tab === k && keadaanMenungguHrd(i.keadaan)).length;
+  const perluTinjau = (k: TabLamaran) => {
+    /**
+     * Dua tab kotak masuk dijawab dari hitungan database, bukan dari baris yang
+     * dimuat — kalau tidak, titik hijaunya padam begitu isinya lebih dari satu
+     * halaman, dan tab yang isinya 800 orang menunggu terbaca seperti tab yang
+     * cuma 20.
+     *
+     * Keduanya pasti: seluruh "Belum screening" berkeadaan PERLU_TINDAKAN, dan
+     * seluruh "Tidak lolos" berkeadaan TERTUTUP. Itu bukan tebakan — keduanya
+     * dikunci `npm run cek:tahap` lewat `keadaanBaris()`.
+     */
+    if (k === 'BELUM_SCREENING') return jumlahKotakMasuk.BELUM_SCREENING;
+    if (k === 'TIDAK_LOLOS') return 0;
+    return items.filter((i) => i.tab === k && keadaanMenungguHrd(i.keadaan)).length;
+  };
 
   /**
    * Yang menuntut tindakan naik ke atas.
@@ -868,10 +934,60 @@ export default function LamaranList({
    * harus menggulir mencarinya. Urutan di dalam satu keadaan dibiarkan seperti
    * datangnya — sudah terurut tanggal dari server.
    */
-  const tampil = items
+  const tampilSemua = items
     .filter((i) => i.tab === tab)
     .slice()
     .sort((a, b) => urutanKeadaan(a.keadaan) - urutanKeadaan(b.keadaan));
+
+  /**
+   * Berapa baris yang benar-benar digambar.
+   *
+   * `kelipatan` naik saat "Tampilkan lebih banyak" ditekan, jadi pilihan 20
+   * bukan batas keras melainkan ukuran satu muatan. Itu yang menjaga tab
+   * "Belum screening" — isinya bisa 198 baris — tetap bisa dibaca sampai habis
+   * tanpa memaksa orangnya memilih 100 lebih dulu.
+   */
+  /**
+   * Tab ini isinya dari KOTAK MASUK — barisnya tidak dimuat seluruhnya.
+   *
+   * Bedanya nyata bagi tombol di bawah tabel: pada tab lain, "lebih banyak"
+   * cukup menggambar baris yang sudah ada di browser; di sini ia harus meminta
+   * barisnya ke server lebih dulu.
+   */
+  const tabKotakMasuk = tab === 'BELUM_SCREENING' || tab === 'TIDAK_LOLOS';
+
+  /** Menyusun alamat halaman dengan satu nilai diganti. */
+  const alamatDengan = (ubah: { kotak?: number; urut?: 'baru' | 'lama' }) => {
+    const q = new URLSearchParams();
+    const kotak = ubah.kotak ?? kotakDimuat;
+    const urut = ubah.urut ?? urutKotak;
+    if (kotak !== 20) q.set('kotak', String(kotak));
+    if (urut === 'lama') q.set('urut', 'lama');
+    const teks = q.toString();
+    return teks ? `/hrd/lamaran?${teks}` : '/hrd/lamaran';
+  };
+
+  const batasBaris = barisMaks * kelipatan;
+  const tampil = tampilSemua.slice(0, batasBaris);
+  /**
+   * Masih ada yang bisa ditampilkan — DUA sumbernya, dan bedanya penting.
+   *
+   * Di tab biasa: baris sudah ada di browser, tinggal digambar.
+   * Di tab kotak masuk: barisnya mungkin belum diambil server sama sekali, dan
+   * yang tahu jumlah sebenarnya cuma angka tab (hitungan database).
+   */
+  const sisaDiLayar = tampilSemua.length - tampil.length;
+  const sisaDiServer = tabKotakMasuk ? jumlah(tab) - tampilSemua.length : 0;
+  const adaSisa = sisaDiLayar > 0 || sisaDiServer > 0;
+
+  /**
+   * `tampil` yang dipakai SELURUH layar sesudah ini, termasuk "Pilih semua yang
+   * ditampilkan" dan tindakan massalnya.
+   *
+   * Sengaja begitu: centangan yang ikut mengenai baris yang sedang tidak
+   * terlihat adalah cara paling mudah mengirim surat ke orang yang tidak
+   * diniatkan — aturan yang sama sudah lama berlaku untuk "Pilih semua".
+   */
   const terpilih = tampil.filter((i) => pilih.includes(i.id));
 
   /**
@@ -2005,6 +2121,10 @@ export default function LamaranList({
               // tidak sedang dilihat siapa pun.
               setPilih([]);
               setMassalTolak(false);
+              // Muatan tambahan ikut dikembalikan ke satu. Pilihan 20/50/100-nya
+              // TIDAK direset — itu selera orangnya, dan mengembalikannya tiap
+              // pindah tab berarti ia memilih ulang belasan kali sehari.
+              setKelipatan(1);
             }}
             butir={TABS.filter((k) => !TERTUTUP.has(k) || bukaTertutup || tab === k).map((k) => ({
               kunci: k,
@@ -2049,22 +2169,27 @@ export default function LamaranList({
           yang berarti orang yang SEDANG menunggu tindakan bisa hilang dari
           layar. Menyatukan keduanya dalam satu kalimat membuat yang genting
           terbaca seperti yang biasa. */}
-      {prosesTerpotong ? (
+      {/**
+        * Batas yang tersisa tinggal SATU: jaring pengaman corong.
+        *
+        * Batas kotak masuk sudah tidak ada sejak 11 September 2026 — barisnya
+        * diambil per halaman, dan angka tabnya dihitung database. Kotak yang
+        * dulu mengumumkannya ikut dibuang bersama batasnya.
+        *
+        * Yang ini tetap: corong dibatasi keputusan manusia, jadi mencapai 1000
+        * berarti ada yang tidak wajar — dan kalau sampai kena, orang yang SEDANG
+        * menunggu tindakan bisa hilang dari layar tanpa satu pun tanda.
+        */}
+      {prosesTerpotong && (
         <p className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800">
-          <strong>Ada lamaran yang sudah diproses tapi belum termuat.</strong> Angka pada tab
-          kurang dari yang sebenarnya, dan bisa saja ada orang yang sedang menunggu tindakan tidak
-          muncul di sini. Ini batas yang dipasang untuk menjaga halaman tetap ringan — sebutkan ke
-          pengembang supaya dinaikkan.
+          <strong>
+            Batas pemuatan corong KENA — angka pada tab bisa kurang dari yang sebenarnya.
+          </strong>{' '}
+          Ada lamaran yang sudah diproses tapi tidak termuat, dan bisa saja orang yang sedang
+          menunggu tindakan tidak muncul di sini sama sekali. Sebutkan ke pengembang —{' '}
+          <code className="rounded bg-white px-1">BATAS_PROSES</code> di{' '}
+          <code className="rounded bg-white px-1">src/app/hrd/lamaran/page.tsx</code>.
         </p>
-      ) : (
-        totalLamaran > items.length && (
-          <p className="rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-600 shadow-sm">
-            Menampilkan <strong>{items.length}</strong> dari <strong>{totalLamaran}</strong> lamaran
-            yang tercatat. Yang belum termuat adalah <strong>email lama</strong> yang belum
-            disentuh atau yang <strong>digugurkan di screening CV</strong> tanpa pernah dikirimi
-            apa pun — semua yang sudah masuk corong ikut termuat, berapa pun umurnya.
-          </p>
-        )
       )}
 
       {sesiTanpaLamaran > 0 && (
@@ -2370,7 +2495,104 @@ export default function LamaranList({
        * berganti-ganti bentuk membuat orang ragu apakah ia sedang melihat
        * layar yang sama.
        */}
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+      {/**
+       * Pemilih jumlah baris (11 September 2026, permintaan HRD).
+       *
+       * Ditaruh DI ATAS tabel, bukan di bawahnya: yang memilih 100 melakukannya
+       * sebelum membaca, bukan sesudah menggulir sampai habis.
+       *
+       * Angkanya disebut apa adanya — "20 dari 198" — supaya batasnya tidak
+       * pernah terbaca sebagai "sudah semuanya". Itu kekeliruan yang persis sama
+       * dengan yang baru dibetulkan pada jendela pemuatan halaman.
+       */}
+      {tampilSemua.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          {/* Penyebutnya angka TAB, bukan jumlah baris yang kebetulan sudah
+              dimuat — di dua tab kotak masuk keduanya berbeda, dan yang benar
+              selalu angka tab karena ia dihitung database. */}
+          <p className="text-xs text-slate-500">
+            Menampilkan <strong>{tampil.length}</strong> dari <strong>{jumlah(tab)}</strong> baris
+            di tab ini
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+          {/**
+            * Pembalik urutan — HANYA di dua tab kotak masuk (11 September 2026,
+            * permintaan HRD).
+            *
+            * Bawaannya "terbaru dulu", karena yang dikejar sehari-hari memang
+            * lamaran yang baru datang. Tapi pada tumpukan 800 lamaran, itu juga
+            * yang membuat email lama terus terdorong ke bawah dan tidak pernah
+            * tersentuh — "terlama dulu" satu-satunya cara membereskan antrean
+            * dari depan sampai habis.
+            *
+            * Tidak muncul di tab lain: isinya sudah diurutkan menurut KEADAAN
+            * (yang menuntut tindakan naik ke atas), dan membalik urutannya di
+            * sana justru menenggelamkan yang perlu dikerjakan.
+            */}
+          {tabKotakMasuk && (
+            <button
+              onClick={() =>
+                router.push(
+                  alamatDengan({ urut: urutKotak === 'baru' ? 'lama' : 'baru', kotak: 20 }),
+                )
+              }
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-600 transition hover:bg-slate-50"
+              title="Membalik urutan, dan kembali ke halaman pertama"
+            >
+              {urutKotak === 'baru' ? 'Terbaru dulu ↓' : 'Terlama dulu ↑'}
+            </button>
+          )}
+          <label className="flex items-center gap-2 text-xs text-slate-600">
+            Tampilkan
+            <select
+              value={barisMaks}
+              onChange={(e) => {
+                const n = Number(e.target.value) as 20 | 50 | 100;
+                setBarisMaks(n);
+                /**
+                 * Di tab kotak masuk, pilihan ini ikut menentukan berapa baris
+                 * yang DIAMBIL SERVER — bukan cuma berapa yang digambar.
+                 *
+                 * Tanpa ini, memilih 100 tetap memuat 20 dari server lalu
+                 * menuntut empat kali "tampilkan lebih banyak" — empat kali
+                 * halaman dimuat ulang untuk hal yang bisa sekali jalan.
+                 */
+                if (tabKotakMasuk && n > kotakDimuat) {
+                  router.push(alamatDengan({ kotak: n }));
+                }
+                // Muatan tambahan dikembalikan ke satu: kalau tidak, yang
+                // berpindah dari 100 ke 20 tetap melihat dua ratus baris dan
+                // mengira pilihannya tidak bekerja.
+                setKelipatan(1);
+                // Centangan ikut dikosongkan — baris yang tercentang lalu
+                // terdorong keluar tampilan tetap ikut tindakan massal, dan itu
+                // cara paling mudah mengenai orang yang tidak sedang dilihat.
+                setPilih([]);
+              }}
+              className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs"
+            >
+              <option value={20}>20</option>
+              <option value={50}>50</option>
+              <option value={100}>100</option>
+            </select>
+            baris
+          </label>
+          </div>
+        </div>
+      )}
+
+      {/**
+       * Tingginya dibatasi ±20 baris lalu bergulir SENDIRI (permintaan HRD).
+       *
+       * Yang bergulir isinya, bukan halamannya — jadi bilah tab dan tombol
+       * tindakan massal tetap terlihat selagi menelusuri daftar panjang. Kepala
+       * kolomnya `sticky` supaya tidak ikut hilang saat digulir; tabel yang
+       * kehilangan kepala kolom di baris ketujuh puluh berhenti bisa dibaca.
+       *
+       * `max-h` bukan `h`: tab yang isinya tiga baris tetap setinggi tiga baris,
+       * tidak menyisakan kotak putih kosong di bawahnya.
+       */}
+      <div className="max-h-[42rem] overflow-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
       {/* `table-fixed` + colgroup: lebar kolom ditentukan DI SINI, bukan oleh
           isinya. Tanpa itu, tiap tab menghitung lebarnya sendiri dari isi yang
           kebetulan ada — nama panjang di satu tab menggeser seluruh kolom, dan
@@ -2391,7 +2613,10 @@ export default function LamaranList({
           <col className="w-[14%]" />
           <col className="w-[16%]" />
         </colgroup>
-        <thead>
+        {/* `sticky` supaya kepala kolom tetap terlihat selagi isinya digulir.
+            `z-10` menahannya di atas isi baris; tanpa itu, keping CV dan lencana
+            status tergambar menembus kepala kolom saat melintas. */}
+        <thead className="sticky top-0 z-10">
           <tr className="border-b border-slate-200 bg-slate-50 text-left text-[10px] font-bold uppercase tracking-wide text-slate-500">
             <th scope="col" className="py-2.5 pl-4">
               <span className="sr-only">Pilih</span>
@@ -3270,6 +3495,52 @@ export default function LamaranList({
         </tbody>
       </table>
       </div>
+
+      {/**
+       * Sisanya SELALU punya jalan keluar.
+       *
+       * Tanpa baris ini, memilih 20 pada tab berisi 198 orang berarti 178 di
+       * antaranya tidak bisa dicapai dari mana pun — dan yang hilang begitu tidak
+       * memunculkan error, cuma antrean yang dikira sudah habis. Kekeliruan yang
+       * sama persis baru dibetulkan pada jendela pemuatan halaman.
+       *
+       * Ditaruh DI LUAR wadah yang bergulir, jadi ia tidak perlu dicari dengan
+       * menggulir sampai dasar.
+       */}
+      {adaSisa && (
+        <div className="flex flex-wrap items-center justify-center gap-2 px-1">
+          {/**
+            * DUA bentuk, dan bedanya siapa yang mengerjakan.
+            *
+            * Barisnya sudah ada di browser → tombol biasa, seketika.
+            * Barisnya masih di server → <Link>, bukan tombol. Bentuk tautan
+            * membuat Next.js memuat halaman berikutnya lebih dulu di latar
+            * begitu tetikus mendekat, jadi saat ditekan ia sudah siap. Dengan
+            * router.push() itu tidak terjadi — pemuatannya baru mulai sesudah
+            * ditekan. (Pemuatan-dulu itu hanya berlaku pada yang sudah terbit;
+            * di npm run dev ia memang dimatikan.)
+            */}
+          {sisaDiLayar > 0 ? (
+            <button
+              onClick={() => setKelipatan((k) => k + 1)}
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+            >
+              Tampilkan {Math.min(barisMaks, sisaDiLayar)} baris lagi
+            </button>
+          ) : (
+            <Link
+              href={alamatDengan({ kotak: kotakDimuat + barisMaks })}
+              scroll={false}
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+            >
+              Tampilkan {Math.min(barisMaks, sisaDiServer)} baris lagi
+            </Link>
+          )}
+          <span className="text-xs text-slate-500">
+            masih ada {sisaDiLayar + sisaDiServer} baris di tab ini
+          </span>
+        </div>
+      )}
 
       {/**
        * MENU TINDAKAN — digambar di luar tabel, `position: fixed`.

@@ -4355,6 +4355,87 @@ pilihan dari tab lain akan mengenai orang yang tidak sedang dilihat siapa pun.
 di luar layar adalah cara paling mudah mengirim surat ke orang yang tidak
 diniatkan.
 
+#### Kotak masuk diambil PER HALAMAN, dan batasnya dibuang (11 September 2026)
+
+Menggantikan sebagian besar bagian di bawahnya. **Baca yang ini lebih dulu** —
+yang di bawah masih benar sebagai riwayat, tapi `BATAS_BARU` sudah tidak ada.
+
+**Masalahnya bukan angka batasnya, melainkan adanya batas sama sekali.** 300
+kena (49 lamaran `NEW` hilang dari angka tab), dinaikkan 1000 — dan 1000 pun
+akan kena hari itu juga: 573 lamaran sudah tercatat sementara ~500 email belum
+ditarik. 5000 akan kena suatu hari. Menaikkannya cuma menunda.
+
+**Yang menyelamatkan: dari dua belas tab, hanya DUA yang tumbuh tanpa batas.**
+"Belum screening" dan "Tidak lolos" (yang digugurkan di screening CV) — isinya
+kotak masuk mentah. Sepuluh sisanya dibatasi keputusan manusia: seribu orang di
+tab Interview berarti seribu orang yang benar-benar diwawancarai.
+
+Jadi yang dipecah bukan lagi "baru versus corong", melainkan **"tumbuh tanpa
+batas versus tidak"**:
+
+| Bagian | Cara memuatnya |
+|---|---|
+| Sepuluh tab kecil | dimuat SELURUHNYA, seperti sebelumnya (`BATAS_PROSES` tetap jadi jaring pengaman) |
+| Belum screening & Tidak lolos | **satu halaman**, bawaannya 20 baris |
+| Angka SELURUH tab | dua tab kotak masuk dari **hitungan database**; sisanya dari baris yang dimuat |
+
+**Kenapa boleh menghitung dua tab itu lewat SQL**, padahal aturan lama melarang
+menerjemahkan `tahapLamaran()` ke kueri: yang dihitung **bukan** tahapnya,
+melainkan **status**. Pemetaan status → tab untuk baris tanpa jejak justru yang
+sudah dikunci `npm run cek:tahap` sejak 24 Agustus 2026:
+
+> Lamaran tanpa sesi tes, tanpa tautan screening, berstatus `NEW`/`IGNORED`
+> **pasti** jatuh ke `BELUM_SCREENING` atau `TIDAK_LOLOS` — tidak pernah ke tab
+> lain.
+
+Pemeriksaan itu dulu ada untuk membenarkan pembagian dua kueri; sekarang ia yang
+menopang seluruh bentuk ini. **Kalau ia gagal suatu hari, yang benar bukan
+menaikkan angka apa pun** — melainkan memeriksa apakah ada tab baru yang bisa
+dicapai tanpa jejak. `KOTAK_MASUK` di `page.tsx` adalah kebalikan tepat dari
+`SUDAH_MASUK_CORONG`, dan keduanya harus tetap saling melengkapi.
+
+Enam hal yang jangan diubah tanpa membaca ini:
+
+- **DUA kueri kotak masuk, bukan satu yang digabung.** `NEW` dan `IGNORED`
+  diambil terpisah, masing-masing dengan muatannya sendiri. Kalau digabung, dua
+  ratus baris `IGNORED` yang lebih baru akan mendorong seluruh antrean screening
+  keluar dari muatan yang sama — persis kekeliruan "300 terbaru", cuma dalam
+  bentuk lain.
+- **Muatan & urutan tinggal di ALAMAT** (`?kotak=40&urut=lama`), bukan di state.
+  Memuat ulang halaman tidak mengembalikannya ke dua puluh baris pertama, tombol
+  "kembali" peramban bekerja, dan alamatnya bisa disalin.
+- **Lewat alamat, BUKAN route API baru.** Dengan begitu pemetaan baris → bentuk
+  layar tetap SATU, di `page.tsx`. Pemetaan kedua di route lain pasti menyimpang,
+  dan yang menyimpang muncul sebagai baris yang tombolnya berbeda tergantung dari
+  mana ia dimuat. Ongkosnya: menambah baris memuat ulang seluruh halaman —
+  seluruh kueri lain ikut dikerjakan ulang. Kalau suatu hari itu terasa lambat di
+  PRODUKSI (bukan di `npm run dev`, yang memang 5–10× lebih lambat), perbaikannya
+  memindahkan pemetaan itu ke modul bersama lebih dulu, baru membuat route-nya.
+- **`BATAS_KOTAK` = 2000 itu pengaman terhadap alamat yang diketik orang**
+  (`?kotak=999999`), bukan batas isi. Ia tidak pernah menyembunyikan apa pun:
+  sisanya selalu bisa dimuat dengan menekan tombolnya lagi, dan jumlah
+  sebenarnya tetap terbaca di angka tab.
+- **Pemilih 20/50/100 ikut menentukan muatan server** di dua tab itu. Tanpa itu,
+  memilih 100 tetap mengambil 20 lalu menuntut empat kali "tampilkan lebih
+  banyak" — empat kali halaman dimuat ulang untuk yang bisa sekali jalan.
+- **Tombol "lebih banyak" berupa `<Link>`, bukan `router.push()`**, saat ia
+  menyentuh server. Bentuk tautan membuat Next.js memuat halaman berikutnya lebih
+  dulu di latar begitu tetikus mendekat; `router.push()` baru mulai memuat
+  sesudah ditekan. (Pemuatan-dulu itu mati di `npm run dev` — jadi bedanya tidak
+  akan terasa di sana.)
+
+**Pembalik urutan hanya di dua tab itu** (permintaan HRD). Bawaannya "terbaru
+dulu"; pembaliknya perlu ada karena pada tumpukan 800 lamaran, terbaru-dulu
+membuat email lama terus terdorong ke bawah dan tidak pernah tersentuh.
+Menekannya **mengembalikan ke halaman pertama** — kalau tidak, yang sudah memuat
+200 baris lalu membalik urutannya melihat 200 baris dari ujung yang lain. Tab
+lain tidak punya tombol ini: isinya sudah diurutkan menurut KEADAAN, dan
+membaliknya di sana menenggelamkan yang perlu dikerjakan.
+
+**Kotak merah "batas kena" tinggal satu**, untuk `BATAS_PROSES`. Yang untuk
+kotak masuk ikut dibuang bersama batasnya — tidak ada lagi yang bisa kena di
+sana.
+
 #### Pemuatan dipecah DUA kueri (24 Agustus 2026)
 
 **Angka pada tab dihitung dari baris yang benar-benar dimuat**, bukan dari
@@ -4458,6 +4539,50 @@ Hal yang sama untuk **sesi tanpa lamaran**: link tes bisa dibuat langsung dari
 halaman Kandidat, dan orang-orang itu tidak muncul di halaman ini sama sekali.
 Jumlahnya disebut beserta tautan ke tempat mereka berada, karena tab yang
 jumlahnya kurang dari kenyataan lebih menyesatkan daripada tab yang tidak ada.
+
+#### Jumlah baris per tab: 20 · 50 · 100 (11 September 2026)
+
+Permintaan HRD. Pemilihnya di atas tabel, **bawaannya 20**, dan tingginya
+dibatasi ±20 baris lalu bergulir sendiri.
+
+Bawaan 20 bukan angka asal: tabel yang membuka dengan dua ratus baris membuat
+halaman ini berat dibuka setiap pagi, sementara yang dikerjakan orang hampir
+selalu beberapa baris teratas.
+
+Empat hal yang jangan diubah tanpa membaca ini:
+
+- **Angkanya ukuran SATU MUATAN, bukan batas keras.** Tombol "Tampilkan N baris
+  lagi" menambah satu muatan. Tanpa itu, tab "Belum screening" yang isinya 198
+  baris tidak akan pernah terbaca sampai habis walau 100 dipilih — dan yang
+  tertinggal tidak kelihatan dari mana pun. Itu kekeliruan yang sama persis
+  dengan `BATAS_BARU` yang baru dibetulkan di atas, cuma satu lapis lebih dekat
+  ke mata.
+- **Jumlah yang ditampilkan DISEBUT apa adanya** — "Menampilkan 20 dari 198
+  baris di tab ini". Batas yang tidak diumumkan terbaca sebagai "sudah semuanya".
+  Tombol sisanya ditaruh **di luar** wadah yang bergulir, jadi ia tidak perlu
+  dicari dengan menggulir sampai dasar.
+- **`tampil` sekarang berarti "yang benar-benar digambar"**, dan seluruh layar
+  sesudahnya memakainya — termasuk "Pilih semua yang ditampilkan" dan tindakan
+  massalnya. Daftar utuhnya `tampilSemua`. Kalau centangannya memakai yang utuh,
+  satu tekan bisa mengenai baris yang sedang tidak terlihat siapa pun, dan itu
+  cara paling mudah mengirim surat ke orang yang tidak diniatkan. Mengganti
+  jumlah baris juga **mengosongkan centangan**, alasan yang sama.
+- **Pilihan 20/50/100 TIDAK direset saat pindah tab** — itu selera orangnya, dan
+  mengembalikannya tiap pindah tab berarti ia memilih ulang belasan kali sehari.
+  Yang direset cuma `kelipatan` (muatan tambahan), karena jumlah baris tab
+  berikutnya tidak ada hubungannya dengan tab yang barusan.
+
+Kepala kolomnya `sticky top-0 z-10`: tabel yang kehilangan kepala kolom di baris
+ketujuh puluh berhenti bisa dibaca. `z-10` menahannya di atas isi baris — tanpa
+itu keping CV dan lencana status tergambar menembus kepala kolom saat melintas.
+
+Wadahnya memakai `max-h`, bukan `h`: tab yang isinya tiga baris tetap setinggi
+tiga baris, tidak menyisakan kotak putih kosong di bawahnya.
+
+**Menu tindakan tidak perlu disentuh.** Ia sudah `position: fixed` di luar tabel,
+dan penutupnya mendengarkan `scroll` pada fase **capture** di `window` — jadi
+menggulir di dalam wadah baru ini ikut menutupnya, sama seperti menggulir
+halaman.
 
 #### Jendela mengambang
 

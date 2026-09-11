@@ -1,4 +1,4 @@
-import { ApplicationStatus, JenisSurat, JenisTautan } from '@prisma/client';
+import { ApplicationStatus, JenisSurat, JenisTautan, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { requireHrd } from '@/lib/guards';
 import { readMailEnv } from '@/lib/env';
@@ -21,53 +21,74 @@ import { PageHeader } from '../_ui/StatTile';
 export const dynamic = 'force-dynamic';
 
 /**
- * DUA KUERI, bukan satu — dan pembagiannya yang penting (24 Agustus 2026).
+ * DUA KUERI, dan pembagiannya yang penting.
  *
  * Angka pada tab dihitung dari baris yang BENAR-BENAR dimuat, bukan dari
- * database. Sebabnya tetap sama: tab ditentukan `tahapLamaran()`, dan menuliskan
- * aturan yang sama dalam bentuk kueri SQL berarti dua aturan yang pasti
- * menyimpang. Yang berubah adalah APA yang dibatasi.
- *
- * Sebelumnya batasnya satu: 300 lamaran terbaru menurut tanggal masuk. Dengan
- * lima belas tab itu menyesatkan lebih sering daripada membantu — kandidat yang
- * sedang di tahap offering bisa saja lamarannya masuk empat bulan lalu, sudah
- * lewat dari 300 terbaru, lalu **hilang dari layar justru di tahap paling
- * penting**. Tidak ada error, tidak ada tanda apa pun; angkanya cuma salah.
+ * database. Sebabnya: tab ditentukan `tahapLamaran()`, dan menuliskan aturan
+ * yang sama dalam bentuk kueri SQL berarti dua aturan yang pasti menyimpang.
  *
  * Yang benar-benar tak terbatas adalah KOTAK MASUK: email lamaran datang terus
  * tanpa ada yang menyentuhnya. Yang sudah masuk corong — pernah dikirimi tautan
  * screening, pernah dibuatkan link tes, atau sudah ditandai HRD — jumlahnya
- * dibatasi oleh keputusan manusia, dan itu selalu kecil. Jadi:
+ * dibatasi oleh keputusan manusia, dan itu selalu kecil: seribu orang di tab
+ * Interview berarti seribu orang yang benar-benar diwawancarai.
  *
- *   BATAS_BARU    membatasi kotak masuk mentah, urut tanggal
- *   BATAS_PROSES  jaring pengaman untuk yang sudah masuk corong, jauh lebih longgar
+ * ## RIWAYAT BATAS KOTAK MASUK, dan kenapa akhirnya dibuang
  *
- * Yang bisa tertinggal sesudah ini cuma dua: email yang belum disentuh siapa pun
- * (di luar jendela terbaru) dan yang digugurkan di screening CV tanpa pernah
- * dikirimi apa pun. Keduanya tidak sedang menunggu tindakan, dan layar tetap
- * mengatakannya — batas yang tidak diumumkan terbaca sebagai "sudah semuanya".
+ * Mula-mula 300 baris terbaru. Itu KELIRU, dan kekeliruannya baru terlihat
+ * 11 September 2026 di layar HRD: tab "Belum screening" berbunyi **149**
+ * sementara lamaran berstatus `NEW` sebenarnya **198**. Empat puluh sembilan
+ * tidak pernah termuat — dan justru merekalah antrean screening.
  *
- * ## `BATAS_BARU` DINAIKKAN 300 → 1000 (11 September 2026)
+ * Sebabnya halus: lamaran dari email membawa **tanggal suratnya sendiri**,
+ * bukan tanggal penarikannya. Menarik tumpukan email lama berarti menambah
+ * baris yang langsung jatuh di luar "300 terbaru" — tabelnya bertambah untuk
+ * yang barunya, angka tabnya diam untuk yang lamanya, tanpa satu pun error.
  *
- * Kalimat "yang tertinggal tidak sedang menunggu tindakan" di atas TERNYATA
- * TIDAK BENAR pada angka 300, dan kekeliruannya terlihat di layar HRD: tab
- * "Belum screening" berbunyi **149** sementara lamaran berstatus `NEW`
- * sebenarnya **198**. Empat puluh sembilan di antaranya tidak pernah termuat —
- * dan justru merekalah antrean screening, persis yang paling menunggu tindakan.
+ * Sempat dinaikkan jadi 1000. Itu cuma MENUNDA: 573 lamaran sudah tercatat dan
+ * masih ada ~500 email yang belum ditarik, jadi batas itu akan kena hari itu
+ * juga. 5000 pun akan kena suatu hari.
  *
- * Sebabnya halus: lamaran yang ditarik dari email membawa **tanggal suratnya
- * sendiri**, bukan tanggal penarikannya. Menarik tumpukan email lama berarti
- * menambah baris yang langsung jatuh DI LUAR "300 terbaru" — tabelnya bertambah
- * untuk yang barunya, angka tabnya diam untuk yang lamanya, dan tidak ada error
- * yang muncul. HRD yang mengerjakan tab itu sampai habis mengira sudah selesai.
- *
- * Disamakan dengan `BATAS_PROSES` yang sudah lama 1000 dan memakai `include`
- * yang sama — jadi ukuran ini memang sudah dianggap sanggup dipikul halaman
- * ini. Keduanya tetap ada: yang ini membatasi kotak masuk, yang itu jaring
- * pengaman corong, dan keduanya masih diumumkan kalau sampai kena.
+ * Jadi yang dibuang bukan angkanya, melainkan **keharusan memuat seluruh kotak
+ * masuk**. Lihat `KOTAK_MASUK` dan `HALAMAN_AWAL` di bawah.
  */
-const BATAS_BARU = 1000;
+/** Jaring pengaman untuk yang sudah masuk corong — dibatasi keputusan manusia, jadi selalu kecil. */
 const BATAS_PROSES = 1000;
+
+/** Berapa baris kotak masuk yang ikut termuat saat halaman pertama kali dibuka. */
+const HALAMAN_AWAL = 20;
+
+/**
+ * Pengaman terhadap alamat yang diketik orang, BUKAN batas isi.
+ *
+ * Tanpa ini `?kotak=999999` menarik seluruh tabel sekaligus. Ia tidak pernah
+ * menyembunyikan apa pun: yang belum termuat selalu bisa dimuat dengan menekan
+ * tombolnya lagi, dan jumlah sebenarnya tetap terbaca di angka tab — angka itu
+ * dihitung database, bukan dari baris yang dimuat.
+ */
+const BATAS_KOTAK = 2000;
+
+/**
+ * KOTAK MASUK MENTAH — lamaran yang belum punya jejak apa pun.
+ *
+ * Kebalikan tepat dari `SUDAH_MASUK_CORONG`: tidak punya sesi tes, tidak punya
+ * tautan screening, dan statusnya masih `NEW` atau `IGNORED`.
+ *
+ * Inilah satu-satunya bagian yang tumbuh tanpa batas, dan `npm run cek:tahap`
+ * mengunci satu jaminan atasnya: **baris seperti ini pasti jatuh ke "Belum
+ * screening" (kalau `NEW`) atau "Tidak lolos" (kalau `IGNORED`), tidak pernah ke
+ * tab lain.** Jaminan itu yang membuat tabnya bisa ditentukan dari status saja —
+ * tanpa menjalankan `tahapLamaran()` atas seluruh barisnya, dan tanpa menyalin
+ * aturannya ke SQL.
+ *
+ * Kalau jaminan itu suatu hari dilanggar, `cek:tahap` yang gagal lebih dulu —
+ * bukan HRD yang menemukan orang hilang dari layar berbulan-bulan kemudian.
+ */
+const KOTAK_MASUK = {
+  testSessionId: null,
+  screenings: { none: {} },
+  status: { in: [ApplicationStatus.NEW, ApplicationStatus.IGNORED] },
+} satisfies Prisma.ApplicationWhereInput;
 
 /**
  * Kotak masuk lamaran.
@@ -246,7 +267,7 @@ const SUDAH_MASUK_CORONG = {
 export default async function LamaranPage({
   searchParams,
 }: {
-  searchParams?: { tab?: string };
+  searchParams?: { tab?: string; kotak?: string; urut?: string };
 }) {
   await requireHrd();
 
@@ -254,10 +275,37 @@ export default async function LamaranPage({
   const mailAktif = mail !== null;
   const kirim = statusPengiriman();
 
+  /**
+   * Berapa baris kotak masuk yang dimuat, dan urutannya — keduanya dari alamat.
+   *
+   * `kotak` naik saat "Tampilkan lebih banyak" ditekan. Dibatasi `BATAS_KOTAK`
+   * bukan sebagai batas isi melainkan sebagai pengaman terhadap alamat yang
+   * diketik orang: `?kotak=999999` akan menarik seluruh tabel sekaligus.
+   * Batas ini tidak pernah menyembunyikan apa pun — yang belum termuat selalu
+   * bisa dimuat dengan menekan tombolnya lagi, dan jumlah sebenarnya selalu
+   * terbaca di angka tab karena ia dihitung database.
+   */
+  const kotakDimuat = Math.min(
+    BATAS_KOTAK,
+    Math.max(HALAMAN_AWAL, Number(searchParams?.kotak) || HALAMAN_AWAL),
+  );
+
+  /**
+   * `baru` (bawaan) atau `lama`.
+   *
+   * Terbaru dulu itu bawaannya karena yang dikejar sehari-hari memang lamaran
+   * yang baru datang. Tapi pembaliknya perlu ada: pada tumpukan 800 lamaran,
+   * "terlama dulu" satu-satunya cara membereskan antrean dari depan tanpa ada
+   * yang terus-menerus terdorong ke bawah oleh email yang baru masuk.
+   */
+  const urutKotak: 'asc' | 'desc' = searchParams?.urut === 'lama' ? 'asc' : 'desc';
+
   const [
     lamaranBaru,
+    lamaranGugurCv,
     lamaranProses,
     totalLamaran,
+    jumlahKotakMasuk,
     sesiTanpaLamaran,
     state,
     tests,
@@ -265,14 +313,55 @@ export default async function LamaranPage({
     paketPosisi,
     lowongan,
   ] = await Promise.all([
-    // (1) Kotak masuk: yang terbaru, dibatasi. Inilah satu-satunya bagian yang
-    // benar-benar tak terbatas — email datang terus tanpa ada yang menyentuhnya.
+    /**
+     * (1) Kotak masuk — HANYA SATU HALAMAN (11 September 2026).
+     *
+     * Dulu: `take: BATAS_BARU` baris terbaru, seluruhnya dikirim ke browser,
+     * lalu browser yang memilah per tab. Itu yang membuat halaman ini
+     * berbanding lurus dengan derasnya email — dan yang melahirkan dua
+     * kekeliruan berturut-turut: angka tab yang kurang 49 pada batas 300, lalu
+     * batas 1000 yang akan kena lagi begitu sisa email ditarik.
+     *
+     * Sekarang yang dimuat cuma **satu halaman** dari tab yang sedang dibuka.
+     * Sisanya diambil saat diminta, lewat parameter alamat `?kotak=` —
+     * halamannya digambar ulang server dengan muatan yang lebih besar.
+     *
+     * Sengaja lewat alamat, bukan route API baru: dengan begitu pemetaan baris
+     * → bentuk layar tetap SATU, di berkas ini. Pemetaan kedua di route lain
+     * pasti menyimpang suatu hari, dan yang menyimpang di sini muncul sebagai
+     * baris yang tombolnya berbeda tergantung dari mana ia dimuat.
+     *
+     * Ikutannya menguntungkan: tombol "kembali" peramban berfungsi, dan alamat
+     * halamannya bisa disalin apa adanya.
+     *
+     * Aman karena satu jaminan yang sudah dikunci `npm run cek:tahap`: lamaran
+     * yang belum punya jejak apa pun — tanpa sesi, tanpa tautan screening,
+     * berstatus `NEW`/`IGNORED` — **pasti** jatuh ke "Belum screening" atau
+     * "Tidak lolos", tidak pernah ke tab lain. Jadi tabnya bisa ditentukan dari
+     * STATUS saja, tanpa menjalankan `tahapLamaran()` atas seluruh barisnya.
+     *
+     * Sepuluh tab lain tidak ikut berubah: isinya dibatasi keputusan manusia,
+     * dan itu selalu kecil. Seribu orang di tab Interview berarti seribu orang
+     * yang benar-benar diwawancarai.
+     */
     prisma.application.findMany({
-      // Diurutkan menurut tanggal saja, bukan status lagi: pengelompokan
-      // sekarang dikerjakan tab, dan mengurutkan menurut status membuat urutan
-      // di dalam satu tab jadi tidak beraturan.
-      orderBy: { receivedAt: 'desc' },
-      take: BATAS_BARU,
+      where: { ...KOTAK_MASUK, status: ApplicationStatus.NEW },
+      orderBy: { receivedAt: urutKotak },
+      take: kotakDimuat,
+      include: ISI_LAMARAN,
+    }),
+    /**
+     * (1b) "Tidak lolos" yang digugurkan di screening CV — sama bentuknya.
+     *
+     * Dimuat terpisah, bukan digabung dengan yang `NEW`, supaya satu tab tidak
+     * memakan jatah muatan tab lainnya: dua ratus baris `IGNORED` yang lebih
+     * baru akan mendorong seluruh antrean screening keluar dari muatan yang
+     * sama — persis kekeliruan "300 terbaru", cuma dalam bentuk lain.
+     */
+    prisma.application.findMany({
+      where: { ...KOTAK_MASUK, status: ApplicationStatus.IGNORED },
+      orderBy: { receivedAt: urutKotak },
+      take: kotakDimuat,
       include: ISI_LAMARAN,
     }),
     // (2) Yang sudah masuk corong, BERAPA PUN umurnya. Batasnya cuma jaring
@@ -284,6 +373,24 @@ export default async function LamaranPage({
       include: ISI_LAMARAN,
     }),
     prisma.application.count(),
+    /**
+     * Jumlah kotak masuk per status — DIHITUNG DATABASE, bukan dari baris yang
+     * dimuat.
+     *
+     * Inilah yang menggantikan "hitung baris yang termuat" untuk dua tab yang
+     * tumbuh tanpa batas. Menghitung begini sama murahnya untuk 500 maupun
+     * 500.000 baris, dan angkanya **selalu benar** — tidak bisa lagi kurang
+     * karena ada batas yang kena.
+     *
+     * Bukan penerjemahan `tahapLamaran()` ke SQL: yang dihitung di sini cuma
+     * STATUS, dan pemetaan status → tab untuk baris tanpa jejak itu justru yang
+     * dikunci `npm run cek:tahap`. Lihat catatan pada `KOTAK_MASUK`.
+     */
+    prisma.application.groupBy({
+      by: ['status'],
+      where: KOTAK_MASUK,
+      _count: { _all: true },
+    }),
     /**
      * Sesi tes yang tidak punya lamaran sama sekali.
      *
@@ -319,7 +426,11 @@ export default async function LamaranPage({
    * berbeda tidak bisa dinyatakan dalam satu kueri, dan yang penting justru
    * bedanya — kotak masuk dibatasi ketat, corong hampir tidak.
    */
-  const applications = [...new Map([...lamaranBaru, ...lamaranProses].map((a) => [a.id, a])).values()]
+  const applications = [
+    ...new Map(
+      [...lamaranBaru, ...lamaranGugurCv, ...lamaranProses].map((a) => [a.id, a]),
+    ).values(),
+  ]
     // Diurutkan ulang setelah digabung. Tanpa ini, seluruh isi kueri kedua
     // menumpuk di bawah — dan di tab yang isinya campuran, urutannya jadi
     // terbaca acak.
@@ -774,6 +885,32 @@ export default async function LamaranPage({
           // hanya di sini yang tahu berapa baris yang benar-benar dikembalikan
           // kueri kedua, dan itu satu-satunya cara mengetahui batasnya kena.
           prosesTerpotong={lamaranProses.length >= BATAS_PROSES}
+          /**
+           * Jumlah kotak masuk per tab, dari hitungan DATABASE.
+           *
+           * Dua tab ini angkanya tidak lagi diturunkan dari baris yang dimuat —
+           * itulah yang membuat batasnya bisa dibuang. Sisanya tetap dihitung
+           * dari baris yang dimuat, dan tetap benar karena baris-baris itu
+           * memang dimuat seluruhnya.
+           */
+          jumlahKotakMasuk={{
+            BELUM_SCREENING:
+              jumlahKotakMasuk.find((j) => j.status === ApplicationStatus.NEW)?._count._all ?? 0,
+            TIDAK_LOLOS:
+              jumlahKotakMasuk.find((j) => j.status === ApplicationStatus.IGNORED)?._count._all ??
+              0,
+          }}
+          /**
+           * Berapa baris kotak masuk yang sedang dimuat, dan urutannya.
+           *
+           * Diteruskan supaya layar bisa menyusun alamat berikutnya sendiri —
+           * tombolnya menaikkan angka ini, dan pembalik urutan menukar yang satu
+           * lagi. Keduanya tinggal di alamat, bukan di state: dengan begitu
+           * memuat ulang halaman tidak mengembalikannya ke dua puluh baris
+           * pertama, dan tombol "kembali" peramban bekerja.
+           */
+          kotakDimuat={kotakDimuat}
+          urutKotak={urutKotak === 'asc' ? 'lama' : 'baru'}
           sesiTanpaLamaran={sesiTanpaLamaran}
         />
       </div>
