@@ -920,45 +920,30 @@ export default function LamaranList({
   const [waNaskah, setWaNaskah] = useState('');
 
   /**
-   * Angka pada tab.
+   * Angka pada tab — SELURUHNYA dari hitungan server (11 September 2026).
    *
-   * Dua tab kotak masuk memakai hitungan DATABASE; sisanya dihitung dari baris
-   * yang dimuat. Pembagian itu bukan kerapian — dua tab itu barisnya memang
-   * tidak dimuat seluruhnya, dan menghitungnya dari yang termuat berarti
-   * angkanya berhenti di 20.
+   * Sebelum ini angkanya diturunkan dari baris yang benar-benar DIMUAT halaman,
+   * jadi halaman wajib memuat semua orang hanya supaya angkanya benar. Begitu
+   * jumlahnya melewati batas pemuatan, yang tidak termuat hilang dari angka
+   * **tanpa satu pun error** — 300 sudah kena dan menelan 49 lamaran; 1000 akan
+   * kena; 5000 juga. Menaikkannya cuma menunda.
+   *
+   * Sekarang menghitung dan menampilkan dipisah: `src/lib/hitung-tab.ts`
+   * membaca beberapa kolom kecil untuk SELURUH lamaran (tanpa batas, tidak
+   * pernah keluar dari server), lalu menjalankan `tahapLamaran()` yang sama
+   * dengan yang menggambar tiap baris. Yang dimuat utuh cuma yang digambar.
+   *
+   * Jadi angka di tab TIDAK LAGI BISA KURANG karena ada batas yang kena. Kalau
+   * tabelnya belum menampilkan semuanya, itu keadaan yang berbeda dan ada
+   * kotaknya sendiri — lihat `prosesTerpotong`.
+   *
+   * Dibuktikan sebelum yang lama dilepas: kedua cara dijalankan berdampingan
+   * dan dibandingkan per tab di layar ini, dan pada data sungguhan (847 lamaran)
+   * keduanya sepakat. Batasnya juga sengaja diturunkan jadi 10 untuk memastikan
+   * kotak pembandingnya memang bisa bicara — di situ cara lama kehilangan 28
+   * orang, cara baru tidak satu pun.
    */
-  const jumlah = (k: TabLamaran) => {
-    /**
-     * "Belum screening" isinya MURNI kotak masuk.
-     *
-     * Lamaran yang sudah punya jejak — pernah dikirimi tautan, pernah dibuatkan
-     * link tes — tidak pernah jatuh ke sini; yang begitu sudah pindah ke tab
-     * sesudahnya. Jadi hitungan database sudah utuh.
-     */
-    if (k === 'BELUM_SCREENING') return jumlahKotakMasuk.BELUM_SCREENING;
-
-    /**
-     * "Tidak lolos" isinya DUA SUMBER, dan ini yang sempat keliru.
-     *
-     * Yang digugurkan di screening CV datang dari kotak masuk (dihitung
-     * database). Tapi yang gugur SESUDAHNYA — tesnya tidak lolos, sesinya
-     * dibatalkan, tautannya kedaluwarsa — datang dari corong, dan mereka tidak
-     * ikut dalam hitungan status itu.
-     *
-     * Menghitung yang pertama saja membuat angkanya kurang tepat sebanyak orang
-     * yang pernah ditolak sesudah tes — tanpa satu pun error, persis kekeliruan
-     * yang baru saja dibereskan di tab sebelah. Belum pernah terlihat hanya
-     * karena sampai hari ini belum ada satu pun yang digugurkan sesudah tes.
-     */
-    if (k === 'TIDAK_LOLOS') {
-      return (
-        jumlahKotakMasuk.TIDAK_LOLOS +
-        items.filter((i) => i.tab === k && !i.dariKotakMasuk).length
-      );
-    }
-
-    return items.filter((i) => i.tab === k).length;
-  };
+  const jumlah = (k: TabLamaran) => hitunganBaru[k];
 
   /**
    * PEMERIKSAAN DIRI: jumlah seluruh tab harus sama dengan jumlah lamaran.
@@ -983,26 +968,6 @@ export default function LamaranList({
    */
   const jumlahSeluruhTab = TABS.reduce((n, k) => n + jumlah(k), 0);
   const selisihHitungan = totalLamaran - jumlahSeluruhTab;
-
-  /**
-   * PEMERIKSAAN KEDUA: angka lama versus angka baru, per tab.
-   *
-   * Yang di atas menjaga JUMLAHNYA; yang ini menjaga PEMBAGIANNYA. Keduanya
-   * perlu, dan bedanya nyata: dua tab yang sama-sama meleset ke arah berlawanan
-   * menghasilkan total yang tetap pas, lalu pemeriksaan pertama diam.
-   *
-   * Sifatnya sementara — ia ada supaya cara hitung yang baru bisa dibuktikan di
-   * layar SEBELUM yang lama dilepas, bukan sesudah. Begitu angka lama dibuang
-   * beserta `BATAS_PROSES`, tidak ada lagi yang bisa dibandingkan dan bagian
-   * ini ikut dibuang.
-   *
-   * Selisihnya disebut PER TAB beserta kedua angkanya. "Ada yang tidak cocok"
-   * tanpa menyebut tab mana menuntut orangnya menghitung ulang sendiri, dan
-   * yang bisa menghitung ulang di sini cuma pengembang.
-   */
-  const bedaHitungan = TABS.map((k) => ({ tab: k, lama: jumlah(k), baru: hitunganBaru[k] })).filter(
-    (b) => b.lama !== b.baru,
-  );
 
   /**
    * Berapa orang di tab ini yang benar-benar menunggu HRD.
@@ -1093,12 +1058,20 @@ export default function LamaranList({
     1,
     Math.ceil(
       /**
-       * Yang dibagi halaman cuma bagian KOTAK MASUK — itu yang dipotong server.
-       * Baris corong di tab "Tidak lolos" ikut di halaman pertama dan tidak
-       * menambah jumlah halaman; kalau ikut dihitung, halaman terakhir bisa
-       * kosong sama sekali.
+       * Dihitung dari BARIS YANG ADA DI BROWSER, bukan dari angka tab.
+       *
+       * Bedanya baru terasa sejak angka tab dihitung server (11 September
+       * 2026): angka itu menghitung seluruh lamaran di database, sementara yang
+       * bisa digambar cuma yang benar-benar dimuat. Kalau jumlah halaman
+       * diturunkan dari angka tab, halaman-halaman terakhir jadi kosong sama
+       * sekali — pembaca mengira barisnya hilang, padahal memang belum dimuat.
+       *
+       * Di tab kotak masuk yang memotong server, jadi angkanya yang benar; di
+       * tab lain yang memotong browser, jadi panjang daftarnya yang benar. Baris
+       * corong di tab "Tidak lolos" ikut di halaman pertama dan sengaja tidak
+       * menambah jumlah halaman.
        */
-      (tabKotakMasuk ? jumlahKotakMasuk[tab] : jumlah(tab)) / barisMaks,
+      (tabKotakMasuk ? jumlahKotakMasuk[tab] : tampilSemua.length) / barisMaks,
     ),
   );
 
@@ -2331,41 +2304,14 @@ export default function LamaranList({
         </p>
       )}
 
-      {/**
-        * Perbandingan cara hitung lama versus baru — sementara, dan sengaja
-        * MERAH. Selama keduanya sepakat kotak ini tidak pernah muncul, jadi ia
-        * tidak menambah derau; begitu muncul, ia berarti salah satu cara
-        * menghitung keliru dan tidak ada yang tahu yang mana.
-        */}
-      {bedaHitungan.length > 0 && (
-        <div className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800">
-          <p>
-            <strong>Dua cara menghitung angka tab tidak sepakat.</strong> Cara lama menghitung
-            dari baris yang dimuat halaman; cara baru menghitung seluruh lamaran di database.
-            Selisihnya:
-          </p>
-          <ul className="mt-1 list-disc pl-5">
-            {bedaHitungan.map((b) => (
-              <li key={b.tab}>
-                {tabLamaranLabel[b.tab].text}: lama {b.lama}, baru {b.baru}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-1">
-            Sebutkan ke pengembang beserta daftar di atas — jangan menambahkan atau menghapus
-            kandidat sampai ini dibereskan.
-          </p>
-        </div>
-      )}
-
       {prosesTerpotong && (
-        <p className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800">
-          <strong>
-            Batas pemuatan corong KENA — angka pada tab bisa kurang dari yang sebenarnya.
-          </strong>{' '}
-          Ada lamaran yang sudah diproses tapi tidak termuat, dan bisa saja orang yang sedang
-          menunggu tindakan tidak muncul di sini sama sekali. Sebutkan ke pengembang —{' '}
-          <code className="rounded bg-white px-1">BATAS_PROSES</code> di{' '}
+        <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <strong>Tabel ini belum menampilkan semua barisnya.</strong> Batas jumlah baris yang
+          digambar sudah kena, jadi sebagian orang tidak ada di daftar bawah — tapi{' '}
+          <strong>angka pada tab tetap benar</strong>, karena dihitung dari seluruh lamaran di
+          database, bukan dari yang termuat. Bandingkan angka tab dengan panjang daftarnya untuk
+          melihat berapa yang belum tergambar. Sebutkan ke pengembang —{' '}
+          <code className="rounded bg-white px-1">BATAS_BARIS_CORONG</code> di{' '}
           <code className="rounded bg-white px-1">src/app/hrd/lamaran/page.tsx</code>.
         </p>
       )}

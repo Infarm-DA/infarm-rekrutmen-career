@@ -22,11 +22,18 @@ import { PageHeader } from '../_ui/StatTile';
 export const dynamic = 'force-dynamic';
 
 /**
- * DUA KUERI, dan pembagiannya yang penting.
+ * MENGHITUNG dan MENAMPILKAN sekarang dipisah (11 September 2026).
  *
- * Angka pada tab dihitung dari baris yang BENAR-BENAR dimuat, bukan dari
- * database. Sebabnya: tab ditentukan `tahapLamaran()`, dan menuliskan aturan
- * yang sama dalam bentuk kueri SQL berarti dua aturan yang pasti menyimpang.
+ * Kalimat lama di sini — "angka pada tab dihitung dari baris yang BENAR-BENAR
+ * dimuat" — **sudah tidak berlaku**, dan yang membatalkannya bukan perubahan
+ * pikiran melainkan kenyataan: selama angkanya diturunkan dari baris yang
+ * dimuat, halaman wajib memuat semua orang hanya supaya angkanya benar, dan
+ * batas pemuatan apa pun akan menelan orang begitu kena. 300 sudah kena.
+ *
+ * Keberatan yang melahirkan kalimat lama itu tetap dihormati penuh: aturan tab
+ * TIDAK diterjemahkan ke SQL. `src/lib/hitung-tab.ts` cuma mengambil beberapa
+ * kolom kecil, lalu menjalankan `tahapLamaran()` yang sama — satu aturan, dua
+ * pemakai, tidak ada yang bisa menyimpang.
  *
  * Yang benar-benar tak terbatas adalah KOTAK MASUK: email lamaran datang terus
  * tanpa ada yang menyentuhnya. Yang sudah masuk corong — pernah dikirimi tautan
@@ -53,8 +60,25 @@ export const dynamic = 'force-dynamic';
  * Jadi yang dibuang bukan angkanya, melainkan **keharusan memuat seluruh kotak
  * masuk**. Lihat `KOTAK_MASUK` dan `HALAMAN_AWAL` di bawah.
  */
-/** Jaring pengaman untuk yang sudah masuk corong — dibatasi keputusan manusia, jadi selalu kecil. */
-const BATAS_PROSES = 1000;
+/**
+ * Batas BARIS YANG DIGAMBAR untuk tab corong — bukan lagi batas angka
+ * (11 September 2026).
+ *
+ * Namanya berganti dari `BATAS_PROSES` karena artinya berganti, dan bedanya
+ * menentukan: dulu ia ikut menentukan ANGKA pada tab, jadi begitu kena ada
+ * orang yang hilang dari hitungan tanpa satu pun error. Sekarang angka tab
+ * dihitung server dari seluruh lamaran (`src/lib/hitung-tab.ts`), jadi yang
+ * bisa dipotong angka ini cuma panjang daftarnya.
+ *
+ * Kalau kena, layar mengatakannya sebagai kotak AMBER — "tabel belum
+ * menampilkan semuanya", bukan lagi merah "angka bisa kurang". Selisihnya bisa
+ * dibaca sendiri: angka tab dibandingkan panjang daftarnya.
+ *
+ * Yang membuatnya boleh tinggal: ia menahan halaman memuat ribuan baris UTUH
+ * sekaligus sebelum tab corong ikut diambil per halaman. Begitu itu dikerjakan,
+ * angka ini ikut dibuang.
+ */
+const BATAS_BARIS_CORONG = 1000;
 
 /** Berapa baris kotak masuk yang ikut termuat saat halaman pertama kali dibuka. */
 const HALAMAN_AWAL = 20;
@@ -374,7 +398,7 @@ export default async function LamaranPage({
     prisma.application.findMany({
       where: SUDAH_MASUK_CORONG,
       orderBy: { receivedAt: 'desc' },
-      take: BATAS_PROSES,
+      take: BATAS_BARIS_CORONG,
       include: ISI_LAMARAN,
     }),
     prisma.application.count(),
@@ -537,7 +561,7 @@ export default async function LamaranPage({
    * dengan angka lama di layar (`hitunganBaru` pada `LamaranList`), supaya
    * selisihnya — kalau ada — terlihat SEBELUM angka lama dilepas. Kalau
    * keduanya sepakat, langkah berikutnya tinggal membuang yang lama beserta
-   * `BATAS_PROSES`.
+   * `BATAS_BARIS_CORONG`.
    */
   const hitunganBaru: HitunganTab = hitungTabCorong(corongRingkas, lowonganBerujian, sekarang);
   hitunganBaru.BELUM_SCREENING +=
@@ -934,7 +958,7 @@ export default async function LamaranPage({
           // `prosesTerpotong` diteruskan apa adanya, bukan disimpulkan di layar:
           // hanya di sini yang tahu berapa baris yang benar-benar dikembalikan
           // kueri kedua, dan itu satu-satunya cara mengetahui batasnya kena.
-          prosesTerpotong={lamaranProses.length >= BATAS_PROSES}
+          prosesTerpotong={lamaranProses.length >= BATAS_BARIS_CORONG}
           /**
            * Jumlah kotak masuk per tab, dari hitungan DATABASE.
            *
