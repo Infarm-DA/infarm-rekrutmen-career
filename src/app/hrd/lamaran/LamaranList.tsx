@@ -13,8 +13,6 @@ import KonfirmasiKirim, { type PenerimaSurat } from '../_ui/KonfirmasiKirim';
 import type { BarisJawaban } from '@/lib/screening-tampil';
 import { keadaanScreening, type KeadaanScreening } from '@/lib/screening';
 import {
-  keadaanMenungguHrd,
-  urutanKeadaan,
   TAB_TERTUTUP,
   type KeadaanBaris,
   type TabLamaran,
@@ -549,14 +547,13 @@ export default function LamaranList({
   lowongan,
   penolakanMenyala,
   totalLamaran,
-  prosesTerpotong,
-  jumlahKotakMasuk,
-  hitunganBaru,
+  jumlahTab,
+  perluTinjauTab,
+  tab,
   ukuranHalaman,
   halaman,
   urutKotak,
   sesiTanpaLamaran,
-  tabAwal,
 }: {
   items: LamaranItem[];
   tests: TestOption[];
@@ -599,55 +596,43 @@ export default function LamaranList({
    */
   penolakanMenyala: boolean;
   /**
-   * Jumlah seluruh lamaran di database, dan berapa yang benar-benar dimuat.
+   * Jumlah seluruh lamaran di database.
    *
-   * Keduanya sampai ke layar supaya batasnya bisa **diumumkan**. Angka tab
-   * dihitung dari yang termuat; batas yang tidak diumumkan terbaca sebagai
-   * "sudah semuanya", dan tab "Tidak lolos (31)" yang sebenarnya 300 tidak
-   * memunculkan error apa pun.
+   * Dipakai PEMERIKSAAN DIRI, bukan lagi untuk mengumumkan batas — batasnya
+   * sudah tidak ada. Jumlah seluruh angka tab wajib sama dengan angka ini;
+   * kalau meleset, ada lamaran yang tidak terhitung di tab mana pun.
    */
   totalLamaran: number;
-  /**
-   * Apakah jaring pengaman kueri kedua kena.
-   *
-   * Kalau `true`, ada lamaran yang **sudah masuk corong** tapi tidak termuat —
-   * dan itu keadaan yang berbeda jauh dari sekadar "email lama belum termuat".
-   * Yang pertama bisa berarti orang yang sedang menunggu tindakan hilang dari
-   * layar; yang kedua tidak.
-   */
-  prosesTerpotong: boolean;
-  /**
-   * Apakah batas kueri PERTAMA (kotak masuk) kena.
-   *
-   * Ditambahkan 11 September 2026. Sebelumnya batas itu tidak punya penanda
-   * sama sekali, dan kekeliruan 300 — 49 lamaran berstatus `NEW` tidak termuat,
-   * angka tab kurang 49 — berlalu tanpa satu pun tanda di layar. Yang tampil
-   * malah kalimat abu yang menenangkan.
-   */
-  /**
-   * Jumlah baris kotak masuk per tab, DIHITUNG DATABASE (11 September 2026).
-   *
-   * Dua tab ini — "Belum screening" dan "Tidak lolos" — satu-satunya yang
-   * tumbuh tanpa batas, dan barisnya tidak lagi dimuat seluruhnya. Angkanya
-   * datang dari hitungan database, jadi ia **selalu benar** berapa pun isinya:
-   * tidak bisa lagi kurang karena ada batas yang kena.
-   *
-   * Tab lain tetap dihitung dari baris yang dimuat, dan itu tetap benar karena
-   * baris-barisnya memang dimuat seluruhnya.
-   */
-  jumlahKotakMasuk: { BELUM_SCREENING: number; TIDAK_LOLOS: number };
 
   /**
-   * Angka tab versi BARU — dihitung server dari kolom ringkas seluruh lamaran,
-   * tanpa batas pemuatan. Lihat `src/lib/hitung-tab.ts`.
+   * Angka tiap tab, dan berapa di tiap tab yang menunggu HRD.
    *
-   * **Tidak menggambar apa pun.** Untuk sekarang ia hanya disandingkan dengan
-   * angka lama, dan selisihnya — kalau ada — muncul sebagai kotak merah. Kotak
-   * yang diam itulah buktinya sebelum angka lama dilepas beserta
-   * `BATAS_PROSES`; melepasnya lebih dulu berarti menukar satu cara menghitung
-   * dengan cara lain tanpa satu pun yang pernah membandingkan keduanya.
+   * KEDUANYA dari server, dan layar tidak menghitung apa pun sendiri lagi
+   * (11 September 2026). Sejak barisnya diambil per halaman, yang ada di
+   * browser cuma satu halaman satu tab — menghitung dari situ berarti seluruh
+   * angka berhenti di 20, dan titik hijau padam untuk pekerjaan yang sebenarnya
+   * masih menumpuk di halaman berikutnya.
+   *
+   * Dihitung  dari kolom ringkas SELURUH lamaran, lewat
+   *  yang sama dengan yang menggambar tiap baris. Angkanya
+   * tidak bisa lagi kurang karena ada batas yang kena — tidak ada lagi batas
+   * yang bisa kena.
    */
-  hitunganBaru: Record<TabLamaran, number>;
+  jumlahTab: Record<TabLamaran, number>;
+  perluTinjauTab: Record<TabLamaran, number>;
+
+  /**
+   * Tab yang sedang dibuka — dari ALAMAT, bukan state browser.
+   *
+   * Pindahnya (11 September 2026) yang membuat pengambilan per halaman mungkin
+   * sama sekali: selama tab cuma diketahui browser, server tidak punya cara tahu
+   * baris mana yang perlu diambil, jadi ia terpaksa mengirim semuanya.
+   *
+   * Yang ditukar disebutkan ke HRD sebelum dikerjakan: berpindah tab jadi
+   * berpindah halaman. Tabnya digambar sebagai TAUTAN supaya halaman tujuannya
+   * disiapkan lebih dulu begitu tetikus mendekat.
+   */
+  tab: TabLamaran;
   /** Berapa baris per halaman, dari alamat. Jadi bawaan pemilih 20/50/100. */
   ukuranHalaman: 20 | 50 | 100;
   /** Halaman keberapa yang sedang dibuka, mulai dari 1. */
@@ -660,8 +645,6 @@ export default function LamaranList({
    * dikatakan, bukan dibiarkan sebagai angka yang kurang.
    */
   sesiTanpaLamaran: number;
-  /** Tab yang dibuka pertama, dari `?tab=` pada alamat halaman. */
-  tabAwal?: TabLamaran;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -753,11 +736,12 @@ export default function LamaranList({
   const [days, setDays] = useState(7);
   const [link, setLink] = useState<{ id: string; url: string } | null>(null);
   const [emailStatus, setEmailStatus] = useState<HasilKirim | null>(null);
-  // Tab pembuka boleh ditentukan dari luar lewat alamat halaman (?tab=...),
-  // supaya corong di halaman Kandidat bisa mengantar langsung ke tahap yang
-  // ditekan. Tanpa itu, angka di corong cuma bisa dibaca, dan yang membacanya
-  // harus mencari sendiri tabnya di halaman ini.
-  const [tab, setTab] = useState<TabLamaran>(tabAwal ?? 'BELUM_SCREENING');
+  // `tab` sekarang PROP, dibaca server dari alamat halaman (?tab=…) — bukan
+  // lagi state di sini. Lihat catatan pada propnya.
+  //
+  // Tautan dari corong di halaman Kandidat tetap bekerja seperti dulu: ia
+  // memang sudah mengantar lewat `?tab=`, dan sekarang alamat itu yang jadi
+  // satu-satunya sumbernya alih-alih cuma nilai pembuka.
   /** Baris yang tercentang untuk tindakan massal. Dikosongkan tiap ganti tab. */
   const [pilih, setPilih] = useState<string[]>([]);
   const [massalBusy, setMassalBusy] = useState<{ selesai: number; total: number } | null>(null);
@@ -787,14 +771,6 @@ export default function LamaranList({
    * kekeliruan yang baru saja dibetulkan pada `BATAS_BARU`.
    */
   const [barisMaks, setBarisMaks] = useState<20 | 50 | 100>(ukuranHalaman);
-  /**
-   * Halaman keberapa untuk tab BUKAN kotak masuk.
-   *
-   * Dua sumber, dan itu disengaja: tab kotak masuk halamannya di ALAMAT (server
-   * yang memotong barisnya), tab lain di state (barisnya memang sudah ada di
-   * browser seluruhnya, jadi memuat ulang halaman cuma memperlambat).
-   */
-  const [halBiasa, setHalBiasa] = useState(1);
   const [menuFor, setMenuFor] = useState<{ id: string; x: number; y: number } | null>(null);
   /** Menu yang sedang tergambar & tombol yang membukanya — lihat `tutup()`. */
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -943,7 +919,7 @@ export default function LamaranList({
    * kotak pembandingnya memang bisa bicara — di situ cara lama kehilangan 28
    * orang, cara baru tidak satu pun.
    */
-  const jumlah = (k: TabLamaran) => hitunganBaru[k];
+  const jumlah = (k: TabLamaran) => jumlahTab[k];
 
   /**
    * PEMERIKSAAN DIRI: jumlah seluruh tab harus sama dengan jumlah lamaran.
@@ -977,21 +953,7 @@ export default function LamaranList({
    * dua belas orang masih mengerjakan (tidak ada kerjaan) atau dua belas hasil
    * menunggu dibaca (setengah hari kerja). Angka kedua ini yang membedakannya.
    */
-  const perluTinjau = (k: TabLamaran) => {
-    /**
-     * Dua tab kotak masuk dijawab dari hitungan database, bukan dari baris yang
-     * dimuat — kalau tidak, titik hijaunya padam begitu isinya lebih dari satu
-     * halaman, dan tab yang isinya 800 orang menunggu terbaca seperti tab yang
-     * cuma 20.
-     *
-     * Keduanya pasti: seluruh "Belum screening" berkeadaan PERLU_TINDAKAN, dan
-     * seluruh "Tidak lolos" berkeadaan TERTUTUP. Itu bukan tebakan — keduanya
-     * dikunci `npm run cek:tahap` lewat `keadaanBaris()`.
-     */
-    if (k === 'BELUM_SCREENING') return jumlahKotakMasuk.BELUM_SCREENING;
-    if (k === 'TIDAK_LOLOS') return 0;
-    return items.filter((i) => i.tab === k && keadaanMenungguHrd(i.keadaan)).length;
-  };
+  const perluTinjau = (k: TabLamaran) => perluTinjauTab[k];
 
   /**
    * Yang menuntut tindakan naik ke atas.
@@ -1001,30 +963,50 @@ export default function LamaranList({
    * harus menggulir mencarinya. Urutan di dalam satu keadaan dibiarkan seperti
    * datangnya — sudah terurut tanggal dari server.
    */
-  const tampilSemua = items
-    .filter((i) => i.tab === tab)
-    .slice()
-    .sort((a, b) => urutanKeadaan(a.keadaan) - urutanKeadaan(b.keadaan));
+  /**
+   * Baris yang digambar — SUDAH satu halaman satu tab, dari server.
+   *
+   * Browser tidak lagi menyaring per tab, tidak mengurutkan, dan tidak memotong
+   * halaman (11 September 2026). Ketiganya pindah ke server begitu tab tinggal
+   * di alamat, dan itulah yang menghapus batas pemuatan terakhir: yang dikirim
+   * ke browser tidak lagi bergantung pada berapa banyak kandidat yang ada.
+   *
+   * Memotongnya sekali lagi di sini persis kekeliruan yang dulu membuat tombol
+   * "tampilkan lebih banyak" harus ditekan dua kali: server sudah mengirim
+   * barisnya, browser masih menahannya.
+   */
+  const tampil = items;
 
   /**
-   * Tab ini isinya dari KOTAK MASUK — barisnya dipotong SERVER, bukan browser.
+   * Tab ini isinya KOTAK MASUK.
    *
-   * Dua tab itu satu-satunya yang tumbuh tanpa batas, dan satu-satunya yang
-   * halamannya tinggal di alamat. Tab lain barisnya memang dimuat seluruhnya,
-   * jadi berpindah halaman di sana cukup dipotong di browser — memuat ulang
-   * halaman untuk itu cuma memperlambat tanpa menghemat apa pun.
+   * Bedanya sekarang tinggal satu, dan cuma soal cara memotongnya: dua tab ini
+   * dipotong SQL (bisa, karena tabnya ditentukan status saja — dikunci
+   * `cek:tahap`), tab lain dipotong daftar id hasil `tahapLamaran()`. Keduanya
+   * sama-sama satu halaman, sama-sama dari server.
    */
   const tabKotakMasuk = tab === 'BELUM_SCREENING' || tab === 'TIDAK_LOLOS';
 
-  /** Halaman yang sedang dibuka — dari alamat di tab kotak masuk, dari state di tab lain. */
-  const halBerlaku = tabKotakMasuk ? halaman : halBiasa;
-
   /** Menyusun alamat halaman dengan satu nilai diganti. */
-  const alamatDengan = (ubah: { hal?: number; ukuran?: 20 | 50 | 100; urut?: 'baru' | 'lama' }) => {
+  const alamatDengan = (ubah: {
+    tab?: TabLamaran;
+    hal?: number;
+    ukuran?: 20 | 50 | 100;
+    urut?: 'baru' | 'lama';
+  }) => {
     const q = new URLSearchParams();
-    const hal = ubah.hal ?? halaman;
+    /**
+     * Berpindah tab SELALU kembali ke halaman satu.
+     *
+     * Kalau nomor halamannya ikut terbawa, menekan tab yang isinya tiga baris
+     * dari halaman lima mendarat di daftar kosong — dan yang melihatnya mengira
+     * tab itu memang kosong.
+     */
+    const tabTujuan = ubah.tab ?? tab;
+    const hal = ubah.tab && ubah.tab !== tab ? 1 : (ubah.hal ?? halaman);
     const ukuran = ubah.ukuran ?? barisMaks;
     const urut = ubah.urut ?? urutKotak;
+    if (tabTujuan !== 'BELUM_SCREENING') q.set('tab', tabTujuan);
     if (hal > 1) q.set('hal', String(hal));
     if (ukuran !== 20) q.set('ukuran', String(ukuran));
     if (urut === 'lama') q.set('urut', 'lama');
@@ -1033,47 +1015,18 @@ export default function LamaranList({
   };
 
   /**
-   * Baris yang digambar.
+   * Berapa halaman seluruhnya — dari ANGKA TAB, dan sekarang itu benar.
    *
-   * Di tab kotak masuk, server sudah mengirimkan tepat satu halaman — jadi tidak
-   * ada yang perlu dipotong lagi di sini. Memotongnya dua kali persis yang
-   * membuat tombol lama harus ditekan dua kali: server sudah mengirim barisnya,
-   * browser masih menahannya.
+   * Sebelum baris tiap tab diambil per halaman, angka tab dan panjang daftar
+   * bisa berbeda (angka dari database, daftar dari yang termuat), jadi jumlah
+   * halaman terpaksa diturunkan dari panjang daftar. Sekarang keduanya memakai
+   * daftar yang sama persis, jadi angka tab yang benar.
+   *
+   * Baris "sudah diproses" yang kebetulan jatuh ke dua tab kotak masuk ikut di
+   * halaman PERTAMA saja dan sengaja tidak menambah jumlah halaman — jumlahnya
+   * sedikit, dan kalau ikut dihitung halaman terakhir bisa kosong.
    */
-  const tampil = tabKotakMasuk
-    ? /**
-       * Di tab kotak masuk, server sudah mengirim tepat satu halaman.
-       *
-       * Kecuali baris CORONG yang kebetulan jatuh ke "Tidak lolos" — mereka
-       * dimuat seluruhnya, bukan per halaman, jadi kalau ikut digambar di setiap
-       * halaman orang yang sama muncul berulang kali. Ditaruh di halaman
-       * PERTAMA saja: jumlahnya sedikit, dan yang gugur sesudah tes memang lebih
-       * sering dicari daripada yang gugur di CV.
-       */
-      tampilSemua.filter((i) => i.dariKotakMasuk || halBerlaku === 1)
-    : tampilSemua.slice((halBerlaku - 1) * barisMaks, halBerlaku * barisMaks);
-
-  /** Berapa halaman seluruhnya. Minimal 1, supaya "halaman 1 dari 0" tidak pernah muncul. */
-  const totalHalaman = Math.max(
-    1,
-    Math.ceil(
-      /**
-       * Dihitung dari BARIS YANG ADA DI BROWSER, bukan dari angka tab.
-       *
-       * Bedanya baru terasa sejak angka tab dihitung server (11 September
-       * 2026): angka itu menghitung seluruh lamaran di database, sementara yang
-       * bisa digambar cuma yang benar-benar dimuat. Kalau jumlah halaman
-       * diturunkan dari angka tab, halaman-halaman terakhir jadi kosong sama
-       * sekali — pembaca mengira barisnya hilang, padahal memang belum dimuat.
-       *
-       * Di tab kotak masuk yang memotong server, jadi angkanya yang benar; di
-       * tab lain yang memotong browser, jadi panjang daftarnya yang benar. Baris
-       * corong di tab "Tidak lolos" ikut di halaman pertama dan sengaja tidak
-       * menambah jumlah halaman.
-       */
-      (tabKotakMasuk ? jumlahKotakMasuk[tab] : tampilSemua.length) / barisMaks,
-    ),
-  );
+  const totalHalaman = Math.max(1, Math.ceil(jumlah(tab) / barisMaks));
 
   /**
    * `tampil` yang dipakai SELURUH layar sesudah ini, termasuk "Pilih semua yang
@@ -2209,26 +2162,25 @@ export default function LamaranList({
           <BilahTab<TabLamaran>
             label="Tahap rekrutmen"
             aktif={tab}
-            onPilih={(k) => {
-              setTab(k);
-              // Centangan dikosongkan tiap ganti tab: tindakan massal yang
-              // masih membawa pilihan dari tab lain akan mengenai orang yang
-              // tidak sedang dilihat siapa pun.
+            /**
+             * Tabnya berpindah lewat ALAMAT (lihat `href` di bawah), jadi yang
+             * tinggal di sini cuma membereskan keadaan yang TIDAK ikut
+             * berpindah bersama halaman.
+             *
+             * Centangan tindakan massal wajib dikosongkan: yang masih membawa
+             * pilihan dari tab sebelumnya akan mengenai orang yang tidak sedang
+             * dilihat siapa pun. Pilihan 20/50/100 justru TIDAK direset — itu
+             * selera orangnya, dan mengembalikannya tiap pindah tab berarti ia
+             * memilih ulang belasan kali sehari.
+             */
+            onPilih={() => {
               setPilih([]);
               setMassalTolak(false);
-              // Kembali ke halaman pertama. Pilihan 20/50/100-nya TIDAK
-              // direset — itu selera orangnya, dan mengembalikannya tiap pindah
-              // tab berarti ia memilih ulang belasan kali sehari.
-              //
-              // Halaman tab KOTAK MASUK tinggal di alamat, jadi ia tidak ikut
-              // di sini: berpindah ke tab lain tidak mengubah alamat, dan
-              // kembali ke tab itu seharusnya mendarat di halaman yang tadi
-              // ditinggalkan.
-              setHalBiasa(1);
             }}
             butir={TABS.filter((k) => !TERTUTUP.has(k) || bukaTertutup || tab === k).map((k) => ({
               kunci: k,
               teks: tabLamaranLabel[k].text,
+              href: alamatDengan({ tab: k }),
               jumlah: jumlah(k),
               menunggu: perluTinjau(k) > 0,
               // Latar amber pada angkanya hanya kalau SEBAGIAN isinya menunggu
@@ -2259,32 +2211,15 @@ export default function LamaranList({
           berjajar di bilah yang sama dan bedanya tidak terbaca dari namanya. */}
       <p className="px-1 text-xs text-slate-500">{tabLamaranLabel[tab].keterangan}</p>
 
-      {/* Batas pemuatan tetap diumumkan, tapi ARTINYA sudah turun sejak angka
-          tab dihitung server (11 September 2026).
-
-          Kalimat lama di sini — "angka tab dihitung dari yang termuat, jadi
-          kalau ada yang belum termuat angka itu bukan jumlah sebenarnya" —
-          sudah tidak berlaku. Angka tab sekarang selalu utuh; yang bisa
-          terpotong cuma panjang daftarnya.
-
-          Karena itu kotaknya AMBER, bukan merah lagi: yang terjadi "belum
-          semuanya tergambar", bukan "ada orang yang hilang dari hitungan".
-          Selisihnya pun bisa dibaca sendiri — angka tab dibandingkan panjang
-          daftarnya. Mempertahankan nada genting untuk keadaan yang sudah tidak
-          genting membuat orang berhenti membaca kotak yang benar-benar
-          genting. */}
       {/**
-        * Batas yang tersisa tinggal SATU: jaring pengaman corong.
+        * TIDAK ADA LAGI KOTAK "BATAS KENA" — batasnya sendiri sudah tidak ada
+        * (11 September 2026).
         *
-        * Batas kotak masuk sudah tidak ada sejak 11 September 2026 — barisnya
-        * diambil per halaman, dan angka tabnya dihitung database. Kotak yang
-        * dulu mengumumkannya ikut dibuang bersama batasnya.
-        *
-        * Yang ini tetap, tapi tidak lagi genting: `BATAS_BARIS_CORONG` cuma
-        * memotong berapa baris yang DIGAMBAR. Angka tab sudah dihitung server
-        * dari seluruh lamaran, jadi yang tidak tergambar tetap terhitung — dan
-        * selisihnya terbaca sendiri dengan membandingkan angka tab dengan
-        * panjang daftarnya.
+        * Riwayatnya: kotak kotak-masuk dibuang saat barisnya diambil per
+        * halaman, lalu kotak `BATAS_BARIS_CORONG` menyusul saat seluruh tab
+        * ikut per halaman. Yang tersisa cuma pemeriksaan diri di bawah — dan ia
+        * menjaga hal yang berbeda: bukan "ada yang belum termuat", melainkan
+        * "ada yang tidak terhitung di tab mana pun".
         */}
       {/**
         * Selisih hitungan — pengaman terakhir, dan yang paling luas jangkauannya.
@@ -2307,18 +2242,6 @@ export default function LamaranList({
           Jumlah seluruh tab {jumlahSeluruhTab}, sementara yang tercatat {totalLamaran}. Angka
           pada tab tidak bisa dipercaya sampai ini dibereskan — sebutkan ke pengembang, dan
           sertakan kedua angka di atas.
-        </p>
-      )}
-
-      {prosesTerpotong && (
-        <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-          <strong>Tabel ini belum menampilkan semua barisnya.</strong> Batas jumlah baris yang
-          digambar sudah kena, jadi sebagian orang tidak ada di daftar bawah — tapi{' '}
-          <strong>angka pada tab tetap benar</strong>, karena dihitung dari seluruh lamaran di
-          database, bukan dari yang termuat. Bandingkan angka tab dengan panjang daftarnya untuk
-          melihat berapa yang belum tergambar. Sebutkan ke pengembang —{' '}
-          <code className="rounded bg-white px-1">BATAS_BARIS_CORONG</code> di{' '}
-          <code className="rounded bg-white px-1">src/app/hrd/lamaran/page.tsx</code>.
         </p>
       )}
 
@@ -2635,14 +2558,14 @@ export default function LamaranList({
        * pernah terbaca sebagai "sudah semuanya". Itu kekeliruan yang persis sama
        * dengan yang baru dibetulkan pada jendela pemuatan halaman.
        */}
-      {tampilSemua.length > 0 && (
+      {tampil.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
           {/* Penyebutnya angka TAB, bukan jumlah baris yang kebetulan sudah
               dimuat — di dua tab kotak masuk keduanya berbeda, dan yang benar
               selalu angka tab karena ia dihitung database. */}
           <p className="text-xs text-slate-500">
-            Baris <strong>{(halBerlaku - 1) * barisMaks + 1}</strong>–
-            <strong>{(halBerlaku - 1) * barisMaks + tampil.length}</strong> dari{' '}
+            Baris <strong>{(halaman - 1) * barisMaks + 1}</strong>–
+            <strong>{(halaman - 1) * barisMaks + tampil.length}</strong> dari{' '}
             <strong>{jumlah(tab)}</strong> di tab ini
           </p>
           <div className="flex flex-wrap items-center gap-3">
@@ -2681,16 +2604,18 @@ export default function LamaranList({
                 const n = Number(e.target.value) as 20 | 50 | 100;
                 setBarisMaks(n);
                 /**
-                 * Di tab kotak masuk, pilihan ini menentukan berapa baris yang
-                 * DIAMBIL SERVER — bukan cuma berapa yang digambar. Karena itu
-                 * ia harus lewat alamat, dan selalu kembali ke halaman pertama:
-                 * "halaman 7 dari 21" berubah artinya begitu ukurannya diganti,
-                 * dan mendarat di tempat yang tidak diminta siapa pun.
+                 * Pilihan ini menentukan berapa baris yang DIAMBIL SERVER —
+                 * bukan cuma berapa yang digambar — dan sejak seluruh tab
+                 * mengambil per halaman, itu berlaku di SEMUA tab, bukan lagi
+                 * cuma dua tab kotak masuk.
+                 *
+                 * Selalu kembali ke halaman pertama: "halaman 7 dari 21"
+                 * berubah artinya begitu ukurannya diganti, dan mendarat di
+                 * tempat yang tidak diminta siapa pun.
                  */
-                if (tabKotakMasuk && n !== ukuranHalaman) {
+                if (n !== ukuranHalaman) {
                   router.push(alamatDengan({ ukuran: n, hal: 1 }));
                 }
-                setHalBiasa(1);
                 // Centangan ikut dikosongkan — baris yang tercentang lalu
                 // terdorong keluar tampilan tetap ikut tindakan massal, dan itu
                 // cara paling mudah mengenai orang yang tidak sedang dilihat.
@@ -3642,25 +3567,21 @@ export default function LamaranList({
       {totalHalaman > 1 && (
         <div className="flex flex-wrap items-center justify-center gap-3 px-1">
           <TombolHalaman
-            ke={halBerlaku - 1}
-            mati={halBerlaku <= 1}
-            tabKotakMasuk={tabKotakMasuk}
-            alamat={alamatDengan({ hal: halBerlaku - 1 })}
-            pindah={() => setHalBiasa((h) => Math.max(1, h - 1))}
+            ke={halaman - 1}
+            mati={halaman <= 1}
+            alamat={alamatDengan({ hal: halaman - 1 })}
           >
             ‹ Sebelumnya
           </TombolHalaman>
 
           <span className="text-xs text-slate-600">
-            Halaman <strong>{halBerlaku}</strong> dari <strong>{totalHalaman}</strong>
+            Halaman <strong>{halaman}</strong> dari <strong>{totalHalaman}</strong>
           </span>
 
           <TombolHalaman
-            ke={halBerlaku + 1}
-            mati={halBerlaku >= totalHalaman}
-            tabKotakMasuk={tabKotakMasuk}
-            alamat={alamatDengan({ hal: halBerlaku + 1 })}
-            pindah={() => setHalBiasa((h) => Math.min(totalHalaman, h + 1))}
+            ke={halaman + 1}
+            mati={halaman >= totalHalaman}
+            alamat={alamatDengan({ hal: halaman + 1 })}
           >
             Berikutnya ›
           </TombolHalaman>
@@ -5362,19 +5283,30 @@ export default function LamaranList({
  * tautan mati tetap bisa ditekan lewat papan ketik, dan yang menekannya
  * mendarat di halaman nol.
  */
+/**
+ * Tombol pindah halaman — SELALU berupa tautan (11 September 2026).
+ *
+ * Dulu bercabang: tautan di tab kotak masuk (halamannya di alamat), tombol di
+ * tab lain (halamannya state browser). Sejak SELURUH tab mengambil barisnya
+ * dari server, tidak ada lagi halaman yang berpindah tanpa alamat — jadi
+ * cabangnya ikut dibuang.
+ *
+ * Bentuk tautan penting di sini: Next.js menyiapkan halaman berikutnya lebih
+ * dulu begitu tetikus mendekat, sedangkan tombol baru mulai memuat sesudah
+ * ditekan.
+ *
+ * `scroll={false}` supaya halaman tidak melompat ke atas tiap kali pindah —
+ * yang sedang dibaca justru tabel di tengah layar.
+ */
 function TombolHalaman({
   ke,
   mati,
-  tabKotakMasuk,
   alamat,
-  pindah,
   children,
 }: {
   ke: number;
   mati: boolean;
-  tabKotakMasuk: boolean;
   alamat: string;
-  pindah: () => void;
   children: React.ReactNode;
 }) {
   const gaya =
@@ -5388,14 +5320,10 @@ function TombolHalaman({
     );
   }
 
-  return tabKotakMasuk ? (
+  return (
     <Link href={alamat} scroll={false} className={gaya}>
       {children}
     </Link>
-  ) : (
-    <button onClick={pindah} className={gaya}>
-      {children}
-    </button>
   );
 }
 

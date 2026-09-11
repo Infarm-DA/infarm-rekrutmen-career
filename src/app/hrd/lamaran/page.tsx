@@ -7,10 +7,12 @@ import { formatDateTime, tabLamaranLabel } from '@/lib/labels';
 import {
   keadaanBaris,
   tahapLamaran,
+  TAB_PERJALANAN,
+  TAB_TERTUTUP,
   type LamaranUntukTab,
   type TabLamaran,
 } from '@/lib/tahap';
-import { bacaCorongRingkas, hitungTabCorong, type HitunganTab } from '@/lib/hitung-tab';
+import { bacaCorongRingkas, ringkasTabCorong } from '@/lib/hitung-tab';
 import { ringkasSemuaLowongan } from '@/lib/screening-paket';
 import { daftarPaketPosisi, daftarPosisi } from '@/lib/posisi';
 import LamaranList, { type LamaranItem, type TestOption } from './LamaranList';
@@ -57,30 +59,13 @@ export const dynamic = 'force-dynamic';
  * masih ada ~500 email yang belum ditarik, jadi batas itu akan kena hari itu
  * juga. 5000 pun akan kena suatu hari.
  *
- * Jadi yang dibuang bukan angkanya, melainkan **keharusan memuat seluruh kotak
- * masuk**. Lihat `KOTAK_MASUK` dan `HALAMAN_AWAL` di bawah.
+ * Jadi yang dibuang bukan angkanya, melainkan **keharusan memuat semuanya**.
+ * Sejak 11 September 2026 tidak ada satu pun batas pemuatan yang tersisa di
+ * halaman ini: tiap tab mengambil satu halaman, dan angkanya dihitung
+ * tersendiri. `BATAS_PROSES`/`BATAS_BARIS_CORONG` ikut dibuang bersamanya.
  */
-/**
- * Batas BARIS YANG DIGAMBAR untuk tab corong — bukan lagi batas angka
- * (11 September 2026).
- *
- * Namanya berganti dari `BATAS_PROSES` karena artinya berganti, dan bedanya
- * menentukan: dulu ia ikut menentukan ANGKA pada tab, jadi begitu kena ada
- * orang yang hilang dari hitungan tanpa satu pun error. Sekarang angka tab
- * dihitung server dari seluruh lamaran (`src/lib/hitung-tab.ts`), jadi yang
- * bisa dipotong angka ini cuma panjang daftarnya.
- *
- * Kalau kena, layar mengatakannya sebagai kotak AMBER — "tabel belum
- * menampilkan semuanya", bukan lagi merah "angka bisa kurang". Selisihnya bisa
- * dibaca sendiri: angka tab dibandingkan panjang daftarnya.
- *
- * Yang membuatnya boleh tinggal: ia menahan halaman memuat ribuan baris UTUH
- * sekaligus sebelum tab corong ikut diambil per halaman. Begitu itu dikerjakan,
- * angka ini ikut dibuang.
- */
-const BATAS_BARIS_CORONG = 1000;
 
-/** Berapa baris kotak masuk yang ikut termuat saat halaman pertama kali dibuka. */
+/** Berapa baris yang ikut termuat saat halaman pertama kali dibuka. */
 const HALAMAN_AWAL = 20;
 
 /**
@@ -271,14 +256,6 @@ function barisTautan(
     : null;
 }
 
-const SUDAH_MASUK_CORONG = {
-  OR: [
-    { testSessionId: { not: null } },
-    { screenings: { some: {} } },
-    { status: { notIn: [ApplicationStatus.NEW, ApplicationStatus.IGNORED] } },
-  ],
-};
-
 export default async function LamaranPage({
   searchParams,
 }: {
@@ -326,10 +303,43 @@ export default async function LamaranPage({
    */
   const urutKotak: 'asc' | 'desc' = searchParams?.urut === 'lama' ? 'asc' : 'desc';
 
+  /**
+   * TAB YANG SEDANG DIBUKA — sekarang tinggal di alamat (11 September 2026).
+   *
+   * Sebelumnya ia state di browser, dan itulah yang menghalangi baris diambil
+   * per halaman: server tidak punya cara tahu tab mana yang sedang dilihat,
+   * jadi ia terpaksa mengirimkan SELURUH baris corong lalu membiarkan browser
+   * memilah. Batas pemuatan yang tersisa lahir dari situ.
+   *
+   * Yang ditukar disebutkan terang-terangan ke HRD sebelum dikerjakan:
+   * berpindah tab jadi berpindah halaman, tidak lagi seketika. Tabnya digambar
+   * sebagai TAUTAN supaya Next.js menyiapkan halaman tujuan lebih dulu begitu
+   * tetikus mendekat.
+   *
+   * Ikutannya menguntungkan, dan HRD memang memintanya: alamat tiap tab bisa
+   * disalin, tombol "kembali" peramban berfungsi, dan memuat ulang halaman
+   * mendarat di tab yang sama.
+   *
+   * Dicocokkan ke daftar tab yang memang ada, bukan diterima apa adanya:
+   * `?tab=ngawur` harus mendarat di tab pertama, bukan menghasilkan halaman
+   * kosong yang tidak bisa diterangkan siapa pun.
+   */
+  const TAB_SAH = [...TAB_PERJALANAN, ...TAB_TERTUTUP] as readonly TabLamaran[];
+  const tab: TabLamaran =
+    TAB_SAH.find((k) => k === searchParams?.tab) ?? 'BELUM_SCREENING';
+
+  /**
+   * Tab ini isinya KOTAK MASUK — barisnya dipotong SQL, bukan daftar id.
+   *
+   * Dua-duanya saja, dan itu bukan kebetulan: keduanya satu-satunya tab yang
+   * bisa ditentukan dari STATUS saja, jaminan yang dikunci `cek:tahap`. Tab
+   * lain menuntut `tahapLamaran()` dijalankan lebih dulu, dan itu yang
+   * dikerjakan `ringkasTabCorong()`.
+   */
+  const tabKotakMasuk = tab === 'BELUM_SCREENING' || tab === 'TIDAK_LOLOS';
+
   const [
-    lamaranBaru,
-    lamaranGugurCv,
-    lamaranProses,
+    lamaranKotak,
     totalLamaran,
     jumlahKotakMasuk,
     sesiTanpaLamaran,
@@ -371,36 +381,22 @@ export default async function LamaranPage({
      * dan itu selalu kecil. Seribu orang di tab Interview berarti seribu orang
      * yang benar-benar diwawancarai.
      */
-    prisma.application.findMany({
-      where: { ...KOTAK_MASUK, status: ApplicationStatus.NEW },
-      orderBy: { receivedAt: urutKotak },
-      skip: (halaman - 1) * ukuranHalaman,
-      take: ukuranHalaman,
-      include: ISI_LAMARAN,
-    }),
-    /**
-     * (1b) "Tidak lolos" yang digugurkan di screening CV — sama bentuknya.
-     *
-     * Dimuat terpisah, bukan digabung dengan yang `NEW`, supaya satu tab tidak
-     * memakan jatah muatan tab lainnya: dua ratus baris `IGNORED` yang lebih
-     * baru akan mendorong seluruh antrean screening keluar dari muatan yang
-     * sama — persis kekeliruan "300 terbaru", cuma dalam bentuk lain.
-     */
-    prisma.application.findMany({
-      where: { ...KOTAK_MASUK, status: ApplicationStatus.IGNORED },
-      orderBy: { receivedAt: urutKotak },
-      skip: (halaman - 1) * ukuranHalaman,
-      take: ukuranHalaman,
-      include: ISI_LAMARAN,
-    }),
-    // (2) Yang sudah masuk corong, BERAPA PUN umurnya. Batasnya cuma jaring
-    // pengaman; kalau sampai kena, layar mengatakannya.
-    prisma.application.findMany({
-      where: SUDAH_MASUK_CORONG,
-      orderBy: { receivedAt: 'desc' },
-      take: BATAS_BARIS_CORONG,
-      include: ISI_LAMARAN,
-    }),
+    tabKotakMasuk
+      ? prisma.application.findMany({
+          where: {
+            ...KOTAK_MASUK,
+            // Satu status saja — tab yang sedang dibuka. Dulu keduanya selalu
+            // diambil, dan yang tidak sedang dilihat siapa pun ikut dibayar
+            // tiap kali halaman ini dibuka.
+            status:
+              tab === 'BELUM_SCREENING' ? ApplicationStatus.NEW : ApplicationStatus.IGNORED,
+          },
+          orderBy: { receivedAt: urutKotak },
+          skip: (halaman - 1) * ukuranHalaman,
+          take: ukuranHalaman,
+          include: ISI_LAMARAN,
+        })
+      : [],
     prisma.application.count(),
     /**
      * Jumlah kotak masuk per status — DIHITUNG DATABASE, bukan dari baris yang
@@ -459,21 +455,85 @@ export default async function LamaranPage({
   ]);
 
   /**
-   * Kedua kueri digabung, yang muncul dua kali dibuang.
+   * Lowongan mana yang memakai ujian teknis — dibaca di sini karena
+   * `ringkasTabCorong()` membutuhkannya untuk menentukan tab.
    *
-   * Digabung di sini, bukan lewat satu kueri `OR` yang pintar: dua `take` yang
-   * berbeda tidak bisa dinyatakan dalam satu kueri, dan yang penting justru
-   * bedanya — kotak masuk dibatasi ketat, corong hampir tidak.
+   * Ujian yang terdaftar tapi belum terbit TETAP dihitung memakai ujian:
+   * tahapnya tetap ada, cuma isinya yang kosong, dan itu keadaan yang perlu
+   * dilihat HRD di tab Tes teknis alih-alih dilewati diam-diam.
    */
-  const applications = [
-    ...new Map(
-      [...lamaranBaru, ...lamaranGugurCv, ...lamaranProses].map((a) => [a.id, a]),
-    ).values(),
-  ]
-    // Diurutkan ulang setelah digabung. Tanpa ini, seluruh isi kueri kedua
-    // menumpuk di bawah — dan di tab yang isinya campuran, urutannya jadi
-    // terbaca acak.
-    .sort((a, b) => b.receivedAt.getTime() - a.receivedAt.getTime());
+  const lowonganBerujian = new Set(
+    lowongan.filter((l) => l.ujian.length > 0 || l.dilewati.length > 0).map((l) => l.id),
+  );
+
+  const sekarang = new Date();
+
+  /**
+   * SELURUH yang sudah diproses, dibaca ringkas lalu dipilah di sini.
+   *
+   * Dari sini keluar tiga hal: angka tiap tab, berapa yang menunggu HRD, dan
+   * **urutan id tiap tab**. Yang ketiga itu yang membuat baris bisa diambil per
+   * halaman tanpa pernah menyalin aturan tab ke SQL.
+   */
+  const ringkas = ringkasTabCorong(corongRingkas, lowonganBerujian, sekarang);
+
+  /**
+   * Id mana yang barisnya benar-benar perlu diambil utuh.
+   *
+   * Di tab kotak masuk, yang memotong halaman SQL; baris "sudah diproses" yang
+   * kebetulan jatuh ke sana ikut di halaman PERTAMA saja — kalau ikut di tiap
+   * halaman, orang yang sama muncul berulang kali.
+   *
+   * Di tab lain, daftar id inilah yang dipotong. Urutannya sudah ditetapkan
+   * `ringkasTabCorong()`, jadi potongan halaman dan urutan gambar memakai
+   * daftar yang sama persis — kalau berbeda, satu orang bisa muncul di dua
+   * halaman sementara orang lain tidak muncul sama sekali.
+   */
+  const idTab = ringkas.idPerTab[tab];
+  const idDiambil = tabKotakMasuk
+    ? halaman === 1
+      ? idTab
+      : []
+    : idTab.slice((halaman - 1) * ukuranHalaman, halaman * ukuranHalaman);
+
+  const barisDiproses =
+    idDiambil.length === 0
+      ? []
+      : await prisma.application.findMany({
+          where: { id: { in: idDiambil } },
+          include: ISI_LAMARAN,
+        });
+
+  /**
+   * Dikembalikan ke urutan `idDiambil`.
+   *
+   * `findMany` dengan `in` TIDAK menjamin urutan — ia mengembalikan apa adanya
+   * dari database. Tanpa baris ini, urutan "yang menuntut tindakan di atas"
+   * yang barusan disusun hilang begitu saja, dan tidak ada error yang muncul:
+   * yang terlihat cuma daftar yang urutannya terasa acak.
+   */
+  const urutId = new Map(idDiambil.map((id, i) => [id, i]));
+  const diproses = barisDiproses.sort(
+    (a, b) => (urutId.get(a.id) ?? 0) - (urutId.get(b.id) ?? 0),
+  );
+
+  /**
+   * Baris yang benar-benar digambar — satu halaman, satu tab.
+   *
+   * Di tab kotak masuk keduanya digabung lalu diurutkan menurut tanggal
+   * mengikuti pilihan HRD (terbaru/terlama dulu). Mengurutkannya di sini, bukan
+   * membiarkan hasil kueri apa adanya, memperbaiki satu kekeliruan lama:
+   * dulu gabungannya selalu diurutkan terbaru-dulu, jadi "terlama dulu"
+   * mengambil halaman yang benar tapi menggambarnya terbalik di dalam halaman
+   * itu.
+   */
+  const applications = tabKotakMasuk
+    ? [...lamaranKotak, ...diproses].sort((a, b) =>
+        urutKotak === 'asc'
+          ? a.receivedAt.getTime() - b.receivedAt.getTime()
+          : b.receivedAt.getTime() - a.receivedAt.getTime(),
+      )
+    : diproses;
 
   // Berapa kali tiap alamat pernah dibuatkan link — dipakai memperingatkan
   // pelamar berulang saat HRD hendak membuat link baru.
@@ -520,20 +580,6 @@ export default async function LamaranPage({
     }
   }
 
-  const sekarang = new Date();
-
-  /**
-   * Lowongan mana yang memakai ujian teknis.
-   *
-   * Diambil dari ringkasan lowongan yang sudah dimuat halaman ini — bukan kueri
-   * tersendiri. Ujian yang terdaftar tapi belum terbit TETAP dihitung memakai
-   * ujian: tahapnya tetap ada, cuma isinya yang kosong, dan itu keadaan yang
-   * perlu dilihat HRD di tab Tes teknis alih-alih dilewati diam-diam.
-   */
-  const lowonganBerujian = new Set(
-    lowongan.filter((l) => l.ujian.length > 0 || l.dilewati.length > 0).map((l) => l.id),
-  );
-
   /**
    * Paket tes tiap lowongan, untuk menandai sesi yang PAKETNYA SUDAH TIDAK
    * COCOK (7 September 2026).
@@ -551,23 +597,31 @@ export default async function LamaranPage({
    * menyimpang.
    */
   /**
-   * HITUNGAN BARU — angka tab yang tidak diturunkan dari baris yang dimuat.
+   * Angka tab, dan berapa di tiap tab yang menunggu HRD.
    *
-   * Corong dihitung dari baris ringkas yang dibaca tanpa batas; kotak masuk
-   * tetap dari `COUNT` database. Keduanya tidak bisa saling menghitung dua kali
-   * karena `KOTAK_MASUK` dan `SUDAH_MASUK_CORONG` kebalikan tepat.
+   * Yang sudah diproses dihitung dari baris ringkas (tanpa batas); kotak masuk
+   * dari `COUNT` database. Keduanya tidak bisa saling menghitung dua kali karena
+   * `KOTAK_MASUK` dan `SUDAH_MASUK_CORONG` kebalikan tepat.
    *
-   * **Belum dipakai menggambar apa pun.** Untuk sekarang ia cuma disandingkan
-   * dengan angka lama di layar (`hitunganBaru` pada `LamaranList`), supaya
-   * selisihnya — kalau ada — terlihat SEBELUM angka lama dilepas. Kalau
-   * keduanya sepakat, langkah berikutnya tinggal membuang yang lama beserta
-   * `BATAS_BARIS_CORONG`.
+   * `perluTinjau` ikut dihitung di server sejak barisnya diambil per halaman —
+   * dulu browser menghitungnya dari baris yang dimuat, dan begitu yang dimuat
+   * tinggal satu halaman, titik hijaunya padam untuk pekerjaan yang sebenarnya
+   * masih menumpuk di halaman dua.
    */
-  const hitunganBaru: HitunganTab = hitungTabCorong(corongRingkas, lowonganBerujian, sekarang);
-  hitunganBaru.BELUM_SCREENING +=
+  const jumlahTab = ringkas.jumlah;
+  const perluTinjauTab = ringkas.perluTinjau;
+  const kotakNew =
     jumlahKotakMasuk.find((j) => j.status === ApplicationStatus.NEW)?._count._all ?? 0;
-  hitunganBaru.TIDAK_LOLOS +=
+  const kotakIgnored =
     jumlahKotakMasuk.find((j) => j.status === ApplicationStatus.IGNORED)?._count._all ?? 0;
+  jumlahTab.BELUM_SCREENING += kotakNew;
+  jumlahTab.TIDAK_LOLOS += kotakIgnored;
+  /**
+   * Seluruh isi kotak masuk "Belum screening" memang menunggu HRD, dan seluruh
+   * "Tidak lolos" memang sudah tertutup. Itu bukan tebakan — keduanya dikunci
+   * `cek:tahap` lewat `keadaanBaris()`.
+   */
+  perluTinjauTab.BELUM_SCREENING += kotakNew;
 
   const paketLowongan = new Map(lowongan.map((l) => [l.id, [...l.tes].sort().join(',')]));
 
@@ -611,7 +665,7 @@ export default async function LamaranPage({
    * yang digugurkan sesudah tes — jadi ia akan muncul pertama kali justru saat
    * seseorang benar-benar ditolak, dan angkanya diam-diam kurang satu.
    */
-  const idKotakMasuk = new Set([...lamaranBaru, ...lamaranGugurCv].map((a) => a.id));
+  const idKotakMasuk = new Set(lamaranKotak.map((a) => a.id));
 
   const items: LamaranItem[] = applications.map((a) => {
     // TERBARU per jenis. Tautan yang diterbitkan ulang membuat beberapa baris
@@ -955,41 +1009,22 @@ export default async function LamaranPage({
           lowongan={lowongan}
           penolakanMenyala={kirim.penolakanMenyala}
           totalLamaran={totalLamaran}
-          // `prosesTerpotong` diteruskan apa adanya, bukan disimpulkan di layar:
-          // hanya di sini yang tahu berapa baris yang benar-benar dikembalikan
-          // kueri kedua, dan itu satu-satunya cara mengetahui batasnya kena.
-          prosesTerpotong={lamaranProses.length >= BATAS_BARIS_CORONG}
           /**
-           * Jumlah kotak masuk per tab, dari hitungan DATABASE.
+           * Angka tiap tab & berapa yang menunggu HRD — dua-duanya dari server.
            *
-           * Dua tab ini angkanya tidak lagi diturunkan dari baris yang dimuat —
-           * itulah yang membuat batasnya bisa dibuang. Sisanya tetap dihitung
-           * dari baris yang dimuat, dan tetap benar karena baris-baris itu
-           * memang dimuat seluruhnya.
+           * Layar tidak lagi menghitung apa pun sendiri: sejak barisnya diambil
+           * per halaman, yang ada di browser cuma satu halaman satu tab, dan
+           * menghitung dari situ berarti seluruh angka berhenti di 20.
            */
-          jumlahKotakMasuk={{
-            BELUM_SCREENING:
-              jumlahKotakMasuk.find((j) => j.status === ApplicationStatus.NEW)?._count._all ?? 0,
-            TIDAK_LOLOS:
-              jumlahKotakMasuk.find((j) => j.status === ApplicationStatus.IGNORED)?._count._all ??
-              0,
-          }}
+          jumlahTab={jumlahTab}
+          perluTinjauTab={perluTinjauTab}
           /**
-           * Berapa baris kotak masuk yang sedang dimuat, dan urutannya.
+           * Tab yang sedang dibuka, dari alamat — bukan lagi state browser.
            *
-           * Diteruskan supaya layar bisa menyusun alamat berikutnya sendiri —
-           * tombolnya menaikkan angka ini, dan pembalik urutan menukar yang satu
-           * lagi. Keduanya tinggal di alamat, bukan di state: dengan begitu
-           * memuat ulang halaman tidak mengembalikannya ke dua puluh baris
-           * pertama, dan tombol "kembali" peramban bekerja.
+           * Inilah yang membuat server bisa memotong halamannya: sebelum ini ia
+           * tidak punya cara tahu tab mana yang sedang dilihat.
            */
-          /**
-           * Angka tab versi baru, hanya untuk DIBANDINGKAN — belum menggambar
-           * apa pun. Layar menampilkan kotak merah kalau ia berselisih dengan
-           * angka lama, dan diamnya kotak itu yang jadi bukti sebelum angka
-           * lama dilepas.
-           */
-          hitunganBaru={hitunganBaru}
+          tab={tab}
           ukuranHalaman={ukuranHalaman}
           halaman={halaman}
           urutKotak={urutKotak === 'asc' ? 'lama' : 'baru'}

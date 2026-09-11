@@ -4355,6 +4355,117 @@ pilihan dari tab lain akan mengenai orang yang tidak sedang dilihat siapa pun.
 di luar layar adalah cara paling mudah mengirim surat ke orang yang tidak
 diniatkan.
 
+#### TIDAK ADA LAGI BATAS PEMUATAN — menghitung dipisah dari menampilkan (11 September 2026)
+
+**Baca yang ini lebih dulu.** Seluruh bagian di bawahnya masih benar sebagai
+riwayat, tapi `BATAS_BARU`, `BATAS_PROSES`, dan `BATAS_BARIS_CORONG` sudah tidak
+ada satu pun.
+
+Diminta HRD dengan kalimat yang menutup jalan keluar yang mudah: *"jangan
+berpikiran 'selama masih < 1000, maka aman', karena itu hanya menunda masalah."*
+
+**Akar masalahnya bukan angka batasnya, melainkan bahwa angka tab diturunkan
+dari baris yang DIMUAT.** Selama begitu, halaman wajib memuat semua orang hanya
+supaya angkanya benar — dan batas pemuatan apa pun akan menelan orang begitu
+kena, tanpa satu pun error. 300 sudah kena (49 lamaran `NEW` hilang dari angka).
+
+Jadi yang dipisah **menghitung** dan **menampilkan**:
+
+| | Yang dibaca | Bebannya |
+|---|---|---|
+| menghitung | hanya kolom yang dibaca `tahapLamaran()`, SELURUH lamaran | belasan angka per orang, tidak pernah keluar dari server |
+| menampilkan | baris utuh | **satu halaman satu tab** |
+
+`src/lib/hitung-tab.ts` — `bacaCorongRingkas()` (tanpa `take`) lalu
+`ringkasTabCorong()`, yang mengembalikan **angka tiap tab**, **berapa yang
+menunggu HRD**, dan **daftar id tiap tab yang sudah urut**. Yang ketiga itu yang
+membuat baris bisa diambil per halaman: server memotong daftar id, lalu mengambil
+baris utuh hanya untuk id yang terpotong.
+
+**Aturannya tetap SATU.** Tidak ada terjemahan `tahapLamaran()` ke SQL: database
+cuma mengambil kolomnya, yang memutuskan tab tetap fungsi yang sama yang
+menggambar tiap baris, diuji `npm run cek:tahap`.
+
+##### Tab pindah ke ALAMAT, dan itu yang membuat semuanya mungkin
+
+`tab` dulu state di browser. Selama begitu, server tidak punya cara tahu tab mana
+yang sedang dilihat — jadi ia terpaksa mengirim semua baris, dan batas pemuatan
+lahir dari situ. Sekarang `?tab=…`, dibaca `page.tsx`.
+
+Yang ditukar **disebutkan ke HRD sebelum dikerjakan, dan dia yang memilih**:
+berpindah tab jadi berpindah halaman, tidak lagi seketika. Tabnya digambar
+sebagai **tautan** (`href` pada `ButirTab`) supaya Next.js menyiapkan halaman
+tujuan lebih dulu begitu tetikus mendekat.
+
+Ikutannya diminta HRD juga: alamat tiap tab bisa disalin & di-bookmark, tombol
+"kembali" peramban berfungsi, dan memuat ulang mendarat di tab yang sama.
+
+Tujuh hal yang jangan diubah tanpa membaca ini:
+
+- **Berpindah tab SELALU kembali ke halaman satu** (`alamatDengan`). Kalau nomor
+  halamannya terbawa, menekan tab berisi tiga baris dari halaman lima mendarat
+  di daftar kosong — dan yang melihatnya mengira tab itu memang kosong.
+- **Urutan ditetapkan SERVER** (`urutanKeadaan` lalu terbaru dulu), bukan browser.
+  Browser cuma menerima satu halaman, jadi ia tidak punya bahan mengurutkan apa
+  pun. Kalau yang memotong halaman dan yang menggambar memakai urutan berbeda,
+  satu orang muncul di dua halaman sementara yang lain tidak muncul sama sekali.
+- **Hasil `findMany({ id: { in } })` DIURUTKAN ULANG** mengikuti daftar id.
+  Prisma tidak menjamin urutan di sana; tanpa itu urutan "yang menuntut tindakan
+  di atas" hilang begitu saja, tanpa error — yang terlihat cuma daftar yang
+  terasa acak.
+- **`perluTinjau` ikut dihitung server.** Dulu browser menghitungnya dari baris
+  yang dimuat; begitu yang dimuat tinggal satu halaman, titik hijaunya padam
+  untuk pekerjaan yang masih menumpuk di halaman berikutnya.
+- **Browser tidak menyaring, mengurutkan, atau memotong apa pun lagi** —
+  `tampil = items`. Memotongnya sekali lagi persis kekeliruan yang dulu membuat
+  tombol "tampilkan lebih banyak" harus ditekan dua kali.
+- **Dua tab kotak masuk tetap dipotong SQL**, bukan lewat daftar id — tabnya bisa
+  ditentukan dari STATUS saja, jaminan yang dikunci `cek:tahap`, dan `COUNT` sama
+  murahnya untuk 500 maupun 500.000 baris. Yang diambil cuma status tab yang
+  sedang dibuka; dulu keduanya selalu diambil.
+- **Pemilih 20/50/100 sekarang menentukan muatan server di SEMUA tab**, bukan
+  cuma dua tab kotak masuk.
+
+Baris "sudah diproses" yang kebetulan jatuh ke dua tab kotak masuk ikut di
+halaman **pertama** saja dan tidak menambah jumlah halaman — jumlahnya sedikit,
+dan kalau ikut dihitung halaman terakhir bisa kosong.
+
+Ikut dibetulkan: gabungan di tab kotak masuk dulu **selalu** diurutkan
+terbaru-dulu, jadi "terlama dulu" mengambil halaman yang benar lalu
+menggambarnya terbalik di dalam halaman itu.
+
+##### Dikerjakan TIGA LANGKAH, dan urutannya disengaja
+
+Diminta HRD supaya bisa dicek di layar tiap langkah.
+
+| | Yang dikerjakan | Yang terlihat di layar |
+|---|---|---|
+| 1 | hitungan baru dipasang BERDAMPINGAN dengan yang lama, dibandingkan per tab | tidak ada — kecuali kotak merah kalau berselisih |
+| 2 | angka tab pindah ke hitungan baru; batas berhenti menyentuh angka | tidak ada |
+| 3 | baris tiap tab diambil per halaman; batas dibuang | berpindah tab jadi berpindah halaman |
+
+**Langkah 1 membuktikan penggantinya benar**, bukan bahwa batasnya berbahaya —
+dan HRD sendiri yang menunjukkan bedanya ("tidak ada kotak merah, karena kandidat
+saat ini < 1000"). Yang diuji di sana: apakah cara baru membaca kolomnya dengan
+benar. Satu kolom yang lupa dibaca membuat sebagian orang jatuh ke tab yang
+salah, dan kotak merahnya akan menyala. Hasilnya bersih pada 847 lamaran.
+
+**Bahayanya dibuktikan terpisah**, dengan menurunkan batasnya jadi 10 pada data
+sungguhan: cara lama kehilangan 28 orang dari angka tab, cara baru tidak satu
+pun. Kalau suatu hari bentuk ini diubah lagi, buktikan dengan cara yang sama —
+"tidak ada yang meleset sekarang" bukan bukti apa-apa selama batasnya belum
+tersentuh.
+
+##### Pemeriksaan diri TETAP, dan sekarang lebih bermakna
+
+Jumlah seluruh angka tab dibandingkan `totalLamaran` tiap kali halaman dibuka;
+kalau meleset, kotak merah menyebut selisihnya. Sebelumnya satu sisinya dari
+database dan satu dari baris yang dimuat; sekarang **kedua sisinya dari
+database**, jadi yang tersisa benar-benar "ada lamaran yang tidak terhitung di
+tab mana pun" — bukan "ada yang belum termuat".
+
+Kotak "batas kena" ikut dibuang: tidak ada lagi batas yang bisa kena.
+
 #### Kotak masuk diambil PER HALAMAN, dan batasnya dibuang (11 September 2026)
 
 Menggantikan sebagian besar bagian di bawahnya. **Baca yang ini lebih dulu** —

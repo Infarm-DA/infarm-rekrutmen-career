@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 /**
  * Bilah sub-tab bergaris bawah.
  *
@@ -27,6 +28,21 @@
 export type ButirTab<K extends string> = {
   kunci: K;
   teks: string;
+  /**
+   * Alamat tab ini, kalau tab yang sedang dibuka memang tinggal di alamat.
+   *
+   * Diisi → tabnya digambar sebagai TAUTAN, bukan tombol. Bedanya bukan
+   * kerapian: Next.js menyiapkan halaman tujuan lebih dulu begitu tetikus
+   * mendekat, sementara tombol baru mulai memuat sesudah ditekan. Pada bilah
+   * yang tabnya berpindah halaman, selisih itu yang menentukan ia terasa
+   * seketika atau tersendat. Ikutannya: tombol "kembali" peramban berfungsi,
+   * dan alamat satu tab bisa disalin apa adanya.
+   *
+   * Dikosongkan → tetap tombol, seperti sebelumnya. Bilah yang isinya cuma
+   * berpindah tampilan di halaman yang sama (jendela hasil psikotes, Dokumen &
+   * Form) memang tidak punya alamat sendiri.
+   */
+  href?: string;
   /** Angka di sebelah judul. Dihilangkan kalau tidak diisi. */
   jumlah?: number;
   /** Ikon di kiri judul, ukurannya diserahkan ke pemanggil (`h-4 w-4`). */
@@ -59,18 +75,24 @@ export function BilahTab<K extends string>({
     >
       {butir.map((b) => {
         const dipilih = b.kunci === aktif;
-        return (
-          <button
-            key={b.kunci}
-            role="tab"
-            aria-selected={dipilih}
-            onClick={() => onPilih(b.kunci)}
-            className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition ${
-              dipilih
-                ? 'border-brand-600 text-brand-700'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
+        const gaya = `flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition ${
+          dipilih
+            ? 'border-brand-600 text-brand-700'
+            : 'border-transparent text-slate-500 hover:text-slate-800'
+        }`;
+        /**
+         * Tautan atau tombol — bentuknya sama persis, yang berbeda cuma
+         * elemennya. Ditulis begini, bukan dua cabang yang menyalin seluruh
+         * isinya: salinan kedua pasti menyimpang suatu hari, dan yang
+         * menyimpang di sini muncul sebagai satu bilah yang angkanya digambar
+         * berbeda dari bilah di sebelahnya.
+         *
+         * `onPilih` tetap dipanggil pada jalur tautan: halaman memang berpindah
+         * sendiri, tapi pemanggilnya masih perlu membereskan keadaan yang tidak
+         * ikut berpindah — centangan tindakan massal, misalnya.
+         */
+        const isi = (
+          <>
             {b.menunggu && (
               <span
                 className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand-500"
@@ -103,6 +125,24 @@ export function BilahTab<K extends string>({
                 {b.jumlah}
               </span>
             )}
+          </>
+        );
+
+        // Sifat yang sama untuk keduanya, ditulis sekali.
+        const sifat = {
+          role: 'tab' as const,
+          'aria-selected': dipilih,
+          onClick: () => onPilih(b.kunci),
+          className: gaya,
+        };
+
+        return b.href ? (
+          <Link key={b.kunci} href={b.href} {...sifat}>
+            {isi}
+          </Link>
+        ) : (
+          <button key={b.kunci} type="button" {...sifat}>
+            {isi}
           </button>
         );
       })}

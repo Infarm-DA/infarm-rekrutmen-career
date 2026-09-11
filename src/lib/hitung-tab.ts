@@ -1,6 +1,13 @@
 import { ApplicationStatus, JenisTautan, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { tahapLamaran, type LamaranUntukTab, type TabLamaran } from '@/lib/tahap';
+import {
+  keadaanBaris,
+  keadaanMenungguHrd,
+  tahapLamaran,
+  urutanKeadaan,
+  type LamaranUntukTab,
+  type TabLamaran,
+} from '@/lib/tahap';
 
 /**
  * Menghitung angka tab TANPA memuat barisnya.
@@ -45,6 +52,16 @@ const RINGKAS_CORONG = {
   id: true,
   status: true,
   positionId: true,
+  /**
+   * Dipakai MENGURUTKAN, bukan menghitung.
+   *
+   * Sejak baris tiap tab diambil per halaman, urutannya harus ditetapkan di
+   * server — browser cuma menerima satu halaman, jadi ia tidak punya bahan untuk
+   * mengurutkan apa pun. Kalau urutannya berbeda antara yang memotong halaman
+   * dan yang menggambar, satu orang bisa muncul di dua halaman sementara orang
+   * lain tidak muncul sama sekali.
+   */
+  receivedAt: true,
   screenings: {
     orderBy: { createdAt: 'desc' },
     take: 4,
@@ -117,8 +134,26 @@ export function hitunganKosong(): HitunganTab {
   };
 }
 
+/** Hasil pembacaan satu tumpukan baris ringkas. */
+export type RingkasTab = {
+  /** Angka tiap tab. */
+  jumlah: HitunganTab;
+  /** Berapa di tiap tab yang benar-benar menunggu HRD — untuk titik hijau. */
+  perluTinjau: HitunganTab;
+  /**
+   * Id tiap tab, SUDAH URUT — yang menuntut tindakan lebih dulu, sesudahnya
+   * yang terbaru.
+   *
+   * Inilah yang membuat baris bisa diambil per halaman tanpa menyalin aturan
+   * tab ke SQL: server memotong daftar id ini, lalu mengambil baris utuh
+   * hanya untuk id yang terpotong.
+   */
+  idPerTab: Record<TabLamaran, string[]>;
+};
+
 /**
- * Menjalankan `tahapLamaran()` atas baris ringkas, lalu menjumlahkannya per tab.
+ * Menjalankan `tahapLamaran()` atas baris ringkas: menghitung, menandai yang
+ * menunggu HRD, dan menyusun urutannya.
  *
  * Dipisah dari pembacaannya supaya bagian yang memutuskan tidak menyentuh
  * database sama sekali — bentuk yang sama dengan seluruh aturan lain di
@@ -129,12 +164,35 @@ export function hitunganKosong(): HitunganTab {
  * daftar yang sama bisa menjawab berbeda kalau ada yang mengubah paketnya di
  * antara keduanya.
  */
-export function hitungTabCorong(
+export function ringkasTabCorong(
   baris: Awaited<ReturnType<typeof bacaCorongRingkas>>,
   lowonganBerujian: Set<string>,
   sekarang: Date,
-): HitunganTab {
+): RingkasTab {
   const hasil = hitunganKosong();
+  const menunggu = hitunganKosong();
+
+  /**
+   * Dikumpulkan dulu beserta bahan urutannya, baru diurutkan sekali per tab.
+   *
+   * Urutannya SAMA PERSIS dengan yang dulu dikerjakan browser: yang menuntut
+   * tindakan naik ke atas (`urutanKeadaan`), sisanya terbaru dulu. Kalau
+   * berbeda, orang yang paling perlu dikerjakan bisa terdorong ke halaman dua —
+   * dan halaman dua adalah halaman yang tidak dibuka siapa pun.
+   */
+  const kumpul: Record<TabLamaran, { id: string; urut: number; pada: number }[]> = {
+    BELUM_SCREENING: [],
+    LOLOS_CV: [],
+    PSIKOTES: [],
+    TES_TEKNIS: [],
+    INTERVIEW: [],
+    HASIL_INTERVIEW: [],
+    OFFERING: [],
+    BERGABUNG: [],
+    CADANGAN: [],
+    MENGUNDURKAN_DIRI: [],
+    TIDAK_LOLOS: [],
+  };
 
   for (const a of baris) {
     const tautanForm = a.screenings.find((s) => s.jenis === JenisTautan.FORM) ?? null;
@@ -169,8 +227,24 @@ export function hitungTabCorong(
         : null,
     };
 
-    hasil[tahapLamaran(untukTab, sekarang)] += 1;
+    const tab = tahapLamaran(untukTab, sekarang);
+    const keadaan = keadaanBaris(untukTab, sekarang);
+
+    hasil[tab] += 1;
+    if (keadaanMenungguHrd(keadaan)) menunggu[tab] += 1;
+    kumpul[tab].push({
+      id: a.id,
+      urut: urutanKeadaan(keadaan),
+      pada: a.receivedAt.getTime(),
+    });
   }
 
-  return hasil;
+  const idPerTab = {} as Record<TabLamaran, string[]>;
+  for (const [tab, isi] of Object.entries(kumpul) as [TabLamaran, typeof kumpul[TabLamaran]][]) {
+    idPerTab[tab] = isi
+      .sort((a, b) => a.urut - b.urut || b.pada - a.pada)
+      .map((x) => x.id);
+  }
+
+  return { jumlah: hasil, perluTinjau: menunggu, idPerTab };
 }
