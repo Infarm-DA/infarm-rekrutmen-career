@@ -543,6 +543,21 @@ export default async function LamaranPage({
         ).map((m) => [m.testSessionId ?? '', { tujuan: m.tujuan }]),
   );
 
+  /**
+   * Baris mana yang datang dari KOTAK MASUK — dipakai membetulkan angka tab.
+   *
+   * Tab "Tidak lolos" diisi DUA sumber: yang digugurkan di screening CV (kotak
+   * masuk, dihitung database) dan yang gugur SESUDAHNYA — tesnya tidak lolos,
+   * sesinya dibatalkan, tautannya kedaluwarsa (corong, dimuat seluruhnya).
+   * Tanpa penanda ini keduanya tidak bisa dipisahkan di layar, dan angkanya
+   * cuma menghitung yang pertama.
+   *
+   * Belum pernah terlihat karena sampai hari ini belum ada satu pun kandidat
+   * yang digugurkan sesudah tes — jadi ia akan muncul pertama kali justru saat
+   * seseorang benar-benar ditolak, dan angkanya diam-diam kurang satu.
+   */
+  const idKotakMasuk = new Set([...lamaranBaru, ...lamaranGugurCv].map((a) => a.id));
+
   const items: LamaranItem[] = applications.map((a) => {
     // TERBARU per jenis. Tautan yang diterbitkan ulang membuat beberapa baris
     // sejenis; yang menentukan tahap selalu yang paling akhir diterbitkan —
@@ -627,6 +642,7 @@ export default async function LamaranPage({
       candidate: a.testSession?.candidate ?? null,
       applications: [{ phone: a.phone }],
     }),
+    dariKotakMasuk: idKotakMasuk.has(a.id),
     positionApplied: a.positionApplied,
     subject: a.subject,
     sourceUrl: a.sourceUrl,

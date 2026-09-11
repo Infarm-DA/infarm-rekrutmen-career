@@ -47,6 +47,13 @@ export type LamaranItem = {
   sourceUrl: string | null;
   receivedAt: string;
   bodyText: string | null;
+  /**
+   * Baris ini datang dari kotak masuk (dimuat per halaman), bukan dari corong.
+   *
+   * Dipakai membetulkan angka tab "Tidak lolos", yang diisi DUA sumber — lihat
+   * `jumlah()`.
+   */
+  dariKotakMasuk: boolean;
   status: 'NEW' | 'LINKED' | 'ON_HOLD' | 'IGNORED' | 'LOLOS_CV';
   /**
    * Tab tempat lamaran ini berada, dihitung server lewat `tahapLamaran()`.
@@ -907,10 +914,62 @@ export default function LamaranList({
    * tidak dimuat seluruhnya, dan menghitungnya dari yang termuat berarti
    * angkanya berhenti di 20.
    */
-  const jumlah = (k: TabLamaran) =>
-    k === 'BELUM_SCREENING' || k === 'TIDAK_LOLOS'
-      ? jumlahKotakMasuk[k]
-      : items.filter((i) => i.tab === k).length;
+  const jumlah = (k: TabLamaran) => {
+    /**
+     * "Belum screening" isinya MURNI kotak masuk.
+     *
+     * Lamaran yang sudah punya jejak — pernah dikirimi tautan, pernah dibuatkan
+     * link tes — tidak pernah jatuh ke sini; yang begitu sudah pindah ke tab
+     * sesudahnya. Jadi hitungan database sudah utuh.
+     */
+    if (k === 'BELUM_SCREENING') return jumlahKotakMasuk.BELUM_SCREENING;
+
+    /**
+     * "Tidak lolos" isinya DUA SUMBER, dan ini yang sempat keliru.
+     *
+     * Yang digugurkan di screening CV datang dari kotak masuk (dihitung
+     * database). Tapi yang gugur SESUDAHNYA — tesnya tidak lolos, sesinya
+     * dibatalkan, tautannya kedaluwarsa — datang dari corong, dan mereka tidak
+     * ikut dalam hitungan status itu.
+     *
+     * Menghitung yang pertama saja membuat angkanya kurang tepat sebanyak orang
+     * yang pernah ditolak sesudah tes — tanpa satu pun error, persis kekeliruan
+     * yang baru saja dibereskan di tab sebelah. Belum pernah terlihat hanya
+     * karena sampai hari ini belum ada satu pun yang digugurkan sesudah tes.
+     */
+    if (k === 'TIDAK_LOLOS') {
+      return (
+        jumlahKotakMasuk.TIDAK_LOLOS +
+        items.filter((i) => i.tab === k && !i.dariKotakMasuk).length
+      );
+    }
+
+    return items.filter((i) => i.tab === k).length;
+  };
+
+  /**
+   * PEMERIKSAAN DIRI: jumlah seluruh tab harus sama dengan jumlah lamaran.
+   *
+   * Ditambahkan 11 September 2026 atas kekhawatiran HRD — "jaga-jaga kalau tab
+   * lain mengalami hal yang sama". Ini jawabannya, dan ia menjaga SELURUH tab
+   * sekaligus, termasuk tab yang belum ada hari ini.
+   *
+   * Dasarnya satu hal yang sudah dikunci `npm run cek:tahap`: **setiap lamaran
+   * jatuh ke TEPAT SATU tab.** Kalau itu benar, maka jumlah seluruh angka tab
+   * pasti sama dengan jumlah lamaran yang tercatat. Kalau tidak sama, ada yang
+   * tidak terhitung di mana pun — dan itulah bentuk kekeliruan yang selama ini
+   * tidak pernah memunculkan error:
+   *
+   *   - batas pemuatan corong kena, barisnya tidak ikut dimuat
+   *   - satu tab menghitung dari sumber yang tidak lengkap (persis yang terjadi
+   *     pada "Tidak lolos", yang diisi kotak masuk DAN corong)
+   *   - tab baru ditambahkan, dan angkanya lupa disambungkan
+   *
+   * Ketiganya muncul sebagai selisih di sini, tanpa perlu ada yang curiga lebih
+   * dulu. Inilah yang tidak ada waktu batas 300 menyembunyikan 49 orang.
+   */
+  const jumlahSeluruhTab = TABS.reduce((n, k) => n + jumlah(k), 0);
+  const selisihHitungan = totalLamaran - jumlahSeluruhTab;
 
   /**
    * Berapa orang di tab ini yang benar-benar menunggu HRD.
@@ -984,11 +1043,31 @@ export default function LamaranList({
    * browser masih menahannya.
    */
   const tampil = tabKotakMasuk
-    ? tampilSemua
+    ? /**
+       * Di tab kotak masuk, server sudah mengirim tepat satu halaman.
+       *
+       * Kecuali baris CORONG yang kebetulan jatuh ke "Tidak lolos" — mereka
+       * dimuat seluruhnya, bukan per halaman, jadi kalau ikut digambar di setiap
+       * halaman orang yang sama muncul berulang kali. Ditaruh di halaman
+       * PERTAMA saja: jumlahnya sedikit, dan yang gugur sesudah tes memang lebih
+       * sering dicari daripada yang gugur di CV.
+       */
+      tampilSemua.filter((i) => i.dariKotakMasuk || halBerlaku === 1)
     : tampilSemua.slice((halBerlaku - 1) * barisMaks, halBerlaku * barisMaks);
 
   /** Berapa halaman seluruhnya. Minimal 1, supaya "halaman 1 dari 0" tidak pernah muncul. */
-  const totalHalaman = Math.max(1, Math.ceil(jumlah(tab) / barisMaks));
+  const totalHalaman = Math.max(
+    1,
+    Math.ceil(
+      /**
+       * Yang dibagi halaman cuma bagian KOTAK MASUK — itu yang dipotong server.
+       * Baris corong di tab "Tidak lolos" ikut di halaman pertama dan tidak
+       * menambah jumlah halaman; kalau ikut dihitung, halaman terakhir bisa
+       * kosong sama sekali.
+       */
+      (tabKotakMasuk ? jumlahKotakMasuk[tab] : jumlah(tab)) / barisMaks,
+    ),
+  );
 
   /**
    * `tampil` yang dipakai SELURUH layar sesudah ini, termasuk "Pilih semua yang
@@ -2195,6 +2274,30 @@ export default function LamaranList({
         * berarti ada yang tidak wajar — dan kalau sampai kena, orang yang SEDANG
         * menunggu tindakan bisa hilang dari layar tanpa satu pun tanda.
         */}
+      {/**
+        * Selisih hitungan — pengaman terakhir, dan yang paling luas jangkauannya.
+        *
+        * Muncul kalau jumlah seluruh angka tab tidak sama dengan jumlah lamaran
+        * tercatat. Apa pun sebabnya, artinya sama: **ada lamaran yang tidak
+        * terhitung di tab mana pun**, jadi ia tidak bisa ditemukan siapa pun
+        * lewat layar ini.
+        *
+        * Sengaja menyebut ANGKANYA, bukan cuma "ada yang tidak beres": selisih
+        * 3 dan selisih 300 menuntut ketergesaan yang berbeda.
+        */}
+      {selisihHitungan !== 0 && (
+        <p className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+          <strong>
+            {selisihHitungan > 0
+              ? `${selisihHitungan} lamaran tidak terhitung di tab mana pun.`
+              : `Ada ${Math.abs(selisihHitungan)} lamaran yang terhitung lebih dari sekali.`}
+          </strong>{' '}
+          Jumlah seluruh tab {jumlahSeluruhTab}, sementara yang tercatat {totalLamaran}. Angka
+          pada tab tidak bisa dipercaya sampai ini dibereskan — sebutkan ke pengembang, dan
+          sertakan kedua angka di atas.
+        </p>
+      )}
+
       {prosesTerpotong && (
         <p className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800">
           <strong>
