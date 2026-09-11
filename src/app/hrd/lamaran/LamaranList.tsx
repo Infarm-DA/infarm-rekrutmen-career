@@ -2259,16 +2259,20 @@ export default function LamaranList({
           berjajar di bilah yang sama dan bedanya tidak terbaca dari namanya. */}
       <p className="px-1 text-xs text-slate-500">{tabLamaranLabel[tab].keterangan}</p>
 
-      {/* Batas pemuatan diumumkan, tidak didiamkan. Angka tab dihitung dari yang
-          termuat; kalau ada yang belum termuat, angka itu bukan jumlah
-          sebenarnya — dan pembaca berhak tahu sebelum memakainya.
+      {/* Batas pemuatan tetap diumumkan, tapi ARTINYA sudah turun sejak angka
+          tab dihitung server (11 September 2026).
 
-          DUA KEADAAN, dan bedanya besar. Yang biasa: email lama yang belum
-          disentuh siapa pun tidak ikut termuat — tidak apa-apa, tidak ada yang
-          menunggu di sana. Yang genting: jaring pengaman corong sampai kena,
-          yang berarti orang yang SEDANG menunggu tindakan bisa hilang dari
-          layar. Menyatukan keduanya dalam satu kalimat membuat yang genting
-          terbaca seperti yang biasa. */}
+          Kalimat lama di sini — "angka tab dihitung dari yang termuat, jadi
+          kalau ada yang belum termuat angka itu bukan jumlah sebenarnya" —
+          sudah tidak berlaku. Angka tab sekarang selalu utuh; yang bisa
+          terpotong cuma panjang daftarnya.
+
+          Karena itu kotaknya AMBER, bukan merah lagi: yang terjadi "belum
+          semuanya tergambar", bukan "ada orang yang hilang dari hitungan".
+          Selisihnya pun bisa dibaca sendiri — angka tab dibandingkan panjang
+          daftarnya. Mempertahankan nada genting untuk keadaan yang sudah tidak
+          genting membuat orang berhenti membaca kotak yang benar-benar
+          genting. */}
       {/**
         * Batas yang tersisa tinggal SATU: jaring pengaman corong.
         *
@@ -2276,9 +2280,11 @@ export default function LamaranList({
         * diambil per halaman, dan angka tabnya dihitung database. Kotak yang
         * dulu mengumumkannya ikut dibuang bersama batasnya.
         *
-        * Yang ini tetap: corong dibatasi keputusan manusia, jadi mencapai 1000
-        * berarti ada yang tidak wajar — dan kalau sampai kena, orang yang SEDANG
-        * menunggu tindakan bisa hilang dari layar tanpa satu pun tanda.
+        * Yang ini tetap, tapi tidak lagi genting: `BATAS_BARIS_CORONG` cuma
+        * memotong berapa baris yang DIGAMBAR. Angka tab sudah dihitung server
+        * dari seluruh lamaran, jadi yang tidak tergambar tetap terhitung — dan
+        * selisihnya terbaca sendiri dengan membandingkan angka tab dengan
+        * panjang daftarnya.
         */}
       {/**
         * Selisih hitungan — pengaman terakhir, dan yang paling luas jangkauannya.
