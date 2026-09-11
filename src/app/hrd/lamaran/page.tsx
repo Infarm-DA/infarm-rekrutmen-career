@@ -59,16 +59,6 @@ const BATAS_PROSES = 1000;
 const HALAMAN_AWAL = 20;
 
 /**
- * Pengaman terhadap alamat yang diketik orang, BUKAN batas isi.
- *
- * Tanpa ini `?kotak=999999` menarik seluruh tabel sekaligus. Ia tidak pernah
- * menyembunyikan apa pun: yang belum termuat selalu bisa dimuat dengan menekan
- * tombolnya lagi, dan jumlah sebenarnya tetap terbaca di angka tab — angka itu
- * dihitung database, bukan dari baris yang dimuat.
- */
-const BATAS_KOTAK = 2000;
-
-/**
  * KOTAK MASUK MENTAH — lamaran yang belum punya jejak apa pun.
  *
  * Kebalikan tepat dari `SUDAH_MASUK_CORONG`: tidak punya sesi tes, tidak punya
@@ -267,7 +257,7 @@ const SUDAH_MASUK_CORONG = {
 export default async function LamaranPage({
   searchParams,
 }: {
-  searchParams?: { tab?: string; kotak?: string; urut?: string };
+  searchParams?: { tab?: string; ukuran?: string; hal?: string; urut?: string };
 }) {
   await requireHrd();
 
@@ -278,17 +268,28 @@ export default async function LamaranPage({
   /**
    * Berapa baris kotak masuk yang dimuat, dan urutannya — keduanya dari alamat.
    *
-   * `kotak` naik saat "Tampilkan lebih banyak" ditekan. Dibatasi `BATAS_KOTAK`
-   * bukan sebagai batas isi melainkan sebagai pengaman terhadap alamat yang
-   * diketik orang: `?kotak=999999` akan menarik seluruh tabel sekaligus.
-   * Batas ini tidak pernah menyembunyikan apa pun — yang belum termuat selalu
-   * bisa dimuat dengan menekan tombolnya lagi, dan jumlah sebenarnya selalu
-   * terbaca di angka tab karena ia dihitung database.
+   * `ukuran` = berapa baris per halaman (20/50/100), `hal` = halaman
+   * keberapa. Keduanya dari alamat, bukan state: memuat ulang halaman tidak
+   * mengembalikan HRD ke halaman pertama, tombol "kembali" peramban bekerja,
+   * dan alamat halaman tertentu bisa disalin apa adanya.
+   *
+   * `ukuran` dicocokkan ke daftar yang memang ditawarkan layar — bukan diterima
+   * apa adanya. Tanpa itu `?ukuran=999999` menarik seluruh tabel sekaligus.
    */
-  const kotakDimuat = Math.min(
-    BATAS_KOTAK,
-    Math.max(HALAMAN_AWAL, Number(searchParams?.kotak) || HALAMAN_AWAL),
-  );
+  const ukuranHalaman = ([20, 50, 100] as const).includes(
+    Number(searchParams?.ukuran) as 20 | 50 | 100,
+  )
+    ? (Number(searchParams?.ukuran) as 20 | 50 | 100)
+    : HALAMAN_AWAL;
+
+  /**
+   * Nomor halaman, mulai dari 1.
+   *
+   * Dibatasi bawah saja; batas atasnya tidak perlu dijaga di sini — halaman
+   * melewati ujung menghasilkan daftar kosong, dan layar sudah menampilkan
+   * "halaman berapa dari berapa" sehingga keadaan itu terbaca apa adanya.
+   */
+  const halaman = Math.max(1, Math.floor(Number(searchParams?.hal)) || 1);
 
   /**
    * `baru` (bawaan) atau `lama`.
@@ -347,7 +348,8 @@ export default async function LamaranPage({
     prisma.application.findMany({
       where: { ...KOTAK_MASUK, status: ApplicationStatus.NEW },
       orderBy: { receivedAt: urutKotak },
-      take: kotakDimuat,
+      skip: (halaman - 1) * ukuranHalaman,
+      take: ukuranHalaman,
       include: ISI_LAMARAN,
     }),
     /**
@@ -361,7 +363,8 @@ export default async function LamaranPage({
     prisma.application.findMany({
       where: { ...KOTAK_MASUK, status: ApplicationStatus.IGNORED },
       orderBy: { receivedAt: urutKotak },
-      take: kotakDimuat,
+      skip: (halaman - 1) * ukuranHalaman,
+      take: ukuranHalaman,
       include: ISI_LAMARAN,
     }),
     // (2) Yang sudah masuk corong, BERAPA PUN umurnya. Batasnya cuma jaring
@@ -909,7 +912,8 @@ export default async function LamaranPage({
            * memuat ulang halaman tidak mengembalikannya ke dua puluh baris
            * pertama, dan tombol "kembali" peramban bekerja.
            */
-          kotakDimuat={kotakDimuat}
+          ukuranHalaman={ukuranHalaman}
+          halaman={halaman}
           urutKotak={urutKotak === 'asc' ? 'lama' : 'baru'}
           sesiTanpaLamaran={sesiTanpaLamaran}
         />

@@ -544,7 +544,8 @@ export default function LamaranList({
   totalLamaran,
   prosesTerpotong,
   jumlahKotakMasuk,
-  kotakDimuat,
+  ukuranHalaman,
+  halaman,
   urutKotak,
   sesiTanpaLamaran,
   tabAwal,
@@ -627,8 +628,10 @@ export default function LamaranList({
    * baris-barisnya memang dimuat seluruhnya.
    */
   jumlahKotakMasuk: { BELUM_SCREENING: number; TIDAK_LOLOS: number };
-  /** Berapa baris kotak masuk yang sedang dimuat server, per tab. */
-  kotakDimuat: number;
+  /** Berapa baris per halaman, dari alamat. Jadi bawaan pemilih 20/50/100. */
+  ukuranHalaman: 20 | 50 | 100;
+  /** Halaman keberapa yang sedang dibuka, mulai dari 1. */
+  halaman: number;
   /** Urutan baris kotak masuk yang sedang berlaku. */
   urutKotak: 'baru' | 'lama';
   /**
@@ -763,8 +766,15 @@ export default function LamaranList({
    * dipilih, dan yang tertinggal tidak kelihatan dari mana pun. Itu persis
    * kekeliruan yang baru saja dibetulkan pada `BATAS_BARU`.
    */
-  const [barisMaks, setBarisMaks] = useState<20 | 50 | 100>(20);
-  const [kelipatan, setKelipatan] = useState(1);
+  const [barisMaks, setBarisMaks] = useState<20 | 50 | 100>(ukuranHalaman);
+  /**
+   * Halaman keberapa untuk tab BUKAN kotak masuk.
+   *
+   * Dua sumber, dan itu disengaja: tab kotak masuk halamannya di ALAMAT (server
+   * yang memotong barisnya), tab lain di state (barisnya memang sudah ada di
+   * browser seluruhnya, jadi memuat ulang halaman cuma memperlambat).
+   */
+  const [halBiasa, setHalBiasa] = useState(1);
   const [menuFor, setMenuFor] = useState<{ id: string; x: number; y: number } | null>(null);
   /** Menu yang sedang tergambar & tombol yang membukanya — lihat `tutup()`. */
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -940,45 +950,45 @@ export default function LamaranList({
     .sort((a, b) => urutanKeadaan(a.keadaan) - urutanKeadaan(b.keadaan));
 
   /**
-   * Berapa baris yang benar-benar digambar.
+   * Tab ini isinya dari KOTAK MASUK — barisnya dipotong SERVER, bukan browser.
    *
-   * `kelipatan` naik saat "Tampilkan lebih banyak" ditekan, jadi pilihan 20
-   * bukan batas keras melainkan ukuran satu muatan. Itu yang menjaga tab
-   * "Belum screening" — isinya bisa 198 baris — tetap bisa dibaca sampai habis
-   * tanpa memaksa orangnya memilih 100 lebih dulu.
-   */
-  /**
-   * Tab ini isinya dari KOTAK MASUK — barisnya tidak dimuat seluruhnya.
-   *
-   * Bedanya nyata bagi tombol di bawah tabel: pada tab lain, "lebih banyak"
-   * cukup menggambar baris yang sudah ada di browser; di sini ia harus meminta
-   * barisnya ke server lebih dulu.
+   * Dua tab itu satu-satunya yang tumbuh tanpa batas, dan satu-satunya yang
+   * halamannya tinggal di alamat. Tab lain barisnya memang dimuat seluruhnya,
+   * jadi berpindah halaman di sana cukup dipotong di browser — memuat ulang
+   * halaman untuk itu cuma memperlambat tanpa menghemat apa pun.
    */
   const tabKotakMasuk = tab === 'BELUM_SCREENING' || tab === 'TIDAK_LOLOS';
 
+  /** Halaman yang sedang dibuka — dari alamat di tab kotak masuk, dari state di tab lain. */
+  const halBerlaku = tabKotakMasuk ? halaman : halBiasa;
+
   /** Menyusun alamat halaman dengan satu nilai diganti. */
-  const alamatDengan = (ubah: { kotak?: number; urut?: 'baru' | 'lama' }) => {
+  const alamatDengan = (ubah: { hal?: number; ukuran?: 20 | 50 | 100; urut?: 'baru' | 'lama' }) => {
     const q = new URLSearchParams();
-    const kotak = ubah.kotak ?? kotakDimuat;
+    const hal = ubah.hal ?? halaman;
+    const ukuran = ubah.ukuran ?? barisMaks;
     const urut = ubah.urut ?? urutKotak;
-    if (kotak !== 20) q.set('kotak', String(kotak));
+    if (hal > 1) q.set('hal', String(hal));
+    if (ukuran !== 20) q.set('ukuran', String(ukuran));
     if (urut === 'lama') q.set('urut', 'lama');
     const teks = q.toString();
     return teks ? `/hrd/lamaran?${teks}` : '/hrd/lamaran';
   };
 
-  const batasBaris = barisMaks * kelipatan;
-  const tampil = tampilSemua.slice(0, batasBaris);
   /**
-   * Masih ada yang bisa ditampilkan — DUA sumbernya, dan bedanya penting.
+   * Baris yang digambar.
    *
-   * Di tab biasa: baris sudah ada di browser, tinggal digambar.
-   * Di tab kotak masuk: barisnya mungkin belum diambil server sama sekali, dan
-   * yang tahu jumlah sebenarnya cuma angka tab (hitungan database).
+   * Di tab kotak masuk, server sudah mengirimkan tepat satu halaman — jadi tidak
+   * ada yang perlu dipotong lagi di sini. Memotongnya dua kali persis yang
+   * membuat tombol lama harus ditekan dua kali: server sudah mengirim barisnya,
+   * browser masih menahannya.
    */
-  const sisaDiLayar = tampilSemua.length - tampil.length;
-  const sisaDiServer = tabKotakMasuk ? jumlah(tab) - tampilSemua.length : 0;
-  const adaSisa = sisaDiLayar > 0 || sisaDiServer > 0;
+  const tampil = tabKotakMasuk
+    ? tampilSemua
+    : tampilSemua.slice((halBerlaku - 1) * barisMaks, halBerlaku * barisMaks);
+
+  /** Berapa halaman seluruhnya. Minimal 1, supaya "halaman 1 dari 0" tidak pernah muncul. */
+  const totalHalaman = Math.max(1, Math.ceil(jumlah(tab) / barisMaks));
 
   /**
    * `tampil` yang dipakai SELURUH layar sesudah ini, termasuk "Pilih semua yang
@@ -2121,10 +2131,15 @@ export default function LamaranList({
               // tidak sedang dilihat siapa pun.
               setPilih([]);
               setMassalTolak(false);
-              // Muatan tambahan ikut dikembalikan ke satu. Pilihan 20/50/100-nya
-              // TIDAK direset — itu selera orangnya, dan mengembalikannya tiap
-              // pindah tab berarti ia memilih ulang belasan kali sehari.
-              setKelipatan(1);
+              // Kembali ke halaman pertama. Pilihan 20/50/100-nya TIDAK
+              // direset — itu selera orangnya, dan mengembalikannya tiap pindah
+              // tab berarti ia memilih ulang belasan kali sehari.
+              //
+              // Halaman tab KOTAK MASUK tinggal di alamat, jadi ia tidak ikut
+              // di sini: berpindah ke tab lain tidak mengubah alamat, dan
+              // kembali ke tab itu seharusnya mendarat di halaman yang tadi
+              // ditinggalkan.
+              setHalBiasa(1);
             }}
             butir={TABS.filter((k) => !TERTUTUP.has(k) || bukaTertutup || tab === k).map((k) => ({
               kunci: k,
@@ -2511,8 +2526,9 @@ export default function LamaranList({
               dimuat — di dua tab kotak masuk keduanya berbeda, dan yang benar
               selalu angka tab karena ia dihitung database. */}
           <p className="text-xs text-slate-500">
-            Menampilkan <strong>{tampil.length}</strong> dari <strong>{jumlah(tab)}</strong> baris
-            di tab ini
+            Baris <strong>{(halBerlaku - 1) * barisMaks + 1}</strong>–
+            <strong>{(halBerlaku - 1) * barisMaks + tampil.length}</strong> dari{' '}
+            <strong>{jumlah(tab)}</strong> di tab ini
           </p>
           <div className="flex flex-wrap items-center gap-3">
           {/**
@@ -2533,7 +2549,7 @@ export default function LamaranList({
             <button
               onClick={() =>
                 router.push(
-                  alamatDengan({ urut: urutKotak === 'baru' ? 'lama' : 'baru', kotak: 20 }),
+                  alamatDengan({ urut: urutKotak === 'baru' ? 'lama' : 'baru', hal: 1 }),
                 )
               }
               className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-600 transition hover:bg-slate-50"
@@ -2550,20 +2566,16 @@ export default function LamaranList({
                 const n = Number(e.target.value) as 20 | 50 | 100;
                 setBarisMaks(n);
                 /**
-                 * Di tab kotak masuk, pilihan ini ikut menentukan berapa baris
-                 * yang DIAMBIL SERVER — bukan cuma berapa yang digambar.
-                 *
-                 * Tanpa ini, memilih 100 tetap memuat 20 dari server lalu
-                 * menuntut empat kali "tampilkan lebih banyak" — empat kali
-                 * halaman dimuat ulang untuk hal yang bisa sekali jalan.
+                 * Di tab kotak masuk, pilihan ini menentukan berapa baris yang
+                 * DIAMBIL SERVER — bukan cuma berapa yang digambar. Karena itu
+                 * ia harus lewat alamat, dan selalu kembali ke halaman pertama:
+                 * "halaman 7 dari 21" berubah artinya begitu ukurannya diganti,
+                 * dan mendarat di tempat yang tidak diminta siapa pun.
                  */
-                if (tabKotakMasuk && n > kotakDimuat) {
-                  router.push(alamatDengan({ kotak: n }));
+                if (tabKotakMasuk && n !== ukuranHalaman) {
+                  router.push(alamatDengan({ ukuran: n, hal: 1 }));
                 }
-                // Muatan tambahan dikembalikan ke satu: kalau tidak, yang
-                // berpindah dari 100 ke 20 tetap melihat dua ratus baris dan
-                // mengira pilihannya tidak bekerja.
-                setKelipatan(1);
+                setHalBiasa(1);
                 // Centangan ikut dikosongkan — baris yang tercentang lalu
                 // terdorong keluar tampilan tetap ikut tindakan massal, dan itu
                 // cara paling mudah mengenai orang yang tidak sedang dilihat.
@@ -3497,48 +3509,46 @@ export default function LamaranList({
       </div>
 
       {/**
-       * Sisanya SELALU punya jalan keluar.
-       *
-       * Tanpa baris ini, memilih 20 pada tab berisi 198 orang berarti 178 di
-       * antaranya tidak bisa dicapai dari mana pun — dan yang hilang begitu tidak
-       * memunculkan error, cuma antrean yang dikira sudah habis. Kekeliruan yang
-       * sama persis baru dibetulkan pada jendela pemuatan halaman.
-       *
-       * Ditaruh DI LUAR wadah yang bergulir, jadi ia tidak perlu dicari dengan
-       * menggulir sampai dasar.
-       */}
-      {adaSisa && (
-        <div className="flex flex-wrap items-center justify-center gap-2 px-1">
-          {/**
-            * DUA bentuk, dan bedanya siapa yang mengerjakan.
-            *
-            * Barisnya sudah ada di browser → tombol biasa, seketika.
-            * Barisnya masih di server → <Link>, bukan tombol. Bentuk tautan
-            * membuat Next.js memuat halaman berikutnya lebih dulu di latar
-            * begitu tetikus mendekat, jadi saat ditekan ia sudah siap. Dengan
-            * router.push() itu tidak terjadi — pemuatannya baru mulai sesudah
-            * ditekan. (Pemuatan-dulu itu hanya berlaku pada yang sudah terbit;
-            * di npm run dev ia memang dimatikan.)
-            */}
-          {sisaDiLayar > 0 ? (
-            <button
-              onClick={() => setKelipatan((k) => k + 1)}
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-            >
-              Tampilkan {Math.min(barisMaks, sisaDiLayar)} baris lagi
-            </button>
-          ) : (
-            <Link
-              href={alamatDengan({ kotak: kotakDimuat + barisMaks })}
-              scroll={false}
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-            >
-              Tampilkan {Math.min(barisMaks, sisaDiServer)} baris lagi
-            </Link>
-          )}
-          <span className="text-xs text-slate-500">
-            masih ada {sisaDiLayar + sisaDiServer} baris di tab ini
+        * NAVIGASI HALAMAN — menggantikan "Tampilkan N baris lagi"
+        * (11 September 2026, permintaan HRD).
+        *
+        * Tombol lama menumpuk: setelah lima kali tekan, seratus baris terkumpul
+        * di layar dan semuanya ikut digambar ulang setiap kali ada yang berubah.
+        * Navigasi halaman tidak pernah menumpuk — satu halaman, lalu diganti.
+        *
+        * Yang tidak boleh hilang bersamanya: **jalan menuju baris di atas 100**.
+        * Kalau pemilih 20/50/100 berdiri sendiri tanpa navigasi, tab berisi 420
+        * orang menyembunyikan 320 di antaranya tanpa satu pun jalan keluar —
+        * kekeliruan yang sama persis dengan batas pemuatan yang baru dibuang.
+        *
+        * Ditaruh DI LUAR wadah yang bergulir, jadi tidak perlu digulir sampai
+        * dasar untuk menemukannya.
+        */}
+      {totalHalaman > 1 && (
+        <div className="flex flex-wrap items-center justify-center gap-3 px-1">
+          <TombolHalaman
+            ke={halBerlaku - 1}
+            mati={halBerlaku <= 1}
+            tabKotakMasuk={tabKotakMasuk}
+            alamat={alamatDengan({ hal: halBerlaku - 1 })}
+            pindah={() => setHalBiasa((h) => Math.max(1, h - 1))}
+          >
+            ‹ Sebelumnya
+          </TombolHalaman>
+
+          <span className="text-xs text-slate-600">
+            Halaman <strong>{halBerlaku}</strong> dari <strong>{totalHalaman}</strong>
           </span>
+
+          <TombolHalaman
+            ke={halBerlaku + 1}
+            mati={halBerlaku >= totalHalaman}
+            tabKotakMasuk={tabKotakMasuk}
+            alamat={alamatDengan({ hal: halBerlaku + 1 })}
+            pindah={() => setHalBiasa((h) => Math.min(totalHalaman, h + 1))}
+          >
+            Berikutnya ›
+          </TombolHalaman>
         </div>
       )}
 
@@ -5220,6 +5230,60 @@ export default function LamaranList({
  * WhatsApp nanti — di tempat yang bisa menerangkan sebabnya. Peringatan merah di
  * sini akan terbaca seolah tombol Simpan tidak akan bekerja.
  */
+/**
+ * Satu tombol pindah halaman.
+ *
+ * DUA bentuk, dan bedanya siapa yang mengerjakan:
+ *
+ *   tab kotak masuk → `<Link>`, karena barisnya harus diambil server. Bentuk
+ *                     tautan membuat Next.js memuat halaman berikutnya lebih
+ *                     dulu di latar begitu tetikus mendekat; `router.push()`
+ *                     baru mulai memuat sesudah ditekan. (Pemuatan-dulu itu
+ *                     mati di `npm run dev`.)
+ *   tab lain        → tombol biasa. Barisnya sudah ada di browser, jadi memuat
+ *                     ulang halaman cuma memperlambat tanpa menghemat apa pun.
+ *
+ * Yang MATI digambar sebagai `<span>`, bukan tautan yang tidak bisa ditekan:
+ * tautan mati tetap bisa ditekan lewat papan ketik, dan yang menekannya
+ * mendarat di halaman nol.
+ */
+function TombolHalaman({
+  ke,
+  mati,
+  tabKotakMasuk,
+  alamat,
+  pindah,
+  children,
+}: {
+  ke: number;
+  mati: boolean;
+  tabKotakMasuk: boolean;
+  alamat: string;
+  pindah: () => void;
+  children: React.ReactNode;
+}) {
+  const gaya =
+    'rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50';
+
+  if (mati || ke < 1) {
+    return (
+      <span className={`${gaya} cursor-not-allowed opacity-40`} aria-disabled>
+        {children}
+      </span>
+    );
+  }
+
+  return tabKotakMasuk ? (
+    <Link href={alamat} scroll={false} className={gaya}>
+      {children}
+    </Link>
+  ) : (
+    <button onClick={pindah} className={gaya}>
+      {children}
+    </button>
+  );
+}
+
 function PetunjukNomor({ diketik, tercatat }: { diketik: string; tercatat: string | null }) {
   const bersih = diketik.trim();
 
