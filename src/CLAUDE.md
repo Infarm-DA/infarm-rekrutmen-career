@@ -200,6 +200,7 @@ npm run cek:undangan         # periksa naskah undangan tes & penandanya, TANPA d
 npm run cek:hasil-user       # periksa aturan kirim hasil ke user, TANPA database
 npm run cek:surat            # periksa penyusun HTML surat, TANPA database
 npm run cek:simulasi         # periksa aturan soal di halaman simulasi, TANPA database
+npm run cek:video            # periksa aturan video instruksi (Supabase Storage), TANPA database
 npm run cek:mail -- --kirim alamat@anda   # kirim surat percobaan sungguhan
 
 npm run verify:disc          # uji engine dengan data asli, TANPA database
@@ -1309,7 +1310,53 @@ tidak ada pengawas. Kalau videonya ternyata panjang, **naikkan `durationSeconds`
 — jangan mengurangi lamanya bagian. Importer memperingatkan kalau angkanya kurang
 dari dua kali waktu mengerjakan.
 
-##### Video instruksi dilayani dari server sendiri, bukan YouTube
+##### Video instruksi di Supabase Storage (14 September 2026)
+
+**Menggantikan cara lama di bawah** (berkas di `prisma/data/cfit-video/` yang
+dibaca utuh lalu dikirim route). Videonya sampai ±60 MB: function Vercel
+membatasi satu kiriman sekitar 4,5 MB, dan berkas sebesar itu di repo membuat
+paket function melewati batas ukurannya.
+
+Enam video, bucket **privat** `video-instruksi`, **nama berkas tetap**:
+
+| Berkas | Tampil di |
+|---|---|
+| `cfit/pembuka.mp4` | halaman petunjuk CFIT, sebelum "Mulai test sekarang" |
+| `cfit/bagian-1.mp4` … `bagian-4.mp4` | layar instruksi tiap bagian CFIT |
+| `kraepelin/petunjuk.mp4` | halaman petunjuk Kraepelin kotak, sebelum "Mulai" |
+
+HRD mengunggah lewat dashboard Supabase — tanpa importer, kolom database, atau
+config. Aturannya `src/lib/video-instruksi.ts` (murni, `npm run cek:video`);
+penghubungnya `src/lib/video-storage.ts` (server saja, REST lewat `fetch`, tanpa
+pustaka Supabase). Env `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`, **tidak**
+divalidasi saat boot (`readVideoEnv()`).
+
+Enam hal yang jangan diubah tanpa membaca ini:
+
+- **Route video MENGARAHKAN (307) ke tautan tertanda Supabase** yang berlaku
+  3 jam, dibuat baru tiap diminta. Tidak ada byte video yang lewat Vercel. Yang
+  ditaruh di `<video src>` tetap alamat route aplikasi — tautan tertanda yang
+  ditulis langsung ke halaman bisa diteruskan tanpa token.
+- **Kunci dari URL dicocokkan ke daftar tertutup**, dan video hanya untuk test
+  pemiliknya (CFIT / Kraepelin **kotak** — bercabang pada metode scoring).
+- **Video hanya dipasang kalau berkasnya sudah ada** (`videoTersedia()`, satu
+  daftar per folder). `<video>` yang menunjuk berkas kosong tampil sebagai kotak
+  hitam yang tidak bisa diputar.
+- **Kegagalan apa pun = tanpa video, bukan error** — env kosong, bucket belum
+  dibuat, Supabase lambat (batas tunggu 5 detik). Halaman tes tetap terbuka.
+- **`SUPABASE_SERVICE_ROLE_KEY` hanya dibaca server** dan tidak boleh diberi
+  awalan `NEXT_PUBLIC_`; ia membuka seluruh penyimpanan proyek.
+- **Alamat halaman kandidat tidak terkirim ke Supabase**: `Referrer-Policy:
+  no-referrer` sudah dipasang untuk seluruh aplikasi. Supabase juga penyedia
+  database yang sudah dipakai — bukan pihak ketiga baru seperti YouTube.
+
+Menonton video pembuka **tidak memakan waktu tes** (waktunya baru berjalan saat
+"Mulai" ditekan), begitu pula video bagian CFIT.
+
+Kolom `video` di `cfit-bagian.csv` beserta `cfit-video.ts` **tidak dibaca lagi
+oleh layar maupun route**; importer masih memeriksanya, jadi biarkan kosong.
+
+*Catatan lama, tidak berlaku lagi untuk penyajian:*
 
 Kolom `video` di `cfit-bagian.csv`, berkasnya di `prisma/data/cfit-video/`.
 **Sekarang masih kosong** — videonya belum ada, dan layar instruksinya tetap
@@ -2168,8 +2215,9 @@ dikatakan: CARA waktunya berjalan.
 
 Bersamaan dengan itu (permintaan HRD yang sama): "Baca ulang petunjuk" di kaki
 Kraepelin dibuang; halaman awal CFIT tidak lagi menampilkan butir catatan di
-bawah naskahnya (naskahnya sudah memuat "Ringkasan" yang sama); dan layar bagian
-CFIT tidak lagi mengulang petunjuk umum — tempatnya untuk video instruksi.
+bawah naskahnya (naskahnya sudah memuat "Ringkasan" yang sama). Petunjuk umum
+di layar sebelum bagian pertama CFIT **sempat dibuang lalu dikembalikan** hari
+yang sama atas permintaan HRD — tetap tampil di sana, sebelum bagian 1 saja.
 
 Keputusan HRD 4 September 2026. Angka waktu sekarang **satu tempat saja**:
 hitungan mundur di halaman pengerjaannya. *(Sejak 14 September 2026 tempat itu

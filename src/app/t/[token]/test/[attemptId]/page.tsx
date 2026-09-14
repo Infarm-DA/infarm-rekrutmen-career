@@ -7,6 +7,8 @@ import { bacaBagianCfit } from '@/lib/cfit';
 import { namaUntukKandidat } from '@/lib/nama-tes';
 import { terapkanSoalAcak } from '@/lib/kraepelin-soal';
 import { batasiSoalSimulasi, simulasiRekamVideo } from '@/lib/simulasi-soal';
+import { alamatVideo, kunciVideoBagianCfit, kunciVideoPembuka } from '@/lib/video-instruksi';
+import { videoTersedia } from '@/lib/video-storage';
 import BelbinRunner from './BelbinRunner';
 import CfitRunner from './CfitRunner';
 import DiscRunner from './DiscRunner';
@@ -99,8 +101,22 @@ export default async function TestPage({
      */
     const bagianCfit = def.type === TestType.CFIT ? bacaBagianCfit(def.config) : [];
 
+    /**
+     * Video petunjuk sebelum "Mulai" — CFIT pembuka dan Kraepelin (14 September
+     * 2026). Hanya dipasang kalau berkasnya memang sudah diunggah: `<video>`
+     * yang menunjuk berkas kosong tampil sebagai kotak hitam yang tidak bisa
+     * diputar, dan kandidat mengira halamannya rusak. Tes lain tidak memanggil
+     * Supabase sama sekali.
+     */
+    const kunciPembuka = kunciVideoPembuka(def);
+    const videoPembuka =
+      kunciPembuka && (await videoTersedia()).has(kunciPembuka)
+        ? alamatVideo(params.token, attempt.id, kunciPembuka)
+        : null;
+
     return (
       <StartPanel
+        videoSrc={videoPembuka}
         token={params.token}
         attemptId={attempt.id}
         name={namaKandidat}
@@ -227,8 +243,22 @@ export default async function TestPage({
   }
 
   if (def.type === TestType.CFIT) {
+    /**
+     * Video layar instruksi tiap bagian — dari Supabase Storage, hanya bagian
+     * yang berkasnya sudah diunggah. Menggantikan kolom `video` di config
+     * (`cfit-bagian.csv`), yang sekarang tidak dibaca lagi.
+     */
+    const tersedia = await videoTersedia();
+    const videoBagian: Record<number, string | null> = {};
+    for (const b of bacaBagianCfit(def.config)) {
+      const kunci = kunciVideoBagianCfit(b.nomor);
+      videoBagian[b.nomor] =
+        kunci && tersedia.has(kunci) ? alamatVideo(params.token, attempt.id, kunci) : null;
+    }
+
     return (
       <CfitRunner
+        videoBagian={videoBagian}
         token={params.token}
         tanpaWaktu={rekamVideo}
         attemptId={attempt.id}

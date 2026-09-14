@@ -24,6 +24,7 @@ export default function StartPanel({
   itemLabel,
   instructions,
   catatan,
+  videoSrc,
 }: {
   token: string;
   attemptId: string;
@@ -35,6 +36,13 @@ export default function StartPanel({
   instructions: string | null;
   /** Menggantikan tiga butir bawaan di bawah, kalau aturan waktunya berbeda. */
   catatan?: string[];
+  /**
+   * Video petunjuk sebelum tes dimulai (CFIT pembuka, Kraepelin), atau null.
+   * Diisi server hanya kalau berkasnya memang sudah diunggah — lihat
+   * `src/lib/video-instruksi.ts`. Menontonnya tidak memakan waktu tes: waktunya
+   * baru berjalan saat tombol di bawah ditekan.
+   */
+  videoSrc?: string | null;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -71,6 +79,13 @@ export default function StartPanel({
             </dd>
           </div>
         </dl>
+
+        {videoSrc ? (
+          <div className="mt-4 overflow-hidden rounded-lg border border-slate-200 bg-black">
+            {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+            <video src={videoSrc} controls playsInline preload="metadata" className="w-full" />
+          </div>
+        ) : null}
 
         {instructions && (
           <InstruksiTampil

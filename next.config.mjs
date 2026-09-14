@@ -62,7 +62,9 @@ const nextConfig = {
         './prisma/data/cfit/**',
         './prisma/data/cfit-contoh/**',
       ],
-      '/api/candidate/[token]/attempt/[attemptId]/video/[nama]': ['./prisma/data/cfit-video/**'],
+      // Video instruksi TIDAK disertakan lagi (14 September 2026): pindah ke
+      // Supabase Storage, dan route videonya cuma mengarahkan ke sana. Lihat
+      // `src/lib/video-instruksi.ts`.
       '/api/hrd/cfit/gambar/[nomor]': ['./prisma/data/cfit/**'],
     },
   },

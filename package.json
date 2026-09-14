@@ -58,6 +58,7 @@
     "cek:hasil-user": "tsx scripts/cek-hasil-user.ts",
     "cek:surat": "tsx scripts/cek-surat.ts",
     "cek:simulasi": "tsx scripts/cek-simulasi.ts",
+    "cek:video": "tsx scripts/cek-video.ts",
     "posisi:rapikan": "tsx scripts/rapikan-posisi.ts",
     "rapikan:tanggal": "tsx scripts/rapikan-tanggal-lamaran.ts",
     "tes:aktif": "tsx scripts/aktifkan-test.ts",

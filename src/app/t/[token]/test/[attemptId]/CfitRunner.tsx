@@ -63,6 +63,7 @@ export default function CfitRunner({
   savedAnswers,
   sesiAwal,
   tanpaWaktu,
+  videoBagian,
 }: {
   token: string;
   attemptId: string;
@@ -86,6 +87,12 @@ export default function CfitRunner({
    * waktu. Urutan bagiannya sendiri tidak dilonggarkan sama sekali.
    */
   tanpaWaktu: boolean;
+  /**
+   * Alamat video instruksi per nomor bagian, atau null kalau belum diunggah
+   * (14 September 2026). Disusun SERVER — hanya bagian yang berkasnya ada di
+   * Supabase Storage yang diberi alamat. Menggantikan kolom `video` di config.
+   */
+  videoBagian: Record<number, string | null>;
 }) {
   const router = useRouter();
   const [answers, setAnswers] = useState<Record<string, string[]>>(savedAnswers);
@@ -137,11 +144,6 @@ export default function CfitRunner({
 
   const gambarUrl = useCallback(
     (nomor: number) => `/api/candidate/${token}/attempt/${attemptId}/gambar/${nomor}`,
-    [attemptId, token],
-  );
-  const videoUrl = useCallback(
-    (nama: string) =>
-      `/api/candidate/${token}/attempt/${attemptId}/video/${encodeURIComponent(nama)}`,
     [attemptId, token],
   );
 
@@ -425,15 +427,15 @@ export default function CfitRunner({
     return (
       <LayarInstruksi
         testName={testName}
-        // Petunjuk umum TIDAK diulang di layar bagian (14 September 2026,
-        // keputusan HRD): naskah yang sama baru saja dibaca di layar sebelum
-        // "Mulai test sekarang". Tempatnya nanti diisi video instruksi.
-        instructions={null}
+        // Petunjuk umum tampil lagi sebelum bagian PERTAMA saja. Sempat dibuang
+        // 14 September 2026 lalu dikembalikan hari yang sama atas permintaan
+        // HRD — jangan dibuang lagi tanpa menanyakannya.
+        instructions={sudahAda === 0 ? instructions : null}
         bagian={berikutnya}
         urutan={sudahAda + 1}
         jumlahBagian={bacaan.daftar.length}
         baruSelesai={sudahAda > 0 ? sudahAda : null}
-        videoSrc={berikutnya.video ? videoUrl(berikutnya.video) : null}
+        videoSrc={videoBagian[berikutnya.nomor] ?? null}
         notice={notice}
         sedang={memulai}
         onMulai={() => void mulaiBagian(berikutnya.nomor)}

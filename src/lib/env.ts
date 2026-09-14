@@ -139,6 +139,29 @@ export function penolakanAktif(): boolean {
   return process.env.MAIL_PENOLAKAN_AKTIF === 'true';
 }
 
+/**
+ * Supabase Storage untuk video instruksi — TIDAK divalidasi saat boot.
+ *
+ * Alasannya sama dengan IMAP & SMTP: video itu tambahan. Env yang belum diisi
+ * berarti halaman tes tampil tanpa video, bukan aplikasi yang gagal start.
+ *
+ * `SUPABASE_SERVICE_ROLE_KEY` hanya dibaca server (`video-storage.ts`) dan
+ * TIDAK boleh diberi awalan `NEXT_PUBLIC_` — awalan itu menyalinnya ke setiap
+ * browser, dan kunci ini membuka seluruh penyimpanan proyek.
+ */
+const videoSchema = z.object({
+  SUPABASE_URL: z.string().url(),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(20),
+});
+
+export type VideoEnv = z.infer<typeof videoSchema>;
+
+/** null berarti belum dikonfigurasi — video tidak ditampilkan, tanpa error. */
+export function readVideoEnv(): VideoEnv | null {
+  const result = videoSchema.safeParse(process.env);
+  return result.success ? result.data : null;
+}
+
 /** Secret untuk memicu penarikan lewat cron. Kosong = pemicu cron dimatikan. */
 export function readCronSecret(): string | null {
   const value = process.env.CRON_SECRET;

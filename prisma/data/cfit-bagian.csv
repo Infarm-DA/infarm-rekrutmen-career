@@ -24,10 +24,10 @@ bagian,label,detik,video
 # bulat detik — pecahan detik tidak bisa ditampilkan sebagai hitungan waktu yang
 # bisa dibaca, dan pembulatannya lebih baik dilakukan orang daripada program.
 #
-# KOLOM "video": nama berkas video instruksi bagian itu, di prisma/data/cfit-video/.
-# Boleh DIKOSONGKAN — halaman instruksinya tetap muncul dan tetap menunggu
-# kandidat menekan "Mulai", hanya tanpa videonya. Itu keadaan sekarang: videonya
-# belum ada.
+# KOLOM "video": TIDAK DIPAKAI LAGI sejak 14 September 2026. Video instruksi
+# pindah ke Supabase Storage dengan nama berkas tetap (cfit/bagian-1.mp4, dst.) —
+# lihat src/lib/video-instruksi.ts. Biarkan kolom ini kosong; ia tetap ada supaya
+# importer dan hasil lama tidak berubah bentuk.
 #
 # Waktu bagian TIDAK berjalan selagi videonya ditonton. Ia mulai berjalan tepat
 # saat kandidat menekan "Mulai bagian ini", dan itu dicatat server.

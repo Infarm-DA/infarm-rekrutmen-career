@@ -8,6 +8,19 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 14 September 2026
 
+### Video instruksi dari Supabase Storage
+
+- Enam video: **pembuka CFIT**, **bagian 1–4 CFIT**, dan **petunjuk Kraepelin**.
+  Diunggah HRD lewat dashboard Supabase ke bucket privat `video-instruksi`
+  dengan nama tetap (`cfit/pembuka.mp4`, `cfit/bagian-1.mp4` … `bagian-4.mp4`,
+  `kraepelin/petunjuk.mp4`).
+- Pembuka CFIT & Kraepelin tampil di halaman petunjuk sebelum "Mulai"; video
+  bagian di layar instruksi tiap bagian. Menontonnya tidak memakan waktu tes.
+- Video yang belum diunggah = layar tanpa video, seperti sebelumnya.
+- Butuh env `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` di Vercel.
+- Cara lama (berkas di repo, dikirim lewat server) ditinggalkan: tidak sanggup
+  memikul video ±60 MB.
+
 ### Progress rekrutmen: saringan posisi di kolom Posisi
 
 - Kepala kolom **Posisi** di setiap tab kini berupa pemilih: semua posisi, satu
@@ -51,8 +64,8 @@ Permintaan HRD.
   saat habis.
 - **"Baca ulang petunjuk"** di kaki Kraepelin dibuang.
 - **CFIT**: butir catatan di bawah naskah petunjuk dibuang (naskahnya sudah
-  memuat Ringkasan yang sama), dan layar bagian tidak lagi mengulang petunjuk
-  umum — tempatnya untuk video instruksi.
+  memuat Ringkasan yang sama). Petunjuk umum di layar sebelum bagian 1 sempat
+  dibuang, lalu **dikembalikan** atas permintaan HRD.
 - **CFIT, layar soal**: keterangan di bawah gambar ("Angka 1 pada gambar…"),
   baris "Urutan bagian…", dan keterangan "Tekan pilihan yang sama… tetap
   dijawab" dibuang. Bagian satu jawaban kini berbunyi *"Pilih satu jawaban
