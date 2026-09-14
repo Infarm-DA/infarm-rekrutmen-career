@@ -953,16 +953,9 @@ function LayarInstruksi({
         </p>
       </header>
 
-      {baruSelesai !== null && (
-        <p
-          role="status"
-          className="mb-4 rounded border border-slate-300 bg-slate-100 p-3 text-sm text-slate-700"
-        >
-          {/* "Selesai", bukan "waktunya habis": sejak tombol Lanjut berhenti di
-              layar ini, bagian bisa selesai sebelum waktunya habis. */}
-          Bagian {baruSelesai} sudah selesai. Bagian itu tertutup dan tidak bisa dibuka lagi.
-        </p>
-      )}
+      {/* Kabar "Bagian N sudah selesai" DIBUANG (14 September 2026, keputusan
+          HRD): layar ini cukup judul bagian, videonya, dan tombol Mulai.
+          `baruSelesai` tetap diterima supaya pemanggilnya tidak berubah. */}
 
       {instructions && (
         <InstruksiTampil

@@ -122,7 +122,9 @@ keduanya bersama naskahnya, dan pertahankan batas "sebatas aba-aba terakhir".
 
 Petunjuk di **database produksi** baru diperbarui sesudah perubahan layarnya
 terbit — kalau lebih dulu, kandidat membaca "tidak dapat kembali" di layar yang
-tombol kembalinya masih ada.
+tombol kembalinya masih ada. **Sudah diperbarui 14 September 2026 pukul 15.13
+WIB**, hanya kolom `instructions` pada `KRAEPELIN_KOTAK` v1, dibaca ulang sama
+persis dengan `prisma/seed.ts`.
 
 ### Undangan psikotes: email dan WhatsApp satu bunyi
 
