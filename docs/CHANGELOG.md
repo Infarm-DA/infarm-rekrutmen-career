@@ -64,8 +64,12 @@ Permintaan HRD.
   saat habis.
 - **"Baca ulang petunjuk"** di kaki Kraepelin dibuang.
 - **CFIT**: butir catatan di bawah naskah petunjuk dibuang (naskahnya sudah
-  memuat Ringkasan yang sama). Petunjuk umum di layar sebelum bagian 1 sempat
-  dibuang, lalu **dikembalikan** atas permintaan HRD.
+  memuat Ringkasan yang sama). Petunjuk umum tertulis di layar sebelum bagian 1
+  **dibuang** — sempat dikembalikan, lalu dibuang lagi setelah videonya
+  terpasang (keputusan akhir HRD).
+- **CFIT: "Lanjut ke bagian N" berhenti di layar video bagian itu**, bukan
+  langsung ke soalnya. Waktu bagian berikutnya baru berjalan saat kandidat
+  menekan "Mulai bagian N" — sama dengan saat waktu bagiannya habis.
 - **CFIT, layar soal**: keterangan di bawah gambar ("Angka 1 pada gambar…"),
   baris "Urutan bagian…", dan keterangan "Tekan pilihan yang sama… tetap
   dijawab" dibuang. Bagian satu jawaban kini berbunyi *"Pilih satu jawaban

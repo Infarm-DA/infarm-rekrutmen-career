@@ -41,8 +41,19 @@ export async function POST(
    * Badannya boleh kosong — seluruh pemanggil lama tidak mengirim apa pun, dan
    * perilakunya tidak berubah.
    */
-  const minta = (await req.json().catch(() => null)) as { lanjut?: unknown } | null;
+  const minta = (await req.json().catch(() => null)) as {
+    lanjut?: unknown;
+    tutup?: unknown;
+  } | null;
   const lanjut = minta?.lanjut === true;
+  /**
+   * `tutup: true` = "tutup bagian INI, jangan buka apa pun" (14 September 2026,
+   * keputusan HRD). Dipakai tombol Lanjut: kandidat dibawa ke LAYAR VIDEO bagian
+   * berikutnya dan waktunya baru berjalan saat ia menekan "Mulai bagian N" —
+   * sama persis dengan saat waktu bagiannya habis. Sebelumnya Lanjut memakai
+   * `lanjut: true`, yang langsung memulai bagian berikutnya dan melewati videonya.
+   */
+  const tutup = minta?.tutup === true;
 
   const guard = await resolveCandidateSession(params.token);
   if (!guard.ok) {
@@ -94,6 +105,38 @@ export async function POST(
   }
 
   const sekarang = new Date();
+
+  /**
+   * MENUTUP satu bagian yang sedang berjalan, tanpa memulai apa pun.
+   *
+   * Hanya bagian bernomor itu, dan hanya kalau memang masih berjalan — bagian
+   * yang sudah selesai atau belum dimulai tidak disentuh, dan permintaan kedua
+   * tidak berakibat apa pun. Aturan urutan (`bolehMulaiBagianCfit()`) tidak
+   * dilonggarkan sama sekali: memulai bagian berikutnya tetap lewat jalur biasa,
+   * dan jalur itu membaca bagian ini sudah SELESAI.
+   *
+   * Menutup lebih awal memang hak kandidat (tombol Lanjut, 11 September 2026);
+   * menutup lewat panggilan langsung ke API tidak memberi apa pun yang tidak
+   * bisa diberikan tombol itu — sisa waktunya justru hangus.
+   */
+  if (tutup) {
+    const berjalanIni = attempt.sections.find(
+      (s) => s.bagian === nomor && s.deadlineAt.getTime() > sekarang.getTime(),
+    );
+    if (berjalanIni) {
+      await prisma.attemptSection.update({
+        where: { id: berjalanIni.id },
+        data: { deadlineAt: sekarang },
+      });
+    }
+    return NextResponse.json({
+      ok: true,
+      bagian: nomor,
+      ditutup: berjalanIni !== undefined,
+      sekarangServer: sekarang.toISOString(),
+    });
+  }
+
   /**
    * Hanya simulasi REKAM VIDEO — di simulasi SAMA PERSIS waktunya berjalan
    * seperti kandidat, jadi bagiannya ditutup persis seperti milik kandidat

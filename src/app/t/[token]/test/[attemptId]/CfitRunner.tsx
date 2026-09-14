@@ -266,6 +266,57 @@ export default function CfitRunner({
    * berjalan" tetap menjaga jalur biasa, dan yang menutup bagian berjalan selalu
    * orang yang memang menekan tombolnya.
    */
+  /**
+   * Tombol LANJUT: menutup bagian yang sedang berjalan, lalu berhenti di LAYAR
+   * VIDEO bagian berikutnya (14 September 2026, keputusan HRD).
+   *
+   * Waktu bagian berikutnya baru berjalan saat kandidat menekan "Mulai bagian N"
+   * di layar itu — alur yang sama persis dengan saat waktu bagiannya habis.
+   * Sebelumnya Lanjut memanggil `mulaiBagian(n, true)`, yang langsung membuka
+   * bagian berikutnya: videonya terlewat, dan waktunya sudah berjalan sebelum
+   * kandidat sempat menontonnya.
+   */
+  async function tutupBagian(nomor: number) {
+    setMemulai(true);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/bagian/${nomor}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tutup: true }),
+      });
+      const body = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        sekarangServer?: string;
+        message?: string;
+        code?: string;
+      };
+      if (!res.ok || !body.ok) {
+        if (body.code === 'TIME_UP') {
+          finish('timeup');
+          return;
+        }
+        setNotice(body.message ?? 'Gagal menutup bagian ini. Coba lagi.');
+        return;
+      }
+      if (body.sekarangServer) {
+        geserJam.current = new Date(body.sekarangServer).getTime() - Date.now();
+      }
+      const kini = new Date(body.sekarangServer ?? Date.now());
+      // Batasnya dimajukan di layar juga — tanpa itu bagian ini masih terbaca
+      // BERJALAN sampai sync berikutnya, dan tombolnya tampak tidak bekerja.
+      setSesi((lama) =>
+        lama.map((s) =>
+          s.bagian === nomor && s.deadlineAt.getTime() > kini.getTime() ? { ...s, deadlineAt: kini } : s,
+        ),
+      );
+    } catch {
+      setNotice('Gagal menutup bagian ini. Periksa koneksi Anda, lalu coba lagi.');
+    } finally {
+      setMemulai(false);
+    }
+  }
+
   async function mulaiBagian(nomor: number, lanjut = false) {
     setMemulai(true);
     setNotice(null);
@@ -427,10 +478,12 @@ export default function CfitRunner({
     return (
       <LayarInstruksi
         testName={testName}
-        // Petunjuk umum tampil lagi sebelum bagian PERTAMA saja. Sempat dibuang
-        // 14 September 2026 lalu dikembalikan hari yang sama atas permintaan
-        // HRD — jangan dibuang lagi tanpa menanyakannya.
-        instructions={sudahAda === 0 ? instructions : null}
+        // Petunjuk TERTULIS tidak tampil di layar bagian (keputusan akhir HRD,
+        // 14 September 2026): layar ini tempat VIDEO instruksi bagiannya, dan
+        // naskah yang sama sudah dibaca di halaman sebelum "Mulai test sekarang".
+        // Sempat dibuang, dikembalikan, lalu dibuang lagi hari itu setelah
+        // videonya terpasang — jangan dikembalikan tanpa menanyakannya.
+        instructions={null}
         bagian={berikutnya}
         urutan={sudahAda + 1}
         jumlahBagian={bacaan.daftar.length}
@@ -508,7 +561,9 @@ export default function CfitRunner({
       );
       return;
     }
-    void mulaiBagian(bagianSesudahIni, true);
+    // Sama dengan kandidat sejak 14 September 2026: tutup bagian ini, lalu
+    // berhenti di layar video bagian berikutnya — video itu justru yang direkam.
+    void tutupBagian(nomorBerjalan);
   }
 
   /**
@@ -715,7 +770,9 @@ export default function CfitRunner({
                   type="button"
                   onClick={() => {
                     setTanyaLanjut(false);
-                    void mulaiBagian(bagianSesudahIni, true);
+                    // Menutup saja — kandidat dibawa ke layar video bagian
+                    // berikutnya, bukan langsung ke soalnya.
+                    void tutupBagian(nomorBerjalan);
                   }}
                   disabled={memulai}
                   className="rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
@@ -901,7 +958,9 @@ function LayarInstruksi({
           role="status"
           className="mb-4 rounded border border-slate-300 bg-slate-100 p-3 text-sm text-slate-700"
         >
-          Waktu bagian {baruSelesai} sudah habis. Bagian itu tertutup dan tidak bisa dibuka lagi.
+          {/* "Selesai", bukan "waktunya habis": sejak tombol Lanjut berhenti di
+              layar ini, bagian bisa selesai sebelum waktunya habis. */}
+          Bagian {baruSelesai} sudah selesai. Bagian itu tertutup dan tidak bisa dibuka lagi.
         </p>
       )}
 

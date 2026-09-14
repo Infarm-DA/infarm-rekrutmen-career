@@ -1204,12 +1204,21 @@ otomatis saat waktu habis tidak ikut berangkat, dan dilepas lagi kalau gagal.
 
 Empat hal yang jangan diubah tanpa membaca ini:
 
-- **Penutupannya HARUS DIMINTA TEGAS** — `lanjut: true` pada badan `POST
-  …/bagian/[nomor]`. Tombol "Mulai bagian ini" di layar instruksi **tidak**
-  mengirimnya, jadi `bolehMulaiBagianCfit()` tetap menjaga jalur itu apa adanya:
-  yang melompati bagian lewat panggilan langsung ke API tetap ditolak. Kalau
-  penutupannya dibuat tanpa syarat, satu permintaan yang menyebut nomor bagian
-  mana pun bisa menghanguskan bagian yang sedang berjalan.
+- **Lanjut MENUTUP bagian lalu berhenti di LAYAR VIDEO bagian berikutnya**
+  (14 September 2026, keputusan HRD) — lewat `tutup: true` pada badan `POST
+  …/bagian/[nomor]`, yang hanya memajukan batas bagian bernomor itu kalau
+  masih berjalan, tanpa memulai apa pun. Waktu bagian berikutnya baru berjalan
+  saat "Mulai bagian N" ditekan, alur yang sama dengan saat waktunya habis.
+  Sebelumnya Lanjut memakai `lanjut: true`, yang langsung membuka bagian
+  berikutnya: videonya terlewat dan waktunya sudah berjalan. **Jangan
+  kembalikan.** `lanjut: true` masih diterima route, tapi tidak ada tombol yang
+  mengirimnya lagi. Simulasi rekam video memakai jalur yang sama.
+- **Penutupannya HARUS DIMINTA TEGAS.** Tombol "Mulai bagian ini" di layar
+  instruksi **tidak** menutup apa pun, jadi `bolehMulaiBagianCfit()` tetap
+  menjaga jalur itu apa adanya: yang melompati bagian lewat panggilan langsung
+  ke API tetap ditolak. Kalau penutupannya dibuat tanpa syarat, satu permintaan
+  yang menyebut nomor bagian mana pun bisa menghanguskan bagian yang sedang
+  berjalan.
 - **Aturannya sendiri TIDAK dilonggarkan.** Yang berubah cuma keadaan yang
   dibacanya: bagian sebelumnya benar-benar sudah selesai saat
   `bolehMulaiBagianCfit()` membacanya. Hanya bagian bernomor **lebih kecil** yang
@@ -2217,8 +2226,9 @@ dikatakan: CARA waktunya berjalan.
 Bersamaan dengan itu (permintaan HRD yang sama): "Baca ulang petunjuk" di kaki
 Kraepelin dibuang; halaman awal CFIT tidak lagi menampilkan butir catatan di
 bawah naskahnya (naskahnya sudah memuat "Ringkasan" yang sama). Petunjuk umum
-di layar sebelum bagian pertama CFIT **sempat dibuang lalu dikembalikan** hari
-yang sama atas permintaan HRD — tetap tampil di sana, sebelum bagian 1 saja.
+TERTULIS di layar sebelum bagian pertama CFIT **dibuang** — sempat dikembalikan,
+lalu dibuang lagi hari yang sama setelah video instruksinya terpasang (keputusan
+akhir HRD). Layar bagian sekarang tempat videonya.
 
 Keputusan HRD 4 September 2026. Angka waktu sekarang **satu tempat saja**:
 hitungan mundur di halaman pengerjaannya. *(Sejak 14 September 2026 tempat itu
