@@ -8,6 +8,28 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 14 September 2026
 
+### Simulasi psikotes: dua mode, bawaannya "sama persis dengan kandidat"
+
+Diminta HRD supaya halaman simulasi bisa dipakai **meninjau apa yang
+benar-benar dilihat kandidat**, tanpa ada yang terlewat.
+
+| | Sama persis (bawaan) | Rekam video |
+|---|---|---|
+| Soal | seluruhnya, CFIT asli | dipotong, CFIT contoh |
+| Waktu & aba-aba Kraepelin | berjalan, menyala | mati |
+| Tombol tambahan | tidak ada | "Selesai latihan", "Lanjut ke bagian" |
+
+Ditambah pilihan **isi formulir data diri** atau **langsung ke daftar tes**.
+Kedua mode tetap tidak dihitung hasilnya dan tidak tercatat sebagai pelamar.
+
+- **Tanpa migrasi database** — mode dibaca dari batas waktu tiap tes
+  (`simulasiRekamVideo()`), jadi tidak ada urutan terbit yang bisa merusak
+  halaman kandidat.
+- Pilihan tes dijaga layar dan server (`periksaKodeSimulasi()`): mode sama
+  persis menolak soal contoh, mode rekam video menolak CFIT asli.
+- Simulasi lama tetap terbaca sebagai **rekam video**, persis seperti saat
+  dibuat.
+
 ### Kraepelin: naskah petunjuk HRD, dan tombol "← Soal sebelumnya" dibuang
 
 Petunjuk Kraepelin diganti **naskah HRD, apa adanya** (`prisma/seed.ts`). Satu

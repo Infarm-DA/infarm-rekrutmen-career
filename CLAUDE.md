@@ -1388,6 +1388,59 @@ Menghapus simulasi dijaga **dua** syarat: barisnya harus bertanda `simulasi`
 **dan** dibuat oleh orang yang menghapusnya. Tanpa yang pertama, satu id yang
 salah ketik menghapus sesi kandidat sungguhan beserta hasil tesnya.
 
+#### DUA MODE: sama persis (bawaan) dan rekam video (14 September 2026)
+
+Keputusan HRD. Seluruh penyimpangan di bawah — soal dipotong, CFIT contoh,
+waktu mati, aba-aba mati, tombol tambahan — dibuat demi **merekam video
+instruksi**, dan layar yang menyimpang tidak bisa dipakai meninjau layar yang
+asli. Sekarang HRD memilih:
+
+| | `SAMA_PERSIS` (bawaan) | `REKAM_VIDEO` |
+|---|---|---|
+| Soal | seluruhnya | dipotong |
+| CFIT | soal aslinya | `CFIT_CONTOH` |
+| Waktu | berjalan, sama dengan kandidat | tidak berjalan |
+| Aba-aba Kraepelin | menyala | mati |
+| "Selesai latihan" / "Lanjut ke bagian" (bagian terakhir) | tidak ada | ada |
+| Hasil dihitung | **tidak** | **tidak** |
+
+Ditambah pilihan **isi formulir data diri** atau **lewati**. Yang dilewati
+memasang baris `Candidate` pengganti ("Simulasi HRD (formulir dilewati)") dan
+`PROFILE_COMPLETED` saat sesinya dibuat — lewat `candidateId`, bukan
+pengecualian di halaman pembuka, supaya penjaga di jalur kandidat tidak punya
+jalan pintas. Barisnya tidak muncul di mana pun: daftar Kandidat dibaca dari
+sesi.
+
+**MODENYA TIDAK DISIMPAN SEBAGAI KOLOM**, dan itu disengaja. Ia dibaca dari
+`TestAttempt.durationSeconds` lewat `simulasiRekamVideo()` di
+`simulasi-soal.ts`: hanya mode rekam video yang memasang
+`DURASI_SIMULASI_DETIK` (30 hari), dan batas sepanjang itu memang arti "waktunya
+tidak berjalan". Kolom baru menuntut migrasi, dan kode yang terbit sebelum
+migrasinya membuat **setiap** pembacaan `test_sessions` gagal — termasuk halaman
+kandidat sungguhan. Konstantanya pindah ke `simulasi-soal.ts` karena sekarang ia
+juga penanda, dan `sessions.ts` mengekspornya kembali.
+
+Tiga hal yang jangan diubah tanpa membaca ini:
+
+- **Tiga tempat membaca `simulasiRekamVideo()`, bukan `session.simulasi`**:
+  halaman tes (pemotongan soal + `tanpaWaktu` ke lima runner), dan route mulai
+  bagian CFIT (penutupan bagian + batasnya). Yang tetap membaca `simulasi` apa
+  adanya: lewati penilaian (`candidate-session.ts`), pelonggaran `isActive`, dan
+  seluruh saringan pelamar — keduanya berlaku di kedua mode.
+- **Kandidat tidak mungkin terbaca rekam video**, apa pun batas waktunya: syarat
+  pertamanya `simulasi`. `cek:simulasi` menguncinya.
+- **Kode yang boleh dipilih diperiksa di layar DAN server**
+  (`periksaKodeSimulasi()`): sama persis menolak bank soal contoh, rekam video
+  menolak CFIT asli. Keduanya tidak gagal di mana pun kalau lolos — yang pertama
+  meninjau soal yang tidak pernah dilihat kandidat, yang kedua merekam bank soal
+  sungguhan ke video.
+
+Ongkos mode sama persis yang diterima: HRD yang meninjau CFIT melihat bank soal
+aslinya. HRD memang sudah membaca hasilnya; yang dijaga ketat hanya supaya bank
+soal itu **tidak terekam** ke video yang ditonton semua kandidat.
+
+Seluruh bagian di bawah ini sekarang berlaku untuk **mode rekam video saja**.
+
 #### DUA penyimpangan dari yang dikerjakan kandidat, dan hanya dua
 
 Ditetapkan HRD 8 September 2026. Aturannya `src/lib/simulasi-soal.ts`,

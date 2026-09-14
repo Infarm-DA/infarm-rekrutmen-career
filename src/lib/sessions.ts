@@ -5,21 +5,14 @@ import { isAttemptFinished } from './candidate-session';
 import { uidInterview } from './kalender';
 import { periksaAlasanBuka, periksaBukaKembali, periksaTanggalBuka } from './sesi-buka';
 import { paketLowongan } from './posisi';
+import { DURASI_SIMULASI_DETIK } from './simulasi-soal';
 
 /**
- * Umur attempt SIMULASI: 30 hari.
- *
- * Di simulasi tidak ada waktu yang berjalan (keputusan HRD, 8 September 2026) —
- * layar ini dipakai merekam video instruksi, dan rekaman yang terpotong karena
- * tesnya menutup sendiri harus diulang dari awal.
- *
- * Dikerjakan dengan MEMPERPANJANG batasnya, bukan dengan mematikan penjaganya.
- * `assertAttemptOpen()` adalah gerbang tunggal setiap request kandidat; menambah
- * cabang "kecuali simulasi" di sana berarti gerbang itu punya jalan pintas yang
- * suatu hari kena ke sesi yang bukan simulasi. Batas yang jauh mencapai hal yang
- * sama tanpa menyentuh satu baris pun aturannya.
+ * Umur attempt simulasi REKAM VIDEO — definisinya pindah ke `simulasi-soal.ts`
+ * (14 September 2026), karena sejak ada dua mode ia juga penanda modenya dan
+ * pembacanya harus murni. Diekspor kembali supaya pemanggil lama tidak berubah.
  */
-export const DURASI_SIMULASI_DETIK = 30 * 24 * 60 * 60;
+export { DURASI_SIMULASI_DETIK };
 
 export type CreateSessionInput = {
   /** Kode test URUT sesuai urutan pengerjaan, mis. ["DISC", "HOLLAND", "PAPI"]. */
@@ -44,6 +37,15 @@ export type CreateSessionInput = {
    * Yang mengisinya cuma halaman "Simulasi psikotes".
    */
   simulasi?: boolean;
+  /**
+   * Simulasi REKAM VIDEO: waktunya tidak berjalan. Hanya berarti kalau
+   * `simulasi` juga `true` — kandidat tidak pernah bisa sampai ke sini.
+   *
+   * Bawaannya `false`: simulasi yang tidak menyebutnya berjalan SAMA PERSIS
+   * dengan kandidat, dan itu arah yang aman — yang terburuk HRD kehabisan
+   * waktu, bukan meninjau layar yang tidak pernah dilihat siapa pun.
+   */
+  rekamVideo?: boolean;
 };
 
 /**
@@ -109,11 +111,12 @@ export async function createTestSession(input: CreateSessionInput) {
             // Durasi disalin sekarang supaya perubahan di TestDefinition nanti
             // tidak mengubah attempt yang sudah dibuat.
             //
-            // Pada SIMULASI batasnya dibuat sepanjang mungkin: HRD memakai layar
-            // ini untuk merekam video instruksi, dan rekaman yang terpotong di
-            // tengah karena tesnya menutup sendiri harus diulang dari awal.
-            // Lihat DURASI_SIMULASI_DETIK.
-            durationSeconds: input.simulasi
+            // Pada simulasi REKAM VIDEO batasnya dibuat sepanjang mungkin: HRD
+            // memakai layar itu untuk merekam video instruksi, dan rekaman yang
+            // terpotong di tengah karena tesnya menutup sendiri harus diulang
+            // dari awal. Batas ini sekaligus PENANDA modenya — lihat
+            // simulasiRekamVideo(). Simulasi SAMA PERSIS memakai batas kandidat.
+            durationSeconds: input.simulasi && input.rekamVideo
               ? DURASI_SIMULASI_DETIK
               : (input.durationOverrides?.[code] ?? def.durationSeconds),
           };

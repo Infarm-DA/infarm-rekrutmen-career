@@ -3,7 +3,7 @@ import { Prisma, TestType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { assertAttemptOpen, resolveCandidateSession, timeState } from '@/lib/candidate-session';
 import { bacaBagianCfit, bolehMulaiBagianCfit, keadaanBagianCfit } from '@/lib/cfit';
-import { DURASI_SIMULASI_DETIK } from '@/lib/sessions';
+import { DURASI_SIMULASI_DETIK, simulasiRekamVideo } from '@/lib/simulasi-soal';
 
 /**
  * Memulai satu bagian CFIT.
@@ -94,7 +94,12 @@ export async function POST(
   }
 
   const sekarang = new Date();
-  const simulasi = guard.session.simulasi;
+  /**
+   * Hanya simulasi REKAM VIDEO — di simulasi SAMA PERSIS waktunya berjalan
+   * seperti kandidat, jadi bagiannya ditutup persis seperti milik kandidat
+   * (14 September 2026). Aturannya `simulasiRekamVideo()`.
+   */
+  const simulasi = simulasiRekamVideo(guard.session.simulasi, attempt.durationSeconds);
 
   /**
    * Menekan "Lanjut" menutup bagian yang sedang berjalan.

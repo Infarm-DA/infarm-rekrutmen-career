@@ -21,10 +21,13 @@ import {
   batasiSoalSimulasi,
   batasSoalSimulasi,
   dipotongDiSimulasi,
+  DURASI_SIMULASI_DETIK,
   GANTI_DI_SIMULASI,
   KODE_CFIT_CONTOH,
   KODE_CONTOH,
   kodeUntukSimulasi,
+  periksaKodeSimulasi,
+  simulasiRekamVideo,
 } from '../src/lib/simulasi-soal';
 
 let lolos = 0;
@@ -143,6 +146,60 @@ console.log('\nBank soal contoh tidak pernah jadi tes sungguhan\n');
   for (const kode of KODE_CONTOH) {
     benar(`${kode} tidak ikut dipotong`, !dipotongDiSimulasi(kode));
   }
+}
+
+console.log('\nDua mode: sama persis dan rekam video\n');
+{
+  /**
+   * Mode dibaca dari batas waktu attempt, bukan kolom. Yang paling penting
+   * dikunci: KANDIDAT tidak pernah terbaca rekam video, apa pun batas waktunya —
+   * kalau terbaca, soalnya dipotong dan waktunya berhenti tanpa satu pun error.
+   */
+  benar(
+    'kandidat dengan batas 30 hari tetap BUKAN rekam video',
+    !simulasiRekamVideo(false, DURASI_SIMULASI_DETIK),
+  );
+  benar('kandidat biasa bukan rekam video', !simulasiRekamVideo(false, 480));
+  benar('simulasi sama persis (batas kandidat) bukan rekam video', !simulasiRekamVideo(true, 480));
+  benar('simulasi CFIT sama persis (45 menit) bukan rekam video', !simulasiRekamVideo(true, 2700));
+  benar('simulasi dengan batas 30 hari = rekam video', simulasiRekamVideo(true, DURASI_SIMULASI_DETIK));
+  benar(
+    'batas yang kelak dinaikkan tetap terbaca rekam video',
+    simulasiRekamVideo(true, DURASI_SIMULASI_DETIK * 2),
+  );
+  /**
+   * Batas tes kandidat terpanjang harus jauh di bawah penandanya. Kalau suatu
+   * hari ada tes kandidat sepanjang 30 hari, simulasi sama persis untuknya
+   * akan terbaca rekam video.
+   */
+  benar('penandanya jauh di atas lamanya tes mana pun (≥ 1 hari)', DURASI_SIMULASI_DETIK >= 86400);
+
+  /** Mode sama persis: soal TIDAK dipotong — `batasiSoalSimulasi` menerima `false`. */
+  const penuh = soal(90);
+  benar(
+    'sama persis: PAPI tetap 90 soal',
+    batasiSoalSimulasi(simulasiRekamVideo(true, 480), 'PAPI', penuh).length === 90,
+  );
+  benar(
+    'rekam video: PAPI dipotong 5',
+    batasiSoalSimulasi(simulasiRekamVideo(true, DURASI_SIMULASI_DETIK), 'PAPI', penuh).length === 5,
+  );
+
+  benar('sama persis: CFIT asli boleh', periksaKodeSimulasi('SAMA_PERSIS', ['CFIT', 'DISC']) === null);
+  benar(
+    'sama persis: soal contoh DITOLAK',
+    periksaKodeSimulasi('SAMA_PERSIS', [KODE_CFIT_CONTOH]) !== null,
+  );
+  benar(
+    'rekam video: soal contoh boleh',
+    periksaKodeSimulasi('REKAM_VIDEO', [KODE_CFIT_CONTOH, 'PAPI']) === null,
+  );
+  benar('rekam video: CFIT asli DITOLAK', periksaKodeSimulasi('REKAM_VIDEO', ['CFIT']) !== null);
+  benar(
+    'kedua mode: tes biasa boleh',
+    periksaKodeSimulasi('SAMA_PERSIS', ['KRAEPELIN_KOTAK']) === null &&
+      periksaKodeSimulasi('REKAM_VIDEO', ['KRAEPELIN_KOTAK']) === null,
+  );
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

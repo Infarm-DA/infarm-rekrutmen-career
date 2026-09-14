@@ -1,6 +1,12 @@
+import { SessionStatus } from '@prisma/client';
 import { prisma } from './prisma';
 import { createTestSession } from './sessions';
-import { KODE_CONTOH } from './simulasi-soal';
+import {
+  KODE_CONTOH,
+  periksaKodeSimulasi,
+  simulasiRekamVideo,
+  type ModeSimulasi,
+} from './simulasi-soal';
 
 /**
  * Simulasi psikotes untuk HRD (7 September 2026).
@@ -48,10 +54,24 @@ export async function mulaiSimulasi(args: {
   testCodes: string[];
   olehId: string;
   email: string | null;
+  /** Lihat `ModeSimulasi` di `simulasi-soal.ts`. */
+  mode: ModeSimulasi;
+  /**
+   * `false` → formulir data diri DILEWATI: sesinya langsung dianggap sudah
+   * mengisinya, jadi halaman pembuka tidak mengunci tesnya.
+   *
+   * Ada karena formulirnya bagian yang sama untuk semua tes — meninjaunya
+   * sekali sudah cukup, dan mengetik data karangan setiap kali mencoba satu tes
+   * cuma menambah langkah tanpa menambah satu keterangan pun.
+   */
+  isiFormulir: boolean;
 }) {
   if (args.testCodes.length === 0) {
     throw new SimulasiError('Pilih dulu test yang ingin dicoba.');
   }
+
+  const salahMode = periksaKodeSimulasi(args.mode, args.testCodes);
+  if (salahMode) throw new SimulasiError(salahMode);
 
   /**
    * Yang boleh dicoba: test yang AKTIF, ditambah bank soal CONTOH.
@@ -83,7 +103,30 @@ export async function mulaiSimulasi(args: {
     validForDays: BERLAKU_HARI,
     createdById: args.olehId,
     simulasi: true,
+    rekamVideo: args.mode === 'REKAM_VIDEO',
   });
+
+  /**
+   * Formulir dilewati: baris kandidat PENGGANTI dipasang sekarang.
+   *
+   * Lewat `candidateId`, bukan pengecualian di halaman pembuka — halaman itu
+   * dan halaman tes sama-sama mengunci tes sampai `candidateId` terisi, dan
+   * menambah cabang "kecuali simulasi" di jalur kandidat berarti penjaga itu
+   * punya jalan pintas. Baris ini tidak muncul di daftar mana pun: daftar
+   * Kandidat dibaca dari sesi, dan sesinya bertanda `simulasi`.
+   *
+   * Namanya menyebut dirinya sendiri, supaya kalau suatu hari barisnya terbaca
+   * di luar halaman ini, tidak ada yang mengira itu pelamar.
+   */
+  if (!args.isiFormulir) {
+    const kandidat = await prisma.candidate.create({
+      data: { fullName: 'Simulasi HRD (formulir dilewati)', email: args.email ?? '-' },
+    });
+    await prisma.testSession.update({
+      where: { id: session.id },
+      data: { candidateId: kandidat.id, status: SessionStatus.PROFILE_COMPLETED },
+    });
+  }
 
   return { sessionId: session.id, link };
 }
@@ -103,13 +146,21 @@ export async function daftarSimulasi(olehId: string) {
       candidate: { select: { fullName: true } },
       attempts: {
         orderBy: { sequence: 'asc' },
-        select: { status: true, testDefinition: { select: { code: true, name: true } } },
+        select: {
+          status: true,
+          durationSeconds: true,
+          testDefinition: { select: { code: true, name: true } },
+        },
       },
     },
   });
 
   return baris.map((s) => ({
     id: s.id,
+    /** Dibaca dari batas waktunya — lihat `simulasiRekamVideo()`. */
+    mode: (s.attempts.some((a) => simulasiRekamVideo(true, a.durationSeconds))
+      ? 'REKAM_VIDEO'
+      : 'SAMA_PERSIS') as ModeSimulasi,
     tokenId: s.tokenId,
     status: s.status,
     expiresAt: s.expiresAt.toISOString(),

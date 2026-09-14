@@ -6,7 +6,7 @@ import { bolehBukaAttempt, resolveCandidateSession, timeState } from '@/lib/cand
 import { bacaBagianCfit } from '@/lib/cfit';
 import { namaUntukKandidat } from '@/lib/nama-tes';
 import { terapkanSoalAcak } from '@/lib/kraepelin-soal';
-import { batasiSoalSimulasi } from '@/lib/simulasi-soal';
+import { batasiSoalSimulasi, simulasiRekamVideo } from '@/lib/simulasi-soal';
 import BelbinRunner from './BelbinRunner';
 import CfitRunner from './CfitRunner';
 import DiscRunner from './DiscRunner';
@@ -57,6 +57,16 @@ export default async function TestPage({
   const def = attempt.testDefinition;
 
   /**
+   * Simulasi REKAM VIDEO? Satu-satunya keadaan yang memotong soal, mematikan
+   * waktu, dan mematikan aba-aba (14 September 2026).
+   *
+   * BUKAN `guard.session.simulasi` apa adanya: simulasi SAMA PERSIS harus
+   * menampilkan layar kandidat tanpa satu pun penyimpangan — itulah gunanya
+   * mode itu ada. Kandidat selalu `false`. Aturannya `simulasiRekamVideo()`.
+   */
+  const rekamVideo = simulasiRekamVideo(guard.session.simulasi, attempt.durationSeconds);
+
+  /**
    * Soal yang benar-benar ditampilkan.
    *
    * Untuk KANDIDAT ini selalu `def.items` apa adanya — `batasiSoalSimulasi()`
@@ -69,7 +79,7 @@ export default async function TestPage({
    * hari adalah cabang yang menampilkan sembilan puluh soal di layar yang
    * mengatakan lima — tanpa satu pun error.
    */
-  const soal = batasiSoalSimulasi(guard.session.simulasi, def.code, def.items);
+  const soal = batasiSoalSimulasi(rekamVideo, def.code, def.items);
 
   /**
    * Nama yang DILIHAT KANDIDAT — bukan nama aslinya (4 September 2026).
@@ -163,7 +173,7 @@ export default async function TestPage({
     return (
       <KraepelinGridRunner
         token={params.token}
-        tanpaWaktu={guard.session.simulasi}
+        tanpaWaktu={rekamVideo}
         attemptId={attempt.id}
         testName={namaKandidat}
         instructions={def.instructions}
@@ -228,7 +238,7 @@ export default async function TestPage({
     return (
       <CfitRunner
         token={params.token}
-        tanpaWaktu={guard.session.simulasi}
+        tanpaWaktu={rekamVideo}
         attemptId={attempt.id}
         testName={namaKandidat}
         instructions={def.instructions}
@@ -302,7 +312,7 @@ export default async function TestPage({
     return (
       <PapiRunner
         token={params.token}
-        tanpaWaktu={guard.session.simulasi}
+        tanpaWaktu={rekamVideo}
         attemptId={attempt.id}
         testName={namaKandidat}
         instructions={def.instructions}
@@ -331,7 +341,7 @@ export default async function TestPage({
     return (
       <BelbinRunner
         token={params.token}
-        tanpaWaktu={guard.session.simulasi}
+        tanpaWaktu={rekamVideo}
         attemptId={attempt.id}
         testName={namaKandidat}
         instructions={def.instructions}
@@ -360,7 +370,7 @@ export default async function TestPage({
   return (
     <DiscRunner
       token={params.token}
-      tanpaWaktu={guard.session.simulasi}
+      tanpaWaktu={rekamVideo}
       attemptId={attempt.id}
       testName={namaKandidat}
       instructions={def.instructions}

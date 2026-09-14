@@ -52,6 +52,94 @@
  * cuma seratus tiga puluh kotak yang sama. Yang mengikat ketiga angka itu tetap
  * berlaku penuh untuk KANDIDAT, dan di sanalah ia memang harus berlaku.
  */
+/**
+ * DUA MODE SIMULASI (14 September 2026, keputusan HRD).
+ *
+ * | | `SAMA_PERSIS` (bawaan) | `REKAM_VIDEO` |
+ * |---|---|---|
+ * | Soal | seluruhnya | dipotong (`BATAS_SOAL`) |
+ * | CFIT | soal aslinya | bank soal contoh |
+ * | Waktu | berjalan, sama dengan kandidat | tidak berjalan |
+ * | Aba-aba Kraepelin | menyala | mati |
+ * | Tombol tambahan | tidak ada | "Selesai latihan", "Lanjut ke bagian" |
+ *
+ * `SAMA_PERSIS` ada supaya HRD bisa meninjau apa yang BENAR-BENAR dilihat
+ * kandidat — seluruh penyimpangan di bawah dibuat demi perekaman video, dan
+ * layar yang menyimpang tidak bisa dipakai memeriksa layar yang asli.
+ *
+ * Yang SAMA di kedua mode: hasilnya tidak dihitung, dan sesinya tidak pernah
+ * terhitung sebagai pelamar. Keduanya menempel pada `simulasi`, bukan pada
+ * modenya.
+ *
+ * **Modenya TIDAK disimpan sebagai kolom.** Ia dibaca dari batas waktu tiap
+ * attempt: `REKAM_VIDEO` memasang `DURASI_SIMULASI_DETIK`, dan batas sepanjang
+ * itu memang arti "waktunya tidak berjalan". Kolom baru menuntut migrasi, dan
+ * kode yang terbit sebelum migrasinya membuat SETIAP pembacaan sesi — termasuk
+ * halaman kandidat sungguhan — gagal. Lihat `simulasiRekamVideo()`.
+ */
+export type ModeSimulasi = 'SAMA_PERSIS' | 'REKAM_VIDEO';
+
+/**
+ * Umur attempt simulasi REKAM VIDEO: 30 hari.
+ *
+ * Tinggal di sini, bukan di `sessions.ts`, karena ia sekarang juga PENANDA
+ * modenya — dan pembacanya harus murni. `sessions.ts` mengekspornya kembali.
+ *
+ * Dikerjakan dengan MEMPERPANJANG batasnya, bukan dengan mematikan penjaganya.
+ * `assertAttemptOpen()` adalah gerbang tunggal setiap request kandidat; menambah
+ * cabang "kecuali simulasi" di sana berarti gerbang itu punya jalan pintas yang
+ * suatu hari kena ke sesi yang bukan simulasi.
+ */
+export const DURASI_SIMULASI_DETIK = 30 * 24 * 60 * 60;
+
+/**
+ * Attempt ini simulasi REKAM VIDEO? Kalau ya: soal dipotong, waktu tidak
+ * berjalan, aba-aba mati.
+ *
+ * `false` untuk kandidat — apa pun batas waktunya — dan `false` untuk simulasi
+ * SAMA PERSIS. Kandidat tidak mungkin sampai ke `true`, karena syarat
+ * pertamanya kolom `simulasi` yang hanya diisi halaman Simulasi psikotes.
+ *
+ * `>=`, bukan `===`: yang ditanyakan "batasnya sepanjang simulasi rekam atau
+ * tidak". Kalau suatu hari angkanya dinaikkan, attempt lama tetap terbaca benar.
+ */
+export function simulasiRekamVideo(simulasi: boolean, durationSeconds: number): boolean {
+  return simulasi && durationSeconds >= DURASI_SIMULASI_DETIK;
+}
+
+/**
+ * Kode yang boleh dipilih untuk mode ini — `null` kalau boleh, atau kalimat
+ * penolakannya.
+ *
+ * Diperiksa di layar DAN di server, karena di sini salah pilih tidak gagal di
+ * mana pun — ia cuma menampilkan hal yang keliru:
+ *
+ *   - `SAMA_PERSIS` + bank soal CONTOH → HRD meninjau soal yang tidak akan
+ *     pernah dilihat kandidat, padahal gunanya mode ini justru sebaliknya.
+ *   - `REKAM_VIDEO` + CFIT asli → bank soal sungguhan ikut terekam di video
+ *     instruksi yang ditonton semua kandidat.
+ */
+export function periksaKodeSimulasi(mode: ModeSimulasi, kode: string[]): string | null {
+  if (mode === 'SAMA_PERSIS') {
+    const contoh = kode.filter((k) => KODE_CONTOH.includes(k));
+    if (contoh.length > 0) {
+      return (
+        'Mode "sama persis" memakai soal yang dikerjakan kandidat, bukan soal contoh. ' +
+        'Pilih tes aslinya, atau pakai mode rekam video.'
+      );
+    }
+    return null;
+  }
+  const asli = kode.filter((k) => GANTI_DI_SIMULASI[k]);
+  if (asli.length > 0) {
+    return (
+      'Mode rekam video tidak boleh memakai soal CFIT yang asli — bank soalnya akan ikut ' +
+      'terekam. Pilih soal contohnya, atau pakai mode "sama persis".'
+    );
+  }
+  return null;
+}
+
 const BATAS_SOAL: Readonly<Record<string, number>> = {
   DISC: 5,
   PAPI: 5,
@@ -107,8 +195,8 @@ export function batasSoalSimulasi(kode: string): number | null {
  * Mengembalikan daftar yang SAMA (bukan salinan) kalau tidak ada yang dipotong,
  * supaya jalur kandidat tidak membayar apa pun untuk fitur yang bukan miliknya.
  */
-export function batasiSoalSimulasi<T>(simulasi: boolean, kode: string, soal: T[]): T[] {
-  if (!simulasi) return soal;
+export function batasiSoalSimulasi<T>(rekamVideo: boolean, kode: string, soal: T[]): T[] {
+  if (!rekamVideo) return soal;
   const batas = batasSoalSimulasi(kode);
   if (batas === null) return soal;
   return soal.slice(0, batas);

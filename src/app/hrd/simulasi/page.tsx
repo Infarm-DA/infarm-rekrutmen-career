@@ -2,7 +2,12 @@ import { prisma } from '@/lib/prisma';
 import { requireHrd } from '@/lib/guards';
 import { sebutanTesHrd } from '@/lib/nama-tes';
 import { daftarSimulasi } from '@/lib/simulasi';
-import { batasSoalSimulasi, GANTI_DI_SIMULASI, KODE_CONTOH } from '@/lib/simulasi-soal';
+import {
+  batasSoalSimulasi,
+  GANTI_DI_SIMULASI,
+  KODE_CONTOH,
+  periksaKodeSimulasi,
+} from '@/lib/simulasi-soal';
 import { PageHeader } from '../_ui/StatTile';
 import SimulasiPanel from './SimulasiPanel';
 
@@ -60,11 +65,15 @@ export default async function SimulasiPage() {
   const punyaContoh = new Set(
     semua.filter((t) => KODE_CONTOH.includes(t.code)).map((t) => t.code),
   );
-  const tests = semua.filter((t) => {
-    const gantinya = GANTI_DI_SIMULASI[t.code];
-    if (gantinya) return false;
-    return !KODE_CONTOH.includes(t.code) || punyaContoh.has(t.code);
-  });
+  /**
+   * Sejak ada dua mode (14 September 2026) pembuangan itu berlaku untuk mode
+   * REKAM VIDEO saja. Mode SAMA PERSIS justru menawarkan CFIT yang asli dan
+   * TIDAK menawarkan contohnya: gunanya meninjau yang benar-benar dilihat
+   * kandidat. Keduanya tetap tidak pernah berdampingan di satu mode.
+   */
+  const tests = semua.filter(
+    (t) => !KODE_CONTOH.includes(t.code) || punyaContoh.has(t.code),
+  );
 
   const simulasi = await daftarSimulasi(user.id);
 
@@ -107,6 +116,18 @@ export default async function SimulasiPage() {
            * satu pun cara membedakan keduanya di layar HRD.
            */
           contoh: KODE_CONTOH.includes(t.code),
+          /**
+           * Mode mana saja yang menawarkannya — aturannya `periksaKodeSimulasi()`,
+           * yang sama dengan yang dipakai server.
+           *
+           * CFIT asli di mode rekam video hanya ditolak kalau contohnya ADA;
+           * kalau belum diimpor, CFIT tidak ditawarkan di mode itu sama sekali —
+           * aturan lama yang tidak berubah.
+           */
+          diSamaPersis: periksaKodeSimulasi('SAMA_PERSIS', [t.code]) === null,
+          diRekamVideo:
+            periksaKodeSimulasi('REKAM_VIDEO', [t.code]) === null &&
+            !(GANTI_DI_SIMULASI[t.code] && !punyaContoh.has(GANTI_DI_SIMULASI[t.code])),
         }))}
         simulasi={simulasi}
       />
