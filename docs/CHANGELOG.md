@@ -6,6 +6,50 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ---
 
+## 14 September 2026
+
+### Kraepelin: naskah petunjuk HRD, dan tombol "← Soal sebelumnya" dibuang
+
+Petunjuk Kraepelin diganti **naskah HRD, apa adanya** (`prisma/seed.ts`). Satu
+kalimatnya — *"Jawaban yang telah dipilih tidak dapat diubah, dan Anda tidak
+dapat kembali ke soal sebelumnya"* — bertentangan dengan layar, yang sejak
+2 September punya tombol kembali. HRD memilih **kalimatnya**.
+
+- **Tombol "← Soal sebelumnya" dibuang.** Jawab dan PINDAH selalu maju tepat
+  satu soal. Membatalkan catatan 2 September di bawah.
+- **Server ikut menolak jawaban yang mengubah jawaban tersimpan** (409,
+  `JAWABAN_TERKUNCI`). Kiriman ulang yang isinya sama tetap diterima.
+
+Alasannya bukan kerapian: petunjuk dan layar yang saling membantah membuat
+sebagian kandidat memakai tombolnya dan sebagian tidak, padahal skala 1–7
+dibandingkan antar orang. **Kalau tombolnya diminta kembali**, kembalikan
+keduanya bersama naskahnya, dan pertahankan batas "sebatas aba-aba terakhir".
+
+Petunjuk di **database produksi** baru diperbarui sesudah perubahan layarnya
+terbit — kalau lebih dulu, kandidat membaca "tidak dapat kembali" di layar yang
+tombol kembalinya masih ada.
+
+### Undangan psikotes: email dan WhatsApp satu bunyi
+
+Naskah dari HRD. `naskahUndanganTesEmail()` sekarang memanggil `naskahTesWa()`
+apa adanya, jadi keduanya tidak bisa menyimpang lagi.
+
+- Email **berhenti menyebut nama asli tes** — kebocoran yang lama tercatat
+  belum dibereskan.
+- Tanggal batas diganti **"24 jam"** (arah selisih yang aman), dan **posisinya
+  disebut** lewat `sebutanPosisi()`.
+- `kirimUndanganTest()` menerima `posisi`, bukan `berlakuSampai`/`namaTest`.
+
+### Progress rekrutmen: tidak ada lagi batas pemuatan (11 September 2026)
+
+Angka tab dihitung server dari seluruh lamaran (`src/lib/hitung-tab.ts`), baris
+tiap tab diambil per halaman, dan tab yang dibuka tinggal di alamat (`?tab=`).
+`BATAS_BARU`, `BATAS_PROSES`, dan `BATAS_BARIS_CORONG` dibuang, bukan dinaikkan.
+Berpindah tab jadi berpindah halaman — ditukar dengan sadar, dan dipilih HRD.
+Rinciannya di `CLAUDE.md`.
+
+---
+
 ## 4 September 2026
 
 ### Halaman hasil user: sub-tab, dan tanpa kotak kuning

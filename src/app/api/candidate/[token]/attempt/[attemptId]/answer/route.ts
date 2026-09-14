@@ -261,6 +261,35 @@ export async function POST(
       return NextResponse.json({ message: 'Soal ini tidak punya kotak angka.' }, { status: 400 });
     }
 
+    /**
+     * JAWABAN YANG SUDAH TERSIMPAN TIDAK BISA DIUBAH (14 September 2026).
+     *
+     * Keputusan HRD, bersama naskah petunjuknya: "Jawaban yang telah dipilih
+     * tidak dapat diubah, dan Anda tidak dapat kembali ke soal sebelumnya."
+     * Tombol "← Soal sebelumnya" di layar ikut dibuang — tapi layar bukan yang
+     * menjaga: tanpa baris ini satu panggilan langsung ke API masih bisa
+     * mengganti jawaban yang sudah terkunci, termasuk menghapus penanda PINDAH
+     * yang ikut mengoreksi kedua skalanya.
+     *
+     * Kiriman yang ISINYA SAMA tetap diterima. Permintaan yang terkirim dua kali
+     * karena jaringan tersendat bukan pengubahan jawaban, dan menolaknya cuma
+     * membuat kandidat mengira jawabannya gagal tersimpan.
+     *
+     * Kodenya tersendiri supaya bisa dibedakan saat menelusuri. Runner diam
+     * saja atas 409 yang kodenya tidak dikenalnya, jadi kandidat tidak melihat
+     * pesan apa pun — memang tidak ada yang bisa ia lakukan di situ.
+     */
+    const lamaTersimpan = await prisma.rawResponse.findUnique({
+      where: { testAttemptId_testItemId: { testAttemptId: attempt.id, testItemId: item.id } },
+      select: { answer: true },
+    });
+    if (lamaTersimpan && JSON.stringify(lamaTersimpan.answer) !== JSON.stringify(grid.data)) {
+      return NextResponse.json(
+        { message: 'Jawaban soal ini sudah tersimpan dan tidak dapat diubah.', code: 'JAWABAN_TERKUNCI' },
+        { status: 409 },
+      );
+    }
+
     answer = grid.data;
   } else if (attempt.testDefinition.type === TestType.KRAEPELIN) {
     const kra = kraepelinAnswerSchema.safeParse(answer);

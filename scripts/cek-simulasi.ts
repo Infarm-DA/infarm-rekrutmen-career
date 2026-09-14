@@ -83,8 +83,8 @@ console.log('\nKraepelin dipotong 20\n');
 {
   /**
    * Dua puluh, bukan lima: yang diperagakan di Kraepelin bukan bentuk soalnya
-   * — kotak angkanya seragam — melainkan ritmenya (menjawab, menekan PINDAH,
-   * menengok soal sebelumnya), dan lima soal habis sebelum ritme itu terbentuk.
+   * — kotak angkanya seragam — melainkan ritmenya (menjawab dan menekan
+   * PINDAH), dan lima soal habis sebelum ritme itu terbentuk.
    */
   benar('KRAEPELIN_KOTAK: batasnya dua puluh', batasSoalSimulasi('KRAEPELIN_KOTAK') === 20);
   benar(

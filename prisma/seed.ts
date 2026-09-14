@@ -226,28 +226,39 @@ async function main() {
    * (`npm run tes:aktif`, importer), dan seed yang mengembalikannya diam-diam
    * akan mematikan test yang sedang dipakai.
    */
+  /**
+   * Petunjuk Kraepelin kotak — NASKAH HRD 14 September 2026, dipakai APA ADANYA.
+   *
+   * Menggantikan naskah susunan kami. Satu kalimatnya mengubah perilaku layar,
+   * dan keputusan itu diambil HRD setelah ketidaksesuaiannya diangkat:
+   *
+   *   "Jawaban yang telah dipilih tidak dapat diubah, dan Anda tidak dapat
+   *    kembali ke soal sebelumnya."
+   *
+   * Sebelumnya layar punya tombol "← Soal sebelumnya" (2 September 2026),
+   * sementara petunjuk lama sudah menulis kalimat yang sama — keduanya saling
+   * membantah sejak hari itu. Yang dipilih HRD: kalimatnya dipertahankan,
+   * tombolnya DIBUANG. Lihat `KraepelinGridRunner.tsx`.
+   *
+   * Kenapa tidak dibiarkan saling membantah: sebagian kandidat akan memakai
+   * tombolnya dan sebagian percaya petunjuk, jadi kesempatannya tidak sama —
+   * padahal skala Kecepatan & Ketelitian 1–7 dibandingkan antar orang.
+   */
   const petunjukKraepelinKotak =
-    'Pada setiap soal Anda akan melihat satu kotak berisi angka. Di dalamnya ada ' +
-    'angka bergaris BAWAH, angka bergaris ATAS, dan angka tanpa garis.\n\n' +
-    'Perhatikan dengan teliti: jumlahkan DUA angka yang bergaris BAWAH. Setiap soal ' +
-    'selalu punya tepat dua angka bergaris bawah. Angka bergaris atas hanya pengecoh ' +
-    'dan tidak ikut dijumlahkan.\n\n' +
-    'Jawabannya adalah angka TERAKHIR dari hasil penjumlahan. Kalau hasilnya satu ' +
-    'angka, itulah jawabannya — 3 + 4 = 7, jawab 7. Kalau hasilnya lebih dari satu ' +
-    'angka, ambil angka terakhirnya — 9 + 5 = 14, jawab 4.\n\n' +
-    'Kerjakan berurutan, secepat dan seteliti mungkin. Jawaban yang sudah dipilih ' +
-    'tidak bisa diubah dan Anda tidak bisa kembali ke soal sebelumnya.\n\n' +
-    'PENTING — TOMBOL PINDAH. Setiap 15 detik Anda akan MENDENGAR kata "pindah". ' +
-    'Begitu mendengarnya, tekan tombol PINDAH yang ada di sebelah kanan angka 9. Soal ' +
-    'yang sedang terbuka akan dilewati — itu memang seharusnya, bukan kesalahan Anda.\n\n' +
-    'PINDAH hanya bisa lewat tombolnya; tidak ada tombol papan ketik untuk itu.\n\n' +
-    'Pastikan suara perangkat Anda menyala sebelum memulai. Aba-abanya hanya terdengar, ' +
-    'tidak ada tanda apa pun di layar. Kalau tombol "Aktifkan suara aba-aba" muncul, ' +
-    'tekan tombol itu lebih dulu.\n\n' +
-    'Menekan TERLALU SEDIKIT maupun TERLALU BANYAK sama-sama mengurangi nilai. Ikuti ' +
-    'aba-abanya saja: jangan menekan sebelum terdengar, dan jangan melewatkannya.\n\n' +
-    'Tes berlangsung 8 menit dan berhenti sendiri. Soalnya memang lebih banyak daripada ' +
-    'yang bisa diselesaikan siapa pun, jadi jangan cemas kalau belum sampai soal terakhir.';
+    "Sebelum memulai, pastikan suara pada perangkat Anda telah aktif. Aba-aba akan disampaikan secara otomatis melalui suara dan tidak ditampilkan pada layar.\n" +
+    "\n" +
+    "Setiap soal menampilkan satu kotak berisi angka, terdiri dari angka bergaris bawah, angka bergaris atas, dan angka tanpa garis.\n" +
+    "\n" +
+    "Jumlahkan dua angka yang bergaris bawah. Setiap soal memiliki tepat dua angka bergaris bawah.\n" +
+    "Jawaban Anda adalah angka terakhir dari hasil penjumlahan. Sebagai contoh: 3 + 4 = 7, maka jawabannya adalah 7. Contoh lain: 9 + 5 = 14, maka jawabannya adalah 4.\n" +
+    "\n" +
+    "Kerjakan soal secara berurutan, dengan kecepatan dan ketelitian yang seimbang. Jawaban yang telah dipilih tidak dapat diubah, dan Anda tidak dapat kembali ke soal sebelumnya.\n" +
+    "\n" +
+    "PENTING — TOMBOL PINDAH.\n" +
+    "Setiap 15 detik, Anda akan mendengar aba-aba \"pindah\". Saat mendengarnya, segera tekan tombol PINDAH yang terletak di sebelah kanan angka 9. Perpindahan soal hanya dapat dilakukan melalui tombol ini; tidak tersedia opsi pindah melalui papan ketik.\n" +
+    "Menekan tombol PINDAH terlalu cepat maupun terlalu lambat akan sama-sama mengurangi nilai. Mohon tekan tombol hanya saat aba-aba terdengar.\n" +
+    "\n" +
+    "Tes berlangsung selama 8 menit dan akan berhenti secara otomatis. Jumlah soal memang dirancang lebih banyak dari yang dapat diselesaikan oleh peserta pada umumnya, sehingga wajar apabila Anda belum mencapai soal terakhir.";
 
   const kraepelinKotak = await prisma.testDefinition.upsert({
     where: { code_version: { code: 'KRAEPELIN_KOTAK', version: 1 } },

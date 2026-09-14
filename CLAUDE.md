@@ -875,9 +875,6 @@ Hal lain yang perlu diingat:
   terakhir membuat bingkainya tetap hijau setelah soalnya berganti, dan yang
   melihatnya mengira jawabannya belum berpindah. Warna sentuhnya diturunkan jadi
   abu, dan latar hijau saat disentuh sudah dibuang lebih dulu.
-
-  Cara ini juga yang membuat "kembali ke soal sebelumnya" ada gunanya: soal yang
-  ditengok ulang menampilkan jawaban yang benar-benar tersimpan untuknya.
 - **Tempo dihitung di browser** dari satu titik acuan `performance.now()`, bukan
   penambahan bertahap — penambahan bertahap menumpuk kesalahan kalau tab
   dipindah. `deadlineAt` server tetap batas luar, dan sengaja lebih longgar
@@ -911,25 +908,41 @@ Hal lain yang perlu diingat:
   Ketiadaannya **dikatakan** di layar, tidak didiamkan: yang mencari tombol
   kirim dan tidak menemukannya akan mengira halamannya belum termuat penuh, lalu
   menghabiskan waktunya mencari-cari.
-- **Boleh menengok soal sebelumnya, sebatas aba-aba terakhir** (2 September
-  2026, permintaan HRD — sebelumnya jawaban sama sekali tidak bisa diubah).
-  Menjawab ulang **menimpa** jawaban lama, tidak dihitung dua kali.
+- **TIDAK BISA KEMBALI ke soal sebelumnya, dan jawaban tidak bisa diubah**
+  (14 September 2026, keputusan HRD). Membatalkan "boleh menengok soal
+  sebelumnya, sebatas aba-aba terakhir" yang berlaku sejak 2 September 2026.
 
-  Batasnya bukan kerapian. Soal yang dipakai sebagai **penanda PINDAH** tidak
-  boleh dijawab lagi: ia mencatat kejadian sungguhan, dan penanda yang bisa
-  dihapus belakangan membuat jumlah pindah berhenti menggambarkan apa yang
-  terjadi — padahal jumlah itulah yang mengoreksi kedua skalanya. Dan kalau
-  kembalinya bebas sampai soal 1, letak tiap penanda jadi terbaca di layar,
-  yang sama saja dengan menampilkan "sudah N kali menekan".
+  Yang melahirkannya **naskah petunjuk HRD**, dipakai apa adanya di
+  `prisma/seed.ts`: "Jawaban yang telah dipilih tidak dapat diubah, dan Anda
+  tidak dapat kembali ke soal sebelumnya." Petunjuk lama sudah menulis kalimat
+  yang sama, sementara layar tetap punya tombol "← Soal sebelumnya" — keduanya
+  saling membantah sejak 2 September. Saat ketidaksesuaiannya diangkat, HRD
+  memilih **kalimatnya**, dan tombolnya dibuang.
 
-  Dari soal yang ditengok ulang, menjawab membawa kandidat **langsung ke soal
-  terdepan**, bukan satu langkah — kalau satu langkah, membetulkan satu jawaban
-  berarti menelusuri lagi seluruh soal yang sudah dikerjakan, dan waktu itu
-  terhitung sebagai waktu kerja.
+  Kenapa tidak dibiarkan saling membantah: sebagian kandidat memakai tombolnya
+  dan sebagian percaya petunjuk, jadi kesempatannya tidak sama — padahal skala
+  Kecepatan & Ketelitian 1–7 dibandingkan antar orang.
 
-  Tombolnya **berdiri sendiri di bawah**, tidak ikut di deret angka: deret itu
-  berdempetan karena memilih di antara tombol yang mirip adalah bagian dari yang
-  diukur, dan menengok soal sebelumnya bukan bagian dari itu.
+  Dua lapis, dan keduanya jangan dilepas:
+
+  | Lapis | Yang menjaga |
+  |---|---|
+  | layar | tombol kembali, `kembali()`, `terdepan`, dan `batasKembali` dibuang; jawab & PINDAH selalu maju tepat satu soal |
+  | **server** | route `answer` menolak jawaban Kraepelin kotak yang **mengubah** jawaban tersimpan (409, `JAWABAN_TERKUNCI`) |
+
+  Yang kedua itu yang benar-benar menjaga — panggilan langsung ke API tidak
+  melewati tombol mana pun. Kiriman ulang yang **isinya sama** tetap diterima:
+  permintaan yang terkirim dua kali karena jaringan tersendat bukan pengubahan
+  jawaban. Runner diam saja atas 409 berkode itu, jadi kandidat tidak melihat
+  pesan apa pun.
+
+  Penjagaan "soal penanda PINDAH tidak bisa dijawab" di `jawab()` **tetap
+  ada**, walau sekarang mustahil tercapai lewat layar.
+
+  **Kalau HRD suatu hari meminta tombol kembali lagi**, kembalikan KEDUA lapis
+  bersama naskah petunjuknya — dan pertahankan batas "sebatas aba-aba
+  terakhir": kembali yang bebas sampai soal 1 membuat letak tiap penanda
+  terbaca di layar, sama saja dengan menampilkan "sudah N kali menekan".
 - Soal yang kotaknya tidak memuat tepat dua angka bergaris bawah **dikeluarkan**
   dari hitungan beserta peringatan, bukan dianggap salah — itu cacat data, bukan
   kesalahan kandidat.
@@ -1395,9 +1408,8 @@ salinan. Kandidat yang mengerjakan 5 dari 90 blok PAPI menghasilkan profil yang
 tampak sah padahal tidak diturunkan dari tesnya, dan tidak ada error yang muncul.
 
 **Kraepelin 20, bukan 5** (8 September 2026 sore): yang diperagakan di sana
-bukan bentuk soalnya — kotak angkanya seragam — melainkan RITMENYA (menjawab,
-menekan PINDAH, menengok soal sebelumnya), dan lima soal habis sebelum ritme itu
-terbentuk.
+bukan bentuk soalnya — kotak angkanya seragam — melainkan RITMENYA (menjawab
+dan menekan PINDAH), dan lima soal habis sebelum ritme itu terbentuk.
 
 Catatan lama "Kraepelin sengaja TIDAK dipotong, karena ketiga angkanya saling
 mengikat (130 soal · 8 menit · 31 penanda)" **sudah tidak berlaku untuk

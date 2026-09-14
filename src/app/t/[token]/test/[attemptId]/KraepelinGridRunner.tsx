@@ -50,24 +50,23 @@ import { PenandaLatihan } from './PenandaLatihan';
  *     memegang batas luar lewat `deadlineAt`, dan jam server ikut disimpan pada
  *     tiap jawaban sehingga selisihnya bisa diperiksa di halaman hasil.
  *
- *  5. **Sekali dijawab langsung maju, TAPI boleh kembali** (2 September 2026,
- *     atas permintaan HRD). Sebelumnya jawaban sama sekali tidak bisa diubah.
+ *  5. **Sekali dijawab langsung maju, dan TIDAK BISA KEMBALI** (14 September
+ *     2026, keputusan HRD — membatalkan "boleh kembali sebatas aba-aba
+ *     terakhir" yang berlaku sejak 2 September 2026).
  *
- *     Kembalinya **dibatasi sampai aba-aba terakhir** — kandidat boleh menengok
- *     ulang soal-soal yang dikerjakannya sejak PINDAH terakhir ditekan, tidak
- *     lebih jauh. Batas itu bukan kerapian:
+ *     Yang melahirkannya naskah petunjuk HRD: "Jawaban yang telah dipilih tidak
+ *     dapat diubah, dan Anda tidak dapat kembali ke soal sebelumnya." Layar dan
+ *     petunjuk saling membantah sejak 2 September — petunjuk lama sudah menulis
+ *     kalimat itu sementara tombol "← Soal sebelumnya" tetap ada. HRD memilih
+ *     kalimatnya, dan tombolnya dibuang.
  *
- *       - Soal yang dipakai sebagai penanda PINDAH tidak boleh dijawab lagi. Ia
- *         mencatat satu kejadian sungguhan — kapan kandidat berpindah — dan
- *         penanda yang bisa dihapus belakangan berarti kandidat bisa membatalkan
- *         perpindahan yang sudah terlanjur, lalu jumlah pindahnya tidak lagi
- *         menggambarkan apa yang benar-benar terjadi.
- *       - Kalau kembalinya bebas sampai soal 1, letak tiap penanda jadi terbaca
- *         di layar — dan itu sama saja dengan menampilkan "sudah N kali menekan",
- *         keterangan yang sengaja tidak diberikan kepada kandidat.
+ *     Kenapa tidak dibiarkan saling membantah: sebagian kandidat akan memakai
+ *     tombolnya dan sebagian percaya petunjuk, jadi kesempatannya tidak sama —
+ *     padahal skala Kecepatan & Ketelitian 1–7 dibandingkan antar orang.
  *
- *     Menjawab ulang soal yang sudah dijawab MENIMPA jawabannya; ia tidak
- *     dihitung dua kali. Yang tersimpan tetap satu baris per soal.
+ *     **Server ikut menolak jawaban yang mengubah jawaban lama** (route
+ *     `answer`). Layar bukan yang menjaga: tanpa itu satu panggilan langsung ke
+ *     API masih bisa mengganti jawaban yang sudah terkunci.
  *
  *  6. **TIDAK ADA TOMBOL KIRIM** (2 September 2026, keputusan HRD — sebelumnya
  *     tombol "Berhenti & kirim" selalu tersedia). Tes berhenti sendiri saat
@@ -198,17 +197,6 @@ export default function KraepelinGridRunner({
   );
 
   const [idx, setIdx] = useState(mulaiDari);
-  /**
-   * Soal paling jauh yang sudah pernah dibuka. Dipakai supaya menekan "kembali"
-   * lalu menjawab tidak menyeret kandidat mengulang soal yang sudah dilewatinya:
-   * dari soal yang ditengok, ia kembali ke sini.
-   */
-  const [terdepan, setTerdepan] = useState(mulaiDari);
-  /**
-   * Soal paling awal yang masih boleh ditengok — soal pertama SESUDAH aba-aba
-   * terakhir yang ditanggapi. Lihat catatan 5 di kepala berkas.
-   */
-  const [batasKembali, setBatasKembali] = useState(mulaiDari);
   const [sisa, setSisa] = useState(Math.max(0, durasiTesDetik - terpakaiDetik));
   const [pesan, setPesan] = useState<string | null>(null);
   const [menutup, setMenutup] = useState(false);
@@ -220,9 +208,6 @@ export default function KraepelinGridRunner({
    * TERBUKA — bukan dari ingatan tentang penekanan terakhir — jadi ia mustahil
    * tertinggal di layar pada soal berikutnya. Keluhan HRD: soal baru tampak
    * seperti sudah dijawab karena tombolnya masih menyala.
-   *
-   * Ini juga yang membuat "kembali ke soal sebelumnya" ada gunanya: soal yang
-   * ditengok ulang menampilkan jawaban yang benar-benar tersimpan untuknya.
    */
   const [jawabanPer, setJawabanPer] = useState<Record<number, number>>({});
   /**
@@ -267,7 +252,7 @@ export default function KraepelinGridRunner({
    * Soal yang dipakai sebagai PENANDA perpindahan pada sesi ini.
    *
    * Hanya yang ditekan di layar ini — penanda dari sesi sebelumnya tidak perlu
-   * ikut, karena soal-soal itu sudah di luar batas kembali sejak awal.
+   * ikut, karena soal-soal itu sudah terlewati sejak awal.
    */
   const penanda = useRef(new Set<number>());
 
@@ -564,17 +549,13 @@ export default function KraepelinGridRunner({
       if (!item || menutup || sekarang < jedaSampai.current) return;
 
       /**
-       * Soal yang dipakai sebagai penanda PINDAH tidak bisa dijawab, walau
-       * kandidat kembali ke sana. Penanda mencatat kejadian sungguhan, dan
-       * penanda yang bisa dihapus belakangan membuat jumlah pindah berhenti
-       * menggambarkan apa yang terjadi. Sekarang ini mustahil tercapai lewat
-       * layar — batas kembali berhenti tepat sesudah penanda terakhir — tapi
-       * penjagaannya tetap ada, karena batas itu bisa berubah suatu hari.
+       * Soal yang dipakai sebagai penanda PINDAH tidak bisa dijawab. Sejak tombol
+       * kembali dibuang (14 September 2026) ini mustahil tercapai lewat layar —
+       * soal yang terbuka selalu yang belum disentuh — tapi penjagaannya tetap
+       * ada: penanda mencatat kejadian sungguhan, dan yang bisa dihapus
+       * belakangan membuat jumlah pindah berhenti menggambarkan apa yang terjadi.
        */
       if (penanda.current.has(item.itemNumber)) return;
-
-      /** Menjawab ulang MENIMPA; yang bertambah cuma yang belum pernah dijawab. */
-      const baru = !terpakai.current.has(item.itemNumber);
 
       terpakai.current.add(item.itemNumber);
       jedaSampai.current = sekarang + JEDA_KLIK_MS;
@@ -584,21 +565,15 @@ export default function KraepelinGridRunner({
       setJawabanPer((lama) => ({ ...lama, [item.itemNumber]: nilai }));
 
       /**
-       * Maju seketika. Menundanya, walau seperempat detik, ikut terhitung
-       * sebagai waktu kerja pada test yang mengukur kecepatan.
-       *
-       * Dari soal yang sedang DITENGOK ULANG, majunya langsung ke soal terdepan
-       * — bukan satu langkah. Kalau satu langkah, membetulkan satu jawaban lama
-       * berarti menelusuri lagi seluruh soal yang sudah dikerjakan, dan waktu
-       * itu terhitung sebagai waktu kerja.
+       * Maju seketika, selalu SATU soal. Menundanya, walau seperempat detik, ikut
+       * terhitung sebagai waktu kerja pada test yang mengukur kecepatan.
        */
-      const berikut = idx < terdepan ? terdepan : idx + 1;
+      const berikut = idx + 1;
       idxRef.current = berikut;
       setIdx(berikut);
-      setTerdepan((t) => Math.max(t, berikut));
       masukSoalPada.current = sekarang;
     },
-    [idx, item, menutup, siapkanAudio, simpan, terdepan],
+    [idx, item, menutup, siapkanAudio, simpan],
   );
 
   /**
@@ -622,33 +597,12 @@ export default function KraepelinGridRunner({
     siapkanAudio();
 
     void simpan(item, { pindah: true }, Math.round(sekarang - masukSoalPada.current));
-    /**
-     * PINDAH selalu dari soal terdepan, dan ia MENUTUP soal-soal sebelumnya:
-     * batas kembali maju ke soal sesudah penandanya. Bagian yang sudah lewat
-     * tidak bisa ditengok lagi — sama seperti tes manual, tempat pengawas sudah
-     * menyuruh pindah kolom.
-     */
-    const berikut = Math.max(idx, terdepan) + 1;
+    /** Maju satu soal — soal yang barusan hangus jadi penanda. */
+    const berikut = idx + 1;
     idxRef.current = berikut;
     setIdx(berikut);
-    setTerdepan(berikut);
-    setBatasKembali(berikut);
     masukSoalPada.current = sekarang;
-  }, [idx, item, menutup, siapkanAudio, simpan, terdepan]);
-
-  /**
-   * Menengok soal sebelumnya. Tidak menyimpan apa pun dan tidak mengubah
-   * jawaban — yang mengubah cuma menekan angkanya lagi.
-   */
-  const kembali = useCallback(() => {
-    if (menutup) return;
-    setIdx((i) => {
-      const tujuan = Math.max(batasKembali, i - 1);
-      idxRef.current = tujuan;
-      return tujuan;
-    });
-    masukSoalPada.current = performance.now();
-  }, [batasKembali, menutup]);
+  }, [idx, item, menutup, siapkanAudio, simpan]);
 
   /**
    * Angka 0–9 pada papan ketik tetap bisa dipakai menjawab.
@@ -839,27 +793,15 @@ export default function KraepelinGridRunner({
                 PINDAH
               </button>
             </div>
-            {/* Tombol kembali BERDIRI SENDIRI di bawah, bukan ikut di deret
-                angka. Deret itu sengaja berdempetan karena memilih di antara
-                tombol yang mirip adalah bagian dari yang diukur — dan menengok
-                soal sebelumnya bukan bagian dari itu. Salah tekan di sana
-                justru membuang soal yang sedang dikerjakan. */}
-            <div className="mt-3 flex items-center justify-center">
-              <button
-                type="button"
-                onClick={kembali}
-                disabled={menutup || idx <= batasKembali}
-                className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-600 transition hover:border-slate-500 disabled:opacity-40"
-              >
-                ← Soal sebelumnya
-              </button>
-            </div>
-
+            {/* Tombol "← Soal sebelumnya" DIBUANG (14 September 2026, keputusan
+                HRD). Petunjuknya menyatakan jawaban tidak dapat diubah dan soal
+                sebelumnya tidak dapat dibuka; tombol yang tetap ada membuat
+                sebagian kandidat memakainya dan sebagian tidak. Lihat catatan 5
+                di kepala berkas. */}
             <p className="mt-2 text-center text-xs text-slate-500">
               Jawaban bisa juga ditekan lewat angka <span className="font-mono">0</span>–
               <span className="font-mono">9</span> di papan ketik. PINDAH hanya lewat tombolnya.
-              Anda boleh menengok kembali soal yang baru dikerjakan dan mengubah jawabannya;
-              yang sudah lewat dari aba-aba terakhir tidak bisa dibuka lagi.
+              Jawaban yang sudah dipilih tidak dapat diubah.
             </p>
           </section>
         </>
