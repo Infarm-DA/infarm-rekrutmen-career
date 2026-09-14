@@ -201,6 +201,7 @@ npm run cek:hasil-user       # periksa aturan kirim hasil ke user, TANPA databas
 npm run cek:surat            # periksa penyusun HTML surat, TANPA database
 npm run cek:simulasi         # periksa aturan soal di halaman simulasi, TANPA database
 npm run cek:video            # periksa aturan video instruksi (Supabase Storage), TANPA database
+npm run periksa:video        # BACA bucket Supabase: kunci, bucket, nama berkas, tautan — butuh SUPABASE_* di .env
 npm run cek:mail -- --kirim alamat@anda   # kirim surat percobaan sungguhan
 
 npm run verify:disc          # uji engine dengan data asli, TANPA database
