@@ -8,6 +8,7 @@ import type { LineProfile } from '../../../results/[resultId]/DiscProfile';
 import type { BelbinRole, BelbinTopRole } from '../../../results/[resultId]/BelbinProfile';
 import PrintButton from './PrintButton';
 import { sebutanTesHrd } from '@/lib/nama-tes';
+import { bacaKategoriCfit } from '@/lib/cfit-kategori';
 
 export const dynamic = 'force-dynamic';
 
@@ -207,6 +208,8 @@ function RingkasanCfit({ summary }: { summary: Record<string, unknown> }) {
   const iq = typeof summary.iq === 'number' ? summary.iq : null;
   const iqTeks = typeof summary.iqTeks === 'string' ? summary.iqTeks : null;
   const benar = Number(summary.benar ?? 0);
+  // Skor "80/90" + kategori HRD — fungsi yang sama dengan kartu hasil.
+  const bacaan = bacaKategoriCfit({ iq, iqTeks });
   const bagian = (Array.isArray(summary.bagian) ? summary.bagian : []) as Array<{
     nomor: number;
     label: string;
@@ -230,7 +233,7 @@ function RingkasanCfit({ summary }: { summary: Record<string, unknown> }) {
                   : 'font-mono text-3xl font-semibold text-slate-300'
             }
           >
-            {iq ?? iqTeks ?? '—'}
+            {bacaan?.skor ?? '—'}
           </span>
         </p>
         <p className="text-sm text-slate-600">
@@ -238,6 +241,18 @@ function RingkasanCfit({ summary }: { summary: Record<string, unknown> }) {
           {Number(summary.kosong ?? 0)} tidak dijawab dari {Number(summary.jumlahSoal ?? 0)} soal
         </p>
       </div>
+
+      {bacaan?.kategori ? (
+        <div className="mt-2">
+          <p className="text-sm font-semibold text-slate-800">
+            {bacaan.kategori.label}{' '}
+            <span className="font-normal text-slate-500">· IQ {bacaan.kategori.rentang}</span>
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-slate-600">
+            {bacaan.kategori.interpretasi}
+          </p>
+        </div>
+      ) : null}
 
       {iq === null && (
         <p className="mt-1 text-xs text-amber-700">

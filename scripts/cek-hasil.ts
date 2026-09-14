@@ -13,6 +13,13 @@
  */
 
 import { bolehDibandingkan, ringkasHasil } from '../src/lib/hasil-ringkas';
+import {
+  AMBANG_CFIT,
+  CATATAN_CFIT,
+  KATEGORI_CFIT,
+  bacaKategoriCfit,
+  kategoriCfit,
+} from '../src/lib/cfit-kategori';
 
 let lolos = 0;
 let gagal = 0;
@@ -34,7 +41,8 @@ sama(
   'IQ berupa angka',
   ringkasHasil('CFIT', { iq: 112, iqTeks: 'IQ 112', benar: 31, jumlahSoal: 50 }),
   [
-    { label: 'IQ', nilai: '112' },
+    // Ambang & kategori HRD sejak 14 September 2026.
+    { label: 'IQ', nilai: '112/90 (High Average / Di atas Rata-Rata)' },
     { label: 'Benar', nilai: '31 dari 50' },
   ],
 );
@@ -45,7 +53,7 @@ sama(
   'IQ berupa batas ditulis apa adanya',
   ringkasHasil('CFIT', { iq: null, iqTeks: 'di bawah IQ 55', benar: 4, jumlahSoal: 50 }),
   [
-    { label: 'IQ', nilai: 'di bawah IQ 55' },
+    { label: 'IQ', nilai: 'di bawah IQ 55/90 (Mentally Defective (Sangat Rendah))' },
     { label: 'Benar', nilai: '4 dari 50' },
   ],
 );
@@ -62,6 +70,67 @@ sama(
 sama('summary kosong tidak mengarang apa pun', ringkasHasil('CFIT', {}), [
   { label: 'IQ', nilai: '—' },
 ]);
+
+console.log('\nCFIT — kategori & ambang HRD (14 September 2026):');
+{
+  // Berkas datanya sendiri. Kalau salah satu ini gagal, yang keliru berkasnya —
+  // bukan pemeriksaannya.
+  sama('ambangnya 90', AMBANG_CFIT, 90);
+  sama('delapan kategori', KATEGORI_CFIT.length, 8);
+  sama('empat catatan penting', CATATAN_CFIT.length, 4);
+  sama(
+    'hanya kategori TERAKHIR yang tanpa batas bawah',
+    KATEGORI_CFIT.map((k) => k.batasBawah === null),
+    [false, false, false, false, false, false, false, true],
+  );
+  const batas = KATEGORI_CFIT.flatMap((k) => (k.batasBawah === null ? [] : [k.batasBawah]));
+  sama(
+    'batas bawah urut dari tertinggi, tanpa kembar',
+    batas,
+    [...new Set(batas)].sort((a, b) => b - a),
+  );
+  sama(
+    'setiap kategori punya label, rentang, dan interpretasi',
+    KATEGORI_CFIT.every((k) => k.label.trim() && k.rentang.trim() && k.interpretasi.trim()),
+    true,
+  );
+
+  // Batas tiap kategori, dari kedua sisinya. 170 dikonfirmasi HRD masuk Genius —
+  // naskahnya menulis ">170" dan "140–169", dan celah itu yang dikunci di sini.
+  const label = (iq: number) => kategoriCfit(iq)?.label ?? null;
+  sama('183 → Genius', label(183), 'Genius / Jenius');
+  sama('170 → Genius (celah naskah HRD)', label(170), 'Genius / Jenius');
+  sama('169 → Very Superior', label(169), 'Very Superior / Sangat Cerdas');
+  sama('140 → Very Superior', label(140), 'Very Superior / Sangat Cerdas');
+  sama('139 → Superior', label(139), 'Superior / Cerdas');
+  sama('120 → Superior', label(120), 'Superior / Cerdas');
+  sama('119 → High Average', label(119), 'High Average / Di atas Rata-Rata');
+  sama('110 → High Average', label(110), 'High Average / Di atas Rata-Rata');
+  sama('109 → Average', label(109), 'Average / Rata-Rata');
+  sama('90 → Average (tepat di ambang)', label(90), 'Average / Rata-Rata');
+  sama('89 → Low Average', label(89), 'Low Average / Di bawah Rata-Rata');
+  sama('80 → Low Average', label(80), 'Low Average / Di bawah Rata-Rata');
+  sama('79 → Borderline', label(79), 'Borderline (Ambang Batas)');
+  sama('70 → Borderline', label(70), 'Borderline (Ambang Batas)');
+  sama('69 → Mentally Defective', label(69), 'Mentally Defective (Sangat Rendah)');
+  sama('55 → Mentally Defective', label(55), 'Mentally Defective (Sangat Rendah)');
+
+  // Contoh yang disebut HRD sendiri.
+  sama('contoh HRD: 80 ditulis 80/90', bacaKategoriCfit({ iq: 80, iqTeks: 'IQ 80' })?.skor, '80/90');
+
+  // Batas ikut kategori ujungnya; bunyi yang tidak dikenal TIDAK ditebak.
+  sama(
+    'di atas IQ 183 → Genius',
+    bacaKategoriCfit({ iq: null, iqTeks: 'di atas IQ 183' })?.kategori?.label,
+    'Genius / Jenius',
+  );
+  sama(
+    'batas berbunyi asing → skor tetap, kategori kosong',
+    bacaKategoriCfit({ iq: null, iqTeks: 'entah apa' }),
+    { skor: 'entah apa/90', kategori: null },
+  );
+  sama('tanpa angka & tanpa batas → tidak ada bacaan', bacaKategoriCfit({ iq: null, iqTeks: null }), null);
+}
 
 console.log('\nKraepelin — dua bentuk, tidak boleh tertukar:');
 

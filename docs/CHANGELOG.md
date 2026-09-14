@@ -8,6 +8,39 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 14 September 2026
 
+### Progress rekrutmen: saringan posisi di kolom Posisi
+
+- Kepala kolom **Posisi** di setiap tab kini berupa pemilih: semua posisi, satu
+  lowongan, atau **Belum dipetakan**.
+- **Angka tiap tab dan jumlah halaman ikut tersaring**, karena saringannya
+  dikerjakan server — bukan cuma baris yang terlihat.
+- Saringan tetap berlaku saat berpindah tab, tersimpan di alamat (bisa disalin
+  / di-bookmark). Mengganti saringan kembali ke halaman satu dan mengosongkan
+  centangan tindakan massal.
+
+### CFIT: ambang 90, kategori, dan interpretasi HRD
+
+- IQ ditulis bersama ambangnya: **80/90**, disertai kategori (mis. *Low Average
+  / Di bawah Rata-Rata*) dan kalimat interpretasinya.
+- Empat **Catatan Penting untuk Pembaca Hasil (HRD & Leader)** tampil di kartu
+  hasil — termasuk di halaman hasil yang dikirim ke user.
+- IQ 170 masuk **Genius** (dikonfirmasi). Hasil "di bawah IQ 55" masuk kategori
+  terbawah, "di atas IQ 183" masuk Genius.
+- Isinya berkas data `prisma/data/cfit-kategori.json`; berlaku juga untuk
+  hasil lama tanpa hitung ulang.
+
+### Kraepelin: kotak soal mengikuti aturan lembar HRD (v2)
+
+- **Angka 0 boleh muncul** di kotak.
+- **Dua angka bergaris bawah tidak pernah bersebelahan** atas-bawah atau
+  kiri-kanan (serong tetap boleh).
+- Soal tetap diacak per kandidat; kunci tetap angka satuan dari jumlahnya.
+- **Hanya untuk tes yang dimulai sesudah terbit.** Kandidat yang sudah memulai
+  atau selesai tetap dinilai dari kotak lama yang mereka lihat — versinya
+  ditandai tanda benih (negatif = v2), tanpa migrasi database.
+- Belum dicocokkan: apakah tabel norma Kecepatan & Ketelitian masih sesuai
+  dengan aturan baru.
+
 ### Layar tes kandidat: tanpa angka waktu, tanpa petunjuk ganda
 
 Permintaan HRD.

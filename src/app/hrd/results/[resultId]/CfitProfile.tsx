@@ -19,6 +19,8 @@
  * Server component: tidak ada yang perlu berubah setelah halaman terbuka.
  */
 
+import { AMBANG_CFIT, CATATAN_CFIT, bacaKategoriCfit } from '@/lib/cfit-kategori';
+
 export type BagianCfit = {
   nomor: number;
   label: string;
@@ -69,6 +71,12 @@ export function CfitProfile({
   normaNama: string | null;
   normaVersi: number | null;
 }) {
+  /**
+   * Kategori & interpretasi HRD (14 September 2026) — dihitung dari angka yang
+   * sama dengan yang tampil, lihat `src/lib/cfit-kategori.ts`.
+   */
+  const bacaan = bacaKategoriCfit({ iq, iqTeks: iqBerupaBatas ? iqTeks : null });
+
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-5">
       <div className="flex flex-wrap items-start gap-6">
@@ -81,9 +89,14 @@ export function CfitProfile({
           {iq !== null ? (
             <p className="mt-1 font-mono text-5xl font-semibold tabular-nums text-brand-700">
               {iq}
+              {/* Ambang batas HRD ditulis di sebelahnya — "80/90". */}
+              <span className="text-2xl text-slate-400">/{AMBANG_CFIT}</span>
             </p>
           ) : iqBerupaBatas ? (
-            <p className="mt-1 font-mono text-3xl font-semibold text-brand-700">{iqTeks}</p>
+            <p className="mt-1 font-mono text-3xl font-semibold text-brand-700">
+              {iqTeks}
+              <span className="text-xl text-slate-400">/{AMBANG_CFIT}</span>
+            </p>
           ) : (
             <p className="mt-1 font-mono text-5xl font-semibold tabular-nums text-slate-300">—</p>
           )}
@@ -109,6 +122,18 @@ export function CfitProfile({
           <Angka label="Tidak dijawab" nilai={kosong} />
         </dl>
       </div>
+
+      {bacaan?.kategori ? (
+        <div className="mt-4 rounded-lg border border-brand-300 bg-brand-50 p-4">
+          <p className="text-sm font-semibold text-brand-900">
+            {bacaan.kategori.label}{' '}
+            <span className="font-normal text-brand-700">· IQ {bacaan.kategori.rentang}</span>
+          </p>
+          <p className="mt-1 text-sm leading-relaxed text-slate-700">
+            {bacaan.kategori.interpretasi}
+          </p>
+        </div>
+      ) : null}
 
       <p className="mt-4 text-xs text-slate-500">
         Dari {jumlahSoal} soal, {dapatDinilai} bisa dinilai. IQ dihitung dari{' '}
@@ -192,6 +217,19 @@ export function CfitProfile({
           </div>
         </div>
       )}
+
+      {/* Catatan HRD untuk pembaca hasil, apa adanya. Ikut tampil di halaman
+          user (/u/) — kalimatnya memang ditujukan kepada HRD & Leader. */}
+      <div className="mt-5 border-t border-slate-100 pt-4">
+        <h3 className="mb-2 text-sm font-semibold">
+          Catatan penting untuk pembaca hasil (HRD &amp; Leader)
+        </h3>
+        <ol className="list-decimal space-y-1 pl-5 text-xs leading-relaxed text-slate-600">
+          {CATATAN_CFIT.map((c, i) => (
+            <li key={i}>{c}</li>
+          ))}
+        </ol>
+      </div>
 
       <p className="mt-4 text-xs text-slate-400">
         {normaNama

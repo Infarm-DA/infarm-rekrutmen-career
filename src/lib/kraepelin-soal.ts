@@ -111,11 +111,105 @@ export function soalKraepelinGrid(benih: number, jumlah: number): KotakSoal[] {
  *
  * Sengaja `Math.random()` di SINI, dan hanya di sini: yang perlu tidak
  * ditebak adalah benihnya, sedangkan penyusun kotaknya justru wajib
- * deterministik. Rentangnya 1..2^31-1 supaya muat di kolom `Int` Postgres dan
- * tidak pernah nol (xorshift dengan benih nol berhenti bergerak).
+ * deterministik. Rentangnya −(2^31−1)..−1 supaya muat di kolom `Int` Postgres
+ * dan tidak pernah nol (xorshift dengan benih nol berhenti bergerak).
+ *
+ * NEGATIF sejak 14 September 2026 — tandanya penanda aturan v2. Benih yang
+ * dibuat sebelumnya positif (1..2^31−1) dan tetap disusun dengan aturan v1.
  */
 export function benihBaru(): number {
-  return 1 + Math.floor(Math.random() * 2_147_483_646);
+  // NEGATIF: penanda aturan v2 (14 September 2026). Lihat `soalDariBenih()`.
+  return -(1 + Math.floor(Math.random() * 2_147_483_646));
+}
+
+/**
+ * Penyusun kotak ATURAN v2 — aturan lembar soal HRD (14 September 2026).
+ *
+ * Yang berubah dari v1, dan HANYA ini:
+ *
+ *   1. **Angka 0 boleh muncul** (0–9, bukan 1–9).
+ *   2. **Dua angka bergaris bawah TIDAK BOLEH BERSEBELAHAN** atas-bawah maupun
+ *      kiri-kanan. Bersebelahan SERONG tetap boleh — HRD hanya menyebut dua arah
+ *      itu, dan menambah larangan yang tidak disebut berarti mengarang aturan.
+ *
+ * Yang TIDAK berubah, karena HRD tidak menyebutnya: ukuran 5×5, tepat dua garis
+ * bawah, empat pengecoh bergaris atas, pengecoh boleh di sebelah mana pun, dan
+ * dua angka bergaris bawah boleh sama.
+ *
+ * Fungsi tersendiri, BUKAN mengubah `soalKraepelinGrid()`: kotak v1 disusun
+ * ulang dari benih setiap kali hasilnya dihitung, jadi mengubah fungsi itu
+ * membuat hasil kandidat lama dinilai terhadap kotak yang tidak pernah mereka
+ * lihat — tanpa satu pun error.
+ */
+export function soalKraepelinGridV2(benih: number, jumlah: number): KotakSoal[] {
+  const rnd = acak(benih);
+  const hasil: KotakSoal[] = [];
+
+  for (let n = 0; n < jumlah; n++) {
+    const kotak: number[][] = [];
+    for (let b = 0; b < BARIS_KOTAK; b++) {
+      kotak.push(Array.from({ length: KOLOM_KOTAK }, () => Math.floor(rnd() * 10)));
+    }
+
+    const semuaSel = Array.from({ length: BARIS_KOTAK * KOLOM_KOTAK }, (_, i) => i);
+    for (let i = semuaSel.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [semuaSel[i], semuaSel[j]] = [semuaSel[j], semuaSel[i]];
+    }
+
+    /**
+     * Garis bawah kedua = sel PERTAMA dalam urutan acak yang tidak bersebelahan
+     * dengan yang pertama. Selalu ada: satu sel paling banyak punya empat
+     * tetangga, dan kotaknya 25 sel. Memilih dari urutan yang sudah diacak —
+     * bukan mengulang undian sampai cocok — membuat jumlah panggilan `rnd()`
+     * tetap, jadi benih yang sama tidak mungkin menghasilkan kotak berbeda.
+     */
+    const bawah1 = semuaSel[0];
+    const bawah2 = semuaSel.find((sel) => sel !== bawah1 && !bersebelahan(bawah1, sel))!;
+    const atas = semuaSel.filter((sel) => sel !== bawah1 && sel !== bawah2).slice(0, GARIS_ATAS);
+
+    const tanda: string[][] = Array.from({ length: BARIS_KOTAK }, () =>
+      Array(KOLOM_KOTAK).fill('.'),
+    );
+    for (const sel of [bawah1, bawah2]) {
+      tanda[Math.floor(sel / KOLOM_KOTAK)][sel % KOLOM_KOTAK] = 'B';
+    }
+    for (const sel of atas) {
+      tanda[Math.floor(sel / KOLOM_KOTAK)][sel % KOLOM_KOTAK] = 'A';
+    }
+
+    hasil.push({ kotak, tanda });
+  }
+
+  return hasil;
+}
+
+/** Dua sel bersebelahan atas-bawah atau kiri-kanan (serong TIDAK dihitung). */
+export function bersebelahan(selA: number, selB: number): boolean {
+  const [ba, ka] = [Math.floor(selA / KOLOM_KOTAK), selA % KOLOM_KOTAK];
+  const [bb, kb] = [Math.floor(selB / KOLOM_KOTAK), selB % KOLOM_KOTAK];
+  return Math.abs(ba - bb) + Math.abs(ka - kb) === 1;
+}
+
+/**
+ * Kotak dari benih — memilih ATURAN menurut TANDA benihnya.
+ *
+ * | Benih | Aturan | Siapa |
+ * |---|---|---|
+ * | positif | v1 (1–9, garis bawah boleh bersebelahan) | attempt yang dimulai sebelum 14 September 2026 |
+ * | negatif | **v2** (0–9, garis bawah tidak bersebelahan) | attempt sesudahnya |
+ *
+ * Tandanya yang jadi penanda versi, bukan kolom baru: kolom baru menuntut
+ * migrasi, dan kode yang terbit sebelum migrasinya membuat setiap pembacaan
+ * attempt gagal — termasuk halaman tes kandidat. `soalSeed` sudah `Int`
+ * bertanda, dan `benihBaru()` dulu tidak pernah menghasilkan angka negatif, jadi
+ * tidak ada satu attempt lama pun yang terbaca salah.
+ *
+ * **Jangan pernah mengubah isi `soalKraepelinGrid()` maupun
+ * `soalKraepelinGridV2()`.** Aturan berikutnya jadi fungsi dan penanda baru.
+ */
+export function soalDariBenih(benih: number, jumlah: number): KotakSoal[] {
+  return benih < 0 ? soalKraepelinGridV2(-benih, jumlah) : soalKraepelinGrid(benih, jumlah);
 }
 
 /**
@@ -141,6 +235,6 @@ export function terapkanSoalAcak<T extends { payload?: unknown }>(
   benih: number | null,
 ): T[] {
   if (benih === null) return items;
-  const kotak = soalKraepelinGrid(benih, items.length);
+  const kotak = soalDariBenih(benih, items.length);
   return items.map((item, i) => (kotak[i] ? { ...item, payload: kotak[i] } : item));
 }

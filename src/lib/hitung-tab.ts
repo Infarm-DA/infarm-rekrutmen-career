@@ -108,9 +108,15 @@ const SUDAH_MASUK_CORONG = {
  * bukan keyakinan bahwa jumlahnya kecil, melainkan ukuran barisnya: lihat
  * `RINGKAS_CORONG`.
  */
-export async function bacaCorongRingkas() {
+export async function bacaCorongRingkas(tambahan: Prisma.ApplicationWhereInput = {}) {
   return prisma.application.findMany({
-    where: SUDAH_MASUK_CORONG,
+    /**
+     * `tambahan` = saringan layar (posisi, 14 September 2026). Digabung lewat
+     * `AND`, bukan disebar ke objeknya: `SUDAH_MASUK_CORONG` berisi `OR`, dan
+     * saringan yang ikut masuk ke dalam `OR` itu akan MELONGGARKAN pencarian,
+     * bukan mempersempitnya.
+     */
+    where: { AND: [SUDAH_MASUK_CORONG, tambahan] },
     select: RINGKAS_CORONG,
   });
 }

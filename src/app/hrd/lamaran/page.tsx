@@ -13,6 +13,7 @@ import {
   type TabLamaran,
 } from '@/lib/tahap';
 import { bacaCorongRingkas, ringkasTabCorong } from '@/lib/hitung-tab';
+import { POSISI_BELUM_DIPETAKAN } from '@/lib/lowongan';
 import { ringkasSemuaLowongan } from '@/lib/screening-paket';
 import { daftarPaketPosisi, daftarPosisi } from '@/lib/posisi';
 import LamaranList, { type LamaranItem, type TestOption } from './LamaranList';
@@ -259,7 +260,7 @@ function barisTautan(
 export default async function LamaranPage({
   searchParams,
 }: {
-  searchParams?: { tab?: string; ukuran?: string; hal?: string; urut?: string };
+  searchParams?: { tab?: string; ukuran?: string; hal?: string; urut?: string; posisi?: string };
 }) {
   await requireHrd();
 
@@ -302,6 +303,36 @@ export default async function LamaranPage({
    * yang terus-menerus terdorong ke bawah oleh email yang baru masuk.
    */
   const urutKotak: 'asc' | 'desc' = searchParams?.urut === 'lama' ? 'asc' : 'desc';
+
+  /**
+   * Saringan POSISI (14 September 2026, permintaan HRD) — dari alamat
+   * `?posisi=`, berlaku di SEMUA tab.
+   *
+   * Disaring di SERVER, di keempat kueri yang menentukan isi halaman: kotak
+   * masuk, hitungan total, hitungan per status, dan bahan hitungan tab. Kalau
+   * cuma disaring di browser, yang tersaring satu halaman saja — sisanya di
+   * halaman dua tetap ikut dihitung di angka tab, dan tab yang terbaca "12"
+   * ternyata cuma berisi tiga orang.
+   *
+   * Yang dipakai `Application.positionId` — pemetaan HRD, bukan ketikan
+   * pelamar. "Belum dipetakan" = `positionId` kosong.
+   *
+   * Id yang tidak dikenal (lowongan terhapus, alamat salah ketik) DIABAIKAN,
+   * bukan dipakai menyaring: saringan atas id yang tidak ada menghasilkan
+   * seluruh tab kosong, dan yang membukanya mengira pelamarnya hilang.
+   */
+  const posisiDiminta = searchParams?.posisi ?? '';
+  const saringPosisi: string | null =
+    posisiDiminta === POSISI_BELUM_DIPETAKAN
+      ? POSISI_BELUM_DIPETAKAN
+      : posisiDiminta &&
+          (await prisma.position.findUnique({ where: { id: posisiDiminta }, select: { id: true } }))
+        ? posisiDiminta
+        : null;
+  const wherePosisi: { positionId?: string | null } =
+    saringPosisi === null
+      ? {}
+      : { positionId: saringPosisi === POSISI_BELUM_DIPETAKAN ? null : saringPosisi };
 
   /**
    * TAB YANG SEDANG DIBUKA — sekarang tinggal di alamat (11 September 2026).
@@ -385,6 +416,7 @@ export default async function LamaranPage({
       ? prisma.application.findMany({
           where: {
             ...KOTAK_MASUK,
+            ...wherePosisi,
             // Satu status saja — tab yang sedang dibuka. Dulu keduanya selalu
             // diambil, dan yang tidak sedang dilihat siapa pun ikut dibayar
             // tiap kali halaman ini dibuka.
@@ -397,7 +429,9 @@ export default async function LamaranPage({
           include: ISI_LAMARAN,
         })
       : [],
-    prisma.application.count(),
+    // Ikut disaring posisi: pemeriksaan diri di layar membandingkan jumlah
+    // seluruh tab dengan angka ini, dan keduanya harus menghitung hal yang sama.
+    prisma.application.count({ where: wherePosisi }),
     /**
      * Jumlah kotak masuk per status — DIHITUNG DATABASE, bukan dari baris yang
      * dimuat.
@@ -413,7 +447,7 @@ export default async function LamaranPage({
      */
     prisma.application.groupBy({
       by: ['status'],
-      where: KOTAK_MASUK,
+      where: { ...KOTAK_MASUK, ...wherePosisi },
       _count: { _all: true },
     }),
     /**
@@ -451,7 +485,7 @@ export default async function LamaranPage({
      * supaya angkanya bisa dibandingkan di layar sebelum yang lama dilepas —
      * lihat `hitunganBaru` di bawah.
      */
-    bacaCorongRingkas(),
+    bacaCorongRingkas(wherePosisi),
   ]);
 
   /**
@@ -1028,6 +1062,9 @@ export default async function LamaranPage({
           ukuranHalaman={ukuranHalaman}
           halaman={halaman}
           urutKotak={urutKotak === 'asc' ? 'lama' : 'baru'}
+          // Saringan posisi yang BERLAKU — sudah diperiksa server; id yang
+          // tidak dikenal sampai di sini sebagai null.
+          posisiDipilih={saringPosisi}
           sesiTanpaLamaran={sesiTanpaLamaran}
         />
       </div>

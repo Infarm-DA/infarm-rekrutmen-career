@@ -27,7 +27,7 @@ import {
   PENANDA_LINK,
   PERIHAL_UNDANGAN_TES,
 } from '@/lib/naskah-undangan';
-import { sebutanLowongan, sebutanPosisi } from '@/lib/lowongan';
+import { POSISI_BELUM_DIPETAKAN, sebutanLowongan, sebutanPosisi } from '@/lib/lowongan';
 import { SuntingLamaran } from './SuntingLamaran';
 import { LABEL_SUMBER, sebutanSumber, type SumberLamaran } from '@/lib/sumber-lamaran';
 import { sebutanTesHrd } from '@/lib/nama-tes';
@@ -553,6 +553,7 @@ export default function LamaranList({
   ukuranHalaman,
   halaman,
   urutKotak,
+  posisiDipilih,
   sesiTanpaLamaran,
 }: {
   items: LamaranItem[];
@@ -639,6 +640,12 @@ export default function LamaranList({
   halaman: number;
   /** Urutan baris kotak masuk yang sedang berlaku. */
   urutKotak: 'baru' | 'lama';
+  /**
+   * Saringan posisi yang sedang berlaku, dari alamat `?posisi=` — id lowongan,
+   * `POSISI_BELUM_DIPETAKAN`, atau null (semua posisi). Sudah diperiksa server;
+   * angka tab dan isi halaman yang diterima layar ini SUDAH tersaring.
+   */
+  posisiDipilih: string | null;
   /**
    * Sesi tes yang tidak punya lamaran sama sekali — dibuat langsung dari halaman
    * Kandidat. Orang-orang itu tidak muncul di halaman ini, dan itu harus
@@ -993,8 +1000,18 @@ export default function LamaranList({
     hal?: number;
     ukuran?: 20 | 50 | 100;
     urut?: 'baru' | 'lama';
+    /** `null` = hapus saringan (semua posisi). */
+    posisi?: string | null;
   }) => {
     const q = new URLSearchParams();
+    /**
+     * Saringan posisi IKUT TERBAWA saat berpindah tab — berbeda dari nomor
+     * halaman. HRD yang sedang mengerjakan satu lowongan menelusurinya dari tab
+     * ke tab; saringan yang lepas tiap pindah tab membuatnya memilih ulang di
+     * setiap tab, dan sekali lupa, tindakan massal mengenai lowongan lain.
+     */
+    const posisiTujuan = ubah.posisi === undefined ? posisiDipilih : ubah.posisi;
+    if (posisiTujuan) q.set('posisi', posisiTujuan);
     /**
      * Berpindah tab SELALU kembali ke halaman satu.
      *
@@ -2668,7 +2685,44 @@ export default function LamaranList({
             </th>
             <th scope="col" className="py-2.5 pr-3">Pelamar</th>
             <th scope="col" className="py-2.5 pr-3">Status</th>
-            <th scope="col" className="py-2.5 pr-3">Posisi</th>
+            <th scope="col" className="py-2 pr-3">
+              {/*
+                SARINGAN POSISI di kepala kolomnya sendiri (14 September 2026,
+                permintaan HRD). Bukan menyaring baris di browser — ia
+                berpindah ALAMAT, dan server yang menyaring: angka tab dan
+                halamannya harus ikut tersaring, sedangkan browser cuma memegang
+                satu halaman.
+
+                Kembali ke halaman satu, dan centangan dikosongkan: yang
+                tercentang di bawah saringan lama bisa tidak terlihat lagi di
+                bawah saringan baru, lalu ikut terkena tindakan massal.
+              */}
+              <label className="sr-only" htmlFor="saring-posisi">
+                Saring menurut posisi
+              </label>
+              <select
+                id="saring-posisi"
+                value={posisiDipilih ?? ''}
+                onChange={(e) => {
+                  setPilih([]);
+                  setMassalTolak(false);
+                  router.push(alamatDengan({ posisi: e.target.value || null, hal: 1 }));
+                }}
+                className={`w-full rounded border px-1.5 py-1 text-[10px] font-bold uppercase tracking-wide ${
+                  posisiDipilih
+                    ? 'border-brand-500 bg-brand-50 text-brand-800'
+                    : 'border-slate-200 bg-white text-slate-500'
+                }`}
+              >
+                <option value="">Posisi: semua</option>
+                {lowonganTerurut.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {sebutanLowongan(l)}
+                  </option>
+                ))}
+                <option value={POSISI_BELUM_DIPETAKAN}>Belum dipetakan</option>
+              </select>
+            </th>
             <th scope="col" className="py-2.5 pr-3">Diterima</th>
             <th scope="col" className="py-2.5 pr-3">CV</th>
             <th scope="col" className="py-2.5 pr-4 text-right">Tindakan</th>

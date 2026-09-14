@@ -16,6 +16,8 @@
  * angka untuk tahu apakah perlu membuka tabelnya.
  */
 
+import { bacaKategoriCfit } from './cfit-kategori';
+
 /** Jenis test, dibaca dari `TestDefinition.type`. */
 export type JenisTest =
   | 'DISC'
@@ -68,8 +70,18 @@ export function ringkasHasil(jenis: JenisTest, summary: unknown): ButirRingkas[]
       // Tiga keadaan, dan ketiganya berbeda arti — jangan disatukan:
       // angka dari tabel, batas ("di bawah IQ 55"), atau tabel tanpa barisnya.
       // Yang ketiga tampil sebagai "—", bukan sebagai angka yang dikira-kira.
+      // Sejak 14 September 2026 ditulis bersama ambang & kategori HRD —
+      // "80/90 (Low Average / Di bawah Rata-Rata)". Lihat cfit-kategori.ts.
       const iq = angka(s.iq);
-      tulis('IQ', iq !== null ? String(iq) : (teks(s.iqTeks) ?? '—'));
+      const bacaan = bacaKategoriCfit({ iq, iqTeks: teks(s.iqTeks) });
+      tulis(
+        'IQ',
+        bacaan
+          ? bacaan.kategori
+            ? `${bacaan.skor} (${bacaan.kategori.label})`
+            : bacaan.skor
+          : '—',
+      );
       const benar = angka(s.benar);
       const total = angka(s.jumlahSoal);
       if (benar !== null && total !== null) tulis('Benar', `${benar} dari ${total}`);

@@ -298,3 +298,14 @@ export function susunPaket(kodeUrut: string[]): ButirPaket[] {
 
   return paket;
 }
+
+/**
+ * Nilai saringan "belum dipetakan" pada filter posisi Progress rekrutmen
+ * (`?posisi=belum-dipetakan`) — lamaran yang `positionId`-nya kosong.
+ *
+ * Satu tempat untuk server (`page.tsx`) dan layar (`LamaranList.tsx`): kalau
+ * masing-masing menulis nilainya sendiri, suatu hari pilihan di layar
+ * mengirim bunyi yang tidak dikenali server, dan saringannya diam-diam lepas.
+ * Bukan cuid, jadi tidak mungkin bertabrakan dengan id lowongan mana pun.
+ */
+export const POSISI_BELUM_DIPETAKAN = 'belum-dipetakan';

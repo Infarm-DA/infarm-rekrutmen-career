@@ -1,0 +1,60 @@
+{
+  "sumber": "HRD Infarm, 14 September 2026. IQ 170 masuk Genius (dikonfirmasi 14 September 2026).",
+  "ambang": 90,
+  "kategori": [
+    {
+      "batasBawah": 170,
+      "rentang": "≥170",
+      "label": "Genius / Jenius",
+      "interpretasi": "Kemampuan berpikir dan memecahkan masalah jauh di atas kebanyakan orang. Kandidat di level ini biasanya sangat cepat menangkap hal-hal rumit dan suka tantangan berpikir. Cocok untuk pekerjaan yang menuntut ide baru dan solusi kreatif. Yang perlu diperhatikan: kalau pekerjaannya terlalu monoton atau sederhana, kandidat seperti ini biasanya cepat bosan dan kurang termotivasi, sehingga berisiko resign lebih cepat atau kinerjanya menurun karena tidak tertantang."
+    },
+    {
+      "batasBawah": 140,
+      "rentang": "140–169",
+      "label": "Very Superior / Sangat Cerdas",
+      "interpretasi": "Kemampuan berpikir sangat tinggi. Kandidat mudah memahami instruksi rumit, bisa melihat suatu masalah dari banyak sisi, dan biasanya jago mengambil keputusan yang butuh pertimbangan matang. Cocok untuk posisi yang butuh strategi, analisis, atau menyelesaikan masalah yang tidak ada contekannya. Kandidat seperti ini biasanya bisa dipercaya memegang tanggung jawab besar lebih cepat dibanding kandidat pada umumnya."
+    },
+    {
+      "batasBawah": 120,
+      "rentang": "120–139",
+      "label": "Superior / Cerdas",
+      "interpretasi": "Kemampuan berpikir di atas rata-rata. Kandidat cukup cepat mempelajari sistem kerja baru dan tidak perlu diajari berulang-ulang saat training. Cocok untuk pekerjaan yang butuh analisis, pengambilan keputusan, atau menyesuaikan diri saat ada perubahan cara kerja. Biasanya kandidat seperti ini bisa dilepas bekerja mandiri lebih cepat setelah masa pelatihan awal selesai."
+    },
+    {
+      "batasBawah": 110,
+      "rentang": "110–119",
+      "label": "High Average / Di atas Rata-Rata",
+      "interpretasi": "Kemampuan berpikir sedikit di atas rata-rata orang kebanyakan. Kandidat umumnya mampu mengikuti training dengan baik dan tidak kesulitan berarti saat ada perubahan prosedur kerja. Cocok untuk pekerjaan yang mengikuti panduan/SOP tapi sesekali juga perlu menyelesaikan masalah yang tidak rutin. Biasanya tidak butuh pendampingan ekstra dibanding kandidat rata-rata."
+    },
+    {
+      "batasBawah": 90,
+      "rentang": "90–109",
+      "label": "Average / Rata-Rata",
+      "interpretasi": "Kemampuan berpikir setara dengan kebanyakan orang. Kandidat di level ini umumnya bisa memahami dan menjalankan pekerjaan dengan baik selama ada panduan/SOP yang jelas, dan bisa menyesuaikan diri dengan perubahan asal diberi penjelasan dan contoh yang cukup. Cocok untuk sebagian besar pekerjaan operasional atau administratif sehari-hari. Untuk pekerjaan yang butuh analisis rumit atau pengambilan keputusan cepat di situasi yang tidak jelas arahnya, kandidat mungkin perlu bantuan atau arahan tambahan dari atasan."
+    },
+    {
+      "batasBawah": 80,
+      "rentang": "80–89",
+      "label": "Low Average / Di bawah Rata-Rata",
+      "interpretasi": "Kemampuan berpikir sedikit di bawah rata-rata. Kandidat biasanya butuh waktu lebih lama untuk memahami instruksi baru atau cara kerja yang belum familiar, dan lebih nyaman kalau diberi panduan yang detail dan jelas langkah-langkahnya. Lebih cocok untuk pekerjaan dengan alur kerja yang sudah tetap, jelas, dan jarang berubah. Atasan perlu memberi instruksi yang lebih rinci dan sering mengecek apakah kandidat sudah benar-benar paham, terutama di awal masa kerja."
+    },
+    {
+      "batasBawah": 70,
+      "rentang": "70–79",
+      "label": "Borderline (Ambang Batas)",
+      "interpretasi": "Kemampuan berpikir ada di batas bawah kategori normal. Kandidat kemungkinan cukup kesulitan memahami instruksi yang rumit, memecahkan masalah baru, atau menyesuaikan diri dengan perubahan cara kerja tanpa bantuan orang lain. Kalau tetap dipekerjakan, sebaiknya ditempatkan di pekerjaan yang sangat rutin, sederhana, dan diawasi dengan ketat, karena risiko salah kerja lebih tinggi kalau pekerjaannya menuntut analisis atau pengambilan keputusan sendiri."
+    },
+    {
+      "batasBawah": null,
+      "rentang": "<70",
+      "label": "Mentally Defective (Sangat Rendah)",
+      "interpretasi": "Skor di rentang ini jauh di bawah kebanyakan orang. Untuk kategori ini, hasil tes sebaiknya tidak langsung dijadikan patokan untuk memutuskan kelayakan kerja kandidat, dan idealnya dikonsultasikan dulu ke psikolog. Ini karena skor serendah ini bisa disebabkan oleh banyak hal di luar kemampuan berpikir kandidat yang sebenarnya, misalnya: kandidat gugup/cemas saat tes, kondisi badan sedang lelah, kandidat kurang paham instruksi tesnya, atau ada kondisi lain yang perlu dicek lebih lanjut. Disarankan untuk mengklarifikasi atau mengulang tesnya dahulu sebelum mengambil kesimpulan."
+    }
+  ],
+  "catatan": [
+    "CFIT mengukur potensi belajar, bukan kompetensi teknis. Kandidat dengan skor rata-rata tetap bisa unggul di suatu peran jika pengalaman dan skill teknisnya kuat (Gc tinggi), begitu pula sebaliknya.",
+    "Skor tinggi bukan jaminan kinerja baik. Faktor motivasi, kepribadian, dan kecocokan budaya kerja tetap perlu dipertimbangkan bersama hasil tes lain.",
+    "Gunakan hasil ini sebagai salah satu input, bukan satu-satunya dasar keputusan hire/no-hire.",
+    "Untuk skor di kategori Borderline dan Mentally Defective, sebaiknya dikonsultasikan dengan tim HRD sebelum menjadi dasar keputusan final."
+  ]
+}

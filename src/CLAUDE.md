@@ -744,6 +744,45 @@ Empat hal yang jangan diubah tanpa membaca ini:
 test lain yang soalnya memang tetap, dan attempt lama yang dikerjakan sebelum
 pengacakan ada.
 
+##### Aturan kotak v2 — lembar soal HRD (14 September 2026)
+
+HRD menyebut dua aturan lembar soalnya, dan keduanya berbeda dari penyusun
+pertama:
+
+| | v1 (benih **positif**) | **v2** (benih **negatif**) |
+|---|---|---|
+| Angka dalam kotak | 1–9 | **0–9** |
+| Dua garis bawah bersebelahan atas-bawah / kiri-kanan | boleh | **tidak boleh** |
+| Garis bawah bersebelahan serong | boleh | boleh |
+| Ukuran, 2 garis bawah, 4 pengecoh, kunci = satuan jumlah | sama | sama |
+
+**Versinya ditandai TANDA benihnya**, bukan kolom baru. `benihBaru()` sekarang
+menghasilkan angka negatif; `soalDariBenih()` memilih penyusunnya dari situ.
+Benih lama tidak pernah negatif, jadi setiap attempt lama tetap disusun ulang
+dengan v1 — **kotak yang benar-benar dilihat kandidatnya**. Kolom baru menuntut
+migrasi, dan kode yang terbit sebelum migrasinya membuat setiap pembacaan
+attempt gagal.
+
+Empat hal yang jangan diubah tanpa membaca ini:
+
+- **Isi `soalKraepelinGrid()` (v1) TIDAK BOLEH diubah lagi**, begitu pula v2
+  setelah dipakai kandidat. Aturan berikutnya jadi fungsi dan penanda baru.
+  `verify:kraepelin-grid` mengunci bahwa benih positif menghasilkan kotak v1
+  apa adanya.
+- **Yang dilarang cuma dua arah yang disebut HRD.** Serong tetap boleh, dan
+  `verify:kraepelin-grid` memeriksa bahwa serong memang masih bisa muncul —
+  melarang lebih dari yang diminta berarti mengarang aturan.
+- **Garis bawah kedua dipilih dari urutan yang sudah diacak**, bukan dengan
+  mengulang undian sampai cocok: jumlah panggilan acaknya tetap, jadi benih yang
+  sama selalu menghasilkan kotak yang sama.
+- **Tabel norma belum dicocokkan ulang.** Norma Kecepatan & Ketelitian disusun
+  sebelum aturan ini; kalau HRD menilai v2 lebih mudah atau sulit dari lembar
+  yang dipakai saat norma disusun, normanya yang perlu ditinjau — bukan kodenya.
+
+Pertanyaan yang **belum dijawab HRD** dan dibiarkan seperti v1: jumlah pengecoh
+(4), boleh-tidaknya dua angka bergaris bawah sama (boleh), dan jumlah soal
+serta lamanya (130 soal, 8 menit).
+
 Berkas `prisma/data/kraepelin-grid.txt` **masih tetap ada dan masih diimpor** —
 `TestItem` tetap jadi baris "slot" yang dirujuk `raw_responses.test_item_id`, dan
 payload-nya jadi cadangan. Begitu lembar soal asli HRD tersedia, keputusan
@@ -1351,9 +1390,37 @@ tetap: sebagian besar naik 3–4 poin per jawaban, tetapi 27→28 hanya naik 1
 (116 → 117), dan 21→22 naik 4 sementara 22→23 naik 3. Garis lurus yang ditarik
 dari ujung-ujungnya berbeda dari tabel aslinya di banyak tempat.
 
-**Batas kategori IQ belum ada.** Tidak ada "rata-rata", "di atas rata-rata", atau
-sebutan tingkatan apa pun — HRD belum memberikannya, dan menyusunnya sendiri
-berarti menerbitkan penilaian yang bukan milik siapa pun.
+#### Kategori, ambang, dan interpretasi IQ (14 September 2026)
+
+Diberikan HRD — menggantikan catatan lama "batas kategori IQ belum ada".
+
+- **Ambang 90**, ditulis di sebelah angkanya: `80/90`.
+- **Delapan kategori** dengan interpretasinya, dari `≥170 Genius / Jenius`
+  sampai `<70 Mentally Defective (Sangat Rendah)`, plus empat "Catatan Penting
+  untuk Pembaca Hasil (HRD & Leader)". IQ 170 persis masuk **Genius** — naskah
+  HRD menulis ">170" dan "140–169", dan celahnya dikonfirmasi 14 September 2026.
+
+**Isinya BERKAS DATA**, `prisma/data/cfit-kategori.json`, dibaca
+`src/lib/cfit-kategori.ts` (murni, diuji `npm run cek:hasil`). Menyunting
+kalimat atau batasnya tidak menyentuh kode — tapi berlaku sesudah deploy, bukan
+lewat importer.
+
+Tiga hal yang jangan diubah tanpa membaca ini:
+
+- **Dihitung SAAT DITAMPILKAN, tidak disimpan di `summary`.** Kategori cuma
+  bacaan atas IQ yang sudah ada; menyimpannya menuntut seluruh hasil lama
+  dihitung ulang, dan kategori tersimpan yang basi setelah kalimatnya diganti
+  tidak memunculkan error.
+- **Dipilih lewat BATAS BAWAH saja** (kategori pertama yang terlampaui), bukan
+  rentang dua ujung — tidak ada angka yang bisa jatuh di celah.
+- **Hasil berupa batas ikut kategori ujungnya**: "di bawah IQ 55" → kategori
+  terbawah, "di atas IQ 183" → Genius. Keduanya memang berada di dalam kategori
+  itu, jadi tidak ada angka yang dikira-kira. Bunyi batas yang tidak dikenal
+  tampil tanpa kategori, bukan ditebak.
+
+Tampil di: kartu hasil CFIT (`CfitProfile` — halaman hasil, jendela Tinjau
+hasil, **dan halaman user `/u/`**), ringkasan cetak halaman hasil sesi, dan
+baris IQ `ringkasHasil()`.
 
 #### Yang tidak boleh ditambahkan ke perhitungannya
 
@@ -4577,6 +4644,35 @@ sungguhan: cara lama kehilangan 28 orang dari angka tab, cara baru tidak satu
 pun. Kalau suatu hari bentuk ini diubah lagi, buktikan dengan cara yang sama —
 "tidak ada yang meleset sekarang" bukan bukti apa-apa selama batasnya belum
 tersentuh.
+
+##### Saringan POSISI di kepala kolom Posisi (14 September 2026)
+
+Permintaan HRD: di setiap tab, kolom Posisi punya pemilih — semua posisi, satu
+lowongan, atau **Belum dipetakan** (`positionId` kosong). Tinggal di alamat
+(`?posisi=<id lowongan>` atau `?posisi=belum-dipetakan`, konstanta
+`POSISI_BELUM_DIPETAKAN` di `lowongan.ts`).
+
+**Disaring di SERVER, di keempat kueri yang menentukan isi halaman** — kotak
+masuk, `totalLamaran`, hitungan per status, dan `bacaCorongRingkas(tambahan)`.
+Itu yang membuat angka tab, jumlah halaman, dan pemeriksaan diri tetap satu
+sumber. Menyaring di browser berarti menyaring satu halaman saja, dan tab yang
+terbaca "12" ternyata cuma berisi tiga orang.
+
+Empat hal yang jangan diubah tanpa membaca ini:
+
+- **Yang disaring `Application.positionId`** — pemetaan HRD, bukan ketikan
+  pelamar. Lamaran yang posisinya belum dipetakan hanya muncul di "Belum
+  dipetakan", walau ketikannya mirip nama lowongan.
+- **`bacaCorongRingkas()` menggabung saringan lewat `AND`**, tidak menyebarnya
+  ke objek `SUDAH_MASUK_CORONG`: objek itu berisi `OR`, dan saringan yang masuk
+  ke dalam `OR` melonggarkan, bukan mempersempit.
+- **Id yang tidak dikenal DIABAIKAN** (dianggap semua posisi), bukan dipakai
+  menyaring — saringan atas lowongan yang tidak ada mengosongkan seluruh tab,
+  dan yang membukanya mengira pelamarnya hilang.
+- **Saringannya ikut terbawa saat berpindah tab**, berbeda dari nomor halaman.
+  Mengganti saringan kembali ke halaman satu **dan mengosongkan centangan**:
+  yang tercentang di bawah saringan lama bisa tak terlihat di bawah saringan
+  baru, lalu ikut terkena tindakan massal.
 
 ##### Pemeriksaan diri TETAP, dan sekarang lebih bermakna
 

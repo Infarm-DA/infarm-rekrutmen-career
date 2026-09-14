@@ -19,7 +19,14 @@ import {
   scoreKraepelinGridV3,
 } from '../src/lib/scoring/kraepelin-grid';
 import type { NormLookup, ScoringInput } from '../src/lib/scoring/types';
-import { soalKraepelinGrid, terapkanSoalAcak } from '../src/lib/kraepelin-soal';
+import {
+  benihBaru,
+  bersebelahan,
+  soalDariBenih,
+  soalKraepelinGrid,
+  soalKraepelinGridV2,
+  terapkanSoalAcak,
+} from '../src/lib/kraepelin-soal';
 
 /**
  * Norma dibaca dari BERKAS ASLINYA, bukan diketik ulang di sini.
@@ -1049,6 +1056,91 @@ console.log('\nSoal yang TIDAK DICAPAI tidak dihitung apa-apa\n');
   sama('salah TIDAK ditambah sisa soal', Number(r.salahDinilai), 8);
   sama('dicapai - pindah = terjawab', Number(r.soalDicapai) - Number(r.jumlahPindah), 58);
   cek('waktunya habis, bukan kehabisan soal', r.kehabisanSoal === false);
+}
+
+// ---------------------------------------------------------------------------
+console.log('\nAturan kotak v2 — lembar HRD (14 September 2026)');
+// ---------------------------------------------------------------------------
+{
+  // Benih lama (positif) HARUS tetap menghasilkan kotak v1 yang sama persis.
+  // Kalau tidak, hasil kandidat lama dihitung ulang terhadap kotak yang tidak
+  // pernah mereka lihat — tanpa satu pun error.
+  sama(
+    'benih positif -> kotak v1 apa adanya',
+    JSON.stringify(soalDariBenih(12345, 130)),
+    JSON.stringify(soalKraepelinGrid(12345, 130)),
+  );
+  sama(
+    'benih negatif -> kotak v2',
+    JSON.stringify(soalDariBenih(-12345, 130)),
+    JSON.stringify(soalKraepelinGridV2(12345, 130)),
+  );
+  const slot = Array.from({ length: 3 }, () => ({ payload: null as unknown }));
+  sama(
+    'layar & penilai (terapkanSoalAcak) ikut memakai v2 untuk benih negatif',
+    JSON.stringify(terapkanSoalAcak(slot, -777).map((s) => s.payload)),
+    JSON.stringify(soalKraepelinGridV2(777, 3)),
+  );
+
+  // Attempt BARU wajib mendapat aturan v2.
+  let semuaNegatif = true;
+  for (let i = 0; i < 1000; i++) {
+    const b = benihBaru();
+    if (!(Number.isInteger(b) && b < 0 && b >= -2_147_483_647)) semuaNegatif = false;
+  }
+  cek('benih baru selalu negatif dan muat di kolom Int', semuaNegatif);
+
+  sama(
+    'v2 deterministik',
+    JSON.stringify(soalKraepelinGridV2(4242, 130)),
+    JSON.stringify(soalKraepelinGridV2(4242, 130)),
+  );
+
+  // Aturannya diperiksa pada banyak benih, bukan satu — pelanggaran yang
+  // jarang tidak akan tertangkap dari 130 kotak saja.
+  let kotakDiperiksa = 0;
+  let duaBawah = 0;
+  let empatAtas = 0;
+  let angkaSah = 0;
+  let adaNol = false;
+  let bawahBersebelahan = 0;
+  let bawahSerong = 0;
+  let ukuranSah = 0;
+  for (let benih = 1; benih <= 60; benih++) {
+    for (const s of soalKraepelinGridV2(benih, 130)) {
+      kotakDiperiksa++;
+      const datar = s.tanda.flat();
+      const selBawah = datar.flatMap((t, i) => (t === 'B' ? [i] : []));
+      if (selBawah.length === 2) duaBawah++;
+      if (datar.filter((t) => t === 'A').length === 4) empatAtas++;
+      const angka = s.kotak.flat();
+      if (angka.every((n) => Number.isInteger(n) && n >= 0 && n <= 9)) angkaSah++;
+      if (angka.includes(0)) adaNol = true;
+      if (selBawah.length === 2 && bersebelahan(selBawah[0], selBawah[1])) bawahBersebelahan++;
+      if (selBawah.length === 2) {
+        const [a, b] = selBawah;
+        const serong =
+          Math.abs(Math.floor(a / 5) - Math.floor(b / 5)) === 1 && Math.abs((a % 5) - (b % 5)) === 1;
+        if (serong) bawahSerong++;
+      }
+      if (s.kotak.length === 5 && s.kotak.every((r) => r.length === 5)) ukuranSah++;
+    }
+  }
+  sama('v2: setiap kotak punya TEPAT dua garis bawah', duaBawah, kotakDiperiksa);
+  sama('v2: setiap kotak punya empat pengecoh', empatAtas, kotakDiperiksa);
+  sama('v2: setiap angka 0..9', angkaSah, kotakDiperiksa);
+  cek('v2: angka 0 benar-benar muncul', adaNol);
+  sama('v2: garis bawah TIDAK PERNAH bersebelahan atas-bawah/kiri-kanan', bawahBersebelahan, 0);
+  // Serong tidak dilarang HRD — kalau tidak pernah muncul, penyusunnya melarang
+  // lebih dari yang diminta.
+  cek('v2: garis bawah serong tetap mungkin', bawahSerong > 0);
+  sama('v2: ukuran kotak 5x5', ukuranSah, kotakDiperiksa);
+
+  // Pemeriksa tetangganya sendiri: sel 0 (pojok kiri atas) di sebelah sel 1 dan 5.
+  cek('bersebelahan: kanan', bersebelahan(0, 1));
+  cek('bersebelahan: bawah', bersebelahan(0, 5));
+  cek('bersebelahan: serong BUKAN', !bersebelahan(0, 6));
+  cek('bersebelahan: ujung baris tidak menyambung ke baris berikutnya', !bersebelahan(4, 5));
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.\n`);
