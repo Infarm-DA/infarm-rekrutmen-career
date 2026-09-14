@@ -211,13 +211,6 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
    * bukan satu per satu tiap kali tombolnya ditekan.
    */
   /**
-   * Batas berlakunya, dihitung dari kotak "Link berlaku" yang sama dengan yang
-   * dipakai server. Bedanya dengan yang tersimpan nanti paling banyak beberapa
-   * detik — sesinya dibuat sesaat setelah tombolnya ditekan.
-   */
-  const berlakuSampai = tanggalWib(new Date(Date.now() + hari * 24 * 60 * 60 * 1000));
-
-  /**
    * Naskah bawaan, disusun ulang setiap kali isian yang disebutnya berubah.
    *
    * Dua naskah, dan keduanya dari sumber yang SUDAH ADA — bukan disalin ke sini:
@@ -230,8 +223,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
     lewat === 'EMAIL'
       ? naskahUndanganTesEmail({
           nama: isi.applicantName || null,
-          namaTest: dipilih?.tes ?? [],
-          berlakuSampai,
+          posisi: dipilih ? sebutanLowongan(dipilih) : null,
           tautan: PENANDA_LINK,
         })
       : naskahTesWa({

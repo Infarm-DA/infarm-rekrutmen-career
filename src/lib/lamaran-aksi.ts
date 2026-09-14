@@ -24,6 +24,7 @@ import { createTestSession, tandaiUndanganTerkirim } from '@/lib/sessions';
 import { kirimUndanganTest } from '@/lib/mailer';
 import { catatKirim } from '@/lib/pengiriman';
 import { cocokkanPosisi, paketLowongan } from '@/lib/posisi';
+import { sebutanPosisi } from '@/lib/lowongan';
 
 /** Bentuk hasil pengiriman dari `src/lib/mailer.ts`. */
 type HasilKirim =
@@ -262,12 +263,22 @@ export async function terbitkanLinkTes(args: {
   // apa pun — linknya tetap dikembalikan ke layar supaya HRD bisa menyalin dan
   // mengirimnya sendiri. Kalau urutannya dibalik atau errornya diteruskan, link
   // yang sudah dibuat akan hilang selamanya: signature-nya tidak pernah disimpan.
-  const namaTest = await prisma.testDefinition.findMany({
-    where: { code: { in: kodeTes }, isActive: true },
-    orderBy: [{ code: 'asc' }, { version: 'desc' }],
-    distinct: ['code'],
-    select: { name: true },
-  });
+  /**
+   * Sebutan lowongannya untuk naskah undangan — dari `sebutanPosisi()`, sumber
+   * yang sama dengan kolom posisi di Progress rekrutmen. Kalau surat dan layar
+   * menyusun sebutannya sendiri-sendiri, kandidat membaca "Data Analyst" di
+   * suratnya sementara HRD melihat "Internship Data Analyst".
+   *
+   * Menggantikan pembacaan nama tes (14 September 2026): naskah undangannya
+   * tidak lagi menyebut nama asli tes, yang memang disamarkan di layar kandidat.
+   */
+  const lowonganOrang = positionId
+    ? await prisma.position.findUnique({
+        where: { id: positionId },
+        select: { name: true, jabatan: true, posisi: true },
+      })
+    : null;
+  const sebutanLowonganOrang = sebutanPosisi(lowonganOrang, posisi ?? lamaran.positionApplied).teks;
 
   /**
    * `null` = memang tidak diminta dikirim; HRD mengirimkannya sendiri lewat
@@ -283,8 +294,7 @@ export async function terbitkanLinkTes(args: {
         ke: lamaran.applicantEmail,
         nama: lamaran.applicantName,
         link,
-        berlakuSampai: expiresAt,
-        namaTest: namaTest.map((t) => t.name),
+        posisi: sebutanLowonganOrang,
         teks: args.pesan ?? null,
         perihal: args.perihal ?? null,
       })

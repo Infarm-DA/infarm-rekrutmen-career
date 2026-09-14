@@ -72,9 +72,11 @@ benar adalah dua hal lain, dan keduanya jangan dilanggar:
     layar kandidat sengaja menyamarkannya jadi "Tes A" dan "Tes Kerja A". Nama
     asli yang bocor lewat WhatsApp membuat penyamaran itu tidak ada artinya,
     karena yang dicari orang justru "kunci jawaban PAPI Kostick". **Naskah
-    undangan lewat EMAIL masih menyebutnya** — itu belum dibereskan.
-  - **Tenggatnya berupa LAMANYA, bukan tanggal batas** — "Tautan berlaku 24 jam
-    setelah tes dikirim" — dan **"24 jam" DITULIS TETAP, berapa pun
+    undangan lewat EMAIL ikut berhenti menyebutnya sejak 14 September 2026** —
+    lihat "Email & WhatsApp satu bunyi" di bawah.
+  - **Tenggatnya berupa LAMANYA, bukan tanggal batas** — "Tautan berlaku sampai
+    24 jam kedepan" (bunyinya diganti HRD 14 September 2026; sebelumnya "24 jam
+    setelah tes dikirim", artinya sama) — dan **"24 jam" DITULIS TETAP, berapa pun
     `validForDays` yang dipilih HRD.** Bawaannya 7 hari dan HRD boleh memilih
     1–90, jadi kalimat ini memang **tidak sama dengan masa berlaku
     sesungguhnya**. Itu disengaja: tenggat panjang membuat kandidat mengulur
@@ -1703,6 +1705,30 @@ sengaja lalu kalimat penutupnya berbunyi ganjil.
 
 Diperiksa di layar **dan** di server (`periksaNaskahUndangan()`), dengan fungsi
 yang sama.
+
+#### Email & WhatsApp satu bunyi (14 September 2026)
+
+Permintaan HRD, beserta teksnya. Sebelumnya dua naskah yang berbeda jauh — email
+formal ("Yth. Bapak/Ibu"), menyebut **daftar nama tes**, dan menulis tanggal
+batas sebenarnya; WhatsApp singkat, tanpa nama tes, dengan tenggat "24 jam".
+
+`naskahUndanganTesEmail()` sekarang **memanggil `naskahTesWa()` apa adanya**,
+bukan menyalin teksnya. Seluruh pengunci `cek:whatsapp` otomatis ikut menjaga
+email, dan `cek:undangan` memeriksa keduanya sama huruf per huruf.
+
+Tiga ikutannya disengaja:
+
+| Yang berubah di email | Kenapa tidak dikembalikan |
+|---|---|
+| nama asli tes **tidak lagi disebut** | kebocoran yang lama tercatat "belum dibereskan" — layar kandidat menyamarkannya, surat menulisnya |
+| tanggal batas diganti **"24 jam"** | arah selisih yang aman: tautannya tetap hidup lebih lama daripada yang disebut |
+| **posisinya disebut** | dari `sebutanPosisi()`, sumber yang sama dengan kolom posisi di layar |
+
+Akibatnya `kirimUndanganTest()` menerima `posisi`, **bukan** `berlakuSampai` dan
+`namaTest` lagi — ketiga pemanggilnya (`lamaran-aksi.ts`, "Kirim ulang
+undangan", "Surat belum terkirim") membaca lowongan sesinya sendiri.
+
+Perihal emailnya **tidak** ikut berubah: WhatsApp memang tidak punya perihal.
 
 #### Empat hal lain yang jangan diubah tanpa membaca ini
 

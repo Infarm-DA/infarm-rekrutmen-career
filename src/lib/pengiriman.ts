@@ -12,6 +12,7 @@ import {
 import { reissueSessionLink, tandaiUndanganTerkirim } from './sessions';
 import { tautanUntukKirimUlang } from './screening-link';
 import { emailKandidat } from './profil-kandidat';
+import { sebutanPosisi } from './lowongan';
 import { tautanHasilUntukKirimUlang } from './hasil-link';
 import { LABEL_BAGIAN, PERINGATAN_IPSATIF } from './hasil-user';
 
@@ -173,6 +174,9 @@ export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
       testSession: {
         include: {
           candidate: true,
+          // Sebutan lowongannya, untuk naskah undangan yang sejak 14 September
+          // 2026 menyebut posisi alih-alih daftar nama tes.
+          position: { select: { name: true, jabatan: true, posisi: true } },
           attempts: {
             orderBy: { sequence: 'asc' },
             include: { testDefinition: { select: { name: true } } },
@@ -202,8 +206,7 @@ export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
         ke: baris.tujuan,
         nama: sesi.candidate?.fullName ?? null,
         link: terbit.link,
-        berlakuSampai: terbit.expiresAt,
-        namaTest: sesi.attempts.map((a) => a.testDefinition.name),
+        posisi: sebutanPosisi(sesi.position, lamaran?.positionApplied).teks,
       });
 
       // Masa berlaku baru mulai berjalan sekarang — sama seperti pengiriman

@@ -215,7 +215,7 @@ const pesanTes = naskahTesWa({
 sama('menyapa dengan namanya', pesanTes.startsWith('Halo Ainur,'), true);
 sama('menyebut posisinya', pesanTes.includes('Data Analyst'), true);
 sama('tautannya ada', pesanTes.includes('https://rekrutmen.infarm.co.id/t/xyz'), true);
-sama('menyebut 24 jam', pesanTes.includes('berlaku 24 jam setelah tes dikirim'), true);
+sama('menyebut 24 jam', pesanTes.includes('berlaku sampai 24 jam kedepan'), true);
 sama('pengirimnya jelas', pesanTes.includes('Tim Rekrutmen Infarm'), true);
 
 /**

@@ -23,6 +23,7 @@ import { catatKirim } from '@/lib/pengiriman';
 import { kirimUndanganInterview } from '@/lib/undangan-interview';
 import { emailKandidat } from '@/lib/profil-kandidat';
 import { rebuildCandidateLink } from '@/lib/candidate-token';
+import { sebutanPosisi } from '@/lib/lowongan';
 
 /**
  * Kendali HRD atas sesi yang sudah terlanjur dibuat: batalkan, aktifkan lagi,
@@ -391,8 +392,10 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
             status: true,
             invitedEmail: true,
             candidate: { select: { email: true, fullName: true } },
-            applications: { select: { applicantName: true }, take: 1 },
-            attempts: { select: { testDefinition: { select: { name: true } } } },
+            applications: { select: { applicantName: true, positionApplied: true }, take: 1 },
+            // Sebutan lowongannya, untuk naskah undangan yang sejak 14 September
+            // 2026 menyebut posisi alih-alih daftar nama tes.
+            position: { select: { name: true, jabatan: true, posisi: true } },
           },
         });
 
@@ -442,8 +445,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           // yang dimatikan. Kandidat yang terlanjur menerima yang pertama tetap
           // bisa memakainya.
           link: rebuildCandidateLink(sesi.tokenId),
-          berlakuSampai: sesi.expiresAt,
-          namaTest: sesi.attempts.map((a) => a.testDefinition.name),
+          posisi: sebutanPosisi(sesi.position, sesi.applications[0]?.positionApplied).teks,
         });
 
         /**

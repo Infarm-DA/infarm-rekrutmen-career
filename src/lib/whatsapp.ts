@@ -213,8 +213,9 @@ export function naskahTesWa(args: {
      * membuat penyamaran itu tidak ada artinya: yang dicari orang justru
      * "kunci jawaban PAPI Kostick".
      *
-     * Naskah undangan lewat EMAIL masih menyebutnya, dan itu belum dibereskan —
-     * lihat catatan di `naskah-undangan.ts`.
+     * Naskah undangan lewat EMAIL ikut berhenti menyebutnya sejak 14 September
+     * 2026: `naskahUndanganTesEmail()` sekarang memanggil fungsi ini apa adanya.
+     * Mengubah naskah ini berarti mengubah keduanya.
      */
     'Silakan kerjakan lewat tautan berikut:',
     args.tautan,
@@ -239,7 +240,7 @@ export function naskahTesWa(args: {
      * satunya arah yang aman untuk berbeda adalah menyebut tenggat yang lebih
      * pendek. `cek:whatsapp` menguncinya.
      */
-    'Tautan berlaku 24 jam setelah tes dikirim.',
+    'Tautan berlaku sampai 24 jam kedepan.',
     '',
     'Tautan ini hanya untuk Anda, mohon tidak diteruskan kepada orang lain. Kerjakan di tempat yang tenang dan pastikan sambungan internet stabil, karena waktunya berjalan sejak Anda menekan tombol Mulai.',
     '',

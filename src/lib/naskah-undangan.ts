@@ -1,3 +1,5 @@
+import { naskahTesWa } from './whatsapp';
+
 /**
  * Naskah undangan tes — yang dibaca kandidat, dan yang boleh disunting HRD
  * sebelum dikirim.
@@ -34,65 +36,49 @@ export const PENANDA_LINK = '{{link}}';
 export const PERIHAL_UNDANGAN_TES = 'Undangan Mengerjakan Tes Rekrutmen — Infarm';
 
 /**
- * Badan email undangan tes.
+ * Badan email undangan tes — SAMA PERSIS dengan naskah WhatsApp-nya
+ * (14 September 2026, permintaan HRD).
  *
- * SATU sumber untuk dua pemakai: pratinjau di layar HRD dan `kirimUndanganTest()`
- * di `mailer.ts`. Kalau keduanya menyusun sendiri, yang ditinjau HRD berbeda dari
- * yang benar-benar dikirim — dan selisihnya baru ketahuan dari kandidat.
+ * Sebelumnya dua naskah yang berbeda jauh: email berbahasa formal ("Yth.
+ * Bapak/Ibu"), menyebut DAFTAR NAMA TES, dan menulis tanggal batas sebenarnya;
+ * WhatsApp singkat, tanpa nama tes, dengan tenggat "24 jam". HRD meminta
+ * keduanya satu bunyi.
  *
- * `berlakuSampai` diterima sebagai TEKS yang sudah dirapikan, bukan `Date`:
- * fungsinya harus murni, dan tanggal yang dirapikan di dalam sini akan memakai
- * zona waktu mesin yang menjalankannya — Vercel berjam UTC, browser HRD berjam
- * WIB, dan keduanya menghasilkan tanggal yang berbeda untuk batas yang sama.
+ * Dikerjakan dengan MEMANGGIL `naskahTesWa()`, bukan menyalin teksnya. Dua
+ * salinan untuk satu bunyi pasti menyimpang suatu hari, dan yang menyimpang di
+ * sini tidak memunculkan error — kandidat yang dikirimi lewat email membaca
+ * aturan yang berbeda dari yang dikirimi lewat WhatsApp. Seluruh pengunci
+ * `cek:whatsapp` (kalimat "mohon tidak diteruskan", tanpa nama tes, "24 jam"
+ * yang tidak pernah diturunkan dari `validForDays`) sekarang ikut menjaga email.
+ *
+ * Tiga ikutan yang disengaja, dan ketiganya jangan dikembalikan tanpa membaca:
+ *
+ *  - **Nama asli tes BERHENTI bocor lewat email.** Kebocoran ini sudah lama
+ *    tercatat "belum dibereskan": layar kandidat menyamarkannya jadi "Tes A" dan
+ *    "Tes Kerja A" sejak 4 September 2026, sementara surat undangannya masih
+ *    menulis "Tes PAPI Kostick" — nama yang dicari orang bersama kata "kunci
+ *    jawaban".
+ *  - **Tanggal batas sebenarnya tidak lagi ditulis.** Gantinya "24 jam", arah
+ *    selisih yang aman: tautannya tetap hidup lebih lama daripada yang disebut,
+ *    jadi yang terlambat masih bisa mengerjakan. Yang tidak pernah boleh adalah
+ *    kebalikannya.
+ *  - **Posisinya disebut**, dari `sebutanPosisi()` — sumber yang sama dengan
+ *    kolom posisi di Progress rekrutmen, supaya surat dan layar tidak menyebut
+ *    dua nama berbeda untuk satu lowongan.
+ *
+ * Perihal emailnya TIDAK ikut berubah: WhatsApp memang tidak punya perihal.
+ *
+ * SATU sumber untuk dua pemakai: pratinjau di layar HRD dan
+ * `kirimUndanganTest()` di `mailer.ts`. Kalau keduanya menyusun sendiri, yang
+ * ditinjau HRD berbeda dari yang benar-benar dikirim.
  */
 export function naskahUndanganTesEmail(args: {
   nama: string | null;
-  namaTest: string[];
-  berlakuSampai: string;
+  posisi: string | null;
   /** Tautan sungguhan, atau `PENANDA_LINK` kalau ini pratinjau. */
   tautan: string;
 }): string {
-  const sapaan = args.nama?.trim() ? `Yth. ${args.nama.trim()},` : 'Yth. Bapak/Ibu,';
-  const daftar = args.namaTest.filter((t) => t.trim());
-
-  /**
-   * SATU PARAGRAF = SATU BARIS, tanpa potongan tangan.
-   *
-   * Naskah ini dulu dipotong sendiri pada ~75 huruf supaya "rapi" di jendela
-   * yang sempit. Yang terjadi sebaliknya: Gmail menghormati setiap `\n`, jadi
-   * kalimatnya patah di tengah sementara sisa lebar jendelanya dibiarkan
-   * kosong. Membiarkan aplikasi email yang melipat berarti melipatnya pas
-   * dengan lebar yang benar-benar dipakai pembacanya.
-   *
-   * Butir daftar juga tidak lagi menjorok dua spasi: spasi di awal baris tidak
-   * ikut melipat, jadi butir yang panjang kembali ke tepi kiri di baris
-   * keduanya dan berhenti terbaca sebagai satu butir.
-   */
-  return [
-    sapaan,
-    '',
-    'Terima kasih atas lamaran yang Bapak/Ibu kirimkan ke Infarm. Sebagai bagian dari proses seleksi, kami mengundang Bapak/Ibu untuk mengerjakan tes berikut:',
-    '',
-    ...(daftar.length > 0 ? daftar.map((n) => `- ${n}`) : ['- (paket tes menyusul)']),
-    '',
-    'Silakan buka tautan di bawah ini untuk memulai:',
-    '',
-    args.tautan,
-    '',
-    `Tautan berlaku sampai ${args.berlakuSampai}.`,
-    '',
-    'Beberapa hal yang perlu diperhatikan:',
-    '',
-    '- Tautan ini khusus untuk Bapak/Ibu, mohon tidak dibagikan.',
-    '- Tes memiliki batas waktu yang berjalan sejak tombol "Mulai" ditekan, jadi sebaiknya dikerjakan saat sedang tidak terganggu.',
-    '- Kerjakan di tempat dengan koneksi internet yang stabil.',
-    '- Tidak ada jawaban benar atau salah. Jawablah sesuai diri Bapak/Ibu yang sebenarnya.',
-    '',
-    'Apabila tautan tidak dapat dibuka, silakan balas email ini.',
-    '',
-    'Hormat kami,',
-    'Tim Rekrutmen Infarm',
-  ].join('\n');
+  return naskahTesWa(args);
 }
 
 /**

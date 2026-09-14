@@ -52,8 +52,7 @@ function benar(nama: string, nilai: boolean, keterangan = '') {
 
 const CONTOH = {
   nama: 'Budi Santoso',
-  namaTest: ['Tes PAPI Kostick', 'Tes CFIT'],
-  berlakuSampai: '11 September 2026 pukul 17.00 WIB',
+  posisi: 'Internship Data Analyst',
 };
 
 console.log('\n== Naskah bawaan email ==');
@@ -62,31 +61,50 @@ console.log('\n== Naskah bawaan email ==');
 
   benar('memuat penandanya', teks.includes(PENANDA_LINK));
   benar('lolos pemeriksaannya sendiri', periksaNaskahUndangan(teks) === null);
-  benar('menyapa dengan namanya', teks.includes('Yth. Budi Santoso,'));
-  benar('menyebut tesnya satu per satu', teks.includes('Tes CFIT'));
-  benar('menyebut batas berlakunya', teks.includes(CONTOH.berlakuSampai));
+  benar('menyapa dengan namanya', teks.startsWith('Halo Budi Santoso,'));
+  benar('menyebut posisinya', teks.includes('untuk posisi Internship Data Analyst'));
 
   /**
-   * Kalimat "jangan dibagikan" WAJIB ada — aturan yang sama dengan naskah
-   * WhatsApp. Tautan tes itu semacam kunci: siapa pun yang memegangnya bisa
-   * mengerjakan tes atas nama orang lain.
+   * EMAIL = WHATSAPP, huruf per huruf (14 September 2026, permintaan HRD).
+   *
+   * Kalau suatu hari keduanya dipisah lagi, yang terjadi bukan error melainkan
+   * kandidat yang menerima aturan berbeda tergantung saluran yang kebetulan
+   * dipilih HRD. Pisahkan dengan sengaja, bukan karena ada yang lupa.
    */
-  benar('mengingatkan agar tidak dibagikan', teks.includes('mohon tidak dibagikan'));
+  sama('sama persis dengan naskah WhatsApp', teks, naskahTesWa({ ...CONTOH, tautan: PENANDA_LINK }));
 
-  /** Tanpa nama, sapaannya tetap sopan — bukan "Yth. ," atau "Yth. null,". */
+  /**
+   * Kalimat "jangan diteruskan" WAJIB ada. Tautan tes itu semacam kunci: siapa
+   * pun yang memegangnya bisa mengerjakan tes atas nama orang lain.
+   */
+  benar('mengingatkan agar tidak diteruskan', teks.includes('mohon tidak diteruskan kepada orang lain'));
+
+  /**
+   * NAMA ASLI TES TIDAK DISEBUT — kebocoran lama yang tertutup dengan
+   * penyamaan ini. Layar kandidat menyamarkannya jadi "Tes A"; surat yang
+   * menulis "Tes PAPI Kostick" membuat penyamaran itu tidak ada artinya.
+   */
+  benar('tidak menyebut nama tes', !/PAPI|DISC|Belbin|Kraepelin|CFIT/i.test(teks));
+
+  /**
+   * "24 jam", bukan tanggal batas, dan tidak pernah dalam HARI. Arah selisih
+   * yang aman: naskah menyebut tenggat yang lebih PENDEK daripada sebenarnya.
+   */
+  benar('menyebut 24 jam', teks.includes('24 jam'));
+  benar('tidak menyebut lamanya dalam hari', !/\b\d+\s*hari\b/.test(teks));
+
+  /** Tanpa nama, sapaannya tetap sopan — bukan "Halo null,". */
   const tanpaNama = naskahUndanganTesEmail({ ...CONTOH, nama: null, tautan: PENANDA_LINK });
-  benar('tanpa nama: sapaan umum', tanpaNama.includes('Yth. Bapak/Ibu,'));
+  benar('tanpa nama: sapaan umum', tanpaNama.startsWith('Halo,'));
   benar('tanpa nama: tidak ada "null"', !tanpaNama.includes('null'));
 
   const spasi = naskahUndanganTesEmail({ ...CONTOH, nama: '   ', tautan: PENANDA_LINK });
-  benar('nama berisi spasi diperlakukan sebagai kosong', spasi.includes('Yth. Bapak/Ibu,'));
+  benar('nama berisi spasi diperlakukan sebagai kosong', spasi.startsWith('Halo,'));
 
-  /**
-   * Paket tes kosong tidak menghasilkan daftar kosong yang menggantung. Ini
-   * memang bisa terjadi: lowongan yang paket tesnya belum disusun.
-   */
-  const tanpaTes = naskahUndanganTesEmail({ ...CONTOH, namaTest: [], tautan: PENANDA_LINK });
-  benar('tanpa daftar tes tetap terbaca', tanpaTes.includes('(paket tes menyusul)'));
+  /** Lamaran yang belum dipetakan: kalimatnya tetap utuh, tanpa "untuk posisi null". */
+  const tanpaPosisi = naskahUndanganTesEmail({ ...CONTOH, posisi: null, tautan: PENANDA_LINK });
+  benar('tanpa posisi tetap terbaca', tanpaPosisi.includes('Selamat, lamaran Anda di Infarm'));
+  benar('tanpa posisi: tidak ada "null"', !tanpaPosisi.includes('null'));
 
   sama('perihal bawaannya tetap', PERIHAL_UNDANGAN_TES, 'Undangan Mengerjakan Tes Rekrutmen — Infarm');
 }

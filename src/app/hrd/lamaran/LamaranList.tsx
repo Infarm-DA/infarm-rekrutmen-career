@@ -1828,12 +1828,6 @@ export default function LamaranList({
    */
   const kirimTesJalur: 'EMAIL' | 'WA' = kirimTesWaBisa ? kirimTesLewat : 'EMAIL';
 
-  /** Masa berlaku yang akan tertulis di naskahnya, mengikuti kotak "berapa hari". */
-  const kirimTesBerlaku = new Intl.DateTimeFormat('id-ID', {
-    dateStyle: 'long',
-    timeZone: 'Asia/Jakarta',
-  }).format(new Date(Date.now() + kirimTesHari * 24 * 60 * 60 * 1000));
-
   /**
    * Naskah bawaannya, dan keduanya dari sumber yang SUDAH ADA — bukan disalin
    * ke sini: email dari `naskahUndanganTesEmail()` (dipakai juga oleh
@@ -1846,8 +1840,7 @@ export default function LamaranList({
     ? kirimTesJalur === 'EMAIL'
       ? naskahUndanganTesEmail({
           nama: kirimTesSatu.applicantName,
-          namaTest: kirimTesKelompok[0]?.tes ?? [],
-          berlakuSampai: kirimTesBerlaku,
+          posisi: sebutanUntuk(kirimTesSatu),
           tautan: PENANDA_LINK,
         })
       : naskahTesWa({

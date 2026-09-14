@@ -143,8 +143,12 @@ export async function kirimUndanganTest(args: {
   ke: string;
   nama: string | null;
   link: string;
-  berlakuSampai: Date;
-  namaTest: string[];
+  /**
+   * Sebutan lowongannya, dari `sebutanPosisi()`. Menggantikan `berlakuSampai`
+   * dan `namaTest` (14 September 2026): naskah bawaannya sekarang sama dengan
+   * WhatsApp, yang menyebut posisi dan tidak menyebut tanggal maupun nama tes.
+   */
+  posisi: string | null;
   /**
    * Naskah suntingan HRD, memuat `{{link}}`. Kosong = pakai naskah bawaan.
    *
@@ -156,12 +160,6 @@ export async function kirimUndanganTest(args: {
   /** Perihal suntingan HRD. Kosong = pakai perihal bawaan. */
   perihal?: string | null;
 }): Promise<HasilKirim> {
-  const batas = `${new Intl.DateTimeFormat('id-ID', {
-    dateStyle: 'full',
-    timeStyle: 'short',
-    timeZone: 'Asia/Jakarta',
-  }).format(args.berlakuSampai)} WIB`;
-
   /**
    * Naskah bawaannya disusun `naskah-undangan.ts` — SATU sumber, dipakai juga
    * oleh pratinjau di layar HRD. Kalau di sini disusun sendiri, yang ditinjau
@@ -172,8 +170,7 @@ export async function kirimUndanganTest(args: {
     ? pasangTautan(args.teks, args.link)
     : naskahUndanganTesEmail({
         nama: args.nama,
-        namaTest: args.namaTest,
-        berlakuSampai: batas,
+        posisi: args.posisi,
         tautan: args.link,
       });
 
