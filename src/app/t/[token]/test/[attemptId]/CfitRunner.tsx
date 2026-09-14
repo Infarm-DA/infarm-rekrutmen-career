@@ -106,6 +106,8 @@ export default function CfitRunner({
    * tempat salah tekan paling mudah terjadi.
    */
   const [tanyaLanjut, setTanyaLanjut] = useState(false);
+  /** Tombol "Kirim jawaban" di bagian terakhir sedang mengirim. */
+  const [mengirim, setMengirim] = useState(false);
   const [index, setIndex] = useState(0);
   const closedRef = useRef(false);
   const masukSoalPada = useRef(Date.now());
@@ -423,7 +425,10 @@ export default function CfitRunner({
     return (
       <LayarInstruksi
         testName={testName}
-        instructions={sudahAda === 0 ? instructions : null}
+        // Petunjuk umum TIDAK diulang di layar bagian (14 September 2026,
+        // keputusan HRD): naskah yang sama baru saja dibaca di layar sebelum
+        // "Mulai test sekarang". Tempatnya nanti diisi video instruksi.
+        instructions={null}
         bagian={berikutnya}
         urutan={sudahAda + 1}
         jumlahBagian={bacaan.daftar.length}
@@ -504,6 +509,31 @@ export default function CfitRunner({
     void mulaiBagian(bagianSesudahIni, true);
   }
 
+  /**
+   * Kirim lebih awal dari bagian TERAKHIR (14 September 2026, keputusan HRD).
+   *
+   * `closedRef` dipasang lebih dulu supaya pengiriman otomatis saat waktunya
+   * habis tidak ikut berangkat bersamaan; kalau gagal, ia dilepas lagi supaya
+   * penutupan otomatis tetap bekerja. 409 dianggap berhasil — artinya attempt
+   * sudah tertutup lebih dulu, dan jawabannya memang sudah tersimpan.
+   */
+  async function kirimLebihAwal() {
+    if (closedRef.current) return;
+    closedRef.current = true;
+    setMengirim(true);
+    const res = await fetch(`/api/candidate/${token}/attempt/${attemptId}/submit`, {
+      method: 'POST',
+    }).catch(() => null);
+    if (!res || (!res.ok && res.status !== 409)) {
+      closedRef.current = false;
+      setMengirim(false);
+      setTanyaLanjut(false);
+      setNotice('Jawaban gagal dikirim. Periksa koneksi Anda, lalu coba lagi.');
+      return;
+    }
+    router.replace(`/t/${token}/done?reason=submitted`);
+  }
+
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-6">
       <header className="sticky top-0 z-10 -mx-4 mb-4 border-b border-slate-200 bg-brand-50/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
@@ -516,37 +546,12 @@ export default function CfitRunner({
               {separuh > 0 ? ` · ${separuh} belum lengkap` : ''}
             </p>
           </div>
-          {tanpaWaktu ? (
-            <PenandaLatihan />
-          ) : (
-            <div className="text-right">
-              <div
-                className={`rounded px-3 py-1.5 font-mono text-lg font-semibold tabular-nums ${
-                  sisa <= 20 ? 'bg-red-100 text-red-700' : 'bg-slate-200 text-slate-800'
-                }`}
-              >
-                {formatClock(sisa)}
-              </div>
-              <p className="mt-0.5 text-[11px] text-slate-500">sisa waktu bagian ini</p>
-            </div>
-          )}
+          {/* Sisa waktu bagian DAN bilah kemajuan waktunya DIBUANG dari layar
+              kandidat (14 September 2026, keputusan HRD). Batas tiap bagian
+              tetap dijaga server dan bagian tetap tertutup sendiri — yang
+              hilang cuma angka dan bilahnya. */}
+          {tanpaWaktu ? <PenandaLatihan /> : null}
         </div>
-
-        {/* Kemajuan waktu BAGIAN INI, bukan seluruh tes: yang menentukan kapan
-            soal-soal ini tertutup adalah batas bagiannya.
-
-            Di simulasi bilahnya dibuang — tidak ada waktu yang berjalan, jadi
-            bilah yang diam di nol cuma terbaca sebagai tes yang macet. */}
-        {tanpaWaktu ? null : (
-          <div className="mt-2 h-1.5 overflow-hidden rounded bg-slate-200">
-            <div
-              className="h-full bg-brand-500"
-              style={{
-                width: `${Math.min(100, ((berjalan.detik - sisa) / berjalan.detik) * 100)}%`,
-              }}
-            />
-          </div>
-        )}
       </header>
 
       <p className="mb-3 rounded border border-brand-300 bg-brand-50 p-3 text-sm text-brand-800">
@@ -567,27 +572,23 @@ export default function CfitRunner({
           alt={`Soal ${item.nomorDiBagian} bagian ${item.bagian}`}
           className="mx-auto max-h-[420px] w-full object-contain"
         />
-        <figcaption className="mt-2 text-center text-xs text-slate-500">
-          Angka <strong>{item.nomorDiBagian}</strong> pada gambar adalah nomor soal ini di dalam
-          bagian {item.bagian} — angka yang sama dengan yang tertulis di atas.
-        </figcaption>
+        {/* Keterangan di bawah gambar DIBUANG (14 September 2026, keputusan HRD):
+            bidang gambar hanya menampilkan gambarnya. */}
       </figure>
 
-      {/* Berapa huruf yang diminta dikatakan TERANG-TERANGAN, dan pada bagian
-          yang meminta lebih dari satu ia ditulis tebal beserta akibat menjawab
-          kurang. Kandidat yang mengira cukup satu akan salah pada seluruh soal
-          bagian itu — dan tidak ada satu pun tanda di layar kalau tidak
-          dikatakan. */}
-      <p className="mt-4 mb-2 text-sm text-slate-600">
-        {perluHuruf > 1 ? (
-          <>
-            Pilih <strong>{perluHuruf} huruf</strong> pada setiap soal bagian ini. Jawaban dihitung
-            benar hanya kalau kedua-duanya tepat — memilih satu huruf saja dihitung salah.
-          </>
-        ) : (
-          'Pilih satu jawaban sesuai huruf yang tergambar.'
-        )}
-      </p>
+      {/* Petunjuk menjawab (14 September 2026, keputusan HRD — kalimatnya dari
+          HRD). Hanya pada bagian SATU jawaban. Pada bagian yang meminta dua
+          huruf, kalimat "Pilih 2 huruf…" DIBUANG atas permintaan HRD; yang
+          menyampaikannya sekarang naskah petunjuk tes dan video instruksi
+          bagiannya. */}
+      {perluHuruf > 1 ? (
+        <div className="mt-4" />
+      ) : (
+        <p className="mt-4 mb-2 text-sm text-slate-600">
+          Pilih satu jawaban sesuai huruf yang tergambar. Tekan pilihan yang sama untuk membatalkan
+          jawaban atau pilih jawaban lain untuk menghapusnya
+        </p>
+      )}
 
       <div className="flex flex-wrap gap-2">
         {item.opsi.map((opsi) => {
@@ -610,24 +611,12 @@ export default function CfitRunner({
         })}
       </div>
 
-      <p className="mt-2 text-xs text-slate-500">
-        Tekan pilihan yang sama untuk membatalkannya.
-        {perluHuruf > 1
-          ? ` Kalau ${perluHuruf} huruf sudah menyala dan Anda menekan huruf lain, yang paling awal Anda pilih akan dilepas.`
-          : ''}{' '}
-        Jawaban yang salah tidak mengurangi nilai, jadi soal yang tidak Anda ketahui sebaiknya tetap
-        dijawab.
-      </p>
+      {/* Keterangan "Tekan pilihan yang sama… sebaiknya tetap dijawab" DIBUANG
+          (14 September 2026, keputusan HRD). */}
 
-      {/* Soal yang baru terisi separuh diberi tahu di sini, bukan didiamkan.
-          Ia dihitung salah, dan kandidat masih punya waktu membetulkannya
-          selama bagian ini berjalan. */}
-      {perluHuruf > 1 && dipilihIni.length > 0 && dipilihIni.length < perluHuruf ? (
-        <p className="mt-2 rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
-          Soal ini baru terisi {dipilihIni.length} dari {perluHuruf} huruf. Kalau dibiarkan
-          begitu, jawabannya dihitung salah.
-        </p>
-      ) : null}
+      {/* Peringatan "Soal ini baru terisi 1 dari 2 huruf" DIBUANG (14 September
+          2026, keputusan HRD). Aturannya tidak berubah: soal yang terisi separuh
+          tetap dihitung salah. */}
 
       {notice && <p className="mt-3 rounded bg-amber-50 p-3 text-sm text-amber-800">{notice}</p>}
 
@@ -691,12 +680,8 @@ export default function CfitRunner({
          * sudah selesai memeriksa jawabannya duduk menunggu. Naskah instruksi
          * yang baru memang menjanjikan pilihan ini.
          *
-         * TIDAK ADA pada bagian TERAKHIR, dan itu batas yang sengaja dijaga: di
-         * sana tombolnya bukan "lanjut" melainkan "kirim", dan CFIT memang
-         * tidak punya tombol kirim — ia berhenti sendiri setelah bagian terakhir
-         * habis. Tombol kirim hanya berarti "buang sisa waktu saya", dan yang
-         * menekannya karena mengira sudah selesai kehilangan waktu yang tidak
-         * bisa dikembalikan.
+         * TIDAK ADA pada bagian TERAKHIR — di sana tombolnya "Kirim jawaban"
+         * (sejak 14 September 2026, keputusan HRD; lihat cabang di bawah).
          *
          * Penegasannya DUA LANGKAH dan inline — bukan `window.confirm`, yang
          * tidak bisa menyebut bagian mana dan berapa sisa waktunya. Sekali
@@ -754,7 +739,72 @@ export default function CfitRunner({
             </div>
           )}
         </div>
-      ) : null}
+      ) : (
+        /**
+         * KIRIM JAWABAN dari bagian TERAKHIR — untuk kandidat (14 September
+         * 2026, keputusan HRD). Membatalkan catatan 11 September di atas yang
+         * menyebut CFIT tidak punya tombol kirim.
+         *
+         * Keberatan lamanya ("yang menekannya kehilangan bagian berikutnya")
+         * memang tidak berlaku di sini: sesudah bagian terakhir tidak ada bagian
+         * lagi, jadi yang hangus hanya sisa waktu bagian ini. Karena itu pula
+         * tombolnya HANYA di bagian terakhir — bagian 1–3 tetap "Lanjut".
+         *
+         * Penegasannya dua langkah, bentuk yang sama dengan "Lanjut", dan
+         * memakai state `tanyaLanjut` yang sama — keduanya tidak pernah tampil
+         * bersamaan, dan penutupan otomatisnya saat bagian berpindah ikut
+         * berlaku.
+         */
+        <div className="mt-4 rounded-lg border border-slate-200 bg-white p-3">
+          {tanyaLanjut ? (
+            <>
+              <p className="text-sm font-medium text-slate-800">
+                Kirim seluruh jawaban dan akhiri tes ini sekarang?
+              </p>
+              <p className="mt-1 text-xs text-slate-600">
+                Sisa waktu bagian ini <strong>hangus</strong>, dan jawaban{' '}
+                <strong>tidak bisa diubah lagi</strong>
+                {belumLengkap > 0
+                  ? ` — termasuk ${belumLengkap} soal yang jawabannya belum lengkap.`
+                  : '.'}
+              </p>
+              <div className="mt-3 flex flex-wrap justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTanyaLanjut(false)}
+                  disabled={mengirim}
+                  className="rounded-lg px-3 py-2 text-sm text-slate-500 underline disabled:opacity-50"
+                >
+                  Batal, saya periksa lagi
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void kirimLebihAwal()}
+                  disabled={mengirim}
+                  className="rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+                >
+                  {mengirim ? 'Mengirim…' : 'Ya, kirim jawaban'}
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="text-center">
+              <button
+                type="button"
+                onClick={() => setTanyaLanjut(true)}
+                disabled={mengirim}
+                className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+              >
+                Kirim jawaban
+              </button>
+              <p className="mt-2 text-xs text-slate-500">
+                Kalau sudah selesai memeriksa. Tidak wajib — jawaban terkirim sendiri saat waktunya
+                habis.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Navigasi HANYA soal bagian yang sedang berjalan. Bagian yang sudah lewat
           tidak digambar sama sekali — tombol mati akan ditekan berulang kali dan
@@ -797,20 +847,7 @@ export default function CfitRunner({
         })}
       </nav>
 
-      <p className="mt-4 text-xs text-slate-500">
-        Urutan bagian:{' '}
-        {bacaan.daftar
-          .map((b) =>
-            b.keadaan === 'BERJALAN'
-              ? `[${b.nomor}. ${b.label} — sedang berjalan]`
-              : b.keadaan === 'SELESAI'
-                ? `${b.nomor}. ${b.label} (selesai)`
-                : `${b.nomor}. ${b.label}`,
-          )
-          .join(' · ')}
-        . Setiap bagian dimulai sendiri setelah Anda menonton instruksinya — tidak ada yang berpindah
-        tanpa Anda tekan, dan tidak ada tombol kirim di akhir.
-      </p>
+      {/* Baris "Urutan bagian: …" DIBUANG (14 September 2026, keputusan HRD). */}
     </main>
   );
 }
@@ -898,8 +935,7 @@ function LayarInstruksi({
         <p className="font-semibold">Waktu belum berjalan.</p>
         <p className="mt-1">
           Tonton instruksinya sampai selesai — selama Anda di layar ini, tidak ada waktu yang
-          berkurang. Hitungannya baru mulai setelah Anda menekan tombol di bawah, dan sisa waktunya
-          terlihat di layar pengerjaan.
+          berkurang. Hitungannya baru mulai setelah Anda menekan tombol di bawah.
         </p>
         <p className="mt-1">
           Setelah waktunya habis, bagian ini tertutup dan tidak bisa dibuka lagi.
@@ -928,8 +964,3 @@ function Pesan({ children }: { children: React.ReactNode }) {
   );
 }
 
-function formatClock(totalSeconds: number) {
-  const m = Math.floor(totalSeconds / 60);
-  const s = totalSeconds % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}

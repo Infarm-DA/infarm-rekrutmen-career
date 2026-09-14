@@ -170,18 +170,10 @@ export default function DiscRunner({
             Blok {item.itemNumber} dari {items.length} · {completed} terisi
           </p>
         </div>
-        {tanpaWaktu ? (
-          <PenandaLatihan />
-        ) : (
-          <div
-            className={`rounded px-3 py-1.5 font-mono text-lg font-semibold tabular-nums ${
-              remaining <= 60 ? 'bg-red-100 text-red-700' : 'bg-slate-200 text-slate-800'
-            }`}
-            aria-live="off"
-          >
-            {formatClock(remaining)}
-          </div>
-        )}
+        {/* Jam hitungan mundur DIBUANG dari layar kandidat (14 September 2026,
+            keputusan HRD). Waktunya tetap dijaga server — yang hilang cuma
+            angkanya di layar. */}
+        {tanpaWaktu ? <PenandaLatihan /> : null}
       </header>
 
       {instructions && index === 0 && (
@@ -297,8 +289,3 @@ export default function DiscRunner({
   );
 }
 
-function formatClock(totalSeconds: number) {
-  const m = Math.floor(totalSeconds / 60);
-  const s = totalSeconds % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}

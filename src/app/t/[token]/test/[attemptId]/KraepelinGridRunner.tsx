@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-import { InstruksiTampil } from '@/app/_ui/InstruksiTampil';
 import { PenandaLatihan } from './PenandaLatihan';
 
 /**
@@ -645,9 +644,6 @@ export default function KraepelinGridRunner({
    * `waktuPengerjaanDetik` di `scoring/kraepelin-grid.ts`.
    */
 
-  const menit = Math.floor(sisa / 60);
-  const detik = sisa % 60;
-
   return (
     <main className="mx-auto max-w-2xl p-4 sm:p-6">
       <header className="sticky top-0 z-10 -mx-4 mb-5 border-b border-slate-200 bg-brand-50/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
@@ -662,13 +658,10 @@ export default function KraepelinGridRunner({
               Soal {Math.min(idx + 1, soal.length)} dari {soal.length}
             </p>
           </div>
-          {tanpaWaktu ? (
-            <PenandaLatihan />
-          ) : (
-            <p className="font-mono text-sm tabular-nums text-slate-600" aria-live="off">
-              {menit}:{String(detik).padStart(2, '0')}
-            </p>
-          )}
+          {/* Sisa waktu tes DIBUANG dari kepala halaman (14 September 2026,
+              keputusan HRD). Delapan menitnya tetap dijaga server dan tes tetap
+              menutup sendiri — yang hilang cuma angkanya. */}
+          {tanpaWaktu ? <PenandaLatihan /> : null}
         </div>
       </header>
 
@@ -808,12 +801,8 @@ export default function KraepelinGridRunner({
       )}
 
       <footer className="mt-8 border-t border-slate-200 pt-4">
-        {instructions ? (
-          <details className="mb-4">
-            <summary className="cursor-pointer text-xs text-slate-600">Baca ulang petunjuk</summary>
-            <InstruksiTampil teks={instructions} className="mt-2 text-xs text-slate-600" />
-          </details>
-        ) : null}
+        {/* "Baca ulang petunjuk" DIBUANG (14 September 2026, keputusan HRD).
+            Petunjuknya sudah dibaca di layar sebelum tombol Mulai. */}
 
         {/*
           TIDAK ADA TOMBOL KIRIM — lihat catatan 6 di kepala berkas.

@@ -8,6 +8,29 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 14 September 2026
 
+### Layar tes kandidat: tanpa angka waktu, tanpa petunjuk ganda
+
+Permintaan HRD.
+
+- **Jam hitungan mundur dibuang** dari seluruh halaman pengerjaan (DISC, PAPI,
+  Belbin, Kraepelin), begitu pula sisa waktu dan bilah kemajuan tiap bagian
+  CFIT. **Waktunya tetap berjalan dan dijaga server**; tes tetap menutup sendiri
+  saat habis.
+- **"Baca ulang petunjuk"** di kaki Kraepelin dibuang.
+- **CFIT**: butir catatan di bawah naskah petunjuk dibuang (naskahnya sudah
+  memuat Ringkasan yang sama), dan layar bagian tidak lagi mengulang petunjuk
+  umum — tempatnya untuk video instruksi.
+- **CFIT, layar soal**: keterangan di bawah gambar ("Angka 1 pada gambar…"),
+  baris "Urutan bagian…", dan keterangan "Tekan pilihan yang sama… tetap
+  dijawab" dibuang. Bagian satu jawaban kini berbunyi *"Pilih satu jawaban
+  sesuai huruf yang tergambar. Tekan pilihan yang sama untuk membatalkan jawaban
+  atau pilih jawaban lain untuk menghapusnya"* (naskah HRD); bagian dua huruf
+  tidak lagi punya kalimat petunjuk di layar, dan peringatan "baru terisi 1 dari
+  2 huruf" ikut dibuang. Soal yang terisi separuh tetap dihitung salah.
+- **CFIT: tombol "Kirim jawaban" di bagian terakhir**, dengan penegasan dua
+  langkah. Kandidat boleh mengakhiri tes lebih awal; bagian 1–3 tetap "Lanjut".
+  Membatalkan catatan 11 September ("CFIT tidak punya tombol kirim").
+
 ### Simulasi psikotes: dua mode, bawaannya "sama persis dengan kandidat"
 
 Diminta HRD supaya halaman simulasi bisa dipakai **meninjau apa yang

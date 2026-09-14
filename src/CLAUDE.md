@@ -863,7 +863,7 @@ Hal lain yang perlu diingat:
 
   Yang ketiga menyeret ikut **nomor bagian di kepala halaman** — "bagian 8 dari
   32" adalah cara lain mengatakan "sudah tujuh kali menekan". Yang tinggal di
-  kepala cuma nomor soal dan sisa waktu tes.
+  kepala cuma nomor soal — sisa waktu tesnya ikut dibuang 14 September 2026.
 
   Ketiganya memberi kandidat cara memeriksa apakah penekanannya "masuk", lalu
   perhatiannya berpindah ke situ setiap 15 detik — padahal yang diukur tes ini
@@ -1143,14 +1143,23 @@ Sebelumnya tombol itu **hanya ada di simulasi**, dan layarnya menyebut sendiri
 "tombol ini hanya ada di latihan". Sekarang kandidat yang sudah selesai memeriksa
 jawabannya boleh menutup bagiannya lebih awal.
 
-| | Simulasi | Kandidat |
+| | Simulasi rekam video | Kandidat |
 |---|---|---|
 | Bagian 1–3 | "Lanjut ke bagian N" | **"Lanjut ke bagian N"** |
-| Bagian terakhir | "Selesai latihan" | **tidak ada tombol** |
+| Bagian terakhir | "Selesai latihan" | **"Kirim jawaban"** (sejak 14 September 2026) |
 
-**TIDAK ADA pada bagian TERAKHIR**, dan batas itu yang menjaga aturan lama tetap
-utuh: di sana tombolnya bukan "lanjut" melainkan "kirim", dan CFIT memang tidak
-punya tombol kirim. Seluruh alasannya di alinea atas masih berlaku persis.
+**"Kirim jawaban" di bagian TERAKHIR (14 September 2026, keputusan HRD)** —
+membatalkan batas lama "tidak ada tombol pada bagian terakhir, CFIT tidak punya
+tombol kirim". Alasan lamanya ("yang menekannya kehilangan bagian berikutnya")
+memang tidak berlaku di bagian terakhir: tidak ada bagian sesudahnya, jadi yang
+hangus cuma sisa waktu bagian itu. **Hanya di bagian terakhir** — bagian 1–3
+tetap "Lanjut", dan tombol kirim di tengah tes tetap tidak boleh ada.
+
+Penegasannya dua langkah seperti "Lanjut" (state yang sama, jadi ikut tertutup
+sendiri saat bagian berpindah), menyebut jumlah soal yang belum lengkap, lalu
+memanggil route `submit` yang sudah ada (`closeAttempt(..., 'MANUAL')`) — tidak
+ada jalan tulis baru. `closedRef` dipasang sebelum mengirim supaya pengiriman
+otomatis saat waktu habis tidak ikut berangkat, dan dilepas lagi kalau gagal.
 
 Empat hal yang jangan diubah tanpa membaca ini:
 
@@ -1296,10 +1305,9 @@ Hal lain yang perlu diingat:
 - **Kelonggaran 10 detik** di server (`KELONGGARAN_BAGIAN_DETIK`), hanya untuk
   batas ATAS. Batas bawah tidak perlu diperiksa: barisnya baru ada setelah
   bagiannya dimulai, jadi "terlalu awal" tidak mungkin.
-- **Sisa waktu bagian DITAMPILKAN**, berbeda dari Kraepelin yang tidak
-  menampilkan hitungan menuju aba-aba. Di Kraepelin, mengetahui batas memungkinkan kandidat
-  mengulur supaya soal yang sulit yang hangus. Di sini tidak ada yang bisa
-  disiasati — ia bebas menjawab soal mana pun di bagiannya kapan pun.
+- **Sisa waktu bagian TIDAK DITAMPILKAN lagi** (14 September 2026, keputusan
+  HRD — sebelumnya ditampilkan beserta bilah kemajuannya). Batasnya tetap
+  dijaga server; lihat "Jam hitungan mundur ikut DIBUANG".
 - **Runner menolak berjalan kalau config tidak punya daftar bagian.** Ia tidak
   punya angka bawaan: waktu yang dikarang program menghasilkan IQ yang tidak sah.
 - **Nomor pada gambar berbeda dari nomor global.** Lembar CFIT menomori ulang
@@ -2074,8 +2082,31 @@ tanpa membuka kode.
 
 ### Lamanya tes hanya muncul di layar pengerjaan
 
+##### Jam hitungan mundur ikut DIBUANG (14 September 2026)
+
+Keputusan HRD, menuntaskan arah di bawah: **tidak ada satu pun angka waktu di
+layar kandidat**, termasuk hitungan mundur di halaman pengerjaan (DISC, PAPI,
+Belbin, Kraepelin) serta sisa waktu dan bilah kemajuan tiap bagian CFIT.
+
+**Waktunya sendiri TIDAK berubah.** `deadlineAt` tetap dipasang server,
+`assertAttemptOpen()` tetap menutup attempt yang lewat, runner tetap menanyakan
+sisa waktu tiap 15 detik dan menutup sendiri saat habis — yang dibuang cuma
+elemen tampilannya. Jangan menghapus hitungan `sisa`/`remaining` di runner:
+itulah yang memicu pengiriman otomatis.
+
+Kalimat yang menjanjikan jam ("sisa waktunya terlihat di layar pengerjaan")
+ikut dibuang dari `StartPanel` dan layar instruksi bagian CFIT — janji atas jam
+yang tidak ada membuat kandidat mencarinya sepanjang tes. Yang **tetap**
+dikatakan: CARA waktunya berjalan.
+
+Bersamaan dengan itu (permintaan HRD yang sama): "Baca ulang petunjuk" di kaki
+Kraepelin dibuang; halaman awal CFIT tidak lagi menampilkan butir catatan di
+bawah naskahnya (naskahnya sudah memuat "Ringkasan" yang sama); dan layar bagian
+CFIT tidak lagi mengulang petunjuk umum — tempatnya untuk video instruksi.
+
 Keputusan HRD 4 September 2026. Angka waktu sekarang **satu tempat saja**:
-hitungan mundur di halaman pengerjaannya.
+hitungan mundur di halaman pengerjaannya. *(Sejak 14 September 2026 tempat itu
+pun dibuang — lihat di atas.)*
 
 Yang dibuang:
 

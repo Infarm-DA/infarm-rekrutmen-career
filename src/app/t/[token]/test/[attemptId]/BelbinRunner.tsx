@@ -171,17 +171,9 @@ export default function BelbinRunner({
             Soal {item.itemNumber} dari {items.length} · {completed} selesai
           </p>
         </div>
-        {tanpaWaktu ? (
-          <PenandaLatihan />
-        ) : (
-          <div
-            className={`rounded px-3 py-1.5 font-mono text-lg font-semibold tabular-nums ${
-              remaining <= 60 ? 'bg-red-100 text-red-700' : 'bg-slate-200 text-slate-800'
-            }`}
-          >
-            {formatClock(remaining)}
-          </div>
-        )}
+        {/* Jam hitungan mundur DIBUANG dari layar kandidat (14 September 2026,
+            keputusan HRD). Waktunya tetap dijaga server. */}
+        {tanpaWaktu ? <PenandaLatihan /> : null}
       </header>
 
       {instructions && index === 0 && (
@@ -345,8 +337,3 @@ function sum(allocation?: Allocation) {
   return Object.values(allocation).reduce((a, b) => a + b, 0);
 }
 
-function formatClock(totalSeconds: number) {
-  const m = Math.floor(totalSeconds / 60);
-  const s = totalSeconds % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}

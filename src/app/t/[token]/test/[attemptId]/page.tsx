@@ -113,18 +113,10 @@ export default async function TestPage({
               : 'soal'
         }
         instructions={def.instructions}
-        catatan={
-          bagianCfit.length > 0
-            ? [
-                'Setiap bagian punya waktunya sendiri, dan waktunya BARU berjalan setelah Anda ' +
-                  'menekan "Mulai bagian ini" pada layar instruksi bagian itu.',
-                'Menonton instruksi tidak dihitung waktu — tidak perlu tergesa.',
-                'Bagian yang waktunya sudah habis tidak bisa dibuka lagi.',
-                'Menutup atau me-refresh halaman TIDAK mereset waktu.',
-                'Tidak ada tombol kirim: tes berhenti sendiri setelah bagian terakhir habis.',
-              ]
-            : undefined
-        }
+        // CFIT: TANPA butir catatan (14 September 2026, keputusan HRD). Naskah
+        // petunjuknya sudah memuat "Ringkasan" berisi aturan yang sama persis,
+        // dan dua daftar berjajar membuat orang mengira ada dua aturan.
+        catatan={bagianCfit.length > 0 ? [] : undefined}
       />
     );
   }

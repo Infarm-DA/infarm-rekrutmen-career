@@ -5,6 +5,17 @@ import { useState } from 'react';
 
 import { InstruksiTampil } from '@/app/_ui/InstruksiTampil';
 
+/**
+ * Tidak menyebut sisa waktu di layar pengerjaan — jam itu DIBUANG
+ * (14 September 2026, keputusan HRD). Kalimat yang menjanjikan jam yang tidak
+ * ada membuat kandidat mencarinya sepanjang tes.
+ */
+const CATATAN_BAWAAN = [
+  'Waktu mulai berjalan begitu Anda menekan tombol di bawah dan dicatat di server.',
+  'Menutup atau me-refresh halaman TIDAK mereset waktu.',
+  'Saat waktu habis, jawaban Anda otomatis terkirim.',
+];
+
 export default function StartPanel({
   token,
   attemptId,
@@ -68,17 +79,17 @@ export default function StartPanel({
           />
         )}
 
-        <ul className="mt-4 list-disc space-y-1 pl-5 text-sm text-slate-600">
-          {(
-            catatan ?? [
-              'Waktu mulai berjalan begitu Anda menekan tombol di bawah dan dicatat di server. Sisa waktunya terlihat di layar pengerjaan.',
-              'Menutup atau me-refresh halaman TIDAK mereset waktu.',
-              'Saat waktu habis, jawaban Anda otomatis terkirim.',
-            ]
-          ).map((baris, i) => (
-            <li key={i}>{baris}</li>
-          ))}
-        </ul>
+        {/* Daftar KOSONG berarti tidak ada butir sama sekali — dipakai CFIT, yang
+            naskah petunjuknya sudah memuat ringkasannya sendiri (14 September
+            2026). Dua daftar berisi hal yang sama membuat orang mengira ada
+            aturan kedua yang berbeda. */}
+        {(catatan ?? CATATAN_BAWAAN).length > 0 && (
+          <ul className="mt-4 list-disc space-y-1 pl-5 text-sm text-slate-600">
+            {(catatan ?? CATATAN_BAWAAN).map((baris, i) => (
+              <li key={i}>{baris}</li>
+            ))}
+          </ul>
+        )}
 
         {error && <p className="mt-4 rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
