@@ -555,7 +555,8 @@ export default function LamaranList({
   urutKotak,
   posisiDipilih,
   sesiTanpaLamaran,
-  dibukaHariIni,
+  dibukaTerakhir,
+  urutDibuka,
 }: {
   items: LamaranItem[];
   tests: TestOption[];
@@ -647,8 +648,10 @@ export default function LamaranList({
    * angka tab dan isi halaman yang diterima layar ini SUDAH tersaring.
    */
   posisiDipilih: string | null;
-  /** Jam dibuka HARI INI (WIB) oleh akun ini, per id lamaran di halaman ini. */
-  dibukaHariIni: Record<string, string>;
+  /** Kapan akun ini terakhir membuka CV-nya (ISO), per id lamaran di halaman ini. */
+  dibukaTerakhir: Record<string, string>;
+  /** Urutan menurut CV dibuka yang sedang berlaku — hanya tab Lolos CV; null = bawaan. */
+  urutDibuka: 'baru' | 'lama' | null;
   /**
    * Sesi tes yang tidak punya lamaran sama sekali — dibuat langsung dari halaman
    * Kandidat. Orang-orang itu tidak muncul di halaman ini, dan itu harus
@@ -1005,6 +1008,8 @@ export default function LamaranList({
     urut?: 'baru' | 'lama';
     /** `null` = hapus saringan (semua posisi). */
     posisi?: string | null;
+    /** Urutan menurut CV dibuka, tab Lolos CV saja. `null` = urutan bawaan. */
+    dibuka?: 'baru' | 'lama' | null;
   }) => {
     const q = new URLSearchParams();
     /**
@@ -1030,6 +1035,9 @@ export default function LamaranList({
     if (hal > 1) q.set('hal', String(hal));
     if (ukuran !== 20) q.set('ukuran', String(ukuran));
     if (urut === 'lama') q.set('urut', 'lama');
+    // Hanya berarti di tab Lolos CV, jadi tidak ikut terbawa ke tab lain.
+    const dibuka = ubah.dibuka === undefined ? urutDibuka : ubah.dibuka;
+    if (tabTujuan === 'LOLOS_CV' && dibuka) q.set('dibuka', dibuka);
     const teks = q.toString();
     return teks ? `/hrd/lamaran?${teks}` : '/hrd/lamaran';
   };
@@ -2622,6 +2630,33 @@ export default function LamaranList({
               {urutKotak === 'baru' ? 'Terbaru dulu ↓' : 'Terlama dulu ↑'}
             </button>
           )}
+          {/**
+            * Urutan menurut CV dibuka — HANYA tab Lolos CV (15 September 2026,
+            * permintaan HRD). Diurutkan server pada seluruh tab; yang belum pernah
+            * dibuka akun ini selalu di paling bawah. Mengganti urutan kembali ke
+            * halaman satu dan mengosongkan centangan: urutan baru menaruh orang
+            * yang berbeda di layar.
+            */}
+          {tab === 'LOLOS_CV' && (
+            <label className="flex items-center gap-2 text-xs text-slate-600">
+              Urutkan
+              <select
+                value={urutDibuka ?? ''}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setPilih([]);
+                  router.push(
+                    alamatDengan({ dibuka: v === 'baru' || v === 'lama' ? v : null, hal: 1 }),
+                  );
+                }}
+                className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs"
+              >
+                <option value="">Bawaan</option>
+                <option value="baru">Terakhir dibuka dulu</option>
+                <option value="lama">Paling lama dibuka dulu</option>
+              </select>
+            </label>
+          )}
           <label className="flex items-center gap-2 text-xs text-slate-600">
             Tampilkan
             <select
@@ -3053,15 +3088,18 @@ export default function LamaranList({
                     ))}
                   </span>
                 )}
-                {/* Penanda "sudah saya buka hari ini" (15 September 2026). Hanya
-                    HARI INI dan hanya akun ini — yang dijawab "sudah saya buka
-                    dalam putaran kerja ini", supaya satu CV tidak dibuka dua kali.
+                {/* Penanda CV yang sudah dibuka akun ini (15 September 2026).
+                    Jam saja kalau hari ini, tanggal + jam kalau lebih lama.
                     Muncul setelah halaman dimuat ulang, bukan seketika saat CV
-                    diklik: pencatatannya di server, saat berkasnya diambil. */}
-                {dibukaHariIni[it.id] ? (
+                    diklik: pencatatannya di server, saat berkasnya diambil.
+                    "Belum dibuka" hanya saat urutan menurut CV dibuka aktif —
+                    di sana ia menerangkan kenapa barisnya di bawah. */}
+                {dibukaTerakhir[it.id] ? (
                   <span className="mt-1 block text-[11px] font-medium text-brand-700">
-                    ✓ dibuka {jamWib(dibukaHariIni[it.id])}
+                    ✓ dibuka {waktuDibuka(dibukaTerakhir[it.id])}
                   </span>
+                ) : urutDibuka ? (
+                  <span className="mt-1 block text-[11px] text-slate-400">belum dibuka</span>
                 ) : null}
               </td>
 
@@ -5971,6 +6009,20 @@ function jamWib(iso: string): string {
   })
     .format(new Date(iso))
     .replace(':', '.');
+}
+
+/** "10.32" kalau hari ini, "14 Sep 10.32" kalau lebih lama — menurut WIB. */
+function waktuDibuka(iso: string): string {
+  const hari = (d: Date) =>
+    new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'short' }).format(d);
+  const d = new Date(iso);
+  if (hari(d) === hari(new Date())) return jamWib(iso);
+  const tanggal = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    day: 'numeric',
+    month: 'short',
+  }).format(d);
+  return `${tanggal} ${jamWib(iso)}`;
 }
 
 /**

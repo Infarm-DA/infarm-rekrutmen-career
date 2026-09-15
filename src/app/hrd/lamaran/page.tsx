@@ -14,7 +14,7 @@ import {
 } from '@/lib/tahap';
 import { bacaCorongRingkas, ringkasTabCorong } from '@/lib/hitung-tab';
 import { POSISI_BELUM_DIPETAKAN } from '@/lib/lowongan';
-import { bacaDibukaHariIni } from '@/lib/lamaran-dibuka';
+import { bacaDibukaTerakhir, urutkanMenurutDibuka } from '@/lib/lamaran-dibuka';
 import { ringkasSemuaLowongan } from '@/lib/screening-paket';
 import { daftarPaketPosisi, daftarPosisi } from '@/lib/posisi';
 import LamaranList, { type LamaranItem, type TestOption } from './LamaranList';
@@ -261,7 +261,14 @@ function barisTautan(
 export default async function LamaranPage({
   searchParams,
 }: {
-  searchParams?: { tab?: string; ukuran?: string; hal?: string; urut?: string; posisi?: string };
+  searchParams?: {
+    tab?: string;
+    ukuran?: string;
+    hal?: string;
+    urut?: string;
+    posisi?: string;
+    dibuka?: string;
+  };
 }) {
   // Akunnya disimpan: "Baru saja Anda buka" dibaca per akun.
   const pengguna = await requireHrd();
@@ -525,7 +532,26 @@ export default async function LamaranPage({
    * daftar yang sama persis — kalau berbeda, satu orang bisa muncul di dua
    * halaman sementara orang lain tidak muncul sama sekali.
    */
-  const idTab = ringkas.idPerTab[tab];
+  /**
+   * Urutan "terakhir dibuka" / "paling lama dibuka" — HANYA tab Lolos CV
+   * (15 September 2026, permintaan HRD; tab lain menyusul kalau cocok).
+   *
+   * Diurutkan di SERVER, pada seluruh daftar id tab itu, SEBELUM dipotong per
+   * halaman. Kalau diurutkan sesudahnya, yang terurut cuma dua puluh baris yang
+   * sedang tampil, dan "paling lama dibuka" di halaman satu bukan yang paling
+   * lama di seluruh tab.
+   */
+  const urutDibuka =
+    tab === 'LOLOS_CV' && (searchParams?.dibuka === 'baru' || searchParams?.dibuka === 'lama')
+      ? searchParams.dibuka
+      : null;
+  const idTab = urutDibuka
+    ? urutkanMenurutDibuka(
+        ringkas.idPerTab[tab],
+        await bacaDibukaTerakhir(pengguna.id, ringkas.idPerTab[tab]),
+        urutDibuka,
+      )
+    : ringkas.idPerTab[tab];
   const idDiambil = tabKotakMasuk
     ? halaman === 1
       ? idTab
@@ -703,12 +729,12 @@ export default async function LamaranPage({
    */
   const idKotakMasuk = new Set(lamaranKotak.map((a) => a.id));
 
-  // Penanda "✓ dibuka 10.32" di kolom CV (15 September 2026): hanya untuk
-  // baris di halaman ini, hanya yang dibuka akun ini hari ini (WIB).
-  const dibukaHariIni = await bacaDibukaHariIni(
+  // Penanda "✓ dibuka" di kolom CV (15 September 2026): hanya untuk baris di
+  // halaman ini, hanya yang dibuka akun ini. Tanggal ikut ditulis kalau bukan
+  // hari ini — tanpa itu urutan "paling lama dibuka" tidak terbaca alasannya.
+  const dibukaTerakhir = await bacaDibukaTerakhir(
     pengguna.id,
     applications.map((a) => a.id),
-    sekarang,
   );
 
   const items: LamaranItem[] = applications.map((a) => {
@@ -1076,7 +1102,8 @@ export default async function LamaranPage({
           // tidak dikenal sampai di sini sebagai null.
           posisiDipilih={saringPosisi}
           sesiTanpaLamaran={sesiTanpaLamaran}
-          dibukaHariIni={dibukaHariIni}
+          dibukaTerakhir={dibukaTerakhir}
+          urutDibuka={urutDibuka}
         />
       </div>
 

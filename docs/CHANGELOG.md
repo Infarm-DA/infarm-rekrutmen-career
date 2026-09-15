@@ -8,6 +8,20 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 15 September 2026
 
+### Progress rekrutmen: urutkan tab Lolos CV menurut CV terakhir dibuka
+
+Permintaan HRD.
+
+- Tab **Lolos CV** punya pilihan **Urutkan: Bawaan / Terakhir dibuka dulu /
+  Paling lama dibuka dulu**, berlaku untuk seluruh isi tab (bukan hanya halaman
+  yang tampil).
+- Yang dihitung "dibuka" hanya **klik CV**, oleh **akun yang sedang masuk**.
+- Kandidat yang belum pernah dibuka selalu di **paling bawah**, bertuliskan
+  "belum dibuka".
+- Penanda di kolom CV sekarang menulis tanggal kalau bukan hari ini:
+  "✓ dibuka 14 Sep 10.32". Berlaku di semua tab.
+- Riwayat baru tercatat sejak 15 September 2026.
+
 ### Hasil Kraepelin: interpretasi 49 kombinasi skor
 
 Dari dokumen HRD "Panduan Interpretasi Hasil Tes Kraepelin Modifikasi".

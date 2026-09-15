@@ -5055,8 +5055,29 @@ Tabel `lamaran_dibuka` (migrasi `20260915120000_lamaran_dibuka`), aturannya
   belum jalan atau database tersendat, CV tetap terbuka dan halaman tetap
   tampil — hanya tanpa kotak dan penandanya.
 
-Penanda "✓ dibuka 10.32" hanya untuk **hari ini (WIB)**, dan hanya dibaca untuk
-baris di halaman yang sedang tampil.
+Penanda menulis jam saja kalau hari ini ("✓ dibuka 10.32"), tanggal + jam kalau
+lebih lama ("✓ dibuka 14 Sep 10.32"), dan hanya dibaca untuk baris di halaman
+yang sedang tampil.
+
+##### Urutan "terakhir dibuka" di tab Lolos CV (15 September 2026)
+
+Permintaan HRD, dengan empat keputusannya: yang dihitung **klik CV saja**,
+riwayat **akun yang masuk**, yang belum pernah dibuka **paling bawah**, dan
+**tab Lolos CV dulu**. Pemilih "Urutkan: Bawaan / Terakhir dibuka dulu / Paling
+lama dibuka dulu", di alamat sebagai `?dibuka=baru|lama`.
+
+- **Diurutkan di server pada SELURUH daftar id tab, sebelum dipotong per
+  halaman** (`urutkanMenurutDibuka()`). Diurutkan sesudahnya berarti yang
+  terurut cuma satu halaman.
+- **Yang belum dibuka tetap dalam urutan bawaannya** di bawah — `sort` stabil.
+  Mereka bertuliskan "belum dibuka" hanya selagi urutan ini aktif.
+- **`dibuka` tidak terbawa ke tab lain**, dan menggantinya kembali ke halaman
+  satu serta mengosongkan centangan.
+- Gagal membaca riwayat → urutannya jatuh ke bawaan, halaman tetap tampil.
+
+Menambahkannya ke tab lain cukup melonggarkan syarat `tab === 'LOLOS_CV'` di
+`page.tsx` dan `LamaranList.tsx` — **kecuali dua tab kotak masuk**, yang
+dipotong SQL, bukan daftar id.
 
 #### Jendela mengambang
 
