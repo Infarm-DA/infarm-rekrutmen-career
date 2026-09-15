@@ -1917,6 +1917,7 @@ model HrdUser {
   screeningReviewed    ScreeningSubmission[] @relation("ScreeningReviewed")
   positionUsersDibuat  PositionUser[]        @relation("PositionUserDibuat")
   resultLinksDibuat    ResultLink[]          @relation("ResultLinkDibuat")
+  lamaranDibuka        LamaranDibuka[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -2125,6 +2126,7 @@ model Application {
   attachments ApplicationAttachment[]
   deliveries  MailDelivery[]
   screenings  ScreeningSubmission[]
+  dibuka      LamaranDibuka[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -2135,6 +2137,28 @@ model Application {
   @@index([receivedAt])
   @@index([positionId])
   @@map("applications")
+}
+
+/// CV lamaran yang terakhir DIBUKA seorang HRD (15 September 2026).
+///
+/// Menjawab "tadi saya buka CV siapa" — kotak "Baru saja Anda buka" dan penanda
+/// "dibuka 10.32" di Progress rekrutmen. Satu baris per pasangan lamaran + akun,
+/// diperbarui tiap kali dibuka lagi; per akun supaya riwayat dua HRD tidak
+/// tercampur. Dicatat route lampiran, lewat `src/lib/lamaran-dibuka.ts`.
+model LamaranDibuka {
+  id String @id @default(cuid())
+
+  applicationId String      @map("application_id")
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  userId String  @map("user_id")
+  user   HrdUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  dibukaPada DateTime @map("dibuka_pada")
+
+  @@unique([applicationId, userId])
+  @@index([userId, dibukaPada])
+  @@map("lamaran_dibuka")
 }
 
 /// Keterangan satu lampiran — isinya TIDAK disimpan.

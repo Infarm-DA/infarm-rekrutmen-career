@@ -4998,6 +4998,33 @@ dan penutupnya mendengarkan `scroll` pada fase **capture** di `window` — jadi
 menggulir di dalam wadah baru ini ikut menutupnya, sama seperti menggulir
 halaman.
 
+#### "Baru saja Anda buka" & penanda CV yang sudah dibuka (15 September 2026)
+
+Permintaan HRD: "tadi saya buka CV siapa". Permintaan aslinya urutan
+"terakhir dibuka"; yang dibangun **kotak di atas tabel + penanda di baris**,
+dan urutan tabel **tidak** berubah. Baris yang melompat ke atas tiap kali CV-nya
+dibuka membuat daftar bergeser selagi ditelusuri, dan urutan per tab sudah
+ditetapkan server menurut keadaan (lihat "TIDAK ADA LAGI BATAS PEMUATAN").
+
+Tabel `lamaran_dibuka` (migrasi `20260915120000_lamaran_dibuka`), aturannya
+`src/lib/lamaran-dibuka.ts`. Empat hal yang jangan diubah tanpa membaca ini:
+
+- **Satu baris per pasangan lamaran + akun**, di-`upsert` — bukan satu baris
+  per klik. Yang ditanyakan cuma kapan terakhir kali.
+- **Per AKUN**, bukan bersama. Dua HRD yang bekerja bersamaan tidak saling
+  mengacaukan riwayatnya.
+- **Dicatat route lampiran SETELAH berkasnya didapat dari mailbox.** CV yang
+  gagal diambil bukan CV yang sudah dibaca. Akibatnya penanda baru muncul
+  setelah halaman dimuat ulang, bukan seketika saat diklik.
+- **Setiap fungsinya menelan kegagalan.** Fitur ini tambahan: kalau migrasinya
+  belum jalan atau database tersendat, CV tetap terbuka dan halaman tetap
+  tampil — hanya tanpa kotak dan penandanya.
+
+Tab tiap entri kotak dibaca dari `ringkas.idPerTab`, lalu status untuk dua tab
+kotak masuk. Kalau saringan posisi aktif dan orangnya di luar saringan, tabnya
+tidak ditampilkan — tanpa tautan lebih baik daripada tautan ke tab yang salah.
+Penanda "✓ dibuka 10.32" hanya untuk **hari ini (WIB)**.
+
 #### Jendela mengambang
 
 "Catat lamaran" dan "Impor CSV Glints" kini terbuka sebagai jendela mengambang

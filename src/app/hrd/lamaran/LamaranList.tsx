@@ -32,6 +32,18 @@ import { SuntingLamaran } from './SuntingLamaran';
 import { LABEL_SUMBER, sebutanSumber, type SumberLamaran } from '@/lib/sumber-lamaran';
 import { sebutanTesHrd } from '@/lib/nama-tes';
 
+/** Satu entri kotak "Baru saja Anda buka". Disusun server — lihat `page.tsx`. */
+export type BaruDibukaItem = {
+  id: string;
+  nama: string;
+  posisi: string | null;
+  dibukaPada: string;
+  /** Tab tempat orangnya sekarang; null kalau tidak diketahui (mis. saringan posisi aktif). */
+  tab: string | null;
+  tabTeks: string | null;
+  cv: { id: string; bisaDilihat: boolean } | null;
+};
+
 export type LamaranItem = {
   id: string;
   source: SumberLamaran;
@@ -555,6 +567,8 @@ export default function LamaranList({
   urutKotak,
   posisiDipilih,
   sesiTanpaLamaran,
+  baruDibuka,
+  dibukaHariIni,
 }: {
   items: LamaranItem[];
   tests: TestOption[];
@@ -646,6 +660,14 @@ export default function LamaranList({
    * angka tab dan isi halaman yang diterima layar ini SUDAH tersaring.
    */
   posisiDipilih: string | null;
+  /**
+   * CV yang terakhir dibuka AKUN INI, terbaru dulu (15 September 2026). Kosong
+   * kalau belum ada, atau kalau riwayatnya gagal dibaca — kotaknya lalu tidak
+   * digambar sama sekali.
+   */
+  baruDibuka: BaruDibukaItem[];
+  /** Jam dibuka HARI INI (WIB) oleh akun ini, per id lamaran di halaman ini. */
+  dibukaHariIni: Record<string, string>;
   /**
    * Sesi tes yang tidak punya lamaran sama sekali — dibuat langsung dari halaman
    * Kandidat. Orang-orang itu tidak muncul di halaman ini, dan itu harus
@@ -2667,6 +2689,8 @@ export default function LamaranList({
        * `max-h` bukan `h`: tab yang isinya tiga baris tetap setinggi tiga baris,
        * tidak menyisakan kotak putih kosong di bawahnya.
        */}
+      <KotakBaruDibuka daftar={baruDibuka} />
+
       <div className="max-h-[42rem] overflow-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
       {/* `table-fixed` + colgroup: lebar kolom ditentukan DI SINI, bukan oleh
           isinya. Tanpa itu, tiap tab menghitung lebarnya sendiri dari isi yang
@@ -3050,6 +3074,16 @@ export default function LamaranList({
                     ))}
                   </span>
                 )}
+                {/* Penanda "sudah saya buka hari ini" (15 September 2026). Hanya
+                    HARI INI dan hanya akun ini — yang dijawab "sudah saya buka
+                    dalam putaran kerja ini", supaya satu CV tidak dibuka dua kali.
+                    Muncul setelah halaman dimuat ulang, bukan seketika saat CV
+                    diklik: pencatatannya di server, saat berkasnya diambil. */}
+                {dibukaHariIni[it.id] ? (
+                  <span className="mt-1 block text-[11px] font-medium text-brand-700">
+                    ✓ dibuka {jamWib(dibukaHariIni[it.id])}
+                  </span>
+                ) : null}
               </td>
 
               <td className="py-3 pr-4 text-right align-top">
@@ -5955,6 +5989,99 @@ function Baris({
  * bukan jendela mengambang di halaman ini — berkas kiriman orang luar tidak
  * pernah digambar di dalam halaman aplikasi.
  */
+/** "10.32" menurut WIB. */
+function jamWib(iso: string): string {
+  return new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+    .format(new Date(iso))
+    .replace(':', '.');
+}
+
+/** "10.32" kalau hari ini, "14 Sep 10.32" kalau lebih lama — menurut WIB. */
+function waktuDibuka(iso: string): string {
+  const tanggal = (d: Date) =>
+    new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'short' }).format(d);
+  const d = new Date(iso);
+  if (tanggal(d) === tanggal(new Date())) return jamWib(iso);
+  const hari = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    day: 'numeric',
+    month: 'short',
+  }).format(d);
+  return `${hari} ${jamWib(iso)}`;
+}
+
+/**
+ * Kotak "Baru saja Anda buka" (15 September 2026, permintaan HRD).
+ *
+ * Menjawab "tadi saya buka CV siapa" TANPA mengubah urutan tabel — lihat kepala
+ * `src/lib/lamaran-dibuka.ts` kenapa bukan pilihan urutan.
+ *
+ * Tiap entri: nama, posisi, kapan dibuka, tab tempat orangnya sekarang (tautan),
+ * dan tombol membuka CV-nya lagi. Tautan tab sengaja TANPA saringan posisi: orang
+ * yang CV-nya dibuka bisa berada di luar saringan yang sedang aktif, dan tab yang
+ * tersaring akan tampak tidak memuatnya.
+ *
+ * Tidak digambar sama sekali kalau riwayatnya kosong — kotak berisi "belum ada"
+ * cuma memakan tempat di atas tabel yang dipakai setiap hari.
+ */
+function KotakBaruDibuka({ daftar }: { daftar: BaruDibukaItem[] }) {
+  if (daftar.length === 0) return null;
+  return (
+    <section
+      aria-labelledby="baru-dibuka"
+      className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 id="baru-dibuka" className="text-xs font-bold uppercase tracking-wide text-slate-500">
+          Baru saja Anda buka
+        </h3>
+        <p className="text-[11px] text-slate-400">CV yang terakhir Anda buka · hanya terlihat oleh akun Anda</p>
+      </div>
+      <ol className="mt-2 flex gap-2 overflow-x-auto pb-1">
+        {daftar.map((d) => (
+          <li
+            key={d.id}
+            className="flex w-56 shrink-0 flex-col gap-1 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2"
+          >
+            <p className="truncate text-sm font-semibold text-slate-800" title={d.nama}>
+              {d.nama}
+            </p>
+            <p className="truncate text-xs text-slate-500" title={d.posisi ?? undefined}>
+              {d.posisi ?? 'posisi belum tercatat'}
+            </p>
+            <p className="text-[11px] text-slate-500">
+              dibuka <span className="font-medium tabular-nums text-slate-700">{waktuDibuka(d.dibukaPada)}</span>
+              {d.tab && d.tabTeks ? (
+                <>
+                  {' · '}
+                  <Link href={`/hrd/lamaran?tab=${d.tab}`} className="font-medium text-brand-700 underline-offset-2 hover:underline">
+                    {d.tabTeks}
+                  </Link>
+                </>
+              ) : null}
+            </p>
+            {d.cv ? (
+              <a
+                href={`/api/hrd/lamaran/${d.id}/lampiran/${d.cv.id}${d.cv.bisaDilihat ? '?tampil=1' : ''}`}
+                target={d.cv.bisaDilihat ? '_blank' : undefined}
+                rel={d.cv.bisaDilihat ? 'noreferrer noopener' : undefined}
+                className="mt-0.5 self-start text-xs font-semibold text-brand-700 hover:underline"
+              >
+                {d.cv.bisaDilihat ? 'Buka CV lagi ↗' : 'Unduh CV lagi'}
+              </a>
+            ) : null}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 function Lampiran({
   lamaranId,
   berkas,

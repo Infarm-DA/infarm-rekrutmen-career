@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
 import { MailboxError, ambilLampiran } from '@/lib/mailbox';
+import { catatCvDibuka } from '@/lib/lamaran-dibuka';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -54,6 +55,11 @@ export async function GET(
   try {
     const berkas = await ambilLampiran(lampiran.id);
     const aman = namaAman(berkas.filename);
+
+    // Dicatat SETELAH berkasnya benar-benar didapat — CV yang gagal diambil dari
+    // mailbox bukan CV yang sudah dibaca. `catatCvDibuka()` tidak pernah melempar:
+    // pencatatan yang gagal tidak boleh menahan CV-nya terbuka.
+    await catatCvDibuka(params.id, user.id);
 
     // Dua syarat sekaligus: pengirim menyebutnya PDF DAN namanya berakhiran
     // .pdf. Salah satu saja tidak cukup — keduanya berasal dari pengirim yang
