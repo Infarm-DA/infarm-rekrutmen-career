@@ -15,6 +15,10 @@ lebar, bertumpuk di ponsel — panelnya di bawah daftar). Isinya enam poin soal
 batas waktu yang tidak ditampilkan, waktu yang langsung berjalan setelah mulai,
 dan tes yang tidak dapat diulang.
 
+Sebutan tombol "Mulai Sekarang" di naskah diganti **"Mulai test sekarang" /
+"Mulai bagian 1"** (permintaan HRD) — persis tulisan tombol yang menjalankan
+waktu, supaya kandidat tidak mencari tombol yang tidak ada.
+
 ### Kirim link tes lewat WhatsApp: tombol "Buka WhatsApp" hilang — dibetulkan
 
 Setelah link tes dibuat lewat WhatsApp, jendelanya menampilkan nama **"—"** dan

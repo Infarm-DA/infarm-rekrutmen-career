@@ -41,12 +41,13 @@ export default async function SessionLandingPage({ params }: { params: { token: 
   const profileDone = Boolean(session.candidateId);
 
   return (
-    <main className="mx-auto min-h-screen max-w-6xl p-6">
-      {/* DUA KOLOM (15 September 2026, permintaan HRD): daftar tes di kiri,
-          "Informasi Penting Pelaksanaan Psikotest" di kanan. Di layar sempit
-          keduanya bertumpuk — panelnya di BAWAH daftar, supaya tombol Mulai
-          tidak terdorong keluar layar ponsel. */}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-start">
+    <main className="mx-auto min-h-screen max-w-7xl p-6">
+      {/* DUA KOLOM SAMA LEBAR (15 September 2026, permintaan HRD): daftar tes di
+          kiri, "Informasi Penting Pelaksanaan Psikotest" di kanan. Sempat 26rem
+          untuk panelnya — terlalu sempit, kalimatnya terlipat hampir tiap tiga
+          kata. Di layar sempit keduanya bertumpuk — panelnya di BAWAH daftar,
+          supaya tombol Mulai tidak terdorong keluar layar ponsel. */}
+      <div className="grid gap-8 lg:grid-cols-2 lg:items-start">
       <div className="min-w-0">
       <h1 className="text-2xl font-semibold">Test Rekrutmen Infarm</h1>
       <p className="mt-1 text-slate-600">
@@ -152,6 +153,12 @@ export default async function SessionLandingPage({ params }: { params: { token: 
  * "Informasi Penting Pelaksanaan Psikotest" — naskah HRD (15 September 2026),
  * dipasang APA ADANYA termasuk emojinya.
  *
+ * Sebutan tombol "Mulai Sekarang" di naskah aslinya DIGANTI "Mulai test sekarang /
+ * Mulai bagian 1" (permintaan HRD, 15 September 2026) — persis tulisan tombol yang
+ * menjalankan waktu: `StartPanel` untuk tes biasa, layar instruksi bagian CFIT.
+ * Kalau salah satu tombol itu diganti tulisannya, kalimat di sini ikut diganti;
+ * kandidat mencari tombol yang bunyinya persis sama.
+ *
  * Bagian bertanda `*…*` di naskah aslinya (gaya tebal WhatsApp) ditulis sebagai
  * teks tebal, bukan tanda bintang. Ditaruh di sini, bukan di database: ia
  * pengumuman tetap untuk seluruh sesi, bukan petunjuk satu tes — petunjuk per tes
@@ -177,10 +184,10 @@ function InfoPsikotes() {
         <li>Sisa waktu pengerjaan tidak akan ditampilkan selama proses tes berlangsung.</li>
         <li>
           Pastikan Anda sudah siap dan memiliki waktu yang cukup sebelum menekan tombol{' '}
-          <strong>“Mulai Sekarang”.</strong>
+          <strong>“Mulai test sekarang” / “Mulai bagian 1”.</strong>
         </li>
         <li>
-          Setelah tombol “Mulai Sekarang” ditekan,{' '}
+          Setelah tombol “Mulai test sekarang” / “Mulai bagian 1” ditekan,{' '}
           <strong>waktu pengerjaan akan langsung berjalan secara otomatis.</strong>
         </li>
         <li>
@@ -194,7 +201,8 @@ function InfoPsikotes() {
       </ol>
 
       <p className="mt-4 rounded bg-brand-50 p-3 text-slate-800">
-        ⏱️ Pastikan Anda benar-benar siap sebelum menekan <strong>“Mulai Sekarang”</strong>, karena
+        ⏱️ Pastikan Anda benar-benar siap sebelum menekan{' '}
+        <strong>“Mulai test sekarang” / “Mulai bagian 1”</strong>, karena
         setelah tombol ditekan, proses pengerjaan langsung dimulai dan waktu tidak dapat dihentikan.
       </p>
 
