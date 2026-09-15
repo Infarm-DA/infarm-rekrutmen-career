@@ -8,15 +8,14 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 15 September 2026
 
-### Progress rekrutmen: "Baru saja Anda buka" & penanda CV yang sudah dibuka
+### Progress rekrutmen: penanda CV yang sudah dibuka
 
 Permintaan HRD, untuk menjawab "tadi saya buka CV siapa".
 
-- **Kotak "Baru saja Anda buka"** di atas tabel: 10 CV terakhir yang dibuka akun
-  yang sedang masuk — nama, posisi, jam dibuka, tab tempat orangnya sekarang,
-  dan tombol membuka CV-nya lagi.
 - **Penanda "✓ dibuka 10.32"** di kolom CV untuk kandidat yang CV-nya sudah
   dibuka akun ini hari ini (WIB).
+- Kotak "Baru saja Anda buka" di atas tabel sempat dipasang, lalu **dibuang di
+  hari yang sama** atas permintaan HRD — penandanya sudah cukup.
 - **Urutan tabel tidak berubah** — sengaja bukan urutan "terakhir dibuka".
 - Dicatat **per akun HRD**, saat CV dibuka lewat aplikasi. Riwayat sebelum fitur
   ini ada tidak tersedia.

@@ -14,7 +14,7 @@ import {
 } from '@/lib/tahap';
 import { bacaCorongRingkas, ringkasTabCorong } from '@/lib/hitung-tab';
 import { POSISI_BELUM_DIPETAKAN } from '@/lib/lowongan';
-import { bacaBaruDibuka, bacaDibukaHariIni } from '@/lib/lamaran-dibuka';
+import { bacaDibukaHariIni } from '@/lib/lamaran-dibuka';
 import { ringkasSemuaLowongan } from '@/lib/screening-paket';
 import { daftarPaketPosisi, daftarPosisi } from '@/lib/posisi';
 import LamaranList, { type LamaranItem, type TestOption } from './LamaranList';
@@ -703,54 +703,13 @@ export default async function LamaranPage({
    */
   const idKotakMasuk = new Set(lamaranKotak.map((a) => a.id));
 
-  /**
-   * "Baru saja Anda buka" + penanda "dibuka hari ini" (15 September 2026).
-   *
-   * Tab tiap kandidat dicari dari hitungan tab yang SUDAH ada, bukan dihitung
-   * ulang: yang di corong dari `ringkas.idPerTab`, dua tab kotak masuk dari
-   * statusnya (jaminan yang dikunci `cek:tahap`). Kalau saringan posisi sedang
-   * aktif dan orangnya di luar saringan, tabnya tidak diketahui dan tidak
-   * ditampilkan — lebih baik tanpa tautan tab daripada tautan ke tab yang salah.
-   */
-  const tabDariId = new Map<string, keyof typeof tabLamaranLabel>();
-  for (const [k, ids] of Object.entries(ringkas.idPerTab) as [keyof typeof tabLamaranLabel, string[]][]) {
-    for (const id of ids) tabDariId.set(id, k);
-  }
-  const [riwayatDibuka, dibukaHariIni] = await Promise.all([
-    bacaBaruDibuka(pengguna.id),
-    bacaDibukaHariIni(
-      pengguna.id,
-      applications.map((a) => a.id),
-      sekarang,
-    ),
-  ]);
-  const baruDibuka = riwayatDibuka.map((d) => {
-    const a = d.application;
-    const tabIni =
-      tabDariId.get(a.id) ??
-      (a.status === ApplicationStatus.NEW
-        ? ('BELUM_SCREENING' as const)
-        : a.status === ApplicationStatus.IGNORED
-          ? ('TIDAK_LOLOS' as const)
-          : null);
-    const cv = a.attachments[0] ?? null;
-    return {
-      id: a.id,
-      nama: a.applicantName ?? a.applicantEmail,
-      posisi: a.position?.name ?? a.positionApplied,
-      dibukaPada: d.dibukaPada.toISOString(),
-      tab: tabIni,
-      tabTeks: tabIni ? tabLamaranLabel[tabIni].text : null,
-      cv: cv
-        ? {
-            id: cv.id,
-            bisaDilihat:
-              (cv.mimeType ?? '').toLowerCase().startsWith('application/pdf') &&
-              /\.pdf$/i.test(cv.filename),
-          }
-        : null,
-    };
-  });
+  // Penanda "✓ dibuka 10.32" di kolom CV (15 September 2026): hanya untuk
+  // baris di halaman ini, hanya yang dibuka akun ini hari ini (WIB).
+  const dibukaHariIni = await bacaDibukaHariIni(
+    pengguna.id,
+    applications.map((a) => a.id),
+    sekarang,
+  );
 
   const items: LamaranItem[] = applications.map((a) => {
     // TERBARU per jenis. Tautan yang diterbitkan ulang membuat beberapa baris
@@ -1117,7 +1076,6 @@ export default async function LamaranPage({
           // tidak dikenal sampai di sini sebagai null.
           posisiDipilih={saringPosisi}
           sesiTanpaLamaran={sesiTanpaLamaran}
-          baruDibuka={baruDibuka}
           dibukaHariIni={dibukaHariIni}
         />
       </div>

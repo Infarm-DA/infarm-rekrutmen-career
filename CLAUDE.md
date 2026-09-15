@@ -4998,13 +4998,18 @@ dan penutupnya mendengarkan `scroll` pada fase **capture** di `window` — jadi
 menggulir di dalam wadah baru ini ikut menutupnya, sama seperti menggulir
 halaman.
 
-#### "Baru saja Anda buka" & penanda CV yang sudah dibuka (15 September 2026)
+#### Penanda CV yang sudah dibuka (15 September 2026)
 
 Permintaan HRD: "tadi saya buka CV siapa". Permintaan aslinya urutan
-"terakhir dibuka"; yang dibangun **kotak di atas tabel + penanda di baris**,
-dan urutan tabel **tidak** berubah. Baris yang melompat ke atas tiap kali CV-nya
+"terakhir dibuka"; yang dibangun **penanda "✓ dibuka 10.32" di kolom CV**, dan
+urutan tabel **tidak** berubah. Baris yang melompat ke atas tiap kali CV-nya
 dibuka membuat daftar bergeser selagi ditelusuri, dan urutan per tab sudah
 ditetapkan server menurut keadaan (lihat "TIDAK ADA LAGI BATAS PEMUATAN").
+
+Sempat ada **kotak "Baru saja Anda buka"** di atas tabel (10 CV terakhir); HRD
+memilih penandanya saja di hari yang sama, dan kotaknya dibuang. Tabelnya sudah
+menyimpan `dibuka_pada` per akun, jadi kalau kotak itu diminta lagi, yang perlu
+ditambah cuma kueri dan tampilannya — tanpa migrasi.
 
 Tabel `lamaran_dibuka` (migrasi `20260915120000_lamaran_dibuka`), aturannya
 `src/lib/lamaran-dibuka.ts`. Empat hal yang jangan diubah tanpa membaca ini:
@@ -5020,10 +5025,8 @@ Tabel `lamaran_dibuka` (migrasi `20260915120000_lamaran_dibuka`), aturannya
   belum jalan atau database tersendat, CV tetap terbuka dan halaman tetap
   tampil — hanya tanpa kotak dan penandanya.
 
-Tab tiap entri kotak dibaca dari `ringkas.idPerTab`, lalu status untuk dua tab
-kotak masuk. Kalau saringan posisi aktif dan orangnya di luar saringan, tabnya
-tidak ditampilkan — tanpa tautan lebih baik daripada tautan ke tab yang salah.
-Penanda "✓ dibuka 10.32" hanya untuk **hari ini (WIB)**.
+Penanda "✓ dibuka 10.32" hanya untuk **hari ini (WIB)**, dan hanya dibaca untuk
+baris di halaman yang sedang tampil.
 
 #### Jendela mengambang
 

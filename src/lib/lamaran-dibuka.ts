@@ -4,16 +4,16 @@ import { awalHariWib } from './kalender';
 /**
  * Riwayat CV yang DIBUKA tiap akun HRD (15 September 2026, permintaan HRD).
  *
- * Menjawab "tadi saya buka CV siapa" tanpa mengubah urutan daftar: kotak
- * "Baru saja Anda buka" di atas tabel, dan penanda "dibuka 10.32" di baris
- * kandidat. Sengaja BUKAN pilihan urutan "terakhir dibuka" — baris yang melompat
+ * Menjawab "tadi saya buka CV siapa" tanpa mengubah urutan daftar: penanda
+ * "✓ dibuka 10.32" di kolom CV (kotak "Baru saja Anda buka" sempat ada, lalu
+ * dibuang atas permintaan HRD). Sengaja BUKAN pilihan urutan "terakhir dibuka" — baris yang melompat
  * ke atas setiap kali CV-nya dibuka membuat daftar bergeser selagi ditelusuri,
  * dan kandidat yang belum pernah dibuka tenggelam ke bawah.
  *
  * **Setiap fungsi di sini menelan kegagalannya.** Fitur ini tambahan: kalau
  * tabelnya belum dibuat (migrasi belum jalan) atau database tersendat, CV harus
- * tetap terbuka dan halaman Progress rekrutmen tetap tampil — hanya tanpa kotak
- * dan penandanya.
+ * tetap terbuka dan halaman Progress rekrutmen tetap tampil — hanya tanpa
+ * penandanya.
  */
 
 /** Mencatat bahwa akun ini baru saja membuka CV lamaran ini. Tidak pernah melempar. */
@@ -27,39 +27,6 @@ export async function catatCvDibuka(applicationId: string, userId: string): Prom
     });
   } catch (e) {
     console.warn(`[lamaran-dibuka] gagal mencatat: ${e instanceof Error ? e.message : e}`);
-  }
-}
-
-/** CV yang terakhir dibuka akun ini, terbaru dulu. Kosong kalau gagal dibaca. */
-export async function bacaBaruDibuka(userId: string, jumlah = 10) {
-  try {
-    return await prisma.lamaranDibuka.findMany({
-      where: { userId },
-      orderBy: { dibukaPada: 'desc' },
-      take: jumlah,
-      select: {
-        dibukaPada: true,
-        application: {
-          select: {
-            id: true,
-            status: true,
-            applicantName: true,
-            applicantEmail: true,
-            positionApplied: true,
-            position: { select: { name: true } },
-            // Satu berkas dari email cukup untuk tombol "Buka CV lagi".
-            attachments: {
-              where: { imapPartId: { not: null } },
-              select: { id: true, filename: true, mimeType: true },
-              take: 1,
-            },
-          },
-        },
-      },
-    });
-  } catch (e) {
-    console.warn(`[lamaran-dibuka] gagal membaca riwayat: ${e instanceof Error ? e.message : e}`);
-    return [];
   }
 }
 
