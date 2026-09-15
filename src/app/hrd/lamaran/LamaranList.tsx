@@ -1766,6 +1766,19 @@ export default function LamaranList({
     link: string;
     berlakuSampai: string;
     naskah: string;
+    /**
+     * Nama & nomor DISALIN saat link dibuat (15 September 2026), bukan dicari
+     * lagi dari baris tabel.
+     *
+     * Sejak baris diambil per tab, membuat link tes MEMINDAHKAN kandidatnya dari
+     * tab Lolos CV ke tab Psikotes — dan `router.refresh()` sesudahnya membuang
+     * barisnya dari daftar yang sedang dimuat. Jendela yang mencari dari daftar
+     * itu kehilangan jejaknya: namanya tampil "—", dan tombol "Buka WhatsApp"
+     * hilang dengan kabar "nomor tidak tercatat" padahal nomornya barusan
+     * disimpan.
+     */
+    nama: string | null;
+    telepon: string;
   } | null>(null);
 
   const kirimTesOrang = kirimTesFor
@@ -4295,7 +4308,6 @@ export default function LamaranList({
           {tesHasil ? (
             <PanelTesWa
               hasil={tesHasil}
-              orang={kirimTesOrang[0] ?? null}
               setNaskah={(naskah) => setTesHasil((l) => (l ? { ...l, naskah } : l))}
               tutup={() => {
                 setKirimTesFor(null);
@@ -4686,6 +4698,10 @@ export default function LamaranList({
                        * hilang tanpa ada yang menyebutkannya.
                        */
                       naskah: pasangTautan(kirimTesPesanDipakai, String(out.link)),
+                      // Disalin SEKARANG — sesudah `router.refresh()` di bawah,
+                      // baris orang ini sudah pindah tab dan tidak termuat lagi.
+                      nama: orang.applicantName ?? orang.applicantEmail ?? null,
+                      telepon: kirimTesNomorDipakai,
                     });
                     router.refresh();
                   } catch {
@@ -5759,26 +5775,35 @@ function PanelWa({
  */
 function PanelTesWa({
   hasil,
-  orang,
   setNaskah,
   tutup,
   salin,
 }: {
-  hasil: { id: string; link: string; berlakuSampai: string; naskah: string };
-  orang: LamaranItem | null;
+  hasil: {
+    id: string;
+    link: string;
+    berlakuSampai: string;
+    naskah: string;
+    nama: string | null;
+    telepon: string;
+  };
   setNaskah: (teks: string) => void;
   tutup: () => void;
   salin: (teks: string) => void;
 }) {
-  const nomor = bacaNomor(orang?.phone);
+  /**
+   * Nomor dari yang DISALIN saat link dibuat — bukan dari baris tabel, yang
+   * sudah pindah ke tab Psikotes begitu linknya terbit. Lihat catatan pada
+   * state `tesHasil`.
+   */
+  const nomor = bacaNomor(hasil.telepon);
 
   return (
     <div className="space-y-4 p-5">
       <div>
         <h2 className="font-semibold text-slate-900">Link tes sudah dibuat</h2>
         <p className="mt-0.5 text-sm text-slate-600">
-          {orang ? (orang.applicantName ?? orang.applicantEmail) : '—'} · berlaku sampai{' '}
-          {hasil.berlakuSampai}
+          {hasil.nama ?? '—'} · berlaku sampai {hasil.berlakuSampai}
         </p>
       </div>
 
@@ -5820,12 +5845,14 @@ function PanelTesWa({
         </button>
       </div>
 
-      {/* Peringatan yang sama dengan tautan screening, dan alasannya sama:
-          tanda tangannya tidak pernah disimpan, jadi link ini benar-benar
-          hilang begitu jendelanya ditutup. */}
-      <p className="text-xs text-amber-800">
-        Link ini <strong>tidak bisa ditampilkan lagi</strong> setelah jendela ditutup — yang
-        tersimpan hanya sidiknya. Salin dulu, atau kirim sekarang.
+      {/* Kalimat lama "link ini tidak bisa ditampilkan lagi" DIBUANG
+          (15 September 2026): sudah tidak benar sejak 7 September 2026, saat
+          `rebuildCandidateLink()` dan tombol "Lihat link tes" hadir. Kalimat
+          yang keliru membuat HRD menerbitkan link baru — yang MEMATIKAN link
+          yang barusan dibuat — hanya karena jendelanya tertutup. */}
+      <p className="text-xs text-slate-500">
+        Jendela ini boleh ditutup — linknya masih bisa dilihat lagi lewat{' '}
+        <strong>Lihat link tes</strong> di tab <strong>Psikotes</strong>.
       </p>
 
       <div className="flex flex-wrap items-center justify-end gap-2">

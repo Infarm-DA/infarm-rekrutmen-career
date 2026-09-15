@@ -8,6 +8,20 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 15 September 2026
 
+### Kirim link tes lewat WhatsApp: tombol "Buka WhatsApp" hilang — dibetulkan
+
+Setelah link tes dibuat lewat WhatsApp, jendelanya menampilkan nama **"—"** dan
+kabar **"Nomor WhatsApp tidak tercatat"** tanpa tombol "Buka WhatsApp", padahal
+nomornya sudah diisi dan tersimpan.
+
+- **Sebabnya:** sejak baris diambil per tab (11 September), membuat link
+  memindahkan kandidat ke tab Psikotes, dan jendela itu mencari nama & nomornya
+  dari baris tab yang sedang dimuat — yang sudah tidak memuat orangnya.
+- **Perbaikannya:** nama & nomor disalin saat link dibuat, jadi jendelanya tidak
+  bergantung pada tab mana yang sedang terbuka.
+- Kalimat usang "link ini tidak bisa ditampilkan lagi" diganti petunjuk bahwa
+  link masih bisa dilihat lewat **Lihat link tes** di tab Psikotes.
+
 ### Pemetaan lowongan: CFIT contoh disembunyikan, menit tes = lama pengerjaan
 
 - Kartu **"Tes CFIT · 45 menit · sedang dimatikan"** hilang dari pilihan paket

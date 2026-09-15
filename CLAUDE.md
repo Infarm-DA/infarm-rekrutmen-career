@@ -4324,6 +4324,17 @@ Isian jendelanya **dikosongkan tiap kali dibuka**. Naskah suntingan menyebut nam
 pelamar sebelumnya, dan yang tertinggal untuk orang berikutnya adalah surat yang
 menyapa orang lain.
 
+**Layar sesudah linknya terbit (`PanelTesWa`) memakai nama & nomor yang DISALIN
+saat link dibuat** (15 September 2026), bukan mencarinya lagi dari baris tabel.
+Sejak baris diambil per tab, membuat link memindahkan kandidatnya ke tab
+Psikotes, dan `router.refresh()` sesudahnya membuang barisnya dari daftar yang
+dimuat — jendela yang mencari dari sana menampilkan nama "—" dan kabar "nomor
+tidak tercatat" tanpa tombol "Buka WhatsApp", padahal nomornya barusan disimpan.
+**Jangan kembalikan pencarian dari `items`** di layar yang tampil sesudah sebuah
+tindakan yang bisa memindahkan orangnya ke tab lain. Kalimat "link ini tidak bisa
+ditampilkan lagi" di layar itu ikut dibuang: sudah tidak benar sejak "Lihat link
+tes" ada.
+
 **Sejak 27 Agustus 2026 jendela itu juga menanyakan NOMOR WHATSAPP.** Alasannya
 sama dengan lowongan: sumbernya CV yang baru saja dibaca. Nomor pada lamaran
 email sering tidak terbaca sama sekali — pengirimnya menaruhnya di badan surat
