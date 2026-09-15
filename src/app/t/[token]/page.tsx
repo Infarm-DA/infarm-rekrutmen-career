@@ -41,7 +41,13 @@ export default async function SessionLandingPage({ params }: { params: { token: 
   const profileDone = Boolean(session.candidateId);
 
   return (
-    <main className="mx-auto min-h-screen max-w-2xl p-6">
+    <main className="mx-auto min-h-screen max-w-6xl p-6">
+      {/* DUA KOLOM (15 September 2026, permintaan HRD): daftar tes di kiri,
+          "Informasi Penting Pelaksanaan Psikotest" di kanan. Di layar sempit
+          keduanya bertumpuk — panelnya di BAWAH daftar, supaya tombol Mulai
+          tidak terdorong keluar layar ponsel. */}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-start">
+      <div className="min-w-0">
       <h1 className="text-2xl font-semibold">Test Rekrutmen Infarm</h1>
       <p className="mt-1 text-slate-600">
         {session.candidate ? `Halo, ${session.candidate.fullName}.` : 'Selamat datang.'} Ikuti
@@ -134,6 +140,65 @@ export default async function SessionLandingPage({ params }: { params: { token: 
         Batas waktu dihitung di server. Begitu waktu habis, jawaban Anda otomatis terkirim dan test
         tidak dapat dibuka lagi. Jangan menutup browser saat mengerjakan.
       </p>
+      </div>
+
+      <InfoPsikotes />
+      </div>
     </main>
+  );
+}
+
+/**
+ * "Informasi Penting Pelaksanaan Psikotest" — naskah HRD (15 September 2026),
+ * dipasang APA ADANYA termasuk emojinya.
+ *
+ * Bagian bertanda `*…*` di naskah aslinya (gaya tebal WhatsApp) ditulis sebagai
+ * teks tebal, bukan tanda bintang. Ditaruh di sini, bukan di database: ia
+ * pengumuman tetap untuk seluruh sesi, bukan petunjuk satu tes — petunjuk per tes
+ * tetap di `TestDefinition.instructions`.
+ *
+ * `lg:sticky`: di layar lebar ia tetap terlihat walau daftar tesnya panjang.
+ */
+function InfoPsikotes() {
+  return (
+    <aside
+      aria-labelledby="info-psikotes"
+      className="rounded-lg border border-brand-300 bg-white p-5 text-sm leading-relaxed text-slate-700 lg:sticky lg:top-6"
+    >
+      <h2 id="info-psikotes" className="text-base font-semibold text-slate-900">
+        📢 Informasi Penting Pelaksanaan Psikotest
+      </h2>
+
+      <p className="mt-3">Halo, Peserta! 👋</p>
+      <p className="mt-2">Sebelum memulai Psikotest, mohon diperhatikan beberapa hal berikut:</p>
+
+      <ol className="mt-2 list-decimal space-y-1.5 pl-5">
+        <li>Setiap tes sudah memiliki batas waktu pengerjaan yang telah ditentukan oleh sistem.</li>
+        <li>Sisa waktu pengerjaan tidak akan ditampilkan selama proses tes berlangsung.</li>
+        <li>
+          Pastikan Anda sudah siap dan memiliki waktu yang cukup sebelum menekan tombol{' '}
+          <strong>“Mulai Sekarang”.</strong>
+        </li>
+        <li>
+          Setelah tombol “Mulai Sekarang” ditekan,{' '}
+          <strong>waktu pengerjaan akan langsung berjalan secara otomatis.</strong>
+        </li>
+        <li>
+          Tes yang sudah dimulai tidak dapat diulang kembali, sehingga mohon pastikan koneksi
+          internet dan kondisi Anda sudah siap sebelum memulai.
+        </li>
+        <li>
+          Silakan ikuti seluruh instruksi pada masing-masing tes dan kerjakan sesuai dengan
+          ketentuan yang diberikan.
+        </li>
+      </ol>
+
+      <p className="mt-4 rounded bg-brand-50 p-3 text-slate-800">
+        ⏱️ Pastikan Anda benar-benar siap sebelum menekan <strong>“Mulai Sekarang”</strong>, karena
+        setelah tombol ditekan, proses pengerjaan langsung dimulai dan waktu tidak dapat dihentikan.
+      </p>
+
+      <p className="mt-3">Semangat mengerjakan dan semoga lancar! ✨</p>
+    </aside>
   );
 }

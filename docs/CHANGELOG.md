@@ -8,6 +8,13 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 15 September 2026
 
+### Halaman pembuka kandidat: panel "Informasi Penting Pelaksanaan Psikotest"
+
+Naskah HRD dipasang apa adanya di sebelah kanan daftar tes (dua kolom di layar
+lebar, bertumpuk di ponsel — panelnya di bawah daftar). Isinya enam poin soal
+batas waktu yang tidak ditampilkan, waktu yang langsung berjalan setelah mulai,
+dan tes yang tidak dapat diulang.
+
 ### Kirim link tes lewat WhatsApp: tombol "Buka WhatsApp" hilang — dibetulkan
 
 Setelah link tes dibuat lewat WhatsApp, jendelanya menampilkan nama **"—"** dan
