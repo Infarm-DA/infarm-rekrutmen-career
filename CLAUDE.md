@@ -1688,6 +1688,12 @@ Enam hal yang jangan diubah tanpa membaca ini:
 - **TIDAK ADA KOLOM KUNCI di berkasnya, dan seluruh `weight` = 0.** Soal contoh
   tidak pernah dinilai. Kunci yang ikut ditulis cuma menambah satu tempat lagi
   yang bisa bocor, tanpa satu pun kegunaan.
+- **TIDAK tampil di pilihan paket tes Pemetaan lowongan, dan ditolak
+  `simpanPaketLowongan()`** (15 September 2026, permintaan HRD). Sebelumnya ia
+  ikut tampil sebagai kartu "Tes CFIT · sedang dimatikan" — layar itu memang
+  menampilkan tes yang dimatikan, dan namanya sama dengan CFIT asli, jadi HRD
+  membacanya sebagai CFIT kedua yang terbengkalai. Barisnya **tidak dihapus**:
+  halaman Simulasi (mode rekam video) masih memakainya.
 - **`isActive` DIPAKSA `false`, selamanya.** Kalau ia menyala, ia muncul di
   pemilih tes Pemetaan lowongan, lalu kandidat bisa dikirimi tes yang setiap
   jawabannya dihitung salah — tanpa satu pun error. Yang mengizinkannya di

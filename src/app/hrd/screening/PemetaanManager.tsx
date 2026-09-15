@@ -331,7 +331,9 @@ export default function PemetaanManager({
                          * `/hrd/tes`, tempat ia memang dibutuhkan — itu argumen
                          * `npm run tes:aktif -- --kode`.
                          */
-                        keterangan={`${t.menit} menit${t.aktif ? '' : ' · sedang dimatikan'}`}
+                        // Koma, bukan titik: "12,5 menit". Angkanya lama
+                        // pengerjaan, bukan batas luar server.
+                        keterangan={`${String(t.menit).replace('.', ',')} menit${t.aktif ? '' : ' · sedang dimatikan'}`}
                         peringatan={!t.aktif}
                         onToggle={() =>
                           ubah({

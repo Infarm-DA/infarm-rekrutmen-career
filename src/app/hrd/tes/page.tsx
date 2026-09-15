@@ -6,6 +6,7 @@ import { formatDateTime } from '@/lib/labels';
 import { PageHeader } from '../_ui/StatTile';
 import { Pil, TableHead } from '../_ui/Panel';
 import { sebutanTesHrd } from '@/lib/nama-tes';
+import { detikPengerjaanTes, menitPengerjaan, teksMenit } from '@/lib/lama-tes';
 
 export const dynamic = 'force-dynamic';
 
@@ -117,7 +118,16 @@ export default async function TesPage() {
               </div>
 
               <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
-                <Fakta label="Durasi" nilai={`${Math.round(t.durationSeconds / 60)} menit`} />
+                {/* Lama PENGERJAAN, dan batas server disebut terpisah kalau berbeda
+                    (Kraepelin, CFIT) — lihat `src/lib/lama-tes.ts`. */}
+                <Fakta
+                  label="Lama pengerjaan"
+                  nilai={(() => {
+                    const menit = menitPengerjaan(detikPengerjaanTes(t));
+                    const batas = menitPengerjaan(t.durationSeconds);
+                    return `${teksMenit(menit)} menit${menit !== batas ? ` · batas server ${teksMenit(batas)} menit` : ''}`;
+                  })()}
+                />
                 <Fakta label="Jumlah soal" nilai={String(t._count.items)} />
                 <Fakta label="Sudah dikerjakan" nilai={`${t._count.attempts} kandidat`} />
                 <Fakta

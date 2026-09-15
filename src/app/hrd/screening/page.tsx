@@ -1,5 +1,7 @@
 import { requireHrd } from '@/lib/guards';
 import { prisma } from '@/lib/prisma';
+import { detikPengerjaanTes, menitPengerjaan } from '@/lib/lama-tes';
+import { KODE_CONTOH } from '@/lib/simulasi-soal';
 import {
   daftarForm,
   daftarJenisForm,
@@ -66,9 +68,23 @@ export default async function ScreeningPage() {
     }),
     // Yang dimatikan ikut ditampilkan supaya paket lama tetap terbaca utuh —
     // paket yang barisnya hilang dari layar terbaca seperti paket yang kosong.
+    //
+    // KECUALI bank soal CONTOH (`CFIT_CONTOH`, 15 September 2026, permintaan
+    // HRD). Ia bukan tes yang dimatikan melainkan tes yang tidak pernah boleh
+    // dikirim ke kandidat — tanpa kunci jawaban, khusus halaman Simulasi. Namanya
+    // sengaja SAMA dengan CFIT asli, jadi kartunya terbaca sebagai CFIT kedua
+    // yang "sedang dimatikan". `simpanPaketLowongan()` ikut menolaknya.
     prisma.testDefinition.findMany({
+      where: { code: { notIn: KODE_CONTOH } },
       orderBy: [{ isActive: 'desc' }, { name: 'asc' }],
-      select: { code: true, name: true, isActive: true, durationSeconds: true },
+      select: {
+        code: true,
+        name: true,
+        isActive: true,
+        durationSeconds: true,
+        scoringMethod: true,
+        config: true,
+      },
     }),
   ]);
 
@@ -113,7 +129,9 @@ export default async function ScreeningPage() {
     kode: t.code,
     nama: t.name,
     aktif: t.isActive,
-    menit: Math.round(t.durationSeconds / 60),
+    // Lama PENGERJAAN, bukan batas luar server — Kraepelin 8 menit, bukan 11;
+    // CFIT 12,5 menit, bukan 45. Lihat `src/lib/lama-tes.ts`.
+    menit: menitPengerjaan(detikPengerjaanTes(t)),
   }));
 
   const pilihanJenis: JenisFormPilihan[] = jenisForm.map((j) => ({

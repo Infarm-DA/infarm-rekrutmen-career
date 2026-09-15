@@ -6,6 +6,18 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ---
 
+## 15 September 2026
+
+### Pemetaan lowongan: CFIT contoh disembunyikan, menit tes = lama pengerjaan
+
+- Kartu **"Tes CFIT · 45 menit · sedang dimatikan"** hilang dari pilihan paket
+  tes. Itu bank soal **contoh** khusus halaman Simulasi, bukan CFIT yang dipakai
+  kandidat. Server ikut menolaknya masuk paket lowongan. Datanya tidak dihapus.
+- Angka menit tiap tes kini **lama pengerjaan sebenarnya**, bukan batas luar
+  server: **Kraepelin 8 menit** (dulu 11), **CFIT 12,5 menit** (dulu 45). Berlaku
+  di Pemetaan lowongan dan halaman Test & norma (yang juga menyebut batas
+  servernya).
+
 ## 14 September 2026
 
 ### Video instruksi dari Supabase Storage

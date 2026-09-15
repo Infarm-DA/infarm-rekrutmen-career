@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 import { susunPaket } from './lowongan';
+import { KODE_CONTOH } from './simulasi-soal';
 
 /**
  * Daftar lowongan sebagai data.
@@ -96,6 +97,21 @@ export type PosisiRingkas = { id: string; name: string; isActive: boolean };
  */
 export async function simpanPaketLowongan(positionId: string, kodeUrut: string[]) {
   const paket = susunPaket(kodeUrut);
+
+  /**
+   * Bank soal CONTOH tidak pernah boleh masuk paket lowongan (15 September 2026).
+   * Ia tidak punya kunci jawaban — kandidat yang menerimanya dihitung salah pada
+   * setiap soal, tanpa satu pun error. Layar Pemetaan memang tidak menawarkannya
+   * lagi, tapi layar bukan yang menjaga: panggilan langsung ke API tidak melewati
+   * kartu mana pun.
+   */
+  const contoh = paket.filter((p) => KODE_CONTOH.includes(p.testCode)).map((p) => p.testCode);
+  if (contoh.length > 0) {
+    throw new PosisiError(
+      `Bank soal contoh tidak bisa dipakai di paket lowongan: ${contoh.join(', ')}. ` +
+        'Ia hanya untuk halaman Simulasi psikotes.',
+    );
+  }
 
   if (paket.length > 0) {
     const ada = await prisma.testDefinition.findMany({
