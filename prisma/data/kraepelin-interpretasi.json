@@ -1,0 +1,477 @@
+{
+  "sumber": "HRD Infarm, \"Panduan Interpretasi Hasil Tes Kraepelin Modifikasi\" (Deskripsi_Skoring_Kraepelin_Modifikasi.pdf), 15 September 2026. Teks disalin apa adanya.",
+  "catatan": "Hasil interpretasi ini bersifat indikatif dan sebaiknya selalu dikombinasikan dengan alat ukur lain (wawancara, tes psikologi lain, referensi kerja) serta konteks posisi yang dilamar. Hasil tes Kraepelin tidak dimaksudkan sebagai satu-satunya dasar keputusan penerimaan atau penolakan kandidat.",
+  "tingkatKetelitian": [
+    {
+      "skor": 7,
+      "sebutan": "Sangat Teliti (0 kesalahan)"
+    },
+    {
+      "skor": 6,
+      "sebutan": "Teliti (1–2 kesalahan)"
+    },
+    {
+      "skor": 5,
+      "sebutan": "Cukup Teliti (3–4 kesalahan)"
+    },
+    {
+      "skor": 4,
+      "sebutan": "Rata-rata (5–6 kesalahan)"
+    },
+    {
+      "skor": 3,
+      "sebutan": "Kurang Teliti (7–8 kesalahan)"
+    },
+    {
+      "skor": 2,
+      "sebutan": "Ceroboh (9–10 kesalahan)"
+    },
+    {
+      "skor": 1,
+      "sebutan": "Sangat Ceroboh (lebih dari 11 kesalahan)"
+    }
+  ],
+  "kombinasi": [
+    {
+      "ketelitian": 7,
+      "kecepatan": 7,
+      "judul": "Cepat & Akurat — Profil Unggul",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 7 (Sangat Teliti, 0 kesalahan) dan skor Kecepatan 7 (Sangat Cepat, ≥ 99 soal benar). Dari sisi ketelitian, kandidat tidak melakukan satu pun kesalahan penjumlahan selama tes berlangsung. Ini menunjukkan tingkat konsentrasi, kehati-hatian, dan kontrol diri yang sangat tinggi, bahkan ketika harus terus berpindah kolom mengikuti aba-aba. Dari sisi kecepatan, kandidat mampu memproses informasi dan menyelesaikan soal dengan kecepatan sangat tinggi, jauh melampaui rata-rata kelompok, dan tetap dapat mempertahankan ritme kerja tersebut di setiap kolom.",
+      "polaKerja": "Kandidat menunjukkan keseimbangan yang baik antara kecepatan dan akurasi kerja: mampu bekerja dengan tempo yang baik tanpa banyak mengorbankan ketelitian. Pola ini mengindikasikan kandidat memiliki kontrol diri dan manajemen fokus yang matang di bawah tekanan waktu, tidak hanya mengejar target jumlah tetapi juga menjaga kebenaran hasil kerja.",
+      "implikasi": "Risiko human error pada tugas yang membutuhkan presisi tinggi menjadi sangat kecil. Sangat sesuai untuk posisi dengan tuntutan volume kerja tinggi dan tenggat waktu ketat.",
+      "rekomendasi": "Sangat direkomendasikan untuk dilanjutkan ke tahap seleksi berikutnya. Profil ini sesuai untuk posisi yang menuntut produktivitas tinggi sekaligus presisi tinggi, seperti quality control, keuangan/akunting, data entry sensitif, atau operasional yang berisiko tinggi terhadap kesalahan."
+    },
+    {
+      "ketelitian": 7,
+      "kecepatan": 6,
+      "judul": "Cepat & Akurat — Profil Unggul",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 7 (Sangat Teliti, 0 kesalahan) dan skor Kecepatan 6 (Cepat, 94–97 soal benar). Dari sisi ketelitian, kandidat tidak melakukan satu pun kesalahan penjumlahan selama tes berlangsung. Ini menunjukkan tingkat konsentrasi, kehati-hatian, dan kontrol diri yang sangat tinggi, bahkan ketika harus terus berpindah kolom mengikuti aba-aba. Dari sisi kecepatan, kandidat bekerja dengan kecepatan tinggi, secara konsisten berada di atas rata-rata kelompok.",
+      "polaKerja": "Kandidat menunjukkan keseimbangan yang baik antara kecepatan dan akurasi kerja: mampu bekerja dengan tempo yang baik tanpa banyak mengorbankan ketelitian. Pola ini mengindikasikan kandidat memiliki kontrol diri dan manajemen fokus yang matang di bawah tekanan waktu, tidak hanya mengejar target jumlah tetapi juga menjaga kebenaran hasil kerja.",
+      "implikasi": "Risiko human error pada tugas yang membutuhkan presisi tinggi menjadi sangat kecil. Sesuai untuk posisi dengan tempo kerja tinggi dan target produktivitas yang menantang.",
+      "rekomendasi": "Sangat direkomendasikan untuk dilanjutkan ke tahap seleksi berikutnya. Profil ini sesuai untuk posisi yang menuntut produktivitas tinggi sekaligus presisi tinggi, seperti quality control, keuangan/akunting, data entry sensitif, atau operasional yang berisiko tinggi terhadap kesalahan."
+    },
+    {
+      "ketelitian": 7,
+      "kecepatan": 5,
+      "judul": "Cepat & Akurat — Profil Unggul",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 7 (Sangat Teliti, 0 kesalahan) dan skor Kecepatan 5 (Cukup Cepat, 90–93 soal benar). Dari sisi ketelitian, kandidat tidak melakukan satu pun kesalahan penjumlahan selama tes berlangsung. Ini menunjukkan tingkat konsentrasi, kehati-hatian, dan kontrol diri yang sangat tinggi, bahkan ketika harus terus berpindah kolom mengikuti aba-aba. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang cukup baik, sedikit di atas rata-rata kelompok norma.",
+      "polaKerja": "Kandidat menunjukkan keseimbangan yang baik antara kecepatan dan akurasi kerja: mampu bekerja dengan tempo yang baik tanpa banyak mengorbankan ketelitian. Pola ini mengindikasikan kandidat memiliki kontrol diri dan manajemen fokus yang matang di bawah tekanan waktu, tidak hanya mengejar target jumlah tetapi juga menjaga kebenaran hasil kerja.",
+      "implikasi": "Risiko human error pada tugas yang membutuhkan presisi tinggi menjadi sangat kecil. Cukup sesuai untuk posisi dengan tempo kerja menengah hingga tinggi.",
+      "rekomendasi": "Direkomendasikan untuk dilanjutkan ke tahap seleksi berikutnya, terutama untuk posisi yang mengutamakan akurasi. Perlu konfirmasi lebih lanjut melalui wawancara mengenai kenyamanan kandidat bekerja dengan tuntutan kecepatan/tenggat waktu yang lebih ketat."
+    },
+    {
+      "ketelitian": 7,
+      "kecepatan": 4,
+      "judul": "Cukup Teliti, Kecepatan Standar",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 7 (Sangat Teliti, 0 kesalahan) dan skor Kecepatan 4 (Rata-rata, 75–89 soal benar). Dari sisi ketelitian, kandidat tidak melakukan satu pun kesalahan penjumlahan selama tes berlangsung. Ini menunjukkan tingkat konsentrasi, kehati-hatian, dan kontrol diri yang sangat tinggi, bahkan ketika harus terus berpindah kolom mengikuti aba-aba. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang wajar dan sesuai standar rata-rata kelompok, tidak tergolong lambat maupun istimewa cepat.",
+      "polaKerja": "Kandidat menunjukkan performa yang tergolong wajar dan tidak menonjol pada salah satu aspek. Kombinasi kecepatan dan ketelitian berada pada kisaran umum, mengindikasikan gaya kerja yang cukup stabil namun belum menunjukkan keunggulan khusus pada aspek kecepatan maupun akurasi.",
+      "implikasi": "Risiko human error pada tugas yang membutuhkan presisi tinggi menjadi sangat kecil. Sesuai untuk posisi dengan tuntutan tempo kerja standar/umum.",
+      "rekomendasi": "Direkomendasikan untuk dilanjutkan ke tahap seleksi berikutnya, terutama untuk posisi yang mengutamakan akurasi. Perlu konfirmasi lebih lanjut melalui wawancara mengenai kenyamanan kandidat bekerja dengan tuntutan kecepatan/tenggat waktu yang lebih ketat."
+    },
+    {
+      "ketelitian": 7,
+      "kecepatan": 3,
+      "judul": "Teliti namun Kurang Produktif",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 7 (Sangat Teliti, 0 kesalahan) dan skor Kecepatan 3 (Agak Lambat, 70–74 soal benar). Dari sisi ketelitian, kandidat tidak melakukan satu pun kesalahan penjumlahan selama tes berlangsung. Ini menunjukkan tingkat konsentrasi, kehati-hatian, dan kontrol diri yang sangat tinggi, bahkan ketika harus terus berpindah kolom mengikuti aba-aba. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang sedikit di bawah rata-rata kelompok, membutuhkan waktu sedikit lebih lama untuk menyelesaikan volume soal yang sama.",
+      "polaKerja": "Kandidat cenderung memprioritaskan kebenaran hasil kerja dibanding kecepatan penyelesaian. Pola ini mengindikasikan gaya kerja yang berhati-hati dan cermat, namun cenderung lambat dalam menyelesaikan volume pekerjaan — kemungkinan karena kandidat memeriksa ulang pekerjaannya atau bekerja dengan tempo yang sangat terkontrol demi menghindari kesalahan.",
+      "implikasi": "Risiko human error pada tugas yang membutuhkan presisi tinggi menjadi sangat kecil. Kurang optimal untuk posisi dengan tenggat waktu ketat, namun masih dapat dipertimbangkan untuk posisi bertempo lebih santai.",
+      "rekomendasi": "Dapat dipertimbangkan untuk posisi yang mengutamakan akurasi dan tidak terlalu menuntut kecepatan tinggi (misalnya peran administratif detail, riset, atau quality assurance). Kurang disarankan untuk posisi dengan target volume/kecepatan tinggi kecuali disertai penyesuaian beban kerja atau pelatihan manajemen waktu."
+    },
+    {
+      "ketelitian": 7,
+      "kecepatan": 2,
+      "judul": "Teliti namun Kurang Produktif",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 7 (Sangat Teliti, 0 kesalahan) dan skor Kecepatan 2 (Lambat, 60–69 soal benar). Dari sisi ketelitian, kandidat tidak melakukan satu pun kesalahan penjumlahan selama tes berlangsung. Ini menunjukkan tingkat konsentrasi, kehati-hatian, dan kontrol diri yang sangat tinggi, bahkan ketika harus terus berpindah kolom mengikuti aba-aba. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang tergolong lambat, cukup jauh di bawah rata-rata kelompok norma.",
+      "polaKerja": "Kandidat cenderung memprioritaskan kebenaran hasil kerja dibanding kecepatan penyelesaian. Pola ini mengindikasikan gaya kerja yang berhati-hati dan cermat, namun cenderung lambat dalam menyelesaikan volume pekerjaan — kemungkinan karena kandidat memeriksa ulang pekerjaannya atau bekerja dengan tempo yang sangat terkontrol demi menghindari kesalahan.",
+      "implikasi": "Risiko human error pada tugas yang membutuhkan presisi tinggi menjadi sangat kecil. Kurang sesuai untuk posisi dengan tuntutan volume dan kecepatan kerja tinggi.",
+      "rekomendasi": "Dapat dipertimbangkan untuk posisi yang mengutamakan akurasi dan tidak terlalu menuntut kecepatan tinggi (misalnya peran administratif detail, riset, atau quality assurance). Kurang disarankan untuk posisi dengan target volume/kecepatan tinggi kecuali disertai penyesuaian beban kerja atau pelatihan manajemen waktu."
+    },
+    {
+      "ketelitian": 7,
+      "kecepatan": 1,
+      "judul": "Teliti namun Kurang Produktif",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 7 (Sangat Teliti, 0 kesalahan) dan skor Kecepatan 1 (Sangat Lambat, < 59 soal benar). Dari sisi ketelitian, kandidat tidak melakukan satu pun kesalahan penjumlahan selama tes berlangsung. Ini menunjukkan tingkat konsentrasi, kehati-hatian, dan kontrol diri yang sangat tinggi, bahkan ketika harus terus berpindah kolom mengikuti aba-aba. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang jauh di bawah standar minimal yang diharapkan, mengindikasikan proses pengolahan informasi yang lambat atau hambatan lain dalam bekerja di bawah tekanan waktu.",
+      "polaKerja": "Kandidat cenderung memprioritaskan kebenaran hasil kerja dibanding kecepatan penyelesaian. Pola ini mengindikasikan gaya kerja yang berhati-hati dan cermat, namun cenderung lambat dalam menyelesaikan volume pekerjaan — kemungkinan karena kandidat memeriksa ulang pekerjaannya atau bekerja dengan tempo yang sangat terkontrol demi menghindari kesalahan.",
+      "implikasi": "Risiko human error pada tugas yang membutuhkan presisi tinggi menjadi sangat kecil. Tidak disarankan untuk posisi dengan tuntutan produktivitas dan kecepatan kerja tinggi.",
+      "rekomendasi": "Dapat dipertimbangkan untuk posisi yang mengutamakan akurasi dan tidak terlalu menuntut kecepatan tinggi (misalnya peran administratif detail, riset, atau quality assurance). Kurang disarankan untuk posisi dengan target volume/kecepatan tinggi kecuali disertai penyesuaian beban kerja atau pelatihan manajemen waktu."
+    },
+    {
+      "ketelitian": 6,
+      "kecepatan": 7,
+      "judul": "Cepat & Akurat — Profil Unggul",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 6 (Teliti, 1–2 kesalahan) dan skor Kecepatan 7 (Sangat Cepat, ≥ 99 soal benar). Dari sisi ketelitian, kandidat hanya melakukan kesalahan dalam jumlah yang sangat minim. Hal ini mengindikasikan kecermatan dan kehati-hatian kerja yang baik, dengan sesekali kekeliruan wajar yang masih dalam batas toleransi. Dari sisi kecepatan, kandidat mampu memproses informasi dan menyelesaikan soal dengan kecepatan sangat tinggi, jauh melampaui rata-rata kelompok, dan tetap dapat mempertahankan ritme kerja tersebut di setiap kolom.",
+      "polaKerja": "Kandidat menunjukkan keseimbangan yang baik antara kecepatan dan akurasi kerja: mampu bekerja dengan tempo yang baik tanpa banyak mengorbankan ketelitian. Pola ini mengindikasikan kandidat memiliki kontrol diri dan manajemen fokus yang matang di bawah tekanan waktu, tidak hanya mengejar target jumlah tetapi juga menjaga kebenaran hasil kerja.",
+      "implikasi": "Kandidat cukup dapat diandalkan untuk pekerjaan yang menuntut akurasi tinggi. Sangat sesuai untuk posisi dengan tuntutan volume kerja tinggi dan tenggat waktu ketat.",
+      "rekomendasi": "Sangat direkomendasikan untuk dilanjutkan ke tahap seleksi berikutnya. Profil ini sesuai untuk posisi yang menuntut produktivitas tinggi sekaligus presisi tinggi, seperti quality control, keuangan/akunting, data entry sensitif, atau operasional yang berisiko tinggi terhadap kesalahan."
+    },
+    {
+      "ketelitian": 6,
+      "kecepatan": 6,
+      "judul": "Cepat & Akurat — Profil Unggul",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 6 (Teliti, 1–2 kesalahan) dan skor Kecepatan 6 (Cepat, 94– 97 soal benar). Dari sisi ketelitian, kandidat hanya melakukan kesalahan dalam jumlah yang sangat minim. Hal ini mengindikasikan kecermatan dan kehati-hatian kerja yang baik, dengan sesekali kekeliruan wajar yang masih dalam batas toleransi. Dari sisi kecepatan, kandidat bekerja dengan kecepatan tinggi, secara konsisten berada di atas rata-rata kelompok.",
+      "polaKerja": "Kandidat menunjukkan keseimbangan yang baik antara kecepatan dan akurasi kerja: mampu bekerja dengan tempo yang baik tanpa banyak mengorbankan ketelitian. Pola ini mengindikasikan kandidat memiliki kontrol diri dan manajemen fokus yang matang di bawah tekanan waktu, tidak hanya mengejar target jumlah tetapi juga menjaga kebenaran hasil kerja.",
+      "implikasi": "Kandidat cukup dapat diandalkan untuk pekerjaan yang menuntut akurasi tinggi. Sesuai untuk posisi dengan tempo kerja tinggi dan target produktivitas yang menantang.",
+      "rekomendasi": "Sangat direkomendasikan untuk dilanjutkan ke tahap seleksi berikutnya. Profil ini sesuai untuk posisi yang menuntut produktivitas tinggi sekaligus presisi tinggi, seperti quality control, keuangan/akunting, data entry sensitif, atau operasional yang berisiko tinggi terhadap kesalahan."
+    },
+    {
+      "ketelitian": 6,
+      "kecepatan": 5,
+      "judul": "Cepat & Akurat — Profil Unggul",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 6 (Teliti, 1–2 kesalahan) dan skor Kecepatan 5 (Cukup Cepat, 90–93 soal benar). Dari sisi ketelitian, kandidat hanya melakukan kesalahan dalam jumlah yang sangat minim. Hal ini mengindikasikan kecermatan dan kehati-hatian kerja yang baik, dengan sesekali kekeliruan wajar yang masih dalam batas toleransi. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang cukup baik, sedikit di atas rata-rata kelompok norma.",
+      "polaKerja": "Kandidat menunjukkan keseimbangan yang baik antara kecepatan dan akurasi kerja: mampu bekerja dengan tempo yang baik tanpa banyak mengorbankan ketelitian. Pola ini mengindikasikan kandidat memiliki kontrol diri dan manajemen fokus yang matang di bawah tekanan waktu, tidak hanya mengejar target jumlah tetapi juga menjaga kebenaran hasil kerja.",
+      "implikasi": "Kandidat cukup dapat diandalkan untuk pekerjaan yang menuntut akurasi tinggi. Cukup sesuai untuk posisi dengan tempo kerja menengah hingga tinggi.",
+      "rekomendasi": "Direkomendasikan untuk dilanjutkan ke tahap seleksi berikutnya, terutama untuk posisi yang mengutamakan akurasi. Perlu konfirmasi lebih lanjut melalui wawancara mengenai kenyamanan kandidat bekerja dengan tuntutan kecepatan/tenggat waktu yang lebih ketat."
+    },
+    {
+      "ketelitian": 6,
+      "kecepatan": 4,
+      "judul": "Cukup Teliti, Kecepatan Standar",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 6 (Teliti, 1–2 kesalahan) dan skor Kecepatan 4 (Rata-rata, 75–89 soal benar). Dari sisi ketelitian, kandidat hanya melakukan kesalahan dalam jumlah yang sangat minim. Hal ini mengindikasikan kecermatan dan kehati-hatian kerja yang baik, dengan sesekali kekeliruan wajar yang masih dalam batas toleransi. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang wajar dan sesuai standar rata-rata kelompok, tidak tergolong lambat maupun istimewa cepat.",
+      "polaKerja": "Kandidat menunjukkan performa yang tergolong wajar dan tidak menonjol pada salah satu aspek. Kombinasi kecepatan dan ketelitian berada pada kisaran umum, mengindikasikan gaya kerja yang cukup stabil namun belum menunjukkan keunggulan khusus pada aspek kecepatan maupun akurasi.",
+      "implikasi": "Kandidat cukup dapat diandalkan untuk pekerjaan yang menuntut akurasi tinggi. Sesuai untuk posisi dengan tuntutan tempo kerja standar/umum.",
+      "rekomendasi": "Direkomendasikan untuk dilanjutkan ke tahap seleksi berikutnya, terutama untuk posisi yang mengutamakan akurasi. Perlu konfirmasi lebih lanjut melalui wawancara mengenai kenyamanan kandidat bekerja dengan tuntutan kecepatan/tenggat waktu yang lebih ketat."
+    },
+    {
+      "ketelitian": 6,
+      "kecepatan": 3,
+      "judul": "Teliti namun Kurang Produktif",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 6 (Teliti, 1–2 kesalahan) dan skor Kecepatan 3 (Agak Lambat, 70–74 soal benar). Dari sisi ketelitian, kandidat hanya melakukan kesalahan dalam jumlah yang sangat minim. Hal ini mengindikasikan kecermatan dan kehati-hatian kerja yang baik, dengan sesekali kekeliruan wajar yang masih dalam batas toleransi. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang sedikit di bawah rata-rata kelompok, membutuhkan waktu sedikit lebih lama untuk menyelesaikan volume soal yang sama.",
+      "polaKerja": "Kandidat cenderung memprioritaskan kebenaran hasil kerja dibanding kecepatan penyelesaian. Pola ini mengindikasikan gaya kerja yang berhati-hati dan cermat, namun cenderung lambat dalam menyelesaikan volume pekerjaan — kemungkinan karena kandidat memeriksa ulang pekerjaannya atau bekerja dengan tempo yang sangat terkontrol demi menghindari kesalahan.",
+      "implikasi": "Kandidat cukup dapat diandalkan untuk pekerjaan yang menuntut akurasi tinggi. Kurang optimal untuk posisi dengan tenggat waktu ketat, namun masih dapat dipertimbangkan untuk posisi bertempo lebih santai.",
+      "rekomendasi": "Dapat dipertimbangkan untuk posisi yang mengutamakan akurasi dan tidak terlalu menuntut kecepatan tinggi (misalnya peran administratif detail, riset, atau quality assurance). Kurang disarankan untuk posisi dengan target volume/kecepatan tinggi kecuali disertai penyesuaian beban kerja atau pelatihan manajemen waktu."
+    },
+    {
+      "ketelitian": 6,
+      "kecepatan": 2,
+      "judul": "Teliti namun Kurang Produktif",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 6 (Teliti, 1–2 kesalahan) dan skor Kecepatan 2 (Lambat, 60–69 soal benar). Dari sisi ketelitian, kandidat hanya melakukan kesalahan dalam jumlah yang sangat minim. Hal ini mengindikasikan kecermatan dan kehati-hatian kerja yang baik, dengan sesekali kekeliruan wajar yang masih dalam batas toleransi. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang tergolong lambat, cukup jauh di bawah rata-rata kelompok norma.",
+      "polaKerja": "Kandidat cenderung memprioritaskan kebenaran hasil kerja dibanding kecepatan penyelesaian. Pola ini mengindikasikan gaya kerja yang berhati-hati dan cermat, namun cenderung lambat dalam menyelesaikan volume pekerjaan — kemungkinan karena kandidat memeriksa ulang pekerjaannya atau bekerja dengan tempo yang sangat terkontrol demi menghindari kesalahan.",
+      "implikasi": "Kandidat cukup dapat diandalkan untuk pekerjaan yang menuntut akurasi tinggi. Kurang sesuai untuk posisi dengan tuntutan volume dan kecepatan kerja tinggi.",
+      "rekomendasi": "Dapat dipertimbangkan untuk posisi yang mengutamakan akurasi dan tidak terlalu menuntut kecepatan tinggi (misalnya peran administratif detail, riset, atau quality assurance). Kurang disarankan untuk posisi dengan target volume/kecepatan tinggi kecuali disertai penyesuaian beban kerja atau pelatihan manajemen waktu."
+    },
+    {
+      "ketelitian": 6,
+      "kecepatan": 1,
+      "judul": "Teliti namun Kurang Produktif",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 6 (Teliti, 1–2 kesalahan) dan skor Kecepatan 1 (Sangat Lambat, < 59 soal benar). Dari sisi ketelitian, kandidat hanya melakukan kesalahan dalam jumlah yang sangat minim. Hal ini mengindikasikan kecermatan dan kehati-hatian kerja yang baik, dengan sesekali kekeliruan wajar yang masih dalam batas toleransi. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang jauh di bawah standar minimal yang diharapkan, mengindikasikan proses pengolahan informasi yang lambat atau hambatan lain dalam bekerja di bawah tekanan waktu.",
+      "polaKerja": "Kandidat cenderung memprioritaskan kebenaran hasil kerja dibanding kecepatan penyelesaian. Pola ini mengindikasikan gaya kerja yang berhati-hati dan cermat, namun cenderung lambat dalam menyelesaikan volume pekerjaan — kemungkinan karena kandidat memeriksa ulang pekerjaannya atau bekerja dengan tempo yang sangat terkontrol demi menghindari kesalahan.",
+      "implikasi": "Kandidat cukup dapat diandalkan untuk pekerjaan yang menuntut akurasi tinggi. Tidak disarankan untuk posisi dengan tuntutan produktivitas dan kecepatan kerja tinggi.",
+      "rekomendasi": "Dapat dipertimbangkan untuk posisi yang mengutamakan akurasi dan tidak terlalu menuntut kecepatan tinggi (misalnya peran administratif detail, riset, atau quality assurance). Kurang disarankan untuk posisi dengan target volume/kecepatan tinggi kecuali disertai penyesuaian beban kerja atau pelatihan manajemen waktu."
+    },
+    {
+      "ketelitian": 5,
+      "kecepatan": 7,
+      "judul": "Cepat & Akurat — Profil Unggul",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 5 (Cukup Teliti, 3–4 kesalahan) dan skor Kecepatan 7 (Sangat Cepat, ≥ 99 soal benar). Dari sisi ketelitian, kandidat masih cukup berhati-hati dalam bekerja, meskipun mulai muncul beberapa kekeliruan kecil yang berulang. Ketelitian tergolong baik namun belum konsisten sepenuhnya. Dari sisi kecepatan, kandidat mampu memproses informasi dan menyelesaikan soal dengan kecepatan sangat tinggi, jauh melampaui rata-rata kelompok, dan tetap dapat mempertahankan ritme kerja tersebut di setiap kolom.",
+      "polaKerja": "Kandidat menunjukkan keseimbangan yang baik antara kecepatan dan akurasi kerja: mampu bekerja dengan tempo yang baik tanpa banyak mengorbankan ketelitian. Pola ini mengindikasikan kandidat memiliki kontrol diri dan manajemen fokus yang matang di bawah tekanan waktu, tidak hanya mengejar target jumlah tetapi juga menjaga kebenaran hasil kerja.",
+      "implikasi": "Kandidat masih tergolong dapat diandalkan untuk pekerjaan yang membutuhkan akurasi, meski dengan sedikit ruang toleransi kesalahan. Sangat sesuai untuk posisi dengan tuntutan volume kerja tinggi dan tenggat waktu ketat.",
+      "rekomendasi": "Secara umum kurang direkomendasikan untuk posisi dengan tuntutan performa standar ke atas, karena performa lemah pada kedua aspek sekaligus. Bila tetap ingin dipertimbangkan, sebaiknya disertai rencana pembinaan/pelatihan intensif dan periode percobaan dengan supervisi ketat, atau digali lebih dulu kemungkinan faktor situasional (kelelahan, kondisi tes, kecemasan) melalui wawancara klarifikasi."
+    },
+    {
+      "ketelitian": 5,
+      "kecepatan": 6,
+      "judul": "Cepat & Akurat — Profil Unggul",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 5 (Cukup Teliti, 3–4 kesalahan) dan skor Kecepatan 6 (Cepat, 94–97 soal benar). Dari sisi ketelitian, kandidat masih cukup berhati-hati dalam bekerja, meskipun mulai muncul beberapa kekeliruan kecil yang berulang. Ketelitian tergolong baik namun belum konsisten sepenuhnya. Dari sisi kecepatan, kandidat bekerja dengan kecepatan tinggi, secara konsisten berada di atas rata-rata kelompok.",
+      "polaKerja": "Kandidat menunjukkan keseimbangan yang baik antara kecepatan dan akurasi kerja: mampu bekerja dengan tempo yang baik tanpa banyak mengorbankan ketelitian. Pola ini mengindikasikan kandidat memiliki kontrol diri dan manajemen fokus yang matang di bawah tekanan waktu, tidak hanya mengejar target jumlah tetapi juga menjaga kebenaran hasil kerja.",
+      "implikasi": "Kandidat masih tergolong dapat diandalkan untuk pekerjaan yang membutuhkan akurasi, meski dengan sedikit ruang toleransi kesalahan. Sesuai untuk posisi dengan tempo kerja tinggi dan target produktivitas yang menantang.",
+      "rekomendasi": "Secara umum kurang direkomendasikan untuk posisi dengan tuntutan performa standar ke atas, karena performa lemah pada kedua aspek sekaligus. Bila tetap ingin dipertimbangkan, sebaiknya disertai rencana pembinaan/pelatihan intensif dan periode percobaan dengan supervisi ketat, atau digali lebih dulu kemungkinan faktor situasional (kelelahan, kondisi tes, kecemasan) melalui wawancara klarifikasi."
+    },
+    {
+      "ketelitian": 5,
+      "kecepatan": 5,
+      "judul": "Cepat & Akurat — Profil Unggul",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 5 (Cukup Teliti, 3–4 kesalahan) dan skor Kecepatan 5 (Cukup Cepat, 90–93 soal benar). Dari sisi ketelitian, kandidat masih cukup berhati-hati dalam bekerja, meskipun mulai muncul beberapa kekeliruan kecil yang berulang. Ketelitian tergolong baik namun belum konsisten sepenuhnya. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang cukup baik, sedikit di atas rata-rata kelompok norma.",
+      "polaKerja": "Kandidat menunjukkan keseimbangan yang baik antara kecepatan dan akurasi kerja: mampu bekerja dengan tempo yang baik tanpa banyak mengorbankan ketelitian. Pola ini mengindikasikan kandidat memiliki kontrol diri dan manajemen fokus yang matang di bawah tekanan waktu, tidak hanya mengejar target jumlah tetapi juga menjaga kebenaran hasil kerja.",
+      "implikasi": "Kandidat masih tergolong dapat diandalkan untuk pekerjaan yang membutuhkan akurasi, meski dengan sedikit ruang toleransi kesalahan. Cukup sesuai untuk posisi dengan tempo kerja menengah hingga tinggi.",
+      "rekomendasi": "Secara umum kurang direkomendasikan untuk posisi dengan tuntutan performa standar ke atas, karena performa lemah pada kedua aspek sekaligus. Bila tetap ingin dipertimbangkan, sebaiknya disertai rencana pembinaan/pelatihan intensif dan periode percobaan dengan supervisi ketat, atau digali lebih dulu kemungkinan faktor situasional (kelelahan, kondisi tes, kecemasan) melalui wawancara klarifikasi."
+    },
+    {
+      "ketelitian": 5,
+      "kecepatan": 4,
+      "judul": "Cukup Teliti, Kecepatan Standar",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 5 (Cukup Teliti, 3–4 kesalahan) dan skor Kecepatan 4 (Rata-rata, 75–89 soal benar). Dari sisi ketelitian, kandidat masih cukup berhati-hati dalam bekerja, meskipun mulai muncul beberapa kekeliruan kecil yang berulang. Ketelitian tergolong baik namun belum konsisten sepenuhnya. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang wajar dan sesuai standar rata-rata kelompok, tidak tergolong lambat maupun istimewa cepat.",
+      "polaKerja": "Kandidat menunjukkan performa yang tergolong wajar dan tidak menonjol pada salah satu aspek. Kombinasi kecepatan dan ketelitian berada pada kisaran umum, mengindikasikan gaya kerja yang cukup stabil namun belum menunjukkan keunggulan khusus pada aspek kecepatan maupun akurasi.",
+      "implikasi": "Kandidat masih tergolong dapat diandalkan untuk pekerjaan yang membutuhkan akurasi, meski dengan sedikit ruang toleransi kesalahan. Sesuai untuk posisi dengan tuntutan tempo kerja standar/umum.",
+      "rekomendasi": "Secara umum kurang direkomendasikan untuk posisi dengan tuntutan performa standar ke atas, karena performa lemah pada kedua aspek sekaligus. Bila tetap ingin dipertimbangkan, sebaiknya disertai rencana pembinaan/pelatihan intensif dan periode percobaan dengan supervisi ketat, atau digali lebih dulu kemungkinan faktor situasional (kelelahan, kondisi tes, kecemasan) melalui wawancara klarifikasi."
+    },
+    {
+      "ketelitian": 5,
+      "kecepatan": 3,
+      "judul": "Teliti namun Kurang Produktif",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 5 (Cukup Teliti, 3–4 kesalahan) dan skor Kecepatan 3 (Agak Lambat, 70–74 soal benar). Dari sisi ketelitian, kandidat masih cukup berhati-hati dalam bekerja, meskipun mulai muncul beberapa kekeliruan kecil yang berulang. Ketelitian tergolong baik namun belum konsisten sepenuhnya. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang sedikit di bawah rata-rata kelompok, membutuhkan waktu sedikit lebih lama untuk menyelesaikan volume soal yang sama.",
+      "polaKerja": "Kandidat cenderung memprioritaskan kebenaran hasil kerja dibanding kecepatan penyelesaian. Pola ini mengindikasikan gaya kerja yang berhati-hati dan cermat, namun cenderung lambat dalam menyelesaikan volume pekerjaan — kemungkinan karena kandidat memeriksa ulang pekerjaannya atau bekerja dengan tempo yang sangat terkontrol demi menghindari kesalahan.",
+      "implikasi": "Kandidat masih tergolong dapat diandalkan untuk pekerjaan yang membutuhkan akurasi, meski dengan sedikit ruang toleransi kesalahan. Kurang optimal untuk posisi dengan tenggat waktu ketat, namun masih dapat dipertimbangkan untuk posisi bertempo lebih santai.",
+      "rekomendasi": "Secara umum kurang direkomendasikan untuk posisi dengan tuntutan performa standar ke atas, karena performa lemah pada kedua aspek sekaligus. Bila tetap ingin dipertimbangkan, sebaiknya disertai rencana pembinaan/pelatihan intensif dan periode percobaan dengan supervisi ketat, atau digali lebih dulu kemungkinan faktor situasional (kelelahan, kondisi tes, kecemasan) melalui wawancara klarifikasi."
+    },
+    {
+      "ketelitian": 5,
+      "kecepatan": 2,
+      "judul": "Teliti namun Kurang Produktif",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 5 (Cukup Teliti, 3–4 kesalahan) dan skor Kecepatan 2 (Lambat, 60–69 soal benar). Dari sisi ketelitian, kandidat masih cukup berhati-hati dalam bekerja, meskipun mulai muncul beberapa kekeliruan kecil yang berulang. Ketelitian tergolong baik namun belum konsisten sepenuhnya. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang tergolong lambat, cukup jauh di bawah rata-rata kelompok norma.",
+      "polaKerja": "Kandidat cenderung memprioritaskan kebenaran hasil kerja dibanding kecepatan penyelesaian. Pola ini mengindikasikan gaya kerja yang berhati-hati dan cermat, namun cenderung lambat dalam menyelesaikan volume pekerjaan — kemungkinan karena kandidat memeriksa ulang pekerjaannya atau bekerja dengan tempo yang sangat terkontrol demi menghindari kesalahan.",
+      "implikasi": "Kandidat masih tergolong dapat diandalkan untuk pekerjaan yang membutuhkan akurasi, meski dengan sedikit ruang toleransi kesalahan. Kurang sesuai untuk posisi dengan tuntutan volume dan kecepatan kerja tinggi.",
+      "rekomendasi": "Secara umum kurang direkomendasikan untuk posisi dengan tuntutan performa standar ke atas, karena performa lemah pada kedua aspek sekaligus. Bila tetap ingin dipertimbangkan, sebaiknya disertai rencana pembinaan/pelatihan intensif dan periode percobaan dengan supervisi ketat, atau digali lebih dulu kemungkinan faktor situasional (kelelahan, kondisi tes, kecemasan) melalui wawancara klarifikasi."
+    },
+    {
+      "ketelitian": 5,
+      "kecepatan": 1,
+      "judul": "Teliti namun Kurang Produktif",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 5 (Cukup Teliti, 3–4 kesalahan) dan skor Kecepatan 1 (Sangat Lambat, < 59 soal benar). Dari sisi ketelitian, kandidat masih cukup berhati-hati dalam bekerja, meskipun mulai muncul beberapa kekeliruan kecil yang berulang. Ketelitian tergolong baik namun belum konsisten sepenuhnya. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang jauh di bawah standar minimal yang diharapkan, mengindikasikan proses pengolahan informasi yang lambat atau hambatan lain dalam bekerja di bawah tekanan waktu.",
+      "polaKerja": "Kandidat cenderung memprioritaskan kebenaran hasil kerja dibanding kecepatan penyelesaian. Pola ini mengindikasikan gaya kerja yang berhati-hati dan cermat, namun cenderung lambat dalam menyelesaikan volume pekerjaan — kemungkinan karena kandidat memeriksa ulang pekerjaannya atau bekerja dengan tempo yang sangat terkontrol demi menghindari kesalahan.",
+      "implikasi": "Kandidat masih tergolong dapat diandalkan untuk pekerjaan yang membutuhkan akurasi, meski dengan sedikit ruang toleransi kesalahan. Tidak disarankan untuk posisi dengan tuntutan produktivitas dan kecepatan kerja tinggi.",
+      "rekomendasi": "Secara umum kurang direkomendasikan untuk posisi dengan tuntutan performa standar ke atas, karena performa lemah pada kedua aspek sekaligus. Bila tetap ingin dipertimbangkan, sebaiknya disertai rencana pembinaan/pelatihan intensif dan periode percobaan dengan supervisi ketat, atau digali lebih dulu kemungkinan faktor situasional (kelelahan, kondisi tes, kecemasan) melalui wawancara klarifikasi."
+    },
+    {
+      "ketelitian": 4,
+      "kecepatan": 7,
+      "judul": "Cukup Cepat, Ketelitian Standar",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 4 (Rata-rata, 5–6 kesalahan) dan skor Kecepatan 7 (Sangat Cepat, ≥ 99 soal benar). Dari sisi ketelitian, tingkat ketelitian kandidat berada pada level yang wajar dan umum ditemukan, tidak menonjol secara positif maupun negatif dibanding kelompok norma. Dari sisi kecepatan, kandidat mampu memproses informasi dan menyelesaikan soal dengan kecepatan sangat tinggi, jauh melampaui rata-rata kelompok, dan tetap dapat mempertahankan ritme kerja tersebut di setiap kolom.",
+      "polaKerja": "Kandidat menunjukkan performa yang tergolong wajar dan tidak menonjol pada salah satu aspek. Kombinasi kecepatan dan ketelitian berada pada kisaran umum, mengindikasikan gaya kerja yang cukup stabil namun belum menunjukkan keunggulan khusus pada aspek kecepatan maupun akurasi.",
+      "implikasi": "Kandidat cukup sesuai untuk pekerjaan dengan tuntutan akurasi standar, namun tetap perlu diwaspadai pada tugas yang sangat sensitif terhadap kesalahan. Sangat sesuai untuk posisi dengan tuntutan volume kerja tinggi dan tenggat waktu ketat.",
+      "rekomendasi": "Cukup dapat dipertimbangkan, dengan catatan perlu penguatan pada aspek ketelitian melalui mekanisme pengecekan ulang (double-check) atau sistem quality control pendukung, khususnya bila posisi menuntut presisi tinggi."
+    },
+    {
+      "ketelitian": 4,
+      "kecepatan": 6,
+      "judul": "Cukup Cepat, Ketelitian Standar",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 4 (Rata-rata, 5–6 kesalahan) dan skor Kecepatan 6 (Cepat, 94–97 soal benar). Dari sisi ketelitian, tingkat ketelitian kandidat berada pada level yang wajar dan umum ditemukan, tidak menonjol secara positif maupun negatif dibanding kelompok norma. Dari sisi kecepatan, kandidat bekerja dengan kecepatan tinggi, secara konsisten berada di atas rata-rata kelompok.",
+      "polaKerja": "Kandidat menunjukkan performa yang tergolong wajar dan tidak menonjol pada salah satu aspek. Kombinasi kecepatan dan ketelitian berada pada kisaran umum, mengindikasikan gaya kerja yang cukup stabil namun belum menunjukkan keunggulan khusus pada aspek kecepatan maupun akurasi.",
+      "implikasi": "Kandidat cukup sesuai untuk pekerjaan dengan tuntutan akurasi standar, namun tetap perlu diwaspadai pada tugas yang sangat sensitif terhadap kesalahan. Sesuai untuk posisi dengan tempo kerja tinggi dan target produktivitas yang menantang.",
+      "rekomendasi": "Cukup dapat dipertimbangkan, dengan catatan perlu penguatan pada aspek ketelitian melalui mekanisme pengecekan ulang (double-check) atau sistem quality control pendukung, khususnya bila posisi menuntut presisi tinggi."
+    },
+    {
+      "ketelitian": 4,
+      "kecepatan": 5,
+      "judul": "Cukup Cepat, Ketelitian Standar",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 4 (Rata-rata, 5–6 kesalahan) dan skor Kecepatan 5 (Cukup Cepat, 90–93 soal benar). Dari sisi ketelitian, tingkat ketelitian kandidat berada pada level yang wajar dan umum ditemukan, tidak menonjol secara positif maupun negatif dibanding kelompok norma. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang cukup baik, sedikit di atas rata-rata kelompok norma.",
+      "polaKerja": "Kandidat menunjukkan performa yang tergolong wajar dan tidak menonjol pada salah satu aspek. Kombinasi kecepatan dan ketelitian berada pada kisaran umum, mengindikasikan gaya kerja yang cukup stabil namun belum menunjukkan keunggulan khusus pada aspek kecepatan maupun akurasi.",
+      "implikasi": "Kandidat cukup sesuai untuk pekerjaan dengan tuntutan akurasi standar, namun tetap perlu diwaspadai pada tugas yang sangat sensitif terhadap kesalahan. Cukup sesuai untuk posisi dengan tempo kerja menengah hingga tinggi.",
+      "rekomendasi": "Secara umum kurang direkomendasikan untuk posisi dengan tuntutan performa standar ke atas, karena performa lemah pada kedua aspek sekaligus. Bila tetap ingin dipertimbangkan, sebaiknya disertai rencana pembinaan/pelatihan intensif dan periode percobaan dengan supervisi ketat, atau digali lebih dulu kemungkinan faktor situasional (kelelahan, kondisi tes, kecemasan) melalui wawancara klarifikasi."
+    },
+    {
+      "ketelitian": 4,
+      "kecepatan": 4,
+      "judul": "Performa Standar / Rata-rata",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 4 (Rata-rata, 5–6 kesalahan) dan skor Kecepatan 4 (Rata-rata, 75–89 soal benar). Dari sisi ketelitian, tingkat ketelitian kandidat berada pada level yang wajar dan umum ditemukan, tidak menonjol secara positif maupun negatif dibanding kelompok norma. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang wajar dan sesuai standar rata-rata kelompok, tidak tergolong lambat maupun istimewa cepat.",
+      "polaKerja": "Kandidat menunjukkan performa yang tergolong wajar dan tidak menonjol pada salah satu aspek. Kombinasi kecepatan dan ketelitian berada pada kisaran umum, mengindikasikan gaya kerja yang cukup stabil namun belum menunjukkan keunggulan khusus pada aspek kecepatan maupun akurasi.",
+      "implikasi": "Kandidat cukup sesuai untuk pekerjaan dengan tuntutan akurasi standar, namun tetap perlu diwaspadai pada tugas yang sangat sensitif terhadap kesalahan. Sesuai untuk posisi dengan tuntutan tempo kerja standar/umum.",
+      "rekomendasi": "Kandidat berada pada performa standar/rata-rata dan dapat dipertimbangkan untuk posisi dengan tuntutan kerja umum. Tidak menunjukkan keunggulan khusus, sehingga keputusan sebaiknya turut mempertimbangkan hasil tes/wawancara lain sebagai pelengkap."
+    },
+    {
+      "ketelitian": 4,
+      "kecepatan": 3,
+      "judul": "Ketelitian Standar, Kurang Produktif",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 4 (Rata-rata, 5–6 kesalahan) dan skor Kecepatan 3 (Agak Lambat, 70–74 soal benar). Dari sisi ketelitian, tingkat ketelitian kandidat berada pada level yang wajar dan umum ditemukan, tidak menonjol secara positif maupun negatif dibanding kelompok norma. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang sedikit di bawah rata-rata kelompok, membutuhkan waktu sedikit lebih lama untuk menyelesaikan volume soal yang sama.",
+      "polaKerja": "Kandidat menunjukkan performa yang tergolong wajar dan tidak menonjol pada salah satu aspek. Kombinasi kecepatan dan ketelitian berada pada kisaran umum, mengindikasikan gaya kerja yang cukup stabil namun belum menunjukkan keunggulan khusus pada aspek kecepatan maupun akurasi.",
+      "implikasi": "Kandidat cukup sesuai untuk pekerjaan dengan tuntutan akurasi standar, namun tetap perlu diwaspadai pada tugas yang sangat sensitif terhadap kesalahan. Kurang optimal untuk posisi dengan tenggat waktu ketat, namun masih dapat dipertimbangkan untuk posisi bertempo lebih santai.",
+      "rekomendasi": "Kurang optimal dari sisi produktivitas meski akurasi masih dalam batas wajar. Perlu digali lebih lanjut melalui wawancara apakah faktor kecepatan ini disebabkan oleh gaya kerja yang memang berhati-hati, atau oleh keterbatasan kecepatan pemrosesan informasi yang perlu diantisipasi pada posisi bertempo tinggi."
+    },
+    {
+      "ketelitian": 4,
+      "kecepatan": 2,
+      "judul": "Ketelitian Standar, Kurang Produktif",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 4 (Rata-rata, 5–6 kesalahan) dan skor Kecepatan 2 (Lambat, 60–69 soal benar). Dari sisi ketelitian, tingkat ketelitian kandidat berada pada level yang wajar dan umum ditemukan, tidak menonjol secara positif maupun negatif dibanding kelompok norma. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang tergolong lambat, cukup jauh di bawah rata-rata kelompok norma.",
+      "polaKerja": "Kandidat menunjukkan performa yang tergolong wajar dan tidak menonjol pada salah satu aspek. Kombinasi kecepatan dan ketelitian berada pada kisaran umum, mengindikasikan gaya kerja yang cukup stabil namun belum menunjukkan keunggulan khusus pada aspek kecepatan maupun akurasi.",
+      "implikasi": "Kandidat cukup sesuai untuk pekerjaan dengan tuntutan akurasi standar, namun tetap perlu diwaspadai pada tugas yang sangat sensitif terhadap kesalahan. Kurang sesuai untuk posisi dengan tuntutan volume dan kecepatan kerja tinggi.",
+      "rekomendasi": "Kurang optimal dari sisi produktivitas meski akurasi masih dalam batas wajar. Perlu digali lebih lanjut melalui wawancara apakah faktor kecepatan ini disebabkan oleh gaya kerja yang memang berhati-hati, atau oleh keterbatasan kecepatan pemrosesan informasi yang perlu diantisipasi pada posisi bertempo tinggi."
+    },
+    {
+      "ketelitian": 4,
+      "kecepatan": 1,
+      "judul": "Ketelitian Standar, Kurang Produktif",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 4 (Rata-rata, 5–6 kesalahan) dan skor Kecepatan 1 (Sangat Lambat, < 59 soal benar). Dari sisi ketelitian, tingkat ketelitian kandidat berada pada level yang wajar dan umum ditemukan, tidak menonjol secara positif maupun negatif dibanding kelompok norma. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang jauh di bawah standar minimal yang diharapkan, mengindikasikan proses pengolahan informasi yang lambat atau hambatan lain dalam bekerja di bawah tekanan waktu.",
+      "polaKerja": "Kandidat menunjukkan performa yang tergolong wajar dan tidak menonjol pada salah satu aspek. Kombinasi kecepatan dan ketelitian berada pada kisaran umum, mengindikasikan gaya kerja yang cukup stabil namun belum menunjukkan keunggulan khusus pada aspek kecepatan maupun akurasi.",
+      "implikasi": "Kandidat cukup sesuai untuk pekerjaan dengan tuntutan akurasi standar, namun tetap perlu diwaspadai pada tugas yang sangat sensitif terhadap kesalahan. Tidak disarankan untuk posisi dengan tuntutan produktivitas dan kecepatan kerja tinggi.",
+      "rekomendasi": "Kurang optimal dari sisi produktivitas meski akurasi masih dalam batas wajar. Perlu digali lebih lanjut melalui wawancara apakah faktor kecepatan ini disebabkan oleh gaya kerja yang memang berhati-hati, atau oleh keterbatasan kecepatan pemrosesan informasi yang perlu diantisipasi pada posisi bertempo tinggi."
+    },
+    {
+      "ketelitian": 3,
+      "kecepatan": 7,
+      "judul": "Cepat namun Kurang Cermat",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 3 (Kurang Teliti, 7–8 kesalahan) dan skor Kecepatan 7 (Sangat Cepat, ≥ 99 soal benar). Dari sisi ketelitian, kandidat mulai menunjukkan kecenderungan kurang cermat, dengan frekuensi kesalahan yang cukup sering muncul sepanjang pengerjaan. Kemungkinan konsentrasi kandidat mudah teralihkan atau ketelitian menurun seiring bertambahnya tekanan waktu. Dari sisi kecepatan, kandidat mampu memproses informasi dan menyelesaikan soal dengan kecepatan sangat tinggi, jauh melampaui rata-rata kelompok, dan tetap dapat mempertahankan ritme kerja tersebut di setiap kolom.",
+      "polaKerja": "Kandidat cenderung mengejar kecepatan penyelesaian tanpa diimbangi kehati-hatian yang memadai, sehingga muncul kecenderungan tergesa-gesa dalam bekerja. Pola ini mengindikasikan bahwa di bawah tekanan waktu, kandidat lebih mengutamakan kuantitas dibanding akurasi, yang berpotensi menimbulkan kesalahan berulang saat volume pekerjaan meningkat.",
+      "implikasi": "Berisiko menghasilkan kesalahan kerja pada tugas yang membutuhkan detail dan presisi. Sangat sesuai untuk posisi dengan tuntutan volume kerja tinggi dan tenggat waktu ketat.",
+      "rekomendasi": "Perlu evaluasi lanjutan sebelum keputusan diambil. Kecepatan kerja yang tinggi merupakan nilai tambah, namun tingkat kesalahan yang cukup/tinggi menjadi perhatian serius — sangat tidak disarankan untuk posisi yang berkaitan dengan data, keuangan, atau keselamatan kerja tanpa disertai supervisi ketat dan mekanisme pengecekan berlapis."
+    },
+    {
+      "ketelitian": 3,
+      "kecepatan": 6,
+      "judul": "Cepat namun Kurang Cermat",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 3 (Kurang Teliti, 7–8 kesalahan) dan skor Kecepatan 6 (Cepat, 94–97 soal benar). Dari sisi ketelitian, kandidat mulai menunjukkan kecenderungan kurang cermat, dengan frekuensi kesalahan yang cukup sering muncul sepanjang pengerjaan. Kemungkinan konsentrasi kandidat mudah teralihkan atau ketelitian menurun seiring bertambahnya tekanan waktu. Dari sisi kecepatan, kandidat bekerja dengan kecepatan tinggi, secara konsisten berada di atas rata-rata kelompok.",
+      "polaKerja": "Kandidat cenderung mengejar kecepatan penyelesaian tanpa diimbangi kehati-hatian yang memadai, sehingga muncul kecenderungan tergesa-gesa dalam bekerja. Pola ini mengindikasikan bahwa di bawah tekanan waktu, kandidat lebih mengutamakan kuantitas dibanding akurasi, yang berpotensi menimbulkan kesalahan berulang saat volume pekerjaan meningkat.",
+      "implikasi": "Berisiko menghasilkan kesalahan kerja pada tugas yang membutuhkan detail dan presisi. Sesuai untuk posisi dengan tempo kerja tinggi dan target produktivitas yang menantang.",
+      "rekomendasi": "Perlu evaluasi lanjutan sebelum keputusan diambil. Kecepatan kerja yang tinggi merupakan nilai tambah, namun tingkat kesalahan yang cukup/tinggi menjadi perhatian serius — sangat tidak disarankan untuk posisi yang berkaitan dengan data, keuangan, atau keselamatan kerja tanpa disertai supervisi ketat dan mekanisme pengecekan berlapis."
+    },
+    {
+      "ketelitian": 3,
+      "kecepatan": 5,
+      "judul": "Cepat namun Kurang Cermat",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 3 (Kurang Teliti, 7–8 kesalahan) dan skor Kecepatan 5 (Cukup Cepat, 90–93 soal benar). Dari sisi ketelitian, kandidat mulai menunjukkan kecenderungan kurang cermat, dengan frekuensi kesalahan yang cukup sering muncul sepanjang pengerjaan. Kemungkinan konsentrasi kandidat mudah teralihkan atau ketelitian menurun seiring bertambahnya tekanan waktu. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang cukup baik, sedikit di atas rata-rata kelompok norma.",
+      "polaKerja": "Kandidat cenderung mengejar kecepatan penyelesaian tanpa diimbangi kehati-hatian yang memadai, sehingga muncul kecenderungan tergesa-gesa dalam bekerja. Pola ini mengindikasikan bahwa di bawah tekanan waktu, kandidat lebih mengutamakan kuantitas dibanding akurasi, yang berpotensi menimbulkan kesalahan berulang saat volume pekerjaan meningkat.",
+      "implikasi": "Berisiko menghasilkan kesalahan kerja pada tugas yang membutuhkan detail dan presisi. Cukup sesuai untuk posisi dengan tempo kerja menengah hingga tinggi.",
+      "rekomendasi": "Secara umum kurang direkomendasikan untuk posisi dengan tuntutan performa standar ke atas, karena performa lemah pada kedua aspek sekaligus. Bila tetap ingin dipertimbangkan, sebaiknya disertai rencana pembinaan/pelatihan intensif dan periode percobaan dengan supervisi ketat, atau digali lebih dulu kemungkinan faktor situasional (kelelahan, kondisi tes, kecemasan) melalui wawancara klarifikasi."
+    },
+    {
+      "ketelitian": 3,
+      "kecepatan": 4,
+      "judul": "Kecepatan Standar, Kurang Teliti",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 3 (Kurang Teliti, 7–8 kesalahan) dan skor Kecepatan 4 (Rata-rata, 75–89 soal benar). Dari sisi ketelitian, kandidat mulai menunjukkan kecenderungan kurang cermat, dengan frekuensi kesalahan yang cukup sering muncul sepanjang pengerjaan. Kemungkinan konsentrasi kandidat mudah teralihkan atau ketelitian menurun seiring bertambahnya tekanan waktu. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang wajar dan sesuai standar rata-rata kelompok, tidak tergolong lambat maupun istimewa cepat.",
+      "polaKerja": "Kandidat menunjukkan performa yang tergolong wajar dan tidak menonjol pada salah satu aspek. Kombinasi kecepatan dan ketelitian berada pada kisaran umum, mengindikasikan gaya kerja yang cukup stabil namun belum menunjukkan keunggulan khusus pada aspek kecepatan maupun akurasi.",
+      "implikasi": "Berisiko menghasilkan kesalahan kerja pada tugas yang membutuhkan detail dan presisi. Sesuai untuk posisi dengan tuntutan tempo kerja standar/umum.",
+      "rekomendasi": "Perlu pertimbangan cermat. Kecepatan kerja berada pada level wajar, namun tingkat ketelitian yang rendah berisiko menimbulkan kesalahan kerja berulang. Disarankan penggalian lebih lanjut mengenai konsistensi kerja dan tingkat fokus kandidat melalui wawancara atau simulasi kerja."
+    },
+    {
+      "ketelitian": 3,
+      "kecepatan": 3,
+      "judul": "Performa Lemah pada Kedua Aspek",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 3 (Kurang Teliti, 7–8 kesalahan) dan skor Kecepatan 3 (Agak Lambat, 70–74 soal benar). Dari sisi ketelitian, kandidat mulai menunjukkan kecenderungan kurang cermat, dengan frekuensi kesalahan yang cukup sering muncul sepanjang pengerjaan. Kemungkinan konsentrasi kandidat mudah teralihkan atau ketelitian menurun seiring bertambahnya tekanan waktu. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang sedikit di bawah rata-rata kelompok, membutuhkan waktu sedikit lebih lama untuk menyelesaikan volume soal yang sama.",
+      "polaKerja": "Kandidat menunjukkan performa yang kurang optimal pada kedua aspek sekaligus: tempo kerja lambat namun tetap diiringi cukup banyak kesalahan. Pola ini dapat mengindikasikan kesulitan dalam memahami/mengikuti instruksi kerja, kurangnya konsentrasi, atau tingkat kesiapan yang rendah saat menghadapi tugas berulang di bawah tekanan waktu.",
+      "implikasi": "Berisiko menghasilkan kesalahan kerja pada tugas yang membutuhkan detail dan presisi. Kurang optimal untuk posisi dengan tenggat waktu ketat, namun masih dapat dipertimbangkan untuk posisi bertempo lebih santai.",
+      "rekomendasi": "Secara umum kurang direkomendasikan untuk posisi dengan tuntutan performa standar ke atas, karena performa lemah pada kedua aspek sekaligus. Bila tetap ingin dipertimbangkan, sebaiknya disertai rencana pembinaan/pelatihan intensif dan periode percobaan dengan supervisi ketat, atau digali lebih dulu kemungkinan faktor situasional (kelelahan, kondisi tes, kecemasan) melalui wawancara klarifikasi."
+    },
+    {
+      "ketelitian": 3,
+      "kecepatan": 2,
+      "judul": "Performa Lemah pada Kedua Aspek",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 3 (Kurang Teliti, 7–8 kesalahan) dan skor Kecepatan 2 (Lambat, 60–69 soal benar). Dari sisi ketelitian, kandidat mulai menunjukkan kecenderungan kurang cermat, dengan frekuensi kesalahan yang cukup sering muncul sepanjang pengerjaan. Kemungkinan konsentrasi kandidat mudah teralihkan atau ketelitian menurun seiring bertambahnya tekanan waktu. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang tergolong lambat, cukup jauh di bawah rata-rata kelompok norma.",
+      "polaKerja": "Kandidat menunjukkan performa yang kurang optimal pada kedua aspek sekaligus: tempo kerja lambat namun tetap diiringi cukup banyak kesalahan. Pola ini dapat mengindikasikan kesulitan dalam memahami/mengikuti instruksi kerja, kurangnya konsentrasi, atau tingkat kesiapan yang rendah saat menghadapi tugas berulang di bawah tekanan waktu.",
+      "implikasi": "Berisiko menghasilkan kesalahan kerja pada tugas yang membutuhkan detail dan presisi. Kurang sesuai untuk posisi dengan tuntutan volume dan kecepatan kerja tinggi.",
+      "rekomendasi": "Secara umum kurang direkomendasikan untuk posisi dengan tuntutan performa standar ke atas, karena performa lemah pada kedua aspek sekaligus. Bila tetap ingin dipertimbangkan, sebaiknya disertai rencana pembinaan/pelatihan intensif dan periode percobaan dengan supervisi ketat, atau digali lebih dulu kemungkinan faktor situasional (kelelahan, kondisi tes, kecemasan) melalui wawancara klarifikasi."
+    },
+    {
+      "ketelitian": 3,
+      "kecepatan": 1,
+      "judul": "Performa Lemah pada Kedua Aspek",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 3 (Kurang Teliti, 7–8 kesalahan) dan skor Kecepatan 1 (Sangat Lambat, < 59 soal benar). Dari sisi ketelitian, kandidat mulai menunjukkan kecenderungan kurang cermat, dengan frekuensi kesalahan yang cukup sering muncul sepanjang pengerjaan. Kemungkinan konsentrasi kandidat mudah teralihkan atau ketelitian menurun seiring bertambahnya tekanan waktu. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang jauh di bawah standar minimal yang diharapkan, mengindikasikan proses pengolahan informasi yang lambat atau hambatan lain dalam bekerja di bawah tekanan waktu.",
+      "polaKerja": "Kandidat menunjukkan performa yang kurang optimal pada kedua aspek sekaligus: tempo kerja lambat namun tetap diiringi cukup banyak kesalahan. Pola ini dapat mengindikasikan kesulitan dalam memahami/mengikuti instruksi kerja, kurangnya konsentrasi, atau tingkat kesiapan yang rendah saat menghadapi tugas berulang di bawah tekanan waktu.",
+      "implikasi": "Berisiko menghasilkan kesalahan kerja pada tugas yang membutuhkan detail dan presisi. Tidak disarankan untuk posisi dengan tuntutan produktivitas dan kecepatan kerja tinggi.",
+      "rekomendasi": "Secara umum kurang direkomendasikan untuk posisi dengan tuntutan performa standar ke atas, karena performa lemah pada kedua aspek sekaligus. Bila tetap ingin dipertimbangkan, sebaiknya disertai rencana pembinaan/pelatihan intensif dan periode percobaan dengan supervisi ketat, atau digali lebih dulu kemungkinan faktor situasional (kelelahan, kondisi tes, kecemasan) melalui wawancara klarifikasi."
+    },
+    {
+      "ketelitian": 2,
+      "kecepatan": 7,
+      "judul": "Cepat namun Kurang Cermat",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 2 (Ceroboh, 9–10 kesalahan) dan skor Kecepatan 7 (Sangat Cepat, ≥ 99 soal benar). Dari sisi ketelitian, kandidat cenderung ceroboh dalam bekerja, dengan tingkat kesalahan yang cukup tinggi dan muncul secara konsisten, bukan sekadar kekeliruan sesekali. Dari sisi kecepatan, kandidat mampu memproses informasi dan menyelesaikan soal dengan kecepatan sangat tinggi, jauh melampaui rata-rata kelompok, dan tetap dapat mempertahankan ritme kerja tersebut di setiap kolom.",
+      "polaKerja": "Kandidat cenderung mengejar kecepatan penyelesaian tanpa diimbangi kehati-hatian yang memadai, sehingga muncul kecenderungan tergesa-gesa dalam bekerja. Pola ini mengindikasikan bahwa di bawah tekanan waktu, kandidat lebih mengutamakan kuantitas dibanding akurasi, yang berpotensi menimbulkan kesalahan berulang saat volume pekerjaan meningkat.",
+      "implikasi": "Berisiko tinggi menghasilkan kesalahan kerja yang berdampak pada kualitas output, khususnya pada pekerjaan yang detail-sensitive seperti input data, keuangan, atau administrasi dokumen. Sangat sesuai untuk posisi dengan tuntutan volume kerja tinggi dan tenggat waktu ketat.",
+      "rekomendasi": "Perlu evaluasi lanjutan sebelum keputusan diambil. Kecepatan kerja yang tinggi merupakan nilai tambah, namun tingkat kesalahan yang cukup/tinggi menjadi perhatian serius — sangat tidak disarankan untuk posisi yang berkaitan dengan data, keuangan, atau keselamatan kerja tanpa disertai supervisi ketat dan mekanisme pengecekan berlapis."
+    },
+    {
+      "ketelitian": 2,
+      "kecepatan": 6,
+      "judul": "Cepat namun Kurang Cermat",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 2 (Ceroboh, 9–10 kesalahan) dan skor Kecepatan 6 (Cepat, 94–97 soal benar). Dari sisi ketelitian, kandidat cenderung ceroboh dalam bekerja, dengan tingkat kesalahan yang cukup tinggi dan muncul secara konsisten, bukan sekadar kekeliruan sesekali. Dari sisi kecepatan, kandidat bekerja dengan kecepatan tinggi, secara konsisten berada di atas rata-rata kelompok.",
+      "polaKerja": "Kandidat cenderung mengejar kecepatan penyelesaian tanpa diimbangi kehati-hatian yang memadai, sehingga muncul kecenderungan tergesa-gesa dalam bekerja. Pola ini mengindikasikan bahwa di bawah tekanan waktu, kandidat lebih mengutamakan kuantitas dibanding akurasi, yang berpotensi menimbulkan kesalahan berulang saat volume pekerjaan meningkat.",
+      "implikasi": "Berisiko tinggi menghasilkan kesalahan kerja yang berdampak pada kualitas output, khususnya pada pekerjaan yang detail-sensitive seperti input data, keuangan, atau administrasi dokumen. Sesuai untuk posisi dengan tempo kerja tinggi dan target produktivitas yang menantang.",
+      "rekomendasi": "Perlu evaluasi lanjutan sebelum keputusan diambil. Kecepatan kerja yang tinggi merupakan nilai tambah, namun tingkat kesalahan yang cukup/tinggi menjadi perhatian serius — sangat tidak disarankan untuk posisi yang berkaitan dengan data, keuangan, atau keselamatan kerja tanpa disertai supervisi ketat dan mekanisme pengecekan berlapis."
+    },
+    {
+      "ketelitian": 2,
+      "kecepatan": 5,
+      "judul": "Cepat namun Kurang Cermat",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 2 (Ceroboh, 9–10 kesalahan) dan skor Kecepatan 5 (Cukup Cepat, 90–93 soal benar). Dari sisi ketelitian, kandidat cenderung ceroboh dalam bekerja, dengan tingkat kesalahan yang cukup tinggi dan muncul secara konsisten, bukan sekadar kekeliruan sesekali. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang cukup baik, sedikit di atas rata-rata kelompok norma.",
+      "polaKerja": "Kandidat cenderung mengejar kecepatan penyelesaian tanpa diimbangi kehati-hatian yang memadai, sehingga muncul kecenderungan tergesa-gesa dalam bekerja. Pola ini mengindikasikan bahwa di bawah tekanan waktu, kandidat lebih mengutamakan kuantitas dibanding akurasi, yang berpotensi menimbulkan kesalahan berulang saat volume pekerjaan meningkat.",
+      "implikasi": "Berisiko tinggi menghasilkan kesalahan kerja yang berdampak pada kualitas output, khususnya pada pekerjaan yang detail-sensitive seperti input data, keuangan, atau administrasi dokumen. Cukup sesuai untuk posisi dengan tempo kerja menengah hingga tinggi.",
+      "rekomendasi": "Secara umum kurang direkomendasikan untuk posisi dengan tuntutan performa standar ke atas, karena performa lemah pada kedua aspek sekaligus. Bila tetap ingin dipertimbangkan, sebaiknya disertai rencana pembinaan/pelatihan intensif dan periode percobaan dengan supervisi ketat, atau digali lebih dulu kemungkinan faktor situasional (kelelahan, kondisi tes, kecemasan) melalui wawancara klarifikasi."
+    },
+    {
+      "ketelitian": 2,
+      "kecepatan": 4,
+      "judul": "Kecepatan Standar, Kurang Teliti",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 2 (Ceroboh, 9–10 kesalahan) dan skor Kecepatan 4 (Rata-rata, 75–89 soal benar). Dari sisi ketelitian, kandidat cenderung ceroboh dalam bekerja, dengan tingkat kesalahan yang cukup tinggi dan muncul secara konsisten, bukan sekadar kekeliruan sesekali. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang wajar dan sesuai standar rata-rata kelompok, tidak tergolong lambat maupun istimewa cepat.",
+      "polaKerja": "Kandidat menunjukkan performa yang tergolong wajar dan tidak menonjol pada salah satu aspek. Kombinasi kecepatan dan ketelitian berada pada kisaran umum, mengindikasikan gaya kerja yang cukup stabil namun belum menunjukkan keunggulan khusus pada aspek kecepatan maupun akurasi.",
+      "implikasi": "Berisiko tinggi menghasilkan kesalahan kerja yang berdampak pada kualitas output, khususnya pada pekerjaan yang detail-sensitive seperti input data, keuangan, atau administrasi dokumen. Sesuai untuk posisi dengan tuntutan tempo kerja standar/umum.",
+      "rekomendasi": "Perlu pertimbangan cermat. Kecepatan kerja berada pada level wajar, namun tingkat ketelitian yang rendah berisiko menimbulkan kesalahan kerja berulang. Disarankan penggalian lebih lanjut mengenai konsistensi kerja dan tingkat fokus kandidat melalui wawancara atau simulasi kerja."
+    },
+    {
+      "ketelitian": 2,
+      "kecepatan": 3,
+      "judul": "Performa Lemah pada Kedua Aspek",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 2 (Ceroboh, 9–10 kesalahan) dan skor Kecepatan 3 (Agak Lambat, 70–74 soal benar). Dari sisi ketelitian, kandidat cenderung ceroboh dalam bekerja, dengan tingkat kesalahan yang cukup tinggi dan muncul secara konsisten, bukan sekadar kekeliruan sesekali. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang sedikit di bawah rata-rata kelompok, membutuhkan waktu sedikit lebih lama untuk menyelesaikan volume soal yang sama.",
+      "polaKerja": "Kandidat menunjukkan performa yang kurang optimal pada kedua aspek sekaligus: tempo kerja lambat namun tetap diiringi cukup banyak kesalahan. Pola ini dapat mengindikasikan kesulitan dalam memahami/mengikuti instruksi kerja, kurangnya konsentrasi, atau tingkat kesiapan yang rendah saat menghadapi tugas berulang di bawah tekanan waktu.",
+      "implikasi": "Berisiko tinggi menghasilkan kesalahan kerja yang berdampak pada kualitas output, khususnya pada pekerjaan yang detail-sensitive seperti input data, keuangan, atau administrasi dokumen. Kurang optimal untuk posisi dengan tenggat waktu ketat, namun masih dapat dipertimbangkan untuk posisi bertempo lebih santai.",
+      "rekomendasi": "Secara umum kurang direkomendasikan untuk posisi dengan tuntutan performa standar ke atas, karena performa lemah pada kedua aspek sekaligus. Bila tetap ingin dipertimbangkan, sebaiknya disertai rencana pembinaan/pelatihan intensif dan periode percobaan dengan supervisi ketat, atau digali lebih dulu kemungkinan faktor situasional (kelelahan, kondisi tes, kecemasan) melalui wawancara klarifikasi."
+    },
+    {
+      "ketelitian": 2,
+      "kecepatan": 2,
+      "judul": "Performa Lemah pada Kedua Aspek",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 2 (Ceroboh, 9–10 kesalahan) dan skor Kecepatan 2 (Lambat, 60–69 soal benar). Dari sisi ketelitian, kandidat cenderung ceroboh dalam bekerja, dengan tingkat kesalahan yang cukup tinggi dan muncul secara konsisten, bukan sekadar kekeliruan sesekali. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang tergolong lambat, cukup jauh di bawah rata-rata kelompok norma.",
+      "polaKerja": "Kandidat menunjukkan performa yang kurang optimal pada kedua aspek sekaligus: tempo kerja lambat namun tetap diiringi cukup banyak kesalahan. Pola ini dapat mengindikasikan kesulitan dalam memahami/mengikuti instruksi kerja, kurangnya konsentrasi, atau tingkat kesiapan yang rendah saat menghadapi tugas berulang di bawah tekanan waktu.",
+      "implikasi": "Berisiko tinggi menghasilkan kesalahan kerja yang berdampak pada kualitas output, khususnya pada pekerjaan yang detail-sensitive seperti input data, keuangan, atau administrasi dokumen. Kurang sesuai untuk posisi dengan tuntutan volume dan kecepatan kerja tinggi.",
+      "rekomendasi": "Secara umum kurang direkomendasikan untuk posisi dengan tuntutan performa standar ke atas, karena performa lemah pada kedua aspek sekaligus. Bila tetap ingin dipertimbangkan, sebaiknya disertai rencana pembinaan/pelatihan intensif dan periode percobaan dengan supervisi ketat, atau digali lebih dulu kemungkinan faktor situasional (kelelahan, kondisi tes, kecemasan) melalui wawancara klarifikasi."
+    },
+    {
+      "ketelitian": 2,
+      "kecepatan": 1,
+      "judul": "Performa Lemah pada Kedua Aspek",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 2 (Ceroboh, 9–10 kesalahan) dan skor Kecepatan 1 (Sangat Lambat, < 59 soal benar). Dari sisi ketelitian, kandidat cenderung ceroboh dalam bekerja, dengan tingkat kesalahan yang cukup tinggi dan muncul secara konsisten, bukan sekadar kekeliruan sesekali. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang jauh di bawah standar minimal yang diharapkan, mengindikasikan proses pengolahan informasi yang lambat atau hambatan lain dalam bekerja di bawah tekanan waktu.",
+      "polaKerja": "Kandidat menunjukkan performa yang kurang optimal pada kedua aspek sekaligus: tempo kerja lambat namun tetap diiringi cukup banyak kesalahan. Pola ini dapat mengindikasikan kesulitan dalam memahami/mengikuti instruksi kerja, kurangnya konsentrasi, atau tingkat kesiapan yang rendah saat menghadapi tugas berulang di bawah tekanan waktu.",
+      "implikasi": "Berisiko tinggi menghasilkan kesalahan kerja yang berdampak pada kualitas output, khususnya pada pekerjaan yang detail-sensitive seperti input data, keuangan, atau administrasi dokumen. Tidak disarankan untuk posisi dengan tuntutan produktivitas dan kecepatan kerja tinggi.",
+      "rekomendasi": "Secara umum kurang direkomendasikan untuk posisi dengan tuntutan performa standar ke atas, karena performa lemah pada kedua aspek sekaligus. Bila tetap ingin dipertimbangkan, sebaiknya disertai rencana pembinaan/pelatihan intensif dan periode percobaan dengan supervisi ketat, atau digali lebih dulu kemungkinan faktor situasional (kelelahan, kondisi tes, kecemasan) melalui wawancara klarifikasi."
+    },
+    {
+      "ketelitian": 1,
+      "kecepatan": 7,
+      "judul": "Cepat namun Kurang Cermat",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 1 (Sangat Ceroboh, lebih dari 11 kesalahan) dan skor Kecepatan 7 (Sangat Cepat, ≥ 99 soal benar). Dari sisi ketelitian, kandidat menunjukkan tingkat kecerobohan yang sangat tinggi, dengan kesalahan muncul secara masif dan menyebar di hampir seluruh kolom pengerjaan. Dari sisi kecepatan, kandidat mampu memproses informasi dan menyelesaikan soal dengan kecepatan sangat tinggi, jauh melampaui rata-rata kelompok, dan tetap dapat mempertahankan ritme kerja tersebut di setiap kolom.",
+      "polaKerja": "Kandidat cenderung mengejar kecepatan penyelesaian tanpa diimbangi kehati-hatian yang memadai, sehingga muncul kecenderungan tergesa-gesa dalam bekerja. Pola ini mengindikasikan bahwa di bawah tekanan waktu, kandidat lebih mengutamakan kuantitas dibanding akurasi, yang berpotensi menimbulkan kesalahan berulang saat volume pekerjaan meningkat.",
+      "implikasi": "Sangat berisiko menghasilkan kesalahan kerja yang signifikan pada hampir semua jenis pekerjaan, terutama yang berkaitan dengan data, keuangan, atau keselamatan kerja. Sangat sesuai untuk posisi dengan tuntutan volume kerja tinggi dan tenggat waktu ketat.",
+      "rekomendasi": "Perlu evaluasi lanjutan sebelum keputusan diambil. Kecepatan kerja yang tinggi merupakan nilai tambah, namun tingkat kesalahan yang cukup/tinggi menjadi perhatian serius — sangat tidak disarankan untuk posisi yang berkaitan dengan data, keuangan, atau keselamatan kerja tanpa disertai supervisi ketat dan mekanisme pengecekan berlapis."
+    },
+    {
+      "ketelitian": 1,
+      "kecepatan": 6,
+      "judul": "Cepat namun Kurang Cermat",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 1 (Sangat Ceroboh, lebih dari 11 kesalahan) dan skor Kecepatan 6 (Cepat, 94–97 soal benar). Dari sisi ketelitian, kandidat menunjukkan tingkat kecerobohan yang sangat tinggi, dengan kesalahan muncul secara masif dan menyebar di hampir seluruh kolom pengerjaan. Dari sisi kecepatan, kandidat bekerja dengan kecepatan tinggi, secara konsisten berada di atas rata-rata kelompok.",
+      "polaKerja": "Kandidat cenderung mengejar kecepatan penyelesaian tanpa diimbangi kehati-hatian yang memadai, sehingga muncul kecenderungan tergesa-gesa dalam bekerja. Pola ini mengindikasikan bahwa di bawah tekanan waktu, kandidat lebih mengutamakan kuantitas dibanding akurasi, yang berpotensi menimbulkan kesalahan berulang saat volume pekerjaan meningkat.",
+      "implikasi": "Sangat berisiko menghasilkan kesalahan kerja yang signifikan pada hampir semua jenis pekerjaan, terutama yang berkaitan dengan data, keuangan, atau keselamatan kerja. Sesuai untuk posisi dengan tempo kerja tinggi dan target produktivitas yang menantang.",
+      "rekomendasi": "Perlu evaluasi lanjutan sebelum keputusan diambil. Kecepatan kerja yang tinggi merupakan nilai tambah, namun tingkat kesalahan yang cukup/tinggi menjadi perhatian serius — sangat tidak disarankan untuk posisi yang berkaitan dengan data, keuangan, atau keselamatan kerja tanpa disertai supervisi ketat dan mekanisme pengecekan berlapis."
+    },
+    {
+      "ketelitian": 1,
+      "kecepatan": 5,
+      "judul": "Cepat namun Kurang Cermat",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 1 (Sangat Ceroboh, lebih dari 11 kesalahan) dan skor Kecepatan 5 (Cukup Cepat, 90–93 soal benar). Dari sisi ketelitian, kandidat menunjukkan tingkat kecerobohan yang sangat tinggi, dengan kesalahan muncul secara masif dan menyebar di hampir seluruh kolom pengerjaan. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang cukup baik, sedikit di atas rata-rata kelompok norma.",
+      "polaKerja": "Kandidat cenderung mengejar kecepatan penyelesaian tanpa diimbangi kehati-hatian yang memadai, sehingga muncul kecenderungan tergesa-gesa dalam bekerja. Pola ini mengindikasikan bahwa di bawah tekanan waktu, kandidat lebih mengutamakan kuantitas dibanding akurasi, yang berpotensi menimbulkan kesalahan berulang saat volume pekerjaan meningkat.",
+      "implikasi": "Sangat berisiko menghasilkan kesalahan kerja yang signifikan pada hampir semua jenis pekerjaan, terutama yang berkaitan dengan data, keuangan, atau keselamatan kerja. Cukup sesuai untuk posisi dengan tempo kerja menengah hingga tinggi.",
+      "rekomendasi": "Secara umum kurang direkomendasikan untuk posisi dengan tuntutan performa standar ke atas, karena performa lemah pada kedua aspek sekaligus. Bila tetap ingin dipertimbangkan, sebaiknya disertai rencana pembinaan/pelatihan intensif dan periode percobaan dengan supervisi ketat, atau digali lebih dulu kemungkinan faktor situasional (kelelahan, kondisi tes, kecemasan) melalui wawancara klarifikasi."
+    },
+    {
+      "ketelitian": 1,
+      "kecepatan": 4,
+      "judul": "Kecepatan Standar, Kurang Teliti",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 1 (Sangat Ceroboh, lebih dari 11 kesalahan) dan skor Kecepatan 4 (Rata-rata, 75–89 soal benar). Dari sisi ketelitian, kandidat menunjukkan tingkat kecerobohan yang sangat tinggi, dengan kesalahan muncul secara masif dan menyebar di hampir seluruh kolom pengerjaan. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang wajar dan sesuai standar rata-rata kelompok, tidak tergolong lambat maupun istimewa cepat.",
+      "polaKerja": "Kandidat menunjukkan performa yang tergolong wajar dan tidak menonjol pada salah satu aspek. Kombinasi kecepatan dan ketelitian berada pada kisaran umum, mengindikasikan gaya kerja yang cukup stabil namun belum menunjukkan keunggulan khusus pada aspek kecepatan maupun akurasi.",
+      "implikasi": "Sangat berisiko menghasilkan kesalahan kerja yang signifikan pada hampir semua jenis pekerjaan, terutama yang berkaitan dengan data, keuangan, atau keselamatan kerja. Sesuai untuk posisi dengan tuntutan tempo kerja standar/umum.",
+      "rekomendasi": "Perlu pertimbangan cermat. Kecepatan kerja berada pada level wajar, namun tingkat ketelitian yang rendah berisiko menimbulkan kesalahan kerja berulang. Disarankan penggalian lebih lanjut mengenai konsistensi kerja dan tingkat fokus kandidat melalui wawancara atau simulasi kerja."
+    },
+    {
+      "ketelitian": 1,
+      "kecepatan": 3,
+      "judul": "Performa Lemah pada Kedua Aspek",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 1 (Sangat Ceroboh, lebih dari 11 kesalahan) dan skor Kecepatan 3 (Agak Lambat, 70–74 soal benar). Dari sisi ketelitian, kandidat menunjukkan tingkat kecerobohan yang sangat tinggi, dengan kesalahan muncul secara masif dan menyebar di hampir seluruh kolom pengerjaan. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang sedikit di bawah rata-rata kelompok, membutuhkan waktu sedikit lebih lama untuk menyelesaikan volume soal yang sama.",
+      "polaKerja": "Kandidat menunjukkan performa yang kurang optimal pada kedua aspek sekaligus: tempo kerja lambat namun tetap diiringi cukup banyak kesalahan. Pola ini dapat mengindikasikan kesulitan dalam memahami/mengikuti instruksi kerja, kurangnya konsentrasi, atau tingkat kesiapan yang rendah saat menghadapi tugas berulang di bawah tekanan waktu.",
+      "implikasi": "Sangat berisiko menghasilkan kesalahan kerja yang signifikan pada hampir semua jenis pekerjaan, terutama yang berkaitan dengan data, keuangan, atau keselamatan kerja. Kurang optimal untuk posisi dengan tenggat waktu ketat, namun masih dapat dipertimbangkan untuk posisi bertempo lebih santai.",
+      "rekomendasi": "Secara umum kurang direkomendasikan untuk posisi dengan tuntutan performa standar ke atas, karena performa lemah pada kedua aspek sekaligus. Bila tetap ingin dipertimbangkan, sebaiknya disertai rencana pembinaan/pelatihan intensif dan periode percobaan dengan supervisi ketat, atau digali lebih dulu kemungkinan faktor situasional (kelelahan, kondisi tes, kecemasan) melalui wawancara klarifikasi."
+    },
+    {
+      "ketelitian": 1,
+      "kecepatan": 2,
+      "judul": "Performa Lemah pada Kedua Aspek",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 1 (Sangat Ceroboh, lebih dari 11 kesalahan) dan skor Kecepatan 2 (Lambat, 60–69 soal benar). Dari sisi ketelitian, kandidat menunjukkan tingkat kecerobohan yang sangat tinggi, dengan kesalahan muncul secara masif dan menyebar di hampir seluruh kolom pengerjaan. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang tergolong lambat, cukup jauh di bawah rata-rata kelompok norma.",
+      "polaKerja": "Kandidat menunjukkan performa yang kurang optimal pada kedua aspek sekaligus: tempo kerja lambat namun tetap diiringi cukup banyak kesalahan. Pola ini dapat mengindikasikan kesulitan dalam memahami/mengikuti instruksi kerja, kurangnya konsentrasi, atau tingkat kesiapan yang rendah saat menghadapi tugas berulang di bawah tekanan waktu.",
+      "implikasi": "Sangat berisiko menghasilkan kesalahan kerja yang signifikan pada hampir semua jenis pekerjaan, terutama yang berkaitan dengan data, keuangan, atau keselamatan kerja. Kurang sesuai untuk posisi dengan tuntutan volume dan kecepatan kerja tinggi.",
+      "rekomendasi": "Secara umum kurang direkomendasikan untuk posisi dengan tuntutan performa standar ke atas, karena performa lemah pada kedua aspek sekaligus. Bila tetap ingin dipertimbangkan, sebaiknya disertai rencana pembinaan/pelatihan intensif dan periode percobaan dengan supervisi ketat, atau digali lebih dulu kemungkinan faktor situasional (kelelahan, kondisi tes, kecemasan) melalui wawancara klarifikasi."
+    },
+    {
+      "ketelitian": 1,
+      "kecepatan": 1,
+      "judul": "Performa Lemah pada Kedua Aspek",
+      "profilUmum": "Kandidat memperoleh skor Ketelitian 1 (Sangat Ceroboh, lebih dari 11 kesalahan) dan skor Kecepatan 1 (Sangat Lambat, < 59 soal benar). Dari sisi ketelitian, kandidat menunjukkan tingkat kecerobohan yang sangat tinggi, dengan kesalahan muncul secara masif dan menyebar di hampir seluruh kolom pengerjaan. Dari sisi kecepatan, kandidat bekerja dengan kecepatan yang jauh di bawah standar minimal yang diharapkan, mengindikasikan proses pengolahan informasi yang lambat atau hambatan lain dalam bekerja di bawah tekanan waktu.",
+      "polaKerja": "Kandidat menunjukkan performa yang kurang optimal pada kedua aspek sekaligus: tempo kerja lambat namun tetap diiringi cukup banyak kesalahan. Pola ini dapat mengindikasikan kesulitan dalam memahami/mengikuti instruksi kerja, kurangnya konsentrasi, atau tingkat kesiapan yang rendah saat menghadapi tugas berulang di bawah tekanan waktu.",
+      "implikasi": "Sangat berisiko menghasilkan kesalahan kerja yang signifikan pada hampir semua jenis pekerjaan, terutama yang berkaitan dengan data, keuangan, atau keselamatan kerja. Tidak disarankan untuk posisi dengan tuntutan produktivitas dan kecepatan kerja tinggi.",
+      "rekomendasi": "Secara umum kurang direkomendasikan untuk posisi dengan tuntutan performa standar ke atas, karena performa lemah pada kedua aspek sekaligus. Bila tetap ingin dipertimbangkan, sebaiknya disertai rencana pembinaan/pelatihan intensif dan periode percobaan dengan supervisi ketat, atau digali lebih dulu kemungkinan faktor situasional (kelelahan, kondisi tes, kecemasan) melalui wawancara klarifikasi."
+    }
+  ]
+}

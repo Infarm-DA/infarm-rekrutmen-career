@@ -20,6 +20,11 @@ import {
   bacaKategoriCfit,
   kategoriCfit,
 } from '../src/lib/cfit-kategori';
+import {
+  CATATAN_KRAEPELIN,
+  KOMBINASI_KRAEPELIN,
+  interpretasiKraepelin,
+} from '../src/lib/kraepelin-interpretasi';
 
 let lolos = 0;
 let gagal = 0;
@@ -168,6 +173,41 @@ sama(
   ringkasHasil('KRAEPELIN', { bentuk: 'KOTAK', benar: 85, salah: 8 }),
   [{ label: 'Jawaban', nilai: '85 benar · 8 salah' }],
 );
+
+console.log('\nKraepelin kotak — interpretasi 49 kombinasi HRD (15 September 2026):');
+{
+  // Berkas datanya sendiri. Kalau salah satu ini gagal, yang keliru berkasnya.
+  sama('49 kombinasi', KOMBINASI_KRAEPELIN.length, 49);
+  const pasangan = new Set(KOMBINASI_KRAEPELIN.map((k) => `${k.ketelitian}-${k.kecepatan}`));
+  const semua: string[] = [];
+  for (let t = 1; t <= 7; t++) for (let c = 1; c <= 7; c++) semua.push(`${t}-${c}`);
+  sama('setiap pasangan 1–7 × 1–7 ada tepat sekali', semua.every((p) => pasangan.has(p)) && pasangan.size === 49, true);
+  sama(
+    'setiap kombinasi punya judul & keempat bagian',
+    KOMBINASI_KRAEPELIN.every(
+      (k) => k.judul.trim() && k.profilUmum.trim() && k.polaKerja.trim() && k.implikasi.trim() && k.rekomendasi.trim(),
+    ),
+    true,
+  );
+  // Profil umum dokumen HRD menyebut skornya sendiri — pengunci bahwa baris
+  // yang dipilih memang baris kombinasi itu, bukan tetangganya.
+  sama(
+    'profil umum menyebut kedua skornya sendiri',
+    KOMBINASI_KRAEPELIN.every((k) =>
+      k.profilUmum.includes(`skor Ketelitian ${k.ketelitian} `) && k.profilUmum.includes(`skor Kecepatan ${k.kecepatan} `),
+    ),
+    true,
+  );
+  sama('catatan penting ada', CATATAN_KRAEPELIN.trim().length > 0, true);
+
+  sama('7 & 7', interpretasiKraepelin(7, 7)?.judul, 'Cepat & Akurat — Profil Unggul');
+  sama('4 & 4', interpretasiKraepelin(4, 4)?.judul, 'Performa Standar / Rata-rata');
+  // Urutan argumen: KETELITIAN dulu. Tertukar → 3 & 7 terbaca 7 & 3.
+  sama('ketelitian 3 & kecepatan 7', interpretasiKraepelin(3, 7)?.judul, 'Cepat namun Kurang Cermat');
+  sama('ketelitian 7 & kecepatan 3', interpretasiKraepelin(7, 3)?.judul, 'Teliti namun Kurang Produktif');
+  sama('salah satu skor kosong → tanpa interpretasi', interpretasiKraepelin(5, null), null);
+  sama('skor di luar 1–7 → tanpa interpretasi', interpretasiKraepelin(8, 4), null);
+}
 
 console.log('\nDISC, Belbin, PAPI:');
 sama(

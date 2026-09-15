@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { CATATAN_KRAEPELIN, interpretasiKraepelin } from '@/lib/kraepelin-interpretasi';
 
 /**
  * Hasil Kraepelin bentuk KOTAK.
@@ -152,6 +153,8 @@ export function KraepelinGridProfile({
   const dinilaiBenar = benarDinilai ?? benar;
   const dinilaiSalah = salahDinilai ?? salah;
 
+  const interpretasi = interpretasiKraepelin(skorKetelitian, skorKecepatan);
+
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-5">
       <h2 className="text-sm font-semibold text-slate-900">Hasil Kraepelin (bentuk kotak)</h2>
@@ -198,6 +201,29 @@ export function KraepelinGridProfile({
           turun bukan hitungannya, melainkan jumlah pindahnya.
         </p>
       )}
+
+      {/* Interpretasi kombinasi Ketelitian × Kecepatan (15 September 2026),
+          naskah HRD apa adanya — lihat `src/lib/kraepelin-interpretasi.ts`.
+          Tidak tampil kalau salah satu skor belum bisa ditentukan. */}
+      {interpretasi ? (
+        <div className="mt-4 rounded-lg border border-brand-300 bg-brand-50 p-4">
+          <p className="text-sm font-semibold text-brand-900">
+            {interpretasi.judul}{' '}
+            <span className="font-normal text-brand-700">
+              · Ketelitian {interpretasi.ketelitian} &amp; Kecepatan {interpretasi.kecepatan}
+            </span>
+          </p>
+          <dl className="mt-2 space-y-2 text-sm leading-relaxed text-slate-700">
+            <BagianInterpretasi label="Profil umum" isi={interpretasi.profilUmum} />
+            <BagianInterpretasi label="Pola kerja" isi={interpretasi.polaKerja} />
+            <BagianInterpretasi label="Implikasi terhadap pekerjaan" isi={interpretasi.implikasi} />
+            <BagianInterpretasi label="Rekomendasi untuk tim rekrutmen" isi={interpretasi.rekomendasi} />
+          </dl>
+          <p className="mt-3 border-t border-brand-300/60 pt-2 text-xs leading-relaxed text-slate-500">
+            <strong>Catatan penting:</strong> {CATATAN_KRAEPELIN}
+          </p>
+        </div>
+      ) : null}
 
       {/* Kolom-kolom antara pada lembar kerja HRD. Ditampilkan supaya hasil di
           layar bisa disandingkan baris demi baris dengan berkas Excel mereka —
@@ -657,6 +683,15 @@ function HitungBaris({
       </td>
       <td className="py-1 text-slate-400">{rumus}</td>
     </tr>
+  );
+}
+
+function BagianInterpretasi({ label, isi }: { label: string; isi: string }) {
+  return (
+    <div>
+      <dt className="text-xs font-semibold uppercase tracking-wide text-brand-700">{label}</dt>
+      <dd className="mt-0.5">{isi}</dd>
+    </div>
   );
 }
 

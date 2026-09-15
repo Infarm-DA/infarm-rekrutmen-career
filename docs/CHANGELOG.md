@@ -8,6 +8,20 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 15 September 2026
 
+### Hasil Kraepelin: interpretasi 49 kombinasi skor
+
+Dari dokumen HRD "Panduan Interpretasi Hasil Tes Kraepelin Modifikasi".
+
+- Kartu hasil Kraepelin sekarang menampilkan **judul, profil umum, pola kerja,
+  implikasi, dan rekomendasi** sesuai pasangan skor Ketelitian × Kecepatan,
+  beserta catatan penting dokumen itu.
+- Tampil di halaman hasil, jendela Tinjau hasil, dan halaman hasil untuk user.
+  Berlaku juga untuk hasil lama — tidak perlu hitung ulang.
+- Teksnya disalin apa adanya dari PDF ke `prisma/data/kraepelin-interpretasi.json`.
+- **Belum diputuskan HRD:** rekomendasi Ketelitian 5 (semua kecepatan) dan
+  Kecepatan 5 (Ketelitian 1–4) berbunyi "performa lemah pada kedua aspek",
+  termasuk kombinasi berjudul "Profil Unggul".
+
 ### Progress rekrutmen: penanda CV yang sudah dibuka
 
 Permintaan HRD, untuk menjawab "tadi saya buka CV siapa".

@@ -1013,6 +1013,36 @@ menyisakan angka yang tidak masuk baris mana pun: 98 benar (→ skor 7), 59 bena
 **menolak** berkas yang berlubang atau bertumpang tindih, diperiksa angka per
 angka dari 0 sampai 999.
 
+#### Interpretasi 49 kombinasi Ketelitian × Kecepatan (15 September 2026)
+
+Dokumen HRD "Panduan Interpretasi Hasil Tes Kraepelin Modifikasi". Tiap
+pasangan skor 1–7 punya judul + Profil umum, Pola kerja, Implikasi, dan
+Rekomendasi, ditambah satu "Catatan penting". Tampil di kartu hasil Kraepelin
+kotak (`KraepelinGridProfile` — halaman hasil, jendela Tinjau hasil, dan
+halaman user `/u/`).
+
+**Isinya BERKAS DATA**, `prisma/data/kraepelin-interpretasi.json`, dibaca
+`src/lib/kraepelin-interpretasi.ts` (murni, diuji `npm run cek:hasil`). Teksnya
+**disalin dari PDF lewat program, bukan diketik ulang, dan tidak disunting** —
+termasuk bagian yang tampak janggal di bawah.
+
+Tiga hal yang jangan diubah tanpa membaca ini:
+
+- **Dipilih dari DUA SKOR yang sudah dihitung engine**, bukan dari benar/salah
+  mentah. Skornya sudah melewati koreksi selisih pindah; membaca ulang angka
+  mentah berarti aturan norma kedua.
+- **Dihitung saat ditampilkan**, tidak disimpan di `summary` — alasan yang sama
+  dengan kategori CFIT.
+- **Salah satu skor kosong → tanpa interpretasi.** Kombinasi tidak ditebak dari
+  skor yang tinggal separuh.
+
+**Kejanggalan di naskah HRD, dibiarkan apa adanya sampai HRD memutuskan:**
+
+| Kombinasi | Yang janggal |
+|---|---|
+| Ketelitian 5 × Kecepatan 1–7, dan Ketelitian 4/3/2/1 × Kecepatan 5 | Rekomendasinya "kurang direkomendasikan … performa lemah pada kedua aspek sekaligus" — termasuk 5×7, 5×6, 5×5 yang berjudul "Profil Unggul" |
+| Profil umum seluruh kombinasi | Menyebut rentang dari tabel norma naskah (≥ 99, 94–97, < 59, lebih dari 11). Norma aplikasi memakai koreksi 18 Agustus 2026 (98 → 7, 59 → 1, 11 → 1), jadi kandidat di angka-angka itu membaca rentang yang tidak memuat angkanya |
+
 #### Bentuk KOLOM (v1) — satu soal = satu KOLOM
 
 Berbeda sendiri dari tiga test lain, dan perbedaannya disengaja:
