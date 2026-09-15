@@ -8,6 +8,14 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 15 September 2026
 
+### Kraepelin: aba-aba "pindah" tidak terpotong lagi saat kandidat menjawab
+
+Kata "pindah" terputus di tengah kalau kandidat menekan jawaban selagi suaranya
+berbunyi. Sebabnya: tiap penekanan menjalankan pembuka izin suara peramban, yang
+membisukan lalu menghentikan pemutar — pemutar yang sama dengan aba-aba.
+Sekarang pembuka izin hanya dijalankan sekali dan tidak pernah menyentuh suara
+yang sedang berbunyi. Aba-aba tetap terdengar utuh walau kandidat terus menjawab.
+
 ### Halaman pembuka kandidat: panel "Informasi Penting Pelaksanaan Psikotest"
 
 Naskah HRD dipasang apa adanya di sebelah kanan daftar tes (dua kolom di layar

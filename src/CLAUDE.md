@@ -878,6 +878,15 @@ Hal lain yang perlu diingat:
   tahu akan menekan PINDAH menurut tebakannya sendiri, lalu nilainya turun karena
   hal yang tidak pernah diberitahukan kepadanya.
 
+  **Pembuka izin suara hanya SEKALI** (15 September 2026). `siapkanAudio()`
+  dipanggil tiap kali kandidat menekan jawaban atau PINDAH, dan dulu ia selalu
+  memutar senyap lalu menghentikan elemen rekaman — elemen yang SAMA dengan
+  aba-aba. Kandidat yang menekan jawaban selagi "pindah" berbunyi membisukan dan
+  memotong suaranya sendiri. Sekarang pemutaran senyap itu hanya sampai izinnya
+  terbuka, tidak pernah menyentuh elemen yang sedang berbunyi, dan `bunyikan()`
+  membatalkan penghentian yang masih tertunda. **Jangan kembalikan** pola "buka
+  izin di setiap penekanan" pada elemen yang dipakai aba-aba.
+
   Aba-aba yang sudah lewat sebelum halaman dibuka kembali **tidak** diucapkan
   susulan, dan ucapannya **berhenti pada aba-aba ke-31**: yang ke-32 menyuruh
   kandidat menekan sekali lebih banyak daripada sasarannya, lalu kelebihan itu

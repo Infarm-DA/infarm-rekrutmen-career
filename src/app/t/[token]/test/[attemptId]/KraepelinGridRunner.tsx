@@ -228,6 +228,20 @@ export default function KraepelinGridRunner({
    */
   const rekaman = useRef<HTMLAudioElement | null>(null);
   const rekamanSiap = useRef(false);
+  /**
+   * Izin pemutaran dari peramban SUDAH terbuka (15 September 2026).
+   *
+   * Pemutaran senyap pembuka izin cukup SEKALI. Sebelumnya ia dijalankan pada
+   * setiap penekanan — dan karena memakai elemen yang sama dengan aba-aba, kandidat
+   * yang menekan jawaban selagi "pindah" berbunyi membisukan lalu menghentikan
+   * suaranya sendiri. Yang terdengar: aba-aba yang terpotong di tengah.
+   */
+  const izinSuaraTerbuka = useRef(false);
+  /**
+   * Nomor pembukaan izin yang sedang menunggu. `bunyikan()` menaikkannya, supaya
+   * pembukaan yang belum selesai tidak menghentikan aba-aba yang baru saja mulai.
+   */
+  const bukaIzinKe = useRef(0);
   /** Aba-aba terakhir yang sudah dibunyikan, supaya satu aba-aba tidak berbunyi berulang. */
   const abaTerakhir = useRef(0);
 
@@ -308,19 +322,32 @@ export default function KraepelinGridRunner({
 
     // Peramban menahan pemutaran sampai ada yang ditekan orangnya. Memutar lalu
     // langsung menghentikannya di dalam penekanan itu yang membuka izinnya.
+    //
+    // HANYA SEKALI, dan TIDAK PERNAH saat elemennya sedang berbunyi (15 September
+    // 2026). Fungsi ini dipanggil tiap kali kandidat menekan jawaban atau PINDAH;
+    // kalau pembuka izinnya ikut jalan tiap kali, aba-aba "pindah" yang sedang
+    // terdengar dibisukan lalu dihentikan oleh penekanan kandidat sendiri.
     const el = rekaman.current;
-    if (el) {
-      const dulu = el.volume;
+    if (el && !el.paused) {
+      // Sedang berbunyi = izinnya jelas sudah ada. Jangan disentuh.
+      izinSuaraTerbuka.current = true;
+    } else if (el && !izinSuaraTerbuka.current) {
+      const ke = ++bukaIzinKe.current;
       el.volume = 0;
       void el
         .play()
         .then(() => {
-          el.pause();
-          el.currentTime = 0;
-          el.volume = dulu;
+          izinSuaraTerbuka.current = true;
+          // Kalau aba-aba sudah mulai berbunyi sementara ini menunggu, jangan
+          // dihentikan — cukup pastikan volumenya penuh.
+          if (ke === bukaIzinKe.current) {
+            el.pause();
+            el.currentTime = 0;
+          }
+          el.volume = 1;
         })
         .catch(() => {
-          el.volume = dulu;
+          el.volume = 1;
         });
     }
 
@@ -350,6 +377,11 @@ export default function KraepelinGridRunner({
     const el = rekaman.current;
     if (el && rekamanSiap.current) {
       try {
+        // Pembukaan izin yang masih menunggu dibatalkan penghentiannya, dan
+        // volumenya dipastikan penuh — kalau tidak, aba-aba yang jatuh tepat
+        // pada penekanan pertama kandidat berbunyi tanpa suara.
+        bukaIzinKe.current += 1;
+        el.volume = 1;
         // Diputar dari awal, bukan dilanjutkan. Aba-aba yang belum selesai saat
         // yang berikutnya tiba akan terpotong — itu memang yang diinginkan;
         // yang tidak boleh adalah dua aba-aba terdengar bertumpuk.
