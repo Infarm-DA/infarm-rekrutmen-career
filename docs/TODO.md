@@ -384,12 +384,16 @@ yang tetap berlaku disebut di Lampiran A-lama pada `rencana-pengembangan.md`.
 - ⬜ **Jalankan tiga migrasi yang menunggu** (`npx prisma migrate deploy`).
   Sampai itu dilakukan, `/s/[token]` pasti gagal — tabelnya belum ada, dan
   typecheck maupun build tidak menangkapnya
-- ⬜ Putuskan nasib **dua belas berkas duplikat di `src/`** (`src/CLAUDE.md`,
-  `src/package.json`, `src/.env.example`, dst.) — isinya identik dengan yang di
-  root, dan **sudah ikut masuk git** di commit `e56254a`. Dua akibatnya:
-  `src/.env.example` beserta password bawaan seed kini ada di riwayat, dan
-  `src/.gitignore` berlaku untuk seluruh isi `src/` — pola yang ditambahkan ke
-  sana nanti akan menyembunyikan kode dari git tanpa peringatan
+- ✅ **Dua belas berkas duplikat di `src/` DIBUANG** (16 Sep 2026). Isinya sempat
+  identik dengan yang di akar, lalu membeku sekitar 21 Agustus — `src/package.json`
+  kehilangan 22 skrip, dan `src/next.config.mjs` kehilangan baris yang membuat
+  gambar soal CFIT ikut terbit. Dibuktikan aman lebih dulu: `src/` tidak punya
+  `prisma/` maupun `public/`, tidak ada satu pun yang merujuknya, dan setelah
+  dibuang `typecheck`, `next build` (122 gambar CFIT ikut terbungkus), `cek:akun`,
+  `verify:cfit`, serta `cek:tahap` semuanya jalan. Rinciannya di `STATUS.md`.
+  **Riwayat gitnya tetap**: `src/.env.example` beserta password bawaan seed masih
+  ada di commit `e56254a`, dan itu tidak bisa diperbaiki lewat kode — yang
+  menutup akibatnya `npm run cek:akun`
 
 ## Muncul dari sesi 21 Agustus 2026
 
@@ -404,57 +408,190 @@ yang tetap berlaku disebut di Lampiran A-lama pada `rencana-pengembangan.md`.
 - ✅ Tabel konversi jumlah benar → IQ, kedua ujungnya berupa batas
 - ✅ Engine + registry + runner + halaman hasil + `verify:cfit` (142 pemeriksaan)
 - ✅ Migrasi `20260821000000_cfit` + `20260821120000_bagian_dimulai`
-- ✅ Layar "Mulai" menyebut 12,5 menit dan pecahan tiap bagian, **bukan** batas
-  luar 45 menit — angka itu akan membuat kandidat mengatur tempo untuk waktu yang
-  tidak pernah ia punya
+- ✅ Layar "Mulai" sempat menyebut 12,5 menit dan pecahan tiap bagian, **bukan**
+  batas luar 45 menit — angka itu akan membuat kandidat mengatur tempo untuk
+  waktu yang tidak pernah ia punya. **Sejak 14 September 2026 angkanya tidak
+  disebut sama sekali** di layar kandidat; yang tetap dikatakan cuma CARA
+  waktunya berjalan
 
-### CFIT: video instruksi — ⬜ belum, TIDAK menghalangi uji coba
+### CFIT: video instruksi — ✅ selesai 14 September 2026
 
-Uji coba CFIT bisa jalan sekarang tanpa video: layar instruksi tiap bagian tetap
-muncul, tetap menunggu tombol "Mulai bagian ini" ditekan, dan tetap menahan waktu
-— hanya tanpa videonya. Yang tampil di tempat videonya sebuah keterangan.
+Dikerjakan persis seperti syarat yang dulu tercatat di sini: penyimpanannya
+**pindah ke Supabase Storage** lebih dulu, baru videonya dipasang.
 
-- ⬜ **Pindahkan penyimpanan video ke Supabase Storage** sebelum videonya dipasang.
-  Cara yang ada sekarang (berkas ikut dibungkus ke fungsi Vercel) sengaja dibuat
-  untuk berkas kecil seperti gambar soal, dan **tidak** cocok untuk video:
-  - Bungkusan fungsi Vercel dibatasi (~250 MB paket Hobby). Kalau terlampaui, yang
-    gagal bukan videonya saja — **seluruh aplikasi gagal terbit**
-  - Berkas besar masuk **riwayat git selamanya**, masalah yang sama dengan
-    `public/CFIT` yang tidak bisa diperbaiki lewat kode
-  - Tidak ada penyimpanan sementara (`no-store`), jadi tiap kandidat mengunduh
-    ulang tiap video: 100 kandidat × 4 video × 30 MB = 12 GB lalu lintas
-  - Fungsi Vercel punya batas umur (±10 detik paket Hobby). Video besar ke kandidat
-    yang koneksinya lambat bisa terputus di tengah, dan yang terlihat kandidat
-    adalah video yang rusak
-  - Mengganti video menuntut deploy ulang, bukan sekadar unggah
-- ⬜ Alamatnya diterbitkan **berjangka** (mis. 15 menit) oleh server, hanya untuk
-  kandidat yang tokennya sah — supaya tidak bisa disebar dan tidak bisa ditebak.
-  Butuh env baru: kunci `service_role` Supabase
-- 🟡 **Kalau HRD ingin videonya di YouTube**, itu perlu dibicarakan lebih dulu.
-  Supabase Storage **tidak menambah satu pihak pun** yang tahu tentang pelamar —
-  Supabase sudah memegang nama, email, CV, dan jawaban tesnya. YouTube menambah
-  Google, beserta alamat halaman tes yang memuat tanda tangan sesi kandidat
-- ⬜ Kalau videonya ternyata **di bawah 10 MB per bagian**, cara yang sekarang
-  sudah cukup dan tidak perlu diubah apa pun. Tanyakan perkiraan ukurannya dulu
-  sebelum mengerjakan butir-butir di atas
+- ✅ Bucket **privat** `video-instruksi`, nama berkas tetap — `cfit/pembuka.mp4`,
+  `cfit/bagian-1.mp4` … `bagian-4.mp4`, `kraepelin/petunjuk.mp4`
+- ✅ HRD mengunggah lewat dashboard Supabase; tanpa importer, tanpa kolom
+  database, tanpa deploy ulang
+- ✅ Route video **mengarahkan (307)** ke tautan tertanda Supabase yang berlaku
+  3 jam dan dibuat baru tiap diminta — tidak ada byte video yang lewat Vercel
+- ✅ Kunci dari URL dicocokkan ke daftar tertutup, dan video hanya untuk test
+  pemiliknya (bercabang pada metode scoring, bukan jenis test)
+- ✅ Kegagalan apa pun = tanpa video, bukan error: env kosong, bucket belum
+  dibuat, Supabase lambat (batas tunggu 5 detik). Halaman tes tetap terbuka
+- ✅ Aturannya `src/lib/video-instruksi.ts` (murni, `npm run cek:video`);
+  penghubungnya `src/lib/video-storage.ts` (server saja, REST lewat `fetch`)
+- ✅ `npm run periksa:video` membaca bucket sungguhan — kunci, nama berkas,
+  tautan
+- ✅ Env `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`, **tidak** divalidasi saat
+  boot: satu env yang belum diisi tidak boleh mematikan halaman tes
+- ⬜ **Belum diuji dari layar kandidat** terhadap video yang sungguhan diunggah
 
-### CFIT: uji coba — 🔄 sasaran sekarang
+Yang **tidak** jadi dipakai: menanam video dari YouTube. Supabase tidak menambah
+satu pihak pun yang tahu tentang pelamar — ia sudah memegang nama, email, CV,
+dan jawaban tesnya. Kalau HRD suatu hari meminta YouTube, itu dibicarakan dulu.
 
-Seluruh modul CFIT belum pernah menyentuh database. Ini yang dikerjakan berikutnya,
-**tanpa menunggu videonya**.
+Cara lama (berkas di `prisma/data/cfit-video/`, dikirim utuh lewat route)
+ditinggalkan: tidak sanggup memikul video ±60 MB. Kolom `video` di
+`cfit-bagian.csv` beserta `cfit-video.ts` **tidak dibaca lagi** oleh layar
+maupun route; importer masih memeriksanya, jadi biarkan kosong.
 
-- ⬜ `npx prisma migrate deploy` (tujuh migrasi menunggu)
+### CFIT: uji coba — ⬜ masih belum dijalankan
+
+Seluruh modul CFIT **belum pernah menyentuh database**. Ini tetap berlaku per
+16 September 2026, dan sekarang yang belum teruji bertambah: kategori IQ,
+kunci ganda bagian 2, tombol "Kirim jawaban" di bagian terakhir, dan videonya.
+
+- ⬜ `npx prisma migrate deploy` — periksa dulu dengan `npx prisma migrate status`
 - ⬜ `npm run db:seed` → `import:cfit` → `import:cfit-norma`
+- ⬜ `npm run cfit:jumlah-jawaban -- --tulis` kalau definisinya sudah ada
 - ⬜ `npm run tes:aktif -- --kode CFIT` — sebelum ini, tesnya tidak bisa dikirim
   ke siapa pun, termasuk lewat API langsung
-- ⬜ `npm run link` lalu jalankan bagian **M** di `uji-manual.md` (43 butir,
-  lewati M6/M14/M43 yang menyangkut video)
+- ⬜ `npm run periksa:video` — memastikan keenam videonya benar-benar ada
+- ⬜ `npm run link` lalu jalankan bagian **M** di `uji-manual.md`. Butir video
+  (M6, M14, M43) **sekarang sudah bisa diuji**, tidak lagi dilewati
 - ⬜ Laporkan hasilnya sebelum CFIT dipakai kandidat sungguhan
 
-### CFIT: yang menunggu HRD
+### CFIT: yang menunggu HRD — ✅ keduanya sudah dijawab
 
-- 🟡 **Batas kategori IQ** — belum diberikan. Halaman hasil menampilkan angkanya
-  tanpa sebutan tingkatan ("rata-rata" dan sejenisnya). Menyusunnya sendiri berarti
-  menerbitkan penilaian yang bukan milik siapa pun
-- 🟡 **Perkiraan ukuran & panjang video instruksi** — menentukan apakah penyimpanan
-  perlu dipindah ke Supabase Storage atau cara yang sekarang sudah cukup
+- ✅ **Batas kategori IQ** — diberikan 14 September 2026: ambang **90** ditulis
+  di sebelah angkanya (`80/90`), delapan kategori dari `≥170 Genius` sampai
+  `<70 Mentally Defective`, plus empat "Catatan Penting untuk Pembaca Hasil".
+  Isinya berkas data `prisma/data/cfit-kategori.json`, dibaca
+  `src/lib/cfit-kategori.ts` (murni, diuji `npm run cek:hasil`). Berlaku juga
+  untuk hasil lama tanpa hitung ulang
+- ✅ **Ukuran & panjang video** — terjawab lewat keputusannya sendiri: videonya
+  sampai ±60 MB, jadi penyimpanannya memang harus pindah ke Supabase Storage
+
+---
+
+## September 2026 — pekerjaan yang masuk sesudah Bagian A
+
+Dikelompokkan menurut apa yang dijawabnya, bukan menurut tanggal. Riwayat per
+tanggalnya di `CHANGELOG.md`.
+
+### Hasil tes dibaca orang di luar HRD — ✅ selesai 4 Sep 2026
+
+- ✅ **Jalur otentikasi keempat**: halaman `/u/[token]`, tanpa login, di luar
+  `middleware.ts`. Menggantikan tangkapan layar yang dikirim lewat chat
+- ✅ **Bertahap dan kumulatif** — dipenuhi dengan TIDAK membekukan isinya:
+  hasil dibaca terkini setiap kali halamannya dibuka, satu tautan per orang per
+  kandidat, dikirim berkali-kali
+- ✅ Penerimanya **dipilih dari daftar** (`position_users`), melekat pada
+  lowongan — tidak diketik tiap kali
+- ✅ Panelnya **di dalam** jendela "Tinjau hasil", bukan tombol tersendiri di
+  baris tabel: mengirim hasil diputuskan sesudah membacanya
+- ✅ Form kandidat **tidak ikut**, dan saringannya di kueri — bukan di tampilan
+- ✅ `JenisSurat.HASIL_KE_USER` supaya kegagalannya masuk "Surat belum terkirim"
+- ✅ Aturannya `src/lib/hasil-user.ts`, murni, diuji `npm run cek:hasil-user`
+- ✅ Migrasi `20260904120000_tautan_hasil_user`
+- ⬜ Belum diuji terhadap database
+- ⬜ **Form penilaian interview di tautan yang sama** — rancangannya di
+  `rencana-tautan-pewawancara.md`; empat pertanyaan di sana masih menunggu HRD
+
+### Layar kandidat: yang dilihat & yang tidak — ✅ selesai 4–14 Sep 2026
+
+- ✅ **Nama tes disamarkan** — Tes A/B/C, Tes Kerja A/B. "Kunci jawaban PAPI
+  Kostick" benar-benar beredar. Aturannya `src/lib/nama-tes.ts`, diuji
+  `npm run cek:profil`. Layar HRD menyebut keduanya
+- ✅ **Seluruh angka waktu dibuang** dari layar kandidat, termasuk hitungan
+  mundur (14 Sep). Waktunya tetap berjalan dan tetap dijaga server
+- ✅ **Formulir data diri** terisi sendiri; email & nomor yang dibetulkan
+  kandidat **menang** atas yang diketik HRD, posisi tidak bisa diubah
+- ✅ Pendidikan terakhir jadi dropdown, bukan ketikan bebas
+- ✅ Panel "Informasi Penting Pelaksanaan Psikotest" di halaman pembuka (15 Sep)
+
+### Simulasi psikotes untuk HRD — ✅ selesai 7–14 Sep 2026
+
+- ✅ Halaman `/hrd/simulasi` — **sesi sungguhan**, bukan halaman tiruan. Tidak
+  ada satu baris pun kode pengerjaan kandidat yang ditulis khusus untuk ini
+- ✅ **Dua mode**: `SAMA_PERSIS` (bawaan) dan `REKAM_VIDEO`. Modenya **tidak**
+  disimpan sebagai kolom — dibaca dari batas waktu attempt, jadi tanpa migrasi
+- ✅ Bank soal contoh `CFIT_CONTOH`, tanpa kunci jawaban, `isActive` dipaksa
+  `false` selamanya
+- ✅ Hasilnya **tidak dihitung sama sekali** — skor ipsatif dari lima blok adalah
+  angka yang tampak sah padahal bukan milik siapa pun
+- ✅ Kolom `TestSession.simulasi`; setiap tempat yang membaca sesi sebagai calon
+  karyawan menyaringnya
+- ✅ Aturannya `src/lib/simulasi-soal.ts`, diuji `npm run cek:simulasi`
+- ✅ Migrasi `20260907120000_sesi_simulasi`
+- ⬜ Belum diuji terhadap database, dan **belum punya butir uji di
+  `uji-manual.md`**
+
+### Membetulkan salah ketik — ✅ selesai 7 Sep 2026
+
+Menjawab kejadian sungguhan: undangan tes berangkat ke alamat salah ketik yang
+**domainnya benar**, jadi tercatat "terkirim" dan tidak pernah muncul di daftar
+surat gagal.
+
+- ✅ Kotak **"Periksa lagi"** di kaki formulir Input lamaran
+- ✅ **"Ubah data"** di jendela Rincian lamaran — `src/lib/lamaran-sunting.ts`,
+  murni, diuji `npm run cek:masuk`. Nilai lama ikut tercatat di `review_logs`
+- ✅ **"Kirim ulang undangan"** memakai link yang sama, alamatnya dibaca ulang
+- ✅ **"Sesuaikan tes"** untuk lowongan yang keliru dipetakan setelah link dibuat
+- ✅ **Link kandidat bisa ditampilkan ulang** (`rebuildCandidateLink()`), dengan
+  dua syarat: setiap pembukaan dicatat, dan harus ada yang menekan tombolnya
+- ✅ **Penegasan sebelum surat berangkat** (8 Sep) — menyebut surat apa, ke
+  siapa, ke alamat mana
+- ⬜ **Memperbaiki nomor WA setelah orangnya lewat dari tahap lolos CV** — belum
+
+### Kraepelin: formula v3 & aturan kotak v2 — ✅ selesai 8–14 Sep 2026
+
+- ✅ **v3**: pembanding PINDAH mengikuti **lamanya pengerjaan**, bukan lamanya
+  tes — `ceil(waktu ÷ tempo) − 1`, dibatasi 31. Kandidat yang menghabiskan
+  seluruh bank soal lebih cepat berhenti dihukum atas aba-aba yang tidak pernah
+  berbunyi. Rumus koreksinya sendiri **tidak berubah** dari v2
+- ✅ **Tiga angka soal**, bukan dua: dicapai − pindah = terjawab. Soal di atas
+  yang dicapai tidak dihitung apa-apa
+- ✅ Lamanya pengerjaan + rumusnya **ditulis apa adanya** di kartu hasil
+- ✅ **Aturan kotak v2**: angka 0 boleh muncul, dua garis bawah tidak pernah
+  bersebelahan atas-bawah/kiri-kanan. Versinya ditandai **tanda benih** (negatif
+  = v2), jadi attempt lama tetap disusun ulang dengan v1 — tanpa migrasi
+- ✅ **Tidak bisa kembali ke soal sebelumnya** (14 Sep), dua lapis: layar dan
+  server (409 `JAWABAN_TERKUNCI`)
+- ✅ **Interpretasi 49 kombinasi** Ketelitian × Kecepatan (15 Sep), berkas data
+  `prisma/data/kraepelin-interpretasi.json`
+- ✅ Aba-aba "pindah" tidak terpotong lagi saat kandidat menjawab (15 Sep)
+- 🟡 **Norma belum dicocokkan ulang** ke aturan kotak v2
+- 🟡 **Kejanggalan naskah interpretasi** — rekomendasi "performa lemah pada kedua
+  aspek" pada kombinasi berjudul "Profil Unggul". Dibiarkan apa adanya
+
+### Progress rekrutmen: batas pemuatan dibuang — ✅ selesai 11 Sep 2026
+
+Menggantikan seluruh `BATAS_BARU` / `BATAS_PROSES` / `BATAS_BARIS_CORONG`.
+
+- ✅ **Menghitung dipisah dari menampilkan** — `src/lib/hitung-tab.ts` membaca
+  seluruh lamaran tapi hanya kolom yang dibaca `tahapLamaran()`; barisnya utuh
+  diambil satu halaman satu tab
+- ✅ **Tab pindah ke alamat** (`?tab=…`) — itu yang membuat semuanya mungkin.
+  Ikutannya: alamat tiap tab bisa di-bookmark, tombol "kembali" berfungsi
+- ✅ Aturannya tetap **satu** — tidak ada terjemahan `tahapLamaran()` ke SQL
+- ✅ Dikerjakan **tiga langkah**, dengan hitungan baru dipasang berdampingan
+  dulu supaya bisa dibandingkan per tab di layar
+- ✅ Bahayanya dibuktikan terpisah: batas diturunkan jadi 10 pada data sungguhan
+  — cara lama kehilangan 28 orang dari angka tab, cara baru tidak satu pun
+- ✅ **Jumlah baris per tab** 20/50/100 + "tampilkan N lagi"
+- ✅ **Saringan posisi** di kepala kolom Posisi (14 Sep), disaring di server
+- ✅ **Penanda CV yang sudah dibuka** + urutan "terakhir dibuka" di tab Lolos CV
+  (15 Sep). Migrasi `20260915120000_lamaran_dibuka`
+- ⬜ Belum diuji terhadap database
+
+### Yang muncul dari sesi September dan belum dikerjakan
+
+- ⬜ **Butir uji untuk yang baru** di `uji-manual.md`: simulasi, hasil ke user,
+  video Supabase, Kraepelin v3/kotak v2, penanda CV dibuka
+- ⬜ **Kirim pembatalan jadwal interview** (C2) — kemampuannya sudah ada di
+  `src/lib/kalender.ts`, tombolnya belum disambungkan. **Paling mendesak**
+- ⬜ Memindahkan penanda urutan "terakhir dibuka" ke tab lain selain Lolos CV —
+  cukup melonggarkan satu syarat, **kecuali** dua tab kotak masuk yang dipotong
+  SQL

@@ -188,6 +188,9 @@ npm run cfit:jumlah-jawaban -- --tulis
 
 npm run cek:papi-norms       # periksa rentang papi-norms.csv, TANPA database
 npm run cek:tahap            # periksa pembacaan tahap corong, TANPA database
+npm run cek:subjek           # periksa pembacaan subjek email lamaran, TANPA database
+npm run cek:jadwal           # periksa penyusun undangan kalender, TANPA database
+npm run cek:akun             # periksa password akun HRD bukan bawaan — BACA database
 npm run cek:lowongan         # periksa masa buka & paket tes lowongan, TANPA database
 npm run cek:screening        # periksa aturan penyusunan form screening, TANPA database
 npm run cek:whatsapp         # periksa pembacaan nomor WA & naskah pesannya, TANPA database
@@ -5307,11 +5310,19 @@ adalah `BELUM_SCREENING`, jadi pemanggil lama tidak berubah perilakunya.
   yang berdiri sendiri** — itu yang menangkapnya.
 - **`.env` HANYA dibaca dari akar repo.** `src/.env` diabaikan sepenuhnya —
   Next.js tidak melihatnya, dan `scripts/cek-mail.ts` membacanya dari
-  `process.cwd()`. Ini jebakan nyata di repo ini karena `CLAUDE.md` memang
-  digandakan ke `src/`, jadi wajar mengira `.env` juga. Yang terjadi kalau
-  keliru: kredensial lama tetap dipakai, dan kegagalannya muncul sebagai
-  "Command failed" dari server mail — bukan sebagai berkas yang tidak ditemukan.
-  Terjadi 27 Agustus 2026.
+  `process.cwd()`. Yang terjadi kalau keliru: kredensial lama tetap dipakai, dan
+  kegagalannya muncul sebagai "Command failed" dari server mail — bukan sebagai
+  berkas yang tidak ditemukan. Terjadi 27 Agustus 2026.
+
+  Dulu ini jebakan yang mudah kena, karena `CLAUDE.md` beserta sebelas berkas
+  konfigurasi lain memang digandakan ke `src/` — jadi wajar mengira `.env` juga.
+  **Kedua belas duplikat itu dibuang 16 September 2026**; yang tinggal di `src/`
+  cuma kode aplikasinya (`app/`, `lib/`, `middleware.ts`). Salinannya sempat
+  membeku di 21 Agustus tanpa satu pun tanda — `src/package.json` kehilangan 22
+  skrip, dan `src/next.config.mjs` kehilangan `outputFileTracingIncludes` yang
+  menjaga gambar soal CFIT tetap terbit. **Jangan menggandakannya lagi**:
+  berkas yang tidak dibaca apa pun tapi terbaca seperti sumber kebenaran adalah
+  bentuk jebakan yang sama.
 - **`next build` MEMATIKAN `npm run dev` yang sedang berjalan.** Keduanya memakai
   `.next/` yang sama: build menimpa isinya, lalu server dev yang masih hidup
   kehilangan potongan yang sudah dimuatnya dan **setiap halaman jadi 500**

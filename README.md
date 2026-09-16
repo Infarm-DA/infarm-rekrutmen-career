@@ -3,9 +3,14 @@
 Web app test rekrutmen online. Kandidat mengakses via link unik tanpa login;
 hasil masuk ke dashboard HRD yang butuh login.
 
-Modul aktif: **DISC**, **Belbin Team Roles**, dan **PAPI Kostick**. Struktur
-reusable — menambah test baru berarti menambah engine scoring dan berkas data,
-tanpa mengubah tabel database. **Holland** belum dikerjakan.
+Modul aktif: **PAPI Kostick**, **DISC**, **Belbin Team Roles**, **Kraepelin
+bentuk kotak**, dan **CFIT**. Kraepelin bentuk kolom ada tapi sengaja dimatikan
+— hasil lama harus tetap bisa dibuka. **Holland** belum dikerjakan.
+
+Struktur reusable: menambah test baru berarti menambah engine scoring dan berkas
+data. **Tabel database hampir selalu tidak berubah** — satu pengecualian sejauh
+ini, `attempt_sections` untuk CFIT, dan sebabnya bukan bentuk soalnya melainkan
+bentuk waktunya (tiap bagian dimulai kandidat sendiri setelah menonton video).
 
 ## Setup
 
@@ -25,7 +30,7 @@ dibutuhkan.
 cp .env.example .env      # isi DATABASE_URL, DIRECT_URL & secret
 npm install
 npx prisma migrate dev --name init
-npm run db:seed                 # akun admin + definisi ketiga test (item bank masih kosong)
+npm run db:seed                 # akun admin + definisi keenam test (item bank masih kosong)
 npm run import:disc-norms       # tabel konversi tally -> skor standar (3 line)
 npm run import:disc-items       # item bank + kunci skoring
 npm run import:disc-profiles    # 40 rumus + rujukan kepribadian
@@ -33,14 +38,28 @@ npm run import:belbin           # 7 soal Belbin + keterangan 9 peran
 npm run import:papi             # 90 soal PAPI + keterangan 20 faktor & kelompok
 npm run cek:papi-norms          # periksa rentang papi-norms.csv (tanpa database)
 npm run import:papi-norms       # rentang skor + deskripsi hasil per faktor
+npm run import:kraepelin-grid    # Kraepelin bentuk KOTAK — ini yang dipakai HRD
+npm run import:kraepelin-norma   # tabel Kecepatan & Ketelitian (skala 1-7)
+npm run import:cfit              # 50 soal gambar + kunci + lamanya tiap bagian
+npm run import:cfit-norma        # tabel konversi jumlah benar -> IQ
+npm run import:cfit-contoh       # soal CONTOH untuk simulasi HRD — TANPA kunci
 npm run verify:disc             # verifikasi engine scoring (tanpa database)
 npm run verify:belbin
 npm run verify:papi
+npm run verify:kraepelin-grid
+npm run verify:cfit
 npm run dev
 ```
 
-Ketiga `verify:*` berjalan tanpa database — dibaca langsung dari berkas data —
+Keenam `verify:*` berjalan tanpa database — dibaca langsung dari berkas data —
 jadi bisa dipakai untuk memeriksa transkripsi sebelum apa pun di-import.
+Di sampingnya ada belasan `cek:*` yang menguji aturan di luar scoring (tahap,
+lowongan, screening, WhatsApp, sesi, simulasi, video, dan seterusnya), juga
+tanpa database. Daftar lengkapnya di `CLAUDE.md` bagian **Perintah**.
+
+Satu test baru bisa dikirim ke kandidat **hanya kalau ia aktif** —
+`npm run tes:aktif -- --kode CFIT`. Yang dimatikan benar-benar tidak bisa
+dikirim, termasuk lewat panggilan langsung ke API.
 
 ### Item bank DISC
 
@@ -433,6 +452,48 @@ beserta nomor barisnya; `import:` membatalkan seluruh import.
 Durasi 25 menit di [seed.ts](prisma/seed.ts) masih asumsi — HRD memutuskan
 dibiarkan seperti ini dulu (11 Agustus 2026).
 
+## Alur perhitungan Kraepelin (bentuk KOTAK)
+
+Bentuk inilah yang dipakai Infarm. Aturannya panjang dan saling mengikat, jadi
+**yang berlaku ada di `CLAUDE.md`** bagian *"Kraepelin ada DUA bentuk"* — di
+sini cuma bentuk kasarnya, supaya tidak ada dua sumber yang bisa menyimpang.
+
+Satu soal = satu kotak angka: dua bergaris **bawah** (dijumlahkan), beberapa
+bergaris **atas** (pengecoh), sisanya polos. Jawabannya angka terakhir hasil
+penjumlahan — 9 + 5 = 14, jawab 4. Yang sulit menemukan dua angka yang benar,
+bukan menjumlahkannya.
+
+Tiga angka yang saling mengikat, **jangan mengubah satu tanpa yang lain**:
+
+```
+130 soal · 8 menit · pindah tiap 15 detik
+  8 menit / 15 detik   = 32 bagian → 31 batas
+  130 soal − 31 penanda = 99 jawaban  ← puncak skala KECEPATAN
+```
+
+Keluarannya **dua skala 1–7**, keduanya "7 = terbaik": `KECEPATAN` dari jumlah
+benar, `KETELITIAN` dari jumlah salah (makin sedikit makin tinggi). Arah
+terbaliknya ada di **isi tabel norma**, bukan di kode.
+
+Empat hal yang paling mudah dirusak tanpa memunculkan error:
+
+- **Soalnya diacak per kandidat** dari satu benih (`TestAttempt.soalSeed`), dan
+  penyusunnya SATU — `src/lib/kraepelin-soal.ts`, dipakai layar kandidat DAN
+  engine penilaian. Kalau salah satunya menyusun sendiri, kandidat mengerjakan
+  kotak yang berbeda dari yang dinilai.
+- **Kunci jawaban tidak disimpan** — dihitung ulang dari kotaknya tiap kali.
+- **Versi aturan kotak ditandai TANDA benihnya** (negatif = v2, 14 September
+  2026), bukan kolom baru. Attempt lama tetap disusun ulang dengan v1 — kotak
+  yang benar-benar dilihat kandidatnya.
+- **Pembanding PINDAH mengikuti lamanya pengerjaan** sejak formula v3
+  (9 September 2026): `ceil(waktu ÷ tempo) − 1`, dibatasi 31.
+
+Normanya **boleh dipakai** — diturunkan dari pengerjaan lewat Google Form
+(mengeklik di layar), bukan tulis tangan. Norma Kraepelin tulis tangan yang ada
+di HRD **tidak boleh** dipakai untuk versi layar ini.
+
+Diuji `npm run verify:kraepelin-grid`.
+
 ## Alur perhitungan CFIT
 
 Berbeda dari empat tes lain: soalnya **gambar**, keluarannya **satu angka IQ**,
@@ -712,10 +773,17 @@ Menunggu angka atau teks dari HRD/psikolog — program tidak mengarangnya:
 - **Durasi** DISC/Belbin/PAPI (15 / 15 / 25 menit) masih asumsi; HRD memutuskan
   dibiarkan seperti ini dulu (11 Agustus 2026). Durasi Kraepelin dan CFIT
   **sudah** ditetapkan HRD dan bukan asumsi.
-- **CFIT** — batas kategori IQ (mis. mana yang disebut "rata-rata") belum
-  diberikan. Halaman hasil karena itu menampilkan angkanya saja, tanpa sebutan
-  tingkatan. Menyusunnya sendiri berarti menerbitkan penilaian yang bukan milik
-  siapa pun.
+- **Kraepelin** — 130 soal yang asli. Yang dipakai sekarang masih angka acak
+  berbenih tetap, bukan lembar resmi Infarm. Begitu lembar aslinya ada,
+  keputusan "acak per kandidat atau pakai lembar asli" harus diambil ulang.
+- **Kraepelin** — tabel norma Kecepatan & Ketelitian belum dicocokkan ulang ke
+  aturan kotak v2 (14 September 2026). Kalau v2 dinilai lebih mudah atau sulit
+  dari lembar yang dipakai saat normanya disusun, yang perlu ditinjau normanya
+  — bukan kodenya.
+- **Kraepelin** — dua kejanggalan pada naskah interpretasi HRD, dibiarkan apa
+  adanya sampai diputuskan: rekomendasi "performa lemah pada kedua aspek" muncul
+  pada kombinasi yang berjudul "Profil Unggul", dan Profil umum menyebut rentang
+  dari tabel norma naskah yang berbeda dari norma aplikasi.
 
 Sudah dijawab HRD 11 Agustus 2026, tidak perlu ditanyakan lagi:
 
@@ -729,9 +797,24 @@ Sudah dijawab HRD 21 Agustus 2026:
 - **CFIT** kedua ujung tabel IQ: 0-6 benar "di bawah skor 7 benar", 50 benar
   "di atas skor 49 benar". Keduanya batas, bukan angka — dan angkanya tidak ada.
 
+Sudah dijawab HRD 14 September 2026:
+
+- **CFIT batas kategori IQ** — ambang **90** ditulis di sebelah angkanya
+  (`80/90`), beserta delapan kategori dari `≥170 Genius` sampai
+  `<70 Mentally Defective` dan empat "Catatan Penting untuk Pembaca Hasil".
+  Isinya berkas data `prisma/data/cfit-kategori.json`. IQ 170 persis masuk
+  Genius. Hasil berupa batas ikut kategori ujungnya.
+
 Pekerjaan aplikasi:
 
 - Penyapu otomatis sesi yang ditinggal kandidat (butuh cron saat sudah online).
 - Modul Holland.
 - Menarik lamaran dari email — cara kerjanya di
   [docs/acuan-teknis.md](docs/acuan-teknis.md) Bagian A.
+
+**Yang paling menghambat sekarang bukan salah satu di atas, melainkan
+pengujian:** seluruh yang menyentuh database — alur screening, lima belas tab
+Progress rekrutmen, simulasi, hasil ke user, video Supabase — belum pernah
+dijalankan ujung ke ujung. `verify:*` dan `cek:*` hanya menguji fungsi murni.
+Daftar ujinya di [docs/uji-manual.md](docs/uji-manual.md); potret keadaannya di
+[docs/STATUS.md](docs/STATUS.md).
