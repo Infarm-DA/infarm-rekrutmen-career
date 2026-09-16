@@ -506,8 +506,8 @@ tanggalnya di `CHANGELOG.md`.
 - ⬜ Belum diuji terhadap database
 - ⬜ **Form penilaian interview di tautan yang sama** — rancangannya di
   `rencana-tautan-pewawancara.md`; empat pertanyaan di sana masih menunggu HRD
-- ⬜ **Kirim hasil untuk BEBERAPA KANDIDAT sekaligus** — diputuskan HRD
-  16 Sep 2026, belum dikerjakan. Bentuknya sudah ditetapkan:
+- ✅ **Kirim hasil untuk BEBERAPA KANDIDAT sekaligus** — diputuskan **dan
+  dikerjakan** 16 Sep 2026. Bentuknya ditetapkan HRD:
 
   | Yang diputuskan | Isinya |
   |---|---|
@@ -521,11 +521,22 @@ tanggalnya di `CHANGELOG.md`.
   sudah mengembalikan alasannya). Penegasan sebelum kirim menyebut lowongan,
   nama user + alamatnya, dan nama kandidatnya.
 
-  **Tanpa migrasi dan tanpa route baru** — `POST …/kirim-hasil` yang ada sudah
-  menerima beberapa user sekaligus dan mengirim satu per satu; yang ditambahkan
-  cuma perulangan di layar. Perkiraan ± ½ hari.
+  **Tanpa migrasi.** Yang mengirim tetap `POST …/sessions/[id]/kirim-hasil`
+  yang sudah ada, dipanggil sekali per kandidat.
 
-  Dua hal yang perlu ditulis di kode saat mengerjakannya, karena keduanya
+  **Satu route baru, dan ia HANYA MEMBACA:** `POST /api/hrd/hasil-massal`
+  menyusun ringkasan "siapa dikirimi, siapa dilewati". Perkiraan awal menyebut
+  "tanpa route baru" dan itu **meleset** — jawabannya menuntut perbandingan
+  `lastSentAt` dengan `calculatedAt`/`agreedAt`, dua kolom database yang tidak
+  pernah dikirim ke layar, jadi tidak bisa dihitung di browser.
+
+  Aturannya murni di `hasil-user.ts` — `satuLowonganSaja()`,
+  `rencanaKirimMassal()`, dan `bagianSudahSampai()` — dipakai **layar dan
+  server**, dan `hasil-link.ts` ikut memakai yang ketiga supaya tidak ada dua
+  perhitungan "apa yang sudah sampai". `cek:hasil-user` naik **41 → 73
+  pemeriksaan**. Butir ujinya bagian **LH** di `uji-manual.md` (18 butir).
+
+  Dua hal yang ditulis di kode saat mengerjakannya, karena keduanya
   bertentangan dengan catatan yang sudah ada dan akan ditanyakan orang:
 
   - **Tab Psikotes sengaja TIDAK punya tindakan massal** ("meninjau borongan

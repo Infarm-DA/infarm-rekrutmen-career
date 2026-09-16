@@ -10,6 +10,8 @@ import TinjauJawaban from '../_ui/TinjauJawaban';
 import TinjauHasilTes, { type HasilSesi } from '../_ui/TinjauHasilTes';
 import JadwalInterview, { type JadwalSesi } from '../_ui/JadwalInterview';
 import KonfirmasiKirim, { type PenerimaSurat } from '../_ui/KonfirmasiKirim';
+import KirimHasilMassal from '../_ui/KirimHasilMassal';
+import { satuLowonganSaja } from '@/lib/hasil-user';
 import type { BarisJawaban } from '@/lib/screening-tampil';
 import { keadaanScreening, type KeadaanScreening } from '@/lib/screening';
 import {
@@ -476,6 +478,7 @@ const MASSAL_TAB: Record<
     | 'KIRIM_FORM'
     | 'KIRIM_UJIAN'
     | 'KIRIM_UNDANGAN'
+    | 'KIRIM_HASIL'
   )[]
 > = {
   BELUM_SCREENING: ['LOLOS_CV', 'TUNDA', 'TIDAK_LOLOS'],
@@ -499,8 +502,21 @@ const MASSAL_TAB: Record<
    * Yang dikerjakan di tab ini meninjau hasil — dan meninjau borongan bukan
    * meninjau. Kalau tombolnya ada, dua belas orang bisa diputuskan sekaligus
    * tanpa satu pun angkanya dibaca.
+   *
+   * **`KIRIM_HASIL` adalah pengecualian, dan bukan pelanggaran** (16 September
+   * 2026, keputusan HRD). Yang dilarang di atas adalah **memutuskan nasib
+   * orang** tanpa membaca hasilnya. Mengirim hasil ke user departemen bukan
+   * keputusan atas nasib siapa pun — yang membacanya justru user, dan HRD di
+   * situ meneruskan. Keputusan lolos/tidak lolos tetap tidak punya tombol
+   * massal di sini.
+   *
+   * Ikutannya yang diterima terang-terangan: yang tercentang dikirim tanpa satu
+   * pun angkanya dibuka, padahal `PanelKirimUser` sengaja ditaruh di dalam
+   * jendela "Tinjau hasil" karena mengirim diputuskan sesudah membaca. Panel
+   * itu **tetap ada** — di sanalah pengiriman yang menuntut pertimbangan
+   * dikerjakan.
    */
-  PSIKOTES: [],
+  PSIKOTES: ['KIRIM_HASIL'],
   TES_TEKNIS: ['KIRIM_UJIAN'],
   /**
    * Undangan interview boleh dikirim massal — TAPI jadwalnya tidak.
@@ -1720,6 +1736,12 @@ export default function LamaranList({
   const [formMassalFor, setFormMassalFor] = useState<string[] | null>(null);
   /** Kirim tautan ujian massal, dari tab Tes teknis. Lewat email saja. */
   const [ujianMassalFor, setUjianMassalFor] = useState<string[] | null>(null);
+  /**
+   * Sesi yang hasilnya akan dikirim ke user, massal. Berisi `testSessionId` —
+   * bukan id lamaran seperti tindakan massal lain, karena yang dikirimi hasil
+   * adalah SESI TES-nya.
+   */
+  const [hasilMassalFor, setHasilMassalFor] = useState<string[] | null>(null);
   const [ujianMassalHari, setUjianMassalHari] = useState(7);
   /** Kirim undangan interview massal, dari tab Interview. Lewat email saja. */
   const [undanganMassalFor, setUndanganMassalFor] = useState<string[] | null>(null);
@@ -2346,6 +2368,48 @@ export default function LamaranList({
                     className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700"
                   >
                     Kirim undangan interview…
+                  </button>
+                )}
+
+                {/* Tombolnya SELALU muncul, walau pilihannya nanti ditolak —
+                    aturan yang sama dengan hapus lowongan, dan alasannya sama:
+                    penolakannya sendiri yang perlu dibaca. Yang mencentang dua
+                    lowongan lalu menemukan tombolnya hilang tidak punya cara
+                    tahu kenapa. */}
+                {MASSAL_TAB[tab].includes('KIRIM_HASIL') && (
+                  <button
+                    onClick={() => {
+                      const lowongan = satuLowonganSaja(
+                        terpilih.map((i) => ({
+                          nama: i.applicantName ?? i.applicantEmail,
+                          positionId: i.positionId,
+                        })),
+                      );
+                      if (!lowongan.ok) {
+                        setError(lowongan.alasan);
+                        return;
+                      }
+                      /**
+                       * Yang belum punya sesi tes tidak mungkin ada di tab ini,
+                       * tapi dijaga juga: tanpa sesi tidak ada hasil apa pun
+                       * untuk dikirim, dan yang lolos ke jendelanya cuma akan
+                       * jadi baris "tidak ditemukan" yang tidak bisa dijelaskan.
+                       */
+                      const tanpaSesi = terpilih.filter((i) => !i.testSessionId);
+                      if (tanpaSesi.length > 0) {
+                        setError(
+                          `Belum punya sesi tes: ${tanpaSesi
+                            .map((i) => i.applicantName ?? i.applicantEmail)
+                            .join(', ')}.`,
+                        );
+                        return;
+                      }
+                      setError(null);
+                      setHasilMassalFor(terpilih.map((i) => i.testSessionId as string));
+                    }}
+                    className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700"
+                  >
+                    Kirim hasil ke user…
                   </button>
                 )}
 
@@ -5091,6 +5155,26 @@ export default function LamaranList({
             </div>
           </div>
         </Modal>
+      )}
+
+      {/**
+       * Jendela kirim HASIL ke user, massal — dari tab Psikotes.
+       *
+       * Isinya dibaca saat jendelanya dibuka, bukan ikut dimuat bersama daftar
+       * lamaran: sebagian besar pembukaan tab Psikotes tidak berujung pada
+       * pengiriman, dan keadaan tautan tiap user untuk tiap kandidat adalah
+       * keterangan yang hanya dibutuhkan orang yang benar-benar mengirim.
+       */}
+      {hasilMassalFor && (
+        <KirimHasilMassal
+          sessionIds={hasilMassalFor}
+          tutup={() => {
+            setHasilMassalFor(null);
+            setPilih([]);
+            router.refresh();
+          }}
+          selesai={(kabar) => setNotice(kabar)}
+        />
       )}
 
       {/* Jendela "Kirim form screening lewat email", massal. */}

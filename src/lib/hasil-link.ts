@@ -8,6 +8,7 @@ import {
   LABEL_BAGIAN,
   PERINGATAN_IPSATIF,
   bagianBaru,
+  bagianSudahSampai,
   bagianTersedia,
   bolehKirimHasil,
   periksaHari,
@@ -256,21 +257,21 @@ async function bagianYangSudahDikirim(resultLinkId: string): Promise<BagianHasil
       },
     },
   });
-  if (!tautan?.lastSentAt) return [];
-  const batas = tautan.lastSentAt.getTime();
+  if (!tautan) return [];
 
-  const sudah: BagianHasil[] = [];
-  const adaHasilSebelum = tautan.testSession.attempts.some(
-    (a) => a.result?.calculatedAt && a.result.calculatedAt.getTime() <= batas,
-  );
-  if (adaHasilSebelum) sudah.push('PSIKOTES');
-
-  const ujianSebelum = tautan.testSession.applications.some((a) =>
-    a.screenings.some((s) => s.agreedAt && s.agreedAt.getTime() <= batas),
-  );
-  if (ujianSebelum) sudah.push('UJIAN');
-
-  return sudah;
+  /**
+   * Perhitungannya sendiri ada di `bagianSudahSampai()` — murni, dan dipakai
+   * jalur massal juga (16 September 2026). Dua perhitungan untuk satu
+   * pertanyaan pasti menyimpang, dan yang menyimpang muncul sebagai user yang
+   * menerima surat "ada hasil tambahan" padahal tidak ada tambahan apa pun.
+   */
+  return bagianSudahSampai({
+    lastSentAt: tautan.lastSentAt,
+    hasilDihitungPada: tautan.testSession.attempts.map((a) => a.result?.calculatedAt ?? null),
+    ujianDijawabPada: tautan.testSession.applications.flatMap((a) =>
+      a.screenings.map((s) => s.agreedAt),
+    ),
+  });
 }
 
 /**

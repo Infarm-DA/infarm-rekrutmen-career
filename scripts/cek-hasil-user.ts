@@ -20,6 +20,9 @@
  */
 
 import {
+  bagianSudahSampai,
+  rencanaKirimMassal,
+  satuLowonganSaja,
   PERINGATAN_IPSATIF,
   bagianBaru,
   bagianTersedia,
@@ -236,5 +239,273 @@ console.log('\n== Sebutan bagian ==');
   sama('ujian', LABEL_BAGIAN.UJIAN, 'Jawaban ujian tulis');
 }
 
+
+/* ────────────────────────────────────────────────────────────────────────────
+ * Kirim untuk BEBERAPA KANDIDAT sekaligus (16 September 2026)
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+const T = (iso: string) => new Date(iso);
+
+console.log('\n== bagianSudahSampai: dihitung dari WAKTU, bukan dari "pernah dikirim" ==');
+{
+  sama(
+    'belum pernah dikirim -> kosong',
+    bagianSudahSampai({
+      lastSentAt: null,
+      hasilDihitungPada: [T('2026-09-01')],
+      ujianDijawabPada: [],
+    }),
+    [],
+  );
+
+  sama(
+    'psikotes selesai SEBELUM surat -> sudah sampai',
+    bagianSudahSampai({
+      lastSentAt: T('2026-09-10'),
+      hasilDihitungPada: [T('2026-09-08')],
+      ujianDijawabPada: [],
+    }),
+    ['PSIKOTES'],
+  );
+
+  /**
+   * Inti aturan "dilewati": ujian yang masuk SESUDAH surat terakhir belum
+   * sampai ke siapa pun. Kalau ini salah, kandidat yang ujian tulisnya baru
+   * dijawab tidak akan pernah dikirimkan hasilnya — tanpa satu error pun.
+   */
+  sama(
+    'ujian dijawab SESUDAH surat -> belum sampai',
+    bagianSudahSampai({
+      lastSentAt: T('2026-09-10'),
+      hasilDihitungPada: [T('2026-09-08')],
+      ujianDijawabPada: [T('2026-09-12')],
+    }),
+    ['PSIKOTES'],
+  );
+
+  sama(
+    'keduanya sebelum surat -> dua-duanya sudah sampai',
+    bagianSudahSampai({
+      lastSentAt: T('2026-09-15'),
+      hasilDihitungPada: [T('2026-09-08')],
+      ujianDijawabPada: [T('2026-09-12')],
+    }),
+    ['PSIKOTES', 'UJIAN'],
+  );
+
+  /** Batasnya inklusif: yang selesai tepat saat suratnya berangkat ikut. */
+  sama(
+    'selesai TEPAT saat surat berangkat -> ikut',
+    bagianSudahSampai({
+      lastSentAt: T('2026-09-10T10:00:00Z'),
+      hasilDihitungPada: [T('2026-09-10T10:00:00Z')],
+      ujianDijawabPada: [],
+    }),
+    ['PSIKOTES'],
+  );
+
+  sama(
+    'hasil yang belum dihitung (null) diabaikan',
+    bagianSudahSampai({
+      lastSentAt: T('2026-09-10'),
+      hasilDihitungPada: [null, null],
+      ujianDijawabPada: [],
+    }),
+    [],
+  );
+}
+
+console.log('\n== satuLowonganSaja: dikunci satu lowongan ==');
+{
+  sama('kosong ditolak', satuLowonganSaja([]), {
+    ok: false,
+    alasan: 'Belum ada kandidat yang dicentang.',
+  });
+
+  sama(
+    'satu lowongan -> boleh',
+    satuLowonganSaja([
+      { nama: 'Ani', positionId: 'p1' },
+      { nama: 'Budi', positionId: 'p1' },
+    ]),
+    { ok: true, positionId: 'p1' },
+  );
+
+  {
+    const hasil = satuLowonganSaja([
+      { nama: 'Ani', positionId: 'p1' },
+      { nama: 'Budi', positionId: 'p2' },
+    ]);
+    benar('dua lowongan ditolak', hasil.ok === false);
+    benar(
+      'alasannya menyebut jumlah lowongannya',
+      !hasil.ok && hasil.alasan.includes('2 lowongan'),
+    );
+    benar(
+      'alasannya menunjuk saringan Posisi',
+      !hasil.ok && hasil.alasan.toLowerCase().includes('posisi'),
+    );
+  }
+
+  {
+    /**
+     * Yang belum dipetakan disebut NAMANYA, bukan dihitung — yang membacanya
+     * perlu tahu siapa yang harus dibereskan, bukan berapa banyak.
+     */
+    const hasil = satuLowonganSaja([
+      { nama: 'Ani', positionId: 'p1' },
+      { nama: 'Citra', positionId: null },
+    ]);
+    benar('yang belum dipetakan ditolak', hasil.ok === false);
+    benar('namanya disebut', !hasil.ok && hasil.alasan.includes('Citra'));
+    benar(
+      'nama yang sudah dipetakan TIDAK ikut disebut',
+      !hasil.ok && !hasil.alasan.includes('Ani'),
+    );
+  }
+}
+
+console.log('\n== rencanaKirimMassal: siapa dikirimi, siapa dilewati ==');
+{
+  const lengkap: BagianHasil[] = ['PSIKOTES'];
+
+  /** Belum ada hasil sama sekali -> dilewati beserta alasannya. */
+  {
+    const r = rencanaKirimMassal(
+      [{ sessionId: 's1', nama: 'Ani', positionId: 'p1', bagian: [], sudahDikirim: {} }],
+      ['u1'],
+    );
+    sama('tanpa hasil: tidak ada yang dikirim', r.kirim, []);
+    sama('tanpa hasil: jumlah surat 0', r.jumlahSurat, 0);
+    benar('tanpa hasil: namanya disebut', r.dilewati[0]?.nama === 'Ani');
+    benar(
+      'tanpa hasil: alasannya menyebut belum selesai dihitung',
+      (r.dilewati[0]?.alasan ?? '').includes('belum selesai dihitung'),
+    );
+  }
+
+  /** Belum pernah dikirimi siapa pun -> dikirim ke semua user pilihan. */
+  {
+    const r = rencanaKirimMassal(
+      [{ sessionId: 's1', nama: 'Ani', positionId: 'p1', bagian: lengkap, sudahDikirim: {} }],
+      ['u1', 'u2'],
+    );
+    sama('baru: dikirim ke dua user', r.kirim, [
+      { sessionId: 's1', nama: 'Ani', userIds: ['u1', 'u2'] },
+    ]);
+    sama('baru: dua surat', r.jumlahSurat, 2);
+    sama('baru: tidak ada yang dilewati', r.dilewati, []);
+  }
+
+  /**
+   * DIHITUNG PER PASANGAN. Satu kandidat bisa dikirimi ke user yang belum
+   * menerima apa-apa, sambil melewati user yang sudah menerima semuanya.
+   */
+  {
+    const r = rencanaKirimMassal(
+      [
+        {
+          sessionId: 's1',
+          nama: 'Ani',
+          positionId: 'p1',
+          bagian: lengkap,
+          sudahDikirim: { u1: ['PSIKOTES'] },
+        },
+      ],
+      ['u1', 'u2'],
+    );
+    sama('sebagian: hanya user yang belum', r.kirim, [
+      { sessionId: 's1', nama: 'Ani', userIds: ['u2'] },
+    ]);
+    sama('sebagian: satu surat', r.jumlahSurat, 1);
+  }
+
+  /** Seluruh user pilihan sudah menerima semuanya -> dilewati. */
+  {
+    const r = rencanaKirimMassal(
+      [
+        {
+          sessionId: 's1',
+          nama: 'Ani',
+          positionId: 'p1',
+          bagian: lengkap,
+          sudahDikirim: { u1: ['PSIKOTES'] },
+        },
+      ],
+      ['u1'],
+    );
+    sama('sudah semua: tidak ada yang dikirim', r.kirim, []);
+    benar(
+      'sudah semua: alasannya menyebut tidak ada hasil baru',
+      (r.dilewati[0]?.alasan ?? '').includes('tidak ada hasil baru'),
+    );
+  }
+
+  /**
+   * YANG PALING PENTING DI BAGIAN INI.
+   *
+   * Dasarnya BUKAN "pernah dikirim" melainkan "ada yang baru". Kandidat yang
+   * dulu dikirimi psikotesnya, lalu ujian tulisnya masuk kemudian, TETAP ikut
+   * terkirim. Kalau ini dibalik jadi "pernah dikirim = lewati", orang itu tidak
+   * akan pernah menerima hasil ujiannya dan tidak ada error yang muncul.
+   */
+  {
+    const r = rencanaKirimMassal(
+      [
+        {
+          sessionId: 's1',
+          nama: 'Ani',
+          positionId: 'p1',
+          bagian: ['PSIKOTES', 'UJIAN'],
+          sudahDikirim: { u1: ['PSIKOTES'] },
+        },
+      ],
+      ['u1'],
+    );
+    sama('ujian menyusul: tetap dikirim', r.kirim, [
+      { sessionId: 's1', nama: 'Ani', userIds: ['u1'] },
+    ]);
+    sama('ujian menyusul: tidak dilewati', r.dilewati, []);
+  }
+
+  /** Beberapa kandidat sekaligus: yang lolos dan yang dilewati berdampingan. */
+  {
+    const r = rencanaKirimMassal(
+      [
+        { sessionId: 's1', nama: 'Ani', positionId: 'p1', bagian: lengkap, sudahDikirim: {} },
+        { sessionId: 's2', nama: 'Budi', positionId: 'p1', bagian: [], sudahDikirim: {} },
+        {
+          sessionId: 's3',
+          nama: 'Citra',
+          positionId: 'p1',
+          bagian: lengkap,
+          sudahDikirim: { u1: ['PSIKOTES'] },
+        },
+      ],
+      ['u1'],
+    );
+    sama(
+      'campuran: yang dikirim cuma Ani',
+      r.kirim.map((k) => k.nama),
+      ['Ani'],
+    );
+    sama(
+      'campuran: dua dilewati',
+      r.dilewati.map((d) => d.nama),
+      ['Budi', 'Citra'],
+    );
+    sama('campuran: satu surat', r.jumlahSurat, 1);
+  }
+
+  /** Tanpa satu user pun dipilih, tidak ada yang berangkat. */
+  {
+    const r = rencanaKirimMassal(
+      [{ sessionId: 's1', nama: 'Ani', positionId: 'p1', bagian: lengkap, sudahDikirim: {} }],
+      [],
+    );
+    sama('tanpa user: tidak ada surat', r.jumlahSurat, 0);
+    sama('tanpa user: tidak ada yang dikirim', r.kirim, []);
+  }
+}
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

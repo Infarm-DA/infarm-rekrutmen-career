@@ -3,8 +3,8 @@
 Berkas ini menjawab satu pertanyaan: **kalau saya melanjutkan besok, mulai dari
 mana?** Isinya selalu ditimpa, bukan ditumpuk — riwayatnya ada di `CHANGELOG.md`.
 
-**Terakhir diperbarui: 16 September 2026** (potret keadaan setelah commit
-`d1c0994`, 15 September 2026).
+**Terakhir diperbarui: 16 September 2026**, sesudah pekerjaan hari itu sendiri
+masuk.
 
 > Sebelum ini berkas ini berhenti di **26 Agustus 2026** — tiga minggu di
 > belakang kenyataan. Isinya disusun ulang dari `CHANGELOG.md`, `CLAUDE.md`,
@@ -27,12 +27,13 @@ Yang menghambat sekarang **bukan kode**:
 
 ---
 
-## Yang dikerjakan belakangan (2–15 September 2026)
+## Yang dikerjakan belakangan (2–16 September 2026)
 
 Rinciannya di `CHANGELOG.md`; yang di sini cuma bentuk kasarnya.
 
 | Tanggal | Isinya |
 |---|---|
+| **16 Sep** | **Kirim hasil ke user untuk beberapa kandidat sekaligus** (tab Psikotes) · dokumentasi disegarkan · duplikat `src/` dibuang · DMARC & batas kirim hosting tercatat |
 | **15 Sep** | Urutan tab Lolos CV menurut CV terakhir dibuka · penanda "✓ dibuka" di kolom CV · **interpretasi 49 kombinasi skor Kraepelin** · aba-aba "pindah" tidak terpotong lagi · panel "Informasi Penting" di halaman pembuka kandidat · perbaikan tombol "Buka WhatsApp" yang hilang · CFIT contoh disembunyikan dari Pemetaan lowongan |
 | **14 Sep** | **Video instruksi pindah ke Supabase Storage** (enam video) · saringan posisi di kolom Posisi · **kategori & ambang IQ CFIT** · **aturan kotak Kraepelin v2** · seluruh angka waktu dibuang dari layar kandidat · simulasi psikotes jadi dua mode · email & WhatsApp satu bunyi · Kraepelin tidak bisa kembali ke soal sebelumnya |
 | **11 Sep** | **Batas pemuatan Progress rekrutmen dibuang seluruhnya** — menghitung dipisah dari menampilkan, tab pindah ke alamat, baris diambil per halaman |
@@ -74,7 +75,7 @@ cek:hasil                  59 lolos, 0 gagal
 cek:masuk                  77 lolos, 0 gagal
 cek:profil                 46 lolos, 0 gagal
 cek:undangan               34 lolos, 0 gagal
-cek:hasil-user             41 lolos, 0 gagal
+cek:hasil-user             73 lolos, 0 gagal
 cek:surat                  21 lolos, 0 gagal
 cek:simulasi               45 lolos, 0 gagal
 cek:video                  29 lolos, 0 gagal
@@ -121,14 +122,12 @@ Yang **belum punya butir uji sama sekali**, dan perlu ditambahkan lebih dulu:
 - **Kraepelin v3 & kotak v2** terhadap pengerjaan sungguhan
 - **Penanda CV yang sudah dibuka** (15 Sep)
 
-### 2. Kirim hasil untuk beberapa kandidat sekaligus
+**Kirim hasil massal (16 Sep) sudah punya butirnya** — bagian **LH** di
+`uji-manual.md`, 18 butir, dan ia yang paling siap dijalankan lebih dulu:
+butir-butirnya berdiri sendiri dan cukup memakai satu alamat email milik
+sendiri sebagai user lowongan.
 
-Diputuskan HRD 16 September 2026, belum dikerjakan. **Satu surat per kandidat**,
-**dikunci satu lowongan**, yang sudah pernah dikirimi **dilewati**. Tempatnya
-tab Psikotes; tanpa migrasi dan tanpa route baru — ± ½ hari. Rinciannya beserta
-dua catatan lama yang perlu ditulis ulang saat mengerjakannya ada di `TODO.md`.
-
-### 3. Yang paling mendesak sesudah pengujian
+### 2. Yang paling mendesak sesudah pengujian
 
 **Kirim pembatalan jadwal interview** (C2 pada `rencana-pengembangan.md`).
 Kemampuannya **sudah ada** di `src/lib/kalender.ts` (`dibatalkan` →

@@ -208,3 +208,183 @@ export const PERINGATAN_IPSATIF =
   'antar dimensi pada diri orang yang sama, BUKAN antar kandidat. Jangan menjajarkan dua ' +
   'kandidat memakai angka-angka itu. Satu-satunya angka yang memang dibuat untuk ' +
   'dibandingkan antar orang adalah IQ dari tes CFIT.';
+
+/* ────────────────────────────────────────────────────────────────────────────
+ * Kirim untuk BEBERAPA KANDIDAT sekaligus (16 September 2026)
+ *
+ * Keputusan HRD, dan bentuknya ditetapkan bersamaan:
+ *
+ *   satu surat per kandidat        bukan satu surat berisi beberapa kandidat
+ *   dikunci satu lowongan          penerimanya melekat pada lowongan
+ *   yang sudah dikirimi dilewati   dasarnya `bagianBaru()`
+ *
+ * Seluruh aturannya MURNI dan ada di sini, bukan di layar maupun di route:
+ * keduanya membacanya, jadi yang ditolak server sama persis dengan yang
+ * dikatakan layar. Diuji `npm run cek:hasil-user`.
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+/**
+ * Bagian yang SUDAH pernah sampai ke satu orang, dihitung dari waktu.
+ *
+ * Bukan dari catatan "pernah dikirim" melainkan dari perbandingan: apa yang
+ * sudah ada **sebelum** surat terakhir berangkat. Itulah yang membuat kandidat
+ * yang dulu dikirimi psikotesnya, lalu ujian tulisnya baru masuk kemarin, tetap
+ * terbaca sebagai "ada yang baru".
+ *
+ * Dipakai `hasil-link.ts` (saat menyusun kalimat suratnya) DAN jalur massal
+ * (saat memutuskan siapa yang dilewati). Dua perhitungan untuk satu pertanyaan
+ * pasti menyimpang, dan yang menyimpang di sini muncul sebagai user yang
+ * menerima surat "ada hasil tambahan" padahal tidak ada tambahan apa pun.
+ */
+export function bagianSudahSampai(args: {
+  lastSentAt: Date | null;
+  /** Kapan tiap hasil psikotes selesai dihitung. */
+  hasilDihitungPada: readonly (Date | null)[];
+  /** Kapan tiap ujian tulis dijawab. */
+  ujianDijawabPada: readonly (Date | null)[];
+}): BagianHasil[] {
+  if (!args.lastSentAt) return [];
+  const batas = args.lastSentAt.getTime();
+
+  const sudah: BagianHasil[] = [];
+  if (args.hasilDihitungPada.some((t) => t && t.getTime() <= batas)) sudah.push('PSIKOTES');
+  if (args.ujianDijawabPada.some((t) => t && t.getTime() <= batas)) sudah.push('UJIAN');
+  return sudah;
+}
+
+export type KandidatMassal = {
+  sessionId: string;
+  nama: string;
+  positionId: string | null;
+  /** Bagian yang ada isinya SEKARANG. Kosong = belum ada yang bisa dikirim. */
+  bagian: BagianHasil[];
+  /** Per id user: bagian yang sudah pernah sampai ke orang itu. */
+  sudahDikirim: Record<string, BagianHasil[]>;
+};
+
+export type PeriksaLowongan =
+  | { ok: true; positionId: string }
+  | { ok: false; alasan: string };
+
+/**
+ * Seluruh yang tercentang HARUS satu lowongan.
+ *
+ * Penerimanya melekat pada **lowongan**, bukan pada kandidat — jadi mencentang
+ * orang dari empat lowongan berarti empat daftar penerima yang berbeda, dan
+ * tidak ada satu layar pun yang bisa menampilkannya sekaligus dengan jujur.
+ *
+ * Lebih ketat daripada "Kirim link tes" massal, yang memang membaca paket
+ * lowongan masing-masing, dan ketatnya beralasan: yang salah alamat di sana
+ * cuma undangan tes; di sini **hasil psikometri seseorang**, dan itu tidak bisa
+ * ditarik kembali. Daftar penerimanya harus bisa dibaca sekali pandang sebelum
+ * tombolnya ditekan.
+ */
+export function satuLowonganSaja(
+  kandidat: readonly { nama: string; positionId: string | null }[],
+): PeriksaLowongan {
+  if (kandidat.length === 0) {
+    return { ok: false, alasan: 'Belum ada kandidat yang dicentang.' };
+  }
+
+  /**
+   * Yang belum dipetakan disebut NAMANYA, bukan dihitung. Sejak lowongan hanya
+   * lahir di halaman Lowongan (31 Agustus 2026), lamaran tanpa posisi jadi
+   * keadaan yang biasa — dan yang membacanya perlu tahu siapa yang harus
+   * dibereskan, bukan berapa banyak.
+   */
+  const tanpaLowongan = kandidat.filter((k) => !k.positionId);
+  if (tanpaLowongan.length > 0) {
+    return {
+      ok: false,
+      alasan: `Belum dipetakan ke lowongan mana pun: ${tanpaLowongan
+        .map((k) => k.nama)
+        .join(', ')}. Petakan dulu lewat tombol "Ubah data" di rincian lamarannya.`,
+    };
+  }
+
+  const unik = Array.from(new Set(kandidat.map((k) => k.positionId as string)));
+  if (unik.length > 1) {
+    return {
+      ok: false,
+      alasan:
+        `Yang tercentang berasal dari ${unik.length} lowongan yang berbeda. ` +
+        'Penerima hasil melekat pada lowongan, jadi kirimkan satu lowongan pada satu waktu — ' +
+        'saring dulu lewat kolom Posisi.',
+    };
+  }
+
+  return { ok: true, positionId: unik[0] };
+}
+
+export type BarisKirimMassal = {
+  sessionId: string;
+  nama: string;
+  /** User yang benar-benar perlu dikirimi untuk kandidat ini. */
+  userIds: string[];
+};
+
+export type BarisDilewati = { nama: string; alasan: string };
+
+export type RencanaMassal = {
+  kirim: BarisKirimMassal[];
+  dilewati: BarisDilewati[];
+  /** Berapa surat yang benar-benar akan berangkat. */
+  jumlahSurat: number;
+};
+
+/**
+ * Siapa yang dikirimi, siapa yang dilewati — dan kenapa.
+ *
+ * Dua sebab dilewati, dan keduanya disebutkan APA ADANYA di layar:
+ *
+ *   belum ada hasilnya          psikotesnya belum selesai dihitung
+ *   tidak ada yang baru         seluruh user pilihan sudah menerima semuanya
+ *
+ * Yang kedua itu inti keputusan "dilewati": dasarnya **bukan** pernah-tidaknya
+ * dikirim, melainkan apakah ada yang BARU. Kandidat yang dulu dikirimi hasil
+ * psikotesnya lalu ujian tulisnya baru masuk **tetap ikut terkirim** — memang
+ * ada yang baru untuk dibaca. Kalau dasarnya "pernah dikirim", orang itu tidak
+ * akan pernah menerima hasil ujiannya, dan tidak ada error yang muncul.
+ *
+ * Dihitung per PASANGAN kandidat × user: satu kandidat bisa dikirimi ke user A
+ * yang belum menerima apa-apa, sambil melewati user B yang sudah menerima
+ * semuanya.
+ */
+export function rencanaKirimMassal(
+  kandidat: readonly KandidatMassal[],
+  userIds: readonly string[],
+): RencanaMassal {
+  const kirim: BarisKirimMassal[] = [];
+  const dilewati: BarisDilewati[] = [];
+
+  for (const k of kandidat) {
+    const izin = bolehKirimHasil({
+      hasilTes: k.bagian.includes('PSIKOTES') ? [{ kode: '', nama: '' }] : [],
+      ujianDijawab: k.bagian.includes('UJIAN'),
+    });
+    if (!izin.boleh) {
+      dilewati.push({ nama: k.nama, alasan: izin.alasan });
+      continue;
+    }
+
+    const perlu = userIds.filter(
+      (id) => bagianBaru(k.bagian, k.sudahDikirim[id] ?? []).length > 0,
+    );
+
+    if (perlu.length === 0) {
+      dilewati.push({
+        nama: k.nama,
+        alasan: 'Sudah pernah dikirim, dan tidak ada hasil baru sejak kiriman terakhir.',
+      });
+      continue;
+    }
+
+    kirim.push({ sessionId: k.sessionId, nama: k.nama, userIds: perlu });
+  }
+
+  return {
+    kirim,
+    dilewati,
+    jumlahSurat: kirim.reduce((n, b) => n + b.userIds.length, 0),
+  };
+}

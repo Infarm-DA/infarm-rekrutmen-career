@@ -836,6 +836,67 @@ Prisma Studio sampai lewat.
 
 ---
 
+## LH · Kirim hasil ke user untuk beberapa kandidat sekaligus
+
+Ditambahkan 16 September 2026. Belum pernah dijalankan.
+
+> **Ini mengirim hasil psikometri orang sungguhan.** Sebelum menguji, tambahkan
+> **alamat Anda sendiri** sebagai user pada lowongan yang dipakai menguji
+> (Lowongan → Rincian), dan **hanya centang alamat itu** di jendelanya. Jangan
+> mencentang user departemen yang sebenarnya.
+
+- [ ] **LH1** Buka tab **Psikotes**. Centangan massal muncul (sebelumnya tab ini
+      tidak punya tindakan massal sama sekali), dan tombolnya berbunyi
+      **"Kirim hasil ke user…"**.
+- [ ] **LH2** Centang dua kandidat dari **lowongan yang berbeda** → tekan
+      tombolnya. Jendelanya **tidak terbuka**; yang muncul pesan merah yang
+      menyebut **berapa lowongan** yang tercampur dan menyuruh menyaring lewat
+      kolom Posisi.
+- [ ] **LH3** Centang kandidat yang **belum dipetakan** ke lowongan mana pun →
+      pesannya menyebut **namanya**, bukan cuma jumlahnya.
+- [ ] **LH4** Saring kolom **Posisi** ke satu lowongan, centang beberapa, tekan
+      tombolnya → jendela terbuka, menyebut **nama lowongannya** dan berapa
+      kandidat tercentang.
+- [ ] **LH5** Daftar penerimanya berisi user lowongan itu, **seluruhnya
+      tercentang** secara bawaan, lengkap dengan alamat emailnya.
+- [ ] **LH6** Kotak "Yang akan dikirim" menyebut **berapa kandidat** dan
+      **berapa surat**, beserta nama-namanya.
+- [ ] **LH7** Kandidat yang psikotesnya belum selesai dihitung muncul di daftar
+      **"Dilewati"** beserta alasannya — bukan menggagalkan yang lain.
+- [ ] **LH8** Hilangkan centang seluruh user → jumlah suratnya jadi 0 dan
+      tombol kirim **mati**.
+- [ ] **LH9** Ubah "Tautan berlaku" jadi `0` atau `999` → muncul pesan dan
+      tombolnya mati.
+- [ ] **LH10** Tekan kirim → muncul **penegasan** yang menyebut surat apa, nama
+      **dan alamat** penerimanya, jumlah suratnya, serta nama kandidatnya.
+      Tekan **Batal** → tidak ada surat yang berangkat.
+- [ ] **LH11** Tekan kirim lalu **Ya** → muncul kemajuan `1/n`, lalu daftar
+      hasil **per pasangan kandidat → user**, dengan ✓ hijau dan ✗ merah.
+- [ ] **LH12** Periksa kotak masuk: **satu surat per kandidat**, masing-masing
+      menyebut nama kandidatnya, dan memuat **peringatan ipsatif yang menyebut
+      pengecualian IQ CFIT**.
+- [ ] **LH13** Buka salah satu tautannya → halaman `/u/…` terbuka tanpa login,
+      sub-tabnya sesuai tes yang benar-benar ada, dan **jawaban form kandidat
+      tidak ikut**.
+- [ ] **LH14** **Kirim ulang untuk kandidat yang sama** → orang-orang itu
+      sekarang masuk **"Dilewati"** dengan alasan "tidak ada hasil baru", dan
+      jumlah suratnya berkurang.
+- [ ] **LH15** **Yang paling penting.** Ambil kandidat yang hasilnya sudah
+      pernah dikirim, lalu buat **ujian tulisnya terjawab** (atau hitung ulang
+      hasil tesnya sehingga `calculatedAt` lebih baru). Buka lagi jendelanya →
+      orang itu **kembali masuk daftar kirim**, bukan dilewati. Kalau ia tetap
+      dilewati, aturannya sudah berubah jadi "pernah dikirim" dan hasil ujian
+      tidak akan pernah sampai ke siapa pun.
+- [ ] **LH16** Buka tautan yang sama sesudah LH15 → halamannya memuat
+      **psikotes DAN ujian**, pada tautan yang tidak berganti.
+- [ ] **LH17** Matikan pengiriman email lewat env, lalu kirim → hasilnya
+      tercatat gagal beserta sebabnya, dan barisnya muncul di **Surat belum
+      terkirim**. Kirim ulang dari sana memakai **tautan yang sama**.
+- [ ] **LH18** Panel per-kandidat di dalam jendela **"Tinjau hasil"** masih ada
+      dan masih bekerja seperti sebelumnya — jalur massal tidak menggantikannya.
+
+---
+
 ## M · CFIT
 
 Belum pernah dijalankan. **Jalankan migrasinya dulu**, lalu:

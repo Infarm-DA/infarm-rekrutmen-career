@@ -6,6 +6,71 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ---
 
+## 16 September 2026
+
+### Kirim hasil psikotes untuk beberapa kandidat sekaligus
+
+Permintaan HRD, beserta ketiga batasnya.
+
+- Tab **Psikotes** punya tindakan massal **"Kirim hasil ke user…"**. Saring
+  kolom Posisi ke satu lowongan, centang kandidatnya, kirim.
+- **Satu surat per kandidat**, seperti pengiriman satuan — bukan satu surat
+  berisi daftar beberapa kandidat.
+- **Dikunci satu lowongan.** Mencentang orang dari lowongan berbeda memunculkan
+  pesan yang menyebut berapa lowongan tercampur; yang belum dipetakan disebut
+  **namanya**.
+- **Yang sudah pernah dikirimi dilewati** — tapi dasarnya **ada-tidaknya hasil
+  baru**, bukan pernah-tidaknya dikirim. Kandidat yang dulu dikirimi hasil
+  psikotesnya lalu ujian tulisnya baru masuk **tetap ikut terkirim**.
+- Kandidat yang psikotesnya belum selesai dihitung juga dilewati, beserta
+  alasannya. Keduanya disebut namanya sebelum tombolnya ditekan.
+- Penegasan sebelum kirim menyebut surat apa, nama **dan alamat** penerimanya,
+  jumlah suratnya, serta nama kandidatnya.
+- Pengiriman berurutan dengan kemajuan `1/n`; hasilnya dilaporkan per pasangan
+  kandidat → user, yang gagal disebut namanya.
+- **Tautannya tetap satu per kandidat per orang dan tidak berganti.** Halaman
+  `/u/…` tidak berubah, dan aturan "kiriman berikutnya ikut memuat yang
+  sebelumnya" tetap berlaku.
+- Panel kirim satuan di dalam jendela **"Tinjau hasil" tetap ada** dan tidak
+  berubah.
+
+Tanpa migrasi. Satu route baru yang **hanya membaca**
+(`POST /api/hrd/hasil-massal`, menyusun ringkasannya); yang mengirim tetap
+route per-sesi yang sudah ada. `cek:hasil-user` naik **41 → 73 pemeriksaan**;
+butir ujinya bagian **LH** di `uji-manual.md`.
+
+**Dua catatan lama sengaja dilewati**, dan keduanya ditulis di kode: tab
+Psikotes tidak punya tindakan massal karena "meninjau borongan bukan meninjau"
+(itu soal *memutuskan nasib orang*, bukan mengirim bacaan), dan panel kirim
+diletakkan di dalam jendela tinjauan karena mengirim diputuskan sesudah membaca.
+Keputusan lolos/tidak lolos **tetap** tidak punya tombol massal.
+
+### Pengiriman email: DMARC PASS, dan batas kirim hosting diketahui
+
+Bukan perubahan kode — dua fakta yang sejak 12 Agustus tercatat "belum
+terjawab".
+
+- **DMARC sudah dipasang dan diuji PASS.** SPF, DKIM, dan DMARC sekarang lulus
+  ketiganya.
+- **Batas kirim cPanel Cloud Standard: 2.400/hari, 200/jam, maksimal 20
+  penerima per pesan**, gabungan SMTP + PHP dan bukan per mailbox. Dugaan
+  terburuk ("sebagian hosting hanya 200/hari") tidak berlaku.
+- Batas **20 penerima per pesan** dicatat sebagai pantangan di `CLAUDE.md`: ia
+  tidak pernah tersentuh sekarang karena tiap surat dikirim ke satu penerima,
+  jadi mudah dikira tidak ada.
+
+### Dokumentasi disegarkan, dan 12 berkas duplikat di `src/` dibuang
+
+- `STATUS.md` ditulis ulang (sebelumnya berhenti di 26 Agustus), `TODO.md` dan
+  `README.md` dibetulkan — README masih menyebut tiga modul tes aktif padahal
+  sudah lima, dan belum punya bagian alur perhitungan Kraepelin sama sekali.
+- Folder `src/` memuat salinan `package.json`, `next.config.mjs`, dan sepuluh
+  berkas lain yang **membeku sekitar 21 Agustus**. `src/next.config.mjs`
+  kehilangan baris yang membuat gambar soal CFIT ikut terbit. Kedua belasnya
+  dibuang; yang tinggal cuma kode aplikasinya.
+- Tidak menyentuh database: menghapus berkas di repo tidak menjalankan migrasi.
+  Dibuktikan dengan build penuh sebelum dibuang.
+
 ## 15 September 2026
 
 ### Progress rekrutmen: urutkan tab Lolos CV menurut CV terakhir dibuka

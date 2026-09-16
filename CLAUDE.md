@@ -2194,6 +2194,69 @@ Aturannya `src/lib/hasil-user.ts`, **murni**, diuji `npm run cek:hasil-user`.
 Migrasinya `20260904120000_tautan_hasil_user` — hanya menambah satu nilai enum
 dan dua tabel.
 
+#### Kirim untuk BEBERAPA KANDIDAT sekaligus (16 September 2026)
+
+Keputusan HRD, beserta ketiga batasnya sekaligus:
+
+| | |
+|---|---|
+| Bunyi suratnya | **satu surat per kandidat** — bukan satu surat berisi beberapa kandidat |
+| Lingkupnya | **dikunci satu lowongan** |
+| Yang sudah dikirimi | **dilewati**, beserta namanya |
+
+Tempatnya tindakan massal **"Kirim hasil ke user…"** di tab **Psikotes**,
+memakai saringan kolom Posisi yang sudah ada. Komponennya
+`src/app/hrd/_ui/KirimHasilMassal.tsx`. **Panel per-kandidat di dalam jendela
+"Tinjau hasil" TETAP ADA dan tidak berubah** — di sanalah pengiriman yang
+menuntut pertimbangan dikerjakan.
+
+**Aturannya murni dan SATU**, di `hasil-user.ts`: `satuLowonganSaja()` dan
+`rencanaKirimMassal()`, diuji `npm run cek:hasil-user`. Dipakai layar DAN
+server — `hasil-user.ts` modul daun tanpa satu pun impor, jadi keduanya
+benar-benar membaca kode yang sama, bukan dua salinan yang kebetulan sama.
+
+Tujuh hal yang jangan diubah tanpa membaca ini:
+
+- **Dua catatan di berkas ini sengaja dilewati jalur ini**, dan keduanya sudah
+  ditimbang. (1) Tab Psikotes **tidak punya tindakan massal** karena "meninjau
+  borongan bukan meninjau" — itu soal **memutuskan nasib orang** tanpa membaca
+  hasilnya; mengirim hasil bukan keputusan atas nasib siapa pun, dan keputusan
+  lolos/tidak lolos **tetap** tidak punya tombol massal. (2) Panel kirim
+  diletakkan di dalam jendela tinjauan karena mengirim diputuskan sesudah
+  membaca; jalur massal memang melewati itu, dan **itulah yang ditukar dengan
+  kecepatan**.
+- **"Dilewati" dihitung dari apakah ada yang BARU**, bukan dari pernah-tidaknya
+  dikirim. Kandidat yang dulu dikirimi psikotesnya lalu ujian tulisnya masuk
+  kemudian **tetap ikut terkirim**. Kalau dibalik jadi "pernah dikirim =
+  lewati", orang itu tidak akan pernah menerima hasil ujiannya — **tanpa satu
+  error pun**. `cek:hasil-user` menguncinya.
+- **Dihitung per PASANGAN kandidat × user.** Satu kandidat bisa dikirimi ke
+  user yang belum menerima apa-apa sambil melewati user yang sudah menerima
+  semuanya.
+- **`bagianSudahSampai()` SATU-SATUNYA perhitungan** "apa yang sudah sampai ke
+  orang itu", dipakai `hasil-link.ts` (menyusun kalimat suratnya) dan jalur
+  massal (memutuskan siapa dilewati). Dua perhitungan untuk satu pertanyaan
+  pasti menyimpang, dan yang menyimpang muncul sebagai surat "ada hasil
+  tambahan" yang tidak membawa tambahan apa pun.
+- **Dikunci satu lowongan, lebih ketat daripada "Kirim link tes" massal** yang
+  memang membaca paket lowongan masing-masing. Ketatnya beralasan: yang salah
+  alamat di sana cuma undangan tes; di sini **hasil psikometri seseorang**, dan
+  tidak bisa ditarik kembali. Dijaga di layar **dan** di route ringkasan —
+  panggilan langsung ke API tidak melewati tombol mana pun.
+- **Tombolnya SELALU muncul walau pilihannya nanti ditolak**, aturan yang sama
+  dengan hapus lowongan: penolakannya sendiri yang perlu dibaca. Yang
+  mencentang dua lowongan lalu menemukan tombolnya hilang tidak punya cara tahu
+  kenapa.
+- **Satu permintaan per kandidat, berurutan**, memakai `POST
+  …/sessions/[sessionId]/kirim-hasil` **yang sudah ada** — bukan jalan tulis
+  baru. Yang baru cuma `POST /api/hrd/hasil-massal`, dan ia **hanya membaca**:
+  menyusun ringkasan "siapa dikirimi, siapa dilewati". Route itu ada karena
+  jawabannya menuntut perbandingan `lastSentAt` dengan `calculatedAt` —
+  keduanya kolom database yang tidak pernah dikirim ke layar.
+
+Batas kirim hosting **bukan penghalang**: 14 kandidat × 3 user = 42 surat,
+sekitar 21% jatah satu jam (200). Lihat "Jebakan yang sudah ditemukan".
+
 #### Yang BELUM ada
 
 Form penilaian interview di tautan yang sama — rancangannya di
