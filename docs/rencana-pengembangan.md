@@ -1329,7 +1329,7 @@ buka lowongan → lamaran masuk → screening CV → kabari yang lolos
 
 | # | Pekerjaan | Siapa | Perkiraan | Kalau diabaikan |
 |---|---|---|---|---|
-| 1 | Pasang DMARC, tanya batas kirim, lepas blokir IP kantor | pemegang akun hosting | menunggu Niagahoster | Surat berisiko masuk spam pada volume besar; pengujian lokal terus tersendat |
+| 1 | ~~Pasang DMARC~~ ✅ · ~~tanya batas kirim~~ ✅ · lepas blokir IP kantor | pemegang akun hosting | **dua dari tiga selesai 16 Sep 2026** | Yang tersisa cuma blokir IP kantor: pengujian kirim dari komputer pengembang terus tersendat. Keterkiriman ke kandidat sudah tidak berisiko |
 | 2 | Daftar surat gagal terkirim + kirim ulang | pengembang | ± 1 hari + 1 migrasi | Kandidat hilang diam-diam pada 100 undangan |
 | 3 | Konfirmasi kesediaan kandidat | pengembang | ± 1½ hari + 1 migrasi | Link terkirim ke orang yang sudah tidak berminat |
 | 4 | Penanda "belum dibuka" di halaman Kandidat | pengembang | ± ½ hari | Undangan yang masuk spam tidak ketahuan |
@@ -1339,9 +1339,13 @@ buka lowongan → lamaran masuk → screening CV → kabari yang lolos
 
 Nomor 1 dikerjakan pemegang akun hosting, bukan pengembang. Semula ditulis
 sebagai penghambat yang mendahului semuanya; setelah uji hotspot 12 Agustus 2026
-peringkatnya turun — lihat rinciannya di B1. Yang tersisa genting dari
-butir itu hanya **batas kirim per hari**, karena kalau di bawah 100 maka bentuk
-pekerjaan nomor 2 harus berubah.
+peringkatnya turun — lihat rinciannya di B1.
+
+**Per 16 September 2026 butir itu praktis selesai.** DMARC sudah dipasang dan
+diuji PASS, dan batas kirimnya terjawab: **2.400/hari, 200/jam** — jauh di atas
+dugaan terburuk. Bentuk pekerjaan nomor 2 **tidak perlu berubah**. Yang tersisa
+cuma blokir IP kantor, dan itu hanya menyulitkan pengujian dari komputer
+pengembang, bukan pengiriman ke kandidat.
 
 Nomor 2 sudah bisa dimulai tanpa menunggu jawaban hosting.
 
@@ -1363,7 +1367,7 @@ Diperiksa lewat DNS dan uji sambungan langsung, tanpa perlu akses cPanel.
 | `mail.infarm.co.id` | 45.130.230.171 — IP berbeda dari server, tapi perilakunya sama |
 | SPF | ✅ ada, dan **diuji PASS** oleh Gmail (relai MailChannels, 23.83.212.47) |
 | DKIM | ✅ ada, dan **diuji PASS** dengan domain `infarm.co.id` |
-| DMARC | ⚠️ tidak ada catatannya — Gmail melaporkan FAIL. Lihat catatan di bawah |
+| DMARC | ✅ **sudah dipasang, dan diuji PASS** (16 September 2026) — sebelumnya FAIL |
 | Sampai ke Gmail | ✅ **kotak masuk, bukan spam** (uji 12 Agustus 2026) |
 | IMAP 993 | ✅ stabil, tidak pernah bermasalah |
 | SMTP 465 / 587 / 2525 | ❌ menerima sambungan TCP lalu **diam** sampai timeout |
@@ -1410,15 +1414,50 @@ kecil, tapi hanya bisa dijawab dengan mencoba — dan itu alasan untuk menaikkan
 aplikasi ke Vercel lebih cepat, sekadar untuk menjawab pertanyaan ini sebelum
 rekrutmen massal dimulai.
 
+### TERJAWAB — batas kirim & DMARC, 16 September 2026
+
+Dua dari tiga pertanyaan di bawah sudah dijawab pemegang akun hosting. Paket
+yang dipakai **cPanel Cloud Standard** pada domain `infarm.co.id`:
+
+| | Angka | Artinya bagi aplikasi |
+|---|---|---|
+| Per hari | **2.400 surat** | praktis tidak akan kena |
+| **Per jam** | **200 surat** | **ini yang mengikat** |
+| Penerima per pesan | **20** | batas cPanel, bukan batas jumlah surat |
+| Berlakunya | SMTP **+** PHP digabung, **bukan per mailbox** | jatahnya dipakai bersama seluruh sistem Infarm di hosting itu |
+
+**Dugaan terburuk di dokumen ini — "sebagian hosting hanya 200 per hari" —
+ternyata tidak berlaku.** Puncak 100 undangan sekali jalan muat dalam satu jam
+dengan sisa separuh, jadi bentuk pekerjaan nomor 2 **tidak perlu berubah**, dan
+kalimat "kalau batasnya di bawah 100 maka bentuknya harus berubah" di ringkasan
+urutan sudah tidak berlaku.
+
+Yang tetap perlu diperhatikan: **200/jam itu jatah bersama.** Pada jam sibuk
+rekrutmen — undangan tes massal, surat penolakan, dan kiriman hasil ke user
+dalam jam yang sama — angka itu bisa tersentuh. Bukan penghambat, tapi alasan
+untuk tidak memboroskan surat.
+
+**Batas 20 penerima per pesan tidak mengenai satu pun jalur yang ada sekarang**,
+karena seluruh surat aplikasi ini dikirim satu pesan satu penerima. Ia jadi
+pantangan untuk yang akan datang — lihat "Jebakan yang sudah ditemukan" di
+`CLAUDE.md`.
+
+**DMARC sudah dipasang dan diuji PASS** pada tanggal yang sama, jadi butir 2 di
+bawah selesai. Ketiga pemeriksaan Gmail — SPF, DKIM, DMARC — sekarang lulus
+semua.
+
 ### Yang masih perlu ditanyakan
 
 Akses yang tersedia hanya email + password mailbox — **tidak ada akses cPanel dan
-tidak ada tim IT di perusahaan**. Jadi ketiga hal di bawah harus lewat pemegang
-akun hosting, yang membuka tiket ke Niagahoster:
+tidak ada tim IT di perusahaan**. Jadi hal di bawah harus lewat pemegang akun
+hosting, yang membuka tiket ke Niagahoster. **Butir 2 dan 3 sudah terjawab
+16 September 2026** dan ditinggalkan di sini supaya riwayatnya terbaca; yang
+tersisa cuma butir 1:
 
 1. **Lepaskan blokir IP kantor** di firewall server (CSF/cPHulk), dan masukkan ke
    daftar putih.
-2. **Pasang catatan DMARC** untuk `infarm.co.id` — satu baris DNS:
+2. ✅ **SUDAH DIPASANG 16 September 2026, diuji PASS.** **Pasang catatan DMARC**
+   untuk `infarm.co.id` — satu baris DNS:
 
    ```
    Nama : _dmarc.infarm.co.id
@@ -1444,13 +1483,18 @@ akun hosting, yang membuka tiket ke Niagahoster:
    sama dengan alamat pengirim, jadi syarat kesejajaran DMARC sudah terpenuhi.
    Begitu catatannya dipasang, statusnya langsung PASS tanpa perlu mengubah apa
    pun lagi.
-3. **Berapa batas kirim per jam dan per hari** untuk akun ini? Hosting bersama
-   umumnya 100–500 surat per jam, sebagian hanya 200 per hari. Kalau batasnya
-   100/hari, undangan saja sudah menghabiskannya.
+3. ✅ **SUDAH DIJAWAB 16 September 2026: 2.400/hari, 200/jam, 20 penerima per
+   pesan.** **Berapa batas kirim per jam dan per hari** untuk akun ini? Hosting
+   bersama umumnya 100–500 surat per jam, sebagian hanya 200 per hari. Kalau
+   batasnya 100/hari, undangan saja sudah menghabiskannya.
 
-Kalau batas kirimnya tidak cukup, pilihannya: mencicil pengiriman ke beberapa
-hari, atau memakai layanan pengirim lain. Keduanya mengubah bentuk pekerjaan
-nomor 2, jadi jawabannya perlu didapat lebih dulu.
+Kekhawatiran di paragraf berikut **tidak jadi kenyataan** — batasnya lega, dan
+tidak ada bentuk pekerjaan yang perlu diubah. Dibiarkan tertulis supaya jelas
+apa yang dulu dipertimbangkan:
+
+> Kalau batas kirimnya tidak cukup, pilihannya: mencicil pengiriman ke beberapa
+> hari, atau memakai layanan pengirim lain. Keduanya mengubah bentuk pekerjaan
+> nomor 2, jadi jawabannya perlu didapat lebih dulu.
 
 ### Jalan pintas kalau tidak ada yang bisa dihubungi
 

@@ -5323,6 +5323,26 @@ adalah `BELUM_SCREENING`, jadi pemanggil lama tidak berubah perilakunya.
   menjaga gambar soal CFIT tetap terbit. **Jangan menggandakannya lagi**:
   berkas yang tidak dibaca apa pun tapi terbaca seperti sumber kebenaran adalah
   bentuk jebakan yang sama.
+- **Batas kirim hosting: 2.400/hari, 200/jam, dan MAKSIMAL 20 PENERIMA PER
+  PESAN** (cPanel Cloud Standard, dijawab pemegang akun 16 September 2026).
+  Jatahnya **gabungan SMTP + PHP dan bukan per mailbox**, jadi sistem Infarm lain
+  di hosting yang sama ikut memakannya.
+
+  Dua yang pertama lega — puncak 100 undangan sekali jalan memakai separuh jatah
+  satu jam. **Yang jadi jebakan yang ketiga:** seluruh surat aplikasi ini
+  sekarang dikirim satu pesan satu penerima, jadi batas itu tidak pernah
+  tersentuh dan mudah dikira tidak ada. Begitu suatu hari ada yang menaruh
+  beberapa tujuan di satu pesan — misalnya seluruh user lowongan di `Cc` pada
+  surat hasil — ia berjalan mulus selama daftarnya pendek, lalu **ditolak server
+  begitu lowongannya punya 21 user**. Yang kena justru lowongan yang paling
+  ramai, dan kegagalannya tidak muncul saat kodenya ditulis.
+
+  **Tetap satu pesan satu penerima.** Kalau suatu saat memang perlu banyak
+  tujuan dalam satu pesan, pecah per 20 — jangan mengandalkan daftarnya pendek.
+
+  Keterkiriman sendiri sudah aman: SPF, DKIM, **dan DMARC ketiganya diuji PASS**
+  oleh Gmail (DMARC dipasang 16 September 2026). Rinciannya di
+  `docs/rencana-pengembangan.md` B1.
 - **`next build` MEMATIKAN `npm run dev` yang sedang berjalan.** Keduanya memakai
   `.next/` yang sama: build menimpa isinya, lalu server dev yang masih hidup
   kehilangan potongan yang sudah dimuatnya dan **setiap halaman jadi 500**

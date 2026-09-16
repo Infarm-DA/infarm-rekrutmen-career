@@ -121,7 +121,14 @@ Yang **belum punya butir uji sama sekali**, dan perlu ditambahkan lebih dulu:
 - **Kraepelin v3 & kotak v2** terhadap pengerjaan sungguhan
 - **Penanda CV yang sudah dibuka** (15 Sep)
 
-### 2. Yang paling mendesak sesudah pengujian
+### 2. Kirim hasil untuk beberapa kandidat sekaligus
+
+Diputuskan HRD 16 September 2026, belum dikerjakan. **Satu surat per kandidat**,
+**dikunci satu lowongan**, yang sudah pernah dikirimi **dilewati**. Tempatnya
+tab Psikotes; tanpa migrasi dan tanpa route baru — ± ½ hari. Rinciannya beserta
+dua catatan lama yang perlu ditulis ulang saat mengerjakannya ada di `TODO.md`.
+
+### 3. Yang paling mendesak sesudah pengujian
 
 **Kirim pembatalan jadwal interview** (C2 pada `rencana-pengembangan.md`).
 Kemampuannya **sudah ada** di `src/lib/kalender.ts` (`dibatalkan` →

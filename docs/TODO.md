@@ -299,8 +299,16 @@ yang tetap berlaku disebut di Lampiran A-lama pada `rencana-pengembangan.md`.
 - ✅ Daftar surat gagal terkirim + tombol kirim ulang (`/hrd/surat`,
   `src/lib/pengiriman.ts`) — sudah ada sebelum sesi ini
 - ⬜ Penanda "belum dibuka" — undangan yang masuk folder spam tidak ketahuan
-- 🟡 Pasang **DMARC** di hosting — bukan pekerjaan kode
-- 🟡 Tanya **batas kirim** ke Niagahoster — bukan pekerjaan kode
+- ✅ **DMARC dipasang** 16 Sep 2026, diuji PASS. SPF, DKIM, dan DMARC sekarang
+  lulus ketiganya
+- ✅ **Batas kirim terjawab** 16 Sep 2026 — cPanel Cloud Standard:
+  **2.400/hari, 200/jam, maksimal 20 penerima per pesan**, gabungan SMTP + PHP
+  dan bukan per mailbox. Dugaan terburuk ("sebagian hosting cuma 200/hari")
+  tidak berlaku, jadi tidak ada bentuk pekerjaan yang perlu diubah. Pantangan
+  20 penerima dicatat di `CLAUDE.md`
+- ⬜ **Lepas blokir IP kantor** di firewall Niagahoster — satu-satunya sisa dari
+  butir hosting. Hanya menyulitkan pengujian kirim dari komputer pengembang;
+  pengiriman ke kandidat lewat Vercel tidak terpengaruh
 - ✅ ~~Konfirmasi kesediaan kandidat lewat email~~ — **tergantikan** form
   screening WhatsApp (A2). Mekanismenya sama, salurannya lebih terbaca
 
@@ -498,6 +506,39 @@ tanggalnya di `CHANGELOG.md`.
 - ⬜ Belum diuji terhadap database
 - ⬜ **Form penilaian interview di tautan yang sama** — rancangannya di
   `rencana-tautan-pewawancara.md`; empat pertanyaan di sana masih menunggu HRD
+- ⬜ **Kirim hasil untuk BEBERAPA KANDIDAT sekaligus** — diputuskan HRD
+  16 Sep 2026, belum dikerjakan. Bentuknya sudah ditetapkan:
+
+  | Yang diputuskan | Isinya |
+  |---|---|
+  | Bunyi suratnya | **satu surat per kandidat**, seperti sekarang — bukan satu surat berisi beberapa kandidat |
+  | Lingkupnya | **dikunci satu lowongan** — tombolnya mati kalau yang tercentang berasal dari lowongan berbeda |
+  | Yang sudah pernah dikirim | **dilewati**, dasarnya `bagianBaru()` — bukan sekadar "pernah dikirim", jadi yang ujian tulisnya baru masuk tetap ikut |
+
+  Tempatnya tab **Psikotes** di Progress rekrutmen, memakai saringan posisi yang
+  sudah ada. Satu permintaan per kandidat, berurutan, dengan kemajuan `7/12`;
+  yang belum ada hasilnya dilewati **beserta namanya** (`bolehKirimHasil()`
+  sudah mengembalikan alasannya). Penegasan sebelum kirim menyebut lowongan,
+  nama user + alamatnya, dan nama kandidatnya.
+
+  **Tanpa migrasi dan tanpa route baru** — `POST …/kirim-hasil` yang ada sudah
+  menerima beberapa user sekaligus dan mengirim satu per satu; yang ditambahkan
+  cuma perulangan di layar. Perkiraan ± ½ hari.
+
+  Dua hal yang perlu ditulis di kode saat mengerjakannya, karena keduanya
+  bertentangan dengan catatan yang sudah ada dan akan ditanyakan orang:
+
+  - **Tab Psikotes sengaja TIDAK punya tindakan massal** ("meninjau borongan
+    bukan meninjau"). Larangan itu soal **memutuskan nasib orang** tanpa membaca
+    hasilnya; mengirim hasil bukan keputusan atas nasib siapa pun — yang
+    membacanya justru user departemen.
+  - **Panelnya ditaruh di dalam jendela "Tinjau hasil"** karena mengirim hasil
+    diputuskan sesudah membacanya. Jalur massal memang melewati itu, dan
+    itulah yang ditukar dengan kecepatan. Keputusan HRD, 16 Sep 2026.
+
+  Batas kirim hosting **bukan penghalang**: 14 kandidat × 3 user = 42 surat,
+  sekitar 21% jatah satu jam (200). Lihat "Jebakan yang sudah ditemukan" di
+  `CLAUDE.md`.
 
 ### Layar kandidat: yang dilihat & yang tidak — ✅ selesai 4–14 Sep 2026
 
