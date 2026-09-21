@@ -6,6 +6,36 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ---
 
+## 21 September 2026
+
+### Tindak lanjut masukan uji coba psikotes (15 September)
+
+Dari tujuh penguji, dikerjakan butir yang disetujui HRD di halaman Notion
+"Masukan Uji Coba Psikotes". Tidak ada yang mengubah penilaian.
+
+- **CFIT: tombol "🔍 Perbesar gambar"** (juga dengan mengetuk gambarnya). Gambar
+  dibuka memenuhi layar dengan pilihan 100–300%; di ponsel bawaannya 200%.
+  Waktu bagian tetap berjalan. Gambarnya sama — untuk yang benar-benar jernih
+  tetap perlu pindaian ulang dari HRD (sekarang hanya 740 piksel lebarnya).
+- **CFIT: penegasan "Lanjut"/"Kirim jawaban" menyebut NOMOR soal yang belum
+  lengkap**, dipisah "baru terisi 1 dari 2 huruf" dan "belum dijawab"; tiap
+  nomor bisa ditekan untuk membuka soalnya. Menjawab laporan "bagian 2 macet" —
+  penguji hampir pasti memilih satu huruf per soal. Hanya di penegasan, bukan di
+  layar soal: HRD menetapkan tidak ada instruksi di atas soal.
+- **Mode gelap paksa ditolak**: `color-scheme: only light` + meta
+  `color-scheme`. Samsung Internet masih bisa memaksa gelap lewat pengaturan
+  ponselnya — perlu dicek di HP penguji.
+- **Halaman awal kandidat**: panel "Informasi Penting" pindah ke ATAS daftar tes
+  di ponsel; kalimat "boleh dalam urutan mana pun" diganti "kerjakan secara
+  berurutan"; ditambah permintaan tidak keluar-masuk aplikasi lain. Urutan
+  tetap tidak dikunci aplikasi.
+- **Halaman selesai**: "jawaban Anda sudah tersimpan" + tombol "Kembali ke
+  halaman utama". Halaman utama sesi yang sudah selesai sekarang berjudul
+  "Seluruh test sudah selesai", bukan "Tidak dapat melanjutkan".
+
+Menunggu: tombol PINDAH & contoh bergambar Kraepelin (menunggu mbak Ulfa),
+logo Infarm, pindaian gambar CFIT.
+
 ## 17 September 2026
 
 ### Hasil Kraepelin: naskah interpretasi diganti versi HRD terbaru

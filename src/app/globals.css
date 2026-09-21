@@ -2,8 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
+/* `only light`, bukan `light` (21 September 2026, masukan uji coba): `light`
+   cuma berarti "halaman ini mendukung terang", dan mode gelap paksa di peramban
+   ponsel tetap menggelapkannya — lalu garis bawah/atas angka Kraepelin sulit
+   dibedakan di tes yang justru mengukur ketelitian. `only light` meminta
+   peramban tidak menggelapkannya. Pasangannya `viewport.colorScheme` di
+   layout.tsx. Samsung Internet tercatat tetap bisa memaksa gelap; yang itu
+   pengaturan ponselnya, bukan halaman ini. */
 :root {
-  color-scheme: light;
+  color-scheme: only light;
 }
 
 /* brand-50 (#f5ffef) adalah warna latar yang ditetapkan perusahaan. Kartu di

@@ -116,6 +116,14 @@ export default function CfitRunner({
   /** Tombol "Kirim jawaban" di bagian terakhir sedang mengirim. */
   const [mengirim, setMengirim] = useState(false);
   const [index, setIndex] = useState(0);
+  /**
+   * Gambar soal sedang dibuka besar (21 September 2026, masukan uji coba).
+   *
+   * Di ponsel satu soal bagian 2 hanya setinggi ±56 piksel — coraknya memang
+   * tidak terbaca. Waktu bagian TETAP berjalan selama gambarnya dibuka besar:
+   * ini cuma cara melihat, bukan jeda.
+   */
+  const [perbesar, setPerbesar] = useState(false);
   const closedRef = useRef(false);
   const masukSoalPada = useRef(Date.now());
 
@@ -240,6 +248,9 @@ export default function CfitRunner({
      * bagian yang sudah lewat, terpampang di atas bagian yang baru.
      */
     setTanyaLanjut(false);
+    // Gambar besar juga: yang tertinggal terbuka akan menampilkan soal bagian
+    // baru tanpa pernah diminta.
+    setPerbesar(false);
   }, [berjalan?.nomor]);
 
   const item = soalBagian[Math.min(index, Math.max(0, soalBagian.length - 1))];
@@ -532,6 +543,33 @@ export default function CfitRunner({
    * sambil mengira tidak ada yang tertinggal.
    */
   const belumLengkap = soalBagian.length - terjawab;
+  /**
+   * NOMOR soal yang belum lengkap, dipisah yang kosong dari yang separuh —
+   * disebut di penegasan Lanjut/Kirim (21 September 2026, masukan uji coba).
+   *
+   * Penguji yang memilih satu huruf per soal di bagian 2 melaporkan bagiannya
+   * "macet": penegasannya cuma berbunyi "14 soal belum lengkap" tanpa menyebut
+   * yang mana. Ini keterangan KEADAAN jawaban, bukan petunjuk mengerjakan — HRD
+   * menetapkan tidak ada instruksi di layar soal, jadi ia hanya muncul di
+   * penegasan, setelah kandidat sendiri menekan Lanjut/Kirim.
+   */
+  const nomorSoal = soalBagian.map((s, i) => ({
+    i,
+    nomor: s.nomorDiBagian,
+    n: (answers[s.id] ?? []).length,
+  }));
+  const rincianBelumLengkap =
+    belumLengkap > 0 ? (
+      <RincianBelumLengkap
+        separuh={nomorSoal.filter((x) => x.n > 0 && x.n < perluHuruf)}
+        kosong={nomorSoal.filter((x) => x.n === 0)}
+        perluHuruf={perluHuruf}
+        onPilih={(i) => {
+          setTanyaLanjut(false);
+          setIndex(i);
+        }}
+      />
+    ) : null;
 
   /** Nomor bagian sesudah yang berjalan; null kalau ini yang terakhir. */
   const bagianSesudahIni =
@@ -627,8 +665,18 @@ export default function CfitRunner({
           key={item.id}
           src={gambarUrl(item.itemNumber)}
           alt={`Soal ${item.nomorDiBagian} bagian ${item.bagian}`}
-          className="mx-auto max-h-[420px] w-full object-contain"
+          onClick={() => setPerbesar(true)}
+          className="mx-auto max-h-[420px] w-full cursor-zoom-in object-contain"
         />
+        <div className="mt-2 text-center">
+          <button
+            type="button"
+            onClick={() => setPerbesar(true)}
+            className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            🔍 Perbesar gambar
+          </button>
+        </div>
         {/* Keterangan di bawah gambar DIBUANG (14 September 2026, keputusan HRD):
             bidang gambar hanya menampilkan gambarnya. */}
       </figure>
@@ -758,6 +806,7 @@ export default function CfitRunner({
                   ? `${belumLengkap} soal yang jawabannya belum lengkap.`
                   : 'kalau Anda ingin memeriksanya lagi nanti.'}
               </p>
+              {rincianBelumLengkap}
               <div className="mt-3 flex flex-wrap justify-center gap-2">
                 <button
                   type="button"
@@ -827,6 +876,7 @@ export default function CfitRunner({
                   ? ` — termasuk ${belumLengkap} soal yang jawabannya belum lengkap.`
                   : '.'}
               </p>
+              {rincianBelumLengkap}
               <div className="mt-3 flex flex-wrap justify-center gap-2">
                 <button
                   type="button"
@@ -907,6 +957,14 @@ export default function CfitRunner({
       </nav>
 
       {/* Baris "Urutan bagian: …" DIBUANG (14 September 2026, keputusan HRD). */}
+
+      {perbesar && (
+        <GambarDiperbesar
+          src={gambarUrl(item.itemNumber)}
+          alt={`Soal ${item.nomorDiBagian} bagian ${item.bagian}`}
+          onTutup={() => setPerbesar(false)}
+        />
+      )}
     </main>
   );
 }
@@ -1018,3 +1076,117 @@ function Pesan({ children }: { children: React.ReactNode }) {
   );
 }
 
+
+/**
+ * Daftar soal yang belum lengkap di penegasan Lanjut/Kirim. Tiap nomor bisa
+ * ditekan untuk langsung membuka soalnya — menyebut nomor tanpa jalan ke sana
+ * membuat kandidat mencocokkan kotak navigasi sambil dikejar waktu.
+ */
+function RincianBelumLengkap({
+  separuh,
+  kosong,
+  perluHuruf,
+  onPilih,
+}: {
+  separuh: { i: number; nomor: number }[];
+  kosong: { i: number; nomor: number }[];
+  perluHuruf: number;
+  onPilih: (i: number) => void;
+}) {
+  const baris = (judul: string, daftar: { i: number; nomor: number }[]) =>
+    daftar.length > 0 ? (
+      <p className="mt-1 text-xs text-slate-700">
+        {judul}{' '}
+        {daftar.map((x) => (
+          <button
+            key={x.i}
+            type="button"
+            onClick={() => onPilih(x.i)}
+            className="m-0.5 inline-block rounded bg-amber-100 px-1.5 py-0.5 font-semibold tabular-nums text-amber-800 hover:bg-amber-200"
+          >
+            {x.nomor}
+          </button>
+        ))}
+      </p>
+    ) : null;
+
+  return (
+    <div className="mt-2 rounded bg-amber-50 p-2">
+      {baris(`Baru terisi 1 dari ${perluHuruf} huruf — soal`, separuh)}
+      {baris('Belum dijawab — soal', kosong)}
+    </div>
+  );
+}
+
+/**
+ * Gambar soal dibuka memenuhi layar, dengan pilihan ukuran.
+ *
+ * Gambarnya SAMA dengan yang di halaman (alamat yang sama, lewat route yang
+ * memeriksa token) — bukan salinan beresolusi lain. Ukurannya relatif terhadap
+ * lebar layar; lebih dari 100% berarti digulir ke samping. Di ponsel bawaannya
+ * 200%, karena selebar layar pun soal bagian 2 masih terlalu pendek.
+ */
+function GambarDiperbesar({
+  src,
+  alt,
+  onTutup,
+}: {
+  src: string;
+  alt: string;
+  onTutup: () => void;
+}) {
+  const [skala, setSkala] = useState(() =>
+    typeof window !== 'undefined' && window.innerWidth < 640 ? 200 : 100,
+  );
+
+  useEffect(() => {
+    const tekan = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onTutup();
+    };
+    window.addEventListener('keydown', tekan);
+    return () => window.removeEventListener('keydown', tekan);
+  }, [onTutup]);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Gambar soal diperbesar"
+      className="fixed inset-0 z-50 flex flex-col bg-slate-900/90"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-white px-3 py-2">
+        <div className="flex gap-1">
+          {[100, 150, 200, 300].map((n) => (
+            <button
+              key={n}
+              type="button"
+              onClick={() => setSkala(n)}
+              aria-pressed={skala === n}
+              className={`rounded px-2.5 py-1 text-xs font-semibold ${
+                skala === n ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-700'
+              }`}
+            >
+              {n}%
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={onTutup}
+          className="rounded bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
+        >
+          Tutup ✕
+        </button>
+      </div>
+      <div className="flex-1 overflow-auto p-3">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={src}
+          alt={alt}
+          style={{ width: `${skala}%`, maxWidth: 'none' }}
+          className="mx-auto block rounded bg-white"
+        />
+      </div>
+    </div>
+  );
+}

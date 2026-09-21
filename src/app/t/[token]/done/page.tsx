@@ -37,7 +37,7 @@ export default async function DonePage({
         <p className="mt-2 text-slate-600">
           {timeUp
             ? 'Batas waktu test telah tercapai dan jawaban Anda otomatis tersimpan.'
-            : 'Terima kasih, jawaban Anda sudah kami terima.'}
+            : 'Terima kasih, jawaban Anda sudah tersimpan.'}
         </p>
 
         {pending.length > 0 ? (
@@ -53,10 +53,23 @@ export default async function DonePage({
             </Link>
           </>
         ) : (
-          <p className="mt-4 text-sm text-slate-500">
-            Seluruh rangkaian test sudah selesai. Tim rekrutmen Infarm akan menghubungi Anda untuk
-            tahap selanjutnya. Halaman ini boleh ditutup.
-          </p>
+          <>
+            <p className="mt-4 text-sm text-slate-500">
+              Seluruh rangkaian test sudah selesai dan semua jawaban Anda sudah tersimpan. Tim
+              rekrutmen Infarm akan menghubungi Anda untuk tahap selanjutnya. Halaman ini boleh
+              ditutup.
+            </p>
+            {/* Tombol ke halaman utama (21 September 2026, masukan uji coba): halaman
+                yang cuma berisi "terima kasih" tanpa jalan ke mana pun membuat
+                peserta ragu jawabannya benar-benar terkirim. Halaman utama sesi yang
+                sudah selesai menyebut hal yang sama, bukan pesan gagal. */}
+            <Link
+              href={`/t/${params.token}`}
+              className="mt-4 inline-block rounded border border-slate-300 bg-white px-5 py-2 text-sm font-medium text-slate-700"
+            >
+              Kembali ke halaman utama
+            </Link>
+          </>
         )}
       </div>
     </main>

@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Montserrat } from 'next/font/google';
 import './globals.css';
 
@@ -23,6 +23,11 @@ export const metadata: Metadata = {
   title: 'Test Rekrutmen — Infarm',
   description: 'Platform test rekrutmen online Infarm',
   robots: { index: false, follow: false },
+};
+
+/** `<meta name="color-scheme" content="only light">` — lihat catatan di globals.css. */
+export const viewport: Viewport = {
+  colorScheme: 'only light',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

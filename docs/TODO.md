@@ -625,6 +625,22 @@ surat gagal.
   yang perlu dihindari) — sudah tersimpan di berkas data dan diekspor, belum
   ditampilkan di kartu hasil. Belum diminta
 
+### Masukan uji coba psikotes 15 Sep — tindak lanjut 21 Sep 2026
+
+Sumbernya halaman Notion "Masukan Uji Coba Psikotes — 15 September 2026".
+
+- ✅ Perbesar gambar CFIT (no. 2) — tombol + ketuk gambar, 100–300%
+- 🟡 Pindaian gambar CFIT yang lebih tajam (no. 2) — menunggu HRD
+- ✅ Instruksi halaman awal di atas daftar tes di ponsel (no. 5)
+- ✅ Tolak mode gelap paksa (no. 8) — perlu dicek di HP penguji
+- ✅ Nomor soal belum lengkap di penegasan CFIT (no. 9)
+- ✅ Halaman selesai: "sudah tersimpan" + kembali ke halaman utama (no. 10)
+- ✅ Permintaan tidak keluar-masuk aplikasi (no. 11) & kerjakan berurutan (no. 14)
+- 🟡 Penjelasan tombol PINDAH & contoh bergambar Kraepelin (no. 1, 7) — menunggu mbak Ulfa
+- 🟡 Logo Infarm di halaman kandidat (no. 13) — menunggu berkas logo
+- Tidak dikerjakan, sesuai tanggapan HRD: timer (no. 3–4), instruksi di atas
+  soal CFIT (no. 6), foto/kamera (no. 12)
+
 ### Progress rekrutmen: batas pemuatan dibuang — ✅ selesai 11 Sep 2026
 
 Menggantikan seluruh `BATAS_BARU` / `BATAS_PROSES` / `BATAS_BARIS_CORONG`.

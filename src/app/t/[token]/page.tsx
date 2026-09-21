@@ -23,6 +23,23 @@ const messages: Record<SessionGuardError, string> = {
 export default async function SessionLandingPage({ params }: { params: { token: string } }) {
   const guard = await resolveCandidateSession(params.token);
 
+  // Sesi yang sudah selesai bukan kegagalan — judul "Tidak dapat melanjutkan"
+  // di sana membuat kandidat ragu jawabannya masuk. Tombol "Kembali ke halaman
+  // utama" di halaman selesai mengarah ke sini.
+  if (!guard.ok && guard.error === 'ALREADY_COMPLETED') {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-lg items-center p-6">
+        <div className="w-full rounded-lg border border-slate-200 bg-white p-6 text-center">
+          <h1 className="mb-2 text-lg font-semibold">Seluruh test sudah selesai</h1>
+          <p className="text-slate-600">
+            Jawaban Anda sudah tersimpan. Tim rekrutmen Infarm akan menghubungi Anda untuk tahap
+            selanjutnya. Halaman ini boleh ditutup.
+          </p>
+        </div>
+      </main>
+    );
+  }
+
   if (!guard.ok) {
     return (
       <main className="mx-auto flex min-h-screen max-w-lg items-center p-6">
@@ -45,8 +62,13 @@ export default async function SessionLandingPage({ params }: { params: { token: 
       {/* DUA KOLOM SAMA LEBAR (15 September 2026, permintaan HRD): daftar tes di
           kiri, "Informasi Penting Pelaksanaan Psikotest" di kanan. Sempat 26rem
           untuk panelnya — terlalu sempit, kalimatnya terlipat hampir tiap tiga
-          kata. Di layar sempit keduanya bertumpuk — panelnya di BAWAH daftar,
-          supaya tombol Mulai tidak terdorong keluar layar ponsel. */}
+          kata.
+
+          Di layar sempit panelnya DI ATAS daftar (21 September 2026, masukan uji
+          coba, disetujui HRD). Sebelumnya di bawah, supaya tombol Mulai tidak
+          terdorong keluar layar ponsel — akibatnya ada penguji yang mengerjakan
+          tes pertama sebelum membacanya. Urutannya lewat `order-first`, jadi di
+          layar lebar ia tetap di kolom kanan. */}
       <div className="grid gap-8 lg:grid-cols-2 lg:items-start">
       <div className="min-w-0">
       <h1 className="text-2xl font-semibold">Test Rekrutmen Infarm</h1>
@@ -132,10 +154,15 @@ export default async function SessionLandingPage({ params }: { params: { token: 
         })}
       </ol>
 
+      {/* "Boleh dikerjakan dalam urutan mana pun" DIGANTI (21 September 2026,
+          tanggapan HRD atas masukan uji coba): kalimat itu membantah "secara
+          berurutan" di atas daftar. HRD memilih meminta urut — lewat kalimat
+          saja; aplikasinya tetap tidak mengunci urutan, jadi kandidat yang
+          terlanjur mulai dari tengah tidak terhalang. */}
       <p className="mt-6 text-sm text-slate-500">
-        Test boleh dikerjakan dalam urutan mana pun — silakan mulai dari yang Anda mau. Yang perlu
-        diperhatikan: begitu sebuah test dimulai, waktunya berjalan terus sampai habis, jadi
-        selesaikan dulu sebelum berpindah ke test lain.
+        Kerjakan test secara <strong>berurutan</strong>, dari nomor paling atas. Begitu sebuah test
+        dimulai, waktunya berjalan terus sampai habis, jadi selesaikan dulu sebelum berpindah ke
+        test berikutnya.
       </p>
       <p className="mt-2 text-sm text-slate-500">
         Batas waktu dihitung di server. Begitu waktu habis, jawaban Anda otomatis terkirim dan test
@@ -170,7 +197,7 @@ function InfoPsikotes() {
   return (
     <aside
       aria-labelledby="info-psikotes"
-      className="rounded-lg border border-brand-300 bg-white p-5 text-sm leading-relaxed text-slate-700 lg:sticky lg:top-6"
+      className="order-first rounded-lg border border-brand-300 bg-white p-5 text-sm leading-relaxed text-slate-700 lg:order-none lg:sticky lg:top-6"
     >
       <h2 id="info-psikotes" className="text-base font-semibold text-slate-900">
         📢 Informasi Penting Pelaksanaan Psikotest
@@ -205,6 +232,21 @@ function InfoPsikotes() {
         <strong>“Mulai test sekarang” / “Mulai bagian 1”</strong>, karena
         setelah tombol ditekan, proses pengerjaan langsung dimulai dan waktu tidak dapat dihentikan.
       </p>
+
+      {/* Tambahan di luar naskah 15 September (21 September 2026, tanggapan HRD
+          atas masukan uji coba no. 11 & 14). Ditaruh sesudah kotak hijau,
+          bukan disisipkan ke daftar bernomor HRD, supaya naskah aslinya tetap
+          terbaca utuh. Aplikasi tidak mengunci urutan maupun mencatat peserta
+          yang keluar-masuk aplikasi — keduanya hanya permintaan. */}
+      <ul className="mt-3 list-disc space-y-1.5 pl-5">
+        <li>
+          Kerjakan test <strong>secara berurutan</strong>, dari nomor paling atas.
+        </li>
+        <li>
+          Selama pengerjaan, mohon <strong>tidak keluar-masuk ke aplikasi lain</strong> (misalnya
+          membalas pesan).
+        </li>
+      </ul>
 
       <p className="mt-3">Semangat mengerjakan dan semoga lancar! ✨</p>
     </aside>

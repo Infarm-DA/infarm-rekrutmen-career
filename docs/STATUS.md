@@ -3,7 +3,7 @@
 Berkas ini menjawab satu pertanyaan: **kalau saya melanjutkan besok, mulai dari
 mana?** Isinya selalu ditimpa, bukan ditumpuk — riwayatnya ada di `CHANGELOG.md`.
 
-**Terakhir diperbarui: 17 September 2026**, sesudah pekerjaan hari itu sendiri
+**Terakhir diperbarui: 21 September 2026**, sesudah pekerjaan hari itu sendiri
 masuk.
 
 > Sebelum ini berkas ini berhenti di **26 Agustus 2026** — tiga minggu di
@@ -27,12 +27,13 @@ Yang menghambat sekarang **bukan kode**:
 
 ---
 
-## Yang dikerjakan belakangan (2–17 September 2026)
+## Yang dikerjakan belakangan (2–21 September 2026)
 
 Rinciannya di `CHANGELOG.md`; yang di sini cuma bentuk kasarnya.
 
 | Tanggal | Isinya |
 |---|---|
+| **21 Sep** | **Tindak lanjut masukan uji coba psikotes**: perbesar gambar CFIT, nomor soal belum lengkap di penegasan CFIT, tolak mode gelap paksa, panel informasi di atas (ponsel), "kerjakan berurutan", halaman selesai lebih meyakinkan |
 | **17 Sep** | **Naskah interpretasi Kraepelin diganti** dengan versi HRD terbaru — dua kejanggalan lama ikut beres |
 | **16 Sep** | **Kirim hasil ke user untuk beberapa kandidat sekaligus** (tab Psikotes) · dokumentasi disegarkan · duplikat `src/` dibuang · DMARC & batas kirim hosting tercatat |
 | **15 Sep** | Urutan tab Lolos CV menurut CV terakhir dibuka · penanda "✓ dibuka" di kolom CV · **interpretasi 49 kombinasi skor Kraepelin** · aba-aba "pindah" tidak terpotong lagi · panel "Informasi Penting" di halaman pembuka kandidat · perbaikan tombol "Buka WhatsApp" yang hilang · CFIT contoh disembunyikan dari Pemetaan lowongan |

@@ -1475,6 +1475,15 @@ Hal lain yang perlu diingat:
 - **Sisa waktu bagian TIDAK DITAMPILKAN lagi** (14 September 2026, keputusan
   HRD — sebelumnya ditampilkan beserta bilah kemajuannya). Batasnya tetap
   dijaga server; lihat "Jam hitungan mundur ikut DIBUANG".
+- **"🔍 Perbesar gambar"** (21 September 2026, masukan uji coba): gambar yang
+  SAMA dibuka memenuhi layar, 100–300% lebar layar (200% di ponsel). Waktu
+  bagian tetap berjalan. Soal bagian 2 di ponsel cuma ±56 piksel tingginya;
+  ketajamannya sendiri menunggu pindaian ulang dari HRD (berkasnya 740 piksel).
+- **Penegasan Lanjut/Kirim menyebut NOMOR soal yang belum lengkap**
+  (21 September 2026), dipisah "baru terisi 1 dari 2 huruf" dan "belum
+  dijawab", dan tiap nomor membuka soalnya. Hanya di penegasan — HRD menetapkan
+  tidak ada instruksi di layar soal, dan kalimat "pilih 2 huruf" di sana sudah
+  dibuang 14 September. Jangan memindahkannya ke layar soal tanpa menanyakan.
 - **Runner menolak berjalan kalau config tidak punya daftar bagian.** Ia tidak
   punya angka bawaan: waktu yang dikarang program menghasilkan IQ yang tidak sah.
 - **Nomor pada gambar berbeda dari nomor global.** Lembar CFIT menomori ulang
