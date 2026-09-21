@@ -22,6 +22,8 @@ import {
 } from '../src/lib/cfit-kategori';
 import {
   CATATAN_KRAEPELIN,
+  HAL_DIHINDARI_KRAEPELIN,
+  POLA_KRAEPELIN,
   KOMBINASI_KRAEPELIN,
   interpretasiKraepelin,
 } from '../src/lib/kraepelin-interpretasi';
@@ -174,7 +176,7 @@ sama(
   [{ label: 'Jawaban', nilai: '85 benar · 8 salah' }],
 );
 
-console.log('\nKraepelin kotak — interpretasi 49 kombinasi HRD (15 September 2026):');
+console.log('\nKraepelin kotak — interpretasi 49 kombinasi HRD (17 September 2026):');
 {
   // Berkas datanya sendiri. Kalau salah satu ini gagal, yang keliru berkasnya.
   sama('49 kombinasi', KOMBINASI_KRAEPELIN.length, 49);
@@ -200,11 +202,62 @@ console.log('\nKraepelin kotak — interpretasi 49 kombinasi HRD (15 September 2
   );
   sama('catatan penting ada', CATATAN_KRAEPELIN.trim().length > 0, true);
 
-  sama('7 & 7', interpretasiKraepelin(7, 7)?.judul, 'Cepat & Akurat — Profil Unggul');
-  sama('4 & 4', interpretasiKraepelin(4, 4)?.judul, 'Performa Standar / Rata-rata');
+  sama('7 & 7', interpretasiKraepelin(7, 7)?.judul, 'Sangat Cepat, Sangat Teliti — Profil Unggul');
+  sama('4 & 4', interpretasiKraepelin(4, 4)?.judul, 'Kecepatan Rata-rata, Ketelitian Rata-rata — Performa Standar');
   // Urutan argumen: KETELITIAN dulu. Tertukar → 3 & 7 terbaca 7 & 3.
-  sama('ketelitian 3 & kecepatan 7', interpretasiKraepelin(3, 7)?.judul, 'Cepat namun Kurang Cermat');
-  sama('ketelitian 7 & kecepatan 3', interpretasiKraepelin(7, 3)?.judul, 'Teliti namun Kurang Produktif');
+  sama('ketelitian 3 & kecepatan 7', interpretasiKraepelin(3, 7)?.judul, 'Sangat Cepat, Kurang Teliti — Cepat namun Rawan Salah');
+  sama('ketelitian 7 & kecepatan 3', interpretasiKraepelin(7, 3)?.judul, 'Agak Lambat, Sangat Teliti — Teliti namun Kurang Produktif');
+
+  /*
+   * Versi 17 September 2026. Tiga pengunci di bawah menjaga dua kejanggalan
+   * versi 15 September supaya tidak kembali lewat naskah yang tertukar, dan
+   * menjaga dua bagian dokumen yang sama tidak saling membantah.
+   */
+  sama('sembilan pola ringkasan', POLA_KRAEPELIN.length, 9);
+  sama('empat hal yang perlu dihindari', HAL_DIHINDARI_KRAEPELIN.length, 4);
+
+  // Bagian 3 dan bagian 4 dokumen harus sepakat: tiap kombinasi jatuh ke tepat
+  // satu pola, dan judulnya berekor sebutan pola itu.
+  const rentang = (s: string): [number, number] => {
+    const m = s.match(/(\d)(?:–(\d))?/);
+    return m ? [Number(m[1]), Number(m[2] ?? m[1])] : [0, -1];
+  };
+  sama(
+    'judul setiap kombinasi sesuai pola ringkasannya',
+    KOMBINASI_KRAEPELIN.every((k) => {
+      const cocok = POLA_KRAEPELIN.filter((p) => {
+        const [bagianT, bagianC] = p.kombinasi.split(' + ');
+        const [t0, t1] = rentang(bagianT ?? '');
+        const [c0, c1] = rentang(bagianC ?? '');
+        return k.ketelitian >= t0 && k.ketelitian <= t1 && k.kecepatan >= c0 && k.kecepatan <= c1;
+      });
+      return cocok.length === 1 && k.judul.endsWith(`— ${cocok[0].sebutan}`);
+    }),
+    true,
+  );
+
+  // Kejanggalan 1 versi lama: "lemah di/pada kedua sisi/aspek" di luar kelompok
+  // yang memang lemah di keduanya (11 kombinasi, termasuk "Profil Unggul").
+  sama(
+    '"lemah di kedua sisi" hanya di Ketelitian 1–3 × Kecepatan 1–3',
+    KOMBINASI_KRAEPELIN.filter(
+      (k) => /lemah (di|pada) kedua (sisi|aspek)/i.test(k.rekomendasi) && !(k.ketelitian <= 3 && k.kecepatan <= 3),
+    ).map((k) => `${k.ketelitian}x${k.kecepatan}`),
+    [],
+  );
+
+  // Kejanggalan 2 versi lama: rentang tabel norma naskah yang berbeda dari norma
+  // aplikasi. Yang benar ≥ 98, ≤ 59, ≥ 11 — sama dengan kraepelin-norma.csv.
+  sama(
+    'tidak ada rentang ≥ 99 / < 59 / lebih dari 11',
+    KOMBINASI_KRAEPELIN.filter((k) => /≥ 99|< 59|lebih dari 11/.test(k.profilUmum)).length,
+    0,
+  );
+  sama(
+    'Kecepatan 7 disebut 98 soal benar atau lebih',
+    KOMBINASI_KRAEPELIN.filter((k) => k.kecepatan === 7).every((k) => k.profilUmum.includes('98 soal benar atau lebih')),
+    true,
+  );
   sama('salah satu skor kosong → tanpa interpretasi', interpretasiKraepelin(5, null), null);
   sama('skor di luar 1–7 → tanpa interpretasi', interpretasiKraepelin(8, 4), null);
 }

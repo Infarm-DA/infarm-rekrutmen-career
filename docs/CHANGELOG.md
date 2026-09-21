@@ -6,6 +6,31 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ---
 
+## 17 September 2026
+
+### Hasil Kraepelin: naskah interpretasi diganti versi HRD terbaru
+
+Dokumen HRD "Panduan Interpretasi Hasil Tes Kraepelin Modifikasi" versi baru
+menggantikan versi 15 September seluruhnya.
+
+- **Seluruh 49 kombinasi berubah teksnya**, termasuk judulnya — misalnya
+  "Cepat & Akurat — Profil Unggul" jadi "Sangat Cepat, Sangat Teliti — Profil
+  Unggul". Berlaku juga untuk hasil lama, tanpa hitung ulang.
+- **Dua kejanggalan versi lama beres:**
+  - rekomendasi "performa lemah pada kedua aspek" dulu muncul di 11 kombinasi,
+    termasuk yang berjudul "Profil Unggul" — sekarang hanya di kelompok yang
+    memang lemah di keduanya (Ketelitian 1–3 × Kecepatan 1–3);
+  - rentang di Profil umum sekarang ≥ 98, ≤ 59, ≥ 11 — **sama dengan norma yang
+    dipakai aplikasi**.
+- Catatan penting di bawah kartu hasil ikut berganti bunyi.
+- Disalin lewat program dari `.docx`-nya, lalu dicocokkan balik ke PDF: 285 dari
+  285 potongan teks cocok.
+- Naskah baru juga memuat **ringkasan sembilan pola** dan **empat hal yang perlu
+  dihindari saat membaca hasil**. Keduanya sudah tersimpan, tapi **belum
+  ditampilkan** di layar.
+- `cek:hasil` 59 → 65 pemeriksaan, termasuk pengunci kedua kejanggalan lama dan
+  pemeriksaan bahwa judul tiap kombinasi sesuai dengan tabel ringkasannya.
+
 ## 16 September 2026
 
 ### Kirim hasil psikotes untuk beberapa kandidat sekaligus

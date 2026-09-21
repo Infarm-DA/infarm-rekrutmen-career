@@ -615,8 +615,15 @@ surat gagal.
   `prisma/data/kraepelin-interpretasi.json`
 - ✅ Aba-aba "pindah" tidak terpotong lagi saat kandidat menjawab (15 Sep)
 - 🟡 **Norma belum dicocokkan ulang** ke aturan kotak v2
-- 🟡 **Kejanggalan naskah interpretasi** — rekomendasi "performa lemah pada kedua
-  aspek" pada kombinasi berjudul "Profil Unggul". Dibiarkan apa adanya
+- ✅ **Kejanggalan naskah interpretasi — beres 17 Sep 2026.** HRD mengirim
+  naskah pengganti seluruhnya: "performa lemah pada kedua aspek" tidak lagi
+  muncul pada kombinasi berjudul "Profil Unggul" (11 kombinasi → 0), dan
+  rentang di Profil umum sekarang sama dengan norma aplikasi (≥ 98, ≤ 59, ≥ 11).
+  Disalin lewat program dari `.docx`, 285/285 potongan cocok dengan PDF-nya.
+  `cek:hasil` 59 → 65 pemeriksaan, termasuk pengunci kedua kejanggalan itu
+- ⬜ **Tampilkan bagian 4 & 5 naskah baru** (ringkasan sembilan pola, empat hal
+  yang perlu dihindari) — sudah tersimpan di berkas data dan diekspor, belum
+  ditampilkan di kartu hasil. Belum diminta
 
 ### Progress rekrutmen: batas pemuatan dibuang — ✅ selesai 11 Sep 2026
 

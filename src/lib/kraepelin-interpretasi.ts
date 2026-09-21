@@ -2,11 +2,28 @@
  * Interpretasi 49 kombinasi Kraepelin bentuk KOTAK — MURNI, tanpa database dan
  * tanpa env. Diuji `npm run cek:hasil`.
  *
- * Isinya dokumen HRD "Panduan Interpretasi Hasil Tes Kraepelin Modifikasi"
- * (15 September 2026), disimpan sebagai BERKAS DATA di
- * `prisma/data/kraepelin-interpretasi.json` — disalin dari PDF-nya lewat
- * program, bukan diketik ulang, dan tidak disunting. Mengganti kalimatnya =
- * sunting berkas itu; berlaku sesudah deploy, sama seperti `cfit-kategori.json`.
+ * Isinya dokumen HRD "Panduan Interpretasi Hasil Tes Kraepelin Modifikasi",
+ * disimpan sebagai BERKAS DATA di `prisma/data/kraepelin-interpretasi.json` —
+ * disalin lewat program, bukan diketik ulang, dan tidak disunting. Mengganti
+ * kalimatnya = sunting berkas itu; berlaku sesudah deploy, sama seperti
+ * `cfit-kategori.json`.
+ *
+ * **Versi 17 September 2026 menggantikan versi 15 September seluruhnya.**
+ * Disalin dari `.docx`-nya, bukan dari PDF: ekstraksi PDF memotong kata di ujung
+ * baris ("kehati-hatian" jadi "kehatihatian"), sedangkan docx menyimpan satu
+ * paragraf utuh. Setiap potongannya lalu dicocokkan dengan PDF yang dikirim HRD,
+ * dan 285 dari 285 cocok.
+ *
+ * Versi baru itu menutup DUA kejanggalan versi lama, dan `cek:hasil` menguncinya
+ * supaya tidak kembali lewat naskah yang tertukar:
+ *
+ *   - 11 kombinasi (Ketelitian 5 × semua kecepatan, dan Ketelitian 1–4 ×
+ *     Kecepatan 5) dulu berbunyi "performa lemah pada kedua aspek" — termasuk
+ *     yang berjudul "Profil Unggul". Sekarang kalimat itu hanya ada di kelompok
+ *     Ketelitian 1–3 × Kecepatan 1–3.
+ *   - Profil umum dulu menyebut rentang tabel norma naskah (≥ 99, < 59, lebih
+ *     dari 11) yang berbeda dari norma aplikasi. Sekarang ≥ 98, ≤ 59, dan ≥ 11 —
+ *     sama persis dengan `kraepelin-norma.csv`.
  *
  * Dipilih dari DUA SKOR 1–7 yang sudah dihitung engine (Ketelitian × Kecepatan),
  * bukan dari angka benar/salah mentah. Sebabnya: kombinasinya menjelaskan skor,
@@ -35,6 +52,27 @@ export const KOMBINASI_KRAEPELIN: readonly InterpretasiKraepelin[] = data.kombin
 
 /** "Catatan penting" bagian 1 dokumen HRD, apa adanya. */
 export const CATATAN_KRAEPELIN: string = data.catatan;
+
+export type PolaKraepelin = {
+  /** Mis. "Ketelitian 5–7 + Kecepatan 5–7". */
+  kombinasi: string;
+  /** Sebutan profil — sama dengan ekor judul tiap kombinasi yang masuk pola ini. */
+  sebutan: string;
+  interpretasi: string;
+};
+
+/**
+ * Bagian 4 dokumen HRD: sembilan pola besar yang merangkum 49 kombinasi.
+ *
+ * Belum ditampilkan di layar mana pun. Disimpan karena ia bagian dari dokumennya,
+ * dan karena `cek:hasil` memakainya memastikan kedua bagian dokumen itu tidak
+ * saling membantah — judul setiap kombinasi harus berekor sebutan pola yang
+ * rentangnya memuat skor kombinasi itu.
+ */
+export const POLA_KRAEPELIN: readonly PolaKraepelin[] = data.ringkasanPola;
+
+/** Bagian 5 dokumen HRD: "Hal yang Perlu Dihindari Saat Membaca Hasil", apa adanya. */
+export const HAL_DIHINDARI_KRAEPELIN: readonly string[] = data.halDihindari;
 
 /**
  * Interpretasi untuk sepasang skor. `null` kalau salah satu skornya belum ada

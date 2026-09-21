@@ -3,7 +3,7 @@
 Berkas ini menjawab satu pertanyaan: **kalau saya melanjutkan besok, mulai dari
 mana?** Isinya selalu ditimpa, bukan ditumpuk — riwayatnya ada di `CHANGELOG.md`.
 
-**Terakhir diperbarui: 16 September 2026**, sesudah pekerjaan hari itu sendiri
+**Terakhir diperbarui: 17 September 2026**, sesudah pekerjaan hari itu sendiri
 masuk.
 
 > Sebelum ini berkas ini berhenti di **26 Agustus 2026** — tiga minggu di
@@ -27,12 +27,13 @@ Yang menghambat sekarang **bukan kode**:
 
 ---
 
-## Yang dikerjakan belakangan (2–16 September 2026)
+## Yang dikerjakan belakangan (2–17 September 2026)
 
 Rinciannya di `CHANGELOG.md`; yang di sini cuma bentuk kasarnya.
 
 | Tanggal | Isinya |
 |---|---|
+| **17 Sep** | **Naskah interpretasi Kraepelin diganti** dengan versi HRD terbaru — dua kejanggalan lama ikut beres |
 | **16 Sep** | **Kirim hasil ke user untuk beberapa kandidat sekaligus** (tab Psikotes) · dokumentasi disegarkan · duplikat `src/` dibuang · DMARC & batas kirim hosting tercatat |
 | **15 Sep** | Urutan tab Lolos CV menurut CV terakhir dibuka · penanda "✓ dibuka" di kolom CV · **interpretasi 49 kombinasi skor Kraepelin** · aba-aba "pindah" tidak terpotong lagi · panel "Informasi Penting" di halaman pembuka kandidat · perbaikan tombol "Buka WhatsApp" yang hilang · CFIT contoh disembunyikan dari Pemetaan lowongan |
 | **14 Sep** | **Video instruksi pindah ke Supabase Storage** (enam video) · saringan posisi di kolom Posisi · **kategori & ambang IQ CFIT** · **aturan kotak Kraepelin v2** · seluruh angka waktu dibuang dari layar kandidat · simulasi psikotes jadi dua mode · email & WhatsApp satu bunyi · Kraepelin tidak bisa kembali ke soal sebelumnya |
@@ -71,7 +72,7 @@ cek:screening             200 lolos, 0 gagal
 cek:whatsapp               59 lolos, 0 gagal
 cek:naskah                 52 lolos, 0 gagal
 cek:sesi                   28 lolos, 0 gagal
-cek:hasil                  59 lolos, 0 gagal
+cek:hasil                  65 lolos, 0 gagal
 cek:masuk                  77 lolos, 0 gagal
 cek:profil                 46 lolos, 0 gagal
 cek:undangan               34 lolos, 0 gagal
@@ -84,7 +85,7 @@ cek:papi-norms            bentuk tabelnya lolos
 cek:akun                  membaca database — tidak ada akun berpassword bawaan
 ```
 
-Delapan belas `cek:*` menghasilkan **918 pemeriksaan bernomor**, di samping
+Delapan belas `cek:*` menghasilkan **924 pemeriksaan bernomor**, di samping
 keenam `verify:*`. `cek:mail` tidak ikut dijalankan: ia mengirim surat percobaan
 sungguhan, jadi hanya dipanggil saat diminta.
 
@@ -144,7 +145,6 @@ memanggilnya. Tanpa itu kandidat datang ke interview yang sudah batal.
 | **Dua kombinasi tanda DISC** yang belum tercakup 40 rumus | profilnya tidak ditentukan, ditampilkan sebagai celah |
 | **130 soal Kraepelin yang asli** | yang dipakai sekarang angka acak berbenih tetap; begitu lembar aslinya ada, keputusan "acak atau pakai lembar asli" harus diambil ulang |
 | **Norma Kraepelin dicocokkan ulang ke aturan kotak v2** | normanya disusun sebelum aturan 14 Sep; kalau v2 lebih mudah atau sulit, yang perlu ditinjau normanya — bukan kodenya |
-| **Kejanggalan naskah interpretasi Kraepelin** | Ketelitian 5 (semua kecepatan) dan Kecepatan 5 (Ketelitian 1–4) berbunyi "performa lemah pada kedua aspek" — termasuk kombinasi berjudul "Profil Unggul". Dibiarkan apa adanya sampai HRD memutuskan |
 | **Daftar alasan tidak lolos per tahap** (A5) | catatan masih teks bebas; menyusun daftarnya sendiri berarti mengarang data rekrutmen |
 | **Naskah perjanjian & pertanyaan screening yang sungguhan** | pustakanya sengaja berangkat kosong |
 | **Kapan lowongan dianggap terisi** (A6e) | `kuota` tersimpan tapi belum menutup apa pun |

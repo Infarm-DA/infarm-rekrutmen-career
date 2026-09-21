@@ -1016,7 +1016,7 @@ menyisakan angka yang tidak masuk baris mana pun: 98 benar (→ skor 7), 59 bena
 **menolak** berkas yang berlubang atau bertumpang tindih, diperiksa angka per
 angka dari 0 sampai 999.
 
-#### Interpretasi 49 kombinasi Ketelitian × Kecepatan (15 September 2026)
+#### Interpretasi 49 kombinasi Ketelitian × Kecepatan (versi 17 September 2026)
 
 Dokumen HRD "Panduan Interpretasi Hasil Tes Kraepelin Modifikasi". Tiap
 pasangan skor 1–7 punya judul + Profil umum, Pola kerja, Implikasi, dan
@@ -1026,8 +1026,31 @@ halaman user `/u/`).
 
 **Isinya BERKAS DATA**, `prisma/data/kraepelin-interpretasi.json`, dibaca
 `src/lib/kraepelin-interpretasi.ts` (murni, diuji `npm run cek:hasil`). Teksnya
-**disalin dari PDF lewat program, bukan diketik ulang, dan tidak disunting** —
-termasuk bagian yang tampak janggal di bawah.
+**disalin lewat program, bukan diketik ulang, dan tidak disunting.**
+
+**Versi 17 September 2026 menggantikan versi 15 September SELURUHNYA** — 49
+dari 49 kombinasi berubah teksnya, termasuk judulnya ("Cepat & Akurat — Profil
+Unggul" jadi "Sangat Cepat, Sangat Teliti — Profil Unggul"). Dua hal soal
+cara menyalinnya, dan keduanya berlaku lagi kalau HRD mengirim versi berikutnya:
+
+- **Sumbernya `.docx`, bukan PDF.** Ekstraksi PDF memotong kata di ujung baris
+  ("kehati-hatian" jadi "kehatihatian", "sebanyak-banyaknya" jadi
+  "sebanyakbanyaknya"), dan di Windows `pdftotext` mengeluarkan `�` untuk tanda
+  pisah "–" pada sebagian huruf. Docx menyimpan satu paragraf utuh. Headingnya
+  berstyle `Heading3` (tingkat ketelitian) dan `Heading4` (kombinasi), lalu
+  empat paragraf berawalan "Profil Umum. ", "Pola Kerja. ", "Implikasi terhadap
+  Pekerjaan. ", "Rekomendasi untuk Tim Rekrutmen. ".
+- **Setiap potongan dicocokkan balik ke PDF-nya** (tanpa spasi, tanda
+  hubung/pisah, dan `�`), karena PDF itulah yang dibaca HRD. Versi ini: 285 dari
+  285 cocok.
+
+Versi baru juga membawa dua bagian yang belum ada sebelumnya — **ringkasan
+sembilan pola** (bagian 4) dan **empat hal yang perlu dihindari saat membaca
+hasil** (bagian 5). Keduanya tersimpan di berkas yang sama dan diekspor
+(`POLA_KRAEPELIN`, `HAL_DIHINDARI_KRAEPELIN`), tapi **belum ditampilkan di
+layar mana pun**. `cek:hasil` memakai yang pertama untuk memastikan bagian 3 dan
+bagian 4 dokumennya tidak saling membantah: judul setiap kombinasi harus berekor
+sebutan pola yang rentangnya memuat skor kombinasi itu.
 
 Tiga hal yang jangan diubah tanpa membaca ini:
 
@@ -1039,12 +1062,18 @@ Tiga hal yang jangan diubah tanpa membaca ini:
 - **Salah satu skor kosong → tanpa interpretasi.** Kombinasi tidak ditebak dari
   skor yang tinggal separuh.
 
-**Kejanggalan di naskah HRD, dibiarkan apa adanya sampai HRD memutuskan:**
+**Dua kejanggalan versi 15 September sudah DIBERESKAN oleh versi 17 September**,
+dan `cek:hasil` menguncinya dari kedua arah supaya tidak kembali lewat naskah
+yang tertukar:
 
-| Kombinasi | Yang janggal |
+| Kejanggalan lama | Versi 17 September |
 |---|---|
-| Ketelitian 5 × Kecepatan 1–7, dan Ketelitian 4/3/2/1 × Kecepatan 5 | Rekomendasinya "kurang direkomendasikan … performa lemah pada kedua aspek sekaligus" — termasuk 5×7, 5×6, 5×5 yang berjudul "Profil Unggul" |
-| Profil umum seluruh kombinasi | Menyebut rentang dari tabel norma naskah (≥ 99, 94–97, < 59, lebih dari 11). Norma aplikasi memakai koreksi 18 Agustus 2026 (98 → 7, 59 → 1, 11 → 1), jadi kandidat di angka-angka itu membaca rentang yang tidak memuat angkanya |
+| 11 kombinasi — Ketelitian 5 × semua kecepatan, dan Ketelitian 1–4 × Kecepatan 5 — berbunyi "kurang direkomendasikan … performa lemah pada kedua aspek", termasuk 5×7, 5×6, 5×5 yang berjudul "Profil Unggul" | kalimat "lemah di kedua sisi" **hanya** ada di kelompok Ketelitian 1–3 × Kecepatan 1–3; 5×7, 5×6, 5×5 berbunyi "sangat direkomendasikan" |
+| Profil umum menyebut rentang norma naskah (≥ 99, < 59, lebih dari 11) yang berbeda dari norma aplikasi | ≥ 98, ≤ 59, ≥ 11 — **sama persis** dengan `kraepelin-norma.csv` dan koreksi 18 Agustus 2026 |
+
+Kalau HRD suatu hari mengirim naskah yang membuat salah satu pengunci itu gagal,
+yang benar **menanyakannya**, bukan melonggarkan pengujinya: dua kejanggalan
+itulah yang dulu terlanjur tampil ke user departemen.
 
 #### Bentuk KOLOM (v1) — satu soal = satu KOLOM
 

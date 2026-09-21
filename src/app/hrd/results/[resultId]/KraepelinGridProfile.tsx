@@ -202,8 +202,8 @@ export function KraepelinGridProfile({
         </p>
       )}
 
-      {/* Interpretasi kombinasi Ketelitian × Kecepatan (15 September 2026),
-          naskah HRD apa adanya — lihat `src/lib/kraepelin-interpretasi.ts`.
+      {/* Interpretasi kombinasi Ketelitian × Kecepatan (naskah HRD versi
+          17 September 2026), apa adanya — lihat `src/lib/kraepelin-interpretasi.ts`.
           Tidak tampil kalau salah satu skor belum bisa ditentukan. */}
       {interpretasi ? (
         <div className="mt-4 rounded-lg border border-brand-300 bg-brand-50 p-4">

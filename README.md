@@ -780,10 +780,6 @@ Menunggu angka atau teks dari HRD/psikolog — program tidak mengarangnya:
   aturan kotak v2 (14 September 2026). Kalau v2 dinilai lebih mudah atau sulit
   dari lembar yang dipakai saat normanya disusun, yang perlu ditinjau normanya
   — bukan kodenya.
-- **Kraepelin** — dua kejanggalan pada naskah interpretasi HRD, dibiarkan apa
-  adanya sampai diputuskan: rekomendasi "performa lemah pada kedua aspek" muncul
-  pada kombinasi yang berjudul "Profil Unggul", dan Profil umum menyebut rentang
-  dari tabel norma naskah yang berbeda dari norma aplikasi.
 
 Sudah dijawab HRD 11 Agustus 2026, tidak perlu ditanyakan lagi:
 
@@ -804,6 +800,14 @@ Sudah dijawab HRD 14 September 2026:
   `<70 Mentally Defective` dan empat "Catatan Penting untuk Pembaca Hasil".
   Isinya berkas data `prisma/data/cfit-kategori.json`. IQ 170 persis masuk
   Genius. Hasil berupa batas ikut kategori ujungnya.
+
+Sudah dijawab HRD 17 September 2026:
+
+- **Kraepelin — naskah interpretasi 49 kombinasi diganti seluruhnya**, dan dua
+  kejanggalan versi sebelumnya ikut beres: rekomendasi "performa lemah pada
+  kedua aspek" tidak lagi muncul pada kombinasi berjudul "Profil Unggul", dan
+  rentang di Profil umum (≥ 98, ≤ 59, ≥ 11) sekarang sama dengan norma aplikasi.
+  Isinya berkas data `prisma/data/kraepelin-interpretasi.json`.
 
 Pekerjaan aplikasi:
 
