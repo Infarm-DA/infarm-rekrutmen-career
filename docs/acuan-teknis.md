@@ -544,3 +544,17 @@ Saran bentuk berkas:
 
 Kalau logonya berbentuk SVG, ganti juga nama berkas pada
 `src/app/hrd/login/page.tsx` dari `/logo.png` menjadi `/logo.svg`.
+
+### Logo halaman kandidat (21 September 2026)
+
+Halaman kandidat memakai logo **"infarm.id Career"**, berkas yang berbeda dari
+`logo.png` di layar HRD:
+
+| Berkas | Isinya |
+|---|---|
+| `public/logo-baru.jpg` | kiriman HRD apa adanya — latar abu-abu muda, disimpan untuk diolah ulang |
+| `public/logo-karier.png` | salinan berlatar transparan, **yang dipakai** (`src/app/_ui/LogoKandidat.tsx`) |
+
+Latar abu-abu itu tampil sebagai kotak di atas latar hijau muda halaman
+kandidat, jadi yang dipasang salinannya. Kalau HRD mengirim versi baru, yang
+paling mudah minta PNG berlatar transparan lalu timpa `logo-karier.png`.

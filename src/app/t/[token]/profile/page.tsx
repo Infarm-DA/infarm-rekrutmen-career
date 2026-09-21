@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { resolveCandidateSession } from '@/lib/candidate-session';
 import { sebutanLowongan } from '@/lib/lowongan';
 import ProfileForm from './ProfileForm';
+import { LogoKandidat } from '@/app/_ui/LogoKandidat';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,6 +39,7 @@ export default async function ProfilePage({ params }: { params: { token: string 
 
   return (
     <main className="mx-auto min-h-screen max-w-2xl p-6">
+      <LogoKandidat className="mb-6" />
       <h1 className="text-xl font-semibold">Formulir Data Diri</h1>
       <p className="mt-1 text-sm text-slate-600">
         Isi dengan data yang benar. Data ini dipakai tim rekrutmen untuk mengidentifikasi hasil test

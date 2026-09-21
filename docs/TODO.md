@@ -637,7 +637,7 @@ Sumbernya halaman Notion "Masukan Uji Coba Psikotes — 15 September 2026".
 - ✅ Halaman selesai: "sudah tersimpan" + kembali ke halaman utama (no. 10)
 - ✅ Permintaan tidak keluar-masuk aplikasi (no. 11) & kerjakan berurutan (no. 14)
 - 🟡 Penjelasan tombol PINDAH & contoh bergambar Kraepelin (no. 1, 7) — menunggu mbak Ulfa
-- 🟡 Logo Infarm di halaman kandidat (no. 13) — menunggu berkas logo
+- ✅ Logo "infarm.id Career" di halaman kandidat (no. 13) — `public/logo-karier.png`
 - Tidak dikerjakan, sesuai tanggapan HRD: timer (no. 3–4), instruksi di atas
   soal CFIT (no. 6), foto/kamera (no. 12)
 

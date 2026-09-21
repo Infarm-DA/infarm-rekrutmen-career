@@ -33,8 +33,14 @@ Dari tujuh penguji, dikerjakan butir yang disetujui HRD di halaman Notion
   halaman utama". Halaman utama sesi yang sudah selesai sekarang berjudul
   "Seluruh test sudah selesai", bukan "Tidak dapat melanjutkan".
 
+- **Logo "infarm.id Career"** di halaman kandidat: halaman awal, formulir data
+  diri, halaman selesai, dan layar "sudah selesai"/"tidak dapat melanjutkan".
+  Berkas kiriman HRD (`public/logo-baru.jpg`, latar abu-abu) diubah jadi
+  `public/logo-karier.png` berlatar transparan. Layar HRD tetap memakai
+  `logo.png`.
+
 Menunggu: tombol PINDAH & contoh bergambar Kraepelin (menunggu mbak Ulfa),
-logo Infarm, pindaian gambar CFIT.
+pindaian gambar CFIT.
 
 ## 17 September 2026
 

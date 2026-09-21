@@ -9,6 +9,7 @@ import {
   type SessionGuardError,
 } from '@/lib/candidate-session';
 import { namaUntukKandidat } from '@/lib/nama-tes';
+import { LogoKandidat } from '@/app/_ui/LogoKandidat';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,6 +31,7 @@ export default async function SessionLandingPage({ params }: { params: { token: 
     return (
       <main className="mx-auto flex min-h-screen max-w-lg items-center p-6">
         <div className="w-full rounded-lg border border-slate-200 bg-white p-6 text-center">
+          <LogoKandidat className="mx-auto mb-4" />
           <h1 className="mb-2 text-lg font-semibold">Seluruh test sudah selesai</h1>
           <p className="text-slate-600">
             Jawaban Anda sudah tersimpan. Tim rekrutmen Infarm akan menghubungi Anda untuk tahap
@@ -44,6 +46,7 @@ export default async function SessionLandingPage({ params }: { params: { token: 
     return (
       <main className="mx-auto flex min-h-screen max-w-lg items-center p-6">
         <div className="w-full rounded-lg border border-slate-200 bg-white p-6">
+          <LogoKandidat className="mb-4" />
           <h1 className="mb-2 text-lg font-semibold">Tidak dapat melanjutkan</h1>
           <p className="text-slate-600">{messages[guard.error]}</p>
         </div>
@@ -59,6 +62,7 @@ export default async function SessionLandingPage({ params }: { params: { token: 
 
   return (
     <main className="mx-auto min-h-screen max-w-7xl p-6">
+      <LogoKandidat className="mb-6" />
       {/* DUA KOLOM SAMA LEBAR (15 September 2026, permintaan HRD): daftar tes di
           kiri, "Informasi Penting Pelaksanaan Psikotest" di kanan. Sempat 26rem
           untuk panelnya — terlalu sempit, kalimatnya terlipat hampir tiap tiga
