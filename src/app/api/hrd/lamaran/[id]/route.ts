@@ -9,12 +9,25 @@ import { AksiLamaranError, tandaiLolosCv, terbitkanLinkTes } from '@/lib/lamaran
 import { catatanSunting, periksaSunting, ringkasPerubahan } from '@/lib/lamaran-sunting';
 import { periksaNaskahUndangan, periksaPerihalUndangan } from '@/lib/naskah-undangan';
 import { tanggalWibJamSimpan } from '@/lib/kalender';
+import { tolakSebelumTes } from '@/lib/sessions';
+import { emailKandidat } from '@/lib/profil-kandidat';
 
 export const dynamic = 'force-dynamic';
 
 const bodySchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('ABAIKAN'), note: z.string().max(2000).optional() }),
   z.object({ action: z.literal('BUKA_LAGI') }),
+  /**
+   * Tidak lolos di tab Psikotes, SEBELUM tesnya dikerjakan (22 September 2026).
+   *
+   * Lewat route LAMARAN, bukan route sesi, karena suratnya surat penolakan
+   * tahap berkas (keputusan HRD: bunyinya sama dengan tab Belum screening) —
+   * dan surat itu dicatat pada lamarannya. Kalau dicatat sebagai
+   * PENOLAKAN_TEST, "Kirim ulang" di Surat belum terkirim menyusunnya ulang
+   * dengan kalimat "setelah menelaah hasil tes", padahal tidak ada tes yang
+   * dikerjakan.
+   */
+  z.object({ action: z.literal('TOLAK_SEBELUM_TES'), note: z.string().max(2000) }),
   /**
    * Membetulkan data yang salah ketik (7 September 2026, permintaan HRD).
    *
@@ -222,6 +235,57 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             applicationId: lamaran.id,
           });
         }
+        return NextResponse.json({ ok: true, email });
+      }
+
+      case 'TOLAK_SEBELUM_TES': {
+        if (!lamaran.testSessionId) {
+          return NextResponse.json(
+            { message: 'Lamaran ini belum punya link tes.' },
+            { status: 400 },
+          );
+        }
+        await tolakSebelumTes({
+          sessionId: lamaran.testSessionId,
+          note: body.note,
+          olehId: user.id,
+        });
+
+        // Alamatnya dibaca sama seperti surat lain ke kandidat bersesi: yang
+        // dikatakan kandidat menang atas yang diketik HRD.
+        const sesi = await prisma.testSession.findUnique({
+          where: { id: lamaran.testSessionId },
+          select: { invitedEmail: true, candidate: { select: { fullName: true, email: true } } },
+        });
+        const ke = (sesi ? emailKandidat(sesi) : null) ?? lamaran.applicantEmail;
+        const email = await kirimPenolakan({
+          ke,
+          nama: sesi?.candidate?.fullName ?? lamaran.applicantName,
+          tahap: 'SCREENING',
+        });
+        if (email.terkirim || email.sebab !== 'DIMATIKAN') {
+          await catatKirim({
+            jenis: JenisSurat.PENOLAKAN_SCREENING,
+            sasaranId: lamaran.id,
+            tujuan: ke,
+            hasil: email,
+            applicationId: lamaran.id,
+          });
+        }
+
+        await prisma.reviewLog.create({
+          data: {
+            testSessionId: lamaran.testSessionId,
+            testResultId: null,
+            reviewerId: user.id,
+            action: ReviewAction.COMMENT,
+            note:
+              `Tidak lolos sebelum tes dikerjakan; link tes dibatalkan. Alasan: ${body.note.trim()} ` +
+              (email.terkirim
+                ? `Pemberitahuan dikirim ke ${ke}.`
+                : `Pemberitahuan TIDAK dikirim ke ${ke} — ${email.alasan}`),
+          },
+        });
         return NextResponse.json({ ok: true, email });
       }
 

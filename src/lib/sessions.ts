@@ -2,6 +2,7 @@ import { AttemptStatus, HiringDecision, SessionStatus } from '@prisma/client';
 import { prisma } from './prisma';
 import { buildCandidateLink, issueCandidateToken } from './candidate-token';
 import { isAttemptFinished } from './candidate-session';
+import { belumMenyentuhLinkTes } from './attempt-status';
 import { uidInterview } from './kalender';
 import { periksaAlasanBuka, periksaBukaKembali, periksaTanggalBuka } from './sesi-buka';
 import { paketLowongan } from './posisi';
@@ -538,6 +539,60 @@ export async function setHiringDecision(args: {
       decisionNote: alasan || null,
       decidedById: olehId,
       decidedAt: new Date(),
+    },
+  });
+}
+
+/**
+ * Tidak lolos SEBELUM psikotes dikerjakan (22 September 2026, permintaan HRD).
+ *
+ * Untuk kandidat yang gugur karena hal di luar aplikasi selagi linknya masih
+ * di tangannya. `setHiringDecision()` sengaja menolak keadaan ini — keputusan
+ * atas hasil tes diambil setelah hasilnya ada — jadi jalurnya dipisah, bukan
+ * aturannya yang dilonggarkan: "lanjut interview" dan "cadangan" tanpa satu
+ * pun hasil tetap tidak mungkin.
+ *
+ * **Hanya yang BELUM MENYENTUH linknya** (`belumMenyentuhLinkTes`), keputusan
+ * HRD. Begitu kandidat mengisi formulir data diri, HRD menunggu sampai tesnya
+ * selesai lalu memutuskan lewat "Tinjau hasil" — orang yang sudah mulai
+ * mengerjakan tidak dihentikan di tengah jalan.
+ *
+ * Sesinya DIBATALKAN sekalian. Kalau tidak, kandidat yang sudah menerima surat
+ * penolakan masih bisa membuka linknya dan mengerjakan tes yang tidak akan
+ * dibaca siapa pun.
+ */
+export async function tolakSebelumTes(args: { sessionId: string; note: string; olehId: string }) {
+  const session = await prisma.testSession.findUnique({
+    where: { id: args.sessionId },
+    select: {
+      id: true,
+      status: true,
+      hiringDecision: true,
+      candidateId: true,
+      attempts: { select: { status: true } },
+    },
+  });
+  if (!session) throw new SessionActionError('Sesi tidak ditemukan.');
+  if (session.hiringDecision) {
+    throw new SessionActionError('Kandidat ini sudah punya keputusan hasil test.');
+  }
+  if (!belumMenyentuhLinkTes({ sudahIsiFormulir: session.candidateId !== null, attempts: session.attempts })) {
+    throw new SessionActionError(
+      'Kandidat ini sudah mengisi formulir data diri atau mulai mengerjakan tes. Tunggu sampai ' +
+        'tesnya selesai, lalu putuskan lewat "Tinjau hasil".',
+    );
+  }
+  const alasan = args.note.trim();
+  if (alasan.length < 3) throw new SessionActionError('Alasan wajib diisi.');
+
+  return prisma.testSession.update({
+    where: { id: session.id },
+    data: {
+      hiringDecision: HiringDecision.REJECTED,
+      decisionNote: alasan,
+      decidedById: args.olehId,
+      decidedAt: new Date(),
+      status: SessionStatus.CANCELLED,
     },
   });
 }

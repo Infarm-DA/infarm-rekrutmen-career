@@ -4772,6 +4772,23 @@ semuanya. Dua sebabnya:
 Kemajuannya ditampilkan (`3/12`) karena pengiriman berurutan memang lambat, dan
 layar yang diam membuat orang menekan tombolnya dua kali.
 
+**Sejak 22 September 2026 `massal()` menjalankan TIGA sekaligus** (permintaan
+HRD) — tetap satu permintaan per lamaran, jadi kedua alasan di atas tidak
+berubah; yang berubah cuma berapa yang berjalan bersamaan. Jangan dinaikkan
+jauh: server email-nya dipakai bersama sistem Infarm lain. Selama berjalan,
+meninggalkan halaman **ditanyakan dulu** (`beforeunload` + penyadap klik untuk
+navigasi Next.js) karena pengulangannya hidup di halaman itu — yang ditinggal di
+tengah menyisakan kandidat tak terproses tanpa kabar. Tautan tab baru (CV) dan
+unduhan lampiran dikecualikan.
+
+**"Tidak lolos" di tab Psikotes** (`TOLAK_SEBELUM_TES`, 22 September 2026)
+hanya untuk yang **belum mengisi formulir data diri dan belum memulai tes**
+(`belumMenyentuhLinkTes()` di `attempt-status.ts`, layar & server). Yang sudah
+mulai ditunggu selesai lalu diputuskan lewat "Tinjau hasil" — jangan dilonggarkan
+tanpa menanyakan HRD. Sesinya dibatalkan sekalian, dan suratnya **surat penolakan
+tahap berkas**, dicatat `PENOLAKAN_SCREENING` pada lamaran supaya kirim ulangnya
+tidak berbunyi "setelah menelaah hasil tes".
+
 **Yang TIDAK bisa massal, dan itu disengaja:** hanya **WhatsApp** — tombol
 kirim terakhirnya ditekan manusia, jadi "massal" di sana cuma berarti membuka
 tiga puluh jendela sekaligus, dan itu cara paling mudah mengirim tautan ke orang

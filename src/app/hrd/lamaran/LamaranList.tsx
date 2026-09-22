@@ -75,6 +75,8 @@ export type LamaranItem = {
   tesTidakCocok: boolean;
   /** Undangan tesnya pernah dikirim aplikasi (bukan lewat WhatsApp). */
   undanganPernahDikirim: boolean;
+  /** Boleh "Tidak lolos" di tab Psikotes: formulir belum diisi, tes belum dimulai. */
+  bolehTolakSebelumTes: boolean;
   /** Lowongan yang sudah ditetapkan HRD untuk lamaran ini, kalau ada. */
   positionId: string | null;
   note: string | null;
@@ -352,6 +354,7 @@ type Tindakan =
   | 'SESUAIKAN_TES'
   | 'TUNDA'
   | 'TIDAK_LOLOS'
+  | 'TOLAK_SEBELUM_TES'
   | 'BUKA_LAGI';
 
 const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
@@ -402,7 +405,14 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
    * sesudahnya tesnya sudah lewat, jadi menampilkan linknya cuma memunculkan
    * kunci yang tidak dibutuhkan siapa pun di layar yang bisa terpotret.
    */
-  PSIKOTES: ['TINJAU_HASIL', 'BUKA_KEMBALI', 'LIHAT_LINK', 'KIRIM_ULANG', 'SESUAIKAN_TES'],
+  /**
+   * 'TOLAK_SEBELUM_TES' (22 September 2026, keputusan HRD): kandidat yang gugur
+   * karena hal di luar aplikasi SEBELUM menyentuh linknya. Tombolnya hanya
+   * muncul kalau formulir data diri belum diisi dan belum ada tes yang dimulai
+   * (`bolehTolakSebelumTes`); yang sudah mulai ditunggu sampai selesai, lalu
+   * diputuskan lewat "Tinjau hasil".
+   */
+  PSIKOTES: ['TINJAU_HASIL', 'BUKA_KEMBALI', 'LIHAT_LINK', 'KIRIM_ULANG', 'SESUAIKAN_TES', 'TOLAK_SEBELUM_TES'],
   /**
    * Tab TES TEKNIS — TOMBOL KIRIM & TINJAUNYA MENYUSUL di langkah 2 & 3.
    *
@@ -775,6 +785,49 @@ export default function LamaranList({
   const [pilih, setPilih] = useState<string[]>([]);
   const [massalBusy, setMassalBusy] = useState<{ selesai: number; total: number } | null>(null);
   const [massalTolak, setMassalTolak] = useState(false);
+
+  /**
+   * Menahan orang meninggalkan halaman selagi tindakan massal berjalan
+   * (22 September 2026, permintaan HRD).
+   *
+   * Pengulangannya hidup di halaman INI. Pindah tab, muat ulang, atau menutup
+   * halaman menghentikannya di tengah: yang sudah dikerjakan tetap beres, sisanya
+   * tidak tersentuh — tanpa satu pun kabar.
+   *
+   * Dua lapis, karena dua jalannya berbeda: `beforeunload` untuk muat ulang &
+   * menutup halaman, dan penyadap klik untuk tautan di dalam aplikasi (bilah tab
+   * dan menu adalah navigasi Next.js, yang tidak memicu `beforeunload`).
+   * Tautan yang membuka tab baru — CV — dan unduhan lampiran DIBIARKAN: membuka
+   * CV sambil menunggu memang boleh.
+   */
+  const massalJalan = massalBusy !== null;
+  useEffect(() => {
+    if (!massalJalan) return;
+    const sebelumKeluar = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    const saatKlik = (e: MouseEvent) => {
+      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      const a = e.target instanceof Element ? e.target.closest('a') : null;
+      if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
+      if (a.getAttribute('href')?.includes('/lampiran/')) return;
+      const lanjut = window.confirm(
+        'Tindakan massal masih berjalan. Kalau halaman ini ditinggalkan sekarang, sisa kandidat ' +
+          'yang belum diproses tidak ikut dikerjakan. Tetap tinggalkan?',
+      );
+      if (!lanjut) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    window.addEventListener('beforeunload', sebelumKeluar);
+    document.addEventListener('click', saatKlik, true);
+    return () => {
+      window.removeEventListener('beforeunload', sebelumKeluar);
+      document.removeEventListener('click', saatKlik, true);
+    };
+  }, [massalJalan]);
   /** Keempat tab yang prosesnya sudah berhenti sedang ditampilkan atau tidak. */
   const [bukaTertutup, setBukaTertutup] = useState(false);
 
@@ -1402,7 +1455,13 @@ export default function LamaranList({
                     Pertimbangkan
                   </button>
                 )}
-                {bolehDiTab('TIDAK_LOLOS') && (it.status === 'NEW' || it.status === 'ON_HOLD') ? (
+                {/* Lolos CV ikut (22 September 2026): HRD bisa menggugurkan orang yang
+                    diseleksi di luar aplikasi sebelum psikotes. Yang di tab
+                    Psikotes lewat jalurnya sendiri — link tesnya ikut dibatalkan. */}
+                {(bolehDiTab('TIDAK_LOLOS') &&
+                  !it.testSessionId &&
+                  (it.status === 'NEW' || it.status === 'ON_HOLD' || it.status === 'LOLOS_CV')) ||
+                (bolehDiTab('TOLAK_SEBELUM_TES') && it.bolehTolakSebelumTes) ? (
                   <button
                     onClick={() => {
                       setTolakFor(tolakFor === it.id ? null : it.id);
@@ -2021,20 +2080,41 @@ export default function LamaranList({
     setNotice(null);
     setMassalBusy({ selesai: 0, total: ids.length });
 
+    /**
+     * TIGA sekaligus, bukan satu per satu (22 September 2026, permintaan HRD).
+     *
+     * Tiap permintaan tetap satu lamaran — alasan di atas tidak berubah — yang
+     * berubah cuma berapa yang berjalan bersamaan. Menolak 30 orang dulu
+     * menunggu 30 surat berurutan; sekarang kira-kira sepertiganya. Batas
+     * kirim hosting (200 surat/jam) masih jauh.
+     *
+     * Tidak lebih dari tiga: yang dipertaruhkan server email yang sama dengan
+     * sistem Infarm lain, dan terlalu banyak sambungan sekaligus lebih mudah
+     * ditolak di tengah jalan.
+     */
     const gagal: string[] = [];
-    for (const [i, id] of ids.entries()) {
-      const res = await fetch(`/api/hrd/lamaran/${id}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      if (!res.ok) {
-        const json = await res.json().catch(() => ({}));
-        const nama = items.find((it) => it.id === id);
-        gagal.push(`${nama?.applicantName ?? nama?.applicantEmail ?? id}: ${json.message ?? 'gagal'}`);
+    let selesai = 0;
+    let berikut = 0;
+    const pekerja = async () => {
+      while (berikut < ids.length) {
+        const id = ids[berikut++];
+        const res = await fetch(`/api/hrd/lamaran/${id}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }).catch(() => null);
+        if (!res || !res.ok) {
+          const json = res ? await res.json().catch(() => ({})) : {};
+          const nama = items.find((it) => it.id === id);
+          gagal.push(
+            `${nama?.applicantName ?? nama?.applicantEmail ?? id}: ${json.message ?? (res ? 'gagal' : 'jaringan terputus')}`,
+          );
+        }
+        selesai += 1;
+        setMassalBusy({ selesai, total: ids.length });
       }
-      setMassalBusy({ selesai: i + 1, total: ids.length });
-    }
+    };
+    await Promise.all(Array.from({ length: Math.min(3, ids.length) }, pekerja));
 
     setMassalBusy(null);
     setPilih([]);
@@ -2324,6 +2404,10 @@ export default function LamaranList({
             {massalBusy ? (
               <span className="text-sm text-slate-600">
                 Mengerjakan… {massalBusy.selesai}/{massalBusy.total}
+                <span className="ml-2 text-xs text-slate-500">
+                  Boleh membuka CV. Jangan pindah tab, muat ulang, atau menutup halaman ini
+                  sampai selesai.
+                </span>
               </span>
             ) : (
               <>
@@ -3267,8 +3351,14 @@ export default function LamaranList({
             {tolakFor === it.id && (
               <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
                 <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor={`alasan-${it.id}`}>
-                  Alasan tidak lolos screening
+                  {it.testSessionId ? 'Alasan tidak lolos (sebelum psikotes)' : 'Alasan tidak lolos screening'}
                 </label>
+                {it.testSessionId && (
+                  <p className="mb-2 text-xs text-slate-600">
+                    Link tesnya <strong>dibatalkan</strong> sekalian, jadi kandidat tidak bisa lagi
+                    membukanya.
+                  </p>
+                )}
                 <select
                   id={`alasan-${it.id}`}
                   value={alasan}
@@ -3312,10 +3402,12 @@ export default function LamaranList({
                       const teks = alasan === 'LAINNYA' ? alasanLain.trim() : alasan;
 
                       const kerjakan = async () => {
-                        const out = await act(it.id, {
-                          action: 'ABAIKAN',
-                          note: teks || undefined,
-                        });
+                        const out = await act(
+                          it.id,
+                          it.testSessionId
+                            ? { action: 'TOLAK_SEBELUM_TES', note: teks }
+                            : { action: 'ABAIKAN', note: teks || undefined },
+                        );
                         if (!out) return;
                         setTolakFor(null);
 

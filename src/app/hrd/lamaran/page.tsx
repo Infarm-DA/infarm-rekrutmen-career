@@ -20,6 +20,7 @@ import { daftarPaketPosisi, daftarPosisi } from '@/lib/posisi';
 import LamaranList, { type LamaranItem, type TestOption } from './LamaranList';
 import InputLamaran from './InputLamaran';
 import { nomorKandidat } from '@/lib/profil-kandidat';
+import { belumMenyentuhLinkTes } from '@/lib/attempt-status';
 import { Info } from '../_ui/Info';
 import { PageHeader } from '../_ui/StatTile';
 
@@ -865,6 +866,18 @@ export default async function LamaranPage({
      * kata yang tepat — yang berguna di sana "Lihat link tes".
      */
     undanganPernahDikirim: Boolean(a.testSessionId && undanganTerkirim.has(a.testSessionId)),
+
+    // Boleh "Tidak lolos" tanpa hasil: formulir data diri belum diisi dan
+    // belum ada tes yang dimulai. Aturannya satu, dipakai server juga.
+    bolehTolakSebelumTes: Boolean(
+      a.testSession &&
+        !a.testSession.hiringDecision &&
+        a.testSession.status !== 'CANCELLED' &&
+        belumMenyentuhLinkTes({
+          sudahIsiFormulir: a.testSession.candidate !== null,
+          attempts: a.testSession.attempts,
+        }),
+    ),
 
     // Lowongan yang sudah ditetapkan HRD, kalau ada. Dipakai jendela
     // "Tandai lolos CV" untuk memilihkan yang sekarang berlaku, dan oleh

@@ -6,6 +6,35 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ---
 
+## 22 September 2026
+
+### Tolak massal lebih cepat, dan tidak terputus diam-diam
+
+- Diproses **tiga sekaligus**, bukan satu per satu — tetap satu permintaan per
+  lamaran, dan yang gagal tetap disebut namanya.
+- Selama berjalan, berpindah tab/halaman, memuat ulang, atau menutup halaman
+  **ditanyakan dulu**: pengulangannya hidup di halaman itu, dan yang ditinggal
+  di tengah menyisakan kandidat yang tidak ikut diproses tanpa kabar apa pun.
+  Membuka CV (tab baru) tetap bebas, dan layar mengatakannya.
+
+### "Tidak lolos" di tab Lolos CV dan tab Psikotes
+
+- **Lolos CV**: tombol "Tidak lolos" per baris sekarang muncul (tolak massalnya
+  sudah bisa sejak dulu). Suratnya sama dengan tab Belum screening.
+- **Psikotes**: "Tidak lolos" **hanya** untuk kandidat yang belum mengisi
+  formulir data diri DAN belum memulai tes (`belumMenyentuhLinkTes()` di
+  `attempt-status.ts`, dipakai layar dan server). Yang sudah mengisi formulir
+  ditunggu sampai tesnya selesai, lalu diputuskan lewat "Tinjau hasil" —
+  keputusan HRD. Aksi `TOLAK_SEBELUM_TES` pada route lamaran: keputusan
+  REJECTED + **sesinya dibatalkan** (link mati), alasan wajib, tercatat di
+  `review_logs`.
+- Suratnya **surat penolakan tahap berkas**, bukan tahap tes — tidak ada tes
+  yang ditelaah. Dicatat sebagai `PENOLAKAN_SCREENING` pada lamarannya, supaya
+  "Kirim ulang" di Surat belum terkirim tidak menyusunnya ulang dengan kalimat
+  "setelah menelaah hasil tes".
+
+---
+
 ## 21 September 2026
 
 ### Video instruksi bisa diputar dari YouTube
