@@ -1391,6 +1391,41 @@ tidak ada pengawas. Kalau videonya ternyata panjang, **naikkan `durationSeconds`
 — jangan mengurangi lamanya bagian. Importer memperingatkan kalau angkanya kurang
 dari dua kali waktu mengerjakan.
 
+##### Video instruksi lewat YouTube lebih dulu (21 September 2026)
+
+Keputusan HRD, setelah dihitung untuk **500 kandidat sebulan**: satu kandidat
+CFIT + Kraepelin menonton enam video (±150–350 MB), sedangkan paket gratis
+Supabase menanggung ±10 GB kiriman sebulan — habis sebelum kandidat ke-60. Yang
+membuatnya genting: video dan **database** satu proyek, jadi proyek yang
+dibatasi karena video ikut menghentikan penyimpanan jawaban kandidat.
+
+Tautannya di **`prisma/data/video-youtube.json`** (kunci sama dengan daftar di
+bawah), dibaca `src/lib/video-youtube.ts` (murni, `npm run cek:video`) dan
+diputar `src/app/_ui/PemutarVideo.tsx`. Urutannya **YouTube → berkas Supabase →
+tanpa video**: jalur Supabase di bawah TETAP ada, dan Supabase hanya ditanya
+kalau tautan YouTube-nya kosong.
+
+Empat hal yang jangan diubah tanpa membaca ini:
+
+- **`referrerPolicy="strict-origin"` pada iframe WAJIB.** Aplikasi berkebijakan
+  `no-referrer`, dan YouTube menolak sematan tanpa perujuk ("Error 153") —
+  sudah diuji. `strict-origin` hanya mengirim nama domain; alamat halaman
+  kandidat (yang memuat tanda tangan sesi) tetap tidak terkirim.
+- **`youtube-nocookie.com` + `rel=0`**, dan videonya di **channel khusus
+  rekrutmen** berstatus "Tidak publik" — saran video di akhir jadi hanya video
+  milik sendiri.
+- **Tautan yang tidak terbaca ditolak, bukan ditebak**, dan `cek:video` GAGAL
+  kalau berkas JSON-nya memuat tautan rusak atau kunci asing. Tautan Drive
+  ditolak dengan sengaja: Drive memblokir video yang sering diputar dan kadang
+  meminta login.
+- **Video CFIT harus memakai soal contoh** (rekaman mode rekam video), bukan
+  bank soal asli — siapa pun yang memegang tautan "Tidak publik" bisa
+  menontonnya.
+
+Ongkos yang diterima: data teknis peserta (IP, jenis perangkat) sampai ke
+Google saat video diputar — menyimpang dari "halaman kandidat tidak memanggil
+server luar", dan itu ditukar dengan kuota.
+
 ##### Video instruksi di Supabase Storage (14 September 2026)
 
 **Menggantikan cara lama di bawah** (berkas di `prisma/data/cfit-video/` yang

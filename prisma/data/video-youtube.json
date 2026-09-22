@@ -1,0 +1,9 @@
+{
+  "_catatan": "Tautan YouTube video instruksi (21 September 2026). Tempel tautan video 'Tidak publik' apa adanya, mis. https://youtu.be/XXXXXXXXXXX. Kosong = pakai berkas di Supabase Storage kalau ada, kalau tidak layar tampil tanpa video. Setelah diubah: npm run cek:video, lalu deploy.",
+  "cfit-pembuka": "https://youtu.be/mz27H2oLq-8?si=5QbdG0i26mlBABed",
+  "cfit-bagian-1": "",
+  "cfit-bagian-2": "",
+  "cfit-bagian-3": "",
+  "cfit-bagian-4": "",
+  "kraepelin": ""
+}

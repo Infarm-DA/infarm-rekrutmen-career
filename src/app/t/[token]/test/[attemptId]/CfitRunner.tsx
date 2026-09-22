@@ -10,6 +10,8 @@ import {
 } from '@/lib/cfit';
 import { InstruksiTampil } from '@/app/_ui/InstruksiTampil';
 import { PenandaLatihan } from './PenandaLatihan';
+import { PemutarVideo } from '@/app/_ui/PemutarVideo';
+import type { SumberVideo } from '@/lib/video-youtube';
 
 /**
  * Runner CFIT — 50 soal gambar, EMPAT BAGIAN yang masing-masing punya video
@@ -88,11 +90,12 @@ export default function CfitRunner({
    */
   tanpaWaktu: boolean;
   /**
-   * Alamat video instruksi per nomor bagian, atau null kalau belum diunggah
-   * (14 September 2026). Disusun SERVER — hanya bagian yang berkasnya ada di
-   * Supabase Storage yang diberi alamat. Menggantikan kolom `video` di config.
+   * Video instruksi per nomor bagian, atau null kalau belum ada (14 September
+   * 2026). Disusun SERVER: YouTube kalau tautannya ada (21 September 2026),
+   * kalau tidak berkas Supabase Storage yang sudah diunggah. Menggantikan kolom
+   * `video` di config.
    */
-  videoBagian: Record<number, string | null>;
+  videoBagian: Record<number, SumberVideo | null>;
 }) {
   const router = useRouter();
   const [answers, setAnswers] = useState<Record<string, string[]>>(savedAnswers);
@@ -499,7 +502,7 @@ export default function CfitRunner({
         urutan={sudahAda + 1}
         jumlahBagian={bacaan.daftar.length}
         baruSelesai={sudahAda > 0 ? sudahAda : null}
-        videoSrc={videoBagian[berikutnya.nomor] ?? null}
+        video={videoBagian[berikutnya.nomor] ?? null}
         notice={notice}
         sedang={memulai}
         onMulai={() => void mulaiBagian(berikutnya.nomor)}
@@ -984,7 +987,7 @@ function LayarInstruksi({
   urutan,
   jumlahBagian,
   baruSelesai,
-  videoSrc,
+  video,
   notice,
   sedang,
   onMulai,
@@ -997,7 +1000,7 @@ function LayarInstruksi({
   jumlahBagian: number;
   /** Nomor bagian yang baru saja habis, kalau ada. */
   baruSelesai: number | null;
-  videoSrc: string | null;
+  video: SumberVideo | null;
   notice: string | null;
   sedang: boolean;
   onMulai: () => void;
@@ -1031,11 +1034,8 @@ function LayarInstruksi({
           tanpa itu kandidat tidak tahu bahwa bagian ini tertutup selamanya. */}
       <p className="mt-1 text-sm text-slate-600">{bagian.jumlahSoal} soal</p>
 
-      {videoSrc ? (
-        <div className="mt-4 overflow-hidden rounded-lg border border-slate-200 bg-black">
-          {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-          <video src={videoSrc} controls preload="metadata" className="w-full" />
-        </div>
+      {video ? (
+        <PemutarVideo video={video} className="mt-4" />
       ) : (
         <p className="mt-4 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           Video instruksi bagian ini belum tersedia. Perhatikan contoh pada soal pertama sebelum

@@ -638,6 +638,7 @@ Sumbernya halaman Notion "Masukan Uji Coba Psikotes — 15 September 2026".
 - ✅ Permintaan tidak keluar-masuk aplikasi (no. 11) & kerjakan berurutan (no. 14)
 - 🟡 Penjelasan tombol PINDAH & contoh bergambar Kraepelin (no. 1, 7) — menunggu mbak Ulfa
 - ✅ Logo "infarm.id Career" di halaman kandidat (no. 13) — `public/logo-karier.png`
+- ✅ Video instruksi bisa dari YouTube (21 Sep) — 🟡 menunggu 6 tautan dari HRD. **`cfit-pembuka` sementara berisi video UJI COBA** (bukan CFIT, 22 Sep) — ganti atau kosongkan sebelum dipakai kandidat
 - Tidak dikerjakan, sesuai tanggapan HRD: timer (no. 3–4), instruksi di atas
   soal CFIT (no. 6), foto/kamera (no. 12)
 

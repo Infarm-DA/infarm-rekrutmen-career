@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { InstruksiTampil } from '@/app/_ui/InstruksiTampil';
+import { PemutarVideo } from '@/app/_ui/PemutarVideo';
+import type { SumberVideo } from '@/lib/video-youtube';
 
 /**
  * Tidak menyebut sisa waktu di layar pengerjaan — jam itu DIBUANG
@@ -24,7 +26,7 @@ export default function StartPanel({
   itemLabel,
   instructions,
   catatan,
-  videoSrc,
+  video,
 }: {
   token: string;
   attemptId: string;
@@ -38,11 +40,11 @@ export default function StartPanel({
   catatan?: string[];
   /**
    * Video petunjuk sebelum tes dimulai (CFIT pembuka, Kraepelin), atau null.
-   * Diisi server hanya kalau berkasnya memang sudah diunggah — lihat
-   * `src/lib/video-instruksi.ts`. Menontonnya tidak memakan waktu tes: waktunya
-   * baru berjalan saat tombol di bawah ditekan.
+   * Diisi server: YouTube kalau tautannya ada, berkas Supabase kalau sudah
+   * diunggah — lihat `src/lib/video-youtube.ts`. Menontonnya tidak memakan
+   * waktu tes: waktunya baru berjalan saat tombol di bawah ditekan.
    */
-  videoSrc?: string | null;
+  video?: SumberVideo | null;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -80,12 +82,7 @@ export default function StartPanel({
           </div>
         </dl>
 
-        {videoSrc ? (
-          <div className="mt-4 overflow-hidden rounded-lg border border-slate-200 bg-black">
-            {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-            <video src={videoSrc} controls playsInline preload="metadata" className="w-full" />
-          </div>
-        ) : null}
+        {video ? <PemutarVideo video={video} className="mt-4" /> : null}
 
         {instructions && (
           <InstruksiTampil

@@ -9,6 +9,7 @@ import { terapkanSoalAcak } from '@/lib/kraepelin-soal';
 import { batasiSoalSimulasi, simulasiRekamVideo } from '@/lib/simulasi-soal';
 import { alamatVideo, kunciVideoBagianCfit, kunciVideoPembuka } from '@/lib/video-instruksi';
 import { videoTersedia } from '@/lib/video-storage';
+import { idYoutubeUntuk, pilihSumberVideo, type SumberVideo } from '@/lib/video-youtube';
 import BelbinRunner from './BelbinRunner';
 import CfitRunner from './CfitRunner';
 import DiscRunner from './DiscRunner';
@@ -109,14 +110,21 @@ export default async function TestPage({
      * Supabase sama sekali.
      */
     const kunciPembuka = kunciVideoPembuka(def);
-    const videoPembuka =
-      kunciPembuka && (await videoTersedia()).has(kunciPembuka)
-        ? alamatVideo(params.token, attempt.id, kunciPembuka)
-        : null;
+    // YouTube lebih dulu (21 September 2026); Supabase hanya ditanya kalau
+    // tautan YouTube-nya kosong — lihat `src/lib/video-youtube.ts`.
+    const ytPembuka = kunciPembuka ? idYoutubeUntuk(kunciPembuka) : null;
+    const videoPembuka = kunciPembuka
+      ? pilihSumberVideo(
+          ytPembuka,
+          !ytPembuka && (await videoTersedia()).has(kunciPembuka)
+            ? alamatVideo(params.token, attempt.id, kunciPembuka)
+            : null,
+        )
+      : null;
 
     return (
       <StartPanel
-        videoSrc={videoPembuka}
+        video={videoPembuka}
         token={params.token}
         attemptId={attempt.id}
         name={namaKandidat}
@@ -248,13 +256,21 @@ export default async function TestPage({
      * yang berkasnya sudah diunggah. Menggantikan kolom `video` di config
      * (`cfit-bagian.csv`), yang sekarang tidak dibaca lagi.
      */
-    const tersedia = await videoTersedia();
-    const videoBagian: Record<number, string | null> = {};
-    for (const b of bacaBagianCfit(def.config)) {
-      const kunci = kunciVideoBagianCfit(b.nomor);
-      videoBagian[b.nomor] =
-        kunci && tersedia.has(kunci) ? alamatVideo(params.token, attempt.id, kunci) : null;
-    }
+    const bagianIni = bacaBagianCfit(def.config);
+    const kunciBagian = bagianIni.map((b) => kunciVideoBagianCfit(b.nomor));
+    // Supabase hanya ditanya kalau ada bagian yang tautan YouTube-nya kosong.
+    const perluBerkas = kunciBagian.some((k) => k && !idYoutubeUntuk(k));
+    const tersedia = perluBerkas ? await videoTersedia() : new Set<string>();
+    const videoBagian: Record<number, SumberVideo | null> = {};
+    bagianIni.forEach((b, i) => {
+      const kunci = kunciBagian[i];
+      videoBagian[b.nomor] = kunci
+        ? pilihSumberVideo(
+            idYoutubeUntuk(kunci),
+            tersedia.has(kunci) ? alamatVideo(params.token, attempt.id, kunci) : null,
+          )
+        : null;
+    });
 
     return (
       <CfitRunner

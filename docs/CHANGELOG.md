@@ -8,6 +8,20 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 21 September 2026
 
+### Video instruksi bisa diputar dari YouTube
+
+Dihitung untuk 500 kandidat sebulan: video di Supabase menghabiskan kuota
+gratis sebelum kandidat ke-60, dan proyek yang dibatasi ikut menghentikan
+database. Keputusan HRD: video pindah ke YouTube ("Tidak publik").
+
+- Tautannya ditempel di `prisma/data/video-youtube.json`. Kosong = tetap
+  memakai berkas Supabase seperti sebelumnya, jadi terbit sekarang pun tidak
+  mengubah apa-apa sampai tautannya diisi.
+- Diputar lewat `youtube-nocookie.com`; alamat halaman kandidat tidak ikut
+  terkirim (hanya nama domain — tanpa itu YouTube menolak memutar, "Error 153",
+  sudah diuji).
+- `cek:video` 52 pemeriksaan, termasuk menolak tautan Drive/rusak di berkasnya.
+
 ### Tindak lanjut masukan uji coba psikotes (15 September)
 
 Dari tujuh penguji, dikerjakan butir yang disetujui HRD di halaman Notion

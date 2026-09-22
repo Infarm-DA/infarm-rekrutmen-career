@@ -25,6 +25,13 @@ import {
   letakVideo,
   videoBolehUntuk,
 } from '../src/lib/video-instruksi';
+import {
+  alamatSematYoutube,
+  bacaIdYoutube,
+  kunciYoutubeAsing,
+  pilihSumberVideo,
+  tautanYoutubeRusak,
+} from '../src/lib/video-youtube';
 
 let lolos = 0;
 let gagal = 0;
@@ -112,6 +119,51 @@ sama(
 sama('jawaban kosong → null', gabungTautanTertanda('https://abc.supabase.co', ''), null);
 sama('jawaban asing → null, bukan ditebak', gabungTautanTertanda('https://abc.supabase.co', 'x?y'), null);
 sama('http (tanpa s) ditolak', gabungTautanTertanda('https://abc.supabase.co', 'http://evil/x'), null);
+
+console.log('\nYouTube (21 September 2026):');
+const ID = 'dQw4w9WgXcQ';
+for (const t of [
+  ID,
+  `https://youtu.be/${ID}`,
+  `https://youtu.be/${ID}?si=abc`,
+  `https://www.youtube.com/watch?v=${ID}&t=10s`,
+  `youtube.com/watch?v=${ID}`,
+  `https://m.youtube.com/watch?v=${ID}`,
+  `https://www.youtube.com/embed/${ID}`,
+  `https://www.youtube.com/shorts/${ID}`,
+  `https://youtube.com/live/${ID}`,
+  `  https://youtu.be/${ID}  `,
+]) {
+  sama(`terbaca: ${t.trim()}`, bacaIdYoutube(t), ID);
+}
+for (const t of [
+  'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view',
+  'https://evil.com/watch?v=' + ID,
+  'https://youtube.com.evil.com/watch?v=' + ID,
+  'https://youtu.be/pendek',
+  'https://www.youtube.com/@infarm',
+  'bukan tautan',
+  '',
+]) {
+  sama(`ditolak, bukan ditebak: ${t || '(kosong)'}`, bacaIdYoutube(t), null);
+}
+sama(
+  'sematan lewat youtube-nocookie, saran video dibatasi (rel=0)',
+  alamatSematYoutube(ID),
+  `https://www.youtube-nocookie.com/embed/${ID}?rel=0&modestbranding=1&playsinline=1`,
+);
+sama(
+  'YouTube menang atas berkas Supabase',
+  pilihSumberVideo(ID, '/api/x')?.jenis,
+  'YOUTUBE',
+);
+sama('tanpa YouTube → berkas Supabase', pilihSumberVideo(null, '/api/x'), { jenis: 'BERKAS', src: '/api/x' });
+sama('tanpa keduanya → tanpa video', pilihSumberVideo(null, null), null);
+
+// Isi berkas data yang sungguhan: tempelan yang salah harus ketahuan di sini,
+// sebelum terbit — bukan dari kandidat yang menemukan kotak kosong.
+sama('prisma/data/video-youtube.json: semua tautan terbaca', tautanYoutubeRusak(KUNCI_VIDEO), []);
+sama('prisma/data/video-youtube.json: tidak ada kunci asing', kunciYoutubeAsing(KUNCI_VIDEO), []);
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.\n`);
 if (gagal > 0) process.exit(1);
