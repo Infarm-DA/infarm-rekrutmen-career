@@ -370,7 +370,27 @@ export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
       // walau yang gagal hanya salah satunya. Mengirim sebagian akan membuat
       // daftar peserta di berkas kalendernya berbeda antar penerima, dan
       // jawaban "Ya/Tidak" berhenti terbaca oleh sebagian orang.
-      if (!keKandidat) throw new PengirimanError('Kandidat tidak punya alamat email.');
+      /**
+       * Sesi TANPA TES (langsung dari Lolos CV, 22 September 2026) mengabari
+       * kandidatnya lewat WhatsApp; email kandidat hanya ikut kalau dulu memang
+       * dipilih. Pengiriman ulang tidak boleh diam-diam menambahkannya — aturan
+       * yang sama dengan `kirimUndanganInterview()`.
+       */
+      const jumlahTes = await prisma.testAttempt.count({ where: { testSessionId: sesi.id } });
+      const kirimKeKandidat =
+        jumlahTes > 0 ||
+        (await prisma.mailDelivery.count({
+          where: { jenis: JenisSurat.JADWAL_INTERVIEW, testSessionId: sesi.id },
+        })) > 0;
+      // Baris surat interview menyimpan testSessionId, belum tentu lamarannya —
+      // nama & nomor kandidat tanpa psikotes dibaca dari lamaran sesinya.
+      const lamaranSesi = await prisma.application.findFirst({
+        where: { testSessionId: sesi.id },
+        select: { applicantName: true, applicantEmail: true, phone: true },
+      });
+      if (!keKandidat && kirimKeKandidat) {
+        throw new PengirimanError('Kandidat tidak punya alamat email.');
+      }
 
       /**
        * Form kandidat ikut lagi pada pengiriman ulang (29 Agustus 2026).
@@ -408,9 +428,10 @@ export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
       const formKirim = barisForm ? await tautanUntukKirimUlang(barisForm.id) : null;
 
       const hasilPenuh = await kirimJadwalInterview({
-        ke: keKandidat,
-        nama: sesi.candidate?.fullName ?? null,
-        telepon: sesi.candidate?.phone ?? null,
+        ke: keKandidat ?? lamaranSesi?.applicantEmail ?? '',
+        kirimKeKandidat,
+        nama: sesi.candidate?.fullName ?? lamaranSesi?.applicantName ?? null,
+        telepon: sesi.candidate?.phone ?? lamaranSesi?.phone ?? null,
         tembusan: sesi.interviewGuests,
         mulai: sesi.interviewAt,
         menit: sesi.interviewMinutes,
@@ -418,7 +439,7 @@ export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
         pewawancara: sesi.interviewHost,
         catatan: sesi.interviewNote,
         posisi: sesi.candidate?.positionApplied ?? null,
-        tautanSesi: `${env.APP_BASE_URL}/hrd/sessions/${sesi.id}`,
+        tautanSesi: jumlahTes > 0 ? `${env.APP_BASE_URL}/hrd/sessions/${sesi.id}` : null,
         tautanForm: formKirim?.link ?? null,
         formSampai: formKirim?.berlakuSampai ?? null,
         uid: sesi.interviewUid,
@@ -426,13 +447,15 @@ export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
         perubahan: false,
       });
 
-      await catatKirim({
-        jenis: JenisSurat.JADWAL_INTERVIEW,
-        sasaranId: sesi.id,
-        tujuan: keKandidat,
-        hasil: hasilPenuh.kandidat,
-        testSessionId: sesi.id,
-      });
+      if (hasilPenuh.kandidat && keKandidat) {
+        await catatKirim({
+          jenis: JenisSurat.JADWAL_INTERVIEW,
+          sasaranId: sesi.id,
+          tujuan: keKandidat,
+          hasil: hasilPenuh.kandidat,
+          testSessionId: sesi.id,
+        });
+      }
       if (hasilPenuh.internal && sesi.interviewGuests.length > 0) {
         await catatKirim({
           jenis: JenisSurat.JADWAL_INTERVIEW_INTERNAL,
@@ -443,7 +466,10 @@ export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
         });
       }
 
-      const hasil = internal ? (hasilPenuh.internal ?? hasilPenuh.kandidat) : hasilPenuh.kandidat;
+      const hasil = internal
+        ? (hasilPenuh.internal ?? hasilPenuh.kandidat)
+        : (hasilPenuh.kandidat ?? hasilPenuh.internal);
+      if (!hasil) throw new PengirimanError('Tidak ada penerima untuk undangan ini.');
       return { hasil, catatan: pesanUmum(hasil, baris.tujuan) };
     }
   }

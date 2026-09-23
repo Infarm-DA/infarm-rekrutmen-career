@@ -572,6 +572,32 @@ periksaTab(
   lam({ status: 'LINKED', sesi: sesiInterview({ interviewAt: BESOK_S }) }),
   'INTERVIEW',
 );
+
+// Langsung dari Lolos CV ke interview, TANPA psikotes (22 September 2026):
+// sesinya tidak punya satu pun attempt. Lowongan yang punya ujian teknis tidak
+// boleh menyangkutkannya di Tes teknis — HRD sudah melewati seluruh tahap tes.
+const sesiTanpaTes = (over: Partial<SesiUntukTahap> = {}) =>
+  sesiInterview({ status: 'PENDING', attempts: [], ...over });
+periksaTab(
+  'tanpa psikotes, dijadwalkan → Interview',
+  lam({ status: 'LINKED', sesi: sesiTanpaTes({ interviewAt: BESOK_S }) }),
+  'INTERVIEW',
+);
+periksaTab(
+  'tanpa psikotes, lowongan berujian → tetap Interview, bukan Tes teknis',
+  lam({ status: 'LINKED', sesi: sesiTanpaTes({ interviewAt: BESOK_S }), adaUjian: true }),
+  'INTERVIEW',
+);
+periksaTab(
+  'tanpa psikotes, lowongan berujian, belum dijadwalkan → Interview',
+  lam({ status: 'LINKED', sesi: sesiTanpaTes(), adaUjian: true }),
+  'INTERVIEW',
+);
+periksaTab(
+  'dengan psikotes, lowongan berujian → tetap Tes teknis (tidak berubah)',
+  lam({ status: 'LINKED', sesi: sesiInterview(), adaUjian: true }),
+  'TES_TEKNIS',
+);
 // Kalau ini jatuh ke PENJADWALAN, interview yang sudah berlangsung tidak akan
 // pernah menuntut hasilnya dicatat — dan tidak ada error yang muncul.
 periksaTab(

@@ -31,6 +31,7 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
     include: {
       candidate: true,
       position: { select: { name: true } },
+      applications: { select: { applicantName: true }, take: 1 },
       progress: { include: { updatedBy: { select: { name: true } } } },
       createdBy: { select: { name: true } },
       decidedBy: { select: { name: true } },
@@ -51,6 +52,11 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
   if (!session) notFound();
 
   const c = session.candidate;
+  // Kandidat yang dipindah langsung dari Lolos CV ke interview (22 September
+  // 2026) tidak pernah mengisi formulir data diri — namanya dibaca dari
+  // lamarannya, bukan ditulis "belum isi data".
+  const namaTampil =
+    c?.fullName ?? session.applications[0]?.applicantName ?? 'Kandidat belum isi data';
 
   /**
    * KE MANA surat berikutnya benar-benar dikirim.
@@ -87,7 +93,7 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
       </Link>
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">{c?.fullName ?? 'Kandidat belum isi data'}</h1>
+        <h1 className="text-2xl font-semibold">{namaTampil}</h1>
         <span className={`rounded px-2 py-0.5 text-xs font-medium ${badge.cls}`}>{badge.text}</span>
         {/* Tahap corong berdiri sendiri di sebelah status sesi: yang satu soal
             linknya, yang satu soal orangnya. Sesi bisa "selesai" sementara
@@ -109,7 +115,7 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
           decidedBy={session.decidedBy?.name ?? null}
           decidedAt={session.decidedAt?.toISOString() ?? null}
           adaHasil={session.attempts.some((a) => a.result)}
-          nama={c?.fullName ?? 'Kandidat belum isi data'}
+          nama={namaTampil}
           tujuan={tujuanSurat}
           penolakanMenyala={statusPengiriman().penolakanMenyala}
         />
@@ -124,7 +130,7 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
             sessionId={session.id}
             tujuan={tujuanSurat}
             smtpSiap={statusPengiriman().smtpSiap}
-            nama={c?.fullName ?? 'Kandidat belum isi data'}
+            nama={namaTampil}
             jadwal={
               session.interviewAt
                 ? {

@@ -5,10 +5,16 @@ import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
 import { kirimPenolakan } from '@/lib/mailer';
 import { catatKirim } from '@/lib/pengiriman';
-import { AksiLamaranError, tandaiLolosCv, terbitkanLinkTes } from '@/lib/lamaran-aksi';
+import {
+  AksiLamaranError,
+  jadwalkanInterviewLangsung,
+  pindahKeInterview,
+  tandaiLolosCv,
+  terbitkanLinkTes,
+} from '@/lib/lamaran-aksi';
 import { catatanSunting, periksaSunting, ringkasPerubahan } from '@/lib/lamaran-sunting';
 import { periksaNaskahUndangan, periksaPerihalUndangan } from '@/lib/naskah-undangan';
-import { tanggalWibJamSimpan } from '@/lib/kalender';
+import { bacaWaktuWib, tanggalWibJamSimpan } from '@/lib/kalender';
 import { tolakSebelumTes } from '@/lib/sessions';
 import { emailKandidat } from '@/lib/profil-kandidat';
 
@@ -185,6 +191,27 @@ const bodySchema = z.discriminatedUnion('action', [
      * nomor, sementara kotak nomornya di "Tandai lolos CV" boleh dikosongkan —
      * dan yang dikosongkan di sana baru ketahuan di sini.
      */
+    telepon: z.string().max(60).optional(),
+  }),
+  /**
+   * Lolos CV → langsung interview, tanpa psikotes (22 September 2026).
+   * Isinya di `jadwalkanInterviewLangsung()`. Bentuk jadwalnya sama dengan
+   * `SCHEDULE_INTERVIEW` pada route sesi — `mulai` dibaca sebagai WIB.
+   */
+  /**
+   * Pindah ke tab Interview TANPA jadwal dan tanpa surat (23 September 2026) —
+   * dipakai tindakan massal di tab Lolos CV.
+   */
+  z.object({ action: z.literal('PINDAH_INTERVIEW') }),
+  z.object({
+    action: z.literal('INTERVIEW_LANGSUNG'),
+    mulai: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
+    menit: z.number().int().min(15).max(480).default(60),
+    lokasi: z.string().max(500).optional(),
+    pewawancara: z.string().max(200).optional(),
+    catatan: z.string().max(2000).optional(),
+    userIds: z.array(z.string().min(1).max(60)).max(30).default([]),
+    kirimEmailKandidat: z.boolean().default(false),
     telepon: z.string().max(60).optional(),
   }),
 ]);
@@ -552,6 +579,31 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           positionApplied: body.positionApplied,
           pesan: body.pesan,
           perihal: body.perihal,
+          telepon: body.telepon,
+        });
+        return NextResponse.json({ ok: true, ...hasil });
+      }
+
+      case 'PINDAH_INTERVIEW': {
+        const hasil = await pindahKeInterview({ lamaranId: lamaran.id, olehId: user.id });
+        return NextResponse.json({ ok: true, ...hasil });
+      }
+
+      case 'INTERVIEW_LANGSUNG': {
+        const mulai = bacaWaktuWib(body.mulai);
+        if (!mulai) {
+          return NextResponse.json({ message: 'Tanggal atau jam interview tidak terbaca.' }, { status: 400 });
+        }
+        const hasil = await jadwalkanInterviewLangsung({
+          lamaranId: lamaran.id,
+          olehId: user.id,
+          mulai,
+          menit: body.menit,
+          lokasi: body.lokasi?.trim() || null,
+          pewawancara: body.pewawancara?.trim() || null,
+          catatan: body.catatan?.trim() || null,
+          userIds: body.userIds,
+          kirimEmailKandidat: body.kirimEmailKandidat,
           telepon: body.telepon,
         });
         return NextResponse.json({ ok: true, ...hasil });

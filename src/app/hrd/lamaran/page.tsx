@@ -867,6 +867,10 @@ export default async function LamaranPage({
      */
     undanganPernahDikirim: Boolean(a.testSessionId && undanganTerkirim.has(a.testSessionId)),
 
+    // Sesi TANPA TES — langsung dari Lolos CV ke interview (22 September
+    // 2026). Tidak ada hasil tes yang bisa ditinjau, jadi tombolnya disembunyikan.
+    tanpaTes: Boolean(a.testSession && a.testSession.attempts.length === 0),
+
     // Boleh "Tidak lolos" tanpa hasil: formulir data diri belum diisi dan
     // belum ada tes yang dimulai. Aturannya satu, dipakai server juga.
     bolehTolakSebelumTes: Boolean(

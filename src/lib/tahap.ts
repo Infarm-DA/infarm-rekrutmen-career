@@ -489,7 +489,13 @@ export function tahapLamaran(lamaran: LamaranUntukTab, sekarang: Date): TabLamar
         // yang interviewnya diulang (`NEXT_ROUND`) akan dilempar kembali ke
         // "Siap kirim teknis" — dan tombol di sana menerbitkan tautan ujian
         // kedua untuk orang yang sudah mengerjakannya.
-        if (lamaran.sesi.progress?.interviewOutcome == null) {
+        //
+        // Sesi TANPA TES (attempts kosong) juga dilewatkan (22 September 2026):
+        // itu kandidat yang dipindah langsung dari Lolos CV ke interview oleh
+        // HRD. Tanpa penjagaan ini, lowongan yang punya ujian teknis
+        // menyangkutkan orangnya di tab Tes teknis — padahal HRD sudah
+        // memutuskan melewati seluruh tahap tes.
+        if (lamaran.sesi.progress?.interviewOutcome == null && lamaran.sesi.attempts.length > 0) {
           const teknis = tabTeknis(lamaran, sekarang);
           if (teknis !== null) return teknis;
         }

@@ -129,6 +129,64 @@ export async function createTestSession(input: CreateSessionInput) {
   return { session, link: buildCandidateLink(token.publicToken), expiresAt };
 }
 
+/**
+ * Sesi TANPA TES untuk kandidat yang dipindah langsung dari Lolos CV ke
+ * interview (22 September 2026, keputusan HRD).
+ *
+ * ## Kenapa sesi, bukan kolom baru di lamaran
+ *
+ * Jadwal interview, hasilnya, penawaran, dan masuk kerja semuanya menempel pada
+ * `TestSession` (dan `HiringProgress`). Menyalinnya ke lamaran berarti dua
+ * tempat untuk satu jadwal, dan corong yang membaca salah satunya saja. Sesi
+ * tanpa attempt memakai seluruh jalur yang sudah ada apa adanya.
+ *
+ * ## Yang dijaga
+ *
+ * - **Keputusannya langsung INTERVIEW**, ditulis di sini — bukan lewat
+ *   `setHiringDecision()`, yang memang menolak memutuskan sebelum ada tes yang
+ *   selesai (dan penolakan itu benar untuk sesi ber-tes).
+ * - **Tanda "tanpa tes" DIHITUNG dari attempt yang kosong**, tidak disimpan
+ *   sebagai kolom — `tahap.ts` membacanya untuk melewati tahap tes teknis.
+ * - **Link kandidatnya tidak dikembalikan.** Tidak ada tes yang bisa dikerjakan
+ *   di sana; menampilkannya cuma mengundang orang mengirimkannya.
+ */
+export async function createSesiTanpaTes(input: {
+  invitedEmail: string;
+  positionId: string | null;
+  createdById: string;
+  catatan: string;
+  /**
+   * Alamat yang akan menerima undangan interview internal (user lowongan).
+   *
+   * Disimpan SEKARANG walau jadwalnya belum ada — jalur massal memindahkan
+   * orang tanpa tanggal, dan saat jadwalnya diisi nanti, layar penjadwalan
+   * membaca daftar ini. Tanpa itu HRD harus mengetik ulang alamat user satu
+   * per satu di kotak tamu.
+   */
+  tamu?: string[];
+}) {
+  const token = issueCandidateToken();
+  const validForDays = 30;
+  return prisma.testSession.create({
+    data: {
+      tokenId: token.tokenId,
+      tokenHash: token.tokenHash,
+      tokenVersion: token.tokenVersion,
+      invitedEmail: input.invitedEmail.toLowerCase().trim(),
+      invitedAt: null,
+      expiresAt: new Date(Date.now() + validForDays * 24 * 60 * 60 * 1000),
+      validForDays,
+      createdById: input.createdById,
+      positionId: input.positionId,
+      hiringDecision: HiringDecision.INTERVIEW,
+      decisionNote: input.catatan,
+      decidedById: input.createdById,
+      decidedAt: new Date(),
+      interviewGuests: input.tamu ?? [],
+    },
+  });
+}
+
 // ============================================================
 // KONTROL SESI SETELAH LINK DIBUAT
 // ============================================================

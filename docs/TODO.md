@@ -625,6 +625,16 @@ surat gagal.
   yang perlu dihindari) — sudah tersimpan di berkas data dan diekspor, belum
   ditampilkan di kartu hasil. Belum diminta
 
+### Mode pencatatan: Lolos CV langsung ke interview — ✅ 22 Sep 2026
+
+- ✅ Tombol "Jadwalkan interview" di tab Lolos CV (sesi tanpa tes)
+- ✅ Email undangan + kalender ke user lowongan (dipilih dari daftar)
+- ✅ Tindakan massal "Pindahkan ke Interview" (tanpa jadwal, tanpa surat)
+- ✅ WA ke kandidat lewat template HRD + pratinjau; "Kirim WA undangan" di tab Interview
+- ✅ Tab "Template WhatsApp" di Dokumen & Form
+- 🟡 HRD menyusun 5 template di Dokumen & Form → Template WhatsApp
+- ⬜ Menjalankan migrasi `20260922120000_template_wa` di database produksi
+
 ### Masukan uji coba psikotes 15 Sep — tindak lanjut 21 Sep 2026
 
 Sumbernya halaman Notion "Masukan Uji Coba Psikotes — 15 September 2026".

@@ -9,6 +9,8 @@ import Modal from '../_ui/Modal';
 import TinjauJawaban from '../_ui/TinjauJawaban';
 import TinjauHasilTes, { type HasilSesi } from '../_ui/TinjauHasilTes';
 import JadwalInterview, { type JadwalSesi } from '../_ui/JadwalInterview';
+import InterviewLangsung from '../_ui/InterviewLangsung';
+import PanelWaInterview from '../_ui/PanelWaInterview';
 import KonfirmasiKirim, { type PenerimaSurat } from '../_ui/KonfirmasiKirim';
 import KirimHasilMassal from '../_ui/KirimHasilMassal';
 import { satuLowonganSaja } from '@/lib/hasil-user';
@@ -75,6 +77,8 @@ export type LamaranItem = {
   tesTidakCocok: boolean;
   /** Undangan tesnya pernah dikirim aplikasi (bukan lewat WhatsApp). */
   undanganPernahDikirim: boolean;
+  /** Sesi tanpa tes: langsung dari Lolos CV ke interview (22 September 2026). */
+  tanpaTes: boolean;
   /** Boleh "Tidak lolos" di tab Psikotes: formulir belum diisi, tes belum dimulai. */
   bolehTolakSebelumTes: boolean;
   /** Lowongan yang sudah ditetapkan HRD untuk lamaran ini, kalau ada. */
@@ -347,6 +351,8 @@ type Tindakan =
   | 'KIRIM_TES'
   | 'TINJAU_HASIL'
   | 'ATUR_JADWAL'
+  | 'INTERVIEW_LANGSUNG'
+  | 'WA_INTERVIEW'
   | 'BUKA_SESI'
   | 'BUKA_KEMBALI'
   | 'LIHAT_LINK'
@@ -374,7 +380,13 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
    * bukan kehati-hatian — tiap kemunculannya menambah satu kemungkinan salah
    * centang yang baru ketahuan setelah kandidat mengerjakan tes yang keliru.
    */
-  LOLOS_CV: ['KIRIM_TES', 'TIDAK_LOLOS', 'BUKA_LAGI'],
+  /**
+   * "Jadwalkan interview" (22 September 2026, keputusan HRD): langsung ke
+   * interview TANPA psikotes. Aplikasi sedang dipakai untuk pencatatan dulu,
+   * supaya pemakaian paket gratis tidak melonjak. "Kirim link tes" tetap ada
+   * untuk kandidat yang memang dites lewat aplikasi.
+   */
+  LOLOS_CV: ['INTERVIEW_LANGSUNG', 'KIRIM_TES', 'TIDAK_LOLOS', 'BUKA_LAGI'],
   /**
    * Tab PSIKOTES memuat yang sedang mengerjakan DAN yang hasilnya menunggu
    * dibaca — dua keadaan, satu tab (29 Agustus 2026).
@@ -448,7 +460,7 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
    * 'BUKA_SESI' tetap ikut sebagai tombol sekunder — di situlah jadwal yang
    * sudah berjalan disunting dan hasil interviewnya dicatat.
    */
-  INTERVIEW: ['ATUR_JADWAL', 'TINJAU_HASIL', 'BUKA_SESI'],
+  INTERVIEW: ['ATUR_JADWAL', 'WA_INTERVIEW', 'TINJAU_HASIL', 'BUKA_SESI'],
   HASIL_INTERVIEW: ['TINJAU_HASIL', 'BUKA_SESI'],
   OFFERING: ['TINJAU_HASIL', 'BUKA_SESI'],
   BERGABUNG: ['TINJAU_HASIL', 'BUKA_SESI'],
@@ -489,6 +501,7 @@ const MASSAL_TAB: Record<
     | 'KIRIM_UJIAN'
     | 'KIRIM_UNDANGAN'
     | 'KIRIM_HASIL'
+    | 'PINDAH_INTERVIEW'
   )[]
 > = {
   BELUM_SCREENING: ['LOLOS_CV', 'TUNDA', 'TIDAK_LOLOS'],
@@ -505,7 +518,14 @@ const MASSAL_TAB: Record<
    * paket lowongannya sendiri, jadi dua belas orang bisa menerima dua belas
    * susunan tes yang berbeda dalam satu tindakan.
    */
-  LOLOS_CV: ['KIRIM_TES', 'TIDAK_LOLOS'],
+  /**
+   * "Pindahkan ke Interview" massal (23 September 2026, keputusan HRD):
+   * memindahkan orangnya saja — TANPA tanggal dan TANPA surat. Jadwal interview
+   * berbeda tiap orang, jadi satu tanggal yang dikenakan ke dua belas orang
+   * berarti dua belas undangan untuk jam yang sama. Jadwalnya diisi satu per
+   * satu di tab Interview, dan di situlah emailnya berangkat.
+   */
+  LOLOS_CV: ['PINDAH_INTERVIEW', 'KIRIM_TES', 'TIDAK_LOLOS'],
   /**
    * Psikotes TIDAK punya tindakan massal, dan itu keputusan.
    *
@@ -1183,7 +1203,7 @@ export default function LamaranList({
                  * tombol berlatar penuh di satu menu membuat orang menekan
                  * yang mana saja.
                  */}
-                {it.testSessionId && bolehDiTab('TINJAU_HASIL') && (
+                {it.testSessionId && !it.tanpaTes && bolehDiTab('TINJAU_HASIL') && (
                   <button
                     onClick={() => bukaHasil(it.testSessionId!, it.tab)}
                     className={
@@ -1201,6 +1221,17 @@ export default function LamaranList({
                     className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700"
                   >
                     {it.sesudahTes?.interviewAt ? 'Ubah jadwal' : 'Atur jadwal & kirim'}
+                  </button>
+                )}
+                {/* WhatsApp undangan interview ke kandidat, lewat template HRD
+                    (22 September 2026). Untuk kirim ulang atau sesudah jadwal
+                    diubah — tombol ini tidak mengubah jadwal apa pun. */}
+                {it.testSessionId && it.sesudahTes?.interviewAt && bolehDiTab('WA_INTERVIEW') && (
+                  <button
+                    onClick={() => setWaInterviewFor(it.testSessionId!)}
+                    className="rounded-lg border border-brand-300 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50"
+                  >
+                    Kirim WA undangan
                   </button>
                 )}
                 {it.testSessionId && bolehDiTab('BUKA_SESI') && (
@@ -1388,6 +1419,21 @@ export default function LamaranList({
                       : 'Kirim tautan ujian lagi'}
                   </button>
                 )}
+                {bolehDiTab('INTERVIEW_LANGSUNG') && it.status === 'LOLOS_CV' && !it.testSessionId && (
+                  <button
+                    onClick={() => {
+                      setInterviewLangsungFor(it.id);
+                      setOpenFor(null);
+                      setTolakFor(null);
+                      setTundaFor(null);
+                      setWaFor(null);
+                    }}
+                    disabled={sedang}
+                    className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+                  >
+                    Jadwalkan interview
+                  </button>
+                )}
                 {bolehDiTab('KIRIM_TES') && it.status !== 'LINKED' && (
                   <button
                     onClick={() => {
@@ -1406,7 +1452,11 @@ export default function LamaranList({
                       setWaFor(null);
                     }}
                     disabled={sedang}
-                    className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+                    // Tombol SEKUNDER sejak 22 September 2026: jalur utamanya
+                    // sekarang "Jadwalkan interview" (aplikasi dipakai untuk
+                    // pencatatan dulu). Dua tombol utama berdampingan membuat
+                    // orang menekan yang mana saja.
+                    className="rounded-lg border border-brand-300 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
                   >
                     Kirim link tes
                   </button>
@@ -1563,6 +1613,12 @@ export default function LamaranList({
 
   // --- Jendela penjadwalan interview ---
   const [jadwalFor, setJadwalFor] = useState<string | null>(null);
+  /** Lamaran yang sedang dijadwalkan langsung ke interview (22 September 2026). */
+  const [interviewLangsungFor, setInterviewLangsungFor] = useState<string | null>(null);
+  /** Lamaran yang akan dipindah massal ke tab Interview, tanpa jadwal. */
+  const [pindahInterviewFor, setPindahInterviewFor] = useState<string[] | null>(null);
+  /** Sesi yang sedang dikirimi WA undangan interview. */
+  const [waInterviewFor, setWaInterviewFor] = useState<string | null>(null);
   const [jadwalSesi, setJadwalSesi] = useState<JadwalSesi | null>(null);
   const [jadwalError, setJadwalError] = useState<string | null>(null);
 
@@ -2419,6 +2475,15 @@ export default function LamaranList({
                     className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700"
                   >
                     Kirim form screening lewat email…
+                  </button>
+                )}
+
+                {MASSAL_TAB[tab].includes('PINDAH_INTERVIEW') && (
+                  <button
+                    onClick={() => setPindahInterviewFor(terpilih.map((i) => i.id))}
+                    className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700"
+                  >
+                    Pindahkan ke Interview…
                   </button>
                 )}
 
@@ -5037,6 +5102,97 @@ export default function LamaranList({
           ) : (
             <p className="m-5 text-sm text-slate-500">Membaca jadwalnya…</p>
           )}
+        </Modal>
+      )}
+
+      {/* ------------------ Jendela "Pindahkan ke Interview" (massal, tanpa jadwal) */}
+      {pindahInterviewFor && (
+        <Modal tutup={() => setPindahInterviewFor(null)} label="Pindahkan ke Interview">
+          <div className="p-5">
+            <h2 className="text-base font-semibold text-slate-900">
+              Pindahkan {pindahInterviewFor.length} kandidat ke tab Interview?
+            </h2>
+            <p className="mt-2 text-sm text-slate-600">
+              Mereka pindah tanpa psikotes dan <strong>tanpa tanggal</strong>.{' '}
+              <strong>Tidak ada surat maupun WhatsApp yang dikirim sekarang.</strong> Jadwalnya
+              diisi satu per satu di tab Interview lewat tombol “Atur jadwal & kirim” — di situlah
+              undangan email ke user lowongan berangkat, dan pesan WhatsApp ke kandidat disiapkan.
+            </p>
+            <ul className="mt-3 max-h-48 overflow-auto rounded bg-slate-50 p-3 text-sm">
+              {pindahInterviewFor.map((id) => {
+                const it = items.find((x) => x.id === id);
+                return (
+                  <li key={id}>
+                    {it?.applicantName ?? it?.applicantEmail ?? id}
+                    {it?.positionApplied ? (
+                      <span className="text-xs text-slate-500"> · {it.positionApplied}</span>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="mt-2 text-xs text-slate-500">
+              Lamaran yang belum dipetakan ke lowongan akan ditolak beserta namanya — daftar user
+              yang nanti diundang dibaca dari lowongannya.
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPindahInterviewFor(null)}
+                className="px-3 py-2 text-sm text-slate-600 underline"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(massalBusy)}
+                onClick={() => {
+                  const ids = pindahInterviewFor;
+                  setPindahInterviewFor(null);
+                  void massal(
+                    ids,
+                    { action: 'PINDAH_INTERVIEW' },
+                    (n) => `${n} kandidat dipindah ke tab Interview. Atur jadwalnya di sana.`,
+                  );
+                }}
+                className="rounded bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                Ya, pindahkan
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* ------------------- Jendela "Jadwalkan interview" (tanpa psikotes) */}
+      {interviewLangsungFor && (
+        <Modal tutup={() => setInterviewLangsungFor(null)} label="Jadwalkan interview">
+          <InterviewLangsung
+            lamaranId={interviewLangsungFor}
+            tutup={() => setInterviewLangsungFor(null)}
+          />
+        </Modal>
+      )}
+
+      {/* ------------------------------ Jendela "Kirim WA undangan interview" */}
+      {waInterviewFor && (
+        <Modal tutup={() => setWaInterviewFor(null)} label="Kirim WA undangan interview">
+          <div className="p-5">
+            <div className="mb-3 flex items-start justify-between gap-3">
+              <h2 className="text-base font-semibold text-slate-900">
+                Kirim undangan interview lewat WhatsApp
+              </h2>
+              <button
+                type="button"
+                onClick={() => setWaInterviewFor(null)}
+                aria-label="Tutup"
+                className="text-slate-400 hover:text-slate-700"
+              >
+                ✕
+              </button>
+            </div>
+            <PanelWaInterview sessionId={waInterviewFor} />
+          </div>
         </Modal>
       )}
 

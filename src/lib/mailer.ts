@@ -312,8 +312,11 @@ export async function kirimPenolakan(args: {
 
 /** Hasil pengiriman jadwal interview — dua surat, dilaporkan terpisah. */
 export type HasilJadwal = {
-  /** Surat undangan untuk kandidat. Ini yang paling penting. */
-  kandidat: HasilKirim;
+  /**
+   * Surat undangan untuk kandidat. null = memang tidak dikirim lewat email —
+   * kandidat dikabari HRD lewat WhatsApp (22 September 2026).
+   */
+  kandidat: HasilKirim | null;
   /** Surat pemberitahuan internal. null = tidak ada penerima internal. */
   internal: HasilKirim | null;
 };
@@ -375,7 +378,15 @@ export async function kirimJadwalInterview(args: {
   revisi: number;
   /** True kalau ini jadwal yang diperbarui, bukan yang pertama. */
   perubahan: boolean;
+  /**
+   * False = kandidat TIDAK dikirimi email; ia dikabari HRD lewat WhatsApp
+   * (22 September 2026, jalur langsung-ke-interview). `ke` tetap dipakai untuk
+   * menyebut alamatnya di surat internal. Kandidat juga tidak dicantumkan
+   * sebagai peserta di berkas kalendernya — ia tidak menerima berkas itu.
+   */
+  kirimKeKandidat?: boolean;
 }): Promise<HasilJadwal> {
+  const keKandidat = args.kirimKeKandidat !== false;
   const smtp = readSmtpEnv();
   if (!smtp) {
     const belum: HasilKirim = {
@@ -383,7 +394,10 @@ export async function kirimJadwalInterview(args: {
       sebab: 'BELUM_DIATUR',
       alasan: 'Pengaturan pengiriman email (SMTP_*) belum diisi.',
     };
-    return { kandidat: belum, internal: args.tembusan.length ? belum : null };
+    return {
+      kandidat: keKandidat ? belum : null,
+      internal: args.tembusan.length ? belum : null,
+    };
   }
 
   const waktu = tulisWaktuWib(args.mulai);
@@ -405,7 +419,7 @@ export async function kirimJadwalInterview(args: {
     keterangan: args.catatan,
     penyelenggara: { nama: smtp.SMTP_FROM_NAME, email: smtp.SMTP_FROM_EMAIL },
     peserta: [
-      { nama: args.nama, email: args.ke },
+      ...(keKandidat ? [{ nama: args.nama, email: args.ke }] : []),
       ...args.tembusan.map((email) => ({ email })),
     ],
   });
@@ -430,7 +444,7 @@ export async function kirimJadwalInterview(args: {
     ...(args.pewawancara ? [`Bertemu: ${args.pewawancara}`] : []),
   ];
 
-  const kandidat = await kirim({
+  const kandidat = !keKandidat ? null : await kirim({
     ke: args.ke,
     perihal: args.perubahan
       ? 'Perubahan Jadwal Interview — Infarm'
@@ -503,12 +517,18 @@ export async function kirimJadwalInterview(args: {
       : `Jadwal interview: ${namaKandidat}`,
     teks: [
       args.perubahan
-        ? 'Jadwal interview berikut telah DIUBAH. Undangan pembaruan sudah dikirim ke kandidat yang bersangkutan.'
-        : 'Anda dijadwalkan mengikuti interview berikut. Undangannya sudah dikirim ke kandidat yang bersangkutan.',
+        ? keKandidat
+          ? 'Jadwal interview berikut telah DIUBAH. Undangan pembaruan sudah dikirim ke kandidat yang bersangkutan.'
+          : 'Jadwal interview berikut telah DIUBAH. Kandidat dikabari tim rekrutmen secara terpisah.'
+        : keKandidat
+          ? 'Anda dijadwalkan mengikuti interview berikut. Undangannya sudah dikirim ke kandidat yang bersangkutan.'
+          : 'Anda dijadwalkan mengikuti interview berikut. Kandidat dikabari tim rekrutmen secara terpisah.',
       '',
       ...rincianInternal,
       '',
-      ...(args.catatan ? ['Catatan yang dikirim ke kandidat:', args.catatan, ''] : []),
+      ...(args.catatan
+        ? [keKandidat ? 'Catatan yang dikirim ke kandidat:' : 'Catatan:', args.catatan, '']
+        : []),
       ...(args.tautanSesi
         ? [
             'Hasil tes kandidat ini bisa dibaca sebelum pertemuan di:',

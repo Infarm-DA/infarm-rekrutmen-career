@@ -12,6 +12,7 @@ import { ISIAN_BAKU, type JenisFormPilihan } from '@/lib/screening';
 import { PageHeader } from '../_ui/StatTile';
 import { Peringatan, Rincian } from '../_ui/Rincian';
 import PustakaScreening from './PustakaScreening';
+import { daftarTemplateWa, type TemplateWaTampil } from '@/lib/template-wa-store';
 import type { KeluargaNaskah, VersiNaskah } from './NaskahManager';
 import type { KeluargaForm, VersiForm } from './FormManager';
 import type { BarisPemetaan, PilihanDokumen, PilihanTest } from './PemetaanManager';
@@ -276,6 +277,17 @@ export default async function ScreeningPage() {
     versiAktif: asalVersi(k),
   }));
 
+  // Template WA (22 September 2026). Kegagalan membacanya — biasanya karena
+  // migrasi `template_wa` belum dijalankan — TIDAK boleh mematikan halaman
+  // naskah & form; tabnya saja yang menyebutkan keadaannya.
+  let templateWa: TemplateWaTampil[] = [];
+  let templateWaTersedia = true;
+  try {
+    templateWa = await daftarTemplateWa('UNDANGAN_INTERVIEW');
+  } catch {
+    templateWaTersedia = false;
+  }
+
   return (
     <main className="w-full px-6 py-6 lg:px-8">
       <PageHeader
@@ -353,6 +365,8 @@ export default async function ScreeningPage() {
       </div>
 
       <PustakaScreening
+        templateWa={templateWa}
+        templateWaTersedia={templateWaTersedia}
         naskah={keluargaNaskah}
         form={keluargaFormBiasa}
         ujian={keluargaUjian}

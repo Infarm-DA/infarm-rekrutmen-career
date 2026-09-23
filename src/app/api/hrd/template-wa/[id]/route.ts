@@ -1,0 +1,38 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { getApiHrdUser } from '@/lib/guards';
+import { TemplateWaError, hapusTemplateWa, ubahTemplateWa } from '@/lib/template-wa-store';
+
+export const dynamic = 'force-dynamic';
+
+const ubahSchema = z.object({ judul: z.string().max(200), isi: z.string().max(8000) });
+
+export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+  const user = await getApiHrdUser();
+  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  const parsed = ubahSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
+  try {
+    await ubahTemplateWa(params.id, parsed.data);
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    if (error instanceof TemplateWaError) {
+      return NextResponse.json({ message: error.message }, { status: 400 });
+    }
+    throw error;
+  }
+}
+
+export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
+  const user = await getApiHrdUser();
+  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  try {
+    await hapusTemplateWa(params.id);
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    if (error instanceof TemplateWaError) {
+      return NextResponse.json({ message: error.message }, { status: 404 });
+    }
+    throw error;
+  }
+}

@@ -470,6 +470,40 @@ model JenisFormScreening {
   @@map("screening_form_types")
 }
 
+/// Template pesan WhatsApp yang disusun HRD (22 September 2026).
+///
+/// Beberapa template untuk satu jenis pesan, dipilih HRD setiap kali mengirim —
+/// pesan yang bunyinya persis sama ke banyak nomor adalah pola yang ditandai
+/// WhatsApp sebagai pesan massal. Aturan penanda `{{…}}` dan pemeriksaannya di
+/// `src/lib/template-wa.ts`.
+///
+/// Sengaja TIDAK berversi seperti naskah: pesan WA tidak pernah tersimpan dan
+/// tidak ada persetujuan yang terikat pada bunyinya. Yang tercatat saat HRD
+/// membuka WhatsApp cuma judul template yang dipakai (di `review_logs`).
+model TemplateWa {
+  id String @id @default(cuid())
+
+  /// Nilai dari `JENIS_TEMPLATE_WA` — teks, bukan enum, supaya jenis berikutnya
+  /// tidak menuntut migrasi. Diperiksa aplikasi saat disimpan.
+  jenis String @default("UNDANGAN_INTERVIEW")
+
+  /// Yang dibaca HRD saat memilih, mis. "Formal", "Singkat".
+  judul String
+
+  /// Isi pesan beserta penanda `{{nama}}`, `{{tanggal}}`, dst.
+  isi String @db.Text
+
+  /// Urutan tampil di pilihan.
+  urut Int @default(0)
+
+  createdById String?  @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([jenis, urut])
+  @@map("wa_templates")
+}
+
 /// Satu versi naskah perjanjian awal.
 ///
 /// PUSTAKA, bukan satu naskah tunggal (22 Agustus 2026). Sebelumnya naskah dan

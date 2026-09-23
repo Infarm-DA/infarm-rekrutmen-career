@@ -1,0 +1,44 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { getApiHrdUser } from '@/lib/guards';
+import { JENIS_TEMPLATE_WA } from '@/lib/template-wa';
+import { TemplateWaError, buatTemplateWa, daftarTemplateWa } from '@/lib/template-wa-store';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * Template pesan WhatsApp (22 September 2026). Boleh HRD biasa, bukan hanya
+ * admin: menyusun template tidak mengirim apa pun — yang menekan kirim tetap
+ * orangnya, dari WhatsApp-nya sendiri.
+ */
+const jenisSchema = z.enum(JENIS_TEMPLATE_WA);
+
+export async function GET(req: Request) {
+  const user = await getApiHrdUser();
+  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  const jenis = jenisSchema.safeParse(new URL(req.url).searchParams.get('jenis') ?? 'UNDANGAN_INTERVIEW');
+  if (!jenis.success) return NextResponse.json({ message: 'Jenis tidak dikenal.' }, { status: 400 });
+  return NextResponse.json({ templates: await daftarTemplateWa(jenis.data) });
+}
+
+const buatSchema = z.object({
+  jenis: jenisSchema,
+  judul: z.string().max(200),
+  isi: z.string().max(8000),
+});
+
+export async function POST(req: Request) {
+  const user = await getApiHrdUser();
+  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  const parsed = buatSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
+  try {
+    const t = await buatTemplateWa(parsed.data, user.id);
+    return NextResponse.json({ ok: true, id: t.id });
+  } catch (error) {
+    if (error instanceof TemplateWaError) {
+      return NextResponse.json({ message: error.message }, { status: 400 });
+    }
+    throw error;
+  }
+}

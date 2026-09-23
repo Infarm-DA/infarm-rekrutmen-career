@@ -35,6 +35,30 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ---
 
+## 22 September 2026
+
+### Lolos CV langsung ke interview + template WhatsApp
+
+Keputusan HRD: aplikasi dipakai untuk pencatatan dulu (menghindari akun Vercel
+gratis ditangguhkan), jadi kandidat Lolos CV bisa dijadwalkan interview tanpa
+psikotes.
+
+- Tab **Lolos CV**: tombol utama **"Jadwalkan interview"** — tanggal, jam, lama,
+  tempat/tautan, pewawancara. Kandidat pindah ke tab Interview; hasil
+  interview, penawaran, dan masuk kerja dicatat seperti biasa.
+- **Email ke user lowongan** dipilih dari daftar (semua tercentang), dengan
+  undangan kalender. **Email ke kandidat hanya kalau dicentang.**
+- **Kandidat lewat WhatsApp**: pilih template, lihat pratinjau yang sudah terisi
+  nama/posisi/tanggal/jam/lokasi, lalu "Buka WhatsApp". Tombol **"Kirim WA
+  undangan"** juga ada di tab Interview untuk kirim ulang.
+- Tab Lolos CV juga punya tindakan **massal "Pindahkan ke Interview…"**:
+  memindahkan beberapa kandidat sekaligus tanpa tanggal dan tanpa surat apa
+  pun; jadwalnya diisi satu per satu sesudahnya.
+- **Dokumen & Form → Template WhatsApp**: HRD menyusun template sendiri
+  (penanda `{{nama}}`, `{{tanggal}}`, …). Tidak ada pergiliran otomatis.
+- Butuh migrasi `20260922120000_template_wa` (satu tabel baru).
+- `cek:tahap` 147 · `cek:whatsapp` 71.
+
 ## 21 September 2026
 
 ### Video instruksi bisa diputar dari YouTube

@@ -14,6 +14,13 @@
  */
 
 import { bacaNomor, naskahScreeningWa, naskahTesWa, tautanWa } from '../src/lib/whatsapp';
+import {
+  dataUndanganInterview,
+  isiTemplate,
+  jamWib,
+  periksaTemplate,
+  tanggalWib,
+} from '../src/lib/template-wa';
 
 let lolos = 0;
 let gagal = 0;
@@ -273,6 +280,43 @@ sama(
   false,
 );
 
+console.log('');
+
+console.log('Template WA HRD (22 September 2026):');
+const baik = 'Halo {{nama}}, interview {{posisi}} pada {{tanggal}} pukul {{jam}} di {{lokasi}}.';
+sama('template lengkap boleh disimpan', periksaTemplate({ jenis: 'UNDANGAN_INTERVIEW', judul: 'T1', isi: baik }), []);
+sama(
+  'penanda salah ketik DITOLAK',
+  periksaTemplate({ jenis: 'UNDANGAN_INTERVIEW', judul: 'T1', isi: 'Halo {{nama}}, {{tangal}} {{tanggal}} {{jam}}' }).some((m) => m.includes('{{tangal}}')),
+  true,
+);
+sama(
+  'tanpa {{tanggal}} & {{jam}} DITOLAK',
+  periksaTemplate({ jenis: 'UNDANGAN_INTERVIEW', judul: 'T1', isi: 'Halo {{nama}}' }).some((m) => m.startsWith('Wajib memuat')),
+  true,
+);
+sama(
+  'kurung kurawal tidak berpasangan DITOLAK',
+  periksaTemplate({ jenis: 'UNDANGAN_INTERVIEW', judul: 'T1', isi: '{{tanggal}} {{jam}} {{nama' }).length > 0,
+  true,
+);
+sama('judul kosong DITOLAK', periksaTemplate({ jenis: 'UNDANGAN_INTERVIEW', judul: ' ', isi: baik }).length, 1);
+sama('jenis karangan DITOLAK', periksaTemplate({ jenis: 'LAIN', judul: 'T', isi: baik }).length, 1);
+sama('spasi di dalam penanda diterima', periksaTemplate({ jenis: 'UNDANGAN_INTERVIEW', judul: 'T', isi: '{{ tanggal }} {{jam}}' }), []);
+
+// 28 Sep 2026 02.00 UTC = 09.00 WIB, Senin.
+const mulai = new Date('2026-09-28T02:00:00Z');
+sama('tanggal ditulis WIB', tanggalWib(mulai), 'Senin, 28 September 2026');
+sama('jam ditulis WIB, titik bukan titik dua', jamWib(mulai), '09.00 WIB');
+sama('lewat tengah malam UTC tetap hari WIB yang benar', tanggalWib(new Date('2026-09-27T18:30:00Z')), 'Senin, 28 September 2026');
+const data = dataUndanganInterview({ nama: 'Ainur', posisi: 'Data Analyst', mulai, menit: 60, lokasi: null, pewawancara: 'Bu Ulfa' });
+const hasil = isiTemplate(baik, data);
+sama(
+  'penanda terisi, lokasi kosong diganti kosong (tidak dikarang)',
+  hasil.teks,
+  'Halo Ainur, interview Data Analyst pada Senin, 28 September 2026 pukul 09.00 WIB di .',
+);
+sama('lokasi kosong dilaporkan', hasil.kosong, ['lokasi']);
 console.log('');
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

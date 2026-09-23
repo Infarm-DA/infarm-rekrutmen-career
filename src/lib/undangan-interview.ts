@@ -52,6 +52,17 @@ export async function kirimUndanganInterview(args: {
    * sini sudah terlambat, karena jalur SCHEDULE_INTERVIEW menulis lebih dulu.
    */
   perubahan: boolean;
+  /**
+   * Kirim email ke kandidat? Tidak disebut = dibaca dari sesinya:
+   *
+   * - sesi ber-TES → ya, seperti sebelumnya;
+   * - sesi TANPA TES (langsung dari Lolos CV, 22 September 2026) → hanya kalau
+   *   kandidatnya pernah dikirimi email undangan interview. Jalur itu mengabari
+   *   kandidat lewat WhatsApp; email kandidat cuma pilihan tambahan saat pertama
+   *   dijadwalkan. Tanpa pembacaan ini, mengubah jadwal atau "Kirim undangan"
+   *   massal diam-diam mengirim email ke kandidat yang tidak pernah memintanya.
+   */
+  kirimKeKandidat?: boolean;
 }): Promise<HasilUndangan> {
   const sesi = await prisma.testSession.findUnique({
     where: { id: args.sessionId },
@@ -65,6 +76,7 @@ export async function kirimUndanganInterview(args: {
       interviewUid: true,
       interviewRevision: true,
       invitedEmail: true,
+      _count: { select: { attempts: true } },
       candidate: { select: { fullName: true, email: true, phone: true, positionApplied: true } },
       applications: {
         select: {
@@ -96,8 +108,16 @@ export async function kirimUndanganInterview(args: {
     };
   }
 
-  const ke = emailKandidat(sesi);
-  if (!ke) {
+  const tanpaTes = sesi._count.attempts === 0;
+  const keKandidat =
+    args.kirimKeKandidat ??
+    (!tanpaTes ||
+      (await prisma.mailDelivery.count({
+        where: { jenis: JenisSurat.JADWAL_INTERVIEW, testSessionId: args.sessionId },
+      })) > 0);
+
+  const ke = emailKandidat(sesi) ?? sesi.applications[0]?.applicantEmail ?? null;
+  if (!ke && keKandidat) {
     return {
       terkirim: null,
       catatan: 'Undangan tidak dikirim: kandidat tidak punya alamat email.',
@@ -167,14 +187,27 @@ export async function kirimUndanganInterview(args: {
         .filter((v): v is string => Boolean(v))
         .map((v) => v.toLowerCase().trim())
         // Kandidat sudah menerima suratnya sendiri; jangan sampai dobel.
-        .filter((v) => v !== ke.toLowerCase()),
+        .filter((v) => v !== (ke ?? '').toLowerCase()),
     ),
   );
 
+  // Tanpa kandidat dan tanpa penerima internal tidak ada yang bisa dikirimi.
+  if (!keKandidat && tembusan.length === 0) {
+    return {
+      terkirim: null,
+      catatan: 'Tidak ada email yang dikirim: tidak ada penerima internal, dan kandidat dikabari lewat WhatsApp.',
+      email: null,
+      emailInternal: null,
+    };
+  }
+
   const hasil = await kirimJadwalInterview({
-    ke,
-    nama: sesi.candidate?.fullName ?? null,
-    telepon: sesi.candidate?.phone ?? null,
+    ke: ke ?? '',
+    kirimKeKandidat: keKandidat,
+    // Kandidat tanpa psikotes belum pernah mengisi formulir data diri, jadi
+    // namanya dibaca dari lamarannya.
+    nama: sesi.candidate?.fullName ?? sesi.applications[0]?.applicantName ?? null,
+    telepon: sesi.candidate?.phone ?? sesi.applications[0]?.phone ?? null,
     tembusan,
     mulai: sesi.interviewAt,
     menit: sesi.interviewMinutes,
@@ -182,7 +215,8 @@ export async function kirimUndanganInterview(args: {
     pewawancara: sesi.interviewHost,
     catatan: sesi.interviewNote,
     posisi: sesi.candidate?.positionApplied ?? sesi.applications[0]?.positionApplied ?? null,
-    tautanSesi: `${env.APP_BASE_URL}/hrd/sessions/${args.sessionId}`,
+    // Tautan "hasil tes kandidat" tidak berarti apa-apa untuk sesi tanpa tes.
+    tautanSesi: tanpaTes ? null : `${env.APP_BASE_URL}/hrd/sessions/${args.sessionId}`,
     tautanForm: formTautan,
     formSampai,
     // Dipakai APA ADANYA — tidak dinaikkan. Lihat catatan di kepala berkas.
@@ -193,20 +227,22 @@ export async function kirimUndanganInterview(args: {
 
   // Ditandai terkirim kalau KANDIDAT menerimanya. Surat internal yang gagal
   // merepotkan, tapi tidak membuat kandidat kehilangan jadwalnya.
-  if (hasil.kandidat.terkirim) {
+  if (hasil.kandidat?.terkirim) {
     await prisma.testSession.update({
       where: { id: args.sessionId },
       data: { interviewSentAt: new Date() },
     });
   }
 
-  await catatKirim({
-    jenis: JenisSurat.JADWAL_INTERVIEW,
-    sasaranId: args.sessionId,
-    tujuan: ke,
-    hasil: hasil.kandidat,
-    testSessionId: args.sessionId,
-  });
+  if (hasil.kandidat && ke) {
+    await catatKirim({
+      jenis: JenisSurat.JADWAL_INTERVIEW,
+      sasaranId: args.sessionId,
+      tujuan: ke,
+      hasil: hasil.kandidat,
+      testSessionId: args.sessionId,
+    });
+  }
   if (hasil.internal) {
     await catatKirim({
       jenis: JenisSurat.JADWAL_INTERVIEW_INTERNAL,
@@ -219,9 +255,11 @@ export async function kirimUndanganInterview(args: {
 
   catatan +=
     ' ' +
-    (hasil.kandidat.terkirim
-      ? `Undangan dikirim ke ${ke}.`
-      : `Undangan TIDAK terkirim ke ${ke} — ${hasil.kandidat.alasan}`);
+    (!hasil.kandidat
+      ? 'Kandidat tidak dikirimi email — dikabari lewat WhatsApp.'
+      : hasil.kandidat.terkirim
+        ? `Undangan dikirim ke ${ke}.`
+        : `Undangan TIDAK terkirim ke ${ke} — ${hasil.kandidat.alasan}`);
   if (hasil.internal) {
     catatan +=
       ' ' +
@@ -231,7 +269,8 @@ export async function kirimUndanganInterview(args: {
   }
 
   return {
-    terkirim: hasil.kandidat.terkirim,
+    // Tanpa email kandidat, yang dilaporkan surat internalnya.
+    terkirim: hasil.kandidat ? hasil.kandidat.terkirim : (hasil.internal?.terkirim ?? null),
     catatan: catatan.trim(),
     email: hasil.kandidat,
     emailInternal: hasil.internal,

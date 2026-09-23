@@ -20,7 +20,8 @@
 
 import { ApplicationStatus, JenisSurat, ReviewAction } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { createTestSession, tandaiUndanganTerkirim } from '@/lib/sessions';
+import { createSesiTanpaTes, createTestSession, setJadwalInterview, tandaiUndanganTerkirim } from '@/lib/sessions';
+import { kirimUndanganInterview } from '@/lib/undangan-interview';
 import { kirimUndanganTest } from '@/lib/mailer';
 import { catatKirim } from '@/lib/pengiriman';
 import { cocokkanPosisi, paketLowongan } from '@/lib/posisi';
@@ -346,4 +347,208 @@ export async function terbitkanLinkTes(args: {
     terkirim: email ? email.terkirim : null,
     email,
   };
+}
+
+export type HasilInterviewLangsung = {
+  sessionId: string;
+  /** Kalimat apa adanya dari pengiriman email (user & kandidat). */
+  catatan: string;
+  /** null = tidak ada email yang dikirim sama sekali. */
+  terkirim: boolean | null;
+};
+
+/**
+ * Lolos CV → langsung INTERVIEW, tanpa psikotes (22 September 2026, keputusan
+ * HRD).
+ *
+ * Aplikasi sedang dipakai untuk PENCATATAN dulu: psikotes lewat aplikasi
+ * ditahan supaya pemakaian paket gratis Vercel tidak melonjak. Yang tetap
+ * dicatat di sini jadwal interviewnya, dan dari situ hasil interview, penawaran,
+ * dan masuk kerja berjalan di jalur yang sudah ada.
+ *
+ * Urutannya: periksa semua dulu → buat sesi tanpa tes → simpan jadwal → kirim
+ * email. Pemeriksaan jadwal dan penerima dikerjakan SEBELUM sesinya dibuat:
+ * sesi yang sudah terbentuk memindahkan orangnya ke tab Interview, dan jadwal
+ * yang ditolak sesudahnya meninggalkan orang di tab itu tanpa jadwal.
+ *
+ * - **Email ke user departemen** — hanya user AKTIF milik lowongan lamaran ini;
+ *   user lowongan lain ditolak, sama seperti kirim hasil ke user.
+ * - **Kandidat lewat WhatsApp**, dikirim HRD sendiri dari layar sesudahnya.
+ *   Email kandidat hanya kalau dicentang.
+ * - **Kegagalan email TIDAK membatalkan apa pun** — jadwal sudah tersimpan, dan
+ *   yang gagal masuk "Surat belum terkirim".
+ */
+/**
+ * Memindahkan satu lamaran Lolos CV ke tab INTERVIEW, TANPA jadwal dan TANPA
+ * surat apa pun (23 September 2026, keputusan HRD — untuk tindakan massal).
+ *
+ * Jadwal interview berbeda tiap orang, jadi jalur massal tidak boleh
+ * menetapkannya: satu tanggal yang dikenakan ke dua belas orang berarti dua
+ * belas undangan untuk jam yang sama. Yang dikerjakan di sini cuma memindahkan
+ * orangnya; jadwalnya diisi satu per satu lewat "Atur jadwal & kirim" di tab
+ * Interview, dan di situlah emailnya berangkat.
+ *
+ * User lowongan DISIMPAN SEKARANG sebagai tamu undangan, walau belum ada yang
+ * dikirim — supaya layar penjadwalan nanti sudah membawa daftarnya.
+ */
+export async function pindahKeInterview(args: {
+  lamaranId: string;
+  olehId: string;
+}): Promise<{ sessionId: string }> {
+  const lamaran = await siapkanPindahInterview(args.lamaranId);
+  const users = await prisma.positionUser.findMany({
+    where: { positionId: lamaran.positionId, isActive: true },
+    select: { email: true },
+  });
+
+  const sesi = await createSesiTanpaTes({
+    invitedEmail: lamaran.applicantEmail,
+    positionId: lamaran.positionId,
+    createdById: args.olehId,
+    catatan: 'Dipindah ke interview dari Lolos CV, tanpa psikotes.',
+    tamu: users.map((u) => u.email.toLowerCase().trim()),
+  });
+
+  await prisma.application.update({
+    where: { id: lamaran.id },
+    data: {
+      status: ApplicationStatus.LINKED,
+      testSessionId: sesi.id,
+      handledById: args.olehId,
+      handledAt: new Date(),
+    },
+  });
+
+  await prisma.reviewLog.create({
+    data: {
+      testSessionId: sesi.id,
+      reviewerId: args.olehId,
+      action: ReviewAction.COMMENT,
+      note:
+        'Dipindah dari Lolos CV ke interview tanpa psikotes. Jadwal belum diatur, ' +
+        'belum ada surat yang dikirim.',
+    },
+  });
+
+  return { sessionId: sesi.id };
+}
+
+/** Syarat yang sama untuk kedua jalur (berjadwal & massal tanpa jadwal). */
+async function siapkanPindahInterview(lamaranId: string) {
+  const lamaran = await prisma.application.findUnique({ where: { id: lamaranId } });
+  if (!lamaran) throw new AksiLamaranError('Lamaran tidak ditemukan.', 404);
+  if (lamaran.testSessionId) {
+    throw new AksiLamaranError(
+      'Lamaran ini sudah punya sesi (link tes atau jadwal interview). Atur jadwalnya dari tab tempat orangnya sekarang.',
+      409,
+    );
+  }
+  if (lamaran.status !== ApplicationStatus.LOLOS_CV) {
+    throw new AksiLamaranError('Hanya kandidat yang sudah lolos CV yang bisa langsung dijadwalkan interview.', 409);
+  }
+  if (!lamaran.positionId) {
+    throw new AksiLamaranError(
+      'Lamaran ini belum dipetakan ke lowongan. Tetapkan lowongannya dulu — daftar user yang dikirimi undangan dibaca dari sana.',
+      400,
+    );
+  }
+  // positionId sudah dipastikan ada di atas; dipersempit tipenya di sini supaya
+  // pemanggil tidak perlu tanda seru.
+  return { ...lamaran, positionId: lamaran.positionId };
+}
+
+export async function jadwalkanInterviewLangsung(args: {
+  lamaranId: string;
+  olehId: string;
+  mulai: Date;
+  menit: number;
+  lokasi: string | null;
+  pewawancara: string | null;
+  catatan: string | null;
+  /** Id `position_users` yang dikirimi undangan email. Boleh kosong. */
+  userIds: string[];
+  kirimEmailKandidat: boolean;
+  /** Tidak disebut = jangan disentuh; lihat `tandaiLolosCv()`. */
+  telepon?: string | null;
+}): Promise<HasilInterviewLangsung> {
+  const lamaran = await siapkanPindahInterview(args.lamaranId);
+
+  if (args.menit < 15 || args.menit > 480) {
+    throw new AksiLamaranError('Perkiraan durasi interview antara 15 dan 480 menit.', 400);
+  }
+  if (args.mulai.getTime() <= Date.now()) {
+    throw new AksiLamaranError('Waktu interview harus setelah saat ini.', 400);
+  }
+
+  const idUnik = [...new Set(args.userIds)];
+  const users = idUnik.length
+    ? await prisma.positionUser.findMany({
+        where: { id: { in: idUnik }, positionId: lamaran.positionId, isActive: true },
+        select: { id: true, email: true, nama: true },
+      })
+    : [];
+  if (users.length !== idUnik.length) {
+    throw new AksiLamaranError(
+      'Sebagian user yang dipilih bukan user aktif lowongan ini. Muat ulang halaman lalu pilih lagi.',
+      400,
+    );
+  }
+
+  const sesi = await createSesiTanpaTes({
+    invitedEmail: lamaran.applicantEmail,
+    positionId: lamaran.positionId,
+    createdById: args.olehId,
+    catatan: 'Langsung ke interview dari Lolos CV, tanpa psikotes.',
+  });
+
+  await prisma.application.update({
+    where: { id: lamaran.id },
+    data: {
+      status: ApplicationStatus.LINKED,
+      testSessionId: sesi.id,
+      handledById: args.olehId,
+      handledAt: new Date(),
+      ...(args.telepon === undefined || args.telepon === null
+        ? {}
+        : { phone: args.telepon.trim() || null }),
+    },
+  });
+
+  await setJadwalInterview({
+    sessionId: sesi.id,
+    olehId: args.olehId,
+    jadwal: {
+      mulai: args.mulai,
+      menit: args.menit,
+      lokasi: args.lokasi,
+      pewawancara: args.pewawancara,
+      catatan: args.catatan,
+      // User yang dipilih disimpan sebagai tamu undangan: dari sinilah
+      // pengubahan jadwal dan pengiriman ulang tahu siapa penerimanya.
+      tamu: users.map((u) => u.email.toLowerCase().trim()),
+    },
+  });
+
+  const kirim = await kirimUndanganInterview({
+    sessionId: sesi.id,
+    olehId: args.olehId,
+    sertakanForm: false,
+    formValidForDays: 14,
+    perubahan: false,
+    kirimKeKandidat: args.kirimEmailKandidat,
+  });
+
+  await prisma.reviewLog.create({
+    data: {
+      testSessionId: sesi.id,
+      reviewerId: args.olehId,
+      action: ReviewAction.COMMENT,
+      note:
+        'Dipindah langsung dari Lolos CV ke interview, tanpa psikotes. ' +
+        (users.length ? `Undangan email untuk user: ${users.map((u) => u.nama).join(', ')}. ` : '') +
+        kirim.catatan,
+    },
+  });
+
+  return { sessionId: sesi.id, catatan: kirim.catatan, terkirim: kirim.terkirim };
 }

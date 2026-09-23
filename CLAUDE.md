@@ -5267,6 +5267,83 @@ untuk tahap screening WhatsApp (`hasilTinjauan = CADANGAN`) dan setelah tes
 adalah menahan orang di tahap CV. Itu bagian A5, dan daftar alasannya masih
 menunggu HRD.
 
+#### Lolos CV → langsung INTERVIEW, tanpa psikotes (22 September 2026)
+
+Keputusan HRD: supaya akun Vercel paket gratis tidak ditangguhkan, aplikasi
+dipakai untuk **pencatatan dulu** — psikotes lewat aplikasi ditahan, dan
+kandidat Lolos CV dipindah langsung ke interview. Tombolnya **"Jadwalkan
+interview"** di tab Lolos CV (tombol utama; "Kirim link tes" jadi sekunder).
+Komponennya `src/app/hrd/_ui/InterviewLangsung.tsx`; jalan tulisnya
+`jadwalkanInterviewLangsung()` di `lamaran-aksi.ts`, lewat `action:
+'INTERVIEW_LANGSUNG'` pada route lamaran.
+
+**Dikerjakan dengan SESI TANPA TES** (`createSesiTanpaTes()`), bukan kolom
+jadwal di lamaran: jadwal, hasil interview, penawaran, dan masuk kerja semuanya
+menempel pada `TestSession`/`HiringProgress`, jadi sesi tanpa attempt memakai
+seluruh jalur yang sudah ada. `hiringDecision = INTERVIEW` ditulis langsung —
+`setHiringDecision()` tetap menolak memutuskan sebelum ada tes yang selesai, dan
+itu benar untuk sesi ber-tes.
+
+Lima hal yang jangan diubah tanpa membaca ini:
+
+- **"Tanpa tes" DIHITUNG dari attempt yang kosong**, tidak disimpan. `tahap.ts`
+  melewati tahap tes teknis untuk sesi ini — tanpa itu lowongan yang punya ujian
+  menyangkutkan orangnya di tab Tes teknis. `cek:tahap` menguncinya dari dua
+  arah (sesi ber-tes tetap ke Tes teknis).
+- **Email ke user = `position_users` AKTIF lowongan itu**, dipilih dari daftar
+  (semua tercentang lebih dulu, keputusan HRD). User lowongan lain ditolak
+  server. Emailnya disimpan sebagai `interviewGuests`, jadi ubah jadwal dan
+  kirim ulang tahu penerimanya; suratnya surat internal yang sudah ada
+  (`JADWAL_INTERVIEW_INTERNAL`), berbunyi "kandidat dikabari secara terpisah".
+- **Email KANDIDAT hanya kalau dicentang.** `kirimUndanganInterview()` dan kirim
+  ulang di Surat belum terkirim membaca aturan yang sama: sesi tanpa tes hanya
+  mengirim ke kandidat kalau dulu memang pernah (ada baris `JADWAL_INTERVIEW`).
+  Tanpa itu, mengubah jadwal diam-diam mengirim email ke kandidat yang tidak
+  pernah memintanya.
+- **Semua pemeriksaan SEBELUM sesinya dibuat** — sesi yang sudah terbentuk
+  memindahkan orangnya ke tab Interview, dan jadwal yang ditolak sesudahnya
+  meninggalkan orang di sana tanpa jadwal.
+- **Nama dibaca dari lamaran** (`applicantName`) di surat, halaman sesi, dan
+  pesan WA — kandidat ini tidak pernah mengisi formulir data diri.
+
+##### Tindakan massal: PINDAH saja, tanpa jadwal (23 September 2026)
+
+Tab Lolos CV punya tindakan massal **"Pindahkan ke Interview…"** —
+`action: 'PINDAH_INTERVIEW'`, isinya `pindahKeInterview()`. Yang dikerjakan
+cuma memindahkan orangnya: sesi tanpa tes, **tanpa tanggal, tanpa satu pun
+surat**.
+
+**Jadwal TIDAK boleh ditetapkan massal**, dan itu keputusan HRD: jadwal
+interview berbeda tiap orang, jadi satu tanggal yang dikenakan ke dua belas
+orang berarti dua belas undangan untuk jam yang sama. Jadwalnya diisi satu per
+satu lewat "Atur jadwal & kirim" di tab Interview, dan di situlah emailnya
+berangkat.
+
+**User lowongan disimpan sebagai `interviewGuests` SAAT DIPINDAH**, walau belum
+ada yang dikirim — tanpa itu HRD harus mengetik ulang alamat user di kotak tamu
+saat menjadwalkan. Syarat masuknya sama dengan jalur berjadwal
+(`siapkanPindahInterview()`, satu fungsi untuk keduanya): status Lolos CV,
+belum punya sesi, dan sudah dipetakan ke lowongan.
+
+##### WhatsApp ke kandidat lewat TEMPLATE HRD
+
+`src/app/hrd/_ui/PanelWaInterview.tsx`, muncul sesudah jadwal tersimpan dan
+lewat tombol **"Kirim WA undangan"** di tab Interview. Aturan templatenya
+`src/lib/template-wa.ts` (murni, `cek:whatsapp`), disimpan di tabel
+`wa_templates` (migrasi `20260922120000_template_wa`), disusun HRD di
+**Dokumen & Form → Template WhatsApp** (`TemplateWaManager.tsx`).
+
+- **Tidak ada template yang terpilih lebih dulu, tidak ada pergiliran otomatis**
+  — keputusan HRD. Tombol WhatsApp mati sampai satu dipilih.
+- **Penanda tidak dikenal ditolak saat disimpan**, dan `{{tanggal}}` + `{{jam}}`
+  WAJIB. Nilai kosong diganti kosong (tidak dikarang) dan disebut di pratinjau.
+- **Jadwal untuk pesan dibaca dari baris sesi** (`GET …/wa-interview`), bukan
+  dari isian layar.
+- **Membuka WhatsApp dicatat sebagai "dibuka", bukan "terkirim"**, beserta
+  JUDUL template yang dipakai (disalin, karena template boleh dihapus).
+- **Tidak berversi**, beda dari naskah: pesan WA tidak tersimpan dan tidak ada
+  persetujuan yang terikat pada bunyinya. Berangkat kosong — isinya ditulis HRD.
+
 #### Memasukkan kandidat DI TAHAP TERTENTU (31 Agustus 2026)
 
 Sebagian kandidat sudah diproses di **luar** aplikasi — datang dari rekomendasi,
