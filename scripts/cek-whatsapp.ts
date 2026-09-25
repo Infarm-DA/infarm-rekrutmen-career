@@ -307,14 +307,16 @@ sama('spasi di dalam penanda diterima', periksaTemplate({ jenis: 'UNDANGAN_INTER
 // 28 Sep 2026 02.00 UTC = 09.00 WIB, Senin.
 const mulai = new Date('2026-09-28T02:00:00Z');
 sama('tanggal ditulis WIB', tanggalWib(mulai), 'Senin, 28 September 2026');
-sama('jam ditulis WIB, titik bukan titik dua', jamWib(mulai), '09.00 WIB');
+sama('jam 24 jam, titik bukan titik dua, tanpa jam berakhir', jamWib(mulai), '09.00 - Selesai');
+sama('jam sore tetap 24 jam, bukan PM', jamWib(new Date('2026-09-28T06:30:00Z')), '13.30 - Selesai');
+sama('pewawancara BUKAN penanda yang sah', periksaTemplate({ jenis: 'UNDANGAN_INTERVIEW', judul: 'T', isi: '{{tanggal}} {{jam}} {{pewawancara}}' }).some((m) => m.includes('{{pewawancara}}')), true);
 sama('lewat tengah malam UTC tetap hari WIB yang benar', tanggalWib(new Date('2026-09-27T18:30:00Z')), 'Senin, 28 September 2026');
-const data = dataUndanganInterview({ nama: 'Ainur', posisi: 'Data Analyst', mulai, menit: 60, lokasi: null, pewawancara: 'Bu Ulfa' });
+const data = dataUndanganInterview({ nama: 'Ainur', posisi: 'Data Analyst', mulai, lokasi: null });
 const hasil = isiTemplate(baik, data);
 sama(
   'penanda terisi, lokasi kosong diganti kosong (tidak dikarang)',
   hasil.teks,
-  'Halo Ainur, interview Data Analyst pada Senin, 28 September 2026 pukul 09.00 WIB di .',
+  'Halo Ainur, interview Data Analyst pada Senin, 28 September 2026 pukul 09.00 - Selesai di .',
 );
 sama('lokasi kosong dilaporkan', hasil.kosong, ['lokasi']);
 console.log('');

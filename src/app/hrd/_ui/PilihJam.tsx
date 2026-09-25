@@ -1,0 +1,62 @@
+'use client';
+
+/**
+ * Pemilih JAM 24 jam (00.00–23.55 WIB), dua dropdown (23 September 2026,
+ * permintaan HRD).
+ *
+ * Menggantikan `<input type="time">` dan bagian jam `datetime-local`: kotak
+ * bawaan peramban menampilkan AM/PM mengikuti bahasa perangkat, bukan bahasa
+ * halaman, jadi di sebagian laptop HRD jam 13.00 tampil "01:00 PM". Jam
+ * rekrutmen di aplikasi ini selalu ditulis 24 jam — "01.00" yang dibaca sebagai
+ * siang membuat kandidat datang dua belas jam meleset, dan tidak ada error yang
+ * muncul.
+ *
+ * Nilainya tetap `"HH:mm"`, bentuk yang sama dengan sebelumnya, jadi pemanggil
+ * yang menyusun `YYYY-MM-DDTHH:mm` tidak berubah.
+ */
+const JAM = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+/** Kelipatan lima menit: cukup untuk jadwal interview, dan daftarnya tetap pendek. */
+const MENIT = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0'));
+
+export default function PilihJam({
+  nilai,
+  onUbah,
+  id,
+}: {
+  /** `"HH:mm"`; kosong berarti belum dipilih. */
+  nilai: string;
+  onUbah: (nilai: string) => void;
+  id?: string;
+}) {
+  const [jam = '', menit = ''] = nilai.split(':');
+  const kelas = 'rounded border border-slate-300 px-2 py-2 text-sm';
+
+  function ubah(j: string, m: string) {
+    // Salah satu kosong = belum lengkap; jangan menyusun jam separuh yang
+    // nanti terbaca sebagai "00:00" oleh pemeriksa isian.
+    onUbah(j && m ? `${j}:${m}` : '');
+  }
+
+  return (
+    <span className="mt-1 flex items-center gap-1">
+      <select id={id} value={jam} onChange={(e) => ubah(e.target.value, menit || '00')} className={kelas}>
+        <option value="">--</option>
+        {JAM.map((j) => (
+          <option key={j} value={j}>
+            {j}
+          </option>
+        ))}
+      </select>
+      <span className="text-sm text-slate-500">.</span>
+      <select value={menit} onChange={(e) => ubah(jam || '09', e.target.value)} className={kelas}>
+        <option value="">--</option>
+        {MENIT.map((m) => (
+          <option key={m} value={m}>
+            {m}
+          </option>
+        ))}
+      </select>
+      <span className="text-xs text-slate-500">WIB</span>
+    </span>
+  );
+}

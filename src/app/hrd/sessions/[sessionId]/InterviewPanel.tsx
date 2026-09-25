@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import KonfirmasiKirim from '@/app/hrd/_ui/KonfirmasiKirim';
+import PilihJam from '@/app/hrd/_ui/PilihJam';
 
 /**
  * Jadwal interview untuk kandidat yang diputuskan lanjut.
@@ -207,14 +208,27 @@ export function InterviewPanel({
               <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="mulai">
                 Tanggal &amp; jam <span className="text-status-critical">*</span>
               </label>
-              <input
-                id="mulai"
-                type="datetime-local"
-                value={mulai}
-                onChange={(e) => setMulai(e.target.value)}
-                className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
-              />
-              <p className="mt-1 text-xs text-slate-400">Waktu Indonesia Barat (WIB).</p>
+              {/* Tanggal & jam dipisah — lihat catatan di `PilihJam`. */}
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  id="mulai"
+                  type="date"
+                  value={mulai.slice(0, 10)}
+                  onChange={(e) =>
+                    setMulai(
+                      e.target.value ? `${e.target.value}T${mulai.slice(11, 16) || '09:00'}` : '',
+                    )
+                  }
+                  className="rounded border border-slate-300 px-3 py-2 text-sm"
+                />
+                <PilihJam
+                  nilai={mulai.slice(11, 16)}
+                  onUbah={(j) =>
+                    setMulai(j && mulai.slice(0, 10) ? `${mulai.slice(0, 10)}T${j}` : '')
+                  }
+                />
+              </div>
+              <p className="mt-1 text-xs text-slate-400">Waktu Indonesia Barat (WIB), 24 jam.</p>
             </div>
 
             <div>

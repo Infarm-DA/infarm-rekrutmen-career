@@ -56,6 +56,10 @@ psikotes.
   pun; jadwalnya diisi satu per satu sesudahnya.
 - **Dokumen & Form → Template WhatsApp**: HRD menyusun template sendiri
   (penanda `{{nama}}`, `{{tanggal}}`, …). Tidak ada pergiliran otomatis.
+- **23 September:** jam dipilih dalam 24 jam (bukan AM/PM); kandidat menerima
+  "08.00 - Selesai" tanpa nama pewawancara dan tanpa perkiraan lama; pratinjau
+  pesan WA tidak bisa disunting per pengiriman — yang diubah templatenya.
+  Lampiran kalender hanya dikirim ke user, tidak lagi ke kandidat.
 - Butuh migrasi `20260922120000_template_wa` (satu tabel baru).
 - `cek:tahap` 147 · `cek:whatsapp` 71.
 

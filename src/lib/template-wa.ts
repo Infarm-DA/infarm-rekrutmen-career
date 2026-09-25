@@ -45,10 +45,8 @@ export const PENANDA_TEMPLATE = [
   { kunci: 'nama', keterangan: 'Nama kandidat' },
   { kunci: 'posisi', keterangan: 'Posisi yang dilamar' },
   { kunci: 'tanggal', keterangan: 'Hari & tanggal interview, mis. Senin, 28 September 2026' },
-  { kunci: 'jam', keterangan: 'Jam mulai, mis. 09.00 WIB' },
-  { kunci: 'durasi', keterangan: 'Perkiraan lama interview, mis. 60 menit' },
+  { kunci: 'jam', keterangan: 'Jam mulai, mis. 08.00 - Selesai' },
   { kunci: 'lokasi', keterangan: 'Tempat atau tautan rapat daring' },
-  { kunci: 'pewawancara', keterangan: 'Nama pewawancara' },
 ] as const;
 export type KunciPenanda = (typeof PENANDA_TEMPLATE)[number]['kunci'];
 
@@ -136,7 +134,18 @@ export function tanggalWib(d: Date): string {
   }).format(d);
 }
 
-/** "09.00 WIB". */
+/**
+ * "08.00 - Selesai" (23 September 2026, permintaan HRD).
+ *
+ * Kandidat menerima JAM MULAI saja, tanpa jam berakhir maupun perkiraan
+ * lamanya: wawancara yang selesai lebih lambat dari perkiraan membuat kandidat
+ * mengira jadwalnya meleset, dan yang menyebut jam berakhir sama saja dengan
+ * menjanjikannya. Perkiraan lamanya tetap ada untuk pewawancara — di surat
+ * internal dan di undangan kalendernya.
+ *
+ * Selalu 24 jam ("13.00", bukan "01.00 PM") dan selalu WIB, apa pun zona mesin
+ * yang menjalankannya.
+ */
 export function jamWib(d: Date): string {
   const j = new Intl.DateTimeFormat('id-ID', {
     hour: '2-digit',
@@ -144,25 +153,28 @@ export function jamWib(d: Date): string {
     hour12: false,
     timeZone: 'Asia/Jakarta',
   }).format(d);
-  return `${j.replace(':', '.')} WIB`;
+  return `${j.replace(':', '.')} - Selesai`;
 }
 
-/** Data penanda untuk undangan interview, dari jadwal yang tersimpan. */
+/**
+ * Data penanda untuk undangan interview, dari jadwal yang tersimpan.
+ *
+ * **Pewawancara sengaja TIDAK ada di sini** (23 September 2026, keputusan HRD):
+ * kandidat tidak perlu tahu siapa yang mewawancarainya — nama itu bisa berganti
+ * sampai hari H, dan yang terlanjur disebut jadi janji yang harus ditepati.
+ * Begitu pula perkiraan lamanya; lihat `jamWib()`.
+ */
 export function dataUndanganInterview(j: {
   nama: string | null;
   posisi: string | null;
   mulai: Date;
-  menit: number;
   lokasi: string | null;
-  pewawancara: string | null;
 }): DataTemplate {
   return {
     nama: j.nama,
     posisi: j.posisi,
     tanggal: tanggalWib(j.mulai),
     jam: jamWib(j.mulai),
-    durasi: `${j.menit} menit`,
     lokasi: j.lokasi,
-    pewawancara: j.pewawancara,
   };
 }

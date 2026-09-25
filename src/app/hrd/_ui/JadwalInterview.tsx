@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import KonfirmasiKirim from './KonfirmasiKirim';
+import PilihJam from './PilihJam';
 
 /**
  * Menjadwalkan interview satu kandidat, dari tab "Penjadwalan".
@@ -237,13 +238,24 @@ export default function JadwalInterview({
             <label className={labelIsian} htmlFor="jadwal-mulai">
               Mulai (WIB)
             </label>
-            <input
-              id="jadwal-mulai"
-              type="datetime-local"
-              value={mulai}
-              onChange={(e) => setMulai(e.target.value)}
-              className={kotak}
-            />
+            {/* Tanggal dan jam DIPISAH (23 September 2026, permintaan HRD):
+                bagian jam pada kotak `datetime-local` menampilkan AM/PM
+                mengikuti bahasa perangkat, bukan bahasa halaman. */}
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                id="jadwal-mulai"
+                type="date"
+                value={mulai.slice(0, 10)}
+                onChange={(e) =>
+                  setMulai(e.target.value ? `${e.target.value}T${mulai.slice(11, 16) || '09:00'}` : '')
+                }
+                className="rounded border border-slate-300 px-3 py-2 text-sm"
+              />
+              <PilihJam
+                nilai={mulai.slice(11, 16)}
+                onUbah={(j) => setMulai(j && mulai.slice(0, 10) ? `${mulai.slice(0, 10)}T${j}` : '')}
+              />
+            </div>
             {sudahLewat && (
               <span className="mt-1 block text-xs text-red-600">
                 Waktunya sudah lewat. Undangan untuk waktu yang sudah lewat tidak muncul di kalender

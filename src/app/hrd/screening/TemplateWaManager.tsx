@@ -26,9 +26,7 @@ const CONTOH = dataUndanganInterview({
   nama: 'Nama Kandidat',
   posisi: 'Internship Data Analyst',
   mulai: new Date('2026-09-28T02:00:00Z'),
-  menit: 60,
   lokasi: 'Kantor Infarm',
-  pewawancara: 'Nama Pewawancara',
 });
 
 type Draf = { id: string | null; judul: string; isi: string };

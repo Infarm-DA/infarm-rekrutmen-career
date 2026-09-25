@@ -15,6 +15,12 @@ import { dataUndanganInterview, isiTemplate } from '@/lib/template-wa';
  *
  * - **Tidak ada template yang terpilih lebih dulu** — keputusan HRD. Tombol
  *   WhatsApp mati sampai satu template dipilih.
+ * - **Pratinjaunya TIDAK bisa disunting di sini** (23 September 2026, keputusan
+ *   HRD). Yang berangkat persis isi template yang dipilih. Bunyi pesan memang
+ *   perlu berganti-ganti supaya nomor WhatsApp tidak diblokir, tapi tempat
+ *   mengubahnya di **pustaka template** — suntingan sekali pakai di sini tidak
+ *   tersimpan di mana pun, jadi besok pesannya kembali seperti semula dan tidak
+ *   ada yang bisa membaca bunyi mana yang sudah pernah dipakai.
  * - **Jadwalnya dibaca dari server** (`GET …/wa-interview`), bukan dari isian
  *   layar sebelumnya. Pesan yang menyebut jam berbeda dari yang tersimpan
  *   membuat kandidat datang di jam yang salah.
@@ -41,7 +47,6 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
   const [templates, setTemplates] = useState<Template[] | null>(null);
   const [galat, setGalat] = useState<string | null>(null);
   const [pilihan, setPilihan] = useState<string>('');
-  const [teks, setTeks] = useState('');
   const [nomor, setNomor] = useState('');
   const [dibuka, setDibuka] = useState(false);
 
@@ -75,24 +80,22 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
             nama: data.nama,
             posisi: data.posisi,
             mulai: new Date(data.mulai),
-            menit: data.menit,
             lokasi: data.lokasi,
-            pewawancara: data.pewawancara,
           })
         : null,
     [data],
   );
 
   const template = templates?.find((t) => t.id === pilihan) ?? null;
-  const kosong = template && isian ? isiTemplate(template.isi, isian).kosong : [];
+  const hasilIsi = template && isian ? isiTemplate(template.isi, isian) : null;
+  const teks = hasilIsi?.teks ?? '';
+  const kosong = hasilIsi?.kosong ?? [];
   const baca = nomor.trim() ? bacaNomor(nomor) : null;
   const bisa = Boolean(template && baca?.ok && teks.trim());
 
   function pilih(id: string) {
     setPilihan(id);
     setDibuka(false);
-    const t = templates?.find((x) => x.id === id);
-    setTeks(t && isian ? isiTemplate(t.isi, isian).teks : '');
   }
 
   function catat() {
@@ -168,23 +171,22 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
 
           {template && (
             <>
-              <label className="block text-xs font-medium text-slate-700">
-                Pratinjau pesan (boleh disunting sebelum dikirim)
-                <textarea
-                  value={teks}
-                  onChange={(e) => {
-                    setTeks(e.target.value);
-                    setDibuka(false);
-                  }}
-                  rows={9}
-                  className="mt-1 w-full rounded border border-brand-300 bg-brand-50 px-3 py-2 text-sm"
-                />
-              </label>
+              <p className="text-xs font-medium text-slate-700">Pesan yang akan dikirim</p>
+              <div className="whitespace-pre-wrap rounded border border-brand-300 bg-brand-50 px-3 py-2 text-sm text-slate-800">
+                {teks}
+              </div>
+              <p className="text-xs text-slate-500">
+                Bunyinya mengikuti template. Untuk mengubahnya, sunting templatenya di{' '}
+                <Link href="/hrd/screening" className="font-semibold underline">
+                  Dokumen &amp; Form → Template WhatsApp
+                </Link>{' '}
+                — supaya bunyi yang dipakai tercatat dan bisa diganti-ganti untuk semua kandidat.
+              </p>
               {kosong.length > 0 && (
                 <p className="rounded bg-amber-50 p-2.5 text-xs text-amber-900">
                   Data berikut kosong, jadi bagiannya di pesan ikut kosong:{' '}
-                  <strong>{kosong.map((k) => `{{${k}}}`).join(', ')}</strong>. Sunting kalimatnya di
-                  atas sebelum mengirim.
+                  <strong>{kosong.map((k) => `{{${k}}}`).join(', ')}</strong>. Lengkapi jadwalnya
+                  atau pilih template lain.
                 </p>
               )}
             </>

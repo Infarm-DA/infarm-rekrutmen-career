@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { bacaNomor } from '@/lib/whatsapp';
 import PanelWaInterview from './PanelWaInterview';
+import PilihJam from './PilihJam';
 
 /**
  * Jendela "Jadwalkan interview (tanpa psikotes)" untuk kandidat Lolos CV
@@ -170,11 +171,12 @@ export default function InterviewLangsung({
               <input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)}
                 className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm" />
             </label>
-            <label className="block text-xs font-medium text-slate-700">
-              Jam (WIB) <span className="text-red-600">*</span>
-              <input type="time" value={jam} onChange={(e) => setJam(e.target.value)}
-                className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm" />
-            </label>
+            <div className="text-xs font-medium text-slate-700">
+              Jam mulai <span className="text-red-600">*</span>
+              {/* Dua dropdown 24 jam, bukan <input type="time">: kotak bawaan
+                  peramban menampilkan AM/PM mengikuti bahasa perangkat. */}
+              <PilihJam nilai={jam} onUbah={setJam} />
+            </div>
             <label className="block text-xs font-medium text-slate-700">
               Perkiraan (menit)
               <input type="number" min={15} max={480} step={15} value={menit}
@@ -191,6 +193,12 @@ export default function InterviewLangsung({
             Pewawancara
             <input value={pewawancara} onChange={(e) => setPewawancara(e.target.value)}
               className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm" />
+            {/* Namanya hanya untuk pihak internal (23 September 2026, keputusan
+                HRD): kandidat tidak perlu tahu siapa yang mewawancarainya, dan
+                nama itu masih bisa berganti sampai hari H. */}
+            <span className="mt-1 block text-xs text-slate-500">
+              Hanya disebut di email untuk user; tidak dikirimkan ke kandidat.
+            </span>
           </label>
           <label className="block text-xs font-medium text-slate-700">
             Catatan di email (opsional)

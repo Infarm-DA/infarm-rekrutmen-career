@@ -5333,6 +5333,27 @@ lewat tombol **"Kirim WA undangan"** di tab Interview. Aturan templatenya
 `wa_templates` (migrasi `20260922120000_template_wa`), disusun HRD di
 **Dokumen & Form → Template WhatsApp** (`TemplateWaManager.tsx`).
 
+- **Jam 24 JAM di seluruh layar jadwal** (23 September 2026): kotak bawaan
+  peramban (`type="time"`, bagian jam `datetime-local`) menampilkan AM/PM
+  mengikuti bahasa PERANGKAT, bukan bahasa halaman — `PilihJam` menggantinya
+  dengan dua dropdown. "01.00" yang dibaca siang membuat kandidat datang dua
+  belas jam meleset, tanpa satu pun error.
+- **Kandidat menerima "08.00 - Selesai"**, tanpa jam berakhir, tanpa perkiraan
+  lama, dan **tanpa nama pewawancara** — di pesan WA maupun surat undangannya.
+  Keduanya tetap ada di surat internal dan undangan kalender pewawancara.
+  **Berkas kalender sendiri tidak lagi dikirim ke kandidat sama sekali** — satu
+  acara kalender wajib punya jam berakhir, dan itu membantah "08.00 - Selesai"
+  di badan suratnya. Kandidat juga dilepas dari daftar peserta acaranya: ia
+  tidak menerima berkasnya, jadi jawaban "Ya/Tidak" darinya tidak akan pernah
+  ada, dan nama yang tercantum tanpa bisa menjawab terbaca sebagai orang yang
+  mengabaikan undangan.
+  Penanda `{{durasi}}` dan `{{pewawancara}}` DIBUANG dari template; yang
+  memakainya ditolak saat disimpan.
+- **Pratinjau di panel kirim TIDAK bisa disunting.** Bunyi pesan memang perlu
+  berganti-ganti supaya nomor tidak diblokir, tapi tempat mengubahnya pustaka
+  template: suntingan sekali pakai tidak tersimpan di mana pun, jadi besok
+  pesannya kembali seperti semula dan tidak ada yang tahu bunyi mana yang sudah
+  dipakai.
 - **Tidak ada template yang terpilih lebih dulu, tidak ada pergiliran otomatis**
   — keputusan HRD. Tombol WhatsApp mati sampai satu dipilih.
 - **Penanda tidak dikenal ditolak saat disimpan**, dan `{{tanggal}}` + `{{jam}}`

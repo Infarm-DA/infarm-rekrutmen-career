@@ -322,7 +322,7 @@ export type HasilJadwal = {
 };
 
 /**
- * Jadwal interview: DUA surat berbeda, satu lampiran kalender yang sama.
+ * Jadwal interview: DUA surat berbeda, dan berkas kalender HANYA untuk internal.
  *
  * Kandidat menerima undangan ("kami undang Bapak/Ibu untuk interview").
  * Pewawancara dan HRD menerima pemberitahuan penugasan ("Anda dijadwalkan
@@ -405,8 +405,20 @@ export async function kirimJadwalInterview(args: {
     ? `Interview ${args.posisi} — Infarm`
     : 'Interview Rekrutmen — Infarm';
 
-  // Satu berkas jadwal untuk semua penerima. Daftar pesertanya sengaja sama
-  // persis di kedua surat supaya jawaban "Ya/Tidak" siapa pun terbaca utuh.
+  /**
+    * Berkas kalender HANYA ikut di surat internal (23 September 2026, keputusan
+    * HRD). Kandidat tidak lagi menerimanya.
+    *
+    * Sebabnya jam berakhir: satu acara kalender wajib punya jam mulai DAN jam
+    * selesai, jadi berkasnya selalu menyebutkan jam berakhir — sementara yang
+    * dikatakan ke kandidat "08.00 - Selesai", tanpa janji kapan usainya. Dua
+    * kabar yang berbeda di satu surat membuat kandidat mempercayai yang salah.
+    *
+    * Kandidat juga TIDAK lagi dicantumkan sebagai peserta: ia tidak menerima
+    * berkasnya, jadi jawaban "Ya/Tidak" darinya tidak akan pernah ada — dan
+    * nama yang tercantum tanpa pernah bisa menjawab terbaca sebagai orang yang
+    * mengabaikan undangan.
+    */
   const ics = buatIcs({
     uid: args.uid,
     revisi: args.revisi,
@@ -418,10 +430,7 @@ export async function kirimJadwalInterview(args: {
     // melihat kalender penerima, termasuk di layar yang sedang dibagikan.
     keterangan: args.catatan,
     penyelenggara: { nama: smtp.SMTP_FROM_NAME, email: smtp.SMTP_FROM_EMAIL },
-    peserta: [
-      ...(keKandidat ? [{ nama: args.nama, email: args.ke }] : []),
-      ...args.tembusan.map((email) => ({ email })),
-    ],
+    peserta: args.tembusan.map((email) => ({ email })),
   });
   const lampiran = { isi: ics, metode: 'REQUEST' as const };
 
@@ -437,11 +446,17 @@ export async function kirimJadwalInterview(args: {
    * Pada versi HTML-nya blok ini digambar sebagai tabel dua lajur, dan di situ
    * perataannya betul-betul lurus tanpa satu spasi tambahan pun.
    */
+  /**
+   * Surat KANDIDAT menyebut jam mulai saja — tanpa perkiraan lama dan tanpa
+   * nama pewawancara (23 September 2026, keputusan HRD; aturan yang sama
+   * dengan pesan WhatsApp-nya, lihat `src/lib/template-wa.ts`).
+   *
+   * Keduanya tetap ada di surat internal di bawah: yang perlu tahu berapa lama
+   * dan siapa yang mewawancarai adalah pewawancaranya sendiri.
+   */
   const rincianKandidat = [
-    `Hari & waktu: ${waktu}`,
-    `Perkiraan: ${args.menit} menit`,
+    `Hari & waktu: ${waktu} - Selesai`,
     ...(args.lokasi ? [`Tempat: ${args.lokasi}`] : []),
-    ...(args.pewawancara ? [`Bertemu: ${args.pewawancara}`] : []),
   ];
 
   const kandidat = !keKandidat ? null : await kirim({
@@ -482,14 +497,11 @@ export async function kirimJadwalInterview(args: {
             '',
           ]
         : []),
-      'Undangan ini disertai berkas jadwal. Apabila Bapak/Ibu membuka email melalui Gmail, jadwalnya dapat langsung ditambahkan ke Google Calendar lewat tombol yang muncul di atas pesan ini.',
-      '',
       'Mohon balas email ini apabila waktu tersebut berhalangan, agar dapat kami jadwalkan ulang.',
       '',
       'Hormat kami,',
       'Tim Rekrutmen Infarm',
     ].join('\n'),
-    ics: lampiran,
   });
 
   if (args.tembusan.length === 0) return { kandidat, internal: null };
