@@ -49,7 +49,21 @@ sudah jalan.
 
 ### Catatan HRD 4 September 2026 — daftar user MENGISI kotak tamu interview
 
-**Belum dikerjakan. Dicatat supaya tidak hilang.**
+**Sebagian sudah dikerjakan (22–23 September 2026), lewat jalur mode
+pencatatan:**
+
+- **"Jadwalkan interview"** di tab Lolos CV memilih penerima dari user
+  **aktif** lowongan itu (semua tercentang lebih dulu, boleh dihapus centangnya)
+  lalu menyimpannya sebagai `interviewGuests`.
+- **"Pindahkan ke Interview…"** massal menyimpan user lowongan sebagai
+  `interviewGuests` saat dipindah, jadi "Atur jadwal & kirim" sesudahnya sudah
+  terisi.
+
+Yang **belum**: kandidat yang lewat jalur **psikotes** lalu dijadwalkan dari
+tab Interview — di sana kotak tamunya masih diketik. Tautan hasilnya juga
+**belum** ikut disertakan di undangan interview; form penilaian tetap belum ada.
+
+Catatan aslinya, dan ketiga syaratnya masih berlaku:
 
 Saat HRD menjadwalkan interview, kotak alamat pewawancara (`interviewGuests`)
 **terisi sendiri dari daftar user lowongan itu** — orang yang sama, yang sudah

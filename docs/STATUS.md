@@ -3,13 +3,10 @@
 Berkas ini menjawab satu pertanyaan: **kalau saya melanjutkan besok, mulai dari
 mana?** Isinya selalu ditimpa, bukan ditumpuk — riwayatnya ada di `CHANGELOG.md`.
 
-**Terakhir diperbarui: 21 September 2026**, sesudah pekerjaan hari itu sendiri
-masuk.
-
-> Sebelum ini berkas ini berhenti di **26 Agustus 2026** — tiga minggu di
-> belakang kenyataan. Isinya disusun ulang dari `CHANGELOG.md`, `CLAUDE.md`,
-> riwayat git, dan hasil menjalankan seluruh `verify:*` & `cek:*` pada
-> 16 September 2026 — bukan disalin dari isi lamanya.
+**Terakhir diperbarui: 15 Oktober 2026.** Tidak ada perubahan kode sejak
+commit terakhir **25 September 2026** (`d285680`); pembaruan ini menyelaraskan
+dokumen dengan keadaan aplikasi, dan seluruh angka di bawah dijalankan ulang
+pada tanggal itu — bukan disalin.
 
 ---
 
@@ -19,20 +16,61 @@ Aplikasinya **sudah lengkap sebagai alur kerja**: lamaran masuk → screening �
 psikotes → ujian tulis → interview → penawaran → masuk kerja, semuanya punya
 layarnya. Lima tes aktif beserta engine penilaian dan berkas normanya.
 
+**Sejak 22 September 2026 aplikasi dipakai dalam MODE PENCATATAN** (keputusan
+HRD): supaya akun Vercel paket gratis tidak ditangguhkan, psikotes lewat
+aplikasi ditahan, dan kandidat Lolos CV dijadwalkan **langsung ke interview**
+lewat sesi tanpa tes. Undangan ke kandidat lewat **WhatsApp bertemplate**;
+email undangan + kalender ke user lowongan. Lihat `CLAUDE.md` "Lolos CV →
+langsung INTERVIEW, tanpa psikotes".
+
 Yang menghambat sekarang **bukan kode**:
 
 1. **Belum diuji ujung ke ujung terhadap database.** Ini yang terbesar.
-2. **Beberapa angka & teks psikometri masih menunggu HRD** — program sengaja
+2. **Paket hosting.** Paket gratis Vercel melarang pemakaian perusahaan dan
+   jatahnya tidak cukup untuk psikotes ±500 kandidat/bulan — itulah sebab mode
+   pencatatan. Rinciannya di Notion "Kapasitas & Kuota Supabase + Vercel".
+3. **Beberapa angka & teks psikometri masih menunggu HRD** — program sengaja
    tidak mengarangnya.
 
 ---
 
-## Yang dikerjakan belakangan (2–21 September 2026)
+## Keadaan data — dibaca dari database 15 Oktober 2026
+
+Hanya hitungan, tidak ada yang diubah.
+
+| Yang dihitung | Angka |
+|---|---|
+| Lamaran tercatat | **1.938** (Agustus 15 · September 1.873 · Oktober 50, menurut tanggal masuk) |
+| Sesi tes kandidat sungguhan | **2** — satu di antaranya **sesi tanpa tes** (jalur interview langsung) |
+| Sesi simulasi HRD | 38 |
+| Template WhatsApp | **2** (rencananya 5) |
+| User departemen terdaftar di lowongan | 6 |
+| Migrasi | 32, **seluruhnya sudah terpasang** di database (`prisma migrate status`) |
+| Ukuran database | **22 MB** dari jatah gratis 500 MB |
+
+Angka sesi menegaskan mode pencatatan: psikotes nyaris belum dipakai kandidat
+sungguhan, jadi seluruh jalur tes **belum pernah teruji oleh pemakaian nyata**.
+
+**Video instruksi:** keenam kunci di `prisma/data/video-youtube.json` sekarang
+**kosong**. Tautan `cfit-pembuka` yang sempat terisi video uji coba (22 Sep)
+dikosongkan 15 Oktober atas permintaan HRD, supaya video pembuka CFIT kembali
+ke **berkas Supabase Storage `cfit/pembuka.mp4`** — video yang dipakai sebelum
+YouTube. Berlaku setelah deploy. Keberadaan berkasnya belum bisa dipastikan
+dari komputer pengembang (`SUPABASE_*` tidak ada di `.env` lokal) — periksa
+dari layar petunjuk CFIT di simulasi HRD; kalau berkasnya tidak ada, layar itu
+tampil tanpa video, bukan error.
+
+---
+
+## Yang dikerjakan belakangan (2–25 September 2026)
 
 Rinciannya di `CHANGELOG.md`; yang di sini cuma bentuk kasarnya.
 
 | Tanggal | Isinya |
 |---|---|
+| **25 Sep** | Jam dipilih **24 jam** di seluruh layar jadwal (`PilihJam`) · kandidat menerima "08.00 - Selesai" **tanpa nama pewawancara & tanpa berkas kalender** · pratinjau WA tidak bisa disunting per pengiriman |
+| **23 Sep** | **Lolos CV langsung ke interview** (sesi tanpa tes) · tindakan massal **"Pindahkan ke Interview"** tanpa jadwal & tanpa surat · **Template WhatsApp** di Dokumen & Form + panel kirim WA undangan · migrasi `20260922120000_template_wa` |
+| **22 Sep** | **Video instruksi bisa dari YouTube** · tolak massal **tiga sekaligus** + penahan meninggalkan halaman · **"Tidak lolos" di tab Lolos CV & Psikotes** (Psikotes hanya yang belum menyentuh link tesnya) |
 | **21 Sep** | **Tindak lanjut masukan uji coba psikotes**: perbesar gambar CFIT, nomor soal belum lengkap di penegasan CFIT, tolak mode gelap paksa, panel informasi di atas (ponsel), "kerjakan berurutan", halaman selesai lebih meyakinkan |
 | **17 Sep** | **Naskah interpretasi Kraepelin diganti** dengan versi HRD terbaru — dua kejanggalan lama ikut beres |
 | **16 Sep** | **Kirim hasil ke user untuk beberapa kandidat sekaligus** (tab Psikotes) · dokumentasi disegarkan · duplikat `src/` dibuang · DMARC & batas kirim hosting tercatat |
@@ -45,13 +83,14 @@ Rinciannya di `CHANGELOG.md`; yang di sini cuma bentuk kasarnya.
 | **4 Sep** | **Hasil tes dikirim ke user departemen tanpa login** (`/u/…`) · nama tes disamarkan di layar kandidat · formulir data diri kandidat · tanggal lamaran dibaca sebagai WIB |
 | **2 Sep** | CFIT klasifikasi minta dua huruf · Kraepelin tombol kirim dibuang |
 
-**Lima migrasi masuk** sesudah 26 Agustus: `20260829120000_jenis_tautan`,
+**Enam migrasi masuk** sesudah 26 Agustus: `20260829120000_jenis_tautan`,
 `20260831160000_sumber_lamaran`, `20260904120000_tautan_hasil_user`,
-`20260907120000_sesi_simulasi`, `20260915120000_lamaran_dibuka`.
+`20260907120000_sesi_simulasi`, `20260915120000_lamaran_dibuka`,
+`20260922120000_template_wa`. Semuanya sudah terpasang di database.
 
 ---
 
-## Keadaan pemeriksaan — dijalankan 16 September 2026
+## Keadaan pemeriksaan — dijalankan 15 Oktober 2026
 
 Seluruhnya dijalankan ulang, bukan disalin dari catatan lama.
 
@@ -65,12 +104,12 @@ verify:kraepelin           31 lolos, 0 gagal
 verify:kraepelin-grid     220 lolos, 0 gagal
 verify:cfit               150 lolos, 0 gagal
 
-cek:tahap                 143 lolos, 0 gagal
+cek:tahap                 147 lolos, 0 gagal
 cek:subjek                 30 lolos, 0 gagal
 cek:jadwal                semua lolos
 cek:lowongan               54 lolos, 0 gagal
 cek:screening             200 lolos, 0 gagal
-cek:whatsapp               59 lolos, 0 gagal
+cek:whatsapp               73 lolos, 0 gagal
 cek:naskah                 52 lolos, 0 gagal
 cek:sesi                   28 lolos, 0 gagal
 cek:hasil                  65 lolos, 0 gagal
@@ -80,15 +119,15 @@ cek:undangan               34 lolos, 0 gagal
 cek:hasil-user             73 lolos, 0 gagal
 cek:surat                  21 lolos, 0 gagal
 cek:simulasi               45 lolos, 0 gagal
-cek:video                  29 lolos, 0 gagal
+cek:video                  52 lolos, 0 gagal
 cek:papi-norms            bentuk tabelnya lolos
-
-cek:akun                  membaca database — tidak ada akun berpassword bawaan
 ```
 
-Delapan belas `cek:*` menghasilkan **924 pemeriksaan bernomor**, di samping
-keenam `verify:*`. `cek:mail` tidak ikut dijalankan: ia mengirim surat percobaan
-sungguhan, jadi hanya dipanggil saat diminta.
+Tujuh belas `cek:*` tanpa database menghasilkan **997 pemeriksaan bernomor**, di
+samping keenam `verify:*`. Yang bertambah sejak 16 September: `cek:tahap` (+4,
+sesi tanpa tes), `cek:whatsapp` (+14, template WA), `cek:video` (+23, YouTube).
+`cek:akun` (membaca database) dan `cek:mail` (mengirim surat sungguhan) tidak
+ikut dijalankan kali ini.
 
 **Semuanya dijalankan tiap sesi, bukan hanya yang disentuh.** Beberapa saling
 menyeret: `cek:tahap` membaca `tabLamaranLabel` langsung, `cek:sesi` menyentuh
@@ -109,8 +148,14 @@ dikerjakan**. Sementara itu aplikasinya bertambah tiga minggu lagi, jadi yang
 belum teruji sekarang lebih banyak, bukan lebih sedikit.
 
 `cek:*` dan `verify:*` hanya menguji fungsi murni. Apa pun yang menyentuh
-database — seluruh alur screening, lima belas tab, buka kembali sesi, pengiriman
-surat, video dari Supabase — **belum punya pengaman otomatis sama sekali**.
+database — seluruh alur screening, sebelas tab Progress rekrutmen, buka kembali
+sesi, pengiriman surat, video — **belum punya pengaman otomatis sama sekali**.
+
+Karena mode pencatatan sedang berjalan, yang **paling dipakai sekarang** dan
+paling layak diuji lebih dulu adalah jalur barunya: **Jadwalkan interview** dari
+tab Lolos CV, **Pindahkan ke Interview** massal, **template & panel WhatsApp**,
+dan **"Tidak lolos"** di tab Lolos CV/Psikotes. Butirnya bagian **IL** di
+`uji-manual.md` (ditambahkan 15 Oktober 2026).
 
 Daftar ujinya di `uji-manual.md`: bagian **K** (form screening), **L** (Progress
 rekrutmen), **M** (CFIT), serta **KL/KP** (Lowongan & Pemetaan).
@@ -124,6 +169,9 @@ Yang **belum punya butir uji sama sekali**, dan perlu ditambahkan lebih dulu:
 - **Kraepelin v3 & kotak v2** terhadap pengerjaan sungguhan
 - **Penanda CV yang sudah dibuka** (15 Sep)
 
+- **Video dari YouTube** (22 Sep) di layar kandidat — `cek:video` hanya
+  memeriksa bentuk tautannya
+
 **Kirim hasil massal (16 Sep) sudah punya butirnya** — bagian **LH** di
 `uji-manual.md`, 18 butir, dan ia yang paling siap dijalankan lebih dulu:
 butir-butirnya berdiri sendiri dan cukup memakai satu alamat email milik
@@ -134,7 +182,13 @@ sendiri sebagai user lowongan.
 **Kirim pembatalan jadwal interview** (C2 pada `rencana-pengembangan.md`).
 Kemampuannya **sudah ada** di `src/lib/kalender.ts` (`dibatalkan` →
 `METHOD:CANCEL`), tetapi belum ada satu pun tempat di aplikasi yang
-memanggilnya. Tanpa itu kandidat datang ke interview yang sudah batal.
+memanggilnya. Tanpa itu kandidat datang ke interview yang sudah batal. Di mode
+pencatatan ini makin penting: hampir semua kandidat sekarang melewati jalur
+interview.
+
+**Keterangan tab Lolos CV masih berbunyi "Langkah berikutnya: kirim link
+psikotes"** (`tabLamaranLabel` di `src/lib/labels.ts`), padahal tombol utama
+tab itu sekarang "Jadwalkan interview". Satu kalimat, belum disunting.
 
 ---
 
@@ -142,6 +196,9 @@ memanggilnya. Tanpa itu kandidat datang ke interview yang sudah batal.
 
 | Yang ditunggu | Akibatnya selama belum ada |
 |---|---|
+| **Keputusan paket hosting** (Vercel Pro ± Supabase Pro, ±$45/bulan) | psikotes tetap ditahan; paket gratis Vercel melanggar aturan pemakaian komersial dan bisa dihentikan kapan saja |
+| **Enam tautan video YouTube** | belum ada satu pun; selama kosong, video diambil dari Supabase Storage (kalau berkasnya ada) |
+| **Template WhatsApp** — baru 2 dari rencana 5 | pesan undangan interview kurang bervariasi; nomor HRD lebih berisiko diblokir |
 | **40 dari 60 teks deskripsi hasil PAPI** | rentang yang kosong dilaporkan apa adanya, tidak dipinjami teks lain |
 | **Dua kombinasi tanda DISC** yang belum tercakup 40 rumus | profilnya tidak ditentukan, ditampilkan sebagai celah |
 | **130 soal Kraepelin yang asli** | yang dipakai sekarang angka acak berbenih tetap; begitu lembar aslinya ada, keputusan "acak atau pakai lembar asli" harus diambil ulang |
@@ -162,7 +219,7 @@ sebabnya:
 | Yang ditunda | Sebabnya |
 |---|---|
 | **Penyimpanan berkas CV** | dilewati atas keputusan HRD 24 Agu 2026. Ikutannya: CV masih diambil dari mailbox saat diunduh — **email lamaran tidak boleh dihapus** — dan tahap offering ikut terkunci, karena kandidat perlu mengunggah dokumen bertanda tangan |
-| **Masuk di tahap interview / offering** | menuntut sesi tes bisa berdiri tanpa tes sama sekali; menyentuh `tahap.ts`. Keputusan HRD 31 Agu 2026: tunggu sampai ada kandidat yang benar-benar membutuhkannya |
+| **Masuk di tahap interview / offering** lewat formulir Input lamaran | sesi tanpa tes **sudah ada** sejak 23 Sep (jalur "Jadwalkan interview"), jadi hambatan teknis utamanya sudah hilang — yang belum hanya pilihannya di formulir Ketik manual. Kandidat seperti itu sekarang dimasukkan di tahap Lolos CV lalu dijadwalkan |
 | **Tautan pewawancara** | rancangannya utuh di `rencana-tautan-pewawancara.md`; empat pertanyaan di bagian akhirnya **belum dijawab HRD**. Sekarang tinggal menempel pada tautan hasil-ke-user yang sudah ada |
 | **Panel jadwal/hasil/penawaran jadi jendela mengambang** | pekerjaan tampilan; tab 10–12 masih mengarah ke halaman sesi, dan panelnya memang sudah ada di sana |
 | **Migrasi melepas `@unique` pada `TestDefinition.code`** | selama belum, kebijakan "bank soal berversi" tidak bisa benar-benar dijalankan — dua bentuk Kraepelin terpaksa memakai dua **kode**, bukan dua versi |
@@ -266,7 +323,10 @@ tiga minggu kemarin tidak dijalankan siapa pun.
 | `src/lib/hasil-user.ts` | tautan hasil ke user departemen |
 | `src/lib/screening.ts` · `screening-link.ts` · `screening-store.ts` | pustaka naskah & form, tautan, jawaban |
 | `src/lib/whatsapp.ts` · `naskah-undangan.ts` | `bacaNomor()`, naskah WA & email — MURNI |
-| `src/lib/masuk-tahap.ts` · `lamaran-aksi.ts` | memasukkan kandidat di tahap tertentu |
+| `src/lib/masuk-tahap.ts` · `lamaran-aksi.ts` | memasukkan kandidat di tahap tertentu; `jadwalkanInterviewLangsung()` & `pindahKeInterview()` |
+| `src/lib/template-wa.ts` · `template-wa-store.ts` | template WhatsApp (aturan murni & penyimpanannya) |
+| `src/app/hrd/_ui/InterviewLangsung.tsx` · `PanelWaInterview.tsx` · `PilihJam.tsx` | jendela jadwal interview langsung, panel kirim WA, pemilih jam 24 jam |
+| `src/lib/video-youtube.ts` · `src/app/_ui/PemutarVideo.tsx` | tautan YouTube video instruksi & pemutarnya |
 | `src/app/hrd/_ui/Modal.tsx` · `ProfilHasil.tsx` | jendela mengambang & kartu hasil bersama |
 
 ---
@@ -276,8 +336,8 @@ tiga minggu kemarin tidak dijalankan siapa pun.
 - **`next build` mematikan `npm run dev` yang sedang berjalan.** Keduanya
   memakai `.next/` yang sama, dan dev tidak pulih sendiri — setiap halaman jadi
   500. Mudah dikira temuan uji.
-- **`.env` hanya dibaca dari akar repo.** `src/.env.example` ada di sana dan itu
-  menyesatkan.
+- **`.env` hanya dibaca dari akar repo.** `src/.env.example` sudah dibuang
+  bersama duplikat lainnya (16 Sep), jadi jangan membuat `src/.env`.
 - **Objek `select` Prisma yang ditulis sebagai variabel tidak diperiksa
   TypeScript.** Tulis `satisfies Prisma.XxxSelect`; kalau tidak, kolom yang sudah
   dihapus lolos typecheck lalu gagal di layar **kandidat**.

@@ -12,6 +12,13 @@ data. **Tabel database hampir selalu tidak berubah** — satu pengecualian sejau
 ini, `attempt_sections` untuk CFIT, dan sebabnya bukan bentuk soalnya melainkan
 bentuk waktunya (tiap bagian dimulai kandidat sendiri setelah menonton video).
 
+Di luar tes, aplikasinya mencatat seluruh perjalanan pelamar: lamaran masuk →
+screening → psikotes → ujian tulis → interview → penawaran → masuk kerja.
+**Sejak 22 September 2026 dipakai dalam mode pencatatan** — psikotes ditahan
+selama paket hosting masih gratis, dan kandidat Lolos CV bisa dijadwalkan
+langsung ke interview (sesi tanpa tes, undangan WhatsApp bertemplate). Keadaan
+terkini ada di [docs/STATUS.md](docs/STATUS.md).
+
 ## Setup
 
 Database memakai **Supabase**. Ambil dua alamat koneksi dari tombol *Connect*
@@ -204,7 +211,8 @@ prisma/
   seed.ts                  admin + definisi keenam test (tanpa item bank)
   data/                    SELURUH data psikometri — CSV/TXT/JSON, bukan kode
   data/cfit/               50 gambar soal CFIT (01.jpg..50.jpg) — SENGAJA bukan di public/
-  data/cfit-video/         video instruksi tiap bagian CFIT — idem, dan masih kosong
+  data/cfit-video/         cara lama video instruksi — tidak dibaca lagi (lihat "Video instruksi")
+  data/video-youtube.json  tautan YouTube keenam video instruksi
   import-*.ts              validator + importer per modul
 src/
   middleware.ts            proteksi /hrd/** dan /api/hrd/**
@@ -232,7 +240,11 @@ src/
       cfit.ts              engine CFIT v1 (jumlah benar -> IQ)
     cfit.ts                aturan bentuk CFIT: bagian, jendela waktu — MURNI
     cfit-gambar.ts         pembaca berkas gambar soal (Node runtime, bukan public/)
-    cfit-video.ts          pembaca berkas video instruksi (idem)
+    cfit-video.ts          pembaca berkas video cara lama — tidak dipakai layar maupun route
+    video-youtube.ts       tautan YouTube video instruksi — MURNI (cek:video)
+    video-instruksi.ts     aturan video Supabase — MURNI; video-storage.ts penghubungnya
+    template-wa.ts         template WhatsApp undangan interview — MURNI (cek:whatsapp)
+    lamaran-aksi.ts        lolos CV, buat link tes, interview langsung, pindah ke interview
   app/
     t/[token]/             halaman kandidat (tanpa login) + runner per modul
     hrd/                   dashboard HRD (butuh login) + tampilan hasil per modul
@@ -596,27 +608,31 @@ jangan mengurangi lamanya bagian.
 
 #### Video instruksi
 
-Kolom `video` di `cfit-bagian.csv`, berisi nama berkas di
-`prisma/data/cfit-video/`. **Sekarang masih kosong** — videonya belum ada, dan
-layar instruksinya tetap muncul serta tetap menunggu tombol Mulai ditekan, hanya
-tanpa videonya.
+**Diperbarui 15 Oktober 2026** — cara lama (berkas di `prisma/data/cfit-video/`,
+dikirim lewat server) sudah tidak dipakai layar maupun route.
 
-Dilayani dari server sendiri, **bukan ditanam dari YouTube**. Alasannya sama
-seperti font Montserrat yang berkasnya ikut terbit alih-alih dimuat dari Google:
-halaman kandidat tidak melakukan satu pun permintaan ke server luar. Video yang
-ditanam dari YouTube berarti setiap pelamar dikirim ke Google beserta alamat
-halaman tesnya — dan alamat itu memuat tanda tangan sesinya. Kalau HRD lebih suka
-YouTube, itu keputusan yang perlu dibicarakan lebih dulu.
+Enam video: pembuka CFIT, empat bagian CFIT, dan petunjuk Kraepelin kotak.
+Urutan sumbernya:
 
-Batasan yang dipilih sadar: berkasnya dibaca seluruhnya ke memori, **tanpa
-dukungan `Range`**, jadi peramban tidak bisa melompat ke tengah video dan
-berkasnya harus kecil. Video instruksi hanya diputar dari awal sampai habis.
-Kalau nanti besar (lebih dari beberapa puluh MB), yang benar bukan menambal
-fungsinya melainkan memindahkannya ke penyimpanan yang memang melayani video.
+| Urutan | Sumber | Diatur di |
+|---|---|---|
+| 1 | **YouTube** "Tidak publik", lewat `youtube-nocookie.com` (sejak 22 Sep 2026) | `prisma/data/video-youtube.json` — lalu `npm run cek:video` dan deploy |
+| 2 | **Supabase Storage**, bucket privat `video-instruksi` (sejak 14 Sep 2026) | diunggah HRD lewat dashboard Supabase; `npm run periksa:video` |
+| 3 | tanpa video | layar instruksi tetap tampil dan tetap menunggu tombol Mulai |
 
-Importer **menolak** nama video yang berkasnya tidak ada: nama yang tertulis
-tanpa berkasnya tampil sebagai pemutar video yang gagal memuat, dan kandidat akan
-mengira jaringannya sendiri yang bermasalah lalu menunggu.
+Pindah ke YouTube karena kuota: video di Supabase menghabiskan jatah kiriman
+gratis sebelum kandidat ke-60, dan database ikut dibatasi bersamanya. Ongkos yang
+diterima: data teknis peserta (IP, perangkat) sampai ke Google; alamat halaman
+tes **tidak** (`referrerPolicy="strict-origin"`). Video CFIT wajib memakai soal
+contoh. Rinciannya di [CLAUDE.md](CLAUDE.md) "Video instruksi lewat YouTube
+lebih dulu".
+
+**Keadaan 15 Oktober 2026:** keenam kunci **kosong** — tautan uji coba pada
+`cfit-pembuka` dikosongkan, jadi seluruh video kembali diambil dari Supabase
+Storage (berlaku setelah deploy).
+
+Kolom `video` di `cfit-bagian.csv` masih diperiksa importer tapi tidak dibaca
+lagi oleh apa pun — biarkan kosong.
 
 ### Sebagian soal punya DUA kunci, dan keduanya harus dijawab
 
@@ -670,13 +686,14 @@ bisa dibuka lewat route yang memeriksa izin:
 | Route | Untuk | Penjagaan |
 |---|---|---|
 | `GET …/attempt/[attemptId]/gambar/[nomor]` | kandidat | token sah + attempt milik sesi itu + soal ada di bank soalnya |
-| `GET …/attempt/[attemptId]/video/[nama]` | kandidat | idem, **dan** nama berkasnya harus tertulis di config test itu |
+| `GET …/attempt/[attemptId]/video/[nama]` | kandidat | idem, **dan** kuncinya harus ada di daftar tertutup video test itu; dijawab dengan pengalihan (307) ke tautan tertanda Supabase, bukan berkasnya |
 | `POST …/attempt/[attemptId]/bagian/[nomor]` | kandidat | idem + aturan urutan bagian |
 | `GET /api/hrd/cfit/gambar/[nomor]` | HRD | middleware + `getApiHrdUser()` |
 
-Pada route video, mencocokkan nama ke config **bukan** kehati-hatian berlebih:
-tanpa itu, apa pun yang berakhiran `.mp4` di folder itu bisa diminta siapa saja
-yang punya satu token sah.
+Pada route video, mencocokkan kunci ke daftar tertutup **bukan** kehati-hatian
+berlebih: tanpa itu, berkas apa pun di bucket bisa diminta siapa saja yang punya
+satu token sah. Video yang diputar dari YouTube tidak lewat route ini sama
+sekali.
 
 Sebelumnya berkas-berkas itu ada di `public/CFIT/` **dengan kunci jawaban pada
 nama berkasnya** (`14 B E.jpg`), dan apa pun di `public/` terbit ke internet
@@ -817,7 +834,7 @@ Pekerjaan aplikasi:
   [docs/acuan-teknis.md](docs/acuan-teknis.md) Bagian A.
 
 **Yang paling menghambat sekarang bukan salah satu di atas, melainkan
-pengujian:** seluruh yang menyentuh database — alur screening, lima belas tab
+pengujian:** seluruh yang menyentuh database — alur screening, sebelas tab
 Progress rekrutmen, simulasi, hasil ke user, video Supabase — belum pernah
 dijalankan ujung ke ujung. `verify:*` dan `cek:*` hanya menguji fungsi murni.
 Daftar ujinya di [docs/uji-manual.md](docs/uji-manual.md); potret keadaannya di

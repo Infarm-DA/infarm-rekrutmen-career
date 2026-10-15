@@ -8,6 +8,9 @@ Penanda: ✅ selesai · 🔄 sedang berjalan · ⬜ belum dimulai · 🟡 menung
 Item yang selesai **tidak dihapus**, cukup ditandai — supaya jelas apa yang
 sudah pernah dikerjakan dan tidak diusulkan ulang.
 
+**Diselaraskan 15 Oktober 2026.** Pekerjaan terbaru ada di bagian "Mode
+pencatatan" dan "Yang muncul dari sesi September" di ekor berkas.
+
 ---
 
 ## Bagian A — Alur rekrutmen ujung ke ujung
@@ -48,7 +51,10 @@ tabnya disusun ulang, dan tombolnya dirapikan jadi satu tindakan utama per tab.
 - ✅ Nama halaman & menu jadi **Progress rekrutmen**; alamatnya tetap
   `/hrd/lamaran` supaya tautan yang sudah disalin orang tidak putus
 - ✅ **Lima belas tab** (rencana menyebut 13; baris ke-13 pada tabelnya memuat
-  dua tab, dan Tunda disebut di prosanya — hitungannya di `CLAUDE.md`)
+  dua tab, dan Tunda disebut di prosanya — hitungannya di `CLAUDE.md`).
+  **Sejak 29 Agu 2026 tinggal SEBELAS** — delapan tab perjalanan + Cadangan,
+  Mengundurkan diri, Tidak lolos (commit `bf2cf22`, `7222216`); daftar yang
+  berlaku ada di `tabLamaranLabel`, `src/lib/labels.ts`
 - ✅ `SETELAH_TES` dibuang, pecah jadi `PENJADWALAN` · `HASIL_INTERVIEW` ·
   `OFFERING` · `FORM_OFFERING` · `MENGUNDURKAN_DIRI`
 - ✅ Tab 9 terisi **sendiri** begitu jadwal interview lewat — tidak ada tombol
@@ -632,8 +638,17 @@ surat gagal.
 - ✅ Tindakan massal "Pindahkan ke Interview" (tanpa jadwal, tanpa surat)
 - ✅ WA ke kandidat lewat template HRD + pratinjau; "Kirim WA undangan" di tab Interview
 - ✅ Tab "Template WhatsApp" di Dokumen & Form
-- 🟡 HRD menyusun 5 template di Dokumen & Form → Template WhatsApp
-- ⬜ Menjalankan migrasi `20260922120000_template_wa` di database produksi
+- ✅ (25 Sep) Jam 24 jam di seluruh layar jadwal; kandidat menerima "08.00 -
+  Selesai" tanpa nama pewawancara dan tanpa berkas kalender
+- 🟡 HRD menyusun 5 template di Dokumen & Form → Template WhatsApp — **baru 2
+  tersimpan** (dihitung dari database 15 Okt 2026)
+- ✅ Migrasi `20260922120000_template_wa` sudah terpasang di database produksi
+  (`prisma migrate status` 15 Okt 2026: 32 migrasi, semuanya terpasang)
+- ⬜ Keterangan tab Lolos CV masih "Langkah berikutnya: kirim link psikotes"
+  (`tabLamaranLabel` di `src/lib/labels.ts`) — belum mengikuti tombol utama baru
+- ⬜ **Belum diuji terhadap database** — butirnya bagian **IL** di `uji-manual.md`
+- ⬜ Pilihan "Interview" di formulir Input lamaran → Ketik manual — sesi tanpa
+  tes sudah ada, jadi kini tinggal pekerjaan layar. Belum diminta
 
 ### Masukan uji coba psikotes 15 Sep — tindak lanjut 21 Sep 2026
 
@@ -648,7 +663,7 @@ Sumbernya halaman Notion "Masukan Uji Coba Psikotes — 15 September 2026".
 - ✅ Permintaan tidak keluar-masuk aplikasi (no. 11) & kerjakan berurutan (no. 14)
 - 🟡 Penjelasan tombol PINDAH & contoh bergambar Kraepelin (no. 1, 7) — menunggu mbak Ulfa
 - ✅ Logo "infarm.id Career" di halaman kandidat (no. 13) — `public/logo-karier.png`
-- ✅ Video instruksi bisa dari YouTube (21 Sep) — 🟡 menunggu 6 tautan dari HRD. **`cfit-pembuka` sementara berisi video UJI COBA** (bukan CFIT, 22 Sep) — ganti atau kosongkan sebelum dipakai kandidat
+- ✅ Video instruksi bisa dari YouTube (21 Sep) — 🟡 menunggu 6 tautan dari HRD. ✅ (15 Okt) tautan uji coba di `cfit-pembuka` **dikosongkan** — video pembuka kembali ke berkas Supabase Storage
 - Tidak dikerjakan, sesuai tanggapan HRD: timer (no. 3–4), instruksi di atas
   soal CFIT (no. 6), foto/kamera (no. 12)
 
@@ -674,8 +689,12 @@ Menggantikan seluruh `BATAS_BARU` / `BATAS_PROSES` / `BATAS_BARIS_CORONG`.
 
 ### Yang muncul dari sesi September dan belum dikerjakan
 
-- ⬜ **Butir uji untuk yang baru** di `uji-manual.md`: simulasi, hasil ke user,
-  video Supabase, Kraepelin v3/kotak v2, penanda CV dibuka
+- 🔄 **Butir uji untuk yang baru** di `uji-manual.md` — jalur interview
+  langsung, template WA, dan tidak lolos di Lolos CV/Psikotes **sudah**
+  (bagian IL, 15 Okt 2026); simulasi, hasil ke user, video Supabase/YouTube,
+  Kraepelin v3/kotak v2, penanda CV dibuka **belum**
+- ⬜ **Keputusan paket hosting** (HRD) — selama paket gratis, psikotes ditahan
+  (mode pencatatan sejak 22 Sep 2026)
 - ⬜ **Kirim pembatalan jadwal interview** (C2) — kemampuannya sudah ada di
   `src/lib/kalender.ts`, tombolnya belum disambungkan. **Paling mendesak**
 - ⬜ Memindahkan penanda urutan "terakhir dibuka" ke tab lain selain Lolos CV —

@@ -13,6 +13,10 @@ satu link kandidat yang berisi ketiga test.
 Bagian **A**, **B**, dan **E** paling penting — dua yang pertama karena menyangkut
 data kandidat, yang terakhir karena menyangkut siapa yang boleh masuk.
 
+**Sejak 22 September 2026 (mode pencatatan)** bagian **IL** — interview
+langsung, template WhatsApp, tidak lolos — adalah jalur yang paling sering
+dipakai, jadi layak didahulukan.
+
 ---
 
 ## A · Skor dihitung otomatis saat submit
@@ -553,8 +557,12 @@ Belum pernah dijalankan. **Jalankan migrasinya dulu** — tanpa `LOLOS_CV`, tomb
 ### Tab
 
 - [ ] **L1** Buka `/hrd/lamaran`. Judul halamannya **Progress rekrutmen** (menunya
-      juga), ada **lima belas tab** dengan angkanya masing-masing, dan tab yang
-      **menunggu HRD** diberi titik hijau.
+      juga), ada **delapan tab** berjajar dengan angkanya masing-masing — dan
+      **tiga tab tertutup** (Cadangan, Mengundurkan diri, Tidak lolos) di
+      belakang satu tombol — dan tab yang **menunggu HRD** diberi titik hijau.
+      *(Diperbarui 15 Okt 2026: sejak 29 Agustus tabnya sebelas, bukan lima
+      belas. Sebagian butir L di bawah masih menyebut nama tab lama seperti
+      "Siap kirim tes" atau "Form masuk" — bacalah menurut tab sekarang.)*
 - [ ] **L1b** Di bawah bilah tab ada **satu kalimat keterangan** yang berganti tiap
       kali tab dipindah.
 - [ ] **L2** Jumlahkan angka seluruh tab → hasilnya **sama dengan jumlah lamaran yang
@@ -894,6 +902,93 @@ Ditambahkan 16 September 2026. Belum pernah dijalankan.
       terkirim**. Kirim ulang dari sana memakai **tautan yang sama**.
 - [ ] **LH18** Panel per-kandidat di dalam jendela **"Tinjau hasil"** masih ada
       dan masih bekerja seperti sebelumnya — jalur massal tidak menggantikannya.
+
+---
+
+## IL · Mode pencatatan: interview langsung, template WA, tidak lolos
+
+Ditambahkan 15 Oktober 2026 untuk pekerjaan 22–25 September. Belum pernah
+dijalankan. **Ini jalur yang paling dipakai sekarang**, jadi jalankan lebih dulu
+daripada bagian lain yang belum teruji.
+
+> **Aplikasi berisi pelamar sungguhan.** Uji memakai lamaran buatan sendiri
+> (Input lamaran → Ketik manual, tahap Lolos CV, email & nomor milik Anda), dan
+> tambahkan **alamat Anda sendiri** sebagai satu-satunya user pada lowongan uji.
+> Jangan mencentang user departemen yang sebenarnya.
+
+### Template WhatsApp
+
+- [ ] **IL1** Dokumen & Form → sub-tab **Template WhatsApp** ada. Tambah template
+      tanpa `{{tanggal}}` → **ditolak**, pesannya menyebut penanda yang kurang.
+- [ ] **IL2** Tulis `{{durasi}}` atau `{{pewawancara}}` → **ditolak** sebagai
+      penanda tidak dikenal, dan pesannya menyebut penanda yang boleh dipakai.
+- [ ] **IL3** Template yang benar tersimpan, bisa disunting, dan bisa dihapus.
+
+### Jadwalkan interview — satu kandidat
+
+- [ ] **IL4** Tab **Lolos CV**: tombol utama baris berbunyi **"Jadwalkan
+      interview"**; "Kirim link tes" tetap ada sebagai tombol kedua.
+- [ ] **IL5** Pada lamaran yang **belum dipetakan** ke lowongan → jendela menyebut
+      itu dan meminta menetapkan lowongannya dulu.
+- [ ] **IL6** Pemilih jam berupa **dua kotak 24 jam**, tidak ada AM/PM — periksa
+      juga di HP yang bahasanya Inggris.
+- [ ] **IL7** User lowongan **seluruhnya tercentang** lebih dulu; kotak "Kirim
+      juga undangan lewat email ke kandidat" **tidak** tercentang.
+- [ ] **IL8** Simpan dengan email ke user → muncul penegasan yang menyebut
+      penerimanya. Kotak masuk user: undangan **berisi nama pewawancara, jam
+      berakhir, dan berkas kalender**, berbunyi "kandidat dikabari secara
+      terpisah".
+- [ ] **IL9** Jendela berganti ke **Kirim undangan lewat WhatsApp**. Tidak ada
+      template yang terpilih; tombol WhatsApp **mati** sampai satu dipilih.
+- [ ] **IL10** Pratinjau terisi nama, posisi, tanggal, dan jam **"HH.MM -
+      Selesai"**; pratinjaunya **tidak bisa disunting**. Lokasi yang dikosongkan
+      disebut di bawah pratinjau.
+- [ ] **IL11** **Buka WhatsApp** membuka chat ke nomor yang benar dengan pesan
+      yang sama persis dengan pratinjau.
+- [ ] **IL12** Kandidat pindah ke tab **Interview & form**, dan **tidak** nyangkut
+      di Tes teknis walau lowongannya punya ujian tulis.
+- [ ] **IL13** Ulangi dengan kotak email kandidat **dicentang** → kandidat
+      menerima surat **tanpa nama pewawancara, tanpa jam berakhir, tanpa berkas
+      kalender**.
+- [ ] **IL14** Tab Interview → **Kirim WA undangan** pada kandidat itu membuka
+      panel template yang sama, dengan jadwal yang tersimpan.
+- [ ] **IL15** Ubah jadwalnya lewat **Atur jadwal & kirim** pada kandidat yang
+      di IL4–IL12 **tidak** dicentang email-nya → kandidat **tidak** menerima
+      email apa pun; user menerima perubahan jadwal.
+
+### Pindahkan ke Interview — massal
+
+- [ ] **IL16** Centang dua lamaran uji di tab Lolos CV → tindakan massal
+      **"Pindahkan ke Interview…"** → keduanya pindah ke tab Interview **tanpa
+      tanggal**, dan **tidak ada satu surat pun** yang berangkat.
+- [ ] **IL17** Pada salah satunya, **Atur jadwal & kirim** → kotak tamu sudah
+      terisi alamat user lowongan, tidak perlu diketik ulang.
+- [ ] **IL18** Lamaran yang belum dipetakan ikut dicentang → ia **ditolak** dan
+      disebut namanya; yang lain tetap pindah.
+
+### Tidak lolos di tab Lolos CV & Psikotes
+
+- [ ] **IL19** Tab Lolos CV: tombol **Tidak lolos** per baris ada; suratnya sama
+      dengan tab Belum screening.
+- [ ] **IL20** Tab Psikotes: **Tidak lolos** muncul **hanya** untuk kandidat yang
+      belum mengisi formulir data diri dan belum memulai tes. Pada kandidat yang
+      sudah mengisi formulir, tombolnya tidak ada.
+- [ ] **IL21** Tidak lolos di Psikotes tanpa alasan → ditolak. Dengan alasan →
+      link tes kandidat **mati** (dibuka → tidak bisa melanjutkan), suratnya
+      berbunyi penolakan **tahap berkas**, bukan "setelah menelaah hasil tes".
+- [ ] **IL22** Tolak massal lima lamaran uji → berjalan **tiga sekaligus**;
+      selama berjalan, menekan menu lain atau menutup tab **ditanyakan dulu**.
+      Membuka CV di tab baru tetap bebas.
+
+### Video YouTube
+
+- [ ] **IL23** Isi satu kunci di `prisma/data/video-youtube.json` dengan video uji
+      "Tidak publik", deploy, buka halaman petunjuk tes itu lewat **simulasi
+      HRD** → video diputar di dalam halaman, tidak ada "Error 153".
+- [ ] **IL24** Sesudah deploy 15 Okt 2026: halaman petunjuk CFIT (lewat
+      simulasi) memutar **video pembuka dari Supabase**, bukan video uji coba
+      YouTube. Kalau yang tampil kotak tanpa video, berkas `cfit/pembuka.mp4`
+      belum ada di bucket `video-instruksi`.
 
 ---
 

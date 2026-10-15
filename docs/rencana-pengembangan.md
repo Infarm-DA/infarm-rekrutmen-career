@@ -15,6 +15,23 @@ Isinya empat lapis, dari yang paling baru:
 Untuk cara kerja yang **sudah berjalan** (jalur masuk lamaran, keamanan, catatan
 psikometri), lihat `acuan-teknis.md`.
 
+> **Keadaan 15 Oktober 2026 — baca ini sebelum bagian di bawah.**
+>
+> - **Urutan corong sudah dibalik** (29 Agustus 2026): lolos CV → psikotes →
+>   tes teknis → interview (+ form kandidat). Tab Progress rekrutmen tinggal
+>   **sebelas** — delapan berjajar + Cadangan, Mengundurkan diri, Tidak lolos.
+>   Rancangan "13 sub-tab" di A3 dan urutan "form screening dulu" di Bagian A
+>   adalah riwayat; daftar tab yang berlaku ada di `tabLamaranLabel`.
+> - **Mode pencatatan sejak 22 September 2026.** Psikotes ditahan selama paket
+>   hosting gratis; kandidat Lolos CV dijadwalkan **langsung ke interview** lewat
+>   sesi tanpa tes, dengan undangan WhatsApp bertemplate. Rinciannya `CLAUDE.md`
+>   "Lolos CV → langsung INTERVIEW". Yang membukanya kembali adalah **keputusan
+>   paket hosting** (Vercel Pro ± Supabase Pro), bukan pekerjaan kode.
+> - Ikutan yang mengubah rencana: **sesi tanpa tes sudah ada**, jadi "masuk di
+>   tahap interview" (penghalang lama "menunggu sesi tes bisa berdiri tanpa
+>   tes") tinggal pekerjaan layar. Dan **C2.1 Kirim pembatalan jadwal** makin
+>   mendesak — hampir semua kandidat sekarang melewati jalur interview.
+
 ---
 
 # Bagian A — Alur rekrutmen ujung ke ujung
@@ -2046,3 +2063,10 @@ lalu isi otomatis begitu pewawancaranya dipilih.
   Masa simpan dokumen offering: angka sementara **12 bulan**, hanya untuk
   ditampilkan — **tidak ada berkas yang dihapus sendiri** sampai HRD
   menetapkannya.
+- **29 Agustus 2026** — urutan corong dibalik (psikotes sebelum form kandidat),
+  tab Progress rekrutmen jadi sebelas, tiga tautan berangkat terpisah. Catatan
+  ini disusulkan 15 Oktober 2026.
+- **22 September 2026** — mode pencatatan: Lolos CV langsung ke interview,
+  template WhatsApp. Alasannya kuota & aturan paket gratis Vercel — rinciannya
+  di Notion "Kapasitas & Kuota Supabase + Vercel".
+- **15 Oktober 2026** — catatan keadaan di kepala berkas ditambahkan.

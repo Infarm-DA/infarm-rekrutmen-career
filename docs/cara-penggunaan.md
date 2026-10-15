@@ -3,6 +3,12 @@
 Panduan memakai layarnya, urut dari nol sampai hasil psikotes selesai dibaca.
 Untuk **HRD**, bukan pengembang.
 
+> **Mode pencatatan sejak 22 September 2026.** Selama paket hosting masih
+> gratis, psikotes lewat aplikasi **ditahan** atas keputusan HRD. Jalur yang
+> dipakai sekarang: **Lolos CV → Jadwalkan interview** (tanpa psikotes),
+> undangan ke kandidat lewat **WhatsApp bertemplate**. Langkahnya di bagian 7a.
+> Jalur psikotes di bagian lain berkas ini tetap ada dan tetap bisa dipakai.
+
 Berkas ini menjawab satu pertanyaan: *urutannya apa, dan tombolnya di mana*.
 Ia **tidak** menjelaskan kenapa aturannya begitu — itu milik `../CLAUDE.md`, dan
 mengulangnya di sini pasti menyimpang suatu hari. Kalau butuh alasannya, nama
@@ -40,6 +46,7 @@ flowchart TD
         C7["Interview + form kandidat"]
         C8["Penawaran, masuk kerja"]
         C1 --> C2 --> C3 --> C4 --> C5 --> C6 --> C7 --> C8
+        C2 -.->|"mode pencatatan:<br/>Jadwalkan interview"| C7
     end
 
     A1 --> B1
@@ -99,7 +106,7 @@ tanggalnya masih berlaku.
 
 ## 2. Naskah ketentuan — opsional
 
-Menu **Form screening** → sub-tab **Naskah ketentuan**.
+Menu **Dokumen & Form** → sub-tab **Naskah ketentuan**.
 
 Ini dokumen yang dibaca dan disetujui kandidat sebelum mengisi formulir.
 **Boleh tidak dipakai sama sekali** — tautannya tetap terbit, kandidat langsung
@@ -154,6 +161,31 @@ ini — jawabannya dibaca orang.
 
 > Menambah pertanyaan pada form yang sudah terbit **membuat versi baru lebih
 > dulu**, otomatis. Tautan yang sudah dikirim tidak ikut berubah isinya.
+
+### Template WhatsApp undangan interview
+
+Sub-tab **Template WhatsApp** di halaman yang sama. Isinya pesan undangan
+interview yang nanti dipilih saat mengirim WA ke kandidat. **Berangkat kosong**
+— isinya ditulis HRD sendiri.
+
+1. Tambah template → isi **judul** dan **isi pesan**
+2. Pakai penanda yang diganti otomatis saat mengirim:
+
+| Penanda | Diganti dengan | Wajib |
+|---|---|---|
+| `{{nama}}` | nama kandidat | tidak |
+| `{{posisi}}` | posisi yang dilamar | tidak |
+| `{{tanggal}}` | hari & tanggal, mis. Senin, 28 September 2026 | **ya** |
+| `{{jam}}` | jam mulai, mis. **08.00 - Selesai** | **ya** |
+| `{{lokasi}}` | tempat atau tautan rapat daring | tidak |
+
+Penanda lain ditolak saat disimpan. Siapkan **beberapa** template dengan bunyi
+berbeda (rencananya lima) — pesan yang bunyinya sama persis berulang-ulang
+membuat nomor WhatsApp lebih mudah diblokir. Aplikasi tidak menggilirnya
+sendiri; Anda yang memilih saat mengirim.
+
+> Template **tidak berversi** dan boleh disunting kapan pun. Pesan yang sudah
+> dikirim tidak ikut berubah — ia memang tidak disimpan di mana pun.
 
 ---
 
@@ -251,6 +283,8 @@ flowchart TD
     T1 -->|"Tidak lolos"| X["Tidak lolos"]
     T1 -->|"Tunda"| C["Cadangan"]
 
+    T2 -->|"Jadwalkan interview<br/>(mode pencatatan)"| T5
+    T2 -->|"Tidak lolos"| X
     T2 -->|"Kirim link tes"| T3["Tab 3 · Psikotes"]
     T3 -->|"kandidat mengerjakan"| T3b["Hasil naik ke atas"]
     T3b -->|"Tinjau hasil → Lolos"| T4["Tab 4 · Tes teknis"]
@@ -276,15 +310,25 @@ isi lamaran dan berkas terlampir), lalu **Tandai lolos CV**. Jendela itu
 menanyakan **lowongan** dan **nomor WhatsApp** sekaligus — keduanya dibaca dari
 CV yang baru saja Anda baca, dan dari lowongan itulah paket tesnya ditentukan.
 
-**Tab 2 — Lolos CV.** Tombol **Kirim link tes**. Paket tesnya dibaca dari
-lowongannya, tidak ditanya lagi. Bisa lewat **email** (tercatat) atau
-**WhatsApp** (tidak ada catatan pengiriman sama sekali — Anda yang menekan
-kirim). Bisa dijalankan massal lewat email.
+**Tab 2 — Lolos CV.** Tombol utamanya sekarang **Jadwalkan interview** — lihat
+bagian 7a. **Kirim link tes** tetap ada sebagai tombol kedua: paket tesnya
+dibaca dari lowongannya, tidak ditanya lagi, dan bisa lewat **email**
+(tercatat) atau **WhatsApp** (tidak ada catatan pengiriman sama sekali — Anda
+yang menekan kirim). Tombol **Tidak lolos** juga ada di sini, dengan surat
+penolakan yang sama seperti di tab 1.
+
+Tindakan massal di tab ini: **Pindahkan ke Interview…**, kirim link tes lewat
+email, dan tidak lolos.
 
 **Tab 3 — Psikotes.** Yang sudah selesai naik ke atas. Tombol **Tinjau hasil**
 membuka jendela lebar berisi grafik seluruh tesnya, jawaban formnya, dan tiga
 tombol keputusan. Empat tombol lain di tab ini dipakai kalau ada yang perlu
 dibetulkan — lihat bagian 9.
+
+**Tidak lolos** di tab ini hanya muncul untuk kandidat yang **belum mengisi
+formulir data diri dan belum memulai tes** — link tesnya ikut dimatikan, dan
+suratnya surat penolakan tahap berkas. Yang sudah mulai ditunggu sampai
+selesai, lalu diputuskan lewat Tinjau hasil.
 
 **Tab 4 — Tes teknis.** **Kirim tautan ujian**. Kalau lowongannya tidak memakai
 ujian tulis, kandidat langsung lewat ke tab 5.
@@ -295,8 +339,69 @@ serta menerbitkan **form kandidat** di surat yang sama. Ketiganya satu tombol
 dengan sengaja — dipisah, yang sering terjadi jadwalnya terkirim dan formnya
 lupa.
 
+Jamnya dipilih dengan **dua kotak 24 jam** (jam dan menit), bukan AM/PM.
+Kandidat menerima jamnya sebagai **"08.00 - Selesai"** — tanpa jam berakhir,
+tanpa perkiraan lama, tanpa nama pewawancara, dan tanpa berkas kalender.
+Pewawancara/user tetap menerima semuanya beserta undangan kalendernya.
+
+Untuk kandidat yang datang lewat jalur interview langsung, tab ini juga punya
+tombol **Kirim WA undangan** (kirim ulang lewat template).
+
 **Tab 6, 7, 8.** Mencatat hasil interview, penawaran, dan tanggal masuk kerja.
 Aplikasi **tidak mengirim surat apa pun** dari ketiga tahap ini.
+
+---
+
+## 7a. Mode pencatatan: Lolos CV langsung ke interview
+
+Dipakai sejak 22 September 2026, selama psikotes ditahan.
+
+### Satu kandidat — "Jadwalkan interview"
+
+Tab **Lolos CV** → tombol **Jadwalkan interview** pada barisnya.
+
+| Isian | Catatan |
+|---|---|
+| Tanggal, Jam mulai | **wajib**; jam 24 jam |
+| Perkiraan (menit) | hanya untuk user/pewawancara |
+| Tempat / tautan rapat daring | masuk ke `{{lokasi}}` di pesan WA |
+| Pewawancara | hanya disebut di email untuk user, **tidak** ke kandidat |
+| Catatan di email | opsional |
+| Undangan email ke user lowongan | user lowongan itu, **semua tercentang lebih dulu** — hapus centang yang tidak ikut |
+| No. HP kandidat | dibacakan kembali dalam bentuk internasional |
+| Kirim juga undangan lewat email ke kandidat | **hanya kalau dicentang** |
+
+Lamarannya harus **sudah dipetakan ke lowongan** — daftar user dibaca dari
+sana. Kalau belum, tetapkan dulu lewat Rincian → Ubah data. Kalau lowongannya
+belum punya user, tambahkan di Lowongan → Rincian; jadwal tetap bisa disimpan
+tanpa email ke user.
+
+Sesudah disimpan, jendelanya berganti ke **Kirim undangan lewat WhatsApp**:
+
+1. Pilih template — **tidak ada yang terpilih lebih dulu**
+2. Baca pratinjaunya; nama, posisi, tanggal, jam, dan lokasi sudah terisi.
+   Penanda yang kosong disebutkan di bawah pratinjau
+3. **Buka WhatsApp** → periksa sekali lagi di WhatsApp, lalu Anda yang menekan
+   kirim
+
+Pratinjau **tidak bisa disunting** per pengiriman. Kalau bunyinya perlu
+diubah, ubah templatenya di Dokumen & Form → Template WhatsApp.
+
+Kandidatnya pindah ke tab **Interview & form**. Hasil interview, penawaran, dan
+masuk kerja dicatat seperti biasa.
+
+### Banyak kandidat — "Pindahkan ke Interview…"
+
+Centang beberapa kandidat di tab Lolos CV → tindakan massal **Pindahkan ke
+Interview…**. Ini **hanya memindahkan**: tanpa tanggal, tanpa satu pun surat.
+Jadwalnya diisi **satu per satu** sesudahnya lewat **Atur jadwal & kirim** di
+tab Interview — jadwal tiap orang memang berbeda, jadi tidak bisa massal.
+
+Syaratnya sama: sudah dipetakan ke lowongan, dan belum punya sesi.
+
+> Yang dicatat aplikasi saat **Buka WhatsApp** ditekan adalah "WA dibuka"
+> beserta judul templatenya — **bukan** "terkirim". Aplikasi tidak bisa tahu
+> apakah pesannya benar-benar Anda kirim.
 
 ---
 
@@ -322,8 +427,14 @@ Tiga hal yang perlu Anda tahu saat kandidat bertanya:
   "Tes Kerja A". Layar HRD menyebut keduanya, mis. "Tes Kraepelin (Tes Kerja
   A)", supaya pertanyaan kandidat bisa dijawab.
 
-Urutan tesnya bebas; yang mengunci hanya formulir yang belum diisi dan tes lain
-yang timernya sedang berjalan.
+Halaman awal meminta tesnya **dikerjakan berurutan**, tapi aplikasi tidak
+menguncinya; yang benar-benar mengunci hanya formulir yang belum diisi dan tes
+lain yang timernya sedang berjalan.
+
+Sejak 14 September 2026 layar kandidat **tidak menampilkan angka waktu sama
+sekali** — waktunya tetap berjalan dan tetap dijaga server. Video instruksi
+(pembuka CFIT, empat bagian CFIT, petunjuk Kraepelin) diputar di halaman
+petunjuk, sebelum waktu berjalan; sumbernya YouTube "Tidak publik".
 
 ---
 
@@ -427,5 +538,7 @@ Penerimanya **dipilih dari daftar**, bukan diketik — daftarnya didaftarkan di
 
 ---
 
-*Ditulis 7 September 2026. Kalau ada langkah di sini yang tidak cocok dengan
-layar, layarnya yang benar — beri tahu supaya berkas ini diperbarui.*
+*Ditulis 7 September 2026, diperbarui 15 Oktober 2026 (mode pencatatan,
+template WhatsApp, tidak lolos di tab Lolos CV & Psikotes). Kalau ada langkah di
+sini yang tidak cocok dengan layar, layarnya yang benar — beri tahu supaya berkas
+ini diperbarui.*

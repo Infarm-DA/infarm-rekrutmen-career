@@ -56,6 +56,14 @@ pemetaan bisa ditelusuri tanpa mengunduh ulang.
 
 
 
+> **Keadaan 15 Oktober 2026:** jalur ini **sudah dipakai sungguhan** — database
+> berisi 1.938 lamaran (sebagian besar ditarik dari mailbox pada September), dan
+> penarikan berjalan **sampai habis** dalam satu penekanan tombol sejak
+> 11 September 2026 (25 pesan per putaran, berulang sendiri). Tiga sumber di
+> atas kini ditambah sumber **asal** kandidat (Referensi, Glints, JobStreet,
+> Pintarnya, LinkedIn, Lainnya) yang terpisah dari cara masuknya — lihat
+> `CLAUDE.md` "Sumber lamaran". Status di bawah ini adalah catatan 10 Agustus.
+
 **Status per 10 Agustus 2026: Tahap 1 sudah ditulis, belum pernah dijalankan.**
 
 Kode, skema database, dan halamannya sudah ada. Yang belum:
@@ -412,6 +420,22 @@ Lebih mungkin daripada serangan sungguhan, dan tak satu pun bisa dicegah kode:
 
 Yang mahal biasanya bukan orang yang membobol dari luar, melainkan kelalaian
 kecil dari dalam.
+
+### Ditambahkan 15 Oktober 2026 — risiko dari paket & saluran yang dipakai sekarang
+
+- **Paket gratis Vercel (Hobby) hanya untuk pemakaian pribadi.** Aplikasi
+  perusahaan melanggar aturannya, dan Vercel berhak menghentikan akunnya tanpa
+  menunggu jatah habis. Supabase gratis **tidak punya cadangan data** dan
+  **tidur setelah seminggu tanpa aktivitas**. Inilah alasan mode pencatatan
+  sejak 22 September; yang menutupnya keputusan paket, bukan kode.
+- **Video instruksi lewat YouTube** mengirim data teknis peserta (IP, jenis
+  perangkat) ke Google. Alamat halaman tes yang memuat tanda tangan sesi **tidak**
+  ikut terkirim (`referrerPolicy="strict-origin"`). Siapa pun yang memegang
+  tautan video "Tidak publik" bisa menontonnya — karena itu video CFIT wajib
+  memakai soal contoh.
+- **Undangan interview lewat WhatsApp tidak meninggalkan catatan pengiriman.**
+  Aplikasi hanya mencatat "WA dibuka". Nomor yang salah berarti undangan
+  berangkat ke orang lain tanpa tanda apa pun.
 
 ---
 

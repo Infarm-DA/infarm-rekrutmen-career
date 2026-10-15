@@ -8,6 +8,12 @@ menambah fitur, mengubah aturan, mengganti alur — bukan di sini; tempatnya
 dikerjakan kapan saja dan mudah ditarik kembali, sedangkan perubahan aturan
 tidak.
 
+> **Catatan 15 Oktober 2026:** angka "lima belas tab" di bawah adalah keadaan
+> saat dokumen ini disusun. Sejak 29 Agustus 2026 tab Progress rekrutmen
+> tinggal **sebelas** — delapan berjajar, tiga tertutup di belakang satu tombol
+> — dan daftar lamarannya sudah jadi **tabel**, bukan kartu. Pertanyaan terbuka
+> nomor 2 (bagan corong) sebaiknya dibaca ulang menurut jumlah itu.
+
 ---
 
 ## Aturan main soal `ui-reference/`

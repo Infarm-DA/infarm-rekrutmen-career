@@ -4120,6 +4120,22 @@ lama bukan kotak masuk, melainkan seluruh perjalanan satu lamaran sampai orangny
 masuk kerja. **Alamatnya tetap `/hrd/lamaran`**: mengubahnya memutus tautan yang
 sudah disalin orang ke catatannya sendiri, dan tidak ada yang didapat dari itu.
 
+> **Sejak 29 Agustus 2026 tabnya SEBELAS, bukan lima belas** (commit `bf2cf22`
+> dan `7222216`; catatan ini ditambahkan 15 Oktober 2026). Urutan corong dibalik
+> jadi lolos CV → psikotes → tes teknis → interview (+ form kandidat), dan yang
+> berjajar delapan tab perjalanan — Belum screening · Lolos CV · Psikotes · Tes
+> teknis · Interview & form · Hasil interview · Offering · Bergabung — ditambah
+> tiga tab tertutup di belakang satu tombol: Cadangan (menampung juga yang
+> ditunda di tahap CV; tab Tunda dilebur) · Mengundurkan diri · Tidak lolos.
+> Penanda "menunggu dikerjakan" pindah dari tab ke barisnya (`keadaanBaris`).
+> Daftar yang berlaku **selalu** `tabLamaranLabel` di `src/lib/labels.ts`.
+>
+> Uraian "lima belas tab" di bawah ini — termasuk `FORM_MASUK`, `SIAP_TES`,
+> `DIKIRIM_WA`, `PENJADWALAN`, `FORM_OFFERING`, dan `TUNDA` — adalah **riwayat**
+> yang alasannya masih berguna, bukan daftar tab sekarang. Prinsipnya tetap
+> berlaku apa adanya: satu lamaran tepat satu tab, tab dihitung bukan disimpan,
+> satu tab satu tindakan utama.
+
 Halaman ini tidak disaring menurut status lamaran, melainkan dibagi **lima belas
 tab yang mengikuti perjalanan satu lamaran**. Isinya dihitung `tahapLamaran()` di
 `src/lib/tahap.ts` — murni, diuji `npm run cek:tahap`.

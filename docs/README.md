@@ -63,7 +63,12 @@ menimbulkan error — hanya dua dokumen yang sama-sama terlihat benar.
 | Rancangan alur sebelum revisi, beserta alasannya | `rencana-pengembangan.md` Lampiran A-lama |
 | Pustaka naskah perjanjian & pustaka form screening | `rencana-pengembangan.md` A1 |
 | Satu lowongan menunjuk paket tes **dan** paket form | `rencana-pengembangan.md` A2 |
-| Ke-13 sub-tab "Progress rekrutmen" & tombol per tab | `rencana-pengembangan.md` A3 |
+| Rancangan awal sub-tab "Progress rekrutmen" (riwayat; sekarang sebelas tab) | `rencana-pengembangan.md` A3 |
+| Keadaan terkini aplikasi, data, dan pemeriksaan | `STATUS.md` |
+| Mode pencatatan: Lolos CV langsung ke interview | `cara-penggunaan.md` bagian 7a · `../CLAUDE.md` “Lolos CV → langsung INTERVIEW” |
+| Menyusun template WhatsApp undangan interview | `cara-penggunaan.md` bagian 3 |
+| Daftar uji jalur interview langsung & template WA | `uji-manual.md` bagian IL |
+| Kuota & biaya Vercel + Supabase | Notion “Kapasitas & Kuota Supabase + Vercel” |
 | Membuka kembali sesi tes tanpa link baru | `rencana-pengembangan.md` A8 |
 | Offering, form offering, mengundurkan diri | `rencana-pengembangan.md` A10 |
 | Keputusan HRD soal rekrutmen massal ±100 undangan | `rencana-pengembangan.md` Bagian B |
@@ -78,7 +83,7 @@ menimbulkan error — hanya dua dokumen yang sama-sama terlihat benar.
 | Catatan koreksi kunci faktor PAPI | `acuan-teknis.md` Bagian C |
 | Cara memasang logo Infarm | `acuan-teknis.md` Bagian D |
 | Urutan menyiapkan lowongan, naskah, form, dan pemetaan | `cara-penggunaan.md` bagian 1–4 |
-| Arti kesebelas tab Progress rekrutmen | `cara-penggunaan.md` bagian 6 |
+| Arti kesebelas tab Progress rekrutmen (yang berlaku sejak 29 Agu 2026) | `cara-penggunaan.md` bagian 6 |
 | Membetulkan salah ketik setelah link terkirim | `cara-penggunaan.md` bagian 9 |
 | Mulai dari mana besok | `STATUS.md` |
 
@@ -113,3 +118,8 @@ Penomoran bagian dan pemilik isi dibereskan.
 | Keputusan desain: `CLAUDE.md` jadi pemilik tunggal | dijelaskan dua kali dengan kata-kata berbeda |
 | Invariant: isinya hanya di `CLAUDE.md` | ikut ditulis penuh di `CHANGELOG.md` |
 | Keputusan "CV tidak disimpan" ditandai tidak berlaku | bertentangan dengan rencana yang lebih baru |
+
+**15 Oktober 2026** — seluruh dokumen diselaraskan dengan keadaan aplikasi
+(commit terakhir 25 September). Yang paling banyak tertinggal: jumlah tab
+Progress rekrutmen (sebelas sejak 29 Agustus, masih tertulis lima belas di
+beberapa berkas) dan jalur mode pencatatan 22–25 September.

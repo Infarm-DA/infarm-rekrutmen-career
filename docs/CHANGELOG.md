@@ -6,6 +6,31 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ---
 
+## 15 Oktober 2026
+
+### Dokumentasi diselaraskan dengan keadaan aplikasi — tanpa perubahan kode
+
+Tidak ada commit kode sejak 25 September (`d285680`). Yang diperbarui:
+`STATUS.md`, `TODO.md`, `cara-penggunaan.md`, `uji-manual.md` (bagian baru
+**IL**), `rencana-pengembangan.md`, `docs/README.md`, `rencana-tampilan.md`,
+`README.md`, `CLAUDE.md`, dan halaman Notion "Rekrutmen Infarm — Docs".
+
+- **Sebelas tab, bukan lima belas.** Sejak 29 Agustus tab Progress rekrutmen
+  tinggal sebelas, tapi beberapa dokumen masih menyebut lima belas — dibetulkan,
+  dan entri 29 Agustus yang hilang dari berkas ini ditambahkan.
+- Seluruh `verify:*` & `cek:*` dijalankan ulang: semuanya lolos, 997
+  pemeriksaan bernomor di 17 skrip `cek:*`.
+- Keadaan database dibaca (hitungan saja): 1.938 lamaran, 2 sesi kandidat
+  sungguhan, 38 sesi simulasi, 2 template WA, 22 MB, 32 migrasi terpasang.
+- **Video pembuka CFIT kembali ke Supabase** (satu-satunya perubahan berkas
+  data hari ini, atas permintaan HRD). Tautan `cfit-pembuka` di
+  `prisma/data/video-youtube.json` berisi video uji coba sejak 22 September;
+  sekarang dikosongkan, jadi layar petunjuk CFIT kembali memutar
+  `cfit/pembuka.mp4` dari Supabase Storage. Berlaku setelah deploy.
+  `cek:video` 52 lolos.
+
+---
+
 ## 22 September 2026
 
 ### Tolak massal lebih cepat, dan tidak terputus diam-diam
@@ -35,7 +60,10 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ---
 
-## 22 September 2026
+## 22–25 September 2026
+
+Masuk repo dalam dua commit: `85c0ce0` (23 September) dan `d285680`
+(25 September, butir "23 September" di bawah).
 
 ### Lolos CV langsung ke interview + template WhatsApp
 
@@ -1213,6 +1241,44 @@ dibuatkan link" tetap 409 dan tidak jatuh jadi 400.
 Berkas itu masih menulis bahwa tombol "Buat link tes" **dihilangkan** dari tab
 Lolos CV. Tombolnya kembali 29 Agustus 2026 — larangan lamanya hilang karena
 naskah jadi opsional dan form kandidat pindah ke belakang.
+
+---
+
+## 29 Agustus 2026
+
+*Entri ini ditambahkan 15 Oktober 2026 dari riwayat git — pada harinya ia tidak
+tercatat di sini, sehingga beberapa dokumen terus menyebut "lima belas tab".*
+
+### Urutan corong berubah, dan tab Progress rekrutmen tinggal SEBELAS
+
+Keputusan HRD (`bf2cf22`, `7222216`):
+
+```
+dulu : lolos CV -> form screening -> psikotes -> interview
+kini : lolos CV -> PSIKOTES -> TES TEKNIS -> interview (+ form kandidat)
+```
+
+- **Delapan tab perjalanan** berjajar — Belum screening · Lolos CV · Psikotes ·
+  Tes teknis · Interview & form · Hasil interview · Offering · Bergabung — dan
+  **tiga tab tertutup** di belakang satu tombol: Cadangan · Mengundurkan diri ·
+  Tidak lolos. Disembunyikan, bukan dihapus: setiap lamaran tetap tepat satu tab.
+- **Tab Tunda dilebur ke Cadangan.** Tombol Tunda tetap di Belum screening; yang
+  berubah cuma ke mana orangnya pergi. "Buat link tes" tidak muncul untuk yang
+  ditunda — belum ada lowongan yang ditetapkan untuknya.
+- Penanda "menunggu dikerjakan" pindah dari tab ke **barisnya** (`keadaanBaris`).
+- Daftar lamaran jadi **tabel** dengan lebar kolom dikunci; kolom Status satu
+  lencana; tindakan jadi satu menu; tiga tombol Input lamaran jadi satu jendela
+  bertab.
+
+### Tiga tautan yang berangkat terpisah
+
+`35e3cda`, `10554e0`. Psikotes setelah lolos CV, ujian tulis setelah lolos
+psikotes, dan form kandidat **bersama undangan interview** — kolom baru
+`screening_submissions.jenis` (`FORM`/`UJIAN`), migrasi
+`20260829120000_jenis_tautan`. Link psikotes dan tautan ujian **boleh lewat
+WhatsApp** (per orang); massal hanya lewat email. Tautan bisa dibuka kembali
+tanpa menerbitkan yang baru, dan masa berlakunya bebas 1–90 hari. Rinciannya di
+`CLAUDE.md` "Tiga tautan yang berangkat terpisah".
 
 ---
 

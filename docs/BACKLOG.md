@@ -45,6 +45,12 @@ Meta memungkinkan aplikasi mengirim sendiri dan membaca balasan — tapi berbaya
 per percakapan, butuh nomor khusus, verifikasi bisnis, dan naskah yang
 disetujui lebih dulu.
 
+*Keadaan 15 Oktober 2026:* sejak 23 September undangan interview ke kandidat
+memakai **template WhatsApp** yang disusun HRD — naskah terisi otomatis, tapi
+yang menekan kirim tetap HRD dari nomornya sendiri. Bunyi yang berganti-ganti
+antar template adalah satu-satunya pelindung nomor itu dari pemblokiran, dan
+ia bergantung pada HRD memilih template yang berbeda.
+
 **Baru masuk akal kalau volumenya sudah ratusan sekali jalan.** Gateway tidak
 resmi tetap **tidak boleh dipakai apa pun alasannya** — nomor bisa diblokir
 permanen, dan data kandidat harus dititipkan ke server yang kita tidak tahu di
