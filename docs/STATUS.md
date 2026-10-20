@@ -3,10 +3,12 @@
 Berkas ini menjawab satu pertanyaan: **kalau saya melanjutkan besok, mulai dari
 mana?** Isinya selalu ditimpa, bukan ditumpuk — riwayatnya ada di `CHANGELOG.md`.
 
-**Terakhir diperbarui: 15 Oktober 2026.** Tidak ada perubahan kode sejak
-commit terakhir **25 September 2026** (`d285680`); pembaruan ini menyelaraskan
-dokumen dengan keadaan aplikasi, dan seluruh angka di bawah dijalankan ulang
-pada tanggal itu — bukan disalin.
+**Terakhir diperbarui: 20 Oktober 2026.** Satu perubahan sejak penyelarasan
+15 Oktober: **norma PAPI diganti lembar tafsir baru dari HRD** (commit
+`0c32296`, sudah diimpor sebagai `PAPI_KATEGORI` v3 — 81 rentang, semuanya
+berkalimat). Tidak ada perubahan rumus. Angka pemeriksaan di bawah dijalankan
+ulang 15 Oktober; `verify:papi` dan `cek:papi-norms` dijalankan ulang
+20 Oktober.
 
 ---
 
@@ -199,7 +201,6 @@ tab itu sekarang "Jadwalkan interview". Satu kalimat, belum disunting.
 | **Keputusan paket hosting** (Vercel Pro ± Supabase Pro, ±$45/bulan) | psikotes tetap ditahan; paket gratis Vercel melanggar aturan pemakaian komersial dan bisa dihentikan kapan saja |
 | **Enam tautan video YouTube** | belum ada satu pun; selama kosong, video diambil dari Supabase Storage (kalau berkasnya ada) |
 | **Template WhatsApp** — baru 2 dari rencana 5 | pesan undangan interview kurang bervariasi; nomor HRD lebih berisiko diblokir |
-| **40 dari 60 teks deskripsi hasil PAPI** | rentang yang kosong dilaporkan apa adanya, tidak dipinjami teks lain |
 | **Dua kombinasi tanda DISC** yang belum tercakup 40 rumus | profilnya tidak ditentukan, ditampilkan sebagai celah |
 | **130 soal Kraepelin yang asli** | yang dipakai sekarang angka acak berbenih tetap; begitu lembar aslinya ada, keputusan "acak atau pakai lembar asli" harus diambil ulang |
 | **Norma Kraepelin dicocokkan ulang ke aturan kotak v2** | normanya disusun sebelum aturan 14 Sep; kalau v2 lebih mudah atau sulit, yang perlu ditinjau normanya — bukan kodenya |

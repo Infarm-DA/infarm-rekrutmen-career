@@ -234,7 +234,7 @@ src/
       disc.ts              engine DISC v1 (3 graph + audit trail)
       profile-rules.ts     evaluator 40 rumus No Profil (tanpa eval)
       belbin.ts            engine Belbin v1 (rekap poin + peringkat)
-      papi.ts              engine PAPI v1 (hitung huruf + kategori norma)
+      papi.ts              engine PAPI v1 (hitung huruf + rentang norma)
       kraepelin.ts         engine Kraepelin bentuk kolom v1
       kraepelin-grid.ts    engine Kraepelin bentuk kotak v1 (Kecepatan & Ketelitian)
       cfit.ts              engine CFIT v1 (jumlah benar -> IQ)

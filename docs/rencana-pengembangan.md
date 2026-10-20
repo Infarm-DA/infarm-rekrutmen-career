@@ -1881,6 +1881,7 @@ beberapa angka penentu belum pernah diberikan HRD/psikolog, dan aplikasi
 | DISC | Sel kosong Line 3, dimensi S pada selisih +6 | **4,3** — sudah diisi di `prisma/data/disc-norms-line3.csv` baris 30 |
 | PAPI | Batas kategori Rendah/Sedang/Tinggi | **Dihapus.** HRD mengirim lembar tafsir yang sesungguhnya: jumlah rentang berbeda-beda tiap faktor (A dan G punya 2, K dan Z punya 5), jadi tiga kategori tidak bisa memuatnya. Hasil kini menampilkan skor 0–9 + kalimat penjelasan rentangnya. |
 | PAPI | 40 dari 60 teks deskripsi kosong | **Selesai** — lembar tafsir baru mengisi keenam puluh rentang. |
+| PAPI | 13 rentang bertindih/berlubang pada lembar 11 Agustus | **Selesai (20 Oktober 2026)** — HRD mengirim lembar tafsir pengganti (19 Oktober): 81 rentang, tiga sampai enam per faktor, tanpa tindih maupun lubang. Diimpor sebagai `PAPI_KATEGORI` v3. |
 | Durasi | 15 / 15 / 25 menit | Dibiarkan seperti sekarang untuk sementara |
 
 ### Masih menunggu jawaban
@@ -1888,9 +1889,12 @@ beberapa angka penentu belum pernah diberikan HRD/psikolog, dan aplikasi
 | Bagian | Yang belum ada | Akibatnya di layar |
 |---|---|---|
 | DISC | Aturan untuk 2 kombinasi tanda yang belum tercakup 40 rumus | Sebagian kandidat tidak dapat rujukan kepribadian |
-| PAPI | **13 rentang yang bertindih atau berlubang** | Import ditolak — norma PAPI belum bisa diperbarui sama sekali |
+### PAPI: rentang yang harus dirapikan dulu — SUDAH BERES (20 Oktober 2026)
 
-### PAPI: rentang yang harus dirapikan dulu
+> Bagian ini **riwayat**. Lembar 11 Agustus di bawah tidak pernah diimpor;
+> yang berlaku sekarang lembar pengganti 19 Oktober 2026 (81 rentang, diimpor 20 Oktober), lihat
+> README "Norma PAPI". `verify:papi` dan `cek:papi-norms` lolos seluruhnya.
+> Tiga salah ketik yang disebut di bawah tidak ada di lembar pengganti.
 
 Lembar tafsir yang dikirim HRD 11 Agustus 2026 lengkap isinya (60 rentang, semua
 ada kalimatnya), tetapi batas angkanya belum bisa dipakai apa adanya. Jalankan:

@@ -123,3 +123,9 @@ Penomoran bagian dan pemilik isi dibereskan.
 (commit terakhir 25 September). Yang paling banyak tertinggal: jumlah tab
 Progress rekrutmen (sebelas sejak 29 Agustus, masih tertulis lima belas di
 beberapa berkas) dan jalur mode pencatatan 22–25 September.
+
+**20 Oktober 2026** — norma PAPI diganti lembar tafsir baru dari HRD (81
+rentang, diimpor sebagai `PAPI_KATEGORI` v3). Diperbarui: `README.md`,
+`STATUS.md`, `CHANGELOG.md`, `acuan-teknis.md` Bagian C,
+`rencana-pengembangan.md` (bagian angka psikometri), `uji-manual.md` F3, dan
+halaman Notion "Rekrutmen Infarm — Docs".

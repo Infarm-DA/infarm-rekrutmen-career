@@ -6,6 +6,24 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ---
 
+## 20 Oktober 2026
+
+### Norma PAPI diganti lembar tafsir baru dari HRD (`0c32296`)
+
+- `prisma/data/papi-norms.csv` diganti seluruhnya: **81 rentang** untuk 20
+  faktor — tiga (A, T, V, S, B, O) sampai enam (L, P) per faktor — semuanya
+  berkalimat, disalin apa adanya dari lembar HRD. Beberapa rentang satu angka
+  saja (F=7, L=4, L=5, P=4, P=5).
+- **Sudah diimpor** sebagai `PAPI_KATEGORI` v3; versi lama dinonaktifkan, tidak
+  dihapus. Hasil yang dihitung sebelumnya tetap memakai kalimat lama sampai
+  ditekan **"Hitung ulang"**.
+- Ikut dirapikan teks yang masih menggambarkan aturan sebelum 11 Agustus
+  (kategori Rendah/Sedang/Tinggi, teks pengganti "arti skor") di komentar
+  norma, dua pesan peringatan engine, dan kepala `PapiProfile`. Rumus tidak
+  berubah. `verify:papi`, `cek:papi-norms`, `typecheck` lolos.
+
+---
+
 ## 15 Oktober 2026
 
 ### Dokumentasi diselaraskan dengan keadaan aplikasi — tanpa perubahan kode

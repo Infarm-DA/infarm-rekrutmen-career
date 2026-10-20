@@ -127,8 +127,9 @@ Halaman ini hanya membaca, jadi risikonya kecil — tapi angkanya harus benar.
       (DISC 24, Belbin 7, PAPI 90).
 - [ ] **F2** Peringatan "Belum lengkap" pada DISC menyebut **baris kategori belum ada** —
       itu memang keadaan sebenarnya.
-- [ ] **F3** Peringatan pada PAPI menyebut **40 dari 60 rentang belum punya deskripsi**.
-      Kalau angkanya berbeda, berarti perhitungannya salah — laporkan.
+- [ ] **F3** Norma PAPI yang aktif adalah **`PAPI_KATEGORI` v3** dengan **81 rentang**,
+      semuanya berdeskripsi — tidak ada peringatan "belum punya deskripsi".
+      Kalau angkanya berbeda, berarti normanya belum diimpor ulang — laporkan.
 - [ ] **F4** Norma versi lama tampil dengan keterangan "lama", bukan hilang.
 
 ## G · Lamaran masuk

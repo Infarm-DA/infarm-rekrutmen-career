@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Progress rekrutmen — Psikotes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Montserrat:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#00843b}a:hover{color:#006a2f}
+.btn{display:inline-flex;align-items:center;gap:6px;font:500 13px/18px Geist,Arial,sans-serif;border-radius:8px;padding:7px 12px;border:1px solid #d4d4d8;background:#fff;color:#1a1a1a;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn:hover{color:#1a1a1a;background:#fafafa}
+.btn-p{background:#00843b;border-color:#00843b;color:#fff}
+.btn-p:hover{background:#007534;color:#fff}
+.btn-ro{color:#be123c;border-color:#fecdd3}
+.btn-ro:hover{color:#be123c;background:#fff1f2}
+.ico{padding:7px;justify-content:center}
+.bdg{display:inline-flex;align-items:center;gap:5px;font:600 11px/16px Geist,Arial,sans-serif;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.bg{background:#e8f5e0;color:#00652d}.ba{background:#fef3c7;color:#92400e}.br{background:#ffe4e6;color:#be123c}.bn{background:#f4f4f5;color:#52525b}
+.t{width:100%;border-collapse:collapse;min-width:1000px}
+.t th{text-align:left;font:600 11px/16px Geist,Arial,sans-serif;text-transform:uppercase;letter-spacing:.04em;color:#6b7280;padding:10px 12px;border-bottom:1px solid #e4e4e7;background:#fafafa}
+.t td{padding:11px 12px;border-bottom:1px solid #f4f4f5;vertical-align:top;font-size:13px;line-height:18px}
+.mut{color:#6b7280;font-size:12px;line-height:16px}
+.tab{display:inline-flex;align-items:center;gap:6px;padding:10px 2px;border-bottom:2px solid transparent;color:#52525b;text-decoration:none;font-size:13px;font-weight:500}
+.tab:hover{color:#1a1a1a}
+.tab-on{color:#00843b;border-bottom-color:#00843b;font-weight:600}
+.cnt{font:600 11px/16px Geist,Arial,sans-serif;background:#f4f4f5;color:#52525b;border-radius:999px;padding:0 7px}
+.chip{display:inline-flex;align-items:center;gap:6px;font:500 12px/16px Geist,Arial,sans-serif;border:1px solid #e4e4e7;background:#fff;border-radius:999px;padding:5px 10px;color:#3f3f46;cursor:pointer}
+.chip-on{border-color:#00843b;background:#e8f5e0;color:#00652d}
+.inp{font:400 13px/18px Geist,Arial,sans-serif;border:1px solid #d4d4d8;border-radius:8px;padding:7px 10px;background:#fff;color:#1a1a1a;box-sizing:border-box}
+.bar{display:flex;gap:3px;margin-top:6px}
+.seg{width:18px;height:5px;border-radius:3px;background:#e4e4e7}
+.seg-on{background:#00843b}
+</style>
+</helmet>
+<div style="min-height: 960px; background: #f5ffef; font-family: Geist, Arial, sans-serif; color: #1a1a1a; font-size: 14px;">
+  <header style="background: #ffffff; border-bottom: 1px solid #e4e4e7;">
+    <div style="max-width: 1240px; margin: 0 auto; padding: 12px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px;">
+      <div style="display: flex; align-items: baseline; gap: 8px;">
+        <span style="font-family: Montserrat, Arial, sans-serif; font-weight: 700; font-size: 20px; color: #00843b;">infarm</span>
+        <span style="font-size: 12px; font-weight: 600; color: #6b4e3d; letter-spacing: .06em; text-transform: uppercase;">Rekrutmen</span>
+      </div>
+      <nav aria-label="Menu utama" style="display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 auto;">
+        <a href="Main.dc.html" style="padding: 6px 10px; border-radius: 8px; background: #e8f5e0; color: #00652d; font-weight: 600; font-size: 13px; text-decoration: none;">Progress rekrutmen</a>
+        <a href="#" style="padding: 6px 10px; border-radius: 8px; color: #52525b; font-size: 13px; text-decoration: none;">Kandidat</a>
+        <a href="#" style="padding: 6px 10px; border-radius: 8px; color: #52525b; font-size: 13px; text-decoration: none;">Pengaturan lowongan</a>
+        <a href="#" style="padding: 6px 10px; border-radius: 8px; color: #52525b; font-size: 13px; text-decoration: none;">Surat belum terkirim</a>
+      </nav>
+      <span class="mut">Selasa, 20 Okt 2026 · 09.41.12 WIB</span>
+      <span style="font-size: 13px; font-weight: 500;">Rina · HRD</span>
+    </div>
+  </header>
+
+  <main style="max-width: 1240px; margin: 0 auto; padding: 24px 20px 40px; display: flex; flex-direction: column; gap: 14px;">
+    <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px;">
+      <h1 style="margin: 0; font-family: Montserrat, Arial, sans-serif; font-size: 24px; font-weight: 700;">Progress rekrutmen</h1>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button type="button" class="btn">Tarik email</button>
+        <button type="button" class="btn btn-p">+ Input lamaran</button>
+      </div>
+    </div>
+
+    <nav aria-label="Tahap rekrutmen" style="display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; border-bottom: 1px solid #e4e4e7;">
+      <a href="Main.dc.html" class="tab"><span style="width: 6px; height: 6px; border-radius: 999px; background: #00843b;"></span>Inbox <span class="cnt">148</span></a>
+      <a href="LolosCV.dc.html" class="tab"><span style="width: 6px; height: 6px; border-radius: 999px; background: #00843b;"></span>Lolos CV <span class="cnt">23</span></a>
+      <a href="Psikotes.dc.html" class="tab tab-on" aria-current="page"><span style="width: 6px; height: 6px; border-radius: 999px; background: #00843b;"></span>Psikotes <span class="cnt" style="background: #e8f5e0; color: #00652d;">31</span></a>
+      <a href="#" class="tab" style="color: #a1a1aa;">Tes teknis <span class="cnt">6</span></a>
+      <a href="#" class="tab" style="color: #a1a1aa;">Interview <span class="cnt">9</span></a>
+      <a href="#" class="tab" style="color: #a1a1aa;">Hasil interview <span class="cnt">3</span></a>
+      <a href="#" class="tab" style="color: #a1a1aa;">Offering <span class="cnt">2</span></a>
+      <a href="#" class="tab" style="color: #a1a1aa;">Bergabung <span class="cnt">14</span></a>
+      <button type="button" class="tab" style="background: none; border-top: 0; border-left: 0; border-right: 0; cursor: pointer; font-family: Geist, Arial, sans-serif;">Lainnya: Cadangan 7 · Mengundurkan diri 4 · Tidak lolos 212 ▾</button>
+    </nav>
+
+    <p style="margin: 0; font-size: 13px; color: #3f3f46;">Kandidat yang lolos prescreening, atau yang lowongannya tanpa prescreening. Link dikirim dari sini; paket tes mengikuti pemetaan lowongan masing-masing.</p>
+
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+      <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #52525b;">Posisi
+        <select class="inp" style="padding: 6px 8px;">
+          <option>Semua posisi</option>
+          <option>Internship Data Analyst</option>
+          <option>Freelance Telemarketing</option>
+          <option>Staff Gudang</option>
+          <option>Staff Admin Keuangan</option>
+        </select>
+      </label>
+      <span class="chip chip-on">Semua 31</span>
+      <span class="chip">Belum dikirim link 8</span>
+      <span class="chip">Menunggu / mengerjakan 15</span>
+      <span class="chip"><span style="width: 6px; height: 6px; border-radius: 999px; background: #00843b;"></span>Perlu ditinjau 6</span>
+      <span class="chip">Kedaluwarsa 2</span>
+      <span style="flex: 1 1 auto;"></span>
+      <input type="text" class="inp" placeholder="Cari nama atau email" aria-label="Cari" style="width: 220px;">
+    </div>
+
+    <div role="region" aria-label="Tindakan untuk yang dipilih" style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: #ffffff; border: 1px solid #00843b; box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1);">
+      <strong style="font-size: 13px;">3 kandidat dipilih</strong>
+      <span class="mut">Tidak lolos massal hanya untuk yang belum mulai mengerjakan</span>
+      <span style="flex: 1 1 auto;"></span>
+      <a href="Psikotes-KirimLink.dc.html" class="btn btn-p">Kirim link psikotes…</a>
+      <button type="button" class="btn btn-ro">Tidak lolos</button>
+      <button type="button" class="btn">Batal pilih</button>
+    </div>
+
+    <div style="background: #ffffff; border: 1px solid #f4f4f5; border-radius: 12px; box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1);">
+      <div style="overflow-x: auto;">
+        <table class="t">
+          <thead>
+            <tr>
+              <th style="width: 36px;"><input type="checkbox" aria-label="Pilih semua yang ditampilkan"></th>
+              <th>Kandidat</th>
+              <th>Posisi &amp; paket tes</th>
+              <th>Keadaan psikotes</th>
+              <th>Terakhir</th>
+              <th style="text-align: right;">Tindakan</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="background: #f7fdf3;">
+              <td><input type="checkbox" checked="{{yes}}" aria-label="Pilih Indah Permata"></td>
+              <td><div style="font-weight: 600;">Indah Permata</div><div class="mut">indah.p@gmail.com</div></td>
+              <td>Internship Data Analyst<div class="mut">3 tes · PAPI, DISC, Belbin</div></td>
+              <td><span class="bdg bn">Belum dikirim link</span><div class="mut" style="margin-top: 4px;">lolos prescreening</div></td>
+              <td class="mut">20 Okt 09.30</td>
+              <td style="text-align: right; white-space: nowrap;"><a href="Psikotes-KirimLink.dc.html" class="btn btn-p">Kirim link psikotes</a> <button type="button" class="btn ico" aria-label="Tindakan lain untuk Indah Permata"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button></td>
+            </tr>
+            <tr style="background: #f7fdf3;">
+              <td><input type="checkbox" checked="{{yes}}" aria-label="Pilih Pandu Aji"></td>
+              <td><div style="font-weight: 600;">Pandu Aji</div><div class="mut">pandu.aji@gmail.com</div></td>
+              <td>Freelance Telemarketing<div class="mut">5 tes · lengkap</div></td>
+              <td><span class="bdg bn">Belum dikirim link</span><div class="mut" style="margin-top: 4px;">langsung dari Inbox — lowongan tanpa prescreening</div></td>
+              <td class="mut">20 Okt 09.33</td>
+              <td style="text-align: right; white-space: nowrap;"><a href="Psikotes-KirimLink.dc.html" class="btn btn-p">Kirim link psikotes</a> <button type="button" class="btn ico" aria-label="Tindakan lain untuk Pandu Aji"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button></td>
+            </tr>
+            <tr style="background: #f7fdf3;">
+              <td><input type="checkbox" checked="{{yes}}" aria-label="Pilih Qori Amalia"></td>
+              <td><div style="font-weight: 600;">Qori Amalia</div><div class="mut">qori.a@gmail.com</div></td>
+              <td>Internship Data Analyst<div class="mut">3 tes · PAPI, DISC, Belbin</div></td>
+              <td><span class="bdg bn">Belum dikirim link</span><div class="mut" style="margin-top: 4px;">lolos prescreening</div></td>
+              <td class="mut">19 Okt 17.02</td>
+              <td style="text-align: right; white-space: nowrap;"><a href="Psikotes-KirimLink.dc.html" class="btn btn-p">Kirim link psikotes</a> <button type="button" class="btn ico" aria-label="Tindakan lain untuk Qori Amalia"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button></td>
+            </tr>
+            <tr>
+              <td><input type="checkbox" aria-label="Pilih Rizky Ramadhan"></td>
+              <td><div style="font-weight: 600;">Rizky Ramadhan</div><div class="mut">rizky.r@gmail.com</div></td>
+              <td>Staff Gudang<div class="mut">5 tes · lengkap</div></td>
+              <td><span class="bdg ba">Email terkirim · belum mulai</span><div class="mut" style="margin-top: 4px;">diam 2 hari</div></td>
+              <td class="mut">dikirim 18 Okt 10.15</td>
+              <td style="text-align: right; white-space: nowrap;"><button type="button" class="btn">Kirim ulang</button> <button type="button" class="btn ico" aria-label="Tindakan lain untuk Rizky Ramadhan"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button></td>
+            </tr>
+            <tr>
+              <td><input type="checkbox" aria-label="Pilih Sinta Dewi" disabled="{{yes}}"></td>
+              <td><div style="font-weight: 600;">Sinta Dewi</div><div class="mut">sinta.d@gmail.com</div></td>
+              <td>Freelance Telemarketing<div class="mut">5 tes · lengkap</div></td>
+              <td><span class="bdg bn">Mengerjakan · 2 dari 5 selesai</span><div class="bar" aria-hidden="true"><span class="seg seg-on"></span><span class="seg seg-on"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span></div><div class="mut" style="margin-top: 4px;">tidak bisa ditolak sampai selesai</div></td>
+              <td class="mut">mulai 09.12</td>
+              <td style="text-align: right; white-space: nowrap;"><button type="button" class="btn">Lihat link</button> <button type="button" class="btn ico" aria-label="Tindakan lain untuk Sinta Dewi"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button></td>
+            </tr>
+            <tr>
+              <td><input type="checkbox" aria-label="Pilih Taufik Hidayat"></td>
+              <td><div style="font-weight: 600;">Taufik Hidayat</div><div class="mut">taufik.h@gmail.com</div></td>
+              <td>Staff Gudang<div class="mut">5 tes · lengkap</div></td>
+              <td><span class="bdg bg"><span style="width: 6px; height: 6px; border-radius: 999px; background: #00843b;"></span>Selesai · perlu ditinjau</span><div class="bar" aria-hidden="true"><span class="seg seg-on"></span><span class="seg seg-on"></span><span class="seg seg-on"></span><span class="seg seg-on"></span><span class="seg seg-on"></span></div></td>
+              <td class="mut">selesai 20 Okt 08.55</td>
+              <td style="text-align: right; white-space: nowrap;"><a href="Psikotes-TinjauHasil.dc.html" class="btn btn-p">Tinjau hasil</a> <button type="button" class="btn ico" aria-label="Tindakan lain untuk Taufik Hidayat"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button></td>
+            </tr>
+            <tr>
+              <td><input type="checkbox" aria-label="Pilih Umi Kalsum"></td>
+              <td><div style="font-weight: 600;">Umi Kalsum</div><div class="mut">umi.k@gmail.com</div></td>
+              <td>Internship Data Analyst<div class="mut">3 tes · PAPI, DISC, Belbin</div></td>
+              <td><span class="bdg bg"><span style="width: 6px; height: 6px; border-radius: 999px; background: #00843b;"></span>Selesai · perlu ditinjau</span><div class="bar" aria-hidden="true"><span class="seg seg-on"></span><span class="seg seg-on"></span><span class="seg seg-on"></span></div></td>
+              <td class="mut">selesai 19 Okt 21.40</td>
+              <td style="text-align: right; white-space: nowrap;"><a href="Psikotes-TinjauHasil.dc.html" class="btn btn-p">Tinjau hasil</a> <button type="button" class="btn ico" aria-label="Tindakan lain untuk Umi Kalsum"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button></td>
+            </tr>
+            <tr>
+              <td><input type="checkbox" aria-label="Pilih Vino Pratama"></td>
+              <td><div style="font-weight: 600;">Vino Pratama</div><div class="mut">vino.p@gmail.com</div></td>
+              <td>Staff Admin Keuangan<div class="mut">4 tes</div></td>
+              <td><span class="bdg br">Kedaluwarsa · belum mulai</span></td>
+              <td class="mut">habis 18 Okt</td>
+              <td style="text-align: right; white-space: nowrap;"><button type="button" class="btn">Buka kembali</button> <button type="button" class="btn ico" aria-label="Tindakan lain untuk Vino Pratama"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px;">
+        <span class="mut">Menampilkan 8 dari 31 baris di tab ini</span>
+        <span style="flex: 1 1 auto;"></span>
+        <button type="button" class="btn">Tampilkan 20 baris lagi</button>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { yes: true };
+  }
+}
+</script>
+</body>
+</html>

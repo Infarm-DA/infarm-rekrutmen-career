@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Kirim prescreening — email</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Montserrat:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#00843b}a:hover{color:#006a2f}
+.btn{display:inline-flex;align-items:center;gap:6px;font:500 13px/18px Geist,Arial,sans-serif;border-radius:8px;padding:8px 14px;border:1px solid #d4d4d8;background:#fff;color:#1a1a1a;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn:hover{color:#1a1a1a;background:#fafafa}
+.btn-p{background:#00843b;border-color:#00843b;color:#fff}
+.btn-p:hover{background:#007534;color:#fff}
+.bdg{display:inline-flex;align-items:center;gap:5px;font:600 11px/16px Geist,Arial,sans-serif;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.bg{background:#e8f5e0;color:#00652d}.ba{background:#fef3c7;color:#92400e}.bn{background:#f4f4f5;color:#52525b}
+.mut{color:#6b7280;font-size:12px;line-height:16px}
+.lbl{font:600 11px/16px Geist,Arial,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#6b4e3d}
+.inp{font:400 13px/20px Geist,Arial,sans-serif;border:1px solid #d4d4d8;border-radius:8px;padding:8px 10px;background:#fff;color:#1a1a1a;box-sizing:border-box;width:100%}
+.seg{display:inline-flex;border:1px solid #d4d4d8;border-radius:10px;padding:3px;gap:3px;background:#fafafa}
+.sg{font:500 13px/18px Geist,Arial,sans-serif;border:0;border-radius:7px;padding:6px 14px;background:none;color:#52525b;cursor:pointer}
+.sg-on{background:#fff;color:#00652d;box-shadow:0 1px 2px rgb(0 0 0 / 0.08);font-weight:600}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border:1px solid #e4e4e7;border-radius:10px;cursor:pointer;font-size:13px;line-height:18px}
+.opt-on{border-color:#00843b;background:#f5ffef}
+.row{display:flex;gap:8px;align-items:center;font-size:13px}
+</style>
+</helmet>
+<div style="width: 880px; height: 1060px; box-sizing: border-box; padding: 32px; background: #4d524a; display: flex; justify-content: center; align-items: flex-start; font-family: Geist, Arial, sans-serif; color: #1a1a1a; font-size: 14px;">
+  <section role="dialog" aria-labelledby="judul" style="width: 100%; background: #ffffff; border-radius: 16px; box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1); display: flex; flex-direction: column; overflow: hidden;">
+    <div style="display: flex; align-items: flex-start; gap: 12px; padding: 20px 24px; border-bottom: 1px solid #f4f4f5;">
+      <div style="flex: 1 1 auto;">
+        <h2 id="judul" style="margin: 0; font-family: Montserrat, Arial, sans-serif; font-size: 18px; font-weight: 700;">Kirim prescreening</h2>
+        <p class="mut" style="margin: 4px 0 0;">1 kandidat · dibuka dari tombol di baris</p>
+      </div>
+      <a href="LolosCV.dc.html" class="btn" aria-label="Tutup" style="padding: 7px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></a>
+    </div>
+
+    <div style="padding: 20px 24px; display: flex; flex-direction: column; gap: 18px;">
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;">
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <span class="lbl">Penerima</span>
+          <div style="border: 1px solid #e4e4e7; border-radius: 10px; padding: 10px 12px;">
+            <div style="font-weight: 600; font-size: 13px;">Ainur Rahmawati</div>
+            <div class="mut">ainur.r@gmail.com · Internship Data Analyst</div>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <span class="lbl">Isi tautan (dari pemetaan lowongan)</span>
+          <div style="border: 1px solid #e4e4e7; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; font-size: 13px;">
+            <div class="row"><span class="bdg bg">SoW</span>SoW Magang v1</div>
+            <div class="row"><span class="bdg bg">Prescreening</span>Data Analyst v2 · 8 soal</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px;">
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <span class="lbl">Saluran</span>
+          <div class="seg" role="group" aria-label="Saluran">
+            <button type="button" class="sg sg-on" aria-pressed="true">Email</button>
+            <button type="button" class="sg" aria-pressed="false">WhatsApp</button>
+          </div>
+        </div>
+        <label style="display: flex; flex-direction: column; gap: 6px; width: 140px;">
+          <span class="lbl">Berlaku</span>
+          <span style="display: flex; align-items: center; gap: 6px;"><input type="text" class="inp" value="7" style="width: 64px;" aria-label="Masa berlaku dalam hari"><span class="mut">hari</span></span>
+        </label>
+        <p class="mut" style="margin: 18px 0 0; flex: 1 1 220px;">Email tercatat: terkirim atau gagal, dan yang gagal muncul di Surat belum terkirim.</p>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 8px;">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <span class="lbl">Pesan</span>
+          <span class="bdg ba">disunting</span>
+          <span style="flex: 1 1 auto;"></span>
+          <select class="inp" style="width: auto;" aria-label="Template"><option>Prescreening — Internship Data Analyst (default)</option></select>
+        </div>
+        <input type="text" class="inp" value="Langkah berikutnya: pertanyaan awal {{ph.posisi}} — Infarm" aria-label="Perihal">
+        <div class="inp" aria-label="Isi pesan" style="white-space: pre-line; min-height: 250px;">Halo {{ph.nama}},
+
+Terima kasih telah melamar posisi {{ph.posisi}} di Infarm. Lamaran Anda lolos seleksi berkas.
+
+Langkah berikutnya, mohon baca ketentuan kerja (SoW) lalu jawab beberapa pertanyaan awal lewat tautan berikut:
+{{ph.link}}
+
+Untuk soal tugas, silakan sertakan tautan Google Drive dengan akses "Siapa saja yang memiliki link".
+
+Tautan berlaku sampai {{ph.tenggat}}. Balas email ini bila tautan tidak dapat dibuka.
+
+Salam,
+Tim Rekrutmen Infarm</div>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: #52525b;">
+          <span><span style="color: #00652d; font-weight: 600;">✓</span> {{ph.link}} ada</span>
+          <span>{{ph.nama}} → Ainur Rahmawati</span>
+          <span>{{ph.posisi}} → Internship Data Analyst</span>
+          <span>{{ph.tenggat}} → 27 Okt 2026</span>
+        </div>
+      </div>
+
+      <fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px;">
+        <legend class="lbl" style="margin-bottom: 6px;">Suntingan ini berlaku untuk</legend>
+        <label class="opt opt-on"><input type="radio" name="lingkup" checked="{{yes}}"><span><strong>Pengiriman ini saja</strong><br><span class="mut">Template default tidak berubah. Teks yang terkirim tetap tersimpan di riwayat kandidat.</span></span></label>
+        <label class="opt"><input type="radio" name="lingkup"><span><strong>Perbarui template default lowongan ini</strong><br><span class="mut">Pengiriman berikutnya untuk Internship Data Analyst memakai teks ini.</span></span></label>
+      </fieldset>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 16px 24px; border-top: 1px solid #f4f4f5; background: #fafafa;">
+      <span class="mut">Sebelum berangkat, aplikasi menegaskan: surat apa, ke siapa, ke alamat mana.</span>
+      <span style="flex: 1 1 auto;"></span>
+      <a href="LolosCV.dc.html" class="btn">Batal</a>
+      <a href="LolosCV.dc.html" class="btn btn-p">Kirim 1 email</a>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":880,"height":1060}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { yes: true, ph: { nama: '{{nama}}', posisi: '{{posisi}}', link: '{{link}}', tenggat: '{{tenggat}}' } };
+  }
+}
+</script>
+</body>
+</html>

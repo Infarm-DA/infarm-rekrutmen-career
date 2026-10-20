@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Progress rekrutmen — Inbox</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Montserrat:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#00843b}a:hover{color:#006a2f}
+.btn{display:inline-flex;align-items:center;gap:6px;font:500 13px/18px Geist,Arial,sans-serif;border-radius:8px;padding:7px 12px;border:1px solid #d4d4d8;background:#fff;color:#1a1a1a;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn:hover{color:#1a1a1a;background:#fafafa}
+.btn-p{background:#00843b;border-color:#00843b;color:#fff}
+.btn-p:hover{background:#007534;color:#fff}
+.btn-ro{color:#be123c;border-color:#fecdd3}
+.btn-ro:hover{color:#be123c;background:#fff1f2}
+.ico{padding:7px;justify-content:center}
+.bdg{display:inline-flex;align-items:center;gap:5px;font:600 11px/16px Geist,Arial,sans-serif;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.bg{background:#e8f5e0;color:#00652d}.ba{background:#fef3c7;color:#92400e}.br{background:#ffe4e6;color:#be123c}.bn{background:#f4f4f5;color:#52525b}
+.t{width:100%;border-collapse:collapse;min-width:960px}
+.t th{text-align:left;font:600 11px/16px Geist,Arial,sans-serif;text-transform:uppercase;letter-spacing:.04em;color:#6b7280;padding:10px 12px;border-bottom:1px solid #e4e4e7;background:#fafafa}
+.t td{padding:12px;border-bottom:1px solid #f4f4f5;vertical-align:top;font-size:13px;line-height:18px}
+.mut{color:#6b7280;font-size:12px;line-height:16px}
+.tab{display:inline-flex;align-items:center;gap:6px;padding:10px 2px;border-bottom:2px solid transparent;color:#52525b;text-decoration:none;font-size:13px;font-weight:500}
+.tab:hover{color:#1a1a1a}
+.tab-on{color:#00843b;border-bottom-color:#00843b;font-weight:600}
+.cnt{font:600 11px/16px Geist,Arial,sans-serif;background:#f4f4f5;color:#52525b;border-radius:999px;padding:0 7px}
+.chip{display:inline-flex;align-items:center;gap:6px;font:500 12px/16px Geist,Arial,sans-serif;border:1px solid #e4e4e7;background:#fff;border-radius:999px;padding:5px 10px;color:#3f3f46;cursor:pointer}
+.chip-on{border-color:#00843b;background:#e8f5e0;color:#00652d}
+.inp{font:400 13px/18px Geist,Arial,sans-serif;border:1px solid #d4d4d8;border-radius:8px;padding:7px 10px;background:#fff;color:#1a1a1a;box-sizing:border-box}
+</style>
+</helmet>
+<div style="min-height: 900px; background: #f5ffef; font-family: Geist, Arial, sans-serif; color: #1a1a1a; font-size: 14px;">
+  <header style="background: #ffffff; border-bottom: 1px solid #e4e4e7;">
+    <div style="max-width: 1240px; margin: 0 auto; padding: 12px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px;">
+      <div style="display: flex; align-items: baseline; gap: 8px;">
+        <span style="font-family: Montserrat, Arial, sans-serif; font-weight: 700; font-size: 20px; color: #00843b;">infarm</span>
+        <span style="font-size: 12px; font-weight: 600; color: #6b4e3d; letter-spacing: .06em; text-transform: uppercase;">Rekrutmen</span>
+      </div>
+      <nav aria-label="Menu utama" style="display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 auto;">
+        <a href="Main.dc.html" style="padding: 6px 10px; border-radius: 8px; background: #e8f5e0; color: #00652d; font-weight: 600; font-size: 13px; text-decoration: none;">Progress rekrutmen</a>
+        <a href="#" style="padding: 6px 10px; border-radius: 8px; color: #52525b; font-size: 13px; text-decoration: none;">Kandidat</a>
+        <a href="#" style="padding: 6px 10px; border-radius: 8px; color: #52525b; font-size: 13px; text-decoration: none;">Pengaturan lowongan</a>
+        <a href="#" style="padding: 6px 10px; border-radius: 8px; color: #52525b; font-size: 13px; text-decoration: none;">Surat belum terkirim</a>
+      </nav>
+      <span class="mut">Selasa, 20 Okt 2026 · 09.41.12 WIB</span>
+      <span style="font-size: 13px; font-weight: 500;">Rina · HRD</span>
+    </div>
+  </header>
+
+  <main style="max-width: 1240px; margin: 0 auto; padding: 24px 20px 40px; display: flex; flex-direction: column; gap: 14px;">
+    <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px;">
+      <div>
+        <h1 style="margin: 0; font-family: Montserrat, Arial, sans-serif; font-size: 24px; font-weight: 700;">Progress rekrutmen</h1>
+        <p class="mut" style="margin: 4px 0 0;">Satu lamaran selalu tepat di satu tab. Tab dihitung dari jejaknya, bukan dipindah tangan.</p>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button type="button" class="btn">Tarik email</button>
+        <button type="button" class="btn btn-p">+ Input lamaran</button>
+      </div>
+    </div>
+
+    <nav aria-label="Tahap rekrutmen" style="display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; border-bottom: 1px solid #e4e4e7;">
+      <a href="Main.dc.html" class="tab tab-on" aria-current="page"><span class="dot" style="width: 6px; height: 6px; border-radius: 999px; background: #00843b;"></span>Inbox <span class="cnt" style="background: #e8f5e0; color: #00652d;">148</span></a>
+      <a href="LolosCV.dc.html" class="tab"><span style="width: 6px; height: 6px; border-radius: 999px; background: #00843b;"></span>Lolos CV <span class="cnt">23</span></a>
+      <a href="Psikotes.dc.html" class="tab"><span style="width: 6px; height: 6px; border-radius: 999px; background: #00843b;"></span>Psikotes <span class="cnt">31</span></a>
+      <a href="#" class="tab" style="color: #a1a1aa;">Tes teknis <span class="cnt">6</span></a>
+      <a href="#" class="tab" style="color: #a1a1aa;">Interview <span class="cnt">9</span></a>
+      <a href="#" class="tab" style="color: #a1a1aa;">Hasil interview <span class="cnt">3</span></a>
+      <a href="#" class="tab" style="color: #a1a1aa;">Offering <span class="cnt">2</span></a>
+      <a href="#" class="tab" style="color: #a1a1aa;">Bergabung <span class="cnt">14</span></a>
+      <button type="button" class="tab" style="background: none; border-top: 0; border-left: 0; border-right: 0; cursor: pointer; font-family: Geist, Arial, sans-serif;">Lainnya: Cadangan 7 · Mengundurkan diri 4 · Tidak lolos 212 ▾</button>
+    </nav>
+
+    <p style="margin: 0; font-size: 13px; color: #3f3f46;">Lamaran yang CV-nya belum diputuskan. Yang lolos dipindahkan ke <strong>Lolos CV</strong> — posisinya dipetakan saat itu, sekali saja.</p>
+
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+      <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #52525b;">Posisi
+        <select class="inp" style="padding: 6px 8px;">
+          <option>Semua posisi</option>
+          <option>Belum dipetakan</option>
+          <option>Internship Data Analyst</option>
+          <option>Freelance Telemarketing</option>
+          <option>Staff Gudang</option>
+        </select>
+      </label>
+      <span class="chip chip-on">Semua 148</span>
+      <span class="chip">Cocok dengan lowongan 121</span>
+      <span class="chip">Belum dipetakan 27</span>
+      <span style="flex: 1 1 auto;"></span>
+      <label style="display: flex; align-items: center; gap: 6px;">
+        <span class="mut">Cari</span>
+        <input type="text" class="inp" placeholder="Nama atau email" style="width: 220px;">
+      </label>
+    </div>
+
+    <div role="region" aria-label="Tindakan untuk yang dipilih" style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: #ffffff; border: 1px solid #00843b; box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1);">
+      <strong style="font-size: 13px;">3 kandidat dipilih</strong>
+      <span class="mut">Satu pop-up yang sama dengan tombol di baris — hanya isinya banyak orang.</span>
+      <span style="flex: 1 1 auto;"></span>
+      <a href="Inbox-PindahLolosCV.dc.html" class="btn btn-p">Lolos CV &amp; petakan posisi</a>
+      <a href="Inbox-TidakLolos.dc.html" class="btn btn-ro">Tidak lolos</a>
+      <button type="button" class="btn">Batal pilih</button>
+    </div>
+
+    <div style="background: #ffffff; border: 1px solid #f4f4f5; border-radius: 12px; box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1); overflow: hidden;">
+      <div style="overflow-x: auto;">
+        <table class="t">
+          <thead>
+            <tr>
+              <th style="width: 36px;"><input type="checkbox" aria-label="Pilih semua yang ditampilkan"></th>
+              <th>Kandidat</th>
+              <th>Subjek email → posisi</th>
+              <th>Diterima</th>
+              <th>CV</th>
+              <th style="text-align: right;">Tindakan</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="background: #f7fdf3;">
+              <td><input type="checkbox" checked="{{yes}}" aria-label="Pilih Ainur Rahmawati"></td>
+              <td><div style="font-weight: 600;">Ainur Rahmawati</div><div class="mut">ainur.r@gmail.com</div></td>
+              <td><div class="mut">Lamaran_Data Analyst_Ainur</div><div style="margin-top: 4px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">Internship Data Analyst <span class="bdg bg">cocok</span></div></td>
+              <td>20 Okt · 08.14</td>
+              <td><a href="#">CV_Ainur.pdf</a><div class="mut">✓ dibuka 09.12</div></td>
+              <td style="text-align: right; white-space: nowrap;"><a href="Inbox-PindahLolosCV.dc.html" class="btn btn-p">Lolos CV</a> <button type="button" class="btn ico" aria-label="Tindakan lain untuk Ainur Rahmawati"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button></td>
+            </tr>
+            <tr style="background: #f7fdf3;">
+              <td><input type="checkbox" checked="{{yes}}" aria-label="Pilih Bima Prasetyo"></td>
+              <td><div style="font-weight: 600;">Bima Prasetyo</div><div class="mut">bima.p@yahoo.com</div></td>
+              <td><div class="mut">Lamaran - Telemarketing - Bima</div><div style="margin-top: 4px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">Freelance Telemarketing <span class="bdg bg">cocok</span></div></td>
+              <td>20 Okt · 07.52</td>
+              <td><a href="#">CV Bima Prasetyo.pdf</a><div class="mut">✓ dibuka 09.20</div></td>
+              <td style="text-align: right; white-space: nowrap;"><a href="Inbox-PindahLolosCV.dc.html" class="btn btn-p">Lolos CV</a> <button type="button" class="btn ico" aria-label="Tindakan lain untuk Bima Prasetyo"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button></td>
+            </tr>
+            <tr>
+              <td><input type="checkbox" aria-label="Pilih Citra Lestari"></td>
+              <td><div style="font-weight: 600;">Citra Lestari</div><div class="mut">citra.l@gmail.com</div></td>
+              <td><div class="mut">lamaran kerja admin</div><div style="margin-top: 4px;"><span class="bdg ba">belum dipetakan</span></div></td>
+              <td>19 Okt · 21.03</td>
+              <td><a href="#">CV-Citra.pdf</a><div class="mut">belum dibuka</div></td>
+              <td style="text-align: right; white-space: nowrap;"><a href="Inbox-PindahLolosCV.dc.html" class="btn btn-p">Lolos CV</a> <button type="button" class="btn ico" aria-label="Tindakan lain untuk Citra Lestari"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button></td>
+            </tr>
+            <tr style="background: #f7fdf3;">
+              <td><input type="checkbox" checked="{{yes}}" aria-label="Pilih Dimas Saputra"></td>
+              <td><div style="font-weight: 600;">Dimas Saputra</div><div class="mut">dimas.s@gmail.com</div></td>
+              <td><div class="mut">Lamaran_Front-End Developer_Dimas</div><div style="margin-top: 4px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap;"><span class="bdg ba">belum dipetakan</span><span class="mut">posisi tidak ada di daftar lowongan</span></div></td>
+              <td>19 Okt · 16.40</td>
+              <td><a href="#">Dimas_CV.pdf</a><div class="mut">✓ dibuka 09.25</div></td>
+              <td style="text-align: right; white-space: nowrap;"><a href="Inbox-PindahLolosCV.dc.html" class="btn btn-p">Lolos CV</a> <button type="button" class="btn ico" aria-label="Tindakan lain untuk Dimas Saputra"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button></td>
+            </tr>
+            <tr>
+              <td><input type="checkbox" aria-label="Pilih Eka Wulandari"></td>
+              <td><div style="font-weight: 600;">Eka Wulandari</div><div class="mut">eka.w@outlook.com</div></td>
+              <td><div class="mut">Lamaran - Staff Gudang - Eka</div><div style="margin-top: 4px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">Staff Gudang <span class="bdg bg">cocok</span></div></td>
+              <td>19 Okt · 10.11</td>
+              <td><a href="#">CV_Eka.pdf</a><div class="mut">belum dibuka</div></td>
+              <td style="text-align: right; white-space: nowrap;"><a href="Inbox-PindahLolosCV.dc.html" class="btn btn-p">Lolos CV</a> <button type="button" class="btn ico" aria-label="Tindakan lain untuk Eka Wulandari"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button></td>
+            </tr>
+            <tr>
+              <td><input type="checkbox" aria-label="Pilih Fajar Nugroho"></td>
+              <td><div style="font-weight: 600;">Fajar Nugroho</div><div class="mut">fajar.n@gmail.com</div></td>
+              <td><div class="mut">Lamaran_Data Analyst_Fajar</div><div style="margin-top: 4px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">Internship Data Analyst <span class="bdg bg">cocok</span></div></td>
+              <td>18 Okt · 19.30</td>
+              <td><a href="#">CV Fajar.pdf</a><div class="mut">✓ dibuka kemarin 16.02</div></td>
+              <td style="text-align: right; white-space: nowrap;"><a href="Inbox-PindahLolosCV.dc.html" class="btn btn-p">Lolos CV</a> <button type="button" class="btn ico" aria-label="Tindakan lain untuk Fajar Nugroho"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px;">
+        <span class="mut">Menampilkan 6 dari 148 baris di tab ini</span>
+        <span style="flex: 1 1 auto;"></span>
+        <button type="button" class="btn">Tampilkan 20 baris lagi</button>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { yes: true };
+  }
+}
+</script>
+</body>
+</html>
