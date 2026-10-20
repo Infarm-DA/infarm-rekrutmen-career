@@ -136,6 +136,12 @@ export type ScreeningUntukTahap = {
   status: 'MENUNGGU' | 'SETUJU' | 'TIDAK_BERSEDIA';
   expiresAt: Date;
   hasilTinjauan: 'LANJUT' | 'CADANGAN' | 'TIDAK_LOLOS' | null;
+  /**
+   * Prescreening lewat WhatsApp (`JenisTautan.PRESCREENING_WA`, 20 Oktober
+   * 2026, siang) — bukan tautan: tidak pernah "dijawab" di aplikasi dan tidak
+   * pernah kedaluwarsa. Hanya bermakna pada bidang `prescreening`.
+   */
+  lewatWa?: boolean;
 };
 
 /**
@@ -338,15 +344,43 @@ export const TAB_TERTUTUP = [
  * mengerjakan tesnya ke tab lain — tanpa satu pun error.
  */
 export type PaketTahap = {
-  /** Lowongan memilih SoW (naskah ketentuan), terbit atau belum. */
+  /**
+   * Lowongan memilih SoW (naskah ketentuan) dari pustaka, terbit atau belum.
+   * **Tidak lagi menentukan tahap apa pun** (20 Oktober 2026, siang): SoW kini
+   * di Google Docs, dan hanya prescreening yang menentukan Lolos CV dilewati
+   * atau tidak. Bidangnya tinggal untuk layar yang menyebut isi tautan.
+   */
   sow: boolean;
-  /** Lowongan memasang form prescreening, terbit atau belum. */
+  /**
+   * Lowongan MEMAKAI prescreening, mode apa pun (20 Oktober 2026, siang):
+   *  - mode WHATSAPP: lowongan punya template prescreening WhatsApp sendiri;
+   *  - mode APLIKASI: lowongan memasang form prescreening, terbit atau belum.
+   */
   prescreening: boolean;
+  /** Cara prescreening lowongan ini dikirim. */
+  modePrescreening: 'WHATSAPP' | 'APLIKASI';
   /** Lowongan punya paket psikotes. */
   tes: boolean;
   /** Lowongan memasang ujian tulis / tes teknis. */
   ujian: boolean;
 };
+
+/**
+ * Lowongan memakai prescreening atau tidak — SATU aturan untuk kedua pembaca
+ * pemetaan (`paketTahapLowongan()` dan `ringkasSemuaLowongan()`).
+ *
+ * Mode WhatsApp dibaca dari TEMPLATE-nya, bukan dari form prescreening yang
+ * dipasang (keputusan HRD 20 Oktober 2026, siang): soalnya boleh ditulis
+ * langsung di template, jadi form pustaka bukan tanda apa pun di sana.
+ * Mengosongkan template = lowongan itu tanpa prescreening.
+ */
+export function memakaiPrescreening(p: {
+  modePrescreening: 'WHATSAPP' | 'APLIKASI';
+  adaTemplateWa: boolean;
+  adaFormPrescreening: boolean;
+}): boolean {
+  return p.modePrescreening === 'WHATSAPP' ? p.adaTemplateWa : p.adaFormPrescreening;
+}
 
 export type LamaranUntukTab = {
   status: 'NEW' | 'LINKED' | 'ON_HOLD' | 'IGNORED' | 'LOLOS_CV' | 'MENGUNDURKAN_DIRI';
@@ -548,9 +582,13 @@ function tabSesudahLolosCv(lamaran: LamaranUntukTab, sekarang: Date): TabLamaran
       // ke Tidak lolos sebelum ada yang membaca jawabannya. Tautan yang
       // kedaluwarsa tetap di sini juga, karena "Buka kembali"-nya ada di sini.
       if (p.hasilTinjauan !== 'LANJUT') return 'LOLOS_CV';
-    } else if (paket === null || paket.sow || paket.prescreening) {
+    } else if (paket === null || paket.prescreening) {
       // Belum dikirim apa pun, dan lowongannya memakai gerbang ini — atau
       // lamarannya belum dipetakan, dan tanpa pemetaan tidak ada yang dilewati.
+      //
+      // SoW TIDAK ikut menentukan lagi (20 Oktober 2026, siang): SoW kini di
+      // Google Docs, dan lowongan tanpa prescreening melewati Lolos CV apa pun
+      // SoW-nya — termasuk mode aplikasi yang memilih SoW dari pustaka.
       return 'LOLOS_CV';
     }
   }
@@ -590,9 +628,11 @@ export function tujuanSetelahLolosCv(paket: PaketTahap | null, sekarang: Date): 
 /**
  * Boleh-tidaknya link psikotes diterbitkan untuk satu lamaran (20 Oktober 2026).
  *
- * Keputusan HRD, bagian 4: link psikotes hanya boleh terbit kalau prescreening
- * sudah diputuskan LANJUT, atau lowongannya memang tanpa prescreening DAN tanpa
- * SoW. **Dijaga server** (`terbitkanLinkTes()`), bukan cuma tombolnya — dan
+ * Keputusan HRD, bagian 4.5: link psikotes hanya boleh terbit kalau
+ * prescreening sudah diputuskan LANJUT (mode apa pun — baris PRESCREENING_WA
+ * memakai kolom keputusan yang sama), atau lowongannya memang tanpa
+ * prescreening. **SoW bukan syarat** sejak 20 Oktober 2026 siang.
+ * **Dijaga server** (`terbitkanLinkTes()`), bukan cuma tombolnya — dan
  * keduanya membaca fungsi ini, supaya tombol yang muncul tidak pernah ditolak
  * server dengan alasan yang tidak disebut layar.
  *
@@ -608,7 +648,7 @@ export function bolehKirimPsikotes(l: {
   if (l.prescreening?.hasilTinjauan === 'LANJUT') return true;
   if (l.formKandidat?.hasilTinjauan === 'LANJUT') return true;
   if (l.paket === null) return true; // tanpa lowongan, penolakannya datang dari paket tes yang kosong
-  return !l.paket.sow && !l.paket.prescreening;
+  return !l.paket.prescreening;
 }
 
 export function tahapLamaran(lamaran: LamaranUntukTab, sekarang: Date): TabLamaran {
@@ -821,6 +861,14 @@ export type KeadaanBaris =
    * lagi, dan menagihnya hanya membuat dia menemukan halaman yang menolaknya.
    */
   | 'KEDALUWARSA'
+  /**
+   * Prescreening lewat WhatsApp sudah dibuka HRD, keputusannya belum dicatat
+   * (20 Oktober 2026, siang). Dipisah dari MENUNGGU_KANDIDAT karena jawabannya
+   * datang ke WhatsApp HRD, tidak pernah ke aplikasi — aplikasi tidak bisa
+   * tahu kapan kandidat sudah membalas, jadi keadaan ini tidak pernah berubah
+   * sendiri jadi "perlu ditinjau". Chipnya sendiri: "Menunggu jawaban WA".
+   */
+  | 'MENUNGGU_WA'
   /** Prosesnya berhenti. */
   | 'TERTUTUP';
 
@@ -850,6 +898,7 @@ const URUTAN_KEADAAN: Record<KeadaanBaris, number> = {
   KEDALUWARSA: 2,
   PERLU_TINDAKAN: 3,
   TERJADWAL: 4,
+  MENUNGGU_WA: 5,
   MENUNGGU_KANDIDAT: 5,
   TERTUTUP: 6,
 };
@@ -868,6 +917,10 @@ export function urutanKeadaan(k: KeadaanBaris): number {
  */
 function keadaanTautan(t: ScreeningUntukTahap | null, sekarang: Date): KeadaanBaris {
   if (t === null) return 'BELUM_DIKIRIM';
+  // Prescreening lewat WhatsApp: tidak ada jawaban di aplikasi dan tidak ada
+  // masa berlaku. Fungsi ini hanya dipanggil untuk baris yang masih di tabnya,
+  // jadi keputusannya pasti belum dicatat.
+  if (t.lewatWa) return 'MENUNGGU_WA';
   if (t.status === 'SETUJU' || t.status === 'TIDAK_BERSEDIA') return 'SIAP_DITINJAU';
   if (t.expiresAt.getTime() <= sekarang.getTime()) return 'KEDALUWARSA';
   return 'MENUNGGU_KANDIDAT';
@@ -881,6 +934,7 @@ function keadaanTautan(t: ScreeningUntukTahap | null, sekarang: Date): KeadaanBa
  */
 export const KEADAAN_BERCHIP = [
   'BELUM_DIKIRIM',
+  'MENUNGGU_WA',
   'MENUNGGU_KANDIDAT',
   'SIAP_DITINJAU',
   'KEDALUWARSA',

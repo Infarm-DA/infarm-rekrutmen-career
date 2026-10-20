@@ -194,6 +194,8 @@ export function dasarTidakLolos(
     ),
     tesSelesai: s ? s.attempts.filter((a) => isAttemptFinished(a.status)).length : 0,
     prescreeningDijawab: dijawab(l.prescreening),
+    prescreeningWa: Boolean(l.prescreening?.lewatWa),
+    prescreeningAplikasi: l.prescreening !== null && !l.prescreening.lewatWa,
     ujianDijawab: dijawab(l.ujian),
   };
 }
@@ -224,6 +226,7 @@ export function keadaanKosong(): HitunganKeadaan {
   return {
     BELUM_DIKIRIM: 0,
     MENUNGGU_KANDIDAT: 0,
+    MENUNGGU_WA: 0,
     SIAP_DITINJAU: 0,
     TERJADWAL: 0,
     PERLU_TINDAKAN: 0,
@@ -273,16 +276,26 @@ export type BarisUntukTab = {
  * dilewati.
  */
 export function untukTab(a: BarisUntukTab, paketPer: ReadonlyMap<string, PaketTahap>): LamaranUntukTab {
-  const tautan = (jenis: JenisTautan) => {
-    const t = a.screenings.find((s) => s.jenis === jenis);
-    return t ? { status: t.status, expiresAt: t.expiresAt, hasilTinjauan: t.hasilTinjauan } : null;
+  const tautan = (...jenis: JenisTautan[]) => {
+    const t = a.screenings.find((s) => jenis.includes(s.jenis));
+    return t
+      ? {
+          status: t.status,
+          expiresAt: t.expiresAt,
+          hasilTinjauan: t.hasilTinjauan,
+          lewatWa: t.jenis === JenisTautan.PRESCREENING_WA,
+        }
+      : null;
   };
   return {
     status: a.status,
     tahapCadangan: a.tahapCadangan,
     formKandidat: tautan(JenisTautan.FORM),
     ujian: tautan(JenisTautan.UJIAN),
-    prescreening: tautan(JenisTautan.PRESCREENING),
+    // Prescreening = yang TERBARU di antara kedua mode (20 Oktober 2026,
+    // siang). Satu bidang, supaya `tahap.ts` dan gerbang psikotes membaca satu
+    // keputusan untuk kedua mode; `lewatWa` yang membedakan keadaan barisnya.
+    prescreening: tautan(JenisTautan.PRESCREENING, JenisTautan.PRESCREENING_WA),
     paket: a.positionId ? (paketPer.get(a.positionId) ?? null) : null,
     sesi: a.testSession
       ? {

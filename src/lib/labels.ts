@@ -300,6 +300,7 @@ export const tabLamaranLabel: Record<
 export const keadaanBarisLabel: Record<KeadaanBaris, { text: string; cls: string } | null> = {
   BELUM_DIKIRIM: { text: 'Belum dikirim', cls: 'bg-amber-100 text-amber-800' },
   MENUNGGU_KANDIDAT: { text: 'Sudah dikirimkan link', cls: 'bg-zinc-100 text-zinc-600' },
+  MENUNGGU_WA: { text: 'Dikirim lewat WA · menunggu jawaban', cls: 'bg-zinc-100 text-zinc-600' },
   SIAP_DITINJAU: { text: 'Selesai', cls: 'bg-brand-100 text-brand-800' },
   TERJADWAL: { text: 'Sudah dijadwalkan', cls: 'bg-zinc-100 text-zinc-600' },
   PERLU_TINDAKAN: { text: 'Perlu ditindaklanjuti', cls: 'bg-amber-100 text-amber-800' },

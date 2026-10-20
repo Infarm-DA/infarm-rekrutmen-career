@@ -357,7 +357,10 @@ export async function bukaTautan(publicToken: string): Promise<HasilBuka> {
 
   const tautan = await cariTautan(parsed.tokenId);
   if (!tautan) return { ok: false, alasan: 'TIDAK_DITEMUKAN' };
-  if (!verifyScreeningHash(parsed.signature, tautan.tokenHash)) {
+  // Baris PRESCREENING_WA tidak punya token, jadi pencarian lewat tokenId
+  // memang tidak akan menemukannya. Ini lapis kedua: tanpa sidik yang
+  // tersimpan, tidak ada tanda tangan yang dianggap sah.
+  if (!tautan.tokenHash || !verifyScreeningHash(parsed.signature, tautan.tokenHash)) {
     return { ok: false, alasan: 'TOKEN_TIDAK_SAH' };
   }
 
@@ -739,7 +742,8 @@ export async function tautanUntukKirimUlang(submissionId: string) {
       application: { select: { positionApplied: true } },
     },
   });
-  if (!baris) return null;
+  // Tanpa token = prescreening lewat WhatsApp: tidak ada tautan untuk dikirim.
+  if (!baris || !baris.tokenId) return null;
 
   return {
     link: rebuildScreeningLink(baris.tokenId),

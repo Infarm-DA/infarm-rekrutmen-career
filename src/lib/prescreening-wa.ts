@@ -1,0 +1,299 @@
+/**
+ * Prescreening lewat WhatsApp (keputusan HRD 20 Oktober 2026, siang).
+ *
+ * Prescreening dikirim sebagai TEKS WhatsApp dan dijawab kandidat di WhatsApp.
+ * Jawabannya — termasuk setuju-tidaknya kandidat pada SoW di Google Docs —
+ * TIDAK disimpan di aplikasi. Yang tersimpan:
+ *
+ *  - kapan & oleh siapa WA dibuka, dan template mana yang dipakai
+ *    (`kiriman_kandidat`, `isi` selalu kosong);
+ *  - satu baris `screening_submissions` jenis PRESCREENING_WA per kandidat —
+ *    tanpa token, tanpa jawaban — yang memegang keputusan HRD di kolom tinjauan
+ *    yang SAMA dengan mode aplikasi, ditambah sikap SoW yang dicatat HRD.
+ *
+ * Keputusan disimpan di tempat yang sama dengan mode aplikasi supaya `tahap.ts`
+ * dan gerbang psikotes (`bolehKirimPsikotes()`) membaca SATU keputusan untuk
+ * kedua mode. Mode aplikasi (tautan `/s/`) tetap ada dan tidak disentuh.
+ */
+
+import {
+  HasilTinjauanScreening,
+  JenisKiriman,
+  JenisTautan,
+  SaluranKiriman,
+  SikapSow,
+  StatusKiriman,
+  StatusScreening,
+} from '@prisma/client';
+import { prisma } from './prisma';
+import { paketScreening, pisahPaket } from './screening-paket';
+import { adalahJudul, teksPertanyaanWa } from './screening';
+import { sebutanPosisi } from './lowongan';
+import { bacaNomor } from './whatsapp';
+import { bacaTabSatuLamaran, dasarTidakLolos } from './hitung-tab';
+import { bolehCatatKeputusanWa } from './tidak-lolos';
+import { halanganPrescreeningWa, isiTemplateKiriman, judulTemplatePrescreeningWa } from './template-kiriman';
+import { templateUntuk } from './kiriman';
+
+export class PrescreeningWaError extends Error {
+  constructor(
+    message: string,
+    readonly status = 409,
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * Soal prescreening lowongan (versi yang berlaku) — isi `{{pertanyaan}}`.
+ * Dibaca lewat `paketScreening()`, pembaca paket yang SAMA dengan mode
+ * aplikasi, jadi soal yang dikirim lewat WhatsApp adalah soal yang sama yang
+ * akan dibekukan di tautan `/s/`.
+ */
+export async function soalPrescreeningWa(positionId: string | null) {
+  if (!positionId) return [];
+  const paket = await paketScreening(positionId);
+  return pisahPaket(paket.forms).prescreening.flatMap((f) =>
+    f.pertanyaan.map((p) => ({ label: p.label, bentuk: p.bentuk, pilihan: p.pilihan })),
+  );
+}
+
+/**
+ * Bahan pesan satu lowongan: template milik lowongan itu (bukan template umum
+ * — mode WhatsApp tanpa template berarti lowongan tanpa prescreening), isi
+ * `{{pertanyaan}}`, dan halangannya.
+ */
+export async function bahanPesanWa(positionId: string | null) {
+  const [t, soal] = await Promise.all([
+    positionId
+      ? templateUntuk({ jenis: 'PRESCREENING_WA', saluran: 'WHATSAPP', tahap: null, positionId })
+      : Promise.resolve(null),
+    soalPrescreeningWa(positionId),
+  ]);
+  const isi = t && t.sumber === 'LOWONGAN' ? t.isi : null;
+  const jumlahSoal = soal.filter((s) => !adalahJudul(s.bentuk)).length;
+  return {
+    isi,
+    pertanyaan: teksPertanyaanWa(soal),
+    jumlahSoal,
+    halangan: halanganPrescreeningWa({ isi, jumlahSoal }),
+  };
+}
+
+async function bacaLamaran(id: string) {
+  return prisma.application.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      applicantName: true,
+      applicantEmail: true,
+      phone: true,
+      positionId: true,
+      positionApplied: true,
+      position: { select: { name: true, jabatan: true, posisi: true, modePrescreening: true } },
+    },
+  });
+}
+
+/**
+ * Boleh dikirimi prescreening WhatsApp atau tidak — null kalau boleh. Dipakai
+ * jendela kirim (per kandidat) dan saat butir antrean disiapkan/dilanjutkan.
+ */
+export async function halanganKirimWa(lamaranId: string): Promise<string | null> {
+  const posisiTab = await bacaTabSatuLamaran(lamaranId);
+  if (!posisiTab) return 'Lamaran tidak ditemukan.';
+  if (posisiTab.tab !== 'LOLOS_CV') return 'Kandidat ini sudah tidak di tab Lolos CV.';
+  const pre = posisiTab.lamaran.prescreening;
+  if (pre && !pre.lewatWa) {
+    return 'Kandidat ini sudah memegang tautan prescreening aplikasi — tinjau jawabannya lewat "Tinjau jawaban".';
+  }
+  if (posisiTab.lamaran.paket?.modePrescreening !== 'WHATSAPP') {
+    return 'Lowongan kandidat ini memakai prescreening lewat aplikasi, bukan WhatsApp.';
+  }
+  return null;
+}
+
+/**
+ * Pesan untuk SATU kandidat — disusun ulang setiap kali, tidak pernah disimpan.
+ * `isiDisunting` = suntingan sekali pakai dari jendela kirim; kosong = template
+ * lowongan.
+ */
+export async function pesanWaUntuk(lamaranId: string, isiDisunting?: string | null) {
+  const l = await bacaLamaran(lamaranId);
+  if (!l) throw new PrescreeningWaError('Lamaran tidak ditemukan.', 404);
+  const nomor = bacaNomor(l.phone);
+  if (!nomor.ok) throw new PrescreeningWaError(`${nomor.alasan} Betulkan lewat "Ubah data & posisi".`);
+  const bahan = await bahanPesanWa(l.positionId);
+  const isi = isiDisunting?.trim() ? isiDisunting : bahan.isi;
+  const halangan = halanganPrescreeningWa({ isi, jumlahSoal: bahan.jumlahSoal });
+  if (halangan) throw new PrescreeningWaError(halangan);
+  const posisi = sebutanPosisi(l.position, l.positionApplied).teks;
+  const teks = isiTemplateKiriman(isi!, {
+    nama: l.applicantName,
+    posisi,
+    pertanyaan: bahan.pertanyaan,
+  }).teks;
+  return {
+    e164: nomor.e164,
+    tampil: nomor.tampil,
+    teks,
+    judul: judulTemplatePrescreeningWa(posisi, Boolean(isiDisunting?.trim()) && isiDisunting !== bahan.isi),
+  };
+}
+
+/** Masuk antrean. Teks TIDAK disimpan — hanya judul template & nomor. */
+export async function catatDisiapkanWa(a: { lamaranId: string; tujuan: string; judul: string; olehId: string }) {
+  await prisma.kirimanKandidat.create({
+    data: {
+      applicationId: a.lamaranId,
+      jenis: JenisKiriman.PRESCREENING_WA,
+      saluran: SaluranKiriman.WHATSAPP,
+      tujuan: a.tujuan,
+      isi: '',
+      judulTemplate: a.judul,
+      status: StatusKiriman.DISIAPKAN_WA,
+      olehId: a.olehId,
+    },
+  });
+}
+
+/**
+ * HRD membuka WhatsApp. Dicatat jamnya dan judul templatenya, lalu baris
+ * PRESCREENING_WA dibuat kalau belum ada yang terbuka — "Buka lagi" tidak
+ * membuat baris kedua. `createdAt` baris itu = kapan WA PERTAMA kali dibuka,
+ * dasar "diam N hari".
+ */
+export async function catatWaDibuka(a: { lamaranId: string; tujuan: string; judul: string; olehId: string }) {
+  const l = await bacaLamaran(a.lamaranId);
+  if (!l) throw new PrescreeningWaError('Lamaran tidak ditemukan.', 404);
+  const pada = new Date();
+  await prisma.$transaction(async (tx) => {
+    await tx.kirimanKandidat.create({
+      data: {
+        applicationId: l.id,
+        jenis: JenisKiriman.PRESCREENING_WA,
+        saluran: SaluranKiriman.WHATSAPP,
+        tujuan: a.tujuan,
+        isi: '',
+        judulTemplate: a.judul,
+        status: StatusKiriman.DIBUKA_WA,
+        olehId: a.olehId,
+        pada,
+      },
+    });
+    const terbuka = await tx.screeningSubmission.findFirst({
+      where: { applicationId: l.id, jenis: JenisTautan.PRESCREENING_WA, hasilTinjauan: null },
+      select: { id: true },
+    });
+    if (!terbuka) await tx.screeningSubmission.create({ data: barisBaru(l, a.olehId, pada) });
+  });
+  return pada;
+}
+
+function barisBaru(
+  l: NonNullable<Awaited<ReturnType<typeof bacaLamaran>>>,
+  olehId: string,
+  pada: Date,
+) {
+  return {
+    jenis: JenisTautan.PRESCREENING_WA,
+    // Tanpa token — tidak ada tautan. `expiresAt` wajib di skema; diisi saat
+    // dibuat, dan tidak dibaca apa pun untuk baris jenis ini (`keadaanTautan()`
+    // berhenti di `lewatWa` lebih dulu).
+    status: StatusScreening.MENUNGGU,
+    expiresAt: pada,
+    applicationId: l.id,
+    positionId: l.positionId,
+    namaTujuan: l.applicantName,
+    emailTujuan: l.applicantEmail,
+    teleponTujuan: l.phone,
+    issuedById: olehId,
+    createdAt: pada,
+  };
+}
+
+/**
+ * Mencatat keputusan prescreening WhatsApp. Dipakai pop-up "Catat keputusan"
+ * (LANJUT / CADANGAN, lewat route lamaran) dan jalur Tidak lolos
+ * (`TOLAK_PRESCREENING_WA`, yang lebih dulu memeriksa kabarnya).
+ *
+ * Boleh untuk kandidat yang belum pernah dikirimi lewat aplikasi — HRD bisa
+ * mengirim dari ponselnya sendiri; barisnya dibuat saat itu juga.
+ *
+ * TIDAK mengirim apa pun dan TIDAK membuat link tes, sama seperti
+ * `tinjauJawaban()`.
+ */
+export async function catatKeputusanWa(a: {
+  lamaranId: string;
+  hasil: HasilTinjauanScreening;
+  sow: SikapSow | null;
+  catatan: string | null;
+  olehId: string;
+}) {
+  const posisiTab = await bacaTabSatuLamaran(a.lamaranId);
+  if (!posisiTab) throw new PrescreeningWaError('Lamaran tidak ditemukan.', 404);
+  if (!bolehCatatKeputusanWa(dasarTidakLolos(posisiTab.lamaran, posisiTab.tab, posisiTab.keadaan, false))) {
+    throw new PrescreeningWaError(
+      posisiTab.tab !== 'LOLOS_CV'
+        ? 'Kandidat ini sudah tidak di tab Lolos CV. Muat ulang halaman.'
+        : 'Kandidat ini memegang tautan prescreening aplikasi — putuskan lewat "Tinjau jawaban".',
+    );
+  }
+  const catatan = a.catatan?.trim() || null;
+  if (a.hasil === HasilTinjauanScreening.TIDAK_LOLOS && !catatan) {
+    throw new PrescreeningWaError('Catatan wajib diisi untuk keputusan Tidak lolos.', 400);
+  }
+  const l = await bacaLamaran(a.lamaranId);
+  if (!l) throw new PrescreeningWaError('Lamaran tidak ditemukan.', 404);
+
+  const sekarang = new Date();
+  const keputusan = {
+    hasilTinjauan: a.hasil,
+    catatanTinjauan: catatan,
+    sowDicatat: a.sow,
+    reviewedAt: sekarang,
+    reviewedById: a.olehId,
+  };
+  const terbuka = await prisma.screeningSubmission.findFirst({
+    where: { applicationId: l.id, jenis: JenisTautan.PRESCREENING_WA, hasilTinjauan: null },
+    orderBy: { createdAt: 'desc' },
+    select: { id: true },
+  });
+  if (terbuka) {
+    await prisma.screeningSubmission.update({ where: { id: terbuka.id }, data: keputusan });
+  } else {
+    await prisma.screeningSubmission.create({ data: { ...barisBaru(l, a.olehId, sekarang), ...keputusan } });
+  }
+}
+
+/**
+ * Bahan pop-up "Catat keputusan" — BACA SAJA: posisi, kapan WA dibuka & oleh
+ * siapa, dan template yang dipakai. Tanpa isi pesan, karena memang tidak
+ * tersimpan.
+ */
+export async function ringkasanPrescreeningWa(lamaranId: string) {
+  const l = await bacaLamaran(lamaranId);
+  if (!l) throw new PrescreeningWaError('Lamaran tidak ditemukan.', 404);
+  const [dibuka, baris] = await Promise.all([
+    prisma.kirimanKandidat.findFirst({
+      where: { applicationId: l.id, jenis: JenisKiriman.PRESCREENING_WA, status: StatusKiriman.DIBUKA_WA },
+      orderBy: { pada: 'desc' },
+      select: { pada: true, olehId: true, judulTemplate: true },
+    }),
+    prisma.screeningSubmission.findFirst({
+      where: { applicationId: l.id, jenis: JenisTautan.PRESCREENING_WA, hasilTinjauan: null },
+      orderBy: { createdAt: 'desc' },
+      select: { sowDicatat: true, catatanTinjauan: true },
+    }),
+  ]);
+  const oleh = dibuka?.olehId
+    ? await prisma.hrdUser.findUnique({ where: { id: dibuka.olehId }, select: { name: true } })
+    : null;
+  return {
+    nama: l.applicantName ?? l.applicantEmail,
+    posisi: sebutanPosisi(l.position, l.positionApplied).teks,
+    waDibuka: dibuka ? { pada: dibuka.pada.toISOString(), oleh: oleh?.name ?? null } : null,
+    judulTemplate: dibuka?.judulTemplate ?? null,
+    sow: baris?.sowDicatat ?? null,
+  };
+}

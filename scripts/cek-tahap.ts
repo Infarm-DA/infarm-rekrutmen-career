@@ -26,6 +26,7 @@ import {
   urutanKeadaan,
   bolehKirimPsikotes,
   tujuanSetelahLolosCv,
+  memakaiPrescreening,
   KEADAAN_BERCHIP,
   TAB_BERCHIP,
   type PaketTahap,
@@ -40,6 +41,7 @@ import {
 import { tabLamaranLabel } from '../src/lib/labels';
 import {
   bolehCadangan,
+  bolehCatatKeputusanWa,
   bolehTidakLolosMassal,
   pilihTidakLolos,
   type DasarTidakLolos,
@@ -464,14 +466,14 @@ function lam(over: Partial<LamaranUntukTab> & { adaUjian?: boolean } = {}): Lama
     paket:
       adaUjian === undefined
         ? null
-        : { sow: false, prescreening: false, tes: true, ujian: adaUjian },
+        : { sow: false, prescreening: false, modePrescreening: 'APLIKASI', tes: true, ujian: adaUjian },
     ...sisa,
   };
 }
 
 /** Pemetaan lowongan contoh — bawaannya memakai keempat tahap. */
 function paket(over: Partial<PaketTahap> = {}): PaketTahap {
-  return { sow: true, prescreening: true, tes: true, ujian: true, ...over };
+  return { sow: true, prescreening: true, modePrescreening: 'APLIKASI', tes: true, ujian: true, ...over };
 }
 
 function periksaTab(judul: string, l: LamaranUntukTab, harusnya: TabLamaran) {
@@ -936,9 +938,10 @@ periksaTab(
 // ============================================================
 console.log('\nGerbang Lolos CV (prescreening + SoW):');
 periksaTab(
-  'lolos CV, lowongan memakai SoW, belum dikirim → Lolos CV',
+  // SoW tidak lagi menentukan (20 Oktober 2026, siang) — dulu Lolos CV.
+  'lolos CV, lowongan memakai SoW tanpa prescreening, belum dikirim → Psikotes',
   lam({ status: 'LOLOS_CV', paket: paket({ prescreening: false }) }),
-  'LOLOS_CV',
+  'PSIKOTES',
 );
 periksaTab(
   'lolos CV, lowongan memakai prescreening saja → Lolos CV',
@@ -1009,7 +1012,7 @@ periksaTab(
   'tanpa apa pun → langsung Interview (pengganti "Jadwalkan interview langsung")',
   lam({
     status: 'LOLOS_CV',
-    paket: { sow: false, prescreening: false, tes: false, ujian: false },
+    paket: { sow: false, prescreening: false, modePrescreening: 'APLIKASI', tes: false, ujian: false },
   }),
   'INTERVIEW',
 );
@@ -1056,7 +1059,7 @@ periksaTab(
   'tautan ujian sudah dikirim, lowongan kemudian membuang ujian → tetap Tes teknis',
   lam({
     status: 'LOLOS_CV',
-    paket: { sow: false, prescreening: false, tes: false, ujian: false },
+    paket: { sow: false, prescreening: false, modePrescreening: 'APLIKASI', tes: false, ujian: false },
     ujian: scr(),
   }),
   'TES_TEKNIS',
@@ -1096,7 +1099,7 @@ console.log('\nTujuan di jendela "Pindahkan ke Lolos CV" = tab sesungguhnya:');
 {
   const semuaPaket: (PaketTahap | null)[] = [null];
   for (let m = 0; m < 16; m++) {
-    semuaPaket.push({ sow: !!(m & 1), prescreening: !!(m & 2), tes: !!(m & 4), ujian: !!(m & 8) });
+    semuaPaket.push({ sow: !!(m & 1), prescreening: !!(m & 2), modePrescreening: 'APLIKASI', tes: !!(m & 4), ujian: !!(m & 8) });
   }
   const selisih = semuaPaket.filter(
     (p) => tujuanSetelahLolosCv(p, SEKARANG_S) !== tahapLamaran(lam({ status: 'LOLOS_CV', paket: p }), SEKARANG_S),
@@ -1106,7 +1109,23 @@ console.log('\nTujuan di jendela "Pindahkan ke Lolos CV" = tab sesungguhnya:');
 
 console.log('\nGerbang link psikotes (dijaga server):');
 sesuai('lowongan tanpa SoW & prescreening → boleh', bolehKirimPsikotes({ paket: paket({ sow: false, prescreening: false }), prescreening: null, formKandidat: null }), true);
-sesuai('lowongan ber-SoW, belum dikirim → DITOLAK', bolehKirimPsikotes({ paket: paket({ prescreening: false }), prescreening: null, formKandidat: null }), false);
+// SoW BUKAN syarat lagi (20 Oktober 2026, siang) — sebelumnya baris ini DITOLAK.
+sesuai('lowongan ber-SoW tanpa prescreening → boleh (SoW bukan syarat)', bolehKirimPsikotes({ paket: paket({ prescreening: false }), prescreening: null, formKandidat: null }), true);
+sesuai('lowongan berprescreening, belum dikirim → DITOLAK', bolehKirimPsikotes({ paket: paket(), prescreening: null, formKandidat: null }), false);
+sesuai(
+  'prescreening WhatsApp LANJUT → boleh (satu kolom keputusan untuk kedua mode)',
+  bolehKirimPsikotes({
+    paket: paket({ modePrescreening: 'WHATSAPP' }),
+    prescreening: { hasilTinjauan: 'LANJUT' },
+    formKandidat: null,
+  }),
+  true,
+);
+sesuai(
+  'prescreening WhatsApp belum diputuskan → DITOLAK',
+  bolehKirimPsikotes({ paket: paket({ modePrescreening: 'WHATSAPP' }), prescreening: { hasilTinjauan: null }, formKandidat: null }),
+  false,
+);
 sesuai('prescreening belum diputuskan → DITOLAK', bolehKirimPsikotes({ paket: paket(), prescreening: { hasilTinjauan: null }, formKandidat: null }), false);
 sesuai('prescreening CADANGAN → DITOLAK', bolehKirimPsikotes({ paket: paket(), prescreening: { hasilTinjauan: 'CADANGAN' }, formKandidat: null }), false);
 sesuai('prescreening LANJUT → boleh', bolehKirimPsikotes({ paket: paket(), prescreening: { hasilTinjauan: 'LANJUT' }, formKandidat: null }), true);
@@ -1155,8 +1174,14 @@ console.log('\nSatu lamaran hanya masuk satu tab:');
   const semua: LamaranUntukTab[] = [];
   // Pemetaan lowongan: belum dipetakan + seluruh 16 kombinasi (20 Oktober 2026).
   const semuaPaket: (PaketTahap | null)[] = [null];
-  for (let m = 0; m < 16; m++) {
-    semuaPaket.push({ sow: !!(m & 1), prescreening: !!(m & 2), tes: !!(m & 4), ujian: !!(m & 8) });
+  for (let m = 0; m < 32; m++) {
+    semuaPaket.push({
+      sow: !!(m & 1),
+      prescreening: !!(m & 2),
+      modePrescreening: m & 16 ? 'WHATSAPP' : 'APLIKASI',
+      tes: !!(m & 4),
+      ujian: !!(m & 8),
+    });
   }
   const bentukTautan = [
     null,
@@ -1167,6 +1192,15 @@ console.log('\nSatu lamaran hanya masuk satu tab:');
     scr({ status: 'SETUJU', hasilTinjauan: 'CADANGAN' }),
     scr({ status: 'SETUJU', hasilTinjauan: 'TIDAK_LOLOS' }),
     scr({ expiresAt: KEMARIN_S }),
+  ];
+  // Prescreening punya bentuk tambahan: baris WhatsApp (tanpa jawaban, tanpa
+  // masa berlaku yang dibaca), belum diputuskan maupun sudah.
+  const bentukPre = [
+    ...bentukTautan,
+    scr({ lewatWa: true, expiresAt: KEMARIN_S }),
+    scr({ lewatWa: true, hasilTinjauan: 'LANJUT' }),
+    scr({ lewatWa: true, hasilTinjauan: 'CADANGAN' }),
+    scr({ lewatWa: true, hasilTinjauan: 'TIDAK_LOLOS' }),
   ];
   for (const status of ['NEW', 'LOLOS_CV', 'ON_HOLD', 'IGNORED', 'LINKED', 'MENGUNDURKAN_DIRI'] as const) {
     for (const s of [
@@ -1228,7 +1262,7 @@ console.log('\nSatu lamaran hanya masuk satu tab:');
         // tidak dilewati, ia menunggu tautan yang memang tidak akan pernah ada.
         for (const p of semuaPaket) {
           for (const u of bentukTautan) {
-            for (const pre of bentukTautan) {
+            for (const pre of bentukPre) {
               semua.push({ status, tahapCadangan: null, formKandidat: s, ujian: u, prescreening: pre, paket: p, sesi });
             }
           }
@@ -1540,6 +1574,8 @@ console.log('\nTidak lolos di tab mana pun:');
     bolehTolakSebelumTes: false,
     tesSelesai: 0,
     prescreeningDijawab: false,
+    prescreeningWa: false,
+    prescreeningAplikasi: false,
     ujianDijawab: false,
     ...over,
   });
@@ -1602,8 +1638,100 @@ console.log('\nTidak lolos di tab mana pun:');
   );
   sesuai('massal: Interview TIDAK', bolehTidakLolosMassal(dasar({ tab: 'INTERVIEW', adaSesi: true })), false);
 
+  // Prescreening lewat WhatsApp (20 Oktober 2026, siang).
+  sesuai(
+    'WA sudah dibuka → TOLAK_PRESCREENING_WA, alasan wajib',
+    JSON.stringify(pilihTidakLolos(dasar({ tab: 'LOLOS_CV', keadaan: 'MENUNGGU_WA', prescreeningWa: true }))),
+    JSON.stringify({ boleh: true, jalur: 'TOLAK_PRESCREENING_WA', alasanWajib: true }),
+  );
+  sesuai(
+    'massal: WA sudah dibuka TIDAK (jawabannya mungkin sudah di WhatsApp)',
+    bolehTidakLolosMassal(dasar({ tab: 'LOLOS_CV', keadaan: 'MENUNGGU_WA', prescreeningWa: true })),
+    false,
+  );
+  sesuai(
+    'Catat keputusan WA boleh untuk yang belum dikirim (HRD kirim dari ponselnya)',
+    bolehCatatKeputusanWa(dasar({ tab: 'LOLOS_CV', keadaan: 'BELUM_DIKIRIM' })),
+    true,
+  );
+  sesuai(
+    'Catat keputusan WA DITOLAK untuk pemegang tautan aplikasi',
+    bolehCatatKeputusanWa(dasar({ tab: 'LOLOS_CV', keadaan: 'MENUNGGU_KANDIDAT', prescreeningAplikasi: true })),
+    false,
+  );
+  sesuai('Catat keputusan WA hanya di Lolos CV', bolehCatatKeputusanWa(dasar({ tab: 'PSIKOTES' })), false);
+
   sesuai('cadangan boleh di tab perjalanan', bolehCadangan('OFFERING').boleh, true);
   sesuai('cadangan tidak bisa dua kali', bolehCadangan('CADANGAN').boleh, false);
+}
+
+console.log('\nPrescreening lewat WhatsApp (20 Oktober 2026, siang):');
+{
+  const wa = (over: Partial<PaketTahap> = {}) => paket({ modePrescreening: 'WHATSAPP', ...over });
+  sesuai(
+    'mode WA: memakai prescreening = template terisi',
+    memakaiPrescreening({ modePrescreening: 'WHATSAPP', adaTemplateWa: true, adaFormPrescreening: false }),
+    true,
+  );
+  sesuai(
+    'mode WA: form pustaka TANPA template = tidak memakai',
+    memakaiPrescreening({ modePrescreening: 'WHATSAPP', adaTemplateWa: false, adaFormPrescreening: true }),
+    false,
+  );
+  sesuai(
+    'mode aplikasi: template WA diabaikan',
+    memakaiPrescreening({ modePrescreening: 'APLIKASI', adaTemplateWa: true, adaFormPrescreening: false }),
+    false,
+  );
+  periksaTab('mode WA, template ada, belum dikirim → Lolos CV', lam({ status: 'LOLOS_CV', paket: wa() }), 'LOLOS_CV');
+  periksaTab(
+    'mode WA tanpa template (prescreening false) → Psikotes',
+    lam({ status: 'LOLOS_CV', paket: wa({ prescreening: false }) }),
+    'PSIKOTES',
+  );
+  const dikirimWa = scr({ lewatWa: true, expiresAt: KEMARIN_S });
+  periksaTab('WA dibuka, belum diputuskan → tetap Lolos CV (tidak kedaluwarsa)', lam({ status: 'LOLOS_CV', paket: wa(), prescreening: dikirimWa }), 'LOLOS_CV');
+  sesuai(
+    'WA dibuka, belum diputuskan → keadaan MENUNGGU_WA',
+    keadaanBaris(lam({ status: 'LOLOS_CV', paket: wa(), prescreening: dikirimWa }), SEKARANG_S),
+    'MENUNGGU_WA',
+  );
+  sesuai('MENUNGGU_WA bukan "menunggu HRD"', keadaanMenungguHrd('MENUNGGU_WA'), false);
+  periksaTab(
+    'WA LANJUT → Psikotes',
+    lam({ status: 'LOLOS_CV', paket: wa(), prescreening: scr({ lewatWa: true, hasilTinjauan: 'LANJUT' }) }),
+    'PSIKOTES',
+  );
+  periksaTab(
+    'WA CADANGAN → Cadangan',
+    lam({ status: 'LOLOS_CV', paket: wa(), prescreening: scr({ lewatWa: true, hasilTinjauan: 'CADANGAN' }) }),
+    'CADANGAN',
+  );
+  periksaTab(
+    'WA TIDAK_LOLOS → Tidak lolos',
+    lam({ status: 'LOLOS_CV', paket: wa(), prescreening: scr({ lewatWa: true, hasilTinjauan: 'TIDAK_LOLOS' }) }),
+    'TIDAK_LOLOS',
+  );
+  periksaTab(
+    'jejak WA menang: template dihapus sesudah WA dibuka → tetap Lolos CV',
+    lam({ status: 'LOLOS_CV', paket: wa({ prescreening: false }), prescreening: dikirimWa }),
+    'LOLOS_CV',
+  );
+  periksaTab(
+    'data lama: tautan /s/ di lowongan yang kini mode WA → tetap terbaca mode aplikasi',
+    lam({ status: 'LOLOS_CV', paket: wa(), prescreening: scr() }),
+    'LOLOS_CV',
+  );
+  sesuai(
+    'data lama: tautan /s/ belum dijawab → keadaan aplikasi, bukan MENUNGGU_WA',
+    keadaanBaris(lam({ status: 'LOLOS_CV', paket: wa(), prescreening: scr() }), SEKARANG_S),
+    'MENUNGGU_KANDIDAT',
+  );
+  periksaTab(
+    'SoW tanpa prescreening (mode aplikasi) → Lolos CV DILEWATI',
+    lam({ status: 'LOLOS_CV', paket: paket({ sow: true, prescreening: false }) }),
+    'PSIKOTES',
+  );
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

@@ -23,6 +23,12 @@ export type JalurTidakLolos =
   | 'TOLAK_SEBELUM_TES'
   /** Jawaban prescreening sudah masuk: keputusan tinjauannya TIDAK_LOLOS. */
   | 'TOLAK_PRESCREENING'
+  /**
+   * Prescreening lewat WhatsApp (20 Oktober 2026, siang): keputusannya dicatat
+   * HRD — jawabannya ada di WhatsApp — di baris PRESCREENING_WA, lewat pop-up
+   * "Catat keputusan".
+   */
+  | 'TOLAK_PRESCREENING_WA'
   /** Ada tes yang selesai: keputusan hasil psikotesnya REJECTED. */
   | 'TOLAK_HASIL_TES';
 
@@ -36,6 +42,10 @@ export type DasarTidakLolos = {
   tesSelesai: number;
   /** Tautan prescreening terakhir sudah dijawab (setuju ATAU tidak bersedia). */
   prescreeningDijawab: boolean;
+  /** Prescreening terakhir lewat WhatsApp — WA sudah dibuka atau keputusannya dicatat. */
+  prescreeningWa: boolean;
+  /** Prescreening terakhir lewat APLIKASI (tautan `/s/`), dijawab atau belum. */
+  prescreeningAplikasi: boolean;
   /** Tautan ujian/tes teknis terakhir sudah dijawab. */
   ujianDijawab: boolean;
 };
@@ -51,7 +61,21 @@ export type PilihanTidakLolos =
  * meninggalkan pertanyaan yang datang berbulan-bulan kemudian tanpa jawaban.
  */
 export function adaHasilDitinjau(d: DasarTidakLolos): boolean {
-  return d.prescreeningDijawab || d.tesSelesai > 0 || d.ujianDijawab;
+  // Prescreening WhatsApp yang sudah dikirim dihitung punya hasil: jawabannya
+  // mungkin sudah ada di WhatsApp HRD, dan aplikasi tidak bisa tahu sebaliknya.
+  return d.prescreeningDijawab || d.prescreeningWa || d.tesSelesai > 0 || d.ujianDijawab;
+}
+
+/**
+ * "Catat keputusan" prescreening WhatsApp boleh dibuka atau tidak (20 Oktober
+ * 2026, siang). Di tab Lolos CV, untuk kandidat yang BELUM memegang tautan
+ * prescreening aplikasi — termasuk yang belum dikirimi lewat aplikasi sama
+ * sekali, karena HRD boleh mengirim dari ponselnya sendiri. Yang memegang
+ * tautan `/s/` tetap mode aplikasi sampai keputusannya dicatat lewat "Tinjau
+ * jawaban".
+ */
+export function bolehCatatKeputusanWa(d: DasarTidakLolos): boolean {
+  return d.tab === 'LOLOS_CV' && !d.prescreeningAplikasi;
 }
 
 /** Tab sesudah psikotes — di sana hasil selalu sudah pernah dibaca orang. */
@@ -73,6 +97,9 @@ export function pilihTidakLolos(d: DasarTidakLolos): PilihanTidakLolos {
 
   if (d.tab === 'LOLOS_CV' && d.prescreeningDijawab) {
     return { boleh: true, jalur: 'TOLAK_PRESCREENING', alasanWajib: true };
+  }
+  if (d.tab === 'LOLOS_CV' && d.prescreeningWa) {
+    return { boleh: true, jalur: 'TOLAK_PRESCREENING_WA', alasanWajib: true };
   }
 
   if (d.tab === 'PSIKOTES' && d.adaSesi) {

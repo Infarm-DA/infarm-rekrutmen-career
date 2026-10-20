@@ -24,6 +24,7 @@ import {
   periksaNaskahTerbit,
   rapikanDraf,
   nilaiPilihanGanda,
+  teksPertanyaanWa,
   rapikanNaskah,
   type FormDraf,
   type NaskahDraf,
@@ -1128,6 +1129,48 @@ console.log('\nJendela Tinjau jawaban:');
   sama('tautan https boleh dibuka', tautanAman('https://github.com/x'), 'https://github.com/x');
   sama('tautan javascript: TIDAK jadi tautan', tautanAman('javascript:alert(1)'), null);
   sama('teks biasa TIDAK jadi tautan', tautanAman('portofolio saya'), null);
+}
+
+console.log('\nIsi {{pertanyaan}} untuk prescreening WhatsApp (20 Oktober 2026, siang):');
+{
+  const soal = [
+    { label: 'A. Pengalaman', bentuk: 'JUDUL_BAGIAN' as const, pilihan: [] },
+    { label: 'Ceritakan pengalaman kerja Anda', bentuk: 'TEKS_PANJANG' as const, pilihan: [] },
+    { label: 'Software yang pernah dipakai', bentuk: 'PILIHAN_BANYAK' as const, pilihan: ['Excel', 'Power BI', 'SQL'] },
+    { label: 'B. Tugas', bentuk: 'JUDUL_BAGIAN' as const, pilihan: [] },
+    { label: 'Bersedia ditempatkan di luar kota?', bentuk: 'YA_TIDAK' as const, pilihan: [] },
+    { label: 'Tautan tugas', bentuk: 'TAUTAN' as const, pilihan: ['sisa'] },
+  ];
+  const teks = teksPertanyaanWa(soal);
+  sama(
+    'bernomor, judul bagian tebal & tidak dinomori, pilihan a/b/c',
+    teks,
+    [
+      '*A. Pengalaman*',
+      '1. Ceritakan pengalaman kerja Anda',
+      '2. Software yang pernah dipakai\na. Excel  b. Power BI  c. SQL',
+      '*B. Tugas*',
+      '3. Bersedia ditempatkan di luar kota?\na. Ya  b. Tidak',
+      '4. Tautan tugas',
+    ].join('\n\n'),
+  );
+  // Nomor di teks WA SAMA dengan nomorPertanyaan() — bukan penghitung kedua.
+  const nomor = nomorPertanyaan(soal).filter((n): n is number => n !== null);
+  sama(
+    'nomor sama dengan nomorPertanyaan()',
+    nomor.every((n) => teks.split('\n').some((b) => b.startsWith(`${n}. `))),
+    true,
+  );
+  sama('tanpa keterangan tambahan ("boleh lebih dari satu")', teks.includes('boleh lebih'), false);
+  sama('tanpa HTML', /[<>]/.test(teks), false);
+  sama(
+    'pilihan ke-27 = aa',
+    teksPertanyaanWa([
+      { label: 'X', bentuk: 'PILIHAN_SATU', pilihan: Array.from({ length: 27 }, (_, i) => `p${i}`) },
+    ]).includes('aa. p26'),
+    true,
+  );
+  sama('daftar kosong = teks kosong', teksPertanyaanWa([]), '');
 }
 
 console.log('');

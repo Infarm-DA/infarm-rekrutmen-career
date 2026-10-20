@@ -9,6 +9,7 @@
 
 import {
   JenisKiriman as JenisKirimanDb,
+  JenisTautan as JenisTautanDb,
   Prisma,
   ReviewAction,
   SaluranKiriman as SaluranKirimanDb,
@@ -102,6 +103,15 @@ export async function simpanTemplateLowongan(t: {
     create: { sasaran, ...data },
     update: data,
   });
+}
+
+/**
+ * Membuang template satu lowongan (20 Oktober 2026, siang). Untuk
+ * prescreening WhatsApp ini berarti lowongan itu TIDAK LAGI memakai
+ * prescreening — kandidat barunya melewati Lolos CV (`memakaiPrescreening()`).
+ */
+export async function hapusTemplateLowongan(t: { jenis: JenisKiriman; saluran: SaluranKiriman; positionId: string }) {
+  await prisma.templateKiriman.deleteMany({ where: { sasaran: kunciSasaran({ ...t, tahap: null }) } });
 }
 
 /**
@@ -249,11 +259,35 @@ const selectKirimanAntrean = {
  * kandidat berarti sudah sampai lewat jalan lain.
  */
 async function masihLayak(k: {
+  applicationId: string;
   jenis: JenisKirimanDb;
   testSessionId: string | null;
   screeningId: string | null;
 }): Promise<{ tokenId: string | null; sesiId: string | null } | null> {
   const sekarang = new Date();
+  if (k.jenis === JenisKirimanDb.PRESCREENING_WA) {
+    // Tanpa tautan. Gugur kalau keputusannya sudah dicatat, kalau kandidatnya
+    // sudah memegang tautan aplikasi, atau sudah punya link psikotes — pesan
+    // prescreening tidak ada gunanya lagi di sana.
+    const l = await prisma.application.findUnique({
+      where: { id: k.applicationId },
+      select: {
+        testSessionId: true,
+        screenings: {
+          where: {
+            OR: [
+              { jenis: JenisTautanDb.PRESCREENING },
+              { jenis: JenisTautanDb.PRESCREENING_WA, hasilTinjauan: { not: null } },
+            ],
+          },
+          select: { id: true },
+          take: 1,
+        },
+      },
+    });
+    if (!l || l.testSessionId || l.screenings.length > 0) return null;
+    return { tokenId: null, sesiId: null };
+  }
   if (k.jenis === JenisKirimanDb.PSIKOTES) {
     if (!k.testSessionId) return null;
     const sesi = await prisma.testSession.findUnique({
@@ -360,7 +394,7 @@ export async function antreanTersimpan(olehId: string): Promise<ButirAntreanTers
 export async function tautanAntrean(
   kirimanId: string,
   olehId: string,
-): Promise<{ e164: string; tampil: string; teks: string }> {
+): Promise<{ e164: string; tampil: string; teks: string; prescreeningWa?: { lamaranId: string } }> {
   const b = await prisma.kirimanKandidat.findUnique({ where: { id: kirimanId }, select: selectKirimanAntrean });
   if (!b || b.status !== StatusKiriman.DISIAPKAN_WA) throw new KirimanError('Butir antrean tidak ditemukan.');
   const nomor = bacaNomor(b.tujuan);
@@ -368,8 +402,15 @@ export async function tautanAntrean(
   const layak = await masihLayak(b);
   if (!layak) {
     throw new KirimanError(
-      'Tautannya sudah tidak berlaku, sudah dibuka kandidat, atau sudah dijawab — tidak ditampilkan lagi.',
+      b.jenis === JenisKirimanDb.PRESCREENING_WA
+        ? 'Keputusan prescreening kandidat ini sudah dicatat, atau ia sudah lewat dari Lolos CV — tidak ditampilkan lagi.'
+        : 'Tautannya sudah tidak berlaku, sudah dibuka kandidat, atau sudah dijawab — tidak ditampilkan lagi.',
     );
+  }
+  // Prescreening WhatsApp: teksnya tidak pernah disimpan. Pemanggil menyusunnya
+  // ulang dari template lowongan yang berlaku sekarang (`pesanWaUntuk()`).
+  if (b.jenis === JenisKirimanDb.PRESCREENING_WA) {
+    return { e164: nomor.e164, tampil: nomor.tampil, teks: '', prescreeningWa: { lamaranId: b.applicationId } };
   }
   if (!layak.tokenId) return { e164: nomor.e164, tampil: nomor.tampil, teks: b.isi };
 

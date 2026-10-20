@@ -11,6 +11,7 @@ import {
 import { namaLowongan, periksaRentang, rapikanJabatan } from '@/lib/lowongan';
 import { simpanPaketScreening } from '@/lib/screening-paket';
 import { ScreeningError } from '@/lib/screening-store';
+import { KirimanError } from '@/lib/kiriman';
 
 export const dynamic = 'force-dynamic';
 
@@ -98,6 +99,10 @@ const schema = z.discriminatedUnion('action', [
     // Prescreening (20 Oktober 2026) — aturan yang sama dengan ujian: tidak
     // disebut berarti jangan disentuh, bukan kosongkan.
     prescreeningIds: z.array(z.string().min(1).max(60)).max(10).optional(),
+    // Prescreening lewat WhatsApp (20 Oktober 2026, siang). Tidak disebut =
+    // jangan sentuh. Templatenya TIDAK disimpan di sini — ia ditulis di halaman
+    // Template pesan (aksi `TEMPLATE` route kiriman), satu jalan tulis saja.
+    modePrescreening: z.enum(['WHATSAPP', 'APLIKASI']).optional(),
   }),
 
   /**
@@ -308,6 +313,12 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       }
 
       case 'SCREENING': {
+        if (body.modePrescreening) {
+          await prisma.position.update({
+            where: { id: posisi.id },
+            data: { modePrescreening: body.modePrescreening },
+          });
+        }
         const hasil = await simpanPaketScreening(posisi.id, {
           naskahAkarId: body.naskahId,
           formAkarIds: body.formIds,
@@ -322,7 +333,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       }
     }
   } catch (error) {
-    if (error instanceof PosisiError || error instanceof ScreeningError) {
+    if (error instanceof PosisiError || error instanceof ScreeningError || error instanceof KirimanError) {
       return NextResponse.json({ message: error.message }, { status: 409 });
     }
     const pesan = error instanceof Error ? error.message : 'Tindakan gagal.';

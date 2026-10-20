@@ -232,7 +232,8 @@ export async function terbitkanLinkTes(args: {
   /**
    * GERBANG LOLOS CV (20 Oktober 2026, keputusan HRD bagian 4). Link psikotes
    * hanya boleh terbit kalau prescreening sudah diputuskan LANJUT, atau
-   * lowongannya memang tanpa prescreening DAN tanpa SoW. Dijaga di SINI, bukan
+   * lowongannya memang tanpa prescreening (SoW bukan syarat sejak 20 Oktober
+   * 2026 siang; keputusan lewat WhatsApp ikut dihitung). Dijaga di SINI, bukan
    * cuma dengan menyembunyikan tombolnya: panggilan langsung ke API tidak
    * melewati tombol mana pun, dan link yang terbit melewati gerbang ini
    * memindahkan orangnya ke Psikotes tanpa pernah menerima SoW-nya.
@@ -245,18 +246,24 @@ export async function terbitkanLinkTes(args: {
     const [paketTahap, tautan] = await Promise.all([
       paketTahapLowongan(positionId),
       prisma.screeningSubmission.findMany({
-        where: { applicationId: lamaran.id, jenis: { in: [JenisTautan.PRESCREENING, JenisTautan.FORM] } },
+        where: {
+          applicationId: lamaran.id,
+          jenis: { in: [JenisTautan.PRESCREENING, JenisTautan.PRESCREENING_WA, JenisTautan.FORM] },
+        },
         orderBy: { createdAt: 'desc' },
         select: { jenis: true, hasilTinjauan: true },
       }),
     ]);
-    const pre = tautan.find((t) => t.jenis === JenisTautan.PRESCREENING) ?? null;
+    // Prescreening = yang terbaru di antara kedua mode (20 Oktober 2026, siang):
+    // keputusan "Lanjut" yang dicatat lewat WhatsApp membuka gerbang yang sama.
+    const pre =
+      tautan.find((t) => t.jenis === JenisTautan.PRESCREENING || t.jenis === JenisTautan.PRESCREENING_WA) ?? null;
     const form = tautan.find((t) => t.jenis === JenisTautan.FORM) ?? null;
     if (!bolehKirimPsikotes({ paket: paketTahap, prescreening: pre, formKandidat: form })) {
       throw new AksiLamaranError(
         pre === null
-          ? 'Lowongan ini memakai SoW/prescreening, dan tautannya belum dikirim ke kandidat ini. Kirim prescreening dari tab Lolos CV dulu — link psikotes baru bisa diterbitkan setelah jawabannya diputuskan lanjut.'
-          : 'Jawaban prescreening kandidat ini belum diputuskan lanjut. Tinjau jawabannya di tab Lolos CV dulu — link psikotes baru bisa diterbitkan setelah diputuskan "Lanjut ke psikotes".',
+          ? 'Lowongan ini memakai prescreening, dan keputusannya belum dicatat untuk kandidat ini. Kirim prescreening dari tab Lolos CV dulu — link psikotes baru bisa diterbitkan setelah diputuskan "Lanjut ke psikotes".'
+          : 'Prescreening kandidat ini belum diputuskan lanjut. Catat keputusannya di tab Lolos CV dulu — link psikotes baru bisa diterbitkan setelah diputuskan "Lanjut ke psikotes".',
         409,
       );
     }

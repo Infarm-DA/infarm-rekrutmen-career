@@ -17,6 +17,7 @@ import KirimHasilMassal from '../_ui/KirimHasilMassal';
 import PindahLolosCv, { type KandidatPindah } from '../_ui/PindahLolosCv';
 import JendelaKirim, { AntreanWa, type Antrean } from '../_ui/JendelaKirim';
 import JendelaTidakLolos, { JendelaCadangan, JendelaMundur } from '../_ui/JendelaKeluar';
+import CatatKeputusanWa from '../_ui/CatatKeputusanWa';
 import { useTahanKeluar } from '../_ui/useTahanKeluar';
 import type { PilihanTidakLolos } from '@/lib/tidak-lolos';
 import type { ButirAntreanTersimpan } from '@/lib/kiriman';
@@ -86,6 +87,14 @@ export type LamaranItem = {
   adaSow: boolean;
   /** Kapan HRD terakhir membuka WhatsApp untuk kiriman tahap ini (bukan "terkirim"). */
   waDibukaPada: string | null;
+  /**
+   * Cara prescreening lowongannya dikirim (20 Oktober 2026, siang); null kalau
+   * belum dipetakan. Menentukan tombol "Kirim prescreening" membuka jendela
+   * WhatsApp atau tautan aplikasi.
+   */
+  modePrescreening: 'WHATSAPP' | 'APLIKASI' | null;
+  /** "Catat keputusan" prescreening WhatsApp boleh dibuka — `bolehCatatKeputusanWa()`. */
+  catatKeputusanWa: boolean;
   /** Psikotes: berapa tes selesai dari berapa. */
   tesSelesai: number;
   tesTotal: number;
@@ -414,6 +423,7 @@ type Tindakan =
   | 'LOLOS_CV'
   | 'KIRIM_PRESCREENING'
   | 'TINJAU_PRESCREENING'
+  | 'CATAT_PRESCREENING_WA'
   | 'BUKA_KEMBALI_PRE'
   | 'KIRIM_FORM'
   | 'KIRIM_UJIAN'
@@ -485,6 +495,8 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
   LOLOS_CV: [
     'KIRIM_PRESCREENING',
     'TINJAU_PRESCREENING',
+    // Prescreening lewat WhatsApp (20 Oktober 2026, siang).
+    'CATAT_PRESCREENING_WA',
     'BUKA_KEMBALI_PRE',
     'BUKA_LAGI',
   ],
@@ -1485,8 +1497,39 @@ export default function LamaranList({
         </button>
       ));
     }
+    /* PRESCREENING LEWAT WHATSAPP (20 Oktober 2026, siang). Kandidat yang
+       sudah memegang tautan aplikasi tetap mode aplikasi sampai diputuskan. */
+    const lewatWa = it.modePrescreening === 'WHATSAPP' && (!it.prescreening || it.keadaan === 'MENUNGGU_WA');
+    if (
+      bolehDiTab('CATAT_PRESCREENING_WA') &&
+      it.catatKeputusanWa &&
+      (it.keadaan === 'MENUNGGU_WA' || (lewatWa && it.keadaan === 'BELUM_DIKIRIM'))
+    ) {
+      tambah('CATAT_PRESCREENING_WA', it.keadaan === 'MENUNGGU_WA', (kelas) => (
+        <button onClick={() => setCatatWaFor(it)} disabled={sedang} className={kelas}>
+          Catat keputusan
+        </button>
+      ));
+    }
     if (
       bolehDiTab('KIRIM_PRESCREENING') &&
+      lewatWa &&
+      !it.testSessionId &&
+      (it.keadaan === 'BELUM_DIKIRIM' || it.keadaan === 'MENUNGGU_WA')
+    ) {
+      tambah('KIRIM_PRESCREENING', it.keadaan === 'BELUM_DIKIRIM', (kelas) => (
+        <button
+          onClick={() => setKirimFor({ jenis: 'PRESCREENING_WA', ids: [it.id] })}
+          disabled={sedang}
+          className={kelas}
+        >
+          {it.keadaan === 'BELUM_DIKIRIM' ? 'Kirim prescreening' : 'Kirim lagi lewat WA'}
+        </button>
+      ));
+    }
+    if (
+      bolehDiTab('KIRIM_PRESCREENING') &&
+      !lewatWa &&
       !it.testSessionId &&
       (it.keadaan === 'BELUM_DIKIRIM' || it.keadaan === 'MENUNGGU_KANDIDAT' || it.keadaan === 'KEDALUWARSA')
     ) {
@@ -1855,14 +1898,29 @@ export default function LamaranList({
   /** Pop-up "Pindahkan ke Lolos CV" (20 Oktober 2026) — 1 atau banyak. */
   const [pindahFor, setPindahFor] = useState<string[] | null>(null);
   /** Jendela kirim prescreening / link psikotes (20 Oktober 2026). */
-  const [kirimFor, setKirimFor] = useState<{ jenis: 'PRESCREENING' | 'PSIKOTES'; ids: string[] } | null>(null);
+  const [kirimFor, setKirimFor] = useState<{
+    jenis: 'PRESCREENING' | 'PSIKOTES' | 'PRESCREENING_WA';
+    ids: string[];
+  } | null>(null);
+  /** Pop-up "Catat keputusan" prescreening WhatsApp (20 Oktober 2026, siang). */
+  const [catatWaFor, setCatatWaFor] = useState<LamaranItem | null>(null);
   /** Jendela Tidak lolos dengan pilihan kabar (20 Oktober 2026). */
   /**
    * `alasanAwal` = catatan yang sudah diketik di jendela Tinjau jawaban /
    * Tinjau hasil (21 Oktober 2026), yang membuka jendela ini dari dalamnya —
    * dan ikut ditutup begitu penolakannya tercatat.
    */
-  const [keluarFor, setKeluarFor] = useState<{ ids: string[]; tahap: TabLamaran; alasanAwal?: string } | null>(null);
+  const [keluarFor, setKeluarFor] = useState<{
+    ids: string[];
+    tahap: TabLamaran;
+    alasanAwal?: string;
+    /**
+     * "Tidak lolos" dari pop-up Catat keputusan WhatsApp: jalurnya
+     * `TOLAK_PRESCREENING_WA` (juga untuk kandidat yang belum dikirimi lewat
+     * aplikasi), dan sikap SoW-nya ikut tercatat.
+     */
+    prescreeningWa?: { sow: 'SETUJU' | 'TIDAK_SETUJU' | null };
+  } | null>(null);
   /** Jendela Mengundurkan diri. */
   const [mundurFor, setMundurFor] = useState<LamaranItem | null>(null);
   /** Jendela Cadangan — di tahap mana pun (21 Oktober 2026). */
@@ -2808,7 +2866,27 @@ export default function LamaranList({
 
                 {MASSAL_TAB[tab].includes('KIRIM_PRESCREENING') && (
                   <button
-                    onClick={() => setKirimFor({ jenis: 'PRESCREENING', ids: terpilih.map((i) => i.id) })}
+                    onClick={() => {
+                      // Mode campuran DITOLAK, bukan ditebak (20 Oktober 2026,
+                      // siang): WhatsApp dan tautan aplikasi dua jendela yang
+                      // berbeda. Penolakannya menyebut nama-namanya.
+                      const wa = terpilih.filter((i) => i.modePrescreening === 'WHATSAPP' && !i.prescreening);
+                      const aplikasi = terpilih.filter((i) => !(i.modePrescreening === 'WHATSAPP' && !i.prescreening));
+                      if (wa.length > 0 && aplikasi.length > 0) {
+                        setNotice(
+                          `Yang dicentang mencampur dua cara prescreening — kirim terpisah. Lewat WhatsApp: ${wa
+                            .map((i) => i.applicantName ?? i.applicantEmail)
+                            .join(', ')}. Lewat aplikasi: ${aplikasi
+                            .map((i) => i.applicantName ?? i.applicantEmail)
+                            .join(', ')}.`,
+                        );
+                        return;
+                      }
+                      setKirimFor({
+                        jenis: wa.length > 0 ? 'PRESCREENING_WA' : 'PRESCREENING',
+                        ids: terpilih.map((i) => i.id),
+                      });
+                    }}
                     className={kelasTombol('utama', 'kecil')}
                   >
                     Kirim prescreening…
@@ -3063,7 +3141,7 @@ export default function LamaranList({
               >
                 Semua {jumlah(tab)}
               </ChipSaring>
-              {KEADAAN_BERCHIP.map((k) => (
+              {KEADAAN_BERCHIP.filter((k) => chipTampil(tab, k, perKeadaan[k], keadaanDipilih)).map((k) => (
                 <ChipSaring
                   key={k}
                   aktif={keadaanDipilih === k}
@@ -4610,13 +4688,21 @@ export default function LamaranList({
               // Jalurnya dihitung server per baris (`pilihTidakLolos()`) dan
               // diperiksa ulang saat dikirim. Yang tidak boleh sudah disaring
               // pemanggil; `ABAIKAN` di sini cuma pengisi tipe.
-              aksi: i.tidakLolos.boleh ? i.tidakLolos.jalur : ('ABAIKAN' as const),
+              aksi: keluarFor.prescreeningWa
+                ? ('TOLAK_PRESCREENING_WA' as const)
+                : i.tidakLolos.boleh
+                  ? i.tidakLolos.jalur
+                  : ('ABAIKAN' as const),
+              ...(keluarFor.prescreeningWa ? { tambahan: { sow: keluarFor.prescreeningWa.sow } } : {}),
             }))}
           tahap={keluarFor.tahap}
-          alasanWajib={keluarFor.ids.some((id) => {
-            const p = items.find((i) => i.id === id)?.tidakLolos;
-            return p?.boleh === true && p.alasanWajib;
-          })}
+          alasanWajib={
+            Boolean(keluarFor.prescreeningWa) ||
+            keluarFor.ids.some((id) => {
+              const p = items.find((i) => i.id === id)?.tidakLolos;
+              return p?.boleh === true && p.alasanWajib;
+            })
+          }
           alasanAwal={keluarFor.alasanAwal}
           penolakanMenyala={penolakanMenyala}
           tutup={() => setKeluarFor(null)}
@@ -4625,6 +4711,7 @@ export default function LamaranList({
             // Kalau dibuka dari jendela tinjauan, jendela itu ikut ditutup —
             // keputusannya sudah diambil di sini.
             setTinjauFor(null);
+            setCatatWaFor(null);
             setHasilFor(null);
             setPilih([]);
             setNotice(kabar);
@@ -4677,13 +4764,34 @@ export default function LamaranList({
             if (antrean.butir.every((b) => !b.e164 || b.dibukaPada || b.alasan)) setAntrean(null);
           }}
           kirimLewatEmail={
-            antrean.jenis === 'PENOLAKAN'
+            // Prescreening WhatsApp tidak punya jalur email (keputusan HRD 4.3):
+            // nomornya dibetulkan lewat "Ubah data & posisi".
+            antrean.jenis === 'PENOLAKAN' || antrean.jenis === 'PRESCREENING_WA'
               ? null
               : async (lamaranId) => {
                   setAntreanTerbuka(false);
                   setKirimFor({ jenis: antrean.jenis as 'PRESCREENING' | 'PSIKOTES', ids: [lamaranId] });
                   return null;
                 }
+          }
+        />
+      )}
+
+      {/* ------------------- Catat keputusan prescreening WhatsApp (20 Oktober 2026, siang) */}
+      {catatWaFor && (
+        <CatatKeputusanWa
+          lamaranId={catatWaFor.id}
+          tujuanLanjut={catatWaFor.tabSesudahLanjut ? tabLamaranLabel[catatWaFor.tabSesudahLanjut].text : 'Psikotes'}
+          tutup={() => setCatatWaFor(null)}
+          selesai={(kabar) => {
+            setCatatWaFor(null);
+            setNotice(kabar);
+            router.refresh();
+          }}
+          // Tidak lolos lewat jendela kabar yang sama dengan jalur lain; pop-up
+          // ini tetap terbuka di belakangnya sampai penolakannya tercatat.
+          tidakLolos={(catatan, sow) =>
+            setKeluarFor({ ids: [catatWaFor.id], tahap: catatWaFor.tab, alasanAwal: catatan, prescreeningWa: { sow } })
           }
         />
       )}
@@ -5901,17 +6009,37 @@ function Baris({
 const LABEL_CHIP: Record<'LOLOS_CV' | 'PSIKOTES', Record<(typeof KEADAAN_BERCHIP)[number], string>> = {
   LOLOS_CV: {
     BELUM_DIKIRIM: 'Belum dikirim',
-    MENUNGGU_KANDIDAT: 'Menunggu kandidat',
-    SIAP_DITINJAU: 'Perlu ditinjau',
+    MENUNGGU_WA: 'Menunggu jawaban WA',
+    MENUNGGU_KANDIDAT: 'Lewat aplikasi · menunggu kandidat',
+    SIAP_DITINJAU: 'Lewat aplikasi · perlu ditinjau',
     KEDALUWARSA: 'Kedaluwarsa',
   },
   PSIKOTES: {
     BELUM_DIKIRIM: 'Belum dikirim link',
+    MENUNGGU_WA: 'Menunggu jawaban WA',
     MENUNGGU_KANDIDAT: 'Menunggu / mengerjakan',
     SIAP_DITINJAU: 'Perlu ditinjau',
     KEDALUWARSA: 'Kedaluwarsa',
   },
 };
+
+/**
+ * Chip mana yang digambar (20 Oktober 2026, siang). Di Lolos CV, mode WhatsApp
+ * bawaannya — "Belum dikirim" dan "Menunggu jawaban WA" selalu ada; chip mode
+ * aplikasi hanya muncul kalau ada isinya (atau sedang dipilih), supaya tab
+ * yang seluruh lowongannya lewat WhatsApp tidak dipenuhi chip berangka nol.
+ * Psikotes tidak punya keadaan WhatsApp.
+ */
+function chipTampil(
+  tab: string,
+  k: (typeof KEADAAN_BERCHIP)[number],
+  jumlah: number,
+  dipilih: string | null,
+): boolean {
+  if (tab === 'PSIKOTES') return k !== 'MENUNGGU_WA';
+  if (k === 'BELUM_DIKIRIM' || k === 'MENUNGGU_WA') return true;
+  return jumlah > 0 || dipilih === k;
+}
 
 /**
  * Lencana keadaan baris di tab Lolos CV & Psikotes (mockup 20 Oktober 2026).
@@ -5928,6 +6056,15 @@ function lencanaKeadaan(it: LamaranItem): { teks: string; nada: 'hijau' | 'netra
     switch (it.keadaan) {
       case 'BELUM_DIKIRIM':
         return { teks: 'Belum dikirim', nada: 'netral', sub: null };
+      // Prescreening lewat WhatsApp (20 Oktober 2026, siang).
+      case 'MENUNGGU_WA':
+        return {
+          teks: 'Dikirim lewat WA · menunggu jawaban',
+          nada: 'netral',
+          sub: it.waDibukaPada
+            ? `WA dibuka ${new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).format(new Date(it.waDibukaPada))} · jawaban ada di WhatsApp`
+            : 'jawaban ada di WhatsApp',
+        };
       case 'KEDALUWARSA':
         return { teks: 'Tautan kedaluwarsa · belum dijawab', nada: 'merah', sub: p ? `habis ${tgl(p.expiresAt)}` : null };
       case 'SIAP_DITINJAU': {

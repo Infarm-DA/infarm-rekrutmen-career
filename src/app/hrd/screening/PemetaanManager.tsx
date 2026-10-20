@@ -6,6 +6,11 @@ import { sebutanTesHrd } from '@/lib/nama-tes';
 import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_KARTU } from '../_ui/Kartu';
 import { KELAS_ISIAN, KELAS_LABEL } from '../_ui/Isian';
+import { SaklarSegmen } from '../_ui/SaklarSegmen';
+import {
+  memakaiPertanyaan,
+  periksaTemplateKiriman,
+} from '@/lib/template-kiriman';
 
 /** Satu lowongan beserta pemetaannya yang berlaku sekarang. */
 export type BarisPemetaan = {
@@ -24,6 +29,10 @@ export type BarisPemetaan = {
   prescreeningIds: string[];
   /** Kode tes, URUT sesuai urutan pengerjaan. */
   testCodes: string[];
+  /** Cara prescreening dikirim (20 Oktober 2026, siang). */
+  modePrescreening: 'WHATSAPP' | 'APLIKASI';
+  /** Template prescreening WhatsApp lowongan ini; null = belum ada. */
+  templatePrescreeningWa: string | null;
 };
 
 /** Satu pilihan pustaka: yang disimpan `akarId`-nya, bukan id versinya. */
@@ -126,6 +135,8 @@ export default function PemetaanManager({
         ujianIds: string[];
         prescreeningIds: string[];
         testCodes: string[];
+        modePrescreening: 'WHATSAPP' | 'APLIKASI';
+        templateWa: string;
       }
     >
   >({});
@@ -139,6 +150,8 @@ export default function PemetaanManager({
         ujianIds: terpilih.ujianIds,
         prescreeningIds: terpilih.prescreeningIds,
         testCodes: terpilih.testCodes,
+        modePrescreening: terpilih.modePrescreening,
+        templateWa: terpilih.templatePrescreeningWa ?? '',
       }
     : null;
 
@@ -149,7 +162,19 @@ export default function PemetaanManager({
       isi.formIds.join('|') !== terpilih.formIds.join('|') ||
       isi.ujianIds.join('|') !== terpilih.ujianIds.join('|') ||
       isi.prescreeningIds.join('|') !== terpilih.prescreeningIds.join('|') ||
-      isi.testCodes.join('|') !== terpilih.testCodes.join('|'));
+      isi.testCodes.join('|') !== terpilih.testCodes.join('|') ||
+      isi.modePrescreening !== terpilih.modePrescreening ||
+      isi.templateWa !== (terpilih.templatePrescreeningWa ?? ''));
+
+  // Prescreening WhatsApp (20 Oktober 2026, siang): "memakai prescreening" =
+  // templatenya terisi. Diperiksa dengan pemeriksa yang SAMA dengan server.
+  const lewatWa = isi?.modePrescreening === 'WHATSAPP';
+  const masalahTemplate =
+    isi && lewatWa && isi.templateWa.trim() !== ''
+      ? periksaTemplateKiriman({ jenis: 'PRESCREENING_WA', saluran: 'WHATSAPP', perihal: null, isi: isi.templateWa })
+      : [];
+  const pertanyaanTanpaSoal =
+    isi !== null && lewatWa && memakaiPertanyaan(isi.templateWa) && isi.prescreeningIds.length === 0;
 
   const tersaring = useMemo(() => {
     const k = cari.trim().toLowerCase();
@@ -169,6 +194,8 @@ export default function PemetaanManager({
       ujianIds: string[];
       prescreeningIds: string[];
       testCodes: string[];
+      modePrescreening: 'WHATSAPP' | 'APLIKASI';
+      templateWa: string;
     }>,
   ) {
     if (!terpilih || !isi) return;
@@ -222,6 +249,8 @@ export default function PemetaanManager({
       formIds: isi.formIds,
       ujianIds: isi.ujianIds,
       prescreeningIds: isi.prescreeningIds,
+      modePrescreening: isi.modePrescreening,
+      // Template hanya dikirim kalau diubah — tidak disebut = jangan sentuh.
     });
     setBusy(false);
     if (!okScreening) return;
@@ -326,12 +355,94 @@ export default function PemetaanManager({
               <div className="flex items-start gap-3 border-b border-zinc-100 bg-zinc-50/70 px-4 py-3">
                 <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-brand-600 text-label font-bold tabular-nums text-white">1</span>
                 <div>
-                  <p className="text-isi font-semibold text-tinta">Link prescreening + SoW</p>
-                  <p className="mt-0.5 text-label text-tinta-redup">Dikirim dari tab Lolos CV — satu tautan berisi keduanya</p>
+                  <p className="text-isi font-semibold text-tinta">Prescreening</p>
+                  <p className="mt-0.5 text-label text-tinta-redup">
+                    {lewatWa
+                      ? 'Dikirim dari tab Lolos CV sebagai teks WhatsApp — kandidat menjawab di WhatsApp'
+                      : 'Dikirim dari tab Lolos CV — satu tautan berisi SoW + prescreening'}
+                  </p>
                 </div>
               </div>
               <div className="space-y-5 p-4">
-            {/* SoW */}
+            {/* Mode (20 Oktober 2026, siang) */}
+            <div>
+              <p className={labelIsian}>Cara mengirim</p>
+              <div className="mt-2">
+                <SaklarSegmen
+                  label="Cara mengirim prescreening"
+                  nilai={isi.modePrescreening}
+                  onPilih={(m) => ubah({ modePrescreening: m })}
+                  pilihan={[
+                    { kunci: 'WHATSAPP', teks: 'Lewat WhatsApp' },
+                    { kunci: 'APLIKASI', teks: 'Lewat aplikasi' },
+                  ]}
+                />
+              </div>
+              <p className={catatan}>
+                {lewatWa ? (
+                  <>
+                    Pesan WhatsApp tulisan Anda sendiri. Jawaban kandidat ada di WhatsApp dan{' '}
+                    <strong>tidak disimpan di aplikasi</strong> — keputusannya dicatat lewat “Catat
+                    keputusan”. Lowongan <strong>tanpa template</strong> berarti tanpa prescreening:
+                    kandidatnya langsung tampil di tab Psikotes.
+                  </>
+                ) : (
+                  <>
+                    Tautan form di aplikasi — jawaban kandidat tersimpan dan ditinjau lewat “Tinjau
+                    jawaban”. Lowongan tanpa soal prescreening melewati tahap Lolos CV.
+                  </>
+                )}
+              </p>
+            </div>
+
+            {lewatWa && (
+              <div>
+                {/* Template DITULIS di halaman Template pesan (keputusan HRD
+                    20 Oktober 2026) — di sini hanya keadaannya, baca saja. */}
+                <p className={labelIsian}>Template pesan WhatsApp</p>
+                <p className={catatan}>
+                  {isi.templateWa.trim() === '' ? (
+                    <>
+                      <strong>Belum ada.</strong> Tulis di halaman <strong>Template pesan</strong> →
+                      Prescreening (WA). Selama belum ada, tahap Lolos CV dilewati untuk lowongan ini.
+                    </>
+                  ) : (
+                    <>
+                      Sudah ada
+                      {memakaiPertanyaan(isi.templateWa)
+                        ? ' — memakai {{pertanyaan}}, diisi soal yang dipilih di bawah.'
+                        : ' — soalnya ditulis langsung di pesan.'}{' '}
+                      Ubah di halaman <strong>Template pesan</strong>.
+                    </>
+                  )}
+                </p>
+                {masalahTemplate.length > 0 && (
+                  <ul className={`${kotakAmber} list-disc pl-6`}>
+                    {masalahTemplate.map((m) => (
+                      <li key={m}>{m}</li>
+                    ))}
+                  </ul>
+                )}
+                {pertanyaanTanpaSoal && (
+                  <p className={kotakAmber}>
+                    Template memakai <code>{'{{pertanyaan}}'}</code>, tapi belum ada soal prescreening yang
+                    dipilih di bawah — pesannya tidak bisa dikirim sampai soalnya dipasang.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* SoW — pustaka SoW tidak dipakai mode WhatsApp (SoW di Google Docs),
+                dan TIDAK dihapus. Pilihannya tetap tersimpan apa adanya. */}
+            {lewatWa ? (
+              <div>
+                <p className={labelIsian}>SoW</p>
+                <p className={catatan}>
+                  Mode WhatsApp tidak memakai pustaka SoW — tulis tautan Google Docs SoW di template
+                  pesan di atas. Sikap kandidat terhadap SoW dicatat HRD saat “Catat keputusan”.
+                </p>
+              </div>
+            ) : (
             <div>
               <p className={labelIsian}>SoW</p>
               <p className={catatan}>
@@ -377,14 +488,26 @@ export default function PemetaanManager({
                 </p>
               )}
             </div>
+            )}
 
 
             {/* Prescreening */}
             <div>
-              <p className={labelIsian}>Prescreening (boleh beberapa, urut)</p>
+              <p className={labelIsian}>
+                {lewatWa ? 'Soal untuk {{pertanyaan}} (opsional, urut)' : 'Prescreening (boleh beberapa, urut)'}
+              </p>
               <p className={catatan}>
-                Tes awal sebelum psikotes. Boleh <strong>kosong</strong> — lowongan yang memakai SoW
-                tanpa prescreening tetap mengirim tautan berisi SoW saja.
+                {lewatWa ? (
+                  <>
+                    Hanya dipakai kalau template memuat <code>{'{{pertanyaan}}'}</code>. Kosongkan kalau
+                    soalnya ditulis langsung di template.
+                  </>
+                ) : (
+                  <>
+                    Tes awal sebelum psikotes. Boleh <strong>kosong</strong> — lowongan tanpa
+                    prescreening melewati tahap Lolos CV, apa pun SoW-nya.
+                  </>
+                )}
               </p>
 
               {pilihanPrescreening.length === 0 ? (
@@ -689,7 +812,27 @@ export default function PemetaanManager({
             <>
               <dl className="space-y-4 border-t border-white/10 pt-4 text-meta">
                 <div className="space-y-3 border-t border-white/10 pt-3 first:border-t-0 first:pt-0">
-                  <p className="text-label font-bold uppercase tracking-label text-brand-300">Tahap Lolos CV · prescreening + SoW</p>
+                  <p className="text-label font-bold uppercase tracking-label text-brand-300">
+                    {lewatWa ? 'Tahap Lolos CV · prescreening lewat WhatsApp' : 'Tahap Lolos CV · prescreening + SoW'}
+                  </p>
+                {lewatWa ? (
+                <Ringkas nomor="1" judul="Template WhatsApp">
+                  {isi.templateWa.trim() === '' ? (
+                    <span className="text-white/50">Belum ada template — tahap Lolos CV dilewati.</span>
+                  ) : (
+                    <>
+                      Terisi
+                      {memakaiPertanyaan(isi.templateWa)
+                        ? ` · memakai {{pertanyaan}} (${isi.prescreeningIds.length} soal pustaka)`
+                        : ' · soal ditulis langsung di pesan'}
+                      {(masalahTemplate.length > 0 || pertanyaanTanpaSoal) && (
+                        <span className="text-amber-300"> ⚠ perlu dibetulkan</span>
+                      )}
+                    </>
+                  )}
+                </Ringkas>
+                ) : (
+                <>
                 <Ringkas nomor="1" judul="SoW">
                   {naskahDipilih ? (
                     <>
@@ -705,9 +848,7 @@ export default function PemetaanManager({
                 <Ringkas nomor="1" judul={`Prescreening (${isi.prescreeningIds.length})`}>
                   {isi.prescreeningIds.length === 0 ? (
                     <span className="text-white/50">
-                      {naskahDipilih
-                        ? 'Tanpa prescreening — tautannya berisi SoW saja.'
-                        : 'Tanpa prescreening dan tanpa SoW — tahap Lolos CV dilewati.'}
+                      Tanpa prescreening — tahap Lolos CV dilewati.
                     </span>
                   ) : (
                     isi.prescreeningIds.map((a, i) => {
@@ -723,6 +864,8 @@ export default function PemetaanManager({
                     })
                   )}
                 </Ringkas>
+                </>
+                )}
                 </div>
 
                 <div className="space-y-3 border-t border-white/10 pt-3 first:border-t-0 first:pt-0">

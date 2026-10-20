@@ -32,7 +32,13 @@
 import { naskahScreeningWa, naskahTesWa } from './whatsapp';
 import { PENANDA_LINK } from './naskah-undangan';
 
-export type JenisKiriman = 'PRESCREENING' | 'PSIKOTES' | 'PENOLAKAN';
+/**
+ * `PRESCREENING` = prescreening lewat APLIKASI (tautan `/s/`).
+ * `PRESCREENING_WA` = prescreening lewat WHATSAPP (20 Oktober 2026, siang):
+ * teks bebas tulisan HRD, tanpa tautan; soalnya boleh ditulis langsung di
+ * template ATAU disisipkan dari pustaka lewat `{{pertanyaan}}`.
+ */
+export type JenisKiriman = 'PRESCREENING' | 'PSIKOTES' | 'PENOLAKAN' | 'PRESCREENING_WA';
 export type SaluranKiriman = 'EMAIL' | 'WHATSAPP';
 
 
@@ -40,6 +46,7 @@ export const LABEL_JENIS_KIRIMAN: Record<JenisKiriman, string> = {
   PRESCREENING: 'Prescreening',
   PSIKOTES: 'Undangan psikotes',
   PENOLAKAN: 'Penolakan',
+  PRESCREENING_WA: 'Prescreening WhatsApp',
 };
 
 /** Penanda yang boleh dipakai. Diisi per kandidat saat dikirim. */
@@ -48,8 +55,27 @@ export const PENANDA_KIRIMAN = [
   { kunci: 'posisi', keterangan: 'Posisi yang dilamar' },
   { kunci: 'link', keterangan: 'Tautan untuk kandidat — wajib pada prescreening & psikotes' },
   { kunci: 'tenggat', keterangan: 'Batas tautan berlaku (tidak dipakai di undangan psikotes)' },
+  {
+    kunci: 'pertanyaan',
+    keterangan: 'Soal dari pustaka prescreening lowongan, bernomor — opsional, hanya prescreening WhatsApp',
+  },
 ] as const;
 export type KunciPenandaKiriman = (typeof PENANDA_KIRIMAN)[number]['kunci'];
+
+/**
+ * Penanda yang DIKENAL satu jenis kiriman — dipakai layar & pemeriksa.
+ * Larangan yang lebih tajam (`{{link}}` di penolakan, `{{tenggat}}` di
+ * psikotes) tetap di `periksaTemplateKiriman()` dengan kalimatnya sendiri.
+ */
+export function penandaUntuk(jenis: JenisKiriman): KunciPenandaKiriman[] {
+  if (jenis === 'PRESCREENING_WA') return ['nama', 'posisi', 'pertanyaan'];
+  return ['nama', 'posisi', 'link', 'tenggat'];
+}
+
+/** Template prescreening WhatsApp memakai soal dari pustaka atau tidak. */
+export function memakaiPertanyaan(isi: string): boolean {
+  return penandaKiriman(isi).includes('pertanyaan');
+}
 
 /**
  * Kalimat yang WAJIB ada di undangan psikotes, apa adanya. Dibandingkan tanpa
@@ -144,18 +170,28 @@ export function periksaTemplateKiriman(t: {
     }
   }
 
-  const dikenal = new Set<string>(PENANDA_KIRIMAN.map((p) => p.kunci));
+  const bolehDipakai = penandaUntuk(t.jenis);
+  const dikenal = new Set<string>(bolehDipakai);
   const semua = [...penandaKiriman(isi), ...penandaKiriman(t.perihal ?? '')];
   const asing = [...new Set(semua.filter((k) => !dikenal.has(k)))];
   if (asing.length > 0) {
     masalah.push(
       `Penanda tidak dikenal: ${asing.map((k) => `{{${k}}}`).join(', ')}. ` +
-        `Yang bisa dipakai: ${PENANDA_KIRIMAN.map((p) => `{{${p.kunci}}}`).join(', ')}.`,
+        `Yang bisa dipakai: ${bolehDipakai.map((k) => `{{${k}}}`).join(', ')}.`,
     );
   }
   const sisa = isi.replace(POLA_PENANDA, '');
   if (sisa.includes('{{') || sisa.includes('}}')) {
     masalah.push('Ada tanda {{ atau }} yang tidak berpasangan.');
+  }
+
+  // Prescreening lewat WhatsApp (20 Oktober 2026, siang): WhatsApp saja, tanpa
+  // tautan apa pun. `{{pertanyaan}}` OPSIONAL — HRD boleh menulis soalnya
+  // langsung di template (keputusan HRD). Penanda yang tidak dikenal sudah
+  // ditolak di atas, termasuk {{link}} dan {{tenggat}}.
+  if (t.jenis === 'PRESCREENING_WA') {
+    if (t.saluran !== 'WHATSAPP') masalah.push('Prescreening lewat WhatsApp hanya punya template WhatsApp.');
+    return masalah;
   }
 
   if (t.jenis !== 'PENOLAKAN' && !isi.includes(PENANDA_LINK)) {
@@ -263,8 +299,60 @@ export function naskahBawaan(t: {
         perihal: perihal('Pemberitahuan Hasil Seleksi — Infarm'),
         isi: naskahPenolakan({ nama: '{{nama}}' }),
       };
+    case 'PRESCREENING_WA':
+      // Hanya CONTOH AWAL di kotak template — bukan template umum. Pada mode
+      // WhatsApp, lowongan tanpa template sendiri dianggap tanpa prescreening
+      // (keputusan HRD), jadi contoh ini tidak pernah terkirim kecuali HRD
+      // menyimpannya. Tautan SoW sengaja tidak ditulis: itu milik HRD.
+      return { perihal: null, isi: CONTOH_PRESCREENING_WA };
   }
 }
+
+/**
+ * Judul template prescreening WhatsApp yang dicatat saat WA dibuka — satu
+ * penyusun untuk jendela kirim, antrean yang dilanjutkan, dan pop-up Catat
+ * keputusan. Template tidak punya kolom judul; yang dicatat adalah tulisan
+ * yang dibaca HRD.
+ */
+export function judulTemplatePrescreeningWa(lowongan: string | null, disunting: boolean): string {
+  return `Prescreening WA — ${lowongan ?? 'tanpa lowongan'}${disunting ? ' (disunting untuk pengiriman ini)' : ''}`;
+}
+
+/**
+ * Kenapa prescreening WhatsApp satu lowongan BELUM bisa dikirim — null kalau
+ * bisa. Satu aturan untuk layar dan server.
+ *
+ * `{{pertanyaan}}` opsional (keputusan HRD 20 Oktober 2026, siang), tapi kalau
+ * dipakai sementara soal prescreening lowongan itu belum ada yang terbit,
+ * kandidat menerima pesan "jawab pertanyaan berikut" tanpa satu soal pun —
+ * tanpa error di mana pun.
+ */
+export function halanganPrescreeningWa(t: {
+  isi: string | null;
+  jumlahSoal: number;
+}): string | null {
+  if (t.isi === null || t.isi.trim() === '') {
+    return 'Lowongan ini belum punya template prescreening WhatsApp. Tulis templatenya di Dokumen & Form → Pemetaan lowongan.';
+  }
+  if (memakaiPertanyaan(t.isi) && t.jumlahSoal === 0) {
+    return 'Template memakai {{pertanyaan}}, tapi lowongan ini belum punya soal prescreening yang terbit. Pasang & terbitkan soalnya, atau tulis soalnya langsung di template.';
+  }
+  return null;
+}
+
+/** Contoh awal template prescreening WhatsApp — lihat `naskahBawaan()`. */
+export const CONTOH_PRESCREENING_WA = [
+  'Halo {{nama}}, ini Tim Rekrutmen Infarm.',
+  '',
+  'Lamaran Anda untuk posisi {{posisi}} lolos seleksi berkas. Sebelum lanjut, mohon baca ketentuan kerja (SoW) berikut:',
+  '[tempel tautan Google Docs SoW di sini]',
+  '',
+  'Lalu jawab pertanyaan di bawah ini dengan membalas pesan ini:',
+  '',
+  '{{pertanyaan}}',
+  '',
+  'Terima kasih.',
+].join('\n');
 
 /**
  * Isi surat tautan prescreening lewat email — dipindah dari

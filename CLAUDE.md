@@ -4224,6 +4224,9 @@ masuk tab (lolos tahap sebelumnya)
 - **SoW** = nama baru "Naskah ketentuan" — LABEL saja (layar HRD, halaman
   kandidat, pesan WA/email). Tabel `agreement_docs`, kolom `naskah_id`, dan
   nama fungsi tidak berubah.
+> **Tidak berlaku lagi sejak 20 Oktober 2026 (siang)** — SoW tidak lagi menentukan tahap: lowongan tanpa prescreening melewati Lolos CV apa pun SoW-nya, termasuk mode aplikasi. Lihat
+> "Prescreening lewat WhatsApp (20 Oktober 2026, siang)".
+
 - **Satu tautan berisi SoW + prescreening** (`JenisTautan.PRESCREENING`, nilai
   di ekor). Lowongan ber-SoW tanpa prescreening tetap menerbitkan tautan ini —
   isinya SoW saja. **Tautan `FORM` (form data diri) tidak lagi membawa naskah**;
@@ -4298,6 +4301,9 @@ ujian }`) menggantikan `adaUjian`. Sumbernya `RingkasLowongan.memakai` dan
 atau belum (tahap yang isinya belum terbit tetap terlihat di tabnya, tidak
 dilewati diam-diam).
 
+> **Tidak berlaku lagi sejak 20 Oktober 2026 (siang)** — baris pertama tabel di bawah: yang menentukan sekarang hanya `paket.prescreening` (mode WhatsApp: lowongan punya template; mode aplikasi: ada form prescreening dipasang), bukan SoW. Lihat
+> "Prescreening lewat WhatsApp (20 Oktober 2026, siang)".
+
 | Lowongan | Kandidat Lolos CV (belum ada kiriman) masuk |
 |---|---|
 | memakai SoW atau prescreening | **Lolos CV** |
@@ -4318,7 +4324,8 @@ dibaca dari `paket.ujian` (dulu `adaUjian`).
 - `tujuanSetelahLolosCv(paket)` — dipakai pop-up Pindahkan untuk kotak "Yang
   terjadi setelah disimpan" — MEMANGGIL `tahapLamaran()`, bukan menyalinnya;
   `cek:tahap` memastikan keduanya sepakat untuk 17 pemetaan.
-- **Gerbang link psikotes dijaga SERVER**: `terbitkanLinkTes()` menolak (409)
+- **Gerbang link psikotes dijaga SERVER** (*SoW bukan syarat lagi sejak
+  20 Oktober 2026 siang — hanya prescreening, mode apa pun*): `terbitkanLinkTes()` menolak (409)
   kalau lowongan memakai SoW/prescreening dan prescreening belum diputuskan
   LANJUT (`bolehKirimPsikotes()`, fungsi yang sama dengan layar). Tautan FORM
   lama berkeputusan LANJUT dihitung gerbang yang sudah dilewati. Satu-satunya
@@ -4490,7 +4497,7 @@ Yang memang sama — pesan per lowongan, antrean, batas email — dipakai bersam
 | Punya sesi tes (termasuk sesi tanpa tes) | tab tidak berubah, kecuali sesi kedaluwarsa tanpa keputusan (Tidak lolos → Psikotes) |
 | Tautan FORM lama tanpa sesi berkeputusan LANJUT | Lolos CV → **Psikotes** (belum dikirim link) — tombolnya sekarang di sana |
 | Lolos CV tanpa sesi, lowongan tanpa SoW & prescreening | → **Psikotes** · belum dikirim link |
-| Lolos CV tanpa sesi, lowongan **ber-SoW** | tetap Lolos CV; link psikotes **ditolak** sampai SoW/prescreening dikirim & diputuskan LANJUT |
+| Lolos CV tanpa sesi, lowongan **ber-SoW** | ~~tetap Lolos CV; link psikotes ditolak~~ — **tidak berlaku lagi** (20 Okt siang): tanpa prescreening → Psikotes |
 | Lolos CV tanpa posisi | tetap Lolos CV |
 
 #### Urutan terbit
@@ -4637,6 +4644,126 @@ tidak disetujui, beserta tulisan tombol yang ditekan dan naskah yang dibacanya)
 
 **Urutan terbit: `npm run db:deploy` SEBELUM kode ini di-deploy** — halaman
 Progress rekrutmen membaca `tahap_cadangan`.
+
+### Prescreening lewat WhatsApp (20 Oktober 2026, siang)
+
+Keputusan HRD, `docs/keputusan-alur-ui-2026-10.md` bagian 4 (direvisi) dan 6,
+mockup `LolosCV`, `LolosCV-KirimWA`, `LolosCV-CatatKeputusan`. Prescreening
+dikirim sebagai **teks WhatsApp** dan dijawab kandidat **di WhatsApp** — jawaban
+dan sikap SoW kandidat **tidak disimpan** di aplikasi. Penegasan malam harinya
+(diskusi dengan HRD) membatalkan `{{sow}}`, `{{pertanyaan}}` wajib, dan template
+prescreening umum dari keputusan sore — dokumen keputusannya sudah diselaraskan.
+
+**Dua mode per lowongan, dan mode aplikasi TIDAK dihapus:**
+
+| | Lewat WhatsApp (bawaan, lowongan baru & lama) | Lewat aplikasi (sudah ada) |
+|---|---|---|
+| Soal | ditulis/di-copas di template, **atau** disusun per poin di pustaka lalu `{{pertanyaan}}` | form prescreening di pemetaan |
+| SoW | URL Google Docs ditulis HRD di template | pustaka SoW, kandidat klik Setuju/Tidak |
+| Jawaban | di WhatsApp, tidak tersimpan | tersimpan |
+| Meninjau | **Catat keputusan** | Tinjau jawaban |
+| "Memakai prescreening" | lowongan **punya template** `PRESCREENING_WA` | ada form prescreening dipasang |
+
+Satu aturan untuk baris terakhir: `memakaiPrescreening()` di `tahap.ts`, dipakai
+`paketTahapLowongan()` dan `ringkasSemuaLowongan()`. **Tidak ada template umum**
+untuk mode WhatsApp — lowongan tanpa template = tanpa prescreening, kandidatnya
+langsung ke Psikotes. Kunci, "jawaban tersimpan walau SoW ditolak", dan seluruh
+halaman `/s/` milik mode aplikasi dan tidak dikembangkan lagi.
+
+Migrasi `20261021160000_prescreening_wa` — **`npm run db:deploy` SEBELUM deploy**:
+`positions.mode_prescreening` (bawaan WHATSAPP), nilai enum
+`JenisTautan.PRESCREENING_WA` dan `JenisKiriman.PRESCREENING_WA` (ekor),
+`screening_submissions.sow_dicatat`, token tautan screening jadi nullable, dan
+`kiriman_kandidat.judul_template`.
+
+#### Keputusan disimpan di tempat yang SAMA dengan mode aplikasi
+
+Satu baris `screening_submissions` jenis `PRESCREENING_WA` per kandidat — **tanpa
+token, tanpa jawaban, `status` selalu MENUNGGU** — memegang keputusan di kolom
+tinjauan yang sama (`hasilTinjauan`, `catatanTinjauan`, `reviewedAt/By`), plus
+`sowDicatat`. `untukTab()` membaca prescreening = yang **terbaru** di antara
+`PRESCREENING` dan `PRESCREENING_WA` (bertanda `lewatWa`), jadi `tahap.ts` dan
+`bolehKirimPsikotes()` membaca satu keputusan untuk kedua mode. Server:
+`src/lib/prescreening-wa.ts`.
+
+Lima hal yang jangan diubah tanpa membaca ini:
+
+- **Token NULL, bukan token karangan.** Tanda tangan tautan adalah HMAC atas
+  `tokenId`; token karangan pun bisa disusun jadi tautan `/s/` yang sah.
+  `bukaTautan()` juga menolak baris tanpa `tokenHash` (lapis kedua).
+- **Jenis tersendiri, bukan PRESCREENING + penanda.** Setiap kueri mode aplikasi
+  yang menyaring `jenis = PRESCREENING` (tinjauan, nilai pilihan ganda, isi
+  jawaban) tidak tersentuh.
+- **Sikap SoW di kolom sendiri, bukan `status`.** `SUDAH_DIJAWAB` membaca
+  `status = SETUJU` — baris WA akan ikut terhitung "perlu ditinjau". Sikap SoW
+  diisi **HRD** dari chat (keterangan saja, tidak mengunci apa pun); klik
+  kandidat memang tidak ada di mode ini.
+- **`createdAt` baris = kapan WA PERTAMA dibuka** (dasar "diam N hari");
+  "Buka lagi" tidak membuat baris kedua. Kalau HRD mengirim dari ponselnya
+  sendiri, barisnya dibuat saat keputusan dicatat.
+- **`expiresAt` diisi tapi tidak dibaca** — `keadaanTautan()` berhenti di
+  `lewatWa` lebih dulu, jadi baris WA tidak pernah "kedaluwarsa".
+
+#### Template & pengiriman
+
+- Jenis kiriman `PRESCREENING_WA`, **WhatsApp saja**, kunci `sasaran` sendiri —
+  template WA mode aplikasi wajib `{{link}}`, yang ini tidak boleh. Penanda
+  `{{nama}}` `{{posisi}}` `{{pertanyaan}}` (opsional); `{{link}}`/`{{tenggat}}`
+  ditolak (`penandaUntuk()`, `periksaTemplateKiriman()`, `cek:undangan`).
+- **`{{pertanyaan}}` = `teksPertanyaanWa()`** di `screening.ts`, murni, diuji
+  `cek:screening`: penomoran lewat `nomorPertanyaan()` (bukan penghitung kedua),
+  judul bagian `*tebal*` tanpa nomor, pilihan a/b/c (YA_TIDAK = Ya/Tidak),
+  **tanpa keterangan tambahan** — cara menjawab ditulis HRD di bunyi soalnya.
+  Soalnya dari `paketScreening()`, pembaca paket yang sama dengan mode aplikasi.
+- `halanganPrescreeningWa()`: tanpa template, atau `{{pertanyaan}}` tanpa soal
+  yang terbit → tidak bisa dikirim. Satu aturan, layar dan server.
+- **Template DITULIS di halaman Template pesan** (keputusan HRD; halaman itu
+  dibangun terpisah). Satu jalan tulis: aksi `TEMPLATE` route
+  `/api/hrd/kiriman` + `hapusTemplateLowongan()` untuk mengosongkan. Halaman
+  Pemetaan hanya memilih **mode** dan menampilkan ada-tidaknya template.
+  `CONTOH_PRESCREENING_WA` cuma contoh awal untuk kotak isian — tanpa tautan SoW.
+- **Teks pesan TIDAK pernah disimpan.** `kiriman_kandidat.isi` = `''`; yang
+  tercatat `judulTemplate` (`judulTemplatePrescreeningWa()`, "(disunting untuk
+  pengiriman ini)" kalau disunting sekali pakai) dan jam. Antrean yang dilanjutkan
+  setelah muat ulang menyusun ulang teksnya dari template **yang berlaku saat
+  itu** (`pesanWaUntuk()`, lewat `TAUTAN_WA`).
+- Nomor tak terbaca: tidak masuk antrean, diarahkan ke "Ubah data & posisi" —
+  **tanpa** tawaran email. Pilihan campur mode di tindakan massal **ditolak**
+  beserta nama-namanya; jendela kirim aplikasi menolak lowongan mode WA, dan
+  sebaliknya (`halanganKirimWa()`).
+
+#### Layar
+
+- **Lolos CV:** keadaan baru `MENUNGGU_WA` ("Dikirim lewat WA · menunggu
+  jawaban", + WA dibuka jam, + diam N hari; bukan "menunggu HRD"). Chip Semua ·
+  Belum dikirim · Menunggu jawaban WA selalu ada; chip mode aplikasi hanya kalau
+  berisi (`chipTampil()`). Tombol: **Kirim prescreening** (belum dikirim) atau
+  **Catat keputusan** (sudah dibuka); "Catat keputusan" juga di menu ⋯ untuk
+  yang belum dikirim lewat aplikasi (`bolehCatatKeputusanWa()`).
+- **Catat keputusan** (`_ui/CatatKeputusanWa.tsx`): ringkasan, kotak "jawaban ada
+  di WhatsApp", SoW Setuju · Tidak setuju · Belum menjawab, catatan. **Lanjut** /
+  **Cadangan** = aksi `CATAT_PRESCREENING_WA` (hasilTinjauan LANJUT/CADANGAN —
+  keputusan tahap, sama dengan tombol Cadangan di pop-up tinjauan). **Tidak
+  lolos** membuka `JendelaTidakLolos` dengan aksi `TOLAK_PRESCREENING_WA`
+  (catatan wajib, membawa sikap SoW); server menerimanya selama
+  `bolehCatatKeputusanWa()`, walau jalur bawaan baris itu `ABAIKAN`.
+- **Tidak lolos** di menu ⋯ untuk yang WA-nya sudah dibuka = jalur
+  `TOLAK_PRESCREENING_WA`, alasan wajib, **tidak** massal (jawabannya mungkin
+  sudah di WhatsApp).
+- **Tinjau hasil psikotes**, tab Prescreening: kalau prescreening terakhir lewat
+  WhatsApp, isinya keputusan + siapa/kapan, SoW (amber kalau Tidak setuju),
+  catatan, dan "jawaban ada di WhatsApp, tidak tercatat di aplikasi".
+  `GET …/screening/jawaban/[id]` menolak baris WA.
+
+#### Data lama
+
+- Kandidat yang sudah memegang tautan `/s/` **tetap mode aplikasi** sampai
+  diputuskan, walau lowongannya kini mode WhatsApp — jejak menang atas pemetaan.
+  "Catat keputusan" ditolak untuk mereka; keputusannya lewat "Tinjau jawaban".
+- **Lowongan yang sudah memasang form prescreening tapi belum punya template WA**
+  (semua lowongan lama, karena bawaannya WHATSAPP) terbaca **tanpa
+  prescreening** — kandidat barunya langsung ke Psikotes sampai HRD menulis
+  templatenya atau memilih "Lewat aplikasi" di Pemetaan.
 
 ### Progress rekrutmen: tab mengikuti urutan proses (22 Agustus 2026)
 

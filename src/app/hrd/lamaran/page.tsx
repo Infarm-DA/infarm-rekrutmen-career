@@ -16,7 +16,7 @@ import {
   type TabLamaran,
 } from '@/lib/tahap';
 import { bacaCorongRingkas, dasarTidakLolos, ringkasTabCorong, untukTab as untukTabBersama } from '@/lib/hitung-tab';
-import { bolehTidakLolosMassal, pilihTidakLolos } from '@/lib/tidak-lolos';
+import { bolehCatatKeputusanWa, bolehTidakLolosMassal, pilihTidakLolos } from '@/lib/tidak-lolos';
 import { nilaiPilihanGanda } from '@/lib/screening';
 
 /**
@@ -811,7 +811,7 @@ export default async function LamaranPage({
       where: {
         applicationId: { in: applications.map((a) => a.id) },
         status: 'DIBUKA_WA',
-        jenis: tab === 'LOLOS_CV' ? 'PRESCREENING' : 'PSIKOTES',
+        jenis: tab === 'LOLOS_CV' ? { in: ['PRESCREENING', 'PRESCREENING_WA'] } : 'PSIKOTES',
       },
       orderBy: { pada: 'desc' },
       select: { applicationId: true, pada: true },
@@ -835,6 +835,9 @@ export default async function LamaranPage({
     const tautanForm = a.screenings.find((s) => s.jenis === JenisTautan.FORM) ?? null;
     const tautanUjian = a.screenings.find((s) => s.jenis === JenisTautan.UJIAN) ?? null;
     const tautanPre = a.screenings.find((s) => s.jenis === JenisTautan.PRESCREENING) ?? null;
+    // Prescreening lewat WhatsApp (20 Oktober 2026, siang) — baris tanpa
+    // tautan; `createdAt`-nya = kapan WA pertama kali dibuka.
+    const barisPreWa = a.screenings.find((s) => s.jenis === JenisTautan.PRESCREENING_WA) ?? null;
     // Kolom "Screening WA" dan penanda diam masih membaca tautan FORM — itulah
     // tautan yang dikirim HRD lewat WhatsApp.
     const screening = tautanForm;
@@ -855,12 +858,14 @@ export default async function LamaranPage({
 
     const tab = tahapLamaran(untukTab, sekarang);
     // Tab tujuan kalau prescreening-nya diputuskan "Lanjut" — tulisan tombol.
+    // Berlaku untuk kedua mode prescreening — keputusan WhatsApp memakai kolom
+    // yang sama (20 Oktober 2026, siang).
     const tabSesudahLanjut =
-      tab === 'LOLOS_CV' && tautanPre
+      tab === 'LOLOS_CV'
         ? tahapLamaran(
             {
               ...untukTab,
-              prescreening: { status: 'SETUJU', expiresAt: tautanPre.expiresAt, hasilTinjauan: 'LANJUT' },
+              prescreening: { status: 'SETUJU', expiresAt: sekarang, hasilTinjauan: 'LANJUT' },
             },
             sekarang,
           )
@@ -899,7 +904,9 @@ export default async function LamaranPage({
     const diamSejak =
       keadaan === 'MENUNGGU_KANDIDAT'
         ? (tab === 'TES_TEKNIS' ? (screening?.createdAt ?? null) : (a.handledAt ?? null))
-        : null;
+        : keadaan === 'MENUNGGU_WA'
+          ? (barisPreWa?.createdAt ?? null)
+          : null;
 
     return {
     id: a.id,
@@ -924,6 +931,8 @@ export default async function LamaranPage({
     tabSesudahLolosTes,
     tidakLolos: pilihTidakLolos(dasarTolak),
     tidakLolosMassal: bolehTidakLolosMassal(dasarTolak),
+    modePrescreening: a.positionId ? (paketPer.get(a.positionId)?.modePrescreening ?? null) : null,
+    catatKeputusanWa: bolehCatatKeputusanWa(dasarTolak),
     tahapCadangan: (a.tahapCadangan as TabLamaran | null) ?? null,
     cadanganAlasan: a.cadanganAlasan,
     diamSejak: diamSejak?.toISOString() ?? null,

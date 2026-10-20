@@ -44,7 +44,15 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
   if (!baris) {
     return NextResponse.json({ message: 'Jawaban tidak ditemukan.' }, { status: 404 });
   }
-  return NextResponse.json({ ok: true, baris: susunBarisJawaban(baris, new Date()) });
+  // Prescreening lewat WhatsApp tidak punya jawaban yang tersimpan — yang ada
+  // hanya keputusan HRD, dibaca lewat "Catat keputusan".
+  if (baris.jenis === 'PRESCREENING_WA') {
+    return NextResponse.json(
+      { message: 'Prescreening ini lewat WhatsApp — jawabannya ada di WhatsApp, tidak tercatat di aplikasi.' },
+      { status: 404 },
+    );
+  }
+  return NextResponse.json({ ok: true, baris: susunBarisJawaban({ ...baris, jenis: baris.jenis }, new Date()) });
 }
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {

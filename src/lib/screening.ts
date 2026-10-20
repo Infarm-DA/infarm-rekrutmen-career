@@ -197,6 +197,54 @@ export function nomorPertanyaan(daftar: { bentuk: BentukJawaban }[]): (number | 
   return daftar.map((p) => (adalahJudul(p.bentuk) ? null : ++n));
 }
 
+/** a, b, …, z, aa, ab, … — huruf pilihan di pesan WhatsApp. */
+function hurufPilihan(i: number): string {
+  let s = '';
+  let n = i;
+  do {
+    s = String.fromCharCode(97 + (n % 26)) + s;
+    n = Math.floor(n / 26) - 1;
+  } while (n >= 0);
+  return s;
+}
+
+/**
+ * Isi penanda `{{pertanyaan}}` pada prescreening lewat WhatsApp (20 Oktober
+ * 2026, siang): soal dari pustaka prescreening lowongan jadi teks WA.
+ *
+ * - bernomor lewat `nomorPertanyaan()` — penomoran yang sama dengan layar
+ *   lain, bukan penghitung kedua;
+ * - judul bagian ditulis tebal ala WhatsApp (`*A. Pengalaman*`) dan tidak
+ *   dinomori;
+ * - soal berpilihan ditulis dengan pilihan a/b/c/… di baris sesudahnya.
+ *   YA_TIDAK memakai "Ya" dan "Tidak".
+ *
+ * TIDAK menambah keterangan apa pun ("boleh lebih dari satu", "wajib") —
+ * keputusan HRD: cara menjawabnya ditulis HRD sendiri di bunyi soal atau di
+ * template. Teks polos, baris baru saja, tanpa HTML.
+ */
+export function teksPertanyaanWa(
+  daftar: { label: string; bentuk: BentukJawaban; pilihan: string[] }[],
+): string {
+  const nomor = nomorPertanyaan(daftar);
+  const blok: string[] = [];
+  daftar.forEach((p, i) => {
+    const label = p.label.trim();
+    const n = nomor[i];
+    if (n === null) {
+      blok.push(`*${label}*`);
+      return;
+    }
+    const pilihan = p.bentuk === 'YA_TIDAK' ? ['Ya', 'Tidak'] : butuhPilihan(p.bentuk) ? p.pilihan : [];
+    const baris = [`${n}. ${label}`];
+    if (pilihan.length > 0) {
+      baris.push(pilihan.map((x, j) => `${hurufPilihan(j)}. ${x.trim()}`).join('  '));
+    }
+    blok.push(baris.join('\n'));
+  });
+  return blok.join('\n\n');
+}
+
 /**
  * Tulisan layar untuk tautan screening TANPA naskah ketentuan (28 Agu 2026).
  *

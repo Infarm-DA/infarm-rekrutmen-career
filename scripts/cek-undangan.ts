@@ -32,6 +32,8 @@ import {
   naskahScreeningEmail,
   pesanBatasEmail,
   periksaTemplateKiriman,
+  halanganPrescreeningWa,
+  CONTOH_PRESCREENING_WA,
 } from '../src/lib/template-kiriman';
 
 let lolos = 0;
@@ -298,6 +300,38 @@ console.log('\n== Template kiriman ==');
   benar('batas email sekaligus di bawah batas hosting 200/jam', BATAS_EMAIL_SEKALI < 200, String(BATAS_EMAIL_SEKALI));
   benar('pesan batas email menyebut batasnya', pesanBatasEmail(151).includes(String(BATAS_EMAIL_SEKALI)));
   benar('pesan batas email menyebut jumlah yang dipilih', pesanBatasEmail(151).includes('151'));
+}
+
+console.log('\nTemplate prescreening WhatsApp (20 Oktober 2026, siang):');
+{
+  const cek = (isi: string, saluran: 'WHATSAPP' | 'EMAIL' = 'WHATSAPP') =>
+    periksaTemplateKiriman({ jenis: 'PRESCREENING_WA', saluran, perihal: null, isi });
+  sama('teks bebas tanpa penanda apa pun boleh (soal ditulis langsung)', cek('Halo, jawab:\n1. Siapa Anda?'), []);
+  sama('{{pertanyaan}} boleh', cek('Halo {{nama}} ({{posisi}})\n{{pertanyaan}}'), []);
+  benar('{{link}} DITOLAK', cek('Buka {{link}}').length > 0);
+  benar('{{tenggat}} DITOLAK', cek('Sampai {{tenggat}}').length > 0);
+  benar('lewat email DITOLAK', cek('Halo', 'EMAIL').length > 0);
+  benar(
+    '{{pertanyaan}} DITOLAK di jenis lain',
+    periksaTemplateKiriman({ jenis: 'PRESCREENING', saluran: 'WHATSAPP', perihal: null, isi: '{{link}} {{pertanyaan}}' }).length > 0,
+  );
+  sama('contoh awal lolos pemeriksaan', cek(CONTOH_PRESCREENING_WA), []);
+  benar('contoh awal TIDAK memuat tautan karangan', !/https?:\/\//.test(CONTOH_PRESCREENING_WA));
+  benar('tanpa template = halangan', halanganPrescreeningWa({ isi: null, jumlahSoal: 3 }) !== null);
+  benar('{{pertanyaan}} tanpa soal = halangan', halanganPrescreeningWa({ isi: '{{pertanyaan}}', jumlahSoal: 0 }) !== null);
+  sama('soal ditulis langsung, tanpa soal pustaka = boleh', halanganPrescreeningWa({ isi: '1. Siapa?', jumlahSoal: 0 }), null);
+  sama('{{pertanyaan}} + soal = boleh', halanganPrescreeningWa({ isi: '{{pertanyaan}}', jumlahSoal: 2 }), null);
+  sama(
+    '{{pertanyaan}} diisi saat dikirim',
+    isiTemplateKiriman('Halo {{nama}}\n{{pertanyaan}}', { nama: 'Ainur', pertanyaan: '1. A' }).teks,
+    'Halo Ainur\n1. A',
+  );
+  sama(
+    'template WA prescreening TIDAK berbagi kunci dengan mode aplikasi',
+    kunciSasaran({ jenis: 'PRESCREENING_WA', saluran: 'WHATSAPP', tahap: null, positionId: 'p' }) ===
+      kunciSasaran({ jenis: 'PRESCREENING', saluran: 'WHATSAPP', tahap: null, positionId: 'p' }),
+    false,
+  );
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

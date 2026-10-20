@@ -32,7 +32,8 @@ import { periksaNaskahUndangan, periksaPerihalUndangan } from '@/lib/naskah-unda
 import { bacaWaktuWib, tanggalWibJamSimpan } from '@/lib/kalender';
 import { setHiringDecision, tolakSebelumTes } from '@/lib/sessions';
 import { tinjauJawaban } from '@/lib/screening-link';
-import { bolehCadangan, pilihTidakLolos } from '@/lib/tidak-lolos';
+import { bolehCadangan, bolehCatatKeputusanWa, pilihTidakLolos } from '@/lib/tidak-lolos';
+import { catatKeputusanWa, PrescreeningWaError } from '@/lib/prescreening-wa';
 import type { HasilKirim } from '@/lib/mailer';
 import { emailKandidat } from '@/lib/profil-kandidat';
 
@@ -81,6 +82,24 @@ const bodySchema = z.discriminatedUnion('action', [
    */
   z.object({ action: z.literal('TOLAK_PRESCREENING'), note: z.string().max(2000), ...kabarPenolakan }),
   z.object({ action: z.literal('TOLAK_HASIL_TES'), note: z.string().max(2000), ...kabarPenolakan }),
+  /**
+   * Prescreening lewat WhatsApp (20 Oktober 2026, siang) — pop-up "Catat
+   * keputusan". Jawabannya ada di WhatsApp; yang dicatat hanya keputusan HRD,
+   * sikap SoW, dan catatan. Tidak lolos lewat `TOLAK_PRESCREENING_WA` supaya
+   * memakai jendela kabar yang sama dengan jalur lain.
+   */
+  z.object({
+    action: z.literal('TOLAK_PRESCREENING_WA'),
+    note: z.string().max(2000),
+    sow: z.enum(['SETUJU', 'TIDAK_SETUJU']).nullish(),
+    ...kabarPenolakan,
+  }),
+  z.object({
+    action: z.literal('CATAT_PRESCREENING_WA'),
+    hasil: z.enum(['LANJUT', 'CADANGAN']),
+    sow: z.enum(['SETUJU', 'TIDAK_SETUJU']).nullish(),
+    catatan: z.string().max(2000).nullish(),
+  }),
   /**
    * Cadangan di tahap mana pun (21 Oktober 2026, keputusan HRD). Tidak
    * mengirim apa pun dan tidak menyentuh tautan yang masih hidup.
@@ -419,6 +438,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       case 'ABAIKAN':
       case 'TOLAK_SEBELUM_TES':
       case 'TOLAK_PRESCREENING':
+      case 'TOLAK_PRESCREENING_WA':
       case 'TOLAK_HASIL_TES': {
         // Tahap tempat orangnya gugur, dibaca server SEBELUM apa pun berubah
         // (20 Oktober 2026) — sesudahnya tabnya sudah Tidak lolos.
@@ -440,7 +460,16 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           dasarTidakLolos(posisiTab.lamaran, posisiTab.tab, posisiTab.keadaan, Boolean(sesiForm?.candidateId)),
         );
         if (!pilihan.boleh) return NextResponse.json({ message: pilihan.sebab }, { status: 409 });
-        if (pilihan.jalur !== body.action) {
+        // Prescreening WhatsApp boleh dicatat juga untuk kandidat yang belum
+        // dikirimi lewat aplikasi (HRD mengirim dari ponselnya sendiri) — di
+        // sana jalur bawaannya ABAIKAN, tapi "Catat keputusan" tetap sah.
+        const jalurCocok =
+          body.action === 'TOLAK_PRESCREENING_WA'
+            ? bolehCatatKeputusanWa(
+                dasarTidakLolos(posisiTab.lamaran, posisiTab.tab, posisiTab.keadaan, Boolean(sesiForm?.candidateId)),
+              )
+            : pilihan.jalur === body.action;
+        if (!jalurCocok) {
           return NextResponse.json(
             { message: 'Keadaan kandidat ini sudah berubah. Muat ulang halaman, lalu ulangi.' },
             { status: 409 },
@@ -449,7 +478,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         // Alasan WAJIB kalau sudah ada hasil yang ditinjau (keputusan HRD
         // bagian 7); opsional di Inbox. Dijaga di sini juga, bukan cuma di layar.
         const alasan = body.note?.trim() ?? '';
-        if (pilihan.alasanWajib && alasan === '') {
+        if ((pilihan.alasanWajib || body.action === 'TOLAK_PRESCREENING_WA') && alasan === '') {
           return NextResponse.json(
             { message: 'Alasan wajib diisi — kandidat ini sudah punya hasil yang ditinjau.' },
             { status: 400 },
@@ -485,6 +514,15 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             await tinjauJawaban({ id: pre.id, hasil: HasilTinjauanScreening.TIDAK_LOLOS, catatan: alasan, olehId: user.id });
             break;
           }
+          case 'TOLAK_PRESCREENING_WA':
+            await catatKeputusanWa({
+              lamaranId: lamaran.id,
+              hasil: HasilTinjauanScreening.TIDAK_LOLOS,
+              sow: body.sow ?? null,
+              catatan: alasan,
+              olehId: user.id,
+            });
+            break;
           case 'TOLAK_HASIL_TES':
             await setHiringDecision({
               sessionId: lamaran.testSessionId!,
@@ -516,6 +554,20 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           });
         }
         return NextResponse.json({ ok: true, tahapKeluar, email: hasil.email, wa: hasil.wa, waAlasan: hasil.waAlasan });
+      }
+
+      case 'CATAT_PRESCREENING_WA': {
+        // Lanjut ke psikotes / Cadangan — keputusan atas prescreening WhatsApp.
+        // Tidak mengirim apa pun; "Lanjut" hanya memindahkan kandidat ke tab
+        // Psikotes (pola "pindah dulu, kirim di tab tujuan").
+        await catatKeputusanWa({
+          lamaranId: lamaran.id,
+          hasil: body.hasil === 'LANJUT' ? HasilTinjauanScreening.LANJUT : HasilTinjauanScreening.CADANGAN,
+          sow: body.sow ?? null,
+          catatan: body.catatan ?? null,
+          olehId: user.id,
+        });
+        return NextResponse.json({ ok: true });
       }
 
       case 'CADANGAN': {
@@ -949,7 +1001,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
      * sudah punya". Yang kedua itu yang berbahaya: mengulanginya membuat sesi
      * kedua untuk satu orang.
      */
-    if (error instanceof AksiLamaranError) {
+    if (error instanceof AksiLamaranError || error instanceof PrescreeningWaError) {
       return NextResponse.json({ message: error.message }, { status: error.status });
     }
     if (error instanceof KirimanError) {

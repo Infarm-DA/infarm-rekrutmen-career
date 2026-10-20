@@ -60,6 +60,9 @@ export default async function ScreeningPage() {
         jabatan: true,
         posisi: true,
         naskahId: true,
+        modePrescreening: true,
+        // Template prescreening WhatsApp lowongan ini (20 Oktober 2026, siang).
+        templateKiriman: { where: { jenis: 'PRESCREENING_WA' }, select: { isi: true }, take: 1 },
         screeningForms: {
         orderBy: { sequence: 'asc' },
         select: { formId: true, form: { select: { peran: true } } },
@@ -127,6 +130,8 @@ export default async function ScreeningPage() {
       .filter((f) => f.form.peran === 'PRESCREENING')
       .map((f) => f.formId),
     testCodes: p.tests.map((t) => t.testCode),
+    modePrescreening: p.modePrescreening,
+    templatePrescreeningWa: p.templateKiriman[0]?.isi ?? null,
   }));
 
   const pilihanTest: PilihanTest[] = definisiTest.map((t) => ({

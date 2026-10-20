@@ -78,6 +78,19 @@ export type HasilSesi = {
   prescreeningId: string | null;
   /** Prescreening dijawab tapi SoW-nya tidak disetujui — lencana amber pada tabnya. */
   prescreeningSowDitolak: boolean;
+  /**
+   * Prescreening lewat WhatsApp (20 Oktober 2026, siang) — null kalau
+   * prescreening terakhir orang ini bukan lewat WhatsApp. Tidak ada jawaban
+   * yang dibaca; yang tampil keputusan HRD-nya.
+   */
+  prescreeningWa?: {
+    keputusan: 'LANJUT' | 'CADANGAN' | 'TIDAK_LOLOS' | null;
+    oleh: string | null;
+    pada: string | null;
+    sow: 'SETUJU' | 'TIDAK_SETUJU' | null;
+    catatan: string | null;
+    waDibukaPada: string;
+  } | null;
   tes: TesRingkas[];
 };
 
@@ -88,6 +101,72 @@ const keputusanLabel: Record<string, { text: string; cls: string }> = {
 };
 
 const judulKecil = 'text-label font-semibold uppercase tracking-label text-soil';
+
+const LABEL_KEPUTUSAN_PRE: Record<'LANJUT' | 'CADANGAN' | 'TIDAK_LOLOS', string> = {
+  LANJUT: 'Lanjut ke psikotes',
+  CADANGAN: 'Cadangan',
+  TIDAK_LOLOS: 'Tidak lolos',
+};
+
+const fmtWaktu = (iso: string) =>
+  new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Jakarta',
+  }).format(new Date(iso));
+
+/**
+ * Tab Prescreening untuk mode WhatsApp (keputusan HRD 20 Oktober 2026, siang,
+ * bagian 5): keputusan & siapa/kapan, sikap SoW, catatan HRD — dan kalimat
+ * yang mengatakan terang-terangan bahwa jawabannya tidak ada di sini.
+ */
+function PrescreeningWa({ p }: { p: NonNullable<HasilSesi['prescreeningWa']> }) {
+  return (
+    <div className="space-y-4 rounded-xl border border-zinc-200 bg-white p-5 text-isi">
+      <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
+        Prescreening lewat WhatsApp — jawaban ada di WhatsApp, tidak tercatat di aplikasi.
+      </p>
+      <dl className="divide-y divide-zinc-100">
+        <div className="flex justify-between gap-3 py-2">
+          <dt className="text-tinta-redup">Keputusan</dt>
+          <dd className="text-right font-semibold text-tinta">
+            {p.keputusan ? LABEL_KEPUTUSAN_PRE[p.keputusan] : 'belum dicatat'}
+            {p.pada && (
+              <span className="block text-meta font-normal text-tinta-redup">
+                {fmtWaktu(p.pada)} WIB{p.oleh ? ` · oleh ${p.oleh}` : ''}
+              </span>
+            )}
+          </dd>
+        </div>
+        <div className="flex justify-between gap-3 py-2">
+          <dt className="text-tinta-redup">SoW (Google Docs)</dt>
+          <dd className="text-right">
+            {p.sow === 'SETUJU' ? (
+              'Setuju'
+            ) : p.sow === 'TIDAK_SETUJU' ? (
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-label font-semibold text-amber-800">
+                Tidak setuju
+              </span>
+            ) : (
+              'Belum menjawab'
+            )}
+          </dd>
+        </div>
+        <div className="flex justify-between gap-3 py-2">
+          <dt className="text-tinta-redup">WA pertama dibuka</dt>
+          <dd className="text-right text-tinta">{fmtWaktu(p.waDibukaPada)} WIB</dd>
+        </div>
+        <div className="py-2">
+          <dt className="text-tinta-redup">Catatan HRD</dt>
+          <dd className="mt-1 whitespace-pre-wrap text-tinta">{p.catatan?.trim() || '—'}</dd>
+        </div>
+      </dl>
+    </div>
+  );
+}
 
 /** Kunci tab: `FORM` untuk jawaban screening, sisanya id attempt tiap test. */
 const TAB_FORM = 'FORM';
@@ -184,7 +263,7 @@ export default function TinjauHasilTes({
   // HRD lebih dulu memang jawaban tulisannya — angka psikotes dibaca sesudah
   // tahu orang ini melamar dengan alasan apa.
   const [tab, setTab] = useState<string>(
-    hasil.prescreeningId
+    hasil.prescreeningId || hasil.prescreeningWa
       ? TAB_PRE
       : hasil.screeningId
       ? TAB_FORM
@@ -234,6 +313,8 @@ export default function TinjauHasilTes({
    */
   useEffect(() => {
     if (tab !== TAB_FORM && tab !== TAB_UJIAN && tab !== TAB_PRE) return;
+    // Prescreening WhatsApp tidak punya jawaban untuk dibaca.
+    if (tab === TAB_PRE && hasil.prescreeningWa) return;
     const id = tab === TAB_UJIAN ? hasil.ujianId : tab === TAB_PRE ? hasil.prescreeningId : hasil.screeningId;
     if (!id || diminta.current.has(tab)) return;
 
@@ -332,12 +413,15 @@ export default function TinjauHasilTes({
     // Masing-masing muncul kalau jawabannya memang MASUK. Tab yang tetap
     // digambar untuk tautan yang belum dijawab cuma mengajak orang membukanya
     // lalu menemukan tidak ada apa-apa.
-    ...(hasil.prescreeningId
+    ...(hasil.prescreeningId || hasil.prescreeningWa
       ? [
           {
             kunci: TAB_PRE,
             teks: 'Prescreening',
-            lencana: hasil.prescreeningSowDitolak ? { teks: 'SoW tidak disetujui', nada: 'amber' as const } : undefined,
+            lencana:
+              hasil.prescreeningWa?.sow === 'TIDAK_SETUJU' || (!hasil.prescreeningWa && hasil.prescreeningSowDitolak)
+                ? { teks: 'SoW tidak disetujui', nada: 'amber' as const }
+                : undefined,
           },
         ]
       : []),
@@ -393,7 +477,9 @@ export default function TinjauHasilTes({
 
       {/* -------------------------------------------------- ISI YANG BERGULIR */}
       <div className="min-h-0 flex-1 overflow-y-auto bg-zinc-50 px-6 py-5">
-        {tab === TAB_FORM || tab === TAB_UJIAN || tab === TAB_PRE ? (
+        {tab === TAB_PRE && hasil.prescreeningWa ? (
+          <PrescreeningWa p={hasil.prescreeningWa} />
+        ) : tab === TAB_FORM || tab === TAB_UJIAN || tab === TAB_PRE ? (
           jawabanError ? (
             <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
               {jawabanError}

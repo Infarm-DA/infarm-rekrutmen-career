@@ -1,6 +1,6 @@
 import { prisma } from './prisma';
 import { SEBUTAN_PERAN, type PeranForm } from './screening';
-import type { PaketTahap } from './tahap';
+import { memakaiPrescreening, type PaketTahap } from './tahap';
 import {
   ScreeningError,
   formAktifBanyak,
@@ -457,14 +457,21 @@ export async function paketTahapLowongan(positionId: string | null): Promise<Pak
     where: { id: positionId },
     select: {
       naskahId: true,
+      modePrescreening: true,
       screeningForms: { select: { form: { select: { peran: true } } } },
+      templateKiriman: { where: { jenis: 'PRESCREENING_WA' }, select: { id: true }, take: 1 },
       _count: { select: { tests: true } },
     },
   });
   if (!p) return null;
   return {
     sow: p.naskahId !== null,
-    prescreening: p.screeningForms.some((f) => f.form.peran === 'PRESCREENING'),
+    prescreening: memakaiPrescreening({
+      modePrescreening: p.modePrescreening,
+      adaTemplateWa: p.templateKiriman.length > 0,
+      adaFormPrescreening: p.screeningForms.some((f) => f.form.peran === 'PRESCREENING'),
+    }),
+    modePrescreening: p.modePrescreening,
     tes: p._count.tests > 0,
     ujian: p.screeningForms.some((f) => f.form.peran === 'UJIAN'),
   };
@@ -538,6 +545,8 @@ export async function ringkasSemuaLowongan(): Promise<RingkasLowongan[]> {
         posisi: true,
         isActive: true,
         naskahId: true,
+        modePrescreening: true,
+        templateKiriman: { where: { jenis: 'PRESCREENING_WA' }, select: { id: true }, take: 1 },
         screeningForms: {
           orderBy: { sequence: 'asc' },
           select: { formId: true },
@@ -632,7 +641,12 @@ export async function ringkasSemuaLowongan(): Promise<RingkasLowongan[]> {
       halangan,
       memakai: {
         sow: p.naskahId !== null,
-        prescreening: pakaiPrescreening,
+        prescreening: memakaiPrescreening({
+          modePrescreening: p.modePrescreening,
+          adaTemplateWa: p.templateKiriman.length > 0,
+          adaFormPrescreening: pakaiPrescreening,
+        }),
+        modePrescreening: p.modePrescreening,
         tes: p.tests.length > 0,
         ujian: pakaiUjian,
       },

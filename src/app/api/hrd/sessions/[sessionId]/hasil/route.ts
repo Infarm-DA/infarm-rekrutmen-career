@@ -70,7 +70,21 @@ const isiHasil = {
       screenings: {
         orderBy: { createdAt: 'desc' },
         take: 8,
-        select: { id: true, status: true, jenis: true, namaDiisi: true, agreementId: true },
+        select: {
+          id: true,
+          status: true,
+          jenis: true,
+          namaDiisi: true,
+          agreementId: true,
+          // Prescreening lewat WhatsApp (20 Oktober 2026, siang): tidak ada
+          // jawaban, yang dibaca keputusan HRD-nya.
+          createdAt: true,
+          hasilTinjauan: true,
+          catatanTinjauan: true,
+          reviewedAt: true,
+          reviewedBy: { select: { name: true } },
+          sowDicatat: true,
+        },
       },
     },
   },
@@ -182,6 +196,22 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
         const id = jawabanTerakhir(sesi.applications[0]?.screenings ?? [], 'PRESCREENING');
         const s = sesi.applications[0]?.screenings.find((x) => x.id === id);
         return Boolean(s && s.status === 'TIDAK_BERSEDIA' && s.agreementId !== null);
+      })(),
+      // Tab Prescreening untuk mode WhatsApp: keputusan + siapa/kapan, SoW,
+      // dan catatan — jawabannya ada di WhatsApp, tidak tercatat di aplikasi.
+      // Hanya kalau baris WhatsApp-lah prescreening TERAKHIR orang ini.
+      prescreeningWa: (() => {
+        const daftar = sesi.applications[0]?.screenings ?? [];
+        const terakhir = daftar.find((s) => s.jenis === 'PRESCREENING' || s.jenis === 'PRESCREENING_WA');
+        if (!terakhir || terakhir.jenis !== 'PRESCREENING_WA') return null;
+        return {
+          keputusan: terakhir.hasilTinjauan,
+          oleh: terakhir.reviewedBy?.name ?? null,
+          pada: terakhir.reviewedAt?.toISOString() ?? null,
+          sow: terakhir.sowDicatat,
+          catatan: terakhir.catatanTinjauan,
+          waDibukaPada: terakhir.createdAt.toISOString(),
+        };
       })(),
       tes,
     },

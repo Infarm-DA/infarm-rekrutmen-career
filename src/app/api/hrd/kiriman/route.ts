@@ -28,6 +28,16 @@ import {
   templateUntuk,
 } from '@/lib/kiriman';
 import { isiTemplateKiriman, periksaTemplateKiriman } from '@/lib/template-kiriman';
+import {
+  bahanPesanWa,
+  catatDisiapkanWa,
+  catatWaDibuka,
+  halanganKirimWa,
+  pesanWaUntuk,
+  PrescreeningWaError,
+  ringkasanPrescreeningWa,
+} from '@/lib/prescreening-wa';
+import { paketTahapLowongan } from '@/lib/screening-paket';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,7 +61,7 @@ export const dynamic = 'force-dynamic';
  * tidak ada satu permintaan yang melewati batas umur function.
  */
 
-const JENIS = z.enum(['PRESCREENING', 'PSIKOTES', 'PENOLAKAN']);
+const JENIS = z.enum(['PRESCREENING', 'PSIKOTES', 'PENOLAKAN', 'PRESCREENING_WA']);
 const SALURAN = z.enum(['EMAIL', 'WHATSAPP']);
 
 const schema = z.discriminatedUnion('action', [
@@ -72,7 +82,7 @@ const schema = z.discriminatedUnion('action', [
   }),
   z.object({
     action: z.literal('KIRIM'),
-    jenis: z.enum(['PRESCREENING', 'PSIKOTES']),
+    jenis: z.enum(['PRESCREENING', 'PSIKOTES', 'PRESCREENING_WA']),
     lamaranId: z.string().min(1).max(60),
     saluran: SALURAN,
     validForDays: z.number().int().min(1).max(90).default(7),
@@ -88,9 +98,13 @@ const schema = z.discriminatedUnion('action', [
     tujuan: z.string().max(40),
     /** Teks yang dibuka, DENGAN {{link}} belum diganti — tautan tidak disimpan. */
     isi: z.string().max(9000),
+    /** Prescreening WhatsApp: judul template. Teksnya TIDAK disimpan. */
+    judul: z.string().max(300).nullish(),
   }),
   z.object({ action: z.literal('ANTREAN') }),
   z.object({ action: z.literal('TAUTAN_WA'), kirimanId: z.string().min(1).max(60) }),
+  /** Bahan pop-up "Catat keputusan" prescreening WhatsApp — baca saja. */
+  z.object({ action: z.literal('INFO_PRESCREENING_WA'), lamaranId: z.string().min(1).max(60) }),
 ]);
 
 const fmtTenggat = (d: Date) =>
@@ -122,6 +136,17 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: true });
 
       case 'DIBUKA_WA':
+        // Prescreening WhatsApp: yang dicatat hanya jam & judul template —
+        // teks pesannya TIDAK disimpan (keputusan HRD 20 Oktober 2026, siang).
+        if (body.jenis === 'PRESCREENING_WA') {
+          const pada = await catatWaDibuka({
+            lamaranId: body.lamaranId,
+            tujuan: body.tujuan,
+            judul: body.judul ?? 'Prescreening WA',
+            olehId: user.id,
+          });
+          return NextResponse.json({ ok: true, pada: pada.toISOString() });
+        }
         await catatKiriman({
           applicationId: body.lamaranId,
           jenis: body.jenis,
@@ -141,11 +166,24 @@ export async function POST(req: Request) {
       case 'ANTREAN':
         return NextResponse.json({ ok: true, butir: await antreanTersimpan(user.id) });
 
-      case 'TAUTAN_WA':
-        return NextResponse.json({ ok: true, ...(await tautanAntrean(body.kirimanId, user.id)) });
+      case 'TAUTAN_WA': {
+        const t = await tautanAntrean(body.kirimanId, user.id);
+        if (t.prescreeningWa) {
+          // Teksnya tidak pernah disimpan — disusun ulang dari template lowongan
+          // yang berlaku sekarang.
+          const h = await halanganKirimWa(t.prescreeningWa.lamaranId);
+          if (h) throw new PrescreeningWaError(h);
+          const pesan = await pesanWaUntuk(t.prescreeningWa.lamaranId);
+          return NextResponse.json({ ok: true, e164: pesan.e164, tampil: pesan.tampil, teks: pesan.teks, judul: pesan.judul });
+        }
+        return NextResponse.json({ ok: true, ...t });
+      }
+
+      case 'INFO_PRESCREENING_WA':
+        return NextResponse.json({ ok: true, ...(await ringkasanPrescreeningWa(body.lamaranId)) });
     }
   } catch (error) {
-    if (error instanceof AksiLamaranError) {
+    if (error instanceof AksiLamaranError || error instanceof PrescreeningWaError) {
       return NextResponse.json({ message: error.message }, { status: error.status });
     }
     if (error instanceof KirimanError || error instanceof ScreeningError) {
@@ -187,7 +225,11 @@ async function bacaLamaran(id: string) {
  * `emailKandidat()`/`nomorKandidat()`, aturan yang sama dengan surat lain), dan
  * halangan kalau ada. Per lowongan: isi tautannya dan template email & WA.
  */
-async function siapkan(jenis: 'PRESCREENING' | 'PSIKOTES' | 'PENOLAKAN', tahap: string | null, ids: string[]) {
+async function siapkan(
+  jenis: 'PRESCREENING' | 'PSIKOTES' | 'PENOLAKAN' | 'PRESCREENING_WA',
+  tahap: string | null,
+  ids: string[],
+) {
   const kandidat = [];
   const lowonganIds = new Set<string>();
   for (const id of ids) {
@@ -204,6 +246,12 @@ async function siapkan(jenis: 'PRESCREENING' | 'PSIKOTES' | 'PENOLAKAN', tahap: 
     let halangan: string | null = null;
     if (jenis === 'PRESCREENING') {
       if (l.testSessionId) halangan = 'Sudah punya link psikotes — prescreening tidak dikirim lagi.';
+      else if ((await paketTahapLowongan(l.positionId))?.modePrescreening === 'WHATSAPP') {
+        halangan = 'Lowongannya memakai prescreening lewat WhatsApp — kirim terpisah.';
+      }
+    }
+    if (jenis === 'PRESCREENING_WA') {
+      halangan = l.positionId ? await halanganKirimWa(l.id) : 'Belum terhubung ke lowongan.';
     }
     if (jenis === 'PSIKOTES') {
       if (l.testSessionId) {
@@ -263,11 +311,16 @@ async function siapkan(jenis: 'PRESCREENING' | 'PSIKOTES' | 'PENOLAKAN', tahap: 
       }));
     }
     const adaSow = isiTautan ? isiTautan.sow !== null : true;
+    const prescreeningWa =
+      jenis === 'PRESCREENING_WA'
+        ? await bahanPesanWa(pid).then((b) => ({ pertanyaan: b.pertanyaan, jumlahSoal: b.jumlahSoal }))
+        : undefined;
     lowongan.push({
       positionId: pid,
       nama,
       isiTautan,
       paketTes,
+      prescreeningWa,
       template: {
         EMAIL: await templateUntuk({ jenis, saluran: 'EMAIL', tahap, positionId: pid, adaSow }),
         WHATSAPP: await templateUntuk({ jenis, saluran: 'WHATSAPP', tahap, positionId: pid, adaSow }),
@@ -286,7 +339,7 @@ async function siapkan(jenis: 'PRESCREENING' | 'PSIKOTES' | 'PENOLAKAN', tahap: 
  */
 async function kirimSatu(
   b: {
-    jenis: 'PRESCREENING' | 'PSIKOTES';
+    jenis: 'PRESCREENING' | 'PSIKOTES' | 'PRESCREENING_WA';
     lamaranId: string;
     saluran: 'EMAIL' | 'WHATSAPP';
     validForDays: number;
@@ -313,9 +366,24 @@ async function kirimSatu(
   const nomor = bacaNomor(l.phone);
   if (b.saluran === 'WHATSAPP' && !nomor.ok) throw new KirimanError(nomor.alasan);
 
+  // ---- PRESCREENING lewat WHATSAPP (20 Oktober 2026, siang) ----
+  // Tidak ada yang diterbitkan dan tidak ada teks yang disimpan: hanya masuk
+  // antrean (judul template + nomor). "Dibuka" dicatat saat tombolnya ditekan.
+  if (b.jenis === 'PRESCREENING_WA') {
+    if (b.saluran !== 'WHATSAPP') throw new KirimanError('Prescreening lewat WhatsApp hanya lewat WhatsApp.');
+    const h = await halanganKirimWa(l.id);
+    if (h) throw new KirimanError(h);
+    const pesan = await pesanWaUntuk(l.id, b.isi);
+    await catatDisiapkanWa({ lamaranId: l.id, tujuan: pesan.e164, judul: pesan.judul, olehId });
+    return { wa: { e164: pesan.e164, tampil: pesan.tampil, teks: pesan.teks, teksBerpenanda: '', judul: pesan.judul } };
+  }
+
   if (b.jenis === 'PRESCREENING') {
     if (l.testSessionId) throw new KirimanError('Kandidat ini sudah punya link psikotes.');
     if (l.status !== 'LOLOS_CV') throw new KirimanError('Prescreening hanya dikirim ke kandidat di tahap Lolos CV.');
+    if ((await paketTahapLowongan(l.positionId))?.modePrescreening === 'WHATSAPP') {
+      throw new KirimanError('Lowongan ini memakai prescreening lewat WhatsApp, bukan tautan aplikasi.');
+    }
 
     const hasil = await terbitkanTautan({
       applicationId: l.id,

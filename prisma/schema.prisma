@@ -314,6 +314,16 @@ model Position {
   /// Paket form: pertanyaan lanjutan & penilaian kompetensi, urut.
   screeningForms PositionScreeningForm[]
 
+  /// Cara prescreening lowongan ini dikirim (20 Oktober 2026, siang).
+  ///
+  /// Bawaannya WHATSAPP untuk lowongan baru DAN lama — keputusan HRD. Pada mode
+  /// WhatsApp, "lowongan memakai prescreening" dibaca dari ada-tidaknya
+  /// template prescreening WhatsApp lowongan itu (`template_kiriman` jenis
+  /// PRESCREENING_WA), bukan dari form prescreening yang dipasang: soalnya
+  /// boleh ditulis langsung di template. Pada mode APLIKASI aturannya tetap
+  /// yang lama — form prescreening yang dipasang.
+  modePrescreening ModePrescreening @default(WHATSAPP) @map("mode_prescreening")
+
   /// Orang dari departemen pengguna yang berhak menerima hasil tes kandidat
   /// lowongan ini. Lihat PositionUser.
   users PositionUser[]
@@ -507,14 +517,35 @@ model TemplateWa {
 
 /// Jenis kiriman yang punya template per lowongan (20 Oktober 2026).
 enum JenisKiriman {
+  /// Prescreening lewat APLIKASI — tautan `/s/`, wajib {{link}}.
   PRESCREENING
   PSIKOTES
   PENOLAKAN
+  /// Prescreening lewat WHATSAPP (20 Oktober 2026, siang) — teks bebas
+  /// tulisan HRD, tanpa {{link}}, {{pertanyaan}} opsional. Jenis tersendiri,
+  /// bukan PRESCREENING + saluran WA: template WA mode aplikasi wajib memuat
+  /// tautan, yang ini justru tidak boleh. Di ekor, aturan enum yang lama.
+  PRESCREENING_WA
 }
 
 enum SaluranKiriman {
   EMAIL
   WHATSAPP
+}
+
+/// Cara prescreening satu lowongan dikirim (20 Oktober 2026, siang).
+enum ModePrescreening {
+  /// Teks WhatsApp; kandidat menjawab di WhatsApp, jawabannya TIDAK disimpan.
+  WHATSAPP
+  /// Tautan `/s/`; jawabannya tersimpan. Fitur lama, tetap bisa dipilih.
+  APLIKASI
+}
+
+/// Sikap kandidat terhadap SoW (Google Docs), DICATAT HRD dari chat WhatsApp.
+/// Null = belum menjawab. Keterangan saja — tidak mengunci apa pun.
+enum SikapSow {
+  SETUJU
+  TIDAK_SETUJU
 }
 
 /// Template default satu jenis kiriman × saluran × lowongan (20 Oktober 2026).
@@ -602,8 +633,16 @@ model KirimanKandidat {
   /// Alamat email atau nomor (bentuk internasional) yang dituju.
   tujuan  String?
   perihal String?
+  /// Untuk PRESCREENING_WA selalu KOSONG: teks pesannya sengaja tidak disimpan
+  /// (keputusan HRD 20 Oktober 2026, siang). Yang dicatat hanya jam dibuka dan
+  /// `judulTemplate`.
   isi     String        @db.Text
   status  StatusKiriman
+
+  /// Template yang dipakai, sebagai tulisan yang dibaca HRD — "Template
+  /// lowongan Staff Gudang", "… (disunting untuk pengiriman ini)". Disalin,
+  /// bukan dirujuk: templatenya boleh diubah atau dihapus sesudahnya.
+  judulTemplate String? @map("judul_template")
 
   olehId String?  @map("oleh_id")
   pada   DateTime @default(now())
@@ -986,6 +1025,17 @@ enum JenisTautan {
   /// SoW + form prescreening. Dikirim di tahap Lolos CV (20 Oktober 2026).
   /// Sejak nilai ini ada, tautan FORM tidak lagi membawa naskah.
   PRESCREENING
+  /// Prescreening lewat WHATSAPP (20 Oktober 2026, siang). BUKAN tautan:
+  /// barisnya tanpa token, tanpa jawaban, `status` selalu MENUNGGU. Yang
+  /// tersimpan hanya kapan & oleh siapa WA pertama kali dibuka (`createdAt`,
+  /// `issuedById`), sikap SoW yang dicatat HRD (`sowDicatat`), dan keputusan
+  /// HRD di kolom tinjauan yang SAMA dengan mode aplikasi — supaya `tahap.ts`
+  /// dan gerbang psikotes membaca satu tempat untuk kedua mode.
+  ///
+  /// Jenis tersendiri, bukan PRESCREENING + penanda: setiap kueri mode
+  /// aplikasi yang menyaring `jenis = PRESCREENING` (tinjauan, nilai pilihan
+  /// ganda, isi jawaban) tidak tersentuh sama sekali.
+  PRESCREENING_WA
 }
 
 /// Satu tautan screening beserta jawaban yang masuk lewatnya.
@@ -1025,9 +1075,19 @@ model ScreeningSubmission {
   /// naskah + empat isian baku sudah sah sebagai form screening.
   forms ScreeningSubmissionForm[]
 
-  tokenId      String @unique @map("token_id")
-  tokenHash    String @map("token_hash")
-  tokenVersion Int    @default(1) @map("token_version")
+  /// KOSONG hanya pada baris PRESCREENING_WA (20 Oktober 2026, siang) — tidak
+  /// ada tautannya. Sengaja null, bukan token acak: tanda tangan tautan adalah
+  /// HMAC atas `tokenId`, jadi token karangan pun bisa disusun jadi tautan
+  /// `/s/` yang sah.
+  tokenId      String? @unique @map("token_id")
+  tokenHash    String? @map("token_hash")
+  tokenVersion Int     @default(1) @map("token_version")
+
+  /// Sikap kandidat terhadap SoW, DICATAT HRD dari chat WhatsApp. Hanya untuk
+  /// PRESCREENING_WA; null = belum menjawab. Kolom tersendiri, bukan `status`:
+  /// `SUDAH_DIJAWAB` membaca `status = SETUJU`, dan baris WhatsApp akan ikut
+  /// terhitung "perlu ditinjau".
+  sowDicatat SikapSow? @map("sow_dicatat")
 
   /// Lamaran yang jadi asal tautan ini. Boleh kosong supaya tautan tetap bisa
   /// diterbitkan untuk orang yang lamarannya tercatat di luar aplikasi.
