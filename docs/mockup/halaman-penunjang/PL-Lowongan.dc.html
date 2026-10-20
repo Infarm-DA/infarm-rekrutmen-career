@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Pengaturan lowongan</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Montserrat:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#00843b}a:hover{color:#006a2f}
+.btn{display:inline-flex;align-items:center;gap:6px;font:500 13px/18px Geist,Arial,sans-serif;border-radius:8px;padding:7px 12px;border:1px solid #d4d4d8;background:#fff;color:#1a1a1a;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn:hover{color:#1a1a1a;background:#fafafa}
+.btn-p{background:#00843b;border-color:#00843b;color:#fff}
+.btn-p:hover{background:#007534;color:#fff}
+.bdg{display:inline-flex;align-items:center;gap:5px;font:600 11px/16px Geist,Arial,sans-serif;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.bg{background:#e8f5e0;color:#00652d}.ba{background:#fef3c7;color:#92400e}.bn{background:#f4f4f5;color:#52525b}
+.mut{color:#6b7280;font-size:12px;line-height:16px}
+.lbl{font:600 11px/16px Geist,Arial,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#6b4e3d}
+.inp{font:400 13px/18px Geist,Arial,sans-serif;border:1px solid #d4d4d8;border-radius:8px;padding:8px 10px;background:#fff;color:#1a1a1a;box-sizing:border-box;width:100%}
+.card{background:#fff;border:1px solid #f4f4f5;border-radius:12px;box-shadow:0 1px 3px 0 rgb(0 0 0 / .1)}
+.nav{padding:6px 10px;border-radius:8px;color:#52525b;font-size:13px;text-decoration:none;white-space:nowrap}
+.nav:hover{color:#1a1a1a}
+.nav-on{background:#e8f5e0;color:#00652d;font-weight:600}
+.tab{display:inline-flex;align-items:center;gap:6px;padding:10px 2px;border-bottom:2px solid transparent;color:#52525b;text-decoration:none;font-size:13px;font-weight:500}
+.tab-on{color:#00843b;border-bottom-color:#00843b;font-weight:600}
+.cnt{font:600 11px/16px Geist,Arial,sans-serif;background:#f4f4f5;color:#52525b;border-radius:999px;padding:0 7px}
+.sw{display:inline-block;width:34px;height:20px;border-radius:999px;background:#00843b;position:relative;flex:0 0 auto}
+.sw::after{content:"";position:absolute;top:2px;left:16px;width:16px;height:16px;border-radius:999px;background:#fff}
+.sw-off{background:#d4d4d8}
+.sw-off::after{left:2px}
+.row{display:flex;justify-content:space-between;gap:10px;font-size:13px;line-height:18px;padding:5px 0}
+.map{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:10px;background:#fafafa;border:1px solid #f4f4f5}
+</style>
+</helmet>
+<div style="min-height: 1000px; background: #f5ffef; font-family: Geist, Arial, sans-serif; color: #1a1a1a; font-size: 14px;">
+  <header style="background: #ffffff; border-bottom: 1px solid #e4e4e7;">
+    <div style="max-width: 1600px; margin: 0 auto; padding: 0 24px; height: 56px; display: flex; align-items: center; gap: 20px;">
+      <div style="display: flex; align-items: baseline; gap: 8px; flex: 0 0 auto;">
+        <span style="font-family: Montserrat, Arial, sans-serif; font-weight: 700; font-size: 20px; color: #00843b;">infarm</span>
+        <span style="font-size: 12px; font-weight: 600; color: #6b4e3d; letter-spacing: .06em;">REKRUTMEN</span>
+      </div>
+      <nav aria-label="Menu utama" style="display: flex; gap: 4px; flex: 1 1 auto; min-width: 0; overflow-x: auto;">
+        <a href="#" class="nav">Kandidat</a>
+        <a href="Main.dc.html" class="nav">Progress rekrutmen</a>
+        <a href="#" class="nav">Surat belum terkirim</a>
+        <a href="PL-Lowongan.dc.html" class="nav nav-on">Pengaturan lowongan</a>
+        <a href="TP-Prescreening.dc.html" class="nav">Template pesan</a>
+        <a href="PS-Tes.dc.html" class="nav">Psikotes</a>
+      </nav>
+      <span class="mut" style="white-space: nowrap; font-variant-numeric: tabular-nums;">Sel, 20 Okt 2026 · 16.04.12 WIB</span>
+      <button type="button" class="btn" style="border-color: transparent;">Admin Infarm · Administrator ▾</button>
+    </div>
+  </header>
+
+  <main style="max-width: 1600px; margin: 0 auto; padding: 24px 24px 40px; display: flex; flex-direction: column; gap: 14px;">
+    <div>
+      <h1 style="margin: 0; font-family: Montserrat, Arial, sans-serif; font-size: 24px; font-weight: 700;">Pengaturan lowongan</h1>
+      <p class="mut" style="margin: 4px 0 0;">Lowongan, user peminta, dan apa saja yang diterima pelamar tiap lowongan.</p>
+    </div>
+    <nav aria-label="Bagian" style="display: flex; gap: 0 22px; border-bottom: 1px solid #e4e4e7;">
+      <a href="PL-Lowongan.dc.html" class="tab tab-on" aria-current="page">Lowongan <span class="cnt" style="background: #e8f5e0; color: #00652d;">4</span></a>
+      <a href="PL-Dokumen.dc.html" class="tab">Dokumen <span class="cnt">6</span></a>
+    </nav>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start;">
+      <div style="flex: 999 1 640px; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px;">
+
+        <article class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; align-items: flex-start; gap: 10px;">
+            <div style="flex: 1 1 auto;">
+              <div style="font-family: Montserrat, Arial, sans-serif; font-weight: 700; font-size: 15px;">Internship Data Analyst</div>
+              <div class="mut">Data &amp; Teknologi · dibuka 1–31 Okt 2026 · dicari 2</div>
+            </div>
+            <span class="sw" role="img" aria-label="Dibuka"></span>
+          </div>
+          <div class="map">
+            <div class="row"><span>Prescreening</span><span>Data Analyst v2 <span class="bdg bg">WhatsApp</span></span></div>
+            <div class="row"><span>SoW</span><span>tautan Google Docs ✓</span></div>
+            <div class="row"><span>Psikotes</span><span>3 tes</span></div>
+            <div class="row"><span>Tes teknis</span><span>Studi kasus SQL</span></div>
+            <div class="row"><span>User</span><span>2 · 1 ikut interview</span></div>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span class="mut">Anggaran Rp3–3,5 jt · hanya HRD</span>
+            <a href="PL-Rincian.dc.html" class="btn">Rincian</a>
+          </div>
+        </article>
+
+        <article class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; align-items: flex-start; gap: 10px;">
+            <div style="flex: 1 1 auto;">
+              <div style="font-family: Montserrat, Arial, sans-serif; font-weight: 700; font-size: 15px;">Staff Gudang</div>
+              <div class="mut">Gudang · dibuka 10 Okt–10 Nov 2026 · dicari 3</div>
+            </div>
+            <span class="sw" role="img" aria-label="Dibuka"></span>
+          </div>
+          <div class="map">
+            <div class="row"><span>Prescreening</span><span>Gudang v1 <span class="bdg bg">WhatsApp</span></span></div>
+            <div class="row"><span>SoW</span><span>tautan Google Docs ✓</span></div>
+            <div class="row"><span>Psikotes</span><span>5 tes</span></div>
+            <div class="row"><span>Tes teknis</span><span class="mut">tidak dipakai</span></div>
+            <div class="row"><span>User</span><span>1 · ikut interview</span></div>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span class="mut">Anggaran tidak diisi</span>
+            <a href="PL-Rincian.dc.html" class="btn">Rincian</a>
+          </div>
+        </article>
+
+        <article class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; align-items: flex-start; gap: 10px;">
+            <div style="flex: 1 1 auto;">
+              <div style="font-family: Montserrat, Arial, sans-serif; font-weight: 700; font-size: 15px;">Freelance Telemarketing</div>
+              <div class="mut">Marketing · dibuka tanpa batas · dicari 5</div>
+            </div>
+            <span class="sw" role="img" aria-label="Dibuka"></span>
+          </div>
+          <div class="map">
+            <div class="row"><span>Prescreening</span><span class="mut">tidak dipakai — Lolos CV dilewati</span></div>
+            <div class="row"><span>SoW</span><span class="mut">—</span></div>
+            <div class="row"><span>Psikotes</span><span>5 tes</span></div>
+            <div class="row"><span>Tes teknis</span><span class="mut">tidak dipakai</span></div>
+            <div class="row"><span>User</span><span><span class="bdg ba">belum ada user</span></span></div>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span class="mut">Anggaran tidak diisi</span>
+            <a href="PL-Rincian.dc.html" class="btn">Rincian</a>
+          </div>
+        </article>
+
+        <article class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 10px; opacity: .78;">
+          <div style="display: flex; align-items: flex-start; gap: 10px;">
+            <div style="flex: 1 1 auto;">
+              <div style="font-family: Montserrat, Arial, sans-serif; font-weight: 700; font-size: 15px;">Staff Admin Keuangan</div>
+              <div class="mut">Keuangan · <span class="bdg bn">ditutup</span> · dicari 1</div>
+            </div>
+            <span class="sw sw-off" role="img" aria-label="Ditutup"></span>
+          </div>
+          <div class="map">
+            <div class="row"><span>Prescreening</span><span>Admin v1 <span class="bdg bn">lewat aplikasi</span></span></div>
+            <div class="row"><span>SoW</span><span class="mut">—</span></div>
+            <div class="row"><span>Psikotes</span><span>4 tes</span></div>
+            <div class="row"><span>Tes teknis</span><span>Excel dasar</span></div>
+            <div class="row"><span>User</span><span>1 · terima hasil saja</span></div>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span class="mut">Anggaran tidak diisi</span>
+            <a href="PL-Rincian.dc.html" class="btn">Rincian</a>
+          </div>
+        </article>
+      </div>
+
+      <aside class="card" style="flex: 1 1 320px; max-width: 420px; padding: 18px; display: flex; flex-direction: column; gap: 12px;">
+        <h2 style="margin: 0; font-family: Montserrat, Arial, sans-serif; font-size: 16px; font-weight: 700;">Buka lowongan baru</h2>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+          <label style="display: flex; flex-direction: column; gap: 4px;"><span class="lbl">Jenjang <span style="color: #be123c;">*</span></span><select class="inp"><option>Staff</option><option>Internship</option><option>Freelance</option><option>Koordinator</option></select></label>
+          <label style="display: flex; flex-direction: column; gap: 4px;"><span class="lbl">Posisi <span style="color: #be123c;">*</span></span><input type="text" class="inp" value="Admin Gudang"></label>
+        </div>
+        <p class="mut" style="margin: 0;">Nama lowongan: <strong style="color: #1a1a1a;">Staff Admin Gudang</strong> — dipakai mencocokkan subjek email.</p>
+        <label style="display: flex; flex-direction: column; gap: 4px;"><span class="lbl">Departemen</span>
+          <span style="display: flex; gap: 8px;"><select class="inp"><option>Gudang</option><option>Keuangan</option><option>Marketing</option><option>Data &amp; Teknologi</option></select><button type="button" class="btn">Kelola</button></span>
+        </label>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+          <label style="display: flex; flex-direction: column; gap: 4px;"><span class="lbl">Dibuka</span><input type="text" class="inp" value="21 Okt 2026"></label>
+          <label style="display: flex; flex-direction: column; gap: 4px;"><span class="lbl">Ditutup</span><input type="text" class="inp" placeholder="tanpa batas"></label>
+        </div>
+        <label style="display: flex; flex-direction: column; gap: 4px;"><span class="lbl">Jumlah dicari</span><input type="text" class="inp" value="2"></label>
+        <div style="display: flex; flex-direction: column; gap: 4px;">
+          <span class="lbl">Anggaran gaji <span style="text-transform: none; letter-spacing: 0; font-weight: 400; color: #6b7280;">(opsional · hanya terlihat HRD)</span></span>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;"><input type="text" class="inp" placeholder="Rp min" aria-label="Anggaran minimum"><input type="text" class="inp" placeholder="Rp maks" aria-label="Anggaran maksimum"></div>
+        </div>
+        <button type="button" class="btn btn-p" style="justify-content: center;">Buka lowongan</button>
+        <p class="mut" style="margin: 0;">Prescreening, SoW, paket tes, dan user diatur di <strong>Rincian</strong> setelah lowongan dibuat.</p>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

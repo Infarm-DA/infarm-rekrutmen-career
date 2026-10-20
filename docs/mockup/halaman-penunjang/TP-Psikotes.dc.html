@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Template pesan — undangan psikotes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Montserrat:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#00843b}a:hover{color:#006a2f}
+.btn{display:inline-flex;align-items:center;gap:6px;font:500 13px/18px Geist,Arial,sans-serif;border-radius:8px;padding:7px 12px;border:1px solid #d4d4d8;background:#fff;color:#1a1a1a;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn:hover{color:#1a1a1a;background:#fafafa}
+.btn-p{background:#00843b;border-color:#00843b;color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.bdg{display:inline-flex;align-items:center;gap:5px;font:600 11px/16px Geist,Arial,sans-serif;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.bg{background:#e8f5e0;color:#00652d}.bn{background:#f4f4f5;color:#52525b}
+.mut{color:#6b7280;font-size:12px;line-height:16px}
+.lbl{font:600 11px/16px Geist,Arial,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#6b4e3d}
+.inp{font:400 13px/20px Geist,Arial,sans-serif;border:1px solid #d4d4d8;border-radius:8px;padding:8px 10px;background:#fff;color:#1a1a1a;box-sizing:border-box;width:100%}
+.card{background:#fff;border:1px solid #f4f4f5;border-radius:12px;box-shadow:0 1px 3px 0 rgb(0 0 0 / .1)}
+.nav{padding:6px 10px;border-radius:8px;color:#52525b;font-size:13px;text-decoration:none;white-space:nowrap}
+.nav-on{background:#e8f5e0;color:#00652d;font-weight:600}
+.jn{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:10px;text-decoration:none;color:#1a1a1a;border:1px solid transparent}
+.jn:hover{background:#fafafa;color:#1a1a1a}
+.jn-on{background:#fff;border-color:#00843b}
+.tl{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid #e4e4e7;border-radius:10px;font-size:13px;background:#fff}
+.tl-on{border-color:#00843b;background:#f5ffef}
+.seg{display:inline-flex;border:1px solid #d4d4d8;border-radius:10px;padding:3px;gap:3px;background:#fafafa}
+.sg{font:500 13px/18px Geist,Arial,sans-serif;border:0;border-radius:7px;padding:6px 14px;background:none;color:#52525b;cursor:pointer}
+.sg-on{background:#fff;color:#00652d;box-shadow:0 1px 2px rgb(0 0 0 / 0.08);font-weight:600}
+.mark{background:#ffe4e6;color:#be123c;border-radius:4px;padding:0 3px;font-weight:600}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;font-size:13px;line-height:19px}
+</style>
+</helmet>
+<div style="min-height: 1000px; background: #f5ffef; font-family: Geist, Arial, sans-serif; color: #1a1a1a; font-size: 14px;">
+  <header style="background: #ffffff; border-bottom: 1px solid #e4e4e7;">
+    <div style="max-width: 1600px; margin: 0 auto; padding: 0 24px; height: 56px; display: flex; align-items: center; gap: 20px;">
+      <div style="display: flex; align-items: baseline; gap: 8px; flex: 0 0 auto;">
+        <span style="font-family: Montserrat, Arial, sans-serif; font-weight: 700; font-size: 20px; color: #00843b;">infarm</span>
+        <span style="font-size: 12px; font-weight: 600; color: #6b4e3d; letter-spacing: .06em;">REKRUTMEN</span>
+      </div>
+      <nav aria-label="Menu utama" style="display: flex; gap: 4px; flex: 1 1 auto; min-width: 0; overflow-x: auto;">
+        <a href="#" class="nav">Kandidat</a>
+        <a href="Main.dc.html" class="nav">Progress rekrutmen</a>
+        <a href="#" class="nav">Surat belum terkirim</a>
+        <a href="PL-Lowongan.dc.html" class="nav">Pengaturan lowongan</a>
+        <a href="TP-Prescreening.dc.html" class="nav nav-on">Template pesan</a>
+        <a href="PS-Tes.dc.html" class="nav">Psikotes</a>
+      </nav>
+      <span class="mut" style="white-space: nowrap; font-variant-numeric: tabular-nums;">Sel, 20 Okt 2026 · 16.04.12 WIB</span>
+      <button type="button" class="btn" style="border-color: transparent;">Admin Infarm · Administrator ▾</button>
+    </div>
+  </header>
+
+  <main style="max-width: 1600px; margin: 0 auto; padding: 24px 24px 40px; display: flex; flex-direction: column; gap: 14px;">
+    <h1 style="margin: 0; font-family: Montserrat, Arial, sans-serif; font-size: 24px; font-weight: 700;">Template pesan</h1>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start;">
+      <nav aria-label="Jenis pesan" style="flex: 1 1 220px; max-width: 250px; display: flex; flex-direction: column; gap: 4px;">
+        <span class="lbl" style="padding: 0 12px 4px;">Jenis pesan</span>
+        <a href="TP-Prescreening.dc.html" class="jn"><strong style="font-size: 13px;">Prescreening</strong><span class="mut">WhatsApp · umum + per lowongan</span></a>
+        <a href="TP-Psikotes.dc.html" class="jn jn-on"><strong style="font-size: 13px;">Undangan psikotes</strong><span class="mut">Email · WhatsApp</span></a>
+        <a href="#" class="jn"><strong style="font-size: 13px;">Undangan interview</strong><span class="mut">Email · WhatsApp · 2 variasi WA</span></a>
+        <a href="#" class="jn"><strong style="font-size: 13px;">Tidak lolos</strong><span class="mut">Email · WhatsApp · 1 umum untuk semua tahap</span></a>
+      </nav>
+
+      <section style="flex: 1 1 280px; max-width: 320px; display: flex; flex-direction: column; gap: 8px;">
+        <span class="lbl">Template undangan psikotes</span>
+        <div class="tl tl-on"><span style="flex: 1 1 auto;"><strong>Umum</strong><br><span class="mut">dipakai semua lowongan</span></span><span class="bdg bg">default</span></div>
+        <p class="mut" style="margin: 4px 0 0;">Nama posisi dan paket tes sudah berbeda per kandidat lewat penanda, jadi tidak perlu template per lowongan.</p>
+      </section>
+
+      <section class="card" style="flex: 999 1 460px; min-width: 0; padding: 18px; display: flex; flex-direction: column; gap: 12px;">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <h2 style="margin: 0; font-family: Montserrat, Arial, sans-serif; font-size: 16px; font-weight: 700; flex: 1 1 auto;">Undangan psikotes — Umum</h2>
+          <div class="seg" role="group" aria-label="Saluran">
+            <button type="button" class="sg" aria-pressed="false">Email</button>
+            <button type="button" class="sg sg-on" aria-pressed="true">WhatsApp</button>
+          </div>
+        </div>
+        <div class="inp" aria-label="Isi template" style="white-space: pre-line; min-height: 220px;">Halo {{ph.nama}},
+
+Terima kasih telah mengikuti proses rekrutmen {{ph.posisi}} di Infarm. Silakan kerjakan psikotes (termasuk <span class="mark">tes Kraepelin</span>) lewat tautan berikut:
+{{ph.link}}
+
+Tautan berlaku sampai 24 jam kedepan.
+
+Salam,
+Tim Rekrutmen Infarm</div>
+
+        <span class="lbl">Pemeriksaan sebelum disimpan</span>
+        <div class="chk" style="background: #fff1f2; color: #9f1239;">
+          <span aria-hidden="true">✗</span>
+          <div><strong>Nama asli tes tidak boleh disebut</strong> — "Kraepelin" ditemukan. Kandidat hanya mengenal "Tes A", "Tes Kerja A", dan seterusnya; nama asli membuat kunci jawabannya mudah dicari di internet. <strong>Tidak bisa disimpan</strong> sampai dihapus.</div>
+        </div>
+        <div class="chk" style="background: #e8f5e0; color: #00652d;">
+          <span aria-hidden="true">✓</span>
+          <div><strong>{{ph.link}} ada</strong> — wajib; tanpa ini kandidat tidak punya cara membuka tesnya.</div>
+        </div>
+        <div class="chk" style="background: #fffbeb; color: #78350f;">
+          <span aria-hidden="true">!</span>
+          <div><strong>"Mohon tidak diteruskan kepada orang lain" tidak ada.</strong> Boleh disimpan, tapi link tes bisa diteruskan dan dikerjakan orang lain atas nama kandidat. Disarankan tetap dicantumkan.</div>
+        </div>
+        <div class="chk" style="background: #e8f5e0; color: #00652d;">
+          <span aria-hidden="true">✓</span>
+          <div><strong>Tenggat "24 jam" ada.</strong> Kalau dihapus atau diubah jadi lebih lama, muncul peringatan — boleh disimpan.</div>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 6px; border-top: 1px solid #f4f4f5;">
+          <span class="mut" style="flex: 1 1 auto;">1 hal harus dibetulkan · 1 peringatan</span>
+          <button type="button" class="btn">Batal</button>
+          <button type="button" class="btn btn-p" disabled="{{yes}}">Simpan template</button>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { yes: true, ph: { nama: '{{nama}}', posisi: '{{posisi}}', link: '{{link}}' } };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Psikotes — bank soal CFIT</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Montserrat:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#00843b}a:hover{color:#006a2f}
+.btn{display:inline-flex;align-items:center;gap:6px;font:500 13px/18px Geist,Arial,sans-serif;border-radius:8px;padding:6px 10px;border:1px solid #d4d4d8;background:#fff;color:#1a1a1a;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn:hover{color:#1a1a1a;background:#fafafa}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.bdg{display:inline-flex;align-items:center;gap:5px;font:600 11px/16px Geist,Arial,sans-serif;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.bg{background:#e8f5e0;color:#00652d}.ba{background:#fef3c7;color:#92400e}.bn{background:#f4f4f5;color:#52525b}
+.mut{color:#6b7280;font-size:12px;line-height:16px}
+.lbl{font:600 11px/16px Geist,Arial,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#6b4e3d}
+.card{background:#fff;border:1px solid #f4f4f5;border-radius:12px;box-shadow:0 1px 3px 0 rgb(0 0 0 / .1)}
+.nav{padding:6px 10px;border-radius:8px;color:#52525b;font-size:13px;text-decoration:none;white-space:nowrap}
+.nav-on{background:#e8f5e0;color:#00652d;font-weight:600}
+.bt{display:flex;flex-direction:column;gap:2px;padding:10px 14px;border:1px solid #e4e4e7;border-radius:10px;background:#fff;text-decoration:none;color:#1a1a1a;min-width:150px}
+.bt-on{border-color:#00843b;background:#f5ffef}
+.sq{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid #e4e4e7;border-radius:12px;background:#fff}
+.img{height:110px;border-radius:8px;background:repeating-linear-gradient(45deg,#f4f4f5,#f4f4f5 8px,#fafafa 8px,#fafafa 16px);display:flex;align-items:center;justify-content:center;color:#a1a1aa;font-size:12px}
+.sw{display:inline-block;width:34px;height:20px;border-radius:999px;background:#d4d4d8;position:relative;vertical-align:middle}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:999px;background:#fff}
+</style>
+</helmet>
+<div style="min-height: 1100px; background: #f5ffef; font-family: Geist, Arial, sans-serif; color: #1a1a1a; font-size: 14px;">
+  <header style="background: #ffffff; border-bottom: 1px solid #e4e4e7;">
+    <div style="max-width: 1600px; margin: 0 auto; padding: 0 24px; height: 56px; display: flex; align-items: center; gap: 20px;">
+      <div style="display: flex; align-items: baseline; gap: 8px; flex: 0 0 auto;">
+        <span style="font-family: Montserrat, Arial, sans-serif; font-weight: 700; font-size: 20px; color: #00843b;">infarm</span>
+        <span style="font-size: 12px; font-weight: 600; color: #6b4e3d; letter-spacing: .06em;">REKRUTMEN</span>
+      </div>
+      <nav aria-label="Menu utama" style="display: flex; gap: 4px; flex: 1 1 auto; min-width: 0; overflow-x: auto;">
+        <a href="#" class="nav">Kandidat</a>
+        <a href="Main.dc.html" class="nav">Progress rekrutmen</a>
+        <a href="#" class="nav">Surat belum terkirim</a>
+        <a href="PL-Lowongan.dc.html" class="nav">Pengaturan lowongan</a>
+        <a href="TP-Prescreening.dc.html" class="nav">Template pesan</a>
+        <a href="PS-Tes.dc.html" class="nav nav-on">Psikotes</a>
+      </nav>
+      <span class="mut" style="white-space: nowrap; font-variant-numeric: tabular-nums;">Sel, 20 Okt 2026 · 16.04.12 WIB</span>
+      <button type="button" class="btn" style="border-color: transparent;">Admin Infarm · Administrator ▾</button>
+    </div>
+  </header>
+
+  <main style="max-width: 1600px; margin: 0 auto; padding: 20px 24px 40px; display: flex; flex-direction: column; gap: 14px;">
+    <nav aria-label="Jejak" class="mut"><a href="PS-Tes.dc.html">Psikotes</a> / Tes CFIT / Bank soal</nav>
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px;">
+      <h1 style="margin: 0; font-family: Montserrat, Arial, sans-serif; font-size: 24px; font-weight: 700;">Bank soal Tes CFIT</h1>
+      <span class="bdg bg">versi 1 · 50 soal · 4 bagian</span>
+      <span style="flex: 1 1 auto;"></span>
+      <span style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px;"><span class="sw" role="img" aria-label="Kunci disembunyikan"></span>Tampilkan kunci <span class="mut">(setiap pembukaan dicatat)</span></span>
+      <button type="button" class="btn" disabled="{{yes}}">+ Versi baru bank soal</button>
+    </div>
+
+    <div style="display: flex; gap: 10px; padding: 12px 14px; border-radius: 12px; background: #fffbeb; border: 1px solid #fde68a; font-size: 13px; line-height: 19px; color: #78350f;">
+      <span aria-hidden="true" style="font-weight: 700;">!</span>
+      <div><strong>Menambah atau mengubah soal dikunci.</strong> Tabel IQ disusun untuk 50 soal dan 12,5 menit. Soal tambahan membuat versi baru dan wajib disertai tabel IQ baru dari psikolog — belum tersedia. Yang bisa dilakukan sekarang: <strong>mengganti gambar</strong> dengan pindaian yang lebih tajam, tanpa mengubah soal, kunci, maupun norma.</div>
+    </div>
+
+    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+      <a href="#" class="bt"><strong style="font-size: 13px;">Bagian 1 · Seri gambar</strong><span class="mut">soal 1–13 · pilihan a–f · 3 menit</span></a>
+      <a href="#" class="bt bt-on"><strong style="font-size: 13px;">Bagian 2 · Klasifikasi</strong><span class="mut">soal 14–27 · a–e · 4 menit · 2 huruf</span></a>
+      <a href="#" class="bt"><strong style="font-size: 13px;">Bagian 3 · Matriks</strong><span class="mut">soal 28–40 · a–f · 3 menit</span></a>
+      <a href="#" class="bt"><strong style="font-size: 13px;">Bagian 4 · Kondisi</strong><span class="mut">soal 41–50 · a–e · 2,5 menit</span></a>
+    </div>
+
+    <section class="card" style="padding: 18px; display: flex; flex-direction: column; gap: 12px;">
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <h2 style="margin: 0; font-family: Montserrat, Arial, sans-serif; font-size: 16px; font-weight: 700; flex: 1 1 auto;">Bagian 2 · Klasifikasi</h2>
+        <span class="mut">Semua soal bagian ini berkunci 2 huruf — kandidat wajib memilih dua.</span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px;">
+        <div class="sq"><div class="img">gambar soal 14</div><div style="display: flex; justify-content: space-between; font-size: 13px;"><strong>Soal 14</strong><span class="mut">di gambar: 1</span></div><div style="display: flex; gap: 6px; flex-wrap: wrap;"><span class="bdg bn">a–e</span><span class="bdg bn">kunci ••</span><span class="bdg ba">740 px</span></div><div style="display: flex; gap: 6px;"><button type="button" class="btn">Perbesar</button><button type="button" class="btn">Ganti gambar</button></div></div>
+        <div class="sq"><div class="img">gambar soal 15</div><div style="display: flex; justify-content: space-between; font-size: 13px;"><strong>Soal 15</strong><span class="mut">di gambar: 2</span></div><div style="display: flex; gap: 6px; flex-wrap: wrap;"><span class="bdg bn">a–e</span><span class="bdg bn">kunci ••</span><span class="bdg bg">1.600 px · diganti 22 Okt</span></div><div style="display: flex; gap: 6px;"><button type="button" class="btn">Perbesar</button><button type="button" class="btn">Ganti gambar</button></div></div>
+        <div class="sq"><div class="img">gambar soal 16</div><div style="display: flex; justify-content: space-between; font-size: 13px;"><strong>Soal 16</strong><span class="mut">di gambar: 3</span></div><div style="display: flex; gap: 6px; flex-wrap: wrap;"><span class="bdg bn">a–e</span><span class="bdg bn">kunci ••</span><span class="bdg ba">740 px</span></div><div style="display: flex; gap: 6px;"><button type="button" class="btn">Perbesar</button><button type="button" class="btn">Ganti gambar</button></div></div>
+        <div class="sq"><div class="img">gambar soal 17</div><div style="display: flex; justify-content: space-between; font-size: 13px;"><strong>Soal 17</strong><span class="mut">di gambar: 4</span></div><div style="display: flex; gap: 6px; flex-wrap: wrap;"><span class="bdg bn">a–e</span><span class="bdg bn">kunci ••</span><span class="bdg ba">740 px</span></div><div style="display: flex; gap: 6px;"><button type="button" class="btn">Perbesar</button><button type="button" class="btn">Ganti gambar</button></div></div>
+        <div class="sq"><div class="img">gambar soal 18</div><div style="display: flex; justify-content: space-between; font-size: 13px;"><strong>Soal 18</strong><span class="mut">di gambar: 5</span></div><div style="display: flex; gap: 6px; flex-wrap: wrap;"><span class="bdg bn">a–e</span><span class="bdg bn">kunci ••</span><span class="bdg ba">740 px</span></div><div style="display: flex; gap: 6px;"><button type="button" class="btn">Perbesar</button><button type="button" class="btn">Ganti gambar</button></div></div>
+        <div class="sq"><div class="img">gambar soal 19</div><div style="display: flex; justify-content: space-between; font-size: 13px;"><strong>Soal 19</strong><span class="mut">di gambar: 6</span></div><div style="display: flex; gap: 6px; flex-wrap: wrap;"><span class="bdg bn">a–e</span><span class="bdg bn">kunci ••</span><span class="bdg ba">740 px</span></div><div style="display: flex; gap: 6px;"><button type="button" class="btn">Perbesar</button><button type="button" class="btn">Ganti gambar</button></div></div>
+      </div>
+      <p class="mut" style="margin: 0;">+ 8 soal lainnya di bagian ini. "Ganti gambar" meminta konfirmasi bahwa isinya soal yang sama; gambar lama tetap tersimpan, dan gambar tidak pernah tampil lewat alamat publik.</p>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { yes: true };
+  }
+}
+</script>
+</body>
+</html>

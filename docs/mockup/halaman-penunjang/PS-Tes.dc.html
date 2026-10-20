@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Psikotes — daftar tes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Montserrat:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#00843b}a:hover{color:#006a2f}
+.btn{display:inline-flex;align-items:center;gap:6px;font:500 13px/18px Geist,Arial,sans-serif;border-radius:8px;padding:7px 12px;border:1px solid #d4d4d8;background:#fff;color:#1a1a1a;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn:hover{color:#1a1a1a;background:#fafafa}
+.bdg{display:inline-flex;align-items:center;gap:5px;font:600 11px/16px Geist,Arial,sans-serif;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.bg{background:#e8f5e0;color:#00652d}.ba{background:#fef3c7;color:#92400e}.bn{background:#f4f4f5;color:#52525b}
+.mut{color:#6b7280;font-size:12px;line-height:16px}
+.lbl{font:600 11px/16px Geist,Arial,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#6b4e3d}
+.card{background:#fff;border:1px solid #f4f4f5;border-radius:12px;box-shadow:0 1px 3px 0 rgb(0 0 0 / .1)}
+.nav{padding:6px 10px;border-radius:8px;color:#52525b;font-size:13px;text-decoration:none;white-space:nowrap}
+.nav-on{background:#e8f5e0;color:#00652d;font-weight:600}
+.tab{display:inline-flex;align-items:center;gap:6px;padding:10px 2px;border-bottom:2px solid transparent;color:#52525b;text-decoration:none;font-size:13px;font-weight:500}
+.tab-on{color:#00843b;border-bottom-color:#00843b;font-weight:600}
+.cnt{font:600 11px/16px Geist,Arial,sans-serif;background:#f4f4f5;color:#52525b;border-radius:999px;padding:0 7px}
+.t{width:100%;border-collapse:collapse;min-width:1040px}
+.t th{text-align:left;font:600 11px/16px Geist,Arial,sans-serif;text-transform:uppercase;letter-spacing:.04em;color:#6b7280;padding:10px 12px;border-bottom:1px solid #e4e4e7;background:#fafafa}
+.t td{padding:12px;border-bottom:1px solid #f4f4f5;vertical-align:top;font-size:13px;line-height:18px}
+.sw{display:inline-block;width:34px;height:20px;border-radius:999px;background:#00843b;position:relative}
+.sw::after{content:"";position:absolute;top:2px;left:16px;width:16px;height:16px;border-radius:999px;background:#fff}
+.ph{color:#a1a1aa}
+</style>
+</helmet>
+<div style="min-height: 1000px; background: #f5ffef; font-family: Geist, Arial, sans-serif; color: #1a1a1a; font-size: 14px;">
+  <header style="background: #ffffff; border-bottom: 1px solid #e4e4e7;">
+    <div style="max-width: 1600px; margin: 0 auto; padding: 0 24px; height: 56px; display: flex; align-items: center; gap: 20px;">
+      <div style="display: flex; align-items: baseline; gap: 8px; flex: 0 0 auto;">
+        <span style="font-family: Montserrat, Arial, sans-serif; font-weight: 700; font-size: 20px; color: #00843b;">infarm</span>
+        <span style="font-size: 12px; font-weight: 600; color: #6b4e3d; letter-spacing: .06em;">REKRUTMEN</span>
+      </div>
+      <nav aria-label="Menu utama" style="display: flex; gap: 4px; flex: 1 1 auto; min-width: 0; overflow-x: auto;">
+        <a href="#" class="nav">Kandidat</a>
+        <a href="Main.dc.html" class="nav">Progress rekrutmen</a>
+        <a href="#" class="nav">Surat belum terkirim</a>
+        <a href="PL-Lowongan.dc.html" class="nav">Pengaturan lowongan</a>
+        <a href="TP-Prescreening.dc.html" class="nav">Template pesan</a>
+        <a href="PS-Tes.dc.html" class="nav nav-on">Psikotes</a>
+      </nav>
+      <span class="mut" style="white-space: nowrap; font-variant-numeric: tabular-nums;">Sel, 20 Okt 2026 · 16.04.12 WIB</span>
+      <button type="button" class="btn" style="border-color: transparent;">Admin Infarm · Administrator ▾</button>
+    </div>
+  </header>
+
+  <main style="max-width: 1600px; margin: 0 auto; padding: 24px 24px 40px; display: flex; flex-direction: column; gap: 14px;">
+    <div>
+      <h1 style="margin: 0; font-family: Montserrat, Arial, sans-serif; font-size: 24px; font-weight: 700;">Psikotes</h1>
+      <p class="mut" style="margin: 4px 0 0;">Lima tes, norma, video instruksi, dan simulasi. Angka psikometri hanya dari dokumen HRD atau psikolog — aplikasi tidak pernah mengisi yang kosong.</p>
+    </div>
+    <nav aria-label="Bagian" style="display: flex; gap: 0 22px; border-bottom: 1px solid #e4e4e7;">
+      <a href="PS-Tes.dc.html" class="tab tab-on" aria-current="page">Tes <span class="cnt" style="background: #e8f5e0; color: #00652d;">5</span></a>
+      <a href="PS-Video.dc.html" class="tab">Video instruksi <span class="cnt" style="background: #fef3c7; color: #92400e;">6 kosong</span></a>
+      <a href="#" class="tab">Simulasi</a>
+    </nav>
+
+    <section style="display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 12px; background: #fffbeb; border: 1px solid #fde68a; color: #78350f;">
+      <strong style="font-size: 13px;">Kelengkapan — 5 hal menunggu HRD atau psikolog</strong>
+      <ul style="margin: 0; padding-left: 18px; font-size: 13px; line-height: 20px;">
+        <li>Tautan YouTube keenam video instruksi masih kosong — <a href="PS-Video.dc.html" style="color: #78350f; font-weight: 600;">isi di Video instruksi</a></li>
+        <li>Gambar soal CFIT masih ±740 piksel — menunggu pindaian minimal 1.500 piksel</li>
+        <li>Norma Kraepelin untuk aturan kotak v2 (14 Sep 2026) belum ditinjau</li>
+        <li>130 soal Kraepelin masih kotak acak, bukan lembar resmi Infarm</li>
+        <li>DISC: 2 kombinasi tanda belum tercakup aturan profil</li>
+      </ul>
+    </section>
+
+    <div class="card">
+      <div style="overflow-x: auto;">
+        <table class="t">
+          <thead>
+            <tr><th>Tes</th><th>Aktif</th><th>Soal &amp; waktu</th><th>Norma berlaku</th><th>Kelengkapan</th><th style="text-align: right;">Tindakan</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><div style="font-weight: 600;">Tes PAPI Kostick</div><div class="mut">kandidat melihat "Tes A"</div></td>
+              <td><span class="sw" role="img" aria-label="Aktif"></span></td>
+              <td>90 soal<div class="mut ph">[waktu dari database]</div></td>
+              <td>Lembar tafsir v3<div class="mut">20 Okt 2026</div></td>
+              <td><span class="bdg bg">lengkap</span></td>
+              <td style="text-align: right; white-space: nowrap;"><button type="button" class="btn">Lihat soal</button> <a href="PS-Norma.dc.html" class="btn">Norma</a></td>
+            </tr>
+            <tr>
+              <td><div style="font-weight: 600;">Tes DISC</div><div class="mut">kandidat melihat "Tes B"</div></td>
+              <td><span class="sw" role="img" aria-label="Aktif"></span></td>
+              <td>24 soal<div class="mut ph">[waktu dari database]</div></td>
+              <td>Tabel konversi + 40 rumus profil<div class="mut ph">[versi dari database]</div></td>
+              <td><span class="bdg ba">2 kombinasi belum ada</span></td>
+              <td style="text-align: right; white-space: nowrap;"><button type="button" class="btn">Lihat soal</button> <a href="PS-Norma.dc.html" class="btn">Norma</a></td>
+            </tr>
+            <tr>
+              <td><div style="font-weight: 600;">Tes Belbin</div><div class="mut">kandidat melihat "Tes C"</div></td>
+              <td><span class="sw" role="img" aria-label="Aktif"></span></td>
+              <td><span class="ph">[jumlah soal]</span><div class="mut ph">[waktu dari database]</div></td>
+              <td><span class="ph">[dari database]</span></td>
+              <td><span class="bdg bg">lengkap</span></td>
+              <td style="text-align: right; white-space: nowrap;"><button type="button" class="btn">Lihat soal</button> <a href="PS-Norma.dc.html" class="btn">Norma</a></td>
+            </tr>
+            <tr>
+              <td><div style="font-weight: 600;">Tes Kraepelin</div><div class="mut">kandidat melihat "Tes Kerja A" · bentuk kotak</div></td>
+              <td><span class="sw" role="img" aria-label="Aktif"></span></td>
+              <td>130 soal · 8 menit<div class="mut">soal diacak per kandidat</div></td>
+              <td>Kecepatan &amp; Ketelitian 1–7<div class="mut">dikoreksi 18 Agu 2026</div></td>
+              <td><span class="bdg ba">norma v2 belum ditinjau</span></td>
+              <td style="text-align: right; white-space: nowrap;"><button type="button" class="btn">Lihat contoh soal</button> <a href="PS-Norma.dc.html" class="btn">Norma</a></td>
+            </tr>
+            <tr>
+              <td><div style="font-weight: 600;">Tes CFIT</div><div class="mut">kandidat melihat "Tes Kerja B"</div></td>
+              <td><span class="sw" role="img" aria-label="Aktif"></span></td>
+              <td>50 soal · 4 bagian · 12,5 menit<div class="mut">+ 11 soal contoh untuk simulasi</div></td>
+              <td>Tabel IQ (21 Agu 2026)<div class="mut">kategori IQ 14 Sep 2026</div></td>
+              <td><span class="bdg ba">gambar perlu dipindai ulang</span></td>
+              <td style="text-align: right; white-space: nowrap;"><a href="PS-CFIT.dc.html" class="btn">Bank soal</a> <a href="PS-Norma.dc.html" class="btn">Norma</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <p class="mut" style="margin: 0;">Halaman ini hanya untuk admin. Setiap perubahan dicatat beserta siapa dan kapan. Mematikan tes tidak mengubah link yang sudah dikirim.</p>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

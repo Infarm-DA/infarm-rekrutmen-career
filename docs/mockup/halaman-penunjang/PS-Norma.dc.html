@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Psikotes — norma</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Montserrat:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#00843b}a:hover{color:#006a2f}
+.btn{display:inline-flex;align-items:center;gap:6px;font:500 13px/18px Geist,Arial,sans-serif;border-radius:8px;padding:7px 12px;border:1px solid #d4d4d8;background:#fff;color:#1a1a1a;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn:hover{color:#1a1a1a;background:#fafafa}
+.btn-p{background:#00843b;border-color:#00843b;color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.bdg{display:inline-flex;align-items:center;gap:5px;font:600 11px/16px Geist,Arial,sans-serif;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.bg{background:#e8f5e0;color:#00652d}.ba{background:#fef3c7;color:#92400e}.bn{background:#f4f4f5;color:#52525b}
+.mut{color:#6b7280;font-size:12px;line-height:16px}
+.lbl{font:600 11px/16px Geist,Arial,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#6b4e3d}
+.inp{font:400 13px/18px Geist,Arial,sans-serif;border:1px solid #d4d4d8;border-radius:8px;padding:8px 10px;background:#fff;color:#1a1a1a;box-sizing:border-box;width:100%}
+.card{background:#fff;border:1px solid #f4f4f5;border-radius:12px;box-shadow:0 1px 3px 0 rgb(0 0 0 / .1)}
+.nav{padding:6px 10px;border-radius:8px;color:#52525b;font-size:13px;text-decoration:none;white-space:nowrap}
+.nav-on{background:#e8f5e0;color:#00652d;font-weight:600}
+.seg{display:inline-flex;border:1px solid #d4d4d8;border-radius:10px;padding:3px;gap:3px;background:#fafafa}
+.sg{font:500 13px/18px Geist,Arial,sans-serif;border:0;border-radius:7px;padding:6px 14px;background:none;color:#52525b;cursor:pointer}
+.sg-on{background:#fff;color:#00652d;box-shadow:0 1px 2px rgb(0 0 0 / 0.08);font-weight:600}
+.ltab{font:500 13px/18px Geist,Arial,sans-serif;padding:8px 2px;border:0;border-bottom:2px solid transparent;background:none;color:#52525b;cursor:pointer}
+.ltab-on{color:#00843b;border-bottom-color:#00843b;font-weight:600}
+.t{width:100%;border-collapse:collapse}
+.t th{text-align:left;font:600 11px/16px Geist,Arial,sans-serif;text-transform:uppercase;letter-spacing:.04em;color:#6b7280;padding:10px 12px;border-bottom:1px solid #e4e4e7;background:#fafafa}
+.t td{padding:8px 12px;border-bottom:1px solid #f4f4f5;font-size:13px;line-height:18px;font-variant-numeric:tabular-nums}
+.cell{display:inline-block;min-width:64px;padding:5px 8px;border:1px solid #e4e4e7;border-radius:6px;background:#fff}
+.cell-ed{border-color:#f59e0b;background:#fffbeb;font-weight:600}
+.cell-bad{border-color:#e11d48;background:#fff1f2}
+.ph{color:#a1a1aa}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border-radius:10px;font-size:13px;line-height:19px}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border:1px solid #e4e4e7;border-radius:10px;font-size:13px;line-height:18px}
+.opt-on{border-color:#00843b;background:#f5ffef}
+</style>
+</helmet>
+<div style="min-height: 1100px; background: #f5ffef; font-family: Geist, Arial, sans-serif; color: #1a1a1a; font-size: 14px;">
+  <header style="background: #ffffff; border-bottom: 1px solid #e4e4e7;">
+    <div style="max-width: 1600px; margin: 0 auto; padding: 0 24px; height: 56px; display: flex; align-items: center; gap: 20px;">
+      <div style="display: flex; align-items: baseline; gap: 8px; flex: 0 0 auto;">
+        <span style="font-family: Montserrat, Arial, sans-serif; font-weight: 700; font-size: 20px; color: #00843b;">infarm</span>
+        <span style="font-size: 12px; font-weight: 600; color: #6b4e3d; letter-spacing: .06em;">REKRUTMEN</span>
+      </div>
+      <nav aria-label="Menu utama" style="display: flex; gap: 4px; flex: 1 1 auto; min-width: 0; overflow-x: auto;">
+        <a href="#" class="nav">Kandidat</a>
+        <a href="Main.dc.html" class="nav">Progress rekrutmen</a>
+        <a href="#" class="nav">Surat belum terkirim</a>
+        <a href="PL-Lowongan.dc.html" class="nav">Pengaturan lowongan</a>
+        <a href="TP-Prescreening.dc.html" class="nav">Template pesan</a>
+        <a href="PS-Tes.dc.html" class="nav nav-on">Psikotes</a>
+      </nav>
+      <span class="mut" style="white-space: nowrap; font-variant-numeric: tabular-nums;">Sel, 20 Okt 2026 · 16.04.12 WIB</span>
+      <button type="button" class="btn" style="border-color: transparent;">Admin Infarm · Administrator ▾</button>
+    </div>
+  </header>
+
+  <main style="max-width: 1600px; margin: 0 auto; padding: 20px 24px 40px; display: flex; flex-direction: column; gap: 14px;">
+    <nav aria-label="Jejak" class="mut"><a href="PS-Tes.dc.html">Psikotes</a> / Tes Kraepelin / Norma</nav>
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px;">
+      <h1 style="margin: 0; font-family: Montserrat, Arial, sans-serif; font-size: 24px; font-weight: 700;">Norma Tes Kraepelin</h1>
+      <span class="bdg bg">berlaku: versi dikoreksi 18 Agu 2026</span>
+      <span style="flex: 1 1 auto;"></span>
+      <div class="seg" role="group" aria-label="Cara mengubah">
+        <button type="button" class="sg sg-on" aria-pressed="true">Ubah sel · perubahan kecil</button>
+        <button type="button" class="sg" aria-pressed="false">Unggah berkas · perubahan besar</button>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start;">
+      <section class="card" style="flex: 999 1 560px; min-width: 0; padding: 18px; display: flex; flex-direction: column; gap: 12px;">
+        <div style="display: flex; align-items: flex-end; gap: 18px; border-bottom: 1px solid #e4e4e7;">
+          <button type="button" class="ltab ltab-on">Kecepatan · dari jumlah benar</button>
+          <button type="button" class="ltab">Ketelitian · dari jumlah salah</button>
+        </div>
+        <table class="t">
+          <thead><tr><th style="width: 90px;">Skor</th><th>Jumlah benar dari</th><th>sampai</th><th></th></tr></thead>
+          <tbody>
+            <tr><td><strong>7</strong></td><td><span class="cell cell-ed">97</span> <span class="mut">semula 98</span></td><td><span class="cell">999</span></td><td></td></tr>
+            <tr><td><strong>6</strong></td><td><span class="cell ph">[dari berkas]</span></td><td><span class="cell cell-bad">97</span></td><td><span class="bdg" style="background: #ffe4e6; color: #be123c;">bertumpang tindih</span></td></tr>
+            <tr><td><strong>5</strong></td><td><span class="cell ph">[dari berkas]</span></td><td><span class="cell ph">[dari berkas]</span></td><td></td></tr>
+            <tr><td><strong>4</strong></td><td><span class="cell ph">[dari berkas]</span></td><td><span class="cell ph">[dari berkas]</span></td><td></td></tr>
+            <tr><td><strong>3</strong></td><td><span class="cell ph">[dari berkas]</span></td><td><span class="cell ph">[dari berkas]</span></td><td></td></tr>
+            <tr><td><strong>2</strong></td><td><span class="cell ph">[dari berkas]</span></td><td><span class="cell ph">[dari berkas]</span></td><td></td></tr>
+            <tr><td><strong>1</strong></td><td><span class="cell">0</span></td><td><span class="cell">59</span></td><td></td></tr>
+          </tbody>
+        </table>
+        <p class="mut" style="margin: 0;">Contoh tampilan: hanya batas yang sudah tercatat di dokumentasi yang ditulis; sisanya diisi dari berkas norma yang berlaku. Sel yang diubah ditandai kuning.</p>
+      </section>
+
+      <aside class="card" style="flex: 1 1 340px; max-width: 440px; padding: 18px; display: flex; flex-direction: column; gap: 12px;">
+        <span class="lbl">Pemeriksaan</span>
+        <div class="chk" style="background: #fff1f2; color: #9f1239;"><span aria-hidden="true">✗</span><div><strong>97 masuk ke dua skor</strong> (6 dan 7). Ubah batas atas skor 6 menjadi 96.</div></div>
+        <div class="chk" style="background: #e8f5e0; color: #00652d;"><span aria-hidden="true">✓</span><div>Setiap angka 0–999 punya skor — tidak ada yang berlubang.</div></div>
+
+        <label style="display: flex; flex-direction: column; gap: 4px;">
+          <span class="lbl">Alasan perubahan <span style="color: #be123c;">*</span></span>
+          <textarea class="inp" rows="2" placeholder="Misal: koreksi dari psikolog, dokumen tanggal …"></textarea>
+        </label>
+
+        <fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px;">
+          <legend class="lbl" style="margin-bottom: 6px;">Hasil yang sudah dihitung</legend>
+          <label class="opt opt-on"><input type="radio" name="lama" checked="{{yes}}"><span><strong>Tetap memakai versi lama</strong><br><span class="mut">Hanya kandidat berikutnya yang memakai norma baru.</span></span></label>
+          <label class="opt"><input type="radio" name="lama"><span><strong>Hitung ulang semua hasil</strong><br><span class="mut">Skor kandidat lama bisa berubah; versi lama tetap tersimpan.</span></span></label>
+        </fieldset>
+
+        <button type="button" class="btn btn-p" disabled="{{yes}}" style="justify-content: center;">Simpan sebagai versi baru</button>
+        <p class="mut" style="margin: 0;">Versi lama tidak pernah dihapus — hasil lama tetap merujuknya.</p>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { yes: true };
+  }
+}
+</script>
+</body>
+</html>
