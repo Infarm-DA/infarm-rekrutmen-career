@@ -95,6 +95,9 @@ const schema = z.discriminatedUnion('action', [
     // boleh diam-diam MENGOSONGKAN ujian lowongan itu. Yang mengosongkan
     // adalah daftar kosong yang dikirim dengan sengaja.
     ujianIds: z.array(z.string().min(1).max(60)).max(10).optional(),
+    // Prescreening (20 Oktober 2026) — aturan yang sama dengan ujian: tidak
+    // disebut berarti jangan disentuh, bukan kosongkan.
+    prescreeningIds: z.array(z.string().min(1).max(60)).max(10).optional(),
   }),
 
   /**
@@ -309,6 +312,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           naskahAkarId: body.naskahId,
           formAkarIds: body.formIds,
           ujianAkarIds: body.ujianIds,
+          prescreeningAkarIds: body.prescreeningIds,
         });
         return NextResponse.json({
           ok: true,

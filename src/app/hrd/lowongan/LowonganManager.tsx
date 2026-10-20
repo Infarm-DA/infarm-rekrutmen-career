@@ -586,7 +586,7 @@ export default function LowonganManager({
           </div>
 
           <p className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-[11px] leading-relaxed text-zinc-600">
-            Naskah ketentuan, form screening, dan paket tesnya dipilih di halaman{' '}
+            SoW, prescreening, form, dan paket tesnya dipilih di halaman{' '}
             <Link href="/hrd/screening" className="font-bold text-brand-700 hover:underline">
               Dokumen &amp; Form
             </Link>
@@ -1047,7 +1047,7 @@ function EditorRincian({
         </p>
 
         <p className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-[11px] leading-relaxed text-zinc-600">
-          Naskah ketentuan, form screening, dan paket tes lowongan ini diatur di halaman{' '}
+          SoW, prescreening, form, dan paket tes lowongan ini diatur di halaman{' '}
           <Link href="/hrd/screening" className="font-bold text-brand-700 hover:underline">
             Dokumen &amp; Form
           </Link>

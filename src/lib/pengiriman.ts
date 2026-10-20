@@ -11,6 +11,7 @@ import {
 } from './mailer';
 import { reissueSessionLink, tandaiUndanganTerkirim } from './sessions';
 import { tautanUntukKirimUlang } from './screening-link';
+import { teksEmailTerakhir } from './kiriman';
 import { emailKandidat } from './profil-kandidat';
 import { sebutanPosisi } from './lowongan';
 import { tautanHasilUntukKirimUlang } from './hasil-link';
@@ -202,11 +203,17 @@ export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
       // Dibiarkan naik: keduanya berarti undangan ini memang tidak boleh dikirim.
       const terbit = await reissueSessionLink(sesi.id);
 
+      // Teks yang dulu DITINJAU HRD di jendela kirim (20 Oktober 2026), kalau
+      // tercatat — surat ulang tidak boleh berbunyi lain dari yang disetujui.
+      const dulu = lamaran
+        ? await teksEmailTerakhir({ applicationId: lamaran.id, jenis: 'PSIKOTES', testSessionId: sesi.id })
+        : null;
       const hasil = await kirimUndanganTest({
         ke: baris.tujuan,
         nama: sesi.candidate?.fullName ?? null,
         link: terbit.link,
         posisi: sebutanPosisi(sesi.position, lamaran?.positionApplied).teks,
+        ...(dulu ? { pesan: dulu.isi, perihal: dulu.perihal } : {}),
       });
 
       // Masa berlaku baru mulai berjalan sekarang — sama seperti pengiriman
@@ -253,6 +260,9 @@ export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
         );
       }
 
+      const dulu = lamaran
+        ? await teksEmailTerakhir({ applicationId: lamaran.id, jenis: 'PRESCREENING', screeningId: sasaranId })
+        : null;
       const hasil = await kirimTautanScreening({
         ke: baris.tujuan,
         nama: tautan.nama,
@@ -260,6 +270,7 @@ export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
         link: tautan.link,
         berlakuSampai: tautan.berlakuSampai,
         adaNaskah: tautan.adaNaskah,
+        naskah: dulu ? { perihal: dulu.perihal, teks: dulu.isi } : null,
       });
 
       await catatKirim({
@@ -324,10 +335,12 @@ export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
 
     case JenisSurat.PENOLAKAN_SCREENING: {
       if (!lamaran) throw new PengirimanError('Lamarannya sudah tidak ada.');
+      const dulu = await teksEmailTerakhir({ applicationId: lamaran.id, jenis: 'PENOLAKAN' });
       const hasil = await kirimPenolakan({
         ke: baris.tujuan,
         nama: lamaran.applicantName,
         tahap: 'SCREENING',
+        naskah: dulu ? { perihal: dulu.perihal, teks: dulu.isi } : null,
       });
       await catatKirim({
         jenis: baris.jenis,

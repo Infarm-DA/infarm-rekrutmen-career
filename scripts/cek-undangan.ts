@@ -24,6 +24,13 @@ import {
   PERIHAL_UNDANGAN_TES,
 } from '../src/lib/naskah-undangan';
 import { naskahTesWa } from '../src/lib/whatsapp';
+import {
+  isiTemplateKiriman,
+  kunciSasaran,
+  naskahBawaan,
+  naskahScreeningEmail,
+  periksaTemplateKiriman,
+} from '../src/lib/template-kiriman';
 
 let lolos = 0;
 let gagal = 0;
@@ -188,6 +195,90 @@ console.log('\n== Memasang tautannya ==');
   );
 
   sama('naskah tanpa penanda dibiarkan apa adanya', pasangTautan('Halo', tautan), 'Halo');
+}
+
+// ============================================================
+// TEMPLATE KIRIMAN PER LOWONGAN (20 Oktober 2026)
+// ============================================================
+//
+// Kalimat terkunci undangan psikotes TETAP dikunci sampai halaman template
+// dibuat (keputusan HRD bagian 6). Template yang melanggarnya ditolak saat
+// disimpan DAN saat dikirim — pemeriksanya satu, jadi yang dikunci di sini
+// berlaku di kedua tempat.
+
+console.log('\n== Template kiriman ==');
+{
+  const tautan = 'https://rekrutmen.infarm.co.id/t/xyz';
+  const psikotes = naskahBawaan({ jenis: 'PSIKOTES', saluran: 'EMAIL' });
+
+  sama('template umum psikotes lolos pemeriksaannya sendiri', periksaTemplateKiriman({ jenis: 'PSIKOTES', saluran: 'EMAIL', ...psikotes }), []);
+  sama('perihal template umum = perihal undangan yang sudah ada', psikotes.perihal, PERIHAL_UNDANGAN_TES);
+
+  // Template umum psikotes, diisi untuk satu kandidat, SAMA PERSIS dengan
+  // naskahTesWa() — template umum bukan teks baru, ia naskah yang sudah ada.
+  const terisi = isiTemplateKiriman(psikotes.isi, { nama: CONTOH.nama, posisi: CONTOH.posisi });
+  sama(
+    'template umum psikotes terisi = naskahTesWa() apa adanya',
+    pasangTautan(terisi.teks, tautan),
+    naskahTesWa({ ...CONTOH, tautan }),
+  );
+  sama('{{link}} tidak diganti sebelum tautannya terbit', terisi.teks.includes(PENANDA_LINK), true);
+
+  const buang = (teks: string, kalimat: string) => teks.split('\n').filter((b) => !b.includes(kalimat)).join('\n');
+  const tolak = (isi: string) => periksaTemplateKiriman({ jenis: 'PSIKOTES', saluran: 'WHATSAPP', perihal: null, isi }).length > 0;
+
+  benar('psikotes tanpa {{link}} ditolak', tolak(psikotes.isi.replace(PENANDA_LINK, '')));
+  benar('psikotes tanpa "24 jam kedepan" ditolak', tolak(buang(psikotes.isi, '24 jam kedepan')));
+  benar('psikotes tanpa "mohon tidak diteruskan" ditolak', tolak(buang(psikotes.isi, 'mohon tidak diteruskan')));
+  benar('psikotes yang menyebut nama asli tes ditolak', tolak(psikotes.isi + '\nTes PAPI Kostick'));
+  benar('psikotes yang menyebut "7 hari" ditolak', tolak(psikotes.isi + '\nBerlaku 7 hari.'));
+  benar('psikotes dengan {{tenggat}} ditolak', tolak(psikotes.isi + '\nBatas: {{tenggat}}'));
+  benar('penanda asing ditolak', tolak(psikotes.isi + ' {{jabatan}}'));
+  benar(
+    'baris bebas boleh disunting tanpa ditolak',
+    !tolak(psikotes.isi.replace('Silakan kerjakan lewat tautan berikut:', 'Silakan kerjakan psikotesnya di sini:')),
+  );
+  benar(
+    'email tanpa perihal ditolak',
+    periksaTemplateKiriman({ jenis: 'PSIKOTES', saluran: 'EMAIL', perihal: '', isi: psikotes.isi }).length > 0,
+  );
+
+  const pre = naskahBawaan({ jenis: 'PRESCREENING', saluran: 'EMAIL', adaSow: true });
+  sama('template umum prescreening email lolos', periksaTemplateKiriman({ jenis: 'PRESCREENING', saluran: 'EMAIL', ...pre }), []);
+  benar('prescreening ber-SoW menyebut SoW', pre.isi.includes('SoW') && (pre.perihal ?? '').includes('SoW'));
+  benar('prescreening ber-SoW tidak lagi menyebut "perjanjian"', !/perjanjian/i.test(pre.isi + (pre.perihal ?? '')));
+  const preTanpa = naskahBawaan({ jenis: 'PRESCREENING', saluran: 'WHATSAPP', adaSow: false });
+  benar('prescreening tanpa SoW tidak menyebut SoW', !/\bsow\b/i.test(preTanpa.isi));
+  // Prescreening BOLEH menyebut tenggat sesungguhnya — tautannya memang
+  // berakhir di tanggal itu.
+  benar('prescreening memakai {{tenggat}}', pre.isi.includes('{{tenggat}}'));
+  sama(
+    'email prescreening template umum = isi surat lama, kalimat dokumennya saja yang berganti',
+    isiTemplateKiriman(pre.isi, { nama: 'Ainur', posisi: 'Data Analyst', tenggat: '3 September 2026', link: tautan }).teks,
+    naskahScreeningEmail({ nama: 'Ainur', posisi: 'Data Analyst', tautan, berlakuSampai: '3 September 2026', adaNaskah: true }),
+  );
+
+  const tolakan = naskahBawaan({ jenis: 'PENOLAKAN', saluran: 'EMAIL', tahap: 'BELUM_SCREENING' });
+  sama('template umum penolakan lolos', periksaTemplateKiriman({ jenis: 'PENOLAKAN', saluran: 'EMAIL', ...tolakan }), []);
+  benar(
+    'penolakan yang memuat {{link}} ditolak',
+    periksaTemplateKiriman({ jenis: 'PENOLAKAN', saluran: 'WHATSAPP', perihal: null, isi: tolakan.isi + PENANDA_LINK }).length > 0,
+  );
+
+  sama('nama kosong: "Halo {{nama}}," jadi "Halo,"', isiTemplateKiriman('Halo {{nama}},', { nama: '' }).teks, 'Halo,');
+  sama('penanda kosong dilaporkan', isiTemplateKiriman('Halo {{nama}},', { nama: '' }).kosong, ['nama']);
+
+  // Satu sasaran = satu kunci. Tahap hanya ikut untuk penolakan.
+  sama(
+    'kunci sasaran template umum',
+    kunciSasaran({ jenis: 'PSIKOTES', saluran: 'EMAIL', tahap: 'LOLOS_CV', positionId: null }),
+    'PSIKOTES|EMAIL||',
+  );
+  sama(
+    'kunci sasaran penolakan per tahap per lowongan',
+    kunciSasaran({ jenis: 'PENOLAKAN', saluran: 'WHATSAPP', tahap: 'LOLOS_CV', positionId: 'p1' }),
+    'PENOLAKAN|WHATSAPP|LOLOS_CV|p1',
+  );
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

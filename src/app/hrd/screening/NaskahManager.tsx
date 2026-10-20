@@ -334,7 +334,7 @@ export default function NaskahManager({
 
       {keluarga.length === 0 && !sunting ? (
         <Panel className="mt-5">
-          <PanelHead judul="Naskah ketentuan" hitung="belum ada">
+          <PanelHead judul="SoW" hitung="belum ada">
             <button
               onClick={() => setTambah(true)}
               disabled={busy !== null}
@@ -346,12 +346,12 @@ export default function NaskahManager({
           <div className="px-5 py-10 text-center">
             <p className="text-sm font-medium text-zinc-600">Pustaka naskah masih kosong.</p>
             <p className="mx-auto mt-2 max-w-xl text-sm text-zinc-500">
-              Naskah ketentuan adalah yang disetujui kandidat sebelum tes. Kumpulkan semuanya di
+              SoW (ketentuan kerja) adalah yang dibaca kandidat di akhir tautan prescreening, lalu disetujui atau tidak. Kumpulkan semuanya di
               sini — satu naskah bisa dipakai beberapa lowongan, dan tiap lowongan memilih naskah
               mana yang dikirim ke pelamarnya di halaman <strong>Lowongan</strong>.
             </p>
             <p className="mx-auto mt-2 max-w-xl text-sm text-zinc-500">
-              Isinya <strong>tidak</strong> kami isi dengan contoh: naskah ketentuan mengikat orang,
+              Isinya <strong>tidak</strong> kami isi dengan contoh: SoW mengikat orang,
               dan contoh yang sudah terpasang cepat atau lambat terbit apa adanya.
             </p>
           </div>
@@ -613,7 +613,7 @@ export default function NaskahManager({
             setSunting(null);
             setDraf(null);
           }}
-          label="Draf naskah ketentuan"
+          label="Draf SoW"
         >
           <div>
             <PanelHead judul="Draf naskah" hitung="belum bisa dibuka kandidat">
@@ -942,7 +942,7 @@ export default function NaskahManager({
       {tambah && (
         <Modal tutup={() => setTambah(false)} label="Tambah naskah">
           <div className="space-y-4 rounded-2xl bg-white p-5 shadow-xl">
-            <h2 className="font-semibold text-zinc-900">Tambah naskah ketentuan</h2>
+            <h2 className="font-semibold text-zinc-900">Tambah SoW</h2>
 
             <p className="text-sm text-zinc-600">
               Naskah baru dimulai dari <strong>kosong</strong>, bukan disalin dari yang sudah ada —
@@ -1114,7 +1114,7 @@ function Pratinjau({
             adalah pelamar — bukan HRD yang masih bisa memperbaikinya. */}
         {draf.naskah.trim() === '' ? (
           <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-sm text-zinc-400">
-            (naskah ketentuan masih kosong)
+            (SoW masih kosong)
           </div>
         ) : (
           <NaskahTampil

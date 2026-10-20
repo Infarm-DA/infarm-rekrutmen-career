@@ -22,6 +22,7 @@ import {
   periksaFormTerbit,
   periksaNaskahTerbit,
   rapikanDraf,
+  nilaiPilihanGanda,
   rapikanNaskah,
   type FormDraf,
   type NaskahDraf,
@@ -70,6 +71,7 @@ function tanya(over: Partial<PertanyaanDraf> = {}): PertanyaanDraf {
     bentuk: 'ANGKA',
     hint: null,
     pilihan: [],
+    kunci: [],
     wajib: true,
     ...over,
   };
@@ -97,7 +99,7 @@ function form(over: Partial<FormDraf> = {}): FormDraf {
   return {
     judul: 'Kesediaan & ekspektasi',
     jenisId: 'jft_lanjutan',
-    ujian: false,
+    peran: 'FORM',
     pertanyaan: [tanya()],
     ...over,
   };
@@ -108,7 +110,7 @@ function ujian(over: Partial<FormDraf> = {}): FormDraf {
   return form({
     judul: 'Ujian tulis — Data Analyst',
     jenisId: null,
-    ujian: true,
+    peran: 'UJIAN',
     pertanyaan: [tanya({ label: 'Ceritakan satu masalah data yang pernah Anda selesaikan.', bentuk: 'TEKS_PANJANG' })],
     ...over,
   });
@@ -815,6 +817,7 @@ const judulDraf: PertanyaanDraf = {
   bentuk: 'JUDUL_BAGIAN',
   hint: null,
   pilihan: [],
+  kunci: [],
   wajib: false,
 };
 sama(
@@ -909,15 +912,104 @@ sama(
   true,
 );
 
-sama('bentukTersedia(true) sama dengan BENTUK_UJIAN', bentukTersedia(true), BENTUK_UJIAN);
-sama('bentukTersedia(false) sama dengan SEMUA_BENTUK', bentukTersedia(false), SEMUA_BENTUK);
+sama('bentukTersedia(UJIAN) sama dengan BENTUK_UJIAN', bentukTersedia('UJIAN'), BENTUK_UJIAN);
+sama('bentukTersedia(FORM) sama dengan SEMUA_BENTUK', bentukTersedia('FORM'), SEMUA_BENTUK);
+// Prescreening adalah tes awal — pilihan ganda justru bentuk utamanya.
+sama('bentukTersedia(PRESCREENING) sama dengan SEMUA_BENTUK', bentukTersedia('PRESCREENING'), SEMUA_BENTUK);
 
 // Jenis pada ujian selalu dibuang saat disimpan — jenis yang menempel pada
 // ujian akan tampil sebagai lencana di tab yang sama sekali tidak menampilkan
 // ujian, dan tidak ada error yang muncul saat itu terjadi.
 sama('rapikanDraf membuang jenis pada ujian', rapikanDraf(ujian({ jenisId: 'jft_x' })).jenisId, null);
 sama('rapikanDraf mempertahankan jenis pada form', rapikanDraf(form()).jenisId, 'jft_lanjutan');
-sama('rapikanDraf mempertahankan tanda ujian', rapikanDraf(ujian()).ujian, true);
+sama('rapikanDraf mempertahankan peran ujian', rapikanDraf(ujian()).peran, 'UJIAN');
+
+// ============================================================
+// PRESCREENING & KUNCI PILIHAN GANDA (20 Oktober 2026)
+// ============================================================
+console.log('\nPrescreening & kunci pilihan ganda:');
+
+/** Prescreening: tanpa jenis, soal pilihan boleh berkunci. */
+function prescreening(over: Partial<FormDraf> = {}): FormDraf {
+  return form({
+    judul: 'Prescreening — Data Analyst',
+    jenisId: null,
+    peran: 'PRESCREENING',
+    pertanyaan: [
+      tanya({ label: 'Rumus rata-rata di Excel?', bentuk: 'PILIHAN_SATU', pilihan: ['SUM', 'AVERAGE', 'COUNT'], kunci: ['AVERAGE'] }),
+    ],
+    ...over,
+  });
+}
+
+sama('prescreening berkunci sah diterbitkan', ringkas(prescreening()), []);
+sama('prescreening tidak menuntut jenis', ringkas(prescreening({ jenisId: null })), []);
+sama(
+  'kunci di luar daftar pilihan ditolak',
+  ringkas(prescreening({ pertanyaan: [tanya({ bentuk: 'PILIHAN_SATU', pilihan: ['A', 'B'], kunci: ['C'] })] })),
+  [1],
+);
+sama(
+  'pilihan satu dengan dua kunci ditolak',
+  ringkas(prescreening({ pertanyaan: [tanya({ bentuk: 'PILIHAN_SATU', pilihan: ['A', 'B'], kunci: ['A', 'B'] })] })),
+  [1],
+);
+sama(
+  'pilihan banyak boleh beberapa kunci',
+  ringkas(prescreening({ pertanyaan: [tanya({ bentuk: 'PILIHAN_BANYAK', pilihan: ['A', 'B', 'C'], kunci: ['A', 'C'] })] })),
+  [],
+);
+sama(
+  'Ya/Tidak berkunci YA sah',
+  ringkas(prescreening({ pertanyaan: [tanya({ bentuk: 'YA_TIDAK', kunci: ['YA'] })] })),
+  [],
+);
+sama(
+  'kunci pada teks singkat ditolak',
+  ringkas(prescreening({ pertanyaan: [tanya({ bentuk: 'TEKS_SINGKAT', kunci: ['jawab'] })] })),
+  [1],
+);
+// Form data diri tidak punya jawaban "benar" — kunci di sana ditolak, bukan
+// diabaikan, supaya yang memasangnya lewat API tahu kuncinya tidak dipakai.
+sama(
+  'kunci di form data diri ditolak',
+  ringkas(form({ pertanyaan: [tanya({ bentuk: 'PILIHAN_SATU', pilihan: ['A', 'B'], kunci: ['A'] })] })),
+  [1],
+);
+sama(
+  'rapikanDraf membuang kunci di luar prescreening',
+  rapikanDraf(form({ pertanyaan: [tanya({ bentuk: 'PILIHAN_SATU', pilihan: ['A', 'B'], kunci: ['A'] })] })).pertanyaan[0].kunci,
+  [],
+);
+sama(
+  'rapikanDraf membuang kunci pada bentuk tak berkunci',
+  rapikanDraf(prescreening({ pertanyaan: [tanya({ bentuk: 'TEKS_SINGKAT', kunci: ['x'] })] })).pertanyaan[0].kunci,
+  [],
+);
+sama('rapikanDraf membuang jenis pada prescreening', rapikanDraf(prescreening({ jenisId: 'jft_x' })).jenisId, null);
+
+{
+  const soal = [
+    { id: 'q1', bentuk: 'PILIHAN_SATU' as const, kunci: ['B'] },
+    { id: 'q2', bentuk: 'PILIHAN_BANYAK' as const, kunci: ['A', 'C'] },
+    { id: 'q3', bentuk: 'YA_TIDAK' as const, kunci: ['YA'] },
+    { id: 'q4', bentuk: 'TEKS_SINGKAT' as const, kunci: [] },
+    { id: 'q5', bentuk: 'PILIHAN_SATU' as const, kunci: [] },
+  ];
+  const n = nilaiPilihanGanda(soal, [
+    { questionId: 'q1', nilai: 'B' },
+    { questionId: 'q2', nilai: ['C', 'A'] },
+    { questionId: 'q3', nilai: 'TIDAK' },
+    { questionId: 'q4', nilai: 'bebas' },
+  ]);
+  sama('benar X dari Y: hanya soal berkunci yang dihitung', [n.benar, n.dari], [2, 3]);
+  sama('urutan pilihan banyak tidak penting', n.perSoal.get('q2'), true);
+  sama('soal tanpa kunci tidak punya tanda benar/salah', n.perSoal.has('q5'), false);
+  const separuh = nilaiPilihanGanda(soal, [{ questionId: 'q2', nilai: ['A'] }]);
+  // Setengah benar tidak ada — aturan yang sama dengan soal berkunci ganda CFIT.
+  sama('pilihan banyak yang separuh = salah', separuh.perSoal.get('q2'), false);
+  sama('soal berkunci yang tidak dijawab = salah, tetap di penyebut', [separuh.benar, separuh.dari], [0, 3]);
+}
 
 // ============================================================
 // MEMBUKA KEMBALI TAUTAN (29 Agustus 2026)

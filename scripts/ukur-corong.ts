@@ -121,9 +121,8 @@ async function main() {
   // ---------- Kueri per muat ulang ----------
   console.log('\nPer muat ulang halaman                         waktu       muatan   kueri');
   const lowongan = await ringkasSemuaLowongan();
-  const lowonganBerujian = new Set(
-    lowongan.filter((l) => l.ujian.length > 0 || l.dilewati.length > 0).map((l) => l.id),
-  );
+  // Pemetaan lowongan, pengganti `lowonganBerujian` sejak 20 Oktober 2026.
+  const paketPer = new Map(lowongan.map((l) => [l.id, l.memakai]));
 
   const baris = await ukur('bacaCorongRingkas()', () => bacaCorongRingkas());
 
@@ -132,7 +131,7 @@ async function main() {
   let ringkas!: ReturnType<typeof ringkasTabCorong>;
   for (let i = 0; i < PUTARAN; i++) {
     const t0 = performance.now();
-    ringkas = ringkasTabCorong(baris, lowonganBerujian, new Date());
+    ringkas = ringkasTabCorong(baris, paketPer, new Date());
     cpu.push(performance.now() - t0);
   }
   console.log(`  ${'ringkasTabCorong() — CPU'.padEnd(44)} ${median(cpu).toFixed(1).padStart(6)} ms`);
@@ -144,7 +143,7 @@ async function main() {
     for (const n of [10_000, 50_000, 250_000]) {
       const sintetis = Array.from({ length: n }, (_, i) => ({ ...baris[i % baris.length], id: `x${i}` }));
       const t0 = performance.now();
-      ringkasTabCorong(sintetis, lowonganBerujian, new Date());
+      ringkasTabCorong(sintetis, paketPer, new Date());
       const ms = performance.now() - t0;
       const byte = Buffer.byteLength(JSON.stringify(sintetis));
       console.log(

@@ -14,7 +14,7 @@ import PemetaanManager, {
   type PilihanTest,
 } from './PemetaanManager';
 
-type Tab = 'NASKAH' | 'FORM' | 'UJIAN' | 'PEMETAAN' | 'TEMPLATE_WA';
+type Tab = 'NASKAH' | 'PRESCREENING' | 'FORM' | 'UJIAN' | 'PEMETAAN' | 'TEMPLATE_WA';
 
 /**
  * Tiga pustaka + pemetaannya, di satu halaman.
@@ -36,17 +36,26 @@ type Tab = 'NASKAH' | 'FORM' | 'UJIAN' | 'PEMETAAN' | 'TEMPLATE_WA';
  * karena menyusun soal ujian dan menyusun pertanyaan screening adalah dua
  * pekerjaan yang tidak pernah dikerjakan bersamaan, dan satu daftar berisi
  * keduanya membuat tiap kali menyusun dimulai dengan memilah dulu.
+ *
+ * **20 Oktober 2026**: tab "Naskah ketentuan" berganti label jadi **SoW**
+ * (label saja — nama tabel dan model tidak berubah), dan tab **Prescreening**
+ * ditambahkan tepat sesudahnya: keduanya dikirim bersama di tahap Lolos CV,
+ * jadi urutan tab mengikuti urutan kiriman. Form screening berganti label jadi
+ * "Form data diri" — sejak 29 Agustus 2026 itulah isinya, dan sejak
+ * prescreening ada, "screening" di namanya menunjuk tab yang salah.
  */
 export default function PustakaScreening({
   naskah,
   form,
   ujian,
+  prescreening,
   jenis,
   isianBaku,
   lowongan,
   pilihanNaskah,
   pilihanForm,
   pilihanUjian,
+  pilihanPrescreening,
   pilihanTest,
   templateWa,
   templateWaTersedia,
@@ -54,12 +63,14 @@ export default function PustakaScreening({
   naskah: KeluargaNaskah[];
   form: KeluargaForm[];
   ujian: KeluargaForm[];
+  prescreening: KeluargaForm[];
   jenis: JenisFormPilihan[];
   isianBaku: { label: string; keterangan: string }[];
   lowongan: BarisPemetaan[];
   pilihanNaskah: PilihanDokumen[];
   pilihanForm: PilihanDokumen[];
   pilihanUjian: PilihanDokumen[];
+  pilihanPrescreening: PilihanDokumen[];
   pilihanTest: PilihanTest[];
   /** Template WhatsApp undangan interview (22 September 2026). */
   templateWa: TemplateWaTampil[];
@@ -84,13 +95,19 @@ export default function PustakaScreening({
   const butir: ButirTab<Tab>[] = [
     {
       kunci: 'NASKAH',
-      teks: 'Naskah ketentuan',
+      teks: 'SoW',
       jumlah: naskah.length,
       ikon: <IconPerjanjian className="h-4 w-4" />,
     },
     {
+      kunci: 'PRESCREENING',
+      teks: 'Prescreening',
+      jumlah: prescreening.length,
+      ikon: <IconUjian className="h-4 w-4" />,
+    },
+    {
       kunci: 'FORM',
-      teks: 'Formulir screening',
+      teks: 'Form data diri',
       jumlah: form.length,
       ikon: <IconJawaban className="h-4 w-4" />,
     },
@@ -122,14 +139,18 @@ export default function PustakaScreening({
       <BilahTab butir={butir} aktif={tab} onPilih={setTab} label="Sub-tab dokumen & form" />
 
       {tab === 'NASKAH' && <NaskahManager keluarga={naskah} isianBaku={isianBaku} />}
+      {tab === 'PRESCREENING' && (
+        <FormManager keluarga={prescreening} jenis={jenis} peran="PRESCREENING" />
+      )}
       {tab === 'FORM' && <FormManager keluarga={form} jenis={jenis} />}
-      {tab === 'UJIAN' && <FormManager keluarga={ujian} jenis={jenis} ujian />}
+      {tab === 'UJIAN' && <FormManager keluarga={ujian} jenis={jenis} peran="UJIAN" />}
       {tab === 'PEMETAAN' && (
         <PemetaanManager
           lowongan={lowongan}
           pilihanNaskah={pilihanNaskah}
           pilihanForm={pilihanForm}
           pilihanUjian={pilihanUjian}
+          pilihanPrescreening={pilihanPrescreening}
           pilihanTest={pilihanTest}
         />
       )}

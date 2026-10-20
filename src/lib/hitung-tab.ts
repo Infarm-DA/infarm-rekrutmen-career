@@ -1,11 +1,26 @@
-import { ApplicationStatus, JenisTautan, Prisma } from '@prisma/client';
+import {
+  ApplicationStatus,
+  AttemptStatus,
+  HasilTinjauanScreening,
+  HiringDecision,
+  InterviewOutcome,
+  JenisTautan,
+  OfferStatus,
+  OnboardingStatus,
+  Prisma,
+  SessionStatus,
+  StatusScreening,
+} from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { paketTahapLowongan } from '@/lib/screening-paket';
 import {
   keadaanBaris,
   keadaanMenungguHrd,
   tahapLamaran,
   urutanKeadaan,
+  type KeadaanBaris,
   type LamaranUntukTab,
+  type PaketTahap,
   type TabLamaran,
 } from '@/lib/tahap';
 
@@ -62,14 +77,20 @@ const RINGKAS_CORONG = {
    * lain tidak muncul sama sekali.
    */
   receivedAt: true,
+  /**
+   * Cukup banyak untuk memuat tautan terbaru dari KETIGA jenis (prescreening,
+   * ujian, form). Satu lamaran jarang punya lebih dari dua-tiga tautan; batas
+   * ini jaring pengaman, dan yang dipakai selalu yang terbaru per jenis.
+   */
   screenings: {
     orderBy: { createdAt: 'desc' },
-    take: 4,
+    take: 8,
     select: { jenis: true, status: true, expiresAt: true, hasilTinjauan: true },
   },
   testSession: {
     select: {
       status: true,
+      expiresAt: true,
       hiringDecision: true,
       attempts: { select: { status: true } },
       interviewAt: true,
@@ -121,6 +142,24 @@ export async function bacaCorongRingkas(tambahan: Prisma.ApplicationWhereInput =
   });
 }
 
+/**
+ * Tab SATU lamaran, dibaca server (20 Oktober 2026).
+ *
+ * Untuk tindakan yang perlu tahu di tahap mana orangnya sekarang — mencatat
+ * "mengundurkan diri di tahap X", misalnya. Memakai select dan pemetaan yang
+ * SAMA dengan angka tab, jadi tahap yang tercatat selalu tab tempat baris itu
+ * tergambar saat tombolnya ditekan.
+ */
+export async function bacaTabSatuLamaran(id: string, sekarang = new Date()) {
+  const a = await prisma.application.findUnique({ where: { id }, select: RINGKAS_CORONG });
+  if (!a) return null;
+  const paket = await paketTahapLowongan(a.positionId);
+  const paketPer = new Map<string, PaketTahap>();
+  if (a.positionId && paket) paketPer.set(a.positionId, paket);
+  const l = untukTab(a, paketPer);
+  return { lamaran: l, tab: tahapLamaran(l, sekarang), keadaan: keadaanBaris(l, sekarang) };
+}
+
 /** Angka per tab, seluruh tab ada — tab yang kosong berisi 0, bukan hilang. */
 export type HitunganTab = Record<TabLamaran, number>;
 
@@ -140,10 +179,101 @@ export function hitunganKosong(): HitunganTab {
   };
 }
 
+/** Angka per keadaan baris — untuk chip saringan (20 Oktober 2026). */
+export type HitunganKeadaan = Record<KeadaanBaris, number>;
+
+export function keadaanKosong(): HitunganKeadaan {
+  return {
+    BELUM_DIKIRIM: 0,
+    MENUNGGU_KANDIDAT: 0,
+    SIAP_DITINJAU: 0,
+    TERJADWAL: 0,
+    PERLU_TINDAKAN: 0,
+    KEDALUWARSA: 0,
+    TERTUTUP: 0,
+  };
+}
+
+/** Bentuk minimum satu baris yang bisa dibaca `untukTab()`. */
+export type BarisUntukTab = {
+  status: LamaranUntukTab['status'];
+  positionId: string | null;
+  /** WAJIB terurut terbaru dulu — `untukTab()` mengambil yang pertama per jenis. */
+  screenings: {
+    jenis: JenisTautan;
+    status: StatusScreening;
+    expiresAt: Date;
+    hasilTinjauan: HasilTinjauanScreening | null;
+  }[];
+  testSession: {
+    status: SessionStatus;
+    expiresAt: Date;
+    hiringDecision: HiringDecision | null;
+    attempts: { status: AttemptStatus }[];
+    interviewAt: Date | null;
+    interviewMinutes: number;
+    progress: {
+      interviewOutcome: InterviewOutcome | null;
+      offerStatus: OfferStatus | null;
+      onboardingStatus: OnboardingStatus | null;
+    } | null;
+  } | null;
+};
+
+/**
+ * Baris ringkas → bentuk yang dibaca `tahapLamaran()`.
+ *
+ * Satu tempat untuk ketiga pemakainya — perhitungan tab di sini, baris yang
+ * digambar `page.tsx`, dan tindakan server yang perlu tahu tab satu lamaran
+ * (mengundurkan diri, link psikotes). Pemetaan yang ditulis ulang di tiap
+ * tempat pasti menyimpang, dan yang menyimpang muncul sebagai orang yang
+ * angkanya terhitung di satu tab tapi barisnya tergambar di tab lain.
+ *
+ * `paketPer` = pemetaan lowongan saat ini, per id lowongan. Lowongan yang
+ * tidak ada di peta (terhapus) dianggap belum dipetakan — tidak ada yang
+ * dilewati.
+ */
+export function untukTab(a: BarisUntukTab, paketPer: ReadonlyMap<string, PaketTahap>): LamaranUntukTab {
+  const tautan = (jenis: JenisTautan) => {
+    const t = a.screenings.find((s) => s.jenis === jenis);
+    return t ? { status: t.status, expiresAt: t.expiresAt, hasilTinjauan: t.hasilTinjauan } : null;
+  };
+  return {
+    status: a.status,
+    formKandidat: tautan(JenisTautan.FORM),
+    ujian: tautan(JenisTautan.UJIAN),
+    prescreening: tautan(JenisTautan.PRESCREENING),
+    paket: a.positionId ? (paketPer.get(a.positionId) ?? null) : null,
+    sesi: a.testSession
+      ? {
+          status: a.testSession.status,
+          expiresAt: a.testSession.expiresAt,
+          hiringDecision: a.testSession.hiringDecision,
+          attempts: a.testSession.attempts,
+          interviewAt: a.testSession.interviewAt,
+          interviewMinutes: a.testSession.interviewMinutes,
+          progress: a.testSession.progress,
+        }
+      : null,
+  };
+}
+
 /** Hasil pembacaan satu tumpukan baris ringkas. */
 export type RingkasTab = {
   /** Angka tiap tab. */
   jumlah: HitunganTab;
+  /**
+   * Angka tiap keadaan di tiap tab — untuk chip saringan (20 Oktober 2026).
+   * Dihitung dari baris yang sama dengan angka tab, jadi jumlah seluruh chip
+   * satu tab selalu sama dengan angka tabnya.
+   */
+  perKeadaan: Record<TabLamaran, HitunganKeadaan>;
+  /**
+   * Id tiap tab per keadaan, SUDAH URUT — saringan chip dipotong per halaman
+   * dari daftar ini, bukan dari daftar tab lalu disaring di browser (yang cuma
+   * menerima satu halaman).
+   */
+  idPerKeadaan: Record<TabLamaran, Partial<Record<KeadaanBaris, string[]>>>;
   /** Berapa di tiap tab yang benar-benar menunggu HRD — untuk titik hijau. */
   perluTinjau: HitunganTab;
   /**
@@ -165,14 +295,15 @@ export type RingkasTab = {
  * database sama sekali — bentuk yang sama dengan seluruh aturan lain di
  * aplikasi ini, dan yang membuatnya bisa diperiksa tanpa koneksi.
  *
- * `lowonganBerujian` diterima sebagai argumen, tidak dibaca sendiri: halaman
- * sudah memuat ringkasan lowongan untuk keperluan lain, dan kueri kedua untuk
- * daftar yang sama bisa menjawab berbeda kalau ada yang mengubah paketnya di
- * antara keduanya.
+ * `paketPer` (pemetaan lowongan, pengganti `lowonganBerujian` sejak 20 Oktober
+ * 2026) diterima sebagai argumen, tidak dibaca sendiri: halaman sudah memuat
+ * ringkasan lowongan untuk keperluan lain, dan kueri kedua untuk daftar yang
+ * sama bisa menjawab berbeda kalau ada yang mengubah paketnya di antara
+ * keduanya.
  */
 export function ringkasTabCorong(
   baris: Awaited<ReturnType<typeof bacaCorongRingkas>>,
-  lowonganBerujian: Set<string>,
+  paketPer: ReadonlyMap<string, PaketTahap>,
   sekarang: Date,
 ): RingkasTab {
   const hasil = hitunganKosong();
@@ -186,7 +317,10 @@ export function ringkasTabCorong(
    * berbeda, orang yang paling perlu dikerjakan bisa terdorong ke halaman dua —
    * dan halaman dua adalah halaman yang tidak dibuka siapa pun.
    */
-  const kumpul: Record<TabLamaran, { id: string; urut: number; pada: number }[]> = {
+  const kumpul: Record<
+    TabLamaran,
+    { id: string; urut: number; pada: number; keadaan: KeadaanBaris }[]
+  > = {
     BELUM_SCREENING: [],
     LOLOS_CV: [],
     PSIKOTES: [],
@@ -201,40 +335,9 @@ export function ringkasTabCorong(
   };
 
   for (const a of baris) {
-    const tautanForm = a.screenings.find((s) => s.jenis === JenisTautan.FORM) ?? null;
-    const tautanUjian = a.screenings.find((s) => s.jenis === JenisTautan.UJIAN) ?? null;
-
-    const untukTab: LamaranUntukTab = {
-      status: a.status,
-      formKandidat: tautanForm
-        ? {
-            status: tautanForm.status,
-            expiresAt: tautanForm.expiresAt,
-            hasilTinjauan: tautanForm.hasilTinjauan,
-          }
-        : null,
-      ujian: tautanUjian
-        ? {
-            status: tautanUjian.status,
-            expiresAt: tautanUjian.expiresAt,
-            hasilTinjauan: tautanUjian.hasilTinjauan,
-          }
-        : null,
-      adaUjian: a.positionId ? lowonganBerujian.has(a.positionId) : false,
-      sesi: a.testSession
-        ? {
-            status: a.testSession.status,
-            hiringDecision: a.testSession.hiringDecision,
-            attempts: a.testSession.attempts,
-            interviewAt: a.testSession.interviewAt,
-            interviewMinutes: a.testSession.interviewMinutes,
-            progress: a.testSession.progress,
-          }
-        : null,
-    };
-
-    const tab = tahapLamaran(untukTab, sekarang);
-    const keadaan = keadaanBaris(untukTab, sekarang);
+    const l = untukTab(a, paketPer);
+    const tab = tahapLamaran(l, sekarang);
+    const keadaan = keadaanBaris(l, sekarang);
 
     hasil[tab] += 1;
     if (keadaanMenungguHrd(keadaan)) menunggu[tab] += 1;
@@ -242,15 +345,23 @@ export function ringkasTabCorong(
       id: a.id,
       urut: urutanKeadaan(keadaan),
       pada: a.receivedAt.getTime(),
+      keadaan,
     });
   }
 
   const idPerTab = {} as Record<TabLamaran, string[]>;
+  const perKeadaan = {} as Record<TabLamaran, HitunganKeadaan>;
+  const idPerKeadaan = {} as Record<TabLamaran, Partial<Record<KeadaanBaris, string[]>>>;
   for (const [tab, isi] of Object.entries(kumpul) as [TabLamaran, typeof kumpul[TabLamaran]][]) {
-    idPerTab[tab] = isi
-      .sort((a, b) => a.urut - b.urut || b.pada - a.pada)
-      .map((x) => x.id);
+    const urut = isi.sort((a, b) => a.urut - b.urut || b.pada - a.pada);
+    idPerTab[tab] = urut.map((x) => x.id);
+    perKeadaan[tab] = keadaanKosong();
+    idPerKeadaan[tab] = {};
+    for (const x of urut) {
+      perKeadaan[tab][x.keadaan] += 1;
+      (idPerKeadaan[tab][x.keadaan] ??= []).push(x.id);
+    }
   }
 
-  return { jumlah: hasil, perluTinjau: menunggu, idPerTab };
+  return { jumlah: hasil, perluTinjau: menunggu, idPerTab, perKeadaan, idPerKeadaan };
 }

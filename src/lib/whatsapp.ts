@@ -136,12 +136,16 @@ export function naskahScreeningWa(args: {
   tautan: string;
   berlakuSampai: string;
   /**
-   * Apakah tautannya memuat naskah ketentuan (28 Agustus 2026).
+   * Apakah tautannya memuat SoW (naskah ketentuan) (28 Agustus 2026).
    *
    * Bawaannya `true` supaya pemanggil lama tidak berubah perilakunya. Kalau
-   * `false`, kalimat "membaca perjanjian awal kerja" dibuang — menjanjikan
+   * `false`, kalimat "membaca ketentuan kerja (SoW)" dibuang — menjanjikan
    * dokumen yang tidak ada di dalam tautan membuat orang mencari-carinya, lalu
    * mengira tautannya rusak.
+   *
+   * Sejak 20 Oktober 2026 kalimatnya menyebut "ketentuan kerja (SoW)", bukan
+   * "perjanjian awal kerja" — nama baru dari HRD, dipakai sama di layar HRD,
+   * halaman kandidat, dan pesan. `cek:whatsapp` menguncinya.
    */
   adaNaskah?: boolean;
 }): string {
@@ -155,7 +159,7 @@ export function naskahScreeningWa(args: {
     '',
     args.adaNaskah === false
       ? 'Mohon luangkan waktu untuk mengisi beberapa pertanyaan singkat di tautan berikut:'
-      : 'Mohon luangkan waktu untuk membaca perjanjian awal kerja dan mengisi beberapa pertanyaan singkat di tautan berikut:',
+      : 'Mohon luangkan waktu untuk membaca ketentuan kerja (SoW) dan mengisi beberapa pertanyaan singkat di tautan berikut:',
     args.tautan,
     '',
     `Tautan berlaku sampai ${args.berlakuSampai}.`,

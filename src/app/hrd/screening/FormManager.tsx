@@ -7,12 +7,15 @@ import {
   LABEL_BENTUK,
   bentukTersedia,
   adalahJudul,
+  bisaBerkunci,
   butuhPilihan,
+  pilihanKunci,
   nomorPertanyaan,
   periksaFormTerbit,
   periksaNamaJenisForm,
   type BentukJawaban,
   type JenisFormPilihan,
+  type PeranForm,
   type PertanyaanDraf,
 } from '@/lib/screening';
 import Modal from '../_ui/Modal';
@@ -26,8 +29,8 @@ export type VersiForm = {
   /** Kosong untuk ujian tulis — ujian tidak berjenis. */
   jenisId: string | null;
   jenisNama: string | null;
-  /** Ujian tulis, bukan form screening. Sama untuk seluruh versi satu keluarga. */
-  ujian: boolean;
+  /** Peran form — data diri, ujian tulis, atau prescreening. Sama untuk seluruh versi satu keluarga. */
+  peran: PeranForm;
   terbitPada: string | null;
   dipakai: boolean;
   disusunOleh: string | null;
@@ -42,7 +45,7 @@ export type KeluargaForm = {
   judul: string;
   jenisId: string | null;
   jenisNama: string | null;
-  ujian: boolean;
+  peran: PeranForm;
   /** Berapa lowongan memakai form ini. */
   lowongan: number;
   versi: VersiForm[];
@@ -51,7 +54,7 @@ export type KeluargaForm = {
 type Draf = {
   judul: string;
   jenisId: string | null;
-  ujian: boolean;
+  peran: PeranForm;
   pertanyaan: PertanyaanDraf[];
 };
 
@@ -59,8 +62,8 @@ function drafDari(v: VersiForm): Draf {
   return {
     judul: v.judul,
     jenisId: v.jenisId,
-    ujian: v.ujian,
-    pertanyaan: v.pertanyaan.map((p) => ({ ...p, pilihan: [...p.pilihan] })),
+    peran: v.peran,
+    pertanyaan: v.pertanyaan.map((p) => ({ ...p, pilihan: [...p.pilihan], kunci: [...p.kunci] })),
   };
 }
 
@@ -96,7 +99,7 @@ function drafnya(k: KeluargaForm): VersiForm | undefined {
 export default function FormManager({
   keluarga,
   jenis,
-  ujian = false,
+  peran = 'FORM',
 }: {
   keluarga: KeluargaForm[];
   jenis: JenisFormPilihan[];
@@ -108,9 +111,17 @@ export default function FormManager({
    * ada-tidaknya pemilih jenis. Salinan sepanjang seribu baris pasti menyimpang
    * — dan yang menyimpang di sini muncul sebagai dua layar yang aturan
    * penerbitannya berbeda tanpa ada yang memutuskannya begitu.
+   *
+   * Sejak 20 Oktober 2026 tiga pustaka, bukan dua: prescreening ikut memakai
+   * komponen yang sama. Yang khas darinya cuma dua — tidak berjenis (sama
+   * seperti ujian), dan soal pilihannya boleh diberi kunci.
    */
-  ujian?: boolean;
+  peran?: PeranForm;
 }) {
+  const ujian = peran === 'UJIAN';
+  const prescreening = peran === 'PRESCREENING';
+  /** Ujian & prescreening tidak berjenis — jenis cuma untuk form data diri. */
+  const tanpaJenis = peran !== 'FORM';
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -160,13 +171,15 @@ export default function FormManager({
    */
   const kata = ujian
     ? { ini: 'ujian', Ini: 'Ujian', butir: 'soal', Butir: 'Soal' }
-    : { ini: 'form', Ini: 'Form', butir: 'pertanyaan', Butir: 'Pertanyaan' };
+    : prescreening
+      ? { ini: 'prescreening', Ini: 'Prescreening', butir: 'soal', Butir: 'Soal' }
+      : { ini: 'form', Ini: 'Form', butir: 'pertanyaan', Butir: 'Pertanyaan' };
 
   // Ujian tulis hanya menawarkan bentuk yang kandidatnya MENULIS jawabannya —
   // lihat `BENTUK_UJIAN`. Diambil dari modul aturannya, bukan didaftar ulang di
   // sini: daftar kedua pasti menyimpang dari yang diperiksa saat terbit, dan
   // yang menemukan selisihnya HRD yang soalnya ditolak tanpa tahu sebabnya.
-  const bentukPilihan = useMemo(() => bentukTersedia(ujian), [ujian]);
+  const bentukPilihan = useMemo(() => bentukTersedia(peran), [peran]);
 
   const masalah = useMemo(() => (draf ? periksaFormTerbit(draf) : []), [draf]);
   const masalahJenis = useMemo(
@@ -285,9 +298,10 @@ export default function FormManager({
               bentuk: 'JUDUL_BAGIAN',
               hint: null,
               pilihan: [],
+              kunci: [],
               wajib: false,
             }
-          : { label: x, bentuk: bentukTempel, hint: null, pilihan: [], wajib: wajibTempel },
+          : { label: x, bentuk: bentukTempel, hint: null, pilihan: [], kunci: [], wajib: wajibTempel },
       );
 
     if (baris.length === 0) return;
@@ -357,6 +371,7 @@ export default function FormManager({
                 bentuk: bentukBaru,
                 hint: null,
                 pilihan: [],
+                kunci: [],
                 // Judul bagian tidak pernah wajib. Dipaksa di sini juga, bukan
                 // hanya saat disimpan: kotak centangnya memang disembunyikan,
                 // dan baris yang tersimpan bertanda wajib akan membuat form itu
@@ -456,7 +471,7 @@ export default function FormManager({
   // Ujian tulis tidak berjenis, jadi daftar jenis yang kosong tidak
   // menghalanginya. Kalau tetap dihalangi, ujian pertama tidak bisa dibuat
   // sampai ada yang mengarang satu nama jenis lebih dulu.
-  const adaJenis = ujian || jenis.length > 0;
+  const adaJenis = tanpaJenis || jenis.length > 0;
 
   return (
     <>
@@ -481,7 +496,13 @@ export default function FormManager({
 
             {keluarga.length === 0 ? (
               <p className="mt-2 text-sm text-zinc-500">
-                {ujian ? (
+                {prescreening ? (
+                  <>
+                    Belum ada prescreening. Prescreening adalah tes awal per lowongan yang dikirim di
+                    tahap <strong>Lolos CV</strong> bersama SoW, sebelum psikotes. Lowongan yang tidak
+                    memasangnya — dan tidak memakai SoW — melewati tahap Lolos CV dengan sendirinya.
+                  </>
+                ) : ujian ? (
                   <>
                     Belum ada ujian tulis. Ujian bersifat <strong>tambahan</strong> — lowongan yang
                     tidak memasangnya tetap bisa mengirim tautan screening seperti biasa, dan
@@ -544,7 +565,9 @@ export default function FormManager({
                     Butir {kata.butir}: {dipilih.judul || '(belum diberi judul)'}
                   </h3>
                   <p className="mt-1 text-xs text-zinc-500">
-                    {ujian
+                    {prescreening
+                      ? 'Soal tes awal yang dikirim bersama SoW di tahap Lolos CV. Soal pilihan boleh diberi kunci — hasilnya cuma ditampilkan sebagai "benar X dari Y" saat jawabannya ditinjau, dan tidak pernah menggugurkan siapa pun.'
+                      : ujian
                       ? 'Soal yang harus dikerjakan pelamar kalau ujian ini dipasang di lowongannya. Kandidat menuliskan jawabannya sendiri — tidak ada pilihan yang tinggal dicentang, dan tidak ada nilai yang dihitung aplikasi.'
                       : `Daftar pertanyaan yang harus dijawab pelamar kalau form ini dipakai lowongannya.`}
                   </p>
@@ -671,11 +694,17 @@ export default function FormManager({
                       value={draf.judul}
                       onChange={(e) => ubah({ judul: e.target.value })}
                       maxLength={200}
-                      placeholder={ujian ? 'Ujian tulis — Data Analyst' : 'Kompetensi — Data Analyst'}
+                      placeholder={
+                        ujian
+                          ? 'Ujian tulis — Data Analyst'
+                          : prescreening
+                            ? 'Prescreening — Data Analyst'
+                            : 'Kompetensi — Data Analyst'
+                      }
                       className={`mt-1 ${kotakIsian}`}
                     />
                   </div>
-                  {!ujian && (
+                  {!tanpaJenis && (
                     <div>
                       <label className={labelIsian} htmlFor="jenis-form">
                         Jenis form
@@ -803,8 +832,8 @@ export default function FormManager({
                                     ...(judul
                                       ? draf.pertanyaan
                                           .slice(i, batasBagian(i))
-                                          .map((x) => ({ ...x, pilihan: [...x.pilihan] }))
-                                      : [{ ...p, pilihan: [...p.pilihan] }]),
+                                          .map((x) => ({ ...x, pilihan: [...x.pilihan], kunci: [...x.kunci] }))
+                                      : [{ ...p, pilihan: [...p.pilihan], kunci: [...p.kunci] }]),
                                   ])
                                 }
                                 title={judul ? 'Duplikat bagian ini beserta isinya' : 'Duplikat'}
@@ -885,6 +914,7 @@ export default function FormManager({
                             {LABEL_BENTUK[p.bentuk]}
                             {judul ? '' : p.wajib ? ' · wajib' : ' · boleh dilewati'}
                             {p.hint ? ` · ${p.hint}` : ''}
+                            {p.kunci.length > 0 ? ` · kunci: ${p.kunci.join(', ')}` : ''}
                           </p>
                         )}
 
@@ -913,6 +943,53 @@ export default function FormManager({
                               Minimal dua. Baris kosong dibuang saat disimpan.
                             </p>
                           </div>
+                        )}
+
+                        {/* Kunci jawaban (20 Oktober 2026) — opsional, hanya di
+                            prescreening. Dipilih dari daftar pilihannya sendiri,
+                            bukan diketik: kunci yang salah ketik membuat soal itu
+                            mustahil dijawab benar oleh siapa pun. Tidak pernah
+                            menggugurkan; cuma dibaca "benar X dari Y". */}
+                        {draf && prescreening && bisaBerkunci(p.bentuk) && (
+                          <fieldset className="mt-2 pl-7">
+                            <legend className={labelIsian}>
+                              Kunci jawaban — opsional
+                            </legend>
+                            <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                              {pilihanKunci(p)
+                                .map((x) => x.trim())
+                                .filter((x) => x !== '')
+                                .map((x) => (
+                                  <label key={x} className="flex items-center gap-1.5 text-isi text-zinc-700">
+                                    <input
+                                      type={p.bentuk === 'PILIHAN_BANYAK' ? 'checkbox' : 'radio'}
+                                      name={`kunci-${i}`}
+                                      checked={p.kunci.includes(x)}
+                                      onChange={(e) =>
+                                        ubahPertanyaan(i, {
+                                          kunci:
+                                            p.bentuk === 'PILIHAN_BANYAK'
+                                              ? e.target.checked
+                                                ? [...p.kunci, x]
+                                                : p.kunci.filter((k) => k !== x)
+                                              : [x],
+                                        })
+                                      }
+                                    />
+                                    {p.bentuk === 'YA_TIDAK' ? (x === 'YA' ? 'Ya' : 'Tidak') : x}
+                                  </label>
+                                ))}
+                              {p.kunci.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => ubahPertanyaan(i, { kunci: [] })}
+                                  className="text-meta text-zinc-500 underline"
+                                >
+                                  Tanpa kunci
+                                </button>
+                              )}
+                            </div>
+                          </fieldset>
                         )}
                       </li>
                       );
@@ -1133,7 +1210,7 @@ export default function FormManager({
               {/* Jenis hanya untuk form screening. Ujian tulis tidak berjenis —
                   "jenis" menjawab untuk apa sebuah form disusun, dan ujian
                   sudah menjawabnya lewat namanya sendiri. */}
-              {!ujian && (
+              {!tanpaJenis && (
                 <div>
                   <label className={labelIsian} htmlFor="jenis-baru">
                     Jenis form
@@ -1162,9 +1239,9 @@ export default function FormManager({
                       method: 'POST',
                       body: JSON.stringify({
                         action: 'BARU',
-                        jenisId: ujian ? null : jenisBaru,
+                        jenisId: tanpaJenis ? null : jenisBaru,
                         judul: judulBaru,
-                        ujian,
+                        peran,
                       }),
                     },
                     'baru',
@@ -1173,8 +1250,8 @@ export default function FormManager({
                     setSunting(out.id);
                     setDraf({
                       judul: judulBaru.trim(),
-                      jenisId: ujian ? null : jenisBaru,
-                      ujian,
+                      jenisId: tanpaJenis ? null : jenisBaru,
+                      peran,
                       pertanyaan: [],
                     });
                     setPilih(out.id);
@@ -1200,7 +1277,7 @@ export default function FormManager({
           {/* Panel jenis TIDAK muncul di tab Ujian: ujian tidak berjenis, dan
               menampilkannya di sana cuma mengajak HRD menambah jenis yang tidak
               akan pernah dipakai apa pun di layar itu. */}
-          {!ujian && (
+          {!tanpaJenis && (
           <Panel>
             <PanelHead judul="Jenis form" hitung={`${jenis.length} jenis`}>
               <button onClick={() => setTambahJenis(true)} className={tombolKecil}>

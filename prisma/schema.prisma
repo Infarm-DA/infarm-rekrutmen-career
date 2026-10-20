@@ -318,9 +318,10 @@ model Position {
   /// lowongan ini. Lihat PositionUser.
   users PositionUser[]
 
-  applications Application[]
-  sessions     TestSession[]
-  screenings   ScreeningSubmission[]
+  applications    Application[]
+  sessions        TestSession[]
+  screenings      ScreeningSubmission[]
+  templateKiriman TemplateKiriman[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -504,6 +505,108 @@ model TemplateWa {
   @@map("wa_templates")
 }
 
+/// Jenis kiriman yang punya template per lowongan (20 Oktober 2026).
+enum JenisKiriman {
+  PRESCREENING
+  PSIKOTES
+  PENOLAKAN
+}
+
+enum SaluranKiriman {
+  EMAIL
+  WHATSAPP
+}
+
+/// Template default satu jenis kiriman × saluran × lowongan (20 Oktober 2026).
+///
+/// `positionId` kosong = template UMUM. Kalau tidak ada baris sama sekali, yang
+/// dipakai naskah bawaan di kode (`naskahBawaan()` di
+/// `src/lib/template-kiriman.ts`) — itulah "template umum" selama halaman
+/// pengelolaan template belum dibuat.
+///
+/// Unik per (jenis, saluran, tahap, lowongan) lewat `sasaran`, bukan
+/// `@@unique` atas keempat kolomnya: Postgres menganggap dua NULL berbeda, jadi
+/// `@@unique` biasa membiarkan dua template UMUM untuk hal yang sama — lalu yang
+/// terpakai tergantung urutan baca. Indeks ber-COALESCE tidak bisa dinyatakan di
+/// skema Prisma, dan `migrate dev` berikutnya akan membuangnya diam-diam.
+///
+/// Sengaja terpisah dari `TemplateWa`: yang itu pustaka beberapa pesan yang
+/// dipilih tangan tiap kali (supaya bunyinya berganti-ganti), yang ini SATU
+/// bunyi bawaan per lowongan.
+model TemplateKiriman {
+  id String @id @default(cuid())
+
+  jenis   JenisKiriman
+  saluran SaluranKiriman
+
+  /// Hanya untuk PENOLAKAN: kunci tab tempat kandidat gugur. Kosong untuk jenis lain.
+  tahap String?
+
+  positionId String?   @map("position_id")
+  position   Position? @relation(fields: [positionId], references: [id], onDelete: Cascade)
+
+  /// Perihal email. Kosong untuk WhatsApp.
+  perihal String?
+
+  isi String @db.Text
+
+  /// `jenis|saluran|tahap|positionId`, yang kosong ditulis kosong. Disusun
+  /// `kunciSasaran()` di `src/lib/template-kiriman.ts` — satu-satunya penyusun.
+  sasaran String @unique
+
+  diubahOlehId String?  @map("diubah_oleh_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@index([jenis, saluran, positionId])
+  @@map("template_kiriman")
+}
+
+enum StatusKiriman {
+  TERKIRIM
+  GAGAL
+  /// Surat dimatikan lewat env — bukan kegagalan.
+  DIMATIKAN
+  /// WhatsApp: HRD membuka jendela WhatsApp. BUKAN "terkirim" — WhatsApp tidak
+  /// punya catatan pengiriman.
+  DIBUKA_WA
+}
+
+/// Teks yang benar-benar dikirim ke satu kandidat (20 Oktober 2026).
+///
+/// Termasuk suntingan sekali pakai — yang justru tidak tersimpan di mana pun
+/// selain di sini.
+///
+/// `isi` disimpan dengan penanda `{{link}}` BELUM DIGANTI. Tautan adalah kunci:
+/// menyimpannya utuh membuat bocornya isi database cukup untuk mengerjakan tes
+/// atas nama orang lain.
+model KirimanKandidat {
+  id String @id @default(cuid())
+
+  applicationId String      @map("application_id")
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  testSessionId String? @map("test_session_id")
+  screeningId   String? @map("screening_id")
+
+  jenis   JenisKiriman
+  saluran SaluranKiriman
+  /// Untuk PENOLAKAN: tahap tempat kandidat gugur.
+  tahap   String?
+
+  /// Alamat email atau nomor (bentuk internasional) yang dituju.
+  tujuan  String?
+  perihal String?
+  isi     String        @db.Text
+  status  StatusKiriman
+
+  olehId String?  @map("oleh_id")
+  pada   DateTime @default(now())
+
+  @@index([applicationId, jenis, pada])
+  @@map("kiriman_kandidat")
+}
+
 /// Satu versi naskah perjanjian awal.
 ///
 /// PUSTAKA, bukan satu naskah tunggal (22 Agustus 2026). Sebelumnya naskah dan
@@ -652,7 +755,23 @@ model ScreeningForm {
   jenisId  String?             @map("jenis_id")
   jenisRef JenisFormScreening? @relation(fields: [jenisId], references: [id], onDelete: Restrict)
 
-  /// Ujian tulis, bukan form screening biasa.
+  /// Peran form ini di corong (20 Oktober 2026) — menggantikan boolean `ujian`.
+  ///
+  /// Sejak prescreening ada, "ujian atau bukan" tidak lagi cukup: ada tiga
+  /// tempat sebuah form bisa dikirim, dan ketiganya dikirim pada tahap yang
+  /// berbeda. Boolean kedua (`prescreening`) di samping `ujian` membuka
+  /// kombinasi yang tidak berarti apa pun (keduanya `true`) — dan yang tidak
+  /// berarti apa pun tetap bisa tersimpan, tanpa satu pun error.
+  ///
+  /// Kolom `ujian` LAMA masih ada di database (tidak di-drop di migrasi
+  /// `20261020120000_prescreening_sow`) supaya kode lama yang masih berjalan
+  /// selama jeda deploy tidak gagal membacanya. Ia tidak lagi ada di skema ini
+  /// dan tidak dibaca apa pun; drop di migrasi berikutnya.
+  ///
+  /// Catatan lama `ujian` di bawah tetap berlaku untuk kolom ini: sengaja kolom
+  /// skema, dan TIDAK bisa diubah setelah barisnya dibuat.
+  ///
+  /// --- catatan lama (`ujian`) ---
   ///
   /// Bedanya BUKAN bentuk datanya — keduanya sama-sama daftar pertanyaan yang
   /// dijawab lewat satu tautan, dibekukan versinya, dan jawabannya masuk ke
@@ -670,7 +789,7 @@ model ScreeningForm {
   /// TIDAK bisa diubah setelah barisnya dibuat: form yang berubah jadi ujian
   /// akan berpindah tab dan berpindah kotak pemetaan sendiri, dan lowongan yang
   /// memilihnya di kotak lama tidak punya cara menyebutkan ke mana perginya.
-  ujian Boolean @default(false)
+  peran PeranForm @default(FORM)
 
   publishedAt DateTime? @map("published_at")
   isActive    Boolean   @default(false) @map("is_active")
@@ -698,8 +817,18 @@ model ScreeningForm {
   @@index([isActive])
   @@index([jenisId])
   @@index([arsipPada])
-  @@index([ujian])
+  @@index([peran])
   @@map("screening_forms")
+}
+
+/// Tempat sebuah form dikirim (20 Oktober 2026). Lihat `ScreeningForm.peran`.
+enum PeranForm {
+  /// Form data diri. Dikirim bersama undangan interview.
+  FORM
+  /// Ujian tulis / tes teknis. Dikirim setelah lolos psikotes.
+  UJIAN
+  /// Tes awal per lowongan, dikirim di tahap Lolos CV bersama SoW.
+  PRESCREENING
 }
 
 /// Paket form screening satu lowongan: form apa saja, dan urutan tampilnya.
@@ -781,6 +910,19 @@ model ScreeningQuestion {
   /// Pilihan untuk PILIHAN_SATU dan PILIHAN_BANYAK. Kosong untuk bentuk lain.
   pilihan String[]
 
+  /// Kunci pilihan ganda — OPSIONAL per soal (20 Oktober 2026).
+  ///
+  /// Hanya untuk ditampilkan ke HRD sebagai "benar X dari Y". **Tidak pernah
+  /// menggugurkan siapa pun**, dan tidak ada perhitungan lain yang memakainya.
+  ///
+  /// Daftar kosong = tanpa kunci. Bukan kolom nullable karena Prisma tidak
+  /// mendukung list opsional; artinya sama.
+  ///
+  /// **Tidak boleh sampai ke browser kandidat** — alasan yang sama dengan kunci
+  /// CFIT (`TestItemOption.weight`). Select yang dipakai halaman `/s/[token]`
+  /// sengaja tidak memuatnya.
+  kunci String[] @default([])
+
   wajib Boolean @default(true)
 
   @@unique([formId, sequence])
@@ -830,10 +972,15 @@ enum StatusScreening {
 /// orangnya tersangkut di tab yang keliru tanpa satu pun error. Sebabnya sama
 /// dengan `ScreeningForm.ujian` yang juga kolom, bukan baris data.
 enum JenisTautan {
-  /// Naskah ketentuan + formulir kandidat. Dikirim bersama undangan interview.
+  /// Formulir data diri, dikirim bersama undangan interview. Sampai
+  /// 20 Oktober 2026 juga membawa naskah ketentuan (SoW); tautan FORM yang
+  /// terbit sebelum itu tetap memegang naskahnya yang dibekukan.
   FORM
   /// Ujian tulis saja. Dikirim setelah kandidat lolos psikotes.
   UJIAN
+  /// SoW + form prescreening. Dikirim di tahap Lolos CV (20 Oktober 2026).
+  /// Sejak nilai ini ada, tautan FORM tidak lagi membawa naskah.
+  PRESCREENING
 }
 
 /// Satu tautan screening beserta jawaban yang masuk lewatnya.
@@ -2059,6 +2206,14 @@ enum ApplicationStatus {
   /// Postgres menentukan hasil ORDER BY, dan menyisipkannya di tengah menuntut
   /// enum-nya dibuat ulang beserta seluruh kolom yang memakainya.
   LOLOS_CV
+
+  /// Kandidat mengundurkan diri, di tahap mana pun (20 Oktober 2026).
+  ///
+  /// Sebelumnya satu-satunya jalan ke tab "Mengundurkan diri" adalah menolak
+  /// penawaran. Tahapnya dicatat di `tahapKeluar`, status sebelumnya di
+  /// `statusSebelumMundur` supaya bisa dibatalkan persis ke tempat semula.
+  /// Ditaruh di EKOR, aturan yang sama dengan LOLOS_CV.
+  MENGUNDURKAN_DIRI
 }
 
 /// Satu lamaran, dari sumber mana pun.
@@ -2161,6 +2316,23 @@ model Application {
   deliveries  MailDelivery[]
   screenings  ScreeningSubmission[]
   dibuka      LamaranDibuka[]
+  kiriman     KirimanKandidat[]
+
+  // ----------------------------------------------------------------
+  // Keluar dari proses (20 Oktober 2026).
+  //
+  // `tahapKeluar` = kunci tab (`TabLamaran`) tempat kandidat gugur atau
+  // mengundurkan diri, dihitung server saat tindakannya dikerjakan — bukan
+  // dikirim layar. Teks, bukan enum: tab dihitung di kode, dan nilai enum
+  // Postgres hanya bisa ditambah lewat migrasi.
+  //
+  // Kosong pada baris lama; layar lalu membaca tahapnya dari jejak seperti
+  // sebelumnya.
+  // ----------------------------------------------------------------
+  tahapKeluar         String?            @map("tahap_keluar")
+  keluarPada          DateTime?          @map("keluar_pada")
+  keluarAlasan        String?            @map("keluar_alasan")
+  statusSebelumMundur ApplicationStatus? @map("status_sebelum_mundur")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")

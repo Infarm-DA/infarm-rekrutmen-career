@@ -1,0 +1,361 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Modal from './Modal';
+import KonfirmasiKirim from './KonfirmasiKirim';
+import { SaklarSegmen } from './SaklarSegmen';
+import { kelasTombol } from './Tombol';
+import { KELAS_ISIAN } from './Isian';
+import { PesanPerLowongan, type Antrean, type ButirAntrean, type LowonganKirim } from './JendelaKirim';
+import { tabLamaranLabel } from '@/lib/labels';
+import type { TahapPenolakan } from '@/lib/template-kiriman';
+
+/**
+ * Tidak lolos — 1 atau banyak kandidat (20 Oktober 2026, keputusan HRD
+ * bagian 7). Mengikuti mockup `Inbox-TidakLolos`.
+ *
+ * - **Alasan**: opsional di Inbox, WAJIB kalau sudah ada hasil yang ditinjau
+ *   (`alasanWajib`). Server menjaganya juga.
+ * - **Kabar**: Email (tercatat terkirim/gagal) · WhatsApp (antrean yang dibuka
+ *   HRD sendiri) · Tidak dikabari (hanya dicatat).
+ * - **Template penolakan per tahap**, per lowongan, dengan template umum.
+ * - Tahap tempat orangnya gugur dicatat server (`tahapKeluar`).
+ *
+ * Satu permintaan per kandidat lewat route lamaran yang sudah ada (`ABAIKAN`
+ * atau `TOLAK_SEBELUM_TES`), berurutan — yang gagal disebut namanya.
+ */
+export type KandidatKeluar = {
+  id: string;
+  nama: string;
+  email: string;
+  /** `TOLAK_SEBELUM_TES` untuk yang sudah punya link psikotes tapi belum mulai. */
+  aksi: 'ABAIKAN' | 'TOLAK_SEBELUM_TES';
+};
+
+const labelBagian = 'text-label font-semibold uppercase tracking-label text-soil';
+
+export default function JendelaTidakLolos({
+  kandidat,
+  tahap,
+  alasanWajib,
+  penolakanMenyala,
+  tutup,
+  selesai,
+  onAntrean,
+}: {
+  kandidat: KandidatKeluar[];
+  tahap: TahapPenolakan;
+  alasanWajib: boolean;
+  /** Surat penolakan dinyalakan lewat env — kalau mati, "Email" hanya mencatat. */
+  penolakanMenyala: boolean;
+  tutup: () => void;
+  selesai: (kabar: string, gagal: string[]) => void;
+  onAntrean: (a: Antrean) => void;
+}) {
+  const [kabar, setKabar] = useState<'EMAIL' | 'WHATSAPP' | 'TIDAK'>(penolakanMenyala ? 'EMAIL' : 'TIDAK');
+  const [alasan, setAlasan] = useState('');
+  const [lowongan, setLowongan] = useState<LowonganKirim[] | null>(null);
+  const [posisiPer, setPosisiPer] = useState<Record<string, string | null>>({});
+  const [pesan, setPesan] = useState<Record<string, { perihal: string; isi: string; disunting: boolean }>>({});
+  const [simpanDefault, setSimpanDefault] = useState(false);
+  const [sibuk, setSibuk] = useState(false);
+  const [tanya, setTanya] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const saluran = kabar === 'WHATSAPP' ? 'WHATSAPP' : 'EMAIL';
+
+  useEffect(() => {
+    let batal = false;
+    void fetch('/api/hrd/kiriman', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'SIAPKAN', jenis: 'PENOLAKAN', tahap, lamaranIds: kandidat.map((k) => k.id) }),
+    })
+      .then((r) => r.json())
+      .then((json) => {
+        if (batal) return;
+        setLowongan(json.lowongan ?? []);
+        setPosisiPer(
+          Object.fromEntries(
+            ((json.kandidat ?? []) as { id: string; positionId: string | null }[]).map((k) => [k.id, k.positionId]),
+          ),
+        );
+      })
+      .catch(() => !batal && setError('Gagal memuat template penolakan.'));
+    return () => {
+      batal = true;
+    };
+  }, [kandidat, tahap]);
+
+  const kunci = (pid: string | null) => pid ?? '__tanpa__';
+  function pesanUntuk(l: LowonganKirim) {
+    const s = pesan[`${kunci(l.positionId)}|${saluran}`];
+    return s ?? { perihal: l.template[saluran].perihal ?? '', isi: l.template[saluran].isi, disunting: false };
+  }
+
+  const alasanKosong = alasanWajib && alasan.trim() === '';
+
+  async function jalankan() {
+    setTanya(false);
+    setSibuk(true);
+    setError(null);
+    if (simpanDefault && kabar !== 'TIDAK' && lowongan) {
+      for (const l of lowongan) {
+        const p = pesanUntuk(l);
+        if (!p.disunting || !l.positionId) continue;
+        await fetch('/api/hrd/kiriman', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'TEMPLATE',
+            jenis: 'PENOLAKAN',
+            saluran,
+            tahap,
+            positionId: l.positionId,
+            perihal: saluran === 'EMAIL' ? p.perihal : null,
+            isi: p.isi,
+          }),
+        }).catch(() => null);
+      }
+    }
+
+    const gagal: string[] = [];
+    const antrean: ButirAntrean[] = [];
+    let n = 0;
+    for (const k of kandidat) {
+      const l = lowongan?.find((x) => kunci(x.positionId) === kunci(posisiPer[k.id] ?? null)) ?? null;
+      const p = l ? pesanUntuk(l) : null;
+      const res = await fetch(`/api/hrd/lamaran/${k.id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: k.aksi,
+          note: alasan.trim(),
+          kabar,
+          perihal: kabar === 'EMAIL' ? (p?.perihal ?? null) : null,
+          isi: kabar === 'TIDAK' ? null : (p?.isi ?? null),
+        }),
+      }).catch(() => null);
+      const json = res ? await res.json().catch(() => ({})) : {};
+      if (!res || !res.ok) {
+        gagal.push(`${k.nama}: ${json.message ?? (res ? 'gagal' : 'jaringan terputus')}`);
+        continue;
+      }
+      n += 1;
+      if (kabar === 'EMAIL' && json.email && !json.email.terkirim && json.email.sebab !== 'DIMATIKAN') {
+        gagal.push(`${k.nama}: ditandai tidak lolos, surat tidak terkirim — ${json.email.alasan}`);
+      }
+      if (kabar === 'WHATSAPP') {
+        antrean.push({
+          lamaranId: k.id,
+          nama: k.nama,
+          posisi: l?.nama ?? null,
+          tampil: json.wa?.tampil ?? null,
+          e164: json.wa?.e164 ?? null,
+          teks: json.wa?.teks ?? null,
+          teksBerpenanda: json.wa?.teks ?? null,
+          dibukaPada: null,
+          alasan: json.wa ? null : (json.waAlasan ?? 'Nomor tidak terbaca.'),
+        });
+      }
+    }
+    setSibuk(false);
+    if (antrean.length > 0) {
+      onAntrean({ jenis: 'PENOLAKAN', tahap, judul: 'Kabar tidak lolos', butir: antrean });
+    }
+    selesai(
+      `${n} kandidat ditandai tidak lolos — tercatat “gugur di ${tabLamaranLabel[tahap].text}”.` +
+        (kabar === 'TIDAK' ? ' Tidak ada kabar yang dikirim.' : ''),
+      gagal,
+    );
+  }
+
+  const lowonganDipakai = lowongan ?? [];
+
+  return (
+    <Modal
+      tutup={tutup}
+      label="Tidak lolos"
+      tinggiTetap
+      judul="Tidak lolos"
+      keterangan={`${kandidat.length} kandidat · tahap ${tabLamaranLabel[tahap].text}`}
+      keteranganKaki={`Kandidat pindah ke tab Tidak lolos, tercatat “gugur di ${tabLamaranLabel[tahap].text}”.`}
+      kaki={
+        <>
+          <button onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
+            Batal
+          </button>
+          <button
+            onClick={() => (kabar === 'EMAIL' && penolakanMenyala ? setTanya(true) : void jalankan())}
+            disabled={sibuk || alasanKosong || lowongan === null}
+            className={kelasTombol('bahaya', 'sedang')}
+          >
+            {sibuk
+              ? 'Mengerjakan…'
+              : kabar === 'EMAIL' && penolakanMenyala
+                ? `Tidak lolos & kirim ${kandidat.length} email`
+                : kabar === 'WHATSAPP'
+                  ? `Tidak lolos & siapkan antrean WhatsApp`
+                  : `Tandai ${kandidat.length} tidak lolos`}
+          </button>
+        </>
+      }
+    >
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
+        {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
+        <ul className="flex flex-wrap gap-1.5">
+          {kandidat.map((k) => (
+            <li key={k.id} className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-isi text-tinta">
+              {k.nama}
+            </li>
+          ))}
+        </ul>
+
+        <label className="block">
+          <span className={labelBagian}>Alasan</span>{' '}
+          <span className="text-meta text-tinta-redup">
+            {alasanWajib
+              ? '(wajib — sudah ada hasil yang ditinjau)'
+              : '(opsional di tahap ini — wajib setelah ada hasil yang ditinjau)'}
+          </span>
+          <textarea
+            value={alasan}
+            onChange={(e) => setAlasan(e.target.value)}
+            rows={2}
+            maxLength={2000}
+            className={`${KELAS_ISIAN} mt-1.5 w-full`}
+            placeholder="Catatan internal — tidak pernah sampai ke kandidat"
+          />
+        </label>
+
+        <div>
+          <p className={labelBagian}>Kabari kandidat lewat</p>
+          <div className="mt-1.5">
+            <SaklarSegmen
+              label="Kabari kandidat lewat"
+              nilai={kabar}
+              onPilih={setKabar}
+              pilihan={[
+                { kunci: 'EMAIL', teks: 'Email', mati: !penolakanMenyala, title: penolakanMenyala ? undefined : 'Surat penolakan sedang dimatikan (MAIL_PENOLAKAN_AKTIF).' },
+                { kunci: 'WHATSAPP', teks: 'WhatsApp' },
+                { kunci: 'TIDAK', teks: 'Tidak dikabari' },
+              ]}
+            />
+          </div>
+          <p className="mt-1.5 text-meta text-tinta-redup">
+            {kabar === 'EMAIL'
+              ? 'Tercatat terkirim atau gagal.'
+              : kabar === 'WHATSAPP'
+                ? 'Antrean, dibuka satu per satu oleh Anda — tidak ada catatan terkirim.'
+                : 'Hanya dicatat di aplikasi.'}
+            {!penolakanMenyala && ' Surat penolakan lewat email sedang dimatikan.'}
+          </p>
+        </div>
+
+        {kabar !== 'TIDAK' && lowonganDipakai.length > 0 && (
+          <PesanPerLowongan
+            jenis="PENOLAKAN"
+            saluran={saluran}
+            lowongan={lowonganDipakai}
+            jumlahPer={(pid) => kandidat.filter((k) => kunci(posisiPer[k.id] ?? null) === kunci(pid)).length}
+            ambil={pesanUntuk}
+            ubah={(l, p) => setPesan((s) => ({ ...s, [`${kunci(l.positionId)}|${saluran}`]: { ...p, disunting: true } }))}
+            simpanDefault={simpanDefault}
+            setSimpanDefault={setSimpanDefault}
+          />
+        )}
+      </div>
+
+      {tanya && (
+        <KonfirmasiKirim
+          judul={`Kirim surat penolakan ke ${kandidat.length} kandidat?`}
+          jenisSurat="surat penolakan"
+          penerima={kandidat.map((k) => ({ nama: k.nama, email: k.email || null }))}
+          labelLanjut="Ya, tandai & kirim"
+          catatan={<>Satu email per kandidat. Alasan yang Anda tulis <strong>tidak</strong> ikut dikirim.</>}
+          sedang={sibuk}
+          onBatal={() => setTanya(false)}
+          onLanjut={() => void jalankan()}
+        />
+      )}
+    </Modal>
+  );
+}
+
+/**
+ * Mengundurkan diri — di tahap mana pun (20 Oktober 2026). Hanya dicatat:
+ * tautan yang masih hidup tidak disentuh (keputusan HRD), jadi bisa dibatalkan
+ * persis ke tempat semula.
+ */
+export function JendelaMundur({
+  kandidat,
+  tahap,
+  tutup,
+  selesai,
+}: {
+  kandidat: { id: string; nama: string };
+  tahap: string;
+  tutup: () => void;
+  selesai: (kabar: string, gagal: string[]) => void;
+}) {
+  const [alasan, setAlasan] = useState('');
+  const [sibuk, setSibuk] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const label = tabLamaranLabel[tahap as keyof typeof tabLamaranLabel]?.text ?? tahap;
+
+  async function jalankan() {
+    setSibuk(true);
+    setError(null);
+    const res = await fetch(`/api/hrd/lamaran/${kandidat.id}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'MUNDUR', alasan: alasan.trim() || undefined }),
+    }).catch(() => null);
+    const json = res ? await res.json().catch(() => ({})) : {};
+    setSibuk(false);
+    if (!res || !res.ok) {
+      setError(json.message ?? 'Gagal mencatat.');
+      return;
+    }
+    selesai(`${kandidat.nama} tercatat mengundurkan diri di tahap ${label}.`, []);
+  }
+
+  return (
+    <Modal
+      tutup={tutup}
+      label="Mengundurkan diri"
+      judul="Mengundurkan diri"
+      keterangan={`${kandidat.nama} · tahap ${label}`}
+      keteranganKaki="Tautan yang masih hidup tidak dimatikan — bisa dibatalkan dari tab Mengundurkan diri."
+      kaki={
+        <>
+          <button onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
+            Batal
+          </button>
+          <button onClick={() => void jalankan()} disabled={sibuk} className={kelasTombol('utama', 'sedang')}>
+            {sibuk ? 'Mencatat…' : 'Catat mengundurkan diri'}
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-3 px-6 py-5">
+        {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
+        <p className="text-isi text-tinta">
+          Kandidat ini menyatakan tidak melanjutkan prosesnya. Tidak ada kabar yang dikirim dari sini.
+        </p>
+        <label className="block">
+          <span className={labelBagian}>Alasan</span>{' '}
+          <span className="text-meta text-tinta-redup">(opsional)</span>
+          <textarea
+            value={alasan}
+            onChange={(e) => setAlasan(e.target.value)}
+            rows={2}
+            maxLength={2000}
+            className={`${KELAS_ISIAN} mt-1.5 w-full`}
+            placeholder="mis. menerima tawaran di tempat lain"
+          />
+        </label>
+      </div>
+    </Modal>
+  );
+}

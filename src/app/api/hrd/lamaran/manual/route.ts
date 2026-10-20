@@ -283,6 +283,9 @@ export async function POST(req: Request) {
   // ── Langkah 3: link tes ────────────────────────────────────────────────────
   try {
     const hasil = await terbitkanLinkTes({
+      // Tahap sebelumnya dinyatakan HRD sudah diproses di luar aplikasi — lihat
+      // catatan pada `lewatiGerbang`.
+      lewatiGerbang: true,
       lamaranId,
       olehId: user.id,
       // Tesnya TIDAK dipilih di sini — dibaca dari paket lowongannya, seperti

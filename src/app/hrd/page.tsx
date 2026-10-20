@@ -3,6 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { requireHrd } from '@/lib/guards';
 import { tahapLamaran, tahapRekrutmen, type TabLamaran } from '@/lib/tahap';
 import { tabLamaranLabel } from '@/lib/labels';
+import { untukTab } from '@/lib/hitung-tab';
+import { ringkasSemuaLowongan } from '@/lib/screening-paket';
 import { Corong } from './_ui/Corong';
 import KandidatTable, { type BarisKandidat } from './KandidatTable';
 import { PageHeader, StatTile } from './_ui/StatTile';
@@ -74,14 +76,20 @@ export default async function HrdDashboardPage() {
     prisma.application.findMany({
       select: {
         status: true,
+        positionId: true,
+        // Bentuk yang sama dengan `bacaCorongRingkas()` (20 Oktober 2026):
+        // terbaru dulu, beberapa sekaligus supaya ketiga jenis tautan terbaca.
+        // Dulu cuma satu tautan terbaru tanpa jenisnya — angka di sini lalu
+        // berselisih dengan halaman Progress begitu ada tautan ujian.
         screenings: {
           orderBy: { createdAt: 'desc' },
-          take: 1,
-          select: { status: true, expiresAt: true, hasilTinjauan: true },
+          take: 8,
+          select: { jenis: true, status: true, expiresAt: true, hasilTinjauan: true },
         },
         testSession: {
           select: {
             status: true,
+            expiresAt: true,
             hiringDecision: true,
             interviewAt: true,
             interviewMinutes: true,
@@ -108,23 +116,14 @@ export default async function HrdDashboardPage() {
   const jumlahTab = {} as Record<TabLamaran, number>;
   for (const k of Object.keys(tabLamaranLabel) as TabLamaran[]) jumlahTab[k] = 0;
 
+  // Pemetaan lowongan — tahap yang tidak dipakai lowongan dilewati otomatis
+  // (20 Oktober 2026), jadi tanpa ini angka di sini berselisih dengan halaman
+  // Progress rekrutmen.
+  const paketPer = new Map((await ringkasSemuaLowongan()).map((l) => [l.id, l.memakai]));
+
   for (const a of lamaran) {
-    const s = a.screenings[0] ?? null;
-    const tab = tahapLamaran(
-      {
-        status: a.status,
-        formKandidat: s
-          ? { status: s.status, expiresAt: s.expiresAt, hasilTinjauan: s.hasilTinjauan }
-          : null,
-        // Tahap tes teknis belum tersambung — sama seperti di halaman Progress.
-        // Ditulis di kedua tempat dengan nilai yang sama supaya angkanya tidak
-        // berselisih selama pengerjaannya belum selesai.
-        ujian: null,
-        adaUjian: false,
-        sesi: a.testSession,
-      },
-      sekarang,
-    );
+    // `untukTab()` yang sama dengan halaman Progress rekrutmen.
+    const tab = tahapLamaran(untukTab(a, paketPer), sekarang);
     jumlahTab[tab] += 1;
   }
 

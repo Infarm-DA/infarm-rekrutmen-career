@@ -67,6 +67,14 @@ export type SesiUntukTahap = {
    */
   interviewAt: Date | null;
   interviewMinutes: number;
+  /**
+   * Masa berlaku link tes (20 Oktober 2026). Dipakai `keadaanBaris()` untuk
+   * keadaan "Kedaluwarsa" di tab Psikotes: status `EXPIRED` baru ditulis server
+   * saat seseorang membuka linknya, jadi link yang lewat masa berlakunya tanpa
+   * pernah dibuka tetap berstatus PENDING — dan tanpa kolom ini terbaca
+   * "menunggu kandidat" selamanya.
+   */
+  expiresAt: Date;
   progress: {
     interviewOutcome: InterviewOutcome | null;
     offerStatus: OfferStatus | null;
@@ -318,8 +326,30 @@ export const TAB_TERTUTUP = [
   'TIDAK_LOLOS',
 ] as const satisfies readonly TabLamaran[];
 
+/**
+ * Tahap mana yang DIPAKAI lowongan seorang kandidat (20 Oktober 2026).
+ *
+ * Dasar "tahap yang tidak dipakai lowongan dilewati otomatis" — keputusan HRD,
+ * `docs/keputusan-alur-ui-2026-10.md` bagian 2. **Diturunkan dari pemetaan
+ * lowongan SAAT INI, tidak disimpan**, dan hanya menentukan selama belum ada
+ * jejak pengiriman: begitu sesuatu sudah dikirim, jejaknya yang menentukan tab
+ * (lihat `tabSesudahLolosCv()`). Kalau pemetaan yang menang atas jejak, HRD
+ * yang mengubah paket satu lowongan memindahkan puluhan orang yang sedang
+ * mengerjakan tesnya ke tab lain — tanpa satu pun error.
+ */
+export type PaketTahap = {
+  /** Lowongan memilih SoW (naskah ketentuan), terbit atau belum. */
+  sow: boolean;
+  /** Lowongan memasang form prescreening, terbit atau belum. */
+  prescreening: boolean;
+  /** Lowongan punya paket psikotes. */
+  tes: boolean;
+  /** Lowongan memasang ujian tulis / tes teknis. */
+  ujian: boolean;
+};
+
 export type LamaranUntukTab = {
-  status: 'NEW' | 'LINKED' | 'ON_HOLD' | 'IGNORED' | 'LOLOS_CV';
+  status: 'NEW' | 'LINKED' | 'ON_HOLD' | 'IGNORED' | 'LOLOS_CV' | 'MENGUNDURKAN_DIRI';
 
   /**
    * Tautan **form kandidat** — dikirim bersama undangan interview.
@@ -343,18 +373,27 @@ export type LamaranUntukTab = {
    */
   ujian: ScreeningUntukTahap | null;
 
+  /**
+   * Tautan **prescreening** (SoW + form prescreening) — dikirim di tahap
+   * Lolos CV (20 Oktober 2026). Bidang tersendiri dengan alasan yang sama
+   * dengan `ujian`: jenisnya kolom, bukan ditebak dari isinya.
+   */
+  prescreening: ScreeningUntukTahap | null;
+
   /** Sesi PSIKOTES. Ia juga pembawa jadwal & keputusan interview. */
   sesi: SesiUntukTahap | null;
 
   /**
-   * Lowongannya memang memakai ujian teknis atau tidak.
+   * Tahap yang dipakai lowongannya — `null` kalau lamarannya belum
+   * dipetakan ke lowongan. **Null berarti TIDAK ADA YANG DILEWATI**: tanpa
+   * lowongan tidak ada dasar untuk menyimpulkan bahwa satu tahap tidak dipakai,
+   * dan menebak di sini berarti orang lompat ke tab yang tombolnya lalu ditolak
+   * server.
    *
-   * **Diturunkan dari paket lowongan, tidak disimpan** — prinsip yang sama
-   * dengan seluruh berkas ini. Tanpa bidang ini, kandidat pada lowongan yang
-   * tidak memakai ujian akan tersangkut di "Siap kirim teknis" selamanya,
-   * menunggu tautan yang memang tidak akan pernah ada.
+   * Menggantikan `adaUjian` (20 Oktober 2026), yang artinya sekarang
+   * `paket?.ujian ?? false`.
    */
-  adaUjian: boolean;
+  paket: PaketTahap | null;
 };
 
 /**
@@ -425,13 +464,16 @@ function tabSekitarInterview(sesi: SesiUntukTahap, sekarang: Date): TabLamaran {
  * diputuskan LANJUT. Keduanya sama-sama berarti tidak ada lagi yang ditunggu
  * di sini.
  */
-function tabTeknis(lamaran: LamaranUntukTab, sekarang: Date): TabLamaran | null {
+function tabTeknis(
+  u: ScreeningUntukTahap | null,
+  pakaiUjian: boolean,
+  sekarang: Date,
+): TabLamaran | null {
   // Lowongan tanpa ujian teknis melewati tahap ini seluruhnya. Diperiksa lebih
   // dulu supaya tautan ujian yang terlanjur terbit untuk lowongan yang
   // kemudian membuang ujiannya tidak menyangkutkan orangnya.
-  if (!lamaran.adaUjian) return null;
+  if (!pakaiUjian) return null;
 
-  const u = lamaran.ujian;
 
   // Belum dikirim, sudah dikirim, dan sudah dijawab semuanya jatuh ke tab yang
   // SAMA (29 Agustus 2026). Ketiganya berurutan tanpa satu pun keputusan HRD di
@@ -457,8 +499,124 @@ function tabTeknis(lamaran: LamaranUntukTab, sekarang: Date): TabLamaran | null 
   return 'TES_TEKNIS';
 }
 
+/**
+ * Tab untuk kandidat yang sudah lolos CV dan BELUM punya sesi tes — gerbang
+ * Lolos CV lalu tahap-tahap yang dilewati otomatis (20 Oktober 2026).
+ *
+ * Pola "pindah dulu, kirim di tab tujuan" (keputusan HRD, bagian 2): lolos dari
+ * satu tahap cuma memindahkan orangnya, dan tombol kirim ada di tab tujuan.
+ * Karena itu tab di sini dihitung dari dua sumber, dengan urutan yang tegas:
+ *
+ *  1. **Jejak pengiriman** — tautan prescreening, atau tautan ujian. Begitu ada,
+ *     dialah yang menentukan, apa pun pemetaan lowongan sekarang.
+ *  2. **Pemetaan lowongan saat ini** (`paket`) — hanya selama belum ada jejak.
+ *
+ * Kalau urutannya dibalik, HRD yang memasang prescreening ke satu lowongan
+ * menarik kembali ke Lolos CV orang-orang yang tautan ujiannya sudah di tangan
+ * mereka — tanpa satu pun error, cuma orang yang tiba-tiba pindah tab.
+ */
+function tabSesudahLolosCv(lamaran: LamaranUntukTab, sekarang: Date): TabLamaran {
+  const paket = lamaran.paket;
+  const p = lamaran.prescreening;
+  const u = lamaran.ujian;
+
+  // --- Gerbang Lolos CV: SoW + prescreening ---
+  // Dilewati kalau sudah ada jejak SESUDAHNYA (tautan ujian): orangnya jelas
+  // sudah melewati gerbang ini, entah lewat jalur mana.
+  // Tautan FORM LAMA (sebelum 29 Agustus 2026) yang sudah diputuskan LANJUT
+  // dihitung gerbang yang sudah dilewati — itu memang gerbang yang sama, di masa
+  // alurnya masih begitu.
+  const gerbangLama = lamaran.formKandidat?.hasilTinjauan === 'LANJUT';
+
+  if (u === null && !gerbangLama) {
+    if (p !== null) {
+      // Dibaca dari yang paling jauh, seperti seluruh berkas ini.
+      if (p.hasilTinjauan === 'CADANGAN') return 'CADANGAN';
+      if (p.hasilTinjauan === 'TIDAK_LOLOS') return 'TIDAK_LOLOS';
+      // MENUNGGU, SETUJU, TIDAK_BERSEDIA, dan kedaluwarsa semuanya TETAP di
+      // Lolos CV. "SoW tidak disetujui" cuma keterangan — keputusannya tetap
+      // di HRD (keputusan 20 Oktober 2026), jadi orangnya tidak boleh hilang
+      // ke Tidak lolos sebelum ada yang membaca jawabannya. Tautan yang
+      // kedaluwarsa tetap di sini juga, karena "Buka kembali"-nya ada di sini.
+      if (p.hasilTinjauan !== 'LANJUT') return 'LOLOS_CV';
+    } else if (paket === null || paket.sow || paket.prescreening) {
+      // Belum dikirim apa pun, dan lowongannya memakai gerbang ini — atau
+      // lamarannya belum dipetakan, dan tanpa pemetaan tidak ada yang dilewati.
+      return 'LOLOS_CV';
+    }
+  }
+
+  // --- Psikotes ---
+  // Belum ada sesi (fungsi ini hanya dipanggil tanpa sesi), jadi yang tampil
+  // adalah "belum dikirim link". Lowongan yang belum dipetakan juga berhenti
+  // di sini — paket tesnya memang tidak bisa dibaca, dan tombol kirim di tab
+  // Psikotes yang akan menerangkannya.
+  if (u === null && (paket === null || paket.tes)) return 'PSIKOTES';
+
+  // --- Tes teknis, lalu interview ---
+  // Tautan ujian yang SUDAH ADA tetap dibaca walau lowongannya kemudian
+  // membuang ujiannya — jejak menang atas pemetaan.
+  const teknis = tabTeknis(u, u !== null || (paket?.ujian ?? false), sekarang);
+  if (teknis !== null) return teknis;
+  return 'INTERVIEW';
+}
+
+/**
+ * Ke tab mana kandidat yang BARU dipindahkan ke Lolos CV akan jatuh, menurut
+ * pemetaan lowongannya (20 Oktober 2026).
+ *
+ * Dipakai jendela "Pindahkan ke Lolos CV" untuk kotak "Yang terjadi setelah
+ * disimpan". Sengaja memanggil aturan yang SAMA dengan `tahapLamaran()`, bukan
+ * menyalinnya: dua aturan untuk satu pertanyaan pasti menyimpang, dan yang
+ * menyimpang muncul sebagai jendela yang menjanjikan "langsung ke Psikotes"
+ * untuk orang yang lalu muncul di Lolos CV. `cek:tahap` menguncinya.
+ */
+export function tujuanSetelahLolosCv(paket: PaketTahap | null, sekarang: Date): TabLamaran {
+  return tahapLamaran(
+    { status: 'LOLOS_CV', formKandidat: null, ujian: null, prescreening: null, sesi: null, paket },
+    sekarang,
+  );
+}
+
+/**
+ * Boleh-tidaknya link psikotes diterbitkan untuk satu lamaran (20 Oktober 2026).
+ *
+ * Keputusan HRD, bagian 4: link psikotes hanya boleh terbit kalau prescreening
+ * sudah diputuskan LANJUT, atau lowongannya memang tanpa prescreening DAN tanpa
+ * SoW. **Dijaga server** (`terbitkanLinkTes()`), bukan cuma tombolnya — dan
+ * keduanya membaca fungsi ini, supaya tombol yang muncul tidak pernah ditolak
+ * server dengan alasan yang tidak disebut layar.
+ *
+ * Tautan FORM LAMA (sebelum 29 Agustus 2026) yang diputuskan LANJUT ikut
+ * diterima: itu gerbang yang sama di masa alurnya masih begitu, dan menolaknya
+ * menyangkutkan orang yang dulu sudah diloloskan HRD.
+ */
+export function bolehKirimPsikotes(l: {
+  paket: PaketTahap | null;
+  prescreening: Pick<ScreeningUntukTahap, 'hasilTinjauan'> | null;
+  formKandidat: Pick<ScreeningUntukTahap, 'hasilTinjauan'> | null;
+}): boolean {
+  if (l.prescreening?.hasilTinjauan === 'LANJUT') return true;
+  if (l.formKandidat?.hasilTinjauan === 'LANJUT') return true;
+  if (l.paket === null) return true; // tanpa lowongan, penolakannya datang dari paket tes yang kosong
+  return !l.paket.sow && !l.paket.prescreening;
+}
+
 export function tahapLamaran(lamaran: LamaranUntukTab, sekarang: Date): TabLamaran {
   if (lamaran.status === 'IGNORED') return 'TIDAK_LOLOS';
+
+  // Mengundurkan diri di tahap mana pun (20 Oktober 2026). Menang atas jejak
+  // apa pun — sama seperti IGNORED — karena yang memutuskannya justru orang
+  // yang jejaknya sedang dibaca. Tahap tempat ia mundur tersimpan di
+  // `applications.tahap_keluar`, bukan dihitung ulang dari sini.
+  if (lamaran.status === 'MENGUNDURKAN_DIRI') return 'MENGUNDURKAN_DIRI';
+
+  // Tautan prescreening tanpa sesi: gerbang Lolos CV. Dibaca SEBELUM tautan
+  // form lama — keduanya tidak mungkin ada bersamaan pada lamaran yang sama,
+  // dan yang baru yang lebih mungkin.
+  if (!lamaran.sesi && lamaran.prescreening !== null) {
+    return tabSesudahLolosCv(lamaran, sekarang);
+  }
 
   const tahap = tahapKandidat(
     { screening: lamaran.formKandidat, sesi: lamaran.sesi },
@@ -496,7 +654,7 @@ export function tahapLamaran(lamaran: LamaranUntukTab, sekarang: Date): TabLamar
         // menyangkutkan orangnya di tab Tes teknis — padahal HRD sudah
         // memutuskan melewati seluruh tahap tes.
         if (lamaran.sesi.progress?.interviewOutcome == null && lamaran.sesi.attempts.length > 0) {
-          const teknis = tabTeknis(lamaran, sekarang);
+          const teknis = tabTeknis(lamaran.ujian, lamaran.paket?.ujian ?? false, sekarang);
           if (teknis !== null) return teknis;
         }
 
@@ -542,7 +700,15 @@ export function tahapLamaran(lamaran: LamaranUntukTab, sekarang: Date): TabLamar
       // menunggu link psikotes dikirimkan — bukan ke `TIDAK_LOLOS`, karena
       // orang-orang itu tidak digugurkan siapa pun; alurnya yang berubah di
       // belakang mereka.
+      //
+      // **Sejak 20 Oktober 2026 yang LANJUT diteruskan ke tahap sesudah Lolos
+      // CV** (`tabSesudahLolosCv()`), bukan ditahan di Lolos CV. Tombol link
+      // psikotes pindah ke tab Psikotes, jadi orang yang dulu sudah diloloskan
+      // HRD tetapi tetap ditahan di Lolos CV tidak punya tombol apa pun lagi.
+      // Keputusan LANJUT di tautan lama dihitung sebagai gerbang yang sudah
+      // dilewati — lihat `bolehKirimPsikotes()`.
       case 'LOLOS_SCREENING':
+        return tabSesudahLolosCv(lamaran, sekarang);
       case 'MENUNGGU_TINJAUAN':
       case 'MENUNGGU_PERSETUJUAN':
         return 'LOLOS_CV';
@@ -562,9 +728,16 @@ export function tahapLamaran(lamaran: LamaranUntukTab, sekarang: Date): TabLamar
       // membuat angka penolakan kandidat memuat keputusan kita sendiri.
       case 'PENAWARAN_DITARIK':
       case 'BATAL_MASUK':
-      case 'KEDALUWARSA':
       case 'DIBATALKAN':
         return 'TIDAK_LOLOS';
+
+      // Link psikotes yang kedaluwarsa TANPA keputusan HRD (20 Oktober 2026).
+      // Sebelumnya jatuh ke Tidak lolos; keputusan HRD menaruhnya di tab
+      // Psikotes dengan keadaan "Kedaluwarsa", karena tidak ada siapa pun yang
+      // memutuskan orang ini gagal — dan tombol "Buka kembali" memang ada di
+      // tab Psikotes. Yang DIBATALKAN tetap di Tidak lolos: itu keputusan orang.
+      case 'KEDALUWARSA':
+        return 'PSIKOTES';
     }
   }
 
@@ -573,7 +746,9 @@ export function tahapLamaran(lamaran: LamaranUntukTab, sekarang: Date): TabLamar
   // Ditahan di tahap CV. Sejak 29 Agustus 2026 ia jatuh ke CADANGAN, bukan tab
   // Tunda tersendiri — lihat catatan pada `TabLamaran`.
   if (lamaran.status === 'ON_HOLD') return 'CADANGAN';
-  if (lamaran.status === 'LOLOS_CV') return 'LOLOS_CV';
+  // Lolos CV tanpa tautan apa pun (20 Oktober 2026): tahap yang tidak dipakai
+  // lowongannya dilewati otomatis — lihat `tabSesudahLolosCv()`.
+  if (lamaran.status === 'LOLOS_CV') return tabSesudahLolosCv(lamaran, sekarang);
 
   // LINKED tanpa sesi yang bisa dibaca terjadi kalau sesinya dihapus atau belum
   // ikut dimuat. Dianggap sudah dikirimi tes, bukan belum discreening — kalau
@@ -618,6 +793,13 @@ export type KeadaanBaris =
   | 'TERJADWAL'
   /** Bola di HRD, tapi bukan salah satu di atas. */
   | 'PERLU_TINDAKAN'
+  /**
+   * Tautan/link yang sudah dikirim habis masa berlakunya tanpa dijawab atau
+   * dikerjakan (20 Oktober 2026). Menunggu HRD membukanya kembali — dipisah
+   * dari MENUNGGU_KANDIDAT karena kandidatnya memang tidak bisa berbuat apa-apa
+   * lagi, dan menagihnya hanya membuat dia menemukan halaman yang menolaknya.
+   */
+  | 'KEDALUWARSA'
   /** Prosesnya berhenti. */
   | 'TERTUTUP';
 
@@ -626,6 +808,7 @@ const KEADAAN_MENUNGGU_HRD: ReadonlySet<KeadaanBaris> = new Set<KeadaanBaris>([
   'BELUM_DIKIRIM',
   'SIAP_DITINJAU',
   'PERLU_TINDAKAN',
+  'KEDALUWARSA',
 ]);
 
 export function keadaanMenungguHrd(k: KeadaanBaris): boolean {
@@ -643,22 +826,47 @@ export function keadaanMenungguHrd(k: KeadaanBaris): boolean {
 const URUTAN_KEADAAN: Record<KeadaanBaris, number> = {
   SIAP_DITINJAU: 0,
   BELUM_DIKIRIM: 1,
-  PERLU_TINDAKAN: 2,
-  TERJADWAL: 3,
-  MENUNGGU_KANDIDAT: 4,
-  TERTUTUP: 5,
+  KEDALUWARSA: 2,
+  PERLU_TINDAKAN: 3,
+  TERJADWAL: 4,
+  MENUNGGU_KANDIDAT: 5,
+  TERTUTUP: 6,
 };
 
 export function urutanKeadaan(k: KeadaanBaris): number {
   return URUTAN_KEADAAN[k];
 }
 
-/** Keadaan tautan screening/ujian, dibaca sebagai keadaan baris. */
-function keadaanTautan(t: ScreeningUntukTahap | null): KeadaanBaris {
+/**
+ * Keadaan tautan screening/ujian, dibaca sebagai keadaan baris.
+ *
+ * TIDAK_BERSEDIA ikut "siap ditinjau" sejak 20 Oktober 2026: pada tautan
+ * ber-SoW, kandidat yang tidak menyetujui SoW tetap mengirim jawabannya, dan
+ * keputusannya tetap di HRD. Tautan yang sudah dijawab tidak pernah dianggap
+ * kedaluwarsa — jawaban yang masuk tidak hilang karena masa berlakunya lewat.
+ */
+function keadaanTautan(t: ScreeningUntukTahap | null, sekarang: Date): KeadaanBaris {
   if (t === null) return 'BELUM_DIKIRIM';
-  if (t.status === 'SETUJU') return 'SIAP_DITINJAU';
+  if (t.status === 'SETUJU' || t.status === 'TIDAK_BERSEDIA') return 'SIAP_DITINJAU';
+  if (t.expiresAt.getTime() <= sekarang.getTime()) return 'KEDALUWARSA';
   return 'MENUNGGU_KANDIDAT';
 }
+
+/**
+ * Keadaan yang punya chip saringan di tab Lolos CV dan Psikotes (20 Oktober
+ * 2026). Diekspor supaya `cek:tahap` bisa memastikan tidak ada baris di kedua
+ * tab itu yang keadaannya tidak punya chip — baris seperti itu hanya muncul di
+ * "Semua", dan hilang begitu HRD memilih chip mana pun.
+ */
+export const KEADAAN_BERCHIP = [
+  'BELUM_DIKIRIM',
+  'MENUNGGU_KANDIDAT',
+  'SIAP_DITINJAU',
+  'KEDALUWARSA',
+] as const satisfies readonly KeadaanBaris[];
+
+/** Tab yang memakai chip saringan keadaan. */
+export const TAB_BERCHIP = ['LOLOS_CV', 'PSIKOTES'] as const satisfies readonly TabLamaran[];
 
 /**
  * Apa yang sedang ditunggu dari satu lamaran.
@@ -681,21 +889,33 @@ export function keadaanBaris(lamaran: LamaranUntukTab, sekarang: Date): KeadaanB
     // CV-nya menunggu dibaca, dan link psikotesnya menunggu dikirim.
     case 'BELUM_SCREENING':
       return 'PERLU_TINDAKAN';
+    // Tautan prescreening (atau tautan form lama dari alur sebelum 29 Agustus
+    // 2026) — belum dikirim, menunggu, dijawab, atau kedaluwarsa.
     case 'LOLOS_CV':
-      return 'BELUM_DIKIRIM';
+      return keadaanTautan(lamaran.prescreening ?? lamaran.formKandidat, sekarang);
 
     case 'PSIKOTES': {
-      // Sesi yang belum terbaca (`status = LINKED` tanpa relasinya) dianggap
-      // sudah dikirim, sejalan dengan `tahapLamaran()` — kalau dianggap belum,
-      // HRD akan mengirimkan link kedua untuk orang yang sama.
-      if (!lamaran.sesi) return 'MENUNGGU_KANDIDAT';
-      return lamaran.sesi.status === SessionStatus.COMPLETED
-        ? 'SIAP_DITINJAU'
-        : 'MENUNGGU_KANDIDAT';
+      if (!lamaran.sesi) {
+        // Sesi yang belum terbaca (`status = LINKED` tanpa relasinya) dianggap
+        // sudah dikirim, sejalan dengan `tahapLamaran()` — kalau dianggap
+        // belum, HRD akan mengirimkan link kedua untuk orang yang sama. Selain
+        // itu, tanpa sesi berarti link psikotesnya memang belum dikirim:
+        // orangnya baru dipindahkan ke sini (20 Oktober 2026).
+        return lamaran.status === 'LINKED' ? 'MENUNGGU_KANDIDAT' : 'BELUM_DIKIRIM';
+      }
+      const s = lamaran.sesi;
+      if (s.status === SessionStatus.COMPLETED) return 'SIAP_DITINJAU';
+      // Kedaluwarsa: ditandai server (EXPIRED), atau masa berlakunya sudah
+      // lewat tanpa ada yang membukanya — status EXPIRED baru ditulis saat
+      // linknya dibuka, jadi yang tidak pernah dibuka tetap PENDING.
+      if (s.status === SessionStatus.EXPIRED || s.expiresAt.getTime() <= sekarang.getTime()) {
+        return 'KEDALUWARSA';
+      }
+      return 'MENUNGGU_KANDIDAT';
     }
 
     case 'TES_TEKNIS':
-      return keadaanTautan(lamaran.ujian);
+      return keadaanTautan(lamaran.ujian, sekarang);
 
     case 'INTERVIEW': {
       // Sudah dijadwalkan tapi harinya belum tiba: tidak ada yang bisa

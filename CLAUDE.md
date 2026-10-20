@@ -63,6 +63,11 @@ benar adalah dua hal lain, dan keduanya jangan dilanggar:
   untuk **satu** kandidat: tombol kirim terakhirnya ditekan orang, jadi "massal"
   di sana cuma berarti membuka puluhan jendela sekaligus.
 
+  > **"Hanya untuk satu kandidat" tidak berlaku lagi sejak 20 Oktober 2026**
+  > (keputusan HRD bagian 6): banyak kandidat = **antrean WhatsApp** yang dibuka
+  > HRD satu per satu, status "Dibuka jam", tidak pernah terkirim otomatis.
+  > Seluruh tabel di atas tetap benar dan tetap terbaca di jendela kirimnya.
+
   **Naskahnya diperbarui 7 September 2026**, atas permintaan HRD. Dua hal yang
   berubah, dan keduanya jangan dikembalikan tanpa membaca ini:
 
@@ -2912,6 +2917,11 @@ dipaksakan, orang akan membuat lowongan palsu demi menyiasatinya.
 
 ### Pustaka naskah & form screening (22 Agustus 2026)
 
+> **20 Oktober 2026:** "naskah ketentuan" berlabel **SoW** di layar, halaman
+> kandidat, dan pesan (nama tabel/model/fungsi tetap). SoW dikirim bersama
+> **prescreening** di tahap Lolos CV — bukan lagi bersama form kandidat di
+> undangan interview — dan dibaca kandidat di AKHIR tautan, sesudah jawabannya.
+
 Naskah perjanjian awal + pertanyaan screening disusun HRD lewat layar
 (`/hrd/screening`, judulnya **Dokumen & Form**), bukan lewat berkas data +
 importer. Ini **pengecualian yang disengaja** dari aturan "data psikometri adalah
@@ -3205,6 +3215,11 @@ cara menyatakan tidak bersedia. Sudah diperbaiki.
 
 
 ##### Ujian tulis: pustaka keempat, tabel yang SAMA (27 Agustus 2026)
+
+> **Kolom `ujian` tidak berlaku lagi sejak 20 Oktober 2026** — penandanya
+> `ScreeningForm.peran` (FORM / UJIAN / PRESCREENING). Seluruh alasan di bawah
+> berlaku untuk `peran` apa adanya: kolom skema, tidak bisa diubah setelah baris
+> dibuat. Kolom `ujian` lama masih ada di database sampai migrasi berikutnya.
 
 Tab **Ujian tulis** di `/hrd/screening`, jadi sub-tabnya empat: Naskah
 ketentuan · Formulir screening · **Ujian tulis** · Pemetaan lowongan.
@@ -3820,6 +3835,10 @@ merusak barisnya sendiri, bukan menebalkan sisa perjanjiannya.
 
 #### Tiga tautan yang berangkat terpisah (29 Agustus 2026)
 
+> **Tidak berlaku lagi sejak 20 Oktober 2026** — tautannya sekarang EMPAT: prescreening + SoW (tab Lolos CV, `JenisTautan.PRESCREENING`), psikotes, ujian tulis, dan form data diri bersama undangan interview — yang terakhir TANPA naskah. Lihat "Inbox → Lolos CV
+> (prescreening + SoW) → Psikotes (20 Oktober 2026)". Uraian di bawah adalah
+> riwayat (29 Agustus 2026); alasannya masih berguna.
+
 Sejak alurnya dipecah, satu kandidat menerima **tiga** tautan pada waktu yang
 berbeda — dan ketiganya jenis yang berbeda, bukan satu tautan yang isinya
 berubah:
@@ -4159,7 +4178,256 @@ Yang **belum** ada:
   server bisa menyusunnya kembali. Kuncinya sendiri dari env, bukan dari
   database — bocornya isi database tetap tidak cukup untuk mengarang tautan.
 
+### Inbox → Lolos CV (prescreening + SoW) → Psikotes (20 Oktober 2026)
+
+Keputusan HRD yang final: `docs/keputusan-alur-ui-2026-10.md` (bagian 1–7 & 10),
+tampilannya `docs/mockup/progress-rekrutmen/`. **Kalau berkas ini dan dokumen
+keputusan itu berselisih, dokumen keputusan yang menang.** Ia membalik sebagian
+keputusan 29 Agustus dan 22 September 2026 — bagian yang dibatalkan ditandai
+"tidak berlaku lagi" di tempatnya masing-masing.
+
+#### Pola "pindah dulu, kirim di tab tujuan"
+
+```
+masuk tab (lolos tahap sebelumnya)
+  → belum dikirim → menunggu kandidat → perlu ditinjau
+  → Lolos (pindah ke tab berikutnya) | Tidak lolos | Mengundurkan diri | Cadangan
+```
+
+- **"Lolos" hanya memindahkan, tidak pernah mengirim.** Tombol kirim ada di tab
+  TUJUAN: prescreening dikirim dari Lolos CV, link psikotes dari **Psikotes**
+  (pindah dari Lolos CV).
+- Label tab "Belum screening" → **Inbox**, "Interview & form" → **Interview**.
+  Kunci (`BELUM_SCREENING`, …), enum, dan alamat tidak berubah.
+
+#### Prescreening + SoW di tahap Lolos CV
+
+- **Prescreening** = form tes awal per lowongan, sebelum psikotes. Berbeda dari
+  form data diri (tetap ikut undangan interview) dan ujian tulis (sesudah
+  psikotes).
+- **SoW** = nama baru "Naskah ketentuan" — LABEL saja (layar HRD, halaman
+  kandidat, pesan WA/email). Tabel `agreement_docs`, kolom `naskah_id`, dan
+  nama fungsi tidak berubah.
+- **Satu tautan berisi SoW + prescreening** (`JenisTautan.PRESCREENING`, nilai
+  di ekor). Lowongan ber-SoW tanpa prescreening tetap menerbitkan tautan ini —
+  isinya SoW saja. **Tautan `FORM` (form data diri) tidak lagi membawa naskah**;
+  yang terbit sebelum tanggal ini tetap memegang naskahnya yang dibekukan.
+
+##### `ScreeningForm.peran` menggantikan boolean `ujian`
+
+`enum PeranForm { FORM, UJIAN, PRESCREENING }`. Satu tabel `screening_forms`
+untuk ketiganya — alasannya sama dengan ujian tulis: satu mesin versi, satu
+jalur pembekuan, satu pemeriksa jawaban. Boolean kedua di samping `ujian`
+membuka kombinasi yang tidak berarti apa pun (keduanya `true`), dan yang tidak
+berarti apa pun tetap bisa tersimpan tanpa error.
+
+- Migrasi `20261020120000_prescreening_sow` mengisi `peran = 'UJIAN'` untuk
+  seluruh `ujian = true`; sisanya `FORM`.
+- **Kolom `ujian` LAMA tidak di-drop** di migrasi itu — kode lama yang masih
+  hidup selama jeda deploy tetap bisa membacanya. Ia sudah tidak ada di skema
+  Prisma dan tidak dibaca apa pun; drop di migrasi berikutnya. `migrate dev`
+  akan mengusulkan drop-nya — itu memang langkah berikutnya, bukan kekeliruan.
+- Aturan lama tetap: peran ditetapkan saat baris dibuat dan **tidak bisa
+  diubah** (`simpanDrafForm()` membacanya dari barisnya sendiri).
+- Jenis (`jenisId`) hanya wajib untuk peran FORM; prescreening tidak berjenis.
+- `simpanPaketScreening()` menerima `prescreeningAkarIds` dengan aturan yang
+  sama dengan ujian: **tidak disebut = jangan sentuh**, bukan kosongkan.
+- Dokumen & Form: tab **SoW** · **Prescreening** (baru) · Form data diri ·
+  Tes teknis · Pemetaan · Template WhatsApp. Pemetaan jadi **empat kiriman**:
+  Lolos CV (SoW + prescreening) · Psikotes · Tes teknis · Form data diri.
+
+##### Kunci pilihan ganda — opsional, tidak pernah menggugurkan
+
+`ScreeningQuestion.kunci String[] @default([])` (daftar kosong = tanpa kunci;
+bukan nullable karena Prisma tidak mendukung list opsional, artinya sama).
+
+- Hanya pada peran **PRESCREENING** dan bentuk `PILIHAN_SATU`/`PILIHAN_BANYAK`/
+  `YA_TIDAK`; kunci harus ada di daftar pilihannya. `periksaFormTerbit()`
+  menolak selebihnya, `rapikanDraf()` membuangnya saat simpan.
+- Dibaca jadi **"benar X dari Y"** + tanda benar/salah per soal
+  (`nilaiPilihanGanda()`, `cek:screening`). PILIHAN_BANYAK benar hanya kalau
+  himpunannya sama persis (setengah benar tidak ada — aturan CFIT); soal
+  berkunci yang tidak dijawab dihitung salah dan tetap di penyebut.
+- **Tidak pernah menggugurkan otomatis**, dan tidak ada perhitungan lain yang
+  memakainya.
+- **Tidak boleh sampai ke browser kandidat** — alasan yang sama dengan kunci
+  CFIT. `isiTautan` (select halaman `/s/[token]`) sengaja TIDAK memuatnya;
+  select sisi HRD (`isiForm`, `isiJawaban`) memuatnya.
+
+##### Halaman kandidat: jawaban dulu, SoW di akhir, tersimpan di kedua pilihan
+
+Isian baku → form → **SoW di akhir** → dua tombol (`labelSetuju` /
+`labelTolak`). Centangan "saya menyetujui perjanjian di atas" **dibuang**: tombol
+yang ditekan di bawah SoW itulah pilihannya.
+
+- **"Tidak bersedia" pada tautan ber-SoW ikut menyimpan jawaban**
+  (`simpanPenolakan(…, isian)`), diperiksa `periksaIsianKandidat()` yang sama
+  dengan persetujuan. Tanpa SoW perilakunya tetap seperti dulu: berhenti, tanpa
+  jawaban, tombolnya tetap "Kirim jawaban".
+- **"Sudah dijawab" bukan lagi `status = SETUJU`.** Yang berjawaban =
+  `SETUJU`, atau `TIDAK_BERSEDIA` dengan `namaDiisi` terisi — satu syarat,
+  `SUDAH_DIJAWAB` / `sudahDijawab()` di `screening-link.ts`. Tinjauan, hitungan
+  "menunggu tinjauan", dan tab Prescreening di Tinjau hasil membacanya.
+- **"SoW tidak disetujui" = keterangan saja** (lencana & kotak amber). Keputusan
+  tetap di HRD; tombol lanjut tetap tersedia, dan orangnya TIDAK pindah ke
+  Tidak lolos sebelum ada yang membaca jawabannya.
+- **Catatan wajib untuk Tidak lolos** di Tinjau jawaban — dijaga di
+  `tinjauJawaban()` juga, bukan cuma tombolnya.
+
+#### Tahap yang tidak dipakai lowongan DILEWATI otomatis
+
+`tahap.ts` menerima `paket: PaketTahap | null` (`{ sow, prescreening, tes,
+ujian }`) menggantikan `adaUjian`. Sumbernya `RingkasLowongan.memakai` dan
+`paketTahapLowongan()` — dihitung dari yang **dipilih** di pemetaan, terbit
+atau belum (tahap yang isinya belum terbit tetap terlihat di tabnya, tidak
+dilewati diam-diam).
+
+| Lowongan | Kandidat Lolos CV (belum ada kiriman) masuk |
+|---|---|
+| memakai SoW atau prescreening | **Lolos CV** |
+| tanpa keduanya, punya psikotes | **Psikotes** · belum dikirim link |
+| tanpa keduanya & tanpa psikotes, punya ujian | **Tes teknis** |
+| tanpa apa pun | **Interview** — menggantikan "Jadwalkan interview langsung" |
+| **belum dipetakan** (`paket = null`) | Lolos CV — **tidak ada yang dilewati** |
+
+**Jejak pengiriman menang atas pemetaan.** Selama belum ada yang dikirim,
+lewat-tidaknya dihitung dari pemetaan saat ini; begitu ada jejak (tautan
+prescreening, sesi tes, tautan ujian), jejak itu yang menentukan. Kalau dibalik,
+HRD yang mengubah paket satu lowongan memindahkan orang yang sedang mengerjakan
+tesnya — tanpa satu pun error. `cek:tahap` mengunci: mengganti pemetaan tidak
+pernah menarik orang MUNDUR dari jejaknya, dan `paket = null` tidak pernah
+melompati tahap. Satu pengecualian lama tetap: tes teknis SESUDAH psikotes
+dibaca dari `paket.ujian` (dulu `adaUjian`).
+
+- `tujuanSetelahLolosCv(paket)` — dipakai pop-up Pindahkan untuk kotak "Yang
+  terjadi setelah disimpan" — MEMANGGIL `tahapLamaran()`, bukan menyalinnya;
+  `cek:tahap` memastikan keduanya sepakat untuk 17 pemetaan.
+- **Gerbang link psikotes dijaga SERVER**: `terbitkanLinkTes()` menolak (409)
+  kalau lowongan memakai SoW/prescreening dan prescreening belum diputuskan
+  LANJUT (`bolehKirimPsikotes()`, fungsi yang sama dengan layar). Tautan FORM
+  lama berkeputusan LANJUT dihitung gerbang yang sudah dilewati. Satu-satunya
+  yang melewatinya: formulir **Input lamaran** tahap Psikotes
+  (`lewatiGerbang: true`) — HRD menyatakan tahap sebelumnya diproses di luar
+  aplikasi, dan catatannya memuat penanda itu.
+- `jadwalkanInterviewLangsung()` tetap ada, **hanya untuk kandidat yang tabnya
+  terhitung Interview tanpa sesi** (dijaga lewat `bacaTabSatuLamaran()`).
+  Tombolnya "Atur jadwal & kirim" di tab Interview. `PINDAH_INTERVIEW` dan
+  `pindahKeInterview()` **dibuang**. Sesi tanpa tes yang sudah ada tetap
+  terbaca di Interview.
+
+#### Keadaan per baris + chip saringan berhitung
+
+`KeadaanBaris` + `KEDALUWARSA`. Tab Lolos CV & Psikotes punya chip **Semua ·
+Belum dikirim · Menunggu kandidat · Perlu ditinjau · Kedaluwarsa**
+(`KEADAAN_BERCHIP`), angkanya dari server — `ringkasTabCorong()` sekarang juga
+mengembalikan `perKeadaan` dan `idPerKeadaan`, dan saringan `?keadaan=`
+dipotong dari daftar id SEBELUM dibagi per halaman. Chip tidak terbawa ke tab
+lain dan ikut lepas saat posisi diganti. `cek:tahap` mengunci bahwa setiap
+baris di kedua tab masuk salah satu chip.
+
+- **Sesi psikotes kedaluwarsa tanpa keputusan pindah dari Tidak lolos ke
+  Psikotes** (keadaan Kedaluwarsa) — tidak ada yang memutuskan orang itu gagal,
+  dan "Buka kembali" memang ada di tab Psikotes. Sesi yang DIBATALKAN tetap di
+  Tidak lolos. `SesiUntukTahap.expiresAt` ikut dibaca: link yang lewat masa
+  berlaku tanpa pernah dibuka masih berstatus PENDING.
+- Tautan prescreening yang kedaluwarsa tanpa dijawab **tetap di Lolos CV**
+  (berbeda dari tautan form lama, yang jatuh ke Tidak lolos).
+- `bacaCorongRingkas()` membaca `screenings take: 8` (tiga jenis) — angka yang
+  sama dengan `ISI_LAMARAN`. Pemetaan baris → `LamaranUntukTab` satu tempat:
+  `untukTab()` di `hitung-tab.ts`, dipakai angka tab, baris di `page.tsx`,
+  dashboard `/hrd`, dan `bacaTabSatuLamaran()`.
+
+#### Pop-up "Pindahkan ke Lolos CV" — `_ui/PindahLolosCv.tsx`
+
+SATU komponen untuk tombol baris (1) dan tindakan massal (banyak),
+menggantikan dua jendela "Tandai lolos CV" (yang massal dulu mengenakan satu
+posisi ke semua orang). Posisi **wajib per kandidat** (usulan dari subjek
+terisi & ditandai; yang tak cocok amber beserta alasannya), WA opsional
+dibacakan `bacaNomor()`, "Terapkan satu posisi ke semua", kotak "Yang terjadi
+setelah disimpan". Simpan mati selama ada yang kosong. Tidak mengirim apa pun;
+`massal()` sekarang menerima badan per kandidat.
+
+#### Jendela kirim & template per lowongan (bagian 6) — `_ui/JendelaKirim.tsx`
+
+Satu jendela untuk 1 atau banyak kandidat: prescreening dan link psikotes.
+Kabar penolakan memakai potongan yang sama (`_ui/JendelaKeluar.tsx`).
+
+- **Template per jenis × saluran × lowongan**, tabel `template_kiriman`
+  (`sasaran` unik = `kunciSasaran()`; bukan `@@unique` atas kolom nullable,
+  karena Postgres menganggap dua NULL berbeda). Tanpa baris lowongan, yang
+  dipakai **template umum** = naskah yang SUDAH ADA di kode (`naskahBawaan()`:
+  `naskahTesWa()`, `naskahScreeningWa()`, isi surat prescreening & penolakan
+  yang dipindah ke `template-kiriman.ts`). Jendelanya menyebut sumbernya.
+- Penanda `{{nama}} {{posisi}} {{link}} {{tenggat}}`; `{{link}}` wajib (dan
+  dilarang di penolakan). **Kalimat terkunci undangan psikotes tetap dikunci**:
+  "Tautan berlaku sampai 24 jam kedepan", "mohon tidak diteruskan kepada orang
+  lain", tanpa nama asli tes, tanpa "N hari", tanpa `{{tenggat}}` — tampil abu
+  bergembok, ditolak saat simpan DAN saat kirim (`periksaTemplateKiriman()`,
+  satu pemeriksa; `cek:undangan`). Template umum psikotes yang diisi =
+  `naskahTesWa()` apa adanya.
+- Suntingan berlaku untuk **pengiriman ini saja** (bawaan) atau **template
+  default lowongan ini**.
+- **Teks yang benar-benar terkirim disimpan per kandidat** (`kiriman_kandidat`),
+  termasuk suntingan sekali pakai — **dengan `{{link}}` belum diganti**:
+  tautan adalah kunci, dan menyimpannya utuh membuat bocornya database cukup
+  untuk mengerjakan tes atas nama orang. "Kirim ulang" di Surat belum terkirim
+  memakai teks tersimpan itu (`teksEmailTerakhir()`), kalau ada.
+- **WhatsApp tidak pernah terkirim otomatis.** Banyak kandidat = **antrean**:
+  satu "Buka WhatsApp" per orang, status "Dibuka jam" (`DIBUKA_WA`, bukan
+  terkirim), nomor tak terbaca ditawari email. Tautannya terbit saat antrean
+  disiapkan, jadi **antrean disimpan `LamaranList`**, bukan jendelanya —
+  menutup jendela tidak menghilangkannya (bilah "Antrean WhatsApp … lanjutkan").
+  Antrean hilang kalau halamannya dimuat ulang; barisnya tetap terbaca "WhatsApp
+  dibuka HRD" dari `kiriman_kandidat`.
+- Ini **membatalkan "link tes lewat WA hanya untuk satu kandidat"**.
+- Email tetap satu permintaan per kandidat, berurutan, `KonfirmasiKirim` sebelum
+  berangkat. Antrean per jam (>150) **belum** — menunggu Vercel Pro. Halaman
+  pengelolaan template **belum** dibuat.
+- **WA undangan interview (22 September 2026) TIDAK ikut berubah** — masih
+  pustaka `wa_templates` tanpa template per lowongan. Kalau HRD meminta
+  dipindah ke pola ini, itu pekerjaan tersendiri.
+
+#### Tidak lolos & Mengundurkan diri — di setiap tahap
+
+- **Mengundurkan diri** lewat menu ⋯ di setiap tab perjalanan:
+  `ApplicationStatus.MENGUNDURKAN_DIRI` (ekor enum), `tahapKeluar` (kunci tab,
+  dihitung server lewat `bacaTabSatuLamaran()` saat tombolnya ditekan),
+  `keluarPada`, `keluarAlasan`, `statusSebelumMundur`. **Tautan yang masih
+  hidup tidak disentuh** (keputusan HRD), jadi "Batalkan mengundurkan diri"
+  mengembalikan orangnya persis ke tempat semula. Menolak penawaran tetap jalan
+  lama ke tab yang sama.
+- **Tidak lolos** lewat jendela berpilihan kabar: Email (honor
+  `MAIL_PENOLAKAN_AKTIF` seperti dulu) · WhatsApp (antrean) · Tidak dikabari;
+  template penolakan per tahap (Inbox / Lolos CV / Psikotes). Alasan opsional
+  di Inbox, **wajib kalau sudah ada hasil yang ditinjau** — dijaga server.
+  `tahapKeluar` ikut dicatat (`ABAIKAN`, `TOLAK_SEBELUM_TES`) dan tampil
+  "gugur di …". `BUKA_LAGI` mengosongkannya.
+- Tidak lolos **massal** hanya untuk yang belum punya hasil: Inbox, Lolos CV
+  yang belum menjawab, Psikotes yang belum mulai. Yang tidak memenuhi disebut
+  namanya.
+
+#### Data yang sudah berjalan
+
+| Keadaan sebelum 20 Oktober | Sesudahnya |
+|---|---|
+| Punya sesi tes (termasuk sesi tanpa tes) | tab tidak berubah, kecuali sesi kedaluwarsa tanpa keputusan (Tidak lolos → Psikotes) |
+| Tautan FORM lama tanpa sesi berkeputusan LANJUT | Lolos CV → **Psikotes** (belum dikirim link) — tombolnya sekarang di sana |
+| Lolos CV tanpa sesi, lowongan tanpa SoW & prescreening | → **Psikotes** · belum dikirim link |
+| Lolos CV tanpa sesi, lowongan **ber-SoW** | tetap Lolos CV; link psikotes **ditolak** sampai SoW/prescreening dikirim & diputuskan LANJUT |
+| Lolos CV tanpa posisi | tetap Lolos CV |
+
+#### Urutan terbit
+
+**`npm run db:deploy` SEBELUM kode baru di-deploy.** Kode baru membaca
+`peran`, `kunci`, `tahap_keluar`, dan dua tabel baru; tanpa migrasinya setiap
+halaman yang membacanya gagal.
+
 ### Progress rekrutmen: tab mengikuti urutan proses (22 Agustus 2026)
+
+> **20 Oktober 2026:** label "Belum screening" → **Inbox**, "Interview & form" →
+> **Interview**; tombol kirim link psikotes pindah ke tab Psikotes; Lolos CV
+> jadi tahap prescreening + SoW; tahap yang tidak dipakai lowongan dilewati
+> otomatis; Mengundurkan diri bisa di setiap tahap. Lihat bagian di atas.
 
 Namanya **Progress rekrutmen**, bukan lagi "Lamaran masuk" — halaman ini sudah
 lama bukan kotak masuk, melainkan seluruh perjalanan satu lamaran sampai orangnya
@@ -4284,6 +4552,9 @@ Yang **dihilangkan**, beserta sebabnya:
   2026), dan form kandidat pindah ke belakang, dikirim bersama undangan
   interview. Tombolnya sekarang **kembali** ke tab itu, dan `KIRIM_TES` juga jadi
   tindakan massalnya. Catatan lengkapnya di kepala `TINDAKAN_TAB`.
+  **Sejak 20 Oktober 2026 tombol itu pindah lagi — ke tab Psikotes** (pola
+  "kirim di tab tujuan"); Lolos CV sekarang tahap prescreening + SoW, dan
+  `terbitkanLinkTes()` menolak di server kalau gerbangnya belum dilewati.
 - **Semua tombol keputusan dari tab `DIKIRIM_WA`** — tautannya sudah di tangan
   orang dan sedang ditunggu jawabannya.
 - **"Batalkan lolos CV" dari tab `SIAP_TES`** — di titik itu kandidat sudah
@@ -5333,6 +5604,10 @@ menunggu HRD.
 
 #### Lolos CV → langsung INTERVIEW, tanpa psikotes (22 September 2026)
 
+> **Tidak berlaku lagi sejak 20 Oktober 2026** — tombol "Jadwalkan interview" di tab Lolos CV DIBUANG; lowongan tanpa paket psikotes melewati tahap itu dengan sendirinya, dan kandidatnya dijadwalkan dari tab Interview ("Atur jadwal & kirim", `jadwalkanInterviewLangsung()` yang sama, kini hanya untuk yang tabnya memang Interview). Sesi tanpa tes yang sudah terbentuk tetap terbaca benar. Lihat "Inbox → Lolos CV
+> (prescreening + SoW) → Psikotes (20 Oktober 2026)". Uraian di bawah adalah
+> riwayat (22 September 2026); alasannya masih berguna.
+
 Keputusan HRD: supaya akun Vercel paket gratis tidak ditangguhkan, aplikasi
 dipakai untuk **pencatatan dulu** — psikotes lewat aplikasi ditahan, dan
 kandidat Lolos CV dipindah langsung ke interview. Tombolnya **"Jadwalkan
@@ -5372,6 +5647,10 @@ Lima hal yang jangan diubah tanpa membaca ini:
 
 ##### Tindakan massal: PINDAH saja, tanpa jadwal (23 September 2026)
 
+> **Tidak berlaku lagi sejak 20 Oktober 2026** — `PINDAH_INTERVIEW` dan `pindahKeInterview()` DIBUANG — perpindahannya sekarang otomatis. Lihat "Inbox → Lolos CV
+> (prescreening + SoW) → Psikotes (20 Oktober 2026)". Uraian di bawah adalah
+> riwayat (23 September 2026); alasannya masih berguna.
+
 Tab Lolos CV punya tindakan massal **"Pindahkan ke Interview…"** —
 `action: 'PINDAH_INTERVIEW'`, isinya `pindahKeInterview()`. Yang dikerjakan
 cuma memindahkan orangnya: sesi tanpa tes, **tanpa tanggal, tanpa satu pun
@@ -5390,6 +5669,11 @@ saat menjadwalkan. Syarat masuknya sama dengan jalur berjadwal
 belum punya sesi, dan sudah dipetakan ke lowongan.
 
 ##### WhatsApp ke kandidat lewat TEMPLATE HRD
+
+> **20 Oktober 2026:** bagian ini tetap berlaku untuk **WA undangan interview**.
+> Prescreening, link psikotes, dan kabar penolakan memakai pola baru — template
+> default per lowongan yang boleh disunting sekali pakai atau disimpan (lihat
+> "Jendela kirim & template per lowongan").
 
 `src/app/hrd/_ui/PanelWaInterview.tsx`, muncul sesudah jadwal tersimpan dan
 lewat tombol **"Kirim WA undangan"** di tab Interview. Aturan templatenya

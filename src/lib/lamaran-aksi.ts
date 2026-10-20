@@ -18,7 +18,7 @@
  * alih-alih diseragamkan jadi 400 oleh penangkap error di route.
  */
 
-import { ApplicationStatus, JenisSurat, ReviewAction } from '@prisma/client';
+import { ApplicationStatus, JenisSurat, JenisTautan, ReviewAction } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { createSesiTanpaTes, createTestSession, setJadwalInterview, tandaiUndanganTerkirim } from '@/lib/sessions';
 import { kirimUndanganInterview } from '@/lib/undangan-interview';
@@ -26,6 +26,9 @@ import { kirimUndanganTest } from '@/lib/mailer';
 import { catatKirim } from '@/lib/pengiriman';
 import { cocokkanPosisi, paketLowongan } from '@/lib/posisi';
 import { sebutanPosisi } from '@/lib/lowongan';
+import { paketTahapLowongan } from '@/lib/screening-paket';
+import { bolehKirimPsikotes } from '@/lib/tahap';
+import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
 
 /** Bentuk hasil pengiriman dari `src/lib/mailer.ts`. */
 type HasilKirim =
@@ -168,6 +171,14 @@ export async function terbitkanLinkTes(args: {
    * `tandaiLolosCv()`.
    */
   telepon?: string | null;
+  /**
+   * Lewati gerbang Lolos CV (20 Oktober 2026). HANYA untuk formulir Input
+   * lamaran yang memasukkan kandidat langsung di tahap Psikotes: di sana HRD
+   * menyatakan tahap sebelumnya sudah diproses di luar aplikasi, dan catatan
+   * lamaran memuat penandanya (`catatanMasuk()`). Tombol mana pun di Progress
+   * rekrutmen TIDAK boleh mengirimnya.
+   */
+  lewatiGerbang?: boolean;
 }): Promise<HasilLinkTes> {
   const lamaran = await prisma.application.findUnique({ where: { id: args.lamaranId } });
   if (!lamaran) throw new AksiLamaranError('Lamaran tidak ditemukan.', 404);
@@ -211,6 +222,39 @@ export async function terbitkanLinkTes(args: {
    * pendek — ia sesi yang tidak bisa diselesaikan siapa pun, dan kandidatnya
    * tersangkut di halaman yang tidak punya tombol lanjut.
    */
+  /**
+   * GERBANG LOLOS CV (20 Oktober 2026, keputusan HRD bagian 4). Link psikotes
+   * hanya boleh terbit kalau prescreening sudah diputuskan LANJUT, atau
+   * lowongannya memang tanpa prescreening DAN tanpa SoW. Dijaga di SINI, bukan
+   * cuma dengan menyembunyikan tombolnya: panggilan langsung ke API tidak
+   * melewati tombol mana pun, dan link yang terbit melewati gerbang ini
+   * memindahkan orangnya ke Psikotes tanpa pernah menerima SoW-nya.
+   *
+   * Aturannya `bolehKirimPsikotes()` — fungsi yang sama dengan yang dibaca
+   * layar, supaya tombol yang muncul tidak pernah ditolak dengan alasan yang
+   * tidak disebut layar.
+   */
+  if (!args.lewatiGerbang) {
+    const [paketTahap, tautan] = await Promise.all([
+      paketTahapLowongan(positionId),
+      prisma.screeningSubmission.findMany({
+        where: { applicationId: lamaran.id, jenis: { in: [JenisTautan.PRESCREENING, JenisTautan.FORM] } },
+        orderBy: { createdAt: 'desc' },
+        select: { jenis: true, hasilTinjauan: true },
+      }),
+    ]);
+    const pre = tautan.find((t) => t.jenis === JenisTautan.PRESCREENING) ?? null;
+    const form = tautan.find((t) => t.jenis === JenisTautan.FORM) ?? null;
+    if (!bolehKirimPsikotes({ paket: paketTahap, prescreening: pre, formKandidat: form })) {
+      throw new AksiLamaranError(
+        pre === null
+          ? 'Lowongan ini memakai SoW/prescreening, dan tautannya belum dikirim ke kandidat ini. Kirim prescreening dari tab Lolos CV dulu — link psikotes baru bisa diterbitkan setelah jawabannya diputuskan lanjut.'
+          : 'Jawaban prescreening kandidat ini belum diputuskan lanjut. Tinjau jawabannya di tab Lolos CV dulu — link psikotes baru bisa diterbitkan setelah diputuskan "Lanjut ke psikotes".',
+        409,
+      );
+    }
+  }
+
   let kodeTes = args.testCodes ?? [];
   if (kodeTes.length === 0) {
     if (!positionId) {
@@ -379,61 +423,24 @@ export type HasilInterviewLangsung = {
  *   yang gagal masuk "Surat belum terkirim".
  */
 /**
- * Memindahkan satu lamaran Lolos CV ke tab INTERVIEW, TANPA jadwal dan TANPA
- * surat apa pun (23 September 2026, keputusan HRD — untuk tindakan massal).
- *
- * Jadwal interview berbeda tiap orang, jadi jalur massal tidak boleh
- * menetapkannya: satu tanggal yang dikenakan ke dua belas orang berarti dua
- * belas undangan untuk jam yang sama. Yang dikerjakan di sini cuma memindahkan
- * orangnya; jadwalnya diisi satu per satu lewat "Atur jadwal & kirim" di tab
- * Interview, dan di situlah emailnya berangkat.
- *
- * User lowongan DISIMPAN SEKARANG sebagai tamu undangan, walau belum ada yang
- * dikirim — supaya layar penjadwalan nanti sudah membawa daftarnya.
+ * `pindahKeInterview()` DIBUANG (20 Oktober 2026). Ia memindahkan kandidat Lolos
+ * CV ke tab Interview tanpa psikotes lewat tindakan massal (23 September 2026).
+ * Sekarang perpindahan itu OTOMATIS: lowongan tanpa paket psikotes melewati
+ * tahap itu dengan sendirinya (`tahap.ts`, keputusan HRD bagian 2), jadi tidak
+ * ada lagi yang perlu dipindahkan tangan. Sesi tanpa tes yang sudah terbentuk
+ * lewatnya tetap terbaca benar.
  */
-export async function pindahKeInterview(args: {
-  lamaranId: string;
-  olehId: string;
-}): Promise<{ sessionId: string }> {
-  const lamaran = await siapkanPindahInterview(args.lamaranId);
-  const users = await prisma.positionUser.findMany({
-    where: { positionId: lamaran.positionId, isActive: true },
-    select: { email: true },
-  });
 
-  const sesi = await createSesiTanpaTes({
-    invitedEmail: lamaran.applicantEmail,
-    positionId: lamaran.positionId,
-    createdById: args.olehId,
-    catatan: 'Dipindah ke interview dari Lolos CV, tanpa psikotes.',
-    tamu: users.map((u) => u.email.toLowerCase().trim()),
-  });
-
-  await prisma.application.update({
-    where: { id: lamaran.id },
-    data: {
-      status: ApplicationStatus.LINKED,
-      testSessionId: sesi.id,
-      handledById: args.olehId,
-      handledAt: new Date(),
-    },
-  });
-
-  await prisma.reviewLog.create({
-    data: {
-      testSessionId: sesi.id,
-      reviewerId: args.olehId,
-      action: ReviewAction.COMMENT,
-      note:
-        'Dipindah dari Lolos CV ke interview tanpa psikotes. Jadwal belum diatur, ' +
-        'belum ada surat yang dikirim.',
-    },
-  });
-
-  return { sessionId: sesi.id };
-}
-
-/** Syarat yang sama untuk kedua jalur (berjadwal & massal tanpa jadwal). */
+/**
+ * Syarat menjadwalkan interview untuk kandidat yang BELUM punya sesi.
+ *
+ * Sejak 20 Oktober 2026 jalur ini bukan lagi "lompat dari Lolos CV": kandidat
+ * hanya bisa dijadwalkan di sini kalau tabnya memang sudah terhitung INTERVIEW
+ * — lowongannya tanpa psikotes, dan gerbang Lolos CV serta tes teknisnya sudah
+ * lewat atau tidak dipakai. Kalau tidak dijaga, satu panggilan langsung ke API
+ * melompatkan orang melewati prescreening dan psikotes yang dipakai
+ * lowongannya.
+ */
 async function siapkanPindahInterview(lamaranId: string) {
   const lamaran = await prisma.application.findUnique({ where: { id: lamaranId } });
   if (!lamaran) throw new AksiLamaranError('Lamaran tidak ditemukan.', 404);
@@ -445,6 +452,13 @@ async function siapkanPindahInterview(lamaranId: string) {
   }
   if (lamaran.status !== ApplicationStatus.LOLOS_CV) {
     throw new AksiLamaranError('Hanya kandidat yang sudah lolos CV yang bisa langsung dijadwalkan interview.', 409);
+  }
+  const posisiTab = await bacaTabSatuLamaran(lamaran.id);
+  if (posisiTab?.tab !== 'INTERVIEW') {
+    throw new AksiLamaranError(
+      'Kandidat ini belum sampai di tahap interview — lowongannya masih memakai prescreening, psikotes, atau tes teknis yang belum dilewati. Kirim dari tab tempat orangnya sekarang.',
+      409,
+    );
   }
   if (!lamaran.positionId) {
     throw new AksiLamaranError(

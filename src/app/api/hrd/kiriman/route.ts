@@ -1,0 +1,390 @@
+import { NextResponse } from 'next/server';
+import { JenisSurat, JenisTautan, StatusKiriman } from '@prisma/client';
+import { z } from 'zod';
+import { prisma } from '@/lib/prisma';
+import { getApiHrdUser } from '@/lib/guards';
+import { sebutanPosisi } from '@/lib/lowongan';
+import { bacaNomor } from '@/lib/whatsapp';
+import { pasangTautan } from '@/lib/naskah-undangan';
+import { namaUntukKandidat, sebutanTesHrd } from '@/lib/nama-tes';
+import { paketScreening, pisahPaket } from '@/lib/screening-paket';
+import { paketLowongan } from '@/lib/posisi';
+import { terbitkanTautan } from '@/lib/screening-link';
+import { ScreeningError } from '@/lib/screening-store';
+import { kirimTautanScreening } from '@/lib/mailer';
+import { catatKirim } from '@/lib/pengiriman';
+import { AksiLamaranError, terbitkanLinkTes } from '@/lib/lamaran-aksi';
+import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
+import { bolehKirimPsikotes } from '@/lib/tahap';
+import { emailKandidat, nomorKandidat } from '@/lib/profil-kandidat';
+import {
+  catatKiriman,
+  KirimanError,
+  simpanTemplateLowongan,
+  statusDariHasil,
+  templateUntuk,
+} from '@/lib/kiriman';
+import { isiTemplateKiriman, periksaTemplateKiriman } from '@/lib/template-kiriman';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * Jendela kirim — prescreening, link psikotes, dan kabar penolakan
+ * (20 Oktober 2026, keputusan HRD bagian 6).
+ *
+ * Empat tindakan, dan hanya satu yang benar-benar mengirim:
+ *
+ *   SIAPKAN    baca saja — kandidat, isi tautan per lowongan, template
+ *   TEMPLATE   simpan template default satu lowongan
+ *   KIRIM      SATU kandidat: terbitkan tautannya, lalu email atau siapkan WA
+ *   DIBUKA_WA  catat bahwa HRD membuka WhatsApp (BUKAN "terkirim")
+ *
+ * KIRIM sengaja satu kandidat per permintaan, dipanggil berurutan dari layar —
+ * aturan yang sama dengan tindakan massal lain: kegagalan disebut namanya, dan
+ * tidak ada satu permintaan yang melewati batas umur function.
+ */
+
+const JENIS = z.enum(['PRESCREENING', 'PSIKOTES', 'PENOLAKAN']);
+const SALURAN = z.enum(['EMAIL', 'WHATSAPP']);
+
+const schema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('SIAPKAN'),
+    jenis: JENIS,
+    tahap: z.string().max(40).nullish(),
+    lamaranIds: z.array(z.string().min(1).max(60)).min(1).max(200),
+  }),
+  z.object({
+    action: z.literal('TEMPLATE'),
+    jenis: JENIS,
+    saluran: SALURAN,
+    tahap: z.string().max(40).nullish(),
+    positionId: z.string().min(1).max(60),
+    perihal: z.string().max(300).nullish(),
+    isi: z.string().max(9000),
+  }),
+  z.object({
+    action: z.literal('KIRIM'),
+    jenis: z.enum(['PRESCREENING', 'PSIKOTES']),
+    lamaranId: z.string().min(1).max(60),
+    saluran: SALURAN,
+    validForDays: z.number().int().min(1).max(90).default(7),
+    perihal: z.string().max(300).nullish(),
+    /** Teks BERPENANDA — {{nama}}, {{posisi}}, {{tenggat}} diisi server, {{link}} tetap. */
+    isi: z.string().max(9000),
+  }),
+  z.object({
+    action: z.literal('DIBUKA_WA'),
+    jenis: JENIS,
+    tahap: z.string().max(40).nullish(),
+    lamaranId: z.string().min(1).max(60),
+    tujuan: z.string().max(40),
+    /** Teks yang dibuka, DENGAN {{link}} belum diganti — tautan tidak disimpan. */
+    isi: z.string().max(9000),
+  }),
+]);
+
+const fmtTenggat = (d: Date) =>
+  new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' }).format(d);
+
+export async function POST(req: Request) {
+  const user = await getApiHrdUser();
+  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+
+  const parsed = schema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
+  const body = parsed.data;
+
+  try {
+    switch (body.action) {
+      case 'SIAPKAN':
+        return NextResponse.json({ ok: true, ...(await siapkan(body.jenis, body.tahap ?? null, body.lamaranIds)) });
+
+      case 'TEMPLATE':
+        await simpanTemplateLowongan({
+          jenis: body.jenis,
+          saluran: body.saluran,
+          tahap: body.tahap ?? null,
+          positionId: body.positionId,
+          perihal: body.perihal ?? null,
+          isi: body.isi,
+          olehId: user.id,
+        });
+        return NextResponse.json({ ok: true });
+
+      case 'DIBUKA_WA':
+        await catatKiriman({
+          applicationId: body.lamaranId,
+          jenis: body.jenis,
+          saluran: 'WHATSAPP',
+          tahap: body.tahap ?? null,
+          tujuan: body.tujuan,
+          perihal: null,
+          isi: body.isi,
+          status: StatusKiriman.DIBUKA_WA,
+          olehId: user.id,
+        });
+        return NextResponse.json({ ok: true, pada: new Date().toISOString() });
+
+      case 'KIRIM':
+        return NextResponse.json({ ok: true, ...(await kirimSatu(body, user.id)) });
+    }
+  } catch (error) {
+    if (error instanceof AksiLamaranError) {
+      return NextResponse.json({ message: error.message }, { status: error.status });
+    }
+    if (error instanceof KirimanError || error instanceof ScreeningError) {
+      return NextResponse.json({ message: error.message }, { status: 409 });
+    }
+    const pesan = error instanceof Error ? error.message : 'Tindakan gagal.';
+    return NextResponse.json({ message: pesan }, { status: 400 });
+  }
+}
+
+/** Data satu lamaran untuk jendela kirim. */
+async function bacaLamaran(id: string) {
+  return prisma.application.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      status: true,
+      applicantName: true,
+      applicantEmail: true,
+      phone: true,
+      positionId: true,
+      positionApplied: true,
+      testSessionId: true,
+      position: { select: { id: true, name: true, jabatan: true, posisi: true } },
+      testSession: {
+        select: {
+          invitedEmail: true,
+          candidate: { select: { fullName: true, email: true, phone: true } },
+        },
+      },
+    },
+  });
+}
+
+/**
+ * Bahan jendela kirim — BACA SAJA.
+ *
+ * Per kandidat: nama, alamat & nomor yang benar-benar dipakai (lewat
+ * `emailKandidat()`/`nomorKandidat()`, aturan yang sama dengan surat lain), dan
+ * halangan kalau ada. Per lowongan: isi tautannya dan template email & WA.
+ */
+async function siapkan(jenis: 'PRESCREENING' | 'PSIKOTES' | 'PENOLAKAN', tahap: string | null, ids: string[]) {
+  const kandidat = [];
+  const lowonganIds = new Set<string>();
+  for (const id of ids) {
+    const l = await bacaLamaran(id);
+    if (!l) continue;
+    const posisi = sebutanPosisi(l.position, l.positionApplied).teks;
+    const sesi = l.testSession;
+    const email = (sesi ? emailKandidat(sesi) : null) ?? l.applicantEmail;
+    const nomorMentah = sesi
+      ? nomorKandidat({ ...sesi, applications: [{ phone: l.phone }] })
+      : l.phone;
+    const nomor = bacaNomor(nomorMentah);
+
+    let halangan: string | null = null;
+    if (jenis === 'PRESCREENING') {
+      if (l.testSessionId) halangan = 'Sudah punya link psikotes — prescreening tidak dikirim lagi.';
+    }
+    if (jenis === 'PSIKOTES') {
+      if (l.testSessionId) {
+        halangan = 'Link psikotesnya sudah pernah dibuat. Pakai "Kirim ulang" atau "Lihat link" di barisnya.';
+      } else if (!l.positionId) {
+        halangan = 'Belum terhubung ke lowongan, jadi paket tesnya tidak bisa dibaca.';
+      } else {
+        const t = await bacaTabSatuLamaran(l.id);
+        if (t && !bolehKirimPsikotes(t.lamaran)) {
+          halangan = 'Prescreening/SoW-nya belum diputuskan lanjut.';
+        }
+      }
+    }
+    if (l.positionId) lowonganIds.add(l.positionId);
+    kandidat.push({
+      id: l.id,
+      nama: sesi?.candidate?.fullName ?? l.applicantName ?? '(tanpa nama)',
+      email,
+      nomor: nomor.ok ? { e164: nomor.e164, tampil: nomor.tampil } : null,
+      nomorAlasan: nomor.ok ? null : nomor.alasan,
+      nomorMentah: nomorMentah ?? null,
+      posisi,
+      positionId: l.positionId,
+      halangan,
+    });
+  }
+
+  const lowongan = [];
+  for (const pid of [...lowonganIds, ...(kandidat.some((k) => !k.positionId) ? [null] : [])]) {
+    let isiTautan: { sow: string | null; prescreening: string[]; dilewati: string[] } | null = null;
+    let paketTes: { kode: string; nama: string; samaran: string; aktif: boolean }[] | null = null;
+    let nama = 'Belum dipetakan';
+    if (pid) {
+      const pos = await prisma.position.findUnique({
+        where: { id: pid },
+        select: { id: true, name: true, jabatan: true, posisi: true },
+      });
+      nama = pos ? sebutanPosisi(pos, null).teks ?? pos.name : nama;
+    }
+    if (jenis === 'PRESCREENING') {
+      const paket = await paketScreening(pid);
+      isiTautan = {
+        sow: paket.naskah ? `${paket.naskah.judul} v${paket.naskah.version ?? '?'}` : null,
+        prescreening: pisahPaket(paket.forms).prescreening.map(
+          (f) => `${f.judul} v${f.version ?? '?'} · ${f.pertanyaan.filter((p) => p.bentuk !== 'JUDUL_BAGIAN').length} soal`,
+        ),
+        dilewati: paket.dilewati,
+      };
+    }
+    if (jenis === 'PSIKOTES' && pid) {
+      const paket = await paketLowongan(pid);
+      paketTes = paket.map((t, i) => ({
+        kode: t.kode,
+        nama: sebutanTesHrd(t.nama, t.kode),
+        samaran: namaUntukKandidat(t.kode, i + 1),
+        aktif: t.aktif,
+      }));
+    }
+    const adaSow = isiTautan ? isiTautan.sow !== null : true;
+    lowongan.push({
+      positionId: pid,
+      nama,
+      isiTautan,
+      paketTes,
+      template: {
+        EMAIL: await templateUntuk({ jenis, saluran: 'EMAIL', tahap, positionId: pid, adaSow }),
+        WHATSAPP: await templateUntuk({ jenis, saluran: 'WHATSAPP', tahap, positionId: pid, adaSow }),
+      },
+    });
+  }
+  return { kandidat, lowongan };
+}
+
+/**
+ * Mengirim ke SATU kandidat: terbitkan tautannya, lalu email atau siapkan WA.
+ *
+ * Template diperiksa SEBELUM tautannya terbit. Kalau sesudahnya, tautan yang
+ * sudah diterbitkan tidak bisa dibatalkan lagi dan yang tertinggal adalah
+ * tautan hidup beserta pesan yang ditolak.
+ */
+async function kirimSatu(
+  b: {
+    jenis: 'PRESCREENING' | 'PSIKOTES';
+    lamaranId: string;
+    saluran: 'EMAIL' | 'WHATSAPP';
+    validForDays: number;
+    perihal?: string | null;
+    isi: string;
+  },
+  olehId: string,
+) {
+  const masalah = periksaTemplateKiriman({
+    jenis: b.jenis,
+    saluran: b.saluran,
+    perihal: b.perihal ?? null,
+    isi: b.isi,
+  });
+  if (masalah.length > 0) throw new KirimanError(masalah.join(' '));
+
+  const l = await bacaLamaran(b.lamaranId);
+  if (!l) throw new KirimanError('Lamaran tidak ditemukan.');
+  const nama = l.testSession?.candidate?.fullName ?? l.applicantName ?? null;
+  const posisi = sebutanPosisi(l.position, l.positionApplied).teks;
+  const nomor = bacaNomor(l.phone);
+  if (b.saluran === 'WHATSAPP' && !nomor.ok) throw new KirimanError(nomor.alasan);
+
+  if (b.jenis === 'PRESCREENING') {
+    if (l.testSessionId) throw new KirimanError('Kandidat ini sudah punya link psikotes.');
+    if (l.status !== 'LOLOS_CV') throw new KirimanError('Prescreening hanya dikirim ke kandidat di tahap Lolos CV.');
+
+    const hasil = await terbitkanTautan({
+      applicationId: l.id,
+      positionId: l.positionId,
+      nama: l.applicantName,
+      email: l.applicantEmail,
+      telepon: l.phone,
+      validForDays: b.validForDays,
+      olehId,
+      jenis: JenisTautan.PRESCREENING,
+    });
+    const terisi = isiTemplateKiriman(b.isi, { nama, posisi, tenggat: fmtTenggat(hasil.expiresAt) });
+    const perihal = b.perihal
+      ? isiTemplateKiriman(b.perihal, { nama, posisi, tenggat: fmtTenggat(hasil.expiresAt) }).teks
+      : null;
+
+    if (b.saluran === 'EMAIL') {
+      const email = await kirimTautanScreening({
+        ke: l.applicantEmail,
+        nama: l.applicantName,
+        posisi,
+        link: hasil.link,
+        berlakuSampai: hasil.expiresAt,
+        naskah: { perihal: perihal ?? '', teks: terisi.teks },
+      });
+      await catatKirim({
+        jenis: JenisSurat.TAUTAN_SCREENING,
+        sasaranId: hasil.id,
+        tujuan: l.applicantEmail,
+        hasil: email,
+        applicationId: l.id,
+      });
+      await catatKiriman({
+        applicationId: l.id,
+        jenis: 'PRESCREENING',
+        saluran: 'EMAIL',
+        tujuan: l.applicantEmail,
+        perihal,
+        isi: terisi.teks,
+        status: statusDariHasil(email),
+        olehId,
+        screeningId: hasil.id,
+      });
+      return { email, tujuan: l.applicantEmail };
+    }
+    // WhatsApp: tidak ada yang dikirim di sini. Tautan dan teksnya kembali ke
+    // layar; "Dibuka" baru dicatat saat tombolnya ditekan.
+    return {
+      wa: { e164: nomor.ok ? nomor.e164 : '', tampil: nomor.ok ? nomor.tampil : '', teks: pasangTautan(terisi.teks, hasil.link), teksBerpenanda: terisi.teks },
+    };
+  }
+
+  // ---- PSIKOTES ----
+  // Isinya diisi lebih dulu (nama & posisi), {{link}} tetap — `terbitkanLinkTes()`
+  // yang memasang tautannya. Gerbang Lolos CV dijaga di sana.
+  const terisi = isiTemplateKiriman(b.isi, { nama, posisi });
+  const perihal = b.perihal ? isiTemplateKiriman(b.perihal, { nama, posisi }).teks : null;
+  const hasil = await terbitkanLinkTes({
+    lamaranId: l.id,
+    olehId,
+    validForDays: b.validForDays,
+    kirimEmail: b.saluran === 'EMAIL',
+    pesan: terisi.teks,
+    perihal,
+    ...(b.saluran === 'WHATSAPP' ? { telepon: l.phone } : {}),
+  });
+  if (b.saluran === 'EMAIL') {
+    const tujuan = l.applicantEmail;
+    await catatKiriman({
+      applicationId: l.id,
+      jenis: 'PSIKOTES',
+      saluran: 'EMAIL',
+      tujuan,
+      perihal,
+      isi: terisi.teks,
+      status: hasil.email ? statusDariHasil(hasil.email) : StatusKiriman.GAGAL,
+      olehId,
+      testSessionId: hasil.sessionId,
+    });
+    return { email: hasil.email, tujuan };
+  }
+  return {
+    wa: {
+      e164: nomor.ok ? nomor.e164 : '',
+      tampil: nomor.ok ? nomor.tampil : '',
+      teks: pasangTautan(terisi.teks, hasil.link),
+      teksBerpenanda: terisi.teks,
+    },
+  };
+}

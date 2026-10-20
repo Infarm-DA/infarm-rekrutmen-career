@@ -31,7 +31,9 @@ const schema = z.discriminatedUnion('action', [
     // zod: aturannya bergantung pada isi kolom lain.
     jenisId: z.string().min(1).max(60).nullish(),
     judul: z.string().max(200).optional(),
-    ujian: z.boolean().default(false),
+    // Peran form (20 Oktober 2026 — menggantikan `ujian: boolean`). Bawaannya
+    // FORM supaya pemanggil lama tidak berubah perilakunya.
+    peran: z.enum(['FORM', 'UJIAN', 'PRESCREENING']).default('FORM'),
   }),
   z.object({ action: z.literal('VERSI'), akarId: z.string().min(1).max(60) }),
 ]);
@@ -49,7 +51,7 @@ export async function POST(req: Request) {
         ? await buatForm(user.id, {
             jenisId: parsed.data.jenisId ?? null,
             judul: parsed.data.judul,
-            ujian: parsed.data.ujian,
+            peran: parsed.data.peran,
           })
         : await buatDrafForm(parsed.data.akarId, user.id);
     return NextResponse.json({ ok: true, id: form.id });

@@ -1,6 +1,7 @@
 import nodemailer from 'nodemailer';
 import { naskahUndanganTesEmail, pasangTautan, PERIHAL_UNDANGAN_TES } from './naskah-undangan';
 import { penolakanAktif, readSmtpEnv } from './env';
+import { naskahPenolakan, naskahScreeningEmail } from './template-kiriman';
 import { buatIcs, tulisWaktuWib } from './kalender';
 import { suratHtml } from './surat-html';
 
@@ -217,43 +218,34 @@ export async function kirimTautanScreening(args: {
    * lalu mengira tautannya rusak.
    */
   adaNaskah?: boolean;
+  /**
+   * Naskah yang sudah ditinjau HRD di jendela kirim (20 Oktober 2026), dengan
+   * `{{link}}` belum diganti. Kosong = template umum (`naskahScreeningEmail()`).
+   */
+  naskah?: { perihal: string; teks: string } | null;
 }): Promise<HasilKirim> {
-  const sapaan = args.nama?.trim() ? `Yth. ${args.nama.trim()},` : 'Yth. Bapak/Ibu,';
-  const posisi = args.posisi?.trim() ? ` untuk posisi ${args.posisi.trim()}` : '';
   const batas = new Intl.DateTimeFormat('id-ID', {
     dateStyle: 'full',
     timeStyle: 'short',
     timeZone: 'Asia/Jakarta',
   }).format(args.berlakuSampai);
 
+  if (args.naskah) {
+    return kirim({ ke: args.ke, perihal: args.naskah.perihal, teks: pasangTautan(args.naskah.teks, args.link) });
+  }
+
+  // Isinya pindah ke `template-kiriman.ts` (20 Oktober 2026) supaya bisa jadi
+  // template umum jendela kirim tanpa disalin.
   return kirim({
     ke: args.ke,
-    perihal:
-      args.adaNaskah === false
-        ? 'Form Screening — Infarm'
-        : 'Perjanjian Awal & Form Screening — Infarm',
-    teks: [
-      sapaan,
-      '',
-      `Terima kasih atas lamaran yang Bapak/Ibu kirimkan${posisi} ke Infarm. Lamaran Bapak/Ibu sudah kami baca, dan kami ingin melanjutkan ke tahap berikutnya.`,
-      '',
-      args.adaNaskah === false
-        ? 'Mohon luangkan waktu untuk mengisi beberapa pertanyaan singkat pada tautan berikut:'
-        : 'Mohon luangkan waktu untuk membaca perjanjian awal kerja dan mengisi beberapa pertanyaan singkat pada tautan berikut:',
-      '',
-      args.link,
-      '',
-      `Tautan berlaku sampai ${batas} WIB.`,
-      '',
-      'Setelah jawaban Bapak/Ibu masuk, tim kami akan meninjaunya dan mengabari langkah selanjutnya lewat email ini.',
-      '',
-      'Tautan ini khusus untuk Bapak/Ibu, mohon tidak dibagikan.',
-      '',
-      'Apabila tautan tidak dapat dibuka, silakan balas email ini.',
-      '',
-      'Hormat kami,',
-      'Tim Rekrutmen Infarm',
-    ].join('\n'),
+    perihal: args.adaNaskah === false ? 'Form Screening — Infarm' : 'SoW & Form Screening — Infarm',
+    teks: naskahScreeningEmail({
+      nama: args.nama,
+      posisi: args.posisi,
+      tautan: args.link,
+      berlakuSampai: batas,
+      adaNaskah: args.adaNaskah,
+    }),
   });
 }
 /**
@@ -273,6 +265,11 @@ export async function kirimPenolakan(args: {
   nama: string | null;
   /** Tahap saat pelamar tidak dilanjutkan — mengubah satu kalimat di surat. */
   tahap: 'SCREENING' | 'TEST';
+  /**
+   * Naskah yang sudah ditinjau HRD di jendela kirim (20 Oktober 2026), penanda
+   * sudah diisi. Kosong = template umum (`naskahPenolakan()`).
+   */
+  naskah?: { perihal: string; teks: string } | null;
 }): Promise<HasilKirim> {
   if (!penolakanAktif()) {
     return {
@@ -284,29 +281,16 @@ export async function kirimPenolakan(args: {
     };
   }
 
-  const sapaan = args.nama ? `Yth. ${args.nama},` : 'Yth. Bapak/Ibu,';
-  const tahapKalimat =
-    args.tahap === 'SCREENING'
-      ? 'Setelah menelaah berkas lamaran yang Bapak/Ibu kirimkan,'
-      : 'Setelah menelaah hasil tes yang Bapak/Ibu kerjakan,';
+  if (args.naskah) {
+    return kirim({ ke: args.ke, perihal: args.naskah.perihal, teks: args.naskah.teks });
+  }
 
+  // Isinya pindah ke `template-kiriman.ts` (20 Oktober 2026) — lihat
+  // `naskahPenolakan()`.
   return kirim({
     ke: args.ke,
     perihal: 'Pemberitahuan Hasil Seleksi — Infarm',
-    teks: [
-      sapaan,
-      '',
-      'Terima kasih atas minat dan waktu yang Bapak/Ibu berikan dalam proses rekrutmen di Infarm.',
-      '',
-      `${tahapKalimat} kami belum dapat melanjutkan proses seleksi Bapak/Ibu untuk posisi yang dilamar saat ini.`,
-      '',
-      'Keputusan ini tidak mengurangi penghargaan kami terhadap kemampuan dan pengalaman Bapak/Ibu. Data Bapak/Ibu tetap kami simpan, dan kami akan menghubungi kembali apabila ada posisi yang sesuai di kemudian hari.',
-      '',
-      'Kami mengucapkan terima kasih dan selamat berkarya.',
-      '',
-      'Hormat kami,',
-      'Tim Rekrutmen Infarm',
-    ].join('\n'),
+    teks: naskahPenolakan({ nama: args.nama, tahap: args.tahap }),
   });
 }
 

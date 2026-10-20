@@ -17,6 +17,8 @@ export type BarisPemetaan = {
   formIds: string[];
   /** Ujian tulis yang dipasang di lowongan ini, urut. Boleh kosong. */
   ujianIds: string[];
+  /** Prescreening yang dikirim di tahap Lolos CV, urut. Boleh kosong (20 Oktober 2026). */
+  prescreeningIds: string[];
   /** Kode tes, URUT sesuai urutan pengerjaan. */
   testCodes: string[];
 };
@@ -54,6 +56,18 @@ const geserKecil =
 /**
  * Memetakan satu lowongan ke naskah, form, dan paket tesnya.
  *
+ * **Empat kiriman sejak 20 Oktober 2026**, urut sesuai corongnya:
+ *
+ *   1. Lolos CV       — SoW + prescreening (satu tautan)
+ *   2. Psikotes       — paket tes
+ *   3. Tes teknis     — ujian tulis
+ *   4. Interview      — form data diri, ikut undangan interview
+ *
+ * SoW (nama baru "naskah ketentuan") pindah dari kiriman form data diri ke
+ * kiriman pertama — keputusan HRD, `docs/keputusan-alur-ui-2026-10.md`.
+ * Kiriman yang dikosongkan berarti tahapnya DILEWATI otomatis untuk kandidat
+ * lowongan ini (lihat `tahap.ts`), dan ringkasan di kanan menyebutkannya.
+ *
  * Ditaruh di halaman Dokumen & Form, bukan di halaman Lowongan, karena yang
  * dikerjakan di sini adalah **memilih dari pustaka** — dan pustakanya ada di
  * halaman ini. Sebelumnya pemilihan itu menempel pada editor rincian lowongan,
@@ -80,12 +94,14 @@ export default function PemetaanManager({
   pilihanNaskah,
   pilihanForm,
   pilihanUjian,
+  pilihanPrescreening,
   pilihanTest,
 }: {
   lowongan: BarisPemetaan[];
   pilihanNaskah: PilihanDokumen[];
   pilihanForm: PilihanDokumen[];
   pilihanUjian: PilihanDokumen[];
+  pilihanPrescreening: PilihanDokumen[];
   pilihanTest: PilihanTest[];
 }) {
   const router = useRouter();
@@ -99,7 +115,16 @@ export default function PemetaanManager({
   // lowongan sebelum memutuskan, dan pilihan yang hilang begitu chip lain
   // ditekan berarti pekerjaan yang harus diulang tanpa ada yang memberitahunya.
   const [draf, setDraf] = useState<
-    Record<string, { naskahId: string; formIds: string[]; ujianIds: string[]; testCodes: string[] }>
+    Record<
+      string,
+      {
+        naskahId: string;
+        formIds: string[];
+        ujianIds: string[];
+        prescreeningIds: string[];
+        testCodes: string[];
+      }
+    >
   >({});
 
   const terpilih = lowongan.find((l) => l.id === pilihId) ?? null;
@@ -109,6 +134,7 @@ export default function PemetaanManager({
         naskahId: terpilih.naskahId ?? '',
         formIds: terpilih.formIds,
         ujianIds: terpilih.ujianIds,
+        prescreeningIds: terpilih.prescreeningIds,
         testCodes: terpilih.testCodes,
       }
     : null;
@@ -119,6 +145,7 @@ export default function PemetaanManager({
     (isi.naskahId !== (terpilih.naskahId ?? '') ||
       isi.formIds.join('|') !== terpilih.formIds.join('|') ||
       isi.ujianIds.join('|') !== terpilih.ujianIds.join('|') ||
+      isi.prescreeningIds.join('|') !== terpilih.prescreeningIds.join('|') ||
       isi.testCodes.join('|') !== terpilih.testCodes.join('|'));
 
   const tersaring = useMemo(() => {
@@ -137,6 +164,7 @@ export default function PemetaanManager({
       naskahId: string;
       formIds: string[];
       ujianIds: string[];
+      prescreeningIds: string[];
       testCodes: string[];
     }>,
   ) {
@@ -190,6 +218,7 @@ export default function PemetaanManager({
       naskahId: isi.naskahId || null,
       formIds: isi.formIds,
       ujianIds: isi.ujianIds,
+      prescreeningIds: isi.prescreeningIds,
     });
     setBusy(false);
     if (!okScreening) return;
@@ -270,7 +299,7 @@ export default function PemetaanManager({
           )}
 
           <p className="mt-3 text-[11px] text-zinc-400">
-            <strong>⚠</strong> belum memilih naskah — tautan screeningnya akan ditolak.{' '}
+            <strong>⚠</strong> SoW dipilih tapi belum terbit — tautannya terbit tanpa SoW.{' '}
             <strong>•</strong> ada perubahan yang belum disimpan.
           </p>
         </div>
@@ -289,13 +318,121 @@ export default function PemetaanManager({
               </p>
             )}
 
-            {/* ===== KIRIMAN 1 ===== */}
+            {/* ===== KIRIMAN 1 — Lolos CV (20 Oktober 2026) ===== */}
             <section className="rounded-xl border border-zinc-200 bg-white">
               <div className="flex items-start gap-3 border-b border-zinc-100 bg-zinc-50/70 px-4 py-3">
                 <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-brand-600 text-[11px] font-bold tabular-nums text-white">1</span>
                 <div>
+                  <p className="text-[13px] font-bold text-zinc-900">Link prescreening + SoW</p>
+                  <p className="mt-0.5 text-[11px] text-zinc-500">Dikirim dari tab Lolos CV — satu tautan berisi keduanya</p>
+                </div>
+              </div>
+              <div className="space-y-5 p-4">
+            {/* SoW */}
+            <div>
+              <p className={labelIsian}>SoW</p>
+              <p className={catatan}>
+                Ketentuan kerja yang dibaca kandidat di akhir tautan prescreening, lalu disetujui
+                atau tidak. <strong>Satu</strong> per lowongan, dan <strong>boleh kosong</strong>.
+              </p>
+              <select
+                value={isi.naskahId}
+                onChange={(e) => ubah({ naskahId: e.target.value })}
+                aria-label="SoW"
+                className={`mt-2 ${kotakIsian} font-semibold text-zinc-700`}
+              >
+                <option value="">— belum dipilih —</option>
+                {pilihanNaskah.map((n) => (
+                  <option key={n.akarId} value={n.akarId}>
+                    {n.judul}
+                    {n.versiAktif === null ? ' (belum terbit)' : ` (v${n.versiAktif} berlaku)`}
+                  </option>
+                ))}
+              </select>
+
+              {pilihanNaskah.length === 0 && (
+                <p className={kotakAmber}>
+                  Pustaka SoW masih kosong. Susun satu di tab <strong>SoW</strong> lebih dulu.
+                </p>
+              )}
+
+              {/* Tanpa naskah BUKAN peringatan lagi (28 Agustus 2026): sebagian
+                  lowongan memang tidak memakai naskah ketentuan, dan tautannya
+                  tetap terbit. Kotak amber pada keadaan yang disengaja cuma
+                  membuat orang berhenti membaca kotak amber. */}
+              {isi.naskahId === '' && (
+                <p className={catatan}>
+                  Boleh <strong>dikosongkan</strong>. Kalau prescreening juga kosong, tahap Lolos CV
+                  dilewati — kandidat lowongan ini langsung tampil di tab Psikotes.
+                </p>
+              )}
+
+              {naskahDipilih && naskahDipilih.versiAktif === null && (
+                <p className={kotakAmber}>
+                  Naskah ini <strong>belum punya versi yang terbit</strong> — masih draf, dan draf
+                  tidak bisa dibuka kandidat mana pun. Terbitkan dulu di tab <strong>SoW</strong>.
+                </p>
+              )}
+            </div>
+
+
+            {/* Prescreening */}
+            <div>
+              <p className={labelIsian}>Prescreening (boleh beberapa, urut)</p>
+              <p className={catatan}>
+                Tes awal sebelum psikotes. Boleh <strong>kosong</strong> — lowongan yang memakai SoW
+                tanpa prescreening tetap mengirim tautan berisi SoW saja.
+              </p>
+
+              {pilihanPrescreening.length === 0 ? (
+                <p className={kotakKosong}>
+                  Pustaka prescreening masih kosong. Susun dulu di tab <strong>Prescreening</strong>{' '}
+                  kalau lowongan ini memang perlu tes awal.
+                </p>
+              ) : (
+                <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {pilihanPrescreening.map((f) => {
+                    const urutan = isi.prescreeningIds.indexOf(f.akarId);
+                    const dicentang = urutan >= 0;
+                    return (
+                      <KartuPilih
+                        key={f.akarId}
+                        dicentang={dicentang}
+                        urutan={urutan}
+                        total={isi.prescreeningIds.length}
+                        judul={f.judul}
+                        keterangan={
+                          f.versiAktif === null
+                            ? 'belum terbit — akan dilewati'
+                            : `v${f.versiAktif} berlaku`
+                        }
+                        peringatan={f.versiAktif === null}
+                        onToggle={() =>
+                          ubah({
+                            prescreeningIds: dicentang
+                              ? isi.prescreeningIds.filter((x) => x !== f.akarId)
+                              : [...isi.prescreeningIds, f.akarId],
+                          })
+                        }
+                        onGeser={(arah) =>
+                          ubah({ prescreeningIds: geser(isi.prescreeningIds, urutan, urutan + arah) })
+                        }
+                      />
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+              </div>
+            </section>
+
+            {/* ===== KIRIMAN 2 — Psikotes ===== */}
+            <section className="rounded-xl border border-zinc-200 bg-white">
+              <div className="flex items-start gap-3 border-b border-zinc-100 bg-zinc-50/70 px-4 py-3">
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-brand-600 text-[11px] font-bold tabular-nums text-white">2</span>
+                <div>
                   <p className="text-[13px] font-bold text-zinc-900">Link psikotes</p>
-                  <p className="mt-0.5 text-[11px] text-zinc-500">Dikirim saat kandidat ditandai lolos CV</p>
+                  <p className="mt-0.5 text-[11px] text-zinc-500">Dikirim dari tab Psikotes — kosong berarti tahap psikotes dilewati</p>
                 </div>
               </div>
               <div className="space-y-5 p-4">
@@ -304,7 +441,7 @@ export default function PemetaanManager({
               <p className={labelIsian}>Paket tes psikometri</p>
               <p className={catatan}>
                 Tes yang dikerjakan pelamar lowongan ini, beserta urutannya. Tombol{' '}
-                <strong>Kirim link tes</strong> membacanya dari sini dan tidak menanyakannya lagi.
+                <strong>Kirim link psikotes</strong> membacanya dari sini dan tidak menanyakannya lagi.
               </p>
 
               {pilihanTest.length === 0 ? (
@@ -362,10 +499,10 @@ export default function PemetaanManager({
               </div>
             </section>
 
-            {/* ===== KIRIMAN 2 ===== */}
+            {/* ===== KIRIMAN 3 — Tes teknis ===== */}
             <section className="rounded-xl border border-zinc-200 bg-white">
               <div className="flex items-start gap-3 border-b border-zinc-100 bg-zinc-50/70 px-4 py-3">
-                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-brand-600 text-[11px] font-bold tabular-nums text-white">2</span>
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-brand-600 text-[11px] font-bold tabular-nums text-white">3</span>
                 <div>
                   <p className="text-[13px] font-bold text-zinc-900">Link tes teknis</p>
                   <p className="mt-0.5 text-[11px] text-zinc-500">Dikirim setelah kandidat lolos psikotes</p>
@@ -377,8 +514,8 @@ export default function PemetaanManager({
               <p className={labelIsian}>Ujian tulis (boleh beberapa, urut)</p>
               <p className={catatan}>
                 Boleh <strong>kosong</strong> — sebagian besar lowongan memang tidak diuji tertulis,
-                dan kandidatnya tercatat begitu apa adanya. Yang dipasang di sini ikut di{' '}
-                <strong>tautan yang sama</strong> dengan form screening, di bagian paling bawah.
+                dan kandidatnya tercatat begitu apa adanya. Dikirim sebagai tautan tersendiri
+                dari tab Tes teknis.
               </p>
 
               {pilihanUjian.length === 0 ? (
@@ -434,69 +571,19 @@ export default function PemetaanManager({
               </div>
             </section>
 
-            {/* ===== KIRIMAN 3 ===== */}
+            {/* ===== KIRIMAN 4 — Form data diri ===== */}
             <section className="rounded-xl border border-zinc-200 bg-white">
               <div className="flex items-start gap-3 border-b border-zinc-100 bg-zinc-50/70 px-4 py-3">
-                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-brand-600 text-[11px] font-bold tabular-nums text-white">3</span>
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-brand-600 text-[11px] font-bold tabular-nums text-white">4</span>
                 <div>
-                  <p className="text-[13px] font-bold text-zinc-900">Link form kandidat</p>
-                  <p className="mt-0.5 text-[11px] text-zinc-500">Dikirim bersama undangan interview</p>
+                  <p className="text-[13px] font-bold text-zinc-900">Link form data diri</p>
+                  <p className="mt-0.5 text-[11px] text-zinc-500">Dikirim bersama undangan interview — tanpa SoW sejak 20 Oktober 2026</p>
                 </div>
               </div>
               <div className="space-y-5 p-4">
-            {/* 1 · Naskah */}
-            <div>
-              <p className={labelIsian}>Naskah ketentuan</p>
-              <p className={catatan}>
-                Yang disetujui kandidat sebelum tes. <strong>Satu</strong> per lowongan, dan{' '}
-                <strong>boleh kosong</strong>.
-              </p>
-              <select
-                value={isi.naskahId}
-                onChange={(e) => ubah({ naskahId: e.target.value })}
-                aria-label="Naskah ketentuan"
-                className={`mt-2 ${kotakIsian} font-semibold text-zinc-700`}
-              >
-                <option value="">— belum dipilih —</option>
-                {pilihanNaskah.map((n) => (
-                  <option key={n.akarId} value={n.akarId}>
-                    {n.judul}
-                    {n.versiAktif === null ? ' (belum terbit)' : ` (v${n.versiAktif} berlaku)`}
-                  </option>
-                ))}
-              </select>
-
-              {pilihanNaskah.length === 0 && (
-                <p className={kotakAmber}>
-                  Pustaka naskah masih kosong. Susun satu naskah di tab{' '}
-                  <strong>Naskah ketentuan</strong> lebih dulu.
-                </p>
-              )}
-
-              {/* Tanpa naskah BUKAN peringatan lagi (28 Agustus 2026): sebagian
-                  lowongan memang tidak memakai naskah ketentuan, dan tautannya
-                  tetap terbit. Kotak amber pada keadaan yang disengaja cuma
-                  membuat orang berhenti membaca kotak amber. */}
-              {isi.naskahId === '' && (
-                <p className={catatan}>
-                  Boleh <strong>dikosongkan</strong>. Tautan screeningnya tetap terbit — yang
-                  diterima kandidat langsung isian datanya dan formnya, tanpa halaman perjanjian
-                  dan tanpa tombol persetujuan.
-                </p>
-              )}
-
-              {naskahDipilih && naskahDipilih.versiAktif === null && (
-                <p className={kotakAmber}>
-                  Naskah ini <strong>belum punya versi yang terbit</strong> — masih draf, dan draf
-                  tidak bisa dibuka kandidat mana pun. Terbitkan dulu di tab{' '}
-                  <strong>Naskah ketentuan</strong>.
-                </p>
-              )}
-            </div>
-
             {/* 2 · Form */}
             <div>
-              <p className={labelIsian}>2 · Hubungkan form screening (boleh beberapa)</p>
+              <p className={labelIsian}>Form data diri (boleh beberapa)</p>
               <p className={catatan}>
                 Boleh <strong>kosong</strong>: empat isian baku — nama, jenjang jabatan, posisi,
                 email — selalu ikut. Kandidat tetap menerima <strong>satu tautan</strong>; angka di
@@ -505,8 +592,7 @@ export default function PemetaanManager({
 
               {pilihanForm.length === 0 ? (
                 <p className={kotakKosong}>
-                  Pustaka form masih kosong. Tautannya tetap sah — isinya naskah dan empat isian
-                  baku.
+                  Pustaka form masih kosong. Tautannya tetap sah — isinya empat isian baku.
                 </p>
               ) : (
                 <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -600,10 +686,47 @@ export default function PemetaanManager({
             <>
               <dl className="space-y-4 border-t border-white/10 pt-4 text-xs">
                 <div className="space-y-3 border-t border-white/10 pt-3 first:border-t-0 first:pt-0">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-brand-300">Saat lolos CV · link psikotes</p>
-                <Ringkas nomor="1" judul={`Paket tes (${isi.testCodes.length})`}>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-brand-300">Tahap Lolos CV · prescreening + SoW</p>
+                <Ringkas nomor="1" judul="SoW">
+                  {naskahDipilih ? (
+                    <>
+                      {naskahDipilih.judul}
+                      {naskahDipilih.versiAktif === null && (
+                        <span className="text-amber-300"> ⚠ belum terbit</span>
+                      )}
+                    </>
+                  ) : (
+                    <span className="text-white/50">Tanpa SoW.</span>
+                  )}
+                </Ringkas>
+                <Ringkas nomor="1" judul={`Prescreening (${isi.prescreeningIds.length})`}>
+                  {isi.prescreeningIds.length === 0 ? (
+                    <span className="text-white/50">
+                      {naskahDipilih
+                        ? 'Tanpa prescreening — tautannya berisi SoW saja.'
+                        : 'Tanpa prescreening dan tanpa SoW — tahap Lolos CV dilewati.'}
+                    </span>
+                  ) : (
+                    isi.prescreeningIds.map((a, i) => {
+                      const f = pilihanPrescreening.find((x) => x.akarId === a);
+                      return (
+                        <p key={a}>
+                          {i + 1}. {f?.judul ?? a}
+                          {f?.versiAktif === null && (
+                            <span className="text-amber-300"> ⚠ dilewati</span>
+                          )}
+                        </p>
+                      );
+                    })
+                  )}
+                </Ringkas>
+                </div>
+
+                <div className="space-y-3 border-t border-white/10 pt-3 first:border-t-0 first:pt-0">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-brand-300">Tahap Psikotes · link psikotes</p>
+                <Ringkas nomor="2" judul={`Paket tes (${isi.testCodes.length})`}>
                   {isi.testCodes.length === 0 ? (
-                    <span className="text-white/50">Belum ada tes dipilih.</span>
+                    <span className="text-white/50">Tanpa psikotes — tahap ini dilewati.</span>
                   ) : (
                     isi.testCodes.map((k, i) => {
                       const t = pilihanTest.find((x) => x.kode === k);
@@ -620,7 +743,7 @@ export default function PemetaanManager({
 
                 <div className="space-y-3 border-t border-white/10 pt-3 first:border-t-0 first:pt-0">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-brand-300">Setelah lolos psikotes · link tes teknis</p>
-                <Ringkas nomor="2" judul={`Ujian tulis (${isi.ujianIds.length})`}>
+                <Ringkas nomor="3" judul={`Ujian tulis (${isi.ujianIds.length})`}>
                   {isi.ujianIds.length === 0 ? (
                     // Ditulis apa adanya, bukan dikosongkan: "tidak diuji" adalah
                     // keterangan yang dibaca HRD berbulan-bulan kemudian, dan
@@ -643,23 +766,8 @@ export default function PemetaanManager({
                 </div>
 
                 <div className="space-y-3 border-t border-white/10 pt-3 first:border-t-0 first:pt-0">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-brand-300">Bersama undangan interview · link form kandidat</p>
-                <Ringkas nomor="3" judul="Naskah ketentuan">
-                  {naskahDipilih ? (
-                    <>
-                      {naskahDipilih.judul}
-                      {naskahDipilih.versiAktif === null && (
-                        <span className="text-amber-300"> ⚠ belum terbit</span>
-                      )}
-                    </>
-                  ) : (
-                    <span className="text-white/50">
-                      Tanpa naskah — kandidat langsung ke isian dan formnya.
-                    </span>
-                  )}
-                </Ringkas>
-
-                <Ringkas nomor="3" judul={`Form screening (${isi.formIds.length})`}>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-brand-300">Bersama undangan interview · link form data diri</p>
+                <Ringkas nomor="4" judul={`Form data diri (${isi.formIds.length})`}>
                   {isi.formIds.length === 0 ? (
                     <span className="text-white/50">Tidak ada — empat isian baku tetap ikut.</span>
                   ) : (

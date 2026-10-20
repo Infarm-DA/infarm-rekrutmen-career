@@ -53,7 +53,8 @@ export const TAHAP_MASUK: readonly {
 }[] = [
   {
     kunci: 'BELUM_SCREENING',
-    label: 'Belum screening',
+    // Label tab berganti jadi Inbox (20 Oktober 2026); kuncinya tetap.
+    label: 'Inbox',
     keterangan: 'Hanya dicatat. CV-nya belum dibaca siapa pun.',
   },
   {

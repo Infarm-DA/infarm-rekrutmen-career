@@ -71,6 +71,8 @@ export type HasilSesi = {
    * dikerjakan orang terbaca seolah tidak pernah ada, tanpa satu pun error.
    */
   ujianId: string | null;
+  /** Jawaban PRESCREENING (tahap Lolos CV) yang sudah masuk (20 Oktober 2026). */
+  prescreeningId: string | null;
   tes: TesRingkas[];
 };
 
@@ -95,6 +97,11 @@ const TAB_FORM = 'FORM';
  * perlu dibaca sebelum memutuskan.
  */
 const TAB_UJIAN = 'UJIAN';
+/**
+ * Tab Prescreening (20 Oktober 2026, keputusan HRD bagian 5) — paling depan:
+ * itulah jawaban pertama yang dikirim orang ini, sebelum psikotes.
+ */
+const TAB_PRE = 'PRESCREENING';
 
 function waktuWib(iso: string | null): string {
   if (!iso) return '—';
@@ -158,7 +165,9 @@ export default function TinjauHasilTes({
   // HRD lebih dulu memang jawaban tulisannya — angka psikotes dibaca sesudah
   // tahu orang ini melamar dengan alasan apa.
   const [tab, setTab] = useState<string>(
-    hasil.screeningId
+    hasil.prescreeningId
+      ? TAB_PRE
+      : hasil.screeningId
       ? TAB_FORM
       : hasil.ujianId
         ? TAB_UJIAN
@@ -205,8 +214,8 @@ export default function TinjauHasilTes({
    * terbaca jawaban orang di tempat yang salah.
    */
   useEffect(() => {
-    if (tab !== TAB_FORM && tab !== TAB_UJIAN) return;
-    const id = tab === TAB_UJIAN ? hasil.ujianId : hasil.screeningId;
+    if (tab !== TAB_FORM && tab !== TAB_UJIAN && tab !== TAB_PRE) return;
+    const id = tab === TAB_UJIAN ? hasil.ujianId : tab === TAB_PRE ? hasil.prescreeningId : hasil.screeningId;
     if (!id || diminta.current.has(tab)) return;
 
     diminta.current.add(tab);
@@ -237,7 +246,7 @@ export default function TinjauHasilTes({
     return () => {
       batal = true;
     };
-  }, [tab, hasil.screeningId, hasil.ujianId]);
+  }, [tab, hasil.screeningId, hasil.ujianId, hasil.prescreeningId]);
 
   /**
    * Yang ditekan tombolnya. Hanya "Tidak lolos" yang MENGIRIM surat, jadi hanya
@@ -300,6 +309,7 @@ export default function TinjauHasilTes({
     // Masing-masing muncul kalau jawabannya memang MASUK. Tab yang tetap
     // digambar untuk tautan yang belum dijawab cuma mengajak orang membukanya
     // lalu menemukan tidak ada apa-apa.
+    ...(hasil.prescreeningId ? [{ kunci: TAB_PRE, teks: 'Prescreening' }] : []),
     ...(hasil.screeningId ? [{ kunci: TAB_FORM, teks: 'Hasil form' }] : []),
     ...(hasil.ujianId ? [{ kunci: TAB_UJIAN, teks: 'Ujian tulis' }] : []),
     ...hasil.tes.map((t) => ({
@@ -352,7 +362,7 @@ export default function TinjauHasilTes({
 
       {/* -------------------------------------------------- ISI YANG BERGULIR */}
       <div className="min-h-0 flex-1 overflow-y-auto bg-zinc-50 px-6 py-5">
-        {tab === TAB_FORM || tab === TAB_UJIAN ? (
+        {tab === TAB_FORM || tab === TAB_UJIAN || tab === TAB_PRE ? (
           jawabanError ? (
             <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
               {jawabanError}
@@ -361,7 +371,10 @@ export default function TinjauHasilTes({
             // `bagian` tetap disaring walau barisnya sudah jenis yang benar:
             // baris LAMA (sebelum tautannya dipecah) memuat form dan ujian
             // sekaligus, dan tanpa saringan keduanya tertumpuk di satu tab.
-            <IsiJawabanScreening baris={jawaban[tab]} bagian={tab === TAB_UJIAN ? 'UJIAN' : 'FORM'} />
+            <IsiJawabanScreening
+              baris={jawaban[tab]}
+              bagian={tab === TAB_UJIAN ? 'UJIAN' : tab === TAB_PRE ? 'SEMUA' : 'FORM'}
+            />
           ) : memuat === tab ? (
             <p className="py-8 text-center text-isi text-zinc-500">Membaca jawabannya…</p>
           ) : (

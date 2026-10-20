@@ -32,7 +32,7 @@ import { KELAS_ISIAN } from './Isian';
  */
 
 const hasilLabel: Record<'LANJUT' | 'CADANGAN' | 'TIDAK_LOLOS', { text: string; cls: string }> = {
-  LANJUT: { text: 'Lanjut ke tes', cls: 'bg-brand-100 text-brand-800' },
+  LANJUT: { text: 'Lanjut', cls: 'bg-brand-100 text-brand-800' },
   CADANGAN: { text: 'Cadangan', cls: 'bg-soil-100 text-soil-600' },
   TIDAK_LOLOS: { text: 'Tidak lolos', cls: 'bg-zinc-100 text-zinc-600' },
 };
@@ -43,16 +43,30 @@ export default function TinjauJawaban({
   baris,
   tutup,
   selesai,
+  labelLanjut,
 }: {
   baris: BarisJawaban;
+  /**
+   * Tulisan tombol lanjut, menurut tahap BERIKUTNYA dalam pemetaan lowongan
+   * (20 Oktober 2026) — "Lanjut ke psikotes", "Lanjut ke tes teknis", atau
+   * "Lanjut ke interview". Dihitung pemanggilnya lewat `tujuanSetelahLolosCv()`,
+   * aturan yang sama dengan tab tujuan orangnya.
+   */
+  labelLanjut?: string;
   /** Menutup jendelanya dari tombol silang di kepala. */
   tutup: () => void;
   /** Dipanggil setelah keputusan tersimpan, supaya pemanggilnya menyegarkan. */
   selesai: (kabar: string) => void;
 }) {
   const b = baris;
-  const adaUjian = b.status === 'SETUJU' && b.pertanyaan.some((p) => p.ujian);
+  const adaUjian = b.berjawaban && b.pertanyaan.some((p) => p.ujian);
+  const tulisanLanjut =
+    labelLanjut ??
+    (b.jenis === 'PRESCREENING' ? 'Lanjut ke psikotes' : b.jenis === 'UJIAN' ? 'Lanjut ke interview' : 'Lanjutkan');
   const [catatan, setCatatan] = useState(b.tinjauan?.catatan ?? '');
+  // Catatan WAJIB untuk Tidak lolos (keputusan HRD 20 Oktober 2026, bagian 4).
+  // Dijaga di server juga.
+  const catatanKosong = catatan.trim() === '';
   const [sibuk, setSibuk] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function tinjau(hasil: 'LANJUT' | 'CADANGAN' | 'TIDAK_LOLOS') {
@@ -77,7 +91,7 @@ export default function TinjauJawaban({
           // mengirim surat adalah tindakan yang tidak bisa ditarik, dan
           // menggabungkannya dengan keputusan meninjau berarti ada email yang
           // meninggalkan server sebelum HRD sempat memeriksa daftarnya.
-          'Ditandai lanjut. Orangnya pindah ke tab “Siap kirim tes” — belum ada yang dikirim.'
+          'Ditandai lanjut. Orangnya pindah ke tahap berikutnya — belum ada yang dikirim.'
         : hasil === 'CADANGAN'
           ? 'Ditandai cadangan. Belum ada yang dikirim.'
           : 'Ditandai tidak lolos. Tidak ada surat yang dikirim dari sini.',
@@ -112,7 +126,13 @@ export default function TinjauJawaban({
         tutup={tutup}
         keterangan={
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span>Jawaban form screening</span>
+            <span>
+              {b.jenis === 'PRESCREENING'
+                ? 'Jawaban prescreening'
+                : b.jenis === 'UJIAN'
+                  ? 'Jawaban tes teknis'
+                  : 'Jawaban form'}
+            </span>
             <span>
               · {posisiBaris} · {b.diisi.email ?? b.dikirimKe.email ?? '—'}
               {b.dikirimKe.telepon && ` · ${b.dikirimKe.telepon}`}
@@ -170,10 +190,10 @@ export default function TinjauJawaban({
           </p>
         )}
 
-        {b.status === 'SETUJU' ? (
+        {b.berjawaban ? (
           <>
             <label className="mb-1.5 block text-label font-semibold uppercase tracking-label text-soil" htmlFor="catatan-tinjau">
-              Catatan <span className="font-normal text-zinc-500">(boleh kosong)</span>
+              Catatan <span className="font-normal text-zinc-500">(wajib untuk Tidak lolos)</span>
             </label>
             <input
               id="catatan-tinjau"
@@ -184,9 +204,9 @@ export default function TinjauJawaban({
               className={`${KELAS_ISIAN} w-full`}
             />
             <p className="mt-2 text-meta text-zinc-500">
-              Catatan ini <strong>tidak ikut dikirim ke kandidat</strong>. Keputusan di sini tidak
-              mengirim surat dan <strong>tidak membuat link tes</strong> — yang lanjut pindah ke tab
-              “Siap kirim tes”, dan pengirimannya satu langkah tersendiri di sana.
+              Catatan ini <strong>tidak pernah sampai ke kandidat</strong>. Keputusan di sini tidak
+              mengirim surat — <strong>“Lanjut” hanya memindahkan</strong> kandidat ke tab
+              berikutnya, dan pengirimannya satu langkah tersendiri di sana.
             </p>
 
             {/* Ketiganya berlatar penuh, bukan dua bergaris tepi seperti
@@ -198,7 +218,8 @@ export default function TinjauJawaban({
             <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
               <button
                 onClick={() => tinjau('TIDAK_LOLOS')}
-                disabled={sibuk}
+                disabled={sibuk || catatanKosong}
+                title={catatanKosong ? 'Isi catatan dulu — wajib untuk Tidak lolos.' : undefined}
                 className={kelasTombol('bahaya', 'sedang')}
               >
                 Tidak lolos
@@ -215,14 +236,14 @@ export default function TinjauJawaban({
                 disabled={sibuk}
                 className={kelasTombol('utama', 'sedang')}
               >
-                Lanjutkan psikotes
+                {tulisanLanjut}
               </button>
             </div>
           </>
         ) : (
           <p className="text-isi text-zinc-600">
             {b.status === 'TIDAK_BERSEDIA'
-              ? 'Kandidat ini menyatakan tidak bersedia, jadi tidak ada jawaban yang perlu ditinjau.'
+              ? 'Kandidat ini menyatakan tidak bersedia tanpa mengirim jawaban, jadi tidak ada yang perlu ditinjau.'
               : 'Kandidat ini belum mengisi formnya. Tunggu jawabannya masuk dulu.'}
           </p>
         )}

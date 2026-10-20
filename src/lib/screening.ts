@@ -127,9 +127,43 @@ export const BENTUK_UJIAN: BentukJawaban[] = [
   'JUDUL_BAGIAN',
 ];
 
-/** Bentuk yang ditawarkan penyusun, menurut jenis pustakanya. */
-export function bentukTersedia(ujian: boolean): BentukJawaban[] {
-  return ujian ? BENTUK_UJIAN : SEMUA_BENTUK;
+/**
+ * Tempat sebuah form dikirim (20 Oktober 2026) — cermin `PeranForm` di skema.
+ *
+ * Ditulis ulang sebagai tipe teks, bukan diimpor dari `@prisma/client`: berkas
+ * ini dipakai komponen `'use client'`, dan yang dibutuhkan di sana cuma tiga
+ * kata ini.
+ */
+export type PeranForm = 'FORM' | 'UJIAN' | 'PRESCREENING';
+
+export const SEMUA_PERAN: PeranForm[] = ['FORM', 'UJIAN', 'PRESCREENING'];
+
+/** Sebutan peran di kalimat layar HRD — satu tempat, bukan ditulis ulang tiap pesan. */
+export const SEBUTAN_PERAN: Record<PeranForm, string> = {
+  FORM: 'form data diri',
+  UJIAN: 'ujian tulis',
+  PRESCREENING: 'prescreening',
+};
+
+/** Bentuk yang ditawarkan penyusun, menurut peran formnya. */
+export function bentukTersedia(peran: PeranForm): BentukJawaban[] {
+  return peran === 'UJIAN' ? BENTUK_UJIAN : SEMUA_BENTUK;
+}
+
+/**
+ * Bentuk yang boleh punya kunci jawaban (20 Oktober 2026).
+ *
+ * Hanya yang jawabannya dipilih, bukan ditulis: kunci untuk jawaban tulisan
+ * berarti mencocokkan huruf demi huruf, dan "benar 3 dari 5" yang lahir dari
+ * situ menghukum ejaan, bukan jawaban.
+ */
+export function bisaBerkunci(bentuk: BentukJawaban): boolean {
+  return bentuk === 'PILIHAN_SATU' || bentuk === 'PILIHAN_BANYAK' || bentuk === 'YA_TIDAK';
+}
+
+/** Pilihan yang boleh jadi kunci — YA_TIDAK tidak menyimpan daftar pilihannya. */
+export function pilihanKunci(p: { bentuk: BentukJawaban; pilihan: string[] }): string[] {
+  return p.bentuk === 'YA_TIDAK' ? ['YA', 'TIDAK'] : p.pilihan;
 }
 
 /** Bentuk yang isinya tidak ada artinya tanpa daftar pilihan. */
@@ -340,6 +374,12 @@ export type PertanyaanDraf = {
   bentuk: BentukJawaban;
   hint?: string | null;
   pilihan: string[];
+  /**
+   * Kunci pilihan ganda, opsional. Kosong = tanpa kunci. Hanya untuk ditampilkan
+   * ke HRD ("benar X dari Y") — tidak pernah menggugurkan, dan tidak pernah
+   * dikirim ke halaman kandidat.
+   */
+  kunci: string[];
   wajib: boolean;
 };
 
@@ -367,16 +407,18 @@ export type FormDraf = {
    */
   jenisId: string | null;
   /**
-   * Ujian tulis, bukan form screening biasa.
+   * Peran form: data diri, ujian tulis, atau prescreening (20 Oktober 2026 —
+   * menggantikan boolean `ujian`).
    *
-   * Ikut di draf karena aturan penerbitannya berbeda: ujian tidak menuntut
-   * jenis, dan bentuk jawabannya dibatasi `BENTUK_UJIAN`. Nilainya sendiri
-   * ditetapkan saat barisnya dibuat dan TIDAK ikut disimpan lewat penyuntingan
-   * — form yang berubah jadi ujian berpindah tab dan berpindah kotak pemetaan
-   * sendiri, dan lowongan yang sudah memilihnya kehilangan pilihannya tanpa ada
-   * yang menyebutkan ke mana perginya.
+   * Ikut di draf karena aturan penerbitannya berbeda: hanya form data diri yang
+   * menuntut jenis, bentuk jawaban ujian dibatasi `BENTUK_UJIAN`, dan kunci
+   * jawaban hanya boleh di prescreening. Nilainya sendiri ditetapkan saat
+   * barisnya dibuat dan TIDAK ikut disimpan lewat penyuntingan — form yang
+   * berubah peran berpindah tab dan berpindah kotak pemetaan sendiri, dan
+   * lowongan yang sudah memilihnya kehilangan pilihannya tanpa ada yang
+   * menyebutkan ke mana perginya.
    */
-  ujian: boolean;
+  peran: PeranForm;
   pertanyaan: PertanyaanDraf[];
 };
 
@@ -458,7 +500,8 @@ export function periksaNaskahTerbit(naskahDraf: NaskahDraf): Masalah[] {
 export function periksaFormTerbit(form: FormDraf): Masalah[] {
   const masalah: Masalah[] = [];
 
-  const sebutan = form.ujian ? 'ujian' : 'form';
+  const ujian = form.peran === 'UJIAN';
+  const sebutan = ujian ? 'ujian' : form.peran === 'PRESCREENING' ? 'prescreening' : 'form';
 
   const judul = form.judul.trim();
   if (judul === '') {
@@ -472,9 +515,9 @@ export function periksaFormTerbit(form: FormDraf): Masalah[] {
   // ada barisnya diperiksa database lewat foreign key — memeriksanya dua kali
   // berarti dua daftar jenis yang pasti menyimpang suatu hari.
   //
-  // Ujian tulis TIDAK menuntutnya: "jenis" menjawab untuk apa sebuah form
-  // disusun, dan ujian sudah menjawabnya lewat namanya sendiri.
-  if (!form.ujian && (form.jenisId ?? '').trim() === '') {
+  // Ujian tulis dan prescreening TIDAK menuntutnya: "jenis" menjawab untuk apa
+  // sebuah form disusun, dan keduanya sudah menjawabnya lewat perannya sendiri.
+  if (form.peran === 'FORM' && (form.jenisId ?? '').trim() === '') {
     masalah.push({
       pertanyaan: null,
       pesan: 'Jenis form belum dipilih. Jenis inilah yang menerangkan untuk apa form ini disusun saat dibaca enam bulan lagi.',
@@ -484,7 +527,7 @@ export function periksaFormTerbit(form: FormDraf): Masalah[] {
   if (form.pertanyaan.length === 0) {
     masalah.push({
       pertanyaan: null,
-      pesan: form.ujian
+      pesan: ujian
         ? 'Belum ada satu soal pun. Ujian tanpa soal tidak menanyakan apa pun — kalau lowongan ini memang tidak memakai ujian tulis, jangan pasangkan ujian di pemetaan lowongan.'
         : 'Belum ada satu pertanyaan pun. Form tanpa pertanyaan tidak menanyakan apa pun — kalau yang dibutuhkan cuma perjanjian, lowongan tidak perlu memakai form sama sekali.',
     });
@@ -518,7 +561,7 @@ export function periksaFormTerbit(form: FormDraf): Masalah[] {
     // memperpendek daftar pilihan di layar: soal pilihan ganda yang masuk lewat
     // panggilan langsung ke API tampil sebagai soal biasa, dan yang menemukannya
     // kandidat yang sedang diuji.
-    if (form.ujian && !BENTUK_UJIAN.includes(p.bentuk)) {
+    if (ujian && !BENTUK_UJIAN.includes(p.bentuk)) {
       masalah.push({
         pertanyaan: nomor,
         pesan: `“${LABEL_BENTUK[p.bentuk]}” tidak bisa dipakai di ujian tulis. Yang bisa: ${BENTUK_UJIAN.map((b) => LABEL_BENTUK[b]).join(', ')}.`,
@@ -579,9 +622,82 @@ export function periksaFormTerbit(form: FormDraf): Masalah[] {
         pesan: `Bentuk "${LABEL_BENTUK[p.bentuk]}" tidak memakai daftar pilihan, tapi masih ada pilihan tersimpan.`,
       });
     }
+
+    // Kunci jawaban (20 Oktober 2026). Opsional, dan hanya di prescreening:
+    // form data diri tidak punya jawaban "benar", dan ujian tulis memang
+    // tidak menerima pilihan ganda sama sekali.
+    const kunci = (p.kunci ?? []).map((x) => x.trim()).filter((x) => x !== '');
+    if (kunci.length > 0) {
+      if (form.peran !== 'PRESCREENING') {
+        masalah.push({
+          pertanyaan: nomor,
+          pesan: 'Kunci jawaban hanya bisa dipasang pada prescreening.',
+        });
+      } else if (!bisaBerkunci(p.bentuk)) {
+        masalah.push({
+          pertanyaan: nomor,
+          pesan: `“${LABEL_BENTUK[p.bentuk]}” tidak bisa diberi kunci — hanya pilihan satu, pilihan banyak, dan Ya/Tidak.`,
+        });
+      } else {
+        // Kunci yang tidak ada di daftar pilihannya membuat soal itu mustahil
+        // dijawab benar oleh siapa pun — tanpa satu pun error.
+        const sah = pilihanKunci(p);
+        const asing = kunci.filter((k) => !sah.includes(k));
+        if (asing.length > 0) {
+          masalah.push({
+            pertanyaan: nomor,
+            pesan: `Kunci “${asing.join('”, “')}” tidak ada di daftar pilihan.`,
+          });
+        }
+        if (p.bentuk !== 'PILIHAN_BANYAK' && kunci.length > 1) {
+          masalah.push({ pertanyaan: nomor, pesan: 'Soal pilihan satu hanya boleh punya satu kunci.' });
+        }
+      }
+    }
   });
 
   return masalah;
+}
+
+/**
+ * Hasil pilihan ganda satu kiriman — "benar X dari Y" (20 Oktober 2026).
+ *
+ * **Hanya bacaan untuk HRD. Tidak pernah dipakai menggugurkan siapa pun**, dan
+ * tidak ada perhitungan lain yang memakainya. Soal tanpa kunci tidak ikut
+ * dihitung sama sekali, jadi `dari` = jumlah soal BERKUNCI, bukan jumlah soal.
+ *
+ * PILIHAN_BANYAK benar hanya kalau himpunan jawabannya SAMA PERSIS dengan
+ * kuncinya — aturan yang sama dengan soal berkunci ganda CFIT. Setengah benar
+ * tidak ada.
+ *
+ * Soal berkunci yang tidak dijawab dihitung salah: ia ada di penyebut, dan
+ * menghilangkannya membuat orang yang melewati soal sulit tampak lebih baik
+ * daripada yang mencoba lalu keliru.
+ */
+export function nilaiPilihanGanda(
+  pertanyaan: { id: string; bentuk: BentukJawaban; kunci: string[] }[],
+  jawaban: { questionId: string; nilai: unknown }[],
+): { benar: number; dari: number; perSoal: Map<string, boolean> } {
+  const perSoal = new Map<string, boolean>();
+  const nilaiPer = new Map(jawaban.map((j) => [j.questionId, j.nilai]));
+  let benar = 0;
+  let dari = 0;
+  for (const p of pertanyaan) {
+    const kunci = p.kunci.filter((k) => k.trim() !== '');
+    if (kunci.length === 0 || !bisaBerkunci(p.bentuk)) continue;
+    dari += 1;
+    const nilai = nilaiPer.get(p.id);
+    const dipilih = Array.isArray(nilai)
+      ? nilai.filter((x): x is string => typeof x === 'string')
+      : typeof nilai === 'string' && nilai !== ''
+        ? [nilai]
+        : [];
+    const cocok =
+      dipilih.length === kunci.length && kunci.every((k) => dipilih.includes(k));
+    perSoal.set(p.id, cocok);
+    if (cocok) benar += 1;
+  }
+  return { benar, dari, perSoal };
 }
 
 /**
@@ -606,11 +722,11 @@ export function rapikanNaskah(naskahDraf: NaskahDraf): NaskahDraf {
 export function rapikanDraf(form: FormDraf): FormDraf {
   return {
     judul: form.judul.trim(),
-    // Ujian tidak pernah menyimpan jenis, walau pemanggilnya terlanjur
-    // mengirimkannya. Jenis yang menempel pada ujian akan tampil sebagai lencana
-    // di daftar form — di tab yang sama sekali tidak menampilkan ujian.
-    jenisId: form.ujian ? null : form.jenisId,
-    ujian: form.ujian,
+    // Ujian & prescreening tidak pernah menyimpan jenis, walau pemanggilnya
+    // terlanjur mengirimkannya. Jenis yang menempel di sana akan tampil sebagai
+    // lencana di daftar form — di tab yang sama sekali tidak menampilkannya.
+    jenisId: form.peran === 'FORM' ? form.jenisId : null,
+    peran: form.peran,
     pertanyaan: form.pertanyaan.map((p) => ({
       label: p.label.trim(),
       bentuk: p.bentuk,
@@ -618,6 +734,13 @@ export function rapikanDraf(form: FormDraf): FormDraf {
       pilihan: butuhPilihan(p.bentuk)
         ? p.pilihan.map((x) => x.trim()).filter((x) => x !== '')
         : [],
+      // Kunci dibuang di luar prescreening dan pada bentuk yang tidak bisa
+      // berkunci — yang tertinggal tidak terlihat di layar mana pun, tapi
+      // muncul lagi sebagai "benar X dari Y" kalau bentuknya dikembalikan.
+      kunci:
+        form.peran === 'PRESCREENING' && bisaBerkunci(p.bentuk)
+          ? [...new Set((p.kunci ?? []).map((x) => x.trim()).filter((x) => x !== ''))]
+          : [],
       // Judul bagian tidak pernah wajib, dan itu dipaksakan di sini — bukan
       // sekadar disembunyikan tombolnya di layar. Judul bertanda wajib yang
       // lolos ke database tidak memunculkan error; ia cuma membuat form itu

@@ -45,9 +45,8 @@ const jawaban = z.object({
   ]),
 });
 
-const schema = z.discriminatedUnion('aksi', [
-  z.object({
-    aksi: z.literal('SETUJU'),
+/** Isian kandidat — sama untuk SETUJU dan, sejak 20 Oktober 2026, TOLAK ber-SoW. */
+const isianSchema = {
     nama: z.string().max(BATAS_NAMA + 50),
     email: z.string().max(BATAS_EMAIL + 50),
     jabatan: z.string().max(200),
@@ -76,10 +75,19 @@ const schema = z.discriminatedUnion('aksi', [
      * seluruh pertanyaannya, bukan satu form saja.
      */
     jawaban: z.array(jawaban).max(BATAS_PERTANYAAN * 4),
-  }),
+};
+
+const schema = z.discriminatedUnion('aksi', [
+  z.object({ aksi: z.literal('SETUJU'), ...isianSchema }),
   z.object({
     aksi: z.literal('TOLAK'),
     alasan: z.string().max(BATAS_ALASAN_TOLAK).nullable().optional(),
+    /**
+     * Jawaban kandidat yang TIDAK menyetujui SoW (20 Oktober 2026, keputusan
+     * HRD): tersimpan juga, karena keputusannya tetap di HRD. Wajib pada tautan
+     * ber-SoW — `simpanPenolakan()` yang menolaknya kalau tidak ada.
+     */
+    isian: z.object(isianSchema).optional(),
   }),
 ]);
 
@@ -117,7 +125,7 @@ export async function POST(req: Request, { params }: { params: { token: string }
 
   try {
     if (body.aksi === 'TOLAK') {
-      await simpanPenolakan(params.token, body.alasan ?? null, jejak);
+      await simpanPenolakan(params.token, body.alasan ?? null, jejak, body.isian ?? null);
       return NextResponse.json({ ok: true });
     }
 

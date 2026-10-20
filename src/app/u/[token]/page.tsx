@@ -126,7 +126,7 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
                       form: {
                         select: {
                           judul: true,
-                          ujian: true,
+                          peran: true,
                           pertanyaan: {
                             orderBy: { sequence: 'asc' },
                             select: { id: true, label: true, bentuk: true },
@@ -186,7 +186,7 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
    * di tampilan: yang tidak diambil tidak bisa bocor.
    */
   const soalUjian = (kiriman?.forms ?? [])
-    .filter((f) => f.form.ujian)
+    .filter((f) => f.form.peran === 'UJIAN')
     .flatMap((f) =>
       f.form.pertanyaan
         .filter((q) => q.bentuk !== 'JUDUL_BAGIAN')

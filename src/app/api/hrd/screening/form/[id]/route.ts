@@ -21,6 +21,10 @@ const pertanyaan = z.object({
   bentuk: z.enum(SEMUA_BENTUK as [string, ...string[]]),
   hint: z.string().max(400).nullable().optional(),
   pilihan: z.array(z.string().max(200)).max(30),
+  // Kunci pilihan ganda, opsional (20 Oktober 2026). Aturannya — hanya
+  // prescreening, hanya bentuk pilihan, harus ada di daftar pilihan — diperiksa
+  // `periksaFormTerbit()` saat terbit, dan dirapikan `rapikanDraf()` saat simpan.
+  kunci: z.array(z.string().max(200)).max(30).default([]),
   wajib: z.boolean(),
 });
 
@@ -65,6 +69,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             bentuk: p.bentuk as (typeof SEMUA_BENTUK)[number],
             hint: p.hint ?? null,
             pilihan: p.pilihan,
+            kunci: p.kunci,
             wajib: p.wajib,
           })),
         });

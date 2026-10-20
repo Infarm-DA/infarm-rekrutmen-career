@@ -208,22 +208,29 @@ export const tabLamaranLabel: Record<
   TabLamaran,
   { text: string; urut: number; keterangan: string }
 > = {
+  /**
+   * "Belum screening" berganti LABEL jadi **Inbox** (20 Oktober 2026, keputusan
+   * HRD bagian 1). Kunci `BELUM_SCREENING`, nilai enum, dan alamat tetap —
+   * menggantinya memutus alamat yang sudah disalin orang dan tidak ada yang
+   * didapat dari itu.
+   */
   BELUM_SCREENING: {
-    text: 'Belum screening',
+    text: 'Inbox',
     urut: 1,
-    keterangan: 'Lamaran yang belum diputuskan. Baca CV-nya, lalu tandai lolos CV atau tidak.',
+    keterangan:
+      'Lamaran yang CV-nya belum diputuskan. Yang lolos dipindahkan ke Lolos CV — posisinya dipetakan saat itu, sekali saja.',
   },
   LOLOS_CV: {
     text: 'Lolos CV',
     urut: 2,
     keterangan:
-      'Sudah lolos CV, belum dikirimi apa pun. Langkah berikutnya: kirim link psikotes.',
+      'Posisi sudah dipetakan. Kirim prescreening (beserta SoW) dari sini, lalu tinjau jawabannya. “Lanjut ke psikotes” hanya memindahkan kandidat — tidak mengirim apa pun.',
   },
   PSIKOTES: {
     text: 'Psikotes',
     urut: 3,
     keterangan:
-      'Link psikotes sudah dikirim. Yang sudah selesai naik ke atas dan menunggu ditinjau.',
+      'Kandidat yang lolos prescreening, atau yang lowongannya tanpa prescreening. Link dikirim dari sini; paket tes mengikuti pemetaan lowongan masing-masing.',
   },
   TES_TEKNIS: {
     text: 'Tes teknis',
@@ -232,10 +239,12 @@ export const tabLamaranLabel: Record<
       'Lolos psikotes. Kirim tautan tes teknisnya di sini; yang sudah selesai naik ke atas.',
   },
   INTERVIEW: {
-    text: 'Interview & form',
+    // "Interview" saja (20 Oktober 2026, keputusan HRD bagian 1) — form data
+    // diri tetap ikut undangan interview, tapi bukan lagi yang membedakan tab.
+    text: 'Interview',
     urut: 5,
     keterangan:
-      'Lolos tes teknis. Atur jadwal, kirim undangannya ke kandidat & pewawancara, beserta form kandidat.',
+      'Lolos tahap sebelumnya — tes teknis, psikotes, atau langsung dari Lolos CV kalau lowongannya tidak memakai keduanya. Atur jadwal, kirim undangannya ke kandidat & pewawancara, beserta form data diri.',
   },
   HASIL_INTERVIEW: {
     text: 'Hasil interview',
@@ -269,7 +278,7 @@ export const tabLamaranLabel: Record<
     text: 'Mengundurkan diri',
     urut: 10,
     keterangan:
-      'Kandidat yang menolak penawaran. Sengaja terpisah dari Tidak lolos — orang ini kita inginkan, dia yang tidak mau.',
+      'Kandidat yang mengundurkan diri — di tahap mana pun, termasuk yang menolak penawaran. Sengaja terpisah dari Tidak lolos: orang ini kita inginkan, dia yang tidak mau. Tahapnya tertulis di tiap baris.',
   },
   TIDAK_LOLOS: {
     text: 'Tidak lolos',
@@ -294,5 +303,6 @@ export const keadaanBarisLabel: Record<KeadaanBaris, { text: string; cls: string
   SIAP_DITINJAU: { text: 'Selesai', cls: 'bg-brand-100 text-brand-800' },
   TERJADWAL: { text: 'Sudah dijadwalkan', cls: 'bg-zinc-100 text-zinc-600' },
   PERLU_TINDAKAN: { text: 'Perlu ditindaklanjuti', cls: 'bg-amber-100 text-amber-800' },
+  KEDALUWARSA: { text: 'Kedaluwarsa', cls: 'bg-rose-100 text-rose-700' },
   TERTUTUP: null,
 };

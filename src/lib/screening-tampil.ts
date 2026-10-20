@@ -1,6 +1,11 @@
 import { tahapKandidat } from './tahap';
 import { tahapLabel } from './labels';
-import { nomorPertanyaan, type BentukJawaban } from './screening';
+import {
+  nilaiPilihanGanda,
+  nomorPertanyaan,
+  type BentukJawaban,
+  type PeranForm,
+} from './screening';
 
 /**
  * Bentuk satu jawaban screening SEBAGAIMANA DIBACA LAYAR, beserta cara
@@ -21,8 +26,21 @@ import { nomorPertanyaan, type BentukJawaban } from './screening';
 
 export type BarisJawaban = {
   id: string;
+  /** Jenis tautannya — PRESCREENING, UJIAN, atau FORM (20 Oktober 2026). */
+  jenis: 'FORM' | 'UJIAN' | 'PRESCREENING';
   tahap: { kunci: string; text: string; cls: string } | null;
   status: 'MENUNGGU' | 'SETUJU' | 'TIDAK_BERSEDIA';
+  /**
+   * Jawabannya sudah masuk (20 Oktober 2026). Bukan lagi `status === 'SETUJU'`:
+   * kandidat yang tidak menyetujui SoW tetap mengirim jawabannya. Lihat
+   * `sudahDijawab()` di screening-link.ts.
+   */
+  berjawaban: boolean;
+  /**
+   * "Benar X dari Y" untuk soal berkunci, atau null kalau tidak ada satu pun
+   * soal berkunci / belum dijawab. **Hanya bacaan — tidak pernah menggugurkan.**
+   */
+  pilihanGanda: { benar: number; dari: number } | null;
   dikirimKe: { nama: string | null; email: string | null; telepon: string | null };
   diisi: {
     nama: string | null;
@@ -60,8 +78,15 @@ export type BarisJawaban = {
     wajib: boolean;
     formJudul: string;
     formVersi: number | null;
+    /** Peran form asal pertanyaan ini (20 Oktober 2026). */
+    peran: PeranForm;
+    /** Kunci jawaban, kosong kalau tanpa kunci. Sisi HRD saja. */
+    kunci: string[];
+    /** Benar/salah menurut kunci; null kalau soalnya tanpa kunci. */
+    benar: boolean | null;
     /**
-     * Berasal dari UJIAN TULIS, bukan form screening.
+     * Berasal dari UJIAN TULIS, bukan form screening. Diturunkan dari `peran`
+     * dan dipertahankan supaya penampil yang sudah ada tidak perlu disentuh.
      *
      * Dibawa per pertanyaan, bukan sebagai dua daftar terpisah, karena
      * penomorannya tetap MENYELURUH — satu deret untuk seluruh tautan. Kalau
@@ -91,6 +116,7 @@ export type BarisJawaban = {
 /** Bentuk minimum baris database yang dibutuhkan `susunBarisJawaban()`. */
 export type BarisMentah = {
   id: string;
+  jenis: 'FORM' | 'UJIAN' | 'PRESCREENING';
   status: 'MENUNGGU' | 'SETUJU' | 'TIDAK_BERSEDIA';
   expiresAt: Date;
   createdAt: Date;
@@ -127,8 +153,14 @@ export type BarisMentah = {
     form: {
       judul: string;
       version: number | null;
-      ujian: boolean;
-      pertanyaan: { id: string; label: string; bentuk: BentukJawaban; wajib: boolean }[];
+      peran: PeranForm;
+      pertanyaan: {
+        id: string;
+        label: string;
+        bentuk: BentukJawaban;
+        wajib: boolean;
+        kunci: string[];
+      }[];
     };
   }[];
 };
@@ -150,10 +182,25 @@ export function susunBarisJawaban(b: BarisMentah, sekarang: Date): BarisJawaban 
     sekarang,
   );
 
+  const jawaban = Array.isArray(b.jawaban) ? (b.jawaban as unknown[]) : [];
+  const berjawaban =
+    b.status === 'SETUJU' || (b.status === 'TIDAK_BERSEDIA' && b.namaDiisi !== null);
+  const semuaSoal = b.forms.flatMap((f) => f.form.pertanyaan);
+  // Bentuk jawaban diperiksa, bukan dipercaya — sama seperti penampilnya.
+  const jawabanRapi = jawaban.flatMap((j) =>
+    j && typeof j === 'object' && 'questionId' in j && typeof (j as { questionId: unknown }).questionId === 'string'
+      ? [{ questionId: (j as { questionId: string }).questionId, nilai: (j as { nilai?: unknown }).nilai }]
+      : [],
+  );
+  const nilai = berjawaban ? nilaiPilihanGanda(semuaSoal, jawabanRapi) : null;
+
   return {
     id: b.id,
+    jenis: b.jenis,
     tahap: tahap ? { ...tahapLabel[tahap], kunci: tahap } : null,
     status: b.status,
+    berjawaban,
+    pilihanGanda: nilai && nilai.dari > 0 ? { benar: nilai.benar, dari: nilai.dari } : null,
     dikirimKe: { nama: b.namaTujuan, email: b.emailTujuan, telepon: b.teleponTujuan },
     diisi: {
       nama: b.namaDiisi,
@@ -188,7 +235,7 @@ export function susunBarisJawaban(b: BarisMentah, sekarang: Date): BarisJawaban 
           p,
           judul: f.form.judul,
           versi: f.form.version,
-          ujian: f.form.ujian,
+          peran: f.form.peran,
         })),
       );
       const nomor = nomorPertanyaan(datar.map((x) => x.p));
@@ -200,11 +247,14 @@ export function susunBarisJawaban(b: BarisMentah, sekarang: Date): BarisJawaban 
         wajib: x.p.wajib,
         formJudul: x.judul,
         formVersi: x.versi,
-        ujian: x.ujian,
+        peran: x.peran,
+        kunci: x.p.kunci,
+        benar: nilai?.perSoal.get(x.p.id) ?? null,
+        ujian: x.peran === 'UJIAN',
       }));
     })(),
     // JSONB — bentuknya diperiksa di layar, bukan dipercaya.
-    jawaban: Array.isArray(b.jawaban) ? (b.jawaban as unknown[]) : [],
+    jawaban,
     dibuatPada: b.createdAt.toISOString(),
     berlakuSampai: b.expiresAt.toISOString(),
     pertamaDibuka: b.firstAccessAt?.toISOString() ?? null,

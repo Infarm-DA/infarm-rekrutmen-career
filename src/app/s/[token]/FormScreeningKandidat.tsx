@@ -96,7 +96,6 @@ export default function FormScreeningKandidat({
   const [jabatan, setJabatan] = useState(awal.jabatan);
   const [posisi, setPosisi] = useState(awal.posisi);
   const [jawaban, setJawaban] = useState<Record<string, NilaiJawaban>>({});
-  const [setuju, setSetuju] = useState(false);
 
   const [masalah, setMasalah] = useState<MasalahIsian[]>([]);
   const [kabar, setKabar] = useState<string | null>(null);
@@ -146,7 +145,13 @@ export default function FormScreeningKandidat({
   const pesanUntuk = (kunci: string | null, nomor: number | null) =>
     masalah.find((m) => m.kunci === kunci && m.nomor === nomor)?.pesan ?? null;
 
-  async function kirim() {
+  /**
+   * Isian diperiksa SEBELUM pilihan apa pun atas SoW dikirim — termasuk "tidak
+   * bersedia" (20 Oktober 2026, keputusan HRD): kandidat mengisi semua
+   * jawaban dulu, baru memilih di akhir, dan jawabannya tersimpan di kedua
+   * pilihan. Pemeriksanya sama dengan server.
+   */
+  function periksaDulu(): boolean {
     const temuan = periksaIsianKandidat(
       semuaPertanyaan.map((p) => ({
         id: p.id,
@@ -161,17 +166,18 @@ export default function FormScreeningKandidat({
 
     setMasalah(temuan);
     if (temuan.length > 0) {
-      setKabar('Ada isian yang belum benar. Periksa keterangan merah di bawah.');
-      return;
+      setKabar('Ada isian yang belum benar. Periksa keterangan merah di atas.');
+      return false;
     }
-    // Centangan persetujuan hanya berlaku kalau ada yang disetujui. Tanpa
-    // naskah, menahan kiriman karena kotak yang tidak ditampilkan berarti tombol
-    // yang tidak bisa ditekan siapa pun — dan kandidat tidak punya cara tahu
-    // kenapa.
-    if (naskah && !setuju) {
-      setKabar('Centang persetujuan dulu sebelum mengirim.');
-      return;
-    }
+    return true;
+  }
+
+  async function kirim() {
+    // Centangan "saya menyetujui perjanjian di atas" DIBUANG (20 Oktober 2026):
+    // SoW sekarang dibaca di AKHIR halaman, dan tombol yang ditekan di bawahnya
+    // — setuju atau tidak bersedia — itulah pilihannya. Centangan di samping
+    // tombol "setuju" cuma meminta orang menyatakan hal yang sama dua kali.
+    if (!periksaDulu()) return;
 
     setSibuk(true);
     setKabar(null);
@@ -198,21 +204,36 @@ export default function FormScreeningKandidat({
   }
 
   async function tolak() {
+    // Ber-SoW: jawaban ikut terkirim, jadi diperiksa dulu seperti persetujuan.
+    // Tanpa SoW perilakunya tetap seperti dulu — berhenti, tanpa jawaban.
+    if (naskah && !periksaDulu()) {
+      setMenolak(false);
+      return;
+    }
     setSibuk(true);
     setKabar(null);
     try {
       const res = await fetch(`/api/screening/${token}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ aksi: 'TOLAK', alasan: alasan.trim() || null }),
+        body: JSON.stringify(
+          naskah
+            ? { aksi: 'TOLAK', alasan: alasan.trim() || null, isian }
+            : { aksi: 'TOLAK', alasan: alasan.trim() || null },
+        ),
       });
       const out = await res.json().catch(() => null);
       if (!res.ok) {
+        setMasalah(out?.masalah ?? []);
         setKabar(out?.message ?? 'Tindakan gagal. Coba lagi.');
         return;
       }
+      // Ber-SoW: keputusannya tetap di tim rekrutmen, jadi kalimatnya tidak
+      // boleh menyatakan lamarannya ditutup.
       setSelesai(
-        'Terima kasih sudah memberi tahu kami. Lamaran Anda kami tutup untuk lowongan ini.',
+        naskah
+          ? 'Terima kasih. Jawaban Anda sudah kami terima, beserta pilihan Anda atas SoW. Tim rekrutmen akan meninjaunya.'
+          : 'Terima kasih sudah memberi tahu kami. Lamaran Anda kami tutup untuk lowongan ini.',
       );
     } catch {
       setKabar('Sambungan terputus. Coba lagi.');
@@ -240,35 +261,14 @@ export default function FormScreeningKandidat({
     <main className="mx-auto min-h-screen max-w-2xl p-4 sm:p-6">
       <div className="space-y-5 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-6">
         <div>
-          <h1 className="text-xl font-semibold text-zinc-900">
-            {naskah?.judul ?? TANPA_NASKAH.judul}
-          </h1>
+          {/* Judul halaman tidak lagi judul naskahnya (20 Oktober 2026): SoW
+              pindah ke akhir halaman, dan judulnya menjadi kepala bagian itu. */}
+          <h1 className="text-xl font-semibold text-zinc-900">{TANPA_NASKAH.judul}</h1>
           <p className="mt-1 text-sm text-zinc-500">
             Isi paling lambat <strong>{berlakuSampai}</strong>. Sesudah itu tautan ini tidak bisa
             dibuka lagi.
           </p>
         </div>
-
-        {/* Naskah perjanjian. Yang tersimpan tetap teks apa adanya, bukan HTML —
-            menerima HTML dari kotak isian berarti menerima juga skrip yang ikut
-            tertempel di dalamnya. NaskahTampil membaca penanda susunannya
-            (tebal, miring, perataan) jadi elemen React satu per satu; tidak ada
-            dangerouslySetInnerHTML di jalur ini, dan jangan ditambahkan. */}
-        {naskah && (
-          <section>
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
-              Perjanjian awal
-            </h2>
-            <NaskahTampil
-              naskah={naskah.isi}
-              className="mt-2 max-h-96 space-y-1 overflow-y-auto rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-sm leading-relaxed text-zinc-700"
-            />
-            <p className="mt-1 text-xs text-zinc-400">
-              Bisa dicetak atau disimpan lewat menu cetak peramban Anda.
-              {naskah.versi !== null && ` Naskah versi ${naskah.versi}.`}
-            </p>
-          </section>
-        )}
 
         {/* Empat isian baku. Terisi dari lamaran, boleh dikoreksi. */}
         <section className="space-y-4">
@@ -417,23 +417,36 @@ export default function FormScreeningKandidat({
           );
         })}
 
-        <section className="space-y-3 border-t border-zinc-100 pt-4">
-          {/* Tidak ada centangan kalau tidak ada naskahnya: mencentang
-              "menyetujui perjanjian di atas" pada halaman yang tidak memuat
-              perjanjian apa pun akan tersimpan sebagai persetujuan yang tidak
-              pernah terjadi. */}
-          {naskah && (
-            <label className="flex items-start gap-2 text-sm text-zinc-700">
-              <input
-                type="checkbox"
-                checked={setuju}
-                onChange={(e) => setSetuju(e.target.checked)}
-                className="mt-1 h-4 w-4"
-              />
-              <span>Saya sudah membaca dan menyetujui perjanjian di atas.</span>
-            </label>
-          )}
+        {/* SoW (nama baru "naskah ketentuan") — di AKHIR, sesudah seluruh
+            jawaban (20 Oktober 2026, keputusan HRD). Kandidat mengisi semua
+            jawaban dulu, lalu memilih setuju atau tidak bersedia atas SoW; dan
+            jawabannya tersimpan di kedua pilihan.
 
+            Yang tersimpan tetap teks apa adanya, bukan HTML — menerima HTML
+            dari kotak isian berarti menerima juga skrip yang ikut tertempel di
+            dalamnya. NaskahTampil membaca penanda susunannya (tebal, miring,
+            perataan) jadi elemen React satu per satu; tidak ada
+            dangerouslySetInnerHTML di jalur ini, dan jangan ditambahkan. */}
+        {naskah && (
+          <section>
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">SoW</h2>
+            <p className="mt-1 text-sm font-medium text-zinc-800">{naskah.judul}</p>
+            <NaskahTampil
+              naskah={naskah.isi}
+              className="mt-2 max-h-96 space-y-1 overflow-y-auto rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-sm leading-relaxed text-zinc-700"
+            />
+            <p className="mt-1 text-xs text-zinc-400">
+              Bisa dicetak atau disimpan lewat menu cetak peramban Anda.
+              {naskah.versi !== null && ` SoW versi ${naskah.versi}.`}
+            </p>
+            <p className="mt-2 text-sm text-zinc-600">
+              Setelah membaca SoW di atas, pilih salah satu di bawah. Jawaban Anda ikut terkirim
+              pada kedua pilihan.
+            </p>
+          </section>
+        )}
+
+        <section className="space-y-3 border-t border-zinc-100 pt-4">
           {kabar && (
             <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
               {kabar}
@@ -468,7 +481,9 @@ export default function FormScreeningKandidat({
           ) : (
             <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4">
               <p className="text-sm font-medium text-zinc-800">
-                Setelah ini tautan tidak bisa dibuka lagi. Yakin?
+                {naskah
+                  ? 'Jawaban Anda tetap terkirim, beserta keterangan bahwa Anda tidak bersedia dengan SoW. Setelah ini tautan tidak bisa dibuka lagi. Yakin?'
+                  : 'Setelah ini tautan tidak bisa dibuka lagi. Yakin?'}
               </p>
               <p className="mt-1 text-xs text-zinc-500">
                 Kalau ternyata salah tekan, hubungi tim rekrutmen — mereka masih bisa menerbitkan

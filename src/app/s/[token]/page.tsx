@@ -38,7 +38,9 @@ export default async function HalamanScreening({ params }: { params: { token: st
           <p className="mt-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-sm text-zinc-600">
             Jawaban Anda tercatat pada <strong>{tanggalPanjang(dijawab)}</strong>.
             {t?.status === StatusScreening.TIDAK_BERSEDIA &&
-              ' Anda menyatakan tidak bersedia melanjutkan.'}
+              (t.agreement && t.namaDiisi
+                ? ' Anda menyatakan tidak bersedia dengan SoW; jawaban Anda tetap diterima dan ditinjau tim rekrutmen.'
+                : ' Anda menyatakan tidak bersedia melanjutkan.')}
           </p>
         )}
 
@@ -49,7 +51,7 @@ export default async function HalamanScreening({ params }: { params: { token: st
         {t?.status === StatusScreening.SETUJU && t.agreement && (
           <details className="mt-4">
             <summary className="cursor-pointer text-sm font-medium text-brand-700">
-              Baca ulang naskah yang Anda setujui
+              Baca ulang SoW yang Anda setujui
             </summary>
             <div className="mt-2 max-h-80 overflow-y-auto whitespace-pre-wrap rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-sm leading-relaxed text-zinc-700">
               {t.agreement.naskah}
@@ -99,7 +101,7 @@ export default async function HalamanScreening({ params }: { params: { token: st
       forms={tautan.forms.map((f) => ({
         judul: f.form.judul,
         versi: f.form.version,
-        ujian: f.form.ujian,
+        ujian: f.form.peran === 'UJIAN',
         pertanyaan: f.form.pertanyaan.map((p) => ({
           id: p.id,
           label: p.label,

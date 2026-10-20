@@ -8,7 +8,7 @@ import {
   daftarNaskah,
   kunciKeluarga,
 } from '@/lib/screening-store';
-import { ISIAN_BAKU, type JenisFormPilihan } from '@/lib/screening';
+import { ISIAN_BAKU, type JenisFormPilihan, type PeranForm } from '@/lib/screening';
 import { PageHeader } from '../_ui/StatTile';
 import { Peringatan, Rincian } from '../_ui/Rincian';
 import PustakaScreening from './PustakaScreening';
@@ -62,7 +62,7 @@ export default async function ScreeningPage() {
         naskahId: true,
         screeningForms: {
         orderBy: { sequence: 'asc' },
-        select: { formId: true, form: { select: { ujian: true } } },
+        select: { formId: true, form: { select: { peran: true } } },
       },
         tests: { orderBy: { sequence: 'asc' }, select: { testCode: true } },
       },
@@ -121,8 +121,11 @@ export default async function ScreeningPage() {
     // pilihan di layar: baris yang formnya sudah diarsipkan tidak ada di daftar
     // pilihan mana pun, dan kalau dipisah lewat daftar itu ia jatuh ke kotak
     // yang salah tanpa ada yang menyebutkannya.
-    formIds: p.screeningForms.filter((f) => !f.form.ujian).map((f) => f.formId),
-    ujianIds: p.screeningForms.filter((f) => f.form.ujian).map((f) => f.formId),
+    formIds: p.screeningForms.filter((f) => f.form.peran === 'FORM').map((f) => f.formId),
+    ujianIds: p.screeningForms.filter((f) => f.form.peran === 'UJIAN').map((f) => f.formId),
+    prescreeningIds: p.screeningForms
+      .filter((f) => f.form.peran === 'PRESCREENING')
+      .map((f) => f.formId),
     testCodes: p.tests.map((t) => t.testCode),
   }));
 
@@ -189,7 +192,7 @@ export default async function ScreeningPage() {
   const petaForm = new Map<string, VersiForm[]>();
   const lowonganFormPer = new Map<string, number>();
   const jenisPer = new Map<string, { id: string; nama: string }>();
-  const ujianPer = new Map<string, boolean>();
+  const peranPer = new Map<string, PeranForm>();
 
   for (const f of form) {
     const kunci = kunciKeluarga(f);
@@ -200,7 +203,7 @@ export default async function ScreeningPage() {
       judul: f.judul,
       jenisId: f.jenisId,
       jenisNama: f.jenisRef?.nama ?? null,
-      ujian: f.ujian,
+      peran: f.peran,
       terbitPada: f.publishedAt?.toISOString() ?? null,
       dipakai: f.isActive,
       disusunOleh: f.createdBy?.name ?? null,
@@ -211,6 +214,7 @@ export default async function ScreeningPage() {
         bentuk: p.bentuk,
         hint: p.hint,
         pilihan: p.pilihan,
+        kunci: p.kunci,
         wajib: p.wajib,
       })),
     });
@@ -218,7 +222,7 @@ export default async function ScreeningPage() {
     if (f.akarId === null) {
       lowonganFormPer.set(kunci, f._count.paketLowongan);
       if (f.jenisRef) jenisPer.set(kunci, { id: f.jenisId ?? '', nama: f.jenisRef.nama });
-      ujianPer.set(kunci, f.ujian);
+      peranPer.set(kunci, f.peran);
     }
   }
 
@@ -234,17 +238,18 @@ export default async function ScreeningPage() {
       // Dibaca dari baris AKAR, bukan dari versi yang kebetulan terpilih: itulah
       // yang menentukan tab mana yang menampilkannya, dan seluruh versi satu
       // keluarga selalu sama nilainya (`buatDrafForm()` menyalinnya).
-      ujian: ujianPer.get(akarId) ?? berlaku.ujian,
+      peran: peranPer.get(akarId) ?? berlaku.peran,
       lowongan: lowonganFormPer.get(akarId) ?? 0,
       versi: urut,
     });
   }
 
-  // Satu pustaka, dua tab. Yang memisahkan halaman ini, bukan dua kueri: dua
-  // kueri yang hampir sama akan menyimpang begitu ada kolom baru yang lupa
-  // ditambahkan ke salah satunya.
-  const keluargaUjian = keluargaForm.filter((k) => k.ujian);
-  const keluargaFormBiasa = keluargaForm.filter((k) => !k.ujian);
+  // Satu pustaka, TIGA tab (prescreening ditambahkan 20 Oktober 2026). Yang
+  // memisahkan halaman ini, bukan tiga kueri: kueri yang hampir sama akan
+  // menyimpang begitu ada kolom baru yang lupa ditambahkan ke salah satunya.
+  const keluargaUjian = keluargaForm.filter((k) => k.peran === 'UJIAN');
+  const keluargaFormBiasa = keluargaForm.filter((k) => k.peran === 'FORM');
+  const keluargaPrescreening = keluargaForm.filter((k) => k.peran === 'PRESCREENING');
 
   /**
    * Daftar pilihan untuk tab Pemetaan, diturunkan dari keluarga yang sudah
@@ -277,6 +282,12 @@ export default async function ScreeningPage() {
     versiAktif: asalVersi(k),
   }));
 
+  const pilihanPrescreening: PilihanDokumen[] = keluargaPrescreening.map((k) => ({
+    akarId: k.akarId,
+    judul: k.judul,
+    versiAktif: asalVersi(k),
+  }));
+
   // Template WA (22 September 2026). Kegagalan membacanya — biasanya karena
   // migrasi `template_wa` belum dijalankan — TIDAK boleh mematikan halaman
   // naskah & form; tabnya saja yang menyebutkan keadaannya.
@@ -293,7 +304,7 @@ export default async function ScreeningPage() {
       <PageHeader
         judul="Dokumen & Form"
         lencana="penyiapan"
-        keterangan="Tulis naskah ketentuan dan form screening, lalu petakan naskah, form, serta paket tes untuk tiap lowongan"
+        keterangan="Tulis SoW, prescreening, ujian, dan form data diri, lalu petakan semuanya beserta paket tes untuk tiap lowongan"
       />
 
       {/*
@@ -303,11 +314,12 @@ export default async function ScreeningPage() {
       */}
       <Rincian judul="Cara kerja halaman ini" className="mt-4">
         <p>
-          Satu lowongan memakai <strong>paling banyak satu naskah ketentuan</strong>, boleh
-          memakai <strong>beberapa form</strong> dan <strong>beberapa ujian tulis</strong>, serta
-          punya <strong>paket tesnya sendiri</strong>. Kandidat menerima{' '}
-          <strong>satu tautan</strong> yang memuat semuanya berurutan. Pemilihannya di tab{' '}
-          <strong>Pemetaan lowongan</strong>.
+          Satu lowongan memakai <strong>paling banyak satu SoW</strong>, boleh memakai{' '}
+          <strong>beberapa prescreening</strong>, <strong>beberapa ujian tulis</strong>, dan{' '}
+          <strong>beberapa form data diri</strong>, serta punya <strong>paket tesnya sendiri</strong>.
+          Kandidat menerimanya dalam <strong>empat kiriman</strong> pada tahap yang berbeda: SoW +
+          prescreening di Lolos CV, link psikotes, tes teknis, lalu form data diri bersama undangan
+          interview. Pemilihannya di tab <strong>Pemetaan lowongan</strong>.
         </p>
         <p>
           Lowongannya sendiri — namanya, jenjang, posisi, masa buka, jumlah yang dicari — diatur di
@@ -315,9 +327,10 @@ export default async function ScreeningPage() {
           kepadanya.
         </p>
         <p>
-          <strong>Naskah ketentuan boleh dikosongkan.</strong> Lowongan yang tidak memakainya
-          tetap bisa mengirim tautan screening — kandidat langsung menemukan isian datanya dan
-          formnya, tanpa halaman perjanjian dan tanpa tombol persetujuan.
+          <strong>SoW dan prescreening boleh dikosongkan.</strong> Lowongan yang tidak memakai
+          keduanya melewati tahap Lolos CV dengan sendirinya — kandidatnya langsung tampil di tab
+          Psikotes. Lowongan yang memakai SoW tanpa prescreening tetap mengirim tautan yang isinya SoW
+          saja.
         </p>
         <p>
           Versi yang sudah terbit <strong>tidak bisa diedit</strong>. Kandidat yang menekan “setuju”
@@ -349,7 +362,7 @@ export default async function ScreeningPage() {
           >
             Tautannya <strong>tetap terbit</strong>, hanya tanpa naskah itu — kandidat langsung
             menemukan isian datanya. Terbitkan naskahnya di tab{' '}
-            <strong>Naskah ketentuan</strong> kalau memang harus ikut terkirim.
+            <strong>SoW</strong> kalau memang harus ikut terkirim.
           </Peringatan>
         )}
 
@@ -370,12 +383,14 @@ export default async function ScreeningPage() {
         naskah={keluargaNaskah}
         form={keluargaFormBiasa}
         ujian={keluargaUjian}
+        prescreening={keluargaPrescreening}
         jenis={pilihanJenis}
         isianBaku={ISIAN_BAKU.map((i) => ({ label: i.label, keterangan: i.keterangan }))}
         lowongan={barisPemetaan}
         pilihanNaskah={pilihanNaskah}
         pilihanForm={pilihanForm}
         pilihanUjian={pilihanUjian}
+        pilihanPrescreening={pilihanPrescreening}
         pilihanTest={pilihanTest}
       />
     </main>

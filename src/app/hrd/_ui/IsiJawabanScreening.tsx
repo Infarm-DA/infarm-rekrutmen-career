@@ -104,6 +104,25 @@ export default function IsiJawabanScreening({
             menuntutnya ada adalah pertanyaan "dia menyetujui apa" yang datang
             berbulan-bulan kemudian — dan sebelum ini tidak ada layar mana pun
             yang bisa menjawabnya. */}
+        {/* SoW TIDAK disetujui (20 Oktober 2026) — keterangan saja, keputusan
+            tetap di HRD (keputusan bagian 4). Kotak amber, bukan merah: tidak
+            ada yang salah dengan orangnya, dan "Lanjut" tetap tersedia. */}
+        {b.status === 'TIDAK_BERSEDIA' && b.berjawaban && b.naskah && (
+          <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
+            <strong>SoW tidak disetujui.</strong> Kandidat mengisi seluruh jawabannya, lalu memilih “
+            {b.naskah.judul}” tidak bersedia. Ini keterangan, bukan keputusan — tombol lanjut tetap
+            tersedia.
+          </p>
+        )}
+
+        {/* "Benar X dari Y" — hanya bacaan, tidak pernah menggugurkan. */}
+        {b.berjawaban && b.pilihanGanda && (
+          <p className="text-isi text-zinc-700">
+            Pilihan ganda berkunci: <strong>benar {b.pilihanGanda.benar} dari {b.pilihanGanda.dari}</strong>
+            <span className="text-meta text-zinc-500"> · tidak menggugurkan otomatis</span>
+          </p>
+        )}
+
         {b.status === 'SETUJU' && b.naskah && (
           <div className="overflow-hidden rounded-xl border border-brand-200 bg-brand-50">
             <button
@@ -112,7 +131,7 @@ export default function IsiJawabanScreening({
             >
               <span className="min-w-0">
                 <span className="block text-label font-semibold uppercase tracking-wider text-brand-700">
-                  Perjanjian yang disetujui
+                  SoW yang disetujui
                 </span>
                 <span className="mt-0.5 block truncate text-isi font-semibold text-brand-900">
                   {b.naskah.judul}
@@ -168,8 +187,8 @@ export default function IsiJawabanScreening({
               seperti ini, "dijawab" berarti mengirim jawabannya — bukan
               menyetujui sesuatu. */}
           {b.naskah === null && (
-            <Baris label="Perjanjian awal">
-              <span className="text-zinc-500">tidak ada — lowongan ini tanpa naskah ketentuan</span>
+            <Baris label="SoW">
+              <span className="text-zinc-500">tidak ada — lowongan ini tanpa SoW</span>
             </Baris>
           )}
           {/* Disebut apa adanya, bukan dihilangkan. "Tidak diuji" adalah
@@ -191,7 +210,9 @@ export default function IsiJawabanScreening({
         {/* Satu pertanyaan = satu kartu, bukan satu baris tabel. Pada tabel dua
             kolom, pertanyaan memakan separuh lebar dan jawaban panjang terjepit
             di separuh sisanya — padahal justru jawabannya yang dibaca. */}
-        {b.status === 'SETUJU' && pertanyaan.length > 0 && (
+        {/* `berjawaban`, bukan `status === 'SETUJU'` (20 Oktober 2026): yang
+            tidak menyetujui SoW tetap mengirim jawabannya. */}
+        {b.berjawaban && pertanyaan.length > 0 && (
           <div className="space-y-3">
             <h3 className={judulKecil}>
               Jawaban pertanyaan ({pertanyaan.filter((p) => !adalahJudul(p.bentuk)).length})
@@ -255,7 +276,8 @@ function KartuJawaban({
                 <div key={p.id}>
                   {formBaru && (
                     <p className="mb-1.5 mt-1 text-label font-semibold uppercase tracking-label text-soil">
-                      {p.ujian ? 'Ujian' : 'Form'}: {p.formJudul}
+                      {p.peran === 'UJIAN' ? 'Ujian' : p.peran === 'PRESCREENING' ? 'Prescreening' : 'Form'}:{' '}
+                      {p.formJudul}
                       {p.formVersi !== null && ` · v${p.formVersi}`}
                     </p>
                   )}
@@ -263,6 +285,16 @@ function KartuJawaban({
                     <p className="text-isi font-semibold text-zinc-800">
                       <span className="text-zinc-400">{p.nomor}.</span> {p.label}
                       {p.wajib && <span className="ml-1 text-meta text-zinc-400">(wajib)</span>}
+                      {/* Tanda benar/salah per soal berkunci — kata, bukan warna saja. */}
+                      {p.benar !== null && (
+                        <span
+                          className={`ml-2 rounded-full px-2 py-0.5 text-label font-semibold ${
+                            p.benar ? 'bg-brand-100 text-brand-800' : 'bg-rose-100 text-rose-700'
+                          }`}
+                        >
+                          {p.benar ? 'benar' : `salah · kunci: ${p.kunci.join(', ')}`}
+                        </span>
+                      )}
                     </p>
                     {nilai !== null ? (
                       <p className="mt-2 whitespace-pre-wrap rounded-lg bg-zinc-50 p-2.5 text-isi text-tinta">

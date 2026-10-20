@@ -181,6 +181,10 @@ const tanpaNaskah = naskahScreeningWa({
 });
 
 sama('tidak menyebut perjanjian', /perjanjian/i.test(tanpaNaskah), false);
+// 20 Oktober 2026: "naskah ketentuan" berganti nama jadi SoW. Tanpa SoW, pesan
+// juga tidak boleh menyebut SoW — menjanjikan dokumen yang tidak ada di dalam
+// tautan membuat orang mencari-carinya.
+sama('tidak menyebut SoW', /\bsow\b|ketentuan kerja/i.test(tanpaNaskah), false);
 sama('tetap mengajak mengisi pertanyaan', tanpaNaskah.includes('pertanyaan singkat'), true);
 sama('tautannya tetap ada', tanpaNaskah.includes('https://rekrutmen.infarm.co.id/s/abc'), true);
 sama('tanggal batas tetap ditulis', tanpaNaskah.includes('3 September 2026'), true);
@@ -190,18 +194,25 @@ sama('pengirimnya tetap jelas', tanpaNaskah.includes('Tim Rekrutmen Infarm'), tr
 // membuat penolakan sesudahnya terasa seperti janji yang ditarik.
 sama('tetap tidak menjanjikan tes', /\btes\b|psikotes/i.test(tanpaNaskah), false);
 
-// Bawaannya TETAP menyebut perjanjian — pemanggil lama tidak boleh berubah
+// Bawaannya TETAP menyebut dokumennya — pemanggil lama tidak boleh berubah
 // perilakunya hanya karena satu argumen baru ditambahkan.
-sama(
-  'tanpa argumen, perilakunya tidak berubah',
-  naskahScreeningWa({
+//
+// DIUBAH DENGAN SADAR 20 Oktober 2026: kalimatnya menyebut "ketentuan kerja
+// (SoW)", bukan lagi "perjanjian awal kerja" — label baru dari HRD
+// (docs/keputusan-alur-ui-2026-10.md bagian 4). Penguncinya tidak dilonggarkan:
+// tetap wajib menyebut dokumennya, dan kata lama tidak boleh tertinggal di satu
+// saluran sementara saluran lain sudah berganti.
+{
+  const bawaan = naskahScreeningWa({
     nama: 'Ainur',
     posisi: 'Data Analyst',
     tautan: 'https://rekrutmen.infarm.co.id/s/abc',
     berlakuSampai: '3 September 2026',
-  }).includes('perjanjian awal kerja'),
-  true,
-);
+  });
+  sama('tanpa argumen, tetap menyebut dokumennya: "ketentuan kerja (SoW)"', bawaan.includes('ketentuan kerja (SoW)'), true);
+  sama('kata lama "perjanjian awal kerja" tidak tertinggal', /perjanjian/i.test(bawaan), false);
+  sama('dengan SoW tetap tidak menjanjikan tes', /\btes\b|psikotes/i.test(bawaan), false);
+}
 
 // ============================================================
 // NASKAH LINK PSIKOTES (29 Agustus 2026)

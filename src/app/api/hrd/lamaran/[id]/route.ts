@@ -8,10 +8,15 @@ import { catatKirim } from '@/lib/pengiriman';
 import {
   AksiLamaranError,
   jadwalkanInterviewLangsung,
-  pindahKeInterview,
   tandaiLolosCv,
   terbitkanLinkTes,
 } from '@/lib/lamaran-aksi';
+import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
+import { catatKiriman, statusDariHasil } from '@/lib/kiriman';
+import { isiTemplateKiriman, periksaTemplateKiriman } from '@/lib/template-kiriman';
+import { sebutanPosisi } from '@/lib/lowongan';
+import { bacaNomor } from '@/lib/whatsapp';
+import { TAB_PERJALANAN } from '@/lib/tahap';
 import { catatanSunting, periksaSunting, ringkasPerubahan } from '@/lib/lamaran-sunting';
 import { periksaNaskahUndangan, periksaPerihalUndangan } from '@/lib/naskah-undangan';
 import { bacaWaktuWib, tanggalWibJamSimpan } from '@/lib/kalender';
@@ -20,9 +25,29 @@ import { emailKandidat } from '@/lib/profil-kandidat';
 
 export const dynamic = 'force-dynamic';
 
+/**
+ * Kabar penolakan (20 Oktober 2026, keputusan HRD bagian 7): Email (bawaan,
+ * perilaku lama) · WhatsApp (antrean yang dibuka HRD sendiri) · Tidak dikabari.
+ * `isi`/`perihal` = teks berpenanda yang sudah ditinjau di jendela kirim; kosong
+ * berarti template umum.
+ */
+const kabarPenolakan = {
+  kabar: z.enum(['EMAIL', 'WHATSAPP', 'TIDAK']).default('EMAIL'),
+  perihal: z.string().max(300).nullish(),
+  isi: z.string().max(9000).nullish(),
+};
+
 const bodySchema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('ABAIKAN'), note: z.string().max(2000).optional() }),
+  z.object({ action: z.literal('ABAIKAN'), note: z.string().max(2000).optional(), ...kabarPenolakan }),
   z.object({ action: z.literal('BUKA_LAGI') }),
+  /**
+   * Mengundurkan diri — di tahap MANA PUN (20 Oktober 2026, keputusan HRD
+   * bagian 7). Sebelumnya satu-satunya jalan adalah menolak penawaran.
+   * Tautan yang masih hidup TIDAK disentuh (keputusan HRD), jadi
+   * `BATAL_MUNDUR` mengembalikan orangnya persis ke tempat semula.
+   */
+  z.object({ action: z.literal('MUNDUR'), alasan: z.string().max(2000).optional() }),
+  z.object({ action: z.literal('BATAL_MUNDUR') }),
   /**
    * Tidak lolos di tab Psikotes, SEBELUM tesnya dikerjakan (22 September 2026).
    *
@@ -33,7 +58,7 @@ const bodySchema = z.discriminatedUnion('action', [
    * dengan kalimat "setelah menelaah hasil tes", padahal tidak ada tes yang
    * dikerjakan.
    */
-  z.object({ action: z.literal('TOLAK_SEBELUM_TES'), note: z.string().max(2000) }),
+  z.object({ action: z.literal('TOLAK_SEBELUM_TES'), note: z.string().max(2000), ...kabarPenolakan }),
   /**
    * Membetulkan data yang salah ketik (7 September 2026, permintaan HRD).
    *
@@ -198,11 +223,8 @@ const bodySchema = z.discriminatedUnion('action', [
    * Isinya di `jadwalkanInterviewLangsung()`. Bentuk jadwalnya sama dengan
    * `SCHEDULE_INTERVIEW` pada route sesi — `mulai` dibaca sebagai WIB.
    */
-  /**
-   * Pindah ke tab Interview TANPA jadwal dan tanpa surat (23 September 2026) —
-   * dipakai tindakan massal di tab Lolos CV.
-   */
-  z.object({ action: z.literal('PINDAH_INTERVIEW') }),
+  // PINDAH_INTERVIEW DIBUANG (20 Oktober 2026): perpindahannya sekarang
+  // otomatis — lowongan tanpa psikotes melewati tahap itu dengan sendirinya.
   z.object({
     action: z.literal('INTERVIEW_LANGSUNG'),
     mulai: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
@@ -229,9 +251,54 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   const lamaran = await prisma.application.findUnique({ where: { id: params.id } });
   if (!lamaran) return NextResponse.json({ message: 'Lamaran tidak ditemukan.' }, { status: 404 });
 
+  /**
+   * Teks penolakan untuk satu kandidat, dari jendela kirim atau template umum.
+   * Diperiksa SEBELUM statusnya diubah — penolakan yang teksnya ditolak tidak
+   * boleh sudah terlanjur memindahkan orangnya.
+   */
+  async function teksPenolakan(b: { perihal?: string | null; isi?: string | null }, tahap: string) {
+    if (!b.isi) return null;
+    const masalah = periksaTemplateKiriman({
+      jenis: 'PENOLAKAN',
+      saluran: 'EMAIL',
+      perihal: b.perihal ?? 'Pemberitahuan Hasil Seleksi — Infarm',
+      isi: b.isi,
+    });
+    if (masalah.length > 0) throw new AksiLamaranError(masalah.join(' '), 400);
+    const pos = lamaran!.positionId
+      ? await prisma.position.findUnique({
+          where: { id: lamaran!.positionId },
+          select: { name: true, jabatan: true, posisi: true },
+        })
+      : null;
+    const data = {
+      nama: lamaran!.applicantName,
+      posisi: sebutanPosisi(pos, lamaran!.positionApplied).teks,
+    };
+    return {
+      perihal: isiTemplateKiriman(b.perihal ?? 'Pemberitahuan Hasil Seleksi — Infarm', data).teks,
+      teks: isiTemplateKiriman(b.isi, data).teks,
+      tahap,
+    };
+  }
+
   try {
     switch (body.action) {
       case 'ABAIKAN': {
+        // Tahap tempat orangnya gugur, dibaca server SEBELUM statusnya
+        // berubah (20 Oktober 2026) — sesudahnya tabnya sudah Tidak lolos.
+        const posisiTab = await bacaTabSatuLamaran(lamaran.id);
+        const tahapKeluar = posisiTab?.tab ?? 'BELUM_SCREENING';
+        // Alasan WAJIB kalau sudah ada hasil yang ditinjau (keputusan HRD
+        // bagian 7); opsional di Inbox. Dijaga di sini juga, bukan cuma di layar.
+        if (tahapKeluar !== 'BELUM_SCREENING' && posisiTab?.keadaan === 'SIAP_DITINJAU' && !body.note?.trim()) {
+          return NextResponse.json(
+            { message: 'Alasan wajib diisi — kandidat ini sudah punya jawaban yang ditinjau.' },
+            { status: 400 },
+          );
+        }
+        const naskah = body.kabar === 'TIDAK' ? null : await teksPenolakan(body, tahapKeluar);
+
         await prisma.application.update({
           where: { id: lamaran.id },
           data: {
@@ -239,8 +306,26 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             note: body.note || null,
             handledById: user.id,
             handledAt: new Date(),
+            tahapKeluar,
+            keluarPada: new Date(),
+            keluarAlasan: body.note?.trim() || null,
           },
         });
+
+        if (body.kabar === 'TIDAK') return NextResponse.json({ ok: true, email: null, tahapKeluar });
+
+        if (body.kabar === 'WHATSAPP') {
+          // Tidak ada yang dikirim di sini. Teksnya kembali ke layar untuk
+          // antrean WhatsApp; "Dibuka" dicatat saat tombolnya ditekan.
+          const nomor = bacaNomor(lamaran.phone);
+          return NextResponse.json({
+            ok: true,
+            email: null,
+            tahapKeluar,
+            wa: nomor.ok && naskah ? { e164: nomor.e164, tampil: nomor.tampil, teks: naskah.teks } : null,
+            waAlasan: nomor.ok ? null : nomor.alasan,
+          });
+        }
 
         // Surat pemberitahuan masih DORMAN — selama saklarnya mati, fungsi ini
         // tidak mengirim apa pun dan hanya mengembalikan sebabnya. Alasan
@@ -249,6 +334,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           ke: lamaran.applicantEmail,
           nama: lamaran.applicantName,
           tahap: 'SCREENING',
+          naskah,
         });
         // Surat yang sengaja dimatikan tidak dicatat sebagai kegagalan — tidak
         // ada yang perlu dibereskan, dan mencampurnya membuat daftar "belum
@@ -262,7 +348,84 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             applicationId: lamaran.id,
           });
         }
-        return NextResponse.json({ ok: true, email });
+        if (naskah) {
+          await catatKiriman({
+            applicationId: lamaran.id,
+            jenis: 'PENOLAKAN',
+            saluran: 'EMAIL',
+            tahap: tahapKeluar,
+            tujuan: lamaran.applicantEmail,
+            perihal: naskah.perihal,
+            isi: naskah.teks,
+            status: statusDariHasil(email),
+            olehId: user.id,
+          });
+        }
+        return NextResponse.json({ ok: true, email, tahapKeluar });
+      }
+
+      case 'MUNDUR': {
+        if (lamaran.status === ApplicationStatus.IGNORED || lamaran.status === ApplicationStatus.MENGUNDURKAN_DIRI) {
+          return NextResponse.json(
+            { message: 'Lamaran ini sudah ditutup — tidak lolos atau sudah mengundurkan diri.' },
+            { status: 409 },
+          );
+        }
+        const posisiTab = await bacaTabSatuLamaran(lamaran.id);
+        const tahapKeluar = posisiTab?.tab ?? 'BELUM_SCREENING';
+        if (!(TAB_PERJALANAN as readonly string[]).includes(tahapKeluar) && tahapKeluar !== 'CADANGAN') {
+          return NextResponse.json(
+            { message: 'Kandidat ini sudah tidak sedang diproses.' },
+            { status: 409 },
+          );
+        }
+        await prisma.application.update({
+          where: { id: lamaran.id },
+          data: {
+            status: ApplicationStatus.MENGUNDURKAN_DIRI,
+            statusSebelumMundur: lamaran.status,
+            tahapKeluar,
+            keluarPada: new Date(),
+            keluarAlasan: body.alasan?.trim() || null,
+            handledById: user.id,
+            handledAt: new Date(),
+          },
+        });
+        if (lamaran.testSessionId) {
+          await prisma.reviewLog.create({
+            data: {
+              testSessionId: lamaran.testSessionId,
+              reviewerId: user.id,
+              action: ReviewAction.COMMENT,
+              note:
+                `Kandidat mengundurkan diri di tahap ${tahapKeluar}.` +
+                (body.alasan?.trim() ? ` Alasan: ${body.alasan.trim()}` : ''),
+            },
+          });
+        }
+        return NextResponse.json({ ok: true, tahapKeluar });
+      }
+
+      case 'BATAL_MUNDUR': {
+        if (lamaran.status !== ApplicationStatus.MENGUNDURKAN_DIRI) {
+          return NextResponse.json({ message: 'Lamaran ini tidak sedang tercatat mengundurkan diri.' }, { status: 409 });
+        }
+        // Dikembalikan PERSIS ke status sebelumnya — tautan tidak pernah
+        // disentuh saat mundur dicatat, jadi tabnya kembali dihitung dari jejak
+        // yang sama.
+        await prisma.application.update({
+          where: { id: lamaran.id },
+          data: {
+            status: lamaran.statusSebelumMundur ?? (lamaran.testSessionId ? ApplicationStatus.LINKED : ApplicationStatus.LOLOS_CV),
+            statusSebelumMundur: null,
+            tahapKeluar: null,
+            keluarPada: null,
+            keluarAlasan: null,
+            handledById: user.id,
+            handledAt: new Date(),
+          },
+        });
+        return NextResponse.json({ ok: true });
       }
 
       case 'TOLAK_SEBELUM_TES': {
@@ -272,11 +435,28 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             { status: 400 },
           );
         }
+        const naskahTolak = body.kabar === 'TIDAK' ? null : await teksPenolakan(body, 'PSIKOTES');
         await tolakSebelumTes({
           sessionId: lamaran.testSessionId,
           note: body.note,
           olehId: user.id,
         });
+        await prisma.application.update({
+          where: { id: lamaran.id },
+          data: { tahapKeluar: 'PSIKOTES', keluarPada: new Date(), keluarAlasan: body.note.trim() || null },
+        });
+        if (body.kabar !== 'EMAIL') {
+          const nomor = bacaNomor(lamaran.phone);
+          return NextResponse.json({
+            ok: true,
+            email: null,
+            wa:
+              body.kabar === 'WHATSAPP' && nomor.ok && naskahTolak
+                ? { e164: nomor.e164, tampil: nomor.tampil, teks: naskahTolak.teks }
+                : null,
+            waAlasan: body.kabar === 'WHATSAPP' && !nomor.ok ? nomor.alasan : null,
+          });
+        }
 
         // Alamatnya dibaca sama seperti surat lain ke kandidat bersesi: yang
         // dikatakan kandidat menang atas yang diketik HRD.
@@ -289,7 +469,22 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           ke,
           nama: sesi?.candidate?.fullName ?? lamaran.applicantName,
           tahap: 'SCREENING',
+          naskah: naskahTolak,
         });
+        if (naskahTolak) {
+          await catatKiriman({
+            applicationId: lamaran.id,
+            jenis: 'PENOLAKAN',
+            saluran: 'EMAIL',
+            tahap: 'PSIKOTES',
+            tujuan: ke,
+            perihal: naskahTolak.perihal,
+            isi: naskahTolak.teks,
+            status: statusDariHasil(email),
+            olehId: user.id,
+            testSessionId: lamaran.testSessionId,
+          });
+        }
         if (email.terkirim || email.sebab !== 'DIMATIKAN') {
           await catatKirim({
             jenis: JenisSurat.PENOLAKAN_SCREENING,
@@ -531,7 +726,17 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       case 'BUKA_LAGI':
         await prisma.application.update({
           where: { id: lamaran.id },
-          data: { status: ApplicationStatus.NEW, handledById: user.id, handledAt: new Date() },
+          data: {
+            status: ApplicationStatus.NEW,
+            handledById: user.id,
+            handledAt: new Date(),
+            // Dibuka lagi = tidak lagi gugur; jejak tahap gugurnya dibuang
+            // bersama statusnya, supaya baris tidak menyebut "gugur di X"
+            // untuk orang yang sedang diproses.
+            tahapKeluar: null,
+            keluarPada: null,
+            keluarAlasan: null,
+          },
         });
         return NextResponse.json({ ok: true });
 
@@ -581,11 +786,6 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           perihal: body.perihal,
           telepon: body.telepon,
         });
-        return NextResponse.json({ ok: true, ...hasil });
-      }
-
-      case 'PINDAH_INTERVIEW': {
-        const hasil = await pindahKeInterview({ lamaranId: lamaran.id, olehId: user.id });
         return NextResponse.json({ ok: true, ...hasil });
       }
 

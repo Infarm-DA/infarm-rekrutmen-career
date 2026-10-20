@@ -24,6 +24,11 @@ import {
   keadaanBaris,
   keadaanMenungguHrd,
   urutanKeadaan,
+  bolehKirimPsikotes,
+  tujuanSetelahLolosCv,
+  KEADAAN_BERCHIP,
+  TAB_BERCHIP,
+  type PaketTahap,
   TAB_PERJALANAN,
   TAB_TERTUTUP,
   type KeadaanBaris,
@@ -45,7 +50,13 @@ let gagal = 0;
  * lupa memuatnya ditolak typecheck, bukan diam-diam menaruh semua orang di tab
  * penjadwalan.
  */
-const TANPA_JADWAL = { interviewAt: null, interviewMinutes: 60 } as const;
+const TANPA_JADWAL = {
+  interviewAt: null,
+  interviewMinutes: 60,
+  // Masa berlaku link tes (20 Oktober 2026). Jauh di depan supaya seluruh
+  // contoh lama tetap membaca "link masih hidup"; kedaluwarsa diuji tersendiri.
+  expiresAt: new Date('2099-01-01T00:00:00Z'),
+} as const;
 
 function periksa(judul: string, sesi: SesiUntukTahap, harusnya: Tahap) {
   const dapat = tahapRekrutmen(sesi);
@@ -425,18 +436,35 @@ sesuai('lolos screening = MASIH berjalan', tahapSudahSelesai('LOLOS_SCREENING'),
 
 console.log('\n=== Tab halaman lamaran ===\n');
 
-function lam(over: Partial<LamaranUntukTab> = {}): LamaranUntukTab {
-  // `adaUjian: false` jadi bawaan supaya seluruh pemeriksaan yang tidak
-  // berurusan dengan tes teknis membaca alur yang sama seperti sebelumnya —
-  // lowongan tanpa ujian berjalan lurus dari psikotes ke penjadwalan.
+/**
+ * Satu lamaran contoh.
+ *
+ * `adaUjian` dipertahankan sebagai jalan pintas untuk contoh-contoh lama
+ * (20 Oktober 2026, sesudah `LamaranUntukTab.adaUjian` diganti `paket`):
+ * kalau disebut, ia jadi pemetaan "lowongan dengan psikotes, tanpa SoW &
+ * prescreening, ujian = adaUjian" — persis arti lamanya. Kalau tidak disebut,
+ * `paket` bawaannya NULL (belum dipetakan), yang memang tidak melewati tahap
+ * apa pun, jadi seluruh contoh lama membaca alur yang sama seperti sebelumnya.
+ */
+function lam(over: Partial<LamaranUntukTab> & { adaUjian?: boolean } = {}): LamaranUntukTab {
+  const { adaUjian, ...sisa } = over;
   return {
     status: 'NEW',
     formKandidat: null,
     ujian: null,
-    adaUjian: false,
+    prescreening: null,
     sesi: null,
-    ...over,
+    paket:
+      adaUjian === undefined
+        ? null
+        : { sow: false, prescreening: false, tes: true, ujian: adaUjian },
+    ...sisa,
   };
+}
+
+/** Pemetaan lowongan contoh — bawaannya memakai keempat tahap. */
+function paket(over: Partial<PaketTahap> = {}): PaketTahap {
+  return { sow: true, prescreening: true, tes: true, ujian: true, ...over };
 }
 
 function periksaTab(judul: string, l: LamaranUntukTab, harusnya: TabLamaran) {
@@ -481,10 +509,14 @@ periksaTab(
   lam({ status: 'LOLOS_CV', formKandidat: scr({ status: 'SETUJU' }) }),
   'LOLOS_CV',
 );
+// DIUBAH DENGAN SADAR 20 Oktober 2026: yang sudah diputuskan LANJUT di tautan
+// lama diteruskan ke tab Psikotes. Tombol link psikotes pindah ke sana, dan
+// ditahan di Lolos CV berarti orang yang sudah diloloskan HRD tidak punya
+// tombol apa pun lagi.
 periksaTab(
-  'ditinjau lanjut, psikotes belum dikirim',
+  'ditinjau lanjut (tautan lama) → Psikotes, belum dikirim link',
   lam({ status: 'LOLOS_CV', formKandidat: scr({ status: 'SETUJU', hasilTinjauan: 'LANJUT' }) }),
-  'LOLOS_CV',
+  'PSIKOTES',
 );
 periksaTab(
   'ditinjau cadangan',
@@ -508,12 +540,22 @@ for (const [judul, l] of [
     }),
   ],
   [
-    'link tes kedaluwarsa',
-    lam({ status: 'LINKED', sesi: { ...sesiBelumMulai, status: 'EXPIRED' } }),
+    'link tes dibatalkan HRD',
+    lam({ status: 'LINKED', sesi: { ...sesiBelumMulai, status: 'CANCELLED' } }),
   ],
 ] as const) {
   periksaTab(judul, l, 'TIDAK_LOLOS');
 }
+
+// DIUBAH DENGAN SADAR 20 Oktober 2026 (keputusan HRD): link psikotes yang
+// kedaluwarsa tanpa keputusan pindah dari Tidak lolos ke Psikotes, keadaan
+// "Kedaluwarsa". Tidak ada yang memutuskan orang ini gagal, dan tombol
+// "Buka kembali" memang ada di tab Psikotes.
+periksaTab(
+  'link tes kedaluwarsa (EXPIRED) → Psikotes, bukan Tidak lolos',
+  lam({ status: 'LINKED', sesi: { ...sesiBelumMulai, status: 'EXPIRED' } }),
+  'PSIKOTES',
+);
 
 console.log('\nTahap tes dan sesudahnya:');
 periksaTab(
@@ -882,12 +924,244 @@ periksaTab(
   'PSIKOTES',
 );
 
+// ============================================================
+// GERBANG LOLOS CV & TAHAP YANG DILEWATI (20 Oktober 2026)
+// ============================================================
+console.log('\nGerbang Lolos CV (prescreening + SoW):');
+periksaTab(
+  'lolos CV, lowongan memakai SoW, belum dikirim → Lolos CV',
+  lam({ status: 'LOLOS_CV', paket: paket({ prescreening: false }) }),
+  'LOLOS_CV',
+);
+periksaTab(
+  'lolos CV, lowongan memakai prescreening saja → Lolos CV',
+  lam({ status: 'LOLOS_CV', paket: paket({ sow: false }) }),
+  'LOLOS_CV',
+);
+periksaTab(
+  'prescreening dikirim, belum dijawab → Lolos CV',
+  lam({ status: 'LOLOS_CV', paket: paket(), prescreening: scr() }),
+  'LOLOS_CV',
+);
+periksaTab(
+  'prescreening dijawab, SoW disetujui → Lolos CV (perlu ditinjau)',
+  lam({ status: 'LOLOS_CV', paket: paket(), prescreening: scr({ status: 'SETUJU' }) }),
+  'LOLOS_CV',
+);
+// "SoW tidak disetujui" cuma keterangan — keputusannya tetap di HRD.
+periksaTab(
+  'prescreening dijawab, SoW TIDAK disetujui → tetap Lolos CV, bukan Tidak lolos',
+  lam({ status: 'LOLOS_CV', paket: paket(), prescreening: scr({ status: 'TIDAK_BERSEDIA' }) }),
+  'LOLOS_CV',
+);
+periksaTab(
+  'tautan prescreening kedaluwarsa → tetap Lolos CV (Buka kembali ada di sana)',
+  lam({ status: 'LOLOS_CV', paket: paket(), prescreening: scr({ expiresAt: KEMARIN_S }) }),
+  'LOLOS_CV',
+);
+periksaTab(
+  'prescreening LANJUT → Psikotes, belum dikirim link',
+  lam({
+    status: 'LOLOS_CV',
+    paket: paket(),
+    prescreening: scr({ status: 'SETUJU', hasilTinjauan: 'LANJUT' }),
+  }),
+  'PSIKOTES',
+);
+periksaTab(
+  'prescreening CADANGAN → Cadangan',
+  lam({
+    status: 'LOLOS_CV',
+    paket: paket(),
+    prescreening: scr({ status: 'SETUJU', hasilTinjauan: 'CADANGAN' }),
+  }),
+  'CADANGAN',
+);
+periksaTab(
+  'prescreening TIDAK_LOLOS → Tidak lolos',
+  lam({
+    status: 'LOLOS_CV',
+    paket: paket(),
+    prescreening: scr({ status: 'TIDAK_BERSEDIA', hasilTinjauan: 'TIDAK_LOLOS' }),
+  }),
+  'TIDAK_LOLOS',
+);
+
+console.log('\nTahap yang tidak dipakai lowongan dilewati otomatis:');
+periksaTab(
+  'tanpa SoW & prescreening → langsung Psikotes',
+  lam({ status: 'LOLOS_CV', paket: paket({ sow: false, prescreening: false }) }),
+  'PSIKOTES',
+);
+periksaTab(
+  'tanpa SoW, prescreening, psikotes; ada ujian → Tes teknis',
+  lam({ status: 'LOLOS_CV', paket: paket({ sow: false, prescreening: false, tes: false }) }),
+  'TES_TEKNIS',
+);
+periksaTab(
+  'tanpa apa pun → langsung Interview (pengganti "Jadwalkan interview langsung")',
+  lam({
+    status: 'LOLOS_CV',
+    paket: { sow: false, prescreening: false, tes: false, ujian: false },
+  }),
+  'INTERVIEW',
+);
+periksaTab(
+  'prescreening LANJUT, lowongan tanpa psikotes → Tes teknis',
+  lam({
+    status: 'LOLOS_CV',
+    paket: paket({ tes: false }),
+    prescreening: scr({ status: 'SETUJU', hasilTinjauan: 'LANJUT' }),
+  }),
+  'TES_TEKNIS',
+);
+periksaTab(
+  'tanpa psikotes, ujian LANJUT → Interview',
+  lam({
+    status: 'LOLOS_CV',
+    paket: paket({ sow: false, prescreening: false, tes: false }),
+    ujian: scr({ status: 'SETUJU', hasilTinjauan: 'LANJUT' }),
+  }),
+  'INTERVIEW',
+);
+periksaTab(
+  'belum dipetakan (paket null) → tidak ada yang dilewati, tetap Lolos CV',
+  lam({ status: 'LOLOS_CV', paket: null }),
+  'LOLOS_CV',
+);
+
+console.log('\nJejak pengiriman menang atas pemetaan:');
+periksaTab(
+  'prescreening sudah dikirim, lowongan kemudian membuang SoW & prescreening → tetap Lolos CV',
+  lam({
+    status: 'LOLOS_CV',
+    paket: paket({ sow: false, prescreening: false }),
+    prescreening: scr(),
+  }),
+  'LOLOS_CV',
+);
+periksaTab(
+  'tautan ujian sudah dikirim, lowongan kemudian memasang SoW → tetap Tes teknis',
+  lam({ status: 'LOLOS_CV', paket: paket({ tes: false }), ujian: scr() }),
+  'TES_TEKNIS',
+);
+periksaTab(
+  'tautan ujian sudah dikirim, lowongan kemudian membuang ujian → tetap Tes teknis',
+  lam({
+    status: 'LOLOS_CV',
+    paket: { sow: false, prescreening: false, tes: false, ujian: false },
+    ujian: scr(),
+  }),
+  'TES_TEKNIS',
+);
+periksaTab(
+  'link psikotes sudah dikirim, lowongan kemudian memasang prescreening → tetap Psikotes',
+  lam({ status: 'LINKED', paket: paket(), sesi: sesiBelumMulai }),
+  'PSIKOTES',
+);
+periksaTab(
+  'sesi tanpa tes yang SUDAH ADA (22 Sep 2026) tetap Interview walau lowongan memakai segalanya',
+  lam({ status: 'LINKED', paket: paket(), sesi: sesiTanpaTes() }),
+  'INTERVIEW',
+);
+
+console.log('\nMengundurkan diri di tahap mana pun:');
+for (const [judul, l] of [
+  ['dari Inbox', lam({ status: 'MENGUNDURKAN_DIRI' })],
+  ['dari Lolos CV, prescreening dijawab', lam({ status: 'MENGUNDURKAN_DIRI', prescreening: scr({ status: 'SETUJU' }) })],
+  ['dari Psikotes, sedang mengerjakan', lam({ status: 'MENGUNDURKAN_DIRI', sesi: sesiBelumMulai })],
+  ['dari Interview', lam({ status: 'MENGUNDURKAN_DIRI', sesi: sesiInterview({ interviewAt: BESOK_S }) })],
+] as const) {
+  periksaTab(judul, l, 'MENGUNDURKAN_DIRI');
+}
+periksaTab(
+  'menolak penawaran tetap Mengundurkan diri (jalur lama)',
+  lam({
+    status: 'LINKED',
+    sesi: sesiInterview({
+      progress: { interviewOutcome: 'PASSED', offerStatus: 'DECLINED', onboardingStatus: null },
+    }),
+  }),
+  'MENGUNDURKAN_DIRI',
+);
+
+console.log('\nTujuan di jendela "Pindahkan ke Lolos CV" = tab sesungguhnya:');
+{
+  const semuaPaket: (PaketTahap | null)[] = [null];
+  for (let m = 0; m < 16; m++) {
+    semuaPaket.push({ sow: !!(m & 1), prescreening: !!(m & 2), tes: !!(m & 4), ujian: !!(m & 8) });
+  }
+  const selisih = semuaPaket.filter(
+    (p) => tujuanSetelahLolosCv(p, SEKARANG_S) !== tahapLamaran(lam({ status: 'LOLOS_CV', paket: p }), SEKARANG_S),
+  );
+  sesuai('17 pemetaan, jendela dan tab sepakat', selisih.length, 0);
+}
+
+console.log('\nGerbang link psikotes (dijaga server):');
+sesuai('lowongan tanpa SoW & prescreening → boleh', bolehKirimPsikotes({ paket: paket({ sow: false, prescreening: false }), prescreening: null, formKandidat: null }), true);
+sesuai('lowongan ber-SoW, belum dikirim → DITOLAK', bolehKirimPsikotes({ paket: paket({ prescreening: false }), prescreening: null, formKandidat: null }), false);
+sesuai('prescreening belum diputuskan → DITOLAK', bolehKirimPsikotes({ paket: paket(), prescreening: { hasilTinjauan: null }, formKandidat: null }), false);
+sesuai('prescreening CADANGAN → DITOLAK', bolehKirimPsikotes({ paket: paket(), prescreening: { hasilTinjauan: 'CADANGAN' }, formKandidat: null }), false);
+sesuai('prescreening LANJUT → boleh', bolehKirimPsikotes({ paket: paket(), prescreening: { hasilTinjauan: 'LANJUT' }, formKandidat: null }), true);
+sesuai('tautan form lama LANJUT → boleh', bolehKirimPsikotes({ paket: paket(), prescreening: null, formKandidat: { hasilTinjauan: 'LANJUT' } }), true);
+
+console.log('\nKeadaan kedaluwarsa:');
+sesuai(
+  'link psikotes lewat masa berlaku, belum dibuka (masih PENDING) → Kedaluwarsa',
+  keadaanBaris(lam({ status: 'LINKED', sesi: { ...sesiBelumMulai, expiresAt: KEMARIN_S } }), SEKARANG_S),
+  'KEDALUWARSA',
+);
+sesuai(
+  'link psikotes EXPIRED → Kedaluwarsa',
+  keadaanBaris(lam({ status: 'LINKED', sesi: { ...sesiBelumMulai, status: 'EXPIRED' } }), SEKARANG_S),
+  'KEDALUWARSA',
+);
+sesuai(
+  'psikotes selesai walau linknya sudah lewat → tetap Perlu ditinjau',
+  keadaanBaris(
+    lam({ status: 'LINKED', sesi: { ...sesiBelumMulai, status: 'COMPLETED', expiresAt: KEMARIN_S } }),
+    SEKARANG_S,
+  ),
+  'SIAP_DITINJAU',
+);
+sesuai(
+  'prescreening belum dijawab, kedaluwarsa → Kedaluwarsa',
+  keadaanBaris(lam({ status: 'LOLOS_CV', paket: paket(), prescreening: scr({ expiresAt: KEMARIN_S }) }), SEKARANG_S),
+  'KEDALUWARSA',
+);
+sesuai(
+  'SoW tidak disetujui (berjawaban) → Perlu ditinjau',
+  keadaanBaris(lam({ status: 'LOLOS_CV', paket: paket(), prescreening: scr({ status: 'TIDAK_BERSEDIA' }) }), SEKARANG_S),
+  'SIAP_DITINJAU',
+);
+sesuai(
+  'dipindah ke Psikotes, link belum dikirim → Belum dikirim',
+  keadaanBaris(lam({ status: 'LOLOS_CV', paket: paket({ sow: false, prescreening: false }) }), SEKARANG_S),
+  'BELUM_DIKIRIM',
+);
+sesuai('kedaluwarsa = menunggu HRD', keadaanMenungguHrd('KEDALUWARSA'), true);
+
 console.log('\nSatu lamaran hanya masuk satu tab:');
 {
   // Semua bentuk lamaran yang mungkin diuji satu per satu; masing-masing harus
   // menghasilkan tepat satu tab, dan tab itu harus ada di daftar labelnya.
   const semua: LamaranUntukTab[] = [];
-  for (const status of ['NEW', 'LOLOS_CV', 'ON_HOLD', 'IGNORED', 'LINKED'] as const) {
+  // Pemetaan lowongan: belum dipetakan + seluruh 16 kombinasi (20 Oktober 2026).
+  const semuaPaket: (PaketTahap | null)[] = [null];
+  for (let m = 0; m < 16; m++) {
+    semuaPaket.push({ sow: !!(m & 1), prescreening: !!(m & 2), tes: !!(m & 4), ujian: !!(m & 8) });
+  }
+  const bentukTautan = [
+    null,
+    scr(),
+    scr({ status: 'SETUJU' }),
+    scr({ status: 'TIDAK_BERSEDIA' }),
+    scr({ status: 'SETUJU', hasilTinjauan: 'LANJUT' }),
+    scr({ status: 'SETUJU', hasilTinjauan: 'CADANGAN' }),
+    scr({ status: 'SETUJU', hasilTinjauan: 'TIDAK_LOLOS' }),
+    scr({ expiresAt: KEMARIN_S }),
+  ];
+  for (const status of ['NEW', 'LOLOS_CV', 'ON_HOLD', 'IGNORED', 'LINKED', 'MENGUNDURKAN_DIRI'] as const) {
     for (const s of [
       null,
       scr(),
@@ -935,24 +1209,21 @@ console.log('\nSatu lamaran hanya masuk satu tab:');
           progress: { interviewOutcome: 'FAILED' as const, offerStatus: null, onboardingStatus: null },
         }),
         sesiInterview({ hiringDecision: 'RESERVE' as const }),
+        // 20 Oktober 2026: sesi tanpa tes yang sudah ada, dan link psikotes
+        // yang lewat masa berlakunya tanpa pernah dibuka.
+        sesiTanpaTes(),
+        { ...sesiBelumMulai, expiresAt: KEMARIN_S },
       ]) {
         // Bentuk tautan UJIAN TEKNIS ikut disilangkan (29 Agustus 2026).
         // `adaUjian` ikut dua-duanya: lowongan yang memakai ujian dan yang
         // tidak menempuh jalur yang berbeda, dan yang TIDAK memakai ujian
         // itulah yang paling mudah menyangkutkan orang — kalau tahap teknis
         // tidak dilewati, ia menunggu tautan yang memang tidak akan pernah ada.
-        for (const adaUjian of [false, true]) {
-          for (const u of [
-            null,
-            scr(),
-            scr({ status: 'SETUJU' }),
-            scr({ status: 'TIDAK_BERSEDIA' }),
-            scr({ status: 'SETUJU', hasilTinjauan: 'LANJUT' }),
-            scr({ status: 'SETUJU', hasilTinjauan: 'CADANGAN' }),
-            scr({ status: 'SETUJU', hasilTinjauan: 'TIDAK_LOLOS' }),
-            scr({ expiresAt: KEMARIN_S }),
-          ]) {
-            semua.push({ status, formKandidat: s, ujian: u, adaUjian, sesi });
+        for (const p of semuaPaket) {
+          for (const u of bentukTautan) {
+            for (const pre of bentukTautan) {
+              semua.push({ status, formKandidat: s, ujian: u, prescreening: pre, paket: p, sesi });
+            }
           }
         }
       }
@@ -995,9 +1266,13 @@ console.log('\nSatu lamaran hanya masuk satu tab:');
   const BOLEH_TANPA_JEJAK: TabLamaran[] = ['BELUM_SCREENING', 'TIDAK_LOLOS'];
   const bocor = semua
     .filter((l) => {
+      // Sejalan dengan `SUDAH_MASUK_CORONG`: tautan JENIS APA PUN dihitung
+      // jejak (20 Oktober 2026 — sebelumnya cuma tautan form).
       const masukCorong =
         l.sesi !== null ||
         l.formKandidat !== null ||
+        l.ujian !== null ||
+        l.prescreening !== null ||
         (l.status !== 'NEW' && l.status !== 'IGNORED');
       if (masukCorong) return false;
       return !BOLEH_TANPA_JEJAK.includes(tahapLamaran(l, SEKARANG_S));
@@ -1007,6 +1282,70 @@ console.log('\nSatu lamaran hanya masuk satu tab:');
   sesuai(
     'tab yang menunggu tindakan selalu punya jejak (sesi/tautan/status) — syarat pemuatan dua kueri',
     [...new Set(bocor)].join(',') || '(tidak ada)',
+    '(tidak ada)',
+  );
+
+  /**
+   * JEJAK MENANG ATAS PEMETAAN (20 Oktober 2026). Jejak pengiriman menentukan
+   * tab SAMPAI tahap yang sudah dikirim; tahap sesudahnya memang dihitung dari
+   * pemetaan, karena di sana belum ada yang dikirim. Yang dikunci di sini:
+   * mengganti pemetaan lowongan TIDAK PERNAH menarik orang MUNDUR ke tahap
+   * sebelum jejaknya — kalau bisa, HRD yang mengubah paket satu lowongan
+   * memindahkan orang yang sedang mengerjakan tesnya, tanpa satu pun error.
+   *
+   *  - ada sesi tes → tidak pernah kembali ke Inbox / Lolos CV;
+   *  - tautan ujian tanpa sesi → tidak pernah kembali ke Inbox / Lolos CV / Psikotes;
+   *  - tautan prescreening yang BELUM diputuskan lanjut → tabnya sama persis
+   *    untuk pemetaan apa pun.
+   */
+  const SEBELUM_SESI = new Set(["BELUM_SCREENING", "LOLOS_CV"]);
+  const mundur: string[] = [];
+  for (const l of semua) {
+    if (l.status === "IGNORED" || l.status === "MENGUNDURKAN_DIRI") continue;
+    const tabPer = semuaPaket.map((p) => tahapLamaran({ ...l, paket: p }, SEKARANG_S));
+    if (l.sesi !== null && l.formKandidat === null) {
+      if (tabPer.some((t) => SEBELUM_SESI.has(t))) mundur.push("sesi→" + tabPer.join("/"));
+    // Tautan ujian tanpa sesi hanya bisa terbit untuk lamaran berstatus
+    // LOLOS_CV (lowongan tanpa psikotes); bentuk lain tidak pernah ada di data.
+    } else if (l.sesi === null && l.ujian !== null && l.formKandidat === null && l.status === "LOLOS_CV") {
+      if (tabPer.some((t) => SEBELUM_SESI.has(t) || t === "PSIKOTES")) mundur.push("ujian→" + tabPer.join("/"));
+    // Prescreening yang belum lanjut, tanpa jejak lain sesudahnya. Bersama
+    // tautan ujian atau tautan form lama berkeputusan LANJUT, gerbangnya
+    // memang sudah dilewati lewat jalur itu.
+    } else if (
+      l.sesi === null &&
+      l.ujian === null &&
+      l.formKandidat === null &&
+      l.prescreening !== null &&
+      l.prescreening.hasilTinjauan !== "LANJUT"
+    ) {
+      if (new Set(tabPer).size !== 1) mundur.push("prescreening→" + [...new Set(tabPer)].join("/"));
+    }
+  }
+  sesuai("mengganti pemetaan tidak pernah menarik orang mundur dari jejaknya", [...new Set(mundur)].slice(0, 3).join(" | ") || "(tidak ada)", "(tidak ada)");
+
+  /** Tanpa pemetaan (paket null) tidak pernah ada tahap yang dilewati. */
+  const lompat = semua.filter(
+    (l) =>
+      l.paket === null &&
+      l.status === 'LOLOS_CV' &&
+      l.sesi === null &&
+      l.prescreening === null &&
+      l.ujian === null &&
+      l.formKandidat === null &&
+      tahapLamaran(l, SEKARANG_S) !== 'LOLOS_CV',
+  );
+  sesuai('lolos CV tanpa pemetaan tidak melompati tahap apa pun', lompat.length, 0);
+
+  /** Setiap baris di Lolos CV & Psikotes punya chip keadaan. */
+  const tanpaChip = semua.filter((l) => {
+    const tab = tahapLamaran(l, SEKARANG_S);
+    if (!(TAB_BERCHIP as readonly string[]).includes(tab)) return false;
+    return !(KEADAAN_BERCHIP as readonly string[]).includes(keadaanBaris(l, SEKARANG_S));
+  });
+  sesuai(
+    'setiap baris Lolos CV & Psikotes masuk salah satu chip keadaan',
+    [...new Set(tanpaChip.map((l) => `${tahapLamaran(l, SEKARANG_S)}:${keadaanBaris(l, SEKARANG_S)}`))].join(',') || '(tidak ada)',
     '(tidak ada)',
   );
 }
@@ -1025,7 +1364,7 @@ function periksaKeadaan(judul: string, l: LamaranUntukTab, harusnya: KeadaanBari
 }
 
 periksaKeadaan('CV belum dibaca', lam(), 'PERLU_TINDAKAN');
-periksaKeadaan('lolos CV, psikotes belum dikirim', lam({ status: 'LOLOS_CV' }), 'BELUM_DIKIRIM');
+periksaKeadaan('lolos CV, prescreening belum dikirim', lam({ status: 'LOLOS_CV' }), 'BELUM_DIKIRIM');
 
 // INILAH yang membuat penggabungan tab tidak menghilangkan keterangan: dua
 // baris di tab PSIKOTES yang sama, dua keadaan yang berbeda.

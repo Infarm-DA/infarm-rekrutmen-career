@@ -108,7 +108,8 @@ const isiTautan = {
           // yang sama; yang membedakannya cuma kolom ini, dan halaman kandidat
           // memakainya untuk menyebut bagiannya "Ujian tulis" alih-alih
           // membiarkannya tampak seperti pertanyaan screening berikutnya.
-          ujian: true,
+          // (Sejak 20 Oktober 2026 kolomnya `peran`, bukan boolean `ujian`.)
+          peran: true,
           // `jenis` TIDAK diminta di sini, dan itu bukan kelalaian: sejak jenis
           // form jadi tabel tersendiri (24 Agu 2026) kolomnya tidak ada lagi —
           // yang tersisa `jenisId` + relasi `jenisRef`. Halaman kandidat memang
@@ -123,6 +124,11 @@ const isiTautan = {
               bentuk: true,
               hint: true,
               pilihan: true,
+              // `kunci` SENGAJA TIDAK DIMINTA (20 Oktober 2026). Select ini
+              // yang dipakai halaman kandidat `/s/[token]`; kunci pilihan ganda
+              // yang ikut termuat di sini akan terserialisasi ke browser —
+              // tidak terlihat di layar, tapi terbaca oleh siapa pun yang
+              // membuka sumber halamannya. Alasan yang sama dengan kunci CFIT.
               wajib: true,
             },
           },
@@ -181,6 +187,9 @@ export type TerbitkanTautanInput = {
    * Bawaannya `FORM` supaya seluruh pemanggil lama tidak berubah perilakunya —
    * kecuali satu hal: tautan form sekarang TIDAK lagi membawa ujian tulis.
    * Ujiannya diterbitkan sendiri, di tahapnya sendiri.
+   *
+   * Sejak 20 Oktober 2026 tautan FORM juga tidak lagi membawa naskah — SoW
+   * pindah ke tautan PRESCREENING.
    */
   jenis?: JenisTautan;
 };
@@ -229,10 +238,26 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
    * persetujuan kerja di lembar ujian membuat orang menyetujuinya sambil
    * mengira itu bagian dari soal.
    */
+  //
+  // **20 Oktober 2026 — tiga jenis, dan naskah pindah.** Keputusan HRD
+  // (`docs/keputusan-alur-ui-2026-10.md` bagian 4):
+  //
+  //   PRESCREENING -> SoW + form prescreening. Dikirim di tahap Lolos CV.
+  //   UJIAN        -> ujian tulis saja. Dikirim setelah lolos psikotes.
+  //   FORM         -> form data diri saja, TANPA naskah. Ikut undangan interview.
+  //
+  // Lowongan yang punya SoW tanpa prescreening tetap menerbitkan tautan
+  // PRESCREENING — isinya SoW saja. Tautan FORM yang terbit sebelum tanggal itu
+  // tetap memegang naskahnya yang dibekukan; yang berubah cuma tautan baru.
   const jenis = input.jenis ?? JenisTautan.FORM;
-  const naskah = jenis === JenisTautan.FORM ? paket.naskah : null;
+  const naskah = jenis === JenisTautan.PRESCREENING ? paket.naskah : null;
   const bagian = pisahPaket(paket.forms);
-  const isiKiriman = jenis === JenisTautan.UJIAN ? bagian.ujian : bagian.form;
+  const isiKiriman =
+    jenis === JenisTautan.UJIAN
+      ? bagian.ujian
+      : jenis === JenisTautan.PRESCREENING
+        ? bagian.prescreening
+        : bagian.form;
 
   const token = issueScreeningToken();
   const expiresAt = new Date(Date.now() + hari * HARI);
@@ -295,11 +320,11 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
     /** Judul form yang ikut terkirim. Dipakai layar HRD menuliskan apa yang
      *  benar-benar diterima orangnya — "tautan terkirim" tanpa keterangan isinya
      *  tidak bisa diperiksa siapa pun. */
-    formJudul: bagian.form.map((f) => f.judul),
+    formJudul: jenis === JenisTautan.UJIAN ? [] : isiKiriman.map((f) => f.judul),
     /** Judul ujian tulis yang ikut terkirim. Disebut terpisah dari form karena
      *  itulah yang ditanyakan HRD sesudahnya: "orang ini dapat ujian atau
      *  tidak". Kosong berarti lowongannya memang tidak memakai ujian. */
-    ujianJudul: bagian.ujian.map((f) => f.judul),
+    ujianJudul: jenis === JenisTautan.UJIAN ? isiKiriman.map((f) => f.judul) : [],
     /** Form yang ada di paket tapi belum punya versi terbit, jadi DILEWATI. */
     formDilewati: paket.dilewati,
   };
@@ -478,18 +503,49 @@ export async function simpanPersetujuan(
  * belum ditetapkan HRD, dan mengarang pilihannya berarti mengarang data
  * rekrutmen — angka "separuh menolak karena X" yang X-nya kita sendiri yang
  * menyusun tidak menjawab apa pun.
+ *
+ * **Tautan ber-SoW: jawabannya IKUT TERSIMPAN** (20 Oktober 2026, keputusan
+ * HRD). Kandidat mengisi seluruh jawaban dulu, baru di akhir memilih setuju
+ * atau tidak bersedia atas SoW — dan "tidak menyetujui SoW" cuma keterangan,
+ * keputusannya tetap di HRD. Jawaban yang dibuang di sini tidak bisa diminta
+ * ulang tanpa menerbitkan tautan baru, jadi isiannya diperiksa dengan
+ * pemeriksa yang SAMA dengan persetujuan.
+ *
+ * Tautan TANPA SoW tidak berubah: tombol "tidak bersedia" di sana tetap berarti
+ * berhenti, tanpa jawaban.
  */
 export async function simpanPenolakan(
   publicToken: string,
   alasan: string | null,
   jejak: JejakPenekan,
+  isian?: IsianKandidat | null,
 ) {
   const buka = await bukaTautan(publicToken);
   if (!buka.ok) throw new JawabanError(pesanTolak(buka.alasan));
 
+  const { tautan } = buka;
+  let jawab: Prisma.ScreeningSubmissionUpdateManyMutationInput = {};
+  if (tautan.agreement) {
+    if (!isian) throw new JawabanError('Isi seluruh jawaban lebih dulu, lalu pilih di bagian SoW.');
+    const bersih = rapikanIsianKandidat(isian);
+    const masalah = periksaIsianKandidat(pertanyaanTautan(tautan), bersih, await pilihanLowongan());
+    if (masalah.length > 0) throw new JawabanError('Ada isian yang belum benar.', masalah);
+    jawab = {
+      namaDiisi: bersih.nama,
+      emailDiisi: bersih.email,
+      jabatanDiisi: bersih.jabatan || null,
+      posisiDiisi: bersih.posisi || null,
+      jawaban: bersih.jawaban,
+      // Sidik naskah yang DITOLAK juga disimpan: pertanyaan "dia tidak
+      // menyetujui versi yang mana" datang sama seringnya dengan yang setuju.
+      naskahHash: sidikNaskah(tautan.agreement.naskah),
+    };
+  }
+
   const hasil = await prisma.screeningSubmission.updateMany({
-    where: { id: buka.tautan.id, status: StatusScreening.MENUNGGU },
+    where: { id: tautan.id, status: StatusScreening.MENUNGGU },
     data: {
+      ...jawab,
       status: StatusScreening.TIDAK_BERSEDIA,
       declinedAt: new Date(),
       alasanTolak: alasan?.trim().slice(0, BATAS_ALASAN_TOLAK) || null,
@@ -531,8 +587,31 @@ export function pesanTolak(alasan: AlasanTolakTautan): string {
 // MEMBACA JAWABAN & MENINJAUNYA
 // ============================================================
 
+/**
+ * Tautan yang JAWABANNYA SUDAH MASUK (20 Oktober 2026).
+ *
+ * Dulu cukup `status = SETUJU`. Sejak kandidat yang tidak menyetujui SoW tetap
+ * mengirim jawabannya, TIDAK_BERSEDIA bisa berjawaban juga — dan yang
+ * menandainya `namaDiisi`: isian baku wajib diisi setiap jawaban yang masuk,
+ * dan penolakan TANPA jawaban (tautan tanpa SoW, atau baris lama) tidak pernah
+ * mengisinya. Satu syarat, dipakai di semua tempat yang bertanya "sudah
+ * dijawab?", supaya tidak ada yang tertinggal membaca SETUJU saja.
+ */
+export const SUDAH_DIJAWAB = {
+  OR: [
+    { status: StatusScreening.SETUJU },
+    { status: StatusScreening.TIDAK_BERSEDIA, namaDiisi: { not: null } },
+  ],
+} satisfies Prisma.ScreeningSubmissionWhereInput;
+
+/** Versi murni `SUDAH_DIJAWAB` untuk baris yang sudah dimuat. */
+export function sudahDijawab(b: { status: StatusScreening; namaDiisi: string | null }): boolean {
+  return b.status === StatusScreening.SETUJU || (b.status === StatusScreening.TIDAK_BERSEDIA && b.namaDiisi !== null);
+}
+
 const isiJawaban = {
   id: true,
+  jenis: true,
   status: true,
   expiresAt: true,
   createdAt: true,
@@ -586,11 +665,20 @@ const isiJawaban = {
           version: true,
           judul: true,
           // Yang memisahkan jawaban ujian dari jawaban form di jendela tinjauan.
-          ujian: true,
+          peran: true,
           // Lihat catatan pada `isiTautan` — kolom `jenis` sudah tidak ada.
           pertanyaan: {
             orderBy: { sequence: 'asc' },
-            select: { id: true, sequence: true, label: true, bentuk: true, wajib: true },
+            // `kunci` boleh di sini: ini select sisi HRD (jendela tinjauan),
+            // untuk "benar X dari Y". Halaman kandidat memakai `isiTautan`.
+            select: {
+              id: true,
+              sequence: true,
+              label: true,
+              bentuk: true,
+              wajib: true,
+              kunci: true,
+            },
           },
         },
       },
@@ -616,7 +704,7 @@ export async function daftarJawaban(batas = 200) {
   });
 
   const menunggu = (b: (typeof baris)[number]) =>
-    b.status === StatusScreening.SETUJU && b.hasilTinjauan === null ? 0 : 1;
+    sudahDijawab(b) && b.hasilTinjauan === null ? 0 : 1;
 
   return [...baris].sort((a, b) => menunggu(a) - menunggu(b));
 }
@@ -675,7 +763,7 @@ export function jawabanSatu(id: string) {
 /** Berapa jawaban yang sudah masuk tapi belum ditinjau siapa pun. */
 export function hitungMenungguTinjauan() {
   return prisma.screeningSubmission.count({
-    where: { status: StatusScreening.SETUJU, hasilTinjauan: null },
+    where: { ...SUDAH_DIJAWAB, hasilTinjauan: null },
   });
 }
 
@@ -698,14 +786,22 @@ export async function tinjauJawaban(args: {
 }) {
   const baris = await prisma.screeningSubmission.findUnique({
     where: { id: args.id },
-    select: { id: true, status: true, hasilTinjauan: true },
+    select: { id: true, status: true, hasilTinjauan: true, namaDiisi: true },
   });
   if (!baris) throw new ScreeningError('Jawaban tidak ditemukan.');
 
   // Yang ditinjau harus jawaban yang benar-benar masuk. Meninjau tautan yang
   // belum dijawab berarti memutuskan atas isian yang belum ada — dan sesudahnya
   // jawaban kandidat yang datang belakangan tidak akan pernah dibaca siapa pun.
-  if (baris.status !== StatusScreening.SETUJU) {
+  //
+  // Penolakan SoW yang berjawaban BOLEH ditinjau (20 Oktober 2026): "SoW tidak
+  // disetujui" cuma keterangan, keputusannya tetap di HRD.
+  if (args.hasil === HasilTinjauanScreening.TIDAK_LOLOS && !args.catatan?.trim()) {
+    // Keputusan HRD 20 Oktober 2026 (bagian 4 & 7): alasan WAJIB kalau sudah
+    // ada hasil yang ditinjau. Dijaga di sini juga, bukan cuma tombolnya.
+    throw new ScreeningError('Catatan wajib diisi untuk keputusan Tidak lolos.');
+  }
+  if (!sudahDijawab(baris)) {
     throw new ScreeningError(
       baris.status === StatusScreening.TIDAK_BERSEDIA
         ? 'Kandidat ini menyatakan tidak bersedia, jadi tidak ada jawaban yang perlu ditinjau.'

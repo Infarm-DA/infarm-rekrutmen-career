@@ -7,12 +7,27 @@ import { formatDateTime, tabLamaranLabel } from '@/lib/labels';
 import {
   keadaanBaris,
   tahapLamaran,
+  KEADAAN_BERCHIP,
+  TAB_BERCHIP,
   TAB_PERJALANAN,
   TAB_TERTUTUP,
+  type KeadaanBaris,
   type LamaranUntukTab,
   type TabLamaran,
 } from '@/lib/tahap';
-import { bacaCorongRingkas, ringkasTabCorong } from '@/lib/hitung-tab';
+import { bacaCorongRingkas, ringkasTabCorong, untukTab as untukTabBersama } from '@/lib/hitung-tab';
+import { nilaiPilihanGanda } from '@/lib/screening';
+
+/**
+ * Nama pendek tes untuk kolom "Posisi & paket tes" (mockup 20 Oktober 2026) —
+ * layar HRD, jadi nama asli boleh. Dari KODE, supaya tidak ada daftar nama kedua.
+ */
+function sebutanTesPendek(kode: string): string {
+  const dasar = kode.replace(/_KOTAK$/, '');
+  return ['PAPI', 'DISC', 'CFIT'].includes(dasar)
+    ? dasar
+    : dasar.charAt(0) + dasar.slice(1).toLowerCase();
+}
 import { POSISI_BELUM_DIPETAKAN } from '@/lib/lowongan';
 import { bacaDibukaTerakhir, urutkanMenurutDibuka } from '@/lib/lamaran-dibuka';
 import { ringkasSemuaLowongan } from '@/lib/screening-paket';
@@ -145,6 +160,10 @@ const ISI_LAMARAN = {
       // lewat seminggu lalu.
       interviewAt: true,
       interviewMinutes: true,
+      // Masa berlaku link — keadaan "Kedaluwarsa" di tab Psikotes (20 Oktober
+      // 2026). Link yang tidak pernah dibuka tetap PENDING walau sudah lewat.
+      expiresAt: true,
+      invitedAt: true,
       progress: {
         select: { interviewOutcome: true, offerStatus: true, onboardingStatus: true },
       },
@@ -166,9 +185,12 @@ const ISI_LAMARAN = {
    * `take: 4` — dua jenis, dan tiap jenis bisa diterbitkan ulang sekali dua
    * kali. Yang dipakai tetap yang TERBARU per jenis; sisanya jejak.
    */
+  // `take: 8` sejak ada tiga jenis tautan (20 Oktober 2026) — angka yang sama
+  // dengan `bacaCorongRingkas()`, supaya baris yang digambar dan angka tabnya
+  // membaca tautan yang sama.
   screenings: {
     orderBy: { createdAt: 'desc' },
-    take: 4,
+    take: 8,
     select: {
       id: true,
       jenis: true,
@@ -179,9 +201,11 @@ const ISI_LAMARAN = {
       declinedAt: true,
       hasilTinjauan: true,
       createdAt: true,
+      namaDiisi: true,
+      agreementId: true,
     },
   },
-} as const;
+} satisfies Prisma.ApplicationInclude;
 
 /**
  * Lamaran yang sudah MASUK CORONG — apa pun umurnya.
@@ -269,6 +293,7 @@ export default async function LamaranPage({
     urut?: string;
     posisi?: string;
     dibuka?: string;
+    keadaan?: string;
   };
 }) {
   // Akunnya disimpan: "Baru saja Anda buka" dibaca per akun.
@@ -506,9 +531,11 @@ export default async function LamaranPage({
    * tahapnya tetap ada, cuma isinya yang kosong, dan itu keadaan yang perlu
    * dilihat HRD di tab Tes teknis alih-alih dilewati diam-diam.
    */
-  const lowonganBerujian = new Set(
-    lowongan.filter((l) => l.ujian.length > 0 || l.dilewati.length > 0).map((l) => l.id),
-  );
+  //
+  // Sejak 20 Oktober 2026 bukan lagi himpunan "lowongan berujian", melainkan
+  // pemetaan lengkap per lowongan (SoW, prescreening, psikotes, ujian) — dasar
+  // "tahap yang tidak dipakai lowongan dilewati otomatis".
+  const paketPer = new Map(lowongan.map((l) => [l.id, l.memakai]));
 
   const sekarang = new Date();
 
@@ -519,7 +546,18 @@ export default async function LamaranPage({
    * **urutan id tiap tab**. Yang ketiga itu yang membuat baris bisa diambil per
    * halaman tanpa pernah menyalin aturan tab ke SQL.
    */
-  const ringkas = ringkasTabCorong(corongRingkas, lowonganBerujian, sekarang);
+  const ringkas = ringkasTabCorong(corongRingkas, paketPer, sekarang);
+
+  /**
+   * Chip keadaan (20 Oktober 2026) — hanya di tab Lolos CV & Psikotes, dan
+   * hanya nilai yang memang punya chip. Yang lain diabaikan, bukan dipakai
+   * menyaring: saringan atas nilai karangan mengosongkan tabnya.
+   */
+  const keadaanDipilih: KeadaanBaris | null =
+    (TAB_BERCHIP as readonly string[]).includes(tab) &&
+    (KEADAAN_BERCHIP as readonly string[]).includes(searchParams?.keadaan ?? '')
+      ? (searchParams!.keadaan as KeadaanBaris)
+      : null;
 
   /**
    * Id mana yang barisnya benar-benar perlu diambil utuh.
@@ -546,13 +584,14 @@ export default async function LamaranPage({
     tab === 'LOLOS_CV' && (searchParams?.dibuka === 'baru' || searchParams?.dibuka === 'lama')
       ? searchParams.dibuka
       : null;
-  const idTab = urutDibuka
-    ? urutkanMenurutDibuka(
-        ringkas.idPerTab[tab],
-        await bacaDibukaTerakhir(pengguna.id, ringkas.idPerTab[tab]),
-        urutDibuka,
-      )
+  // Saringan chip dipotong dari daftar id SEBELUM dibagi per halaman — sama
+  // seperti urutan "terakhir dibuka".
+  const idDasar = keadaanDipilih
+    ? (ringkas.idPerKeadaan[tab][keadaanDipilih] ?? [])
     : ringkas.idPerTab[tab];
+  const idTab = urutDibuka
+    ? urutkanMenurutDibuka(idDasar, await bacaDibukaTerakhir(pengguna.id, idDasar), urutDibuka)
+    : idDasar;
   const idDiambil = tabKotakMasuk
     ? halaman === 1
       ? idTab
@@ -730,6 +769,56 @@ export default async function LamaranPage({
    */
   const idKotakMasuk = new Set(lamaranKotak.map((a) => a.id));
 
+  /**
+   * "Pilihan ganda X/Y" untuk prescreening yang sudah dijawab (20 Oktober 2026)
+   * — HANYA baris di halaman ini. Kuncinya dibaca server dan tidak pernah sampai
+   * ke halaman kandidat.
+   */
+  const idPre = applications
+    .map((a) => a.screenings.find((s) => s.jenis === JenisTautan.PRESCREENING))
+    .filter((s): s is NonNullable<typeof s> => Boolean(s))
+    .map((s) => s.id);
+  const nilaiPre = new Map<string, { benar: number; dari: number }>();
+  if (idPre.length > 0) {
+    const baris = await prisma.screeningSubmission.findMany({
+      where: { id: { in: idPre } },
+      select: {
+        id: true,
+        jawaban: true,
+        forms: { select: { form: { select: { pertanyaan: { select: { id: true, bentuk: true, kunci: true } } } } } },
+      },
+    });
+    for (const b of baris) {
+      const soal = b.forms.flatMap((f) => f.form.pertanyaan);
+      const jawab = Array.isArray(b.jawaban)
+        ? (b.jawaban as { questionId?: unknown; nilai?: unknown }[])
+            .filter((j) => typeof j?.questionId === 'string')
+            .map((j) => ({ questionId: j.questionId as string, nilai: j.nilai }))
+        : [];
+      const n = nilaiPilihanGanda(soal, jawab);
+      if (n.dari > 0) nilaiPre.set(b.id, { benar: n.benar, dari: n.dari });
+    }
+  }
+
+  /**
+   * Kapan HRD terakhir membuka WhatsApp untuk kiriman tahap ini — "WhatsApp
+   * dibuka HRD · tanpa catatan terkirim" (mockup). Baris di halaman ini saja.
+   */
+  const waDibuka = new Map<string, Date>();
+  if (applications.length > 0 && (tab === 'LOLOS_CV' || tab === 'PSIKOTES')) {
+    const baris = await prisma.kirimanKandidat.findMany({
+      where: {
+        applicationId: { in: applications.map((a) => a.id) },
+        status: 'DIBUKA_WA',
+        jenis: tab === 'LOLOS_CV' ? 'PRESCREENING' : 'PSIKOTES',
+      },
+      orderBy: { pada: 'desc' },
+      select: { applicationId: true, pada: true },
+    });
+    for (const b of baris) if (!waDibuka.has(b.applicationId)) waDibuka.set(b.applicationId, b.pada);
+  }
+  const lowonganPer = new Map(lowongan.map((l) => [l.id, l]));
+
   // Penanda "✓ dibuka" di kolom CV (15 September 2026): hanya untuk baris di
   // halaman ini, hanya yang dibuka akun ini. Tanggal ikut ditulis kalau bukan
   // hari ini — tanpa itu urutan "paling lama dibuka" tidak terbaca alasannya.
@@ -744,6 +833,7 @@ export default async function LamaranPage({
     // yang lama sudah dimatikan saat penerbitan ulang.
     const tautanForm = a.screenings.find((s) => s.jenis === JenisTautan.FORM) ?? null;
     const tautanUjian = a.screenings.find((s) => s.jenis === JenisTautan.UJIAN) ?? null;
+    const tautanPre = a.screenings.find((s) => s.jenis === JenisTautan.PRESCREENING) ?? null;
     // Kolom "Screening WA" dan penanda diam masih membaca tautan FORM — itulah
     // tautan yang dikirim HRD lewat WhatsApp.
     const screening = tautanForm;
@@ -754,33 +844,27 @@ export default async function LamaranPage({
      * kolom-kolom mentahnya: kesimpulan yang disusun dua kali pasti berbeda
      * suatu hari, dan bedanya hanya tampak sebagai dua angka yang tidak sepakat.
      */
-    const untukTab: LamaranUntukTab = {
-        status: a.status,
-        formKandidat: bacaTautan(tautanForm),
-        ujian: bacaTautan(tautanUjian),
-        /**
-         * Lowongan orang ini memakai ujian teknis atau tidak.
-         *
-         * Dibaca dari paket lowongannya, bukan dari ada-tidaknya tautan ujian:
-         * kalau dari tautan, kandidat yang tautannya belum dikirim akan terbaca
-         * seolah lowongannya memang tidak memakai ujian — dan tahap tes teknis
-         * dilewati diam-diam untuk orang yang seharusnya diuji.
-         */
-        adaUjian: a.positionId ? (lowonganBerujian.has(a.positionId) ?? false) : false,
-
-        sesi: a.testSession
-          ? {
-              status: a.testSession.status,
-              hiringDecision: a.testSession.hiringDecision,
-              attempts: a.testSession.attempts,
-              interviewAt: a.testSession.interviewAt,
-              interviewMinutes: a.testSession.interviewMinutes,
-              progress: a.testSession.progress,
-            }
-          : null,
-    };
+    /**
+     * `untukTab()` — pemetaan yang SAMA dengan angka tab (20 Oktober 2026).
+     * Sebelumnya disusun ulang di sini, dan dua penyusun untuk satu bentuk
+     * pasti menyimpang suatu hari: orangnya terhitung di satu tab, barisnya
+     * tergambar di tab lain.
+     */
+    const untukTab: LamaranUntukTab = untukTabBersama(a, paketPer);
 
     const tab = tahapLamaran(untukTab, sekarang);
+    // Tab tujuan kalau prescreening-nya diputuskan "Lanjut" — tulisan tombol.
+    const tabSesudahLanjut =
+      tab === 'LOLOS_CV' && tautanPre
+        ? tahapLamaran(
+            {
+              ...untukTab,
+              prescreening: { status: 'SETUJU', expiresAt: tautanPre.expiresAt, hasilTinjauan: 'LANJUT' },
+            },
+            sekarang,
+          )
+        : null;
+    const low = a.positionId ? lowonganPer.get(a.positionId) : undefined;
 
     /**
      * Apa yang sedang ditunggu dari orang ini — dihitung PER BARIS, bukan
@@ -804,6 +888,22 @@ export default async function LamaranPage({
     id: a.id,
     tab,
     keadaan,
+    prescreening: barisTautan(tautanPre),
+    pilihanGanda: tautanPre ? (nilaiPre.get(tautanPre.id) ?? null) : null,
+    adaSow: Boolean(tautanPre?.agreementId),
+    waDibukaPada: waDibuka.get(a.id)?.toISOString() ?? null,
+    tesSelesai:
+      a.testSession?.attempts.filter((t) => t.status === 'SUBMITTED' || t.status === 'AUTO_SUBMITTED').length ?? 0,
+    tesTotal: a.testSession?.attempts.length ?? 0,
+    paketTes: low
+      ? low.tes.length === 0
+        ? 'tanpa psikotes'
+        : `${low.tes.length} tes · ${low.tes.map((k) => sebutanTesPendek(k)).join(', ')}`
+      : null,
+    linkDikirimPada: a.testSession?.invitedAt?.toISOString() ?? null,
+    tahapKeluar: (a.tahapKeluar as TabLamaran | null) ?? null,
+    keluarAlasan: a.keluarAlasan,
+    tabSesudahLanjut,
     diamSejak: diamSejak?.toISOString() ?? null,
     source: a.source,
     sourceLain: a.sourceLain,
@@ -1121,6 +1221,8 @@ export default async function LamaranPage({
           sesiTanpaLamaran={sesiTanpaLamaran}
           dibukaTerakhir={dibukaTerakhir}
           urutDibuka={urutDibuka}
+          perKeadaan={(TAB_BERCHIP as readonly string[]).includes(tab) ? ringkas.perKeadaan[tab] : null}
+          keadaanDipilih={keadaanDipilih}
         />
       </div>
 

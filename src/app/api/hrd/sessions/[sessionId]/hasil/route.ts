@@ -64,10 +64,11 @@ const isiHasil = {
        *
        * Empat cukup untuk dua jenis beserta satu penerbitan ulang masing-masing.
        */
+      // `take: 8` sejak ada tiga jenis tautan (20 Oktober 2026).
       screenings: {
         orderBy: { createdAt: 'desc' },
-        take: 4,
-        select: { id: true, status: true, jenis: true },
+        take: 8,
+        select: { id: true, status: true, jenis: true, namaDiisi: true },
       },
     },
   },
@@ -84,10 +85,18 @@ const isiHasil = {
  * paling akhir diterbitkan.
  */
 function jawabanTerakhir(
-  daftar: { id: string; status: string; jenis: string }[],
-  jenis: 'FORM' | 'UJIAN',
+  daftar: { id: string; status: string; jenis: string; namaDiisi: string | null }[],
+  jenis: 'FORM' | 'UJIAN' | 'PRESCREENING',
 ): string | null {
-  return daftar.find((s) => s.jenis === jenis && s.status === 'SETUJU')?.id ?? null;
+  // TIDAK_BERSEDIA yang berjawaban ikut (20 Oktober 2026): kandidat yang tidak
+  // menyetujui SoW tetap mengirim jawabannya. Lihat `sudahDijawab()`.
+  return (
+    daftar.find(
+      (s) =>
+        s.jenis === jenis &&
+        (s.status === 'SETUJU' || (s.status === 'TIDAK_BERSEDIA' && s.namaDiisi !== null)),
+    )?.id ?? null
+  );
 }
 
 export async function GET(_req: Request, { params }: { params: { sessionId: string } }) {
@@ -160,6 +169,8 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
       // ulang mematikan yang lama, jadi yang lama bukan jawaban yang dicari.
       screeningId: jawabanTerakhir(sesi.applications[0]?.screenings ?? [], 'FORM'),
       ujianId: jawabanTerakhir(sesi.applications[0]?.screenings ?? [], 'UJIAN'),
+      // Tab "Prescreening" (20 Oktober 2026, keputusan HRD bagian 5).
+      prescreeningId: jawabanTerakhir(sesi.applications[0]?.screenings ?? [], 'PRESCREENING'),
       tes,
     },
   });
