@@ -300,7 +300,7 @@ export default async function ScreeningPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-[1240px] px-5 pb-10 pt-6">
+    <div>
       <PageHeader
         judul="Dokumen & Form"
         lencana="penyiapan"
@@ -393,7 +393,7 @@ export default async function ScreeningPage() {
         pilihanPrescreening={pilihanPrescreening}
         pilihanTest={pilihanTest}
       />
-    </main>
+    </div>
   );
 }
 

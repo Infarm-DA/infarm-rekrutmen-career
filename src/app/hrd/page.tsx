@@ -197,7 +197,7 @@ export default async function HrdDashboardPage() {
   }));
 
   return (
-    <main className="mx-auto w-full max-w-[1240px] px-5 pb-10 pt-6">
+    <div>
       {/**
        * "Buat link kandidat" DIMATIKAN (29 Agustus 2026, keputusan HRD).
        *
@@ -279,6 +279,6 @@ export default async function HrdDashboardPage() {
       </div>
 
       <KandidatTable baris={baris} totalSesi={totalSesi} batasDaftar={BATAS_DAFTAR} />
-    </main>
+    </div>
   );
 }

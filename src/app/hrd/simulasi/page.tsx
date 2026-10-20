@@ -78,7 +78,7 @@ export default async function SimulasiPage() {
   const simulasi = await daftarSimulasi(user.id);
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-5 pb-10 pt-6">
+    <div>
       <PageHeader
         judul="Simulasi psikotes"
         lencana="latihan"
@@ -131,6 +131,6 @@ export default async function SimulasiPage() {
         }))}
         simulasi={simulasi}
       />
-    </main>
+    </div>
   );
 }

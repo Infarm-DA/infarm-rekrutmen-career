@@ -1064,7 +1064,7 @@ export default async function LamaranPage({
   const baru = items.filter((i) => i.status === 'NEW').length;
 
   return (
-    <main className="mx-auto w-full max-w-[1240px] px-5 pb-10 pt-6">
+    <div>
       <PageHeader
         judul="Progress rekrutmen"
         /* "dimuat", bukan "tercatat": sejak pemuatannya dipecah dua, angka ini
@@ -1253,6 +1253,6 @@ export default async function LamaranPage({
         itu <strong>email lamaran jangan dihapus dari webmail</strong>, atau CV-nya ikut hilang.
         Aplikasi tidak pernah menandai email terbaca atau memindahkannya.
       </p>
-    </main>
+    </div>
   );
 }

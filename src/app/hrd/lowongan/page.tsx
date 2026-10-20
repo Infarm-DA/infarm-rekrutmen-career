@@ -143,7 +143,7 @@ export default async function LowonganPage() {
   const belumNaskah = baris.filter((b) => b.aktif && !b.naskahSiap).length;
 
   return (
-    <main className="mx-auto w-full max-w-[1240px] px-5 pb-10 pt-6">
+    <div>
       <PageHeader
         judul="Lowongan"
         lencana="penyiapan"
@@ -225,6 +225,6 @@ export default async function LowonganPage() {
           .map((b) => ({ teks: b.positionApplied as string, jumlah: b._count._all }))}
         admin={user.role === 'ADMIN'}
       />
-    </main>
+    </div>
   );
 }

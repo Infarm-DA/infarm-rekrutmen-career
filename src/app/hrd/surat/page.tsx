@@ -53,7 +53,7 @@ export default async function SuratPage() {
   }));
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-5 pb-10 pt-6">
+    <div>
       <Link href="/hrd" className="text-sm text-zinc-500 underline">
         ← Semua kandidat
       </Link>
@@ -109,6 +109,6 @@ export default async function SuratPage() {
       ) : (
         <SuratList baris={baris} />
       )}
-    </main>
+    </div>
   );
 }

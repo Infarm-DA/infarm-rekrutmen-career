@@ -10,7 +10,7 @@ export default async function PenggunaPage() {
   const users = await listHrdUsers();
 
   return (
-    <main className="mx-auto w-full max-w-[1240px] px-5 pb-10 pt-6">
+    <div>
       <PageHeader
         judul="Pengguna"
         keterangan="Akun yang bisa masuk ke dashboard HRD. Kandidat tidak punya akun — mereka memakai link undangan, jadi tidak akan pernah muncul di daftar ini."
@@ -24,6 +24,6 @@ export default async function PenggunaPage() {
         Menonaktifkan akun berlaku seketika, termasuk untuk orang yang sedang membuka aplikasi.
         Mengganti password tidak memutus sesi yang sedang berjalan.
       </p>
-    </main>
+    </div>
   );
 }

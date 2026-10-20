@@ -85,7 +85,7 @@ export function PageHeader({
             </span>
           )}
         </h1>
-        {keterangan && <p className="mt-1 text-meta text-tinta-redup">{keterangan}</p>}
+        {keterangan && <p className="mt-1 max-w-baca text-meta text-tinta-redup">{keterangan}</p>}
       </div>
       {aksi}
     </div>

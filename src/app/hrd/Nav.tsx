@@ -2,15 +2,34 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
  * Menu utama dashboard HRD — pil di bilah atas (mockup Oktober 2026).
  *
  * Dulu sidebar hijau selebar 288px. Mockup memindahkannya ke bilah atas: tabel
- * Progress rekrutmen yang kolomnya tujuh mendapat kembali lebar itu, dan menu
- * yang membungkus ke baris kedua di layar sempit tetap terbaca seluruhnya.
- * Ikon menu ikut dibuang — mockup tidak memakainya, dan pil yang berisi ikon
- * plus tulisan membuat sebelas menu tidak muat dua baris.
+ * Progress rekrutmen yang kolomnya tujuh mendapat kembali lebar itu. Ikon menu
+ * ikut dibuang — mockup tidak memakainya.
+ *
+ * ## Satu baris, tidak pernah membungkus (20 Oktober 2026)
+ *
+ * Bilah atasnya dikunci satu baris setinggi 56px (keputusan HRD, menggantikan
+ * bilah yang membungkus dari mockup). Kalau ruangnya tidak cukup, menu
+ * BERGULIR MENDATAR di tempatnya — bukan turun ke baris kedua, yang membuat
+ * tinggi bilah atas berubah-ubah menurut lebar layar dan mendorong kepala
+ * kolom tabel yang menempel di bawahnya.
+ *
+ * Dua hal yang menjaga menu yang tersembunyi tetap bisa ditemukan:
+ *
+ * - **Tepi yang memudar** di sisi yang masih punya menu. Bilah gulirnya
+ *   disembunyikan (setinggi itu ia menutupi tulisan pil), jadi pudarnya yang
+ *   mengatakan "masih ada di sebelah sini".
+ * - **Pil yang aktif digulir ke dalam pandangan** saat halaman dibuka. Tanpa
+ *   itu, di ponsel "Simulasi psikotes" yang sedang dibuka bisa berada di luar
+ *   layar, dan tidak ada satu pun yang terlihat menyala.
+ *
+ * "Pengguna", "Akun saya", dan "Keluar" tidak ada di sini — ketiganya di menu
+ * tarik pada tombol nama (`MenuPengguna`).
  *
  * Daftar menunya disusun di layout (server component) supaya penyaringan
  * berdasarkan peran tetap di server — komponen ini hanya menggambar dan
@@ -24,9 +43,7 @@ export type NavKey =
   | 'lowongan'
   | 'screening'
   | 'tes'
-  | 'simulasi'
-  | 'pengguna'
-  | 'akun';
+  | 'simulasi';
 
 export type NavItem = {
   key: NavKey;
@@ -54,17 +71,59 @@ export type NavItem = {
   match: string[];
 };
 
+/** Lebar pudar di tepi, dalam piksel — cukup untuk separuh huruf pil. */
+const PUDAR = 28;
+
 export default function Nav({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
+  const navRef = useRef<HTMLElement>(null);
+  const [sisa, setSisa] = useState({ kiri: false, kanan: false });
 
   // Menu yang paling spesifik menang, supaya "/hrd" tidak ikut menyala saat
-  // yang dibuka sebenarnya "/hrd/pengguna".
+  // yang dibuka sebenarnya "/hrd/lamaran".
   const aktifHref = items
     .filter((item) => item.match.some((m) => pathname === m || pathname.startsWith(`${m}/`)))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 
+  const ukurSisa = useCallback(() => {
+    const el = navRef.current;
+    if (!el) return;
+    setSisa({
+      kiri: el.scrollLeft > 1,
+      kanan: el.scrollLeft + el.clientWidth < el.scrollWidth - 1,
+    });
+  }, []);
+
+  useEffect(() => {
+    ukurSisa();
+    window.addEventListener('resize', ukurSisa);
+    return () => window.removeEventListener('resize', ukurSisa);
+  }, [ukurSisa]);
+
+  useEffect(() => {
+    // `inline: 'nearest'` tidak menggeser apa pun kalau pilnya sudah terlihat,
+    // dan `block: 'nearest'` mencegah halaman ikut bergulir ke atas.
+    navRef.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    ukurSisa();
+  }, [aktifHref, ukurSisa]);
+
+  const mask =
+    sisa.kiri || sisa.kanan
+      ? `linear-gradient(to right, ${sisa.kiri ? `transparent, black ${PUDAR}px` : 'black'}, ${
+          sisa.kanan ? `black calc(100% - ${PUDAR}px), transparent` : 'black'
+        })`
+      : undefined;
+
   return (
-    <nav aria-label="Menu utama" className="flex flex-auto flex-wrap gap-1">
+    <nav
+      ref={navRef}
+      aria-label="Menu utama"
+      onScroll={ukurSisa}
+      className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
+    >
       {items.map((item) => {
         const aktif = item.href === aktifHref;
         return (
@@ -72,7 +131,7 @@ export default function Nav({ items }: { items: NavItem[] }) {
             key={item.href}
             href={item.href}
             aria-current={aktif ? 'page' : undefined}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-isi transition ${
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-isi transition ${
               aktif
                 ? 'bg-brand-100 font-semibold text-brand-800 hover:text-brand-800'
                 : 'text-zinc-600 hover:bg-zinc-100 hover:text-tinta'

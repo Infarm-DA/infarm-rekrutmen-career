@@ -192,8 +192,13 @@ Judul memakai huruf awal kapital saja ("Kirim link psikotes"), bukan Title Case.
 
 ### 8.3 Bentuk, jarak, bayangan
 
-- Lebar isi maksimal **1240px**, tepi 20px, jarak antar-blok 14px; tetap rapi di lebar
-  ponsel (bilah membungkus, tabel bergulir di kotaknya sendiri).
+- Lebar isi maksimal **1600px**, tepi **24px (16px di ponsel)**, jarak antar-blok 14px
+  — *menggantikan 1240px/20px di mockup (keputusan HRD 20 Oktober 2026)*. Satu wadah
+  bersama untuk bilah atas dan isi (`KELAS_WADAH` di `src/app/hrd/_ui/Wadah.ts`),
+  jadi wordmark sejajar dengan judul halaman; halaman tidak menulis lebarnya sendiri.
+  Tabel memakai lebar tambahannya untuk kolom; paragraf keterangan tetap ±75 karakter
+  per baris (`max-w-baca`); pop-up tidak ikut melebar. Tetap rapi di lebar ponsel
+  (tabel bergulir di kotaknya sendiri).
 - Sudut: tombol & isian **8px**, kartu & bilah tindakan **12px**, pop-up **16px**,
   lencana/chip **999px**.
 - Bayangan: kartu & bilah tindakan `0 1px 3px rgb(0 0 0 / .1)`; menu ⋯ shadow-lg;
@@ -201,9 +206,19 @@ Judul memakai huruf awal kapital saja ("Kirim link psikotes"), bukan Title Case.
 
 ### 8.4 Komponen
 
-- **Bilah atas**: putih, garis bawah `#e4e4e7`; wordmark "infarm" + label
-  "REKRUTMEN" cokelat; menu berbentuk pil (aktif: latar `#e8f5e0`, teks
-  `#00652d` 600); jam WIB; nama pengguna.
+- **Bilah atas**: putih, garis bawah `#e4e4e7`, **satu baris lurus setinggi ±56px**
+  — *menggantikan bilah membungkus di mockup (keputusan HRD 20 Oktober 2026)*:
+  `[infarm REKRUTMEN] [menu …] …… [jam WIB] [nama · peran ▾]`.
+  - Menu berbentuk pil (aktif: latar `#e8f5e0`, teks `#00652d` 600), urutan tetap:
+    Kandidat, Progress rekrutmen, Surat belum terkirim, Lowongan, Form screening,
+    Test & norma, Simulasi psikotes. Tidak pernah turun ke baris kedua; kalau ruangnya
+    kurang, menu bergulir mendatar di tempatnya (tepi yang masih berisi memudar).
+  - "Pengguna" (admin saja), "Akun saya", dan "Keluar" ada di menu tarik pada tombol
+    nama pengguna.
+  - Jam satu baris: "Sel, 20 Okt 2026 · 13.48.13 WIB", Geist dengan angka tabular
+    (bukan huruf mono), 12px redup.
+  - Di ponsel: wordmark dan tombol nama tetap terlihat, menu bergulir mendatar, jam
+    disembunyikan.
 - **Tab tahap**: teks 13px 500 abu; aktif hijau 600 dengan garis bawah 2px; hitungan
   dalam pil (aktif: hijau muda); titik hijau 6px untuk "menunggu HRD".
 - **Chip saringan**: pil bergaris; aktif garis hijau + latar `#e8f5e0`.

@@ -290,9 +290,20 @@ bagian 8. Kalau ragu, samakan dengan mockup, bukan dengan tampilan lama.
   dan kaki (zinc-50, keterangan kiri, tombol kanan) sendiri — lewat prop
   `judul`/`keterangan`/`kaki`, atau susun dari `KepalaModal`/`IsiModal`/
   `KakiModal` (`diDalamIsi` untuk kaki yang ditulis di ujung isi).
-- **Bilah atas HRD** menggantikan sidebar: wordmark "infarm" + REKRUTMEN
-  cokelat, menu pil (nama menu lama — penggantian nama menunggu mockup
-  Pengaturan lowongan), `JamSekarang`, nama pengguna, Keluar.
+- **Lebar area kerja 1600px, tepi 24px (16px di ponsel)** — menggantikan
+  1240/20 dari mockup (20 Oktober 2026). Satu sumber, `KELAS_WADAH` di
+  `src/app/hrd/_ui/Wadah.ts`, dipakai `hrd/layout.tsx` untuk bilah atas DAN
+  `<main>`; **halaman tidak menulis `max-w`/`mx-auto` sendiri** (akarnya
+  `<div>`, bukan `<main>`). Paragraf keterangan `max-w-baca` (75ch); pop-up
+  tetap dengan batas `Modal`.
+- **Bilah atas HRD** menggantikan sidebar, **satu baris setinggi 56px yang
+  tidak pernah membungkus** (20 Oktober 2026): wordmark "infarm" + REKRUTMEN
+  cokelat, menu pil tujuh butir (nama menu lama — penggantian nama menunggu
+  mockup Pengaturan lowongan) yang bergulir mendatar kalau ruangnya kurang,
+  `JamSekarang` satu baris (tersembunyi di ponsel), lalu tombol nama ·
+  peran dengan menu tarik berisi Pengguna (admin), Akun saya, Keluar
+  (`MenuPengguna.tsx`). Elemen yang menempel (`sticky`) di bawahnya harus
+  memperhitungkan tinggi 56px itu.
 - **Kolom Tindakan** Progress rekrutmen: satu tombol utama + menu ⋯
   (`tindakanBaris()` di `LamaranList.tsx`). "Utama" = yang dulu berlatar penuh.
 - **Runner tes kandidat**: hanya huruf dan warna yang boleh mengikuti mockup —

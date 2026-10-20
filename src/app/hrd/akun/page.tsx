@@ -9,7 +9,7 @@ export default async function AkunPage() {
   const user = await requireHrd();
 
   return (
-    <main className="mx-auto w-full max-w-[1240px] px-5 pb-10 pt-6">
+    <div>
       <PageHeader
         judul="Akun saya"
         keterangan={`${user.name} · ${user.email} · ${roleLabel[user.role]}`}
@@ -21,6 +21,6 @@ export default async function AkunPage() {
       <div className="mt-2">
         <PasswordForm />
       </div>
-    </main>
+    </div>
   );
 }

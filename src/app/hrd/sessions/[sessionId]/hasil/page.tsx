@@ -75,7 +75,7 @@ export default async function HasilGabunganPage({ params }: { params: { sessionI
   );
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-5 pb-10 pt-6">
+    <div>
       <Link
         href={`/hrd/sessions/${session.id}`}
         className="text-sm text-zinc-500 underline print:hidden"
@@ -193,7 +193,7 @@ export default async function HasilGabunganPage({ params }: { params: { sessionI
         perbandingan antar dimensi pada diri kandidat ini, bukan perbandingan dengan kandidat lain.
         IQ CFIT berbeda: ia berasal dari tabel konversi, jadi boleh dibandingkan antar kandidat.
       </p>
-    </main>
+    </div>
   );
 }
 

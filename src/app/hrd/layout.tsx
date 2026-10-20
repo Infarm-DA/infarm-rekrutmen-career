@@ -6,8 +6,9 @@ import { prisma } from '@/lib/prisma';
 import { hitungMenungguTinjauan } from '@/lib/screening-link';
 import { roleLabel } from '@/lib/labels';
 import Nav, { type NavItem } from './Nav';
-import { IconKeluar } from './_ui/Icons';
 import { JamSekarang } from './_ui/JamSekarang';
+import { MenuPengguna } from './_ui/MenuPengguna';
+import { KELAS_WADAH } from './_ui/Wadah';
 
 export default async function HrdLayout({ children }: { children: React.ReactNode }) {
   const session = await getServerSession(authOptions);
@@ -103,17 +104,8 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
     // bukan soal orang yang mengerjakannya. Halaman di atasnya menjawab "apa
     // isinya", yang ini menjawab "rasanya bagaimana".
     { key: 'simulasi', href: '/hrd/simulasi', label: 'Simulasi psikotes', match: ['/hrd/simulasi'] },
-    ...(session?.user.role === UserRole.ADMIN
-      ? [
-          {
-            key: 'pengguna' as const,
-            href: '/hrd/pengguna',
-            label: 'Pengguna',
-            match: ['/hrd/pengguna'],
-          },
-        ]
-      : []),
-    { key: 'akun', href: '/hrd/akun', label: 'Akun saya', match: ['/hrd/akun'] },
+    // "Pengguna" dan "Akun saya" tidak di sini lagi — keduanya di menu tarik
+    // pada tombol nama (MenuPengguna), bersama "Keluar".
   ];
 
   // Halaman /hrd/login memakai layout ini juga, tapi tanpa user — bilah atas
@@ -135,12 +127,21 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
         Jam dan nama tetap di sini, bukan di halamannya: "ini jam berapa
         menurut aplikasi" dan "saya masuk sebagai siapa" adalah dua pertanyaan
         yang muncul kalau satu komputer dipakai bergantian beberapa orang HRD.
+
+        SATU BARIS, setinggi 56px, tidak pernah membungkus (20 Oktober 2026 —
+        menggantikan bilah membungkus dari mockup). Yang memberi ruang saat
+        layarnya sempit adalah menu: ia bergulir mendatar di tempatnya, sedang
+        wordmark, jam, dan tombol nama tidak pernah menyusut. Di ponsel jamnya
+        disembunyikan.
+
+        Lebarnya dari KELAS_WADAH — kelas yang sama dengan <main> di bawah,
+        supaya wordmark sejajar dengan judul halaman.
       */}
       <header className="sticky top-0 z-20 border-b border-zinc-200 bg-white print:hidden">
-        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
+        <div className={`${KELAS_WADAH} flex h-14 flex-nowrap items-center gap-4 lg:gap-6`}>
           {/* Wordmark huruf kecil semua, seperti di mockup — bukan "Infarm":
               itulah cara nama perusahaannya ditulis di logonya sendiri. */}
-          <Link href="/hrd" className="flex items-baseline gap-2 hover:text-inherit">
+          <Link href="/hrd" className="flex shrink-0 items-baseline gap-2 hover:text-inherit">
             <span className="font-judul text-wordmark font-bold text-brand-600">infarm</span>
             <span className="text-meta font-semibold uppercase tracking-label text-soil">
               Rekrutmen
@@ -152,25 +153,17 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
           {/* Seluruh angka waktu di aplikasi ini WIB sementara servernya berjam
               UTC, dan selisih tujuh jam itu sudah beberapa kali muncul sebagai
               keluhan yang kelihatan seperti kerusakan lain. */}
-          <div className="text-meta text-tinta-redup">
-            <JamSekarang />
-          </div>
-          <span className="flex items-center gap-3">
-            <span className="text-isi font-medium text-tinta" title={session.user.email ?? undefined}>
-              {session.user.name} · {roleLabel[session.user.role]}
-            </span>
-            <Link
-              href="/api/auth/signout"
-              className="inline-flex items-center gap-1 text-meta text-tinta-redup hover:text-tinta"
-            >
-              <IconKeluar className="h-4 w-4" />
-              Keluar
-            </Link>
-          </span>
+          <JamSekarang />
+          <MenuPengguna
+            nama={session.user.name ?? session.user.email ?? 'Pengguna'}
+            peran={roleLabel[session.user.role]}
+            email={session.user.email ?? undefined}
+            adalahAdmin={session.user.role === UserRole.ADMIN}
+          />
         </div>
       </header>
 
-      {children}
+      <main className={`${KELAS_WADAH} pb-10 pt-6`}>{children}</main>
     </div>
   );
 }
