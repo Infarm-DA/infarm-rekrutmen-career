@@ -8,7 +8,6 @@ import { Pil, TableHead } from '../_ui/Panel';
 import { sebutanTesHrd } from '@/lib/nama-tes';
 import { detikPengerjaanTes, menitPengerjaan, teksMenit } from '@/lib/lama-tes';
 
-export const dynamic = 'force-dynamic';
 
 /**
  * Katalog test: apa yang sebenarnya sudah masuk ke database, dan apa yang
@@ -22,7 +21,7 @@ export const dynamic = 'force-dynamic';
  * prisma/data/ lalu menjalankan importer, sesuai aturan "data adalah berkas,
  * bukan kode".
  */
-export default async function TesPage() {
+export default async function IsiTes() {
   await requireHrd();
 
   const tests = await prisma.testDefinition.findMany({

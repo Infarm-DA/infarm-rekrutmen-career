@@ -313,7 +313,7 @@ async function siapkan(
     const adaSow = isiTautan ? isiTautan.sow !== null : true;
     const prescreeningWa =
       jenis === 'PRESCREENING_WA'
-        ? await bahanPesanWa(pid).then((b) => ({ pertanyaan: b.pertanyaan, jumlahSoal: b.jumlahSoal }))
+        ? await bahanPesanWa(pid).then((b) => ({ pertanyaan: b.pertanyaan, jumlahSoal: b.jumlahSoal, sow: b.sow }))
         : undefined;
     lowongan.push({
       positionId: pid,

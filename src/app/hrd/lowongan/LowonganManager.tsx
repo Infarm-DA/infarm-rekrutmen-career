@@ -15,6 +15,7 @@ import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_KARTU } from '../_ui/Kartu';
 import { KELAS_ISIAN, KELAS_LABEL, KELAS_TAUTAN } from '../_ui/Isian';
 import { UserLowongan, type UserLowonganBaris } from './UserLowongan';
+import { bacaTautanSow } from '@/lib/sow';
 
 export type BarisLowongan = {
   id: string;
@@ -28,6 +29,8 @@ export type BarisLowongan = {
   openAt: string | null;
   closeAt: string | null;
   kuota: number | null;
+  /** Tautan SoW Google Docs — masuk ke pesan prescreening WA lewat `{{sow}}`. */
+  sowUrl: string | null;
   status: StatusLowongan;
   paket: { kode: string; nama: string; aktif: boolean }[];
   /** Orang yang berhak menerima hasil tes kandidat lowongan ini. */
@@ -82,6 +85,7 @@ type RincianDraft = {
   openAt: string;
   closeAt: string;
   kuota: string;
+  sowUrl: string;
 };
 
 function draftDari(b: BarisLowongan): RincianDraft {
@@ -91,6 +95,7 @@ function draftDari(b: BarisLowongan): RincianDraft {
     openAt: b.openAt ?? '',
     closeAt: b.closeAt ?? '',
     kuota: b.kuota === null ? '' : String(b.kuota),
+    sowUrl: b.sowUrl ?? '',
   };
 }
 
@@ -293,6 +298,13 @@ export default function LowonganManager({
       setError('Jumlah yang dicari harus bilangan bulat antara 1 dan 999.');
       return;
     }
+    // Aturan yang sama dengan server — supaya yang salah tempel terbaca
+    // sebelum tombolnya ditekan. Server tetap membacanya ulang.
+    const sow = bacaTautanSow(draft.sowUrl);
+    if (!sow.ok) {
+      setError(sow.alasan);
+      return;
+    }
 
     const out = await panggil(
       `/api/hrd/lowongan/${b.id}`,
@@ -305,6 +317,7 @@ export default function LowonganManager({
           openAt: draft.openAt || null,
           closeAt: draft.closeAt || null,
           kuota,
+          sowUrl: sow.nilai,
         }),
       },
       `rinci-${b.id}`,
@@ -585,11 +598,11 @@ export default function LowonganManager({
           </div>
 
           <p className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-meta leading-relaxed text-tinta-redup">
-            SoW, prescreening, form, dan paket tesnya dipilih di halaman{' '}
-            <Link href="/hrd/screening" className={KELAS_TAUTAN}>
-              Dokumen &amp; Form
+            SoW, prescreening, form, dan paket tesnya dipilih di{' '}
+            <Link href="/hrd/pengaturan-lowongan?tab=dokumen" className={KELAS_TAUTAN}>
+              tab Dokumen
             </Link>
-            , tab <strong>Pemetaan lowongan</strong>. Selama naskahnya belum dipilih, tautan
+            {' '}→ <strong>Pemetaan lowongan</strong>. Selama naskahnya belum dipilih, tautan
             screening untuk lowongan ini <strong>akan ditolak</strong>.
           </p>
         </div>
@@ -768,6 +781,18 @@ function KartuLowongan({
             </dd>
           </div>
           <div className="flex justify-between gap-2">
+            <dt>SoW</dt>
+            <dd className="min-w-0 truncate text-right font-semibold text-tinta">
+              {b.sowUrl ? (
+                <a href={b.sowUrl} target="_blank" rel="noopener noreferrer" className={KELAS_TAUTAN} title={b.sowUrl}>
+                  Buka dokumen
+                </a>
+              ) : (
+                '—'
+              )}
+            </dd>
+          </div>
+          <div className="flex justify-between gap-2">
             <dt>Lamaran · kandidat</dt>
             <dd className="text-right font-semibold tabular-nums text-tinta">
               {b.lamaran} · {b.sesi}
@@ -805,10 +830,10 @@ function KartuLowongan({
               : b.paket.map((p) => p.nama + (p.aktif ? '' : ' ⚠')).join(' · ')}
           </p>
           <Link
-            href="/hrd/screening"
+            href="/hrd/pengaturan-lowongan?tab=dokumen"
             className={`inline-block pt-0.5 ${KELAS_TAUTAN}`}
           >
-            Atur di Dokumen &amp; Form →
+            Atur di tab Dokumen →
           </Link>
         </div>
       </div>
@@ -1038,12 +1063,34 @@ function EditorRincian({
           Dikosongkan berarti tanpa batas.
         </p>
 
+        {/* Tautan SoW (20 Oktober 2026, mockup PL-Rincian). Disimpan di sini,
+            bukan diketik di template: satu SoW dipakai semua pesan
+            prescreening lowongan ini. */}
+        <div>
+          <label className={labelIsian} htmlFor={`sow-${lowongan.id}`}>
+            Tautan SoW (Google Docs)
+          </label>
+          <input
+            id={`sow-${lowongan.id}`}
+            type="url"
+            inputMode="url"
+            value={draft.sowUrl}
+            onChange={(e) => ubahDraft({ sowUrl: e.target.value })}
+            placeholder="https://docs.google.com/document/d/…"
+            className={`mt-1 ${kotakIsian}`}
+          />
+          <p className="mt-1 text-meta leading-relaxed text-tinta-redup">
+            Masuk ke pesan prescreening WhatsApp lewat penanda <code>{'{{sow}}'}</code>. Pastikan
+            aksesnya “Siapa saja yang memiliki link”. Kosong = lowongan ini tidak memakai SoW.
+          </p>
+        </div>
+
         <p className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-meta leading-relaxed text-tinta-redup">
-          SoW, prescreening, form, dan paket tes lowongan ini diatur di halaman{' '}
-          <Link href="/hrd/screening" className={KELAS_TAUTAN}>
-            Dokumen &amp; Form
+          SoW, prescreening, form, dan paket tes lowongan ini diatur di{' '}
+          <Link href="/hrd/pengaturan-lowongan?tab=dokumen" className={KELAS_TAUTAN}>
+            tab Dokumen
           </Link>
-          , tab <strong>Pemetaan lowongan</strong> — di sana pustakanya ada di layar yang sama, jadi
+          {' '}→ <strong>Pemetaan lowongan</strong> — di sana pustakanya ada di layar yang sama, jadi
           naskah yang baru diterbitkan bisa langsung dipasang.
         </p>
       </div>

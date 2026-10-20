@@ -64,11 +64,14 @@ export async function soalPrescreeningWa(positionId: string | null) {
  * `{{pertanyaan}}`, dan halangannya.
  */
 export async function bahanPesanWa(positionId: string | null) {
-  const [t, soal] = await Promise.all([
+  const [t, soal, pos] = await Promise.all([
     positionId
       ? templateUntuk({ jenis: 'PRESCREENING_WA', saluran: 'WHATSAPP', tahap: null, positionId })
       : Promise.resolve(null),
     soalPrescreeningWa(positionId),
+    positionId
+      ? prisma.position.findUnique({ where: { id: positionId }, select: { sowUrl: true } })
+      : Promise.resolve(null),
   ]);
   const isi = t && t.sumber === 'LOWONGAN' ? t.isi : null;
   const jumlahSoal = soal.filter((s) => !adalahJudul(s.bentuk)).length;
@@ -76,6 +79,13 @@ export async function bahanPesanWa(positionId: string | null) {
     isi,
     pertanyaan: teksPertanyaanWa(soal),
     jumlahSoal,
+    /**
+     * Isi `{{sow}}` (20 Oktober 2026) — tautan SoW Google Docs dari Rincian
+     * lowongan, dibaca dari DATABASE setiap kali pesan disusun, tidak pernah
+     * diterima dari browser. Null = lowongan tanpa SoW: penandanya jadi kosong,
+     * dan jendela kirim memperingatkan (tidak menahan).
+     */
+    sow: pos?.sowUrl ?? null,
     halangan: halanganPrescreeningWa({ isi, jumlahSoal }),
   };
 }
@@ -132,6 +142,7 @@ export async function pesanWaUntuk(lamaranId: string, isiDisunting?: string | nu
     nama: l.applicantName,
     posisi,
     pertanyaan: bahan.pertanyaan,
+    sow: bahan.sow,
   }).teks;
   return {
     e164: nomor.e164,

@@ -75,6 +75,23 @@ const nextConfig = {
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },
+  /**
+   * Alamat lama halaman HRD (20 Oktober 2026, keputusan bagian 9a): empat menu
+   * digabung jadi Pengaturan lowongan dan Psikotes. Tautannya sudah tersimpan
+   * di catatan orang, jadi alamatnya tetap bisa dibuka — dialihkan, bukan 404.
+   *
+   * SENGAJA TIDAK PERMANEN (307). Pengalihan permanen disimpan peramban, dan
+   * tujuannya masih bisa bergeser selama isi halaman barunya dibangun (H2–H6).
+   * Query yang dibawa alamat lama ikut diteruskan oleh Next.
+   */
+  async redirects() {
+    return [
+      { source: '/hrd/lowongan', destination: '/hrd/pengaturan-lowongan?tab=lowongan', permanent: false },
+      { source: '/hrd/screening', destination: '/hrd/pengaturan-lowongan?tab=dokumen', permanent: false },
+      { source: '/hrd/tes', destination: '/hrd/psikotes?tab=tes', permanent: false },
+      { source: '/hrd/simulasi', destination: '/hrd/psikotes?tab=simulasi', permanent: false },
+    ];
+  },
 };
 
 export default nextConfig;

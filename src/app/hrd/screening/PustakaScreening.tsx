@@ -2,19 +2,17 @@
 
 import { useState } from 'react';
 import type { JenisFormPilihan } from '@/lib/screening';
-import { IconJawaban, IconLowongan, IconPerjanjian, IconSurat, IconUjian } from '../_ui/Icons';
+import { IconJawaban, IconLowongan, IconPerjanjian, IconUjian } from '../_ui/Icons';
 import { BilahTab, type ButirTab } from '../_ui/Tab';
 import FormManager, { type KeluargaForm } from './FormManager';
 import NaskahManager, { type KeluargaNaskah } from './NaskahManager';
-import TemplateWaManager from './TemplateWaManager';
-import type { TemplateWaTampil } from '@/lib/template-wa-store';
 import PemetaanManager, {
   type BarisPemetaan,
   type PilihanDokumen,
   type PilihanTest,
 } from './PemetaanManager';
 
-type Tab = 'NASKAH' | 'PRESCREENING' | 'FORM' | 'UJIAN' | 'PEMETAAN' | 'TEMPLATE_WA';
+type Tab = 'NASKAH' | 'PRESCREENING' | 'FORM' | 'UJIAN' | 'PEMETAAN';
 
 /**
  * Tiga pustaka + pemetaannya, di satu halaman.
@@ -57,8 +55,6 @@ export default function PustakaScreening({
   pilihanUjian,
   pilihanPrescreening,
   pilihanTest,
-  templateWa,
-  templateWaTersedia,
 }: {
   naskah: KeluargaNaskah[];
   form: KeluargaForm[];
@@ -72,9 +68,6 @@ export default function PustakaScreening({
   pilihanUjian: PilihanDokumen[];
   pilihanPrescreening: PilihanDokumen[];
   pilihanTest: PilihanTest[];
-  /** Template WhatsApp undangan interview (22 September 2026). */
-  templateWa: TemplateWaTampil[];
-  templateWaTersedia: boolean;
 }) {
   const [tab, setTab] = useState<Tab>('NASKAH');
 
@@ -124,14 +117,6 @@ export default function PustakaScreening({
       ikon: <IconLowongan className="h-4 w-4" />,
       perhatian: belumLengkap > 0,
     },
-    // Paling kanan, SESUDAH Pemetaan: template WA tidak dipasang per lowongan,
-    // jadi ia bukan bagian dari lingkaran "susun lalu pasangkan" di kiri.
-    {
-      kunci: 'TEMPLATE_WA',
-      teks: 'Template WhatsApp',
-      jumlah: templateWa.length,
-      ikon: <IconSurat className="h-4 w-4" />,
-    },
   ];
 
   return (
@@ -153,9 +138,6 @@ export default function PustakaScreening({
           pilihanPrescreening={pilihanPrescreening}
           pilihanTest={pilihanTest}
         />
-      )}
-      {tab === 'TEMPLATE_WA' && (
-        <TemplateWaManager templates={templateWa} tersedia={templateWaTersedia} />
       )}
     </div>
   );

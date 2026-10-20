@@ -21,6 +21,13 @@ import {
   periksaTemplate,
   tanggalWib,
 } from '../src/lib/template-wa';
+import { bacaTautanSow } from '../src/lib/sow';
+import {
+  CONTOH_PRESCREENING_WA,
+  isiTemplateKiriman,
+  memakaiSow,
+  periksaTemplateKiriman,
+} from '../src/lib/template-kiriman';
 
 let lolos = 0;
 let gagal = 0;
@@ -330,6 +337,56 @@ sama(
   'Halo Ainur, interview Data Analyst pada Senin, 28 September 2026 pukul 09.00 - Selesai di .',
 );
 sama('lokasi kosong dilaporkan', hasil.kosong, ['lokasi']);
+console.log('');
+
+// ----------------------------------------------------------------------
+// Tautan SoW di lowongan + penanda {{sow}} (20 Oktober 2026)
+//
+// Tautan ini masuk ke pesan yang diklik kandidat dan tampil sebagai tautan di
+// layar HRD. Yang bukan http/https harus ditolak — `javascript:` yang diklik
+// di layar HRD berjalan di halaman yang sudah login.
+// ----------------------------------------------------------------------
+console.log('Tautan SoW & {{sow}}');
+const DOC = 'https://docs.google.com/document/d/abc123/edit';
+sama('kosong = tanpa SoW, SAH', bacaTautanSow('  '), { ok: true, nilai: null });
+sama('null = tanpa SoW, SAH', bacaTautanSow(null), { ok: true, nilai: null });
+sama('tautan Google Docs diterima apa adanya', bacaTautanSow(` ${DOC} `), { ok: true, nilai: DOC });
+sama('tanpa awalan dilengkapi https://', bacaTautanSow('docs.google.com/document/d/abc123'), {
+  ok: true,
+  nilai: 'https://docs.google.com/document/d/abc123',
+});
+sama('javascript: DITOLAK', bacaTautanSow('javascript:alert(1)').ok, false);
+sama('data: DITOLAK', bacaTautanSow('data:text/html,hai').ok, false);
+sama('ftp:// DITOLAK', bacaTautanSow('ftp://docs.google.com/x').ok, false);
+sama('dua tautan berspasi DITOLAK', bacaTautanSow(`${DOC} ${DOC}`).ok, false);
+sama('kata tanpa domain DITOLAK', bacaTautanSow('sow-magang').ok, false);
+sama('terlalu panjang DITOLAK', bacaTautanSow(`https://docs.google.com/${'a'.repeat(600)}`).ok, false);
+
+const waSow = 'Halo {{nama}}, baca SoW berikut:\n{{sow}}\n\n{{pertanyaan}}';
+sama(
+  '{{sow}} sah di template prescreening WhatsApp',
+  periksaTemplateKiriman({ jenis: 'PRESCREENING_WA', saluran: 'WHATSAPP', perihal: null, isi: waSow }),
+  [],
+);
+for (const jenis of ['PRESCREENING', 'PSIKOTES', 'PENOLAKAN'] as const) {
+  sama(
+    `{{sow}} DITOLAK di template ${jenis}`,
+    periksaTemplateKiriman({ jenis, saluran: 'WHATSAPP', perihal: null, isi: 'Halo {{nama}} {{link}} {{sow}}' }).some(
+      (m) => m.includes('{{sow}}'),
+    ),
+    true,
+  );
+}
+sama('memakaiSow mengenali penandanya', [memakaiSow(waSow), memakaiSow('Halo {{nama}}')], [true, false]);
+sama('{{sow}} diisi tautan lowongan', isiTemplateKiriman('SoW: {{sow}}', { sow: DOC }).teks, `SoW: ${DOC}`);
+const tanpaSow = isiTemplateKiriman('SoW:\n{{sow}}\nTerima kasih.', { sow: null });
+sama('lowongan tanpa SoW: {{sow}} jadi KOSONG, tidak dikarang', tanpaSow.teks, 'SoW:\n\nTerima kasih.');
+sama('lowongan tanpa SoW dilaporkan kosong', tanpaSow.kosong, ['sow']);
+sama(
+  'contoh awal memakai {{sow}}, bukan tempat menempel tautan',
+  [memakaiSow(CONTOH_PRESCREENING_WA), CONTOH_PRESCREENING_WA.includes('tempel tautan')],
+  [true, false],
+);
 console.log('');
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

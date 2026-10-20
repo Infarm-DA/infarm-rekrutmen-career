@@ -40,10 +40,9 @@ export type NavKey =
   | 'kandidat'
   | 'lamaran'
   | 'surat'
-  | 'lowongan'
-  | 'screening'
-  | 'tes'
-  | 'simulasi';
+  | 'pengaturan-lowongan'
+  | 'template-pesan'
+  | 'psikotes';
 
 export type NavItem = {
   key: NavKey;

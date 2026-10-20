@@ -12,12 +12,10 @@ import { ISIAN_BAKU, type JenisFormPilihan, type PeranForm } from '@/lib/screeni
 import { PageHeader } from '../_ui/StatTile';
 import { Peringatan, Rincian } from '../_ui/Rincian';
 import PustakaScreening from './PustakaScreening';
-import { daftarTemplateWa, type TemplateWaTampil } from '@/lib/template-wa-store';
 import type { KeluargaNaskah, VersiNaskah } from './NaskahManager';
 import type { KeluargaForm, VersiForm } from './FormManager';
 import type { BarisPemetaan, PilihanDokumen, PilihanTest } from './PemetaanManager';
 
-export const dynamic = 'force-dynamic';
 
 /**
  * Pustaka naskah perjanjian & form screening.
@@ -41,7 +39,7 @@ export const dynamic = 'force-dynamic';
  * Yang TIDAK ada di sini: pengiriman. Tautannya dikirim dari halaman Progress
  * rekrutmen.
  */
-export default async function ScreeningPage() {
+export default async function IsiDokumen() {
   await requireHrd();
 
   const [naskah, form, jenisForm, posisi, definisiTest] = await Promise.all([
@@ -61,6 +59,7 @@ export default async function ScreeningPage() {
         posisi: true,
         naskahId: true,
         modePrescreening: true,
+        sowUrl: true,
         // Template prescreening WhatsApp lowongan ini (20 Oktober 2026, siang).
         templateKiriman: { where: { jenis: 'PRESCREENING_WA' }, select: { isi: true }, take: 1 },
         screeningForms: {
@@ -132,6 +131,7 @@ export default async function ScreeningPage() {
     testCodes: p.tests.map((t) => t.testCode),
     modePrescreening: p.modePrescreening,
     templatePrescreeningWa: p.templateKiriman[0]?.isi ?? null,
+    sowUrl: p.sowUrl,
   }));
 
   const pilihanTest: PilihanTest[] = definisiTest.map((t) => ({
@@ -293,21 +293,11 @@ export default async function ScreeningPage() {
     versiAktif: asalVersi(k),
   }));
 
-  // Template WA (22 September 2026). Kegagalan membacanya — biasanya karena
-  // migrasi `template_wa` belum dijalankan — TIDAK boleh mematikan halaman
-  // naskah & form; tabnya saja yang menyebutkan keadaannya.
-  let templateWa: TemplateWaTampil[] = [];
-  let templateWaTersedia = true;
-  try {
-    templateWa = await daftarTemplateWa('UNDANGAN_INTERVIEW');
-  } catch {
-    templateWaTersedia = false;
-  }
 
   return (
     <div>
       <PageHeader
-        judul="Dokumen & Form"
+        judul="Dokumen"
         lencana="penyiapan"
         keterangan="Tulis SoW, prescreening, ujian, dan form data diri, lalu petakan semuanya beserta paket tes untuk tiap lowongan"
       />
@@ -383,8 +373,6 @@ export default async function ScreeningPage() {
       </div>
 
       <PustakaScreening
-        templateWa={templateWa}
-        templateWaTersedia={templateWaTersedia}
         naskah={keluargaNaskah}
         form={keluargaFormBiasa}
         ujian={keluargaUjian}

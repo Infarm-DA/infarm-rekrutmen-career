@@ -11,7 +11,6 @@ import {
 import { PageHeader } from '../_ui/StatTile';
 import SimulasiPanel from './SimulasiPanel';
 
-export const dynamic = 'force-dynamic';
 
 /**
  * Simulasi psikotes — HRD mencoba sendiri apa yang dikerjakan kandidat.
@@ -37,7 +36,7 @@ export const dynamic = 'force-dynamic';
  * `simulasi`, dan daftar kandidat serta angka jumlah pelamar sudah
  * menyaringnya — lihat `src/lib/simulasi.ts`.
  */
-export default async function SimulasiPage() {
+export default async function IsiSimulasi() {
   const user = await requireHrd();
 
   /**

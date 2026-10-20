@@ -9,6 +9,7 @@ import { KELAS_ISIAN, KELAS_LABEL } from '../_ui/Isian';
 import { SaklarSegmen } from '../_ui/SaklarSegmen';
 import {
   memakaiPertanyaan,
+  memakaiSow,
   periksaTemplateKiriman,
 } from '@/lib/template-kiriman';
 
@@ -33,6 +34,8 @@ export type BarisPemetaan = {
   modePrescreening: 'WHATSAPP' | 'APLIKASI';
   /** Template prescreening WhatsApp lowongan ini; null = belum ada. */
   templatePrescreeningWa: string | null;
+  /** Tautan SoW Google Docs dari Rincian lowongan — isi `{{sow}}`. Baca saja di sini. */
+  sowUrl: string | null;
 };
 
 /** Satu pilihan pustaka: yang disimpan `akarId`-nya, bukan id versinya. */
@@ -438,9 +441,29 @@ export default function PemetaanManager({
               <div>
                 <p className={labelIsian}>SoW</p>
                 <p className={catatan}>
-                  Mode WhatsApp tidak memakai pustaka SoW — tulis tautan Google Docs SoW di template
-                  pesan di atas. Sikap kandidat terhadap SoW dicatat HRD saat “Catat keputusan”.
+                  Mode WhatsApp tidak memakai pustaka SoW. Tautan Google Docs SoW disimpan di{' '}
+                  <strong>Rincian lowongan</strong> (tab Lowongan) dan masuk ke pesan lewat{' '}
+                  <code>{'{{sow}}'}</code>. Sikap kandidat terhadap SoW dicatat HRD saat “Catat
+                  keputusan”.
                 </p>
+                <p className={catatan}>
+                  {terpilih.sowUrl ? (
+                    <>
+                      Tautan lowongan ini:{' '}
+                      <a href={terpilih.sowUrl} target="_blank" rel="noopener noreferrer" className="break-all underline">
+                        {terpilih.sowUrl}
+                      </a>
+                    </>
+                  ) : (
+                    <>Lowongan ini belum punya tautan SoW.</>
+                  )}
+                </p>
+                {!terpilih.sowUrl && memakaiSow(isi.templateWa) && (
+                  <p className={kotakAmber}>
+                    Template memakai <code>{'{{sow}}'}</code>, tapi lowongan ini belum punya tautan SoW —
+                    bagian itu akan kosong di pesan. Isi tautannya di Rincian lowongan.
+                  </p>
+                )}
               </div>
             ) : (
             <div>

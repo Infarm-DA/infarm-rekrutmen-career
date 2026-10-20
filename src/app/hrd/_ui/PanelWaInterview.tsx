@@ -148,8 +148,8 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
       {templates.length === 0 ? (
         <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
           Belum ada template WhatsApp undangan interview. Susun dulu di{' '}
-          <Link href="/hrd/screening" className="font-semibold underline">
-            Dokumen &amp; Form → Template WhatsApp
+          <Link href="/hrd/template-pesan?tab=interview" className="font-semibold underline">
+            Template pesan → Undangan interview
           </Link>
           .
         </p>
@@ -179,8 +179,8 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
               </div>
               <p className="text-meta text-tinta-redup">
                 Bunyinya mengikuti template. Untuk mengubahnya, sunting templatenya di{' '}
-                <Link href="/hrd/screening" className="font-semibold underline">
-                  Dokumen &amp; Form → Template WhatsApp
+                <Link href="/hrd/template-pesan?tab=interview" className="font-semibold underline">
+                  Template pesan → Undangan interview
                 </Link>{' '}
                 — supaya bunyi yang dipakai tercatat dan bisa diganti-ganti untuk semua kandidat.
               </p>

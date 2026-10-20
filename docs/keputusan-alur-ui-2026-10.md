@@ -2,7 +2,8 @@
 
 Status: **final**, disetujui HRD 20 Oktober 2026. **Revisi siang hari yang sama**:
 prescreening lewat WhatsApp & SoW lewat Google Docs (bagian 4), lebar area kerja &
-bilah atas satu baris (bagian 8.3–8.4).
+bilah atas satu baris (bagian 8.3–8.4). **Tahap H1**: tautan SoW kembali disimpan di
+lowongan lewat `{{sow}}` (bagian 4.2, 10).
 Lingkup: tab **Inbox → Lolos CV → Psikotes**, sampai pop-up **Tinjau hasil psikotes**.
 Tahap sesudah psikotes tidak berubah kecuali disebut di sini.
 
@@ -97,10 +98,16 @@ dijawab kandidat lewat WhatsApp; jawabannya tidak disimpan di aplikasi.
 
 ### 4.2 SoW lewat Google Docs
 
-- SoW tetap di **Google Docs**. Tautannya (URL) **ditulis/di-copas HRD langsung di
-  template WA prescreening lowongan itu** — tidak ada kolom database untuknya dan
-  **tidak ada penanda `{{sow}}`** (diskusi dengan HRD, 20 Okt 2026 malam — membatalkan `{{sow}}`, `{{pertanyaan}}` wajib,
-dan template umum prescreening dari keputusan sore).
+- SoW tetap di **Google Docs**. Tautannya (URL) **disimpan di lowongan** — kotak
+  "Tautan SoW (Google Docs)" di Rincian lowongan, kolom `positions.sow_url`, boleh
+  kosong, hanya `http`/`https` — dan masuk ke pesan prescreening WhatsApp lewat
+  penanda **`{{sow}}`**. Lowongan tanpa SoW: `{{sow}}` jadi kosong, dan jendela kirim
+  **memperingatkan** beserta nama kandidatnya (tidak menahan pengiriman).
+  (Tahap H1, setelah Revisi A — **membatalkan** keputusan malam 20 Okt "tautan
+  ditulis/di-copas di template, tanpa kolom & tanpa `{{sow}}`". Yang lain dari
+  keputusan malam itu tetap: `{{pertanyaan}}` opsional, tanpa template umum.)
+- Template yang terlanjur memuat tautan ketikan **tidak dipindahkan otomatis**:
+  `npm run laporan:sow-template` mendaftarnya, HRD yang memindahkannya.
 - Sikap kandidat terhadap SoW tidak tercatat otomatis (tidak ada yang diklik
   kandidat); yang tercatat hanya pilihan yang diisi HRD di Catat keputusan.
 - **Mode lewat aplikasi tetap seperti yang sudah dibangun**: SoW dipilih dari pustaka
@@ -116,9 +123,10 @@ dan template umum prescreening dari keputusan sore).
 
 - **Kirim prescreening** memakai jendela kirim bersama (bagian 6), saluran
   **WhatsApp saja**, berupa antrean manual.
-  - Template **khusus per lowongan saja — tanpa template umum** (diskusi dengan HRD, 20 Okt 2026 malam — membatalkan `{{sow}}`, `{{pertanyaan}}` wajib,
+  - Template **khusus per lowongan saja — tanpa template umum** (diskusi dengan HRD, 20 Okt 2026 malam — membatalkan `{{pertanyaan}}` wajib
 dan template umum prescreening dari keputusan sore).
-    Teks bebas tulisan HRD (boleh di-copas), penanda `{{nama}}`, `{{posisi}}`, dan
+    Teks bebas tulisan HRD (boleh di-copas), penanda `{{nama}}`, `{{posisi}}`,
+    `{{sow}}` (tautan SoW dari Rincian lowongan — bagian 4.2), dan
     `{{pertanyaan}}` yang **opsional**. Dua cara, dipilih lewat isi templatenya:
     - soal **ditulis/di-copas langsung** di template — terkirim persis seperti ditulis;
     - soal **disusun per poin** di pustaka prescreening, lalu `{{pertanyaan}}`
@@ -325,8 +333,8 @@ digabung jadi **Psikotes**. Alamat lama tetap bisa dibuka (dialihkan).
 - Rincian lowongan: informasi lowongan; user peminta dengan "ikut interview" dan
   "terima hasil: prescreening / psikotes / tes teknis" (bawaan saat mengirim hasil,
   bisa diubah saat mengirim; formulir data diri tidak pernah ke user); pemetaan:
-  prescreening + mode (tautan SoW Google Docs ditulis di template prescreening, bukan
-  disimpan di lowongan — bagian 4.2), paket psikotes berurutan, tes teknis, formulir data diri; kartu
+  prescreening + mode, **tautan SoW Google Docs disimpan di lowongan** dan dipakai
+  lewat `{{sow}}` (bagian 4.2), paket psikotes berurutan, tes teknis, formulir data diri; kartu
   "perjalanan pelamar lowongan ini".
 - Dokumen: pustaka prescreening (dengan pratinjau teks `{{pertanyaan}}`), tes teknis,
   formulir data diri. SoW lewat aplikasi tidak dipakai (tidak dihapus).
@@ -345,7 +353,8 @@ Tidak lolos.
     di prescreening WA, atau nama asli tes tertulis;
   - **peringatan saja**: "mohon tidak diteruskan kepada orang lain" dihapus, tenggat
     "24 jam" dihapus atau diubah, `{{pertanyaan}}` dipakai padahal soal prescreening
-    lowongannya belum terbit.
+    lowongannya belum terbit, `{{sow}}` tidak dipakai padahal lowongan punya tautan SoW,
+    atau `{{sow}}` dipakai padahal lowongan belum punya tautan SoW.
 - Tercatat siapa dan kapan terakhir mengubah.
 
 **Psikotes** — tab Tes · Video instruksi · Simulasi. Hanya admin; setiap perubahan dicatat.
@@ -374,6 +383,6 @@ Tidak lolos.
 | Prescreening lewat tautan aplikasi, jawaban tersimpan (pagi 20 Okt) | Bawaan lewat WhatsApp, jawaban tidak disimpan; mode aplikasi tetap ada |
 | SoW di dalam tautan, persetujuan tercatat otomatis | SoW di Google Docs; HRD mencatat setuju/tidak secara manual |
 | Lowongan dengan SoW tanpa prescreening → tautan SoW saja | Hanya prescreening yang menentukan tahap Lolos CV dilewati atau tidak |
-| Sore 20 Okt: tautan SoW disimpan di lowongan, penanda `{{sow}}` | Malam 20 Okt: **kembali** — tautan SoW ditulis di template WA, tanpa kolom & tanpa `{{sow}}` |
+| ~~Sore 20 Okt: tautan SoW disimpan di lowongan, penanda `{{sow}}`~~ → Malam 20 Okt: tautan SoW ditulis di template WA, tanpa kolom & tanpa `{{sow}}` | **Tahap H1 (setelah Revisi A): kembali ke keputusan sore** — tautan SoW disimpan di lowongan (`positions.sow_url`), penanda `{{sow}}`; lowongan tanpa SoW diperingatkan, tidak ditahan |
 | Sore 20 Okt: `{{pertanyaan}}` wajib; template prescreening umum + per lowongan | Malam 20 Okt: `{{pertanyaan}}` opsional (copas atau per poin); per lowongan saja, tanpa template = tanpa prescreening |
 | Menu Lowongan, Form screening, Test & norma, Simulasi psikotes | Pengaturan lowongan, Template pesan, Psikotes |

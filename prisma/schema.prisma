@@ -324,6 +324,13 @@ model Position {
   /// yang lama — form prescreening yang dipasang.
   modePrescreening ModePrescreening @default(WHATSAPP) @map("mode_prescreening")
 
+  /// Tautan SoW di Google Docs (20 Oktober 2026 — menggantikan tautan yang
+  /// diketik HRD di template WA). Masuk ke pesan prescreening WhatsApp lewat
+  /// penanda `{{sow}}`. Kosong = lowongan tidak memakai SoW, dan jendela kirim
+  /// memperingatkan kalau templatenya tetap memakai `{{sow}}` (tidak menahan).
+  /// Hanya http/https, dibaca `bacaTautanSow()` di `src/lib/sow.ts`.
+  sowUrl String? @map("sow_url")
+
   /// Orang dari departemen pengguna yang berhak menerima hasil tes kandidat
   /// lowongan ini. Lihat PositionUser.
   users PositionUser[]

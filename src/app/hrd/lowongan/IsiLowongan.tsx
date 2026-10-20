@@ -6,7 +6,6 @@ import { PageHeader } from '../_ui/StatTile';
 import { Peringatan, Rincian } from '../_ui/Rincian';
 import LowonganManager, { type BarisLowongan } from './LowonganManager';
 
-export const dynamic = 'force-dynamic';
 
 /** Kolom DATE dibaca sebagai tengah malam UTC; ambil tanggalnya apa adanya. */
 function keIsoTanggal(nilai: Date | null): string | null {
@@ -37,7 +36,7 @@ function keIsoTanggal(nilai: Date | null): string | null {
  * "lowongan ini sudah siap dikirimi pelamar atau belum" adalah pertanyaan yang
  * dibaca sambil memandang daftar lowongan, bukan sambil menyusun naskah.
  */
-export default async function LowonganPage() {
+export default async function IsiLowongan() {
   const user = await requireHrd();
 
   const [posisi, pustaka] = await Promise.all([
@@ -52,6 +51,7 @@ export default async function LowonganPage() {
         openAt: true,
         closeAt: true,
         kuota: true,
+        sowUrl: true,
         naskahId: true,
         tests: {
           orderBy: { sequence: 'asc' },
@@ -103,6 +103,7 @@ export default async function LowonganPage() {
     openAt: keIsoTanggal(p.openAt),
     closeAt: keIsoTanggal(p.closeAt),
     kuota: p.kuota,
+    sowUrl: p.sowUrl,
     status: statusLowongan(
       { aktif: p.isActive, openAt: p.openAt, closeAt: p.closeAt },
       sekarang,
@@ -147,7 +148,7 @@ export default async function LowonganPage() {
       <PageHeader
         judul="Lowongan"
         lencana="penyiapan"
-        keterangan="Daftar posisi yang dibuka beserta rinciannya. Naskah, form, dan paket tesnya dipetakan di halaman Dokumen & Form."
+        keterangan="Daftar posisi yang dibuka beserta rinciannya. Naskah, form, dan paket tesnya dipetakan di tab Dokumen."
       />
 
       {/*
@@ -213,7 +214,7 @@ export default async function LowonganPage() {
           >
             Tautan screening untuk lowongan itu <strong>akan ditolak</strong> beserta keterangannya
             — lamaran tetap masuk seperti biasa, tapi tidak bisa dikirimi form. Pilih naskahnya di
-            halaman <strong>Dokumen &amp; Form</strong>, tab <strong>Pemetaan lowongan</strong>.
+            tab <strong>Dokumen</strong> → <strong>Pemetaan lowongan</strong>.
           </Peringatan>
         )}
       </div>

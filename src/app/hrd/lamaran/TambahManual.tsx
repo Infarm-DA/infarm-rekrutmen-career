@@ -676,7 +676,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
               ) : (
                 <p className="mt-1 text-amber-800">
                   Posisi ini belum punya paket tes yang aktif — link tesnya tidak akan bisa terbit.
-                  Susun paketnya lewat Dokumen &amp; Form → Pemetaan lowongan.
+                  Susun paketnya lewat Pengaturan lowongan → Dokumen → Pemetaan lowongan.
                 </p>
               )}
               {dipilih.tesMati.length > 0 && (

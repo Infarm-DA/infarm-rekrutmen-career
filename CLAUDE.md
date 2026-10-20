@@ -196,6 +196,7 @@ npm run cek:tahap            # periksa pembacaan tahap corong, TANPA database
 npm run cek:subjek           # periksa pembacaan subjek email lamaran, TANPA database
 npm run cek:jadwal           # periksa penyusun undangan kalender, TANPA database
 npm run cek:akun             # periksa password akun HRD bukan bawaan — BACA database
+npm run laporan:sow-template # template yang masih memuat tautan Google Docs ketikan — BACA database
 npm run cek:lowongan         # periksa masa buka & paket tes lowongan, TANPA database
 npm run cek:screening        # periksa aturan penyusunan form screening, TANPA database
 npm run cek:whatsapp         # periksa pembacaan nomor WA & naskah pesannya, TANPA database
@@ -298,8 +299,9 @@ bagian 8. Kalau ragu, samakan dengan mockup, bukan dengan tampilan lama.
   tetap dengan batas `Modal`.
 - **Bilah atas HRD** menggantikan sidebar, **satu baris setinggi 56px yang
   tidak pernah membungkus** (20 Oktober 2026): wordmark "infarm" + REKRUTMEN
-  cokelat, menu pil tujuh butir (nama menu lama — penggantian nama menunggu
-  mockup Pengaturan lowongan) yang bergulir mendatar kalau ruangnya kurang,
+  cokelat, menu pil enam butir — Kandidat · Progress rekrutmen · Surat belum
+  terkirim · Pengaturan lowongan · Template pesan · Psikotes (Tahap H1; lihat
+  "Halaman penunjang: menu & alamat baru") — yang bergulir mendatar kalau ruangnya kurang,
   `JamSekarang` satu baris (tersembunyi di ponsel), lalu tombol nama ·
   peran dengan menu tarik berisi Pengguna (admin), Akun saya, Keluar
   (`MenuPengguna.tsx`). Elemen yang menempel (`sticky`) di bawahnya harus
@@ -4654,12 +4656,18 @@ dan sikap SoW kandidat **tidak disimpan** di aplikasi. Penegasan malam harinya
 (diskusi dengan HRD) membatalkan `{{sow}}`, `{{pertanyaan}}` wajib, dan template
 prescreening umum dari keputusan sore — dokumen keputusannya sudah diselaraskan.
 
+> **"Tautan SoW diketik di template" TIDAK BERLAKU LAGI sejak Tahap H1.**
+> Tautan SoW kembali disimpan di lowongan (`positions.sow_url`) dan masuk ke
+> pesan lewat `{{sow}}` — lihat "Tautan SoW di lowongan & `{{sow}}`" di bawah.
+> Yang lain dari penegasan malam itu tetap berlaku: `{{pertanyaan}}` opsional,
+> tanpa template umum.
+
 **Dua mode per lowongan, dan mode aplikasi TIDAK dihapus:**
 
 | | Lewat WhatsApp (bawaan, lowongan baru & lama) | Lewat aplikasi (sudah ada) |
 |---|---|---|
 | Soal | ditulis/di-copas di template, **atau** disusun per poin di pustaka lalu `{{pertanyaan}}` | form prescreening di pemetaan |
-| SoW | URL Google Docs ditulis HRD di template | pustaka SoW, kandidat klik Setuju/Tidak |
+| SoW | URL Google Docs di Rincian lowongan, masuk lewat `{{sow}}` (sejak H1 — sebelumnya diketik di template) | pustaka SoW, kandidat klik Setuju/Tidak |
 | Jawaban | di WhatsApp, tidak tersimpan | tersimpan |
 | Meninjau | **Catat keputusan** | Tinjau jawaban |
 | "Memakai prescreening" | lowongan **punya template** `PRESCREENING_WA` | ada form prescreening dipasang |
@@ -4708,8 +4716,9 @@ Lima hal yang jangan diubah tanpa membaca ini:
 
 - Jenis kiriman `PRESCREENING_WA`, **WhatsApp saja**, kunci `sasaran` sendiri —
   template WA mode aplikasi wajib `{{link}}`, yang ini tidak boleh. Penanda
-  `{{nama}}` `{{posisi}}` `{{pertanyaan}}` (opsional); `{{link}}`/`{{tenggat}}`
-  ditolak (`penandaUntuk()`, `periksaTemplateKiriman()`, `cek:undangan`).
+  `{{nama}}` `{{posisi}}` `{{pertanyaan}}` (opsional) `{{sow}}` (sejak H1);
+  `{{link}}`/`{{tenggat}}` ditolak (`penandaUntuk()`, `periksaTemplateKiriman()`,
+  `cek:undangan`). `{{sow}}` sebaliknya DITOLAK di semua jenis lain (`cek:whatsapp`).
 - **`{{pertanyaan}}` = `teksPertanyaanWa()`** di `screening.ts`, murni, diuji
   `cek:screening`: penomoran lewat `nomorPertanyaan()` (bukan penghitung kedua),
   judul bagian `*tebal*` tanpa nomor, pilihan a/b/c (YA_TIDAK = Ya/Tidak),
@@ -4721,7 +4730,8 @@ Lima hal yang jangan diubah tanpa membaca ini:
   dibangun terpisah). Satu jalan tulis: aksi `TEMPLATE` route
   `/api/hrd/kiriman` + `hapusTemplateLowongan()` untuk mengosongkan. Halaman
   Pemetaan hanya memilih **mode** dan menampilkan ada-tidaknya template.
-  `CONTOH_PRESCREENING_WA` cuma contoh awal untuk kotak isian — tanpa tautan SoW.
+  `CONTOH_PRESCREENING_WA` cuma contoh awal untuk kotak isian — memakai `{{sow}}`
+  (sejak H1; dulu baris "[tempel tautan Google Docs SoW di sini]").
 - **Teks pesan TIDAK pernah disimpan.** `kiriman_kandidat.isi` = `''`; yang
   tercatat `judulTemplate` (`judulTemplatePrescreeningWa()`, "(disunting untuk
   pengiriman ini)" kalau disunting sekali pakai) dan jam. Antrean yang dilanjutkan
@@ -4764,6 +4774,86 @@ Lima hal yang jangan diubah tanpa membaca ini:
   (semua lowongan lama, karena bawaannya WHATSAPP) terbaca **tanpa
   prescreening** — kandidat barunya langsung ke Psikotes sampai HRD menulis
   templatenya atau memilih "Lewat aplikasi" di Pemetaan.
+
+### Halaman penunjang: menu & alamat baru — Tahap H1 (20 Oktober 2026)
+
+Keputusan `docs/keputusan-alur-ui-2026-10.md` bagian 9a & 10, mockup
+`docs/mockup/halaman-penunjang/`. **H1 hanya kerangka**: menu, alamat, sub-tab
+yang mengarah ke isi lama, dan tautan SoW di lowongan. Isi baru tiap halaman
+menyusul di H2–H6.
+
+**Menu bilah atas** (`hrd/layout.tsx`, `NavKey` di `Nav.tsx`): Kandidat ·
+Progress rekrutmen · Surat belum terkirim · **Pengaturan lowongan** · **Template
+pesan** · **Psikotes**.
+
+| Halaman | Alamat | Sub-tab (`?tab=`) → isinya di H1 |
+|---|---|---|
+| Pengaturan lowongan | `/hrd/pengaturan-lowongan` | `lowongan` → `IsiLowongan` · `dokumen` → `IsiDokumen` (Dokumen & Form lama) |
+| Template pesan | `/hrd/template-pesan` | `prescreening` · `psikotes` · `tidak-lolos` → kerangka · `interview` → `TemplateWaManager` |
+| Psikotes | `/hrd/psikotes` | `tes` → `IsiTes` · `video` → kerangka · `simulasi` → `IsiSimulasi` |
+
+**Alamat lama DIALIHKAN** (`redirects()` di `next.config.mjs`), karena tautannya
+sudah tersimpan di catatan orang:
+
+| Alamat lama | Dialihkan ke |
+|---|---|
+| `/hrd/lowongan` | `/hrd/pengaturan-lowongan?tab=lowongan` |
+| `/hrd/screening` | `/hrd/pengaturan-lowongan?tab=dokumen` |
+| `/hrd/tes` | `/hrd/psikotes?tab=tes` |
+| `/hrd/simulasi` | `/hrd/psikotes?tab=simulasi` |
+
+Lima hal yang jangan diubah tanpa membaca ini:
+
+- **Pengalihannya 307, TIDAK permanen.** 308 disimpan peramban, dan tujuannya
+  masih bisa bergeser selama H2–H6. Jadikan permanen setelah isinya final.
+- **Isi lama DIPANGGIL, bukan disalin.** Keempat `page.tsx` lama jadi komponen
+  server (`lowongan/IsiLowongan.tsx`, `screening/IsiDokumen.tsx`,
+  `tes/IsiTes.tsx`, `simulasi/IsiSimulasi.tsx`); halaman baru memanggilnya.
+  Folder lamanya tetap — komponen pendampingnya (`LowonganManager`,
+  `PemetaanManager`, `SimulasiPanel`, …) tinggal di sana. Di H1 judul halaman
+  lama ikut tampil di bawah judul halaman baru; itu dirapikan saat isinya
+  dibangun ulang.
+- **Sub-tab tinggal di ALAMAT** lewat `SubTabHalaman` (`_ui/`), pembungkus klien
+  `BilahTab` untuk server component — fungsi `onPilih` tidak bisa dikirim dari
+  server. Nilai `?tab=` yang tidak dikenal jatuh ke tab pertama.
+- **Tab "Template WhatsApp" DIBUANG dari Dokumen**, dipindah ke Template pesan →
+  Undangan interview. Dua tempat yang menyunting pustaka yang sama pasti
+  berselisih suatu hari.
+- **Izin akses TIDAK diubah.** Bagian 9a menyebut Psikotes "hanya admin", tapi
+  di H1 seluruhnya tetap `requireHrd()` — seperti kedua halaman lamanya. Kalau
+  diterapkan, terapkan di halaman DAN route API-nya.
+
+#### Tautan SoW di lowongan & `{{sow}}`
+
+**Membatalkan "tautan SoW diketik di template WA, tanpa kolom & tanpa
+`{{sow}}`"** (penegasan malam 20 Oktober, yang dibangun Revisi A).
+
+- Kolom **`positions.sow_url`**, nullable — migrasi
+  `20261022120000_tautan_sow_lowongan`, **`npm run db:deploy` SEBELUM deploy**:
+  halaman Lowongan, Dokumen, dan jendela kirim prescreening WA membacanya.
+- Diisi di **Rincian lowongan** ("Tautan SoW (Google Docs)", `action: 'RINCI'`).
+  `sowUrl` di route **`nullish`**, bukan nullable seperti kolom lain di sana:
+  formulir "Buka lowongan baru" juga memanggil RINCI tanpa menyebut SoW, dan
+  tidak disebut = jangan disentuh.
+- Pembacanya **`bacaTautanSow()`** di `src/lib/sow.ts`, murni, dipakai layar DAN
+  route — memakai `bacaTautan()` dari `screening.ts` (pemeriksa jawaban
+  portofolio), bukan aturan kedua: hanya http/https, awalan dilengkapi,
+  `javascript:`/`data:` ditolak. Domain **tidak** dibatasi ke docs.google.com.
+- **`{{sow}}` hanya sah di `PRESCREENING_WA`** (`penandaUntuk()`), ditolak di
+  jenis lain — mode aplikasi membawa SoW-nya di dalam tautan `/s/`.
+- Isinya dibaca **dari database setiap kali pesan disusun** (`bahanPesanWa()` →
+  `pesanWaUntuk()`), tidak pernah dari browser.
+- **Lowongan tanpa SoW: `{{sow}}` jadi KOSONG, dan jendela kirim MEMPERINGATKAN
+  beserta nama kandidatnya — tidak menahan.** Sengaja di luar `masalahPesan`,
+  yang mematikan tombol kirim. Pemetaan lowongan juga menampilkannya.
+- `cek:whatsapp` menguncinya: tautan yang ditolak/diterima, `{{sow}}` sah/ditolak
+  per jenis, isi kosong tanpa SoW, dan contoh awal yang memakai `{{sow}}`.
+
+**Template lama yang memuat tautan ketikan TIDAK dipindahkan otomatis** — satu
+template bisa memuat beberapa tautan Google Docs, dan hanya HRD yang tahu mana
+yang SoW. `npm run laporan:sow-template` (BACA saja) mendaftarnya; HRD yang
+memindahkan. Saat H1 dijalankan hasilnya **kosong** — `template_kiriman` di
+produksi memang belum berisi satu baris pun.
 
 ### Progress rekrutmen: tab mengikuti urutan proses (22 Agustus 2026)
 

@@ -9,6 +9,7 @@ import {
   slugPosisi,
 } from '@/lib/posisi';
 import { namaLowongan, periksaRentang, rapikanJabatan } from '@/lib/lowongan';
+import { bacaTautanSow } from '@/lib/sow';
 import { simpanPaketScreening } from '@/lib/screening-paket';
 import { ScreeningError } from '@/lib/screening-store';
 import { KirimanError } from '@/lib/kiriman';
@@ -66,6 +67,14 @@ const schema = z.discriminatedUnion('action', [
     openAt: tanggal,
     closeAt: tanggal,
     kuota: z.number().int().min(1).max(999).nullable(),
+    /**
+     * Tautan SoW Google Docs (20 Oktober 2026). `nullish`, BUKAN nullable
+     * seperti kolom lain di sini, dan bedanya disengaja: formulir "Buka
+     * lowongan baru" juga memanggil RINCI dan tidak menyebut SoW sama sekali.
+     * Tidak disebut = jangan disentuh; null atau kosong = lepaskan SoW-nya.
+     * Isinya dibaca ulang `bacaTautanSow()` — bukan dipercaya.
+     */
+    sowUrl: z.string().max(2000).nullish(),
   }),
   /** Paket tes. Daftar kode, URUT sesuai urutan pengerjaan. */
   z.object({
@@ -177,6 +186,15 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         const jabatan = rapikanJabatan(body.jabatan);
         const posisiBaru = atauNull(body.posisi);
 
+        // Diperiksa SEBELUM apa pun ditulis — tautan yang ditolak tidak boleh
+        // meninggalkan rincian lain yang sudah tersimpan setengah.
+        let sowUrl: string | null | undefined;
+        if (body.sowUrl !== undefined) {
+          const sow = bacaTautanSow(body.sowUrl);
+          if (!sow.ok) return NextResponse.json({ message: sow.alasan }, { status: 400 });
+          sowUrl = sow.nilai;
+        }
+
         /**
          * Nama IKUT BERUBAH kalau jenjang atau posisinya disunting.
          *
@@ -228,6 +246,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             openAt,
             closeAt,
             kuota: body.kuota,
+            ...(sowUrl !== undefined ? { sowUrl } : {}),
             ...(gantiNama ?? {}),
           },
         });

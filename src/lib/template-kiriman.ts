@@ -59,6 +59,10 @@ export const PENANDA_KIRIMAN = [
     kunci: 'pertanyaan',
     keterangan: 'Soal dari pustaka prescreening lowongan, bernomor — opsional, hanya prescreening WhatsApp',
   },
+  {
+    kunci: 'sow',
+    keterangan: 'Tautan SoW Google Docs dari Rincian lowongan — opsional, hanya prescreening WhatsApp',
+  },
 ] as const;
 export type KunciPenandaKiriman = (typeof PENANDA_KIRIMAN)[number]['kunci'];
 
@@ -68,13 +72,24 @@ export type KunciPenandaKiriman = (typeof PENANDA_KIRIMAN)[number]['kunci'];
  * psikotes) tetap di `periksaTemplateKiriman()` dengan kalimatnya sendiri.
  */
 export function penandaUntuk(jenis: JenisKiriman): KunciPenandaKiriman[] {
-  if (jenis === 'PRESCREENING_WA') return ['nama', 'posisi', 'pertanyaan'];
+  // {{sow}} hanya di sini (20 Oktober 2026): tautan SoW lowongan cuma dipakai
+  // prescreening WhatsApp. Mode aplikasi membawa SoW-nya di dalam tautan /s/.
+  if (jenis === 'PRESCREENING_WA') return ['nama', 'posisi', 'pertanyaan', 'sow'];
   return ['nama', 'posisi', 'link', 'tenggat'];
 }
 
 /** Template prescreening WhatsApp memakai soal dari pustaka atau tidak. */
 export function memakaiPertanyaan(isi: string): boolean {
   return penandaKiriman(isi).includes('pertanyaan');
+}
+
+/**
+ * Template memakai `{{sow}}` atau tidak. Dipakai jendela kirim untuk
+ * MEMPERINGATKAN (bukan menahan) kalau lowongan kandidatnya belum punya
+ * tautan SoW — pesannya tetap boleh berangkat, bagian itu cuma kosong.
+ */
+export function memakaiSow(isi: string): boolean {
+  return penandaKiriman(isi).includes('sow');
 }
 
 /**
@@ -303,7 +318,8 @@ export function naskahBawaan(t: {
       // Hanya CONTOH AWAL di kotak template — bukan template umum. Pada mode
       // WhatsApp, lowongan tanpa template sendiri dianggap tanpa prescreening
       // (keputusan HRD), jadi contoh ini tidak pernah terkirim kecuali HRD
-      // menyimpannya. Tautan SoW sengaja tidak ditulis: itu milik HRD.
+      // menyimpannya. Tautan SoW lewat {{sow}} — diambil dari Rincian lowongan
+      // saat dikirim, bukan diketik di template (20 Oktober 2026).
       return { perihal: null, isi: CONTOH_PRESCREENING_WA };
   }
 }
@@ -332,7 +348,7 @@ export function halanganPrescreeningWa(t: {
   jumlahSoal: number;
 }): string | null {
   if (t.isi === null || t.isi.trim() === '') {
-    return 'Lowongan ini belum punya template prescreening WhatsApp. Tulis templatenya di Dokumen & Form → Pemetaan lowongan.';
+    return 'Lowongan ini belum punya template prescreening WhatsApp. Tulis templatenya lewat jendela kirim ("Perbarui template default lowongan ini"), atau di halaman Template pesan begitu tersedia.';
   }
   if (memakaiPertanyaan(t.isi) && t.jumlahSoal === 0) {
     return 'Template memakai {{pertanyaan}}, tapi lowongan ini belum punya soal prescreening yang terbit. Pasang & terbitkan soalnya, atau tulis soalnya langsung di template.';
@@ -345,7 +361,7 @@ export const CONTOH_PRESCREENING_WA = [
   'Halo {{nama}}, ini Tim Rekrutmen Infarm.',
   '',
   'Lamaran Anda untuk posisi {{posisi}} lolos seleksi berkas. Sebelum lanjut, mohon baca ketentuan kerja (SoW) berikut:',
-  '[tempel tautan Google Docs SoW di sini]',
+  '{{sow}}',
   '',
   'Lalu jawab pertanyaan di bawah ini dengan membalas pesan ini:',
   '',

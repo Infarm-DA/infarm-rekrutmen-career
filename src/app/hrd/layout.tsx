@@ -91,19 +91,18 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
       lencana: suratGagal,
       lencanaLabel: 'surat belum terkirim',
     },
-    { key: 'lowongan', href: '/hrd/lowongan', label: 'Lowongan', match: ['/hrd/lowongan'] },
+    // Tiga halaman penunjang (20 Oktober 2026, keputusan bagian 9a): "Lowongan"
+    // + "Form screening" jadi Pengaturan lowongan; "Test & norma" + "Simulasi
+    // psikotes" jadi Psikotes; Template pesan baru. Alamat lamanya DIALIHKAN
+    // lewat next.config.mjs sebelum halaman apa pun digambar.
     {
-      key: 'screening',
-      href: '/hrd/screening',
-      label: 'Form screening',
-      match: ['/hrd/screening'],
+      key: 'pengaturan-lowongan',
+      href: '/hrd/pengaturan-lowongan',
+      label: 'Pengaturan lowongan',
+      match: ['/hrd/pengaturan-lowongan'],
     },
-
-    { key: 'tes', href: '/hrd/tes', label: 'Test & norma', match: ['/hrd/tes'] },
-    // Ditaruh tepat di bawah "Test & norma": keduanya soal tesnya sendiri,
-    // bukan soal orang yang mengerjakannya. Halaman di atasnya menjawab "apa
-    // isinya", yang ini menjawab "rasanya bagaimana".
-    { key: 'simulasi', href: '/hrd/simulasi', label: 'Simulasi psikotes', match: ['/hrd/simulasi'] },
+    { key: 'template-pesan', href: '/hrd/template-pesan', label: 'Template pesan', match: ['/hrd/template-pesan'] },
+    { key: 'psikotes', href: '/hrd/psikotes', label: 'Psikotes', match: ['/hrd/psikotes'] },
     // "Pengguna" dan "Akun saya" tidak di sini lagi — keduanya di menu tarik
     // pada tombol nama (MenuPengguna), bersama "Keluar".
   ];

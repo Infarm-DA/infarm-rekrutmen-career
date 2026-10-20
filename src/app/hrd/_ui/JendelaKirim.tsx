@@ -16,6 +16,7 @@ import {
   BATAS_EMAIL_SEKALI,
   halanganPrescreeningWa,
   memakaiPertanyaan,
+  memakaiSow,
   pesanBatasEmail,
   periksaTemplateKiriman,
   type JenisKiriman,
@@ -76,7 +77,12 @@ export type LowonganKirim = {
    * `{{pertanyaan}}` untuk lowongan ini — soal pustaka yang berlaku, sudah
    * jadi teks WA — dan berapa soalnya.
    */
-  prescreeningWa?: { pertanyaan: string; jumlahSoal: number };
+  prescreeningWa?: {
+    pertanyaan: string;
+    jumlahSoal: number;
+    /** Tautan SoW lowongan ini — isi `{{sow}}`; null = lowongan tanpa SoW. */
+    sow: string | null;
+  };
 };
 
 export type ButirAntrean = {
@@ -206,6 +212,18 @@ export default function JendelaKirim({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [data],
   );
+
+  // Lowongan yang pesannya memakai {{sow}} padahal belum punya tautan SoW,
+  // beserta NAMA kandidatnya — yang membaca peringatan perlu tahu siapa yang
+  // menerima pesan dengan bagian kosong, bukan cuma berapa.
+  const sowKosong = lewatWa
+    ? lowonganDipakai
+        .filter((l) => !l.prescreeningWa?.sow && memakaiSow(pesanUntuk(l).isi))
+        .map((l) => ({
+          lowongan: l.nama,
+          nama: siap.filter((k) => kunciLow(k.positionId) === kunciLow(l.positionId)).map((k) => k.nama),
+        }))
+    : [];
 
   const masalahPesan = lowonganDipakai.flatMap((l) => {
     const p = pesanUntuk(l);
@@ -578,6 +596,31 @@ export default function JendelaKirim({
                 ))}
               </ul>
             )}
+
+            {/* {{sow}} tanpa tautan SoW: MEMPERINGATKAN, tidak menahan
+                (keputusan 20 Oktober 2026). Sengaja bukan bagian dari
+                masalahPesan, yang mematikan tombol kirim. */}
+            {sowKosong.length > 0 && (
+              <KotakPeringatan>
+                <p>
+                  <strong>
+                    Pesan memakai {'{{sow}}'}, tapi lowongan berikut belum punya tautan SoW — bagian itu
+                    akan kosong:
+                  </strong>
+                </p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                  {sowKosong.map((s) => (
+                    <li key={s.lowongan}>
+                      {s.lowongan}: {s.nama.join(', ')}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-1">
+                  Pesan tetap bisa dikirim. Isi tautannya di Pengaturan lowongan → Rincian lowongan, atau hapus
+                  kalimat SoW dari pesan.
+                </p>
+              </KotakPeringatan>
+            )}
           </>
         )}
       </div>
@@ -728,9 +771,9 @@ export function PesanPerLowongan({
       )}
       {jenis === 'PRESCREENING_WA' ? (
         <p className="mt-1.5 text-meta text-tinta-redup">
-          Penanda diisi per kandidat saat dikirim: {'{{nama}}'}, {'{{posisi}}'}, dan {'{{pertanyaan}}'}{' '}
-          (opsional — soal dari pustaka prescreening lowongan). Soal juga boleh ditulis langsung di pesan.
-          Tautan SoW Google Docs ditulis apa adanya.
+          Penanda diisi per kandidat saat dikirim: {'{{nama}}'}, {'{{posisi}}'}, {'{{pertanyaan}}'}{' '}
+          (opsional — soal dari pustaka prescreening lowongan; soal juga boleh ditulis langsung di pesan),
+          dan {'{{sow}}'} (tautan SoW dari Rincian lowongan — tidak perlu diketik di pesan).
         </p>
       ) : (
         <p className="mt-1.5 text-meta text-tinta-redup">
