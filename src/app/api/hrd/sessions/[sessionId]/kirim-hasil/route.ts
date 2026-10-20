@@ -2,14 +2,23 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
-import { HasilLinkError, kirimHasilKeSatuUser } from '@/lib/hasil-link';
+import {
+  HasilLinkError,
+  SCREENING_UNTUK_HASIL,
+  bahanHasilDari,
+  kirimHasilKeSatuUser,
+} from '@/lib/hasil-link';
 import {
   HARI_BAWAAN,
   LABEL_BAGIAN,
   MAX_HARI,
   MIN_HARI,
+  URUTAN_BAGIAN,
+  bagianBawaanUser,
+  bagianIzin,
   bagianTersedia,
   keadaanTautan,
+  type BagianHasil,
 } from '@/lib/hasil-user';
 
 /**
@@ -33,6 +42,14 @@ import {
 const schema = z.object({
   userIds: z.array(z.string().min(1).max(60)).min(1).max(20),
   hari: z.number().int().min(MIN_HARI).max(MAX_HARI).default(HARI_BAWAAN),
+  /**
+   * Per user: bagian yang boleh dibaca lewat tautannya (Tahap H2). Tidak
+   * disebut = bawaan dari "Terima hasil" user itu, jadi pemanggil lama tetap
+   * jalan. Server memotongnya ke yang tersedia (`kirimHasilKeSatuUser`).
+   */
+  bagian: z
+    .record(z.string().min(1).max(60), z.array(z.enum(URUTAN_BAGIAN as [BagianHasil, ...BagianHasil[]])).max(3))
+    .optional(),
 });
 
 export async function GET(_req: Request, { params }: { params: { sessionId: string } }) {
@@ -50,18 +67,11 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
       attempts: {
         select: { testDefinition: { select: { code: true, name: true } }, result: { select: { id: true } } },
       },
-      applications: {
-        select: {
-          screenings: {
-            where: { jenis: 'UJIAN', status: 'SETUJU' },
-            select: { id: true },
-            take: 1,
-          },
-        },
-      },
+      applications: { select: { screenings: SCREENING_UNTUK_HASIL } },
       resultLinks: {
         select: {
           positionUserId: true,
+          bagian: true,
           expiresAt: true,
           revokedAt: true,
           firstAccessAt: true,
@@ -72,12 +82,7 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
   });
   if (!sesi) return NextResponse.json({ message: 'Sesi tidak ditemukan.' }, { status: 404 });
 
-  const bagian = bagianTersedia({
-    hasilTes: sesi.attempts
-      .filter((a) => a.result)
-      .map((a) => ({ kode: a.testDefinition.code, nama: a.testDefinition.name })),
-    ujianDijawab: sesi.applications.some((a) => a.screenings.length > 0),
-  });
+  const bagian = bagianTersedia(bahanHasilDari(sesi));
 
   /**
    * Daftar user diambil dari LOWONGAN sesi ini. Sesi tanpa lowongan tidak punya
@@ -89,7 +94,15 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
     ? await prisma.positionUser.findMany({
         where: { positionId: sesi.positionId, isActive: true },
         orderBy: { nama: 'asc' },
-        select: { id: true, nama: true, email: true, peran: true },
+        select: {
+          id: true,
+          nama: true,
+          email: true,
+          peran: true,
+          terimaPrescreening: true,
+          terimaPsikotes: true,
+          terimaUjian: true,
+        },
       })
     : [];
 
@@ -106,7 +119,14 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
     users: users.map((u) => {
       const t = perTautan.get(u.id) ?? null;
       return {
-        ...u,
+        id: u.id,
+        nama: u.nama,
+        email: u.email,
+        peran: u.peran,
+        // Centang bawaan per bagian, dari "Terima hasil" di Rincian lowongan.
+        bawaan: bagianBawaanUser(u, bagian),
+        // Yang sekarang terbaca lewat tautannya (kosong kalau belum pernah terbit).
+        izin: t ? bagianIzin(t.bagian) : [],
         keadaan: keadaanTautan(t, sekarang),
         terakhirDikirim: t?.lastSentAt?.toISOString() ?? null,
         berlakuSampai: t?.expiresAt?.toISOString() ?? null,
@@ -142,6 +162,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         positionUserId: userId,
         hari: parsed.data.hari,
         olehId: hrd.id,
+        bagian: parsed.data.bagian?.[userId],
       });
       hasil.push({
         nama: satu.nama,

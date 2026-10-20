@@ -13,6 +13,7 @@ import {
   nomorPertanyaan,
   periksaFormTerbit,
   periksaNamaJenisForm,
+  teksPertanyaanWa,
   type BentukJawaban,
   type JenisFormPilihan,
   type PeranForm,
@@ -414,7 +415,7 @@ export default function FormManager({
       setSunting(null);
       setDraf(null);
       setKabar(
-        `Terbit sebagai versi ${out.versi}. Pasang ${kata.ini} ini di tab Pemetaan lowongan supaya ikut terkirim.`,
+        `Terbit sebagai versi ${out.versi}. Pasang ${kata.ini} ini di Rincian lowongan supaya ikut terkirim.`,
       );
     }
   }
@@ -462,7 +463,7 @@ export default function FormManager({
     const lowongan = Array.isArray(out.lowongan) ? (out.lowongan as string[]) : [];
     setKabar(
       (out.cara === 'ARSIP'
-        ? `"${out.judul}" dikeluarkan dari pustaka. Form ini sudah dikirim ke ${out.dipakaiKandidat} kandidat, jadi pertanyaannya TIDAK dihapus — jawaban yang sudah masuk tetap bisa dibaca lengkap. Yang hilang hanya tempatnya di daftar ini dan di halaman Lowongan.`
+        ? `"${out.judul}" dikeluarkan dari pustaka. Form ini sudah dikirim ke ${out.dipakaiKandidat} kandidat, jadi pertanyaannya TIDAK dihapus — jawaban yang sudah masuk tetap bisa dibaca lengkap. Yang hilang hanya tempatnya di daftar ini dan di Rincian lowongan.`
         : `"${out.judul}" dihapus beserta ${out.versi} versinya. Belum pernah dikirim ke siapa pun, jadi tidak ada jawaban yang terpengaruh.`) +
         (lowongan.length > 0
           ? ` Dilepaskan dari ${lowongan.length} lowongan: ${lowongan.join(', ')} — tautan screening lowongan itu tetap bisa diterbitkan, hanya tanpa bagian pertanyaan ini.`
@@ -1180,6 +1181,33 @@ export default function FormManager({
 
         {/* ============================================ KANAN: buat form & jenis */}
         <div className="space-y-5 lg:sticky lg:top-[72px]">
+          {/*
+            Pratinjau {{pertanyaan}} (Tahap H2, mockup PL-Dokumen). Disusun
+            `teksPertanyaanWa()` — penyusun yang SAMA dengan yang dipakai
+            `bahanPesanWa()` saat pesan prescreening benar-benar dikirim, bukan
+            salinannya. Yang ditampilkan versi yang sedang dilihat (draf kalau
+            sedang disunting); yang terkirim tetap versi yang BERLAKU.
+          */}
+          {prescreening && tampil && (
+            <Panel>
+              <PanelHead judul="Pratinjau {{pertanyaan}} di WhatsApp" />
+              <div className="space-y-2 px-5 py-4">
+                {tampil.pertanyaan.some((p) => !adalahJudul(p.bentuk)) ? (
+                  <div className="whitespace-pre-line rounded-[12px_12px_12px_4px] bg-brand-100 px-3.5 py-3 text-isi leading-5 text-tinta">
+                    {teksPertanyaanWa(tampil.pertanyaan)}
+                  </div>
+                ) : (
+                  <p className="text-meta text-tinta-redup">Belum ada soal.</p>
+                )}
+                <p className="text-meta leading-relaxed text-tinta-redup">
+                  Disusun otomatis: soal bernomor, pilihan ganda ditulis a/b/c, judul bagian tebal dan
+                  tidak dinomori. Pesan lengkapnya diatur di <strong>Template pesan</strong>
+                  {draf ? '; yang terkirim versi yang berlaku, bukan draf ini.' : '.'}
+                </p>
+              </div>
+            </Panel>
+          )}
+
           <Panel>
             <PanelHead
               judul={`Buat ${kata.ini} baru`}
@@ -1205,7 +1233,7 @@ export default function FormManager({
                   className={`mt-1 ${kotakIsian}`}
                 />
                 <p className="mt-1 text-meta text-tinta-redup">
-                  Dibaca kandidat sebagai kepala bagian, dan Anda saat memilih di halaman Lowongan.
+                  Dibaca kandidat sebagai kepala bagian, dan Anda saat memilih di Rincian lowongan.
                 </p>
               </div>
 

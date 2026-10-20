@@ -1,0 +1,149 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { Prisma } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
+import { requireHrd } from '@/lib/guards';
+import { LABEL_STATUS_LOWONGAN, statusLowongan } from '@/lib/lowongan';
+import { daftarDepartemen } from '@/lib/departemen-store';
+import { Lencana } from '../../_ui/Lencana';
+import { susunPustakaDokumen } from '../../screening/pustaka-dokumen';
+import RincianLowongan, { type LowonganRinci } from './RincianLowongan';
+
+export const dynamic = 'force-dynamic';
+
+/** Kolom DATE dibaca sebagai tengah malam UTC; ambil tanggalnya apa adanya. */
+function keIsoTanggal(nilai: Date | null): string | null {
+  return nilai ? nilai.toISOString().slice(0, 10) : null;
+}
+
+/**
+ * Kolom yang dibaca halaman ini. Ditulis sebagai konstanta ber-`satisfies` —
+ * objek select yang berdiri sendiri tidak diperiksa TypeScript tanpa itu, dan
+ * kolom yang hilang dari skema baru ketahuan saat halamannya dibuka.
+ *
+ * Anggaran gaji IKUT di sini, dan memang hanya di layar HRD seperti ini ia
+ * boleh dibaca.
+ */
+const ISI_RINCIAN = {
+  id: true,
+  name: true,
+  isActive: true,
+  jabatan: true,
+  posisi: true,
+  departemenId: true,
+  openAt: true,
+  closeAt: true,
+  kuota: true,
+  anggaranMin: true,
+  anggaranMax: true,
+  sowUrl: true,
+  naskahId: true,
+  modePrescreening: true,
+  // Template prescreening WhatsApp lowongan ini — hanya keadaannya yang
+  // ditampilkan; ia ditulis di halaman Template pesan.
+  templateKiriman: { where: { jenis: 'PRESCREENING_WA' }, select: { isi: true }, take: 1 },
+  screeningForms: {
+    orderBy: { sequence: 'asc' },
+    select: { formId: true, form: { select: { peran: true } } },
+  },
+  tests: { orderBy: { sequence: 'asc' }, select: { testCode: true } },
+  users: {
+    orderBy: { nama: 'asc' },
+    select: {
+      id: true,
+      nama: true,
+      email: true,
+      peran: true,
+      isActive: true,
+      ikutInterview: true,
+      terimaPrescreening: true,
+      terimaPsikotes: true,
+      terimaUjian: true,
+    },
+  },
+} satisfies Prisma.PositionSelect;
+
+/**
+ * Rincian satu lowongan (Tahap H2, 23 Oktober 2026, mockup `PL-Rincian`) —
+ * menggantikan jendela Rincian lama DAN tab Pemetaan lowongan.
+ *
+ * Alamatnya di bawah Pengaturan lowongan, jadi menu bilah atas tetap menyala
+ * di sana. Alamat lama `/hrd/lowongan` dialihkan, tapi `/hrd/lowongan/[id]`
+ * tidak pernah ada — tidak ada yang perlu dialihkan untuk halaman ini.
+ */
+export default async function RincianLowonganPage({ params }: { params: { id: string } }) {
+  await requireHrd();
+
+  const [p, departemen, pustaka] = await Promise.all([
+    prisma.position.findUnique({ where: { id: params.id }, select: ISI_RINCIAN }),
+    daftarDepartemen(),
+    susunPustakaDokumen(),
+  ]);
+  if (!p) notFound();
+
+  const status = statusLowongan({ aktif: p.isActive, openAt: p.openAt, closeAt: p.closeAt }, new Date());
+
+  const lowongan: LowonganRinci = {
+    id: p.id,
+    nama: p.name,
+    jabatan: p.jabatan,
+    posisi: p.posisi,
+    departemenId: p.departemenId,
+    openAt: keIsoTanggal(p.openAt),
+    closeAt: keIsoTanggal(p.closeAt),
+    kuota: p.kuota,
+    anggaranMin: p.anggaranMin,
+    anggaranMax: p.anggaranMax,
+    sowUrl: p.sowUrl,
+    naskahId: p.naskahId,
+    // Dipisah menurut kolomnya sendiri, bukan dengan mencocokkan ke daftar
+    // pilihan: baris yang formnya sudah diarsipkan tidak ada di daftar pilihan
+    // mana pun, dan kalau dipisah lewat daftar itu ia jatuh ke kotak yang salah.
+    formIds: p.screeningForms.filter((f) => f.form.peran === 'FORM').map((f) => f.formId),
+    ujianIds: p.screeningForms.filter((f) => f.form.peran === 'UJIAN').map((f) => f.formId),
+    prescreeningIds: p.screeningForms
+      .filter((f) => f.form.peran === 'PRESCREENING')
+      .map((f) => f.formId),
+    testCodes: p.tests.map((t) => t.testCode),
+    modePrescreening: p.modePrescreening,
+    templatePrescreeningWa: p.templateKiriman[0]?.isi ?? null,
+  };
+
+  return (
+    <div>
+      <nav aria-label="Jejak" className="text-meta text-tinta-redup">
+        <Link href="/hrd/pengaturan-lowongan?tab=lowongan" className="hover:text-tinta">
+          Pengaturan lowongan
+        </Link>{' '}
+        / {p.name}
+      </nav>
+      <h1 className="m-0 mt-1 flex flex-wrap items-center gap-2 font-judul text-judul font-bold text-tinta">
+        {p.name}
+        <Lencana nada={status === 'BUKA' ? 'hijau' : status === 'LEWAT_TANGGAL' ? 'amber' : 'netral'}>
+          {LABEL_STATUS_LOWONGAN[status]}
+        </Lencana>
+      </h1>
+
+      <RincianLowongan
+        lowongan={lowongan}
+        users={p.users.map((u) => ({
+          id: u.id,
+          nama: u.nama,
+          email: u.email,
+          peran: u.peran,
+          aktif: u.isActive,
+          ikutInterview: u.ikutInterview,
+          terimaPrescreening: u.terimaPrescreening,
+          terimaPsikotes: u.terimaPsikotes,
+          terimaUjian: u.terimaUjian,
+        }))}
+        departemen={departemen}
+        pilihanNaskah={pustaka.pilihanNaskah}
+        pilihanForm={pustaka.pilihanForm}
+        pilihanUjian={pustaka.pilihanUjian}
+        pilihanPrescreening={pustaka.pilihanPrescreening}
+        pilihanTest={pustaka.pilihanTest}
+      />
+    </div>
+  );
+}

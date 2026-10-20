@@ -35,13 +35,63 @@
  * membuka seluruh formnya.
  */
 
-/** Bagian yang bisa ada di halaman user. Urutannya urutan tampil. */
-export type BagianHasil = 'PSIKOTES' | 'UJIAN';
+/**
+ * Bagian yang bisa ada di halaman user. Urutannya urutan tampil.
+ *
+ * PRESCREENING ditambahkan Tahap H2 (23 Oktober 2026). Yang terbaca di sana
+ * HANYA keputusan HRD, sikap SoW, dan tanggalnya — catatan HRD dan jawaban
+ * kandidat tidak pernah ikut (mode WhatsApp memang tidak menyimpan jawaban;
+ * mode aplikasi menyimpannya, tapi itu bahan HRD, bukan bacaan user).
+ */
+export type BagianHasil = 'PRESCREENING' | 'PSIKOTES' | 'UJIAN';
+
+export const URUTAN_BAGIAN: readonly BagianHasil[] = ['PRESCREENING', 'PSIKOTES', 'UJIAN'];
 
 export const LABEL_BAGIAN: Record<BagianHasil, string> = {
+  PRESCREENING: 'Keputusan prescreening',
   PSIKOTES: 'Hasil psikotes',
   UJIAN: 'Jawaban ujian tulis',
 };
+
+/** Sebutan pendek untuk centang di panel kirim. */
+export const LABEL_BAGIAN_PENDEK: Record<BagianHasil, string> = {
+  PRESCREENING: 'Prescreening',
+  PSIKOTES: 'Psikotes',
+  UJIAN: 'Tes teknis',
+};
+
+/**
+ * Bagian yang boleh dibaca lewat satu tautan, dari kolom `result_links.bagian`.
+ *
+ * DAFTAR KOSONG = tautan yang terbit sebelum kolom ini ada (Tahap H2), dan
+ * dibaca sebagai psikotes + ujian — persis yang dulu terbaca lewatnya. Kalau
+ * kosong dibaca "tidak ada", seluruh tautan lama berubah jadi halaman kosong
+ * tanpa satu pun error. Nilai yang tidak dikenal dibuang, bukan ditebak.
+ */
+export function bagianIzin(tersimpan: readonly string[]): BagianHasil[] {
+  if (tersimpan.length === 0) return ['PSIKOTES', 'UJIAN'];
+  return URUTAN_BAGIAN.filter((b) => tersimpan.includes(b));
+}
+
+/** Pengaturan "Terima hasil" satu user di Rincian lowongan. */
+export type TerimaHasil = {
+  terimaPrescreening: boolean;
+  terimaPsikotes: boolean;
+  terimaUjian: boolean;
+};
+
+/**
+ * Centang bawaan satu user: bagian yang TERSEDIA dan memang diterimanya.
+ * Bawaan saja — HRD masih bisa mengubahnya saat mengirim.
+ */
+export function bagianBawaanUser(user: TerimaHasil, tersedia: readonly BagianHasil[]): BagianHasil[] {
+  return tersedia.filter(
+    (b) =>
+      (b === 'PRESCREENING' && user.terimaPrescreening) ||
+      (b === 'PSIKOTES' && user.terimaPsikotes) ||
+      (b === 'UJIAN' && user.terimaUjian),
+  );
+}
 
 /**
  * Apa yang tersedia untuk satu kandidat pada saat ini.
@@ -50,6 +100,8 @@ export const LABEL_BAGIAN: Record<BagianHasil, string> = {
  * tanpa database.
  */
 export type BahanHasil = {
+  /** Prescreening sudah DIPUTUSKAN HRD, mode apa pun. Opsional demi pemanggil lama. */
+  prescreeningDiputuskan?: boolean;
   /** Tes yang hasilnya sudah dihitung. Kosong = psikotes belum ada apa-apa. */
   hasilTes: { kode: string; nama: string }[];
   /** Ujian tulis sudah dijawab kandidat. */
@@ -65,6 +117,7 @@ export type BahanHasil = {
  */
 export function bagianTersedia(bahan: BahanHasil): BagianHasil[] {
   const ada: BagianHasil[] = [];
+  if (bahan.prescreeningDiputuskan) ada.push('PRESCREENING');
   if (bahan.hasilTes.length > 0) ada.push('PSIKOTES');
   if (bahan.ujianDijawab) ada.push('UJIAN');
   return ada;
@@ -92,7 +145,7 @@ export function bolehKirimHasil(bahan: BahanHasil): IzinKirim {
     return {
       boleh: false,
       alasan:
-        'Belum ada hasil yang bisa dikirim. Psikotesnya belum selesai dihitung, dan ujian tulisnya belum dijawab.',
+        'Belum ada hasil yang bisa dikirim. Prescreeningnya belum diputuskan, psikotesnya belum selesai dihitung, dan ujian tulisnya belum dijawab.',
     };
   }
   return { boleh: true, bagian };
@@ -238,17 +291,30 @@ export const PERINGATAN_IPSATIF =
  */
 export function bagianSudahSampai(args: {
   lastSentAt: Date | null;
+  /** Kapan keputusan prescreening dicatat. Opsional demi pemanggil lama. */
+  prescreeningDiputuskanPada?: readonly (Date | null)[];
   /** Kapan tiap hasil psikotes selesai dihitung. */
   hasilDihitungPada: readonly (Date | null)[];
   /** Kapan tiap ujian tulis dijawab. */
   ujianDijawabPada: readonly (Date | null)[];
+  /**
+   * Bagian yang boleh dibaca lewat tautannya (`bagianIzin()`). Bagian di luar
+   * izin TIDAK PERNAH sampai, walau isinya sudah lama ada — kalau ikut
+   * dihitung, user yang baru diizinkan membaca psikotes dilewati sebagai
+   * "sudah menerima semuanya". Tidak disebut = seluruh bagian.
+   */
+  izin?: readonly BagianHasil[];
 }): BagianHasil[] {
   if (!args.lastSentAt) return [];
   const batas = args.lastSentAt.getTime();
+  const boleh = (b: BagianHasil) => !args.izin || args.izin.includes(b);
+  const sebelum = (daftar: readonly (Date | null)[] | undefined) =>
+    (daftar ?? []).some((t) => t !== null && t.getTime() <= batas);
 
   const sudah: BagianHasil[] = [];
-  if (args.hasilDihitungPada.some((t) => t && t.getTime() <= batas)) sudah.push('PSIKOTES');
-  if (args.ujianDijawabPada.some((t) => t && t.getTime() <= batas)) sudah.push('UJIAN');
+  if (boleh('PRESCREENING') && sebelum(args.prescreeningDiputuskanPada)) sudah.push('PRESCREENING');
+  if (boleh('PSIKOTES') && sebelum(args.hasilDihitungPada)) sudah.push('PSIKOTES');
+  if (boleh('UJIAN') && sebelum(args.ujianDijawabPada)) sudah.push('UJIAN');
   return sudah;
 }
 
@@ -321,6 +387,8 @@ export type BarisKirimMassal = {
   nama: string;
   /** User yang benar-benar perlu dikirimi untuk kandidat ini. */
   userIds: string[];
+  /** Per user: bagian yang akan terbaca lewat tautannya. */
+  bagian: Record<string, BagianHasil[]>;
 };
 
 export type BarisDilewati = { nama: string; alasan: string };
@@ -353,12 +421,18 @@ export type RencanaMassal = {
 export function rencanaKirimMassal(
   kandidat: readonly KandidatMassal[],
   userIds: readonly string[],
+  /**
+   * Per user: pengaturan "Terima hasil"-nya (Tahap H2). User yang tidak
+   * disebut dianggap menerima semua bagian — perilaku sebelum pengaturan ini ada.
+   */
+  terima: Readonly<Record<string, TerimaHasil>> = {},
 ): RencanaMassal {
   const kirim: BarisKirimMassal[] = [];
   const dilewati: BarisDilewati[] = [];
 
   for (const k of kandidat) {
     const izin = bolehKirimHasil({
+      prescreeningDiputuskan: k.bagian.includes('PRESCREENING'),
       hasilTes: k.bagian.includes('PSIKOTES') ? [{ kode: '', nama: '' }] : [],
       ujianDijawab: k.bagian.includes('UJIAN'),
     });
@@ -367,19 +441,31 @@ export function rencanaKirimMassal(
       continue;
     }
 
+    // Bagian per user = yang tersedia DAN diterimanya. Yang dihitung "baru"
+    // hanya di dalam itu: kandidat yang cuma punya hasil psikotes tidak
+    // dikirimkan ke user yang hanya menerima tes teknis.
+    const bagianUser: Record<string, BagianHasil[]> = {};
+    for (const id of userIds) {
+      bagianUser[id] = terima[id] ? bagianBawaanUser(terima[id], k.bagian) : [...k.bagian];
+    }
     const perlu = userIds.filter(
-      (id) => bagianBaru(k.bagian, k.sudahDikirim[id] ?? []).length > 0,
+      (id) => bagianBaru(bagianUser[id], k.sudahDikirim[id] ?? []).length > 0,
     );
 
     if (perlu.length === 0) {
+      const adaYangDiterima = userIds.some((id) => bagianUser[id].length > 0);
       dilewati.push({
         nama: k.nama,
-        alasan: 'Sudah pernah dikirim, dan tidak ada hasil baru sejak kiriman terakhir.',
+        alasan: adaYangDiterima
+          ? 'Sudah pernah dikirim, dan tidak ada hasil baru sejak kiriman terakhir.'
+          : 'Hasil yang ada tidak diterima user mana pun yang dipilih — atur "Terima hasil" di Rincian lowongan.',
       });
       continue;
     }
 
-    kirim.push({ sessionId: k.sessionId, nama: k.nama, userIds: perlu });
+    const bagian: Record<string, BagianHasil[]> = {};
+    for (const id of perlu) bagian[id] = bagianUser[id];
+    kirim.push({ sessionId: k.sessionId, nama: k.nama, userIds: perlu, bagian });
   }
 
   return {

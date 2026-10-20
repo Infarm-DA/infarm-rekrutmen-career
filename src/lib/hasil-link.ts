@@ -1,4 +1,4 @@
-import { JenisSurat } from '@prisma/client';
+import { JenisSurat, Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 import { issueResultToken, rebuildResultLink } from './hasil-token';
 import { kirimHasilKeUser } from './mailer';
@@ -7,7 +7,9 @@ import { sebutanLowongan } from './lowongan';
 import {
   LABEL_BAGIAN,
   PERINGATAN_IPSATIF,
+  bagianBawaanUser,
   bagianBaru,
+  bagianIzin,
   bagianSudahSampai,
   bagianTersedia,
   bolehKirimHasil,
@@ -44,6 +46,31 @@ export class HasilLinkError extends Error {
   }
 }
 
+/**
+ * Baris screening yang menentukan bagian UJIAN dan PRESCREENING (Tahap H2).
+ *
+ * Satu select untuk keduanya karena Prisma tidak bisa memilih relasi yang sama
+ * dua kali. Yang dibaca CUMA keadaan dan waktunya — isi keputusan prescreening
+ * dibaca halaman user dengan select-nya sendiri, dan catatan HRD tidak pernah
+ * ikut dari sini.
+ */
+export const SCREENING_UNTUK_HASIL = {
+  where: { jenis: { in: ['UJIAN', 'PRESCREENING', 'PRESCREENING_WA'] } },
+  select: { jenis: true, status: true, hasilTinjauan: true, reviewedAt: true, agreedAt: true },
+} satisfies Prisma.Application$screeningsArgs;
+
+type BarisScreeningHasil = {
+  jenis: string;
+  status: string;
+  hasilTinjauan: string | null;
+  reviewedAt: Date | null;
+  agreedAt: Date | null;
+};
+
+const ujianDijawab = (s: BarisScreeningHasil) => s.jenis === 'UJIAN' && s.status === 'SETUJU';
+const prescreeningDiputuskan = (s: BarisScreeningHasil) =>
+  (s.jenis === 'PRESCREENING' || s.jenis === 'PRESCREENING_WA') && s.hasilTinjauan !== null;
+
 /** Sesi beserta yang dibutuhkan untuk menyusun surat & menilai isinya. */
 async function bacaSesi(sessionId: string) {
   const sesi = await prisma.testSession.findUnique({
@@ -57,33 +84,44 @@ async function bacaSesi(sessionId: string) {
       attempts: {
         select: {
           testDefinition: { select: { code: true, name: true } },
-          result: { select: { id: true } },
+          result: { select: { id: true, calculatedAt: true } },
         },
       },
-      applications: {
-        select: {
-          screenings: {
-            where: { jenis: 'UJIAN', status: 'SETUJU' },
-            select: { id: true },
-            take: 1,
-          },
-        },
-      },
+      applications: { select: { screenings: SCREENING_UNTUK_HASIL } },
     },
   });
   if (!sesi) throw new HasilLinkError('Sesi tesnya tidak ditemukan.', 404);
   return sesi;
 }
 
-type SesiHasil = Awaited<ReturnType<typeof bacaSesi>>;
-
 /** Bahan untuk aturan murni — dipisah supaya aturannya bisa diuji tanpa database. */
-function bahanDari(sesi: SesiHasil) {
+export function bahanHasilDari(sesi: {
+  attempts: { testDefinition: { code: string; name: string }; result: unknown }[];
+  applications: { screenings: BarisScreeningHasil[] }[];
+}) {
+  const screenings = sesi.applications.flatMap((a) => a.screenings);
   return {
+    prescreeningDiputuskan: screenings.some(prescreeningDiputuskan),
     hasilTes: sesi.attempts
       .filter((a) => a.result)
       .map((a) => ({ kode: a.testDefinition.code, nama: a.testDefinition.name })),
-    ujianDijawab: sesi.applications.some((a) => a.screenings.length > 0),
+    ujianDijawab: screenings.some(ujianDijawab),
+  };
+}
+
+/**
+ * Waktu tiap bagian jadi ada — bahan `bagianSudahSampai()`. Satu tempat untuk
+ * jalur per kandidat DAN jalur massal, supaya keduanya membaca waktu yang sama.
+ */
+export function waktuBagianDari(sesi: {
+  attempts: { result: { calculatedAt: Date | null } | null }[];
+  applications: { screenings: BarisScreeningHasil[] }[];
+}) {
+  const screenings = sesi.applications.flatMap((a) => a.screenings);
+  return {
+    prescreeningDiputuskanPada: screenings.filter(prescreeningDiputuskan).map((s) => s.reviewedAt),
+    hasilDihitungPada: sesi.attempts.map((a) => a.result?.calculatedAt ?? null),
+    ujianDijawabPada: screenings.filter(ujianDijawab).map((s) => s.agreedAt),
   };
 }
 
@@ -111,17 +149,32 @@ export async function kirimHasilKeSatuUser(args: {
   positionUserId: string;
   hari: number;
   olehId: string;
+  /**
+   * Bagian yang boleh dibaca user ini lewat tautannya (Tahap H2). Tidak disebut
+   * = bawaan dari pengaturan "Terima hasil"-nya. Disaring ke yang TERSEDIA —
+   * bagian yang belum ada isinya tidak ikut diizinkan lebih dulu.
+   */
+  bagian?: BagianHasil[];
 }): Promise<HasilPengirimanUser> {
   const masalahHari = periksaHari(args.hari);
   if (masalahHari) throw new HasilLinkError(masalahHari);
 
   const sesi = await bacaSesi(args.sessionId);
-  const izin = bolehKirimHasil(bahanDari(sesi));
+  const izin = bolehKirimHasil(bahanHasilDari(sesi));
   if (!izin.boleh) throw new HasilLinkError(izin.alasan);
 
   const user = await prisma.positionUser.findUnique({
     where: { id: args.positionUserId },
-    select: { id: true, nama: true, email: true, positionId: true, isActive: true },
+    select: {
+      id: true,
+      nama: true,
+      email: true,
+      positionId: true,
+      isActive: true,
+      terimaPrescreening: true,
+      terimaPsikotes: true,
+      terimaUjian: true,
+    },
   });
   if (!user) throw new HasilLinkError('User yang dituju tidak ditemukan.', 404);
   if (!user.isActive) {
@@ -134,9 +187,34 @@ export async function kirimHasilKeSatuUser(args: {
    */
   if (!sesi.positionId || user.positionId !== sesi.positionId) {
     throw new HasilLinkError(
-      `${user.nama} bukan user pada lowongan kandidat ini. Tambahkan dia di halaman Lowongan kalau memang berhak menerima hasilnya.`,
+      `${user.nama} bukan user pada lowongan kandidat ini. Tambahkan dia di Rincian lowongan kalau memang berhak menerima hasilnya.`,
     );
   }
+
+  /**
+   * Bagian yang diizinkan untuk orang ini. Dipilih HRD saat mengirim, atau —
+   * kalau tidak disebut — bawaan dari "Terima hasil"-nya. Selalu dipotong ke
+   * yang tersedia: izin atas bagian yang belum ada isinya bukan izin yang
+   * pernah dilihat siapa pun saat menekan tombolnya.
+   */
+  const tersedia = bagianTersedia(bahanHasilDari(sesi));
+  const bagian = args.bagian
+    ? tersedia.filter((b) => args.bagian!.includes(b))
+    : bagianBawaanUser(user, tersedia);
+  if (bagian.length === 0) {
+    throw new HasilLinkError(
+      `Tidak ada hasil yang dipilih untuk ${user.nama}. Centang minimal satu bagian, atau atur "Terima hasil"-nya di Rincian lowongan.`,
+    );
+  }
+
+  /**
+   * Keadaan tautan SEBELUM ditulis ulang — "apa yang sudah sampai" harus dibaca
+   * terhadap izin yang berlaku saat surat terakhir berangkat, bukan izin baru.
+   */
+  const lama = await prisma.resultLink.findUnique({
+    where: { testSessionId_positionUserId: { testSessionId: sesi.id, positionUserId: user.id } },
+    select: { lastSentAt: true, bagian: true },
+  });
 
   const sekarang = new Date();
   const berlakuSampai = new Date(sekarang.getTime() + args.hari * 24 * 60 * 60 * 1000);
@@ -167,21 +245,29 @@ export async function kirimHasilKeSatuUser(args: {
       tokenHash: token.tokenHash,
       tokenVersion: token.tokenVersion,
       expiresAt: berlakuSampai,
+      bagian,
       createdById: args.olehId,
     },
-    update: { expiresAt: berlakuSampai, revokedAt: null },
-    select: { id: true, tokenId: true, email: true, nama: true, lastSentAt: true },
+    // `bagian` ditulis ulang tiap kali dikirim: izinnya mengikuti pilihan HRD
+    // yang terakhir, termasuk kalau ia mencabut satu bagian.
+    update: { expiresAt: berlakuSampai, revokedAt: null, bagian },
+    select: { id: true, tokenId: true, email: true, nama: true },
   });
 
   /**
    * Apa yang BARU sejak kiriman terakhir.
    *
-   * Dihitung dari catatan surat yang berhasil, bukan dari kolom "bagian yang
-   * sudah dikirim": kolom turunan menyimpang dari sumbernya begitu ada satu
+   * Dihitung dari waktu surat terakhir yang berhasil, bukan dari kolom "bagian
+   * yang sudah dikirim": kolom turunan menyimpang dari sumbernya begitu ada satu
    * jalur yang lupa memperbaruinya. Kalau belum pernah terkirim, semuanya baru.
    */
-  const bagian = bagianTersedia(bahanDari(sesi));
-  const sudah = tautan.lastSentAt ? await bagianYangSudahDikirim(tautan.id) : [];
+  const sudah = lama?.lastSentAt
+    ? bagianSudahSampai({
+        lastSentAt: lama.lastSentAt,
+        ...waktuBagianDari(sesi),
+        izin: bagianIzin(lama.bagian),
+      })
+    : [];
   const baru = bagianBaru(bagian, sudah);
 
   const link = rebuildResultLink(tautan.tokenId);
@@ -228,51 +314,6 @@ export async function kirimHasilKeSatuUser(args: {
   };
 }
 
-/**
- * Bagian yang sudah pernah SAMPAI lewat tautan ini.
- *
- * Diturunkan dari waktu kirim terakhir yang berhasil dibandingkan dengan kapan
- * tiap bagian jadi ada — bukan disimpan sebagai daftar. Penyederhanaannya
- * disengaja dan disebutkan terang-terangan: yang dipakai cuma "sudah pernah
- * terkirim atau belum", jadi kiriman kedua menyebut sebagai baru apa pun yang
- * belum ada saat kiriman pertama berhasil.
- */
-async function bagianYangSudahDikirim(resultLinkId: string): Promise<BagianHasil[]> {
-  const tautan = await prisma.resultLink.findUnique({
-    where: { id: resultLinkId },
-    select: {
-      lastSentAt: true,
-      testSession: {
-        select: {
-          attempts: { select: { result: { select: { calculatedAt: true } } } },
-          applications: {
-            select: {
-              screenings: {
-                where: { jenis: 'UJIAN', status: 'SETUJU' },
-                select: { agreedAt: true },
-              },
-            },
-          },
-        },
-      },
-    },
-  });
-  if (!tautan) return [];
-
-  /**
-   * Perhitungannya sendiri ada di `bagianSudahSampai()` — murni, dan dipakai
-   * jalur massal juga (16 September 2026). Dua perhitungan untuk satu
-   * pertanyaan pasti menyimpang, dan yang menyimpang muncul sebagai user yang
-   * menerima surat "ada hasil tambahan" padahal tidak ada tambahan apa pun.
-   */
-  return bagianSudahSampai({
-    lastSentAt: tautan.lastSentAt,
-    hasilDihitungPada: tautan.testSession.attempts.map((a) => a.result?.calculatedAt ?? null),
-    ujianDijawabPada: tautan.testSession.applications.flatMap((a) =>
-      a.screenings.map((s) => s.agreedAt),
-    ),
-  });
-}
 
 /**
  * Bahan untuk mengirim ULANG dari daftar "Surat belum terkirim".
@@ -293,6 +334,7 @@ export async function tautanHasilUntukKirimUlang(resultLinkId: string) {
       email: true,
       expiresAt: true,
       lastSentAt: true,
+      bagian: true,
       testSession: {
         select: {
           id: true,
@@ -305,27 +347,18 @@ export async function tautanHasilUntukKirimUlang(resultLinkId: string) {
               result: { select: { id: true } },
             },
           },
-          applications: {
-            select: {
-              screenings: {
-                where: { jenis: 'UJIAN', status: 'SETUJU' },
-                select: { id: true },
-                take: 1,
-              },
-            },
-          },
+          applications: { select: { screenings: SCREENING_UNTUK_HASIL } },
         },
       },
     },
   });
   if (!tautan) return null;
 
-  const bagian = bagianTersedia({
-    hasilTes: tautan.testSession.attempts
-      .filter((a) => a.result)
-      .map((a) => ({ kode: a.testDefinition.code, nama: a.testDefinition.name })),
-    ujianDijawab: tautan.testSession.applications.some((a) => a.screenings.length > 0),
-  });
+  // Yang disebut surat ulang = yang tersedia DAN diizinkan tautannya. Surat yang
+  // menyebut bagian yang tidak bisa dibuka user membuatnya mencari halaman yang
+  // tidak pernah ada.
+  const izin = bagianIzin(tautan.bagian);
+  const bagian = bagianTersedia(bahanHasilDari(tautan.testSession)).filter((b) => izin.includes(b));
 
   return {
     id: tautan.id,

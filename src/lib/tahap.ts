@@ -344,13 +344,12 @@ export const TAB_TERTUTUP = [
  * mengerjakan tesnya ke tab lain — tanpa satu pun error.
  */
 export type PaketTahap = {
-  /**
-   * Lowongan memilih SoW (naskah ketentuan) dari pustaka, terbit atau belum.
-   * **Tidak lagi menentukan tahap apa pun** (20 Oktober 2026, siang): SoW kini
-   * di Google Docs, dan hanya prescreening yang menentukan Lolos CV dilewati
-   * atau tidak. Bidangnya tinggal untuk layar yang menyebut isi tautan.
-   */
-  sow: boolean;
+  // TIDAK ADA bidang SoW, dan itu disengaja (Tahap H2, 23 Oktober 2026). SoW
+  // bukan syarat apa pun (keputusan bagian 4.5): hanya prescreening yang
+  // menentukan Lolos CV dilewati atau tidak. Bidang `sow` yang dulu ada di sini
+  // diisi dari pustaka naskah, tidak dibaca siapa pun, dan menunggu dibaca orang
+  // berikutnya yang mengira SoW masih syarat — lalu SoW diam-diam jadi gerbang
+  // lagi tanpa satu pun error. Jangan dikembalikan.
   /**
    * Lowongan MEMAKAI prescreening, mode apa pun (20 Oktober 2026, siang):
    *  - mode WHATSAPP: lowongan punya template prescreening WhatsApp sendiri;
@@ -623,6 +622,34 @@ export function tujuanSetelahLolosCv(paket: PaketTahap | null, sekarang: Date): 
     { status: 'LOLOS_CV', tahapCadangan: null, formKandidat: null, ujian: null, prescreening: null, sesi: null, paket },
     sekarang,
   );
+}
+
+/** Tahap yang disebut kartu "Perjalanan pelamar lowongan ini", urut. */
+export type LangkahPerjalanan = {
+  tahap: 'BELUM_SCREENING' | 'LOLOS_CV' | 'PSIKOTES' | 'TES_TEKNIS' | 'INTERVIEW';
+  dipakai: boolean;
+};
+
+/**
+ * Tahap mana yang dilalui pelamar satu lowongan, menurut pemetaannya (Tahap H2,
+ * 23 Oktober 2026) — dasar kartu "Perjalanan pelamar" di Rincian lowongan.
+ *
+ * Tahap PERTAMA yang dipakai sesudah Lolos CV dibaca dari `tujuanSetelahLolosCv()`
+ * — aturan corong yang sama, bukan salinannya — jadi kartu ini tidak mungkin
+ * menjanjikan "langsung ke Psikotes" untuk lowongan yang pelamarnya lalu muncul
+ * di Lolos CV. `cek:tahap` mengunci keduanya sepakat untuk seluruh kombinasi.
+ * Tahap sesudahnya cukup dibaca dari paketnya: tanpa jejak apa pun, psikotes
+ * dan tes teknis memang hanya bergantung pada `tes` dan `ujian`.
+ */
+export function perjalananLowongan(paket: PaketTahap, sekarang: Date): LangkahPerjalanan[] {
+  const pertama = tujuanSetelahLolosCv(paket, sekarang);
+  return [
+    { tahap: 'BELUM_SCREENING', dipakai: true },
+    { tahap: 'LOLOS_CV', dipakai: pertama === 'LOLOS_CV' },
+    { tahap: 'PSIKOTES', dipakai: paket.tes },
+    { tahap: 'TES_TEKNIS', dipakai: paket.ujian },
+    { tahap: 'INTERVIEW', dipakai: true },
+  ];
 }
 
 /**

@@ -2,8 +2,10 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
+import { SCREENING_UNTUK_HASIL, bahanHasilDari, waktuBagianDari } from '@/lib/hasil-link';
 import {
   HARI_BAWAAN,
+  bagianIzin,
   bagianSudahSampai,
   bagianTersedia,
   satuLowonganSaja,
@@ -59,16 +61,14 @@ export async function POST(req: Request) {
       positionId: true,
       candidate: { select: { fullName: true } },
       invitedEmail: true,
-      attempts: { select: { result: { select: { calculatedAt: true } } } },
-      applications: {
+      attempts: {
         select: {
-          screenings: {
-            where: { jenis: 'UJIAN', status: 'SETUJU' },
-            select: { agreedAt: true },
-          },
+          testDefinition: { select: { code: true, name: true } },
+          result: { select: { calculatedAt: true } },
         },
       },
-      resultLinks: { select: { positionUserId: true, lastSentAt: true } },
+      applications: { select: { screenings: SCREENING_UNTUK_HASIL } },
+      resultLinks: { select: { positionUserId: true, lastSentAt: true, bagian: true } },
     },
   });
 
@@ -77,26 +77,16 @@ export async function POST(req: Request) {
   }
 
   const kandidat: KandidatMassal[] = sesi.map((s) => {
-    const hasilDihitungPada = s.attempts.map((a) => a.result?.calculatedAt ?? null);
-    const ujianDijawabPada = s.applications.flatMap((a) => a.screenings.map((x) => x.agreedAt));
-
-    const bagian: BagianHasil[] = bagianTersedia({
-      /**
-       * `bagianTersedia()` cuma menghitung ADA-TIDAKNYA hasil, jadi isi
-       * kode & namanya tidak dipakai. Diisi kosong dengan sengaja — memuat
-       * nama test ke sini berarti satu kueri lagi untuk keterangan yang tidak
-       * ditampilkan di mana pun pada layar ini.
-       */
-      hasilTes: s.attempts.filter((a) => a.result).map(() => ({ kode: '', nama: '' })),
-      ujianDijawab: ujianDijawabPada.length > 0,
-    });
+    // Aturan & waktu yang SAMA dengan jalur per kandidat (`hasil-link.ts`).
+    const bagian: BagianHasil[] = bagianTersedia(bahanHasilDari(s));
+    const waktu = waktuBagianDari(s);
 
     const sudahDikirim: Record<string, BagianHasil[]> = {};
     for (const t of s.resultLinks) {
       sudahDikirim[t.positionUserId] = bagianSudahSampai({
         lastSentAt: t.lastSentAt,
-        hasilDihitungPada,
-        ujianDijawabPada,
+        ...waktu,
+        izin: bagianIzin(t.bagian),
       });
     }
 
@@ -127,7 +117,15 @@ export async function POST(req: Request) {
     prisma.positionUser.findMany({
       where: { positionId: lowongan.positionId, isActive: true },
       orderBy: { nama: 'asc' },
-      select: { id: true, nama: true, email: true, peran: true },
+      select: {
+        id: true,
+        nama: true,
+        email: true,
+        peran: true,
+        terimaPrescreening: true,
+        terimaPsikotes: true,
+        terimaUjian: true,
+      },
     }),
   ]);
 

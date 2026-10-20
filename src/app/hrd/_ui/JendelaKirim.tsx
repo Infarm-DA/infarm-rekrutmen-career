@@ -497,8 +497,8 @@ export default function JendelaKirim({
               </div>
               {jenis === 'PSIKOTES' && (
                 <p className="mt-1.5 text-meta text-tinta-redup">
-                  Kandidat hanya melihat nama samaran (Tes A, Tes Kerja B, …). Ubah paketnya di Dokumen &amp;
-                  Form → Pemetaan lowongan.
+                  Kandidat hanya melihat nama samaran (Tes A, Tes Kerja B, …). Ubah paketnya di
+                  Rincian lowongan.
                 </p>
               )}
             </section>

@@ -348,7 +348,7 @@ export function halanganPrescreeningWa(t: {
   jumlahSoal: number;
 }): string | null {
   if (t.isi === null || t.isi.trim() === '') {
-    return 'Lowongan ini belum punya template prescreening WhatsApp. Tulis templatenya lewat jendela kirim ("Perbarui template default lowongan ini"), atau di halaman Template pesan begitu tersedia.';
+    return 'Lowongan ini belum punya template prescreening WhatsApp. Tulis templatenya di halaman Template pesan, atau lewat jendela kirim ("Perbarui template default lowongan ini").';
   }
   if (memakaiPertanyaan(t.isi) && t.jumlahSoal === 0) {
     return 'Template memakai {{pertanyaan}}, tapi lowongan ini belum punya soal prescreening yang terbit. Pasang & terbitkan soalnya, atau tulis soalnya langsung di template.';

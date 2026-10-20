@@ -2,45 +2,29 @@
 
 import { useState } from 'react';
 import type { JenisFormPilihan } from '@/lib/screening';
-import { IconJawaban, IconLowongan, IconPerjanjian, IconUjian } from '../_ui/Icons';
-import { BilahTab, type ButirTab } from '../_ui/Tab';
+import { ChipSaring } from '../_ui/Chip';
 import FormManager, { type KeluargaForm } from './FormManager';
 import NaskahManager, { type KeluargaNaskah } from './NaskahManager';
-import PemetaanManager, {
-  type BarisPemetaan,
-  type PilihanDokumen,
-  type PilihanTest,
-} from './PemetaanManager';
 
-type Tab = 'NASKAH' | 'PRESCREENING' | 'FORM' | 'UJIAN' | 'PEMETAAN';
+type Pustaka = 'PRESCREENING' | 'UJIAN' | 'FORM' | 'NASKAH';
 
 /**
- * Tiga pustaka + pemetaannya, di satu halaman.
+ * Pustaka dokumen lowongan, SATU TINGKAT (Tahap H2, 23 Oktober 2026, mockup
+ * `PL-Dokumen`): Prescreening · Tes teknis · Formulir data diri, plus chip
+ * redup "SoW lewat aplikasi · tidak dipakai".
  *
- * Satu halaman, bukan dua, karena keduanya selalu disiapkan berbarengan.
- * Sejak 26 Agustus 2026 tab ketiga menutup lingkarannya: naskah dan form yang
- * baru disusun langsung dipasangkan ke lowongannya di sini juga. Sebelumnya
- * pemasangan itu ada di halaman Lowongan, jadi satu pekerjaan yang utuh —
- * "siapkan dokumen untuk lowongan X" — terpotong jadi dua halaman, dan yang
- * sering terlupakan adalah bagian kedua.
+ * Menggantikan bilah tab bersarang lima butir. Dua yang hilang dari sana:
  *
- * Sub-tabnya di sini — bukan di alamat halaman — supaya berpindah tab tidak
- * memuat ulang seluruh halaman dan membuang draf yang sedang diketik.
+ *  - **Pemetaan lowongan DIBUANG.** Seluruh isinya — mode prescreening, SoW,
+ *    paket psikotes, tes teknis, formulir data diri — pindah ke halaman Rincian
+ *    lowongan, tempat satu lowongan diatur utuh. Pemetaan di dua tempat pasti
+ *    berselisih suatu hari.
+ *  - **SoW pustaka disembunyikan, TIDAK dihapus.** Mode WhatsApp memakai tautan
+ *    Google Docs di Rincian lowongan; pustaka ini tinggal untuk lowongan mode
+ *    aplikasi, yang kandidatnya menekan Setuju/Tidak di halaman `/s/`.
  *
- * Tab keempat, **Ujian tulis** (27 Agustus 2026), memakai pustaka yang sama
- * dengan form — satu tabel, dibedakan satu kolom. Yang berbeda cuma bentuk
- * jawaban yang ditawarkan penyusunnya dan tempatnya saat dibaca HRD; lihat
- * catatan pada `ScreeningForm.ujian` di skema. Ia berdiri sebagai tab sendiri
- * karena menyusun soal ujian dan menyusun pertanyaan screening adalah dua
- * pekerjaan yang tidak pernah dikerjakan bersamaan, dan satu daftar berisi
- * keduanya membuat tiap kali menyusun dimulai dengan memilah dulu.
- *
- * **20 Oktober 2026**: tab "Naskah ketentuan" berganti label jadi **SoW**
- * (label saja — nama tabel dan model tidak berubah), dan tab **Prescreening**
- * ditambahkan tepat sesudahnya: keduanya dikirim bersama di tahap Lolos CV,
- * jadi urutan tab mengikuti urutan kiriman. Form screening berganti label jadi
- * "Form data diri" — sejak 29 Agustus 2026 itulah isinya, dan sejak
- * prescreening ada, "screening" di namanya menunjuk tab yang salah.
+ * Pilihannya STATE, bukan alamat — alasan lamanya tetap: berpindah tidak boleh
+ * memuat ulang halaman dan membuang draf yang sedang diketik.
  */
 export default function PustakaScreening({
   naskah,
@@ -49,12 +33,6 @@ export default function PustakaScreening({
   prescreening,
   jenis,
   isianBaku,
-  lowongan,
-  pilihanNaskah,
-  pilihanForm,
-  pilihanUjian,
-  pilihanPrescreening,
-  pilihanTest,
 }: {
   naskah: KeluargaNaskah[];
   form: KeluargaForm[];
@@ -62,83 +40,52 @@ export default function PustakaScreening({
   prescreening: KeluargaForm[];
   jenis: JenisFormPilihan[];
   isianBaku: { label: string; keterangan: string }[];
-  lowongan: BarisPemetaan[];
-  pilihanNaskah: PilihanDokumen[];
-  pilihanForm: PilihanDokumen[];
-  pilihanUjian: PilihanDokumen[];
-  pilihanPrescreening: PilihanDokumen[];
-  pilihanTest: PilihanTest[];
 }) {
-  const [tab, setTab] = useState<Tab>('NASKAH');
+  const [pustaka, setPustaka] = useState<Pustaka>('PRESCREENING');
 
-  // Lowongan yang masih dibuka DAN naskahnya dipilih tapi belum terbit.
-  //
-  // Bukan lagi "belum memilih naskah" (28 Agustus 2026): tanpa naskah adalah
-  // keadaan yang sah, dan menandainya amber selamanya membuat angka amber itu
-  // berhenti berarti apa-apa. Yang masih ditandai adalah pekerjaan setengah
-  // jadi — seseorang bermaksud mengirimkan naskah, dan naskahnya tidak akan
-  // sampai ke kandidat mana pun.
-  const belumLengkap = lowongan.filter(
-    (l) =>
-      l.aktif &&
-      l.naskahId !== null &&
-      pilihanNaskah.find((n) => n.akarId === l.naskahId)?.versiAktif === null,
-  ).length;
-
-  const butir: ButirTab<Tab>[] = [
-    {
-      kunci: 'NASKAH',
-      teks: 'SoW',
-      jumlah: naskah.length,
-      ikon: <IconPerjanjian className="h-4 w-4" />,
-    },
-    {
-      kunci: 'PRESCREENING',
-      teks: 'Prescreening',
-      jumlah: prescreening.length,
-      ikon: <IconUjian className="h-4 w-4" />,
-    },
-    {
-      kunci: 'FORM',
-      teks: 'Form data diri',
-      jumlah: form.length,
-      ikon: <IconJawaban className="h-4 w-4" />,
-    },
-    {
-      kunci: 'UJIAN',
-      teks: 'Tes Teknis',
-      jumlah: ujian.length,
-      ikon: <IconUjian className="h-4 w-4" />,
-    },
-    {
-      kunci: 'PEMETAAN',
-      teks: 'Pemetaan lowongan',
-      jumlah: lowongan.length,
-      ikon: <IconLowongan className="h-4 w-4" />,
-      perhatian: belumLengkap > 0,
-    },
+  const chip: { kunci: Pustaka; teks: string; jumlah: number }[] = [
+    { kunci: 'PRESCREENING', teks: 'Prescreening', jumlah: prescreening.length },
+    { kunci: 'UJIAN', teks: 'Tes teknis', jumlah: ujian.length },
+    { kunci: 'FORM', teks: 'Formulir data diri', jumlah: form.length },
   ];
 
   return (
-    <div className="mt-5">
-      <BilahTab butir={butir} aktif={tab} onPilih={setTab} label="Sub-tab dokumen & form" />
+    <div className="mt-4">
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Jenis dokumen">
+        {chip.map((c) => (
+          <ChipSaring key={c.kunci} aktif={pustaka === c.kunci} onClick={() => setPustaka(c.kunci)}>
+            {c.teks} <span className="tabular-nums text-tinta-redup">{c.jumlah}</span>
+          </ChipSaring>
+        ))}
+        <span className="mx-1 h-4 w-px bg-zinc-200" aria-hidden />
+        <button
+          type="button"
+          onClick={() => setPustaka('NASKAH')}
+          aria-pressed={pustaka === 'NASKAH'}
+          className={`rounded-full px-2.5 py-1 text-meta transition ${
+            pustaka === 'NASKAH'
+              ? 'bg-zinc-100 font-semibold text-zinc-700'
+              : 'text-tinta-redup hover:text-zinc-700'
+          }`}
+        >
+          SoW lewat aplikasi · tidak dipakai
+        </button>
+      </div>
 
-      {tab === 'NASKAH' && <NaskahManager keluarga={naskah} isianBaku={isianBaku} />}
-      {tab === 'PRESCREENING' && (
+      {pustaka === 'NASKAH' && (
+        <p className="mt-3 max-w-baca text-meta leading-relaxed text-tinta-redup">
+          Pustaka SoW hanya dipakai lowongan yang prescreening-nya <strong>lewat aplikasi</strong>:
+          kandidat membacanya di akhir tautan lalu menekan setuju atau tidak. Lowongan lewat WhatsApp
+          memakai <strong>tautan Google Docs</strong> di Rincian lowongan.
+        </p>
+      )}
+
+      {pustaka === 'NASKAH' && <NaskahManager keluarga={naskah} isianBaku={isianBaku} />}
+      {pustaka === 'PRESCREENING' && (
         <FormManager keluarga={prescreening} jenis={jenis} peran="PRESCREENING" />
       )}
-      {tab === 'FORM' && <FormManager keluarga={form} jenis={jenis} />}
-      {tab === 'UJIAN' && <FormManager keluarga={ujian} jenis={jenis} peran="UJIAN" />}
-      {tab === 'PEMETAAN' && (
-        <PemetaanManager
-          lowongan={lowongan}
-          pilihanNaskah={pilihanNaskah}
-          pilihanForm={pilihanForm}
-          pilihanUjian={pilihanUjian}
-          pilihanPrescreening={pilihanPrescreening}
-          pilihanTest={pilihanTest}
-        />
-      )}
+      {pustaka === 'FORM' && <FormManager keluarga={form} jenis={jenis} />}
+      {pustaka === 'UJIAN' && <FormManager keluarga={ujian} jenis={jenis} peran="UJIAN" />}
     </div>
   );
 }

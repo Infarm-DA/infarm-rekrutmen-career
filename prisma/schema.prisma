@@ -331,6 +331,24 @@ model Position {
   /// Hanya http/https, dibaca `bacaTautanSow()` di `src/lib/sow.ts`.
   sowUrl String? @map("sow_url")
 
+  /// Departemen pemilik lowongan (Tahap H2, 23 Oktober 2026). Dipilih dari
+  /// daftar yang dikelola HRD, bukan diketik — "Gudang" dan "gudang" akan jadi
+  /// dua departemen yang kelihatan sama. TIDAK ikut nama lowongan maupun
+  /// slug-nya: nama itu kunci pencocokan subjek email, dan pelamar tidak
+  /// menulis departemen di sana.
+  departemenId String?     @map("departemen_id")
+  departemen   Departemen? @relation(fields: [departemenId], references: [id], onDelete: Restrict)
+
+  /// Anggaran gaji per bulan, dalam Rupiah bulat. Opsional, boleh salah satu.
+  ///
+  /// HANYA UNTUK HRD. Tidak boleh termuat di /t, /s, /u, maupun surat apa pun —
+  /// dan yang menjaganya KUERI, bukan tampilan: setiap jalur kandidat/surat
+  /// memakai `select` sempit, dan `cek:lowongan` memindai berkasnya. Angka yang
+  /// ikut terserialisasi ke halaman tidak terlihat di layar tapi terbaca oleh
+  /// siapa pun yang membuka sumbernya.
+  anggaranMin Int? @map("anggaran_min")
+  anggaranMax Int? @map("anggaran_max")
+
   /// Orang dari departemen pengguna yang berhak menerima hasil tes kandidat
   /// lowongan ini. Lihat PositionUser.
   users PositionUser[]
@@ -486,6 +504,28 @@ model JenisFormScreening {
   createdAt DateTime @default(now()) @map("created_at")
 
   @@map("screening_form_types")
+}
+
+/// Daftar departemen, dikelola HRD lewat layar (Tahap H2, 23 Oktober 2026).
+///
+/// Pola yang sama dengan JenisFormScreening: tabel, bukan enum (menambah nilai
+/// enum menuntut migrasi) dan bukan teks bebas (ejaan kembar). Berangkat
+/// KOSONG — nama departemen bukan hal yang boleh dikarang aplikasi.
+model Departemen {
+  id String @id @default(cuid())
+
+  nama String
+  /// Bentuk ternormalkan dari `nama`, pencegah departemen kembar.
+  slug String @unique
+  urut Int    @default(0)
+
+  /// `onDelete: Restrict` di sisi Position: departemen yang masih dipakai
+  /// lowongan tidak bisa dihapus.
+  lowongan Position[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("departments")
 }
 
 /// Template pesan WhatsApp yang disusun HRD (22 September 2026).
@@ -1266,6 +1306,19 @@ model PositionUser {
   /// merujuknya, dan pertanyaan "waktu itu dikirim ke siapa" datang belakangan.
   isActive Boolean @default(true) @map("is_active")
 
+  /// Jadi tamu undangan bawaan saat interview dijadwalkan (Tahap H2). Bawaan
+  /// `true` untuk baris lama: satu-satunya layar yang dulu mengisi tamu dari
+  /// daftar ini mencentang SEMUA user aktif, jadi `true` tidak mengubah apa pun.
+  ikutInterview Boolean @default(true) @map("ikut_interview")
+
+  /// Hasil apa saja yang dicentang lebih dulu saat mengirim ke orang ini —
+  /// dan karena itu yang terbaca di tautannya. Tetap bisa diubah saat mengirim.
+  /// Bawaannya meniru perilaku sebelum kolom ini ada: psikotes & tes teknis
+  /// memang terbaca semua user, prescreening belum pernah sampai ke siapa pun.
+  terimaPrescreening Boolean @default(false) @map("terima_prescreening")
+  terimaPsikotes     Boolean @default(true) @map("terima_psikotes")
+  terimaUjian        Boolean @default(true) @map("terima_ujian")
+
   /// Tautan hasil yang pernah diterbitkan untuk orang ini.
   tautan ResultLink[]
 
@@ -1343,6 +1396,12 @@ model ResultLink {
   /// menelusuri catatan surat — dan supaya HRD tahu apakah kiriman keduanya
   /// benar-benar membawa sesuatu yang baru.
   lastSentAt DateTime? @map("last_sent_at")
+
+  /// Bagian hasil yang boleh dibaca lewat tautan ini: PRESCREENING, PSIKOTES,
+  /// UJIAN (Tahap H2). Ditulis ulang tiap kali dikirim, mengikuti pilihan HRD
+  /// saat itu. DAFTAR KOSONG = tautan lama, dibaca sebagai psikotes + ujian
+  /// (`bagianIzin()` di hasil-user.ts) — isi yang dulu terbaca tidak berubah.
+  bagian String[] @default([])
 
   /// Jejak akses, pola yang sama dengan screening_submissions.
   ///

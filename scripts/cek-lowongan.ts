@@ -14,7 +14,13 @@
  * di hari terakhirnya.
  */
 
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { periksaNamaDepartemen, slugDepartemen } from '../src/lib/departemen';
 import {
+  bacaAnggaran,
+  sebutanAnggaran,
+  BATAS_ANGGARAN,
   JENJANG_JABATAN,
   menerimaLamaran,
   namaLowongan,
@@ -267,6 +273,77 @@ benar(
   'pemetaan menang atas ketikan yang berbeda',
   sebutanPosisi(LOW_LENGKAP, 'Staf IT').teks === 'Staff IT Support',
 );
+
+// ------------------------------------------------------------
+console.log('\nAnggaran gaji (Tahap H2) — hanya HRD:');
+
+sama('kosong keduanya boleh', bacaAnggaran('', ''), { ok: true, min: null, max: null });
+sama('salah satu saja boleh', bacaAnggaran('', 'Rp5.000.000'), { ok: true, min: null, max: 5_000_000 });
+sama('titik ribuan & awalan Rp terbaca', bacaAnggaran('Rp 3.000.000', '3500000'), {
+  ok: true,
+  min: 3_000_000,
+  max: 3_500_000,
+});
+// Ditolak, BUKAN ditukar diam-diam — yang keliru mengisi tidak akan tahu angkanya berubah.
+benar('min > maks ditolak', !bacaAnggaran('5000000', '3000000').ok);
+benar('singkatan "3jt" tidak ditebak', !bacaAnggaran('3jt', '').ok);
+// Kolomnya INTEGER Postgres: angka yang lolos pemeriksaan lalu ditolak database
+// muncul sebagai "gagal menyimpan" tanpa keterangan.
+benar('di atas batas kolom ditolak', !bacaAnggaran(String(BATAS_ANGGARAN + 1), '').ok);
+benar('batas kolom muat di INTEGER Postgres', BATAS_ANGGARAN <= 2_147_483_647);
+sama('sebutan rentang juta', sebutanAnggaran(3_000_000, 3_500_000), 'Rp3–3,5 jt');
+sama('sebutan batas atas saja', sebutanAnggaran(null, 5_000_000), '≤ Rp5 jt');
+sama('sebutan kosong', sebutanAnggaran(null, null), null);
+
+// ------------------------------------------------------------
+console.log('\nDepartemen:');
+
+sama('slug menyamakan besar-kecil & spasi', slugDepartemen('  Data   &  Teknologi '), 'data & teknologi');
+sama('nama baru boleh', periksaNamaDepartemen('Gudang', ['Keuangan']), []);
+benar('kembar beda huruf besar ditolak', periksaNamaDepartemen('gudang', ['Gudang']).length > 0);
+benar('kosong ditolak', periksaNamaDepartemen('   ', []).length > 0);
+
+// ------------------------------------------------------------
+// Anggaran gaji TIDAK BOLEH termuat di jalur kandidat, user, maupun surat.
+//
+// Penjaganya kueri yang sempit, bukan tampilan: angka yang ikut terserialisasi
+// ke halaman tidak terlihat di layar tapi terbaca oleh siapa pun yang membuka
+// sumbernya. Pemindaian ini menjaga dua hal di berkas-berkas itu — tidak ada
+// yang menyebut kolom anggaran, dan tidak ada yang memuat lowongan utuh
+// (`position: true` tanpa select membawa SEMUA kolomnya, termasuk anggaran).
+console.log('\nAnggaran tidak termuat di jalur kandidat / user / surat:');
+{
+  const AKAR = join(__dirname, '..');
+  const berkas: string[] = [];
+  const telusuri = (dir: string) => {
+    for (const nama of readdirSync(dir)) {
+      const p = join(dir, nama);
+      if (statSync(p).isDirectory()) telusuri(p);
+      else if (/\.(ts|tsx)$/.test(nama)) berkas.push(p);
+    }
+  };
+  for (const dir of ['src/app/t', 'src/app/s', 'src/app/u', 'src/app/api/candidate', 'src/app/api/screening']) {
+    telusuri(join(AKAR, dir));
+  }
+  for (const f of [
+    'src/lib/mailer.ts',
+    'src/lib/hasil-link.ts',
+    'src/lib/screening-link.ts',
+    'src/lib/kiriman.ts',
+    'src/lib/pengiriman.ts',
+    'src/lib/prescreening-wa.ts',
+    'src/lib/candidate-session.ts',
+    'src/lib/undangan-interview.ts',
+  ]) {
+    berkas.push(join(AKAR, f));
+  }
+
+  const melanggar = berkas.filter((p) => {
+    const isi = readFileSync(p, 'utf8');
+    return /anggaran(Min|Max)|anggaran_(min|max)/.test(isi) || /position:\s*true/.test(isi);
+  });
+  sama(`${berkas.length} berkas diperiksa, yang menyebut anggaran / memuat lowongan utuh`, melanggar.map((p) => p.slice(AKAR.length + 1)), []);
+}
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

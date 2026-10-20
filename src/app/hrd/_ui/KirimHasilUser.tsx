@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
+import { LABEL_BAGIAN_PENDEK, type BagianHasil } from '@/lib/hasil-user';
 
 /**
  * Mengirim hasil tes satu kandidat ke user departemen pengguna.
@@ -43,6 +44,10 @@ type UserBaris = {
   nama: string;
   email: string;
   peran: string | null;
+  /** Centang bawaan per bagian, dari "Terima hasil" di Rincian lowongan. */
+  bawaan: BagianHasil[];
+  /** Yang sekarang terbaca lewat tautannya; kosong kalau belum pernah terbit. */
+  izin: BagianHasil[];
   keadaan: 'BELUM' | 'TERKIRIM_BELUM_DIBUKA' | 'DIBUKA' | 'KEDALUWARSA' | 'DICABUT';
   terakhirDikirim: string | null;
   berlakuSampai: string | null;
@@ -51,6 +56,7 @@ type UserBaris = {
 type Isi = {
   namaKandidat: string;
   lowongan: string | null;
+  bagian: BagianHasil[];
   labelBagian: string[];
   hariBawaan: number;
   users: UserBaris[];
@@ -89,6 +95,12 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
   const [isi, setIsi] = useState<Isi | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pilih, setPilih] = useState<string[]>([]);
+  /**
+   * Bagian per user (Tahap H2). Terisi dari "Terima hasil" user itu dan masih
+   * bisa diubah sebelum mengirim. Yang dicentang inilah yang tersimpan di
+   * tautannya — halaman user hanya menampilkan bagian ini.
+   */
+  const [bagianUser, setBagianUser] = useState<Record<string, BagianHasil[]>>({});
   const [hari, setHari] = useState(30);
   const [busy, setBusy] = useState(false);
   const [kabar, setKabar] = useState<string[] | null>(null);
@@ -117,7 +129,14 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
        * mengirim ulang boleh, tapi harus diminta: surat kedua yang tidak
        * disengaja membuat user mengira ada hasil baru padahal tidak ada.
        */
-      setPilih(data.users.filter((u) => u.keadaan === 'BELUM').map((u) => u.id));
+      //
+      // Sejak Tahap H2 ditambah satu syarat: user itu menerima minimal satu
+      // bagian yang tersedia. User yang hanya menerima tes teknis tidak
+      // dicentang untuk kandidat yang baru punya hasil psikotes.
+      setPilih(
+        data.users.filter((u) => u.keadaan === 'BELUM' && u.bawaan.length > 0).map((u) => u.id),
+      );
+      setBagianUser(Object.fromEntries(data.users.map((u) => [u.id, u.bawaan])));
     })();
     return () => {
       batal = true;
@@ -130,7 +149,11 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
     const res = await fetch(`/api/hrd/sessions/${sessionId}/kirim-hasil`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userIds: pilih, hari }),
+      body: JSON.stringify({
+        userIds: pilih,
+        hari,
+        bagian: Object.fromEntries(pilih.map((id) => [id, bagianUser[id] ?? []])),
+      }),
     });
     const json = (await res.json().catch(() => ({}))) as {
       message?: string;
@@ -157,6 +180,21 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
   }
 
   const adaHasil = (isi?.labelBagian.length ?? 0) > 0;
+  // User tercentang tanpa satu bagian pun akan ditolak server — tombolnya
+  // ditahan lebih dulu, beserta namanya.
+  const tanpaBagian = (isi?.users ?? []).filter(
+    (u) => pilih.includes(u.id) && (bagianUser[u.id] ?? []).length === 0,
+  );
+
+  function ubahBagian(userId: string, b: BagianHasil) {
+    setBagianUser((m) => {
+      const ada = m[userId] ?? [];
+      return {
+        ...m,
+        [userId]: ada.includes(b) ? ada.filter((x) => x !== b) : [...ada, b],
+      };
+    });
+  }
 
   if (error && !isi) {
     return (
@@ -180,8 +218,8 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
           <p className="mt-0.5 text-meta text-zinc-700">{isi.labelBagian.join(' · ')}</p>
         ) : (
           <p className="mt-0.5 text-meta text-amber-800">
-            Belum ada hasil yang bisa dikirim — psikotesnya belum selesai dihitung dan ujian
-            tulisnya belum dijawab.
+            Belum ada hasil yang bisa dikirim — prescreeningnya belum diputuskan, psikotesnya
+            belum selesai dihitung, dan ujian tulisnya belum dijawab.
           </p>
         )}
         <p className="mt-1 text-label leading-relaxed text-tinta-redup">
@@ -192,8 +230,8 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
 
       {isi.users.length === 0 ? (
         <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
-          Lowongan kandidat ini belum punya daftar user. Tambahkan di halaman{' '}
-          <strong>Lowongan → Rincian</strong> lebih dulu — tanpa itu, tidak ada yang bisa dikirimi
+          Lowongan kandidat ini belum punya daftar user. Tambahkan di{' '}
+          <strong>Pengaturan lowongan → Rincian</strong> lebih dulu — tanpa itu, tidak ada yang bisa dikirimi
           hasilnya.
         </p>
       ) : (
@@ -231,6 +269,27 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
                     {u.terakhirDikirim && ` · ${tanggal(u.terakhirDikirim)}`}
                   </span>
                 </label>
+                {dicentang && (
+                  <div className="ml-9 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="text-label text-tinta-redup">Bisa membaca:</span>
+                    {isi.bagian.map((b) => (
+                      <label key={b} className="inline-flex items-center gap-1.5 text-meta text-zinc-700">
+                        <input
+                          type="checkbox"
+                          checked={(bagianUser[u.id] ?? []).includes(b)}
+                          onChange={() => ubahBagian(u.id, b)}
+                          className="h-3.5 w-3.5 accent-brand-600"
+                        />
+                        {LABEL_BAGIAN_PENDEK[b]}
+                      </label>
+                    ))}
+                    {u.izin.length > 0 && (
+                      <span className="text-label text-tinta-redup">
+                        · sekarang: {u.izin.map((b) => LABEL_BAGIAN_PENDEK[b]).join(', ')}
+                      </span>
+                    )}
+                  </div>
+                )}
               </li>
             );
           })}
@@ -252,12 +311,18 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
         </label>
         <button
           onClick={() => void kirim()}
-          disabled={busy || pilih.length === 0 || !adaHasil}
+          disabled={busy || pilih.length === 0 || !adaHasil || tanpaBagian.length > 0}
           className={kelasTombol('utama', 'sedang')}
         >
           {busy ? 'Mengirim…' : `Kirim ke ${pilih.length} user`}
         </button>
       </div>
+
+      {tanpaBagian.length > 0 && (
+        <p className="mt-2 text-meta text-amber-800">
+          Belum ada bagian yang dicentang untuk {tanpaBagian.map((u) => u.nama).join(', ')}.
+        </p>
+      )}
 
       {error && (
         <p className="mt-2 rounded-lg border border-rose-200 bg-rose-50 p-2 text-meta text-rose-700">
@@ -269,8 +334,9 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
           dikirim data pribadi orang, dan keputusan itu harus diambil sadar. */}
       <p className="mt-1.5 text-label leading-relaxed text-tinta-redup">
         Suratnya memuat tautan tanpa login beserta peringatan bahwa skor DISC, Belbin, dan PAPI
-        tidak boleh dipakai membandingkan kandidat. Form kandidat <strong>tidak ikut</strong> —
-        yang terbaca hanya hasil psikotes dan jawaban ujian tulis.
+        tidak boleh dipakai membandingkan kandidat. Formulir data diri <strong>tidak pernah ikut</strong>,
+        dan dari prescreening yang terbaca hanya keputusan, sikap SoW, dan tanggalnya — catatan HRD
+        tidak ikut. Yang tercentang di atas menggantikan izin tautan sebelumnya.
       </p>
 
       {kabar && (

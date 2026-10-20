@@ -464,8 +464,7 @@ export async function paketTahapLowongan(positionId: string | null): Promise<Pak
     },
   });
   if (!p) return null;
-  return {
-    sow: p.naskahId !== null,
+  return {
     prescreening: memakaiPrescreening({
       modePrescreening: p.modePrescreening,
       adaTemplateWa: p.templateKiriman.length > 0,
@@ -639,8 +638,7 @@ export async function ringkasSemuaLowongan(): Promise<RingkasLowongan[]> {
       prescreening,
       dilewati,
       halangan,
-      memakai: {
-        sow: p.naskahId !== null,
+      memakai: {
         prescreening: memakaiPrescreening({
           modePrescreening: p.modePrescreening,
           adaTemplateWa: p.templateKiriman.length > 0,

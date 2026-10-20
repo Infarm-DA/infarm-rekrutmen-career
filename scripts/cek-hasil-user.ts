@@ -20,6 +20,8 @@
  */
 
 import {
+  bagianBawaanUser,
+  bagianIzin,
   bagianSudahSampai,
   rencanaKirimMassal,
   satuLowonganSaja,
@@ -237,6 +239,7 @@ console.log('\n== Sebutan bagian ==');
 {
   sama('psikotes', LABEL_BAGIAN.PSIKOTES, 'Hasil psikotes');
   sama('ujian', LABEL_BAGIAN.UJIAN, 'Jawaban ujian tulis');
+  sama('prescreening', LABEL_BAGIAN.PRESCREENING, 'Keputusan prescreening');
 }
 
 
@@ -391,7 +394,7 @@ console.log('\n== rencanaKirimMassal: siapa dikirimi, siapa dilewati ==');
       ['u1', 'u2'],
     );
     sama('baru: dikirim ke dua user', r.kirim, [
-      { sessionId: 's1', nama: 'Ani', userIds: ['u1', 'u2'] },
+      { sessionId: 's1', nama: 'Ani', userIds: ['u1', 'u2'], bagian: { u1: ['PSIKOTES'], u2: ['PSIKOTES'] } },
     ]);
     sama('baru: dua surat', r.jumlahSurat, 2);
     sama('baru: tidak ada yang dilewati', r.dilewati, []);
@@ -415,7 +418,7 @@ console.log('\n== rencanaKirimMassal: siapa dikirimi, siapa dilewati ==');
       ['u1', 'u2'],
     );
     sama('sebagian: hanya user yang belum', r.kirim, [
-      { sessionId: 's1', nama: 'Ani', userIds: ['u2'] },
+      { sessionId: 's1', nama: 'Ani', userIds: ['u2'], bagian: { u2: ['PSIKOTES'] } },
     ]);
     sama('sebagian: satu surat', r.jumlahSurat, 1);
   }
@@ -463,7 +466,7 @@ console.log('\n== rencanaKirimMassal: siapa dikirimi, siapa dilewati ==');
       ['u1'],
     );
     sama('ujian menyusul: tetap dikirim', r.kirim, [
-      { sessionId: 's1', nama: 'Ani', userIds: ['u1'] },
+      { sessionId: 's1', nama: 'Ani', userIds: ['u1'], bagian: { u1: ['PSIKOTES', 'UJIAN'] } },
     ]);
     sama('ujian menyusul: tidak dilewati', r.dilewati, []);
   }
@@ -506,6 +509,98 @@ console.log('\n== rencanaKirimMassal: siapa dikirimi, siapa dilewati ==');
     sama('tanpa user: tidak ada surat', r.jumlahSurat, 0);
     sama('tanpa user: tidak ada yang dikirim', r.kirim, []);
   }
+}
+
+// ============================================================
+// IZIN PER BAGIAN & PRESCREENING (Tahap H2, 23 Oktober 2026)
+// ============================================================
+console.log('\n== Izin per bagian: tautan lama TIDAK berubah isinya ==');
+{
+  // Tautan yang terbit sebelum kolom `bagian` ada menyimpan daftar kosong. Kalau
+  // kosong dibaca "tidak ada", seluruh tautan lama jadi halaman kosong.
+  sama('kosong = psikotes + ujian (tautan lama)', bagianIzin([]), ['PSIKOTES', 'UJIAN']);
+  sama('urutan tampil dijaga', bagianIzin(['UJIAN', 'PRESCREENING']), ['PRESCREENING', 'UJIAN']);
+  sama('nilai asing dibuang, bukan ditebak', bagianIzin(['PSIKOTES', 'CATATAN']), ['PSIKOTES']);
+  sama('prescreening tidak pernah ikut tautan lama', bagianIzin([]).includes('PRESCREENING'), false);
+
+  const semua = { terimaPrescreening: true, terimaPsikotes: true, terimaUjian: true };
+  sama('bawaan user: hanya yang tersedia', bagianBawaanUser(semua, ['PSIKOTES']), ['PSIKOTES']);
+  sama(
+    'bawaan user: yang tidak diterima tidak tercentang',
+    bagianBawaanUser(
+      { terimaPrescreening: false, terimaPsikotes: false, terimaUjian: true },
+      ['PRESCREENING', 'PSIKOTES', 'UJIAN'],
+    ),
+    ['UJIAN'],
+  );
+  sama(
+    'prescreening tersedia, tampil paling depan',
+    bagianTersedia({ prescreeningDiputuskan: true, hasilTes: [{ kode: 'X', nama: 'X' }], ujianDijawab: true }),
+    ['PRESCREENING', 'PSIKOTES', 'UJIAN'],
+  );
+  benar(
+    'prescreening saja sudah boleh dikirim',
+    bolehKirimHasil({ prescreeningDiputuskan: true, hasilTes: [], ujianDijawab: false }).boleh,
+  );
+}
+
+console.log('\n== bagianSudahSampai mengikuti IZIN tautannya ==');
+{
+  const kirim = new Date('2026-10-10T10:00:00Z');
+  const lebihDulu = new Date('2026-10-09T10:00:00Z');
+  // User yang dulu hanya diizinkan membaca ujian: psikotesnya BELUM pernah
+  // sampai, walau hasilnya sudah ada sebelum surat terakhir.
+  sama(
+    'di luar izin tidak pernah "sampai"',
+    bagianSudahSampai({
+      lastSentAt: kirim,
+      hasilDihitungPada: [lebihDulu],
+      ujianDijawabPada: [lebihDulu],
+      izin: ['UJIAN'],
+    }),
+    ['UJIAN'],
+  );
+  sama(
+    'prescreening dihitung dari waktu keputusannya',
+    bagianSudahSampai({
+      lastSentAt: kirim,
+      prescreeningDiputuskanPada: [lebihDulu],
+      hasilDihitungPada: [],
+      ujianDijawabPada: [],
+      izin: ['PRESCREENING'],
+    }),
+    ['PRESCREENING'],
+  );
+}
+
+console.log('\n== rencanaKirimMassal mengikuti "Terima hasil" ==');
+{
+  const hanyaUjian = { terimaPrescreening: false, terimaPsikotes: false, terimaUjian: true };
+  const semua = { terimaPrescreening: true, terimaPsikotes: true, terimaUjian: true };
+  const r = rencanaKirimMassal(
+    [{ sessionId: 's1', nama: 'Ani', positionId: 'p1', bagian: ['PSIKOTES'], sudahDikirim: {} }],
+    ['u1', 'u2'],
+    { u1: hanyaUjian, u2: semua },
+  );
+  // u1 hanya menerima tes teknis, dan kandidat ini baru punya psikotes.
+  sama('user yang tidak menerima bagiannya dilewati', r.kirim, [
+    { sessionId: 's1', nama: 'Ani', userIds: ['u2'], bagian: { u2: ['PSIKOTES'] } },
+  ]);
+
+  const r2 = rencanaKirimMassal(
+    [{ sessionId: 's1', nama: 'Ani', positionId: 'p1', bagian: ['PSIKOTES'], sudahDikirim: {} }],
+    ['u1'],
+    { u1: hanyaUjian },
+  );
+  sama('tak satu pun user menerima: dilewati', r2.kirim, []);
+  benar('alasannya menunjuk pengaturan Terima hasil', (r2.dilewati[0]?.alasan ?? '').includes('Terima hasil'));
+
+  const r3 = rencanaKirimMassal(
+    [{ sessionId: 's1', nama: 'Ani', positionId: 'p1', bagian: ['PSIKOTES', 'UJIAN'], sudahDikirim: {} }],
+    ['u1'],
+    { u1: hanyaUjian },
+  );
+  sama('bagian yang dikirim = irisan tersedia × diterima', r3.kirim[0]?.bagian, { u1: ['UJIAN'] });
 }
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

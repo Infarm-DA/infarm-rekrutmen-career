@@ -39,7 +39,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     ? await prisma.positionUser.findMany({
         where: { positionId: lamaran.positionId, isActive: true },
         orderBy: { nama: 'asc' },
-        select: { id: true, nama: true, email: true, peran: true },
+        select: { id: true, nama: true, email: true, peran: true, ikutInterview: true },
       })
     : [];
 

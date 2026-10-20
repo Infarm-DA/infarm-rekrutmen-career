@@ -4,14 +4,15 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_ISIAN } from '../_ui/Isian';
+import { KELAS_TABEL } from '../_ui/Tabel';
 
 /**
- * Daftar user departemen pengguna pada satu lowongan.
+ * Daftar user departemen pengguna ("user peminta") pada satu lowongan.
  *
- * Merekalah yang menerima hasil tes kandidat lewat tautan tanpa login. Tempatnya
- * di jendela Rincian lowongan, bukan di halaman tersendiri: siapa user-nya
- * adalah keterangan tentang lowongannya — sama seperti jenjang, masa buka, dan
- * jumlah yang dicari — bukan tentang kandidatnya.
+ * Merekalah yang menerima hasil tes kandidat lewat tautan tanpa login, dan —
+ * sejak Tahap H2 (23 Oktober 2026) — yang diundang lebih dulu sebagai tamu
+ * interview. Tempatnya di halaman Rincian lowongan: siapa user-nya adalah
+ * keterangan tentang lowongannya, bukan tentang kandidatnya.
  *
  * ## Kenapa daftar, bukan kotak alamat saat mengirim
  *
@@ -21,12 +22,18 @@ import { KELAS_ISIAN } from '../_ui/Isian';
  * melainkan **hasil psikometri seseorang**, dan tidak ada cara menariknya
  * kembali.
  *
+ * ## "Ikut interview" & "Terima hasil" adalah BAWAAN, bukan kunci
+ *
+ * Keduanya cuma menentukan apa yang tercentang lebih dulu — tamu undangan saat
+ * menjadwalkan, dan bagian hasil saat mengirim. HRD tetap bisa mengubahnya di
+ * jendelanya masing-masing. Disimpan per centang, langsung: ia pengaturan
+ * orangnya, bukan bagian dari draf pemetaan yang menunggu "Simpan perubahan".
+ *
  * ## Dinonaktifkan, tidak dihapus
  *
  * Tautan hasil yang sudah terbit merujuk barisnya (`onDelete: Restrict`).
  * Pertanyaan "waktu itu dikirim ke siapa" datang berbulan-bulan kemudian, dan
- * baris yang hilang tidak bisa menjawabnya. Yang dinonaktifkan berhenti
- * ditawarkan saat mengirim, tapi jejaknya tinggal.
+ * baris yang hilang tidak bisa menjawabnya.
  */
 
 export type UserLowonganBaris = {
@@ -35,9 +42,33 @@ export type UserLowonganBaris = {
   email: string;
   peran: string | null;
   aktif: boolean;
+  ikutInterview: boolean;
+  terimaPrescreening: boolean;
+  terimaPsikotes: boolean;
+  terimaUjian: boolean;
 };
 
+type Atur = Pick<
+  UserLowonganBaris,
+  'ikutInterview' | 'terimaPrescreening' | 'terimaPsikotes' | 'terimaUjian'
+>;
+
+/** Bawaan user baru — sama dengan bawaan kolomnya di database. */
+const ATUR_BAWAAN: Atur = {
+  ikutInterview: true,
+  terimaPrescreening: false,
+  terimaPsikotes: true,
+  terimaUjian: true,
+};
+
+const TERIMA: { kunci: keyof Atur; teks: string }[] = [
+  { kunci: 'terimaPrescreening', teks: 'Prescreening' },
+  { kunci: 'terimaPsikotes', teks: 'Psikotes' },
+  { kunci: 'terimaUjian', teks: 'Tes teknis' },
+];
+
 const kotak = `${KELAS_ISIAN} w-full`;
+const centang = 'h-4 w-4 accent-brand-600';
 
 export function UserLowongan({
   lowonganId,
@@ -47,21 +78,23 @@ export function UserLowongan({
   users: UserLowonganBaris[];
 }) {
   const router = useRouter();
+  const [tambahBuka, setTambahBuka] = useState(false);
   const [nama, setNama] = useState('');
   const [email, setEmail] = useState('');
   const [peran, setPeran] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [aturBaru, setAturBaru] = useState<Atur>(ATUR_BAWAAN);
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function kirim(body: unknown) {
-    setBusy(true);
+  async function kirim(body: unknown, tag: string) {
+    setBusy(tag);
     setError(null);
     const res = await fetch(`/api/hrd/lowongan/${lowonganId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
-    setBusy(false);
+    setBusy(null);
     if (!res.ok) {
       const json = (await res.json().catch(() => ({}))) as { message?: string };
       setError(json.message ?? 'Tindakan gagal.');
@@ -72,104 +105,210 @@ export function UserLowongan({
   }
 
   async function tambah() {
-    const ok = await kirim({
-      action: 'USER_TAMBAH',
-      nama: nama.trim(),
-      email: email.trim(),
-      peran: peran.trim() || undefined,
-    });
+    const ok = await kirim(
+      {
+        action: 'USER_TAMBAH',
+        nama: nama.trim(),
+        email: email.trim(),
+        peran: peran.trim() || undefined,
+        ...aturBaru,
+      },
+      'tambah',
+    );
     if (ok) {
       setNama('');
       setEmail('');
       setPeran('');
+      setAturBaru(ATUR_BAWAAN);
+      setTambahBuka(false);
     }
   }
 
   const bisaTambah = nama.trim().length >= 2 && /.+@.+\..+/.test(email.trim());
-  const aktif = users.filter((u) => u.aktif);
-  const mati = users.filter((u) => !u.aktif);
+  const urut = [...users.filter((u) => u.aktif), ...users.filter((u) => !u.aktif)];
 
   return (
     <div>
-      <p className="text-label font-semibold uppercase tracking-label text-soil">
-        User departemen pengguna
-      </p>
-      <p className="mt-1 text-meta leading-relaxed text-tinta-redup">
-        Yang berhak menerima hasil tes kandidat lowongan ini, lewat tautan tanpa login. Hasilnya
-        dikirim dari tab Psikotes atau Tes teknis di Progress rekrutmen.
-      </p>
-      {/* Dikatakan terang-terangan: tombol "Simpan rincian" di atas TIDAK
-          menyimpan bagian ini. Dua bagian yang tersimpan dengan cara berbeda di
-          satu jendela adalah tempat paling mudah untuk mengira pekerjaan sudah
-          tersimpan padahal belum. */}
-      <p className="mt-1 text-meta leading-relaxed text-tinta-redup">
-        Tersimpan langsung saat ditambahkan — tidak ikut tombol “Simpan rincian” di atas.
-      </p>
-
-      {users.length === 0 ? (
-        <p className="mt-2 rounded-lg border border-dashed border-zinc-200 px-3 py-4 text-center text-meta text-tinta-redup">
+      {urut.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-zinc-200 px-3 py-4 text-center text-meta text-tinta-redup">
           Belum ada. Selama daftar ini kosong, hasil tes lowongan ini tidak bisa dikirim ke siapa
-          pun.
+          pun, dan tidak ada tamu interview yang diisikan lebih dulu.
         </p>
       ) : (
-        <ul className="mt-2 space-y-1.5">
-          {[...aktif, ...mati].map((u) => (
-            <li
-              key={u.id}
-              className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 ${
-                u.aktif ? 'border-zinc-200 bg-white' : 'border-zinc-200 bg-zinc-50'
-              }`}
-            >
-              <div className="min-w-0">
-                <p className={`truncate text-meta font-medium ${u.aktif ? 'text-tinta' : 'text-zinc-400'}`}>
-                  {u.nama}
-                  {u.peran && <span className="font-normal text-zinc-400"> · {u.peran}</span>}
-                </p>
-                <p className="truncate text-meta text-tinta-redup">{u.email}</p>
-              </div>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void kirim({ action: 'USER_AKTIF', userId: u.id, aktif: !u.aktif })}
-                className={kelasTombol('sekunder', 'kecil', 'shrink-0')}
-              >
-                {u.aktif ? 'Nonaktifkan' : 'Aktifkan lagi'}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <div className="overflow-x-auto rounded-lg border border-zinc-100">
+          <table className={KELAS_TABEL.tabel}>
+            <thead>
+              <tr>
+                <th className={KELAS_TABEL.kepala}>Nama &amp; email</th>
+                <th className={KELAS_TABEL.kepala}>Jabatan</th>
+                <th className={KELAS_TABEL.kepala}>Ikut interview</th>
+                <th className={KELAS_TABEL.kepala}>Terima hasil</th>
+                <th className={KELAS_TABEL.kepala}>
+                  <span className="sr-only">Tindakan</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {urut.map((u) => {
+                const tag = `atur-${u.id}`;
+                return (
+                  <tr key={u.id} className={u.aktif ? '' : 'bg-zinc-50'}>
+                    <td className={KELAS_TABEL.sel}>
+                      <p className={`font-semibold ${u.aktif ? 'text-tinta' : 'text-zinc-400'}`}>
+                        {u.nama}
+                        {!u.aktif && <span className="font-normal"> · nonaktif</span>}
+                      </p>
+                      <p className="text-meta text-tinta-redup">{u.email}</p>
+                    </td>
+                    <td className={`${KELAS_TABEL.sel} text-tinta-redup`}>{u.peran ?? '—'}</td>
+                    <td className={KELAS_TABEL.sel}>
+                      <label className="inline-flex items-center gap-1.5 whitespace-nowrap text-meta">
+                        <input
+                          type="checkbox"
+                          className={centang}
+                          checked={u.ikutInterview}
+                          disabled={!u.aktif || busy === tag}
+                          onChange={(e) =>
+                            void kirim(
+                              { action: 'USER_ATUR', userId: u.id, ikutInterview: e.target.checked },
+                              tag,
+                            )
+                          }
+                        />
+                        {u.ikutInterview ? 'Ya — jadi tamu undangan' : 'Tidak'}
+                      </label>
+                    </td>
+                    <td className={KELAS_TABEL.sel}>
+                      <div className="flex flex-wrap gap-x-3 gap-y-1">
+                        {TERIMA.map((t) => (
+                          <label
+                            key={t.kunci}
+                            className="inline-flex items-center gap-1.5 whitespace-nowrap text-meta"
+                          >
+                            <input
+                              type="checkbox"
+                              className={centang}
+                              checked={u[t.kunci]}
+                              disabled={!u.aktif || busy === tag}
+                              onChange={(e) =>
+                                void kirim(
+                                  { action: 'USER_ATUR', userId: u.id, [t.kunci]: e.target.checked },
+                                  tag,
+                                )
+                              }
+                            />
+                            {t.teks}
+                          </label>
+                        ))}
+                      </div>
+                    </td>
+                    <td className={`${KELAS_TABEL.sel} text-right`}>
+                      <button
+                        type="button"
+                        disabled={busy !== null}
+                        onClick={() =>
+                          void kirim({ action: 'USER_AKTIF', userId: u.id, aktif: !u.aktif }, tag)
+                        }
+                        className={kelasTombol('sekunder', 'kecil', 'shrink-0')}
+                      >
+                        {u.aktif ? 'Nonaktifkan' : 'Aktifkan lagi'}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
 
-      <div className="mt-3 grid gap-2 sm:grid-cols-3">
-        <input
-          value={nama}
-          onChange={(e) => setNama(e.target.value)}
-          placeholder="Nama"
-          className={kotak}
-        />
-        <input
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="Email"
-          type="email"
-          className={kotak}
-        />
-        <input
-          value={peran}
-          onChange={(e) => setPeran(e.target.value)}
-          placeholder="Jabatan (boleh kosong)"
-          className={kotak}
-        />
-      </div>
+      {/* Dikatakan terang-terangan: tombol "Simpan perubahan" halaman ini TIDAK
+          menyimpan bagian ini. Dua bagian yang tersimpan dengan cara berbeda di
+          satu layar adalah tempat paling mudah untuk mengira pekerjaan sudah
+          tersimpan padahal belum. */}
+      <p className="mt-2 text-meta leading-relaxed text-tinta-redup">
+        Pilihan &ldquo;Terima hasil&rdquo; jadi centang bawaan saat HRD mengirim hasil; tetap bisa
+        diubah saat mengirim. <strong>Formulir data diri tidak pernah dikirim ke user</strong>, dan
+        dari prescreening yang terbaca hanya keputusan serta sikap SoW — catatan HRD tidak ikut.
+        Setiap centang tersimpan langsung, tidak ikut tombol &ldquo;Simpan perubahan&rdquo;.
+      </p>
 
-      <button
-        type="button"
-        disabled={!bisaTambah || busy}
-        onClick={() => void tambah()}
-        className={kelasTombol('utama', 'kecil', 'mt-2')}
-      >
-        {busy ? 'Menyimpan…' : 'Tambah user'}
-      </button>
+      {tambahBuka ? (
+        <div className="mt-3 rounded-lg border border-zinc-200 bg-zinc-50 p-3">
+          <div className="grid gap-2 sm:grid-cols-3">
+            <input
+              value={nama}
+              onChange={(e) => setNama(e.target.value)}
+              placeholder="Nama"
+              aria-label="Nama user"
+              className={kotak}
+            />
+            <input
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Email"
+              type="email"
+              aria-label="Email user"
+              className={kotak}
+            />
+            <input
+              value={peran}
+              onChange={(e) => setPeran(e.target.value)}
+              placeholder="Jabatan (boleh kosong)"
+              aria-label="Jabatan user"
+              className={kotak}
+            />
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-meta">
+            <label className="inline-flex items-center gap-1.5">
+              <input
+                type="checkbox"
+                className={centang}
+                checked={aturBaru.ikutInterview}
+                onChange={(e) => setAturBaru({ ...aturBaru, ikutInterview: e.target.checked })}
+              />
+              Ikut interview
+            </label>
+            <span className="text-tinta-redup">Terima hasil:</span>
+            {TERIMA.map((t) => (
+              <label key={t.kunci} className="inline-flex items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  className={centang}
+                  checked={aturBaru[t.kunci]}
+                  onChange={(e) => setAturBaru({ ...aturBaru, [t.kunci]: e.target.checked })}
+                />
+                {t.teks}
+              </label>
+            ))}
+          </div>
+          <div className="mt-3 flex gap-2">
+            <button
+              type="button"
+              disabled={!bisaTambah || busy !== null}
+              onClick={() => void tambah()}
+              className={kelasTombol('utama', 'kecil')}
+            >
+              {busy === 'tambah' ? 'Menyimpan…' : 'Tambah user'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setTambahBuka(false)}
+              className={kelasTombol('sekunder', 'kecil')}
+            >
+              Batal
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setTambahBuka(true)}
+          className={kelasTombol('sekunder', 'kecil', 'mt-3')}
+        >
+          + Tambah user
+        </button>
+      )}
 
       {error && (
         <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-meta text-amber-900">

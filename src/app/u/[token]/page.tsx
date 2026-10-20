@@ -1,10 +1,11 @@
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import {
   parseResultToken,
   verifyResultHash,
   verifyResultSignature,
 } from '@/lib/hasil-token';
-import { tautanMasihHidup } from '@/lib/hasil-user';
+import { bagianIzin, tautanMasihHidup } from '@/lib/hasil-user';
 import { sebutanLowongan } from '@/lib/lowongan';
 import { sebutanTesHrd } from '@/lib/nama-tes';
 import { ProfilHasil } from '@/app/hrd/_ui/ProfilHasil';
@@ -39,6 +40,48 @@ export const dynamic = 'force-dynamic';
  * spam membuka setiap tautan di dalam pesan sebelum orangnya sempat membaca;
  * kalau membuka saja sudah berakibat, satu klik mesin sudah mengubah keadaan.
  */
+
+/**
+ * Keputusan prescreening yang boleh dibaca user (Tahap H2, 23 Oktober 2026).
+ *
+ * HANYA keputusan, sikap SoW, dan tanggalnya. `catatanTinjauan`, peninjaunya,
+ * dan `jawaban` SENGAJA tidak ada di sini — saringannya di KUERI, bukan di
+ * tampilan: yang tidak diambil tidak bisa ikut terserialisasi ke halaman ini.
+ * `satisfies` memastikan tidak ada yang menambah kolom diam-diam.
+ */
+const PRESCREENING_UNTUK_USER = {
+  jenis: true,
+  status: true,
+  agreementId: true,
+  hasilTinjauan: true,
+  reviewedAt: true,
+  sowDicatat: true,
+} satisfies Prisma.ScreeningSubmissionSelect;
+
+const LABEL_KEPUTUSAN: Record<string, string> = {
+  LANJUT: 'Lanjut ke tahap berikutnya',
+  CADANGAN: 'Cadangan',
+  TIDAK_LOLOS: 'Tidak lolos',
+};
+
+/** Sikap SoW, dari dua sumber yang berbeda menurut modenya. */
+function sikapSow(p: {
+  jenis: string;
+  status: string;
+  agreementId: string | null;
+  sowDicatat: string | null;
+}): string {
+  if (p.jenis === 'PRESCREENING_WA') {
+    // Dicatat HRD dari percakapan WhatsApp — kandidat tidak mengeklik apa pun.
+    if (p.sowDicatat === 'SETUJU') return 'Setuju (dicatat HRD dari WhatsApp)';
+    if (p.sowDicatat === 'TIDAK_SETUJU') return 'Tidak setuju (dicatat HRD dari WhatsApp)';
+    return 'Belum menjawab';
+  }
+  if (!p.agreementId) return 'Tidak memakai SoW';
+  if (p.status === 'SETUJU') return 'Setuju';
+  if (p.status === 'TIDAK_BERSEDIA') return 'Tidak bersedia';
+  return 'Belum menjawab';
+}
 
 function Pesan({ judul, children }: { judul: string; children: React.ReactNode }) {
   return (
@@ -76,6 +119,7 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
       expiresAt: true,
       revokedAt: true,
       firstAccessAt: true,
+      bagian: true,
       testSession: {
         select: {
           id: true,
@@ -177,8 +221,32 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
   const sesi = tautan.testSession;
   const namaKandidat = sesi.candidate?.fullName ?? sesi.invitedEmail ?? 'Kandidat';
   const posisi = sesi.position ? sebutanLowongan(sesi.position) : null;
-  const sudahDihitung = sesi.attempts.filter((a) => a.result);
-  const kiriman = sesi.applications.flatMap((a) => a.screenings)[0] ?? null;
+
+  /**
+   * Bagian yang boleh dibaca lewat tautan INI (Tahap H2) — dipilih HRD saat
+   * mengirim. Tautan lama (kolom kosong) tetap psikotes + ujian, persis yang
+   * dulu terbaca. Bagian di luar izin tidak sekadar disembunyikan: isinya tidak
+   * pernah disusun ke halaman.
+   */
+  const izin = bagianIzin(tautan.bagian);
+  const sudahDihitung = izin.includes('PSIKOTES') ? sesi.attempts.filter((a) => a.result) : [];
+  const kiriman = izin.includes('UJIAN')
+    ? (sesi.applications.flatMap((a) => a.screenings)[0] ?? null)
+    : null;
+
+  // Keputusan prescreening terakhir yang sudah dicatat, mode apa pun. Dibaca
+  // terpisah karena relasinya sudah dipakai kueri ujian di atas.
+  const prescreening = izin.includes('PRESCREENING')
+    ? await prisma.screeningSubmission.findFirst({
+        where: {
+          application: { testSessionId: sesi.id },
+          jenis: { in: ['PRESCREENING', 'PRESCREENING_WA'] },
+          hasilTinjauan: { not: null },
+        },
+        orderBy: { reviewedAt: 'desc' },
+        select: PRESCREENING_UNTUK_USER,
+      })
+    : null;
   const jawabanMentah = Array.isArray(kiriman?.jawaban) ? (kiriman.jawaban as unknown[]) : [];
   /**
    * Hanya form bertanda `ujian`. Form kandidat — data pribadi, susunan
@@ -214,6 +282,40 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
    * jawabannya masuk, pada tautan yang sama.
    */
   const butir: ButirHasil[] = [
+    ...(prescreening
+      ? [
+          {
+            kunci: 'prescreening',
+            teks: 'Prescreening',
+            isi: (
+              <div className="rounded-xl border border-zinc-100 bg-white p-5 shadow-kartu">
+                <dl className="grid gap-3 text-dasar sm:grid-cols-[12rem_1fr]">
+                  <dt className="text-meta font-semibold text-tinta-redup">Keputusan</dt>
+                  <dd className="font-semibold text-tinta">
+                    {LABEL_KEPUTUSAN[prescreening.hasilTinjauan ?? ''] ?? '—'}
+                  </dd>
+                  <dt className="text-meta font-semibold text-tinta-redup">SoW</dt>
+                  <dd className="text-tinta">{sikapSow(prescreening)}</dd>
+                  <dt className="text-meta font-semibold text-tinta-redup">Diputuskan</dt>
+                  <dd className="text-tinta">
+                    {prescreening.reviewedAt
+                      ? new Intl.DateTimeFormat('id-ID', {
+                          dateStyle: 'long',
+                          timeZone: 'Asia/Jakarta',
+                        }).format(prescreening.reviewedAt)
+                      : '—'}
+                  </dd>
+                </dl>
+                <p className="mt-4 text-meta leading-relaxed text-tinta-redup">
+                  {prescreening.jenis === 'PRESCREENING_WA'
+                    ? 'Prescreening dikerjakan lewat WhatsApp; jawabannya tidak tersimpan di aplikasi.'
+                    : 'Yang ditampilkan di sini hanya keputusannya. Jawaban prescreening dibahas bersama tim rekrutmen.'}
+                </p>
+              </div>
+            ),
+          },
+        ]
+      : []),
     ...sudahDihitung.map((a) => ({
       kunci: a.id,
       teks: sebutanTesHrd(a.testDefinition.name, a.testDefinition.code),

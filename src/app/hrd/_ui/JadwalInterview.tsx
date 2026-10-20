@@ -41,6 +41,12 @@ export type JadwalSesi = {
   bisaKirimForm: boolean;
   /** Tautan form kandidat terakhir. `null` = belum pernah diterbitkan. */
   formSebelumnya: { status: 'MENUNGGU' | 'SETUJU' | 'TIDAK_BERSEDIA'; expiresAt: string } | null;
+  /**
+   * Tamu yang diisikan lebih dulu untuk jadwal PERTAMA: user lowongan bertanda
+   * "ikut interview" (Tahap H2). Kosong kalau sudah pernah dijadwalkan.
+   * Opsional demi pemanggil lama.
+   */
+  tamuBawaan?: string[];
   tersimpan: {
     mulai: string;
     mulaiTeks: string;
@@ -76,7 +82,7 @@ export default function JadwalInterview({
   const [lokasi, setLokasi] = useState(t?.lokasi ?? '');
   const [pewawancara, setPewawancara] = useState(t?.pewawancara ?? '');
   const [catatan, setCatatan] = useState(t?.catatan ?? '');
-  const [tamu, setTamu] = useState((t?.tamu ?? []).join(', '));
+  const [tamu, setTamu] = useState((t?.tamu ?? jadwal.tamuBawaan ?? []).join(', '));
   const [kirim, setKirim] = useState(true);
   const [sibuk, setSibuk] = useState(false);
   const [error, setError] = useState<string | null>(null);

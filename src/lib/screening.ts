@@ -506,7 +506,7 @@ export function periksaNaskahTerbit(naskahDraf: NaskahDraf): Masalah[] {
   if (judul === '') {
     masalah.push({
       pertanyaan: null,
-      pesan: 'Judul belum diisi. Judul inilah yang dibaca HRD saat memilih naskah di halaman Lowongan — tanpa itu, tiga naskah yang isinya mirip tidak bisa dibedakan.',
+      pesan: 'Judul belum diisi. Judul inilah yang dibaca HRD saat memilih naskah di Rincian lowongan — tanpa itu, tiga naskah yang isinya mirip tidak bisa dibedakan.',
     });
   }
 

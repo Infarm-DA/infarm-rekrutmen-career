@@ -121,7 +121,7 @@ export default function PindahLolosCv({
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
         {lowongan.length === 0 && (
           <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
-            Belum ada lowongan. Buka lowongannya dulu di halaman Lowongan — posisi wajib dipilih.
+            Belum ada lowongan. Buka lowongannya dulu di Pengaturan lowongan — posisi wajib dipilih.
           </p>
         )}
 
@@ -257,7 +257,7 @@ export default function PindahLolosCv({
                       </>
                     ) : (
                       <>
-                        tidak memakai prescreening maupun SoW
+                        tidak memakai prescreening
                         {tujuan !== 'PSIKOTES' && ', dan tanpa psikotes'}, jadi tahap Lolos CV dilewati dan ia
                         langsung masuk tab {label} (belum ada yang dikirim).
                       </>

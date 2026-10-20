@@ -283,7 +283,7 @@ export async function terbitkanLinkTes(args: {
     kodeTes = paket.filter((t) => t.aktif).map((t) => t.kode);
     if (kodeTes.length === 0) {
       throw new AksiLamaranError(
-        'Lowongan untuk lamaran ini belum punya paket tes yang aktif. Susun paketnya di halaman Lowongan — link tanpa tes adalah sesi yang tidak bisa diselesaikan siapa pun.',
+        'Lowongan untuk lamaran ini belum punya paket tes yang aktif. Susun paketnya di Rincian lowongan — link tanpa tes adalah sesi yang tidak bisa diselesaikan siapa pun.',
         400,
       );
     }

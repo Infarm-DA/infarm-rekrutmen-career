@@ -197,7 +197,7 @@ npm run cek:subjek           # periksa pembacaan subjek email lamaran, TANPA dat
 npm run cek:jadwal           # periksa penyusun undangan kalender, TANPA database
 npm run cek:akun             # periksa password akun HRD bukan bawaan — BACA database
 npm run laporan:sow-template # template yang masih memuat tautan Google Docs ketikan — BACA database
-npm run cek:lowongan         # periksa masa buka & paket tes lowongan, TANPA database
+npm run cek:lowongan         # periksa masa buka, paket tes, anggaran, departemen, & kebocoran anggaran — TANPA database
 npm run cek:screening        # periksa aturan penyusunan form screening, TANPA database
 npm run cek:whatsapp         # periksa pembacaan nomor WA & naskah pesannya, TANPA database
 npm run cek:naskah           # periksa penanda susunan naskah perjanjian, TANPA database
@@ -2181,7 +2181,7 @@ menerbitkan link baru.
 #### Penerimanya DIPILIH dari daftar, tidak diketik
 
 Tabel baru `position_users`: nama, email, jabatan, melekat pada **lowongan**.
-Dikelola di `/hrd/lowongan` → Rincian.
+Dikelola di Pengaturan lowongan → Rincian lowongan (sejak Tahap H2, beserta "ikut interview" dan "terima hasil" — lihat bagiannya).
 
 Melekat pada lowongan, bukan kandidat: yang menentukan siapa user-nya adalah
 posisi yang dilamar. Kalau alamatnya diketik tiap kali hasil dikirim, ia diketik
@@ -2869,6 +2869,11 @@ Migrasinya `20260831160000_sumber_lamaran` — hanya menambah nilai enum dan sat
 kolom, tidak menghapus apa pun.
 
 #### Rincian lowongan (19 Agustus 2026)
+
+> **Sejak Tahap H2 (23 Oktober 2026)** rinciannya diatur di HALAMAN
+> `/hrd/pengaturan-lowongan/[id]`, bukan jendela, beserta departemen dan
+> anggaran gaji — lihat "Pengaturan lowongan — Tahap H2". Aturan tanggal di
+> bawah tetap berlaku.
 
 `positions` juga menyimpan **jenjang jabatan**, **posisi**, **masa buka**,
 **jumlah dicari**, dan **paket tes** (`position_tests`). Semuanya boleh kosong —
@@ -3669,6 +3674,11 @@ berikutnya ditekan adalah Terbitkan sekali lagi.
 
 ##### Pemetaan lowongan: tab terakhir di Dokumen & Form (26 Agustus 2026)
 
+> **Tidak berlaku lagi sejak Tahap H2 (23 Oktober 2026)** — tab ini DIBUANG;
+> seluruh isinya pindah ke halaman Rincian lowongan. Alasan di bawah (urutan di
+> satu kotak, dua permintaan PAKET lalu SCREENING, lowongan tutup tetap ikut)
+> masih berlaku di sana.
+
 Tadinya tab ketiga; sejak ada tab Ujian tulis (27 Agustus 2026) ia tab keempat.
 Tetap yang paling kanan, dan memang harus: yang dipilih di sana berasal dari
 ketiga tab sebelumnya.
@@ -3739,6 +3749,12 @@ atau belum" adalah pertanyaan yang dibaca sambil memandang daftar lowongan,
 bukan sambil menyusun naskah.
 
 ##### Halaman Lowongan: kartu + formulir menetap (26 Agustus 2026)
+
+> **Tahap H2 (23 Oktober 2026):** kartunya mengikuti mockup `PL-Lowongan`
+> (departemen, prescreening + mode, SoW, psikotes, tes teknis, user, anggaran),
+> formulirnya menambah departemen dan anggaran, dan tombol Rincian membuka
+> HALAMAN, bukan jendela. "Departemen & anggaran gaji tidak diambil" di bawah
+> tidak berlaku lagi.
 
 Tabel tujuh kolom diganti **kisi kartu 2/3 + formulir "Buka lowongan baru"
 menetap di 1/3 kanan** (`lg:sticky`), mengikuti
@@ -4788,7 +4804,7 @@ pesan** · **Psikotes**.
 
 | Halaman | Alamat | Sub-tab (`?tab=`) → isinya di H1 |
 |---|---|---|
-| Pengaturan lowongan | `/hrd/pengaturan-lowongan` | `lowongan` → `IsiLowongan` · `dokumen` → `IsiDokumen` (Dokumen & Form lama) |
+| Pengaturan lowongan | `/hrd/pengaturan-lowongan` (+ `/[id]` Rincian) | `lowongan` → `IsiLowongan` · `dokumen` → `IsiDokumen` — isinya Tahap H2 |
 | Template pesan | `/hrd/template-pesan` | `prescreening` · `psikotes` · `tidak-lolos` → kerangka · `interview` → `TemplateWaManager` |
 | Psikotes | `/hrd/psikotes` | `tes` → `IsiTes` · `video` → kerangka · `simulasi` → `IsiSimulasi` |
 
@@ -4854,6 +4870,162 @@ template bisa memuat beberapa tautan Google Docs, dan hanya HRD yang tahu mana
 yang SoW. `npm run laporan:sow-template` (BACA saja) mendaftarnya; HRD yang
 memindahkan. Saat H1 dijalankan hasilnya **kosong** — `template_kiriman` di
 produksi memang belum berisi satu baris pun.
+
+### Pengaturan lowongan — Tahap H2 (23 Oktober 2026)
+
+Mockup `PL-Lowongan`, `PL-Rincian`, `PL-Dokumen`; keputusan bagian 9a. Migrasi
+`20261023120000_pengaturan_lowongan` — **`npm run db:deploy` SEBELUM deploy**:
+halaman Lowongan, Rincian, panel kirim hasil, `/u/`, dan jadwal interview
+membaca kolom barunya. Migrasinya hanya menambah.
+
+| Yang berubah | Sekarang |
+|---|---|
+| Jendela Rincian lowongan | **halaman** `/hrd/pengaturan-lowongan/[id]` (`RincianLowongan.tsx`) |
+| Tab Dokumen → Pemetaan lowongan | **dibuang** — seluruh isinya di halaman Rincian |
+| Tab Dokumen (lima sub-tab) | **satu tingkat**, chip: Prescreening · Tes teknis · Formulir data diri, plus chip redup "SoW lewat aplikasi · tidak dipakai" |
+| Judul ganda | `IsiLowongan`/`IsiDokumen` tidak menggambar `PageHeader` lagi |
+| `PaketTahap.sow` | **dibuang** — lihat di bawah |
+
+#### Halaman Rincian lowongan
+
+Satu draf dan satu tombol **"Simpan perubahan"**, yang memanggil tindakan route
+lowongan **yang sudah ada**, berurutan dan hanya yang berubah: `RINCI` →
+`PAKET` → `SCREENING`. Tidak ada jalan tulis baru. Kalau langkah ke-n gagal,
+yang sebelumnya sudah tersimpan dan kabarnya menyebut yang tertahan.
+
+- **`naskahId` + `formIds` SELALU ikut di `SCREENING`** — `simpanPaketScreening()`
+  menulis ulang paketnya, jadi yang tidak disebut dikosongkan.
+- **Tidak ada pengaturan yang tertinggal**: mode prescreening, SoW pustaka
+  (pemilihnya hanya tampil untuk mode **aplikasi**), soal prescreening,
+  paket psikotes, tes teknis, formulir data diri, dan tautan SoW Google Docs
+  (pindah dari jendela lama, tidak digandakan) semuanya di sini.
+- Template `PRESCREENING_WA` **tidak** ditulis di sini — hanya keadaannya:
+  "khusus lowongan ini", atau **"Belum ada template — belum bisa dikirimi
+  prescreening"** + tautan ke Template pesan, beserta `halanganPrescreeningWa()`
+  (pemeriksa yang sama dengan jendela kirim) dan peringatan `{{sow}}` tanpa tautan.
+- Daftar pilihan dokumen disusun **`susunPustakaDokumen()`**
+  (`src/app/hrd/screening/pustaka-dokumen.ts`), satu penyusun untuk tab Dokumen
+  DAN halaman ini — dipindah dari `IsiDokumen.tsx`.
+- **Kartu "Perjalanan pelamar"** diturunkan dari DRAF lewat
+  `perjalananLowongan()` di `tahap.ts`, yang membaca `tujuanSetelahLolosCv()` —
+  aturan corong yang sama. `cek:tahap` mengunci keduanya sepakat untuk 16
+  kombinasi paket.
+- Draf disusun ulang hanya kalau ISI yang tersimpan berubah, bukan tiap
+  `router.refresh()` — centang user peminta juga menyegarkan halaman.
+
+#### Tab Dokumen: pratinjau `{{pertanyaan}}`
+
+Penyusun soal prescreening menampilkan **"Pratinjau {{pertanyaan}} di
+WhatsApp"**, disusun `teksPertanyaanWa()` dari `screening.ts` — fungsi yang
+SAMA dengan yang dipanggil `bahanPesanWa()` saat pesan dikirim, bukan salinan.
+(`prescreening-wa.ts` sendiri mengimpor prisma, jadi tidak bisa dipakai layar.)
+Yang dipratinjau versi yang sedang dilihat; yang terkirim tetap versi berlaku.
+
+#### Departemen
+
+Tabel `departments` (model `Departemen`), pola jenis form: `slug` unik,
+`slugDepartemen()`/`periksaNamaDepartemen()` murni di `src/lib/departemen.ts`
+(layar DAN server), penyimpanan di `departemen-store.ts`, API
+`/api/hrd/departemen` (POST, DELETE `?id=`). Dipilih lewat `PilihDepartemen`
+(dropdown + jendela **Kelola**) di formulir "Buka lowongan baru" dan Rincian.
+**Berangkat kosong.** Yang masih dipakai lowongan tidak bisa dihapus
+(`Restrict`, pesannya menyebut jumlahnya). **Tidak ikut nama lowongan maupun
+slug** — nama itu kunci pencocokan subjek email.
+
+#### Anggaran gaji — HANYA HRD
+
+`positions.anggaran_min` / `anggaran_max`, `INTEGER`, opsional, boleh salah
+satu. Dibaca `bacaAnggaran()` di `lowongan.ts` (memakai `bacaRupiah()`; min >
+maks **ditolak**, bukan ditukar; batas `BATAS_ANGGARAN` = 1 miliar karena
+`BATAS_RUPIAH` tidak muat di `INTEGER`). Ditulis lewat `RINCI` (`nullish` =
+jangan disentuh).
+
+**Tidak boleh termuat di `/t`, `/s`, `/u`, maupun surat apa pun, dan yang
+menjaganya KUERI**, bukan tampilan:
+
+- Seluruh `create`/`update`/`findUnique` route lowongan yang dulu
+  mengembalikan **baris penuh** ke browser sekarang ber-`select` sempit
+  (`RINGKAS`). Yang lama membawa seluruh kolom — termasuk anggaran — ke
+  respons JSON.
+- Select lowongan yang berdiri sendiri ditulis `satisfies Prisma.PositionSelect`.
+- **`cek:lowongan` memindai berkas jalur kandidat/user/surat** (`src/app/t`,
+  `/s`, `/u`, `api/candidate`, `api/screening`, `mailer`, `hasil-link`,
+  `screening-link`, `kiriman`, `pengiriman`, `prescreening-wa`,
+  `candidate-session`, `undangan-interview`) dan gagal kalau ada yang menyebut
+  kolom anggaran **atau** memuat lowongan utuh (`position: true`). Berkas baru
+  di jalur itu wajib ditambahkan ke daftarnya.
+
+#### User peminta: "ikut interview" & "terima hasil"
+
+Empat kolom baru di `position_users`. **Bawaan migrasi dipilih supaya perilaku
+data lama tidak berubah:**
+
+| Kolom | Bawaan | Sebabnya |
+|---|---|---|
+| `ikut_interview` | `true` | `InterviewLangsung` dulu mencentang SEMUA user aktif |
+| `terima_psikotes` | `true` | tautan dulu menampilkan psikotes ke semua user |
+| `terima_ujian` | `true` | sama, untuk tes teknis |
+| `terima_prescreening` | `false` | prescreening dulu tidak pernah sampai ke user |
+
+Disimpan per centang, langsung, lewat `USER_ATUR` (dijaga sama dengan
+`USER_AKTIF`: user lowongan lain ditolak); `USER_TAMBAH` menerima keempatnya.
+Keduanya **bawaan, bukan kunci**:
+
+- **Ikut interview** → `InterviewLangsung` mencentang yang `ikutInterview`;
+  `JadwalInterview` mengisi kotak tamu dengan email mereka (`tamuBawaan` dari
+  route `…/jadwal`) **hanya untuk jadwal PERTAMA** (`interviewAt` kosong) dan
+  kalau `interviewGuests` masih kosong. Jadwal yang sudah ada tetap memakai
+  tamunya sendiri. Ini satu-satunya perubahan perilaku yang disengaja.
+- **Terima hasil** → izin per bagian, di bawah.
+
+#### Hasil ke user: IZIN PER BAGIAN + prescreening
+
+Keputusan HRD 23 Oktober 2026: centang "terima hasil" adalah **izin**, bukan
+cuma centang bawaan — `/u/` hanya menampilkan bagian yang diizinkan.
+
+- `BagianHasil` = `PRESCREENING | PSIKOTES | UJIAN` (urutan tampil).
+- **`result_links.bagian text[]`**, ditulis ulang tiap kali dikirim mengikuti
+  pilihan HRD. **Daftar kosong = tautan lama**, dibaca `bagianIzin()` sebagai
+  psikotes + ujian — isi tautan yang sudah terbit tidak berubah. `cek:hasil-user`
+  menguncinya.
+- Panel kirim per kandidat (`KirimHasilUser`): tiap user yang dicentang punya
+  deret centang bagian, terisi dari `terima_*` (`bagianBawaanUser()`), masih bisa
+  diubah. User tercentang lebih dulu kalau `BELUM` **dan** menerima minimal
+  satu bagian yang tersedia. Body POST `kirim-hasil` menerima
+  `bagian: Record<userId, BagianHasil[]>` — tidak disebut = bawaan user.
+- Massal (`KirimHasilMassal`) memakai `terima_*` apa adanya, tanpa matriks;
+  `rencanaKirimMassal(kandidat, userIds, terima)` menghitung "ada yang baru" di
+  dalam irisan tersedia × diterima. Aturan "dilewati = tidak ada yang BARU"
+  tidak berubah.
+- `bagianSudahSampai()` menerima `izin`: bagian di luar izin **tidak pernah**
+  terhitung sampai — kalau terhitung, user yang baru diizinkan membaca psikotes
+  dilewati sebagai "sudah menerima semuanya".
+- Waktu tiap bagian disusun `waktuBagianDari()` / `bahanHasilDari()` di
+  `hasil-link.ts`, satu tempat untuk jalur per kandidat DAN massal; screening
+  dibaca lewat satu select `SCREENING_UNTUK_HASIL` (Prisma tidak bisa memilih
+  relasi yang sama dua kali).
+
+**Prescreening ke user** ikut tautan per SESI yang sudah ada — jadi baru bisa
+dikirim setelah sesi tes ada; kandidat yang gugur di prescreening tidak pernah
+sampai ke user. Tab "Prescreening" di `/u/` berisi **keputusan, sikap SoW, dan
+tanggalnya saja**, untuk kedua mode (WA: `sowDicatat`; aplikasi: status tautan
+ber-SoW). Select-nya `PRESCREENING_UNTUK_USER` (`satisfies`) dan **tidak memuat
+`catatanTinjauan`, peninjau, maupun `jawaban`**. Jawaban prescreening mode
+aplikasi TIDAK ikut. Formulir data diri tetap tidak pernah ikut.
+
+#### `PaketTahap.sow` dibuang
+
+Bidangnya diisi dari `naskahId` dan **tidak dibaca siapa pun** untuk tab,
+lewati, maupun gerbang — SoW bukan syarat apa pun (bagian 4.5). Bidang bernama
+"sow" yang diisi dari pustaka menunggu dibaca orang berikutnya yang mengira SoW
+masih syarat. Uji "ber-SoW tanpa prescreening → Psikotes" dan "SoW bukan syarat
+psikotes" tetap di `cek:tahap`. Jangan kembalikan bidangnya.
+
+#### Belum di lingkup ini
+
+Halaman Template pesan → Prescreening (WA) masih kotak keterangan (Tahap H3):
+template `PRESCREENING_WA` masih ditulis lewat jendela kirim prescreening.
+Izin akses tetap `requireHrd()`.
 
 ### Progress rekrutmen: tab mengikuti urutan proses (22 Agustus 2026)
 

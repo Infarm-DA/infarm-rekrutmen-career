@@ -74,6 +74,9 @@ export async function POST(req: Request) {
   // adalah baris yang namanya tidak bisa dihitung ulang.
   const posisi = await prisma.position.create({
     data: { name: nama, slug, jabatan, posisi: posisiBersih },
+    // Sempit dengan sengaja: baris penuh membawa seluruh kolom ke browser,
+    // termasuk anggaran gaji (Tahap H2). Layar cuma membaca id-nya.
+    select: { id: true, name: true },
   });
   return NextResponse.json({ ok: true, posisi });
 }

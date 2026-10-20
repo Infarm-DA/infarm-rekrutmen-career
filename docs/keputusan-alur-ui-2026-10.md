@@ -338,6 +338,26 @@ digabung jadi **Psikotes**. Alamat lama tetap bisa dibuka (dialihkan).
   "perjalanan pelamar lowongan ini".
 - Dokumen: pustaka prescreening (dengan pratinjau teks `{{pertanyaan}}`), tes teknis,
   formulir data diri. SoW lewat aplikasi tidak dipakai (tidak dihapus).
+- **Dibangun Tahap H2 (23 Okt 2026).** Yang ditetapkan saat membangunnya, dan selisih
+  dengan mockup:
+  - Rincian lowongan berupa **halaman** `/hrd/pengaturan-lowongan/[id]`, menggantikan
+    jendela Rincian lama **dan** sub-tab Pemetaan lowongan (dibuang). Tab Dokumen jadi
+    satu tingkat.
+  - **"Terima hasil" = izin per bagian**: bagian yang dicentang saat mengirim disimpan di
+    tautan hasil, dan halaman user hanya menampilkan itu. Tautan lama tetap psikotes +
+    tes teknis. User lama: ikut interview **ya**, terima psikotes & tes teknis **ya**,
+    terima prescreening **tidak** — sama dengan perilaku sebelumnya.
+  - **Hasil prescreening ke user** ikut tautan hasil per sesi tes, jadi baru bisa dikirim
+    setelah link psikotes dibuat. Isinya keputusan + sikap SoW + tanggal saja (kedua
+    mode); catatan HRD dan jawaban tidak pernah ikut.
+  - "Ikut interview" mengisi tamu undangan untuk jadwal **pertama** saja.
+  - Mockup PL-Rincian hanya punya kotak tautan SoW; lowongan **mode aplikasi** tetap
+    memilih SoW dari pustaka di Rincian (tanpa itu pilihannya tidak bisa diubah di
+    mana pun).
+  - Pratinjau `{{pertanyaan}}` memakai `teksPertanyaanWa()` (`screening.ts`) — penyusun
+    yang sama dengan pesan sungguhan; `prescreening-wa.ts` khusus server.
+  - Daftar departemen berangkat **kosong** (contoh di mockup bukan data). Gabungkan dan
+    Hapus tetap ada di kartu lowongan walau tidak tergambar di mockup.
 
 **Template pesan** — jenis: Prescreening (WA) · Undangan psikotes · Undangan interview ·
 Tidak lolos.

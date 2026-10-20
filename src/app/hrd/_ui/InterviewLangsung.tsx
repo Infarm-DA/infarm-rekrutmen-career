@@ -36,7 +36,7 @@ type Bahan = {
   posisi: string | null;
   adaLowongan: boolean;
   sudahPunyaSesi: boolean;
-  users: { id: string; nama: string; email: string; peran: string | null }[];
+  users: { id: string; nama: string; email: string; peran: string | null; ikutInterview: boolean }[];
   smtpSiap: boolean;
 };
 
@@ -75,9 +75,10 @@ export default function InterviewLangsung({
         return;
       }
       setBahan(d);
-      // Semua user tercentang lebih dulu — keputusan HRD; yang tidak ikut
-      // interview dihapus centangnya.
-      setUserIds(d.users.map((u) => u.id));
+      // Tercentang lebih dulu: user yang bertanda "ikut interview" di Rincian
+      // lowongan (Tahap H2). Bawaan migrasinya `true` untuk semua user lama,
+      // jadi hasilnya sama dengan "semua tercentang" yang diputuskan HRD dulu.
+      setUserIds(d.users.filter((u) => u.ikutInterview).map((u) => u.id));
       setTelepon(d.telepon ?? '');
     })();
     return () => {
@@ -208,7 +209,7 @@ export default function InterviewLangsung({
             </legend>
             {bahan.users.length === 0 ? (
               <p className="text-meta text-tinta-redup">
-                Lowongan ini belum punya user. Tambahkan di halaman Lowongan → Rincian. Jadwal tetap
+                Lowongan ini belum punya user. Tambahkan di Pengaturan lowongan → Rincian. Jadwal tetap
                 bisa disimpan tanpa email ke user.
               </p>
             ) : (

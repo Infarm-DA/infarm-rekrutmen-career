@@ -77,7 +77,7 @@ export default function IsiJawabanScreening({
         {pertanyaan.length === 0 ? (
           <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-600">
             Kandidat ini <strong>tidak diberi ujian tulis</strong>. Lowongannya memang tidak
-            memasang ujian di tab Pemetaan lowongan saat tautannya diterbitkan.
+            memasang tes teknis di Rincian lowongan saat tautannya diterbitkan.
           </p>
         ) : (
           <KartuJawaban baris={b} pertanyaan={pertanyaan} />

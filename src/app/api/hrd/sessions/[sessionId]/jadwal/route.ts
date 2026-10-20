@@ -33,6 +33,7 @@ const isiJadwal = {
   interviewNote: true,
   interviewGuests: true,
   interviewSentAt: true,
+  positionId: true,
   candidate: { select: { fullName: true, email: true } },
   position: { select: { name: true, jabatan: true, posisi: true } },
   /**
@@ -67,6 +68,27 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
   });
   if (!sesi) return NextResponse.json({ message: 'Sesi tidak ditemukan.' }, { status: 404 });
 
+  /**
+   * Tamu bawaan untuk jadwal PERTAMA (Tahap H2): user lowongan yang bertanda
+   * "ikut interview" di Rincian lowongan. Hanya kalau belum pernah dijadwalkan
+   * DAN belum ada tamu yang tersimpan — jadwal yang sudah ada tetap memakai
+   * tamunya sendiri, supaya mengubah pengaturan lowongan tidak menggeser undangan
+   * yang sudah dipegang orang. Batas 10 tamu di route POST tetap berlaku.
+   */
+  const tamuBawaan =
+    !sesi.interviewAt && sesi.positionId
+      ? sesi.interviewGuests.length > 0
+        ? sesi.interviewGuests
+        : (
+            await prisma.positionUser.findMany({
+              where: { positionId: sesi.positionId, isActive: true, ikutInterview: true },
+              orderBy: { nama: 'asc' },
+              select: { email: true },
+              take: 10,
+            })
+          ).map((u) => u.email)
+      : [];
+
   return NextResponse.json({
     ok: true,
     jadwal: {
@@ -96,6 +118,7 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
             expiresAt: sesi.applications[0].screenings[0].expiresAt.toISOString(),
           }
         : null,
+      tamuBawaan,
       tersimpan: sesi.interviewAt
         ? {
             mulai: untukKotakIsian(sesi.interviewAt),

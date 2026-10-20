@@ -8,6 +8,8 @@
  * Kemurnian itulah yang membuat `npm run cek:lowongan` bisa mengujinya.
  */
 
+import { bacaRupiah, tulisRupiah } from './screening';
+
 // ============================================================
 // JENJANG JABATAN
 // ============================================================
@@ -309,3 +311,75 @@ export function susunPaket(kodeUrut: string[]): ButirPaket[] {
  * Bukan cuid, jadi tidak mungkin bertabrakan dengan id lowongan mana pun.
  */
 export const POSISI_BELUM_DIPETAKAN = 'belum-dipetakan';
+
+// ============================================================
+// ANGGARAN GAJI (Tahap H2, 23 Oktober 2026) — HANYA HRD
+// ============================================================
+
+/**
+ * Batas atas anggaran per bulan. Lebih rendah dari `BATAS_RUPIAH` karena
+ * kolomnya `INTEGER` Postgres (paling besar ±2,1 miliar) — angka yang lolos
+ * pemeriksaan lalu ditolak database muncul sebagai "gagal menyimpan" tanpa
+ * keterangan apa pun.
+ */
+export const BATAS_ANGGARAN = 1_000_000_000;
+
+export type HasilAnggaran =
+  | { ok: true; min: number | null; max: number | null }
+  | { ok: false; alasan: string };
+
+/**
+ * Membaca dua kotak anggaran (min, maks) yang diketik HRD.
+ *
+ * Boleh kosong keduanya, boleh salah satu saja — "paling banyak 5 juta" adalah
+ * anggaran yang sah. Angka dibaca `bacaRupiah()`, pembaca yang sama dengan
+ * jawaban gaji kandidat, bukan aturan kedua. Min yang lebih besar dari maks
+ * DITOLAK, bukan ditukar diam-diam: yang keliru mengisi tidak akan pernah tahu
+ * angkanya berubah.
+ */
+export function bacaAnggaran(min: string, max: string): HasilAnggaran {
+  const baca = (teks: string, sebutan: string): number | null | string => {
+    if (teks.trim() === '') return null;
+    const n = bacaRupiah(teks);
+    if (n === null) return `Anggaran ${sebutan} tidak terbaca. Tulis angka bulat, mis. 3.500.000.`;
+    if (n > BATAS_ANGGARAN) return `Anggaran ${sebutan} terlalu besar — periksa jumlah nolnya.`;
+    return n;
+  };
+  const a = baca(min, 'minimum');
+  if (typeof a === 'string') return { ok: false, alasan: a };
+  const b = baca(max, 'maksimum');
+  if (typeof b === 'string') return { ok: false, alasan: b };
+  if (a !== null && b !== null && a > b) {
+    return { ok: false, alasan: 'Anggaran minimum lebih besar dari maksimum.' };
+  }
+  return { ok: true, min: a, max: b };
+}
+
+/**
+ * Sebutan ringkas anggaran di kartu lowongan: "Rp3–3,5 jt", "≥ Rp3 jt",
+ * "≤ Rp5 jt", atau null kalau tidak diisi.
+ */
+export function sebutanAnggaran(min: number | null, max: number | null): string | null {
+  const jt = (n: number) => {
+    // Hanya kalau bisa ditulis tanpa membulatkan (kelipatan 100 ribu): sebutan
+    // "Rp3,4 jt" untuk 3.450.000 adalah angka yang tidak pernah diketik siapa pun.
+    if (n % 100_000 === 0) {
+      const v = n / 1_000_000;
+      return v.toLocaleString('id-ID', { maximumFractionDigits: 1 });
+    }
+    return null;
+  };
+  const tulis = (n: number) => {
+    const j = jt(n);
+    return j !== null ? `Rp${j} jt` : tulisRupiah(n);
+  };
+  if (min !== null && max !== null) {
+    const a = jt(min);
+    const b = jt(max);
+    if (a !== null && b !== null) return min === max ? `Rp${a} jt` : `Rp${a}–${b} jt`;
+    return `${tulisRupiah(min)} – ${tulisRupiah(max)}`;
+  }
+  if (min !== null) return `≥ ${tulis(min)}`;
+  if (max !== null) return `≤ ${tulis(max)}`;
+  return null;
+}

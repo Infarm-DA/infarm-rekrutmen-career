@@ -312,7 +312,7 @@ export default function NaskahManager({
     const lowongan = Array.isArray(out.lowongan) ? (out.lowongan as string[]) : [];
     setKabar(
       (out.cara === 'ARSIP'
-        ? `"${out.judul}" dikeluarkan dari pustaka. ${out.dipakaiKandidat} kandidat sudah menyetujuinya, jadi naskahnya TIDAK dihapus — jawaban mereka tetap bisa dibuka seperti semula. Yang hilang hanya tempatnya di daftar ini dan di halaman Lowongan.`
+        ? `"${out.judul}" dikeluarkan dari pustaka. ${out.dipakaiKandidat} kandidat sudah menyetujuinya, jadi naskahnya TIDAK dihapus — jawaban mereka tetap bisa dibuka seperti semula. Yang hilang hanya tempatnya di daftar ini dan di Rincian lowongan.`
         : `"${out.judul}" dihapus beserta ${out.versi} versinya. Belum ada kandidat yang menyetujuinya, jadi tidak ada yang hilang.`) +
         (lowongan.length > 0
           ? ` Dilepaskan dari ${lowongan.length} lowongan: ${lowongan.join(', ')} — lowongan itu sekarang tanpa naskah, dan tautan screening-nya belum bisa diterbitkan sampai dipilihkan naskah lain.`
@@ -978,7 +978,7 @@ export default function NaskahManager({
             <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-meta text-zinc-600">
               Yang dibuat di sini masih <strong>draf</strong>: belum bisa dibuka kandidat mana pun,
               dan belum terpasang di lowongan mana pun. Keduanya butuh langkah tersendiri —
-              Terbitkan di sini, lalu pilih naskahnya di halaman Lowongan.
+              Terbitkan di sini, lalu pilih naskahnya di Rincian lowongan.
             </p>
 
             <KakiModal diDalamIsi>
@@ -1105,7 +1105,7 @@ function Pratinjau({
     <div className="bg-brand-25 px-5 py-6">
       <p className="mb-4 text-label font-semibold uppercase tracking-label text-soil">
         Pratinjau — kotaknya tidak bisa diisi di sini. Pertanyaan tambahan datang dari form yang
-        dipilih di halaman Lowongan.
+        dipilih di Rincian lowongan.
       </p>
 
       <div className="mx-auto max-w-2xl space-y-5 rounded-xl border border-zinc-100 bg-white p-6 shadow-kartu">

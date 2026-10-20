@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiAdminUser, getApiHrdUser } from '@/lib/guards';
@@ -8,7 +9,7 @@ import {
   simpanPaketLowongan,
   slugPosisi,
 } from '@/lib/posisi';
-import { namaLowongan, periksaRentang, rapikanJabatan } from '@/lib/lowongan';
+import { BATAS_ANGGARAN, namaLowongan, periksaRentang, rapikanJabatan } from '@/lib/lowongan';
 import { bacaTautanSow } from '@/lib/sow';
 import { simpanPaketScreening } from '@/lib/screening-paket';
 import { ScreeningError } from '@/lib/screening-store';
@@ -33,6 +34,27 @@ function atauNull(nilai: string | null): string | null {
   const bersih = (nilai ?? '').trim().replace(/\s+/g, ' ');
   return bersih === '' ? null : bersih;
 }
+
+/**
+ * Kolom lowongan yang boleh dikembalikan ke browser.
+ *
+ * SEMPIT dengan sengaja (Tahap H2): `update`/`findUnique` tanpa `select`
+ * membawa seluruh kolom, termasuk anggaran gaji — dan respons route ini
+ * dibaca layar mana pun yang memanggilnya. Anggaran hanya boleh dibaca dari
+ * kueri yang memang menampilkannya ke HRD.
+ */
+const RINGKAS = { id: true, name: true, isActive: true } satisfies Prisma.PositionSelect;
+
+/** Angka anggaran: rupiah bulat, muat di kolom INTEGER. */
+const anggaran = z.number().int().min(0).max(BATAS_ANGGARAN).nullish();
+
+/** Pengaturan per user peminta (Tahap H2). Tidak disebut = jangan disentuh. */
+const aturUser = {
+  ikutInterview: z.boolean().optional(),
+  terimaPrescreening: z.boolean().optional(),
+  terimaPsikotes: z.boolean().optional(),
+  terimaUjian: z.boolean().optional(),
+};
 
 /**
  * `RENAME` DIBUANG 31 Agustus 2026.
@@ -75,6 +97,13 @@ const schema = z.discriminatedUnion('action', [
      * Isinya dibaca ulang `bacaTautanSow()` — bukan dipercaya.
      */
     sowUrl: z.string().max(2000).nullish(),
+    /**
+     * Departemen & anggaran gaji (Tahap H2). `nullish` dengan alasan yang sama
+     * dengan `sowUrl`: tidak disebut = jangan disentuh.
+     */
+    departemenId: z.string().min(1).max(60).nullish(),
+    anggaranMin: anggaran,
+    anggaranMax: anggaran,
   }),
   /** Paket tes. Daftar kode, URUT sesuai urutan pengerjaan. */
   z.object({
@@ -129,13 +158,39 @@ const schema = z.discriminatedUnion('action', [
     nama: z.string().trim().min(2).max(120),
     email: z.string().trim().email().max(200),
     peran: z.string().trim().max(120).optional(),
+    ...aturUser,
   }),
   z.object({
     action: z.literal('USER_AKTIF'),
     userId: z.string().min(1).max(60),
     aktif: z.boolean(),
   }),
+  /**
+   * "Ikut interview" & "Terima hasil" per user (Tahap H2). Disimpan per centang,
+   * langsung, bukan menunggu tombol Simpan halaman: pengaturan ini milik
+   * orangnya, bukan draf pemetaan lowongan.
+   */
+  z.object({
+    action: z.literal('USER_ATUR'),
+    userId: z.string().min(1).max(60),
+    ...aturUser,
+  }),
 ]);
+
+/** Membuang bidang yang tidak disebut, supaya `update` tidak menyentuhnya. */
+function bidangAturUser(b: {
+  ikutInterview?: boolean;
+  terimaPrescreening?: boolean;
+  terimaPsikotes?: boolean;
+  terimaUjian?: boolean;
+}) {
+  return {
+    ...(b.ikutInterview !== undefined ? { ikutInterview: b.ikutInterview } : {}),
+    ...(b.terimaPrescreening !== undefined ? { terimaPrescreening: b.terimaPrescreening } : {}),
+    ...(b.terimaPsikotes !== undefined ? { terimaPsikotes: b.terimaPsikotes } : {}),
+    ...(b.terimaUjian !== undefined ? { terimaUjian: b.terimaUjian } : {}),
+  };
+}
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   const parsed = schema.safeParse(await req.json().catch(() => null));
@@ -146,7 +201,10 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     body.action === 'GABUNG' ? await getApiAdminUser() : await getApiHrdUser();
   if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
 
-  const posisi = await prisma.position.findUnique({ where: { id: params.id } });
+  const posisi = await prisma.position.findUnique({
+    where: { id: params.id },
+    select: { id: true, name: true, anggaranMin: true, anggaranMax: true },
+  });
   if (!posisi) return NextResponse.json({ message: 'Lowongan tidak ditemukan.' }, { status: 404 });
 
   try {
@@ -155,6 +213,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         const out = await prisma.position.update({
           where: { id: posisi.id },
           data: { isActive: body.aktif },
+          select: RINGKAS,
         });
         return NextResponse.json({ ok: true, posisi: out });
       }
@@ -193,6 +252,25 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           const sow = bacaTautanSow(body.sowUrl);
           if (!sow.ok) return NextResponse.json({ message: sow.alasan }, { status: 400 });
           sowUrl = sow.nilai;
+        }
+
+        // Anggaran: yang tidak disebut tetap nilai lamanya, jadi urutannya
+        // dibandingkan terhadap nilai AKHIR — bukan hanya terhadap yang dikirim.
+        const minAkhir = body.anggaranMin === undefined ? posisi.anggaranMin : body.anggaranMin;
+        const maxAkhir = body.anggaranMax === undefined ? posisi.anggaranMax : body.anggaranMax;
+        if (minAkhir !== null && maxAkhir !== null && minAkhir > maxAkhir) {
+          return NextResponse.json(
+            { message: 'Anggaran minimum lebih besar dari maksimum.' },
+            { status: 400 },
+          );
+        }
+
+        if (body.departemenId) {
+          const dep = await prisma.departemen.findUnique({
+            where: { id: body.departemenId },
+            select: { id: true },
+          });
+          if (!dep) return NextResponse.json({ message: 'Departemen itu tidak ada.' }, { status: 400 });
         }
 
         /**
@@ -247,8 +325,12 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             closeAt,
             kuota: body.kuota,
             ...(sowUrl !== undefined ? { sowUrl } : {}),
+            ...(body.departemenId !== undefined ? { departemenId: body.departemenId } : {}),
+            ...(body.anggaranMin !== undefined ? { anggaranMin: body.anggaranMin } : {}),
+            ...(body.anggaranMax !== undefined ? { anggaranMax: body.anggaranMax } : {}),
             ...(gantiNama ?? {}),
           },
+          select: RINGKAS,
         });
         return NextResponse.json({
           ok: true,
@@ -285,7 +367,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
              */
             await prisma.positionUser.update({
               where: { id: sudahAda.id },
-              data: { isActive: true, nama: body.nama, peran: body.peran || null },
+              data: { isActive: true, nama: body.nama, peran: body.peran || null, ...bidangAturUser(body) },
             });
             return NextResponse.json({ ok: true, dihidupkanLagi: true });
           }
@@ -301,6 +383,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             nama: body.nama,
             email,
             peran: body.peran || null,
+            ...bidangAturUser(body),
             createdById: user.id,
           },
           select: { id: true, nama: true, email: true, peran: true },
@@ -331,11 +414,31 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         return NextResponse.json({ ok: true });
       }
 
+      case 'USER_ATUR': {
+        // Dijaga sama dengan USER_AKTIF: id user dari lowongan lain ditolak,
+        // walau datang lewat route lowongan ini.
+        const sasaran = await prisma.positionUser.findUnique({
+          where: { id: body.userId },
+          select: { id: true, positionId: true },
+        });
+        if (!sasaran || sasaran.positionId !== posisi.id) {
+          return NextResponse.json(
+            { message: 'User itu bukan bagian dari lowongan ini.' },
+            { status: 404 },
+          );
+        }
+        const data = bidangAturUser(body);
+        if (Object.keys(data).length === 0) return NextResponse.json({ ok: true });
+        await prisma.positionUser.update({ where: { id: sasaran.id }, data, select: { id: true } });
+        return NextResponse.json({ ok: true });
+      }
+
       case 'SCREENING': {
         if (body.modePrescreening) {
           await prisma.position.update({
             where: { id: posisi.id },
             data: { modePrescreening: body.modePrescreening },
+            select: { id: true },
           });
         }
         const hasil = await simpanPaketScreening(posisi.id, {

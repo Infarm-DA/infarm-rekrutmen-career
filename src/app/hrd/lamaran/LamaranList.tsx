@@ -926,7 +926,7 @@ export default function LamaranList({
       return {
         codes: paket,
         catatan:
-          `Paket tes lowongan “${posisi.trim()}”. Diatur di halaman Lowongan; ` +
+          `Paket tes lowongan “${posisi.trim()}”. Diatur di Rincian lowongan; ` +
           'masih boleh diubah untuk kandidat ini.',
       };
     }

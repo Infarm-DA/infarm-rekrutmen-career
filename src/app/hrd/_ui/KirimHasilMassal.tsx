@@ -6,9 +6,11 @@ import KonfirmasiKirim from './KonfirmasiKirim';
 import {
   MAX_HARI,
   MIN_HARI,
+  LABEL_BAGIAN_PENDEK,
   periksaHari,
   rencanaKirimMassal,
   type KandidatMassal,
+  type TerimaHasil,
 } from '@/lib/hasil-user';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
@@ -50,7 +52,7 @@ import { KELAS_ISIAN } from './Isian';
  * `CLAUDE.md`.
  */
 
-type UserBaris = { id: string; nama: string; email: string; peran: string | null };
+type UserBaris = { id: string; nama: string; email: string; peran: string | null } & TerimaHasil;
 
 type Ringkasan = {
   lowongan: string | null;
@@ -121,7 +123,16 @@ export default function KirimHasilMassal({
    * layar dan server benar-benar membaca kode yang sama.
    */
   const rencana = useMemo(
-    () => (ringkasan ? rencanaKirimMassal(ringkasan.kandidat, pilihUser) : null),
+    () =>
+      ringkasan
+        ? rencanaKirimMassal(
+            ringkasan.kandidat,
+            pilihUser,
+            // Massal memakai "Terima hasil" tiap user apa adanya, tanpa matriks
+            // per kandidat (Tahap H2). Pengecualian dikirim dari Tinjau hasil.
+            Object.fromEntries(ringkasan.users.map((u) => [u.id, u])),
+          )
+        : null,
     [ringkasan, pilihUser],
   );
 
@@ -142,7 +153,7 @@ export default function KirimHasilMassal({
       const res = await fetch(`/api/hrd/sessions/${k.sessionId}/kirim-hasil`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userIds: k.userIds, hari }),
+        body: JSON.stringify({ userIds: k.userIds, hari, bagian: k.bagian }),
       });
       const json = (await res.json().catch(() => ({}))) as {
         message?: string;
@@ -224,7 +235,7 @@ export default function KirimHasilMassal({
                 {ringkasan.users.length === 0 ? (
                   <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
                     Lowongan ini belum punya daftar user. Tambahkan di{' '}
-                    <strong>Lowongan → Rincian</strong> lebih dulu — tanpa itu tidak ada yang bisa
+                    <strong>Pengaturan lowongan → Rincian</strong> lebih dulu — tanpa itu tidak ada yang bisa
                     dikirimi hasilnya.
                   </p>
                 ) : (
@@ -253,6 +264,17 @@ export default function KirimHasilMassal({
                               ) : null}
                               <br />
                               <span className="text-tinta-redup">{u.email}</span>
+                              <br />
+                              <span className="text-label text-tinta-redup">
+                                Terima hasil:{' '}
+                                {(
+                                  [
+                                    u.terimaPrescreening && LABEL_BAGIAN_PENDEK.PRESCREENING,
+                                    u.terimaPsikotes && LABEL_BAGIAN_PENDEK.PSIKOTES,
+                                    u.terimaUjian && LABEL_BAGIAN_PENDEK.UJIAN,
+                                  ].filter(Boolean) as string[]
+                                ).join(', ') || 'tidak ada'}
+                              </span>
                             </span>
                           </label>
                         </li>
@@ -271,9 +293,20 @@ export default function KirimHasilMassal({
                       <strong>{rencana.jumlahSurat} surat</strong>
                     </p>
                     {rencana.kirim.length > 0 && (
-                      <p className="mt-1 text-label leading-relaxed text-zinc-600">
-                        {rencana.kirim.map((k) => k.nama).join(', ')}
-                      </p>
+                      <ul className="mt-1 space-y-0.5">
+                        {rencana.kirim.map((k) => (
+                          <li key={k.sessionId} className="text-label leading-relaxed text-zinc-600">
+                            <strong>{k.nama}</strong> —{' '}
+                            {k.userIds
+                              .map((id) => {
+                                const u = ringkasan?.users.find((x) => x.id === id);
+                                const b = (k.bagian[id] ?? []).map((x) => LABEL_BAGIAN_PENDEK[x]).join(', ');
+                                return `${u?.nama ?? id} (${b})`;
+                              })
+                              .join(' · ')}
+                          </li>
+                        ))}
+                      </ul>
                     )}
 
                     {rencana.dilewati.length > 0 && (
