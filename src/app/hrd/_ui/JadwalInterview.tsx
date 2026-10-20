@@ -56,7 +56,7 @@ export type JadwalSesi = {
 const DURASI = [30, 45, 60, 90, 120] as const;
 
 const judulKecil = 'text-label font-semibold uppercase tracking-label text-soil';
-const labelIsian = 'block text-label font-semibold uppercase tracking-wider text-zinc-500';
+const labelIsian = 'block text-label font-semibold uppercase tracking-label text-soil';
 const kotak =
   'mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-isi outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300';
 
@@ -197,7 +197,7 @@ export default function JadwalInterview({
             INTERVIEW). Ditampilkan di sini supaya sebabnya terbaca sebelum
             tombolnya ditekan, bukan sesudahnya. */}
         {!jadwal.bolehDijadwalkan && (
-          <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-isi text-amber-900">
+          <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
             Kandidat ini belum diputuskan lanjut interview, jadi jadwalnya belum bisa dibuat.
             Putuskan dulu lewat <strong>Tinjau hasil</strong> di tab “Tes selesai”.
           </p>
@@ -213,14 +213,14 @@ export default function JadwalInterview({
         )}
 
         {!jadwal.tujuan && (
-          <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-isi text-amber-900">
+          <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
             Kandidat ini tidak punya alamat email, jadi undangan tidak bisa dikirim. Jadwalnya tetap
             bisa disimpan sebagai catatan.
           </p>
         )}
 
         {!jadwal.smtpSiap && (
-          <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-isi text-amber-900">
+          <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
             Pengaturan pengiriman email belum diisi, jadi undangan tidak akan terkirim. Jadwalnya
             tetap tersimpan dan bisa dikirim ulang setelah pengaturannya lengkap.
           </p>
@@ -290,7 +290,7 @@ export default function JadwalInterview({
           />
           {/* Aplikasi tidak membuatkan tautan rapat sendiri — kalau dikira bisa,
               HRD mengirim undangan tanpa tempat sama sekali. */}
-          <span className="mt-1 block text-meta text-zinc-500">
+          <span className="mt-1 block text-meta text-tinta-redup">
             Tautan rapatnya dibuat sendiri lalu ditempel di sini; aplikasi tidak membuatkannya.
           </span>
         </div>
@@ -367,7 +367,7 @@ export default function JadwalInterview({
                   className={`mt-2 rounded-lg border p-2 text-meta ${
                     formSudahDijawab
                       ? 'border-brand-200 bg-brand-50 text-brand-800'
-                      : 'border-amber-300 bg-amber-50 text-amber-900'
+                      : 'border-amber-200 bg-amber-50 text-amber-900'
                   }`}
                 >
                   {formSudahDijawab ? (
@@ -395,7 +395,7 @@ export default function JadwalInterview({
                 />
                 <span>
                   Sertakan <strong>tautan form kandidat</strong> di undangan yang sama.
-                  <span className="mt-0.5 block text-meta text-zinc-500">
+                  <span className="mt-0.5 block text-meta text-tinta-redup">
                     Satu surat, satu tautan — bukan surat kedua. Dua surat untuk satu orang berarti
                     satu di antaranya pasti ada yang lupa dibuka.
                     {!kirim && ' Tidak bisa dicentang selama undangannya tidak dikirim.'}
@@ -442,7 +442,7 @@ export default function JadwalInterview({
           />
           <span>
             Kirim undangannya sekarang
-            <span className="block text-meta text-zinc-500">
+            <span className="block text-meta text-tinta-redup">
               Dimatikan berarti jadwalnya cuma tersimpan — kandidat belum tahu apa-apa.
             </span>
           </span>

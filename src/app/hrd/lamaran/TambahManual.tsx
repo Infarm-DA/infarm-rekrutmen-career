@@ -29,7 +29,8 @@ import {
 } from '@/lib/sumber-lamaran';
 import type { LowonganPilihan } from './LamaranList';
 import { kelasTombol } from '../_ui/Tombol';
-import { KELAS_ISIAN } from '../_ui/Isian';
+import { KELAS_ISIAN, KELAS_LABEL } from '../_ui/Isian';
+import { KELAS_PERINGATAN } from '../_ui/KotakPeringatan';
 
 /**
  * Mencatat lamaran satu per satu — dan, kalau perlu, langsung di tahap tempat
@@ -374,12 +375,12 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
 
   return (
     <div>
-      <p className="mb-4 text-isi text-zinc-500">
+      <p className="mb-4 text-isi text-tinta-redup">
         Untuk pelamar yang datanya tidak bisa ditarik otomatis. Hanya email yang wajib — sisanya
         boleh menyusul, kecuali kalau kandidatnya dimasukkan di tahap yang bukan awal.
       </p>
 
-      {error && <p className="mb-3 rounded bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
+      {error && <p className="mb-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
 
       {/**
        * "Masuk di tahap" ada di PALING ATAS (31 Agustus 2026).
@@ -392,10 +393,10 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
        * setelah diisi adalah formulir yang harus diulang dari atas.
        */}
       <div className="mb-5 rounded-xl border border-zinc-200 bg-zinc-50 p-4">
-        <p className="text-label font-semibold uppercase tracking-wide text-zinc-500">
+        <p className={KELAS_LABEL}>
           Masuk di tahap
         </p>
-        <p className="mt-1 text-meta text-zinc-500">
+        <p className="mt-1 text-meta text-tinta-redup">
           Untuk kandidat yang sudah diproses di luar aplikasi. Tahap sebelumnya dilewati, dan itu
           dicatat pada lamarannya.
         </p>
@@ -406,7 +407,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
               key={t.kunci}
               className={`cursor-pointer rounded-lg border p-3 text-meta transition ${
                 tahap === t.kunci
-                  ? 'border-brand-500 bg-white ring-1 ring-brand-500'
+                  ? 'border-brand-600 bg-brand-25 ring-1 ring-brand-600'
                   : 'border-zinc-200 bg-white hover:border-zinc-300'
               }`}
             >
@@ -418,16 +419,16 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
                   onChange={() => setTahap(t.kunci)}
                   className="accent-brand-600"
                 />
-                <span className="font-semibold text-zinc-800">{t.label}</span>
+                <span className="font-semibold text-tinta">{t.label}</span>
               </span>
-              <span className="mt-1 block pl-6 text-zinc-500">{t.keterangan}</span>
+              <span className="mt-1 block pl-6 text-tinta-redup">{t.keterangan}</span>
             </label>
           ))}
         </div>
 
-        <p className="mt-3 text-meta text-zinc-500">
+        <p className="mt-3 text-meta text-tinta-redup">
           Yang akan dijalankan:{' '}
-          <strong className="text-zinc-700">{langkahMasuk(tahap).join(' → ')}</strong>
+          <strong className="text-tinta">{langkahMasuk(tahap).join(' → ')}</strong>
           {tahap !== 'BELUM_SCREENING' && (
             <> · dicatat sebagai “{tahapIni.label}, tahap sebelumnya diproses di luar aplikasi”</>
           )}
@@ -485,7 +486,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
            */}
           {tahap === 'PSIKOTES' && lewat === 'WA' && isi.phone.trim() !== '' && (
             <p
-              className={`mt-1 text-meta ${nomorWa.ok ? 'text-brand-700' : 'text-amber-800'}`}
+              className={`mt-1 text-meta ${nomorWa.ok ? 'text-brand-800' : 'text-amber-800'}`}
             >
               {nomorWa.ok ? `Terbaca: ${nomorWa.tampil}` : nomorWa.alasan}
             </p>
@@ -652,10 +653,10 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
        */}
       {tahap === 'PSIKOTES' && (
         <div className="mt-6 rounded-xl border border-zinc-200 bg-zinc-50 p-4">
-          <p className="text-label font-semibold uppercase tracking-wide text-zinc-500">
+          <p className={KELAS_LABEL}>
             Pengiriman link tes
           </p>
-          <p className="mt-1 text-meta text-zinc-500">
+          <p className="mt-1 text-meta text-tinta-redup">
             Tesnya dibaca dari posisi yang dipilih di atas, tidak dicentang satu per satu — sama
             seperti tombol “Kirim link tes” di tab Lolos CV.
           </p>
@@ -665,7 +666,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
               HRD memeriksa paket lowongannya sudah benar. */}
           {dipilih && (
             <div className="mt-3 rounded-lg border border-zinc-200 bg-white p-3 text-meta">
-              <p className="font-semibold text-zinc-700">Tes yang akan dikirim</p>
+              <p className="font-semibold text-tinta">Tes yang akan dikirim</p>
               {dipilih.tes.length > 0 ? (
                 <ul className="mt-1 list-disc pl-5 text-zinc-600">
                   {dipilih.tes.map((t) => (
@@ -740,7 +741,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
       {tahap === 'PSIKOTES' && (
         <div className="mt-4 rounded-xl border border-zinc-200 bg-zinc-50 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-label font-semibold uppercase tracking-wide text-zinc-500">
+            <p className={KELAS_LABEL}>
               Pesan untuk kandidat
             </p>
             {/* Hanya muncul kalau memang ada yang disunting — tombol yang tidak
@@ -752,13 +753,13 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
                   setPesanSuntingan('');
                   setPerihalSuntingan('');
                 }}
-                className="rounded border border-zinc-300 bg-white px-2.5 py-1 text-label font-medium text-zinc-600"
+                className={kelasTombol('sekunder')}
               >
                 Kembalikan ke naskah bawaan
               </button>
             )}
           </div>
-          <p className="mt-1 text-meta text-zinc-500">
+          <p className="mt-1 text-meta text-tinta-redup">
             {lewat === 'EMAIL'
               ? 'Inilah yang benar-benar dikirim aplikasi. Silakan disunting seperlunya sebelum menekan Simpan.'
               : 'Naskah ini yang terbuka di WhatsApp Anda setelah link terbit. Masih bisa disunting lagi di sana sebelum ditekan kirim.'}
@@ -789,8 +790,8 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
           {/* Penanda dijelaskan sekali, di tempat ia dipakai. Keterangan yang
               ditaruh jauh dari kotaknya tidak dibaca siapa pun, dan yang
               menghapusnya baru tahu akibatnya dari kandidat yang diam. */}
-          <p className="mt-2 text-meta text-zinc-500">
-            Tulisan <code className="rounded bg-white px-1 font-mono">{PENANDA_LINK}</code> diganti
+          <p className="mt-2 text-meta text-tinta-redup">
+            Tulisan <code className="rounded bg-white px-1 font-mono text-tinta">{PENANDA_LINK}</code> diganti
             tautan tes yang sebenarnya saat dikirim — <strong>jangan dihapus</strong>. Nama, posisi,
             daftar tes, dan tanggal berlakunya sudah terisi dari isian di atas; kalau salah satunya
             diubah, naskah ini ikut menyesuaikan selama Anda belum menyuntingnya.
@@ -807,7 +808,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
       )}
 
       {duplikat && (
-        <div className="mt-4 rounded border border-amber-300 bg-amber-50 p-4 text-isi text-amber-900">
+        <div className={`mt-4 p-4 text-isi ${KELAS_PERINGATAN}`}>
           <p className="font-medium">{duplikat.pesan}</p>
           {/**
            * Dua jalan keluar, dan yang PERTAMA hampir selalu yang benar.
@@ -838,7 +839,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
                   <button
                     onClick={() => mintaSimpan({ pakaiLamaranId: d.id })}
                     disabled={busy}
-                    className="rounded bg-amber-600 px-3 py-1 text-meta font-medium text-white disabled:opacity-50"
+                    className={kelasTombol('utama')}
                   >
                     Pakai lamaran ini
                   </button>
@@ -853,7 +854,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
           <button
             onClick={() => mintaSimpan({ paksa: true })}
             disabled={busy}
-            className="mt-3 rounded border border-amber-500 bg-white px-4 py-1.5 text-isi font-medium text-amber-900 disabled:opacity-50"
+            className={kelasTombol('sekunder', 'kecil', 'mt-3')}
           >
             Buat lamaran baru terpisah
           </button>
@@ -875,7 +876,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
        * layar justru menyembunyikannya.
        */}
       <div className="mt-5 rounded-lg border border-zinc-200 bg-zinc-50 p-4">
-        <p className="text-label font-semibold uppercase tracking-wide text-zinc-500">
+        <p className={KELAS_LABEL}>
           Periksa lagi sebelum disimpan
         </p>
         <dl className="mt-2 grid gap-x-6 gap-y-1 text-meta sm:grid-cols-2">
@@ -893,7 +894,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
             nilai={TAHAP_MASUK.find((t) => t.kunci === tahap)?.label ?? ''}
           />
         </dl>
-        <p className="mt-3 text-meta text-zinc-500">
+        <p className="mt-3 text-meta text-tinta-redup">
           Salah ketik masih bisa dibetulkan sesudahnya — buka <strong>Rincian</strong> pada baris
           orangnya, lalu tekan <strong>Ubah data</strong>. Tidak perlu mencatat lamaran baru.
         </p>
@@ -920,7 +921,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
                 ? 'Simpan & siapkan pesan WhatsApp'
                 : 'Simpan & jalankan'}
         </button>
-        <button onClick={kosongkan} className="rounded border border-zinc-300 px-4 py-2 text-isi">
+        <button onClick={kosongkan} className={kelasTombol('sekunder', 'sedang')}>
           Kosongkan
         </button>
       </div>
@@ -939,15 +940,15 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
        * yang hendak dihapus tombol itu.
        */}
       {tahap === 'PSIKOTES' && lewat === 'WA' && (
-        <p className="mt-2 text-meta text-zinc-500">
-          Tombol <strong className="text-zinc-700">Buka WhatsApp</strong> muncul di layar
+        <p className="mt-2 text-meta text-tinta-redup">
+          Tombol <strong className="text-tinta">Buka WhatsApp</strong> muncul di layar
           berikutnya, setelah linknya terbit. Di sini tautannya memang belum ada — itulah yang
           diwakili tulisan <code className="rounded bg-zinc-100 px-1">{'{{link}}'}</code> pada
           naskah di atas.
         </p>
       )}
 
-      <p className="mt-3 text-meta text-zinc-400">
+      <p className="mt-3 text-meta text-tinta-redup">
         Berkas CV tidak diunggah ke sini. Simpan CV-nya di tempat biasa, lalu tempelkan tautannya di
         kolom “Link CV atau profil”.
       </p>
@@ -1030,10 +1031,10 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
   return (
     <div>
       <div
-        className={`rounded-lg border p-4 text-isi ${
+        className={`rounded-xl border p-4 text-isi ${
           hasil.langkahGagal
-            ? 'border-amber-300 bg-amber-50 text-amber-900'
-            : 'border-brand-500 bg-brand-50 text-brand-800'
+            ? 'border-amber-200 bg-amber-50 text-amber-900'
+            : 'border-brand-200 bg-brand-25 text-brand-800'
         }`}
       >
         <p className="font-semibold">
@@ -1064,14 +1065,14 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
        */}
       {hasil.link && (
         <div className="mt-4 rounded-lg border border-zinc-200 p-4">
-          <p className="text-label font-semibold uppercase tracking-wide text-zinc-500">
+          <p className={KELAS_LABEL}>
             Link tes
           </p>
-          <p className="mt-2 break-all rounded bg-zinc-50 p-2 font-mono text-meta text-zinc-700">
+          <p className="mt-2 break-all rounded-lg bg-zinc-50 p-2 font-mono text-meta text-tinta">
             {hasil.link}
           </p>
           {sampai && (
-            <p className="mt-1 text-meta text-zinc-500">
+            <p className="mt-1 text-meta text-tinta-redup">
               Berlaku sampai {sampaiTeks}. Kalau kedaluwarsa, sesinya bisa dibuka kembali dari tab
               Psikotes — tanpa membuat link baru, dan tanpa kandidat perlu menerima tautan lagi.
             </p>
@@ -1082,7 +1083,7 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
               onClick={() => {
                 void navigator.clipboard.writeText(hasil.link ?? '').then(() => setTersalin(true));
               }}
-              className="rounded border border-zinc-300 px-3 py-1.5 text-meta font-medium"
+              className={kelasTombol('sekunder')}
             >
               {tersalin ? 'Tersalin' : 'Salin link'}
             </button>
@@ -1103,7 +1104,7 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
           </div>
 
           {!nomor.ok && hasil.terkirim === null && (
-            <p className="mt-2 rounded border border-amber-200 bg-amber-50 p-2 text-meta text-amber-900">
+            <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2 text-meta text-amber-900">
               Nomornya tidak bisa dipakai: {nomor.alasan} Salin linknya dan kirim lewat jalur lain.
             </p>
           )}
@@ -1122,11 +1123,7 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
        */}
       <button
         onClick={tutup}
-        className={`mt-4 rounded px-5 py-2 text-isi font-medium ${
-          adaTombolWa
-            ? 'border border-zinc-300 bg-white text-zinc-700'
-            : 'bg-brand-600 text-white'
-        }`}
+        className={kelasTombol(adaTombolWa ? 'sekunder' : 'utama', 'besar', 'mt-4')}
       >
         {hasil.link ? 'Selesai — catat pelamar berikutnya' : 'Catat pelamar berikutnya'}
       </button>
@@ -1147,7 +1144,7 @@ function PeriksaBaris({
   const isi = nilai.trim();
   return (
     <div className="flex gap-2">
-      <dt className="shrink-0 text-zinc-500">{label}:</dt>
+      <dt className="shrink-0 text-tinta-redup">{label}:</dt>
       <dd className="min-w-0 break-words font-medium text-zinc-800">
         {isi === '' ? <span className="font-normal text-zinc-400">belum diisi</span> : isi}
         {catatan && <span className="ml-1 font-normal text-zinc-400">({catatan})</span>}
@@ -1174,7 +1171,7 @@ function Bidang({
         {wajib && <span className="text-status-critical"> *</span>}
       </label>
       {children}
-      {petunjuk && <p className="mt-1 text-meta text-zinc-500">{petunjuk}</p>}
+      {petunjuk && <p className="mt-1 text-meta text-tinta-redup">{petunjuk}</p>}
     </div>
   );
 }

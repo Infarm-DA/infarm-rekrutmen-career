@@ -62,16 +62,16 @@ export function DiscProfileCards({ profiles }: { profiles: LineProfile[] }) {
       {profiles.map((p) => {
         const panel = PANEL[p.line] ?? { title: `LINE ${p.line}`, self: p.self };
         return (
-          <article key={p.line} className="rounded-lg border border-zinc-200 bg-white p-4">
+          <article key={p.line} className="rounded-xl border border-zinc-100 bg-white shadow-kartu p-4">
             <header className="text-center">
-              <h3 className="text-sm font-bold tracking-wide text-zinc-900">{panel.title}</h3>
-              <p className="text-sm text-zinc-600">{panel.self}</p>
+              <h3 className="text-isi font-semibold text-tinta">{panel.title}</h3>
+              <p className="text-isi text-zinc-600">{panel.self}</p>
             </header>
 
             <ProfileChart scores={p.scores} label={`${panel.title} — ${panel.self}`} />
 
             <div className="mt-3 border-t border-zinc-100 pt-3">
-              <p className="text-xs uppercase tracking-wide text-zinc-500">
+              <p className="text-label font-semibold uppercase tracking-kolom text-tinta-redup">
                 {p.profileNumber !== null ? (
                   <>
                     No Profil {p.profileNumber}
@@ -81,10 +81,10 @@ export function DiscProfileCards({ profiles }: { profiles: LineProfile[] }) {
                   'Tidak ada rumus yang cocok'
                 )}
               </p>
-              <p className="text-base font-semibold">{p.personality ?? '—'}</p>
+              <p className="text-dasar font-semibold">{p.personality ?? '—'}</p>
 
               {p.details.length > 0 && (
-                <ul className="mt-2 space-y-1 text-sm text-zinc-700">
+                <ul className="mt-2 space-y-1 text-isi text-zinc-700">
                   {p.details.map((d, i) => (
                     <li key={i} className="flex gap-2">
                       <span className="text-zinc-400">•</span>
@@ -96,10 +96,10 @@ export function DiscProfileCards({ profiles }: { profiles: LineProfile[] }) {
 
               {p.professions && (
                 <details className="mt-3">
-                  <summary className="cursor-pointer text-xs font-medium text-zinc-500">
+                  <summary className="cursor-pointer text-meta font-medium text-tinta-redup">
                     Profesi yang sesuai
                   </summary>
-                  <p className="mt-1 text-xs leading-relaxed text-zinc-600">{p.professions}</p>
+                  <p className="mt-1 text-meta leading-relaxed text-zinc-600">{p.professions}</p>
                 </details>
               )}
             </div>

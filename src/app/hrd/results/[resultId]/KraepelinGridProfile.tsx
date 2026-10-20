@@ -157,9 +157,9 @@ export function KraepelinGridProfile({
   const interpretasi = interpretasiKraepelin(skorKetelitian, skorKecepatan);
 
   return (
-    <div className="rounded-lg border border-zinc-200 bg-white p-5">
-      <h2 className="text-sm font-semibold text-zinc-900">Hasil Kraepelin (bentuk kotak)</h2>
-      <p className="mt-1 text-xs text-zinc-500">
+    <div className="rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
+      <h2 className="text-isi font-semibold text-tinta">Hasil Kraepelin (bentuk kotak)</h2>
+      <p className="mt-1 text-meta text-tinta-redup">
         Menemukan dua angka bergaris bawah di antara pengecoh, lalu menjumlahkannya. Soal yang
         dilewati saat perpindahan bagian tidak dihitung benar maupun salah.
       </p>
@@ -192,7 +192,7 @@ export function KraepelinGridProfile({
       </div>
 
       {koreksiPindah && selisihPindah > 0 && (
-        <p className="mt-3 rounded border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+        <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
           <strong>
             Tombol PINDAH ditekan {jumlahPindah} kali dari {penandaSeharusnya ?? '?'} yang
             seharusnya.
@@ -208,19 +208,19 @@ export function KraepelinGridProfile({
           Tidak tampil kalau salah satu skor belum bisa ditentukan. */}
       {interpretasi ? (
         <div className="mt-4 rounded-lg border border-brand-300 bg-brand-50 p-4">
-          <p className="text-sm font-semibold text-brand-900">
+          <p className="text-isi font-semibold text-brand-800">
             {interpretasi.judul}{' '}
-            <span className="font-normal text-brand-700">
+            <span className="font-normal text-brand-800">
               · Ketelitian {interpretasi.ketelitian} &amp; Kecepatan {interpretasi.kecepatan}
             </span>
           </p>
-          <dl className="mt-2 space-y-2 text-sm leading-relaxed text-zinc-700">
+          <dl className="mt-2 space-y-2 text-isi leading-relaxed text-zinc-700">
             <BagianInterpretasi label="Profil umum" isi={interpretasi.profilUmum} />
             <BagianInterpretasi label="Pola kerja" isi={interpretasi.polaKerja} />
             <BagianInterpretasi label="Implikasi terhadap pekerjaan" isi={interpretasi.implikasi} />
             <BagianInterpretasi label="Rekomendasi untuk tim rekrutmen" isi={interpretasi.rekomendasi} />
           </dl>
-          <p className="mt-3 border-t border-brand-300/60 pt-2 text-xs leading-relaxed text-zinc-500">
+          <p className="mt-3 border-t border-brand-300/60 pt-2 text-meta leading-relaxed text-tinta-redup">
             <strong>Catatan penting:</strong> {CATATAN_KRAEPELIN}
           </p>
         </div>
@@ -230,11 +230,11 @@ export function KraepelinGridProfile({
           layar bisa disandingkan baris demi baris dengan berkas Excel mereka —
           tapi ketiganya TIDAK ikut menentukan nilai di aplikasi. */}
       <details className="mt-3">
-        <summary className="cursor-pointer text-xs text-zinc-500">
+        <summary className="cursor-pointer text-meta text-tinta-redup">
           Angka pembanding lembar kerja (tidak menentukan nilai)
         </summary>
         <div className="mt-2 overflow-x-auto">
-          <table className="w-full text-xs">
+          <table className="w-full text-meta">
             <tbody className="tabular-nums">
               <HitungBaris
                 label="Benar"
@@ -264,7 +264,7 @@ export function KraepelinGridProfile({
           </table>
         </div>
         {koreksiPindah ? (
-          <p className="mt-2 text-xs text-zinc-500">
+          <p className="mt-2 text-meta text-tinta-redup">
             Pada bentuk ini kandidat sendiri yang menekan PINDAH, jadi{' '}
             <strong>selisihnya IKUT menentukan nilai</strong>. Kekurangan memindahkan sebanyak itu
             dari benar ke salah — soal yang terjawab karena tidak menekan pindah memang tidak
@@ -274,7 +274,7 @@ export function KraepelinGridProfile({
           </p>
         ) : (
           <>
-            <p className="mt-2 text-xs text-zinc-500">
+            <p className="mt-2 text-meta text-tinta-redup">
               Tiga baris terakhir <strong>tidak menentukan nilai apa pun</strong> pada bentuk ini —
               ada di sini supaya bisa disandingkan dengan berkas Excel HRD. Pada tes manual,
               selisih pindah ikut menambah jumlah salah; pada bentuk perpindahan otomatis tidak,
@@ -282,7 +282,7 @@ export function KraepelinGridProfile({
               soal — dan sisa waktu tidak bisa dipakai apa-apa karena jawaban sebelumnya tidak
               bisa dikoreksi.
             </p>
-            <p className="mt-1 text-xs text-zinc-500">
+            <p className="mt-1 text-meta text-tinta-redup">
               Akibatnya, untuk angka mentah yang sama, <strong>nilai ketelitian di sini bisa
               berbeda dari hitungan Excel</strong>. Itu bukan salah hitung.
             </p>
@@ -296,7 +296,7 @@ export function KraepelinGridProfile({
           keterangan yang berlawanan di satu layar membuat keduanya berhenti
           dipercaya. */}
       {!koreksiPindah && selisihPindah > 0 ? (
-        <p className="mt-3 rounded border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-600">
+        <p className="mt-3 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-meta text-zinc-600">
           {soalTerakhir >= jumlahSoal ? (
             <>
               Kandidat menyelesaikan <strong>seluruh {jumlahSoal} soal</strong> sebelum waktunya
@@ -315,7 +315,7 @@ export function KraepelinGridProfile({
       ) : null}
 
       {skorKecepatan === null || skorKetelitian === null ? (
-        <p className="mt-3 rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+        <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
           Skor yang bertanda &quot;—&quot; belum bisa ditentukan karena tidak ada rentang norma
           yang cocok. Angkanya <strong>tidak</strong> dibulatkan ke rentang terdekat. Periksa{' '}
           <code>prisma/data/kraepelin-norma.csv</code> lalu import ulang.
@@ -341,7 +341,7 @@ export function KraepelinGridProfile({
        * layar kandidat, dan memang tidak dihitung apa-apa.
        */}
       {soalTerakhir > 0 && (
-        <p className="mt-2 text-xs text-zinc-500">
+        <p className="mt-2 text-meta text-tinta-redup">
           Berjalan sampai soal <strong className="text-zinc-700">{soalTerakhir}</strong> dari{' '}
           {jumlahSoal}; {soalTerakhir} − {jumlahPindah} penanda ={' '}
           <strong className="text-zinc-700">{dikerjakan}</strong> soal terjawab.
@@ -368,24 +368,24 @@ export function KraepelinGridProfile({
        */}
       {waktuPengerjaanDetik === undefined ? null : (
         <div className="mt-3 rounded-lg border border-zinc-200 bg-zinc-50 p-3">
-          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm">
+          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-isi">
             <span className="text-zinc-600">
               Lama mengerjakan{' '}
-              <strong className="text-zinc-900">{tulisDurasi(waktuPengerjaanDetik)}</strong>
+              <strong className="text-tinta">{tulisDurasi(waktuPengerjaanDetik)}</strong>
             </span>
             <span className="text-zinc-600">
               Seharusnya pindah{' '}
-              <strong className="text-zinc-900">{penandaSeharusnya ?? '—'}</strong> kali
+              <strong className="text-tinta">{penandaSeharusnya ?? '—'}</strong> kali
             </span>
             <span className="text-zinc-600">
-              PINDAH ditekan <strong className="text-zinc-900">{jumlahPindah}</strong> kali
+              PINDAH ditekan <strong className="text-tinta">{jumlahPindah}</strong> kali
             </span>
           </div>
           {/* Rumusnya ditulis apa adanya supaya bisa dihitung ulang di kepala:
               itulah gunanya baris ini ada. Tanpa rumusnya, HRD hanya bisa
               memercayai angkanya — dan yang tidak bisa dihitung ulang tidak bisa
               dibantah kalau suatu hari terasa keliru. */}
-          <p className="mt-1.5 text-xs text-zinc-500">
+          <p className="mt-1.5 text-meta text-tinta-redup">
             {kehabisanSoal
               ? `Seluruh soal habis sebelum waktunya, jadi pembandingnya mengikuti lamanya ia mengerjakan: ${waktuPengerjaanDetik} detik ÷ 15 detik, dibulatkan ke ATAS, lalu − 1 = ${penandaSeharusnya ?? '—'}. Dibulatkan ke atas karena setiap aba-aba yang sempat berbunyi sudah jadi kewajibannya; dikurangi satu karena aba-aba yang jatuh tepat saat pengerjaannya selesai tidak bisa ditekan.`
               : 'Waktunya habis, jadi pembandingnya sama dengan tes penuh: 480 detik ÷ 15 detik − 1 = 31.'}
@@ -395,10 +395,10 @@ export function KraepelinGridProfile({
 
       {adaGrafik ? (
         <>
-          <h3 className="mt-6 text-xs font-semibold uppercase tracking-wide text-zinc-500">
+          <h3 className="mt-6 text-label font-semibold uppercase tracking-label text-soil">
             Jumlah benar per bagian
           </h3>
-          <p className="mt-1 text-xs text-zinc-500">
+          <p className="mt-1 text-meta text-tinta-redup">
             Satu bagian = satu selang waktu antar perpindahan, panjangnya sama untuk semua
             kandidat. Yang dibaca bentuknya: naik di awal berarti pemanasan, turun di akhir
             berarti kelelahan, naik-turun tak beraturan berarti kurang stabil. Bagian ini{' '}
@@ -525,16 +525,16 @@ export function KraepelinGridProfile({
           <button
             type="button"
             onClick={() => setLihatTabel((v) => !v)}
-            className="mt-2 text-xs text-zinc-500 underline"
+            className="mt-2 text-meta text-tinta-redup underline"
           >
             {lihatTabel ? 'Sembunyikan tabel' : 'Lihat sebagai tabel'}
           </button>
 
           {lihatTabel ? (
             <div className="mt-2 overflow-x-auto">
-              <table className="w-full text-xs">
+              <table className="w-full text-meta">
                 <thead>
-                  <tr className="border-b border-zinc-200 text-left text-zinc-500">
+                  <tr className="border-b border-zinc-200 text-left text-tinta-redup">
                     <th className="py-1 pr-3 font-medium">Bagian</th>
                     <th className="py-1 pr-3 font-medium">Soal</th>
                     <th className="py-1 pr-3 text-right font-medium">Dikerjakan</th>
@@ -560,7 +560,7 @@ export function KraepelinGridProfile({
           ) : null}
         </>
       ) : (
-        <p className="mt-6 rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+        <p className="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
           Grafik per bagian tidak bisa dibuat: perpindahan baru terjadi{' '}
           {jumlahPindah === 0 ? 'nol kali' : `${jumlahPindah} kali`}, sedangkan grafik butuh minimal
           dua bagian. Karena perpindahan berjalan otomatis, ini biasanya berarti pengerjaannya
@@ -568,7 +568,7 @@ export function KraepelinGridProfile({
         </p>
       )}
 
-      <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-1 border-t border-zinc-200 pt-3 text-xs sm:grid-cols-3">
+      <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-1 border-t border-zinc-200 pt-3 text-meta sm:grid-cols-3">
         <Baris label="Soal tersedia" nilai={String(jumlahSoal)} />
         <Baris label="Soal terakhir dibuka" nilai={soalTerakhir > 0 ? String(soalTerakhir) : '—'} />
         <Baris label="Belum dibuka" nilai={String(belumDijawab)} />
@@ -580,7 +580,7 @@ export function KraepelinGridProfile({
         />
       </dl>
 
-      <p className="mt-4 rounded border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-600">
+      <p className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-meta text-zinc-600">
         {normaNama ? (
           <>
             Skor 1–7 berasal dari <strong>{normaNama}</strong> versi {normaVersi}. Batas rentangnya
@@ -616,11 +616,11 @@ function Skala({
 }) {
   const nilai = skor ?? 0;
   return (
-    <div className="rounded border border-zinc-200 p-3">
-      <p className="text-xs text-zinc-500">{label}</p>
-      <p className="mt-1 text-3xl font-semibold text-zinc-900">
+    <div className="rounded-lg border border-zinc-200 p-3">
+      <p className="text-meta text-tinta-redup">{label}</p>
+      <p className="mt-1 text-3xl font-semibold text-tinta">
         {skor === null ? '—' : skor}
-        {skor === null ? null : <span className="text-base font-normal text-zinc-400"> / 7</span>}
+        {skor === null ? null : <span className="text-dasar font-normal text-zinc-400"> / 7</span>}
       </p>
 
       <div className="mt-2 flex gap-1" aria-hidden="true">
@@ -633,8 +633,8 @@ function Skala({
         ))}
       </div>
 
-      <p className="mt-2 text-xs text-zinc-400">{dasar}</p>
-      <p className="text-xs text-zinc-400">7 = terbaik</p>
+      <p className="mt-2 text-meta text-tinta-redup">{dasar}</p>
+      <p className="text-meta text-tinta-redup">7 = terbaik</p>
     </div>
   );
 }
@@ -651,14 +651,14 @@ function Angka({
   besar?: boolean;
 }) {
   return (
-    <div className="rounded border border-zinc-200 p-3">
-      <p className="text-xs text-zinc-500">{label}</p>
+    <div className="rounded-lg border border-zinc-200 p-3">
+      <p className="text-meta text-tinta-redup">{label}</p>
       {/* Angka utama sengaja TANPA tabular-nums: bentuk proporsional lebih enak
           dibaca saat berdiri sendiri; tabular hanya untuk yang berjajar. */}
-      <p className={`mt-1 font-semibold text-zinc-900 ${besar ? 'text-2xl' : 'text-xl'}`}>
+      <p className={`mt-1 font-semibold text-tinta ${besar ? 'text-judul' : 'text-judul-modal'}`}>
         {nilai}
       </p>
-      {catatan ? <p className="mt-0.5 text-xs text-zinc-400">{catatan}</p> : null}
+      {catatan ? <p className="mt-0.5 text-meta text-tinta-redup">{catatan}</p> : null}
     </div>
   );
 }
@@ -676,10 +676,10 @@ function HitungBaris({
 }) {
   return (
     <tr className="border-b border-zinc-100">
-      <td className={`py-1 pr-3 ${tebal ? 'font-semibold text-zinc-900' : 'text-zinc-600'}`}>
+      <td className={`py-1 pr-3 ${tebal ? 'font-semibold text-tinta' : 'text-zinc-600'}`}>
         {label}
       </td>
-      <td className={`py-1 pr-4 text-right ${tebal ? 'font-semibold' : ''} text-zinc-900`}>
+      <td className={`py-1 pr-4 text-right ${tebal ? 'font-semibold' : ''} text-tinta`}>
         {nilai}
       </td>
       <td className="py-1 text-zinc-400">{rumus}</td>
@@ -690,7 +690,7 @@ function HitungBaris({
 function BagianInterpretasi({ label, isi }: { label: string; isi: string }) {
   return (
     <div>
-      <dt className="text-xs font-semibold uppercase tracking-wide text-brand-700">{label}</dt>
+      <dt className="text-meta font-semibold uppercase tracking-label text-brand-800">{label}</dt>
       <dd className="mt-0.5">{isi}</dd>
     </div>
   );
@@ -699,8 +699,8 @@ function BagianInterpretasi({ label, isi }: { label: string; isi: string }) {
 function Baris({ label, nilai }: { label: string; nilai: string }) {
   return (
     <div className="flex justify-between gap-3">
-      <dt className="text-zinc-500">{label}</dt>
-      <dd className="tabular-nums text-zinc-900">{nilai}</dd>
+      <dt className="text-tinta-redup">{label}</dt>
+      <dd className="tabular-nums text-tinta">{nilai}</dd>
     </div>
   );
 }

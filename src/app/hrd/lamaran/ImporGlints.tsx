@@ -3,7 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { kelasTombol } from '../_ui/Tombol';
 import { useState } from 'react';
-import { KELAS_ISIAN } from '../_ui/Isian';
+import { KELAS_ISIAN, KELAS_LABEL } from '../_ui/Isian';
+import { KELAS_TABEL } from '../_ui/Tabel';
 
 /**
  * Impor lamaran dari CSV Glints.
@@ -178,7 +179,7 @@ export function IsiGlints() {
   return (
     <div>
       <div className="mb-3">
-        <p className="text-isi text-zinc-500">
+        <p className="text-isi text-tinta-redup">
           Di dashboard Glints: pilih lowongan → <strong>Kelola Kandidat</strong> →{' '}
           <strong>Export CSV</strong>, lalu unggah berkasnya di sini. Glints tidak menyediakan
           API untuk employer, jadi langkah unduh-unggah ini memang manual.
@@ -190,8 +191,8 @@ export function IsiGlints() {
       </div>
 
       {hasil && (
-        <div className="mb-3 rounded border border-brand-500 bg-brand-50 p-4 text-isi">
-          <p className="font-medium text-brand-700">
+        <div className="mb-3 rounded-xl border border-brand-200 bg-brand-25 p-4 text-isi">
+          <p className="font-medium text-brand-800">
             {hasil.masuk} lamaran masuk · {hasil.dilewati} dilewati (sudah pernah diimpor)
           </p>
           {hasil.ditolak.length > 0 && (
@@ -215,14 +216,14 @@ export function IsiGlints() {
         type="file"
         accept=".csv,text/csv"
         onChange={pilihBerkas}
-        className="block w-full text-isi file:mr-3 file:rounded file:border-0 file:bg-zinc-100 file:px-4 file:py-2 file:text-isi file:font-medium"
+        className="block w-full text-isi file:mr-3 file:rounded-lg file:border file:border-zinc-300 file:bg-white file:px-3 file:py-[7px] file:text-isi file:font-medium file:text-tinta hover:file:bg-zinc-50"
       />
 
-      {error && <p className="mt-3 rounded bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
+      {error && <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
 
       {headers.length > 0 && (
         <>
-          <p className="mt-4 text-isi text-zinc-600">
+          <p className="mt-4 text-isi text-tinta-redup">
             {rows.length} baris terbaca. Cocokkan kolomnya di bawah — periksa pratinjaunya sebelum
             menyimpan.
           </p>
@@ -230,7 +231,7 @@ export function IsiGlints() {
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {TUJUAN.map((t) => (
               <div key={t.key}>
-                <label className="mb-1.5 block text-label font-semibold uppercase tracking-label text-soil" htmlFor={t.key}>
+                <label className={`mb-1.5 block ${KELAS_LABEL}`} htmlFor={t.key}>
                   {t.label}
                   {t.wajib && <span className="text-status-critical"> *</span>}
                 </label>
@@ -249,20 +250,20 @@ export function IsiGlints() {
                     </option>
                   ))}
                 </select>
-                {t.petunjuk && <p className="mt-1 text-meta text-zinc-500">{t.petunjuk}</p>}
+                {t.petunjuk && <p className="mt-1 text-meta text-tinta-redup">{t.petunjuk}</p>}
               </div>
             ))}
           </div>
 
-          <h3 className="mt-4 text-meta font-semibold uppercase tracking-wide text-zinc-500">
+          <h3 className={`mt-4 ${KELAS_LABEL}`}>
             Pratinjau 3 baris pertama
           </h3>
-          <div className="mt-1 overflow-x-auto rounded border border-zinc-200">
-            <table className="w-full text-meta">
-              <thead className="bg-zinc-50 text-left text-zinc-500">
+          <div className="mt-1 overflow-x-auto rounded-xl border border-zinc-200 bg-white">
+            <table className={KELAS_TABEL.tabel}>
+              <thead>
                 <tr>
                   {TUJUAN.filter((t) => map[t.key]).map((t) => (
-                    <th key={t.key} className="px-3 py-2">
+                    <th key={t.key} className={KELAS_TABEL.kepala}>
                       {t.label}
                     </th>
                   ))}
@@ -270,10 +271,10 @@ export function IsiGlints() {
               </thead>
               <tbody>
                 {rows.slice(0, 3).map((r, i) => (
-                  <tr key={i} className="border-t border-zinc-100">
+                  <tr key={i}>
                     {TUJUAN.filter((t) => map[t.key]).map((t) => (
-                      <td key={t.key} className="px-3 py-2">
-                        {r[map[t.key] as string] || <span className="text-zinc-300">kosong</span>}
+                      <td key={t.key} className={KELAS_TABEL.sel}>
+                        {r[map[t.key] as string] || <span className="text-zinc-400">kosong</span>}
                       </td>
                     ))}
                   </tr>

@@ -99,23 +99,23 @@ export function BelbinProfile({
   return (
     <div className="space-y-4">
       <div className="grid gap-4 lg:grid-cols-[auto_1fr]">
-        <section className="rounded-lg border border-zinc-200 bg-white p-5">
-          <h3 className="mb-1 text-sm font-semibold">Profil sembilan peran</h3>
-          <p className="mb-2 text-xs text-zinc-500">
+        <section className="rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
+          <h3 className="mb-1 text-isi font-semibold">Profil sembilan peran</h3>
+          <p className="mb-2 text-meta text-tinta-redup">
             Total {totalPoin} dari {totalPoinSeharusnya} poin
             {totalPoin !== totalPoinSeharusnya && ' — tidak genap, periksa peringatan di atas'}
           </p>
           <RadarChart roles={roles} />
-          <p className="mt-2 max-w-[460px] text-xs text-zinc-400">
+          <p className="mt-2 max-w-[460px] text-meta text-tinta-redup">
             Angka yang sebenarnya hanya ada pada titik di tiap sumbu. Lengkungan di antara
             dua peran sekadar bentuk garis — di antara dua peran memang tidak ada nilai.
           </p>
         </section>
 
-        <section className="overflow-x-auto rounded-lg border border-zinc-200 bg-white p-5">
-          <h3 className="mb-3 text-sm font-semibold">Skor & peringkat</h3>
-          <table className="w-full text-sm">
-            <thead className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500">
+        <section className="overflow-x-auto rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
+          <h3 className="mb-3 text-isi font-semibold">Skor & peringkat</h3>
+          <table className="w-full text-isi">
+            <thead className="border-b border-zinc-200 text-left text-label font-semibold uppercase tracking-kolom text-tinta-redup">
               <tr>
                 <th className="py-2 pr-3">Peringkat</th>
                 <th className="py-2 pr-3">Peran</th>
@@ -129,16 +129,16 @@ export function BelbinProfile({
                 const isTop = (r.rank ?? 99) <= 3;
                 return (
                   <tr key={r.dimension} className="border-b border-zinc-100 last:border-0">
-                    <td className="py-2 pr-3 tabular-nums text-zinc-500">{r.rank ?? '—'}</td>
+                    <td className="py-2 pr-3 tabular-nums text-tinta-redup">{r.rank ?? '—'}</td>
                     <td className="py-2 pr-3">
                       <span className={isTop ? 'font-semibold' : ''}>{r.name}</span>{' '}
-                      <span className="font-mono text-xs text-zinc-400">{r.dimension}</span>
+                      <span className="font-mono text-meta text-tinta-redup">{r.dimension}</span>
                     </td>
                     <td className="py-2 pr-3 text-right font-medium tabular-nums">{r.total}</td>
                     <td className="py-2">
-                      <div className="h-2 w-full overflow-hidden rounded bg-zinc-100">
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-100">
                         <div
-                          className="h-full rounded"
+                          className="h-full rounded-full"
                           style={{
                             width: `${share}%`,
                             backgroundColor: isTop ? SERIES : SERIES_LIGHT,
@@ -155,31 +155,31 @@ export function BelbinProfile({
       </div>
 
       <section>
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-500">
+        <h3 className="mb-3 text-label font-semibold uppercase tracking-label text-soil">
           Tiga peran terkuat
         </h3>
         <div className="grid gap-4 lg:grid-cols-3">
           {topRoles.map((r, i) => (
-            <article key={r.dimension} className="rounded-lg border border-zinc-200 bg-white p-5">
+            <article key={r.dimension} className="rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
               <div className="flex items-baseline justify-between gap-2">
-                <h4 className="text-base font-semibold">{r.name}</h4>
-                <span className="shrink-0 rounded bg-zinc-100 px-2 py-0.5 font-mono text-xs text-zinc-600">
+                <h4 className="text-dasar font-semibold">{r.name}</h4>
+                <span className="shrink-0 rounded-full bg-zinc-100 px-2 py-0.5 font-mono text-meta text-zinc-600">
                   {r.dimension}
                 </span>
               </div>
-              <p className="mt-0.5 text-xs text-zinc-500">
+              <p className="mt-0.5 text-meta text-tinta-redup">
                 Peringkat {r.rank ?? i + 1} · {r.total} poin
               </p>
 
               {r.strengths.length > 0 && (
                 <>
-                  <p className="mt-3 text-xs font-medium uppercase tracking-wide text-brand-700">
+                  <p className="mt-3 text-meta font-medium uppercase tracking-label text-brand-800">
                     Kelebihan
                   </p>
-                  <ul className="mt-1 space-y-1 text-sm text-zinc-700">
+                  <ul className="mt-1 space-y-1 text-isi text-zinc-700">
                     {r.strengths.map((s, j) => (
                       <li key={j} className="flex gap-2">
-                        <span className="text-brand-500">+</span>
+                        <span className="text-brand-600">+</span>
                         <span>{s}</span>
                       </li>
                     ))}
@@ -189,10 +189,10 @@ export function BelbinProfile({
 
               {r.weaknesses.length > 0 && (
                 <>
-                  <p className="mt-3 text-xs font-medium uppercase tracking-wide text-amber-700">
+                  <p className="mt-3 text-meta font-medium uppercase tracking-label text-amber-700">
                     Yang perlu diperhatikan
                   </p>
-                  <ul className="mt-1 space-y-1 text-sm text-zinc-700">
+                  <ul className="mt-1 space-y-1 text-isi text-zinc-700">
                     {r.weaknesses.map((s, j) => (
                       <li key={j} className="flex gap-2">
                         <span className="text-amber-600">−</span>

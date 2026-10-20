@@ -407,14 +407,14 @@ export default function TinjauHasilTes({
               bagian={tab === TAB_UJIAN ? 'UJIAN' : tab === TAB_PRE ? 'SEMUA' : 'FORM'}
             />
           ) : memuat === tab ? (
-            <p className="py-8 text-center text-isi text-zinc-500">Membaca jawabannya…</p>
+            <p className="py-8 text-center text-isi text-tinta-redup">Membaca jawabannya…</p>
           ) : (
             // Keadaan ketiga, dan sengaja dibedakan: bukan sedang dibaca, bukan
             // gagal, tapi juga tidak ada isinya. Kalau disatukan dengan yang
             // pertama, jendelanya berbunyi "Membaca jawabannya…" selamanya —
             // persis kekeliruan yang baru saja diperbaiki, dan tidak ada yang
             // bisa membedakannya dari sambungan yang lambat.
-            <p className="py-8 text-center text-isi text-zinc-400">
+            <p className="py-8 text-center text-isi text-tinta-redup">
               Jawabannya belum bisa dibaca. Tutup jendelanya lalu buka lagi.
             </p>
           )
@@ -423,7 +423,7 @@ export default function TinjauHasilTes({
             {/* Di ATAS kartunya (mockup), bukan catatan kecil di bawah: di jendela
                 keputusan godaan membandingkan paling besar. Tetap per test, dan
                 tetap menyebut pengecualian CFIT. */}
-            <p className="rounded-[10px] bg-brand-50 px-3.5 py-2.5 text-isi text-zinc-800">
+            <p className="rounded-[10px] bg-brand-50 px-3.5 py-2.5 text-isi text-tinta">
               {tesAktif.bolehDibandingkan ? (
                 <>
                   IQ berasal dari tabel konversi — <strong>angka ini BOLEH dibandingkan</strong> antar
@@ -454,7 +454,7 @@ export default function TinjauHasilTes({
                 {bacaDeskripsiKepribadian(tesAktif.summary) && (
                   <section className="rounded-xl border border-zinc-200 bg-white p-4">
                     <h3 className={judulKecil}>Deskripsi kepribadian</h3>
-                    <p className="mt-1.5 text-isi leading-relaxed text-zinc-800">
+                    <p className="mt-1.5 text-isi leading-relaxed text-tinta">
                       {bacaDeskripsiKepribadian(tesAktif.summary)}
                     </p>
                   </section>
@@ -477,7 +477,7 @@ export default function TinjauHasilTes({
 
           </div>
         ) : (
-          <p className="py-8 text-center text-isi text-zinc-400">
+          <p className="py-8 text-center text-isi text-tinta-redup">
             Sesi ini tidak punya test maupun jawaban form yang bisa ditinjau.
           </p>
         )}
@@ -510,7 +510,7 @@ export default function TinjauHasilTes({
           className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-isi font-medium text-zinc-700 transition hover:bg-zinc-50"
         >
           <span>Kirim hasil ke user departemen pengguna</span>
-          <span className="text-meta text-zinc-400">{kirimTerbuka ? 'Tutup ▲' : 'Buka ▼'}</span>
+          <span className="text-meta text-tinta-redup">{kirimTerbuka ? 'Tutup ▲' : 'Buka ▼'}</span>
         </button>
         {/* Panelnya dibatasi tingginya dan bergulir sendiri: jendela ini sudah
             setinggi layar, dan panel yang tumbuh bebas akan mendorong tombol
@@ -531,7 +531,7 @@ export default function TinjauHasilTes({
           mengira jendelanya belum termuat penuh. */}
       {bacaSaja ? (
         <div className="shrink-0 border-t border-zinc-100 bg-zinc-50 px-6 py-4">
-          <p className="text-meta text-zinc-500">
+          <p className="text-meta text-tinta-redup">
             {hasil.keputusan && keputusanLabel[hasil.keputusan] && (
               <>
                 Sudah diputuskan <strong>{keputusanLabel[hasil.keputusan].text}</strong> pada{' '}
@@ -557,7 +557,7 @@ export default function TinjauHasilTes({
         )}
 
         {hasil.keputusan && (
-          <p className="mb-2 text-meta text-zinc-500">
+          <p className="mb-2 text-meta text-tinta-redup">
             Sudah diputuskan {waktuWib(hasil.diputuskanPada)}
             {hasil.diputuskanOleh && ` oleh ${hasil.diputuskanOleh}`}. Menekan tombol lain akan
             menggantinya.
@@ -566,7 +566,7 @@ export default function TinjauHasilTes({
 
         <label className="mb-1.5 block text-label font-semibold uppercase tracking-label text-soil" htmlFor="catatan-hasil">
           Alasan / catatan{' '}
-          <span className="font-normal normal-case tracking-normal text-zinc-500">(wajib untuk Tidak lolos)</span>
+          <span className="font-normal normal-case tracking-normal text-tinta-redup">(wajib untuk Tidak lolos)</span>
         </label>
         <input
           id="catatan-hasil"

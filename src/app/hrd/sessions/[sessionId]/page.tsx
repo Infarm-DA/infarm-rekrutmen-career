@@ -20,6 +20,8 @@ import { DecisionPanel } from './DecisionPanel';
 import { InterviewPanel } from './InterviewPanel';
 import { TahapanPanel } from './TahapanPanel';
 import { sebutanTesHrd } from '@/lib/nama-tes';
+import { kelasTombol } from '../../_ui/Tombol';
+import { Lencana } from '../../_ui/Lencana';
 
 export const dynamic = 'force-dynamic';
 
@@ -88,206 +90,215 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
 
   return (
     <div>
-      <Link href="/hrd" className="text-sm text-zinc-500 underline">
+      <Link href="/hrd" className="text-meta text-tinta-redup hover:text-tinta">
         ← Semua kandidat
       </Link>
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">{namaTampil}</h1>
-        <span className={`rounded px-2 py-0.5 text-xs font-medium ${badge.cls}`}>{badge.text}</span>
+        <h1 className="m-0 font-judul text-judul font-bold text-tinta">{namaTampil}</h1>
+        <Lencana kelas={badge.cls}>{badge.text}</Lencana>
         {/* Tahap corong berdiri sendiri di sebelah status sesi: yang satu soal
             linknya, yang satu soal orangnya. Sesi bisa "selesai" sementara
             orangnya sudah bergabung — dua kabar yang berbeda. */}
-        <span className={`rounded px-2 py-0.5 text-xs font-medium ${tahap.cls}`}>{tahap.text}</span>
+        <Lencana kelas={tahap.cls}>{tahap.text}</Lencana>
       </div>
 
-      <SessionActions
-        sessionId={session.id}
-        status={session.status}
-        expiresAt={session.expiresAt.toISOString()}
-      />
-
-      <div className="mt-4">
-        <DecisionPanel
-          sessionId={session.id}
-          decision={session.hiringDecision}
-          note={session.decisionNote}
-          decidedBy={session.decidedBy?.name ?? null}
-          decidedAt={session.decidedAt?.toISOString() ?? null}
-          adaHasil={session.attempts.some((a) => a.result)}
-          nama={namaTampil}
-          tujuan={tujuanSurat}
-          penolakanMenyala={statusPengiriman().penolakanMenyala}
-        />
-      </div>
-
-      {/* Hanya untuk yang diputuskan lanjut. Kandidat cadangan memang tidak
-          dijadwalkan dan tidak menerima surat apa pun — panelnya tidak muncul,
-          jadi tidak ada tombol yang bisa tertekan tanpa sengaja. */}
-      {session.hiringDecision === 'INTERVIEW' && (
-        <div className="mt-4">
-          <InterviewPanel
+      {/* Dua kolom di layar lebar (20 Oktober 2026, area kerja 1600px): kiri
+          tindakan atas orangnya, kanan bahan bacaannya. Di layar sempit
+          urutannya tetap seperti dulu — tindakan dulu, baru data. */}
+      <div className="mt-5 grid gap-5 xl:grid-cols-2 xl:items-start">
+        <div className="min-w-0 space-y-4">
+          <SessionActions
             sessionId={session.id}
-            tujuan={tujuanSurat}
-            smtpSiap={statusPengiriman().smtpSiap}
-            nama={namaTampil}
-            jadwal={
-              session.interviewAt
-                ? {
-                    mulai: untukKotakIsian(session.interviewAt),
-                    mulaiTeks: tulisWaktuWib(session.interviewAt),
-                    menit: session.interviewMinutes,
-                    lokasi: session.interviewLocation,
-                    pewawancara: session.interviewHost,
-                    catatan: session.interviewNote,
-                    tamu: session.interviewGuests,
-                    terkirimPada: session.interviewSentAt
-                      ? formatDateTime(session.interviewSentAt)
-                      : null,
-                  }
-                : null
-            }
+            status={session.status}
+            expiresAt={session.expiresAt.toISOString()}
           />
-        </div>
-      )}
 
-      {/* Sama seperti panel jadwal: hanya untuk yang diputuskan lanjut. Corong
-          rekrutmen memang tidak berlanjut untuk kandidat cadangan. */}
-      {session.hiringDecision === 'INTERVIEW' && (
-        <div className="mt-4">
-          <TahapanPanel
-            sessionId={session.id}
-            hasil={session.progress?.interviewOutcome ?? null}
-            hasilCatatan={session.progress?.interviewOutcomeNote ?? null}
-            hasilPada={
-              session.progress?.interviewOutcomeAt
-                ? formatDateTime(session.progress.interviewOutcomeAt)
-                : null
-            }
-            offerStatus={session.progress?.offerStatus ?? null}
-            offerPosition={session.progress?.offerPosition ?? null}
-            offerSalary={session.progress?.offerSalary ?? null}
-            offerSentAt={
-              session.progress?.offerSentAt ? formatDateTime(session.progress.offerSentAt) : null
-            }
-            offerRespondedAt={
-              session.progress?.offerRespondedAt
-                ? formatDateTime(session.progress.offerRespondedAt)
-                : null
-            }
-            offerDeclineReason={session.progress?.offerDeclineReason ?? null}
-            offerNote={session.progress?.offerNote ?? null}
-            onboardingStatus={session.progress?.onboardingStatus ?? null}
-            onboardingPlannedOn={tulisTanggal(session.progress?.onboardingPlannedOn)}
-            onboardingJoinedOn={tulisTanggal(session.progress?.onboardingJoinedOn)}
-            onboardingNote={session.progress?.onboardingNote ?? null}
-            diperbaruiOleh={session.progress?.updatedBy?.name ?? null}
-          />
-        </div>
-      )}
+          <div>
+            <DecisionPanel
+              sessionId={session.id}
+              decision={session.hiringDecision}
+              note={session.decisionNote}
+              decidedBy={session.decidedBy?.name ?? null}
+              decidedAt={session.decidedAt?.toISOString() ?? null}
+              adaHasil={session.attempts.some((a) => a.result)}
+              nama={namaTampil}
+              tujuan={tujuanSurat}
+              penolakanMenyala={statusPengiriman().penolakanMenyala}
+            />
+          </div>
 
-      <section className="mt-4 rounded-lg border border-zinc-200 bg-white p-5">
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-500">
-          Data diri
-        </h2>
-        <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-          <Row label="Email" value={c?.email ?? session.invitedEmail} />
-          <Row label="No. HP" value={c?.phone} />
-          <Row label="Tanggal lahir" value={c?.birthDate ? formatDate(c.birthDate) : null} />
-          <Row label="Jenis kelamin" value={c?.gender === 'MALE' ? 'Laki-laki' : c?.gender === 'FEMALE' ? 'Perempuan' : null} />
-          <Row label="Pendidikan" value={[c?.lastEducation, c?.major].filter(Boolean).join(' — ') || null} />
-          {/* Dua baris, bukan satu. Yang atas dipakai menghitung laporan per
-              lowongan; yang bawah adalah apa yang kandidat ketik sendiri di
-              formulir. Kalau keduanya berbeda, perbedaannya justru yang perlu
-              terlihat — bisa jadi pemetaannya keliru. */}
-          <Row label="Lowongan" value={session.position?.name} />
-          <Row label="Ditulis kandidat" value={c?.positionApplied} />
-          <Row label="Alamat" value={c?.address} />
-          <Row label="Link dibuat oleh" value={session.createdBy?.name} />
-          <Row label="Kedaluwarsa link" value={formatDateTime(session.expiresAt)} />
-          <Row label="Akses terakhir" value={session.lastAccessAt ? formatDateTime(session.lastAccessAt) : null} />
-        </dl>
-      </section>
+          {/* Hanya untuk yang diputuskan lanjut. Kandidat cadangan memang tidak
+              dijadwalkan dan tidak menerima surat apa pun — panelnya tidak muncul,
+              jadi tidak ada tombol yang bisa tertekan tanpa sengaja. */}
+          {session.hiringDecision === 'INTERVIEW' && (
+            <div>
+              <InterviewPanel
+                sessionId={session.id}
+                tujuan={tujuanSurat}
+                smtpSiap={statusPengiriman().smtpSiap}
+                nama={namaTampil}
+                jadwal={
+                  session.interviewAt
+                    ? {
+                        mulai: untukKotakIsian(session.interviewAt),
+                        mulaiTeks: tulisWaktuWib(session.interviewAt),
+                        menit: session.interviewMinutes,
+                        lokasi: session.interviewLocation,
+                        pewawancara: session.interviewHost,
+                        catatan: session.interviewNote,
+                        tamu: session.interviewGuests,
+                        terkirimPada: session.interviewSentAt
+                          ? formatDateTime(session.interviewSentAt)
+                          : null,
+                      }
+                    : null
+                }
+              />
+            </div>
+          )}
 
-      <section className="mt-6 space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
-            Test dalam sesi ini
-          </h2>
-          {session.attempts.some((a) => a.result) && (
-            <Link
-              href={`/hrd/sessions/${session.id}/hasil`}
-              className="rounded bg-brand-600 px-4 py-2 text-sm font-medium text-white"
-            >
-              Lihat hasil gabungan
-            </Link>
+          {/* Sama seperti panel jadwal: hanya untuk yang diputuskan lanjut. Corong
+              rekrutmen memang tidak berlanjut untuk kandidat cadangan. */}
+          {session.hiringDecision === 'INTERVIEW' && (
+            <div>
+              <TahapanPanel
+                sessionId={session.id}
+                hasil={session.progress?.interviewOutcome ?? null}
+                hasilCatatan={session.progress?.interviewOutcomeNote ?? null}
+                hasilPada={
+                  session.progress?.interviewOutcomeAt
+                    ? formatDateTime(session.progress.interviewOutcomeAt)
+                    : null
+                }
+                offerStatus={session.progress?.offerStatus ?? null}
+                offerPosition={session.progress?.offerPosition ?? null}
+                offerSalary={session.progress?.offerSalary ?? null}
+                offerSentAt={
+                  session.progress?.offerSentAt ? formatDateTime(session.progress.offerSentAt) : null
+                }
+                offerRespondedAt={
+                  session.progress?.offerRespondedAt
+                    ? formatDateTime(session.progress.offerRespondedAt)
+                    : null
+                }
+                offerDeclineReason={session.progress?.offerDeclineReason ?? null}
+                offerNote={session.progress?.offerNote ?? null}
+                onboardingStatus={session.progress?.onboardingStatus ?? null}
+                onboardingPlannedOn={tulisTanggal(session.progress?.onboardingPlannedOn)}
+                onboardingJoinedOn={tulisTanggal(session.progress?.onboardingJoinedOn)}
+                onboardingNote={session.progress?.onboardingNote ?? null}
+                diperbaruiOleh={session.progress?.updatedBy?.name ?? null}
+              />
+            </div>
           )}
         </div>
-        {session.attempts.map((a) => (
-          <div
-            key={a.id}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-white p-4"
-          >
-            <div>
-              <p className="font-medium">
-                {a.sequence}. {sebutanTesHrd(a.testDefinition.name, a.testDefinition.code)}
-              </p>
-              <p className="text-xs text-zinc-500">
-                {attemptStatusLabel[a.status]} · {a._count.responses} jawaban tersimpan
-                {a.submittedAt && ` · ${formatDateTime(a.submittedAt)}`}
-              </p>
-              <p className="text-xs text-zinc-500">
-                Hasil:{' '}
-                {a.result ? (
-                  <>
-                    <span
-                      className={`rounded px-1.5 py-0.5 ${resultStatusLabel[a.result.status].cls}`}
-                    >
-                      {resultStatusLabel[a.result.status].text}
-                    </span>
-                    {a.result.calculatedAt && ` · ${formatDateTime(a.result.calculatedAt)}`}
-                  </>
-                ) : (
-                  'belum ada'
-                )}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <ExtraTimeButton
-                sessionId={session.id}
-                attemptId={a.id}
-                disabled={Boolean(extraTimeBlocked)}
-                disabledReason={extraTimeBlocked ?? undefined}
-              />
-              {a.result && (
+
+        <div className="min-w-0 space-y-5">
+          <section className="rounded-xl border border-zinc-100 bg-white p-5 shadow-kartu">
+            <h2 className="mb-3 text-label font-semibold uppercase tracking-label text-soil">
+              Data diri
+            </h2>
+            <dl className="grid gap-x-6 gap-y-3 text-isi sm:grid-cols-2">
+              <Row label="Email" value={c?.email ?? session.invitedEmail} />
+              <Row label="No. HP" value={c?.phone} />
+              <Row label="Tanggal lahir" value={c?.birthDate ? formatDate(c.birthDate) : null} />
+              <Row label="Jenis kelamin" value={c?.gender === 'MALE' ? 'Laki-laki' : c?.gender === 'FEMALE' ? 'Perempuan' : null} />
+              <Row label="Pendidikan" value={[c?.lastEducation, c?.major].filter(Boolean).join(' — ') || null} />
+              {/* Dua baris, bukan satu. Yang atas dipakai menghitung laporan per
+                  lowongan; yang bawah adalah apa yang kandidat ketik sendiri di
+                  formulir. Kalau keduanya berbeda, perbedaannya justru yang perlu
+                  terlihat — bisa jadi pemetaannya keliru. */}
+              <Row label="Lowongan" value={session.position?.name} />
+              <Row label="Ditulis kandidat" value={c?.positionApplied} />
+              <Row label="Alamat" value={c?.address} />
+              <Row label="Link dibuat oleh" value={session.createdBy?.name} />
+              <Row label="Kedaluwarsa link" value={formatDateTime(session.expiresAt)} />
+              <Row label="Akses terakhir" value={session.lastAccessAt ? formatDateTime(session.lastAccessAt) : null} />
+            </dl>
+          </section>
+
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <h2 className="text-label font-semibold uppercase tracking-label text-soil">
+                Test dalam sesi ini
+              </h2>
+              {session.attempts.some((a) => a.result) && (
                 <Link
-                  href={`/hrd/results/${a.result.id}`}
-                  className="rounded bg-brand-600 px-4 py-2 text-sm font-medium text-white"
+                  href={`/hrd/sessions/${session.id}/hasil`}
+                  className={kelasTombol('utama', 'sedang')}
                 >
-                  Lihat hasil
+                  Lihat hasil gabungan
                 </Link>
               )}
             </div>
-          </div>
-        ))}
-      </section>
-
-      {session.reviewLogs.length > 0 && (
-        <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-5">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-500">
-            Riwayat tindakan pada sesi ini
-          </h2>
-          <ul className="space-y-2 text-sm">
-            {session.reviewLogs.map((log) => (
-              <li key={log.id} className="border-b border-zinc-100 pb-2 last:border-0">
-                <span className="font-medium">{log.reviewer.name}</span>{' '}
-                <span className="text-zinc-600">{log.note}</span>{' '}
-                <span className="text-xs text-zinc-400">{formatDateTime(log.createdAt)}</span>
-              </li>
+            {session.attempts.map((a) => (
+              <div
+                key={a.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-100 bg-white shadow-kartu p-4"
+              >
+                <div>
+                  <p className="font-medium">
+                    {a.sequence}. {sebutanTesHrd(a.testDefinition.name, a.testDefinition.code)}
+                  </p>
+                  <p className="text-meta text-tinta-redup">
+                    {attemptStatusLabel[a.status]} · {a._count.responses} jawaban tersimpan
+                    {a.submittedAt && ` · ${formatDateTime(a.submittedAt)}`}
+                  </p>
+                  <p className="text-meta text-tinta-redup">
+                    Hasil:{' '}
+                    {a.result ? (
+                      <>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-label font-semibold ${resultStatusLabel[a.result.status].cls}`}
+                        >
+                          {resultStatusLabel[a.result.status].text}
+                        </span>
+                        {a.result.calculatedAt && ` · ${formatDateTime(a.result.calculatedAt)}`}
+                      </>
+                    ) : (
+                      'belum ada'
+                    )}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <ExtraTimeButton
+                    sessionId={session.id}
+                    attemptId={a.id}
+                    disabled={Boolean(extraTimeBlocked)}
+                    disabledReason={extraTimeBlocked ?? undefined}
+                  />
+                  {a.result && (
+                    <Link
+                      href={`/hrd/results/${a.result.id}`}
+                      className={kelasTombol('utama', 'sedang')}
+                    >
+                      Lihat hasil
+                    </Link>
+                  )}
+                </div>
+              </div>
             ))}
-          </ul>
-        </section>
-      )}
+          </section>
+
+          {session.reviewLogs.length > 0 && (
+            <section className="rounded-xl border border-zinc-100 bg-white p-5 shadow-kartu">
+              <h2 className="mb-3 text-label font-semibold uppercase tracking-label text-soil">
+                Riwayat tindakan pada sesi ini
+              </h2>
+              <ul className="space-y-2 text-isi">
+                {session.reviewLogs.map((log) => (
+                  <li key={log.id} className="border-b border-zinc-100 pb-2 last:border-0">
+                    <span className="font-medium">{log.reviewer.name}</span>{' '}
+                    <span className="text-zinc-600">{log.note}</span>{' '}
+                    <span className="text-meta text-tinta-redup">{formatDateTime(log.createdAt)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -295,8 +306,8 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
 function Row({ label, value }: { label: string; value?: string | null }) {
   return (
     <div>
-      <dt className="text-xs text-zinc-500">{label}</dt>
-      <dd className="font-medium text-zinc-800">{value || '—'}</dd>
+      <dt className="text-meta text-tinta-redup">{label}</dt>
+      <dd className="font-medium text-tinta">{value || '—'}</dd>
     </div>
   );
 }

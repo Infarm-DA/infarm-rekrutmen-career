@@ -6,6 +6,8 @@ import type { Tahap } from '@/lib/tahap';
 import { formatDateTime, sessionStatusLabel, tahapLabel } from '@/lib/labels';
 import { IconCari } from './_ui/Icons';
 import { Pil } from './_ui/Panel';
+import { KELAS_KARTU } from './_ui/Kartu';
+import { KELAS_ISIAN, KELAS_LABEL } from './_ui/Isian';
 import { sebutanTesHrd } from '@/lib/nama-tes';
 
 /**
@@ -155,7 +157,7 @@ export default function KandidatTable({
   return (
     <div className="mt-5 grid gap-4 lg:grid-cols-12">
       {/* ================= KIRI: daftar ================= */}
-      <div className="flex flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white lg:col-span-5">
+      <div className={`${KELAS_KARTU} flex flex-col overflow-hidden lg:col-span-5`}>
         <div className="border-b border-zinc-100 p-4">
           <div className="relative">
             <span className="pointer-events-none absolute inset-y-0 left-0 flex w-9 items-center justify-center text-zinc-400">
@@ -167,11 +169,11 @@ export default function KandidatTable({
               type="search"
               aria-label="Cari kandidat"
               placeholder="Cari nama, posisi, atau email…"
-              className="w-full rounded-lg border border-zinc-300 bg-white py-2 pl-9 pr-3 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300"
+              className={`${KELAS_ISIAN} w-full pl-9`}
             />
           </div>
 
-          <p className="mt-3 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+          <p className={`mt-3 ${KELAS_LABEL}`}>
             Daftar kandidat ({tampil.length})
           </p>
         </div>
@@ -181,7 +183,7 @@ export default function KandidatTable({
             dibaca justru terdorong keluar layar. */}
         <div className="max-h-[60vh] flex-1 divide-y divide-zinc-100 overflow-y-auto">
           {tampil.length === 0 && (
-            <div className="p-8 text-center text-xs text-zinc-400">
+            <div className="p-8 text-center text-meta text-tinta-redup">
               {baris.length === 0 ? (
                 <>
                   Belum ada sesi test. Link test dibuat di halaman Progress rekrutmen, tab
@@ -208,15 +210,15 @@ export default function KandidatTable({
                 onClick={() => setPilih(b.id)}
                 className={`flex w-full items-center justify-between gap-3 border-l-4 p-4 text-left transition ${
                   dipilih
-                    ? 'border-l-brand-600 bg-brand-50/40'
+                    ? 'border-l-brand-600 bg-brand-25'
                     : 'border-l-transparent hover:bg-zinc-50'
                 }`}
               >
                 <div className="min-w-0 space-y-1 pr-3">
-                  <h4 className="truncate text-xs font-bold text-zinc-900">
+                  <h4 className="truncate text-isi font-semibold text-tinta">
                     {b.nama ?? b.email ?? 'Tanpa nama'}
                   </h4>
-                  <p className="truncate text-[11px] font-medium text-zinc-500">
+                  <p className="truncate text-meta text-tinta-redup">
                     {b.posisi ?? '—'}
                   </p>
                   <div className="flex flex-wrap items-center gap-1.5 pt-1">
@@ -233,7 +235,7 @@ export default function KandidatTable({
         </div>
 
         {adaYangTidakDimuat && (
-          <p className="border-t border-zinc-100 bg-zinc-50/70 px-4 py-2.5 text-[11px] text-zinc-400">
+          <p className="border-t border-zinc-100 bg-zinc-50 px-4 py-2.5 text-meta text-tinta-redup">
             Menampilkan {batasDaftar} sesi terbaru dari {totalSesi}. Pencarian hanya berlaku untuk
             yang sedang dimuat.
           </p>
@@ -241,42 +243,42 @@ export default function KandidatTable({
       </div>
 
       {/* ================= KANAN: rincian ================= */}
-      <div className="flex max-h-[85vh] flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white lg:col-span-7">
+      <div className={`${KELAS_KARTU} flex max-h-[85vh] flex-col overflow-hidden lg:col-span-7`}>
         {!terpilih ? (
-          <p className="px-5 py-24 text-center text-sm text-zinc-400">
+          <p className="px-5 py-24 text-center text-isi text-tinta-redup">
             Pilih kandidat di sebelah kiri untuk melihat progresnya.
           </p>
         ) : (
           <div className="flex h-full flex-col overflow-y-auto">
             {/* --- Kepala: siapa orangnya --- */}
-            <div className="border-b border-zinc-100 bg-zinc-50/60 p-5">
+            <div className="border-b border-zinc-100 bg-zinc-50 p-5">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h3 className="text-base font-bold text-zinc-900">
+                <h3 className="m-0 font-judul text-judul-modal font-bold text-tinta">
                   {terpilih.nama ?? 'Tanpa nama'}
                 </h3>
                 <Pil {...sessionStatusLabel[terpilih.status]} />
                 {!TAHAP_SEIRAMA_STATUS.has(terpilih.tahap) && <Pil {...tahapLabel[terpilih.tahap]} />}
               </div>
-              <p className="mt-1 text-xs font-semibold text-zinc-500">
+              <p className="mt-1 text-isi font-medium text-tinta-redup">
                 {terpilih.posisi ?? 'Posisi belum dicatat'}
               </p>
-              <p className="mt-1 text-[11px] text-zinc-400">
-                HP/WA: <span className="font-mono text-zinc-700">{terpilih.telepon ?? '—'}</span>
+              <p className="mt-1 text-meta text-tinta-redup">
+                HP/WA: <span className="tabular-nums text-tinta">{terpilih.telepon ?? '—'}</span>
                 {'  |  '}
-                Email: <span className="font-medium text-zinc-700">{terpilih.email ?? '—'}</span>
+                Email: <span className="font-medium text-tinta">{terpilih.email ?? '—'}</span>
               </p>
             </div>
 
             <div className="flex-1 space-y-6 p-5">
               {/* --- Kemajuan pengerjaan --- */}
               <section>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                <p className={KELAS_LABEL}>
                   Kemajuan test
                 </p>
                 <div className="mt-2 flex items-center gap-3">
                   <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-100">
                     <div
-                      className="h-full rounded-full bg-brand-500"
+                      className="h-full rounded-full bg-brand-600"
                       style={{
                         width: `${
                           terpilih.total > 0 ? (terpilih.selesai / terpilih.total) * 100 : 0
@@ -284,7 +286,7 @@ export default function KandidatTable({
                       }}
                     />
                   </div>
-                  <span className="shrink-0 text-xs font-semibold tabular-nums text-zinc-600">
+                  <span className="shrink-0 text-meta font-semibold tabular-nums text-tinta-redup">
                     {terpilih.selesai}/{terpilih.total} test
                   </span>
                 </div>
@@ -303,17 +305,17 @@ export default function KandidatTable({
                       key={t.kode}
                       className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-100 px-3 py-2"
                     >
-                      <span className="text-sm text-zinc-700">{sebutanTesHrd(t.nama, t.kode)}</span>
+                      <span className="text-isi text-tinta">{sebutanTesHrd(t.nama, t.kode)}</span>
                       <Pil {...attemptLabel(t.status)} />
                     </li>
                   ))}
                   {terpilih.tes.length === 0 && (
-                    <li className="text-sm text-zinc-400">Tidak ada test di sesi ini.</li>
+                    <li className="text-isi text-tinta-redup">Tidak ada test di sesi ini.</li>
                   )}
                 </ul>
 
                 {terpilih.skorBermasalah && (
-                  <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-meta text-amber-900">
                     Ada skor yang belum jadi — perhitungannya gagal atau masih menunggu.
                     Menghitung ulangnya dikerjakan dari halaman Progress rekrutmen.
                   </p>
@@ -322,16 +324,16 @@ export default function KandidatTable({
 
               {/* --- Riwayat --- */}
               <section>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                <p className={KELAS_LABEL}>
                   Riwayat
                 </p>
                 <ol className="mt-2 space-y-2.5">
                   {riwayat(terpilih).map((r, i) => (
                     <li key={i} className="flex gap-3">
-                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-400" />
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-600" />
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm text-zinc-700">{r.teks}</p>
-                        <p className="text-xs text-zinc-400">{formatDateTime(new Date(r.pada))}</p>
+                        <p className="text-isi text-tinta">{r.teks}</p>
+                        <p className="text-meta text-tinta-redup">{formatDateTime(new Date(r.pada))}</p>
                       </div>
                     </li>
                   ))}

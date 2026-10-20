@@ -1,4 +1,5 @@
 'use client';
+import { kelasTombol } from '../../../_ui/Tombol';
 
 /**
  * Memanggil dialog cetak browser. Menyimpan sebagai PDF adalah pilihan di dalam
@@ -9,7 +10,7 @@ export default function PrintButton() {
   return (
     <button
       onClick={() => window.print()}
-      className="rounded border border-zinc-300 px-4 py-2 text-sm text-zinc-700 print:hidden"
+      className={kelasTombol('sekunder', 'sedang', 'print:hidden')}
     >
       Cetak / simpan PDF
     </button>

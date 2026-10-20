@@ -649,7 +649,7 @@ export function PesanPerLowongan({
                   <span className="flex-auto">
                     <TeksBerpenanda teks={baris} />
                   </span>
-                  <span className="text-label font-semibold uppercase tracking-label text-zinc-500">
+                  <span className="text-label font-semibold uppercase tracking-label text-soil">
                     {kunci === 'DIKUNCI' ? 'dikunci' : 'wajib ada'}
                   </span>
                 </p>

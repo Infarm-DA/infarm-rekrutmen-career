@@ -15,7 +15,7 @@ type Nada = 'netral' | 'baik' | 'perhatian' | 'genting';
 
 const nadaCls: Record<Nada, { kotak: string; angka: string }> = {
   netral: { kotak: 'bg-zinc-100 text-zinc-600', angka: 'text-tinta' },
-  baik: { kotak: 'bg-brand-100 text-brand-700', angka: 'text-tinta' },
+  baik: { kotak: 'bg-brand-100 text-brand-800', angka: 'text-tinta' },
   perhatian: { kotak: 'bg-amber-100 text-amber-700', angka: 'text-tinta' },
   genting: { kotak: 'bg-rose-100 text-status-critical', angka: 'text-status-critical' },
 };
@@ -41,7 +41,7 @@ export function StatTile({
           <p className="text-label font-semibold uppercase tracking-label text-soil">{label}</p>
           {/* Angka besar memakai lebar digit alami — tabular-nums membuatnya
               terlihat renggang pada ukuran display. */}
-          <p className={`mt-1 text-2xl font-semibold leading-none ${c.angka}`}>{nilai}</p>
+          <p className={`mt-1 text-judul font-semibold leading-none ${c.angka}`}>{nilai}</p>
           {keterangan && <p className="mt-1.5 text-meta text-tinta-redup">{keterangan}</p>}
         </div>
         <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${c.kotak}`}>

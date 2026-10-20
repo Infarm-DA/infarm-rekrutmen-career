@@ -154,7 +154,7 @@ export function SuntingLamaran({
               menampilkan 08… sementara yang dikirim 62…, tidak ada cara
               memeriksa nomornya tertukar atau tidak. */}
           {telepon.trim() !== '' && (
-            <p className={`mt-1 text-meta ${nomor.ok ? 'text-brand-700' : 'text-amber-800'}`}>
+            <p className={`mt-1 text-meta ${nomor.ok ? 'text-brand-800' : 'text-amber-800'}`}>
               {nomor.ok ? `Terbaca: ${nomor.tampil}` : nomor.alasan}
             </p>
           )}
@@ -170,7 +170,7 @@ export function SuntingLamaran({
           {/* Jam yang sudah tersimpan tidak ikut berubah. Pada lamaran email jam
               itu waktu sungguhan dari pesannya, dan membetulkan tanggal yang
               salah ketik tidak boleh membuangnya. */}
-          <p className="mt-1 text-meta text-zinc-400">Jam yang tersimpan tidak ikut berubah.</p>
+          <p className="mt-1 text-meta text-tinta-redup">Jam yang tersimpan tidak ikut berubah.</p>
         </Kotak>
 
         <Kotak label="Lowongan yang dilamar">
@@ -301,7 +301,7 @@ function Kotak({
 }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-label font-semibold uppercase tracking-wide text-zinc-500">
+      <span className="mb-1 block text-label font-semibold uppercase tracking-label text-soil">
         {label}
         {wajib && <span className="text-rose-500"> *</span>}
       </span>

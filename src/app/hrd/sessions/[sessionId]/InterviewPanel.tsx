@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import KonfirmasiKirim from '@/app/hrd/_ui/KonfirmasiKirim';
 import PilihJam from '@/app/hrd/_ui/PilihJam';
+import { kelasTombol } from '../../_ui/Tombol';
+import { KELAS_ISIAN, KELAS_LABEL } from '../../_ui/Isian';
 
 /**
  * Jadwal interview untuk kandidat yang diputuskan lanjut.
@@ -120,22 +122,22 @@ export function InterviewPanel({
   }
 
   return (
-    <section className="rounded-lg border border-zinc-200 bg-white p-5">
-      <h2 className="font-semibold">Jadwal interview</h2>
-      <p className="mt-1 text-sm text-zinc-500">
+    <section className="rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
+      <h2 className="m-0 text-label font-semibold uppercase tracking-label text-soil">Jadwal interview</h2>
+      <p className="mt-1 text-isi text-tinta-redup">
         Undangannya dikirim ke kandidat sebagai email berisi jadwal. Kalau kandidat memakai Gmail,
         jadwalnya bisa langsung ditambahkan ke Google Calendar lewat tombol di dalam surat itu.
       </p>
 
       {!tujuan && (
-        <p className="mt-4 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+        <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
           Kandidat ini tidak punya alamat email, jadi undangan tidak bisa dikirim. Jadwalnya tetap
           bisa disimpan sebagai catatan.
         </p>
       )}
 
       {!smtpSiap && (
-        <p className="mt-4 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+        <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
           Pengaturan pengiriman email belum diisi, jadi undangan tidak akan terkirim. Jadwalnya tetap
           tersimpan dan bisa dikirim ulang setelah pengaturannya lengkap.
         </p>
@@ -143,10 +145,10 @@ export function InterviewPanel({
 
       {hasil && (
         <p
-          className={`mt-4 rounded border p-3 text-sm ${
+          className={`mt-4 rounded-lg border p-3 text-isi ${
             hasil.terkirim
-              ? 'border-brand-200 bg-brand-50 text-brand-700'
-              : 'border-amber-300 bg-amber-50 text-amber-900'
+              ? 'border-brand-200 bg-brand-50 text-brand-800'
+              : 'border-amber-200 bg-amber-50 text-amber-900'
           }`}
         >
           {hasil.terkirim ? (
@@ -167,7 +169,7 @@ export function InterviewPanel({
           dengan kegagalan surat kandidat: yang ini hanya berarti pewawancara
           perlu dikabari lewat jalan lain, bukan kandidat kehilangan jadwalnya. */}
       {hasilInternal && !hasilInternal.terkirim && (
-        <p className="mt-3 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
           <strong>Pemberitahuan ke pewawancara tidak terkirim.</strong>{' '}
           {hasilInternal.sebab === 'BELUM_DIATUR'
             ? 'Pengaturan pengiriman email belum diisi.'
@@ -178,23 +180,23 @@ export function InterviewPanel({
       )}
 
       {jadwal && !ubah && (
-        <div className="mt-4 rounded border border-zinc-200 bg-zinc-50 p-4">
+        <div className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4">
           <p className="font-medium">{jadwal.mulaiTeks}</p>
-          <dl className="mt-2 space-y-1 text-sm text-zinc-600">
+          <dl className="mt-2 space-y-1 text-isi text-zinc-600">
             <Baris label="Perkiraan" nilai={`${jadwal.menit} menit`} />
             <Baris label="Tempat" nilai={jadwal.lokasi} />
             <Baris label="Pewawancara" nilai={jadwal.pewawancara} />
             <Baris label="Diundang juga" nilai={jadwal.tamu.join(', ') || null} />
             <Baris label="Catatan" nilai={jadwal.catatan} />
           </dl>
-          <p className="mt-2 text-xs text-zinc-400">
+          <p className="mt-2 text-meta text-tinta-redup">
             {jadwal.terkirimPada
               ? `Undangan terkirim ${jadwal.terkirimPada}.`
               : 'Undangan belum pernah terkirim.'}
           </p>
           <button
             onClick={() => setUbah(true)}
-            className="mt-3 rounded border border-zinc-300 bg-white px-3 py-1.5 text-sm"
+            className={kelasTombol('sekunder', 'kecil', 'mt-3')}
           >
             Ubah jadwal
           </button>
@@ -205,7 +207,7 @@ export function InterviewPanel({
         <div className="mt-4 space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-sm font-medium text-zinc-700" htmlFor="mulai">
+              <label className={`mb-1 block ${KELAS_LABEL}`} htmlFor="mulai">
                 Tanggal &amp; jam <span className="text-status-critical">*</span>
               </label>
               {/* Tanggal & jam dipisah — lihat catatan di `PilihJam`. */}
@@ -219,7 +221,7 @@ export function InterviewPanel({
                       e.target.value ? `${e.target.value}T${mulai.slice(11, 16) || '09:00'}` : '',
                     )
                   }
-                  className="rounded border border-zinc-300 px-3 py-2 text-sm"
+                  className={KELAS_ISIAN}
                 />
                 <PilihJam
                   nilai={mulai.slice(11, 16)}
@@ -228,18 +230,18 @@ export function InterviewPanel({
                   }
                 />
               </div>
-              <p className="mt-1 text-xs text-zinc-400">Waktu Indonesia Barat (WIB), 24 jam.</p>
+              <p className="mt-1 text-meta text-tinta-redup">Waktu Indonesia Barat (WIB), 24 jam.</p>
             </div>
 
             <div>
-              <label className="mb-1 block text-sm font-medium text-zinc-700" htmlFor="menit">
+              <label className={`mb-1 block ${KELAS_LABEL}`} htmlFor="menit">
                 Perkiraan lama
               </label>
               <select
                 id="menit"
                 value={menit}
                 onChange={(e) => setMenit(Number(e.target.value))}
-                className="w-full rounded border border-zinc-300 bg-white px-3 py-2 text-sm"
+                className={`${KELAS_ISIAN} w-full`}
               >
                 {DURASI.map((d) => (
                   <option key={d} value={d}>
@@ -251,7 +253,7 @@ export function InterviewPanel({
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-medium text-zinc-700" htmlFor="lokasi">
+            <label className={`mb-1 block ${KELAS_LABEL}`} htmlFor="lokasi">
               Tempat atau tautan rapat
             </label>
             <input
@@ -259,9 +261,9 @@ export function InterviewPanel({
               value={lokasi}
               onChange={(e) => setLokasi(e.target.value)}
               placeholder="Kantor Infarm, atau tempelkan tautan Google Meet / Zoom"
-              className="w-full rounded border border-zinc-300 px-3 py-2 text-sm"
+              className={`${KELAS_ISIAN} w-full`}
             />
-            <p className="mt-1 text-xs text-zinc-400">
+            <p className="mt-1 text-meta text-tinta-redup">
               Aplikasi tidak membuat tautan rapat sendiri — buat dulu di Google Meet atau Zoom, lalu
               tempelkan di sini.
             </p>
@@ -270,7 +272,7 @@ export function InterviewPanel({
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label
-                className="mb-1 block text-sm font-medium text-zinc-700"
+                className={`mb-1 block ${KELAS_LABEL}`}
                 htmlFor="pewawancara"
               >
                 Nama pewawancara
@@ -280,13 +282,13 @@ export function InterviewPanel({
                 value={pewawancara}
                 onChange={(e) => setPewawancara(e.target.value)}
                 placeholder="mis. Ibu Sinta, Manajer Operasional"
-                className="w-full rounded border border-zinc-300 px-3 py-2 text-sm"
+                className={`${KELAS_ISIAN} w-full`}
               />
-              <p className="mt-1 text-xs text-zinc-400">Muncul di surat supaya kandidat tahu akan bertemu siapa.</p>
+              <p className="mt-1 text-meta text-tinta-redup">Muncul di surat supaya kandidat tahu akan bertemu siapa.</p>
             </div>
 
             <div>
-              <label className="mb-1 block text-sm font-medium text-zinc-700" htmlFor="tamu">
+              <label className={`mb-1 block ${KELAS_LABEL}`} htmlFor="tamu">
                 Email pewawancara
               </label>
               <input
@@ -294,14 +296,14 @@ export function InterviewPanel({
                 value={tamu}
                 onChange={(e) => setTamu(e.target.value)}
                 placeholder="pisahkan dengan koma"
-                className="w-full rounded border border-zinc-300 px-3 py-2 text-sm"
+                className={`${KELAS_ISIAN} w-full`}
               />
               {tamuSalah.length > 0 ? (
-                <p className="mt-1 text-xs text-rose-600">
+                <p className="mt-1 text-meta text-rose-600">
                   Bukan alamat email yang sah: {tamuSalah.join(', ')}
                 </p>
               ) : (
-                <p className="mt-1 text-xs text-zinc-400">
+                <p className="mt-1 text-meta text-tinta-redup">
                   Ikut menerima undangan yang sama, jadi jadwalnya masuk ke kalender mereka juga.
                 </p>
               )}
@@ -309,7 +311,7 @@ export function InterviewPanel({
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-medium text-zinc-700" htmlFor="catatan">
+            <label className={`mb-1 block ${KELAS_LABEL}`} htmlFor="catatan">
               Catatan untuk kandidat
             </label>
             <textarea
@@ -318,9 +320,9 @@ export function InterviewPanel({
               onChange={(e) => setCatatan(e.target.value)}
               rows={3}
               placeholder="mis. mohon membawa fotokopi ijazah, dan hadir 15 menit lebih awal."
-              className="w-full rounded border border-zinc-300 px-3 py-2 text-sm"
+              className={`${KELAS_ISIAN} w-full`}
             />
-            <p className="mt-1 text-xs text-zinc-400">
+            <p className="mt-1 text-meta text-tinta-redup">
               Ikut terbaca di kalender kandidat, jadi tulis yang memang boleh dilihat orang lain
               kalau layarnya sedang terbuka.
             </p>
@@ -334,10 +336,10 @@ export function InterviewPanel({
               className="mt-0.5 h-4 w-4 accent-brand-600"
             />
             <span>
-              <span className="block text-sm font-medium text-zinc-800">
+              <span className="block text-isi font-medium text-tinta">
                 Kirim undangan sekarang
               </span>
-              <span className="block text-xs text-zinc-500">
+              <span className="block text-meta text-tinta-redup">
                 {tujuan
                   ? `Undangan dikirim ke ${tujuan}. Pemberitahuan terpisah dikirim ke pewawancara${daftarTamu.length ? ` (${daftarTamu.join(', ')})` : ''} dan kotak surat HRD — isinya berbeda, dan kandidat tidak melihat alamat mereka. Matikan kalau waktunya masih mungkin bergeser.`
                   : 'Kandidat tidak punya alamat email — jadwalnya hanya akan disimpan.'}
@@ -346,21 +348,21 @@ export function InterviewPanel({
           </label>
 
           {sudahLewat && (
-            <p className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
               Waktu itu sudah lewat. Undangan untuk jadwal yang sudah berlalu tidak muncul di
               kalender siapa pun.
             </p>
           )}
 
           {jadwal?.terkirimPada && (
-            <p className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
               Kandidat sudah menerima undangan untuk jadwal sebelumnya. Menyimpan perubahan akan
               mengirim <strong>surat perubahan jadwal</strong>, dan jadwal lama di kalendernya
               diganti otomatis — bukan ditambah.
             </p>
           )}
 
-          {error && <p className="rounded bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+          {error && <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
 
           <div className="flex flex-wrap gap-2">
             <button
@@ -375,7 +377,7 @@ export function InterviewPanel({
                 void simpan();
               }}
               disabled={!bisaSimpan}
-              className="rounded bg-brand-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+              className={kelasTombol('utama', 'sedang')}
             >
               {busy ? 'Menyimpan…' : kirim && tujuan ? 'Simpan & kirim undangan' : 'Simpan jadwal'}
             </button>
@@ -391,7 +393,7 @@ export function InterviewPanel({
                   setTamu(jadwal.tamu.join(', '));
                   setError(null);
                 }}
-                className="rounded border border-zinc-300 px-3 py-2 text-sm"
+                className={kelasTombol('sekunder', 'sedang')}
               >
                 Batal
               </button>

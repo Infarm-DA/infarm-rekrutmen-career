@@ -237,7 +237,7 @@ export default function TinjauJawaban({
           <>
             <label className="mb-1.5 block text-label font-semibold uppercase tracking-label text-soil" htmlFor="catatan-tinjau">
               Catatan HRD{' '}
-              <span className="font-normal normal-case tracking-normal text-zinc-500">
+              <span className="font-normal normal-case tracking-normal text-tinta-redup">
                 (wajib untuk Tidak lolos · tidak pernah sampai ke kandidat)
               </span>
             </label>

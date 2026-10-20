@@ -51,7 +51,7 @@ import { Lencana } from '../_ui/Lencana';
 import { ChipSaring } from '../_ui/Chip';
 import { KELAS_KARTU } from '../_ui/Kartu';
 import { KELAS_TABEL } from '../_ui/Tabel';
-import { KELAS_ISIAN } from '../_ui/Isian';
+import { KELAS_ISIAN, KELAS_LABEL, KELAS_TAUTAN } from '../_ui/Isian';
 import { KELAS_PANEL_MENU, PemisahMenu, TombolTitikTiga, kelasButirMenu } from '../_ui/MenuBaris';
 
 export type LamaranItem = {
@@ -2757,7 +2757,7 @@ export default function LamaranList({
         <p className={`${KELAS_KARTU} px-3.5 py-3 text-isi text-zinc-600`}>
           Ada <strong>{sesiTanpaLamaran}</strong> kandidat yang dibuatkan link tes langsung tanpa
           lewat lamaran. Mereka <strong>tidak muncul di halaman ini</strong> — bukanya di{' '}
-          <Link href="/hrd" className="font-medium text-brand-700 underline">
+          <Link href="/hrd" className={KELAS_TAUTAN}>
             halaman Kandidat
           </Link>
           .
@@ -3383,7 +3383,7 @@ export default function LamaranList({
                     {it.applicantName ?? it.applicantEmail}
                   </p>
                   <p className="truncate text-meta text-tinta-redup">{it.applicantEmail}</p>
-                  {it.phone && <p className="truncate text-meta text-zinc-400">{it.phone}</p>}
+                  {it.phone && <p className="truncate text-meta text-tinta-redup">{it.phone}</p>}
                 </div>
               </td>
 
@@ -3508,7 +3508,7 @@ export default function LamaranList({
                       cls={
                         hariSejak(it.diamSejak) >= BATAS_DIAM_HARI
                           ? 'bg-amber-100 text-amber-800'
-                          : 'bg-zinc-100 text-zinc-500'
+                          : 'bg-zinc-100 text-tinta-redup'
                       }
                     />
                   )}
@@ -3602,7 +3602,7 @@ export default function LamaranList({
                   Tindakan sampai tombolnya tidak bisa ditekan. */}
               <td className={`${KELAS_TABEL.sel} overflow-hidden`}>
                 {it.attachments.length === 0 ? (
-                  <span className="text-meta text-zinc-400">
+                  <span className="text-meta text-tinta-redup">
                     {it.source === 'EMAIL' ? 'tidak ada lampiran' : 'buka di sumbernya'}
                   </span>
                 ) : (
@@ -3868,7 +3868,7 @@ export default function LamaranList({
                     maxLength={120}
                     className={`${KELAS_ISIAN} w-full sm:max-w-md`}
                   />
-                  <p className="mt-1 text-meta text-zinc-500">
+                  <p className="mt-1 text-meta text-tinta-redup">
                     {it.positionApplied
                       ? 'Tercatat dari data lamaran. Boleh diperbaiki.'
                       : it.subject
@@ -3975,9 +3975,9 @@ export default function LamaranList({
             )}
 
             {link?.id === it.id && (
-              <div className="mt-3 rounded-xl border border-brand-500 bg-brand-50 p-4">
+              <div className="mt-3 rounded-xl border border-brand-200 bg-brand-25 p-4">
                 {emailStatus?.terkirim ? (
-                  <p className="mb-2 text-isi font-medium text-brand-700">
+                  <p className="mb-2 text-isi font-medium text-brand-800">
                     Undangan sudah dikirim ke {it.applicantEmail}. Link di bawah ini salinan
                     cadangan — tidak bisa ditampilkan lagi setelah halaman ditutup.
                   </p>
@@ -4016,7 +4016,7 @@ export default function LamaranList({
             )}
 
             {it.note && (
-              <p className="mt-2 text-meta text-zinc-500">
+              <p className="mt-2 text-meta text-tinta-redup">
                 {it.status === 'IGNORED' ? 'Alasan tidak lolos' : 'Catatan'}: {it.note}
               </p>
             )}
@@ -4247,7 +4247,7 @@ export default function LamaranList({
                       <li key={a.id} className="flex flex-wrap items-baseline gap-x-2">
                         {/* Dibungkus, bukan dipotong: di jendela ini ruangnya ada. */}
                         <span className="break-all">{a.filename}</span>
-                        <span className="shrink-0 text-meta text-zinc-400">
+                        <span className="shrink-0 text-meta text-tinta-redup">
                           {ukuran(a.sizeBytes)}
                           {a.dariEmail ? '' : ' · buka di sumbernya'}
                         </span>
@@ -4311,7 +4311,7 @@ export default function LamaranList({
                 {rincianLamaran.importedBy ? (
                   rincianLamaran.importedBy
                 ) : rincianLamaran.importedAt ? (
-                  <span className="text-zinc-500">otomatis (terjadwal)</span>
+                  <span className="text-tinta-redup">otomatis (terjadwal)</span>
                 ) : (
                   <span className="text-zinc-400">tidak tercatat</span>
                 )}
@@ -4353,7 +4353,7 @@ export default function LamaranList({
               // Dikatakan, bukan dihilangkan: baris yang hilang tidak bisa
               // membedakan "suratnya memang tanpa isi" dari "isinya belum
               // termuat".
-              <p className="text-meta text-zinc-400">Surat ini tidak punya isi yang tersimpan.</p>
+              <p className="text-meta text-tinta-redup">Surat ini tidak punya isi yang tersimpan.</p>
             )}
           </div>
           )}
@@ -4433,7 +4433,7 @@ export default function LamaranList({
               })()}
             />
           ) : (
-            <p className="m-5 text-isi text-zinc-500">Membaca jawabannya…</p>
+            <p className="m-5 text-isi text-tinta-redup">Membaca jawabannya…</p>
           )}
         </Modal>
       )}
@@ -4493,7 +4493,7 @@ export default function LamaranList({
               }}
             />
           ) : (
-            <p className="m-5 text-isi text-zinc-500">Membaca hasil testnya…</p>
+            <p className="m-5 text-isi text-tinta-redup">Membaca hasil testnya…</p>
           )}
         </Modal>
       )}
@@ -4520,7 +4520,7 @@ export default function LamaranList({
               }}
             />
           ) : (
-            <p className="m-5 text-isi text-zinc-500">Membaca jadwalnya…</p>
+            <p className="m-5 text-isi text-tinta-redup">Membaca jadwalnya…</p>
           )}
         </Modal>
       )}
@@ -4786,7 +4786,7 @@ export default function LamaranList({
               </p>
             )}
 
-            {!linkError && !linkIsi && <p className="mt-4 text-meta text-zinc-500">Memuat…</p>}
+            {!linkError && !linkIsi && <p className="mt-4 text-meta text-tinta-redup">Memuat…</p>}
 
             {linkIsi && (
               <>
@@ -4846,7 +4846,7 @@ export default function LamaranList({
             )}
 
             {!bukaKeadaan && !bukaError && (
-              <p className="text-isi text-zinc-500">Membaca keadaan sesinya…</p>
+              <p className="text-isi text-tinta-redup">Membaca keadaan sesinya…</p>
             )}
 
             {bukaKeadaan && (
@@ -4894,7 +4894,7 @@ export default function LamaranList({
                     <div>
                       <label
                         htmlFor="buka-tanggal"
-                        className="text-label font-semibold uppercase tracking-wider text-zinc-500"
+                        className={KELAS_LABEL}
                       >
                         Berlaku sampai
                       </label>
@@ -4905,7 +4905,7 @@ export default function LamaranList({
                         onChange={(e) => setBukaTanggal(e.target.value)}
                         className={`${KELAS_ISIAN} mt-1 w-full`}
                       />
-                      <p className="mt-1 text-meta text-zinc-500">
+                      <p className="mt-1 text-meta text-tinta-redup">
                         Berlaku sampai <strong>akhir hari itu</strong>, waktu Jakarta.
                       </p>
                       {bukaMasalahTanggal && (
@@ -4916,7 +4916,7 @@ export default function LamaranList({
                     <div>
                       <label
                         htmlFor="buka-alasan"
-                        className="text-label font-semibold uppercase tracking-wider text-zinc-500"
+                        className={KELAS_LABEL}
                       >
                         Alasan <span className="text-rose-600">wajib</span>
                       </label>
@@ -4931,7 +4931,7 @@ export default function LamaranList({
                       {/* Kenapa wajib, dikatakan di layar dan bukan cuma di
                           kode: membuka kembali sesi berarti memberi satu orang
                           kesempatan yang tidak diberikan kepada yang lain. */}
-                      <p className="mt-1 text-meta text-zinc-500">
+                      <p className="mt-1 text-meta text-tinta-redup">
                         Tercatat beserta nama Anda. Pertanyaan “kenapa dia boleh” datang
                         berbulan-bulan kemudian, dan catatan ini satu-satunya yang menjawabnya.
                       </p>
@@ -5088,7 +5088,7 @@ export default function LamaranList({
                 mengirim ulang lewat jalur ini TIDAK menaikkan nomor revisi
                 kalender, jadi kandidat yang jadwalnya tidak berubah tidak
                 menerima surat berjudul "Perubahan Jadwal". */}
-            <p className="text-meta text-zinc-500">
+            <p className="text-meta text-tinta-redup">
               Kandidat yang undangannya sudah pernah terkirim akan menerimanya lagi sebagai
               perubahan jadwal. Yang belum, menerimanya sebagai undangan pertama.
             </p>
@@ -5174,7 +5174,7 @@ export default function LamaranList({
             <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-meta text-zinc-600">
               Tautan yang dikirim di sini <strong>sama</strong> dengan yang dibuka lewat tombol
               WhatsApp — bukan tautan kedua. Yang suratnya gagal masuk ke{' '}
-              <Link href="/hrd/surat" className="font-medium text-brand-700 underline">
+              <Link href="/hrd/surat" className={KELAS_TAUTAN}>
                 Surat belum terkirim
               </Link>{' '}
               dan bisa dikirim ulang dari sana.
@@ -5336,7 +5336,7 @@ function PetunjukNomor({ diketik, tercatat }: { diketik: string; tercatat: strin
 
   if (bersih === '') {
     return (
-      <span className="mt-1 block text-meta text-zinc-400">
+      <span className="mt-1 block text-meta text-tinta-redup">
         {tercatat
           ? 'Dikosongkan — nomor yang tercatat akan dihapus, dan tombol WhatsApp jadi tidak bisa dipakai.'
           : 'Tanpa nomor, tautannya tetap bisa diterbitkan lalu dikirim lewat email atau disalin sendiri.'}
@@ -5346,12 +5346,12 @@ function PetunjukNomor({ diketik, tercatat }: { diketik: string; tercatat: strin
 
   const nomor = bacaNomor(bersih);
   return nomor.ok ? (
-    <span className="mt-1 block text-meta text-brand-700">
+    <span className="mt-1 block text-meta text-brand-800">
       Terbaca sebagai <strong>{nomor.tampil}</strong> — inilah bentuk yang dipakai membuka
       WhatsApp.
     </span>
   ) : (
-    <span className="mt-1 block text-meta text-zinc-500">
+    <span className="mt-1 block text-meta text-tinta-redup">
       {nomor.alasan} Tetap boleh disimpan; yang tertahan cuma tombol WhatsApp-nya.
     </span>
   );
@@ -5438,7 +5438,7 @@ function PanelWa({
             {nomor.ok ? (
               <p className="font-medium text-tinta">
                 {nomor.tampil}
-                <span className="ml-2 text-meta font-normal text-zinc-500">
+                <span className="ml-2 text-meta font-normal text-tinta-redup">
                   (tercatat: {it.phone})
                 </span>
               </p>
@@ -5503,7 +5503,7 @@ function PanelWa({
                   Buka kembali sampai tanggal ini
                 </button>
               </div>
-              <p className="mt-2 text-meta text-zinc-500">
+              <p className="mt-2 text-meta text-tinta-redup">
                 Kalau isinya memang harus berubah — pertanyaan ujiannya diperbarui —
                 terbitkan tautan baru di bawah.
               </p>
@@ -5531,7 +5531,7 @@ function PanelWa({
               />
               <span>
                 <strong>WhatsApp</strong> — naskahnya disiapkan, Anda yang menekan kirim.
-                <span className="mt-0.5 block text-meta text-zinc-500">
+                <span className="mt-0.5 block text-meta text-tinta-redup">
                   Tidak tercatat: aplikasi tidak pernah tahu pesannya sampai atau tidak.
                 </span>
               </span>
@@ -5552,7 +5552,7 @@ function PanelWa({
               />
               <span>
                 <strong>Email</strong> — dikirim aplikasi sekarang juga ke {it.applicantEmail}.
-                <span className="mt-0.5 block text-meta text-zinc-500">
+                <span className="mt-0.5 block text-meta text-tinta-redup">
                   Tercatat: yang gagal masuk ke daftar “Surat belum terkirim” dan bisa dikirim
                   ulang dari sana.
                 </span>
@@ -5611,7 +5611,7 @@ function PanelWa({
                 Tautan diterbitkan, tetapi <strong>emailnya tidak terkirim</strong>:{' '}
                 {hasil.email.alasan} Salin tautannya di bawah lalu kirim sendiri, atau kirim ulang
                 dari{' '}
-                <Link href="/hrd/surat" className="font-medium text-brand-700 underline">
+                <Link href="/hrd/surat" className={KELAS_TAUTAN}>
                   Surat belum terkirim
                 </Link>
                 .
@@ -5624,7 +5624,7 @@ function PanelWa({
             </p>
           )}
 
-          <label className="mt-3 block text-meta uppercase tracking-wide text-zinc-500">
+          <label className={`mt-3 block ${KELAS_LABEL}`}>
             Naskah pesan (boleh disunting)
           </label>
           <textarea
@@ -5643,7 +5643,7 @@ function PanelWa({
             />
             <button
               onClick={() => salin(hasil.link)}
-              className="shrink-0 rounded-lg border border-brand-300 bg-white px-4 py-2 text-isi font-semibold text-brand-700"
+              className={kelasTombol('sekunder', 'sedang', 'shrink-0')}
             >
               Salin tautan
             </button>
@@ -5760,7 +5760,7 @@ function PanelTesWa({
       </p>
 
       <div>
-        <label className="block text-meta uppercase tracking-wide text-zinc-500">
+        <label className={`block ${KELAS_LABEL}`}>
           Naskah pesan (boleh disunting)
         </label>
         <textarea
@@ -6024,7 +6024,7 @@ function Lampiran({
     return (
       <span
         title={`${berkas.filename} — buka di sumbernya`}
-        className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-lg border border-dashed border-zinc-300 px-2 py-1 text-meta text-zinc-500"
+        className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-lg border border-dashed border-zinc-300 px-2 py-1 text-meta text-tinta-redup"
       >
         <span className="truncate">{berkas.filename}</span>
       </span>

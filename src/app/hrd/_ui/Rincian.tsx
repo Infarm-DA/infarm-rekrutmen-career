@@ -32,7 +32,7 @@ export function Rincian({
       <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-isi font-medium text-zinc-600 transition hover:text-tinta">
         <span
           aria-hidden
-          className="text-xs text-zinc-400 transition group-open:rotate-90"
+          className="text-meta text-zinc-400 transition group-open:rotate-90"
         >
           ▶
         </span>
@@ -67,7 +67,7 @@ export function Peringatan({
   return (
     <details className={`group ${KELAS_PERINGATAN}`}>
       <summary className="flex cursor-pointer list-none items-start gap-2 px-3.5 py-3 text-isi">
-        <span aria-hidden className="mt-0.5 text-xs text-amber-600 transition group-open:rotate-90">
+        <span aria-hidden className="mt-0.5 text-meta text-amber-600 transition group-open:rotate-90">
           ▶
         </span>
         <span className="min-w-0">{ringkas}</span>

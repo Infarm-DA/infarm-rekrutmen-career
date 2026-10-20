@@ -3,6 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { SessionStatus } from '@prisma/client';
+import { kelasTombol } from '../../_ui/Tombol';
+import { KELAS_ISIAN, KELAS_LABEL } from '../../_ui/Isian';
 
 /**
  * Kendali HRD atas sesi yang sudah dibuat.
@@ -70,13 +72,13 @@ export function SessionActions({
   }
 
   return (
-    <div className="mt-4 rounded-lg border border-zinc-200 bg-white p-5">
+    <div className="rounded-xl border border-zinc-100 bg-white p-5 shadow-kartu">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
+          <h2 className="text-label font-semibold uppercase tracking-label text-soil">
             Kelola sesi
           </h2>
-          <p className="mt-1 text-sm text-zinc-500">
+          <p className="mt-1 text-isi text-tinta-redup">
             {completed
               ? 'Sesi sudah selesai. Hasilnya tetap tersimpan dan bisa dihitung ulang.'
               : cancelled
@@ -93,7 +95,7 @@ export function SessionActions({
               <button
                 onClick={() => send({ action: 'REACTIVATE' })}
                 disabled={busy}
-                className="rounded bg-brand-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                className={kelasTombol('utama', 'sedang')}
               >
                 Aktifkan kembali
               </button>
@@ -102,21 +104,21 @@ export function SessionActions({
                 <button
                   onClick={() => setPanel(panel === 'extend' ? null : 'extend')}
                   disabled={busy}
-                  className="rounded border border-zinc-300 px-4 py-2 text-sm disabled:opacity-50"
+                  className={kelasTombol('sekunder', 'sedang')}
                 >
                   Perpanjang masa berlaku
                 </button>
                 <button
                   onClick={() => setPanel(panel === 'relink' ? null : 'relink')}
                   disabled={busy}
-                  className="rounded border border-zinc-300 px-4 py-2 text-sm disabled:opacity-50"
+                  className={kelasTombol('sekunder', 'sedang')}
                 >
                   Buat link baru
                 </button>
                 <button
                   onClick={() => setPanel(panel === 'cancel' ? null : 'cancel')}
                   disabled={busy}
-                  className="rounded border border-rose-300 bg-rose-50 px-4 py-2 text-sm text-rose-700 disabled:opacity-50"
+                  className={kelasTombol('bahayaGaris', 'sedang')}
                 >
                   Batalkan sesi
                 </button>
@@ -127,8 +129,8 @@ export function SessionActions({
       </div>
 
       {panel === 'extend' && (
-        <div className="mt-4 rounded border border-zinc-200 bg-zinc-50 p-4">
-          <label className="mb-1 block text-sm font-medium text-zinc-700" htmlFor="extend-days">
+        <div className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4">
+          <label className={`mb-1 block ${KELAS_LABEL}`} htmlFor="extend-days">
             Tambah berapa lama?
           </label>
           <div className="flex flex-wrap items-center gap-2">
@@ -136,7 +138,7 @@ export function SessionActions({
               id="extend-days"
               value={days}
               onChange={(e) => setDays(Number(e.target.value))}
-              className="rounded border border-zinc-300 px-3 py-2 text-sm"
+              className={KELAS_ISIAN}
             >
               <option value={1}>1 hari</option>
               <option value={3}>3 hari</option>
@@ -147,12 +149,12 @@ export function SessionActions({
             <button
               onClick={() => send({ action: 'EXTEND', days })}
               disabled={busy}
-              className="rounded bg-brand-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+              className={kelasTombol('utama', 'sedang')}
             >
               {busy ? 'Menyimpan…' : 'Perpanjang'}
             </button>
           </div>
-          <p className="mt-2 text-xs text-zinc-500">
+          <p className="mt-2 text-meta text-tinta-redup">
             {expired
               ? 'Karena link sudah kedaluwarsa, tambahan waktu dihitung dari sekarang.'
               : 'Dihitung dari batas yang berlaku sekarang, bukan dari hari ini.'}{' '}
@@ -162,8 +164,8 @@ export function SessionActions({
       )}
 
       {panel === 'relink' && !newLink && (
-        <div className="mt-4 rounded border border-amber-300 bg-amber-50 p-4">
-          <p className="text-sm text-amber-900">
+        <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4">
+          <p className="text-isi text-amber-900">
             Link yang sekarang akan <strong>langsung berhenti bekerja</strong>. Kalau kandidat
             menyimpannya, dia perlu link yang baru. Progres dan jawaban yang sudah masuk tidak
             hilang.
@@ -178,13 +180,13 @@ export function SessionActions({
                 }
               }}
               disabled={busy}
-              className="rounded bg-amber-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+              className={kelasTombol('bahaya', 'sedang')}
             >
               {busy ? 'Membuat…' : 'Ya, buat link baru'}
             </button>
             <button
               onClick={() => setPanel(null)}
-              className="rounded border border-zinc-300 px-4 py-2 text-sm"
+              className={kelasTombol('sekunder', 'sedang')}
             >
               Batal
             </button>
@@ -193,8 +195,8 @@ export function SessionActions({
       )}
 
       {newLink && (
-        <div className="mt-4 rounded border border-brand-500 bg-brand-50 p-4">
-          <p className="mb-2 text-sm font-medium text-brand-700">
+        <div className="mt-4 rounded-lg border border-brand-200 bg-brand-25 p-4">
+          <p className="mb-2 text-isi font-medium text-brand-800">
             Link baru dibuat. Salin sekarang — link ini tidak bisa ditampilkan lagi.
           </p>
           <div className="flex flex-col gap-2 sm:flex-row">
@@ -202,18 +204,18 @@ export function SessionActions({
               readOnly
               value={newLink}
               onFocus={(e) => e.currentTarget.select()}
-              className="w-full rounded border border-zinc-300 bg-white px-3 py-2 font-mono text-xs"
+              className={`${KELAS_ISIAN} w-full font-mono text-meta`}
             />
             <button
               onClick={copy}
-              className="shrink-0 rounded bg-brand-600 px-4 py-2 text-sm font-medium text-white"
+              className={kelasTombol('utama', 'sedang', 'shrink-0')}
             >
               {copied ? 'Tersalin' : 'Salin'}
             </button>
           </div>
           <button
             onClick={() => setNewLink(null)}
-            className="mt-3 text-xs text-brand-700 underline"
+            className="mt-3 text-meta text-brand-800 underline"
           >
             Sudah disalin, tutup
           </button>
@@ -221,8 +223,8 @@ export function SessionActions({
       )}
 
       {panel === 'cancel' && (
-        <div className="mt-4 rounded border border-rose-200 bg-rose-50 p-4">
-          <label className="mb-1 block text-sm font-medium text-rose-900" htmlFor="cancel-reason">
+        <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-4">
+          <label className="mb-1 block text-isi font-medium text-rose-900" htmlFor="cancel-reason">
             Alasan pembatalan <span className="font-normal text-rose-700">(opsional, tercatat)</span>
           </label>
           <textarea
@@ -231,30 +233,30 @@ export function SessionActions({
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="mis. kandidat mengundurkan diri"
-            className="w-full rounded border border-rose-200 px-3 py-2 text-sm"
+            className="w-full rounded-lg border border-rose-200 px-3 py-2 text-isi"
           />
           <div className="mt-2 flex gap-2">
             <button
               onClick={() => send({ action: 'CANCEL', note: reason.trim() || undefined })}
               disabled={busy}
-              className="rounded bg-rose-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+              className={kelasTombol('bahaya', 'sedang')}
             >
               {busy ? 'Membatalkan…' : 'Batalkan sesi'}
             </button>
             <button
               onClick={() => setPanel(null)}
-              className="rounded border border-zinc-300 px-4 py-2 text-sm"
+              className={kelasTombol('sekunder', 'sedang')}
             >
               Jangan jadi
             </button>
           </div>
-          <p className="mt-2 text-xs text-rose-700">
+          <p className="mt-2 text-meta text-rose-700">
             Bisa diaktifkan kembali kapan saja. Tidak ada data yang dihapus.
           </p>
         </div>
       )}
 
-      {error && <p className="mt-3 rounded bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+      {error && <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
     </div>
   );
 }
@@ -300,7 +302,7 @@ export function ExtraTimeButton({
 
   if (disabled) {
     return (
-      <span className="text-xs text-zinc-400" title={disabledReason}>
+      <span className="text-meta text-tinta-redup" title={disabledReason}>
         {disabledReason}
       </span>
     );
@@ -310,7 +312,7 @@ export function ExtraTimeButton({
     return (
       <button
         onClick={() => setOpen(true)}
-        className="rounded border border-zinc-300 px-3 py-1.5 text-xs text-zinc-700"
+        className={kelasTombol('sekunder')}
       >
         Tambah waktu
       </button>
@@ -318,13 +320,13 @@ export function ExtraTimeButton({
   }
 
   return (
-    <div className="w-full rounded border border-zinc-200 bg-zinc-50 p-3">
+    <div className="w-full rounded-lg border border-zinc-200 bg-zinc-50 p-3">
       <div className="flex flex-wrap items-center gap-2">
         <select
           value={minutes}
           onChange={(e) => setMinutes(Number(e.target.value))}
           aria-label="Tambahan waktu"
-          className="rounded border border-zinc-300 px-2 py-1.5 text-sm"
+          className={KELAS_ISIAN}
         >
           <option value={5}>5 menit</option>
           <option value={10}>10 menit</option>
@@ -335,22 +337,22 @@ export function ExtraTimeButton({
         <button
           onClick={submit}
           disabled={busy}
-          className="rounded bg-brand-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+          className={kelasTombol('utama')}
         >
           {busy ? 'Menyimpan…' : 'Tambahkan'}
         </button>
         <button
           onClick={() => setOpen(false)}
-          className="rounded border border-zinc-300 px-3 py-1.5 text-sm"
+          className={kelasTombol('sekunder')}
         >
           Batal
         </button>
       </div>
-      <p className="mt-2 text-xs text-zinc-500">
+      <p className="mt-2 text-meta text-tinta-redup">
         Test yang sudah tertutup karena kehabisan waktu akan dibuka kembali, dan waktunya dihitung
         dari sekarang. Jawaban yang sudah masuk tetap tersimpan.
       </p>
-      {error && <p className="mt-2 text-xs text-rose-700">{error}</p>}
+      {error && <p className="mt-2 text-meta text-rose-700">{error}</p>}
     </div>
   );
 }

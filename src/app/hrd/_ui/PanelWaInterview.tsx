@@ -112,12 +112,12 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
     }).catch(() => null);
   }
 
-  if (galat) return <p className="rounded bg-rose-50 p-3 text-isi text-rose-800">{galat}</p>;
-  if (!data || templates === null) return <p className="text-isi text-zinc-500">Memuat…</p>;
+  if (galat) return <p className="rounded-lg bg-rose-50 p-3 text-isi text-rose-800">{galat}</p>;
+  if (!data || templates === null) return <p className="text-isi text-tinta-redup">Memuat…</p>;
 
   return (
     <div className="space-y-3">
-      <p className="rounded bg-zinc-50 p-2.5 text-meta text-zinc-600">
+      <p className="rounded-lg bg-zinc-50 p-2.5 text-meta text-zinc-600">
         Aplikasi tidak mengirim WhatsApp. Tombol di bawah membuka WhatsApp Anda dengan pesan yang
         sudah terisi — <strong>Anda sendiri yang menekan kirim</strong>, dan terkirim-tidaknya pesan
         itu tidak tercatat di aplikasi.
@@ -137,7 +137,7 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
         {baca === null ? (
           <span className="mt-1 block text-meta text-amber-700">Nomor belum ada — isi dulu.</span>
         ) : baca.ok ? (
-          <span className="mt-1 block text-meta text-brand-700">
+          <span className="mt-1 block text-meta text-brand-800">
             Terbaca sebagai <strong>{baca.tampil}</strong>.
           </span>
         ) : (
@@ -146,7 +146,7 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
       </label>
 
       {templates.length === 0 ? (
-        <p className="rounded border border-amber-300 bg-amber-50 p-3 text-isi text-amber-900">
+        <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
           Belum ada template WhatsApp undangan interview. Susun dulu di{' '}
           <Link href="/hrd/screening" className="font-semibold underline">
             Dokumen &amp; Form → Template WhatsApp
@@ -174,10 +174,10 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
           {template && (
             <>
               <p className="text-meta font-medium text-zinc-700">Pesan yang akan dikirim</p>
-              <div className="whitespace-pre-wrap rounded border border-brand-300 bg-brand-50 px-3 py-2 text-isi text-zinc-800">
+              <div className="whitespace-pre-wrap rounded-lg border border-brand-200 bg-brand-25 px-3 py-2 text-isi text-tinta">
                 {teks}
               </div>
-              <p className="text-meta text-zinc-500">
+              <p className="text-meta text-tinta-redup">
                 Bunyinya mengikuti template. Untuk mengubahnya, sunting templatenya di{' '}
                 <Link href="/hrd/screening" className="font-semibold underline">
                   Dokumen &amp; Form → Template WhatsApp
@@ -185,7 +185,7 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
                 — supaya bunyi yang dipakai tercatat dan bisa diganti-ganti untuk semua kandidat.
               </p>
               {kosong.length > 0 && (
-                <p className="rounded bg-amber-50 p-2.5 text-meta text-amber-900">
+                <p className="rounded-lg bg-amber-50 p-2.5 text-meta text-amber-900">
                   Data berikut kosong, jadi bagiannya di pesan ikut kosong:{' '}
                   <strong>{kosong.map((k) => `{{${k}}}`).join(', ')}</strong>. Lengkapi jadwalnya
                   atau pilih template lain.
@@ -208,12 +208,12 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
             Buka WhatsApp
           </a>
         ) : (
-          <span className="inline-block cursor-not-allowed rounded bg-zinc-200 px-4 py-2 text-isi font-semibold text-zinc-500">
+          <span aria-disabled className={kelasTombol('utama', 'sedang', 'cursor-not-allowed opacity-45')}>
             Buka WhatsApp
           </span>
         )}
         {dibuka && (
-          <p className="mt-2 text-meta text-zinc-500">
+          <p className="mt-2 text-meta text-tinta-redup">
             WhatsApp dibuka. Pastikan Anda menekan kirim di sana.
           </p>
         )}

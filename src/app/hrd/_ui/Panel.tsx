@@ -113,7 +113,7 @@ export function Inisial({ nama, className = '' }: { nama: string | null; classNa
 
   return (
     <span
-      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-meta font-semibold ${
         bagian.length > 0 ? 'bg-brand-100 text-brand-800' : 'bg-zinc-100 text-zinc-400'
       } ${className}`}
       aria-hidden

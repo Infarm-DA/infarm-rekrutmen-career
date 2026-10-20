@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { ResultStatus } from '@prisma/client';
+import { kelasTombol } from '../../_ui/Tombol';
 
 export default function ReviewActions({
   resultId,
@@ -50,28 +51,28 @@ export default function ReviewActions({
         <button
           onClick={() => act('CONFIRMED_CORRECT')}
           disabled={busy !== null || status === 'CONFIRMED'}
-          className="rounded bg-brand-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          className={kelasTombol('utama', 'sedang')}
         >
           {status === 'CONFIRMED' ? 'Sudah dikonfirmasi' : 'Konfirmasi hasil benar'}
         </button>
         <button
           onClick={() => act('FLAGGED_FOR_PSYCHOLOGIST')}
           disabled={busy !== null || status === 'FLAGGED_FOR_PSYCHOLOGIST'}
-          className="rounded border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 disabled:opacity-50"
+          className={kelasTombol('sekunder', 'sedang')}
         >
           Tandai untuk review SPV HRD
         </button>
         <button
           onClick={() => act('RECALCULATED')}
           disabled={busy !== null}
-          className="rounded border border-zinc-300 px-4 py-2 text-sm text-zinc-700 disabled:opacity-50"
+          className={kelasTombol('sekunder', 'sedang')}
         >
           {status === 'PENDING_CALCULATION' || status === 'CALCULATION_FAILED'
             ? 'Hitung skor'
             : 'Hitung ulang'}
         </button>
       </div>
-      {error && <p className="text-sm text-rose-700">{error}</p>}
+      {error && <p className="text-isi text-rose-700">{error}</p>}
     </div>
   );
 }

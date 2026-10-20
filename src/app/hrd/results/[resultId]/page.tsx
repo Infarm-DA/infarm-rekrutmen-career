@@ -15,6 +15,7 @@ import { TestType } from '@prisma/client';
 import ReviewActions from './ReviewActions';
 import { ProfilHasil } from '../../_ui/ProfilHasil';
 import { sebutanTesHrd } from '@/lib/nama-tes';
+import { Lencana } from '../../_ui/Lencana';
 
 export const dynamic = 'force-dynamic';
 
@@ -83,24 +84,24 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
     <div>
       <Link
         href={`/hrd/sessions/${attempt.testSessionId}`}
-        className="text-sm text-zinc-500 underline"
+        className="text-meta text-tinta-redup hover:text-tinta"
       >
         ← {candidate?.fullName ?? 'Kandidat'}
       </Link>
 
       <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">
+          <h1 className="m-0 font-judul text-judul font-bold text-tinta">
             {candidate?.fullName ?? 'Kandidat'}
-            <span className="ml-2 text-base font-normal text-zinc-500">
+            <span className="ml-2 font-sans text-dasar font-normal text-tinta-redup">
               · {sebutanTesHrd(attempt.testDefinition.name, attempt.testDefinition.code)}
             </span>
           </h1>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">
-            <span className={`rounded px-2 py-0.5 text-xs font-medium ${status.cls}`}>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-isi">
+            <Lencana kelas={status.cls}>
               {status.text}
-            </span>
-            <span className="text-zinc-500">
+            </Lencana>
+            <span className="text-tinta-redup">
               {attemptStatusLabel[attempt.status]}
               {attempt.submittedAt && ` ${formatDateTime(attempt.submittedAt)}`}
             </span>
@@ -110,15 +111,15 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
       </div>
 
       {result.errorMessage && (
-        <p className="mt-4 rounded border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+        <p className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-4 text-isi text-rose-800">
           Perhitungan gagal: {result.errorMessage}
         </p>
       )}
 
       {warnings.length > 0 && (
-        <div className="mt-4 rounded border border-amber-200 bg-amber-50 p-4">
-          <p className="mb-1 text-sm font-medium text-amber-900">Perlu diperhatikan</p>
-          <ul className="list-disc space-y-1 pl-5 text-sm text-amber-800">
+        <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4">
+          <p className="mb-1 text-isi font-medium text-amber-900">Perlu diperhatikan</p>
+          <ul className="list-disc space-y-1 pl-5 text-isi text-amber-800">
             {warnings.map((w, i) => (
               <li key={i}>{w}</li>
             ))}
@@ -128,7 +129,7 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
 
       {/* ---------- A · RINGKASAN ---------- */}
       {!summary ? (
-        <p className="mt-6 rounded-lg border border-zinc-200 bg-white p-6 text-center text-sm text-zinc-500">
+        <p className="mt-6 rounded-xl border border-zinc-100 bg-white shadow-kartu p-6 text-center text-isi text-tinta-redup">
           Hasil belum dihitung. Tekan tombol “Hitung skor” di atas.
         </p>
       ) : (
@@ -150,14 +151,14 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
           </section>
 
           {typeof summary.deskripsiKepribadian === 'string' && (
-            <section className="mt-4 rounded-lg border border-zinc-200 bg-white p-5">
-              <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-500">
+            <section className="mt-4 rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
+              <h2 className="mb-2 text-label font-semibold uppercase tracking-label text-soil">
                 Deskripsi kepribadian
               </h2>
-              <p className="text-[15px] leading-relaxed text-zinc-800">
+              <p className="text-[15px] leading-relaxed text-tinta">
                 {summary.deskripsiKepribadian}
               </p>
-              <p className="mt-2 text-xs text-zinc-400">
+              <p className="mt-2 text-meta text-tinta-redup">
                 Diambil dari profil Line − (Mirror Perceived Self), sesuai lembar kerja HRD.
               </p>
             </section>
@@ -167,9 +168,9 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
           {isDisc && (
           <Section title="Rincian skor" subtitle="Susunannya mengikuti lembar kerja: tally, lalu skor standar.">
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="w-full text-isi">
                 <thead>
-                  <tr className="border-b border-zinc-200 text-xs uppercase tracking-wide text-zinc-500">
+                  <tr className="border-b border-zinc-200 text-label font-semibold uppercase tracking-kolom text-tinta-redup">
                     <th className="py-2 pr-4 text-left">Dimensi</th>
                     {LINES.map((l) => (
                       <th key={l.set} className="px-3 py-2 text-center" colSpan={2}>
@@ -177,7 +178,7 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                       </th>
                     ))}
                   </tr>
-                  <tr className="border-b border-zinc-200 text-[11px] uppercase text-zinc-400">
+                  <tr className="border-b border-zinc-200 text-label font-semibold uppercase tracking-kolom text-tinta-redup">
                     <th />
                     {LINES.map((l) => (
                       <Fragment key={l.set}>
@@ -190,7 +191,7 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                 <tbody>
                   {DIMENSIONS.map((dim) => (
                     <tr key={dim} className="border-b border-zinc-100 last:border-0">
-                      <td className="py-2 pr-4 font-mono text-base font-semibold">{dim}</td>
+                      <td className="py-2 pr-4 font-mono text-dasar font-semibold">{dim}</td>
                       {LINES.map((l) => {
                         const s = scoreAt(dim, l.set);
                         return (
@@ -207,8 +208,8 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                     </tr>
                   ))}
                   {stars && (
-                    <tr className="text-zinc-500">
-                      <td className="py-2 pr-4 font-mono text-base font-semibold">*</td>
+                    <tr className="text-tinta-redup">
+                      <td className="py-2 pr-4 font-mono text-dasar font-semibold">*</td>
                       <td className="px-3 py-2 text-right tabular-nums">{stars.paling ?? 0}</td>
                       <td className="px-3 py-2" />
                       <td className="px-3 py-2 text-right tabular-nums">{stars.kurang ?? 0}</td>
@@ -221,7 +222,7 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
               </table>
             </div>
 
-            <p className="mt-3 text-xs text-zinc-500">
+            <p className="mt-3 text-meta text-tinta-redup">
               Baris <span className="font-mono">*</span> adalah pilihan yang jatuh pada pernyataan
               tanpa nilai. Tally D + I + S + C + * seharusnya sama dengan jumlah blok yang dijawab.
               {result.normTable && (
@@ -264,8 +265,8 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                  * dulu tertulis pada nama berkasnya, dan berkasnya terbit ke
                  * internet.
                  */
-                <table className="w-full text-sm">
-                  <thead className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500">
+                <table className="w-full text-isi">
+                  <thead className="border-b border-zinc-200 text-left text-label font-semibold uppercase tracking-kolom text-tinta-redup">
                     <tr>
                       <th className="py-2 pr-3">Soal</th>
                       <th className="py-2 pr-3">Gambar</th>
@@ -306,10 +307,10 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                           key={r.id}
                           className="border-b border-zinc-100 align-middle last:border-0"
                         >
-                          <td className="py-2 pr-3 tabular-nums text-zinc-500">
+                          <td className="py-2 pr-3 tabular-nums text-tinta-redup">
                             {r.itemNumber}
                             {bagian && (
-                              <span className="ml-1 text-[10px] text-zinc-400">b{bagian}</span>
+                              <span className="ml-1 text-label text-tinta-redup">b{bagian}</span>
                             )}
                           </td>
                           <td className="py-2 pr-3">
@@ -322,7 +323,7 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                               <img
                                 src={`/api/hrd/cfit/gambar/${r.itemNumber}`}
                                 alt={`Soal ${r.itemNumber}`}
-                                className="h-12 w-auto max-w-[220px] rounded border border-zinc-200 object-contain"
+                                className="h-12 w-auto max-w-[220px] rounded-lg border border-zinc-200 object-contain"
                                 loading="lazy"
                               />
                             </a>
@@ -337,7 +338,7 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                                     salah pilih, padahal ia jawaban yang belum
                                     selesai. */}
                                 {kunci.length > 1 && pilihan.length < kunci.length && (
-                                  <span className="ml-1 text-[10px] font-sans text-amber-700">
+                                  <span className="ml-1 text-label font-sans text-amber-700">
                                     ({pilihan.length} dari {kunci.length})
                                   </span>
                                 )}
@@ -346,7 +347,7 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                               <span className="text-zinc-400">— kosong —</span>
                             )}
                           </td>
-                          <td className="py-2 pr-3 font-mono text-zinc-500">
+                          <td className="py-2 pr-3 font-mono text-tinta-redup">
                             {kunci.length === 0
                               ? '—'
                               : kunci.map((k) => k.toLowerCase()).join(' + ')}
@@ -355,11 +356,11 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                             {pilihan.length === 0 ? (
                               <span className="text-zinc-400">—</span>
                             ) : benar ? (
-                              <span className="rounded bg-brand-100 px-1.5 py-0.5 text-xs font-medium text-brand-700">
+                              <span className="rounded-full bg-brand-100 px-2 py-0.5 text-label font-semibold text-brand-800">
                                 +1
                               </span>
                             ) : (
-                              <span className="rounded bg-rose-100 px-1.5 py-0.5 text-xs font-medium text-rose-700">
+                              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-label font-semibold text-rose-700">
                                 0
                               </span>
                             )}
@@ -370,8 +371,8 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                   </tbody>
                 </table>
               ) : isPapi ? (
-                <table className="w-full text-sm">
-                  <thead className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500">
+                <table className="w-full text-isi">
+                  <thead className="border-b border-zinc-200 text-left text-label font-semibold uppercase tracking-kolom text-tinta-redup">
                     <tr>
                       <th className="py-2 pr-3">Soal</th>
                       <th className="py-2 pr-3">Pernyataan yang dipilih</th>
@@ -385,11 +386,11 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                       const option = r.testItem.options.find((o) => o.optionKey === choice);
                       return (
                         <tr key={r.id} className="border-b border-zinc-100 align-top last:border-0">
-                          <td className="py-2 pr-3 tabular-nums text-zinc-500">{r.itemNumber}</td>
+                          <td className="py-2 pr-3 tabular-nums text-tinta-redup">{r.itemNumber}</td>
                           <td className="py-2 pr-3">
                             {option ? (
                               <>
-                                <span className="font-mono text-xs text-zinc-400">
+                                <span className="font-mono text-meta text-tinta-redup">
                                   {option.optionKey}
                                 </span>{' '}
                                 {option.statement}
@@ -398,7 +399,7 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                               <span className="text-zinc-400">— tidak dipilih —</span>
                             )}
                           </td>
-                          <td className="py-2 pr-3 font-mono text-xs text-zinc-500">
+                          <td className="py-2 pr-3 font-mono text-meta text-tinta-redup">
                             {option?.dimension ?? '—'}
                           </td>
                           <td className="py-2 text-right font-medium tabular-nums">
@@ -410,8 +411,8 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                   </tbody>
                 </table>
               ) : isBelbin ? (
-                <table className="w-full text-sm">
-                  <thead className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500">
+                <table className="w-full text-isi">
+                  <thead className="border-b border-zinc-200 text-left text-label font-semibold uppercase tracking-kolom text-tinta-redup">
                     <tr>
                       <th className="py-2 pr-3">Soal</th>
                       <th className="py-2 pr-3">Pernyataan yang diberi poin</th>
@@ -434,7 +435,7 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                       if (rows.length === 0) {
                         return (
                           <tr key={r.id} className="border-b border-zinc-100 last:border-0">
-                            <td className="py-2 pr-3 tabular-nums text-zinc-500">{r.itemNumber}</td>
+                            <td className="py-2 pr-3 tabular-nums text-tinta-redup">{r.itemNumber}</td>
                             <td colSpan={3} className="py-2 text-zinc-400">
                               — tidak ada poin diberikan —
                             </td>
@@ -449,13 +450,13 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                             i === rows.length - 1 ? 'border-b border-zinc-100' : ''
                           }`}
                         >
-                          <td className="py-2 pr-3 tabular-nums text-zinc-500">
+                          <td className="py-2 pr-3 tabular-nums text-tinta-redup">
                             {i === 0 && (
                               <>
                                 {r.itemNumber}
                                 {total !== 10 && (
                                   <span
-                                    className="ml-1 rounded bg-amber-100 px-1 text-[10px] text-amber-800"
+                                    className="ml-1 rounded-lg bg-amber-100 px-1 text-label text-amber-800"
                                     title={`Total soal ini ${total} poin, seharusnya 10`}
                                   >
                                     {total}
@@ -465,7 +466,7 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                             )}
                           </td>
                           <td className="py-2 pr-3">{row.option?.statement ?? '—'}</td>
-                          <td className="py-2 pr-3 font-mono text-xs text-zinc-500">
+                          <td className="py-2 pr-3 font-mono text-meta text-tinta-redup">
                             {row.option?.dimension ?? '—'}
                           </td>
                           <td className="py-2 text-right font-medium tabular-nums">{row.points}</td>
@@ -475,8 +476,8 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                   </tbody>
                 </table>
               ) : (
-                <table className="w-full text-sm">
-                  <thead className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500">
+                <table className="w-full text-isi">
+                  <thead className="border-b border-zinc-200 text-left text-label font-semibold uppercase tracking-kolom text-tinta-redup">
                     <tr>
                       <th className="py-2 pr-3">Blok</th>
                       <th className="py-2 pr-3">Dipilih “Paling”</th>
@@ -493,7 +494,7 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
 
                       return (
                         <tr key={r.id} className="border-b border-zinc-100 align-top last:border-0">
-                          <td className="py-2 pr-3 tabular-nums text-zinc-500">{r.itemNumber}</td>
+                          <td className="py-2 pr-3 tabular-nums text-tinta-redup">{r.itemNumber}</td>
                           <Pick option={most} scoreSet="GRAPH_I" />
                           <Pick option={least} scoreSet="GRAPH_II" />
                         </tr>
@@ -512,18 +513,18 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
           >
             <ol className="space-y-3">
               {steps.map((s) => (
-                <li key={s.step} className="rounded border border-zinc-200 p-3">
-                  <p className="text-sm font-medium">
+                <li key={s.step} className="rounded-lg border border-zinc-200 p-3">
+                  <p className="text-isi font-medium">
                     {s.step}. {s.label}
                   </p>
-                  <p className="mt-0.5 text-sm leading-relaxed text-zinc-600">{s.description}</p>
+                  <p className="mt-0.5 text-isi leading-relaxed text-zinc-600">{s.description}</p>
                   {s.formula && (
-                    <p className="mt-1 rounded bg-zinc-50 px-2 py-1 font-mono text-xs text-zinc-600">
+                    <p className="mt-1 rounded-lg bg-zinc-50 px-2 py-1 font-mono text-meta text-zinc-600">
                       {s.formula}
                     </p>
                   )}
                   {s.notes && s.notes.length > 0 && (
-                    <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-xs text-amber-700">
+                    <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-meta text-amber-700">
                       {s.notes.map((n, i) => (
                         <li key={i}>{n}</li>
                       ))}
@@ -531,10 +532,10 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                   )}
                   {(s.input !== undefined || s.output !== undefined) && (
                     <details className="mt-2">
-                      <summary className="cursor-pointer text-xs text-zinc-500">
+                      <summary className="cursor-pointer text-meta text-tinta-redup">
                         Angka pada langkah ini
                       </summary>
-                      <pre className="mt-1 overflow-x-auto rounded bg-zinc-50 p-2 text-xs leading-relaxed">
+                      <pre className="mt-1 overflow-x-auto rounded-lg bg-zinc-50 p-2 text-meta leading-relaxed">
 {JSON.stringify(s.output ?? s.input, null, 2)}
                       </pre>
                     </details>
@@ -553,8 +554,8 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
         collapsed
       >
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500">
+          <table className="w-full text-isi">
+            <thead className="border-b border-zinc-200 text-left text-label font-semibold uppercase tracking-kolom text-tinta-redup">
               <tr>
                 <th className="py-2 pr-3">{isDisc ? 'Blok' : 'Soal'}</th>
                 {isBelbin && (
@@ -579,7 +580,7 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
             <tbody>
               {attempt.responses.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="py-6 text-center text-zinc-500">
+                  <td colSpan={4} className="py-6 text-center text-tinta-redup">
                     Tidak ada jawaban tersimpan.
                   </td>
                 </tr>
@@ -591,18 +592,18 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                   const entries = Object.entries(allocations).filter(([, v]) => v > 0);
                   return (
                     <tr key={r.id} className="border-b border-zinc-100 align-top last:border-0">
-                      <td className="py-2 pr-3 tabular-nums text-zinc-500">{r.itemNumber}</td>
-                      <td className="py-2 pr-3 font-mono text-xs" colSpan={2}>
+                      <td className="py-2 pr-3 tabular-nums text-tinta-redup">{r.itemNumber}</td>
+                      <td className="py-2 pr-3 font-mono text-meta" colSpan={2}>
                         {entries.length === 0 ? (
                           <span className="text-zinc-400">— kosong —</span>
                         ) : (
                           entries.map(([k, v]) => `${k}=${v}`).join('  ')
                         )}
                       </td>
-                      <td className="py-2 text-xs text-zinc-500">
+                      <td className="py-2 text-meta text-tinta-redup">
                         {formatDateTime(r.answeredAt, true)}
                         {r.isLate && (
-                          <span className="ml-2 rounded bg-rose-100 px-1.5 py-0.5 text-rose-700">
+                          <span className="ml-2 rounded-full bg-rose-100 px-2 py-0.5 text-label font-semibold text-rose-700">
                             setelah waktu habis
                           </span>
                         )}
@@ -615,7 +616,7 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                   const pilihan = (r.answer as { pilihan?: string | null })?.pilihan ?? null;
                   return (
                     <tr key={r.id} className="border-b border-zinc-100 align-top last:border-0">
-                      <td className="py-2 pr-3 tabular-nums text-zinc-500">{r.itemNumber}</td>
+                      <td className="py-2 pr-3 tabular-nums text-tinta-redup">{r.itemNumber}</td>
                       <td className="py-2 pr-3 font-mono" colSpan={2}>
                         {pilihan ? (
                           pilihan.toLowerCase()
@@ -623,10 +624,10 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                           <span className="text-zinc-400">— tidak dipilih —</span>
                         )}
                       </td>
-                      <td className="py-2 text-xs text-zinc-500">
+                      <td className="py-2 text-meta text-tinta-redup">
                         {formatDateTime(r.answeredAt, true)}
                         {r.isLate && (
-                          <span className="ml-2 rounded bg-rose-100 px-1.5 py-0.5 text-rose-700">
+                          <span className="ml-2 rounded-full bg-rose-100 px-2 py-0.5 text-label font-semibold text-rose-700">
                             setelah waktu habis
                           </span>
                         )}
@@ -640,21 +641,21 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                   const option = r.testItem.options.find((o) => o.optionKey === choice);
                   return (
                     <tr key={r.id} className="border-b border-zinc-100 align-top last:border-0">
-                      <td className="py-2 pr-3 tabular-nums text-zinc-500">{r.itemNumber}</td>
+                      <td className="py-2 pr-3 tabular-nums text-tinta-redup">{r.itemNumber}</td>
                       <td className="py-2 pr-3" colSpan={2}>
                         {choice ? (
                           <>
-                            <span className="font-mono text-xs text-zinc-400">{choice}</span>{' '}
+                            <span className="font-mono text-meta text-tinta-redup">{choice}</span>{' '}
                             {option?.statement ?? '—'}
                           </>
                         ) : (
                           <span className="text-zinc-400">— tidak dipilih —</span>
                         )}
                       </td>
-                      <td className="py-2 text-xs text-zinc-500">
+                      <td className="py-2 text-meta text-tinta-redup">
                         {formatDateTime(r.answeredAt, true)}
                         {r.isLate && (
-                          <span className="ml-2 rounded bg-rose-100 px-1.5 py-0.5 text-rose-700">
+                          <span className="ml-2 rounded-full bg-rose-100 px-2 py-0.5 text-label font-semibold text-rose-700">
                             setelah waktu habis
                           </span>
                         )}
@@ -670,20 +671,20 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                   const opt = r.testItem.options.find((o) => o.optionKey === key);
                   return (
                     <>
-                      <span className="font-mono text-xs text-zinc-400">{key}</span>{' '}
+                      <span className="font-mono text-meta text-tinta-redup">{key}</span>{' '}
                       {opt?.statement ?? '—'}
                     </>
                   );
                 };
                 return (
                   <tr key={r.id} className="border-b border-zinc-100 last:border-0">
-                    <td className="py-2 pr-3 tabular-nums text-zinc-500">{r.itemNumber}</td>
+                    <td className="py-2 pr-3 tabular-nums text-tinta-redup">{r.itemNumber}</td>
                     <td className="py-2 pr-3">{text(answer.most)}</td>
                     <td className="py-2 pr-3">{text(answer.least)}</td>
-                    <td className="py-2 text-xs text-zinc-500">
+                    <td className="py-2 text-meta text-tinta-redup">
                       {formatDateTime(r.answeredAt, true)}
                       {r.isLate && (
-                        <span className="ml-2 rounded bg-rose-100 px-1.5 py-0.5 text-rose-700">
+                        <span className="ml-2 rounded-full bg-rose-100 px-2 py-0.5 text-label font-semibold text-rose-700">
                           setelah waktu habis
                         </span>
                       )}
@@ -703,12 +704,12 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
         collapsed={result.reviewLogs.length === 0}
       >
         {result.reviewLogs.length > 0 && (
-          <ul className="space-y-2 text-sm">
+          <ul className="space-y-2 text-isi">
             {result.reviewLogs.map((log) => (
               <li key={log.id} className="border-b border-zinc-100 pb-2 last:border-0">
                 <span className="font-medium">{log.reviewer.name}</span>{' '}
                 <span className="text-zinc-600">{reviewActionLabel[log.action] ?? log.action}</span>{' '}
-                <span className="text-xs text-zinc-400">{formatDateTime(log.createdAt)}</span>
+                <span className="text-meta text-tinta-redup">{formatDateTime(log.createdAt)}</span>
                 {log.note && <p className="text-zinc-600">“{log.note}”</p>}
               </li>
             ))}
@@ -716,7 +717,7 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
         )}
       </Section>
 
-      <p className="mt-6 text-xs text-zinc-400">
+      <p className="mt-6 max-w-baca text-meta text-tinta-redup">
         Perhitungan ke-{result.calculationRun} · formula {result.formulaVersion} · bank soal v
         {result.itemVersion}
         {result.calculatedAt && ` · ${formatDateTime(result.calculatedAt)}`}
@@ -746,14 +747,14 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <details open={!collapsed} className="mt-4 rounded-lg border border-zinc-200 bg-white">
+    <details open={!collapsed} className="mt-4 rounded-xl border border-zinc-100 bg-white shadow-kartu">
       <summary className="cursor-pointer list-none px-5 py-4 [&::-webkit-details-marker]:hidden">
         <span className="flex items-baseline justify-between gap-3">
           <span>
-            <span className="text-sm font-semibold">{title}</span>
-            {subtitle && <span className="ml-2 text-xs text-zinc-500">{subtitle}</span>}
+            <span className="text-isi font-semibold">{title}</span>
+            {subtitle && <span className="ml-2 text-meta text-tinta-redup">{subtitle}</span>}
           </span>
-          <span className="shrink-0 text-xs text-zinc-400">buka / tutup</span>
+          <span className="shrink-0 text-meta text-tinta-redup">buka / tutup</span>
         </span>
       </summary>
       <div className="border-t border-zinc-100 px-5 py-4">{children}</div>
@@ -784,7 +785,7 @@ function Pick({
     <>
       <td className="py-2 pr-3">
         {option.statement}{' '}
-        <span className="font-mono text-xs text-zinc-400">({option.dimension})</span>
+        <span className="font-mono text-meta text-tinta-redup">({option.dimension})</span>
       </td>
       <td className="py-2 pr-3 text-center">
         {scores ? (

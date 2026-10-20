@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { HiringDecision } from '@prisma/client';
 import KonfirmasiKirim from '@/app/hrd/_ui/KonfirmasiKirim';
+import { kelasTombol } from '../../_ui/Tombol';
+import { KELAS_ISIAN, KELAS_LABEL } from '../../_ui/Isian';
 
 /**
  * Keputusan rekrutmen setelah hasil test dibaca.
@@ -108,15 +110,15 @@ export function DecisionPanel({
   const wajibAlasan = pilih === 'REJECTED' && alasan.trim() === '';
 
   return (
-    <section className="rounded-lg border border-zinc-200 bg-white p-5">
-      <h2 className="font-semibold">Keputusan setelah test</h2>
-      <p className="mt-1 text-sm text-zinc-500">
+    <section className="rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
+      <h2 className="m-0 text-label font-semibold uppercase tracking-label text-soil">Keputusan setelah test</h2>
+      <p className="mt-1 text-isi text-tinta-redup">
         Berbeda dari “Konfirmasi hasil benar” di halaman hasil — yang itu soal ketepatan
         perhitungan, yang ini soal kelanjutan pelamarnya.
       </p>
 
       {!adaHasil && (
-        <p className="mt-4 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+        <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
           Kandidat ini belum menyelesaikan satu test pun, jadi belum ada hasil yang bisa dibaca.
           Keputusan baru bisa dicatat setelah ada test yang selesai.
         </p>
@@ -127,10 +129,10 @@ export function DecisionPanel({
           di bawah halaman ini, yang mencatat terkirim atau tidaknya. */}
       {emailStatus && (
         <p
-          className={`mt-4 rounded border p-3 text-sm ${
+          className={`mt-4 rounded-lg border p-3 text-isi ${
             emailStatus.terkirim
-              ? 'border-brand-200 bg-brand-50 text-brand-700'
-              : 'border-amber-300 bg-amber-50 text-amber-900'
+              ? 'border-brand-200 bg-brand-50 text-brand-800'
+              : 'border-amber-200 bg-amber-50 text-amber-900'
           }`}
         >
           {emailStatus.terkirim ? (
@@ -150,10 +152,10 @@ export function DecisionPanel({
       )}
 
       {decision && !ubah && (
-        <div className="mt-4 rounded border border-zinc-200 bg-zinc-50 p-4">
+        <div className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4">
           <p className="font-medium">{terpilih?.label}</p>
-          {note && <p className="mt-1 text-sm text-zinc-600">Alasan: {note}</p>}
-          <p className="mt-1 text-xs text-zinc-400">
+          {note && <p className="mt-1 text-isi text-zinc-600">Alasan: {note}</p>}
+          <p className="mt-1 text-meta text-tinta-redup">
             Diputuskan {decidedBy ?? 'entah siapa'}
             {decidedAt
               ? ` · ${new Date(decidedAt).toLocaleString('id-ID', {
@@ -166,14 +168,14 @@ export function DecisionPanel({
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               onClick={() => setUbah(true)}
-              className="rounded border border-zinc-300 bg-white px-3 py-1.5 text-sm"
+              className={kelasTombol('sekunder')}
             >
               Ubah keputusan
             </button>
             <button
               onClick={() => simpan(null)}
               disabled={busy}
-              className="rounded border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-600 disabled:opacity-50"
+              className={kelasTombol('sekunder')}
             >
               Cabut
             </button>
@@ -190,7 +192,7 @@ export function DecisionPanel({
                 key={p.key}
                 className={`flex cursor-pointer gap-3 rounded-lg border p-3 transition ${
                   pilih === p.key
-                    ? 'border-brand-600 bg-brand-50'
+                    ? 'border-brand-600 bg-brand-25'
                     : 'border-zinc-200 hover:border-zinc-300'
                 }`}
               >
@@ -202,14 +204,14 @@ export function DecisionPanel({
                   className="mt-0.5 h-4 w-4 accent-brand-600"
                 />
                 <span>
-                  <span className="block text-sm font-medium text-zinc-800">{p.label}</span>
-                  <span className="block text-xs text-zinc-500">{p.keterangan}</span>
+                  <span className="block text-isi font-medium text-tinta">{p.label}</span>
+                  <span className="block text-meta text-tinta-redup">{p.keterangan}</span>
                 </span>
               </label>
             ))}
           </fieldset>
 
-          <label className="mt-4 mb-1 block text-sm font-medium text-zinc-700" htmlFor="alasan">
+          <label className={`mt-4 mb-1 block ${KELAS_LABEL}`} htmlFor="alasan">
             Alasan {pilih === 'REJECTED' && <span className="text-status-critical">*</span>}
           </label>
           <textarea
@@ -218,10 +220,10 @@ export function DecisionPanel({
             onChange={(e) => setAlasan(e.target.value)}
             rows={3}
             placeholder="Ringkas saja — cukup untuk menjawab kalau ditanya beberapa bulan lagi."
-            className="w-full rounded border border-zinc-300 px-3 py-2 text-sm"
+            className={`${KELAS_ISIAN} w-full`}
           />
 
-          {error && <p className="mt-3 rounded bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+          {error && <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
 
           <div className="mt-3 flex flex-wrap gap-2">
             <button
@@ -239,7 +241,7 @@ export function DecisionPanel({
                 void simpan(pilih);
               }}
               disabled={busy || !pilih || wajibAlasan}
-              className="rounded bg-brand-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+              className={kelasTombol('utama', 'sedang')}
             >
               {busy ? 'Menyimpan…' : 'Simpan keputusan'}
             </button>
@@ -251,7 +253,7 @@ export function DecisionPanel({
                   setAlasan(note ?? '');
                   setError(null);
                 }}
-                className="rounded border border-zinc-300 px-3 py-2 text-sm"
+                className={kelasTombol('sekunder', 'sedang')}
               >
                 Batal
               </button>
@@ -262,13 +264,13 @@ export function DecisionPanel({
               tidak, jadi harus mengikuti keadaan sebenarnya — bukan kalimat
               umum yang aman. */}
           {pilih === 'REJECTED' && penolakanMenyala ? (
-            <p className="mt-3 rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+            <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
               <strong>Pelamar akan menerima surat pemberitahuan.</strong> Surat yang sudah terkirim
               tidak bisa ditarik kembali. Alasan yang Anda tulis <strong>tidak</strong> ikut
               dikirim — itu catatan internal.
             </p>
           ) : (
-            <p className="mt-3 text-xs text-zinc-400">
+            <p className="mt-3 text-meta text-tinta-redup">
               {pilih === 'RESERVE'
                 ? 'Kandidat cadangan tidak menerima surat apa pun. '
                 : 'Aplikasi tidak mengirim pemberitahuan apa pun ke pelamar untuk keputusan ini. '}

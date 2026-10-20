@@ -78,45 +78,45 @@ export function CfitProfile({
   const bacaan = bacaKategoriCfit({ iq, iqTeks: iqBerupaBatas ? iqTeks : null });
 
   return (
-    <div className="rounded-lg border border-zinc-200 bg-white p-5">
+    <div className="rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
       <div className="flex flex-wrap items-start gap-6">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">IQ</p>
+          <p className="text-label font-semibold uppercase tracking-label text-soil">IQ</p>
           {/*
             Tiga tampilan, dan bedanya harus terbaca dari layar tanpa membuka
             audit trail: angka, batas, atau benar-benar tidak ada.
           */}
           {iq !== null ? (
-            <p className="mt-1 font-mono text-5xl font-semibold tabular-nums text-brand-700">
+            <p className="mt-1 font-mono text-5xl font-semibold tabular-nums text-brand-800">
               {iq}
               {/* Ambang batas HRD ditulis di sebelahnya — "80/90". */}
-              <span className="text-2xl text-zinc-400">/{AMBANG_CFIT}</span>
+              <span className="text-judul text-zinc-400">/{AMBANG_CFIT}</span>
             </p>
           ) : iqBerupaBatas ? (
-            <p className="mt-1 font-mono text-3xl font-semibold text-brand-700">
+            <p className="mt-1 font-mono text-3xl font-semibold text-brand-800">
               {iqTeks}
-              <span className="text-xl text-zinc-400">/{AMBANG_CFIT}</span>
+              <span className="text-judul-modal text-zinc-400">/{AMBANG_CFIT}</span>
             </p>
           ) : (
             <p className="mt-1 font-mono text-5xl font-semibold tabular-nums text-zinc-300">—</p>
           )}
 
           {iqBerupaBatas && (
-            <p className="mt-1 max-w-xs text-xs text-zinc-600">
+            <p className="mt-1 max-w-xs text-meta text-zinc-600">
               Untuk {benar} jawaban benar, tabel HRD memberi <strong>batas</strong>, bukan angka.
               Bukan kekurangan aplikasi — angka persisnya memang tidak ada, jadi hasil ini tidak
               bisa disandingkan sebagai angka dengan kandidat lain.
             </p>
           )}
           {iq === null && !iqBerupaBatas && (
-            <p className="mt-1 max-w-xs text-xs text-amber-700">
+            <p className="mt-1 max-w-xs text-meta text-amber-700">
               Tabel konversi tidak punya baris untuk {benar} jawaban benar. Ini semestinya tidak
               mungkin — lihat peringatan di atas. Angkanya <strong>tidak ditebak</strong>.
             </p>
           )}
         </div>
 
-        <dl className="grid grid-cols-3 gap-x-6 gap-y-2 text-sm">
+        <dl className="grid grid-cols-3 gap-x-6 gap-y-2 text-isi">
           <Angka label="Benar" nilai={benar} tebal />
           <Angka label="Salah" nilai={salah} />
           <Angka label="Tidak dijawab" nilai={kosong} />
@@ -125,17 +125,17 @@ export function CfitProfile({
 
       {bacaan?.kategori ? (
         <div className="mt-4 rounded-lg border border-brand-300 bg-brand-50 p-4">
-          <p className="text-sm font-semibold text-brand-900">
+          <p className="text-isi font-semibold text-brand-800">
             {bacaan.kategori.label}{' '}
-            <span className="font-normal text-brand-700">· IQ {bacaan.kategori.rentang}</span>
+            <span className="font-normal text-brand-800">· IQ {bacaan.kategori.rentang}</span>
           </p>
-          <p className="mt-1 text-sm leading-relaxed text-zinc-700">
+          <p className="mt-1 text-isi leading-relaxed text-zinc-700">
             {bacaan.kategori.interpretasi}
           </p>
         </div>
       ) : null}
 
-      <p className="mt-4 text-xs text-zinc-500">
+      <p className="mt-4 text-meta text-tinta-redup">
         Dari {jumlahSoal} soal, {dapatDinilai} bisa dinilai. IQ dihitung dari{' '}
         <strong>jumlah benar saja</strong> — jawaban salah tidak mengurangi apa pun, dan tiap bagian
         tidak punya bobot sendiri.
@@ -171,15 +171,15 @@ export function CfitProfile({
 
       {bagian.length > 0 && (
         <div className="mt-5 border-t border-zinc-100 pt-4">
-          <h3 className="mb-2 text-sm font-semibold">Jumlah benar per bagian</h3>
-          <p className="mb-3 text-xs text-zinc-500">
+          <h3 className="mb-2 text-isi font-semibold">Jumlah benar per bagian</h3>
+          <p className="mb-3 text-meta text-tinta-redup">
             Bacaan tambahan, <strong>tidak</strong> ikut menentukan IQ. Jumlah soal{' '}
             <em>dan waktunya</em> berbeda tiap bagian, jadi bandingkan persennya — bukan angkanya.
             Bagian yang waktunya paling pendek wajar terisi paling sedikit.
           </p>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500">
+            <table className="w-full text-isi">
+              <thead className="border-b border-zinc-200 text-left text-label font-semibold uppercase tracking-kolom text-tinta-redup">
                 <tr>
                   <th className="py-2 pr-3">Bagian</th>
                   <th className="py-2 pr-3 text-right">Benar</th>
@@ -196,7 +196,7 @@ export function CfitProfile({
                     <tr key={b.nomor} className="border-b border-zinc-100 last:border-0">
                       <td className="py-2 pr-3">
                         <span className="text-zinc-400">{b.nomor}.</span> {b.label}
-                        <span className="ml-1 text-xs text-zinc-400">
+                        <span className="ml-1 text-meta text-tinta-redup">
                           ({b.jumlahSoal} soal
                           {b.detik !== null && `, ${Math.round((b.detik / 60) * 10) / 10} menit`})
                         </span>
@@ -221,17 +221,17 @@ export function CfitProfile({
       {/* Catatan HRD untuk pembaca hasil, apa adanya. Ikut tampil di halaman
           user (/u/) — kalimatnya memang ditujukan kepada HRD & Leader. */}
       <div className="mt-5 border-t border-zinc-100 pt-4">
-        <h3 className="mb-2 text-sm font-semibold">
+        <h3 className="mb-2 text-isi font-semibold">
           Catatan penting untuk pembaca hasil (HRD &amp; Leader)
         </h3>
-        <ol className="list-decimal space-y-1 pl-5 text-xs leading-relaxed text-zinc-600">
+        <ol className="list-decimal space-y-1 pl-5 text-meta leading-relaxed text-zinc-600">
           {CATATAN_CFIT.map((c, i) => (
             <li key={i}>{c}</li>
           ))}
         </ol>
       </div>
 
-      <p className="mt-4 text-xs text-zinc-400">
+      <p className="mt-4 text-meta text-tinta-redup">
         {normaNama
           ? `Tabel konversi: ${normaNama} v${normaVersi}.`
           : 'Tidak ada tabel konversi aktif, jadi IQ tidak bisa ditentukan.'}
@@ -243,8 +243,8 @@ export function CfitProfile({
 function Angka({ label, nilai, tebal }: { label: string; nilai: number; tebal?: boolean }) {
   return (
     <div>
-      <dt className="text-xs uppercase tracking-wide text-zinc-500">{label}</dt>
-      <dd className={`font-mono tabular-nums ${tebal ? 'text-xl font-semibold' : 'text-lg'}`}>
+      <dt className="text-label font-semibold uppercase tracking-kolom text-tinta-redup">{label}</dt>
+      <dd className={`font-mono tabular-nums ${tebal ? 'text-judul-modal font-semibold' : 'text-judul-modal'}`}>
         {nilai}
       </dd>
     </div>

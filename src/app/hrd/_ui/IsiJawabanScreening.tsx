@@ -41,7 +41,7 @@ import {
  * (`tautanAman()`): antreannya tidak hilang karena tab ini tidak berpindah.
  */
 
-const judulKecil = 'text-label font-semibold uppercase tracking-wider text-zinc-500';
+const judulKecil = 'text-label font-semibold uppercase tracking-label text-soil';
 const labelBagian = 'text-label font-semibold uppercase tracking-label text-soil';
 const KELAS_KARTU_ISI = 'flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-3.5';
 const lencana = 'inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-label font-semibold';
@@ -95,7 +95,7 @@ export default function IsiJawabanScreening({
       {b.berjawaban && b.pilihanGanda && (
         <p className="text-isi text-zinc-700">
           Pilihan ganda berkunci: <strong>benar {b.pilihanGanda.benar} dari {b.pilihanGanda.dari}</strong>
-          <span className="text-meta text-zinc-500"> · tidak menggugurkan otomatis</span>
+          <span className="text-meta text-tinta-redup"> · tidak menggugurkan otomatis</span>
         </p>
       )}
 
@@ -138,7 +138,7 @@ export function PeringatanPosisi({ baris: b }: { baris: BarisJawaban }) {
     b.diisi.jabatan.trim().toLowerCase() !== b.lowonganTerbaca.jabatan.trim().toLowerCase();
   if (!bedaPosisi && !bedaJabatan) return null;
   return (
-    <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-isi text-amber-900">
+    <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
       <strong>Pilihan kandidat berbeda dari yang tercatat.</strong>{' '}
       {bedaJabatan && `Jenjang: tercatat “${b.lowonganTerbaca?.jabatan}”, dipilih “${b.diisi.jabatan}”. `}
       {bedaPosisi && `Posisi: tercatat “${b.lowonganTerbaca?.posisi}”, dipilih “${b.diisi.posisi}”. `}
@@ -184,7 +184,7 @@ export function KotakSow({ baris: b, tanpaNaskahTampil = false }: { baris: Baris
         ditolak ? 'border-amber-200 bg-amber-50' : 'border-brand-200 bg-brand-50'
       }`}
     >
-      <span className={`${labelBagian} ${ditolak ? 'text-amber-800' : 'text-brand-700'}`}>SoW</span>
+      <span className={`${labelBagian} ${ditolak ? 'text-amber-800' : 'text-brand-800'}`}>SoW</span>
       <p className={`text-dasar font-semibold ${ditolak ? 'text-amber-900' : 'text-brand-800'}`}>
         {ditolak ? 'Tidak menyetujui SoW' : 'Menyetujui SoW'}
       </p>
@@ -194,9 +194,9 @@ export function KotakSow({ baris: b, tanpaNaskahTampil = false }: { baris: Baris
         {ditolak && ' Ini hanya keterangan — keputusan lanjut atau tidak tetap di HRD.'}
       </p>
       <details className="text-isi">
-        <summary className="cursor-pointer font-medium text-brand-700">Baca naskah SoW yang ia baca</summary>
+        <summary className="cursor-pointer font-medium text-brand-800">Baca naskah SoW yang ia baca</summary>
         <div className="mt-2 rounded-lg border border-zinc-200 bg-white px-3 py-2.5">
-          <NaskahTampil naskah={n.teks} className="text-isi text-zinc-800" />
+          <NaskahTampil naskah={n.teks} className="text-isi text-tinta" />
         </div>
       </details>
     </div>
@@ -281,14 +281,14 @@ export function KeteranganTautan({
           sini harus "tidak ada", bukan baris yang hilang. */}
       {b.naskah === null && (
         <Baris label="SoW">
-          <span className="text-zinc-500">tidak ada — lowongan ini tanpa SoW</span>
+          <span className="text-tinta-redup">tidak ada — lowongan ini tanpa SoW</span>
         </Baris>
       )}
       {/* "Tidak diuji" perlu dibaca orang yang memutuskan — baris yang tidak
           ada tidak bisa membedakannya dari "ujiannya belum dibaca". */}
       {tandaiTanpaUjian && (
         <Baris label="Ujian tulis">
-          <span className="text-zinc-500">tidak diberikan</span>
+          <span className="text-tinta-redup">tidak diberikan</span>
         </Baris>
       )}
     </dl>
@@ -298,7 +298,7 @@ export function KeteranganTautan({
 export function CatatanTinjauan({ baris: b }: { baris: BarisJawaban }) {
   if (!b.tinjauan) return null;
   return (
-    <p className="text-meta text-zinc-500">
+    <p className="text-meta text-tinta-redup">
       Diputuskan {waktuWib(b.tinjauan.pada)}
       {b.tinjauan.oleh && ` oleh ${b.tinjauan.oleh}`}
       {b.tinjauan.catatan && ` · catatan: ${b.tinjauan.catatan}`}
@@ -329,7 +329,7 @@ export function KartuJawaban({
         // yang terbaca seperti kelalaian kandidat.
         if (adalahJudul(p.bentuk)) {
           return (
-            <h4 key={p.id} className="border-t border-zinc-200 pt-3 text-isi font-semibold text-zinc-800">
+            <h4 key={p.id} className="border-t border-zinc-200 pt-3 text-isi font-semibold text-tinta">
               {p.label}
             </h4>
           );
@@ -351,7 +351,7 @@ export function KartuJawaban({
             <div className={KELAS_KARTU_ISI}>
               <div className="flex items-baseline gap-2">
                 <span className="text-meta text-tinta-redup">{p.nomor}</span>
-                <span className="text-isi font-semibold text-zinc-800">
+                <span className="text-isi font-semibold text-tinta">
                   {p.label}
                   {p.wajib && <span className="ml-1 text-meta font-normal text-zinc-400">(wajib)</span>}
                 </span>
@@ -456,7 +456,7 @@ function IsiJawaban({ baris: b, p }: { baris: BarisJawaban; p: BarisJawaban['per
     );
   }
 
-  return <p className="whitespace-pre-wrap text-isi text-zinc-800">{tampilkanNilai(p.bentuk, nilai)}</p>;
+  return <p className="whitespace-pre-wrap text-isi text-tinta">{tampilkanNilai(p.bentuk, nilai)}</p>;
 }
 
 /**
@@ -490,7 +490,7 @@ function Baris({ label, children }: { label: string; children: React.ReactNode }
   return (
     <div>
       <dt className="text-label font-semibold uppercase tracking-kolom text-tinta-redup">{label}</dt>
-      <dd className="text-zinc-800">{children}</dd>
+      <dd className="text-tinta">{children}</dd>
     </div>
   );
 }

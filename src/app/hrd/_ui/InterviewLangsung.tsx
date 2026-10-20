@@ -143,19 +143,19 @@ export default function InterviewLangsung({
     />
     <div className="px-6 pb-5 pt-1">
 
-      {galat && <p className="mt-3 rounded bg-rose-50 p-3 text-isi text-rose-800">{galat}</p>}
-      {!bahan && !galat && <p className="mt-4 text-isi text-zinc-500">Memuat…</p>}
+      {galat && <p className="mt-3 rounded-lg bg-rose-50 p-3 text-isi text-rose-800">{galat}</p>}
+      {!bahan && !galat && <p className="mt-4 text-isi text-tinta-redup">Memuat…</p>}
 
       {bahan && langkah === 'ISI' && (
         <div className="mt-4 space-y-4">
           {bahan.sudahPunyaSesi && (
-            <p className="rounded bg-amber-50 p-3 text-isi text-amber-900">
+            <p className="rounded-lg bg-amber-50 p-3 text-isi text-amber-900">
               Lamaran ini sudah punya sesi (link tes atau jadwal). Atur jadwalnya dari tab tempat
               orangnya sekarang.
             </p>
           )}
           {!bahan.adaLowongan && (
-            <p className="rounded bg-amber-50 p-3 text-isi text-amber-900">
+            <p className="rounded-lg bg-amber-50 p-3 text-isi text-amber-900">
               Lamaran ini belum dipetakan ke lowongan. Tetapkan lowongannya dulu lewat &quot;Ubah
               data&quot; — daftar user dibaca dari lowongan.
             </p>
@@ -192,7 +192,7 @@ export default function InterviewLangsung({
             {/* Namanya hanya untuk pihak internal (23 September 2026, keputusan
                 HRD): kandidat tidak perlu tahu siapa yang mewawancarainya, dan
                 nama itu masih bisa berganti sampai hari H. */}
-            <span className="mt-1 block text-meta text-zinc-500">
+            <span className="mt-1 block text-meta text-tinta-redup">
               Hanya disebut di email untuk user; tidak dikirimkan ke kandidat.
             </span>
           </label>
@@ -207,7 +207,7 @@ export default function InterviewLangsung({
               Undangan email ke user lowongan
             </legend>
             {bahan.users.length === 0 ? (
-              <p className="text-meta text-zinc-500">
+              <p className="text-meta text-tinta-redup">
                 Lowongan ini belum punya user. Tambahkan di halaman Lowongan → Rincian. Jadwal tetap
                 bisa disimpan tanpa email ke user.
               </p>
@@ -226,14 +226,14 @@ export default function InterviewLangsung({
                       <span>
                         {u.nama}
                         {u.peran ? ` · ${u.peran}` : ''}{' '}
-                        <span className="text-meta text-zinc-500">{u.email}</span>
+                        <span className="text-meta text-tinta-redup">{u.email}</span>
                       </span>
                     </label>
                   </li>
                 ))}
               </ul>
             )}
-            <p className="mt-2 text-meta text-zinc-500">
+            <p className="mt-2 text-meta text-tinta-redup">
               Email disertai undangan kalender supaya jadwalnya masuk ke kalender user.
             </p>
           </fieldset>
@@ -249,7 +249,7 @@ export default function InterviewLangsung({
                   Nomor kosong — jadwal tetap tersimpan, tapi pesan WA baru bisa dikirim setelah nomornya diisi.
                 </span>
               ) : nomorBaca.ok ? (
-                <span className="mt-1 block text-meta text-brand-700">Terbaca sebagai <strong>{nomorBaca.tampil}</strong>.</span>
+                <span className="mt-1 block text-meta text-brand-800">Terbaca sebagai <strong>{nomorBaca.tampil}</strong>.</span>
               ) : (
                 <span className="mt-1 block text-meta text-amber-700">{nomorBaca.alasan}</span>
               )}
@@ -261,12 +261,12 @@ export default function InterviewLangsung({
           </fieldset>
 
           {!bahan.smtpSiap && penerimaEmail.length > 0 && (
-            <p className="rounded bg-amber-50 p-3 text-meta text-amber-900">
+            <p className="rounded-lg bg-amber-50 p-3 text-meta text-amber-900">
               Pengaturan pengiriman email belum diisi — jadwal tetap tersimpan, emailnya tercatat gagal.
             </p>
           )}
           {masalah.length > 0 && (tanggal || jam) && (
-            <ul className="list-disc rounded bg-amber-50 p-2.5 pl-6 text-meta text-amber-900">
+            <ul className="list-disc rounded-lg bg-amber-50 p-2.5 pl-6 text-meta text-amber-900">
               {masalah.map((m) => <li key={m}>{m}</li>)}
             </ul>
           )}
@@ -289,17 +289,17 @@ export default function InterviewLangsung({
 
       {bahan && langkah === 'TANYA' && (
         <div className="mt-4 space-y-3">
-          <p className="text-isi font-medium text-zinc-800">Simpan jadwal dan kirim undangan email?</p>
+          <p className="text-isi font-medium text-tinta">Simpan jadwal dan kirim undangan email?</p>
           <p className="text-meta text-zinc-600">Undangan interview + berkas kalender akan dikirim ke:</p>
-          <ul className="space-y-1 rounded bg-zinc-50 p-3 text-isi">
+          <ul className="space-y-1 rounded-lg bg-zinc-50 p-3 text-isi">
             {penerimaEmail.map((p) => (
               <li key={`${p.peran}-${p.email}`}>
-                <span className="text-meta text-zinc-500">{p.peran}:</span> {p.nama} —{' '}
+                <span className="text-meta text-tinta-redup">{p.peran}:</span> {p.nama} —{' '}
                 <span className="font-mono text-meta">{p.email}</span>
               </li>
             ))}
           </ul>
-          <p className="text-meta text-zinc-500">
+          <p className="text-meta text-tinta-redup">
             Periksa alamatnya — email yang sudah berangkat tidak bisa ditarik kembali.
           </p>
           <div className="flex justify-end gap-2">
@@ -317,7 +317,7 @@ export default function InterviewLangsung({
 
       {langkah === 'WA' && hasil && (
         <div className="mt-4 space-y-3">
-          <p className="rounded bg-brand-50 p-3 text-isi text-brand-800">
+          <p className="rounded-lg bg-brand-50 p-3 text-isi text-brand-800">
             Jadwal tersimpan — kandidat sekarang ada di tab <strong>Interview</strong>.
             {hasil.catatan ? ` ${hasil.catatan}` : ''}
           </p>

@@ -32,7 +32,7 @@ export function Info({
       <summary
         title={judul}
         aria-label={judul}
-        className="flex h-5 w-5 cursor-pointer list-none items-center justify-center rounded-full border border-zinc-300 text-[11px] font-bold text-zinc-500 transition hover:border-brand-400 hover:text-brand-700 group-open:border-brand-500 group-open:bg-brand-50 group-open:text-brand-700 [&::-webkit-details-marker]:hidden"
+        className="flex h-5 w-5 cursor-pointer list-none items-center justify-center rounded-full border border-zinc-300 text-label font-bold text-tinta-redup transition hover:border-brand-600 hover:text-brand-750 group-open:border-brand-600 group-open:bg-brand-100 group-open:text-brand-800 [&::-webkit-details-marker]:hidden"
       >
         i
       </summary>
@@ -41,8 +41,8 @@ export function Info({
           dibuka. Kalau panelnya ikut mengalir, membukanya mendorong seluruh
           daftar lamaran ke bawah, dan itu persis keluhan yang dijawab
           komponen ini. */}
-      <div className="absolute left-0 top-7 z-20 w-[min(34rem,calc(100vw-3rem))] rounded-xl border border-zinc-200 bg-white p-4 text-sm leading-relaxed text-zinc-600 shadow-lg">
-        <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-zinc-400">{judul}</p>
+      <div className="absolute left-0 top-7 z-20 w-[min(34rem,calc(100vw-3rem))] rounded-xl border border-zinc-200 bg-white p-4 text-isi leading-relaxed text-zinc-600 shadow-lg">
+        <p className="mb-2 text-label font-semibold uppercase tracking-label text-soil">{judul}</p>
         {children}
       </div>
     </details>

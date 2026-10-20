@@ -1,5 +1,6 @@
 import { TAB_PERJALANAN, TAB_TERTUTUP, type TabLamaran } from '@/lib/tahap';
 import { tabLamaranLabel } from '@/lib/labels';
+import { KELAS_KARTU } from './Kartu';
 
 /**
  * Corong rekrutmen: berapa orang di tiap tahap, dibaca sekilas.
@@ -24,10 +25,10 @@ export function Corong({ jumlah }: { jumlah: Record<TabLamaran, number> }) {
   const totalTertutup = TAB_TERTUTUP.reduce((n, k) => n + (jumlah[k] ?? 0), 0);
 
   return (
-    <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+    <section className={`${KELAS_KARTU} p-5`}>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-sm font-bold text-zinc-900">Corong rekrutmen</h2>
-        <p className="text-xs text-zinc-500">
+        <h2 className="m-0 text-label font-semibold uppercase tracking-label text-soil">Corong rekrutmen</h2>
+        <p className="m-0 text-meta text-tinta-redup">
           Berapa orang di tiap tahap. Angkanya sama persis dengan tab di halaman Progress rekrutmen.
         </p>
       </div>
@@ -42,22 +43,22 @@ export function Corong({ jumlah }: { jumlah: Record<TabLamaran, number> }) {
             <div key={k} className="flex shrink-0 items-center gap-1.5">
               <div
                 className={`flex min-w-[8.5rem] flex-col justify-between rounded-xl border p-3 ${
-                  isi ? 'border-brand-300 bg-brand-50' : 'border-zinc-200 bg-white'
+                  isi ? 'border-brand-200 bg-brand-25' : 'border-zinc-200 bg-white'
                 }`}
               >
-                <span className="text-[10px] font-bold uppercase tracking-wide text-zinc-500">
+                <span className="text-label font-semibold tabular-nums text-tinta-redup">
                   {i + 1}
                 </span>
                 <span
-                  className={`mt-0.5 text-xs font-semibold ${
-                    isi ? 'text-brand-900' : 'text-zinc-600'
+                  className={`mt-0.5 text-isi font-semibold ${
+                    isi ? 'text-brand-800' : 'text-zinc-600'
                   }`}
                 >
                   {tabLamaranLabel[k].text}
                 </span>
                 <span
-                  className={`mt-1.5 text-2xl font-bold tabular-nums ${
-                    isi ? 'text-brand-700' : 'text-zinc-300'
+                  className={`mt-1.5 text-judul font-semibold tabular-nums ${
+                    isi ? 'text-brand-600' : 'text-zinc-300'
                   }`}
                 >
                   {n}
@@ -77,15 +78,15 @@ export function Corong({ jumlah }: { jumlah: Record<TabLamaran, number> }) {
       {/* Yang sudah berhenti ditaruh terpisah, tidak di dalam deret corong.
           Menyambungnya di ujung membuatnya terbaca seolah tahap terakhir yang
           dituju semua orang. */}
-      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-zinc-100 pt-3 text-xs">
-        <span className="font-semibold text-zinc-500">Sudah tertutup</span>
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-zinc-100 pt-3 text-meta">
+        <span className="text-label font-semibold uppercase tracking-label text-soil">Sudah tertutup</span>
         {TAB_TERTUTUP.map((k) => (
-          <span key={k} className="text-zinc-500">
+          <span key={k} className="text-tinta-redup">
             {tabLamaranLabel[k].text}{' '}
-            <span className="font-semibold tabular-nums text-zinc-700">{jumlah[k] ?? 0}</span>
+            <span className="font-semibold tabular-nums text-tinta">{jumlah[k] ?? 0}</span>
           </span>
         ))}
-        <span className="ml-auto tabular-nums text-zinc-400">{totalTertutup} orang</span>
+        <span className="ml-auto tabular-nums text-tinta-redup">{totalTertutup} orang</span>
       </div>
     </section>
   );

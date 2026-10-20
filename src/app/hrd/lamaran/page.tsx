@@ -1248,7 +1248,7 @@ export default async function LamaranPage({
         />
       </div>
 
-      <p className="mt-6 text-meta text-zinc-400">
+      <p className="mt-6 text-meta text-tinta-redup">
         Isi lampiran tidak disimpan di aplikasi — diambil dari mailbox setiap kali diunduh. Karena
         itu <strong>email lamaran jangan dihapus dari webmail</strong>, atau CV-nya ikut hilang.
         Aplikasi tidak pernah menandai email terbaca atau memindahkannya.

@@ -197,13 +197,13 @@ export default function KirimHasilMassal({
 
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
             {error && (
-              <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-meta text-amber-900">
+              <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
                 {error}
               </p>
             )}
 
             {!ringkasan && !error && (
-              <p className="text-meta text-zinc-400">Memuat ringkasan…</p>
+              <p className="text-meta text-tinta-redup">Memuat ringkasan…</p>
             )}
 
             {ringkasan && kabar && (
@@ -211,7 +211,7 @@ export default function KirimHasilMassal({
                 {kabar.map((b, i) => (
                   <li
                     key={i}
-                    className={b.startsWith('✓') ? 'text-brand-700' : 'text-rose-700'}
+                    className={b.startsWith('✓') ? 'text-brand-800' : 'text-rose-700'}
                   >
                     {b}
                   </li>
@@ -222,14 +222,14 @@ export default function KirimHasilMassal({
             {ringkasan && !kabar && (
               <>
                 {ringkasan.users.length === 0 ? (
-                  <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-meta text-amber-900">
+                  <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
                     Lowongan ini belum punya daftar user. Tambahkan di{' '}
                     <strong>Lowongan → Rincian</strong> lebih dulu — tanpa itu tidak ada yang bisa
                     dikirimi hasilnya.
                   </p>
                 ) : (
                   <>
-                    <p className="text-label font-semibold uppercase tracking-wider text-zinc-500">
+                    <p className="text-label font-semibold uppercase tracking-label text-soil">
                       Penerima · {ringkasan.users.length} user lowongan ini
                     </p>
                     <ul className="mt-1.5 space-y-1.5">
@@ -247,12 +247,12 @@ export default function KirimHasilMassal({
                               }
                             />
                             <span className="text-meta">
-                              <strong className="text-zinc-800">{u.nama}</strong>
+                              <strong className="text-tinta">{u.nama}</strong>
                               {u.peran ? (
-                                <span className="text-zinc-500"> · {u.peran}</span>
+                                <span className="text-tinta-redup"> · {u.peran}</span>
                               ) : null}
                               <br />
-                              <span className="text-zinc-500">{u.email}</span>
+                              <span className="text-tinta-redup">{u.email}</span>
                             </span>
                           </label>
                         </li>
@@ -263,7 +263,7 @@ export default function KirimHasilMassal({
 
                 {rencana && (
                   <div className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2">
-                    <p className="text-label font-semibold uppercase tracking-wider text-zinc-500">
+                    <p className="text-label font-semibold uppercase tracking-label text-soil">
                       Yang akan dikirim
                     </p>
                     <p className="mt-0.5 text-meta text-zinc-700">
@@ -278,7 +278,7 @@ export default function KirimHasilMassal({
 
                     {rencana.dilewati.length > 0 && (
                       <>
-                        <p className="mt-3 text-label font-semibold uppercase tracking-wider text-zinc-500">
+                        <p className="mt-3 text-label font-semibold uppercase tracking-label text-soil">
                           Dilewati · {rencana.dilewati.length} orang
                         </p>
                         <ul className="mt-1 space-y-0.5">
@@ -307,7 +307,7 @@ export default function KirimHasilMassal({
                 </label>
                 {masalahHari && <p className="mt-1 text-label text-rose-700">{masalahHari}</p>}
 
-                <p className="mt-3 text-label leading-relaxed text-zinc-500">
+                <p className="mt-3 text-label leading-relaxed text-tinta-redup">
                   Tiap kandidat mendapat <strong>suratnya sendiri</strong>, dan tautannya{' '}
                   <strong>satu per orang serta tidak berganti</strong> — kalau nanti ada hasil
                   tahap berikutnya, kirim lagi dari sini dan user membuka tautan yang sama.
@@ -317,7 +317,7 @@ export default function KirimHasilMassal({
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-zinc-100 bg-zinc-50 px-6 py-4">
-            <span className="text-meta text-zinc-500">
+            <span className="text-meta text-tinta-redup">
               {maju ? `Mengirim ${maju.selesai}/${maju.total}…` : ''}
             </span>
             <span className="flex gap-2">
