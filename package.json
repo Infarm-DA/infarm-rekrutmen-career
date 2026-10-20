@@ -28,6 +28,8 @@
     "buat:kolom-kraepelin": "tsx scripts/buat-kolom-kraepelin.ts",
     "buat:soal-kraepelin-grid": "tsx scripts/buat-soal-kraepelin-grid.ts",
     "cek:papi-norms": "tsx prisma/cek-papi-norms.ts",
+    "cek:norma": "tsx scripts/cek-norma.ts",
+    "periksa:norma": "tsx scripts/periksa-norma.ts",
     "cek:mail": "tsx scripts/cek-mail.ts",
     "cek:subjek": "tsx scripts/cek-subjek-lamaran.ts",
     "cek:jadwal": "tsx scripts/cek-jadwal.ts",

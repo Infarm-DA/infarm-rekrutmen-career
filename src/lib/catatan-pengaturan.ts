@@ -11,7 +11,7 @@ import { prisma } from './prisma';
  * menuduh orang atas hal yang tidak pernah terjadi.
  */
 
-export type JenisCatatan = 'TES_AKTIF' | 'VIDEO_YOUTUBE';
+export type JenisCatatan = 'TES_AKTIF' | 'VIDEO_YOUTUBE' | 'NORMA';
 
 export async function catatPengaturan(
   tx: Prisma.TransactionClient,

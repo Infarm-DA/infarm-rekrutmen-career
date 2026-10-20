@@ -461,13 +461,20 @@ Alur mengubahnya:
 
 ```bash
 npm run cek:papi-norms      # periksa berkasnya, TANPA database
-npm run import:papi-norms   # baru masukkan
+npm run import:papi-norms -- --alasan "Lembar tafsir baru dari psikolog"   # baru masukkan
 ```
 
 Keduanya menolak berkas yang rentangnya **bertindih** (satu skor punya dua
 penjelasan, dan yang menang ditentukan urutan baris) atau **berlubang** (ada
 skor yang tidak dapat penjelasan apa pun). `cek:` melaporkan semuanya sekaligus
 beserta nomor barisnya; `import:` membatalkan seluruh import.
+
+Sejak Tahap H5 (26 Oktober 2026) keempat tabel norma — PAPI, DISC, Kraepelin
+kotak, CFIT — juga bisa diubah admin di **Psikotes → Norma** (ubah sel atau
+unggah berkas berformat sama), lewat pemeriksa yang SAMA dengan importer.
+Setiap versi baru wajib beralasan dan tercatat asal, pembuat, dan sidik isinya.
+Kalau versi berlaku berbeda dari berkas di sini (`npm run periksa:norma`),
+unduh CSV versi itu dari layar, timpa berkasnya, lalu commit.
 
 Durasi 25 menit di [seed.ts](prisma/seed.ts) masih asumsi — HRD memutuskan
 dibiarkan seperti ini dulu (11 Agustus 2026).

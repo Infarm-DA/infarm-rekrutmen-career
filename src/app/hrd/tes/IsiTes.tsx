@@ -10,6 +10,7 @@ import { KODE_CONTOH, KODE_CFIT_CONTOH } from '@/lib/simulasi-soal';
 import { lebarGambarCfit } from '@/lib/cfit-gambar';
 import { bacaTautanVideo } from '@/lib/video-tautan';
 import { bacaCatatan } from '@/lib/catatan-pengaturan';
+import { kodeNormaUntukDef, slugNorma } from '@/lib/norma';
 import {
   butirGambarCfit,
   butirTangan,
@@ -31,9 +32,9 @@ import SaklarTes from '../psikotes/SaklarTes';
  *
  * Satu baris per test: nama asli + samaran, saklar aktif (admin), soal &
  * waktu, norma yang berlaku, kelengkapan. **Semua angka DIBACA dari data**;
- * yang tidak ada ditulis "—". Mengisi kekosongan psikometri tetap lewat berkas
- * di `prisma/data/` lalu importer — halaman ini tidak mengubah soal maupun
- * norma (yang itu Tahap H5–H6).
+ * yang tidak ada ditulis "—". Halaman ini tidak mengubah soal maupun norma;
+ * norma diubah di halamannya sendiri (`/hrd/psikotes/norma/[kode]`, Tahap H5),
+ * yang ditautkan dari kolom "Norma berlaku".
  *
  * Bank soal CONTOH (`CFIT_CONTOH`) tidak punya baris sendiri: ia selalu mati
  * dan hanya dipakai Simulasi, jadi disebut di baris CFIT saja.
@@ -149,6 +150,7 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
               const normaAktif = t.normTables.filter((n) => n.isActive);
               const butir = perKode.get(t.code) ?? [];
               const ubah = terakhirPer.get(t.code);
+              const kodeNorma = kodeNormaUntukDef(t);
               return (
                 <tr key={t.id}>
                   <td className={KELAS_TABEL.sel}>
@@ -175,6 +177,14 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
                     <SoalWaktu t={t} contohCfit={contohCfit} />
                   </td>
                   <td className={KELAS_TABEL.sel}>
+                    {kodeNorma && (
+                      <Link
+                        href={`/hrd/psikotes/norma/${slugNorma(kodeNorma)}`}
+                        className={`${KELAS_TAUTAN} float-right ml-2 text-meta`}
+                      >
+                        {bolehUbah ? 'Lihat / ubah' : 'Lihat'}
+                      </Link>
+                    )}
                     {normaAktif.length === 0 ? (
                       <>
                         —

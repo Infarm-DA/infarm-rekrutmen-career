@@ -1,11 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { NormBandType, NormValueBasis, PrismaClient } from '@prisma/client';
+import { jalankanImportNorma, selesai } from './norma-cli';
 
 /**
  * Import tabel norma PAPI Kostick: rentang skor -> deskripsi hasil.
  *
- *   npm run import:papi-norms
+ *   npm run import:papi-norms -- --alasan "…"
  *
  * Sumber: prisma/data/papi-norms.csv
  *   faktor,skor_min,skor_max,deskripsi
@@ -16,257 +14,29 @@ import { NormBandType, NormValueBasis, PrismaClient } from '@prisma/client';
  *
  * **Tidak ada kolom Rendah/Sedang/Tinggi.** Lembar tafsir PAPI dari HRD memberi
  * jumlah rentang yang berbeda-beda tiap faktor — dari tiga sampai enam (L dan
- * P) — jadi tiga kategori tetap tidak bisa memuatnya. Halaman hasil
- * menampilkan skor 0..9 beserta kalimat penjelasan rentangnya, tanpa sebutan
- * tingkatan. (Keputusan HRD, 11 Agustus 2026.)
+ * P) — jadi tiga kategori tetap tidak bisa memuatnya. (Keputusan HRD,
+ * 11 Agustus 2026.)
  *
  * Untuk memeriksa berkasnya tanpa menyentuh database: npm run cek:papi-norms
  *
- * Norma tidak pernah ditimpa: setiap import membuat versi baru dan menonaktifkan
- * versi sebelumnya, supaya hasil yang sudah terlanjur dihitung tetap bisa
- * ditelusuri memakai norma yang berlaku saat itu.
- *
  * Import ditolak kalau rentang satu faktor bertumpang tindih atau menyisakan
- * lubang di antara 0..9 — keduanya membuat skor tertentu tidak punya kategori
- * atau punya dua kategori sekaligus.
+ * lubang di antara 0..9 — `periksaNorma()` di src/lib/norma.ts, pemeriksa yang
+ * sama dengan layar Psikotes → Norma. Setiap import membuat versi baru dan
+ * menonaktifkan yang lama.
  */
-
-const TEST_CODE = 'PAPI';
-const NORMS_PATH = 'prisma/data/papi-norms.csv';
-const NORM_CODE = 'PAPI_KATEGORI';
-const NORM_NAME = 'Kategori PAPI Kostick';
-
-const MIN_SCORE = 0;
-const MAX_SCORE = 9;
-
-const FACTORS = [
-  'A', 'N', 'G',
-  'C', 'D', 'R',
-  'T', 'V',
-  'W', 'F',
-  'L', 'P', 'I',
-  'S', 'B', 'O', 'X',
-  'E', 'K', 'Z',
-] as const;
-
-type Band = {
-  line: number;
-  faktor: string;
-  min: number;
-  max: number;
-  deskripsi: string | null;
-};
-
-/** Pembagi CSV yang menghormati tanda kutip dan "" sebagai kutip di dalam teks. */
-function splitCsvLine(line: string): string[] {
-  const out: string[] = [];
-  let current = '';
-  let inQuotes = false;
-
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') {
-        current += '"';
-        i++;
-      } else {
-        inQuotes = !inQuotes;
-      }
-    } else if (ch === ',' && !inQuotes) {
-      out.push(current.trim());
-      current = '';
-    } else {
-      current += ch;
-    }
-  }
-  out.push(current.trim());
-  return out;
-}
-
-function parseNorms(): Band[] {
-  const text = readFileSync(resolve(NORMS_PATH), 'utf8').replace(/^﻿/, '');
-  const raw = text.split(/\r?\n/);
-
-  const expected = ['faktor', 'skor_min', 'skor_max', 'deskripsi'];
-  const bands: Band[] = [];
-  let headerSeen = false;
-
-  raw.forEach((line, i) => {
-    const lineNumber = i + 1;
-    const trimmed = line.trim();
-    // Baris komentar (#) sengaja diizinkan supaya catatan untuk psikolog bisa
-    // hidup berdampingan dengan datanya di satu berkas.
-    if (trimmed === '' || trimmed.startsWith('#')) return;
-
-    const cells = splitCsvLine(line);
-
-    if (!headerSeen) {
-      headerSeen = true;
-      const cols = cells.map((c) => c.toLowerCase());
-      if (cols.length !== expected.length || expected.some((c, j) => cols[j] !== c)) {
-        throw new Error(
-          `${NORMS_PATH}: header harus\n  ${expected.join(',')}\nditemukan\n  ${cols.join(',')}`,
-        );
-      }
-      return;
-    }
-
-    if (cells.length !== expected.length) {
-      throw new Error(
-        `${NORMS_PATH} baris ${lineNumber}: ada ${cells.length} kolom, seharusnya ${expected.length}. ` +
-          'Bungkus teks yang memuat koma dengan tanda kutip.',
-      );
-    }
-
-    const [faktor, minRaw, maxRaw, deskripsi] = cells;
-    const code = faktor.toUpperCase();
-    if (!(FACTORS as readonly string[]).includes(code)) {
-      throw new Error(`${NORMS_PATH} baris ${lineNumber}: faktor "${faktor}" tidak dikenali.`);
-    }
-
-    const min = Number(minRaw);
-    const max = Number(maxRaw);
-    if (!Number.isInteger(min) || !Number.isInteger(max)) {
-      throw new Error(`${NORMS_PATH} baris ${lineNumber}: skor_min/skor_max harus bilangan bulat.`);
-    }
-    if (min > max) {
-      throw new Error(`${NORMS_PATH} baris ${lineNumber}: skor_min (${min}) lebih besar dari skor_max (${max}).`);
-    }
-
-    bands.push({ line: lineNumber, faktor: code, min, max, deskripsi: deskripsi || null });
-  });
-
-  if (!headerSeen) throw new Error(`${NORMS_PATH}: CSV kosong.`);
-  validateCoverage(bands);
-  return bands;
-}
-
-/**
- * Setiap faktor harus menutup skor 0..9 sekali dan hanya sekali. Lubang berarti
- * ada kandidat yang skornya tidak punya kategori; tumpang tindih berarti urutan
- * baris menentukan hasil, yang tidak akan pernah disadari saat membaca CSV.
- */
-function validateCoverage(bands: Band[]) {
-  const errors: string[] = [];
-
-  for (const faktor of FACTORS) {
-    const rows = bands.filter((b) => b.faktor === faktor).sort((a, b) => a.min - b.min);
-    if (rows.length === 0) {
-      errors.push(`Faktor ${faktor}: tidak ada satu pun baris rentang.`);
-      continue;
-    }
-
-    const covered = new Map<number, number[]>();
-    for (const row of rows) {
-      for (let s = row.min; s <= row.max; s++) {
-        covered.set(s, [...(covered.get(s) ?? []), row.line]);
-      }
-      if (row.min < MIN_SCORE || row.max > MAX_SCORE) {
-        errors.push(
-          `Faktor ${faktor} baris ${row.line}: rentang ${row.min}..${row.max} keluar dari ` +
-            `skor yang mungkin (${MIN_SCORE}..${MAX_SCORE}).`,
-        );
-      }
-    }
-
-    for (let s = MIN_SCORE; s <= MAX_SCORE; s++) {
-      const hits = covered.get(s) ?? [];
-      if (hits.length === 0) errors.push(`Faktor ${faktor}: skor ${s} tidak masuk rentang mana pun.`);
-      if (hits.length > 1) {
-        errors.push(`Faktor ${faktor}: skor ${s} masuk ${hits.length} rentang sekaligus (baris ${hits.join(', ')}).`);
-      }
-    }
-  }
-
-  if (errors.length > 0) {
-    throw new Error(`Import dibatalkan, ${errors.length} masalah:\n- ${errors.join('\n- ')}`);
-  }
-}
-
-async function main() {
-  const bands = parseNorms();
-  const kosong = bands.filter((b) => !b.deskripsi);
-
-  const prisma = new PrismaClient();
-  try {
-    const def = await prisma.testDefinition.findFirst({
-      where: { code: TEST_CODE, isActive: true },
-      orderBy: { version: 'desc' },
-    });
-    if (!def) throw new Error(`Definisi test ${TEST_CODE} belum ada. Jalankan npm run db:seed dulu.`);
-
-    const last = await prisma.normTable.findFirst({
-      where: { testDefinitionId: def.id, code: NORM_CODE },
-      orderBy: { version: 'desc' },
-    });
-    const version = (last?.version ?? 0) + 1;
-
-    await prisma.$transaction(
-      async (tx) => {
-        await tx.normTable.updateMany({
-          where: { testDefinitionId: def.id, isActive: true },
-          data: { isActive: false },
-        });
-
-        const table = await tx.normTable.create({
-          data: {
-            testDefinitionId: def.id,
-            code: NORM_CODE,
-            name: NORM_NAME,
-            version,
-            source: `Import dari ${NORMS_PATH}`,
-            populationDesc:
-              'Rentang skor per faktor sesuai lembar tafsir PAPI Kostick dari HRD Infarm. ' +
-              'Jumlah rentang berbeda-beda tiap faktor; tanpa pengelompokan Rendah/Sedang/Tinggi.',
-            isActive: true,
-            effectiveFrom: new Date(),
-          },
-        });
-
-        await tx.normBand.createMany({
-          data: bands.map((b, i) => ({
-            normTableId: table.id,
-            bandType: NormBandType.CATEGORY,
-            basis: NormValueBasis.RAW,
-            dimension: b.faktor,
-            scoreSet: 'MAIN',
-            rawMin: b.min,
-            rawMax: b.max,
-            // PAPI tidak memakai kategori maupun label tingkatan — lihat catatan
-            // di kepala berkas ini.
-            category: null,
-            label: null,
-            description: b.deskripsi,
-            sortOrder: i,
-          })),
-        });
-      },
-      { timeout: 120_000, maxWait: 30_000 },
-    );
-
-    console.log(`Norma ${NORM_CODE} v${version} dibuat: ${bands.length} baris rentang.`);
-    console.log(`Deskripsi hasil terisi: ${bands.length - kosong.length} dari ${bands.length}.`);
-
-    if (kosong.length > 0) {
-      console.log(`\nPERHATIAN — ${kosong.length} rentang belum punya teks deskripsi hasil:`);
-      const perFaktor = new Map<string, string[]>();
-      for (const b of kosong) {
-        perFaktor.set(b.faktor, [...(perFaktor.get(b.faktor) ?? []), `${b.min}-${b.max}`]);
-      }
-      for (const [faktor, rentang] of perFaktor) {
-        console.log(`  - ${faktor}: ${rentang.join(', ')}`);
-      }
-      console.log(
-        '  Kandidat yang skornya jatuh di rentang itu tidak akan dapat kalimat penjelasan.\n' +
-          `  Isi kolom deskripsi di ${NORMS_PATH}, lalu jalankan import ini lagi.`,
-      );
-    }
-  } finally {
-    await prisma.$disconnect();
-  }
-}
-
-main().catch((e) => {
-  console.error(e instanceof Error ? e.message : e);
-  process.exit(1);
-});
+selesai(
+  jalankanImportNorma(
+    'PAPI',
+    {
+      source: 'Import dari prisma/data/papi-norms.csv',
+      populationDesc:
+        'Rentang skor per faktor sesuai lembar tafsir PAPI Kostick dari HRD Infarm. ' +
+        'Jumlah rentang berbeda-beda tiap faktor; tanpa pengelompokan Rendah/Sedang/Tinggi.',
+    },
+    (isi) => {
+      if (isi.bentuk !== 'RENTANG') return;
+      const kosong = isi.baris.filter((b) => !b.deskripsi).length;
+      console.log(`Deskripsi hasil terisi: ${isi.baris.length - kosong} dari ${isi.baris.length}.`);
+    },
+  ),
+);

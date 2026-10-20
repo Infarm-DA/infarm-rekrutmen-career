@@ -414,6 +414,23 @@ diselaraskan dengan keputusan Tahap H4, 25 Okt 2026.)
   Keduanya lewat pemeriksa yang sama dengan importer (tidak boleh berlubang atau
   bertumpang tindih), wajib alasan, selalu menjadi **versi baru** (versi lama tidak
   dihapus); HRD memilih hasil lama tetap atau dihitung ulang.
+  - **Dibangun Tahap H5 (26 Okt 2026)** — halaman `/hrd/psikotes/norma/[kode]` untuk
+    PAPI, DISC, Kraepelin kotak, CFIT (tabel IQ). Yang ditetapkan saat membangunnya:
+    - Lingkupnya hanya tabel norma berversi; kategori/interpretasi IQ, interpretasi
+      Kraepelin, dan profil DISC tetap berkas + deploy. **Deskripsi PAPI ikut** bisa
+      diubah (berversi bersama batasnya).
+    - Ubah sel = mengubah nilai sel saja; menambah/membuang baris rentang lewat unggah.
+      DISC boleh unggah satu dari dua berkas.
+    - Alasan wajib juga untuk importer terminal (`--alasan`).
+    - Setiap versi mencatat asal (berkas repo / unggah / ubah sel), alasan, pembuat,
+      versi yang digantikan, dan sidik isi; layar dan `npm run periksa:norma`
+      menyebut apakah versi berlaku sama dengan berkas di repo. Tombol unduh CSV
+      menghasilkan berkas bernama sama dengan di repo.
+    - "Hitung ulang semua" berjalan bertahap dan bisa dilanjutkan; hasil yang dihitung
+      dengan **rumus lain dilewati** (hitung ulang selalu memakai rumus yang berlaku).
+    - Tombol "Hitung ulang" per hasil tetap memakai norma berlaku; halaman hasil
+      menyebutnya kalau hasil itu dihitung dengan versi lain.
+    - Melihat & mengunduh semua HRD; mengubah hanya admin.
 - **CFIT** (50 soal, 4 bagian): sekarang hanya **mengganti gambar** dengan pindaian lebih
   tajam tanpa mengubah soal, kunci, maupun norma; kunci tersembunyi kecuali dibuka
   (pembukaan dicatat). **Menambah soal ditunda** — butuh tabel IQ baru dari psikolog.
@@ -421,8 +438,9 @@ diselaraskan dengan keputusan Tahap H4, 25 Okt 2026.)
   tautan Google Drive ditolak.
 - **Dibangun Tahap H4 (25 Okt 2026)** — tab Tes, Kelengkapan, Video, dan izin. Selisih
   dengan mockup:
-  - Kolom Tindakan PS-Tes (Lihat soal · Norma · Bank soal) belum digambar — halamannya
-    H5–H6. Riwayat versi norma tetap terbaca di bagian tertutup di bawah tabel.
+  - Kolom Tindakan PS-Tes (Lihat soal · Norma · Bank soal) belum digambar; sejak Tahap H5
+    kolom "Norma berlaku" menautkan halaman norma. Riwayat versi norma tetap terbaca di
+    bagian tertutup di bawah tabel.
   - Bank soal contoh CFIT tidak punya baris sendiri (selalu mati, hanya Simulasi);
     disebut di baris CFIT. Kraepelin bentuk kolom tampil sebagai baris sendiri kalau ada.
   - "Norma berlaku" = nama + versi + tanggal tabel norma aktif dari database; tanpa

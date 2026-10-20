@@ -80,6 +80,18 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
 
   const stars = (summary?.nonScoringPicks ?? null) as { paling?: number; kurang?: number } | null;
 
+  // Norma yang berlaku SEKARANG untuk test ini. Tombol "Hitung ulang" selalu
+  // memakai yang berlaku (Tahap H5), jadi hasil yang dihitung dengan versi lain
+  // perlu dikatakan sebelum tombolnya ditekan.
+  const normaBerlaku = result.normTableId
+    ? await prisma.normTable.findFirst({
+        where: { testDefinitionId: attempt.testDefinitionId, isActive: true },
+        orderBy: [{ version: 'desc' }],
+        select: { id: true, name: true, version: true },
+      })
+    : null;
+  const normaBeda = result.normTable && normaBerlaku && normaBerlaku.id !== result.normTable.id;
+
   return (
     <div>
       <Link
@@ -109,6 +121,14 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
         </div>
         <ReviewActions resultId={result.id} status={result.status} />
       </div>
+
+      {normaBeda && (
+        <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
+          Hasil ini dihitung dengan norma {result.normTable!.name} versi {result.normTable!.version}. Norma yang
+          berlaku sekarang versi {normaBerlaku!.version} — menekan &quot;Hitung ulang&quot; akan memakai versi{' '}
+          {normaBerlaku!.version}, dan skornya bisa berubah. Angka sebelumnya tetap tercatat di riwayat.
+        </p>
+      )}
 
       {result.errorMessage && (
         <p className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-4 text-isi text-rose-800">

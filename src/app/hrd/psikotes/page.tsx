@@ -23,8 +23,9 @@ type Tab = 'tes' | 'video' | 'simulasi';
  * ## Izin (Tahap H4)
  *
  * **Semua HRD boleh MELIHAT** halaman ini dan memakai Simulasi. **MENGUBAH
- * hanya admin**: saklar aktif tes dan tautan video (norma & gambar CFIT
- * menyusul H5–H6, aturan yang sama). Peran dibaca dari hasil guard —
+ * hanya admin**: saklar aktif tes, tautan video, dan norma (halaman
+ * `norma/[kode]`, Tahap H5); gambar CFIT menyusul H6 dengan aturan yang sama.
+ * Peran dibaca dari hasil guard —
  * `requireHrd()` membaca database, bukan `session.user` — dan route API-nya
  * memakai `getApiAdminUser()`. Menyembunyikan saklar di sini bukan
  * pengamanannya; route-nya yang menolak. Setiap perubahan dicatat di

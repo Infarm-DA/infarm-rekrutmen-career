@@ -74,6 +74,16 @@ const nextConfig = {
       // (Tahap H4). Tanpa baris ini produksi membaca nol berkas, dan panelnya
       // berbunyi "tidak terbaca" alih-alih ±740 piksel.
       '/hrd/psikotes': ['./prisma/data/cfit/**'],
+      // Psikotes → Norma membandingkan sidik versi berlaku dengan berkas norma di
+      // repo (Tahap H5). Tanpa baris ini produksi tidak bisa membacanya, dan
+      // layar berbunyi "tidak terbaca" — bukan "sama" atau "berbeda".
+      '/hrd/psikotes/norma/[kode]': [
+        './prisma/data/papi-norms.csv',
+        './prisma/data/disc-norms-conversion.csv',
+        './prisma/data/disc-norms-line3.csv',
+        './prisma/data/kraepelin-norma.csv',
+        './prisma/data/cfit-norma.csv',
+      ],
     },
   },
   async headers() {

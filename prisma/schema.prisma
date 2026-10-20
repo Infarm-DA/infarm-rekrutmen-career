@@ -2067,6 +2067,20 @@ model NormTable {
   isActive      Boolean   @default(false) @map("is_active")
   effectiveFrom DateTime? @map("effective_from")
 
+  /// Asal versi ini (Tahap H5): BERKAS_REPO (importer terminal) · UNGGAH ·
+  /// UBAH_SEL. NULL = import sebelum Tahap H5. Teks, bukan enum — menambah
+  /// jalur baru tidak menuntut migrasi.
+  asal         String?
+  /// Wajib untuk setiap versi baru (layar maupun importer).
+  alasan       String?
+  /// Akun HRD; NULL = lewat terminal. Tanpa relasi (pola `diubahOlehId`).
+  dibuatOlehId String? @map("dibuat_oleh_id")
+  /// Versi yang disalin/digantikan. Tanpa relasi: versi tidak pernah dihapus.
+  dariVersiId  String? @map("dari_versi_id")
+  /// SHA-256 atas `teksBaku()` (src/lib/norma.ts) — mencocokkan versi ini
+  /// dengan berkas di prisma/data/ tanpa membandingkan baris satu per satu.
+  sidik        String?
+
   bands   NormBand[]
   results TestResult[]
 

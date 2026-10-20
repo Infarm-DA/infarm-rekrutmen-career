@@ -190,7 +190,13 @@ npm run import:cfit-contoh       # soal CONTOH untuk simulasi HRD — TANPA kunc
 npm run import:cfit-norma        # tabel konversi jumlah benar -> IQ
 npm run cfit:jumlah-jawaban      # isi config "pilih N huruf" dari kunci yang sudah ada
 npm run cfit:jumlah-jawaban -- --tulis
+# Keempat import norma (disc-norms, papi-norms, kraepelin-norma, cfit-norma)
+# WAJIB --alasan sejak Tahap H5; --periksa = baca & periksa saja, TANPA database:
+npm run import:papi-norms -- --alasan "Lembar tafsir baru dari psikolog"
+npm run import:papi-norms -- --periksa
 
+npm run cek:norma            # periksa pemeriksa norma bersama + putaran CSV, TANPA database
+npm run periksa:norma        # norma BERLAKU vs berkas di prisma/data/ (sidik) — BACA database
 npm run cek:papi-norms       # periksa rentang papi-norms.csv, TANPA database
 npm run cek:tahap            # periksa pembacaan tahap corong, TANPA database
 npm run cek:subjek           # periksa pembacaan subjek email lamaran, TANPA database
@@ -328,6 +334,24 @@ mereka. Perubahan yang tampak seperti "perbaikan" hampir selalu keliru.
 (CSV/TXT/JSON) dan masuk lewat importer. Memperbarui isinya = edit berkas lalu
 jalankan `import:*` lagi — tanpa menyentuh kode. Jangan pernah memindahkan angka
 ini ke dalam TypeScript.
+
+**Satu pengecualian sejak Tahap H5 (26 Oktober 2026): TABEL NORMA berversi**
+(PAPI, DISC, Kraepelin kotak, CFIT) juga boleh diubah admin di **Psikotes →
+Norma** — unggah berkas untuk perubahan besar, ubah sel untuk yang kecil.
+Keputusan HRD. Jadi sumbernya DUA, dan yang membuatnya tetap satu kebenaran:
+
+- **SATU pembaca & SATU pemeriksa** (`src/lib/norma.ts`) untuk importer,
+  layar, dan route — format berkas yang sama, aturan lubang/tumpang tindih
+  yang sama. Angkanya tetap dari dokumen HRD/psikolog; layar hanya jalan masuk
+  lain, bukan izin mengarang.
+- **Setiap versi mencatat asal, alasan, pembuat, dan SIDIK isinya**
+  (`norm_tables.asal/alasan/dibuat_oleh_id/dari_versi_id/sidik`). Sidik
+  versi berlaku dibandingkan dengan berkas di repo di layar dan lewat
+  `npm run periksa:norma`. **"Berbeda" berarti berkas repo harus disamakan**:
+  unduh CSV versi itu, timpa berkasnya, commit — kalau tidak, import
+  berikutnya dari terminal mengembalikan norma lama tanpa ada yang menyadarinya.
+- Teks/JSON lain (kategori IQ, interpretasi Kraepelin, profil DISC) **tetap
+  hanya berkas**. Lihat "Norma dari layar — Tahap H5".
 
 **Bank soal berversi.** Importer menolak menimpa bank soal yang sudah dipakai
 kandidat; yang benar adalah membuat `TestDefinition` versi baru supaya hasil lama
@@ -5164,8 +5188,8 @@ video menelan kegagalan, tapi tab Video tidak bisa menyimpan).
 
 Menyimpang dari 9a yang menulis "hanya admin" — keputusan tahap ini, dan 9a sudah
 diselaraskan. Semua HRD membuka `/hrd/psikotes` (tiga tab) dan memakai Simulasi;
-yang mengubah — saklar aktif tes, tautan video, dan nanti norma & gambar CFIT
-(H5–H6) — hanya admin.
+yang mengubah — saklar aktif tes, tautan video, norma (Tahap H5), dan nanti
+gambar CFIT (H6) — hanya admin.
 
 - Halaman: `requireHrd()`, lalu `user.role === ADMIN` dari HASIL GUARD (database),
   bukan `session.user`, diteruskan sebagai `bolehUbah`. Non-admin melihat lencana
@@ -5185,8 +5209,8 @@ Satu baris per test (kecuali `KODE_CONTOH` — disebut di baris CFIT sebagai
 "+ N soal contoh untuk simulasi"): nama asli + samaran (`nama-tes.ts`), saklar,
 soal & waktu (`lama-tes.ts`), norma aktif (nama · versi · `effectiveFrom ??
 createdAt` WIB), kelengkapan. **Semua angka dibaca dari data; yang tidak ada "—".**
-Kolom Tindakan mockup (Lihat soal · Norma · Bank soal) belum digambar — halamannya
-H5–H6. Riwayat versi norma dari kartu lama pindah ke `Rincian` "Riwayat norma per
+Kolom Tindakan mockup (Lihat soal · Norma · Bank soal) belum digambar; sejak H5
+kolom "Norma berlaku" menautkan halaman normanya ("Lihat / ubah"). Riwayat versi norma dari kartu lama pindah ke `Rincian` "Riwayat norma per
 tes".
 
 **Saklar aktif menggantikan "lewat terminal, bukan tombol".** Aturannya pindah dari
@@ -5232,6 +5256,97 @@ halaman tes — memakai `videoTersediaRinci()` (`video-storage.ts`), yang
 membedakan Supabase tidak diatur, tidak menjawab, dan berkas belum diunggah.
 Bilah sub-tab menampilkan "N kosong" dari `videoKosong()`, aturan yang sama dengan
 panel Kelengkapan.
+
+### Norma dari layar — Tahap H5 (26 Oktober 2026)
+
+Mockup `PS-Norma`; keputusan bagian 9a. Halaman `/hrd/psikotes/norma/[kode]`
+(`papi` · `disc` · `kraepelin` · `cfit`), ditautkan dari kolom "Norma berlaku"
+di tab Tes. Migrasi `20261026120000_norma_berversi` — **`npm run db:deploy`
+SEBELUM deploy**: halaman norma, `periksa:norma`, dan keempat importer
+menulis/membaca kolom barunya. Hanya menambah.
+
+**Lingkupnya hanya `norm_tables`/`norm_bands`.** Kategori & interpretasi IQ,
+interpretasi Kraepelin, dan profil DISC tetap berkas + deploy. Deskripsi PAPI
+**ikut** (ia tersimpan di `norm_bands` dan berversi bersama batasnya —
+keputusan HRD 26 Oktober 2026).
+
+#### Satu pembaca, satu pemeriksa — `src/lib/norma.ts`
+
+Murni (dipakai juga di browser). `bacaBerkasNorma()` → `periksaNorma()` →
+`keBand()`; kebalikannya `dariBand()` dan `tulisCsvNorma()`; `bandingkanNorma()`
+untuk pratinjau unggah. Aturannya **DIPINDAH apa adanya** dari keempat importer:
+cakupan diperiksa angka per angka (PAPI 0..9 per faktor, Kraepelin 0..999 per
+dimensi, CFIT 0..50 dengan satu batas di tiap ujung), DISC kunci urut satu-satu
+dan kolom monoton, sel DISC kosong = **peringatan, tanpa baris** (tidak pernah
+diisi). Saat dipindah, band yang dihasilkan dibandingkan dengan keluaran
+importer lama untuk keempat berkas: **identik**, dan seluruh `verify:*` keluar
+sama persis.
+
+`cek:norma` mengunci: keempat berkas lolos; berkas → band → isi → CSV → band
+sama persis (termasuk "di bawah IQ 55" tanpa angka dan ujung DISC −99/99);
+suntingan yang wajib ditolak; koreksi Kraepelin 18 Agustus 2026 tetap tertutup.
+
+#### Satu jalan tulis — `simpanVersiNorma()` (`norma-simpan.ts`)
+
+Dipakai route DAN importer (`prisma/norma-cli.ts`, yang menjadikan keempat
+importer tipis). Empat hal yang jangan diubah tanpa membaca ini:
+
+- **Selalu versi baru**; yang aktif dinonaktifkan, tidak pernah dihapus
+  (`updateMany` atas seluruh tabel aktif test itu — sama dengan importer lama).
+- **Alasan wajib** (`periksaAlasan()`, ≥ 10 huruf) — termasuk importer
+  terminal (`--alasan`). Siapa & kapan tercatat di versi itu sendiri DAN di
+  `catatan_pengaturan` jenis `NORMA`, dalam satu transaksi.
+- **Dari layar, versi yang disalin harus MASIH berlaku** (`dariVersiId`,
+  diperiksa di dalam transaksi → 409). Importer tidak memeriksanya: ia memang
+  menggantikan apa pun yang berlaku.
+- **Unggah dibaca ulang SERVER** dari teks berkasnya; hasil bacaan browser hanya
+  untuk pratinjau. DISC boleh satu berkas saja — yang lain disalin dari versi
+  berlaku.
+
+`cariDefinisiNorma()` mencari CFIT lewat metode scoring **di luar bank soal
+contoh** — importer lama tidak menyaringnya, dan `CFIT_CONTOH` juga ber-`CFIT_IQ`.
+
+#### Menelusuri dua sumber
+
+| Pertanyaan | Jawabannya di |
+|---|---|
+| versi ini dari mana? | `asal`: `BERKAS_REPO` · `UNGGAH` · `UBAH_SEL`; NULL = import sebelum H5 |
+| kenapa, oleh siapa, kapan | `alasan`, `dibuat_oleh_id` (NULL = terminal), `created_at` |
+| menggantikan versi mana | `dari_versi_id` |
+| sama dengan berkas repo? | `sidik` = SHA-256 `teksBaku()`; layar & `npm run periksa:norma` |
+
+Sidik dihitung atas DATA yang dibaca engine, bukan teks berkas — komentar `#`
+tidak ikut. Versi lama tanpa kolom `sidik` dihitung dari barisnya saat dibaca.
+Berkas repo dibaca di produksi lewat `outputFileTracingIncludes`.
+
+**Unduh CSV** (`/api/hrd/psikotes/norma/[id]/csv`, semua HRD) menghasilkan
+berkas bernama sama dengan di repo, siap menimpanya. Komentar repo tidak ikut —
+salin baris datanya kalau komentarnya mau dipertahankan.
+
+#### Hasil lama: tetap, atau hitung ulang bertahap
+
+Bawaan **tetap memakai versi lama** — tidak ada yang berubah. "Hitung ulang
+semua" berjalan per 10 hasil (`hitungUlangBatch()` di `hitung-ulang.ts`),
+diulang browser dengan Hentikan; bisa dilanjutkan karena yang selesai keluar
+sendiri dari saringan ("Lanjutkan hitung ulang" muncul kalau catatan `NORMA`
+terakhir memilih hitung ulang dan masih ada sisa).
+
+- **Hasil yang dihitung dengan RUMUS LAIN dilewati** dan disebut jumlahnya.
+  `calculateAttemptResult()` selalu memakai norma aktif DAN `formulaVersion`
+  yang berlaku — menghitung ulang hasil Kraepelin v1/v2 berarti memindahkannya
+  ke v3 tanpa ada yang memutuskannya.
+- Simulasi tidak ikut. Setiap hasil yang dihitung ulang meninggalkan snapshot
+  di `review_logs` — `hitungUlangHasil()`, satu fungsi dengan tombol "Hitung
+  ulang" di halaman hasil (route recalculate memanggilnya).
+- **Tombol "Hitung ulang" per hasil TIDAK diubah**: selalu memakai norma
+  berlaku. Halaman hasil sekarang **mengatakannya** kalau hasil itu dihitung
+  dengan versi lain (keputusan HRD 26 Oktober 2026).
+
+#### Izin
+
+Melihat & mengunduh: semua HRD. Ubah sel, unggah, hitung ulang: admin —
+`getApiAdminUser()` di `POST /api/hrd/psikotes/norma` (403), `bolehUbah` di
+halaman.
 
 ### Progress rekrutmen: tab mengikuti urutan proses (22 Agustus 2026)
 
