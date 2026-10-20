@@ -15,8 +15,8 @@ import { NormBandType, NormValueBasis, PrismaClient } from '@prisma/client';
  * dengan basis RAW.
  *
  * **Tidak ada kolom Rendah/Sedang/Tinggi.** Lembar tafsir PAPI dari HRD memberi
- * jumlah rentang yang berbeda-beda tiap faktor — A dan G punya dua, K dan Z
- * punya lima — jadi tiga kategori tetap tidak bisa memuatnya. Halaman hasil
+ * jumlah rentang yang berbeda-beda tiap faktor — dari tiga sampai enam (L dan
+ * P) — jadi tiga kategori tetap tidak bisa memuatnya. Halaman hasil
  * menampilkan skor 0..9 beserta kalimat penjelasan rentangnya, tanpa sebutan
  * tingkatan. (Keputusan HRD, 11 Agustus 2026.)
  *

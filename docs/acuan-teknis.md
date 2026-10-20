@@ -517,19 +517,16 @@ memang sudah sesuai lembar kunci:
 
 ## Yang masih menunggu keputusan
 
-1. ~~**Batas kategori.**~~ **Sudah diputuskan 11 Agustus 2026.** Dokumen sumber
-   tidak menyebut batas Rendah/Sedang/Tinggi, dan HRD menegaskan memang tidak ada
-   dokumen resminya. Batas **0–3 / 4–6 / 7–9** tetap dipakai sebagai keputusan
-   internal Infarm — dipilih karena kedua puluh deskripsi pada contoh jatuh
-   konsisten di dalamnya. Bukan standar baku PAPI; ingat itu kalau hasilnya
-   dibandingkan dengan lembar pihak lain. Mengubahnya cukup lewat
-   `papi-norms.csv`.
+1. ~~**Batas kategori.**~~ **Sudah tidak berlaku (11 Agustus 2026).** PAPI tidak
+   memakai kategori Rendah/Sedang/Tinggi sama sekali. Batas 0–3 / 4–6 / 7–9
+   yang sempat dipakai diganti rentang dari lembar tafsir PAPI, yang jumlahnya
+   berbeda tiap faktor (tiga sampai enam). Rinciannya di README bagian
+   "Norma PAPI".
 
-2. **Deskripsi hasil.** Dokumen memuat satu deskripsi per faktor — 20 dari 60
-   rentang. Untuk rentang Rendah dan Tinggi yang kosong, halaman hasil memakai
-   teks "arti skor rendah/tinggi" sebagai pengganti. Untuk rentang Sedang yang
-   kosong, halaman hasil menulis apa adanya bahwa teksnya belum tersedia —
-   dokumen tidak memuat "arti skor sedang" dan tafsirannya tidak dikarang.
+2. ~~**Deskripsi hasil.**~~ **Sudah lengkap.** Lembar tafsir baru dari HRD
+   (19 Oktober 2026) memuat 81 rentang, semuanya berkalimat. Teks pengganti "arti skor
+   rendah/tinggi" untuk rentang kosong sudah dibuang — rentang yang suatu hari
+   dikosongkan tampil tanpa kalimat, bukan dipinjami teks lain.
 
 3. **Durasi 25 menit** untuk 90 soal adalah asumsi, belum dikonfirmasi.
 

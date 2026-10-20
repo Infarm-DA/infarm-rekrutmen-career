@@ -204,8 +204,8 @@ export const scorePapi: ScoringEngine = (input) => {
 
   if (!input.norm) {
     warnings.push(
-      'Tabel norma PAPI belum tersedia, jadi kategori Rendah/Sedang/Tinggi dan deskripsi ' +
-        'hasil belum bisa ditampilkan. Skor mentahnya tetap benar.',
+      'Tabel norma PAPI belum tersedia, jadi deskripsi hasil per rentang skor belum bisa ' +
+        'ditampilkan. Skor mentahnya tetap benar.',
     );
   } else if (noBand.length > 0) {
     warnings.push(
@@ -215,7 +215,7 @@ export const scorePapi: ScoringEngine = (input) => {
   if (input.norm && noDescription.length > 0 && noDescription.length < factors.length) {
     warnings.push(
       `Deskripsi hasil belum diisi pada rentang skor yang dicapai kandidat untuk faktor ` +
-        `${noDescription.join(', ')}. Halaman hasil memakai teks "arti skor" sebagai pengganti.`,
+        `${noDescription.join(', ')}. Rentang itu tampil tanpa kalimat penjelasan.`,
     );
   }
   if ((input.dimensionRefs ?? []).length === 0) {

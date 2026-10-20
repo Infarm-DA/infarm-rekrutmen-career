@@ -390,9 +390,10 @@ Durasi 15 menit di [seed.ts](prisma/seed.ts) masih asumsi — belum dikonfirmasi
    dipilih — persis tabel "jumlah x per huruf" pada lembar kerja manual. Setiap
    faktor muncul **tepat 9 kali** di antara 180 pernyataan, jadi skor tiap faktor
    berkisar 0–9 dan jumlah kedua puluh faktor selalu 90.
-3. **Kategori lewat norma.** Skor dicocokkan ke rentang pada
-   [papi-norms.csv](prisma/data/papi-norms.csv) untuk memperoleh kategori
-   Rendah/Sedang/Tinggi beserta teks deskripsi hasilnya. Batas dan teksnya data,
+3. **Rentang lewat norma.** Skor dicocokkan ke rentangnya pada
+   [papi-norms.csv](prisma/data/papi-norms.csv) untuk memperoleh kalimat
+   deskripsi hasil. Jumlah rentang berbeda tiap faktor dan tidak ada kategori
+   Rendah/Sedang/Tinggi — lihat "Norma PAPI" di bawah. Batas dan teksnya data,
    bukan rumus di dalam kode.
 4. **Kelompok & peringkat.** Kedua puluh faktor dikelompokkan sesuai lembar kerja
    (Arah Kerja, Tipe Kerja, Aktivitas Kerja, Kepatuhan, Kepemimpinan, Relasi
@@ -403,7 +404,8 @@ Durasi 15 menit di [seed.ts](prisma/seed.ts) masih asumsi — belum dikonfirmasi
 Seperti Belbin, **skornya ipsatif**: memilih A berarti tidak memilih B, sehingga
 total selalu 90 berapa pun jawabannya. Angka satu faktor hanya bermakna relatif
 terhadap faktor lain pada orang yang sama — bukan perbandingan antar kandidat.
-Peringkat 1–20 hanya alat baca; yang bermakna klinis adalah kategori per faktor.
+Peringkat 1–20 hanya alat baca; yang bermakna adalah skor tiap faktor beserta
+kalimat rentangnya.
 
 ### Bank soal & kunci faktor
 
@@ -440,9 +442,15 @@ di [papi-norms.csv](prisma/data/papi-norms.csv).
 
 **PAPI tidak memakai kategori Rendah/Sedang/Tinggi** (keputusan HRD, 11 Agustus
 2026). Lembar tafsir PAPI memberi jumlah rentang yang berbeda-beda tiap faktor —
-A dan G punya dua, K dan Z punya lima — jadi tiga kategori tetap tidak bisa
+dari tiga sampai enam (L dan P) — jadi tiga kategori tetap tidak bisa
 memuatnya. Halaman hasil menampilkan skor 0–9 beserta kalimat penjelasan
 rentangnya, tanpa sebutan tingkatan.
+
+Isinya **diganti seluruhnya 19 Oktober 2026** dengan lembar tafsir baru dari
+HRD: 81 rentang, semuanya berkalimat, disalin apa adanya. Hasil yang dihitung
+sebelumnya tetap merujuk norma versi lamanya (`test_results.norm_table_id`);
+kalimat barunya baru muncul pada hasil yang dihitung atau dihitung ulang
+sesudah `npm run import:papi-norms`.
 
 Konsekuensinya: **tidak ada lagi teks pengganti.** Dulu rentang yang deskripsinya
 kosong dipinjami teks "arti skor rendah/tinggi" karena dengan tiga kategori jelas
@@ -786,7 +794,6 @@ keamanan dan hal yang tidak bisa diperbaiki lewat kode ada di
 Menunggu angka atau teks dari HRD/psikolog — program tidak mengarangnya:
 
 - **DISC** — aturan untuk dua kombinasi tanda yang belum tercakup 40 rumus.
-- **PAPI** — 40 dari 60 teks deskripsi hasil yang masih kosong.
 - **Durasi** DISC/Belbin/PAPI (15 / 15 / 25 menit) masih asumsi; HRD memutuskan
   dibiarkan seperti ini dulu (11 Agustus 2026). Durasi Kraepelin dan CFIT
   **sudah** ditetapkan HRD dan bukan asumsi.

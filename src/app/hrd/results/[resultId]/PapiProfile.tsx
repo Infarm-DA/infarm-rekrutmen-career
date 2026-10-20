@@ -1,11 +1,14 @@
 /**
  * Hasil PAPI Kostick: radar dua puluh faktor, lalu kartu per kelompok berisi
- * skor, kategori, dan deskripsi hasil tiap faktor. Server component murni —
- * SVG dirender di server.
+ * skor dan deskripsi hasil tiap faktor. Server component murni — SVG dirender
+ * di server.
  *
- * Warna hanya dipakai untuk MAGNITUDO (satu warna, tiga tingkat kepekatan).
- * Kategori Rendah/Sedang/Tinggi selalu ditulis sebagai teks, tidak pernah
- * disampaikan lewat warna saja.
+ * PAPI tidak memakai kategori Rendah/Sedang/Tinggi (11 Agustus 2026), jadi
+ * warna tidak menyampaikan tingkatan apa pun — lihat `fillFor()`.
+ *
+ * `category`, `categoryLabel`, dan `deskripsiSumber: 'arti-skor'` tetap ada di
+ * tipe karena `summary` hasil lama masih memuatnya; engine sekarang tidak
+ * pernah mengisinya. Hasil lama harus tetap terbaca apa adanya.
  */
 
 export type PapiFactor = {
