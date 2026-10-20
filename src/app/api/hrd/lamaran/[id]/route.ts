@@ -21,14 +21,14 @@ import {
   terbitkanLinkTes,
 } from '@/lib/lamaran-aksi';
 import { bacaTabSatuLamaran, dasarTidakLolos } from '@/lib/hitung-tab';
-import { catatKiriman, KirimanError, periksaJatahEmail, statusDariHasil } from '@/lib/kiriman';
+import { catatKiriman, KirimanError, namaTesDb, periksaJatahEmail, statusDariHasil } from '@/lib/kiriman';
 import { penolakanAktif } from '@/lib/env';
-import { isiTemplateKiriman, periksaTemplateKiriman } from '@/lib/template-kiriman';
+import { isiTemplateKiriman, periksaNaskahPsikotes, periksaTemplateKiriman } from '@/lib/template-kiriman';
 import { sebutanPosisi } from '@/lib/lowongan';
 import { bacaNomor } from '@/lib/whatsapp';
 import { TAB_PERJALANAN } from '@/lib/tahap';
 import { catatanSunting, periksaSunting, ringkasPerubahan } from '@/lib/lamaran-sunting';
-import { periksaNaskahUndangan, periksaPerihalUndangan } from '@/lib/naskah-undangan';
+import { periksaPerihalUndangan } from '@/lib/naskah-undangan';
 import { bacaWaktuWib, tanggalWibJamSimpan } from '@/lib/kalender';
 import { setHiringDecision, tolakSebelumTes } from '@/lib/sessions';
 import { tinjauJawaban } from '@/lib/screening-link';
@@ -311,13 +311,16 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     // dimatikan lewat env tidak berangkat, jadi tidak memakan jatah apa pun.
     if (b.kabar === 'EMAIL' && penolakanAktif()) await periksaJatahEmail();
     if (!b.isi) return null;
-    const masalah = periksaTemplateKiriman({
-      jenis: 'PENOLAKAN',
-      saluran: 'EMAIL',
-      perihal: b.perihal ?? 'Pemberitahuan Hasil Seleksi — Infarm',
-      isi: b.isi,
-    });
-    if (masalah.length > 0) throw new AksiLamaranError(masalah.join(' '), 400);
+    const { tolak } = periksaTemplateKiriman(
+      {
+        jenis: 'PENOLAKAN',
+        saluran: 'EMAIL',
+        perihal: b.perihal ?? 'Pemberitahuan Hasil Seleksi — Infarm',
+        isi: b.isi,
+      },
+      { namaTesTambahan: await namaTesDb() },
+    );
+    if (tolak.length > 0) throw new AksiLamaranError(tolak.join(' '), 400);
     const pos = lamaran!.positionId
       ? await prisma.position.findUnique({
           where: { id: lamaran!.positionId },
@@ -952,7 +955,9 @@ export async function POST(req: Request, { params }: { params: { id: string } })
          */
         if (body.kirimEmail) {
           const salah =
-            (body.pesan !== undefined ? periksaNaskahUndangan(body.pesan) : null) ??
+            (body.pesan !== undefined
+              ? periksaNaskahPsikotes(body.pesan, await namaTesDb()).tolak.join(' ') || null
+              : null) ??
             (body.perihal !== undefined ? periksaPerihalUndangan(body.perihal) : null);
           if (salah) return NextResponse.json({ message: salah }, { status: 400 });
         }

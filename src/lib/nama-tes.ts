@@ -1,7 +1,8 @@
 /**
  * Nama test yang DILIHAT KANDIDAT — berbeda dari yang dilihat HRD.
  *
- * MURNI — tanpa database, tanpa env. Diuji `npm run cek:profil`.
+ * MURNI — tanpa database, tanpa env. Diuji `npm run cek:profil` dan
+ * `npm run cek:undangan` (`namaTesDisebut()`).
  *
  * Ditetapkan HRD 4 September 2026:
  *
@@ -78,6 +79,41 @@ export function namaUntukKandidat(kode: string, urutan: number): string {
 /** Ada tidaknya nama samaran untuk kode ini. Dipakai layar HRD memperingatkan. */
 export function punyaNamaKandidat(kode: string): boolean {
   return kode in NAMA_KANDIDAT;
+}
+
+/**
+ * Nama ASLI yang tidak boleh sampai ke kandidat lewat pesan apa pun — kata yang
+ * dicari orang bersama "kunci jawaban". Dipakai pemeriksa template pesan
+ * (`periksaTemplateKiriman()`), ditambah `TestDefinition.name` dari database
+ * yang diteruskan pemanggilnya: daftar ini menjaga yang sudah pasti, database
+ * menjaga test yang ditambahkan kemudian.
+ */
+export const NAMA_ASLI_TES = ['PAPI', 'Kostick', 'DISC', 'Belbin', 'Kraepelin', 'CFIT', 'Culture Fair'] as const;
+
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Nama asli tes yang tertulis di sebuah teks, sesuai ejaan daftarnya.
+ *
+ * Dicocokkan sebagai KATA UTUH, tanpa peduli besar-kecil huruf, dengan batas
+ * huruf Unicode — bukan `\b`, yang menganggap "é" atau "_" sebagai pemisah. Itu
+ * yang membuat "discount" dan "Disclaimer" tidak tertangkap sebagai "DISC".
+ *
+ * `tambahan` = `TestDefinition.name` dari database; awalan "Tes " dibuang,
+ * karena "Tes" sendirian memang kata yang dipakai pesan mana pun.
+ */
+export function namaTesDisebut(teks: string, tambahan: readonly string[] = []): string[] {
+  const daftar = new Map<string, string>();
+  for (const n of [...NAMA_ASLI_TES, ...tambahan]) {
+    const bersih = n.replace(/^\s*tes\s+/i, '').trim();
+    if (bersih.length >= 3) daftar.set(bersih.toLowerCase(), bersih);
+  }
+  const ketemu: string[] = [];
+  for (const nama of daftar.values()) {
+    const pola = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegex(nama).replace(/\s+/g, '\\s+')}(?![\\p{L}\\p{N}])`, 'iu');
+    if (pola.test(teks)) ketemu.push(nama);
+  }
+  return ketemu;
 }
 
 /**

@@ -6,10 +6,9 @@ import { getApiHrdUser } from '@/lib/guards';
 import { DuplikatError, ImportError, createManualApplication } from '@/lib/applications';
 import { AksiLamaranError, tandaiLolosCv, terbitkanLinkTes } from '@/lib/lamaran-aksi';
 import { catatanMasuk, periksaMasukTahap, type TahapMasuk } from '@/lib/masuk-tahap';
-import {
-  periksaNaskahUndangan,
-  periksaPerihalUndangan,
-} from '@/lib/naskah-undangan';
+import { periksaPerihalUndangan } from '@/lib/naskah-undangan';
+import { periksaNaskahPsikotes } from '@/lib/template-kiriman';
+import { namaTesDb } from '@/lib/kiriman';
 import { periksaSumber } from '@/lib/sumber-lamaran';
 
 export const dynamic = 'force-dynamic';
@@ -159,9 +158,11 @@ export async function POST(req: Request) {
    * Naskah undangan — hanya kalau HRD memang menyuntingnya DAN suratnya memang
    * dikirim aplikasi.
    *
-   * Yang dijaga cuma satu hal: penanda `{{link}}` harus ada. Naskah tanpa itu
-   * adalah undangan tes tanpa satu pun cara membuka tesnya, dan tidak ada error
-   * yang muncul di mana pun — kandidatnya cuma diam.
+   * Pemeriksanya `periksaTemplateKiriman()` yang sama dengan jendela kirim dan
+   * halaman Template pesan (Tahap H3) — yang ditolak: `{{link}}` hilang, nama
+   * asli tes, dan tenggat dalam hari. Peringatan tidak menahan. Naskah tanpa
+   * `{{link}}` adalah undangan tes tanpa satu pun cara membuka tesnya, dan
+   * tidak ada error yang muncul di mana pun — kandidatnya cuma diam.
    *
    * Ditolak SEBELUM lamarannya dibuat, bukan sesudah: kalau diperiksa
    * belakangan, lamaran sudah terbentuk dan HRD harus membetulkan naskahnya
@@ -169,7 +170,8 @@ export async function POST(req: Request) {
    */
   const masalahNaskah =
     tahap === 'PSIKOTES' && kirimEmail && pesan !== undefined
-      ? (periksaNaskahUndangan(pesan) ?? (perihal !== undefined ? periksaPerihalUndangan(perihal) : null))
+      ? (periksaNaskahPsikotes(pesan, await namaTesDb()).tolak.join(' ') || null) ??
+        (perihal !== undefined ? periksaPerihalUndangan(perihal) : null)
       : null;
 
   if (!periksa.boleh || masalahSumber || masalahNaskah) {

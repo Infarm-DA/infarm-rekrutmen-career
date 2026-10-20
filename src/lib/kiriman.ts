@@ -25,6 +25,7 @@ import { bacaNomor } from './whatsapp';
 import { sebutanPosisi } from './lowongan';
 import {
   BATAS_EMAIL_SEKALI,
+  cakupanTemplate,
   kunciSasaran,
   naskahBawaan,
   periksaTemplateKiriman,
@@ -56,9 +57,14 @@ export async function templateUntuk(t: {
   positionId: string | null;
   adaSow?: boolean;
 }): Promise<TemplateTerpilih> {
+  // Cakupan menentukan kunci yang dicari (Tahap H3): psikotes & penolakan
+  // hanya umum — baris per lowongan yang mungkin tertinggal dari sebelum H3
+  // tidak dibaca, supaya yang tampil di halaman Template pesan memang yang
+  // terkirim. Prescreening WA hanya per lowongan.
+  const cakupan = cakupanTemplate(t.jenis);
   const kunci = [
-    ...(t.positionId ? [kunciSasaran({ ...t })] : []),
-    kunciSasaran({ ...t, positionId: null }),
+    ...(t.positionId && cakupan !== 'UMUM' ? [kunciSasaran({ ...t })] : []),
+    ...(cakupan !== 'LOWONGAN' ? [kunciSasaran({ ...t, positionId: null })] : []),
   ];
   const baris = await prisma.templateKiriman.findMany({
     where: { sasaran: { in: kunci } },
@@ -74,25 +80,55 @@ export async function templateUntuk(t: {
 }
 
 /**
- * "Perbarui template default lowongan ini". Diperiksa dengan pemeriksa yang
- * SAMA dengan saat kirim, jadi template yang tersimpan selalu bisa dikirim.
+ * `TestDefinition.name` seluruh test — bahan tambahan pemeriksa nama asli tes
+ * (`periksaTemplateKiriman()` menerima daftarnya, karena ia murni). Gagal
+ * membaca = daftar kosong; `NAMA_ASLI_TES` di `nama-tes.ts` tetap menjaga.
  */
-export async function simpanTemplateLowongan(t: {
+export async function namaTesDb(): Promise<string[]> {
+  try {
+    const baris = await prisma.testDefinition.findMany({ select: { name: true } });
+    return baris.map((b) => b.name);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Menyimpan template — halaman Template pesan DAN pilihan "perbarui template …"
+ * di jendela kirim. Diperiksa dengan pemeriksa yang SAMA dengan saat kirim,
+ * jadi template yang tersimpan selalu bisa dikirim. Yang hanya diperingatkan
+ * tetap tersimpan; peringatannya dikembalikan supaya layar bisa
+ * mengatakannya.
+ *
+ * `positionId` mengikuti `cakupanTemplate()`: wajib null untuk psikotes &
+ * penolakan (template umum), wajib terisi untuk prescreening WhatsApp.
+ */
+export async function simpanTemplate(t: {
   jenis: JenisKiriman;
   saluran: SaluranKiriman;
-  tahap: string | null;
-  positionId: string;
+  positionId: string | null;
   perihal: string | null;
   isi: string;
   olehId: string;
-}) {
-  const masalah = periksaTemplateKiriman(t);
-  if (masalah.length > 0) throw new KirimanError(masalah.join(' '));
-  const sasaran = kunciSasaran(t);
+}): Promise<{ peringatan: string[] }> {
+  const cakupan = cakupanTemplate(t.jenis);
+  if (cakupan === 'UMUM' && t.positionId) {
+    throw new KirimanError('Template ini satu untuk semua lowongan — simpan sebagai template umum.');
+  }
+  if (cakupan === 'LOWONGAN' && !t.positionId) {
+    throw new KirimanError('Template prescreening WhatsApp selalu milik satu lowongan — tidak ada template umum.');
+  }
+  const tautanSow =
+    t.jenis === 'PRESCREENING_WA' && t.positionId
+      ? ((await prisma.position.findUnique({ where: { id: t.positionId }, select: { sowUrl: true } }))?.sowUrl ?? null)
+      : undefined;
+  const hasil = periksaTemplateKiriman(t, { tautanSow, namaTesTambahan: await namaTesDb() });
+  if (hasil.tolak.length > 0) throw new KirimanError(hasil.tolak.join(' '));
+  const sasaran = kunciSasaran({ ...t, tahap: null });
   const data = {
     jenis: t.jenis as JenisKirimanDb,
     saluran: t.saluran as SaluranKirimanDb,
-    tahap: t.jenis === 'PENOLAKAN' ? t.tahap : null,
+    tahap: null,
     positionId: t.positionId,
     perihal: t.saluran === 'EMAIL' ? (t.perihal ?? '').trim() : null,
     isi: t.isi.replace(/\r\n/g, '\n').trimEnd(),
@@ -103,12 +139,65 @@ export async function simpanTemplateLowongan(t: {
     create: { sasaran, ...data },
     update: data,
   });
+  return { peringatan: hasil.peringatan };
+}
+
+/** Satu template tersimpan, untuk halaman Template pesan. */
+export type TemplatePesanTersimpan = {
+  saluran: SaluranKiriman;
+  positionId: string | null;
+  perihal: string | null;
+  isi: string;
+  /** ISO. Kapan terakhir diubah. */
+  diubahPada: string;
+  /** Nama akun yang terakhir mengubah; null kalau akunnya sudah tidak ada. */
+  diubahOleh: string | null;
+};
+
+/**
+ * Template satu jenis yang BERLAKU — hanya baris yang memang dibaca
+ * `templateUntuk()` menurut `cakupanTemplate()`. Baris per lowongan psikotes
+ * yang tertinggal dari sebelum Tahap H3 tidak ditampilkan, karena tidak
+ * terkirim ke siapa pun.
+ *
+ * `diubahOlehId` tidak punya relasi di skema; namanya dicari dengan satu
+ * kueri sendiri.
+ */
+export async function daftarTemplatePesan(jenis: JenisKiriman): Promise<TemplatePesanTersimpan[]> {
+  const cakupan = cakupanTemplate(jenis);
+  const baris = await prisma.templateKiriman.findMany({
+    where: {
+      jenis: jenis as JenisKirimanDb,
+      ...(cakupan === 'UMUM' ? { positionId: null } : cakupan === 'LOWONGAN' ? { positionId: { not: null } } : {}),
+    },
+    select: { sasaran: true, saluran: true, positionId: true, perihal: true, isi: true, updatedAt: true, diubahOlehId: true },
+  });
+  // Baris lama per tahap (sebelum 21 Oktober 2026) punya kunci yang tidak
+  // dicari siapa pun lagi — saring lewat kuncinya, bukan lewat kolom `tahap`.
+  const berlaku = baris.filter(
+    (b) => b.sasaran === kunciSasaran({ jenis, saluran: b.saluran, tahap: null, positionId: b.positionId }),
+  );
+  const ids = [...new Set(berlaku.map((b) => b.diubahOlehId).filter((x): x is string => Boolean(x)))];
+  const pengguna = ids.length
+    ? await prisma.hrdUser.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })
+    : [];
+  const namaDari = new Map(pengguna.map((p) => [p.id, p.name]));
+  return berlaku.map((b) => ({
+    saluran: b.saluran,
+    positionId: b.positionId,
+    perihal: b.perihal,
+    isi: b.isi,
+    diubahPada: b.updatedAt.toISOString(),
+    diubahOleh: b.diubahOlehId ? (namaDari.get(b.diubahOlehId) ?? null) : null,
+  }));
 }
 
 /**
  * Membuang template satu lowongan (20 Oktober 2026, siang). Untuk
  * prescreening WhatsApp ini berarti lowongan itu TIDAK LAGI memakai
  * prescreening — kandidat barunya melewati Lolos CV (`memakaiPrescreening()`).
+ * Tombolnya di halaman Template pesan → Prescreening (WA), dan layar
+ * mengatakan akibat itu sebelum ditekan.
  */
 export async function hapusTemplateLowongan(t: { jenis: JenisKiriman; saluran: SaluranKiriman; positionId: string }) {
   await prisma.templateKiriman.deleteMany({ where: { sasaran: kunciSasaran({ ...t, tahap: null }) } });

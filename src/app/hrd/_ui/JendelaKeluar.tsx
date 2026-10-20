@@ -9,7 +9,7 @@ import { KELAS_ISIAN } from './Isian';
 import { PesanPerLowongan, type Antrean, type ButirAntrean, type LowonganKirim } from './JendelaKirim';
 import { useTahanKeluar } from './useTahanKeluar';
 import { tabLamaranLabel } from '@/lib/labels';
-import { BATAS_EMAIL_SEKALI, pesanBatasEmail } from '@/lib/template-kiriman';
+import { BATAS_EMAIL_SEKALI, pesanBatasEmail, periksaTemplateKiriman } from '@/lib/template-kiriman';
 import type { TabLamaran } from '@/lib/tahap';
 import type { JalurTidakLolos } from '@/lib/tidak-lolos';
 
@@ -22,7 +22,9 @@ import type { JalurTidakLolos } from '@/lib/tidak-lolos';
  * - **Kabar**: Email (tercatat terkirim/gagal) · WhatsApp (antrean yang dibuka
  *   HRD sendiri) · Tidak dikabari (hanya dicatat).
  * - **Template penolakan SATU bunyi di tahap mana pun** (21 Oktober 2026),
- *   per lowongan, dengan template umum.
+ *   dan sejak Tahap H3 SATU untuk semua lowongan (template umum per saluran).
+ *   Suntingannya satu untuk semua tab lowongan; "perbarui" menyimpan template
+ *   umum. Diperiksa `periksaTemplateKiriman()` di layar sebelum dikirim.
  * - Tahap tempat orangnya gugur dicatat server (`tahapKeluar`).
  *
  * Satu permintaan per kandidat lewat route lamaran, berurutan — yang gagal
@@ -77,6 +79,7 @@ export default function JendelaTidakLolos({
   const [kabar, setKabar] = useState<'EMAIL' | 'WHATSAPP' | 'TIDAK'>(penolakanMenyala ? 'EMAIL' : 'TIDAK');
   const [alasan, setAlasan] = useState(alasanAwal ?? '');
   const [lowongan, setLowongan] = useState<LowonganKirim[] | null>(null);
+  const [namaTes, setNamaTes] = useState<string[]>([]);
   const [posisiPer, setPosisiPer] = useState<Record<string, string | null>>({});
   const [pesan, setPesan] = useState<Record<string, { perihal: string; isi: string; disunting: boolean }>>({});
   const [simpanDefault, setSimpanDefault] = useState(false);
@@ -103,6 +106,7 @@ export default function JendelaTidakLolos({
       .then((json) => {
         if (batal) return;
         setLowongan(json.lowongan ?? []);
+        setNamaTes(json.namaTes ?? []);
         setPosisiPer(
           Object.fromEntries(
             ((json.kandidat ?? []) as { id: string; positionId: string | null }[]).map((k) => [k.id, k.positionId]),
@@ -116,10 +120,28 @@ export default function JendelaTidakLolos({
   }, [kandidat, tahap]);
 
   const kunci = (pid: string | null) => pid ?? '__tanpa__';
+  /** Template umum: satu suntingan per saluran untuk semua tab lowongan. */
+  const kunciPesan = `__umum__|${saluran}`;
   function pesanUntuk(l: LowonganKirim) {
-    const s = pesan[`${kunci(l.positionId)}|${saluran}`];
+    const s = pesan[kunciPesan];
     return s ?? { perihal: l.template[saluran].perihal ?? '', isi: l.template[saluran].isi, disunting: false };
   }
+
+  // Pemeriksa yang SAMA dengan server — sebelumnya jendela ini tidak memeriksa
+  // apa pun dan penolakannya baru terbaca per kandidat sesudah dikirim.
+  const contohLowongan = lowongan?.[0] ?? null;
+  const masalahPesan =
+    kabar !== 'TIDAK' && contohLowongan
+      ? periksaTemplateKiriman(
+          {
+            jenis: 'PENOLAKAN',
+            saluran,
+            perihal: saluran === 'EMAIL' ? pesanUntuk(contohLowongan).perihal : null,
+            isi: pesanUntuk(contohLowongan).isi,
+          },
+          { namaTesTambahan: namaTes },
+        )
+      : { tolak: [], peringatan: [], terpenuhi: [] };
 
   const alasanKosong = alasanWajib && alasan.trim() === '';
   /** Hanya kalau surat benar-benar berangkat — yang dimatikan tidak memakan jatah. */
@@ -129,23 +151,28 @@ export default function JendelaTidakLolos({
     setTanya(false);
     setSibuk(true);
     setError(null);
-    if (simpanDefault && kabar !== 'TIDAK' && lowongan) {
-      for (const l of lowongan) {
-        const p = pesanUntuk(l);
-        if (!p.disunting || !l.positionId) continue;
-        await fetch('/api/hrd/kiriman', {
+    if (simpanDefault && kabar !== 'TIDAK' && contohLowongan) {
+      // Template umum — disimpan sekali, bukan per lowongan.
+      const p = pesanUntuk(contohLowongan);
+      if (p.disunting) {
+        const res = await fetch('/api/hrd/kiriman', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             action: 'TEMPLATE',
             jenis: 'PENOLAKAN',
             saluran,
-            tahap,
-            positionId: l.positionId,
+            positionId: null,
             perihal: saluran === 'EMAIL' ? p.perihal : null,
             isi: p.isi,
           }),
         }).catch(() => null);
+        if (!res || !res.ok) {
+          const json = res ? await res.json().catch(() => ({})) : {};
+          setSibuk(false);
+          setError(`Template umum tidak tersimpan: ${json.message ?? 'jaringan terputus'}. Belum ada yang ditandai.`);
+          return;
+        }
       }
     }
 
@@ -220,7 +247,7 @@ export default function JendelaTidakLolos({
           </button>
           <button
             onClick={() => (kabar === 'EMAIL' && penolakanMenyala ? setTanya(true) : void jalankan())}
-            disabled={sibuk || alasanKosong || lowongan === null || lewatBatasEmail}
+            disabled={sibuk || alasanKosong || lowongan === null || lewatBatasEmail || masalahPesan.tolak.length > 0}
             className={kelasTombol('bahaya', 'sedang')}
           >
             {sibuk
@@ -297,11 +324,23 @@ export default function JendelaTidakLolos({
             lowongan={lowonganDipakai}
             jumlahPer={(pid) => kandidat.filter((k) => kunci(posisiPer[k.id] ?? null) === kunci(pid)).length}
             ambil={pesanUntuk}
-            ubah={(l, p) => setPesan((s) => ({ ...s, [`${kunci(l.positionId)}|${saluran}`]: { ...p, disunting: true } }))}
+            ubah={(_l, p) => setPesan((s) => ({ ...s, [kunciPesan]: { ...p, disunting: true } }))}
             simpanDefault={simpanDefault}
             setSimpanDefault={setSimpanDefault}
           />
         )}
+        {masalahPesan.tolak.length > 0 && (
+          <ul className="list-disc space-y-0.5 rounded-xl border border-rose-200 bg-rose-50 p-3 pl-7 text-isi text-rose-700">
+            {masalahPesan.tolak.map((m) => (
+              <li key={m}>{m}</li>
+            ))}
+          </ul>
+        )}
+        {masalahPesan.peringatan.map((m) => (
+          <p key={m} className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
+            {m}
+          </p>
+        ))}
       </div>
 
       {tanya && (

@@ -16,7 +16,6 @@ import { sebutanLowongan } from '@/lib/lowongan';
 import {
   naskahUndanganTesEmail,
   PENANDA_LINK,
-  periksaNaskahUndangan,
   periksaPerihalUndangan,
   PERIHAL_UNDANGAN_TES,
   pasangTautan,
@@ -31,6 +30,7 @@ import type { LowonganPilihan } from './LamaranList';
 import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_ISIAN, KELAS_LABEL } from '../_ui/Isian';
 import { KELAS_PERINGATAN } from '../_ui/KotakPeringatan';
+import { periksaNaskahPsikotes } from '@/lib/template-kiriman';
 
 /**
  * Mencatat lamaran satu per satu — dan, kalau perlu, langsung di tahap tempat
@@ -273,7 +273,10 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
     // Naskahnya hanya berarti pada tahap yang benar-benar mengirim tautan.
     ...(tahap === 'PSIKOTES'
       ? [
-          periksaNaskahUndangan(pesan),
+          // Pemeriksa yang SAMA dengan jendela kirim (Tahap H3). Peringatannya
+          // (mis. "mohon tidak diteruskan" dibuang) tampil di bawah naskah,
+          // tidak menahan Simpan.
+          periksaNaskahPsikotes(pesan).tolak.join(' ') || null,
           lewat === 'EMAIL' ? periksaPerihalUndangan(perihal) : null,
           lewat === 'WA' && !nomorWa.ok
             ? `Nomornya belum bisa dipakai membuka WhatsApp — ${nomorWa.alasan} Betulkan dulu, atau kirim lewat email.`
@@ -796,6 +799,11 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
             daftar tes, dan tanggal berlakunya sudah terisi dari isian di atas; kalau salah satunya
             diubah, naskah ini ikut menyesuaikan selama Anda belum menyuntingnya.
           </p>
+          {periksaNaskahPsikotes(pesan).peringatan.map((m) => (
+            <p key={m} className={`${KELAS_PERINGATAN} mt-2 px-3 py-2 text-meta`}>
+              {m}
+            </p>
+          ))}
         </div>
       )}
 

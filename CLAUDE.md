@@ -2084,7 +2084,7 @@ cuma diam, lalu HRD mengira dia tidak berminat. Menambalnya sendiri — menempel
 tautan di ekor naskah — sama buruknya, karena HRD mengira ia menghapusnya dengan
 sengaja lalu kalimat penutupnya berbunyi ganjil.
 
-Diperiksa di layar **dan** di server (`periksaNaskahUndangan()`), dengan fungsi
+Diperiksa di layar **dan** di server (`periksaNaskahPsikotes()` — sejak Tahap H3; dulu `periksaNaskahUndangan()`), dengan fungsi
 yang sama.
 
 #### Email & WhatsApp satu bunyi (14 September 2026)
@@ -4390,6 +4390,14 @@ setelah disimpan". Simpan mati selama ada yang kosong. Tidak mengirim apa pun;
 
 #### Jendela kirim & template per lowongan (bagian 6) — `_ui/JendelaKirim.tsx`
 
+> **Tahap H3 (24 Oktober 2026) mengubah dua hal di bawah** — lihat "Template
+> pesan — Tahap H3": (1) "Kalimat terkunci tetap dikunci" **berakhir** — "24
+> jam" dan "mohon tidak diteruskan" sekarang PERINGATAN, dengan sadar; yang
+> tetap ditolak `{{link}}` hilang, nama asli tes, `{{tenggat}}`, dan lama
+> berlaku dalam hari/minggu/bulan. (2) Undangan psikotes & penolakan **hanya
+> punya template UMUM** — "perbarui template default lowongan ini" berganti
+> "perbarui template umum" untuk keduanya. Prescreening tetap per lowongan.
+
 Satu jendela untuk 1 atau banyak kandidat: prescreening dan link psikotes.
 Kabar penolakan memakai potongan yang sama (`_ui/JendelaKeluar.tsx`).
 
@@ -4422,7 +4430,7 @@ Kabar penolakan memakai potongan yang sama (`_ui/JendelaKeluar.tsx`).
   ketiga jenis kiriman ini saja; WA undangan interview tidak berubah.
 - Email tetap satu permintaan per kandidat, berurutan, `KonfirmasiKirim` sebelum
   berangkat. Antrean per jam **belum** — menunggu Vercel Pro (Tahap 5). Halaman
-  pengelolaan template **belum** dibuat.
+  pengelolaan template **sudah ada sejak Tahap H3** (`/hrd/template-pesan`).
 
 ##### Antrean WhatsApp bertahan setelah halaman dimuat ulang (20 Oktober 2026)
 
@@ -4805,7 +4813,7 @@ pesan** · **Psikotes**.
 | Halaman | Alamat | Sub-tab (`?tab=`) → isinya di H1 |
 |---|---|---|
 | Pengaturan lowongan | `/hrd/pengaturan-lowongan` (+ `/[id]` Rincian) | `lowongan` → `IsiLowongan` · `dokumen` → `IsiDokumen` — isinya Tahap H2 |
-| Template pesan | `/hrd/template-pesan` | `prescreening` · `psikotes` · `tidak-lolos` → kerangka · `interview` → `TemplateWaManager` |
+| Template pesan | `/hrd/template-pesan` | `prescreening` · `psikotes` · `tidak-lolos` · `interview` — **isinya Tahap H3**; sub-tab mendatar diganti navigasi tegak "Jenis pesan" |
 | Psikotes | `/hrd/psikotes` | `tes` → `IsiTes` · `video` → kerangka · `simulasi` → `IsiSimulasi` |
 
 **Alamat lama DIALIHKAN** (`redirects()` di `next.config.mjs`), karena tautannya
@@ -5023,9 +5031,119 @@ psikotes" tetap di `cek:tahap`. Jangan kembalikan bidangnya.
 
 #### Belum di lingkup ini
 
-Halaman Template pesan → Prescreening (WA) masih kotak keterangan (Tahap H3):
-template `PRESCREENING_WA` masih ditulis lewat jendela kirim prescreening.
+~~Halaman Template pesan → Prescreening (WA)~~ — dibangun Tahap H3, di bawah.
 Izin akses tetap `requireHrd()`.
+
+### Template pesan — Tahap H3 (24 Oktober 2026)
+
+Mockup `TP-Prescreening`, `TP-Psikotes`; keputusan bagian 9a. Migrasi
+`20261024120000_template_pesan` — **`npm run db:deploy` SEBELUM deploy**:
+halaman Template pesan dan panel kirim WA interview membaca dua kolom baru di
+`wa_templates`. Hanya menambah.
+
+`/hrd/template-pesan`: navigasi tegak **Jenis pesan** di kiri (`?tab=`), lalu
+daftar template → penyunting → pratinjau terisi. Penyuntingnya
+`template-pesan/PenyuntingTemplate.tsx` (prescreening, psikotes, tidak lolos);
+undangan interview tetap `TemplateWaManager.tsx`, disusun ulang ke tata letak
+yang sama.
+
+| Jenis | Tabel | Cakupan (`cakupanTemplate()`) |
+|---|---|---|
+| Prescreening (WA) | `template_kiriman` | **per lowongan saja**, tanpa umum |
+| Undangan psikotes | `template_kiriman` | **umum saja**, satu per saluran |
+| Tidak lolos | `template_kiriman` | **umum saja**, satu per saluran, semua tahap |
+| Undangan interview | `wa_templates` | beberapa variasi WA, **satu boleh default** |
+| (Prescreening lewat aplikasi) | `template_kiriman` | per lowongan + umum — tidak di halaman ini |
+
+SATU tabel untuk tiga jenis kiriman; tidak ada tabel kedua.
+
+#### Pemeriksa bertingkat — `periksaTemplateKiriman()` mengembalikan `{ tolak, peringatan, terpenuhi }`
+
+Satu pemeriksa, dipakai halaman ini, `JendelaKirim`, `JendelaKeluar`,
+formulir Input lamaran (`periksaNaskahPsikotes()`, pembungkusnya), dan server
+di keempat jalur (simpan, kirim, `BUAT_LINK`, `lamaran/manual`, penolakan).
+`periksaNaskahUndangan()` **dibuang** — pemeriksa kedua untuk hal yang sama.
+
+| Ditolak (tidak bisa disimpan maupun dikirim) | Peringatan (boleh, dikatakan) |
+|---|---|
+| `{{link}}` hilang (psikotes, prescreening aplikasi) | psikotes: "mohon tidak diteruskan kepada orang lain" hilang |
+| nama asli tes — **di semua jenis**, isi & perihal | psikotes: "24 jam" hilang, atau angka jamnya bukan 24 |
+| `{{tenggat}}` / lama berlaku dalam hari, minggu, pekan, bulan (psikotes) | prescreening WA: lowongan punya SoW tapi `{{sow}}` tidak dipakai |
+| `{{sow}}` di jenis selain `PRESCREENING_WA` | prescreening WA: `{{sow}}` dipakai tapi lowongan belum punya SoW |
+| `{{link}}`/`{{tenggat}}`/penanda asing, isi/perihal kosong, terlalu panjang | — |
+
+Empat hal yang jangan diubah tanpa membaca ini:
+
+- **"24 jam" dan "mohon tidak diteruskan" DILONGGARKAN DENGAN SADAR** — dulu
+  ditolak (`cek:undangan` menguncinya); keputusan 9a menjadikannya
+  peringatan. **Naskah bawaan** `naskahTesWa()` tetap memuat keduanya, dan
+  pengunci `cek:whatsapp` atas naskah bawaan tidak dilonggarkan.
+- **Tenggat yang bisa terbaca LEBIH PANJANG tetap DITOLAK** (dikonfirmasi HRD
+  24 Oktober 2026): "48 jam" cuma diperingatkan, "7 hari"/"2 minggu"/
+  `{{tenggat}}` ditolak. Arah selisih yang aman tidak berubah.
+- **Nama asli tes**: `NAMA_ASLI_TES` + `namaTesDisebut()` di `nama-tes.ts`,
+  digabung `TestDefinition.name` dari database (`namaTesDb()`, awalan "Tes "
+  dibuang; dikirim ke layar lewat respons `SIAPKAN`). Kata utuh dengan batas
+  huruf Unicode, tanpa peduli huruf besar-kecil — "discount", "Disclaimer",
+  "papirus" tidak tertangkap. Pemeriksa interview (`template-wa.ts`) TIDAK
+  ikut memeriksa ini — perilakunya sengaja tidak diubah.
+- **`{{pertanyaan}}` tidak diperiksa saat simpan** (opsional). Halangan
+  "dipakai tapi tanpa soal yang terbit" tetap dijaga saat KIRIM
+  (`halanganPrescreeningWa()`), dan penyunting menampilkannya sebagai "boleh
+  disimpan, tapi belum bisa dikirim". Peringatan SoW hanya muncul kalau
+  `konteks.tautanSow` DISEBUT (undefined = jangan periksa).
+
+#### Penyimpanan & catatan pengubah
+
+- `simpanTemplate()` (menggantikan `simpanTemplateLowongan()`): `positionId`
+  wajib null untuk UMUM, wajib terisi untuk prescreening WA. Aksi `TEMPLATE`
+  route `/api/hrd/kiriman` — `positionId` sekarang `nullish`; `tahap` masih
+  diterima dari pemanggil lama tapi diabaikan. Responsnya membawa `peringatan`.
+  Aksi baru `HAPUS_TEMPLATE` (prescreening WA saja) — lowongannya jadi tanpa
+  prescreening, dan layar mengatakannya sebelum tombol ditekan.
+- `templateUntuk()` mengikuti cakupan: psikotes & penolakan **tidak membaca
+  baris per lowongan** (tabelnya kosong saat H3 dijalankan, jadi tidak ada
+  yang hilang). Jendela kirim & Tidak lolos: suntingan template UMUM satu
+  untuk semua tab lowongan, dan "Perbarui template umum" menyimpannya sekali.
+- **Siapa & kapan**: `template_kiriman.diubah_oleh_id` (sudah ada) dan
+  `wa_templates.diubah_oleh_id` (baru), nama dicari dari `hrd_users` tanpa
+  relasi. Baris interview lama tanpa pengubah jatuh ke `created_by_id`.
+  Tampil "Terakhir diubah {nama} · {tanggal WIB}".
+- **Per tahap penolakan kelak tanpa migrasi**: isi slot `tahap` di
+  `kunciSasaran()` untuk PENOLAKAN, lalu `templateUntuk()` mencari bertahap →
+  umum → bawaan. Layarnya belum dibangun.
+
+#### Pratinjau terisi — `pratinjauTemplate()`
+
+Pengisinya `isiTemplateKiriman()` yang sama dengan pengiriman; `{{link}}`
+diganti `TAUTAN_CONTOH_PRATINJAU` — sengaja BUKAN alamat yang tampak sah.
+
+- **Halaman Template pesan**: nama "Kandidat Contoh"; prescreening memakai
+  `{{sow}}` dan `{{pertanyaan}}` SUNGGUHAN lowongan itu (`bahanPesanWa()`);
+  psikotes/penolakan memakai posisi lowongan yang sedang dibuka, bukan nama
+  karangan.
+- **Jendela kirim prescreening WA**: pesan terisi untuk **kandidat pertama yang
+  dipilih** di lowongan itu, bukan penanda berpil. Bahannya sudah ada di respons
+  `SIAPKAN` — tidak ada API baru. Jenis lain tetap menampilkan teks berpenanda,
+  karena di sana baris `{{link}}` WAJIB ADA perlu terlihat.
+- Baris "disarankan" (dua kalimat psikotes) tidak lagi bergembok: gembok di
+  sana berbohong sejak keduanya cuma diperingatkan. `{{link}}` tetap bergembok.
+
+#### Undangan interview: satu default
+
+`wa_templates.bawaan` + aksi `BAWAAN` di `POST /api/hrd/template-wa` (`id`
+null = lepas default). `PanelWaInterview` memilih variasi default lebih dulu;
+pilihan "(default)" ditandai di daftar. Membatalkan "tidak ada template yang
+terpilih lebih dulu" (22 September 2026) — lihat "WhatsApp ke kandidat lewat
+TEMPLATE HRD".
+
+#### Belum di lingkup H3
+
+- Naskah bawaan formulir Input lamaran dan `kirimUndanganTest()` (fallback
+  "Kirim ulang undangan") **belum membaca template umum psikotes** — masih
+  `naskahUndanganTesEmail()`. Pemeriksanya sudah sama; bunyi bawaannya belum.
+- Template penolakan per tahap (datanya siap, layarnya belum).
+- Izin akses tetap `requireHrd()`.
 
 ### Progress rekrutmen: tab mengikuti urutan proses (22 Agustus 2026)
 
@@ -5429,7 +5547,7 @@ Empat hal yang jangan diubah tanpa membaca ini:
   **bacaannya**, bukan state-nya — mengubah state dari dalam render berarti
   pilihan HRD terhapus diam-diam begitu ia salah ketik satu huruf.
 - **`pesan` & `perihal` diperiksa di route SEBELUM sesinya dibuat**, memakai
-  `periksaNaskahUndangan()` / `periksaPerihalUndangan()` yang sama dengan layar.
+  `periksaNaskahPsikotes()` (sejak H3) / `periksaPerihalUndangan()` yang sama dengan layar.
   Kalau diperiksa sesudahnya, link yang sudah terbit tidak bisa dibatalkan lagi —
   signature-nya tidak pernah disimpan — dan yang tertinggal sesi hidup beserta
   pesan gagal.
@@ -6295,7 +6413,8 @@ belum punya sesi, dan sudah dipetakan ke lowongan.
 lewat tombol **"Kirim WA undangan"** di tab Interview. Aturan templatenya
 `src/lib/template-wa.ts` (murni, `cek:whatsapp`), disimpan di tabel
 `wa_templates` (migrasi `20260922120000_template_wa`), disusun HRD di
-**Dokumen & Form → Template WhatsApp** (`TemplateWaManager.tsx`).
+**Template pesan → Undangan interview** (`TemplateWaManager.tsx`; sebelum H1 di
+Dokumen & Form).
 
 - **Jam 24 JAM di seluruh layar jadwal** (23 September 2026): kotak bawaan
   peramban (`type="time"`, bagian jam `datetime-local`) menampilkan AM/PM
@@ -6318,8 +6437,13 @@ lewat tombol **"Kirim WA undangan"** di tab Interview. Aturan templatenya
   template: suntingan sekali pakai tidak tersimpan di mana pun, jadi besok
   pesannya kembali seperti semula dan tidak ada yang tahu bunyi mana yang sudah
   dipakai.
-- **Tidak ada template yang terpilih lebih dulu, tidak ada pergiliran otomatis**
-  — keputusan HRD. Tombol WhatsApp mati sampai satu dipilih.
+- ~~**Tidak ada template yang terpilih lebih dulu**~~ — **dibatalkan Tahap H3
+  (24 Oktober 2026, keputusan HRD):** satu variasi boleh ditandai **default**
+  (`wa_templates.bawaan`, paling banyak satu per jenis, dijaga
+  `jadikanBawaanTemplateWa()` dalam satu transaksi) dan terpilih lebih dulu di
+  panel kirim; HRD masih bisa memilih variasi lain. Tanpa default, perilakunya
+  seperti dulu: tombol WhatsApp mati sampai satu dipilih. **Tetap tidak ada
+  pergiliran otomatis.**
 - **Penanda tidak dikenal ditolak saat disimpan**, dan `{{tanggal}}` + `{{jam}}`
   WAJIB. Nilai kosong diganti kosong (tidak dikarang) dan disebut di pratinjau.
 - **Jadwal untuk pesan dibaca dari baris sesi** (`GET …/wa-interview`), bukan

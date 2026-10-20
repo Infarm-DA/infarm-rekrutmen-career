@@ -554,6 +554,16 @@ model TemplateWa {
   /// Urutan tampil di pilihan.
   urut Int @default(0)
 
+  /// Variasi yang terpilih lebih dulu di panel kirim (Tahap H3, 24 Oktober
+  /// 2026). Paling banyak SATU per jenis — dijaga `jadikanBawaanTemplateWa()`
+  /// dalam satu transaksi, bukan indeks unik parsial (Prisma belum bisa
+  /// menyatakannya).
+  bawaan Boolean @default(false)
+
+  /// Siapa yang terakhir mengubah. Tanpa relasi, sama dengan
+  /// `TemplateKiriman.diubahOlehId`.
+  diubahOlehId String? @map("diubah_oleh_id")
+
   createdById String?  @map("created_by_id")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")

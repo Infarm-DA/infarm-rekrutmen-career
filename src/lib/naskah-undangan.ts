@@ -99,27 +99,13 @@ export function naskahUndanganTesEmail(args: {
  * Suratnya sekarang berhenti di "Tim Rekrutmen Infarm".
  */
 
-/** Batas panjang naskah. Jaring pengaman terhadap salah tempel, bukan aturan isi. */
-const BATAS_NASKAH = 8000;
-
-/**
- * Apa yang salah dengan naskah suntingan HRD. `null` kalau tidak ada.
- *
- * Yang diperiksa cuma hal yang membuat suratnya **tidak berfungsi** — bukan gaya
- * bahasanya. Naskahnya memang milik HRD; yang bukan miliknya cuma tautan yang
- * belum ada saat ia mengetik.
+/*
+ * `periksaNaskahUndangan()` DIBUANG (Tahap H3, 24 Oktober 2026). Pemeriksa
+ * naskah undangan psikotes sekarang satu untuk seluruh aplikasi —
+ * `periksaNaskahPsikotes()` / `periksaTemplateKiriman()` di
+ * `template-kiriman.ts` — supaya naskah yang lolos di formulir Input lamaran
+ * lolos juga di jendela kirim dan halaman Template pesan, dan sebaliknya.
  */
-export function periksaNaskahUndangan(teks: string): string | null {
-  const isi = teks.trim();
-  if (isi === '') return 'Naskah pesannya kosong.';
-  if (isi.length > BATAS_NASKAH) {
-    return `Naskahnya terlalu panjang (${isi.length} huruf, maksimal ${BATAS_NASKAH}).`;
-  }
-  if (!isi.includes(PENANDA_LINK)) {
-    return `Naskahnya harus memuat ${PENANDA_LINK} — itulah tempat tautan tesnya disisipkan. Tanpa penanda itu, kandidat menerima undangan tanpa satu pun cara membuka tesnya.`;
-  }
-  return null;
-}
 
 /** Perihal email. Kosong ditolak: surat tanpa perihal paling sering dilewati. */
 export function periksaPerihalUndangan(teks: string): string | null {

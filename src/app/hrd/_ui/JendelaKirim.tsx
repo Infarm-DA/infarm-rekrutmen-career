@@ -14,11 +14,12 @@ import { tautanWa } from '@/lib/whatsapp';
 import {
   barisTerkunci,
   BATAS_EMAIL_SEKALI,
+  cakupanTemplate,
   halanganPrescreeningWa,
   memakaiPertanyaan,
-  memakaiSow,
   pesanBatasEmail,
   periksaTemplateKiriman,
+  pratinjauTemplate,
   type JenisKiriman,
   type SaluranKiriman,
 } from '@/lib/template-kiriman';
@@ -48,8 +49,12 @@ import {
  *  - **Pesan per lowongan dalam tab**, bukan satu pesan untuk semua: template
  *    dan isi tautannya berbeda per lowongan.
  *  - **Template diperiksa di layar DAN di server** dengan fungsi yang sama
- *    (`periksaTemplateKiriman()`); baris terkunci undangan psikotes tampil abu
- *    bergembok.
+ *    (`periksaTemplateKiriman()`). Yang DITOLAK mematikan tombol kirim; yang
+ *    cuma PERINGATAN tampil amber dan tidak menahan (Tahap H3). Baris
+ *    `{{link}}` tampil abu bergembok.
+ *  - **Undangan psikotes & penolakan punya SATU template umum** (Tahap H3):
+ *    suntingannya satu untuk semua tab lowongan, dan "perbarui" menyimpan
+ *    template umum. Prescreening tetap per lowongan.
  */
 
 export type KandidatKirim = {
@@ -160,7 +165,9 @@ export default function JendelaKirim({
   /** Antrean WhatsApp yang sudah disiapkan — disimpan pemanggilnya. */
   onAntrean: (a: Antrean) => void;
 }) {
-  const [data, setData] = useState<{ kandidat: KandidatKirim[]; lowongan: LowonganKirim[] } | null>(null);
+  const [data, setData] = useState<{ kandidat: KandidatKirim[]; lowongan: LowonganKirim[]; namaTes?: string[] } | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
   // Prescreening WhatsApp tidak punya jalur email (keputusan HRD 4.3).
   const lewatWa = jenis === 'PRESCREENING_WA';
@@ -186,7 +193,7 @@ export default function JendelaKirim({
         setError(String(json.message ?? 'Gagal memuat.'));
         return;
       }
-      setData(json as unknown as { kandidat: KandidatKirim[]; lowongan: LowonganKirim[] });
+      setData(json as unknown as { kandidat: KandidatKirim[]; lowongan: LowonganKirim[]; namaTes?: string[] });
     });
     return () => {
       batal = true;
@@ -197,9 +204,17 @@ export default function JendelaKirim({
   const siap = data ? data.kandidat.filter((k) => !k.halangan) : [];
   const terhalang = data ? data.kandidat.filter((k) => k.halangan) : [];
 
+  /**
+   * Kunci suntingan. Template UMUM (psikotes) = satu suntingan untuk semua tab
+   * lowongan — kalau per lowongan, "perbarui template umum" tidak tahu
+   * suntingan mana yang disimpan.
+   */
+  const kunciPesan = (l: LowonganKirim) =>
+    `${cakupanTemplate(jenis) === 'UMUM' ? '__umum__' : kunciLow(l.positionId)}|${saluran}`;
+
   /** Pesan yang berlaku untuk satu lowongan × saluran — suntingan atau template. */
   function pesanUntuk(l: LowonganKirim) {
-    const sunting = pesan[`${kunciLow(l.positionId)}|${saluran}`];
+    const sunting = pesan[kunciPesan(l)];
     const t = l.template[saluran];
     return sunting ?? { perihal: t.perihal ?? '', isi: t.isi, disunting: false };
   }
@@ -213,21 +228,32 @@ export default function JendelaKirim({
     [data],
   );
 
-  // Lowongan yang pesannya memakai {{sow}} padahal belum punya tautan SoW,
-  // beserta NAMA kandidatnya — yang membaca peringatan perlu tahu siapa yang
-  // menerima pesan dengan bagian kosong, bukan cuma berapa.
-  const sowKosong = lewatWa
-    ? lowonganDipakai
-        .filter((l) => !l.prescreeningWa?.sow && memakaiSow(pesanUntuk(l).isi))
-        .map((l) => ({
-          lowongan: l.nama,
-          nama: siap.filter((k) => kunciLow(k.positionId) === kunciLow(l.positionId)).map((k) => k.nama),
-        }))
-    : [];
+  /** Pemeriksa yang sama dengan server — tolak menahan, peringatan tidak. */
+  function periksa(l: LowonganKirim) {
+    const p = pesanUntuk(l);
+    return periksaTemplateKiriman(
+      { jenis, saluran, perihal: saluran === 'EMAIL' ? p.perihal : null, isi: p.isi },
+      {
+        namaTesTambahan: data?.namaTes,
+        // Hanya prescreening WhatsApp yang membawa tautan SoW lowongan.
+        ...(lewatWa ? { tautanSow: l.prescreeningWa?.sow ?? null } : {}),
+      },
+    );
+  }
+
+  // Peringatan per lowongan, beserta NAMA kandidatnya — yang membaca perlu
+  // tahu siapa yang menerima pesan itu, bukan cuma berapa. Tidak menahan.
+  const peringatanPesan = lowonganDipakai.flatMap((l) =>
+    periksa(l).peringatan.map((m) => ({
+      lowongan: l.nama,
+      pesan: m,
+      nama: siap.filter((k) => kunciLow(k.positionId) === kunciLow(l.positionId)).map((k) => k.nama),
+    })),
+  );
 
   const masalahPesan = lowonganDipakai.flatMap((l) => {
     const p = pesanUntuk(l);
-    const masalah = periksaTemplateKiriman({ jenis, saluran, perihal: saluran === 'EMAIL' ? p.perihal : null, isi: p.isi });
+    const masalah = periksa(l).tolak;
     if (lewatWa) {
       // Lowongan tanpa template sendiri hanya bisa dikirimi dengan suntingan
       // sekali pakai — contoh awal bukan template, dan aturan yang sama dipakai
@@ -241,19 +267,22 @@ export default function JendelaKirim({
 
   async function simpanTemplateKalauDiminta(): Promise<boolean> {
     if (!simpanDefault) return true;
-    for (const l of lowonganDipakai) {
+    const umum = cakupanTemplate(jenis) === 'UMUM';
+    // Template umum: satu suntingan, disimpan sekali.
+    const sasaran = umum ? lowonganDipakai.slice(0, 1) : lowonganDipakai;
+    for (const l of sasaran) {
       const p = pesanUntuk(l);
-      if (!p.disunting || !l.positionId) continue;
+      if (!p.disunting || (!umum && !l.positionId)) continue;
       const { ok, json } = await panggil({
         action: 'TEMPLATE',
         jenis,
         saluran,
-        positionId: l.positionId,
+        positionId: umum ? null : l.positionId,
         perihal: saluran === 'EMAIL' ? p.perihal : null,
         isi: p.isi,
       });
       if (!ok) {
-        setError(`Template ${l.nama} tidak tersimpan: ${String(json.message ?? 'gagal')}`);
+        setError(`Template ${umum ? 'umum' : l.nama} tidak tersimpan: ${String(json.message ?? 'gagal')}`);
         return false;
       }
     }
@@ -572,7 +601,7 @@ export default function JendelaKirim({
             )}
             {jenis === 'PSIKOTES' && (
               <p className="text-meta text-tinta-redup">
-                Pesan tetap menyebut “24 jam” — sengaja lebih pendek dari masa berlaku, supaya kandidat
+                Pesan bawaannya menyebut “24 jam” — sengaja lebih pendek dari masa berlaku, supaya kandidat
                 tidak mengulur.
               </p>
             )}
@@ -584,9 +613,10 @@ export default function JendelaKirim({
               lowongan={lowonganDipakai}
               jumlahPer={(pid) => siap.filter((k) => kunciLow(k.positionId) === kunciLow(pid)).length}
               ambil={pesanUntuk}
-              ubah={(l, p) => setPesan((s) => ({ ...s, [`${kunciLow(l.positionId)}|${saluran}`]: { ...p, disunting: true } }))}
+              ubah={(l, p) => setPesan((s) => ({ ...s, [kunciPesan(l)]: { ...p, disunting: true } }))}
               simpanDefault={simpanDefault}
               setSimpanDefault={setSimpanDefault}
+              kandidatPertama={(l) => siap.find((k) => kunciLow(k.positionId) === kunciLow(l.positionId)) ?? null}
             />
 
             {masalahPesan.length > 0 && (
@@ -597,28 +627,25 @@ export default function JendelaKirim({
               </ul>
             )}
 
-            {/* {{sow}} tanpa tautan SoW: MEMPERINGATKAN, tidak menahan
-                (keputusan 20 Oktober 2026). Sengaja bukan bagian dari
-                masalahPesan, yang mematikan tombol kirim. */}
-            {sowKosong.length > 0 && (
+            {/* Peringatan pemeriksa ({{sow}} tanpa tautan SoW, "mohon tidak
+                diteruskan" dibuang, …): MEMPERINGATKAN, tidak menahan. Sengaja
+                bukan bagian dari masalahPesan, yang mematikan tombol kirim. */}
+            {peringatanPesan.length > 0 && (
               <KotakPeringatan>
-                <p>
-                  <strong>
-                    Pesan memakai {'{{sow}}'}, tapi lowongan berikut belum punya tautan SoW — bagian itu
-                    akan kosong:
-                  </strong>
-                </p>
-                <ul className="mt-1 list-disc space-y-0.5 pl-5">
-                  {sowKosong.map((s) => (
-                    <li key={s.lowongan}>
-                      {s.lowongan}: {s.nama.join(', ')}
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-1">
-                  Pesan tetap bisa dikirim. Isi tautannya di Pengaturan lowongan → Rincian lowongan, atau hapus
-                  kalimat SoW dari pesan.
-                </p>
+                <div>
+                  <p>
+                    <strong>Pesan tetap bisa dikirim, tapi perhatikan:</strong>
+                  </p>
+                  <ul className="mt-1 list-disc space-y-1 pl-5">
+                    {peringatanPesan.map((s) => (
+                      <li key={`${s.lowongan}|${s.pesan}`}>
+                        {lowonganDipakai.length > 1 && <strong>{s.lowongan}: </strong>}
+                        {s.pesan}
+                        {s.nama.length > 0 && <span className="block text-meta">Kandidat: {s.nama.join(', ')}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </KotakPeringatan>
             )}
           </>
@@ -653,6 +680,7 @@ export function PesanPerLowongan({
   ubah,
   simpanDefault,
   setSimpanDefault,
+  kandidatPertama,
 }: {
   jenis: JenisKiriman;
   saluran: SaluranKiriman;
@@ -662,6 +690,11 @@ export function PesanPerLowongan({
   ubah: (l: LowonganKirim, p: { perihal: string; isi: string }) => void;
   simpanDefault: boolean;
   setSimpanDefault: (v: boolean) => void;
+  /**
+   * Kandidat pertama yang dipilih di satu lowongan — pratinjau prescreening
+   * WhatsApp diisi untuknya (Tahap H3), bukan menampilkan penanda sebagai pil.
+   */
+  kandidatPertama?: (l: LowonganKirim) => { nama: string } | null;
 }) {
   const [aktif, setAktif] = useState(0);
   const [sunting, setSunting] = useState(false);
@@ -669,6 +702,7 @@ export function PesanPerLowongan({
   if (!l) return null;
   const p = ambil(l);
   const adaSuntingan = lowongan.some((x) => ambil(x).disunting);
+  const umum = cakupanTemplate(jenis) === 'UMUM';
   const sumber =
     l.template[saluran].sumber === 'LOWONGAN'
       ? 'default lowongan'
@@ -676,7 +710,22 @@ export function PesanPerLowongan({
         ? 'belum ada template — contoh awal'
         : l.template[saluran].sumber === 'UMUM'
           ? 'template umum'
-          : 'template umum (bawaan)';
+          : 'template umum (bawaan aplikasi)';
+  // Pratinjau TERISI untuk prescreening WhatsApp: pesannya tidak punya tautan,
+  // jadi yang diterima kandidat bisa ditampilkan utuh — SoW & soal sungguhan
+  // dari lowongannya, nama kandidat pertama yang dipilih.
+  const contoh = jenis === 'PRESCREENING_WA' && kandidatPertama ? kandidatPertama(l) : null;
+  const terisi = contoh
+    ? pratinjauTemplate(
+        { perihal: null, isi: p.isi },
+        {
+          nama: contoh.nama,
+          posisi: l.nama,
+          pertanyaan: l.prescreeningWa?.pertanyaan ?? null,
+          sow: l.prescreeningWa?.sow ?? null,
+        },
+      )
+    : null;
 
   return (
     <section>
@@ -740,18 +789,40 @@ export function PesanPerLowongan({
             rows={Math.min(18, Math.max(8, p.isi.split('\n').length + 1))}
             className={`${KELAS_ISIAN} m-0 block w-full rounded-none border-0 font-mono text-isi`}
           />
+        ) : terisi && contoh ? (
+          <div className="px-3.5 py-3 text-isi text-tinta">
+            <p className="text-meta text-tinta-redup">
+              Pratinjau untuk <strong className="text-tinta">{contoh.nama}</strong>
+              {jumlahPer(l.positionId) > 1 ? ' (kandidat pertama)' : ''} — begini pesan yang dibuka di WhatsApp.
+            </p>
+            <div className="mt-2 whitespace-pre-wrap rounded-xl rounded-bl-sm bg-brand-100 px-3.5 py-3 leading-5">
+              {terisi.teks}
+            </div>
+            {terisi.kosong.length > 0 && (
+              <p className="mt-1.5 text-meta text-amber-800">
+                Kosong di pesan ini: {terisi.kosong.map((k) => `{{${k}}}`).join(', ')}.
+              </p>
+            )}
+          </div>
         ) : (
           <div className="space-y-0.5 px-3.5 py-3 text-isi text-tinta">
             {p.isi.split('\n').map((baris, i) => {
               const kunci = barisTerkunci(jenis, baris);
-              return kunci ? (
+              return kunci === 'WAJIB_ADA' ? (
                 <p key={i} className="flex items-start gap-2 rounded-md bg-zinc-100 px-2 py-1 text-zinc-600">
                   <IconGembok className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   <span className="flex-auto">
                     <TeksBerpenanda teks={baris} />
                   </span>
-                  <span className="text-label font-semibold uppercase tracking-label text-soil">
-                    {kunci === 'DIKUNCI' ? 'dikunci' : 'wajib ada'}
+                  <span className="text-label font-semibold uppercase tracking-label text-soil">wajib ada</span>
+                </p>
+              ) : kunci === 'DISARANKAN' ? (
+                <p key={i} className="flex items-start gap-2 rounded-md bg-zinc-50 px-2 py-1">
+                  <span className="flex-auto whitespace-pre-wrap">
+                    <TeksBerpenanda teks={baris} />
+                  </span>
+                  <span className="text-label font-semibold uppercase tracking-label text-tinta-redup">
+                    disarankan
                   </span>
                 </p>
               ) : (
@@ -765,8 +836,8 @@ export function PesanPerLowongan({
       </div>
       {jenis === 'PSIKOTES' && (
         <p className="mt-1.5 text-meta text-tinta-redup">
-          Baris abu-abu dikunci sampai halaman template tersedia. Baris lain boleh disunting. Nama asli tes
-          tidak pernah disebut.
+          Baris {'{{link}}'} wajib ada. Kalimat bertanda “disarankan” boleh diubah — yang membuangnya diberi
+          peringatan. Nama asli tes dan lama berlaku dalam hari selalu ditolak.
         </p>
       )}
       {jenis === 'PRESCREENING_WA' ? (
@@ -800,9 +871,11 @@ export function PesanPerLowongan({
           <label className="flex items-start gap-2">
             <input type="radio" checked={simpanDefault} onChange={() => setSimpanDefault(true)} className="mt-1" />
             <span>
-              <strong>Perbarui template default lowongan ini</strong>
+              <strong>{umum ? 'Perbarui template umum' : 'Perbarui template default lowongan ini'}</strong>
               <span className="block text-meta text-tinta-redup">
-                Pengiriman berikutnya untuk lowongan yang disunting memakai teks ini.
+                {umum
+                  ? 'Pengiriman berikutnya untuk SEMUA lowongan memakai teks ini — sama dengan menyimpannya di halaman Template pesan.'
+                  : 'Pengiriman berikutnya untuk lowongan yang disunting memakai teks ini.'}
               </span>
             </span>
           </label>

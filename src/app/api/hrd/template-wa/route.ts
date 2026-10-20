@@ -2,7 +2,12 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getApiHrdUser } from '@/lib/guards';
 import { JENIS_TEMPLATE_WA } from '@/lib/template-wa';
-import { TemplateWaError, buatTemplateWa, daftarTemplateWa } from '@/lib/template-wa-store';
+import {
+  TemplateWaError,
+  buatTemplateWa,
+  daftarTemplateWa,
+  jadikanBawaanTemplateWa,
+} from '@/lib/template-wa-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,10 +32,34 @@ const buatSchema = z.object({
   isi: z.string().max(8000),
 });
 
+/**
+ * Menandai variasi default (Tahap H3). `id` null = lepaskan default. Dikirim
+ * sebagai `action: 'BAWAAN'` lewat POST yang sama, supaya tidak ada route baru
+ * untuk satu saklar.
+ */
+const bawaanSchema = z.object({
+  action: z.literal('BAWAAN'),
+  jenis: jenisSchema,
+  id: z.string().min(1).max(60).nullable(),
+});
+
 export async function POST(req: Request) {
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
-  const parsed = buatSchema.safeParse(await req.json().catch(() => null));
+  const body = await req.json().catch(() => null);
+  const bawaan = bawaanSchema.safeParse(body);
+  if (bawaan.success) {
+    try {
+      await jadikanBawaanTemplateWa(bawaan.data.jenis, bawaan.data.id, user.id);
+      return NextResponse.json({ ok: true });
+    } catch (error) {
+      if (error instanceof TemplateWaError) {
+        return NextResponse.json({ message: error.message }, { status: 404 });
+      }
+      throw error;
+    }
+  }
+  const parsed = buatSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
   try {
     const t = await buatTemplateWa(parsed.data, user.id);

@@ -1,78 +1,266 @@
+import Link from 'next/link';
+import { ModePrescreening, Prisma } from '@prisma/client';
 import { requireHrd } from '@/lib/guards';
+import { prisma } from '@/lib/prisma';
 import { daftarTemplateWa, type TemplateWaTampil } from '@/lib/template-wa-store';
+import { daftarTemplatePesan, namaTesDb, type TemplatePesanTersimpan } from '@/lib/kiriman';
+import { bahanPesanWa } from '@/lib/prescreening-wa';
+import { sebutanLowongan } from '@/lib/lowongan';
+import {
+  NAMA_CONTOH_PRATINJAU,
+  naskahBawaan,
+  type DataKiriman,
+  type SaluranKiriman,
+} from '@/lib/template-kiriman';
 import { PageHeader } from '../_ui/StatTile';
 import { Kartu } from '../_ui/Kartu';
-import SubTabHalaman from '../_ui/SubTabHalaman';
-import { IconSurat } from '../_ui/Icons';
+import { Lencana } from '../_ui/Lencana';
 import TemplateWaManager from '../screening/TemplateWaManager';
+import PenyuntingTemplate, { type TersimpanTampil } from './PenyuntingTemplate';
 
 export const dynamic = 'force-dynamic';
 
 type Tab = 'prescreening' | 'psikotes' | 'interview' | 'tidak-lolos';
 
-const KETERANGAN_SEMENTARA: Record<Exclude<Tab, 'interview'>, string> = {
-  prescreening:
-    'Untuk sekarang template prescreening WhatsApp per lowongan ditulis dari jendela "Kirim prescreening" di Progress rekrutmen, lewat pilihan "Perbarui template default lowongan ini". Tautan SoW tidak perlu ditulis di template — tulis {{sow}}, dan isinya diambil dari Rincian lowongan.',
-  psikotes:
-    'Untuk sekarang template undangan psikotes ditulis dari jendela "Kirim link tes" di Progress rekrutmen, lewat pilihan "Perbarui template default lowongan ini".',
-  'tidak-lolos':
-    'Untuk sekarang template penolakan ditulis dari jendela "Tidak lolos" di Progress rekrutmen. Satu bunyi untuk semua tahap.',
-};
+/**
+ * Navigasi tegak "Jenis pesan" (mockup TP-Prescreening / TP-Psikotes). Tinggal
+ * di ALAMAT (`?tab=`), seperti sub-tab halaman penunjang lain.
+ */
+const JENIS_PESAN: { kunci: Tab; judul: string; keterangan: string }[] = [
+  { kunci: 'prescreening', judul: 'Prescreening', keterangan: 'WhatsApp · khusus per lowongan' },
+  { kunci: 'psikotes', judul: 'Undangan psikotes', keterangan: 'Email · WhatsApp · satu umum' },
+  { kunci: 'interview', judul: 'Undangan interview', keterangan: 'WhatsApp · beberapa variasi, satu default' },
+  { kunci: 'tidak-lolos', judul: 'Tidak lolos', keterangan: 'Email · WhatsApp · satu umum untuk semua tahap' },
+];
+
+const LOWONGAN_PRESCREENING = {
+  id: true,
+  name: true,
+  jabatan: true,
+  posisi: true,
+  isActive: true,
+  sowUrl: true,
+} satisfies Prisma.PositionSelect;
+
+/** Tanggal tenggat contoh untuk pratinjau: 7 hari dari sekarang, WIB. */
+function tenggatContoh(): string {
+  return new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' }).format(
+    new Date(Date.now() + 7 * 24 * 3600 * 1000),
+  );
+}
+
+function tampil(t: TemplatePesanTersimpan): TersimpanTampil {
+  return { perihal: t.perihal, isi: t.isi, diubahPada: t.diubahPada, diubahOleh: t.diubahOleh };
+}
 
 /**
- * Template pesan (20 Oktober 2026, keputusan bagian 9a).
+ * Template pesan (Tahap H3, 24 Oktober 2026 — keputusan bagian 9a).
  *
- * TAHAP H1: KERANGKA SAJA. Satu-satunya tab yang sudah berisi adalah
- * **Undangan interview** — `TemplateWaManager` yang dulu tab "Template
- * WhatsApp" di Dokumen & Form, dipindah ke sini (bukan disalin: tab lamanya
- * dibuang, supaya tidak ada dua tempat yang menyunting pustaka yang sama).
- * Tiga tab lain menunggu H3; keterangannya menyebut di mana template itu
- * disunting selama halaman ini belum jadi.
+ * Susunannya mengikuti mockup: jenis pesan di kiri → daftar template jenis itu
+ * → penyunting → pratinjau terisi. SATU tabel untuk tiga jenis
+ * (`template_kiriman`); undangan interview tetap di `wa_templates`.
+ *
+ * | Jenis | Cakupan |
+ * |---|---|
+ * | Prescreening (WA) | khusus per lowongan, TANPA template umum |
+ * | Undangan psikotes | satu template umum per saluran |
+ * | Undangan interview | beberapa variasi WA, satu boleh jadi default |
+ * | Tidak lolos | satu template umum per saluran, semua tahap |
+ *
+ * Mockup TP-Prescreening menampilkan baris "Umum (cadangan)" — itu TIDAK
+ * diikuti: lowongan tanpa template = lowongan tanpa prescreening (Revisi A).
  */
-export default async function TemplatePesanPage({ searchParams }: { searchParams: { tab?: string } }) {
+export default async function TemplatePesanPage({
+  searchParams,
+}: {
+  searchParams: { tab?: string; lowongan?: string };
+}) {
   await requireHrd();
-  const pilihan: Tab[] = ['prescreening', 'psikotes', 'interview', 'tidak-lolos'];
-  const tab: Tab = pilihan.includes(searchParams.tab as Tab) ? (searchParams.tab as Tab) : 'prescreening';
-
-  // Sama dengan yang dulu dikerjakan halaman Dokumen & Form: kalau tabelnya
-  // belum ada (migrasi belum jalan), layar menyebutkannya alih-alih gagal.
-  let templateWa: TemplateWaTampil[] = [];
-  let templateWaTersedia = true;
-  if (tab === 'interview') {
-    try {
-      templateWa = await daftarTemplateWa('UNDANGAN_INTERVIEW');
-    } catch {
-      templateWaTersedia = false;
-    }
-  }
-
-  const butir = [
-    { kunci: 'prescreening' as const, teks: 'Prescreening (WA)' },
-    { kunci: 'psikotes' as const, teks: 'Undangan psikotes' },
-    { kunci: 'interview' as const, teks: 'Undangan interview' },
-    { kunci: 'tidak-lolos' as const, teks: 'Tidak lolos' },
-  ].map((b) => ({ ...b, href: `/hrd/template-pesan?tab=${b.kunci}`, ikon: <IconSurat className="h-4 w-4" /> }));
+  const tab: Tab = JENIS_PESAN.some((j) => j.kunci === searchParams.tab) ? (searchParams.tab as Tab) : 'prescreening';
 
   return (
     <div>
       <PageHeader
         judul="Template pesan"
         lencana="penyiapan"
-        keterangan="Bunyi pesan yang dikirim ke kandidat: prescreening, undangan psikotes, undangan interview, dan kabar tidak lolos."
+        keterangan="Bunyi bawaan setiap pesan yang dikirim ke kandidat. Saat mengirim, HRD masih bisa menyunting untuk pengiriman itu saja."
       />
-      <div className="mt-4">
-        <SubTabHalaman<Tab> label="Sub-tab template pesan" aktif={tab} butir={butir} />
-      </div>
-      <div className="mt-6">
-        {tab === 'interview' ? (
-          <TemplateWaManager templates={templateWa} tersedia={templateWaTersedia} />
-        ) : (
-          <Kartu className="p-6 text-isi text-tinta">
-            <p className="font-semibold">Halaman pengelolaan template ini belum dibangun.</p>
-            <p className="mt-1 max-w-baca text-meta text-tinta-redup">{KETERANGAN_SEMENTARA[tab]}</p>
-          </Kartu>
-        )}
+      <div className="mt-5 grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
+        <nav aria-label="Jenis pesan" className="flex flex-col gap-1">
+          <span className="px-3 pb-1 text-label font-semibold uppercase tracking-label text-soil">Jenis pesan</span>
+          {JENIS_PESAN.map((j) => (
+            <Link
+              key={j.kunci}
+              href={`/hrd/template-pesan?tab=${j.kunci}`}
+              aria-current={j.kunci === tab ? 'page' : undefined}
+              className={`flex flex-col gap-0.5 rounded-[10px] border px-3 py-2.5 text-tinta no-underline hover:bg-zinc-50 hover:text-tinta ${
+                j.kunci === tab ? 'border-brand-600 bg-white' : 'border-transparent'
+              }`}
+            >
+              <strong className="text-isi">{j.judul}</strong>
+              <span className="text-meta text-tinta-redup">{j.keterangan}</span>
+            </Link>
+          ))}
+        </nav>
+        <div className="min-w-0">
+          {tab === 'prescreening' && <TabPrescreening pilih={searchParams.lowongan} />}
+          {tab === 'psikotes' && <TabUmum jenis="PSIKOTES" />}
+          {tab === 'tidak-lolos' && <TabUmum jenis="PENOLAKAN" />}
+          {tab === 'interview' && <TabInterview />}
+        </div>
       </div>
     </div>
   );
+}
+
+/** Prescreening (WA): satu baris per lowongan bermode WhatsApp. */
+async function TabPrescreening({ pilih }: { pilih?: string }) {
+  const [lowongan, templates, namaTes] = await Promise.all([
+    prisma.position.findMany({
+      where: { modePrescreening: ModePrescreening.WHATSAPP },
+      select: LOWONGAN_PRESCREENING,
+      orderBy: [{ isActive: 'desc' }, { name: 'asc' }],
+    }),
+    daftarTemplatePesan('PRESCREENING_WA'),
+    namaTesDb(),
+  ]);
+  const milik = new Map(templates.map((t) => [t.positionId, t]));
+  const terpilih = lowongan.find((l) => l.id === pilih) ?? lowongan[0] ?? null;
+  const bahan = terpilih ? await bahanPesanWa(terpilih.id) : null;
+
+  return (
+    <div className="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
+      <Kartu className="h-fit p-3">
+        <p className="px-1 pb-2 text-label font-semibold uppercase tracking-label text-soil">Template prescreening</p>
+        {lowongan.length === 0 ? (
+          <p className="px-1 text-meta text-tinta-redup">
+            Belum ada lowongan dengan prescreening lewat WhatsApp. Mode prescreening dipilih di Pengaturan lowongan →
+            Rincian lowongan.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-1.5">
+            {lowongan.map((l) => {
+              const ada = milik.has(l.id);
+              return (
+                <li key={l.id}>
+                  <Link
+                    href={`/hrd/template-pesan?tab=prescreening&lowongan=${l.id}`}
+                    aria-current={terpilih?.id === l.id ? 'true' : undefined}
+                    className={`flex items-start justify-between gap-2 rounded-[10px] border px-3 py-2.5 text-isi text-tinta no-underline hover:text-tinta ${
+                      terpilih?.id === l.id ? 'border-brand-600 bg-brand-50' : 'border-zinc-200 bg-white hover:bg-zinc-50'
+                    }`}
+                  >
+                    <span className="min-w-0">
+                      <strong className="block">{sebutanLowongan(l)}</strong>
+                      <span className={`text-meta ${ada ? 'text-tinta-redup' : 'text-amber-800'}`}>
+                        {ada ? 'khusus lowongan ini' : 'belum ada template — belum bisa dikirimi prescreening'}
+                      </span>
+                    </span>
+                    {!l.isActive && <Lencana nada="netral">ditutup</Lencana>}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <p className="mt-2 px-1 text-meta text-tinta-redup">
+          Tidak ada template umum: lowongan tanpa template dianggap tanpa prescreening. Lowongan lewat aplikasi tidak
+          tampil di sini.
+        </p>
+      </Kartu>
+      {terpilih && bahan ? (
+        <PenyuntingTemplate
+          key={terpilih.id}
+          jenis="PRESCREENING_WA"
+          positionId={terpilih.id}
+          sasaran={sebutanLowongan(terpilih)}
+          saluranTersedia={['WHATSAPP']}
+          tersimpan={milik.get(terpilih.id) ? { WHATSAPP: tampil(milik.get(terpilih.id)!) } : {}}
+          bawaan={{ WHATSAPP: naskahBawaan({ jenis: 'PRESCREENING_WA', saluran: 'WHATSAPP' }) }}
+          contoh={{
+            nama: NAMA_CONTOH_PRATINJAU,
+            posisi: sebutanLowongan(terpilih),
+            pertanyaan: bahan.pertanyaan,
+            sow: bahan.sow,
+          }}
+          tautanSow={bahan.sow}
+          namaTes={namaTes}
+          jumlahSoal={bahan.jumlahSoal}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** Undangan psikotes & tidak lolos: satu template umum per saluran. */
+async function TabUmum({ jenis }: { jenis: 'PSIKOTES' | 'PENOLAKAN' }) {
+  const [templates, namaTes, contohLowongan] = await Promise.all([
+    daftarTemplatePesan(jenis),
+    namaTesDb(),
+    prisma.position.findFirst({
+      where: { isActive: true },
+      select: { name: true, jabatan: true, posisi: true },
+      orderBy: { name: 'asc' },
+    }),
+  ]);
+  const tersimpan: Partial<Record<SaluranKiriman, TersimpanTampil>> = {};
+  for (const t of templates) tersimpan[t.saluran] = tampil(t);
+  const contoh: DataKiriman = {
+    nama: NAMA_CONTOH_PRATINJAU,
+    // Posisi contoh dari lowongan sungguhan yang sedang dibuka — bukan nama
+    // karangan. Tanpa lowongan, penandanya tampil kosong di pratinjau.
+    posisi: contohLowongan ? sebutanLowongan(contohLowongan) : null,
+    tenggat: tenggatContoh(),
+  };
+
+  return (
+    <div className="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
+      <Kartu className="h-fit p-3">
+        <p className="px-1 pb-2 text-label font-semibold uppercase tracking-label text-soil">
+          {jenis === 'PSIKOTES' ? 'Template undangan psikotes' : 'Template tidak lolos'}
+        </p>
+        <div className="flex items-start justify-between gap-2 rounded-[10px] border border-brand-600 bg-brand-50 px-3 py-2.5 text-isi">
+          <span>
+            <strong className="block">Umum</strong>
+            <span className="text-meta text-tinta-redup">
+              {jenis === 'PSIKOTES' ? 'dipakai semua lowongan' : 'dipakai semua lowongan & semua tahap'}
+            </span>
+          </span>
+          <Lencana nada="hijau">default</Lencana>
+        </div>
+        <p className="mt-2 px-1 text-meta text-tinta-redup">
+          {jenis === 'PSIKOTES'
+            ? 'Nama posisi dan paket tes sudah berbeda per kandidat lewat penanda, jadi tidak perlu template per lowongan.'
+            : 'Satu bunyi untuk tahap mana pun. Template per tahap belum tersedia.'}
+        </p>
+      </Kartu>
+      <PenyuntingTemplate
+        jenis={jenis}
+        positionId={null}
+        sasaran="Umum"
+        saluranTersedia={['EMAIL', 'WHATSAPP']}
+        tersimpan={tersimpan}
+        bawaan={{
+          EMAIL: naskahBawaan({ jenis, saluran: 'EMAIL' }),
+          WHATSAPP: naskahBawaan({ jenis, saluran: 'WHATSAPP' }),
+        }}
+        contoh={contoh}
+        namaTes={namaTes}
+      />
+    </div>
+  );
+}
+
+/** Undangan interview — pustaka variasi WA yang sudah ada (`wa_templates`). */
+async function TabInterview() {
+  // Kalau tabelnya/kolom barunya belum ada (migrasi belum jalan), layar
+  // menyebutkannya alih-alih gagal.
+  let templates: TemplateWaTampil[] = [];
+  let tersedia = true;
+  try {
+    templates = await daftarTemplateWa('UNDANGAN_INTERVIEW');
+  } catch {
+    tersedia = false;
+  }
+  return <TemplateWaManager templates={templates} tersedia={tersedia} />;
 }

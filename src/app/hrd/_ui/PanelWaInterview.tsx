@@ -15,8 +15,12 @@ import { KELAS_ISIAN } from './Isian';
  *
  * Tiga hal yang jangan diubah tanpa membaca ini:
  *
- * - **Tidak ada template yang terpilih lebih dulu** — keputusan HRD. Tombol
- *   WhatsApp mati sampai satu template dipilih.
+ * - **Variasi DEFAULT terpilih lebih dulu** (Tahap H3, keputusan HRD
+ *   24 Oktober 2026 — membatalkan "tidak ada template yang terpilih lebih
+ *   dulu" dari 22 September). Default ditandai di halaman Template pesan →
+ *   Undangan interview; HRD tetap bisa memilih variasi lain di sini. Kalau
+ *   tidak ada yang ditandai, perilakunya seperti dulu: tombol WhatsApp mati
+ *   sampai satu template dipilih.
  * - **Pratinjaunya TIDAK bisa disunting di sini** (23 September 2026, keputusan
  *   HRD). Yang berangkat persis isi template yang dipilih. Bunyi pesan memang
  *   perlu berganti-ganti supaya nomor WhatsApp tidak diblokir, tapi tempat
@@ -42,7 +46,7 @@ type DataWa = {
   pewawancara: string | null;
 };
 
-type Template = { id: string; judul: string; isi: string };
+type Template = { id: string; judul: string; isi: string; bawaan?: boolean };
 
 export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
   const [data, setData] = useState<DataWa | null>(null);
@@ -68,7 +72,9 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
       setData(da);
       setNomor(da.telepon ?? '');
       const db = (await b?.json().catch(() => null)) as { templates?: Template[] } | null;
-      setTemplates(b?.ok ? (db?.templates ?? []) : []);
+      const daftar = b?.ok ? (db?.templates ?? []) : [];
+      setTemplates(daftar);
+      setPilihan(daftar.find((t) => t.bawaan)?.id ?? '');
     })();
     return () => {
       batal = true;
@@ -166,6 +172,7 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
               {templates.map((t, i) => (
                 <option key={t.id} value={t.id}>
                   {i + 1}. {t.judul}
+                  {t.bawaan ? ' (default)' : ''}
                 </option>
               ))}
             </select>

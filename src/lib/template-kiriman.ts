@@ -4,25 +4,33 @@
  * Keputusan HRD, `docs/keputusan-alur-ui-2026-10.md` bagian 6. Tiga jenis
  * kiriman — prescreening, link psikotes, penolakan — masing-masing punya satu
  * template bawaan per lowongan, untuk email dan untuk WhatsApp. Lowongan yang
- * belum punya template sendiri memakai **template umum**; selama halaman
- * pengelolaan template belum dibuat, template umum adalah naskah yang sudah ada
- * di kode (`naskahBawaan()`), bukan teks karangan baru.
+ * belum punya template sendiri memakai **template umum**; selama HRD belum
+ * menyimpan template umum di halaman Template pesan, template umum adalah
+ * naskah yang sudah ada di kode (`naskahBawaan()`), bukan teks karangan baru.
+ *
+ * Sejak Tahap H3 (24 Oktober 2026) undangan psikotes dan penolakan HANYA punya
+ * template umum (satu per saluran) — baris per lowongan untuk keduanya tidak
+ * dibaca lagi. Prescreening WhatsApp sebaliknya: per lowongan saja, tanpa
+ * template umum. Prescreening lewat aplikasi tetap per lowongan + umum.
  *
  * MURNI — tanpa database, tanpa env. Diuji `npm run cek:undangan` dan
  * `npm run cek:whatsapp`. Penyimpanannya di `kiriman.ts`.
  *
  * Empat hal yang jangan diubah tanpa membaca ini:
  *
- *  - **Kalimat terkunci undangan psikotes tetap dikunci** sampai halaman
- *    template dibuat: `{{link}}`, "Tautan berlaku sampai 24 jam kedepan",
- *    "mohon tidak diteruskan kepada orang lain", dan nama asli tes tidak boleh
- *    disebut. Template yang melanggarnya DITOLAK saat disimpan DAN saat dikirim
- *    — pemeriksanya satu, `periksaTemplateKiriman()`.
- *  - **`{{tenggat}}` ditolak di template psikotes.** Tenggat sesungguhnya
- *    (`validForDays`) lebih panjang dari "24 jam", dan arah selisih yang aman
- *    hanya satu: naskah boleh menyebut tenggat lebih PENDEK, tidak pernah lebih
- *    panjang. Menyebut keduanya di satu pesan membuat orang memilih yang lebih
- *    longgar.
+ *  - **Pemeriksanya SATU, dan bertingkat** (Tahap H3, 24 Oktober 2026):
+ *    `periksaTemplateKiriman()` mengembalikan `tolak` (tidak boleh disimpan
+ *    maupun dikirim) dan `peringatan` (boleh, tapi dikatakan). Dipakai halaman
+ *    Template pesan, jendela kirim, jendela Tidak lolos, dan server di kedua
+ *    jalur. Kalimat "mohon tidak diteruskan" dan "24 jam" pada undangan
+ *    psikotes DULU terkunci keras; sejak H3 keduanya PERINGATAN — dengan sadar,
+ *    keputusan 9a. Yang tetap DITOLAK: `{{link}}` hilang, nama asli tes, dan
+ *    tenggat yang bisa terbaca LEBIH PANJANG (lihat butir berikut).
+ *  - **`{{tenggat}}` dan lama berlaku dalam hari/minggu/bulan DITOLAK di
+ *    template psikotes.** Tenggat sesungguhnya (`validForDays`) dipilih HRD
+ *    1–90 hari, dan arah selisih yang aman hanya satu: naskah boleh menyebut
+ *    tenggat lebih PENDEK, tidak pernah lebih panjang. "48 jam" cuma
+ *    diperingatkan; "7 hari" ditolak (dikonfirmasi HRD 24 Oktober 2026).
  *  - **Naskah bawaan psikotes = `naskahTesWa()`**, bukan salinannya. Seluruh
  *    pengunci `cek:whatsapp` ikut menjaganya.
  *  - **Yang disimpan per kandidat adalah teks dengan `{{link}}` BELUM diganti.**
@@ -31,6 +39,7 @@
 
 import { naskahScreeningWa, naskahTesWa } from './whatsapp';
 import { PENANDA_LINK } from './naskah-undangan';
+import { namaTesDisebut } from './nama-tes';
 
 /**
  * `PRESCREENING` = prescreening lewat APLIKASI (tautan `/s/`).
@@ -93,21 +102,23 @@ export function memakaiSow(isi: string): boolean {
 }
 
 /**
- * Kalimat yang WAJIB ada di undangan psikotes, apa adanya. Dibandingkan tanpa
- * peduli besar-kecil huruf — "Mohon tidak diteruskan" di awal kalimat sama
- * artinya dengan "mohon tidak diteruskan" di tengahnya.
+ * Kalimat yang DISARANKAN ada di undangan psikotes. Sampai Tahap H3 keduanya
+ * terkunci (ditolak kalau dibuang); sekarang yang membuangnya cuma
+ * diperingatkan — lihat kepala berkas. Dibandingkan tanpa peduli besar-kecil
+ * huruf.
  */
-export const KALIMAT_TERKUNCI_PSIKOTES = [
+export const KALIMAT_DISARANKAN_PSIKOTES = [
   'Tautan berlaku sampai 24 jam kedepan',
   'mohon tidak diteruskan kepada orang lain',
 ] as const;
 
 /**
- * Nama asli tes yang tidak boleh muncul di pesan ke kandidat. Kode dan nama
- * yang dicari orang bersama kata "kunci jawaban" — alasan yang sama dengan
- * penyamaran di `nama-tes.ts`.
+ * Lama berlaku yang bisa terbaca LEBIH PANJANG dari tenggat sesungguhnya.
+ * Ditolak di undangan psikotes; "N jam" sengaja tidak termasuk (cuma
+ * diperingatkan kalau bukan 24).
  */
-const NAMA_TES_TERLARANG = /\b(papi|kostick|disc|belbin|kraepelin|cfit|culture fair)\b/i;
+const LAMA_PANJANG = /(?<![\p{L}\p{N}])\d+\s*(hari|minggu|pekan|bulan)(?![\p{L}\p{N}])/iu;
+const LAMA_JAM = /(?<![\p{L}\p{N}])(\d+)\s*jam(?![\p{L}\p{N}])/giu;
 
 /**
  * Email paling banyak sekali jalan (20 Oktober 2026, sementara — antrean per
@@ -153,7 +164,31 @@ export function kunciSasaran(t: {
   // di tahap mana pun. Kolom `tahap` pada template lama yang terlanjur disimpan
   // per tahap tidak terbaca lagi — templatenya perlu disimpan ulang. Slotnya
   // tetap ada (kosong), jadi kunci jenis lain tidak berubah.
+  //
+  // Template penolakan PER TAHAP kelak (Tahap H3 sengaja tidak membangunnya):
+  // isi slot ini dengan `t.tahap` untuk PENOLAKAN, lalu `templateUntuk()`
+  // mencari kunci bertahap → kunci umum → naskah bawaan. Kolom `tahap` sudah
+  // ada di tabel, jadi tidak perlu migrasi; template umum yang sudah tersimpan
+  // tetap terbaca karena kuncinya tidak berubah.
   return [t.jenis, t.saluran, '', t.positionId ?? ''].join('|');
+}
+
+/**
+ * Di mana template satu jenis boleh disimpan (Tahap H3, 24 Oktober 2026).
+ * SATU aturan untuk penyimpanan, pembacaan (`templateUntuk()`), dan pilihan
+ * "perbarui template …" di jendela kirim.
+ *
+ * - `UMUM` — undangan psikotes & penolakan: satu template per saluran untuk
+ *   semua lowongan. Nama posisi sudah berbeda per kandidat lewat penanda.
+ * - `LOWONGAN` — prescreening WhatsApp: khusus per lowongan, tanpa template
+ *   umum (lowongan tanpa template = tanpa prescreening).
+ * - `KEDUANYA` — prescreening lewat aplikasi: per lowongan, jatuh ke umum.
+ */
+export type CakupanTemplate = 'UMUM' | 'LOWONGAN' | 'KEDUANYA';
+export function cakupanTemplate(jenis: JenisKiriman): CakupanTemplate {
+  if (jenis === 'PSIKOTES' || jenis === 'PENOLAKAN') return 'UMUM';
+  if (jenis === 'PRESCREENING_WA') return 'LOWONGAN';
+  return 'KEDUANYA';
 }
 
 /** Penanda yang dipakai sebuah teks, sesuai urutan kemunculannya. */
@@ -162,83 +197,176 @@ export function penandaKiriman(isi: string): string[] {
 }
 
 /**
- * Masalah pada template, dalam bahasa yang dibaca HRD. Kosong = boleh disimpan
- * dan boleh dikirim. Dipakai layar, saat simpan, DAN saat kirim.
+ * Hasil pemeriksaan satu template, dalam bahasa yang dibaca HRD.
+ *
+ * - `tolak` — tidak boleh disimpan dan tidak boleh dikirim. Kosong = boleh.
+ * - `peringatan` — boleh disimpan dan dikirim, tapi layar mengatakannya.
+ * - `terpenuhi` — aturan penting yang sudah dipenuhi, untuk tanda ✓ di daftar
+ *   periksa halaman Template pesan. Tidak memengaruhi apa pun.
  */
-export function periksaTemplateKiriman(t: {
-  jenis: JenisKiriman;
-  saluran: SaluranKiriman;
-  perihal: string | null;
-  isi: string;
-}): string[] {
-  const masalah: string[] = [];
+export type HasilPeriksaTemplate = { tolak: string[]; peringatan: string[]; terpenuhi: string[] };
+
+/**
+ * Keterangan di luar teksnya sendiri.
+ *
+ * - `tautanSow` — hanya untuk prescreening WhatsApp: tautan SoW lowongannya
+ *   (`positions.sow_url`). TIDAK DISEBUT (undefined) = jangan periksa SoW sama
+ *   sekali (mis. jendela kirim yang memuat beberapa lowongan, atau server yang
+ *   tidak membacanya). `null` = lowongan tanpa SoW.
+ * - `namaTesTambahan` — `TestDefinition.name` dari database, digabung dengan
+ *   `NAMA_ASLI_TES`. Pemeriksa murni tidak bisa membaca database sendiri.
+ */
+export type KonteksPeriksaTemplate = {
+  tautanSow?: string | null;
+  namaTesTambahan?: readonly string[];
+};
+
+/**
+ * Pemeriksa template — SATU, dipakai layar, saat simpan, DAN saat kirim
+ * (termasuk suntingan sekali pakai). Lihat kepala berkas untuk pembagian
+ * tolak/peringatan.
+ */
+export function periksaTemplateKiriman(
+  t: {
+    jenis: JenisKiriman;
+    saluran: SaluranKiriman;
+    perihal: string | null;
+    isi: string;
+  },
+  konteks: KonteksPeriksaTemplate = {},
+): HasilPeriksaTemplate {
+  const tolak: string[] = [];
+  const peringatan: string[] = [];
+  const terpenuhi: string[] = [];
   const isi = t.isi.trim();
-  if (isi === '') masalah.push('Isi pesannya kosong.');
+  const perihal = (t.perihal ?? '').trim();
+  if (isi === '') tolak.push('Isi pesannya kosong.');
   if (isi.length > BATAS_ISI_KIRIMAN) {
-    masalah.push(`Pesannya terlalu panjang (${isi.length} huruf, maksimal ${BATAS_ISI_KIRIMAN}).`);
+    tolak.push(`Pesannya terlalu panjang (${isi.length} huruf, maksimal ${BATAS_ISI_KIRIMAN}).`);
   }
   if (t.saluran === 'EMAIL') {
-    const perihal = (t.perihal ?? '').trim();
-    if (perihal === '') masalah.push('Perihal emailnya kosong.');
+    if (perihal === '') tolak.push('Perihal emailnya kosong.');
     if (perihal.length > BATAS_PERIHAL_KIRIMAN) {
-      masalah.push(`Perihalnya terlalu panjang (maksimal ${BATAS_PERIHAL_KIRIMAN} huruf).`);
+      tolak.push(`Perihalnya terlalu panjang (maksimal ${BATAS_PERIHAL_KIRIMAN} huruf).`);
     }
   }
 
   const bolehDipakai = penandaUntuk(t.jenis);
   const dikenal = new Set<string>(bolehDipakai);
-  const semua = [...penandaKiriman(isi), ...penandaKiriman(t.perihal ?? '')];
-  const asing = [...new Set(semua.filter((k) => !dikenal.has(k)))];
+  const semua = [...penandaKiriman(isi), ...penandaKiriman(perihal)];
+  // {{sow}} di jenis lain mendapat kalimatnya sendiri — "penanda tidak
+  // dikenal" menyesatkan, karena penandanya memang ada di halaman yang sama.
+  if (!dikenal.has('sow') && semua.includes('sow')) {
+    tolak.push(
+      '{{sow}} hanya bisa dipakai di template prescreening WhatsApp. Pesan ini tidak membawa tautan SoW lowongan.',
+    );
+  }
+  const asing = [...new Set(semua.filter((k) => !dikenal.has(k) && k !== 'sow'))];
   if (asing.length > 0) {
-    masalah.push(
+    tolak.push(
       `Penanda tidak dikenal: ${asing.map((k) => `{{${k}}}`).join(', ')}. ` +
         `Yang bisa dipakai: ${bolehDipakai.map((k) => `{{${k}}}`).join(', ')}.`,
     );
   }
   const sisa = isi.replace(POLA_PENANDA, '');
   if (sisa.includes('{{') || sisa.includes('}}')) {
-    masalah.push('Ada tanda {{ atau }} yang tidak berpasangan.');
+    tolak.push('Ada tanda {{ atau }} yang tidak berpasangan.');
+  }
+
+  // Nama asli tes — di SEMUA jenis kiriman (sebelum H3 hanya psikotes). Yang
+  // bocor lewat prescreening atau penolakan sama mudahnya dicari.
+  const nama = namaTesDisebut(`${perihal}\n${isi}`, konteks.namaTesTambahan);
+  if (nama.length > 0) {
+    tolak.push(
+      `Nama asli tes tidak boleh disebut — ${nama.map((n) => `"${n}"`).join(', ')} ditemukan. Kandidat hanya mengenal "Tes A", "Tes Kerja A", dan seterusnya; nama aslinya membuat kunci jawabannya mudah dicari.`,
+    );
+  } else {
+    terpenuhi.push('Nama asli tes tidak disebut.');
   }
 
   // Prescreening lewat WhatsApp (20 Oktober 2026, siang): WhatsApp saja, tanpa
-  // tautan apa pun. `{{pertanyaan}}` OPSIONAL — HRD boleh menulis soalnya
-  // langsung di template (keputusan HRD). Penanda yang tidak dikenal sudah
-  // ditolak di atas, termasuk {{link}} dan {{tenggat}}.
+  // tautan apa pun. `{{pertanyaan}}` OPSIONAL dan TIDAK diperiksa di sini —
+  // halangan "{{pertanyaan}} tanpa soal" dijaga saat kirim
+  // (`halanganPrescreeningWa()`), karena soal yang terbit bisa berubah sesudah
+  // templatenya disimpan.
   if (t.jenis === 'PRESCREENING_WA') {
-    if (t.saluran !== 'WHATSAPP') masalah.push('Prescreening lewat WhatsApp hanya punya template WhatsApp.');
-    return masalah;
+    if (t.saluran !== 'WHATSAPP') tolak.push('Prescreening lewat WhatsApp hanya punya template WhatsApp.');
+    if (konteks.tautanSow !== undefined) {
+      const pakaiSow = semua.includes('sow');
+      if (konteks.tautanSow && !pakaiSow) {
+        peringatan.push(
+          'Lowongan ini punya tautan SoW, tapi {{sow}} tidak dipakai — kandidat tidak menerima tautan SoW-nya.',
+        );
+      } else if (!konteks.tautanSow && pakaiSow) {
+        peringatan.push(
+          '{{sow}} dipakai, tapi lowongan ini belum punya tautan SoW — bagian itu akan kosong. Isi tautannya di Rincian lowongan.',
+        );
+      } else if (pakaiSow) {
+        terpenuhi.push('{{sow}} ada — lowongan ini punya tautan SoW.');
+      }
+    }
+    return { tolak, peringatan, terpenuhi };
   }
 
-  if (t.jenis !== 'PENOLAKAN' && !isi.includes(PENANDA_LINK)) {
-    masalah.push(
-      `Wajib memuat ${PENANDA_LINK} — tanpa itu kandidat menerima pesan tanpa satu pun cara membuka tautannya.`,
-    );
+  if (t.jenis !== 'PENOLAKAN') {
+    if (!isi.includes(PENANDA_LINK)) {
+      tolak.push(
+        `Wajib memuat ${PENANDA_LINK} — tanpa itu kandidat menerima pesan tanpa satu pun cara membuka tautannya.`,
+      );
+    } else {
+      terpenuhi.push(`${PENANDA_LINK} ada — wajib; di situlah tautan kandidat disisipkan.`);
+    }
   }
   // Penolakan tidak boleh membawa tautan apa pun: tidak ada yang bisa dibuka.
   if (t.jenis === 'PENOLAKAN' && isi.includes(PENANDA_LINK)) {
-    masalah.push(`Pesan penolakan tidak memuat ${PENANDA_LINK} — tidak ada tautan untuk kandidat ini.`);
+    tolak.push(`Pesan penolakan tidak memuat ${PENANDA_LINK} — tidak ada tautan untuk kandidat ini.`);
   }
 
   if (t.jenis === 'PSIKOTES') {
     const kecil = isi.toLowerCase();
-    for (const k of KALIMAT_TERKUNCI_PSIKOTES) {
-      if (!kecil.includes(k.toLowerCase())) {
-        masalah.push(`Kalimat terkunci tidak boleh diubah atau dibuang: “${k}”.`);
-      }
-    }
-    if (penandaKiriman(isi).includes('tenggat')) {
-      masalah.push(
-        'Undangan psikotes tidak memakai {{tenggat}}. Pesannya selalu menyebut "24 jam" — tenggat sesungguhnya lebih panjang, dan menyebut keduanya membuat orang memilih yang lebih longgar.',
+    if (kecil.includes('mohon tidak diteruskan kepada orang lain')) {
+      terpenuhi.push('"Mohon tidak diteruskan kepada orang lain" ada.');
+    } else {
+      peringatan.push(
+        '"Mohon tidak diteruskan kepada orang lain" tidak ada. Boleh disimpan, tapi link tes bisa diteruskan dan dikerjakan orang lain atas nama kandidat. Disarankan tetap dicantumkan.',
       );
     }
-    if (/\b\d+\s*hari\b/i.test(isi)) {
-      masalah.push('Undangan psikotes tidak boleh menyebut lamanya dalam hari — pesannya selalu "24 jam".');
+    const jam = [...isi.matchAll(LAMA_JAM)].map((m) => Number(m[1]));
+    if (jam.length === 0) {
+      peringatan.push(
+        'Tenggat "24 jam" tidak ada. Boleh disimpan, tapi tanpa tenggat kandidat cenderung menunda lalu mengerjakan tesnya terburu-buru di hari terakhir.',
+      );
+    } else if (jam.some((j) => j !== 24)) {
+      peringatan.push(
+        `Tenggat diubah jadi ${[...new Set(jam.filter((j) => j !== 24))].map((j) => `"${j} jam"`).join(', ')}. Boleh disimpan — pastikan angkanya tidak melebihi masa berlaku link yang dipilih saat mengirim.`,
+      );
+    } else {
+      terpenuhi.push('Tenggat "24 jam" ada.');
     }
-    if (NAMA_TES_TERLARANG.test(isi) || NAMA_TES_TERLARANG.test(t.perihal ?? '')) {
-      masalah.push('Nama asli tes tidak boleh disebut di pesan ke kandidat — layar kandidat menyamarkannya.');
+    if (penandaKiriman(isi).includes('tenggat')) {
+      tolak.push(
+        'Undangan psikotes tidak memakai {{tenggat}}. Pesannya menyebut "24 jam" — tenggat sesungguhnya lebih panjang, dan menyebut keduanya membuat orang memilih yang lebih longgar.',
+      );
+    }
+    if (LAMA_PANJANG.test(isi) || LAMA_PANJANG.test(perihal)) {
+      tolak.push(
+        'Undangan psikotes tidak boleh menyebut lamanya dalam hari, minggu, atau bulan — kandidat bisa mengira waktunya lebih panjang daripada masa berlaku link sebenarnya. Tulis dalam jam.',
+      );
     }
   }
-  return masalah;
+  return { tolak, peringatan, terpenuhi };
+}
+
+/**
+ * Naskah undangan psikotes yang disunting di luar jendela kirim — formulir
+ * Input lamaran (tahap Psikotes) dan `BUAT_LINK`. Naskahnya sudah berisi nama
+ * & posisi, tinggal `{{link}}`; perihal email diperiksa sendiri oleh
+ * `periksaPerihalUndangan()`. Pemeriksanya tetap `periksaTemplateKiriman()` —
+ * fungsi ini cuma menyebut jenisnya, supaya naskah yang lolos di sana lolos
+ * juga di jendela kirim dan sebaliknya.
+ */
+export function periksaNaskahPsikotes(isi: string, namaTesTambahan?: readonly string[]): HasilPeriksaTemplate {
+  return periksaTemplateKiriman({ jenis: 'PSIKOTES', saluran: 'WHATSAPP', perihal: null, isi }, { namaTesTambahan });
 }
 
 export type DataKiriman = Partial<Record<KunciPenandaKiriman, string | null>>;
@@ -275,8 +403,9 @@ export function isiTemplateKiriman(isi: string, data: DataKiriman): { teks: stri
  *
  * Bukan teks baru. Undangan psikotes = `naskahTesWa()`; prescreening =
  * `naskahScreeningWa()` (WhatsApp) dan isi surat `kirimTautanScreening()`
- * (email); penolakan = isi surat `kirimPenolakan()`. Halaman pengelolaan
- * template yang akan menggantikan ini belum dibuat (keputusan HRD bagian 6).
+ * (email); penolakan = isi surat `kirimPenolakan()`. Sejak Tahap H3 HRD bisa
+ * menimpanya lewat halaman Template pesan; selama belum ada baris tersimpan,
+ * naskah inilah yang dipakai dan ditampilkan sebagai "bawaan aplikasi".
  *
  * `adaSow` hanya untuk prescreening: tautan tanpa SoW tidak boleh menjanjikan
  * dokumen yang tidak ada di dalamnya.
@@ -348,7 +477,7 @@ export function halanganPrescreeningWa(t: {
   jumlahSoal: number;
 }): string | null {
   if (t.isi === null || t.isi.trim() === '') {
-    return 'Lowongan ini belum punya template prescreening WhatsApp. Tulis templatenya di halaman Template pesan, atau lewat jendela kirim ("Perbarui template default lowongan ini").';
+    return 'Lowongan ini belum punya template prescreening WhatsApp. Tulis templatenya di halaman Template pesan → Prescreening (WA), atau tulis pesannya untuk pengiriman ini saja.';
   }
   if (memakaiPertanyaan(t.isi) && t.jumlahSoal === 0) {
     return 'Template memakai {{pertanyaan}}, tapi lowongan ini belum punya soal prescreening yang terbit. Pasang & terbitkan soalnya, atau tulis soalnya langsung di template.';
@@ -437,12 +566,44 @@ export function naskahPenolakan(args: { nama: string | null }): string {
 }
 
 /**
- * Baris naskah yang dikunci, untuk ditampilkan abu bergembok di layar.
- * Hanya undangan psikotes yang punya baris terkunci.
+ * Baris naskah yang ditandai di layar: `{{link}}` WAJIB ADA (bergembok), dua
+ * kalimat undangan psikotes DISARANKAN (tanpa gembok — sejak Tahap H3
+ * membuangnya cuma diperingatkan, jadi gembok di sana berbohong).
  */
-export function barisTerkunci(jenis: JenisKiriman, baris: string): 'DIKUNCI' | 'WAJIB_ADA' | null {
+export function barisTerkunci(jenis: JenisKiriman, baris: string): 'WAJIB_ADA' | 'DISARANKAN' | null {
   if (baris.includes(PENANDA_LINK)) return jenis === 'PENOLAKAN' ? null : 'WAJIB_ADA';
   if (jenis !== 'PSIKOTES') return null;
   const kecil = baris.toLowerCase();
-  return KALIMAT_TERKUNCI_PSIKOTES.some((k) => kecil.includes(k.toLowerCase())) ? 'DIKUNCI' : null;
+  return KALIMAT_DISARANKAN_PSIKOTES.some((k) => kecil.includes(k.toLowerCase())) ? 'DISARANKAN' : null;
+}
+
+/** Nama kandidat contoh di pratinjau — jelas bertanda contoh, bukan orang sungguhan. */
+export const NAMA_CONTOH_PRATINJAU = 'Kandidat Contoh';
+
+/**
+ * Pengganti `{{link}}` di pratinjau. Sengaja BUKAN alamat yang tampak sah:
+ * tautan kandidat baru terbit saat dikirim, dan alamat karangan yang mirip
+ * aslinya akan disalin orang lalu dikira rusak.
+ */
+export const TAUTAN_CONTOH_PRATINJAU = '‹tautan untuk kandidat — diterbitkan saat dikirim›';
+
+/**
+ * Pesan yang SUDAH TERISI untuk ditinjau — halaman Template pesan (kandidat
+ * contoh) dan jendela kirim (kandidat pertama yang dipilih). Pengisinya
+ * `isiTemplateKiriman()` yang sama dengan pengiriman sungguhan; yang berbeda
+ * cuma `{{link}}`, yang diganti penanda contoh kalau pemanggil tidak
+ * menyebutnya.
+ */
+export function pratinjauTemplate(
+  t: { perihal: string | null; isi: string },
+  data: DataKiriman,
+): { teks: string; perihal: string | null; kosong: string[] } {
+  const lengkap: DataKiriman = { link: TAUTAN_CONTOH_PRATINJAU, ...data };
+  const isi = isiTemplateKiriman(t.isi, lengkap);
+  const perihal = t.perihal === null ? null : isiTemplateKiriman(t.perihal, lengkap);
+  return {
+    teks: isi.teks,
+    perihal: perihal?.teks ?? null,
+    kosong: [...new Set([...isi.kosong, ...(perihal?.kosong ?? [])])],
+  };
 }

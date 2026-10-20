@@ -13,7 +13,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   const parsed = ubahSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
   try {
-    await ubahTemplateWa(params.id, parsed.data);
+    await ubahTemplateWa(params.id, parsed.data, user.id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     if (error instanceof TemplateWaError) {

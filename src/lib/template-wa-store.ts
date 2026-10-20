@@ -19,6 +19,10 @@ export type TemplateWaTampil = {
   isi: string;
   urut: number;
   updatedAt: string;
+  /** Terpilih lebih dulu di panel kirim (Tahap H3). Paling banyak satu. */
+  bawaan: boolean;
+  /** Nama akun yang terakhir mengubah — null untuk baris lama atau akun terhapus. */
+  diubahOleh: string | null;
 };
 
 export async function daftarTemplateWa(jenis: JenisTemplateWa): Promise<TemplateWaTampil[]> {
@@ -26,14 +30,47 @@ export async function daftarTemplateWa(jenis: JenisTemplateWa): Promise<Template
     where: { jenis },
     orderBy: [{ urut: 'asc' }, { createdAt: 'asc' }],
   });
-  return baris.map((t) => ({
-    id: t.id,
-    jenis: t.jenis,
-    judul: t.judul,
-    isi: t.isi,
-    urut: t.urut,
-    updatedAt: t.updatedAt.toISOString(),
-  }));
+  // Baris dari sebelum Tahap H3 belum punya `diubahOlehId`; yang membuatnya
+  // adalah pengubah terakhir yang diketahui.
+  const ids = [
+    ...new Set(baris.map((t) => t.diubahOlehId ?? t.createdById).filter((x): x is string => Boolean(x))),
+  ];
+  const pengguna = ids.length
+    ? await prisma.hrdUser.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })
+    : [];
+  const namaDari = new Map(pengguna.map((p) => [p.id, p.name]));
+  return baris.map((t) => {
+    const oleh = t.diubahOlehId ?? t.createdById;
+    return {
+      id: t.id,
+      jenis: t.jenis,
+      judul: t.judul,
+      isi: t.isi,
+      urut: t.urut,
+      updatedAt: t.updatedAt.toISOString(),
+      bawaan: t.bawaan,
+      diubahOleh: oleh ? (namaDari.get(oleh) ?? null) : null,
+    };
+  });
+}
+
+/**
+ * Menandai satu variasi sebagai default (Tahap H3, keputusan HRD 24 Oktober
+ * 2026). SATU transaksi: semua variasi jenis itu dilepas dulu, baru yang
+ * dipilih dipasang — dua default berarti panel kirim memilih salah satunya
+ * menurut urutan baris, dan tidak ada yang memutuskannya begitu.
+ *
+ * `id` null = lepaskan default (kembali ke "pilih dulu").
+ */
+export async function jadikanBawaanTemplateWa(jenis: JenisTemplateWa, id: string | null, olehId: string) {
+  if (id) {
+    const lama = await prisma.templateWa.findUnique({ where: { id }, select: { jenis: true } });
+    if (!lama || lama.jenis !== jenis) throw new TemplateWaError('Template tidak ditemukan.');
+  }
+  await prisma.$transaction([
+    prisma.templateWa.updateMany({ where: { jenis, bawaan: true }, data: { bawaan: false } }),
+    ...(id ? [prisma.templateWa.update({ where: { id }, data: { bawaan: true, diubahOlehId: olehId } })] : []),
+  ]);
 }
 
 export async function buatTemplateWa(
@@ -61,11 +98,12 @@ export async function buatTemplateWa(
       isi: input.isi.trim(),
       urut: (terakhir._max.urut ?? 0) + 1,
       createdById: olehId,
+      diubahOlehId: olehId,
     },
   });
 }
 
-export async function ubahTemplateWa(id: string, input: { judul: string; isi: string }) {
+export async function ubahTemplateWa(id: string, input: { judul: string; isi: string }, olehId: string) {
   const lama = await prisma.templateWa.findUnique({ where: { id } });
   if (!lama) throw new TemplateWaError('Template tidak ditemukan.');
   // Jenis dibaca dari BARISNYA, bukan dari pemanggil: menyunting isi tidak
@@ -74,7 +112,7 @@ export async function ubahTemplateWa(id: string, input: { judul: string; isi: st
   if (masalah.length > 0) throw new TemplateWaError(masalah.join(' '));
   return prisma.templateWa.update({
     where: { id },
-    data: { judul: input.judul.trim(), isi: input.isi.trim() },
+    data: { judul: input.judul.trim(), isi: input.isi.trim(), diubahOlehId: olehId },
   });
 }
 

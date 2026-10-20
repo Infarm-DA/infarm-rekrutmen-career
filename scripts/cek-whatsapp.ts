@@ -365,13 +365,13 @@ sama('terlalu panjang DITOLAK', bacaTautanSow(`https://docs.google.com/${'a'.rep
 const waSow = 'Halo {{nama}}, baca SoW berikut:\n{{sow}}\n\n{{pertanyaan}}';
 sama(
   '{{sow}} sah di template prescreening WhatsApp',
-  periksaTemplateKiriman({ jenis: 'PRESCREENING_WA', saluran: 'WHATSAPP', perihal: null, isi: waSow }),
+  periksaTemplateKiriman({ jenis: 'PRESCREENING_WA', saluran: 'WHATSAPP', perihal: null, isi: waSow }).tolak,
   [],
 );
 for (const jenis of ['PRESCREENING', 'PSIKOTES', 'PENOLAKAN'] as const) {
   sama(
     `{{sow}} DITOLAK di template ${jenis}`,
-    periksaTemplateKiriman({ jenis, saluran: 'WHATSAPP', perihal: null, isi: 'Halo {{nama}} {{link}} {{sow}}' }).some(
+    periksaTemplateKiriman({ jenis, saluran: 'WHATSAPP', perihal: null, isi: 'Halo {{nama}} {{link}} {{sow}}' }).tolak.some(
       (m) => m.includes('{{sow}}'),
     ),
     true,

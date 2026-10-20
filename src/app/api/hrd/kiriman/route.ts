@@ -21,8 +21,10 @@ import {
   antreanTersimpan,
   catatKiriman,
   KirimanError,
+  hapusTemplateLowongan,
+  namaTesDb,
   periksaJatahEmail,
-  simpanTemplateLowongan,
+  simpanTemplate,
   tautanAntrean,
   statusDariHasil,
   templateUntuk,
@@ -48,7 +50,10 @@ export const dynamic = 'force-dynamic';
  * Enam tindakan, dan hanya satu yang benar-benar mengirim:
  *
  *   SIAPKAN    baca saja — kandidat, isi tautan per lowongan, template
- *   TEMPLATE   simpan template default satu lowongan
+ *   TEMPLATE   simpan template — umum (psikotes, penolakan) atau milik satu
+ *              lowongan (prescreening), menurut `cakupanTemplate()`. Dipakai
+ *              halaman Template pesan DAN jendela kirim
+ *   HAPUS_TEMPLATE  buang template prescreening WhatsApp satu lowongan
  *   KIRIM      SATU kandidat: terbitkan tautannya, lalu email atau siapkan WA
  *   DIBUKA_WA  catat bahwa HRD membuka WhatsApp (BUKAN "terkirim")
  *   ANTREAN    baca saja — antrean WhatsApp akun ini yang belum selesai, TANPA
@@ -75,10 +80,17 @@ const schema = z.discriminatedUnion('action', [
     action: z.literal('TEMPLATE'),
     jenis: JENIS,
     saluran: SALURAN,
+    /** Diterima untuk pemanggil lama, tidak dipakai — penolakan satu bunyi di tahap mana pun. */
     tahap: z.string().max(40).nullish(),
-    positionId: z.string().min(1).max(60),
+    /** Kosong = template umum. Aturannya di `simpanTemplate()`. */
+    positionId: z.string().min(1).max(60).nullish(),
     perihal: z.string().max(300).nullish(),
     isi: z.string().max(9000),
+  }),
+  z.object({
+    action: z.literal('HAPUS_TEMPLATE'),
+    jenis: z.literal('PRESCREENING_WA'),
+    positionId: z.string().min(1).max(60),
   }),
   z.object({
     action: z.literal('KIRIM'),
@@ -123,16 +135,20 @@ export async function POST(req: Request) {
       case 'SIAPKAN':
         return NextResponse.json({ ok: true, ...(await siapkan(body.jenis, body.tahap ?? null, body.lamaranIds)) });
 
-      case 'TEMPLATE':
-        await simpanTemplateLowongan({
+      case 'TEMPLATE': {
+        const { peringatan } = await simpanTemplate({
           jenis: body.jenis,
           saluran: body.saluran,
-          tahap: body.tahap ?? null,
-          positionId: body.positionId,
+          positionId: body.positionId ?? null,
           perihal: body.perihal ?? null,
           isi: body.isi,
           olehId: user.id,
         });
+        return NextResponse.json({ ok: true, peringatan });
+      }
+
+      case 'HAPUS_TEMPLATE':
+        await hapusTemplateLowongan({ jenis: body.jenis, saluran: 'WHATSAPP', positionId: body.positionId });
         return NextResponse.json({ ok: true });
 
       case 'DIBUKA_WA':
@@ -327,7 +343,9 @@ async function siapkan(
       },
     });
   }
-  return { kandidat, lowongan };
+  // Nama asli tes dari database — supaya pemeriksa di layar menolak hal yang
+  // sama dengan server, bukan cuma daftar tetap di `nama-tes.ts`.
+  return { kandidat, lowongan, namaTes: await namaTesDb() };
 }
 
 /**
@@ -348,13 +366,12 @@ async function kirimSatu(
   },
   olehId: string,
 ) {
-  const masalah = periksaTemplateKiriman({
-    jenis: b.jenis,
-    saluran: b.saluran,
-    perihal: b.perihal ?? null,
-    isi: b.isi,
-  });
-  if (masalah.length > 0) throw new KirimanError(masalah.join(' '));
+  // Hanya yang DITOLAK yang menahan; peringatan sudah dibaca HRD di jendelanya.
+  const { tolak } = periksaTemplateKiriman(
+    { jenis: b.jenis, saluran: b.saluran, perihal: b.perihal ?? null, isi: b.isi },
+    { namaTesTambahan: await namaTesDb() },
+  );
+  if (tolak.length > 0) throw new KirimanError(tolak.join(' '));
   // Jatah email per jam — sebelum apa pun ditulis, jadi yang ditolak di sini
   // belum kehilangan apa-apa.
   if (b.saluran === 'EMAIL') await periksaJatahEmail();

@@ -199,10 +199,10 @@ cuma tombolnya. SoW tidak menjadi syarat.
 - Penanda: `{{nama}}`, `{{posisi}}`, `{{link}}`, `{{tenggat}}`. `{{link}}` wajib ada —
   **kecuali** prescreening mode WhatsApp, yang tidak punya `{{link}}` sama sekali dan
   memakai `{{pertanyaan}}` sebagai penanda **opsional** (bagian 4.3).
-- **Kalimat terkunci pada undangan psikotes tetap dikunci** sampai halaman template
-  dibuat: `{{link}}`, "Tautan berlaku sampai 24 jam kedepan", "mohon tidak diteruskan
-  kepada orang lain", dan nama asli tes tidak boleh disebut. Tampil sebagai baris abu
-  bergembok. Template yang melanggar **ditolak saat disimpan dan saat dikirim**.
+- ~~**Kalimat terkunci pada undangan psikotes tetap dikunci** sampai halaman template
+  dibuat~~ — **berakhir saat halaman template dibangun (Tahap H3, 24 Okt 2026)**.
+  Aturan pemeriksaan finalnya di bagian 9a: `{{link}}` dan nama asli tes tetap
+  ditolak; "24 jam" dan "mohon tidak diteruskan" jadi peringatan.
 - Suntingan berlaku untuk: **pengiriman ini saja** (bawaan) atau **perbarui template
   default lowongan ini**.
 - **Teks yang benar-benar terkirim disimpan per kandidat**, termasuk suntingan sekali
@@ -214,7 +214,10 @@ cuma tombolnya. SoW tidak menjadi syarat.
   (keputusan HRD 20 Okt 2026), dan baru dikerjakan kalau mulai dibutuhkan, setelah
   Vercel Pro aktif.
 - Penegasan sebelum email berangkat (`KonfirmasiKirim`) tetap ada.
-- Halaman khusus pengelolaan template: **nanti**, bukan di lingkup ini.
+- Halaman khusus pengelolaan template: **dibangun Tahap H3** — lihat bagian 9a.
+  Sejak itu undangan psikotes dan penolakan hanya punya **template umum**, jadi
+  "perbarui template default lowongan ini" berganti "perbarui template umum" untuk
+  keduanya; prescreening tetap per lowongan.
 
 ## 7. Tidak lolos & Mengundurkan diri
 
@@ -366,16 +369,41 @@ Tidak lolos.
   `TEMPLATE` route `/api/hrd/kiriman` (jenis `PRESCREENING_WA`); pemeriksanya
   `periksaTemplateKiriman()` dan `halanganPrescreeningWa()` yang sudah ada.
 - Undangan psikotes: satu template umum per saluran (email, WA).
-- Undangan interview: memindahkan template WA interview yang sudah ada; variasi boleh.
-- Tidak lolos: **satu template umum untuk semua tahap**; per tahap dibangun menyusul.
-- Pemeriksaan saat disimpan:
-  - **ditolak**: `{{link}}` hilang (undangan psikotes), `{{link}}`/`{{tenggat}}` dipakai
-    di prescreening WA, atau nama asli tes tertulis;
-  - **peringatan saja**: "mohon tidak diteruskan kepada orang lain" dihapus, tenggat
-    "24 jam" dihapus atau diubah, `{{pertanyaan}}` dipakai padahal soal prescreening
-    lowongannya belum terbit, `{{sow}}` tidak dipakai padahal lowongan punya tautan SoW,
-    atau `{{sow}}` dipakai padahal lowongan belum punya tautan SoW.
+- Undangan interview: memindahkan template WA interview yang sudah ada; variasi boleh,
+  dan **satu variasi boleh ditandai default** — terpilih lebih dulu di panel kirim WA,
+  HRD masih bisa menggantinya (keputusan HRD 24 Okt 2026; membatalkan "tidak ada
+  template yang terpilih lebih dulu" dari 22 Sep).
+- Tidak lolos: **satu template umum untuk semua tahap**; per tahap dibangun menyusul
+  (datanya sudah siap tanpa migrasi — kolom `tahap` di `template_kiriman`).
+- **Pemeriksaan final** (dibangun Tahap H3, 24 Okt 2026) — satu pemeriksa
+  (`periksaTemplateKiriman()`), dipakai halaman ini, jendela kirim (termasuk suntingan
+  sekali pakai), jendela Tidak lolos, formulir Input lamaran, dan server:
+  - **ditolak**:
+    - `{{link}}` hilang (undangan psikotes);
+    - nama asli tes tertulis — **di semua jenis pesan**, isi dan perihal; daftar dari
+      `nama-tes.ts` + nama tes di database, dicocokkan sebagai kata utuh tanpa peduli
+      besar-kecil huruf ("discount" tidak tertangkap sebagai DISC);
+    - `{{sow}}` dipakai di jenis selain prescreening WA;
+    - `{{link}}`/`{{tenggat}}` dipakai di prescreening WA;
+    - undangan psikotes yang menyebut `{{tenggat}}` atau lama berlaku dalam
+      hari/minggu/bulan — kandidat bisa mengira waktunya lebih panjang daripada masa
+      berlaku link sebenarnya (dikonfirmasi HRD 24 Okt 2026).
+  - **peringatan saja**:
+    - "mohon tidak diteruskan kepada orang lain" dihapus;
+    - tenggat "24 jam" dihapus, atau angka jamnya diubah (mis. "48 jam");
+    - `{{sow}}` tidak dipakai padahal lowongan punya tautan SoW;
+    - `{{sow}}` dipakai padahal lowongan belum punya tautan SoW.
+  - **`{{pertanyaan}}` tidak diperiksa saat disimpan** (opsional). Baris lama "dipakai
+    padahal soal belum terbit → peringatan" **dihapus**: keadaan itu tetap menahan
+    saat **dikirim**, karena kandidat akan menerima "jawab pertanyaan berikut" tanpa satu
+    soal pun; halaman template menampilkannya sebagai "boleh disimpan, belum bisa dikirim".
+- Pratinjau menampilkan pesan yang **sudah terisi** untuk kandidat contoh (tautan SoW dan
+  soal prescreening sungguhan); jendela kirim prescreening WA menampilkannya untuk
+  kandidat pertama yang dipilih.
 - Tercatat siapa dan kapan terakhir mengubah.
+- **Selisih dengan mockup TP-Prescreening:** baris "Umum (cadangan)" **tidak dibangun** —
+  prescreening WA khusus per lowongan, lowongan tanpa template = tanpa prescreening
+  (Revisi A, bagian 4.3).
 
 **Psikotes** — tab Tes · Video instruksi · Simulasi. Hanya admin; setiap perubahan dicatat.
 - Panel **Kelengkapan**: hal yang masih menunggu HRD/psikolog.
@@ -397,6 +425,8 @@ Tidak lolos.
 | Tombol "Kirim link tes" di tab Lolos CV | Pindah ke tab Psikotes |
 | 22 Sep 2026: "Jadwalkan interview langsung" dari Lolos CV | Tahap yang tidak dipakai lowongan dilewati otomatis |
 | 22 Sep 2026: pratinjau WA tidak bisa disunting; tidak ada template terpilih | Template default per lowongan; suntingan sekali pakai atau simpan sebagai default |
+| 22 Sep 2026: undangan interview — tidak ada template yang terpilih lebih dulu | Satu variasi boleh ditandai default dan terpilih lebih dulu (Tahap H3, 24 Okt 2026) |
+| 20 Okt 2026: kalimat terkunci undangan psikotes ditolak kalau dibuang | "24 jam" & "mohon tidak diteruskan" jadi peringatan; tenggat dalam hari tetap ditolak (Tahap H3) |
 | Link tes lewat WA hanya untuk satu kandidat | Antrean WhatsApp manual untuk banyak kandidat |
 | Warna Cadangan `sky` | Cokelat tanah `#6b4e3d` |
 | "Naskah ketentuan" | "SoW" (label saja) |
