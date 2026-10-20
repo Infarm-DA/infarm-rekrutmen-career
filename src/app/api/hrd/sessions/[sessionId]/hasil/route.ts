@@ -39,7 +39,9 @@ const isiHasil = {
       // `scoringMethod` ikut karena dua bentuk Kraepelin memakai `type` yang
       // sama — itulah satu-satunya yang membedakan kartu hasilnya, dan
       // angkanya tidak boleh saling dibandingkan.
-      testDefinition: { select: { name: true, type: true, scoringMethod: true } },
+      // `code` (21 Oktober 2026): label tab = nama asli + nama samaran, dan
+      // samarannya dipetakan dari KODE (`nama-tes.ts`), bukan dari jenis.
+      testDefinition: { select: { name: true, code: true, type: true, scoringMethod: true } },
       result: { select: { id: true, status: true, summary: true, warnings: true } },
     },
   },
@@ -68,7 +70,7 @@ const isiHasil = {
       screenings: {
         orderBy: { createdAt: 'desc' },
         take: 8,
-        select: { id: true, status: true, jenis: true, namaDiisi: true },
+        select: { id: true, status: true, jenis: true, namaDiisi: true, agreementId: true },
       },
     },
   },
@@ -118,6 +120,7 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
     return {
       attemptId: a.id,
       nama: a.testDefinition.name,
+      kode: a.testDefinition.code,
       jenis: a.testDefinition.type as string,
       metodeScoring: a.testDefinition.scoringMethod as string,
       // Summary UTUH, supaya jendelanya bisa menggambar grafik yang sama
@@ -171,6 +174,15 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
       ujianId: jawabanTerakhir(sesi.applications[0]?.screenings ?? [], 'UJIAN'),
       // Tab "Prescreening" (20 Oktober 2026, keputusan HRD bagian 5).
       prescreeningId: jawabanTerakhir(sesi.applications[0]?.screenings ?? [], 'PRESCREENING'),
+      // Lencana amber "SoW tidak disetujui" pada tab Prescreening (mockup
+      // `Psikotes-TinjauHasil`) — keterangan saja, keputusannya tetap di HRD.
+      // Dibaca dari baris yang SAMA dengan tab Prescreening. Tanpa SoW,
+      // "tidak bersedia" bukan menolak SoW — tidak ada yang ditolak.
+      prescreeningSowDitolak: (() => {
+        const id = jawabanTerakhir(sesi.applications[0]?.screenings ?? [], 'PRESCREENING');
+        const s = sesi.applications[0]?.screenings.find((x) => x.id === id);
+        return Boolean(s && s.status === 'TIDAK_BERSEDIA' && s.agreementId !== null);
+      })(),
       tes,
     },
   });

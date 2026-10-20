@@ -15,7 +15,8 @@ import {
   type LamaranUntukTab,
   type TabLamaran,
 } from '@/lib/tahap';
-import { bacaCorongRingkas, ringkasTabCorong, untukTab as untukTabBersama } from '@/lib/hitung-tab';
+import { bacaCorongRingkas, dasarTidakLolos, ringkasTabCorong, untukTab as untukTabBersama } from '@/lib/hitung-tab';
+import { bolehTidakLolosMassal, pilihTidakLolos } from '@/lib/tidak-lolos';
 import { nilaiPilihanGanda } from '@/lib/screening';
 
 /**
@@ -876,6 +877,22 @@ export default async function LamaranPage({
      */
     const keadaan = keadaanBaris(untukTab, sekarang);
 
+    // "Tidak lolos" di tab mana pun (21 Oktober 2026): jalurnya dipilih aturan
+    // yang SAMA dengan route lamaran, dari bahan yang sama — `dasarTidakLolos()`.
+    const dasarTolak = dasarTidakLolos(untukTab, tab, keadaan, Boolean(a.testSession?.candidate));
+
+    // Tab tujuan kalau hasil psikotesnya diputuskan "Lolos" — tulisan tombol di
+    // jendela Tinjau hasil ("Lolos, lanjut tes teknis / interview"). Dihitung
+    // dengan aturan tab, pola yang sama dengan `tabSesudahLanjut`.
+    // Hanya Tes teknis atau Interview yang bermakna sebagai tulisan tombol;
+    // keadaan lain (sudah diwawancara, cadangan) tidak menyisakan tujuan.
+    const tujuanLolosTes =
+      untukTab.sesi && untukTab.sesi.attempts.length > 0
+        ? tahapLamaran({ ...untukTab, sesi: { ...untukTab.sesi, hiringDecision: 'INTERVIEW' } }, sekarang)
+        : null;
+    const tabSesudahLolosTes =
+      tujuanLolosTes === 'TES_TEKNIS' || tujuanLolosTes === 'INTERVIEW' ? tujuanLolosTes : null;
+
     // Penanda "diam N hari" hanya masuk akal selama yang ditunggu kandidatnya.
     // Di baris yang menunggu HRD, yang diam bukan kandidatnya melainkan kita
     // sendiri — menandainya sebagai keterlambatan orang lain menyesatkan.
@@ -904,6 +921,11 @@ export default async function LamaranPage({
     tahapKeluar: (a.tahapKeluar as TabLamaran | null) ?? null,
     keluarAlasan: a.keluarAlasan,
     tabSesudahLanjut,
+    tabSesudahLolosTes,
+    tidakLolos: pilihTidakLolos(dasarTolak),
+    tidakLolosMassal: bolehTidakLolosMassal(dasarTolak),
+    tahapCadangan: (a.tahapCadangan as TabLamaran | null) ?? null,
+    cadanganAlasan: a.cadanganAlasan,
     diamSejak: diamSejak?.toISOString() ?? null,
     source: a.source,
     sourceLain: a.sourceLain,

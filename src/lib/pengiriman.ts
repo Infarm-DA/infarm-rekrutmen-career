@@ -339,7 +339,6 @@ export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
       const hasil = await kirimPenolakan({
         ke: baris.tujuan,
         nama: lamaran.applicantName,
-        tahap: 'SCREENING',
         naskah: dulu ? { perihal: dulu.perihal, teks: dulu.isi } : null,
       });
       await catatKirim({
@@ -357,7 +356,6 @@ export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
       const hasil = await kirimPenolakan({
         ke: baris.tujuan,
         nama: sesi.candidate?.fullName ?? null,
-        tahap: 'TEST',
       });
       await catatKirim({
         jenis: baris.jenis,

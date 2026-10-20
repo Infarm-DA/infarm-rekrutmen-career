@@ -51,6 +51,14 @@ export type ButirTab<K extends string> = {
   perhatian?: boolean;
   /** Titik hijau: yang ditunggu di tab ini adalah HRD sendiri. */
   menunggu?: boolean;
+  /**
+   * Teks redup di sebelah judul (21 Oktober 2026) — nama samaran tes di
+   * jendela hasil psikotes ("Tes PAPI Kostick  Tes A", mockup
+   * `Psikotes-TinjauHasil`). Pertanyaan kandidat datang memakai samarannya.
+   */
+  samping?: string;
+  /** Lencana kecil di sebelah judul — "SoW tidak disetujui", misalnya. */
+  lencana?: { teks: string; nada: 'amber' | 'abu' };
 };
 
 export function BilahTab<K extends string>({
@@ -116,6 +124,18 @@ export function BilahTab<K extends string>({
             )}
             {b.ikon}
             <span className="whitespace-nowrap">{b.teks}</span>
+            {b.samping && (
+              <span className="whitespace-nowrap text-meta font-normal text-tinta-redup">{b.samping}</span>
+            )}
+            {b.lencana && (
+              <span
+                className={`whitespace-nowrap rounded-full px-2 py-0.5 text-label font-semibold ${
+                  b.lencana.nada === 'amber' ? 'bg-amber-100 text-amber-800' : 'bg-zinc-100 text-zinc-600'
+                }`}
+              >
+                {b.lencana.teks}
+              </span>
+            )}
             {b.jumlah !== undefined && (
               <span
                 className={`rounded-full px-[7px] text-label font-semibold tabular-nums ${

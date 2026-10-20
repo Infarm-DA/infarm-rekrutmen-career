@@ -4094,6 +4094,11 @@ berarti memilih tes apa saja dan berapa lama masa berlakunya — keputusan
 tersendiri yang tempatnya di panel pembuatan link. Kalau dijalankan diam-diam
 dari sini, kandidat menerima tes yang tidak pernah dipilih siapa pun.
 
+> **21 Oktober 2026:** "Tidak lolos" atas jawaban PRESCREENING membuka jendela
+> kabar (Email / WhatsApp / Tidak dikabari) — lihat "Tinjau jawaban, Tinjau
+> hasil, menu ⋯, Tidak lolos & Cadangan". Kalimat di bawah tetap berlaku untuk
+> tautan form/ujian lama.
+
 **Tidak ada surat yang dikirim dari halaman ini**, sama seperti penandaan tahap
 di `pipeline.ts`. Catatan HRD juga tidak pernah sampai ke kandidat.
 
@@ -4458,7 +4463,8 @@ Yang memang sama — pesan per lowongan, antrean, batas email — dipakai bersam
   lama ke tab yang sama.
 - **Tidak lolos** lewat jendela berpilihan kabar: Email (honor
   `MAIL_PENOLAKAN_AKTIF` seperti dulu) · WhatsApp (antrean) · Tidak dikabari;
-  template penolakan per tahap (Inbox / Lolos CV / Psikotes). Alasan opsional
+  template penolakan ~~per tahap~~ **satu bunyi di tahap mana pun sejak 21
+  Oktober 2026** (lihat bagian tanggal itu). Alasan opsional
   di Inbox, **wajib kalau sudah ada hasil yang ditinjau** — dijaga server.
   `tahapKeluar` ikut dicatat (`ABAIKAN`, `TOLAK_SEBELUM_TES`) dan tampil
   "gugur di …". `BUKA_LAGI` mengosongkannya.
@@ -4486,6 +4492,140 @@ Migrasi kedua hari itu, `20261020150000_antrean_wa_tersimpan` (satu nilai enum
 `DISIAPKAN_WA`), juga dijalankan lebih dulu. Tanpanya halaman tetap terbuka —
 `antreanTersimpan()` dan `catatKiriman()` menelan kegagalannya — tapi antrean
 WhatsApp tidak tersimpan dan tidak bisa dilanjutkan setelah muat ulang.
+
+### Tinjau jawaban, Tinjau hasil, menu ⋯, Tidak lolos & Cadangan (21 Oktober 2026)
+
+Keputusan HRD bagian 4, 5, dan 7 (`docs/keputusan-alur-ui-2026-10.md`),
+tampilannya mockup `LolosCV-TinjauJawaban`, `Psikotes-TinjauHasil`,
+`Inbox-TidakLolos`, dan menu ⋯ di `LolosCV`. Dua keputusan HRD yang diambil
+saat merencanakannya, dan keduanya jangan dibalik tanpa menanyakan:
+
+- **Cadangan = penanda UMUM** di tab mana pun — bukan diarahkan ke mekanisme
+  tiap tahap.
+- **Template penolakan SATU bunyi di tahap mana pun.** Template berbeda per
+  posisi menyusul lewat halaman pengelolaan template; HRD sendiri yang akan
+  menentukannya.
+
+#### Satu aturan untuk "Tidak lolos": `src/lib/tidak-lolos.ts`
+
+**Murni**, diuji `npm run cek:tahap`, dipakai layar DAN server. Bahannya
+disusun SATU fungsi, `dasarTidakLolos()` di `hitung-tab.ts`, untuk halaman
+Progress rekrutmen (per baris, jadi `LamaranItem.tidakLolos` dan
+`tidakLolosMassal`) maupun route lamaran (dibaca ulang saat tombolnya ditekan).
+
+| Keadaan | Jalur (`action` route lamaran) | Alasan |
+|---|---|---|
+| Inbox; Lolos CV belum menjawab; Psikotes belum dikirim link | `ABAIKAN` | opsional |
+| Lolos CV, prescreening **sudah dijawab** | `TOLAK_PRESCREENING` — `tinjauJawaban(TIDAK_LOLOS)` | wajib |
+| Psikotes, link belum disentuh | `TOLAK_SEBELUM_TES` — sesinya dibatalkan | wajib (aturan 22 Sep) |
+| Psikotes, **sedang dikerjakan** | **ditolak** — "tunggu selesai" | — |
+| Psikotes selesai (atau kedaluwarsa dengan tes yang selesai) | `TOLAK_HASIL_TES` — `setHiringDecision(REJECTED)` | wajib |
+| Tes teknis s.d. Bergabung | `ABAIKAN` (IGNORED menang atas jejak) | wajib |
+| Cadangan | `ABAIKAN` | wajib kalau sudah ada hasil |
+
+"Sudah ada hasil yang ditinjau" = prescreening dijawab, ada tes yang selesai,
+atau ujian dijawab (`adaHasilDitinjau()`).
+
+Lima hal yang jangan diubah tanpa membaca ini:
+
+- **Server memeriksa ulang jalurnya** dengan `pilihTidakLolos()` dan menolak
+  (409) kalau berbeda dari yang diminta. Sebelumnya `ABAIKAN` tidak memeriksa
+  apa pun: panggilan langsung bisa menutup lamaran orang yang sedang
+  mengerjakan psikotes, karena IGNORED menang atas jejak apa pun.
+- **Keempat jalur memakai satu `kabariPenolakan()`** di route lamaran (Email ·
+  antrean WhatsApp · Tidak dikabari). Surat dicatat `PENOLAKAN_SCREENING` pada
+  LAMARAN apa pun tahapnya — templatenya satu bunyi, dan "Kirim ulang" membaca
+  teks yang benar-benar terkirim dari `kiriman_kandidat`.
+- **`tahapKeluar` dicatat di keempat jalur**, dan juga oleh `DECIDE REJECTED`
+  dari halaman sesi (yang lain dari itu tidak berubah).
+- **Massal hanya yang belum punya hasil** (`bolehTidakLolosMassal()`): Inbox,
+  Lolos CV belum menjawab, Psikotes belum mulai, Cadangan tanpa hasil.
+- **Pop-up tinjauan tidak mengirim kabar sendiri.** "Tidak lolos" di Tinjau
+  jawaban dan Tinjau hasil membuka `JendelaTidakLolos` DI ATAS jendela
+  tinjauannya, catatan yang sudah diketik jadi alasannya (`alasanAwal`), dan
+  keduanya tertutup begitu penolakannya tercatat. Keputusannya baru tercatat
+  saat jendela kabar itu dikirim. Esc hanya menutup jendela paling atas
+  (`Modal.tsx`).
+
+#### Cadangan umum — migrasi `20261021120000_cadangan_umum`
+
+Empat kolom di `applications`: `status_sebelum_cadangan`, `tahap_cadangan`,
+`cadangan_pada`, `cadangan_alasan`. Aksi `CADANGAN` / `BATAL_CADANGAN` pada
+route lamaran, jendelanya `JendelaCadangan` (`JendelaKeluar.tsx`).
+
+- **ON_HOLD + `tahapCadangan` terisi menang atas jejak** (`tahapLamaran()`,
+  setelah IGNORED & MENGUNDURKAN_DIRI). `LamaranUntukTab.tahapCadangan` WAJIB
+  — pemanggil yang lupa memuatnya ditolak typecheck.
+- **ON_HOLD LAMA (tanpa `tahapCadangan`) dibaca seperti dulu** — sesudah
+  jejaknya. Kalau ia ikut menang, baris lama yang terlanjur punya tautan
+  berpindah tab diam-diam. `cek:tahap` mengunci keduanya.
+- **Tautan yang masih hidup tidak disentuh**, pola Mengundurkan diri;
+  "Batalkan cadangan" mengembalikan status lama (ON_HOLD lama → NEW).
+- **Tombol Cadangan di dalam pop-up tinjauan TETAP keputusan tahapnya**
+  (`hasilTinjauan = CADANGAN`, `RESERVE`) — itu keputusan atas hasil yang
+  dibaca, bukan penanda umum.
+- "Lolos CV" dari tab Cadangan hanya untuk yang dicadangkan di tahap CV;
+  `TUNDA` masih diterima route untuk pemanggil lama, tombolnya sudah tidak ada.
+  Lencana status ON_HOLD berbunyi "Cadangan" (cokelat), bukan "Dipertimbangkan".
+
+#### Menu ⋯ seragam di setiap tab
+
+Tiga kelompok dipisah garis (`PemisahMenu`, `ButirTindakan.grup`): **Cadangan
+· Mengundurkan diri · Tidak lolos** | **Rincian lamaran · Ubah data & posisi**
+| tindakan tahap yang sudah ada. Di tab tertutup kelompok pertama berganti
+pembatalnya (Batalkan cadangan / Batalkan mengundurkan diri / Buka lagi).
+Ketiganya tidak lagi diatur `TINDAKAN_TAB`.
+
+**Tidak lolos yang tidak berlaku tetap tampil, mati, beserta sebabnya** —
+aturan yang sama dengan tombol hapus lowongan: penolakannya sendiri yang perlu
+dibaca. Menunya bergulir di dalam kalau lebih tinggi dari sisa layar.
+
+#### Template penolakan satu bunyi
+
+`naskahPenolakan({ nama })` — kalimat tahapnya diganti "Setelah
+mempertimbangkan proses seleksi yang telah Bapak/Ibu ikuti, …"; sisa naskahnya
+tidak berubah. `kunciSasaran()` tidak lagi memasukkan tahap untuk penolakan,
+jadi **template per lowongan yang terlanjur disimpan per tahap (20 Oktober)
+tidak terbaca lagi** dan perlu disimpan ulang. `TahapPenolakan` dibuang;
+jendelanya menerima `TabLamaran` untuk tulisan "gugur di …". `kirimPenolakan()`
+tidak lagi menerima `tahap`. `cek:undangan` mengunci "tahap berbeda = template
+sama".
+
+#### Pop-up Tinjau jawaban (prescreening)
+
+Dua kolom untuk prescreening & form tanpa ujian: kiri `KotakSow` (amber kalau
+tidak disetujui, beserta tulisan tombol yang ditekan dan naskah yang dibacanya)
+· `KartuRingkasan` · `KartuIsianBaku` · keterangan tautan (tertutup); kanan
+`KartuJawaban`. Jenis UJIAN tetap belah form/ujian seperti sebelumnya.
+
+- **Potongannya diekspor dari `IsiJawabanScreening.tsx`** — bukan penampil
+  kedua. Ekspor bawaannya tetap menyusun semuanya berurutan (tab Prescreening
+  di Tinjau hasil).
+- **Soal pilihan menggambar SEMUA opsinya** — jawaban kandidat disorot hijau
+  (benar / tanpa kunci) atau merah (salah), kunci ditandai "kunci". Karena itu
+  `isiJawaban` sekarang memuat `pilihan` dan `agreement.labelTolak`. Pilihan
+  dibaca sebagai daftar (`bacaPilihanJawaban()`): teks gabungan berkoma tidak
+  bisa dipecah balik.
+- **Ringkasan dihitung `ringkasJawaban()`** (murni, `cek:screening`) dari
+  pertanyaan yang SAMA dengan kartunya.
+- **Tautan jawaban kandidat boleh dibuka di tab baru**, hanya http/https
+  (`tautanAman()`). Larangan "tidak ada tautan keluar" tetap berlaku untuk
+  halaman lain aplikasi — tab ini tidak berpindah, antreannya tidak hilang.
+
+#### Pop-up Tinjau hasil psikotes
+
+- Label tab = **nama asli + samaran redup** (`ButirTab.samping`, dari
+  `nama-tes.ts` lewat kode test — route hasil sekarang mengirim `kode`). Tab
+  Prescreening berlencana amber "SoW tidak disetujui"
+  (`prescreeningSowDitolak`, hanya untuk tautan yang memang ber-SoW).
+- Kalimat ipsatif pindah ke kotak hijau muda **di atas** kartunya, tetap per
+  test, tetap menyebut pengecualian CFIT. `ProfilHasil` tidak disentuh.
+- **"Lolos, lanjut tes teknis / interview"** dari `tabSesudahLolosTes`,
+  dihitung server dengan `tahapLamaran()` (pola `tabSesudahLanjut`). Kabarnya
+  tidak lagi menyebut tab "Penjadwalan" yang sudah tidak ada.
+
+**Urutan terbit: `npm run db:deploy` SEBELUM kode ini di-deploy** — halaman
+Progress rekrutmen membaca `tahap_cadangan`.
 
 ### Progress rekrutmen: tab mengikuti urutan proses (22 Agustus 2026)
 
@@ -4746,6 +4886,9 @@ Lima hal yang jangan diubah tanpa membaca ini:
 - **Alasan wajib untuk "Tidak lolos"**, ditahan di layar DAN di server. Yang di
   layar supaya HRD tidak menekan tombolnya lalu menerima penolakan tanpa tahu
   apa yang kurang; yang di server yang benar-benar menjaga.
+- **21 Oktober 2026: "Tidak lolos" membuka jendela kabar** (Email / WhatsApp /
+  Tidak dikabari, aksi `TOLAK_HASIL_TES`) — kalimat di bawah berlaku untuk
+  jalur lama `DECIDE` yang masih dipakai halaman sesi.
 - **"Tidak lolos" MENGIRIM surat penolakan**, dua tombol lain tidak. Ini satu-
   satunya tombol di halaman Progress rekrutmen yang mengirim surat sebagai
   akibat keputusan, dan kalimat di bawah kotak catatan menyebutkannya sebelum

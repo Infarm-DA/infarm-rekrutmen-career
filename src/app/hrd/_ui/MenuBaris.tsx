@@ -35,6 +35,15 @@ export const KELAS_PANEL_MENU =
   'flex flex-col rounded-xl border border-zinc-200 bg-white p-1.5 text-left shadow-lg';
 
 /**
+ * Garis pemisah antar kelompok butir (mockup Oktober 2026: keputusan · rincian
+ * · tindakan tahap). Garis, bukan judul kelompok — menu tiga butir dengan judul
+ * di atas tiap kelompok lebih panjang daripada isinya.
+ */
+export function PemisahMenu() {
+  return <div role="separator" className="mx-1 my-1 h-px bg-zinc-100" />;
+}
+
+/**
  * Butir menu. `bahaya` untuk tindakan yang menggugurkan atau mengirim surat
  * penolakan — tetap dibedakan walau tinggal di dalam menu.
  */

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { IconTutup } from './Icons';
 import { kelasTombol } from './Tombol';
 
@@ -83,9 +83,17 @@ export default function Modal({
    */
   lebar?: boolean;
 }) {
+  const lapisRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     function tekan(e: KeyboardEvent) {
-      if (e.key === 'Escape') tutup();
+      if (e.key !== 'Escape') return;
+      // Hanya jendela PALING ATAS yang ditutup (21 Oktober 2026). Sejak
+      // "Tidak lolos" dibuka di atas jendela Tinjau jawaban / Tinjau hasil,
+      // satu Esc tanpa penjagaan ini menutup keduanya — dan catatan yang
+      // sedang diketik di jendela bawah ikut hilang.
+      const semua = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+      if (semua[semua.length - 1] !== lapisRef.current) return;
+      tutup();
     }
     window.addEventListener('keydown', tekan);
 
@@ -104,6 +112,7 @@ export default function Modal({
 
   return (
     <div
+      ref={lapisRef}
       role="dialog"
       aria-modal="true"
       aria-label={label ?? (typeof judul === 'string' ? judul : undefined)}

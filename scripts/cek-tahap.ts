@@ -38,6 +38,12 @@ import {
   type Tahap,
 } from '../src/lib/tahap';
 import { tabLamaranLabel } from '../src/lib/labels';
+import {
+  bolehCadangan,
+  bolehTidakLolosMassal,
+  pilihTidakLolos,
+  type DasarTidakLolos,
+} from '../src/lib/tidak-lolos';
 
 let lolos = 0;
 let gagal = 0;
@@ -450,6 +456,7 @@ function lam(over: Partial<LamaranUntukTab> & { adaUjian?: boolean } = {}): Lama
   const { adaUjian, ...sisa } = over;
   return {
     status: 'NEW',
+    tahapCadangan: null,
     formKandidat: null,
     ujian: null,
     prescreening: null,
@@ -797,7 +804,7 @@ periksaTab(
   lam({ status: 'LINKED' }),
   'PSIKOTES',
 );
-// Tunda hanya berlaku selama belum ada tautan. Begitu tautannya terbit, yang
+// Tunda (ON_HOLD LAMA, tanpa `tahapCadangan`) hanya berlaku selama belum ada tautan. Begitu tautannya terbit, yang
 // benar adalah tahap tautannya — kalau tidak, orang yang sudah dikirimi form
 // tetap tampil "ditunda" dan tidak pernah ditagih.
 periksaTab(
@@ -1222,7 +1229,7 @@ console.log('\nSatu lamaran hanya masuk satu tab:');
         for (const p of semuaPaket) {
           for (const u of bentukTautan) {
             for (const pre of bentukTautan) {
-              semua.push({ status, formKandidat: s, ujian: u, prescreening: pre, paket: p, sesi });
+              semua.push({ status, tahapCadangan: null, formKandidat: s, ujian: u, prescreening: pre, paket: p, sesi });
             }
           }
         }
@@ -1491,6 +1498,112 @@ sesuai('tiga tab tertutup', TAB_TERTUTUP.length, 3);
     gabungan.length,
     Object.keys(tabLamaranLabel).length,
   );
+}
+
+// ============================================================
+// CADANGAN UMUM & TIDAK LOLOS DI TAB MANA PUN — 21 Oktober 2026
+//
+// Cadangan lewat jalur umum (`tahapCadangan` terisi) menang atas jejak apa
+// pun; ON_HOLD lama tanpa `tahapCadangan` tetap dibaca seperti dulu. Aturan
+// "Tidak lolos" (`tidak-lolos.ts`) dipakai layar DAN server — kalau keduanya
+// berselisih, tombol yang tampil ditolak server tanpa ada yang tahu kenapa.
+// ============================================================
+console.log('\nCadangan umum:');
+periksaTab(
+  'dicadangkan di Interview tidak tetap tergambar di Interview',
+  lam({ status: 'ON_HOLD', tahapCadangan: 'INTERVIEW', sesi: sesiInterview({ interviewAt: BESOK_S }) }),
+  'CADANGAN',
+);
+periksaTab(
+  'dicadangkan di Psikotes selagi linknya hidup',
+  lam({ status: 'ON_HOLD', tahapCadangan: 'PSIKOTES', sesi: sesiBelumMulai }),
+  'CADANGAN',
+);
+periksaTab(
+  'ON_HOLD lama (tanpa tahapCadangan) tetap kalah dari tautan yang terbit',
+  lam({ status: 'ON_HOLD', formKandidat: scr() }),
+  'LOLOS_CV',
+);
+periksaTab('ON_HOLD lama tanpa jejak tetap Cadangan', lam({ status: 'ON_HOLD' }), 'CADANGAN');
+periksaTab(
+  'tidak lolos tetap menang atas cadangan',
+  lam({ status: 'IGNORED', tahapCadangan: 'PSIKOTES', sesi: sesiBelumMulai }),
+  'TIDAK_LOLOS',
+);
+
+console.log('\nTidak lolos di tab mana pun:');
+{
+  const dasar = (over: Partial<DasarTidakLolos>): DasarTidakLolos => ({
+    tab: 'BELUM_SCREENING',
+    keadaan: 'PERLU_TINDAKAN',
+    adaSesi: false,
+    bolehTolakSebelumTes: false,
+    tesSelesai: 0,
+    prescreeningDijawab: false,
+    ujianDijawab: false,
+    ...over,
+  });
+  const jalur = (d: DasarTidakLolos) => {
+    const p = pilihTidakLolos(d);
+    return p.boleh ? `${p.jalur}${p.alasanWajib ? ' (alasan wajib)' : ''}` : 'DITOLAK';
+  };
+  sesuai('Inbox: tutup lamaran, alasan opsional', jalur(dasar({})), 'ABAIKAN');
+  sesuai('Lolos CV belum menjawab: alasan opsional', jalur(dasar({ tab: 'LOLOS_CV', keadaan: 'MENUNGGU_KANDIDAT' })), 'ABAIKAN');
+  sesuai(
+    'Lolos CV sudah menjawab: keputusan tinjauan, alasan wajib',
+    jalur(dasar({ tab: 'LOLOS_CV', keadaan: 'SIAP_DITINJAU', prescreeningDijawab: true })),
+    'TOLAK_PRESCREENING (alasan wajib)',
+  );
+  sesuai('Psikotes belum dikirim link: alasan opsional', jalur(dasar({ tab: 'PSIKOTES', keadaan: 'BELUM_DIKIRIM' })), 'ABAIKAN');
+  sesuai(
+    'Psikotes belum disentuh: batalkan link, alasan wajib',
+    jalur(dasar({ tab: 'PSIKOTES', keadaan: 'MENUNGGU_KANDIDAT', adaSesi: true, bolehTolakSebelumTes: true })),
+    'TOLAK_SEBELUM_TES (alasan wajib)',
+  );
+  sesuai(
+    'Psikotes SEDANG DIKERJAKAN tidak bisa ditolak',
+    jalur(dasar({ tab: 'PSIKOTES', keadaan: 'MENUNGGU_KANDIDAT', adaSesi: true, tesSelesai: 1 })),
+    'DITOLAK',
+  );
+  sesuai(
+    'Psikotes selesai: keputusan hasil, alasan wajib',
+    jalur(dasar({ tab: 'PSIKOTES', keadaan: 'SIAP_DITINJAU', adaSesi: true, tesSelesai: 5 })),
+    'TOLAK_HASIL_TES (alasan wajib)',
+  );
+  for (const tab of ['TES_TEKNIS', 'INTERVIEW', 'HASIL_INTERVIEW', 'OFFERING', 'BERGABUNG'] as const) {
+    sesuai(`${tab}: tutup lamaran, alasan wajib`, jalur(dasar({ tab, keadaan: 'PERLU_TINDAKAN', adaSesi: true })), 'ABAIKAN (alasan wajib)');
+  }
+  sesuai('Cadangan tanpa hasil: alasan opsional', jalur(dasar({ tab: 'CADANGAN', keadaan: 'TERTUTUP' })), 'ABAIKAN');
+  sesuai(
+    'Cadangan dengan hasil: alasan wajib',
+    jalur(dasar({ tab: 'CADANGAN', keadaan: 'TERTUTUP', adaSesi: true, tesSelesai: 2 })),
+    'ABAIKAN (alasan wajib)',
+  );
+  sesuai('Tidak lolos tidak bisa ditolak lagi', jalur(dasar({ tab: 'TIDAK_LOLOS', keadaan: 'TERTUTUP' })), 'DITOLAK');
+  sesuai('Mengundurkan diri tidak bisa ditolak', jalur(dasar({ tab: 'MENGUNDURKAN_DIRI', keadaan: 'TERTUTUP' })), 'DITOLAK');
+
+  // Massal hanya untuk yang belum punya hasil untuk ditinjau.
+  sesuai('massal: Inbox boleh', bolehTidakLolosMassal(dasar({})), true);
+  sesuai('massal: Lolos CV belum menjawab boleh', bolehTidakLolosMassal(dasar({ tab: 'LOLOS_CV', keadaan: 'MENUNGGU_KANDIDAT' })), true);
+  sesuai(
+    'massal: Lolos CV sudah menjawab TIDAK',
+    bolehTidakLolosMassal(dasar({ tab: 'LOLOS_CV', keadaan: 'SIAP_DITINJAU', prescreeningDijawab: true })),
+    false,
+  );
+  sesuai(
+    'massal: Psikotes belum mulai boleh',
+    bolehTidakLolosMassal(dasar({ tab: 'PSIKOTES', keadaan: 'MENUNGGU_KANDIDAT', adaSesi: true, bolehTolakSebelumTes: true })),
+    true,
+  );
+  sesuai(
+    'massal: Psikotes selesai TIDAK',
+    bolehTidakLolosMassal(dasar({ tab: 'PSIKOTES', keadaan: 'SIAP_DITINJAU', adaSesi: true, tesSelesai: 5 })),
+    false,
+  );
+  sesuai('massal: Interview TIDAK', bolehTidakLolosMassal(dasar({ tab: 'INTERVIEW', adaSesi: true })), false);
+
+  sesuai('cadangan boleh di tab perjalanan', bolehCadangan('OFFERING').boleh, true);
+  sesuai('cadangan tidak bisa dua kali', bolehCadangan('CADANGAN').boleh, false);
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

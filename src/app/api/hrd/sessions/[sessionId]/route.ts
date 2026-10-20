@@ -541,6 +541,13 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
          * Alasan internal TIDAK ikut dikirim; lihat catatan di kirimPenolakan().
          */
         if (body.decision === 'REJECTED') {
+          // Tahap gugurnya dicatat pada lamarannya (21 Oktober 2026), sama
+          // dengan "Tidak lolos" dari Progress rekrutmen — tanpa itu baris di
+          // tab Tidak lolos tidak menyebut "gugur di Psikotes".
+          await prisma.application.updateMany({
+            where: { testSessionId: params.sessionId, tahapKeluar: null },
+            data: { tahapKeluar: 'PSIKOTES', keluarPada: new Date(), keluarAlasan: body.note?.trim() || null },
+          });
           const tujuan = await prisma.testSession.findUnique({
             where: { id: params.sessionId },
             select: {
@@ -557,7 +564,6 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
             const email = await kirimPenolakan({
               ke,
               nama: tujuan?.candidate?.fullName ?? null,
-              tahap: 'TEST',
             });
             // Surat yang sengaja dimatikan bukan kegagalan yang perlu dibereskan.
             if (email.terkirim || email.sebab !== 'DIMATIKAN') {

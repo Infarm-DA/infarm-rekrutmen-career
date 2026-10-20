@@ -16,9 +16,9 @@ import KonfirmasiKirim, { type PenerimaSurat } from '../_ui/KonfirmasiKirim';
 import KirimHasilMassal from '../_ui/KirimHasilMassal';
 import PindahLolosCv, { type KandidatPindah } from '../_ui/PindahLolosCv';
 import JendelaKirim, { AntreanWa, type Antrean } from '../_ui/JendelaKirim';
-import JendelaTidakLolos, { JendelaMundur } from '../_ui/JendelaKeluar';
+import JendelaTidakLolos, { JendelaCadangan, JendelaMundur } from '../_ui/JendelaKeluar';
 import { useTahanKeluar } from '../_ui/useTahanKeluar';
-import type { TahapPenolakan } from '@/lib/template-kiriman';
+import type { PilihanTidakLolos } from '@/lib/tidak-lolos';
 import type { ButirAntreanTersimpan } from '@/lib/kiriman';
 import { satuLowonganSaja } from '@/lib/hasil-user';
 import type { BarisJawaban } from '@/lib/screening-tampil';
@@ -52,7 +52,7 @@ import { ChipSaring } from '../_ui/Chip';
 import { KELAS_KARTU } from '../_ui/Kartu';
 import { KELAS_TABEL } from '../_ui/Tabel';
 import { KELAS_ISIAN } from '../_ui/Isian';
-import { KELAS_PANEL_MENU, TombolTitikTiga, kelasButirMenu } from '../_ui/MenuBaris';
+import { KELAS_PANEL_MENU, PemisahMenu, TombolTitikTiga, kelasButirMenu } from '../_ui/MenuBaris';
 
 export type LamaranItem = {
   id: string;
@@ -101,6 +101,23 @@ export type LamaranItem = {
    * "Lanjut ke …" di jendela tinjauan. Dihitung server dengan aturan tab.
    */
   tabSesudahLanjut: TabLamaran | null;
+  /**
+   * Tab tujuan kalau hasil psikotesnya diputuskan "Lolos" (21 Oktober 2026) —
+   * "Lolos, lanjut tes teknis" atau "… interview", menurut pemetaan lowongan.
+   * Dihitung server dengan aturan tab; null kalau belum ada yang bisa diputuskan.
+   */
+  tabSesudahLolosTes: TabLamaran | null;
+  /**
+   * "Tidak lolos" untuk baris ini (21 Oktober 2026): jalurnya, wajib-tidaknya
+   * alasan, atau sebab tidak bisa. Dihitung server dengan `pilihTidakLolos()` —
+   * aturan yang SAMA dengan yang memeriksa permintaannya.
+   */
+  tidakLolos: PilihanTidakLolos;
+  /** Boleh ikut "Tidak lolos" massal — hanya yang belum punya hasil untuk ditinjau. */
+  tidakLolosMassal: boolean;
+  /** Tab tempat dicadangkan lewat jalur umum (21 Oktober 2026), atau null. */
+  tahapCadangan: TabLamaran | null;
+  cadanganAlasan: string | null;
   /**
    * Tab tempat lamaran ini berada, dihitung server lewat `tahapLamaran()`.
    *
@@ -236,7 +253,8 @@ const statusLabel: Record<LamaranItem['status'], { text: string; cls: string }> 
   // Nilai enum di database tetap ON_HOLD; yang diganti tulisan di layarnya
   // (29 Agustus 2026). Mengganti nilai enum Postgres butuh migrasi dan memutus
   // baris lama yang sudah tercatat — dan tidak ada yang didapat dari itu.
-  ON_HOLD: { text: 'Dipertimbangkan', cls: 'bg-amber-100 text-amber-800' },
+  // Cokelat, satu warna dengan Cadangan di mana pun (mockup Oktober 2026).
+  ON_HOLD: { text: 'Cadangan', cls: 'bg-soil-100 text-soil-600' },
   IGNORED: { text: 'Tidak lolos', cls: 'bg-zinc-100 text-zinc-600' },
   MENGUNDURKAN_DIRI: { text: 'Mengundurkan diri', cls: 'bg-zinc-100 text-zinc-600' },
 };
@@ -397,8 +415,6 @@ type Tindakan =
   | 'KIRIM_PRESCREENING'
   | 'TINJAU_PRESCREENING'
   | 'BUKA_KEMBALI_PRE'
-  | 'MUNDUR'
-  | 'BATAL_MUNDUR'
   | 'KIRIM_FORM'
   | 'KIRIM_UJIAN'
   | 'TINJAU_FORM'
@@ -413,10 +429,10 @@ type Tindakan =
   | 'LIHAT_LINK'
   | 'KIRIM_ULANG'
   | 'SESUAIKAN_TES'
-  | 'TUNDA'
-  | 'TIDAK_LOLOS'
-  | 'TOLAK_SEBELUM_TES'
   | 'BUKA_LAGI';
+// Cadangan · Mengundurkan diri · Tidak lolos TIDAK lagi diatur per tab di
+// sini (21 Oktober 2026): ketiganya ada di SETIAP tab, dipilih `tidakLolos`
+// per baris — lihat kelompok keputusan di `tindakanBaris()`.
 
 /**
  * Satu tindakan di kolom Tindakan (mockup Oktober 2026) — lihat
@@ -426,13 +442,19 @@ type Tindakan =
 type ButirTindakan = {
   kunci: string;
   utama: boolean;
-  /** Warna butir saat di menu: Tidak lolos merah, Pertimbangkan cokelat. */
+  /** Warna butir saat di menu: Tidak lolos merah. */
   nada: 'biasa' | 'bahaya' | 'cadangan';
+  /**
+   * Kelompok di menu ⋯ (21 Oktober 2026, mockup `LolosCV`): keputusan
+   * (Cadangan · Mengundurkan diri · Tidak lolos) | rincian (Rincian lamaran ·
+   * Ubah data & posisi) | tindakan tahap. Dipisah garis, urutan itu.
+   */
+  grup: 'keputusan' | 'rincian' | 'lain';
   gambar: (kelas: string) => React.ReactNode;
 };
 
 const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
-  BELUM_SCREENING: ['LOLOS_CV', 'TIDAK_LOLOS', 'TUNDA', 'MUNDUR'],
+  BELUM_SCREENING: ['LOLOS_CV'],
   /**
    * **20 OKTOBER 2026 — tab ini sekarang tahap PRESCREENING + SoW** (keputusan
    * HRD, `docs/keputusan-alur-ui-2026-10.md` bagian 4). Tombol kirim link
@@ -464,8 +486,6 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
     'KIRIM_PRESCREENING',
     'TINJAU_PRESCREENING',
     'BUKA_KEMBALI_PRE',
-    'TIDAK_LOLOS',
-    'MUNDUR',
     'BUKA_LAGI',
   ],
   /**
@@ -518,9 +538,6 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
     'LIHAT_LINK',
     'KIRIM_ULANG',
     'SESUAIKAN_TES',
-    'TIDAK_LOLOS',
-    'TOLAK_SEBELUM_TES',
-    'MUNDUR',
   ],
   /**
    * Tab TES TEKNIS — TOMBOL KIRIM & TINJAUNYA MENYUSUL di langkah 2 & 3.
@@ -539,7 +556,7 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
   // dan form kandidat sekarang baru berangkat bersama undangan interview — jadi
   // di tab ini tautannya belum ada sama sekali. Yang menggantikannya
   // 'TINJAU_HASIL', yang memang memuat semuanya.
-  TES_TEKNIS: ['KIRIM_UJIAN', 'TINJAU_HASIL', 'BUKA_SESI', 'MUNDUR'],
+  TES_TEKNIS: ['KIRIM_UJIAN', 'TINJAU_HASIL', 'BUKA_SESI'],
   /**
    * Tab INTERVIEW punya SATU tombol pengiriman, bukan dua (29 Agustus 2026).
    *
@@ -562,11 +579,11 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
    * tanpa sesi — lowongannya tanpa psikotes, jadi tahap itu dilewati otomatis.
    * Tombolnya "Atur jadwal & kirim"; sesinya dibuat saat jadwal disimpan.
    */
-  INTERVIEW: ['ATUR_JADWAL', 'INTERVIEW_LANGSUNG', 'WA_INTERVIEW', 'TINJAU_HASIL', 'BUKA_SESI', 'MUNDUR'],
-  HASIL_INTERVIEW: ['TINJAU_HASIL', 'BUKA_SESI', 'MUNDUR'],
-  OFFERING: ['TINJAU_HASIL', 'BUKA_SESI', 'MUNDUR'],
+  INTERVIEW: ['ATUR_JADWAL', 'INTERVIEW_LANGSUNG', 'WA_INTERVIEW', 'TINJAU_HASIL', 'BUKA_SESI'],
+  HASIL_INTERVIEW: ['TINJAU_HASIL', 'BUKA_SESI'],
+  OFFERING: ['TINJAU_HASIL', 'BUKA_SESI'],
   BERGABUNG: ['TINJAU_HASIL', 'BUKA_SESI'],
-  MENGUNDURKAN_DIRI: ['BATAL_MUNDUR', 'TINJAU_HASIL', 'BUKA_SESI'],
+  MENGUNDURKAN_DIRI: ['TINJAU_HASIL', 'BUKA_SESI'],
   /**
    * Cadangan belum tertutup: yang ditahan bisa dipanggil kembali.
    *
@@ -577,11 +594,11 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
    * "Tandai lolos CV" cuma muncul untuk yang berstatus NEW/ON_HOLD, dan
    * "Buat link tes" tidak pernah muncul untuk yang belum lolos CV.
    */
-  CADANGAN: ['LOLOS_CV', 'BUAT_LINK', 'TINJAU_HASIL', 'BUKA_SESI', 'TIDAK_LOLOS', 'MUNDUR', 'BUKA_LAGI'],
+  CADANGAN: ['LOLOS_CV', 'BUAT_LINK', 'TINJAU_HASIL', 'BUKA_SESI'],
   // 'BUKA_SESI' tetap ada walau tab ini sudah tertutup: yang gugur setelah tes
   // tidak punya tombol lain sama sekali, dan pertanyaan "kenapa orang ini
   // tidak dilanjutkan" justru paling sering datang setelah lamarannya ditutup.
-  TIDAK_LOLOS: ['TINJAU_HASIL', 'BUKA_SESI', 'BUKA_LAGI'],
+  TIDAK_LOLOS: ['TINJAU_HASIL', 'BUKA_SESI'],
 };
 
 /**
@@ -606,6 +623,7 @@ const MASSAL_TAB: Record<
     | 'KIRIM_PRESCREENING'
   )[]
 > = {
+  // 'TUNDA' = "Cadangan" massal sejak 21 Oktober 2026 (aksi CADANGAN).
   BELUM_SCREENING: ['LOLOS_CV', 'TUNDA', 'TIDAK_LOLOS'],
   // Kirim form screening massal — lewat EMAIL. WhatsApp tetap satu per satu,
   // karena tombol kirim terakhirnya ditekan manusia.
@@ -1023,7 +1041,6 @@ export default function LamaranList({
   const [tolakFor, setTolakFor] = useState<string | null>(null);
   const [alasan, setAlasan] = useState<string>(ALASAN[0]);
   const [alasanLain, setAlasanLain] = useState('');
-  const [tundaFor, setTundaFor] = useState<string | null>(null);
   /**
    * Jendela "Rincian lamaran": lamaran mana yang sedang dibuka.
    *
@@ -1062,7 +1079,6 @@ export default function LamaranList({
    */
   const [lolosMassalFor, setLolosMassalFor] = useState<string[] | null>(null);
   const [lolosMassalPosisi, setLolosMassalPosisi] = useState<string>('');
-  const [catatanTunda, setCatatanTunda] = useState('');
   const [waFor, setWaFor] = useState<string | null>(null);
   const [waHari, setWaHari] = useState(7);
   /**
@@ -1299,7 +1315,8 @@ export default function LamaranList({
       utama: boolean,
       gambar: (kelas: string) => React.ReactNode,
       nada: ButirTindakan['nada'] = 'biasa',
-    ) => daftar.push({ kunci, utama, nada, gambar });
+      grup: ButirTindakan['grup'] = 'lain',
+    ) => daftar.push({ kunci, utama, nada, grup, gambar });
 
     /* Tulisan tindakan utama mengikuti tabnya, bukan satu kata "Buka sesinya"
        untuk tujuh keadaan yang berbeda: tombol yang tidak menyebut apa yang
@@ -1495,14 +1512,20 @@ export default function LamaranList({
        langkah di antaranya. */
     /* "Lolos CV" membuka pop-up Pindahkan (20 Oktober 2026) — komponen yang
        SAMA dengan tindakan massal. Tidak mengirim apa pun. */
-    if (bolehDiTab('LOLOS_CV') && (it.status === 'NEW' || it.status === 'ON_HOLD')) {
+    // Dari Cadangan hanya yang dicadangkan DI TAHAP CV ("Pertimbangkan" lama,
+    // atau cadangan umum dari Inbox). Yang dicadangkan sesudahnya kembali lewat
+    // "Batalkan cadangan" — menandainya lolos CV melempar orangnya mundur.
+    if (
+      bolehDiTab('LOLOS_CV') &&
+      (it.status === 'NEW' ||
+        (it.status === 'ON_HOLD' && (it.tahapCadangan === null || it.tahapCadangan === 'BELUM_SCREENING')))
+    ) {
       tambah('LOLOS_CV', true, (kelas) => (
         <button
           onClick={() => {
             setPindahFor([it.id]);
             setOpenFor(null);
             setTolakFor(null);
-            setTundaFor(null);
             setWaFor(null);
           }}
           disabled={sedang}
@@ -1533,7 +1556,6 @@ export default function LamaranList({
             setWaHasil(null);
             setOpenFor(null);
             setTolakFor(null);
-            setTundaFor(null);
           }}
           disabled={sedang}
           className={kelas}
@@ -1552,7 +1574,6 @@ export default function LamaranList({
             setInterviewLangsungFor(it.id);
             setOpenFor(null);
             setTolakFor(null);
-            setTundaFor(null);
             setWaFor(null);
           }}
           disabled={sedang}
@@ -1605,96 +1626,148 @@ export default function LamaranList({
         </button>
       ));
     }
-    /* Tunda hanya ditawarkan pada lamaran yang belum diputuskan. Menawarkannya
-       lagi pada yang SUDAH ditunda tidak berarti apa-apa, dan pada yang sudah
-       tidak lolos justru membingungkan. Cokelat: satu warna dengan Cadangan. */
-    if (bolehDiTab('TUNDA') && it.status === 'NEW') {
+    /* "Batalkan lolos CV" — tindakan tahap, bukan keputusan; tetap di grup
+       bawah. Dulu tombol yang sama juga "Batalkan pertimbangkan" dan "Buka
+       lagi"; keduanya sekarang di kelompok keputusan di bawah. */
+    if (bolehDiTab('BUKA_LAGI') && it.status === 'LOLOS_CV') {
+      tambah('BUKA_LAGI', false, (kelas) => (
+        <button onClick={() => act(it.id, { action: 'BUKA_LAGI' })} disabled={sedang} className={kelas}>
+          Batalkan lolos CV
+        </button>
+      ));
+    }
+
+    /**
+     * KELOMPOK KEPUTUSAN — di SETIAP tab (21 Oktober 2026, keputusan HRD
+     * bagian 7, mockup `LolosCV`): Cadangan · Mengundurkan diri · Tidak lolos.
+     * Di tab tertutup ketiganya berganti jadi pembatalnya masing-masing.
+     *
+     * Tidak lolos yang tidak berlaku TETAP TAMPIL, mati, beserta sebabnya
+     * ("sedang mengerjakan psikotes") — aturan yang sama dengan tombol hapus
+     * lowongan: penolakannya sendiri yang perlu dibaca.
+     */
+    const bolehCadang = it.tab !== 'CADANGAN' && it.tab !== 'TIDAK_LOLOS' && it.tab !== 'MENGUNDURKAN_DIRI';
+    if (bolehCadang) {
       tambah(
-        'TUNDA',
+        'CADANGAN',
         false,
         (kelas) => (
           <button
-            onClick={() => {
-              setTundaFor(tundaFor === it.id ? null : it.id);
-              setCatatanTunda('');
-              setOpenFor(null);
-              setTolakFor(null);
-            }}
+            onClick={() => setCadanganFor(it)}
             disabled={sedang}
             className={kelas}
           >
-            Pertimbangkan
+            Cadangan
           </button>
         ),
-        'cadangan',
+        'biasa',
+        'keputusan',
+      );
+    } else if (it.tab === 'CADANGAN' && it.status === 'ON_HOLD') {
+      tambah(
+        'BATAL_CADANGAN',
+        false,
+        (kelas) => (
+          <button onClick={() => act(it.id, { action: 'BATAL_CADANGAN' })} disabled={sedang} className={kelas}>
+            Batalkan cadangan
+          </button>
+        ),
+        'biasa',
+        'keputusan',
       );
     }
-    /* Lolos CV ikut (22 September 2026): HRD bisa menggugurkan orang yang
-       diseleksi di luar aplikasi sebelum psikotes. Yang di tab Psikotes lewat
-       jalurnya sendiri — link tesnya ikut dibatalkan. */
-    /* Tidak lolos lewat jendela kabar (20 Oktober 2026, bagian 7). Di Lolos CV
-       yang sudah MENJAWAB diputuskan di jendela Tinjau jawaban — di sana ada
-       jawabannya untuk dibaca dulu. */
-    const bolehTolakTanpaSesi =
-      bolehDiTab('TIDAK_LOLOS') &&
-      !it.testSessionId &&
-      (it.status === 'NEW' || it.status === 'ON_HOLD' || it.status === 'LOLOS_CV') &&
-      !(it.tab === 'LOLOS_CV' && it.keadaan === 'SIAP_DITINJAU');
-    if (bolehTolakTanpaSesi || (bolehDiTab('TOLAK_SEBELUM_TES') && it.bolehTolakSebelumTes)) {
+    if (it.status === 'MENGUNDURKAN_DIRI') {
+      tambah(
+        'BATAL_MUNDUR',
+        false,
+        (kelas) => (
+          <button onClick={() => act(it.id, { action: 'BATAL_MUNDUR' })} disabled={sedang} className={kelas}>
+            Batalkan mengundurkan diri
+          </button>
+        ),
+        'biasa',
+        'keputusan',
+      );
+    } else if (it.status !== 'IGNORED' && it.tab !== 'TIDAK_LOLOS') {
+      tambah(
+        'MUNDUR',
+        false,
+        (kelas) => (
+          <button onClick={() => setMundurFor(it)} disabled={sedang} className={kelas}>
+            Mengundurkan diri
+          </button>
+        ),
+        'biasa',
+        'keputusan',
+      );
+    }
+    if (it.status === 'IGNORED') {
+      tambah(
+        'BUKA_LAGI_TOLAK',
+        false,
+        (kelas) => (
+          <button onClick={() => act(it.id, { action: 'BUKA_LAGI' })} disabled={sedang} className={kelas}>
+            Buka lagi
+          </button>
+        ),
+        'biasa',
+        'keputusan',
+      );
+    } else if (it.tab !== 'TIDAK_LOLOS' && it.tab !== 'MENGUNDURKAN_DIRI') {
+      const p = it.tidakLolos;
       tambah(
         'TIDAK_LOLOS',
         false,
-        (kelas) => (
-          <button
-            onClick={() =>
-              setKeluarFor({
-                ids: [it.id],
-                tahap:
-                  it.tab === 'LOLOS_CV' || it.tab === 'PSIKOTES' ? it.tab : 'BELUM_SCREENING',
-              })
-            }
-            disabled={sedang}
-            className={kelas}
-          >
-            Tidak lolos
-          </button>
-        ),
+        (kelas) =>
+          p.boleh ? (
+            <button
+              onClick={() => setKeluarFor({ ids: [it.id], tahap: it.tab })}
+              disabled={sedang}
+              className={kelas}
+            >
+              Tidak lolos
+            </button>
+          ) : (
+            <button disabled title={p.sebab} className={kelas}>
+              Tidak lolos
+              <span className="mt-0.5 block text-label font-normal text-tinta-redup">{p.sebab}</span>
+            </button>
+          ),
         'bahaya',
+        'keputusan',
       );
     }
-    /* Mengundurkan diri — di setiap tahap perjalanan (20 Oktober 2026). */
-    if (bolehDiTab('MUNDUR') && it.status !== 'IGNORED' && it.status !== 'MENGUNDURKAN_DIRI') {
-      tambah('MUNDUR', false, (kelas) => (
-        <button onClick={() => setMundurFor(it)} disabled={sedang} className={kelas}>
-          Mengundurkan diri
+
+    /* KELOMPOK RINCIAN — dulu tombol kecil di sel tanggal dan di dalam jendela
+       Rincian. Keduanya tetap ada; menu ini menambah jalan, bukan memindahkan. */
+    tambah(
+      'RINCIAN',
+      false,
+      (kelas) => (
+        <button onClick={() => setRincianFor(it.id)} className={kelas}>
+          Rincian lamaran
         </button>
-      ));
-    }
-    if (bolehDiTab('BATAL_MUNDUR') && it.status === 'MENGUNDURKAN_DIRI') {
-      tambah('BATAL_MUNDUR', false, (kelas) => (
-        <button onClick={() => act(it.id, { action: 'BATAL_MUNDUR' })} disabled={sedang} className={kelas}>
-          Batalkan mengundurkan diri
-        </button>
-      ));
-    }
-    if (
-      bolehDiTab('BUKA_LAGI') &&
-      (it.status === 'IGNORED' || it.status === 'ON_HOLD' || it.status === 'LOLOS_CV')
-    ) {
-      tambah('BUKA_LAGI', false, (kelas) => (
+      ),
+      'biasa',
+      'rincian',
+    );
+    tambah(
+      'UBAH_DATA',
+      false,
+      (kelas) => (
         <button
-          onClick={() => act(it.id, { action: 'BUKA_LAGI' })}
-          disabled={sedang}
+          onClick={() => {
+            setRincianFor(it.id);
+            setSunting(true);
+          }}
           className={kelas}
         >
-          {it.status === 'ON_HOLD'
-            ? 'Batalkan pertimbangkan'
-            : it.status === 'LOLOS_CV'
-              ? 'Batalkan lolos CV'
-              : 'Buka lagi'}
+          Ubah data &amp; posisi
         </button>
-      ));
-    }
+      ),
+      'biasa',
+      'rincian',
+    );
 
     return daftar;
   }
@@ -1784,9 +1857,16 @@ export default function LamaranList({
   /** Jendela kirim prescreening / link psikotes (20 Oktober 2026). */
   const [kirimFor, setKirimFor] = useState<{ jenis: 'PRESCREENING' | 'PSIKOTES'; ids: string[] } | null>(null);
   /** Jendela Tidak lolos dengan pilihan kabar (20 Oktober 2026). */
-  const [keluarFor, setKeluarFor] = useState<{ ids: string[]; tahap: TahapPenolakan } | null>(null);
+  /**
+   * `alasanAwal` = catatan yang sudah diketik di jendela Tinjau jawaban /
+   * Tinjau hasil (21 Oktober 2026), yang membuka jendela ini dari dalamnya —
+   * dan ikut ditutup begitu penolakannya tercatat.
+   */
+  const [keluarFor, setKeluarFor] = useState<{ ids: string[]; tahap: TabLamaran; alasanAwal?: string } | null>(null);
   /** Jendela Mengundurkan diri. */
   const [mundurFor, setMundurFor] = useState<LamaranItem | null>(null);
+  /** Jendela Cadangan — di tahap mana pun (21 Oktober 2026). */
+  const [cadanganFor, setCadanganFor] = useState<LamaranItem | null>(null);
   /**
    * Antrean WhatsApp — disimpan DI SINI, bukan di jendelanya: menutup jendela
    * tidak menghilangkan antrean (keputusan HRD bagian 6). Tautannya sudah terbit
@@ -2822,13 +2902,13 @@ export default function LamaranList({
                     onClick={() =>
                       massal(
                         terpilih.map((i) => i.id),
-                        { action: 'TUNDA' },
-                        (n) => `${n} lamaran ditandai Pertimbangkan.`,
+                        { action: 'CADANGAN' },
+                        (n) => `${n} lamaran dijadikan cadangan. Tidak ada surat yang dikirim.`,
                       )
                     }
                     className={kelasTombol('cadangan', 'kecil')}
                   >
-                    Pertimbangkan
+                    Cadangan
                   </button>
                 )}
 
@@ -2839,13 +2919,9 @@ export default function LamaranList({
                 {MASSAL_TAB[tab].includes('TIDAK_LOLOS') && (
                   <button
                     onClick={() => {
-                      const ditolak = terpilih.filter((i) =>
-                        tab === 'LOLOS_CV'
-                          ? i.keadaan === 'SIAP_DITINJAU'
-                          : tab === 'PSIKOTES'
-                            ? Boolean(i.testSessionId) && !i.bolehTolakSebelumTes
-                            : false,
-                      );
+                      // Aturan yang SAMA dengan server (`bolehTidakLolosMassal()`),
+                      // dihitung per baris di `page.tsx`.
+                      const ditolak = terpilih.filter((i) => !i.tidakLolosMassal);
                       if (ditolak.length > 0) {
                         setError(
                           `Tidak lolos massal hanya untuk yang belum punya hasil. Tinjau dulu: ${ditolak
@@ -2855,10 +2931,7 @@ export default function LamaranList({
                         return;
                       }
                       setError(null);
-                      setKeluarFor({
-                        ids: terpilih.map((i) => i.id),
-                        tahap: tab === 'LOLOS_CV' || tab === 'PSIKOTES' ? tab : 'BELUM_SCREENING',
-                      });
+                      setKeluarFor({ ids: terpilih.map((i) => i.id), tahap: tab });
                     }}
                     className={kelasTombol('bahayaGaris', 'kecil')}
                   >
@@ -3262,7 +3335,6 @@ export default function LamaranList({
          * pun keterangan tambahan yang didapat.
          */
         const adaPanel =
-          tundaFor === it.id ||
           tolakFor === it.id ||
           waFor === it.id ||
           // Syaratnya disalin PERSIS dari kedua panelnya, termasuk `!link`.
@@ -3394,6 +3466,15 @@ export default function LamaranList({
                      * dengan nama tabnya sendiri, dan yang membacanya berhenti
                      * memercayai keduanya. Hal yang sama di tab Cadangan.
                      */
+                    // Cadangan umum (21 Oktober 2026): tahap tempat ia ditahan,
+                    // beserta alasannya kalau ada — dicatat server.
+                    if (it.tab === 'CADANGAN' && it.status === 'ON_HOLD' && it.tahapCadangan) {
+                      return (
+                        <span title={it.cadanganAlasan ?? undefined}>
+                          <Pil text={`dicadangkan di ${tabLamaranLabel[it.tahapCadangan].text}`} cls="bg-soil-100 text-soil-600" />
+                        </span>
+                      );
+                    }
                     if ((it.tab === 'TIDAK_LOLOS' || it.tab === 'CADANGAN') && it.tahapKeluar) {
                       return <Pil text={`gugur di ${tabLamaranLabel[it.tahapKeluar].text}`} cls="bg-zinc-100 text-zinc-600" />;
                     }
@@ -3597,54 +3678,6 @@ export default function LamaranList({
             {adaPanel && (
             <tr>
               <td colSpan={KOLOM_TABEL} className={`${KELAS_TABEL.sel} px-4 pt-0`}>
-
-            {tundaFor === it.id && (
-              <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
-                <label
-                  className="mb-1 block text-isi font-medium text-amber-900"
-                  htmlFor={`tunda-${it.id}`}
-                >
-                  Kenapa dipertimbangkan dulu?{' '}
-                  <span className="font-normal text-amber-700">(boleh kosong)</span>
-                </label>
-                <input
-                  id={`tunda-${it.id}`}
-                  value={catatanTunda}
-                  onChange={(e) => setCatatanTunda(e.target.value)}
-                  placeholder="mis. menunggu pembanding, atau menunggu konfirmasi user"
-                  className={`${KELAS_ISIAN} w-full sm:max-w-md`}
-                />
-                <p className="mt-2 text-meta text-amber-800">
-                  Pelamar <strong>tidak</strong> menerima surat apa pun. Lamarannya pindah ke tab{' '}
-                  <strong>Cadangan</strong> dan tetap bisa dilanjutkan kapan pun, jadi tidak
-                  hilang dari perhatian.
-                </p>
-
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <button
-                    onClick={async () => {
-                      const out = await act(it.id, {
-                        action: 'TUNDA',
-                        note: catatanTunda.trim() || undefined,
-                      });
-                      if (!out) return;
-                      setTundaFor(null);
-                      setNotice('Lamaran ditandai Pertimbangkan. Tidak ada surat yang dikirim.');
-                    }}
-                    disabled={sedang}
-                    className={kelasTombol('cadangan', 'sedang')}
-                  >
-                    {sedang ? 'Menyimpan…' : 'Tandai pertimbangkan'}
-                  </button>
-                  <button
-                    onClick={() => setTundaFor(null)}
-                    className={kelasTombol('sekunder', 'sedang')}
-                  >
-                    Batal
-                  </button>
-                </div>
-              </div>
-            )}
 
             {/* Panel tolak di baris DIGANTI jendela Tidak lolos berpilihan kabar (20 Oktober 2026). */}
 
@@ -4097,6 +4130,11 @@ export default function LamaranList({
               // keluar layar pada kolom terakhir. Lebar 210px seperti mockup.
               left: Math.max(8, menuFor.x - 210),
               width: 210,
+              // Sejak menunya punya tiga kelompok (21 Oktober 2026) ia bisa lebih
+              // tinggi daripada sisa layar di bawah baris terakhir — bergulir di
+              // dalam, bukan terpotong di tepi layar.
+              maxHeight: `calc(100vh - ${menuFor.y + 8}px)`,
+              overflowY: 'auto',
               zIndex: 50,
             }}
             className={KELAS_PANEL_MENU}
@@ -4104,9 +4142,20 @@ export default function LamaranList({
             {/* Hanya yang TIDAK naik ke baris — tombol utama sudah ada di
                 sebelah ⋯, dan menampilkannya dua kali membuat orang mengira
                 keduanya berbeda. */}
-            {pisahTindakan(it).lain.map((b) => (
-              <Fragment key={b.kunci}>{b.gambar(kelasButirMenu(b.nada))}</Fragment>
-            ))}
+            {/* Tiga kelompok, dipisah garis (mockup `LolosCV`, 21 Oktober
+                2026): keputusan · rincian · tindakan tahap. Kelompok yang
+                kosong tidak menyisakan garis. */}
+            {(['keputusan', 'rincian', 'lain'] as const)
+              .map((g) => pisahTindakan(it).lain.filter((b) => b.grup === g))
+              .filter((isi) => isi.length > 0)
+              .map((isi, i) => (
+                <Fragment key={isi[0].grup}>
+                  {i > 0 && <PemisahMenu />}
+                  {isi.map((b) => (
+                    <Fragment key={b.kunci}>{b.gambar(kelasButirMenu(b.nada))}</Fragment>
+                  ))}
+                </Fragment>
+              ))}
           </div>
         );
       })()}
@@ -4374,6 +4423,14 @@ export default function LamaranList({
                 setNotice(kabar);
                 router.refresh();
               }}
+              // "Tidak lolos" atas jawaban prescreening lewat jendela kabar
+              // (21 Oktober 2026) — jendela ini tetap terbuka di belakangnya,
+              // dan ikut ditutup begitu penolakannya tercatat.
+              tidakLolos={(() => {
+                const it = items.find((i) => i.prescreening?.id === tinjauFor);
+                if (!it || !it.tidakLolos.boleh || it.tidakLolos.jalur !== 'TOLAK_PRESCREENING') return undefined;
+                return (catatan: string) => setKeluarFor({ ids: [it.id], tahap: it.tab, alasanAwal: catatan });
+              })()}
             />
           ) : (
             <p className="m-5 text-isi text-zinc-500">Membaca jawabannya…</p>
@@ -4415,6 +4472,19 @@ export default function LamaranList({
               bacaSaja={
                 hasilTab !== null && hasilTab !== 'PSIKOTES' && hasilTab !== 'TES_TEKNIS'
               }
+              /* Tujuan "Lolos" dan jalur "Tidak lolos" (21 Oktober 2026) — keduanya
+                 dihitung server per baris (`tabSesudahLolosTes`, `tidakLolos`).
+                 Tidak lolos membuka jendela kabar di atas jendela ini; yang
+                 jalurnya tidak boleh tetap memakai jalur lama (DECIDE). */
+              tujuanLolos={(() => {
+                const it = items.find((i) => i.testSessionId === hasilFor);
+                return it?.tabSesudahLolosTes ? tabLamaranLabel[it.tabSesudahLolosTes].text : undefined;
+              })()}
+              tidakLolos={(() => {
+                const it = items.find((i) => i.testSessionId === hasilFor);
+                if (!it || !it.tidakLolos.boleh) return undefined;
+                return (catatan: string) => setKeluarFor({ ids: [it.id], tahap: it.tab, alasanAwal: catatan });
+              })()}
               tutup={() => setHasilFor(null)}
               selesai={(kabar) => {
                 setHasilFor(null);
@@ -4537,14 +4607,25 @@ export default function LamaranList({
               id: i.id,
               nama: i.applicantName ?? i.applicantEmail,
               email: i.applicantEmail,
-              aksi: i.testSessionId ? ('TOLAK_SEBELUM_TES' as const) : ('ABAIKAN' as const),
+              // Jalurnya dihitung server per baris (`pilihTidakLolos()`) dan
+              // diperiksa ulang saat dikirim. Yang tidak boleh sudah disaring
+              // pemanggil; `ABAIKAN` di sini cuma pengisi tipe.
+              aksi: i.tidakLolos.boleh ? i.tidakLolos.jalur : ('ABAIKAN' as const),
             }))}
           tahap={keluarFor.tahap}
-          alasanWajib={keluarFor.tahap !== 'BELUM_SCREENING' && keluarFor.ids.some((id) => items.find((i) => i.id === id)?.testSessionId)}
+          alasanWajib={keluarFor.ids.some((id) => {
+            const p = items.find((i) => i.id === id)?.tidakLolos;
+            return p?.boleh === true && p.alasanWajib;
+          })}
+          alasanAwal={keluarFor.alasanAwal}
           penolakanMenyala={penolakanMenyala}
           tutup={() => setKeluarFor(null)}
           selesai={(kabar, gagal) => {
             setKeluarFor(null);
+            // Kalau dibuka dari jendela tinjauan, jendela itu ikut ditutup —
+            // keputusannya sudah diambil di sini.
+            setTinjauFor(null);
+            setHasilFor(null);
             setPilih([]);
             setNotice(kabar);
             setError(gagal.length > 0 ? `${gagal.length} gagal — ${gagal.join(' · ')}` : null);
@@ -4553,6 +4634,20 @@ export default function LamaranList({
           onAntrean={(a) => {
             setAntrean(a);
             setAntreanTerbuka(true);
+          }}
+        />
+      )}
+
+      {/* ------------------- Jendela Cadangan (tahap mana pun) */}
+      {cadanganFor && (
+        <JendelaCadangan
+          kandidat={{ id: cadanganFor.id, nama: cadanganFor.applicantName ?? cadanganFor.applicantEmail }}
+          tahap={cadanganFor.tab}
+          tutup={() => setCadanganFor(null)}
+          selesai={(kabar) => {
+            setCadanganFor(null);
+            setNotice(kabar);
+            router.refresh();
           }}
         />
       )}

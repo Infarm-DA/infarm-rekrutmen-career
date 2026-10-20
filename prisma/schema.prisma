@@ -2339,6 +2339,24 @@ model Application {
   keluarAlasan        String?            @map("keluar_alasan")
   statusSebelumMundur ApplicationStatus? @map("status_sebelum_mundur")
 
+  // ----------------------------------------------------------------
+  // Cadangan di tahap mana pun (21 Oktober 2026).
+  //
+  // Status ON_HOLD tidak lagi berarti "ditahan di tahap CV" saja: ia menang
+  // atas jejak sesi/tautan (sama seperti MENGUNDURKAN_DIRI), dan tahap tempat
+  // orangnya dicadangkan dicatat di `tahapCadangan`. Status sebelumnya
+  // disimpan supaya "Batalkan cadangan" mengembalikannya persis ke tempat
+  // semula — tautan yang masih hidup tidak pernah disentuh.
+  //
+  // Kolom TERSENDIRI, bukan menumpang `statusSebelumMundur`: orang yang
+  // dicadangkan lalu mengundurkan diri menimpa kolom itu, dan pembatalannya
+  // berikutnya tidak lagi tahu ke mana orangnya harus kembali.
+  // ----------------------------------------------------------------
+  statusSebelumCadangan ApplicationStatus? @map("status_sebelum_cadangan")
+  tahapCadangan         String?            @map("tahap_cadangan")
+  cadanganPada          DateTime?          @map("cadangan_pada")
+  cadanganAlasan        String?            @map("cadangan_alasan")
+
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 

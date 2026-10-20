@@ -76,6 +76,7 @@ export default async function HrdDashboardPage() {
     prisma.application.findMany({
       select: {
         status: true,
+        tahapCadangan: true,
         positionId: true,
         // Bentuk yang sama dengan `bacaCorongRingkas()` (20 Oktober 2026):
         // terbaru dulu, beberapa sekaligus supaya ketiga jenis tautan terbaca.

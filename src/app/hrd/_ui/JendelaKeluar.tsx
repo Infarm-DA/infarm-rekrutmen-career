@@ -9,7 +9,9 @@ import { KELAS_ISIAN } from './Isian';
 import { PesanPerLowongan, type Antrean, type ButirAntrean, type LowonganKirim } from './JendelaKirim';
 import { useTahanKeluar } from './useTahanKeluar';
 import { tabLamaranLabel } from '@/lib/labels';
-import { BATAS_EMAIL_SEKALI, pesanBatasEmail, type TahapPenolakan } from '@/lib/template-kiriman';
+import { BATAS_EMAIL_SEKALI, pesanBatasEmail } from '@/lib/template-kiriman';
+import type { TabLamaran } from '@/lib/tahap';
+import type { JalurTidakLolos } from '@/lib/tidak-lolos';
 
 /**
  * Tidak lolos — 1 atau banyak kandidat (20 Oktober 2026, keputusan HRD
@@ -19,11 +21,14 @@ import { BATAS_EMAIL_SEKALI, pesanBatasEmail, type TahapPenolakan } from '@/lib/
  *   (`alasanWajib`). Server menjaganya juga.
  * - **Kabar**: Email (tercatat terkirim/gagal) · WhatsApp (antrean yang dibuka
  *   HRD sendiri) · Tidak dikabari (hanya dicatat).
- * - **Template penolakan per tahap**, per lowongan, dengan template umum.
+ * - **Template penolakan SATU bunyi di tahap mana pun** (21 Oktober 2026),
+ *   per lowongan, dengan template umum.
  * - Tahap tempat orangnya gugur dicatat server (`tahapKeluar`).
  *
- * Satu permintaan per kandidat lewat route lamaran yang sudah ada (`ABAIKAN`
- * atau `TOLAK_SEBELUM_TES`), berurutan — yang gagal disebut namanya.
+ * Satu permintaan per kandidat lewat route lamaran, berurutan — yang gagal
+ * disebut namanya. Aksinya dipilih `pilihTidakLolos()` (`tidak-lolos.ts`)
+ * per kandidat oleh pemanggil, dan server memeriksanya ulang dengan aturan
+ * yang sama (21 Oktober 2026).
  *
  * Sengaja TIDAK digabung ke `JendelaKirim` (keputusan HRD 20 Oktober 2026):
  * alasan, "Tidak dikabari", dan tahap gugur hanya ada di sini. Yang memang sama
@@ -33,8 +38,8 @@ export type KandidatKeluar = {
   id: string;
   nama: string;
   email: string;
-  /** `TOLAK_SEBELUM_TES` untuk yang sudah punya link psikotes tapi belum mulai. */
-  aksi: 'ABAIKAN' | 'TOLAK_SEBELUM_TES';
+  /** Dari `pilihTidakLolos()` — server memeriksanya ulang. */
+  aksi: JalurTidakLolos;
 };
 
 const labelBagian = 'text-label font-semibold uppercase tracking-label text-soil';
@@ -43,14 +48,21 @@ export default function JendelaTidakLolos({
   kandidat,
   tahap,
   alasanWajib,
+  alasanAwal,
   penolakanMenyala,
   tutup,
   selesai,
   onAntrean,
 }: {
   kandidat: KandidatKeluar[];
-  tahap: TahapPenolakan;
+  /** Tab tempat kandidatnya sekarang — jadi "gugur di …". */
+  tahap: TabLamaran;
   alasanWajib: boolean;
+  /**
+   * Catatan yang sudah diketik di jendela tinjauan (Tinjau jawaban / Tinjau
+   * hasil) — supaya tidak diketik dua kali.
+   */
+  alasanAwal?: string;
   /** Surat penolakan dinyalakan lewat env — kalau mati, "Email" hanya mencatat. */
   penolakanMenyala: boolean;
   tutup: () => void;
@@ -58,7 +70,7 @@ export default function JendelaTidakLolos({
   onAntrean: (a: Antrean) => void;
 }) {
   const [kabar, setKabar] = useState<'EMAIL' | 'WHATSAPP' | 'TIDAK'>(penolakanMenyala ? 'EMAIL' : 'TIDAK');
-  const [alasan, setAlasan] = useState('');
+  const [alasan, setAlasan] = useState(alasanAwal ?? '');
   const [lowongan, setLowongan] = useState<LowonganKirim[] | null>(null);
   const [posisiPer, setPosisiPer] = useState<Record<string, string | null>>({});
   const [pesan, setPesan] = useState<Record<string, { perihal: string; isi: string; disunting: boolean }>>({});
@@ -373,6 +385,86 @@ export function JendelaMundur({
             maxLength={2000}
             className={`${KELAS_ISIAN} mt-1.5 w-full`}
             placeholder="mis. menerima tawaran di tempat lain"
+          />
+        </label>
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * Cadangan — di tahap mana pun (21 Oktober 2026, keputusan HRD). Pola yang
+ * sama dengan Mengundurkan diri: hanya dicatat, tidak mengirim apa pun, dan
+ * tautan yang masih hidup tidak disentuh — "Batalkan cadangan" mengembalikan
+ * orangnya persis ke tempat semula.
+ */
+export function JendelaCadangan({
+  kandidat,
+  tahap,
+  tutup,
+  selesai,
+}: {
+  kandidat: { id: string; nama: string };
+  tahap: string;
+  tutup: () => void;
+  selesai: (kabar: string) => void;
+}) {
+  const [alasan, setAlasan] = useState('');
+  const [sibuk, setSibuk] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const label = tabLamaranLabel[tahap as keyof typeof tabLamaranLabel]?.text ?? tahap;
+
+  async function jalankan() {
+    setSibuk(true);
+    setError(null);
+    const res = await fetch(`/api/hrd/lamaran/${kandidat.id}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'CADANGAN', alasan: alasan.trim() || undefined }),
+    }).catch(() => null);
+    const json = res ? await res.json().catch(() => ({})) : {};
+    setSibuk(false);
+    if (!res || !res.ok) {
+      setError(json.message ?? 'Gagal mencatat.');
+      return;
+    }
+    selesai(`${kandidat.nama} dicadangkan di tahap ${label}. Tidak ada surat yang dikirim.`);
+  }
+
+  return (
+    <Modal
+      tutup={tutup}
+      label="Cadangan"
+      judul="Cadangan"
+      keterangan={`${kandidat.nama} · tahap ${label}`}
+      keteranganKaki="Tautan yang masih hidup tidak dimatikan — bisa dibatalkan dari tab Cadangan."
+      kaki={
+        <>
+          <button onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
+            Batal
+          </button>
+          <button onClick={() => void jalankan()} disabled={sibuk} className={kelasTombol('cadangan', 'sedang')}>
+            {sibuk ? 'Mencatat…' : 'Jadikan cadangan'}
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-3 px-6 py-5">
+        {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
+        <p className="text-isi text-tinta">
+          Kandidat ini ditahan dulu — tidak dilanjutkan sekarang, tapi tidak ditutup. Ia pindah ke tab{' '}
+          <strong>Cadangan</strong> dan tidak menerima kabar apa pun.
+        </p>
+        <label className="block">
+          <span className={labelBagian}>Alasan</span>{' '}
+          <span className="text-meta text-tinta-redup">(opsional)</span>
+          <textarea
+            value={alasan}
+            onChange={(e) => setAlasan(e.target.value)}
+            rows={2}
+            maxLength={2000}
+            className={`${KELAS_ISIAN} mt-1.5 w-full`}
+            placeholder="mis. menunggu pembanding, atau menunggu konfirmasi user"
           />
         </label>
       </div>

@@ -1,5 +1,14 @@
 import { NextResponse } from 'next/server';
-import { ApplicationSource, ApplicationStatus, JenisSurat, ReviewAction, StatusKiriman } from '@prisma/client';
+import {
+  ApplicationSource,
+  ApplicationStatus,
+  HasilTinjauanScreening,
+  HiringDecision,
+  JenisSurat,
+  JenisTautan,
+  ReviewAction,
+  StatusKiriman,
+} from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
@@ -11,7 +20,7 @@ import {
   tandaiLolosCv,
   terbitkanLinkTes,
 } from '@/lib/lamaran-aksi';
-import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
+import { bacaTabSatuLamaran, dasarTidakLolos } from '@/lib/hitung-tab';
 import { catatKiriman, KirimanError, periksaJatahEmail, statusDariHasil } from '@/lib/kiriman';
 import { penolakanAktif } from '@/lib/env';
 import { isiTemplateKiriman, periksaTemplateKiriman } from '@/lib/template-kiriman';
@@ -21,7 +30,10 @@ import { TAB_PERJALANAN } from '@/lib/tahap';
 import { catatanSunting, periksaSunting, ringkasPerubahan } from '@/lib/lamaran-sunting';
 import { periksaNaskahUndangan, periksaPerihalUndangan } from '@/lib/naskah-undangan';
 import { bacaWaktuWib, tanggalWibJamSimpan } from '@/lib/kalender';
-import { tolakSebelumTes } from '@/lib/sessions';
+import { setHiringDecision, tolakSebelumTes } from '@/lib/sessions';
+import { tinjauJawaban } from '@/lib/screening-link';
+import { bolehCadangan, pilihTidakLolos } from '@/lib/tidak-lolos';
+import type { HasilKirim } from '@/lib/mailer';
 import { emailKandidat } from '@/lib/profil-kandidat';
 
 export const dynamic = 'force-dynamic';
@@ -60,6 +72,21 @@ const bodySchema = z.discriminatedUnion('action', [
    * dikerjakan.
    */
   z.object({ action: z.literal('TOLAK_SEBELUM_TES'), note: z.string().max(2000), ...kabarPenolakan }),
+  /**
+   * Tidak lolos atas jawaban prescreening yang sudah masuk, dan atas hasil
+   * psikotes yang sudah selesai (21 Oktober 2026). Lewat route LAMARAN — bukan
+   * route jawaban/sesi — supaya keempat jalur "Tidak lolos" memakai satu
+   * jendela kabar (Email / WhatsApp / Tidak dikabari) dan satu pencatatan
+   * `tahapKeluar`. Jalurnya diperiksa ulang dengan `pilihTidakLolos()`.
+   */
+  z.object({ action: z.literal('TOLAK_PRESCREENING'), note: z.string().max(2000), ...kabarPenolakan }),
+  z.object({ action: z.literal('TOLAK_HASIL_TES'), note: z.string().max(2000), ...kabarPenolakan }),
+  /**
+   * Cadangan di tahap mana pun (21 Oktober 2026, keputusan HRD). Tidak
+   * mengirim apa pun dan tidak menyentuh tautan yang masih hidup.
+   */
+  z.object({ action: z.literal('CADANGAN'), alasan: z.string().max(2000).optional() }),
+  z.object({ action: z.literal('BATAL_CADANGAN') }),
   /**
    * Membetulkan data yang salah ketik (7 September 2026, permintaan HRD).
    *
@@ -289,100 +316,261 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     };
   }
 
+  /**
+   * Kabar penolakan, SATU jalan untuk keempat jalur "Tidak lolos" (21 Oktober
+   * 2026). Sebelumnya bagian ini disalin di dua aksi; begitu jalurnya empat,
+   * salinan keempat pasti berhenti mencatat sesuatu tanpa ada yang tahu.
+   *
+   * Surat dicatat sebagai PENOLAKAN_SCREENING pada LAMARAN — apa pun tahapnya.
+   * Templatenya satu bunyi sejak tanggal ini, dan "Kirim ulang" di Surat belum
+   * terkirim membaca teks yang benar-benar terkirim dari `kiriman_kandidat`
+   * lamaran itu.
+   */
+  async function kabariPenolakan(
+    kabar: 'EMAIL' | 'WHATSAPP' | 'TIDAK',
+    naskah: { perihal: string; teks: string; tahap: string } | null,
+    tahapKeluar: string,
+  ): Promise<{
+    email: HasilKirim | null;
+    wa: { e164: string; tampil: string; teks: string } | null;
+    waAlasan: string | null;
+    catatan: string;
+  }> {
+    const l = lamaran!;
+    if (kabar === 'TIDAK') return { email: null, wa: null, waAlasan: null, catatan: 'Kandidat tidak dikabari.' };
+
+    if (kabar === 'WHATSAPP') {
+      // Tidak ada yang dikirim di sini. Teksnya kembali ke layar untuk antrean
+      // WhatsApp; "Dibuka" dicatat saat tombolnya ditekan. Masuknya ke antrean
+      // dicatat sekarang, supaya bisa dilanjutkan setelah muat ulang.
+      const nomor = bacaNomor(l.phone);
+      if (nomor.ok && naskah) {
+        await catatKiriman({
+          applicationId: l.id,
+          jenis: 'PENOLAKAN',
+          saluran: 'WHATSAPP',
+          tahap: tahapKeluar,
+          tujuan: nomor.e164,
+          perihal: null,
+          isi: naskah.teks,
+          status: StatusKiriman.DISIAPKAN_WA,
+          olehId: user!.id,
+          testSessionId: l.testSessionId,
+        });
+      }
+      return {
+        email: null,
+        wa: nomor.ok && naskah ? { e164: nomor.e164, tampil: nomor.tampil, teks: naskah.teks } : null,
+        waAlasan: nomor.ok ? null : nomor.alasan,
+        catatan: 'Kabar lewat antrean WhatsApp — tanpa catatan terkirim.',
+      };
+    }
+
+    // Alamatnya dibaca sama seperti surat lain ke kandidat bersesi: yang
+    // dikatakan kandidat menang atas yang diketik HRD.
+    const sesi = l.testSessionId
+      ? await prisma.testSession.findUnique({
+          where: { id: l.testSessionId },
+          select: { invitedEmail: true, candidate: { select: { fullName: true, email: true } } },
+        })
+      : null;
+    const ke = (sesi ? emailKandidat(sesi) : null) ?? l.applicantEmail;
+    // Surat pemberitahuan bisa DORMAN — selama saklarnya mati, fungsi ini tidak
+    // mengirim apa pun dan hanya mengembalikan sebabnya. Alasan internal tidak
+    // pernah ikut dikirim ke pelamar.
+    const email = await kirimPenolakan({ ke, nama: sesi?.candidate?.fullName ?? l.applicantName, naskah });
+    // Surat yang sengaja dimatikan tidak dicatat sebagai kegagalan — tidak ada
+    // yang perlu dibereskan.
+    if (email.terkirim || email.sebab !== 'DIMATIKAN') {
+      await catatKirim({
+        jenis: JenisSurat.PENOLAKAN_SCREENING,
+        sasaranId: l.id,
+        tujuan: ke,
+        hasil: email,
+        applicationId: l.id,
+      });
+    }
+    if (naskah) {
+      await catatKiriman({
+        applicationId: l.id,
+        jenis: 'PENOLAKAN',
+        saluran: 'EMAIL',
+        tahap: tahapKeluar,
+        tujuan: ke,
+        perihal: naskah.perihal,
+        isi: naskah.teks,
+        status: statusDariHasil(email),
+        olehId: user!.id,
+        testSessionId: l.testSessionId,
+      });
+    }
+    return {
+      email,
+      wa: null,
+      waAlasan: null,
+      catatan: email.terkirim
+        ? `Pemberitahuan dikirim ke ${ke}.`
+        : `Pemberitahuan TIDAK dikirim ke ${ke} — ${email.alasan}`,
+    };
+  }
+
   try {
     switch (body.action) {
-      case 'ABAIKAN': {
-        // Tahap tempat orangnya gugur, dibaca server SEBELUM statusnya
-        // berubah (20 Oktober 2026) — sesudahnya tabnya sudah Tidak lolos.
+      case 'ABAIKAN':
+      case 'TOLAK_SEBELUM_TES':
+      case 'TOLAK_PRESCREENING':
+      case 'TOLAK_HASIL_TES': {
+        // Tahap tempat orangnya gugur, dibaca server SEBELUM apa pun berubah
+        // (20 Oktober 2026) — sesudahnya tabnya sudah Tidak lolos.
         const posisiTab = await bacaTabSatuLamaran(lamaran.id);
-        const tahapKeluar = posisiTab?.tab ?? 'BELUM_SCREENING';
+        if (!posisiTab) return NextResponse.json({ message: 'Lamaran tidak ditemukan.' }, { status: 404 });
+        const tahapKeluar = posisiTab.tab;
+
+        // Jalurnya dipilih ATURAN YANG SAMA dengan layar (`tidak-lolos.ts`,
+        // 21 Oktober 2026), lalu dibandingkan dengan yang diminta. Tanpa ini,
+        // panggilan langsung bisa menutup lamaran orang yang sedang
+        // mengerjakan psikotes — IGNORED menang atas jejak apa pun.
+        const sesiForm = lamaran.testSessionId
+          ? await prisma.testSession.findUnique({
+              where: { id: lamaran.testSessionId },
+              select: { candidateId: true },
+            })
+          : null;
+        const pilihan = pilihTidakLolos(
+          dasarTidakLolos(posisiTab.lamaran, posisiTab.tab, posisiTab.keadaan, Boolean(sesiForm?.candidateId)),
+        );
+        if (!pilihan.boleh) return NextResponse.json({ message: pilihan.sebab }, { status: 409 });
+        if (pilihan.jalur !== body.action) {
+          return NextResponse.json(
+            { message: 'Keadaan kandidat ini sudah berubah. Muat ulang halaman, lalu ulangi.' },
+            { status: 409 },
+          );
+        }
         // Alasan WAJIB kalau sudah ada hasil yang ditinjau (keputusan HRD
         // bagian 7); opsional di Inbox. Dijaga di sini juga, bukan cuma di layar.
-        if (tahapKeluar !== 'BELUM_SCREENING' && posisiTab?.keadaan === 'SIAP_DITINJAU' && !body.note?.trim()) {
+        const alasan = body.note?.trim() ?? '';
+        if (pilihan.alasanWajib && alasan === '') {
           return NextResponse.json(
-            { message: 'Alasan wajib diisi — kandidat ini sudah punya jawaban yang ditinjau.' },
+            { message: 'Alasan wajib diisi — kandidat ini sudah punya hasil yang ditinjau.' },
             { status: 400 },
           );
         }
+
+        // Teks kabarnya diperiksa SEBELUM apa pun berubah — penolakan yang
+        // teksnya ditolak tidak boleh sudah terlanjur memindahkan orangnya.
         const naskah = body.kabar === 'TIDAK' ? null : await teksPenolakan(body, tahapKeluar);
 
+        switch (body.action) {
+          case 'ABAIKAN':
+            await prisma.application.update({
+              where: { id: lamaran.id },
+              data: {
+                status: ApplicationStatus.IGNORED,
+                note: body.note || null,
+                handledById: user.id,
+                handledAt: new Date(),
+              },
+            });
+            break;
+          case 'TOLAK_SEBELUM_TES':
+            await tolakSebelumTes({ sessionId: lamaran.testSessionId!, note: alasan, olehId: user.id });
+            break;
+          case 'TOLAK_PRESCREENING': {
+            const pre = await prisma.screeningSubmission.findFirst({
+              where: { applicationId: lamaran.id, jenis: JenisTautan.PRESCREENING },
+              orderBy: { createdAt: 'desc' },
+              select: { id: true },
+            });
+            if (!pre) return NextResponse.json({ message: 'Tautan prescreening tidak ditemukan.' }, { status: 404 });
+            await tinjauJawaban({ id: pre.id, hasil: HasilTinjauanScreening.TIDAK_LOLOS, catatan: alasan, olehId: user.id });
+            break;
+          }
+          case 'TOLAK_HASIL_TES':
+            await setHiringDecision({
+              sessionId: lamaran.testSessionId!,
+              decision: HiringDecision.REJECTED,
+              note: alasan,
+              olehId: user.id,
+            });
+            break;
+        }
+        await prisma.application.update({
+          where: { id: lamaran.id },
+          data: { tahapKeluar, keluarPada: new Date(), keluarAlasan: alasan || null },
+        });
+
+        const hasil = await kabariPenolakan(body.kabar, naskah, tahapKeluar);
+        if (lamaran.testSessionId) {
+          await prisma.reviewLog.create({
+            data: {
+              testSessionId: lamaran.testSessionId,
+              reviewerId: user.id,
+              action: ReviewAction.COMMENT,
+              note:
+                `Tidak lolos di tahap ${tahapKeluar}` +
+                (body.action === 'TOLAK_SEBELUM_TES' ? '; link tes dibatalkan' : '') +
+                '.' +
+                (alasan ? ` Alasan: ${alasan}` : '') +
+                ` ${hasil.catatan}`,
+            },
+          });
+        }
+        return NextResponse.json({ ok: true, tahapKeluar, email: hasil.email, wa: hasil.wa, waAlasan: hasil.waAlasan });
+      }
+
+      case 'CADANGAN': {
+        // Cadangan di tahap MANA PUN (21 Oktober 2026). Tahapnya dibaca server,
+        // bukan dikirim layar; tautan yang masih hidup tidak disentuh, jadi
+        // "Batalkan cadangan" mengembalikan orangnya persis ke tempat semula.
+        const posisiTab = await bacaTabSatuLamaran(lamaran.id);
+        const boleh = bolehCadangan(posisiTab?.tab ?? 'BELUM_SCREENING');
+        if (!boleh.boleh) return NextResponse.json({ message: boleh.sebab }, { status: 409 });
+        const tahapCadangan = posisiTab?.tab ?? 'BELUM_SCREENING';
+        const alasan = body.alasan?.trim() || null;
         await prisma.application.update({
           where: { id: lamaran.id },
           data: {
-            status: ApplicationStatus.IGNORED,
-            note: body.note || null,
+            status: ApplicationStatus.ON_HOLD,
+            statusSebelumCadangan: lamaran.status,
+            tahapCadangan,
+            cadanganPada: new Date(),
+            cadanganAlasan: alasan,
             handledById: user.id,
             handledAt: new Date(),
-            tahapKeluar,
-            keluarPada: new Date(),
-            keluarAlasan: body.note?.trim() || null,
           },
         });
-
-        if (body.kabar === 'TIDAK') return NextResponse.json({ ok: true, email: null, tahapKeluar });
-
-        if (body.kabar === 'WHATSAPP') {
-          // Tidak ada yang dikirim di sini. Teksnya kembali ke layar untuk
-          // antrean WhatsApp; "Dibuka" dicatat saat tombolnya ditekan. Masuknya ke
-          // antrean dicatat sekarang, supaya bisa dilanjutkan setelah muat ulang.
-          const nomor = bacaNomor(lamaran.phone);
-          if (nomor.ok && naskah) {
-            await catatKiriman({
-              applicationId: lamaran.id,
-              jenis: 'PENOLAKAN',
-              saluran: 'WHATSAPP',
-              tahap: tahapKeluar,
-              tujuan: nomor.e164,
-              perihal: null,
-              isi: naskah.teks,
-              status: StatusKiriman.DISIAPKAN_WA,
-              olehId: user.id,
-            });
-          }
-          return NextResponse.json({
-            ok: true,
-            email: null,
-            tahapKeluar,
-            wa: nomor.ok && naskah ? { e164: nomor.e164, tampil: nomor.tampil, teks: naskah.teks } : null,
-            waAlasan: nomor.ok ? null : nomor.alasan,
+        if (lamaran.testSessionId) {
+          await prisma.reviewLog.create({
+            data: {
+              testSessionId: lamaran.testSessionId,
+              reviewerId: user.id,
+              action: ReviewAction.COMMENT,
+              note: `Dicadangkan di tahap ${tahapCadangan}.` + (alasan ? ` Alasan: ${alasan}` : ''),
+            },
           });
         }
+        return NextResponse.json({ ok: true, tahapCadangan });
+      }
 
-        // Surat pemberitahuan masih DORMAN — selama saklarnya mati, fungsi ini
-        // tidak mengirim apa pun dan hanya mengembalikan sebabnya. Alasan
-        // internal tidak ikut dikirim ke pelamar.
-        const email = await kirimPenolakan({
-          ke: lamaran.applicantEmail,
-          nama: lamaran.applicantName,
-          tahap: 'SCREENING',
-          naskah,
+      case 'BATAL_CADANGAN': {
+        if (lamaran.status !== ApplicationStatus.ON_HOLD) {
+          return NextResponse.json({ message: 'Lamaran ini tidak sedang cadangan.' }, { status: 409 });
+        }
+        // ON_HOLD lama ("Pertimbangkan", tanpa status sebelumnya) kembali ke
+        // NEW — sama dengan "Batalkan pertimbangkan" yang sudah ada.
+        await prisma.application.update({
+          where: { id: lamaran.id },
+          data: {
+            status: lamaran.statusSebelumCadangan ?? ApplicationStatus.NEW,
+            statusSebelumCadangan: null,
+            tahapCadangan: null,
+            cadanganPada: null,
+            cadanganAlasan: null,
+            handledById: user.id,
+            handledAt: new Date(),
+          },
         });
-        // Surat yang sengaja dimatikan tidak dicatat sebagai kegagalan — tidak
-        // ada yang perlu dibereskan, dan mencampurnya membuat daftar "belum
-        // terkirim" penuh oleh baris yang tidak menuntut tindakan apa pun.
-        if (email.terkirim || email.sebab !== 'DIMATIKAN') {
-          await catatKirim({
-            jenis: JenisSurat.PENOLAKAN_SCREENING,
-            sasaranId: lamaran.id,
-            tujuan: lamaran.applicantEmail,
-            hasil: email,
-            applicationId: lamaran.id,
-          });
-        }
-        if (naskah) {
-          await catatKiriman({
-            applicationId: lamaran.id,
-            jenis: 'PENOLAKAN',
-            saluran: 'EMAIL',
-            tahap: tahapKeluar,
-            tujuan: lamaran.applicantEmail,
-            perihal: naskah.perihal,
-            isi: naskah.teks,
-            status: statusDariHasil(email),
-            olehId: user.id,
-          });
-        }
-        return NextResponse.json({ ok: true, email, tahapKeluar });
+        return NextResponse.json({ ok: true });
       }
 
       case 'MUNDUR': {
@@ -447,103 +635,6 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           },
         });
         return NextResponse.json({ ok: true });
-      }
-
-      case 'TOLAK_SEBELUM_TES': {
-        if (!lamaran.testSessionId) {
-          return NextResponse.json(
-            { message: 'Lamaran ini belum punya link tes.' },
-            { status: 400 },
-          );
-        }
-        const naskahTolak = body.kabar === 'TIDAK' ? null : await teksPenolakan(body, 'PSIKOTES');
-        await tolakSebelumTes({
-          sessionId: lamaran.testSessionId,
-          note: body.note,
-          olehId: user.id,
-        });
-        await prisma.application.update({
-          where: { id: lamaran.id },
-          data: { tahapKeluar: 'PSIKOTES', keluarPada: new Date(), keluarAlasan: body.note.trim() || null },
-        });
-        if (body.kabar !== 'EMAIL') {
-          const nomor = bacaNomor(lamaran.phone);
-          if (body.kabar === 'WHATSAPP' && nomor.ok && naskahTolak) {
-            await catatKiriman({
-              applicationId: lamaran.id,
-              jenis: 'PENOLAKAN',
-              saluran: 'WHATSAPP',
-              tahap: 'PSIKOTES',
-              tujuan: nomor.e164,
-              perihal: null,
-              isi: naskahTolak.teks,
-              status: StatusKiriman.DISIAPKAN_WA,
-              olehId: user.id,
-              testSessionId: lamaran.testSessionId,
-            });
-          }
-          return NextResponse.json({
-            ok: true,
-            email: null,
-            wa:
-              body.kabar === 'WHATSAPP' && nomor.ok && naskahTolak
-                ? { e164: nomor.e164, tampil: nomor.tampil, teks: naskahTolak.teks }
-                : null,
-            waAlasan: body.kabar === 'WHATSAPP' && !nomor.ok ? nomor.alasan : null,
-          });
-        }
-
-        // Alamatnya dibaca sama seperti surat lain ke kandidat bersesi: yang
-        // dikatakan kandidat menang atas yang diketik HRD.
-        const sesi = await prisma.testSession.findUnique({
-          where: { id: lamaran.testSessionId },
-          select: { invitedEmail: true, candidate: { select: { fullName: true, email: true } } },
-        });
-        const ke = (sesi ? emailKandidat(sesi) : null) ?? lamaran.applicantEmail;
-        const email = await kirimPenolakan({
-          ke,
-          nama: sesi?.candidate?.fullName ?? lamaran.applicantName,
-          tahap: 'SCREENING',
-          naskah: naskahTolak,
-        });
-        if (naskahTolak) {
-          await catatKiriman({
-            applicationId: lamaran.id,
-            jenis: 'PENOLAKAN',
-            saluran: 'EMAIL',
-            tahap: 'PSIKOTES',
-            tujuan: ke,
-            perihal: naskahTolak.perihal,
-            isi: naskahTolak.teks,
-            status: statusDariHasil(email),
-            olehId: user.id,
-            testSessionId: lamaran.testSessionId,
-          });
-        }
-        if (email.terkirim || email.sebab !== 'DIMATIKAN') {
-          await catatKirim({
-            jenis: JenisSurat.PENOLAKAN_SCREENING,
-            sasaranId: lamaran.id,
-            tujuan: ke,
-            hasil: email,
-            applicationId: lamaran.id,
-          });
-        }
-
-        await prisma.reviewLog.create({
-          data: {
-            testSessionId: lamaran.testSessionId,
-            testResultId: null,
-            reviewerId: user.id,
-            action: ReviewAction.COMMENT,
-            note:
-              `Tidak lolos sebelum tes dikerjakan; link tes dibatalkan. Alasan: ${body.note.trim()} ` +
-              (email.terkirim
-                ? `Pemberitahuan dikirim ke ${ke}.`
-                : `Pemberitahuan TIDAK dikirim ke ${ke} — ${email.alasan}`),
-          },
-        });
-        return NextResponse.json({ ok: true, email });
       }
 
       case 'LOLOS_CV': {
@@ -771,6 +862,10 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             tahapKeluar: null,
             keluarPada: null,
             keluarAlasan: null,
+            statusSebelumCadangan: null,
+            tahapCadangan: null,
+            cadanganPada: null,
+            cadanganAlasan: null,
           },
         });
         return NextResponse.json({ ok: true });

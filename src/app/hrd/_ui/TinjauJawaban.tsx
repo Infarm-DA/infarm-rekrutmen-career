@@ -3,7 +3,16 @@
 import { useState } from 'react';
 import { KepalaModal } from './Modal';
 import { Pil } from './Panel';
-import IsiJawabanScreening from './IsiJawabanScreening';
+import IsiJawabanScreening, {
+  CatatanTinjauan,
+  KartuIsianBaku,
+  KartuJawaban,
+  KartuRingkasan,
+  KeteranganTautan,
+  KotakSow,
+  PeringatanPosisi,
+  saringBagian,
+} from './IsiJawabanScreening';
 import { type BarisJawaban } from '@/lib/screening-tampil';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
@@ -29,6 +38,10 @@ import { KELAS_ISIAN } from './Isian';
  * Kepala dan tombolnya tidak ikut bergulir — pada jawaban panjang, tombol yang
  * terdorong ke bawah membuat orang mengira keputusannya belum bisa diambil.
  * Karena itu pemanggilnya harus memakai `tinggiTetap` pada `Modal`.
+ *
+ * **Dua kolom untuk prescreening & form tanpa ujian** (21 Oktober 2026, mockup
+ * `LolosCV-TinjauJawaban`): kiri SoW · Ringkasan · Isian baku, kanan kartu
+ * jawaban. Potongannya dari `IsiJawabanScreening` — bukan penampil kedua.
  */
 
 const hasilLabel: Record<'LANJUT' | 'CADANGAN' | 'TIDAK_LOLOS', { text: string; cls: string }> = {
@@ -44,6 +57,7 @@ export default function TinjauJawaban({
   tutup,
   selesai,
   labelLanjut,
+  tidakLolos,
 }: {
   baris: BarisJawaban;
   /**
@@ -57,6 +71,13 @@ export default function TinjauJawaban({
   tutup: () => void;
   /** Dipanggil setelah keputusan tersimpan, supaya pemanggilnya menyegarkan. */
   selesai: (kabar: string) => void;
+  /**
+   * "Tidak lolos" lewat jendela kabar (21 Oktober 2026) — Email / WhatsApp /
+   * Tidak dikabari, aksi `TOLAK_PRESCREENING`. Catatan yang sudah diketik di
+   * sini ikut jadi alasannya. Tanpa prop ini (tautan ujian/form lama) tombolnya
+   * tetap mencatat keputusan langsung, tanpa kabar — perilaku lama.
+   */
+  tidakLolos?: (catatan: string) => void;
 }) {
   const b = baris;
   const adaUjian = b.berjawaban && b.pertanyaan.some((p) => p.ujian);
@@ -97,17 +118,6 @@ export default function TinjauJawaban({
           : 'Ditandai tidak lolos. Tidak ada surat yang dikirim dari sini.',
     );
   }
-
-  // Pilihan kandidat yang berbeda dari yang tercatat BUKAN kesalahan — itu
-  // justru temuan yang perlu diperiksa orang.
-  const bedaPosisi =
-    b.diisi.posisi &&
-    b.lowonganTerbaca?.posisi &&
-    b.diisi.posisi.trim().toLowerCase() !== b.lowonganTerbaca.posisi.trim().toLowerCase();
-  const bedaJabatan =
-    b.diisi.jabatan &&
-    b.lowonganTerbaca?.jabatan &&
-    b.diisi.jabatan.trim().toLowerCase() !== b.lowonganTerbaca.jabatan.trim().toLowerCase();
 
   const nama = b.diisi.nama ?? b.dikirimKe.nama ?? b.dikirimKe.email ?? '(tanpa nama)';
   const posisiBaris =
@@ -173,8 +183,41 @@ export default function TinjauJawaban({
           </div>
         </div>
       ) : (
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
-          <IsiJawabanScreening baris={b} bagian="FORM" />
+        /* Dua kolom (mockup): kiri dibaca sekilas, kanan dibaca kata per kata
+           — lebih lebar. Satu gulungan untuk keduanya, sama dengan mockup:
+           kolom kiri pendek dan tetap terlihat di awal. */
+        <div className="grid min-h-0 flex-1 grid-cols-1 items-start gap-5 overflow-y-auto px-6 py-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)]">
+          <div className="flex flex-col gap-3.5">
+            <PeringatanPosisi baris={b} />
+            <KotakSow baris={b} tanpaNaskahTampil />
+            {b.berjawaban && <KartuRingkasan baris={b} pertanyaan={saringBagian(b, 'FORM')} />}
+            <KartuIsianBaku baris={b} />
+            {b.alasanTolak && (
+              <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
+                <strong>Alasan tidak bersedia:</strong> {b.alasanTolak}
+              </p>
+            )}
+            <details className="rounded-xl border border-zinc-200 px-4 py-3">
+              <summary className="cursor-pointer text-isi font-semibold text-tinta">Keterangan tautan</summary>
+              <div className="mt-3">
+                <KeteranganTautan baris={b} />
+              </div>
+            </details>
+            <CatatanTinjauan baris={b} />
+          </div>
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center gap-2">
+              <span className={judulKecil}>Jawaban</span>
+              <span className="text-meta text-tinta-redup">
+                {saringBagian(b, 'FORM').filter((p) => p.bentuk !== 'JUDUL_BAGIAN').length} pertanyaan
+              </span>
+            </div>
+            {b.berjawaban ? (
+              <KartuJawaban baris={b} pertanyaan={saringBagian(b, 'FORM')} />
+            ) : (
+              <p className="text-isi text-zinc-600">Belum ada jawaban yang masuk.</p>
+            )}
+          </div>
         </div>
       )}
 
@@ -193,7 +236,10 @@ export default function TinjauJawaban({
         {b.berjawaban ? (
           <>
             <label className="mb-1.5 block text-label font-semibold uppercase tracking-label text-soil" htmlFor="catatan-tinjau">
-              Catatan <span className="font-normal text-zinc-500">(wajib untuk Tidak lolos)</span>
+              Catatan HRD{' '}
+              <span className="font-normal normal-case tracking-normal text-zinc-500">
+                (wajib untuk Tidak lolos · tidak pernah sampai ke kandidat)
+              </span>
             </label>
             <input
               id="catatan-tinjau"
@@ -203,11 +249,6 @@ export default function TinjauJawaban({
               maxLength={2000}
               className={`${KELAS_ISIAN} w-full`}
             />
-            <p className="mt-2 text-meta text-zinc-500">
-              Catatan ini <strong>tidak pernah sampai ke kandidat</strong>. Keputusan di sini tidak
-              mengirim surat — <strong>“Lanjut” hanya memindahkan</strong> kandidat ke tab
-              berikutnya, dan pengirimannya satu langkah tersendiri di sana.
-            </p>
 
             {/* Ketiganya berlatar penuh, bukan dua bergaris tepi seperti
                 sebelumnya: tombol bergaris tepi hanya terbaca sebagai tombol
@@ -216,8 +257,12 @@ export default function TinjauJawaban({
                 diredupkan supaya tidak tertekan. Urutannya mengikuti
                 `ui-reference`: yang menutup di kiri, yang melanjutkan di kanan. */}
             <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+              <span className="min-w-[16rem] flex-1 text-meta text-tinta-redup">
+                {tulisanLanjut} hanya memindahkan kandidat — tidak mengirim apa pun; pengirimannya
+                dari tab tujuan.{tidakLolos && ' Tidak lolos membuka pilihan kabar lebih dulu.'}
+              </span>
               <button
-                onClick={() => tinjau('TIDAK_LOLOS')}
+                onClick={() => (tidakLolos ? tidakLolos(catatan.trim()) : tinjau('TIDAK_LOLOS'))}
                 disabled={sibuk || catatanKosong}
                 title={catatanKosong ? 'Isi catatan dulu — wajib untuk Tidak lolos.' : undefined}
                 className={kelasTombol('bahaya', 'sedang')}

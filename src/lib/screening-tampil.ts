@@ -63,7 +63,7 @@ export type BarisJawaban = {
    * sesuatu" — layar yang menuliskan kata "menyetujui" harus memeriksa kolom
    * ini dulu.
    */
-  naskah: { judul: string; versi: number | null; teks: string; labelSetuju: string } | null;
+  naskah: { judul: string; versi: number | null; teks: string; labelSetuju: string; labelTolak: string } | null;
   /**
    * `formJudul` menyebut form asal tiap pertanyaan; `nomor` tetap dihitung
    * MENYELURUH, bukan diulang dari 1 tiap form. Nomor yang berulang membuat
@@ -82,6 +82,12 @@ export type BarisJawaban = {
     peran: PeranForm;
     /** Kunci jawaban, kosong kalau tanpa kunci. Sisi HRD saja. */
     kunci: string[];
+    /**
+     * Daftar pilihan apa adanya (21 Oktober 2026) — kosong untuk bentuk yang
+     * bukan pilihan. YA_TIDAK tidak menyimpan daftarnya; penampil memakai
+     * `pilihanKunci()`.
+     */
+    pilihan: string[];
     /** Benar/salah menurut kunci; null kalau soalnya tanpa kunci. */
     benar: boolean | null;
     /**
@@ -148,6 +154,7 @@ export type BarisMentah = {
     judul: string;
     naskah: string;
     labelSetuju: string;
+    labelTolak: string;
   } | null;
   forms: {
     form: {
@@ -160,6 +167,7 @@ export type BarisMentah = {
         bentuk: BentukJawaban;
         wajib: boolean;
         kunci: string[];
+        pilihan: string[];
       }[];
     };
   }[];
@@ -219,6 +227,7 @@ export function susunBarisJawaban(b: BarisMentah, sekarang: Date): BarisJawaban 
           versi: b.agreement.version,
           teks: b.agreement.naskah,
           labelSetuju: b.agreement.labelSetuju,
+          labelTolak: b.agreement.labelTolak,
         }
       : null,
     // Pertanyaan dari SEMUA form yang ikut di tautan itu, urut. Nomornya
@@ -249,6 +258,7 @@ export function susunBarisJawaban(b: BarisMentah, sekarang: Date): BarisJawaban 
         formVersi: x.versi,
         peran: x.peran,
         kunci: x.p.kunci,
+        pilihan: x.p.pilihan,
         benar: nilai?.perSoal.get(x.p.id) ?? null,
         ujian: x.peran === 'UJIAN',
       }));
@@ -304,4 +314,69 @@ export function waktuWib(iso: string | null): string {
     timeStyle: 'short',
     timeZone: 'Asia/Jakarta',
   });
+}
+
+/**
+ * Pilihan yang dipilih kandidat, sebagai DAFTAR (21 Oktober 2026) — untuk
+ * menyorot opsi satu per satu. `bacaNilaiJawaban()` menggabungkannya dengan
+ * koma, dan pilihan yang memuat koma tidak bisa dipecah balik dari situ.
+ * `null` = tidak dijawab; bentuk yang tidak dikenali = daftar kosong.
+ */
+export function bacaPilihanJawaban(jawaban: unknown[], questionId: string): string[] | null {
+  for (const j of jawaban) {
+    if (typeof j !== 'object' || j === null) continue;
+    const baris = j as { questionId?: unknown; nilai?: unknown };
+    if (baris.questionId !== questionId) continue;
+    if (typeof baris.nilai === 'string') return baris.nilai.trim() === '' ? null : [baris.nilai];
+    if (Array.isArray(baris.nilai)) {
+      const isi = baris.nilai.filter((x): x is string => typeof x === 'string');
+      return isi.length === 0 ? null : isi;
+    }
+    return [];
+  }
+  return null;
+}
+
+/**
+ * Ringkasan jawaban di kolom kiri jendela Tinjau jawaban (21 Oktober 2026,
+ * mockup `LolosCV-TinjauJawaban`). MURNI dan dihitung dari baris yang sama
+ * dengan kartu jawabannya — ringkasan yang dihitung terpisah suatu hari
+ * menyebut "0 wajib tapi kosong" di atas kartu yang bertanda kosong.
+ *
+ * Pilihan ganda tetap dari `nilaiPilihanGanda()` (sudah ada di baris), bukan
+ * dihitung ulang di sini. **Hanya bacaan — tidak pernah menggugurkan.**
+ */
+export function ringkasJawaban(
+  pertanyaan: BarisJawaban['pertanyaan'],
+  jawaban: unknown[],
+): { uraianDijawab: number; tautanDilampirkan: number; wajibKosong: number } {
+  let uraianDijawab = 0;
+  let tautanDilampirkan = 0;
+  let wajibKosong = 0;
+  for (const p of pertanyaan) {
+    if (p.bentuk === 'JUDUL_BAGIAN') continue;
+    const nilai = bacaNilaiJawaban(jawaban, p.id);
+    const kosong = nilai === null || nilai.trim() === '';
+    if (kosong) {
+      if (p.wajib) wajibKosong += 1;
+      continue;
+    }
+    if (p.bentuk === 'TEKS_PANJANG' || p.bentuk === 'TEKS_SINGKAT') uraianDijawab += 1;
+    if (p.bentuk === 'TAUTAN') tautanDilampirkan += 1;
+  }
+  return { uraianDijawab, tautanDilampirkan, wajibKosong };
+}
+
+/**
+ * Tautan jawaban yang boleh dibuka di tab baru — hanya http/https, aturan yang
+ * sama dengan saat dikirim kandidat. Selain itu (mis. `javascript:`) tampil
+ * sebagai teks, bukan tautan: jawabannya digambar di layar yang sudah login.
+ */
+export function tautanAman(nilai: string): string | null {
+  try {
+    const u = new URL(nilai.trim());
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.toString() : null;
+  } catch {
+    return null;
+  }
 }

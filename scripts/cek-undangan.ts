@@ -270,16 +270,26 @@ console.log('\n== Template kiriman ==');
   sama('nama kosong: "Halo {{nama}}," jadi "Halo,"', isiTemplateKiriman('Halo {{nama}},', { nama: '' }).teks, 'Halo,');
   sama('penanda kosong dilaporkan', isiTemplateKiriman('Halo {{nama}},', { nama: '' }).kosong, ['nama']);
 
-  // Satu sasaran = satu kunci. Tahap hanya ikut untuk penolakan.
+  // Satu sasaran = satu kunci. Tahap TIDAK ikut lagi, termasuk untuk penolakan
+  // (21 Oktober 2026): templat penolakan sama di tahap mana pun.
   sama(
     'kunci sasaran template umum',
     kunciSasaran({ jenis: 'PSIKOTES', saluran: 'EMAIL', tahap: 'LOLOS_CV', positionId: null }),
     'PSIKOTES|EMAIL||',
   );
   sama(
-    'kunci sasaran penolakan per tahap per lowongan',
+    'kunci sasaran penolakan: per lowongan, BUKAN per tahap',
     kunciSasaran({ jenis: 'PENOLAKAN', saluran: 'WHATSAPP', tahap: 'LOLOS_CV', positionId: 'p1' }),
-    'PENOLAKAN|WHATSAPP|LOLOS_CV|p1',
+    'PENOLAKAN|WHATSAPP||p1',
+  );
+  sama(
+    'penolakan di tahap berbeda memakai template yang sama',
+    naskahBawaan({ jenis: 'PENOLAKAN', saluran: 'EMAIL', tahap: 'INTERVIEW' }),
+    naskahBawaan({ jenis: 'PENOLAKAN', saluran: 'EMAIL', tahap: 'BELUM_SCREENING' }),
+  );
+  benar(
+    'template umum penolakan tidak menyebut berkas atau hasil tes',
+    !/berkas lamaran|hasil tes/i.test(tolakan.isi),
   );
 
   // Batas email sekali jalan (sementara, sampai antrean per jam ada). Harus di

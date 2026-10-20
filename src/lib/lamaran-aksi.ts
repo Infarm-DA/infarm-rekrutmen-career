@@ -101,6 +101,13 @@ export async function tandaiLolosCv(args: {
     where: { id: args.lamaranId },
     data: {
       status: ApplicationStatus.LOLOS_CV,
+      // Dari Cadangan (21 Oktober 2026): penanda cadangannya ikut dibuang,
+      // supaya baris tidak menyebut "dicadangkan di X" untuk orang yang
+      // sedang diproses.
+      statusSebelumCadangan: null,
+      tahapCadangan: null,
+      cadanganPada: null,
+      cadanganAlasan: null,
       ...(args.note === undefined ? {} : { note: args.note || null }),
       ...(args.positionId === undefined ? {} : { positionId: args.positionId }),
       // Spasi berlebih dirapikan, tapi bentuk nomornya TIDAK dinilai di sini —

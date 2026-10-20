@@ -13,6 +13,8 @@ import {
 } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { paketTahapLowongan } from '@/lib/screening-paket';
+import { belumMenyentuhLinkTes, isAttemptFinished } from '@/lib/attempt-status';
+import type { DasarTidakLolos } from '@/lib/tidak-lolos';
 import {
   keadaanBaris,
   keadaanMenungguHrd,
@@ -67,6 +69,8 @@ const RINGKAS_CORONG = {
   id: true,
   status: true,
   positionId: true,
+  /** Cadangan lewat jalur umum (21 Oktober 2026) — menang atas jejak. */
+  tahapCadangan: true,
   /**
    * Dipakai MENGURUTKAN, bukan menghitung.
    *
@@ -160,6 +164,40 @@ export async function bacaTabSatuLamaran(id: string, sekarang = new Date()) {
   return { lamaran: l, tab: tahapLamaran(l, sekarang), keadaan: keadaanBaris(l, sekarang) };
 }
 
+/**
+ * Bahan aturan "Tidak lolos" (`tidak-lolos.ts`) dari satu lamaran yang sudah
+ * dipetakan (21 Oktober 2026). SATU penyusun untuk halaman Progress rekrutmen
+ * DAN route lamaran: kalau masing-masing menyusunnya sendiri, tombol yang
+ * tampil di layar ditolak server tanpa ada yang bisa menerangkan kenapa.
+ *
+ * `sudahIsiFormulir` = sesi tesnya sudah punya kandidat (formulir data diri
+ * terisi) — satu-satunya bahan yang tidak ada di `LamaranUntukTab`.
+ */
+export function dasarTidakLolos(
+  l: LamaranUntukTab,
+  tab: TabLamaran,
+  keadaan: KeadaanBaris,
+  sudahIsiFormulir: boolean,
+): DasarTidakLolos {
+  const dijawab = (t: LamaranUntukTab['prescreening']) =>
+    t !== null && (t.status === StatusScreening.SETUJU || t.status === StatusScreening.TIDAK_BERSEDIA);
+  const s = l.sesi;
+  return {
+    tab,
+    keadaan,
+    adaSesi: s !== null,
+    bolehTolakSebelumTes: Boolean(
+      s &&
+        !s.hiringDecision &&
+        s.status !== SessionStatus.CANCELLED &&
+        belumMenyentuhLinkTes({ sudahIsiFormulir, attempts: s.attempts }),
+    ),
+    tesSelesai: s ? s.attempts.filter((a) => isAttemptFinished(a.status)).length : 0,
+    prescreeningDijawab: dijawab(l.prescreening),
+    ujianDijawab: dijawab(l.ujian),
+  };
+}
+
 /** Angka per tab, seluruh tab ada — tab yang kosong berisi 0, bukan hilang. */
 export type HitunganTab = Record<TabLamaran, number>;
 
@@ -197,6 +235,7 @@ export function keadaanKosong(): HitunganKeadaan {
 /** Bentuk minimum satu baris yang bisa dibaca `untukTab()`. */
 export type BarisUntukTab = {
   status: LamaranUntukTab['status'];
+  tahapCadangan: string | null;
   positionId: string | null;
   /** WAJIB terurut terbaru dulu — `untukTab()` mengambil yang pertama per jenis. */
   screenings: {
@@ -240,6 +279,7 @@ export function untukTab(a: BarisUntukTab, paketPer: ReadonlyMap<string, PaketTa
   };
   return {
     status: a.status,
+    tahapCadangan: a.tahapCadangan,
     formKandidat: tautan(JenisTautan.FORM),
     ujian: tautan(JenisTautan.UJIAN),
     prescreening: tautan(JenisTautan.PRESCREENING),

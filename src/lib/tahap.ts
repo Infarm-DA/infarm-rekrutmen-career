@@ -352,6 +352,15 @@ export type LamaranUntukTab = {
   status: 'NEW' | 'LINKED' | 'ON_HOLD' | 'IGNORED' | 'LOLOS_CV' | 'MENGUNDURKAN_DIRI';
 
   /**
+   * Tab tempat lamaran ini dicadangkan lewat jalur umum (21 Oktober 2026),
+   * atau null. Terisi = ON_HOLD menang atas jejak apa pun. WAJIB, bukan
+   * opsional: pemanggil yang lupa memuatnya ditolak typecheck — kalau
+   * opsional, orang yang dicadangkan di Interview diam-diam tetap tergambar di
+   * Interview.
+   */
+  tahapCadangan: string | null;
+
+  /**
    * Tautan **form kandidat** — dikirim bersama undangan interview.
    *
    * Namanya bukan `screening` lagi (29 Agustus 2026). Sejak urutannya berubah,
@@ -573,7 +582,7 @@ function tabSesudahLolosCv(lamaran: LamaranUntukTab, sekarang: Date): TabLamaran
  */
 export function tujuanSetelahLolosCv(paket: PaketTahap | null, sekarang: Date): TabLamaran {
   return tahapLamaran(
-    { status: 'LOLOS_CV', formKandidat: null, ujian: null, prescreening: null, sesi: null, paket },
+    { status: 'LOLOS_CV', tahapCadangan: null, formKandidat: null, ujian: null, prescreening: null, sesi: null, paket },
     sekarang,
   );
 }
@@ -610,6 +619,17 @@ export function tahapLamaran(lamaran: LamaranUntukTab, sekarang: Date): TabLamar
   // yang jejaknya sedang dibaca. Tahap tempat ia mundur tersimpan di
   // `applications.tahap_keluar`, bukan dihitung ulang dari sini.
   if (lamaran.status === 'MENGUNDURKAN_DIRI') return 'MENGUNDURKAN_DIRI';
+
+  // Cadangan di tahap MANA PUN (21 Oktober 2026). Menang atas jejak, sama
+  // seperti Mengundurkan diri: orang yang dicadangkan di tab Interview tidak
+  // boleh tetap tergambar di Interview hanya karena jadwalnya masih tercatat.
+  // Tahap tempat ia dicadangkan tersimpan di `applications.tahap_cadangan`.
+  //
+  // Hanya yang dicadangkan lewat jalur umum (`tahapCadangan` terisi). ON_HOLD
+  // lama — "Pertimbangkan" di tahap CV sebelum tanggal ini — tetap dibaca di
+  // bawah, sesudah jejaknya: tautan yang terlanjur terbit untuknya masih
+  // menang, dan tabnya tidak berpindah diam-diam. Dikunci `cek:tahap`.
+  if (lamaran.status === 'ON_HOLD' && lamaran.tahapCadangan !== null) return 'CADANGAN';
 
   // Tautan prescreening tanpa sesi: gerbang Lolos CV. Dibaca SEBELUM tautan
   // form lama — keduanya tidak mungkin ada bersamaan pada lamaran yang sama,
@@ -743,8 +763,9 @@ export function tahapLamaran(lamaran: LamaranUntukTab, sekarang: Date): TabLamar
 
   // Belum ada tautan screening maupun sesi tes: yang menentukan tinggal
   // keputusan HRD atas CV-nya.
-  // Ditahan di tahap CV. Sejak 29 Agustus 2026 ia jatuh ke CADANGAN, bukan tab
-  // Tunda tersendiri — lihat catatan pada `TabLamaran`.
+  // Ditahan di tahap CV (ON_HOLD lama, tanpa `tahapCadangan`). Sejak 29
+  // Agustus 2026 ia jatuh ke CADANGAN, bukan tab Tunda tersendiri. Yang
+  // dicadangkan lewat jalur umum sudah dibaca di atas.
   if (lamaran.status === 'ON_HOLD') return 'CADANGAN';
   // Lolos CV tanpa tautan apa pun (20 Oktober 2026): tahap yang tidak dipakai
   // lowongannya dilewati otomatis — lihat `tabSesudahLolosCv()`.

@@ -9,6 +9,7 @@
  * itu orang yang sedang dinilai sudah kehilangan kepercayaan pada prosesnya.
  */
 
+import { bacaPilihanJawaban, ringkasJawaban, tautanAman } from '../src/lib/screening-tampil';
 import {
   ISIAN_BAKU,
   LABEL_BENTUK,
@@ -1073,6 +1074,61 @@ sama(
 // membuat HRD membuka kembali yang bukan dimaksudnya.
 sama('sebutan tautan ujian', sebutanTautan('UJIAN' as never), 'tautan ujian');
 sama('sebutan tautan form', sebutanTautan('FORM' as never), 'tautan form kandidat');
+
+// ============================================================
+// JENDELA TINJAU JAWABAN — 21 Oktober 2026
+//
+// Ringkasan kolom kiri dihitung dari pertanyaan yang SAMA dengan kartu di
+// kanannya; pilihan dibaca sebagai daftar (pilihan yang memuat koma tidak bisa
+// dipecah balik dari teks gabungan); tautan jawaban hanya http/https.
+// ============================================================
+console.log('\nJendela Tinjau jawaban:');
+{
+  const soal = (id: string, bentuk: string, wajib = false) =>
+    ({
+      id,
+      nomor: 1,
+      label: id,
+      bentuk,
+      wajib,
+      formJudul: 'Prescreening',
+      formVersi: 1,
+      peran: 'PRESCREENING',
+      kunci: [],
+      pilihan: [],
+      benar: null,
+      ujian: false,
+    }) as never;
+  const pertanyaan = [
+    soal('judul', 'JUDUL_BAGIAN', true),
+    soal('uraian', 'TEKS_PANJANG', true),
+    soal('singkat', 'TEKS_SINGKAT'),
+    soal('tugas', 'TAUTAN', true),
+    soal('kosong', 'TEKS_PANJANG', true),
+    soal('lewat', 'TEKS_SINGKAT'),
+    soal('pg', 'PILIHAN_SATU', true),
+  ];
+  const jawaban = [
+    { questionId: 'uraian', nilai: 'Pernah menangani selisih stok.' },
+    { questionId: 'singkat', nilai: '3 tahun' },
+    { questionId: 'tugas', nilai: 'https://drive.google.com/x' },
+    { questionId: 'kosong', nilai: '   ' },
+    { questionId: 'pg', nilai: 'B. FIFO' },
+  ];
+  sama('uraian dijawab dihitung (panjang + singkat)', ringkasJawaban(pertanyaan, jawaban).uraianDijawab, 2);
+  sama('tautan tugas dihitung', ringkasJawaban(pertanyaan, jawaban).tautanDilampirkan, 1);
+  sama(
+    'wajib tapi kosong: spasi saja = kosong, judul bagian TIDAK dihitung',
+    ringkasJawaban(pertanyaan, jawaban).wajibKosong,
+    1,
+  );
+  sama('pilihan banyak dibaca sebagai daftar', bacaPilihanJawaban([{ questionId: 'q', nilai: ['A, B', 'C'] }], 'q'), ['A, B', 'C']);
+  sama('pilihan satu jadi daftar satu', bacaPilihanJawaban([{ questionId: 'q', nilai: 'YA' }], 'q'), ['YA']);
+  sama('tidak dijawab = null', bacaPilihanJawaban([], 'q'), null);
+  sama('tautan https boleh dibuka', tautanAman('https://github.com/x'), 'https://github.com/x');
+  sama('tautan javascript: TIDAK jadi tautan', tautanAman('javascript:alert(1)'), null);
+  sama('teks biasa TIDAK jadi tautan', tautanAman('portofolio saya'), null);
+}
 
 console.log('');
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

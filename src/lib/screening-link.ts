@@ -653,7 +653,9 @@ const isiJawaban = {
   // diganti, dan baris inilah satu-satunya yang menyimpan jawabannya —
   // versi terbit dibekukan justru untuk itu.
   agreement: {
-    select: { id: true, version: true, judul: true, naskah: true, labelSetuju: true },
+    // `labelTolak` (21 Oktober 2026): kandidat yang tidak menyetujui SoW
+    // menekan tombol bertulisan itu — jendela tinjauan menyebutnya apa adanya.
+    select: { id: true, version: true, judul: true, naskah: true, labelSetuju: true, labelTolak: true },
   },
   forms: {
     orderBy: { sequence: 'asc' },
@@ -678,6 +680,11 @@ const isiJawaban = {
               bentuk: true,
               wajib: true,
               kunci: true,
+              // Daftar pilihan (21 Oktober 2026): jendela tinjauan menggambar
+              // SEMUA opsi beserta jawaban kandidat dan kuncinya, bukan cuma
+              // jawabannya — "salah" tanpa melihat pilihan lainnya tidak bisa
+              // dibantah siapa pun.
+              pilihan: true,
             },
           },
         },

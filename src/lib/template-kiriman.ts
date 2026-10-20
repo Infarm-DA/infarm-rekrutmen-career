@@ -35,12 +35,6 @@ import { PENANDA_LINK } from './naskah-undangan';
 export type JenisKiriman = 'PRESCREENING' | 'PSIKOTES' | 'PENOLAKAN';
 export type SaluranKiriman = 'EMAIL' | 'WHATSAPP';
 
-/**
- * Tahap penolakan yang punya template sendiri. Kunci tab (`TabLamaran`), tapi
- * hanya tiga yang punya tombol "Tidak lolos" massal (bagian 7 keputusan HRD).
- */
-export type TahapPenolakan = 'BELUM_SCREENING' | 'LOLOS_CV' | 'PSIKOTES';
-export const TAHAP_PENOLAKAN: TahapPenolakan[] = ['BELUM_SCREENING', 'LOLOS_CV', 'PSIKOTES'];
 
 export const LABEL_JENIS_KIRIMAN: Record<JenisKiriman, string> = {
   PRESCREENING: 'Prescreening',
@@ -114,7 +108,11 @@ export function kunciSasaran(t: {
   tahap: string | null;
   positionId: string | null;
 }): string {
-  return [t.jenis, t.saluran, t.jenis === 'PENOLAKAN' ? t.tahap ?? '' : '', t.positionId ?? ''].join('|');
+  // Tahap TIDAK ikut lagi untuk penolakan (21 Oktober 2026): templatenya sama
+  // di tahap mana pun. Kolom `tahap` pada template lama yang terlanjur disimpan
+  // per tahap tidak terbaca lagi — templatenya perlu disimpan ulang. Slotnya
+  // tetap ada (kosong), jadi kunci jenis lain tidak berubah.
+  return [t.jenis, t.saluran, '', t.positionId ?? ''].join('|');
 }
 
 /** Penanda yang dipakai sebuah teks, sesuai urutan kemunculannya. */
@@ -263,7 +261,7 @@ export function naskahBawaan(t: {
     case 'PENOLAKAN':
       return {
         perihal: perihal('Pemberitahuan Hasil Seleksi — Infarm'),
-        isi: naskahPenolakan({ nama: '{{nama}}', tahap: t.tahap === 'TEST' ? 'TEST' : 'SCREENING' }),
+        isi: naskahPenolakan({ nama: '{{nama}}' }),
       };
   }
 }
@@ -311,18 +309,19 @@ export function naskahScreeningEmail(args: {
  * (20 Oktober 2026), alasan yang sama dengan `naskahScreeningEmail()`.
  * Alasan internal HRD tidak pernah ikut.
  */
-export function naskahPenolakan(args: { nama: string | null; tahap: 'SCREENING' | 'TEST' }): string {
+export function naskahPenolakan(args: { nama: string | null }): string {
   const sapaan = args.nama?.trim() ? `Yth. ${args.nama.trim()},` : 'Yth. Bapak/Ibu,';
-  const tahapKalimat =
-    args.tahap === 'SCREENING'
-      ? 'Setelah menelaah berkas lamaran yang Bapak/Ibu kirimkan,'
-      : 'Setelah menelaah hasil tes yang Bapak/Ibu kerjakan,';
+  // SATU bunyi untuk tahap mana pun (21 Oktober 2026, keputusan HRD). Dulu dua
+  // — "setelah menelaah berkas" dan "setelah menelaah hasil tes" — dan begitu
+  // Tidak lolos ada di setiap tab, keduanya salah untuk orang yang gugur
+  // sesudah interview. Template berbeda per posisi menyusul lewat halaman
+  // pengelolaan template; HRD sendiri yang akan menentukannya.
   return [
     sapaan,
     '',
     'Terima kasih atas minat dan waktu yang Bapak/Ibu berikan dalam proses rekrutmen di Infarm.',
     '',
-    `${tahapKalimat} kami belum dapat melanjutkan proses seleksi Bapak/Ibu untuk posisi yang dilamar saat ini.`,
+    'Setelah mempertimbangkan proses seleksi yang telah Bapak/Ibu ikuti, kami belum dapat melanjutkan proses seleksi Bapak/Ibu untuk posisi yang dilamar saat ini.',
     '',
     'Keputusan ini tidak mengurangi penghargaan kami terhadap kemampuan dan pengalaman Bapak/Ibu. Data Bapak/Ibu tetap kami simpan, dan kami akan menghubungi kembali apabila ada posisi yang sesuai di kemudian hari.',
     '',

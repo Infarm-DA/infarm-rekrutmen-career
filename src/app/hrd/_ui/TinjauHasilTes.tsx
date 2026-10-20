@@ -11,6 +11,7 @@ import KonfirmasiKirim from './KonfirmasiKirim';
 import type { BarisJawaban } from '@/lib/screening-tampil';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
+import { namaUntukKandidat, punyaNamaKandidat } from '@/lib/nama-tes';
 
 /**
  * Hasil seluruh psikotes satu kandidat beserta tombol keputusannya.
@@ -38,6 +39,8 @@ import { KELAS_ISIAN } from './Isian';
 export type TesRingkas = {
   attemptId: string;
   nama: string;
+  /** Kode test — sumber nama samaran di label tab (21 Oktober 2026). */
+  kode: string;
   jenis: string;
   metodeScoring: string;
   summary: unknown;
@@ -73,6 +76,8 @@ export type HasilSesi = {
   ujianId: string | null;
   /** Jawaban PRESCREENING (tahap Lolos CV) yang sudah masuk (20 Oktober 2026). */
   prescreeningId: string | null;
+  /** Prescreening dijawab tapi SoW-nya tidak disetujui — lencana amber pada tabnya. */
+  prescreeningSowDitolak: boolean;
   tes: TesRingkas[];
 };
 
@@ -113,13 +118,13 @@ function waktuWib(iso: string | null): string {
 }
 
 /**
- * Nama tab dipendekkan dari nama test.
- *
- * "Tes Kraepelin" jadi "Kraepelin". Dengan enam tab berjajar, kata "Tes" yang
- * berulang di tiap tab memakan lebar tanpa membedakan satu pun di antaranya.
+ * Nama samaran tes untuk label tab (21 Oktober 2026, mockup
+ * `Psikotes-TinjauHasil`): "Tes PAPI Kostick" + redup "Tes A". Pertanyaan
+ * kandidat datang memakai samarannya. Kode yang belum didaftarkan tidak diberi
+ * samaran — "Tes 4" di sini cuma menebak urutan yang dilihat kandidat.
  */
-function namaTab(nama: string): string {
-  return nama.replace(/^Tes\s+/i, '');
+function samaranTab(kode: string, urutan: number): string | undefined {
+  return punyaNamaKandidat(kode) ? namaUntukKandidat(kode, urutan) : undefined;
 }
 
 export default function TinjauHasilTes({
@@ -127,8 +132,22 @@ export default function TinjauHasilTes({
   tutup,
   selesai,
   bacaSaja = false,
+  tujuanLolos,
+  tidakLolos,
 }: {
   hasil: HasilSesi;
+  /**
+   * Tab tujuan kalau "Lolos" ditekan, menurut pemetaan lowongan (21 Oktober
+   * 2026) — "Tes teknis" atau "Interview". Dihitung server dengan aturan tab;
+   * kosong = "interview", tulisan lama.
+   */
+  tujuanLolos?: string;
+  /**
+   * "Tidak lolos" lewat jendela kabar (Email / WhatsApp / Tidak dikabari),
+   * aksi `TOLAK_HASIL_TES` — keputusan HRD bagian 5. Tanpa prop ini tombolnya
+   * memakai jalur lama (`DECIDE` + surat langsung).
+   */
+  tidakLolos?: (catatan: string) => void;
   tutup: () => void;
   /** Dipanggil setelah keputusan tersimpan, supaya pemanggilnya menyegarkan. */
   selesai: (kabar: string) => void;
@@ -266,6 +285,10 @@ export default function TinjauHasilTes({
       return;
     }
     setError(null);
+    if (tidakLolos) {
+      tidakLolos(catatan.trim());
+      return;
+    }
     setTanyaTolak(true);
   }
 
@@ -298,7 +321,7 @@ export default function TinjauHasilTes({
         ? // Kalimatnya menyebut ke mana orangnya pindah. Tanpa itu, HRD yang
           // menekan "lanjut interview" akan mencarinya di tab yang sedang
           // dibuka dan menemukannya hilang.
-          'Ditandai lanjut interview. Orangnya pindah ke tab “Penjadwalan” — jadwalnya belum dibuat.'
+          `Ditandai lolos. Orangnya pindah ke tab “${tujuanLolos ?? 'Interview'}” — belum ada yang dikirim.`
         : decision === 'RESERVE'
           ? 'Ditandai cadangan. Belum ada yang dikirim.'
           : 'Ditandai tidak lolos. Surat penolakan dikirim ke alamat emailnya.',
@@ -309,12 +332,21 @@ export default function TinjauHasilTes({
     // Masing-masing muncul kalau jawabannya memang MASUK. Tab yang tetap
     // digambar untuk tautan yang belum dijawab cuma mengajak orang membukanya
     // lalu menemukan tidak ada apa-apa.
-    ...(hasil.prescreeningId ? [{ kunci: TAB_PRE, teks: 'Prescreening' }] : []),
+    ...(hasil.prescreeningId
+      ? [
+          {
+            kunci: TAB_PRE,
+            teks: 'Prescreening',
+            lencana: hasil.prescreeningSowDitolak ? { teks: 'SoW tidak disetujui', nada: 'amber' as const } : undefined,
+          },
+        ]
+      : []),
     ...(hasil.screeningId ? [{ kunci: TAB_FORM, teks: 'Hasil form' }] : []),
     ...(hasil.ujianId ? [{ kunci: TAB_UJIAN, teks: 'Ujian tulis' }] : []),
-    ...hasil.tes.map((t) => ({
+    ...hasil.tes.map((t, i) => ({
       kunci: t.attemptId,
-      teks: namaTab(t.nama),
+      teks: t.nama,
+      samping: samaranTab(t.kode, i + 1),
       // Angka pada tab menandai test yang hasilnya belum bisa dibaca, supaya
       // HRD tahu ada yang perlu dibuka SEBELUM menekan tombol keputusan.
       perhatian: t.butir.length === 0 || t.peringatan.length > 0,
@@ -322,7 +354,6 @@ export default function TinjauHasilTes({
   ];
 
   const tesAktif = hasil.tes.find((t) => t.attemptId === tab) ?? null;
-  const adaCfit = hasil.tes.some((t) => t.bolehDibandingkan);
 
   return (
     <>
@@ -389,6 +420,23 @@ export default function TinjauHasilTes({
           )
         ) : tesAktif ? (
           <div className="space-y-3">
+            {/* Di ATAS kartunya (mockup), bukan catatan kecil di bawah: di jendela
+                keputusan godaan membandingkan paling besar. Tetap per test, dan
+                tetap menyebut pengecualian CFIT. */}
+            <p className="rounded-[10px] bg-brand-50 px-3.5 py-2.5 text-isi text-zinc-800">
+              {tesAktif.bolehDibandingkan ? (
+                <>
+                  IQ berasal dari tabel konversi — <strong>angka ini BOLEH dibandingkan</strong> antar
+                  kandidat.
+                </>
+              ) : (
+                <>
+                  Skor DISC, PAPI, dan Belbin hanya bermakna di dalam diri satu orang — jangan
+                  dibandingkan antar kandidat. <strong>IQ CFIT pengecualian</strong>: memang dibuat
+                  untuk dibandingkan.
+                </>
+              )}
+            </p>
             {tesAktif.peringatan.length > 0 && (
               <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
                 <p className="text-meta font-semibold text-amber-900">Perlu diperhatikan</p>
@@ -427,15 +475,6 @@ export default function TinjauHasilTes({
               </p>
             )}
 
-            {/* Kalimat ipsatif ditempel di test yang bersangkutan, bukan satu
-                kali untuk seluruh jendela: dengan tab, yang satu kali itu
-                hanya terbaca di tab tempat ia kebetulan diletakkan. */}
-            <p className="text-meta text-zinc-400">
-              {tesAktif.bolehDibandingkan
-                ? 'IQ berasal dari tabel konversi, jadi angka ini BOLEH dibandingkan antar kandidat.'
-                : 'Skor test ini bersifat ipsatif — bermakna sebagai perbandingan antar dimensi pada diri kandidat ini, bukan dengan kandidat lain.' +
-                  (adaCfit ? ' IQ CFIT berbeda: ia boleh dibandingkan.' : '')}
-            </p>
           </div>
         ) : (
           <p className="py-8 text-center text-isi text-zinc-400">
@@ -525,24 +564,27 @@ export default function TinjauHasilTes({
           </p>
         )}
 
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="min-w-[16rem] flex-1">
-            <label
-              className="mb-0.5 block text-meta font-medium text-zinc-700"
-              htmlFor="catatan-hasil"
-            >
-              Catatan <span className="font-normal text-zinc-500">(wajib kalau tidak lolos)</span>
-            </label>
-            <input
-              id="catatan-hasil"
-              value={catatan}
-              onChange={(e) => setCatatan(e.target.value)}
-              placeholder="mis. IQ di bawah kebutuhan posisi, atau ketelitian rendah untuk pekerjaan data"
-              maxLength={2000}
-              className={`${KELAS_ISIAN} w-full`}
-            />
-          </div>
+        <label className="mb-1.5 block text-label font-semibold uppercase tracking-label text-soil" htmlFor="catatan-hasil">
+          Alasan / catatan{' '}
+          <span className="font-normal normal-case tracking-normal text-zinc-500">(wajib untuk Tidak lolos)</span>
+        </label>
+        <input
+          id="catatan-hasil"
+          value={catatan}
+          onChange={(e) => setCatatan(e.target.value)}
+          placeholder="Catatan HRD — tidak sampai ke kandidat"
+          maxLength={2000}
+          className={`${KELAS_ISIAN} w-full`}
+        />
 
+        <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
+          <p className="min-w-[18rem] flex-1 text-meta text-tinta-redup">
+            “Lolos” memindahkan kandidat ke tab <strong>{tujuanLolos ?? 'Interview'}</strong>, tidak
+            mengirim apa pun.{' '}
+            {tidakLolos
+              ? 'Tidak lolos mengirim kabar sesuai saluran yang dipilih.'
+              : 'Tidak lolos mengirim surat penolakan ke alamat emailnya.'}
+          </p>
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => mintaPutuskan('REJECTED')}
@@ -563,16 +605,10 @@ export default function TinjauHasilTes({
               disabled={sibuk}
               className={kelasTombol('utama', 'sedang')}
             >
-              Lolos, lanjut interview
+              Lolos, lanjut {(tujuanLolos ?? 'Interview').toLowerCase()}
             </button>
           </div>
         </div>
-
-        <p className="mt-1.5 text-meta text-zinc-500">
-          Catatan ini <strong>tidak ikut dikirim ke kandidat</strong>. “Tidak lolos”{' '}
-          <strong>mengirim surat penolakan</strong> ke alamat emailnya; dua tombol lain tidak
-          mengirim apa pun.
-        </p>
       </div>
       )}
 

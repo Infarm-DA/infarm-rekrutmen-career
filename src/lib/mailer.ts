@@ -263,8 +263,6 @@ export async function kirimTautanScreening(args: {
 export async function kirimPenolakan(args: {
   ke: string;
   nama: string | null;
-  /** Tahap saat pelamar tidak dilanjutkan — mengubah satu kalimat di surat. */
-  tahap: 'SCREENING' | 'TEST';
   /**
    * Naskah yang sudah ditinjau HRD di jendela kirim (20 Oktober 2026), penanda
    * sudah diisi. Kosong = template umum (`naskahPenolakan()`).
@@ -290,7 +288,7 @@ export async function kirimPenolakan(args: {
   return kirim({
     ke: args.ke,
     perihal: 'Pemberitahuan Hasil Seleksi — Infarm',
-    teks: naskahPenolakan({ nama: args.nama, tahap: args.tahap }),
+    teks: naskahPenolakan({ nama: args.nama }),
   });
 }
 
