@@ -10,7 +10,10 @@ import {
   type StatusLowongan,
 } from '@/lib/lowongan';
 import { IconCari, IconLowongan } from '../_ui/Icons';
-import Modal from '../_ui/Modal';
+import Modal, { KakiModal, KepalaModal } from '../_ui/Modal';
+import { kelasTombol } from '../_ui/Tombol';
+import { KELAS_KARTU } from '../_ui/Kartu';
+import { KELAS_ISIAN, KELAS_LABEL, KELAS_TAUTAN } from '../_ui/Isian';
 import { UserLowongan, type UserLowonganBaris } from './UserLowongan';
 
 export type BarisLowongan = {
@@ -52,20 +55,16 @@ const WARNA_STATUS: Record<StatusLowongan, string> = {
   BUKA: 'border-brand-200 bg-brand-50 text-brand-800',
   BELUM_BUKA: 'border-zinc-200 bg-zinc-100 text-zinc-600',
   LEWAT_TANGGAL: 'border-amber-200 bg-amber-50 text-amber-800',
-  DITUTUP: 'border-zinc-200 bg-zinc-100 text-zinc-500',
+  DITUTUP: 'border-zinc-200 bg-zinc-100 text-tinta-redup',
 };
 
-// Kepadatan tulisan mengikuti `ui-reference/`: label huruf besar 10px, isi
-// text-xs, kartu putih ber-`rounded-xl`. Konstanta supaya tidak menyimpang satu
-// per satu saat disunting nanti.
-const kartu = 'rounded-xl border border-zinc-200 bg-white p-5 shadow-sm';
-const kotakIsian =
-  'w-full rounded-lg border border-zinc-200 bg-white px-3.5 py-2.5 text-xs outline-none transition focus:border-brand-600';
-const labelIsian = 'block text-[10px] font-bold uppercase tracking-wider text-zinc-500';
-const tombolKecil =
-  'rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] font-bold text-zinc-600 transition hover:bg-zinc-50';
-const tombolUtama =
-  'rounded-lg bg-brand-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-brand-700 disabled:opacity-50';
+// Kelas dari komponen bersama (mockup Oktober 2026), diberi nama setempat
+// supaya pemakaiannya di berkas ini tidak perlu ditulis ulang satu per satu.
+const kartu = `${KELAS_KARTU} p-5`;
+const kotakIsian = `${KELAS_ISIAN} w-full`;
+const labelIsian = `block ${KELAS_LABEL}`;
+const tombolKecil = kelasTombol('sekunder');
+const tombolUtama = kelasTombol('utama', 'sedang');
 
 /** Tanggal untuk dibaca orang, bukan untuk kotak isian. */
 function tanggalTampil(iso: string | null): string {
@@ -321,20 +320,20 @@ export default function LowonganManager({
   return (
     <>
       {error && (
-        <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">
+        <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-meta font-semibold text-rose-700">
           {error}
         </p>
       )}
       {kabar && (
-        <p className="mt-4 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-xs font-semibold text-brand-700">
+        <p className="mt-4 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-meta font-semibold text-brand-800">
           {kabar}
         </p>
       )}
 
-      <div className="mt-5 grid grid-cols-1 items-start gap-5 lg:grid-cols-3">
+      <div className="mt-5 grid grid-cols-1 items-start gap-5 lg:grid-cols-3 2xl:grid-cols-4">
         {/* ---------- Kiri: kisi kartu lowongan ---------- */}
-        <div className="space-y-4 lg:col-span-2">
-          <div className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
+        <div className="space-y-4 lg:col-span-2 2xl:col-span-3">
+          <div className="flex items-center gap-3 rounded-xl border border-zinc-100 bg-white p-4 shadow-kartu">
             <div className="relative flex-1">
               <IconCari className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-zinc-400" />
               <input
@@ -342,26 +341,26 @@ export default function LowonganManager({
                 onChange={(e) => setCari(e.target.value)}
                 placeholder="Cari lowongan, jenjang, atau posisi…"
                 aria-label="Cari lowongan"
-                className="w-full rounded-lg border border-zinc-200 bg-zinc-50 py-2.5 pl-9 pr-4 text-xs outline-none transition focus:border-brand-600 focus:bg-white"
+                className={`${KELAS_ISIAN} w-full pl-9`}
               />
             </div>
-            <span className="shrink-0 text-[11px] font-semibold text-zinc-400">
+            <span className="shrink-0 text-label font-semibold text-zinc-400">
               Menampilkan {tersaring.length} dari {baris.length}
             </span>
           </div>
 
           {baris.length === 0 ? (
-            <div className="rounded-xl border border-zinc-200 bg-white p-12 text-center text-xs text-zinc-400">
+            <div className="rounded-xl border border-zinc-200 bg-white p-12 text-center text-meta text-tinta-redup">
               Belum ada lowongan. Buka satu lewat formulir di kanan, atau jalankan{' '}
               <code>npm run posisi:rapikan</code> untuk menyusunnya dari lamaran yang sudah
               tercatat.
             </div>
           ) : tersaring.length === 0 ? (
-            <div className="rounded-xl border border-zinc-200 bg-white p-12 text-center text-xs text-zinc-400">
+            <div className="rounded-xl border border-zinc-200 bg-white p-12 text-center text-meta text-tinta-redup">
               Tidak ada lowongan yang cocok dengan “{cari}”.
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
               {tersaring.map((b) => (
                 <KartuLowongan
                   key={b.id}
@@ -435,7 +434,7 @@ export default function LowonganManager({
               <p className={labelIsian}>
                 Ketikan lama yang belum masuk daftar ({belumDipetakan.length})
               </p>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-500">
+              <p className="mt-1.5 text-meta leading-relaxed text-tinta-redup">
                 Lamaran ini tercatat sebelum daftar lowongan ada, jadi posisinya masih berupa
                 ketikan lepas dan <strong>belum ikut terhitung</strong> di laporan per lowongan.
                 Jalankan <code>npm run posisi:rapikan</code> sekali untuk memasukkan semuanya —
@@ -446,10 +445,10 @@ export default function LowonganManager({
                 {belumDipetakan.map((x) => (
                   <li
                     key={x.teks}
-                    className="rounded-full bg-zinc-100 px-2.5 py-1 text-[11px] text-zinc-600"
+                    className="rounded-full bg-zinc-100 px-2 py-0.5 text-label font-semibold text-zinc-600"
                   >
                     {x.teks}{' '}
-                    <span className="font-bold tabular-nums text-zinc-500">×{x.jumlah}</span>
+                    <span className="font-bold tabular-nums text-tinta-redup">×{x.jumlah}</span>
                   </li>
                 ))}
               </ul>
@@ -458,13 +457,13 @@ export default function LowonganManager({
         </div>
 
         {/* ---------- Kanan: buka lowongan baru ---------- */}
-        <div className={`${kartu} space-y-4 lg:sticky lg:top-5`}>
+        <div className={`${kartu} space-y-4 lg:sticky lg:top-[72px]`}>
           <div className="border-b border-zinc-100 pb-3">
-            <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-800">
+            <h2 className="flex items-center gap-1.5 text-label font-semibold uppercase tracking-label text-soil">
               <IconLowongan className="h-4 w-4 text-brand-600" />
               Buka lowongan baru
             </h2>
-            <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
+            <p className="mt-1 text-meta leading-relaxed text-tinta-redup">
               <strong>Jenjang jabatan</strong> dan <strong>posisi</strong> yang wajib — keduanya
               menyusun nama lowongannya. Masa buka dan jumlah yang dicari boleh menyusul lewat
               tombol Rincian.
@@ -517,17 +516,17 @@ export default function LowonganManager({
              * yang paling perlu terlihat.
              */}
             <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+              <p className="text-label font-semibold uppercase tracking-label text-soil">
                 Nama lowongan
               </p>
               <p
-                className={`mt-0.5 text-sm font-bold ${
-                  namaBaru ? 'text-zinc-900' : 'text-zinc-400'
+                className={`mt-0.5 text-isi font-bold ${
+                  namaBaru ? 'text-tinta' : 'text-zinc-400'
                 }`}
               >
                 {namaBaru ?? 'terisi sendiri dari jenjang + posisi'}
               </p>
-              <p className="mt-1 text-[10px] leading-relaxed text-zinc-400">
+              <p className="mt-1 text-meta leading-relaxed text-tinta-redup">
                 Inilah yang dicocokkan dengan ketikan posisi di subjek email lamaran. Besar-kecil
                 huruf dan spasi berlebih diabaikan.
               </p>
@@ -585,9 +584,9 @@ export default function LowonganManager({
             </button>
           </div>
 
-          <p className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-[11px] leading-relaxed text-zinc-600">
+          <p className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-meta leading-relaxed text-tinta-redup">
             SoW, prescreening, form, dan paket tesnya dipilih di halaman{' '}
-            <Link href="/hrd/screening" className="font-bold text-brand-700 hover:underline">
+            <Link href="/hrd/screening" className={KELAS_TAUTAN}>
               Dokumen &amp; Form
             </Link>
             , tab <strong>Pemetaan lowongan</strong>. Selama naskahnya belum dipilih, tautan
@@ -638,7 +637,7 @@ export default function LowonganManager({
                 tepat di atasnya ada tombol "Simpan rincian", dan tanpa pemisah
                 yang tegas bagian ini terbaca seperti ekor formulir yang sama —
                 lalu HRD menekan Simpan dan mengira usernya ikut tersimpan. */}
-            <div className="border-t-4 border-zinc-100 px-5 py-5">
+            <div className="border-t-4 border-zinc-100 px-6 py-5">
               <UserLowongan lowonganId={dirinci.id} users={dirinci.users} />
             </div>
           </div>
@@ -701,7 +700,7 @@ function KartuLowongan({
 
   return (
     <div
-      className={`flex flex-col justify-between gap-4 rounded-xl border bg-white p-5 shadow-sm transition ${
+      className={`flex flex-col justify-between gap-4 rounded-xl border bg-white p-5 transition ${
         b.aktif ? 'border-zinc-200' : 'border-zinc-200/60 opacity-75'
       }`}
     >
@@ -710,12 +709,12 @@ function KartuLowongan({
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap gap-1">
               <span
-                className={`rounded border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${WARNA_STATUS[b.status]}`}
+                className={`rounded-full border px-2 py-0.5 text-label font-semibold ${WARNA_STATUS[b.status]}`}
               >
                 {LABEL_STATUS_LOWONGAN[b.status]}
               </span>
               {b.jabatan && (
-                <span className="rounded border border-zinc-200 bg-zinc-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-zinc-600">
+                <span className="rounded-full border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-label font-semibold text-zinc-600">
                   {b.jabatan}
                 </span>
               )}
@@ -725,9 +724,9 @@ function KartuLowongan({
                 dihitung dari jenjang + posisi, dan diubah lewat tombol Rincian.
                 Kotak ketik di sini akan tertimpa sendiri begitu rinciannya
                 disimpan berikutnya, tanpa ada yang menyebutkan kenapa. */}
-            <h3 className="pt-0.5 text-sm font-extrabold leading-snug text-zinc-900">{b.nama}</h3>
+            <h3 className="pt-0.5 text-dasar font-semibold leading-snug text-tinta">{b.nama}</h3>
 
-            <p className="text-[11px] text-zinc-400">
+            <p className="text-meta text-tinta-redup">
               {b.posisi ? `Posisi: ${b.posisi}` : 'Posisi belum dirinci'}
             </p>
           </div>
@@ -753,10 +752,10 @@ function KartuLowongan({
           </button>
         </div>
 
-        <dl className="space-y-1 text-[11px] text-zinc-500">
+        <dl className="space-y-1 text-meta text-tinta-redup">
           <div className="flex justify-between gap-2">
             <dt>Masa buka</dt>
-            <dd className="text-right font-semibold text-zinc-700">
+            <dd className="text-right font-semibold text-tinta">
               {b.openAt || b.closeAt
                 ? `${tanggalTampil(b.openAt)} – ${tanggalTampil(b.closeAt)}`
                 : 'tanpa batas'}
@@ -764,13 +763,13 @@ function KartuLowongan({
           </div>
           <div className="flex justify-between gap-2">
             <dt>Dicari</dt>
-            <dd className="text-right font-semibold tabular-nums text-zinc-700">
+            <dd className="text-right font-semibold tabular-nums text-tinta">
               {b.kuota === null ? '—' : `${b.kuota} orang`}
             </dd>
           </div>
           <div className="flex justify-between gap-2">
             <dt>Lamaran · kandidat</dt>
-            <dd className="text-right font-semibold tabular-nums text-zinc-700">
+            <dd className="text-right font-semibold tabular-nums text-tinta">
               {b.lamaran} · {b.sesi}
             </dd>
           </div>
@@ -779,7 +778,7 @@ function KartuLowongan({
         {/* Ringkasan pemetaan — BACA-SAJA. Yang mengubahnya halaman Dokumen &
             Form; ketiganya menjawab satu pertanyaan yang sama, jadi satu kotak. */}
         <div
-          className={`space-y-0.5 rounded-lg border px-2.5 py-2 text-[10px] leading-relaxed ${
+          className={`space-y-0.5 rounded-lg border px-2.5 py-2 text-meta leading-relaxed ${
             siap ? 'border-zinc-200 bg-zinc-50 text-zinc-600' : 'border-amber-200 bg-amber-50 text-amber-900'
           }`}
         >
@@ -807,7 +806,7 @@ function KartuLowongan({
           </p>
           <Link
             href="/hrd/screening"
-            className="inline-block pt-0.5 font-bold text-brand-700 underline-offset-2 hover:underline"
+            className={`inline-block pt-0.5 ${KELAS_TAUTAN}`}
           >
             Atur di Dokumen &amp; Form →
           </Link>
@@ -837,8 +836,8 @@ function KartuLowongan({
               onClick={onMulaiHapus}
               className={
                 sedangHapus
-                  ? 'rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-700'
-                  : 'rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] font-bold text-zinc-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600'
+                  ? kelasTombol('bahayaGaris', 'kecil', 'bg-rose-50')
+                  : kelasTombol('bahayaGaris')
               }
             >
               Hapus
@@ -849,7 +848,7 @@ function KartuLowongan({
         {sedangHapus &&
           (terpakai === 0 ? (
             <div className="rounded-lg border border-rose-300 bg-rose-50 p-3">
-              <p className="text-[11px] leading-relaxed text-rose-900">
+              <p className="text-meta leading-relaxed text-rose-900">
                 <strong>{b.nama}</strong> dihapus dari daftar. Lowongan ini{' '}
                 <strong>belum pernah dipakai</strong> — tidak ada lamaran maupun kandidat yang
                 terpengaruh. <strong>Tidak bisa dibatalkan.</strong>
@@ -858,7 +857,7 @@ function KartuLowongan({
                 <button
                   onClick={onHapus}
                   disabled={busy === `hapus-${b.id}`}
-                  className="rounded-lg bg-rose-600 px-2.5 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+                  className={kelasTombol('bahaya')}
                 >
                   {busy === `hapus-${b.id}` ? 'Menghapus…' : 'Hapus sekarang'}
                 </button>
@@ -868,15 +867,15 @@ function KartuLowongan({
               </div>
             </div>
           ) : (
-            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3">
-              <p className="text-[11px] leading-relaxed text-amber-900">
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+              <p className="text-meta leading-relaxed text-amber-900">
                 <strong>Tidak bisa dihapus.</strong> Ada{' '}
                 <strong className="tabular-nums">{b.lamaran} lamaran</strong> dan{' '}
                 <strong className="tabular-nums">{b.sesi} kandidat</strong> yang menunjuk lowongan
                 ini. Menghapusnya akan memutus hubungan itu tanpa peringatan apa pun, dan laporan
                 per lowongan untuk periode itu langsung berubah.
               </p>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-amber-900">
+              <p className="mt-1.5 text-meta leading-relaxed text-amber-900">
                 Yang benar: <strong>Tutup</strong> lowongannya lewat saklar di atas — data lamanya
                 utuh dan bisa dibuka lagi kapan saja. Kalau ini sebenarnya lowongan yang sama
                 dengan yang lain, pakai <strong>Gabungkan</strong>.
@@ -888,8 +887,8 @@ function KartuLowongan({
           ))}
 
         {sedangGabung && (
-          <div className="rounded-lg border border-amber-300 bg-amber-50 p-3">
-            <p className="text-[11px] leading-relaxed text-amber-900">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+            <p className="text-meta leading-relaxed text-amber-900">
               Seluruh lamaran dan kandidat <strong>{b.nama}</strong> dipindahkan ke lowongan yang
               dipilih, lalu <strong>{b.nama}</strong> dihapus.{' '}
               <strong>Tidak bisa dibatalkan.</strong>
@@ -899,7 +898,7 @@ function KartuLowongan({
                 value={gabungKe}
                 onChange={(e) => setGabungKe(e.target.value)}
                 aria-label="Gabungkan ke lowongan"
-                className="min-w-0 flex-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px]"
+                className={`${KELAS_ISIAN} min-w-0 flex-1`}
               >
                 <option value="">— pilih lowongan tujuan —</option>
                 {daftarLain.map((o) => (
@@ -911,7 +910,7 @@ function KartuLowongan({
               <button
                 onClick={onGabung}
                 disabled={!gabungKe || busy === `gabung-${b.id}`}
-                className="rounded-lg bg-amber-600 px-2.5 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+                className={kelasTombol('bahaya')}
               >
                 {busy === `gabung-${b.id}` ? 'Menggabungkan…' : 'Gabungkan'}
               </button>
@@ -951,16 +950,9 @@ function EditorRincian({
 }) {
   return (
     <div>
-      <div className="border-b border-zinc-100 bg-zinc-50/70 px-5 py-4">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-800">
-          Rincian — {lowongan.nama}
-        </h2>
-        <p className="mt-1 text-[11px] text-zinc-500">
-          Tersimpan saat ditekan Simpan. Semua isian boleh dikosongkan.
-        </p>
-      </div>
+      <KepalaModal        judul={`Rincian — ${lowongan.nama}`}        keterangan="Tersimpan saat ditekan Simpan. Semua isian boleh dikosongkan."        tutup={onBatal}      />
 
-      <div className="space-y-4 px-5 py-5">
+      <div className="space-y-4 px-6 py-5">
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className={labelIsian} htmlFor={`jabatan-${lowongan.id}`}>
@@ -992,7 +984,7 @@ function EditorRincian({
           </div>
         </div>
 
-        <p className="text-[11px] leading-relaxed text-zinc-500">
+        <p className="text-meta leading-relaxed text-tinta-redup">
           Nama lowongan <strong>{lowongan.nama}</strong> tidak ikut berubah. Ia jangkar seluruh
           lamaran yang sudah tercatat — yang dirinci di sini adalah pecahannya, supaya bisa
           ditampilkan sebagai daftar pilihan di form screening.
@@ -1040,15 +1032,15 @@ function EditorRincian({
           </div>
         </div>
 
-        <p className="text-[11px] leading-relaxed text-zinc-500">
+        <p className="text-meta leading-relaxed text-tinta-redup">
           Tanggal tutup <strong>termasuk hari itu sendiri</strong> — lowongan yang ditutup 20
           Agustus masih menerima lamaran sepanjang tanggal 20, menurut waktu Indonesia Barat.
           Dikosongkan berarti tanpa batas.
         </p>
 
-        <p className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-[11px] leading-relaxed text-zinc-600">
+        <p className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-meta leading-relaxed text-tinta-redup">
           SoW, prescreening, form, dan paket tes lowongan ini diatur di halaman{' '}
-          <Link href="/hrd/screening" className="font-bold text-brand-700 hover:underline">
+          <Link href="/hrd/screening" className={KELAS_TAUTAN}>
             Dokumen &amp; Form
           </Link>
           , tab <strong>Pemetaan lowongan</strong> — di sana pustakanya ada di layar yang sama, jadi
@@ -1056,14 +1048,14 @@ function EditorRincian({
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-zinc-100 px-5 py-4">
+      <KakiModal>
         <button onClick={onBatal} className={tombolKecil}>
           Batal
         </button>
         <button onClick={onSimpan} disabled={menyimpan} className={tombolUtama}>
           {menyimpan ? 'Menyimpan…' : 'Simpan rincian'}
         </button>
-      </div>
+      </KakiModal>
     </div>
   );
 }

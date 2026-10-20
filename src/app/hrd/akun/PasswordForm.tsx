@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { MIN_PASSWORD_LENGTH } from '@/lib/validation';
+import { kelasTombol } from '../_ui/Tombol';
+import { KELAS_ISIAN, KELAS_LABEL } from '../_ui/Isian';
 
 /** Ganti password sendiri. Password lama wajib diisi dan diperiksa di server. */
 export default function PasswordForm() {
@@ -45,14 +47,13 @@ export default function PasswordForm() {
     setDone(true);
   }
 
-  const field =
-    'w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300';
-  const label = 'mb-1 block text-sm font-medium text-zinc-700';
+  const field = `${KELAS_ISIAN} w-full`;
+  const label = `mb-1 block ${KELAS_LABEL}`;
 
   return (
     <form
       onSubmit={submit}
-      className="max-w-md space-y-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm"
+      className="max-w-md space-y-4 rounded-xl border border-zinc-100 bg-white shadow-kartu p-5"
     >
       <div>
         <label className={label} htmlFor="currentPassword">Password sekarang</label>
@@ -77,7 +78,7 @@ export default function PasswordForm() {
           autoComplete="new-password"
           className={field}
         />
-        <p className="mt-1 text-xs text-zinc-500">Minimal {MIN_PASSWORD_LENGTH} karakter.</p>
+        <p className="mt-1 text-meta text-tinta-redup">Minimal {MIN_PASSWORD_LENGTH} karakter.</p>
       </div>
 
       <div>
@@ -94,12 +95,12 @@ export default function PasswordForm() {
       </div>
 
       {error && (
-        <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+        <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
           {error}
         </p>
       )}
       {done && (
-        <p className="rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm text-brand-700">
+        <p className="rounded-xl border border-brand-200 bg-brand-50 p-3 text-isi text-brand-800">
           Password berhasil diganti. Anda tetap bisa melanjutkan tanpa login ulang.
         </p>
       )}
@@ -107,7 +108,7 @@ export default function PasswordForm() {
       <button
         type="submit"
         disabled={busy}
-        className="rounded-lg bg-brand-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+        className={kelasTombol('utama', 'sedang')}
       >
         {busy ? 'Menyimpan…' : 'Ganti password'}
       </button>

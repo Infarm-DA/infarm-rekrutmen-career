@@ -6,6 +6,8 @@ import type { HrdUserRow } from '@/lib/users';
 import { MIN_PASSWORD_LENGTH } from '@/lib/validation';
 import { roleLabel } from '@/lib/labels';
 import { Inisial, Panel, PanelHead, Pil, TableHead, selIsi, selKepala } from '../_ui/Panel';
+import { kelasTombol } from '../_ui/Tombol';
+import { KELAS_ISIAN, KELAS_LABEL } from '../_ui/Isian';
 
 /**
  * Daftar akun HRD beserta tindakannya.
@@ -52,12 +54,12 @@ export default function UserManager({
   return (
     <div className="space-y-4">
       {error && (
-        <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+        <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
           {error}
         </p>
       )}
       {notice && (
-        <p className="rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm text-brand-700">
+        <p className="rounded-xl border border-brand-200 bg-brand-50 p-3 text-isi text-brand-800">
           {notice}
         </p>
       )}
@@ -77,14 +79,14 @@ export default function UserManager({
         <PanelHead judul="Akun dashboard" hitung={`${users.length} akun`}>
           <button
             onClick={() => setShowAdd((v) => !v)}
-            className="rounded-lg bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-brand-700"
+            className={kelasTombol('utama', 'sedang')}
           >
             {showAdd ? 'Tutup' : 'Tambah pengguna'}
           </button>
         </PanelHead>
 
         <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full text-isi">
           <TableHead>
             <tr>
               <th className={selKepala}>Nama</th>
@@ -101,17 +103,17 @@ export default function UserManager({
               return (
                 <tr
                   key={u.id}
-                  className="border-b border-zinc-100 align-top transition-colors last:border-0 hover:bg-brand-50/60"
+                  className="border-b border-zinc-100 align-top transition-colors last:border-0 hover:bg-brand-25"
                 >
                   <td className={selIsi}>
                     <div className="flex items-center gap-3">
                       <Inisial nama={u.name} />
                       <div className="min-w-0">
-                        <p className="truncate font-medium text-zinc-900">
+                        <p className="truncate font-medium text-tinta">
                           {u.name}
-                          {saya && <span className="ml-2 text-xs text-zinc-400">(Anda)</span>}
+                          {saya && <span className="ml-2 text-meta text-tinta-redup">(Anda)</span>}
                         </p>
-                        <p className="truncate text-xs text-zinc-500">{u.email}</p>
+                        <p className="truncate text-meta text-tinta-redup">{u.email}</p>
                       </div>
                     </div>
                   </td>
@@ -121,7 +123,7 @@ export default function UserManager({
                       disabled={saya || busy}
                       aria-label={`Peran ${u.name}`}
                       onChange={(e) => act(u.id, { action: 'SET_ROLE', role: e.target.value })}
-                      className="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300 disabled:opacity-50"
+                      className={KELAS_ISIAN}
                     >
                       <option value="ADMIN">{roleLabel.ADMIN}</option>
                       <option value="HRD">{roleLabel.HRD}</option>
@@ -131,11 +133,11 @@ export default function UserManager({
                     <Pil
                       text={u.isActive ? 'Aktif' : 'Nonaktif'}
                       cls={
-                        u.isActive ? 'bg-brand-100 text-brand-700' : 'bg-zinc-200 text-zinc-600'
+                        u.isActive ? 'bg-brand-100 text-brand-800' : 'bg-zinc-200 text-zinc-600'
                       }
                     />
                   </td>
-                  <td className={`${selIsi} text-zinc-500`}>
+                  <td className={`${selIsi} text-tinta-redup`}>
                     {u.lastLoginAt
                       ? new Date(u.lastLoginAt).toLocaleString('id-ID', {
                           dateStyle: 'medium',
@@ -152,7 +154,7 @@ export default function UserManager({
                           setNewPassword('');
                         }}
                         disabled={busy}
-                        className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-brand-300 hover:text-brand-700 disabled:opacity-50"
+                        className={kelasTombol('sekunder')}
                       >
                         Atur ulang password
                       </button>
@@ -168,11 +170,7 @@ export default function UserManager({
                         }
                         disabled={saya || busy}
                         title={saya ? 'Akun sendiri tidak bisa dinonaktifkan' : undefined}
-                        className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
-                          u.isActive
-                            ? 'border-rose-200 bg-rose-50 text-rose-700 hover:border-rose-300'
-                            : 'border-zinc-200 text-zinc-700 hover:border-brand-300 hover:text-brand-700'
-                        }`}
+                        className={kelasTombol(u.isActive ? 'bahayaGaris' : 'sekunder')}
                       >
                         {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
                       </button>
@@ -181,7 +179,7 @@ export default function UserManager({
                     {resetFor === u.id && (
                       <div className="mt-2 rounded-xl border border-zinc-200 bg-zinc-50 p-3">
                         <label
-                          className="mb-1 block text-xs font-medium text-zinc-700"
+                          className={`mb-1 block ${KELAS_LABEL}`}
                           htmlFor={`pw-${u.id}`}
                         >
                           Password baru untuk {u.name}
@@ -193,7 +191,7 @@ export default function UserManager({
                           onChange={(e) => setNewPassword(e.target.value)}
                           autoComplete="off"
                           placeholder={`minimal ${MIN_PASSWORD_LENGTH} karakter`}
-                          className="w-full rounded-lg border border-zinc-300 px-2 py-1.5 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300"
+                          className={`${KELAS_ISIAN} w-full`}
                         />
                         <div className="mt-2 flex gap-2">
                           <button
@@ -209,18 +207,18 @@ export default function UserManager({
                               }
                             }}
                             disabled={busy}
-                            className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+                            className={kelasTombol('utama')}
                           >
                             Simpan
                           </button>
                           <button
                             onClick={() => setResetFor(null)}
-                            className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-700"
+                            className={kelasTombol('sekunder')}
                           >
                             Batal
                           </button>
                         </div>
-                        <p className="mt-2 text-xs text-zinc-500">
+                        <p className="mt-2 text-meta text-tinta-redup">
                           Password sengaja terlihat supaya bisa disalin sekali lalu disampaikan
                           langsung. Ini <strong>tidak</strong> memutus sesi yang sedang berjalan —
                           untuk itu, nonaktifkan akunnya.
@@ -273,13 +271,12 @@ function AddUserForm({
     onDone();
   }
 
-  const field =
-    'w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300';
-  const label = 'mb-1 block text-sm font-medium text-zinc-700';
+  const field = `${KELAS_ISIAN} w-full`;
+  const label = `mb-1 block ${KELAS_LABEL}`;
 
   return (
-    <form onSubmit={submit} className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-      <h2 className="mb-3 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+    <form onSubmit={submit} className="rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
+      <h2 className="mb-3 text-label font-semibold uppercase tracking-label text-soil">
         Tambah pengguna
       </h2>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -309,7 +306,7 @@ function AddUserForm({
             autoComplete="off"
             className={field}
           />
-          <p className="mt-1 text-xs text-zinc-500">
+          <p className="mt-1 text-meta text-tinta-redup">
             Minimal {MIN_PASSWORD_LENGTH} karakter. Sampaikan langsung ke orangnya, lalu minta dia
             menggantinya sendiri lewat menu “Akun saya”.
           </p>
@@ -318,7 +315,7 @@ function AddUserForm({
       <button
         type="submit"
         disabled={busy}
-        className="mt-4 rounded-lg bg-brand-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+        className={kelasTombol('utama', 'sedang', 'mt-4')}
       >
         {busy ? 'Menyimpan…' : 'Buat akun'}
       </button>

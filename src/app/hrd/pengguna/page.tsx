@@ -20,7 +20,7 @@ export default async function PenggunaPage() {
         <UserManager users={users} currentUserId={admin.id} />
       </div>
 
-      <p className="mt-6 text-xs text-zinc-400">
+      <p className="mt-6 text-meta text-tinta-redup">
         Menonaktifkan akun berlaku seketika, termasuk untuk orang yang sedang membuka aplikasi.
         Mengganti password tidak memutus sesi yang sedang berjalan.
       </p>

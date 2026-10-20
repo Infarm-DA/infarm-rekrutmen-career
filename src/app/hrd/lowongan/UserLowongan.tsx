@@ -2,6 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { kelasTombol } from '../_ui/Tombol';
+import { KELAS_ISIAN } from '../_ui/Isian';
 
 /**
  * Daftar user departemen pengguna pada satu lowongan.
@@ -35,8 +37,7 @@ export type UserLowonganBaris = {
   aktif: boolean;
 };
 
-const kotak =
-  'w-full rounded-lg border border-zinc-300 px-3 py-2 text-xs outline-none transition focus:border-brand-600';
+const kotak = `${KELAS_ISIAN} w-full`;
 
 export function UserLowongan({
   lowonganId,
@@ -90,10 +91,10 @@ export function UserLowongan({
 
   return (
     <div>
-      <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+      <p className="text-label font-semibold uppercase tracking-label text-soil">
         User departemen pengguna
       </p>
-      <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
+      <p className="mt-1 text-meta leading-relaxed text-tinta-redup">
         Yang berhak menerima hasil tes kandidat lowongan ini, lewat tautan tanpa login. Hasilnya
         dikirim dari tab Psikotes atau Tes teknis di Progress rekrutmen.
       </p>
@@ -101,12 +102,12 @@ export function UserLowongan({
           menyimpan bagian ini. Dua bagian yang tersimpan dengan cara berbeda di
           satu jendela adalah tempat paling mudah untuk mengira pekerjaan sudah
           tersimpan padahal belum. */}
-      <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">
+      <p className="mt-1 text-meta leading-relaxed text-tinta-redup">
         Tersimpan langsung saat ditambahkan — tidak ikut tombol “Simpan rincian” di atas.
       </p>
 
       {users.length === 0 ? (
-        <p className="mt-2 rounded-lg border border-dashed border-zinc-200 px-3 py-4 text-center text-[11px] text-zinc-400">
+        <p className="mt-2 rounded-lg border border-dashed border-zinc-200 px-3 py-4 text-center text-meta text-tinta-redup">
           Belum ada. Selama daftar ini kosong, hasil tes lowongan ini tidak bisa dikirim ke siapa
           pun.
         </p>
@@ -120,17 +121,17 @@ export function UserLowongan({
               }`}
             >
               <div className="min-w-0">
-                <p className={`truncate text-xs font-medium ${u.aktif ? 'text-zinc-800' : 'text-zinc-400'}`}>
+                <p className={`truncate text-meta font-medium ${u.aktif ? 'text-tinta' : 'text-zinc-400'}`}>
                   {u.nama}
                   {u.peran && <span className="font-normal text-zinc-400"> · {u.peran}</span>}
                 </p>
-                <p className="truncate text-[11px] text-zinc-500">{u.email}</p>
+                <p className="truncate text-meta text-tinta-redup">{u.email}</p>
               </div>
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void kirim({ action: 'USER_AKTIF', userId: u.id, aktif: !u.aktif })}
-                className="shrink-0 rounded-md border border-zinc-300 bg-white px-2 py-1 text-[10px] font-medium text-zinc-600 disabled:opacity-50"
+                className={kelasTombol('sekunder', 'kecil', 'shrink-0')}
               >
                 {u.aktif ? 'Nonaktifkan' : 'Aktifkan lagi'}
               </button>
@@ -165,13 +166,13 @@ export function UserLowongan({
         type="button"
         disabled={!bisaTambah || busy}
         onClick={() => void tambah()}
-        className="mt-2 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
+        className={kelasTombol('utama', 'kecil', 'mt-2')}
       >
         {busy ? 'Menyimpan…' : 'Tambah user'}
       </button>
 
       {error && (
-        <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+        <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-meta text-amber-900">
           {error}
         </p>
       )}

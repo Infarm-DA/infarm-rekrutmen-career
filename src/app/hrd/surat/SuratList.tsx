@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { JenisSurat } from '@prisma/client';
 import KonfirmasiKirim from '../_ui/KonfirmasiKirim';
+import { kelasTombol } from '../_ui/Tombol';
 
 /**
  * Daftar surat yang gagal terkirim, beserta tombol kirim ulang.
@@ -92,28 +93,28 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
 
   return (
     <div className="mt-6 flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-zinc-100 bg-white shadow-kartu p-4">
         <div className="flex items-baseline gap-2">
-          <span className="text-2xl font-bold tabular-nums text-zinc-800">{sisa}</span>
-          <span className="text-sm text-zinc-500">surat menunggu</span>
+          <span className="text-judul font-bold tabular-nums text-tinta">{sisa}</span>
+          <span className="text-isi text-tinta-redup">surat menunggu</span>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-3">
           {antre && (
-            <span className="text-sm text-zinc-500 tabular-nums">
+            <span className="text-isi text-tinta-redup tabular-nums">
               {antre.selesai} dari {antre.total}…
             </span>
           )}
           <button
             onClick={() => setTanya('SEMUA')}
             disabled={Boolean(sedang) || Boolean(antre) || sisa === 0}
-            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+            className={kelasTombol('utama', 'sedang')}
           >
             {antre ? 'Mengirim…' : 'Kirim ulang semua'}
           </button>
           <button
             onClick={() => router.refresh()}
             disabled={Boolean(antre)}
-            className="rounded-lg border border-zinc-300 px-3 py-2 text-sm font-semibold text-zinc-600 transition hover:border-zinc-400 disabled:opacity-50"
+            className={kelasTombol('sekunder', 'sedang')}
           >
             Muat ulang
           </button>
@@ -121,7 +122,7 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
       </div>
 
       {error && (
-        <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+        <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
           {error}
         </p>
       )}
@@ -132,19 +133,19 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
           return (
             <li
               key={b.id}
-              className={`rounded-2xl border bg-white p-4 shadow-sm ${
-                h?.terkirim ? 'border-brand-300' : 'border-zinc-200'
+              className={`rounded-xl border bg-white p-4 shadow-kartu ${
+                h?.terkirim ? 'border-brand-200' : 'border-zinc-100'
               }`}
             >
               <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-zinc-800">
+                  <p className="font-semibold text-tinta">
                     {b.nama ?? b.tujuan}
                     {b.posisi && (
-                      <span className="ml-2 font-normal text-zinc-500">· {b.posisi}</span>
+                      <span className="ml-2 font-normal text-tinta-redup">· {b.posisi}</span>
                     )}
                   </p>
-                  <p className="mt-0.5 text-sm text-zinc-500">
+                  <p className="mt-0.5 text-isi text-tinta-redup">
                     {b.judulJenis} → <span className="break-all">{b.tujuan}</span>
                   </p>
                 </div>
@@ -153,7 +154,7 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
                   {b.testSessionId && (
                     <Link
                       href={`/hrd/sessions/${b.testSessionId}`}
-                      className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-brand-300 hover:text-brand-700"
+                      className={kelasTombol('sekunder')}
                     >
                       Buka sesinya
                     </Link>
@@ -161,18 +162,18 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
                   <button
                     onClick={() => setTanya(b.id)}
                     disabled={Boolean(sedang) || Boolean(antre) || h?.terkirim}
-                    className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+                    className={kelasTombol('utama')}
                   >
                     {sedang === b.id ? 'Mengirim…' : h?.terkirim ? 'Terkirim' : 'Kirim ulang'}
                   </button>
                 </div>
               </div>
 
-              <p className="mt-2 text-xs text-zinc-500">
+              <p className="mt-2 text-meta text-tinta-redup">
                 Percobaan ke-{b.percobaan} · terakhir {b.terakhirDicoba}
               </p>
 
-              <p className="mt-2 rounded-lg border border-zinc-200 bg-zinc-50 p-2.5 text-xs text-zinc-600">
+              <p className="mt-2 rounded-lg border border-zinc-200 bg-zinc-50 p-2.5 text-meta text-zinc-600">
                 {b.sebab === 'BELUM_DIATUR'
                   ? 'Pengaturan pengiriman email belum diisi.'
                   : (b.alasan ?? 'Penyebabnya tidak tercatat.')}
@@ -181,7 +182,7 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
               {/* Peringatan ini muncul SEBELUM ditekan, bukan sesudah — sekali
                   link baru terbit, yang lama mati dan tidak bisa dikembalikan. */}
               {b.terbitkanLinkBaru && !h && (
-                <p className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900">
+                <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-meta text-amber-900">
                   Mengirim ulang undangan tes berarti <strong>menerbitkan link baru</strong>. Link
                   lama langsung tidak berlaku. Aman untuk surat yang gagal — kandidat memang belum
                   pernah memegangnya — tapi jangan ditekan kalau ternyata dia sudah menerimanya
@@ -191,10 +192,10 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
 
               {h && (
                 <div
-                  className={`mt-2 rounded-lg border p-2.5 text-xs ${
+                  className={`mt-2 rounded-lg border p-2.5 text-meta ${
                     h.terkirim
-                      ? 'border-brand-200 bg-brand-50 text-brand-700'
-                      : 'border-amber-300 bg-amber-50 text-amber-900'
+                      ? 'border-brand-200 bg-brand-50 text-brand-800'
+                      : 'border-amber-200 bg-amber-50 text-amber-900'
                   }`}
                 >
                   <p>{h.catatan}</p>
@@ -204,7 +205,7 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
                         Link baru sudah terbit tapi suratnya tetap gagal. Salin sekarang — link ini
                         tidak akan ditampilkan lagi:
                       </p>
-                      <code className="mt-1 block break-all rounded border border-amber-300 bg-white p-2 text-[11px] text-zinc-700">
+                      <code className="mt-1 block break-all rounded-lg border border-amber-200 bg-white p-2 text-meta text-tinta">
                         {h.linkBaru}
                       </code>
                     </>

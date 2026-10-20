@@ -15,7 +15,7 @@ export default async function AkunPage() {
         keterangan={`${user.name} · ${user.email} · ${roleLabel[user.role]}`}
       />
 
-      <h2 className="mt-6 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+      <h2 className="mt-6 text-label font-semibold uppercase tracking-label text-soil">
         Ganti password
       </h2>
       <div className="mt-2">

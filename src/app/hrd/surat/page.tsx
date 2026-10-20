@@ -54,12 +54,12 @@ export default async function SuratPage() {
 
   return (
     <div>
-      <Link href="/hrd" className="text-sm text-zinc-500 underline">
+      <Link href="/hrd" className="text-meta text-tinta-redup hover:text-tinta">
         ← Semua kandidat
       </Link>
 
-      <h1 className="mt-3 text-2xl font-semibold">Surat belum terkirim</h1>
-      <p className="mt-1 max-w-2xl text-zinc-600">
+      <h1 className="m-0 mt-3 font-judul text-judul font-bold text-tinta">Surat belum terkirim</h1>
+      <p className="mt-1 max-w-baca text-meta text-tinta-redup">
         Setiap surat yang gagal terkirim tetap tercatat di sini sampai dibereskan. Baris hilang
         dari daftar hanya kalau pengirimannya akhirnya berhasil.
       </p>
@@ -78,8 +78,8 @@ export default async function SuratPage() {
        * diam berhari-hari. Daftar yang kosong lalu terbaca sebagai "semuanya
        * beres" adalah cara paling mudah kejadian itu terulang.
        */}
-      <p className="mt-2 max-w-2xl rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-sm text-zinc-600">
-        <strong className="text-zinc-700">Yang tidak bisa dilihat daftar ini:</strong> “terkirim”
+      <p className="mt-2 max-w-2xl rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-600">
+        <strong className="text-tinta">Yang tidak bisa dilihat daftar ini:</strong> “terkirim”
         berarti suratnya diterima server email tujuan — bukan berarti sudah dibaca orangnya.
         Alamat yang salah ketik tapi domainnya benar tetap diterima, lalu pantulannya masuk ke
         kotak surat Infarm tanpa diketahui aplikasi. Kalau kandidat tidak juga menjawab, periksa
@@ -88,7 +88,7 @@ export default async function SuratPage() {
       </p>
 
       {!kirim.smtpSiap && (
-        <p className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+        <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-isi text-amber-900">
           <strong>Pengaturan pengiriman email belum diisi.</strong> Semua pengiriman ulang akan
           gagal sampai <code>SMTP_*</code> dilengkapi. Periksa dengan{' '}
           <code>npm run cek:mail</code>.
@@ -96,12 +96,12 @@ export default async function SuratPage() {
       )}
 
       {baris.length === 0 ? (
-        <div className="mt-6 rounded-2xl border border-zinc-200 bg-white p-10 text-center shadow-sm">
-          <p className="font-medium text-zinc-700">Tidak ada surat yang tertinggal.</p>
+        <div className="mt-6 rounded-xl border border-zinc-100 bg-white shadow-kartu p-10 text-center">
+          <p className="font-medium text-tinta">Tidak ada surat yang tertinggal.</p>
           {/* Kalimat lamanya berbunyi "semua surat sudah sampai ke tujuannya",
               dan itu menjanjikan sesuatu yang tidak bisa diketahui aplikasi:
               yang tercatat cuma diterima-tidaknya oleh server email. */}
-          <p className="mt-1 text-sm text-zinc-500">
+          <p className="mt-1 text-isi text-tinta-redup">
             Tidak ada pengiriman yang ditolak server email. Sampai atau tidaknya ke orangnya tidak
             bisa dipastikan dari sini.
           </p>
