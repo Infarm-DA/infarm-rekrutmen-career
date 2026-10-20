@@ -28,10 +28,11 @@ import {
 import {
   alamatSematYoutube,
   bacaIdYoutube,
-  kunciYoutubeAsing,
+  idYoutubeDari,
+  periksaTautanVideo,
   pilihSumberVideo,
-  tautanYoutubeRusak,
 } from '../src/lib/video-youtube';
+import { butirVideo, videoKosong } from '../src/lib/kelengkapan-psikotes';
 
 let lolos = 0;
 let gagal = 0;
@@ -160,10 +161,43 @@ sama(
 sama('tanpa YouTube → berkas Supabase', pilihSumberVideo(null, '/api/x'), { jenis: 'BERKAS', src: '/api/x' });
 sama('tanpa keduanya → tanpa video', pilihSumberVideo(null, null), null);
 
-// Isi berkas data yang sungguhan: tempelan yang salah harus ketahuan di sini,
-// sebelum terbit — bukan dari kandidat yang menemukan kotak kosong.
-sama('prisma/data/video-youtube.json: semua tautan terbaca', tautanYoutubeRusak(KUNCI_VIDEO), []);
-sama('prisma/data/video-youtube.json: tidak ada kunci asing', kunciYoutubeAsing(KUNCI_VIDEO), []);
+// Tahap H4 (25 Oktober 2026): tautannya di database, disimpan lewat layar admin.
+// Berkas JSON-nya dibuang, jadi yang dikunci sekarang PEMERIKSA saat disimpan —
+// tempelan yang salah ditolak saat itu juga, bukan ditemukan kandidat.
+console.log('\nPemeriksa tautan saat disimpan (Tahap H4):');
+sama('kosong = sah, kembali ke berkas Supabase', periksaTautanVideo('   '), { kosong: true });
+sama('youtu.be diterima, tautan dirapikan', periksaTautanVideo(`  https://youtu.be/${ID} `), {
+  kosong: false,
+  id: ID,
+  tautan: `https://youtu.be/${ID}`,
+});
+{
+  const drive = periksaTautanVideo('https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view');
+  sama('tautan Google Drive ditolak, alasannya disebut', 'tolak' in drive && /Drive/.test(drive.tolak), true);
+  const lain = periksaTautanVideo('https://vimeo.com/123');
+  sama('tautan bukan YouTube ditolak', 'tolak' in lain, true);
+}
+sama('tautan tersimpan dibaca jadi ID', idYoutubeDari(`https://youtu.be/${ID}`), ID);
+sama('tautan tersimpan kosong → tanpa YouTube', idYoutubeDari(null), null);
+sama('tautan tersimpan tak terbaca → tanpa YouTube, bukan kotak hitam', idYoutubeDari('rusak'), null);
+
+console.log('\nKelengkapan: video tanpa YouTube (Tahap H4):');
+{
+  const semuaKosong = Object.fromEntries(KUNCI_VIDEO.map((k) => [k, null])) as Record<
+    (typeof KUNCI_VIDEO)[number],
+    string | null
+  >;
+  sama('CFIT + Kraepelin kotak aktif → enam kosong', videoKosong(semuaKosong, [CFIT, KOTAK]).length, 6);
+  sama('hanya CFIT aktif → lima', videoKosong(semuaKosong, [CFIT]).length, 5);
+  sama('Kraepelin KOLOM tidak punya video', videoKosong(semuaKosong, [KOLOM, DISC]), []);
+  sama(
+    'yang terisi tidak dihitung kosong',
+    videoKosong({ ...semuaKosong, kraepelin: `https://youtu.be/${ID}` }, [KOTAK]),
+    [],
+  );
+  sama('tanpa yang kosong → tanpa butir', butirVideo([]), null);
+  sama('butir mengarah ke tab Video', butirVideo(['kraepelin'])?.ke, 'video');
+}
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.\n`);
 if (gagal > 0) process.exit(1);

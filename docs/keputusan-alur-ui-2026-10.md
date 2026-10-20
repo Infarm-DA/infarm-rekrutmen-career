@@ -405,7 +405,10 @@ Tidak lolos.
   prescreening WA khusus per lowongan, lowongan tanpa template = tanpa prescreening
   (Revisi A, bagian 4.3).
 
-**Psikotes** — tab Tes · Video instruksi · Simulasi. Hanya admin; setiap perubahan dicatat.
+**Psikotes** — tab Tes · Video instruksi · Simulasi. **Semua HRD boleh melihat dan memakai
+Simulasi; mengubah (aktif/mati tes, tautan video, norma, gambar CFIT) hanya admin**;
+setiap perubahan dicatat beserta siapa dan kapan. (Sebelumnya tertulis "hanya admin" —
+diselaraskan dengan keputusan Tahap H4, 25 Okt 2026.)
 - Panel **Kelengkapan**: hal yang masih menunggu HRD/psikolog.
 - **Norma**: unggah berkas untuk perubahan besar, **ubah sel** untuk perubahan kecil.
   Keduanya lewat pemeriksa yang sama dengan importer (tidak boleh berlubang atau
@@ -416,6 +419,18 @@ Tidak lolos.
   (pembukaan dicatat). **Menambah soal ditunda** — butuh tabel IQ baru dari psikolog.
 - **Video instruksi**: enam tautan YouTube disimpan di database, berlaku tanpa deploy;
   tautan Google Drive ditolak.
+- **Dibangun Tahap H4 (25 Okt 2026)** — tab Tes, Kelengkapan, Video, dan izin. Selisih
+  dengan mockup:
+  - Kolom Tindakan PS-Tes (Lihat soal · Norma · Bank soal) belum digambar — halamannya
+    H5–H6. Riwayat versi norma tetap terbaca di bagian tertutup di bawah tabel.
+  - Bank soal contoh CFIT tidak punya baris sendiri (selalu mati, hanya Simulasi);
+    disebut di baris CFIT. Kraepelin bentuk kolom tampil sebagai baris sendiri kalau ada.
+  - "Norma berlaku" = nama + versi + tanggal tabel norma aktif dari database; tanpa
+    norma aktif "—".
+  - Kelengkapan **dihitung** (bank soal, engine, norma tanpa versi aktif, deskripsi
+    kategori kosong, tautan YouTube kosong, gambar CFIT < 1.500 px) atau **dicatat
+    tangan** di `prisma/data/kelengkapan-psikotes.json` (hanya yang tercatat di README
+    "Belum dikerjakan"), dan layar membedakan keduanya.
 
 ## 10. Keputusan lama yang dibatalkan
 

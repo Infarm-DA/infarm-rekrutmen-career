@@ -9,7 +9,8 @@ import { terapkanSoalAcak } from '@/lib/kraepelin-soal';
 import { batasiSoalSimulasi, simulasiRekamVideo } from '@/lib/simulasi-soal';
 import { alamatVideo, kunciVideoBagianCfit, kunciVideoPembuka } from '@/lib/video-instruksi';
 import { videoTersedia } from '@/lib/video-storage';
-import { idYoutubeUntuk, pilihSumberVideo, type SumberVideo } from '@/lib/video-youtube';
+import { bacaTautanVideo } from '@/lib/video-tautan';
+import { idYoutubeDari, pilihSumberVideo, type SumberVideo } from '@/lib/video-youtube';
 import BelbinRunner from './BelbinRunner';
 import CfitRunner from './CfitRunner';
 import DiscRunner from './DiscRunner';
@@ -111,8 +112,10 @@ export default async function TestPage({
      */
     const kunciPembuka = kunciVideoPembuka(def);
     // YouTube lebih dulu (21 September 2026); Supabase hanya ditanya kalau
-    // tautan YouTube-nya kosong — lihat `src/lib/video-youtube.ts`.
-    const ytPembuka = kunciPembuka ? idYoutubeUntuk(kunciPembuka) : null;
+    // tautan YouTube-nya kosong — lihat `src/lib/video-youtube.ts`. Tautannya
+    // dibaca dari database tiap kali (Tahap H4), jadi gantinya berlaku tanpa
+    // deploy; pembacanya tidak pernah melempar.
+    const ytPembuka = kunciPembuka ? idYoutubeDari((await bacaTautanVideo())[kunciPembuka]) : null;
     const videoPembuka = kunciPembuka
       ? pilihSumberVideo(
           ytPembuka,
@@ -259,14 +262,15 @@ export default async function TestPage({
     const bagianIni = bacaBagianCfit(def.config);
     const kunciBagian = bagianIni.map((b) => kunciVideoBagianCfit(b.nomor));
     // Supabase hanya ditanya kalau ada bagian yang tautan YouTube-nya kosong.
-    const perluBerkas = kunciBagian.some((k) => k && !idYoutubeUntuk(k));
+    const tautanYt = await bacaTautanVideo();
+    const perluBerkas = kunciBagian.some((k) => k && !idYoutubeDari(tautanYt[k]));
     const tersedia = perluBerkas ? await videoTersedia() : new Set<string>();
     const videoBagian: Record<number, SumberVideo | null> = {};
     bagianIni.forEach((b, i) => {
       const kunci = kunciBagian[i];
       videoBagian[b.nomor] = kunci
         ? pilihSumberVideo(
-            idYoutubeUntuk(kunci),
+            idYoutubeDari(tautanYt[kunci]),
             tersedia.has(kunci) ? alamatVideo(params.token, attempt.id, kunci) : null,
           )
         : null;

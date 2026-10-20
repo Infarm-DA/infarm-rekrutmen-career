@@ -1,0 +1,87 @@
+import type { Prisma } from '@prisma/client';
+import { prisma } from './prisma';
+
+/**
+ * Catatan perubahan pengaturan psikotes (Tahap H4, 25 Oktober 2026) — siapa,
+ * kapan, sebelum, sesudah. HANYA SERVER.
+ *
+ * Ditulis di DALAM transaksi yang sama dengan perubahannya (`tx`): perubahan
+ * tanpa catatan adalah perubahan yang tidak bisa ditanyakan "siapa yang
+ * menyalakan ini" berbulan-bulan kemudian, dan catatan tanpa perubahan
+ * menuduh orang atas hal yang tidak pernah terjadi.
+ */
+
+export type JenisCatatan = 'TES_AKTIF' | 'VIDEO_YOUTUBE';
+
+export async function catatPengaturan(
+  tx: Prisma.TransactionClient,
+  data: {
+    jenis: JenisCatatan;
+    sasaran: string;
+    sebelum: Prisma.InputJsonValue | null;
+    sesudah: Prisma.InputJsonValue | null;
+    /** `null` = lewat terminal. */
+    olehId: string | null;
+  },
+): Promise<void> {
+  await tx.catatanPengaturan.create({
+    data: {
+      jenis: data.jenis,
+      sasaran: data.sasaran,
+      sebelum: data.sebelum ?? undefined,
+      sesudah: data.sesudah ?? undefined,
+      olehId: data.olehId,
+    },
+  });
+}
+
+export type CatatanTampil = {
+  id: string;
+  jenis: string;
+  sasaran: string;
+  sebelum: unknown;
+  sesudah: unknown;
+  oleh: string;
+  pada: Date;
+};
+
+/**
+ * Catatan terbaru untuk ditampilkan. Nama dicari dengan satu kueri sendiri —
+ * `olehId` sengaja tanpa relasi (pola `TemplateKiriman.diubahOlehId`).
+ *
+ * TIDAK pernah melempar: tabelnya baru ada setelah migrasi H4, dan riwayat
+ * yang gagal dibaca tidak boleh membuat halaman Psikotes ikut mati.
+ */
+export async function bacaCatatan(jenis: JenisCatatan[], batas = 20): Promise<CatatanTampil[]> {
+  try {
+    const baris = await prisma.catatanPengaturan.findMany({
+      where: { jenis: { in: jenis } },
+      orderBy: { createdAt: 'desc' },
+      take: batas,
+    });
+    const nama = await namaPengguna(baris.map((b) => b.olehId));
+    return baris.map((b) => ({
+      id: b.id,
+      jenis: b.jenis,
+      sasaran: b.sasaran,
+      sebelum: b.sebelum,
+      sesudah: b.sesudah,
+      oleh: b.olehId ? (nama.get(b.olehId) ?? 'akun yang sudah dihapus') : 'lewat terminal',
+      pada: b.createdAt,
+    }));
+  } catch (e) {
+    console.warn(`[catatan-pengaturan] ${e instanceof Error ? e.message : e}`);
+    return [];
+  }
+}
+
+/** Peta id → nama untuk sekumpulan id akun HRD (yang kosong dilewati). */
+export async function namaPengguna(ids: (string | null)[]): Promise<Map<string, string>> {
+  const unik = [...new Set(ids.filter((x): x is string => Boolean(x)))];
+  if (unik.length === 0) return new Map();
+  const pengguna = await prisma.hrdUser.findMany({
+    where: { id: { in: unik } },
+    select: { id: true, name: true },
+  });
+  return new Map(pengguna.map((p) => [p.id, p.name]));
+}

@@ -2663,3 +2663,55 @@ model MailSyncState {
 
   @@map("mail_sync_state")
 }
+
+// ============================================================
+// PSIKOTES — PENGATURAN (Tahap H4, 25 Oktober 2026)
+// ============================================================
+
+/// Tautan YouTube video instruksi (Tahap H4) — pindah dari
+/// `prisma/data/video-youtube.json` supaya bisa diganti tanpa deploy.
+///
+/// Satu baris per kunci `KUNCI_VIDEO` (`src/lib/video-instruksi.ts`); keenamnya
+/// dipasang migrasi. `kunci` sengaja teks, bukan enum: daftarnya ditutup di
+/// kode, dan route mencocokkannya ke sana sebelum menulis.
+///
+/// `tautan` kosong = tanpa YouTube — urutannya tetap YouTube → berkas Supabase
+/// → tanpa video. Yang tersimpan bentuk yang ditempel HRD (dirapikan), bukan
+/// ID-nya saja: HRD membaca ulang yang ia tempel.
+model VideoYoutube {
+  kunci  String  @id
+  tautan String?
+
+  /// Tanpa relasi, sama dengan `TemplateKiriman.diubahOlehId`.
+  diubahOlehId String?  @map("diubah_oleh_id")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("video_youtube")
+}
+
+/// Catatan setiap perubahan pengaturan psikotes (Tahap H4): siapa, kapan,
+/// sebelum, sesudah.
+///
+/// Satu tabel umum, bukan `review_logs` — yang itu menempel pada hasil atau
+/// sesi kandidat, dan perubahan di sini tidak menyangkut kandidat mana pun.
+/// `jenis` teks (`TES_AKTIF`, `VIDEO_YOUTUBE`; norma & gambar CFIT menyusul)
+/// supaya jenis berikutnya tidak menuntut migrasi.
+///
+/// `olehId` kosong = lewat terminal (`npm run tes:aktif`), tempat tidak ada
+/// akun yang masuk. Tanpa relasi: akun yang dihapus tidak boleh menghapus
+/// jejaknya.
+model CatatanPengaturan {
+  id      String @id @default(cuid())
+  jenis   String
+  sasaran String
+
+  sebelum Json? @db.JsonB
+  sesudah Json? @db.JsonB
+
+  olehId    String?  @map("oleh_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([jenis, sasaran, createdAt])
+  @@index([createdAt])
+  @@map("catatan_pengaturan")
+}

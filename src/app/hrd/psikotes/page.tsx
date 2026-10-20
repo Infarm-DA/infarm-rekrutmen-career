@@ -1,54 +1,81 @@
+import { UserRole } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
 import { requireHrd } from '@/lib/guards';
+import { KODE_CONTOH } from '@/lib/simulasi-soal';
+import { bacaTautanVideo } from '@/lib/video-tautan';
+import { videoKosong } from '@/lib/kelengkapan-psikotes';
 import { PageHeader } from '../_ui/StatTile';
-import { Kartu } from '../_ui/Kartu';
 import SubTabHalaman from '../_ui/SubTabHalaman';
 import { IconTes, IconUjian, IconKandidat } from '../_ui/Icons';
 import IsiTes from '../tes/IsiTes';
 import IsiSimulasi from '../simulasi/IsiSimulasi';
+import IsiVideo from './IsiVideo';
 
 export const dynamic = 'force-dynamic';
 
 type Tab = 'tes' | 'video' | 'simulasi';
 
 /**
- * Psikotes (20 Oktober 2026, keputusan bagian 9a) — menggabungkan menu
- * "Test & norma" dan "Simulasi psikotes", ditambah Video instruksi.
+ * Psikotes (keputusan bagian 9a) — menggabungkan "Test & norma" dan
+ * "Simulasi psikotes", ditambah Video instruksi. Kerangka H1 (20 Oktober
+ * 2026); isi tab Tes & Video dibangun Tahap H4 (25 Oktober 2026).
  *
- * TAHAP H1: KERANGKA SAJA. Tab Tes dan Simulasi adalah halaman lama apa
- * adanya (`IsiTes`, `IsiSimulasi`); tab Video instruksi belum punya isi.
- * Panel Kelengkapan, ubah sel norma, ganti gambar CFIT, dan tautan video di
- * database mengikuti mockup `PS-*` dan dibangun di tahap berikutnya.
+ * ## Izin (Tahap H4)
  *
- * Bagian 9a menyebut halaman ini "hanya admin". Itu BELUM diterapkan: kedua
- * halaman lamanya terbuka untuk seluruh HRD, dan tahap ini tidak mengubah izin
- * akses apa pun. Kalau diterapkan, terapkan di sini DAN di route API-nya —
- * menyembunyikan menu bukan pengamanan.
+ * **Semua HRD boleh MELIHAT** halaman ini dan memakai Simulasi. **MENGUBAH
+ * hanya admin**: saklar aktif tes dan tautan video (norma & gambar CFIT
+ * menyusul H5–H6, aturan yang sama). Peran dibaca dari hasil guard —
+ * `requireHrd()` membaca database, bukan `session.user` — dan route API-nya
+ * memakai `getApiAdminUser()`. Menyembunyikan saklar di sini bukan
+ * pengamanannya; route-nya yang menolak. Setiap perubahan dicatat di
+ * `catatan_pengaturan` beserta siapa dan kapan.
  *
  * Alamat lama `/hrd/tes` dan `/hrd/simulasi` dialihkan ke sini lewat
  * `next.config.mjs`.
  */
 export default async function PsikotesPage({ searchParams }: { searchParams: { tab?: string } }) {
-  await requireHrd();
+  const user = await requireHrd();
+  const bolehUbah = user.role === UserRole.ADMIN;
   const tab: Tab = searchParams.tab === 'video' || searchParams.tab === 'simulasi' ? searchParams.tab : 'tes';
+
+  // Angka di bilah sub-tab — jumlah tes, dan video yang belum punya YouTube
+  // (aturan yang sama dengan panel Kelengkapan).
+  const [tes, tautan] = await Promise.all([
+    prisma.testDefinition.findMany({
+      where: { code: { notIn: KODE_CONTOH } },
+      select: { isActive: true, type: true, scoringMethod: true },
+    }),
+    bacaTautanVideo(),
+  ]);
+  const kosong = videoKosong(
+    tautan,
+    tes.filter((t) => t.isActive),
+  ).length;
 
   return (
     <div>
       <PageHeader
         judul="Psikotes"
-        lencana="penyiapan"
-        keterangan="Bank soal & norma, video instruksi, dan simulasi pengerjaan tes."
+        keterangan="Tes, norma, video instruksi, dan simulasi. Angka psikometri hanya dari dokumen HRD atau psikolog — aplikasi tidak pernah mengisi yang kosong."
       />
       <div className="mt-4">
         <SubTabHalaman<Tab>
           label="Sub-tab psikotes"
           aktif={tab}
           butir={[
-            { kunci: 'tes', teks: 'Tes', href: '/hrd/psikotes?tab=tes', ikon: <IconTes className="h-4 w-4" /> },
+            {
+              kunci: 'tes',
+              teks: 'Tes',
+              href: '/hrd/psikotes?tab=tes',
+              jumlah: tes.length,
+              ikon: <IconTes className="h-4 w-4" />,
+            },
             {
               kunci: 'video',
               teks: 'Video instruksi',
               href: '/hrd/psikotes?tab=video',
               ikon: <IconUjian className="h-4 w-4" />,
+              ...(kosong > 0 ? { lencana: { teks: `${kosong} kosong`, nada: 'amber' as const } } : {}),
             },
             {
               kunci: 'simulasi',
@@ -60,18 +87,9 @@ export default async function PsikotesPage({ searchParams }: { searchParams: { t
         />
       </div>
       <div className="mt-6">
-        {tab === 'tes' && <IsiTes />}
+        {tab === 'tes' && <IsiTes bolehUbah={bolehUbah} />}
+        {tab === 'video' && <IsiVideo bolehUbah={bolehUbah} />}
         {tab === 'simulasi' && <IsiSimulasi />}
-        {tab === 'video' && (
-          <Kartu className="p-6 text-isi text-tinta">
-            <p className="font-semibold">Pengelolaan video instruksi belum dibangun di layar.</p>
-            <p className="mt-1 max-w-baca text-meta text-tinta-redup">
-              Untuk sekarang tautan YouTube keenam video masih disimpan di berkas data aplikasi, dan
-              mengubahnya menuntut deploy. Tab ini nanti menyimpannya di database supaya bisa diganti
-              tanpa deploy.
-            </p>
-          </Kartu>
-        )}
       </div>
     </div>
   );

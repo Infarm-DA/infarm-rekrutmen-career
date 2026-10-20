@@ -70,6 +70,10 @@ const nextConfig = {
       // Supabase Storage, dan route videonya cuma mengarahkan ke sana. Lihat
       // `src/lib/video-instruksi.ts`.
       '/api/hrd/cfit/gambar/[nomor]': ['./prisma/data/cfit/**'],
+      // Psikotes → Tes membaca LEBAR tiap gambar soal untuk panel Kelengkapan
+      // (Tahap H4). Tanpa baris ini produksi membaca nol berkas, dan panelnya
+      // berbunyi "tidak terbaca" alih-alih ±740 piksel.
+      '/hrd/psikotes': ['./prisma/data/cfit/**'],
     },
   },
   async headers() {

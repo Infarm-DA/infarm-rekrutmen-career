@@ -1462,11 +1462,19 @@ Supabase menanggung ±10 GB kiriman sebulan — habis sebelum kandidat ke-60. Ya
 membuatnya genting: video dan **database** satu proyek, jadi proyek yang
 dibatasi karena video ikut menghentikan penyimpanan jawaban kandidat.
 
-Tautannya di **`prisma/data/video-youtube.json`** (kunci sama dengan daftar di
-bawah), dibaca `src/lib/video-youtube.ts` (murni, `npm run cek:video`) dan
-diputar `src/app/_ui/PemutarVideo.tsx`. Urutannya **YouTube → berkas Supabase →
-tanpa video**: jalur Supabase di bawah TETAP ada, dan Supabase hanya ditanya
-kalau tautan YouTube-nya kosong.
+**Tautannya di DATABASE sejak Tahap H4 (25 Oktober 2026)** — tabel
+`video_youtube`, satu baris per kunci di daftar bawah, disunting admin di
+**Psikotes → Video instruksi** dan berlaku tanpa deploy. Pembacanya
+`bacaTautanVideo()` di `src/lib/video-tautan.ts`, yang **tidak pernah
+melempar**: gagal membaca (migrasi belum jalan, database tersendat) = semua
+kosong, jadi halaman tes jatuh ke berkas Supabase lalu tanpa video, bukan mati.
+Aturannya tetap `src/lib/video-youtube.ts` (murni, `npm run cek:video`), diputar
+`src/app/_ui/PemutarVideo.tsx`. Berkas lama `prisma/data/video-youtube.json`
+**dibuang** setelah isinya (keenamnya kosong) dipindah lewat migrasi
+`20261025120000_psikotes_pengaturan` — dua sumber untuk satu tautan pasti
+berselisih. Urutannya **YouTube → berkas Supabase → tanpa video**: jalur
+Supabase di bawah TETAP ada, dan Supabase hanya ditanya kalau tautan
+YouTube-nya kosong.
 
 Empat hal yang jangan diubah tanpa membaca ini:
 
@@ -1477,10 +1485,10 @@ Empat hal yang jangan diubah tanpa membaca ini:
 - **`youtube-nocookie.com` + `rel=0`**, dan videonya di **channel khusus
   rekrutmen** berstatus "Tidak publik" — saran video di akhir jadi hanya video
   milik sendiri.
-- **Tautan yang tidak terbaca ditolak, bukan ditebak**, dan `cek:video` GAGAL
-  kalau berkas JSON-nya memuat tautan rusak atau kunci asing. Tautan Drive
-  ditolak dengan sengaja: Drive memblokir video yang sering diputar dan kadang
-  meminta login.
+- **Tautan yang tidak terbaca ditolak, bukan ditebak** — `periksaTautanVideo()`,
+  satu pemeriksa untuk layar dan route admin; satu isian ditolak = tidak ada yang
+  disimpan. Tautan Drive ditolak dengan sengaja (dan alasannya disebut): Drive
+  memblokir video yang sering diputar dan kadang meminta login.
 - **Video CFIT harus memakai soal contoh** (rekaman mode rekam video), bukan
   bank soal asli — siapa pun yang memegang tautan "Tidak publik" bisa
   menontonnya.
@@ -4814,7 +4822,7 @@ pesan** · **Psikotes**.
 |---|---|---|
 | Pengaturan lowongan | `/hrd/pengaturan-lowongan` (+ `/[id]` Rincian) | `lowongan` → `IsiLowongan` · `dokumen` → `IsiDokumen` — isinya Tahap H2 |
 | Template pesan | `/hrd/template-pesan` | `prescreening` · `psikotes` · `tidak-lolos` · `interview` — **isinya Tahap H3**; sub-tab mendatar diganti navigasi tegak "Jenis pesan" |
-| Psikotes | `/hrd/psikotes` | `tes` → `IsiTes` · `video` → kerangka · `simulasi` → `IsiSimulasi` |
+| Psikotes | `/hrd/psikotes` | `tes` → `IsiTes` · `video` → `IsiVideo` · `simulasi` → `IsiSimulasi` — **isinya Tahap H4** |
 
 **Alamat lama DIALIHKAN** (`redirects()` di `next.config.mjs`), karena tautannya
 sudah tersimpan di catatan orang:
@@ -4843,9 +4851,9 @@ Lima hal yang jangan diubah tanpa membaca ini:
 - **Tab "Template WhatsApp" DIBUANG dari Dokumen**, dipindah ke Template pesan →
   Undangan interview. Dua tempat yang menyunting pustaka yang sama pasti
   berselisih suatu hari.
-- **Izin akses TIDAK diubah.** Bagian 9a menyebut Psikotes "hanya admin", tapi
-  di H1 seluruhnya tetap `requireHrd()` — seperti kedua halaman lamanya. Kalau
-  diterapkan, terapkan di halaman DAN route API-nya.
+- **Izin akses TIDAK diubah di H1.** Psikotes mendapat izinnya di Tahap H4
+  (lihat "Psikotes — Tahap H4"); Pengaturan lowongan dan Template pesan tetap
+  `requireHrd()`.
 
 #### Tautan SoW di lowongan & `{{sow}}`
 
@@ -5144,6 +5152,86 @@ TEMPLATE HRD".
   `naskahUndanganTesEmail()`. Pemeriksanya sudah sama; bunyi bawaannya belum.
 - Template penolakan per tahap (datanya siap, layarnya belum).
 - Izin akses tetap `requireHrd()`.
+
+### Psikotes — Tahap H4 (25 Oktober 2026)
+
+Mockup `PS-Tes`, `PS-Video`; keputusan bagian 9a. Migrasi
+`20261025120000_psikotes_pengaturan` — **`npm run db:deploy` SEBELUM deploy**
+(hanya menambah dua tabel; halaman kandidat tidak mati tanpanya karena pembaca
+video menelan kegagalan, tapi tab Video tidak bisa menyimpan).
+
+#### Izin: semua HRD MELIHAT, hanya admin MENGUBAH
+
+Menyimpang dari 9a yang menulis "hanya admin" — keputusan tahap ini, dan 9a sudah
+diselaraskan. Semua HRD membuka `/hrd/psikotes` (tiga tab) dan memakai Simulasi;
+yang mengubah — saklar aktif tes, tautan video, dan nanti norma & gambar CFIT
+(H5–H6) — hanya admin.
+
+- Halaman: `requireHrd()`, lalu `user.role === ADMIN` dari HASIL GUARD (database),
+  bukan `session.user`, diteruskan sebagai `bolehUbah`. Non-admin melihat lencana
+  & kotak baca-saja.
+- Route `POST /api/hrd/psikotes/tes` dan `/video` memakai `getApiAdminUser()` →
+  403. **Route-nya yang menjaga**, bukan tersembunyinya saklar.
+- Setiap perubahan ditulis ke **`catatan_pengaturan`** (`src/lib/catatan-pengaturan.ts`)
+  dalam transaksi yang SAMA dengan perubahannya: `jenis` (teks — `TES_AKTIF`,
+  `VIDEO_YOUTUBE`; norma & gambar menyusul tanpa migrasi), `sasaran`, `sebelum`,
+  `sesudah`, `olehId` (kosong = lewat terminal), waktu. Bukan `review_logs`, yang
+  menempel pada hasil/sesi kandidat. Tampil sebagai "diubah {nama} · {waktu}" dan
+  `Rincian` "Riwayat perubahan".
+
+#### Tab Tes (`tes/IsiTes.tsx`, ditulis ulang)
+
+Satu baris per test (kecuali `KODE_CONTOH` — disebut di baris CFIT sebagai
+"+ N soal contoh untuk simulasi"): nama asli + samaran (`nama-tes.ts`), saklar,
+soal & waktu (`lama-tes.ts`), norma aktif (nama · versi · `effectiveFrom ??
+createdAt` WIB), kelengkapan. **Semua angka dibaca dari data; yang tidak ada "—".**
+Kolom Tindakan mockup (Lihat soal · Norma · Bank soal) belum digambar — halamannya
+H5–H6. Riwayat versi norma dari kartu lama pindah ke `Rincian` "Riwayat norma per
+tes".
+
+**Saklar aktif menggantikan "lewat terminal, bukan tombol".** Aturannya pindah dari
+`scripts/aktifkan-test.ts` ke `src/lib/tes-aktif.ts` (murni, `cek:simulasi`);
+pelaksananya `ubahAktifTes()` di `tes-aktif-simpan.ts`, dipakai route DAN
+`npm run tes:aktif` — keduanya tercatat. Yang tetap: menyalakan ditolak kalau bank
+soal kosong, engine belum ada, atau **test lain bernama sama sedang aktif** (dua
+bentuk Kraepelin — tidak ditukar otomatis); `CFIT_CONTOH` tidak bisa diubah sama
+sekali. Mematikan ditegaskan dua langkah dan menyebut bahwa link yang sudah
+dikirim tidak berubah.
+
+#### Panel Kelengkapan — dihitung, atau dicatat tangan
+
+`src/lib/kelengkapan-psikotes.ts` (murni; `cek:video` & `cek:simulasi`).
+
+| Asal | Butir |
+|---|---|
+| dihitung | bank soal kosong · engine belum ada · ada norma tapi tak satu pun aktif · rentang kategori norma aktif tanpa deskripsi · tautan YouTube kosong untuk tes aktif · gambar CFIT di bawah 1.500 px |
+| dicatat tangan | `prisma/data/kelengkapan-psikotes.json` — ditandai "dicatat tangan" di layar |
+
+Yang **sengaja tidak dihitung**: "tanpa tabel norma" (Belbin ipsatif dan Kraepelin
+kolom memang tanpa norma), "norma tanpa baris kategori" (DISC sengaja tanpa
+kategori), dan sel konversi DISC yang kosong (importer tidak membuat barisnya,
+jadi database tidak bisa membedakannya).
+
+Lebar gambar dibaca dari kepala JPEG (`ukuranJpeg()` / `lebarGambarCfit()` di
+`cfit-gambar.ts`, 256 KB pertama tiap berkas) — saat dibangun semuanya 740 px.
+Karena berkasnya di luar `public/`, **`/hrd/psikotes` disebut di
+`outputFileTracingIncludes`**; tanpa itu produksi membaca nol berkas dan panelnya
+berbunyi "tidak terbaca".
+
+Berkas tulis tangan **hanya memuat yang tercatat di README "Belum dikerjakan"**
+(DISC dua kombinasi tanda; Kraepelin soal acak; norma Kraepelin v2 belum
+ditinjau). Hapus butirnya saat dijawab; jangan menambah butir karangan. "Durasi
+DISC/Belbin/PAPI masih asumsi" tidak dimasukkan — HRD memutuskan membiarkannya.
+
+#### Tab Video instruksi (`psikotes/IsiVideo.tsx` + `VideoManager.tsx`)
+
+Enam tautan, isian dinilai selagi diketik dengan `periksaTautanVideo()` (pemeriksa
+route-nya juga); yang dikirim hanya baris yang berubah. Kolom **"Yang diputar
+sekarang"** dihitung server dengan `pilihSumberVideo()` — fungsi yang sama dengan
+halaman tes — memakai `videoTersediaRinci()` (`video-storage.ts`), yang
+membedakan Supabase tidak diatur, tidak menjawab, dan berkas belum diunggah.
+Bilah sub-tab menampilkan "N kosong" dari `videoKosong()`, aturan yang sama dengan
+panel Kelengkapan.
 
 ### Progress rekrutmen: tab mengikuti urutan proses (22 Agustus 2026)
 

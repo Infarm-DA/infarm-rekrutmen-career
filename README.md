@@ -791,7 +791,10 @@ Urutan pengerjaannya beserta alasannya ada di
 keamanan dan hal yang tidak bisa diperbaiki lewat kode ada di
 [docs/acuan-teknis.md](docs/acuan-teknis.md) Bagian B.
 
-Menunggu angka atau teks dari HRD/psikolog — program tidak mengarangnya:
+Menunggu angka atau teks dari HRD/psikolog — program tidak mengarangnya. Yang
+tidak bisa dihitung dari database juga dicatat di
+`prisma/data/kelengkapan-psikotes.json`, yang ditampilkan di panel Kelengkapan
+Psikotes → Tes; perbarui keduanya bersamaan:
 
 - **DISC** — aturan untuk dua kombinasi tanda yang belum tercakup 40 rumus.
 - **Durasi** DISC/Belbin/PAPI (15 / 15 / 25 menit) masih asumsi; HRD memutuskan

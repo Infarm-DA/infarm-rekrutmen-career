@@ -8,7 +8,6 @@ import {
   KODE_CONTOH,
   periksaKodeSimulasi,
 } from '@/lib/simulasi-soal';
-import { PageHeader } from '../_ui/StatTile';
 import SimulasiPanel from './SimulasiPanel';
 
 
@@ -78,11 +77,12 @@ export default async function IsiSimulasi() {
 
   return (
     <div>
-      <PageHeader
-        judul="Simulasi psikotes"
-        lencana="latihan"
-        keterangan="Kerjakan tesnya sendiri, persis seperti yang dialami kandidat. Tidak ada link yang dikirim ke siapa pun, dan hasilnya tidak dihitung sebagai pelamar."
-      />
+      {/* Judulnya dari halaman Psikotes (Tahap H4) — judul kedua di sini membuat
+          halaman berjudul dua kali. */}
+      <p className="max-w-baca text-isi text-tinta-redup">
+        Kerjakan tesnya sendiri, persis seperti yang dialami kandidat. Tidak ada link yang dikirim ke siapa pun,
+        dan hasilnya tidak dihitung sebagai pelamar.
+      </p>
 
       <SimulasiPanel
         tests={tests.map((t) => ({

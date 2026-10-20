@@ -2,6 +2,11 @@
  * Video instruksi lewat YouTube (21 September 2026, keputusan HRD).
  * MURNI: tanpa database, tanpa env, tanpa jaringan. Diuji `npm run cek:video`.
  *
+ * Tautannya tersimpan di DATABASE sejak Tahap H4 (25 Oktober 2026), tabel
+ * `video_youtube`, dan disunting admin di Psikotes → Video instruksi — berlaku
+ * tanpa deploy. Pembacanya `src/lib/video-tautan.ts` (server). Berkas lama
+ * `prisma/data/video-youtube.json` dibuang setelah isinya dipindah.
+ *
  * ## Kenapa pindah dari Supabase Storage
  *
  * Kuota. Satu kandidat CFIT + Kraepelin menonton enam video (±150–350 MB); paket
@@ -18,7 +23,7 @@
  *
  * Jalur Supabase TIDAK dibuang. Kunci yang tautan YouTube-nya kosong tetap
  * memakai berkas di bucket kalau ada — dan kalau suatu hari naik ke paket
- * berbayar, mengosongkan berkas JSON-nya sudah cukup untuk kembali.
+ * berbayar, mengosongkan tautannya di layar sudah cukup untuk kembali.
  *
  * ## Tiga hal yang jangan diubah tanpa membaca ini
  *
@@ -29,13 +34,10 @@
  *   video sematan yang datang tanpa perujuk sama sekali (galat 153).
  *   `strict-origin` hanya mengirim NAMA DOMAIN — alamat halaman kandidat, yang
  *   memuat tanda tangan sesinya, tetap tidak ikut terkirim.
- * - **Tautan yang tidak terbaca DITOLAK, bukan ditebak** — dan `cek:video`
- *   gagal kalau berkas JSON-nya memuat tautan seperti itu, supaya salah tempel
- *   ketahuan sebelum terbit, bukan saat kandidat menemukan kotak kosong.
+ * - **Tautan yang tidak terbaca DITOLAK, bukan ditebak** — `periksaTautanVideo()`
+ *   menolaknya saat disimpan, di layar DAN di route admin, supaya salah tempel
+ *   ketahuan saat itu juga, bukan saat kandidat menemukan kotak kosong.
  */
-
-import daftar from '../../prisma/data/video-youtube.json';
-import type { KunciVideo } from './video-instruksi';
 
 /** ID video YouTube selalu 11 huruf/angka/`-`/`_`. */
 const POLA_ID = /^[A-Za-z0-9_-]{11}$/;
@@ -74,25 +76,52 @@ export function alamatSematYoutube(id: string): string {
   return `https://www.youtube-nocookie.com/embed/${id}?rel=0&modestbranding=1&playsinline=1`;
 }
 
-const isi = daftar as Record<string, string>;
-
-/** ID YouTube untuk satu kunci, atau `null` kalau kosong/tidak terbaca. */
-export function idYoutubeUntuk(kunci: KunciVideo): string | null {
-  const teks = isi[kunci];
-  return typeof teks === 'string' && teks.trim() !== '' ? bacaIdYoutube(teks) : null;
+/**
+ * ID YouTube dari tautan yang TERSIMPAN, atau `null` kalau kosong/tidak
+ * terbaca. Yang tidak terbaca semestinya mustahil (ditolak saat disimpan);
+ * kalau ada, ia diperlakukan sebagai kosong — jatuh ke berkas Supabase, bukan
+ * kotak hitam.
+ */
+export function idYoutubeDari(tautan: string | null | undefined): string | null {
+  return typeof tautan === 'string' && tautan.trim() !== '' ? bacaIdYoutube(tautan) : null;
 }
 
-/** Isian berkas JSON yang terisi tapi tidak terbaca sebagai tautan YouTube. */
-export function tautanYoutubeRusak(kunci: readonly KunciVideo[]): string[] {
-  return kunci.filter((k) => {
-    const teks = isi[k];
-    return typeof teks === 'string' && teks.trim() !== '' && bacaIdYoutube(teks) === null;
-  });
+/** Tautan Google Drive — dikenali supaya alasan penolakannya bisa disebut. */
+function tautanDrive(teks: string): boolean {
+  return /(^|[/.])drive\.google\.com|docs\.google\.com\/[^ ]*file\//i.test(teks);
 }
 
-/** Kunci di berkas JSON yang tidak dikenal — biasanya salah ketik nama kunci. */
-export function kunciYoutubeAsing(kunci: readonly KunciVideo[]): string[] {
-  return Object.keys(isi).filter((k) => !k.startsWith('_') && !(kunci as readonly string[]).includes(k));
+export type HasilPeriksaTautan =
+  | { kosong: true }
+  | { kosong: false; id: string; tautan: string }
+  | { kosong: false; id: null; tolak: string };
+
+/**
+ * Isian satu kotak tautan, sebelum disimpan — SATU pemeriksa untuk layar dan
+ * route admin. Yang ditolak di sini tidak pernah sampai ke database.
+ *
+ * Kosong itu SAH: artinya kembali ke berkas Supabase (atau tanpa video).
+ */
+export function periksaTautanVideo(teks: string): HasilPeriksaTautan {
+  const t = teks.trim();
+  if (t === '') return { kosong: true };
+  if (t.length > 500) return { kosong: false, id: null, tolak: 'Tautan terlalu panjang.' };
+  if (tautanDrive(t)) {
+    return {
+      kosong: false,
+      id: null,
+      tolak: 'Tautan Google Drive ditolak — Drive memblokir video yang sering diputar.',
+    };
+  }
+  const id = bacaIdYoutube(t);
+  if (!id) {
+    return {
+      kosong: false,
+      id: null,
+      tolak: 'Bukan tautan video YouTube yang terbaca — tempel tautan seperti https://youtu.be/XXXXXXXXXXX.',
+    };
+  }
+  return { kosong: false, id, tautan: t };
 }
 
 export type SumberVideo =

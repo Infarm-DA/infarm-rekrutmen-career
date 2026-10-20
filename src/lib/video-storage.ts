@@ -39,9 +39,24 @@ const BERLAKU_DETIK = 3 * 60 * 60;
 
 /** Video mana yang SUDAH diunggah. Kosong kalau env belum diisi atau gagal. */
 export async function videoTersedia(): Promise<Set<KunciVideo>> {
-  const cfg = readVideoEnv();
-  if (!cfg) return new Set();
+  return (await videoTersediaRinci()).tersedia;
+}
 
+/**
+ * Seperti `videoTersedia()`, ditambah KENAPA daftarnya bisa kosong — untuk
+ * layar Psikotes → Video instruksi (Tahap H4), yang menyebut apa yang
+ * sebenarnya diputar. "Tanpa video" karena env kosong, karena Supabase tidak
+ * menjawab, dan karena berkasnya memang belum diunggah adalah tiga keadaan yang
+ * jalan keluarnya berbeda.
+ */
+export async function videoTersediaRinci(): Promise<{
+  tersedia: Set<KunciVideo>;
+  keadaan: 'TERBACA' | 'TANPA_ENV' | 'GAGAL';
+}> {
+  const cfg = readVideoEnv();
+  if (!cfg) return { tersedia: new Set(), keadaan: 'TANPA_ENV' };
+
+  let adaGagal = false;
   const ada = new Set<string>();
   await Promise.all(
     FOLDER_VIDEO.map(async (folder) => {
@@ -54,23 +69,31 @@ export async function videoTersedia(): Promise<Set<KunciVideo>> {
           signal: AbortSignal.timeout(BATAS_TUNGGU_MS),
         });
         if (!res.ok) {
+          adaGagal = true;
           await catatGagal(`daftar folder "${folder}"`, res);
           return;
         }
         const isi = (await res.json()) as unknown;
-        if (!Array.isArray(isi)) return;
+        if (!Array.isArray(isi)) {
+          adaGagal = true;
+          return;
+        }
         for (const b of isi) {
           const nama = (b as { name?: unknown }).name;
           if (typeof nama === 'string') ada.add(`${folder}/${nama}`);
         }
       } catch (e) {
         // Tanpa video untuk folder ini — lihat catatan di kepala berkas.
+        adaGagal = true;
         console.warn(`[video-storage] daftar folder "${folder}": ${e instanceof Error ? e.message : e}`);
       }
     }),
   );
 
-  return new Set(KUNCI_VIDEO.filter((k) => ada.has(letakVideo(k))));
+  return {
+    tersedia: new Set(KUNCI_VIDEO.filter((k) => ada.has(letakVideo(k)))),
+    keadaan: adaGagal ? 'GAGAL' : 'TERBACA',
+  };
 }
 
 /** Tautan tertanda sementara untuk satu video, atau `null` kalau tidak bisa. */

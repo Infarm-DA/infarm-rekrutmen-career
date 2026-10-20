@@ -29,6 +29,13 @@ import {
   periksaKodeSimulasi,
   simulasiRekamVideo,
 } from '../src/lib/simulasi-soal';
+import { periksaNyalakan, tolakUbahAktif } from '../src/lib/tes-aktif';
+import {
+  butirGambarCfit,
+  butirTangan,
+  butirTes,
+  LEBAR_MIN_GAMBAR_CFIT,
+} from '../src/lib/kelengkapan-psikotes';
 
 let lolos = 0;
 let gagal = 0;
@@ -200,6 +207,66 @@ console.log('\nDua mode: sama persis dan rekam video\n');
     periksaKodeSimulasi('SAMA_PERSIS', ['KRAEPELIN_KOTAK']) === null &&
       periksaKodeSimulasi('REKAM_VIDEO', ['KRAEPELIN_KOTAK']) === null,
   );
+}
+
+console.log('\nSaklar aktif tes di Psikotes → Tes (Tahap H4)\n');
+{
+  benar('bank soal CONTOH tidak bisa dinyalakan', tolakUbahAktif(KODE_CFIT_CONTOH) !== null);
+  benar('tes biasa boleh diubah', tolakUbahAktif('DISC') === null);
+  const siap = {
+    nama: 'Tes Kraepelin',
+    jumlahSoal: 130,
+    adaEngine: true,
+    namaKembarAktif: [],
+    scoringMethod: 'KRAEPELIN_GRID_ACCURACY',
+    formulaVersion: 'v3',
+  };
+  benar('siap → boleh dinyalakan', periksaNyalakan(siap).length === 0);
+  benar(
+    'dua bentuk Kraepelin aktif bersamaan DITOLAK',
+    periksaNyalakan({ ...siap, namaKembarAktif: ['KRAEPELIN'] }).some((m) => m.includes('KRAEPELIN')),
+  );
+  benar('bank soal kosong ditolak', periksaNyalakan({ ...siap, jumlahSoal: 0 }).length === 1);
+  benar('engine belum ada ditolak', periksaNyalakan({ ...siap, adaEngine: false }).length === 1);
+}
+
+console.log('\nKelengkapan: dihitung dari data, bukan dikarang (Tahap H4)\n');
+{
+  const dasar = {
+    kode: 'BELBIN',
+    nama: 'Tes Belbin',
+    jumlahSoal: 7,
+    adaEngine: true,
+    jumlahNorma: 0,
+    jumlahNormaAktif: 0,
+    kategori: 0,
+    kategoriTanpaDeskripsi: 0,
+  };
+  benar('tanpa tabel norma sama sekali BUKAN kekurangan (Belbin ipsatif)', butirTes(dasar).length === 0);
+  benar(
+    'ada norma tapi tak satu pun aktif → dicatat',
+    butirTes({ ...dasar, jumlahNorma: 2 }).some((b) => b.ringkas === 'tidak ada norma aktif'),
+  );
+  benar(
+    'deskripsi kategori kosong dihitung',
+    butirTes({ ...dasar, jumlahNorma: 1, jumlahNormaAktif: 1, kategori: 20, kategoriTanpaDeskripsi: 3 })[0]
+      ?.ringkas === '3 deskripsi kosong',
+  );
+
+  benar('sasaran lebar gambar 1.500 piksel', LEBAR_MIN_GAMBAR_CFIT === 1500);
+  const kecil = butirGambarCfit('CFIT', Array(50).fill(740));
+  benar('gambar 740 piksel → perlu dipindai ulang', kecil?.ringkas === 'gambar perlu dipindai ulang');
+  benar('angka lebarnya dari berkas, disebut apa adanya', Boolean(kecil?.teks.includes('740')));
+  benar('semua cukup lebar → tanpa butir', butirGambarCfit('CFIT', Array(50).fill(1600)) === null);
+  benar(
+    'tak terbaca → disebut tak terbaca, bukan ditebak',
+    butirGambarCfit('CFIT', Array(50).fill(null))?.ringkas === 'lebar gambar tidak terbaca',
+  );
+
+  const tangan = butirTangan();
+  benar('berkas tulis tangan terbaca, semuanya bertanda TANGAN', tangan.length > 0 && tangan.every((b) => b.asal === 'TANGAN'));
+  benar('butir tulis tangan yang bentuknya keliru dibuang', butirTangan({ butir: [{ kode: 'X' }, 5] }).length === 0);
+  benar('berkas tanpa daftar → kosong, bukan error', butirTangan({}).length === 0);
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

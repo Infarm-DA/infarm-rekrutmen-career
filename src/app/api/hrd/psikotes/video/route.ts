@@ -1,0 +1,42 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { getApiAdminUser } from '@/lib/guards';
+import { kunciVideoSah, type KunciVideo } from '@/lib/video-instruksi';
+import { simpanTautanVideo, TautanVideoError } from '@/lib/video-tautan';
+
+/**
+ * Menyimpan tautan YouTube video instruksi (Psikotes → Video instruksi,
+ * Tahap H4). HANYA ADMIN. Berlaku seketika untuk kandidat berikutnya — tanpa
+ * deploy.
+ *
+ * Kunci dicocokkan ke daftar tertutup `KUNCI_VIDEO`; tiap isian diperiksa
+ * `periksaTautanVideo()` di `simpanTautanVideo()` — satu ditolak, tidak ada
+ * yang disimpan.
+ */
+const bodySchema = z.object({
+  tautan: z.record(z.string().max(1000)),
+});
+
+export async function POST(req: Request) {
+  const admin = await getApiAdminUser();
+  if (!admin) {
+    return NextResponse.json({ message: 'Hanya admin yang bisa mengubah pengaturan psikotes.' }, { status: 403 });
+  }
+
+  const parsed = bodySchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
+
+  const isian: Partial<Record<KunciVideo, string>> = {};
+  for (const [k, v] of Object.entries(parsed.data.tautan)) {
+    if (!kunciVideoSah(k)) return NextResponse.json({ message: `Video "${k}" tidak dikenal.` }, { status: 400 });
+    isian[k] = v;
+  }
+
+  try {
+    const hasil = await simpanTautanVideo(isian, admin.id);
+    return NextResponse.json({ ok: true, ...hasil });
+  } catch (e) {
+    if (e instanceof TautanVideoError) return NextResponse.json({ message: e.message }, { status: 400 });
+    throw e;
+  }
+}

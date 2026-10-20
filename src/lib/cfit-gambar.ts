@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { open, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { JUMLAH_SOAL_CFIT } from './cfit';
 
@@ -92,6 +92,72 @@ export async function bacaGambarCfit(
     // dibedakan ke luar — keduanya "tidak ada gambar".
     return null;
   }
+}
+
+/**
+ * Lebar & tinggi JPEG dibaca dari KEPALA berkasnya (penanda SOF), tanpa
+ * pustaka gambar — Tahap H4, untuk panel Kelengkapan Psikotes ("gambar CFIT
+ * masih ±740 piksel"). Murni: hanya membaca `Buffer`. `null` kalau bukan JPEG
+ * atau penandanya tidak ditemukan di potongan yang diberikan.
+ */
+export function ukuranJpeg(buf: Uint8Array): { lebar: number; tinggi: number } | null {
+  if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return null;
+  let i = 2;
+  while (i + 3 < buf.length) {
+    if (buf[i] !== 0xff) {
+      i++;
+      continue;
+    }
+    const penanda = buf[i + 1];
+    // Isian 0xFF berturut-turut dan penanda tanpa panjang dilewati.
+    if (penanda === 0xff) {
+      i++;
+      continue;
+    }
+    if (penanda === 0xd8 || penanda === 0x01 || (penanda >= 0xd0 && penanda <= 0xd7)) {
+      i += 2;
+      continue;
+    }
+    const panjang = (buf[i + 2] << 8) | buf[i + 3];
+    // SOF0–SOF15, kecuali DHT (C4), JPG (C8), DAC (CC).
+    if (penanda >= 0xc0 && penanda <= 0xcf && penanda !== 0xc4 && penanda !== 0xc8 && penanda !== 0xcc) {
+      if (i + 8 >= buf.length) return null;
+      const tinggi = (buf[i + 5] << 8) | buf[i + 6];
+      const lebar = (buf[i + 7] << 8) | buf[i + 8];
+      return lebar > 0 && tinggi > 0 ? { lebar, tinggi } : null;
+    }
+    if (penanda === 0xda || panjang < 2) return null; // data gambar mulai, SOF tidak ada
+    i += 2 + panjang;
+  }
+  return null;
+}
+
+/**
+ * Lebar tiap gambar soal CFIT yang ASLI, urut nomor 1..50. `null` pada nomor
+ * yang berkasnya tidak ada atau tidak terbaca — bukan ditebak.
+ *
+ * Membaca 256 KB pertama saja: penanda SOF ada di kepala berkas, dan halaman
+ * Psikotes tidak perlu memuat seluruh bank gambar setiap kali dibuka. Berkasnya
+ * disebut untuk `/hrd/psikotes` pada `outputFileTracingIncludes`.
+ */
+export async function lebarGambarCfit(): Promise<(number | null)[]> {
+  return Promise.all(
+    Array.from({ length: JUMLAH_SOAL_CFIT }, async (_, i) => {
+      const jalur = join(process.cwd(), DIR, `${String(i + 1).padStart(2, '0')}.jpg`);
+      try {
+        const berkas = await open(jalur, 'r');
+        try {
+          const buf = Buffer.alloc(256 * 1024);
+          const { bytesRead } = await berkas.read(buf, 0, buf.length, 0);
+          return ukuranJpeg(buf.subarray(0, bytesRead))?.lebar ?? null;
+        } finally {
+          await berkas.close();
+        }
+      } catch {
+        return null;
+      }
+    }),
+  );
 }
 
 /**
