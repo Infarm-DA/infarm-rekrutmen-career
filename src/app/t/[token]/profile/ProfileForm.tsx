@@ -3,6 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { PENDIDIKAN, perluKeteranganPendidikan, periksaPendidikan } from '@/lib/profil-kandidat';
+import { kelasTombol } from '@/app/hrd/_ui/Tombol';
+import { KELAS_ISIAN } from '@/app/hrd/_ui/Isian';
 
 /**
  * Formulir data diri kandidat.
@@ -29,8 +31,8 @@ import { PENDIDIKAN, perluKeteranganPendidikan, periksaPendidikan } from '@/lib/
  */
 
 const field =
-  'w-full rounded border border-zinc-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none';
-const label = 'mb-1 block text-sm font-medium text-zinc-700';
+  `${KELAS_ISIAN} w-full text-dasar`;
+const label = 'mb-1 block text-dasar font-medium text-tinta';
 
 export default function ProfileForm({
   token,
@@ -117,7 +119,7 @@ export default function ProfileForm({
   return (
     <form
       onSubmit={onSubmit}
-      className="mt-6 space-y-4 rounded-lg border border-zinc-200 bg-white p-6"
+      className="mt-6 space-y-4 rounded-xl border border-zinc-100 bg-white p-6 shadow-kartu"
     >
       <div>
         <label className={label} htmlFor="fullName">
@@ -153,7 +155,7 @@ export default function ProfileForm({
           terisi perlu tahu ke situlah surat berikutnya berangkat — dan kalau
           nomornya keliru, tidak ada catatan pengiriman apa pun di WhatsApp yang
           bisa memberi tahu bahwa pesannya sampai ke orang lain. */}
-      <p className="rounded border border-brand-300 bg-brand-50 p-3 text-xs text-brand-900">
+      <p className="rounded-lg border border-brand-200 bg-brand-25 p-3 text-meta text-brand-800">
         Email dan nomor di atas sudah kami isi dari data lamaran Anda.{' '}
         <strong>Boleh Anda ubah</strong> kalau ada yang keliru — dan kalau diubah,{' '}
         <strong>ke situlah</strong> seluruh kabar rekrutmen berikutnya kami kirim: undangan
@@ -235,10 +237,10 @@ export default function ProfileForm({
               dari sini — server membacanya dari pemetaan HRD, karena apa pun
               yang dikirim browser bisa diganti sebelum dikirim.
             */}
-            <p className="rounded border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-700">
+            <p className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-dasar text-zinc-700">
               {posisiTerpetakan}
             </p>
-            <p className="mt-1 text-xs text-zinc-500">
+            <p className="mt-1 text-meta text-tinta-redup">
               Diisi tim rekrutmen dan tidak bisa diubah di sini. Kalau ini bukan posisi yang Anda
               lamar, <strong>hubungi tim rekrutmen</strong> sebelum mengerjakan tesnya — jangan
               dilanjutkan dulu.
@@ -252,7 +254,7 @@ export default function ProfileForm({
               defaultValue={posisiKetikan}
               className={field}
             />
-            <p className="mt-1 text-xs text-zinc-500">
+            <p className="mt-1 text-meta text-tinta-redup">
               Posisi Anda belum dicatat tim rekrutmen. Tuliskan posisi yang Anda lamar.
             </p>
           </>
@@ -266,12 +268,12 @@ export default function ProfileForm({
         <textarea id="address" name="address" rows={3} className={field} />
       </div>
 
-      {error && <p className="rounded bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+      {error && <p className="rounded-lg bg-rose-50 p-3 text-dasar text-rose-700">{error}</p>}
 
       <button
         type="submit"
         disabled={saving}
-        className="w-full rounded bg-brand-600 px-4 py-2.5 font-medium text-white disabled:opacity-60"
+        className={kelasTombol('utama', 'besar', 'w-full text-dasar')}
       >
         {saving ? 'Menyimpan…' : 'Simpan & lanjut'}
       </button>

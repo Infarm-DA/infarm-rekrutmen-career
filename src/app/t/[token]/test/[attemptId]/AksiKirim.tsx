@@ -1,5 +1,7 @@
 'use client';
 
+import { kelasTombol } from '@/app/hrd/_ui/Tombol';
+
 /**
  * Bagian bawah runner: tombol "Selesai & kirim", atau peringatan kalau masih
  * ada yang kosong.
@@ -48,7 +50,7 @@ export default function AksiKirim({
     return (
       <div
         role="status"
-        className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
+        className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-dasar text-amber-900"
       >
         <p className="font-semibold">
           Anda belum selesai mengerjakan, mohon cek {satuan} yang belum lengkap.
@@ -60,7 +62,7 @@ export default function AksiKirim({
         <button
           type="button"
           onClick={onLompat}
-          className="mt-3 rounded bg-amber-600 px-4 py-2 text-sm font-semibold text-white"
+          className={kelasTombol('utama', 'sedang', 'mt-3')}
         >
           Periksa yang belum terisi
         </button>
@@ -70,12 +72,12 @@ export default function AksiKirim({
 
   return (
     <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-4">
-      <p className="text-xs text-zinc-500">Semua {satuan} sudah terisi.</p>
+      <p className="text-meta text-tinta-redup">Semua {satuan} sudah terisi.</p>
       <button
         type="button"
         onClick={onKirim}
         disabled={sedang}
-        className="rounded bg-brand-600 px-6 py-2 text-sm font-medium text-white disabled:opacity-50"
+        className={kelasTombol('utama', 'sedang')}
       >
         {sedang ? 'Mengirim…' : 'Selesai & kirim'}
       </button>

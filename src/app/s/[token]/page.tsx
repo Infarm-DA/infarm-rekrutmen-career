@@ -35,7 +35,7 @@ export default async function HalamanScreening({ params }: { params: { token: st
         <p className="text-zinc-600">{pesanTolak(hasil.alasan)}</p>
 
         {dijawab && (
-          <p className="mt-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-sm text-zinc-600">
+          <p className="mt-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-dasar text-zinc-600">
             Jawaban Anda tercatat pada <strong>{tanggalPanjang(dijawab)}</strong>.
             {t?.status === StatusScreening.TIDAK_BERSEDIA &&
               (t.agreement && t.namaDiisi
@@ -50,10 +50,10 @@ export default async function HalamanScreening({ params }: { params: { token: st
             persetujuannya terasa seperti jebakan. */}
         {t?.status === StatusScreening.SETUJU && t.agreement && (
           <details className="mt-4">
-            <summary className="cursor-pointer text-sm font-medium text-brand-700">
+            <summary className="cursor-pointer text-dasar font-medium text-brand-800">
               Baca ulang SoW yang Anda setujui
             </summary>
-            <div className="mt-2 max-h-80 overflow-y-auto whitespace-pre-wrap rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-sm leading-relaxed text-zinc-700">
+            <div className="mt-2 max-h-80 overflow-y-auto whitespace-pre-wrap rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-dasar leading-relaxed text-zinc-700">
               {t.agreement.naskah}
             </div>
           </details>
@@ -122,8 +122,8 @@ export default async function HalamanScreening({ params }: { params: { token: st
 function Kartu({ judul, children }: { judul: string; children: React.ReactNode }) {
   return (
     <main className="mx-auto flex min-h-screen max-w-lg items-center p-6">
-      <div className="w-full rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
-        <h1 className="mb-2 text-lg font-semibold text-zinc-900">{judul}</h1>
+      <div className="w-full rounded-xl border border-zinc-100 bg-white p-6 shadow-kartu">
+        <h1 className="mb-2 text-judul-modal font-bold text-tinta">{judul}</h1>
         {children}
       </div>
     </main>

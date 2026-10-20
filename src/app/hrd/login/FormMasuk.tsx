@@ -2,6 +2,8 @@
 
 import { signIn } from 'next-auth/react';
 import { useState } from 'react';
+import { kelasTombol } from '@/app/hrd/_ui/Tombol';
+import { KELAS_ISIAN } from '@/app/hrd/_ui/Isian';
 
 /**
  * Halaman masuk HRD.
@@ -53,7 +55,7 @@ export function FormMasuk() {
       <div className="w-full max-w-[420px]">
         <form
           onSubmit={onSubmit}
-          className="rounded-2xl border border-zinc-200 bg-white p-8 shadow-sm sm:p-10"
+          className="rounded-xl border border-zinc-100 bg-white p-8 shadow-kartu sm:p-10"
         >
           {!logoGagal && (
             // eslint-disable-next-line @next/next/no-img-element
@@ -65,16 +67,16 @@ export function FormMasuk() {
             />
           )}
 
-          <h1 className="text-center text-2xl font-bold tracking-tight text-zinc-900">
+          <h1 className="text-center text-judul font-bold tracking-tight text-tinta">
             Infarm Rekrutmen
           </h1>
-          <p className="mt-1.5 text-center text-sm text-zinc-500">
+          <p className="mt-1.5 text-center text-dasar text-tinta-redup">
             Masuk untuk melihat hasil test kandidat.
           </p>
 
           <div className="mt-8 space-y-5">
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-zinc-700" htmlFor="email">
+              <label className="mb-1.5 block text-dasar font-medium text-zinc-700" htmlFor="email">
                 Email
               </label>
               <input
@@ -85,12 +87,12 @@ export function FormMasuk() {
                 autoComplete="username"
                 autoFocus
                 placeholder="nama@infarm.co.id"
-                className="w-full rounded-lg border border-zinc-300 px-3.5 py-2.5 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300"
+                className={`${KELAS_ISIAN} w-full text-dasar`}
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-zinc-700" htmlFor="password">
+              <label className="mb-1.5 block text-dasar font-medium text-zinc-700" htmlFor="password">
                 Sandi
               </label>
               <div className="relative">
@@ -100,7 +102,7 @@ export function FormMasuk() {
                   type={lihatSandi ? 'text' : 'password'}
                   required
                   autoComplete="current-password"
-                  className="w-full rounded-lg border border-zinc-300 py-2.5 pl-3.5 pr-11 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300"
+                  className={`${KELAS_ISIAN} w-full pr-11 text-dasar`}
                 />
                 <button
                   type="button"
@@ -117,7 +119,7 @@ export function FormMasuk() {
           {error && (
             <p
               role="alert"
-              className="mt-5 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700"
+              className="mt-5 rounded-lg border border-rose-200 bg-rose-50 p-3 text-dasar text-rose-700"
             >
               {error}
             </p>
@@ -126,13 +128,13 @@ export function FormMasuk() {
           <button
             type="submit"
             disabled={busy}
-            className="mt-7 w-full rounded-lg bg-brand-600 px-4 py-3 font-semibold text-white transition hover:bg-brand-700 disabled:opacity-60"
+            className={kelasTombol('utama', 'besar', 'mt-7 w-full text-dasar')}
           >
             {busy ? 'Memproses…' : 'Masuk'}
           </button>
 
-          <p className="mt-6 text-center text-sm text-zinc-400">
-            Lupa sandi? <span className="font-medium text-zinc-500">Hubungi administrator</span>{' '}
+          <p className="mt-6 text-center text-meta text-tinta-redup">
+            Lupa sandi? <span className="font-medium text-tinta-redup">Hubungi administrator</span>{' '}
             untuk mengatur ulang.
           </p>
         </form>

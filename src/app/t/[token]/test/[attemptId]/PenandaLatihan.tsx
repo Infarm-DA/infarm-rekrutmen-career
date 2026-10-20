@@ -22,7 +22,7 @@
 export function PenandaLatihan() {
   return (
     <div
-      className="rounded bg-amber-100 px-3 py-1.5 text-center text-xs font-semibold leading-tight text-amber-800"
+      className="rounded-lg bg-amber-100 px-3 py-1.5 text-center text-meta font-semibold leading-tight text-amber-800"
       title="Simulasi HRD — waktunya tidak berjalan, dan hasilnya tidak dihitung."
     >
       LATIHAN

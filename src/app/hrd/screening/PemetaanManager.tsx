@@ -3,6 +3,9 @@
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { sebutanTesHrd } from '@/lib/nama-tes';
+import { kelasTombol } from '../_ui/Tombol';
+import { KELAS_KARTU } from '../_ui/Kartu';
+import { KELAS_ISIAN, KELAS_LABEL } from '../_ui/Isian';
 
 /** Satu lowongan beserta pemetaannya yang berlaku sekarang. */
 export type BarisPemetaan = {
@@ -38,20 +41,20 @@ export type PilihanTest = {
   menit: number;
 };
 
-// Kepadatan tulisan mengikuti `ui-reference/`: label huruf besar 10px, isi
-// text-xs, kartu putih ber-`rounded-xl`. Ditulis sebagai konstanta supaya
-// keempatnya tidak menyimpang satu per satu saat disunting nanti.
-const kartu = 'rounded-xl border border-zinc-200 bg-white p-5 shadow-sm';
-const kotakIsian =
-  'w-full rounded-lg border border-zinc-200 bg-white px-3.5 py-2.5 text-xs outline-none transition focus:border-brand-600';
-const labelIsian = 'block text-[10px] font-bold uppercase tracking-wider text-zinc-500';
-const catatan = 'mt-1 text-[11px] leading-relaxed text-zinc-500';
+// Kelas dari komponen bersama (mockup Oktober 2026), diberi nama setempat
+// supaya pemakaiannya di berkas ini tidak ditulis ulang satu per satu.
+const kartu = `${KELAS_KARTU} p-5`;
+const kotakIsian = `${KELAS_ISIAN} w-full`;
+const labelIsian = `block ${KELAS_LABEL}`;
+const catatan = 'mt-1 text-meta leading-relaxed text-tinta-redup';
 const kotakAmber =
-  'mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900';
+  'mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-meta leading-relaxed text-amber-900';
 const kotakKosong =
-  'mt-2 rounded-lg border border-dashed border-zinc-200 px-3 py-5 text-center text-[11px] text-zinc-400';
+  'mt-2 rounded-lg border border-dashed border-zinc-200 px-3 py-5 text-center text-meta text-tinta-redup';
+// Tombol geser urutan (↑ ↓) sengaja lebih kecil dari tombol `kecil`: ia berderet
+// di setiap baris pilihan, dan ukuran baku membuat barisnya dua kali lebih tinggi.
 const geserKecil =
-  'rounded-md border border-zinc-200 bg-white px-1.5 py-0.5 text-[10px] text-zinc-500 disabled:opacity-30';
+  'rounded-lg border border-zinc-300 bg-white px-1.5 py-0.5 text-label text-zinc-600 transition hover:bg-zinc-50 disabled:opacity-30';
 
 /**
  * Memetakan satu lowongan ke naskah, form, dan paket tesnya.
@@ -245,16 +248,16 @@ export default function PemetaanManager({
               onChange={(e) => setCari(e.target.value)}
               placeholder="Cari lowongan…"
               aria-label="Cari lowongan"
-              className="w-44 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs outline-none transition focus:border-brand-600"
+              className="w-44 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-meta outline-none transition focus:border-brand-600"
             />
           </div>
 
           {lowongan.length === 0 ? (
-            <p className="py-8 text-center text-xs text-zinc-400">
+            <p className="py-8 text-center text-meta text-tinta-redup">
               Belum ada lowongan. Tambahkan dulu di halaman <strong>Lowongan</strong>.
             </p>
           ) : tersaring.length === 0 ? (
-            <p className="py-8 text-center text-xs text-zinc-400">
+            <p className="py-8 text-center text-meta text-tinta-redup">
               Tidak ada lowongan yang cocok dengan “{cari}”.
             </p>
           ) : (
@@ -269,9 +272,9 @@ export default function PemetaanManager({
                       setError(null);
                       setKabar(null);
                     }}
-                    className={`rounded-lg border px-3 py-2 text-left text-xs font-bold transition ${
+                    className={`rounded-lg border px-3 py-2 text-left text-meta font-bold transition ${
                       aktifChip
-                        ? 'border-brand-600 bg-brand-600 text-white shadow-sm'
+                        ? 'border-brand-600 bg-brand-600 text-white'
                         : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100'
                     }`}
                   >
@@ -283,7 +286,7 @@ export default function PemetaanManager({
                       {draf[l.id] && ' •'}
                     </span>
                     <span
-                      className={`block text-[10px] font-medium ${
+                      className={`block text-label font-medium ${
                         aktifChip ? 'text-white/70' : 'text-zinc-400'
                       }`}
                     >
@@ -298,7 +301,7 @@ export default function PemetaanManager({
             </div>
           )}
 
-          <p className="mt-3 text-[11px] text-zinc-400">
+          <p className="mt-3 text-label text-tinta-redup">
             <strong>⚠</strong> SoW dipilih tapi belum terbit — tautannya terbit tanpa SoW.{' '}
             <strong>•</strong> ada perubahan yang belum disimpan.
           </p>
@@ -308,12 +311,12 @@ export default function PemetaanManager({
         {terpilih && isi && (
           <div className={`${kartu} space-y-6`}>
             {error && (
-              <p className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">
+              <p className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-meta font-semibold text-rose-700">
                 {error}
               </p>
             )}
             {kabar && (
-              <p className="rounded-lg border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-xs font-semibold text-brand-700">
+              <p className="rounded-lg border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-meta font-semibold text-brand-800">
                 {kabar}
               </p>
             )}
@@ -321,10 +324,10 @@ export default function PemetaanManager({
             {/* ===== KIRIMAN 1 — Lolos CV (20 Oktober 2026) ===== */}
             <section className="rounded-xl border border-zinc-200 bg-white">
               <div className="flex items-start gap-3 border-b border-zinc-100 bg-zinc-50/70 px-4 py-3">
-                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-brand-600 text-[11px] font-bold tabular-nums text-white">1</span>
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-brand-600 text-label font-bold tabular-nums text-white">1</span>
                 <div>
-                  <p className="text-[13px] font-bold text-zinc-900">Link prescreening + SoW</p>
-                  <p className="mt-0.5 text-[11px] text-zinc-500">Dikirim dari tab Lolos CV — satu tautan berisi keduanya</p>
+                  <p className="text-isi font-semibold text-tinta">Link prescreening + SoW</p>
+                  <p className="mt-0.5 text-label text-tinta-redup">Dikirim dari tab Lolos CV — satu tautan berisi keduanya</p>
                 </div>
               </div>
               <div className="space-y-5 p-4">
@@ -429,10 +432,10 @@ export default function PemetaanManager({
             {/* ===== KIRIMAN 2 — Psikotes ===== */}
             <section className="rounded-xl border border-zinc-200 bg-white">
               <div className="flex items-start gap-3 border-b border-zinc-100 bg-zinc-50/70 px-4 py-3">
-                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-brand-600 text-[11px] font-bold tabular-nums text-white">2</span>
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-brand-600 text-label font-bold tabular-nums text-white">2</span>
                 <div>
-                  <p className="text-[13px] font-bold text-zinc-900">Link psikotes</p>
-                  <p className="mt-0.5 text-[11px] text-zinc-500">Dikirim dari tab Psikotes — kosong berarti tahap psikotes dilewati</p>
+                  <p className="text-isi font-semibold text-tinta">Link psikotes</p>
+                  <p className="mt-0.5 text-label text-tinta-redup">Dikirim dari tab Psikotes — kosong berarti tahap psikotes dilewati</p>
                 </div>
               </div>
               <div className="space-y-5 p-4">
@@ -502,10 +505,10 @@ export default function PemetaanManager({
             {/* ===== KIRIMAN 3 — Tes teknis ===== */}
             <section className="rounded-xl border border-zinc-200 bg-white">
               <div className="flex items-start gap-3 border-b border-zinc-100 bg-zinc-50/70 px-4 py-3">
-                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-brand-600 text-[11px] font-bold tabular-nums text-white">3</span>
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-brand-600 text-label font-bold tabular-nums text-white">3</span>
                 <div>
-                  <p className="text-[13px] font-bold text-zinc-900">Link tes teknis</p>
-                  <p className="mt-0.5 text-[11px] text-zinc-500">Dikirim setelah kandidat lolos psikotes</p>
+                  <p className="text-isi font-semibold text-tinta">Link tes teknis</p>
+                  <p className="mt-0.5 text-label text-tinta-redup">Dikirim setelah kandidat lolos psikotes</p>
                 </div>
               </div>
               <div className="space-y-5 p-4">
@@ -574,10 +577,10 @@ export default function PemetaanManager({
             {/* ===== KIRIMAN 4 — Form data diri ===== */}
             <section className="rounded-xl border border-zinc-200 bg-white">
               <div className="flex items-start gap-3 border-b border-zinc-100 bg-zinc-50/70 px-4 py-3">
-                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-brand-600 text-[11px] font-bold tabular-nums text-white">4</span>
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-brand-600 text-label font-bold tabular-nums text-white">4</span>
                 <div>
-                  <p className="text-[13px] font-bold text-zinc-900">Link form data diri</p>
-                  <p className="mt-0.5 text-[11px] text-zinc-500">Dikirim bersama undangan interview — tanpa SoW sejak 20 Oktober 2026</p>
+                  <p className="text-isi font-semibold text-tinta">Link form data diri</p>
+                  <p className="mt-0.5 text-label text-tinta-redup">Dikirim bersama undangan interview — tanpa SoW sejak 20 Oktober 2026</p>
                 </div>
               </div>
               <div className="space-y-5 p-4">
@@ -647,7 +650,7 @@ export default function PemetaanManager({
               {berubah && (
                 <button
                   onClick={() => buangDraf(terpilih.id)}
-                  className="rounded-lg border border-zinc-200 px-4 py-2.5 text-xs font-bold text-zinc-600 transition hover:bg-zinc-50"
+                  className={kelasTombol('sekunder', 'sedang')}
                 >
                   Kembalikan
                 </button>
@@ -655,7 +658,7 @@ export default function PemetaanManager({
               <button
                 onClick={simpan}
                 disabled={busy || !berubah}
-                className="rounded-lg bg-brand-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-brand-700 disabled:opacity-50"
+                className={kelasTombol('utama', 'sedang')}
               >
                 {busy
                   ? 'Menyimpan…'
@@ -670,23 +673,23 @@ export default function PemetaanManager({
 
       {/* --- Ringkasan --- */}
       <div className="lg:col-span-1">
-        <div className="sticky top-5 space-y-4 rounded-2xl border border-brand-800 bg-brand-900 p-5 text-white shadow-md">
+        <div className="sticky top-[72px] space-y-4 rounded-xl border border-brand-800 bg-brand-900 p-5 text-white shadow-kartu">
           <div>
-            <h3 className="text-[11px] font-bold uppercase tracking-widest text-brand-300">
+            <h3 className="text-label font-bold uppercase tracking-label text-brand-300">
               Yang diterima pelamar
             </h3>
             {terpilih ? (
-              <p className="mt-1 text-sm font-extrabold text-white">{terpilih.nama}</p>
+              <p className="mt-1 text-isi font-bold text-white">{terpilih.nama}</p>
             ) : (
-              <p className="mt-1 text-xs text-white/60">Pilih lowongan di sebelah kiri.</p>
+              <p className="mt-1 text-meta text-white/60">Pilih lowongan di sebelah kiri.</p>
             )}
           </div>
 
           {terpilih && isi && (
             <>
-              <dl className="space-y-4 border-t border-white/10 pt-4 text-xs">
+              <dl className="space-y-4 border-t border-white/10 pt-4 text-meta">
                 <div className="space-y-3 border-t border-white/10 pt-3 first:border-t-0 first:pt-0">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-brand-300">Tahap Lolos CV · prescreening + SoW</p>
+                  <p className="text-label font-bold uppercase tracking-label text-brand-300">Tahap Lolos CV · prescreening + SoW</p>
                 <Ringkas nomor="1" judul="SoW">
                   {naskahDipilih ? (
                     <>
@@ -723,7 +726,7 @@ export default function PemetaanManager({
                 </div>
 
                 <div className="space-y-3 border-t border-white/10 pt-3 first:border-t-0 first:pt-0">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-brand-300">Tahap Psikotes · link psikotes</p>
+                  <p className="text-label font-bold uppercase tracking-label text-brand-300">Tahap Psikotes · link psikotes</p>
                 <Ringkas nomor="2" judul={`Paket tes (${isi.testCodes.length})`}>
                   {isi.testCodes.length === 0 ? (
                     <span className="text-white/50">Tanpa psikotes — tahap ini dilewati.</span>
@@ -742,7 +745,7 @@ export default function PemetaanManager({
                 </div>
 
                 <div className="space-y-3 border-t border-white/10 pt-3 first:border-t-0 first:pt-0">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-brand-300">Setelah lolos psikotes · link tes teknis</p>
+                  <p className="text-label font-bold uppercase tracking-label text-brand-300">Setelah lolos psikotes · link tes teknis</p>
                 <Ringkas nomor="3" judul={`Ujian tulis (${isi.ujianIds.length})`}>
                   {isi.ujianIds.length === 0 ? (
                     // Ditulis apa adanya, bukan dikosongkan: "tidak diuji" adalah
@@ -766,7 +769,7 @@ export default function PemetaanManager({
                 </div>
 
                 <div className="space-y-3 border-t border-white/10 pt-3 first:border-t-0 first:pt-0">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-brand-300">Bersama undangan interview · link form data diri</p>
+                  <p className="text-label font-bold uppercase tracking-label text-brand-300">Bersama undangan interview · link form data diri</p>
                 <Ringkas nomor="4" judul={`Form data diri (${isi.formIds.length})`}>
                   {isi.formIds.length === 0 ? (
                     <span className="text-white/50">Tidak ada — empat isian baku tetap ikut.</span>
@@ -788,7 +791,7 @@ export default function PemetaanManager({
               </dl>
 
               {isi.testCodes.length > 0 && (
-                <p className="border-t border-white/10 pt-3 text-[11px] text-white/70">
+                <p className="border-t border-white/10 pt-3 text-label text-white/70">
                   Perkiraan total pengerjaan{' '}
                   <strong className="tabular-nums text-white">
                     {isi.testCodes.reduce(
@@ -802,7 +805,7 @@ export default function PemetaanManager({
               )}
 
               {berubah && (
-                <p className="rounded-lg bg-amber-400/15 px-3 py-2 text-[11px] leading-relaxed text-amber-200">
+                <p className="rounded-lg bg-amber-400/15 px-3 py-2 text-label leading-relaxed text-amber-200">
                   Ini <strong>belum tersimpan</strong>. Yang diterima kandidat masih pemetaan yang
                   lama sampai tombol Simpan ditekan.
                 </p>
@@ -827,10 +830,10 @@ function Ringkas({
 }) {
   return (
     <div className="flex gap-2.5">
-      <dt className="mt-0.5 shrink-0 text-xs font-bold text-brand-300">{nomor}.</dt>
+      <dt className="mt-0.5 shrink-0 text-meta font-bold text-brand-300">{nomor}.</dt>
       <dd className="min-w-0 space-y-0.5">
-        <p className="font-extrabold text-white">{judul}</p>
-        <div className="text-[11px] leading-relaxed text-white/70">{children}</div>
+        <p className="font-bold text-white">{judul}</p>
+        <div className="text-label leading-relaxed text-white/70">{children}</div>
       </dd>
     </div>
   );
@@ -872,7 +875,7 @@ function KartuPilih({
     <div
       className={`flex items-start gap-3 rounded-lg border px-3 py-3 transition ${
         dicentang
-          ? 'border-brand-300 bg-brand-50'
+          ? 'border-brand-600 bg-brand-25'
           : 'border-zinc-200 bg-zinc-50 hover:bg-zinc-100'
       }`}
     >
@@ -882,7 +885,7 @@ function KartuPilih({
         className="flex min-w-0 flex-1 items-start gap-3 text-left"
       >
         <span
-          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded text-[10px] font-extrabold tabular-nums ${
+          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-label font-bold tabular-nums ${
             dicentang
               ? 'bg-brand-600 text-white'
               : 'border border-zinc-300 bg-white text-transparent'
@@ -892,13 +895,13 @@ function KartuPilih({
         </span>
         <span className="min-w-0 space-y-0.5">
           <span
-            className={`block truncate text-xs font-bold leading-snug ${
-              dicentang ? 'text-brand-900' : 'text-zinc-700'
+            className={`block truncate text-meta font-bold leading-snug ${
+              dicentang ? 'text-brand-800' : 'text-zinc-700'
             }`}
           >
             {judul}
           </span>
-          <span className={`block text-[10px] ${peringatan ? 'text-amber-700' : 'text-zinc-400'}`}>
+          <span className={`block text-label ${peringatan ? 'text-amber-700' : 'text-zinc-400'}`}>
             {peringatan && '⚠ '}
             {keterangan}
           </span>

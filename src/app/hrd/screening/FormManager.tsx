@@ -18,9 +18,11 @@ import {
   type PeranForm,
   type PertanyaanDraf,
 } from '@/lib/screening';
-import Modal from '../_ui/Modal';
+import Modal, { KakiModal, KepalaModal } from '../_ui/Modal';
 import { Panel, PanelHead, Pil } from '../_ui/Panel';
 import { kotakIsian, labelIsian, tombolKecil, tombolUtama, waktuTampil } from './_ui';
+import { kelasTombol } from '../_ui/Tombol';
+import { KELAS_ISIAN } from '../_ui/Isian';
 
 export type VersiForm = {
   id: string;
@@ -476,12 +478,12 @@ export default function FormManager({
   return (
     <>
       {error && (
-        <p className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+        <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-isi text-rose-800">
           {error}
         </p>
       )}
       {kabar && (
-        <p className="mt-4 rounded-2xl border border-brand-200 bg-brand-50 p-4 text-sm text-brand-800">
+        <p className="mt-4 rounded-xl border border-brand-200 bg-brand-50 p-4 text-isi text-brand-800">
           {kabar}
         </p>
       )}
@@ -495,7 +497,7 @@ export default function FormManager({
             </p>
 
             {keluarga.length === 0 ? (
-              <p className="mt-2 text-sm text-zinc-500">
+              <p className="mt-2 text-isi text-tinta-redup">
                 {prescreening ? (
                   <>
                     Belum ada prescreening. Prescreening adalah tes awal per lowongan yang dikirim di
@@ -536,16 +538,16 @@ export default function FormManager({
                         setTeksBaru('');
                         setPilih(k.akarId);
                       }}
-                      className={`rounded-xl px-3 py-2 text-sm font-medium transition ${
+                      className={`rounded-xl px-3 py-2 text-isi font-medium transition ${
                         aktif
-                          ? 'bg-brand-600 text-white shadow-sm'
+                          ? 'bg-brand-600 text-white'
                           : 'bg-white text-zinc-700 ring-1 ring-inset ring-zinc-200 hover:bg-zinc-50'
                       }`}
                     >
                       {k.judul || '(belum diberi judul)'}
                       <span
-                        className={`ml-2 rounded-full px-1.5 py-0.5 text-xs tabular-nums ${
-                          aktif ? 'bg-white/20' : 'bg-zinc-100 text-zinc-500'
+                        className={`ml-2 rounded-full px-1.5 py-0.5 text-meta tabular-nums ${
+                          aktif ? 'bg-white/20' : 'bg-zinc-100 text-tinta-redup'
                         }`}
                       >
                         {jml}
@@ -561,10 +563,10 @@ export default function FormManager({
             <>
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-100 px-5 py-4">
                 <div className="min-w-0">
-                  <h3 className="font-semibold text-zinc-900">
+                  <h3 className="font-semibold text-tinta">
                     Butir {kata.butir}: {dipilih.judul || '(belum diberi judul)'}
                   </h3>
-                  <p className="mt-1 text-xs text-zinc-500">
+                  <p className="mt-1 text-meta text-tinta-redup">
                     {prescreening
                       ? 'Soal tes awal yang dikirim bersama SoW di tahap Lolos CV. Soal pilihan boleh diberi kunci — hasilnya cuma ditampilkan sebagai "benar X dari Y" saat jawabannya ditinjau, dan tidak pernah menggugurkan siapa pun.'
                       : ujian
@@ -581,7 +583,7 @@ export default function FormManager({
                       <Pil text="Belum pernah terbit" cls="bg-zinc-100 text-zinc-600" />
                     )}
                     {drafDipilih && <Pil text="Ada draf" cls="bg-amber-100 text-amber-800" />}
-                    <span className="text-xs text-zinc-500">
+                    <span className="text-meta text-tinta-redup">
                       {dipilih.lowongan === 0 ? (
                         <span className="text-amber-700">Belum dipakai lowongan mana pun</span>
                       ) : (
@@ -615,7 +617,7 @@ export default function FormManager({
                   <button
                     onClick={() => setBuang(dipilih)}
                     disabled={busy !== null}
-                    className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
+                    className="rounded-lg px-2.5 py-1.5 text-meta font-medium text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
                   >
                     Hapus form
                   </button>
@@ -627,8 +629,8 @@ export default function FormManager({
                   dibuka saat ada yang perlu dibuang atau ditelusuri, dan kalau
                   selalu terbentang ia mendorong daftar pertanyaan ke bawah. */}
               <details className="group border-b border-zinc-100 px-5 py-2">
-                <summary className="flex cursor-pointer list-none items-center gap-2 text-xs font-medium text-zinc-500 transition hover:text-zinc-800">
-                  <span aria-hidden className="text-[10px] transition group-open:rotate-90">
+                <summary className="flex cursor-pointer list-none items-center gap-2 text-meta font-medium text-tinta-redup transition hover:text-tinta">
+                  <span aria-hidden className="text-label transition group-open:rotate-90">
                     ▶
                   </span>
                   Riwayat versi ({dipilih.versi.length})
@@ -637,7 +639,7 @@ export default function FormManager({
                   {dipilih.versi.map((v) => (
                     <li
                       key={v.id}
-                      className="flex flex-wrap items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-zinc-50"
+                      className="flex flex-wrap items-center gap-2 rounded-lg px-2 py-1.5 text-meta hover:bg-zinc-50"
                     >
                       <span className="font-medium tabular-nums text-zinc-700">
                         {v.versi === null ? 'Draf' : `v${v.versi}`}
@@ -645,7 +647,7 @@ export default function FormManager({
                       {v.dipakai && v.terbitPada !== null && (
                         <Pil text="berlaku" cls="bg-brand-100 text-brand-800" />
                       )}
-                      <span className="text-zinc-500">
+                      <span className="text-tinta-redup">
                         {v.terkirim === 0
                           ? 'belum dikirim ke siapa pun'
                           : `terkirim ke ${v.terkirim} kandidat`}
@@ -662,7 +664,7 @@ export default function FormManager({
                               if (out) setKabar(`Versi ${out.versi} sekarang yang berlaku.`);
                             }}
                             disabled={busy !== null}
-                            className="rounded px-2 py-1 font-medium text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
+                            className="rounded-lg px-2 py-1 font-medium text-brand-800 transition hover:bg-brand-50 disabled:opacity-50"
                           >
                             Berlakukan
                           </button>
@@ -673,7 +675,7 @@ export default function FormManager({
                         <button
                           onClick={() => setHapus(v)}
                           disabled={busy !== null}
-                          className="rounded px-2 py-1 font-medium text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
+                          className="rounded-lg px-2 py-1 font-medium text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
                         >
                           Hapus
                         </button>
@@ -722,7 +724,7 @@ export default function FormManager({
                         ))}
                       </select>
                       {jenisPer.get(draf.jenisId ?? '')?.keterangan && (
-                        <p className="mt-1 text-xs text-zinc-500">
+                        <p className="mt-1 text-meta text-tinta-redup">
                           {jenisPer.get(draf.jenisId ?? '')!.keterangan}
                         </p>
                       )}
@@ -733,10 +735,10 @@ export default function FormManager({
 
               {masalah.length > 0 && (
                 <div className="border-b border-amber-200 bg-amber-50 px-5 py-3">
-                  <p className="text-sm font-semibold text-amber-900">
+                  <p className="text-isi font-semibold text-amber-900">
                     Belum bisa diterbitkan — {masalah.length} hal perlu dibereskan:
                   </p>
-                  <ul className="mt-1.5 space-y-0.5 text-sm text-amber-900">
+                  <ul className="mt-1.5 space-y-0.5 text-isi text-amber-900">
                     {masalah.map((m, i) => (
                       <li key={i}>
                         • {m.pertanyaan !== null && <strong>Pertanyaan {m.pertanyaan}: </strong>}
@@ -749,7 +751,7 @@ export default function FormManager({
 
               <div className="space-y-3 px-5 py-4">
                 {tampil.pertanyaan.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-zinc-300 px-4 py-8 text-center text-sm text-zinc-400">
+                  <p className="rounded-xl border border-dashed border-zinc-300 px-4 py-8 text-center text-isi text-tinta-redup">
                     Belum ada {kata.butir}. {kata.Ini} tanpa {kata.butir} tidak bisa diterbitkan — kalau yang
                     dibutuhkan cuma perjanjian, lowongan tidak perlu memakai form sama sekali.
                   </p>
@@ -768,13 +770,13 @@ export default function FormManager({
                         key={i}
                         className={
                           judul
-                            ? 'rounded-xl border border-brand-300 bg-brand-50 p-3'
-                            : 'rounded-xl border border-zinc-200 bg-white p-3 shadow-sm'
+                            ? 'rounded-xl border border-brand-200 bg-brand-25 p-3'
+                            : 'rounded-xl border border-zinc-200 bg-white p-3'
                         }
                       >
                         <div className="flex flex-wrap items-start gap-2">
                           <span
-                            className={`mt-2 w-5 shrink-0 tabular-nums text-sm font-semibold ${
+                            className={`mt-2 w-5 shrink-0 tabular-nums text-isi font-semibold ${
                               judul ? 'text-brand-600' : 'text-zinc-400'
                             }`}
                           >
@@ -794,8 +796,8 @@ export default function FormManager({
                             />
                           ) : (
                             <span
-                              className={`min-w-0 flex-1 py-2 text-sm text-zinc-800 ${
-                                judul ? 'font-bold uppercase tracking-wide' : 'font-medium'
+                              className={`min-w-0 flex-1 py-2 text-isi text-tinta ${
+                                judul ? 'font-bold uppercase tracking-label' : 'font-medium'
                               }`}
                             >
                               {p.label || `(${sebutan} belum ditulis)`}
@@ -808,7 +810,7 @@ export default function FormManager({
                                 onClick={() => geser(i, i - 1)}
                                 disabled={i === 0}
                                 aria-label={`Naikkan ${sebutan}`}
-                                className="rounded-lg border border-zinc-200 px-2 py-2 text-xs disabled:opacity-30"
+                                className="rounded-lg border border-zinc-200 px-2 py-2 text-meta disabled:opacity-30"
                               >
                                 ▲
                               </button>
@@ -816,7 +818,7 @@ export default function FormManager({
                                 onClick={() => geser(i, i + 1)}
                                 disabled={i === tampil.pertanyaan.length - 1}
                                 aria-label={`Turunkan ${sebutan}`}
-                                className="rounded-lg border border-zinc-200 px-2 py-2 text-xs disabled:opacity-30"
+                                className="rounded-lg border border-zinc-200 px-2 py-2 text-meta disabled:opacity-30"
                               >
                                 ▼
                               </button>
@@ -838,7 +840,7 @@ export default function FormManager({
                                 }
                                 title={judul ? 'Duplikat bagian ini beserta isinya' : 'Duplikat'}
                                 aria-label={`Duplikat ${sebutan}`}
-                                className="rounded-lg border border-zinc-200 px-2 py-2 text-xs text-zinc-600 transition hover:bg-zinc-50"
+                                className="rounded-lg border border-zinc-200 px-2 py-2 text-meta text-zinc-600 transition hover:bg-zinc-50"
                               >
                                 ⧉
                               </button>
@@ -847,7 +849,7 @@ export default function FormManager({
                                   ubah({ pertanyaan: draf.pertanyaan.filter((_, j) => j !== i) })
                                 }
                                 aria-label={`Hapus ${sebutan}`}
-                                className="rounded-lg border border-rose-200 px-2 py-2 text-xs text-rose-600 transition hover:bg-rose-50"
+                                className="rounded-lg border border-rose-200 px-2 py-2 text-meta text-rose-600 transition hover:bg-rose-50"
                               >
                                 ✕
                               </button>
@@ -897,7 +899,7 @@ export default function FormManager({
                                 lewat baris lama yang bentuknya diubah. */}
                             {!judul && (
                               <div className="self-end">
-                                <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-700">
+                                <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-isi text-zinc-700">
                                   <input
                                     type="checkbox"
                                     checked={p.wajib}
@@ -910,7 +912,7 @@ export default function FormManager({
                             )}
                           </div>
                         ) : (
-                          <p className="mt-1 pl-7 text-xs text-zinc-500">
+                          <p className="mt-1 pl-7 text-meta text-tinta-redup">
                             {LABEL_BENTUK[p.bentuk]}
                             {judul ? '' : p.wajib ? ' · wajib' : ' · boleh dilewati'}
                             {p.hint ? ` · ${p.hint}` : ''}
@@ -919,7 +921,7 @@ export default function FormManager({
                         )}
 
                         {draf && KETERANGAN_BENTUK[p.bentuk] && (
-                          <p className="mt-2 pl-7 text-xs text-zinc-500">
+                          <p className="mt-2 pl-7 text-meta text-tinta-redup">
                             {KETERANGAN_BENTUK[p.bentuk]}
                           </p>
                         )}
@@ -939,7 +941,7 @@ export default function FormManager({
                               placeholder={'Bersedia\nTidak bersedia'}
                               className={`mt-1 ${kotakIsian}`}
                             />
-                            <p className="mt-1 text-xs text-zinc-500">
+                            <p className="mt-1 text-meta text-tinta-redup">
                               Minimal dua. Baris kosong dibuang saat disimpan.
                             </p>
                           </div>
@@ -983,7 +985,7 @@ export default function FormManager({
                                 <button
                                   type="button"
                                   onClick={() => ubahPertanyaan(i, { kunci: [] })}
-                                  className="text-meta text-zinc-500 underline"
+                                  className="text-meta text-tinta-redup underline"
                                 >
                                   Tanpa kunci
                                 </button>
@@ -1022,7 +1024,7 @@ export default function FormManager({
                     value={bentukBaru}
                     onChange={(e) => setBentukBaru(e.target.value as BentukJawaban)}
                     aria-label="Bentuk jawaban pertanyaan baru"
-                    className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
+                    className={KELAS_ISIAN}
                   >
                     {bentukPilihan.map((b) => (
                       <option key={b} value={b}>
@@ -1039,7 +1041,7 @@ export default function FormManager({
                   </button>
                 </div>
                 {!draf && (
-                  <p className="mt-2 text-xs text-zinc-500">
+                  <p className="mt-2 text-meta text-tinta-redup">
                     {kata.Ini} ini sudah terbit dan tidak bisa disunting. Menambah {kata.butir} akan{' '}
                     <strong>membuat versi baru</strong> lebih dulu — tautan yang sudah dikirim tidak
                     ikut berubah.
@@ -1053,16 +1055,16 @@ export default function FormManager({
                     kemungkinan bunyi yang berbeda dari dokumen aslinya. Menempel
                     langsung dari dokumen HRD menghapus keduanya. */}
                 <details className="mt-3 border-t border-zinc-200 pt-3">
-                  <summary className="cursor-pointer text-xs font-semibold text-brand-700">
+                  <summary className="cursor-pointer text-meta font-semibold text-brand-800">
                     Tempel banyak {kata.butir} sekaligus
                   </summary>
 
-                  <p className="mt-2 text-xs text-zinc-500">
+                  <p className="mt-2 text-meta text-tinta-redup">
                     Satu baris = satu pertanyaan. Baris yang diawali <strong>#</strong> jadi{' '}
                     <strong>judul bagian</strong>, mis. <code>#A. Data Pribadi</code>. Baris kosong
                     dilewati.
                   </p>
-                  <p className="mt-1 text-xs text-zinc-500">
+                  <p className="mt-1 text-meta text-tinta-redup">
                     Bentuk jawabannya disetel sama untuk semuanya, lalu dibetulkan per baris
                     sesudahnya. Bentuknya sengaja <strong>tidak ditebak</strong> dari bunyi
                     pertanyaan: tebakan yang meleset di satu baris di tengah tidak akan diperiksa
@@ -1085,7 +1087,7 @@ export default function FormManager({
                       value={bentukTempel}
                       onChange={(e) => setBentukTempel(e.target.value as BentukJawaban)}
                       aria-label="Bentuk jawaban untuk semua baris yang ditempel"
-                      className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
+                      className={KELAS_ISIAN}
                     >
                       {bentukPilihan.filter((b) => !adalahJudul(b)).map((b) => (
                         <option key={b} value={b}>
@@ -1094,7 +1096,7 @@ export default function FormManager({
                       ))}
                     </select>
 
-                    <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-700">
+                    <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-isi text-zinc-700">
                       <input
                         type="checkbox"
                         checked={wajibTempel}
@@ -1117,7 +1119,7 @@ export default function FormManager({
 
               {draf && (
                 <div className="flex flex-wrap items-center justify-end gap-2 border-t border-zinc-100 px-5 py-4">
-                  <span className="mr-auto text-xs text-zinc-400">
+                  <span className="mr-auto text-meta text-tinta-redup">
                     {sunting && versiPer.get(sunting)
                       ? `Terakhir disimpan ${waktuTampil(versiPer.get(sunting)!.diubahPada)}`
                       : 'Belum pernah disimpan'}
@@ -1137,7 +1139,7 @@ export default function FormManager({
                       }
                     }}
                     disabled={busy !== null}
-                    className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
+                    className={kelasTombol('bahayaGaris', 'sedang')}
                   >
                     {busy === 'buang' ? 'Membuang…' : 'Buang draf'}
                   </button>
@@ -1145,7 +1147,7 @@ export default function FormManager({
                   <button
                     onClick={() => simpan('SIMPAN')}
                     disabled={busy !== null}
-                    className="rounded-lg border border-zinc-300 px-3 py-2 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50"
+                    className={kelasTombol('sekunder', 'sedang')}
                   >
                     {busy === 'simpan' ? 'Menyimpan…' : 'Simpan draf'}
                   </button>
@@ -1158,7 +1160,7 @@ export default function FormManager({
                         ? 'Masih ada yang perlu dibereskan — daftarnya di atas.'
                         : 'Dibekukan dan diberi nomor versi, tapi lowongan masih memakai versi yang berlaku sekarang.'
                     }
-                    className="rounded-lg border border-brand-600 px-3 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
+                    className={kelasTombol('sekunder', 'sedang')}
                   >
                     Terbitkan
                   </button>
@@ -1166,7 +1168,7 @@ export default function FormManager({
                   <button
                     onClick={() => simpan('TERBIT_BERLAKU')}
                     disabled={busy !== null || masalah.length > 0}
-                    className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+                    className={kelasTombol('utama', 'sedang')}
                   >
                     {busy === 'terbit' ? 'Menerbitkan…' : 'Terbitkan & berlakukan'}
                   </button>
@@ -1177,14 +1179,14 @@ export default function FormManager({
         </Panel>
 
         {/* ============================================ KANAN: buat form & jenis */}
-        <div className="space-y-5 lg:sticky lg:top-4">
+        <div className="space-y-5 lg:sticky lg:top-[72px]">
           <Panel>
             <PanelHead
               judul={`Buat ${kata.ini} baru`}
               hitung={`${keluarga.length} ${kata.ini}`}
             />
             <div className="space-y-3 px-5 py-4">
-              <p className="text-sm text-zinc-600">
+              <p className="text-isi text-zinc-600">
                 Satu lowongan boleh memakai <strong>beberapa</strong> {kata.ini} sekaligus. Kandidat
                 tetap menerima <strong>satu</strong> tautan — {kata.ini}nya ikut di dalam tautan
                 screening yang sama.
@@ -1202,7 +1204,7 @@ export default function FormManager({
                   placeholder="Kompetensi — Data Analyst"
                   className={`mt-1 ${kotakIsian}`}
                 />
-                <p className="mt-1 text-xs text-zinc-500">
+                <p className="mt-1 text-meta text-tinta-redup">
                   Dibaca kandidat sebagai kepala bagian, dan Anda saat memilih di halaman Lowongan.
                 </p>
               </div>
@@ -1286,7 +1288,7 @@ export default function FormManager({
             </PanelHead>
             <div className="space-y-2 px-5 py-4">
               {jenis.length === 0 ? (
-                <p className="text-sm text-zinc-500">
+                <p className="text-isi text-tinta-redup">
                   Belum ada jenis. Tanpa satu pun jenis, form tidak bisa dibuat — tambahkan dulu.
                 </p>
               ) : (
@@ -1296,13 +1298,13 @@ export default function FormManager({
                     className="flex items-start justify-between gap-2 rounded-xl border border-zinc-200 p-3"
                   >
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-zinc-800">{j.nama}</p>
+                      <p className="text-isi font-medium text-tinta">{j.nama}</p>
                       {j.keterangan && (
-                        <p className="mt-0.5 text-xs text-zinc-500">{j.keterangan}</p>
+                        <p className="mt-0.5 text-meta text-tinta-redup">{j.keterangan}</p>
                       )}
                     </div>
                     {j.bawaan ? (
-                      <span className="shrink-0 text-xs text-zinc-400">bawaan</span>
+                      <span className="shrink-0 text-meta text-tinta-redup">bawaan</span>
                     ) : (
                       <button
                         onClick={async () => {
@@ -1315,7 +1317,7 @@ export default function FormManager({
                         }}
                         disabled={busy !== null}
                         aria-label={`Hapus jenis ${j.nama}`}
-                        className="shrink-0 rounded-lg border border-rose-200 px-2 py-1 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
+                        className={kelasTombol('bahayaGaris', 'kecil', 'shrink-0')}
                       >
                         Hapus
                       </button>
@@ -1324,7 +1326,7 @@ export default function FormManager({
                 ))
               )}
 
-              <p className="pt-1 text-xs text-zinc-500">
+              <p className="pt-1 text-meta text-tinta-redup">
                 Jenis cuma <strong>label pengelompokan</strong>. Empat isian baku — nama, jenjang
                 jabatan, posisi, email — selalu ikut di setiap tautan, apa pun jenis formnya.
               </p>
@@ -1337,17 +1339,18 @@ export default function FormManager({
       {/* ------------------------------------------------ JENDELA: hapus versi */}
       {hapus && (
         <Modal tutup={() => setHapus(null)} label="Hapus versi form">
-          <div className="space-y-4 p-5">
-            <h2 className="font-semibold text-zinc-900">
-              {hapus.versi === null ? 'Buang draf ini?' : `Hapus versi ${hapus.versi}?`}
-            </h2>
+          <KepalaModal
+            judul={hapus.versi === null ? 'Buang draf ini?' : `Hapus versi ${hapus.versi}?`}
+            tutup={() => setHapus(null)}
+          />
+          <div className="space-y-4 px-6 py-5">
 
-            <p className="text-sm text-zinc-600">
+            <p className="text-isi text-zinc-600">
               {hapus.judul || '(belum diberi judul)'} — {hapus.pertanyaan.length} pertanyaan.
             </p>
 
             {hapus.terkirim > 0 && (
-              <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+              <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-800">
                 <strong>Versi ini sudah dikirim ke {hapus.terkirim} kandidat.</strong> Server akan
                 menolak menghapusnya. Pertanyaan yang mereka baca harus tetap bisa dibuka — itulah
                 yang menerangkan jawaban mereka. Kalau tidak dipakai lagi, berlakukan versi lain.
@@ -1355,7 +1358,7 @@ export default function FormManager({
             )}
 
             {hapus.dipakai && hapus.terkirim === 0 && (
-              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
                 Ini versi yang <strong>sedang berlaku</strong>. Setelah dihapus, versi terbit
                 tertinggi yang tersisa otomatis menggantikannya. Kalau tidak ada yang tersisa, form
                 ini tidak lagi ikut di tautan mana pun — tautannya tetap terbit, hanya tanpa bagian
@@ -1363,23 +1366,23 @@ export default function FormManager({
               </p>
             )}
 
-            <p className="text-sm text-zinc-500">Penghapusan ini tidak bisa dibatalkan.</p>
+            <p className="text-isi text-tinta-redup">Penghapusan ini tidak bisa dibatalkan.</p>
 
-            <div className="flex flex-wrap items-center justify-end gap-2">
+            <KakiModal diDalamIsi>
               <button
                 onClick={() => setHapus(null)}
-                className="rounded-lg px-3 py-2 text-sm text-zinc-500 underline"
+                className={kelasTombol('sekunder', 'sedang')}
               >
                 Batal
               </button>
               <button
                 onClick={() => hapusVersi(hapus)}
                 disabled={busy !== null}
-                className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:opacity-50"
+                className={kelasTombol('bahaya', 'sedang')}
               >
                 {busy?.startsWith('hapus-') ? 'Menghapus…' : 'Hapus'}
               </button>
-            </div>
+            </KakiModal>
           </div>
         </Modal>
       )}
@@ -1387,22 +1390,23 @@ export default function FormManager({
       {/* ----------------------------------------- JENDELA: buang seluruh form */}
       {buang && (
         <Modal tutup={() => setBuang(null)} label="Hapus form">
-          <div className="space-y-4 p-5">
-            <h2 className="font-semibold text-zinc-900">
-              Hapus “{buang.judul || '(belum diberi judul)'}” beserta semua versinya?
-            </h2>
+          <KepalaModal
+            judul={`Hapus “${buang.judul || '(belum diberi judul)'}” beserta semua versinya?`}
+            tutup={() => setBuang(null)}
+          />
+          <div className="space-y-4 px-6 py-5">
 
             {(() => {
               const terkirim = buang.versi.reduce((n, v) => n + v.terkirim, 0);
               return terkirim > 0 ? (
-                <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-sm text-zinc-700">
+                <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
                   <strong>Form ini sudah dikirim ke {terkirim} kandidat,</strong> jadi
                   pertanyaannya tidak dihapus — hanya dikeluarkan dari pustaka. Jawaban yang sudah
                   masuk tetap bisa dibaca lengkap dengan pertanyaannya. Yang hilang cuma tempatnya
                   di daftar ini dan pilihannya di halaman <strong>Lowongan</strong>.
                 </p>
               ) : (
-                <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-sm text-zinc-700">
+                <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
                   Belum pernah dikirim ke siapa pun, jadi{' '}
                   <strong>
                     {buang.versi.length} versinya benar-benar dihapus dan tidak bisa dikembalikan
@@ -1413,7 +1417,7 @@ export default function FormManager({
             })()}
 
             {buang.lowongan > 0 && (
-              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
                 <strong>{buang.lowongan} lowongan memakai form ini</strong> dan akan dilepaskan.
                 Tautan screening lowongan itu <strong>tetap bisa diterbitkan</strong> — empat isian
                 baku selalu ikut — hanya tanpa bagian pertanyaan ini. Namanya kami sebutkan setelah
@@ -1421,21 +1425,21 @@ export default function FormManager({
               </p>
             )}
 
-            <div className="flex flex-wrap items-center justify-end gap-2">
+            <KakiModal diDalamIsi>
               <button
                 onClick={() => setBuang(null)}
-                className="rounded-lg px-3 py-2 text-sm text-zinc-500 underline"
+                className={kelasTombol('sekunder', 'sedang')}
               >
                 Batal
               </button>
               <button
                 onClick={() => buangForm(buang)}
                 disabled={busy !== null}
-                className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:opacity-50"
+                className={kelasTombol('bahaya', 'sedang')}
               >
                 {busy?.startsWith('buang-') ? 'Memproses…' : 'Hapus form'}
               </button>
-            </div>
+            </KakiModal>
           </div>
         </Modal>
       )}
@@ -1443,10 +1447,10 @@ export default function FormManager({
       {/* -------------------------------------------- JENDELA: tambah jenis form */}
       {tambahJenis && (
         <Modal tutup={() => setTambahJenis(false)} label="Tambah jenis form">
-          <div className="space-y-4 p-5">
-            <h2 className="font-semibold text-zinc-900">Tambah jenis form</h2>
+          <KepalaModal judul="Tambah jenis form" tutup={() => setTambahJenis(false)} />
+          <div className="space-y-4 px-6 py-5">
 
-            <p className="text-sm text-zinc-600">
+            <p className="text-isi text-zinc-600">
               Jenis dipakai mengelompokkan form supaya enam bulan lagi masih terbaca untuk apa satu
               form disusun. Ia <strong>tidak</strong> mengubah apa yang ditanyakan ke kandidat.
             </p>
@@ -1481,17 +1485,17 @@ export default function FormManager({
             </div>
 
             {masalahJenis.length > 0 && (
-              <ul className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+              <ul className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
                 {masalahJenis.map((m, i) => (
                   <li key={i}>• {m.pesan}</li>
                 ))}
               </ul>
             )}
 
-            <div className="flex flex-wrap items-center justify-end gap-2">
+            <KakiModal diDalamIsi>
               <button
                 onClick={() => setTambahJenis(false)}
-                className="rounded-lg px-3 py-2 text-sm text-zinc-500 underline"
+                className={kelasTombol('sekunder', 'sedang')}
               >
                 Batal
               </button>
@@ -1518,7 +1522,7 @@ export default function FormManager({
               >
                 {busy === 'jenis-baru' ? 'Menambahkan…' : 'Tambah jenis'}
               </button>
-            </div>
+            </KakiModal>
           </div>
         </Modal>
       )}

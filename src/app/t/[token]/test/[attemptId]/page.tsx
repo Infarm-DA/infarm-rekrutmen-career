@@ -155,7 +155,7 @@ export default async function TestPage({
   if (!SUPPORTED.includes(def.type)) {
     return (
       <main className="mx-auto max-w-2xl p-6">
-        <p className="rounded bg-amber-50 p-4 text-sm text-amber-800">
+        <p className="rounded-lg bg-amber-50 p-4 text-dasar text-amber-800">
           Modul test <strong>{namaKandidat}</strong> belum tersedia.{' '}
           <Link href={`/t/${params.token}`} className="underline">
             Kembali
@@ -168,7 +168,7 @@ export default async function TestPage({
   if (soal.length === 0) {
     return (
       <main className="mx-auto max-w-2xl p-6">
-        <p className="rounded bg-amber-50 p-4 text-sm text-amber-800">
+        <p className="rounded-lg bg-amber-50 p-4 text-dasar text-amber-800">
           Bank soal untuk test ini belum diisi. Hubungi tim rekrutmen.
         </p>
       </main>

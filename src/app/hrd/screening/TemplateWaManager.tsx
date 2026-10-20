@@ -10,6 +10,8 @@ import {
   periksaTemplate,
 } from '@/lib/template-wa';
 import type { TemplateWaTampil } from '@/lib/template-wa-store';
+import { kelasTombol } from '../_ui/Tombol';
+import { KELAS_ISIAN } from '../_ui/Isian';
 
 /**
  * Pustaka template WhatsApp undangan interview (22 September 2026).
@@ -103,7 +105,7 @@ export default function TemplateWaManager({
 
   if (!tersedia) {
     return (
-      <p className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+      <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-isi text-amber-900">
         Tempat penyimpanan template belum dipasang di database. Hubungi pengelola aplikasi untuk
         menjalankan pembaruan database (migrasi <code>20260922120000_template_wa</code>).
       </p>
@@ -117,8 +119,8 @@ export default function TemplateWaManager({
       <section className="rounded-xl border border-zinc-200 bg-white p-4">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-zinc-900">Undangan interview</h2>
-            <p className="text-xs text-zinc-500">
+            <h2 className="text-isi font-semibold text-tinta">Undangan interview</h2>
+            <p className="text-meta text-tinta-redup">
               Dipilih HRD setiap kali mengirim WhatsApp ke kandidat.
             </p>
           </div>
@@ -129,35 +131,35 @@ export default function TemplateWaManager({
               setPesan(null);
               setDraf({ id: null, judul: '', isi: '' });
             }}
-            className="rounded bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+            className={kelasTombol('utama')}
           >
             + Tambah template
           </button>
         </div>
 
-        <p className="mt-3 rounded bg-zinc-50 p-2.5 text-xs text-zinc-600">
+        <p className="mt-3 rounded-lg bg-zinc-50 p-2.5 text-meta text-zinc-600">
           Buat beberapa template yang bunyinya berbeda-beda (HRD merencanakan lima) dan ganti-ganti
           saat mengirim. Pesan yang bunyinya persis sama ke banyak nomor lebih mudah ditandai
           WhatsApp sebagai pesan massal.
         </p>
 
         {templates.length === 0 ? (
-          <p className="mt-4 text-sm text-zinc-500">Belum ada template.</p>
+          <p className="mt-4 text-isi text-tinta-redup">Belum ada template.</p>
         ) : (
           <ul className="mt-3 space-y-2">
             {templates.map((t, i) => (
               <li
                 key={t.id}
                 className={`rounded-lg border p-3 ${
-                  draf?.id === t.id ? 'border-brand-500 bg-brand-50' : 'border-zinc-200'
+                  draf?.id === t.id ? 'border-brand-600 bg-brand-50' : 'border-zinc-200'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-zinc-900">
+                    <p className="text-isi font-medium text-tinta">
                       {i + 1}. {t.judul}
                     </p>
-                    <p className="mt-0.5 line-clamp-2 whitespace-pre-line text-xs text-zinc-500">
+                    <p className="mt-0.5 line-clamp-2 whitespace-pre-line text-meta text-tinta-redup">
                       {t.isi}
                     </p>
                   </div>
@@ -168,21 +170,21 @@ export default function TemplateWaManager({
                         setPesan(null);
                         setDraf({ id: t.id, judul: t.judul, isi: t.isi });
                       }}
-                      className="rounded border border-zinc-300 px-2 py-1 text-xs text-zinc-700 hover:bg-zinc-50"
+                      className="rounded-lg border border-zinc-300 px-2 py-1 text-meta text-zinc-700 hover:bg-zinc-50"
                     >
                       Ubah
                     </button>
                     <button
                       type="button"
                       onClick={() => setTanyaHapus(t.id)}
-                      className="rounded border border-rose-200 px-2 py-1 text-xs text-rose-700 hover:bg-rose-50"
+                      className={kelasTombol('bahayaGaris')}
                     >
                       Hapus
                     </button>
                   </div>
                 </div>
                 {tanyaHapus === t.id && (
-                  <div className="mt-2 rounded bg-rose-50 p-2 text-xs text-rose-800">
+                  <div className="mt-2 rounded-lg bg-rose-50 p-2 text-meta text-rose-800">
                     Hapus template &quot;{t.judul}&quot;? Tidak bisa dibatalkan.
                     <div className="mt-2 flex gap-2">
                       <button
@@ -196,7 +198,7 @@ export default function TemplateWaManager({
                         type="button"
                         disabled={sibuk}
                         onClick={() => void hapus(t.id)}
-                        className="rounded bg-rose-600 px-2 py-1 font-semibold text-white disabled:opacity-50"
+                        className={kelasTombol('bahaya')}
                       >
                         Hapus sekarang
                       </button>
@@ -208,13 +210,13 @@ export default function TemplateWaManager({
           </ul>
         )}
         {penuh && (
-          <p className="mt-3 text-xs text-zinc-500">
+          <p className="mt-3 text-meta text-tinta-redup">
             Sudah {BATAS_JUMLAH_TEMPLATE} template — batas paling banyak.
           </p>
         )}
         {pesan && (
           <p
-            className={`mt-3 rounded p-2.5 text-xs ${
+            className={`mt-3 rounded-lg p-2.5 text-meta ${
               pesan.jenis === 'ok' ? 'bg-brand-50 text-brand-800' : 'bg-rose-50 text-rose-800'
             }`}
           >
@@ -225,25 +227,25 @@ export default function TemplateWaManager({
 
       <section className="rounded-xl border border-zinc-200 bg-white p-4">
         {!draf ? (
-          <p className="text-sm text-zinc-500">
+          <p className="text-isi text-tinta-redup">
             Pilih &quot;Ubah&quot; pada salah satu template, atau &quot;+ Tambah template&quot;.
           </p>
         ) : (
           <>
-            <h2 className="text-sm font-semibold text-zinc-900">
+            <h2 className="text-isi font-semibold text-tinta">
               {draf.id ? 'Ubah template' : 'Template baru'}
             </h2>
-            <label className="mt-3 block text-xs font-medium text-zinc-700">
+            <label className="mt-3 block text-meta font-medium text-zinc-700">
               Judul (hanya dibaca HRD)
               <input
                 value={draf.judul}
                 onChange={(e) => setDraf({ ...draf, judul: e.target.value })}
                 placeholder="mis. Formal, Singkat, Ramah"
-                className="mt-1 w-full rounded border border-zinc-300 px-3 py-2 text-sm"
+                className={`${KELAS_ISIAN} mt-1 w-full`}
               />
             </label>
 
-            <p className="mt-3 text-xs font-medium text-zinc-700">
+            <p className="mt-3 text-meta font-medium text-zinc-700">
               Sisipkan data otomatis (klik untuk menaruhnya di posisi kursor):
             </p>
             <div className="mt-1 flex flex-wrap gap-1">
@@ -253,37 +255,37 @@ export default function TemplateWaManager({
                   type="button"
                   title={p.keterangan}
                   onClick={() => sisipkan(p.kunci)}
-                  className="rounded bg-zinc-100 px-2 py-1 font-mono text-[11px] text-zinc-700 hover:bg-zinc-200"
+                  className="rounded-lg bg-zinc-100 px-2 py-1 font-mono text-label text-zinc-700 hover:bg-zinc-200"
                 >
                   {`{{${p.kunci}}}`}
                 </button>
               ))}
             </div>
 
-            <label className="mt-3 block text-xs font-medium text-zinc-700">
+            <label className="mt-3 block text-meta font-medium text-zinc-700">
               Isi pesan
               <textarea
                 ref={kotak}
                 value={draf.isi}
                 onChange={(e) => setDraf({ ...draf, isi: e.target.value })}
                 rows={10}
-                className="mt-1 w-full rounded border border-zinc-300 px-3 py-2 text-sm"
+                className={`${KELAS_ISIAN} mt-1 w-full`}
                 placeholder={'Halo {{nama}}, …\n\nWajib memuat {{tanggal}} dan {{jam}}.'}
               />
             </label>
 
             {masalah.length > 0 && (
-              <ul className="mt-2 list-disc space-y-1 rounded bg-amber-50 p-2.5 pl-6 text-xs text-amber-900">
+              <ul className="mt-2 list-disc space-y-1 rounded-lg bg-amber-50 p-2.5 pl-6 text-meta text-amber-900">
                 {masalah.map((m) => (
                   <li key={m}>{m}</li>
                 ))}
               </ul>
             )}
 
-            <p className="mt-4 text-xs font-medium text-zinc-700">
+            <p className="mt-4 text-meta font-medium text-zinc-700">
               Pratinjau (dengan data contoh)
             </p>
-            <div className="mt-1 whitespace-pre-wrap rounded-lg bg-brand-50 p-3 ring-1 ring-brand-300 text-sm text-zinc-800">
+            <div className="mt-1 whitespace-pre-wrap rounded-lg bg-brand-25 p-3 text-isi text-tinta ring-1 ring-brand-200">
               {pratinjau || <span className="text-zinc-400">—</span>}
             </div>
 
@@ -291,7 +293,7 @@ export default function TemplateWaManager({
               <button
                 type="button"
                 onClick={() => setDraf(null)}
-                className="rounded px-3 py-2 text-sm text-zinc-600 underline"
+                className="rounded-lg px-3 py-2 text-isi text-zinc-600 underline"
               >
                 Batal
               </button>
@@ -299,7 +301,7 @@ export default function TemplateWaManager({
                 type="button"
                 disabled={sibuk || masalah.length > 0}
                 onClick={() => void simpan()}
-                className="rounded bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                className={kelasTombol('utama', 'sedang')}
               >
                 {sibuk ? 'Menyimpan…' : 'Simpan template'}
               </button>

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
 import { parsePublicToken, verifySignature } from '@/lib/candidate-token';
 import { LogoKandidat } from '@/app/_ui/LogoKandidat';
+import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,9 +32,9 @@ export default async function DonePage({
 
   return (
     <main className="mx-auto flex min-h-screen max-w-lg items-center p-6">
-      <div className="w-full rounded-lg border border-zinc-200 bg-white p-6 text-center">
+      <div className="w-full rounded-xl border border-zinc-100 bg-white p-6 shadow-kartu text-center">
         <LogoKandidat className="mx-auto mb-4" />
-        <h1 className="text-xl font-semibold">
+        <h1 className="text-judul-modal font-bold text-tinta">
           {timeUp ? 'Waktu habis' : 'Jawaban terkirim'}
         </h1>
         <p className="mt-2 text-zinc-600">
@@ -44,19 +45,19 @@ export default async function DonePage({
 
         {pending.length > 0 ? (
           <>
-            <p className="mt-4 text-sm text-zinc-600">
+            <p className="mt-4 text-dasar text-zinc-600">
               Masih ada {pending.length} test yang harus Anda kerjakan.
             </p>
             <Link
               href={`/t/${params.token}`}
-              className="mt-4 inline-block rounded bg-brand-600 px-5 py-2 text-sm font-medium text-white"
+              className={kelasTombol('utama', 'sedang', 'mt-4')}
             >
               Lanjut ke test berikutnya
             </Link>
           </>
         ) : (
           <>
-            <p className="mt-4 text-sm text-zinc-500">
+            <p className="mt-4 text-dasar text-tinta-redup">
               Seluruh rangkaian test sudah selesai dan semua jawaban Anda sudah tersimpan. Tim
               rekrutmen Infarm akan menghubungi Anda untuk tahap selanjutnya. Halaman ini boleh
               ditutup.
@@ -67,7 +68,7 @@ export default async function DonePage({
                 sudah selesai menyebut hal yang sama, bukan pesan gagal. */}
             <Link
               href={`/t/${params.token}`}
-              className="mt-4 inline-block rounded border border-zinc-300 bg-white px-5 py-2 text-sm font-medium text-zinc-700"
+              className={kelasTombol('sekunder', 'sedang', 'mt-4')}
             >
               Kembali ke halaman utama
             </Link>
