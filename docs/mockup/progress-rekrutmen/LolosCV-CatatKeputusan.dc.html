@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Catat keputusan prescreening</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Montserrat:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#00843b}a:hover{color:#006a2f}
+.btn{display:inline-flex;align-items:center;gap:6px;font:500 13px/18px Geist,Arial,sans-serif;border-radius:8px;padding:9px 16px;border:1px solid #d4d4d8;background:#fff;color:#1a1a1a;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn:hover{color:#1a1a1a;background:#fafafa}
+.btn-p{background:#00843b;border-color:#00843b;color:#fff}
+.btn-p:hover{background:#007534;color:#fff}
+.btn-r{background:#e11d48;border-color:#e11d48;color:#fff}
+.btn-r:hover{background:#be123c;color:#fff}
+.btn-s{background:#6b4e3d;border-color:#6b4e3d;color:#fff}
+.btn-s:hover{background:#5a4133;color:#fff}
+.bdg{display:inline-flex;align-items:center;gap:5px;font:600 11px/16px Geist,Arial,sans-serif;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.bg{background:#e8f5e0;color:#00652d}.ba{background:#fef3c7;color:#92400e}.bn{background:#f4f4f5;color:#52525b}
+.mut{color:#6b7280;font-size:12px;line-height:16px}
+.lbl{font:600 11px/16px Geist,Arial,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#6b4e3d}
+.inp{font:400 13px/18px Geist,Arial,sans-serif;border:1px solid #d4d4d8;border-radius:8px;padding:8px 10px;background:#fff;color:#1a1a1a;box-sizing:border-box;width:100%}
+.kv{display:flex;justify-content:space-between;gap:10px;font-size:13px;line-height:18px;padding:7px 0;border-bottom:1px solid #f4f4f5}
+.seg{display:inline-flex;border:1px solid #d4d4d8;border-radius:10px;padding:3px;gap:3px;background:#fafafa}
+.sg{font:500 13px/18px Geist,Arial,sans-serif;border:0;border-radius:7px;padding:6px 14px;background:none;color:#52525b;cursor:pointer}
+.sg-on{background:#fff;color:#92400e;box-shadow:0 1px 2px rgb(0 0 0 / 0.08);font-weight:600}
+</style>
+</helmet>
+<div style="width: 760px; height: 860px; box-sizing: border-box; padding: 32px; background: #4d524a; display: flex; justify-content: center; align-items: flex-start; font-family: Geist, Arial, sans-serif; color: #1a1a1a; font-size: 14px;">
+  <section role="dialog" aria-labelledby="judul" style="width: 100%; background: #ffffff; border-radius: 16px; box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1); display: flex; flex-direction: column; overflow: hidden;">
+    <div style="display: flex; align-items: flex-start; gap: 12px; padding: 20px 24px; border-bottom: 1px solid #f4f4f5;">
+      <div style="flex: 1 1 auto;">
+        <h2 id="judul" style="margin: 0; font-family: Montserrat, Arial, sans-serif; font-size: 18px; font-weight: 700;">Catat keputusan prescreening</h2>
+        <p class="mut" style="margin: 4px 0 0;">Joko Santoso · Staff Gudang · mode WhatsApp</p>
+      </div>
+      <a href="LolosCV.dc.html" class="btn" aria-label="Tutup" style="padding: 7px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></a>
+    </div>
+
+    <div style="padding: 20px 24px; display: flex; flex-direction: column; gap: 18px;">
+      <div style="display: flex; gap: 10px; padding: 12px 14px; border-radius: 12px; background: #f5ffef; font-size: 13px; line-height: 19px; color: #27272a;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00843b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto; margin-top: 1px;"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.6A8.4 8.4 0 1 1 21 11.5z"></path></svg>
+        <div>Jawaban kandidat ada di WhatsApp dan <strong>tidak disimpan di aplikasi</strong>. Baca jawabannya di sana, lalu catat keputusannya di sini.</div>
+      </div>
+
+      <div style="display: flex; flex-direction: column;">
+        <span class="lbl" style="margin-bottom: 4px;">Ringkasan</span>
+        <div class="kv"><span>Posisi</span><span>Staff Gudang</span></div>
+        <div class="kv"><span>WA dibuka</span><span>18 Okt 2026, 08.40 WIB · oleh Rina</span></div>
+        <div class="kv" style="border-bottom: 0;"><span>Template</span><span>Prescreening WA — Staff Gudang</span></div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <span class="lbl">SoW (Google Docs)</span>
+        <div class="seg" role="group" aria-label="Jawaban SoW kandidat">
+          <button type="button" class="sg" aria-pressed="false">Setuju</button>
+          <button type="button" class="sg sg-on" aria-pressed="true">Tidak setuju</button>
+          <button type="button" class="sg" aria-pressed="false">Belum menjawab</button>
+        </div>
+        <p class="mut" style="margin: 0;">Keterangan saja — tidak mengunci apa pun. "Tidak setuju" tampil sebagai lencana amber.</p>
+      </div>
+
+      <label style="display: flex; flex-direction: column; gap: 6px;">
+        <span class="lbl">Catatan HRD <span style="text-transform: none; letter-spacing: 0; font-weight: 400; color: #6b7280;">(wajib untuk Tidak lolos · tidak pernah sampai ke kandidat)</span></span>
+        <textarea class="inp" rows="3" placeholder="Misal: keberatan shift malam di SoW, tanyakan saat interview"></textarea>
+      </label>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 16px 24px; border-top: 1px solid #f4f4f5; background: #fafafa;">
+      <span class="mut" style="flex: 1 1 200px;">Lanjut ke psikotes hanya memindahkan kandidat ke tab Psikotes.</span>
+      <button type="button" class="btn btn-r">Tidak lolos</button>
+      <button type="button" class="btn btn-s">Cadangan</button>
+      <a href="Psikotes.dc.html" class="btn btn-p">Lanjut ke psikotes</a>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":760,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { yes: true };
+  }
+}
+</script>
+</body>
+</html>

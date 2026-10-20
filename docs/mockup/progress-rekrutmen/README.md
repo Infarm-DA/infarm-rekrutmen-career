@@ -33,11 +33,14 @@ mesin kanvas desain, bukan bagian aplikasi.
 | `Inbox-PindahLolosCV.dc.html` | Pop-up Pindahkan ke Lolos CV + petakan posisi |
 | `Inbox-TidakLolos.dc.html` | Pop-up Tidak lolos (banyak kandidat) |
 | `LolosCV.dc.html` | Tab **Lolos CV** (termasuk menu ⋯ yang terbuka) |
-| `LolosCV-KirimEmail.dc.html` | Pop-up Kirim prescreening — email, 1 kandidat |
-| `LolosCV-KirimWA.dc.html` | Pop-up Kirim prescreening — WhatsApp, antrean 5 kandidat |
-| `LolosCV-TinjauJawaban.dc.html` | Pop-up Tinjau jawaban prescreening + SoW |
+| `LolosCV-KirimWA.dc.html` | Pop-up Kirim prescreening — **mode WhatsApp (bawaan)**, teks `{{pertanyaan}}`, antrean 5 kandidat |
+| `LolosCV-CatatKeputusan.dc.html` | Pop-up **Catat keputusan** prescreening (mode WhatsApp) |
+| `LolosCV-KirimEmail.dc.html` | Mode **lewat aplikasi** saja — Kirim prescreening, email, 1 kandidat |
+| `LolosCV-TinjauJawaban.dc.html` | Mode **lewat aplikasi** saja — Tinjau jawaban. Abaikan bagian kunci jawaban ("benar/salah", "4 dari 5 benar"): fitur itu dibatalkan |
 | `Psikotes.dc.html` | Tab **Psikotes** |
 | `Psikotes-KirimLink.dc.html` | Pop-up Kirim link psikotes — 3 kandidat, 2 lowongan |
 | `Psikotes-TinjauHasil.dc.html` | Pop-up Tinjau hasil psikotes |
+
+Revisi 20 Okt 2026 siang: prescreening bawaannya lewat WhatsApp dan SoW lewat Google Docs — lihat bagian 4 dokumen keputusan.
 
 Versi interaktifnya (bisa diklik) ada di kanvas Claude milik HRD.

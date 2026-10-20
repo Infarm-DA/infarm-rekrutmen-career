@@ -46,10 +46,10 @@ a{color:#00843b}a:hover{color:#006a2f}
     <div style="padding: 18px 24px; display: flex; flex-direction: column; gap: 16px;">
       <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px;">
         <div class="seg" role="group" aria-label="Saluran">
-          <button type="button" class="sg" aria-pressed="false">Email</button>
+          <button type="button" class="sg" aria-pressed="false" disabled="{{yes}}" style="opacity: .45; cursor: not-allowed;">Email</button>
           <button type="button" class="sg sg-on" aria-pressed="true">WhatsApp</button>
         </div>
-        <span class="mut">Berlaku 7 hari · tautan diterbitkan saat antrean disiapkan</span>
+        <span class="mut">Mode WhatsApp: yang dicatat hanya jam dibuka &amp; judul template — teks pesan dan jawaban tidak disimpan.</span>
       </div>
 
       <div style="display: flex; gap: 10px; padding: 12px 14px; border-radius: 12px; background: #fffbeb; border: 1px solid #fde68a; font-size: 13px; line-height: 19px; color: #78350f;">
@@ -64,16 +64,30 @@ a{color:#00843b}a:hover{color:#006a2f}
           <button type="button" class="ltab">Staff Admin Keuangan · 2</button>
         </div>
         <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-          <select class="inp" aria-label="Template"><option>Prescreening WA — Internship Data Analyst (default)</option></select>
+          <select class="inp" aria-label="Template"><option>Prescreening WA — Internship Data Analyst (default lowongan)</option></select>
           <span style="flex: 1 1 auto;"></span>
           <button type="button" class="btn">Sunting pesan</button>
         </div>
         <div style="border: 1px solid #e4e4e7; border-radius: 10px; padding: 12px 14px; font-size: 13px; line-height: 20px; background: #fafafa; white-space: pre-line;">Halo <span class="ph">{{ph.nama}}</span>, ini Rina dari Tim Rekrutmen Infarm.
 
-Lamaran Anda untuk posisi <span class="ph">{{ph.posisi}}</span> lolos seleksi berkas. Mohon baca ketentuan kerja (SoW) dan jawab pertanyaan awal lewat tautan ini:
-<span class="ph">{{ph.link}}</span>
+Lamaran Anda untuk posisi <span class="ph">{{ph.posisi}}</span> lolos seleksi berkas. Sebelum lanjut, mohon baca ketentuan kerja (SoW) berikut:
+https://docs.google.com/document/d/…
 
-Tautan berlaku sampai <span class="ph">{{ph.tenggat}}</span>. Terima kasih.</div>
+Lalu jawab pertanyaan di bawah ini dengan membalas pesan ini:
+<span class="ph">{{ph.pertanyaan}}</span>
+
+Terima kasih.</div>
+        <details style="font-size: 13px;">
+          <summary style="cursor: pointer; color: #00652d; font-weight: 500;">Lihat isi <span class="ph">{{ph.pertanyaan}}</span> untuk lowongan ini</summary>
+          <div style="margin-top: 8px; padding: 10px 14px; border-radius: 10px; background: #f5ffef; white-space: pre-line; line-height: 20px;">*A. Pengalaman*
+1. [Soal uraian dari pustaka prescreening]
+2. [Soal pilihan ganda]
+   a. [pilihan]  b. [pilihan]  c. [pilihan]
+
+*B. Tugas*
+3. [Soal tautan tugas]</div>
+          <p class="mut" style="margin: 6px 0 0;">Disusun otomatis dari pustaka prescreening lowongan: bernomor, pilihan ganda ditulis a/b/c, judul bagian tidak dinomori.</p>
+        </details>
       </div>
 
       <div style="display: flex; flex-direction: column; gap: 8px;">
@@ -113,8 +127,8 @@ Tautan berlaku sampai <span class="ph">{{ph.tenggat}}</span>. Terima kasih.</div
               <td class="mut">4</td>
               <td><div style="font-weight: 600;">Nanda Saputri</div><div class="mut">Staff Admin Keuangan</div></td>
               <td><span style="color: #be123c;">0812 3456 (rumah)</span><div class="mut">tidak terbaca sebagai nomor ponsel</div></td>
-              <td><span class="bdg br">Tidak bisa lewat WA</span></td>
-              <td style="text-align: right;"><button type="button" class="btn">Kirim lewat email</button></td>
+              <td><span class="bdg br">Nomor perlu dibetulkan</span></td>
+              <td style="text-align: right;"><button type="button" class="btn">Ubah nomor</button></td>
             </tr>
             <tr>
               <td class="mut">5</td>
@@ -139,7 +153,7 @@ Tautan berlaku sampai <span class="ph">{{ph.tenggat}}</span>. Terima kasih.</div
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":900,"height":1060}}'>
 class Component extends DCLogic {
   renderVals() {
-    return { yes: true, ph: { nama: '{{nama}}', posisi: '{{posisi}}', link: '{{link}}', tenggat: '{{tenggat}}' } };
+    return { yes: true, ph: { nama: '{{nama}}', posisi: '{{posisi}}', pertanyaan: '{{pertanyaan}}' } };
   }
 }
 </script>

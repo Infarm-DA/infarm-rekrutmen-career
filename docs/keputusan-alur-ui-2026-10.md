@@ -1,6 +1,8 @@
 # Keputusan alur & UI — Progress rekrutmen (20 Oktober 2026)
 
-Status: **final**, disetujui HRD 20 Oktober 2026.
+Status: **final**, disetujui HRD 20 Oktober 2026. **Revisi siang hari yang sama**:
+prescreening lewat WhatsApp & SoW lewat Google Docs (bagian 4), lebar area kerja &
+bilah atas satu baris (bagian 8.3–8.4).
 Lingkup: tab **Inbox → Lolos CV → Psikotes**, sampai pop-up **Tinjau hasil psikotes**.
 Tahap sesudah psikotes tidak berubah kecuali disebut di sini.
 
@@ -35,8 +37,9 @@ masuk tab (lolos tahap sebelumnya)
   keadaan** beserta hitungannya (Semua · Belum dikirim · Menunggu kandidat · Perlu
   ditinjau · Kedaluwarsa). Saringan posisi yang sudah ada tetap.
 - **Tahap yang tidak dipakai lowongan dilewati otomatis**:
-  - lowongan tanpa prescreening **dan** tanpa SoW → kandidat Lolos CV langsung tampil
-    di tab Psikotes ("belum dikirim link");
+  - lowongan tanpa prescreening → kandidat Lolos CV langsung tampil di tab Psikotes
+    ("belum dikirim link"). SoW tidak ikut menentukan, karena SoW kini lewat Google
+    Docs (bagian 4.2);
   - lowongan tanpa paket psikotes → langsung ke tahap sesudahnya (tes teknis atau
     interview). Ini **menggantikan** tombol "Jadwalkan interview langsung" (22 Sep 2026).
   - Selama belum ada yang dikirim, lewat-tidaknya dihitung dari pemetaan lowongan
@@ -54,8 +57,8 @@ masuk tab (lolos tahap sebelumnya)
     subjek"; yang tidak cocok kosong dengan lencana amber dan alasannya;
   - "Terapkan satu posisi ke semua" (opsional);
   - kotak **"Yang terjadi setelah disimpan"**: per kandidat, ke tab mana ia akan
-    masuk (Lolos CV atau langsung Psikotes) beserta isi lowongannya (nama SoW &
-    prescreening);
+    masuk (Lolos CV atau langsung Psikotes) beserta prescreening lowongannya dan
+    modenya (lewat WhatsApp / lewat aplikasi);
   - tombol Simpan mati selama masih ada posisi kosong, dan menyebut berapa yang kosong;
   - **tidak mengirim apa pun.**
 - Pemetaan posisi dilakukan **sekali** di sini. Sesudahnya hanya lewat menu
@@ -63,32 +66,79 @@ masuk tab (lolos tahap sebelumnya)
 - Kolom tabel: Kandidat (nama + email) · Subjek email → posisi · Diterima · CV
   (+ "✓ dibuka jam") · Tindakan.
 
-## 4. Lolos CV — prescreening + SoW
+## 4. Lolos CV — prescreening
 
-- **Prescreening** = form "tes awal" per lowongan sebelum psikotes. Berbeda dari:
+**Direvisi 20 Oktober 2026 siang.** Prescreening dikirim sebagai teks WhatsApp dan
+dijawab kandidat lewat WhatsApp; jawabannya tidak disimpan di aplikasi.
+
+- **Prescreening** = pertanyaan "tes awal" per lowongan sebelum psikotes. Berbeda dari:
   - **form data diri** (tetap dikirim bersama undangan interview), dan
   - **tes teknis / ujian tulis** (setelah psikotes).
-- **SoW** = nama baru "Naskah ketentuan" (label layar, naskah WA/email, dan teks
-  halaman kandidat). Nama tabel/model tidak berubah.
-- **Satu tautan berisi SoW + prescreening.** Lowongan yang punya SoW tanpa
-  prescreening → tautan berisi SoW saja.
-- **Pilihan ganda boleh punya kunci, opsional per soal.** Kalau ada: tampil "benar
-  X dari Y" dan tanda benar/salah per soal. **Tidak pernah menggugurkan otomatis.**
-- Kandidat mengisi semua jawaban, lalu di akhir memilih setuju atau tidak bersedia
-  atas SoW. **Jawaban tetap tersimpan di kedua pilihan.**
-- **SoW tidak disetujui = keterangan saja** (lencana amber "SoW tidak disetujui"
-  di baris dan kotak amber di pop-up). Keputusan tetap di HRD; tombol "Lanjut ke
-  psikotes" tetap tersedia.
-- Keadaan baris: Belum dikirim · Email terkirim, belum dibuka (+ diam N hari) ·
-  WhatsApp dibuka HRD, belum dijawab (+ "tanpa catatan terkirim") · Dijawab, perlu
-  ditinjau · Dijawab, SoW tidak disetujui · Tautan kedaluwarsa.
-- **Pop-up Tinjau jawaban**: kolom kiri (kotak SoW, ringkasan jawaban, isian baku),
-  kolom kanan (kartu jawaban bernomor menyeluruh), kaki tetap (catatan HRD — wajib
-  untuk Tidak lolos, tidak pernah sampai ke kandidat — lalu Tidak lolos · Cadangan ·
-  Lanjut ke psikotes).
-- **Link psikotes hanya bisa diterbitkan** kalau prescreening sudah diputuskan
-  LANJUT, atau lowongannya tanpa prescreening dan tanpa SoW. **Dijaga server**,
-  bukan cuma tombolnya.
+
+### 4.1 Dua mode per lowongan
+
+| | **Lewat WhatsApp** (bawaan) | Lewat aplikasi |
+|---|---|---|
+| Pertanyaan | disusun di pustaka prescreening, dikirim sebagai **teks WA bernomor** | tautan `/s/` |
+| Jawaban | dibalas kandidat di WhatsApp — **tidak disimpan di aplikasi** | tersimpan |
+| Saluran kirim | WhatsApp saja | Email atau WhatsApp |
+| Meninjau | HRD membaca di WhatsApp, lalu **Catat keputusan** | pop-up Tinjau jawaban |
+
+- Mode dipilih per lowongan. Lowongan baru dan lowongan lama bawaannya **lewat
+  WhatsApp**.
+- **Mode lewat aplikasi adalah fitur yang sudah ada — TIDAK dihapus**, tetap bisa
+  dipilih, tetapi tidak dikembangkan lebih jauh sekarang. Kunci jawaban pilihan ganda
+  dan "jawaban tetap tersimpan walau SoW ditolak" **tidak dibangun** kalau belum ada;
+  kalau sudah terlanjur dibangun, biarkan.
+- Alasan HRD: database dipakai hanya untuk data penting. Catatan jujurnya: hematnya
+  kecil (jawaban beberapa KB per kandidat). Yang ditukar adalah jejak jawaban —
+  jawaban hanya ada di WhatsApp HRD, tidak terbaca HRD lain, tidak bisa dikirim ke
+  user, dan hilang kalau ponselnya berganti.
+
+### 4.2 SoW lewat Google Docs
+
+- SoW tetap di **Google Docs**. Tautannya ditulis HRD langsung di **template WA
+  prescreening lowongan itu** — tidak ada kolom database baru untuknya.
+- Pustaka "SoW" (dulu "Naskah ketentuan") di aplikasi tidak dipakai mode WhatsApp
+  dan **tidak dihapus**; labelnya tetap "SoW".
+- Jawaban SoW kandidat dicatat **manual oleh HRD** di pop-up Catat keputusan:
+  **Setuju · Tidak setuju · Belum menjawab**. Ini **keterangan saja** — tidak
+  mengunci apa pun; "Tidak setuju" tampil sebagai lencana amber.
+
+### 4.3 Alur mode WhatsApp
+
+- **Kirim prescreening** memakai jendela kirim bersama (bagian 6), saluran
+  **WhatsApp saja**, berupa antrean manual.
+  - Template per lowongan dengan penanda `{{nama}}`, `{{posisi}}`, `{{pertanyaan}}`.
+    `{{pertanyaan}}` **wajib** dan diisi otomatis dari pustaka prescreening lowongan:
+    soal bernomor, pilihan ganda ditulis dengan pilihan a/b/c/…, judul bagian tetap
+    sebagai judul. Tidak ada `{{link}}`.
+  - Nomor yang tidak terbaca: kandidat tidak bisa masuk antrean sampai nomornya
+    dibetulkan (lewat "Ubah data & posisi"). Mode ini tidak punya jalur email.
+- **Yang tercatat hanya**: "WA dibuka jam" dan judul template yang dipakai. Teks pesan
+  dan jawaban kandidat **tidak disimpan**.
+- Keadaan baris: **Belum dikirim** · **Dikirim lewat WA, menunggu jawaban** (+ diam N
+  hari). Begitu keputusan dicatat, kandidat pindah tab (Lanjut → Psikotes, Tidak lolos,
+  Cadangan).
+- Chip: Semua · Belum dikirim · Menunggu jawaban WA.
+- Tindakan baris: **Kirim prescreening** (belum dikirim) atau **Catat keputusan**
+  (sudah dikirim). "Catat keputusan" juga boleh dipakai pada yang belum dikirim lewat
+  aplikasi — misalnya HRD mengirim dari ponselnya sendiri.
+- **Pop-up Catat keputusan** (satu kandidat): ringkasan (posisi, kapan WA dibuka,
+  template yang dipakai), keterangan bahwa jawaban ada di WhatsApp, pilihan SoW,
+  catatan singkat (wajib untuk Tidak lolos, tidak sampai ke kandidat), lalu
+  Tidak lolos · Cadangan · Lanjut ke psikotes.
+
+### 4.4 Mode lewat aplikasi
+
+Tetap seperti yang sudah dibangun: tautan `/s/`, keadaan baris (email terkirim, dibuka,
+dijawab, kedaluwarsa), pop-up Tinjau jawaban dengan kaki keputusan yang sama.
+
+### 4.5 Gerbang psikotes
+
+**Link psikotes hanya bisa diterbitkan** kalau keputusan prescreening "Lanjut" sudah
+tercatat (mode apa pun), atau lowongannya tanpa prescreening. **Dijaga server**, bukan
+cuma tombolnya. SoW tidak menjadi syarat.
 
 ## 5. Psikotes
 
@@ -100,6 +150,8 @@ masuk tab (lolos tahap sebelumnya)
   menyebut "24 jam" berapa pun masa berlakunya.
 - Tidak lolos massal **hanya** untuk yang belum mulai. Yang sedang mengerjakan tidak
   bisa ditolak sampai selesai (aturan lama, tetap).
+- Tab **Prescreening** pada mode WhatsApp berisi: keputusan & siapa/kapan, status SoW,
+  catatan HRD, dan kalimat "jawaban ada di WhatsApp, tidak tercatat di aplikasi".
 - **Pop-up Tinjau hasil psikotes**: lebar; tab **Prescreening** + satu tab per tes
   (nama asli + samaran); kalimat ipsatif dengan pengecualian CFIT; kartu hasil
   (`ProfilHasil`) **tidak diubah isinya**; blok "Kirim hasil ke user" tertutup secara
@@ -120,7 +172,9 @@ masuk tab (lolos tahap sebelumnya)
   template sendiri memakai **template umum**, dan jendela kirim menyebutnya. Kalau
   yang dipilih berasal dari beberapa lowongan, pesannya tampil dalam **tab per
   lowongan**.
-- Penanda: `{{nama}}`, `{{posisi}}`, `{{link}}`, `{{tenggat}}`. `{{link}}` wajib ada.
+- Penanda: `{{nama}}`, `{{posisi}}`, `{{link}}`, `{{tenggat}}`. `{{link}}` wajib ada —
+  **kecuali** prescreening mode WhatsApp, yang memakai `{{pertanyaan}}` sebagai
+  penanda wajib dan tidak punya `{{link}}` (bagian 4.3).
 - **Kalimat terkunci pada undangan psikotes tetap dikunci** sampai halaman template
   dibuat: `{{link}}`, "Tautan berlaku sampai 24 jam kedepan", "mohon tidak diteruskan
   kepada orang lain", dan nama asli tes tidak boleh disebut. Tampil sebagai baris abu
@@ -128,10 +182,13 @@ masuk tab (lolos tahap sebelumnya)
 - Suntingan berlaku untuk: **pengiriman ini saja** (bawaan) atau **perbarui template
   default lowongan ini**.
 - **Teks yang benar-benar terkirim disimpan per kandidat**, termasuk suntingan sekali
-  pakai.
+  pakai — **kecuali prescreening mode WhatsApp**: di sana yang dicatat hanya jam
+  dibuka dan judul template.
 - Email: satu permintaan per kandidat, berurutan; yang gagal disebut namanya.
-  Pengiriman lebih dari ±150 sekaligus **diantre per jam** (batas hosting 200/jam) —
-  dikerjakan setelah Vercel Pro aktif.
+  Pengiriman lebih dari ±150 sekaligus **ditolak dengan pesan jelas** (batas hosting
+  200/jam). Antrean per jam **ditunda**: volume sebesar itu belum terjadi
+  (keputusan HRD 20 Okt 2026), dan baru dikerjakan kalau mulai dibutuhkan, setelah
+  Vercel Pro aktif.
 - Penegasan sebelum email berangkat (`KonfirmasiKirim`) tetap ada.
 - Halaman khusus pengelolaan template: **nanti**, bukan di lingkup ini.
 
@@ -192,13 +249,11 @@ Judul memakai huruf awal kapital saja ("Kirim link psikotes"), bukan Title Case.
 
 ### 8.3 Bentuk, jarak, bayangan
 
-- Lebar isi maksimal **1600px**, tepi **24px (16px di ponsel)**, jarak antar-blok 14px
-  — *menggantikan 1240px/20px di mockup (keputusan HRD 20 Oktober 2026)*. Satu wadah
-  bersama untuk bilah atas dan isi (`KELAS_WADAH` di `src/app/hrd/_ui/Wadah.ts`),
-  jadi wordmark sejajar dengan judul halaman; halaman tidak menulis lebarnya sendiri.
-  Tabel memakai lebar tambahannya untuk kolom; paragraf keterangan tetap ±75 karakter
-  per baris (`max-w-baca`); pop-up tidak ikut melebar. Tetap rapi di lebar ponsel
-  (tabel bergulir di kotaknya sendiri).
+- Lebar isi maksimal **1600px**, tepi **24px** (16px di ponsel), jarak antar-blok 14px.
+  Satu wadah bersama untuk bilah atas dan isi halaman. Menggantikan 1240px di mockup
+  (keputusan HRD 20 Okt 2026 siang: tepi di layar lebar terlalu longgar). Paragraf
+  keterangan tetap ±75 karakter per baris; pop-up tidak ikut melebar.
+- Tetap rapi di lebar ponsel: tabel bergulir di kotaknya sendiri.
 - Sudut: tombol & isian **8px**, kartu & bilah tindakan **12px**, pop-up **16px**,
   lencana/chip **999px**.
 - Bayangan: kartu & bilah tindakan `0 1px 3px rgb(0 0 0 / .1)`; menu ⋯ shadow-lg;
@@ -206,19 +261,12 @@ Judul memakai huruf awal kapital saja ("Kirim link psikotes"), bukan Title Case.
 
 ### 8.4 Komponen
 
-- **Bilah atas**: putih, garis bawah `#e4e4e7`, **satu baris lurus setinggi ±56px**
-  — *menggantikan bilah membungkus di mockup (keputusan HRD 20 Oktober 2026)*:
-  `[infarm REKRUTMEN] [menu …] …… [jam WIB] [nama · peran ▾]`.
-  - Menu berbentuk pil (aktif: latar `#e8f5e0`, teks `#00652d` 600), urutan tetap:
-    Kandidat, Progress rekrutmen, Surat belum terkirim, Lowongan, Form screening,
-    Test & norma, Simulasi psikotes. Tidak pernah turun ke baris kedua; kalau ruangnya
-    kurang, menu bergulir mendatar di tempatnya (tepi yang masih berisi memudar).
-  - "Pengguna" (admin saja), "Akun saya", dan "Keluar" ada di menu tarik pada tombol
-    nama pengguna.
-  - Jam satu baris: "Sel, 20 Okt 2026 · 13.48.13 WIB", Geist dengan angka tabular
-    (bukan huruf mono), 12px redup.
-  - Di ponsel: wordmark dan tombol nama tetap terlihat, menu bergulir mendatar, jam
-    disembunyikan.
+- **Bilah atas**: **satu baris lurus**, tinggi ±56px, putih, garis bawah `#e4e4e7`.
+  Urutan: wordmark "infarm" + label "REKRUTMEN" cokelat · menu berbentuk pil (aktif:
+  latar `#e8f5e0`, teks `#00652d` 600), tidak pernah turun baris — bergulir
+  mendatar kalau sempit · jam satu baris "Sel, 20 Okt 2026 · 13.48.13 WIB" (Geist,
+  angka tabular, 12px redup) · tombol "nama · peran ▾" berisi Pengguna (admin),
+  Akun saya, Keluar.
 - **Tab tahap**: teks 13px 500 abu; aktif hijau 600 dengan garis bawah 2px; hitungan
   dalam pil (aktif: hijau muda); titik hijau 6px untuk "menunggu HRD".
 - **Chip saringan**: pil bergaris; aktif garis hijau + latar `#e8f5e0`.
@@ -257,3 +305,6 @@ Judul memakai huruf awal kapital saja ("Kirim link psikotes"), bukan Title Case.
 | Link tes lewat WA hanya untuk satu kandidat | Antrean WhatsApp manual untuk banyak kandidat |
 | Warna Cadangan `sky` | Cokelat tanah `#6b4e3d` |
 | "Naskah ketentuan" | "SoW" (label saja) |
+| Prescreening lewat tautan aplikasi, jawaban tersimpan (pagi 20 Okt) | Bawaan lewat WhatsApp, jawaban tidak disimpan; mode aplikasi tetap ada |
+| SoW di dalam tautan, persetujuan tercatat otomatis | SoW di Google Docs; HRD mencatat setuju/tidak secara manual |
+| Lowongan dengan SoW tanpa prescreening → tautan SoW saja | Hanya prescreening yang menentukan tahap Lolos CV dilewati atau tidak |
