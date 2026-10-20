@@ -17,7 +17,9 @@ import KirimHasilMassal from '../_ui/KirimHasilMassal';
 import PindahLolosCv, { type KandidatPindah } from '../_ui/PindahLolosCv';
 import JendelaKirim, { AntreanWa, type Antrean } from '../_ui/JendelaKirim';
 import JendelaTidakLolos, { JendelaMundur } from '../_ui/JendelaKeluar';
+import { useTahanKeluar } from '../_ui/useTahanKeluar';
 import type { TahapPenolakan } from '@/lib/template-kiriman';
+import type { ButirAntreanTersimpan } from '@/lib/kiriman';
 import { satuLowonganSaja } from '@/lib/hasil-user';
 import type { BarisJawaban } from '@/lib/screening-tampil';
 import { keadaanScreening, type KeadaanScreening } from '@/lib/screening';
@@ -930,46 +932,14 @@ export default function LamaranList({
 
   /**
    * Menahan orang meninggalkan halaman selagi tindakan massal berjalan
-   * (22 September 2026, permintaan HRD).
-   *
-   * Pengulangannya hidup di halaman INI. Pindah tab, muat ulang, atau menutup
-   * halaman menghentikannya di tengah: yang sudah dikerjakan tetap beres, sisanya
-   * tidak tersentuh — tanpa satu pun kabar.
-   *
-   * Dua lapis, karena dua jalannya berbeda: `beforeunload` untuk muat ulang &
-   * menutup halaman, dan penyadap klik untuk tautan di dalam aplikasi (bilah tab
-   * dan menu adalah navigasi Next.js, yang tidak memicu `beforeunload`).
-   * Tautan yang membuka tab baru — CV — dan unduhan lampiran DIBIARKAN: membuka
-   * CV sambil menunggu memang boleh.
+   * (22 September 2026, permintaan HRD). Aturannya di `useTahanKeluar()`, yang
+   * juga dipakai jendela kirim dan jendela Tidak lolos.
    */
-  const massalJalan = massalBusy !== null;
-  useEffect(() => {
-    if (!massalJalan) return;
-    const sebelumKeluar = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    const saatKlik = (e: MouseEvent) => {
-      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-      const a = e.target instanceof Element ? e.target.closest('a') : null;
-      if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
-      if (a.getAttribute('href')?.includes('/lampiran/')) return;
-      const lanjut = window.confirm(
-        'Tindakan massal masih berjalan. Kalau halaman ini ditinggalkan sekarang, sisa kandidat ' +
-          'yang belum diproses tidak ikut dikerjakan. Tetap tinggalkan?',
-      );
-      if (!lanjut) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    };
-    window.addEventListener('beforeunload', sebelumKeluar);
-    document.addEventListener('click', saatKlik, true);
-    return () => {
-      window.removeEventListener('beforeunload', sebelumKeluar);
-      document.removeEventListener('click', saatKlik, true);
-    };
-  }, [massalJalan]);
+  useTahanKeluar(
+    massalBusy !== null,
+    'Tindakan massal masih berjalan. Kalau halaman ini ditinggalkan sekarang, sisa kandidat ' +
+      'yang belum diproses tidak ikut dikerjakan. Tetap tinggalkan?',
+  );
   /** Keempat tab yang prosesnya sudah berhenti sedang ditampilkan atau tidak. */
   const [bukaTertutup, setBukaTertutup] = useState(false);
 
@@ -1825,6 +1795,51 @@ export default function LamaranList({
    */
   const [antrean, setAntrean] = useState<Antrean | null>(null);
   const [antreanTerbuka, setAntreanTerbuka] = useState(false);
+  /**
+   * Antrean yang belum selesai dibuka disusun ulang dari server saat halaman
+   * dimuat — tanpa itu, memuat ulang halaman meninggalkan tautan hidup yang
+   * tidak pernah sampai ke siapa pun. Tautannya TIDAK ikut (lihat
+   * `antreanTersimpan()`); butirnya baru bertautan saat "Siapkan pesan" ditekan.
+   * Sekali saat dipasang: antrean yang sedang dikerjakan di layar tidak ditimpa.
+   */
+  useEffect(() => {
+    let batal = false;
+    void fetch('/api/hrd/kiriman', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'ANTREAN' }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json: { butir?: ButirAntreanTersimpan[] } | null) => {
+        const butir = json?.butir ?? [];
+        if (batal || butir.length === 0) return;
+        setAntrean((ada) =>
+          ada ?? {
+            jenis: butir[0].jenis,
+            tahap: butir[0].tahap,
+            judul: 'Antrean WhatsApp yang belum selesai',
+            butir: butir.map((b) => ({
+              lamaranId: b.lamaranId,
+              nama: b.nama,
+              posisi: b.posisi,
+              tampil: b.tampil,
+              e164: b.e164,
+              teks: b.teks,
+              teksBerpenanda: b.teksBerpenanda,
+              dibukaPada: null,
+              alasan: null,
+              kirimanId: b.kirimanId,
+              jenis: b.jenis,
+              tahap: b.tahap,
+            })),
+          },
+        );
+      })
+      .catch(() => null);
+    return () => {
+      batal = true;
+    };
+  }, []);
   /** Membuka kembali tautan prescreening yang kedaluwarsa. */
   const [bukaPreFor, setBukaPreFor] = useState<LamaranItem | null>(null);
   const [bukaPreTanggal, setBukaPreTanggal] = useState('');
@@ -2995,7 +3010,7 @@ export default function LamaranList({
           {antrean && !antreanTerbuka && (
             <button onClick={() => setAntreanTerbuka(true)} className={kelasTombol('sekunder', 'kecil')}>
               Antrean WhatsApp: {antrean.butir.filter((b) => b.dibukaPada).length} dari{' '}
-              {antrean.butir.filter((b) => b.e164).length} dibuka — lanjutkan
+              {antrean.butir.filter((b) => b.e164 && !b.alasan).length} dibuka — lanjutkan
             </button>
           )}
           {tampil.length > 0 && (
@@ -4564,7 +4579,7 @@ export default function LamaranList({
           tutup={() => {
             setAntreanTerbuka(false);
             // Antrean yang seluruhnya sudah dibuka tidak perlu dibawa terus.
-            if (antrean.butir.every((b) => !b.e164 || b.dibukaPada)) setAntrean(null);
+            if (antrean.butir.every((b) => !b.e164 || b.dibukaPada || b.alasan)) setAntrean(null);
           }}
           kirimLewatEmail={
             antrean.jenis === 'PENOLAKAN'

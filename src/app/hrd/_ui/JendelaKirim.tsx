@@ -9,9 +9,12 @@ import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
 import { KotakPeringatan } from './KotakPeringatan';
 import { IconGembok } from './Icons';
+import { useTahanKeluar } from './useTahanKeluar';
 import { tautanWa } from '@/lib/whatsapp';
 import {
   barisTerkunci,
+  BATAS_EMAIL_SEKALI,
+  pesanBatasEmail,
   periksaTemplateKiriman,
   type JenisKiriman,
   type SaluranKiriman,
@@ -33,7 +36,12 @@ import {
  *  - **Antrean TIDAK hilang saat jendela ditutup** — disimpan pemanggilnya
  *    (`onAntrean`), dan bisa dibuka kembali dari bilah di atas tabel.
  *    Tautannya sudah terbit saat antrean disiapkan; antrean yang hilang berarti
- *    tautan hidup yang tidak pernah sampai ke siapa pun.
+ *    tautan hidup yang tidak pernah sampai ke siapa pun. Setelah halaman dimuat
+ *    ulang, antrean disusun lagi dari `kiriman_kandidat` (status DISIAPKAN_WA)
+ *    — TANPA tautan; tautannya disusun ulang per butir saat tombolnya ditekan.
+ *  - **Email paling banyak `BATAS_EMAIL_SEKALI` sekaligus** (sementara, sampai
+ *    antrean per jam ada). Tombolnya tetap tampil; penolakannya dibaca di
+ *    jendela. Server menjaga jatah per jamnya sendiri.
  *  - **Pesan per lowongan dalam tab**, bukan satu pesan untuk semua: template
  *    dan isi tautannya berbeda per lowongan.
  *  - **Template diperiksa di layar DAN di server** dengan fungsi yang sama
@@ -76,6 +84,15 @@ export type ButirAntrean = {
   dibukaPada: string | null;
   /** Nomor tidak terbaca: tidak bisa lewat WA. */
   alasan: string | null;
+  /**
+   * Butir yang disusun ulang setelah halaman dimuat ulang: `teks` masih kosong
+   * sampai HRD menekan "Siapkan pesan", yang menyusun ulang tautannya (dan,
+   * untuk link tes, mencatatnya). Kosong pada antrean yang baru disiapkan.
+   */
+  kirimanId?: string;
+  /** Jenis & tahap per butir — antrean tersimpan bisa mencampur jenis. */
+  jenis?: JenisKiriman;
+  tahap?: string | null;
 };
 
 export type Antrean = {
@@ -126,6 +143,13 @@ export default function JendelaKirim({
   const [tanya, setTanya] = useState(false);
   const [pesan, setPesan] = useState<Record<string, { perihal: string; isi: string; disunting: boolean }>>({});
   const [simpanDefault, setSimpanDefault] = useState(false);
+  /** Kemajuan pengiriman berurutan — layar yang diam membuat orang menekan dua kali. */
+  const [maju, setMaju] = useState<{ selesai: number; total: number } | null>(null);
+  useTahanKeluar(
+    maju !== null,
+    'Pengiriman masih berjalan. Kalau halaman ini ditinggalkan sekarang, sisa kandidat yang ' +
+      'belum diproses tidak ikut dikirimi. Tetap tinggalkan?',
+  );
 
   useEffect(() => {
     let batal = false;
@@ -205,7 +229,9 @@ export default function JendelaKirim({
     }
     const gagal: string[] = [];
     let n = 0;
-    for (const k of siap) {
+    setMaju({ selesai: 0, total: siap.length });
+    for (const [i, k] of siap.entries()) {
+      setMaju({ selesai: i, total: siap.length });
       const l = lowonganOf(k);
       if (!l) continue;
       const p = pesanUntuk(l);
@@ -223,6 +249,7 @@ export default function JendelaKirim({
       else if (email && !email.terkirim) gagal.push(`${k.nama}: tautan terbit, email tidak terkirim — ${email.alasan ?? ''}`);
       else n += 1;
     }
+    setMaju(null);
     setSibuk(null);
     selesai(
       n > 0
@@ -241,7 +268,8 @@ export default function JendelaKirim({
       return;
     }
     const butir: ButirAntrean[] = [];
-    for (const k of siap) {
+    for (const [i, k] of siap.entries()) {
+      setMaju({ selesai: i, total: siap.length });
       if (!k.nomor) {
         butir.push({
           lamaranId: k.id,
@@ -281,11 +309,15 @@ export default function JendelaKirim({
         alasan: ok ? null : String(json.message ?? 'gagal disiapkan'),
       });
     }
+    setMaju(null);
     setSibuk(null);
     onAntrean({ jenis, tahap: null, judul: JUDUL[jenis], butir });
   }
 
   const tanpaEmail = siap.filter((k) => !k.email);
+  /** Tombolnya tetap tampil walau ditolak — penolakannya sendiri yang perlu dibaca. */
+  const lewatBatasEmail = saluran === 'EMAIL' && siap.length > BATAS_EMAIL_SEKALI;
+  const teksMaju = maju ? ` ${maju.selesai}/${maju.total}…` : '…';
 
   return (
     <Modal
@@ -314,10 +346,10 @@ export default function JendelaKirim({
           {saluran === 'EMAIL' ? (
             <button
               onClick={() => setTanya(true)}
-              disabled={!data || siap.length === 0 || masalahPesan.length > 0 || sibuk !== null}
+              disabled={!data || siap.length === 0 || masalahPesan.length > 0 || lewatBatasEmail || sibuk !== null}
               className={kelasTombol('utama', 'sedang')}
             >
-              {sibuk === 'kirim' ? 'Mengirim…' : `Kirim ${siap.length} email`}
+              {sibuk === 'kirim' ? `Mengirim${teksMaju}` : `Kirim ${siap.length} email`}
             </button>
           ) : (
             <button
@@ -325,7 +357,7 @@ export default function JendelaKirim({
               disabled={!data || siap.length === 0 || masalahPesan.length > 0 || sibuk !== null}
               className={kelasTombol('utama', 'sedang')}
             >
-              {sibuk === 'antrean' ? 'Menyiapkan…' : `Siapkan antrean ${siap.length} WhatsApp`}
+              {sibuk === 'antrean' ? `Menyiapkan${teksMaju}` : `Siapkan antrean ${siap.length} WhatsApp`}
             </button>
           )}
         </>
@@ -448,10 +480,17 @@ export default function JendelaKirim({
               </label>
             </section>
             {saluran === 'EMAIL' ? (
-              <p className="text-meta text-tinta-redup">
-                Email tercatat: terkirim atau gagal, dan yang gagal muncul di Surat belum terkirim.
-                {tanpaEmail.length > 0 && ` ${tanpaEmail.length} kandidat tanpa alamat email.`}
-              </p>
+              <>
+                <p className="text-meta text-tinta-redup">
+                  Email tercatat: terkirim atau gagal, dan yang gagal muncul di Surat belum terkirim.
+                  {tanpaEmail.length > 0 && ` ${tanpaEmail.length} kandidat tanpa alamat email.`}
+                </p>
+                {lewatBatasEmail && (
+                  <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
+                    {pesanBatasEmail(siap.length)}
+                  </p>
+                )}
+              </>
             ) : (
               <KotakPeringatan>
                 <p>
@@ -697,23 +736,51 @@ export function AntreanWa({
   kirimLewatEmail: ((lamaranId: string) => Promise<string | null>) | null;
 }) {
   const [pesan, setPesan] = useState<string | null>(null);
+  const [menyiapkan, setMenyiapkan] = useState<string | null>(null);
+  const kunciButir = (b: ButirAntrean) => b.kirimanId ?? `${b.jenis ?? antrean.jenis}|${b.lamaranId}`;
   const dibuka = antrean.butir.filter((b) => b.dibukaPada).length;
-  const bisaWa = antrean.butir.filter((b) => b.e164 && b.teks);
-  const berikutId = bisaWa.find((b) => !b.dibukaPada)?.lamaranId ?? null;
+  const bisaWa = antrean.butir.filter((b) => b.e164 && (b.teks || b.kirimanId) && !b.alasan);
+  const berikut = bisaWa.find((b) => !b.dibukaPada);
+  const berikutKunci = berikut ? kunciButir(berikut) : null;
+
+  function gantiButir(b: ButirAntrean, ubahan: Partial<ButirAntrean>) {
+    ubah({ ...antrean, butir: antrean.butir.map((x) => (kunciButir(x) === kunciButir(b) ? { ...x, ...ubahan } : x)) });
+  }
+
+  /**
+   * Butir yang disusun ulang setelah muat ulang belum punya teks bertautan.
+   * Tautannya disusun ulang di server SAAT tombol ini ditekan — bukan ikut
+   * dimuat bersama antrean — dan link tes dicatat di review_logs. Tombol
+   * "Buka WhatsApp" baru muncul sesudahnya, sebagai tautan sungguhan: membuka
+   * jendela WhatsApp dari dalam `fetch` akan dihentikan pemblokir sembulan.
+   */
+  async function siapkanButir(b: ButirAntrean) {
+    if (!b.kirimanId) return;
+    setMenyiapkan(kunciButir(b));
+    const res = await fetch('/api/hrd/kiriman', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'TAUTAN_WA', kirimanId: b.kirimanId }),
+    }).catch(() => null);
+    const json = res ? ((await res.json().catch(() => ({}))) as Record<string, unknown>) : {};
+    setMenyiapkan(null);
+    if (!res || !res.ok) {
+      gantiButir(b, { alasan: String(json.message ?? 'Pesan tidak bisa disiapkan.') });
+      return;
+    }
+    gantiButir(b, { teks: String(json.teks), e164: String(json.e164), tampil: String(json.tampil) });
+  }
 
   async function tandaiDibuka(b: ButirAntrean) {
     const pada = new Date().toISOString();
-    ubah({
-      ...antrean,
-      butir: antrean.butir.map((x) => (x.lamaranId === b.lamaranId ? { ...x, dibukaPada: pada } : x)),
-    });
+    gantiButir(b, { dibukaPada: pada });
     await fetch('/api/hrd/kiriman', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         action: 'DIBUKA_WA',
-        jenis: antrean.jenis,
-        tahap: antrean.tahap,
+        jenis: b.jenis ?? antrean.jenis,
+        tahap: b.tahap !== undefined ? b.tahap : antrean.tahap,
         lamaranId: b.lamaranId,
         tujuan: b.tampil ?? '',
         isi: b.teksBerpenanda ?? '',
@@ -746,6 +813,14 @@ export function AntreanWa({
           </p>
         </KotakPeringatan>
         {pesan && <p className="rounded-xl border border-brand-200 bg-brand-25 p-3 text-isi text-brand-800">{pesan}</p>}
+        {antrean.butir.some((b) => b.kirimanId) && (
+          <p className="text-meta text-tinta-redup">
+            Antrean ini disusun ulang dari pengiriman yang belum dibuka (7 hari terakhir). Tautannya
+            tidak ikut dimuat: tekan “Siapkan pesan” untuk menyusunnya ulang — bukan tautan baru, jadi
+            yang mungkin sudah dipegang kandidat tetap berlaku. Setiap link tes yang ditampilkan ulang
+            dicatat beserta nama Anda.
+          </p>
+        )}
         <div className="flex items-center justify-between text-isi">
           <p className={labelBagian}>Antrean</p>
           <p className="text-meta text-tinta-redup">
@@ -754,7 +829,7 @@ export function AntreanWa({
         </div>
         <ol className="divide-y divide-zinc-100 rounded-xl border border-zinc-200">
           {antrean.butir.map((b, i) => (
-            <li key={b.lamaranId} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3.5 py-2.5 text-isi">
+            <li key={kunciButir(b)} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3.5 py-2.5 text-isi">
               <span className="w-5 text-meta text-tinta-redup">{i + 1}</span>
               <span className="min-w-0 flex-auto">
                 <span className="block font-semibold text-tinta">{b.nama}</span>
@@ -765,7 +840,7 @@ export function AntreanWa({
                 <>
                   <Lencana nada="amber">Tidak bisa lewat WA</Lencana>
                   <span className="w-full pl-8 text-meta text-amber-800">{b.alasan}</span>
-                  {kirimLewatEmail && (
+                  {kirimLewatEmail && !b.kirimanId && (
                     <button
                       onClick={async () => setPesan(await kirimLewatEmail(b.lamaranId))}
                       className={kelasTombol('sekunder', 'kecil')}
@@ -789,18 +864,28 @@ export function AntreanWa({
                 </>
               ) : (
                 <>
-                  <Lencana nada={b.lamaranId === berikutId ? 'amber' : 'netral'}>
-                    {b.lamaranId === berikutId ? 'Berikutnya' : 'Menunggu'}
+                  <Lencana nada={kunciButir(b) === berikutKunci ? 'amber' : 'netral'}>
+                    {kunciButir(b) === berikutKunci ? 'Berikutnya' : 'Menunggu'}
                   </Lencana>
-                  <a
-                    href={tautanWa(b.e164!, b.teks!)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => void tandaiDibuka(b)}
-                    className={kelasTombol(b.lamaranId === berikutId ? 'utama' : 'sekunder', 'kecil')}
-                  >
-                    Buka WhatsApp
-                  </a>
+                  {b.teks ? (
+                    <a
+                      href={tautanWa(b.e164!, b.teks)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => void tandaiDibuka(b)}
+                      className={kelasTombol(kunciButir(b) === berikutKunci ? 'utama' : 'sekunder', 'kecil')}
+                    >
+                      Buka WhatsApp
+                    </a>
+                  ) : (
+                    <button
+                      onClick={() => void siapkanButir(b)}
+                      disabled={menyiapkan !== null}
+                      className={kelasTombol('sekunder', 'kecil')}
+                    >
+                      {menyiapkan === kunciButir(b) ? 'Menyiapkan…' : 'Siapkan pesan'}
+                    </button>
+                  )}
                 </>
               )}
             </li>

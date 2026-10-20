@@ -18,9 +18,12 @@ import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
 import { bolehKirimPsikotes } from '@/lib/tahap';
 import { emailKandidat, nomorKandidat } from '@/lib/profil-kandidat';
 import {
+  antreanTersimpan,
   catatKiriman,
   KirimanError,
+  periksaJatahEmail,
   simpanTemplateLowongan,
+  tautanAntrean,
   statusDariHasil,
   templateUntuk,
 } from '@/lib/kiriman';
@@ -32,12 +35,16 @@ export const dynamic = 'force-dynamic';
  * Jendela kirim — prescreening, link psikotes, dan kabar penolakan
  * (20 Oktober 2026, keputusan HRD bagian 6).
  *
- * Empat tindakan, dan hanya satu yang benar-benar mengirim:
+ * Enam tindakan, dan hanya satu yang benar-benar mengirim:
  *
  *   SIAPKAN    baca saja — kandidat, isi tautan per lowongan, template
  *   TEMPLATE   simpan template default satu lowongan
  *   KIRIM      SATU kandidat: terbitkan tautannya, lalu email atau siapkan WA
  *   DIBUKA_WA  catat bahwa HRD membuka WhatsApp (BUKAN "terkirim")
+ *   ANTREAN    baca saja — antrean WhatsApp akun ini yang belum selesai, TANPA
+ *              tautan, untuk dilanjutkan setelah halaman dimuat ulang
+ *   TAUTAN_WA  tautan + teks SATU butir antrean itu, disusun ulang (bukan
+ *              diterbitkan baru); link tes dicatat di review_logs
  *
  * KIRIM sengaja satu kandidat per permintaan, dipanggil berurutan dari layar —
  * aturan yang sama dengan tindakan massal lain: kegagalan disebut namanya, dan
@@ -82,6 +89,8 @@ const schema = z.discriminatedUnion('action', [
     /** Teks yang dibuka, DENGAN {{link}} belum diganti — tautan tidak disimpan. */
     isi: z.string().max(9000),
   }),
+  z.object({ action: z.literal('ANTREAN') }),
+  z.object({ action: z.literal('TAUTAN_WA'), kirimanId: z.string().min(1).max(60) }),
 ]);
 
 const fmtTenggat = (d: Date) =>
@@ -128,6 +137,12 @@ export async function POST(req: Request) {
 
       case 'KIRIM':
         return NextResponse.json({ ok: true, ...(await kirimSatu(body, user.id)) });
+
+      case 'ANTREAN':
+        return NextResponse.json({ ok: true, butir: await antreanTersimpan(user.id) });
+
+      case 'TAUTAN_WA':
+        return NextResponse.json({ ok: true, ...(await tautanAntrean(body.kirimanId, user.id)) });
     }
   } catch (error) {
     if (error instanceof AksiLamaranError) {
@@ -287,6 +302,9 @@ async function kirimSatu(
     isi: b.isi,
   });
   if (masalah.length > 0) throw new KirimanError(masalah.join(' '));
+  // Jatah email per jam — sebelum apa pun ditulis, jadi yang ditolak di sini
+  // belum kehilangan apa-apa.
+  if (b.saluran === 'EMAIL') await periksaJatahEmail();
 
   const l = await bacaLamaran(b.lamaranId);
   if (!l) throw new KirimanError('Lamaran tidak ditemukan.');
@@ -344,7 +362,20 @@ async function kirimSatu(
       return { email, tujuan: l.applicantEmail };
     }
     // WhatsApp: tidak ada yang dikirim di sini. Tautan dan teksnya kembali ke
-    // layar; "Dibuka" baru dicatat saat tombolnya ditekan.
+    // layar; "Dibuka" baru dicatat saat tombolnya ditekan. Yang dicatat sekarang
+    // cuma bahwa ia masuk antrean — supaya antrean bisa dilanjutkan setelah
+    // halaman dimuat ulang. Teksnya tetap berpenanda {{link}}.
+    await catatKiriman({
+      applicationId: l.id,
+      jenis: 'PRESCREENING',
+      saluran: 'WHATSAPP',
+      tujuan: nomor.ok ? nomor.e164 : null,
+      perihal: null,
+      isi: terisi.teks,
+      status: StatusKiriman.DISIAPKAN_WA,
+      olehId,
+      screeningId: hasil.id,
+    });
     return {
       wa: { e164: nomor.ok ? nomor.e164 : '', tampil: nomor.ok ? nomor.tampil : '', teks: pasangTautan(terisi.teks, hasil.link), teksBerpenanda: terisi.teks },
     };
@@ -379,6 +410,17 @@ async function kirimSatu(
     });
     return { email: hasil.email, tujuan };
   }
+  await catatKiriman({
+    applicationId: l.id,
+    jenis: 'PSIKOTES',
+    saluran: 'WHATSAPP',
+    tujuan: nomor.ok ? nomor.e164 : null,
+    perihal: null,
+    isi: terisi.teks,
+    status: StatusKiriman.DISIAPKAN_WA,
+    olehId,
+    testSessionId: hasil.sessionId,
+  });
   return {
     wa: {
       e164: nomor.ok ? nomor.e164 : '',

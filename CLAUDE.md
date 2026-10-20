@@ -4377,12 +4377,72 @@ Kabar penolakan memakai potongan yang sama (`_ui/JendelaKeluar.tsx`).
   terkirim), nomor tak terbaca ditawari email. Tautannya terbit saat antrean
   disiapkan, jadi **antrean disimpan `LamaranList`**, bukan jendelanya —
   menutup jendela tidak menghilangkannya (bilah "Antrean WhatsApp … lanjutkan").
-  Antrean hilang kalau halamannya dimuat ulang; barisnya tetap terbaca "WhatsApp
-  dibuka HRD" dari `kiriman_kandidat`.
-- Ini **membatalkan "link tes lewat WA hanya untuk satu kandidat"**.
+- Ini **membatalkan "link tes lewat WA hanya untuk satu kandidat"** — untuk
+  ketiga jenis kiriman ini saja; WA undangan interview tidak berubah.
 - Email tetap satu permintaan per kandidat, berurutan, `KonfirmasiKirim` sebelum
-  berangkat. Antrean per jam (>150) **belum** — menunggu Vercel Pro. Halaman
+  berangkat. Antrean per jam **belum** — menunggu Vercel Pro (Tahap 5). Halaman
   pengelolaan template **belum** dibuat.
+
+##### Antrean WhatsApp bertahan setelah halaman dimuat ulang (20 Oktober 2026)
+
+Sebelumnya antrean hanya hidup di memori `LamaranList`: memuat ulang halaman
+membuangnya, sementara tautannya sudah terbit — tautan hidup yang tidak pernah
+sampai ke siapa pun, tanpa satu layar pun yang menyebutnya.
+
+`StatusKiriman.DISIAPKAN_WA` (ekor enum, migrasi
+`20261020150000_antrean_wa_tersimpan`) dicatat saat butir masuk antrean —
+`KIRIM` saluran WhatsApp di route `kiriman`, dan penolakan lewat WhatsApp di
+route lamaran. Saat halaman dibuka, `antreanTersimpan()` (`action: 'ANTREAN'`)
+menyusun ulang butir yang belum dibuka.
+
+Lima hal yang jangan diubah tanpa membaca ini:
+
+- **Tautannya TIDAK ikut dimuat bersama antrean.** Butir tersimpan bertombol
+  "Siapkan pesan", yang memanggil `tautanAntrean()` (`action: 'TAUTAN_WA'`):
+  tautannya **disusun ulang** (`rebuildCandidateLink()` /
+  `rebuildScreeningLink()`), bukan diterbitkan baru. Syaratnya sama dengan
+  "Lihat link tes": harus ada yang menekan tombolnya, dan **link tes dicatat di
+  `review_logs`** beserta siapa yang membukanya. Tautan prescreening tidak punya
+  sesi tempat mencatatnya; jejaknya baris DIBUKA_WA sesudahnya.
+- **"Buka WhatsApp" baru muncul SESUDAH "Siapkan pesan"**, sebagai `<a
+  target="_blank">` sungguhan. Membuka WhatsApp langsung dari dalam `fetch`
+  dihentikan pemblokir sembulan.
+- **Per AKUN** — yang ditawarkan hanya baris DISIAPKAN_WA milik akun yang
+  masuk; DIBUKA_WA dari akun mana pun menggugurkannya. **7 hari** saja.
+- **Yang tautannya sudah tidak layak tidak ditawarkan**: sesi tes yang bukan
+  `PENDING` atau lewat masa berlaku, tautan prescreening yang sudah dijawab atau
+  kedaluwarsa. Yang sudah dibuka kandidat berarti sudah sampai lewat jalan lain.
+- **`antreanTersimpan()` tidak pernah melempar** — termasuk selama migrasinya
+  belum dijalankan. Fitur tambahan tidak boleh mematikan Progress rekrutmen.
+
+Belum ada tombol "buang dari antrean": butir gugur sendiri setelah 7 hari, saat
+tautannya mati, atau saat dibuka.
+
+##### Batas email 150 sekaligus (20 Oktober 2026, sementara)
+
+`BATAS_EMAIL_SEKALI` dan `pesanBatasEmail()` di `template-kiriman.ts` (murni,
+`cek:undangan`). Dua lapis dengan arti yang sedikit berbeda, dan keduanya
+disengaja:
+
+| Lapis | Yang ditolak |
+|---|---|
+| layar (`JendelaKirim`, `JendelaKeluar`) | lebih dari 150 penerima email **sekaligus** — tombolnya tetap tampil, penolakannya dibaca |
+| server (`periksaJatahEmail()`) | email kiriman ke-151 dalam **60 menit terakhir**, dari akun mana pun |
+
+Server tidak bisa menjaga "sekaligus": pengiriman berangkat satu permintaan per
+kandidat. Diperiksa **sebelum apa pun ditulis** — kandidat yang ditolak belum
+punya tautan baru dan statusnya belum berubah. Penolakan yang suratnya sedang
+dimatikan lewat env tidak memakan jatah. Surat di luar `kiriman_kandidat`
+(undangan interview, hasil ke user) tidak terhitung, jadi angka itu batas
+bawah. Antrean per jam yang sesungguhnya menyusul di Tahap 5.
+
+Pengiriman berurutan di kedua jendela menampilkan kemajuan (`3/12`) dan
+menahan orang meninggalkan halaman — `useTahanKeluar()` di `_ui/`, hook yang
+sama dengan tindakan massal Progress rekrutmen.
+
+Penolakan **tetap di jendelanya sendiri** (`JendelaKeluar`, keputusan HRD
+20 Oktober 2026): alasan, "Tidak dikabari", dan tahap gugur hanya ada di sana.
+Yang memang sama — pesan per lowongan, antrean, batas email — dipakai bersama.
 - **WA undangan interview (22 September 2026) TIDAK ikut berubah** — masih
   pustaka `wa_templates` tanpa template per lowongan. Kalau HRD meminta
   dipindah ke pola ini, itu pekerjaan tersendiri.
@@ -4421,6 +4481,11 @@ Kabar penolakan memakai potongan yang sama (`_ui/JendelaKeluar.tsx`).
 **`npm run db:deploy` SEBELUM kode baru di-deploy.** Kode baru membaca
 `peran`, `kunci`, `tahap_keluar`, dan dua tabel baru; tanpa migrasinya setiap
 halaman yang membacanya gagal.
+
+Migrasi kedua hari itu, `20261020150000_antrean_wa_tersimpan` (satu nilai enum
+`DISIAPKAN_WA`), juga dijalankan lebih dulu. Tanpanya halaman tetap terbuka —
+`antreanTersimpan()` dan `catatKiriman()` menelan kegagalannya — tapi antrean
+WhatsApp tidak tersimpan dan tidak bisa dilanjutkan setelah muat ulang.
 
 ### Progress rekrutmen: tab mengikuti urutan proses (22 Agustus 2026)
 
@@ -5674,6 +5739,14 @@ belum punya sesi, dan sudah dipetakan ke lowongan.
 > Prescreening, link psikotes, dan kabar penolakan memakai pola baru — template
 > default per lowongan yang boleh disunting sekali pakai atau disimpan (lihat
 > "Jendela kirim & template per lowongan").
+>
+> Dua keputusan di bawah **TIDAK berlaku untuk ketiga jenis kiriman itu**, dan
+> keduanya tetap berlaku penuh untuk WA undangan interview:
+>
+> | Keputusan | WA undangan interview | Prescreening · psikotes · penolakan |
+> |---|---|---|
+> | "Pratinjau di panel kirim TIDAK bisa disunting" (22 Sep) | berlaku | **tidak** — suntingan sekali pakai boleh, dan ia TERSIMPAN di `kiriman_kandidat`, jadi alasan "tidak tersimpan di mana pun" tidak berlaku di sana |
+> | WhatsApp hanya untuk satu kandidat | berlaku (satu sesi per panel) | **tidak** — banyak kandidat = antrean |
 
 `src/app/hrd/_ui/PanelWaInterview.tsx`, muncul sesudah jadwal tersimpan dan
 lewat tombol **"Kirim WA undangan"** di tab Interview. Aturan templatenya

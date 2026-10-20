@@ -25,10 +25,12 @@ import {
 } from '../src/lib/naskah-undangan';
 import { naskahTesWa } from '../src/lib/whatsapp';
 import {
+  BATAS_EMAIL_SEKALI,
   isiTemplateKiriman,
   kunciSasaran,
   naskahBawaan,
   naskahScreeningEmail,
+  pesanBatasEmail,
   periksaTemplateKiriman,
 } from '../src/lib/template-kiriman';
 
@@ -279,6 +281,13 @@ console.log('\n== Template kiriman ==');
     kunciSasaran({ jenis: 'PENOLAKAN', saluran: 'WHATSAPP', tahap: 'LOLOS_CV', positionId: 'p1' }),
     'PENOLAKAN|WHATSAPP|LOLOS_CV|p1',
   );
+
+  // Batas email sekali jalan (sementara, sampai antrean per jam ada). Harus di
+  // bawah batas hosting 200/jam — kalau dinaikkan sampai menyamainya, satu
+  // jalan menghabiskan jatah yang dipakai bersama sistem Infarm lain.
+  benar('batas email sekaligus di bawah batas hosting 200/jam', BATAS_EMAIL_SEKALI < 200, String(BATAS_EMAIL_SEKALI));
+  benar('pesan batas email menyebut batasnya', pesanBatasEmail(151).includes(String(BATAS_EMAIL_SEKALI)));
+  benar('pesan batas email menyebut jumlah yang dipilih', pesanBatasEmail(151).includes('151'));
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

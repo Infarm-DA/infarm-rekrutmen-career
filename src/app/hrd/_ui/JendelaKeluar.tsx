@@ -7,8 +7,9 @@ import { SaklarSegmen } from './SaklarSegmen';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
 import { PesanPerLowongan, type Antrean, type ButirAntrean, type LowonganKirim } from './JendelaKirim';
+import { useTahanKeluar } from './useTahanKeluar';
 import { tabLamaranLabel } from '@/lib/labels';
-import type { TahapPenolakan } from '@/lib/template-kiriman';
+import { BATAS_EMAIL_SEKALI, pesanBatasEmail, type TahapPenolakan } from '@/lib/template-kiriman';
 
 /**
  * Tidak lolos — 1 atau banyak kandidat (20 Oktober 2026, keputusan HRD
@@ -23,6 +24,10 @@ import type { TahapPenolakan } from '@/lib/template-kiriman';
  *
  * Satu permintaan per kandidat lewat route lamaran yang sudah ada (`ABAIKAN`
  * atau `TOLAK_SEBELUM_TES`), berurutan — yang gagal disebut namanya.
+ *
+ * Sengaja TIDAK digabung ke `JendelaKirim` (keputusan HRD 20 Oktober 2026):
+ * alasan, "Tidak dikabari", dan tahap gugur hanya ada di sini. Yang memang sama
+ * — pesan per lowongan, antrean WhatsApp, batas email — dipakai dari sana.
  */
 export type KandidatKeluar = {
   id: string;
@@ -58,6 +63,12 @@ export default function JendelaTidakLolos({
   const [posisiPer, setPosisiPer] = useState<Record<string, string | null>>({});
   const [pesan, setPesan] = useState<Record<string, { perihal: string; isi: string; disunting: boolean }>>({});
   const [simpanDefault, setSimpanDefault] = useState(false);
+  const [maju, setMaju] = useState<{ selesai: number; total: number } | null>(null);
+  useTahanKeluar(
+    maju !== null,
+    'Penandaan tidak lolos masih berjalan. Kalau halaman ini ditinggalkan sekarang, sisa kandidat ' +
+      'yang belum diproses tidak ikut ditandai. Tetap tinggalkan?',
+  );
   const [sibuk, setSibuk] = useState(false);
   const [tanya, setTanya] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -94,6 +105,8 @@ export default function JendelaTidakLolos({
   }
 
   const alasanKosong = alasanWajib && alasan.trim() === '';
+  /** Hanya kalau surat benar-benar berangkat — yang dimatikan tidak memakan jatah. */
+  const lewatBatasEmail = kabar === 'EMAIL' && penolakanMenyala && kandidat.length > BATAS_EMAIL_SEKALI;
 
   async function jalankan() {
     setTanya(false);
@@ -122,7 +135,8 @@ export default function JendelaTidakLolos({
     const gagal: string[] = [];
     const antrean: ButirAntrean[] = [];
     let n = 0;
-    for (const k of kandidat) {
+    for (const [i, k] of kandidat.entries()) {
+      setMaju({ selesai: i, total: kandidat.length });
       const l = lowongan?.find((x) => kunci(x.positionId) === kunci(posisiPer[k.id] ?? null)) ?? null;
       const p = l ? pesanUntuk(l) : null;
       const res = await fetch(`/api/hrd/lamaran/${k.id}`, {
@@ -159,6 +173,7 @@ export default function JendelaTidakLolos({
         });
       }
     }
+    setMaju(null);
     setSibuk(false);
     if (antrean.length > 0) {
       onAntrean({ jenis: 'PENOLAKAN', tahap, judul: 'Kabar tidak lolos', butir: antrean });
@@ -187,11 +202,11 @@ export default function JendelaTidakLolos({
           </button>
           <button
             onClick={() => (kabar === 'EMAIL' && penolakanMenyala ? setTanya(true) : void jalankan())}
-            disabled={sibuk || alasanKosong || lowongan === null}
+            disabled={sibuk || alasanKosong || lowongan === null || lewatBatasEmail}
             className={kelasTombol('bahaya', 'sedang')}
           >
             {sibuk
-              ? 'Mengerjakan…'
+              ? `Mengerjakan${maju ? ` ${maju.selesai}/${maju.total}` : ''}…`
               : kabar === 'EMAIL' && penolakanMenyala
                 ? `Tidak lolos & kirim ${kandidat.length} email`
                 : kabar === 'WHATSAPP'
@@ -250,6 +265,11 @@ export default function JendelaTidakLolos({
                 : 'Hanya dicatat di aplikasi.'}
             {!penolakanMenyala && ' Surat penolakan lewat email sedang dimatikan.'}
           </p>
+          {lewatBatasEmail && (
+            <p className="mt-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
+              {pesanBatasEmail(kandidat.length)}
+            </p>
+          )}
         </div>
 
         {kabar !== 'TIDAK' && lowonganDipakai.length > 0 && (

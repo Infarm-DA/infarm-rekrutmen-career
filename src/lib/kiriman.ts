@@ -9,11 +9,21 @@
 
 import {
   JenisKiriman as JenisKirimanDb,
+  Prisma,
+  ReviewAction,
   SaluranKiriman as SaluranKirimanDb,
+  SessionStatus,
   StatusKiriman,
+  StatusScreening,
 } from '@prisma/client';
 import { prisma } from './prisma';
+import { rebuildCandidateLink } from './candidate-token';
+import { rebuildScreeningLink } from './screening-token';
+import { pasangTautan } from './naskah-undangan';
+import { bacaNomor } from './whatsapp';
+import { sebutanPosisi } from './lowongan';
 import {
+  BATAS_EMAIL_SEKALI,
   kunciSasaran,
   naskahBawaan,
   periksaTemplateKiriman,
@@ -165,4 +175,217 @@ export async function teksEmailTerakhir(k: {
 export function statusDariHasil(h: { terkirim: boolean; sebab?: string }): StatusKiriman {
   if (h.terkirim) return StatusKiriman.TERKIRIM;
   return h.sebab === 'DIMATIKAN' ? StatusKiriman.DIMATIKAN : StatusKiriman.GAGAL;
+}
+
+/**
+ * Jatah email kiriman per jam (20 Oktober 2026, sementara — antrean per jam
+ * menyusul di Tahap 5). Layar sudah menolak lebih dari `BATAS_EMAIL_SEKALI`
+ * penerima sekaligus; yang ini penjaga di server, karena pengiriman berangkat
+ * satu permintaan per kandidat dan server tidak pernah melihat "sekaligus".
+ *
+ * Yang dihitung baris `kiriman_kandidat` lewat email yang benar-benar dicoba
+ * (terkirim atau gagal) dalam 60 menit terakhir, dari akun mana pun — batas
+ * hosting dipakai bersama. Surat lain (undangan interview, hasil ke user) tidak
+ * tercatat di sini, jadi angka ini batas bawah, bukan sisa jatah sebenarnya.
+ *
+ * Diperiksa SEBELUM apa pun ditulis: kandidat yang ditolak di sini tidak
+ * kehilangan apa-apa — tautannya belum terbit, statusnya belum berubah.
+ */
+export async function periksaJatahEmail(): Promise<void> {
+  const sejak = new Date(Date.now() - 60 * 60 * 1000);
+  const terpakai = await prisma.kirimanKandidat.count({
+    where: {
+      saluran: SaluranKirimanDb.EMAIL,
+      status: { in: [StatusKiriman.TERKIRIM, StatusKiriman.GAGAL] },
+      pada: { gte: sejak },
+    },
+  });
+  if (terpakai >= BATAS_EMAIL_SEKALI) {
+    throw new KirimanError(
+      `Sudah ${terpakai} email dikirim dalam satu jam terakhir — batasnya ${BATAS_EMAIL_SEKALI} ` +
+        `(batas kirim hosting 200 per jam, dipakai bersama sistem Infarm lain). ` +
+        `Coba lagi nanti, atau kirim lewat antrean WhatsApp.`,
+    );
+  }
+}
+
+/** Butir antrean WhatsApp yang disusun ulang dari database — TANPA tautan. */
+export type ButirAntreanTersimpan = {
+  kirimanId: string;
+  lamaranId: string;
+  nama: string;
+  posisi: string | null;
+  jenis: JenisKiriman;
+  tahap: string | null;
+  e164: string;
+  tampil: string;
+  /** Teks utuh — hanya untuk PENOLAKAN, yang memang tidak bertautan. */
+  teks: string | null;
+  /** Teks dengan {{link}} belum diganti. */
+  teksBerpenanda: string;
+};
+
+/** Berapa lama antrean yang belum dibuka masih ditawarkan untuk dilanjutkan. */
+const UMUR_ANTREAN_HARI = 7;
+
+const selectKirimanAntrean = {
+  id: true,
+  applicationId: true,
+  jenis: true,
+  tahap: true,
+  tujuan: true,
+  isi: true,
+  status: true,
+  pada: true,
+  olehId: true,
+  testSessionId: true,
+  screeningId: true,
+} satisfies Prisma.KirimanKandidatSelect;
+
+/**
+ * Masih layak dibuka atau tidak. Tautan yang sudah mati, sudah dibuka
+ * kandidatnya, atau sudah dijawab tidak ditawarkan lagi: mengirim tautan mati
+ * lebih buruk daripada tidak mengirim apa pun, dan tautan yang sudah dibuka
+ * kandidat berarti sudah sampai lewat jalan lain.
+ */
+async function masihLayak(k: {
+  jenis: JenisKirimanDb;
+  testSessionId: string | null;
+  screeningId: string | null;
+}): Promise<{ tokenId: string | null; sesiId: string | null } | null> {
+  const sekarang = new Date();
+  if (k.jenis === JenisKirimanDb.PSIKOTES) {
+    if (!k.testSessionId) return null;
+    const sesi = await prisma.testSession.findUnique({
+      where: { id: k.testSessionId },
+      select: { tokenId: true, status: true, expiresAt: true },
+    });
+    if (!sesi || sesi.status !== SessionStatus.PENDING || sesi.expiresAt <= sekarang) return null;
+    return { tokenId: sesi.tokenId, sesiId: k.testSessionId };
+  }
+  if (k.jenis === JenisKirimanDb.PRESCREENING) {
+    if (!k.screeningId) return null;
+    const t = await prisma.screeningSubmission.findUnique({
+      where: { id: k.screeningId },
+      select: { tokenId: true, status: true, expiresAt: true },
+    });
+    if (!t || t.status !== StatusScreening.MENUNGGU || t.expiresAt <= sekarang) return null;
+    return { tokenId: t.tokenId, sesiId: null };
+  }
+  return { tokenId: null, sesiId: null };
+}
+
+/**
+ * Antrean WhatsApp milik satu akun yang belum selesai dibuka — disusun ulang
+ * dari `kiriman_kandidat` setelah halaman dimuat ulang (20 Oktober 2026).
+ *
+ * Per pasangan lamaran × jenis, yang dihitung baris DISIAPKAN_WA terakhir milik
+ * akun ini; ia gugur kalau sesudahnya ada DIBUKA_WA dari siapa pun. Per AKUN,
+ * karena antrean adalah pekerjaan orang yang menyiapkannya.
+ *
+ * Tautannya TIDAK ikut di sini — tautan yang ikut dimuat bersama daftar terbaca
+ * dari sumber halaman oleh siapa pun yang kebetulan membukanya. Ia disusun ulang
+ * per butir lewat `tautanAntrean()`, saat tombolnya ditekan.
+ *
+ * Tidak pernah melempar: fitur ini tambahan, dan halaman Progress rekrutmen tidak
+ * boleh ikut gagal karenanya (misalnya selama migrasinya belum dijalankan).
+ */
+export async function antreanTersimpan(olehId: string): Promise<ButirAntreanTersimpan[]> {
+  try {
+    const sejak = new Date(Date.now() - UMUR_ANTREAN_HARI * 24 * 60 * 60 * 1000);
+    const baris = await prisma.kirimanKandidat.findMany({
+      where: {
+        saluran: SaluranKirimanDb.WHATSAPP,
+        status: { in: [StatusKiriman.DISIAPKAN_WA, StatusKiriman.DIBUKA_WA] },
+        pada: { gte: sejak },
+      },
+      orderBy: { pada: 'asc' },
+      select: {
+        ...selectKirimanAntrean,
+        application: {
+          select: {
+            applicantName: true,
+            applicantEmail: true,
+            positionApplied: true,
+            position: { select: { name: true, jabatan: true, posisi: true } },
+          },
+        },
+      },
+    });
+
+    // Urutan naik: baris yang datang belakangan menimpa keadaan pasangan itu.
+    const terakhir = new Map<string, (typeof baris)[number] | null>();
+    for (const b of baris) {
+      const kunci = `${b.applicationId}|${b.jenis}`;
+      if (b.status === StatusKiriman.DIBUKA_WA) terakhir.set(kunci, null);
+      else if (b.olehId === olehId) terakhir.set(kunci, b);
+    }
+
+    const hasil: ButirAntreanTersimpan[] = [];
+    for (const b of terakhir.values()) {
+      if (!b) continue;
+      const nomor = bacaNomor(b.tujuan);
+      if (!nomor.ok) continue;
+      if (!(await masihLayak(b))) continue;
+      hasil.push({
+        kirimanId: b.id,
+        lamaranId: b.applicationId,
+        nama: b.application.applicantName ?? b.application.applicantEmail,
+        posisi: sebutanPosisi(b.application.position, b.application.positionApplied).teks,
+        jenis: b.jenis,
+        tahap: b.tahap,
+        e164: nomor.e164,
+        tampil: nomor.tampil,
+        teks: b.jenis === JenisKirimanDb.PENOLAKAN ? b.isi : null,
+        teksBerpenanda: b.isi,
+      });
+    }
+    return hasil;
+  } catch (error) {
+    console.error('[kiriman] gagal menyusun ulang antrean WhatsApp:', error);
+    return [];
+  }
+}
+
+/**
+ * Tautan + teks untuk SATU butir antrean tersimpan — disusun ulang, tidak
+ * diterbitkan baru, jadi tautan yang mungkin sudah dipegang kandidat tetap sah.
+ *
+ * Link tes DICATAT di `review_logs` beserta siapa yang membukanya — syarat yang
+ * sama dengan "Lihat link tes" (`LIHAT_LINK`): kunci boleh muncul lagi di layar
+ * asal setiap kemunculannya tercatat. Tautan prescreening tidak punya sesi
+ * tempat mencatatnya; jejaknya baris DIBUKA_WA yang menyusul saat tombol
+ * "Buka WhatsApp" ditekan.
+ */
+export async function tautanAntrean(
+  kirimanId: string,
+  olehId: string,
+): Promise<{ e164: string; tampil: string; teks: string }> {
+  const b = await prisma.kirimanKandidat.findUnique({ where: { id: kirimanId }, select: selectKirimanAntrean });
+  if (!b || b.status !== StatusKiriman.DISIAPKAN_WA) throw new KirimanError('Butir antrean tidak ditemukan.');
+  const nomor = bacaNomor(b.tujuan);
+  if (!nomor.ok) throw new KirimanError(nomor.alasan);
+  const layak = await masihLayak(b);
+  if (!layak) {
+    throw new KirimanError(
+      'Tautannya sudah tidak berlaku, sudah dibuka kandidat, atau sudah dijawab — tidak ditampilkan lagi.',
+    );
+  }
+  if (!layak.tokenId) return { e164: nomor.e164, tampil: nomor.tampil, teks: b.isi };
+
+  const link =
+    b.jenis === JenisKirimanDb.PSIKOTES ? rebuildCandidateLink(layak.tokenId) : rebuildScreeningLink(layak.tokenId);
+  if (layak.sesiId) {
+    await prisma.reviewLog.create({
+      data: {
+        testSessionId: layak.sesiId,
+        reviewerId: olehId,
+        action: ReviewAction.COMMENT,
+        note:
+          'Menampilkan ulang link tes untuk antrean WhatsApp yang dilanjutkan. Tidak ada link baru ' +
+          'yang diterbitkan, dan link lama tetap berlaku.',
+      },
+    });
+  }
+  return { e164: nomor.e164, tampil: nomor.tampil, teks: pasangTautan(b.isi, link) };
 }

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { ApplicationSource, ApplicationStatus, JenisSurat, ReviewAction } from '@prisma/client';
+import { ApplicationSource, ApplicationStatus, JenisSurat, ReviewAction, StatusKiriman } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
@@ -12,7 +12,8 @@ import {
   terbitkanLinkTes,
 } from '@/lib/lamaran-aksi';
 import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
-import { catatKiriman, statusDariHasil } from '@/lib/kiriman';
+import { catatKiriman, KirimanError, periksaJatahEmail, statusDariHasil } from '@/lib/kiriman';
+import { penolakanAktif } from '@/lib/env';
 import { isiTemplateKiriman, periksaTemplateKiriman } from '@/lib/template-kiriman';
 import { sebutanPosisi } from '@/lib/lowongan';
 import { bacaNomor } from '@/lib/whatsapp';
@@ -256,7 +257,13 @@ export async function POST(req: Request, { params }: { params: { id: string } })
    * Diperiksa SEBELUM statusnya diubah — penolakan yang teksnya ditolak tidak
    * boleh sudah terlanjur memindahkan orangnya.
    */
-  async function teksPenolakan(b: { perihal?: string | null; isi?: string | null }, tahap: string) {
+  async function teksPenolakan(
+    b: { perihal?: string | null; isi?: string | null; kabar: 'EMAIL' | 'WHATSAPP' | 'TIDAK' },
+    tahap: string,
+  ) {
+    // Jatah email per jam, juga SEBELUM statusnya diubah. Surat yang sedang
+    // dimatikan lewat env tidak berangkat, jadi tidak memakan jatah apa pun.
+    if (b.kabar === 'EMAIL' && penolakanAktif()) await periksaJatahEmail();
     if (!b.isi) return null;
     const masalah = periksaTemplateKiriman({
       jenis: 'PENOLAKAN',
@@ -316,8 +323,22 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
         if (body.kabar === 'WHATSAPP') {
           // Tidak ada yang dikirim di sini. Teksnya kembali ke layar untuk
-          // antrean WhatsApp; "Dibuka" dicatat saat tombolnya ditekan.
+          // antrean WhatsApp; "Dibuka" dicatat saat tombolnya ditekan. Masuknya ke
+          // antrean dicatat sekarang, supaya bisa dilanjutkan setelah muat ulang.
           const nomor = bacaNomor(lamaran.phone);
+          if (nomor.ok && naskah) {
+            await catatKiriman({
+              applicationId: lamaran.id,
+              jenis: 'PENOLAKAN',
+              saluran: 'WHATSAPP',
+              tahap: tahapKeluar,
+              tujuan: nomor.e164,
+              perihal: null,
+              isi: naskah.teks,
+              status: StatusKiriman.DISIAPKAN_WA,
+              olehId: user.id,
+            });
+          }
           return NextResponse.json({
             ok: true,
             email: null,
@@ -447,6 +468,20 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         });
         if (body.kabar !== 'EMAIL') {
           const nomor = bacaNomor(lamaran.phone);
+          if (body.kabar === 'WHATSAPP' && nomor.ok && naskahTolak) {
+            await catatKiriman({
+              applicationId: lamaran.id,
+              jenis: 'PENOLAKAN',
+              saluran: 'WHATSAPP',
+              tahap: 'PSIKOTES',
+              tujuan: nomor.e164,
+              perihal: null,
+              isi: naskahTolak.teks,
+              status: StatusKiriman.DISIAPKAN_WA,
+              olehId: user.id,
+              testSessionId: lamaran.testSessionId,
+            });
+          }
           return NextResponse.json({
             ok: true,
             email: null,
@@ -821,6 +856,9 @@ export async function POST(req: Request, { params }: { params: { id: string } })
      */
     if (error instanceof AksiLamaranError) {
       return NextResponse.json({ message: error.message }, { status: error.status });
+    }
+    if (error instanceof KirimanError) {
+      return NextResponse.json({ message: error.message }, { status: 409 });
     }
     const pesan = error instanceof Error ? error.message : 'Tindakan gagal.';
     return NextResponse.json({ message: pesan }, { status: 400 });

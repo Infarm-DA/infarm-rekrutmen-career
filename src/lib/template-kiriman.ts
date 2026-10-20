@@ -74,6 +74,29 @@ export const KALIMAT_TERKUNCI_PSIKOTES = [
  */
 const NAMA_TES_TERLARANG = /\b(papi|kostick|disc|belbin|kraepelin|cfit|culture fair)\b/i;
 
+/**
+ * Email paling banyak sekali jalan (20 Oktober 2026, sementara — antrean per
+ * jam menyusul di Tahap 5). Batas kirim hosting 200 per jam, GABUNGAN seluruh
+ * sistem Infarm di hosting yang sama (lihat "Jebakan" di CLAUDE.md); 150
+ * menyisakan seperempatnya untuk surat lain di jam yang sama.
+ *
+ * Dipakai dua kali dengan arti yang sedikit berbeda, dan keduanya disengaja:
+ * layar menolak memilih lebih dari 150 penerima SEKALIGUS, server menolak
+ * kalau dalam 60 menit terakhir aplikasi sudah mengirim 150 email kiriman.
+ * Yang kedua yang benar-benar menjaga — pengiriman berangkat satu permintaan
+ * per kandidat, jadi server tidak pernah melihat "sekaligus".
+ */
+export const BATAS_EMAIL_SEKALI = 150;
+
+export function pesanBatasEmail(jumlah: number): string {
+  return (
+    `Email paling banyak ${BATAS_EMAIL_SEKALI} sekaligus — yang dipilih ${jumlah}. ` +
+    `Batas kirim hosting 200 per jam dan dipakai bersama sistem Infarm lain. ` +
+    `Kirim bertahap (misalnya per lowongan), atau lewat antrean WhatsApp. ` +
+    `Antrean email per jam menyusul.`
+  );
+}
+
 export const BATAS_ISI_KIRIMAN = 8000;
 export const BATAS_PERIHAL_KIRIMAN = 200;
 

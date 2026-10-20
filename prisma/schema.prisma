@@ -570,6 +570,11 @@ enum StatusKiriman {
   /// WhatsApp: HRD membuka jendela WhatsApp. BUKAN "terkirim" — WhatsApp tidak
   /// punya catatan pengiriman.
   DIBUKA_WA
+  /// WhatsApp: tautannya sudah terbit dan masuk antrean, tapi belum dibuka HRD
+  /// (20 Oktober 2026). Dari baris inilah antrean disusun ulang setelah halaman
+  /// dimuat ulang — tanpa itu tautan yang sudah hidup tidak pernah sampai ke
+  /// siapa pun. Ditaruh di ekor, aturan enum yang lama.
+  DISIAPKAN_WA
 }
 
 /// Teks yang benar-benar dikirim ke satu kandidat (20 Oktober 2026).
