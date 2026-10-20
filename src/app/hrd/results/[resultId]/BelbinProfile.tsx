@@ -1,3 +1,4 @@
+import { BRAND, PUTIH, ZINC } from '@/lib/warna';
 /**
  * Hasil Belbin: radar chart sembilan peran, tabel skor, dan keterangan tiga
  * peran teratas. Server component murni — SVG dirender di server.
@@ -23,12 +24,12 @@ const RADIUS = 132;
 const LABEL_GAP = 20;
 const RING_STEP = 5;
 
-const SERIES = '#00843b';
+const SERIES = BRAND[600];
 /** Peran di luar tiga besar — warna muda dari palet yang sama, bukan abu-abu. */
-const SERIES_LIGHT = '#96d296';
-const GRID = '#e1e0d9';
-const AXIS = '#c3c2b7';
-const MUTED = '#898781';
+const SERIES_LIGHT = BRAND[300];
+const GRID = ZINC[200];
+const AXIS = ZINC[300];
+const MUTED = ZINC[500];
 
 /**
  * Batas atas radar. Dibulatkan ke kelipatan 5 di atas skor tertinggi, dengan
@@ -98,23 +99,23 @@ export function BelbinProfile({
   return (
     <div className="space-y-4">
       <div className="grid gap-4 lg:grid-cols-[auto_1fr]">
-        <section className="rounded-lg border border-slate-200 bg-white p-5">
+        <section className="rounded-lg border border-zinc-200 bg-white p-5">
           <h3 className="mb-1 text-sm font-semibold">Profil sembilan peran</h3>
-          <p className="mb-2 text-xs text-slate-500">
+          <p className="mb-2 text-xs text-zinc-500">
             Total {totalPoin} dari {totalPoinSeharusnya} poin
             {totalPoin !== totalPoinSeharusnya && ' — tidak genap, periksa peringatan di atas'}
           </p>
           <RadarChart roles={roles} />
-          <p className="mt-2 max-w-[460px] text-xs text-slate-400">
+          <p className="mt-2 max-w-[460px] text-xs text-zinc-400">
             Angka yang sebenarnya hanya ada pada titik di tiap sumbu. Lengkungan di antara
             dua peran sekadar bentuk garis — di antara dua peran memang tidak ada nilai.
           </p>
         </section>
 
-        <section className="overflow-x-auto rounded-lg border border-slate-200 bg-white p-5">
+        <section className="overflow-x-auto rounded-lg border border-zinc-200 bg-white p-5">
           <h3 className="mb-3 text-sm font-semibold">Skor & peringkat</h3>
           <table className="w-full text-sm">
-            <thead className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+            <thead className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500">
               <tr>
                 <th className="py-2 pr-3">Peringkat</th>
                 <th className="py-2 pr-3">Peran</th>
@@ -127,15 +128,15 @@ export function BelbinProfile({
                 const share = totalPoin > 0 ? (r.total / totalPoin) * 100 : 0;
                 const isTop = (r.rank ?? 99) <= 3;
                 return (
-                  <tr key={r.dimension} className="border-b border-slate-100 last:border-0">
-                    <td className="py-2 pr-3 tabular-nums text-slate-500">{r.rank ?? '—'}</td>
+                  <tr key={r.dimension} className="border-b border-zinc-100 last:border-0">
+                    <td className="py-2 pr-3 tabular-nums text-zinc-500">{r.rank ?? '—'}</td>
                     <td className="py-2 pr-3">
                       <span className={isTop ? 'font-semibold' : ''}>{r.name}</span>{' '}
-                      <span className="font-mono text-xs text-slate-400">{r.dimension}</span>
+                      <span className="font-mono text-xs text-zinc-400">{r.dimension}</span>
                     </td>
                     <td className="py-2 pr-3 text-right font-medium tabular-nums">{r.total}</td>
                     <td className="py-2">
-                      <div className="h-2 w-full overflow-hidden rounded bg-slate-100">
+                      <div className="h-2 w-full overflow-hidden rounded bg-zinc-100">
                         <div
                           className="h-full rounded"
                           style={{
@@ -154,19 +155,19 @@ export function BelbinProfile({
       </div>
 
       <section>
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-500">
           Tiga peran terkuat
         </h3>
         <div className="grid gap-4 lg:grid-cols-3">
           {topRoles.map((r, i) => (
-            <article key={r.dimension} className="rounded-lg border border-slate-200 bg-white p-5">
+            <article key={r.dimension} className="rounded-lg border border-zinc-200 bg-white p-5">
               <div className="flex items-baseline justify-between gap-2">
                 <h4 className="text-base font-semibold">{r.name}</h4>
-                <span className="shrink-0 rounded bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-600">
+                <span className="shrink-0 rounded bg-zinc-100 px-2 py-0.5 font-mono text-xs text-zinc-600">
                   {r.dimension}
                 </span>
               </div>
-              <p className="mt-0.5 text-xs text-slate-500">
+              <p className="mt-0.5 text-xs text-zinc-500">
                 Peringkat {r.rank ?? i + 1} · {r.total} poin
               </p>
 
@@ -175,7 +176,7 @@ export function BelbinProfile({
                   <p className="mt-3 text-xs font-medium uppercase tracking-wide text-brand-700">
                     Kelebihan
                   </p>
-                  <ul className="mt-1 space-y-1 text-sm text-slate-700">
+                  <ul className="mt-1 space-y-1 text-sm text-zinc-700">
                     {r.strengths.map((s, j) => (
                       <li key={j} className="flex gap-2">
                         <span className="text-brand-500">+</span>
@@ -191,7 +192,7 @@ export function BelbinProfile({
                   <p className="mt-3 text-xs font-medium uppercase tracking-wide text-amber-700">
                     Yang perlu diperhatikan
                   </p>
-                  <ul className="mt-1 space-y-1 text-sm text-slate-700">
+                  <ul className="mt-1 space-y-1 text-sm text-zinc-700">
                     {r.weaknesses.map((s, j) => (
                       <li key={j} className="flex gap-2">
                         <span className="text-amber-600">−</span>
@@ -279,7 +280,7 @@ function RadarChart({ roles }: { roles: BelbinRole[] }) {
           cy={p.y}
           r="4"
           fill={SERIES}
-          stroke="#ffffff"
+          stroke={PUTIH}
           strokeWidth="1.5"
         >
           <title>{`${ordered[i].name}: ${ordered[i].total} poin`}</title>

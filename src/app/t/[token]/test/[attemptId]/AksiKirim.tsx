@@ -69,8 +69,8 @@ export default function AksiKirim({
   }
 
   return (
-    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
-      <p className="text-xs text-slate-500">Semua {satuan} sudah terisi.</p>
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-4">
+      <p className="text-xs text-zinc-500">Semua {satuan} sudah terisi.</p>
       <button
         type="button"
         onClick={onKirim}

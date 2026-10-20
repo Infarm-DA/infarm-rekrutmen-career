@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect } from 'react';
+import { IconTutup } from './Icons';
+import { kelasTombol } from './Tombol';
 
 /**
  * Jendela mengambang di atas halaman.
@@ -27,6 +29,16 @@ import { useEffect } from 'react';
  * seperti tombol. Kegagalannya tidak memunculkan error apa pun; yang
  * menemukannya orang yang sedang memakainya. Bentuk kartu yang ditulis ulang di
  * tiap pemakai cepat atau lambat ada satu yang tertinggal.
+ *
+ * **Kepala dan kaki juga disediakan di sini** (mockup Oktober 2026, bagian
+ * 8.4): kepala berisi judul Montserrat 18/700, keterangan 12px, dan tombol ✕;
+ * kaki berlatar zinc-50 dengan keterangan di kiri dan tombol di kanan. Alasan
+ * yang sama dengan kartunya — kepala yang ditulis ulang tiap pemakai membuat
+ * satu pop-up punya tombol silang dan yang lain tidak.
+ *
+ * Dua cara memakainya: isi `judul` (+ `keterangan`, `kaki`) lewat prop, atau
+ * susun sendiri dari `KepalaModal` / `IsiModal` / `KakiModal` — untuk komponen
+ * yang menggambar seluruh isi jendelanya sendiri (TinjauHasilTes, dsb.).
  */
 export default function Modal({
   tutup,
@@ -34,11 +46,22 @@ export default function Modal({
   label,
   tinggiTetap = false,
   lebar = false,
+  judul,
+  keterangan,
+  kaki,
+  keteranganKaki,
 }: {
   tutup: () => void;
   children: React.ReactNode;
-  /** Dibaca pembaca layar sebagai nama jendelanya. */
+  /** Dibaca pembaca layar sebagai nama jendelanya. Bawaannya `judul`. */
   label?: string;
+  /** Diisi → Modal menggambar kepala, isi, dan kaki sendiri. */
+  judul?: React.ReactNode;
+  keterangan?: React.ReactNode;
+  /** Tombol di kanan kaki. Tanpa ini kaki tidak digambar. */
+  kaki?: React.ReactNode;
+  /** Keterangan di kiri kaki. */
+  keteranganKaki?: React.ReactNode;
   /**
    * Mengunci tinggi kartunya setinggi layar dan menjadikannya kolom flex,
    * supaya isinya sendiri yang mengatur bagian mana yang bergulir.
@@ -83,11 +106,11 @@ export default function Modal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={label}
+      aria-label={label ?? (typeof judul === 'string' ? judul : undefined)}
       onClick={tutup}
       // Jarak ke tepi layar dibuat tipis pada jendela lebar: yang dikorbankan
       // oleh jarak itu adalah lebar grafiknya sendiri.
-      className={`fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 backdrop-blur-sm ${
+      className={`fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-zinc-900/50 ${
         lebar ? 'p-2 sm:p-4' : 'p-4 sm:p-8'
       }`}
     >
@@ -96,14 +119,109 @@ export default function Modal({
         // teks di dalam form bisa berakhir dengan jendelanya tertutup dan
         // isiannya hilang.
         onClick={(e) => e.stopPropagation()}
-        className={`w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl ${
+        className={`w-full overflow-hidden rounded-2xl bg-white shadow-xl ${
           lebar ? 'max-w-6xl' : 'max-w-3xl'
         } ${
           tinggiTetap ? 'flex max-h-[calc(100vh-2rem)] flex-col sm:max-h-[calc(100vh-4rem)]' : ''
         }`}
       >
-        {children}
+        {judul === undefined ? (
+          children
+        ) : (
+          <>
+            <KepalaModal judul={judul} keterangan={keterangan} tutup={tutup} />
+            <IsiModal bergulir={tinggiTetap}>{children}</IsiModal>
+            {kaki && <KakiModal keterangan={keteranganKaki}>{kaki}</KakiModal>}
+          </>
+        )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Kepala pop-up. Tombol ✕ selalu ada: Esc dan latar gelap memang menutup, tapi
+ * keduanya tidak terlihat — jendela yang jalan keluarnya harus ditebak ditutup
+ * dengan menutup seluruh tab.
+ */
+export function KepalaModal({
+  judul,
+  keterangan,
+  tutup,
+  children,
+}: {
+  judul: React.ReactNode;
+  keterangan?: React.ReactNode;
+  tutup: () => void;
+  /** Isi tambahan di bawah judul, mis. bilah tab jendela hasil. */
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="shrink-0 border-b border-zinc-100 px-6 py-5">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-auto">
+          <h2 className="m-0 font-judul text-judul-modal font-bold text-tinta">{judul}</h2>
+          {keterangan && <div className="mt-1 text-meta text-tinta-redup">{keterangan}</div>}
+        </div>
+        <button
+          type="button"
+          onClick={tutup}
+          aria-label="Tutup"
+          title="Tutup"
+          className={kelasTombol('sekunder', 'ikon')}
+        >
+          <IconTutup className="h-[18px] w-[18px]" />
+        </button>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Isi pop-up. `bergulir` dipakai bersama `tinggiTetap`: hanya bagian ini yang bergulir. */
+export function IsiModal({
+  children,
+  bergulir = false,
+  className = '',
+}: {
+  children: React.ReactNode;
+  bergulir?: boolean;
+  className?: string;
+}) {
+  return (
+    <div className={`px-6 py-5 ${bergulir ? 'min-h-0 flex-1 overflow-y-auto' : ''} ${className}`}>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Kaki pop-up: keterangan di kiri, tombol di kanan.
+ *
+ * `diDalamIsi` untuk kaki yang ditulis di UJUNG isi (di dalam `IsiModal`):
+ * margin negatif membuatnya tetap selebar kartu dan menempel di dasarnya.
+ * Dipakai jendela yang tombolnya bergantung pada keadaan yang hidup di tengah
+ * isinya — memindahkan tombol itu ke prop `kaki` berarti memindahkan seluruh
+ * penangannya, dan pemindahan sebesar itu bukan urusan penyelarasan tampilan.
+ */
+export function KakiModal({
+  keterangan,
+  children,
+  diDalamIsi = false,
+}: {
+  keterangan?: React.ReactNode;
+  children: React.ReactNode;
+  diDalamIsi?: boolean;
+}) {
+  return (
+    <div
+      className={`flex shrink-0 flex-wrap items-center gap-2.5 border-t border-zinc-100 bg-zinc-50 px-6 py-4 ${
+        diDalamIsi ? '-mx-6 -mb-5 mt-5' : ''
+      }`}
+    >
+      {keterangan && <div className="min-w-0 text-meta text-tinta-redup">{keterangan}</div>}
+      <span className="flex-auto" />
+      <div className="flex flex-wrap items-center justify-end gap-2">{children}</div>
     </div>
   );
 }

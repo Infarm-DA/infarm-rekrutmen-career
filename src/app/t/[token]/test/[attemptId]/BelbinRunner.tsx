@@ -164,10 +164,10 @@ export default function BelbinRunner({
 
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-6">
-      <header className="sticky top-0 z-10 -mx-4 mb-4 flex items-center justify-between border-b border-slate-200 bg-brand-50/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+      <header className="sticky top-0 z-10 -mx-4 mb-4 flex items-center justify-between border-b border-zinc-200 bg-brand-50/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         <div>
           <p className="text-sm font-medium">{testName}</p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-zinc-500">
             Soal {item.itemNumber} dari {items.length} · {completed} selesai
           </p>
         </div>
@@ -179,17 +179,17 @@ export default function BelbinRunner({
       {instructions && index === 0 && (
         <InstruksiTampil
           teks={instructions}
-          className="mb-4 rounded bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200"
+          className="mb-4 rounded bg-white p-4 text-sm text-zinc-600 ring-1 ring-zinc-200"
         />
       )}
 
-      <div className="rounded-lg border border-slate-200 bg-white">
-        <div className="border-b border-slate-200 px-4 py-3">
+      <div className="rounded-lg border border-zinc-200 bg-white">
+        <div className="border-b border-zinc-200 px-4 py-3">
           <p className="font-medium">
             {item.itemNumber}. {item.prompt}
           </p>
           <div className="mt-2 flex items-center gap-3">
-            <div className="h-2 flex-1 overflow-hidden rounded bg-slate-100">
+            <div className="h-2 flex-1 overflow-hidden rounded bg-zinc-100">
               <div
                 className={`h-full transition-all ${used === POINTS ? 'bg-brand-500' : 'bg-amber-400'}`}
                 style={{ width: `${(used / POINTS) * 100}%` }}
@@ -204,7 +204,7 @@ export default function BelbinRunner({
             </p>
           </div>
           {left > 0 && (
-            <p className="mt-1 text-xs text-slate-500">Sisa {left} poin untuk dibagikan.</p>
+            <p className="mt-1 text-xs text-zinc-500">Sisa {left} poin untuk dibagikan.</p>
           )}
         </div>
 
@@ -217,7 +217,7 @@ export default function BelbinRunner({
             return (
               <li
                 key={opt.optionKey}
-                className={`border-b border-slate-100 px-4 py-3 last:border-0 ${
+                className={`border-b border-zinc-100 px-4 py-3 last:border-0 ${
                   locked ? 'opacity-50' : ''
                 }`}
               >
@@ -238,8 +238,8 @@ export default function BelbinRunner({
                           active
                             ? 'bg-brand-600 text-white'
                             : disabled
-                              ? 'bg-slate-50 text-slate-300'
-                              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                              ? 'bg-zinc-50 text-zinc-300'
+                              : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
                         }`}
                       >
                         {n}
@@ -250,7 +250,7 @@ export default function BelbinRunner({
                     <button
                       type="button"
                       onClick={() => setPoints(opt.optionKey, 0)}
-                      className="ml-1 text-xs text-slate-500 underline"
+                      className="ml-1 text-xs text-zinc-500 underline"
                     >
                       hapus
                     </button>
@@ -263,11 +263,11 @@ export default function BelbinRunner({
       </div>
 
       <div className="mt-2 flex items-center justify-between">
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-zinc-500">
           Tekan angka untuk memberi poin. Tekan angka yang sama untuk membatalkan.
         </p>
         {used > 0 && (
-          <button onClick={reset} className="text-xs text-slate-500 underline">
+          <button onClick={reset} className="text-xs text-zinc-500 underline">
             Kosongkan soal ini
           </button>
         )}
@@ -279,7 +279,7 @@ export default function BelbinRunner({
         <button
           onClick={() => setIndex((i) => Math.max(0, i - 1))}
           disabled={index === 0}
-          className="rounded border border-slate-300 px-4 py-2 text-sm disabled:opacity-40"
+          className="rounded border border-zinc-300 px-4 py-2 text-sm disabled:opacity-40"
         >
           Sebelumnya
         </button>
@@ -317,10 +317,10 @@ export default function BelbinRunner({
               onClick={() => setIndex(i)}
               className={`h-8 w-8 rounded text-xs font-medium ${
                 i === index
-                  ? 'bg-slate-900 text-white'
+                  ? 'bg-zinc-900 text-white'
                   : done
                     ? 'bg-brand-100 text-brand-700'
-                    : 'bg-slate-200 text-slate-600'
+                    : 'bg-zinc-200 text-zinc-600'
               }`}
             >
               {it.itemNumber}

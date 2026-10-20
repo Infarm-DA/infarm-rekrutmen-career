@@ -30,10 +30,10 @@ export default async function SessionLandingPage({ params }: { params: { token: 
   if (!guard.ok && guard.error === 'ALREADY_COMPLETED') {
     return (
       <main className="mx-auto flex min-h-screen max-w-lg items-center p-6">
-        <div className="w-full rounded-lg border border-slate-200 bg-white p-6 text-center">
+        <div className="w-full rounded-lg border border-zinc-200 bg-white p-6 text-center">
           <LogoKandidat className="mx-auto mb-4" />
           <h1 className="mb-2 text-lg font-semibold">Seluruh test sudah selesai</h1>
-          <p className="text-slate-600">
+          <p className="text-zinc-600">
             Jawaban Anda sudah tersimpan. Tim rekrutmen Infarm akan menghubungi Anda untuk tahap
             selanjutnya. Halaman ini boleh ditutup.
           </p>
@@ -45,10 +45,10 @@ export default async function SessionLandingPage({ params }: { params: { token: 
   if (!guard.ok) {
     return (
       <main className="mx-auto flex min-h-screen max-w-lg items-center p-6">
-        <div className="w-full rounded-lg border border-slate-200 bg-white p-6">
+        <div className="w-full rounded-lg border border-zinc-200 bg-white p-6">
           <LogoKandidat className="mb-4" />
           <h1 className="mb-2 text-lg font-semibold">Tidak dapat melanjutkan</h1>
-          <p className="text-slate-600">{messages[guard.error]}</p>
+          <p className="text-zinc-600">{messages[guard.error]}</p>
         </div>
       </main>
     );
@@ -76,17 +76,17 @@ export default async function SessionLandingPage({ params }: { params: { token: 
       <div className="grid gap-8 lg:grid-cols-2 lg:items-start">
       <div className="min-w-0">
       <h1 className="text-2xl font-semibold">Test Rekrutmen Infarm</h1>
-      <p className="mt-1 text-slate-600">
+      <p className="mt-1 text-zinc-600">
         {session.candidate ? `Halo, ${session.candidate.fullName}.` : 'Selamat datang.'} Ikuti
         tahapan di bawah secara berurutan.
       </p>
 
       <ol className="mt-6 space-y-3">
-        <li className="rounded-lg border border-slate-200 bg-white p-4">
+        <li className="rounded-lg border border-zinc-200 bg-white p-4">
           <div className="flex items-center justify-between">
             <div>
               <p className="font-medium">1. Formulir data diri</p>
-              <p className="text-sm text-slate-500">
+              <p className="text-sm text-zinc-500">
                 {profileDone ? 'Sudah dilengkapi' : 'Belum diisi'}
               </p>
             </div>
@@ -113,7 +113,7 @@ export default async function SessionLandingPage({ params }: { params: { token: 
               : izin.pesan;
 
           return (
-            <li key={attempt.id} className="rounded-lg border border-slate-200 bg-white p-4">
+            <li key={attempt.id} className="rounded-lg border border-zinc-200 bg-white p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-medium">
@@ -128,7 +128,7 @@ export default async function SessionLandingPage({ params }: { params: { token: 
                       angkanya bahkan bukan lama tesnya melainkan batas luar 45
                       menit, sehingga kandidat mengatur tempo untuk waktu yang
                       tidak pernah ia punya. */}
-                  <p className="text-sm text-slate-500">
+                  <p className="text-sm text-zinc-500">
                     {finished
                       ? 'Selesai'
                       : attempt.status === AttemptStatus.IN_PROGRESS
@@ -149,7 +149,7 @@ export default async function SessionLandingPage({ params }: { params: { token: 
                   setelah diklik — tombol yang hilang tanpa penjelasan terbaca
                   sebagai aplikasi rusak. */}
               {alasanKunci && !finished && (
-                <p className="mt-2 rounded bg-slate-50 p-2.5 text-xs text-slate-500">
+                <p className="mt-2 rounded bg-zinc-50 p-2.5 text-xs text-zinc-500">
                   {alasanKunci}
                 </p>
               )}
@@ -163,12 +163,12 @@ export default async function SessionLandingPage({ params }: { params: { token: 
           berurutan" di atas daftar. HRD memilih meminta urut — lewat kalimat
           saja; aplikasinya tetap tidak mengunci urutan, jadi kandidat yang
           terlanjur mulai dari tengah tidak terhalang. */}
-      <p className="mt-6 text-sm text-slate-500">
+      <p className="mt-6 text-sm text-zinc-500">
         Kerjakan test secara <strong>berurutan</strong>, dari nomor paling atas. Begitu sebuah test
         dimulai, waktunya berjalan terus sampai habis, jadi selesaikan dulu sebelum berpindah ke
         test berikutnya.
       </p>
-      <p className="mt-2 text-sm text-slate-500">
+      <p className="mt-2 text-sm text-zinc-500">
         Batas waktu dihitung di server. Begitu waktu habis, jawaban Anda otomatis terkirim dan test
         tidak dapat dibuka lagi. Jangan menutup browser saat mengerjakan.
       </p>
@@ -201,9 +201,9 @@ function InfoPsikotes() {
   return (
     <aside
       aria-labelledby="info-psikotes"
-      className="order-first rounded-lg border border-brand-300 bg-white p-5 text-sm leading-relaxed text-slate-700 lg:order-none lg:sticky lg:top-6"
+      className="order-first rounded-lg border border-brand-300 bg-white p-5 text-sm leading-relaxed text-zinc-700 lg:order-none lg:sticky lg:top-6"
     >
-      <h2 id="info-psikotes" className="text-base font-semibold text-slate-900">
+      <h2 id="info-psikotes" className="text-base font-semibold text-zinc-900">
         📢 Informasi Penting Pelaksanaan Psikotest
       </h2>
 
@@ -231,7 +231,7 @@ function InfoPsikotes() {
         </li>
       </ol>
 
-      <p className="mt-4 rounded bg-brand-50 p-3 text-slate-800">
+      <p className="mt-4 rounded bg-brand-50 p-3 text-zinc-800">
         ⏱️ Pastikan Anda benar-benar siap sebelum menekan{' '}
         <strong>“Mulai test sekarang” / “Mulai bagian 1”</strong>, karena
         setelah tombol ditekan, proses pengerjaan langsung dimulai dan waktu tidak dapat dihentikan.

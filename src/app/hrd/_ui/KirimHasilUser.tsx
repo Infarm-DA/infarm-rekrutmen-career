@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { kelasTombol } from './Tombol';
+import { KELAS_ISIAN } from './Isian';
 
 /**
  * Mengirim hasil tes satu kandidat ke user departemen pengguna.
@@ -68,11 +70,11 @@ const LABEL_KEADAAN: Record<UserBaris['keadaan'], string> = {
  * dan warna hijau di situ membuatnya terbaca sebagai beres.
  */
 const WARNA: Record<UserBaris['keadaan'], string> = {
-  BELUM: 'bg-slate-100 text-slate-600',
+  BELUM: 'bg-zinc-100 text-zinc-600',
   TERKIRIM_BELUM_DIBUKA: 'bg-amber-100 text-amber-800',
   DIBUKA: 'bg-brand-100 text-brand-700',
-  KEDALUWARSA: 'bg-slate-200 text-slate-500',
-  DICABUT: 'bg-slate-200 text-slate-500',
+  KEDALUWARSA: 'bg-zinc-200 text-zinc-500',
+  DICABUT: 'bg-zinc-200 text-zinc-500',
 };
 
 function tanggal(iso: string | null): string {
@@ -158,38 +160,38 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
 
   if (error && !isi) {
     return (
-      <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+      <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-meta text-amber-900">
         {error}
       </p>
     );
   }
-  if (!isi) return <p className="text-xs text-slate-400">Memuat daftar user…</p>;
+  if (!isi) return <p className="text-meta text-zinc-400">Memuat daftar user…</p>;
 
   return (
     <div>
       {/* Apa yang akan terbaca user disebut SEBELUM tombolnya ditekan. Tanpa
           itu HRD tidak punya cara tahu apakah kiriman ini membawa sesuatu yang
           baru atau mengulang yang sama. */}
-      <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
-        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+      <div className="rounded-lg border border-zinc-200 bg-white px-3 py-2">
+        <p className="text-label font-semibold uppercase tracking-wider text-zinc-500">
           Yang bisa dibaca lewat tautannya
         </p>
         {adaHasil ? (
-          <p className="mt-0.5 text-xs text-slate-700">{isi.labelBagian.join(' · ')}</p>
+          <p className="mt-0.5 text-meta text-zinc-700">{isi.labelBagian.join(' · ')}</p>
         ) : (
-          <p className="mt-0.5 text-xs text-amber-800">
+          <p className="mt-0.5 text-meta text-amber-800">
             Belum ada hasil yang bisa dikirim — psikotesnya belum selesai dihitung dan ujian
             tulisnya belum dijawab.
           </p>
         )}
-        <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+        <p className="mt-1 text-label leading-relaxed text-zinc-500">
           Tautannya <strong>satu per orang dan tidak berganti</strong>. Kalau nanti ada hasil tahap
           berikutnya, kirim lagi dari sini — user membuka tautan yang sama dan menemukan semuanya.
         </p>
       </div>
 
       {isi.users.length === 0 ? (
-        <p className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+        <p className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-meta text-amber-900">
           Lowongan kandidat ini belum punya daftar user. Tambahkan di halaman{' '}
           <strong>Lowongan → Rincian</strong> lebih dulu — tanpa itu, tidak ada yang bisa dikirimi
           hasilnya.
@@ -202,7 +204,7 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
               <li key={u.id}>
                 <label
                   className={`flex cursor-pointer flex-wrap items-center gap-2 rounded-lg border px-3 py-1.5 ${
-                    dicentang ? 'border-brand-500 bg-brand-50/50' : 'border-slate-200 bg-white'
+                    dicentang ? 'border-brand-500 bg-brand-50/50' : 'border-zinc-200 bg-white'
                   }`}
                 >
                   <input
@@ -216,14 +218,14 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
                     className="h-4 w-4 accent-brand-600"
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-xs font-medium text-slate-800">
+                    <span className="block truncate text-meta font-medium text-zinc-800">
                       {u.nama}
-                      {u.peran && <span className="font-normal text-slate-400"> · {u.peran}</span>}
+                      {u.peran && <span className="font-normal text-zinc-400"> · {u.peran}</span>}
                     </span>
-                    <span className="block truncate text-[11px] text-slate-500">{u.email}</span>
+                    <span className="block truncate text-label text-zinc-500">{u.email}</span>
                   </span>
                   <span
-                    className={`shrink-0 rounded px-2 py-0.5 text-[10px] font-medium ${WARNA[u.keadaan]}`}
+                    className={`shrink-0 rounded px-2 py-0.5 text-label font-medium ${WARNA[u.keadaan]}`}
                   >
                     {LABEL_KEADAAN[u.keadaan]}
                     {u.terakhirDikirim && ` · ${tanggal(u.terakhirDikirim)}`}
@@ -236,7 +238,7 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
       )}
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 text-xs text-slate-600">
+        <label className="flex items-center gap-2 text-meta text-zinc-600">
           <span className="font-medium">Tautan berlaku</span>
           <input
             type="number"
@@ -244,37 +246,37 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
             max={90}
             value={hari}
             onChange={(e) => setHari(Math.max(1, Math.min(90, Number(e.target.value) || 1)))}
-            className="w-20 rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+            className={`${KELAS_ISIAN} w-20`}
           />
-          <span className="text-[11px] text-slate-400">hari</span>
+          <span className="text-label text-zinc-400">hari</span>
         </label>
         <button
           onClick={() => void kirim()}
           disabled={busy || pilih.length === 0 || !adaHasil}
-          className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-40"
+          className={kelasTombol('utama', 'sedang')}
         >
           {busy ? 'Mengirim…' : `Kirim ke ${pilih.length} user`}
         </button>
       </div>
 
       {error && (
-        <p className="mt-2 rounded-lg border border-red-200 bg-red-50 p-2 text-xs text-red-700">
+        <p className="mt-2 rounded-lg border border-rose-200 bg-rose-50 p-2 text-meta text-rose-700">
           {error}
         </p>
       )}
 
       {/* Kalimat ini muncul SEBELUM tombolnya ditekan, bukan sesudah. Yang
           dikirim data pribadi orang, dan keputusan itu harus diambil sadar. */}
-      <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">
+      <p className="mt-1.5 text-label leading-relaxed text-zinc-500">
         Suratnya memuat tautan tanpa login beserta peringatan bahwa skor DISC, Belbin, dan PAPI
         tidak boleh dipakai membandingkan kandidat. Form kandidat <strong>tidak ikut</strong> —
         yang terbaca hanya hasil psikotes dan jawaban ujian tulis.
       </p>
 
       {kabar && (
-        <ul className="mt-2 space-y-1 rounded-lg border border-slate-200 bg-white p-2 text-xs">
+        <ul className="mt-2 space-y-1 rounded-lg border border-zinc-200 bg-white p-2 text-meta">
           {kabar.map((k, i) => (
-            <li key={i} className={k.startsWith('✓') ? 'text-brand-700' : 'text-red-700'}>
+            <li key={i} className={k.startsWith('✓') ? 'text-brand-700' : 'text-rose-700'}>
               {k}
             </li>
           ))}

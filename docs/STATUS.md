@@ -3,8 +3,10 @@
 Berkas ini menjawab satu pertanyaan: **kalau saya melanjutkan besok, mulai dari
 mana?** Isinya selalu ditimpa, bukan ditumpuk — riwayatnya ada di `CHANGELOG.md`.
 
-**Terakhir diperbarui: 20 Oktober 2026.** Satu perubahan sejak penyelarasan
-15 Oktober: **norma PAPI diganti lembar tafsir baru dari HRD** (commit
+**Terakhir diperbarui: 20 Oktober 2026.** Dua perubahan sejak penyelarasan
+15 Oktober: **UI mengikuti mockup Oktober 2026, Tahap 1** (token, huruf Geist, komponen
+bersama, bilah atas, tampilan Progress rekrutmen — tanpa perubahan perilaku; Tahap 2 = alur
+Inbox → Lolos CV → Psikotes sesuai `docs/keputusan-alur-ui-2026-10.md`), dan **norma PAPI diganti lembar tafsir baru dari HRD** (commit
 `0c32296`, sudah diimpor sebagai `PAPI_KATEGORI` v3 — 81 rentang, semuanya
 berkalimat). Tidak ada perubahan rumus. Angka pemeriksaan di bawah dijalankan
 ulang 15 Oktober; `verify:papi` dan `cek:papi-norms` dijalankan ulang

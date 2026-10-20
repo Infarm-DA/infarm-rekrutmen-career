@@ -31,12 +31,12 @@ export default async function DonePage({
 
   return (
     <main className="mx-auto flex min-h-screen max-w-lg items-center p-6">
-      <div className="w-full rounded-lg border border-slate-200 bg-white p-6 text-center">
+      <div className="w-full rounded-lg border border-zinc-200 bg-white p-6 text-center">
         <LogoKandidat className="mx-auto mb-4" />
         <h1 className="text-xl font-semibold">
           {timeUp ? 'Waktu habis' : 'Jawaban terkirim'}
         </h1>
-        <p className="mt-2 text-slate-600">
+        <p className="mt-2 text-zinc-600">
           {timeUp
             ? 'Batas waktu test telah tercapai dan jawaban Anda otomatis tersimpan.'
             : 'Terima kasih, jawaban Anda sudah tersimpan.'}
@@ -44,7 +44,7 @@ export default async function DonePage({
 
         {pending.length > 0 ? (
           <>
-            <p className="mt-4 text-sm text-slate-600">
+            <p className="mt-4 text-sm text-zinc-600">
               Masih ada {pending.length} test yang harus Anda kerjakan.
             </p>
             <Link
@@ -56,7 +56,7 @@ export default async function DonePage({
           </>
         ) : (
           <>
-            <p className="mt-4 text-sm text-slate-500">
+            <p className="mt-4 text-sm text-zinc-500">
               Seluruh rangkaian test sudah selesai dan semua jawaban Anda sudah tersimpan. Tim
               rekrutmen Infarm akan menghubungi Anda untuk tahap selanjutnya. Halaman ini boleh
               ditutup.
@@ -67,7 +67,7 @@ export default async function DonePage({
                 sudah selesai menyebut hal yang sama, bukan pesan gagal. */}
             <Link
               href={`/t/${params.token}`}
-              className="mt-4 inline-block rounded border border-slate-300 bg-white px-5 py-2 text-sm font-medium text-slate-700"
+              className="mt-4 inline-block rounded border border-zinc-300 bg-white px-5 py-2 text-sm font-medium text-zinc-700"
             >
               Kembali ke halaman utama
             </Link>

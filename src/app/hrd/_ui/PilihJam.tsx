@@ -29,7 +29,7 @@ export default function PilihJam({
   id?: string;
 }) {
   const [jam = '', menit = ''] = nilai.split(':');
-  const kelas = 'rounded border border-slate-300 px-2 py-2 text-sm';
+  const kelas = 'rounded border border-zinc-300 px-2 py-2 text-isi';
 
   function ubah(j: string, m: string) {
     // Salah satu kosong = belum lengkap; jangan menyusun jam separuh yang
@@ -47,7 +47,7 @@ export default function PilihJam({
           </option>
         ))}
       </select>
-      <span className="text-sm text-slate-500">.</span>
+      <span className="text-isi text-zinc-500">.</span>
       <select value={menit} onChange={(e) => ubah(jam || '09', e.target.value)} className={kelas}>
         <option value="">--</option>
         {MENIT.map((m) => (
@@ -56,7 +56,7 @@ export default function PilihJam({
           </option>
         ))}
       </select>
-      <span className="text-xs text-slate-500">WIB</span>
+      <span className="text-meta text-zinc-500">WIB</span>
     </span>
   );
 }

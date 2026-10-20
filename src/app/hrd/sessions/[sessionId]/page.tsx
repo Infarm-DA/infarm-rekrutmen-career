@@ -87,8 +87,8 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
         : null;
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-6 py-6">
-      <Link href="/hrd" className="text-sm text-slate-500 underline">
+    <main className="mx-auto w-full max-w-5xl px-5 pb-10 pt-6">
+      <Link href="/hrd" className="text-sm text-zinc-500 underline">
         ← Semua kandidat
       </Link>
 
@@ -186,8 +186,8 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
         </div>
       )}
 
-      <section className="mt-4 rounded-lg border border-slate-200 bg-white p-5">
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
+      <section className="mt-4 rounded-lg border border-zinc-200 bg-white p-5">
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-500">
           Data diri
         </h2>
         <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
@@ -211,7 +211,7 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
 
       <section className="mt-6 space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
             Test dalam sesi ini
           </h2>
           {session.attempts.some((a) => a.result) && (
@@ -226,17 +226,17 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
         {session.attempts.map((a) => (
           <div
             key={a.id}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-4"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-white p-4"
           >
             <div>
               <p className="font-medium">
                 {a.sequence}. {sebutanTesHrd(a.testDefinition.name, a.testDefinition.code)}
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-zinc-500">
                 {attemptStatusLabel[a.status]} · {a._count.responses} jawaban tersimpan
                 {a.submittedAt && ` · ${formatDateTime(a.submittedAt)}`}
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-zinc-500">
                 Hasil:{' '}
                 {a.result ? (
                   <>
@@ -273,16 +273,16 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
       </section>
 
       {session.reviewLogs.length > 0 && (
-        <section className="mt-6 rounded-lg border border-slate-200 bg-white p-5">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
+        <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-5">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-500">
             Riwayat tindakan pada sesi ini
           </h2>
           <ul className="space-y-2 text-sm">
             {session.reviewLogs.map((log) => (
-              <li key={log.id} className="border-b border-slate-100 pb-2 last:border-0">
+              <li key={log.id} className="border-b border-zinc-100 pb-2 last:border-0">
                 <span className="font-medium">{log.reviewer.name}</span>{' '}
-                <span className="text-slate-600">{log.note}</span>{' '}
-                <span className="text-xs text-slate-400">{formatDateTime(log.createdAt)}</span>
+                <span className="text-zinc-600">{log.note}</span>{' '}
+                <span className="text-xs text-zinc-400">{formatDateTime(log.createdAt)}</span>
               </li>
             ))}
           </ul>
@@ -295,8 +295,8 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
 function Row({ label, value }: { label: string; value?: string | null }) {
   return (
     <div>
-      <dt className="text-xs text-slate-500">{label}</dt>
-      <dd className="font-medium text-slate-800">{value || '—'}</dd>
+      <dt className="text-xs text-zinc-500">{label}</dt>
+      <dd className="font-medium text-zinc-800">{value || '—'}</dd>
     </div>
   );
 }

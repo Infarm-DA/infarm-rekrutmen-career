@@ -108,9 +108,9 @@ export function DecisionPanel({
   const wajibAlasan = pilih === 'REJECTED' && alasan.trim() === '';
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-5">
+    <section className="rounded-lg border border-zinc-200 bg-white p-5">
       <h2 className="font-semibold">Keputusan setelah test</h2>
-      <p className="mt-1 text-sm text-slate-500">
+      <p className="mt-1 text-sm text-zinc-500">
         Berbeda dari “Konfirmasi hasil benar” di halaman hasil — yang itu soal ketepatan
         perhitungan, yang ini soal kelanjutan pelamarnya.
       </p>
@@ -150,10 +150,10 @@ export function DecisionPanel({
       )}
 
       {decision && !ubah && (
-        <div className="mt-4 rounded border border-slate-200 bg-slate-50 p-4">
+        <div className="mt-4 rounded border border-zinc-200 bg-zinc-50 p-4">
           <p className="font-medium">{terpilih?.label}</p>
-          {note && <p className="mt-1 text-sm text-slate-600">Alasan: {note}</p>}
-          <p className="mt-1 text-xs text-slate-400">
+          {note && <p className="mt-1 text-sm text-zinc-600">Alasan: {note}</p>}
+          <p className="mt-1 text-xs text-zinc-400">
             Diputuskan {decidedBy ?? 'entah siapa'}
             {decidedAt
               ? ` · ${new Date(decidedAt).toLocaleString('id-ID', {
@@ -166,14 +166,14 @@ export function DecisionPanel({
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               onClick={() => setUbah(true)}
-              className="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm"
+              className="rounded border border-zinc-300 bg-white px-3 py-1.5 text-sm"
             >
               Ubah keputusan
             </button>
             <button
               onClick={() => simpan(null)}
               disabled={busy}
-              className="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-600 disabled:opacity-50"
+              className="rounded border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-600 disabled:opacity-50"
             >
               Cabut
             </button>
@@ -191,7 +191,7 @@ export function DecisionPanel({
                 className={`flex cursor-pointer gap-3 rounded-lg border p-3 transition ${
                   pilih === p.key
                     ? 'border-brand-600 bg-brand-50'
-                    : 'border-slate-200 hover:border-slate-300'
+                    : 'border-zinc-200 hover:border-zinc-300'
                 }`}
               >
                 <input
@@ -202,14 +202,14 @@ export function DecisionPanel({
                   className="mt-0.5 h-4 w-4 accent-brand-600"
                 />
                 <span>
-                  <span className="block text-sm font-medium text-slate-800">{p.label}</span>
-                  <span className="block text-xs text-slate-500">{p.keterangan}</span>
+                  <span className="block text-sm font-medium text-zinc-800">{p.label}</span>
+                  <span className="block text-xs text-zinc-500">{p.keterangan}</span>
                 </span>
               </label>
             ))}
           </fieldset>
 
-          <label className="mt-4 mb-1 block text-sm font-medium text-slate-700" htmlFor="alasan">
+          <label className="mt-4 mb-1 block text-sm font-medium text-zinc-700" htmlFor="alasan">
             Alasan {pilih === 'REJECTED' && <span className="text-status-critical">*</span>}
           </label>
           <textarea
@@ -218,10 +218,10 @@ export function DecisionPanel({
             onChange={(e) => setAlasan(e.target.value)}
             rows={3}
             placeholder="Ringkas saja — cukup untuk menjawab kalau ditanya beberapa bulan lagi."
-            className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+            className="w-full rounded border border-zinc-300 px-3 py-2 text-sm"
           />
 
-          {error && <p className="mt-3 rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+          {error && <p className="mt-3 rounded bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
 
           <div className="mt-3 flex flex-wrap gap-2">
             <button
@@ -251,7 +251,7 @@ export function DecisionPanel({
                   setAlasan(note ?? '');
                   setError(null);
                 }}
-                className="rounded border border-slate-300 px-3 py-2 text-sm"
+                className="rounded border border-zinc-300 px-3 py-2 text-sm"
               >
                 Batal
               </button>
@@ -268,7 +268,7 @@ export function DecisionPanel({
               dikirim — itu catatan internal.
             </p>
           ) : (
-            <p className="mt-3 text-xs text-slate-400">
+            <p className="mt-3 text-xs text-zinc-400">
               {pilih === 'RESERVE'
                 ? 'Kandidat cadangan tidak menerima surat apa pun. '
                 : 'Aplikasi tidak mengirim pemberitahuan apa pun ke pelamar untuk keputusan ini. '}

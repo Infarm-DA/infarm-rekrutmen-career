@@ -2,19 +2,15 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import {
-  IconAkun,
-  IconKandidat,
-  IconLamaran,
-  IconLowongan,
-  IconPerjanjian,
-  IconPengguna,
-  IconSurat,
-  IconTes,
-} from './_ui/Icons';
 
 /**
- * Menu sidebar dashboard HRD.
+ * Menu utama dashboard HRD — pil di bilah atas (mockup Oktober 2026).
+ *
+ * Dulu sidebar hijau selebar 288px. Mockup memindahkannya ke bilah atas: tabel
+ * Progress rekrutmen yang kolomnya tujuh mendapat kembali lebar itu, dan menu
+ * yang membungkus ke baris kedua di layar sempit tetap terbaca seluruhnya.
+ * Ikon menu ikut dibuang — mockup tidak memakainya, dan pil yang berisi ikon
+ * plus tulisan membuat sebelas menu tidak muat dua baris.
  *
  * Daftar menunya disusun di layout (server component) supaya penyaringan
  * berdasarkan peran tetap di server — komponen ini hanya menggambar dan
@@ -58,21 +54,6 @@ export type NavItem = {
   match: string[];
 };
 
-const ikon: Record<NavKey, (p: { className?: string }) => React.ReactElement> = {
-  kandidat: IconKandidat,
-  lamaran: IconLamaran,
-  surat: IconSurat,
-  lowongan: IconLowongan,
-  screening: IconPerjanjian,
-  tes: IconTes,
-  // Ikonnya sama dengan "Test & norma" dengan sengaja: keduanya soal tesnya
-  // sendiri, bukan soal orang yang mengerjakannya. Ikon ketiga yang dikarang
-  // cuma menambah bentuk baru untuk dihafal tanpa menerangkan apa pun.
-  simulasi: IconTes,
-  pengguna: IconPengguna,
-  akun: IconAkun,
-};
-
 export default function Nav({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
 
@@ -83,31 +64,26 @@ export default function Nav({ items }: { items: NavItem[] }) {
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 
   return (
-    <nav aria-label="Menu utama" className="space-y-0.5">
+    <nav aria-label="Menu utama" className="flex flex-auto flex-wrap gap-1">
       {items.map((item) => {
-        const Ikon = ikon[item.key];
         const aktif = item.href === aktifHref;
         return (
           <Link
             key={item.href}
             href={item.href}
             aria-current={aktif ? 'page' : undefined}
-            /* Menu aktif dibalik warnanya jadi ubin putih dengan tulisan hijau
-               tua. Di atas latar hijau utama, membedakannya lewat hijau yang
-               sedikit lebih tua saja hampir tidak terlihat. */
-            className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-isi transition ${
               aktif
-                ? 'bg-white font-semibold text-brand-700'
-                : 'text-white hover:bg-white/15'
+                ? 'bg-brand-100 font-semibold text-brand-800 hover:text-brand-800'
+                : 'text-zinc-600 hover:bg-zinc-100 hover:text-tinta'
             }`}
           >
-            <Ikon className={`h-5 w-5 shrink-0 ${aktif ? 'text-brand-600' : 'text-white'}`} />
-            <span className="truncate">{item.label}</span>
-            {/* Merah, bukan warna merek: ini satu-satunya tempat di sidebar yang
-                menuntut tindakan, dan hijau di atas hijau tidak akan terlihat. */}
+            {item.label}
+            {/* Merah, bukan warna merek: lencana ini hanya untuk hal yang
+                menuntut tindakan, dan hijau di atas pil hijau tidak terlihat. */}
             {item.lencana ? (
               <span
-                className="ml-auto shrink-0 rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-bold tabular-nums text-white"
+                className="shrink-0 rounded-full bg-rose-600 px-1.5 text-label font-semibold tabular-nums text-white"
                 aria-label={`${item.lencana} ${item.lencanaLabel ?? 'perlu ditangani'}`}
               >
                 {item.lencana}

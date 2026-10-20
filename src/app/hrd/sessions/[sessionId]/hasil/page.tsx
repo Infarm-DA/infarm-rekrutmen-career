@@ -75,27 +75,27 @@ export default async function HasilGabunganPage({ params }: { params: { sessionI
   );
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-6 py-6">
+    <main className="mx-auto w-full max-w-5xl px-5 pb-10 pt-6">
       <Link
         href={`/hrd/sessions/${session.id}`}
-        className="text-sm text-slate-500 underline print:hidden"
+        className="text-sm text-zinc-500 underline print:hidden"
       >
         ← Rincian sesi
       </Link>
 
       {/* Kop hanya untuk hasil cetak — di layar, identitas aplikasi sudah ada di header. */}
-      <p className="hidden text-xs uppercase tracking-wide text-slate-500 print:block">
+      <p className="hidden text-xs uppercase tracking-wide text-zinc-500 print:block">
         Test Rekrutmen Infarm · Hasil Test Psikometri
       </p>
 
       <header className="mt-3 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">{c?.fullName ?? 'Kandidat belum isi data'}</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-zinc-500">
             {[c?.positionApplied, c?.email ?? session.invitedEmail].filter(Boolean).join(' · ') ||
               '—'}
           </p>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-zinc-500">
             {session.attempts.length} test ·{' '}
             {session.completedAt
               ? `selesai ${formatDateTime(session.completedAt)}`
@@ -135,7 +135,7 @@ export default async function HasilGabunganPage({ params }: { params: { sessionI
           return (
             <section
               key={a.id}
-              className="cetak-utuh rounded-lg border border-slate-200 bg-white p-5"
+              className="cetak-utuh rounded-lg border border-zinc-200 bg-white p-5"
             >
               <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
                 <div className="flex flex-wrap items-baseline gap-2">
@@ -159,7 +159,7 @@ export default async function HasilGabunganPage({ params }: { params: { sessionI
               </div>
 
               {!summary ? (
-                <p className="text-sm text-slate-500">
+                <p className="text-sm text-zinc-500">
                   Belum ada hasil yang bisa ditampilkan untuk test ini.
                 </p>
               ) : a.testDefinition.type === TestType.DISC ? (
@@ -171,7 +171,7 @@ export default async function HasilGabunganPage({ params }: { params: { sessionI
               ) : a.testDefinition.type === TestType.CFIT ? (
                 <RingkasanCfit summary={summary} />
               ) : (
-                <p className="text-sm text-slate-500">
+                <p className="text-sm text-zinc-500">
                   Ringkasan untuk jenis test ini belum dibuat. Buka “Lihat rincian”.
                 </p>
               )}
@@ -188,7 +188,7 @@ export default async function HasilGabunganPage({ params }: { params: { sessionI
         berhenti dipakai semestinya dan yang lain dipakai untuk hal yang tidak
         bisa ditanggungnya.
       */}
-      <p className="mt-6 text-xs text-slate-400">
+      <p className="mt-6 text-xs text-zinc-400">
         Skor DISC, Belbin, dan PAPI bersifat <strong>ipsatif</strong> — bermakna sebagai
         perbandingan antar dimensi pada diri kandidat ini, bukan perbandingan dengan kandidat lain.
         IQ CFIT berbeda: ia berasal dari tabel konversi, jadi boleh dibandingkan antar kandidat.
@@ -221,7 +221,7 @@ function RingkasanCfit({ summary }: { summary: Record<string, unknown> }) {
     <div>
       <div className="flex flex-wrap items-baseline gap-6">
         <p>
-          <span className="text-xs uppercase tracking-wide text-slate-500">IQ</span>{' '}
+          <span className="text-xs uppercase tracking-wide text-zinc-500">IQ</span>{' '}
           {/* Batas ditulis apa adanya ("di atas IQ 183"), bukan sebagai angka —
               lihat catatan panjangnya di CfitProfile.tsx. */}
           <span
@@ -230,13 +230,13 @@ function RingkasanCfit({ summary }: { summary: Record<string, unknown> }) {
                 ? 'font-mono text-3xl font-semibold tabular-nums'
                 : iqTeks
                   ? 'font-mono text-xl font-semibold'
-                  : 'font-mono text-3xl font-semibold text-slate-300'
+                  : 'font-mono text-3xl font-semibold text-zinc-300'
             }
           >
             {bacaan?.skor ?? '—'}
           </span>
         </p>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-zinc-600">
           {benar} benar · {Number(summary.salah ?? 0)} salah ·{' '}
           {Number(summary.kosong ?? 0)} tidak dijawab dari {Number(summary.jumlahSoal ?? 0)} soal
         </p>
@@ -244,11 +244,11 @@ function RingkasanCfit({ summary }: { summary: Record<string, unknown> }) {
 
       {bacaan?.kategori ? (
         <div className="mt-2">
-          <p className="text-sm font-semibold text-slate-800">
+          <p className="text-sm font-semibold text-zinc-800">
             {bacaan.kategori.label}{' '}
-            <span className="font-normal text-slate-500">· IQ {bacaan.kategori.rentang}</span>
+            <span className="font-normal text-zinc-500">· IQ {bacaan.kategori.rentang}</span>
           </p>
-          <p className="mt-1 text-xs leading-relaxed text-slate-600">
+          <p className="mt-1 text-xs leading-relaxed text-zinc-600">
             {bacaan.kategori.interpretasi}
           </p>
         </div>
@@ -263,7 +263,7 @@ function RingkasanCfit({ summary }: { summary: Record<string, unknown> }) {
       )}
 
       {bagian.length > 0 && (
-        <p className="mt-3 text-xs text-slate-500">
+        <p className="mt-3 text-xs text-zinc-500">
           Per bagian:{' '}
           {bagian
             .map((b) => `${b.label} ${b.benar}/${b.jumlahSoal}`)
@@ -288,14 +288,14 @@ function RingkasanDisc({ summary }: { summary: Record<string, unknown> }) {
     : null;
 
   if (profiles.length === 0) {
-    return <p className="text-sm text-slate-500">Profil DISC belum terbentuk.</p>;
+    return <p className="text-sm text-zinc-500">Profil DISC belum terbentuk.</p>;
   }
 
   return (
     <>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
+          <thead className="text-left text-xs uppercase tracking-wide text-zinc-500">
             <tr>
               <th className="py-2 pr-3" rowSpan={2}>
                 Line
@@ -312,7 +312,7 @@ function RingkasanDisc({ summary }: { summary: Record<string, unknown> }) {
                 Kepribadian
               </th>
             </tr>
-            <tr className="border-b border-slate-200">
+            <tr className="border-b border-zinc-200">
               {DIMENSI_DISC.map((d) => (
                 <th key={d} className="px-2 py-1 text-right font-mono">
                   {d}
@@ -322,10 +322,10 @@ function RingkasanDisc({ summary }: { summary: Record<string, unknown> }) {
           </thead>
           <tbody>
             {profiles.map((p) => (
-              <tr key={p.line} className="border-b border-slate-100 last:border-0">
+              <tr key={p.line} className="border-b border-zinc-100 last:border-0">
                 <td className="py-2 pr-3">
                   <span className="font-medium">Line {p.line}</span>
-                  <span className="ml-2 text-xs text-slate-500">{p.self}</span>
+                  <span className="ml-2 text-xs text-zinc-500">{p.self}</span>
                 </td>
                 {DIMENSI_DISC.map((d) => (
                   <td key={d} className="px-2 py-2 text-right tabular-nums">
@@ -341,9 +341,9 @@ function RingkasanDisc({ summary }: { summary: Record<string, unknown> }) {
       </div>
 
       {deskripsi && (
-        <div className="mt-3 rounded bg-slate-50 p-3">
-          <p className="text-[15px] leading-relaxed text-slate-800">{deskripsi}</p>
-          <p className="mt-1 text-xs text-slate-400">
+        <div className="mt-3 rounded bg-zinc-50 p-3">
+          <p className="text-[15px] leading-relaxed text-zinc-800">{deskripsi}</p>
+          <p className="mt-1 text-xs text-zinc-400">
             Deskripsi kepribadian diambil dari profil Line −, sesuai lembar kerja HRD.
           </p>
         </div>
@@ -358,7 +358,7 @@ function RingkasanBelbin({ summary }: { summary: Record<string, unknown> }) {
   const topRoles = (summary.topRoles ?? []) as BelbinTopRole[];
 
   if (roles.length === 0) {
-    return <p className="text-sm text-slate-500">Skor peran belum terbentuk.</p>;
+    return <p className="text-sm text-zinc-500">Skor peran belum terbentuk.</p>;
   }
 
   const tertinggi = Math.max(1, ...roles.map((r) => r.total));
@@ -371,9 +371,9 @@ function RingkasanBelbin({ summary }: { summary: Record<string, unknown> }) {
             <div key={r.dimension} className="rounded border border-brand-200 bg-brand-50 p-3">
               <p className="text-xs text-brand-700">Peringkat {r.rank ?? '—'}</p>
               <p className="font-medium">{r.name}</p>
-              <p className="text-sm text-slate-600">{r.total} poin</p>
+              <p className="text-sm text-zinc-600">{r.total} poin</p>
               {r.strengths.length > 0 && (
-                <p className="mt-1 text-xs leading-relaxed text-slate-600">{r.strengths[0]}</p>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-600">{r.strengths[0]}</p>
               )}
             </div>
           ))}
@@ -383,9 +383,9 @@ function RingkasanBelbin({ summary }: { summary: Record<string, unknown> }) {
       <ul className="space-y-1">
         {roles.map((r) => (
           <li key={r.dimension} className="flex items-center gap-3 text-sm">
-            <span className="w-8 shrink-0 font-mono text-xs text-slate-400">{r.dimension}</span>
+            <span className="w-8 shrink-0 font-mono text-xs text-zinc-400">{r.dimension}</span>
             <span className="w-48 shrink-0 truncate">{r.name}</span>
-            <span className="cetak-warna h-2 flex-1 overflow-hidden rounded bg-slate-100">
+            <span className="cetak-warna h-2 flex-1 overflow-hidden rounded bg-zinc-100">
               <span
                 className="cetak-warna block h-full bg-brand-500"
                 style={{ width: `${(r.total / tertinggi) * 100}%` }}
@@ -406,7 +406,7 @@ function RingkasanPapi({ summary }: { summary: Record<string, unknown> }) {
   const maksimal = Number(summary.skorMaksimalPerFaktor ?? 9);
 
   if (tertinggi.length === 0 && terendah.length === 0) {
-    return <p className="text-sm text-slate-500">Skor faktor belum terbentuk.</p>;
+    return <p className="text-sm text-zinc-500">Skor faktor belum terbentuk.</p>;
   }
 
   return (
@@ -428,16 +428,16 @@ function DaftarFaktor({
 }) {
   return (
     <div>
-      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{judul}</h3>
+      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">{judul}</h3>
       <ul className="space-y-1">
         {items.map((f) => (
           <li key={f.dimension} className="flex items-center gap-2 text-sm">
-            <span className="w-5 shrink-0 font-mono text-xs text-slate-400">{f.dimension}</span>
+            <span className="w-5 shrink-0 font-mono text-xs text-zinc-400">{f.dimension}</span>
             <span className="flex-1 truncate">{f.name}</span>
-            <span className="tabular-nums text-slate-600">
+            <span className="tabular-nums text-zinc-600">
               {f.score}/{maksimal}
             </span>
-            <span className="w-16 shrink-0 text-right text-xs text-slate-500">
+            <span className="w-16 shrink-0 text-right text-xs text-zinc-500">
               {f.categoryLabel ?? '—'}
             </span>
           </li>

@@ -2,11 +2,13 @@
 
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
-import Modal from '../_ui/Modal';
+import Modal, { KepalaModal } from '../_ui/Modal';
+import { KELAS_PERINGATAN } from '../_ui/KotakPeringatan';
 import { BilahTab } from '../_ui/Tab';
 import { IsiManual } from './TambahManual';
 import { IsiGlints } from './ImporGlints';
 import type { LowonganPilihan } from './LamaranList';
+import { kelasTombol } from '../_ui/Tombol';
 
 /**
  * SATU jendela untuk ketiga cara lamaran masuk (29 Agustus 2026).
@@ -49,14 +51,34 @@ export default function InputLamaran({
   // mengira seluruh jendelanya rusak.
   const [tab, setTab] = useState<TabInput>(mailAktif ? 'EMAIL' : 'MANUAL');
 
+  /**
+   * Dua tombol di kepala halaman, seperti mockup Oktober 2026: "Tarik email"
+   * (sekunder) dan "+ Input lamaran" (utama). Keduanya membuka jendela yang
+   * SAMA — yang pertama langsung di tab Tarik email, yang kedua di tab
+   * pembukanya yang biasa. Tidak ada jalan tulis baru.
+   */
   if (!buka) {
     return (
-      <button
-        onClick={() => setBuka(true)}
-        className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700"
-      >
-        + Input lamaran
-      </button>
+      <div className="flex flex-wrap gap-2">
+        <button
+          onClick={() => {
+            setTab('EMAIL');
+            setBuka(true);
+          }}
+          className={kelasTombol('sekunder', 'sedang')}
+        >
+          Tarik email
+        </button>
+        <button
+          onClick={() => {
+            setTab(mailAktif ? 'EMAIL' : 'MANUAL');
+            setBuka(true);
+          }}
+          className={kelasTombol('utama', 'sedang')}
+        >
+          + Input lamaran
+        </button>
+      </div>
     );
   }
 
@@ -65,24 +87,13 @@ export default function InputLamaran({
       {/* Kepala dan bilah tab TIDAK ikut bergulir — pada tab CSV yang isinya
           bisa panjang (pratinjau puluhan baris), bilah tab yang ikut terdorong
           ke atas membuat jalan kembali ke tab lain hilang dari layar. */}
-      <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
-        <div>
-          <h2 className="text-base font-bold text-slate-900">Input lamaran</h2>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Tiga cara memasukkan pelamar ke daftar. Hasilnya sama — yang berbeda cuma dari mana
-            datanya datang.
-          </p>
-        </div>
-        <button
-          onClick={() => setBuka(false)}
-          aria-label="Tutup"
-          className="shrink-0 rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-        >
-          ✕
-        </button>
-      </div>
+      <KepalaModal
+        judul="Input lamaran"
+        keterangan="Tiga cara memasukkan pelamar ke daftar. Hasilnya sama — yang berbeda cuma dari mana datanya datang."
+        tutup={() => setBuka(false)}
+      />
 
-      <div className="px-5">
+      <div className="shrink-0 px-6">
         <BilahTab<TabInput>
           label="Cara memasukkan lamaran"
           aktif={tab}
@@ -95,7 +106,7 @@ export default function InputLamaran({
         />
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-5">
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
         {tab === 'EMAIL' && <IsiTarikEmail aktif={mailAktif} />}
         {tab === 'MANUAL' && <IsiManual lowongan={lowongan} />}
         {tab === 'CSV' && <IsiGlints />}
@@ -211,13 +222,13 @@ function IsiTarikEmail({ aktif }: { aktif: boolean }) {
 
   return (
     <div>
-      <p className="text-sm text-slate-500">
+      <p className="text-isi text-tinta-redup">
         Menarik lamaran baru dari mailbox rekrutmen. Aturan email mana yang ikut ditarik ada di
         keterangan “Aturan penarikan email” pada kepala halaman.
       </p>
 
       {!aktif && (
-        <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+        <p className={`mt-3 ${KELAS_PERINGATAN} px-3.5 py-3 text-isi`}>
           Pengaturan mailbox belum diisi, jadi penarikan tidak bisa dijalankan. Isi{' '}
           <code>IMAP_HOST</code>, <code>IMAP_USER</code>, dan <code>IMAP_PASSWORD</code> lebih
           dulu. Dua cara lain di sebelah tetap bisa dipakai.
@@ -228,7 +239,7 @@ function IsiTarikEmail({ aktif }: { aktif: boolean }) {
         <button
           onClick={tarik}
           disabled={busy || !aktif}
-          className="rounded-lg bg-brand-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+          className={kelasTombol('utama', 'sedang')}
         >
           {busy ? 'Menarik…' : 'Tarik email sekarang'}
         </button>
@@ -237,7 +248,7 @@ function IsiTarikEmail({ aktif }: { aktif: boolean }) {
             25 pesan per putaran — dan layar yang diam membuat orang menekan
             tombolnya dua kali atau menutup tabnya di tengah jalan. */}
         {busy && maju && (
-          <span className="text-sm text-slate-600">
+          <span className="text-isi text-zinc-600">
             Putaran {maju.putaran} · {maju.ditarik} lamaran masuk…
           </span>
         )}
@@ -250,15 +261,15 @@ function IsiTarikEmail({ aktif }: { aktif: boolean }) {
             onClick={() => {
               berhenti.current = true;
             }}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-600 transition hover:bg-slate-50"
+            className={kelasTombol('sekunder', 'sedang')}
           >
             Hentikan
           </button>
         )}
       </div>
 
-      {pesan && <p className="mt-3 text-sm text-slate-600">{pesan}</p>}
-      {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
+      {pesan && <p className="mt-3 text-isi text-zinc-600">{pesan}</p>}
+      {error && <p className="mt-3 text-isi text-rose-700">{error}</p>}
     </div>
   );
 }

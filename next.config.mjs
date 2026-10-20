@@ -41,6 +41,10 @@ const nextConfig = {
   reactStrictMode: true,
   // Versi Next & server tidak perlu diumumkan ke penyerang.
   poweredByHeader: false,
+  // Paket huruf `geist` memanggil next/font/local dari dalam node_modules, dan
+  // Next di bawah 15 tidak mentranspilasinya sendiri — tanpa baris ini build
+  // gagal dengan "localFont is not a function".
+  transpilePackages: ['geist'],
   experimental: {
     // Body kecil saja — semua submit test berupa JSON ringkas.
     serverActions: { bodySizeLimit: '1mb' },

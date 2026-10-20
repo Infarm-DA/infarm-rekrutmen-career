@@ -44,14 +44,14 @@ export default async function TesPage() {
   });
 
   return (
-    <main className="w-full px-6 py-6 lg:px-8">
+    <main className="mx-auto w-full max-w-[1240px] px-5 pb-10 pt-6">
       <PageHeader
         judul="Test & norma"
         keterangan="Isi bank soal dan tabel norma yang sedang dipakai aplikasi, apa adanya dari database. Halaman ini hanya menampilkan — mengubahnya lewat berkas data lalu menjalankan importer."
       />
 
       {tests.length === 0 && (
-        <p className="mt-6 rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 shadow-sm">
+        <p className="mt-6 rounded-2xl border border-zinc-200 bg-white p-10 text-center text-sm text-zinc-500 shadow-sm">
           Belum ada definisi test. Jalankan <code>npm run db:seed</code>.
         </p>
       )}
@@ -102,18 +102,18 @@ export default async function TesPage() {
           return (
             <section
               key={t.id}
-              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+              className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm"
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="font-semibold text-slate-900">
+                <h2 className="font-semibold text-zinc-900">
                   {sebutanTesHrd(t.name, t.code)}{' '}
-                  <span className="font-mono text-sm font-normal text-slate-500">
+                  <span className="font-mono text-sm font-normal text-zinc-500">
                     {t.code} v{t.version}
                   </span>
                 </h2>
                 <Pil
                   text={t.isActive ? 'Aktif' : 'Tidak aktif'}
-                  cls={t.isActive ? 'bg-brand-100 text-brand-700' : 'bg-slate-200 text-slate-600'}
+                  cls={t.isActive ? 'bg-brand-100 text-brand-700' : 'bg-zinc-200 text-zinc-600'}
                 />
               </div>
 
@@ -155,13 +155,13 @@ export default async function TesPage() {
                 </div>
               )}
 
-              <h3 className="mt-5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              <h3 className="mt-5 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
                 Tabel norma
               </h3>
               {t.normTables.length === 0 ? (
-                <p className="mt-1 text-sm text-slate-500">Belum ada.</p>
+                <p className="mt-1 text-sm text-zinc-500">Belum ada.</p>
               ) : (
-                <div className="mt-2 overflow-x-auto rounded-xl border border-slate-200">
+                <div className="mt-2 overflow-x-auto rounded-xl border border-zinc-200">
                   <table className="w-full text-sm">
                     <TableHead>
                       <tr>
@@ -187,25 +187,25 @@ export default async function TesPage() {
                         return (
                           <tr
                             key={n.id}
-                            className="border-b border-slate-100 last:border-0 hover:bg-brand-50/60"
+                            className="border-b border-zinc-100 last:border-0 hover:bg-brand-50/60"
                           >
                             <td className="px-3 py-2.5">
                               {n.name}
-                              <span className="ml-2 font-mono text-xs text-slate-400">{n.code}</span>
+                              <span className="ml-2 font-mono text-xs text-zinc-400">{n.code}</span>
                             </td>
                             <td className="px-3 py-2.5 tabular-nums">v{n.version}</td>
                             <td className="px-3 py-2.5">
                               {n.isActive ? (
-                                <Pil text="Aktif" cls="bg-brand-100 text-brand-700" />
+                                <Pil text="Aktif" cls="bg-brand-100 text-brand-800" />
                               ) : (
-                                <span className="text-xs text-slate-400">lama</span>
+                                <span className="text-xs text-zinc-400">lama</span>
                               )}
                             </td>
                             <td className="px-3 py-2.5 text-right tabular-nums">{n._count.bands}</td>
-                            <td className="px-3 py-2.5 text-slate-600">
+                            <td className="px-3 py-2.5 text-zinc-600">
                               {jenis.length > 0 ? jenis.join(' + ') : '—'}
                             </td>
-                            <td className="px-3 py-2.5 text-right tabular-nums text-slate-500">
+                            <td className="px-3 py-2.5 text-right tabular-nums text-zinc-500">
                               {n._count.results}
                             </td>
                           </tr>
@@ -216,7 +216,7 @@ export default async function TesPage() {
                 </div>
               )}
 
-              <p className="mt-3 text-xs text-slate-400">
+              <p className="mt-3 text-xs text-zinc-400">
                 Norma versi lama sengaja tidak dihapus — hasil kandidat yang sudah terlanjur
                 dihitung merujuk ke versi yang dipakai saat itu.
                 {t.updatedAt && ` Definisi test terakhir diubah ${formatDateTime(t.updatedAt)}.`}
@@ -226,7 +226,7 @@ export default async function TesPage() {
         })}
       </div>
 
-      <p className="mt-6 text-xs text-slate-400">
+      <p className="mt-6 text-xs text-zinc-400">
         Angka dan teks psikometri tidak pernah dikarang aplikasi. Bagian yang tertulis belum
         lengkap di atas memang belum ada di dokumen sumbernya — halaman hasil akan menampilkan
         “—” beserta peringatan, bukan angka hasil kira-kira.
@@ -249,11 +249,11 @@ function Fakta({
   return (
     <div
       className={`rounded-xl border p-3 ${
-        peringatan ? 'border-amber-200 bg-amber-50' : 'border-slate-200 bg-slate-50/70'
+        peringatan ? 'border-amber-200 bg-amber-50' : 'border-zinc-200 bg-zinc-50/70'
       }`}
     >
-      <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{label}</dt>
-      <dd className={`mt-0.5 font-medium ${peringatan ? 'text-amber-800' : 'text-slate-800'}`}>
+      <dt className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">{label}</dt>
+      <dd className={`mt-0.5 font-medium ${peringatan ? 'text-amber-800' : 'text-zinc-800'}`}>
         {nilai}
       </dd>
     </div>

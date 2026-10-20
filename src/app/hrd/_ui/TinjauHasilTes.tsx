@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { KepalaModal } from './Modal';
 import { Pil } from './Panel';
 import { BilahTab, type ButirTab } from './Tab';
 import { ProfilHasil, bacaDeskripsiKepribadian } from './ProfilHasil';
@@ -8,6 +9,8 @@ import IsiJawabanScreening from './IsiJawabanScreening';
 import { PanelKirimUser } from './KirimHasilUser';
 import KonfirmasiKirim from './KonfirmasiKirim';
 import type { BarisJawaban } from '@/lib/screening-tampil';
+import { kelasTombol } from './Tombol';
+import { KELAS_ISIAN } from './Isian';
 
 /**
  * Hasil seluruh psikotes satu kandidat beserta tombol keputusannya.
@@ -72,12 +75,12 @@ export type HasilSesi = {
 };
 
 const keputusanLabel: Record<string, { text: string; cls: string }> = {
-  INTERVIEW: { text: 'Lanjut interview', cls: 'bg-brand-100 text-brand-700' },
-  RESERVE: { text: 'Cadangan', cls: 'bg-sky-100 text-sky-700' },
-  REJECTED: { text: 'Tidak lolos', cls: 'bg-slate-200 text-slate-600' },
+  INTERVIEW: { text: 'Lanjut interview', cls: 'bg-brand-100 text-brand-800' },
+  RESERVE: { text: 'Cadangan', cls: 'bg-soil-100 text-soil-600' },
+  REJECTED: { text: 'Tidak lolos', cls: 'bg-zinc-100 text-zinc-600' },
 };
 
-const judulKecil = 'text-[11px] font-bold uppercase tracking-wider text-slate-500';
+const judulKecil = 'text-label font-semibold uppercase tracking-label text-soil';
 
 /** Kunci tab: `FORM` untuk jawaban screening, sisanya id attempt tiap test. */
 const TAB_FORM = 'FORM';
@@ -314,34 +317,27 @@ export default function TinjauHasilTes({
   return (
     <>
       {/* ---------------------------------------------------------- KEPALA */}
-      <div className="shrink-0 border-b border-slate-100 px-4 pt-3">
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <h2 className={judulKecil}>Hasil psikotes</h2>
-            <p className="mt-0.5 flex flex-wrap items-center gap-2 font-semibold text-slate-900">
-              {hasil.nama}
-              {hasil.keputusan && keputusanLabel[hasil.keputusan] && (
-                <Pil {...keputusanLabel[hasil.keputusan]} />
-              )}
-            </p>
-            <p className="mt-0.5 text-xs text-slate-500">
-              {[hasil.posisi, hasil.email].filter(Boolean).join(' · ') || '—'}
+      {/* Kepala baku pop-up (mockup Oktober 2026): judulnya NAMA orangnya. */}
+      <KepalaModal
+        judul={hasil.nama}
+        tutup={tutup}
+        keterangan={
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>
+              Hasil psikotes · {[hasil.posisi, hasil.email].filter(Boolean).join(' · ') || '—'}
               {hasil.selesaiPada && ` · selesai ${waktuWib(hasil.selesaiPada)}`}
-            </p>
-          </div>
-          <button
-            onClick={tutup}
-            aria-label="Tutup"
-            className="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-sm leading-none text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
-          >
-            ✕
-          </button>
-        </div>
-
+            </span>
+            {hasil.keputusan && keputusanLabel[hasil.keputusan] && (
+              <Pil {...keputusanLabel[hasil.keputusan]} />
+            )}
+          </span>
+        }
+      >
         {/* Bilah filter. Komponen yang sama dengan sub-tab Dokumen & Form —
             bilah tab yang ditulis ulang tiap layar suatu hari ada satu yang
-            beda sendiri. */}
-        <div className="mt-2">
+            beda sendiri. Menempel di dasar kepala, garisnya menggantikan garis
+            kepala. */}
+        <div className="-mb-5 mt-3">
           <BilahTab
             label="Bagian hasil"
             butir={butirTab}
@@ -352,13 +348,13 @@ export default function TinjauHasilTes({
             onPilih={(k) => setTab(k)}
           />
         </div>
-      </div>
+      </KepalaModal>
 
       {/* -------------------------------------------------- ISI YANG BERGULIR */}
-      <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50/50 px-4 py-3">
+      <div className="min-h-0 flex-1 overflow-y-auto bg-zinc-50 px-6 py-5">
         {tab === TAB_FORM || tab === TAB_UJIAN ? (
           jawabanError ? (
-            <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
               {jawabanError}
             </p>
           ) : jawaban[tab] ? (
@@ -367,14 +363,14 @@ export default function TinjauHasilTes({
             // sekaligus, dan tanpa saringan keduanya tertumpuk di satu tab.
             <IsiJawabanScreening baris={jawaban[tab]} bagian={tab === TAB_UJIAN ? 'UJIAN' : 'FORM'} />
           ) : memuat === tab ? (
-            <p className="py-8 text-center text-sm text-slate-500">Membaca jawabannya…</p>
+            <p className="py-8 text-center text-isi text-zinc-500">Membaca jawabannya…</p>
           ) : (
             // Keadaan ketiga, dan sengaja dibedakan: bukan sedang dibaca, bukan
             // gagal, tapi juga tidak ada isinya. Kalau disatukan dengan yang
             // pertama, jendelanya berbunyi "Membaca jawabannya…" selamanya —
             // persis kekeliruan yang baru saja diperbaiki, dan tidak ada yang
             // bisa membedakannya dari sambungan yang lambat.
-            <p className="py-8 text-center text-sm text-slate-400">
+            <p className="py-8 text-center text-isi text-zinc-400">
               Jawabannya belum bisa dibaca. Tutup jendelanya lalu buka lagi.
             </p>
           )
@@ -382,8 +378,8 @@ export default function TinjauHasilTes({
           <div className="space-y-3">
             {tesAktif.peringatan.length > 0 && (
               <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
-                <p className="text-xs font-semibold text-amber-900">Perlu diperhatikan</p>
-                <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-amber-800">
+                <p className="text-meta font-semibold text-amber-900">Perlu diperhatikan</p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-5 text-meta text-amber-800">
                   {tesAktif.peringatan.map((w, i) => (
                     <li key={i}>{w}</li>
                   ))}
@@ -395,9 +391,9 @@ export default function TinjauHasilTes({
               <>
                 <ProfilHasil tes={tesAktif} />
                 {bacaDeskripsiKepribadian(tesAktif.summary) && (
-                  <section className="rounded-xl border border-slate-200 bg-white p-4">
+                  <section className="rounded-xl border border-zinc-200 bg-white p-4">
                     <h3 className={judulKecil}>Deskripsi kepribadian</h3>
-                    <p className="mt-1.5 text-sm leading-relaxed text-slate-800">
+                    <p className="mt-1.5 text-isi leading-relaxed text-zinc-800">
                       {bacaDeskripsiKepribadian(tesAktif.summary)}
                     </p>
                   </section>
@@ -407,7 +403,7 @@ export default function TinjauHasilTes({
               // Kenapa angkanya belum ada dibedakan dari "sudah ada tapi
               // kosong" — yang pertama bisa diperbaiki dengan menghitung ulang,
               // yang kedua berarti datanya memang tidak lengkap.
-              <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+              <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-isi text-amber-800">
                 {tesAktif.statusHasil === 'CALCULATION_FAILED'
                   ? 'Perhitungannya gagal. Buka halaman sesinya lalu tekan “Hitung ulang”.'
                   : tesAktif.statusHasil === 'PENDING_CALCULATION'
@@ -421,7 +417,7 @@ export default function TinjauHasilTes({
             {/* Kalimat ipsatif ditempel di test yang bersangkutan, bukan satu
                 kali untuk seluruh jendela: dengan tab, yang satu kali itu
                 hanya terbaca di tab tempat ia kebetulan diletakkan. */}
-            <p className="text-xs text-slate-400">
+            <p className="text-meta text-zinc-400">
               {tesAktif.bolehDibandingkan
                 ? 'IQ berasal dari tabel konversi, jadi angka ini BOLEH dibandingkan antar kandidat.'
                 : 'Skor test ini bersifat ipsatif — bermakna sebagai perbandingan antar dimensi pada diri kandidat ini, bukan dengan kandidat lain.' +
@@ -429,7 +425,7 @@ export default function TinjauHasilTes({
             </p>
           </div>
         ) : (
-          <p className="py-8 text-center text-sm text-slate-400">
+          <p className="py-8 text-center text-isi text-zinc-400">
             Sesi ini tidak punya test maupun jawaban form yang bisa ditinjau.
           </p>
         )}
@@ -455,21 +451,21 @@ export default function TinjauHasilTes({
         * dipakai. Yang dilarang di tahap itu mengubah nasib orangnya, bukan
         * mengirimkan bacaan.
         */}
-      <div className="shrink-0 border-t border-slate-200 bg-white px-4 py-2">
+      <div className="shrink-0 border-t border-zinc-100 bg-white px-6 py-2.5">
         <button
           onClick={() => setKirimTerbuka((v) => !v)}
           aria-expanded={kirimTerbuka}
-          className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+          className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-isi font-medium text-zinc-700 transition hover:bg-zinc-50"
         >
           <span>Kirim hasil ke user departemen pengguna</span>
-          <span className="text-xs text-slate-400">{kirimTerbuka ? 'Tutup ▲' : 'Buka ▼'}</span>
+          <span className="text-meta text-zinc-400">{kirimTerbuka ? 'Tutup ▲' : 'Buka ▼'}</span>
         </button>
         {/* Panelnya dibatasi tingginya dan bergulir sendiri: jendela ini sudah
             setinggi layar, dan panel yang tumbuh bebas akan mendorong tombol
             keputusan keluar layar — persis hal yang `tinggiTetap` hendak
             cegah. */}
         {kirimTerbuka && (
-          <div className="mt-1 max-h-64 overflow-y-auto rounded-lg bg-slate-50/70 p-3">
+          <div className="mt-1 max-h-64 overflow-y-auto rounded-lg bg-zinc-50/70 p-3">
             <PanelKirimUser sessionId={hasil.sesiId} />
           </div>
         )}
@@ -482,8 +478,8 @@ export default function TinjauHasilTes({
           tombolnya cuma hilang, yang membuka jendela ini dari tab Offering akan
           mengira jendelanya belum termuat penuh. */}
       {bacaSaja ? (
-        <div className="shrink-0 border-t border-slate-200 bg-slate-50/70 px-4 py-3">
-          <p className="text-xs text-slate-500">
+        <div className="shrink-0 border-t border-zinc-100 bg-zinc-50 px-6 py-4">
+          <p className="text-meta text-zinc-500">
             {hasil.keputusan && keputusanLabel[hasil.keputusan] && (
               <>
                 Sudah diputuskan <strong>{keputusanLabel[hasil.keputusan].text}</strong> pada{' '}
@@ -495,21 +491,21 @@ export default function TinjauHasilTes({
             tab Psikotes atau Tes teknis. Kalau memang harus dicabut, buka halaman sesinya.
           </p>
           {hasil.catatanKeputusan && (
-            <p className="mt-1 text-xs text-slate-600">
+            <p className="mt-1 text-meta text-zinc-600">
               Catatan waktu itu: {hasil.catatanKeputusan}
             </p>
           )}
         </div>
       ) : (
-      <div className="shrink-0 border-t border-slate-200 bg-slate-50/70 px-4 py-3">
+      <div className="shrink-0 border-t border-zinc-100 bg-zinc-50 px-6 py-4">
         {error && (
-          <p className="mb-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <p className="mb-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
             {error}
           </p>
         )}
 
         {hasil.keputusan && (
-          <p className="mb-2 text-xs text-slate-500">
+          <p className="mb-2 text-meta text-zinc-500">
             Sudah diputuskan {waktuWib(hasil.diputuskanPada)}
             {hasil.diputuskanOleh && ` oleh ${hasil.diputuskanOleh}`}. Menekan tombol lain akan
             menggantinya.
@@ -519,10 +515,10 @@ export default function TinjauHasilTes({
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-[16rem] flex-1">
             <label
-              className="mb-0.5 block text-xs font-medium text-slate-700"
+              className="mb-0.5 block text-meta font-medium text-zinc-700"
               htmlFor="catatan-hasil"
             >
-              Catatan <span className="font-normal text-slate-500">(wajib kalau tidak lolos)</span>
+              Catatan <span className="font-normal text-zinc-500">(wajib kalau tidak lolos)</span>
             </label>
             <input
               id="catatan-hasil"
@@ -530,7 +526,7 @@ export default function TinjauHasilTes({
               onChange={(e) => setCatatan(e.target.value)}
               placeholder="mis. IQ di bawah kebutuhan posisi, atau ketelitian rendah untuk pekerjaan data"
               maxLength={2000}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300"
+              className={`${KELAS_ISIAN} w-full`}
             />
           </div>
 
@@ -538,28 +534,28 @@ export default function TinjauHasilTes({
             <button
               onClick={() => mintaPutuskan('REJECTED')}
               disabled={sibuk}
-              className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
+              className={kelasTombol('bahaya', 'sedang')}
             >
               Tidak lolos
             </button>
             <button
               onClick={() => putuskan('RESERVE')}
               disabled={sibuk}
-              className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-700 disabled:opacity-50"
+              className={kelasTombol('cadangan', 'sedang')}
             >
               Cadangan
             </button>
             <button
               onClick={() => putuskan('INTERVIEW')}
               disabled={sibuk}
-              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+              className={kelasTombol('utama', 'sedang')}
             >
               Lolos, lanjut interview
             </button>
           </div>
         </div>
 
-        <p className="mt-1.5 text-xs text-slate-500">
+        <p className="mt-1.5 text-meta text-zinc-500">
           Catatan ini <strong>tidak ikut dikirim ke kandidat</strong>. “Tidak lolos”{' '}
           <strong>mengirim surat penolakan</strong> ke alamat emailnya; dua tombol lain tidak
           mengirim apa pun.

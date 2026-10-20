@@ -159,28 +159,28 @@ export function TahapanPanel(p: TahapanProps) {
   const gajiAngka = offerSalary.replace(/\D/g, '');
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-5">
+    <section className="rounded-lg border border-zinc-200 bg-white p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="font-semibold">Tahap setelah interview</h2>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-zinc-500">
             Hasil wawancara, penawaran kerja, dan masuk kerja.
           </p>
         </div>
         {p.diperbaruiOleh && (
-          <p className="text-xs text-slate-400">Terakhir diperbarui {p.diperbaruiOleh}</p>
+          <p className="text-xs text-zinc-400">Terakhir diperbarui {p.diperbaruiOleh}</p>
         )}
       </div>
 
       {/* Kalimat ini menentukan apakah tombol ditekan dengan tenang. Tanpa itu,
           orang wajar mengira "Penawaran dikirim" berarti aplikasinya mengirim. */}
-      <p className="mt-3 rounded border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+      <p className="mt-3 rounded border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-600">
         <strong>Aplikasi tidak mengirim surat apa pun dari bagian ini.</strong> Penawaran kerja
         disusun dan dirundingkan di luar sistem — yang dicatat di sini hanya kejadiannya, supaya
         lamanya proses dan alasan penolakan bisa ditinjau nanti.
       </p>
 
-      {error && <p className="mt-3 rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {error && <p className="mt-3 rounded bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
 
       {/* ============ 1. HASIL WAWANCARA ============ */}
       <Blok
@@ -218,7 +218,7 @@ export function TahapanPanel(p: TahapanProps) {
                   className={`flex cursor-pointer gap-3 rounded-lg border p-3 transition ${
                     hasil === h.key
                       ? 'border-brand-600 bg-brand-50'
-                      : 'border-slate-200 hover:border-slate-300'
+                      : 'border-zinc-200 hover:border-zinc-300'
                   }`}
                 >
                   <input
@@ -229,14 +229,14 @@ export function TahapanPanel(p: TahapanProps) {
                     className="mt-0.5 h-4 w-4 accent-brand-600"
                   />
                   <span>
-                    <span className="block text-sm font-medium text-slate-800">{h.label}</span>
-                    <span className="block text-xs text-slate-500">{h.keterangan}</span>
+                    <span className="block text-sm font-medium text-zinc-800">{h.label}</span>
+                    <span className="block text-xs text-zinc-500">{h.keterangan}</span>
                   </span>
                 </label>
               ))}
             </fieldset>
 
-            <label className="mt-4 mb-1 block text-sm font-medium text-slate-700" htmlFor="catatan-wawancara">
+            <label className="mt-4 mb-1 block text-sm font-medium text-zinc-700" htmlFor="catatan-wawancara">
               Catatan pewawancara {hasil === 'FAILED' && <span className="text-status-critical">*</span>}
             </label>
             <textarea
@@ -245,9 +245,9 @@ export function TahapanPanel(p: TahapanProps) {
               onChange={(e) => setHasilCatatan(e.target.value)}
               rows={3}
               placeholder="Apa yang menonjol, apa yang jadi pertimbangan. Ini yang dibaca ulang kalau ada yang bertanya berbulan-bulan kemudian."
-              className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+              className="w-full rounded border border-zinc-300 px-3 py-2 text-sm"
             />
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-zinc-400">
               Catatan ini tidak pernah dikirim ke kandidat.
             </p>
 
@@ -314,14 +314,14 @@ export function TahapanPanel(p: TahapanProps) {
             />
           ) : (
             <>
-              <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="status-penawaran">
+              <label className="mb-1 block text-sm font-medium text-zinc-700" htmlFor="status-penawaran">
                 Status penawaran
               </label>
               <select
                 id="status-penawaran"
                 value={offerStatus ?? ''}
                 onChange={(e) => setOfferStatus((e.target.value || null) as OfferStatus | null)}
-                className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm sm:max-w-xs"
+                className="w-full rounded border border-zinc-300 bg-white px-3 py-2 text-sm sm:max-w-xs"
               >
                 <option value="">— pilih —</option>
                 {STATUS_PENAWARAN.map((s) => (
@@ -333,7 +333,7 @@ export function TahapanPanel(p: TahapanProps) {
 
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="posisi-penawaran">
+                  <label className="mb-1 block text-sm font-medium text-zinc-700" htmlFor="posisi-penawaran">
                     Posisi yang ditawarkan
                   </label>
                   <input
@@ -342,11 +342,11 @@ export function TahapanPanel(p: TahapanProps) {
                     onChange={(e) => setOfferPosition(e.target.value)}
                     maxLength={200}
                     placeholder="Kosongkan kalau sama dengan yang dilamar"
-                    className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+                    className="w-full rounded border border-zinc-300 px-3 py-2 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="gaji-penawaran">
+                  <label className="mb-1 block text-sm font-medium text-zinc-700" htmlFor="gaji-penawaran">
                     Gaji per bulan
                   </label>
                   <input
@@ -355,9 +355,9 @@ export function TahapanPanel(p: TahapanProps) {
                     value={offerSalary}
                     onChange={(e) => setOfferSalary(e.target.value)}
                     placeholder="mis. 6000000"
-                    className="w-full rounded border border-slate-300 px-3 py-2 text-sm tabular-nums"
+                    className="w-full rounded border border-zinc-300 px-3 py-2 text-sm tabular-nums"
                   />
-                  <p className="mt-1 text-xs text-slate-400">
+                  <p className="mt-1 text-xs text-zinc-400">
                     {gajiAngka
                       ? formatRupiah(Number(gajiAngka))
                       : 'Boleh dikosongkan kalau belum ada angkanya.'}
@@ -367,14 +367,14 @@ export function TahapanPanel(p: TahapanProps) {
 
               {offerStatus === 'DECLINED' && (
                 <div className="mt-3">
-                  <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="alasan-tolak">
+                  <label className="mb-1 block text-sm font-medium text-zinc-700" htmlFor="alasan-tolak">
                     Alasan kandidat menolak <span className="text-status-critical">*</span>
                   </label>
                   <select
                     id="alasan-tolak"
                     value={alasanTolak}
                     onChange={(e) => setAlasanTolak(e.target.value as OfferDeclineReason | '')}
-                    className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm sm:max-w-xs"
+                    className="w-full rounded border border-zinc-300 bg-white px-3 py-2 text-sm sm:max-w-xs"
                   >
                     <option value="">— pilih —</option>
                     {ALASAN_TOLAK.map((a) => (
@@ -385,14 +385,14 @@ export function TahapanPanel(p: TahapanProps) {
                   </select>
                   {/* Kenapa wajib: inilah satu-satunya bagian dari seluruh
                       catatan rekrutmen yang bisa mengubah keputusan perusahaan. */}
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-zinc-500">
                     Kalau separuh penolakan beralasan sama, itu temuan yang tidak akan muncul dari
                     data lain mana pun.
                   </p>
                 </div>
               )}
 
-              <label className="mt-3 mb-1 block text-sm font-medium text-slate-700" htmlFor="catatan-penawaran">
+              <label className="mt-3 mb-1 block text-sm font-medium text-zinc-700" htmlFor="catatan-penawaran">
                 Catatan
               </label>
               <textarea
@@ -400,7 +400,7 @@ export function TahapanPanel(p: TahapanProps) {
                 value={offerNote}
                 onChange={(e) => setOfferNote(e.target.value)}
                 rows={2}
-                className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded border border-zinc-300 px-3 py-2 text-sm"
               />
 
               <Tombol
@@ -459,7 +459,7 @@ export function TahapanPanel(p: TahapanProps) {
             />
           ) : (
             <>
-              <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="status-masuk">
+              <label className="mb-1 block text-sm font-medium text-zinc-700" htmlFor="status-masuk">
                 Status
               </label>
               <select
@@ -468,7 +468,7 @@ export function TahapanPanel(p: TahapanProps) {
                 onChange={(e) =>
                   setMasukStatus((e.target.value || null) as OnboardingStatus | null)
                 }
-                className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm sm:max-w-xs"
+                className="w-full rounded border border-zinc-300 bg-white px-3 py-2 text-sm sm:max-w-xs"
               >
                 <option value="">— pilih —</option>
                 {STATUS_ONBOARDING.map((s) => (
@@ -480,7 +480,7 @@ export function TahapanPanel(p: TahapanProps) {
 
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="rencana-masuk">
+                  <label className="mb-1 block text-sm font-medium text-zinc-700" htmlFor="rencana-masuk">
                     Rencana masuk{' '}
                     {masukStatus === 'SCHEDULED' && <span className="text-status-critical">*</span>}
                   </label>
@@ -489,11 +489,11 @@ export function TahapanPanel(p: TahapanProps) {
                     type="date"
                     value={rencanaMasuk}
                     onChange={(e) => setRencanaMasuk(e.target.value)}
-                    className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+                    className="w-full rounded border border-zinc-300 px-3 py-2 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="tanggal-masuk">
+                  <label className="mb-1 block text-sm font-medium text-zinc-700" htmlFor="tanggal-masuk">
                     Tanggal masuk sebenarnya{' '}
                     {masukStatus === 'JOINED' && <span className="text-status-critical">*</span>}
                   </label>
@@ -502,17 +502,17 @@ export function TahapanPanel(p: TahapanProps) {
                     type="date"
                     value={tanggalMasuk}
                     onChange={(e) => setTanggalMasuk(e.target.value)}
-                    className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+                    className="w-full rounded border border-zinc-300 px-3 py-2 text-sm"
                   />
                   {/* Dua tanggal, bukan satu: selisihnya yang menunjukkan berapa
                       sering hari pertama bergeser. */}
-                  <p className="mt-1 text-xs text-slate-400">
+                  <p className="mt-1 text-xs text-zinc-400">
                     Sengaja terpisah dari rencana — kalau bergeser, keduanya tetap terbaca.
                   </p>
                 </div>
               </div>
 
-              <label className="mt-3 mb-1 block text-sm font-medium text-slate-700" htmlFor="catatan-masuk">
+              <label className="mt-3 mb-1 block text-sm font-medium text-zinc-700" htmlFor="catatan-masuk">
                 Catatan
               </label>
               <textarea
@@ -520,7 +520,7 @@ export function TahapanPanel(p: TahapanProps) {
                 value={masukNote}
                 onChange={(e) => setMasukNote(e.target.value)}
                 rows={2}
-                className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded border border-zinc-300 px-3 py-2 text-sm"
               />
 
               <Tombol
@@ -563,14 +563,14 @@ export function TahapanPanel(p: TahapanProps) {
           dibiarkan hilang tanpa penjelasan — tombol yang tidak muncul terbaca
           sebagai aplikasi rusak. */}
       {!bolehPenawaran && (
-        <p className="mt-4 rounded border border-slate-200 bg-slate-50 p-3 text-xs text-slate-500">
+        <p className="mt-4 rounded border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-500">
           {p.hasil
             ? 'Tahap penawaran hanya untuk kandidat yang hasil wawancaranya “lolos”.'
             : 'Catat hasil wawancara dulu — tahap penawaran muncul setelahnya.'}
         </p>
       )}
       {bolehPenawaran && !bolehMasuk && (
-        <p className="mt-4 rounded border border-slate-200 bg-slate-50 p-3 text-xs text-slate-500">
+        <p className="mt-4 rounded border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-500">
           {p.offerStatus
             ? 'Catatan masuk kerja hanya untuk penawaran yang sudah diterima kandidat.'
             : 'Catat penawaran dulu — tahap masuk kerja muncul setelah penawarannya diterima.'}
@@ -593,12 +593,12 @@ function Blok({
   children: React.ReactNode;
 }) {
   return (
-    <div className="mt-4 rounded-lg border border-slate-200 p-4">
+    <div className="mt-4 rounded-lg border border-zinc-200 p-4">
       <div className="mb-3 flex flex-wrap items-center gap-2.5">
-        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-xs font-semibold text-zinc-600">
           {nomor}
         </span>
-        <h3 className="text-sm font-semibold text-slate-800">{judul}</h3>
+        <h3 className="text-sm font-semibold text-zinc-800">{judul}</h3>
         {lencana}
       </div>
       {children}
@@ -620,21 +620,21 @@ function Ringkasan({
   busy: string | null;
 }) {
   return (
-    <div className="rounded border border-slate-200 bg-slate-50 p-4">
+    <div className="rounded border border-zinc-200 bg-zinc-50 p-4">
       <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
         {baris
           .filter(([, nilai]) => nilai)
           .map(([label, nilai]) => (
             <div key={label}>
-              <dt className="text-xs text-slate-500">{label}</dt>
-              <dd className="font-medium text-slate-800">{nilai}</dd>
+              <dt className="text-xs text-zinc-500">{label}</dt>
+              <dd className="font-medium text-zinc-800">{nilai}</dd>
             </div>
           ))}
       </dl>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button
           onClick={onUbah}
-          className="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm"
+          className="rounded border border-zinc-300 bg-white px-3 py-1.5 text-sm"
         >
           Ubah
         </button>
@@ -642,12 +642,12 @@ function Ringkasan({
           <button
             onClick={onHapus}
             disabled={Boolean(busy)}
-            className="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-600 disabled:opacity-50"
+            className="rounded border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-600 disabled:opacity-50"
           >
             Hapus catatan
           </button>
         )}
-        {hapusTerkunci && <span className="text-xs text-slate-400">{hapusTerkunci}</span>}
+        {hapusTerkunci && <span className="text-xs text-zinc-400">{hapusTerkunci}</span>}
       </div>
     </div>
   );
@@ -674,7 +674,7 @@ function Tombol({
         {busy ? 'Menyimpan…' : 'Simpan'}
       </button>
       {batal && (
-        <button onClick={batal} className="rounded border border-slate-300 px-3 py-2 text-sm">
+        <button onClick={batal} className="rounded border border-zinc-300 px-3 py-2 text-sm">
           Batal
         </button>
       )}

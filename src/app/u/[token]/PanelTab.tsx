@@ -40,7 +40,7 @@ export function PanelTab({ butir }: { butir: ButirHasil[] }) {
 
   return (
     <div className="mt-4">
-      <div className="rounded-t-xl border border-b-0 border-slate-200 bg-white px-2">
+      <div className="rounded-t-xl border border-b-0 border-zinc-200 bg-white px-2">
         <BilahTab
           butir={butir.map((b) => ({ kunci: b.kunci, teks: b.teks }))}
           aktif={aktif}

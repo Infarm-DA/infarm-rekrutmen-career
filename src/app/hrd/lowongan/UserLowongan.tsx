@@ -36,7 +36,7 @@ export type UserLowonganBaris = {
 };
 
 const kotak =
-  'w-full rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none transition focus:border-brand-600';
+  'w-full rounded-lg border border-zinc-300 px-3 py-2 text-xs outline-none transition focus:border-brand-600';
 
 export function UserLowongan({
   lowonganId,
@@ -90,10 +90,10 @@ export function UserLowongan({
 
   return (
     <div>
-      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+      <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
         User departemen pengguna
       </p>
-      <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+      <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
         Yang berhak menerima hasil tes kandidat lowongan ini, lewat tautan tanpa login. Hasilnya
         dikirim dari tab Psikotes atau Tes teknis di Progress rekrutmen.
       </p>
@@ -101,12 +101,12 @@ export function UserLowongan({
           menyimpan bagian ini. Dua bagian yang tersimpan dengan cara berbeda di
           satu jendela adalah tempat paling mudah untuk mengira pekerjaan sudah
           tersimpan padahal belum. */}
-      <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
+      <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">
         Tersimpan langsung saat ditambahkan — tidak ikut tombol “Simpan rincian” di atas.
       </p>
 
       {users.length === 0 ? (
-        <p className="mt-2 rounded-lg border border-dashed border-slate-200 px-3 py-4 text-center text-[11px] text-slate-400">
+        <p className="mt-2 rounded-lg border border-dashed border-zinc-200 px-3 py-4 text-center text-[11px] text-zinc-400">
           Belum ada. Selama daftar ini kosong, hasil tes lowongan ini tidak bisa dikirim ke siapa
           pun.
         </p>
@@ -116,21 +116,21 @@ export function UserLowongan({
             <li
               key={u.id}
               className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 ${
-                u.aktif ? 'border-slate-200 bg-white' : 'border-slate-200 bg-slate-50'
+                u.aktif ? 'border-zinc-200 bg-white' : 'border-zinc-200 bg-zinc-50'
               }`}
             >
               <div className="min-w-0">
-                <p className={`truncate text-xs font-medium ${u.aktif ? 'text-slate-800' : 'text-slate-400'}`}>
+                <p className={`truncate text-xs font-medium ${u.aktif ? 'text-zinc-800' : 'text-zinc-400'}`}>
                   {u.nama}
-                  {u.peran && <span className="font-normal text-slate-400"> · {u.peran}</span>}
+                  {u.peran && <span className="font-normal text-zinc-400"> · {u.peran}</span>}
                 </p>
-                <p className="truncate text-[11px] text-slate-500">{u.email}</p>
+                <p className="truncate text-[11px] text-zinc-500">{u.email}</p>
               </div>
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void kirim({ action: 'USER_AKTIF', userId: u.id, aktif: !u.aktif })}
-                className="shrink-0 rounded-md border border-slate-300 bg-white px-2 py-1 text-[10px] font-medium text-slate-600 disabled:opacity-50"
+                className="shrink-0 rounded-md border border-zinc-300 bg-white px-2 py-1 text-[10px] font-medium text-zinc-600 disabled:opacity-50"
               >
                 {u.aktif ? 'Nonaktifkan' : 'Aktifkan lagi'}
               </button>

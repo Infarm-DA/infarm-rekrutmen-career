@@ -13,10 +13,21 @@
   color-scheme: only light;
 }
 
-/* brand-50 (#f5ffef) adalah warna latar yang ditetapkan perusahaan. Kartu di
-   atasnya tetap putih supaya batas antar bagian terbaca tanpa perlu garis. */
+/* brand-50 adalah warna latar yang ditetapkan perusahaan. Kartu di atasnya
+   tetap putih supaya batas antar bagian terbaca tanpa perlu garis. Teks dasar
+   Geist 14px (tabel 8.1 keputusan alur & UI Oktober 2026). */
 body {
-  @apply bg-brand-50 font-sans text-slate-900 antialiased;
+  @apply bg-brand-50 font-sans text-dasar text-tinta antialiased;
+}
+
+/* Judul di layar mana pun memakai Montserrat; ukurannya ditentukan tiap
+   layar. Ditaruh di base, bukan di tiap komponen, supaya judul yang ditulis
+   tanpa komponen bersama tidak tertinggal memakai Geist. */
+@layer base {
+  h1,
+  h2 {
+    @apply font-judul;
+  }
 }
 
 /**
@@ -31,7 +42,7 @@ body {
   }
 
   body {
-    background: #fff;
+    @apply bg-white;
   }
 
   /* Kartu satu test tidak boleh terpotong di tengah antar halaman. */

@@ -283,13 +283,13 @@ export default function KraepelinRunner({
     const latihan = fase === 'SIAP';
     return (
       <main className="mx-auto max-w-2xl p-6">
-        <div className="rounded-lg border border-slate-200 bg-white p-6">
+        <div className="rounded-lg border border-zinc-200 bg-white p-6">
           <h1 className="text-xl font-semibold">{testName}</h1>
 
           {latihan ? (
             <>
               {instructions && (
-                <p className="mt-4 whitespace-pre-line rounded bg-slate-50 p-4 text-sm text-slate-700">
+                <p className="mt-4 whitespace-pre-line rounded bg-zinc-50 p-4 text-sm text-zinc-700">
                   {instructions}
                 </p>
               )}
@@ -312,7 +312,7 @@ export default function KraepelinRunner({
             </div>
           )}
 
-          <ul className="mt-4 list-disc space-y-1 pl-5 text-sm text-slate-600">
+          <ul className="mt-4 list-disc space-y-1 pl-5 text-sm text-zinc-600">
             <li>Jumlahkan dua angka bersebelahan, ketik satuannya. 8 + 5 = 13, ketik 3.</li>
             <li>Dikerjakan dari bawah ke atas, mengikuti tanda di layar.</li>
             <li>Kolom berpindah sendiri tiap {tempoDetik} detik — tidak bisa kembali.</li>
@@ -334,10 +334,10 @@ export default function KraepelinRunner({
   if (fase === 'KIRIM') {
     return (
       <main className="mx-auto max-w-2xl p-6">
-        <div className="rounded-lg border border-slate-200 bg-white p-6 text-center">
+        <div className="rounded-lg border border-zinc-200 bg-white p-6 text-center">
           <p className="font-medium">Mengirim jawaban…</p>
-          <p className="mt-1 text-sm text-slate-500">Jangan tutup halaman ini.</p>
-          {catatan && <p className="mt-4 rounded bg-red-50 p-3 text-sm text-red-700">{catatan}</p>}
+          <p className="mt-1 text-sm text-zinc-500">Jangan tutup halaman ini.</p>
+          {catatan && <p className="mt-4 rounded bg-rose-50 p-3 text-sm text-rose-700">{catatan}</p>}
         </div>
       </main>
     );
@@ -362,7 +362,7 @@ export default function KraepelinRunner({
               </>
             )}
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-zinc-500">
             <span className="tabular-nums">{posisi}</span> terisi
           </p>
         </div>
@@ -371,7 +371,7 @@ export default function KraepelinRunner({
             menarik mata dari kolomnya — dan pada test kecepatan, perjalanan
             mata ikut terhitung sebagai waktu kerja. */}
         <div
-          className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200"
+          className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-200"
           role="progressbar"
           aria-label="Sisa waktu kolom ini"
           aria-valuemin={0}
@@ -387,7 +387,7 @@ export default function KraepelinRunner({
 
       <KolomAngka angka={angkaAktif} jawaban={jawaban} posisi={posisi} />
 
-      <p className="mt-4 text-center text-xs text-slate-500">
+      <p className="mt-4 text-center text-xs text-zinc-500">
         Ketik satuan hasil penjumlahan. Kolom berpindah sendiri.
       </p>
 
@@ -438,7 +438,7 @@ function KolomAngka({
     baris.push(
       <div key={`a-${i}`} className="flex h-8 items-center justify-center">
         {ada ? (
-          <span className="font-mono text-2xl leading-none text-slate-900">{angka[i]}</span>
+          <span className="font-mono text-2xl leading-none text-zinc-900">{angka[i]}</span>
         ) : (
           <span className="sr-only">kosong</span>
         )}
@@ -465,7 +465,7 @@ function KolomAngka({
 
   return (
     <div
-      className="flex flex-1 items-center justify-center rounded-lg border border-slate-200 bg-white py-4"
+      className="flex flex-1 items-center justify-center rounded-lg border border-zinc-200 bg-white py-4"
       aria-live="off"
     >
       {/* Dibalik supaya indeks 0 berada di bawah. */}
@@ -510,7 +510,7 @@ function PeriksaKeyboard({ testName, onLanjut }: { testName: string; onLanjut: (
   if (layarSentuh !== true) {
     return (
       <main className="mx-auto max-w-2xl p-6">
-        <p className="text-sm text-slate-500">Menyiapkan…</p>
+        <p className="text-sm text-zinc-500">Menyiapkan…</p>
       </main>
     );
   }
@@ -529,7 +529,7 @@ function PeriksaKeyboard({ testName, onLanjut }: { testName: string; onLanjut: (
         <p className="mt-3 text-sm text-amber-900">
           Silakan buka link yang sama dari komputer atau laptop. Kemajuan Anda tidak hilang.
         </p>
-        <p className="mt-4 rounded border border-amber-300 bg-white p-3 text-xs text-slate-600">
+        <p className="mt-4 rounded border border-amber-300 bg-white p-3 text-xs text-zinc-600">
           Perangkat Anda sebenarnya punya keyboard fisik? Tekan tombol angka mana pun sekarang untuk
           melanjutkan.
         </p>

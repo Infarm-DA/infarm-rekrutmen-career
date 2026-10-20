@@ -43,9 +43,9 @@ export const dynamic = 'force-dynamic';
 function Pesan({ judul, children }: { judul: string; children: React.ReactNode }) {
   return (
     <main className="mx-auto min-h-screen max-w-2xl p-6">
-      <div className="mt-10 rounded-xl border border-slate-200 bg-white p-6">
-        <h1 className="text-lg font-semibold text-slate-900">{judul}</h1>
-        <p className="mt-2 text-sm text-slate-600">{children}</p>
+      <div className="mt-10 rounded-xl border border-zinc-200 bg-white p-6">
+        <h1 className="text-lg font-semibold text-zinc-900">{judul}</h1>
+        <p className="mt-2 text-sm text-zinc-600">{children}</p>
       </div>
     </main>
   );
@@ -238,17 +238,17 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
                  dua kolom ia terjepit di separuh lebar. */
               <div className="space-y-3">
                 {ujian.map((q) => (
-                  <div key={q.id} className="rounded-xl border border-slate-200 bg-white p-4">
-                    <p className="text-xs font-semibold text-slate-500">{q.label}</p>
+                  <div key={q.id} className="rounded-xl border border-zinc-200 bg-white p-4">
+                    <p className="text-xs font-semibold text-zinc-500">{q.label}</p>
                     {q.nilai ? (
-                      <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-slate-800">
+                      <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-zinc-800">
                         {q.nilai}
                       </p>
                     ) : (
                       /* Kosong ditulis kosong. Mengarang isian orang tidak
                          pernah boleh, dan di sini pembacanya sedang menilai
                          orang itu. */
-                      <p className="mt-1.5 text-sm italic text-slate-400">tidak dijawab</p>
+                      <p className="mt-1.5 text-sm italic text-zinc-400">tidak dijawab</p>
                     )}
                   </div>
                 ))}
@@ -261,12 +261,12 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
 
   return (
     <main className="mx-auto min-h-screen max-w-5xl p-4 sm:p-6">
-      <header className="rounded-xl border border-slate-200 bg-white p-5">
-        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+      <header className="rounded-xl border border-zinc-200 bg-white p-5">
+        <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
           Hasil tes kandidat · Infarm
         </p>
-        <h1 className="mt-1 text-xl font-semibold text-slate-900">{namaKandidat}</h1>
-        <p className="mt-0.5 text-sm text-slate-600">
+        <h1 className="mt-1 text-xl font-semibold text-zinc-900">{namaKandidat}</h1>
+        <p className="mt-0.5 text-sm text-zinc-600">
           {posisi ?? 'Posisi belum dicatat'} · untuk {tautan.nama}
         </p>
       </header>
@@ -297,7 +297,7 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
         */}
 
       {butir.length === 0 ? (
-        <p className="mt-4 rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">
+        <p className="mt-4 rounded-xl border border-zinc-200 bg-white p-5 text-sm text-zinc-600">
           Belum ada hasil yang bisa ditampilkan. Kalau kandidatnya baru saja mengerjakan tes,
           hasilnya menyusul — tautan ini akan menampilkannya sendiri tanpa perlu tautan baru.
         </p>
@@ -305,7 +305,7 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
         <PanelTab butir={butir} />
       )}
 
-      <footer className="mt-8 border-t border-slate-200 pt-4 text-xs leading-relaxed text-slate-500">
+      <footer className="mt-8 border-t border-zinc-200 pt-4 text-xs leading-relaxed text-zinc-500">
         <p>
           Halaman ini berisi data pribadi pelamar dan khusus untuk {tautan.nama}. Mohon tidak
           diteruskan kepada orang lain.

@@ -120,9 +120,9 @@ export function InterviewPanel({
   }
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-5">
+    <section className="rounded-lg border border-zinc-200 bg-white p-5">
       <h2 className="font-semibold">Jadwal interview</h2>
-      <p className="mt-1 text-sm text-slate-500">
+      <p className="mt-1 text-sm text-zinc-500">
         Undangannya dikirim ke kandidat sebagai email berisi jadwal. Kalau kandidat memakai Gmail,
         jadwalnya bisa langsung ditambahkan ke Google Calendar lewat tombol di dalam surat itu.
       </p>
@@ -178,23 +178,23 @@ export function InterviewPanel({
       )}
 
       {jadwal && !ubah && (
-        <div className="mt-4 rounded border border-slate-200 bg-slate-50 p-4">
+        <div className="mt-4 rounded border border-zinc-200 bg-zinc-50 p-4">
           <p className="font-medium">{jadwal.mulaiTeks}</p>
-          <dl className="mt-2 space-y-1 text-sm text-slate-600">
+          <dl className="mt-2 space-y-1 text-sm text-zinc-600">
             <Baris label="Perkiraan" nilai={`${jadwal.menit} menit`} />
             <Baris label="Tempat" nilai={jadwal.lokasi} />
             <Baris label="Pewawancara" nilai={jadwal.pewawancara} />
             <Baris label="Diundang juga" nilai={jadwal.tamu.join(', ') || null} />
             <Baris label="Catatan" nilai={jadwal.catatan} />
           </dl>
-          <p className="mt-2 text-xs text-slate-400">
+          <p className="mt-2 text-xs text-zinc-400">
             {jadwal.terkirimPada
               ? `Undangan terkirim ${jadwal.terkirimPada}.`
               : 'Undangan belum pernah terkirim.'}
           </p>
           <button
             onClick={() => setUbah(true)}
-            className="mt-3 rounded border border-slate-300 bg-white px-3 py-1.5 text-sm"
+            className="mt-3 rounded border border-zinc-300 bg-white px-3 py-1.5 text-sm"
           >
             Ubah jadwal
           </button>
@@ -205,7 +205,7 @@ export function InterviewPanel({
         <div className="mt-4 space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="mulai">
+              <label className="mb-1 block text-sm font-medium text-zinc-700" htmlFor="mulai">
                 Tanggal &amp; jam <span className="text-status-critical">*</span>
               </label>
               {/* Tanggal & jam dipisah — lihat catatan di `PilihJam`. */}
@@ -219,7 +219,7 @@ export function InterviewPanel({
                       e.target.value ? `${e.target.value}T${mulai.slice(11, 16) || '09:00'}` : '',
                     )
                   }
-                  className="rounded border border-slate-300 px-3 py-2 text-sm"
+                  className="rounded border border-zinc-300 px-3 py-2 text-sm"
                 />
                 <PilihJam
                   nilai={mulai.slice(11, 16)}
@@ -228,18 +228,18 @@ export function InterviewPanel({
                   }
                 />
               </div>
-              <p className="mt-1 text-xs text-slate-400">Waktu Indonesia Barat (WIB), 24 jam.</p>
+              <p className="mt-1 text-xs text-zinc-400">Waktu Indonesia Barat (WIB), 24 jam.</p>
             </div>
 
             <div>
-              <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="menit">
+              <label className="mb-1 block text-sm font-medium text-zinc-700" htmlFor="menit">
                 Perkiraan lama
               </label>
               <select
                 id="menit"
                 value={menit}
                 onChange={(e) => setMenit(Number(e.target.value))}
-                className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm"
+                className="w-full rounded border border-zinc-300 bg-white px-3 py-2 text-sm"
               >
                 {DURASI.map((d) => (
                   <option key={d} value={d}>
@@ -251,7 +251,7 @@ export function InterviewPanel({
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="lokasi">
+            <label className="mb-1 block text-sm font-medium text-zinc-700" htmlFor="lokasi">
               Tempat atau tautan rapat
             </label>
             <input
@@ -259,9 +259,9 @@ export function InterviewPanel({
               value={lokasi}
               onChange={(e) => setLokasi(e.target.value)}
               placeholder="Kantor Infarm, atau tempelkan tautan Google Meet / Zoom"
-              className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+              className="w-full rounded border border-zinc-300 px-3 py-2 text-sm"
             />
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-zinc-400">
               Aplikasi tidak membuat tautan rapat sendiri — buat dulu di Google Meet atau Zoom, lalu
               tempelkan di sini.
             </p>
@@ -270,7 +270,7 @@ export function InterviewPanel({
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label
-                className="mb-1 block text-sm font-medium text-slate-700"
+                className="mb-1 block text-sm font-medium text-zinc-700"
                 htmlFor="pewawancara"
               >
                 Nama pewawancara
@@ -280,13 +280,13 @@ export function InterviewPanel({
                 value={pewawancara}
                 onChange={(e) => setPewawancara(e.target.value)}
                 placeholder="mis. Ibu Sinta, Manajer Operasional"
-                className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded border border-zinc-300 px-3 py-2 text-sm"
               />
-              <p className="mt-1 text-xs text-slate-400">Muncul di surat supaya kandidat tahu akan bertemu siapa.</p>
+              <p className="mt-1 text-xs text-zinc-400">Muncul di surat supaya kandidat tahu akan bertemu siapa.</p>
             </div>
 
             <div>
-              <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="tamu">
+              <label className="mb-1 block text-sm font-medium text-zinc-700" htmlFor="tamu">
                 Email pewawancara
               </label>
               <input
@@ -294,14 +294,14 @@ export function InterviewPanel({
                 value={tamu}
                 onChange={(e) => setTamu(e.target.value)}
                 placeholder="pisahkan dengan koma"
-                className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded border border-zinc-300 px-3 py-2 text-sm"
               />
               {tamuSalah.length > 0 ? (
-                <p className="mt-1 text-xs text-red-600">
+                <p className="mt-1 text-xs text-rose-600">
                   Bukan alamat email yang sah: {tamuSalah.join(', ')}
                 </p>
               ) : (
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-1 text-xs text-zinc-400">
                   Ikut menerima undangan yang sama, jadi jadwalnya masuk ke kalender mereka juga.
                 </p>
               )}
@@ -309,7 +309,7 @@ export function InterviewPanel({
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="catatan">
+            <label className="mb-1 block text-sm font-medium text-zinc-700" htmlFor="catatan">
               Catatan untuk kandidat
             </label>
             <textarea
@@ -318,15 +318,15 @@ export function InterviewPanel({
               onChange={(e) => setCatatan(e.target.value)}
               rows={3}
               placeholder="mis. mohon membawa fotokopi ijazah, dan hadir 15 menit lebih awal."
-              className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+              className="w-full rounded border border-zinc-300 px-3 py-2 text-sm"
             />
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-zinc-400">
               Ikut terbaca di kalender kandidat, jadi tulis yang memang boleh dilihat orang lain
               kalau layarnya sedang terbuka.
             </p>
           </div>
 
-          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 p-3">
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-zinc-200 p-3">
             <input
               type="checkbox"
               checked={kirim}
@@ -334,10 +334,10 @@ export function InterviewPanel({
               className="mt-0.5 h-4 w-4 accent-brand-600"
             />
             <span>
-              <span className="block text-sm font-medium text-slate-800">
+              <span className="block text-sm font-medium text-zinc-800">
                 Kirim undangan sekarang
               </span>
-              <span className="block text-xs text-slate-500">
+              <span className="block text-xs text-zinc-500">
                 {tujuan
                   ? `Undangan dikirim ke ${tujuan}. Pemberitahuan terpisah dikirim ke pewawancara${daftarTamu.length ? ` (${daftarTamu.join(', ')})` : ''} dan kotak surat HRD — isinya berbeda, dan kandidat tidak melihat alamat mereka. Matikan kalau waktunya masih mungkin bergeser.`
                   : 'Kandidat tidak punya alamat email — jadwalnya hanya akan disimpan.'}
@@ -360,7 +360,7 @@ export function InterviewPanel({
             </p>
           )}
 
-          {error && <p className="rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+          {error && <p className="rounded bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
 
           <div className="flex flex-wrap gap-2">
             <button
@@ -391,7 +391,7 @@ export function InterviewPanel({
                   setTamu(jadwal.tamu.join(', '));
                   setError(null);
                 }}
-                className="rounded border border-slate-300 px-3 py-2 text-sm"
+                className="rounded border border-zinc-300 px-3 py-2 text-sm"
               >
                 Batal
               </button>
@@ -434,8 +434,8 @@ function Baris({ label, nilai }: { label: string; nilai: string | null }) {
   if (!nilai) return null;
   return (
     <div className="flex gap-2">
-      <dt className="w-28 shrink-0 text-slate-400">{label}</dt>
-      <dd className="text-slate-700">{nilai}</dd>
+      <dt className="w-28 shrink-0 text-zinc-400">{label}</dt>
+      <dd className="text-zinc-700">{nilai}</dd>
     </div>
   );
 }

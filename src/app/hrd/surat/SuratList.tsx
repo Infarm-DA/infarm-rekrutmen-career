@@ -92,14 +92,14 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
 
   return (
     <div className="mt-6 flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
         <div className="flex items-baseline gap-2">
-          <span className="text-2xl font-bold tabular-nums text-slate-800">{sisa}</span>
-          <span className="text-sm text-slate-500">surat menunggu</span>
+          <span className="text-2xl font-bold tabular-nums text-zinc-800">{sisa}</span>
+          <span className="text-sm text-zinc-500">surat menunggu</span>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-3">
           {antre && (
-            <span className="text-sm text-slate-500 tabular-nums">
+            <span className="text-sm text-zinc-500 tabular-nums">
               {antre.selesai} dari {antre.total}…
             </span>
           )}
@@ -113,7 +113,7 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
           <button
             onClick={() => router.refresh()}
             disabled={Boolean(antre)}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-600 transition hover:border-slate-400 disabled:opacity-50"
+            className="rounded-lg border border-zinc-300 px-3 py-2 text-sm font-semibold text-zinc-600 transition hover:border-zinc-400 disabled:opacity-50"
           >
             Muat ulang
           </button>
@@ -121,7 +121,7 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
       </div>
 
       {error && (
-        <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
           {error}
         </p>
       )}
@@ -133,18 +133,18 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
             <li
               key={b.id}
               className={`rounded-2xl border bg-white p-4 shadow-sm ${
-                h?.terkirim ? 'border-brand-300' : 'border-slate-200'
+                h?.terkirim ? 'border-brand-300' : 'border-zinc-200'
               }`}
             >
               <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-slate-800">
+                  <p className="font-semibold text-zinc-800">
                     {b.nama ?? b.tujuan}
                     {b.posisi && (
-                      <span className="ml-2 font-normal text-slate-500">· {b.posisi}</span>
+                      <span className="ml-2 font-normal text-zinc-500">· {b.posisi}</span>
                     )}
                   </p>
-                  <p className="mt-0.5 text-sm text-slate-500">
+                  <p className="mt-0.5 text-sm text-zinc-500">
                     {b.judulJenis} → <span className="break-all">{b.tujuan}</span>
                   </p>
                 </div>
@@ -153,7 +153,7 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
                   {b.testSessionId && (
                     <Link
                       href={`/hrd/sessions/${b.testSessionId}`}
-                      className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-brand-300 hover:text-brand-700"
+                      className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-brand-300 hover:text-brand-700"
                     >
                       Buka sesinya
                     </Link>
@@ -168,11 +168,11 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
                 </div>
               </div>
 
-              <p className="mt-2 text-xs text-slate-500">
+              <p className="mt-2 text-xs text-zinc-500">
                 Percobaan ke-{b.percobaan} · terakhir {b.terakhirDicoba}
               </p>
 
-              <p className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-600">
+              <p className="mt-2 rounded-lg border border-zinc-200 bg-zinc-50 p-2.5 text-xs text-zinc-600">
                 {b.sebab === 'BELUM_DIATUR'
                   ? 'Pengaturan pengiriman email belum diisi.'
                   : (b.alasan ?? 'Penyebabnya tidak tercatat.')}
@@ -204,7 +204,7 @@ export default function SuratList({ baris }: { baris: BarisSurat[] }) {
                         Link baru sudah terbit tapi suratnya tetap gagal. Salin sekarang — link ini
                         tidak akan ditampilkan lagi:
                       </p>
-                      <code className="mt-1 block break-all rounded border border-amber-300 bg-white p-2 text-[11px] text-slate-700">
+                      <code className="mt-1 block break-all rounded border border-amber-300 bg-white p-2 text-[11px] text-zinc-700">
                         {h.linkBaru}
                       </code>
                     </>

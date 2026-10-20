@@ -107,11 +107,11 @@ export default function CreateLinkPanel({
   }
 
   return (
-    <div className="w-full rounded-lg border border-slate-200 bg-white p-5">
+    <div className="w-full rounded-lg border border-zinc-200 bg-white p-5">
       <div className="mb-4 flex items-start justify-between gap-4">
         <div>
           <h2 className="font-semibold">Buat link kandidat</h2>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-zinc-500">
             Kandidat cukup membuka link ini — tidak perlu akun atau password.
           </p>
         </div>
@@ -121,7 +121,7 @@ export default function CreateLinkPanel({
             setResult(null);
             setError(null);
           }}
-          className="text-sm text-slate-500 underline"
+          className="text-sm text-zinc-500 underline"
         >
           Tutup
         </button>
@@ -138,7 +138,7 @@ export default function CreateLinkPanel({
                 readOnly
                 value={result.link}
                 onFocus={(e) => e.currentTarget.select()}
-                className="w-full rounded border border-slate-300 bg-white px-3 py-2 font-mono text-xs"
+                className="w-full rounded border border-zinc-300 bg-white px-3 py-2 font-mono text-xs"
               />
               <button
                 onClick={copy}
@@ -160,7 +160,7 @@ export default function CreateLinkPanel({
             </p>
           )}
 
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-zinc-500">
             Kalau link ini hilang sebelum dikirim, buat link baru — sistem sengaja tidak
             menyimpannya dalam bentuk yang bisa dibaca ulang, supaya bocornya isi database
             tidak cukup untuk membuka test siapa pun.
@@ -168,7 +168,7 @@ export default function CreateLinkPanel({
 
           <button
             onClick={() => setResult(null)}
-            className="rounded border border-slate-300 px-4 py-2 text-sm"
+            className="rounded border border-zinc-300 px-4 py-2 text-sm"
           >
             Buat link lagi
           </button>
@@ -176,7 +176,7 @@ export default function CreateLinkPanel({
       ) : (
         <form onSubmit={submit} className="space-y-4">
           <fieldset>
-            <legend className="mb-1 block text-sm font-medium text-slate-700">
+            <legend className="mb-1 block text-sm font-medium text-zinc-700">
               Test yang dikerjakan
             </legend>
             <div className="space-y-1">
@@ -190,7 +190,7 @@ export default function CreateLinkPanel({
                   />
                   <span>
                     {sebutanTesHrd(t.name, t.code)}{' '}
-                    <span className="text-slate-500">
+                    <span className="text-zinc-500">
                       ({Math.round(t.durationSeconds / 60)} menit)
                     </span>
                   </span>
@@ -198,7 +198,7 @@ export default function CreateLinkPanel({
               ))}
             </div>
             {selected.length > 1 && (
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-zinc-500">
                 Urutan pengerjaan mengikuti urutan daftar di atas.
               </p>
             )}
@@ -206,8 +206,8 @@ export default function CreateLinkPanel({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="email">
-                Email kandidat <span className="font-normal text-slate-400">(opsional)</span>
+              <label className="mb-1 block text-sm font-medium text-zinc-700" htmlFor="email">
+                Email kandidat <span className="font-normal text-zinc-400">(opsional)</span>
               </label>
               <input
                 id="email"
@@ -215,22 +215,22 @@ export default function CreateLinkPanel({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="kandidat@email.com"
-                className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded border border-zinc-300 px-3 py-2 text-sm"
               />
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-zinc-500">
                 Hanya sebagai penanda di daftar. Sistem tidak mengirim email.
               </p>
             </div>
 
             <div>
-              <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="days">
+              <label className="mb-1 block text-sm font-medium text-zinc-700" htmlFor="days">
                 Link berlaku
               </label>
               <select
                 id="days"
                 value={days}
                 onChange={(e) => setDays(Number(e.target.value))}
-                className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded border border-zinc-300 px-3 py-2 text-sm"
               >
                 <option value={1}>1 hari</option>
                 <option value={3}>3 hari</option>
@@ -238,7 +238,7 @@ export default function CreateLinkPanel({
                 <option value={14}>14 hari</option>
                 <option value={30}>30 hari</option>
               </select>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-zinc-500">
                 Lewat batas ini link tidak bisa dipakai lagi.
               </p>
             </div>
@@ -248,8 +248,8 @@ export default function CreateLinkPanel({
               Yang kandidat ketik adalah apa yang dia kira dilamarnya; yang
               dipakai menghitung laporan harus berasal dari HRD. */}
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="posisi-link">
-              Lowongan <span className="font-normal text-slate-400">(opsional)</span>
+            <label className="mb-1 block text-sm font-medium text-zinc-700" htmlFor="posisi-link">
+              Lowongan <span className="font-normal text-zinc-400">(opsional)</span>
             </label>
             <input
               id="posisi-link"
@@ -258,20 +258,20 @@ export default function CreateLinkPanel({
               onChange={(e) => setPosisi(e.target.value)}
               placeholder="mis. Data Analyst"
               maxLength={120}
-              className="w-full rounded border border-slate-300 px-3 py-2 text-sm sm:max-w-sm"
+              className="w-full rounded border border-zinc-300 px-3 py-2 text-sm sm:max-w-sm"
             />
             <datalist id="daftar-lowongan">
               {posisiTersedia.map((n) => (
                 <option key={n} value={n} />
               ))}
             </datalist>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-zinc-500">
               Pilih dari daftar kalau ada — ejaan yang seragam yang membuat laporan per lowongan
               bisa dipercaya. Lowongan baru boleh langsung diketik; aplikasi mencatatnya sendiri.
             </p>
           </div>
 
-          {error && <p className="rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+          {error && <p className="rounded bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
 
           <button
             type="submit"

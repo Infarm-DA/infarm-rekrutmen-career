@@ -1,3 +1,4 @@
+import { BRAND, PUTIH, ZINC } from '@/lib/warna';
 /**
  * Hasil PAPI Kostick: radar dua puluh faktor, lalu kartu per kelompok berisi
  * skor dan deskripsi hasil tiap faktor. Server component murni — SVG dirender
@@ -39,12 +40,12 @@ const CENTER = SIZE / 2;
 const RADIUS = 130;
 const LABEL_GAP = 22;
 
-const SERIES = '#00843b';
-const SERIES_MID = '#5eb86b';
-const SERIES_LIGHT = '#96d296';
-const GRID = '#e1e0d9';
-const AXIS = '#c3c2b7';
-const MUTED = '#898781';
+const SERIES = BRAND[600];
+const SERIES_MID = BRAND[400];
+const SERIES_LIGHT = BRAND[300];
+const GRID = ZINC[200];
+const AXIS = ZINC[300];
+const MUTED = ZINC[500];
 
 /**
  * Satu warna untuk semua batang.
@@ -89,9 +90,9 @@ export function PapiProfile({
        * urutan di dalam diri orang itu sendiri — dan pada skala 0–9 selisih satu
        * angka bisa memindahkan satu faktor dari daftar yang satu ke yang lain.
        */}
-      <section className="mx-auto w-fit rounded-lg border border-slate-200 bg-white p-5">
+      <section className="mx-auto w-fit rounded-lg border border-zinc-200 bg-white p-5">
         <h3 className="mb-1 text-sm font-semibold">Profil dua puluh faktor</h3>
-        <p className="mb-2 text-xs text-slate-500">
+        <p className="mb-2 text-xs text-zinc-500">
           {soalDijawab} dari {soalTotal} soal dijawab · skala 0–{maksimal}
           {soalDijawab !== soalTotal && ' — belum lengkap, periksa peringatan di atas'}
         </p>
@@ -103,12 +104,12 @@ export function PapiProfile({
         if (members.length === 0) return null;
 
         return (
-          <section key={group.name} className="rounded-lg border border-slate-200 bg-white p-5">
-            <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+          <section key={group.name} className="rounded-lg border border-zinc-200 bg-white p-5">
+            <h3 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
               {group.name}
             </h3>
             {group.description && (
-              <p className="mt-1 text-sm leading-relaxed text-slate-600">{group.description}</p>
+              <p className="mt-1 text-sm leading-relaxed text-zinc-600">{group.description}</p>
             )}
 
             <div className="mt-4 space-y-4">
@@ -127,39 +128,39 @@ function FactorCard({ factor: f }: { factor: PapiFactor }) {
   const share = f.maksimal > 0 ? (f.score / f.maksimal) * 100 : 0;
 
   return (
-    <article className="border-t border-slate-100 pt-4 first:border-0 first:pt-0">
+    <article className="border-t border-zinc-100 pt-4 first:border-0 first:pt-0">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h4 className="text-[15px] font-semibold">
-          {f.name} <span className="font-mono text-xs font-normal text-slate-400">{f.dimension}</span>
+          {f.name} <span className="font-mono text-xs font-normal text-zinc-400">{f.dimension}</span>
         </h4>
-        <p className="shrink-0 text-sm tabular-nums text-slate-600">
+        <p className="shrink-0 text-sm tabular-nums text-zinc-600">
           Skor {f.score} dari {f.maksimal}
           {f.categoryLabel && (
-            <span className="ml-2 rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+            <span className="ml-2 rounded bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-700">
               {f.categoryLabel}
             </span>
           )}
         </p>
       </div>
 
-      <div className="mt-2 h-2 w-full overflow-hidden rounded bg-slate-100">
+      <div className="mt-2 h-2 w-full overflow-hidden rounded bg-zinc-100">
         <div
           className="h-full rounded"
           style={{ width: `${share}%`, backgroundColor: fillFor() }}
         />
       </div>
 
-      {f.keterangan && <p className="mt-2 text-sm leading-relaxed text-slate-600">{f.keterangan}</p>}
+      {f.keterangan && <p className="mt-2 text-sm leading-relaxed text-zinc-600">{f.keterangan}</p>}
 
       {f.deskripsi.length > 0 && (
         <>
-          <p className="mt-3 text-xs font-medium uppercase tracking-wide text-slate-500">
+          <p className="mt-3 text-xs font-medium uppercase tracking-wide text-zinc-500">
             Deskripsi hasil
           </p>
-          <ul className="mt-1 space-y-1 text-sm text-slate-800">
+          <ul className="mt-1 space-y-1 text-sm text-zinc-800">
             {f.deskripsi.map((d, i) => (
               <li key={i} className="flex gap-2">
-                <span className="text-slate-300">•</span>
+                <span className="text-zinc-300">•</span>
                 <span>{d}</span>
               </li>
             ))}
@@ -208,15 +209,15 @@ function FactorCard({ factor: f }: { factor: PapiFactor }) {
 
 function Meaning({ title, items }: { title: string; items: string[] }) {
   return (
-    <div className="rounded bg-slate-50 p-3">
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{title}</p>
+    <div className="rounded bg-zinc-50 p-3">
+      <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">{title}</p>
       {items.length === 0 ? (
-        <p className="mt-1 text-xs text-slate-400">Belum diisi.</p>
+        <p className="mt-1 text-xs text-zinc-400">Belum diisi.</p>
       ) : (
-        <ul className="mt-1 space-y-1 text-sm text-slate-700">
+        <ul className="mt-1 space-y-1 text-sm text-zinc-700">
           {items.map((s, i) => (
             <li key={i} className="flex gap-2">
-              <span className="text-slate-300">•</span>
+              <span className="text-zinc-300">•</span>
               <span>{s}</span>
             </li>
           ))}
@@ -303,7 +304,7 @@ function RadarChart({ factors, maksimal }: { factors: PapiFactor[]; maksimal: nu
             cy={p.y}
             r="3.5"
             fill={SERIES}
-            stroke="#ffffff"
+            stroke={PUTIH}
             strokeWidth="1.5"
           >
             <title>{`${f.name} (${f.dimension}): ${f.score} dari ${maksimal}`}</title>

@@ -1,3 +1,5 @@
+import { Lencana } from './Lencana';
+
 /**
  * Potongan tampilan yang dipakai berulang di seluruh dashboard HRD.
  *
@@ -10,7 +12,7 @@
  */
 
 /** Kelas sel tabel. Dipakai lewat konstanta supaya jaraknya tidak menyimpang. */
-export const selKepala = 'px-5 py-3 font-bold';
+export const selKepala = 'px-5 py-2.5 font-semibold';
 export const selIsi = 'px-5 py-4';
 
 /** Kartu putih bersudut membulat — bungkus baku untuk tabel dan daftar. */
@@ -23,7 +25,7 @@ export function Panel({
 }) {
   return (
     <div
-      className={`overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm ${className}`}
+      className={`overflow-hidden rounded-xl border border-zinc-100 bg-white shadow-kartu ${className}`}
     >
       {children}
     </div>
@@ -49,11 +51,11 @@ export function PanelHead({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-slate-50/70 px-5 py-4">
+    <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-100 bg-zinc-50 px-5 py-3.5">
       <div className="flex items-center gap-2.5">
-        <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{judul}</h2>
+        <h2 className="font-sans text-label font-semibold uppercase tracking-label text-soil">{judul}</h2>
         {hitung && (
-          <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-200">
+          <span className="rounded-full bg-zinc-100 px-[7px] text-label font-semibold text-zinc-600">
             {hitung}
           </span>
         )}
@@ -65,21 +67,22 @@ export function PanelHead({
   );
 }
 
-/** Baris kepala tabel — huruf kecil, tebal, renggang. */
+/** Baris kepala tabel — HURUF BESAR abu, renggang (mockup Oktober 2026). */
 export function TableHead({ children }: { children: React.ReactNode }) {
   return (
-    <thead className="border-b border-slate-200 bg-white text-left text-[11px] uppercase tracking-wider text-slate-400">
+    <thead className="border-b border-zinc-200 bg-zinc-50 text-left text-label uppercase tracking-kolom text-tinta-redup">
       {children}
     </thead>
   );
 }
 
 /**
- * Lencana kecil dengan titik di depannya — bentuk yang sama untuk semua status.
+ * Lencana status yang kelasnya datang dari `labels.ts`.
  *
- * `denyut` hanya untuk keadaan yang benar-benar sedang berjalan. Gerakan menarik
- * mata, jadi kalau dipakai untuk status diam ia justru mengalihkan perhatian
- * dari baris yang perlu ditindak.
+ * Sejak mockup Oktober 2026 ini cuma pembungkus `Lencana` — satu bentuk untuk
+ * semua lencana. Titik di depannya ikut dibuang (mockup menggambar lencana
+ * tanpa titik), kecuali yang `denyut`: keadaan yang benar-benar sedang
+ * berjalan tetap ditandai gerakan.
  */
 export function Pil({
   text,
@@ -91,17 +94,9 @@ export function Pil({
   denyut?: boolean;
 }) {
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ring-black/5 ${cls}`}
-    >
-      <span className="relative flex h-1.5 w-1.5" aria-hidden>
-        {denyut && (
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-current opacity-75" />
-        )}
-        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-current" />
-      </span>
+    <Lencana kelas={cls} denyut={denyut}>
       {text}
-    </span>
+    </Lencana>
   );
 }
 
@@ -119,7 +114,7 @@ export function Inisial({ nama, className = '' }: { nama: string | null; classNa
   return (
     <span
       className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-        bagian.length > 0 ? 'bg-brand-100 text-brand-700' : 'bg-slate-100 text-slate-400'
+        bagian.length > 0 ? 'bg-brand-100 text-brand-800' : 'bg-zinc-100 text-zinc-400'
       } ${className}`}
       aria-hidden
     >

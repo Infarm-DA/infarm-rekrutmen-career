@@ -1,0 +1,24 @@
+/**
+ * Lima nada lencana (mockup Oktober 2026, bagian 8.2 keputusan alur & UI).
+ *
+ * Murni dan tanpa impor, supaya `labels.ts` dan komponen `Lencana` memakai
+ * kelas yang sama — `labels.ts` modul lib yang tidak boleh menarik komponen.
+ *
+ * Arti tiap nada mengikuti mockup, dan itu yang dipakai saat memetakan status:
+ *   hijau   sudah beres atau siap ditinjau ("Selesai · perlu ditinjau", "cocok")
+ *   netral  menunggu / sedang berjalan ("Belum dikirim", "Mengerjakan")
+ *   amber   perlu perhatian ("belum dipetakan", "terkirim · belum dibuka")
+ *   merah   bermasalah / mati ("Kedaluwarsa · belum mulai")
+ *   cokelat Cadangan — satu hal, satu warna, di lencana dan tombolnya
+ *
+ * Status selalu ditulis dengan kata; warnanya cuma penguat.
+ */
+export const KELAS_LENCANA = {
+  hijau: 'bg-brand-100 text-brand-800',
+  netral: 'bg-zinc-100 text-zinc-600',
+  amber: 'bg-amber-100 text-amber-800',
+  merah: 'bg-rose-100 text-rose-700',
+  cokelat: 'bg-soil-100 text-soil-600',
+} as const;
+
+export type NadaLencana = keyof typeof KELAS_LENCANA;

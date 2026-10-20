@@ -39,17 +39,17 @@ export type PilihanTest = {
 // Kepadatan tulisan mengikuti `ui-reference/`: label huruf besar 10px, isi
 // text-xs, kartu putih ber-`rounded-xl`. Ditulis sebagai konstanta supaya
 // keempatnya tidak menyimpang satu per satu saat disunting nanti.
-const kartu = 'rounded-xl border border-slate-200 bg-white p-5 shadow-sm';
+const kartu = 'rounded-xl border border-zinc-200 bg-white p-5 shadow-sm';
 const kotakIsian =
-  'w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs outline-none transition focus:border-brand-600';
-const labelIsian = 'block text-[10px] font-bold uppercase tracking-wider text-slate-500';
-const catatan = 'mt-1 text-[11px] leading-relaxed text-slate-500';
+  'w-full rounded-lg border border-zinc-200 bg-white px-3.5 py-2.5 text-xs outline-none transition focus:border-brand-600';
+const labelIsian = 'block text-[10px] font-bold uppercase tracking-wider text-zinc-500';
+const catatan = 'mt-1 text-[11px] leading-relaxed text-zinc-500';
 const kotakAmber =
   'mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900';
 const kotakKosong =
-  'mt-2 rounded-lg border border-dashed border-slate-200 px-3 py-5 text-center text-[11px] text-slate-400';
+  'mt-2 rounded-lg border border-dashed border-zinc-200 px-3 py-5 text-center text-[11px] text-zinc-400';
 const geserKecil =
-  'rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] text-slate-500 disabled:opacity-30';
+  'rounded-md border border-zinc-200 bg-white px-1.5 py-0.5 text-[10px] text-zinc-500 disabled:opacity-30';
 
 /**
  * Memetakan satu lowongan ke naskah, form, dan paket tesnya.
@@ -216,16 +216,16 @@ export default function PemetaanManager({
               onChange={(e) => setCari(e.target.value)}
               placeholder="Cari lowongan…"
               aria-label="Cari lowongan"
-              className="w-44 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs outline-none transition focus:border-brand-600"
+              className="w-44 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs outline-none transition focus:border-brand-600"
             />
           </div>
 
           {lowongan.length === 0 ? (
-            <p className="py-8 text-center text-xs text-slate-400">
+            <p className="py-8 text-center text-xs text-zinc-400">
               Belum ada lowongan. Tambahkan dulu di halaman <strong>Lowongan</strong>.
             </p>
           ) : tersaring.length === 0 ? (
-            <p className="py-8 text-center text-xs text-slate-400">
+            <p className="py-8 text-center text-xs text-zinc-400">
               Tidak ada lowongan yang cocok dengan “{cari}”.
             </p>
           ) : (
@@ -243,7 +243,7 @@ export default function PemetaanManager({
                     className={`rounded-lg border px-3 py-2 text-left text-xs font-bold transition ${
                       aktifChip
                         ? 'border-brand-600 bg-brand-600 text-white shadow-sm'
-                        : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                        : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100'
                     }`}
                   >
                     <span className="block">
@@ -255,7 +255,7 @@ export default function PemetaanManager({
                     </span>
                     <span
                       className={`block text-[10px] font-medium ${
-                        aktifChip ? 'text-white/70' : 'text-slate-400'
+                        aktifChip ? 'text-white/70' : 'text-zinc-400'
                       }`}
                     >
                       {l.jabatan || l.posisi
@@ -269,7 +269,7 @@ export default function PemetaanManager({
             </div>
           )}
 
-          <p className="mt-3 text-[11px] text-slate-400">
+          <p className="mt-3 text-[11px] text-zinc-400">
             <strong>⚠</strong> belum memilih naskah — tautan screeningnya akan ditolak.{' '}
             <strong>•</strong> ada perubahan yang belum disimpan.
           </p>
@@ -279,7 +279,7 @@ export default function PemetaanManager({
         {terpilih && isi && (
           <div className={`${kartu} space-y-6`}>
             {error && (
-              <p className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
+              <p className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">
                 {error}
               </p>
             )}
@@ -290,12 +290,12 @@ export default function PemetaanManager({
             )}
 
             {/* ===== KIRIMAN 1 ===== */}
-            <section className="rounded-xl border border-slate-200 bg-white">
-              <div className="flex items-start gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+            <section className="rounded-xl border border-zinc-200 bg-white">
+              <div className="flex items-start gap-3 border-b border-zinc-100 bg-zinc-50/70 px-4 py-3">
                 <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-brand-600 text-[11px] font-bold tabular-nums text-white">1</span>
                 <div>
-                  <p className="text-[13px] font-bold text-slate-900">Link psikotes</p>
-                  <p className="mt-0.5 text-[11px] text-slate-500">Dikirim saat kandidat ditandai lolos CV</p>
+                  <p className="text-[13px] font-bold text-zinc-900">Link psikotes</p>
+                  <p className="mt-0.5 text-[11px] text-zinc-500">Dikirim saat kandidat ditandai lolos CV</p>
                 </div>
               </div>
               <div className="space-y-5 p-4">
@@ -363,12 +363,12 @@ export default function PemetaanManager({
             </section>
 
             {/* ===== KIRIMAN 2 ===== */}
-            <section className="rounded-xl border border-slate-200 bg-white">
-              <div className="flex items-start gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+            <section className="rounded-xl border border-zinc-200 bg-white">
+              <div className="flex items-start gap-3 border-b border-zinc-100 bg-zinc-50/70 px-4 py-3">
                 <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-brand-600 text-[11px] font-bold tabular-nums text-white">2</span>
                 <div>
-                  <p className="text-[13px] font-bold text-slate-900">Link tes teknis</p>
-                  <p className="mt-0.5 text-[11px] text-slate-500">Dikirim setelah kandidat lolos psikotes</p>
+                  <p className="text-[13px] font-bold text-zinc-900">Link tes teknis</p>
+                  <p className="mt-0.5 text-[11px] text-zinc-500">Dikirim setelah kandidat lolos psikotes</p>
                 </div>
               </div>
               <div className="space-y-5 p-4">
@@ -435,12 +435,12 @@ export default function PemetaanManager({
             </section>
 
             {/* ===== KIRIMAN 3 ===== */}
-            <section className="rounded-xl border border-slate-200 bg-white">
-              <div className="flex items-start gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+            <section className="rounded-xl border border-zinc-200 bg-white">
+              <div className="flex items-start gap-3 border-b border-zinc-100 bg-zinc-50/70 px-4 py-3">
                 <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-brand-600 text-[11px] font-bold tabular-nums text-white">3</span>
                 <div>
-                  <p className="text-[13px] font-bold text-slate-900">Link form kandidat</p>
-                  <p className="mt-0.5 text-[11px] text-slate-500">Dikirim bersama undangan interview</p>
+                  <p className="text-[13px] font-bold text-zinc-900">Link form kandidat</p>
+                  <p className="mt-0.5 text-[11px] text-zinc-500">Dikirim bersama undangan interview</p>
                 </div>
               </div>
               <div className="space-y-5 p-4">
@@ -455,7 +455,7 @@ export default function PemetaanManager({
                 value={isi.naskahId}
                 onChange={(e) => ubah({ naskahId: e.target.value })}
                 aria-label="Naskah ketentuan"
-                className={`mt-2 ${kotakIsian} font-semibold text-slate-700`}
+                className={`mt-2 ${kotakIsian} font-semibold text-zinc-700`}
               >
                 <option value="">— belum dipilih —</option>
                 {pilihanNaskah.map((n) => (
@@ -557,11 +557,11 @@ export default function PemetaanManager({
             </section>
 
 
-            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-4">
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-zinc-100 pt-4">
               {berubah && (
                 <button
                   onClick={() => buangDraf(terpilih.id)}
-                  className="rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-600 transition hover:bg-slate-50"
+                  className="rounded-lg border border-zinc-200 px-4 py-2.5 text-xs font-bold text-zinc-600 transition hover:bg-zinc-50"
                 >
                   Kembalikan
                 </button>
@@ -765,7 +765,7 @@ function KartuPilih({
       className={`flex items-start gap-3 rounded-lg border px-3 py-3 transition ${
         dicentang
           ? 'border-brand-300 bg-brand-50'
-          : 'border-slate-200 bg-slate-50 hover:bg-slate-100'
+          : 'border-zinc-200 bg-zinc-50 hover:bg-zinc-100'
       }`}
     >
       <button
@@ -777,7 +777,7 @@ function KartuPilih({
           className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded text-[10px] font-extrabold tabular-nums ${
             dicentang
               ? 'bg-brand-600 text-white'
-              : 'border border-slate-300 bg-white text-transparent'
+              : 'border border-zinc-300 bg-white text-transparent'
           }`}
         >
           {dicentang ? urutan + 1 : '·'}
@@ -785,12 +785,12 @@ function KartuPilih({
         <span className="min-w-0 space-y-0.5">
           <span
             className={`block truncate text-xs font-bold leading-snug ${
-              dicentang ? 'text-brand-900' : 'text-slate-700'
+              dicentang ? 'text-brand-900' : 'text-zinc-700'
             }`}
           >
             {judul}
           </span>
-          <span className={`block text-[10px] ${peringatan ? 'text-amber-700' : 'text-slate-400'}`}>
+          <span className={`block text-[10px] ${peringatan ? 'text-amber-700' : 'text-zinc-400'}`}>
             {peringatan && '⚠ '}
             {keterangan}
           </span>

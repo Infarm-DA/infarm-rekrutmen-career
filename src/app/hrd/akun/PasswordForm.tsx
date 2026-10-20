@@ -46,13 +46,13 @@ export default function PasswordForm() {
   }
 
   const field =
-    'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300';
-  const label = 'mb-1 block text-sm font-medium text-slate-700';
+    'w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300';
+  const label = 'mb-1 block text-sm font-medium text-zinc-700';
 
   return (
     <form
       onSubmit={submit}
-      className="max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+      className="max-w-md space-y-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm"
     >
       <div>
         <label className={label} htmlFor="currentPassword">Password sekarang</label>
@@ -77,7 +77,7 @@ export default function PasswordForm() {
           autoComplete="new-password"
           className={field}
         />
-        <p className="mt-1 text-xs text-slate-500">Minimal {MIN_PASSWORD_LENGTH} karakter.</p>
+        <p className="mt-1 text-xs text-zinc-500">Minimal {MIN_PASSWORD_LENGTH} karakter.</p>
       </div>
 
       <div>
@@ -94,7 +94,7 @@ export default function PasswordForm() {
       </div>
 
       {error && (
-        <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
           {error}
         </p>
       )}

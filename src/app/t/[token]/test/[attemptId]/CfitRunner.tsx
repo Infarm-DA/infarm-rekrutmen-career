@@ -634,11 +634,11 @@ export default function CfitRunner({
 
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-6">
-      <header className="sticky top-0 z-10 -mx-4 mb-4 border-b border-slate-200 bg-brand-50/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+      <header className="sticky top-0 z-10 -mx-4 mb-4 border-b border-zinc-200 bg-brand-50/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-sm font-medium">{testName}</p>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-zinc-500">
               Bagian {berjalan.nomor} dari {bacaan.daftar.length} · {berjalan.label} · soal{' '}
               {index + 1} dari {soalBagian.length} · {terjawab} terjawab
               {separuh > 0 ? ` · ${separuh} belum lengkap` : ''}
@@ -662,7 +662,7 @@ export default function CfitRunner({
           : 'Begitu waktunya habis, bagian ini tertutup dan tidak bisa dibuka lagi.'}
       </p>
 
-      <figure className="rounded-lg border border-slate-200 bg-white p-3">
+      <figure className="rounded-lg border border-zinc-200 bg-white p-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           key={item.id}
@@ -675,7 +675,7 @@ export default function CfitRunner({
           <button
             type="button"
             onClick={() => setPerbesar(true)}
-            className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="rounded border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
           >
             🔍 Perbesar gambar
           </button>
@@ -692,7 +692,7 @@ export default function CfitRunner({
       {perluHuruf > 1 ? (
         <div className="mt-4" />
       ) : (
-        <p className="mt-4 mb-2 text-sm text-slate-600">
+        <p className="mt-4 mb-2 text-sm text-zinc-600">
           Pilih satu jawaban sesuai huruf yang tergambar. Tekan pilihan yang sama untuk membatalkan
           jawaban atau pilih jawaban lain untuk menghapusnya
         </p>
@@ -710,7 +710,7 @@ export default function CfitRunner({
               className={`h-14 w-14 rounded-lg border text-lg font-semibold transition ${
                 aktif
                   ? 'border-brand-500 bg-brand-600 text-white ring-1 ring-brand-500'
-                  : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                  : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50'
               }`}
             >
               {opsi.toLowerCase()}
@@ -732,7 +732,7 @@ export default function CfitRunner({
         <button
           onClick={() => setIndex((i) => Math.max(0, i - 1))}
           disabled={index === 0}
-          className="rounded border border-slate-300 px-4 py-2 text-sm disabled:opacity-40"
+          className="rounded border border-zinc-300 px-4 py-2 text-sm disabled:opacity-40"
         >
           Sebelumnya
         </button>
@@ -796,13 +796,13 @@ export default function CfitRunner({
          * ditekan, sisa waktu bagian ini hangus dan bagiannya tertutup
          * selamanya.
          */
-        <div className="mt-4 rounded-lg border border-slate-200 bg-white p-3">
+        <div className="mt-4 rounded-lg border border-zinc-200 bg-white p-3">
           {tanyaLanjut ? (
             <>
-              <p className="text-sm font-medium text-slate-800">
+              <p className="text-sm font-medium text-zinc-800">
                 Tutup bagian {berjalan.nomor} dan lanjut ke bagian {bagianSesudahIni}?
               </p>
-              <p className="mt-1 text-xs text-slate-600">
+              <p className="mt-1 text-xs text-zinc-600">
                 Sisa waktu bagian ini <strong>hangus</strong>, dan bagian {berjalan.nomor}{' '}
                 <strong>tidak bisa dibuka lagi</strong> — termasuk{' '}
                 {belumLengkap > 0
@@ -814,7 +814,7 @@ export default function CfitRunner({
                 <button
                   type="button"
                   onClick={() => setTanyaLanjut(false)}
-                  className="rounded-lg px-3 py-2 text-sm text-slate-500 underline"
+                  className="rounded-lg px-3 py-2 text-sm text-zinc-500 underline"
                 >
                   Batal, saya periksa lagi
                 </button>
@@ -839,11 +839,11 @@ export default function CfitRunner({
                 type="button"
                 onClick={() => setTanyaLanjut(true)}
                 disabled={memulai}
-                className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                className="rounded-lg border border-zinc-300 bg-white px-5 py-2.5 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50"
               >
                 Lanjut ke bagian {bagianSesudahIni}
               </button>
-              <p className="mt-2 text-xs text-slate-500">
+              <p className="mt-2 text-xs text-zinc-500">
                 Kalau sudah selesai memeriksa bagian ini. Tidak wajib — bagiannya berpindah
                 sendiri saat waktunya habis.
               </p>
@@ -866,13 +866,13 @@ export default function CfitRunner({
          * bersamaan, dan penutupan otomatisnya saat bagian berpindah ikut
          * berlaku.
          */
-        <div className="mt-4 rounded-lg border border-slate-200 bg-white p-3">
+        <div className="mt-4 rounded-lg border border-zinc-200 bg-white p-3">
           {tanyaLanjut ? (
             <>
-              <p className="text-sm font-medium text-slate-800">
+              <p className="text-sm font-medium text-zinc-800">
                 Kirim seluruh jawaban dan akhiri tes ini sekarang?
               </p>
-              <p className="mt-1 text-xs text-slate-600">
+              <p className="mt-1 text-xs text-zinc-600">
                 Sisa waktu bagian ini <strong>hangus</strong>, dan jawaban{' '}
                 <strong>tidak bisa diubah lagi</strong>
                 {belumLengkap > 0
@@ -885,7 +885,7 @@ export default function CfitRunner({
                   type="button"
                   onClick={() => setTanyaLanjut(false)}
                   disabled={mengirim}
-                  className="rounded-lg px-3 py-2 text-sm text-slate-500 underline disabled:opacity-50"
+                  className="rounded-lg px-3 py-2 text-sm text-zinc-500 underline disabled:opacity-50"
                 >
                   Batal, saya periksa lagi
                 </button>
@@ -905,11 +905,11 @@ export default function CfitRunner({
                 type="button"
                 onClick={() => setTanyaLanjut(true)}
                 disabled={mengirim}
-                className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                className="rounded-lg border border-zinc-300 bg-white px-5 py-2.5 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50"
               >
                 Kirim jawaban
               </button>
-              <p className="mt-2 text-xs text-slate-500">
+              <p className="mt-2 text-xs text-zinc-500">
                 Kalau sudah selesai memeriksa. Tidak wajib — jawaban terkirim sendiri saat waktunya
                 habis.
               </p>
@@ -945,12 +945,12 @@ export default function CfitRunner({
               }`}
               className={`h-7 w-7 rounded text-[11px] font-medium tabular-nums ${
                 i === index
-                  ? 'bg-slate-900 text-white'
+                  ? 'bg-zinc-900 text-white'
                   : sudah
                     ? 'bg-brand-100 text-brand-700'
                     : separuhIni
                       ? 'bg-amber-100 text-amber-800'
-                      : 'bg-slate-200 text-slate-600'
+                      : 'bg-zinc-200 text-zinc-600'
               }`}
             >
               {s.nomorDiBagian}
@@ -1007,9 +1007,9 @@ function LayarInstruksi({
 }) {
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-6">
-      <header className="mb-4 border-b border-slate-200 pb-3">
+      <header className="mb-4 border-b border-zinc-200 pb-3">
         <p className="text-sm font-medium">{testName}</p>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-zinc-500">
           Bagian {urutan} dari {jumlahBagian}
         </p>
       </header>
@@ -1021,7 +1021,7 @@ function LayarInstruksi({
       {instructions && (
         <InstruksiTampil
           teks={instructions}
-          className="mb-4 rounded bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200"
+          className="mb-4 rounded bg-white p-4 text-sm text-zinc-600 ring-1 ring-zinc-200"
         />
       )}
 
@@ -1032,7 +1032,7 @@ function LayarInstruksi({
           angka waktu hanya ada di layar pengerjaannya, sebagai hitungan mundur.
           Yang tetap dikatakan CARA waktunya berjalan — itu aturan main, dan
           tanpa itu kandidat tidak tahu bahwa bagian ini tertutup selamanya. */}
-      <p className="mt-1 text-sm text-slate-600">{bagian.jumlahSoal} soal</p>
+      <p className="mt-1 text-sm text-zinc-600">{bagian.jumlahSoal} soal</p>
 
       {video ? (
         <PemutarVideo video={video} className="mt-4" />
@@ -1071,7 +1071,7 @@ function LayarInstruksi({
 function Pesan({ children }: { children: React.ReactNode }) {
   return (
     <main className="mx-auto max-w-2xl p-6">
-      <p className="rounded bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200">{children}</p>
+      <p className="rounded bg-white p-4 text-sm text-zinc-600 ring-1 ring-zinc-200">{children}</p>
     </main>
   );
 }
@@ -1095,7 +1095,7 @@ function RincianBelumLengkap({
 }) {
   const baris = (judul: string, daftar: { i: number; nomor: number }[]) =>
     daftar.length > 0 ? (
-      <p className="mt-1 text-xs text-slate-700">
+      <p className="mt-1 text-xs text-zinc-700">
         {judul}{' '}
         {daftar.map((x) => (
           <button
@@ -1152,7 +1152,7 @@ function GambarDiperbesar({
       role="dialog"
       aria-modal="true"
       aria-label="Gambar soal diperbesar"
-      className="fixed inset-0 z-50 flex flex-col bg-slate-900/90"
+      className="fixed inset-0 z-50 flex flex-col bg-zinc-900/90"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 bg-white px-3 py-2">
         <div className="flex gap-1">
@@ -1163,7 +1163,7 @@ function GambarDiperbesar({
               onClick={() => setSkala(n)}
               aria-pressed={skala === n}
               className={`rounded px-2.5 py-1 text-xs font-semibold ${
-                skala === n ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-700'
+                skala === n ? 'bg-brand-600 text-white' : 'bg-zinc-100 text-zinc-700'
               }`}
             >
               {n}%
@@ -1173,7 +1173,7 @@ function GambarDiperbesar({
         <button
           type="button"
           onClick={onTutup}
-          className="rounded bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
+          className="rounded bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white"
         >
           Tutup ✕
         </button>

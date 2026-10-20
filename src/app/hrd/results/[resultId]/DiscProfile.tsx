@@ -1,3 +1,4 @@
+import { BRAND, PUTIH, TINTA, ZINC } from '@/lib/warna';
 /**
  * Hasil DISC: tiga grafik profil bersebelahan, mengikuti bentuk lembar kerja HRD
  * (GRAPH 1 MOST / GRAPH 2 LEAST / GRAPH 3 CHANGE) beserta rujukan kepribadiannya.
@@ -41,11 +42,11 @@ const MAX = 8;
 const TICKS = [8, 6, 4, 2, 0, -2, -4, -6, -8];
 
 /** Warna garis: hijau utama Infarm, kontras 4,8:1 terhadap permukaan kartu putih. */
-const SERIES = '#00843b';
-const GRID = '#e1e0d9';
-const AXIS = '#c3c2b7';
-const ZERO = '#0b0b0b';
-const MUTED = '#898781';
+const SERIES = BRAND[600];
+const GRID = ZINC[200];
+const AXIS = ZINC[300];
+const ZERO = TINTA.utama;
+const MUTED = ZINC[500];
 
 const yFor = (value: number) =>
   PLOT.y0 + ((MAX - value) / (MAX * 2)) * (PLOT.y1 - PLOT.y0);
@@ -61,16 +62,16 @@ export function DiscProfileCards({ profiles }: { profiles: LineProfile[] }) {
       {profiles.map((p) => {
         const panel = PANEL[p.line] ?? { title: `LINE ${p.line}`, self: p.self };
         return (
-          <article key={p.line} className="rounded-lg border border-slate-200 bg-white p-4">
+          <article key={p.line} className="rounded-lg border border-zinc-200 bg-white p-4">
             <header className="text-center">
-              <h3 className="text-sm font-bold tracking-wide text-slate-900">{panel.title}</h3>
-              <p className="text-sm text-slate-600">{panel.self}</p>
+              <h3 className="text-sm font-bold tracking-wide text-zinc-900">{panel.title}</h3>
+              <p className="text-sm text-zinc-600">{panel.self}</p>
             </header>
 
             <ProfileChart scores={p.scores} label={`${panel.title} — ${panel.self}`} />
 
-            <div className="mt-3 border-t border-slate-100 pt-3">
-              <p className="text-xs uppercase tracking-wide text-slate-500">
+            <div className="mt-3 border-t border-zinc-100 pt-3">
+              <p className="text-xs uppercase tracking-wide text-zinc-500">
                 {p.profileNumber !== null ? (
                   <>
                     No Profil {p.profileNumber}
@@ -83,10 +84,10 @@ export function DiscProfileCards({ profiles }: { profiles: LineProfile[] }) {
               <p className="text-base font-semibold">{p.personality ?? '—'}</p>
 
               {p.details.length > 0 && (
-                <ul className="mt-2 space-y-1 text-sm text-slate-700">
+                <ul className="mt-2 space-y-1 text-sm text-zinc-700">
                   {p.details.map((d, i) => (
                     <li key={i} className="flex gap-2">
-                      <span className="text-slate-400">•</span>
+                      <span className="text-zinc-400">•</span>
                       <span>{d}</span>
                     </li>
                   ))}
@@ -95,10 +96,10 @@ export function DiscProfileCards({ profiles }: { profiles: LineProfile[] }) {
 
               {p.professions && (
                 <details className="mt-3">
-                  <summary className="cursor-pointer text-xs font-medium text-slate-500">
+                  <summary className="cursor-pointer text-xs font-medium text-zinc-500">
                     Profesi yang sesuai
                   </summary>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-600">{p.professions}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-zinc-600">{p.professions}</p>
                 </details>
               )}
             </div>
@@ -206,7 +207,7 @@ function ProfileChart({
             cy={yFor(p.value)}
             r="4"
             fill={SERIES}
-            stroke="#ffffff"
+            stroke={PUTIH}
             strokeWidth="1.5"
           >
             <title>{`${p.dim}: ${p.original?.toLocaleString('id-ID')}`}</title>

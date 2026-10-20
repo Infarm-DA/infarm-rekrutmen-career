@@ -41,7 +41,7 @@ export default async function ProfilePage({ params }: { params: { token: string 
     <main className="mx-auto min-h-screen max-w-2xl p-6">
       <LogoKandidat className="mb-6" />
       <h1 className="text-xl font-semibold">Formulir Data Diri</h1>
-      <p className="mt-1 text-sm text-slate-600">
+      <p className="mt-1 text-sm text-zinc-600">
         Isi dengan data yang benar. Data ini dipakai tim rekrutmen untuk mengidentifikasi hasil test
         Anda.
       </p>

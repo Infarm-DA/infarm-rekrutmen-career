@@ -197,7 +197,7 @@ export default async function HrdDashboardPage() {
   }));
 
   return (
-    <main className="w-full px-6 py-6 lg:px-8">
+    <main className="mx-auto w-full max-w-[1240px] px-5 pb-10 pt-6">
       {/**
        * "Buat link kandidat" DIMATIKAN (29 Agustus 2026, keputusan HRD).
        *

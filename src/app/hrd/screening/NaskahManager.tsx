@@ -322,7 +322,7 @@ export default function NaskahManager({
   return (
     <>
       {error && (
-        <p className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+        <p className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
           {error}
         </p>
       )}
@@ -344,13 +344,13 @@ export default function NaskahManager({
             </button>
           </PanelHead>
           <div className="px-5 py-10 text-center">
-            <p className="text-sm font-medium text-slate-600">Pustaka naskah masih kosong.</p>
-            <p className="mx-auto mt-2 max-w-xl text-sm text-slate-500">
+            <p className="text-sm font-medium text-zinc-600">Pustaka naskah masih kosong.</p>
+            <p className="mx-auto mt-2 max-w-xl text-sm text-zinc-500">
               Naskah ketentuan adalah yang disetujui kandidat sebelum tes. Kumpulkan semuanya di
               sini — satu naskah bisa dipakai beberapa lowongan, dan tiap lowongan memilih naskah
               mana yang dikirim ke pelamarnya di halaman <strong>Lowongan</strong>.
             </p>
-            <p className="mx-auto mt-2 max-w-xl text-sm text-slate-500">
+            <p className="mx-auto mt-2 max-w-xl text-sm text-zinc-500">
               Isinya <strong>tidak</strong> kami isi dengan contoh: naskah ketentuan mengikat orang,
               dan contoh yang sudah terpasang cepat atau lambat terbit apa adanya.
             </p>
@@ -387,12 +387,12 @@ export default function NaskahManager({
                     className={`rounded-xl border p-3 transition ${
                       terpilih
                         ? 'border-brand-400 bg-brand-50/60 ring-1 ring-brand-300'
-                        : 'border-slate-200 hover:border-slate-300'
+                        : 'border-zinc-200 hover:border-zinc-300'
                     }`}
                   >
                     <button
                       onClick={() => bacaNaskahIni(k)}
-                      className="block w-full text-left text-sm font-semibold text-slate-900"
+                      className="block w-full text-left text-sm font-semibold text-zinc-900"
                     >
                       {k.judul || '(belum diberi judul)'}
                     </button>
@@ -401,7 +401,7 @@ export default function NaskahManager({
                       {berlaku && berlaku.terbitPada !== null ? (
                         <Pil text={`${berlaku.versi} berlaku`} cls="bg-brand-100 text-brand-800" />
                       ) : (
-                        <Pil text="Belum pernah terbit" cls="bg-slate-100 text-slate-600" />
+                        <Pil text="Belum pernah terbit" cls="bg-zinc-100 text-zinc-600" />
                       )}
 
                       {/* Versi yang sudah terbit tapi BELUM berlaku harus
@@ -412,14 +412,14 @@ export default function NaskahManager({
                       {menunggu.length > 0 && (
                         <Pil
                           text={`${menunggu.map((v) => `${v.versi}`).join(', ')} terbit, belum berlaku`}
-                          cls="bg-sky-100 text-sky-800"
+                          cls="bg-zinc-100 text-zinc-600"
                         />
                       )}
 
                       {draft && <Pil text="Ada draf" cls="bg-amber-100 text-amber-800" />}
                     </div>
 
-                    <p className="mt-1.5 text-xs text-slate-500">
+                    <p className="mt-1.5 text-xs text-zinc-500">
                       {k.lowongan === 0 ? (
                         <span className="text-amber-700">Belum dipakai lowongan mana pun</span>
                       ) : (
@@ -477,7 +477,7 @@ export default function NaskahManager({
                       <button
                         onClick={() => setBuang(k)}
                         disabled={busy !== null}
-                        className="rounded-lg px-2.5 py-1 text-xs font-medium text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                        className="rounded-lg px-2.5 py-1 text-xs font-medium text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
                       >
                         Hapus naskah
                       </button>
@@ -510,8 +510,8 @@ export default function NaskahManager({
                 {/* Pemilih versi. Ada supaya HRD bisa membaca naskah lama apa adanya —
                     pertanyaan "apa yang sebenarnya disetujui orang ini" datang
                     berbulan-bulan setelah versinya diganti. */}
-                <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-100 bg-slate-50/60 px-5 py-3">
-                  <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-slate-400">
+                <div className="flex flex-wrap items-center gap-1.5 border-b border-zinc-100 bg-zinc-50/60 px-5 py-3">
+                  <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-zinc-400">
                     Versi
                   </span>
                   {keluargaDibaca.versi.map((v) => {
@@ -523,7 +523,7 @@ export default function NaskahManager({
                         className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
                           aktif
                             ? 'bg-brand-600 text-white'
-                            : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50'
+                            : 'bg-white text-zinc-600 ring-1 ring-inset ring-zinc-200 hover:bg-zinc-50'
                         }`}
                       >
                         {v.versi === null ? 'Draf' : `${v.versi}`}
@@ -564,14 +564,14 @@ export default function NaskahManager({
                     <button
                       onClick={() => setHapus(versiDibaca)}
                       disabled={busy !== null}
-                      className="rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                      className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
                     >
                       Hapus versi
                     </button>
                   </span>
                 </div>
 
-                <p className="border-b border-slate-100 px-5 py-2 text-xs text-slate-500">
+                <p className="border-b border-zinc-100 px-5 py-2 text-xs text-zinc-500">
                   {versiDibaca.terbitPada
                     ? `Terbit ${waktuTampil(versiDibaca.terbitPada)}`
                     : `Draf, terakhir disimpan ${waktuTampil(versiDibaca.diubahPada)}`}
@@ -587,10 +587,10 @@ export default function NaskahManager({
             ) : (
               <Panel>
                 <div className="px-5 py-16 text-center">
-                  <p className="text-sm font-medium text-slate-600">
+                  <p className="text-sm font-medium text-zinc-600">
                     Pilih satu naskah di sebelah kiri.
                   </p>
-                  <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
+                  <p className="mx-auto mt-2 max-w-md text-sm text-zinc-500">
                     Isinya muncul di sini persis seperti yang akan dibaca kandidat — termasuk tebal,
                     miring, dan perataannya.
                   </p>
@@ -651,7 +651,7 @@ export default function NaskahManager({
                     placeholder="Ketentuan Awal Kerja — Staff"
                     className={`mt-1 ${kotakIsian}`}
                   />
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-zinc-500">
                     Inilah yang Anda baca saat memilih naskah di halaman <strong>Lowongan</strong>.
                     Sebutkan untuk siapa naskah ini — “Ketentuan 2” tidak bisa dibedakan dari yang
                     lain enam bulan lagi.
@@ -678,9 +678,9 @@ export default function NaskahManager({
                     placeholder="Tuliskan naskah lengkap yang akan disetujui pelamar."
                     className={`${kotakIsian} rounded-t-none font-mono text-[13px] leading-relaxed`}
                   />
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-zinc-500">
                     Yang tersimpan tetap <strong>teks, bukan HTML</strong> — tombol di atas cuma
-                    menaruh penanda seperti <code className="text-slate-600">**tebal**</code> yang
+                    menaruh penanda seperti <code className="text-zinc-600">**tebal**</code> yang
                     diterjemahkan aplikasi saat ditampilkan. Boleh ditempel langsung dari Word; yang
                     ikut cuma tulisannya, bukan formatnya. Lihat hasilnya di{' '}
                     <strong>Pratinjau</strong>.{' '}
@@ -715,7 +715,7 @@ export default function NaskahManager({
                       maxLength={120}
                       className={`mt-1 ${kotakIsian}`}
                     />
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-zinc-500">
                       Harus ada. Pilihan yang cuma satu arah bukan persetujuan.
                     </p>
                   </div>
@@ -733,7 +733,7 @@ export default function NaskahManager({
                     maxLength={2000}
                     className={`mt-1 ${kotakIsian}`}
                   />
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-zinc-500">
                     Jangan menjanjikan link tes langsung terkirim — jawabannya ditinjau dulu.
                   </p>
                 </div>
@@ -744,9 +744,9 @@ export default function NaskahManager({
                 "Simpan draf" tidak mengubah apa pun di luar layar ini;
                 "Terbitkan" membekukan; "Terbitkan & berlakukan" membuat seluruh
                 kandidat lowongan yang memakai naskah ini langsung menerimanya. */}
-            <div className="space-y-3 border-t border-slate-100 px-5 py-4">
+            <div className="space-y-3 border-t border-zinc-100 px-5 py-4">
               <div className="flex flex-wrap items-center justify-end gap-2">
-                <span className="mr-auto text-xs text-slate-400">
+                <span className="mr-auto text-xs text-zinc-400">
                   {versiPer.get(sunting)
                     ? `Terakhir disimpan ${waktuTampil(versiPer.get(sunting)!.diubahPada)}`
                     : 'Belum pernah disimpan'}
@@ -755,7 +755,7 @@ export default function NaskahManager({
                 <button
                   onClick={() => simpan('SIMPAN')}
                   disabled={busy !== null}
-                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                  className="rounded-lg border border-zinc-300 px-3 py-2 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50"
                 >
                   {busy === 'simpan' ? 'Menyimpan…' : 'Simpan draf'}
                 </button>
@@ -788,7 +788,7 @@ export default function NaskahManager({
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-zinc-500">
                   <strong>Terbitkan</strong> membekukan naskahnya tanpa mengubah apa yang diterima
                   kandidat — berguna untuk menyiapkan naskah pengganti lebih dulu. Yang menggantinya
                   tombol <strong>Berlakukan versi ini</strong>, kapan pun.
@@ -813,7 +813,7 @@ export default function NaskahManager({
                     )
                   }
                   disabled={busy !== null}
-                  className="shrink-0 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                  className="shrink-0 rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
                 >
                   Buang draf
                 </button>
@@ -827,11 +827,11 @@ export default function NaskahManager({
       {hapus && (
         <Modal tutup={() => setHapus(null)} label="Hapus versi naskah">
           <div className="space-y-4 rounded-2xl bg-white p-5 shadow-xl">
-            <h2 className="font-semibold text-slate-900">
+            <h2 className="font-semibold text-zinc-900">
               {hapus.versi === null ? 'Buang draf ini?' : `Hapus versi ${hapus.versi}?`}
             </h2>
 
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-zinc-600">
               {hapus.judul || '(belum diberi judul)'} —{' '}
               {hapus.versi === null
                 ? 'draf belum pernah terbit.'
@@ -839,7 +839,7 @@ export default function NaskahManager({
             </p>
 
             {hapus.persetujuan > 0 && (
-              <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+              <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
                 <strong>{hapus.persetujuan} kandidat sudah menyetujui versi ini.</strong> Server akan
                 menolak menghapusnya. Naskah yang mereka baca harus tetap bisa dibuka — itulah yang
                 membuktikan apa yang mereka setujui.
@@ -855,19 +855,19 @@ export default function NaskahManager({
               </p>
             )}
 
-            <p className="text-sm text-slate-500">Penghapusan ini tidak bisa dibatalkan.</p>
+            <p className="text-sm text-zinc-500">Penghapusan ini tidak bisa dibatalkan.</p>
 
             <div className="flex flex-wrap items-center justify-end gap-2">
               <button
                 onClick={() => setHapus(null)}
-                className="rounded-lg px-3 py-2 text-sm text-slate-500 underline"
+                className="rounded-lg px-3 py-2 text-sm text-zinc-500 underline"
               >
                 Batal
               </button>
               <button
                 onClick={() => hapusVersi(hapus)}
                 disabled={busy !== null}
-                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
+                className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:opacity-50"
               >
                 {busy?.startsWith('hapus-') ? 'Menghapus…' : 'Hapus'}
               </button>
@@ -880,7 +880,7 @@ export default function NaskahManager({
       {buang && (
         <Modal tutup={() => setBuang(null)} label="Hapus naskah">
           <div className="space-y-4 rounded-2xl bg-white p-5 shadow-xl">
-            <h2 className="font-semibold text-slate-900">
+            <h2 className="font-semibold text-zinc-900">
               Hapus “{buang.judul || '(belum diberi judul)'}” beserta semua versinya?
             </h2>
 
@@ -890,14 +890,14 @@ export default function NaskahManager({
             {(() => {
               const disetujui = buang.versi.reduce((n, v) => n + v.persetujuan, 0);
               return disetujui > 0 ? (
-                <p className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
+                <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-sm text-zinc-700">
                   <strong>{disetujui} kandidat sudah menyetujui naskah ini,</strong> jadi naskahnya
                   tidak dihapus — hanya dikeluarkan dari pustaka. Jawaban yang sudah masuk tetap
                   bisa dibuka apa adanya, lengkap dengan naskah yang mereka baca. Yang hilang cuma
                   tempatnya di daftar ini dan pilihannya di halaman <strong>Lowongan</strong>.
                 </p>
               ) : (
-                <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+                <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-sm text-zinc-700">
                   Belum ada kandidat yang menyetujui naskah ini, jadi{' '}
                   <strong>
                     {buang.versi.length} versinya benar-benar dihapus dan tidak bisa dikembalikan
@@ -919,14 +919,14 @@ export default function NaskahManager({
             <div className="flex flex-wrap items-center justify-end gap-2">
               <button
                 onClick={() => setBuang(null)}
-                className="rounded-lg px-3 py-2 text-sm text-slate-500 underline"
+                className="rounded-lg px-3 py-2 text-sm text-zinc-500 underline"
               >
                 Batal
               </button>
               <button
                 onClick={() => buangNaskah(buang)}
                 disabled={busy !== null}
-                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
+                className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:opacity-50"
               >
                 {busy?.startsWith('buang-') ? 'Memproses…' : 'Hapus naskah'}
               </button>
@@ -942,9 +942,9 @@ export default function NaskahManager({
       {tambah && (
         <Modal tutup={() => setTambah(false)} label="Tambah naskah">
           <div className="space-y-4 rounded-2xl bg-white p-5 shadow-xl">
-            <h2 className="font-semibold text-slate-900">Tambah naskah ketentuan</h2>
+            <h2 className="font-semibold text-zinc-900">Tambah naskah ketentuan</h2>
 
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-zinc-600">
               Naskah baru dimulai dari <strong>kosong</strong>, bukan disalin dari yang sudah ada —
               untuk itu tombolnya <strong>Buat versi baru</strong> pada naskah yang bersangkutan.
             </p>
@@ -965,14 +965,14 @@ export default function NaskahManager({
                   if (e.key === 'Enter' && judulBaru.trim() !== '' && busy === null) tambahNaskah();
                 }}
               />
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-zinc-500">
                 Sebutkan untuk siapa naskah ini. Judul inilah yang Anda baca saat memilih naskah di
                 halaman <strong>Lowongan</strong> — “Ketentuan 2” tidak bisa dibedakan dari yang
                 lain enam bulan lagi.
               </p>
             </div>
 
-            <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+            <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-600">
               Yang dibuat di sini masih <strong>draf</strong>: belum bisa dibuka kandidat mana pun,
               dan belum terpasang di lowongan mana pun. Keduanya butuh langkah tersendiri —
               Terbitkan di sini, lalu pilih naskahnya di halaman Lowongan.
@@ -981,7 +981,7 @@ export default function NaskahManager({
             <div className="flex flex-wrap items-center justify-end gap-2">
               <button
                 onClick={() => setTambah(false)}
-                className="rounded-lg px-3 py-2 text-sm text-slate-500 underline"
+                className="rounded-lg px-3 py-2 text-sm text-zinc-500 underline"
               >
                 Batal
               </button>
@@ -1038,10 +1038,10 @@ function BilahNaskah({
   const rata = (r: RataNaskah) => () => terapkan((t, a, b) => ubahRata(t, a, b, r));
 
   const tombol =
-    'rounded px-2 py-1 text-xs font-semibold text-slate-600 transition hover:bg-white hover:text-slate-900';
+    'rounded px-2 py-1 text-xs font-semibold text-zinc-600 transition hover:bg-white hover:text-zinc-900';
 
   return (
-    <div className="mt-1 flex flex-wrap items-center gap-0.5 rounded-t-lg border border-b-0 border-slate-300 bg-slate-50 px-2 py-1.5">
+    <div className="mt-1 flex flex-wrap items-center gap-0.5 rounded-t-lg border border-b-0 border-zinc-300 bg-zinc-50 px-2 py-1.5">
       <button type="button" onClick={gaya('**')} className={`${tombol} font-bold`} title="Tebal">
         B
       </button>
@@ -1049,7 +1049,7 @@ function BilahNaskah({
         I
       </button>
 
-      <span className="mx-1 h-4 w-px bg-slate-300" aria-hidden />
+      <span className="mx-1 h-4 w-px bg-zinc-300" aria-hidden />
 
       <button type="button" onClick={rata('KIRI')} className={tombol} title="Rata kiri">
         Kiri
@@ -1069,7 +1069,7 @@ function BilahNaskah({
         Kiri-kanan
       </button>
 
-      <span className="ml-auto text-[11px] text-slate-400">
+      <span className="ml-auto text-[11px] text-zinc-400">
         menekan tombol yang sedang berlaku akan melepasnya
       </span>
     </div>
@@ -1096,54 +1096,54 @@ function Pratinjau({
   isianBaku: { label: string; keterangan: string }[];
 }) {
   const mati =
-    'mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-400';
+    'mt-1 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-400';
 
   return (
     <div className="bg-brand-50/40 px-5 py-6">
-      <p className="mb-4 text-xs uppercase tracking-wide text-slate-400">
+      <p className="mb-4 text-xs uppercase tracking-wide text-zinc-400">
         Pratinjau — kotaknya tidak bisa diisi di sini. Pertanyaan tambahan datang dari form yang
         dipilih di halaman Lowongan.
       </p>
 
-      <div className="mx-auto max-w-2xl space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="text-xl font-semibold text-slate-900">{draf.judul || '(judul kosong)'}</h2>
+      <div className="mx-auto max-w-2xl space-y-5 rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
+        <h2 className="text-xl font-semibold text-zinc-900">{draf.judul || '(judul kosong)'}</h2>
 
         {/* Penampil yang SAMA dengan halaman kandidat. Gunanya pratinjau adalah
             memperlihatkan apa yang akan dibaca pelamar; penampil sendiri di
             sini pasti berselisih suatu hari, dan yang menemukan selisihnya
             adalah pelamar — bukan HRD yang masih bisa memperbaikinya. */}
         {draf.naskah.trim() === '' ? (
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-400">
+          <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-sm text-zinc-400">
             (naskah ketentuan masih kosong)
           </div>
         ) : (
           <NaskahTampil
             naskah={draf.naskah.trim()}
-            className="space-y-1 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-700"
+            className="space-y-1 rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-sm leading-relaxed text-zinc-700"
           />
         )}
 
         <div className="space-y-3">
           {isianBaku.map((i) => (
             <div key={i.label}>
-              <span className="text-sm font-medium text-slate-700">{i.label}</span>
+              <span className="text-sm font-medium text-zinc-700">{i.label}</span>
               <div className={mati}>—</div>
             </div>
           ))}
         </div>
 
-        <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+        <div className="flex flex-wrap gap-2 border-t border-zinc-100 pt-4">
           <span className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white opacity-60">
             {draf.labelSetuju || '(tombol setuju belum diberi tulisan)'}
           </span>
-          <span className="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-500">
+          <span className="rounded-lg border border-zinc-300 px-4 py-2 text-sm text-zinc-500">
             {draf.labelTolak || '(tombol tidak bersedia belum diberi tulisan)'}
           </span>
         </div>
 
         {draf.pesanSelesai.trim() && (
-          <p className="rounded-xl border border-dashed border-slate-300 p-3 text-sm text-slate-500">
-            <strong className="text-slate-600">Setelah mengirim:</strong> {draf.pesanSelesai}
+          <p className="rounded-xl border border-dashed border-zinc-300 p-3 text-sm text-zinc-500">
+            <strong className="text-zinc-600">Setelah mengirim:</strong> {draf.pesanSelesai}
           </p>
         )}
       </div>

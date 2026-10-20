@@ -24,7 +24,7 @@ import { bacaNilaiJawaban, waktuWib, type BarisJawaban } from '@/lib/screening-t
  * HRD ke halaman kandidat berarti antrean yang sedang dikerjakan hilang.
  */
 
-const judulKecil = 'text-[11px] font-bold uppercase tracking-wider text-slate-500';
+const judulKecil = 'text-label font-semibold uppercase tracking-wider text-zinc-500';
 
 /**
  * Bagian mana yang digambar.
@@ -74,7 +74,7 @@ export default function IsiJawabanScreening({
     return (
       <div className="space-y-3">
         {pertanyaan.length === 0 ? (
-          <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
+          <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-600">
             Kandidat ini <strong>tidak diberi ujian tulis</strong>. Lowongannya memang tidak
             memasang ujian di tab Pemetaan lowongan saat tautannya diterbitkan.
           </p>
@@ -88,7 +88,7 @@ export default function IsiJawabanScreening({
   return (
     <div className="space-y-4">
         {(bedaPosisi || bedaJabatan) && (
-          <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-isi text-amber-900">
             <strong>Pilihan kandidat berbeda dari yang tercatat.</strong>{' '}
             {bedaJabatan &&
               `Jenjang: tercatat “${b.lowonganTerbaca?.jabatan}”, dipilih “${b.diisi.jabatan}”. `}
@@ -111,40 +111,40 @@ export default function IsiJawabanScreening({
               className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-brand-100/50"
             >
               <span className="min-w-0">
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-brand-700">
+                <span className="block text-label font-semibold uppercase tracking-wider text-brand-700">
                   Perjanjian yang disetujui
                 </span>
-                <span className="mt-0.5 block truncate text-sm font-semibold text-brand-900">
+                <span className="mt-0.5 block truncate text-isi font-semibold text-brand-900">
                   {b.naskah.judul}
                   {b.naskah.versi !== null && (
                     <span className="font-normal text-brand-700"> · versi {b.naskah.versi}</span>
                   )}
                 </span>
               </span>
-              <span className="shrink-0 text-xs font-semibold text-brand-700">
+              <span className="shrink-0 text-meta font-semibold text-brand-700">
                 {naskahTerbuka ? 'Tutup' : 'Baca naskahnya'}
               </span>
             </button>
 
             {naskahTerbuka && (
               <div className="border-t border-brand-200 bg-white px-4 py-3">
-                <NaskahTampil naskah={b.naskah.teks} className="text-sm text-slate-800" />
+                <NaskahTampil naskah={b.naskah.teks} className="text-isi text-zinc-800" />
               </div>
             )}
 
             {/* Tulisan tombol yang benar-benar dia tekan, bukan kalimat
                 karangan layar ini — naskah dan tombolnya dibekukan bersama. */}
-            <p className="border-t border-brand-200 px-4 py-2 text-xs font-semibold text-brand-800">
+            <p className="border-t border-brand-200 px-4 py-2 text-meta font-semibold text-brand-800">
               ✓ “{b.naskah.labelSetuju}” · {waktuWib(b.dijawabPada)}
             </p>
           </div>
         )}
 
-        <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+        <dl className="grid gap-x-6 gap-y-2 text-isi sm:grid-cols-2">
           <Baris label="Tautan diterbitkan">
             {waktuWib(b.dibuatPada)}
             {b.diterbitkanOleh && (
-              <span className="text-slate-400"> · oleh {b.diterbitkanOleh}</span>
+              <span className="text-zinc-400"> · oleh {b.diterbitkanOleh}</span>
             )}
           </Baris>
           <Baris label="Berlaku sampai">{waktuWib(b.berlakuSampai)}</Baris>
@@ -169,7 +169,7 @@ export default function IsiJawabanScreening({
               menyetujui sesuatu. */}
           {b.naskah === null && (
             <Baris label="Perjanjian awal">
-              <span className="text-slate-500">tidak ada — lowongan ini tanpa naskah ketentuan</span>
+              <span className="text-zinc-500">tidak ada — lowongan ini tanpa naskah ketentuan</span>
             </Baris>
           )}
           {/* Disebut apa adanya, bukan dihilangkan. "Tidak diuji" adalah
@@ -177,13 +177,13 @@ export default function IsiJawabanScreening({
               tidak ada tidak bisa membedakannya dari "ujiannya belum dibaca". */}
           {bagian === 'FORM' && !adaUjian && (
             <Baris label="Ujian tulis">
-              <span className="text-slate-500">tidak diberikan</span>
+              <span className="text-zinc-500">tidak diberikan</span>
             </Baris>
           )}
         </dl>
 
         {b.alasanTolak && (
-          <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+          <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
             <strong>Alasan tidak bersedia:</strong> {b.alasanTolak}
           </p>
         )}
@@ -201,7 +201,7 @@ export default function IsiJawabanScreening({
         )}
 
         {b.tinjauan && (
-          <p className="text-xs text-slate-500">
+          <p className="text-meta text-zinc-500">
             Diputuskan {waktuWib(b.tinjauan.pada)}
             {b.tinjauan.oleh && ` oleh ${b.tinjauan.oleh}`}
             {b.tinjauan.catatan && ` · catatan: ${b.tinjauan.catatan}`}
@@ -233,7 +233,7 @@ function KartuJawaban({
                 return (
                   <h4
                     key={p.id}
-                    className="border-t border-slate-200 pt-3 text-sm font-bold text-slate-800"
+                    className="border-t border-zinc-200 pt-3 text-isi font-semibold text-zinc-800"
                   >
                     {p.label}
                   </h4>
@@ -254,18 +254,18 @@ function KartuJawaban({
               return (
                 <div key={p.id}>
                   {formBaru && (
-                    <p className="mb-1.5 mt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    <p className="mb-1.5 mt-1 text-label font-semibold uppercase tracking-label text-soil">
                       {p.ujian ? 'Ujian' : 'Form'}: {p.formJudul}
                       {p.formVersi !== null && ` · v${p.formVersi}`}
                     </p>
                   )}
-                  <div className="rounded-xl border border-slate-200 bg-white p-3.5">
-                    <p className="text-sm font-semibold text-slate-800">
-                      <span className="text-slate-400">{p.nomor}.</span> {p.label}
-                      {p.wajib && <span className="ml-1 text-xs text-slate-400">(wajib)</span>}
+                  <div className="rounded-xl border border-zinc-200 bg-white p-3.5">
+                    <p className="text-isi font-semibold text-zinc-800">
+                      <span className="text-zinc-400">{p.nomor}.</span> {p.label}
+                      {p.wajib && <span className="ml-1 text-meta text-zinc-400">(wajib)</span>}
                     </p>
                     {nilai !== null ? (
-                      <p className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-50 p-2.5 text-sm text-slate-900">
+                      <p className="mt-2 whitespace-pre-wrap rounded-lg bg-zinc-50 p-2.5 text-isi text-tinta">
                         {tampilkanNilai(p.bentuk, nilai)}
                       </p>
                     ) : (
@@ -273,8 +273,8 @@ function KartuJawaban({
                       // yang wajib tapi kosong berarti ada yang salah, dan
                       // bedanya harus terlihat.
                       <p
-                        className={`mt-2 text-sm italic ${
-                          p.wajib ? 'text-amber-700' : 'text-slate-400'
+                        className={`mt-2 text-isi italic ${
+                          p.wajib ? 'text-amber-700' : 'text-zinc-400'
                         }`}
                       >
                         {p.wajib ? 'wajib, tapi kosong' : 'tidak dijawab'}
@@ -316,8 +316,8 @@ function tampilkanNilai(bentuk: BarisJawaban['pertanyaan'][number]['bentuk'], ni
 function Baris({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <dt className="text-xs uppercase tracking-wide text-slate-400">{label}</dt>
-      <dd className="text-slate-800">{children}</dd>
+      <dt className="text-label font-semibold uppercase tracking-kolom text-tinta-redup">{label}</dt>
+      <dd className="text-zinc-800">{children}</dd>
     </div>
   );
 }

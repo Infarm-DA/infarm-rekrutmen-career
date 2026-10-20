@@ -1,8 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import { KepalaModal } from './Modal';
 import KonfirmasiKirim from './KonfirmasiKirim';
 import PilihJam from './PilihJam';
+import { kelasTombol } from './Tombol';
+import { KELAS_ISIAN } from './Isian';
 
 /**
  * Menjadwalkan interview satu kandidat, dari tab "Penjadwalan".
@@ -52,10 +55,10 @@ export type JadwalSesi = {
 
 const DURASI = [30, 45, 60, 90, 120] as const;
 
-const judulKecil = 'text-[11px] font-bold uppercase tracking-wider text-slate-500';
-const labelIsian = 'block text-[10px] font-bold uppercase tracking-wider text-slate-500';
+const judulKecil = 'text-label font-semibold uppercase tracking-label text-soil';
+const labelIsian = 'block text-label font-semibold uppercase tracking-wider text-zinc-500';
 const kotak =
-  'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300';
+  'mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-isi outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300';
 
 export default function JadwalInterview({
   jadwal,
@@ -181,37 +184,27 @@ export default function JadwalInterview({
   return (
     <>
       {/* ---------------------------------------------------------- KEPALA */}
-      <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
-        <div className="min-w-0">
-          <h2 className={judulKecil}>{t ? 'Ubah jadwal interview' : 'Atur jadwal interview'}</h2>
-          <p className="mt-1 truncate font-semibold text-slate-900">{jadwal.nama}</p>
-          <p className="mt-0.5 text-xs text-slate-500">
-            {[jadwal.posisi, jadwal.tujuan].filter(Boolean).join(' · ') || '—'}
-          </p>
-        </div>
-        <button
-          onClick={tutup}
-          aria-label="Tutup"
-          className="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-sm leading-none text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
-        >
-          ✕
-        </button>
-      </div>
+      {/* Kepala baku pop-up (mockup Oktober 2026). */}
+      <KepalaModal
+        judul={t ? 'Ubah jadwal interview' : 'Atur jadwal interview'}
+        tutup={tutup}
+        keterangan={`${jadwal.nama} · ${[jadwal.posisi, jadwal.tujuan].filter(Boolean).join(' · ') || '—'}`}
+      />
 
       {/* -------------------------------------------------- ISI YANG BERGULIR */}
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-6 py-5">
         {/* Dijaga server juga (`SCHEDULE_INTERVIEW` menolak sesi yang bukan
             INTERVIEW). Ditampilkan di sini supaya sebabnya terbaca sebelum
             tombolnya ditekan, bukan sesudahnya. */}
         {!jadwal.bolehDijadwalkan && (
-          <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-isi text-amber-900">
             Kandidat ini belum diputuskan lanjut interview, jadi jadwalnya belum bisa dibuat.
             Putuskan dulu lewat <strong>Tinjau hasil</strong> di tab “Tes selesai”.
           </p>
         )}
 
         {t && (
-          <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+          <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
             <strong>Sudah dijadwalkan:</strong> {t.mulaiTeks} · {t.menit} menit.{' '}
             {t.terkirimPada
               ? 'Undangannya sudah terkirim.'
@@ -220,14 +213,14 @@ export default function JadwalInterview({
         )}
 
         {!jadwal.tujuan && (
-          <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-isi text-amber-900">
             Kandidat ini tidak punya alamat email, jadi undangan tidak bisa dikirim. Jadwalnya tetap
             bisa disimpan sebagai catatan.
           </p>
         )}
 
         {!jadwal.smtpSiap && (
-          <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-isi text-amber-900">
             Pengaturan pengiriman email belum diisi, jadi undangan tidak akan terkirim. Jadwalnya
             tetap tersimpan dan bisa dikirim ulang setelah pengaturannya lengkap.
           </p>
@@ -249,7 +242,7 @@ export default function JadwalInterview({
                 onChange={(e) =>
                   setMulai(e.target.value ? `${e.target.value}T${mulai.slice(11, 16) || '09:00'}` : '')
                 }
-                className="rounded border border-slate-300 px-3 py-2 text-sm"
+                className={`${KELAS_ISIAN}`}
               />
               <PilihJam
                 nilai={mulai.slice(11, 16)}
@@ -257,7 +250,7 @@ export default function JadwalInterview({
               />
             </div>
             {sudahLewat && (
-              <span className="mt-1 block text-xs text-red-600">
+              <span className="mt-1 block text-meta text-rose-600">
                 Waktunya sudah lewat. Undangan untuk waktu yang sudah lewat tidak muncul di kalender
                 siapa pun.
               </span>
@@ -297,7 +290,7 @@ export default function JadwalInterview({
           />
           {/* Aplikasi tidak membuatkan tautan rapat sendiri — kalau dikira bisa,
               HRD mengirim undangan tanpa tempat sama sekali. */}
-          <span className="mt-1 block text-xs text-slate-500">
+          <span className="mt-1 block text-meta text-zinc-500">
             Tautan rapatnya dibuat sendiri lalu ditempel di sini; aplikasi tidak membuatkannya.
           </span>
         </div>
@@ -327,7 +320,7 @@ export default function JadwalInterview({
               className={kotak}
             />
             {tamuSalah.length > 0 && (
-              <span className="mt-1 block text-xs text-red-600">
+              <span className="mt-1 block text-meta text-rose-600">
                 Bukan alamat email: {tamuSalah.join(', ')}
               </span>
             )}
@@ -359,11 +352,11 @@ export default function JadwalInterview({
             yang sering terjadi jadwalnya terkirim, formnya lupa. Kandidat
             datang wawancara tanpa data dirinya pernah terisi, dan tidak ada
             layar yang menyebutkan itu sebelum harinya. */}
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+        <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
           <p className={judulKecil}>Form kandidat</p>
 
           {!jadwal.bisaKirimForm ? (
-            <p className="mt-2 text-xs text-slate-600">
+            <p className="mt-2 text-meta text-zinc-600">
               Sesi ini tidak terhubung ke lamaran mana pun, jadi form kandidatnya tidak bisa
               disusun — isinya diambil dari lowongan yang dilamar. Jadwalnya tetap bisa dikirim.
             </p>
@@ -371,7 +364,7 @@ export default function JadwalInterview({
             <>
               {jadwal.formSebelumnya && (
                 <p
-                  className={`mt-2 rounded-lg border p-2 text-xs ${
+                  className={`mt-2 rounded-lg border p-2 text-meta ${
                     formSudahDijawab
                       ? 'border-brand-200 bg-brand-50 text-brand-800'
                       : 'border-amber-300 bg-amber-50 text-amber-900'
@@ -392,7 +385,7 @@ export default function JadwalInterview({
                 </p>
               )}
 
-              <label className="mt-2 flex cursor-pointer items-start gap-2 text-sm text-slate-700">
+              <label className="mt-2 flex cursor-pointer items-start gap-2 text-isi text-zinc-700">
                 <input
                   type="checkbox"
                   checked={sertakanForm}
@@ -402,7 +395,7 @@ export default function JadwalInterview({
                 />
                 <span>
                   Sertakan <strong>tautan form kandidat</strong> di undangan yang sama.
-                  <span className="mt-0.5 block text-xs text-slate-500">
+                  <span className="mt-0.5 block text-meta text-zinc-500">
                     Satu surat, satu tautan — bukan surat kedua. Dua surat untuk satu orang berarti
                     satu di antaranya pasti ada yang lupa dibuka.
                     {!kirim && ' Tidak bisa dicentang selama undangannya tidak dikirim.'}
@@ -411,7 +404,7 @@ export default function JadwalInterview({
               </label>
 
               {sertakanForm && kirim && (
-                <label className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                <label className="mt-2 flex flex-wrap items-center gap-2 text-meta text-zinc-600">
                   Form bisa diisi selama
                   <input
                     type="number"
@@ -419,7 +412,7 @@ export default function JadwalInterview({
                     max={90}
                     value={formHari}
                     onChange={(e) => setFormHari(Number(e.target.value))}
-                    className="w-20 rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm"
+                    className={`${KELAS_ISIAN} w-20`}
                   />
                   hari sejak dikirim.
                 </label>
@@ -430,9 +423,9 @@ export default function JadwalInterview({
       </div>
 
       {/* -------------------------------------------------------- TOMBOL */}
-      <div className="shrink-0 border-t border-slate-200 bg-slate-50/70 px-5 py-4">
+      <div className="shrink-0 border-t border-zinc-100 bg-zinc-50 px-6 py-4">
         {error && (
-          <p className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <p className="mb-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
             {error}
           </p>
         )}
@@ -440,7 +433,7 @@ export default function JadwalInterview({
         {/* Menyimpan tanpa mengirim berguna saat waktunya masih mungkin
             bergeser: undangan yang sebentar lagi ditarik lagi lebih buruk
             daripada belum ada undangan. */}
-        <label className="flex cursor-pointer items-start gap-2 text-sm text-slate-700">
+        <label className="flex cursor-pointer items-start gap-2 text-isi text-zinc-700">
           <input
             type="checkbox"
             checked={kirim}
@@ -449,7 +442,7 @@ export default function JadwalInterview({
           />
           <span>
             Kirim undangannya sekarang
-            <span className="block text-xs text-slate-500">
+            <span className="block text-meta text-zinc-500">
               Dimatikan berarti jadwalnya cuma tersimpan — kandidat belum tahu apa-apa.
             </span>
           </span>
@@ -459,14 +452,14 @@ export default function JadwalInterview({
           <button
             onClick={tutup}
             disabled={sibuk}
-            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-white disabled:opacity-50"
+            className={kelasTombol('sekunder', 'sedang')}
           >
             Batal
           </button>
           <button
             onClick={mintaSimpan}
             disabled={!bisaSimpan || !jadwal.bolehDijadwalkan}
-            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+            className={kelasTombol('utama', 'sedang')}
           >
             {/* Tulisannya menyebut APA YANG BENAR-BENAR AKAN TERKIRIM. Tombol
                 yang cuma berbunyi "kirim undangan" sementara formnya ikut

@@ -6,6 +6,9 @@ import { sebutanLowongan } from '@/lib/lowongan';
 import { SUMBER_PILIHAN, perluKeterangan, type SumberPilihan } from '@/lib/sumber-lamaran';
 import { periksaSunting } from '@/lib/lamaran-sunting';
 import type { LamaranItem, LowonganPilihan } from './LamaranList';
+import { kelasTombol } from '../_ui/Tombol';
+import { KakiModal } from '../_ui/Modal';
+import { KELAS_ISIAN as KELAS_ISIAN_BAKU } from '../_ui/Isian';
 
 /**
  * Membetulkan data lamaran yang salah ketik (7 September 2026, permintaan HRD).
@@ -121,14 +124,10 @@ export function SuntingLamaran({
   }
 
   return (
-    <div className="space-y-4 p-5">
-      <div>
-        <h2 className="font-semibold text-slate-900">Ubah data lamaran</h2>
-        <p className="mt-0.5 text-xs text-slate-500">
-          Yang bisa diubah di sini hanya keterangan yang diketik orang. Tahap, sesi tes, dan
-          jawaban kandidat tidak ikut — masing-masing punya tombolnya sendiri.
-        </p>
-      </div>
+    // Judul & keterangannya digambar kepala Modal (mockup Oktober 2026) — lihat
+    // jendela Rincian lamaran di LamaranList, yang mengganti judulnya selagi
+    // formulir ini terbuka.
+    <div className="space-y-4">
 
       <div className="grid gap-3 sm:grid-cols-2">
         <Kotak label="Nama pelamar">
@@ -155,7 +154,7 @@ export function SuntingLamaran({
               menampilkan 08… sementara yang dikirim 62…, tidak ada cara
               memeriksa nomornya tertukar atau tidak. */}
           {telepon.trim() !== '' && (
-            <p className={`mt-1 text-xs ${nomor.ok ? 'text-brand-700' : 'text-amber-800'}`}>
+            <p className={`mt-1 text-meta ${nomor.ok ? 'text-brand-700' : 'text-amber-800'}`}>
               {nomor.ok ? `Terbaca: ${nomor.tampil}` : nomor.alasan}
             </p>
           )}
@@ -171,7 +170,7 @@ export function SuntingLamaran({
           {/* Jam yang sudah tersimpan tidak ikut berubah. Pada lamaran email jam
               itu waktu sungguhan dari pesannya, dan membetulkan tanggal yang
               salah ketik tidak boleh membuangnya. */}
-          <p className="mt-1 text-xs text-slate-400">Jam yang tersimpan tidak ikut berubah.</p>
+          <p className="mt-1 text-meta text-zinc-400">Jam yang tersimpan tidak ikut berubah.</p>
         </Kotak>
 
         <Kotak label="Lowongan yang dilamar">
@@ -234,7 +233,7 @@ export function SuntingLamaran({
       </Kotak>
 
       {sumberAsliHilang && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+        <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
           Lamaran ini tercatat berasal dari <strong>{lamaran.source}</strong>, yang ditetapkan
           aplikasi sendiri dan tidak ada di daftar pilihan. Menyimpan formulir ini akan
           menggantinya dengan pilihan di kotak “Dari mana pelamarnya datang”.
@@ -250,7 +249,7 @@ export function SuntingLamaran({
        * alamatnya lalu mengira kandidat akan menerima ulang undangannya.
        */}
       {lamaran.testSessionId && email.trim().toLowerCase() !== lamaran.applicantEmail && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+        <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
           Orang ini sudah punya sesi tes. Alamat barunya akan dipakai untuk surat{' '}
           <strong>berikutnya</strong>; undangan yang terlanjur berangkat ke alamat lama tidak bisa
           ditarik kembali. Kalau linknya perlu dikirim ulang, pakai tombol{' '}
@@ -259,7 +258,7 @@ export function SuntingLamaran({
       )}
 
       {masalah.length > 0 && (
-        <ul className="list-disc space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-3 pl-7 text-xs text-amber-900">
+        <ul className="list-disc space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-3 pl-7 text-meta text-amber-900">
           {masalah.map((m) => (
             <li key={m}>{m}</li>
           ))}
@@ -267,36 +266,29 @@ export function SuntingLamaran({
       )}
 
       {error && (
-        <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+        <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-meta text-rose-700">
           {error}
         </p>
       )}
 
-      <p className="text-xs text-slate-400">
-        Perubahannya dicatat di riwayat beserta nilai lamanya dan nama Anda.
-      </p>
-
-      <div className="flex flex-wrap items-center gap-2">
+      <KakiModal diDalamIsi keterangan="Perubahannya dicatat di riwayat beserta nilai lamanya dan nama Anda.">
+        <button onClick={batal} className={kelasTombol('sekunder', 'sedang')}>
+          Batal
+        </button>
         <button
           onClick={simpan}
           disabled={busy || masalah.length > 0}
-          className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+          className={kelasTombol('utama', 'sedang')}
         >
           {busy ? 'Menyimpan…' : 'Simpan perubahan'}
         </button>
-        <button
-          onClick={batal}
-          className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700"
-        >
-          Batal
-        </button>
-      </div>
+      </KakiModal>
     </div>
   );
 }
 
-const KELAS_ISIAN =
-  'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300';
+// Kotak isian baku — satu bentuk dengan seluruh dashboard (mockup Oktober 2026).
+const KELAS_ISIAN = `${KELAS_ISIAN_BAKU} w-full`;
 
 function Kotak({
   label,
@@ -309,9 +301,9 @@ function Kotak({
 }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+      <span className="mb-1 block text-label font-semibold uppercase tracking-wide text-zinc-500">
         {label}
-        {wajib && <span className="text-red-500"> *</span>}
+        {wajib && <span className="text-rose-500"> *</span>}
       </span>
       {children}
     </label>

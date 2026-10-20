@@ -8,6 +8,29 @@ pemakainya, dan aturan yang wajib dijaga sesudahnya.
 
 ## 20 Oktober 2026
 
+### UI mengikuti mockup Oktober 2026 — Tahap 1, tampilan saja
+
+Acuan: `docs/keputusan-alur-ui-2026-10.md` bagian 8 dan `docs/mockup/progress-rekrutmen/`.
+**Tidak ada perilaku, alur, kueri, atau route yang berubah**; perubahan alur menyusul di Tahap 2.
+
+- **Token**: seluruh hex di `src/lib/warna.ts`; `brand-*` dilengkapi skala mockup, tambah
+  `soil` (cokelat tanah) dan `tinta`. Netral `slate` → `zinc`, merah `red` → `rose` di seluruh
+  aplikasi (layar kandidat: warna saja). Grafik hasil tes dan HTML surat ikut mengambil dari
+  token; abu grafik jadi zinc.
+- **Tanpa biru**: Cadangan jadi cokelat (lencana & tombol); lencana sumber lamaran netral; kotak
+  info biru di Dokumen & Form jadi netral.
+- **Huruf**: Geist (paket `geist@1.7.2`, self-hosted) untuk teks dasar, Montserrat untuk judul;
+  skala `text-label/meta/isi/dasar/judul-modal/judul`.
+- **Komponen bersama baru**: Tombol, Lencana, ChipSaring, Kartu, Tabel, BilahTindakanMassal,
+  MenuBaris, SaklarSegmen, KotakPeringatan, KELAS_ISIAN. Modal kini punya kepala (✕) dan kaki
+  sendiri; BilahTab, Rincian, PageHeader, KonfirmasiKirim disesuaikan.
+- **Bilah atas HRD** menggantikan sidebar (wordmark, menu pil, jam WIB, nama).
+- **Progress rekrutmen**: saringan Posisi pindah ke baris di atas tabel, urutan kotak masuk jadi
+  dua chip, centang semua di kepala kolom, tabel & kaki kartu baru, kolom Tindakan = satu tombol
+  utama + menu ⋯, seluruh pop-up memakai kepala/kaki baku.
+- `cek:surat` membaca warna kaki surat dari token, bukan hex. Semua `cek:*`, `verify:*`,
+  `typecheck`, dan `build` lolos.
+
 ### Norma PAPI diganti lembar tafsir baru dari HRD (`0c32296`)
 
 - `prisma/data/papi-norms.csv` diganti seluruhnya: **81 rentang** untuk 20

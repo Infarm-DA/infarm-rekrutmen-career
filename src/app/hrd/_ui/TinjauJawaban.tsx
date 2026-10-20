@@ -1,9 +1,12 @@
 'use client';
 
 import { useState } from 'react';
+import { KepalaModal } from './Modal';
 import { Pil } from './Panel';
 import IsiJawabanScreening from './IsiJawabanScreening';
 import { type BarisJawaban } from '@/lib/screening-tampil';
+import { kelasTombol } from './Tombol';
+import { KELAS_ISIAN } from './Isian';
 
 /**
  * Satu jawaban screening beserta tombol keputusannya.
@@ -29,12 +32,12 @@ import { type BarisJawaban } from '@/lib/screening-tampil';
  */
 
 const hasilLabel: Record<'LANJUT' | 'CADANGAN' | 'TIDAK_LOLOS', { text: string; cls: string }> = {
-  LANJUT: { text: 'Lanjut ke tes', cls: 'bg-brand-100 text-brand-700' },
-  CADANGAN: { text: 'Cadangan', cls: 'bg-sky-100 text-sky-700' },
-  TIDAK_LOLOS: { text: 'Tidak lolos', cls: 'bg-slate-200 text-slate-600' },
+  LANJUT: { text: 'Lanjut ke tes', cls: 'bg-brand-100 text-brand-800' },
+  CADANGAN: { text: 'Cadangan', cls: 'bg-soil-100 text-soil-600' },
+  TIDAK_LOLOS: { text: 'Tidak lolos', cls: 'bg-zinc-100 text-zinc-600' },
 };
 
-const judulKecil = 'text-[11px] font-bold uppercase tracking-wider text-slate-500';
+const judulKecil = 'text-label font-semibold uppercase tracking-label text-soil';
 
 export default function TinjauJawaban({
   baris,
@@ -101,29 +104,24 @@ export default function TinjauJawaban({
   return (
     <>
       {/* ---------------------------------------------------------- KEPALA */}
-      <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
-        <div className="min-w-0">
-          <h2 className={judulKecil}>Jawaban form screening</h2>
-          <p className="mt-1 flex flex-wrap items-center gap-2 font-semibold text-slate-900">
-            {nama}
+      {/* Kepala baku pop-up (mockup Oktober 2026): judulnya NAMA orangnya,
+          keterangannya posisi & alamat. Tombol silang ikut dari KepalaModal —
+          Esc dan latar gelap memang menutup, tapi keduanya tidak terlihat. */}
+      <KepalaModal
+        judul={nama}
+        tutup={tutup}
+        keterangan={
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>Jawaban form screening</span>
+            <span>
+              · {posisiBaris} · {b.diisi.email ?? b.dikirimKe.email ?? '—'}
+              {b.dikirimKe.telepon && ` · ${b.dikirimKe.telepon}`}
+            </span>
             {b.tahap && <Pil text={b.tahap.text} cls={b.tahap.cls} />}
             {b.tinjauan && <Pil {...hasilLabel[b.tinjauan.hasil]} />}
-          </p>
-          <p className="mt-0.5 text-xs text-slate-500">
-            {posisiBaris} · {b.diisi.email ?? b.dikirimKe.email ?? '—'}
-            {b.dikirimKe.telepon && ` · ${b.dikirimKe.telepon}`}
-          </p>
-        </div>
-        {/* Esc dan latar gelap sudah menutup, tapi keduanya tidak terlihat.
-            Jendela tanpa silang membuat orang mencari-cari jalan keluarnya. */}
-        <button
-          onClick={tutup}
-          aria-label="Tutup"
-          className="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-sm leading-none text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
-        >
-          ✕
-        </button>
-      </div>
+          </span>
+        }
+      />
 
       {/* -------------------------------------------------- ISI YANG BERGULIR */}
       {/*
@@ -145,17 +143,17 @@ export default function TinjauJawaban({
         keterangan yang tidak sudah disebut di daftar keterangan tautannya.
       */}
       {adaUjian ? (
-        <div className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-slate-200 overflow-hidden lg:grid-cols-2 lg:divide-x lg:divide-y-0">
-          <div className="min-h-0 overflow-y-auto px-5 py-4">
+        <div className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-zinc-200 overflow-hidden lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+          <div className="min-h-0 overflow-y-auto px-6 py-5">
             <IsiJawabanScreening baris={b} bagian="FORM" />
           </div>
-          <div className="min-h-0 overflow-y-auto bg-slate-50/60 px-5 py-4">
+          <div className="min-h-0 overflow-y-auto bg-zinc-50/60 px-6 py-5">
             <h3 className={`${judulKecil} mb-3`}>Jawaban ujian tulis</h3>
             <IsiJawabanScreening baris={b} bagian="UJIAN" />
           </div>
         </div>
       ) : (
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
           <IsiJawabanScreening baris={b} bagian="FORM" />
         </div>
       )}
@@ -165,17 +163,17 @@ export default function TinjauJawaban({
           dijawab berarti memutuskan atas isian yang belum ada — dan jawaban yang
           datang belakangan tidak akan pernah dibaca siapa pun. Dijaga juga di
           server, bukan hanya dengan menyembunyikan tombolnya. */}
-      <div className="shrink-0 border-t border-slate-200 bg-slate-50/70 px-5 py-4">
+      <div className="shrink-0 border-t border-zinc-100 bg-zinc-50 px-6 py-4">
         {error && (
-          <p className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <p className="mb-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
             {error}
           </p>
         )}
 
         {b.status === 'SETUJU' ? (
           <>
-            <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="catatan-tinjau">
-              Catatan <span className="font-normal text-slate-500">(boleh kosong)</span>
+            <label className="mb-1.5 block text-label font-semibold uppercase tracking-label text-soil" htmlFor="catatan-tinjau">
+              Catatan <span className="font-normal text-zinc-500">(boleh kosong)</span>
             </label>
             <input
               id="catatan-tinjau"
@@ -183,9 +181,9 @@ export default function TinjauJawaban({
               onChange={(e) => setCatatan(e.target.value)}
               placeholder="mis. ekspektasi gaji di atas rentang, atau siap mulai bulan depan"
               maxLength={2000}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300"
+              className={`${KELAS_ISIAN} w-full`}
             />
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-2 text-meta text-zinc-500">
               Catatan ini <strong>tidak ikut dikirim ke kandidat</strong>. Keputusan di sini tidak
               mengirim surat dan <strong>tidak membuat link tes</strong> — yang lanjut pindah ke tab
               “Siap kirim tes”, dan pengirimannya satu langkah tersendiri di sana.
@@ -201,28 +199,28 @@ export default function TinjauJawaban({
               <button
                 onClick={() => tinjau('TIDAK_LOLOS')}
                 disabled={sibuk}
-                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
+                className={kelasTombol('bahaya', 'sedang')}
               >
                 Tidak lolos
               </button>
               <button
                 onClick={() => tinjau('CADANGAN')}
                 disabled={sibuk}
-                className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-700 disabled:opacity-50"
+                className={kelasTombol('cadangan', 'sedang')}
               >
                 Cadangan
               </button>
               <button
                 onClick={() => tinjau('LANJUT')}
                 disabled={sibuk}
-                className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+                className={kelasTombol('utama', 'sedang')}
               >
                 Lanjutkan psikotes
               </button>
             </div>
           </>
         ) : (
-          <p className="text-sm text-slate-600">
+          <p className="text-isi text-zinc-600">
             {b.status === 'TIDAK_BERSEDIA'
               ? 'Kandidat ini menyatakan tidak bersedia, jadi tidak ada jawaban yang perlu ditinjau.'
               : 'Kandidat ini belum mengisi formnya. Tunggu jawabannya masuk dulu.'}

@@ -6,6 +6,7 @@
  * browser. Semuanya server component murni — tidak ada JavaScript yang dikirim.
  *
  * Semua memakai `currentColor`, jadi warnanya mengikuti teks di sekitarnya.
+ * Garisnya 2px sejak mockup Oktober 2026 (bagian 8.4), dan tanpa emoji.
  */
 
 type Props = { className?: string };
@@ -16,7 +17,7 @@ function Svg({ children, className }: Props & { children: React.ReactNode }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.75}
+      strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -186,6 +187,55 @@ export function IconUnduh(p: Props) {
       <path d="M12 4v10" />
       <path d="m8 10.5 4 4 4-4" />
       <path d="M5 18.5h14" />
+    </Svg>
+  );
+}
+
+/** Silang penutup pop-up. */
+export function IconTutup(p: Props) {
+  return (
+    <Svg {...p}>
+      <path d="M18 6 6 18M6 6l12 12" />
+    </Svg>
+  );
+}
+
+/**
+ * Tiga titik untuk menu ⋯. Satu-satunya ikon berisi, bukan bergaris — mockup
+ * menggambarnya begitu, dan titik bergaris 2px pada ukuran 16px terbaca sebagai
+ * tiga cincin kecil.
+ */
+export function IconTitikTiga({ className }: Props) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className ?? 'h-4 w-4'}>
+      <circle cx="5" cy="12" r="1.8" />
+      <circle cx="12" cy="12" r="1.8" />
+      <circle cx="19" cy="12" r="1.8" />
+    </svg>
+  );
+}
+
+export function IconGembok(p: Props) {
+  return (
+    <Svg {...p}>
+      <rect x="5" y="11" width="14" height="9" rx="2" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </Svg>
+  );
+}
+
+export function IconCentang(p: Props) {
+  return (
+    <Svg {...p}>
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
+    </Svg>
+  );
+}
+
+export function IconPanahBawah(p: Props) {
+  return (
+    <Svg {...p}>
+      <path d="m6 9 6 6 6-6" />
     </Svg>
   );
 }

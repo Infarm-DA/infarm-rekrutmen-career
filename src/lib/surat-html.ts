@@ -1,3 +1,4 @@
+import { BRAND, PUTIH, TINTA, ZINC } from './warna';
 /**
  * Versi HTML surat, disusun DARI teks polosnya sendiri.
  *
@@ -70,7 +71,9 @@ const POLA_TAUTAN = /https?:\/\/[^\s<>"]+/g;
  */
 const POLA_RINCIAN = /^([^:]{1,30}):[ \t]+(.+)$/;
 
-const WARNA_TAUTAN = '#00843b';
+// Warna surat diambil dari palet aplikasi (`warna.ts`), bukan ditulis ulang:
+// klien email memang menuntut gaya inline, tapi nilainya tetap satu sumber.
+const WARNA_TAUTAN = BRAND[600];
 
 /**
  * Tulisan tombol untuk tautan yang berdiri sendiri di satu baris.
@@ -168,7 +171,7 @@ export function suratHtml(teks: string): string {
      */
     const blok = [...blokAsli];
     while (blok.length > 0 && /^-{3,}$/.test(blok[0])) {
-      isi.push('<hr style="border:0;border-top:1px solid #e2e8f0;margin:24px 0">');
+      isi.push(`<hr style="border:0;border-top:1px solid ${ZINC[200]};margin:24px 0">`);
       // Yang di bawah garis adalah kaki surat mesin, bukan isi yang ditujukan
       // ke pembacanya. Digambar lebih kecil dan redup supaya tidak terbaca
       // sebagai kalimat terakhir yang penting.
@@ -178,8 +181,8 @@ export function suratHtml(teks: string): string {
     if (blok.length === 0) continue;
 
     const gaya = sesudahPemisah
-      ? 'margin:0 0 4px;font-size:12px;line-height:1.5;color:#64748b'
-      : 'margin:0 0 14px;font-size:14px;line-height:1.6;color:#1e293b';
+      ? `margin:0 0 4px;font-size:12px;line-height:1.5;color:${TINTA.redup}`
+      : `margin:0 0 14px;font-size:14px;line-height:1.6;color:${TINTA.utama}`;
 
     /**
      * Tautan yang BERDIRI SENDIRI di satu blok jadi tombol, bukan tulisan.
@@ -193,7 +196,7 @@ export function suratHtml(teks: string): string {
       const url = lolos(blok[0]);
       isi.push(
         `<p style="${gaya};margin-top:4px"><a href="${url}" ` +
-          `style="display:inline-block;background:${WARNA_TAUTAN};color:#ffffff;` +
+          `style="display:inline-block;background:${WARNA_TAUTAN};color:${PUTIH};` +
           `text-decoration:none;font-weight:600;padding:11px 22px;border-radius:8px">` +
           `${lolos(sebutanTautan(blok[0]))}</a></p>`,
       );
@@ -216,9 +219,9 @@ export function suratHtml(teks: string): string {
       const baris = rincian
         .map(
           (r) =>
-            `<tr><td style="padding:2px 16px 2px 0;color:#64748b;white-space:nowrap;vertical-align:top">${lolos(
+            `<tr><td style="padding:2px 16px 2px 0;color:${TINTA.redup};white-space:nowrap;vertical-align:top">${lolos(
               r![1],
-            )}</td><td style="padding:2px 0;color:#1e293b;font-weight:600">${tautkan(
+            )}</td><td style="padding:2px 0;color:${TINTA.utama};font-weight:600">${tautkan(
               r![2],
             )}</td></tr>`,
         )
@@ -239,8 +242,8 @@ export function suratHtml(teks: string): string {
     '<!doctype html>',
     '<html lang="id"><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width,initial-scale=1"></head>',
-    '<body style="margin:0;padding:24px 16px;background:#f8fafc">',
-    '<div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;padding:28px 28px 20px;' +
+    `<body style="margin:0;padding:24px 16px;background:${ZINC[50]}">`,
+    `<div style="max-width:560px;margin:0 auto;background:${PUTIH};border-radius:12px;padding:28px 28px 20px;` +
       "font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif\">",
     isi.join(''),
     '</div></body></html>',

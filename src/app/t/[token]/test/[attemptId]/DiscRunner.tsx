@@ -163,10 +163,10 @@ export default function DiscRunner({
 
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-6">
-      <header className="sticky top-0 z-10 -mx-4 mb-4 flex items-center justify-between border-b border-slate-200 bg-brand-50/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+      <header className="sticky top-0 z-10 -mx-4 mb-4 flex items-center justify-between border-b border-zinc-200 bg-brand-50/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         <div>
           <p className="text-sm font-medium">{testName}</p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-zinc-500">
             Blok {item.itemNumber} dari {items.length} · {completed} terisi
           </p>
         </div>
@@ -179,12 +179,12 @@ export default function DiscRunner({
       {instructions && index === 0 && (
         <InstruksiTampil
           teks={instructions}
-          className="mb-4 rounded bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200"
+          className="mb-4 rounded bg-white p-4 text-sm text-zinc-600 ring-1 ring-zinc-200"
         />
       )}
 
-      <div className="rounded-lg border border-slate-200 bg-white">
-        <div className="grid grid-cols-[1fr_auto_auto] items-center gap-2 border-b border-slate-200 px-4 py-2 text-xs font-medium uppercase tracking-wide text-slate-500">
+      <div className="rounded-lg border border-zinc-200 bg-white">
+        <div className="grid grid-cols-[1fr_auto_auto] items-center gap-2 border-b border-zinc-200 px-4 py-2 text-xs font-medium uppercase tracking-wide text-zinc-500">
           <span>Pernyataan</span>
           <span className="w-14 text-center">Paling</span>
           <span className="w-14 text-center">Kurang</span>
@@ -193,7 +193,7 @@ export default function DiscRunner({
         {item.options.map((opt) => (
           <div
             key={opt.optionKey}
-            className="grid grid-cols-[1fr_auto_auto] items-center gap-2 border-b border-slate-100 px-4 py-3 last:border-0"
+            className="grid grid-cols-[1fr_auto_auto] items-center gap-2 border-b border-zinc-100 px-4 py-3 last:border-0"
           >
             <span className="text-sm">{opt.statement}</span>
             <label className="flex w-14 justify-center">
@@ -217,14 +217,14 @@ export default function DiscRunner({
                 name={`least-${item.id}`}
                 checked={answer.least === opt.optionKey}
                 onChange={() => select(item, 'least', opt.optionKey)}
-                className="h-5 w-5 accent-slate-500"
+                className="h-5 w-5 accent-zinc-500"
               />
             </label>
           </div>
         ))}
       </div>
 
-      <p className="mt-2 text-xs text-slate-500">
+      <p className="mt-2 text-xs text-zinc-500">
         Pilih satu pernyataan yang <strong>paling</strong> menggambarkan Anda dan satu yang{' '}
         <strong>kurang</strong> menggambarkan Anda.
       </p>
@@ -235,7 +235,7 @@ export default function DiscRunner({
         <button
           onClick={() => setIndex((i) => Math.max(0, i - 1))}
           disabled={index === 0}
-          className="rounded border border-slate-300 px-4 py-2 text-sm disabled:opacity-40"
+          className="rounded border border-zinc-300 px-4 py-2 text-sm disabled:opacity-40"
         >
           Sebelumnya
         </button>
@@ -274,10 +274,10 @@ export default function DiscRunner({
               onClick={() => setIndex(i)}
               className={`h-8 w-8 rounded text-xs font-medium ${
                 i === index
-                  ? 'bg-slate-900 text-white'
+                  ? 'bg-zinc-900 text-white'
                   : done
                     ? 'bg-brand-100 text-brand-700'
-                    : 'bg-slate-200 text-slate-600'
+                    : 'bg-zinc-200 text-zinc-600'
               }`}
             >
               {it.itemNumber}

@@ -7,7 +7,7 @@ import type { SumberVideo } from '@/lib/video-youtube';
  */
 export function PemutarVideo({ video, className = '' }: { video: SumberVideo; className?: string }) {
   return (
-    <div className={`overflow-hidden rounded-lg border border-slate-200 bg-black ${className}`}>
+    <div className={`overflow-hidden rounded-lg border border-zinc-200 bg-black ${className}`}>
       {video.jenis === 'YOUTUBE' ? (
         <iframe
           src={video.src}

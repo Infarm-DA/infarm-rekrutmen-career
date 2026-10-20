@@ -1,7 +1,9 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { kelasTombol } from '../_ui/Tombol';
 import { useState } from 'react';
+import { KELAS_ISIAN } from '../_ui/Isian';
 
 /**
  * Impor lamaran dari CSV Glints.
@@ -176,19 +178,19 @@ export function IsiGlints() {
   return (
     <div>
       <div className="mb-3">
-        <p className="text-sm text-slate-500">
+        <p className="text-isi text-zinc-500">
           Di dashboard Glints: pilih lowongan → <strong>Kelola Kandidat</strong> →{' '}
           <strong>Export CSV</strong>, lalu unggah berkasnya di sini. Glints tidak menyediakan
           API untuk employer, jadi langkah unduh-unggah ini memang manual.
         </p>
-        <p className="mt-2 text-sm text-amber-800">
+        <p className="mt-2 text-isi text-amber-800">
           Ekspor CSV hanya tersedia pada paket berbayar tertentu. Kalau menu itu tidak ada di
           akun Anda, pakai <strong>Ketik manual</strong> untuk memasukkan pelamar satu per satu.
         </p>
       </div>
 
       {hasil && (
-        <div className="mb-3 rounded border border-brand-500 bg-brand-50 p-4 text-sm">
+        <div className="mb-3 rounded border border-brand-500 bg-brand-50 p-4 text-isi">
           <p className="font-medium text-brand-700">
             {hasil.masuk} lamaran masuk · {hasil.dilewati} dilewati (sudah pernah diimpor)
           </p>
@@ -197,7 +199,7 @@ export function IsiGlints() {
               <summary className="cursor-pointer text-amber-800">
                 {hasil.ditolak.length} baris ditolak
               </summary>
-              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-amber-800">
+              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-meta text-amber-800">
                 {hasil.ditolak.slice(0, 25).map((d, i) => (
                   <li key={i}>
                     Baris {d.baris}: {d.alasan}
@@ -213,14 +215,14 @@ export function IsiGlints() {
         type="file"
         accept=".csv,text/csv"
         onChange={pilihBerkas}
-        className="block w-full text-sm file:mr-3 file:rounded file:border-0 file:bg-slate-100 file:px-4 file:py-2 file:text-sm file:font-medium"
+        className="block w-full text-isi file:mr-3 file:rounded file:border-0 file:bg-zinc-100 file:px-4 file:py-2 file:text-isi file:font-medium"
       />
 
-      {error && <p className="mt-3 rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {error && <p className="mt-3 rounded bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
 
       {headers.length > 0 && (
         <>
-          <p className="mt-4 text-sm text-slate-600">
+          <p className="mt-4 text-isi text-zinc-600">
             {rows.length} baris terbaca. Cocokkan kolomnya di bawah — periksa pratinjaunya sebelum
             menyimpan.
           </p>
@@ -228,7 +230,7 @@ export function IsiGlints() {
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {TUJUAN.map((t) => (
               <div key={t.key}>
-                <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor={t.key}>
+                <label className="mb-1.5 block text-label font-semibold uppercase tracking-label text-soil" htmlFor={t.key}>
                   {t.label}
                   {t.wajib && <span className="text-status-critical"> *</span>}
                 </label>
@@ -238,7 +240,7 @@ export function IsiGlints() {
                   onChange={(e) =>
                     setMap((prev) => ({ ...prev, [t.key]: e.target.value || undefined }))
                   }
-                  className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+                  className={`${KELAS_ISIAN} w-full`}
                 >
                   <option value="">— tidak dipakai —</option>
                   {headers.map((h) => (
@@ -247,17 +249,17 @@ export function IsiGlints() {
                     </option>
                   ))}
                 </select>
-                {t.petunjuk && <p className="mt-1 text-xs text-slate-500">{t.petunjuk}</p>}
+                {t.petunjuk && <p className="mt-1 text-meta text-zinc-500">{t.petunjuk}</p>}
               </div>
             ))}
           </div>
 
-          <h3 className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <h3 className="mt-4 text-meta font-semibold uppercase tracking-wide text-zinc-500">
             Pratinjau 3 baris pertama
           </h3>
-          <div className="mt-1 overflow-x-auto rounded border border-slate-200">
-            <table className="w-full text-xs">
-              <thead className="bg-slate-50 text-left text-slate-500">
+          <div className="mt-1 overflow-x-auto rounded border border-zinc-200">
+            <table className="w-full text-meta">
+              <thead className="bg-zinc-50 text-left text-zinc-500">
                 <tr>
                   {TUJUAN.filter((t) => map[t.key]).map((t) => (
                     <th key={t.key} className="px-3 py-2">
@@ -268,10 +270,10 @@ export function IsiGlints() {
               </thead>
               <tbody>
                 {rows.slice(0, 3).map((r, i) => (
-                  <tr key={i} className="border-t border-slate-100">
+                  <tr key={i} className="border-t border-zinc-100">
                     {TUJUAN.filter((t) => map[t.key]).map((t) => (
                       <td key={t.key} className="px-3 py-2">
-                        {r[map[t.key] as string] || <span className="text-slate-300">kosong</span>}
+                        {r[map[t.key] as string] || <span className="text-zinc-300">kosong</span>}
                       </td>
                     ))}
                   </tr>
@@ -283,7 +285,7 @@ export function IsiGlints() {
           <button
             onClick={simpan}
             disabled={busy || !map.applicantEmail}
-            className="mt-4 rounded bg-brand-600 px-5 py-2 text-sm font-medium text-white disabled:opacity-50"
+            className={kelasTombol('utama', 'sedang', 'mt-4')}
           >
             {busy ? 'Mengimpor…' : `Impor ${rows.length} baris`}
           </button>

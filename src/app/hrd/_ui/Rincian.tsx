@@ -1,3 +1,5 @@
+import { KELAS_PERINGATAN } from './KotakPeringatan';
+
 /**
  * Keterangan yang bisa dibuka-tutup.
  *
@@ -25,18 +27,18 @@ export function Rincian({
 }) {
   return (
     <details
-      className={`group rounded-2xl border border-slate-200 bg-white shadow-sm ${className ?? ''}`}
+      className={`group rounded-xl border border-zinc-200 bg-white shadow-kartu ${className ?? ''}`}
     >
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-600 transition hover:text-slate-900">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-isi font-medium text-zinc-600 transition hover:text-tinta">
         <span
           aria-hidden
-          className="text-xs text-slate-400 transition group-open:rotate-90"
+          className="text-xs text-zinc-400 transition group-open:rotate-90"
         >
           ▶
         </span>
         {judul}
       </summary>
-      <div className="space-y-2 border-t border-slate-100 px-4 py-3 text-sm text-slate-600">
+      <div className="space-y-2 border-t border-zinc-100 px-4 py-3 text-isi text-zinc-600">
         {children}
       </div>
     </details>
@@ -57,23 +59,20 @@ export function Peringatan({
   ringkas: React.ReactNode;
   children?: React.ReactNode;
 }) {
+  // Kotaknya dari KotakPeringatan — satu bentuk peringatan di seluruh dashboard.
   if (!children) {
-    return (
-      <p className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
-        {ringkas}
-      </p>
-    );
+    return <p className={`${KELAS_PERINGATAN} px-3.5 py-3 text-isi`}>{ringkas}</p>;
   }
 
   return (
-    <details className="group rounded-2xl border border-amber-300 bg-amber-50">
-      <summary className="flex cursor-pointer list-none items-start gap-2 px-4 py-2.5 text-sm text-amber-900">
+    <details className={`group ${KELAS_PERINGATAN}`}>
+      <summary className="flex cursor-pointer list-none items-start gap-2 px-3.5 py-3 text-isi">
         <span aria-hidden className="mt-0.5 text-xs text-amber-600 transition group-open:rotate-90">
           ▶
         </span>
         <span className="min-w-0">{ringkas}</span>
       </summary>
-      <div className="border-t border-amber-200 px-4 py-3 pl-9 text-sm text-amber-900">
+      <div className="border-t border-amber-200 px-3.5 py-3 pl-9 text-isi">
         {children}
       </div>
     </details>

@@ -53,13 +53,13 @@ export default async function SuratPage() {
   }));
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-6 py-6">
-      <Link href="/hrd" className="text-sm text-slate-500 underline">
+    <main className="mx-auto w-full max-w-5xl px-5 pb-10 pt-6">
+      <Link href="/hrd" className="text-sm text-zinc-500 underline">
         ← Semua kandidat
       </Link>
 
       <h1 className="mt-3 text-2xl font-semibold">Surat belum terkirim</h1>
-      <p className="mt-1 max-w-2xl text-slate-600">
+      <p className="mt-1 max-w-2xl text-zinc-600">
         Setiap surat yang gagal terkirim tetap tercatat di sini sampai dibereskan. Baris hilang
         dari daftar hanya kalau pengirimannya akhirnya berhasil.
       </p>
@@ -78,8 +78,8 @@ export default async function SuratPage() {
        * diam berhari-hari. Daftar yang kosong lalu terbaca sebagai "semuanya
        * beres" adalah cara paling mudah kejadian itu terulang.
        */}
-      <p className="mt-2 max-w-2xl rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
-        <strong className="text-slate-700">Yang tidak bisa dilihat daftar ini:</strong> “terkirim”
+      <p className="mt-2 max-w-2xl rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-sm text-zinc-600">
+        <strong className="text-zinc-700">Yang tidak bisa dilihat daftar ini:</strong> “terkirim”
         berarti suratnya diterima server email tujuan — bukan berarti sudah dibaca orangnya.
         Alamat yang salah ketik tapi domainnya benar tetap diterima, lalu pantulannya masuk ke
         kotak surat Infarm tanpa diketahui aplikasi. Kalau kandidat tidak juga menjawab, periksa
@@ -96,12 +96,12 @@ export default async function SuratPage() {
       )}
 
       {baris.length === 0 ? (
-        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
-          <p className="font-medium text-slate-700">Tidak ada surat yang tertinggal.</p>
+        <div className="mt-6 rounded-2xl border border-zinc-200 bg-white p-10 text-center shadow-sm">
+          <p className="font-medium text-zinc-700">Tidak ada surat yang tertinggal.</p>
           {/* Kalimat lamanya berbunyi "semua surat sudah sampai ke tujuannya",
               dan itu menjanjikan sesuatu yang tidak bisa diketahui aplikasi:
               yang tercatat cuma diterima-tidaknya oleh server email. */}
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-zinc-500">
             Tidak ada pengiriman yang ditolak server email. Sampai atau tidaknya ke orangnya tidak
             bisa dipastikan dari sini.
           </p>

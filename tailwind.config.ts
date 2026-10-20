@@ -1,42 +1,47 @@
 import type { Config } from 'tailwindcss';
+import { BRAND, SOIL, STATUS, TINTA } from './src/lib/warna';
 
+/**
+ * Seluruh hex datang dari `src/lib/warna.ts` — lihat catatan di sana. Skala
+ * mengikuti `docs/keputusan-alur-ui-2026-10.md` bagian 8 (mockup Oktober 2026).
+ *
+ * Netral memakai `zinc` dan merah memakai `rose` bawaan Tailwind; nilainya sama
+ * persis dengan tabel 8.2, jadi tidak didefinisikan ulang. TIDAK ADA BIRU di
+ * chrome: Cadangan memakai cokelat tanah (`soil`).
+ */
 const config: Config = {
   content: ['./src/**/*.{ts,tsx}'],
   theme: {
     extend: {
       fontFamily: {
-        // Montserrat dimuat lewat next/font di src/app/layout.tsx, bukan lewat
-        // <link> ke Google — supaya berkasnya ikut terbit bersama aplikasi dan
-        // tidak ada permintaan ke server luar saat halaman dibuka.
-        sans: ['var(--font-montserrat)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        // Keduanya lewat next/font (Geist dari paket `geist`, Montserrat dari
+        // next/font/google), bukan <link> ke Google — berkasnya ikut terbit, jadi
+        // halaman kandidat tidak memanggil server luar. Lihat src/app/layout.tsx.
+        sans: ['var(--font-geist-sans)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        judul: ['var(--font-montserrat)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+      },
+      // Skala tabel 8.1. Nama menurut pemakaian, bukan ukuran, supaya layar
+      // yang menyebut `text-meta` tetap benar kalau angkanya suatu hari diganti.
+      fontSize: {
+        label: ['11px', '16px'],
+        meta: ['12px', '16px'],
+        isi: ['13px', '18px'],
+        dasar: ['14px', '20px'],
+        'judul-modal': ['18px', '24px'],
+        wordmark: ['20px', '28px'],
+        judul: ['24px', '32px'],
+      },
+      letterSpacing: {
+        label: '.06em',
+        kolom: '.04em',
+      },
+      boxShadow: {
+        kartu: '0 1px 3px 0 rgb(0 0 0 / 0.1)',
       },
       colors: {
-        /**
-         * Palet Infarm. Tiga warna ditetapkan perusahaan:
-         *   brand-600 #00843b  warna utama (tombol, tautan, penanda aktif)
-         *   brand-300 #96d296  warna muda
-         *   brand-50  #f5ffef  warna latar halaman
-         *
-         * Langkah lainnya diturunkan dari ketiganya supaya tetap satu keluarga:
-         * 100-200 mengisi jarak antara latar dan warna muda, 400-500 antara
-         * warna muda dan warna utama, 700-950 untuk sidebar dan teks gelap.
-         *
-         * brand-600 di atas putih memberi rasio kontras 4,8:1 — lolos ambang
-         * teks normal, jadi tulisan putih di atas tombol tetap terbaca.
-         */
-        brand: {
-          50: '#f5ffef',
-          100: '#e8f8dd',
-          200: '#c4e6bc',
-          300: '#96d296',
-          400: '#5eb86b',
-          500: '#2c9e51',
-          600: '#00843b',
-          700: '#006b31',
-          800: '#005426',
-          900: '#00401d',
-          950: '#002d14',
-        },
+        brand: BRAND,
+        soil: { ...SOIL, DEFAULT: SOIL[600] },
+        tinta: { DEFAULT: TINTA.utama, redup: TINTA.redup },
         /**
          * Warna status. Nilainya baku dan TIDAK boleh dipakai sebagai warna
          * dekorasi atau seri data — supaya merah selalu berarti bermasalah.
@@ -46,12 +51,7 @@ const config: Config = {
          * brand-600: keduanya hijau, dan lencana "baik" harus tetap terbaca
          * sebagai status, bukan sebagai warna perusahaan.
          */
-        status: {
-          good: '#3fa72c',
-          warning: '#fab219',
-          serious: '#ec835a',
-          critical: '#d03b3b',
-        },
+        status: STATUS,
       },
     },
   },

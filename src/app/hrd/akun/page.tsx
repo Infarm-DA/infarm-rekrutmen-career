@@ -9,13 +9,13 @@ export default async function AkunPage() {
   const user = await requireHrd();
 
   return (
-    <main className="w-full px-6 py-6 lg:px-8">
+    <main className="mx-auto w-full max-w-[1240px] px-5 pb-10 pt-6">
       <PageHeader
         judul="Akun saya"
         keterangan={`${user.name} · ${user.email} · ${roleLabel[user.role]}`}
       />
 
-      <h2 className="mt-6 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+      <h2 className="mt-6 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
         Ganti password
       </h2>
       <div className="mt-2">

@@ -28,6 +28,8 @@ import {
   type SumberPilihan,
 } from '@/lib/sumber-lamaran';
 import type { LowonganPilihan } from './LamaranList';
+import { kelasTombol } from '../_ui/Tombol';
+import { KELAS_ISIAN } from '../_ui/Isian';
 
 /**
  * Mencatat lamaran satu per satu — dan, kalau perlu, langsung di tahap tempat
@@ -372,12 +374,12 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
 
   return (
     <div>
-      <p className="mb-4 text-sm text-slate-500">
+      <p className="mb-4 text-isi text-zinc-500">
         Untuk pelamar yang datanya tidak bisa ditarik otomatis. Hanya email yang wajib — sisanya
         boleh menyusul, kecuali kalau kandidatnya dimasukkan di tahap yang bukan awal.
       </p>
 
-      {error && <p className="mb-3 rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {error && <p className="mb-3 rounded bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
 
       {/**
        * "Masuk di tahap" ada di PALING ATAS (31 Agustus 2026).
@@ -389,11 +391,11 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
        * bintang merah yang tadinya tidak ada. Formulir yang syaratnya berubah
        * setelah diisi adalah formulir yang harus diulang dari atas.
        */}
-      <div className="mb-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+      <div className="mb-5 rounded-xl border border-zinc-200 bg-zinc-50 p-4">
+        <p className="text-label font-semibold uppercase tracking-wide text-zinc-500">
           Masuk di tahap
         </p>
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="mt-1 text-meta text-zinc-500">
           Untuk kandidat yang sudah diproses di luar aplikasi. Tahap sebelumnya dilewati, dan itu
           dicatat pada lamarannya.
         </p>
@@ -402,10 +404,10 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
           {TAHAP_MASUK.map((t) => (
             <label
               key={t.kunci}
-              className={`cursor-pointer rounded-lg border p-3 text-xs transition ${
+              className={`cursor-pointer rounded-lg border p-3 text-meta transition ${
                 tahap === t.kunci
                   ? 'border-brand-500 bg-white ring-1 ring-brand-500'
-                  : 'border-slate-200 bg-white hover:border-slate-300'
+                  : 'border-zinc-200 bg-white hover:border-zinc-300'
               }`}
             >
               <span className="flex items-center gap-2">
@@ -416,16 +418,16 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
                   onChange={() => setTahap(t.kunci)}
                   className="accent-brand-600"
                 />
-                <span className="font-semibold text-slate-800">{t.label}</span>
+                <span className="font-semibold text-zinc-800">{t.label}</span>
               </span>
-              <span className="mt-1 block pl-6 text-slate-500">{t.keterangan}</span>
+              <span className="mt-1 block pl-6 text-zinc-500">{t.keterangan}</span>
             </label>
           ))}
         </div>
 
-        <p className="mt-3 text-xs text-slate-500">
+        <p className="mt-3 text-meta text-zinc-500">
           Yang akan dijalankan:{' '}
-          <strong className="text-slate-700">{langkahMasuk(tahap).join(' → ')}</strong>
+          <strong className="text-zinc-700">{langkahMasuk(tahap).join(' → ')}</strong>
           {tahap !== 'BELUM_SCREENING' && (
             <> · dicatat sebagai “{tahapIni.label}, tahap sebelumnya diproses di luar aplikasi”</>
           )}
@@ -438,7 +440,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
             value={isi.applicantName}
             onChange={(e) => ubah('applicantName', e.target.value)}
             placeholder="Budi Santoso"
-            className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+            className={`${KELAS_ISIAN} w-full`}
           />
         </Bidang>
 
@@ -448,7 +450,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
             value={isi.applicantEmail}
             onChange={(e) => ubah('applicantEmail', e.target.value)}
             placeholder="budi@gmail.com"
-            className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+            className={`${KELAS_ISIAN} w-full`}
           />
         </Bidang>
 
@@ -465,7 +467,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
             value={isi.phone}
             onChange={(e) => ubah('phone', e.target.value)}
             placeholder="0812…"
-            className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+            className={`${KELAS_ISIAN} w-full`}
           />
           {/**
            * Nomornya dibacakan kembali dalam bentuk INTERNASIONAL, selagi
@@ -483,7 +485,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
            */}
           {tahap === 'PSIKOTES' && lewat === 'WA' && isi.phone.trim() !== '' && (
             <p
-              className={`mt-1 text-xs ${nomorWa.ok ? 'text-brand-700' : 'text-amber-800'}`}
+              className={`mt-1 text-meta ${nomorWa.ok ? 'text-brand-700' : 'text-amber-800'}`}
             >
               {nomorWa.ok ? `Terbaca: ${nomorWa.tampil}` : nomorWa.alasan}
             </p>
@@ -503,7 +505,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
             type="date"
             value={isi.receivedAt}
             onChange={(e) => ubah('receivedAt', e.target.value)}
-            className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+            className={`${KELAS_ISIAN} w-full`}
           />
         </Bidang>
 
@@ -546,7 +548,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
           <select
             value={posisiId}
             onChange={(e) => setPosisiId(e.target.value)}
-            className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+            className={`${KELAS_ISIAN} w-full`}
           >
             <option value="">— pilih —</option>
             {daftarPosisi.map((l) => (
@@ -576,7 +578,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
           <select
             value={isi.source}
             onChange={(e) => ubah('source', e.target.value)}
-            className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+            className={`${KELAS_ISIAN} w-full`}
           >
             {SUMBER_PILIHAN.map((s) => (
               <option key={s.kunci} value={s.kunci}>
@@ -598,7 +600,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
                 onChange={(e) => ubah('sourceLain', e.target.value)}
                 placeholder="Job fair UGM"
                 maxLength={120}
-                className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+                className={`${KELAS_ISIAN} w-full`}
               />
             </Bidang>
           </div>
@@ -610,7 +612,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
               value={isi.sourceUrl}
               onChange={(e) => ubah('sourceUrl', e.target.value)}
               placeholder="https://…"
-              className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+              className={`${KELAS_ISIAN} w-full`}
             />
           </Bidang>
         </div>
@@ -633,7 +635,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
                   ? undefined
                   : 'Rekomendasi Pak Andi, CV & interview awal sudah dilakukan langsung.'
               }
-              className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+              className={`${KELAS_ISIAN} w-full`}
             />
           </Bidang>
         </div>
@@ -649,11 +651,11 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
        * ikut berubah.
        */}
       {tahap === 'PSIKOTES' && (
-        <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+        <div className="mt-6 rounded-xl border border-zinc-200 bg-zinc-50 p-4">
+          <p className="text-label font-semibold uppercase tracking-wide text-zinc-500">
             Pengiriman link tes
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-meta text-zinc-500">
             Tesnya dibaca dari posisi yang dipilih di atas, tidak dicentang satu per satu — sama
             seperti tombol “Kirim link tes” di tab Lolos CV.
           </p>
@@ -662,10 +664,10 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
               tidak ditanyakan lagi, membacanya di sini adalah satu-satunya cara
               HRD memeriksa paket lowongannya sudah benar. */}
           {dipilih && (
-            <div className="mt-3 rounded-lg border border-slate-200 bg-white p-3 text-xs">
-              <p className="font-semibold text-slate-700">Tes yang akan dikirim</p>
+            <div className="mt-3 rounded-lg border border-zinc-200 bg-white p-3 text-meta">
+              <p className="font-semibold text-zinc-700">Tes yang akan dikirim</p>
               {dipilih.tes.length > 0 ? (
-                <ul className="mt-1 list-disc pl-5 text-slate-600">
+                <ul className="mt-1 list-disc pl-5 text-zinc-600">
                   {dipilih.tes.map((t) => (
                     <li key={t}>{t}</li>
                   ))}
@@ -689,7 +691,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
               <select
                 value={lewat}
                 onChange={(e) => setLewat(e.target.value as 'EMAIL' | 'WA')}
-                className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+                className={`${KELAS_ISIAN} w-full`}
               >
                 <option value="EMAIL">Email — dikirim aplikasi, tercatat</option>
                 <option value="WA">WhatsApp — dikirim HRD sendiri</option>
@@ -702,7 +704,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
                 max={90}
                 value={hari}
                 onChange={(e) => setHari(Math.max(1, Math.min(90, Number(e.target.value) || 1)))}
-                className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+                className={`${KELAS_ISIAN} w-full`}
               />
             </Bidang>
           </div>
@@ -711,7 +713,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
               yang ditukar adalah catatan pengiriman, dan itu keputusan yang harus
               diambil SEBELUM tombolnya ditekan. */}
           {lewat === 'WA' && (
-            <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+            <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
               Lewat WhatsApp, <strong>aplikasi tidak mengirim apa pun</strong> — linknya muncul di
               layar dan Anda yang menekan kirim. Tidak ada catatan terkirim/gagal, jadi kalau
               pesannya tidak sampai, tidak ada satu pun daftar yang menyebutkannya.
@@ -736,9 +738,9 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
         * jalur email tautannya jadi tidak perlu singgah di layar sama sekali.
         */}
       {tahap === 'PSIKOTES' && (
-        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <div className="mt-4 rounded-xl border border-zinc-200 bg-zinc-50 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+            <p className="text-label font-semibold uppercase tracking-wide text-zinc-500">
               Pesan untuk kandidat
             </p>
             {/* Hanya muncul kalau memang ada yang disunting — tombol yang tidak
@@ -750,13 +752,13 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
                   setPesanSuntingan('');
                   setPerihalSuntingan('');
                 }}
-                className="rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600"
+                className="rounded border border-zinc-300 bg-white px-2.5 py-1 text-label font-medium text-zinc-600"
               >
                 Kembalikan ke naskah bawaan
               </button>
             )}
           </div>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-meta text-zinc-500">
             {lewat === 'EMAIL'
               ? 'Inilah yang benar-benar dikirim aplikasi. Silakan disunting seperlunya sebelum menekan Simpan.'
               : 'Naskah ini yang terbuka di WhatsApp Anda setelah link terbit. Masih bisa disunting lagi di sana sebelum ditekan kirim.'}
@@ -768,7 +770,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
                 <input
                   value={perihal}
                   onChange={(e) => setPerihalSuntingan(e.target.value)}
-                  className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+                  className={`${KELAS_ISIAN} w-full`}
                 />
               </Bidang>
             </div>
@@ -780,14 +782,14 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
               onChange={(e) => setPesanSuntingan(e.target.value)}
               rows={16}
               spellCheck={false}
-              className="w-full rounded border border-slate-300 bg-white px-3 py-2 font-mono text-xs leading-relaxed"
+              className={`${KELAS_ISIAN} w-full font-mono text-meta`}
             />
           </div>
 
           {/* Penanda dijelaskan sekali, di tempat ia dipakai. Keterangan yang
               ditaruh jauh dari kotaknya tidak dibaca siapa pun, dan yang
               menghapusnya baru tahu akibatnya dari kandidat yang diam. */}
-          <p className="mt-2 text-xs text-slate-500">
+          <p className="mt-2 text-meta text-zinc-500">
             Tulisan <code className="rounded bg-white px-1 font-mono">{PENANDA_LINK}</code> diganti
             tautan tes yang sebenarnya saat dikirim — <strong>jangan dihapus</strong>. Nama, posisi,
             daftar tes, dan tanggal berlakunya sudah terisi dari isian di atas; kalau salah satunya
@@ -797,7 +799,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
       )}
 
       {masalah.length > 0 && (
-        <ul className="mt-4 list-disc space-y-0.5 rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-4 py-3 text-xs text-slate-600">
+        <ul className="mt-4 list-disc space-y-0.5 rounded-lg border border-zinc-200 bg-zinc-50 pl-8 pr-4 py-3 text-meta text-zinc-600">
           {masalah.map((m) => (
             <li key={m}>{m}</li>
           ))}
@@ -805,7 +807,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
       )}
 
       {duplikat && (
-        <div className="mt-4 rounded border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+        <div className="mt-4 rounded border border-amber-300 bg-amber-50 p-4 text-isi text-amber-900">
           <p className="font-medium">{duplikat.pesan}</p>
           {/**
            * Dua jalan keluar, dan yang PERTAMA hampir selalu yang benar.
@@ -816,7 +818,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
            * orang jadi dua data di dua tab berbeda, dan dua-duanya kelihatan
            * benar.
            */}
-          <ul className="mt-2 space-y-1.5 text-xs">
+          <ul className="mt-2 space-y-1.5 text-meta">
             {duplikat.daftar.map((d) => (
               <li key={d.id} className="flex flex-wrap items-center gap-2">
                 <span>
@@ -836,7 +838,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
                   <button
                     onClick={() => mintaSimpan({ pakaiLamaranId: d.id })}
                     disabled={busy}
-                    className="rounded bg-amber-600 px-3 py-1 text-xs font-medium text-white disabled:opacity-50"
+                    className="rounded bg-amber-600 px-3 py-1 text-meta font-medium text-white disabled:opacity-50"
                   >
                     Pakai lamaran ini
                   </button>
@@ -851,7 +853,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
           <button
             onClick={() => mintaSimpan({ paksa: true })}
             disabled={busy}
-            className="mt-3 rounded border border-amber-500 bg-white px-4 py-1.5 text-sm font-medium text-amber-900 disabled:opacity-50"
+            className="mt-3 rounded border border-amber-500 bg-white px-4 py-1.5 text-isi font-medium text-amber-900 disabled:opacity-50"
           >
             Buat lamaran baru terpisah
           </button>
@@ -872,11 +874,11 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
        * kecilnya — salah ketik paling sering ada di situ, dan yang dirapikan
        * layar justru menyembunyikannya.
        */}
-      <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+      <div className="mt-5 rounded-lg border border-zinc-200 bg-zinc-50 p-4">
+        <p className="text-label font-semibold uppercase tracking-wide text-zinc-500">
           Periksa lagi sebelum disimpan
         </p>
-        <dl className="mt-2 grid gap-x-6 gap-y-1 text-xs sm:grid-cols-2">
+        <dl className="mt-2 grid gap-x-6 gap-y-1 text-meta sm:grid-cols-2">
           <PeriksaBaris label="Nama" nilai={isi.applicantName} />
           <PeriksaBaris label="Email" nilai={isi.applicantEmail} />
           <PeriksaBaris
@@ -891,7 +893,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
             nilai={TAHAP_MASUK.find((t) => t.kunci === tahap)?.label ?? ''}
           />
         </dl>
-        <p className="mt-3 text-xs text-slate-500">
+        <p className="mt-3 text-meta text-zinc-500">
           Salah ketik masih bisa dibetulkan sesudahnya — buka <strong>Rincian</strong> pada baris
           orangnya, lalu tekan <strong>Ubah data</strong>. Tidak perlu mencatat lamaran baru.
         </p>
@@ -901,7 +903,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
         <button
           onClick={() => mintaSimpan()}
           disabled={busy || masalah.length > 0}
-          className="rounded bg-brand-600 px-5 py-2 text-sm font-medium text-white disabled:opacity-50"
+          className={kelasTombol('utama', 'sedang')}
         >
           {busy
             ? 'Menyimpan…'
@@ -918,7 +920,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
                 ? 'Simpan & siapkan pesan WhatsApp'
                 : 'Simpan & jalankan'}
         </button>
-        <button onClick={kosongkan} className="rounded border border-slate-300 px-4 py-2 text-sm">
+        <button onClick={kosongkan} className="rounded border border-zinc-300 px-4 py-2 text-isi">
           Kosongkan
         </button>
       </div>
@@ -937,15 +939,15 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
        * yang hendak dihapus tombol itu.
        */}
       {tahap === 'PSIKOTES' && lewat === 'WA' && (
-        <p className="mt-2 text-xs text-slate-500">
-          Tombol <strong className="text-slate-700">Buka WhatsApp</strong> muncul di layar
+        <p className="mt-2 text-meta text-zinc-500">
+          Tombol <strong className="text-zinc-700">Buka WhatsApp</strong> muncul di layar
           berikutnya, setelah linknya terbit. Di sini tautannya memang belum ada — itulah yang
-          diwakili tulisan <code className="rounded bg-slate-100 px-1">{'{{link}}'}</code> pada
+          diwakili tulisan <code className="rounded bg-zinc-100 px-1">{'{{link}}'}</code> pada
           naskah di atas.
         </p>
       )}
 
-      <p className="mt-3 text-xs text-slate-400">
+      <p className="mt-3 text-meta text-zinc-400">
         Berkas CV tidak diunggah ke sini. Simpan CV-nya di tempat biasa, lalu tempelkan tautannya di
         kolom “Link CV atau profil”.
       </p>
@@ -1028,7 +1030,7 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
   return (
     <div>
       <div
-        className={`rounded-lg border p-4 text-sm ${
+        className={`rounded-lg border p-4 text-isi ${
           hasil.langkahGagal
             ? 'border-amber-300 bg-amber-50 text-amber-900'
             : 'border-brand-500 bg-brand-50 text-brand-800'
@@ -1061,15 +1063,15 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
        * tidak perlu ada.
        */}
       {hasil.link && (
-        <div className="mt-4 rounded-lg border border-slate-200 p-4">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+        <div className="mt-4 rounded-lg border border-zinc-200 p-4">
+          <p className="text-label font-semibold uppercase tracking-wide text-zinc-500">
             Link tes
           </p>
-          <p className="mt-2 break-all rounded bg-slate-50 p-2 font-mono text-xs text-slate-700">
+          <p className="mt-2 break-all rounded bg-zinc-50 p-2 font-mono text-meta text-zinc-700">
             {hasil.link}
           </p>
           {sampai && (
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-meta text-zinc-500">
               Berlaku sampai {sampaiTeks}. Kalau kedaluwarsa, sesinya bisa dibuka kembali dari tab
               Psikotes — tanpa membuat link baru, dan tanpa kandidat perlu menerima tautan lagi.
             </p>
@@ -1080,7 +1082,7 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
               onClick={() => {
                 void navigator.clipboard.writeText(hasil.link ?? '').then(() => setTersalin(true));
               }}
-              className="rounded border border-slate-300 px-3 py-1.5 text-xs font-medium"
+              className="rounded border border-zinc-300 px-3 py-1.5 text-meta font-medium"
             >
               {tersalin ? 'Tersalin' : 'Salin link'}
             </button>
@@ -1093,7 +1095,7 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
                 href={tautanWa(nomor.e164, naskah)}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded bg-brand-600 px-5 py-2 text-sm font-semibold text-white"
+                className={kelasTombol('utama', 'sedang')}
               >
                 Buka WhatsApp ke {nomor.tampil}
               </a>
@@ -1101,7 +1103,7 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
           </div>
 
           {!nomor.ok && hasil.terkirim === null && (
-            <p className="mt-2 rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+            <p className="mt-2 rounded border border-amber-200 bg-amber-50 p-2 text-meta text-amber-900">
               Nomornya tidak bisa dipakai: {nomor.alasan} Salin linknya dan kirim lewat jalur lain.
             </p>
           )}
@@ -1120,9 +1122,9 @@ function SetelahSimpan({ hasil, tutup }: { hasil: Hasil; tutup: () => void }) {
        */}
       <button
         onClick={tutup}
-        className={`mt-4 rounded px-5 py-2 text-sm font-medium ${
+        className={`mt-4 rounded px-5 py-2 text-isi font-medium ${
           adaTombolWa
-            ? 'border border-slate-300 bg-white text-slate-700'
+            ? 'border border-zinc-300 bg-white text-zinc-700'
             : 'bg-brand-600 text-white'
         }`}
       >
@@ -1145,10 +1147,10 @@ function PeriksaBaris({
   const isi = nilai.trim();
   return (
     <div className="flex gap-2">
-      <dt className="shrink-0 text-slate-500">{label}:</dt>
-      <dd className="min-w-0 break-words font-medium text-slate-800">
-        {isi === '' ? <span className="font-normal text-slate-400">belum diisi</span> : isi}
-        {catatan && <span className="ml-1 font-normal text-slate-400">({catatan})</span>}
+      <dt className="shrink-0 text-zinc-500">{label}:</dt>
+      <dd className="min-w-0 break-words font-medium text-zinc-800">
+        {isi === '' ? <span className="font-normal text-zinc-400">belum diisi</span> : isi}
+        {catatan && <span className="ml-1 font-normal text-zinc-400">({catatan})</span>}
       </dd>
     </div>
   );
@@ -1167,12 +1169,12 @@ function Bidang({
 }) {
   return (
     <div>
-      <label className="mb-1 block text-sm font-medium text-slate-700">
+      <label className="mb-1.5 block text-label font-semibold uppercase tracking-label text-soil">
         {label}
         {wajib && <span className="text-status-critical"> *</span>}
       </label>
       {children}
-      {petunjuk && <p className="mt-1 text-xs text-slate-500">{petunjuk}</p>}
+      {petunjuk && <p className="mt-1 text-meta text-zinc-500">{petunjuk}</p>}
     </div>
   );
 }

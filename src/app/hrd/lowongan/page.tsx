@@ -143,7 +143,7 @@ export default async function LowonganPage() {
   const belumNaskah = baris.filter((b) => b.aktif && !b.naskahSiap).length;
 
   return (
-    <main className="w-full px-6 py-6 lg:px-8">
+    <main className="mx-auto w-full max-w-[1240px] px-5 pb-10 pt-6">
       <PageHeader
         judul="Lowongan"
         lencana="penyiapan"

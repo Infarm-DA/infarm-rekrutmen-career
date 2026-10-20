@@ -1,9 +1,11 @@
 'use client';
 
 import Link from 'next/link';
+import { kelasTombol } from './Tombol';
 import { useEffect, useMemo, useState } from 'react';
 import { bacaNomor, tautanWa } from '@/lib/whatsapp';
 import { dataUndanganInterview, isiTemplate } from '@/lib/template-wa';
+import { KELAS_ISIAN } from './Isian';
 
 /**
  * Kirim undangan interview ke kandidat lewat WhatsApp (22 September 2026).
@@ -110,18 +112,18 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
     }).catch(() => null);
   }
 
-  if (galat) return <p className="rounded bg-red-50 p-3 text-sm text-red-800">{galat}</p>;
-  if (!data || templates === null) return <p className="text-sm text-slate-500">Memuat…</p>;
+  if (galat) return <p className="rounded bg-rose-50 p-3 text-isi text-rose-800">{galat}</p>;
+  if (!data || templates === null) return <p className="text-isi text-zinc-500">Memuat…</p>;
 
   return (
     <div className="space-y-3">
-      <p className="rounded bg-slate-50 p-2.5 text-xs text-slate-600">
+      <p className="rounded bg-zinc-50 p-2.5 text-meta text-zinc-600">
         Aplikasi tidak mengirim WhatsApp. Tombol di bawah membuka WhatsApp Anda dengan pesan yang
         sudah terisi — <strong>Anda sendiri yang menekan kirim</strong>, dan terkirim-tidaknya pesan
         itu tidak tercatat di aplikasi.
       </p>
 
-      <label className="block text-xs font-medium text-slate-700">
+      <label className="block text-meta font-medium text-zinc-700">
         Nomor WhatsApp kandidat
         <input
           value={nomor}
@@ -130,21 +132,21 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
             setDibuka(false);
           }}
           placeholder="08…"
-          className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm"
+          className={`${KELAS_ISIAN} mt-1 w-full`}
         />
         {baca === null ? (
-          <span className="mt-1 block text-xs text-amber-700">Nomor belum ada — isi dulu.</span>
+          <span className="mt-1 block text-meta text-amber-700">Nomor belum ada — isi dulu.</span>
         ) : baca.ok ? (
-          <span className="mt-1 block text-xs text-brand-700">
+          <span className="mt-1 block text-meta text-brand-700">
             Terbaca sebagai <strong>{baca.tampil}</strong>.
           </span>
         ) : (
-          <span className="mt-1 block text-xs text-amber-700">{baca.alasan}</span>
+          <span className="mt-1 block text-meta text-amber-700">{baca.alasan}</span>
         )}
       </label>
 
       {templates.length === 0 ? (
-        <p className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        <p className="rounded border border-amber-300 bg-amber-50 p-3 text-isi text-amber-900">
           Belum ada template WhatsApp undangan interview. Susun dulu di{' '}
           <Link href="/hrd/screening" className="font-semibold underline">
             Dokumen &amp; Form → Template WhatsApp
@@ -153,12 +155,12 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
         </p>
       ) : (
         <>
-          <label className="block text-xs font-medium text-slate-700">
+          <label className="block text-meta font-medium text-zinc-700">
             Pilih template
             <select
               value={pilihan}
               onChange={(e) => pilih(e.target.value)}
-              className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm"
+              className={`${KELAS_ISIAN} mt-1 w-full`}
             >
               <option value="">— pilih template —</option>
               {templates.map((t, i) => (
@@ -171,11 +173,11 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
 
           {template && (
             <>
-              <p className="text-xs font-medium text-slate-700">Pesan yang akan dikirim</p>
-              <div className="whitespace-pre-wrap rounded border border-brand-300 bg-brand-50 px-3 py-2 text-sm text-slate-800">
+              <p className="text-meta font-medium text-zinc-700">Pesan yang akan dikirim</p>
+              <div className="whitespace-pre-wrap rounded border border-brand-300 bg-brand-50 px-3 py-2 text-isi text-zinc-800">
                 {teks}
               </div>
-              <p className="text-xs text-slate-500">
+              <p className="text-meta text-zinc-500">
                 Bunyinya mengikuti template. Untuk mengubahnya, sunting templatenya di{' '}
                 <Link href="/hrd/screening" className="font-semibold underline">
                   Dokumen &amp; Form → Template WhatsApp
@@ -183,7 +185,7 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
                 — supaya bunyi yang dipakai tercatat dan bisa diganti-ganti untuk semua kandidat.
               </p>
               {kosong.length > 0 && (
-                <p className="rounded bg-amber-50 p-2.5 text-xs text-amber-900">
+                <p className="rounded bg-amber-50 p-2.5 text-meta text-amber-900">
                   Data berikut kosong, jadi bagiannya di pesan ikut kosong:{' '}
                   <strong>{kosong.map((k) => `{{${k}}}`).join(', ')}</strong>. Lengkapi jadwalnya
                   atau pilih template lain.
@@ -201,17 +203,17 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
             target="_blank"
             rel="noopener noreferrer"
             onClick={catat}
-            className="inline-block rounded bg-brand-600 px-4 py-2 text-sm font-semibold text-white"
+            className={kelasTombol('utama', 'sedang')}
           >
             Buka WhatsApp
           </a>
         ) : (
-          <span className="inline-block cursor-not-allowed rounded bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-500">
+          <span className="inline-block cursor-not-allowed rounded bg-zinc-200 px-4 py-2 text-isi font-semibold text-zinc-500">
             Buka WhatsApp
           </span>
         )}
         {dibuka && (
-          <p className="mt-2 text-xs text-slate-500">
+          <p className="mt-2 text-meta text-zinc-500">
             WhatsApp dibuka. Pastikan Anda menekan kirim di sana.
           </p>
         )}

@@ -159,8 +159,8 @@ export default function SimulasiPanel({
 
   return (
     <div className="mt-6 space-y-6">
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-sm font-semibold text-slate-900">1. Cara mencoba</h2>
+      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+        <h2 className="text-sm font-semibold text-zinc-900">1. Cara mencoba</h2>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           <Pilihan
             aktif={mode === 'SAMA_PERSIS'}
@@ -177,7 +177,7 @@ export default function SimulasiPanel({
           />
         </div>
 
-        <h2 className="mt-6 text-sm font-semibold text-slate-900">2. Formulir data diri</h2>
+        <h2 className="mt-6 text-sm font-semibold text-zinc-900">2. Formulir data diri</h2>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           <Pilihan
             aktif={isiFormulir}
@@ -193,8 +193,8 @@ export default function SimulasiPanel({
           />
         </div>
 
-        <h2 className="mt-6 text-sm font-semibold text-slate-900">3. Test yang ingin dicoba</h2>
-        <p className="mt-1 text-xs text-slate-500">
+        <h2 className="mt-6 text-sm font-semibold text-zinc-900">3. Test yang ingin dicoba</h2>
+        <p className="mt-1 text-xs text-zinc-500">
           Boleh lebih dari satu — urutannya bebas dikerjakan, sama seperti kandidat. Yang
           ditampilkan hanya test yang sedang aktif.
         </p>
@@ -211,7 +211,7 @@ export default function SimulasiPanel({
                 className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition ${
                   dipilih.includes(t.kode)
                     ? 'border-brand-500 bg-brand-50'
-                    : 'border-slate-200 bg-white hover:border-slate-300'
+                    : 'border-zinc-200 bg-white hover:border-zinc-300'
                 }`}
               >
                 <input
@@ -221,8 +221,8 @@ export default function SimulasiPanel({
                   className="mt-0.5 h-4 w-4 accent-brand-600"
                 />
                 <span className="min-w-0">
-                  <span className="block text-sm font-medium text-slate-800">{t.nama}</span>
-                  <span className="block text-xs text-slate-500">{keteranganSoal(t)}</span>
+                  <span className="block text-sm font-medium text-zinc-800">{t.nama}</span>
+                  <span className="block text-xs text-zinc-500">{keteranganSoal(t)}</span>
                 </span>
               </label>
             ))}
@@ -230,7 +230,7 @@ export default function SimulasiPanel({
         )}
 
         {error && (
-          <p className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <p className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
             {error}
           </p>
         )}
@@ -243,7 +243,7 @@ export default function SimulasiPanel({
           >
             {busy === 'mulai' ? 'Menyiapkan…' : 'Mulai simulasi'}
           </button>
-          <p className="text-xs text-slate-500">Terbuka di tab baru.</p>
+          <p className="text-xs text-zinc-500">Terbuka di tab baru.</p>
         </div>
 
         {/**
@@ -256,63 +256,63 @@ export default function SimulasiPanel({
          * menemukan sembilan puluh.
          */}
         {mode === 'SAMA_PERSIS' ? (
-          <p className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-            Ini <strong className="text-slate-800">layar yang sungguhan</strong>, tanpa satu pun
+          <p className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-600">
+            Ini <strong className="text-zinc-800">layar yang sungguhan</strong>, tanpa satu pun
             perbedaan dari yang dilihat kandidat. Waktunya berjalan sejak tombol Mulai ditekan dan
-            dicatat server, jadi <strong className="text-slate-800">menutup tab tidak
+            dicatat server, jadi <strong className="text-zinc-800">menutup tab tidak
             menghentikannya</strong>, dan tes yang waktunya habis tertutup — sama seperti kandidat.
             Satu-satunya yang berbeda tidak terlihat di layar:{' '}
-            <strong className="text-slate-800">hasilnya tidak dihitung</strong> dan tidak tercatat
+            <strong className="text-zinc-800">hasilnya tidak dihitung</strong> dan tidak tercatat
             sebagai pelamar.
           </p>
         ) : (
-          <p className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-            Yang <strong className="text-slate-800">berbeda</strong> dari yang dikerjakan kandidat:
+          <p className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-600">
+            Yang <strong className="text-zinc-800">berbeda</strong> dari yang dikerjakan kandidat:
             soalnya dipotong (DISC, PAPI, dan Belbin{' '}
-            <strong className="text-slate-800">5 soal</strong>; Kraepelin{' '}
-            <strong className="text-slate-800">20 soal</strong>), CFIT memakai{' '}
-            <strong className="text-slate-800">soal contoh</strong> — bukan soal aslinya, supaya bank
+            <strong className="text-zinc-800">5 soal</strong>; Kraepelin{' '}
+            <strong className="text-zinc-800">20 soal</strong>), CFIT memakai{' '}
+            <strong className="text-zinc-800">soal contoh</strong> — bukan soal aslinya, supaya bank
             soalnya tidak ikut terekam —{' '}
-            <strong className="text-slate-800">waktunya tidak berjalan</strong>, aba-aba
+            <strong className="text-zinc-800">waktunya tidak berjalan</strong>, aba-aba
             &ldquo;pindah&rdquo; di Kraepelin dimatikan, dan ada tombol{' '}
-            <strong className="text-slate-800">Selesai latihan</strong> serta{' '}
-            <strong className="text-slate-800">Lanjut ke bagian</strong> yang tidak dimiliki
+            <strong className="text-zinc-800">Selesai latihan</strong> serta{' '}
+            <strong className="text-zinc-800">Lanjut ke bagian</strong> yang tidak dimiliki
             kandidat. Hasilnya tidak dihitung. Bentuk soal, cara menjawab, dan urutan bagiannya sama
             persis.
           </p>
         )}
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-sm font-semibold text-slate-900">Simulasi Anda</h2>
-        <p className="mt-1 text-xs text-slate-500">
+      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+        <h2 className="text-sm font-semibold text-zinc-900">Simulasi Anda</h2>
+        <p className="mt-1 text-xs text-zinc-500">
           Tidak dihitung sebagai pelamar, dan tidak muncul di halaman Kandidat. Hapus kalau sudah
           tidak dipakai.
         </p>
 
         {simulasi.length === 0 ? (
-          <p className="mt-4 text-sm text-slate-500">Belum ada.</p>
+          <p className="mt-4 text-sm text-zinc-500">Belum ada.</p>
         ) : (
           <ul className="mt-4 space-y-2">
             {simulasi.map((s) => (
               <li
                 key={s.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 p-3"
               >
                 <div className="min-w-0">
-                  <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-800">
+                  <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-zinc-800">
                     <span>{s.tes.map((t) => t.nama).join(', ')}</span>
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                         s.mode === 'SAMA_PERSIS'
                           ? 'bg-brand-100 text-brand-800'
-                          : 'bg-slate-100 text-slate-600'
+                          : 'bg-zinc-100 text-zinc-600'
                       }`}
                     >
                       {s.mode === 'SAMA_PERSIS' ? 'sama persis' : 'rekam video'}
                     </span>
                   </p>
-                  <p className="mt-0.5 text-xs text-slate-500">
+                  <p className="mt-0.5 text-xs text-zinc-500">
                     Dibuat {tanggal(s.createdAt)} · berlaku sampai {tanggal(s.expiresAt)}
                     {s.nama ? ` · diisi sebagai “${s.nama}”` : ''}
                   </p>
@@ -320,7 +320,7 @@ export default function SimulasiPanel({
                 <button
                   onClick={() => hapus(s.id)}
                   disabled={busy === s.id}
-                  className="rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                  className="rounded-lg border border-zinc-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50"
                 >
                   {busy === s.id ? 'Menghapus…' : 'Hapus'}
                 </button>
@@ -354,18 +354,18 @@ function Pilihan({
       aria-checked={aktif}
       onClick={onPilih}
       className={`flex items-start gap-3 rounded-xl border p-3 text-left transition ${
-        aktif ? 'border-brand-500 bg-brand-50' : 'border-slate-200 bg-white hover:border-slate-300'
+        aktif ? 'border-brand-500 bg-brand-50' : 'border-zinc-200 bg-white hover:border-zinc-300'
       }`}
     >
       <span
         className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-          aktif ? 'border-brand-600' : 'border-slate-300'
+          aktif ? 'border-brand-600' : 'border-zinc-300'
         }`}
       >
         {aktif && <span className="h-2 w-2 rounded-full bg-brand-600" />}
       </span>
       <span className="min-w-0">
-        <span className="flex items-center gap-2 text-sm font-medium text-slate-800">
+        <span className="flex items-center gap-2 text-sm font-medium text-zinc-800">
           {judul}
           {lencana && (
             <span className="rounded-full bg-brand-100 px-1.5 py-0.5 text-[10px] font-semibold text-brand-800">
@@ -373,7 +373,7 @@ function Pilihan({
             </span>
           )}
         </span>
-        <span className="mt-0.5 block text-xs text-slate-500">{isi}</span>
+        <span className="mt-0.5 block text-xs text-zinc-500">{isi}</span>
       </span>
     </button>
   );

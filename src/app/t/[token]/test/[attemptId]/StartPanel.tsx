@@ -67,15 +67,15 @@ export default function StartPanel({
 
   return (
     <main className="mx-auto max-w-2xl p-6">
-      <div className="rounded-lg border border-slate-200 bg-white p-6">
+      <div className="rounded-lg border border-zinc-200 bg-white p-6">
         <h1 className="text-xl font-semibold">{name}</h1>
         {/* KOTAK "DURASI" DIBUANG (4 September 2026, keputusan HRD).
             Lamanya tes hanya muncul sebagai hitungan mundur di halaman
             pengerjaannya. Butir catatan di bawah tetap menerangkan CARA waktunya
             berjalan — itu aturan main, bukan angka. */}
         <dl className="mt-4 text-sm">
-          <div className="rounded bg-slate-50 p-3">
-            <dt className="text-slate-500">Jumlah soal</dt>
+          <div className="rounded bg-zinc-50 p-3">
+            <dt className="text-zinc-500">Jumlah soal</dt>
             <dd className="font-medium">
               {itemCount} {itemLabel}
             </dd>
@@ -87,7 +87,7 @@ export default function StartPanel({
         {instructions && (
           <InstruksiTampil
             teks={instructions}
-            className="mt-4 rounded bg-slate-50 p-4 text-sm text-slate-700"
+            className="mt-4 rounded bg-zinc-50 p-4 text-sm text-zinc-700"
           />
         )}
 
@@ -96,14 +96,14 @@ export default function StartPanel({
             2026). Dua daftar berisi hal yang sama membuat orang mengira ada
             aturan kedua yang berbeda. */}
         {(catatan ?? CATATAN_BAWAAN).length > 0 && (
-          <ul className="mt-4 list-disc space-y-1 pl-5 text-sm text-slate-600">
+          <ul className="mt-4 list-disc space-y-1 pl-5 text-sm text-zinc-600">
             {(catatan ?? CATATAN_BAWAAN).map((baris, i) => (
               <li key={i}>{baris}</li>
             ))}
           </ul>
         )}
 
-        {error && <p className="mt-4 rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+        {error && <p className="mt-4 rounded bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
 
         <button
           onClick={start}

@@ -69,8 +69,8 @@ export function JamSekarang() {
          perubahan tiap detik menutupi seluruh isi halaman. */
       aria-live="off"
     >
-      <p className="text-xs font-medium text-slate-600">{tanggal || ' '}</p>
-      <p className="font-mono text-xs tabular-nums text-slate-400">
+      <p className="text-xs font-medium text-zinc-600">{tanggal || ' '}</p>
+      <p className="font-mono text-xs tabular-nums text-zinc-400">
         {jam ? `${jam} WIB` : ' '}
       </p>
     </div>

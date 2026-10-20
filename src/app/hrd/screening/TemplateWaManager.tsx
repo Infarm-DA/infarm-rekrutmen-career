@@ -114,11 +114,11 @@ export default function TemplateWaManager({
 
   return (
     <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-      <section className="rounded-xl border border-slate-200 bg-white p-4">
+      <section className="rounded-xl border border-zinc-200 bg-white p-4">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-slate-900">Undangan interview</h2>
-            <p className="text-xs text-slate-500">
+            <h2 className="text-sm font-semibold text-zinc-900">Undangan interview</h2>
+            <p className="text-xs text-zinc-500">
               Dipilih HRD setiap kali mengirim WhatsApp ke kandidat.
             </p>
           </div>
@@ -135,29 +135,29 @@ export default function TemplateWaManager({
           </button>
         </div>
 
-        <p className="mt-3 rounded bg-slate-50 p-2.5 text-xs text-slate-600">
+        <p className="mt-3 rounded bg-zinc-50 p-2.5 text-xs text-zinc-600">
           Buat beberapa template yang bunyinya berbeda-beda (HRD merencanakan lima) dan ganti-ganti
           saat mengirim. Pesan yang bunyinya persis sama ke banyak nomor lebih mudah ditandai
           WhatsApp sebagai pesan massal.
         </p>
 
         {templates.length === 0 ? (
-          <p className="mt-4 text-sm text-slate-500">Belum ada template.</p>
+          <p className="mt-4 text-sm text-zinc-500">Belum ada template.</p>
         ) : (
           <ul className="mt-3 space-y-2">
             {templates.map((t, i) => (
               <li
                 key={t.id}
                 className={`rounded-lg border p-3 ${
-                  draf?.id === t.id ? 'border-brand-500 bg-brand-50' : 'border-slate-200'
+                  draf?.id === t.id ? 'border-brand-500 bg-brand-50' : 'border-zinc-200'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-slate-900">
+                    <p className="text-sm font-medium text-zinc-900">
                       {i + 1}. {t.judul}
                     </p>
-                    <p className="mt-0.5 line-clamp-2 whitespace-pre-line text-xs text-slate-500">
+                    <p className="mt-0.5 line-clamp-2 whitespace-pre-line text-xs text-zinc-500">
                       {t.isi}
                     </p>
                   </div>
@@ -168,21 +168,21 @@ export default function TemplateWaManager({
                         setPesan(null);
                         setDraf({ id: t.id, judul: t.judul, isi: t.isi });
                       }}
-                      className="rounded border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-slate-50"
+                      className="rounded border border-zinc-300 px-2 py-1 text-xs text-zinc-700 hover:bg-zinc-50"
                     >
                       Ubah
                     </button>
                     <button
                       type="button"
                       onClick={() => setTanyaHapus(t.id)}
-                      className="rounded border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50"
+                      className="rounded border border-rose-200 px-2 py-1 text-xs text-rose-700 hover:bg-rose-50"
                     >
                       Hapus
                     </button>
                   </div>
                 </div>
                 {tanyaHapus === t.id && (
-                  <div className="mt-2 rounded bg-red-50 p-2 text-xs text-red-800">
+                  <div className="mt-2 rounded bg-rose-50 p-2 text-xs text-rose-800">
                     Hapus template &quot;{t.judul}&quot;? Tidak bisa dibatalkan.
                     <div className="mt-2 flex gap-2">
                       <button
@@ -196,7 +196,7 @@ export default function TemplateWaManager({
                         type="button"
                         disabled={sibuk}
                         onClick={() => void hapus(t.id)}
-                        className="rounded bg-red-600 px-2 py-1 font-semibold text-white disabled:opacity-50"
+                        className="rounded bg-rose-600 px-2 py-1 font-semibold text-white disabled:opacity-50"
                       >
                         Hapus sekarang
                       </button>
@@ -208,14 +208,14 @@ export default function TemplateWaManager({
           </ul>
         )}
         {penuh && (
-          <p className="mt-3 text-xs text-slate-500">
+          <p className="mt-3 text-xs text-zinc-500">
             Sudah {BATAS_JUMLAH_TEMPLATE} template — batas paling banyak.
           </p>
         )}
         {pesan && (
           <p
             className={`mt-3 rounded p-2.5 text-xs ${
-              pesan.jenis === 'ok' ? 'bg-brand-50 text-brand-800' : 'bg-red-50 text-red-800'
+              pesan.jenis === 'ok' ? 'bg-brand-50 text-brand-800' : 'bg-rose-50 text-rose-800'
             }`}
           >
             {pesan.teks}
@@ -223,27 +223,27 @@ export default function TemplateWaManager({
         )}
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-4">
+      <section className="rounded-xl border border-zinc-200 bg-white p-4">
         {!draf ? (
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-zinc-500">
             Pilih &quot;Ubah&quot; pada salah satu template, atau &quot;+ Tambah template&quot;.
           </p>
         ) : (
           <>
-            <h2 className="text-sm font-semibold text-slate-900">
+            <h2 className="text-sm font-semibold text-zinc-900">
               {draf.id ? 'Ubah template' : 'Template baru'}
             </h2>
-            <label className="mt-3 block text-xs font-medium text-slate-700">
+            <label className="mt-3 block text-xs font-medium text-zinc-700">
               Judul (hanya dibaca HRD)
               <input
                 value={draf.judul}
                 onChange={(e) => setDraf({ ...draf, judul: e.target.value })}
                 placeholder="mis. Formal, Singkat, Ramah"
-                className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded border border-zinc-300 px-3 py-2 text-sm"
               />
             </label>
 
-            <p className="mt-3 text-xs font-medium text-slate-700">
+            <p className="mt-3 text-xs font-medium text-zinc-700">
               Sisipkan data otomatis (klik untuk menaruhnya di posisi kursor):
             </p>
             <div className="mt-1 flex flex-wrap gap-1">
@@ -253,21 +253,21 @@ export default function TemplateWaManager({
                   type="button"
                   title={p.keterangan}
                   onClick={() => sisipkan(p.kunci)}
-                  className="rounded bg-slate-100 px-2 py-1 font-mono text-[11px] text-slate-700 hover:bg-slate-200"
+                  className="rounded bg-zinc-100 px-2 py-1 font-mono text-[11px] text-zinc-700 hover:bg-zinc-200"
                 >
                   {`{{${p.kunci}}}`}
                 </button>
               ))}
             </div>
 
-            <label className="mt-3 block text-xs font-medium text-slate-700">
+            <label className="mt-3 block text-xs font-medium text-zinc-700">
               Isi pesan
               <textarea
                 ref={kotak}
                 value={draf.isi}
                 onChange={(e) => setDraf({ ...draf, isi: e.target.value })}
                 rows={10}
-                className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded border border-zinc-300 px-3 py-2 text-sm"
                 placeholder={'Halo {{nama}}, …\n\nWajib memuat {{tanggal}} dan {{jam}}.'}
               />
             </label>
@@ -280,18 +280,18 @@ export default function TemplateWaManager({
               </ul>
             )}
 
-            <p className="mt-4 text-xs font-medium text-slate-700">
+            <p className="mt-4 text-xs font-medium text-zinc-700">
               Pratinjau (dengan data contoh)
             </p>
-            <div className="mt-1 whitespace-pre-wrap rounded-lg bg-brand-50 p-3 ring-1 ring-brand-300 text-sm text-slate-800">
-              {pratinjau || <span className="text-slate-400">—</span>}
+            <div className="mt-1 whitespace-pre-wrap rounded-lg bg-brand-50 p-3 ring-1 ring-brand-300 text-sm text-zinc-800">
+              {pratinjau || <span className="text-zinc-400">—</span>}
             </div>
 
             <div className="mt-4 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setDraf(null)}
-                className="rounded px-3 py-2 text-sm text-slate-600 underline"
+                className="rounded px-3 py-2 text-sm text-zinc-600 underline"
               >
                 Batal
               </button>

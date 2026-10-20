@@ -14,10 +14,10 @@
 type Nada = 'netral' | 'baik' | 'perhatian' | 'genting';
 
 const nadaCls: Record<Nada, { kotak: string; angka: string }> = {
-  netral: { kotak: 'bg-slate-100 text-slate-600', angka: 'text-slate-900' },
-  baik: { kotak: 'bg-brand-100 text-brand-700', angka: 'text-slate-900' },
-  perhatian: { kotak: 'bg-amber-100 text-amber-700', angka: 'text-slate-900' },
-  genting: { kotak: 'bg-red-100 text-status-critical', angka: 'text-status-critical' },
+  netral: { kotak: 'bg-zinc-100 text-zinc-600', angka: 'text-tinta' },
+  baik: { kotak: 'bg-brand-100 text-brand-700', angka: 'text-tinta' },
+  perhatian: { kotak: 'bg-amber-100 text-amber-700', angka: 'text-tinta' },
+  genting: { kotak: 'bg-rose-100 text-status-critical', angka: 'text-status-critical' },
 };
 
 export function StatTile({
@@ -35,14 +35,14 @@ export function StatTile({
 }) {
   const c = nadaCls[nada];
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div className="rounded-xl border border-zinc-100 bg-white p-4 shadow-kartu">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{label}</p>
+          <p className="text-label font-semibold uppercase tracking-label text-soil">{label}</p>
           {/* Angka besar memakai lebar digit alami — tabular-nums membuatnya
               terlihat renggang pada ukuran display. */}
           <p className={`mt-1 text-2xl font-semibold leading-none ${c.angka}`}>{nilai}</p>
-          {keterangan && <p className="mt-1.5 text-xs text-slate-500">{keterangan}</p>}
+          {keterangan && <p className="mt-1.5 text-meta text-tinta-redup">{keterangan}</p>}
         </div>
         <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${c.kotak}`}>
           {icon}
@@ -73,17 +73,19 @@ export function PageHeader({
   aksi?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-4">
+    // Mockup Oktober 2026: judul Montserrat 24/700, keterangan 12px abu, tombol
+    // rata bawah dengan judulnya.
+    <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="flex flex-wrap items-center gap-2 text-xl font-semibold tracking-tight text-slate-900">
+        <h1 className="m-0 flex flex-wrap items-center gap-2 font-judul text-judul font-bold text-tinta">
           {judul}
           {lencana && (
-            <span className="rounded-full border border-brand-200 bg-brand-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand-700">
+            <span className="rounded-full bg-brand-100 px-2 py-0.5 font-sans text-label font-semibold uppercase tracking-label text-brand-800">
               {lencana}
             </span>
           )}
         </h1>
-        {keterangan && <p className="mt-1 text-sm text-slate-500">{keterangan}</p>}
+        {keterangan && <p className="mt-1 text-meta text-tinta-redup">{keterangan}</p>}
       </div>
       {aksi}
     </div>

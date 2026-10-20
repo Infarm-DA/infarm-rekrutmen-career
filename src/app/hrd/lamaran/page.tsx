@@ -942,7 +942,7 @@ export default async function LamaranPage({
   const baru = items.filter((i) => i.status === 'NEW').length;
 
   return (
-    <main className="w-full px-6 py-6 lg:px-8">
+    <main className="mx-auto w-full max-w-[1240px] px-5 pb-10 pt-6">
       <PageHeader
         judul="Progress rekrutmen"
         /* "dimuat", bukan "tercatat": sejak pemuatannya dipecah dua, angka ini
@@ -972,7 +972,7 @@ export default async function LamaranPage({
        * yang menuntut tindakan, dan peringatan yang harus ditekan dulu untuk
        * dibaca adalah peringatan yang tidak dibaca siapa pun.
        */}
-      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-500">
+      <div className="mt-3.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-meta text-tinta-redup">
         {mail && (
           <span className="flex items-center gap-1.5">
             <Info judul="Aturan penarikan email">
@@ -1042,7 +1042,7 @@ export default async function LamaranPage({
       </div>
 
       {!kirim.smtpSiap && (
-        <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <div className="mt-3.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-isi text-amber-900">
           <p className="font-medium">Pengiriman email belum diatur</p>
           <p className="mt-1">
             Undangan test tidak akan terkirim otomatis. Linknya tetap dibuat dan muncul di layar
@@ -1057,7 +1057,7 @@ export default async function LamaranPage({
           berubah dari catatan internal jadi tindakan yang mengirim surat ke
           orang, dan surat tidak bisa ditarik kembali. */}
       {kirim.smtpSiap && kirim.penolakanMenyala && (
-        <p className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <p className="mt-3.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-isi text-amber-900">
           <strong>Surat penolakan sedang menyala.</strong> Menandai pelamar{' '}
           <strong>tidak lolos</strong> — baik di halaman ini maupun setelah tes — akan mengirim surat
           pemberitahuan ke alamat pelamar, dan surat yang sudah terkirim tidak bisa ditarik kembali.
@@ -1066,7 +1066,7 @@ export default async function LamaranPage({
       )}
 
       {!mailAktif && (
-        <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <div className="mt-3.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-isi text-amber-900">
           <p className="font-medium">Pengaturan mailbox belum diisi</p>
           <p className="mt-1">
             Isi <code>IMAP_HOST</code>, <code>IMAP_USER</code>, dan <code>IMAP_PASSWORD</code> di
@@ -1077,12 +1077,12 @@ export default async function LamaranPage({
       )}
 
       {state?.lastError && (
-        <p className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+        <p className="mt-3.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-isi text-rose-800">
           Penarikan terakhir gagal: {state.lastError}
         </p>
       )}
 
-      <div className="mt-6">
+      <div className="mt-3.5">
         <LamaranList
           items={items}
           tests={tests as TestOption[]}
@@ -1124,7 +1124,7 @@ export default async function LamaranPage({
         />
       </div>
 
-      <p className="mt-6 text-xs text-slate-400">
+      <p className="mt-6 text-meta text-zinc-400">
         Isi lampiran tidak disimpan di aplikasi — diambil dari mailbox setiap kali diunduh. Karena
         itu <strong>email lamaran jangan dihapus dari webmail</strong>, atau CV-nya ikut hilang.
         Aplikasi tidak pernah menandai email terbaca atau memindahkannya.

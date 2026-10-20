@@ -71,14 +71,18 @@ export function BilahTab<K extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className="flex gap-1 overflow-x-auto border-b border-slate-200"
+      // Jarak antar-tab 22px dan teks 13px, mengikuti mockup Oktober 2026
+      // (bagian 8.4). Bilah tetap SATU baris yang digulir mendatar, bukan
+      // membungkus: tab yang pindah baris mengubah letak tab lain setiap kali
+      // satu angka bertambah digitnya.
+      className="flex gap-[22px] overflow-x-auto border-b border-zinc-200"
     >
       {butir.map((b) => {
         const dipilih = b.kunci === aktif;
-        const gaya = `flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition ${
+        const gaya = `-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-0.5 py-2.5 text-isi transition ${
           dipilih
-            ? 'border-brand-600 text-brand-700'
-            : 'border-transparent text-slate-500 hover:text-slate-800'
+            ? 'border-brand-600 font-semibold text-brand-600 hover:text-brand-600'
+            : 'border-transparent font-medium text-zinc-600 hover:text-tinta'
         }`;
         /**
          * Tautan atau tombol — bentuknya sama persis, yang berbeda cuma
@@ -95,7 +99,7 @@ export function BilahTab<K extends string>({
           <>
             {b.menunggu && (
               <span
-                className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand-500"
+                className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand-600"
                 aria-label="menunggu tindakan"
               />
             )}
@@ -114,12 +118,12 @@ export function BilahTab<K extends string>({
             <span className="whitespace-nowrap">{b.teks}</span>
             {b.jumlah !== undefined && (
               <span
-                className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
+                className={`rounded-full px-[7px] text-label font-semibold tabular-nums ${
                   dipilih
                     ? 'bg-brand-100 text-brand-800'
                     : b.perhatian
                       ? 'bg-amber-100 text-amber-800'
-                      : 'bg-slate-100 text-slate-500'
+                      : 'bg-zinc-100 text-zinc-600'
                 }`}
               >
                 {b.jumlah}

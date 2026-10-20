@@ -678,7 +678,7 @@ export default function KraepelinGridRunner({
 
   return (
     <main className="mx-auto max-w-2xl p-4 sm:p-6">
-      <header className="sticky top-0 z-10 -mx-4 mb-5 border-b border-slate-200 bg-brand-50/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+      <header className="sticky top-0 z-10 -mx-4 mb-5 border-b border-zinc-200 bg-brand-50/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         <div className="flex items-center justify-between gap-4">
           <div>
             <p className="text-sm font-medium">{testName}</p>
@@ -686,7 +686,7 @@ export default function KraepelinGridRunner({
                 Ia sama saja dengan menghitung penekanan PINDAH — "bagian 8"
                 berarti sudah tujuh kali — dan itu keterangan yang sengaja tidak
                 diberikan kepada kandidat. */}
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-zinc-600">
               Soal {Math.min(idx + 1, soal.length)} dari {soal.length}
             </p>
           </div>
@@ -704,17 +704,17 @@ export default function KraepelinGridRunner({
       ) : null}
 
       {habis || menutup ? (
-        <div className="rounded-lg border border-slate-200 bg-white p-6 text-center">
+        <div className="rounded-lg border border-zinc-200 bg-white p-6 text-center">
           {menutup ? (
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-zinc-600">
               {habis ? 'Semua soal sudah dikerjakan.' : 'Waktu selesai.'} Sedang mengirim…
             </p>
           ) : (
             <>
-              <p className="text-sm font-semibold text-slate-800">
+              <p className="text-sm font-semibold text-zinc-800">
                 Semua soal sudah dikerjakan.
               </p>
-              <p className="mt-1 text-sm text-slate-600">
+              <p className="mt-1 text-sm text-zinc-600">
                 Tidak ada soal yang tersisa. Tekan tombol di bawah untuk mengirim jawaban Anda.
               </p>
               <button
@@ -727,7 +727,7 @@ export default function KraepelinGridRunner({
               {/* Ditulis apa adanya: yang menunda menekannya tidak kehilangan
                   apa pun, dan tanpa kalimat ini sebagian orang akan menekan
                   buru-buru karena mengira waktunya masih berjalan. */}
-              <p className="mt-3 text-xs text-slate-500">
+              <p className="mt-3 text-xs text-zinc-500">
                 Waktu pengerjaan Anda sudah berhenti dihitung pada jawaban terakhir tadi —
                 menunggu sebentar di layar ini tidak mengurangi nilai.
               </p>
@@ -763,8 +763,8 @@ export default function KraepelinGridRunner({
             ) : null}
           </div>
 
-          <section className="rounded-lg border border-slate-200 bg-white p-6">
-            <h1 className="text-center text-sm font-semibold tracking-wide text-slate-700">
+          <section className="rounded-lg border border-zinc-200 bg-white p-6">
+            <h1 className="text-center text-sm font-semibold tracking-wide text-zinc-700">
               SOAL {item.itemNumber}
             </h1>
 
@@ -772,7 +772,7 @@ export default function KraepelinGridRunner({
               <KotakAngka kotak={item.kotak} tanda={item.tanda} />
             </div>
 
-            <p className="mt-5 text-center text-xs text-slate-500">
+            <p className="mt-5 text-center text-xs text-zinc-500">
               Jumlahkan dua angka yang <span className="underline decoration-2">bergaris bawah</span>
               , lalu pilih angka terakhir hasilnya.
             </p>
@@ -803,7 +803,7 @@ export default function KraepelinGridRunner({
                   className={`h-12 rounded border font-mono text-lg transition disabled:opacity-50 ${
                     jawabanPer[item.itemNumber] === n
                       ? 'border-brand-600 bg-brand-600 text-white'
-                      : 'border-slate-300 bg-white text-slate-900 hover:border-slate-500'
+                      : 'border-zinc-300 bg-white text-zinc-900 hover:border-zinc-500'
                   }`}
                 >
                   {n}
@@ -813,7 +813,7 @@ export default function KraepelinGridRunner({
                 type="button"
                 onClick={pindah}
                 disabled={menutup}
-                className="h-12 rounded border border-slate-400 bg-slate-100 text-[10px] font-bold tracking-wider text-slate-700 transition hover:border-slate-600 disabled:opacity-50"
+                className="h-12 rounded border border-zinc-400 bg-zinc-100 text-[10px] font-bold tracking-wider text-zinc-700 transition hover:border-zinc-600 disabled:opacity-50"
               >
                 PINDAH
               </button>
@@ -823,7 +823,7 @@ export default function KraepelinGridRunner({
                 sebelumnya tidak dapat dibuka; tombol yang tetap ada membuat
                 sebagian kandidat memakainya dan sebagian tidak. Lihat catatan 5
                 di kepala berkas. */}
-            <p className="mt-2 text-center text-xs text-slate-500">
+            <p className="mt-2 text-center text-xs text-zinc-500">
               Jawaban bisa juga ditekan lewat angka <span className="font-mono">0</span>–
               <span className="font-mono">9</span> di papan ketik. PINDAH hanya lewat tombolnya.
               Jawaban yang sudah dipilih tidak dapat diubah.
@@ -832,7 +832,7 @@ export default function KraepelinGridRunner({
         </>
       )}
 
-      <footer className="mt-8 border-t border-slate-200 pt-4">
+      <footer className="mt-8 border-t border-zinc-200 pt-4">
         {/* "Baca ulang petunjuk" DIBUANG (14 September 2026, keputusan HRD).
             Petunjuknya sudah dibaca di layar sebelum tombol Mulai. */}
 
@@ -870,13 +870,13 @@ export default function KraepelinGridRunner({
             >
               {menutup ? 'Menutup…' : 'Selesai latihan'}
             </button>
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-2 text-xs text-zinc-500">
               Tombol ini hanya ada di latihan. Kandidat tidak punya tombol kirim — tesnya berhenti
               sendiri saat waktunya habis.
             </p>
           </div>
         ) : (
-          <p className="text-center text-xs text-slate-500">
+          <p className="text-center text-xs text-zinc-500">
             Tidak ada tombol kirim. Kerjakan terus sampai waktunya habis — jawaban Anda tersimpan
             satu per satu, dan pengiriman berjalan sendiri saat waktu selesai.
           </p>
@@ -896,20 +896,20 @@ export default function KraepelinGridRunner({
  */
 function KotakAngka({ kotak, tanda }: { kotak: number[][]; tanda: string[][] }) {
   return (
-    <table className="border-collapse border-2 border-slate-800">
+    <table className="border-collapse border-2 border-zinc-800">
       <tbody>
         {kotak.map((baris, b) => (
           <tr key={b}>
             {baris.map((angka, k) => {
               const t = tanda[b]?.[k] ?? '.';
               return (
-                <td key={k} className="h-12 w-12 border border-slate-400 text-center align-middle">
+                <td key={k} className="h-12 w-12 border border-zinc-400 text-center align-middle">
                   <span
-                    className={`font-mono text-xl leading-none text-slate-900 ${
+                    className={`font-mono text-xl leading-none text-zinc-900 ${
                       t === 'B'
-                        ? 'border-b-2 border-slate-900 pb-0.5'
+                        ? 'border-b-2 border-zinc-900 pb-0.5'
                         : t === 'A'
-                          ? 'border-t-2 border-slate-900 pt-0.5'
+                          ? 'border-t-2 border-zinc-900 pt-0.5'
                           : ''
                     }`}
                   >

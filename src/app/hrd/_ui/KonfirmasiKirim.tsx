@@ -1,6 +1,8 @@
 'use client';
 
 import Modal from './Modal';
+import { Tombol } from './Tombol';
+import { KotakPeringatan } from './KotakPeringatan';
 
 /**
  * Penegasan sebelum surat BENAR-BENAR berangkat ke kandidat.
@@ -79,79 +81,74 @@ export default function KonfirmasiKirim({
   const tanpaAlamat = penerima.filter((p) => !p.email).length;
 
   return (
-    <Modal tutup={onBatal} label={judul}>
-      <div className="p-5 sm:p-6">
-        <h2 className="text-base font-semibold text-slate-900">{judul}</h2>
-
-        <p className="mt-1 text-sm text-slate-600">
-          Aplikasi akan mengirim <strong className="text-slate-800">{jenisSurat}</strong> ke{' '}
-          <strong className="text-slate-800">
+    <Modal
+      tutup={onBatal}
+      judul={judul}
+      keterangan={
+        <>
+          Aplikasi akan mengirim <strong className="font-semibold text-tinta">{jenisSurat}</strong> ke{' '}
+          <strong className="font-semibold text-tinta">
             {penerima.length === 1 ? '1 kandidat' : `${penerima.length} kandidat`}
           </strong>
           .
-        </p>
-
+        </>
+      }
+      /**
+       * Kalimat penutupnya sengaja bukan peringatan berwarna, dan tinggal di
+       * kaki seperti mockup ("Sebelum berangkat, aplikasi menegaskan…").
+       *
+       * Ia benar pada SETIAP pengiriman, dan kotak merah yang muncul tiap kali
+       * berhenti dibaca — lalu yang ikut berhenti dibaca peringatan yang
+       * memang menuntut tindakan (mis. penerima tanpa alamat di bawah).
+       */
+      keteranganKaki="Surat yang sudah berangkat tidak bisa ditarik kembali, dan alamat yang salah ketik tapi domainnya benar tetap tercatat sebagai “terkirim”."
+      kaki={
+        <>
+          <Tombol ukuran="sedang" onClick={onBatal} disabled={sedang}>
+            Batal
+          </Tombol>
+          <Tombol varian="utama" ukuran="sedang" onClick={onLanjut} disabled={sedang}>
+            {sedang ? 'Mengirim…' : labelLanjut}
+          </Tombol>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
         {/* Daftar penerimanya, beserta ALAMATNYA — inilah isi yang membuat
             penegasan ini ada gunanya. Tanpa alamat, pertanyaannya cuma
             "Anda yakin?", dan itu berhenti dibaca. */}
-        <ul className="mt-3 max-h-60 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
-          {tampil.map((p, i) => (
-            <li key={`${p.email ?? 'tanpa'}-${i}`} className="py-0.5">
-              <span className="font-medium text-slate-800">{p.nama}</span>{' '}
-              {p.email ? (
-                <span className="text-slate-500">&lt;{p.email}&gt;</span>
-              ) : (
-                <span className="font-semibold text-amber-700">— tidak punya alamat email</span>
-              )}
-            </li>
-          ))}
-          {sisa > 0 && <li className="py-0.5 text-slate-500">…dan {sisa} lainnya</li>}
-        </ul>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-label font-semibold uppercase tracking-label text-soil">Penerima</span>
+          <ul className="max-h-60 overflow-y-auto rounded-[10px] border border-zinc-200 px-3 py-2.5 text-isi">
+            {tampil.map((p, i) => (
+              <li key={`${p.email ?? 'tanpa'}-${i}`} className="py-0.5">
+                <span className="font-semibold text-tinta">{p.nama}</span>{' '}
+                {p.email ? (
+                  <span className="text-tinta-redup">&lt;{p.email}&gt;</span>
+                ) : (
+                  <span className="font-semibold text-amber-800">— tidak punya alamat email</span>
+                )}
+              </li>
+            ))}
+            {sisa > 0 && <li className="py-0.5 text-tinta-redup">…dan {sisa} lainnya</li>}
+          </ul>
+        </div>
 
         {tanpaAlamat > 0 && (
-          <p className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+          <KotakPeringatan>
             {tanpaAlamat === penerima.length
               ? 'Tidak ada alamat email yang bisa dituju — tidak ada surat yang akan berangkat.'
               : `${tanpaAlamat} di antaranya tidak punya alamat email dan akan dilewati.`}
-          </p>
+          </KotakPeringatan>
         )}
 
         {catatan && (
-          <div className="mt-3 rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-600">
+          <div className="rounded-[10px] border border-zinc-200 bg-white px-3 py-2.5 text-meta text-zinc-600">
             {catatan}
           </div>
         )}
 
-        {/**
-         * Kalimat penutupnya sengaja bukan peringatan berwarna.
-         *
-         * Ia benar pada SETIAP pengiriman, dan kotak merah yang muncul tiap kali
-         * berhenti dibaca — lalu yang ikut berhenti dibaca peringatan yang
-         * memang menuntut tindakan (mis. penerima tanpa alamat di atas).
-         */}
-        <p className="mt-3 text-xs text-slate-500">
-          Periksa alamatnya sekali lagi. Surat yang sudah berangkat tidak bisa ditarik kembali, dan
-          alamat yang salah ketik tapi domainnya benar tetap tercatat sebagai “terkirim”.
-        </p>
-
-        <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={onBatal}
-            disabled={sedang}
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
-          >
-            Batal
-          </button>
-          <button
-            type="button"
-            onClick={onLanjut}
-            disabled={sedang}
-            className="rounded-lg bg-brand-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
-          >
-            {sedang ? 'Mengirim…' : labelLanjut}
-          </button>
-        </div>
+        <p className="m-0 text-meta text-tinta-redup">Periksa alamatnya sekali lagi sebelum menekan kirim.</p>
       </div>
     </Modal>
   );

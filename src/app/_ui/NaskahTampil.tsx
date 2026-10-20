@@ -41,7 +41,7 @@ export function NaskahTampil({ naskah, className }: { naskah: string; className?
           <p key={i} className={KELAS_RATA[b.rata]}>
             {b.isi.map((p, j) => {
               if (!p.tebal && !p.miring) return <span key={j}>{p.teks}</span>;
-              const kelas = [p.tebal ? 'font-semibold text-slate-900' : '', p.miring ? 'italic' : '']
+              const kelas = [p.tebal ? 'font-semibold text-zinc-900' : '', p.miring ? 'italic' : '']
                 .filter(Boolean)
                 .join(' ');
               return (

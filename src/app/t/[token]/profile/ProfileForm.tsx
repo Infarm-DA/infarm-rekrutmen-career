@@ -29,8 +29,8 @@ import { PENDIDIKAN, perluKeteranganPendidikan, periksaPendidikan } from '@/lib/
  */
 
 const field =
-  'w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none';
-const label = 'mb-1 block text-sm font-medium text-slate-700';
+  'w-full rounded border border-zinc-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none';
+const label = 'mb-1 block text-sm font-medium text-zinc-700';
 
 export default function ProfileForm({
   token,
@@ -117,7 +117,7 @@ export default function ProfileForm({
   return (
     <form
       onSubmit={onSubmit}
-      className="mt-6 space-y-4 rounded-lg border border-slate-200 bg-white p-6"
+      className="mt-6 space-y-4 rounded-lg border border-zinc-200 bg-white p-6"
     >
       <div>
         <label className={label} htmlFor="fullName">
@@ -235,10 +235,10 @@ export default function ProfileForm({
               dari sini — server membacanya dari pemetaan HRD, karena apa pun
               yang dikirim browser bisa diganti sebelum dikirim.
             */}
-            <p className="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+            <p className="rounded border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-700">
               {posisiTerpetakan}
             </p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-zinc-500">
               Diisi tim rekrutmen dan tidak bisa diubah di sini. Kalau ini bukan posisi yang Anda
               lamar, <strong>hubungi tim rekrutmen</strong> sebelum mengerjakan tesnya — jangan
               dilanjutkan dulu.
@@ -252,7 +252,7 @@ export default function ProfileForm({
               defaultValue={posisiKetikan}
               className={field}
             />
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-zinc-500">
               Posisi Anda belum dicatat tim rekrutmen. Tuliskan posisi yang Anda lamar.
             </p>
           </>
@@ -266,7 +266,7 @@ export default function ProfileForm({
         <textarea id="address" name="address" rows={3} className={field} />
       </div>
 
-      {error && <p className="rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {error && <p className="rounded bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
 
       <button
         type="submit"

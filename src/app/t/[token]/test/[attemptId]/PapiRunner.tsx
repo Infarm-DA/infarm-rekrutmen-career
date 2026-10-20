@@ -159,11 +159,11 @@ export default function PapiRunner({
 
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-6">
-      <header className="sticky top-0 z-10 -mx-4 mb-4 border-b border-slate-200 bg-brand-50/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+      <header className="sticky top-0 z-10 -mx-4 mb-4 border-b border-zinc-200 bg-brand-50/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         <div className="flex items-center justify-between">
           <div>
             <p className="text-sm font-medium">{testName}</p>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-zinc-500">
               Soal {item.itemNumber} dari {items.length} · {answered} terjawab
             </p>
           </div>
@@ -171,7 +171,7 @@ export default function PapiRunner({
               keputusan HRD). Waktunya tetap dijaga server. */}
           {tanpaWaktu ? <PenandaLatihan /> : null}
         </div>
-        <div className="mt-2 h-1.5 overflow-hidden rounded bg-slate-200">
+        <div className="mt-2 h-1.5 overflow-hidden rounded bg-zinc-200">
           <div
             className="h-full bg-brand-500 transition-all"
             style={{ width: `${(answered / items.length) * 100}%` }}
@@ -182,11 +182,11 @@ export default function PapiRunner({
       {instructions && index === 0 && (
         <InstruksiTampil
           teks={instructions}
-          className="mb-4 rounded bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200"
+          className="mb-4 rounded bg-white p-4 text-sm text-zinc-600 ring-1 ring-zinc-200"
         />
       )}
 
-      <p className="mb-2 text-sm text-slate-500">
+      <p className="mb-2 text-sm text-zinc-500">
         Mana yang lebih menggambarkan diri Anda?
       </p>
 
@@ -202,12 +202,12 @@ export default function PapiRunner({
               className={`flex w-full items-start gap-3 rounded-lg border p-4 text-left transition ${
                 active
                   ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500'
-                  : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                  : 'border-zinc-200 bg-white hover:border-zinc-300 hover:bg-zinc-50'
               }`}
             >
               <span
                 className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                  active ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-500'
+                  active ? 'bg-brand-600 text-white' : 'bg-zinc-100 text-zinc-500'
                 }`}
               >
                 {opt.optionKey}
@@ -218,7 +218,7 @@ export default function PapiRunner({
         })}
       </div>
 
-      <p className="mt-2 text-xs text-slate-500">
+      <p className="mt-2 text-xs text-zinc-500">
         Tekan pilihan yang sama untuk membatalkannya. Kedua pernyataan boleh terasa sama-sama
         cocok atau sama-sama kurang cocok — pilih yang paling mendekati.
       </p>
@@ -229,7 +229,7 @@ export default function PapiRunner({
         <button
           onClick={() => setIndex((i) => Math.max(0, i - 1))}
           disabled={index === 0}
-          className="rounded border border-slate-300 px-4 py-2 text-sm disabled:opacity-40"
+          className="rounded border border-zinc-300 px-4 py-2 text-sm disabled:opacity-40"
         >
           Sebelumnya
         </button>
@@ -264,10 +264,10 @@ export default function PapiRunner({
               aria-label={`Soal ${it.itemNumber}${done ? ', sudah dijawab' : ', belum dijawab'}`}
               className={`h-7 w-7 rounded text-[11px] font-medium tabular-nums ${
                 i === index
-                  ? 'bg-slate-900 text-white'
+                  ? 'bg-zinc-900 text-white'
                   : done
                     ? 'bg-brand-100 text-brand-700'
-                    : 'bg-slate-200 text-slate-600'
+                    : 'bg-zinc-200 text-zinc-600'
               }`}
             >
               {it.itemNumber}

@@ -17,9 +17,9 @@ kepadatan dan gayanya.
 | Bagian | Yang dipakai | Catatan |
 |---|---|---|
 | Framework | **Next.js 14.2** (App Router) | Halaman HRD = server component (`force-dynamic`); hanya runner tes & panel interaktif yang `'use client'` |
-| UI | **React 18.3** + **Tailwind 3.4** | Tanpa component library. Warna `brand-*` didefinisikan di `tailwind.config.ts` |
-| Identitas | Hijau **#00843b** (`brand-600`), muda **#96d296** (`brand-300`), latar **#f5ffef** (`brand-50`) | Ditetapkan perusahaan; langkah lain diturunkan dari ketiganya. Jangan memakai warna di luar palet ini untuk chrome |
-| Font | **Montserrat** lewat `next/font/google` | Bukan `<link>` ke Google — berkasnya ikut terbit, tidak ada permintaan ke server luar saat halaman dibuka |
+| UI | **React 18.3** + **Tailwind 3.4** | Tanpa component library. Token warna di `tailwind.config.ts`, nilainya dari `src/lib/warna.ts` — lihat "UI mengikuti mockup Oktober 2026" |
+| Identitas | Hijau **#00843b** (`brand-600`), muda **#96d296** (`brand-300`), latar **#f5ffef** (`brand-50`); skala lengkap mockup Oktober 2026 (`brand-25`…`brand-950`), cokelat tanah **#6b4e3d** (`soil`), netral `zinc`, merah `rose`, amber | Tiga hijau pertama ditetapkan perusahaan; sisanya dari mockup. **Tanpa biru** dan **tanpa hex mentah** di komponen |
+| Font | **Geist** (teks dasar, paket `geist` lewat `next/font/local`) + **Montserrat** (judul & wordmark, `next/font/google`) | Keduanya self-hosted — bukan `<link>` ke Google. `next/font/google` di Next 14.2 belum mengenal Geist; paketnya butuh `transpilePackages` |
 | Bahasa | **TypeScript 5.9**, strict | Tanpa `any` di kode yang ada — pertahankan |
 | Database | **PostgreSQL** di **Supabase** | Skema relasional, JSONB untuk audit trail & ringkasan |
 | ORM | **Prisma 5.22** | Enum Postgres dipakai luas; menambah nilainya butuh migrasi |
@@ -247,6 +247,51 @@ Tidak ada test runner (Jest/Vitest). Yang menggantikannya adalah keenam
 engine scoring langsung, tanpa menyentuh database. **Jalankan yang relevan
 setiap kali menyentuh apa pun di `src/lib/scoring/` atau `prisma/data/`.**
 Semuanya bisa dijalankan tanpa `.env` yang lengkap.
+
+## UI mengikuti mockup Oktober 2026
+
+Acuan tampilan yang mengikat: `docs/mockup/progress-rekrutmen/*.dc.html` (cara
+membacanya di README folder itu) dan `docs/keputusan-alur-ui-2026-10.md`
+bagian 8. Kalau ragu, samakan dengan mockup, bukan dengan tampilan lama.
+
+- **Token, satu sumber hex.** Seluruh hex ditulis di `src/lib/warna.ts`
+  (murni, tanpa impor). `tailwind.config.ts` membacanya untuk `brand-*`
+  (25 baris terpilih · 50 latar · 100 hijau muda · 200 garis chip · 600 utama ·
+  700 disentuh · 750 tautan disentuh · 800 teks gelap), `soil-*` (cokelat tanah;
+  `soil-100` warna TURUNAN untuk latar lencana), dan `tinta`/`tinta-redup`.
+  Grafik SVG hasil tes dan HTML surat mengimpor dari `warna.ts` langsung.
+  Netral = `zinc`, merah = `rose`, amber bawaan — nilainya sama persis
+  dengan tabel 8.2.
+- **Larangan hex mentah**: komponen tidak boleh menulis `#rrggbb` sendiri.
+  `grep` hex di `src/` di luar `warna.ts` harus kosong (selain komentar).
+- **Larangan biru**: tidak ada `sky`/`blue`/`indigo`/`cyan` di mana pun.
+  Cadangan = cokelat (lencana `KELAS_LENCANA.cokelat`, tombol varian
+  `cadangan`); lencana sumber lamaran netral.
+- **Huruf**: Geist dasar 14px (`text-dasar`), Montserrat untuk `h1`/`h2`
+  (aturan base di `globals.css`) dan wordmark. Skala bernama menurut pemakaian:
+  `text-label` 11 · `text-meta` 12 · `text-isi` 13 · `text-dasar` 14 ·
+  `text-judul-modal` 18 · `text-wordmark` 20 · `text-judul` 24. Label bagian
+  dan kepala kolom HURUF BESAR berjarak (`tracking-label` .06em, `tracking-kolom`
+  .04em); judul berhuruf awal kapital saja; miring hanya untuk nama dokumen.
+- **Komponen bersama** di `src/app/hrd/_ui/` — pakai ini, jangan menulis
+  kembarannya: `Tombol`/`kelasTombol()` (utama · sekunder · bahaya ·
+  bahayaGaris · cadangan), `Lencana` (`Pil` cuma pembungkusnya; nada di
+  `src/lib/lencana.ts`), `ChipSaring`, `Kartu`/`KELAS_KARTU`, `Tabel`/
+  `KELAS_TABEL`, `BilahTindakanMassal`, `MenuBaris` (tampilan ⋯ saja),
+  `SaklarSegmen`, `KotakPeringatan` (`Peringatan` dibangun di atasnya),
+  `KELAS_ISIAN` (`Isian.tsx`), ikon SVG garis 2px di `Icons.tsx` (tanpa emoji,
+  tanpa pustaka ikon).
+- **Modal** menyediakan kepala (judul Montserrat 18/700 + keterangan 12px + ✕)
+  dan kaki (zinc-50, keterangan kiri, tombol kanan) sendiri — lewat prop
+  `judul`/`keterangan`/`kaki`, atau susun dari `KepalaModal`/`IsiModal`/
+  `KakiModal` (`diDalamIsi` untuk kaki yang ditulis di ujung isi).
+- **Bilah atas HRD** menggantikan sidebar: wordmark "infarm" + REKRUTMEN
+  cokelat, menu pil (nama menu lama — penggantian nama menunggu mockup
+  Pengaturan lowongan), `JamSekarang`, nama pengguna, Keluar.
+- **Kolom Tindakan** Progress rekrutmen: satu tombol utama + menu ⋯
+  (`tindakanBaris()` di `LamaranList.tsx`). "Utama" = yang dulu berlatar penuh.
+- **Runner tes kandidat**: hanya huruf dan warna yang boleh mengikuti mockup —
+  tata letaknya (termasuk deret angka + PINDAH Kraepelin) tidak.
 
 ## Aturan yang tidak boleh dilanggar
 
@@ -4084,9 +4129,10 @@ menomori ulang per form, dan itu justru yang sudah ditolak alasannya di atas.
 antaranya dulu bergaris tepi, dan tombol bergaris tepi hanya terbaca sebagai
 tombol kalau ada kartu putih di belakangnya — yang justru tidak ada. Keputusannya
 sendiri boleh diubah dan tidak mengirim apa pun, jadi tidak ada yang perlu
-diredupkan supaya tidak tertekan. Warna `CADANGAN` mengikuti lencananya
-(`sky`), **bukan** amber seperti mockup: satu hal dengan dua warna di dua layar
-membuat orang mengira keduanya berbeda.
+diredupkan supaya tidak tertekan. Warna `CADANGAN` mengikuti lencananya —
+sejak mockup Oktober 2026 **cokelat tanah** (`soil`), menggantikan `sky`, dan
+**bukan** amber: satu hal dengan dua warna di dua layar membuat orang mengira
+keduanya berbeda.
 
 **Tiga hal di mockup yang sengaja TIDAK diambil:**
 
@@ -4932,10 +4978,12 @@ pun. Kalau suatu hari bentuk ini diubah lagi, buktikan dengan cara yang sama —
 "tidak ada yang meleset sekarang" bukan bukti apa-apa selama batasnya belum
 tersentuh.
 
-##### Saringan POSISI di kepala kolom Posisi (14 September 2026)
+##### Saringan POSISI (14 September 2026)
 
-Permintaan HRD: di setiap tab, kolom Posisi punya pemilih — semua posisi, satu
-lowongan, atau **Belum dipetakan** (`positionId` kosong). Tinggal di alamat
+Permintaan HRD: di setiap tab ada pemilih posisi — semua posisi, satu
+lowongan, atau **Belum dipetakan** (`positionId` kosong). Sejak mockup Oktober
+2026 ia berdiri di **baris saringan di atas tabel**, bukan lagi di kepala kolom
+Posisi; aturannya tidak berubah. Tinggal di alamat
 (`?posisi=<id lowongan>` atau `?posisi=belum-dipetakan`, konstanta
 `POSISI_BELUM_DIPETAKAN` di `lowongan.ts`).
 

@@ -80,7 +80,7 @@ type Props = {
 };
 
 const kotak =
-  'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600';
+  'mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600';
 
 export default function FormScreeningKandidat({
   token,
@@ -224,10 +224,10 @@ export default function FormScreeningKandidat({
   if (selesai) {
     return (
       <main className="mx-auto flex min-h-screen max-w-lg items-center p-6">
-        <div className="w-full rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h1 className="mb-2 text-lg font-semibold text-slate-900">Terkirim</h1>
-          <p className="text-slate-600">{selesai}</p>
-          <p className="mt-4 text-sm text-slate-500">
+        <div className="w-full rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
+          <h1 className="mb-2 text-lg font-semibold text-zinc-900">Terkirim</h1>
+          <p className="text-zinc-600">{selesai}</p>
+          <p className="mt-4 text-sm text-zinc-500">
             Halaman ini sudah tidak perlu dibuka lagi. Jawaban yang sudah dikirim tidak bisa diubah
             dari sini — hubungi tim rekrutmen kalau ada yang perlu dikoreksi.
           </p>
@@ -238,12 +238,12 @@ export default function FormScreeningKandidat({
 
   return (
     <main className="mx-auto min-h-screen max-w-2xl p-4 sm:p-6">
-      <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+      <div className="space-y-5 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-6">
         <div>
-          <h1 className="text-xl font-semibold text-slate-900">
+          <h1 className="text-xl font-semibold text-zinc-900">
             {naskah?.judul ?? TANPA_NASKAH.judul}
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-zinc-500">
             Isi paling lambat <strong>{berlakuSampai}</strong>. Sesudah itu tautan ini tidak bisa
             dibuka lagi.
           </p>
@@ -256,14 +256,14 @@ export default function FormScreeningKandidat({
             dangerouslySetInnerHTML di jalur ini, dan jangan ditambahkan. */}
         {naskah && (
           <section>
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
               Perjanjian awal
             </h2>
             <NaskahTampil
               naskah={naskah.isi}
-              className="mt-2 max-h-96 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-700"
+              className="mt-2 max-h-96 space-y-1 overflow-y-auto rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-sm leading-relaxed text-zinc-700"
             />
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-zinc-400">
               Bisa dicetak atau disimpan lewat menu cetak peramban Anda.
               {naskah.versi !== null && ` Naskah versi ${naskah.versi}.`}
             </p>
@@ -272,7 +272,7 @@ export default function FormScreeningKandidat({
 
         {/* Empat isian baku. Terisi dari lamaran, boleh dikoreksi. */}
         <section className="space-y-4">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
             Data Anda
           </h2>
 
@@ -365,7 +365,7 @@ export default function FormScreeningKandidat({
 
           return (
             <section key={`${f.judul}-${fi}`} className="space-y-4">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
                 {f.judul}
               </h2>
 
@@ -388,11 +388,11 @@ export default function FormScreeningKandidat({
                 adalahJudul(p.bentuk) ? (
                   <h3
                     key={p.id}
-                    className="border-t border-slate-200 pt-4 text-sm font-bold text-slate-800"
+                    className="border-t border-zinc-200 pt-4 text-sm font-bold text-zinc-800"
                   >
                     {p.label}
                     {p.hint && (
-                      <span className="mt-0.5 block text-xs font-normal text-slate-500">
+                      <span className="mt-0.5 block text-xs font-normal text-zinc-500">
                         {p.hint}
                       </span>
                     )}
@@ -417,13 +417,13 @@ export default function FormScreeningKandidat({
           );
         })}
 
-        <section className="space-y-3 border-t border-slate-100 pt-4">
+        <section className="space-y-3 border-t border-zinc-100 pt-4">
           {/* Tidak ada centangan kalau tidak ada naskahnya: mencentang
               "menyetujui perjanjian di atas" pada halaman yang tidak memuat
               perjanjian apa pun akan tersimpan sebagai persetujuan yang tidak
               pernah terjadi. */}
           {naskah && (
-            <label className="flex items-start gap-2 text-sm text-slate-700">
+            <label className="flex items-start gap-2 text-sm text-zinc-700">
               <input
                 type="checkbox"
                 checked={setuju}
@@ -435,7 +435,7 @@ export default function FormScreeningKandidat({
           )}
 
           {kabar && (
-            <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
               {kabar}
             </p>
           )}
@@ -456,7 +456,7 @@ export default function FormScreeningKandidat({
             <button
               onClick={() => setMenolak(true)}
               disabled={sibuk}
-              className="w-full text-center text-sm text-slate-500 underline hover:text-slate-700 disabled:opacity-50"
+              className="w-full text-center text-sm text-zinc-500 underline hover:text-zinc-700 disabled:opacity-50"
             >
               {/* Tulisannya dari naskah yang dibekukan saat tautan diterbitkan,
                   sama seperti tombol setuju. Sebelum 28 Agustus 2026 tombol ini
@@ -466,11 +466,11 @@ export default function FormScreeningKandidat({
               {naskah?.labelTolak ?? TANPA_NASKAH.labelTolak}
             </button>
           ) : (
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <p className="text-sm font-medium text-slate-800">
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4">
+              <p className="text-sm font-medium text-zinc-800">
                 Setelah ini tautan tidak bisa dibuka lagi. Yakin?
               </p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-zinc-500">
                 Kalau ternyata salah tekan, hubungi tim rekrutmen — mereka masih bisa menerbitkan
                 tautan baru.
               </p>
@@ -485,14 +485,14 @@ export default function FormScreeningKandidat({
                 <button
                   onClick={() => setMenolak(false)}
                   disabled={sibuk}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700 disabled:opacity-50"
+                  className="rounded-lg border border-zinc-300 px-4 py-2 text-sm text-zinc-700 disabled:opacity-50"
                 >
                   Batal, saya lanjut mengisi
                 </button>
                 <button
                   onClick={tolak}
                   disabled={sibuk}
-                  className="rounded-lg bg-slate-700 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                  className="rounded-lg bg-zinc-700 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
                 >
                   Ya, saya tidak bersedia
                 </button>
@@ -502,7 +502,7 @@ export default function FormScreeningKandidat({
         </section>
       </div>
 
-      <p className="mx-auto mt-4 max-w-2xl text-center text-xs text-slate-400">
+      <p className="mx-auto mt-4 max-w-2xl text-center text-xs text-zinc-400">
         Kalau ada yang tidak jelas, balas saja pesan WhatsApp dari tim rekrutmen Infarm.
       </p>
     </main>
@@ -524,13 +524,13 @@ function Baris({
 }) {
   return (
     <div>
-      <span className="text-sm font-medium text-slate-700">
+      <span className="text-sm font-medium text-zinc-700">
         {label}
-        {wajib && <span className="ml-1 text-red-500">*</span>}
+        {wajib && <span className="ml-1 text-rose-500">*</span>}
       </span>
-      {keterangan && <span className="block text-xs text-slate-500">{keterangan}</span>}
+      {keterangan && <span className="block text-xs text-zinc-500">{keterangan}</span>}
       {children}
-      {salah && <span className="mt-1 block text-xs text-red-600">{salah}</span>}
+      {salah && <span className="mt-1 block text-xs text-rose-600">{salah}</span>}
     </div>
   );
 }
@@ -554,7 +554,7 @@ function Isian({
     return (
       <div className="mt-1 space-y-1.5">
         {pertanyaan.pilihan.map((x) => (
-          <label key={x} className="flex items-center gap-2 text-sm text-slate-700">
+          <label key={x} className="flex items-center gap-2 text-sm text-zinc-700">
             <input
               type={banyak ? 'checkbox' : 'radio'}
               name={pertanyaan.id}
@@ -593,7 +593,7 @@ function Isian({
               className={`rounded-lg border px-4 py-2 text-sm ${
                 teks === x
                   ? 'border-brand-600 bg-brand-50 font-semibold text-brand-700'
-                  : 'border-slate-300 text-slate-600'
+                  : 'border-zinc-300 text-zinc-600'
               }`}
             >
               {x === 'YA' ? 'Ya' : 'Tidak'}
@@ -666,7 +666,7 @@ function IsianRupiah({ nilai, ubah }: { nilai: string; ubah: (n: NilaiJawaban) =
   return (
     <div>
       <div className="mt-1 flex items-center gap-2">
-        <span className="text-sm text-slate-500">Rp</span>
+        <span className="text-sm text-zinc-500">Rp</span>
         <input
           value={nilai}
           onChange={(e) => ubah(e.target.value)}
@@ -676,7 +676,7 @@ function IsianRupiah({ nilai, ubah }: { nilai: string; ubah: (n: NilaiJawaban) =
         />
       </div>
       {nilai.trim() !== '' && (
-        <span className={`mt-1 block text-xs ${angka === null ? 'text-red-600' : 'text-slate-500'}`}>
+        <span className={`mt-1 block text-xs ${angka === null ? 'text-rose-600' : 'text-zinc-500'}`}>
           {angka === null ? 'Belum terbaca sebagai angka rupiah.' : tulisRupiah(angka)}
         </span>
       )}
@@ -713,7 +713,7 @@ function IsianRentangRupiah({ nilai, ubah }: { nilai: string; ubah: (n: NilaiJaw
           aria-label="Dari"
           className={`${kotak} mt-0`}
         />
-        <span className="text-center text-sm text-slate-400">sampai</span>
+        <span className="text-center text-sm text-zinc-400">sampai</span>
         <input
           value={sampaiTeks ?? ''}
           onChange={(e) => tulis(dariTeks ?? '', e.target.value)}
@@ -725,7 +725,7 @@ function IsianRentangRupiah({ nilai, ubah }: { nilai: string; ubah: (n: NilaiJaw
       </div>
       {dari !== null && sampai !== null && (
         <span
-          className={`mt-1 block text-xs ${dari > sampai ? 'text-red-600' : 'text-slate-500'}`}
+          className={`mt-1 block text-xs ${dari > sampai ? 'text-rose-600' : 'text-zinc-500'}`}
         >
           {dari > sampai
             ? 'Angka “dari” lebih besar daripada “sampai”.'

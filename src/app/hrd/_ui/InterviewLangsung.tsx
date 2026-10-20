@@ -1,10 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { KepalaModal } from './Modal';
 import { useRouter } from 'next/navigation';
 import { bacaNomor } from '@/lib/whatsapp';
 import PanelWaInterview from './PanelWaInterview';
 import PilihJam from './PilihJam';
+import { kelasTombol } from './Tombol';
+import { KELAS_ISIAN } from './Isian';
 
 /**
  * Jendela "Jadwalkan interview (tanpa psikotes)" untuk kandidat Lolos CV
@@ -131,87 +134,80 @@ export default function InterviewLangsung({
   const nomorBaca = telepon.trim() ? bacaNomor(telepon) : null;
 
   return (
-    <div className="p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold text-slate-900">
-            {langkah === 'WA' ? 'Kirim undangan ke kandidat lewat WhatsApp' : 'Jadwalkan interview'}
-          </h2>
-          <p className="text-xs text-slate-500">
-            {bahan?.nama ?? '—'}
-            {bahan?.posisi ? ` · ${bahan.posisi}` : ''} · tanpa psikotes
-          </p>
-        </div>
-        <button type="button" onClick={tutup} aria-label="Tutup" className="text-slate-400 hover:text-slate-700">
-          ✕
-        </button>
-      </div>
+    <>
+    {/* Kepala baku pop-up (mockup Oktober 2026). */}
+    <KepalaModal
+      judul={langkah === 'WA' ? 'Kirim undangan ke kandidat lewat WhatsApp' : 'Jadwalkan interview'}
+      tutup={tutup}
+      keterangan={`${bahan?.nama ?? '—'}${bahan?.posisi ? ` · ${bahan.posisi}` : ''} · tanpa psikotes`}
+    />
+    <div className="px-6 pb-5 pt-1">
 
-      {galat && <p className="mt-3 rounded bg-red-50 p-3 text-sm text-red-800">{galat}</p>}
-      {!bahan && !galat && <p className="mt-4 text-sm text-slate-500">Memuat…</p>}
+      {galat && <p className="mt-3 rounded bg-rose-50 p-3 text-isi text-rose-800">{galat}</p>}
+      {!bahan && !galat && <p className="mt-4 text-isi text-zinc-500">Memuat…</p>}
 
       {bahan && langkah === 'ISI' && (
         <div className="mt-4 space-y-4">
           {bahan.sudahPunyaSesi && (
-            <p className="rounded bg-amber-50 p-3 text-sm text-amber-900">
+            <p className="rounded bg-amber-50 p-3 text-isi text-amber-900">
               Lamaran ini sudah punya sesi (link tes atau jadwal). Atur jadwalnya dari tab tempat
               orangnya sekarang.
             </p>
           )}
           {!bahan.adaLowongan && (
-            <p className="rounded bg-amber-50 p-3 text-sm text-amber-900">
+            <p className="rounded bg-amber-50 p-3 text-isi text-amber-900">
               Lamaran ini belum dipetakan ke lowongan. Tetapkan lowongannya dulu lewat &quot;Ubah
               data&quot; — daftar user dibaca dari lowongan.
             </p>
           )}
 
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className="block text-xs font-medium text-slate-700">
-              Tanggal <span className="text-red-600">*</span>
+            <label className="block text-meta font-medium text-zinc-700">
+              Tanggal <span className="text-rose-600">*</span>
               <input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)}
-                className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm" />
+                className={`${KELAS_ISIAN} mt-1 w-full`} />
             </label>
-            <div className="text-xs font-medium text-slate-700">
-              Jam mulai <span className="text-red-600">*</span>
+            <div className="text-meta font-medium text-zinc-700">
+              Jam mulai <span className="text-rose-600">*</span>
               {/* Dua dropdown 24 jam, bukan <input type="time">: kotak bawaan
                   peramban menampilkan AM/PM mengikuti bahasa perangkat. */}
               <PilihJam nilai={jam} onUbah={setJam} />
             </div>
-            <label className="block text-xs font-medium text-slate-700">
+            <label className="block text-meta font-medium text-zinc-700">
               Perkiraan (menit)
               <input type="number" min={15} max={480} step={15} value={menit}
                 onChange={(e) => setMenit(Number(e.target.value) || 0)}
-                className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm" />
+                className={`${KELAS_ISIAN} mt-1 w-full`} />
             </label>
           </div>
-          <label className="block text-xs font-medium text-slate-700">
+          <label className="block text-meta font-medium text-zinc-700">
             Tempat / tautan rapat daring
             <input value={lokasi} onChange={(e) => setLokasi(e.target.value)}
-              className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm" />
+              className={`${KELAS_ISIAN} mt-1 w-full`} />
           </label>
-          <label className="block text-xs font-medium text-slate-700">
+          <label className="block text-meta font-medium text-zinc-700">
             Pewawancara
             <input value={pewawancara} onChange={(e) => setPewawancara(e.target.value)}
-              className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm" />
+              className={`${KELAS_ISIAN} mt-1 w-full`} />
             {/* Namanya hanya untuk pihak internal (23 September 2026, keputusan
                 HRD): kandidat tidak perlu tahu siapa yang mewawancarainya, dan
                 nama itu masih bisa berganti sampai hari H. */}
-            <span className="mt-1 block text-xs text-slate-500">
+            <span className="mt-1 block text-meta text-zinc-500">
               Hanya disebut di email untuk user; tidak dikirimkan ke kandidat.
             </span>
           </label>
-          <label className="block text-xs font-medium text-slate-700">
+          <label className="block text-meta font-medium text-zinc-700">
             Catatan di email (opsional)
             <textarea value={catatan} onChange={(e) => setCatatan(e.target.value)} rows={2}
-              className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm" />
+              className={`${KELAS_ISIAN} mt-1 w-full`} />
           </label>
 
-          <fieldset className="rounded-lg border border-slate-200 p-3">
-            <legend className="px-1 text-xs font-semibold text-slate-700">
+          <fieldset className="rounded-lg border border-zinc-200 p-3">
+            <legend className="px-1 text-meta font-semibold text-zinc-700">
               Undangan email ke user lowongan
             </legend>
             {bahan.users.length === 0 ? (
-              <p className="text-xs text-slate-500">
+              <p className="text-meta text-zinc-500">
                 Lowongan ini belum punya user. Tambahkan di halaman Lowongan → Rincian. Jadwal tetap
                 bisa disimpan tanpa email ke user.
               </p>
@@ -219,7 +215,7 @@ export default function InterviewLangsung({
               <ul className="space-y-1">
                 {bahan.users.map((u) => (
                   <li key={u.id}>
-                    <label className="flex items-center gap-2 text-sm text-slate-700">
+                    <label className="flex items-center gap-2 text-isi text-zinc-700">
                       <input
                         type="checkbox"
                         checked={userIds.includes(u.id)}
@@ -230,60 +226,60 @@ export default function InterviewLangsung({
                       <span>
                         {u.nama}
                         {u.peran ? ` · ${u.peran}` : ''}{' '}
-                        <span className="text-xs text-slate-500">{u.email}</span>
+                        <span className="text-meta text-zinc-500">{u.email}</span>
                       </span>
                     </label>
                   </li>
                 ))}
               </ul>
             )}
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-2 text-meta text-zinc-500">
               Email disertai undangan kalender supaya jadwalnya masuk ke kalender user.
             </p>
           </fieldset>
 
-          <fieldset className="rounded-lg border border-slate-200 p-3">
-            <legend className="px-1 text-xs font-semibold text-slate-700">Kandidat</legend>
-            <label className="block text-xs font-medium text-slate-700">
+          <fieldset className="rounded-lg border border-zinc-200 p-3">
+            <legend className="px-1 text-meta font-semibold text-zinc-700">Kandidat</legend>
+            <label className="block text-meta font-medium text-zinc-700">
               Nomor WhatsApp (dikirimi lewat WA sesudah disimpan)
               <input value={telepon} onChange={(e) => setTelepon(e.target.value)} placeholder="08…"
-                className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm" />
+                className={`${KELAS_ISIAN} mt-1 w-full`} />
               {nomorBaca === null ? (
-                <span className="mt-1 block text-xs text-amber-700">
+                <span className="mt-1 block text-meta text-amber-700">
                   Nomor kosong — jadwal tetap tersimpan, tapi pesan WA baru bisa dikirim setelah nomornya diisi.
                 </span>
               ) : nomorBaca.ok ? (
-                <span className="mt-1 block text-xs text-brand-700">Terbaca sebagai <strong>{nomorBaca.tampil}</strong>.</span>
+                <span className="mt-1 block text-meta text-brand-700">Terbaca sebagai <strong>{nomorBaca.tampil}</strong>.</span>
               ) : (
-                <span className="mt-1 block text-xs text-amber-700">{nomorBaca.alasan}</span>
+                <span className="mt-1 block text-meta text-amber-700">{nomorBaca.alasan}</span>
               )}
             </label>
-            <label className="mt-3 flex items-center gap-2 text-sm text-slate-700">
+            <label className="mt-3 flex items-center gap-2 text-isi text-zinc-700">
               <input type="checkbox" checked={emailKandidat} onChange={(e) => setEmailKandidat(e.target.checked)} />
               Kirim juga undangan lewat email ke kandidat ({bahan.email})
             </label>
           </fieldset>
 
           {!bahan.smtpSiap && penerimaEmail.length > 0 && (
-            <p className="rounded bg-amber-50 p-3 text-xs text-amber-900">
+            <p className="rounded bg-amber-50 p-3 text-meta text-amber-900">
               Pengaturan pengiriman email belum diisi — jadwal tetap tersimpan, emailnya tercatat gagal.
             </p>
           )}
           {masalah.length > 0 && (tanggal || jam) && (
-            <ul className="list-disc rounded bg-amber-50 p-2.5 pl-6 text-xs text-amber-900">
+            <ul className="list-disc rounded bg-amber-50 p-2.5 pl-6 text-meta text-amber-900">
               {masalah.map((m) => <li key={m}>{m}</li>)}
             </ul>
           )}
 
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={tutup} className="px-3 py-2 text-sm text-slate-600 underline">
+            <button type="button" onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
               Batal
             </button>
             <button
               type="button"
               disabled={masalah.length > 0 || !bahan.adaLowongan || bahan.sudahPunyaSesi}
               onClick={() => (penerimaEmail.length > 0 ? setLangkah('TANYA') : void simpan())}
-              className="rounded bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              className={kelasTombol('utama', 'sedang')}
             >
               {penerimaEmail.length > 0 ? 'Lanjut' : 'Simpan jadwal'}
             </button>
@@ -293,26 +289,26 @@ export default function InterviewLangsung({
 
       {bahan && langkah === 'TANYA' && (
         <div className="mt-4 space-y-3">
-          <p className="text-sm font-medium text-slate-800">Simpan jadwal dan kirim undangan email?</p>
-          <p className="text-xs text-slate-600">Undangan interview + berkas kalender akan dikirim ke:</p>
-          <ul className="space-y-1 rounded bg-slate-50 p-3 text-sm">
+          <p className="text-isi font-medium text-zinc-800">Simpan jadwal dan kirim undangan email?</p>
+          <p className="text-meta text-zinc-600">Undangan interview + berkas kalender akan dikirim ke:</p>
+          <ul className="space-y-1 rounded bg-zinc-50 p-3 text-isi">
             {penerimaEmail.map((p) => (
               <li key={`${p.peran}-${p.email}`}>
-                <span className="text-xs text-slate-500">{p.peran}:</span> {p.nama} —{' '}
-                <span className="font-mono text-xs">{p.email}</span>
+                <span className="text-meta text-zinc-500">{p.peran}:</span> {p.nama} —{' '}
+                <span className="font-mono text-meta">{p.email}</span>
               </li>
             ))}
           </ul>
-          <p className="text-xs text-slate-500">
+          <p className="text-meta text-zinc-500">
             Periksa alamatnya — email yang sudah berangkat tidak bisa ditarik kembali.
           </p>
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setLangkah('ISI')} disabled={sibuk}
-              className="px-3 py-2 text-sm text-slate-600 underline">
+              className={kelasTombol('sekunder', 'sedang')}>
               Kembali
             </button>
             <button type="button" onClick={() => void simpan()} disabled={sibuk}
-              className="rounded bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+              className={kelasTombol('utama', 'sedang')}>
               {sibuk ? 'Menyimpan…' : 'Ya, simpan & kirim'}
             </button>
           </div>
@@ -321,18 +317,19 @@ export default function InterviewLangsung({
 
       {langkah === 'WA' && hasil && (
         <div className="mt-4 space-y-3">
-          <p className="rounded bg-brand-50 p-3 text-sm text-brand-800">
+          <p className="rounded bg-brand-50 p-3 text-isi text-brand-800">
             Jadwal tersimpan — kandidat sekarang ada di tab <strong>Interview</strong>.
             {hasil.catatan ? ` ${hasil.catatan}` : ''}
           </p>
           <PanelWaInterview sessionId={hasil.sessionId} />
           <div className="text-right">
-            <button type="button" onClick={tutup} className="px-3 py-2 text-sm text-slate-600 underline">
+            <button type="button" onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
               Tutup
             </button>
           </div>
         </div>
       )}
     </div>
+    </>
   );
 }

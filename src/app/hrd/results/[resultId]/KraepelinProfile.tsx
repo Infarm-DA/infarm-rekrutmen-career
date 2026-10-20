@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { BRAND, PUTIH, ZINC } from '@/lib/warna';
 
 /**
  * Hasil Kraepelin: grafik kerja beserta angka ringkasnya.
@@ -24,7 +25,7 @@ export type TitikKurva = {
 };
 
 /** Satu-satunya warna data. Lolos pemeriksaan kontras & chroma di atas latar terang. */
-const WARNA = '#00843b';
+const WARNA = BRAND[600];
 
 // Bidang gambar. Ruang bawah menyediakan tempat label sumbu X, supaya kartunya
 // tidak perlu menggulir sendiri untuk menampilkan angka kolom.
@@ -97,15 +98,15 @@ export function KraepelinProfile({
 
   return (
     <div className="space-y-5">
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
+      <section className="rounded-lg border border-zinc-200 bg-white p-5">
         <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="font-semibold text-slate-900">Grafik kerja</h3>
-          <p className="text-xs text-slate-500">
+          <h3 className="font-semibold text-zinc-900">Grafik kerja</h3>
+          <p className="text-xs text-zinc-500">
             Jumlah jawaban benar tiap kolom, kolom 1 sampai {kurva.length}
             {tempoDetik ? ` · ${tempoDetik} detik per kolom` : ''}
           </p>
         </div>
-        <p className="mb-4 text-sm text-slate-500">
+        <p className="mb-4 text-sm text-zinc-500">
           Yang dibaca dari sini bentuknya, bukan satu titiknya: naik di awal berarti pemanasan,
           menurun di akhir berarti kelelahan, naik-turun tajam berarti kerjanya kurang stabil.
         </p>
@@ -125,7 +126,7 @@ export function KraepelinProfile({
                   x2={L - KANAN}
                   y1={y(v)}
                   y2={y(v)}
-                  stroke="#e2e8f0"
+                  stroke={ZINC[200]}
                   strokeWidth={1}
                   vectorEffect="non-scaling-stroke"
                 />
@@ -133,7 +134,7 @@ export function KraepelinProfile({
                   x={KIRI - 8}
                   y={y(v) + 4}
                   textAnchor="end"
-                  className="fill-slate-400 text-[11px] tabular-nums"
+                  className="fill-zinc-400 text-[11px] tabular-nums"
                 >
                   {Math.round(v)}
                 </text>
@@ -148,7 +149,7 @@ export function KraepelinProfile({
               x2={L - KANAN}
               y1={y(rataRata)}
               y2={y(rataRata)}
-              stroke="#94a3b8"
+              stroke={ZINC[400]}
               strokeWidth={1}
               strokeDasharray="4 4"
               vectorEffect="non-scaling-stroke"
@@ -157,7 +158,7 @@ export function KraepelinProfile({
               x={L - KANAN}
               y={y(rataRata) - 6}
               textAnchor="end"
-              className="fill-slate-500 text-[11px]"
+              className="fill-zinc-500 text-[11px]"
             >
               rata-rata {rataRata}
             </text>
@@ -170,7 +171,7 @@ export function KraepelinProfile({
                   x={x(i)}
                   y={T - 10}
                   textAnchor="middle"
-                  className="fill-slate-400 text-[11px] tabular-nums"
+                  className="fill-zinc-400 text-[11px] tabular-nums"
                 >
                   {t.kolom}
                 </text>
@@ -199,7 +200,7 @@ export function KraepelinProfile({
                   cy={y(kurva[i].benar)}
                   r={4.5}
                   fill={WARNA}
-                  stroke="#ffffff"
+                  stroke={PUTIH}
                   strokeWidth={2}
                   vectorEffect="non-scaling-stroke"
                 />
@@ -214,7 +215,7 @@ export function KraepelinProfile({
                   x2={x(sorot)}
                   y1={ATAS}
                   y2={ATAS + tinggi}
-                  stroke="#cbd5e1"
+                  stroke={ZINC[300]}
                   strokeWidth={1}
                   vectorEffect="non-scaling-stroke"
                 />
@@ -223,7 +224,7 @@ export function KraepelinProfile({
                   cy={y(kurva[sorot].benar)}
                   r={4.5}
                   fill={WARNA}
-                  stroke="#ffffff"
+                  stroke={PUTIH}
                   strokeWidth={2}
                   vectorEffect="non-scaling-stroke"
                 />
@@ -250,14 +251,14 @@ export function KraepelinProfile({
 
           {titikSorot && (
             <div
-              className="pointer-events-none absolute -translate-x-1/2 -translate-y-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs shadow-sm"
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs shadow-sm"
               style={{
                 left: `${(x(sorot!) / L) * 100}%`,
                 top: `${((y(titikSorot.benar) - 10) / T) * 100}%`,
               }}
             >
-              <p className="font-semibold text-slate-900">Kolom {titikSorot.kolom}</p>
-              <p className="tabular-nums text-slate-600">
+              <p className="font-semibold text-zinc-900">Kolom {titikSorot.kolom}</p>
+              <p className="tabular-nums text-zinc-600">
                 {titikSorot.benar} benar · {titikSorot.salah} salah
               </p>
             </div>
@@ -268,15 +269,15 @@ export function KraepelinProfile({
             lewat menunjuk dengan tetikus. */}
         <button
           onClick={() => setTabel((v) => !v)}
-          className="mt-3 text-xs font-medium text-slate-500 underline"
+          className="mt-3 text-xs font-medium text-zinc-500 underline"
         >
           {tabel ? 'Sembunyikan tabel' : 'Lihat sebagai tabel'}
         </button>
 
         {tabel && (
-          <div className="mt-3 max-h-72 overflow-y-auto rounded border border-slate-200">
+          <div className="mt-3 max-h-72 overflow-y-auto rounded border border-zinc-200">
             <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-slate-50 text-left text-[11px] uppercase tracking-wider text-slate-400">
+              <thead className="sticky top-0 bg-zinc-50 text-left text-[11px] uppercase tracking-wider text-zinc-400">
                 <tr>
                   <th className="px-3 py-2 font-bold">Kolom</th>
                   <th className="px-3 py-2 font-bold">Dikerjakan</th>
@@ -286,13 +287,13 @@ export function KraepelinProfile({
               </thead>
               <tbody>
                 {kurva.map((t) => (
-                  <tr key={t.kolom} className="border-t border-slate-100">
-                    <td className="px-3 py-1.5 tabular-nums text-slate-500">{t.kolom}</td>
-                    <td className="px-3 py-1.5 tabular-nums text-slate-700">{t.dikerjakan}</td>
-                    <td className="px-3 py-1.5 tabular-nums font-medium text-slate-900">
+                  <tr key={t.kolom} className="border-t border-zinc-100">
+                    <td className="px-3 py-1.5 tabular-nums text-zinc-500">{t.kolom}</td>
+                    <td className="px-3 py-1.5 tabular-nums text-zinc-700">{t.dikerjakan}</td>
+                    <td className="px-3 py-1.5 tabular-nums font-medium text-zinc-900">
                       {t.benar}
                     </td>
-                    <td className="px-3 py-1.5 tabular-nums text-slate-500">{t.salah}</td>
+                    <td className="px-3 py-1.5 tabular-nums text-zinc-500">{t.salah}</td>
                   </tr>
                 ))}
               </tbody>
@@ -301,9 +302,9 @@ export function KraepelinProfile({
         )}
       </section>
 
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
-        <h3 className="mb-1 font-semibold text-slate-900">Angka ringkas</h3>
-        <p className="mb-4 text-sm text-slate-500">
+      <section className="rounded-lg border border-zinc-200 bg-white p-5">
+        <h3 className="mb-1 font-semibold text-zinc-900">Angka ringkas</h3>
+        <p className="mb-4 text-sm text-zinc-500">
           Hitungan mentah, belum dinamai panker/tianker/janker/hanker — penamaannya menunggu
           lembar kerja HRD.
         </p>
@@ -317,7 +318,7 @@ export function KraepelinProfile({
           <Angka label="Total salah" nilai={totalSalah} />
         </dl>
 
-        <p className="mt-4 border-t border-slate-100 pt-3 text-sm text-slate-600">
+        <p className="mt-4 border-t border-zinc-100 pt-3 text-sm text-zinc-600">
           Dikerjakan <strong>{totalDikerjakan.toLocaleString('id-ID')}</strong> penjumlahan pada{' '}
           <strong>
             {kolomDikerjakan} dari {kolomTersedia}
@@ -342,9 +343,9 @@ export function KraepelinProfile({
  */
 function Angka({ label, nilai }: { label: string; nilai: number }) {
   return (
-    <div className="rounded-lg bg-slate-50 p-3">
-      <dt className="text-xs text-slate-500">{label}</dt>
-      <dd className="mt-0.5 text-2xl font-semibold leading-none text-slate-900">
+    <div className="rounded-lg bg-zinc-50 p-3">
+      <dt className="text-xs text-zinc-500">{label}</dt>
+      <dd className="mt-0.5 text-2xl font-semibold leading-none text-zinc-900">
         {nilai.toLocaleString('id-ID')}
       </dd>
     </div>

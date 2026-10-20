@@ -52,7 +52,7 @@ export default function UserManager({
   return (
     <div className="space-y-4">
       {error && (
-        <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
           {error}
         </p>
       )}
@@ -101,17 +101,17 @@ export default function UserManager({
               return (
                 <tr
                   key={u.id}
-                  className="border-b border-slate-100 align-top transition-colors last:border-0 hover:bg-brand-50/60"
+                  className="border-b border-zinc-100 align-top transition-colors last:border-0 hover:bg-brand-50/60"
                 >
                   <td className={selIsi}>
                     <div className="flex items-center gap-3">
                       <Inisial nama={u.name} />
                       <div className="min-w-0">
-                        <p className="truncate font-medium text-slate-900">
+                        <p className="truncate font-medium text-zinc-900">
                           {u.name}
-                          {saya && <span className="ml-2 text-xs text-slate-400">(Anda)</span>}
+                          {saya && <span className="ml-2 text-xs text-zinc-400">(Anda)</span>}
                         </p>
-                        <p className="truncate text-xs text-slate-500">{u.email}</p>
+                        <p className="truncate text-xs text-zinc-500">{u.email}</p>
                       </div>
                     </div>
                   </td>
@@ -121,7 +121,7 @@ export default function UserManager({
                       disabled={saya || busy}
                       aria-label={`Peran ${u.name}`}
                       onChange={(e) => act(u.id, { action: 'SET_ROLE', role: e.target.value })}
-                      className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300 disabled:opacity-50"
+                      className="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300 disabled:opacity-50"
                     >
                       <option value="ADMIN">{roleLabel.ADMIN}</option>
                       <option value="HRD">{roleLabel.HRD}</option>
@@ -131,11 +131,11 @@ export default function UserManager({
                     <Pil
                       text={u.isActive ? 'Aktif' : 'Nonaktif'}
                       cls={
-                        u.isActive ? 'bg-brand-100 text-brand-700' : 'bg-slate-200 text-slate-600'
+                        u.isActive ? 'bg-brand-100 text-brand-700' : 'bg-zinc-200 text-zinc-600'
                       }
                     />
                   </td>
-                  <td className={`${selIsi} text-slate-500`}>
+                  <td className={`${selIsi} text-zinc-500`}>
                     {u.lastLoginAt
                       ? new Date(u.lastLoginAt).toLocaleString('id-ID', {
                           dateStyle: 'medium',
@@ -152,7 +152,7 @@ export default function UserManager({
                           setNewPassword('');
                         }}
                         disabled={busy}
-                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-brand-300 hover:text-brand-700 disabled:opacity-50"
+                        className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-brand-300 hover:text-brand-700 disabled:opacity-50"
                       >
                         Atur ulang password
                       </button>
@@ -170,8 +170,8 @@ export default function UserManager({
                         title={saya ? 'Akun sendiri tidak bisa dinonaktifkan' : undefined}
                         className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
                           u.isActive
-                            ? 'border-red-200 bg-red-50 text-red-700 hover:border-red-300'
-                            : 'border-slate-200 text-slate-700 hover:border-brand-300 hover:text-brand-700'
+                            ? 'border-rose-200 bg-rose-50 text-rose-700 hover:border-rose-300'
+                            : 'border-zinc-200 text-zinc-700 hover:border-brand-300 hover:text-brand-700'
                         }`}
                       >
                         {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
@@ -179,9 +179,9 @@ export default function UserManager({
                     </div>
 
                     {resetFor === u.id && (
-                      <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                      <div className="mt-2 rounded-xl border border-zinc-200 bg-zinc-50 p-3">
                         <label
-                          className="mb-1 block text-xs font-medium text-slate-700"
+                          className="mb-1 block text-xs font-medium text-zinc-700"
                           htmlFor={`pw-${u.id}`}
                         >
                           Password baru untuk {u.name}
@@ -193,7 +193,7 @@ export default function UserManager({
                           onChange={(e) => setNewPassword(e.target.value)}
                           autoComplete="off"
                           placeholder={`minimal ${MIN_PASSWORD_LENGTH} karakter`}
-                          className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300"
+                          className="w-full rounded-lg border border-zinc-300 px-2 py-1.5 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300"
                         />
                         <div className="mt-2 flex gap-2">
                           <button
@@ -215,12 +215,12 @@ export default function UserManager({
                           </button>
                           <button
                             onClick={() => setResetFor(null)}
-                            className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700"
+                            className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-700"
                           >
                             Batal
                           </button>
                         </div>
-                        <p className="mt-2 text-xs text-slate-500">
+                        <p className="mt-2 text-xs text-zinc-500">
                           Password sengaja terlihat supaya bisa disalin sekali lalu disampaikan
                           langsung. Ini <strong>tidak</strong> memutus sesi yang sedang berjalan —
                           untuk itu, nonaktifkan akunnya.
@@ -274,12 +274,12 @@ function AddUserForm({
   }
 
   const field =
-    'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300';
-  const label = 'mb-1 block text-sm font-medium text-slate-700';
+    'w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-300';
+  const label = 'mb-1 block text-sm font-medium text-zinc-700';
 
   return (
-    <form onSubmit={submit} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <h2 className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+    <form onSubmit={submit} className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+      <h2 className="mb-3 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
         Tambah pengguna
       </h2>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -309,7 +309,7 @@ function AddUserForm({
             autoComplete="off"
             className={field}
           />
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-zinc-500">
             Minimal {MIN_PASSWORD_LENGTH} karakter. Sampaikan langsung ke orangnya, lalu minta dia
             menggantinya sendiri lewat menu “Akun saya”.
           </p>

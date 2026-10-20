@@ -19,6 +19,7 @@
  */
 
 import { suratHtml } from '../src/lib/surat-html';
+import { TINTA } from '../src/lib/warna';
 
 let lolos = 0;
 let gagal = 0;
@@ -120,7 +121,9 @@ console.log('\nSusunan surat\n');
    * Menyatukannya jadi satu kalimat mengubah artinya jadi sapaan yang ganjil.
    */
   benar('baris tunggal dalam satu blok tetap terpisah', html.includes('<br>'));
-  benar('kaki surat digambar lebih redup', html.includes('#64748b'));
+  // Warnanya dari palet (`warna.ts`, mockup Oktober 2026), bukan hex yang ditulis
+  // ulang di sini — yang diperiksa tetap sama: kaki surat memakai teks redup.
+  benar('kaki surat digambar lebih redup', html.includes(TINTA.redup));
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

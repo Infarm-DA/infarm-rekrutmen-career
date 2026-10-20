@@ -9,7 +9,7 @@ export default function PrintButton() {
   return (
     <button
       onClick={() => window.print()}
-      className="rounded border border-slate-300 px-4 py-2 text-sm text-slate-700 print:hidden"
+      className="rounded border border-zinc-300 px-4 py-2 text-sm text-zinc-700 print:hidden"
     >
       Cetak / simpan PDF
     </button>
