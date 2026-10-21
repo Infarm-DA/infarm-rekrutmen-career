@@ -5,7 +5,8 @@ import { sebutanAnggaran, statusLowongan } from '@/lib/lowongan';
 import { pilihanPustaka } from '@/lib/screening-paket';
 import { memakaiPrescreening } from '@/lib/tahap';
 import { daftarDepartemen } from '@/lib/departemen-store';
-import { Peringatan, Rincian } from '../_ui/Rincian';
+import { Peringatan } from '../_ui/Rincian';
+import CaraKerja from '../_ui/CaraKerja';
 import LowonganManager, { type BarisLowongan } from './LowonganManager';
 
 /** Kolom DATE dibaca sebagai tengah malam UTC; ambil tanggalnya apa adanya. */
@@ -149,39 +150,6 @@ export default async function IsiLowongan() {
 
   return (
     <div>
-      {/*
-        Keterangan yang selalu benar ditutup; peringatan yang menuntut tindakan
-        tetap terbaca. Yang tergeser oleh paragraf di sini adalah kartu
-        lowongannya sendiri — hal yang sebenarnya dibuka orang di halaman ini.
-      */}
-      <Rincian judul="Cara kerja halaman ini">
-        <p>
-          Prescreening, SoW, paket psikotes, tes teknis, formulir data diri, dan user peminta diatur
-          di <strong>Rincian</strong> tiap lowongan. Yang di sini cuma ringkasannya.
-        </p>
-        <p>
-          Ketikan posisi di subjek email dicocokkan ke daftar ini dengan mengabaikan besar-kecil
-          huruf dan spasi berlebih. Perbedaan yang lebih jauh — <strong>“Staff IT”</strong> dan{' '}
-          <strong>“IT Support”</strong> — tetap jadi dua baris, dan hanya orang yang bisa memutuskan
-          keduanya sama. Untuk itulah tombol <strong>Gabungkan</strong>.
-        </p>
-        <p>
-          <strong>Tutup</strong> berbeda dari <strong>Hapus</strong>: yang ditutup berhenti
-          diusulkan tapi data lamanya utuh, sedangkan yang dihapus hilang. Karena itu{' '}
-          <strong>Hapus hanya berhasil untuk lowongan yang belum pernah dipakai</strong>.
-          {user.role !== 'ADMIN' && (
-            <>
-              {' '}
-              Tombol Hapus dan Gabungkan hanya muncul untuk <strong>administrator</strong>:
-              keduanya tidak bisa dibatalkan.
-            </>
-          )}
-        </p>
-        <p>
-          <strong>Anggaran gaji hanya terlihat HRD</strong> — tidak pernah tampil ke kandidat, ke
-          user peminta, maupun di surat apa pun.
-        </p>
-      </Rincian>
 
       <div className="mt-3 space-y-3">
         {belumRinci > 0 && (
@@ -218,5 +186,42 @@ export default async function IsiLowongan() {
         admin={user.role === 'ADMIN'}
       />
     </div>
+  );
+}
+
+/**
+ * Isi pop-up "Cara kerja" tab Lowongan — digambar di baris judul halaman
+ * Pengaturan lowongan, bukan di atas kartu (21 Oktober 2026).
+ */
+export function CaraKerjaLowongan({ admin }: { admin: boolean }) {
+  return (
+    <CaraKerja>
+      <p>
+        Prescreening, SoW, paket psikotes, tes teknis, formulir data diri, dan user peminta diatur
+        di <strong>Rincian</strong> tiap lowongan. Yang di sini cuma ringkasannya.
+      </p>
+      <p>
+        Ketikan posisi di subjek email dicocokkan ke daftar ini dengan mengabaikan besar-kecil
+        huruf dan spasi berlebih. Perbedaan yang lebih jauh — <strong>“Staff IT”</strong> dan{' '}
+        <strong>“IT Support”</strong> — tetap jadi dua baris, dan hanya orang yang bisa memutuskan
+        keduanya sama. Untuk itulah tombol <strong>Gabungkan</strong>.
+      </p>
+      <p>
+        <strong>Tutup</strong> berbeda dari <strong>Hapus</strong>: yang ditutup berhenti
+        diusulkan tapi data lamanya utuh, sedangkan yang dihapus hilang. Karena itu{' '}
+        <strong>Hapus hanya berhasil untuk lowongan yang belum pernah dipakai</strong>.
+        {!admin && (
+          <>
+            {' '}
+            Tombol Hapus dan Gabungkan hanya muncul untuk <strong>administrator</strong>:
+            keduanya tidak bisa dibatalkan.
+          </>
+        )}
+      </p>
+      <p>
+        <strong>Anggaran gaji hanya terlihat HRD</strong> — tidak pernah tampil ke kandidat, ke
+        user peminta, maupun di surat apa pun.
+      </p>
+    </CaraKerja>
   );
 }

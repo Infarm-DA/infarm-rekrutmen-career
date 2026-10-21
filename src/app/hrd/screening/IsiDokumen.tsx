@@ -1,6 +1,6 @@
 import { requireHrd } from '@/lib/guards';
 import { ISIAN_BAKU } from '@/lib/screening';
-import { Rincian } from '../_ui/Rincian';
+import CaraKerja from '../_ui/CaraKerja';
 import PustakaScreening from './PustakaScreening';
 import { susunPustakaDokumen } from './pustaka-dokumen';
 
@@ -30,33 +30,6 @@ export default async function IsiDokumen() {
 
   return (
     <div>
-      {/*
-        Keterangan yang selalu benar ditutup; yang tergeser oleh paragraf di
-        sini adalah pustakanya sendiri — hal yang sebenarnya dibuka orang.
-      */}
-      <Rincian judul="Cara kerja halaman ini" className="mt-4">
-        <p>
-          Di sini disusun <strong>soal prescreening</strong>, <strong>soal tes teknis</strong>, dan{' '}
-          <strong>formulir data diri</strong>. Lowongan mana memakai yang mana dipilih di{' '}
-          <strong>Rincian lowongan</strong> (tab Lowongan → tombol Rincian), bersama paket psikotes
-          dan tautan SoW-nya.
-        </p>
-        <p>
-          Prescreening lewat WhatsApp memakai soal dari sini lewat penanda{' '}
-          <code>{'{{pertanyaan}}'}</code> di template pesan lowongan — pratinjaunya tampil di
-          samping penyusun soal. Bunyi pesan lengkapnya diatur di halaman{' '}
-          <strong>Template pesan</strong>.
-        </p>
-        <p>
-          Versi yang sudah terbit <strong>tidak bisa diedit</strong>; pelamar yang sudah dikirimi
-          tetap menerima bunyi lamanya. Untuk mengubahnya, buat versi baru.
-        </p>
-        <p>
-          Menghapus dokumen <strong>tidak mengubah jawaban yang sudah masuk</strong>. Yang pernah
-          dijawab kandidat disimpan, cuma tidak lagi muncul di pustaka ini.
-        </p>
-      </Rincian>
-
       <PustakaScreening
         naskah={pustaka.keluargaNaskah}
         form={pustaka.keluargaFormBiasa}
@@ -66,5 +39,36 @@ export default async function IsiDokumen() {
         isianBaku={ISIAN_BAKU.map((i) => ({ label: i.label, keterangan: i.keterangan }))}
       />
     </div>
+  );
+}
+
+/**
+ * Isi pop-up "Cara kerja" tab Dokumen — digambar di baris judul halaman
+ * Pengaturan lowongan, bukan di atas pustaka (21 Oktober 2026).
+ */
+export function CaraKerjaDokumen() {
+  return (
+    <CaraKerja>
+      <p>
+        Di sini disusun <strong>soal prescreening</strong>, <strong>soal tes teknis</strong>, dan{' '}
+        <strong>formulir data diri</strong>. Lowongan mana memakai yang mana dipilih di{' '}
+        <strong>Rincian lowongan</strong> (tab Lowongan → tombol Rincian), bersama paket psikotes
+        dan tautan SoW-nya.
+      </p>
+      <p>
+        Prescreening lewat WhatsApp memakai soal dari sini lewat penanda{' '}
+        <code>{'{{pertanyaan}}'}</code> di template pesan lowongan — pratinjaunya tampil di
+        samping penyusun soal. Bunyi pesan lengkapnya diatur di halaman{' '}
+        <strong>Template pesan</strong>.
+      </p>
+      <p>
+        Versi yang sudah terbit <strong>tidak bisa diedit</strong>; pelamar yang sudah dikirimi
+        tetap menerima bunyi lamanya. Untuk mengubahnya, buat versi baru.
+      </p>
+      <p>
+        Menghapus dokumen <strong>tidak mengubah jawaban yang sudah masuk</strong>. Yang pernah
+        dijawab kandidat disimpan, cuma tidak lagi muncul di pustaka ini.
+      </p>
+    </CaraKerja>
   );
 }

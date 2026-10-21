@@ -3,8 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { PageHeader } from '../_ui/StatTile';
 import SubTabHalaman from '../_ui/SubTabHalaman';
 import { IconLowongan, IconPerjanjian } from '../_ui/Icons';
-import IsiLowongan from '../lowongan/IsiLowongan';
-import IsiDokumen from '../screening/IsiDokumen';
+import IsiLowongan, { CaraKerjaLowongan } from '../lowongan/IsiLowongan';
+import IsiDokumen, { CaraKerjaDokumen } from '../screening/IsiDokumen';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,7 +31,7 @@ export default async function PengaturanLowonganPage({
 }: {
   searchParams: { tab?: string };
 }) {
-  await requireHrd();
+  const user = await requireHrd();
   const tab: Tab = searchParams.tab === 'dokumen' ? 'dokumen' : 'lowongan';
 
   // Angka pada tab: lowongan seluruhnya, dan dokumen = keluarga prescreening,
@@ -48,6 +48,13 @@ export default async function PengaturanLowonganPage({
         judul="Pengaturan lowongan"
         lencana="penyiapan"
         keterangan="Lowongan beserta rinciannya, dan dokumen yang dikirim ke pelamarnya."
+        bantuan={
+          tab === 'lowongan' ? (
+            <CaraKerjaLowongan admin={user.role === 'ADMIN'} />
+          ) : (
+            <CaraKerjaDokumen />
+          )
+        }
       />
       <div className="mt-4">
         <SubTabHalaman<Tab>

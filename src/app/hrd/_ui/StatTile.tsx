@@ -58,6 +58,7 @@ export function PageHeader({
   keterangan,
   lencana,
   aksi,
+  bantuan,
 }: {
   judul: string;
   keterangan?: string;
@@ -71,21 +72,32 @@ export function PageHeader({
    */
   lencana?: string;
   aksi?: React.ReactNode;
+  /**
+   * Tombol "Cara kerja" (`CaraKerja.tsx`), sejajar dengan judul dan rata kanan
+   * (21 Oktober 2026). Berbeda dari `aksi`, yang rata bawah dengan keterangan.
+   */
+  bantuan?: React.ReactNode;
 }) {
   return (
     // Mockup Oktober 2026: judul Montserrat 24/700, keterangan 12px abu, tombol
     // rata bawah dengan judulnya.
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="m-0 flex flex-wrap items-center gap-2 font-judul text-judul font-bold text-tinta">
-          {judul}
-          {lencana && (
-            <span className="rounded-full bg-brand-100 px-2 py-0.5 font-sans text-label font-semibold uppercase tracking-label text-brand-800">
-              {lencana}
-            </span>
-          )}
-        </h1>
-        {keterangan && <p className="mt-1 max-w-baca text-meta text-tinta-redup">{keterangan}</p>}
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="m-0 flex flex-wrap items-center gap-2 font-judul text-judul font-bold text-tinta">
+            {judul}
+            {lencana && (
+              <span className="rounded-full bg-brand-100 px-2 py-0.5 font-sans text-label font-semibold uppercase tracking-label text-brand-800">
+                {lencana}
+              </span>
+            )}
+          </h1>
+          {bantuan}
+        </div>
+        {/* Tanpa `max-w-baca` (21 Oktober 2026, permintaan HRD): keterangan
+            judul cuma satu-dua kalimat, dan yang muat satu baris dibiarkan
+            satu baris alih-alih dipatahkan di 75 huruf. */}
+        {keterangan && <p className="mt-1 text-meta text-tinta-redup">{keterangan}</p>}
       </div>
       {aksi}
     </div>

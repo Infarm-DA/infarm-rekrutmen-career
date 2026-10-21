@@ -50,6 +50,8 @@ export default function Modal({
   keterangan,
   kaki,
   keteranganKaki,
+  judulKecil,
+  aksiKepala,
 }: {
   tutup: () => void;
   children: React.ReactNode;
@@ -58,6 +60,9 @@ export default function Modal({
   /** Diisi → Modal menggambar kepala, isi, dan kaki sendiri. */
   judul?: React.ReactNode;
   keterangan?: React.ReactNode;
+  /** Lihat `KepalaModal`. */
+  judulKecil?: React.ReactNode;
+  aksiKepala?: React.ReactNode;
   /** Tombol di kanan kaki. Tanpa ini kaki tidak digambar. */
   kaki?: React.ReactNode;
   /** Keterangan di kiri kaki. */
@@ -138,7 +143,13 @@ export default function Modal({
           children
         ) : (
           <>
-            <KepalaModal judul={judul} keterangan={keterangan} tutup={tutup} />
+            <KepalaModal
+              judul={judul}
+              keterangan={keterangan}
+              judulKecil={judulKecil}
+              aksi={aksiKepala}
+              tutup={tutup}
+            />
             <IsiModal bergulir={tinggiTetap}>{children}</IsiModal>
             {kaki && <KakiModal keterangan={keteranganKaki}>{kaki}</KakiModal>}
           </>
@@ -158,20 +169,36 @@ export function KepalaModal({
   keterangan,
   tutup,
   children,
+  judulKecil,
+  aksi,
 }: {
   judul: React.ReactNode;
   keterangan?: React.ReactNode;
   tutup: () => void;
   /** Isi tambahan di bawah judul, mis. bilah tab jendela hasil. */
   children?: React.ReactNode;
+  /**
+   * Sebutan jenis jendela, kecil di ATAS judul — dipakai saat judulnya nama
+   * orang ("Rincian lamaran" di atas "Rizky"), supaya nama yang dibaca lebih
+   * dulu, bukan jenis jendelanya (21 Oktober 2026).
+   */
+  judulKecil?: React.ReactNode;
+  /** Tombol di samping ✕, sejajar dengan judul. */
+  aksi?: React.ReactNode;
 }) {
   return (
     <div className="shrink-0 border-b border-zinc-100 px-6 py-5">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-auto">
+          {judulKecil && (
+            <p className="mb-0.5 text-label font-semibold uppercase tracking-label text-soil">
+              {judulKecil}
+            </p>
+          )}
           <h2 className="m-0 font-judul text-judul-modal font-bold text-tinta">{judul}</h2>
           {keterangan && <div className="mt-1 text-meta text-tinta-redup">{keterangan}</div>}
         </div>
+        {aksi}
         <button
           type="button"
           onClick={tutup}

@@ -305,8 +305,12 @@ bagian 8. Kalau ragu, samakan dengan mockup, bukan dengan tampilan lama.
   1240/20 dari mockup (20 Oktober 2026). Satu sumber, `KELAS_WADAH` di
   `src/app/hrd/_ui/Wadah.ts`, dipakai `hrd/layout.tsx` untuk bilah atas DAN
   `<main>`; **halaman tidak menulis `max-w`/`mx-auto` sendiri** (akarnya
-  `<div>`, bukan `<main>`). Paragraf keterangan `max-w-baca` (75ch); pop-up
-  tetap dengan batas `Modal`.
+  `<div>`, bukan `<main>`). Paragraf keterangan `max-w-baca` (75ch) —
+  **kecuali keterangan di bawah judul `PageHeader`**, yang dibiarkan satu baris
+  selama muat (21 Oktober 2026); pop-up tetap dengan batas `Modal`.
+- **"Cara kerja halaman ini" = tombol pop-up** (`_ui/CaraKerja.tsx`) di baris
+  judul, rata kanan, lewat prop `bantuan` pada `PageHeader` — bukan `Rincian`
+  lipat di atas isi halaman (21 Oktober 2026).
 - **Bilah atas HRD** menggantikan sidebar, **satu baris setinggi 56px yang
   tidak pernah membungkus** (20 Oktober 2026): wordmark "infarm" + REKRUTMEN
   cokelat, menu pil enam butir — Kandidat · Progress rekrutmen · Surat belum

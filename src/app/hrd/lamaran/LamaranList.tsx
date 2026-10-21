@@ -3287,21 +3287,21 @@ export default function LamaranList({
           isinya. Tanpa itu, tiap tab menghitung lebarnya sendiri dari isi yang
           kebetulan ada — nama panjang di satu tab menggeser seluruh kolom, dan
           berpindah tab terasa seperti berpindah tabel. */}
-      <table className={`${KELAS_TABEL.tabel} min-w-[68rem] table-fixed`}>
+      <table className={`${KELAS_TABEL.tabel} min-w-[72rem] table-fixed`}>
+        {/* Lebar kolom (21 Oktober 2026, permintaan HRD): Status, Diterima, dan
+            Tindakan berlebar TETAP sesempit isinya; Pelamar, Posisi, dan CV
+            sengaja TANPA lebar, jadi `table-fixed` membagi sisanya sama rata —
+            ketiganya seragam di layar selebar apa pun. Nama berkas yang tetap
+            terlalu panjang dipotong, dan nama utuhnya terbaca dari tooltip
+            serta jendela Rincian. Isi tiap sel dijaga paling tinggi DUA baris. */}
         <colgroup>
           <col className="w-10" />
-          <col className="w-[24%]" />
-          <col className="w-[17%]" />
-          <col className="w-[16%]" />
-          <col className="w-[13%]" />
-          {/* CV sengaja SEMPIT (4 September 2026). Nama berkas kiriman pelamar
-              bisa sepanjang apa pun — "2. [8-6-26] Pelaksanaan sidang skripsi
-              Juni 26 - Revisi.pdf" — dan kolom yang dilebarkan untuk memuatnya
-              akan tetap kurang lebar untuk nama berikutnya, sambil memakan
-              tempat kolom yang dibaca setiap hari. Yang benar memotongnya, dan
-              nama utuhnya tetap terbaca dari tooltip. */}
-          <col className="w-[14%]" />
-          <col className="w-[16%]" />
+          <col />
+          <col className="w-[13rem]" />
+          <col />
+          <col className="w-[9.5rem]" />
+          <col />
+          <col className="w-[15rem]" />
         </colgroup>
         {/* `sticky` supaya kepala kolom tetap terlihat selagi isinya digulir.
             `z-10` menahannya di atas isi baris; tanpa itu, keping CV dan lencana
@@ -3460,8 +3460,15 @@ export default function LamaranList({
                   <p className="truncate font-semibold text-tinta">
                     {it.applicantName ?? it.applicantEmail}
                   </p>
-                  <p className="truncate text-meta text-tinta-redup">{it.applicantEmail}</p>
-                  {it.phone && <p className="truncate text-meta text-tinta-redup">{it.phone}</p>}
+                  {/* Alamat dan nomor SATU baris (21 Oktober 2026): baris tabel
+                      paling tinggi dua baris. Utuhnya di tooltip dan Rincian. */}
+                  <p
+                    className="truncate text-meta text-tinta-redup"
+                    title={[it.applicantEmail, it.phone].filter(Boolean).join(' · ')}
+                  >
+                    {it.applicantEmail}
+                    {it.phone && <> · {it.phone}</>}
+                  </p>
                 </div>
               </td>
 
@@ -3469,7 +3476,10 @@ export default function LamaranList({
                   jadi tabel, lencana-lencana ini berbaris di samping nama dan
                   mendorong panjang barisnya berbeda-beda tiap orang. */}
               <td className={KELAS_TABEL.sel}>
-                <div className="flex flex-wrap items-center gap-1.5">
+                {/* Paling tinggi DUA baris lencana (21 Oktober 2026). Yang
+                    melampauinya terpotong — keadaan lengkapnya tetap terbaca di
+                    jendela tinjauan dan Rincian. */}
+                <div className="flex max-h-[2.875rem] flex-wrap items-center gap-1.5 overflow-hidden">
                   {/**
                    * SATU lencana status per baris (29 Agustus 2026).
                    *
@@ -3512,9 +3522,13 @@ export default function LamaranList({
                           <Lencana nada={k.nada} titik={it.keadaan === 'SIAP_DITINJAU'}>
                             {k.teks}
                           </Lencana>
-                          {k.sub && <span className="w-full text-meta text-tinta-redup">{k.sub}</span>}
+                          {k.sub && (
+                            <span className="max-w-full truncate text-meta text-tinta-redup" title={k.sub}>
+                              {k.sub}
+                            </span>
+                          )}
                           {it.tab === 'PSIKOTES' && it.tesTotal > 0 && it.testSessionId && (
-                            <span className="flex w-full gap-[3px]" aria-hidden>
+                            <span className="flex gap-[3px]" aria-hidden>
                               {Array.from({ length: it.tesTotal }, (_, i) => (
                                 <span
                                   key={i}
@@ -3624,7 +3638,11 @@ export default function LamaranList({
               <td className={KELAS_TABEL.sel}>
                 {sebutan.teks ? (
                   <>
-                    <span className={sebutan.dipetakan ? 'text-tinta' : 'text-meta text-tinta-redup'}>
+                    {/* Satu baris, lencananya di baris kedua (21 Oktober 2026). */}
+                    <span
+                      title={sebutan.teks}
+                      className={`block truncate ${sebutan.dipetakan ? 'text-tinta' : 'text-meta text-tinta-redup'}`}
+                    >
                       {sebutan.teks}
                     </span>
                     {!sebutan.dipetakan && (
@@ -3638,7 +3656,7 @@ export default function LamaranList({
                 )}
               </td>
 
-              <td className={`${KELAS_TABEL.sel} text-tinta`}>
+              <td className={`${KELAS_TABEL.sel} whitespace-nowrap text-tinta`}>
                 {/* Zonanya DIPASANG TEGAS ke WIB, bukan mengikuti jam laptop
                     yang membuka. Aturan yang sama dengan JamSekarang di bilah
                     atas, dan di kolom ini akibatnya bukan cuma jamnya: tanggal
@@ -3679,33 +3697,77 @@ export default function LamaranList({
                   `table-fixed`, dan yang meluber di sini menabrak kolom
                   Tindakan sampai tombolnya tidak bisa ditekan. */}
               <td className={`${KELAS_TABEL.sel} overflow-hidden`}>
-                {it.attachments.length === 0 ? (
-                  <span className="text-meta text-tinta-redup">
-                    {it.source === 'EMAIL' ? 'tidak ada lampiran' : 'buka di sumbernya'}
-                  </span>
-                ) : (
-                  /* `w-full min-w-0`, bukan `inline-flex` polos: tanpa lebar yang
-                     pasti, `max-w-full` pada tiap keping tidak mengurung apa pun
-                     — itu yang membuat nama panjang tetap meluber. */
-                  <span className="flex w-full min-w-0 flex-wrap items-center gap-1.5">
-                    {it.attachments.map((a) => (
-                      <Lampiran key={a.id} lamaranId={it.id} berkas={a} />
-                    ))}
-                  </span>
-                )}
-                {/* Penanda CV yang sudah dibuka akun ini (15 September 2026).
-                    Jam saja kalau hari ini, tanggal + jam kalau lebih lama.
-                    Muncul setelah halaman dimuat ulang, bukan seketika saat CV
-                    diklik: pencatatannya di server, saat berkasnya diambil.
-                    "Belum dibuka" hanya saat urutan menurut CV dibuka aktif —
-                    di sana ia menerangkan kenapa barisnya di bawah. */}
-                {dibukaTerakhir[it.id] ? (
-                  <span className="mt-1 block text-meta text-tinta-redup">
-                    ✓ dibuka {waktuDibuka(dibukaTerakhir[it.id])}
-                  </span>
-                ) : urutDibuka ? (
-                  <span className="mt-1 block text-meta text-tinta-redup">belum dibuka</span>
-                ) : null}
+                {(() => {
+                  /* Penanda CV yang sudah dibuka akun ini (15 September 2026).
+                     Jam saja kalau hari ini, tanggal + jam kalau lebih lama.
+                     Muncul setelah halaman dimuat ulang, bukan seketika saat CV
+                     diklik: pencatatannya di server, saat berkasnya diambil.
+                     "Belum dibuka" hanya saat urutan menurut CV dibuka aktif —
+                     di sana ia menerangkan kenapa barisnya di bawah. */
+                  const dibuka = dibukaTerakhir[it.id] ? (
+                    // Diringkas "✓ 10.32" karena menumpang di baris berkas; kata
+                    // "dibuka" ada di tooltipnya.
+                    <span
+                      className="text-meta text-tinta-redup"
+                      title={`CV dibuka ${waktuDibuka(dibukaTerakhir[it.id])}`}
+                    >
+                      ✓ {waktuDibuka(dibukaTerakhir[it.id])}
+                    </span>
+                  ) : urutDibuka ? (
+                    <span className="text-meta text-tinta-redup">belum dibuka</span>
+                  ) : null;
+
+                  if (it.attachments.length === 0) {
+                    return (
+                      <>
+                        <span className="block text-meta text-tinta-redup">
+                          {it.source === 'EMAIL' ? 'tidak ada lampiran' : 'buka di sumbernya'}
+                        </span>
+                        {dibuka && <span className="mt-1 block">{dibuka}</span>}
+                      </>
+                    );
+                  }
+
+                  /* Lebih dari dua berkas: daftarnya di jendela Rincian saja
+                     (21 Oktober 2026, permintaan HRD) — baris tabel paling
+                     tinggi dua baris, dan tiga keping berkas sudah tiga baris. */
+                  if (it.attachments.length > 2) {
+                    return (
+                      <>
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span className="truncate text-isi text-tinta">
+                            {it.attachments.length} berkas terlampir
+                          </span>
+                          {dibuka && <span className="shrink-0">{dibuka}</span>}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setRincianFor(it.id)}
+                          className="mt-1 block text-meta font-medium text-brand-600 transition hover:text-brand-750"
+                        >
+                          Lihat di Rincian
+                        </button>
+                      </>
+                    );
+                  }
+
+                  /* Satu keping satu baris, dan penanda dibuka menumpang di ujung
+                     baris pertama — dua berkas + penanda tetap dua baris.
+                     `min-w-0 flex-1` pada kepingnya yang membuat nama panjang
+                     terpotong alih-alih meluber ke kolom Tindakan. */
+                  return (
+                    <span className="flex w-full min-w-0 flex-col gap-1">
+                      {it.attachments.map((a, i) => (
+                        <span key={a.id} className="flex min-w-0 items-center gap-2">
+                          <span className="flex min-w-0 flex-1">
+                            <Lampiran lamaranId={it.id} berkas={a} />
+                          </span>
+                          {i === 0 && dibuka && <span className="shrink-0">{dibuka}</span>}
+                        </span>
+                      ))}
+                    </span>
+                  );
+                })()}
               </td>
 
               <td className={`${KELAS_TABEL.sel} whitespace-nowrap pr-4 text-right`}>
@@ -4259,11 +4321,30 @@ export default function LamaranList({
           label={`Rincian lamaran — ${rincianLamaran.applicantName ?? rincianLamaran.applicantEmail}`}
           // Judulnya berganti selagi formulir sunting terbuka — jendelanya
           // sama, isinya yang berganti (lihat catatan di bawah).
-          judul={sunting ? 'Ubah data lamaran' : 'Rincian lamaran'}
+          // Saat membaca: NAMA jadi judul besar dan "Rincian lamaran" sebutan
+          // kecil di atasnya, dengan "Ubah data" sejajar di kepala (21 Oktober
+          // 2026, permintaan HRD) — yang dicari di jendela ini orangnya.
+          judul={
+            sunting
+              ? 'Ubah data lamaran'
+              : (rincianLamaran.applicantName ?? rincianLamaran.applicantEmail)
+          }
+          judulKecil={sunting ? undefined : 'Rincian lamaran'}
           keterangan={
             sunting
               ? 'Yang bisa diubah di sini hanya keterangan yang diketik orang. Tahap, sesi tes, dan jawaban kandidat tidak ikut — masing-masing punya tombolnya sendiri.'
-              : (rincianLamaran.applicantName ?? rincianLamaran.applicantEmail)
+              : undefined
+          }
+          aksiKepala={
+            sunting ? undefined : (
+              /* Tombol sunting ada DI SINI, di jendela yang memang dibuka untuk
+                 membaca datanya — bukan sebagai tombol kesembilan di baris
+                 tabel. Yang menyadari ada salah ketik menyadarinya sambil
+                 membaca, dan di situlah tombolnya harus berada. */
+              <button onClick={() => setSunting(true)} className={kelasTombol('sekunder', 'sedang')}>
+                Ubah data
+              </button>
+            )
           }
         >
           {/**
@@ -4288,52 +4369,15 @@ export default function LamaranList({
             />
           ) : (
           <div className="space-y-4">
-            {/* Tombol sunting ada DI SINI, di jendela yang memang dibuka untuk
-                membaca datanya — bukan sebagai tombol kesembilan di baris tabel.
-                Yang menyadari ada salah ketik menyadarinya sambil membaca, dan di
-                situlah tombolnya harus berada. Tombol silangnya digambar kepala
-                Modal. */}
-            <div className="flex justify-end">
-              <button onClick={() => setSunting(true)} className={kelasTombol('sekunder', 'kecil')}>
-                Ubah data
-              </button>
-            </div>
-
-            <dl className="grid gap-3 rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-isi sm:grid-cols-2">
+            {/* Dua bidang (21 Oktober 2026, permintaan HRD): keterangan lamaran
+                bertumpuk di kiri, BERKAS TERLAMPIR sendirian di kanan — nama
+                berkas yang panjang tidak lagi menyela urutan keterangan. */}
+            <div className="grid gap-4 rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-isi sm:grid-cols-2">
+            <dl className="grid content-start gap-3">
               <Baris label="Alamat email">{rincianLamaran.applicantEmail}</Baris>
               <Baris label="Nomor telepon">
                 {rincianLamaran.phone ?? <span className="text-zinc-400">tidak tercatat</span>}
               </Baris>
-
-              {/**
-               * Nama berkas UTUH, dan di sinilah tempatnya.
-               *
-               * Di tabel namanya dipotong — harus, karena nama kiriman pelamar
-               * bisa sepanjang apa pun dan kolom yang mengikutinya akan menabrak
-               * kolom sebelahnya. Tapi nama yang dipotong tanpa satu pun tempat
-               * membaca sisanya bukan penyempitan, itu keterangan yang hilang:
-               * satu pelamar bisa mengirim beberapa berkas yang dua puluh huruf
-               * pertamanya sama persis.
-               *
-               * Tooltip di tabel tidak cukup jadi satu-satunya jalan — ia tidak
-               * ada sama sekali di layar sentuh.
-               */}
-              {rincianLamaran.attachments.length > 0 && (
-                <Baris label="Berkas terlampir" penuh>
-                  <ul className="space-y-1">
-                    {rincianLamaran.attachments.map((a) => (
-                      <li key={a.id} className="flex flex-wrap items-baseline gap-x-2">
-                        {/* Dibungkus, bukan dipotong: di jendela ini ruangnya ada. */}
-                        <span className="break-all">{a.filename}</span>
-                        <span className="shrink-0 text-meta text-tinta-redup">
-                          {ukuran(a.sizeBytes)}
-                          {a.dariEmail ? '' : ' · buka di sumbernya'}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </Baris>
-              )}
 
               {/* Hanya ada setelah link dibuat — sebelum itu konsepnya belum
                   berlaku, dan "—" pada semua lamaran yang belum discreening
@@ -4399,10 +4443,45 @@ export default function LamaranList({
                   pindah ke jendela: di dalam sel tabel ia terpotong seukuran
                   kolomnya, padahal dari subjek itulah posisi yang dilamar
                   dibaca kalau lowongannya belum dipetakan. */}
-              <Baris label="Subjek" penuh>
+              <Baris label="Subjek">
                 {rincianLamaran.subject ?? <span className="text-zinc-400">—</span>}
               </Baris>
             </dl>
+
+            <dl className="grid content-start gap-3">
+              {/**
+               * Nama berkas UTUH, dan di sinilah tempatnya.
+               *
+               * Di tabel namanya dipotong — harus, karena nama kiriman pelamar
+               * bisa sepanjang apa pun dan kolom yang mengikutinya akan menabrak
+               * kolom sebelahnya. Tapi nama yang dipotong tanpa satu pun tempat
+               * membaca sisanya bukan penyempitan, itu keterangan yang hilang:
+               * satu pelamar bisa mengirim beberapa berkas yang dua puluh huruf
+               * pertamanya sama persis.
+               *
+               * Tooltip di tabel tidak cukup jadi satu-satunya jalan — ia tidak
+               * ada sama sekali di layar sentuh.
+               */}
+              <Baris label="Berkas terlampir">
+                {rincianLamaran.attachments.length === 0 ? (
+                  <span className="text-zinc-400">tidak ada lampiran</span>
+                ) : (
+                  <ul className="space-y-1">
+                    {rincianLamaran.attachments.map((a) => (
+                      <li key={a.id} className="flex flex-wrap items-baseline gap-x-2">
+                        {/* Dibungkus, bukan dipotong: di jendela ini ruangnya ada. */}
+                        <span className="break-all">{a.filename}</span>
+                        <span className="shrink-0 text-meta text-tinta-redup">
+                          {ukuran(a.sizeBytes)}
+                          {a.dariEmail ? '' : ' · buka di sumbernya'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Baris>
+            </dl>
+            </div>
 
             {/* Skema sudah disaring saat disimpan; diperiksa lagi di sini
                 supaya baris lama atau yang masuk lewat jalur lain tetap tidak
