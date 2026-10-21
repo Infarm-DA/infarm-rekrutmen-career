@@ -252,11 +252,22 @@ export async function closeAttempt(attemptId: string, reason: 'MANUAL' | 'TIMEOU
         ? AttemptStatus.AUTO_SUBMITTED
         : AttemptStatus.EXPIRED;
 
-  await prisma.$transaction(async (tx) => {
-    await tx.testAttempt.update({
-      where: { id: attemptId },
+  /**
+   * Penutupannya BERSYARAT di dalam perintah tulisnya sendiri (21 Oktober 2026).
+   * Pemeriksaan `isAttemptFinished` di atas tidak cukup: dua kiriman yang datang
+   * hampir bersamaan — tombol ditekan dua kali, atau kirim manual berbarengan
+   * dengan penutupan karena waktu habis — sama-sama lolos, lalu yang kedua
+   * menimpa status dan jam kirim yang pertama dan menghitung skornya dua kali.
+   */
+  const ditutup = await prisma.$transaction(async (tx) => {
+    const tulis = await tx.testAttempt.updateMany({
+      where: {
+        id: attemptId,
+        status: { in: [AttemptStatus.NOT_STARTED, AttemptStatus.IN_PROGRESS] },
+      },
       data: { status, submittedAt: new Date(), autoSubmitted: reason === 'TIMEOUT' },
     });
+    if (tulis.count === 0) return false;
 
     const definition = await tx.testDefinition.findUniqueOrThrow({
       where: { id: attempt.testDefinitionId },
@@ -287,6 +298,7 @@ export async function closeAttempt(attemptId: string, reason: 'MANUAL' | 'TIMEOU
         data: { status: SessionStatus.COMPLETED, completedAt: new Date() },
       });
     }
+    return true;
   });
 
   /**
@@ -316,7 +328,7 @@ export async function closeAttempt(attemptId: string, reason: 'MANUAL' | 'TIMEOU
    * halaman hasil, yang benar memberinya soal LENGKAP lebih dulu — bukan
    * menghitung yang dipotong.
    */
-  if (!attempt.testSession.simulasi) {
+  if (ditutup && !attempt.testSession.simulasi) {
     await recalculateQuietly(attemptId);
   }
 

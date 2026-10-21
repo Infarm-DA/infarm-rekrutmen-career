@@ -476,8 +476,10 @@ export async function simpanPersetujuan(
   // — tombol ditekan dua kali, atau halaman dibuka di dua tab — sama-sama lolos
   // pemeriksaan terpisah, dan yang kedua akan menimpa jawaban pertama tanpa
   // jejak.
+  // `expiresAt` ikut di syarat yang sama (21 Oktober 2026): tautan yang mati di
+  // antara pemeriksaan di atas dan baris ini tidak boleh masih menerima jawaban.
   const hasil = await prisma.screeningSubmission.updateMany({
-    where: { id: tautan.id, status: StatusScreening.MENUNGGU },
+    where: { id: tautan.id, status: StatusScreening.MENUNGGU, expiresAt: { gt: new Date() } },
     data: {
       status: StatusScreening.SETUJU,
       namaDiisi: bersih.nama,
@@ -494,7 +496,11 @@ export async function simpanPersetujuan(
     },
   });
 
-  if (hasil.count === 0) throw new JawabanError(pesanTolak('SUDAH_DIJAWAB'));
+  if (hasil.count === 0) {
+    throw new JawabanError(
+      pesanTolak(tautan.expiresAt.getTime() <= Date.now() ? 'KEDALUWARSA' : 'SUDAH_DIJAWAB'),
+    );
+  }
 
   return { pesanSelesai: tautan.agreement?.pesanSelesai ?? null };
 }
@@ -546,7 +552,7 @@ export async function simpanPenolakan(
   }
 
   const hasil = await prisma.screeningSubmission.updateMany({
-    where: { id: tautan.id, status: StatusScreening.MENUNGGU },
+    where: { id: tautan.id, status: StatusScreening.MENUNGGU, expiresAt: { gt: new Date() } },
     data: {
       ...jawab,
       status: StatusScreening.TIDAK_BERSEDIA,
@@ -557,7 +563,11 @@ export async function simpanPenolakan(
     },
   });
 
-  if (hasil.count === 0) throw new JawabanError(pesanTolak('SUDAH_DIJAWAB'));
+  if (hasil.count === 0) {
+    throw new JawabanError(
+      pesanTolak(tautan.expiresAt.getTime() <= Date.now() ? 'KEDALUWARSA' : 'SUDAH_DIJAWAB'),
+    );
+  }
 }
 
 // ============================================================

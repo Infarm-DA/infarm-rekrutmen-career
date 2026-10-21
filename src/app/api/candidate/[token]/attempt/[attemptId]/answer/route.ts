@@ -67,7 +67,9 @@ export async function POST(
     where: { id: parsed.data.testItemId },
     include: { options: { select: { optionKey: true } } },
   });
-  if (!item || item.testDefinitionId !== attempt.testDefinitionId) {
+  // Soal nonaktif tidak pernah tampil di layar (halaman tes menyaring `isActive`),
+  // jadi jawaban atasnya hanya bisa datang dari panggilan langsung.
+  if (!item || item.testDefinitionId !== attempt.testDefinitionId || !item.isActive) {
     return NextResponse.json({ message: 'Soal tidak dikenali.' }, { status: 400 });
   }
 
@@ -161,6 +163,16 @@ export async function POST(
      */
     const bagianSoal = (item.payload as { bagian?: number } | null)?.bagian;
     const punyaBagian = bacaBagianCfit(attempt.testDefinition.config).length > 0;
+
+    /**
+     * Soal tanpa nomor bagian pada test BERBAGIAN ditolak (21 Oktober 2026).
+     * Sebelumnya ia melewati seluruh pemeriksaan di bawah — satu-satunya soal
+     * yang bisa dijawab tanpa batas waktu bagian mana pun. Kedua importer CFIT
+     * selalu menulis `payload.bagian`, jadi soal seperti itu cacat data.
+     */
+    if (punyaBagian && typeof bagianSoal !== 'number') {
+      return NextResponse.json({ message: 'Soal tidak dikenali.' }, { status: 400 });
+    }
 
     if (punyaBagian && typeof bagianSoal === 'number') {
       const baris = await prisma.attemptSection.findUnique({

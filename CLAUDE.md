@@ -625,6 +625,26 @@ timer.
 
 Jangan pernah menerima durasi atau deadline dari client.
 
+#### Route submit menjaga aturan tombol kirim (21 Oktober 2026, temuan I2)
+
+Dulu `submit` cuma memeriksa token. Sekarang: selesai → 409 `CLOSED`; belum
+dimulai → 403; batas server lewat → ditutup sebagai WAKTU HABIS (409
+`TIME_UP`); lalu `bolehKirimAttempt()` (`src/lib/attempt-kirim.ts`, murni,
+`cek:sesi`) menyamakan diri dengan aturan tombol di layar — DISC/PAPI/Belbin
+semua soal lengkap & sah (definisi `allDone` runner, atas soal yang sudah
+dipotong simulasi), Kraepelin kotak soal terakhir terjawab atau lamanya tes
+lewat (+5 detik), CFIT bagian terakhir sudah dimulai.
+
+Tiga hal yang jangan diubah tanpa membaca ini:
+
+- **Penolakan aturan per tes = 403, bukan 409.** Semua runner menganggap 409
+  "sudah tertutup" dan pindah ke halaman selesai — 409 di sana meninggalkan
+  attempt terbuka tanpa ada yang mengerjakannya.
+- **Penutupan karena waktu habis tidak lewat aturan per tes**: jawaban belum
+  lengkap tetap terkirim apa adanya, seperti sebelumnya.
+- **`closeAttempt()` bersyarat status** di dalam perintah tulisnya — kiriman
+  dobel tidak menimpa jam kirim dan tidak menghitung skor dua kali.
+
 #### Membuka kembali sesi kedaluwarsa (24 Agustus 2026)
 
 Link kandidat **tidak diturunkan dari isi database** — yang tersimpan cuma
@@ -1453,6 +1473,16 @@ tesnya dan menemukan kotak kosong.
 
 Runner-nya memakai `<img>` biasa, **bukan `next/image`**: pengoptimal gambar Next
 melayani hasilnya lewat URL-nya sendiri yang tidak memeriksa token.
+
+**Route gambar kandidat hanya melayani bagian yang SEDANG berjalan**
+(21 Oktober 2026, temuan I9) — `bolehAmbilGambarCfit()` di `cfit.ts`, diuji
+`verify:cfit`: attempt berjalan, bagian soal sudah dimulai, batas bagiannya
+belum lewat lebih dari `KELONGGARAN_BAGIAN_DETIK`. Sebelumnya seluruh 50
+gambar bisa diunduh sebelum bagian 1 dimulai. Runner memang hanya meminta
+gambar bagian berjalan (soal tampil + dua tetangga), jadi kandidat jujur tidak
+terhalang. Semua penolakan berbunyi "Soal tidak ditemukan" (404). Simulasi
+rekam video tetap terlayani karena batas bagiannya 30 hari; route gambar HRD
+tidak tersentuh.
 
 #### Kunci jawaban DISIMPAN — menyimpang dari Kraepelin, dan harus begitu
 

@@ -6,6 +6,9 @@ import { sebutanLowongan } from '@/lib/lowongan';
 import { bacaPendidikan, periksaPendidikan } from '@/lib/profil-kandidat';
 import { candidateProfileSchema } from '@/lib/validation';
 
+/** Penanda pembatal transaksi: sesi ini sudah punya data diri dari kiriman lain. */
+class SudahDikirim extends Error {}
+
 export async function POST(req: Request, { params }: { params: { token: string } }) {
   const guard = await resolveCandidateSession(params.token);
   if (!guard.ok) {
@@ -52,24 +55,40 @@ export async function POST(req: Request, { params }: { params: { token: string }
     ? sebutanLowongan(sesi.position)
     : (d.positionApplied || null);
 
-  const candidate = await prisma.candidate.create({
-    data: {
-      fullName: d.fullName.trim(),
-      email: d.email.toLowerCase().trim(),
-      phone: d.phone.trim(),
-      birthDate: new Date(`${d.birthDate}T00:00:00Z`),
-      gender: d.gender,
-      address: d.address || null,
-      lastEducation: bacaPendidikan(d.lastEducation ?? '', d.lastEducationLainnya ?? ''),
-      major: d.major || null,
-      positionApplied: posisi,
-    },
+  /**
+   * Dalam SATU transaksi, dan pemasangannya bersyarat `candidateId: null`
+   * (21 Oktober 2026). Pemeriksaan "sudah pernah dikirim" di atas tidak cukup:
+   * dua kiriman hampir bersamaan (tombol ditekan dua kali, dua tab) sama-sama
+   * lolos, dan yang kedua membuat baris kandidat kedua lalu menimpa yang
+   * pertama. Yang kalah dibatalkan seluruhnya, termasuk baris kandidatnya.
+   */
+  const terpasang = await prisma.$transaction(async (tx) => {
+    const candidate = await tx.candidate.create({
+      data: {
+        fullName: d.fullName.trim(),
+        email: d.email.toLowerCase().trim(),
+        phone: d.phone.trim(),
+        birthDate: new Date(`${d.birthDate}T00:00:00Z`),
+        gender: d.gender,
+        address: d.address || null,
+        lastEducation: bacaPendidikan(d.lastEducation ?? '', d.lastEducationLainnya ?? ''),
+        major: d.major || null,
+        positionApplied: posisi,
+      },
+    });
+    const tulis = await tx.testSession.updateMany({
+      where: { id: guard.session.id, candidateId: null },
+      data: { candidateId: candidate.id, status: SessionStatus.PROFILE_COMPLETED },
+    });
+    if (tulis.count === 0) throw new SudahDikirim();
+    return true;
+  }).catch((e: unknown) => {
+    if (e instanceof SudahDikirim) return false;
+    throw e;
   });
 
-  await prisma.testSession.update({
-    where: { id: guard.session.id },
-    data: { candidateId: candidate.id, status: SessionStatus.PROFILE_COMPLETED },
-  });
-
+  if (!terpasang) {
+    return NextResponse.json({ message: 'Data diri sudah pernah dikirim.' }, { status: 409 });
+  }
   return NextResponse.json({ ok: true });
 }

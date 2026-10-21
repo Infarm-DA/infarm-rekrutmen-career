@@ -33,6 +33,7 @@ import { resolve } from 'node:path';
 import { scoreCfit } from '../src/lib/scoring/cfit';
 import {
   bacaBagianCfit,
+  bolehAmbilGambarCfit,
   bolehMulaiBagianCfit,
   durasiTesCfit,
   hurufOpsi,
@@ -730,6 +731,36 @@ console.log('\n== Audit trail ==');
   cek(
     'kontribusi menyebut kunci soalnya',
     hasil.contributions.every((c) => (c.statementSnapshot ?? '').includes('kunci')),
+  );
+}
+
+// ── Gambar soal hanya untuk bagian yang SEDANG berjalan (temuan I9) ───────────
+console.log('\nGambar soal CFIT untuk kandidat:');
+{
+  const t = (d: number) => new Date(Date.UTC(2026, 9, 21, 3, 0, d));
+  const bagian1: SesiBagianCfit = { bagian: 1, startedAt: t(0), deadlineAt: t(180) };
+  const dasar = { berjalan: true, batasAttempt: t(2700), punyaBagian: true, sesi: [bagian1] };
+  const boleh = (ubah: Partial<Parameters<typeof bolehAmbilGambarCfit>[0]>) =>
+    bolehAmbilGambarCfit({ ...dasar, bagianSoal: 1, sekarang: t(60), ...ubah });
+  sama('bagian 1 berjalan → gambar bagian 1 dilayani', boleh({}), true);
+  sama('bagian 4 belum dimulai → DITOLAK', boleh({ bagianSoal: 4 }), false);
+  sama('sebelum bagian mana pun dimulai → ditolak', boleh({ sesi: [], sekarang: t(0) }), false);
+  sama('tetangga dimuat 8 detik setelah batas → masih dilayani (kelonggaran)', boleh({ sekarang: t(188) }), true);
+  sama('bagian yang sudah lewat → ditolak', boleh({ sekarang: t(200) }), false);
+  sama('attempt tidak berjalan → ditolak', boleh({ berjalan: false }), false);
+  sama('batas luar attempt lewat → ditolak', boleh({ batasAttempt: t(30) }), false);
+  sama('soal tanpa nomor bagian → ditolak', boleh({ bagianSoal: null }), false);
+  sama('config tanpa bagian → ditolak', boleh({ punyaBagian: false }), false);
+  const sebulan = 30 * 24 * 3600;
+  sama(
+    'simulasi rekam video (batas 30 hari) → dilayani',
+    boleh({
+      batasAttempt: t(sebulan),
+      sesi: [{ bagian: 2, startedAt: t(0), deadlineAt: t(sebulan) }],
+      bagianSoal: 2,
+      sekarang: t(5000),
+    }),
+    true,
   );
 }
 

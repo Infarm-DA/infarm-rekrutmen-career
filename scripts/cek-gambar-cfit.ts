@@ -81,6 +81,14 @@ for (const f of ['src/app/hrd/psikotes/cfit/page.tsx', 'src/app/hrd/psikotes/cfi
     .join('\n');
   benar(`${f}: kunci tidak dimuat bersama halaman`, !/\bweight\b/.test(kode));
 }
+const rGambarKandidat = readFileSync(
+  'src/app/api/candidate/[token]/attempt/[attemptId]/gambar/[nomor]/route.ts',
+  'utf8',
+);
+benar(
+  'route gambar kandidat hanya melayani bagian yang berjalan (I9)',
+  rGambarKandidat.includes('bolehAmbilGambarCfit('),
+);
 const rKunci = readFileSync('src/app/api/hrd/psikotes/cfit/kunci/route.ts', 'utf8');
 benar('route kunci khusus admin', rKunci.includes('getApiAdminUser'));
 benar('route kunci mencatat pembukaan', rKunci.includes("'KUNCI_CFIT_DIBUKA'"));

@@ -252,6 +252,46 @@ export function bolehMulaiBagianCfit(
  */
 export const KELONGGARAN_BAGIAN_DETIK = 10;
 
+/**
+ * Boleh tidak gambar satu soal dilayani ke KANDIDAT sekarang (21 Oktober 2026).
+ *
+ * Hanya soal milik bagian yang SEDANG berjalan. Sebelumnya route gambar cukup
+ * memeriksa token, jadi seluruh 50 gambar bisa diunduh sebelum bagian 1 dimulai
+ * lalu dipelajari tanpa batas waktu — dan yang dijaga waktu per bagian di route
+ * jawaban kehilangan artinya, karena soalnya sudah dipikirkan jauh sebelum
+ * waktunya berjalan. IQ CFIT dibandingkan antar orang; inilah yang membuatnya
+ * lebih dari sekadar kerapian.
+ *
+ * Runner hanya meminta gambar bagian yang berjalan (soal yang tampil + dua
+ * tetangganya di bagian yang sama), jadi kandidat yang jujur tidak terhalang.
+ * Kelonggarannya sama dengan route jawaban: gambar tetangga yang dimuat lebih
+ * dulu beberapa detik sebelum batas tidak boleh tampil sebagai soal rusak.
+ *
+ * Config tanpa daftar bagian DITOLAK, bukan diloloskan: tanpa itu tidak ada cara
+ * mengetahui bagian mana yang sedang berjalan, dan runner sendiri menolak
+ * berjalan pada config seperti itu.
+ */
+export function bolehAmbilGambarCfit(args: {
+  /** Attempt berstatus IN_PROGRESS. */
+  berjalan: boolean;
+  /** Batas luar attempt, dari server. */
+  batasAttempt: Date | null;
+  /** `payload.bagian` soal itu; null kalau tidak ada. */
+  bagianSoal: number | null;
+  /** Config test punya daftar bagian. */
+  punyaBagian: boolean;
+  sesi: SesiBagianCfit[];
+  sekarang: Date;
+}): boolean {
+  const longgar = KELONGGARAN_BAGIAN_DETIK * 1000;
+  if (!args.berjalan || !args.batasAttempt) return false;
+  if (args.batasAttempt.getTime() + longgar < args.sekarang.getTime()) return false;
+  if (!args.punyaBagian || args.bagianSoal === null) return false;
+  const baris = args.sesi.find((s) => s.bagian === args.bagianSoal);
+  if (!baris) return false;
+  return baris.deadlineAt.getTime() + longgar >= args.sekarang.getTime();
+}
+
 /** Huruf pilihan ke-i, 0-based: 0 -> "A". Dipakai importer, runner, dan verifier. */
 export function hurufOpsi(i: number): string {
   return String.fromCharCode('A'.charCodeAt(0) + i);

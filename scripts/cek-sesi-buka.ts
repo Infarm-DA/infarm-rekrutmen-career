@@ -16,7 +16,9 @@
  *    linknya di hari yang disebutkan HRD.
  */
 
-import { AttemptStatus, SessionStatus } from '@prisma/client';
+import { readFileSync } from 'node:fs';
+import { AttemptStatus, ScoringMethod, SessionStatus, TestType } from '@prisma/client';
+import { bolehKirimAttempt, jawabanLengkap } from '../src/lib/attempt-kirim';
 import {
   MAKS_HARI_BUKA,
   MIN_ALASAN_BUKA,
@@ -303,6 +305,80 @@ console.log('\nPeringatan dua HRD (H7c):');
     'kalimat banyak kandidat menyebut jumlah & nama kandidatnya',
     !!banyak && banyak.startsWith('2 kandidat') && banyak.includes('Ani (Budi') && banyak.includes('Bayu (Citra'),
   );
+}
+
+// ============================================================
+console.log('\nKirim (submit) kandidat — temuan I2:');
+{
+  const t0 = new Date(Date.UTC(2026, 9, 21, 2, 0, 0));
+  const detik = (n: number) => new Date(t0.getTime() + n * 1000);
+  const soal = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ id: `S${i + 1}`, itemNumber: i + 1 }));
+  const dasar = {
+    rekamVideo: false,
+    mulaiPada: t0,
+    sekarang: detik(60),
+    durasiTesDetik: null,
+    bagianCfit: [] as number[],
+    bagianDimulai: [] as number[],
+  };
+  const disc = (most: string | null, least: string | null) => ({ most, least });
+
+  sama('DISC lengkap → boleh', bolehKirimAttempt({
+    ...dasar, jenis: TestType.DISC, metode: ScoringMethod.DISC_FORCED_CHOICE, soal: soal(2),
+    jawaban: [{ testItemId: 'S1', answer: disc('A', 'B') }, { testItemId: 'S2', answer: disc('C', 'D') }],
+  }).boleh, true);
+  sama('DISC satu blok tanpa "Tidak" → ditolak', bolehKirimAttempt({
+    ...dasar, jenis: TestType.DISC, metode: ScoringMethod.DISC_FORCED_CHOICE, soal: soal(2),
+    jawaban: [{ testItemId: 'S1', answer: disc('A', 'B') }, { testItemId: 'S2', answer: disc('C', null) }],
+  }).boleh, false);
+  sama('DISC blok belum disentuh → ditolak', bolehKirimAttempt({
+    ...dasar, jenis: TestType.DISC, metode: ScoringMethod.DISC_FORCED_CHOICE, soal: soal(3),
+    jawaban: [{ testItemId: 'S1', answer: disc('A', 'B') }],
+  }).boleh, false);
+  sama('DISC jawaban berbentuk karangan → ditolak', jawabanLengkap(TestType.DISC, { most: 'A', least: 'A' }), false);
+  sama('PAPI pilihan dibatalkan (null) = belum lengkap', jawabanLengkap(TestType.PAPI_KOSTICK, { choice: null }), false);
+  sama('PAPI terisi = lengkap', jawabanLengkap(TestType.PAPI_KOSTICK, { choice: 'A' }), true);
+  sama('Belbin genap 10 = lengkap', jawabanLengkap(TestType.BELBIN, { allocations: { A: 7, B: 3 } }), true);
+  sama('Belbin baru 9 = belum', jawabanLengkap(TestType.BELBIN, { allocations: { A: 9 } }), false);
+  sama('Belbin bentuk asing = belum', jawabanLengkap(TestType.BELBIN, { A: 10 }), false);
+  sama('simulasi rekam video: dihitung atas soal yang DIPOTONG', bolehKirimAttempt({
+    ...dasar, rekamVideo: true, jenis: TestType.PAPI_KOSTICK, metode: ScoringMethod.PAPI_PAIRED_COMPARISON,
+    soal: soal(1), jawaban: [{ testItemId: 'S1', answer: { choice: 'A' } }],
+  }).boleh, true);
+
+  const grid = {
+    ...dasar, jenis: TestType.KRAEPELIN, metode: ScoringMethod.KRAEPELIN_GRID_ACCURACY,
+    soal: soal(130), durasiTesDetik: 480,
+  };
+  sama('Kraepelin: masih ada soal, menit ke-3 → ditolak', bolehKirimAttempt({
+    ...grid, sekarang: detik(180), jawaban: [{ testItemId: 'S1', answer: { angka: 4 } }],
+  }).boleh, false);
+  sama('Kraepelin: soal ke-130 sudah dijawab → boleh', bolehKirimAttempt({
+    ...grid, sekarang: detik(300), jawaban: [{ testItemId: 'S130', answer: { pindah: true } }],
+  }).boleh, true);
+  sama('Kraepelin: 8 menit lewat (kirim otomatis) → boleh', bolehKirimAttempt({
+    ...grid, sekarang: detik(480), jawaban: [],
+  }).boleh, true);
+  sama('Kraepelin: kelonggaran 5 detik menerima 7:56', bolehKirimAttempt({
+    ...grid, sekarang: detik(476), jawaban: [],
+  }).boleh, true);
+  sama('Kraepelin: 7:50 belum boleh', bolehKirimAttempt({ ...grid, sekarang: detik(470), jawaban: [] }).boleh, false);
+  sama('Kraepelin simulasi rekam video ("Selesai latihan") → boleh', bolehKirimAttempt({
+    ...grid, rekamVideo: true, sekarang: detik(10), jawaban: [],
+  }).boleh, true);
+
+  const cfit = {
+    ...dasar, jenis: TestType.CFIT, metode: ScoringMethod.CFIT_IQ, soal: soal(50), jawaban: [],
+    bagianCfit: [1, 2, 3, 4],
+  };
+  sama('CFIT di bagian 2 → ditolak', bolehKirimAttempt({ ...cfit, bagianDimulai: [1, 2] }).boleh, false);
+  sama('CFIT bagian terakhir sudah dimulai → boleh', bolehKirimAttempt({ ...cfit, bagianDimulai: [1, 2, 3, 4] }).boleh, true);
+  sama('CFIT tanpa config bagian → ditolak', bolehKirimAttempt({ ...cfit, bagianCfit: [] }).boleh, false);
+
+  const rute = readFileSync('src/app/api/candidate/[token]/attempt/[attemptId]/submit/route.ts', 'utf8');
+  benar('route submit memanggil bolehKirimAttempt()', rute.includes('bolehKirimAttempt('));
+  benar('route submit menutup attempt yang lewat waktu lewat assertAttemptOpen()', rute.includes('assertAttemptOpen('));
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
