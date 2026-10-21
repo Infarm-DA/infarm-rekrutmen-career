@@ -1854,7 +1854,7 @@ temuannya tidak tercecer di riwayat percakapan.
 | 3 | Ganti password semua akun HRD | HRD | 5 menit | Satu password lemah membuka semuanya |
 | 4 | Pembatas percobaan login | pengembang | ± ½ hari + 1 migrasi | Password bisa ditebak tanpa henti |
 | 5 | Isi kredensial IMAP | HRD / IT | 15 menit | Lamaran email tetap dicatat manual |
-| 6 | Nyalakan RLS di 13 tabel lama | HRD | 10 menit | Satu jalur terbuka kalau kunci Supabase bocor |
+| 6 | ~~Nyalakan RLS di 13 tabel lama~~ — **selesai 21 Oktober 2026**, seluruh tabel (lihat CLAUDE.md "Data API Supabase ditutup") | — | — | — |
 | 7 | Pemantau error | pengembang | ± ½ hari | Kegagalan di server tidak ada yang tahu |
 | 8 | Penyapu sesi terbengkalai | pengembang | ± ½ hari | Sesi menggantung menumpuk |
 | 9 | Perlindungan halaman tingkat lanjut (CSP) | pengembang | ± 1 hari | Lapisan terakhir tidak ada |
@@ -2074,3 +2074,7 @@ lalu isi otomatis begitu pewawancaranya dipilih.
   template WhatsApp. Alasannya kuota & aturan paket gratis Vercel — rinciannya
   di Notion "Kapasitas & Kuota Supabase + Vercel".
 - **15 Oktober 2026** — catatan keadaan di kepala berkas ditambahkan.
+- **21 Oktober 2026** — Supabase Advisors: `rls_disabled_in_public` (KRITIS).
+  Produksi ditutup lewat `docs/darurat-rls.sql` (RLS di seluruh tabel + cabut
+  hak anon/authenticated), disusul migrasi `20261029120000_rls_semua_tabel` dan
+  `npm run cek:rls`. Butir 6 ringkasan urutan selesai.

@@ -202,6 +202,7 @@ npm run cek:tahap            # periksa pembacaan tahap corong, TANPA database
 npm run cek:subjek           # periksa pembacaan subjek email lamaran, TANPA database
 npm run cek:jadwal           # periksa penyusun undangan kalender, TANPA database
 npm run cek:akun             # periksa password akun HRD bukan bawaan — BACA database
+npm run cek:rls              # Data API Supabase tertutup: RLS, hak anon, bucket — BACA database
 npm run laporan:sow-template # template yang masih memuat tautan Google Docs ketikan — BACA database
 npm run cek:lowongan         # periksa masa buka, paket tes, anggaran, departemen, & kebocoran anggaran — TANPA database
 npm run cek:screening        # periksa aturan penyusunan form screening, TANPA database
@@ -364,6 +365,12 @@ Keputusan HRD. Jadi sumbernya DUA, dan yang membuatnya tetap satu kebenaran:
 - Teks/JSON lain (kategori IQ, interpretasi Kraepelin, profil DISC) **tetap
   hanya berkas**. Lihat "Norma dari layar — Tahap H5".
 
+**Migrasi yang membuat tabel WAJIB menyalakan RLS-nya di migrasi yang sama**
+(21 Oktober 2026) — `ALTER TABLE "x" ENABLE ROW LEVEL SECURITY;` tepat di
+bawah `CREATE TABLE`, **tanpa policy dan tanpa FORCE**. Lalu jalankan
+`npm run cek:rls` sesudah `db:deploy`; ia wajib BERES. Lihat "Data API Supabase
+ditutup" di bawah.
+
 **Bank soal berversi.** Importer menolak menimpa bank soal yang sudah dipakai
 kandidat; yang benar adalah membuat `TestDefinition` versi baru supaya hasil lama
 tetap bisa diaudit. Setiap import norma membuat versi baru dan menonaktifkan yang
@@ -404,6 +411,56 @@ Tindakannya `action: 'LIHAT_LINK'` pada route sesi, dipisah tegas dari
 `RELINK`: yang kedua **mematikan link lama**, termasuk milik kandidat yang
 sedang mengerjakan tesnya. Tombolnya "Lihat link tes" di tab **Psikotes** —
 hanya di sana, karena hanya di sana link tes masih jadi hal yang ditunggu.
+
+### Data API Supabase ditutup — RLS di setiap tabel (21 Oktober 2026)
+
+Supabase membuka setiap tabel `public` lewat Data API (`/rest/v1`,
+`/graphql/v1`) untuk peran `anon` dan `authenticated`. Advisors melaporkan
+`rls_disabled_in_public` (KRITIS): tidak satu pun tabel ber-RLS, dan kedua peran
+itu memegang hak penuh di semua tabel — termasuk `hrd_users`, `candidates`, dan
+kunci CFIT. URL proyek + anon key cukup untuk membaca, mengubah, dan
+mengosongkan data pelamar.
+
+**Aplikasi tidak memakai Data API untuk tabel sama sekali** (tidak ada
+supabase-js, tidak ada anon key; Storage dipanggil server dengan service role).
+Prisma masuk sebagai `postgres` — pemilik seluruh tabel, `BYPASSRLS` — jadi RLS
+tanpa policy tidak menyentuhnya. Karena itu yang dipasang **penutupan total**:
+
+| Lapis | Yang ditutupnya |
+|---|---|
+| `ENABLE ROW LEVEL SECURITY`, tanpa policy | seluruh baris, untuk anon & authenticated |
+| `REVOKE ALL` tabel/sequence/fungsi | **TRUNCATE**, yang tidak dijaga RLS sama sekali |
+| `ALTER DEFAULT PRIVILEGES FOR ROLE postgres … REVOKE` | tabel baru tidak otomatis diberi hak |
+
+Produksi ditutup lebih dulu lewat `docs/darurat-rls.sql` (SQL Editor), lalu
+migrasi `20261029120000_rls_semua_tabel` yang isinya sama dan idempoten — ia
+dijalankan `db:deploy` biasa, **tanpa** `migrate resolve`. Advisors sesudahnya:
+0 error, 0 peringatan, dan satu catatan INFO `rls_enabled_no_policy` per tabel —
+**itu yang dimaksud**, bukan sisa pekerjaan.
+
+Lima hal yang jangan diubah tanpa membaca ini:
+
+- **Jangan FORCE ROW LEVEL SECURITY.** Tidak berakibat apa pun selama
+  `postgres` ber-BYPASSRLS, tapi begitu aplikasi pindah ke peran lain, seluruh
+  tabel terbaca kosong — tanpa satu pun error.
+- **Jangan menambah policy untuk anon/authenticated** tanpa keputusan tertulis.
+  Tidak ada yang memakainya; policy pertama adalah pintu pertama.
+- **Migrasi yang membuat tabel menyalakan RLS-nya sendiri**, di migrasi yang
+  sama. Default privileges sudah mencegah hak otomatis, tapi tabel tanpa RLS
+  tetap dilaporkan KRITIS, dan `cek:rls` gagal.
+- **Peran BARU yang membaca tabel** — mis. peran baca-saja untuk
+  `cek:konsistensi` (Tahap H7a) — **butuh `BYPASSRLS` atau policy `SELECT`**
+  untuknya. Tanpa itu kuerinya mengembalikan nol baris tanpa error, dan
+  pemeriksa konsistensi melaporkan "bersih" atas database yang tidak pernah
+  dibacanya. `cek:rls` menangkapnya untuk peran koneksinya sendiri (tabel yang
+  bukan miliknya tanpa BYPASSRLS = gagal). Staging (H7b) memakai migrasi yang
+  sama, jadi ikut tertutup.
+- **Shadow database `migrate dev` tidak punya peran Supabase.** Pencabutan hak
+  di migrasinya dibungkus pemeriksaan `pg_roles`; salin pola itu kalau menulis
+  GRANT/REVOKE lain.
+
+Storage: bucket `soal-cfit` privat, tidak ada policy `storage.objects` — dan
+`cek:rls` gagal kalau ada bucket publik atau policy untuk anon/public.
 
 **Peran & status HRD selalu dibaca dari database, bukan dari JWT.** NextAuth
 tidak pernah mencocokkan ulang isi token ke database, jadi `requireHrd()` /
