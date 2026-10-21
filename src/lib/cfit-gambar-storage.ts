@@ -37,9 +37,9 @@ function jalur(letak: string): string {
  * tidak tampil di tengah bagian CFIT memakan waktu yang tidak bisa dikembalikan.
  * `null` kalau tetap gagal — pemanggil yang memutuskan cadangannya.
  */
-export async function unduhGambar(letak: string, cfg = storageGambar()): Promise<Buffer | null> {
+export async function unduhGambar(letak: string, cfg = storageGambar(), kali = 2): Promise<Buffer | null> {
   if (!cfg) return null;
-  for (let coba = 0; coba < 2; coba++) {
+  for (let coba = 0; coba < kali; coba++) {
     try {
       const res = await fetch(`${cfg.url}/storage/v1/object/authenticated/${BUCKET_GAMBAR_CFIT}/${jalur(letak)}`, {
         headers: kepalaStorage(cfg.kunci),
@@ -63,40 +63,73 @@ export async function unduhGambar(letak: string, cfg = storageGambar()): Promise
  */
 export async function unggahGambar(letak: string, isi: Uint8Array, cfg = storageGambar()): Promise<string | null> {
   if (!cfg) return 'Penyimpanan Supabase belum diatur (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY).';
-  try {
-    const res = await fetch(`${cfg.url}/storage/v1/object/${BUCKET_GAMBAR_CFIT}/${jalur(letak)}`, {
-      method: 'POST',
-      headers: { ...kepalaStorage(cfg.kunci), 'Content-Type': 'image/jpeg', 'x-upsert': 'false' },
-      body: Buffer.from(isi),
-      cache: 'no-store',
-      signal: AbortSignal.timeout(30_000),
-    });
-    if (res.ok) return null;
-    await catatGagal(`unggah "${letak}"`, res);
-    return `Supabase menolak unggahan (HTTP ${res.status}).`;
-  } catch (e) {
-    return `Supabase tidak menjawab: ${e instanceof Error ? e.message : e}`;
+  /**
+   * Diulang sampai TIGA kali kalau jaringannya putus atau Supabase menjawab 5xx
+   * — sambungan yang tersendat sesaat tidak boleh menggagalkan penggantian
+   * gambar. Penolakan 4xx tidak diulang: mengulanginya tidak menolong.
+   *
+   * Unggahan yang sebenarnya SAMPAI tapi jawabannya hilang di jalan membuat
+   * percobaan berikutnya ditolak "sudah ada" (`x-upsert: false`). Yang benar di
+   * situ memeriksa isinya, bukan menimpanya — pemanggil mengunduh balik dan
+   * mencocokkan sidiknya; karena itu "sudah ada" dari percobaan ULANG
+   * dilaporkan tersendiri lewat `SUDAH_ADA_SETELAH_ULANG`.
+   */
+  let terakhir = '';
+  for (let coba = 0; coba < 3; coba++) {
+    if (coba > 0) await new Promise((r) => setTimeout(r, 1500 * coba));
+    try {
+      const res = await fetch(`${cfg.url}/storage/v1/object/${BUCKET_GAMBAR_CFIT}/${jalur(letak)}`, {
+        method: 'POST',
+        headers: { ...kepalaStorage(cfg.kunci), 'Content-Type': 'image/jpeg', 'x-upsert': 'false' },
+        body: Buffer.from(isi),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (res.ok) return null;
+      const teks = await res.text().catch(() => '');
+      console.warn(`[cfit-gambar-storage] unggah "${letak}": HTTP ${res.status} ${teks.slice(0, 300)}`);
+      if (coba > 0 && (res.status === 409 || /exists|Duplicate/i.test(teks))) return SUDAH_ADA_SETELAH_ULANG;
+      if (res.status < 500) return `Supabase menolak unggahan (HTTP ${res.status}): ${teks.slice(0, 200)}`;
+      terakhir = `Supabase menjawab HTTP ${res.status}.`;
+    } catch (e) {
+      terakhir = `Supabase tidak menjawab: ${e instanceof Error ? e.message : e}`;
+    }
   }
+  return terakhir;
 }
 
+/** Lihat `unggahGambar()`: berkasnya mungkin sudah sampai pada percobaan sebelumnya. */
+export const SUDAH_ADA_SETELAH_ULANG = 'SUDAH_ADA_SETELAH_ULANG';
+
+/**
+ * `tidakMenjawab` DIBEDAKAN dari `ada: false`: sambungan yang putus bukan bukti
+ * bucket-nya tidak ada, dan skrip yang menyamakannya mencoba membuat bucket
+ * yang sudah ada.
+ */
 export type KeadaanBucket =
   | { ada: true; publik: boolean }
-  | { ada: false; pesan: string };
+  | { ada: false; tidakMenjawab: boolean; pesan: string };
 
-/** Bucket-nya ada, dan privat? Dipakai skrip pindah & periksa. */
+/** Bucket-nya ada, dan privat? Dipakai skrip pindah & periksa. Diulang 3× kalau putus. */
 export async function bacaBucket(cfg: StorageCfg): Promise<KeadaanBucket> {
-  try {
-    const res = await fetch(`${cfg.url}/storage/v1/bucket/${BUCKET_GAMBAR_CFIT}`, {
-      headers: kepalaStorage(cfg.kunci),
-      cache: 'no-store',
-      signal: AbortSignal.timeout(BATAS_TUNGGU_MS),
-    });
-    const isi = (await res.json().catch(() => null)) as { public?: unknown } | null;
-    if (res.ok && isi && typeof isi.public === 'boolean') return { ada: true, publik: isi.public };
-    return { ada: false, pesan: `HTTP ${res.status}` };
-  } catch (e) {
-    return { ada: false, pesan: e instanceof Error ? e.message : String(e) };
+  let pesan = '';
+  for (let coba = 0; coba < 3; coba++) {
+    if (coba > 0) await new Promise((r) => setTimeout(r, 2000 * coba));
+    try {
+      const res = await fetch(`${cfg.url}/storage/v1/bucket/${BUCKET_GAMBAR_CFIT}`, {
+        headers: kepalaStorage(cfg.kunci),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(15_000),
+      });
+      const isi = (await res.json().catch(() => null)) as { public?: unknown } | null;
+      if (res.ok && isi && typeof isi.public === 'boolean') return { ada: true, publik: isi.public };
+      if (res.status < 500) return { ada: false, tidakMenjawab: false, pesan: `HTTP ${res.status}` };
+      pesan = `HTTP ${res.status}`;
+    } catch (e) {
+      pesan = e instanceof Error ? `${e.message}${e.cause instanceof Error ? ` (${e.cause.message})` : ''}` : String(e);
+    }
   }
+  return { ada: false, tidakMenjawab: true, pesan };
 }
 
 /** Membuat bucket PRIVAT, hanya JPEG. Dipakai skrip pindah saja. */

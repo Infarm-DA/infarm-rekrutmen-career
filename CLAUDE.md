@@ -5467,6 +5467,15 @@ transaksi yang sama. Belum ada tombol "pulihkan versi lama".
    bucket dibuat privat kalau belum ada (skrip menolak bucket publik), tiap
    berkas diunggah, **diunduh balik dan dicocokkan sidiknya**, baru barisnya
    ditulis. Aman diulang.
+
+   **Sambungan ke Supabase dari jaringan kantor sering putus sesaat**
+   (*connect timeout* ke database maupun Storage — terjadi saat pemindahan
+   pertama 27 Oktober 2026: bucket terbentuk, 0 gambar terunggah). Karena itu
+   unggah diulang 3×, unduh balik 4×, tulis baris 4×; satu soal yang gagal tidak
+   menghentikan sisanya; dan "Supabase tidak menjawab" **dibedakan** dari
+   "bucket tidak ada" (`KeadaanBucket.tidakMenjawab`) — menyamakannya membuat
+   skrip mencoba membuat bucket yang sudah ada. Kalau masih gagal: jalankan
+   ulang saja.
 3. `npm run periksa:gambar-cfit` (BACA saja) harus bersih di produksi: bucket
    privat, tepat satu berlaku per soal aktif kedua bank, terunduh, sidik &
    lebar cocok. Juga menyebut berapa yang sudah diganti lewat layar.

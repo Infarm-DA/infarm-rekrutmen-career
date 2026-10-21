@@ -4,7 +4,7 @@ import { prisma } from './prisma';
 import { catatPengaturan } from './catatan-pengaturan';
 import { periksaAlasan } from './norma';
 import { letakGambarCfit, periksaGambarBaru } from './cfit-gambar-aturan';
-import { unggahGambar } from './cfit-gambar-storage';
+import { SUDAH_ADA_SETELAH_ULANG, unduhGambar, unggahGambar } from './cfit-gambar-storage';
 import { bankDariKode } from './cfit-gambar';
 
 /**
@@ -93,7 +93,12 @@ export async function gantiGambarCfit(input: {
   const id = randomUUID();
   const letak = letakGambarCfit(bankDariKode(def.code), input.itemNumber, id);
   const gagal = await unggahGambar(letak, input.isi);
-  if (gagal) throw new GambarError(gagal, 502);
+  if (gagal === SUDAH_ADA_SETELAH_ULANG) {
+    const balik = await unduhGambar(letak);
+    if (!balik || sidikIsi(balik) !== sidik) throw new GambarError('Unggahan ke Supabase tidak bisa dipastikan. Coba lagi.', 502);
+  } else if (gagal) {
+    throw new GambarError(gagal, 502);
+  }
 
   const alasan = input.alasan.trim();
   try {

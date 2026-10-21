@@ -25,9 +25,26 @@ loadEnvConfig(process.cwd());
 async function main() {
   const tulis = process.argv.includes('--tulis');
   const { prisma } = await import('../src/lib/prisma');
-  const { storageGambar, bacaBucket, buatBucket, unggahGambar, unduhGambar } = await import(
+  const { storageGambar, bacaBucket, buatBucket, unggahGambar, unduhGambar, SUDAH_ADA_SETELAH_ULANG } = await import(
     '../src/lib/cfit-gambar-storage'
   );
+  /**
+   * Penulisan database diulang kalau sambungannya putus. Aman: `id` dan `letak`
+   * unik, jadi percobaan ulang atas tulisan yang ternyata sudah masuk ditolak
+   * (P2002) — dan itu dibaca sebagai berhasil.
+   */
+  const ulangi = async (kerja: () => Promise<unknown>) => {
+    for (let coba = 1; ; coba++) {
+      try {
+        await kerja();
+        return;
+      } catch (e) {
+        if ((e as { code?: string }).code === 'P2002') return;
+        if (coba >= 4) throw e;
+        await new Promise((r) => setTimeout(r, 3000 * coba));
+      }
+    }
+  };
   const { definisiBank, bacaBerkasRepo, folderRepo, namaBerkasRepo } = await import('../src/lib/cfit-gambar');
   const { letakGambarCfit, ukuranJpeg, BUCKET_GAMBAR_CFIT } = await import('../src/lib/cfit-gambar-aturan');
   const { sidikIsi } = await import('../src/lib/cfit-gambar-simpan');
@@ -40,6 +57,10 @@ async function main() {
   }
 
   const bucket = await bacaBucket(cfg);
+  if (!bucket.ada && bucket.tidakMenjawab) {
+    console.error(`✗ Supabase Storage tidak menjawab (${bucket.pesan}). Periksa sambungan internet lalu jalankan ulang — tidak ada yang ditulis.`);
+    process.exit(1);
+  }
   if (bucket.ada && bucket.publik) {
     console.error(`✗ Bucket "${BUCKET_GAMBAR_CFIT}" PUBLIK. Jadikan privat di dashboard Supabase dulu — bank soal tidak boleh punya alamat publik.`);
     process.exit(1);
@@ -96,38 +117,47 @@ async function main() {
         console.log(`  • soal ${itemNumber}: akan dipindah (${ukuran.lebar}×${ukuran.tinggi}, ${repo.isi.length} byte)`);
         continue;
       }
-      const id = randomUUID();
-      const letak = letakGambarCfit(bank, itemNumber, id);
-      const gagal = await unggahGambar(letak, repo.isi, cfg);
-      if (gagal) {
-        console.log(`  ✗ soal ${itemNumber}: ${gagal}`);
+      // Satu soal yang gagal (sambungan putus) tidak menghentikan sisanya — jalankan
+      // ulang skripnya; soal yang sudah berhasil dilewati.
+      try {
+        const id = randomUUID();
+        const letak = letakGambarCfit(bank, itemNumber, id);
+        const gagal = await unggahGambar(letak, repo.isi, cfg);
+        if (gagal && gagal !== SUDAH_ADA_SETELAH_ULANG) {
+          console.log(`  ✗ soal ${itemNumber}: ${gagal}`);
+          masalah++;
+          continue;
+        }
+        const balik = await unduhGambar(letak, cfg, 4);
+        if (!balik || sidikIsi(balik) !== sidik) {
+          console.log(`  ✗ soal ${itemNumber}: berkas di bucket tidak terbaca balik sama persis — baris TIDAK ditulis`);
+          masalah++;
+          continue;
+        }
+        await ulangi(() =>
+          prisma.gambarSoalCfit.create({
+            data: {
+              id,
+              testDefinitionId: def.id,
+              itemNumber,
+              letak,
+              lebar: ukuran.lebar,
+              tinggi: ukuran.tinggi,
+              ukuran: repo.isi.length,
+              sidik,
+              berlaku: true,
+              asal: 'BERKAS_REPO',
+              alasan: `Dipindah dari ${folderRepo(bank)}/${namaBerkasRepo(itemNumber)} (Tahap H6)`,
+              dibuatOlehId: null,
+            },
+          }),
+        );
+        dipindah++;
+        console.log(`  ✓ soal ${itemNumber} → ${letak}`);
+      } catch (e) {
+        console.log(`  ✗ soal ${itemNumber}: ${e instanceof Error ? e.message.split('\n').pop() : e}`);
         masalah++;
-        continue;
       }
-      const balik = await unduhGambar(letak, cfg);
-      if (!balik || sidikIsi(balik) !== sidik) {
-        console.log(`  ✗ soal ${itemNumber}: berkas di bucket tidak terbaca balik sama persis — baris TIDAK ditulis`);
-        masalah++;
-        continue;
-      }
-      await prisma.gambarSoalCfit.create({
-        data: {
-          id,
-          testDefinitionId: def.id,
-          itemNumber,
-          letak,
-          lebar: ukuran.lebar,
-          tinggi: ukuran.tinggi,
-          ukuran: repo.isi.length,
-          sidik,
-          berlaku: true,
-          asal: 'BERKAS_REPO',
-          alasan: `Dipindah dari ${folderRepo(bank)}/${namaBerkasRepo(itemNumber)} (Tahap H6)`,
-          dibuatOlehId: null,
-        },
-      });
-      dipindah++;
-      console.log(`  ✓ soal ${itemNumber} → ${letak}`);
     }
     if (tulis && dipindah > 0) {
       await prisma.$transaction((tx) =>
