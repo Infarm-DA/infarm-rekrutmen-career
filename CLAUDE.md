@@ -394,6 +394,12 @@ diisi `npm run staging:migrasi` lalu `npm run seed:staging -- --dari-nol`, diuji
 `npm run uji:alur`. Konfigurasinya `.env.staging` (contohnya
 `.env.staging.example`; berkasnya di `.gitignore`).
 
+**Setiap migrasi baru dipasang ke DUA database**: `npm run db:deploy`
+(produksi) DAN `npm run staging:migrasi` (staging). Vercel tidak menjalankan
+migrasi, jadi Preview `staging` yang kodenya lebih baru daripada database
+staging-nya gagal di setiap halaman sesudah login ("Application error",
+21 Oktober 2026 — migrasi H7c belum dipasang di staging).
+
 **JANGAN PERNAH menjalankan seed atau uji alur ke produksi** — dan itu dijaga
 kode, bukan kebiasaan. Yang paling mungkin terjadi bukan orang yang sengaja,
 melainkan satu URL yang tertempel di kotak yang salah; itu tidak memunculkan
