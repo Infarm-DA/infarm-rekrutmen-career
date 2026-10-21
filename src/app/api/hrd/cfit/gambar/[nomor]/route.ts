@@ -1,28 +1,33 @@
 import { NextResponse } from 'next/server';
 import { getApiHrdUser } from '@/lib/guards';
-import { bacaGambarCfit, HEADER_GAMBAR_CFIT } from '@/lib/cfit-gambar';
+import { bacaGambarCfit, definisiBank, HEADER_GAMBAR_CFIT } from '@/lib/cfit-gambar';
 
-/** Berkasnya dibaca dari disk, jadi wajib runtime Node. */
+/** Diunduh dari bucket (cadangan berkas repo selama Deploy 1), jadi wajib runtime Node. */
 export const runtime = 'nodejs';
 
 /**
- * Pelayan gambar soal CFIT untuk HRD, dipakai halaman hasil.
+ * Pelayan gambar soal CFIT BERLAKU untuk HRD, menurut nomor soal — dipakai
+ * halaman hasil dan halaman bank soal (selama soalnya belum punya baris di
+ * bucket).
  *
  * Tanpa ini, halaman hasil hanya bisa menampilkan "soal 23 dijawab C" — dan itu
- * tidak bisa ditelusuri siapa pun: HRD tidak punya cara melihat soal seperti apa
- * yang salah, sehingga hasil CFIT hanya bisa dipercaya atau tidak dipercaya,
- * tidak bisa diperiksa.
+ * tidak bisa ditelusuri siapa pun.
+ *
+ * `?bank=contoh` membuka bank soal CONTOH (Simulasi). Di sini bank boleh
+ * datang dari URL, berbeda dari route kandidat: HRD memang berhak melihat
+ * kedua bank, jadi URL tidak membuka apa pun yang tidak boleh dilihatnya.
  *
  * `middleware.ts` sudah menjaga seluruh `/api/hrd/**`, tapi penjagaannya tetap
  * diulang di sini lewat `getApiHrdUser()` — peran dan status akun dibaca dari
- * database, bukan dari isi token, jadi akun yang dinonaktifkan berhenti seketika
- * dan bukan setelah tokennya kedaluwarsa.
+ * database, bukan dari isi token.
  */
-export async function GET(_req: Request, { params }: { params: { nomor: string } }) {
+export async function GET(req: Request, { params }: { params: { nomor: string } }) {
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: 'Tidak berhak.' }, { status: 401 });
 
-  const gambar = await bacaGambarCfit(Number(params.nomor));
+  const sumber = new URL(req.url).searchParams.get('bank') === 'contoh' ? 'CONTOH' : 'ASLI';
+  const def = await definisiBank(sumber);
+  const gambar = def ? await bacaGambarCfit(def.id, Number(params.nomor), sumber) : null;
   if (!gambar) {
     return NextResponse.json({ message: 'Gambar soal tidak ditemukan.' }, { status: 404 });
   }

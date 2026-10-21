@@ -174,6 +174,11 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
                     )}
                   </td>
                   <td className={KELAS_TABEL.sel}>
+                    {t.scoringMethod === 'CFIT_IQ' && (
+                      <Link href="/hrd/psikotes/cfit" className={`${KELAS_TAUTAN} float-right ml-2 text-meta`}>
+                        Bank soal
+                      </Link>
+                    )}
                     <SoalWaktu t={t} contohCfit={contohCfit} />
                   </td>
                   <td className={KELAS_TABEL.sel}>

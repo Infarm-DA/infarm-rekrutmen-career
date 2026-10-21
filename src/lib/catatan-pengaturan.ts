@@ -11,7 +11,12 @@ import { prisma } from './prisma';
  * menuduh orang atas hal yang tidak pernah terjadi.
  */
 
-export type JenisCatatan = 'TES_AKTIF' | 'VIDEO_YOUTUBE' | 'NORMA';
+/**
+ * `KUNCI_CFIT_DIBUKA` (Tahap H6) bukan perubahan, melainkan PEMBUKAAN kunci
+ * jawaban CFIT oleh admin — dicatat di sini karena inilah jejak siapa-kapan
+ * pengaturan psikotes; `sebelum`/`sesudah` kosong selain keterangan bank-nya.
+ */
+export type JenisCatatan = 'TES_AKTIF' | 'VIDEO_YOUTUBE' | 'NORMA' | 'GAMBAR_CFIT' | 'KUNCI_CFIT_DIBUKA';
 
 export async function catatPengaturan(
   tx: Prisma.TransactionClient,

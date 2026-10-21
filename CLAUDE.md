@@ -217,6 +217,10 @@ npm run cek:surat            # periksa penyusun HTML surat, TANPA database
 npm run cek:simulasi         # periksa aturan soal di halaman simulasi, TANPA database
 npm run cek:video            # periksa aturan video instruksi (Supabase Storage), TANPA database
 npm run periksa:video        # BACA bucket Supabase: kunci, bucket, nama berkas, tautan — butuh SUPABASE_* di .env
+npm run cek:gambar-cfit      # periksa aturan gambar soal CFIT & kunci yang tidak bocor, TANPA database
+npm run cfit:pindah-gambar             # rencana pindah gambar CFIT ke bucket privat — butuh SUPABASE_*
+npm run cfit:pindah-gambar -- --tulis  # SEKALI JALAN: unggah, cocokkan sidik, catat
+npm run periksa:gambar-cfit  # BACA bucket soal-cfit: privat, satu berlaku per soal, sidik cocok
 npm run cek:mail -- --kirim alamat@anda   # kirim surat percobaan sungguhan
 
 npm run verify:disc          # uji engine dengan data asli, TANPA database
@@ -1222,6 +1226,12 @@ memperlakukannya:
 
 #### Gambar soal TIDAK boleh di `public/`
 
+> **Sejak Tahap H6 (27 Oktober 2026) gambarnya di bucket PRIVAT Supabase
+> `soal-cfit`**, satu baris `gambar_soal_cfit` per versi, dan DIALIRKAN lewat
+> route yang memeriksa izin — tidak ada alamat Supabase yang sampai ke browser.
+> Folder repo di bawah tinggal ARSIP (dan cadangan selama Deploy 1). Cara
+> mengganti gambar: lihat "Bank soal CFIT & gambar di Supabase — Tahap H6".
+
 Berkasnya di `prisma/data/cfit/` bernama angka saja (`14.jpg`), dan hanya bisa
 dibuka lewat route yang memeriksa izin — `src/lib/cfit-gambar.ts` beserta dua
 route pemakainya. Apa pun di `public/` terbit ke internet tanpa login, dan bank
@@ -1608,7 +1618,8 @@ Hal lain yang perlu diingat:
 - **"🔍 Perbesar gambar"** (21 September 2026, masukan uji coba): gambar yang
   SAMA dibuka memenuhi layar, 100–300% lebar layar (200% di ponsel). Waktu
   bagian tetap berjalan. Soal bagian 2 di ponsel cuma ±56 piksel tingginya;
-  ketajamannya sendiri menunggu pindaian ulang dari HRD (berkasnya 740 piksel).
+  ketajamannya sendiri menunggu pindaian ulang dari HRD (berkasnya 740 piksel)
+  — sejak Tahap H6 penggantinya diunggah admin di Psikotes → Tes → Bank soal.
 - **Penegasan Lanjut/Kirim menyebut NOMOR soal yang belum lengkap**
   (21 September 2026), dipisah "baru terisi 1 dari 2 huruf" dan "belum
   dijawab", dan tiap nomor membuka soalnya. Hanya di penegasan — HRD menetapkan
@@ -5240,7 +5251,9 @@ Lebar gambar dibaca dari kepala JPEG (`ukuranJpeg()` / `lebarGambarCfit()` di
 `cfit-gambar.ts`, 256 KB pertama tiap berkas) — saat dibangun semuanya 740 px.
 Karena berkasnya di luar `public/`, **`/hrd/psikotes` disebut di
 `outputFileTracingIncludes`**; tanpa itu produksi membaca nol berkas dan panelnya
-berbunyi "tidak terbaca".
+berbunyi "tidak terbaca". **Sejak Tahap H6** lebarnya dibaca dari tabel
+`gambar_soal_cfit` untuk soal yang sudah dipindah; baris tracing itu dibuang di
+Deploy 2.
 
 Berkas tulis tangan **hanya memuat yang tercatat di README "Belum dikerjakan"**
 (DISC dua kombinasi tanda; Kraepelin soal acak; norma Kraepelin v2 belum
@@ -5347,6 +5360,125 @@ terakhir memilih hitung ulang dan masih ada sisa).
 Melihat & mengunduh: semua HRD. Ubah sel, unggah, hitung ulang: admin —
 `getApiAdminUser()` di `POST /api/hrd/psikotes/norma` (403), `bolehUbah` di
 halaman.
+
+### Bank soal CFIT & gambar di Supabase — Tahap H6 (27 Oktober 2026)
+
+Mockup `PS-CFIT`; keputusan bagian 9a. Migrasi `20261027120000_gambar_cfit` —
+**`npm run db:deploy` SEBELUM deploy** (hanya menambah satu tabel; route gambar
+tetap jalan tanpanya karena jatuh ke berkas repo).
+
+**Yang bisa dilakukan atas bank soal CFIT hanya MENGGANTI GAMBAR** dengan
+pindaian lebih tajam. Menambah atau mengubah soal **ditunda** — tabel IQ disusun
+untuk 50 soal dan 12,5 menit, jadi soal baru menuntut tabel IQ baru dari
+psikolog. Tombol "+ Versi baru bank soal" dan "Tambah / ubah soal" tampil MATI
+beserta alasannya. Soal, kunci, `jumlahJawaban`, lamanya bagian, dan norma
+**tidak disentuh**, jadi tidak ada versi bank soal baru.
+
+#### Halaman `/hrd/psikotes/cfit`
+
+Ditautkan dari baris CFIT di tab Tes ("Bank soal"). `?bagian=1..4`, `?bank=contoh`
+untuk soal contoh Simulasi. Kartu per soal: nomor global & nomor di gambar,
+rentang pilihan, jumlah kunci (titik — angkanya memang sudah per bagian di
+config), lebar gambar (amber di bawah 1.500 px), "diganti {tanggal}", Perbesar,
+Ganti gambar, dan riwayat versi (admin).
+
+| | Admin | HRD lain |
+|---|---|---|
+| Melihat halaman & gambar berlaku | ya | ya — sama dengan yang sudah terbaca di halaman hasil |
+| Tampilkan kunci | ya, **dicatat** | tidak (403) |
+| Ganti gambar, buka gambar versi lama | ya | tidak (403) — keputusan HRD 27 Oktober 2026 **untuk sekarang**; HRD biasa menyusul |
+
+**Kunci jawaban tidak pernah dimuat bersama halaman.** Select halaman memuat
+`optionKey` saja, tanpa `weight`. Kunci keluar hanya lewat `POST
+/api/hrd/psikotes/cfit/kunci` (admin), yang menulis `catatan_pengaturan` jenis
+`KUNCI_CFIT_DIBUKA` **sebelum** membaca kuncinya. Pola "Lihat link tes".
+`cek:gambar-cfit` memindai bahwa `src/app/t/**`, `src/app/api/candidate/**`, dan
+halaman bank soal tidak menyebut `weight`.
+
+#### Tempat gambar: bucket PRIVAT `soal-cfit`
+
+Satu baris `gambar_soal_cfit` per VERSI (letak, lebar, tinggi, ukuran, sidik
+SHA-256, asal `BERKAS_REPO`/`GANTI`, alasan, pembuat, versi yang digantikan).
+**Tepat satu berlaku per soal**, dijaga indeks unik PARSIAL di migrasinya (Prisma
+tidak melihatnya). Dirujuk lewat `testDefinitionId` + `itemNumber`, bukan id
+`TestItem` — baris soal dibuat ulang importer, gambarnya tidak.
+
+Bucket-nya **terpisah dari `video-instruksi`** — bucket video yang suatu hari
+keliru dijadikan publik tidak boleh ikut membuka bank soal. Env sama
+(`SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`). Jalurnya `asli/14/<uuid>.jpg`:
+tanpa huruf kunci, tidak pernah ditimpa (`x-upsert: false`).
+
+Lima hal yang jangan diubah tanpa membaca ini:
+
+- **Gambar DIALIRKAN lewat route, tidak diarahkan ke tautan tertanda** —
+  berbeda dari video. Tautan tertanda bisa dibuka siapa pun selama berlaku,
+  tanpa token, dan bisa tersimpan di CDN; bank soal tidak boleh punya alamat
+  terbuka sesingkat apa pun. Kuota Supabase sama untuk kedua cara; yang
+  ditambah cuma kiriman Vercel (±150 KB per gambar). `cek:gambar-cfit`
+  menolak `redirect`/`object/sign` di ketiga route gambar.
+- **`Cache-Control: private, max-age=3600`** (dulu `no-store`, keputusan HRD
+  27 Oktober 2026) — browser orang itu SENDIRI boleh menyimpannya sejam, supaya
+  Perbesar dan kembali ke soal tidak mengunduh ulang dari Supabase. Tetap
+  `private`: cache bersama berarti membagikan izinnya. Akibat yang diterima:
+  kandidat yang sedang mengerjakan bisa melihat versi lama sampai sejam setelah
+  diganti — isinya soal yang sama. Route per versi (`…/cfit/gambar/[id]`)
+  `immutable`, karena isi satu id tidak pernah berubah.
+- **Hitungan kuota** (Supabase Pro, ±250 GB kiriman/bulan): 50 gambar ×
+  ±150 KB ≈ 7,5 MB per kandidat; 500 kandidat ≈ 3,7 GB sebulan. Karena itu
+  pengganti dibatasi **4 MB** dan **6.000 px** — ketajaman yang tidak terlihat
+  di layar tetap dikirim ke setiap kandidat.
+- **Unggah ke bucket DULU, baru transaksi database** (`gantiGambarCfit()` di
+  `cfit-gambar-simpan.ts`, satu-satunya jalan tulis). Kebalikannya bisa
+  meninggalkan baris BERLAKU yang menunjuk berkas yang tidak ada — soal kosong
+  di tengah tes. Yang tertinggal kalau database gagal cuma berkas tak dirujuk.
+- **Bank dipilih dari kode test pada attempt, di server** (`bankDariKode()`),
+  untuk route kandidat — sama seperti dulu. Route HRD boleh menerima
+  `?bank=contoh` karena HRD memang berhak atas kedua bank.
+
+`unduhGambar()` mengulang sekali dengan batas 5 detik. Ketergantungan pada
+Supabase bukan hal baru: jawaban kandidat juga tersimpan di sana.
+
+#### Mengganti gambar
+
+Jendela "Ganti gambar": pratinjau lama & baru berdampingan, centang wajib
+"isi gambar pengganti adalah soal yang SAMA", alasan wajib (`periksaAlasan()`
+dari H5). `periksaGambarBaru()` (`cfit-gambar-aturan.ts`, murni) dipakai layar
+DAN route: JPEG saja, lebar **≥ 1.500 px** (`LEBAR_MIN_GANTI` — angka yang SAMA
+dengan butir Kelengkapan), ≤ 6.000 px, ≤ 4 MB; bentuk yang bergeser > 5% dari
+gambar lama = **peringatan**, bukan penolakan — program tidak bisa memastikan
+isinya, orangnya yang menyatakan. Berkas yang sidiknya sama dengan yang berlaku
+ditolak. Dua penggantian bersamaan ditolak lewat `dariGambarId` + syarat "masih
+berlaku" di dalam transaksi + indeks parsial (409).
+
+**Soal yang belum dipindah ke bucket tidak bisa diganti** (409) — janji "gambar
+lama tetap tersimpan" tidak boleh bergantung pada berkas repo.
+
+Setiap penggantian ditulis ke `catatan_pengaturan` jenis `GAMBAR_CFIT` dalam
+transaksi yang sama. Belum ada tombol "pulihkan versi lama".
+
+#### Pemindahan & DUA deploy
+
+1. **Deploy 1 (sekarang)**: route membaca bucket; soal tanpa baris, atau
+   Supabase yang gagal, **jatuh ke berkas repo**. Karena itu folder-folder
+   repo MASIH disebut di `outputFileTracingIncludes` untuk kelima jalur
+   (`/api/candidate/…/gambar`, `/api/hrd/cfit/gambar`,
+   `/api/hrd/psikotes/cfit/gambar/[id]`, `/hrd/psikotes/cfit`, `/hrd/psikotes`).
+2. `npm run cfit:pindah-gambar` (rencana) lalu `-- --tulis` — SEKALI JALAN:
+   bucket dibuat privat kalau belum ada (skrip menolak bucket publik), tiap
+   berkas diunggah, **diunduh balik dan dicocokkan sidiknya**, baru barisnya
+   ditulis. Aman diulang.
+3. `npm run periksa:gambar-cfit` (BACA saja) harus bersih di produksi: bucket
+   privat, tepat satu berlaku per soal aktif kedua bank, terunduh, sidik &
+   lebar cocok. Juga menyebut berapa yang sudah diganti lewat layar.
+4. **Deploy 2**, hanya setelah langkah 3 bersih dan Simulasi "sama persis"
+   menampilkan seluruh gambarnya: buang cadangan disk di `bacaGambarCfit()` /
+   `bacaGambarVersi()` / `lebarGambarCfit()` dan kelima baris tracing.
+
+`prisma/data/cfit/` dan `cfit-contoh/` **tetap di repo sebagai ARSIP berkas
+asal** (keputusan HRD) — dibaca importer dan skrip pindah, tidak dilayani ke
+siapa pun setelah Deploy 2. Berbeda dari arsip setelah diganti lewat layar itu
+wajar, bukan kerusakan. Soal contoh BARU (import:cfit-contoh) perlu
+`cfit:pindah-gambar` lagi sesudahnya.
 
 ### Progress rekrutmen: tab mengikuti urutan proses (22 Agustus 2026)
 

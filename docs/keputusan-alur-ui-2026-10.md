@@ -434,6 +434,21 @@ diselaraskan dengan keputusan Tahap H4, 25 Okt 2026.)
 - **CFIT** (50 soal, 4 bagian): sekarang hanya **mengganti gambar** dengan pindaian lebih
   tajam tanpa mengubah soal, kunci, maupun norma; kunci tersembunyi kecuali dibuka
   (pembukaan dicatat). **Menambah soal ditunda** — butuh tabel IQ baru dari psikolog.
+  - **Dibangun Tahap H6 (27 Okt 2026)** — halaman `/hrd/psikotes/cfit` (bank asli 4 bagian
+    + soal contoh Simulasi). Yang ditetapkan saat membangunnya:
+    - Semua HRD melihat gambar soal; **membuka kunci dan mengganti gambar hanya admin
+      untuk sekarang** — HRD biasa dibolehkan mengganti gambar di tahap berikutnya.
+    - Gambar pindah ke bucket **privat** Supabase `soal-cfit` (terpisah dari bucket
+      video), **dialirkan lewat route**, tidak lewat tautan tertanda. Browser orangnya
+      sendiri boleh menyimpan gambar sejam (`private, max-age=3600`, dulu `no-store`)
+      supaya Perbesar dan kembali ke soal tidak memakan kuota Supabase lagi.
+    - Pengganti: JPEG, lebar ≥ 1.500 px, ≤ 4 MB; konfirmasi "soal yang sama" + alasan
+      wajib; gambar lama tetap tersimpan; dicatat siapa, kapan, alasannya.
+    - Folder gambar di repo tetap ada sebagai **arsip**, tidak dilayani ke siapa pun
+      setelah pemindahan selesai.
+    - Selisih dengan mockup: semua soal satu bagian ditampilkan (bukan "+8 lainnya");
+      tombol "pulihkan versi lama" belum ada; label "versi 1" tetap
+      `TestDefinition.version`, karena mengganti gambar bukan versi bank soal baru.
 - **Video instruksi**: enam tautan YouTube disimpan di database, berlaku tanpa deploy;
   tautan Google Drive ditolak.
 - **Dibangun Tahap H4 (25 Okt 2026)** — tab Tes, Kelengkapan, Video, dan izin. Selisih

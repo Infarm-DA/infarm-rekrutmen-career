@@ -59,9 +59,14 @@ const nextConfig = {
      * yang membuka tesnya dan menemukan kotak kosong.
      */
     outputFileTracingIncludes: {
-      // Dua folder gambar: soal aslinya, dan soal CONTOH yang dipakai halaman
-      // Simulasi psikotes. Keduanya dilayani route yang sama — yang memilih
-      // foldernya kode test pada attempt-nya, dibaca di server.
+      // GAMBAR SOAL CFIT — SEMENTARA, Deploy 1 Tahap H6 (27 Oktober 2026).
+      //
+      // Gambarnya sekarang dilayani dari bucket PRIVAT Supabase `soal-cfit`
+      // (`src/lib/cfit-gambar.ts`). Berkas repo di bawah ini hanya CADANGAN
+      // selama pemindahan: soal yang belum punya baris di bucket, atau Supabase
+      // yang tidak menjawab. Kelima baris cfit di sini DIBUANG di Deploy 2,
+      // HANYA setelah `npm run periksa:gambar-cfit` bersih di produksi dan
+      // Simulasi "sama persis" menampilkan seluruh gambarnya.
       '/api/candidate/[token]/attempt/[attemptId]/gambar/[nomor]': [
         './prisma/data/cfit/**',
         './prisma/data/cfit-contoh/**',
@@ -69,10 +74,11 @@ const nextConfig = {
       // Video instruksi TIDAK disertakan lagi (14 September 2026): pindah ke
       // Supabase Storage, dan route videonya cuma mengarahkan ke sana. Lihat
       // `src/lib/video-instruksi.ts`.
-      '/api/hrd/cfit/gambar/[nomor]': ['./prisma/data/cfit/**'],
-      // Psikotes → Tes membaca LEBAR tiap gambar soal untuk panel Kelengkapan
-      // (Tahap H4). Tanpa baris ini produksi membaca nol berkas, dan panelnya
-      // berbunyi "tidak terbaca" alih-alih ±740 piksel.
+      '/api/hrd/cfit/gambar/[nomor]': ['./prisma/data/cfit/**', './prisma/data/cfit-contoh/**'],
+      '/api/hrd/psikotes/cfit/gambar/[id]': ['./prisma/data/cfit/**', './prisma/data/cfit-contoh/**'],
+      // Bank soal & panel Kelengkapan membaca lebar berkas repo untuk soal yang
+      // belum punya baris di bucket.
+      '/hrd/psikotes/cfit': ['./prisma/data/cfit/**', './prisma/data/cfit-contoh/**'],
       '/hrd/psikotes': ['./prisma/data/cfit/**'],
       // Psikotes → Norma membandingkan sidik versi berlaku dengan berkas norma di
       // repo (Tahap H5). Tanpa baris ini produksi tidak bisa membacanya, dan

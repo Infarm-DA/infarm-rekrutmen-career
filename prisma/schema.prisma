@@ -1683,6 +1683,7 @@ model TestDefinition {
   profiles     ProfileReference[]
   dimensions   DimensionReference[]
   positions    PositionTest[]
+  gambarCfit   GambarSoalCfit[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -2728,4 +2729,49 @@ model CatatanPengaturan {
   @@index([jenis, sasaran, createdAt])
   @@index([createdAt])
   @@map("catatan_pengaturan")
+}
+
+/// Satu VERSI gambar soal CFIT (Tahap H6, 27 Oktober 2026) — berkasnya di bucket
+/// PRIVAT Supabase Storage `soal-cfit`, bukan di repo maupun `public/`.
+///
+/// Mengganti gambar (pindaian lebih tajam) membuat baris BARU; yang lama tetap
+/// tersimpan beserta berkasnya — `berlaku` dipindah, bukan ditimpa. Soal, kunci,
+/// dan norma tidak ikut berubah, jadi `TestDefinition.version` tetap.
+///
+/// Tepat SATU baris berlaku per soal, dijaga indeks unik parsial di migrasinya
+/// (Prisma tidak bisa menyatakannya) — bukan pemeriksaan aplikasi yang dua
+/// unggahan bersamaan bisa sama-sama lolos.
+///
+/// Dirujuk lewat `testDefinitionId` + `itemNumber`, bukan id `TestItem`: baris
+/// soal dibuat ulang importer, gambarnya tidak.
+model GambarSoalCfit {
+  id String @id
+
+  testDefinitionId String         @map("test_definition_id")
+  testDefinition   TestDefinition @relation(fields: [testDefinitionId], references: [id], onDelete: Restrict)
+  itemNumber       Int            @map("item_number")
+
+  /// Jalur di bucket, mis. `asli/14/<id>.jpg`. Tidak pernah ditimpa, dan tidak
+  /// memuat huruf kunci apa pun.
+  letak  String @unique
+  lebar  Int
+  tinggi Int
+  /// Ukuran berkas, byte.
+  ukuran Int
+  /// SHA-256 isi berkas (hex).
+  sidik  String
+
+  berlaku Boolean @default(false)
+
+  /// `BERKAS_REPO` (dipindah `npm run cfit:pindah-gambar`) atau `GANTI` (layar).
+  asal         String
+  alasan       String?
+  /// Kosong = lewat terminal.
+  dibuatOlehId String? @map("dibuat_oleh_id")
+  dariGambarId String? @map("dari_gambar_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([testDefinitionId, itemNumber, createdAt])
+  @@map("gambar_soal_cfit")
 }

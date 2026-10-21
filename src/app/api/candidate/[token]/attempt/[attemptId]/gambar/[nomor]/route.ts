@@ -2,14 +2,14 @@ import { NextResponse } from 'next/server';
 import { TestType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { resolveCandidateSession } from '@/lib/candidate-session';
-import { bacaGambarCfit, HEADER_GAMBAR_CFIT } from '@/lib/cfit-gambar';
-import { KODE_CONTOH } from '@/lib/simulasi-soal';
+import { bacaGambarCfit, bankDariKode, HEADER_GAMBAR_CFIT } from '@/lib/cfit-gambar';
 
 /**
  * Pelayan gambar soal CFIT untuk KANDIDAT.
  *
- * Wajib runtime Node: berkasnya dibaca dari disk, dan Edge tidak punya akses
- * berkas.
+ * Wajib runtime Node: berkasnya diunduh dari bucket privat lalu DIALIRKAN
+ * (Tahap H6), dengan cadangan berkas repo selama Deploy 1 — Edge tidak punya
+ * akses berkas.
  */
 export const runtime = 'nodejs';
 
@@ -77,9 +77,9 @@ export async function GET(
    * dan justru soal asli itulah yang tidak boleh terlihat di luar pengerjaan
    * kandidat.
    */
-  const sumber = KODE_CONTOH.includes(attempt.testDefinition.code) ? 'CONTOH' : 'ASLI';
+  const sumber = bankDariKode(attempt.testDefinition.code);
 
-  const gambar = await bacaGambarCfit(nomor, sumber);
+  const gambar = await bacaGambarCfit(attempt.testDefinitionId, nomor, sumber);
   if (!gambar) {
     return NextResponse.json({ message: 'Gambar soal tidak ditemukan.' }, { status: 404 });
   }

@@ -1,6 +1,7 @@
 import catatanTangan from '../../prisma/data/kelengkapan-psikotes.json';
 import { KUNCI_VIDEO, videoBolehUntuk, type KunciVideo, type TesUntukVideo } from './video-instruksi';
 import { idYoutubeDari } from './video-youtube';
+import { LEBAR_MIN_GANTI } from './cfit-gambar-aturan';
 
 /**
  * Panel Kelengkapan di Psikotes → Tes (Tahap H4, 25 Oktober 2026): hal yang
@@ -27,7 +28,7 @@ import { idYoutubeDari } from './video-youtube';
  */
 
 /** Lebar minimal gambar soal CFIT — sasaran pindaian ulang (mockup PS-Tes). */
-export const LEBAR_MIN_GAMBAR_CFIT = 1500;
+export const LEBAR_MIN_GAMBAR_CFIT = LEBAR_MIN_GANTI;
 
 export type ButirKelengkapan = {
   /** Kode test yang bersangkutan; `null` = berlaku umum. */
