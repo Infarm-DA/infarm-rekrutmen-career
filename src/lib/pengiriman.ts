@@ -1,9 +1,11 @@
 import { JenisSurat, StatusKirim } from '@prisma/client';
 import { prisma } from './prisma';
-import { env } from './env';
+import { env, readSmtpEnv } from './env';
 import {
+  type HasilJadwal,
   type HasilKirim,
   kirimJadwalInterview,
+  penerimaInternalInterview,
   kirimPenolakan,
   kirimTautanScreening,
   kirimUndanganTest,
@@ -102,6 +104,49 @@ export async function catatKirim(args: {
     });
   } catch (error) {
     console.error('[pengiriman] gagal mencatat hasil kirim:', error);
+  }
+}
+
+/**
+ * Mencatat surat internal jadwal interview, SATU BARIS PER PENERIMA (H7c,
+ * temuan P12) — kuncinya `JADWAL_INTERVIEW_INTERNAL:<sesi>:<email>`, jadi
+ * "Kirim ulang" satu baris hanya mengirim ke alamat itu.
+ *
+ * Baris LAMA berkunci sesi saja (sebelum 21 Oktober 2026, satu pesan untuk
+ * semua tamu) ikut diperbarui dengan hasil gabungannya kalau masih ada —
+ * kalau tidak, baris gagal lama tertinggal di "Surat belum terkirim" padahal
+ * jadwalnya sudah terkirim ulang ke semua orang.
+ */
+export async function catatInternalInterview(
+  sessionId: string,
+  hasil: HasilJadwal,
+  /** False = yang dikirim cuma sebagian tamu; baris lama gabungan tidak disentuh. */
+  perbaruiBarisLama = true,
+): Promise<void> {
+  for (const p of hasil.internalPer) {
+    await catatKirim({
+      jenis: JenisSurat.JADWAL_INTERVIEW_INTERNAL,
+      sasaranId: `${sessionId}:${p.ke}`,
+      tujuan: p.ke,
+      hasil: p.hasil,
+      testSessionId: sessionId,
+    });
+  }
+  if (!hasil.internal || !perbaruiBarisLama) return;
+  const lama = await prisma.mailDelivery
+    .findUnique({
+      where: { kunci: `${JenisSurat.JADWAL_INTERVIEW_INTERNAL}:${sessionId}` },
+      select: { id: true, tujuan: true },
+    })
+    .catch(() => null);
+  if (lama) {
+    await catatKirim({
+      jenis: JenisSurat.JADWAL_INTERVIEW_INTERNAL,
+      sasaranId: sessionId,
+      tujuan: lama.tujuan,
+      hasil: hasil.internal,
+      testSessionId: sessionId,
+    });
   }
 }
 
@@ -380,10 +425,14 @@ export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
       const keKandidat = emailKandidat(sesi);
       const internal = baris.jenis === JenisSurat.JADWAL_INTERVIEW_INTERNAL;
 
-      // Undangan disusun ulang UTUH — kandidat dan pihak internal sekaligus —
-      // walau yang gagal hanya salah satunya. Mengirim sebagian akan membuat
-      // daftar peserta di berkas kalendernya berbeda antar penerima, dan
-      // jawaban "Ya/Tidak" berhenti terbaca oleh sebagian orang.
+      // Yang dikirim ulang HANYA surat milik baris yang diklik (H7c): baris
+      // kandidat → surat kandidat; baris internal → alamat baris itu saja
+      // (baris lama berisi semua tamu → semua tamu, satu pesan per penerima).
+      // Dulu keduanya selalu disusun ulang, jadi kandidat menerima undangan
+      // dobel setiap kali surat pewawancara yang gagal dikirim ulang. Berkas
+      // kalendernya tetap SAMA — peserta disusun dari seluruh daftar tamu oleh
+      // `penerimaInternalInterview()`, penyusun yang sama dengan pengiriman
+      // pertama — jadi daftar peserta tidak berbeda antar penerima.
       /**
        * Sesi TANPA TES (langsung dari Lolos CV, 22 September 2026) mengabari
        * kandidatnya lewat WhatsApp; email kandidat hanya ikut kalau dulu memang
@@ -400,9 +449,9 @@ export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
       // nama & nomor kandidat tanpa psikotes dibaca dari lamaran sesinya.
       const lamaranSesi = await prisma.application.findFirst({
         where: { testSessionId: sesi.id },
-        select: { applicantName: true, applicantEmail: true, phone: true },
+        select: { applicantName: true, applicantEmail: true, phone: true, positionApplied: true },
       });
-      if (!keKandidat && kirimKeKandidat) {
+      if (!internal && !keKandidat && kirimKeKandidat) {
         throw new PengirimanError('Kandidat tidak punya alamat email.');
       }
 
@@ -441,18 +490,32 @@ export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
       });
       const formKirim = barisForm ? await tautanUntukKirimUlang(barisForm.id) : null;
 
+      const ke = keKandidat ?? lamaranSesi?.applicantEmail ?? '';
+      const tembusan = penerimaInternalInterview(sesi.interviewGuests, readSmtpEnv()?.SMTP_FROM_EMAIL, ke);
+      // Baris internal berformat baru menyimpan SATU alamat (kunci
+      // `…:<sesi>:<email>`); baris lama menyimpan seluruh tamu.
+      const satuAlamat =
+        internal && sasaranDariKunci(baris.jenis, baris.kunci) !== sesi.id ? baris.tujuan.toLowerCase().trim() : null;
+      if (internal && tembusan.length === 0) {
+        throw new PengirimanError('Tidak ada penerima internal untuk undangan ini.');
+      }
+
       const hasilPenuh = await kirimJadwalInterview({
-        ke: keKandidat ?? lamaranSesi?.applicantEmail ?? '',
+        ke,
         kirimKeKandidat,
+        kirimSuratKandidat: !internal,
+        kirimInternal: internal,
+        internalKe: satuAlamat ? [satuAlamat] : undefined,
         nama: sesi.candidate?.fullName ?? lamaranSesi?.applicantName ?? null,
         telepon: sesi.candidate?.phone ?? lamaranSesi?.phone ?? null,
-        tembusan: sesi.interviewGuests,
+        tembusan: satuAlamat && !tembusan.includes(satuAlamat) ? [...tembusan, satuAlamat] : tembusan,
         mulai: sesi.interviewAt,
         menit: sesi.interviewMinutes,
         lokasi: sesi.interviewLocation,
         pewawancara: sesi.interviewHost,
         catatan: sesi.interviewNote,
-        posisi: sesi.candidate?.positionApplied ?? null,
+        // Nama lowongan, bukan ketikan pelamar (H7c, temuan P11).
+        posisi: sebutanPosisi(sesi.position, sesi.candidate?.positionApplied ?? lamaranSesi?.positionApplied ?? null).teks,
         tautanSesi: jumlahTes > 0 ? `${env.APP_BASE_URL}/hrd/sessions/${sesi.id}` : null,
         tautanForm: formKirim?.link ?? null,
         formSampai: formKirim?.berlakuSampai ?? null,
@@ -470,19 +533,9 @@ export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
           testSessionId: sesi.id,
         });
       }
-      if (hasilPenuh.internal && sesi.interviewGuests.length > 0) {
-        await catatKirim({
-          jenis: JenisSurat.JADWAL_INTERVIEW_INTERNAL,
-          sasaranId: sesi.id,
-          tujuan: sesi.interviewGuests.join(', '),
-          hasil: hasilPenuh.internal,
-          testSessionId: sesi.id,
-        });
-      }
+      if (internal) await catatInternalInterview(sesi.id, hasilPenuh, satuAlamat === null);
 
-      const hasil = internal
-        ? (hasilPenuh.internal ?? hasilPenuh.kandidat)
-        : (hasilPenuh.kandidat ?? hasilPenuh.internal);
+      const hasil = internal ? hasilPenuh.internal : hasilPenuh.kandidat;
       if (!hasil) throw new PengirimanError('Tidak ada penerima untuk undangan ini.');
       return { hasil, catatan: pesanUmum(hasil, baris.tujuan) };
     }

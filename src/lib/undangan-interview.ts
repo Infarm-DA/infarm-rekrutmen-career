@@ -1,8 +1,9 @@
 import { JenisSurat, JenisTautan } from '@prisma/client';
 import { prisma } from './prisma';
 import { env, readSmtpEnv } from './env';
-import { kirimJadwalInterview } from './mailer';
-import { catatKirim } from './pengiriman';
+import { kirimJadwalInterview, penerimaInternalInterview } from './mailer';
+import { catatKirim, catatInternalInterview } from './pengiriman';
+import { sebutanPosisi } from './lowongan';
 import { terbitkanTautan } from './screening-link';
 import { emailKandidat } from './profil-kandidat';
 
@@ -77,6 +78,9 @@ export async function kirimUndanganInterview(args: {
       interviewRevision: true,
       invitedEmail: true,
       _count: { select: { attempts: true } },
+      // Nama LOWONGAN, bukan ketikan pelamar (H7c, temuan P11). Select sempit:
+      // berkas ini dipindai `cek:lowongan` — anggaran tidak boleh termuat.
+      position: { select: { name: true, jabatan: true, posisi: true } },
       candidate: { select: { fullName: true, email: true, phone: true, positionApplied: true } },
       applications: {
         select: {
@@ -181,15 +185,9 @@ export async function kirimUndanganInterview(args: {
    * jadwalnya di kalender adalah kandidat.
    */
   const smtp = readSmtpEnv();
-  const tembusan = Array.from(
-    new Set(
-      [...sesi.interviewGuests, smtp?.SMTP_FROM_EMAIL ?? null]
-        .filter((v): v is string => Boolean(v))
-        .map((v) => v.toLowerCase().trim())
-        // Kandidat sudah menerima suratnya sendiri; jangan sampai dobel.
-        .filter((v) => v !== (ke ?? '').toLowerCase()),
-    ),
-  );
+  // Kandidat sudah menerima suratnya sendiri; jangan sampai dobel. Penyusunnya
+  // satu dengan "Kirim ulang" (`pengiriman.ts`).
+  const tembusan = penerimaInternalInterview(sesi.interviewGuests, smtp?.SMTP_FROM_EMAIL, ke);
 
   // Tanpa kandidat dan tanpa penerima internal tidak ada yang bisa dikirimi.
   if (!keKandidat && tembusan.length === 0) {
@@ -214,7 +212,12 @@ export async function kirimUndanganInterview(args: {
     lokasi: sesi.interviewLocation,
     pewawancara: sesi.interviewHost,
     catatan: sesi.interviewNote,
-    posisi: sesi.candidate?.positionApplied ?? sesi.applications[0]?.positionApplied ?? null,
+    // Sebutan yang sama dengan kolom Posisi di layar: nama lowongan kalau
+    // sudah dipetakan, ketikan pelamar kalau belum (H7c, temuan P11).
+    posisi: sebutanPosisi(
+      sesi.position,
+      sesi.candidate?.positionApplied ?? sesi.applications[0]?.positionApplied ?? null,
+    ).teks,
     // Tautan "hasil tes kandidat" tidak berarti apa-apa untuk sesi tanpa tes.
     tautanSesi: tanpaTes ? null : `${env.APP_BASE_URL}/hrd/sessions/${args.sessionId}`,
     tautanForm: formTautan,
@@ -243,15 +246,7 @@ export async function kirimUndanganInterview(args: {
       testSessionId: args.sessionId,
     });
   }
-  if (hasil.internal) {
-    await catatKirim({
-      jenis: JenisSurat.JADWAL_INTERVIEW_INTERNAL,
-      sasaranId: args.sessionId,
-      tujuan: tembusan.join(', '),
-      hasil: hasil.internal,
-      testSessionId: args.sessionId,
-    });
-  }
+  await catatInternalInterview(args.sessionId, hasil);
 
   catatan +=
     ' ' +
@@ -276,3 +271,4 @@ export async function kirimUndanganInterview(args: {
     emailInternal: hasil.internal,
   };
 }
+

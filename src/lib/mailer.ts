@@ -351,9 +351,41 @@ export type HasilJadwal = {
    * kandidat dikabari HRD lewat WhatsApp (22 September 2026).
    */
   kandidat: HasilKirim | null;
-  /** Surat pemberitahuan internal. null = tidak ada penerima internal. */
+  /**
+   * Surat pemberitahuan internal, DIGABUNG: terkirim hanya kalau seluruh
+   * penerimanya terkirim. null = tidak ada penerima internal.
+   */
   internal: HasilKirim | null;
+  /**
+   * Hasil per penerima internal (H7c, temuan P12) — satu pesan satu penerima,
+   * jadi tiap alamat punya hasilnya sendiri dan dicatat per baris.
+   */
+  internalPer: { ke: string; hasil: HasilKirim }[];
 };
+
+/**
+ * Penerima surat internal jadwal interview: tamu yang tercatat + alamat
+ * pengirim aplikasi, huruf kecil, tanpa kembar, tanpa alamat kandidat.
+ *
+ * SATU penyusun untuk pengiriman pertama dan "Kirim ulang" (H7c). Dulu kirim
+ * ulang memakai `interviewGuests` apa adanya, jadi peserta berkas kalendernya
+ * berbeda dari pengiriman pertama.
+ */
+export function penerimaInternalInterview(
+  tamu: readonly string[],
+  alamatPengirim: string | null | undefined,
+  emailKandidat: string | null | undefined,
+): string[] {
+  const kandidat = (emailKandidat ?? '').toLowerCase().trim();
+  return Array.from(
+    new Set(
+      [...tamu, alamatPengirim ?? null]
+        .filter((v): v is string => Boolean(v))
+        .map((v) => v.toLowerCase().trim())
+        .filter((v) => v !== '' && v !== kandidat),
+    ),
+  );
+}
 
 /**
  * Jadwal interview: DUA surat berbeda, dan berkas kalender HANYA untuk internal.
@@ -413,6 +445,21 @@ export async function kirimJadwalInterview(args: {
   /** True kalau ini jadwal yang diperbarui, bukan yang pertama. */
   perubahan: boolean;
   /**
+   * Penerima internal yang BENAR-BENAR dikirimi kali ini (H7c) — bagian dari
+   * `tembusan`. Kosong/tidak disebut = semuanya. Dipakai "Kirim ulang" satu
+   * baris: peserta berkas kalendernya tetap seluruh `tembusan`, yang dikirimi
+   * cuma alamat baris itu.
+   */
+  internalKe?: string[];
+  /** False = surat internal tidak dikirim kali ini ("Kirim ulang" baris kandidat). */
+  kirimInternal?: boolean;
+  /**
+   * False = surat KANDIDAT tidak dikirim kali ini ("Kirim ulang" baris
+   * internal), tanpa mengubah bunyi surat internalnya — beda dari
+   * `kirimKeKandidat`, yang berarti kandidat memang dikabari lewat WhatsApp.
+   */
+  kirimSuratKandidat?: boolean;
+  /**
    * False = kandidat TIDAK dikirimi email; ia dikabari HRD lewat WhatsApp
    * (22 September 2026, jalur langsung-ke-interview). `ke` tetap dipakai untuk
    * menyebut alamatnya di surat internal. Kandidat juga tidak dicantumkan
@@ -421,6 +468,12 @@ export async function kirimJadwalInterview(args: {
   kirimKeKandidat?: boolean;
 }): Promise<HasilJadwal> {
   const keKandidat = args.kirimKeKandidat !== false;
+  const tujuanInternal =
+    args.kirimInternal === false
+      ? []
+      : args.internalKe && args.internalKe.length > 0
+        ? args.internalKe
+        : args.tembusan;
   const smtp = readSmtpEnv();
   if (!smtp) {
     const belum: HasilKirim = {
@@ -429,8 +482,9 @@ export async function kirimJadwalInterview(args: {
       alasan: 'Pengaturan pengiriman email (SMTP_*) belum diisi.',
     };
     return {
-      kandidat: keKandidat ? belum : null,
-      internal: args.tembusan.length ? belum : null,
+      kandidat: keKandidat && args.kirimSuratKandidat !== false ? belum : null,
+      internal: tujuanInternal.length ? belum : null,
+      internalPer: tujuanInternal.map((ke) => ({ ke, hasil: belum })),
     };
   }
 
@@ -495,7 +549,7 @@ export async function kirimJadwalInterview(args: {
     ...(args.lokasi ? [`Tempat: ${args.lokasi}`] : []),
   ];
 
-  const kandidat = !keKandidat ? null : await kirim({
+  const kandidat = !keKandidat || args.kirimSuratKandidat === false ? null : await kirim({
     ke: args.ke,
     perihal: args.perubahan
       ? 'Perubahan Jadwal Interview — Infarm'
@@ -540,7 +594,7 @@ export async function kirimJadwalInterview(args: {
     ].join('\n'),
   });
 
-  if (args.tembusan.length === 0) return { kandidat, internal: null };
+  if (tujuanInternal.length === 0) return { kandidat, internal: null, internalPer: [] };
 
   // ---- Surat 2: untuk pewawancara & HRD ----
 
@@ -557,9 +611,14 @@ export async function kirimJadwalInterview(args: {
     ...(args.pewawancara ? [`Pewawancara: ${args.pewawancara}`] : []),
   ];
 
-  const internal = await kirim({
-    // Semua penerima internal sederajat, jadi tidak ada yang jadi tembusan.
-    ke: args.tembusan.join(', '),
+  // SATU PESAN SATU PENERIMA (H7c, temuan P12). Hosting membatasi 20 penerima
+  // per pesan, dan daftar tamu bisa memuat seluruh user lowongan (sampai 30)
+  // ditambah alamat HRD — satu pesan berisi semuanya ditolak server tepat di
+  // lowongan yang paling ramai. Berkas kalendernya tetap SAMA untuk semua:
+  // peserta acara bukan penerima amplop, jadi kalender semua orang tetap
+  // menunjuk satu acara. Dikirim berurutan, bukan bersamaan — server email
+  // dipakai bersama sistem Infarm lain.
+  const suratInternal = {
     perihal: args.perubahan
       ? `Perubahan jadwal interview: ${namaKandidat}`
       : `Jadwal interview: ${namaKandidat}`,
@@ -592,9 +651,29 @@ export async function kirimJadwalInterview(args: {
       'Apabila berhalangan, mohon segera kabari tim rekrutmen agar dijadwalkan ulang.',
     ].join('\n'),
     ics: lampiran,
-  });
+  };
+  const internalPer: { ke: string; hasil: HasilKirim }[] = [];
+  for (const ke of tujuanInternal) {
+    internalPer.push({ ke, hasil: await kirim({ ke, ...suratInternal }) });
+  }
 
-  return { kandidat, internal };
+  return { kandidat, internal: gabungHasil(internalPer), internalPer };
+}
+
+/** Terkirim hanya kalau semuanya terkirim; yang gagal disebut alamatnya. */
+function gabungHasil(per: { ke: string; hasil: HasilKirim }[]): HasilKirim | null {
+  if (per.length === 0) return null;
+  const gagal = per.filter((p) => !p.hasil.terkirim);
+  if (gagal.length === 0) return { terkirim: true };
+  const pertama = gagal[0].hasil as Extract<HasilKirim, { terkirim: false }>;
+  return {
+    terkirim: false,
+    sebab: pertama.sebab,
+    alasan:
+      gagal.length === per.length
+        ? pertama.alasan
+        : `${gagal.length} dari ${per.length} penerima gagal (${gagal.map((g) => g.ke).join(', ')}) — ${pertama.alasan}`,
+  };
 }
 
 /**
