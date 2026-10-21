@@ -19,6 +19,16 @@
 > setelah deploy itu. Sisanya (P2, P4–P6, P8, P10–P12, P15, P16, I2, I4–I9,
 > S4, S6–S9) masih terbuka.
 
+> **H7c (21 Oktober 2026) — lima butir ditutup:** peringatan dua HRD di
+> pop-up tindakan (butir 3 rencana H7), lencana "link baru belum dikirim"
+> (mencabut aturan sementara 8), pesan gagal tarik email tanpa keterangan kata
+> sandi, **P10 · P11 · P12** (alur interview), dan bersih-bersih (butir 7).
+> Satu migrasi, hanya menambah — `20261031120000_dua_hrd_link_baru` (tabel
+> `jendela_dibuka` ber-RLS + dua kolom nullable di `test_sessions`) —
+> **`npm run db:deploy` SEBELUM deploy**, lalu `cek:rls` dan `cek:konsistensi`.
+> Barisnya bertanda **selesai (H7c)**. Seluruh aturan sementara HRD (1–8) kini
+> tercabut — lihat "Aturan sementara HRD" di bawah.
+
 > **Dikunci `npm run uji:alur` (staging, 21 Oktober 2026)** — baris berikut
 > sekarang diuji ke database sungguhan, bukan cuma dibaca dari kode (skenario
 > di `uji/alur/`): §1 pemetaan → tab untuk lowongan A–G; gerbang psikotes tanpa
@@ -27,9 +37,11 @@
 > tes (link lama mati, tes yang disentuh menahan); §4 lowongan ditutup; P3 tes
 > dimatikan; P7 mode WA bersoal tanpa template; §7 norma baru + hitung ulang
 > rentang dengan/tanpa memperbarui hasil terkirim; audit izin (aksi admin via
-> API); peringatan dua HRD (`diubahPada`). **P2, P6, P10** dikunci pada
+> API); peringatan dua HRD (`diubahPada`). **P2, P6** dikunci pada
 > perilaku sekarang dan dilaporkan "TEMUAN DIKETAHUI" — ujinya gagal begitu
-> perilakunya berubah, jadi harapannya diganti bersama perbaikannya.
+> perilakunya berubah, jadi harapannya diganti bersama perbaikannya. P10
+> dikunci sebagai perilaku yang BENAR sejak H7c (skenario ditulis ulang; belum
+> dijalankan ulang ke staging).
 
 > **P17 (baru, ditemukan uji alur ke staging 21 Oktober 2026) — penjaga dua
 > HRD tidak atomik. TIDAK dijaga.** `api/hrd/lowongan/[id]/route.ts`
@@ -41,6 +53,26 @@
 > satu permintaan: milidetik di Vercel, berdetik-detik dari laptop ke Supabase.
 > Perbaikan yang wajar: `updateMany({ where: { id, updatedAt: diubahPada } })`
 > dan 409 kalau `count === 0`. Tidak dikunci uji — hasilnya bergantung waktu.
+
+## Aturan sementara HRD
+
+Diberikan ke HRD saat launch (21–22 Oktober 2026) sebagai pengganti penjaga
+yang belum ada di kode. Disalin dari chat supaya tidak hanya tersimpan di sana.
+"P1" = paket perbaikan pertama (H7b), "P2" = paket kedua (H7c).
+
+| No | Aturan sementara | Dicabut oleh |
+|---|---|---|
+| 1 | Kirim WA satu per satu; kalau pakai antrean, F5 tiap selesai satu antrean, tunggu "Siapkan pesan" selesai, jangan tolak/sesuaikan tes selagi antrean terbuka | P1 butir 2 (H7b-2: S1·S1b·S2·S3·I3) |
+| 2 | Jangan menutup jendela kirim selagi angka kemajuan berjalan | P1 butir 6 (H7b-6: S5) |
+| 3 | Buat template prescreening dulu sebelum meloloskan kandidat ke lowongan mode WhatsApp | P1 butir 4 (H7b-4: P7) |
+| 4 | Jangan mematikan tes yang dipakai paket lowongan | P1 butir 3 (H7b-3: P3·P13·P14) |
+| 5 | Jangan memakai tombol "Buat link tes" di tab Cadangan | P1 butir 5 (H7b-5: P9) |
+| 6 | Jangan menonaktifkan user peminta | P1 butir 1 (H7b-1: P1) |
+| 7 | Jangan menekan "Hitung ulang" di halaman hasil tes | P1 butir 7 (H7b-7: I1) |
+| 8 | Setelah Sesuaikan tes, selalu kirim link barunya saat itu juga | P2 butir 2 (H7c: lencana "link baru belum dikirim") |
+
+Setiap aturan baru berlaku dicabut **setelah** migrasinya dipasang dan kodenya
+ter-deploy — bukan saat commit.
 
 ## Ringkasan untuk keputusan launch
 
@@ -110,6 +142,7 @@ Kode temuan (**P1**, **I2**, **S3**, …) dipakai di ringkasan akhir dan di
 | Paket berubah, link sudah terbit | attempt dibekukan saat `createTestSession()` | struktur data | dijaga |
 | Peringatan "N link sudah terbit" sebelum simpan | `sesiBerjalanLowongan()` `lowongan-berjalan.ts` di Rincian | **hanya layar** — route `PAKET` tidak memintanya | hanya layar (disengaja: peringatan, bukan kunci) |
 | "Sesuaikan tes" | link baru, tes yang disentuh tidak dibuang | `sesuaikanTesDenganLowongan()` `sessions.ts`, `rencanaSesuaikanTes()` `sesi-buka.ts` (`cek:sesi`), `updateMany where tokenId` + `sidik` | dijaga |
+| Link baru sesudah "Sesuaikan tes" belum dikirim (jendela kirim ditutup) | ~~hanya kabar merah sesaat; sesudah muat ulang kandidat terbaca "menunggu" padahal memegang link mati (aturan sementara 8)~~ → **selesai (H7c)**: `test_sessions.link_baru_sejak` diisi di transaksi yang sama; keadaan `LINK_BARU_BELUM_DIKIRIM` (lencana merah, chip "Link baru belum dikirim", tombol utama "Kirim link baru"); dilepas `tandaiLinkBaruSampai()` hanya oleh email terkirim / WA dibuka bersidik link berlaku / kirim ulang undangan terkirim | `tahap.ts` (`cek:tahap`), `sessions.ts`, `kiriman.ts`, route `kiriman` & sesi | **selesai** |
 | **Tes di paket sedang DIMATIKAN** saat link dibuat dari paket | `terbitkanLinkTes()` `lamaran-aksi.ts:283` membuang tes mati **diam-diam** (`paket.filter(t => t.aktif)`); link terbit tanpa tes itu. Input lamaran menyebutnya (`TambahManual.tsx:685`), kartu lowongan menyebut "ada yang dimatikan" (`LowonganManager.tsx:788`), **jendela "Kirim link tes" di Progress rekrutmen tidak** → **selesai (H7b)**: satu aturan `tolakTesMati()` (`lowongan.ts`, `cek:lowongan`) MENOLAK link (409, menyebut tes & lowongannya) di `terbitkanLinkTes()`, `lamaran/manual` (sebelum lamaran dibuat; layar Input lamaran menahan Simpan), `SIAPKAN` jendela kirim (kandidat jadi "dilewati" beserta kalimatnya), dan Sesuaikan tes; mematikan tes yang dipakai lowongan masih dibuka ditegaskan menyebut lowongannya (`SaklarTes`), server menolak tanpa `sadarLowongan` | server + layar | **selesai** (**P3**) — `cek:konsistensi` §3 |
 
 ### 4. Lowongan ditutup / jenjang atau posisi diganti
@@ -156,13 +189,15 @@ Kode temuan (**P1**, **I2**, **S3**, …) dipakai di ringkasan akhir dan di
 | Kode | Kalau X | Yang terjadi | Status |
 |---|---|---|---|
 | **P9** | Tombol lama "Buat link tes" di tab **Cadangan** (`LamaranList.tsx:618,1657`), untuk yang statusnya bukan LINKED/ON_HOLD — mis. dicadangkan lewat keputusan prescreening (status tetap LOLOS_CV) | mengirim `positionApplied` dari kotak posisi (terisi ketikan/usulan subjek, `:1669`) + **tes pilihan tangan** (`testCodes: selected`, `:4083`). Di `terbitkanLinkTes()` `lamaran-aksi.ts:220-222` ketikan itu **menang atas `positionId` HRD** — kebalikan komentarnya sendiri di `:214-218`. Ketikan yang tidak cocok → `positionId` null → `paketTahapLowongan(null)` null → `bolehKirimPsikotes()` true (`tahap.ts:690`): **gerbang prescreening terlewati**, sesi tanpa lowongan. Ketikan yang cocok ke lowongan LAIN menimpa `application.positionId` (`:307`) | **selesai (H7b)** — tombol & panelnya DIBUANG (beserta prop/kueri yang hanya dipakainya); `terbitkanLinkTes()` tidak lagi menerima `positionApplied`, lowongan selalu dari lamarannya dan hanya MENGISI yang kosong; tanpa lowongan ditolak 409 (kecuali Input lamaran); "Batalkan cadangan" kini juga untuk cadangan keputusan prescreening (mengosongkan keputusannya → kembali ke Lolos CV) |
-| **P10** | Lowongan **menambah** tes teknis selagi kandidat sudah diputuskan lanjut interview (jadwal ada, hasil interview belum) | `tahap.ts:756-759` membaca `paket.ujian` LIVE tanpa memeriksa `interviewAt` → kandidat **mundur** dari Interview ke Tes teknis, dan tombol di sana bisa mengirim tautan ujian ke orang yang sudah dijadwalkan. `cek:tahap` hanya mengunci "tidak mundur ke Inbox/Lolos CV" | **TIDAK dijaga** |
-| **P11** | Undangan interview (surat & judul "Interview {posisi}") | memakai `candidate.positionApplied ?? applications[0].positionApplied` (`undangan-interview.ts:217`, `pengiriman.ts:454`), bukan `sebutanPosisi()` — padahal jalur ketikan sengaja tidak mengisi `positionApplied`, jadi kandidat input manual/interview langsung menerima undangan **tanpa posisi**, dan yang lain menerima ejaan pelamar, bukan nama lowongan | **TIDAK dijaga** |
-| **P12** | Surat internal jadwal interview | dikirim SATU pesan ke seluruh tamu (`ke: tembusan.join(', ')`, `mailer.ts:508`); `userIds` boleh 30 (`lamaran/[id]/route.ts:282`). Melanggar batas hosting **20 penerima per pesan** (CLAUDE.md, "Jebakan") — gagal baru terlihat di lowongan yang user-nya > 20 | **TIDAK dijaga** |
+| **P10** | Lowongan **menambah** tes teknis selagi kandidat sudah diputuskan lanjut interview (jadwal ada, hasil interview belum) | ~~`tahap.ts` membaca `paket.ujian` LIVE → kandidat **mundur** dari Interview ke Tes teknis~~ → **selesai (H7c)**: tahap teknis dilewati kalau belum ada tautan ujian DAN (sudah dijadwalkan, ATAU `test_sessions.ujian_saat_lolos = false` — disalin `setHiringDecision()` saat "lanjut interview"). Tautan ujian yang sudah ada tetap menang; keputusan lama (NULL) dibaca seperti dulu + aturan jadwal. Lolos CV tanpa sesi (belum melewati apa pun) tetap mengikuti pemetaan | **selesai** — `cek:tahap` 6 kasus + invarian "tidak pernah mundur ke Tes teknis" |
+| **P11** | Undangan interview (surat & judul "Interview {posisi}") | **selesai (H7c)**: `sebutanPosisi(sesi.position, ketikan)` di `undangan-interview.ts` & `kirimUlang()`, select lowongan sempit. Dulu: memakai `candidate.positionApplied ?? applications[0].positionApplied` (`undangan-interview.ts:217`, `pengiriman.ts:454`), bukan `sebutanPosisi()` — padahal jalur ketikan sengaja tidak mengisi `positionApplied`, jadi kandidat input manual/interview langsung menerima undangan **tanpa posisi**, dan yang lain menerima ejaan pelamar, bukan nama lowongan | **selesai** |
+| **P12** | Surat internal jadwal interview | **selesai (H7c)**: satu pesan per tamu (berurutan, `.ics` sama), dicatat per penerima (`JADWAL_INTERVIEW_INTERNAL:<sesi>:<email>`), kirim ulang hanya surat milik baris yang diklik, daftar tamu satu penyusun (`penerimaInternalInterview()`). Dulu: dikirim SATU pesan ke seluruh tamu (`ke: tembusan.join(', ')`, `mailer.ts:508`); `userIds` boleh 30 (`lamaran/[id]/route.ts:282`). Melanggar batas hosting **20 penerima per pesan** (CLAUDE.md, "Jebakan") — gagal baru terlihat di lowongan yang user-nya > 20 | **selesai** |
 | **P13** | Rincian lowongan memuat tes yang dimatikan | kotak amber `RincianLowongan.tsx:729-730` berbunyi "pembuatan link akan **menolaknya**" — keliru: link tetap terbit tanpa tes itu (**P3**) | **selesai (H7b)** — kalimatnya kini benar (P3), ditambah "link baru tidak bisa terbit"; kartu lowongan ikut |
 | **P14** | "Sesuaikan tes" saat tes tambahan sedang dimatikan | `sessions.ts:889` hanya membuat attempt untuk tes aktif, tapi `:977` melaporkan seluruh `rencana.ditambah` sebagai "ditambah" — kabar ke HRD (dan pesan ke kandidat) menyebut tes yang tidak dibuat | **selesai (H7b)** — paket bertes mati ditolak sebelum rencana disusun, dan `defs.length !== rencana.ditambah.length` melempar |
 | **P15** | Mode/form prescreening diubah di Rincian | kandidat Lolos CV tanpa jejak berpindah Lolos CV ↔ Psikotes; penegasan sebelum simpan hanya untuk paket TES (`RincianLowongan.tsx:250`). Penulisan mode di `SCREENING` (`lowongan/[id]/route.ts:483-495`) tidak atomik dengan paketnya | hanya layar, tanpa penegasan |
 | **P16** | Layar Input lamaran memeriksa naskah | `TambahManual.tsx:279,802` tidak memberi `namaTes` dari database ke pemeriksa layar — lolos di layar, ditolak server | kosmetik (server menjaga) |
+| **Dua HRD** (H7a butir 3) | Dua HRD membuka pop-up tindakan (Kirim, Catat keputusan, Tinjau hasil, Tinjau jawaban, Tidak lolos, Sesuaikan tes) atas kandidat yang sama | ~~tidak ada yang memberi tahu; yang terjadi dua pesan WA ke orang yang sama~~ → **selesai (H7c)**: tabel `jendela_dibuka` (satu baris per lamaran × akun), `PeringatanDuaHrd` amber "sedang dibuka {nama} sejak {jam}" untuk catatan akun lain ≤ 10 menit; dihapus saat pop-up ditutup, disapu setelah sehari. TIDAK mengunci — 409 yang ada tetap. Aturan di `jendela-dibuka-aturan.ts` (`cek:sesi`) | **selesai** (peringatan, bukan kunci — disengaja) |
+| **Tarik email** | Login IMAP ditolak | ~~"Command failed" tanpa sebab~~; versi `aa41882` sempat menyebut panjang & bentuk kata sandi → **selesai (H7c)**: sebab (ditolak / host tidak ditemukan / tidak bisa dihubungi) + user, host, port, **tanpa keterangan kata sandi apa pun**. Diperiksa 21 Okt 2026: `mail_sync_state.last_error` kosong, tidak ada `mail_deliveries.alasan` yang memuat keterangan sandi | **selesai** |
 
 ### 8. Aksi pop-up → angka tab, chip, baris
 

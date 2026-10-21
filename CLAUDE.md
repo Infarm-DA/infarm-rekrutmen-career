@@ -494,7 +494,7 @@ GAGAL; nol skenario = gagal). Daftar skenario & mana yang masih manual:
   email ikut teruji.
 - Skenario yang MENGUBAH pengaturan membuat lowongan sekali pakai
   (`buatLowonganUji`) — tujuh lowongan contoh tetap seperti janji seed.
-- Baris peta-dampak yang masih belum dijaga (P2, P6, P10) dikunci pada
+- Baris peta-dampak yang masih belum dijaga (P2, P6) dikunci pada
   perilaku SEKARANG dan ditandai `temuanDiketahui()`. Begitu salah satunya
   diperbaiki, ujinya gagal — ganti harapannya bersama perbaikannya.
 - **Pengulang sambungan — `scripts/_prisma-ulang.cjs`.** Dari laptop HRD,
@@ -4590,7 +4590,13 @@ HRD yang mengubah paket satu lowongan memindahkan orang yang sedang mengerjakan
 tesnya — tanpa satu pun error. `cek:tahap` mengunci: mengganti pemetaan tidak
 pernah menarik orang MUNDUR dari jejaknya, dan `paket = null` tidak pernah
 melompati tahap. Satu pengecualian lama tetap: tes teknis SESUDAH psikotes
-dibaca dari `paket.ujian` (dulu `adaUjian`).
+dibaca dari `paket.ujian` (dulu `adaUjian`) — **kecuali untuk yang sudah
+melewatinya** (H7c, temuan P10): belum ada tautan ujian DAN (sudah dijadwalkan
+interview, ATAU `test_sessions.ujian_saat_lolos = false`, salinan
+`paketTahapLowongan().ujian` yang ditulis `setHiringDecision()` saat "lanjut
+interview"). Lowongan yang menambah tes teknis sesudahnya tidak menarik mereka
+mundur. NULL = keputusan lama, dibaca seperti dulu + aturan jadwal. `cek:tahap`
+mengunci invariannya atas seluruh bentuk × pemetaan.
 
 - `tujuanSetelahLolosCv(paket)` — dipakai pop-up Pindahkan untuk kotak "Yang
   terjadi setelah disimpan" — MEMANGGIL `tahapLamaran()`, bukan menyalinnya;
@@ -5758,7 +5764,24 @@ membaca tabel barunya. Sesudah deploy: **`npm run bekukan:hasil-terkirim --
   `KIRIM` ber-`ulang: true`, dan barisnya bertanda `tahap = 'LINK_BARU'`
   (`TAHAP_LINK_BARU`) supaya antrean WA tetap menawarkannya walau kandidat
   sudah mulai (`masihLayak()`). Ditutup tanpa mengirim → kabar merah "link
-  baru BELUM dikirim" (tidak tersimpan; "Lihat link tes" tetap ada).
+  baru BELUM dikirim", dan sejak H7c juga **lencana merah yang TERSIMPAN**:
+  `test_sessions.link_baru_sejak` diisi di transaksi penggantian token, terbaca
+  keadaan `LINK_BARU_BELUM_DIKIRIM` (chip "Link baru belum dikirim" di tab
+  Psikotes, tombol utama "Kirim link baru", urutan teratas, kalah dari Selesai &
+  Kedaluwarsa). Dilepas `tandaiLinkBaruSampai()` HANYA oleh pengiriman yang
+  sungguh terjadi atas link berlaku — email terkirim, WhatsApp dibuka di antrean
+  bersidik link berlaku, "Kirim ulang undangan" terkirim. Gagal, dimatikan env,
+  dan "Lihat link tes" tidak melepasnya. RELINK dari halaman sesi tidak
+  mengisinya. Mencabut aturan sementara HRD nomor 8.
+- **Peringatan dua HRD di pop-up tindakan** (H7c): Kirim, Catat keputusan,
+  Tinjau hasil, Tinjau jawaban, Tidak lolos, dan Sesuaikan tes memasang
+  `_ui/PeringatanDuaHrd.tsx`, yang mencatat ke `jendela_dibuka` (satu baris per
+  lamaran × akun, `POST /api/hrd/jendela-dibuka` BUKA/TUTUP) dan menampilkan
+  kotak amber untuk catatan AKUN LAIN ≤ 10 menit. Dibaca sekali saat dibuka —
+  tanpa koneksi waktu-nyata. **Tidak mengunci**: penjaga 409 yang ada tetap
+  yang menjaga. Semua penulisannya menelan kegagalan (tabel bermasalah = tanpa
+  peringatan). Aturan & kalimatnya murni di `jendela-dibuka-aturan.ts`
+  (`cek:sesi`).
 - `sidikLink()` = 12 huruf awal `tokenHash`. **Bukan `tokenVersion`** — kolom
   itu versi FORMAT token, selalu sama.
 
@@ -7354,6 +7377,10 @@ adalah `BELUM_SCREENING`, jadi pemanggil lama tidak berubah perilakunya.
   surat hasil — ia berjalan mulus selama daftarnya pendek, lalu **ditolak server
   begitu lowongannya punya 21 user**. Yang kena justru lowongan yang paling
   ramai, dan kegagalannya tidak muncul saat kodenya ditulis.
+
+  Surat internal jadwal interview DULU satu pesan untuk seluruh tamu (sampai 30
+  user + HRD); sejak H7c (temuan P12) ia juga satu pesan per tamu, dicatat per
+  penerima (`JADWAL_INTERVIEW_INTERNAL:<sesi>:<email>`), dengan `.ics` yang sama.
 
   **Tetap satu pesan satu penerima.** Kalau suatu saat memang perlu banyak
   tujuan dalam satu pesan, pecah per 20 — jangan mengandalkan daftarnya pendek.
