@@ -208,11 +208,23 @@ export async function POST(req: Request) {
       case 'ANTREAN':
         return NextResponse.json({ ok: true, ...(await antreanTersimpan(user.id, body.kenal ?? [])) });
 
-      case 'STATUS_KIRIM':
-        return NextResponse.json({
-          ok: true,
-          status: await statusKirimSejak({ jenis: body.jenis, lamaranIds: body.lamaranIds, sejak: new Date(body.sejak) }),
+      case 'STATUS_KIRIM': {
+        // Penandaan tidak lolos bisa tanpa kabar sama sekali ("Tidak dikabari"),
+        // jadi untuk PENOLAKAN yang dibaca TAB kandidatnya, bukan baris kiriman.
+        if (body.jenis === 'PENOLAKAN') {
+          const diproses: string[] = [];
+          for (const id of body.lamaranIds) {
+            if ((await bacaTabSatuLamaran(id))?.tab === 'TIDAK_LOLOS') diproses.push(id);
+          }
+          return NextResponse.json({ ok: true, diproses });
+        }
+        const status = await statusKirimSejak({
+          jenis: body.jenis,
+          lamaranIds: body.lamaranIds,
+          sejak: new Date(body.sejak),
         });
+        return NextResponse.json({ ok: true, diproses: Object.keys(status) });
+      }
 
       case 'TAUTAN_WA': {
         const t = await tautanAntrean(body.kirimanId, user.id);

@@ -52,6 +52,7 @@ export default function Modal({
   keteranganKaki,
   judulKecil,
   aksiKepala,
+  tahan = false,
 }: {
   tutup: () => void;
   children: React.ReactNode;
@@ -87,8 +88,20 @@ export default function Modal({
    * satunya hal yang dibaca orang dari sebuah grafik.
    */
   lebar?: boolean;
+  /**
+   * Selama `true`, Esc dan klik di luar kartu TIDAK menutup (H7b, 21 Oktober
+   * 2026 — temuan S5). Dipakai selama pengiriman berurutan berjalan: jendela
+   * yang tertutup tanpa sengaja membuat perulangannya jalan terus tanpa layar,
+   * dan penahan "tinggalkan halaman" ikut hilang bersamanya. Tombol ✕ tetap
+   * memanggil `tutup` — pemanggilnya yang menegaskan dulu.
+   */
+  tahan?: boolean;
 }) {
   const lapisRef = useRef<HTMLDivElement>(null);
+  // Dibaca lewat ref supaya pendengar Esc tidak perlu dipasang ulang tiap kali
+  // `tahan` berubah.
+  const tahanRef = useRef(tahan);
+  tahanRef.current = tahan;
   useEffect(() => {
     function tekan(e: KeyboardEvent) {
       if (e.key !== 'Escape') return;
@@ -98,6 +111,7 @@ export default function Modal({
       // sedang diketik di jendela bawah ikut hilang.
       const semua = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
       if (semua[semua.length - 1] !== lapisRef.current) return;
+      if (tahanRef.current) return;
       tutup();
     }
     window.addEventListener('keydown', tekan);
@@ -121,7 +135,9 @@ export default function Modal({
       role="dialog"
       aria-modal="true"
       aria-label={label ?? (typeof judul === 'string' ? judul : undefined)}
-      onClick={tutup}
+      onClick={() => {
+        if (!tahan) tutup();
+      }}
       // Jarak ke tepi layar dibuat tipis pada jendela lebar: yang dikorbankan
       // oleh jarak itu adalah lebar grafiknya sendiri.
       className={`fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-zinc-900/50 ${

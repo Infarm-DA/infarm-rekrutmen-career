@@ -1,13 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Modal from './Modal';
 import KonfirmasiKirim from './KonfirmasiKirim';
 import { SaklarSegmen } from './SaklarSegmen';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
-import { PesanPerLowongan, type ButirAntrean, type LowonganKirim } from './JendelaKirim';
+import { PesanPerLowongan, TanyaHentikan, type ButirAntrean, type LowonganKirim } from './JendelaKirim';
 import { useTahanKeluar } from './useTahanKeluar';
+import { hapusCatatanKirim, tandaiCatatanKirim, tulisCatatanKirim } from './catatan-kirim';
 import { tabLamaranLabel } from '@/lib/labels';
 import { BATAS_EMAIL_SEKALI, pesanBatasEmail, periksaTemplateKiriman } from '@/lib/template-kiriman';
 import type { TabLamaran } from '@/lib/tahap';
@@ -93,6 +94,13 @@ export default function JendelaTidakLolos({
   const [sibuk, setSibuk] = useState(false);
   const [tanya, setTanya] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Menutup selama mengirim ditanyakan dulu, lalu berhenti sebelum kandidat berikutnya (H7b, S5). */
+  const [tanyaTutup, setTanyaTutup] = useState(false);
+  const berhentiRef = useRef(false);
+  function mintaTutup() {
+    if (sibuk) setTanyaTutup(true);
+    else tutup();
+  }
 
   const saluran = kabar === 'WHATSAPP' ? 'WHATSAPP' : 'EMAIL';
 
@@ -179,9 +187,21 @@ export default function JendelaTidakLolos({
 
     const gagal: string[] = [];
     const antrean: ButirAntrean[] = [];
+    const tidakDiproses: string[] = [];
     let n = 0;
+    berhentiRef.current = false;
+    tulisCatatanKirim({
+      jenis: 'PENOLAKAN',
+      sebutan: 'penandaan tidak lolos',
+      kandidat: kandidat.map((k) => ({ id: k.id, nama: k.nama })),
+    });
     for (const [i, k] of kandidat.entries()) {
+      if (berhentiRef.current) {
+        tidakDiproses.push(...kandidat.slice(i).map((x) => x.nama));
+        break;
+      }
       setMaju({ selesai: i, total: kandidat.length });
+      tandaiCatatanKirim(k.id);
       const l = lowongan?.find((x) => kunci(x.positionId) === kunci(posisiPer[k.id] ?? null)) ?? null;
       const p = l ? pesanUntuk(l) : null;
       const res = await fetch(`/api/hrd/lamaran/${k.id}`, {
@@ -226,6 +246,7 @@ export default function JendelaTidakLolos({
         });
       }
     }
+    hapusCatatanKirim();
     setMaju(null);
     setSibuk(false);
     if (antrean.length > 0) {
@@ -233,7 +254,10 @@ export default function JendelaTidakLolos({
     }
     selesai(
       `${n} kandidat ditandai tidak lolos — tercatat “gugur di ${tabLamaranLabel[tahap].text}”.` +
-        (kabar === 'TIDAK' ? ' Tidak ada kabar yang dikirim.' : ''),
+        (kabar === 'TIDAK' ? ' Tidak ada kabar yang dikirim.' : '') +
+        (tidakDiproses.length > 0
+          ? ` Dihentikan — BELUM ditandai (tetap di tabnya): ${tidakDiproses.join(', ')}.`
+          : ''),
       gagal,
     );
   }
@@ -242,7 +266,8 @@ export default function JendelaTidakLolos({
 
   return (
     <Modal
-      tutup={tutup}
+      tutup={mintaTutup}
+      tahan={sibuk}
       label="Tidak lolos"
       tinggiTetap
       judul="Tidak lolos"
@@ -250,7 +275,7 @@ export default function JendelaTidakLolos({
       keteranganKaki={`Kandidat pindah ke tab Tidak lolos, tercatat “gugur di ${tabLamaranLabel[tahap].text}”.`}
       kaki={
         <>
-          <button onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
+          <button onClick={mintaTutup} className={kelasTombol('sekunder', 'sedang')}>
             Batal
           </button>
           <button
@@ -270,6 +295,16 @@ export default function JendelaTidakLolos({
       }
     >
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
+        {tanyaTutup && sibuk && (
+          <TanyaHentikan
+            maju={maju}
+            lanjut={() => setTanyaTutup(false)}
+            hentikan={() => {
+              berhentiRef.current = true;
+              setTanyaTutup(false);
+            }}
+          />
+        )}
         {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
         <ul className="flex flex-wrap gap-1.5">
           {kandidat.map((k) => (

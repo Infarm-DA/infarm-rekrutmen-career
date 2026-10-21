@@ -218,7 +218,7 @@ menyegarkan walau sebagian gagal.
 | Lolos CV (baris & massal, `PindahLolosCv`) | ya, `LamaranList.tsx:2542` | ya; yang gagal disebut nama |
 | Tidak lolos (4 jalur, termasuk dari Tinjau jawaban/hasil & Catat WA) | ya, `:4868` | ya; jendela tinjauan ikut ditutup |
 | Cadangan · Mundur · batalkan · Buka lagi | ya, `:4886`, `:4900`, `:2472` | gagal: tidak (tidak ada yang ditulis) |
-| Kirim prescreening / link psikotes (email) | ya, `:4815` | ya — tapi lihat **S5** |
+| Kirim prescreening / link psikotes (email) | ya, `:4815` | ya — ditutup di tengah: berhenti & menyebut yang belum (**S5 selesai**) |
 | Siapkan antrean WA | ya | ya — digabung dengan antrean server (**S1b selesai**) |
 | **"Buka WhatsApp"** di antrean | ya, setelah tercatat | "Dibuka" hanya setelah `res.ok`; gagal → "Catat sebagai dibuka" (**S2 selesai**) |
 | Tinjau jawaban · Tinjau hasil · Catat keputusan WA · Atur jadwal | ya, lewat `onSelesai` | error jaringan tanpa `catch` → tombol macet (**S7**) |

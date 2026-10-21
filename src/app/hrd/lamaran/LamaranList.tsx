@@ -16,6 +16,7 @@ import KonfirmasiKirim, { type PenerimaSurat } from '../_ui/KonfirmasiKirim';
 import KirimHasilMassal from '../_ui/KirimHasilMassal';
 import PindahLolosCv, { type KandidatPindah } from '../_ui/PindahLolosCv';
 import JendelaKirim, { AntreanWa, type Antrean, type ButirAntrean } from '../_ui/JendelaKirim';
+import { bacaCatatanKirim, hapusCatatanKirim, type CatatanKirim } from '../_ui/catatan-kirim';
 import JendelaSesuaikanTes from '../_ui/JendelaSesuaikanTes';
 import JendelaTidakLolos, { JendelaCadangan, JendelaMundur } from '../_ui/JendelaKeluar';
 import CatatKeputusanWa from '../_ui/CatatKeputusanWa';
@@ -1919,6 +1920,49 @@ export default function LamaranList({
   useEffect(() => {
     void muatAntrean();
   }, [muatAntrean]);
+
+  /**
+   * Pengiriman berurutan yang TERPUTUS di tengah — tab ditutup, peramban mati,
+   * koneksi putus (H7b, temuan S5). Jendela kirim meninggalkan catatan
+   * (`catatan-kirim.ts`) selama perulangannya berjalan; kalau catatan itu masih
+   * ada saat halaman ini dibuka, SERVER ditanya siapa yang sudah diproses, lalu
+   * layar menyebut siapa yang sudah dan belum. Yang belum tetap "belum
+   * dikirim" — tidak ada yang ditulis di sini.
+   */
+  const [terputus, setTerputus] = useState<{
+    catatan: CatatanKirim;
+    sudah: string[];
+    belum: { id: string; nama: string }[];
+  } | null>(null);
+  useEffect(() => {
+    const catatan = bacaCatatanKirim();
+    if (!catatan || catatan.kandidat.length === 0) return;
+    let batal = false;
+    void fetch('/api/hrd/kiriman', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'STATUS_KIRIM',
+        jenis: catatan.jenis,
+        lamaranIds: catatan.kandidat.map((k) => k.id).slice(0, 200),
+        sejak: catatan.mulai,
+      }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json: { diproses?: string[] } | null) => {
+        if (batal || !json?.diproses) return;
+        const sudah = new Set(json.diproses);
+        setTerputus({
+          catatan,
+          sudah: catatan.kandidat.filter((k) => sudah.has(k.id)).map((k) => k.nama),
+          belum: catatan.kandidat.filter((k) => !sudah.has(k.id)),
+        });
+      })
+      .catch(() => null);
+    return () => {
+      batal = true;
+    };
+  }, []);
   /** Membuka kembali tautan prescreening yang kedaluwarsa. */
   const [bukaPreFor, setBukaPreFor] = useState<LamaranItem | null>(null);
   const [bukaPreTanggal, setBukaPreTanggal] = useState('');
@@ -2953,6 +2997,54 @@ export default function LamaranList({
           {error}
         </p>
       )}
+      {terputus && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-isi text-amber-900" role="alert">
+          <p>
+            <strong>
+              Pengiriman {terputus.catatan.sebutan} yang dimulai{' '}
+              {new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(
+                new Date(terputus.catatan.mulai),
+              )}{' '}
+              terputus di tengah.
+            </strong>{' '}
+            Menurut server — bukan menurut peramban ini:
+          </p>
+          <p className="mt-1">
+            Sudah diproses: {terputus.sudah.length > 0 ? terputus.sudah.join(', ') : 'belum ada'}.
+          </p>
+          <p className="mt-0.5">
+            <strong>Belum</strong> (tetap “belum dikirim”):{' '}
+            {terputus.belum.length > 0 ? terputus.belum.map((k) => k.nama).join(', ') : 'tidak ada'}.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {terputus.belum.length > 0 && terputus.catatan.jenis !== 'PENOLAKAN' && (
+              <button
+                type="button"
+                onClick={() => {
+                  const j = terputus.catatan.jenis as 'PRESCREENING' | 'PSIKOTES' | 'PRESCREENING_WA';
+                  setKirimFor({ jenis: j, ids: terputus.belum.map((k) => k.id) });
+                  hapusCatatanKirim();
+                  setTerputus(null);
+                }}
+                className={kelasTombol('utama', 'kecil')}
+              >
+                Kirim ke yang belum
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                hapusCatatanKirim();
+                setTerputus(null);
+              }}
+              className={kelasTombol('sekunder', 'kecil')}
+            >
+              Tutup catatan
+            </button>
+          </div>
+        </div>
+      )}
+
       {notice && (
         <p className="rounded-xl border border-brand-200 bg-brand-25 px-3.5 py-3 text-isi text-brand-800">
           {notice}
