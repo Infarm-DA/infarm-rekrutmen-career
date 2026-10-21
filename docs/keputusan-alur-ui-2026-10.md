@@ -453,9 +453,10 @@ diselaraskan dengan keputusan Tahap H4, 25 Okt 2026.)
   tautan Google Drive ditolak.
 - **Dibangun Tahap H4 (25 Okt 2026)** — tab Tes, Kelengkapan, Video, dan izin. Selisih
   dengan mockup:
-  - Kolom Tindakan PS-Tes (Lihat soal · Norma · Bank soal) belum digambar; sejak Tahap H5
-    kolom "Norma berlaku" menautkan halaman norma. Riwayat versi norma tetap terbaca di
-    bagian tertutup di bawah tabel.
+  - Kolom Tindakan PS-Tes **dibangun Tahap H6**: tombol "Bank soal" (CFIT) dan "Norma";
+    urutan baris mengikuti mockup (PAPI · DISC · Belbin · Kraepelin · CFIT). "Lihat soal"
+    untuk tes lain **belum** ada — halamannya belum dibangun. Riwayat versi norma tetap
+    terbaca di bagian tertutup di bawah tabel.
   - Bank soal contoh CFIT tidak punya baris sendiri (selalu mati, hanya Simulasi);
     disebut di baris CFIT. Kraepelin bentuk kolom tampil sebagai baris sendiri kalau ada.
   - "Norma berlaku" = nama + versi + tanggal tabel norma aktif dari database; tanpa

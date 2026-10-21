@@ -5220,8 +5220,10 @@ Satu baris per test (kecuali `KODE_CONTOH` — disebut di baris CFIT sebagai
 "+ N soal contoh untuk simulasi"): nama asli + samaran (`nama-tes.ts`), saklar,
 soal & waktu (`lama-tes.ts`), norma aktif (nama · versi · `effectiveFrom ??
 createdAt` WIB), kelengkapan. **Semua angka dibaca dari data; yang tidak ada "—".**
-Kolom Tindakan mockup (Lihat soal · Norma · Bank soal) belum digambar; sejak H5
-kolom "Norma berlaku" menautkan halaman normanya ("Lihat / ubah"). Riwayat versi norma dari kartu lama pindah ke `Rincian` "Riwayat norma per
+Kolom Tindakan mockup **dibangun Tahap H6**: tombol "Bank soal" (CFIT) dan "Norma"
+— tautan yang dulu menumpang di kolom Soal & Norma dibuang, karena mudah
+terlewat. Urutan baris mengikuti mockup (`URUTAN_TES` di `IsiTes.tsx`), bukan
+abjad kode. "Lihat soal" untuk tes lain belum digambar: halamannya belum ada. Riwayat versi norma dari kartu lama pindah ke `Rincian` "Riwayat norma per
 tes".
 
 **Saklar aktif menggantikan "lewat terminal, bukan tombol".** Aturannya pindah dari

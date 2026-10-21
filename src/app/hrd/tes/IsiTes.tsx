@@ -25,6 +25,18 @@ import { Rincian } from '../_ui/Rincian';
 import { KELAS_TABEL } from '../_ui/Tabel';
 import { KELAS_TAUTAN } from '../_ui/Isian';
 import SaklarTes from '../psikotes/SaklarTes';
+import { kelasTombol } from '../_ui/Tombol';
+
+/**
+ * Urutan baris mengikuti mockup PS-Tes (dan urutan tes di layar kandidat:
+ * Tes A, B, C, Tes Kerja A, B) — bukan abjad kode. Kode yang tidak disebut
+ * menyusul di belakang menurut abjad.
+ */
+const URUTAN_TES = ['PAPI', 'DISC', 'BELBIN', 'KRAEPELIN_KOTAK', 'KRAEPELIN', 'CFIT'];
+function urutTes(kode: string): number {
+  const i = URUTAN_TES.indexOf(kode);
+  return i === -1 ? URUTAN_TES.length : i;
+}
 
 /**
  * Psikotes → Tes (Tahap H4, 25 Oktober 2026; mockup `PS-Tes`). Menggantikan
@@ -53,7 +65,9 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
       },
     },
   });
-  const tests = semua.filter((t) => !KODE_CONTOH.includes(t.code));
+  const tests = semua
+    .filter((t) => !KODE_CONTOH.includes(t.code))
+    .sort((a, b) => urutTes(a.code) - urutTes(b.code) || a.code.localeCompare(b.code));
   const contohCfit = semua.find((t) => t.code === KODE_CFIT_CONTOH)?._count.items ?? 0;
 
   const [tautan, lebar, catatan] = await Promise.all([
@@ -138,7 +152,7 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
         <table className={`${KELAS_TABEL.tabel} min-w-[960px]`}>
           <thead>
             <tr>
-              {['Tes', 'Aktif', 'Soal & waktu', 'Norma berlaku', 'Kelengkapan'].map((k) => (
+              {['Tes', 'Aktif', 'Soal & waktu', 'Norma berlaku', 'Kelengkapan', 'Tindakan'].map((k) => (
                 <th key={k} className={KELAS_TABEL.kepala}>
                   {k}
                 </th>
@@ -174,22 +188,9 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
                     )}
                   </td>
                   <td className={KELAS_TABEL.sel}>
-                    {t.scoringMethod === 'CFIT_IQ' && (
-                      <Link href="/hrd/psikotes/cfit" className={`${KELAS_TAUTAN} float-right ml-2 text-meta`}>
-                        Bank soal
-                      </Link>
-                    )}
                     <SoalWaktu t={t} contohCfit={contohCfit} />
                   </td>
                   <td className={KELAS_TABEL.sel}>
-                    {kodeNorma && (
-                      <Link
-                        href={`/hrd/psikotes/norma/${slugNorma(kodeNorma)}`}
-                        className={`${KELAS_TAUTAN} float-right ml-2 text-meta`}
-                      >
-                        {bolehUbah ? 'Lihat / ubah' : 'Lihat'}
-                      </Link>
-                    )}
                     {normaAktif.length === 0 ? (
                       <>
                         —
@@ -228,6 +229,28 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
                         ))}
                       </div>
                     )}
+                  </td>
+                  {/* Kolom Tindakan mockup PS-Tes. "Lihat soal" untuk tes lain belum
+                      ada halamannya, jadi tidak digambar — tombol tanpa tujuan cuma
+                      mengajak orang menekan lalu tidak terjadi apa-apa. */}
+                  <td className={`${KELAS_TABEL.sel} whitespace-nowrap`}>
+                    <div className="flex flex-wrap gap-1.5">
+                      {t.scoringMethod === 'CFIT_IQ' && (
+                        <Link href="/hrd/psikotes/cfit" className={kelasTombol('sekunder', 'kecil')}>
+                          Bank soal
+                        </Link>
+                      )}
+                      {kodeNorma && (
+                        <Link
+                          href={`/hrd/psikotes/norma/${slugNorma(kodeNorma)}`}
+                          className={kelasTombol('sekunder', 'kecil')}
+                          title={bolehUbah ? 'Lihat atau ubah tabel norma' : 'Lihat tabel norma'}
+                        >
+                          Norma
+                        </Link>
+                      )}
+                      {!kodeNorma && t.scoringMethod !== 'CFIT_IQ' && <span className="text-tinta-redup">—</span>}
+                    </div>
                   </td>
                 </tr>
               );
