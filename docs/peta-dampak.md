@@ -7,6 +7,18 @@
 > juga menyusul). Semua klaim di sini dibaca dari KODE, dengan `berkas:baris`
 > pada saat penulisan; nomor baris akan bergeser.
 
+> **H7b (21 Oktober 2026) — tujuh temuan berisiko DITUTUP:** P1 (tautan `/u/`
+> user nonaktif), S1·S1b·S2·S3 + I3 (antrean WhatsApp), P3·P13·P14 (tes
+> dimatikan), P7 (mode WA tanpa template), P9 (tombol lama di Cadangan), S5
+> (jendela kirim ditutup di tengah), I1 (hitung ulang per hasil). Barisnya
+> bertanda **selesai (H7b)** di bawah. Dua migrasi baru, keduanya hanya
+> menambah — `20261030120000_cabut_tautan_user_nonaktif` (isi `revoked_at`)
+> dan `20261030130000_sidik_link_kiriman` (kolom nullable) — **`npm run
+> db:deploy` SEBELUM deploy**, lalu `cek:rls` dan `cek:konsistensi`. Aturan
+> sementara HRD di tabel "Berisiko untuk launch" di bawah boleh dicabut
+> setelah deploy itu. Sisanya (P2, P4–P6, P8, P10–P12, P15, P16, I2, I4–I9,
+> S4, S6–S9) masih terbuka.
+
 ## Ringkasan untuk keputusan launch
 
 **RLS (`docs/darurat-rls.sql`): aman** — aplikasi tidak memakai anon key
