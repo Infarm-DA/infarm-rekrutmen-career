@@ -75,7 +75,7 @@ function catatSuratUji(
     waktu: new Date().toISOString(),
     mode: uji.mode,
     tujuanAsli: uji.tujuanAsli,
-    dikirimKe: uji.mode === 'ALIHKAN' ? uji.ke : null,
+    dikirimKe: uji.mode === 'ALIHKAN' ? uji.ke : uji.mode === 'LANGSUNG' ? uji.tujuanAsli.join(', ') : null,
     perihal: args.perihal,
     teks: args.teks,
     ics: Boolean(args.ics),

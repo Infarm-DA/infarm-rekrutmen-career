@@ -13,7 +13,7 @@
  *  - **Produksi tidak tersentuh sama sekali** oleh seluruh aturan ini.
  */
 
-import { PRODUKSI_REF, lingkunganUji, periksaLingkungan, refSupabase } from '../src/lib/lingkungan';
+import { PRODUKSI_REF, imapUjiDiizinkan, kirimLangsungUji, lingkunganUji, periksaLingkungan, refSupabase } from '../src/lib/lingkungan';
 import { alihkanSurat, pesertaKalender, tujuanAsli } from '../src/lib/surat-uji';
 
 let lolos = 0;
@@ -100,6 +100,42 @@ sama(
   'uji dialihkan → alamat uji saja',
   pesertaKalender(peserta, { APP_LINGKUNGAN: 'staging', MAIL_ALIHKAN_KE: 'uji@infarm.co.id' }),
   [{ email: 'uji@infarm.co.id' }],
+);
+
+console.log('\nPreview dengan kotak uji sendiri ("email B", 21 Oktober 2026)');
+const B = {
+  APP_LINGKUNGAN: 'staging',
+  IMAP_USER: 'rekrutmen-uji@infarm.co.id',
+  SMTP_USER: 'rekrutmen-uji@infarm.co.id',
+  SMTP_FROM_EMAIL: 'rekrutmen-uji@infarm.co.id',
+};
+sama('kotak uji → boleh start', periksaLingkungan(B), []);
+sama('IMAP dari kotak uji → boleh menarik lamaran', imapUjiDiizinkan(B), true);
+sama('IMAP di staging tanpa IMAP_USER → tidak menarik', imapUjiDiizinkan({ APP_LINGKUNGAN: 'staging' }), false);
+sama('IMAP di produksi tidak diatur aturan ini', imapUjiDiizinkan({ IMAP_USER: 'dataanalyst@infarm.co.id' }), false);
+sama(
+  'staging menarik dari kotak PRODUKSI → ditolak',
+  periksaLingkungan({ ...B, IMAP_USER: 'DataAnalyst@infarm.co.id' }).length,
+  1,
+);
+sama(
+  'staging MENGIRIM atas nama kotak produksi → ditolak',
+  periksaLingkungan({ ...B, SMTP_USER: 'dataanalyst@infarm.co.id', SMTP_FROM_EMAIL: 'dataanalyst@infarm.co.id' }).length,
+  2,
+);
+sama('produksi memakai kotak produksi → tidak ditolak', periksaLingkungan({ IMAP_USER: 'dataanalyst@infarm.co.id', SMTP_USER: 'dataanalyst@infarm.co.id' }), []);
+sama(
+  'MAIL_UJI_KIRIM_LANGSUNG=true → surat ke tujuan aslinya',
+  alihkanSurat(surat, { ...B, MAIL_UJI_KIRIM_LANGSUNG: 'true' }),
+  { mode: 'LANGSUNG', tujuanAsli: ['pelamar@gmail.com', 'user@infarm.co.id'] },
+);
+sama('…tanpa saklar → tetap DITAHAN', alihkanSurat(surat, B).mode, 'TAHAN');
+sama('saklar bukan "true" persis → tetap DITAHAN', alihkanSurat(surat, { ...B, MAIL_UJI_KIRIM_LANGSUNG: 'ya' }).mode, 'TAHAN');
+sama('saklar di produksi tidak berarti apa-apa', kirimLangsungUji({ MAIL_UJI_KIRIM_LANGSUNG: 'true' }), false);
+sama(
+  'kirim langsung → peserta kalender apa adanya',
+  pesertaKalender(peserta, { ...B, MAIL_UJI_KIRIM_LANGSUNG: 'true' }),
+  peserta,
 );
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

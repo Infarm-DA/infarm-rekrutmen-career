@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { alamatAlihan, lingkunganUji, periksaLingkungan, refSupabase, PRODUKSI_REF } from './lingkungan';
+import {
+  alamatAlihan,
+  kirimLangsungUji,
+  imapUjiDiizinkan,
+  lingkunganUji,
+  periksaLingkungan,
+  refSupabase,
+  PRODUKSI_REF,
+} from './lingkungan';
 
 /**
  * Validasi env sekali di boot. Kalau ada yang kurang, app gagal start dengan
@@ -103,10 +111,10 @@ export type MailEnv = z.infer<typeof mailSchema>;
 
 /** null berarti belum dikonfigurasi — halaman lamaran menampilkan petunjuk, bukan error. */
 export function readMailEnv(): MailEnv | null {
-  // Lingkungan uji tidak pernah menarik lamaran, apa pun isi IMAP_*: mailbox
-  // yang dibaca adalah kotak masuk HRD sungguhan, dan lamaran yang tertarik ke
-  // staging berarti data pelamar sungguhan di database uji.
-  if (lingkunganUji()) return null;
+  // Lingkungan uji hanya menarik dari kotak UJI-nya sendiri ("email B",
+  // kandidat tipu-tipu) — tidak pernah dari kotak produksi, yang berisi
+  // pelamar sungguhan. Kotak produksi bahkan ditolak saat boot.
+  if (lingkunganUji() && !imapUjiDiizinkan()) return null;
   const result = mailSchema.safeParse(process.env);
   return result.success ? result.data : null;
 }
@@ -165,7 +173,7 @@ export const SMTP_TAHAN_UJI: SmtpEnv = {
  * sungguhan sama-sama ada — keduanya, bukan salah satu.
  */
 export function suratDitahan(): boolean {
-  return lingkunganUji() && !(alamatAlihan() && readSmtpEnvAsli());
+  return lingkunganUji() && !((alamatAlihan() || kirimLangsungUji()) && readSmtpEnvAsli());
 }
 
 /**

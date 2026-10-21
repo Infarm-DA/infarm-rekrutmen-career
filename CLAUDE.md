@@ -408,7 +408,8 @@ surat. Di lingkungan uji:
 | Yang dipaksa | Di mana |
 |---|---|
 | aplikasi **menolak start** kalau `DATABASE_URL`/`DIRECT_URL`/`SUPABASE_URL` ber-ref produksi (`PRODUKSI_REF`, ditulis tetap) | `env.ts` saat boot |
-| penarikan lamaran (IMAP) & cron **mati**, apa pun isi `IMAP_*`/`CRON_SECRET` | `readMailEnv()`, `readCronSecret()` |
+| aplikasi **menolak start** kalau `IMAP_USER`/`SMTP_USER`/`SMTP_FROM_EMAIL` = kotak surat produksi (`KOTAK_PRODUKSI`) | `env.ts` saat boot |
+| penarikan lamaran (IMAP) hanya dari **kotak uji sendiri** — mati kalau `IMAP_USER` kosong; cron selalu mati | `readMailEnv()`, `readCronSecret()` |
 | kunci Storage produksi tidak dipakai | `readVideoEnv()` |
 | **surat tidak sampai ke tujuan aslinya** | `surat-uji.ts` + `kirim()` di `mailer.ts` |
 | lencana **STAGING** di bilah atas HRD | `hrd/layout.tsx` |
@@ -421,10 +422,32 @@ produksi **berhenti bisa dibuka**. Variabel Preview harus diisi staging.
 Dipanggil tepat sebelum satu-satunya `sendMail` di aplikasi, jadi tidak ada
 jalur kirim yang melewatinya.
 
-| `MAIL_ALIHKAN_KE` | Yang terjadi |
+| Pengaturan staging | Yang terjadi |
 |---|---|
-| kosong (bawaan) | **DITAHAN** — `jsonTransport`, tidak ada satu sambungan SMTP pun; `readSmtpEnv()` mengembalikan `SMTP_TAHAN_UJI` supaya alur tetap berjalan seperti SMTP siap |
-| SATU alamat + SMTP sungguhan | dikirim, tapi **hanya** ke alamat itu; tembusan dibuang, balasan & peserta kalender ikut alamat uji, tujuan asli ditulis di perihal |
+| keduanya kosong (bawaan — mis. `uji:alur` di laptop) | **DITAHAN** — `jsonTransport`, tidak ada satu sambungan SMTP pun; `readSmtpEnv()` mengembalikan `SMTP_TAHAN_UJI` supaya alur tetap berjalan seperti SMTP siap |
+| `MAIL_ALIHKAN_KE` = SATU alamat + SMTP sungguhan | dikirim, tapi **hanya** ke alamat itu; tembusan dibuang, balasan & peserta kalender ikut alamat uji, tujuan asli ditulis di perihal |
+| `MAIL_UJI_KIRIM_LANGSUNG=true` + SMTP kotak uji | dikirim **langsung ke tujuannya**, dari kotak uji — lihat "Preview dengan kotak uji sendiri" |
+
+#### Preview dengan kotak uji sendiri — "email B" (21 Oktober 2026, keputusan HRD)
+
+Produksi menarik lamaran dari dan mengirim surat lewat **email A**
+(`dataanalyst@infarm.co.id`). Preview boleh melakukan hal yang sama lewat
+**email B** — kotak uji tersendiri, dengan kandidat tipu-tipu yang melamar ke
+sana. Ini MELONGGARKAN pengaman awal ("IMAP mati, surat tidak pernah ke orang
+sungguhan"), dengan sadar, dan yang membuatnya tetap aman adalah dua penolakan
+boot: staging **tidak bisa menarik** dari email A dan **tidak bisa mengirim
+atas nama** email A. Yang dibalas staging hanya orang yang melamar ke email B.
+
+- Pengiriman langsung harus dinyalakan TEGAS (`MAIL_UJI_KIRIM_LANGSUNG`, hanya
+  `"true"` persis). Tanpanya surat tetap ditahan/dialihkan — `.env.staging`
+  di laptop tidak mengisinya, jadi `uji:alur` tidak pernah mengirim apa pun.
+- **Tidak ada daftar izin alamat** — keputusan HRD: email B hanya diketahui
+  penguji. Akibatnya kalau pelamar sungguhan mengirim lamaran ke email B, ia
+  bisa dibalas staging; dan alamat user peminta yang diketik di staging ikut
+  menerima surat. Isi staging dengan alamat milik penguji.
+- Jatah kirim hosting (200/jam) dipakai bersama produksi.
+- `KOTAK_PRODUKSI` di `lingkungan.ts` ditulis tetap; kalau kotak produksi
+  berganti, perbarui daftarnya.
 
 Tiga hal yang jangan diubah tanpa membaca ini:
 
