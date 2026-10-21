@@ -1534,6 +1534,19 @@ model TestSession {
   decidedById    String?         @map("decided_by_id")
   decidedBy      HrdUser?        @relation("SessionDecisions", fields: [decidedById], references: [id], onDelete: SetNull)
   decidedAt      DateTime?       @map("decided_at")
+  /// Apakah lowongan sesi ini MEMAKAI tes teknis saat keputusan "lanjut
+  /// interview" dicatat (H7c, 21 Oktober 2026 — temuan P10). Disalin sekali
+  /// oleh `setHiringDecision()`; `tahap.ts` membacanya supaya lowongan yang
+  /// BARU menambah tes teknis sesudahnya tidak menarik orang ini mundur dari
+  /// Interview ke Tes teknis. NULL = keputusan lama, sebelum kolom ini ada.
+  ujianSaatLolos Boolean?        @map("ujian_saat_lolos")
+
+  /// Link tes diganti (Sesuaikan tes / Terbitkan link baru) dan link barunya
+  /// BELUM sampai ke kandidat (H7c). Diisi saat token diganti, dikosongkan
+  /// hanya oleh pengiriman yang sungguh terjadi atas link berlaku: email
+  /// terkirim, atau WhatsApp dibuka di antrean. Dibaca jadi lencana merah
+  /// "link baru belum dikirim" di tab Psikotes.
+  linkBaruSejak DateTime? @map("link_baru_sejak")
 
   // --- Jadwal interview (hanya untuk keputusan INTERVIEW) ---
   //
@@ -2275,6 +2288,7 @@ model HrdUser {
   positionUsersDibuat  PositionUser[]        @relation("PositionUserDibuat")
   resultLinksDibuat    ResultLink[]          @relation("ResultLinkDibuat")
   lamaranDibuka        LamaranDibuka[]
+  jendelaDibuka        JendelaDibuka[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -2492,6 +2506,7 @@ model Application {
   deliveries  MailDelivery[]
   screenings  ScreeningSubmission[]
   dibuka      LamaranDibuka[]
+  jendela     JendelaDibuka[]
   kiriman     KirimanKandidat[]
 
   // ----------------------------------------------------------------
@@ -2559,6 +2574,32 @@ model LamaranDibuka {
   @@unique([applicationId, userId])
   @@index([userId, dibukaPada])
   @@map("lamaran_dibuka")
+}
+
+/// Pop-up tindakan yang sedang DIBUKA seorang HRD atas satu kandidat (H7c,
+/// 21 Oktober 2026 — "peringatan dua HRD").
+///
+/// HRD lain yang membuka kandidat yang sama dalam 10 menit terakhir melihat
+/// peringatan amber "sedang dibuka {nama} sejak {jam}". TIDAK mengunci apa
+/// pun — penjaga 409 yang sudah ada tetap yang menjaga. Satu baris per pasangan
+/// lamaran + akun (upsert), dihapus saat pop-up ditutup; yang tertinggal (tab
+/// ditinggal) disapu sendiri setelah sehari. Lewat `src/lib/jendela-dibuka.ts`.
+model JendelaDibuka {
+  id String @id @default(cuid())
+
+  applicationId String      @map("application_id")
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  userId String  @map("user_id")
+  user   HrdUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// Pop-up yang dibuka, kunci tetap (`JENDELA_DIBUKA` di jendela-dibuka-aturan.ts).
+  jendela    String
+  dibukaPada DateTime @map("dibuka_pada")
+
+  @@unique([applicationId, userId])
+  @@index([applicationId, dibukaPada])
+  @@map("jendela_dibuka")
 }
 
 /// Keterangan satu lampiran — isinya TIDAK disimpan.
