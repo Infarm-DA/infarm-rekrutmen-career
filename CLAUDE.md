@@ -210,7 +210,8 @@ npm run cek:konsistensi      # data saling sepakat (tab, gerbang, template, norm
 npm run cek:lingkungan       # pengaman staging: surat dialihkan/ditahan, ref produksi ditolak — TANPA database
 # STAGING SAJA — ketiganya memuat .env.staging dan BERHENTI kalau isinya produksi:
 npm run staging:migrasi      # migrate deploy + cek:rls ke database staging
-npm run seed:staging -- --dari-nol   # kosongkan staging, isi ulang data contoh
+npm run seed:staging -- --dari-nol   # kosongkan staging, isi ulang data contoh (TERMASUK norma & akun)
+npm run staging:hapus-kandidat -- --hapus --mailbox  # kosongkan HANYA kandidat staging (Progress rekrutmen); lowongan, norma, akun tetap
 npm run uji:alur             # seed ulang + build + server lokal :3100 + Playwright + cek:konsistensi + laporan
 npm run uji:alur -- --tanpa-seed --grep "6\. "   # sebagian skenario, data yang ada
 npm run laporan:sow-template # template yang masih memuat tautan Google Docs ketikan — BACA database
