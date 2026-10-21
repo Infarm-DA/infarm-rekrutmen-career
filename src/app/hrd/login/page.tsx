@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
+import { penggunaSesiAktif } from '@/lib/guards';
 import { FormMasuk } from './FormMasuk';
 
 /**
@@ -37,7 +38,12 @@ export default async function HalamanMasuk() {
    * berjalan setelah halaman masuk tergambar, jadi formulirnya sempat berkelip
    * lebih dulu — persis pemandangan yang hendak dihilangkan.
    */
-  if (session?.user) redirect('/hrd');
+  //
+  // Yang diperiksa akun AKTIF di database, bukan sekadar cookie-nya: cookie
+  // milik akun yang dinonaktifkan atau dihapus ditolak /hrd lalu dipantulkan
+  // ke sini — kalau halaman ini memantulkannya balik, keduanya berputar tanpa
+  // henti (21 Oktober 2026). Formulirnya yang ditampilkan.
+  if (session?.user && (await penggunaSesiAktif())) redirect('/hrd');
 
   return <FormMasuk />;
 }

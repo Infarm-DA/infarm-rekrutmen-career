@@ -30,9 +30,11 @@ export async function requireHrd(): Promise<HrdUserContext> {
   if (!session?.user) redirect('/hrd/login');
 
   const user = await loadActiveUser(session.user.id);
-  // Halaman login tidak memantulkan balik pengguna yang masih punya cookie,
-  // jadi ini tidak menimbulkan lingkaran pengalihan. Login ulang akan ditolak
-  // authorize() selama akunnya nonaktif.
+  // Halaman login hanya memantulkan ke /hrd kalau akunnya MASIH aktif di
+  // database (`penggunaSesiAktif()`), bukan sekadar karena cookie-nya ada —
+  // tanpa itu, cookie milik akun yang dinonaktifkan atau dihapus memantul
+  // /hrd ⇄ /hrd/login tanpa henti ("too many redirects", 21 Oktober 2026).
+  // Login ulang tetap ditolak authorize() selama akunnya nonaktif.
   if (!user) redirect('/hrd/login');
 
   return user;
@@ -50,6 +52,12 @@ export async function getApiHrdUser(): Promise<HrdUserContext | null> {
   if (!session?.user) return null;
   return loadActiveUser(session.user.id);
 }
+
+/**
+ * Pengguna aktif dari sesi, atau null — TANPA mengalihkan. Dipakai halaman
+ * login untuk memutuskan apakah pengunjung boleh langsung dibawa ke /hrd.
+ */
+export const penggunaSesiAktif = getApiHrdUser;
 
 /** Untuk route handler yang hanya boleh dipakai admin. */
 export async function getApiAdminUser(): Promise<HrdUserContext | null> {
