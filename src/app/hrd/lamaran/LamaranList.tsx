@@ -4467,16 +4467,46 @@ export default function LamaranList({
                   <span className="text-zinc-400">tidak ada lampiran</span>
                 ) : (
                   <ul className="space-y-1">
-                    {rincianLamaran.attachments.map((a) => (
-                      <li key={a.id} className="flex flex-wrap items-baseline gap-x-2">
-                        {/* Dibungkus, bukan dipotong: di jendela ini ruangnya ada. */}
-                        <span className="break-all">{a.filename}</span>
-                        <span className="shrink-0 text-meta text-tinta-redup">
-                          {ukuran(a.sizeBytes)}
-                          {a.dariEmail ? '' : ' · buka di sumbernya'}
-                        </span>
-                      </li>
-                    ))}
+                    {rincianLamaran.attachments.map((a) => {
+                      // Bisa diklik, sama seperti keping di tabel (21 Oktober
+                      // 2026): sejak lebih dari dua berkas hanya terdaftar di
+                      // sini, jendela ini satu-satunya jalan membukanya. Alamat
+                      // & aturannya sama dengan `Lampiran` — PDF di tab baru,
+                      // sisanya langsung turun; berkas dari sumber lain tidak.
+                      const alamat = `/api/hrd/lamaran/${rincianLamaran.id}/lampiran/${a.id}`;
+                      return (
+                        <li key={a.id} className="flex flex-wrap items-baseline gap-x-2">
+                          {/* Dibungkus, bukan dipotong: di jendela ini ruangnya ada. */}
+                          {a.dariEmail ? (
+                            <a
+                              href={a.bisaDilihat ? `${alamat}?tampil=1` : alamat}
+                              target={a.bisaDilihat ? '_blank' : undefined}
+                              rel={a.bisaDilihat ? 'noreferrer noopener' : undefined}
+                              title={a.bisaDilihat ? 'Buka di tab baru' : 'Unduh'}
+                              className="break-all text-brand-600 transition hover:text-brand-750"
+                            >
+                              {a.filename}
+                            </a>
+                          ) : (
+                            <span className="break-all">{a.filename}</span>
+                          )}
+                          <span className="shrink-0 text-meta text-tinta-redup">
+                            {ukuran(a.sizeBytes)}
+                            {a.dariEmail ? '' : ' · buka di sumbernya'}
+                          </span>
+                          {a.dariEmail && a.bisaDilihat && (
+                            <a
+                              href={alamat}
+                              title="Unduh berkas"
+                              aria-label={`Unduh ${a.filename}`}
+                              className="self-center text-zinc-400 transition hover:text-brand-750"
+                            >
+                              <IconUnduh className="h-3.5 w-3.5" />
+                            </a>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </Baris>
