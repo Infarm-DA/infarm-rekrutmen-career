@@ -165,8 +165,6 @@ export async function paketLowongan(positionId: string) {
   }));
 }
 
-export type ButirPaketLowongan = Awaited<ReturnType<typeof paketLowongan>>[number];
-
 /** Daftar lowongan untuk kotak pilihan. Yang aktif didahulukan. */
 export async function daftarPosisi(): Promise<PosisiRingkas[]> {
   return prisma.position.findMany({
@@ -210,37 +208,4 @@ export async function gabungPosisi(dariId: string, keId: string) {
     await tx.position.delete({ where: { id: dariId } });
     return { dari: dari.name, ke: ke.name, lamaran: lamaran.count, sesi: sesi.count };
   });
-}
-
-/**
- * Paket tes tiap lowongan, siap dikirim ke layar.
- *
- * Kuncinya nama lowongan yang sudah diturunkan huruf besar-kecilnya — bentuk
- * yang SAMA dengan yang dipakai `riwayatPosisi` di halaman lamaran. Disamakan
- * dengan sengaja: dua cara mencocokkan nama pada satu layar akan menyimpang
- * cepat atau lambat, dan yang terjadi bukan error melainkan paket yang diam-diam
- * tidak terisi untuk lowongan yang ejaannya sedikit berbeda.
- *
- * Test yang sedang dimatikan DIKELUARKAN di sini. Pembuatan link menolaknya, dan
- * mencentangnya lebih dulu hanya memindahkan kegagalan ke orang yang sedang
- * mengundang kandidat.
- */
-export async function daftarPaketPosisi(): Promise<Record<string, string[]>> {
-  const baris = await prisma.position.findMany({
-    where: { tests: { some: {} } },
-    select: {
-      name: true,
-      tests: {
-        orderBy: { sequence: 'asc' },
-        select: { testCode: true, test: { select: { isActive: true } } },
-      },
-    },
-  });
-
-  const hasil: Record<string, string[]> = {};
-  for (const p of baris) {
-    const kode = p.tests.filter((t) => t.test.isActive).map((t) => t.testCode);
-    if (kode.length > 0) hasil[p.name.trim().toLowerCase()] = kode;
-  }
-  return hasil;
 }

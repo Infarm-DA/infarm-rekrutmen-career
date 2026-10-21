@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireHrd } from '@/lib/guards';
 import { readMailEnv } from '@/lib/env';
 import { statusPengiriman } from '@/lib/mailer';
-import { formatDateTime, tabLamaranLabel } from '@/lib/labels';
+import { formatDateTime } from '@/lib/labels';
 import {
   keadaanBaris,
   tahapLamaran,
@@ -240,26 +240,11 @@ const ISI_LAMARAN = {
  * database, dan yang dijaga di sini justru bentuk yang tidak seharusnya ada.
  */
 /**
- * Satu baris tautan screening jadi bentuk yang dibaca `tahapLamaran()`.
- *
- * Ditulis sekali karena dipakai dua kali — tautan form dan tautan ujian.
- * Kalau masing-masing memetakannya sendiri, suatu hari salah satunya lupa satu
- * kolom, dan yang terjadi bukan error melainkan orang yang jatuh ke tab yang
- * keliru.
- */
-function bacaTautan(
-  t: { status: 'MENUNGGU' | 'SETUJU' | 'TIDAK_BERSEDIA'; expiresAt: Date; hasilTinjauan: 'LANJUT' | 'CADANGAN' | 'TIDAK_LOLOS' | null } | null,
-) {
-  return t ? { status: t.status, expiresAt: t.expiresAt, hasilTinjauan: t.hasilTinjauan } : null;
-}
-
-/**
  * Satu baris tautan jadi bentuk yang dikirim ke layar.
  *
- * Berbeda dari `bacaTautan()` di atas: yang itu untuk `tahapLamaran()` dan
- * membawa `hasilTinjauan`; yang ini untuk barisnya di tabel dan membawa `id`
- * beserta tanggal dalam bentuk teks. Ditulis sekali karena dipakai dua kali —
- * tautan form dan tautan ujian.
+ * Untuk barisnya di tabel: membawa `id` beserta tanggal dalam bentuk teks
+ * (bentuk untuk `tahapLamaran()` disusun `untukTab()` di hitung-tab.ts).
+ * Ditulis sekali karena dipakai dua kali — tautan form dan tautan ujian.
  *
  * **Keadaannya TIDAK dihitung di sini**, hanya datanya yang diteruskan.
  * Perhitungannya di `keadaanScreening()`, satu tempat, supaya layar HRD dan

@@ -9,7 +9,6 @@
 
 import {
   JenisKiriman as JenisKirimanDb,
-  JenisTautan as JenisTautanDb,
   Prisma,
   ReviewAction,
   SaluranKiriman as SaluranKirimanDb,

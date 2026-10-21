@@ -5,7 +5,6 @@ import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
 import { sebutanPosisi, tolakTesMati } from '@/lib/lowongan';
 import { bacaNomor } from '@/lib/whatsapp';
-import { pasangTautan } from '@/lib/naskah-undangan';
 import { namaUntukKandidat, sebutanTesHrd } from '@/lib/nama-tes';
 import { paketScreening, pisahPaket } from '@/lib/screening-paket';
 import { paketLowongan } from '@/lib/posisi';

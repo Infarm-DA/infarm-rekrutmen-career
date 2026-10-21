@@ -133,15 +133,6 @@ export async function naskahAktif(akarId: string) {
   });
 }
 
-/** Berapa naskah (bukan versi) yang punya versi aktif. Dipakai layar peringatan. */
-export async function jumlahNaskahSiap() {
-  const baris = await prisma.agreementDoc.findMany({
-    where: { ...belumDiarsipkan, isActive: true, publishedAt: { not: null } },
-    select: { id: true, akarId: true },
-  });
-  return new Set(baris.map(kunciKeluarga)).size;
-}
-
 /**
  * Membuat naskah BARU — keluarga baru, dimulai dari kosong.
  *

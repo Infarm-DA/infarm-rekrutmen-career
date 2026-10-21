@@ -161,31 +161,35 @@ export default async function IsiLowongan() {
 
   return (
     <div>
-      <div className="mt-3 space-y-3">
-        {belumRinci > 0 && (
-          <Peringatan ringkas={<strong>{belumRinci} lowongan yang masih dibuka belum dirinci.</strong>}>
-            Daftar ini terbentuk sendiri dari ketikan di subjek email, jadi isinya masih berupa nama
-            gabungan seperti “Staff IT”. Memecahnya jadi <strong>jenjang jabatan</strong> +{' '}
-            <strong>posisi</strong> hanya bisa dilakukan orang — lewat tombol Rincian.
-          </Peringatan>
-        )}
+      {/* Kotaknya hanya ada kalau ada peringatan — div kosong bermargin cuma
+          menyisakan celah di atas daftar lowongan. */}
+      {(belumRinci > 0 || soalTanpaTemplate.length > 0) && (
+        <div className="mt-3 space-y-3">
+          {belumRinci > 0 && (
+            <Peringatan ringkas={<strong>{belumRinci} lowongan yang masih dibuka belum dirinci.</strong>}>
+              Daftar ini terbentuk sendiri dari ketikan di subjek email, jadi isinya masih berupa nama
+              gabungan seperti “Staff IT”. Memecahnya jadi <strong>jenjang jabatan</strong> +{' '}
+              <strong>posisi</strong> hanya bisa dilakukan orang — lewat tombol Rincian.
+            </Peringatan>
+          )}
 
-        {soalTanpaTemplate.length > 0 && (
-          <Peringatan
-            ringkas={
-              <strong>
-                {soalTanpaTemplate.length} lowongan memasang soal prescreening, tapi belum punya
-                template WhatsApp.
-              </strong>
-            }
-          >
-            Prescreeningnya tetap dipakai, tapi belum bisa dikirim tanpa template pesan — pelamarnya
-            tertahan di tab Lolos CV: {soalTanpaTemplate.map((b) => b.nama).join(', ')}.
-            Tulis templatenya di halaman <strong>Template pesan</strong>, atau pilih “Lewat aplikasi”
-            di Rincian lowongannya.
-          </Peringatan>
-        )}
-      </div>
+          {soalTanpaTemplate.length > 0 && (
+            <Peringatan
+              ringkas={
+                <strong>
+                  {soalTanpaTemplate.length} lowongan memasang soal prescreening, tapi belum punya
+                  template WhatsApp.
+                </strong>
+              }
+            >
+              Prescreeningnya tetap dipakai, tapi belum bisa dikirim tanpa template pesan — pelamarnya
+              tertahan di tab Lolos CV: {soalTanpaTemplate.map((b) => b.nama).join(', ')}.
+              Tulis templatenya di halaman <strong>Template pesan</strong>, atau pilih “Lewat aplikasi”
+              di Rincian lowongannya.
+            </Peringatan>
+          )}
+        </div>
+      )}
 
       <LowonganManager
         baris={baris}
