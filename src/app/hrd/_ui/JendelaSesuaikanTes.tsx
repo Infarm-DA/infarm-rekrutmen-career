@@ -6,6 +6,7 @@ import Modal from './Modal';
 import { kelasTombol } from './Tombol';
 import { Lencana } from './Lencana';
 import { KotakPeringatan } from './KotakPeringatan';
+import { PeringatanDuaHrd } from './PeringatanDuaHrd';
 
 /**
  * "Sesuaikan tes" untuk SATU kandidat yang link psikotesnya sudah terbit
@@ -25,11 +26,14 @@ import { KotakPeringatan } from './KotakPeringatan';
  */
 export default function JendelaSesuaikanTes({
   sesiId,
+  lamaranId,
   nama,
   tutup,
   berhasil,
 }: {
   sesiId: string;
+  /** Untuk peringatan dua HRD (H7c). */
+  lamaranId: string;
   nama: string;
   tutup: () => void;
   /** Link baru sudah terbit — pemanggil membuka jendela kirim. */
@@ -104,6 +108,7 @@ export default function JendelaSesuaikanTes({
         </>
       }
     >
+      <PeringatanDuaHrd lamaranIds={[lamaranId]} jendela="SESUAIKAN_TES" className="mb-3" />
       {error && (
         <p className="mb-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>
       )}

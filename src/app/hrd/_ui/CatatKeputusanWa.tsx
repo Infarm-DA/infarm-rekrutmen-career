@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Modal from './Modal';
 import { SaklarSegmen } from './SaklarSegmen';
 import { KotakPeringatan } from './KotakPeringatan';
+import { PeringatanDuaHrd } from './PeringatanDuaHrd';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
 
@@ -143,6 +144,7 @@ export default function CatatKeputusanWa({
       }
     >
       <div className="space-y-5 px-6 py-5">
+        <PeringatanDuaHrd lamaranIds={[lamaranId]} jendela="CATAT_KEPUTUSAN" />
         {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
 
         <KotakPeringatan>

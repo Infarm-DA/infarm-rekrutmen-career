@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { KepalaModal } from './Modal';
+import { PeringatanDuaHrd } from './PeringatanDuaHrd';
 import { Pil } from './Panel';
 import { BilahTab, type ButirTab } from './Tab';
 import { ProfilHasil, bacaDeskripsiKepribadian } from './ProfilHasil';
@@ -212,6 +213,7 @@ function samaranTab(kode: string, urutan: number): string | undefined {
 
 export default function TinjauHasilTes({
   hasil,
+  lamaranId,
   tutup,
   selesai,
   bacaSaja = false,
@@ -231,6 +233,8 @@ export default function TinjauHasilTes({
    * memakai jalur lama (`DECIDE` + surat langsung).
    */
   tidakLolos?: (catatan: string) => void;
+  /** Lamaran pemilik sesi ini — untuk peringatan dua HRD (H7c). */
+  lamaranId?: string;
   tutup: () => void;
   /** Dipanggil setelah keputusan tersimpan, supaya pemanggilnya menyegarkan. */
   selesai: (kabar: string) => void;
@@ -478,6 +482,7 @@ export default function TinjauHasilTes({
           />
         </div>
       </KepalaModal>
+      {lamaranId && <PeringatanDuaHrd lamaranIds={[lamaranId]} jendela="TINJAU_HASIL" className="mx-6 mt-3 shrink-0" />}
 
       {/* -------------------------------------------------- ISI YANG BERGULIR */}
       <div className="min-h-0 flex-1 overflow-y-auto bg-zinc-50 px-6 py-5">

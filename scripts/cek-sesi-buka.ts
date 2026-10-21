@@ -27,6 +27,12 @@ import {
   rencanaSesuaikanTes,
   type PengerjaanUntukBuka,
 } from '../src/lib/sesi-buka';
+import {
+  BATAS_JENDELA_MENIT,
+  kalimatDuaHrd,
+  masihDibukaLain,
+  type CatatanJendela,
+} from '../src/lib/jendela-dibuka-aturan';
 
 let lolos = 0;
 let gagal = 0;
@@ -255,6 +261,47 @@ console.log('\nSesuaikan tes satu kandidat (21 Oktober 2026 — menerbitkan link
     'tes yang habis waktunya juga dihitung disentuh',
     rencanaSesuaikanTes([S('CFIT', AttemptStatus.EXPIRED)], [T('PAPI')]).tertahan,
     ['CFIT'],
+  );
+}
+
+console.log('\nPeringatan dua HRD (H7c):');
+{
+  const kini = new Date('2026-10-21T03:00:00Z'); // 10.00 WIB
+  const c = (userId: string, menitLalu: number, applicationId = 'L1'): CatatanJendela => ({
+    applicationId,
+    userId,
+    nama: userId === 'B' ? 'Budi' : userId === 'C' ? 'Citra' : 'Saya',
+    jendela: 'KIRIM',
+    dibukaPada: new Date(kini.getTime() - menitLalu * 60_000),
+  });
+  sama('batasnya 10 menit (keputusan HRD)', BATAS_JENDELA_MENIT, 10);
+  sama('catatan saya sendiri tidak pernah memicu peringatan', masihDibukaLain([c('A', 1)], 'A', kini).length, 0);
+  sama('akun lain 9 menit lalu → diperingatkan', masihDibukaLain([c('B', 9)], 'A', kini).length, 1);
+  sama('akun lain tepat 10 menit lalu → masih diperingatkan', masihDibukaLain([c('B', 10)], 'A', kini).length, 1);
+  sama('akun lain 11 menit lalu → kedaluwarsa', masihDibukaLain([c('B', 11)], 'A', kini).length, 0);
+  sama('jam di masa depan (lebih dari semenit) dibuang', masihDibukaLain([c('B', -5)], 'A', kini).length, 0);
+  sama(
+    'yang terbaru disebut lebih dulu',
+    masihDibukaLain([c('B', 8), c('C', 2)], 'A', kini).map((x) => x.nama),
+    ['Citra', 'Budi'],
+  );
+  sama(
+    'kalimat satu kandidat menyebut nama HRD, jam WIB, dan pop-up-nya',
+    kalimatDuaHrd(masihDibukaLain([c('B', 5)], 'A', kini)),
+    'Kandidat ini sedang dibuka Budi sejak 09.55 WIB (jendela kirim). Pastikan tidak mengerjakan hal yang sama dua kali.',
+  );
+  sama('tanpa catatan lain → tanpa kalimat', kalimatDuaHrd([]), null);
+  const banyak = kalimatDuaHrd(
+    masihDibukaLain([c('B', 3, 'L1'), c('C', 4, 'L2')], 'A', kini),
+    new Map([
+      ['L1', 'Ani'],
+      ['L2', 'Bayu'],
+      ['L3', 'Cici'],
+    ]),
+  );
+  benar(
+    'kalimat banyak kandidat menyebut jumlah & nama kandidatnya',
+    !!banyak && banyak.startsWith('2 kandidat') && banyak.includes('Ani (Budi') && banyak.includes('Bayu (Citra'),
   );
 }
 

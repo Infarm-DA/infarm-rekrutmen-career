@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { KepalaModal } from './Modal';
+import { PeringatanDuaHrd } from './PeringatanDuaHrd';
 import { Pil } from './Panel';
 import IsiJawabanScreening, {
   CatatanTinjauan,
@@ -54,6 +55,7 @@ const judulKecil = 'text-label font-semibold uppercase tracking-label text-soil'
 
 export default function TinjauJawaban({
   baris,
+  lamaranId,
   tutup,
   selesai,
   labelLanjut,
@@ -78,6 +80,8 @@ export default function TinjauJawaban({
    * tetap mencatat keputusan langsung, tanpa kabar — perilaku lama.
    */
   tidakLolos?: (catatan: string) => void;
+  /** Lamaran pemilik jawaban ini — untuk peringatan dua HRD (H7c). */
+  lamaranId?: string;
 }) {
   const b = baris;
   const adaUjian = b.berjawaban && b.pertanyaan.some((p) => p.ujian);
@@ -152,6 +156,7 @@ export default function TinjauJawaban({
           </span>
         }
       />
+      {lamaranId && <PeringatanDuaHrd lamaranIds={[lamaranId]} jendela="TINJAU_JAWABAN" className="mx-6 mt-3 shrink-0" />}
 
       {/* -------------------------------------------------- ISI YANG BERGULIR */}
       {/*

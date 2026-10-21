@@ -4461,6 +4461,7 @@ export default function LamaranList({
           ) : tinjauBaris ? (
             <TinjauJawaban
               baris={tinjauBaris}
+              lamaranId={items.find((i) => i.prescreening?.id === tinjauFor || i.screening?.id === tinjauFor)?.id}
               labelLanjut={(() => {
                 // Tahap BERIKUTNYA menurut pemetaan lowongan, dihitung server
                 // dengan aturan tab (20 Oktober 2026).
@@ -4505,6 +4506,7 @@ export default function LamaranList({
           ) : hasilSesi ? (
             <TinjauHasilTes
               hasil={hasilSesi}
+              lamaranId={items.find((i) => i.testSessionId === hasilFor)?.id}
               /**
                * Tombol keputusannya hanya hidup SEBELUM interview dijadwalkan.
                *
@@ -4630,6 +4632,7 @@ export default function LamaranList({
       {sesuaikanFor && (
         <JendelaSesuaikanTes
           sesiId={sesuaikanFor.sesiId}
+          lamaranId={sesuaikanFor.lamaranId}
           nama={sesuaikanFor.nama}
           tutup={() => setSesuaikanFor(null)}
           berhasil={(hasil) => {

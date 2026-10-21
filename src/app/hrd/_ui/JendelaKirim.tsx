@@ -8,6 +8,7 @@ import { Lencana } from './Lencana';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
 import { KotakPeringatan } from './KotakPeringatan';
+import { PeringatanDuaHrd } from './PeringatanDuaHrd';
 import { IconGembok } from './Icons';
 import { useTahanKeluar } from './useTahanKeluar';
 import { hapusCatatanKirim, tandaiCatatanKirim, tulisCatatanKirim } from './catatan-kirim';
@@ -584,6 +585,11 @@ export default function JendelaKirim({
 
         {data && (
           <>
+            <PeringatanDuaHrd
+              lamaranIds={lamaranIds}
+              jendela="KIRIM"
+              namaKandidat={new Map(data.kandidat.map((k) => [k.id, k.nama]))}
+            />
             {ulang && (
               <KotakPeringatan>
                 <p>

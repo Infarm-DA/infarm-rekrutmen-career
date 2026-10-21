@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Modal from './Modal';
+import { PeringatanDuaHrd } from './PeringatanDuaHrd';
 import KonfirmasiKirim from './KonfirmasiKirim';
 import { SaklarSegmen } from './SaklarSegmen';
 import { kelasTombol } from './Tombol';
@@ -295,6 +296,11 @@ export default function JendelaTidakLolos({
       }
     >
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
+        <PeringatanDuaHrd
+          lamaranIds={kandidat.map((k) => k.id)}
+          jendela="TIDAK_LOLOS"
+          namaKandidat={new Map(kandidat.map((k) => [k.id, k.nama]))}
+        />
         {tanyaTutup && sibuk && (
           <TanyaHentikan
             maju={maju}
