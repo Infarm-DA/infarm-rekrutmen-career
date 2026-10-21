@@ -57,11 +57,14 @@ function connect(cfg: MailEnv) {
  * env di Vercel tidak bisa dibaca lagi setelah disimpan — jadi HRD yang baru
  * mengganti IMAP_USER/IMAP_PASSWORD tidak punya cara tahu nilai mana yang
  * sebenarnya terbaca deployment. Karena itu pesannya menyebut sebab dari
- * server, lalu nilai yang dipakai: user, host, port, dan BENTUK kata sandi.
+ * server, lalu nilai yang dipakai: user, host, dan port.
  *
- * Kata sandinya sendiri TIDAK PERNAH disebut, satu huruf pun — yang disebut cuma
- * panjangnya dan apakah ia diapit tanda kutip atau spasi, dua kekeliruan
- * tempel yang paling sering dan tidak terlihat dari mana pun.
+ * Kata sandinya TIDAK disebut dalam bentuk apa pun — tidak isinya, tidak
+ * panjangnya, tidak bentuknya (keputusan 21 Oktober 2026). Pesan ini tersimpan
+ * di `mail_sync_state.last_error` dan terbaca setiap HRD di Progress
+ * rekrutmen; panjang kata sandi saja sudah mempersempit tebakan. Kalau sebabnya
+ * "menolak username/password", yang benar mengetik ulang kata sandinya dari
+ * sumbernya.
  */
 function jelaskanGagalMasuk(error: unknown, cfg: MailEnv): string {
   const e = (error ?? {}) as {
@@ -85,16 +88,12 @@ function jelaskanGagalMasuk(error: unknown, cfg: MailEnv): string {
     sebab += ` (jawaban server: ${e.responseText})`;
   }
 
-  const sandi = cfg.IMAP_PASSWORD;
-  const ciri: string[] = [`${sandi.length} karakter`];
-  if (/^["'].*["']$/s.test(sandi)) ciri.push('DIAPIT TANDA KUTIP — kemungkinan ikut tertempel');
-  if (sandi !== sandi.trim()) ciri.push('ADA SPASI di awal/akhir');
-  if (cfg.IMAP_USER !== cfg.IMAP_USER.trim()) ciri.push('IMAP_USER mengandung spasi di awal/akhir');
+  const userBerspasi = cfg.IMAP_USER !== cfg.IMAP_USER.trim() ? ' (mengandung spasi di awal/akhir)' : '';
   const userTanpaDomain = !cfg.IMAP_USER.includes('@') ? ' (tanpa @domain — cPanel biasanya butuh alamat lengkap)' : '';
 
   return (
-    `${sebab}. Yang dipakai deployment ini: user "${cfg.IMAP_USER.trim()}"${userTanpaDomain} ` +
-    `di ${cfg.IMAP_HOST}:${cfg.IMAP_PORT}, kata sandi ${ciri.join(', ')}.`
+    `${sebab}. Yang dipakai deployment ini: user "${cfg.IMAP_USER.trim()}"${userBerspasi}${userTanpaDomain} ` +
+    `di ${cfg.IMAP_HOST}:${cfg.IMAP_PORT}.`
   );
 }
 
