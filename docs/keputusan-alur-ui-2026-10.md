@@ -435,8 +435,10 @@ diselaraskan dengan keputusan Tahap H4, 25 Okt 2026.)
       menghasilkan berkas bernama sama dengan di repo.
     - "Hitung ulang semua" berjalan bertahap dan bisa dilanjutkan; hasil yang dihitung
       dengan **rumus lain dilewati** (hitung ulang selalu memakai rumus yang berlaku).
-    - Tombol "Hitung ulang" per hasil tetap memakai norma berlaku; halaman hasil
-      menyebutnya kalau hasil itu dihitung dengan versi lain.
+    - Tombol "Hitung ulang" per hasil: **sejak H7b (21 Okt 2026) hanya admin**, versi
+      norma dipilih tegas, alasan wajib, memakai rumus hasil itu sendiri, tercatat, dan
+      tidak mengubah salinan yang sudah dikirim ke user. Halaman hasil tetap menyebut
+      kalau hasil itu dihitung dengan versi lain.
     - Melihat & mengunduh semua HRD; mengubah hanya admin.
 - **CFIT** (50 soal, 4 bagian): sekarang hanya **mengganti gambar** dengan pindaian lebih
   tajam tanpa mengubah soal, kunci, maupun norma; kunci tersembunyi kecuali dibuka

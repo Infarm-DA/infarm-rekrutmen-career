@@ -1,7 +1,7 @@
 import { Prisma, ResultStatus } from '@prisma/client';
 import { prisma } from '../prisma';
 import { getScoringEngine } from './registry';
-import { loadActiveNorm } from './norms';
+import { loadActiveNorm, loadNormById } from './norms';
 import { terapkanSoalAcak } from '../kraepelin-soal';
 import type { ScoringInput } from './types';
 
@@ -12,8 +12,18 @@ import type { ScoringInput } from './types';
  * Dipisah dari submit kandidat SECARA SENGAJA — jawaban mentah sudah aman
  * tersimpan, jadi fungsi ini boleh gagal, diulang, atau dijalankan ulang
  * dengan formula/norma baru tanpa risiko kehilangan data.
+ *
+ * `opsi` (H7b, 21 Oktober 2026 — temuan I1) hanya untuk "Hitung ulang" per
+ * hasil oleh admin: versi norma yang DIPILIH tegas, dan rumus yang dipakai hasil
+ * itu sendiri — supaya hasil tidak pernah pindah rumus diam-diam. TANPA opsi
+ * perilakunya sama persis seperti sebelumnya: norma aktif dan rumus yang
+ * berlaku (perhitungan pertama, `recalculateQuietly()`, hitung ulang norma).
+ * Kecocokan norma dengan test-nya diperiksa PEMANGGIL.
  */
-export async function calculateAttemptResult(attemptId: string) {
+export async function calculateAttemptResult(
+  attemptId: string,
+  opsi: { normTableId?: string; formulaVersion?: string } = {},
+) {
   const attempt = await prisma.testAttempt.findUniqueOrThrow({
     where: { id: attemptId },
     include: {
@@ -35,7 +45,9 @@ export async function calculateAttemptResult(attemptId: string) {
   });
 
   const def = attempt.testDefinition;
-  const norm = await loadActiveNorm(def.id);
+  const norm = opsi.normTableId ? await loadNormById(opsi.normTableId) : await loadActiveNorm(def.id);
+  if (opsi.normTableId && !norm) throw new Error('Versi norma yang dipilih tidak ditemukan.');
+  const rumus = opsi.formulaVersion ?? def.formulaVersion;
 
   /**
    * Soal yang BENAR-BENAR dilihat kandidat.
@@ -106,7 +118,7 @@ export async function calculateAttemptResult(attemptId: string) {
   const previousRun = attempt.result?.calculationRun ?? 0;
 
   try {
-    const engine = getScoringEngine(def.scoringMethod, def.formulaVersion);
+    const engine = getScoringEngine(def.scoringMethod, rumus);
     const out = engine(input);
 
     return await prisma.$transaction(async (tx) => {
@@ -115,7 +127,7 @@ export async function calculateAttemptResult(attemptId: string) {
         create: {
           testAttemptId: attemptId,
           status: ResultStatus.CALCULATED,
-          formulaVersion: def.formulaVersion,
+          formulaVersion: rumus,
           itemVersion: def.version,
           normTableId: norm?.normTableId ?? null,
           summary: out.summary as Prisma.InputJsonValue,
@@ -130,7 +142,7 @@ export async function calculateAttemptResult(attemptId: string) {
           // dikonfirmasi HRD lalu dihitung ulang kembali ke CALCULATED
           // supaya wajib direview lagi.
           status: ResultStatus.CALCULATED,
-          formulaVersion: def.formulaVersion,
+          formulaVersion: rumus,
           itemVersion: def.version,
           normTableId: norm?.normTableId ?? null,
           summary: out.summary as Prisma.InputJsonValue,
@@ -185,7 +197,7 @@ export async function calculateAttemptResult(attemptId: string) {
       create: {
         testAttemptId: attemptId,
         status: ResultStatus.CALCULATION_FAILED,
-        formulaVersion: def.formulaVersion,
+        formulaVersion: rumus,
         itemVersion: def.version,
         errorMessage: message,
       },

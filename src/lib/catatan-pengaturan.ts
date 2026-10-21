@@ -24,7 +24,12 @@ export type JenisCatatan =
   | 'KUNCI_CFIT_DIBUKA'
   /** Satu jalan hitung ulang hasil setelah norma baru (21 Oktober 2026): mulai dan selesai. */
   | 'HITUNG_ULANG_NORMA'
-  | 'HITUNG_ULANG_NORMA_SELESAI';
+  | 'HITUNG_ULANG_NORMA_SELESAI'
+  /**
+   * "Hitung ulang" SATU hasil oleh admin (H7b, 21 Oktober 2026): versi norma
+   * yang dipilih tegas, rumus hasil itu sendiri, beserta alasannya.
+   */
+  | 'HITUNG_ULANG_HASIL';
 
 export async function catatPengaturan(
   tx: Prisma.TransactionClient,

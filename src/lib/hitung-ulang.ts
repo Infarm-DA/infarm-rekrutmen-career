@@ -2,9 +2,9 @@ import { Prisma, ResultStatus, ReviewAction } from '@prisma/client';
 import { prisma } from './prisma';
 import { calculateAttemptResult } from './scoring/run';
 import { cariDefinisiNorma } from './norma-simpan';
-import { bacaRentangHitungUlang, type KodeNorma } from './norma';
+import { bacaRentangHitungUlang, periksaAlasan, type KodeNorma } from './norma';
 import { perbaruiSalinanTerkirim } from './hasil-beku';
-import { namaPengguna } from './catatan-pengaturan';
+import { catatPengaturan, namaPengguna } from './catatan-pengaturan';
 
 /**
  * Menghitung ulang hasil dari jawaban mentah — HANYA SERVER. Satu jalan untuk
@@ -17,14 +17,19 @@ import { namaPengguna } from './catatan-pengaturan';
  * MELEWATI hasil yang dihitung dengan rumus lain: menghitungnya ulang berarti
  * memindahkan hasil Kraepelin v2 ke rumus v3 tanpa ada yang memutuskannya.
  */
-export async function hitungUlangHasil(resultId: string, reviewerId: string) {
+export async function hitungUlangHasil(
+  resultId: string,
+  reviewerId: string,
+  /** Lihat `calculateAttemptResult()` — hanya dipakai `hitungUlangSatuHasil()`. */
+  opsi: { normTableId?: string; formulaVersion?: string } = {},
+) {
   const before = await prisma.testResult.findUnique({
     where: { id: resultId },
     include: { scores: true },
   });
   if (!before) return null;
 
-  const updated = await calculateAttemptResult(before.testAttemptId);
+  const updated = await calculateAttemptResult(before.testAttemptId, opsi);
 
   await prisma.reviewLog.create({
     data: {
@@ -47,6 +52,95 @@ export async function hitungUlangHasil(resultId: string, reviewerId: string) {
       } as Prisma.InputJsonValue,
     },
   });
+  return updated;
+}
+
+/**
+ * "Hitung ulang" SATU hasil dari halaman hasil (H7b, 21 Oktober 2026 — temuan
+ * I1). Sebelumnya terbuka untuk semua HRD dan selalu memakai norma aktif DAN
+ * rumus yang berlaku: hasil Kraepelin v2 bisa pindah ke v3 tanpa ada yang
+ * memutuskannya, dan sesi simulasi mendapat angka yang tampak sah.
+ *
+ * Sekarang:
+ *  - hanya ADMIN (dijaga route-nya);
+ *  - versi norma DIPILIH tegas — milik test yang sama, versi lama pun boleh;
+ *  - rumusnya rumus HASIL ITU SENDIRI (`formulaVersion` yang tersimpan), jadi
+ *    hasil tidak pernah pindah rumus lewat tombol ini. Hasil yang belum pernah
+ *    berhasil dihitung (tanpa rumus tersimpan) memakai rumus yang berlaku;
+ *  - sesi simulasi ditolak;
+ *  - alasan WAJIB (`periksaAlasan()`), tercatat di `catatan_pengaturan` beserta
+ *    norma & rumus sebelum/sesudah — snapshot angka lamanya tetap di
+ *    `review_logs`;
+ *  - salinan yang SUDAH DIKIRIM ke user (`hasil_terkirim`) TIDAK disentuh. Yang
+ *    memperbaruinya hanya jalur hitung ulang norma dengan pilihan "perbarui
+ *    juga" (`hitungUlangBatch()`).
+ */
+export async function hitungUlangSatuHasil(a: {
+  resultId: string;
+  olehId: string;
+  normTableId: string;
+  alasan: string;
+}) {
+  const masalah = periksaAlasan(a.alasan);
+  if (masalah) throw new HitungUlangError(masalah);
+
+  const hasil = await prisma.testResult.findUnique({
+    where: { id: a.resultId },
+    select: {
+      id: true,
+      formulaVersion: true,
+      normTableId: true,
+      calculationRun: true,
+      testAttempt: {
+        select: {
+          testDefinitionId: true,
+          testDefinition: { select: { formulaVersion: true, code: true } },
+          testSession: { select: { simulasi: true } },
+        },
+      },
+    },
+  });
+  if (!hasil) throw new HitungUlangError('Hasil tidak ditemukan.', 404);
+  if (hasil.testAttempt.testSession.simulasi) {
+    throw new HitungUlangError('Hasil sesi simulasi tidak pernah dihitung — angkanya tidak milik siapa pun.', 409);
+  }
+  const norma = await prisma.normTable.findUnique({
+    where: { id: a.normTableId },
+    select: { id: true, testDefinitionId: true, name: true, version: true },
+  });
+  if (!norma || norma.testDefinitionId !== hasil.testAttempt.testDefinitionId) {
+    throw new HitungUlangError('Versi norma yang dipilih bukan milik tes hasil ini.', 409);
+  }
+  const normaLama = hasil.normTableId
+    ? await prisma.normTable.findUnique({ where: { id: hasil.normTableId }, select: { name: true, version: true } })
+    : null;
+
+  // Rumus hasil itu sendiri — tombol ini tidak pernah memindahkan rumus.
+  const rumus = hasil.formulaVersion || hasil.testAttempt.testDefinition.formulaVersion;
+  const updated = await hitungUlangHasil(a.resultId, a.olehId, { normTableId: norma.id, formulaVersion: rumus });
+  if (!updated) throw new HitungUlangError('Hasil tidak ditemukan.', 404);
+
+  await prisma.$transaction((tx) =>
+    catatPengaturan(tx, {
+      jenis: 'HITUNG_ULANG_HASIL',
+      sasaran: a.resultId,
+      sebelum: {
+        tes: hasil.testAttempt.testDefinition.code,
+        norma: normaLama ? `${normaLama.name} v${normaLama.version}` : null,
+        normTableId: hasil.normTableId,
+        rumus: hasil.formulaVersion,
+        putaran: hasil.calculationRun,
+      },
+      sesudah: {
+        norma: `${norma.name} v${norma.version}`,
+        normTableId: norma.id,
+        rumus,
+        status: updated.status,
+        alasan: a.alasan.trim(),
+      },
+      olehId: a.olehId,
+    }),
+  );
   return updated;
 }
 

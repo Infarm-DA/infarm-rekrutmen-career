@@ -11,7 +11,7 @@ import {
   signedNumber,
 } from '@/lib/labels';
 import type { CalculationStep } from '@/lib/scoring/types';
-import { TestType } from '@prisma/client';
+import { TestType, UserRole } from '@prisma/client';
 import ReviewActions from './ReviewActions';
 import { ProfilHasil } from '../../_ui/ProfilHasil';
 import { sebutanTesHrd } from '@/lib/nama-tes';
@@ -38,7 +38,10 @@ const LINES = [
  * hanya ringkasan, sisanya dibuka saat HRD ingin menelusuri angkanya.
  */
 export default async function ResultDetailPage({ params }: { params: { resultId: string } }) {
-  await requireHrd();
+  // Peran dari HASIL GUARD (database), bukan dari JWT — "Hitung ulang" hanya
+  // untuk admin sejak H7b (temuan I1); route-nya yang benar-benar menjaga.
+  const pengguna = await requireHrd();
+  const bolehHitungUlang = pengguna.role === UserRole.ADMIN;
 
   const result = await prisma.testResult.findUnique({
     where: { id: params.resultId },
@@ -82,16 +85,15 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
 
   const stars = (summary?.nonScoringPicks ?? null) as { paling?: number; kurang?: number } | null;
 
-  // Norma yang berlaku SEKARANG untuk test ini. Tombol "Hitung ulang" selalu
-  // memakai yang berlaku (Tahap H5), jadi hasil yang dihitung dengan versi lain
-  // perlu dikatakan sebelum tombolnya ditekan.
-  const normaBerlaku = result.normTableId
-    ? await prisma.normTable.findFirst({
-        where: { testDefinitionId: attempt.testDefinitionId, isActive: true },
-        orderBy: [{ version: 'desc' }],
-        select: { id: true, name: true, version: true },
-      })
-    : null;
+  // Seluruh versi norma test ini — "Hitung ulang" (admin) meminta versinya
+  // DIPILIH tegas sejak H7b, tidak lagi selalu memakai yang berlaku. Yang
+  // berlaku tetap perlu dikatakan kalau hasil ini memakai versi lain.
+  const semuaNorma = await prisma.normTable.findMany({
+    where: { testDefinitionId: attempt.testDefinitionId },
+    orderBy: [{ version: 'desc' }],
+    select: { id: true, name: true, version: true, isActive: true, effectiveFrom: true, createdAt: true },
+  });
+  const normaBerlaku = semuaNorma.find((n) => n.isActive) ?? null;
   const normaBeda = result.normTable && normaBerlaku && normaBerlaku.id !== result.normTable.id;
 
   /**
@@ -145,7 +147,17 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
             </span>
           </div>
         </div>
-        <ReviewActions resultId={result.id} status={result.status} />
+        <ReviewActions
+          resultId={result.id}
+          status={result.status}
+          bolehHitungUlang={bolehHitungUlang}
+          simulasi={attempt.testSession.simulasi}
+          rumus={result.formulaVersion || attempt.testDefinition.formulaVersion}
+          pilihanNorma={semuaNorma.map((n) => ({
+            id: n.id,
+            sebutan: `${n.name} v${n.version}${n.isActive ? ' — berlaku' : ''}${n.id === result.normTableId ? ' — dipakai hasil ini' : ''}`,
+          }))}
+        />
       </div>
 
       <p className="mt-3 text-meta text-tinta-redup">
@@ -157,8 +169,9 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
       {normaBeda && (
         <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
           Hasil ini dihitung dengan norma {result.normTable!.name} versi {result.normTable!.version}. Norma yang
-          berlaku sekarang versi {normaBerlaku!.version} — menekan &quot;Hitung ulang&quot; akan memakai versi{' '}
-          {normaBerlaku!.version}, dan skornya bisa berubah. Angka sebelumnya tetap tercatat di riwayat.
+          berlaku sekarang versi {normaBerlaku!.version}. &quot;Hitung ulang&quot; (hanya admin) meminta versi norma
+          dipilih tegas dan memakai rumus hasil ini sendiri; angka sebelumnya tetap tercatat di riwayat, dan yang
+          sudah dikirim ke user tidak berubah.
         </p>
       )}
 

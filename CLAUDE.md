@@ -5443,9 +5443,15 @@ terakhir memilih hitung ulang dan masih ada sisa).
 - Simulasi tidak ikut. Setiap hasil yang dihitung ulang meninggalkan snapshot
   di `review_logs` — `hitungUlangHasil()`, satu fungsi dengan tombol "Hitung
   ulang" di halaman hasil (route recalculate memanggilnya).
-- **Tombol "Hitung ulang" per hasil TIDAK diubah**: selalu memakai norma
-  berlaku. Halaman hasil sekarang **mengatakannya** kalau hasil itu dihitung
-  dengan versi lain (keputusan HRD 26 Oktober 2026).
+- ~~**Tombol "Hitung ulang" per hasil TIDAK diubah**: selalu memakai norma
+  berlaku.~~ **Diubah H7b (21 Oktober 2026, temuan I1):** hanya **admin** (layar
+  DAN route, 403), versi norma **dipilih tegas** (tanpa pilihan bawaan; versi
+  lama boleh), **alasan wajib** (`periksaAlasan()`), rumusnya **rumus hasil itu
+  sendiri** (tidak pernah pindah rumus), sesi simulasi ditolak, tercatat di
+  `catatan_pengaturan` jenis `HITUNG_ULANG_HASIL` + snapshot `review_logs`, dan
+  **tidak menyentuh `hasil_terkirim`**. Jalurnya `hitungUlangSatuHasil()`;
+  `calculateAttemptResult(attemptId, opsi)` tanpa opsi tetap sama persis.
+  Halaman hasil tetap mengatakan kalau hasil itu dihitung dengan versi lain.
 
 #### Izin
 

@@ -111,7 +111,7 @@ Kode temuan (**P1**, **I2**, **S3**, …) dipakai di ringkasan akhir dan di
 | Kalau X | Yang ikut | Dijaga di | Status |
 |---|---|---|---|
 | Norma versi baru | yang lama nonaktif; hasil HRD menyebut versinya (`sebutanVersiNorma()`); `/u` membaca salinan beku kalau `dibekukanPada`; Kelengkapan membaca norma aktif LIVE; hitung ulang lewat jalan tercatat (`jalanTerbuka()`) | `simpanVersiNorma()`, `cek:norma`, `cek:hasil-user` | dijaga |
-| "Hitung ulang" per hasil (halaman hasil) | memakai norma aktif **dan rumus berlaku**; tanpa saringan "rumus lain dilewati" dan tanpa saringan simulasi | — | **TIDAK dijaga** (**I1**) |
+| "Hitung ulang" per hasil (halaman hasil) | memakai norma aktif **dan rumus berlaku**; tanpa saringan "rumus lain dilewati" dan tanpa saringan simulasi | — | **selesai (H7b)** (**I1**) — admin saja, norma dipilih tegas, rumus hasil sendiri, simulasi ditolak, alasan + `catatan_pengaturan`, `hasil_terkirim` tidak disentuh |
 | Tautan hasil terkirim sebelum migrasi hasil beku | `/u` membaca hasil terkini sampai `bekukan:hasil-terkirim -- --tulis` dijalankan | skrip sekali jalan | `cek:konsistensi` §9 |
 | Gambar CFIT diganti | route membaca baris berlaku LIVE; peramban boleh menyimpan versi lama ≤ 1 jam (`private, max-age=3600`); simulasi lewat route yang sama; Kelengkapan dari `gambar_soal_cfit.lebar` | `gantiGambarCfit()`, `cek:gambar-cfit` | dijaga (selisih ≤ 1 jam disengaja) |
 | Tautan video diganti | `bacaTautanVideo()` LIVE; satu `pilihSumberVideo()` untuk halaman tes & tab Video | `cek:video` | dijaga |
@@ -180,7 +180,7 @@ seluruh `/api/hrd/**`; yang di luarnya berpenjaga token sendiri.
 | `/api/hrd/screening/jawaban/[id]` | POST tinjau | `getApiHrdUser` | HRD | `TinjauJawaban` |
 | `/api/hrd/simulasi` | MULAI · HAPUS (HAPUS: bertanda simulasi **dan** milik penghapus) | `getApiHrdUser` | HRD | `SimulasiPanel` |
 | `/api/hrd/results/[id]/review` | POST | `getApiHrdUser` | HRD | `ReviewActions` |
-| `/api/hrd/results/[id]/recalculate` | POST | `getApiHrdUser` `:15` | **HRD** | `ReviewActions` — lihat **I1** |
+| `/api/hrd/results/[id]/recalculate` | POST | `getApiAdminUser` (403) | **ADMIN** (sejak H7b) | `ReviewActions` — lihat **I1** |
 | `/api/hrd/psikotes/tes`, `/video`, `/norma`, `/cfit/gambar`, `/cfit/kunci` | POST (saklar, tautan, norma & hitung ulang, ganti gambar, buka kunci) | `getApiAdminUser` (403) | **ADMIN** | `bolehUbah`/`admin` di layar |
 
 ### Selisih & temuan izin
@@ -192,7 +192,7 @@ psikotes tes/video/norma/gambar/kunci) juga dijaga admin di server.
 
 | Kode | Temuan | Skenario | Berat |
 |---|---|---|---|
-| **I1** | "Hitung ulang" per hasil terbuka untuk semua HRD (`recalculate/route.ts:15` → `hitungUlangHasil()` `hitung-ulang.ts:20` → `calculateAttemptResult()`), memakai norma **dan rumus** berlaku, tanpa saringan "rumus lain dilewati" dan tanpa saringan simulasi yang ada di jalur massal admin | hasil Kraepelin v2 diam-diam pindah ke v3; hasil sesi simulasi (5 soal) mendapat angka yang tampak sah | sedang |
+| **I1** | "Hitung ulang" per hasil terbuka untuk semua HRD (`recalculate/route.ts:15` → `hitungUlangHasil()` `hitung-ulang.ts:20` → `calculateAttemptResult()`), memakai norma **dan rumus** berlaku, tanpa saringan "rumus lain dilewati" dan tanpa saringan simulasi yang ada di jalur massal admin | hasil Kraepelin v2 diam-diam pindah ke v3; hasil sesi simulasi (5 soal) mendapat angka yang tampak sah | **selesai (H7b)** — lihat §7 |
 | **I2** | `submit` kandidat (`submit/route.ts:13-22`) hanya memeriksa token + kepemilikan; `closeAttempt(…,'MANUAL')` (`candidate-session.ts:245-253`) menandai attempt yang **belum dimulai** pun SUBMITTED. Aturan "tanpa tombol kirim sebelum soal 130 / sebelum bagian terakhir CFIT", profil wajib, dan urutan tes hanya dijaga layar | kandidat lewat devtools menutup tes lebih awal atau sebelum mengisi profil. Umumnya merugikan dirinya sendiri, tapi menghasilkan angka yang disandingkan dengan orang lain | sedang-rendah |
 | **I3** | `TAUTAN_WA` (`kiriman.ts:504`) tidak membandingkan `olehId` butir dengan pemanggil, dan tidak memeriksa batas 7 hari | HRD B yang memegang id butir milik HRD A bisa menyusun ulang tautan kandidat (link tes tetap tercatat `review_logs`, prescreening tidak) | **selesai (H7b)** — `periksaButir()` menolak butir milik akun lain dan yang lebih dari 7 hari |
 | **I4** | `hrd/layout.tsx:158-160` memakai `session.user.role` untuk menampilkan menu Pengguna | admin yang diturunkan masih melihat menunya sampai login ulang; halamannya tetap `requireAdmin` | rendah |

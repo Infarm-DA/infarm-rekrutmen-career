@@ -1,22 +1,44 @@
 import { NextResponse } from 'next/server';
-import { getApiHrdUser } from '@/lib/guards';
-import { hitungUlangHasil } from '@/lib/hitung-ulang';
+import { z } from 'zod';
+import { getApiAdminUser } from '@/lib/guards';
+import { HitungUlangError, hitungUlangSatuHasil } from '@/lib/hitung-ulang';
 
 /**
- * Menghitung ulang hasil dari jawaban mentah — mungkin karena norma diperbarui
- * atau formula diperbaiki. Snapshot hasil sebelumnya disimpan di review_logs
- * supaya angka lama tidak hilang. Isinya `hitungUlangHasil()`, yang juga
- * dipakai hitung ulang massal setelah norma diganti (Tahap H5).
+ * "Hitung ulang" SATU hasil — HANYA ADMIN (H7b, 21 Oktober 2026, temuan I1).
  *
- * Selalu memakai norma AKTIF — halaman hasil menyebutnya kalau hasil ini
- * dihitung dengan versi lain.
+ * Dulu terbuka untuk semua HRD dan selalu memakai norma aktif DAN rumus yang
+ * berlaku, sehingga satu tekan bisa memindahkan hasil ke rumus baru tanpa ada
+ * yang memutuskannya. Sekarang versi norma dipilih tegas, rumusnya rumus hasil
+ * itu sendiri, alasan wajib, dan salinan yang sudah dikirim ke user tidak
+ * disentuh — lihat `hitungUlangSatuHasil()`. Peran dibaca dari database lewat
+ * guard, bukan dari JWT.
  */
-export async function POST(_req: Request, { params }: { params: { resultId: string } }) {
-  const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+const bodySchema = z.object({
+  normTableId: z.string().min(1).max(60),
+  alasan: z.string().max(1000),
+});
 
-  const updated = await hitungUlangHasil(params.resultId, user.id);
-  if (!updated) return NextResponse.json({ message: 'Hasil tidak ditemukan.' }, { status: 404 });
+export async function POST(req: Request, { params }: { params: { resultId: string } }) {
+  const admin = await getApiAdminUser();
+  if (!admin) {
+    return NextResponse.json({ message: 'Hanya admin yang bisa menghitung ulang hasil.' }, { status: 403 });
+  }
 
-  return NextResponse.json({ ok: true, status: updated.status, error: updated.errorMessage });
+  const parsed = bodySchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ message: 'Pilih versi norma dan tulis alasannya.' }, { status: 400 });
+  }
+
+  try {
+    const updated = await hitungUlangSatuHasil({
+      resultId: params.resultId,
+      olehId: admin.id,
+      normTableId: parsed.data.normTableId,
+      alasan: parsed.data.alasan,
+    });
+    return NextResponse.json({ ok: true, status: updated.status, error: updated.errorMessage });
+  } catch (e) {
+    if (e instanceof HitungUlangError) return NextResponse.json({ message: e.message }, { status: e.status });
+    throw e;
+  }
 }
