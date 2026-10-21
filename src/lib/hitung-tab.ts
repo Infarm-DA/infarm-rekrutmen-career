@@ -100,6 +100,8 @@ const RINGKAS_CORONG = {
       attempts: { select: { status: true } },
       interviewAt: true,
       interviewMinutes: true,
+      ujianSaatLolos: true,
+      linkBaruSejak: true,
       progress: {
         select: { interviewOutcome: true, offerStatus: true, onboardingStatus: true },
       },
@@ -303,6 +305,8 @@ export type BarisUntukTab = {
     attempts: { status: AttemptStatus }[];
     interviewAt: Date | null;
     interviewMinutes: number;
+    ujianSaatLolos: boolean | null;
+    linkBaruSejak: Date | null;
     progress: {
       interviewOutcome: InterviewOutcome | null;
       offerStatus: OfferStatus | null;
@@ -354,6 +358,8 @@ export function untukTab(a: BarisUntukTab, paketPer: ReadonlyMap<string, PaketTa
           attempts: a.testSession.attempts,
           interviewAt: a.testSession.interviewAt,
           interviewMinutes: a.testSession.interviewMinutes,
+          ujianSaatLolos: a.testSession.ujianSaatLolos,
+          linkBaruSejak: a.testSession.linkBaruSejak,
           progress: a.testSession.progress,
         }
       : null,

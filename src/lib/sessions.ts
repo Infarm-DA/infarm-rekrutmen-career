@@ -11,6 +11,7 @@ import {
   rencanaSesuaikanTes,
 } from './sesi-buka';
 import { paketLowongan } from './posisi';
+import { paketTahapLowongan } from './screening-paket';
 import { tolakTesMati } from './lowongan';
 import { DURASI_SIMULASI_DETIK } from './simulasi-soal';
 
@@ -571,7 +572,7 @@ export async function setHiringDecision(args: {
 
   const session = await prisma.testSession.findUnique({
     where: { id: sessionId },
-    select: { id: true, status: true, attempts: { select: { status: true } } },
+    select: { id: true, status: true, positionId: true, attempts: { select: { status: true } } },
   });
   if (!session) throw new SessionActionError('Sesi tidak ditemukan.');
 
@@ -596,6 +597,15 @@ export async function setHiringDecision(args: {
     throw new SessionActionError('Alasan wajib diisi untuk keputusan tidak lolos.');
   }
 
+  // H7c (temuan P10): "lanjut interview" menyalin apakah lowongannya memakai
+  // tes teknis SAAT INI. Lowongan yang menambah tes teknis sesudahnya tidak
+  // menarik orang ini mundur dari Interview — `tahap.ts` membaca salinannya.
+  // Keputusan lain mengosongkannya: ia hanya berarti untuk "lanjut interview".
+  const ujianSaatLolos =
+    decision === HiringDecision.INTERVIEW
+      ? ((await paketTahapLowongan(session.positionId))?.ujian ?? null)
+      : null;
+
   return prisma.testSession.update({
     where: { id: sessionId },
     data: {
@@ -603,6 +613,7 @@ export async function setHiringDecision(args: {
       decisionNote: alasan || null,
       decidedById: olehId,
       decidedAt: new Date(),
+      ujianSaatLolos,
     },
   });
 }

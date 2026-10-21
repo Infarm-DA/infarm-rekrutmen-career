@@ -75,6 +75,17 @@ export type SesiUntukTahap = {
    * "menunggu kandidat" selamanya.
    */
   expiresAt: Date;
+  /**
+   * Lowongan sesi ini memakai tes teknis atau tidak SAAT keputusan "lanjut
+   * interview" dicatat (H7c, temuan P10). NULL = keputusan sebelum kolomnya
+   * ada. WAJIB dimuat, alasan yang sama dengan interviewAt.
+   */
+  ujianSaatLolos: boolean | null;
+  /**
+   * Link tes diganti dan link barunya belum sampai ke kandidat (H7c). Terisi =
+   * keadaan "Link baru belum dikirim" di tab Psikotes. WAJIB dimuat.
+   */
+  linkBaruSejak: Date | null;
   progress: {
     interviewOutcome: InterviewOutcome | null;
     offerStatus: OfferStatus | null;
@@ -775,7 +786,18 @@ export function tahapLamaran(lamaran: LamaranUntukTab, sekarang: Date): TabLamar
         // HRD. Tanpa penjagaan ini, lowongan yang punya ujian teknis
         // menyangkutkan orangnya di tab Tes teknis — padahal HRD sudah
         // memutuskan melewati seluruh tahap tes.
-        if (lamaran.sesi.progress?.interviewOutcome == null && lamaran.sesi.attempts.length > 0) {
+        //
+        // Dan perubahan pemetaan SESUDAH keputusan itu tidak menarik orangnya
+        // mundur (H7c, 21 Oktober 2026 — temuan P10), aturan yang sama dengan
+        // paket tes: lowongan yang BARU menambah tes teknis hanya berlaku untuk
+        // yang belum melewati tahap itu. "Sudah melewati" = belum ada tautan
+        // ujian DAN (sudah dijadwalkan interview, ATAU saat diputuskan lanjut
+        // lowongannya memang tanpa tes teknis — `ujianSaatLolos`). Tautan ujian
+        // yang sudah terkirim tetap menang: jejak menang atas pemetaan.
+        const sesi = lamaran.sesi;
+        const teknisDilewati =
+          lamaran.ujian === null && (sesi.interviewAt !== null || sesi.ujianSaatLolos === false);
+        if (sesi.progress?.interviewOutcome == null && sesi.attempts.length > 0 && !teknisDilewati) {
           const teknis = tabTeknis(lamaran.ujian, lamaran.paket?.ujian ?? false, sekarang);
           if (teknis !== null) return teknis;
         }

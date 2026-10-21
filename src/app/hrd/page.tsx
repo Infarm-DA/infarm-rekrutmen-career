@@ -94,6 +94,8 @@ export default async function HrdDashboardPage() {
             hiringDecision: true,
             interviewAt: true,
             interviewMinutes: true,
+            ujianSaatLolos: true,
+            linkBaruSejak: true,
             attempts: { select: { status: true } },
             progress: {
               select: { interviewOutcome: true, offerStatus: true, onboardingStatus: true },

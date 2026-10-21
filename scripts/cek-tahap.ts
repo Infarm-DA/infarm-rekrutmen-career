@@ -67,6 +67,9 @@ const TANPA_JADWAL = {
   // Masa berlaku link tes (20 Oktober 2026). Jauh di depan supaya seluruh
   // contoh lama tetap membaca "link masih hidup"; kedaluwarsa diuji tersendiri.
   expiresAt: new Date('2099-01-01T00:00:00Z'),
+  // H7c: keputusan lama (sebelum kolomnya ada) dan link yang belum pernah diganti.
+  ujianSaatLolos: null,
+  linkBaruSejak: null,
 } as const;
 
 function periksa(judul: string, sesi: SesiUntukTahap, harusnya: Tahap) {
@@ -923,6 +926,40 @@ periksaTab(
   'HASIL_INTERVIEW',
 );
 
+// H7c (temuan P10): lowongan yang MENAMBAH tes teknis sesudah orangnya
+// melewati tahap itu tidak menariknya mundur dari Interview. Aturannya sama
+// dengan paket tes — pemetaan baru hanya berlaku untuk yang belum melewatinya.
+periksaTab(
+  'P10 · sudah DIJADWALKAN, lowongan lalu menambah tes teknis → tetap Interview',
+  lam({ status: 'LINKED', adaUjian: true, sesi: sesiInterview({ interviewAt: BESOK_S }) }),
+  'INTERVIEW',
+);
+periksaTab(
+  'P10 · dijadwalkan & sudah lewat jamnya, ujian ditambah → Hasil interview, bukan Tes teknis',
+  lam({ status: 'LINKED', adaUjian: true, sesi: sesiInterview({ interviewAt: KEMARIN_S }) }),
+  'HASIL_INTERVIEW',
+);
+periksaTab(
+  'P10 · diputuskan lanjut saat lowongan TANPA tes teknis, belum dijadwalkan, ujian ditambah → tetap Interview',
+  lam({ status: 'LINKED', adaUjian: true, sesi: sesiInterview({ ujianSaatLolos: false }) }),
+  'INTERVIEW',
+);
+periksaTab(
+  'P10 · diputuskan lanjut saat lowongan SUDAH bertes teknis, belum dijadwalkan → Tes teknis',
+  lam({ status: 'LINKED', adaUjian: true, sesi: sesiInterview({ ujianSaatLolos: true }) }),
+  'TES_TEKNIS',
+);
+periksaTab(
+  'P10 · keputusan lama (ujianSaatLolos kosong), belum dijadwalkan → Tes teknis seperti dulu',
+  lam({ status: 'LINKED', adaUjian: true, sesi: sesiInterview() }),
+  'TES_TEKNIS',
+);
+periksaTab(
+  'P10 · tautan ujian SUDAH dikirim tetap menang walau dijadwalkan (jejak menang)',
+  lam({ status: 'LINKED', adaUjian: true, sesi: sesiInterview({ interviewAt: BESOK_S }), ujian: scr() }),
+  'TES_TEKNIS',
+);
+
 // Psikotes belum diputuskan: tahap teknis belum boleh terbaca sama sekali,
 // walau tautan ujiannya entah bagaimana sudah ada.
 periksaTab(
@@ -1281,6 +1318,9 @@ console.log('\nSatu lamaran hanya masuk satu tab:');
         // yang lewat masa berlakunya tanpa pernah dibuka.
         sesiTanpaTes(),
         { ...sesiBelumMulai, expiresAt: KEMARIN_S },
+        // H7c (P10): keputusan lanjut yang mencatat ada-tidaknya tes teknis.
+        sesiInterview({ ujianSaatLolos: false }),
+        sesiInterview({ ujianSaatLolos: true }),
       ]) {
         // Bentuk tautan UJIAN TEKNIS ikut disilangkan (29 Agustus 2026).
         // `adaUjian` ikut dua-duanya: lowongan yang memakai ujian dan yang
@@ -1391,6 +1431,23 @@ console.log('\nSatu lamaran hanya masuk satu tab:');
     }
   }
   sesuai("mengganti pemetaan tidak pernah menarik orang mundur dari jejaknya", [...new Set(mundur)].slice(0, 3).join(" | ") || "(tidak ada)", "(tidak ada)");
+
+  /**
+   * H7c (temuan P10): yang sudah MELEWATI tahap tes teknis — dijadwalkan
+   * interview, atau diputuskan lanjut saat lowongannya tanpa tes teknis — tidak
+   * pernah ditarik ke Tes teknis oleh pemetaan apa pun, selama belum ada tautan
+   * ujian (jejak tetap menang).
+   */
+  const mundurTeknis = semua.filter(
+    (l) =>
+      l.sesi !== null &&
+      l.ujian === null &&
+      l.formKandidat === null &&
+      l.sesi.hiringDecision === "INTERVIEW" &&
+      (l.sesi.interviewAt !== null || l.sesi.ujianSaatLolos === false) &&
+      tahapLamaran(l, SEKARANG_S) === "TES_TEKNIS",
+  );
+  sesuai("P10 · sesi yang sudah melewati tes teknis tidak pernah mundur ke Tes teknis", mundurTeknis.length, 0);
 
   /** Tanpa pemetaan (paket null) tidak pernah ada tahap yang dilewati. */
   const lompat = semua.filter(

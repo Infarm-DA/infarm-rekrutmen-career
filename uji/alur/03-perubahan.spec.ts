@@ -1,7 +1,7 @@
 /**
  * Pengaturan diubah DI TENGAH jalan — baris-baris `docs/peta-dampak.md` §2–§6.
  *
- * Baris yang di peta-dampak masih "TIDAK dijaga" (P2, P6, P10) dikunci pada
+ * Baris yang di peta-dampak masih "TIDAK dijaga" (P2, P6) dikunci pada
  * perilaku SEKARANG dan ditandai `temuanDiketahui`: uji tetap lolos, laporan
  * menandainya kuning, dan begitu perilakunya berubah uji ini gagal — supaya
  * ada orang yang memutuskan, bukan berubah diam-diam.
@@ -169,15 +169,36 @@ test.describe('6. Perubahan di tengah jalan', () => {
     await harapTab(k.id, 'LOLOS_CV');
   });
 
-  test('P10: tes teknis ditambah saat kandidat di Interview — kandidat mundur ke Tes teknis', async ({ admin }) => {
-    temuanDiketahui('P10', 'Menambah tes teknis memindahkan kandidat yang sudah di Interview kembali ke Tes teknis.');
-    const L = await buatLowonganUji(admin, { nama: 'P10' });
-    const k = await buatKandidat(admin, L.id, 'P10');
+  // H7c (P10 selesai): pemetaan baru hanya berlaku untuk yang BELUM melewati
+  // tahap itu. Lolos CV tanpa sesi belum melewati apa pun → ikut Tes teknis;
+  // yang sudah diputuskan lanjut interview saat lowongan tanpa tes teknis
+  // tetap di Interview.
+  test('P10: tes teknis ditambah — Lolos CV tanpa sesi ikut ke Tes teknis', async ({ admin }) => {
+    const L = await buatLowonganUji(admin, { nama: 'P10 belum' });
+    const k = await buatKandidat(admin, L.id, 'P10 belum');
     await lolosCv(admin, k);
     await harapTab(k.id, 'INTERVIEW');
     const p = await pustakaContoh();
     await aksiLowongan(admin.api, L.id, { action: 'SCREENING', naskahId: null, formIds: [], ujianIds: [p.ujian] });
     await harapTab(k.id, 'TES_TEKNIS');
+  });
+
+  test('P10: tes teknis ditambah sesudah "lanjut interview" — kandidat TETAP di Interview', async ({ admin, anon }) => {
+    const L = await buatLowonganUji(admin, { nama: 'P10 sudah', tes: ['PAPI'] });
+    const k = await buatKandidat(admin, L.id, 'P10 sudah');
+    await lolosCv(admin, k);
+    const link = await kirimPsikotesEmail(admin, k);
+    await kerjakanTes(anon, link, { nama: k.nama, email: k.email });
+    const sesiId = await sesiDari(k.id);
+    await expect
+      .poll(async () => (await hasilSesi(sesiId)).filter((h) => h.status === 'CALCULATED').length, { timeout: 180_000 })
+      .toBe(1);
+    await aksiSesi(admin.api, sesiId, { action: 'DECIDE', decision: 'INTERVIEW', note: 'Lolos psikotes (uji P10)' });
+    await harapTab(k.id, 'INTERVIEW');
+    expect((await prisma.testSession.findUnique({ where: { id: sesiId }, select: { ujianSaatLolos: true } }))?.ujianSaatLolos).toBe(false);
+    const p = await pustakaContoh();
+    await aksiLowongan(admin.api, L.id, { action: 'SCREENING', naskahId: null, formIds: [], ujianIds: [p.ujian] });
+    await harapTab(k.id, 'INTERVIEW', 'tidak mundur ke Tes teknis');
   });
 
   test('lowongan ditutup — lencana di Progress rekrutmen, proses tetap jalan', async ({ admin, anon }) => {

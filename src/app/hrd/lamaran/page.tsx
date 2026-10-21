@@ -161,6 +161,9 @@ const ISI_LAMARAN = {
       // lewat seminggu lalu.
       interviewAt: true,
       interviewMinutes: true,
+      // H7c — P10 & lencana "link baru belum dikirim"; dibaca tahap.ts.
+      ujianSaatLolos: true,
+      linkBaruSejak: true,
       // Masa berlaku link — keadaan "Kedaluwarsa" di tab Psikotes (20 Oktober
       // 2026). Link yang tidak pernah dibuka tetap PENDING walau sudah lewat.
       expiresAt: true,
