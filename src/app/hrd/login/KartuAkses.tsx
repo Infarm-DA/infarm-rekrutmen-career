@@ -7,6 +7,8 @@
  * satu kerangka, jadi yang ditulis ulang di satu tempat tidak tertinggal di
  * tempat lain.
  *
+ * Logonya "infarm.id Career" saja, di tengah.
+ *
  * Tanpa hook — dipakai komponen klien (`FormMasuk`) maupun server component
  * (`/keluar`).
  */
@@ -14,7 +16,7 @@ export function KartuAkses({ children }: { children: React.ReactNode }) {
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
       <div className="w-full max-w-[420px] rounded-xl border border-zinc-100 bg-white p-8 shadow-kartu sm:p-10">
-        <LogoBerdampingan />
+        <LogoKarier />
         {children}
       </div>
     </main>
@@ -22,20 +24,17 @@ export function KartuAkses({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * Lambang Infarm (`logo.png`) dan logo "infarm.id Career" (`logo-karier.png`,
- * logo halaman kandidat) BERDAMPINGAN, dipisah garis tipis — permintaan HRD.
- * Tingginya disamakan supaya keduanya terbaca setara, bukan satu menumpang
- * yang lain. `<img>` biasa: dua berkas kecil yang tetap, dan halaman ini dibuka
- * sebelum login, tanpa perlu route pengoptimal gambar.
+ * Logo "infarm.id Career" (`logo-karier.png`, logo halaman kandidat) SAJA, di
+ * tengah — keputusan HRD 21 Oktober 2026, menggantikan lambang Infarm + logo
+ * Career berdampingan yang dipasang hari yang sama. `<img>` biasa: berkas
+ * kecil yang tetap, dan halaman ini dibuka sebelum login, tanpa perlu route
+ * pengoptimal gambar.
  */
-function LogoBerdampingan() {
+function LogoKarier() {
   return (
-    <div className="mb-6 flex items-center justify-center gap-4">
+    <div className="mb-6 flex justify-center">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/logo.png" alt="Infarm" width={300} height={300} className="h-14 w-auto" />
-      <span aria-hidden className="h-10 w-px bg-zinc-200" />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/logo-karier.png" alt="infarm.id Career" width={809} height={388} className="h-14 w-auto" />
+      <img src="/logo-karier.png" alt="infarm.id Career" width={809} height={388} className="h-16 w-auto" />
     </div>
   );
 }

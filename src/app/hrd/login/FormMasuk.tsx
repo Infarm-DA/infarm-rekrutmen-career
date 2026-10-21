@@ -9,8 +9,8 @@ import { KartuAkses } from './KartuAkses';
 /**
  * Halaman masuk HRD.
  *
- * Kerangka & logonya dari `KartuAkses` — lambang Infarm dan logo infarm.id
- * Career berdampingan (21 Oktober 2026), sama dengan halaman keluar.
+ * Kerangka & logonya dari `KartuAkses` — logo infarm.id Career di tengah
+ * (21 Oktober 2026), sama dengan halaman keluar.
  *
  * Pesan kesalahan sengaja tidak membedakan "email tidak terdaftar" dari
  * "password salah". Membedakannya akan memberi tahu orang luar alamat mana yang
