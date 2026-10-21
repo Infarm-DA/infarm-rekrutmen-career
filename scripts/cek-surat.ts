@@ -126,5 +126,34 @@ console.log('\nSusunan surat\n');
   benar('kaki surat digambar lebih redup', html.includes(TINTA.redup));
 }
 
+console.log('\nTombol, tebal, dan logo (21 Oktober 2026)\n');
+{
+  /**
+   * Tautan yang menempel di bawah kalimat pengantar TANPA baris kosong —
+   * bentuk naskah undangan psikotes yang sebenarnya — tetap jadi tombol, dan
+   * kalimat pengantarnya tidak hilang.
+   */
+  const html = suratHtml(
+    'Silakan kerjakan lewat tautan berikut:\nhttps://infarm-rekrutmen.vercel.app/t/AbC.dEf\n\nTerima kasih,',
+    { logoUrl: null },
+  );
+  benar('tautan di bawah pengantar jadi tombol', html.includes('>Mulai tes</a>'));
+  benar('alamat mentahnya tidak tertulis sebagai teks', !html.includes('>https://infarm-rekrutmen.vercel.app/t/AbC.dEf<'));
+  benar('kalimat pengantarnya tetap ada', html.includes('Silakan kerjakan lewat tautan berikut:'));
+
+  const tebal = suratHtml('Lamaran untuk posisi *Data Analyst* dan **24 jam** saja.', { logoUrl: null });
+  benar('*teks* jadi tebal', tebal.includes('<strong>Data Analyst</strong>'));
+  benar('**teks** jadi tebal', tebal.includes('<strong>24 jam</strong>'));
+  const gantung = suratHtml('Catatan *) berlaku. Hitung 2 * 3 kali.', { logoUrl: null });
+  benar('bintang yang menggantung dibiarkan', !gantung.includes('<strong>'));
+  const jahat = suratHtml('*<b>x</b>*', { logoUrl: null });
+  benar('isi yang ditebalkan tetap diloloskan', jahat.includes('<strong>&lt;b&gt;x&lt;/b&gt;</strong>'));
+
+  const berlogo = suratHtml('Halo.', { logoUrl: 'https://infarm-rekrutmen.vercel.app/logo-karier.png' });
+  benar('logo tergambar di kepala surat', berlogo.includes('src="https://infarm-rekrutmen.vercel.app/logo-karier.png"'));
+  benar('logo punya teks pengganti', berlogo.includes('alt="infarm.id Career"'));
+  benar('tanpa alamat = tanpa logo', !suratHtml('Halo.', { logoUrl: null }).includes('<img'));
+}
+
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

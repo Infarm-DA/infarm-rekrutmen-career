@@ -79,7 +79,9 @@ console.log('\n== Naskah bawaan email ==');
   benar('memuat penandanya', teks.includes(PENANDA_LINK));
   benar('lolos pemeriksaannya sendiri', tolakNaskah(teks) === null);
   benar('menyapa dengan namanya', teks.startsWith('Halo Budi Santoso,'));
-  benar('menyebut posisinya', teks.includes('untuk posisi Internship Data Analyst'));
+  // Posisinya ditebalkan `*…*` sejak 21 Oktober 2026 (tebal WhatsApp, digambar
+  // tebal juga di surat email).
+  benar('menyebut posisinya (tebal)', teks.includes('untuk posisi *Internship Data Analyst*'));
 
   /**
    * EMAIL = WHATSAPP, huruf per huruf (14 September 2026, permintaan HRD).

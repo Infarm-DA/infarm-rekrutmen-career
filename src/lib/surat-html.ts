@@ -12,6 +12,12 @@ import { BRAND, PUTIH, TINTA, ZINC } from './warna';
  * tidak mau menggambar HTML membaca yang itu. Tidak ada satu pun gambar di
  * sini; seluruh gayanya inline CSS.
  *
+ * **Satu pengecualian sejak 21 Oktober 2026: LOGO di kepala surat**
+ * (permintaan HRD — surat yang terlalu polos terbaca seperti surat massal).
+ * Ia gambar dari alamat aplikasi sendiri, bukan lampiran: kalau tidak dimuat
+ * (Outlook menahan gambar luar, koneksi lambat), yang tampil cuma tulisan
+ * alt-nya dan suratnya tetap utuh. Teks polosnya tidak berubah sama sekali.
+ *
  * Yang berubah pandangannya cuma satu hal, dan itu terlihat di layar: surat
  * teks polos di Gmail digambar dengan huruf PROPORSIONAL, dan setiap `\n`
  * dihormati apa adanya. Akibatnya paragraf yang dipotong tangan patah di tengah
@@ -33,7 +39,9 @@ import { BRAND, PUTIH, TINTA, ZINC } from './warna';
  *   - butir             daftar
  *   Label: isi          blok rincian, kalau SELURUH baris blok itu berbentuk sama
  *   ---                 garis pemisah kaki surat
- *   https://…           jadi tautan yang bisa diklik
+ *   https://…           jadi tautan; yang SATU BARIS SENDIRIAN jadi tombol
+ *   *teks* / **teks**   ditebalkan (21 Oktober 2026) — bentuk tebal WhatsApp,
+ *                       jadi naskah yang sama tebal di kedua saluran
  *
  * Tidak ada yang perlu dihafal HRD: keempatnya sudah dipakai di naskah yang ada
  * sejak sebelum berkas ini dibuat.
@@ -110,6 +118,20 @@ function sebutanTautan(url: string): string {
   return 'Buka tautan';
 }
 
+/**
+ * `*teks*` dan `**teks**` -> tebal, pada potongan yang SUDAH diloloskan.
+ *
+ * Syaratnya sama dengan WhatsApp supaya satu naskah terbaca sama di kedua
+ * saluran: bintang menempel pada kata (tidak diikuti/didahului spasi) dan
+ * pasangannya di baris yang sama. Bintang yang menggantung — catatan kaki
+ * "*)", perkalian "2 * 3" — dibiarkan apa adanya.
+ */
+function tebalkan(teks: string): string {
+  return teks
+    .replace(/\*\*(?=\S)([^*\n]*?\S)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^\w*])\*(?=\S)([^*\n]*?\S)\*(?![\w*])/g, '$1<strong>$2</strong>');
+}
+
 /** Mengubah tautan telanjang jadi tautan yang bisa diklik, sisanya diloloskan. */
 function tautkan(teks: string): string {
   let hasil = '';
@@ -118,7 +140,7 @@ function tautkan(teks: string): string {
 
   let cocok = POLA_TAUTAN.exec(teks);
   while (cocok !== null) {
-    hasil += lolos(teks.slice(akhir, cocok.index));
+    hasil += tebalkan(lolos(teks.slice(akhir, cocok.index)));
     const url = lolos(cocok[0]);
     // `word-break` supaya tautan panjang — dan tautan di aplikasi ini semuanya
     // panjang, karena memuat tanda tangan sesi — melipat sendiri alih-alih
@@ -128,7 +150,7 @@ function tautkan(teks: string): string {
     cocok = POLA_TAUTAN.exec(teks);
   }
 
-  return hasil + lolos(teks.slice(akhir));
+  return hasil + tebalkan(lolos(teks.slice(akhir)));
 }
 
 /** Satu blok = beberapa baris berturut-turut tanpa baris kosong di antaranya. */
@@ -137,6 +159,19 @@ function pecahBlok(teks: string): string[][] {
   let sekarang: string[] = [];
 
   for (const baris of teks.replace(/\r\n/g, '\n').split('\n')) {
+    /**
+     * Baris yang HANYA berisi tautan dipisah jadi bloknya sendiri, walau
+     * menempel di bawah kalimat pengantar tanpa baris kosong (21 Oktober
+     * 2026). Naskah undangan memang ditulis begitu — "Silakan kerjakan lewat
+     * tautan berikut:" lalu tautannya — dan sebelumnya tautan itu tergambar
+     * mentah, dua baris huruf acak, bukan tombol.
+     */
+    if (/^https?:\/\/\S+$/.test(baris.trim())) {
+      if (sekarang.length > 0) blok.push(sekarang);
+      blok.push([baris.trim()]);
+      sekarang = [];
+      continue;
+    }
     if (baris.trim() === '') {
       if (sekarang.length > 0) blok.push(sekarang);
       sekarang = [];
@@ -155,7 +190,7 @@ function pecahBlok(teks: string): string[][] {
  * Lebarnya dibatasi 560px: baris sepanjang layar penuh melelahkan dibaca, dan
  * itu justru yang terjadi begitu potongan baris tangan dibuang.
  */
-export function suratHtml(teks: string): string {
+export function suratHtml(teks: string, opsi: { logoUrl?: string | null } = {}): string {
   const isi: string[] = [];
   let sesudahPemisah = false;
 
@@ -245,7 +280,35 @@ export function suratHtml(teks: string): string {
     `<body style="margin:0;padding:24px 16px;background:${ZINC[50]}">`,
     `<div style="max-width:560px;margin:0 auto;background:${PUTIH};border-radius:12px;padding:28px 28px 20px;` +
       "font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif\">",
+    kepalaLogo(opsi.logoUrl === undefined ? logoBawaan() : opsi.logoUrl),
     isi.join(''),
     '</div></body></html>',
   ].join('');
+}
+
+/**
+ * Alamat logo "infarm.id Career" (`public/logo-karier.png`, logo yang sama
+ * dengan halaman kandidat) dari `APP_BASE_URL`.
+ *
+ * Satu-satunya bagian berkas ini yang membaca env, dan sengaja tidak lewat
+ * `env.ts`: `cek:surat` harus jalan tanpa .env. Alamat localhost/http tidak
+ * dipakai — gambar di surat dimuat oleh aplikasi email penerima, dan localhost
+ * di sana bukan aplikasi ini; lebih baik tanpa logo daripada kotak gambar rusak.
+ */
+function logoBawaan(): string | null {
+  const dasar = process.env.APP_BASE_URL?.trim().replace(/\/+$/, '');
+  if (!dasar || !dasar.startsWith('https://') || /localhost|127\.0\.0\.1/.test(dasar)) return null;
+  return `${dasar}/logo-karier.png`;
+}
+
+/** Kepala surat: logo kiri, garis tipis di bawahnya. Tanpa alamat = tanpa kepala. */
+function kepalaLogo(url: string | null): string {
+  if (!url) return '';
+  // Tinggi 44px dari berkas 809×388; lebar ditulis juga supaya klien email yang
+  // mengabaikan CSS tidak menggambarnya seukuran aslinya.
+  return (
+    `<div style="margin:0 0 20px;padding:0 0 16px;border-bottom:1px solid ${ZINC[200]}">` +
+    `<img src="${lolos(url)}" alt="infarm.id Career" width="92" height="44" ` +
+    'style="display:block;height:44px;width:auto;border:0"></div>'
+  );
 }

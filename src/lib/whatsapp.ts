@@ -200,7 +200,16 @@ export function naskahTesWa(args: {
   tautan: string;
 }): string {
   const sapaan = args.nama?.trim() ? `Halo ${args.nama.trim()},` : 'Halo,';
-  const posisi = args.posisi?.trim() ? ` untuk posisi ${args.posisi.trim()}` : '';
+  /**
+   * TEBAL lewat `*…*` (21 Oktober 2026, permintaan HRD): posisi, tenggat, dan
+   * larangan meneruskan — tiga hal yang paling sering terlewat dibaca.
+   * Bentuknya bentuk tebal WhatsApp, dan surat email menggambarnya tebal juga
+   * (`surat-html.ts`), jadi naskah ini tetap SATU untuk kedua saluran. Bintang
+   * mengapit kalimat utuh, bukan menyela di tengahnya: kalimat "24 jam" dan
+   * "mohon tidak diteruskan" tetap utuh hurufnya, dan pemeriksa template
+   * (`periksaTemplateKiriman()`) serta `cek:whatsapp` tetap menemukannya.
+   */
+  const posisi = args.posisi?.trim() ? ` untuk posisi *${args.posisi.trim()}*` : '';
 
   return [
     sapaan,
@@ -244,9 +253,9 @@ export function naskahTesWa(args: {
      * satunya arah yang aman untuk berbeda adalah menyebut tenggat yang lebih
      * pendek. `cek:whatsapp` menguncinya.
      */
-    'Tautan berlaku sampai 24 jam kedepan.',
+    '*Tautan berlaku sampai 24 jam kedepan.*',
     '',
-    'Tautan ini hanya untuk Anda, mohon tidak diteruskan kepada orang lain. Kerjakan di tempat yang tenang dan pastikan sambungan internet stabil, karena waktunya berjalan sejak Anda menekan tombol Mulai.',
+    '*Tautan ini hanya untuk Anda, mohon tidak diteruskan kepada orang lain.* Kerjakan di tempat yang tenang dan pastikan sambungan internet stabil, karena waktunya berjalan sejak Anda menekan tombol Mulai.',
     '',
     'Terima kasih,',
     'Tim Rekrutmen Infarm',
