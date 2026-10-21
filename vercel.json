@@ -5,6 +5,10 @@
     {
       "path": "/api/cron/lamaran-sync",
       "schedule": "0 1 * * *"
+    },
+    {
+      "path": "/api/cron/simulasi-bersih",
+      "schedule": "0 2 * * *"
     }
   ]
 }

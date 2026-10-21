@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { requireHrd } from '@/lib/guards';
 import { sebutanTesHrd } from '@/lib/nama-tes';
-import { daftarSimulasi } from '@/lib/simulasi';
+import { bersihkanSimulasiLama, daftarSimulasi } from '@/lib/simulasi';
 import {
   batasSoalSimulasi,
   GANTI_DI_SIMULASI,
@@ -73,6 +73,9 @@ export default async function IsiSimulasi() {
     (t) => !KODE_CONTOH.includes(t.code) || punyaContoh.has(t.code),
   );
 
+  // Simulasi yang tak dipakai >24 jam dihapus dulu, supaya daftarnya tidak
+  // menampilkan yang sebentar lagi hilang. Tidak pernah melempar.
+  await bersihkanSimulasiLama();
   const simulasi = await daftarSimulasi(user.id);
 
   return (

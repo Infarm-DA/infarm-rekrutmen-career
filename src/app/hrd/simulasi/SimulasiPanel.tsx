@@ -289,8 +289,9 @@ export default function SimulasiPanel({
       <section className="rounded-xl border border-zinc-100 bg-white p-5 shadow-kartu">
         <h2 className="m-0 text-dasar font-bold text-tinta">Simulasi Anda</h2>
         <p className="mt-1 text-meta text-tinta-redup">
-          Tidak dihitung sebagai pelamar, dan tidak muncul di halaman Kandidat. Hapus kalau sudah
-          tidak dipakai.
+          Tidak dihitung sebagai pelamar, dan tidak muncul di halaman Kandidat. Simulasi beserta
+          jawabannya terhapus otomatis 24 jam setelah terakhir dipakai; hapus lebih awal kalau
+          sudah tidak dipakai.
         </p>
 
         {simulasi.length === 0 ? (

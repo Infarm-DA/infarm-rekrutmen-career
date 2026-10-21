@@ -4,7 +4,9 @@ import { createTestSession } from './sessions';
 import {
   KODE_CONTOH,
   periksaKodeSimulasi,
+  simulasiKedaluwarsa,
   simulasiRekamVideo,
+  UMUR_SIMULASI_JAM,
   type ModeSimulasi,
 } from './simulasi-soal';
 
@@ -69,6 +71,8 @@ export async function mulaiSimulasi(args: {
   if (args.testCodes.length === 0) {
     throw new SimulasiError('Pilih dulu test yang ingin dicoba.');
   }
+
+  await bersihkanSimulasiLama();
 
   const salahMode = periksaKodeSimulasi(args.mode, args.testCodes);
   if (salahMode) throw new SimulasiError(salahMode);
@@ -202,5 +206,105 @@ export async function hapusSimulasi(args: { sessionId: string; olehId: string })
     throw new SimulasiError('Simulasi ini dibuat orang lain — biarkan dia yang menghapusnya.');
   }
 
-  await prisma.testSession.delete({ where: { id: args.sessionId } });
+  await hapusSesiSimulasi(args.sessionId);
+}
+
+/**
+ * Satu-satunya cara menghapus sesi simulasi — dipakai tombol Hapus DAN
+ * pembersihan otomatis.
+ *
+ * `simulasi: true` ada di syarat perintah hapusnya sendiri, bukan cuma di
+ * pemeriksaan pemanggil: inilah satu-satunya baris kode yang menghapus
+ * `test_sessions`, dan id yang salah tidak boleh pernah mengenai sesi kandidat.
+ *
+ * Attempt, jawaban, waktu bagian, dan baris hasil ikut lewat `onDelete:
+ * Cascade`. Baris KANDIDAT tidak ikut cascade (relasinya dari sesi ke kandidat),
+ * jadi dihapus terpisah — hanya kalau tidak ada sesi lain yang memakainya.
+ * Kandidat simulasi selalu dibuat khusus untuk sesi itu (pengganti "formulir
+ * dilewati", atau formulir yang diisi HRD), jadi syarat itu selalu terpenuhi;
+ * ia ada untuk berjaga kalau suatu hari tidak.
+ */
+async function hapusSesiSimulasi(sessionId: string): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    const sesi = await tx.testSession.findFirst({
+      where: { id: sessionId, simulasi: true },
+      select: { candidateId: true },
+    });
+    if (!sesi) return false;
+    const hapus = await tx.testSession.deleteMany({ where: { id: sessionId, simulasi: true } });
+    if (hapus.count === 0) return false;
+    if (sesi.candidateId) {
+      const masihDipakai = await tx.testSession.count({ where: { candidateId: sesi.candidateId } });
+      if (masihDipakai === 0) {
+        await tx.candidate.delete({ where: { id: sesi.candidateId } });
+      }
+    }
+    return true;
+  });
+}
+
+/** Paling banyak sekian simulasi dihapus per panggilan — sisanya di panggilan berikutnya. */
+const BATAS_BERSIH = 50;
+
+/**
+ * Menghapus simulasi SIAPA PUN yang sudah tidak dipakai lebih dari
+ * `UMUR_SIMULASI_JAM` (aturannya `simulasiKedaluwarsa()`, murni, `cek:simulasi`).
+ *
+ * Dipanggil saat halaman Simulasi dibuka, saat simulasi baru dibuat, dan oleh
+ * cron harian (`/api/cron/simulasi-bersih`) sebagai jaring pengaman — cron paket
+ * Hobby cuma sekali sehari, jadi kalau hanya lewat cron, simulasi bisa bertahan
+ * sampai ±48 jam.
+ *
+ * **Tidak pernah melempar.** Ini pekerjaan rumah tangga: kalau gagal, halaman
+ * Simulasi dan pembuatan simulasi tetap harus jalan.
+ */
+export async function bersihkanSimulasiLama(sekarang = new Date()): Promise<number> {
+  try {
+    const batasBuat = new Date(sekarang.getTime() - UMUR_SIMULASI_JAM * 3600 * 1000);
+    const calon = await prisma.testSession.findMany({
+      // Yang dibuat kurang dari 24 jam lalu mustahil kedaluwarsa — saringan murah.
+      where: { simulasi: true, createdAt: { lt: batasBuat } },
+      orderBy: { createdAt: 'asc' },
+      take: BATAS_BERSIH,
+      select: {
+        id: true,
+        createdAt: true,
+        startedAt: true,
+        completedAt: true,
+        lastAccessAt: true,
+        attempts: {
+          select: {
+            startedAt: true,
+            submittedAt: true,
+            lastHeartbeatAt: true,
+            sections: { select: { startedAt: true } },
+            responses: { select: { answeredAt: true }, orderBy: { answeredAt: 'desc' }, take: 1 },
+          },
+        },
+      },
+    });
+
+    let terhapus = 0;
+    for (const s of calon) {
+      const jejak = [
+        s.createdAt,
+        s.startedAt,
+        s.completedAt,
+        s.lastAccessAt,
+        ...s.attempts.flatMap((a) => [
+          a.startedAt,
+          a.submittedAt,
+          a.lastHeartbeatAt,
+          ...a.sections.map((x) => x.startedAt),
+          ...a.responses.map((r) => r.answeredAt),
+        ]),
+      ];
+      if (!simulasiKedaluwarsa(jejak, sekarang)) continue;
+      if (await hapusSesiSimulasi(s.id)) terhapus += 1;
+    }
+    return terhapus;
+  } catch (error) {
+    console.error('[simulasi] gagal membersihkan simulasi lama:', error);
+    return 0;
+  }
 }

@@ -17,6 +17,7 @@
  *      tidak punya kunci jawaban.
  */
 
+import { readFileSync } from 'node:fs';
 import {
   batasiSoalSimulasi,
   batasSoalSimulasi,
@@ -27,7 +28,9 @@ import {
   KODE_CONTOH,
   kodeUntukSimulasi,
   periksaKodeSimulasi,
+  simulasiKedaluwarsa,
   simulasiRekamVideo,
+  UMUR_SIMULASI_JAM,
 } from '../src/lib/simulasi-soal';
 import { periksaNyalakan, tolakUbahAktif } from '../src/lib/tes-aktif';
 import {
@@ -267,6 +270,20 @@ console.log('\nKelengkapan: dihitung dari data, bukan dikarang (Tahap H4)\n');
   benar('berkas tulis tangan terbaca, semuanya bertanda TANGAN', tangan.length > 0 && tangan.every((b) => b.asal === 'TANGAN'));
   benar('butir tulis tangan yang bentuknya keliru dibuang', butirTangan({ butir: [{ kode: 'X' }, 5] }).length === 0);
   benar('berkas tanpa daftar → kosong, bukan error', butirTangan({}).length === 0);
+}
+
+console.log('\nPenghapusan otomatis simulasi (24 jam setelah terakhir dipakai):');
+{
+  const kini = new Date(Date.UTC(2026, 9, 21, 12, 0, 0));
+  const jamLalu = (j: number) => new Date(kini.getTime() - j * 3600 * 1000);
+  benar('umurnya 24 jam (keputusan HRD)', UMUR_SIMULASI_JAM === 24);
+  benar('dibuat 25 jam lalu, tak pernah dipakai → dihapus', simulasiKedaluwarsa([jamLalu(25), null], kini));
+  benar('dibuat 23 jam lalu → tetap', !simulasiKedaluwarsa([jamLalu(23)], kini));
+  benar('dibuat 3 hari lalu, dijawab 2 jam lalu (rekam video berjalan) → tetap', !simulasiKedaluwarsa([jamLalu(72), jamLalu(2)], kini));
+  benar('jejak terakhir 24 jam + sedikit → dihapus', simulasiKedaluwarsa([jamLalu(24.01)], kini));
+  benar('tanpa satu jejak pun → tidak dihapus', !simulasiKedaluwarsa([null, undefined], kini));
+  const rute = readFileSync('src/lib/simulasi.ts', 'utf8');
+  benar('penghapus sesi simulasi bersyarat simulasi: true di perintah hapusnya', rute.includes('deleteMany({ where: { id: sessionId, simulasi: true } })'));
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

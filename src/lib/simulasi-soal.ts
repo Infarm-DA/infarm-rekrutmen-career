@@ -108,6 +108,30 @@ export function simulasiRekamVideo(simulasi: boolean, durationSeconds: number): 
 }
 
 /**
+ * Simulasi dihapus otomatis setelah sekian jam TIDAK DIPAKAI (21 Oktober 2026,
+ * keputusan HRD: "jawaban simulasi harus terhapus otomatis dalam 24 jam").
+ *
+ * Dihitung dari jejak TERAKHIR, bukan dari waktu dibuat — dan itu yang membuat
+ * kedua mode aman sekaligus. Simulasi sama persis selesai dalam satu–dua jam,
+ * jadi tetap hilang sekitar sehari kemudian. Perekaman video yang masih
+ * dikerjakan (batas waktunya sengaja 30 hari) tidak terhapus di tengah: setiap
+ * kali halamannya dibuka atau dijawab, hitungannya mulai lagi.
+ */
+export const UMUR_SIMULASI_JAM = 24;
+
+/**
+ * Simulasi ini sudah lewat umurnya? `jejak` = semua cap waktu yang menandai ia
+ * dipakai (dibuat, dibuka, mulai, jawaban, detak halaman, kirim); yang kosong
+ * diabaikan. Tanpa satu jejak pun → tidak dihapus: tidak ada dasar untuk
+ * menyimpulkan ia ditinggalkan.
+ */
+export function simulasiKedaluwarsa(jejak: (Date | null | undefined)[], sekarang: Date): boolean {
+  const ada = jejak.filter((d): d is Date => d instanceof Date).map((d) => d.getTime());
+  if (ada.length === 0) return false;
+  return sekarang.getTime() - Math.max(...ada) > UMUR_SIMULASI_JAM * 3600 * 1000;
+}
+
+/**
  * Kode yang boleh dipilih untuk mode ini — `null` kalau boleh, atau kalimat
  * penolakannya.
  *

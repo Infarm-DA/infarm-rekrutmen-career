@@ -221,6 +221,7 @@ seluruh `/api/hrd/**`; yang di luarnya berpenjaga token sendiri.
 |---|---|---|---|---|
 | `/api/auth/[...nextauth]` | POST login | credentials | publik | login (tanpa pembatas percobaan) |
 | `/api/cron/lamaran-sync` | **GET** (menarik mailbox) | Bearer `CRON_SECRET` `:30` | cron | — |
+| `/api/cron/simulasi-bersih` | **GET** (menghapus simulasi tak dipakai >24 jam) | Bearer `CRON_SECRET` | cron | — (sejak H7d, lihat **I13**) |
 | `/api/candidate/[token]/profile` | POST | `resolveCandidateSession` + pemasangan bersyarat `candidateId: null` dalam satu transaksi (sejak H7d) | token kandidat | `ProfileForm` |
 | `…/attempt/[id]/start` | POST | token + milik sesi + profil + `bolehBukaAttempt` | token kandidat | `StartPanel` |
 | `…/attempt/[id]/answer` | POST | token + milik sesi + IN_PROGRESS + batas waktu; soal harus aktif, soal CFIT wajib bernomor bagian (sejak H7d) | token kandidat | runner |
@@ -276,6 +277,7 @@ psikotes tes/video/norma/gambar/kunci) juga dijaga admin di server.
 | **I10** | `profile` kandidat memeriksa "sudah dikirim" lalu menulis terpisah | dua kiriman bersamaan → dua baris `Candidate`, yang kedua menimpa | **selesai (H7d)** — satu transaksi, pemasangan bersyarat `candidateId: null` |
 | **I11** | `answer`: soal CFIT tanpa `payload.bagian` melewati seluruh pemeriksaan bagian; soal nonaktif diterima | jawaban di luar batas waktu bagian (hanya kalau datanya cacat) | **selesai (H7d)** — keduanya ditolak 400 |
 | **I12** | `/api/screening/[token]`: syarat tulis `status = MENUNGGU` tanpa `expiresAt` | tautan yang kedaluwarsa di antara pemeriksaan dan penulisan masih menerima jawaban | **selesai (H7d)** — `expiresAt > sekarang` di syarat yang sama; pesannya membedakan kedaluwarsa |
+| **I13** | Sesi simulasi beserta jawabannya tersimpan selamanya; menghapusnya meninggalkan baris kandidat pengganti | jawaban latihan HRD menumpuk di produksi (keputusan HRD: harus hilang ≤ 24 jam) | **selesai (H7d)** — `bersihkanSimulasiLama()`: dihapus 24 jam setelah jejak terakhir, dipicu halaman Simulasi, pembuatan simulasi, dan cron harian `simulasi-bersih`; satu penghapus `hapusSesiSimulasi()` (bersyarat `simulasi: true`) ikut menghapus kandidat yatimnya. Catatan I8: membuka halaman Simulasi kini juga menulis (menghapus) |
 | **P1** | (lihat peta §5) `/u/` tidak memeriksa `positionUser.isActive`, dan `revokedAt` tidak pernah diisi kode mana pun | menonaktifkan user tidak mencabut aksesnya ke hasil psikometri yang sudah dikirim | **selesai (H7b)** — lihat §5 |
 
 ---

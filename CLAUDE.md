@@ -1976,6 +1976,25 @@ Menghapus simulasi dijaga **dua** syarat: barisnya harus bertanda `simulasi`
 **dan** dibuat oleh orang yang menghapusnya. Tanpa yang pertama, satu id yang
 salah ketik menghapus sesi kandidat sungguhan beserta hasil tesnya.
 
+#### Simulasi terhapus otomatis 24 jam setelah terakhir dipakai (21 Oktober 2026)
+
+Keputusan HRD: jawaban simulasi tidak boleh tersimpan lama. Simulasi tetap sesi
+sungguhan di database (begitulah ia memakai layar kandidat yang asli), tapi
+`bersihkanSimulasiLama()` di `simulasi.ts` menghapus sesi simulasi SIAPA PUN
+yang jejak terakhirnya (dibuat, dibuka, mulai, jawaban, detak halaman, kirim,
+mulai bagian) lebih dari `UMUR_SIMULASI_JAM` = 24 jam lalu — aturannya
+`simulasiKedaluwarsa()`, murni, `cek:simulasi`.
+
+- **Dari jejak terakhir, bukan waktu dibuat**: perekaman video yang masih
+  dikerjakan (batasnya 30 hari) tidak terhapus di tengah.
+- **Tiga pemicu**: halaman Simulasi dibuka, simulasi baru dibuat, dan cron
+  harian `/api/cron/simulasi-bersih` (02.00 UTC) sebagai jaring pengaman —
+  cron Hobby cuma sekali sehari. Tidak pernah melempar.
+- **Satu penghapus**, `hapusSesiSimulasi()`, dipakai tombol Hapus juga:
+  `simulasi: true` ada di syarat `deleteMany`-nya sendiri, dan baris kandidat
+  pengganti/isian HRD ikut dihapus (relasinya tidak cascade) kalau tidak
+  dipakai sesi lain.
+
 #### DUA MODE: sama persis (bawaan) dan rekam video (14 September 2026)
 
 Keputusan HRD. Seluruh penyimpangan di bawah — soal dipotong, CFIT contoh,
