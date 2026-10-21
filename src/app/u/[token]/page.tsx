@@ -121,6 +121,9 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
       revokedAt: true,
       firstAccessAt: true,
       bagian: true,
+      // Lapis kedua atas pencabutan (H7b): user yang dinonaktifkan ditolak
+      // walau tautannya — entah kenapa — belum bertanda dicabut.
+      positionUser: { select: { isActive: true } },
       /**
        * Hasil psikotes yang DIBEKUKAN saat dikirim (21 Oktober 2026). Tautan
        * yang `dibekukanPada`-nya terisi membaca HANYA ini — angka yang dulu
@@ -211,11 +214,16 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
     );
   }
 
-  if (!tautanMasihHidup(tautan, new Date())) {
+  /**
+   * Kedaluwarsa, dicabut, dan user dinonaktifkan berbunyi SAMA, dan sebabnya
+   * sengaja tidak disebut (H7b): yang aksesnya dicabut tidak perlu diberi tahu
+   * kenapa, dan kalimat yang berbeda per sebab membocorkannya. Cap akses juga
+   * tidak ditulis — yang ditolak bukan "membuka".
+   */
+  if (!tautanMasihHidup(tautan, new Date()) || !tautan.positionUser.isActive) {
     return (
       <Pesan judul="Tautan sudah tidak berlaku">
-        Masa berlakunya sudah lewat atau tautannya ditutup tim rekrutmen. Hubungi tim rekrutmen
-        Infarm untuk meminta tautan baru — hasil kandidatnya masih tersimpan.
+        Hubungi tim rekrutmen Infarm bila Anda masih membutuhkannya.
       </Pesan>
     );
   }

@@ -300,6 +300,7 @@ export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
           'Tautan hasilnya sudah tidak ada. Kirim ulang dari tab Psikotes atau Tes teknis.',
         );
       }
+      if (tautan.ditolak) throw new PengirimanError(tautan.ditolak);
       if (tautan.bagian.length === 0) {
         throw new PengirimanError(
           'Belum ada hasil yang bisa dikirim lewat tautan ini — psikotesnya belum dihitung dan ujiannya belum dijawab.',

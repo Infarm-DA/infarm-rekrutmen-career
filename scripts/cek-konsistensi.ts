@@ -422,13 +422,15 @@ async function main() {
       where: {
         positionUser: { isActive: false },
         revokedAt: null,
-        expiresAt: { gt: sekarang },
       },
       select: { nama: true, testSession: { select: { position: { select: { name: true } } } } },
     });
+    // Sejak H7b (P1) menonaktifkan mencabut tautan dalam transaksi yang sama, dan
+    // migrasi 20261030120000 mencabut yang terlanjur — jadi angkanya HARUS 0.
+    // Yang kedaluwarsa ikut dihitung: kirim ulang memperpanjang `expiresAt`.
     lapor(
-      'info',
-      'tautan hasil milik user nonaktif yang masih berlaku (periksa apakah /u/ menolaknya)',
+      'salah',
+      'tautan hasil milik user nonaktif yang belum dicabut (/u/ tetap menolaknya, tapi kirim ulang akan menghidupkannya)',
       tautan.map((t) => `${depan(t.nama)} · ${t.testSession.position?.name ?? '—'}`),
     );
   });

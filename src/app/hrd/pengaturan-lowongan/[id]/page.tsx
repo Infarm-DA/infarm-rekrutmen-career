@@ -79,7 +79,7 @@ const ISI_RINCIAN = {
 export default async function RincianLowonganPage({ params }: { params: { id: string } }) {
   await requireHrd();
 
-  const [p, departemen, pustaka, sesiBerjalan, paket] = await Promise.all([
+  const [p, departemen, pustaka, sesiBerjalan, paket, tautanBerlaku] = await Promise.all([
     prisma.position.findUnique({ where: { id: params.id }, select: ISI_RINCIAN }),
     daftarDepartemen(),
     susunPustakaDokumen(),
@@ -87,8 +87,20 @@ export default async function RincianLowonganPage({ params }: { params: { id: st
     // diubah, dan itu disebut sebelum Simpan (keputusan HRD 21 Oktober 2026).
     sesiBerjalanLowongan(params.id),
     paketTahapLowongan(params.id),
+    // Tautan hasil yang MASIH BISA DIBUKA per user — disebut di penegasan
+    // "Nonaktifkan" (H7b): menonaktifkan mencabut semuanya.
+    prisma.resultLink.groupBy({
+      by: ['positionUserId'],
+      where: {
+        positionUser: { positionId: params.id },
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+      _count: { _all: true },
+    }),
   ]);
   if (!p) notFound();
+  const jumlahTautan = new Map(tautanBerlaku.map((t) => [t.positionUserId, t._count._all]));
 
   const status = statusLowongan({ aktif: p.isActive, openAt: p.openAt, closeAt: p.closeAt }, new Date());
   const tanda = tandaLowonganTutup(status);
@@ -171,6 +183,7 @@ export default async function RincianLowonganPage({ params }: { params: { id: st
           terimaPrescreening: u.terimaPrescreening,
           terimaPsikotes: u.terimaPsikotes,
           terimaUjian: u.terimaUjian,
+          tautanBerlaku: jumlahTautan.get(u.id) ?? 0,
         }))}
         departemen={departemen}
         pilihanNaskah={pustaka.pilihanNaskah}

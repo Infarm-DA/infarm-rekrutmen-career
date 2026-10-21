@@ -14,6 +14,7 @@ import { bacaTautanSow } from '@/lib/sow';
 import { simpanPaketScreening } from '@/lib/screening-paket';
 import { ScreeningError } from '@/lib/screening-store';
 import { KirimanError } from '@/lib/kiriman';
+import { nonaktifkanUserPeminta } from '@/lib/hasil-link';
 
 export const dynamic = 'force-dynamic';
 
@@ -453,9 +454,19 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             { status: 404 },
           );
         }
+        /**
+         * Menonaktifkan MENCABUT seluruh tautan hasilnya dalam transaksi yang
+         * sama (H7b, temuan P1). Mengaktifkan kembali sengaja hanya membalik
+         * saklarnya — tautan lama tetap mati, dan yang dikirim sesudahnya
+         * tautan baru.
+         */
+        if (!body.aktif) {
+          const dicabut = await nonaktifkanUserPeminta(sasaran.id, user.id);
+          return NextResponse.json({ ok: true, dicabut });
+        }
         await prisma.positionUser.update({
           where: { id: sasaran.id },
-          data: { isActive: body.aktif },
+          data: { isActive: true },
         });
         return NextResponse.json({ ok: true });
       }

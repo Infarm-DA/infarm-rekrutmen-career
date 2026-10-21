@@ -93,7 +93,7 @@ Kode temuan (**P1**, **I2**, **S3**, …) dipakai di ringkasan akhir dan di
 | Departemen dihapus padahal dipakai | ditolak | `onDelete: Restrict` (`schema.prisma`) + pesan di `departemen-store.ts` | dijaga (DB + server) |
 | User peminta dinonaktifkan → tamu jadwal **pertama** & `InterviewLangsung` | hanya user aktif | route `…/jadwal`, `lamaran-aksi.ts:514` | dijaga |
 | User nonaktif tapi emailnya sudah di `interviewGuests` sesi | ubah jadwal / kirim ulang tetap mengirim undangan & surat internal ke alamat itu (salinan, bukan rujukan) | — | **TIDAK dijaga** (**P4**) — `cek:konsistensi` §6 |
-| User nonaktif → **tautan hasil `/u/` yang sudah dikirim** | `/u/[token]/page.tsx` hanya membaca `expiresAt`/`revokedAt` tautannya, **tidak** `positionUser.isActive`; dan **tidak ada satu pun jalur yang pernah mengisi `revokedAt`** (`grep` di `src/`). Menonaktifkan user tidak mencabut akses ke hasil psikometri yang sudah dikirim kepadanya | — | **TIDAK dijaga** (**P1**) — `cek:konsistensi` §6 |
+| User nonaktif → **tautan hasil `/u/` yang sudah dikirim** | ~~`/u/` tidak membaca `positionUser.isActive`, dan `revokedAt` tidak pernah diisi~~ → **selesai (H7b)**: `nonaktifkanUserPeminta()` (`hasil-link.ts`) mencabut seluruh tautannya dalam transaksi yang sama + `review_logs` per sesi; `/u/` menolak tautan dicabut **dan** user nonaktif dengan satu kalimat tanpa sebab; kirim ulang sesudah diaktifkan lagi menerbitkan **token baru** (URL lama tetap mati); "Surat belum terkirim" menolak tautan dicabut; penegasan "N tautan hasil milik … akan dicabut" di `UserLowongan.tsx`; migrasi `20261030120000_cabut_tautan_user_nonaktif` mencabut yang terlanjur | server + DB + layar | **selesai** (**P1**) — `cek:konsistensi` §6 kini 'salah' kalau masih ada |
 | User nonaktif → penerima hasil bawaan (per kandidat & massal) | daftar dibaca `isActive: true`; pengiriman ditolak `hasil-link.ts:181` | server | dijaga |
 
 ### 6. Template, nama tes, tes nonaktif
@@ -201,7 +201,7 @@ psikotes tes/video/norma/gambar/kunci) juga dijaga admin di server.
 | **I7** | Sesi simulasi milik HRD lain bisa CANCEL/RELINK lewat `sessions/[id]` (cek pembuat hanya di HAPUS) | HRD B mematikan link simulasi yang sedang direkam HRD A | rendah |
 | **I8** | GET yang menulis: `…/time`, `resolveCandidateSession` di GET kandidat, `lampiran` (`lamaran_dibuka`), `cron/lamaran-sync`, halaman `/u` & `/s` (cap akses) | semua berpenjaga; yang ditulis cap akses/batas waktu — perilaku yang sudah diterima | catatan |
 | **I9** | Gambar CFIT bagian yang BELUM dimulai bisa diambil kandidat (`candidate/…/gambar/[nomor]/route.ts:30-33` tidak memeriksa bagian) | 50 gambar diunduh sebelum tes dimulai, lalu dikerjakan tanpa batas waktu | sedang (bukan mutasi; IQ dibandingkan antar orang) |
-| **P1** | (lihat peta §5) `/u/` tidak memeriksa `positionUser.isActive`, dan `revokedAt` tidak pernah diisi kode mana pun | menonaktifkan user tidak mencabut aksesnya ke hasil psikometri yang sudah dikirim | **sedang, kebocoran data** |
+| **P1** | (lihat peta §5) `/u/` tidak memeriksa `positionUser.isActive`, dan `revokedAt` tidak pernah diisi kode mana pun | menonaktifkan user tidak mencabut aksesnya ke hasil psikometri yang sudah dikirim | **selesai (H7b)** — lihat §5 |
 
 ---
 

@@ -34,6 +34,10 @@ import { KELAS_TABEL } from '../_ui/Tabel';
  * Tautan hasil yang sudah terbit merujuk barisnya (`onDelete: Restrict`).
  * Pertanyaan "waktu itu dikirim ke siapa" datang berbulan-bulan kemudian, dan
  * baris yang hilang tidak bisa menjawabnya.
+ *
+ * Menonaktifkan MENCABUT seluruh tautan hasil orang itu (H7b, 21 Oktober 2026)
+ * — tanpa itu ia tetap bisa membuka hasil yang pernah dikirim kepadanya.
+ * Mengaktifkan kembali tidak memulihkannya; tautan berikutnya diterbitkan baru.
  */
 
 export type UserLowonganBaris = {
@@ -46,6 +50,8 @@ export type UserLowonganBaris = {
   terimaPrescreening: boolean;
   terimaPsikotes: boolean;
   terimaUjian: boolean;
+  /** Tautan hasil yang masih bisa dibuka orang ini — dicabut saat dinonaktifkan. */
+  tautanBerlaku: number;
 };
 
 type Atur = Pick<
@@ -85,6 +91,8 @@ export function UserLowongan({
   const [aturBaru, setAturBaru] = useState<Atur>(ATUR_BAWAAN);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** User yang sedang ditanyakan penonaktifannya — penegasan inline, dua langkah. */
+  const [tanyaNonaktif, setTanyaNonaktif] = useState<string | null>(null);
 
   async function kirim(body: unknown, tag: string) {
     setBusy(tag);
@@ -203,16 +211,59 @@ export function UserLowongan({
                       </div>
                     </td>
                     <td className={`${KELAS_TABEL.sel} text-right`}>
-                      <button
-                        type="button"
-                        disabled={busy !== null}
-                        onClick={() =>
-                          void kirim({ action: 'USER_AKTIF', userId: u.id, aktif: !u.aktif }, tag)
-                        }
-                        className={kelasTombol('sekunder', 'kecil', 'shrink-0')}
-                      >
-                        {u.aktif ? 'Nonaktifkan' : 'Aktifkan lagi'}
-                      </button>
+                      {/* Menonaktifkan MENCABUT tautan hasilnya (H7b) dan tidak bisa
+                          dipulihkan dengan mengaktifkan lagi — jadi ditegaskan dulu,
+                          dengan angkanya. Mengaktifkan tidak perlu ditanyakan. */}
+                      {u.aktif && tanyaNonaktif === u.id ? (
+                        <div className="ml-auto max-w-xs rounded-lg border border-rose-200 bg-rose-50 p-2 text-left text-meta text-rose-900">
+                          <p>
+                            {u.tautanBerlaku > 0 ? (
+                              <>
+                                <strong className="tabular-nums">{u.tautanBerlaku}</strong> tautan hasil
+                                milik {u.nama} akan dicabut — halaman hasilnya tidak bisa dibuka lagi.
+                              </>
+                            ) : (
+                              <>{u.nama} belum memegang tautan hasil yang masih berlaku.</>
+                            )}{' '}
+                            Mengaktifkan kembali tidak memulihkan tautan lama; hasil harus dikirim ulang.
+                          </p>
+                          <div className="mt-2 flex justify-end gap-2">
+                            <button
+                              type="button"
+                              disabled={busy !== null}
+                              onClick={() => setTanyaNonaktif(null)}
+                              className={kelasTombol('sekunder', 'kecil')}
+                            >
+                              Batal
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy !== null}
+                              onClick={() =>
+                                void kirim({ action: 'USER_AKTIF', userId: u.id, aktif: false }, tag).then(
+                                  (ok) => ok && setTanyaNonaktif(null),
+                                )
+                              }
+                              className={kelasTombol('bahaya', 'kecil')}
+                            >
+                              {busy === tag ? 'Menonaktifkan…' : 'Ya, nonaktifkan'}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busy !== null}
+                          onClick={() =>
+                            u.aktif
+                              ? setTanyaNonaktif(u.id)
+                              : void kirim({ action: 'USER_AKTIF', userId: u.id, aktif: true }, tag)
+                          }
+                          className={kelasTombol('sekunder', 'kecil', 'shrink-0')}
+                        >
+                          {u.aktif ? 'Nonaktifkan' : 'Aktifkan lagi'}
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );

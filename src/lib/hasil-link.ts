@@ -1,4 +1,4 @@
-import { JenisSurat, Prisma } from '@prisma/client';
+import { JenisSurat, Prisma, ReviewAction } from '@prisma/client';
 import { prisma } from './prisma';
 import { issueResultToken, rebuildResultLink } from './hasil-token';
 import { kirimHasilKeUser } from './mailer';
@@ -214,7 +214,14 @@ export async function kirimHasilKeSatuUser(args: {
    */
   const lama = await prisma.resultLink.findUnique({
     where: { testSessionId_positionUserId: { testSessionId: sesi.id, positionUserId: user.id } },
-    select: { id: true, testSessionId: true, lastSentAt: true, bagian: true, dibekukanPada: true },
+    select: {
+      id: true,
+      testSessionId: true,
+      lastSentAt: true,
+      bagian: true,
+      dibekukanPada: true,
+      revokedAt: true,
+    },
   });
   // Tautan yang sudah memakai pembekuan: "psikotes sudah sampai" dibaca dari
   // salinan yang beku, bukan dari waktu (lihat `bagianSudahSampai()`).
@@ -227,12 +234,24 @@ export async function kirimHasilKeSatuUser(args: {
   /**
    * `upsert`, bukan `create`: inilah yang membuat pengiriman kedua memakai
    * tautan yang sama. Yang diperbarui saat tautannya sudah ada cuma masa
-   * berlakunya — dan `revokedAt` dikosongkan, karena mengirim ulang berarti
-   * menghidupkannya kembali dengan sengaja.
+   * berlakunya.
    *
-   * `tokenId` dari `issueResultToken()` hanya terpakai pada cabang `create`;
-   * pada cabang `update` ia dibuang, dan tautan lamanya tetap sah.
+   * `tokenId` dari `issueResultToken()` hanya terpakai pada cabang `create` —
+   * KECUALI tautannya pernah DICABUT (H7b, 21 Oktober 2026). Pencabutan terjadi
+   * karena user-nya dinonaktifkan, dan mengaktifkannya kembali tidak boleh
+   * menghidupkan URL yang sudah ada di surat lamanya: yang dikirim sesudahnya
+   * tautan BARU, dan yang lama tetap mati. Jejak bukanya ikut dikosongkan —
+   * "sudah dibuka" milik URL yang sudah tidak berlaku.
    */
+  const gantiToken = lama?.revokedAt
+    ? {
+        tokenId: token.tokenId,
+        tokenHash: token.tokenHash,
+        tokenVersion: token.tokenVersion,
+        firstAccessAt: null,
+        lastAccessAt: null,
+      }
+    : {};
   const tautan = await prisma.resultLink.upsert({
     where: {
       testSessionId_positionUserId: {
@@ -254,7 +273,7 @@ export async function kirimHasilKeSatuUser(args: {
     },
     // `bagian` ditulis ulang tiap kali dikirim: izinnya mengikuti pilihan HRD
     // yang terakhir, termasuk kalau ia mencabut satu bagian.
-    update: { expiresAt: berlakuSampai, revokedAt: null, bagian },
+    update: { expiresAt: berlakuSampai, revokedAt: null, bagian, ...gantiToken },
     select: { id: true, tokenId: true, email: true, nama: true },
   });
 
@@ -322,6 +341,52 @@ export async function kirimHasilKeSatuUser(args: {
 
 
 /**
+ * Menonaktifkan user peminta SEKALIGUS mencabut seluruh tautan hasilnya yang
+ * masih berlaku (H7b, 21 Oktober 2026 — temuan P1).
+ *
+ * Sebelum ini menonaktifkan cuma membalik `isActive`, sementara halaman `/u/`
+ * hanya membaca tautannya sendiri: orang yang sudah dicabut haknya tetap bisa
+ * membuka hasil psikometri yang pernah dikirim kepadanya, selama tautannya
+ * belum kedaluwarsa. Satu transaksi, supaya tidak ada keadaan "user nonaktif,
+ * tautan masih hidup" walau sesaat.
+ *
+ * Yang SUDAH kedaluwarsa ikut dicap: kirim ulang memperpanjang `expiresAt`, dan
+ * tautan kedaluwarsa yang tidak dicap akan hidup lagi dengan URL lamanya.
+ * Mengaktifkan kembali TIDAK memulihkan apa pun — lihat `gantiToken` di
+ * `kirimHasilKeSatuUser()`.
+ */
+export async function nonaktifkanUserPeminta(userId: string, olehId: string): Promise<number> {
+  const sekarang = new Date();
+  return prisma.$transaction(async (tx) => {
+    const user = await tx.positionUser.update({
+      where: { id: userId },
+      data: { isActive: false },
+      select: { nama: true },
+    });
+    const tautan = await tx.resultLink.findMany({
+      where: { positionUserId: userId, revokedAt: null },
+      select: { id: true, testSessionId: true },
+    });
+    if (tautan.length === 0) return 0;
+    await tx.resultLink.updateMany({
+      where: { id: { in: tautan.map((t) => t.id) } },
+      data: { revokedAt: sekarang },
+    });
+    await tx.reviewLog.createMany({
+      data: tautan.map((t) => ({
+        testSessionId: t.testSessionId,
+        reviewerId: olehId,
+        action: ReviewAction.COMMENT,
+        note:
+          `Tautan hasil untuk ${user.nama} dicabut karena user itu dinonaktifkan dari lowongan. ` +
+          'Mengaktifkannya kembali tidak memulihkan tautan ini; hasil harus dikirim ulang.',
+      })),
+    });
+    return tautan.length;
+  });
+}
+
+/**
  * Membekukan hasil psikotes yang barusan BENAR-BENAR terkirim (keputusan HRD
  * 21 Oktober 2026) — titik yang sama dengan `lastSentAt`. Psikotes yang tidak
  * diizinkan untuk orang ini tidak dibekukan: ia memang tidak dibacanya, dan
@@ -367,8 +432,10 @@ export async function tautanHasilUntukKirimUlang(resultLinkId: string) {
       nama: true,
       email: true,
       expiresAt: true,
+      revokedAt: true,
       lastSentAt: true,
       bagian: true,
+      positionUser: { select: { isActive: true } },
       testSession: {
         select: {
           id: true,
@@ -405,5 +472,15 @@ export async function tautanHasilUntukKirimUlang(resultLinkId: string) {
     berlakuSampai: tautan.expiresAt,
     bagian,
     testSessionId: tautan.testSession.id,
+    /**
+     * Alasan kiriman ulang DITOLAK, atau null. Tautan yang dicabut — atau milik
+     * user yang dinonaktifkan — tidak boleh berangkat lagi dari daftar "Surat
+     * belum terkirim": suratnya akan membawa URL yang halamannya menolak, atau
+     * lebih buruk, membuka hasil ke orang yang aksesnya sudah dicabut HRD.
+     */
+    ditolak:
+      !tautan.positionUser.isActive || tautan.revokedAt
+        ? `${tautan.nama} sudah dinonaktifkan dan tautan hasilnya dicabut. Aktifkan lagi di Rincian lowongan, lalu kirim dari jendela Tinjau hasil — tautannya akan diterbitkan baru.`
+        : null,
   };
 }
