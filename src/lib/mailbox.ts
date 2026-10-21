@@ -50,6 +50,54 @@ function connect(cfg: MailEnv) {
   });
 }
 
+/**
+ * Pesan gagal masuk yang bisa ditindaklanjuti (21 Oktober 2026).
+ *
+ * imapflow melaporkan login yang ditolak cuma sebagai "Command failed", dan
+ * env di Vercel tidak bisa dibaca lagi setelah disimpan — jadi HRD yang baru
+ * mengganti IMAP_USER/IMAP_PASSWORD tidak punya cara tahu nilai mana yang
+ * sebenarnya terbaca deployment. Karena itu pesannya menyebut sebab dari
+ * server, lalu nilai yang dipakai: user, host, port, dan BENTUK kata sandi.
+ *
+ * Kata sandinya sendiri TIDAK PERNAH disebut, satu huruf pun — yang disebut cuma
+ * panjangnya dan apakah ia diapit tanda kutip atau spasi, dua kekeliruan
+ * tempel yang paling sering dan tidak terlihat dari mana pun.
+ */
+function jelaskanGagalMasuk(error: unknown, cfg: MailEnv): string {
+  const e = (error ?? {}) as {
+    message?: string;
+    code?: string;
+    authenticationFailed?: boolean;
+    responseText?: string;
+  };
+
+  let sebab: string;
+  if (e.authenticationFailed) {
+    sebab = 'server email menolak username/password';
+  } else if (e.code === 'ENOTFOUND' || e.code === 'EAI_AGAIN') {
+    sebab = `alamat server "${cfg.IMAP_HOST}" tidak ditemukan — periksa IMAP_HOST`;
+  } else if (e.code === 'ECONNREFUSED' || e.code === 'ETIMEDOUT' || e.code === 'NoConnection') {
+    sebab = `server ${cfg.IMAP_HOST}:${cfg.IMAP_PORT} tidak bisa dihubungi — periksa IMAP_HOST/IMAP_PORT, atau IP-nya sedang diblokir`;
+  } else {
+    sebab = e.message || 'gagal menghubungi server email';
+  }
+  if (e.responseText && !sebab.includes(e.responseText)) {
+    sebab += ` (jawaban server: ${e.responseText})`;
+  }
+
+  const sandi = cfg.IMAP_PASSWORD;
+  const ciri: string[] = [`${sandi.length} karakter`];
+  if (/^["'].*["']$/s.test(sandi)) ciri.push('DIAPIT TANDA KUTIP — kemungkinan ikut tertempel');
+  if (sandi !== sandi.trim()) ciri.push('ADA SPASI di awal/akhir');
+  if (cfg.IMAP_USER !== cfg.IMAP_USER.trim()) ciri.push('IMAP_USER mengandung spasi di awal/akhir');
+  const userTanpaDomain = !cfg.IMAP_USER.includes('@') ? ' (tanpa @domain — cPanel biasanya butuh alamat lengkap)' : '';
+
+  return (
+    `${sebab}. Yang dipakai deployment ini: user "${cfg.IMAP_USER.trim()}"${userTanpaDomain} ` +
+    `di ${cfg.IMAP_HOST}:${cfg.IMAP_PORT}, kata sandi ${ciri.join(', ')}.`
+  );
+}
+
 type Lampiran = { part: string; filename: string; mimeType: string; size: number };
 
 /**
@@ -241,7 +289,7 @@ export async function syncMailbox(olehId?: string | null): Promise<SyncOutcome> 
   try {
     await client.connect();
   } catch (error) {
-    const pesan = error instanceof Error ? error.message : 'gagal menghubungi server email';
+    const pesan = jelaskanGagalMasuk(error, cfg);
     await catatGagal(pesan);
     throw new MailboxError(`Tidak bisa masuk ke mailbox: ${pesan}`);
   }

@@ -178,6 +178,7 @@ function IsiTarikEmail({ aktif }: { aktif: boolean }) {
     let putaran = 0;
     let masihAda = false;
     let uidBerubah = false;
+    let gagal = false;
 
     try {
       do {
@@ -189,6 +190,7 @@ function IsiTarikEmail({ aktif }: { aktif: boolean }) {
 
         if (!res.ok) {
           setError(json.message ?? 'Penarikan gagal.');
+          gagal = true;
           break;
         }
 
@@ -202,10 +204,17 @@ function IsiTarikEmail({ aktif }: { aktif: boolean }) {
       setMaju(null);
     }
 
+    // Gagal di putaran pertama = tidak ada yang terbaca sama sekali; ringkasan
+    // "0 lamaran baru · sudah tertarik sampai habis" di sebelah pesan error
+    // terbaca seolah mailbox-nya memang kosong (21 Oktober 2026).
+    if (gagal && putaran === 1) return;
+
     const bagian: string[] = [`${totalDitarik} lamaran baru`];
     if (totalDilewati) bagian.push(`${totalDilewati} dilewati (sudah pernah tercatat)`);
     if (uidBerubah) bagian.push('penomoran mailbox berubah, penarikan diulang dari awal');
-    if (masihAda) {
+    if (gagal) {
+      bagian.push('berhenti karena gagal — sisanya belum ditarik');
+    } else if (masihAda) {
       // Berhenti sebelum habis punya DUA sebab, dan bedanya perlu terbaca:
       // yang satu keputusan orangnya, yang lain batas pengaman di atas.
       bagian.push(
