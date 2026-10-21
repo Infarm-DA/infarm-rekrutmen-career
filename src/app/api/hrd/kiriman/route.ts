@@ -3,7 +3,7 @@ import { JenisSurat, JenisTautan, StatusKiriman } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
-import { sebutanPosisi } from '@/lib/lowongan';
+import { sebutanPosisi, tolakTesMati } from '@/lib/lowongan';
 import { bacaNomor } from '@/lib/whatsapp';
 import { pasangTautan } from '@/lib/naskah-undangan';
 import { namaUntukKandidat, sebutanTesHrd } from '@/lib/nama-tes';
@@ -314,6 +314,11 @@ async function siapkan(
         const t = await bacaTabSatuLamaran(l.id);
         if (t && !bolehKirimPsikotes(t.lamaran)) {
           halangan = 'Prescreening/SoW-nya belum diputuskan lanjut.';
+        } else {
+          // Tes mati di paket menolak link (H7b, P3) — disebut di sini, sebelum
+          // tombolnya ditekan, dengan kalimat yang sama dengan penolakan server.
+          const pos = await prisma.position.findUnique({ where: { id: l.positionId }, select: { name: true } });
+          halangan = tolakTesMati(pos?.name ?? 'ini', await paketLowongan(l.positionId));
         }
       }
     }

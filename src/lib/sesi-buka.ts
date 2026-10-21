@@ -197,7 +197,7 @@ export function periksaAlasanBuka(alasan: string): string | null {
 
 /** Satu tes di sesi kandidat, sebagaimana yang dibaca aturan penyesuaian. */
 export type TesSesi = { kode: string; nama: string; status: AttemptStatus };
-/** Satu tes di paket lowongan (yang aktif saja). */
+/** Satu tes di paket lowongan. Paket yang memuat tes mati sudah ditolak pemanggilnya (H7b). */
 export type TesPaket = { kode: string; nama: string };
 
 export type RencanaSesuaikan = {

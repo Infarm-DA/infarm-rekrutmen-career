@@ -25,6 +25,7 @@ import { Rincian } from '../_ui/Rincian';
 import { KELAS_TABEL } from '../_ui/Tabel';
 import { KELAS_TAUTAN } from '../_ui/Isian';
 import SaklarTes from '../psikotes/SaklarTes';
+import { lowonganDibukaPerTes } from '@/lib/tes-aktif-simpan';
 import { kelasTombol } from '../_ui/Tombol';
 
 /**
@@ -70,10 +71,13 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
     .sort((a, b) => urutTes(a.code) - urutTes(b.code) || a.code.localeCompare(b.code));
   const contohCfit = semua.find((t) => t.code === KODE_CFIT_CONTOH)?._count.items ?? 0;
 
-  const [tautan, lebar, catatan] = await Promise.all([
+  const [tautan, lebar, catatan, dibukaPerTes] = await Promise.all([
     bacaTautanVideo(),
     tests.some((t) => t.scoringMethod === 'CFIT_IQ') ? lebarGambarCfit() : Promise.resolve([]),
     bacaCatatan(['TES_AKTIF']),
+    // Lowongan masih dibuka yang paketnya memuat tiap tes — disebut saat
+    // mematikannya (H7b, P3).
+    lowonganDibukaPerTes(),
   ]);
 
   // Kelengkapan per test — dihitung, lalu tulisan tangan menurut kodenya.
@@ -180,7 +184,13 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
                     </div>
                   </td>
                   <td className={KELAS_TABEL.sel}>
-                    <SaklarTes kode={t.code} nama={t.name} aktif={t.isActive} bolehUbah={bolehUbah} />
+                    <SaklarTes
+                      kode={t.code}
+                      nama={t.name}
+                      aktif={t.isActive}
+                      bolehUbah={bolehUbah}
+                      lowonganDibuka={dibukaPerTes.get(t.code) ?? []}
+                    />
                     {ubah && (
                       <div className="mt-1 text-meta text-tinta-redup">
                         diubah {ubah.oleh} · {formatDateTime(ubah.pada)}

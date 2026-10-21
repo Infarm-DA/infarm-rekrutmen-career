@@ -785,7 +785,7 @@ function KartuLowongan({
             ) : (
               <span title={b.paket.map((p) => p.nama).join(', ')}>
                 {b.paket.length} tes
-                {tesMati && <span className="text-amber-800"> · ada yang dimatikan</span>}
+                {tesMati && <span className="text-amber-800"> · ada yang dimatikan — link tidak bisa terbit</span>}
               </span>
             )}
           </BarisRingkas>

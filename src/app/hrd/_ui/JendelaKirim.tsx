@@ -552,7 +552,7 @@ export default function JendelaKirim({
                           >
                             {t.nama.replace(/\s*\(.*\)$/, '')}{' '}
                             <span className="font-normal text-tinta-redup">{t.samaran}</span>
-                            {!t.aktif && <span className="text-amber-700"> · dimatikan</span>}
+                            {!t.aktif && <span className="text-rose-700"> · dimatikan — link tidak bisa terbit</span>}
                           </span>
                         ))}
                         {(l.paketTes ?? []).length === 0 && (

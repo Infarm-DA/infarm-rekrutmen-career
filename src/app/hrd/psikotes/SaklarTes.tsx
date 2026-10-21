@@ -15,17 +15,25 @@ import { Tombol } from '../_ui/Tombol';
  * dikirim ke kandidat baru, dan yang menekannya perlu tahu bahwa link yang
  * SUDAH terbit tidak ikut berubah. Menyalakan langsung — penolakannya (bank
  * soal kosong, bentuk Kraepelin lain masih aktif) disebut di bawahnya.
+ *
+ * Sejak H7b (21 Oktober 2026) tes mati di paket lowongan MENOLAK link baru,
+ * jadi penegasannya menyebut lowongan masih dibuka yang paketnya memuat tes
+ * ini — dan server menolak tanpa `sadarLowongan` (panggilan langsung ke API
+ * tidak melewati kotak ini).
  */
 export default function SaklarTes({
   kode,
   nama,
   aktif,
   bolehUbah,
+  lowonganDibuka,
 }: {
   kode: string;
   nama: string;
   aktif: boolean;
   bolehUbah: boolean;
+  /** Lowongan masih dibuka yang paketnya memuat tes ini. */
+  lowonganDibuka: string[];
 }) {
   const router = useRouter();
   const [tanya, setTanya] = useState(false);
@@ -43,7 +51,9 @@ export default function SaklarTes({
       const res = await fetch('/api/hrd/psikotes/tes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kode, aktif: nilai }),
+        // `sadarLowongan` hanya dikirim dari kotak penegasan, yang memang
+        // menyebut lowongannya.
+        body: JSON.stringify({ kode, aktif: nilai, ...(nilai ? {} : { sadarLowongan: true }) }),
       });
       const data = (await res.json().catch(() => null)) as { message?: string } | null;
       if (!res.ok) {
@@ -77,10 +87,17 @@ export default function SaklarTes({
         />
       </button>
       {tanya && (
-        <div className="w-56 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-meta text-amber-900">
+        <div className="w-64 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-meta text-amber-900">
           <p>
             Matikan {nama}? Berhenti bisa dikirim ke kandidat baru. Link yang sudah dikirim tidak berubah.
           </p>
+          {lowonganDibuka.length > 0 && (
+            <p className="mt-1.5 text-rose-800">
+              Dipakai paket lowongan yang masih dibuka: <strong>{lowonganDibuka.join(', ')}</strong>. Link
+              baru untuk kandidat lowongan itu akan DITOLAK sampai tesnya dinyalakan lagi atau
+              dikeluarkan dari paketnya.
+            </p>
+          )}
           <div className="mt-2 flex gap-1.5">
             <Tombol varian="bahaya" disabled={sibuk} onClick={() => ubah(false)}>
               {sibuk ? 'Mematikan…' : 'Ya, matikan'}

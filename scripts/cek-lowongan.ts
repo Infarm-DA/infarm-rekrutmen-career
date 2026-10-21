@@ -29,6 +29,7 @@ import {
   sebutanPosisi,
   statusLowongan,
   tandaLowonganTutup,
+  tolakTesMati,
   susunPaket,
   tanggalWib,
   type StatusLowongan,
@@ -106,6 +107,26 @@ sama('lewat tanggal tutup -> amber, belum diputuskan siapa pun', tandaLowonganTu
 });
 sama('dibuka -> tanpa lencana', tandaLowonganTutup('BUKA'), null);
 sama('belum dibuka -> tanpa lencana', tandaLowonganTutup('BELUM_BUKA'), null);
+
+// ------------------------------------------------------------
+console.log('\nTes yang dimatikan di paket lowongan (H7b, P3):');
+
+sama('semua aktif -> tidak ditolak', tolakTesMati('Staff Gudang', [
+  { nama: 'Tes DISC', aktif: true },
+  { nama: 'Tes CFIT', aktif: true },
+]), null);
+{
+  const tolak = tolakTesMati('Staff Gudang', [
+    { nama: 'Tes DISC', aktif: true },
+    { nama: 'Tes CFIT', aktif: false },
+    { nama: 'Tes PAPI Kostick', aktif: false },
+  ]);
+  benar('ada yang mati -> DITOLAK, bukan dibuang diam-diam', tolak !== null);
+  benar('penolakan menyebut lowongannya', Boolean(tolak?.includes('Staff Gudang')));
+  benar('penolakan menyebut SETIAP tes yang mati', Boolean(tolak?.includes('Tes CFIT') && tolak.includes('Tes PAPI Kostick')));
+  benar('penolakan tidak menyebut tes yang aktif', !tolak?.includes('Tes DISC'));
+}
+sama('paket kosong bukan urusan aturan ini', tolakTesMati('Staff Gudang', []), null);
 
 // ------------------------------------------------------------
 console.log('\nMasa buka:');

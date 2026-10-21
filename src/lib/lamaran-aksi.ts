@@ -25,7 +25,7 @@ import { kirimUndanganInterview } from '@/lib/undangan-interview';
 import { kirimUndanganTest } from '@/lib/mailer';
 import { catatKirim } from '@/lib/pengiriman';
 import { cocokkanPosisi, paketLowongan } from '@/lib/posisi';
-import { sebutanPosisi } from '@/lib/lowongan';
+import { sebutanPosisi, tolakTesMati } from '@/lib/lowongan';
 import { paketTahapLowongan } from '@/lib/screening-paket';
 import { bolehKirimPsikotes } from '@/lib/tahap';
 import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
@@ -277,10 +277,16 @@ export async function terbitkanLinkTes(args: {
         400,
       );
     }
-    const paket = await paketLowongan(positionId);
-    // Tes yang sedang dimatikan dikeluarkan — createTestSession() akan
-    // menolaknya juga, tapi di sini pesannya bisa menyebut lowongannya.
-    kodeTes = paket.filter((t) => t.aktif).map((t) => t.kode);
+    const [paket, lowongan] = await Promise.all([
+      paketLowongan(positionId),
+      prisma.position.findUnique({ where: { id: positionId }, select: { name: true } }),
+    ]);
+    // Tes yang sedang dimatikan MENOLAK seluruh link (H7b, P3) — dulu dibuang
+    // diam-diam, dan kandidat mengerjakan paket yang lebih pendek tanpa ada
+    // layar yang menyebutnya. Diperiksa sebelum apa pun ditulis.
+    const tolak = tolakTesMati(lowongan?.name ?? 'ini', paket);
+    if (tolak) throw new AksiLamaranError(tolak, 409);
+    kodeTes = paket.map((t) => t.kode);
     if (kodeTes.length === 0) {
       throw new AksiLamaranError(
         'Lowongan untuk lamaran ini belum punya paket tes yang aktif. Susun paketnya di Rincian lowongan — link tanpa tes adalah sesi yang tidak bisa diselesaikan siapa pun.',

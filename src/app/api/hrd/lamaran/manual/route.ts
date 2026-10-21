@@ -10,6 +10,8 @@ import { periksaPerihalUndangan } from '@/lib/naskah-undangan';
 import { periksaNaskahPsikotes } from '@/lib/template-kiriman';
 import { namaTesDb } from '@/lib/kiriman';
 import { periksaSumber } from '@/lib/sumber-lamaran';
+import { paketLowongan } from '@/lib/posisi';
+import { tolakTesMati } from '@/lib/lowongan';
 
 export const dynamic = 'force-dynamic';
 
@@ -174,9 +176,24 @@ export async function POST(req: Request) {
         (perihal !== undefined ? periksaPerihalUndangan(perihal) : null)
       : null;
 
-  if (!periksa.boleh || masalahSumber || masalahNaskah) {
+  /**
+   * Paket tes yang memuat tes yang SEDANG DIMATIKAN (H7b, P3) — diperiksa di
+   * sini, SEBELUM lamarannya dibuat, dengan aturan yang sama dengan
+   * `terbitkanLinkTes()`. Kalau baru ketahuan di langkah ketiga, lamaran sudah
+   * terbentuk dan tertinggal di Lolos CV beserta pesan gagal.
+   */
+  let masalahPaket: string | null = null;
+  if (tahap === 'PSIKOTES' && positionId) {
+    const [paket, lowongan] = await Promise.all([
+      paketLowongan(positionId),
+      prisma.position.findUnique({ where: { id: positionId }, select: { name: true } }),
+    ]);
+    masalahPaket = tolakTesMati(lowongan?.name ?? 'ini', paket);
+  }
+
+  if (!periksa.boleh || masalahSumber || masalahNaskah || masalahPaket) {
     return NextResponse.json(
-      { message: [...periksa.masalah, masalahSumber, masalahNaskah].filter(Boolean).join(' ') },
+      { message: [...periksa.masalah, masalahSumber, masalahNaskah, masalahPaket].filter(Boolean).join(' ') },
       { status: 400 },
     );
   }

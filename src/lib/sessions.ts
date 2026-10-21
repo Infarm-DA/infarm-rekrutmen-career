@@ -11,6 +11,7 @@ import {
   rencanaSesuaikanTes,
 } from './sesi-buka';
 import { paketLowongan } from './posisi';
+import { tolakTesMati } from './lowongan';
 import { DURASI_SIMULASI_DETIK } from './simulasi-soal';
 
 /**
@@ -841,8 +842,13 @@ export async function bacaSesuaikanTes(sessionId: string) {
     );
   }
 
-  // Tes yang sedang dimatikan dikeluarkan — sama seperti saat link dibuat.
-  const paket = (await paketLowongan(session.positionId)).filter((t) => t.aktif);
+  // Tes yang sedang dimatikan MENOLAK, sama seperti saat link dibuat (H7b, P3).
+  // Dulu ia disaring diam-diam: tes mati yang sudah ada di sesi terbaca
+  // "keluar" lalu dibuang, dan kabar "ditambah" bisa menyebut tes yang tidak
+  // pernah dibuat (P14).
+  const paket = await paketLowongan(session.positionId);
+  const tolak = tolakTesMati(session.position?.name ?? '—', paket);
+  if (tolak) throw new SessionActionError(tolak);
   if (paket.length === 0) {
     throw new SessionActionError(
       `Lowongan “${session.position?.name ?? '—'}” belum punya paket tes yang aktif.`,
@@ -889,6 +895,11 @@ export async function sesuaikanTesDenganLowongan(
     where: { code: { in: rencana.ditambah.map((t) => t.kode) }, isActive: true },
     select: { id: true, code: true, durationSeconds: true },
   });
+  // Tes dimatikan di antara pembacaan paket dan baris ini (dalam satu
+  // permintaan): kabar "ditambah" tidak boleh menyebut tes yang tidak dibuat.
+  if (defs.length !== rencana.ditambah.length) {
+    throw new SessionActionError('Paket tes lowongan baru saja berubah. Tutup jendelanya dan buka lagi.');
+  }
 
   /**
    * `@@unique([test_session_id, sequence])` yang menentukan URUTAN langkahnya.

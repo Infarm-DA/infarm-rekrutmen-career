@@ -268,6 +268,31 @@ export function tandaLowonganTutup(
   return null;
 }
 
+/**
+ * Penolakan untuk link psikotes yang paketnya memuat tes yang SEDANG DIMATIKAN
+ * — null kalau tidak ada (H7b, 21 Oktober 2026; temuan P3).
+ *
+ * Dulu tes mati DIBUANG diam-diam dari paket, dan linknya terbit tanpa tes itu:
+ * kandidat mengerjakan dua tes padahal lowongannya meminta tiga, tanpa satu pun
+ * layar yang menyebutnya — sementara Rincian lowongan sudah lama berbunyi
+ * "pembuatan link akan menolaknya". Sekarang kalimat itu benar: SATU aturan,
+ * dipakai pembuatan link, Input lamaran, jendela kirim, dan Sesuaikan tes.
+ *
+ * Paket KOSONG bukan urusan fungsi ini — itu penolakan tersendiri di
+ * pemanggilnya (lowongan tanpa paket tes).
+ */
+export function tolakTesMati(
+  namaLowongan: string,
+  paket: readonly { nama: string; aktif: boolean }[],
+): string | null {
+  const mati = paket.filter((t) => !t.aktif).map((t) => t.nama);
+  if (mati.length === 0) return null;
+  return (
+    `Paket tes lowongan ${namaLowongan} memuat tes yang sedang dimatikan: ${mati.join(', ')}. ` +
+    'Link tidak diterbitkan — nyalakan tesnya di Psikotes → Tes, atau keluarkan dari paket di Rincian lowongan.'
+  );
+}
+
 /** Hanya lowongan yang benar-benar dibuka yang boleh menerima lamaran baru. */
 export function menerimaLamaran(status: StatusLowongan): boolean {
   return status === 'BUKA';

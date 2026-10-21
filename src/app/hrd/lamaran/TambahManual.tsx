@@ -12,7 +12,7 @@ import {
   periksaMasukTahap,
   type TahapMasuk,
 } from '@/lib/masuk-tahap';
-import { sebutanLowongan } from '@/lib/lowongan';
+import { sebutanLowongan, tolakTesMati } from '@/lib/lowongan';
 import {
   naskahUndanganTesEmail,
   PENANDA_LINK,
@@ -280,6 +280,15 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
           lewat === 'EMAIL' ? periksaPerihalUndangan(perihal) : null,
           lewat === 'WA' && !nomorWa.ok
             ? `Nomornya belum bisa dipakai membuka WhatsApp — ${nomorWa.alasan} Betulkan dulu, atau kirim lewat email.`
+            : null,
+          // Aturan yang sama dengan server (H7b, P3): tes mati di paket menolak
+          // link, jadi Simpan ditahan di sini — bukan lamaran yang terbentuk
+          // lalu tertinggal di Lolos CV.
+          dipilih
+            ? tolakTesMati(
+                dipilih.name,
+                dipilih.tesMati.map((kode) => ({ nama: kode, aktif: false })),
+              )
             : null,
         ]
       : []),
@@ -683,8 +692,9 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
                 </p>
               )}
               {dipilih.tesMati.length > 0 && (
-                <p className="mt-1 text-amber-800">
-                  Tidak ikut karena sedang dimatikan: {dipilih.tesMati.join(', ')}
+                <p className="mt-1 text-rose-800">
+                  Sedang dimatikan: {dipilih.tesMati.join(', ')} — link tidak bisa terbit sampai tesnya
+                  dinyalakan atau dikeluarkan dari paket lowongan.
                 </p>
               )}
             </div>

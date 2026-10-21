@@ -727,7 +727,8 @@ export default function RincianLowongan({
               <p className={catatan}>Tidak memilih satu pun = tahap Psikotes dilewati.</p>
               {draf.testCodes.some((k) => pilihanTest.find((t) => t.kode === k)?.aktif === false) && (
                 <p className={kotakAmber}>
-                  Ada tes yang sedang <strong>dimatikan</strong> — pembuatan link akan menolaknya.
+                  Ada tes yang sedang <strong>dimatikan</strong> — pembuatan link akan menolaknya: link
+                  baru untuk kandidat lowongan ini tidak bisa terbit.
                   Nyalakan tesnya, atau keluarkan dari paket.
                 </p>
               )}
