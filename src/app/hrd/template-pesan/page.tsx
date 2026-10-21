@@ -68,7 +68,8 @@ function tampil(t: TemplatePesanTersimpan): TersimpanTampil {
  * | Tidak lolos | satu template umum per saluran, semua tahap |
  *
  * Mockup TP-Prescreening menampilkan baris "Umum (cadangan)" — itu TIDAK
- * diikuti: lowongan tanpa template = lowongan tanpa prescreening (Revisi A).
+ * diikuti: lowongan tanpa template DAN tanpa soal prescreening dipasang = tanpa
+ * prescreening (Revisi A, diubah H7b 21 Oktober 2026).
  */
 export default async function TemplatePesanPage({
   searchParams,
@@ -164,8 +165,9 @@ async function TabPrescreening({ pilih }: { pilih?: string }) {
           </ul>
         )}
         <p className="mt-2 px-1 text-meta text-tinta-redup">
-          Tidak ada template umum: lowongan tanpa template dianggap tanpa prescreening. Lowongan lewat aplikasi tidak
-          tampil di sini.
+          Tidak ada template umum. Lowongan yang memasang soal prescreening tapi belum punya template:
+          pelamarnya tertahan di Lolos CV. Tanpa soal dan tanpa template: tanpa prescreening. Lowongan lewat
+          aplikasi tidak tampil di sini.
         </p>
       </Kartu>
       {terpilih && bahan ? (

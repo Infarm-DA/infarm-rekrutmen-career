@@ -35,7 +35,9 @@ import {
  *    `{{sow}}` dan `{{pertanyaan}}` diisi data sungguhan lowongannya.
  *  - **Penyimpanan lewat aksi `TEMPLATE` route `/api/hrd/kiriman`** — jalan
  *    tulis yang sama dengan "perbarui template …" di jendela kirim.
- *  - **Prescreening tanpa template = lowongan tanpa prescreening.** Contoh awal
+ *  - **Prescreening tanpa template DAN tanpa soal dipasang = lowongan tanpa
+ *    prescreening** (H7b: yang memasang soal tetap memakainya, tertahan di
+ *    Lolos CV sampai templatenya ada). Contoh awal
  *    baru masuk ke kotak setelah "Buat template" ditekan, dan baru berlaku
  *    setelah disimpan.
  */
@@ -348,8 +350,9 @@ export default function PenyuntingTemplate({
 
             {tanyaHapus && (
               <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-800">
-                Hapus template prescreening lowongan ini? Kandidat barunya akan <strong>melewati</strong> tahap
-                prescreening dan langsung masuk Psikotes, sampai template baru disimpan.
+                Hapus template prescreening lowongan ini? Kalau lowongan ini memasang soal prescreening,
+                kandidat barunya <strong>tertahan di Lolos CV</strong> sampai template baru disimpan; kalau
+                tidak, mereka <strong>melewati</strong> prescreening dan langsung masuk Psikotes.
                 <div className="mt-2 flex gap-2">
                   <button type="button" onClick={() => setTanyaHapus(false)} className={kelasTombol('sekunder')}>
                     Batal

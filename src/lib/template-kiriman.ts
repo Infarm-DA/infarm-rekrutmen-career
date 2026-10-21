@@ -181,7 +181,7 @@ export function kunciSasaran(t: {
  * - `UMUM` — undangan psikotes & penolakan: satu template per saluran untuk
  *   semua lowongan. Nama posisi sudah berbeda per kandidat lewat penanda.
  * - `LOWONGAN` — prescreening WhatsApp: khusus per lowongan, tanpa template
- *   umum (lowongan tanpa template = tanpa prescreening).
+ *   umum (tanpa template & tanpa soal dipasang = tanpa prescreening).
  * - `KEDUANYA` — prescreening lewat aplikasi: per lowongan, jatuh ke umum.
  */
 export type CakupanTemplate = 'UMUM' | 'LOWONGAN' | 'KEDUANYA';
@@ -445,8 +445,8 @@ export function naskahBawaan(t: {
       };
     case 'PRESCREENING_WA':
       // Hanya CONTOH AWAL di kotak template — bukan template umum. Pada mode
-      // WhatsApp, lowongan tanpa template sendiri dianggap tanpa prescreening
-      // (keputusan HRD), jadi contoh ini tidak pernah terkirim kecuali HRD
+      // WhatsApp, lowongan tanpa template sendiri tidak bisa dikirimi
+      // prescreening (keputusan HRD), jadi contoh ini tidak pernah terkirim kecuali HRD
       // menyimpannya. Tautan SoW lewat {{sow}} — diambil dari Rincian lowongan
       // saat dikirim, bukan diketik di template (20 Oktober 2026).
       return { perihal: null, isi: CONTOH_PRESCREENING_WA };

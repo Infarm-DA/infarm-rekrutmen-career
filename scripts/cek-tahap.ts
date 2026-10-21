@@ -28,6 +28,7 @@ import {
   tujuanSetelahLolosCv,
   perjalananLowongan,
   memakaiPrescreening,
+  templatePrescreeningKurang,
   masihBerjalan,
   KEADAAN_BERCHIP,
   TAB_BERCHIP,
@@ -1716,9 +1717,21 @@ console.log('\nPrescreening lewat WhatsApp (20 Oktober 2026, siang):');
     memakaiPrescreening({ modePrescreening: 'WHATSAPP', adaTemplateWa: true, adaFormPrescreening: false }),
     true,
   );
+  // H7b (21 Oktober 2026, P7): form ATAU template. Form tanpa template TIDAK
+  // lagi melompati Lolos CV — dibalik dari aturan Revisi A.
   sesuai(
-    'mode WA: form pustaka TANPA template = tidak memakai',
+    'mode WA: form dipasang TANPA template = TETAP memakai (H7b)',
     memakaiPrescreening({ modePrescreening: 'WHATSAPP', adaTemplateWa: false, adaFormPrescreening: true }),
+    true,
+  );
+  sesuai(
+    'mode WA: template TANPA form = memakai (soal ditulis di template)',
+    memakaiPrescreening({ modePrescreening: 'WHATSAPP', adaTemplateWa: true, adaFormPrescreening: false }),
+    true,
+  );
+  sesuai(
+    'mode WA: tanpa form & tanpa template = tidak memakai',
+    memakaiPrescreening({ modePrescreening: 'WHATSAPP', adaTemplateWa: false, adaFormPrescreening: false }),
     false,
   );
   sesuai(
@@ -1726,9 +1739,37 @@ console.log('\nPrescreening lewat WhatsApp (20 Oktober 2026, siang):');
     memakaiPrescreening({ modePrescreening: 'APLIKASI', adaTemplateWa: true, adaFormPrescreening: false }),
     false,
   );
+  sesuai(
+    'lencana "template belum ada": WA + form + tanpa template',
+    templatePrescreeningKurang({ modePrescreening: 'WHATSAPP', adaTemplateWa: false, adaFormPrescreening: true }),
+    true,
+  );
+  sesuai(
+    'lencana tidak untuk WA bertemplate',
+    templatePrescreeningKurang({ modePrescreening: 'WHATSAPP', adaTemplateWa: true, adaFormPrescreening: true }),
+    false,
+  );
+  sesuai(
+    'lencana tidak untuk mode aplikasi',
+    templatePrescreeningKurang({ modePrescreening: 'APLIKASI', adaTemplateWa: false, adaFormPrescreening: true }),
+    false,
+  );
+  {
+    const tanpaTemplate = paket({
+      modePrescreening: 'WHATSAPP',
+      prescreening: memakaiPrescreening({ modePrescreening: 'WHATSAPP', adaTemplateWa: false, adaFormPrescreening: true }),
+    });
+    periksaTab('mode WA, form dipasang tanpa template → TETAP Lolos CV (H7b)', lam({ status: 'LOLOS_CV', paket: tanpaTemplate }), 'LOLOS_CV');
+    sesuai(
+      'gerbang psikotes tertutup untuk lowongan itu tanpa keputusan',
+      bolehKirimPsikotes({ paket: tanpaTemplate, prescreening: null, formKandidat: null }),
+      false,
+    );
+    sesuai('perjalanan pelamar: Lolos CV dipakai', tujuanSetelahLolosCv(tanpaTemplate, SEKARANG_S), 'LOLOS_CV');
+  }
   periksaTab('mode WA, template ada, belum dikirim → Lolos CV', lam({ status: 'LOLOS_CV', paket: wa() }), 'LOLOS_CV');
   periksaTab(
-    'mode WA tanpa template (prescreening false) → Psikotes',
+    'mode WA tanpa form & tanpa template (prescreening false) → Psikotes',
     lam({ status: 'LOLOS_CV', paket: wa({ prescreening: false }) }),
     'PSIKOTES',
   );

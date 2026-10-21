@@ -153,8 +153,8 @@ export default async function IsiLowongan() {
 
   const belumRinci = baris.filter((b) => b.aktif && (!b.jabatan || !b.posisi)).length;
   // Lowongan mode WhatsApp yang SUDAH memasang soal prescreening tapi belum punya
-  // template: semua lowongan lama terbaca begitu sejak mode WA jadi bawaan, dan
-  // pelamarnya langsung ke Psikotes tanpa ada yang memutuskannya begitu.
+  // template. Sejak H7b (21 Oktober 2026) pelamarnya TERTAHAN di Lolos CV —
+  // dulu langsung ke Psikotes tanpa ada yang memutuskannya begitu.
   const soalTanpaTemplate = baris.filter(
     (b) => b.aktif && b.prescreening.tanpaTemplate && b.prescreening.judul.length > 0,
   );
@@ -179,8 +179,8 @@ export default async function IsiLowongan() {
               </strong>
             }
           >
-            Prescreening lewat WhatsApp baru dipakai kalau lowongannya punya template pesan — tanpa
-            itu, pelamarnya langsung ke tab Psikotes: {soalTanpaTemplate.map((b) => b.nama).join(', ')}.
+            Prescreeningnya tetap dipakai, tapi belum bisa dikirim tanpa template pesan — pelamarnya
+            tertahan di tab Lolos CV: {soalTanpaTemplate.map((b) => b.nama).join(', ')}.
             Tulis templatenya di halaman <strong>Template pesan</strong>, atau pilih “Lewat aplikasi”
             di Rincian lowongannya.
           </Peringatan>

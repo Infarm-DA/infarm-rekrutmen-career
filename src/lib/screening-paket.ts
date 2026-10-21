@@ -1,6 +1,6 @@
 import { prisma } from './prisma';
 import { SEBUTAN_PERAN, type PeranForm } from './screening';
-import { memakaiPrescreening, type PaketTahap } from './tahap';
+import { memakaiPrescreening, templatePrescreeningKurang, type PaketTahap } from './tahap';
 import { statusLowongan, type StatusLowongan } from './lowongan';
 import {
   ScreeningError,
@@ -523,6 +523,11 @@ export type RingkasLowongan = {
   tes: string[];
   /** Tes di paket yang sedang dimatikan — disebutkan, tidak didiamkan. */
   tesMati: string[];
+  /**
+   * Mode WhatsApp, soal prescreening dipasang, template belum ada — kandidatnya
+   * tertahan di Lolos CV (H7b). Dasar lencana "template prescreening belum ada".
+   */
+  templatePrescreeningKurang: boolean;
 };
 
 /**
@@ -662,6 +667,11 @@ export async function ringkasSemuaLowongan(): Promise<RingkasLowongan[]> {
       },
       tes: p.tests.filter((t) => t.test.isActive).map((t) => t.testCode),
       tesMati: p.tests.filter((t) => !t.test.isActive).map((t) => t.testCode),
+      templatePrescreeningKurang: templatePrescreeningKurang({
+        modePrescreening: p.modePrescreening,
+        adaTemplateWa: p.templateKiriman.length > 0,
+        adaFormPrescreening: pakaiPrescreening,
+      }),
     };
   });
 }

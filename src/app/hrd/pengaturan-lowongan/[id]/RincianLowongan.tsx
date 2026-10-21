@@ -593,9 +593,10 @@ export default function RincianLowongan({
                     </p>
                   ) : (
                     <p className={kotakAmber}>
-                      <strong>Belum ada template — belum bisa dikirimi prescreening.</strong> Selama
-                      belum ada, tahap Lolos CV dilewati: pelamar lowongan ini langsung tampil di tab
-                      Psikotes.{' '}
+                      <strong>Belum ada template — belum bisa dikirimi prescreening.</strong>{' '}
+                      {draf.prescreeningIds.length > 0
+                        ? 'Soal prescreening sudah dipasang, jadi pelamar lowongan ini TERTAHAN di tab Lolos CV (berlencana) sampai templatenya ditulis.'
+                        : 'Tanpa soal prescreening dan tanpa template, tahap Lolos CV dilewati: pelamar lowongan ini langsung tampil di tab Psikotes.'}{' '}
                       <Link href="/hrd/template-pesan?tab=prescreening" className={KELAS_TAUTAN}>
                         Tulis di Template pesan
                       </Link>

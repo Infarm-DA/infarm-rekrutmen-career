@@ -60,7 +60,7 @@ export async function soalPrescreeningWa(positionId: string | null) {
 
 /**
  * Bahan pesan satu lowongan: template milik lowongan itu (bukan template umum
- * — mode WhatsApp tanpa template berarti lowongan tanpa prescreening), isi
+ * — mode WhatsApp tanpa template tidak bisa dikirimi prescreening), isi
  * `{{pertanyaan}}`, dan halangannya.
  */
 export async function bahanPesanWa(positionId: string | null) {

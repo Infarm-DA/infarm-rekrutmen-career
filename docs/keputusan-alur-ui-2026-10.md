@@ -134,8 +134,13 @@ dan template umum prescreening dari keputusan sore).
       bagian tetap judul, tanpa keterangan tambahan.
     Tidak ada `{{link}}` maupun `{{tenggat}}`. Template yang memuat `{{pertanyaan}}`
     sementara soal prescreening lowongannya belum ada yang terbit tidak bisa dikirim.
-  - **Lowongan mode WhatsApp memakai prescreening kalau punya template.** Tanpa
-    template, tahap Lolos CV dilewati dan kandidatnya langsung tampil di tab Psikotes.
+  - **Lowongan mode WhatsApp memakai prescreening kalau memasang form prescreening
+    ATAU punya template** (diubah 21 Okt 2026, H7b — keputusan HRD). Yang memasang
+    form tapi **belum punya template TIDAK melompati Lolos CV**: kandidatnya tetap di
+    Lolos CV dengan lencana "template prescreening belum ada" dan tautan ke Template
+    pesan. Ada atau tidaknya prescreening ditentukan pemetaan lowongan, bukan
+    keberadaan template. Tanpa form DAN tanpa template, tahap Lolos CV dilewati dan
+    kandidatnya langsung tampil di tab Psikotes.
     (Mode aplikasi: memakai prescreening kalau ada form prescreening yang dipasang.)
   - Nomor yang tidak terbaca: kandidat tidak bisa masuk antrean sampai nomornya
     dibetulkan (lewat "Ubah data & posisi"). Mode ini tidak punya jalur email.
@@ -365,7 +370,9 @@ digabung jadi **Psikotes**. Alamat lama tetap bisa dibuka (dialihkan).
 **Template pesan** — jenis: Prescreening (WA) · Undangan psikotes · Undangan interview ·
 Tidak lolos.
 - Prescreening (WA): template **khusus per lowongan saja, tanpa template umum** —
-  lowongan tanpa template = tanpa prescreening (bagian 4.3). Simpan lewat aksi
+  lowongan tanpa template = tanpa prescreening, **kecuali** lowongan itu memasang
+  form prescreening: kandidatnya tertahan di Lolos CV sampai template ditulis
+  (diubah H7b, 21 Okt 2026 — bagian 4.3). Simpan lewat aksi
   `TEMPLATE` route `/api/hrd/kiriman` (jenis `PRESCREENING_WA`); pemeriksanya
   `periksaTemplateKiriman()` dan `halanganPrescreeningWa()` yang sudah ada.
 - Undangan psikotes: satu template umum per saluran (email, WA).
@@ -511,6 +518,12 @@ selain Bergabung (Cadangan, Tidak lolos, dan Mengundurkan diri tidak dihitung).
   hasil, dan apakah hasil terkirim ikut diperbarui. Berjalan bertahap dan bisa
   dilanjutkan; hanya satu hitung ulang berjalan per tes.
 
+**4. Lowongan mode WhatsApp yang memasang prescreening tanpa template** (H7b, 21 Okt
+2026): **tidak melompati Lolos CV**. Kandidatnya tetap di Lolos CV dengan lencana
+"template prescreening belum ada"; ada atau tidaknya prescreening ditentukan pemetaan
+lowongan, bukan keberadaan template. Mengubah sebagian keputusan Revisi A ("lowongan
+tanpa template = tanpa prescreening") — lihat bagian 4.3.
+
 **Peringatan dua HRD** (rekomendasi saat membangun, belum dirinci HRD): kalau dua HRD
 mengubah hal yang sama bersamaan, yang menyimpan belakangan **ditolak** dengan kalimat
 "sudah diubah orang lain … muat ulang", bukan menimpa diam-diam. Berlaku untuk paket &
@@ -542,4 +555,5 @@ diperiksa, baru di produksi. Proyeknya dibuat pemegang akun Supabase.
 | Lowongan dengan SoW tanpa prescreening → tautan SoW saja | Hanya prescreening yang menentukan tahap Lolos CV dilewati atau tidak |
 | ~~Sore 20 Okt: tautan SoW disimpan di lowongan, penanda `{{sow}}`~~ → Malam 20 Okt: tautan SoW ditulis di template WA, tanpa kolom & tanpa `{{sow}}` | **Tahap H1 (setelah Revisi A): kembali ke keputusan sore** — tautan SoW disimpan di lowongan (`positions.sow_url`), penanda `{{sow}}`; lowongan tanpa SoW diperingatkan, tidak ditahan |
 | Sore 20 Okt: `{{pertanyaan}}` wajib; template prescreening umum + per lowongan | Malam 20 Okt: `{{pertanyaan}}` opsional (copas atau per poin); per lowongan saja, tanpa template = tanpa prescreening |
+| Malam 20 Okt (Revisi A): mode WA tanpa template = tanpa prescreening, walau form dipasang | **H7b (21 Okt 2026)**: form ATAU template = memakai; form tanpa template → tertahan di Lolos CV berlencana (bagian 4.3, 9b) |
 | Menu Lowongan, Form screening, Test & norma, Simulasi psikotes | Pengaturan lowongan, Template pesan, Psikotes |

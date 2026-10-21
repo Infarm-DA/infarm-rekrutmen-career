@@ -255,6 +255,8 @@ export type LowonganPilihan = {
   halangan: string[];
   tes: string[];
   tesMati: string[];
+  /** Mode WA, soal prescreening dipasang, template belum ada (H7b) — `templatePrescreeningKurang()`. */
+  templatePrescreeningKurang: boolean;
   /** Tahap yang dipakai lowongan ini — dasar "tahap dilewati otomatis". */
   memakai: PaketTahap;
 };
@@ -3691,6 +3693,22 @@ export default function LamaranList({
                     </span>
                   ) : null;
                 })()}
+                {/* Lowongan mode WhatsApp yang memasang prescreening tapi belum
+                    punya template (H7b, keputusan HRD 21 Oktober 2026): kandidatnya
+                    TERTAHAN di Lolos CV, bukan melompat ke Psikotes — dan yang
+                    menahannya perlu terbaca, beserta jalan keluarnya. */}
+                {it.tab === 'LOLOS_CV' &&
+                  it.keadaan === 'BELUM_DIKIRIM' &&
+                  lowonganTerpetakan?.templatePrescreeningKurang && (
+                    <span className="mt-1 block">
+                      <Link
+                        href={`/hrd/template-pesan?tab=prescreening&lowongan=${encodeURIComponent(lowonganTerpetakan.id)}`}
+                        title="Tulis template prescreening WhatsApp lowongan ini di Template pesan"
+                      >
+                        <Lencana nada="amber">template prescreening belum ada</Lencana>
+                      </Link>
+                    </span>
+                  )}
               </td>
 
               <td className={`${KELAS_TABEL.sel} whitespace-nowrap text-tinta`}>

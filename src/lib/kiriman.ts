@@ -198,8 +198,9 @@ export async function daftarTemplatePesan(jenis: JenisKiriman): Promise<Template
 
 /**
  * Membuang template satu lowongan (20 Oktober 2026, siang). Untuk
- * prescreening WhatsApp ini berarti lowongan itu TIDAK LAGI memakai
- * prescreening — kandidat barunya melewati Lolos CV (`memakaiPrescreening()`).
+ * prescreening WhatsApp: lowongan yang memasang soal prescreening tetap
+ * memakainya dan kandidat barunya tertahan di Lolos CV; yang tidak memasang
+ * apa pun berhenti memakai prescreening (`memakaiPrescreening()`, H7b).
  * Tombolnya di halaman Template pesan → Prescreening (WA), dan layar
  * mengatakan akibat itu sebelum ditekan.
  */

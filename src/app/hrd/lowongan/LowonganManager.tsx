@@ -757,6 +757,9 @@ function KartuLowongan({
                 {b.prescreening.judul.length > 0
                   ? b.prescreening.judul.join(', ')
                   : 'soal ditulis di template'}{' '}
+                {b.prescreening.tanpaTemplate && (
+                  <span className="text-amber-800">(belum ada template WA — pelamar tertahan di Lolos CV) </span>
+                )}
                 <span className="text-tinta-redup">
                   {b.prescreening.mode === 'WHATSAPP' ? 'WhatsApp' : 'lewat aplikasi'}
                 </span>
@@ -764,9 +767,6 @@ function KartuLowongan({
             ) : (
               <span className="text-tinta-redup">
                 tidak dipakai — Lolos CV dilewati
-                {b.prescreening.tanpaTemplate && b.prescreening.judul.length > 0 && (
-                  <span className="text-amber-800"> (belum ada template WA)</span>
-                )}
               </span>
             )}
           </BarisRingkas>

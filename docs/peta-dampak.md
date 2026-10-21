@@ -50,7 +50,7 @@ Kode temuan (**P1**, **I2**, **S3**, …) dipakai di ringkasan akhir dan di
 |---|---|---|---|
 | Template `PRESCREENING_WA` ditulis/dihapus (mode WA) | `memakaiPrescreening()` `tahap.ts:389` → `paketTahapLowongan()` `screening-paket.ts:455` & `ringkasSemuaLowongan()` `:544` → tab baris tanpa jejak (Lolos CV ↔ Psikotes) | `tahapLamaran()`; "jejak menang atas pemetaan" `cek:tahap` | dijaga |
 | Mode WA ↔ aplikasi | tab, `halanganKirimWa()`, `bolehCatatKeputusanWa()`, gerbang psikotes | `bolehKirimPsikotes()` `tahap.ts:683`, dipanggil `terbitkanLinkTes()` | dijaga untuk jejak yang ada — lihat **P2** |
-| Form prescreening dipasang, mode tetap WA tanpa template | lowongan terbaca **tanpa** prescreening; kandidat baru langsung ke Psikotes | — (data lama, bawaan migrasi WHATSAPP) | **TIDAK dijaga** → `cek:konsistensi` §4 melaporkannya (**P7**) |
+| Form prescreening dipasang, mode tetap WA tanpa template | ~~kandidat baru langsung ke Psikotes~~ → **selesai (H7b)**: `memakaiPrescreening()` = form ATAU template; kandidat tertahan di Lolos CV berlencana "template prescreening belum ada" (tautan ke Template pesan); gerbang psikotes tertutup tanpa "Lanjut" | `tahap.ts` (`cek:tahap`), `bolehKirimPsikotes()` | **selesai** (**P7**) — `cek:konsistensi` §4: lowongannya 'info', kandidat yang terlanjur melompat 'salah' |
 | Tautan SoW diubah | `{{sow}}` dibaca LIVE (`bahanPesanWa()` → `pesanWaUntuk()`); peringatan di jendela kirim & Rincian | server, saat pesan disusun | dijaga (peringatan, tidak menahan — disengaja) |
 | Naskah SoW pustaka (mode aplikasi) | hanya tautan `/s/` BARU; yang terbit dibekukan | `terbitkanTautan()` | dijaga |
 | Paket psikotes | `PaketTahap.tes` → Psikotes dilewati/tidak; isi link BARU | lihat §3 | dijaga |
@@ -104,7 +104,7 @@ Kode temuan (**P1**, **I2**, **S3**, …) dipakai di ringkasan akhir dan di
 | Suntingan sekali pakai saat kirim | pemeriksa yang sama di route `kiriman` KIRIM, `BUAT_LINK`, `lamaran/manual`, penolakan — semuanya menyertakan `namaTesDb()` | server | dijaga |
 | Daftar nama tes (`TestDefinition.name`) berubah | ikut terbaca pemeriksa saat simpan/kirim berikutnya; template LAMA tidak diperiksa ulang | — | template lama → `cek:konsistensi` §5 |
 | Template WA undangan interview menyebut nama asli tes | pemeriksanya sengaja tidak menolak (Tahap H3) | — | disengaja; `cek:konsistensi` §5 melaporkan sebagai informasi |
-| Template prescreening WA dihapus oleh HRD non-admin | lowongan itu langsung tanpa prescreening — kandidat baru melompat ke Psikotes | `requireHrd()` saja | sesuai aturan, lihat **I6** |
+| Template prescreening WA dihapus oleh HRD non-admin | sejak H7b: kalau form prescreening dipasang, kandidat baru tertahan di Lolos CV (tidak melompat); tanpa form, lowongan itu tanpa prescreening | `requireHrd()` saja | sesuai aturan, lihat **I6** |
 
 ### 7. Norma, gambar CFIT, video
 

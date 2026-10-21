@@ -364,8 +364,9 @@ export type PaketTahap = {
   // berikutnya yang mengira SoW masih syarat — lalu SoW diam-diam jadi gerbang
   // lagi tanpa satu pun error. Jangan dikembalikan.
   /**
-   * Lowongan MEMAKAI prescreening, mode apa pun (20 Oktober 2026, siang):
-   *  - mode WHATSAPP: lowongan punya template prescreening WhatsApp sendiri;
+   * Lowongan MEMAKAI prescreening, mode apa pun — lihat `memakaiPrescreening()`:
+   *  - mode WHATSAPP: lowongan memasang form prescreening ATAU punya template
+   *    prescreening WhatsApp sendiri (H7b, 21 Oktober 2026);
    *  - mode APLIKASI: lowongan memasang form prescreening, terbit atau belum.
    */
   prescreening: boolean;
@@ -381,17 +382,38 @@ export type PaketTahap = {
  * Lowongan memakai prescreening atau tidak — SATU aturan untuk kedua pembaca
  * pemetaan (`paketTahapLowongan()` dan `ringkasSemuaLowongan()`).
  *
- * Mode WhatsApp dibaca dari TEMPLATE-nya, bukan dari form prescreening yang
- * dipasang (keputusan HRD 20 Oktober 2026, siang): soalnya boleh ditulis
- * langsung di template, jadi form pustaka bukan tanda apa pun di sana.
- * Mengosongkan template = lowongan itu tanpa prescreening.
+ * Mode WhatsApp: **form prescreening yang dipasang ATAU template-nya**
+ * (keputusan HRD 21 Oktober 2026, H7b — temuan P7). Sebelumnya hanya template
+ * yang dibaca, jadi lowongan yang MEMASANG prescreening tapi belum sempat
+ * ditulis templatenya terbaca tanpa prescreening, dan kandidat barunya
+ * melompati Lolos CV langsung ke Psikotes tanpa satu pun tanda. Sekarang
+ * pemetaanlah yang menentukan; template yang belum ada cuma membuat
+ * pengirimannya tertahan (`halanganPrescreeningWa()`), dan barisnya berlencana
+ * "template prescreening belum ada".
+ *
+ * Template TANPA form tetap dihitung memakai: soalnya boleh ditulis langsung di
+ * template (keputusan 20 Oktober 2026 malam). Tanpa keduanya = tanpa
+ * prescreening, seperti dulu.
  */
 export function memakaiPrescreening(p: {
   modePrescreening: 'WHATSAPP' | 'APLIKASI';
   adaTemplateWa: boolean;
   adaFormPrescreening: boolean;
 }): boolean {
-  return p.modePrescreening === 'WHATSAPP' ? p.adaTemplateWa : p.adaFormPrescreening;
+  return p.modePrescreening === 'WHATSAPP' ? p.adaTemplateWa || p.adaFormPrescreening : p.adaFormPrescreening;
+}
+
+/**
+ * Lowongan mode WhatsApp yang memasang prescreening tapi BELUM punya template —
+ * kandidatnya tertahan di Lolos CV sampai template ditulis (H7b). Dasar lencana
+ * "template prescreening belum ada" di Progress rekrutmen.
+ */
+export function templatePrescreeningKurang(p: {
+  modePrescreening: 'WHATSAPP' | 'APLIKASI';
+  adaTemplateWa: boolean;
+  adaFormPrescreening: boolean;
+}): boolean {
+  return p.modePrescreening === 'WHATSAPP' && p.adaFormPrescreening && !p.adaTemplateWa;
 }
 
 export type LamaranUntukTab = {

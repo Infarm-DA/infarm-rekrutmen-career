@@ -4807,12 +4807,24 @@ prescreening umum dari keputusan sore — dokumen keputusannya sudah diselaraska
 | SoW | URL Google Docs di Rincian lowongan, masuk lewat `{{sow}}` (sejak H1 — sebelumnya diketik di template) | pustaka SoW, kandidat klik Setuju/Tidak |
 | Jawaban | di WhatsApp, tidak tersimpan | tersimpan |
 | Meninjau | **Catat keputusan** | Tinjau jawaban |
-| "Memakai prescreening" | lowongan **punya template** `PRESCREENING_WA` | ada form prescreening dipasang |
+| "Memakai prescreening" | form prescreening dipasang **ATAU** lowongan punya template `PRESCREENING_WA` (sejak H7b) | ada form prescreening dipasang |
 
 Satu aturan untuk baris terakhir: `memakaiPrescreening()` di `tahap.ts`, dipakai
 `paketTahapLowongan()` dan `ringkasSemuaLowongan()`. **Tidak ada template umum**
-untuk mode WhatsApp — lowongan tanpa template = tanpa prescreening, kandidatnya
-langsung ke Psikotes. Kunci, "jawaban tersimpan walau SoW ditolak", dan seluruh
+untuk mode WhatsApp.
+
+> **Diubah 21 Oktober 2026 (H7b, keputusan HRD — temuan P7).** Kalimat lama
+> "lowongan tanpa template = tanpa prescreening, kandidatnya langsung ke
+> Psikotes" **hanya berlaku kalau form prescreening JUGA tidak dipasang**.
+> Lowongan mode WA yang memasang form prescreening tapi belum punya template
+> TETAP memakai prescreening: kandidatnya **tertahan di Lolos CV** dengan
+> lencana "template prescreening belum ada" (bertautan ke Template pesan),
+> pengirimannya ditahan `halanganPrescreeningWa()`, dan gerbang psikotes tetap
+> tertutup sampai ada keputusan "Lanjut". Template tanpa form tetap dihitung
+> memakai (soal ditulis di template). Yang menandai lencana:
+> `templatePrescreeningKurang()` (`tahap.ts`), `RingkasLowongan` bidang yang
+> sama. Kandidat yang TERLANJUR melompat (link psikotes terbit tanpa
+> "Lanjut") tetap di Psikotes — jejak menang — dan dinamai `cek:konsistensi` §4. Kunci, "jawaban tersimpan walau SoW ditolak", dan seluruh
 halaman `/s/` milik mode aplikasi dan tidak dikembangkan lagi.
 
 Migrasi `20261021160000_prescreening_wa` — **`npm run db:deploy` SEBELUM deploy**:
@@ -4907,10 +4919,12 @@ Lima hal yang jangan diubah tanpa membaca ini:
 - Kandidat yang sudah memegang tautan `/s/` **tetap mode aplikasi** sampai
   diputuskan, walau lowongannya kini mode WhatsApp — jejak menang atas pemetaan.
   "Catat keputusan" ditolak untuk mereka; keputusannya lewat "Tinjau jawaban".
-- **Lowongan yang sudah memasang form prescreening tapi belum punya template WA**
-  (semua lowongan lama, karena bawaannya WHATSAPP) terbaca **tanpa
-  prescreening** — kandidat barunya langsung ke Psikotes sampai HRD menulis
-  templatenya atau memilih "Lewat aplikasi" di Pemetaan.
+- ~~**Lowongan yang sudah memasang form prescreening tapi belum punya template WA**
+  terbaca tanpa prescreening — kandidat barunya langsung ke Psikotes~~ —
+  **tidak berlaku lagi sejak H7b (21 Oktober 2026)**: lowongan itu memakai
+  prescreening, kandidat barunya tertahan di Lolos CV berlencana "template
+  prescreening belum ada" sampai HRD menulis templatenya atau memilih "Lewat
+  aplikasi".
 
 ### Halaman penunjang: menu & alamat baru — Tahap H1 (20 Oktober 2026)
 

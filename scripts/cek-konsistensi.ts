@@ -312,6 +312,7 @@ async function main() {
     const wa = await prisma.position.findMany({
       where: { modePrescreening: 'WHATSAPP', templateKiriman: { none: { jenis: 'PRESCREENING_WA' } } },
       select: {
+        id: true,
         name: true,
         isActive: true,
         openAt: true,
@@ -320,13 +321,39 @@ async function main() {
       },
     });
     const dibuka = wa.filter((p) => statusLowongan({ aktif: p.isActive, openAt: p.openAt, closeAt: p.closeAt }, sekarang) === 'BUKA');
-    // Yang memasang form prescreening tapi mode WA tanpa template = data lama
-    // (bawaan migrasi WHATSAPP). HRD mengira ada prescreening, padahal kandidatnya
-    // langsung ke Psikotes.
+    // Sejak H7b (21 Oktober 2026, P7) lowongan yang MEMASANG form prescreening
+    // tetap memakai prescreening walau templatenya belum ada: kandidat barunya
+    // TERTAHAN di Lolos CV (berlencana), tidak lagi melompat. Jadi ini informasi —
+    // pekerjaan yang menunggu HRD menulis templatenya — bukan kesalahan data.
+    lapor(
+      'info',
+      'lowongan dibuka, mode WhatsApp, memasang form prescreening tapi belum punya template (kandidatnya tertahan di Lolos CV sampai template ditulis)',
+      dibuka.filter((p) => p.screeningForms.length > 0).map((p) => p.name),
+    );
+
+    // Yang TERLANJUR melompat sebelum H7b: sudah memegang link psikotes di
+    // lowongan semacam itu tanpa keputusan prescreening "Lanjut". Jejak menang —
+    // mereka tetap di Psikotes dan linknya tidak dimatikan — jadi HRD yang
+    // memutuskan nasibnya; di sini mereka dinamai.
+    const idLowongan = wa.filter((p) => p.screeningForms.length > 0).map((p) => p.id);
+    const melompat =
+      idLowongan.length === 0
+        ? []
+        : await prisma.application.findMany({
+            where: {
+              positionId: { in: idLowongan },
+              testSession: { simulasi: false },
+              NOT: { note: { contains: 'tahap sebelumnya diproses di luar aplikasi' } },
+              screenings: {
+                none: { jenis: { in: ['PRESCREENING', 'PRESCREENING_WA', 'FORM'] }, hasilTinjauan: 'LANJUT' },
+              },
+            },
+            select: { applicantName: true, position: { select: { name: true } } },
+          });
     lapor(
       'salah',
-      'lowongan dibuka, mode WhatsApp tanpa template, tapi MEMASANG form prescreening (kandidat melompati prescreening)',
-      dibuka.filter((p) => p.screeningForms.length > 0).map((p) => p.name),
+      'kandidat yang TERLANJUR melompati prescreening (link psikotes terbit tanpa keputusan "Lanjut") di lowongan WA bersoal tanpa template',
+      melompat.map((a) => `${depan(a.applicantName)} · ${a.position?.name ?? '?'}`),
     );
     lapor(
       'info',
