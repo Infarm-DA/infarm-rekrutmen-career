@@ -89,11 +89,18 @@ export function BilahTab<K extends string>({
       // (bagian 8.4). Bilah tetap SATU baris yang digulir mendatar, bukan
       // membungkus: tab yang pindah baris mengubah letak tab lain setiap kali
       // satu angka bertambah digitnya.
-      className="flex gap-[22px] overflow-x-auto border-b border-zinc-200"
+      //
+      // Garisnya BAYANGAN DALAM, bukan border + `-mb-px` pada tab (21 Oktober
+      // 2026). `overflow-x-auto` ikut membuat arah tegak bisa digulir, dan
+      // tab yang menjorok 1px ke border memunculkan scrollbar TEGAK berpanah
+      // ▲▼ di ujung bilah — tanpa ada yang bisa digulir. Bayangan dalam
+      // digambar di dalam kotak, jadi tidak ada yang menjorok; garis hijau tab
+      // aktif tetap menutupinya karena anak digambar di atas bayangan induk.
+      className="flex gap-[22px] overflow-x-auto overflow-y-hidden [box-shadow:inset_0_-1px_0_theme(colors.zinc.200)]"
     >
       {butir.map((b) => {
         const dipilih = b.kunci === aktif;
-        const gaya = `-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-0.5 py-2.5 text-isi transition ${
+        const gaya = `flex shrink-0 items-center gap-1.5 border-b-2 px-0.5 py-2.5 text-isi transition ${
           dipilih
             ? 'border-brand-600 font-semibold text-brand-600 hover:text-brand-600'
             : 'border-transparent font-medium text-zinc-600 hover:text-tinta'

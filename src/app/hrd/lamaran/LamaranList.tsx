@@ -2676,7 +2676,8 @@ export default function LamaranList({
        * digabung, satu tab memuat orang yang sedang mengerjakan tesnya dan orang
        * yang hasilnya menunggu dibaca. Angka amber itulah yang membedakannya.
        */}
-      <div className="flex items-end justify-between gap-3 border-b border-zinc-200">
+      {/* Garis bawah bilah digambar BilahTab sendiri; garis kedua di sini membuatnya dobel. */}
+      <div className="flex items-end justify-between gap-3">
         <div className="min-w-0 flex-1">
           <BilahTab<TabLamaran>
             label="Tahap rekrutmen"

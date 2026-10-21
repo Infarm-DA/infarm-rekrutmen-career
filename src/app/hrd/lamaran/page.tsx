@@ -1026,7 +1026,7 @@ export default async function LamaranPage({
    * untuk dibaca adalah peringatan yang tidak dibaca siapa pun.
    */
   const caraKerja = (
-    <CaraKerja>
+    <CaraKerja sebarisTombol>
         {mail && (
           <section className="space-y-1">
             <p className="m-0 text-label font-semibold uppercase tracking-label text-soil">Aturan penarikan email</p>

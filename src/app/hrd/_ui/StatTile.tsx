@@ -92,14 +92,29 @@ export function PageHeader({
               </span>
             )}
           </h1>
-          {bantuan}
+          {/* Tanpa `aksi`, tombol bantuan sejajar judul; dengan `aksi`, ia ikut
+              berjajar di kelompok tombol kanan (lihat di bawah). */}
+          {!aksi && bantuan}
         </div>
         {/* Tanpa `max-w-baca` (21 Oktober 2026, permintaan HRD): keterangan
             judul cuma satu-dua kalimat, dan yang muat satu baris dibiarkan
             satu baris alih-alih dipatahkan di 75 huruf. */}
         {keterangan && <p className="mt-1 text-meta text-tinta-redup">{keterangan}</p>}
       </div>
-      {aksi}
+      {/* Halaman bertombol (Progress rekrutmen): "Cara kerja" sebaris dengan
+          tombolnya, dipisah "|" — keterangan dan tindakan tetap terbaca dua
+          kelompok (21 Oktober 2026, permintaan HRD). */}
+      {aksi && bantuan ? (
+        <div className="flex flex-wrap items-center gap-3">
+          {bantuan}
+          <span aria-hidden className="select-none text-zinc-300">
+            |
+          </span>
+          {aksi}
+        </div>
+      ) : (
+        aksi
+      )}
     </div>
   );
 }
