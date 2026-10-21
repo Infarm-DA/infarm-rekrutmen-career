@@ -99,7 +99,7 @@ export function MenuPengguna({
           </Link>
           <PemisahMenu />
           <Link
-            href="/api/auth/signout"
+            href="/keluar"
             role="menuitem"
             className={`${kelasButirMenu()} flex items-center gap-2`}
           >

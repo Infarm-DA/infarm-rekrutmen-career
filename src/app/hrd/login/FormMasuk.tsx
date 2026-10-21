@@ -4,13 +4,13 @@ import { signIn } from 'next-auth/react';
 import { useState } from 'react';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import { KELAS_ISIAN } from '@/app/hrd/_ui/Isian';
+import { KartuAkses } from './KartuAkses';
 
 /**
  * Halaman masuk HRD.
  *
- * Logo diambil dari `public/logo.png`. Kalau berkasnya belum ada, gambarnya
- * disembunyikan dan judulnya berdiri sendiri — halaman tetap rapi, tidak ada
- * ikon gambar rusak yang terlihat pengguna.
+ * Kerangka & logonya dari `KartuAkses` — lambang Infarm dan logo infarm.id
+ * Career berdampingan (21 Oktober 2026), sama dengan halaman keluar.
  *
  * Pesan kesalahan sengaja tidak membedakan "email tidak terdaftar" dari
  * "password salah". Membedakannya akan memberi tahu orang luar alamat mana yang
@@ -20,7 +20,6 @@ export function FormMasuk() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [lihatSandi, setLihatSandi] = useState(false);
-  const [logoGagal, setLogoGagal] = useState(false);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -51,22 +50,8 @@ export function FormMasuk() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-6">
-      <div className="w-full max-w-[420px]">
-        <form
-          onSubmit={onSubmit}
-          className="rounded-xl border border-zinc-100 bg-white p-8 shadow-kartu sm:p-10"
-        >
-          {!logoGagal && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src="/logo.png"
-              alt="Logo Infarm"
-              className="mx-auto mb-5 h-20 w-auto"
-              onError={() => setLogoGagal(true)}
-            />
-          )}
-
+    <KartuAkses>
+        <form onSubmit={onSubmit}>
           <h1 className="text-center text-judul font-bold tracking-tight text-tinta">
             Infarm Rekrutmen
           </h1>
@@ -138,8 +123,7 @@ export function FormMasuk() {
             untuk mengatur ulang.
           </p>
         </form>
-      </div>
-    </main>
+    </KartuAkses>
   );
 }
 

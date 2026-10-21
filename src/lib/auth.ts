@@ -25,7 +25,8 @@ declare module 'next-auth/jwt' {
 export const authOptions: NextAuthOptions = {
   secret: env.NEXTAUTH_SECRET,
   session: { strategy: 'jwt', maxAge: 60 * 60 * 8 },
-  pages: { signIn: '/hrd/login' },
+  // signOut: kartu penegasan Infarm, bukan halaman bawaan NextAuth (21 Okt 2026).
+  pages: { signIn: '/hrd/login', signOut: '/keluar' },
   providers: [
     CredentialsProvider({
       name: 'Email & Password',
