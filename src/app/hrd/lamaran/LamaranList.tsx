@@ -181,8 +181,6 @@ export type LamaranItem = {
     /** PDF — boleh dibuka langsung di tab baru, tidak perlu diunduh dulu. */
     bisaDilihat: boolean;
   }[];
-  /** Berapa kali email ini pernah dibuatkan link sebelumnya. */
-  linkSebelumnya: number;
   /**
    * Tahap sesudah tes, apa adanya dari database — bukan kesimpulan.
    *
@@ -228,8 +226,6 @@ type TautanBaris = {
   agreedAt: string | null;
   declinedAt: string | null;
 };
-
-export type TestOption = { code: string; name: string };
 
 /**
  * Apa yang akan diterima orang kalau ditetapkan pada satu lowongan.
@@ -439,7 +435,6 @@ type Tindakan =
   | 'KIRIM_FORM'
   | 'KIRIM_UJIAN'
   | 'TINJAU_FORM'
-  | 'BUAT_LINK'
   | 'KIRIM_TES'
   | 'TINJAU_HASIL'
   | 'ATUR_JADWAL'
@@ -614,10 +609,14 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
    * yang ditahan di tahap berbeda — yang ditunda di screening CV, dan yang
    * disimpan sebagai pembanding sesudah tes. Tombolnya gabungan keduanya, dan
    * itu aman karena tiap tombol memeriksa syarat keadaan lamarannya sendiri:
-   * "Tandai lolos CV" cuma muncul untuk yang berstatus NEW/ON_HOLD, dan
-   * "Buat link tes" tidak pernah muncul untuk yang belum lolos CV.
+   * "Tandai lolos CV" cuma muncul untuk yang berstatus NEW/ON_HOLD.
+   *
+   * "Buat link tes" DIBUANG (H7b, 21 Oktober 2026, temuan P9): ia mengirim
+   * ketikan posisi + tes pilihan tangan, melewati gerbang prescreening, dan
+   * bisa menimpa lowongan kandidat. Kandidat Cadangan kembali lewat alur
+   * biasa — "Batalkan cadangan" mengembalikannya ke tab asalnya.
    */
-  CADANGAN: ['LOLOS_CV', 'BUAT_LINK', 'TINJAU_HASIL', 'BUKA_SESI'],
+  CADANGAN: ['LOLOS_CV', 'TINJAU_HASIL', 'BUKA_SESI'],
   // 'BUKA_SESI' tetap ada walau tab ini sudah tertutup: yang gugur setelah tes
   // tidak punya tombol lain sama sekali, dan pertanyaan "kenapa orang ini
   // tidak dilanjutkan" justru paling sering datang setelah lamarannya ditutup.
@@ -737,14 +736,9 @@ const warnaSumber: Record<SumberLamaran, string> = {
   MANUAL: KELAS_LENCANA.netral,
 };
 
-export type RiwayatPosisi = Record<string, { codes: string[]; tanggal: string | null }>;
-
 export default function LamaranList({
   items,
-  tests,
   posisiTersedia,
-  riwayatPosisi,
-  paketPosisi,
   lowongan,
   penolakanMenyala,
   totalLamaran,
@@ -762,7 +756,6 @@ export default function LamaranList({
   keadaanDipilih,
 }: {
   items: LamaranItem[];
-  tests: TestOption[];
   /**
    * Nama lowongan yang masih dibuka, untuk usulan pada kotak posisi.
    *
@@ -773,15 +766,6 @@ export default function LamaranList({
    * besar-kecil huruf dan spasi berlebih.
    */
   posisiTersedia: string[];
-  riwayatPosisi: RiwayatPosisi;
-  /**
-   * Paket tes yang sudah ditetapkan di halaman lowongan, per nama lowongan.
-   *
-   * Menang atas riwayatPosisi: paket adalah keputusan yang ditulis orang
-   * sekali di awal, sedangkan riwayat cuma tebakan dari apa yang terakhir kali
-   * dipakai. Tebakan tidak boleh menimpa keputusan.
-   */
-  paketPosisi: Record<string, string[]>;
   /**
    * Seluruh lowongan beserta naskah, form, dan paket tesnya.
    *
@@ -902,64 +886,6 @@ export default function LamaranList({
     nama: it.applicantName ?? it.applicantEmail,
     email: it.applicantEmail,
   });
-  const [openFor, setOpenFor] = useState<string | null>(null);
-  // Sengaja KOSONG di awal, bukan semua tercentang: tidak semua pelamar
-  // mengerjakan ketiga test, dan centang bawaan yang salah baru ketahuan setelah
-  // link terlanjur dikirim. Isinya ditentukan saat panel dibuka, dari riwayat
-  // posisi yang bersangkutan.
-  const [selected, setSelected] = useState<string[]>([]);
-  const [dariRiwayat, setDariRiwayat] = useState<string | null>(null);
-  const [posisi, setPosisi] = useState('');
-  // Begitu HRD mencentang sendiri, riwayat tidak boleh menimpanya lagi walau
-  // posisinya diketik ulang — pilihan manusia menang atas tebakan otomatis.
-  const [centangDisentuh, setCentangDisentuh] = useState(false);
-
-  /** Menerapkan riwayat untuk satu posisi ke catatan dan centang test. */
-  function terapkanPosisi(nilai: string, paksa = false) {
-    setPosisi(nilai);
-    const hasil = cariRiwayat(nilai);
-    setDariRiwayat(hasil.catatan);
-    if (paksa || !centangDisentuh) setSelected(hasil.codes);
-  }
-
-  /**
-   * Riwayat test untuk satu posisi.
-   *
-   * Dipisahkan dari lamarannya supaya bisa dijalankan ulang saat HRD mengetik
-   * posisi yang berbeda — bukan hanya sekali saat panel dibuka.
-   */
-  function cariRiwayat(posisi: string) {
-    const kunci = posisi.trim().toLowerCase();
-
-    // Paket lowongan diperiksa lebih dulu — lihat catatan pada prop-nya.
-    const paket = kunci ? paketPosisi[kunci] : undefined;
-    if (paket && paket.length > 0) {
-      return {
-        codes: paket,
-        catatan:
-          `Paket tes lowongan “${posisi.trim()}”. Diatur di Rincian lowongan; ` +
-          'masih boleh diubah untuk kandidat ini.',
-      };
-    }
-
-    const riwayat = kunci ? riwayatPosisi[kunci] : undefined;
-    if (!riwayat) return { codes: [] as string[], catatan: null };
-    const tanggal = riwayat.tanggal
-      ? new Date(riwayat.tanggal).toLocaleDateString('id-ID', {
-          dateStyle: 'medium',
-          timeZone: 'Asia/Jakarta',
-        })
-      : null;
-    return {
-      codes: riwayat.codes,
-      catatan: `Mengikuti pilihan terakhir untuk posisi “${posisi.trim()}”${
-        tanggal ? ` (${tanggal})` : ''
-      }. Periksa lagi sebelum membuat link.`,
-    };
-  }
-  const [days, setDays] = useState(7);
-  const [link, setLink] = useState<{ id: string; url: string } | null>(null);
-  const [emailStatus, setEmailStatus] = useState<HasilKirim | null>(null);
   // `tab` sekarang PROP, dibaca server dari alamat halaman (?tab=…) — bukan
   // lagi state di sini. Lihat catatan pada propnya.
   //
@@ -1577,7 +1503,6 @@ export default function LamaranList({
         <button
           onClick={() => {
             setPindahFor([it.id]);
-            setOpenFor(null);
             setTolakFor(null);
             setWaFor(null);
           }}
@@ -1607,7 +1532,6 @@ export default function LamaranList({
             const buka = waFor === it.id ? null : it.id;
             setWaFor(buka);
             setWaHasil(null);
-            setOpenFor(null);
             setTolakFor(null);
           }}
           disabled={sedang}
@@ -1625,7 +1549,6 @@ export default function LamaranList({
         <button
           onClick={() => {
             setInterviewLangsungFor(it.id);
-            setOpenFor(null);
             setTolakFor(null);
             setWaFor(null);
           }}
@@ -1649,33 +1572,6 @@ export default function LamaranList({
           className={kelas}
         >
           Kirim link psikotes
-        </button>
-      ));
-    }
-    /* `ON_HOLD` ikut ditahan sejak tab Tunda dilebur ke Cadangan (29 Agustus
-       2026). Orang yang ditunda di tahap CV belum punya lowongan yang
-       ditetapkan HRD, dan paket tesnya dibaca dari sana — membuatkan link
-       untuknya berarti mengirim tes yang tidak pernah dipilih siapa pun. */
-    if (bolehDiTab('BUAT_LINK') && it.status !== 'LINKED' && it.status !== 'ON_HOLD') {
-      tambah('BUAT_LINK', true, (kelas) => (
-        <button
-          onClick={() => {
-            const buka = openFor === it.id ? null : it.id;
-            setOpenFor(buka);
-            setLink(null);
-            setTolakFor(null);
-            setWaFor(null);
-            if (buka) {
-              setCentangDisentuh(false);
-              // Posisi yang sudah tercatat (CSV/manual) dipakai apa adanya;
-              // lamaran dari email diberi usulan dari subjek.
-              terapkanPosisi(it.positionApplied ?? usulanPosisi(it.subject), true);
-            }
-          }}
-          disabled={sedang}
-          className={kelas}
-        >
-          Buat link tes
         </button>
       ));
     }
@@ -1716,7 +1612,12 @@ export default function LamaranList({
         'biasa',
         'keputusan',
       );
-    } else if (it.tab === 'CADANGAN' && it.status === 'ON_HOLD') {
+    } else if (
+      it.tab === 'CADANGAN' &&
+      // Cadangan umum (ON_HOLD), ATAU cadangan keputusan prescreening yang belum
+      // punya link tes (H7b) — keduanya kembali lewat tombol yang sama.
+      (it.status === 'ON_HOLD' || (it.status === 'LOLOS_CV' && !it.testSessionId))
+    ) {
       tambah(
         'BATAL_CADANGAN',
         false,
@@ -3442,11 +3343,6 @@ export default function LamaranList({
         const adaPanel =
           tolakFor === it.id ||
           waFor === it.id ||
-          // Syaratnya disalin PERSIS dari kedua panelnya, termasuk `!link`.
-          // Kalau disederhanakan jadi `openFor === it.id` saja, baris ini
-          // tergambar kosong selama tautan milik lamaran LAIN sedang terbuka.
-          (openFor === it.id && !link) ||
-          link?.id === it.id ||
           Boolean(it.note);
 
         return (
@@ -4030,184 +3926,6 @@ export default function LamaranList({
                   }
                 }}
               />
-            )}
-
-            {openFor === it.id && !link && (
-              <div className="mt-3 rounded-xl border border-zinc-200 bg-zinc-50 p-4">
-                {it.linkSebelumnya > 0 && (
-                  <p className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-isi text-amber-900">
-                    Email <strong>{it.applicantEmail}</strong> sudah pernah dibuatkan link test{' '}
-                    {it.linkSebelumnya}× sebelumnya. Kalau ini lamaran ulang untuk posisi lain,
-                    silakan lanjut. Kalau maksudnya mengirim ulang link yang sama, lebih baik buka
-                    sesi lamanya dan terbitkan link baru dari sana.
-                  </p>
-                )}
-
-                {/* Posisi diketik di sini, bukan diambil dari subjek diam-diam.
-                    Lamaran dari email tidak membawa posisi sama sekali; tanpa
-                    kotak ini, pencocokan riwayat tidak akan pernah bekerja untuk
-                    lamaran yang masuk lewat email. */}
-                <div className="mb-3">
-                  <label
-                    className="mb-1.5 block text-label font-semibold uppercase tracking-label text-soil"
-                    htmlFor={`posisi-${it.id}`}
-                  >
-                    Posisi dilamar
-                  </label>
-                  <input
-                    id={`posisi-${it.id}`}
-                    list="daftar-lowongan-lamaran"
-                    value={posisi}
-                    onChange={(e) => terapkanPosisi(e.target.value)}
-                    placeholder="mis. Data Analyst"
-                    maxLength={120}
-                    className={`${KELAS_ISIAN} w-full sm:max-w-md`}
-                  />
-                  <p className="mt-1 text-meta text-tinta-redup">
-                    {it.positionApplied
-                      ? 'Tercatat dari data lamaran. Boleh diperbaiki.'
-                      : it.subject
-                        ? `Usulan dari subjek email: “${it.subject}”. Periksa dan perbaiki kalau tidak sesuai.`
-                        : 'Lamaran ini tidak membawa keterangan posisi.'}{' '}
-                    Yang Anda tulis di sini dipakai mencocokkan test untuk pelamar berikutnya di
-                    posisi yang sama, dan menentukan lowongan mana yang menghitung pelamar ini.
-                    {posisiTersedia.length > 0 && ' Pilih dari daftar usulan kalau ada.'}
-                  </p>
-                </div>
-
-                {dariRiwayat ? (
-                  <p className="mb-3 rounded-xl border border-zinc-200 bg-white p-3 text-meta text-zinc-600">
-                    {dariRiwayat}
-                  </p>
-                ) : (
-                  <p className="mb-3 rounded-xl border border-zinc-200 bg-white p-3 text-meta text-zinc-600">
-                    {posisi.trim()
-                      ? `Belum ada riwayat test untuk posisi “${posisi.trim()}”, jadi belum ada yang tercentang. Pilih sendiri test yang sesuai.`
-                      : 'Posisi belum diisi, jadi riwayat test belum bisa dicocokkan. Pilih sendiri test yang sesuai.'}
-                  </p>
-                )}
-
-                <fieldset className="mb-3">
-                  <legend className="mb-1.5 text-label font-semibold uppercase tracking-label text-soil">
-                    Test yang dikerjakan
-                  </legend>
-                  {tests.map((t) => (
-                    <label key={t.code} className="flex items-center gap-2 text-isi">
-                      <input
-                        type="checkbox"
-                        checked={selected.includes(t.code)}
-                        onChange={() => {
-                          setCentangDisentuh(true);
-                          setSelected((prev) =>
-                            prev.includes(t.code)
-                              ? prev.filter((c) => c !== t.code)
-                              : [...prev, t.code],
-                          );
-                        }}
-                        className="h-4 w-4 accent-brand-600"
-                      />
-                      {sebutanTesHrd(t.name, t.code)}
-                    </label>
-                  ))}
-                </fieldset>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <select
-                    value={days}
-                    onChange={(e) => setDays(Number(e.target.value))}
-                    aria-label="Masa berlaku link"
-                    className={`${KELAS_ISIAN}`}
-                  >
-                    <option value={3}>3 hari</option>
-                    <option value={7}>7 hari</option>
-                    <option value={14}>14 hari</option>
-                    <option value={30}>30 hari</option>
-                  </select>
-                  <button
-                    onClick={() => {
-                      const kerjakan = async () => {
-                        const out = await act(it.id, {
-                          action: 'BUAT_LINK',
-                          testCodes: selected,
-                          validForDays: days,
-                          positionApplied: posisi.trim() || undefined,
-                        });
-                        if (out?.link) {
-                          setLink({ id: it.id, url: String(out.link) });
-                          setEmailStatus((out.email as HasilKirim) ?? null);
-                          setOpenFor(null);
-                        }
-                      };
-                      // `BUAT_LINK` mengirim undangannya sekalian (`kirimEmail`
-                      // bawaannya true di server), jadi tombol ini memang
-                      // mengirim surat.
-                      setTanyaKirim({
-                        judul: 'Buat link tes & kirim undangannya?',
-                        jenisSurat: 'undangan psikotes beserta link tesnya',
-                        penerima: [penerimaDari(it)],
-                        labelLanjut: 'Ya, buat link & kirim',
-                        catatan: (
-                          <>
-                            Tesnya: {selected.join(', ')}. Link berlaku {days} hari.
-                          </>
-                        ),
-                        jalankan: () => void kerjakan(),
-                      });
-                    }}
-                    disabled={sedang || selected.length === 0}
-                    className={kelasTombol('utama', 'sedang')}
-                  >
-                    {sedang ? 'Membuat…' : 'Buat link'}
-                  </button>
-                  <button
-                    onClick={() => setOpenFor(null)}
-                    className={kelasTombol('sekunder', 'sedang')}
-                  >
-                    Batal
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {link?.id === it.id && (
-              <div className="mt-3 rounded-xl border border-brand-200 bg-brand-25 p-4">
-                {emailStatus?.terkirim ? (
-                  <p className="mb-2 text-isi font-medium text-brand-800">
-                    Undangan sudah dikirim ke {it.applicantEmail}. Link di bawah ini salinan
-                    cadangan — tidak bisa ditampilkan lagi setelah halaman ditutup.
-                  </p>
-                ) : (
-                  <p className="mb-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-isi text-amber-900">
-                    <strong>Link dibuat, tetapi emailnya belum terkirim.</strong>{' '}
-                    {emailStatus?.sebab === 'BELUM_DIATUR'
-                      ? 'Pengaturan pengiriman email belum diisi.'
-                      : (emailStatus?.alasan ?? '')}{' '}
-                    Salin link di bawah dan kirimkan sendiri — link ini{' '}
-                    <strong>tidak bisa ditampilkan lagi</strong>.
-                  </p>
-                )}
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <input
-                    readOnly
-                    value={link.url}
-                    onFocus={(e) => e.currentTarget.select()}
-                    className={`${KELAS_ISIAN} w-full font-mono text-meta`}
-                  />
-                  <button
-                    onClick={async () => {
-                      try {
-                        await navigator.clipboard.writeText(link.url);
-                        setNotice('Link tersalin.');
-                      } catch {
-                        setError('Browser menolak menyalin — blok teksnya lalu salin manual.');
-                      }
-                    }}
-                    className={kelasTombol('utama', 'sedang', 'shrink-0')}
-                  >
-                    Salin
-                  </button>
-                </div>
-              </div>
             )}
 
             {it.note && (

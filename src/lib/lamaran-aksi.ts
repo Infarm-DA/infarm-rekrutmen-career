@@ -152,8 +152,10 @@ export async function terbitkanLinkTes(args: {
   testCodes?: string[];
   validForDays: number;
   kirimEmail: boolean;
-  /** Ketikan posisi dari layar; kosong berarti pakai yang sudah tercatat. */
-  positionApplied?: string;
+  // `positionApplied` (ketikan posisi dari layar) DIBUANG sejak H7b (21 Oktober
+  // 2026, temuan P9): ketikan itu menang atas lowongan pilihan HRD, bisa
+  // menimpanya, dan kalau tidak cocok membuat gerbang prescreening terlewati.
+  // Lowongan dibaca dari lamarannya sendiri — selalu.
   /**
    * Naskah undangan suntingan HRD, memuat penanda `{{link}}`.
    *
@@ -198,11 +200,6 @@ export async function terbitkanLinkTes(args: {
     );
   }
 
-  // Posisi yang kosong tidak menimpa yang sudah ada — lamaran dari CSV sudah
-  // membawa posisinya sendiri, dan kotak yang tidak sengaja dikosongkan tidak
-  // boleh menghapusnya.
-  const posisi = args.positionApplied?.trim();
-
   /**
    * Lowongan yang berlaku untuk lamaran ini.
    *
@@ -212,15 +209,24 @@ export async function terbitkanLinkTes(args: {
    * belum terhitung di lowongan mana pun, dan angka corong yang dibaca pada
    * jeda itu salah tanpa tanda apa pun.
    *
-   * **Yang sudah ditetapkan HRD menang atas ketikan bebasnya.** `positionId`
-   * adalah keputusan orang, sedangkan `positionApplied` cuma ejaan yang
-   * terlanjur ada di subjek email. Kalau ketikan yang menang, naskah dan paket
-   * tes yang sudah dipilih HRD bisa tertimpa baris lowongan lain yang namanya
-   * kebetulan mirip — tanpa memunculkan error.
+   * **Yang sudah ditetapkan HRD menang atas ketikan bebasnya — SELALU** (H7b,
+   * P9). `positionId` adalah keputusan orang, sedangkan `positionApplied` cuma
+   * ejaan yang terlanjur ada di subjek email. Dulu ketikan dari layar menang di
+   * sini, sehingga tombol lama "Buat link tes" di tab Cadangan bisa menimpa
+   * lowongan kandidat, atau — kalau ketikannya tidak cocok dengan lowongan
+   * mana pun — membuat `paketTahapLowongan(null)` menganggapnya tanpa
+   * prescreening dan gerbangnya terlewati.
    */
-  const positionId = posisi
-    ? await cocokkanPosisi(posisi)
-    : (lamaran.positionId ?? (await cocokkanPosisi(lamaran.positionApplied)));
+  const positionId = lamaran.positionId ?? (await cocokkanPosisi(lamaran.positionApplied));
+  // Tanpa lowongan, gerbang prescreening tidak bisa diperiksa — dan
+  // `bolehKirimPsikotes({ paket: null })` membukanya. Ditolak, kecuali jalur
+  // Input lamaran yang memang menyatakan tahap sebelumnya diproses di luar.
+  if (!positionId && !args.lewatiGerbang) {
+    throw new AksiLamaranError(
+      'Lamaran ini belum dipetakan ke lowongan, jadi gerbang prescreening tidak bisa diperiksa. Petakan lowongannya dulu lewat "Ubah data & posisi".',
+      409,
+    );
+  }
 
   /**
    * Tes yang dikerjakan: dari paket lowongan, kecuali kalau dipilih sendiri.
@@ -309,8 +315,9 @@ export async function terbitkanLinkTes(args: {
       testSessionId: session.id,
       handledById: args.olehId,
       handledAt: new Date(),
-      ...(posisi ? { positionApplied: posisi } : {}),
-      ...(positionId ? { positionId } : {}),
+      // Hanya MENGISI lowongan yang kosong (hasil pencocokan ketikan lamarannya
+      // sendiri) — tidak pernah mengganti yang sudah dipilih HRD.
+      ...(positionId && !lamaran.positionId ? { positionId } : {}),
       ...(args.telepon === undefined || args.telepon === null
         ? {}
         : { phone: args.telepon.trim() || null }),
@@ -343,7 +350,7 @@ export async function terbitkanLinkTes(args: {
         select: { name: true, jabatan: true, posisi: true },
       })
     : null;
-  const sebutanLowonganOrang = sebutanPosisi(lowonganOrang, posisi ?? lamaran.positionApplied).teks;
+  const sebutanLowonganOrang = sebutanPosisi(lowonganOrang, lamaran.positionApplied).teks;
 
   /**
    * `null` = memang tidak diminta dikirim; HRD mengirimkannya sendiri lewat

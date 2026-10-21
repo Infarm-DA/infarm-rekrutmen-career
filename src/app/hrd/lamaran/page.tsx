@@ -32,8 +32,8 @@ function sebutanTesPendek(kode: string): string {
 import { POSISI_BELUM_DIPETAKAN } from '@/lib/lowongan';
 import { bacaDibukaTerakhir, urutkanMenurutDibuka } from '@/lib/lamaran-dibuka';
 import { ringkasSemuaLowongan } from '@/lib/screening-paket';
-import { daftarPaketPosisi, daftarPosisi } from '@/lib/posisi';
-import LamaranList, { type LamaranItem, type TestOption } from './LamaranList';
+import { daftarPosisi } from '@/lib/posisi';
+import LamaranList, { type LamaranItem } from './LamaranList';
 import InputLamaran from './InputLamaran';
 import { nomorKandidat } from '@/lib/profil-kandidat';
 import { belumMenyentuhLinkTes } from '@/lib/attempt-status';
@@ -411,9 +411,7 @@ export default async function LamaranPage({
     jumlahKotakMasuk,
     sesiTanpaLamaran,
     state,
-    tests,
     posisi,
-    paketPosisi,
     lowongan,
     corongRingkas,
   ] = await Promise.all([
@@ -499,14 +497,7 @@ export default async function LamaranPage({
     // di halaman ini", lalu memancing orang mencarinya.
     prisma.testSession.count({ where: { applications: { none: {} }, simulasi: false } }),
     prisma.mailSyncState.findUnique({ where: { id: 'default' } }),
-    prisma.testDefinition.findMany({
-      where: { isActive: true },
-      orderBy: [{ code: 'asc' }, { version: 'desc' }],
-      distinct: ['code'],
-      select: { code: true, name: true },
-    }),
     daftarPosisi(),
-    daftarPaketPosisi(),
     // Apa yang akan diterima orang kalau ditetapkan pada tiap lowongan —
     // naskah, form, dan paket tesnya. Dibaca sekali di sini supaya jendela
     // "Tandai lolos CV" bisa menampilkannya seketika, tanpa satu perjalanan
@@ -638,50 +629,6 @@ export default async function LamaranPage({
       )
     : diproses;
 
-  // Berapa kali tiap alamat pernah dibuatkan link — dipakai memperingatkan
-  // pelamar berulang saat HRD hendak membuat link baru.
-  const sudahBerlink = await prisma.application.groupBy({
-    by: ['applicantEmail'],
-    where: { status: ApplicationStatus.LINKED },
-    _count: { _all: true },
-  });
-  const hitungan = new Map(sudahBerlink.map((r) => [r.applicantEmail, r._count._all ?? 0]));
-
-  /**
-   * Test apa yang terakhir kali diberikan untuk tiap posisi.
-   *
-   * Tidak semua pelamar mengerjakan ketiga test, jadi mencentang semuanya di
-   * awal berbahaya — HRD yang sedang terburu-buru akan mengirim test yang tidak
-   * perlu. Yang dipakai di sini adalah riwayat Infarm sendiri: posisi yang sama
-   * biasanya diberi test yang sama. Tetap bisa diubah sebelum link dibuat.
-   */
-  const berlink = await prisma.application.findMany({
-    where: {
-      status: ApplicationStatus.LINKED,
-      testSessionId: { not: null },
-      positionApplied: { not: null },
-    },
-    orderBy: { handledAt: 'desc' },
-    take: 300,
-    select: {
-      positionApplied: true,
-      handledAt: true,
-      testSession: {
-        select: { attempts: { select: { testDefinition: { select: { code: true } } } } },
-      },
-    },
-  });
-
-  const riwayatPosisi: Record<string, { codes: string[]; tanggal: string | null }> = {};
-  for (const a of berlink) {
-    const kunci = (a.positionApplied ?? '').trim().toLowerCase();
-    // Baris pertama untuk tiap posisi = yang paling baru, karena sudah diurutkan.
-    if (!kunci || riwayatPosisi[kunci]) continue;
-    const codes = [...new Set(a.testSession?.attempts.map((t) => t.testDefinition.code) ?? [])];
-    if (codes.length > 0) {
-      riwayatPosisi[kunci] = { codes, tanggal: a.handledAt?.toISOString() ?? null };
-    }
-  }
 
   /**
    * Paket tes tiap lowongan, untuk menandai sesi yang PAKETNYA SUDAH TIDAK
@@ -1062,11 +1009,6 @@ export default async function LamaranPage({
           onboardingStatus: a.testSession.progress?.onboardingStatus ?? null,
         }
       : null,
-    // Lamaran yang sedang dilihat tidak dihitung sebagai "sebelumnya".
-    linkSebelumnya: Math.max(
-      0,
-      (hitungan.get(a.applicantEmail) ?? 0) - (a.status === ApplicationStatus.LINKED ? 1 : 0),
-    ),
     };
   });
 
@@ -1216,14 +1158,11 @@ export default async function LamaranPage({
       <div className="mt-3.5">
         <LamaranList
           items={items}
-          tests={tests as TestOption[]}
           // Hanya lowongan yang masih dibuka yang diusulkan. Yang sudah ditutup
           // tetap ada di database untuk laporan lama, tapi mengusulkannya di
           // sini justru mengundang lamaran baru masuk ke lowongan yang sudah
           // tidak dicari lagi.
           posisiTersedia={posisi.filter((p) => p.isActive).map((p) => p.name)}
-          riwayatPosisi={riwayatPosisi}
-          paketPosisi={paketPosisi}
           lowongan={lowongan}
           penolakanMenyala={kirim.penolakanMenyala}
           totalLamaran={totalLamaran}

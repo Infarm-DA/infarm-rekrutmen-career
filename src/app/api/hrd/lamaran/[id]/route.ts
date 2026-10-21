@@ -209,15 +209,11 @@ const bodySchema = z.discriminatedUnion('action', [
      */
     testCodes: z.array(z.string().min(1)).min(1).optional(),
     validForDays: z.number().int().min(1).max(90).default(7),
-    /**
-     * Posisi yang dilamar, diketik/disetujui HRD saat membuat link.
-     *
-     * Lamaran dari email tidak membawa posisi — subjek email formatnya bebas dan
-     * menebaknya berisiko mengotori riwayat, padahal riwayat itulah yang nanti
-     * menentukan test apa yang diberikan ke pelamar berikutnya. Jadi nilainya
-     * berasal dari orang, bukan dari tebakan mesin.
-     */
-    positionApplied: z.string().max(120).optional(),
+    // `positionApplied` DIBUANG (H7b, 21 Oktober 2026, temuan P9): ketikan
+    // posisi dari layar menang atas lowongan pilihan HRD, bisa menimpanya, dan
+    // kalau tidak cocok membuat gerbang prescreening terlewati. Kalau masih
+    // dikirim pemanggil lama, zod membuangnya — lowongan selalu dibaca dari
+    // lamarannya sendiri (`terbitkanLinkTes()`).
     /**
      * Kirimkan undangan tesnya lewat email (29 Agustus 2026).
      *
@@ -609,8 +605,44 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       }
 
       case 'BATAL_CADANGAN': {
+        /**
+         * CADANGAN KEPUTUSAN PRESCREENING (H7b, 21 Oktober 2026 — temuan P9).
+         * Kandidat yang dicadangkan lewat "Catat keputusan" / "Tinjau jawaban"
+         * tetap berstatus LOLOS_CV, jadi tidak punya jalan kembali selain tombol
+         * lama "Buat link tes" — yang melewati gerbang prescreening dan sudah
+         * dibuang. Membatalkannya MENGOSONGKAN keputusan itu: orangnya kembali
+         * ke Lolos CV dan diputuskan ulang lewat alur biasa. Catatannya tidak
+         * dihapus; jejak pembatalan ditulis di depannya.
+         */
         if (lamaran.status !== ApplicationStatus.ON_HOLD) {
-          return NextResponse.json({ message: 'Lamaran ini tidak sedang cadangan.' }, { status: 409 });
+          const posisiTab = await bacaTabSatuLamaran(lamaran.id);
+          const keputusan =
+            posisiTab?.tab === 'CADANGAN' && !lamaran.testSessionId
+              ? await prisma.screeningSubmission.findFirst({
+                  where: {
+                    applicationId: lamaran.id,
+                    jenis: { in: [JenisTautan.PRESCREENING, JenisTautan.PRESCREENING_WA, JenisTautan.FORM] },
+                  },
+                  orderBy: { createdAt: 'desc' },
+                  select: { id: true, hasilTinjauan: true, catatanTinjauan: true },
+                })
+              : null;
+          if (!keputusan || keputusan.hasilTinjauan !== 'CADANGAN') {
+            return NextResponse.json({ message: 'Lamaran ini tidak sedang cadangan.' }, { status: 409 });
+          }
+          const tanggal = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(new Date());
+          await prisma.screeningSubmission.update({
+            where: { id: keputusan.id },
+            data: {
+              hasilTinjauan: null,
+              reviewedAt: null,
+              reviewedById: null,
+              catatanTinjauan:
+                `[Cadangan dibatalkan ${tanggal} oleh ${user.name ?? user.email} — diputuskan ulang] ` +
+                (keputusan.catatanTinjauan ?? ''),
+            },
+          });
+          return NextResponse.json({ ok: true });
         }
         // ON_HOLD lama ("Pertimbangkan", tanpa status sebelumnya) kembali ke
         // NEW — sama dengan "Batalkan pertimbangkan" yang sudah ada.
@@ -969,7 +1001,6 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           testCodes: body.testCodes,
           validForDays: body.validForDays,
           kirimEmail: body.kirimEmail,
-          positionApplied: body.positionApplied,
           pesan: body.pesan,
           perihal: body.perihal,
           telepon: body.telepon,
