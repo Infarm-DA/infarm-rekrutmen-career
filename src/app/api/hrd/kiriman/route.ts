@@ -15,6 +15,7 @@ import { kirimTautanScreening, kirimUndanganTest } from '@/lib/mailer';
 import { rebuildCandidateLink } from '@/lib/candidate-token';
 import { catatKirim } from '@/lib/pengiriman';
 import { AksiLamaranError, terbitkanLinkTes } from '@/lib/lamaran-aksi';
+import { tandaiLinkBaruSampai } from '@/lib/sessions';
 import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
 import { bolehKirimPsikotes } from '@/lib/tahap';
 import { emailKandidat, nomorKandidat } from '@/lib/profil-kandidat';
@@ -585,7 +586,10 @@ async function kirimSatu(
         status: statusDariHasil(email),
         olehId,
         testSessionId: sesi.id,
+        // H7c: baris email ikut menyimpan sidik link yang dikirimnya.
+        sidikLink: await sidikSaatIni({ testSessionId: sesi.id }),
       });
+      if (email.terkirim) await tandaiLinkBaruSampai(sesi.id);
       return { email, tujuan };
     }
     const kirimanId = await catatKiriman({

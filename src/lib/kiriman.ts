@@ -23,7 +23,7 @@ import { rebuildScreeningLink } from './screening-token';
 import { pasangTautan } from './naskah-undangan';
 import { bacaNomor } from './whatsapp';
 import { sebutanPosisi } from './lowongan';
-import { sidikLink } from './sessions';
+import { sidikLink, tandaiLinkBaruSampai } from './sessions';
 import { bacaTabSatuLamaran } from './hitung-tab';
 import { tabLamaranLabel } from './labels';
 import type { TabLamaran } from './tahap';
@@ -711,6 +711,9 @@ export async function tulisDibuka(b: BarisAntrean, olehId: string): Promise<Date
       pada,
     },
   });
+  // H7c: WhatsApp link psikotes dibuka = link itu sampai, KALAU sidiknya masih
+  // link yang berlaku. Lencana "link baru belum dikirim" dilepas.
+  if (b.jenis === 'PSIKOTES' && b.testSessionId) await tandaiLinkBaruSampai(b.testSessionId, b.sidikLink);
   return pada;
 }
 

@@ -817,6 +817,31 @@ export function sidikLink(tokenHash: string): string {
   return tokenHash.slice(0, 12);
 }
 
+/**
+ * Link BERLAKU sudah sampai ke kandidat — lencana "link baru belum dikirim"
+ * dilepas (H7c). Dipanggil hanya oleh pengiriman yang sungguh terjadi: email
+ * terkirim, atau WhatsApp dibuka di antrean. `sidik` (butir WhatsApp) harus
+ * sama dengan link yang berlaku SEKARANG — pesan berisi link yang sudah mati
+ * tidak melepas apa pun.
+ *
+ * TIDAK PERNAH MELEMPAR: pengirimannya sudah terjadi, dan lencana yang
+ * tertinggal lebih ringan daripada tindakan HRD yang gagal.
+ */
+export async function tandaiLinkBaruSampai(sessionId: string, sidik?: string | null): Promise<void> {
+  try {
+    if (sidik !== undefined) {
+      const s = await prisma.testSession.findUnique({ where: { id: sessionId }, select: { tokenHash: true } });
+      if (!s || !sidik || sidik !== sidikLink(s.tokenHash)) return;
+    }
+    await prisma.testSession.updateMany({
+      where: { id: sessionId, linkBaruSejak: { not: null } },
+      data: { linkBaruSejak: null },
+    });
+  } catch (error) {
+    console.warn('[sessions] gagal melepas tanda link baru:', error);
+  }
+}
+
 export async function bacaSesuaikanTes(sessionId: string) {
   const session = await prisma.testSession.findUnique({
     where: { id: sessionId },
@@ -929,7 +954,14 @@ export async function sesuaikanTesDenganLowongan(
     // menulis token. Yang kedua tidak menemukan versi yang dibacanya.
     const kunci = await tx.testSession.updateMany({
       where: { id: sessionId, tokenId: session.tokenId },
-      data: { tokenId: token.tokenId, tokenHash: token.tokenHash, tokenVersion: token.tokenVersion },
+      data: {
+        tokenId: token.tokenId,
+        tokenHash: token.tokenHash,
+        tokenVersion: token.tokenVersion,
+        // H7c: link lama mati, yang baru belum sampai ke siapa pun. Lencana
+        // merah "link baru belum dikirim" sampai email terkirim / WA dibuka.
+        linkBaruSejak: new Date(),
+      },
     });
     if (kunci.count === 0) {
       throw new SessionActionError(

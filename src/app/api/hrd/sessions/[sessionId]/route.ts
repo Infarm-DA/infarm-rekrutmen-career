@@ -17,6 +17,7 @@ import {
   bacaSesuaikanTes,
   sidikLink,
   setJadwalInterview,
+  tandaiLinkBaruSampai,
 } from '@/lib/sessions';
 import { setHasilInterview, setOnboarding, setPenawaran } from '@/lib/pipeline';
 import { kirimPenolakan, kirimUndanganTest } from '@/lib/mailer';
@@ -489,6 +490,8 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           hasil,
           testSessionId: params.sessionId,
         });
+        // Link berlaku sampai ke kandidat — lencana "link baru belum dikirim" lepas.
+        if (hasil.terkirim) await tandaiLinkBaruSampai(params.sessionId);
 
         note = hasil.terkirim
           ? `Mengirim ulang undangan tes ke ${tujuan}. Link lama dipakai lagi, tidak ada link baru.`

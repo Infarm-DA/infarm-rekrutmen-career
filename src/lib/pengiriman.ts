@@ -11,7 +11,7 @@ import {
   kirimUndanganTest,
   kirimHasilKeUser,
 } from './mailer';
-import { reissueSessionLink, tandaiUndanganTerkirim } from './sessions';
+import { reissueSessionLink, tandaiLinkBaruSampai, tandaiUndanganTerkirim } from './sessions';
 import { tautanUntukKirimUlang } from './screening-link';
 import { teksEmailTerakhir } from './kiriman';
 import { emailKandidat } from './profil-kandidat';
@@ -265,6 +265,7 @@ export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
       // pertama. Hanya berlaku sekali; kalau dulu sudah pernah sampai, tidak
       // ada yang bergeser.
       const berlaku = hasil.terkirim ? await tandaiUndanganTerkirim(sesi.id) : null;
+      if (hasil.terkirim) await tandaiLinkBaruSampai(sesi.id);
 
       await catatKirim({
         jenis: baris.jenis,

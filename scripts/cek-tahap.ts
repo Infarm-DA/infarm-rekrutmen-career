@@ -1232,6 +1232,39 @@ sesuai(
 );
 sesuai('kedaluwarsa = menunggu HRD', keadaanMenungguHrd('KEDALUWARSA'), true);
 
+// H7c: link diganti lewat Sesuaikan tes, yang baru belum terkirim.
+{
+  const ganti = new Date('2026-08-20T09:00:00Z');
+  const psi = (sesi: SesiUntukTahap) => lam({ status: 'LINKED', paket: paket({ prescreening: false }), sesi });
+  sesuai(
+    'link baru belum dikirim → keadaan sendiri, tetap di Psikotes',
+    [tahapLamaran(psi({ ...sesiBelumMulai, linkBaruSejak: ganti }), SEKARANG_S), keadaanBaris(psi({ ...sesiBelumMulai, linkBaruSejak: ganti }), SEKARANG_S)].join(' · '),
+    'PSIKOTES · LINK_BARU_BELUM_DIKIRIM',
+  );
+  sesuai(
+    'link baru belum dikirim, kandidat sedang mengerjakan → tetap ditandai',
+    keadaanBaris(psi({ ...sesiBelumMulai, status: 'IN_PROGRESS', attempts: [{ status: 'SUBMITTED' }, { status: 'NOT_STARTED' }], linkBaruSejak: ganti }), SEKARANG_S),
+    'LINK_BARU_BELUM_DIKIRIM',
+  );
+  sesuai(
+    'tanda link baru + seluruh tes selesai → Perlu ditinjau (link apa pun tidak ditunggu lagi)',
+    keadaanBaris(psi({ ...sesiBelumMulai, status: 'COMPLETED', attempts: [{ status: 'SUBMITTED' }], linkBaruSejak: ganti }), SEKARANG_S),
+    'SIAP_DITINJAU',
+  );
+  sesuai(
+    'tanda link baru + kedaluwarsa → Kedaluwarsa',
+    keadaanBaris(psi({ ...sesiBelumMulai, expiresAt: KEMARIN_S, linkBaruSejak: ganti }), SEKARANG_S),
+    'KEDALUWARSA',
+  );
+  sesuai('link baru belum dikirim = menunggu HRD', keadaanMenungguHrd('LINK_BARU_BELUM_DIKIRIM'), true);
+  sesuai('link baru belum dikirim punya chip', (KEADAAN_BERCHIP as readonly string[]).includes('LINK_BARU_BELUM_DIKIRIM'), true);
+  sesuai(
+    'link baru belum dikirim diurutkan paling atas',
+    urutanKeadaan('LINK_BARU_BELUM_DIKIRIM') < urutanKeadaan('SIAP_DITINJAU'),
+    true,
+  );
+}
+
 console.log('\nSatu lamaran hanya masuk satu tab:');
 {
   // Semua bentuk lamaran yang mungkin diuji satu per satu; masing-masing harus
@@ -1321,6 +1354,12 @@ console.log('\nSatu lamaran hanya masuk satu tab:');
         // H7c (P10): keputusan lanjut yang mencatat ada-tidaknya tes teknis.
         sesiInterview({ ujianSaatLolos: false }),
         sesiInterview({ ujianSaatLolos: true }),
+        // H7c: link diganti, yang baru belum terkirim — belum mulai, sedang
+        // mengerjakan, selesai, kedaluwarsa.
+        { ...sesiBelumMulai, linkBaruSejak: KEMARIN_S },
+        { ...sesiBelumMulai, status: 'IN_PROGRESS' as const, attempts: [{ status: 'IN_PROGRESS' as const }], linkBaruSejak: KEMARIN_S },
+        { ...sesiBelumMulai, status: 'COMPLETED' as const, attempts: [{ status: 'SUBMITTED' as const }], linkBaruSejak: KEMARIN_S },
+        { ...sesiBelumMulai, expiresAt: KEMARIN_S, linkBaruSejak: KEMARIN_S },
       ]) {
         // Bentuk tautan UJIAN TEKNIS ikut disilangkan (29 Agustus 2026).
         // `adaUjian` ikut dua-duanya: lowongan yang memakai ujian dan yang

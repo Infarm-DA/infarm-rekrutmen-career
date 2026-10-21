@@ -282,6 +282,7 @@ export function keadaanKosong(): HitunganKeadaan {
     TERJADWAL: 0,
     PERLU_TINDAKAN: 0,
     KEDALUWARSA: 0,
+    LINK_BARU_BELUM_DIKIRIM: 0,
     TERTUTUP: 0,
   };
 }

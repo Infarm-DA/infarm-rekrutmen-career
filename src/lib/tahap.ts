@@ -953,6 +953,14 @@ export type KeadaanBaris =
    * sendiri jadi "perlu ditinjau". Chipnya sendiri: "Menunggu jawaban WA".
    */
   | 'MENUNGGU_WA'
+  /**
+   * Link psikotes DIGANTI (Sesuaikan tes) dan link barunya belum sampai ke
+   * kandidat (H7c, 21 Oktober 2026). Link lama sudah mati, jadi kandidat yang
+   * tampak "sedang ditunggu" sebenarnya memegang link yang tidak bisa dibuka.
+   * Lencana MERAH; menggantikan aturan sementara HRD nomor 8 ("setelah
+   * Sesuaikan tes, selalu kirim link barunya saat itu juga").
+   */
+  | 'LINK_BARU_BELUM_DIKIRIM'
   /** Prosesnya berhenti. */
   | 'TERTUTUP';
 
@@ -962,6 +970,7 @@ const KEADAAN_MENUNGGU_HRD: ReadonlySet<KeadaanBaris> = new Set<KeadaanBaris>([
   'SIAP_DITINJAU',
   'PERLU_TINDAKAN',
   'KEDALUWARSA',
+  'LINK_BARU_BELUM_DIKIRIM',
 ]);
 
 export function keadaanMenungguHrd(k: KeadaanBaris): boolean {
@@ -977,6 +986,9 @@ export function keadaanMenungguHrd(k: KeadaanBaris): boolean {
  * yang tesnya masih berjalan.
  */
 const URUTAN_KEADAAN: Record<KeadaanBaris, number> = {
+  // Paling atas: kandidat memegang link mati, dan tiap jamnya ia bisa mencoba
+  // membukanya lalu menyimpulkan seleksinya bermasalah.
+  LINK_BARU_BELUM_DIKIRIM: -1,
   SIAP_DITINJAU: 0,
   BELUM_DIKIRIM: 1,
   KEDALUWARSA: 2,
@@ -1022,6 +1034,7 @@ export const KEADAAN_BERCHIP = [
   'MENUNGGU_KANDIDAT',
   'SIAP_DITINJAU',
   'KEDALUWARSA',
+  'LINK_BARU_BELUM_DIKIRIM',
 ] as const satisfies readonly KeadaanBaris[];
 
 /** Tab yang memakai chip saringan keadaan. */
@@ -1070,6 +1083,9 @@ export function keadaanBaris(lamaran: LamaranUntukTab, sekarang: Date): KeadaanB
       if (s.status === SessionStatus.EXPIRED || s.expiresAt.getTime() <= sekarang.getTime()) {
         return 'KEDALUWARSA';
       }
+      // Link diganti dan yang baru belum terkirim (H7c). Sesudah yang
+      // selesai & kedaluwarsa: di sana link apa pun memang tidak ditunggu lagi.
+      if (s.linkBaruSejak !== null) return 'LINK_BARU_BELUM_DIKIRIM';
       return 'MENUNGGU_KANDIDAT';
     }
 

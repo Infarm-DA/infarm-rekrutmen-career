@@ -1281,7 +1281,7 @@ export default function LamaranList({
      * orang menekan yang mana saja.
      */
     if (it.testSessionId && !it.tanpaTes && bolehDiTab('TINJAU_HASIL')) {
-      tambah('TINJAU_HASIL', it.tab === 'PSIKOTES', (kelas) => (
+      tambah('TINJAU_HASIL', it.tab === 'PSIKOTES' && it.keadaan !== 'LINK_BARU_BELUM_DIKIRIM', (kelas) => (
         <button onClick={() => bukaHasil(it.testSessionId!, it.tab)} className={kelas}>
           {it.tab === 'PSIKOTES' ? 'Tinjau hasil' : 'Tinjau hasil sebelumnya'}
         </button>
@@ -1358,6 +1358,22 @@ export default function LamaranList({
       tambah('LIHAT_LINK', false, (kelas) => (
         <button onClick={() => bukaJendelaLink(it)} className={kelas}>
           Lihat link tes
+        </button>
+      ));
+    }
+    /* Link diganti lewat "Sesuaikan tes" dan yang baru belum sampai (H7c):
+       inilah tindakan utamanya, membuka jendela kirim link BARU yang sama
+       dengan sesudah Sesuaikan tes. Lencana merahnya lepas sendiri begitu
+       email terkirim atau WhatsApp dibuka. */
+    if (it.testSessionId && it.keadaan === 'LINK_BARU_BELUM_DIKIRIM' && bolehDiTab('SESUAIKAN_TES')) {
+      tambah('KIRIM_LINK_BARU', true, (kelas) => (
+        <button
+          onClick={() =>
+            setKirimFor({ jenis: 'PSIKOTES', ids: [it.id], ulang: { nama: it.applicantName ?? it.applicantEmail } })
+          }
+          className={kelas}
+        >
+          Kirim link baru
         </button>
       ));
     }
@@ -4760,7 +4776,10 @@ export default function LamaranList({
           kirimLewatEmail={(b) => {
             if (b.jenis !== 'PRESCREENING' && b.jenis !== 'PSIKOTES') return;
             setAntreanTerbuka(false);
-            setKirimFor({ jenis: b.jenis, ids: [b.lamaranId] });
+            // Butir link BARU (sesudah Sesuaikan tes) dikirim lewat jalur link
+            // baru — jalur biasa menolaknya karena link psikotesnya sudah ada.
+            const linkBaru = items.find((i) => i.id === b.lamaranId)?.keadaan === 'LINK_BARU_BELUM_DIKIRIM';
+            setKirimFor({ jenis: b.jenis, ids: [b.lamaranId], ...(linkBaru ? { ulang: { nama: b.nama } } : {}) });
           }}
           // Tabel di belakang jendela ikut berubah setelah setiap butir dibuka.
           onDibuka={() => router.refresh()}
@@ -6003,6 +6022,8 @@ const LABEL_CHIP: Record<'LOLOS_CV' | 'PSIKOTES', Record<(typeof KEADAAN_BERCHIP
     MENUNGGU_KANDIDAT: 'Lewat aplikasi · menunggu kandidat',
     SIAP_DITINJAU: 'Lewat aplikasi · perlu ditinjau',
     KEDALUWARSA: 'Kedaluwarsa',
+    // Tidak pernah terjadi di Lolos CV — hanya untuk melengkapi himpunannya.
+    LINK_BARU_BELUM_DIKIRIM: 'Link baru belum dikirim',
   },
   PSIKOTES: {
     BELUM_DIKIRIM: 'Belum dikirim link',
@@ -6010,6 +6031,7 @@ const LABEL_CHIP: Record<'LOLOS_CV' | 'PSIKOTES', Record<(typeof KEADAAN_BERCHIP
     MENUNGGU_KANDIDAT: 'Menunggu / mengerjakan',
     SIAP_DITINJAU: 'Perlu ditinjau',
     KEDALUWARSA: 'Kedaluwarsa',
+    LINK_BARU_BELUM_DIKIRIM: 'Link baru belum dikirim',
   },
 };
 
@@ -6026,6 +6048,9 @@ function chipTampil(
   jumlah: number,
   dipilih: string | null,
 ): boolean {
+  // "Link baru belum dikirim" (H7c) hanya muncul kalau ada isinya — keadaan
+  // langka, dan chip berangka nol yang merah cuma derau.
+  if (k === 'LINK_BARU_BELUM_DIKIRIM') return tab === 'PSIKOTES' && (jumlah > 0 || dipilih === k);
   if (tab === 'PSIKOTES') return k !== 'MENUNGGU_WA';
   if (k === 'BELUM_DIKIRIM' || k === 'MENUNGGU_WA') return true;
   return jumlah > 0 || dipilih === k;
@@ -6089,6 +6114,13 @@ function lencanaKeadaan(it: LamaranItem): { teks: string; nada: 'hijau' | 'netra
       return { teks: it.tesSelesai > 0 ? 'Kedaluwarsa · sebagian dikerjakan' : 'Kedaluwarsa · belum mulai', nada: 'merah', sub: null };
     case 'SIAP_DITINJAU':
       return { teks: 'Selesai · perlu ditinjau', nada: 'hijau', sub: null };
+    // H7c: menggantikan aturan sementara HRD nomor 8.
+    case 'LINK_BARU_BELUM_DIKIRIM':
+      return {
+        teks: 'Link baru belum dikirim',
+        nada: 'merah',
+        sub: 'link lama sudah mati · kirim lewat email atau WhatsApp',
+      };
     default:
       if (it.tesSelesai > 0 || (it.tesTotal > 0 && !it.bolehTolakSebelumTes)) {
         return {
