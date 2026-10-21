@@ -37,7 +37,7 @@ import LamaranList, { type LamaranItem } from './LamaranList';
 import InputLamaran from './InputLamaran';
 import { nomorKandidat } from '@/lib/profil-kandidat';
 import { belumMenyentuhLinkTes } from '@/lib/attempt-status';
-import { Info } from '../_ui/Info';
+import CaraKerja from '../_ui/CaraKerja';
 import { PageHeader } from '../_ui/StatTile';
 
 export const dynamic = 'force-dynamic';
@@ -1014,41 +1014,23 @@ export default async function LamaranPage({
 
   const baru = items.filter((i) => i.status === 'NEW').length;
 
-  return (
-    <div>
-      <PageHeader
-        judul="Progress rekrutmen"
-        /* "dimuat", bukan "tercatat": sejak pemuatannya dipecah dua, angka ini
-           bukan lagi jumlah seluruh lamaran di database — dan `totalLamaran` yang
-           menjawab itu, di keterangan batas pemuatan. */
-        keterangan={
-          state?.lastRunAt
-            ? `${baru} belum ditangani dari ${items.length} dimuat · penarikan terakhir ${formatDateTime(state.lastRunAt)}${state.lastError ? ' (gagal)' : ''}`
-            : `${baru} belum ditangani dari ${items.length} dimuat.`
-        }
-        /* `lowongan` ikut ke jendela input karena tab "Ketik manual" bisa
-           memasukkan kandidat langsung di tahap psikotes — dan paket tesnya
-           dibaca dari lowongan orang itu, bukan dicentang sendiri. */
-        aksi={<InputLamaran mailAktif={mailAktif} lowongan={lowongan} />}
-      />
-
-      {/**
-       * Keterangan yang SELALU BENAR dipadatkan jadi ikon (29 Agustus 2026).
-       *
-       * Kedua kalimat di bawah — aturan penarikan email dan keadaan saklar surat
-       * penolakan — tidak pernah berubah dari hari ke hari, jadi ia berhenti
-       * dibaca setelah kali kedua. Yang tidak berhenti adalah tempat yang
-       * dimakannya: dua kotak setinggi lima baris, tepat di atas daftar yang
-       * sebenarnya dibuka orang di halaman ini.
-       *
-       * Yang TIDAK ikut dipadatkan: seluruh kotak amber di bawah. Itu peringatan
-       * yang menuntut tindakan, dan peringatan yang harus ditekan dulu untuk
-       * dibaca adalah peringatan yang tidak dibaca siapa pun.
-       */}
-      <div className="mt-3.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-meta text-tinta-redup">
+  /**
+   * Keterangan yang SELALU BENAR — aturan penarikan email dan keadaan saklar
+   * surat penolakan — di pop-up "Cara kerja" sejajar judul (21 Oktober 2026,
+   * permintaan HRD), seperti Pengaturan lowongan. Sebelumnya dua ikon "i"
+   * sebaris sendiri di bawah judul (29 Agustus 2026): lebih kecil daripada
+   * kotak aslinya, tapi tetap mendorong tabel kandidat ke bawah.
+   *
+   * Yang TIDAK ikut dipindah: seluruh kotak amber di bawah judul. Itu
+   * peringatan yang menuntut tindakan, dan peringatan yang harus ditekan dulu
+   * untuk dibaca adalah peringatan yang tidak dibaca siapa pun.
+   */
+  const caraKerja = (
+    <CaraKerja>
         {mail && (
-          <span className="flex items-center gap-1.5">
-            <Info judul="Aturan penarikan email">
+          <section className="space-y-1">
+            <p className="m-0 text-label font-semibold uppercase tracking-label text-soil">Aturan penarikan email</p>
+            <div>
               {mail.IMAP_HANYA_BERTANDA ? (
                 <>
                   Yang ditarik dari <strong>{mail.IMAP_MAILBOX}</strong> hanya email yang{' '}
@@ -1095,24 +1077,43 @@ export default async function LamaranPage({
                   akan menarik email yang Anda beri bendera.
                 </>
               )}
-            </Info>
-            Aturan penarikan email
-          </span>
+            </div>
+          </section>
         )}
 
         {kirim.smtpSiap && !kirim.penolakanMenyala && (
-          <span className="flex items-center gap-1.5">
-            <Info judul="Surat penolakan sedang dimatikan">
+          <section className="space-y-1">
+            <p className="m-0 text-label font-semibold uppercase tracking-label text-soil">Surat penolakan sedang dimatikan</p>
+            <div>
               Surat pemberitahuan untuk pelamar yang <strong>tidak lolos</strong> sudah tersedia
               tetapi <strong>sedang dimatikan</strong> — menandai tidak lolos hanya tercatat di
               aplikasi, tidak ada email yang terkirim. Nyalakan dengan mengisi{' '}
               <code>MAIL_PENOLAKAN_AKTIF=&quot;true&quot;</code> kalau kebijakannya sudah
               diputuskan.
-            </Info>
-            Surat penolakan dimatikan
-          </span>
+            </div>
+          </section>
         )}
-      </div>
+    </CaraKerja>
+  );
+
+  return (
+    <div>
+      <PageHeader
+        judul="Progress rekrutmen"
+        /* "dimuat", bukan "tercatat": sejak pemuatannya dipecah dua, angka ini
+           bukan lagi jumlah seluruh lamaran di database — dan `totalLamaran` yang
+           menjawab itu, di keterangan batas pemuatan. */
+        keterangan={
+          state?.lastRunAt
+            ? `${baru} belum ditangani dari ${items.length} dimuat · penarikan terakhir ${formatDateTime(state.lastRunAt)}${state.lastError ? ' (gagal)' : ''}`
+            : `${baru} belum ditangani dari ${items.length} dimuat.`
+        }
+        /* `lowongan` ikut ke jendela input karena tab "Ketik manual" bisa
+           memasukkan kandidat langsung di tahap psikotes — dan paket tesnya
+           dibaca dari lowongan orang itu, bukan dicentang sendiri. */
+        aksi={<InputLamaran mailAktif={mailAktif} lowongan={lowongan} />}
+        bantuan={mail || (kirim.smtpSiap && !kirim.penolakanMenyala) ? caraKerja : undefined}
+      />
 
       {!kirim.smtpSiap && (
         <div className="mt-3.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-isi text-amber-900">

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Pil } from '../_ui/Panel';
 import { KELAS_LENCANA } from '@/lib/lencana';
-import { IconPanahBawah, IconUnduh } from '../_ui/Icons';
+import { IconUnduh } from '../_ui/Icons';
 import Modal, { KakiModal, KepalaModal } from '../_ui/Modal';
 import TinjauJawaban from '../_ui/TinjauJawaban';
 import TinjauHasilTes, { type HasilSesi } from '../_ui/TinjauHasilTes';
@@ -387,16 +387,12 @@ const TABS = (Object.keys(tabLamaranLabel) as TabLamaran[]).sort(
 );
 
 /**
- * Tab yang prosesnya sudah berhenti disembunyikan di belakang satu tombol
- * (29 Agustus 2026, keputusan HRD).
+ * Tab yang prosesnya sudah berhenti.
  *
- * Yang dikerjakan tiap hari cuma delapan tab perjalanan. Keempat tab tertutup
- * dibuka waktu ada yang bertanya "dulu orang ini kenapa" — dan menjajarkannya di
- * bilah yang sama membuat delapan yang utama menyempit demi empat yang jarang
- * dibuka.
- *
- * Disembunyikan, bukan DIHAPUS: tiap lamaran wajib punya tepat satu tab, dan
- * tab yang tidak ada di layar berarti orangnya hilang tanpa satu pun tanda.
+ * Sejak 21 Oktober 2026 (permintaan HRD) TIDAK lagi disembunyikan di belakang
+ * tombol "Sudah tertutup" (keputusan 29 Agustus 2026): tab yang harus dibuka
+ * dulu sering terlewat, dan tombolnya memakan satu sudut bilah sendiri. Ia
+ * berjajar di ekor bilah, dipisah garis "|" dari tab perjalanan.
  */
 const TERTUTUP: ReadonlySet<TabLamaran> = new Set(TAB_TERTUTUP);
 
@@ -908,9 +904,6 @@ export default function LamaranList({
     'Tindakan massal masih berjalan. Kalau halaman ini ditinggalkan sekarang, sisa kandidat ' +
       'yang belum diproses tidak ikut dikerjakan. Tetap tinggalkan?',
   );
-  /** Keempat tab yang prosesnya sudah berhenti sedang ditampilkan atau tidak. */
-  const [bukaTertutup, setBukaTertutup] = useState(false);
-
   /**
    * Menu tindakan yang sedang terbuka, beserta letak tombolnya di layar.
    *
@@ -2703,8 +2696,15 @@ export default function LamaranList({
               setPilih([]);
               setMassalTolak(false);
             }}
-            butir={TABS.filter((k) => !TERTUTUP.has(k) || bukaTertutup || tab === k).map((k) => ({
+            /**
+             * SEMUA tab ditampilkan (21 Oktober 2026, permintaan HRD) —
+             * menggantikan tombol "Sudah tertutup" yang menyembunyikan tab
+             * tertutup. Pemisah "|" di depan tab tertutup pertama yang
+             * menjaga keduanya tetap terbaca sebagai dua kelompok.
+             */
+            butir={TABS.map((k, i) => ({
               kunci: k,
+              pemisahSebelum: TERTUTUP.has(k) && (i === 0 || !TERTUTUP.has(TABS[i - 1])),
               teks: tabLamaranLabel[k].text,
               href: alamatDengan({ tab: k }),
               jumlah: jumlah(k),
@@ -2717,23 +2717,6 @@ export default function LamaranList({
             }))}
           />
         </div>
-
-        {/* Satu tombol untuk keempat tab yang prosesnya sudah berhenti.
-            Di luar `BilahTab` supaya ia tidak terbaca sebagai tab kesembilan. */}
-        <button
-          onClick={() => setBukaTertutup((v) => !v)}
-          aria-expanded={bukaTertutup}
-          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap py-2.5 text-isi font-medium text-zinc-600 transition hover:text-tinta"
-          title="Cadangan, Mengundurkan diri, Tidak lolos"
-        >
-          {bukaTertutup ? 'Sembunyikan yang tertutup' : 'Sudah tertutup'}
-          <span className="rounded-full bg-zinc-100 px-[7px] text-label font-semibold tabular-nums text-zinc-600">
-            {TAB_TERTUTUP.reduce((n, k) => n + jumlah(k), 0)}
-          </span>
-          <IconPanahBawah
-            className={`h-3.5 w-3.5 transition ${bukaTertutup ? 'rotate-180' : ''}`}
-          />
-        </button>
       </div>
 
       {/* Satu kalimat tentang tab yang sedang dibuka. Dengan lima belas tab,

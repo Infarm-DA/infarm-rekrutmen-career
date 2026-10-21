@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { Fragment } from 'react';
 /**
  * Bilah sub-tab bergaris bawah.
  *
@@ -59,6 +60,11 @@ export type ButirTab<K extends string> = {
   samping?: string;
   /** Lencana kecil di sebelah judul — "SoW tidak disetujui", misalnya. */
   lencana?: { teks: string; nada: 'amber' | 'abu' };
+  /**
+   * Garis tegak "|" di depan tab ini (21 Oktober 2026) — memisahkan kelompok
+   * tab, mis. tab tertutup Progress rekrutmen dari tab perjalanannya.
+   */
+  pemisahSebelum?: boolean;
 };
 
 export function BilahTab<K extends string>({
@@ -160,14 +166,25 @@ export function BilahTab<K extends string>({
           className: gaya,
         };
 
-        return b.href ? (
-          <Link key={b.kunci} href={b.href} {...sifat}>
+        const tab = b.href ? (
+          <Link href={b.href} {...sifat}>
             {isi}
           </Link>
         ) : (
-          <button key={b.kunci} type="button" {...sifat}>
+          <button type="button" {...sifat}>
             {isi}
           </button>
+        );
+
+        return (
+          <Fragment key={b.kunci}>
+            {b.pemisahSebelum && (
+              <span aria-hidden className="flex shrink-0 select-none items-center text-isi text-zinc-300">
+                |
+              </span>
+            )}
+            {tab}
+          </Fragment>
         );
       })}
     </div>
