@@ -26,6 +26,12 @@
  *     atas database yang tidak pernah dibacanya. Karena itu skrip MEMBATALKAN
  *     diri kalau peran koneksinya bukan pemilik tabel dan tanpa BYPASSRLS.
  *
+ * Dari jaringan kantor, pooler Supabase sering menolak sambungan yang dibuka
+ * BERSAMAAN (pemeriksaan ini memanggil beberapa kueri paralel), padahal TCP-nya
+ * sehat. Kalau muncul "Can't reach database server", jalankan dengan satu
+ * sambungan saja — isi KONSISTENSI_DATABASE_URL dengan DATABASE_URL yang sama
+ * ditambah `&connection_limit=1&pool_timeout=60&connect_timeout=30`, lalu ulangi.
+ *
  * Keluarannya ringkas: jumlah per jenis + paling banyak 5 contoh, dan tanpa
  * data pribadi selain NAMA DEPAN (tidak ada email, nomor, maupun id lengkap —
  * id dipotong 8 huruf supaya baris masih bisa dicari).
@@ -465,7 +471,7 @@ async function main() {
       SELECT d.code AS kode, count(*) AS jumlah FROM test_results r
       JOIN test_attempts a ON a.id = r.test_attempt_id
       JOIN test_definitions d ON d.id = a.test_definition_id
-      WHERE r.status IN ('CALCULATED', 'CONFIRMED', 'FLAGGED') AND r.norm_table_id IS NULL
+      WHERE r.status IN ('CALCULATED', 'CONFIRMED', 'FLAGGED_FOR_PSYCHOLOGIST') AND r.norm_table_id IS NULL
         AND EXISTS (SELECT 1 FROM norm_tables n WHERE n.test_definition_id = d.id)
       GROUP BY d.code`;
     lapor(

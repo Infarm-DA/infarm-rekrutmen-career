@@ -13,6 +13,13 @@
 maupun Data API; Storage lewat service role dari server; Prisma masuk sebagai
 `postgres` (pemilik tabel). Uji ulang sesudahnya: lihat bagian RLS di bawah.
 
+**Dijalankan ke produksi 21 Oktober 2026 malam, sesudah Supabase pulih:**
+`npm run cek:rls` BERES (peran `postgres`, BYPASSRLS, 0 tabel bukan miliknya,
+bucket `soal-cfit` privat). `npm run cek:konsistensi` BERES — 0 temuan ✗; satu
+informasi: lowongan "Staff - Posisi untuk TRIAL" dibuka tanpa departemen. Jadi
+**P3 dan P7 tidak sedang terjadi di data**; keduanya tetap celah kode untuk
+lowongan yang dibuat atau diubah sesudahnya.
+
 **Berisiko untuk launch** — bisa terjadi di hari pertama dengan pemakaian
 biasa, dan semuanya punya jalan keluar TANPA kode:
 
