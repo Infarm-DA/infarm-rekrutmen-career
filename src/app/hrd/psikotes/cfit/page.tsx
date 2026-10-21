@@ -7,7 +7,6 @@ import { bacaBagianCfit, hurufOpsi } from '@/lib/cfit';
 import { definisiBank, lebarBerkasRepo, type SumberGambarCfit } from '@/lib/cfit-gambar';
 import { storageGambar } from '@/lib/cfit-gambar-storage';
 import { bacaCatatan, namaPengguna } from '@/lib/catatan-pengaturan';
-import { PageHeader } from '../../_ui/StatTile';
 import { Kartu } from '../../_ui/Kartu';
 import { KELAS_TAUTAN } from '../../_ui/Isian';
 import BankSoalCfit, { type SoalBank } from './BankSoalCfit';
@@ -135,16 +134,14 @@ export default async function BankSoalCfitPage({
         </Link>{' '}
         / {definisi.name} / Bank soal
       </p>
-      <PageHeader
-        judul={`Bank soal ${definisi.name}`}
-        keterangan={
-          bank === 'CONTOH'
-            ? `soal contoh untuk Simulasi · ${soal.length} soal · tanpa kunci jawaban`
-            : `versi ${definisi.version} · ${soal.length} soal · ${bagian.length} bagian`
-        }
-      />
       <BankSoalCfit
         bank={bank}
+        judul={`Bank soal ${definisi.name}`}
+        ringkas={
+          bank === 'CONTOH'
+            ? `soal contoh · ${soal.length} soal · tanpa kunci`
+            : `versi ${definisi.version} · ${soal.length} soal · ${bagian.length} bagian`
+        }
         testDefinitionId={def.id}
         bagian={bagian.map((b) => ({ nomor: b.nomor, label: b.label, detik: b.detik, jumlahJawaban: b.jumlahJawaban }))}
         soal={daftar}
