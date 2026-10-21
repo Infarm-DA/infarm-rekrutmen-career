@@ -212,6 +212,7 @@ npm run cek:lingkungan       # pengaman staging: surat dialihkan/ditahan, ref pr
 npm run staging:migrasi      # migrate deploy + cek:rls ke database staging
 npm run seed:staging -- --dari-nol   # kosongkan staging, isi ulang data contoh (TERMASUK norma & akun)
 npm run staging:hapus-kandidat -- --hapus --mailbox  # kosongkan HANYA kandidat staging (Progress rekrutmen); lowongan, norma, akun tetap
+npm run staging:salin-pengaturan -- --tulis  # salin PENGATURAN produksi (lowongan, form, SoW, template, video) ke staging; produksi hanya dibaca, email user peminta diganti @contoh.test
 npm run uji:alur             # seed ulang + build + server lokal :3100 + Playwright + cek:konsistensi + laporan
 npm run uji:alur -- --tanpa-seed --grep "6\. "   # sebagian skenario, data yang ada
 npm run laporan:sow-template # template yang masih memuat tautan Google Docs ketikan — BACA database
