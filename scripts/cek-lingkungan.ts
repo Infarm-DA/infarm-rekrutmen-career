@@ -105,25 +105,25 @@ sama(
 console.log('\nPreview dengan kotak uji sendiri ("email B", 21 Oktober 2026)');
 const B = {
   APP_LINGKUNGAN: 'staging',
-  IMAP_USER: 'rekrutmen-uji@infarm.co.id',
-  SMTP_USER: 'rekrutmen-uji@infarm.co.id',
-  SMTP_FROM_EMAIL: 'rekrutmen-uji@infarm.co.id',
+  IMAP_USER: 'dataanalyst@infarm.co.id',
+  SMTP_USER: 'dataanalyst@infarm.co.id',
+  SMTP_FROM_EMAIL: 'dataanalyst@infarm.co.id',
 };
 sama('kotak uji → boleh start', periksaLingkungan(B), []);
 sama('IMAP dari kotak uji → boleh menarik lamaran', imapUjiDiizinkan(B), true);
 sama('IMAP di staging tanpa IMAP_USER → tidak menarik', imapUjiDiizinkan({ APP_LINGKUNGAN: 'staging' }), false);
-sama('IMAP di produksi tidak diatur aturan ini', imapUjiDiizinkan({ IMAP_USER: 'dataanalyst@infarm.co.id' }), false);
+sama('IMAP di produksi tidak diatur aturan ini', imapUjiDiizinkan({ IMAP_USER: 'hrd@infarm.co.id' }), false);
 sama(
   'staging menarik dari kotak PRODUKSI → ditolak',
-  periksaLingkungan({ ...B, IMAP_USER: 'DataAnalyst@infarm.co.id' }).length,
+  periksaLingkungan({ ...B, IMAP_USER: 'HRD@infarm.co.id' }).length,
   1,
 );
 sama(
   'staging MENGIRIM atas nama kotak produksi → ditolak',
-  periksaLingkungan({ ...B, SMTP_USER: 'dataanalyst@infarm.co.id', SMTP_FROM_EMAIL: 'dataanalyst@infarm.co.id' }).length,
+  periksaLingkungan({ ...B, SMTP_USER: 'hrd@infarm.co.id', SMTP_FROM_EMAIL: 'hrd@infarm.co.id' }).length,
   2,
 );
-sama('produksi memakai kotak produksi → tidak ditolak', periksaLingkungan({ IMAP_USER: 'dataanalyst@infarm.co.id', SMTP_USER: 'dataanalyst@infarm.co.id' }), []);
+sama('produksi memakai kotak produksi → tidak ditolak', periksaLingkungan({ IMAP_USER: 'hrd@infarm.co.id', SMTP_USER: 'hrd@infarm.co.id' }), []);
 sama(
   'MAIL_UJI_KIRIM_LANGSUNG=true → surat ke tujuan aslinya',
   alihkanSurat(surat, { ...B, MAIL_UJI_KIRIM_LANGSUNG: 'true' }),

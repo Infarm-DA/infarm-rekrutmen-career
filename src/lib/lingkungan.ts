@@ -76,7 +76,7 @@ export function alamatAlihan(e: Env = process.env): string | null {
  * maupun mengirim atas namanya (keputusan HRD 21 Oktober 2026: staging punya
  * kotak sendiri, "email B", dengan kandidat tipu-tipu).
  */
-export const KOTAK_PRODUKSI = ['dataanalyst@infarm.co.id'];
+export const KOTAK_PRODUKSI = ['hrd@infarm.co.id'];
 
 const kotakProduksi = (alamat: string | undefined) =>
   !!alamat && KOTAK_PRODUKSI.includes(alamat.trim().toLowerCase());

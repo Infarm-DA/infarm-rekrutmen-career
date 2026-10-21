@@ -437,9 +437,9 @@ jalur kirim yang melewatinya.
 #### Preview dengan kotak uji sendiri — "email B" (21 Oktober 2026, keputusan HRD)
 
 Produksi menarik lamaran dari dan mengirim surat lewat **email A**
-(`dataanalyst@infarm.co.id`). Preview boleh melakukan hal yang sama lewat
-**email B** — kotak uji tersendiri, dengan kandidat tipu-tipu yang melamar ke
-sana. Ini MELONGGARKAN pengaman awal ("IMAP mati, surat tidak pernah ke orang
+(`hrd@infarm.co.id`). Preview boleh melakukan hal yang sama lewat **email B**
+(`dataanalyst@infarm.co.id`) — kotak uji tersendiri, dengan kandidat
+tipu-tipu yang melamar ke sana. Ini MELONGGARKAN pengaman awal ("IMAP mati, surat tidak pernah ke orang
 sungguhan"), dengan sadar, dan yang membuatnya tetap aman adalah dua penolakan
 boot: staging **tidak bisa menarik** dari email A dan **tidak bisa mengirim
 atas nama** email A. Yang dibalas staging hanya orang yang melamar ke email B.
