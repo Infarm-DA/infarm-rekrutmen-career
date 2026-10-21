@@ -1,6 +1,9 @@
+import { appendFileSync, mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
 import nodemailer from 'nodemailer';
 import { naskahUndanganTesEmail, pasangTautan, PERIHAL_UNDANGAN_TES } from './naskah-undangan';
-import { penolakanAktif, readSmtpEnv } from './env';
+import { penolakanAktif, readSmtpEnv, suratDitahan } from './env';
+import { alihkanSurat, pesertaKalender, type SuratUji } from './surat-uji';
 import { naskahPenolakan, naskahScreeningEmail } from './template-kiriman';
 import { buatIcs, tulisWaktuWib } from './kalender';
 import { suratHtml } from './surat-html';
@@ -34,6 +37,11 @@ function transporter() {
   const env = readSmtpEnv();
   if (!env) return null;
 
+  // Lingkungan uji yang suratnya ditahan: `jsonTransport` hanya menyusun
+  // suratnya jadi JSON, tanpa membuka satu sambungan pun. SMTP sungguhan yang
+  // kebetulan terisi di env staging tidak tersentuh sama sekali.
+  if (suratDitahan()) return { env, tx: nodemailer.createTransport({ jsonTransport: true }) };
+
   return {
     env,
     tx: nodemailer.createTransport({
@@ -51,6 +59,36 @@ function transporter() {
       socketTimeout: 20_000,
     }),
   };
+}
+
+/**
+ * Catatan surat di lingkungan uji: ke log, dan — kalau `SURAT_UJI_BERKAS`
+ * diisi — satu baris JSON per surat. Berkas itulah yang dibaca `uji:alur`
+ * untuk memeriksa "surat apa, ke siapa" (tautan tes di dalamnya ikut, karena
+ * staging tidak memuat pelamar sungguhan).
+ */
+function catatSuratUji(
+  uji: Exclude<SuratUji, { mode: 'BIASA' }>,
+  args: { perihal: string; teks: string; ics?: unknown },
+) {
+  const baris = {
+    waktu: new Date().toISOString(),
+    mode: uji.mode,
+    tujuanAsli: uji.tujuanAsli,
+    dikirimKe: uji.mode === 'ALIHKAN' ? uji.ke : null,
+    perihal: args.perihal,
+    teks: args.teks,
+    ics: Boolean(args.ics),
+  };
+  console.info(`[mailer:staging] ${uji.mode} → ${uji.tujuanAsli.join(', ')} · ${args.perihal}`);
+  const berkas = process.env.SURAT_UJI_BERKAS;
+  if (!berkas) return;
+  try {
+    mkdirSync(dirname(berkas), { recursive: true });
+    appendFileSync(berkas, `${JSON.stringify(baris)}\n`, 'utf8');
+  } catch (error) {
+    console.error('[mailer:staging] gagal menulis berkas surat uji:', error);
+  }
 }
 
 async function kirim(args: {
@@ -71,13 +109,26 @@ async function kirim(args: {
     };
   }
 
+  /**
+   * Lingkungan uji: tujuan ditentukan `alihkanSurat()`, bukan pemanggil.
+   * Satu-satunya `sendMail` di aplikasi ada di bawah, jadi tidak ada jalur
+   * kirim yang bisa melewati keputusan ini.
+   */
+  const uji = alihkanSurat({ ke: args.ke, tembusan: args.tembusan, perihal: args.perihal });
+  const tujuan =
+    uji.mode === 'ALIHKAN'
+      ? { to: uji.ke, cc: undefined, replyTo: uji.ke, subject: uji.perihal }
+      : {
+          to: args.ke,
+          cc: args.tembusan?.length ? args.tembusan : undefined,
+          replyTo: t.env.SMTP_REPLY_TO ?? t.env.SMTP_FROM_EMAIL,
+          subject: args.perihal,
+        };
+
   try {
     await t.tx.sendMail({
       from: { name: t.env.SMTP_FROM_NAME, address: t.env.SMTP_FROM_EMAIL },
-      replyTo: t.env.SMTP_REPLY_TO ?? t.env.SMTP_FROM_EMAIL,
-      to: args.ke,
-      cc: args.tembusan?.length ? args.tembusan : undefined,
-      subject: args.perihal,
+      ...tujuan,
       /**
        * DUA bentuk sekaligus (`multipart/alternative`): teks polos DAN HTML.
        *
@@ -131,6 +182,7 @@ async function kirim(args: {
           ]
         : undefined,
     });
+    if (uji.mode !== 'BIASA') catatSuratUji(uji, args);
     return { terkirim: true };
   } catch (error) {
     const pesan = error instanceof Error ? error.message : 'Penyebab tidak diketahui.';
@@ -412,7 +464,9 @@ export async function kirimJadwalInterview(args: {
     // melihat kalender penerima, termasuk di layar yang sedang dibagikan.
     keterangan: args.catatan,
     penyelenggara: { nama: smtp.SMTP_FROM_NAME, email: smtp.SMTP_FROM_EMAIL },
-    peserta: args.tembusan.map((email) => ({ email })),
+    // Lingkungan uji: alamat uji saja, atau kosong — peserta asli yang
+    // tertinggal di berkas kalender tetap menerima jawaban "Ya/Tidak".
+    peserta: pesertaKalender(args.tembusan.map((email) => ({ email }))),
   });
   const lampiran = { isi: ics, metode: 'REQUEST' as const };
 
@@ -551,6 +605,9 @@ export async function kirimJadwalInterview(args: {
  * sementara pengiriman aslinya tetap gagal.
  */
 export async function cekSmtp(): Promise<HasilKirim> {
+  if (suratDitahan()) {
+    return { terkirim: false, sebab: 'DIMATIKAN', alasan: 'Lingkungan uji: surat ditahan, SMTP tidak disambungi.' };
+  }
   const t = transporter();
   if (!t) {
     return {

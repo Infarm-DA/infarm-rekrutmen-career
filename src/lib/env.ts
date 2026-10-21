@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { alamatAlihan, lingkunganUji, periksaLingkungan, refSupabase, PRODUKSI_REF } from './lingkungan';
 
 /**
  * Validasi env sekali di boot. Kalau ada yang kurang, app gagal start dengan
@@ -22,6 +23,19 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
+
+/**
+ * Lingkungan uji yang menunjuk produksi TIDAK BOLEH start (21 Oktober 2026).
+ *
+ * Dilempar saat boot, bukan dicatat: staging yang berjalan di atas database
+ * pelamar sungguhan adalah persis keadaan yang hendak dicegah, dan peringatan
+ * di log tidak dibaca siapa pun. Akibat yang disengaja: Preview Vercel yang
+ * masih mewarisi `DATABASE_URL` produksi berhenti bisa dibuka.
+ */
+const tolakLingkungan = periksaLingkungan(process.env);
+if (tolakLingkungan.length) {
+  throw new Error(`Lingkungan uji ditolak:\n${tolakLingkungan.map((t) => `  - ${t}`).join('\n')}`);
+}
 
 /**
  * Konfigurasi mailbox lamaran — SENGAJA tidak divalidasi saat boot.
@@ -89,6 +103,10 @@ export type MailEnv = z.infer<typeof mailSchema>;
 
 /** null berarti belum dikonfigurasi — halaman lamaran menampilkan petunjuk, bukan error. */
 export function readMailEnv(): MailEnv | null {
+  // Lingkungan uji tidak pernah menarik lamaran, apa pun isi IMAP_*: mailbox
+  // yang dibaca adalah kotak masuk HRD sungguhan, dan lamaran yang tertarik ke
+  // staging berarti data pelamar sungguhan di database uji.
+  if (lingkunganUji()) return null;
   const result = mailSchema.safeParse(process.env);
   return result.success ? result.data : null;
 }
@@ -121,10 +139,45 @@ const smtpSchema = z.object({
 
 export type SmtpEnv = z.infer<typeof smtpSchema>;
 
-/** null berarti belum dikonfigurasi — pengiriman dilewati, bukan menggagalkan aksi. */
-export function readSmtpEnv(): SmtpEnv | null {
+/** SMTP sungguhan apa adanya, tanpa memandang lingkungan. Dipakai `mailer.ts`. */
+export function readSmtpEnvAsli(): SmtpEnv | null {
   const result = smtpSchema.safeParse(process.env);
   return result.success ? result.data : null;
+}
+
+/**
+ * Pengganti SMTP di lingkungan uji yang suratnya DITAHAN. Bukan server
+ * sungguhan — `mailer.ts` memakai `jsonTransport` untuknya, jadi tidak ada satu
+ * sambungan pun yang dibuka.
+ */
+export const SMTP_TAHAN_UJI: SmtpEnv = {
+  SMTP_HOST: '(ditahan — lingkungan uji)',
+  SMTP_PORT: 465,
+  SMTP_USER: 'staging',
+  SMTP_PASSWORD: '-',
+  SMTP_FROM_NAME: 'Rekrutmen Infarm (STAGING)',
+  SMTP_FROM_EMAIL: 'staging@contoh.test',
+};
+
+/**
+ * Apakah surat di lingkungan ini DITAHAN (tidak berangkat ke mana pun).
+ * Dikirim sungguhan di lingkungan uji hanya kalau alamat alihan DAN SMTP
+ * sungguhan sama-sama ada — keduanya, bukan salah satu.
+ */
+export function suratDitahan(): boolean {
+  return lingkunganUji() && !(alamatAlihan() && readSmtpEnvAsli());
+}
+
+/**
+ * null berarti belum dikonfigurasi — pengiriman dilewati, bukan menggagalkan aksi.
+ *
+ * Di lingkungan uji yang suratnya ditahan, yang dikembalikan `SMTP_TAHAN_UJI`:
+ * layar dan alur berperilaku seperti SMTP siap, supaya jalur pengiriman ikut
+ * teruji — tanpa satu surat pun yang berangkat.
+ */
+export function readSmtpEnv(): SmtpEnv | null {
+  if (suratDitahan()) return SMTP_TAHAN_UJI;
+  return readSmtpEnvAsli();
 }
 
 /**
@@ -159,11 +212,17 @@ export type VideoEnv = z.infer<typeof videoSchema>;
 /** null berarti belum dikonfigurasi — video tidak ditampilkan, tanpa error. */
 export function readVideoEnv(): VideoEnv | null {
   const result = videoSchema.safeParse(process.env);
-  return result.success ? result.data : null;
+  if (!result.success) return null;
+  // Kunci produksi di lingkungan uji berarti unggahan gambar CFIT dari staging
+  // mendarat di bucket produksi. Boot sudah menolaknya; ini lapis kedua.
+  if (lingkunganUji() && refSupabase(result.data.SUPABASE_URL) === PRODUKSI_REF) return null;
+  return result.data;
 }
 
 /** Secret untuk memicu penarikan lewat cron. Kosong = pemicu cron dimatikan. */
 export function readCronSecret(): string | null {
+  // Cron hanya menarik lamaran — ikut mati di lingkungan uji.
+  if (lingkunganUji()) return null;
   const value = process.env.CRON_SECRET;
   return value && value.length >= 16 ? value : null;
 }

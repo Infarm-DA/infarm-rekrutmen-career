@@ -1,0 +1,217 @@
+/**
+ * Pengaturan diubah DI TENGAH jalan — baris-baris `docs/peta-dampak.md` §2–§6.
+ *
+ * Baris yang di peta-dampak masih "TIDAK dijaga" (P2, P6, P10) dikunci pada
+ * perilaku SEKARANG dan ditandai `temuanDiketahui`: uji tetap lolos, laporan
+ * menandainya kuning, dan begitu perilakunya berubah uji ini gagal — supaya
+ * ada orang yang memutuskan, bukan berubah diam-diam.
+ */
+import {
+  test,
+  expect,
+  prisma,
+  aksiLamaran,
+  aksiLowongan,
+  aksiSesi,
+  buatKandidat,
+  buatLinkTes,
+  buatLowonganUji,
+  ditolak,
+  harapTab,
+  hasilSesi,
+  kerjakanTes,
+  kirim,
+  kirimPsikotesEmail,
+  lolosCv,
+  pustakaContoh,
+  sesiDari,
+  tautanTerakhir,
+  temuanDiketahui,
+  tokenDari,
+  type Hrd,
+  type KandidatUji,
+  TEMPLATE_WA_UJI,
+} from '../bantu/uji';
+import { naskahBawaan } from '../../src/lib/template-kiriman';
+
+async function waDibuka(admin: Hrd, k: KandidatUji) {
+  const r = await kirim<{ wa: { kirimanId: string } }>(admin.api, '/api/hrd/kiriman', {
+    action: 'KIRIM',
+    jenis: 'PRESCREENING_WA',
+    lamaranId: k.id,
+    saluran: 'WHATSAPP',
+    isi: TEMPLATE_WA_UJI,
+  });
+  await kirim(admin.api, '/api/hrd/kiriman', { action: 'DIBUKA_WA', kirimanId: r.wa.kirimanId });
+}
+
+async function lepasPrescreening(admin: Hrd, positionId: string) {
+  await kirim(admin.api, '/api/hrd/kiriman', { action: 'HAPUS_TEMPLATE', jenis: 'PRESCREENING_WA', positionId });
+  await aksiLowongan(admin.api, positionId, { action: 'SCREENING', naskahId: null, formIds: [], prescreeningIds: [] });
+}
+
+async function kirimPrescreeningAplikasi(admin: Hrd, k: KandidatUji) {
+  const n = naskahBawaan({ jenis: 'PRESCREENING', saluran: 'EMAIL' });
+  return kirim(admin.api, '/api/hrd/kiriman', {
+    action: 'KIRIM',
+    jenis: 'PRESCREENING',
+    lamaranId: k.id,
+    saluran: 'EMAIL',
+    perihal: n.perihal,
+    isi: n.isi,
+  });
+}
+
+test.describe('6. Perubahan di tengah jalan', () => {
+  test('paket tes diubah sesudah link terbit — attempt lama tetap', async ({ admin }) => {
+    const L = await buatLowonganUji(admin, { nama: 'Paket Diubah', tes: ['PAPI', 'DISC'] });
+    const k = await buatKandidat(admin, L.id, 'Paket Diubah');
+    await lolosCv(admin, k);
+    const { sessionId } = await buatLinkTes(admin, k);
+    await aksiLowongan(admin.api, L.id, { action: 'PAKET', testCodes: ['PAPI', 'BELBIN'] });
+    const kode = await prisma.testAttempt.findMany({
+      where: { testSessionId: sessionId! },
+      select: { testDefinition: { select: { code: true } } },
+    });
+    expect(kode.map((a) => a.testDefinition.code).sort()).toEqual(['DISC', 'PAPI']);
+  });
+
+  test('Sesuaikan tes — link BARU, link lama mati, tes yang disentuh tetap', async ({ admin, anon }) => {
+    const L = await buatLowonganUji(admin, { nama: 'Sesuaikan', tes: ['PAPI', 'DISC'] });
+    const k = await buatKandidat(admin, L.id, 'Sesuaikan');
+    await lolosCv(admin, k);
+    const linkLama = await kirimPsikotesEmail(admin, k);
+    await kerjakanTes(anon, linkLama, { nama: k.nama, email: k.email, berhentiSetelahMulai: true }); // PAPI disentuh
+    const sesiId = await sesiDari(k.id);
+
+    // Paket baru membuang PAPI yang sudah disentuh → ditolak seluruhnya.
+    await aksiLowongan(admin.api, L.id, { action: 'PAKET', testCodes: ['DISC', 'BELBIN'] });
+    await ditolak(admin.api, `/api/hrd/sessions/${sesiId}`, { action: 'SESUAIKAN_TES' });
+
+    // Paket yang hanya menambah → diterima, link lama mati.
+    await aksiLowongan(admin.api, L.id, { action: 'PAKET', testCodes: ['PAPI', 'DISC', 'BELBIN'] });
+    const pratinjau = await aksiSesi(admin.api, sesiId, { action: 'PRATINJAU_SESUAIKAN' });
+    const sidik = (pratinjau as { sidik?: string }).sidik;
+    const hasil = await aksiSesi(admin.api, sesiId, { action: 'SESUAIKAN_TES', ...(sidik ? { sidik } : {}) });
+    expect((hasil as { linkBaru?: boolean }).linkBaru).toBe(true);
+
+    const lama = await anon.post(`/api/candidate/${tokenDari(linkLama)}/attempt/x/start`);
+    expect([401, 403, 404]).toContain(lama.status());
+
+    const linkBaru = await kirimPsikotesEmail(admin, k, { ulang: true });
+    expect(linkBaru).not.toBe(linkLama);
+    await kerjakanTes(anon, linkBaru, { nama: k.nama, email: k.email, isiProfil: false });
+    const kode = (await hasilSesi(sesiId)).map((h) => h.testAttempt.testDefinition.code).sort();
+    expect(kode).toEqual(['BELBIN', 'DISC', 'PAPI']);
+  });
+
+  test('prescreening dilepas SESUDAH "Lanjut" — gerbang tetap terbuka', async ({ admin }) => {
+    const L = await buatLowonganUji(admin, { nama: 'Lepas Sesudah', tes: ['PAPI'], prescreening: true, templateWa: true });
+    const k = await buatKandidat(admin, L.id, 'Lepas Sesudah');
+    await lolosCv(admin, k);
+    await waDibuka(admin, k);
+    await aksiLamaran(admin.api, k.id, { action: 'CATAT_PRESCREENING_WA', hasil: 'LANJUT' });
+    await lepasPrescreening(admin, L.id);
+    await harapTab(k.id, 'PSIKOTES');
+    await buatLinkTes(admin, k);
+  });
+
+  test('P6: prescreening dilepas saat MENUNGGU jawaban WA — gerbang terbuka tanpa keputusan', async ({ admin }) => {
+    temuanDiketahui('P6', 'Gerbang psikotes terbuka tanpa keputusan "Lanjut" setelah prescreening dilepas di tengah penantian.');
+    const L = await buatLowonganUji(admin, { nama: 'P6', tes: ['PAPI'], prescreening: true, templateWa: true });
+    const k = await buatKandidat(admin, L.id, 'P6');
+    await lolosCv(admin, k);
+    await waDibuka(admin, k);
+    await buatLinkTes(admin, k, 409);
+    await lepasPrescreening(admin, L.id);
+    await buatLinkTes(admin, k, 200);
+  });
+
+  test('P2: mode WA → aplikasi sesudah WA dibuka — tautan /s/ tetap bisa dikirim (minta jawab dua kali)', async ({ admin }) => {
+    temuanDiketahui('P2', 'Kandidat yang sudah dikirimi WA bisa dikirimi lagi tautan /s/ setelah mode diganti.');
+    const L = await buatLowonganUji(admin, { nama: 'P2', tes: ['PAPI'], prescreening: true, templateWa: true });
+    const k = await buatKandidat(admin, L.id, 'P2');
+    await lolosCv(admin, k);
+    await waDibuka(admin, k);
+    const p = await pustakaContoh();
+    await aksiLowongan(admin.api, L.id, {
+      action: 'SCREENING',
+      naskahId: null,
+      formIds: [],
+      prescreeningIds: [p.prescreening],
+      modePrescreening: 'APLIKASI',
+    });
+    await kirimPrescreeningAplikasi(admin, k);
+    expect(tautanTerakhir(k.email, '/s/')).toContain('/s/');
+  });
+
+  test('mode aplikasi → WA saat kandidat memegang /s/ — "Catat keputusan" ditolak', async ({ admin }) => {
+    const L = await buatLowonganUji(admin, { nama: 'Aplikasi ke WA', tes: ['PAPI'], prescreening: true, mode: 'APLIKASI' });
+    const k = await buatKandidat(admin, L.id, 'Aplikasi ke WA');
+    await lolosCv(admin, k);
+    await kirimPrescreeningAplikasi(admin, k);
+    const p = await pustakaContoh();
+    await aksiLowongan(admin.api, L.id, {
+      action: 'SCREENING',
+      naskahId: null,
+      formIds: [],
+      prescreeningIds: [p.prescreening],
+      modePrescreening: 'WHATSAPP',
+    });
+    await kirim(admin.api, '/api/hrd/kiriman', {
+      action: 'TEMPLATE',
+      jenis: 'PRESCREENING_WA',
+      saluran: 'WHATSAPP',
+      positionId: L.id,
+      isi: TEMPLATE_WA_UJI,
+    });
+    await ditolak(admin.api, `/api/hrd/lamaran/${k.id}`, { action: 'CATAT_PRESCREENING_WA', hasil: 'LANJUT' });
+    await harapTab(k.id, 'LOLOS_CV');
+  });
+
+  test('P10: tes teknis ditambah saat kandidat di Interview — kandidat mundur ke Tes teknis', async ({ admin }) => {
+    temuanDiketahui('P10', 'Menambah tes teknis memindahkan kandidat yang sudah di Interview kembali ke Tes teknis.');
+    const L = await buatLowonganUji(admin, { nama: 'P10' });
+    const k = await buatKandidat(admin, L.id, 'P10');
+    await lolosCv(admin, k);
+    await harapTab(k.id, 'INTERVIEW');
+    const p = await pustakaContoh();
+    await aksiLowongan(admin.api, L.id, { action: 'SCREENING', naskahId: null, formIds: [], ujianIds: [p.ujian] });
+    await harapTab(k.id, 'TES_TEKNIS');
+  });
+
+  test('lowongan ditutup — lencana di Progress rekrutmen, proses tetap jalan', async ({ admin, anon }) => {
+    const L = await buatLowonganUji(admin, { nama: 'Ditutup', tes: ['PAPI'] });
+    const k = await buatKandidat(admin, L.id, 'Ditutup');
+    await lolosCv(admin, k);
+    await aksiLowongan(admin.api, L.id, { action: 'AKTIF', aktif: false });
+    await harapTab(k.id, 'PSIKOTES');
+    await admin.page.goto(`/hrd/lamaran?tab=PSIKOTES&posisi=${L.id}`);
+    const baris = admin.page.getByRole('row', { name: new RegExp(k.nama) });
+    await expect(baris).toBeVisible();
+    await expect(baris.getByText(/lowongan ditutup/i)).toBeVisible();
+    const { link } = await buatLinkTes(admin, k);
+    await kerjakanTes(anon, link!, { nama: k.nama, email: k.email });
+    expect((await hasilSesi(await sesiDari(k.id))).length).toBe(1);
+  });
+
+  test('tes dimatikan — link baru ditolak, yang sudah terbit tetap selesai', async ({ admin, anon }) => {
+    const L = await buatLowonganUji(admin, { nama: 'Tes Mati', tes: ['PAPI', 'BELBIN'] });
+    const lama = await buatKandidat(admin, L.id, 'Tes Mati Lama');
+    await lolosCv(admin, lama);
+    const { link } = await buatLinkTes(admin, lama);
+    const baru = await buatKandidat(admin, L.id, 'Tes Mati Baru');
+    await lolosCv(admin, baru);
+
+    await ditolak(admin.api, '/api/hrd/psikotes/tes', { kode: 'BELBIN', aktif: false });
+    await kirim(admin.api, '/api/hrd/psikotes/tes', { kode: 'BELBIN', aktif: false, sadarLowongan: true });
+    try {
+      await buatLinkTes(admin, baru, 409);
+      await kerjakanTes(anon, link!, { nama: lama.nama, email: lama.email });
+      const kode = (await hasilSesi(await sesiDari(lama.id))).map((h) => h.testAttempt.testDefinition.code).sort();
+      expect(kode).toEqual(['BELBIN', 'PAPI']);
+    } finally {
+      await kirim(admin.api, '/api/hrd/psikotes/tes', { kode: 'BELBIN', aktif: true });
+    }
+  });
+});

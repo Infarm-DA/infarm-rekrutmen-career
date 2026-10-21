@@ -10,3 +10,10 @@ build/
 next-env.d.ts
 tsconfig.tsbuildinfo
 /prisma/*.db
+
+# Staging & uji alur (21 Oktober 2026)
+.env.staging
+.env.staging.*
+!.env.staging.example
+.next-uji/
+uji/hasil/

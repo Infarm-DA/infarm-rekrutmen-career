@@ -17,6 +17,46 @@ data kandidat, yang terakhir karena menyangkut siapa yang boleh masuk.
 langsung, template WhatsApp, tidak lolos — adalah jalur yang paling sering
 dipakai, jadi layak didahulukan.
 
+## Yang sekarang OTOMATIS — `npm run uji:alur` (21 Oktober 2026)
+
+Sejak ada database staging, alur lewat database tidak lagi hanya bisa diuji
+tangan. `npm run uji:alur` (lihat "Staging & uji alur" di CLAUDE.md) menjalankan
+skenario di bawah ke **staging saja** dan menulis laporan per skenario di
+`uji/hasil/laporan.md`. Bagian di berkas ini yang tercakup cukup diulang
+tangan sesudah perubahan BESAR pada layarnya — perilakunya sudah dikunci.
+
+| Skenario `uji:alur` | Menggantikan butir |
+|---|---|
+| 1 Jalur lengkap: Inbox → Lolos CV → Psikotes → 5 tes dinilai → Tinjau hasil → Tes teknis | A1–A5, B (alur kandidat), L "Kirim link tes", I keputusan |
+| 2 Prescreening WA + **gerbang psikotes** tanpa "Lanjut" | K alur normal (versi WA), gerbang 20 Okt |
+| 3 Prescreening aplikasi + SoW: setuju / tidak bersedia, tinjau, Tidak lolos wajib catatan | K "Alur normal", "Menyatakan tidak bersedia", "Meninjau jawaban" |
+| 4 Tanpa psikotes: ke Tes teknis / langsung Interview + surat internal | IL4–IL15 (bagian alurnya, bukan pemilih jam) |
+| 5 Tidak lolos di SETIAP tahap, sedang dikerjakan ditolak, Mengundurkan diri, Cadangan | IL19–IL22, L "Satu tab, satu tindakan utama" |
+| 6 Perubahan di tengah jalan (paket, Sesuaikan tes, prescreening dilepas, mode diganti, P10, lowongan ditutup, tes dimatikan) | peta-dampak §2–§6 — sebelumnya tidak pernah diuji |
+| 7 Norma baru: tanpa hitung ulang · hitung ulang "jangan ubah terkirim" · "perbarui juga", `/u` beku | F (norma), LH (kirim hasil) bagian bekunya |
+| 8 HRD biasa memanggil setiap aksi admin lewat API → ditolak, database tidak berubah | E (izin) bagian API |
+| 9 Dua HRD menyunting Rincian lowongan → peringatan "sudah diubah orang lain" | — (baru) |
+| 10 Pengaman surat staging: semua tertahan, semua tujuan `@contoh.test` | — (baru) |
+| penutup `cek:konsistensi` ke staging BERES | — |
+
+Uji yang mengunci baris peta-dampak yang **masih belum dijaga** (P2, P6, P10)
+dilaporkan kuning **TEMUAN DIKETAHUI**, bukan hijau.
+
+**Tetap MANUAL**, karena uji otomatis memang tidak bisa menilainya:
+
+- **Tampilan**: tata letak, warna, huruf, ponsel, cetak (D, H, KL, bagian
+  tampilan L) — uji alur hanya memeriksa bahwa baris/tombol/lencana ada.
+- **Runner tes kandidat dengan tangan**: aba-aba suara Kraepelin, video
+  instruksi, perbesar gambar CFIT, tombol kembali yang tidak ada — uji alur
+  menjawab lewat API tanpa memutar apa pun (M, B bagian layar).
+- **Surat sungguhan sampai ke kotak masuk** (J "Setelah SMTP diisi", tampilan
+  HTML surat) — di staging surat ditahan; uji ini dengan `MAIL_ALIHKAN_KE` ke
+  alamat Anda sendiri, atau di produksi dengan alamat Anda sendiri.
+- **WhatsApp sungguhan**: membuka `wa.me` di ponsel, nomor yang salah ketik.
+- **Penarikan email (IMAP) dan impor CSV Glints** (G) — IMAP sengaja mati di staging.
+- **Pemilih jam 24 jam, jendela konfirmasi, salah klik** (IL5–IL9, penegasan kirim).
+- **Login/sesi**: akun dinonaktifkan di tengah sesi, ganti password (E bagian sesi).
+
 ---
 
 ## A · Skor dihitung otomatis saat submit

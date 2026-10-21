@@ -36,6 +36,10 @@
     "cek:akun": "tsx scripts/cek-akun.ts",
     "cek:rls": "tsx scripts/cek-rls.ts",
     "cek:konsistensi": "tsx scripts/cek-konsistensi.ts",
+    "cek:lingkungan": "tsx scripts/cek-lingkungan.ts",
+    "staging:migrasi": "tsx scripts/staging-migrasi.ts",
+    "seed:staging": "tsx scripts/seed-staging.ts",
+    "uji:alur": "tsx scripts/uji-alur.ts",
     "laporan:sow-template": "tsx scripts/laporan-sow-template.ts",
     "cek:tahap": "tsx scripts/cek-tahap.ts",
     "cek:lowongan": "tsx scripts/cek-lowongan.ts",
@@ -91,6 +95,7 @@
     "zod": "^3.23.8"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@types/bcryptjs": "^2.4.6",
     "@types/mailparser": "^3.4.6",
     "@types/node": "^20.16.11",

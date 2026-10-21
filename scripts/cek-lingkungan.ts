@@ -1,0 +1,106 @@
+/**
+ * Memeriksa pengaman lingkungan uji (staging) — TANPA database, tanpa .env.
+ *
+ *   npm run cek:lingkungan
+ *
+ * Yang dijaga, dan semuanya jenis kesalahan yang tidak memunculkan error:
+ *
+ *  - **Surat di lingkungan uji tidak pernah sampai ke tujuan aslinya** — tidak
+ *    lewat `to`, tidak lewat tembusan, tidak lewat peserta undangan kalender.
+ *  - **Preview Vercel dihitung uji walau `APP_LINGKUNGAN` lupa diisi.**
+ *  - **Lingkungan uji yang menunjuk proyek produksi ditolak**, dari ketiga
+ *    bentuk URL Supabase.
+ *  - **Produksi tidak tersentuh sama sekali** oleh seluruh aturan ini.
+ */
+
+import { PRODUKSI_REF, lingkunganUji, periksaLingkungan, refSupabase } from '../src/lib/lingkungan';
+import { alihkanSurat, pesertaKalender, tujuanAsli } from '../src/lib/surat-uji';
+
+let lolos = 0;
+let gagal = 0;
+
+function sama(judul: string, dapat: unknown, harusnya: unknown) {
+  if (JSON.stringify(dapat) === JSON.stringify(harusnya)) {
+    lolos += 1;
+    console.log(`  ✓ ${judul}`);
+  } else {
+    gagal += 1;
+    console.log(`  ✗ ${judul}\n      dapat:    ${JSON.stringify(dapat)}\n      harusnya: ${JSON.stringify(harusnya)}`);
+  }
+}
+
+const POOLER_PROD = `postgresql://postgres.${PRODUKSI_REF}:rahasia@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres?pgbouncer=true`;
+const LANGSUNG_PROD = `postgresql://postgres:rahasia@db.${PRODUKSI_REF}.supabase.co:5432/postgres`;
+const URL_PROD = `https://${PRODUKSI_REF}.supabase.co`;
+const POOLER_UJI = 'postgresql://postgres.stagingref123:rahasia@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres';
+
+console.log('\nMenentukan lingkungan');
+sama('APP_LINGKUNGAN=staging → uji', lingkunganUji({ APP_LINGKUNGAN: 'staging' }), true);
+sama('Preview Vercel tanpa APP_LINGKUNGAN → TETAP uji', lingkunganUji({ VERCEL_ENV: 'preview' }), true);
+sama('produksi Vercel → bukan uji', lingkunganUji({ VERCEL_ENV: 'production' }), false);
+sama('lokal tanpa apa pun → bukan uji', lingkunganUji({}), false);
+sama('APP_LINGKUNGAN lain (salah ketik) → bukan uji', lingkunganUji({ APP_LINGKUNGAN: 'Staging ' }), false);
+
+console.log('\nMembaca project ref');
+sama('pooler (postgres.<ref>)', refSupabase(POOLER_PROD), PRODUKSI_REF);
+sama('langsung (db.<ref>.supabase.co)', refSupabase(LANGSUNG_PROD), PRODUKSI_REF);
+sama('URL proyek (https://<ref>.supabase.co)', refSupabase(URL_PROD), PRODUKSI_REF);
+sama('Postgres lokal → null', refSupabase('postgresql://postgres:x@localhost:5432/db'), null);
+sama('kosong → null', refSupabase(undefined), null);
+sama('bukan URL → null', refSupabase('bukan url'), null);
+
+console.log('\nMenolak lingkungan uji yang menunjuk produksi');
+sama('produksi tidak pernah ditolak', periksaLingkungan({ DATABASE_URL: POOLER_PROD }), []);
+sama('staging + DATABASE_URL produksi → ditolak', periksaLingkungan({ APP_LINGKUNGAN: 'staging', DATABASE_URL: POOLER_PROD }).length, 1);
+sama('Preview + DIRECT_URL produksi → ditolak', periksaLingkungan({ VERCEL_ENV: 'preview', DIRECT_URL: LANGSUNG_PROD }).length, 1);
+sama('staging + SUPABASE_URL produksi → ditolak', periksaLingkungan({ APP_LINGKUNGAN: 'staging', SUPABASE_URL: URL_PROD }).length, 1);
+sama('staging + database staging → boleh', periksaLingkungan({ APP_LINGKUNGAN: 'staging', DATABASE_URL: POOLER_UJI }), []);
+sama(
+  'alamat alihan berkoma → ditolak',
+  periksaLingkungan({ APP_LINGKUNGAN: 'staging', MAIL_ALIHKAN_KE: 'a@x.id, b@x.id' }).length,
+  1,
+);
+sama(
+  'alamat alihan bernama → ditolak',
+  periksaLingkungan({ APP_LINGKUNGAN: 'staging', MAIL_ALIHKAN_KE: 'Uji <a@x.id>' }).length,
+  1,
+);
+sama('satu alamat alihan → boleh', periksaLingkungan({ APP_LINGKUNGAN: 'staging', MAIL_ALIHKAN_KE: 'uji@infarm.co.id' }), []);
+
+console.log('\nSurat di lingkungan uji');
+const surat = { ke: 'pelamar@gmail.com', tembusan: ['user@infarm.co.id'], perihal: 'Undangan' };
+sama('produksi → BIASA, tidak diubah', alihkanSurat(surat, {}).mode, 'BIASA');
+sama('uji tanpa alihan → DITAHAN', alihkanSurat(surat, { APP_LINGKUNGAN: 'staging' }), {
+  mode: 'TAHAN',
+  tujuanAsli: ['pelamar@gmail.com', 'user@infarm.co.id'],
+});
+const alih = alihkanSurat(surat, { APP_LINGKUNGAN: 'staging', MAIL_ALIHKAN_KE: 'uji@infarm.co.id' });
+sama('uji dengan alihan → hanya ke alamat uji', alih.mode === 'ALIHKAN' ? alih.ke : null, 'uji@infarm.co.id');
+sama(
+  '...perihal menyebut tujuan aslinya',
+  alih.mode === 'ALIHKAN' && alih.perihal.includes('pelamar@gmail.com') && alih.perihal.includes('user@infarm.co.id'),
+  true,
+);
+sama(
+  'Preview tanpa APP_LINGKUNGAN → tetap ditahan',
+  alihkanSurat(surat, { VERCEL_ENV: 'preview' }).mode,
+  'TAHAN',
+);
+sama(
+  '"to" berkoma (undangan internal) dipecah satu-satu',
+  tujuanAsli('a@x.id, b@x.id,c@x.id', ['d@x.id']),
+  ['a@x.id', 'b@x.id', 'c@x.id', 'd@x.id'],
+);
+
+console.log('\nPeserta undangan kalender');
+const peserta = [{ email: 'pewawancara@infarm.co.id' }, { email: 'rekrutmen@infarm.co.id' }];
+sama('produksi → peserta asli', pesertaKalender(peserta, {}), peserta);
+sama('uji ditahan → kosong', pesertaKalender(peserta, { APP_LINGKUNGAN: 'staging' }), []);
+sama(
+  'uji dialihkan → alamat uji saja',
+  pesertaKalender(peserta, { APP_LINGKUNGAN: 'staging', MAIL_ALIHKAN_KE: 'uji@infarm.co.id' }),
+  [{ email: 'uji@infarm.co.id' }],
+);
+
+console.log(`\n${lolos} lolos, ${gagal} gagal.`);
+if (gagal > 0) process.exitCode = 1;

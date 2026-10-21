@@ -39,6 +39,10 @@ const securityHeaders = [
 
 const nextConfig = {
   reactStrictMode: true,
+  // `uji:alur` menyalakan server staging dengan folder build sendiri
+  // (`.next-uji`). Tanpa itu ia menimpa `.next/` milik `npm run dev` yang
+  // sedang berjalan, dan server itu mati dengan 500 di setiap halaman.
+  distDir: process.env.NEXT_DIST_DIR || '.next',
   // Versi Next & server tidak perlu diumumkan ke penyerang.
   poweredByHeader: false,
   // Paket huruf `geist` memanggil next/font/local dari dalam node_modules, dan

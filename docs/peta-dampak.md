@@ -19,6 +19,18 @@
 > setelah deploy itu. Sisanya (P2, P4–P6, P8, P10–P12, P15, P16, I2, I4–I9,
 > S4, S6–S9) masih terbuka.
 
+> **Dikunci `npm run uji:alur` (staging, 21 Oktober 2026)** — baris berikut
+> sekarang diuji ke database sungguhan, bukan cuma dibaca dari kode (skenario
+> di `uji/alur/`): §1 pemetaan → tab untuk lowongan A–G; gerbang psikotes tanpa
+> "Lanjut" (mode WA & aplikasi); §2 prescreening dilepas sesudah "Lanjut",
+> mode aplikasi→WA saat memegang `/s/`; §3 paket diubah sesudah link, Sesuaikan
+> tes (link lama mati, tes yang disentuh menahan); §4 lowongan ditutup; P3 tes
+> dimatikan; P7 mode WA bersoal tanpa template; §7 norma baru + hitung ulang
+> rentang dengan/tanpa memperbarui hasil terkirim; audit izin (aksi admin via
+> API); peringatan dua HRD (`diubahPada`). **P2, P6, P10** dikunci pada
+> perilaku sekarang dan dilaporkan "TEMUAN DIKETAHUI" — ujinya gagal begitu
+> perilakunya berubah, jadi harapannya diganti bersama perbaikannya.
+
 ## Ringkasan untuk keputusan launch
 
 **RLS (`docs/darurat-rls.sql`): aman** — aplikasi tidak memakai anon key

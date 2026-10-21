@@ -27,6 +27,7 @@ kepadatan dan gayanya.
 | Hash password | **bcryptjs 2.4** (12 rounds) | Pure JS, sengaja bukan native binding, supaya jalan di serverless |
 | Validasi | **zod 3** | Di batas sistem: env, body API, form |
 | Skrip CLI | **tsx** | Semua importer & verifier dijalankan lewat ini |
+| Uji alur | **Playwright 1.63** | `npm run uji:alur`, **ke staging saja** — lihat "Staging & uji alur" |
 | Baca email | **imapflow** + **mailparser** | Hanya untuk menarik lamaran. Wajib Node runtime — Edge tidak bisa buka TCP ke port 993 |
 | Kirim email | **nodemailer 7** | Undangan tes, surat penolakan, jadwal interview. Wajib Node runtime. Bisa DIMATIKAN lewat env — lihat catatan di bawah |
 | Hosting | **Vercel**, region `sin1` | Dekat database Supabase |
@@ -161,9 +162,11 @@ dicatat hanya UID + nomor part, lalu berkasnya diambil dari IMAP saat diunduh.
 - **Vercel paket Hobby** — cron hanya 1×/hari, function berumur pendek. Apa pun
   yang perlu berjalan berkala harus batch, bisa dilanjutkan, dan idealnya punya
   pemicu manual. Koneksi jaringan yang persisten tidak mungkin.
-- **Tidak ada test runner** (Jest/Vitest). Yang ada hanya `verify:*` untuk
-  scoring. Logika di luar scoring belum punya pengaman otomatis — hati-hati
-  ekstra saat mengubahnya.
+- **Tidak ada test runner unit** (Jest/Vitest). Yang ada `verify:*` untuk
+  scoring, `cek:*` untuk aturan murni, dan — sejak 21 Oktober 2026 —
+  **`uji:alur` (Playwright) untuk alur ujung ke ujung, HANYA ke staging**. Lihat
+  "Staging & uji alur". Logika di luar ketiganya belum punya pengaman
+  otomatis — hati-hati ekstra saat mengubahnya.
 - **ESLint terpasang tapi belum dikonfigurasi** (tidak ada `.eslintrc*`).
 
 ## Perintah
@@ -204,6 +207,12 @@ npm run cek:jadwal           # periksa penyusun undangan kalender, TANPA databas
 npm run cek:akun             # periksa password akun HRD bukan bawaan — BACA database
 npm run cek:rls              # Data API Supabase tertutup: RLS, hak anon, bucket — BACA database
 npm run cek:konsistensi      # data saling sepakat (tab, gerbang, template, norma, user) — BACA database, aman ke produksi
+npm run cek:lingkungan       # pengaman staging: surat dialihkan/ditahan, ref produksi ditolak — TANPA database
+# STAGING SAJA — ketiganya memuat .env.staging dan BERHENTI kalau isinya produksi:
+npm run staging:migrasi      # migrate deploy + cek:rls ke database staging
+npm run seed:staging -- --dari-nol   # kosongkan staging, isi ulang data contoh
+npm run uji:alur             # seed ulang + build + server lokal :3100 + Playwright + cek:konsistensi + laporan
+npm run uji:alur -- --tanpa-seed --grep "6\. "   # sebagian skenario, data yang ada
 npm run laporan:sow-template # template yang masih memuat tautan Google Docs ketikan — BACA database
 npm run cek:lowongan         # periksa masa buka, paket tes, anggaran, departemen, & kebocoran anggaran — TANPA database
 npm run cek:screening        # periksa aturan penyusunan form screening, TANPA database
@@ -376,6 +385,121 @@ ditutup" di bawah.
 kandidat; yang benar adalah membuat `TestDefinition` versi baru supaya hasil lama
 tetap bisa diaudit. Setiap import norma membuat versi baru dan menonaktifkan yang
 lama — versi lama tidak dihapus karena `test_results.norm_table_id` merujuknya.
+
+## Staging & uji alur (21 Oktober 2026)
+
+Keputusan HRD: database uji TERPISAH, supaya alur bisa diuji ujung ke ujung
+tanpa menyentuh data pelamar sungguhan. Proyek Supabase sendiri (paket gratis),
+diisi `npm run staging:migrasi` lalu `npm run seed:staging -- --dari-nol`, diuji
+`npm run uji:alur`. Konfigurasinya `.env.staging` (contohnya
+`.env.staging.example`; berkasnya di `.gitignore`).
+
+**JANGAN PERNAH menjalankan seed atau uji alur ke produksi** — dan itu dijaga
+kode, bukan kebiasaan. Yang paling mungkin terjadi bukan orang yang sengaja,
+melainkan satu URL yang tertempel di kotak yang salah; itu tidak memunculkan
+error apa pun, cuma pelamar sungguhan yang menerima surat dari skenario uji.
+
+### Lingkungan uji — `src/lib/lingkungan.ts` (murni, `cek:lingkungan`)
+
+`lingkunganUji()` = `APP_LINGKUNGAN=staging` **atau** `VERCEL_ENV=preview`.
+Preview ikut walau variabelnya lupa diisi — salah ke arah itu cuma menahan
+surat. Di lingkungan uji:
+
+| Yang dipaksa | Di mana |
+|---|---|
+| aplikasi **menolak start** kalau `DATABASE_URL`/`DIRECT_URL`/`SUPABASE_URL` ber-ref produksi (`PRODUKSI_REF`, ditulis tetap) | `env.ts` saat boot |
+| penarikan lamaran (IMAP) & cron **mati**, apa pun isi `IMAP_*`/`CRON_SECRET` | `readMailEnv()`, `readCronSecret()` |
+| kunci Storage produksi tidak dipakai | `readVideoEnv()` |
+| **surat tidak sampai ke tujuan aslinya** | `surat-uji.ts` + `kirim()` di `mailer.ts` |
+| lencana **STAGING** di bilah atas HRD | `hrd/layout.tsx` |
+
+Akibat yang disengaja: Preview Vercel yang masih mewarisi `DATABASE_URL`
+produksi **berhenti bisa dibuka**. Variabel Preview harus diisi staging.
+
+### Pengaman surat — `src/lib/surat-uji.ts`
+
+Dipanggil tepat sebelum satu-satunya `sendMail` di aplikasi, jadi tidak ada
+jalur kirim yang melewatinya.
+
+| `MAIL_ALIHKAN_KE` | Yang terjadi |
+|---|---|
+| kosong (bawaan) | **DITAHAN** — `jsonTransport`, tidak ada satu sambungan SMTP pun; `readSmtpEnv()` mengembalikan `SMTP_TAHAN_UJI` supaya alur tetap berjalan seperti SMTP siap |
+| SATU alamat + SMTP sungguhan | dikirim, tapi **hanya** ke alamat itu; tembusan dibuang, balasan & peserta kalender ikut alamat uji, tujuan asli ditulis di perihal |
+
+Tiga hal yang jangan diubah tanpa membaca ini:
+
+- **Peserta undangan kalender ikut dialihkan** (`pesertaKalender()`). Aplikasi
+  kalender mengirim jawaban "Ya/Tidak" ke setiap peserta di berkasnya — peserta
+  asli yang tertinggal tetap menerima surat dari staging.
+- **`mail_delivery` tetap mencatat tujuan ASLI.** Uji alur memeriksa "surat apa
+  semestinya ke siapa" dari situ dan dari `SURAT_UJI_BERKAS` (JSONL, ditulis
+  tiap surat staging).
+- **Alamat alihan berkoma ditolak saat boot**, bukan dipecah: satu kotak yang
+  memuat dua alamat sudah bukan "satu alamat uji".
+
+### Pengaman skrip — `scripts/_staging-env.ts` (impor PERTAMA)
+
+Memuat `.env.staging` (nilainya MENANG atas shell; kunci yang ada di `.env`
+tapi tidak disebut DIKOSONGKAN, supaya SMTP/IMAP/Supabase produksi tidak
+terbawa lewat Prisma atau Next yang memuat `.env` sendiri), lalu berhenti
+sebelum menyambung kalau: `APP_LINGKUNGAN` bukan `staging`, `STAGING_PROJECT_REF`
+kosong atau = produksi, atau ref `DATABASE_URL`/`DIRECT_URL` tidak SAMA dengan
+`STAGING_PROJECT_REF`. `STAGING_PROJECT_REF=lokal` hanya diterima untuk host
+`localhost` (Postgres di mesin sendiri). Berkas lain lewat `STAGING_ENV_BERKAS`.
+
+Lapis kedua: **penanda database** — baris `catatan_pengaturan` jenis
+`PENANDA_STAGING`, ditulis `seed:staging` (`scripts/_staging.ts`). Seed menolak
+database berisi akun tanpa penanda; uji alur menolak database tanpa penanda,
+lalu menolak server yang tidak menampilkan lencana STAGING (akun uji
+`uji.*@contoh.test` hanya ada di staging, jadi server produksi bahkan tidak
+bisa dimasuki).
+
+### Data contoh — `seed:staging`
+
+Definisi tes + seluruh importer + Kraepelin kotak & CFIT dinyalakan, 3 akun
+(`uji.admin@`, `uji.hrd1@`, `uji.hrd2@contoh.test`, password `UJI_PASSWORD`),
+2 departemen, SoW pustaka, form prescreening berkunci, form data diri, tes
+teknis, template, dan tujuh lowongan "Contoh …" (`LOWONGAN_UJI`):
+
+| | Prescreening | SoW | Psikotes | Tes teknis |
+|---|---|---|---|---|
+| A | WhatsApp + template | Google Docs | 5 tes | ya |
+| B | lewat aplikasi | pustaka | PAPI, DISC | — |
+| C | — | — | 5 tes | ya |
+| D | — | — | — | ya |
+| E | — | — | — | — (langsung Interview) |
+| F | WhatsApp + form, TANPA template (P7) | — | PAPI, DISC | — |
+| G | — | — | 5 tes, **ditutup** | — |
+
+Dibangun lewat fungsi aplikasi (naskah, form, paket, template, lamaran), bukan
+`create` mentah. Semua nama "Contoh …", semua alamat `@contoh.test`.
+
+### Uji alur — `uji/` (Playwright 1.63, satu pekerja, berurutan)
+
+`npm run uji:alur` = seed ulang → `next build` + `next start -p 3100` dengan
+**`NEXT_DIST_DIR=.next-uji`** (folder build sendiri — `distDir` dibaca dari env di
+`next.config.mjs`; tanpa itu ia mematikan `npm run dev` yang sedang berjalan).
+**Bukan `next dev`**: mode dev sempat tersangkut di tengah putaran penuh
+(satu permintaan tak pernah dijawab, CPU nol, database diam); `--dev` tetap ada
+untuk iterasi cepat. Setiap permintaan uji dibatasi 60 detik →
+`playwright test -c uji/playwright.config.ts` → `cek:konsistensi` ke staging →
+laporan per skenario di `uji/hasil/laporan.md` (LOLOS / **TEMUAN DIKETAHUI** /
+GAGAL; nol skenario = gagal). Daftar skenario & mana yang masih manual:
+`docs/uji-manual.md` bagian atas.
+
+- Permintaan memakai **route & badan yang sama dengan layar**; kandidat
+  menjawab lewat API kandidat (`uji/bantu/uji.ts`), tanpa video. Hasil psikotes
+  memakai sesi SUNGGUHAN — sesi simulasi tidak pernah dinilai.
+- Tautan tes/prescreening/hasil dibaca dari **surat tertahan**, jadi jalur
+  email ikut teruji.
+- Skenario yang MENGUBAH pengaturan membuat lowongan sekali pakai
+  (`buatLowonganUji`) — tujuh lowongan contoh tetap seperti janji seed.
+- Baris peta-dampak yang masih belum dijaga (P2, P6, P10) dikunci pada
+  perilaku SEKARANG dan ditandai `temuanDiketahui()`. Begitu salah satunya
+  diperbaiki, ujinya gagal — ganti harapannya bersama perbaikannya.
+- Chromium yang dipakai: `chromium_headless_shell-1243` yang sudah terpasang
+  (pasangan Playwright **1.63.0**). Menaikkan versi Playwright menuntut
+  `npx playwright install chromium`.
 
 ## Arsitektur
 
