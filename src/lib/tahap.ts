@@ -333,6 +333,19 @@ export const TAB_TERTUTUP = [
 ] as const satisfies readonly TabLamaran[];
 
 /**
+ * Kandidat yang prosesnya MASIH BERJALAN — dasar "N kandidat masih berjalan"
+ * saat lowongan ditutup (keputusan HRD 21 Oktober 2026).
+ *
+ * Aturannya SAMA dengan `keadaanBaris() === 'TERTUTUP'`, dibalik: tab
+ * perjalanan selain Bergabung. Yang sudah bergabung prosesnya selesai, dan
+ * Cadangan sedang ditahan — keduanya tidak terpengaruh lowongan yang ditutup.
+ * `cek:tahap` mengunci bahwa keduanya tidak pernah berselisih.
+ */
+export function masihBerjalan(tab: TabLamaran): boolean {
+  return (TAB_PERJALANAN as readonly TabLamaran[]).includes(tab) && tab !== 'BERGABUNG';
+}
+
+/**
  * Tahap mana yang DIPAKAI lowongan seorang kandidat (20 Oktober 2026).
  *
  * Dasar "tahap yang tidak dipakai lowongan dilewati otomatis" — keputusan HRD,

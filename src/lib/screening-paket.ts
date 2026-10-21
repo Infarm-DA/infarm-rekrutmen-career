@@ -1,6 +1,7 @@
 import { prisma } from './prisma';
 import { SEBUTAN_PERAN, type PeranForm } from './screening';
 import { memakaiPrescreening, type PaketTahap } from './tahap';
+import { statusLowongan, type StatusLowongan } from './lowongan';
 import {
   ScreeningError,
   formAktifBanyak,
@@ -464,7 +465,7 @@ export async function paketTahapLowongan(positionId: string | null): Promise<Pak
     },
   });
   if (!p) return null;
-  return {
+  return {
     prescreening: memakaiPrescreening({
       modePrescreening: p.modePrescreening,
       adaTemplateWa: p.templateKiriman.length > 0,
@@ -488,6 +489,13 @@ export type RingkasLowongan = {
   jabatan: string | null;
   posisi: string | null;
   isActive: boolean;
+  /**
+   * Keadaan lowongan saat halaman disusun — `statusLowongan()`, aturan yang sama
+   * dengan kartu lowongan. Dipakai menandai baris kandidat "lowongan ditutup"
+   * (keputusan HRD 21 Oktober 2026): prosesnya tetap jalan, tapi yang membaca
+   * baris itu perlu tahu lowongannya sudah tidak menerima orang.
+   */
+  status: StatusLowongan;
   /** Judul naskah yang akan dikirim; null berarti ada yang menghalangi. */
   naskah: string | null;
   /** Judul form yang akan dikirim, urut. Boleh kosong — itu sah. */
@@ -543,6 +551,8 @@ export async function ringkasSemuaLowongan(): Promise<RingkasLowongan[]> {
         jabatan: true,
         posisi: true,
         isActive: true,
+        openAt: true,
+        closeAt: true,
         naskahId: true,
         modePrescreening: true,
         templateKiriman: { where: { jenis: 'PRESCREENING_WA' }, select: { id: true }, take: 1 },
@@ -580,6 +590,7 @@ export async function ringkasSemuaLowongan(): Promise<RingkasLowongan[]> {
   const akarPer = new Map(judulAkarForm.map((f) => [f.id, f]));
 
   const bersih = (teks: string | null | undefined, ganti: string) => teks?.trim() || ganti;
+  const sekarang = new Date();
 
   return posisi.map((p) => {
     const halangan: string[] = [];
@@ -632,13 +643,14 @@ export async function ringkasSemuaLowongan(): Promise<RingkasLowongan[]> {
       jabatan: p.jabatan?.trim() || null,
       posisi: p.posisi?.trim() || null,
       isActive: p.isActive,
+      status: statusLowongan({ aktif: p.isActive, openAt: p.openAt, closeAt: p.closeAt }, sekarang),
       naskah,
       forms,
       ujian,
       prescreening,
       dilewati,
       halangan,
-      memakai: {
+      memakai: {
         prescreening: memakaiPrescreening({
           modePrescreening: p.modePrescreening,
           adaTemplateWa: p.templateKiriman.length > 0,

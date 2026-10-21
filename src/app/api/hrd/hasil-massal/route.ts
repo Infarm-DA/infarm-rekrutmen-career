@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
 import { SCREENING_UNTUK_HASIL, bahanHasilDari, waktuBagianDari } from '@/lib/hasil-link';
+import { hitungBekuPerTautan } from '@/lib/hasil-beku';
 import {
   HARI_BAWAAN,
   bagianIzin,
@@ -68,9 +69,21 @@ export async function POST(req: Request) {
         },
       },
       applications: { select: { screenings: SCREENING_UNTUK_HASIL } },
-      resultLinks: { select: { positionUserId: true, lastSentAt: true, bagian: true } },
+      resultLinks: {
+        select: {
+          id: true,
+          testSessionId: true,
+          positionUserId: true,
+          lastSentAt: true,
+          bagian: true,
+          dibekukanPada: true,
+        },
+      },
     },
   });
+  // Tautan yang sudah memakai pembekuan (21 Oktober 2026): psikotes "sudah
+  // sampai" dibaca dari salinan beku — aturan yang sama dengan jalur per kandidat.
+  const bekuPer = await hitungBekuPerTautan(sesi.flatMap((s) => s.resultLinks));
 
   if (sesi.length === 0) {
     return NextResponse.json({ message: 'Sesi tes tidak ditemukan.' }, { status: 404 });
@@ -87,6 +100,7 @@ export async function POST(req: Request) {
         lastSentAt: t.lastSentAt,
         ...waktu,
         izin: bagianIzin(t.bagian),
+        psikotesBeku: bekuPer.get(t.id),
       });
     }
 

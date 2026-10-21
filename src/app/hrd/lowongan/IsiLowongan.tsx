@@ -2,7 +2,8 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { requireHrd } from '@/lib/guards';
 import { sebutanAnggaran, statusLowongan } from '@/lib/lowongan';
-import { pilihanPustaka } from '@/lib/screening-paket';
+import { pilihanPustaka, ringkasSemuaLowongan } from '@/lib/screening-paket';
+import { hitungBerjalanPerLowongan } from '@/lib/hitung-tab';
 import { memakaiPrescreening } from '@/lib/tahap';
 import { daftarDepartemen } from '@/lib/departemen-store';
 import { Peringatan } from '../_ui/Rincian';
@@ -67,7 +68,7 @@ const ISI_KARTU = {
 export default async function IsiLowongan() {
   const user = await requireHrd();
 
-  const [posisi, pustaka, departemen] = await Promise.all([
+  const [posisi, pustaka, departemen, ringkas] = await Promise.all([
     prisma.position.findMany({
       orderBy: [{ isActive: 'desc' }, { name: 'asc' }],
       select: ISI_KARTU,
@@ -75,7 +76,16 @@ export default async function IsiLowongan() {
     // Dipakai hanya untuk membaca JUDUL dokumen yang sudah terpasang.
     pilihanPustaka(),
     daftarDepartemen(),
+    // Pemetaan tahap per lowongan — bahan `hitungBerjalanPerLowongan()`.
+    ringkasSemuaLowongan(),
   ]);
+
+  // "N kandidat masih berjalan" per lowongan (keputusan HRD 21 Oktober 2026):
+  // aturan tab yang sama dengan Progress rekrutmen, disebut sebelum menutup.
+  const berjalanPer = await hitungBerjalanPerLowongan(
+    posisi.map((p) => p.id),
+    new Map(ringkas.map((l) => [l.id, l.memakai])),
+  );
 
   // Ketikan bebas yang belum punya lowongan bakunya. Inilah sisa dari masa
   // sebelum daftar ini ada — ditampilkan supaya bisa dibereskan, bukan
@@ -112,6 +122,7 @@ export default async function IsiLowongan() {
       aktif: p.isActive,
       lamaran: p._count.applications,
       sesi: p._count.sessions,
+      berjalan: berjalanPer.get(p.id) ?? 0,
       jabatan: p.jabatan,
       posisi: p.posisi,
       departemen: p.departemen?.nama ?? null,
@@ -150,7 +161,6 @@ export default async function IsiLowongan() {
 
   return (
     <div>
-
       <div className="mt-3 space-y-3">
         {belumRinci > 0 && (
           <Peringatan ringkas={<strong>{belumRinci} lowongan yang masih dibuka belum dirinci.</strong>}>

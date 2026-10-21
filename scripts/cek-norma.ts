@@ -7,7 +7,9 @@ import {
   bandingkanNorma,
   dariBand,
   keBand,
+  bacaRentangHitungUlang,
   kodeNormaUntukDef,
+  sebutanVersiNorma,
   periksaAlasan,
   periksaNorma,
   salinIsi,
@@ -203,6 +205,33 @@ cek('alasan 10 huruf diterima', periksaAlasan('1234567890') === null);
 cek('CFIT_CONTOH tidak punya norma', kodeNormaUntukDef({ code: 'CFIT_CONTOH', scoringMethod: 'CFIT_IQ' }) === null);
 cek('Kraepelin kolom tidak punya norma', kodeNormaUntukDef({ code: 'KRAEPELIN', scoringMethod: 'KRAEPELIN_SPEED_ACCURACY' }) === null);
 cek('Kraepelin kotak → KRAEPELIN', kodeNormaUntukDef({ code: 'KRAEPELIN_KOTAK', scoringMethod: 'KRAEPELIN_GRID_ACCURACY' }) === 'KRAEPELIN');
+
+// ---- Rentang hitung ulang (21 Oktober 2026) ----
+{
+  const r = bacaRentangHitungUlang('2026-10-01', '2026-10-21');
+  cek(
+    'rentang dibaca hari WIB utuh: dari = 1 Okt 00.00 WIB, sampai = 21 Okt 23.59.59 WIB',
+    r.ok &&
+      r.mulai.toISOString() === '2026-09-30T17:00:00.000Z' &&
+      r.akhir.toISOString() === '2026-10-21T16:59:59.999Z',
+    r,
+  );
+  cek('satu hari yang sama boleh', bacaRentangHitungUlang('2026-10-21', '2026-10-21').ok);
+  cek('rentang terbalik ditolak, bukan ditukar', !bacaRentangHitungUlang('2026-10-22', '2026-10-21').ok);
+  cek('tanggal yang tidak ada di kalender ditolak', !bacaRentangHitungUlang('2026-02-31', '2026-03-05').ok);
+  cek('tanggal kosong ditolak', !bacaRentangHitungUlang('', '2026-10-21').ok);
+}
+// "Dihitung dengan norma … versi … (tanggal)" — satu kalimat untuk HRD dan user.
+cek(
+  'sebutan versi norma memakai tanggal berlaku WIB',
+  sebutanVersiNorma({
+    name: 'Norma PAPI',
+    version: 2,
+    effectiveFrom: new Date('2026-10-20T18:00:00Z'),
+    createdAt: new Date('2026-10-01T00:00:00Z'),
+  }) === 'Dihitung dengan norma Norma PAPI versi 2 (21 Oktober 2026)',
+);
+cek('hasil tanpa tabel norma disebut apa adanya', sebutanVersiNorma(null) === 'Dihitung tanpa tabel norma');
 
 if (gagal > 0) {
   console.log(`\n${gagal} pemeriksaan GAGAL.`);

@@ -16,6 +16,8 @@ import ReviewActions from './ReviewActions';
 import { ProfilHasil } from '../../_ui/ProfilHasil';
 import { sebutanTesHrd } from '@/lib/nama-tes';
 import { Lencana } from '../../_ui/Lencana';
+import { sebutanVersiNorma } from '@/lib/norma';
+import { salinanUntukHasil } from '@/lib/hasil-beku';
 
 export const dynamic = 'force-dynamic';
 
@@ -92,6 +94,30 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
     : null;
   const normaBeda = result.normTable && normaBerlaku && normaBerlaku.id !== result.normTable.id;
 
+  /**
+   * Salinan yang DILIHAT USER (21 Oktober 2026). Hasil ke user dibekukan saat
+   * dikirim; kalau sesudahnya hasil ini dihitung ulang tanpa "perbarui juga yang
+   * sudah dikirim", HRD dan user membaca angka yang berbeda. Keduanya
+   * ditampilkan berdampingan — keputusan HRD: user tetap, HRD melihat keduanya.
+   * Salinan yang sama (versi norma + putaran hitung) disatukan, nama user-nya
+   * disebut semua.
+   */
+  const salinan = await salinanUntukHasil(result.id);
+  const salinanBeda = [
+    ...salinan
+      .filter((x) => x.bedaDariSekarang)
+      .reduce((peta, x) => {
+        const kunci = `${x.normTableId ?? '-'}:${x.calculationRun}`;
+        const ada = peta.get(kunci);
+        if (ada) ada.user.push(x.resultLink.nama);
+        else peta.set(kunci, { ...x, user: [x.resultLink.nama] });
+        return peta;
+      }, new Map<string, (typeof salinan)[number] & { user: string[] }>())
+      .values(),
+  ];
+  const fmtTgl = (d: Date | null) =>
+    d ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' }).format(d) : '—';
+
   return (
     <div>
       <Link
@@ -121,6 +147,12 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
         </div>
         <ReviewActions resultId={result.id} status={result.status} />
       </div>
+
+      <p className="mt-3 text-meta text-tinta-redup">
+        {sebutanVersiNorma(result.normTable)}
+        {salinan.length > 0 &&
+          ` · dikirim ke ${salinan.length} user${salinanBeda.length > 0 ? ' — sebagian melihat versi lain (lihat di bawah)' : ', sama dengan yang dilihat user'}`}
+      </p>
 
       {normaBeda && (
         <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
@@ -160,15 +192,50 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
               disalin, dua layar itu pasti menyimpang suatu hari, dan HRD
               melihat angka berbeda untuk kandidat yang sama tanpa cara
               mengetahui mana yang benar. */}
-          <section className="mt-6">
-            <ProfilHasil
-              tes={{
-                jenis: attempt.testDefinition.type,
-                metodeScoring: attempt.testDefinition.scoringMethod,
-                summary,
-              }}
-            />
-          </section>
+          {salinanBeda.length === 0 ? (
+            <section className="mt-6">
+              <ProfilHasil
+                tes={{
+                  jenis: attempt.testDefinition.type,
+                  metodeScoring: attempt.testDefinition.scoringMethod,
+                  summary,
+                }}
+              />
+            </section>
+          ) : (
+            <section className="mt-6 grid gap-4 xl:grid-cols-2">
+              {salinanBeda.map((x) => (
+                <div key={x.id} className="min-w-0">
+                  <p className="mb-2 text-label font-semibold uppercase tracking-label text-soil">
+                    Dilihat user — {x.user.join(', ')}
+                  </p>
+                  <p className="mb-2 text-meta text-tinta-redup">
+                    {sebutanVersiNorma(x.normTable)} · dikirim {fmtTgl(x.resultLink.lastSentAt ?? x.dibekukanPada)}
+                  </p>
+                  <ProfilHasil
+                    tes={{
+                      jenis: attempt.testDefinition.type,
+                      metodeScoring: attempt.testDefinition.scoringMethod,
+                      summary: x.summary ?? {},
+                    }}
+                  />
+                </div>
+              ))}
+              <div className="min-w-0">
+                <p className="mb-2 text-label font-semibold uppercase tracking-label text-soil">Sekarang</p>
+                <p className="mb-2 text-meta text-tinta-redup">
+                  {sebutanVersiNorma(result.normTable)} · dihitung {fmtTgl(result.calculatedAt)}
+                </p>
+                <ProfilHasil
+                  tes={{
+                    jenis: attempt.testDefinition.type,
+                    metodeScoring: attempt.testDefinition.scoringMethod,
+                    summary,
+                  }}
+                />
+              </div>
+            </section>
+          )}
 
           {typeof summary.deskripsiKepribadian === 'string' && (
             <section className="mt-4 rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">

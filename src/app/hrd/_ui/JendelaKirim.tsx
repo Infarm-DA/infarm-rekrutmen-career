@@ -152,6 +152,7 @@ export default function JendelaKirim({
   tutup,
   selesai,
   onAntrean,
+  ulang = false,
 }: {
   /**
    * `PRESCREENING` = lewat aplikasi (tautan /s/), `PRESCREENING_WA` = lewat
@@ -164,7 +165,14 @@ export default function JendelaKirim({
   selesai: (kabar: string, gagal: string[]) => void;
   /** Antrean WhatsApp yang sudah disiapkan — disimpan pemanggilnya. */
   onAntrean: (a: Antrean) => void;
+  /**
+   * Link psikotes BARU untuk sesi yang sudah ada — sesudah "Sesuaikan tes"
+   * (keputusan HRD 21 Oktober 2026). Tidak ada yang diterbitkan di sini; masa
+   * berlakunya tidak ditanyakan karena linknya memakai masa berlaku sesinya.
+   */
+  ulang?: boolean;
 }) {
+  const judul = ulang ? 'Kirim link psikotes BARU' : JUDUL[jenis];
   const [data, setData] = useState<{ kandidat: KandidatKirim[]; lowongan: LowonganKirim[]; namaTes?: string[] } | null>(
     null,
   );
@@ -187,7 +195,7 @@ export default function JendelaKirim({
 
   useEffect(() => {
     let batal = false;
-    void panggil({ action: 'SIAPKAN', jenis, lamaranIds }).then(({ ok, json }) => {
+    void panggil({ action: 'SIAPKAN', jenis, lamaranIds, ulang }).then(({ ok, json }) => {
       if (batal) return;
       if (!ok) {
         setError(String(json.message ?? 'Gagal memuat.'));
@@ -318,6 +326,7 @@ export default function JendelaKirim({
         validForDays: hari,
         perihal: p.perihal,
         isi: p.isi,
+        ulang,
       });
       const email = json.email as { terkirim: boolean; alasan?: string } | null | undefined;
       if (!ok) gagal.push(`${k.nama}: ${String(json.message ?? 'gagal')}`);
@@ -372,6 +381,7 @@ export default function JendelaKirim({
         validForDays: hari,
         perihal: null,
         isi: p.isi,
+        ulang,
       });
       const wa = json.wa as
         | { e164: string; tampil: string; teks: string; teksBerpenanda: string; judul?: string }
@@ -391,7 +401,7 @@ export default function JendelaKirim({
     }
     setMaju(null);
     setSibuk(null);
-    onAntrean({ jenis, tahap: null, judul: JUDUL[jenis], butir });
+    onAntrean({ jenis, tahap: null, judul, butir });
   }
 
   const tanpaEmail = siap.filter((k) => !k.email);
@@ -402,10 +412,10 @@ export default function JendelaKirim({
   return (
     <Modal
       tutup={tutup}
-      label={JUDUL[jenis]}
+      label={judul}
       tinggiTetap
       lebar
-      judul={JUDUL[jenis]}
+      judul={judul}
       keterangan={
         data
           ? `${data.kandidat.length} kandidat · ${lowonganDipakai.length} lowongan · ${
@@ -453,6 +463,15 @@ export default function JendelaKirim({
 
         {data && (
           <>
+            {ulang && (
+              <KotakPeringatan>
+                <p>
+                  <strong>Link lama kandidat ini sudah MATI.</strong> Paket tesnya baru saja disesuaikan,
+                  dan yang berlaku sekarang hanya link baru. Kandidat <strong>harus diberi tahu</strong> —
+                  kirim lewat email atau WhatsApp di bawah. Tes yang sudah selesai dikerjakan tidak hilang.
+                </p>
+              </KotakPeringatan>
+            )}
             {/* Penerima */}
             <section>
               <p className={labelBagian}>Penerima</p>
@@ -558,6 +577,10 @@ export default function JendelaKirim({
                 <p className="max-w-baca text-meta text-tinta-redup">
                   Mode WhatsApp: yang dicatat hanya jam dibuka &amp; judul template — teks pesan dan jawaban
                   kandidat tidak disimpan.
+                </p>
+              ) : ulang ? (
+                <p className="max-w-baca text-meta text-tinta-redup">
+                  Link baru memakai masa berlaku sesinya — tidak ada yang diterbitkan ulang di sini.
                 </p>
               ) : (
               <label className="block">

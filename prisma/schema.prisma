@@ -1422,6 +1422,15 @@ model ResultLink {
   firstAccessAt DateTime? @map("first_access_at")
   lastAccessAt  DateTime? @map("last_access_at")
 
+  /// Sejak kapan hasil PSIKOTES tautan ini DIBEKUKAN (keputusan HRD 21 Oktober
+  /// 2026). NULL = tautan lama yang belum dipindah lewat
+  /// `npm run bekukan:hasil-terkirim`: halaman user membacanya seperti dulu
+  /// (hasil terkini). Terisi = halaman user hanya membaca `hasil_terkirim` —
+  /// salinan yang dibekukan saat dikirim — dan norma baru tidak mengubahnya
+  /// kecuali HRD memilih "perbarui juga hasil yang sudah dikirim".
+  dibekukanPada DateTime?       @map("dibekukan_pada")
+  hasilTerkirim HasilTerkirim[]
+
   createdById String?  @map("created_by_id")
   createdBy   HrdUser? @relation("ResultLinkDibuat", fields: [createdById], references: [id], onDelete: SetNull)
 
@@ -1965,6 +1974,8 @@ model TestResult {
   scores        TestResultScore[]
   contributions ResultScoreContribution[]
   reviewLogs    ReviewLog[]
+  /// Salinan yang dibekukan saat hasil ini dikirim ke user (21 Oktober 2026).
+  terkirim      HasilTerkirim[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -2082,8 +2093,10 @@ model NormTable {
   /// dengan berkas di prisma/data/ tanpa membandingkan baris satu per satu.
   sidik        String?
 
-  bands   NormBand[]
-  results TestResult[]
+  bands    NormBand[]
+  results  TestResult[]
+  /// Salinan hasil yang dibekukan saat dikirim ke user, dengan norma ini.
+  terkirim HasilTerkirim[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -2774,4 +2787,53 @@ model GambarSoalCfit {
 
   @@index([testDefinitionId, itemNumber, createdAt])
   @@map("gambar_soal_cfit")
+}
+
+/// Hasil psikotes yang DIBEKUKAN saat dikirim ke user departemen (keputusan HRD
+/// 21 Oktober 2026).
+///
+/// Menyimpang dari "halaman user membaca hasil terkini" (4 September 2026), dan
+/// yang membatalkannya norma berversi: sejak norma bisa diubah dari layar dan
+/// hasil lama bisa dihitung ulang, "hasil terkini" bisa berarti angka yang
+/// BERBEDA dari yang sudah dibacakan ke user — tanpa satu pun tanda di halaman
+/// itu. Satu baris = satu hasil, satu tautan; isinya salinan `test_results`
+/// saat suratnya berangkat.
+///
+/// Yang mengubah baris ini cuma tiga: pengiriman (menyisipkan yang BELUM ada,
+/// yang sudah ada dibiarkan), hitung ulang norma dengan pilihan "perbarui juga
+/// hasil yang sudah dikirim", dan skrip pemindahan `bekukan:hasil-terkirim`.
+model HasilTerkirim {
+  id String @id @default(cuid())
+
+  resultLinkId String     @map("result_link_id")
+  resultLink   ResultLink @relation(fields: [resultLinkId], references: [id], onDelete: Cascade)
+
+  /// CASCADE, bukan RESTRICT: hasil hanya hilang kalau sesinya dihapus
+  /// (reset kandidat, simulasi), dan kaskade sesi menghapus tautan hasilnya
+  /// bersamaan — RESTRICT di sini membuat penghapusan itu gagal.
+  testResultId String     @map("test_result_id")
+  testResult   TestResult @relation(fields: [testResultId], references: [id], onDelete: Cascade)
+
+  summary  Json? @db.JsonB
+  warnings Json? @db.JsonB
+
+  normTableId String?    @map("norm_table_id")
+  normTable   NormTable? @relation(fields: [normTableId], references: [id], onDelete: Restrict)
+
+  formulaVersion String    @map("formula_version")
+  calculationRun Int       @map("calculation_run")
+  calculatedAt   DateTime? @map("calculated_at")
+
+  /// KIRIM | HITUNG_ULANG | PINDAHAN — teks, bukan enum: nilai baru tidak
+  /// menuntut migrasi, dan tidak ada layar yang bercabang padanya selain
+  /// keterangan.
+  sumber String
+
+  dibekukanPada    DateTime  @default(now()) @map("dibekukan_pada")
+  diperbaruiPada   DateTime? @map("diperbarui_pada")
+  diperbaruiOlehId String?   @map("diperbarui_oleh_id")
+
+  @@unique([resultLinkId, testResultId])
+  @@index([testResultId])
+  @@map("hasil_terkirim")
 }

@@ -16,6 +16,7 @@ import KonfirmasiKirim, { type PenerimaSurat } from '../_ui/KonfirmasiKirim';
 import KirimHasilMassal from '../_ui/KirimHasilMassal';
 import PindahLolosCv, { type KandidatPindah } from '../_ui/PindahLolosCv';
 import JendelaKirim, { AntreanWa, type Antrean } from '../_ui/JendelaKirim';
+import JendelaSesuaikanTes from '../_ui/JendelaSesuaikanTes';
 import JendelaTidakLolos, { JendelaCadangan, JendelaMundur } from '../_ui/JendelaKeluar';
 import CatatKeputusanWa from '../_ui/CatatKeputusanWa';
 import { useTahanKeluar } from '../_ui/useTahanKeluar';
@@ -42,7 +43,13 @@ import {
   PENANDA_LINK,
   PERIHAL_UNDANGAN_TES,
 } from '@/lib/naskah-undangan';
-import { POSISI_BELUM_DIPETAKAN, sebutanLowongan, sebutanPosisi } from '@/lib/lowongan';
+import {
+  POSISI_BELUM_DIPETAKAN,
+  sebutanLowongan,
+  sebutanPosisi,
+  tandaLowonganTutup,
+  type StatusLowongan,
+} from '@/lib/lowongan';
 import { SuntingLamaran } from './SuntingLamaran';
 import { LABEL_SUMBER, sebutanSumber, type SumberLamaran } from '@/lib/sumber-lamaran';
 import { sebutanTesHrd } from '@/lib/nama-tes';
@@ -237,6 +244,8 @@ export type LowonganPilihan = {
   jabatan: string | null;
   posisi: string | null;
   isActive: boolean;
+  /** `statusLowongan()` saat halaman disusun — dasar lencana "lowongan ditutup". */
+  status: StatusLowongan;
   naskah: string | null;
   forms: string[];
   ujian: string[];
@@ -1434,10 +1443,9 @@ export default function LamaranList({
       tambah('SESUAIKAN_TES', false, (kelas) => (
         <button
           onClick={() => sesuaikanTes(it)}
-          disabled={busy === `tes-${it.id}`}
           className={kelas}
         >
-          {busy === `tes-${it.id}` ? 'Menyesuaikan…' : 'Sesuaikan tes'}
+          Sesuaikan tes
         </button>
       ));
     }
@@ -1901,6 +1909,14 @@ export default function LamaranList({
   const [kirimFor, setKirimFor] = useState<{
     jenis: 'PRESCREENING' | 'PSIKOTES' | 'PRESCREENING_WA';
     ids: string[];
+    /** Link psikotes BARU untuk sesi yang sudah ada — sesudah "Sesuaikan tes". */
+    ulang?: { nama: string };
+  } | null>(null);
+  /** Jendela "Sesuaikan tes" (21 Oktober 2026) — menerbitkan link baru. */
+  const [sesuaikanFor, setSesuaikanFor] = useState<{
+    lamaranId: string;
+    sesiId: string;
+    nama: string;
   } | null>(null);
   /** Pop-up "Catat keputusan" prescreening WhatsApp (20 Oktober 2026, siang). */
   const [catatWaFor, setCatatWaFor] = useState<LamaranItem | null>(null);
@@ -2086,44 +2102,23 @@ export default function LamaranList({
   }
 
   /**
-   * Menyesuaikan tes sesi dengan paket lowongannya.
+   * Menyesuaikan tes sesi dengan paket lowongannya — lewat JENDELA, bukan
+   * langsung (keputusan HRD 21 Oktober 2026).
    *
-   * Dipakai setelah lowongan dibetulkan lewat "Ubah data": paket tes dibekukan
-   * saat link dibuat, jadi membetulkan lowongannya saja tidak mengubah tes yang
-   * akan dikerjakan kandidat — dan tidak ada satu pun tanda bahwa keduanya
-   * berselisih.
+   * Sejak keputusan itu penyesuaian menerbitkan LINK BARU dan mematikan yang
+   * lama, jadi jendelanya menyebut apa yang berubah dan menuntut HRD menyatakan
+   * akan memberi tahu kandidat. Sesudah berhasil, jendela kirim bersama terbuka
+   * untuk link barunya (`ulang`).
    */
-  async function sesuaikanTes(it: LamaranItem) {
+  function sesuaikanTes(it: LamaranItem) {
     if (!it.testSessionId) return;
-    setBusy(`tes-${it.id}`);
     setError(null);
     setNotice(null);
-
-    const res = await fetch(`/api/hrd/sessions/${it.testSessionId}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'SESUAIKAN_TES' }),
+    setSesuaikanFor({
+      lamaranId: it.id,
+      sesiId: it.testSessionId,
+      nama: it.applicantName ?? it.applicantEmail,
     });
-    const json = await res.json().catch(() => ({}));
-    setBusy(null);
-
-    if (!res.ok) {
-      setError(json.message ?? 'Gagal menyesuaikan tesnya.');
-      return;
-    }
-    if (json.sudahCocok) {
-      setNotice('Paket tesnya sudah sesuai dengan lowongan orang ini — tidak ada yang diubah.');
-    } else {
-      const bagian = [
-        json.ditambah?.length ? `ditambahkan ${json.ditambah.join(', ')}` : null,
-        json.dibuang?.length ? `dikeluarkan ${json.dibuang.join(', ')}` : null,
-      ].filter(Boolean);
-      setNotice(
-        `Tes disesuaikan dengan lowongannya: ${bagian.join('; ')}. Tautannya tidak berubah — ` +
-          'kirim ulang undangannya kalau daftar tes yang sudah diterima kandidat perlu diperbarui.',
-      );
-    }
-    router.refresh();
   }
 
   async function bukaJendelaLink(it: LamaranItem) {
@@ -3654,6 +3649,18 @@ export default function LamaranList({
                 ) : (
                   <span className="text-zinc-400">—</span>
                 )}
+                {/* Keputusan HRD 21 Oktober 2026: lowongan yang ditutup tidak
+                    menghentikan proses kandidatnya, tapi barisnya DITANDAI di
+                    tab mana pun — yang menjadwalkan interview atau mengirim
+                    penawaran perlu tahu lowongannya sudah tidak menerima orang. */}
+                {(() => {
+                  const tanda = lowonganTerpetakan ? tandaLowonganTutup(lowonganTerpetakan.status) : null;
+                  return tanda ? (
+                    <span className="mt-1 block">
+                      <Lencana nada={tanda.nada}>{tanda.teks}</Lencana>
+                    </span>
+                  ) : null;
+                })()}
               </td>
 
               <td className={`${KELAS_TABEL.sel} whitespace-nowrap text-tinta`}>
@@ -4762,11 +4769,44 @@ export default function LamaranList({
       )}
 
       {/* ------------------- Jendela kirim prescreening / link psikotes */}
+      {sesuaikanFor && (
+        <JendelaSesuaikanTes
+          sesiId={sesuaikanFor.sesiId}
+          nama={sesuaikanFor.nama}
+          tutup={() => setSesuaikanFor(null)}
+          berhasil={(hasil) => {
+            const bagian = [
+              hasil.ditambah.length ? `ditambahkan ${hasil.ditambah.join(', ')}` : null,
+              hasil.dibuang.length ? `dikeluarkan ${hasil.dibuang.join(', ')}` : null,
+            ].filter(Boolean);
+            setNotice(
+              `Tes ${sesuaikanFor.nama} disesuaikan (${bagian.join('; ')}) dan LINK BARU diterbitkan — ` +
+                'link lamanya sudah tidak berlaku. Kirim link barunya ke kandidat.',
+            );
+            setKirimFor({ jenis: 'PSIKOTES', ids: [sesuaikanFor.lamaranId], ulang: { nama: sesuaikanFor.nama } });
+            setSesuaikanFor(null);
+            router.refresh();
+          }}
+        />
+      )}
+
       {kirimFor && (
         <JendelaKirim
           jenis={kirimFor.jenis}
           lamaranIds={kirimFor.ids}
-          tutup={() => setKirimFor(null)}
+          ulang={kirimFor.ulang !== undefined}
+          tutup={() => {
+            // Jendela link baru ditutup tanpa mengirim: kandidatnya memegang
+            // link yang sudah mati — dikatakan, tidak didiamkan.
+            if (kirimFor.ulang) {
+              setNotice(null);
+              setError(
+                `Link baru ${kirimFor.ulang.nama} BELUM dikirim, dan link lamanya sudah mati. ` +
+                  'Kirim lewat "Lihat link tes" di barisnya, atau sesuaikan lagi nanti.',
+              );
+            }
+            setKirimFor(null);
+          }}
           selesai={(kabar, gagal) => {
             setKirimFor(null);
             setPilih([]);

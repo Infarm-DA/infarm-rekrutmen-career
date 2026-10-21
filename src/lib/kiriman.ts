@@ -342,6 +342,14 @@ const selectKirimanAntrean = {
 } satisfies Prisma.KirimanKandidatSelect;
 
 /**
+ * Penanda `kiriman_kandidat.tahap` untuk kiriman link psikotes BARU sesudah
+ * paket satu kandidat disesuaikan (keputusan HRD 21 Oktober 2026). Kolom
+ * `tahap` dipakai karena jenis kirimannya tetap PSIKOTES — template dan
+ * pemeriksanya sama persis — dan tidak ada kolom baru yang perlu dimigrasi.
+ */
+export const TAHAP_LINK_BARU = 'LINK_BARU';
+
+/**
  * Masih layak dibuka atau tidak. Tautan yang sudah mati, sudah dibuka
  * kandidatnya, atau sudah dijawab tidak ditawarkan lagi: mengirim tautan mati
  * lebih buruk daripada tidak mengirim apa pun, dan tautan yang sudah dibuka
@@ -350,6 +358,7 @@ const selectKirimanAntrean = {
 async function masihLayak(k: {
   applicationId: string;
   jenis: JenisKirimanDb;
+  tahap: string | null;
   testSessionId: string | null;
   screeningId: string | null;
 }): Promise<{ tokenId: string | null; sesiId: string | null } | null> {
@@ -383,7 +392,19 @@ async function masihLayak(k: {
       where: { id: k.testSessionId },
       select: { tokenId: true, status: true, expiresAt: true },
     });
-    if (!sesi || sesi.status !== SessionStatus.PENDING || sesi.expiresAt <= sekarang) return null;
+    if (!sesi || sesi.expiresAt <= sekarang) return null;
+    /**
+     * Link BARU sesudah paket tes disesuaikan (21 Oktober 2026): kandidatnya
+     * mungkin sudah membuka link LAMA dan mulai mengerjakan — justru dia yang
+     * paling perlu menerima link barunya. Jadi butir bertanda `LINK_BARU`
+     * tetap ditawarkan selama sesinya belum selesai/dibatalkan; butir biasa
+     * tetap hanya selagi belum dibuka (sampai lewat jalan lain).
+     */
+    const statusLayak: SessionStatus[] =
+      k.tahap === TAHAP_LINK_BARU
+        ? [SessionStatus.PENDING, SessionStatus.PROFILE_COMPLETED, SessionStatus.IN_PROGRESS]
+        : [SessionStatus.PENDING];
+    if (!statusLayak.includes(sesi.status)) return null;
     return { tokenId: sesi.tokenId, sesiId: k.testSessionId };
   }
   if (k.jenis === JenisKirimanDb.PRESCREENING) {

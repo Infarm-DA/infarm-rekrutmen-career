@@ -28,6 +28,7 @@ import {
   rapikanJabatan,
   sebutanPosisi,
   statusLowongan,
+  tandaLowonganTutup,
   susunPaket,
   tanggalWib,
   type StatusLowongan,
@@ -91,6 +92,20 @@ sama('pukul 23.00 WIB tanggal 20 masih tanggal 20', tanggalWib(wib('2026-08-20',
 // tanggal 20 — sama saja. Tapi pukul 05.00 WIB tanggal 20 = pukul 22.00 UTC
 // tanggal 19. Membaca jam UTC apa adanya menggeser harinya mundur satu.
 sama('pukul 05.00 WIB tanggal 20 BUKAN tanggal 19', tanggalWib(wib('2026-08-20', 5)), '2026-08-20');
+
+// ------------------------------------------------------------
+console.log('\nLencana di baris kandidat (21 Oktober 2026):');
+
+sama('ditutup HRD -> "lowongan ditutup", netral', tandaLowonganTutup('DITUTUP'), {
+  teks: 'lowongan ditutup',
+  nada: 'netral',
+});
+sama('lewat tanggal tutup -> amber, belum diputuskan siapa pun', tandaLowonganTutup('LEWAT_TANGGAL'), {
+  teks: 'lewat tanggal tutup',
+  nada: 'amber',
+});
+sama('dibuka -> tanpa lencana', tandaLowonganTutup('BUKA'), null);
+sama('belum dibuka -> tanpa lencana', tandaLowonganTutup('BELUM_BUKA'), null);
 
 // ------------------------------------------------------------
 console.log('\nMasa buka:');

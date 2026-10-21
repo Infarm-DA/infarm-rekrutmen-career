@@ -1,9 +1,14 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getApiAdminUser } from '@/lib/guards';
-import { KODE_NORMA, bacaBerkasNorma, type IsiNorma } from '@/lib/norma';
+import { KODE_NORMA, bacaBerkasNorma, bacaRentangHitungUlang, type IsiNorma } from '@/lib/norma';
 import { NormaError, bacaNormaAktif, simpanVersiNorma } from '@/lib/norma-simpan';
-import { hitungUlangBatch } from '@/lib/hitung-ulang';
+import {
+  HitungUlangError,
+  hitungUlangBatch,
+  mulaiHitungUlang,
+  pratinjauHitungUlang,
+} from '@/lib/hitung-ulang';
 
 /**
  * Psikotes → Norma (Tahap H5). HANYA ADMIN — peran dibaca dari database lewat
@@ -13,8 +18,16 @@ import { hitungUlangBatch } from '@/lib/hitung-ulang';
  *                berkasnya sendiri — server MEMBACA ULANG, tidak menerima hasil
  *                bacaan browser). Pemeriksanya `periksaNorma()`, sama dengan
  *                importer dan layar.
- *   HITUNG_ULANG satu putaran hitung ulang massal (bertahap, bisa dilanjutkan).
+ *   PRATINJAU_HITUNG_ULANG  baca saja — berapa hasil di RENTANG tanggal selesai
+ *                dikerjakan, dari versi mana, berapa yang sudah dikirim ke user
+ *                dan ke siapa (keputusan HRD 21 Oktober 2026)
+ *   MULAI_HITUNG_ULANG  mencatat satu jalan (siapa, kapan, versi asal → baru,
+ *                rentang, pilihan "perbarui juga yang sudah dikirim") SEBELUM
+ *                satu hasil pun dihitung
+ *   HITUNG_ULANG satu putaran jalan itu (bertahap, bisa dilanjutkan). Rentang &
+ *                pilihannya dibaca dari catatan jalannya, bukan dari browser.
  */
+const tanggal = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const angka = z.number().finite();
 const isiSchema: z.ZodType<IsiNorma> = z.union([
   z.object({
@@ -67,8 +80,24 @@ const bodySchema = z.discriminatedUnion('aksi', [
     hitungUlang: z.boolean(),
   }),
   z.object({
+    aksi: z.literal('PRATINJAU_HITUNG_ULANG'),
+    kode: z.enum(KODE_NORMA),
+    dari: tanggal,
+    sampai: tanggal,
+    /** Dari jendela simpan: versi baru belum ada, jadi semua hasil berumus ini ikut. */
+    sebelumSimpan: z.boolean().optional(),
+  }),
+  z.object({
+    aksi: z.literal('MULAI_HITUNG_ULANG'),
+    kode: z.enum(KODE_NORMA),
+    dari: tanggal,
+    sampai: tanggal,
+    perbaruiTerkirim: z.boolean(),
+  }),
+  z.object({
     aksi: z.literal('HITUNG_ULANG'),
     kode: z.enum(KODE_NORMA),
+    jalanId: z.string().min(1).max(60),
     setelahId: z.string().nullable(),
   }),
 ]);
@@ -83,10 +112,33 @@ export async function POST(req: Request) {
   if (!parsed.success) return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
   const body = parsed.data;
 
-  if (body.aksi === 'HITUNG_ULANG') {
-    const hasil = await hitungUlangBatch(body.kode, admin.id, body.setelahId);
-    return NextResponse.json({ ok: true, ...hasil });
+  try {
+    if (body.aksi === 'PRATINJAU_HITUNG_ULANG') {
+      const rentang = bacaRentangHitungUlang(body.dari, body.sampai);
+      if (!rentang.ok) return NextResponse.json({ message: rentang.alasan }, { status: 400 });
+      return NextResponse.json({ ok: true, ...(await pratinjauHitungUlang(body.kode, rentang, body.sebelumSimpan === true)) });
+    }
+    if (body.aksi === 'MULAI_HITUNG_ULANG') {
+      const jalan = await mulaiHitungUlang({
+        kode: body.kode,
+        dari: body.dari,
+        sampai: body.sampai,
+        perbaruiTerkirim: body.perbaruiTerkirim,
+        olehId: admin.id,
+      });
+      return NextResponse.json({ ok: true, jalanId: jalan.id, sasaran: jalan.sasaran });
+    }
+    if (body.aksi === 'HITUNG_ULANG') {
+      const hasil = await hitungUlangBatch(body.kode, admin.id, body.jalanId, body.setelahId);
+      return NextResponse.json({ ok: true, ...hasil });
+    }
+  } catch (e) {
+    if (e instanceof HitungUlangError) {
+      return NextResponse.json({ message: e.message }, { status: e.status });
+    }
+    throw e;
   }
+  if (body.aksi !== 'SIMPAN') return NextResponse.json({ message: 'Tindakan tidak dikenal.' }, { status: 400 });
 
   let isi: IsiNorma | null = null;
   if (body.asal === 'UNGGAH') {

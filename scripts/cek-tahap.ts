@@ -28,6 +28,7 @@ import {
   tujuanSetelahLolosCv,
   perjalananLowongan,
   memakaiPrescreening,
+  masihBerjalan,
   KEADAAN_BERCHIP,
   TAB_BERCHIP,
   type PaketTahap,
@@ -1414,6 +1415,23 @@ console.log('\nSatu lamaran hanya masuk satu tab:');
     [...new Set(tanpaChip.map((l) => `${tahapLamaran(l, SEKARANG_S)}:${keadaanBaris(l, SEKARANG_S)}`))].join(',') || '(tidak ada)',
     '(tidak ada)',
   );
+
+  /**
+   * "N kandidat masih berjalan" (lowongan ditutup, 21 Oktober 2026) memakai
+   * `masihBerjalan()` — WAJIB sama dengan keadaan baris yang bukan TERTUTUP,
+   * supaya angka di kartu lowongan tidak berselisih dengan isi tab.
+   */
+  const berselisih = semua.filter(
+    (l) => masihBerjalan(tahapLamaran(l, SEKARANG_S)) !== (keadaanBaris(l, SEKARANG_S) !== 'TERTUTUP'),
+  );
+  sesuai(
+    'masihBerjalan() sepakat dengan keadaanBaris() !== TERTUTUP untuk seluruh bentuk lamaran',
+    [...new Set(berselisih.map((l) => tahapLamaran(l, SEKARANG_S)))].join(',') || '(tidak ada)',
+    '(tidak ada)',
+  );
+  sesuai('Bergabung tidak dihitung berjalan', masihBerjalan('BERGABUNG'), false);
+  sesuai('Cadangan tidak dihitung berjalan', masihBerjalan('CADANGAN'), false);
+  sesuai('Inbox dihitung berjalan', masihBerjalan('BELUM_SCREENING'), true);
 }
 
 // ============================================================

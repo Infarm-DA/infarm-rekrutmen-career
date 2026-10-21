@@ -4,7 +4,12 @@ import { buildCandidateLink, issueCandidateToken } from './candidate-token';
 import { isAttemptFinished } from './candidate-session';
 import { belumMenyentuhLinkTes } from './attempt-status';
 import { uidInterview } from './kalender';
-import { periksaAlasanBuka, periksaBukaKembali, periksaTanggalBuka } from './sesi-buka';
+import {
+  periksaAlasanBuka,
+  periksaBukaKembali,
+  periksaTanggalBuka,
+  rencanaSesuaikanTes,
+} from './sesi-buka';
 import { paketLowongan } from './posisi';
 import { DURASI_SIMULASI_DETIK } from './simulasi-soal';
 
@@ -758,18 +763,14 @@ export async function setJadwalInterview(args: {
 
 /**
  * Menyesuaikan tes pada sesi yang sudah ada dengan paket lowongannya
- * (7 September 2026).
+ * (7 September 2026; diubah 21 Oktober 2026).
  *
  * ## Kenapa perlu
  *
  * Paket tes dibekukan sebagai `test_attempts` saat link dibuat — dan itu memang
  * benar: kandidat yang sudah mulai mengerjakan tidak boleh tiba-tiba menemukan
- * daftar tes yang berbeda. Tapi ada satu keadaan yang tidak terlayani: HRD
- * memetakan lowongan yang KELIRU, linknya terlanjur dibuat, lalu lowongannya
- * dibetulkan lewat "Ubah data". Sesudah itu tesnya tetap milik lowongan lama,
- * dan tidak ada satu pun jalan membetulkannya — "Buat link tes" menolak karena
- * orangnya sudah punya sesi, dan "Terbitkan link baru" cuma mengganti tautannya
- * tanpa menyentuh daftar tesnya.
+ * daftar tes yang berbeda. Tapi ada keadaan yang tidak terlayani: HRD memetakan
+ * lowongan yang KELIRU (atau paket lowongannya diubah) sesudah linknya terbit.
  *
  * Terjadi sungguhan: satu kandidat dipetakan ke Data Analyst Internship
  * (PAPI, DISC, BELBIN), lowongannya dibetulkan jadi Freelance Telemarketing
@@ -778,25 +779,45 @@ export async function setJadwalInterview(args: {
  *
  * ## Yang dijaga
  *
- * **TAUTANNYA TIDAK BERUBAH.** Tidak ada token baru, jadi kandidat yang sudah
- * memegang linknya tetap memakainya.
+ * **LINK BARU DITERBITKAN** (keputusan HRD 21 Oktober 2026 — membatalkan
+ * "tautannya tidak berubah" dari 7 September 2026). Paket satu kandidat yang
+ * berubah sesudah linknya terbit adalah perubahan yang harus SAMPAI ke orangnya;
+ * link yang diam-diam berganti isi membuat kandidat menemukan tes yang tidak
+ * pernah diberitahukan kepadanya. Link lama mati di transaksi yang SAMA dengan
+ * perubahan tesnya — tidak pernah ada saat link lama membuka paket baru. HRD
+ * wajib memberi tahu kandidat, dan jendelanya menawarkan pengiriman lewat
+ * jendela kirim bersama (`PSIKOTES_ULANG`).
  *
  * **Tes yang SUDAH DISENTUH tidak pernah dibuang.** Kalau paket barunya tidak
- * memuat tes yang sudah dikerjakan, fungsi ini MENOLAK seluruhnya — bukan
- * membuang sebagian. Pengerjaan orang bukan sesuatu yang boleh hilang sebagai
- * efek samping membetulkan pemetaan, dan sesi yang separuh disesuaikan lebih
- * buruk daripada sesi yang jelas-jelas keliru: yang kedua masih kelihatan.
+ * memuat tes yang sudah dikerjakan, fungsi ini MENOLAK seluruhnya — aturannya
+ * `rencanaSesuaikanTes()` di `sesi-buka.ts`, murni, diuji `cek:sesi`.
  *
- * Yang boleh dibuang hanya `NOT_STARTED` — barisnya belum punya jawaban sama
- * sekali, jadi tidak ada yang hilang bersamanya.
+ * **Dua HRD**: sidik link (`sidikLink()`) yang dibaca jendela pratinjau dikirim
+ * balik; kalau linknya sudah diganti orang lain sejak itu, ditolak sebelum apa pun
+ * ditulis. Bukan `tokenVersion` — kolom itu versi FORMAT token, bukan penghitung.
  */
-export async function sesuaikanTesDenganLowongan(sessionId: string) {
+/**
+ * Sidik pendek link yang sedang berlaku — dua belas huruf awal SHA-256 tanda
+ * tangannya. Cukup untuk tahu "linknya sudah diganti sejak jendela dibuka",
+ * dan tidak cukup untuk menyusun link apa pun (tanda tangannya butuh kunci env).
+ */
+export function sidikLink(tokenHash: string): string {
+  return tokenHash.slice(0, 12);
+}
+
+export async function bacaSesuaikanTes(sessionId: string) {
   const session = await prisma.testSession.findUnique({
     where: { id: sessionId },
     select: {
+      status: true,
+      expiresAt: true,
+      candidateId: true,
+      tokenId: true,
+      tokenHash: true,
       positionId: true,
       position: { select: { name: true } },
       attempts: {
+        orderBy: { sequence: 'asc' },
         select: {
           id: true,
           status: true,
@@ -806,6 +827,14 @@ export async function sesuaikanTesDenganLowongan(sessionId: string) {
     },
   });
   if (!session) throw new SessionActionError('Sesi tidak ditemukan.');
+  if (session.status === SessionStatus.CANCELLED) {
+    throw new SessionActionError('Sesi ini dibatalkan. Aktifkan kembali dulu sebelum menyesuaikan tesnya.');
+  }
+  if (session.status === SessionStatus.EXPIRED || session.expiresAt.getTime() <= Date.now()) {
+    throw new SessionActionError(
+      'Masa berlaku link ini sudah lewat. Buka kembali sesinya dulu (tab Psikotes), baru sesuaikan tesnya.',
+    );
+  }
   if (!session.positionId) {
     throw new SessionActionError(
       'Sesi ini belum terhubung ke lowongan mana pun, jadi paket tesnya tidak bisa dibaca. Tetapkan lowongannya dulu lewat “Ubah data” pada lamarannya.',
@@ -820,28 +849,44 @@ export async function sesuaikanTesDenganLowongan(sessionId: string) {
     );
   }
 
-  const kodePaket = paket.map((t) => t.kode);
-  const kodeSekarang = session.attempts.map((a) => a.testDefinition.code);
+  const rencana = rencanaSesuaikanTes(
+    session.attempts.map((a) => ({
+      kode: a.testDefinition.code,
+      nama: a.testDefinition.name,
+      status: a.status,
+    })),
+    paket.map((t) => ({ kode: t.kode, nama: t.nama })),
+  );
+  return { session, paket, rencana, lowongan: session.position?.name ?? '—' };
+}
 
-  const dibuang = session.attempts.filter((a) => !kodePaket.includes(a.testDefinition.code));
-  const tertahan = dibuang.filter((a) => a.status !== AttemptStatus.NOT_STARTED);
-  if (tertahan.length > 0) {
+export async function sesuaikanTesDenganLowongan(
+  sessionId: string,
+  opsi: { sidik?: string } = {},
+) {
+  const { session, paket, rencana } = await bacaSesuaikanTes(sessionId);
+
+  if (opsi.sidik !== undefined && opsi.sidik !== sidikLink(session.tokenHash)) {
     throw new SessionActionError(
-      `Tidak bisa disesuaikan: ${tertahan
-        .map((a) => a.testDefinition.name)
-        .join(', ')} sudah dikerjakan kandidat, sementara paket lowongan yang baru tidak memuatnya. ` +
+      'Link kandidat ini sudah diganti orang lain sejak jendela ini dibuka. Tutup jendelanya dan buka lagi.',
+    );
+  }
+  if (rencana.tertahan.length > 0) {
+    throw new SessionActionError(
+      `Tidak bisa disesuaikan: ${rencana.tertahan.join(', ')} sudah dikerjakan kandidat, sementara paket lowongan yang baru tidak memuatnya. ` +
         'Kalau memang harus diganti, buat sesi baru — hasil yang sudah ada tetap tersimpan.',
     );
   }
-
-  const ditambah = paket.filter((t) => !kodeSekarang.includes(t.kode));
-
-  if (dibuang.length === 0 && ditambah.length === 0) {
-    return { ditambah: [] as string[], dibuang: [] as string[], sudahCocok: true };
+  if (rencana.sudahCocok) {
+    return { ditambah: [] as string[], dibuang: [] as string[], sudahCocok: true, link: null };
   }
 
+  const kodePaket = paket.map((t) => t.kode);
+  const kodeDibuang = new Set(rencana.dibuang.map((t) => t.kode));
+  const dibuang = session.attempts.filter((a) => kodeDibuang.has(a.testDefinition.code));
+
   const defs = await prisma.testDefinition.findMany({
-    where: { code: { in: ditambah.map((t) => t.kode) }, isActive: true },
+    where: { code: { in: rencana.ditambah.map((t) => t.kode) }, isActive: true },
     select: { id: true, code: true, durationSeconds: true },
   });
 
@@ -853,13 +898,23 @@ export async function sesuaikanTesDenganLowongan(sessionId: string) {
    * membuat dua baris baru bernomor sama juga. Jadi seluruh baris dipindahkan
    * dulu ke rentang sementara yang pasti kosong (1000+), baru diturunkan ke
    * nomor akhirnya.
-   *
-   * Rentang sementara dipilih jauh di atas jumlah tes yang mungkin — satu sesi
-   * tidak akan pernah punya seribu tes.
    */
   const SEMENTARA = 1000;
+  const token = issueCandidateToken();
 
   await prisma.$transaction(async (tx) => {
+    // Pengaman dua HRD di dalam transaksi: yang menang adalah yang pertama
+    // menulis token. Yang kedua tidak menemukan versi yang dibacanya.
+    const kunci = await tx.testSession.updateMany({
+      where: { id: sessionId, tokenId: session.tokenId },
+      data: { tokenId: token.tokenId, tokenHash: token.tokenHash, tokenVersion: token.tokenVersion },
+    });
+    if (kunci.count === 0) {
+      throw new SessionActionError(
+        'Link kandidat ini baru saja diganti orang lain. Tutup jendelanya dan buka lagi.',
+      );
+    }
+
     if (dibuang.length > 0) {
       await tx.testAttempt.deleteMany({ where: { id: { in: dibuang.map((a) => a.id) } } });
     }
@@ -883,15 +938,12 @@ export async function sesuaikanTesDenganLowongan(sessionId: string) {
     }
 
     /**
-     * Nomor urut disusun MENGIKUTI paket lowongannya.
-     *
-     * Kalau yang baru sekadar ditempel di ekor, urutan tes yang dilihat
-     * kandidat berbeda dari urutan yang disusun HRD di halaman Pemetaan — dan
-     * urutan itu bagian dari keputusannya.
+     * Nomor urut disusun MENGIKUTI paket lowongannya — urutan tes bagian dari
+     * keputusan HRD di halaman Rincian lowongan.
      */
     const tersisa = await tx.testAttempt.findMany({
       where: { testSessionId: sessionId },
-      select: { id: true, testDefinition: { select: { code: true } } },
+      select: { id: true, status: true, testDefinition: { select: { code: true } } },
     });
     for (const a of tersisa) {
       await tx.testAttempt.update({
@@ -899,11 +951,33 @@ export async function sesuaikanTesDenganLowongan(sessionId: string) {
         data: { sequence: kodePaket.indexOf(a.testDefinition.code) + 1 },
       });
     }
+
+    /**
+     * Status sesi dihitung ulang dari tesnya. Sesi yang sudah COMPLETED lalu
+     * mendapat tes baru harus terbuka lagi — kalau tetap COMPLETED, link barunya
+     * menolak kandidat tepat di tes yang baru ditambahkan.
+     */
+    const semuaSelesai = tersisa.length > 0 && tersisa.every((a) => isAttemptFinished(a.status));
+    const adaDisentuh = tersisa.some((a) => a.status !== AttemptStatus.NOT_STARTED);
+    await tx.testSession.update({
+      where: { id: sessionId },
+      data: semuaSelesai
+        ? { status: SessionStatus.COMPLETED }
+        : {
+            status: adaDisentuh
+              ? SessionStatus.IN_PROGRESS
+              : session.candidateId
+                ? SessionStatus.PROFILE_COMPLETED
+                : SessionStatus.PENDING,
+            completedAt: null,
+          },
+    });
   });
 
   return {
-    ditambah: ditambah.map((t) => t.nama),
-    dibuang: dibuang.map((a) => a.testDefinition.name),
+    ditambah: rencana.ditambah.map((t) => t.nama),
+    dibuang: rencana.dibuang.map((t) => t.nama),
     sudahCocok: false,
+    link: buildCandidateLink(token.publicToken),
   };
 }

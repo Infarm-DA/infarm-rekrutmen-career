@@ -190,3 +190,59 @@ export function periksaAlasanBuka(alasan: string): string | null {
   }
   return null;
 }
+
+// ============================================================
+// MENYESUAIKAN PAKET TES SATU KANDIDAT (keputusan HRD 21 Oktober 2026)
+// ============================================================
+
+/** Satu tes di sesi kandidat, sebagaimana yang dibaca aturan penyesuaian. */
+export type TesSesi = { kode: string; nama: string; status: AttemptStatus };
+/** Satu tes di paket lowongan (yang aktif saja). */
+export type TesPaket = { kode: string; nama: string };
+
+export type RencanaSesuaikan = {
+  /** Tes di paket yang belum ada di sesi — dibuat baru. */
+  ditambah: TesPaket[];
+  /** Tes di sesi yang tidak ada di paket DAN belum disentuh — dibuang. */
+  dibuang: TesPaket[];
+  /** Tes yang tetap. `disentuh` = sudah dimulai/dikerjakan; tidak pernah hilang. */
+  tetap: (TesPaket & { disentuh: boolean })[];
+  /**
+   * Tes yang sudah disentuh tapi tidak ada di paket baru. Kalau ada, SELURUH
+   * penyesuaian ditolak — sesi yang separuh disesuaikan lebih buruk daripada
+   * yang jelas-jelas keliru, karena yang kedua masih kelihatan.
+   */
+  tertahan: string[];
+  sudahCocok: boolean;
+};
+
+/**
+ * Selisih antara tes di sesi dan paket lowongannya — MURNI, dipakai pratinjau
+ * jendela "Sesuaikan tes" DAN pelaksananya di `sessions.ts`, diuji `cek:sesi`.
+ *
+ * Sejak 21 Oktober 2026 penyesuaian ini menerbitkan LINK BARU (keputusan HRD),
+ * jadi jendelanya wajib menyebut apa persisnya yang berubah sebelum link lama
+ * dimatikan: yang ditambah, yang dibuang, dan yang tetap — termasuk bahwa tes
+ * yang sudah dikerjakan tidak hilang.
+ */
+export function rencanaSesuaikanTes(sesi: TesSesi[], paket: TesPaket[]): RencanaSesuaikan {
+  const kodePaket = new Set(paket.map((t) => t.kode));
+  const kodeSesi = new Set(sesi.map((t) => t.kode));
+  const disentuh = (t: TesSesi) => t.status !== AttemptStatus.NOT_STARTED;
+
+  const keluar = sesi.filter((t) => !kodePaket.has(t.kode));
+  const tertahan = keluar.filter(disentuh).map((t) => t.nama);
+  const ditambah = paket.filter((t) => !kodeSesi.has(t.kode));
+  const dibuang = keluar.filter((t) => !disentuh(t)).map(({ kode, nama }) => ({ kode, nama }));
+  const tetap = sesi
+    .filter((t) => kodePaket.has(t.kode))
+    .map((t) => ({ kode: t.kode, nama: t.nama, disentuh: disentuh(t) }));
+
+  return {
+    ditambah,
+    dibuang,
+    tetap,
+    tertahan,
+    sudahCocok: ditambah.length === 0 && keluar.length === 0,
+  };
+}

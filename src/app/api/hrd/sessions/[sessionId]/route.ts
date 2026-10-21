@@ -14,6 +14,8 @@ import {
   ringkasBukaKembali,
   setHiringDecision,
   sesuaikanTesDenganLowongan,
+  bacaSesuaikanTes,
+  sidikLink,
   setJadwalInterview,
 } from '@/lib/sessions';
 import { setHasilInterview, setOnboarding, setPenawaran } from '@/lib/pipeline';
@@ -87,9 +89,14 @@ const bodySchema = z.discriminatedUnion('action', [
    * tetap milik lowongan lama — "Buat link tes" menolak karena orangnya sudah
    * punya sesi, dan "Terbitkan link baru" cuma mengganti tautannya.
    *
-   * Tautannya TIDAK berubah, dan tes yang sudah disentuh tidak pernah dibuang.
+   * Sejak 21 Oktober 2026 (keputusan HRD) ia MENERBITKAN LINK BARU — link lama
+   * mati di transaksi yang sama. Tes yang sudah disentuh tetap tidak pernah
+   * dibuang. `sidik` = sidik link yang dibaca jendela pratinjau; kalau sudah
+   * berganti, ditolak (penjaga dua HRD).
    */
-  z.object({ action: z.literal('SESUAIKAN_TES') }),
+  z.object({ action: z.literal('SESUAIKAN_TES'), sidik: z.string().min(1).max(64).optional() }),
+  /** Pratinjau jendela "Sesuaikan tes" — BACA saja, tidak tercatat. */
+  z.object({ action: z.literal('PRATINJAU_SESUAIKAN') }),
   z.object({
     action: z.literal('EXTRA_TIME'),
     attemptId: z.string().min(1),
@@ -301,6 +308,25 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
   });
   if (!exists) return NextResponse.json({ message: 'Sesi tidak ditemukan.' }, { status: 404 });
 
+  // Pratinjau hanya membaca — tidak menulis apa pun, jadi tidak ikut tercatat
+  // di review_logs seperti tindakan lain di bawah.
+  if (body.action === 'PRATINJAU_SESUAIKAN') {
+    try {
+      const { session, rencana, lowongan } = await bacaSesuaikanTes(params.sessionId);
+      return NextResponse.json({
+        ok: true,
+        lowongan,
+        rencana,
+        sidik: sidikLink(session.tokenHash),
+      });
+    } catch (error) {
+      if (error instanceof SessionActionError) {
+        return NextResponse.json({ message: error.message }, { status: 409 });
+      }
+      return NextResponse.json({ message: 'Gagal membaca paket tes.' }, { status: 400 });
+    }
+  }
+
   try {
     let note: string;
     let payload: Record<string, unknown> = {};
@@ -477,13 +503,21 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
       }
 
       case 'SESUAIKAN_TES': {
-        const out = await sesuaikanTesDenganLowongan(params.sessionId);
+        const out = await sesuaikanTesDenganLowongan(params.sessionId, { sidik: body.sidik });
         note = out.sudahCocok
           ? 'Memeriksa paket tes sesi ini — sudah sesuai dengan lowongannya.'
-          : 'Menyesuaikan tes dengan paket lowongan.' +
+          : 'Menyesuaikan tes dengan paket lowongan dan menerbitkan LINK BARU — link lama tidak berlaku lagi.' +
             (out.ditambah.length > 0 ? ` Ditambahkan: ${out.ditambah.join(', ')}.` : '') +
             (out.dibuang.length > 0 ? ` Dikeluarkan: ${out.dibuang.join(', ')}.` : '');
-        payload = { ...out };
+        // Link barunya TIDAK ikut dikirim ke layar: ia disusun ulang di server
+        // saat dikirim lewat jendela kirim (`PSIKOTES_ULANG`), atau dibuka lewat
+        // "Lihat link tes" yang tercatat — aturan yang sama dengan link lain.
+        payload = {
+          ditambah: out.ditambah,
+          dibuang: out.dibuang,
+          sudahCocok: out.sudahCocok,
+          linkBaru: out.link !== null,
+        };
         break;
       }
 

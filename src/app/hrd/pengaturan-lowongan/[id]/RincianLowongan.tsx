@@ -15,6 +15,7 @@ import {
 } from '@/lib/template-kiriman';
 import type { DepartemenPilihan } from '@/lib/departemen';
 import { kelasTombol } from '../../_ui/Tombol';
+import Modal from '../../_ui/Modal';
 import { KELAS_KARTU } from '../../_ui/Kartu';
 import { KELAS_ISIAN, KELAS_LABEL, KELAS_TAUTAN } from '../../_ui/Isian';
 import { SaklarSegmen } from '../../_ui/SaklarSegmen';
@@ -128,6 +129,8 @@ const geserKecil =
  * `UserLowongan`), karena ia pengaturan orangnya, bukan pemetaan lowongan.
  */
 export default function RincianLowongan({
+  sesiBerjalan,
+  diubahPada,
   lowongan,
   users,
   departemen,
@@ -137,6 +140,10 @@ export default function RincianLowongan({
   pilihanPrescreening,
   pilihanTest,
 }: {
+  /** Kandidat yang linknya sudah terbit dan tesnya belum selesai — `sesiBerjalanLowongan()`. */
+  sesiBerjalan: { jumlah: number; nama: string[] };
+  /** `positions.updated_at` saat halaman dibuka — penjaga dua HRD. */
+  diubahPada: string;
   lowongan: LowonganRinci;
   users: UserLowonganBaris[];
   departemen: DepartemenPilihan[];
@@ -227,9 +234,24 @@ export default function RincianLowongan({
   const langkah = perjalananLowongan(paket, new Date());
   const dipakai = (t: (typeof langkah)[number]['tahap']) => langkah.find((x) => x.tahap === t)?.dipakai;
 
-  async function simpan() {
+  /**
+   * Penegasan sebelum paket tes berubah (keputusan HRD 21 Oktober 2026).
+   *
+   * Paket tes dibekukan saat link dibuat, jadi perubahan ini hanya berlaku
+   * untuk kandidat yang linknya BELUM terbit. Yang sudah terbit disebut
+   * angka dan namanya — tanpa itu yang mengubah paket mengira kandidat yang
+   * sedang mengerjakan ikut menerima tes barunya.
+   */
+  const [tanyaPaket, setTanyaPaket] = useState(false);
+
+  async function simpan(sudahDitegaskan = false) {
     setError(null);
     setKabar(null);
+    if (berubahPaket && sesiBerjalan.jumlah > 0 && !sudahDitegaskan) {
+      setTanyaPaket(true);
+      return;
+    }
+    setTanyaPaket(false);
     if (kuotaSalah) {
       setError('Jumlah yang dicari harus bilangan bulat antara 1 dan 999.');
       return;
@@ -288,9 +310,16 @@ export default function RincianLowongan({
       },
     ];
 
+    // Langkah PERTAMA yang berjalan membawa `diubahPada`: kalau HRD lain sudah
+    // menyimpan lowongan ini sejak halaman dibuka, server menolaknya (409)
+    // sebelum apa pun ditulis. Langkah berikutnya tidak membawanya — langkah
+    // pertama sendiri sudah memajukan `updated_at`.
+    let pertama = true;
     for (const l of langkahSimpan) {
       if (!l.jalan) continue;
-      const gagal = await kirim(l.body());
+      const body = l.body() as Record<string, unknown>;
+      const gagal = await kirim(pertama ? { ...body, diubahPada } : body);
+      pertama = false;
       if (gagal) {
         setBusy(false);
         setError(
@@ -337,6 +366,47 @@ export default function RincianLowongan({
           {busy ? 'Menyimpan…' : 'Simpan perubahan'}
         </button>
       </div>
+
+      {tanyaPaket && (
+        <Modal
+          tutup={() => setTanyaPaket(false)}
+          judul="Paket psikotes berubah"
+          keterangan="Hanya berlaku untuk kandidat yang link psikotesnya belum terbit."
+          keteranganKaki="Link yang sudah terbit tetap memakai paket lama."
+          kaki={
+            <>
+              <button type="button" onClick={() => setTanyaPaket(false)} className={kelasTombol('sekunder')}>
+                Batal
+              </button>
+              <button type="button" onClick={() => void simpan(true)} className={kelasTombol('utama')}>
+                Simpan paket baru
+              </button>
+            </>
+          }
+        >
+          <p className="text-isi leading-relaxed text-tinta">
+            <strong className="tabular-nums">{sesiBerjalan.jumlah} kandidat</strong> lowongan ini sudah
+            menerima link psikotes dan tesnya belum selesai. Mereka <strong>TIDAK ikut berubah</strong> —
+            tetap mengerjakan paket lama:
+          </p>
+          <ul className="mt-2 list-disc pl-5 text-isi text-tinta">
+            {sesiBerjalan.nama.map((n, i) => (
+              <li key={i}>{n}</li>
+            ))}
+            {sesiBerjalan.jumlah > sesiBerjalan.nama.length && (
+              <li className="text-tinta-redup">
+                dan {sesiBerjalan.jumlah - sesiBerjalan.nama.length} lainnya
+              </li>
+            )}
+          </ul>
+          <p className="mt-3 text-meta leading-relaxed text-tinta-redup">
+            Kalau salah satunya memang harus mengerjakan paket baru, pakai{' '}
+            <strong>Sesuaikan tes</strong> di barisnya (tab Psikotes, Progress rekrutmen). Itu
+            menerbitkan <strong>link baru</strong> — link lama mati, dan kandidatnya harus diberi
+            tahu. Tes yang sudah selesai dikerjakan tidak hilang.
+          </p>
+        </Modal>
+      )}
 
       {error && (
         <p className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-meta font-semibold text-rose-700">

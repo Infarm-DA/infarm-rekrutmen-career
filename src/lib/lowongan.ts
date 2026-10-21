@@ -250,6 +250,24 @@ export function statusLowongan(lowongan: MasaLowongan, sekarang: Date): StatusLo
   return 'BUKA';
 }
 
+/**
+ * Lencana yang menempel pada baris KANDIDAT yang lowongannya sudah tidak
+ * menerima orang (keputusan HRD 21 Oktober 2026).
+ *
+ * Prosesnya tetap jalan — menutup lowongan tidak memutus siapa pun — tapi yang
+ * menjadwalkan interview atau mengirim penawaran perlu membacanya. Dua keadaan
+ * dibedakan: "ditutup" adalah keputusan HRD (netral), "lewat tanggal tutup"
+ * adalah keadaan yang belum diputuskan siapa pun (amber). `BELUM_BUKA` tidak
+ * ditandai: kandidatnya memang belum seharusnya ada, dan itu urusan lain.
+ */
+export function tandaLowonganTutup(
+  status: StatusLowongan,
+): { teks: string; nada: 'netral' | 'amber' } | null {
+  if (status === 'DITUTUP') return { teks: 'lowongan ditutup', nada: 'netral' };
+  if (status === 'LEWAT_TANGGAL') return { teks: 'lewat tanggal tutup', nada: 'amber' };
+  return null;
+}
+
 /** Hanya lowongan yang benar-benar dibuka yang boleh menerima lamaran baru. */
 export function menerimaLamaran(status: StatusLowongan): boolean {
   return status === 'BUKA';

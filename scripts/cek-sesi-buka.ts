@@ -24,6 +24,7 @@ import {
   periksaAlasanBuka,
   periksaBukaKembali,
   periksaTanggalBuka,
+  rencanaSesuaikanTes,
   type PengerjaanUntukBuka,
 } from '../src/lib/sesi-buka';
 
@@ -208,6 +209,54 @@ sama(
   periksaAlasanBuka(`   ${'a'.repeat(MIN_ALASAN_BUKA - 1)}   `) !== null,
   true,
 );
+
+// ------------------------------------------------------------
+console.log('\nSesuaikan tes satu kandidat (21 Oktober 2026 — menerbitkan link baru):');
+{
+  const S = (kode: string, status: AttemptStatus) => ({ kode, nama: kode, status });
+  const T = (kode: string) => ({ kode, nama: kode });
+
+  sama(
+    'paket sama persis -> sudahCocok, tidak ada yang berubah',
+    rencanaSesuaikanTes(
+      [S('PAPI', AttemptStatus.NOT_STARTED), S('DISC', AttemptStatus.SUBMITTED)],
+      [T('PAPI'), T('DISC')],
+    ).sudahCocok,
+    true,
+  );
+
+  const tambah = rencanaSesuaikanTes(
+    [S('PAPI', AttemptStatus.SUBMITTED), S('DISC', AttemptStatus.NOT_STARTED)],
+    [T('PAPI'), T('DISC'), T('CFIT')],
+  );
+  sama('paket bertambah -> CFIT ditambah', tambah.ditambah.map((t) => t.kode), ['CFIT']);
+  sama('tes yang sudah dikerjakan TETAP dan ditandai disentuh', tambah.tetap, [
+    { kode: 'PAPI', nama: 'PAPI', disentuh: true },
+    { kode: 'DISC', nama: 'DISC', disentuh: false },
+  ]);
+  sama('tidak ada yang tertahan', tambah.tertahan, []);
+
+  const buangBelum = rencanaSesuaikanTes(
+    [S('PAPI', AttemptStatus.SUBMITTED), S('BELBIN', AttemptStatus.NOT_STARTED)],
+    [T('PAPI')],
+  );
+  sama('tes yang BELUM disentuh boleh dibuang', buangBelum.dibuang.map((t) => t.kode), ['BELBIN']);
+  sama('...dan tidak menahan apa pun', buangBelum.tertahan, []);
+
+  const tertahan = rencanaSesuaikanTes(
+    [S('PAPI', AttemptStatus.SUBMITTED), S('BELBIN', AttemptStatus.IN_PROGRESS)],
+    [T('PAPI'), T('CFIT')],
+  );
+  sama('tes yang SUDAH DISENTUH tapi hilang dari paket -> seluruhnya ditolak', tertahan.tertahan, [
+    'BELBIN',
+  ]);
+  sama('...dan yang disentuh tidak pernah masuk daftar buang', tertahan.dibuang, []);
+  sama(
+    'tes yang habis waktunya juga dihitung disentuh',
+    rencanaSesuaikanTes([S('CFIT', AttemptStatus.EXPIRED)], [T('PAPI')]).tertahan,
+    ['CFIT'],
+  );
+}
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

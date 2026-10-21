@@ -16,7 +16,15 @@ import { prisma } from './prisma';
  * jawaban CFIT oleh admin — dicatat di sini karena inilah jejak siapa-kapan
  * pengaturan psikotes; `sebelum`/`sesudah` kosong selain keterangan bank-nya.
  */
-export type JenisCatatan = 'TES_AKTIF' | 'VIDEO_YOUTUBE' | 'NORMA' | 'GAMBAR_CFIT' | 'KUNCI_CFIT_DIBUKA';
+export type JenisCatatan =
+  | 'TES_AKTIF'
+  | 'VIDEO_YOUTUBE'
+  | 'NORMA'
+  | 'GAMBAR_CFIT'
+  | 'KUNCI_CFIT_DIBUKA'
+  /** Satu jalan hitung ulang hasil setelah norma baru (21 Oktober 2026): mulai dan selesai. */
+  | 'HITUNG_ULANG_NORMA'
+  | 'HITUNG_ULANG_NORMA_SELESAI';
 
 export async function catatPengaturan(
   tx: Prisma.TransactionClient,

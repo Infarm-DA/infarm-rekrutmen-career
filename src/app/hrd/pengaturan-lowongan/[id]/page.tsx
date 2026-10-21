@@ -3,7 +3,10 @@ import { notFound } from 'next/navigation';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { requireHrd } from '@/lib/guards';
-import { LABEL_STATUS_LOWONGAN, statusLowongan } from '@/lib/lowongan';
+import { LABEL_STATUS_LOWONGAN, statusLowongan, tandaLowonganTutup } from '@/lib/lowongan';
+import { sesiBerjalanLowongan } from '@/lib/lowongan-berjalan';
+import { hitungBerjalanPerLowongan } from '@/lib/hitung-tab';
+import { paketTahapLowongan } from '@/lib/screening-paket';
 import { daftarDepartemen } from '@/lib/departemen-store';
 import { Lencana } from '../../_ui/Lencana';
 import { susunPustakaDokumen } from '../../screening/pustaka-dokumen';
@@ -39,6 +42,8 @@ const ISI_RINCIAN = {
   sowUrl: true,
   naskahId: true,
   modePrescreening: true,
+  // Dikirim balik bersama `PAKET` — penjaga dua HRD yang menyunting bersamaan.
+  updatedAt: true,
   // Template prescreening WhatsApp lowongan ini — hanya keadaannya yang
   // ditampilkan; ia ditulis di halaman Template pesan.
   templateKiriman: { where: { jenis: 'PRESCREENING_WA' }, select: { isi: true }, take: 1 },
@@ -74,14 +79,27 @@ const ISI_RINCIAN = {
 export default async function RincianLowonganPage({ params }: { params: { id: string } }) {
   await requireHrd();
 
-  const [p, departemen, pustaka] = await Promise.all([
+  const [p, departemen, pustaka, sesiBerjalan, paket] = await Promise.all([
     prisma.position.findUnique({ where: { id: params.id }, select: ISI_RINCIAN }),
     daftarDepartemen(),
     susunPustakaDokumen(),
+    // Kandidat yang linknya sudah terbit — tidak ikut berubah kalau paket tes
+    // diubah, dan itu disebut sebelum Simpan (keputusan HRD 21 Oktober 2026).
+    sesiBerjalanLowongan(params.id),
+    paketTahapLowongan(params.id),
   ]);
   if (!p) notFound();
 
   const status = statusLowongan({ aktif: p.isActive, openAt: p.openAt, closeAt: p.closeAt }, new Date());
+  const tanda = tandaLowonganTutup(status);
+  // Aturan tab yang sama dengan Progress rekrutmen dan kartu lowongan.
+  const berjalan =
+    (
+      await hitungBerjalanPerLowongan(
+        [p.id],
+        new Map(paket ? [[p.id, paket]] : []),
+      )
+    ).get(p.id) ?? 0;
 
   const lowongan: LowonganRinci = {
     id: p.id,
@@ -123,8 +141,25 @@ export default async function RincianLowonganPage({ params }: { params: { id: st
           {LABEL_STATUS_LOWONGAN[status]}
         </Lencana>
       </h1>
+      <p className="mt-1 text-meta text-tinta-redup">
+        <Link
+          href={`/hrd/lamaran?posisi=${encodeURIComponent(p.id)}`}
+          className="font-medium text-brand-700 hover:text-brand-750"
+        >
+          <span className="tabular-nums">{berjalan}</span> kandidat masih berjalan
+        </Link>
+        {tanda && berjalan > 0 && (
+          <>
+            {' '}
+            — lowongan ini {tanda.teks === 'lowongan ditutup' ? 'sudah ditutup' : 'lewat tanggal tutupnya'},
+            tapi proses mereka tetap jalan; barisnya di Progress rekrutmen bertanda “{tanda.teks}”.
+          </>
+        )}
+      </p>
 
       <RincianLowongan
+        sesiBerjalan={sesiBerjalan}
+        diubahPada={p.updatedAt.toISOString()}
         lowongan={lowongan}
         users={p.users.map((u) => ({
           id: u.id,

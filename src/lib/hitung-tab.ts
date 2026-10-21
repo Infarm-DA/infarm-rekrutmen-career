@@ -18,6 +18,7 @@ import type { DasarTidakLolos } from '@/lib/tidak-lolos';
 import {
   keadaanBaris,
   keadaanMenungguHrd,
+  masihBerjalan,
   tahapLamaran,
   urutanKeadaan,
   type KeadaanBaris,
@@ -198,6 +199,54 @@ export function dasarTidakLolos(
     prescreeningAplikasi: l.prescreening !== null && !l.prescreening.lewatWa,
     ujianDijawab: dijawab(l.ujian),
   };
+}
+
+/**
+ * Berapa kandidat yang MASIH BERJALAN per lowongan (keputusan HRD 21 Oktober
+ * 2026) — dipakai saat menutup lowongan dan di Rincian lowongan.
+ *
+ * Dua bagian, sama dengan angka tab Progress rekrutmen:
+ * - corong (`bacaCorongRingkas`) dibaca lewat `tahapLamaran()` + `masihBerjalan()`
+ *   — aturan yang SAMA dengan tab, bukan terjemahannya ke SQL;
+ * - kotak masuk `NEW` (tanpa sesi, tanpa tautan) pasti jatuh ke Inbox — jaminan
+ *   yang dikunci `cek:tahap` — jadi cukup dihitung `COUNT`. Yang `IGNORED` di
+ *   sana pasti Tidak lolos, dan tidak ikut.
+ *
+ * `paketPer` diterima dari pemanggil, alasan yang sama dengan `ringkasTabCorong()`.
+ */
+export async function hitungBerjalanPerLowongan(
+  positionIds: string[],
+  paketPer: ReadonlyMap<string, PaketTahap>,
+  sekarang = new Date(),
+): Promise<Map<string, number>> {
+  const hasil = new Map<string, number>(positionIds.map((id) => [id, 0]));
+  if (positionIds.length === 0) return hasil;
+
+  const [corong, inbox] = await Promise.all([
+    bacaCorongRingkas({ positionId: { in: positionIds } }),
+    prisma.application.groupBy({
+      by: ['positionId'],
+      where: {
+        positionId: { in: positionIds },
+        testSessionId: null,
+        screenings: { none: {} },
+        status: ApplicationStatus.NEW,
+      },
+      _count: { _all: true },
+    }),
+  ]);
+
+  for (const a of corong) {
+    if (!a.positionId) continue;
+    if (masihBerjalan(tahapLamaran(untukTab(a, paketPer), sekarang))) {
+      hasil.set(a.positionId, (hasil.get(a.positionId) ?? 0) + 1);
+    }
+  }
+  for (const g of inbox) {
+    if (!g.positionId) continue;
+    hasil.set(g.positionId, (hasil.get(g.positionId) ?? 0) + g._count._all);
+  }
+  return hasil;
 }
 
 /** Angka per tab, seluruh tab ada — tab yang kosong berisi 0, bukan hilang. */

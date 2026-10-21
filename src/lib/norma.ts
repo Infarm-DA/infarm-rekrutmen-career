@@ -1,3 +1,5 @@
+import { awalHariWib } from './kalender';
+import { akhirHariWib } from './sesi-buka';
 import { JUMLAH_SOAL_CFIT } from './cfit';
 
 /**
@@ -1018,4 +1020,46 @@ export function salinIsi(isi: IsiNorma): IsiNorma {
   return isi.bentuk === 'RENTANG'
     ? { bentuk: 'RENTANG', baris: isi.baris.map((b) => ({ ...b })) }
     : { bentuk: 'KISI', tabel: isi.tabel.map((t) => ({ ...t, kunci: [...t.kunci], sel: t.sel.map((r) => [...r]) })) };
+}
+
+/**
+ * "Dihitung dengan norma … versi … (tanggal)" — SATU kalimat untuk halaman hasil
+ * HRD, jendela Tinjau hasil, dan halaman user (keputusan HRD 21 Oktober 2026).
+ *
+ * Tanggalnya `effectiveFrom` (kapan versi itu mulai berlaku), jatuh ke
+ * `createdAt` untuk versi lama yang tidak mengisinya — sama dengan kolom "Norma
+ * berlaku" di tab Tes. Hasil tanpa tabel norma (Belbin, Kraepelin kolom) disebut
+ * apa adanya, bukan dikosongkan: "tidak ada versinya" berbeda dari "belum
+ * terbaca".
+ */
+export function sebutanVersiNorma(
+  n: { name: string; version: number; effectiveFrom: Date | string | null; createdAt: Date | string } | null,
+): string {
+  if (!n) return 'Dihitung tanpa tabel norma';
+  const tanggal = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' }).format(
+    new Date(n.effectiveFrom ?? n.createdAt),
+  );
+  return `Dihitung dengan norma ${n.name} versi ${n.version} (${tanggal})`;
+}
+
+/**
+ * Rentang "tanggal selesai dikerjakan" untuk hitung ulang hasil (keputusan HRD
+ * 21 Oktober 2026) — MURNI, dipakai layar DAN server, diuji `cek:norma`.
+ *
+ * Kedua ujungnya dibaca sebagai hari WIB utuh: "dari" = awal hari, "sampai" =
+ * akhir hari — pembantu yang sama dengan masa berlaku sesi dan tanggal lamaran.
+ * Tanggal yang tidak ada di kalender ditolak, bukan digeser; rentang terbalik
+ * ditolak, bukan ditukar diam-diam.
+ */
+export function bacaRentangHitungUlang(
+  dari: string,
+  sampai: string,
+): { ok: true; mulai: Date; akhir: Date } | { ok: false; alasan: string } {
+  const mulai = awalHariWib(dari);
+  const akhir = akhirHariWib(sampai);
+  if (!mulai || !akhir) return { ok: false, alasan: 'Isi kedua tanggal dengan tanggal yang ada di kalender.' };
+  if (mulai.getTime() > akhir.getTime()) {
+    return { ok: false, alasan: 'Tanggal "dari" tidak boleh sesudah tanggal "sampai".' };
+  }
+  return { ok: true, mulai, akhir };
 }

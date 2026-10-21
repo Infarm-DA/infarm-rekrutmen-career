@@ -466,6 +466,61 @@ diselaraskan dengan keputusan Tahap H4, 25 Okt 2026.)
     tangan** di `prisma/data/kelengkapan-psikotes.json` (hanya yang tercatat di README
     "Belum dikerjakan"), dan layar membedakan keduanya.
 
+## 9b. Paket tes, lowongan ditutup, dan hasil lama (keputusan HRD 21 Okt 2026)
+
+Tahap H2–H6 dibangun sebelum keputusan ini; yang di bawah melengkapinya.
+
+**1. Paket tes berubah**
+- Mengubah paket tes lowongan hanya berlaku untuk kandidat yang **belum** diterbitkan
+  link psikotesnya; link yang sudah terbit tetap memakai paket lama. Sebelum menyimpan,
+  Rincian lowongan menyebut berapa kandidat berjalan yang **tidak** ikut berubah, beserta
+  namanya.
+- Mengubah paket **satu kandidat** yang linknya sudah terbit ("Sesuaikan tes") =
+  menerbitkan **link baru**; link lama mati. Jendelanya menegaskan bahwa HRD wajib
+  memberi tahu kandidat (centang wajib), lalu membuka jendela kirim bersama (email /
+  antrean WhatsApp) untuk link barunya. Tes yang sudah selesai dikerjakan tidak hilang.
+
+**2. Lowongan ditutup** saat masih ada kandidat berjalan: prosesnya tetap jalan, tapi
+baris kandidat diberi lencana **"lowongan ditutup"** di semua tab Progress rekrutmen
+("lewat tanggal tutup" amber kalau tanggal tutupnya lewat tanpa ditutup HRD). Kartu
+lowongan dan Rincian lowongan menyebut berapa kandidat masih berjalan; menutup lowongan
+yang masih punya kandidat berjalan ditegaskan lebih dulu. "Berjalan" = di tab perjalanan
+selain Bergabung (Cadangan, Tidak lolos, dan Mengundurkan diri tidak dihitung).
+
+**3. Hasil lama setelah norma baru.** Saat menyimpan versi norma baru, HRD memilih:
+- a. **tidak menghitung ulang** (bawaan) — hanya kandidat berikutnya yang memakai norma
+  baru;
+- b. **hitung ulang hasil dalam rentang tanggal selesai dikerjakan** (dari–sampai, hari
+  WIB), dengan pilihan:
+  - **jangan ubah hasil yang sudah dikirim ke user** (bawaan) — halaman user tetap
+    menampilkan versi saat dikirim; halaman hasil HRD menampilkan keduanya
+    berdampingan ("dilihat user" dan "sekarang");
+  - **perbarui juga hasil yang sudah dikirim ke user**.
+
+  Sebelum dijalankan tampil berapa hasil dihitung ulang (dan dari versi mana), berapa
+  yang sudah dikirim ke user, dan ke user siapa saja.
+- Hasil psikotes yang dikirim ke user **membeku**: salinannya disimpan saat surat
+  terkirim, dan halaman user membaca salinan itu. Hasil tes yang selesai **sesudah**
+  kiriman terakhir baru tampil di halaman user setelah HRD mengirim lagi.
+- Hasil yang sudah dikirim **sebelum** fitur ini ada dibekukan sekali lewat
+  `npm run bekukan:hasil-terkirim`, dengan nilainya saat itu (yang sudah bisa dibaca user);
+  skrip menyebut mana yang persis dikirim dan mana yang dihitung sesudahnya.
+- Halaman hasil HRD, jendela Tinjau hasil, dan halaman user menyebut "dihitung dengan
+  norma … versi … (tanggal)".
+- Setiap hitung ulang tercatat: siapa, kapan, versi asal → versi baru, rentang, jumlah
+  hasil, dan apakah hasil terkirim ikut diperbarui. Berjalan bertahap dan bisa
+  dilanjutkan; hanya satu hitung ulang berjalan per tes.
+
+**Peringatan dua HRD** (rekomendasi saat membangun, belum dirinci HRD): kalau dua HRD
+mengubah hal yang sama bersamaan, yang menyimpan belakangan **ditolak** dengan kalimat
+"sudah diubah orang lain … muat ulang", bukan menimpa diam-diam. Berlaku untuk paket &
+rincian lowongan, Sesuaikan tes, simpan norma, dan hitung ulang.
+
+**Database staging** (rekomendasi, belum ada): proyek Supabase terpisah dengan
+`DATABASE_URL`/`DIRECT_URL` sendiri. Migrasi, `bekukan:hasil-terkirim`, dan satu kali
+hitung ulang rentang dijalankan di staging lebih dulu, lalu halaman user & halaman hasil
+diperiksa, baru di produksi. Proyeknya dibuat pemegang akun Supabase.
+
 ## 10. Keputusan lama yang dibatalkan
 
 | Keputusan lama (CLAUDE.md) | Diganti dengan |
@@ -477,6 +532,9 @@ diselaraskan dengan keputusan Tahap H4, 25 Okt 2026.)
 | 22 Sep 2026: undangan interview — tidak ada template yang terpilih lebih dulu | Satu variasi boleh ditandai default dan terpilih lebih dulu (Tahap H3, 24 Okt 2026) |
 | 20 Okt 2026: kalimat terkunci undangan psikotes ditolak kalau dibuang | "24 jam" & "mohon tidak diteruskan" jadi peringatan; tenggat dalam hari tetap ditolak (Tahap H3) |
 | Link tes lewat WA hanya untuk satu kandidat | Antrean WhatsApp manual untuk banyak kandidat |
+| 7 Sep 2026: "Sesuaikan tes" — tautannya tidak berubah | Menerbitkan link baru; HRD wajib memberi tahu kandidat (bagian 9b) |
+| 4 Sep 2026: halaman user membaca hasil terkini | Hasil psikotes ke user dibekukan saat dikirim (bagian 9b) |
+| H5 26 Okt 2026: "Hitung ulang semua hasil" | Hitung ulang dalam rentang tanggal + pilihan hasil terkirim (bagian 9b) |
 | Warna Cadangan `sky` | Cokelat tanah `#6b4e3d` |
 | "Naskah ketentuan" | "SoW" (label saja) |
 | Prescreening lewat tautan aplikasi, jawaban tersimpan (pagi 20 Okt) | Bawaan lewat WhatsApp, jawaban tidak disimpan; mode aplikasi tetap ada |

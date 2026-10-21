@@ -51,6 +51,10 @@ export type TesRingkas = {
   butir: { label: string; nilai: string }[];
   peringatan: string[];
   bolehDibandingkan: boolean;
+  /** "Dihitung dengan norma … versi … (tanggal)" — null kalau hasilnya belum siap. */
+  versiNorma?: string | null;
+  /** User yang membaca salinan berbeda (hasil ke user dibekukan saat dikirim). */
+  userBeda?: string[];
 };
 
 export type HasilSesi = {
@@ -534,6 +538,15 @@ export default function TinjauHasilTes({
               </div>
             )}
 
+            {tesAktif.versiNorma && (
+              <p className="text-meta text-tinta-redup">{tesAktif.versiNorma}</p>
+            )}
+            {(tesAktif.userBeda?.length ?? 0) > 0 && (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
+                User melihat versi lain dari hasil ini (dibekukan saat dikirim):{' '}
+                {tesAktif.userBeda!.join('; ')}. Perbandingannya ada di halaman hasil tes ini.
+              </p>
+            )}
             {tesAktif.summary ? (
               <>
                 <ProfilHasil tes={tesAktif} />

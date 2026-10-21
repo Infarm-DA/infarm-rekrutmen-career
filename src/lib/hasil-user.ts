@@ -304,16 +304,32 @@ export function bagianSudahSampai(args: {
    * "sudah menerima semuanya". Tidak disebut = seluruh bagian.
    */
   izin?: readonly BagianHasil[];
+  /**
+   * Tautan yang SUDAH memakai pembekuan (21 Oktober 2026): berapa hasil psikotes
+   * yang sudah beku di tautan itu, dan berapa yang sudah punya angka tapi BELUM.
+   * Kalau disebut, PSIKOTES dihitung sampai hanya kalau tidak ada yang belum
+   * beku — bukan lagi dari waktu.
+   *
+   * Sebabnya dua. Hitung ulang norma memajukan `calculatedAt`, jadi hasil yang
+   * sudah dibacakan ke user terbaca "belum sampai" pada aturan waktu. Dan aturan
+   * waktu menganggap psikotes sudah sampai begitu SATU hasil ada sebelum surat
+   * terakhir — CFIT yang selesai sesudahnya tidak pernah terbaca baru, padahal
+   * sejak pembekuan ia memang belum terlihat user sampai dikirim.
+   */
+  psikotesBeku?: { beku: number; belumBeku: number };
 }): BagianHasil[] {
   if (!args.lastSentAt) return [];
   const batas = args.lastSentAt.getTime();
   const boleh = (b: BagianHasil) => !args.izin || args.izin.includes(b);
   const sebelum = (daftar: readonly (Date | null)[] | undefined) =>
     (daftar ?? []).some((t) => t !== null && t.getTime() <= batas);
+  const psikotesSampai = args.psikotesBeku
+    ? args.psikotesBeku.beku > 0 && args.psikotesBeku.belumBeku === 0
+    : sebelum(args.hasilDihitungPada);
 
   const sudah: BagianHasil[] = [];
   if (boleh('PRESCREENING') && sebelum(args.prescreeningDiputuskanPada)) sudah.push('PRESCREENING');
-  if (boleh('PSIKOTES') && sebelum(args.hasilDihitungPada)) sudah.push('PSIKOTES');
+  if (boleh('PSIKOTES') && psikotesSampai) sudah.push('PSIKOTES');
   if (boleh('UJIAN') && sebelum(args.ujianDijawabPada)) sudah.push('UJIAN');
   return sudah;
 }

@@ -3,6 +3,7 @@ import { prisma } from './prisma';
 import { issueResultToken, rebuildResultLink } from './hasil-token';
 import { kirimHasilKeUser } from './mailer';
 import { catatKirim } from './pengiriman';
+import { bekukanHasilTautan, hitungBekuPerTautan } from './hasil-beku';
 import { sebutanLowongan } from './lowongan';
 import {
   LABEL_BAGIAN,
@@ -213,8 +214,11 @@ export async function kirimHasilKeSatuUser(args: {
    */
   const lama = await prisma.resultLink.findUnique({
     where: { testSessionId_positionUserId: { testSessionId: sesi.id, positionUserId: user.id } },
-    select: { lastSentAt: true, bagian: true },
+    select: { id: true, testSessionId: true, lastSentAt: true, bagian: true, dibekukanPada: true },
   });
+  // Tautan yang sudah memakai pembekuan: "psikotes sudah sampai" dibaca dari
+  // salinan yang beku, bukan dari waktu (lihat `bagianSudahSampai()`).
+  const beku = lama ? (await hitungBekuPerTautan([lama])).get(lama.id) : undefined;
 
   const sekarang = new Date();
   const berlakuSampai = new Date(sekarang.getTime() + args.hari * 24 * 60 * 60 * 1000);
@@ -266,6 +270,7 @@ export async function kirimHasilKeSatuUser(args: {
         lastSentAt: lama.lastSentAt,
         ...waktuBagianDari(sesi),
         izin: bagianIzin(lama.bagian),
+        psikotesBeku: beku,
       })
     : [];
   const baru = bagianBaru(bagian, sudah);
@@ -302,6 +307,7 @@ export async function kirimHasilKeSatuUser(args: {
       where: { id: tautan.id },
       data: { lastSentAt: new Date() },
     });
+    await bekukanSesudahTerkirim(tautan.id, sesi.id, bagian);
   }
 
   return {
@@ -314,6 +320,34 @@ export async function kirimHasilKeSatuUser(args: {
   };
 }
 
+
+/**
+ * Membekukan hasil psikotes yang barusan BENAR-BENAR terkirim (keputusan HRD
+ * 21 Oktober 2026) — titik yang sama dengan `lastSentAt`. Psikotes yang tidak
+ * diizinkan untuk orang ini tidak dibekukan: ia memang tidak dibacanya, dan
+ * akan dibekukan saat suatu hari dikirim dengan izin itu.
+ *
+ * Kegagalan di sini DITELAN dan dicatat: suratnya sudah berangkat, dan
+ * melaporkannya sebagai gagal membuat HRD mengirim ulang surat yang sama.
+ */
+export async function bekukanSesudahTerkirim(
+  resultLinkId: string,
+  testSessionId: string,
+  bagian: readonly BagianHasil[],
+) {
+  try {
+    if (bagian.includes('PSIKOTES')) {
+      await bekukanHasilTautan(prisma, { resultLinkId, testSessionId, sumber: 'KIRIM' });
+    } else {
+      await prisma.resultLink.updateMany({
+        where: { id: resultLinkId, dibekukanPada: null },
+        data: { dibekukanPada: new Date() },
+      });
+    }
+  } catch (e) {
+    console.error('[hasil-beku] gagal membekukan hasil terkirim:', e);
+  }
+}
 
 /**
  * Bahan untuk mengirim ULANG dari daftar "Surat belum terkirim".

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { sebutanVersiNorma } from '@/lib/norma';
 import { Prisma, ResultStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
@@ -42,7 +43,27 @@ const isiHasil = {
       // `code` (21 Oktober 2026): label tab = nama asli + nama samaran, dan
       // samarannya dipetakan dari KODE (`nama-tes.ts`), bukan dari jenis.
       testDefinition: { select: { name: true, code: true, type: true, scoringMethod: true } },
-      result: { select: { id: true, status: true, summary: true, warnings: true } },
+      result: {
+        select: {
+          id: true,
+          status: true,
+          summary: true,
+          warnings: true,
+          // Versi norma (21 Oktober 2026): jendela menyebut "dihitung dengan
+          // norma versi …", dan salinan yang dilihat user kalau berbeda.
+          normTableId: true,
+          calculationRun: true,
+          normTable: { select: { name: true, version: true, effectiveFrom: true, createdAt: true } },
+          terkirim: {
+            select: {
+              normTableId: true,
+              calculationRun: true,
+              normTable: { select: { name: true, version: true, effectiveFrom: true, createdAt: true } },
+              resultLink: { select: { nama: true } },
+            },
+          },
+        },
+      },
     },
   },
   // Jawaban form screening ikut ditautkan supaya jendela hasil punya tab
@@ -157,6 +178,15 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
       // keduanya membuat IQ berhenti dipakai semestinya dan skor ipsatif
       // dipakai untuk hal yang tidak bisa ditanggungnya.
       bolehDibandingkan: bolehDibandingkan(a.testDefinition.type),
+      versiNorma: hasilSiap && a.result ? sebutanVersiNorma(a.result.normTable) : null,
+      // User yang membaca salinan BERBEDA dari hasil sekarang — hasil ke user
+      // dibekukan saat dikirim. Disebut, tidak ditautkan: jendela ini tidak
+      // punya tautan keluar; perbandingannya di halaman hasil.
+      userBeda: hasilSiap && a.result
+        ? a.result.terkirim
+            .filter((t) => t.normTableId !== a.result!.normTableId || t.calculationRun !== a.result!.calculationRun)
+            .map((t) => `${t.resultLink.nama} — ${sebutanVersiNorma(t.normTable).replace(/^Dihitung dengan /, '')}`)
+        : [],
     };
   });
 

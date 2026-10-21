@@ -177,6 +177,18 @@ const schema = z.discriminatedUnion('action', [
   }),
 ]);
 
+/** `updated_at` yang dibaca halaman Rincian saat dibuka — penjaga dua HRD. */
+const penjagaDuaHrd = z.object({ diubahPada: z.string().datetime().optional() });
+
+/**
+ * Paket tes & paket screening tersimpan di tabel anak, jadi `updated_at`
+ * lowongannya tidak ikut maju dengan sendirinya. Dimajukan tangan supaya
+ * penjaga dua HRD juga menangkap dua orang yang sama-sama mengubah paket.
+ */
+async function sentuhLowongan(id: string) {
+  await prisma.position.update({ where: { id }, data: { updatedAt: new Date() }, select: { id: true } });
+}
+
 /** Membuang bidang yang tidak disebut, supaya `update` tidak menyentuhnya. */
 function bidangAturUser(b: {
   ikutInterview?: boolean;
@@ -193,9 +205,13 @@ function bidangAturUser(b: {
 }
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {
-  const parsed = schema.safeParse(await req.json().catch(() => null));
+  const mentah: unknown = await req.json().catch(() => null);
+  const parsed = schema.safeParse(mentah);
   if (!parsed.success) return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
   const body = parsed.data;
+  // Dibaca terpisah dari skema tindakan: `discriminatedUnion` membuang kunci
+  // yang tidak ia kenal, dan bidang ini berlaku untuk tiga tindakan sekaligus.
+  const diubahPada = penjagaDuaHrd.safeParse(mentah);
 
   const user =
     body.action === 'GABUNG' ? await getApiAdminUser() : await getApiHrdUser();
@@ -203,9 +219,38 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
   const posisi = await prisma.position.findUnique({
     where: { id: params.id },
-    select: { id: true, name: true, anggaranMin: true, anggaranMax: true },
+    select: { id: true, name: true, anggaranMin: true, anggaranMax: true, updatedAt: true },
   });
   if (!posisi) return NextResponse.json({ message: 'Lowongan tidak ditemukan.' }, { status: 404 });
+
+  /**
+   * Penjaga DUA HRD (keputusan HRD 21 Oktober 2026, rekomendasi 9b): halaman
+   * Rincian mengirim `updated_at` yang dibacanya saat dibuka. Kalau sejak itu
+   * lowongannya sudah disimpan orang lain, simpanan ini ditolak SEBELUM apa pun
+   * ditulis — kalau tidak, paket tes yang barusan dipilih HRD lain tertimpa
+   * diam-diam, dan kandidat berikutnya menerima tes yang tidak dipilih siapa pun.
+   */
+  const SUNTING_PEMETAAN = body.action === 'RINCI' || body.action === 'PAKET' || body.action === 'SCREENING';
+  if (
+    SUNTING_PEMETAAN &&
+    diubahPada.success &&
+    diubahPada.data.diubahPada &&
+    new Date(diubahPada.data.diubahPada).getTime() !== posisi.updatedAt.getTime()
+  ) {
+    const pukul = posisi.updatedAt.toLocaleString('id-ID', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: 'Asia/Jakarta',
+    });
+    return NextResponse.json(
+      {
+        message:
+          `Lowongan ini sudah diubah orang lain pukul ${pukul} WIB, sesudah halaman ini dibuka. ` +
+          'Muat ulang halamannya dulu supaya perubahan itu tidak tertimpa.',
+      },
+      { status: 409 },
+    );
+  }
 
   try {
     switch (body.action) {
@@ -343,6 +388,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
       case 'PAKET': {
         const paket = await simpanPaketLowongan(posisi.id, body.testCodes);
+        await sentuhLowongan(posisi.id);
         return NextResponse.json({ ok: true, jumlah: paket.length });
       }
 
@@ -447,6 +493,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           ujianAkarIds: body.ujianIds,
           prescreeningAkarIds: body.prescreeningIds,
         });
+        await sentuhLowongan(posisi.id);
         return NextResponse.json({
           ok: true,
           jumlahForm: hasil.formAkarIds.length,

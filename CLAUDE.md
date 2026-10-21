@@ -247,6 +247,9 @@ npm run reset:jenis-form -- --pulihkan  # kembalikan tiga jenis bawaan
 npm run rapikan:tanggal           # rapikan tanggal lamaran yang tersimpan 07.00 WIB
 npm run rapikan:tanggal -- --tulis
 
+npm run bekukan:hasil-terkirim            # bekukan hasil di tautan user lama — rencana saja
+npm run bekukan:hasil-terkirim -- --tulis # SEKALI JALAN sesudah migrasi 20261028120000
+
 npm run posisi:rapikan            # lihat rencana perapihan daftar lowongan
 npm run posisi:rapikan -- --tulis # benar-benar menyimpan
 
@@ -2203,6 +2206,11 @@ selamanya, dan kehilangan peringatan bahwa skor DISC/Belbin/PAPI tidak boleh
 dibandingkan antar orang.
 
 #### Bertahap DAN kumulatif — dipenuhi dengan TIDAK membekukan isinya
+
+> **Tidak berlaku lagi untuk PSIKOTES sejak 21 Oktober 2026** — hasil psikotes
+> yang dikirim ke user DIBEKUKAN (`hasil_terkirim`), dan /u hanya menampilkan
+> yang benar-benar dikirim. Prescreening dan ujian tulis tetap dibaca terkini.
+> Lihat "Paket tes, lowongan ditutup, hasil beku — keputusan HRD 21 Oktober 2026".
 
 Hasil dikirim per tahap: psikotes lebih dulu, ujian tulis menyusul. Kiriman
 kedua **ikut memuat yang pertama**.
@@ -5344,6 +5352,12 @@ salin baris datanya kalau komentarnya mau dipertahankan.
 
 #### Hasil lama: tetap, atau hitung ulang bertahap
 
+> **"Hitung ulang semua" diganti 21 Oktober 2026** — hitung ulang sekarang
+> hanya untuk RENTANG tanggal selesai dikerjakan, dengan pilihan hasil yang
+> sudah dikirim ke user, dan tiap jalan tercatat mulai & selesainya. Deteksi
+> "Lanjutkan" dari catatan `NORMA` di bawah ikut diganti. Lihat "Paket tes,
+> lowongan ditutup, hasil beku — keputusan HRD 21 Oktober 2026".
+
 Bawaan **tetap memakai versi lama** — tidak ada yang berubah. "Hitung ulang
 semua" berjalan per 10 hasil (`hitungUlangBatch()` di `hitung-ulang.ts`),
 diulang browser dengan Hentikan; bisa dilanjutkan karena yang selesai keluar
@@ -5494,6 +5508,100 @@ asal** (keputusan HRD) — dibaca importer dan skrip pindah, tidak dilayani ke
 siapa pun setelah Deploy 2. Berbeda dari arsip setelah diganti lewat layar itu
 wajar, bukan kerusakan. Soal contoh BARU (import:cfit-contoh) perlu
 `cfit:pindah-gambar` lagi sesudahnya.
+
+### Paket tes, lowongan ditutup, hasil beku — keputusan HRD 21 Oktober 2026
+
+`docs/keputusan-alur-ui-2026-10.md` bagian **9b**. H2–H6 dibangun sebelum
+keputusan ini; yang di bawah melengkapinya. Migrasi
+`20261028120000_hasil_terkirim` (hanya menambah) — **`npm run db:deploy`
+SEBELUM deploy**: halaman `/u`, halaman hasil, Tinjau hasil, dan kirim hasil
+membaca tabel barunya. Sesudah deploy: **`npm run bekukan:hasil-terkirim --
+--tulis`**, di database staging lebih dulu.
+
+#### 1. Paket tes berubah
+
+- **Paket lowongan hanya berlaku untuk link yang BELUM terbit** — sudah benar
+  dengan sendirinya (attempt dibekukan di `createTestSession()`). Yang
+  ditambahkan: Rincian lowongan **menegaskan sebelum menyimpan** berapa
+  kandidat yang linknya sudah terbit dan belum selesai (beserta ≤10 nama) —
+  `sesiBerjalanLowongan()` di `src/lib/lowongan-berjalan.ts`: bukan simulasi,
+  punya tes, status `PENDING | PROFILE_COMPLETED | IN_PROGRESS | EXPIRED`.
+- **"Sesuaikan tes" menerbitkan LINK BARU** (`sesuaikanTesDenganLowongan()`):
+  token diganti di transaksi yang SAMA dengan perubahan tesnya, dengan
+  `updateMany … where tokenId` sebagai kunci (dua HRD bersamaan: yang kedua
+  ditolak). Selisihnya `rencanaSesuaikanTes()` di `sesi-buka.ts` (murni,
+  `cek:sesi`) — dipakai pratinjau DAN pelaksana. Tes yang sudah disentuh tetap
+  tidak pernah dibuang. Sesi `COMPLETED` yang mendapat tes baru kembali
+  `IN_PROGRESS`; sesi dibatalkan/kedaluwarsa ditolak ("buka kembali dulu").
+- Jendelanya `_ui/JendelaSesuaikanTes.tsx` (`PRATINJAU_SESUAIKAN` → centang
+  wajib "saya akan memberi tahu kandidat" → `SESUAIKAN_TES` + `sidik`), lalu
+  langsung membuka **`JendelaKirim` dengan `ulang`**. Linknya **tidak dikirim
+  ke layar**; route `kiriman` menyusunnya ulang (`rebuildCandidateLink`) saat
+  `KIRIM` ber-`ulang: true`, dan barisnya bertanda `tahap = 'LINK_BARU'`
+  (`TAHAP_LINK_BARU`) supaya antrean WA tetap menawarkannya walau kandidat
+  sudah mulai (`masihLayak()`). Ditutup tanpa mengirim → kabar merah "link
+  baru BELUM dikirim" (tidak tersimpan; "Lihat link tes" tetap ada).
+- `sidikLink()` = 12 huruf awal `tokenHash`. **Bukan `tokenVersion`** — kolom
+  itu versi FORMAT token, selalu sama.
+
+#### 2. Lowongan ditutup
+
+- `RingkasLowongan.status` = `statusLowongan()`; sel Posisi Progress
+  rekrutmen (semua tab) memakai `tandaLowonganTutup()` (`lowongan.ts`, murni,
+  `cek:lowongan`): **"lowongan ditutup"** netral, **"lewat tanggal tutup"**
+  amber, selebihnya tanpa lencana. Prosesnya tidak terputus.
+- "Masih berjalan" = `masihBerjalan(tab)` di `tahap.ts` — tab perjalanan
+  selain Bergabung, SAMA dengan `keadaanBaris() !== 'TERTUTUP'` (`cek:tahap`
+  menguncinya). Hitungannya `hitungBerjalanPerLowongan()` di `hitung-tab.ts`:
+  corong lewat `tahapLamaran()` + kotak masuk `NEW` lewat `COUNT`.
+- Kartu lowongan menyebut "N masih berjalan"; saklar Tutup **menegaskan**
+  inline kalau N > 0 (membuka lagi tidak). Rincian lowongan menautkan "N
+  kandidat masih berjalan" ke Progress rekrutmen `?posisi=`.
+- **Penjaga dua HRD** di Rincian: langkah simpan pertama membawa
+  `diubahPada` (`positions.updated_at` saat halaman dibuka); route menolak 409
+  kalau sudah berubah. `PAKET` dan `SCREENING` memajukan `updated_at`
+  (`sentuhLowongan()`), karena tabel anaknya tidak.
+
+#### 3. Hasil lama setelah norma baru — dan hasil ke user MEMBEKU
+
+- **`hasil_terkirim`**: salinan `test_results` (summary, warnings, norma,
+  formula, putaran, `calculated_at`) per tautan × hasil, dibuat
+  `bekukanHasilTautan()` (`hasil-beku.ts`) saat surat hasil BENAR-BENAR
+  terkirim — termasuk kirim ulang dari Surat belum terkirim. Yang sudah beku
+  **tidak ditimpa** pengiriman berikutnya. Hanya hasil berstatus
+  CALCULATED/CONFIRMED/FLAGGED.
+- **`/u` untuk tautan ber-`dibekukan_pada`** membaca psikotes HANYA dari
+  salinannya: tes yang selesai sesudah kiriman terakhir belum tampil sampai
+  HRD mengirim lagi (keputusan HRD). `dibekukan_pada` kosong = tautan lama,
+  dibaca terkini seperti dulu sampai skrip pemindahan dijalankan.
+  Prescreening & ujian tulis tetap terkini.
+- `bagianSudahSampai()` menerima `psikotesBeku` (`hitungBekuPerTautan()`):
+  psikotes sampai = ada yang beku dan tidak ada yang belum beku. Aturan waktu
+  lama rusak oleh hitung ulang (`calculatedAt` maju) dan menganggap CFIT yang
+  selesai belakangan sudah sampai. `cek:hasil-user` menguncinya.
+- **Nasib hasil yang dikirim sebelum fitur ini**: `bekukan:hasil-terkirim`
+  membekukan NILAI SEKARANG (sumber `PINDAHAN`) dan melaporkan mana yang persis
+  dikirim (`calculated_at ≤ last_sent_at`) dan mana yang dihitung sesudahnya —
+  angka saat surat berangkat tidak bisa disusun ulang dengan pasti.
+- **Simpan norma**: (a) tidak hitung ulang (bawaan); (b) rentang **tanggal
+  selesai dikerjakan** (`bacaRentangHitungUlang()`, `norma.ts`, hari WIB
+  utuh, `cek:norma`) + **jangan ubah hasil yang sudah dikirim** (bawaan) /
+  **perbarui juga**. Pratinjau `PRATINJAU_HITUNG_ULANG` (`sebelumSimpan`:
+  semua hasil berumus ini di rentang) menyebut jumlah, versi asal, berapa yang
+  sudah dikirim, dan ke user siapa.
+- **Setiap jalan tercatat** di `catatan_pengaturan`: `HITUNG_ULANG_NORMA`
+  (siapa, kapan, versi asal → baru, rentang, sasaran, pilihan terkirim) SEBELUM
+  menghitung, dan `HITUNG_ULANG_NORMA_SELESAI` (jumlah dari DATABASE) saat
+  habis. Batch `HITUNG_ULANG` membawa `jalanId` dan membaca rentang & pilihan
+  dari catatannya, bukan dari browser. **Satu jalan terbuka per tes** —
+  `jalanTerbuka()`; jalan kedua 409. "Lanjutkan" membaca jalan terbuka, bukan
+  catatan `NORMA`. Riwayatnya tampil di halaman norma.
+- **"Dihitung dengan norma … versi … (tanggal)"** — `sebutanVersiNorma()`,
+  satu kalimat di halaman hasil HRD, Tinjau hasil, dan `/u`. Halaman hasil HRD
+  menggambar **dua kolom** ("Dilihat user — nama" vs "Sekarang") kalau ada
+  salinan yang berbeda (`salinanUntukHasil()`); Tinjau hasil cuma menyebutnya
+  (tanpa tautan keluar).
+- Rumus scoring tidak disentuh; `verify:*` keluar identik sebelum & sesudah.
 
 ### Progress rekrutmen: tab mengikuti urutan proses (22 Agustus 2026)
 
@@ -6066,8 +6174,11 @@ tiga tes yang lama.
 
 Empat hal yang jangan diubah tanpa membaca ini:
 
-- **TAUTANNYA TIDAK BERUBAH.** Tidak ada token baru, jadi kandidat yang sudah
-  memegang linknya tetap memakainya — termasuk yang sedang mengerjakan.
+- ~~**TAUTANNYA TIDAK BERUBAH.**~~ **Tidak berlaku lagi sejak 21 Oktober 2026**
+  (keputusan HRD): menyesuaikan tes **menerbitkan LINK BARU** di transaksi
+  yang sama, lewat jendela yang menegaskan HRD wajib memberi tahu kandidat,
+  lalu membuka jendela kirim bersama. Lihat "Paket tes, lowongan ditutup,
+  hasil beku — keputusan HRD 21 Oktober 2026".
 - **Tes yang SUDAH DISENTUH tidak pernah dibuang.** Kalau paket barunya tidak
   memuatnya, fungsinya MENOLAK seluruhnya, bukan membuang sebagian. Sesi yang
   separuh disesuaikan lebih buruk daripada yang jelas-jelas keliru: yang kedua

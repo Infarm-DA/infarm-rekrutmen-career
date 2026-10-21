@@ -11,7 +11,8 @@ import { paketScreening, pisahPaket } from '@/lib/screening-paket';
 import { paketLowongan } from '@/lib/posisi';
 import { terbitkanTautan } from '@/lib/screening-link';
 import { ScreeningError } from '@/lib/screening-store';
-import { kirimTautanScreening } from '@/lib/mailer';
+import { kirimTautanScreening, kirimUndanganTest } from '@/lib/mailer';
+import { rebuildCandidateLink } from '@/lib/candidate-token';
 import { catatKirim } from '@/lib/pengiriman';
 import { AksiLamaranError, terbitkanLinkTes } from '@/lib/lamaran-aksi';
 import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
@@ -28,6 +29,7 @@ import {
   tautanAntrean,
   statusDariHasil,
   templateUntuk,
+  TAHAP_LINK_BARU,
 } from '@/lib/kiriman';
 import { isiTemplateKiriman, periksaTemplateKiriman } from '@/lib/template-kiriman';
 import {
@@ -75,6 +77,13 @@ const schema = z.discriminatedUnion('action', [
     jenis: JENIS,
     tahap: z.string().max(40).nullish(),
     lamaranIds: z.array(z.string().min(1).max(60)).min(1).max(200),
+    /**
+     * Link psikotes BARU untuk sesi yang SUDAH ADA — sesudah "Sesuaikan tes"
+     * (keputusan HRD 21 Oktober 2026). Hanya untuk `PSIKOTES`. Kebalikan jalur
+     * biasa: di sini sesi WAJIB ada, dan tidak ada yang diterbitkan — linknya
+     * disusun ulang dari token yang berlaku.
+     */
+    ulang: z.boolean().optional(),
   }),
   z.object({
     action: z.literal('TEMPLATE'),
@@ -101,6 +110,8 @@ const schema = z.discriminatedUnion('action', [
     perihal: z.string().max(300).nullish(),
     /** Teks BERPENANDA — {{nama}}, {{posisi}}, {{tenggat}} diisi server, {{link}} tetap. */
     isi: z.string().max(9000),
+    /** Lihat `SIAPKAN.ulang`. */
+    ulang: z.boolean().optional(),
   }),
   z.object({
     action: z.literal('DIBUKA_WA'),
@@ -133,7 +144,10 @@ export async function POST(req: Request) {
   try {
     switch (body.action) {
       case 'SIAPKAN':
-        return NextResponse.json({ ok: true, ...(await siapkan(body.jenis, body.tahap ?? null, body.lamaranIds)) });
+        return NextResponse.json({
+          ok: true,
+          ...(await siapkan(body.jenis, body.tahap ?? null, body.lamaranIds, body.ulang === true)),
+        });
 
       case 'TEMPLATE': {
         const { peringatan } = await simpanTemplate({
@@ -245,7 +259,9 @@ async function siapkan(
   jenis: 'PRESCREENING' | 'PSIKOTES' | 'PENOLAKAN' | 'PRESCREENING_WA',
   tahap: string | null,
   ids: string[],
+  ulang = false,
 ) {
+  if (ulang && jenis !== 'PSIKOTES') throw new KirimanError('Link baru hanya untuk link psikotes.');
   const kandidat = [];
   const lowonganIds = new Set<string>();
   for (const id of ids) {
@@ -269,7 +285,9 @@ async function siapkan(
     if (jenis === 'PRESCREENING_WA') {
       halangan = l.positionId ? await halanganKirimWa(l.id) : 'Belum terhubung ke lowongan.';
     }
-    if (jenis === 'PSIKOTES') {
+    if (jenis === 'PSIKOTES' && ulang) {
+      halangan = await halanganLinkBaru(l.testSessionId);
+    } else if (jenis === 'PSIKOTES') {
       if (l.testSessionId) {
         halangan = 'Link psikotesnya sudah pernah dibuat. Pakai "Kirim ulang" atau "Lihat link" di barisnya.';
       } else if (!l.positionId) {
@@ -349,6 +367,28 @@ async function siapkan(
 }
 
 /**
+ * Kenapa link psikotes sesi yang SUDAH ADA tidak bisa dikirim (null = bisa).
+ *
+ * Mengirim link yang tidak bisa dibuka lebih buruk daripada tidak mengirim apa
+ * pun — kandidat mencobanya, gagal, lalu menyimpulkan seleksinya yang
+ * bermasalah. Aturannya sama dengan "Kirim ulang undangan".
+ */
+async function halanganLinkBaru(sesiId: string | null): Promise<string | null> {
+  if (!sesiId) return 'Belum punya link psikotes — kirim lewat "Kirim link psikotes" biasa.';
+  const s = await prisma.testSession.findUnique({
+    where: { id: sesiId },
+    select: { status: true, expiresAt: true },
+  });
+  if (!s) return 'Sesinya tidak ditemukan.';
+  if (s.status === 'CANCELLED') return 'Sesinya dibatalkan — aktifkan dulu.';
+  if (s.status === 'COMPLETED') return 'Seluruh tesnya sudah selesai — tidak ada yang perlu dikerjakan lagi.';
+  if (s.status === 'EXPIRED' || s.expiresAt.getTime() <= Date.now()) {
+    return 'Masa berlaku linknya sudah lewat — buka kembali sesinya dulu.';
+  }
+  return null;
+}
+
+/**
  * Mengirim ke SATU kandidat: terbitkan tautannya, lalu email atau siapkan WA.
  *
  * Template diperiksa SEBELUM tautannya terbit. Kalau sesudahnya, tautan yang
@@ -363,9 +403,11 @@ async function kirimSatu(
     validForDays: number;
     perihal?: string | null;
     isi: string;
+    ulang?: boolean;
   },
   olehId: string,
 ) {
+  if (b.ulang && b.jenis !== 'PSIKOTES') throw new KirimanError('Link baru hanya untuk link psikotes.');
   // Hanya yang DITOLAK yang menahan; peringatan sudah dibaca HRD di jendelanya.
   const { tolak } = periksaTemplateKiriman(
     { jenis: b.jenis, saluran: b.saluran, perihal: b.perihal ?? null, isi: b.isi },
@@ -471,6 +513,66 @@ async function kirimSatu(
   // yang memasang tautannya. Gerbang Lolos CV dijaga di sana.
   const terisi = isiTemplateKiriman(b.isi, { nama, posisi });
   const perihal = b.perihal ? isiTemplateKiriman(b.perihal, { nama, posisi }).teks : null;
+
+  // ---- PSIKOTES, LINK BARU untuk sesi yang sudah ada (21 Oktober 2026) ----
+  // Tidak ada yang diterbitkan di sini: link barunya sudah diterbitkan
+  // "Sesuaikan tes", dan disusun ulang dari token yang BERLAKU — jadi yang
+  // terkirim selalu link yang hidup, bukan salinan yang mungkin sudah mati.
+  if (b.ulang) {
+    const h = await halanganLinkBaru(l.testSessionId);
+    if (h || !l.testSessionId) throw new KirimanError(h ?? 'Belum punya link psikotes.');
+    const sesi = await prisma.testSession.findUniqueOrThrow({
+      where: { id: l.testSessionId },
+      select: { id: true, tokenId: true },
+    });
+    const link = rebuildCandidateLink(sesi.tokenId);
+    if (b.saluran === 'EMAIL') {
+      // Alamat yang benar-benar dipakai — aturan yang sama dengan jendela ini
+      // menampilkannya: yang dikatakan kandidat menang atas yang diketik HRD.
+      const tujuan = (l.testSession ? emailKandidat(l.testSession) : null) ?? l.applicantEmail;
+      const email = await kirimUndanganTest({ ke: tujuan, nama, link, posisi, teks: terisi.teks, perihal });
+      await catatKirim({
+        jenis: JenisSurat.UNDANGAN_TEST,
+        sasaranId: sesi.id,
+        tujuan,
+        hasil: email,
+        applicationId: l.id,
+      });
+      await catatKiriman({
+        applicationId: l.id,
+        jenis: 'PSIKOTES',
+        saluran: 'EMAIL',
+        tahap: TAHAP_LINK_BARU,
+        tujuan,
+        perihal,
+        isi: terisi.teks,
+        status: statusDariHasil(email),
+        olehId,
+        testSessionId: sesi.id,
+      });
+      return { email, tujuan };
+    }
+    await catatKiriman({
+      applicationId: l.id,
+      jenis: 'PSIKOTES',
+      saluran: 'WHATSAPP',
+      tahap: TAHAP_LINK_BARU,
+      tujuan: nomor.ok ? nomor.e164 : null,
+      perihal: null,
+      isi: terisi.teks,
+      status: StatusKiriman.DISIAPKAN_WA,
+      olehId,
+      testSessionId: sesi.id,
+    });
+    return {
+      wa: {
+        e164: nomor.ok ? nomor.e164 : '',
+        tampil: nomor.ok ? nomor.tampil : '',
+        teks: pasangTautan(terisi.teks, link),
+        teksBerpenanda: terisi.teks,
+      },
+    };
+  }
   const hasil = await terbitkanLinkTes({
     lamaranId: l.id,
     olehId,

@@ -8,6 +8,7 @@ import {
 import { bagianIzin, tautanMasihHidup } from '@/lib/hasil-user';
 import { sebutanLowongan } from '@/lib/lowongan';
 import { sebutanTesHrd } from '@/lib/nama-tes';
+import { sebutanVersiNorma } from '@/lib/norma';
 import { ProfilHasil } from '@/app/hrd/_ui/ProfilHasil';
 import { bacaNilaiJawaban } from '@/lib/screening-tampil';
 import { PanelTab, type ButirHasil } from './PanelTab';
@@ -120,6 +121,19 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
       revokedAt: true,
       firstAccessAt: true,
       bagian: true,
+      /**
+       * Hasil psikotes yang DIBEKUKAN saat dikirim (21 Oktober 2026). Tautan
+       * yang `dibekukanPada`-nya terisi membaca HANYA ini — angka yang dulu
+       * dibacakan ke user tidak berubah diam-diam karena norma baru.
+       */
+      dibekukanPada: true,
+      hasilTerkirim: {
+        select: {
+          testResultId: true,
+          summary: true,
+          normTable: { select: { name: true, version: true, effectiveFrom: true, createdAt: true } },
+        },
+      },
       testSession: {
         select: {
           id: true,
@@ -139,6 +153,7 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
                   summary: true,
                   warnings: true,
                   calculatedAt: true,
+                  normTable: { select: { name: true, version: true, effectiveFrom: true, createdAt: true } },
                 },
               },
             },
@@ -229,7 +244,25 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
    * pernah disusun ke halaman.
    */
   const izin = bagianIzin(tautan.bagian);
-  const sudahDihitung = izin.includes('PSIKOTES') ? sesi.attempts.filter((a) => a.result) : [];
+  /**
+   * Psikotes yang ditampilkan (21 Oktober 2026, keputusan HRD):
+   *
+   * - tautan BEKU → hanya hasil yang benar-benar dikirim, dari salinannya.
+   *   Tes yang selesai sesudah kiriman terakhir belum tampil sampai HRD
+   *   mengirim lagi — yang dilihat user persis yang dikirimkan kepadanya.
+   * - tautan lama (belum dipindah) → hasil terkini, seperti sebelumnya.
+   */
+  const bekuPer = new Map(tautan.hasilTerkirim.map((h) => [h.testResultId, h]));
+  const sudahDihitung = !izin.includes('PSIKOTES')
+    ? []
+    : tautan.dibekukanPada
+      ? sesi.attempts.flatMap((a) => {
+          const h = a.result ? bekuPer.get(a.result.id) : undefined;
+          return h ? [{ ...a, tampil: { summary: h.summary, normTable: h.normTable } }] : [];
+        })
+      : sesi.attempts.flatMap((a) =>
+          a.result ? [{ ...a, tampil: { summary: a.result.summary, normTable: a.result.normTable } }] : [],
+        );
   const kiriman = izin.includes('UJIAN')
     ? (sesi.applications.flatMap((a) => a.screenings)[0] ?? null)
     : null;
@@ -320,13 +353,16 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
       kunci: a.id,
       teks: sebutanTesHrd(a.testDefinition.name, a.testDefinition.code),
       isi: (
-        <ProfilHasil
-          tes={{
-            jenis: a.testDefinition.type,
-            metodeScoring: a.testDefinition.scoringMethod,
-            summary: a.result?.summary ?? {},
-          }}
-        />
+        <>
+          <p className="mb-2 text-meta text-tinta-redup">{sebutanVersiNorma(a.tampil.normTable)}</p>
+          <ProfilHasil
+            tes={{
+              jenis: a.testDefinition.type,
+              metodeScoring: a.testDefinition.scoringMethod,
+              summary: a.tampil.summary ?? {},
+            }}
+          />
+        </>
       ),
     })),
     ...(ujian
@@ -400,8 +436,9 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
 
       {butir.length === 0 ? (
         <p className="mt-4 rounded-xl border border-zinc-100 bg-white p-5 shadow-kartu text-dasar text-tinta-redup">
-          Belum ada hasil yang bisa ditampilkan. Kalau kandidatnya baru saja mengerjakan tes,
-          hasilnya menyusul — tautan ini akan menampilkannya sendiri tanpa perlu tautan baru.
+          {tautan.dibekukanPada
+            ? 'Belum ada hasil yang dikirimkan lewat tautan ini. Tim rekrutmen akan mengirimkannya — tautannya tetap sama.'
+            : 'Belum ada hasil yang bisa ditampilkan. Kalau kandidatnya baru saja mengerjakan tes, hasilnya menyusul — tautan ini akan menampilkannya sendiri tanpa perlu tautan baru.'}
         </p>
       ) : (
         <PanelTab butir={butir} />
@@ -413,8 +450,9 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
           diteruskan kepada orang lain.
         </p>
         <p className="mt-1">
-          Kalau ada hasil tahap berikutnya, halaman ini akan menampilkannya sendiri — tautannya
-          tetap sama.
+          {tautan.dibekukanPada
+            ? 'Hasil tes yang ditampilkan adalah yang dikirimkan kepada Anda. Kalau ada hasil tahap berikutnya, tim rekrutmen akan mengirimkannya — tautannya tetap sama.'
+            : 'Kalau ada hasil tahap berikutnya, halaman ini akan menampilkannya sendiri — tautannya tetap sama.'}
         </p>
       </footer>
     </main>

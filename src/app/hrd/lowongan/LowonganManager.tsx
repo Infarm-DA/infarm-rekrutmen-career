@@ -30,6 +30,12 @@ export type BarisLowongan = {
   aktif: boolean;
   lamaran: number;
   sesi: number;
+  /**
+   * Kandidat yang prosesnya MASIH BERJALAN — `hitungBerjalanPerLowongan()`,
+   * aturan yang sama dengan tab Progress rekrutmen. Disebut sebelum lowongan
+   * ditutup (keputusan HRD 21 Oktober 2026).
+   */
+  berjalan: number;
   jabatan: string | null;
   posisi: string | null;
   departemen: string | null;
@@ -649,6 +655,18 @@ function KartuLowongan({
   onHapus: () => void;
 }) {
   const terpakai = b.lamaran + b.sesi;
+  /**
+   * Menutup lowongan yang masih punya kandidat berjalan DITEGASKAN dulu
+   * (keputusan HRD 21 Oktober 2026). Bukan karena ada yang terputus — proses
+   * mereka tetap jalan — melainkan supaya yang menutup tahu baris-baris itu akan
+   * bertanda "lowongan ditutup" di Progress rekrutmen. Membuka lagi tidak perlu
+   * ditanyakan.
+   */
+  const [tanyaTutup, setTanyaTutup] = useState(false);
+  const tekanSaklar = () => {
+    if (b.aktif && b.berjalan > 0) setTanyaTutup((v) => !v);
+    else onToggleAktif();
+  };
   const masa =
     b.openAt || b.closeAt
       ? `dibuka ${tanggalTampil(b.openAt)} – ${b.closeAt ? tanggalTampil(b.closeAt) : 'tanpa batas'}`
@@ -687,7 +705,7 @@ function KartuLowongan({
           {/* Saklar buka/tutup ditaruh di pojok, bentuknya saklar sungguhan —
               inilah tindakan yang paling sering dipakai pada satu lowongan. */}
           <button
-            onClick={onToggleAktif}
+            onClick={tekanSaklar}
             disabled={busy === `aktif-${b.id}`}
             aria-pressed={b.aktif}
             title={b.aktif ? 'Tutup lowongan' : 'Buka lagi'}
@@ -705,6 +723,33 @@ function KartuLowongan({
         </div>
 
         {/* Ringkasan pemetaan — BACA-SAJA. Yang mengubahnya halaman Rincian. */}
+        {tanyaTutup && b.aktif && (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+            <p className="text-meta leading-relaxed text-amber-900">
+              <strong className="tabular-nums">{b.berjalan} kandidat</strong> lowongan ini masih
+              berjalan. Menutupnya <strong>tidak menghentikan</strong> proses mereka — tes, interview,
+              dan penawaran tetap jalan — tapi barisnya di Progress rekrutmen akan bertanda{' '}
+              <strong>“lowongan ditutup”</strong>, dan lowongan ini berhenti diusulkan untuk lamaran
+              baru.
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <button
+                onClick={() => {
+                  setTanyaTutup(false);
+                  onToggleAktif();
+                }}
+                disabled={busy === `aktif-${b.id}`}
+                className={kelasTombol('utama')}
+              >
+                Tutup lowongan
+              </button>
+              <button onClick={() => setTanyaTutup(false)} className={`${tombolKecil} bg-white`}>
+                Batal
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="flex flex-col gap-0.5 rounded-[10px] border border-zinc-100 bg-zinc-50 px-3 py-2.5 text-isi">
           <BarisRingkas label="Prescreening">
             {b.prescreening.dipakai ? (
@@ -762,7 +807,7 @@ function KartuLowongan({
 
         <p className="text-meta text-tinta-redup">
           Anggaran {b.anggaran ? `${b.anggaran} · hanya HRD` : 'tidak diisi'} · {b.lamaran} lamaran ·{' '}
-          {b.sesi} kandidat
+          {b.sesi} kandidat · {b.berjalan} masih berjalan
         </p>
       </div>
 

@@ -602,5 +602,49 @@ console.log('\n== rencanaKirimMassal mengikuti "Terima hasil" ==');
   );
   sama('bagian yang dikirim = irisan tersedia × diterima', r3.kirim[0]?.bagian, { u1: ['UJIAN'] });
 }
+
+console.log('\n== Tautan BEKU (21 Oktober 2026): psikotes sampai = tidak ada yang belum beku ==');
+{
+  const kirim = new Date('2026-10-10T10:00:00Z');
+  const sesudah = new Date('2026-10-12T10:00:00Z');
+  const dulu = new Date('2026-10-09T10:00:00Z');
+  sama(
+    'hitung ulang memajukan calculatedAt, tapi salinannya sudah beku -> TETAP sampai',
+    bagianSudahSampai({
+      lastSentAt: kirim,
+      hasilDihitungPada: [sesudah],
+      ujianDijawabPada: [],
+      izin: ['PSIKOTES'],
+      psikotesBeku: { beku: 2, belumBeku: 0 },
+    }),
+    ['PSIKOTES'],
+  );
+  sama(
+    'CFIT selesai sesudah surat terakhir (belum beku) -> psikotes BARU lagi',
+    bagianSudahSampai({
+      lastSentAt: kirim,
+      hasilDihitungPada: [dulu, sesudah],
+      ujianDijawabPada: [],
+      izin: ['PSIKOTES'],
+      psikotesBeku: { beku: 1, belumBeku: 1 },
+    }),
+    [],
+  );
+  sama(
+    'belum satu pun beku -> belum sampai',
+    bagianSudahSampai({
+      lastSentAt: kirim,
+      hasilDihitungPada: [dulu],
+      ujianDijawabPada: [],
+      psikotesBeku: { beku: 0, belumBeku: 1 },
+    }).includes('PSIKOTES'),
+    false,
+  );
+  sama(
+    'tautan lama tanpa pembekuan tetap memakai aturan WAKTU',
+    bagianSudahSampai({ lastSentAt: kirim, hasilDihitungPada: [dulu, sesudah], ujianDijawabPada: [] }),
+    ['PSIKOTES'],
+  );
+}
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

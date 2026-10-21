@@ -14,7 +14,7 @@ import { tautanUntukKirimUlang } from './screening-link';
 import { teksEmailTerakhir } from './kiriman';
 import { emailKandidat } from './profil-kandidat';
 import { sebutanPosisi } from './lowongan';
-import { tautanHasilUntukKirimUlang } from './hasil-link';
+import { bekukanSesudahTerkirim, tautanHasilUntukKirimUlang } from './hasil-link';
 import { LABEL_BAGIAN, PERINGATAN_IPSATIF } from './hasil-user';
 
 /**
@@ -330,6 +330,8 @@ export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
         hasil,
         testSessionId: tautan.testSessionId,
       });
+      // Yang barusan sampai ke user dibekukan, sama dengan jalur kirim biasa.
+      if (hasil.terkirim) await bekukanSesudahTerkirim(sasaranId, tautan.testSessionId, tautan.bagian);
       return { hasil, catatan: pesanUmum(hasil, baris.tujuan) };
     }
 

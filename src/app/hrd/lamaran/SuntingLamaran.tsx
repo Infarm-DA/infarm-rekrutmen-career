@@ -118,7 +118,7 @@ export function SuntingLamaran({
      */
     selesai(
       json.tesPerluDisesuaikan
-        ? 'Data lamaran tersimpan. Lowongannya berubah, tapi paket TESNYA belum — ia dibekukan saat link dibuat. Tekan “Sesuaikan tes” pada baris orangnya di tab Psikotes.'
+        ? 'Data lamaran tersimpan. Lowongannya berubah, tapi paket TESNYA belum — ia dibekukan saat link dibuat. Tekan “Sesuaikan tes” pada baris orangnya di tab Psikotes — itu menerbitkan link baru yang harus dikirim ke kandidat.'
         : undefined,
     );
   }

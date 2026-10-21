@@ -7,7 +7,7 @@ import { formatDateTime } from '@/lib/labels';
 import { bacaCatatan, namaPengguna } from '@/lib/catatan-pengaturan';
 import { SPEK_NORMA, dariBand, kodeNormaDariSlug, sebutanAsal } from '@/lib/norma';
 import { cariDefinisiNorma, sidikBerkasRepo, sidikTersimpan } from '@/lib/norma-simpan';
-import { ringkasHitungUlang } from '@/lib/hitung-ulang';
+import { jalanTerbuka, ringkasHitungUlang } from '@/lib/hitung-ulang';
 import { PageHeader } from '../../../_ui/StatTile';
 import { Kartu } from '../../../_ui/Kartu';
 import { Lencana } from '../../../_ui/Lencana';
@@ -43,7 +43,7 @@ export default async function NormaPage({ params }: { params: { kode: string } }
     );
   }
 
-  const [versi, catatan, hitung] = await Promise.all([
+  const [versi, catatan, hitung, jalan] = await Promise.all([
     prisma.normTable.findMany({
       where: { testDefinitionId: def.id },
       orderBy: [{ version: 'desc' }, { createdAt: 'desc' }],
@@ -63,17 +63,32 @@ export default async function NormaPage({ params }: { params: { kode: string } }
         },
       },
     }),
-    bacaCatatan(['NORMA'], 50),
+    bacaCatatan(['NORMA', 'HITUNG_ULANG_NORMA', 'HITUNG_ULANG_NORMA_SELESAI'], 80),
     ringkasHitungUlang(kode),
+    // Jalan hitung ulang yang belum selesai (21 Oktober 2026) — dasar
+    // "Lanjutkan", dibaca dari catatan jalannya, bukan dari catatan simpan.
+    jalanTerbuka(kode),
   ]);
   const aktif = versi.find((v) => v.isActive) ?? null;
   const nama = await namaPengguna(versi.map((v) => v.dibuatOlehId));
   const sidikRepo = sidikBerkasRepo(kode);
   const sidikOf = (v: (typeof versi)[number]) => v.sidik ?? sidikTersimpan(v.bands);
   const sidikAktif = aktif ? sidikOf(aktif) : null;
-  const catatanTerakhir = catatan.find((c) => c.sasaran === kode);
-  const sesudah = catatanTerakhir?.sesudah as { versiId?: string; hitungUlang?: boolean } | null | undefined;
-  const lanjutkan = !!aktif && sesudah?.versiId === aktif.id && sesudah?.hitungUlang === true;
+  // Riwayat hitung ulang: siapa, kapan, versi asal → baru, rentang, jumlah, dan
+  // apakah salinan user ikut diperbarui (keputusan HRD 21 Oktober 2026).
+  const riwayatJalan = catatan
+    .filter((c) => c.sasaran === kode && c.jenis === 'HITUNG_ULANG_NORMA')
+    .map((c) => {
+      const isi = c.sesudah as {
+        versi?: number; dari?: string; sampai?: string; perbaruiTerkirim?: boolean; sasaran?: number; terkirim?: number;
+      } | null;
+      const asal = (c.sebelum as { asal?: { versi: number | null; jumlah: number }[] } | null)?.asal ?? [];
+      const selesai = catatan.find(
+        (x) => x.jenis === 'HITUNG_ULANG_NORMA_SELESAI' && (x.sebelum as { jalanId?: string } | null)?.jalanId === c.id,
+      );
+      const hasil = selesai?.sesudah as { dihitungUlang?: number; gagalTersisa?: number; salinanUserDiperbarui?: number } | null;
+      return { c, isi, asal, selesai, hasil };
+    });
   const jumlahBerkas = SPEK_NORMA[kode].berkas.length;
 
   return (
@@ -124,8 +139,76 @@ export default async function NormaPage({ params }: { params: { kode: string } }
         aktif={aktif ? { id: aktif.id, versi: aktif.version } : null}
         isi={aktif ? dariBand(kode, aktif.bands) : null}
         bolehUbah={bolehUbah}
-        hitung={{ sisa: hitung.sisa, rumusLain: hitung.rumusLain, semuaRumusIni: hitung.semuaRumusIni, lanjutkan }}
+        hitung={{ sisa: hitung.sisa, rumusLain: hitung.rumusLain, semuaRumusIni: hitung.semuaRumusIni }}
+        jalan={
+          jalan && jalan.sisa > 0
+            ? {
+                id: jalan.id,
+                dari: jalan.dari,
+                sampai: jalan.sampai,
+                perbaruiTerkirim: jalan.perbaruiTerkirim,
+                sisa: jalan.sisa,
+                oleh: (await namaPengguna([jalan.olehId])).get(jalan.olehId ?? '') ?? 'akun lain',
+              }
+            : null
+        }
       />
+
+      {riwayatJalan.length > 0 && (
+        <Kartu className="overflow-x-auto">
+          <table className={`${KELAS_TABEL.tabel} min-w-[900px]`}>
+            <thead>
+              <tr>
+                {['Hitung ulang', 'Oleh · kapan', 'Versi asal → baru', 'Rentang selesai dikerjakan', 'Jumlah', 'Hasil yang sudah dikirim ke user'].map((k) => (
+                  <th key={k} className={KELAS_TABEL.kepala}>
+                    {k}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {riwayatJalan.map(({ c, isi, asal, selesai, hasil }) => (
+                <tr key={c.id}>
+                  <td className={KELAS_TABEL.sel}>
+                    {selesai ? <Lencana nada="hijau">selesai</Lencana> : <Lencana nada="amber">belum selesai</Lencana>}
+                    {selesai && <div className="text-meta text-tinta-redup">{formatDateTime(selesai.pada)}</div>}
+                  </td>
+                  <td className={KELAS_TABEL.sel}>
+                    {c.oleh}
+                    <div className="text-meta text-tinta-redup">{formatDateTime(c.pada)}</div>
+                  </td>
+                  <td className={KELAS_TABEL.sel}>
+                    {asal.length > 0
+                      ? asal.map((a) => `${a.versi === null ? 'tanpa norma' : `v${a.versi}`} (${a.jumlah})`).join(', ')
+                      : '—'}{' '}
+                    → v{isi?.versi ?? '?'}
+                  </td>
+                  <td className={KELAS_TABEL.sel}>
+                    {isi?.dari ?? '—'} s.d. {isi?.sampai ?? '—'}
+                  </td>
+                  <td className={`${KELAS_TABEL.sel} tabular-nums`}>
+                    {hasil ? `${hasil.dihitungUlang ?? 0} dari ${isi?.sasaran ?? '?'}` : `sasaran ${isi?.sasaran ?? '?'}`}
+                    {(hasil?.gagalTersisa ?? 0) > 0 && (
+                      <div className="text-meta text-rose-700">{hasil!.gagalTersisa} gagal / tersisa</div>
+                    )}
+                  </td>
+                  <td className={KELAS_TABEL.sel}>
+                    {isi?.terkirim ?? 0} hasil ·{' '}
+                    {isi?.perbaruiTerkirim ? (
+                      <strong>ikut diperbarui</strong>
+                    ) : (
+                      'tidak diubah — user tetap melihat versi saat dikirim'
+                    )}
+                    {hasil && isi?.perbaruiTerkirim && (
+                      <div className="text-meta text-tinta-redup">{hasil.salinanUserDiperbarui ?? 0} salinan user diperbarui</div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Kartu>
+      )}
 
       <p className="max-w-baca text-meta text-tinta-redup">
         Yang diubah di sini hanya tabel norma berversi.{' '}

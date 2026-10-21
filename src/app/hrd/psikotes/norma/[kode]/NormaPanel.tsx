@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   ALASAN_MIN,
@@ -13,6 +13,7 @@ import {
   periksaNorma,
   type BarisRentang,
   type IsiNorma,
+  bacaRentangHitungUlang,
   type KodeNorma,
 } from '@/lib/norma';
 import { Kartu } from '../../../_ui/Kartu';
@@ -76,12 +77,22 @@ export default function NormaPanel({
   isi,
   bolehUbah,
   hitung,
+  jalan,
 }: {
   kode: KodeNorma;
   aktif: { id: string; versi: number } | null;
   isi: IsiNorma | null;
   bolehUbah: boolean;
-  hitung: { sisa: number; rumusLain: number; semuaRumusIni: number; lanjutkan: boolean };
+  hitung: { sisa: number; rumusLain: number; semuaRumusIni: number };
+  /** Jalan hitung ulang yang belum selesai — dasar "Lanjutkan" (21 Oktober 2026). */
+  jalan: {
+    id: string;
+    dari: string;
+    sampai: string;
+    perbaruiTerkirim: boolean;
+    sisa: number;
+    oleh: string;
+  } | null;
 }) {
   const router = useRouter();
   const spek = SPEK_NORMA[kode];
@@ -164,13 +175,56 @@ export default function NormaPanel({
   // ---------- simpan ----------
   const [alasan, setAlasan] = useState('');
   const [hitungUlang, setHitungUlang] = useState(false);
+  /**
+   * Hitung ulang hanya untuk hasil yang SELESAI DIKERJAKAN di rentang ini
+   * (keputusan HRD 21 Oktober 2026), dan salinan yang sudah dikirim ke user
+   * bawaannya TIDAK diubah — user tetap melihat versi saat dikirim.
+   */
+  const [tglDari, setTglDari] = useState('');
+  const [tglSampai, setTglSampai] = useState(() =>
+    new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10),
+  );
+  const [perbaruiTerkirim, setPerbaruiTerkirim] = useState(false);
+  const rentangHitung = bacaRentangHitungUlang(tglDari, tglSampai);
+  const [pratinjau, setPratinjau] = useState<{
+    jumlah: number;
+    asal: { versi: number | null; jumlah: number }[];
+    rumusLain: number;
+    terkirim: number;
+    user: { nama: string; email: string; jumlah: number }[];
+  } | null>(null);
+  useEffect(() => {
+    if (!hitungUlang || !rentangHitung.ok || !bolehUbah) {
+      setPratinjau(null);
+      return;
+    }
+    let batal = false;
+    void fetch('/api/hrd/psikotes/norma', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ aksi: 'PRATINJAU_HITUNG_ULANG', kode, dari: tglDari, sampai: tglSampai, sebelumSimpan: true }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => !batal && setPratinjau(data))
+      .catch(() => !batal && setPratinjau(null));
+    return () => {
+      batal = true;
+    };
+  }, [hitungUlang, tglDari, tglSampai, rentangHitung.ok, kode, bolehUbah]);
   const [sedang, setSedang] = useState(false);
   const [galat, setGalat] = useState<{ pesan: string; daftar: string[] } | null>(null);
   const [kabar, setKabar] = useState<string | null>(null);
 
   const salahAlasan = periksaAlasan(alasan);
   const bisaSimpan =
-    bolehUbah && !!isi && !sedang && calon !== null && masalah.length === 0 && adaPerubahan && !salahAlasan;
+    bolehUbah &&
+    !!isi &&
+    !sedang &&
+    calon !== null &&
+    masalah.length === 0 &&
+    adaPerubahan &&
+    !salahAlasan &&
+    (!hitungUlang || rentangHitung.ok);
 
   async function simpan() {
     if (!bisaSimpan || !calon) return;
@@ -207,8 +261,30 @@ export default function NormaPanel({
       setAlasan('');
       setBerkasTeks({});
       setBerkasNama({});
-      if (hitungUlang) await jalankanHitungUlang();
-      else router.refresh();
+      if (!hitungUlang) {
+        router.refresh();
+        return;
+      }
+      // Jalannya dicatat DULU (siapa, kapan, versi asal → baru, rentang,
+      // pilihan hasil terkirim), baru dijalankan bertahap.
+      const mulai = await fetch('/api/hrd/psikotes/norma', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          aksi: 'MULAI_HITUNG_ULANG',
+          kode,
+          dari: tglDari,
+          sampai: tglSampai,
+          perbaruiTerkirim,
+        }),
+      });
+      const m = (await mulai.json().catch(() => ({}))) as { message?: string; jalanId?: string };
+      if (!mulai.ok || !m.jalanId) {
+        setGalat({ pesan: m.message ?? 'Versi baru tersimpan, tetapi hitung ulangnya gagal dimulai.', daftar: [] });
+        router.refresh();
+        return;
+      }
+      await jalankanHitungUlang(m.jalanId);
     } finally {
       setSedang(false);
     }
@@ -220,7 +296,7 @@ export default function NormaPanel({
   const hentikan = useRef(false);
   useTahanKeluar(berjalan, 'Hitung ulang masih berjalan. Tinggalkan halaman ini? Sisanya bisa dilanjutkan nanti.');
 
-  async function jalankanHitungUlang() {
+  async function jalankanHitungUlang(jalanId: string) {
     setBerjalan(true);
     hentikan.current = false;
     let setelahId: string | null = null;
@@ -235,7 +311,7 @@ export default function NormaPanel({
         const res = await fetch('/api/hrd/psikotes/norma', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ aksi: 'HITUNG_ULANG', kode, setelahId }),
+          body: JSON.stringify({ aksi: 'HITUNG_ULANG', kode, jalanId, setelahId }),
         });
         const data = (await res.json().catch(() => ({}))) as {
           message?: string;
@@ -296,13 +372,15 @@ export default function NormaPanel({
         />
       )}
 
-      {hitung.lanjutkan && hitung.sisa > 0 && !berjalan && (
+      {jalan && !berjalan && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-isi text-amber-900">
           <span>
-            Hitung ulang untuk versi {aktif?.versi} belum selesai — {hitung.sisa} hasil belum memakai norma ini.
+            Hitung ulang ke versi {aktif?.versi} oleh {jalan.oleh} (selesai dikerjakan {jalan.dari} s.d.{' '}
+            {jalan.sampai}) belum selesai — {jalan.sisa} hasil belum memakai norma ini. Hasil yang sudah dikirim
+            ke user {jalan.perbaruiTerkirim ? 'ikut diperbarui' : 'tidak diubah'}.
           </span>
           {bolehUbah && (
-            <Tombol varian="utama" onClick={jalankanHitungUlang}>
+            <Tombol varian="utama" onClick={() => jalankanHitungUlang(jalan.id)}>
               Lanjutkan hitung ulang
             </Tombol>
           )}
@@ -629,13 +707,10 @@ export default function NormaPanel({
                   },
                   {
                     nilai: true,
-                    judul: 'Hitung ulang semua hasil',
+                    judul: 'Hitung ulang hasil dalam rentang waktu',
                     ket:
-                      `±${hitung.semuaRumusIni} hasil dihitung ulang bertahap; skornya bisa berubah, versi lama tetap ` +
-                      'tersimpan dan angka sebelumnya dicatat.' +
-                      (hitung.rumusLain > 0
-                        ? ` ${hitung.rumusLain} hasil dihitung dengan rumus lain dan DILEWATI.`
-                        : '') +
+                      'Hanya hasil yang selesai dikerjakan di rentang tanggal yang dipilih, bertahap dan bisa ' +
+                      'dilanjutkan; skornya bisa berubah, versi lama tetap tersimpan dan angka sebelumnya dicatat.' +
                       (kode === 'CFIT'
                         ? ' Jawaban lama bagian 2 yang hanya satu huruf tetap dihitung salah (aturan 2 September 2026).'
                         : ''),
@@ -662,6 +737,91 @@ export default function NormaPanel({
                 ))}
               </div>
             </fieldset>
+
+            {hitungUlang && (
+              <div className="space-y-2 rounded-[10px] border border-zinc-200 p-3">
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="block">
+                    <span className={KELAS_LABEL}>Selesai dikerjakan dari</span>
+                    <input
+                      type="date"
+                      value={tglDari}
+                      onChange={(e) => setTglDari(e.target.value)}
+                      className={`${KELAS_ISIAN} mt-1 w-full`}
+                    />
+                  </label>
+                  <label className="block">
+                    <span className={KELAS_LABEL}>sampai</span>
+                    <input
+                      type="date"
+                      value={tglSampai}
+                      onChange={(e) => setTglSampai(e.target.value)}
+                      className={`${KELAS_ISIAN} mt-1 w-full`}
+                    />
+                  </label>
+                </div>
+                {!rentangHitung.ok && <p className="text-meta text-rose-700">{rentangHitung.alasan}</p>}
+
+                <fieldset className="space-y-1">
+                  <legend className={KELAS_LABEL}>Hasil yang sudah dikirim ke user</legend>
+                  {[
+                    {
+                      nilai: false,
+                      judul: 'Jangan ubah hasil yang sudah dikirim ke user',
+                      ket: 'Halaman user tetap menampilkan versi saat dikirim; HRD melihat keduanya berdampingan.',
+                    },
+                    {
+                      nilai: true,
+                      judul: 'Perbarui juga hasil yang sudah dikirim ke user',
+                      ket: 'Halaman user ikut menampilkan angka baru — tanpa surat pemberitahuan.',
+                    },
+                  ].map((o) => (
+                    <label key={String(o.nilai)} className="flex cursor-pointer gap-2 text-isi">
+                      <input
+                        type="radio"
+                        name="perbarui-terkirim"
+                        checked={perbaruiTerkirim === o.nilai}
+                        onChange={() => setPerbaruiTerkirim(o.nilai)}
+                        className="mt-1"
+                      />
+                      <span>
+                        <span className="font-semibold">{o.judul}</span>
+                        <span className="block text-meta text-tinta-redup">{o.ket}</span>
+                      </span>
+                    </label>
+                  ))}
+                </fieldset>
+
+                {rentangHitung.ok && (
+                  <div className="rounded-lg bg-zinc-50 p-2.5 text-meta text-tinta">
+                    {pratinjau ? (
+                      <>
+                        <p>
+                          <strong className="tabular-nums">{pratinjau.jumlah}</strong> hasil akan dihitung ulang
+                          {pratinjau.asal.length > 0 &&
+                            ` (dari ${pratinjau.asal
+                              .map((a) => `${a.versi === null ? 'tanpa norma' : `v${a.versi}`}: ${a.jumlah}`)
+                              .join(', ')})`}
+                          .
+                          {pratinjau.rumusLain > 0 && ` ${pratinjau.rumusLain} hasil berumus lain DILEWATI.`}
+                        </p>
+                        <p className="mt-1">
+                          <strong className="tabular-nums">{pratinjau.terkirim}</strong> di antaranya sudah dikirim
+                          ke user
+                          {pratinjau.user.length > 0
+                            ? `: ${pratinjau.user.map((u) => `${u.nama} (${u.jumlah})`).join(', ')}`
+                            : ''}
+                          {pratinjau.terkirim > 0 &&
+                            (perbaruiTerkirim ? ' — halaman mereka IKUT berubah.' : ' — halaman mereka tidak berubah.')}
+                        </p>
+                      </>
+                    ) : (
+                      'Menghitung…'
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div>
               <Tombol varian="utama" ukuran="sedang" className="w-full" disabled={!bisaSimpan} onClick={simpan}>
