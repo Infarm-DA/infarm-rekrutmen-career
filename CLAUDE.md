@@ -203,6 +203,7 @@ npm run cek:subjek           # periksa pembacaan subjek email lamaran, TANPA dat
 npm run cek:jadwal           # periksa penyusun undangan kalender, TANPA database
 npm run cek:akun             # periksa password akun HRD bukan bawaan — BACA database
 npm run cek:rls              # Data API Supabase tertutup: RLS, hak anon, bucket — BACA database
+npm run cek:konsistensi      # data saling sepakat (tab, gerbang, template, norma, user) — BACA database, aman ke produksi
 npm run laporan:sow-template # template yang masih memuat tautan Google Docs ketikan — BACA database
 npm run cek:lowongan         # periksa masa buka, paket tes, anggaran, departemen, & kebocoran anggaran — TANPA database
 npm run cek:screening        # periksa aturan penyusunan form screening, TANPA database
@@ -7227,4 +7228,12 @@ adalah `BELUM_SCREENING`, jadi pemanggil lama tidak berubah perilakunya.
   logo.
 - `docs/uji-manual.md` — daftar uji yang harus dijalankan sebelum dipakai
   kandidat sungguhan.
+- `docs/peta-dampak.md` — "kalau X berubah, apa yang ikut terbaca, dan di mana
+  dijaga", plus audit izin route dan audit penyegaran Progress rekrutmen
+  (Tahap H7a, 21 Oktober 2026). **Wajib dibaca sebelum menambah fitur, dan
+  diperbarui sesudahnya.** Versi pertamanya LAPORAN TEMUAN: baris berstatus
+  "TIDAK dijaga" belum diperbaiki. `npm run cek:konsistensi` memeriksa
+  sebagian barisnya terhadap data sungguhan — skripnya menolak setiap
+  penulisan di lapisan client Prisma, dan membatalkan diri kalau peran
+  koneksinya akan membaca tabel kosong karena RLS.
 - `prisma/schema.prisma` — skema beserta catatan desain per model.

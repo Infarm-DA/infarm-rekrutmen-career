@@ -1,0 +1,546 @@
+/**
+ * Apakah data di database masih saling sepakat? HANYA MEMBACA.
+ *
+ *   npm run cek:konsistensi
+ *
+ * Tahap H7a (21 Oktober 2026). Pemeriksa `cek:*` lain menguji ATURAN tanpa
+ * database; yang ini menguji DATA dengan aturan yang sama. Aturannya tidak
+ * disalin: skrip ini memanggil fungsi yang sama dengan layar —
+ * `bacaCorongRingkas()` + `ringkasTabCorong()` untuk tab, `bolehKirimPsikotes()`
+ * untuk gerbang psikotes, `periksaTemplateKiriman()` untuk template,
+ * `statusLowongan()` untuk lowongan ditutup. Aturan kedua dalam bentuk kueri
+ * pasti menyimpang suatu hari, dan pemeriksa yang menyimpang melaporkan
+ * "bersih" atas data yang salah.
+ *
+ * AMAN DIJALANKAN KE PRODUKSI, dengan dua lapis:
+ *
+ *  1. Client Prisma di skrip ini MENOLAK setiap operasi tulis (create, update,
+ *     upsert, delete, *Many, $executeRaw) sebelum sampai ke database — termasuk
+ *     yang dipanggil dari dalam fungsi pustaka. Dipasang sebagai
+ *     `globalThis.prisma` SEBELUM pustaka diimpor, jadi `src/lib/prisma.ts`
+ *     memakainya alih-alih membuat client sendiri.
+ *  2. Kalau `KONSISTENSI_DATABASE_URL` diisi, itu yang dipakai — sebaiknya
+ *     peran baca-saja. AWAS (CLAUDE.md, "Data API Supabase ditutup"): peran
+ *     itu butuh BYPASSRLS atau policy SELECT, kalau tidak setiap kueri
+ *     mengembalikan nol baris tanpa error dan skrip ini melaporkan "bersih"
+ *     atas database yang tidak pernah dibacanya. Karena itu skrip MEMBATALKAN
+ *     diri kalau peran koneksinya bukan pemilik tabel dan tanpa BYPASSRLS.
+ *
+ * Keluarannya ringkas: jumlah per jenis + paling banyak 5 contoh, dan tanpa
+ * data pribadi selain NAMA DEPAN (tidak ada email, nomor, maupun id lengkap —
+ * id dipotong 8 huruf supaya baris masih bisa dicari).
+ *
+ * Keluar dengan kode 1 kalau ada temuan bertanda ✗ (kesalahan). Temuan
+ * bertanda · adalah informasi: keadaan yang sah tapi perlu dibaca orang.
+ */
+import { PrismaClient } from '@prisma/client';
+
+// ---------------------------------------------------------------------------
+// Lapis 1: client yang tidak bisa menulis.
+// ---------------------------------------------------------------------------
+
+const OPERASI_TULIS = new Set([
+  'create',
+  'createMany',
+  'createManyAndReturn',
+  'update',
+  'updateMany',
+  'upsert',
+  'delete',
+  'deleteMany',
+]);
+
+class PenulisanDitolak extends Error {}
+
+const url = process.env.KONSISTENSI_DATABASE_URL || undefined;
+const dasar = new PrismaClient({
+  log: ['error'],
+  ...(url ? { datasources: { db: { url } } } : {}),
+});
+
+const bacaSaja = dasar.$extends({
+  name: 'baca-saja',
+  query: {
+    $allModels: {
+      async $allOperations({ model, operation, args, query }) {
+        if (OPERASI_TULIS.has(operation)) {
+          throw new PenulisanDitolak(`cek:konsistensi menolak ${model}.${operation} — skrip ini baca saja`);
+        }
+        return query(args);
+      },
+    },
+  },
+  client: {
+    $executeRaw: () => {
+      throw new PenulisanDitolak('cek:konsistensi menolak $executeRaw — skrip ini baca saja');
+    },
+    $executeRawUnsafe: () => {
+      throw new PenulisanDitolak('cek:konsistensi menolak $executeRawUnsafe — skrip ini baca saja');
+    },
+  },
+});
+
+// `src/lib/prisma.ts` membaca `globalThis.prisma` lebih dulu. Dipasang SEBELUM
+// pustaka diimpor (impor dinamis di `main()`), supaya fungsi pustaka yang
+// dipanggil di bawah memakai client ini, bukan client yang bisa menulis.
+(globalThis as unknown as { prisma: unknown }).prisma = bacaSaja;
+const prisma = bacaSaja as unknown as PrismaClient;
+
+// ---------------------------------------------------------------------------
+// Pelapor
+// ---------------------------------------------------------------------------
+
+const CONTOH = 5;
+let kesalahan = 0;
+
+/** Nama depan saja — satu-satunya data pribadi yang boleh keluar. */
+function depan(nama: string | null | undefined): string {
+  const kata = (nama ?? '').trim().split(/\s+/)[0];
+  return kata ? kata : '(tanpa nama)';
+}
+const pendek = (id: string | null | undefined) => (id ? id.slice(0, 8) : '—');
+
+function lapor(jenis: 'salah' | 'info', judul: string, contoh: string[], jumlah = contoh.length) {
+  if (jumlah === 0) {
+    console.log(`  ✓ ${judul}: tidak ada`);
+    return;
+  }
+  if (jenis === 'salah') kesalahan++;
+  console.log(`  ${jenis === 'salah' ? '✗' : '·'} ${judul}: ${jumlah}`);
+  for (const c of contoh.slice(0, CONTOH)) console.log(`      ${c}`);
+  if (jumlah > CONTOH) console.log(`      … dan ${jumlah - CONTOH} lagi`);
+}
+
+async function bagian(judul: string, kerja: () => Promise<void>) {
+  console.log(`\n${judul}`);
+  try {
+    await kerja();
+  } catch (e) {
+    // Satu pemeriksaan yang gagal tidak menghentikan yang lain. Penulisan yang
+    // tertolak justru bukti lapis 1 bekerja — tapi juga tanda ada fungsi
+    // pustaka yang menulis saat membaca, dan itu temuan tersendiri.
+    kesalahan++;
+    const pesan = e instanceof Error ? e.message : String(e);
+    console.log(`  ✗ pemeriksaan ini gagal dijalankan: ${pesan}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+async function main() {
+  // Impor SESUDAH globalThis.prisma dipasang.
+  const { bacaCorongRingkas, ringkasTabCorong, untukTab } = await import('../src/lib/hitung-tab');
+  const { ringkasSemuaLowongan } = await import('../src/lib/screening-paket');
+  const { tahapLamaran, masihBerjalan, bolehKirimPsikotes } = await import('../src/lib/tahap');
+  const { periksaTemplateKiriman } = await import('../src/lib/template-kiriman');
+  const { namaTesDisebut } = await import('../src/lib/nama-tes');
+  const { statusLowongan } = await import('../src/lib/lowongan');
+
+  const sekarang = new Date();
+
+  // --- Koneksi: jangan sampai melaporkan "bersih" atas database yang tidak terbaca.
+  console.log('Koneksi');
+  const [peran] = await prisma.$queryRaw<{ peran: string; bypass: boolean }[]>`
+    SELECT current_user AS peran, r.rolbypassrls AS bypass
+    FROM pg_roles r WHERE r.rolname = current_user`;
+  const [milik] = await prisma.$queryRaw<{ bukan_milik: bigint }[]>`
+    SELECT count(*) AS bukan_milik FROM pg_tables
+    WHERE schemaname = 'public' AND tableowner <> current_user`;
+  console.log(
+    `  peran ${peran.peran} · BYPASSRLS ${peran.bypass ? 'ya' : 'tidak'} · ` +
+      `${Number(milik.bukan_milik)} tabel public bukan miliknya` +
+      (url ? ' · memakai KONSISTENSI_DATABASE_URL' : ' · memakai DATABASE_URL'),
+  );
+  if (Number(milik.bukan_milik) > 0 && !peran.bypass) {
+    console.log(
+      '  ✗ BATAL: peran ini bukan pemilik tabel dan tidak BYPASSRLS — RLS akan membuat setiap\n' +
+        '    kueri kembali KOSONG tanpa error, lalu laporan ini terbaca "bersih". Beri peran\n' +
+        '    baca-saja ini BYPASSRLS (atau policy SELECT) dulu.',
+    );
+    process.exit(1);
+  }
+
+  const lowongan = await ringkasSemuaLowongan();
+  const paketPer = new Map(lowongan.map((l) => [l.id, l.memakai]));
+  const lowonganPer = new Map(lowongan.map((l) => [l.id, l]));
+
+  // -------------------------------------------------------------------------
+  await bagian('1. Setiap lamaran tepat di satu tab', async () => {
+    const [corong, kotakMasuk, total] = await Promise.all([
+      bacaCorongRingkas(),
+      // Kebalikan tepat SUDAH_MASUK_CORONG — sama dengan KOTAK_MASUK di page.tsx.
+      prisma.application.count({
+        where: {
+          testSessionId: null,
+          screenings: { none: {} },
+          status: { in: ['NEW', 'IGNORED'] },
+        },
+      }),
+      prisma.application.count(),
+    ]);
+    const ringkas = ringkasTabCorong(corong, paketPer, sekarang);
+    const jumlahTab = Object.values(ringkas.jumlah).reduce((a, b) => a + b, 0);
+
+    // Setiap id corong muncul di tepat satu daftar tab.
+    const muncul = new Map<string, number>();
+    for (const ids of Object.values(ringkas.idPerTab)) {
+      for (const id of ids) muncul.set(id, (muncul.get(id) ?? 0) + 1);
+    }
+    const ganda = [...muncul.entries()].filter(([, n]) => n > 1).map(([id, n]) => `lamaran ${pendek(id)} di ${n} tab`);
+    const hilang = corong.filter((a) => !muncul.has(a.id)).map((a) => `lamaran ${pendek(a.id)} tidak di tab mana pun`);
+    lapor('salah', 'lamaran yang muncul di lebih dari satu tab', ganda);
+    lapor('salah', 'lamaran corong yang tidak masuk tab mana pun', hilang);
+
+    const selisih = total - (jumlahTab + kotakMasuk);
+    lapor(
+      'salah',
+      'selisih jumlah seluruh tab (corong + kotak masuk) terhadap jumlah lamaran',
+      selisih === 0 ? [] : [`${total} lamaran, ${jumlahTab} di corong + ${kotakMasuk} di kotak masuk`],
+    );
+
+    // Dua lamaran menunjuk SATU sesi tes: orang yang sama tergambar dua kali.
+    const sesiGanda = await prisma.application.groupBy({
+      by: ['testSessionId'],
+      where: { testSessionId: { not: null } },
+      _count: { _all: true },
+      having: { testSessionId: { _count: { gt: 1 } } },
+    });
+    lapor(
+      'salah',
+      'sesi tes yang dirujuk lebih dari satu lamaran',
+      sesiGanda.map((g) => `sesi ${pendek(g.testSessionId)} · ${g._count._all} lamaran`),
+    );
+
+    // Orang yang sama (email sama) dua kali BERJALAN pada lowongan yang sama.
+    const tabPer = new Map<string, string>();
+    for (const [tab, ids] of Object.entries(ringkas.idPerTab)) for (const id of ids) tabPer.set(id, tab);
+    const jalan = corong.filter((a) => {
+      const t = tabPer.get(a.id);
+      return a.positionId && t && masihBerjalan(t as Parameters<typeof masihBerjalan>[0]);
+    });
+    const kontak = await prisma.application.findMany({
+      where: { id: { in: jalan.map((a) => a.id) } },
+      select: { id: true, applicantEmail: true, applicantName: true, positionId: true },
+    });
+    const kelompok = new Map<string, typeof kontak>();
+    for (const k of kontak) {
+      const kunci = `${k.positionId}|${k.applicantEmail.trim().toLowerCase()}`;
+      kelompok.set(kunci, [...(kelompok.get(kunci) ?? []), k]);
+    }
+    const dobel = [...kelompok.values()].filter((g) => g.length > 1);
+    lapor(
+      'info',
+      'orang yang sama berjalan dua kali pada satu lowongan (email sama)',
+      dobel.map((g) => `${depan(g[0].applicantName)} · ${lowonganPer.get(g[0].positionId!)?.name ?? '?'} · ${g.length} lamaran`),
+    );
+  });
+
+  // -------------------------------------------------------------------------
+  await bagian('2. Link psikotes tanpa keputusan prescreening "Lanjut"', async () => {
+    const baris = await prisma.application.findMany({
+      where: {
+        positionId: { not: null },
+        testSession: { simulasi: false, attempts: { some: {} } },
+      },
+      select: {
+        id: true,
+        applicantName: true,
+        positionId: true,
+        note: true,
+        status: true,
+        tahapCadangan: true,
+        screenings: {
+          orderBy: { createdAt: 'desc' },
+          take: 8,
+          select: { jenis: true, status: true, expiresAt: true, hasilTinjauan: true },
+        },
+        testSession: {
+          select: {
+            createdAt: true,
+            status: true,
+            expiresAt: true,
+            hiringDecision: true,
+            attempts: { select: { status: true } },
+            interviewAt: true,
+            interviewMinutes: true,
+            progress: { select: { interviewOutcome: true, offerStatus: true, onboardingStatus: true } },
+          },
+        },
+      },
+    });
+    // Penanda formulir Input lamaran tahap Psikotes (`catatanMasuk()`), satu-satunya
+    // jalan yang SAH melewati gerbang.
+    const LEWAT_GERBANG = 'tahap sebelumnya diproses di luar aplikasi';
+    const temuan = baris.filter((a) => {
+      if (a.note?.includes(LEWAT_GERBANG)) return false;
+      const l = untukTab(a, paketPer);
+      return !bolehKirimPsikotes({ paket: l.paket, prescreening: l.prescreening, formKandidat: l.formKandidat });
+    });
+    lapor(
+      'info',
+      'sesi psikotes pada lowongan berprescreening tanpa keputusan "Lanjut" (bisa sah kalau prescreening dipasang SESUDAH link terbit)',
+      temuan.map(
+        (a) =>
+          `${depan(a.applicantName)} · ${lowonganPer.get(a.positionId!)?.name ?? '?'} · link ${a.testSession!.createdAt.toISOString().slice(0, 10)}`,
+      ),
+    );
+  });
+
+  // -------------------------------------------------------------------------
+  await bagian('3. Tes nonaktif di paket lowongan yang masih dibuka', async () => {
+    const baris = await prisma.positionTest.findMany({
+      where: { test: { isActive: false } },
+      select: {
+        testCode: true,
+        position: { select: { name: true, isActive: true, openAt: true, closeAt: true } },
+      },
+    });
+    const buka = baris.filter(
+      (b) => statusLowongan({ aktif: b.position.isActive, openAt: b.position.openAt, closeAt: b.position.closeAt }, sekarang) === 'BUKA',
+    );
+    lapor('salah', 'tes yang dimatikan tapi masih di paket lowongan dibuka', buka.map((b) => `${b.position.name} · ${b.testCode}`));
+  });
+
+  // -------------------------------------------------------------------------
+  await bagian('4. Lowongan bermode WhatsApp tanpa template prescreening', async () => {
+    const wa = await prisma.position.findMany({
+      where: { modePrescreening: 'WHATSAPP', templateKiriman: { none: { jenis: 'PRESCREENING_WA' } } },
+      select: {
+        name: true,
+        isActive: true,
+        openAt: true,
+        closeAt: true,
+        screeningForms: { where: { form: { peran: 'PRESCREENING' } }, select: { formId: true }, take: 1 },
+      },
+    });
+    const dibuka = wa.filter((p) => statusLowongan({ aktif: p.isActive, openAt: p.openAt, closeAt: p.closeAt }, sekarang) === 'BUKA');
+    // Yang memasang form prescreening tapi mode WA tanpa template = data lama
+    // (bawaan migrasi WHATSAPP). HRD mengira ada prescreening, padahal kandidatnya
+    // langsung ke Psikotes.
+    lapor(
+      'salah',
+      'lowongan dibuka, mode WhatsApp tanpa template, tapi MEMASANG form prescreening (kandidat melompati prescreening)',
+      dibuka.filter((p) => p.screeningForms.length > 0).map((p) => p.name),
+    );
+    lapor(
+      'info',
+      'lowongan dibuka, mode WhatsApp tanpa template dan tanpa form (= tanpa prescreening, sah)',
+      dibuka.filter((p) => p.screeningForms.length === 0).map((p) => p.name),
+    );
+  });
+
+  // -------------------------------------------------------------------------
+  await bagian('5. Template pesan', async () => {
+    const [kiriman, namaDb, wa] = await Promise.all([
+      prisma.templateKiriman.findMany({
+        select: {
+          jenis: true,
+          saluran: true,
+          perihal: true,
+          isi: true,
+          position: { select: { name: true, sowUrl: true } },
+        },
+      }),
+      prisma.testDefinition.findMany({ select: { name: true } }),
+      prisma.templateWa.findMany({ select: { judul: true, isi: true } }),
+    ]);
+    const namaTes = namaDb.map((n) => n.name);
+    const ditolak: string[] = [];
+    const sowTanpaTautan: string[] = [];
+    for (const t of kiriman) {
+      const sumber = `${t.jenis}/${t.saluran} · ${t.position?.name ?? 'umum'}`;
+      // Pemeriksa yang SAMA dengan simpan & kirim. Template tersimpan yang
+      // sekarang ditolak = tidak bisa dikirim, atau tersimpan sebelum aturannya.
+      const hasil = periksaTemplateKiriman(
+        { jenis: t.jenis, saluran: t.saluran, perihal: t.perihal, isi: t.isi },
+        {
+          namaTesTambahan: namaTes,
+          ...(t.jenis === 'PRESCREENING_WA' ? { tautanSow: t.position?.sowUrl ?? null } : {}),
+        },
+      );
+      for (const alasan of hasil.tolak) ditolak.push(`${sumber} — ${alasan}`);
+      if (t.jenis === 'PRESCREENING_WA' && t.isi.includes('{{sow}}') && !t.position?.sowUrl) {
+        sowTanpaTautan.push(sumber);
+      }
+    }
+    lapor('salah', 'template tersimpan yang DITOLAK pemeriksa sekarang (nama asli tes, {{link}} hilang, dst.)', ditolak);
+    lapor('salah', 'template prescreening WA memakai {{sow}} tapi lowongannya tanpa tautan SoW', sowTanpaTautan);
+
+    // Pemeriksa interview sengaja TIDAK menolak nama tes (CLAUDE.md, Tahap H3) —
+    // dilaporkan sebagai informasi saja.
+    lapor(
+      'info',
+      'template WA undangan interview yang menyebut nama asli tes',
+      wa
+        .map((t) => ({ t, nama: namaTesDisebut(t.isi, namaTes) }))
+        .filter((x) => x.nama.length > 0)
+        .map((x) => `"${x.t.judul}" — ${x.nama.join(', ')}`),
+    );
+  });
+
+  // -------------------------------------------------------------------------
+  await bagian('6. User peminta yang dinonaktifkan', async () => {
+    const nonaktif = await prisma.positionUser.findMany({
+      where: { isActive: false },
+      select: { id: true, nama: true, email: true, positionId: true, position: { select: { name: true } } },
+    });
+    const aktif = await prisma.positionUser.findMany({
+      where: { isActive: true },
+      select: { email: true, positionId: true },
+    });
+    const masihAktif = new Set(aktif.map((u) => `${u.positionId}|${u.email.toLowerCase()}`));
+    const emailNonaktif = new Map(
+      nonaktif
+        .filter((u) => !masihAktif.has(`${u.positionId}|${u.email.toLowerCase()}`))
+        .map((u) => [u.email.toLowerCase(), u]),
+    );
+
+    const mendatang = await prisma.testSession.findMany({
+      where: { interviewAt: { gt: sekarang }, simulasi: false, NOT: { interviewGuests: { isEmpty: true } } },
+      select: { interviewAt: true, interviewGuests: true, positionId: true, candidate: { select: { fullName: true } }, applications: { select: { applicantName: true }, take: 1 } },
+    });
+    const tamu: string[] = [];
+    for (const s of mendatang) {
+      for (const g of s.interviewGuests) {
+        const u = emailNonaktif.get(g.trim().toLowerCase());
+        if (u && u.positionId === s.positionId) {
+          tamu.push(
+            `${depan(u.nama)} (nonaktif) · tamu interview ${depan(s.candidate?.fullName ?? s.applications[0]?.applicantName)} ${s.interviewAt!.toISOString().slice(0, 10)}`,
+          );
+        }
+      }
+    }
+    lapor('salah', 'user nonaktif yang masih tamu interview mendatang', tamu);
+
+    const tautan = await prisma.resultLink.findMany({
+      where: {
+        positionUser: { isActive: false },
+        revokedAt: null,
+        expiresAt: { gt: sekarang },
+      },
+      select: { nama: true, testSession: { select: { position: { select: { name: true } } } } },
+    });
+    lapor(
+      'info',
+      'tautan hasil milik user nonaktif yang masih berlaku (periksa apakah /u/ menolaknya)',
+      tautan.map((t) => `${depan(t.nama)} · ${t.testSession.position?.name ?? '—'}`),
+    );
+  });
+
+  // -------------------------------------------------------------------------
+  await bagian('7. Departemen lowongan', async () => {
+    const tanpa = await prisma.position.findMany({
+      where: { departemenId: null },
+      select: { name: true, isActive: true, openAt: true, closeAt: true },
+    });
+    lapor(
+      'info',
+      'lowongan dibuka tanpa departemen',
+      tanpa.filter((p) => statusLowongan({ aktif: p.isActive, openAt: p.openAt, closeAt: p.closeAt }, sekarang) === 'BUKA').map((p) => p.name),
+    );
+    const yatim = await prisma.$queryRaw<{ name: string }[]>`
+      SELECT p.name FROM positions p
+      LEFT JOIN departments d ON d.id = p.departemen_id
+      WHERE p.departemen_id IS NOT NULL AND d.id IS NULL`;
+    lapor('salah', 'lowongan yang merujuk departemen yang sudah tidak ada', yatim.map((p) => p.name));
+  });
+
+  // -------------------------------------------------------------------------
+  await bagian('8. Norma & hasil', async () => {
+    const yatim = await prisma.$queryRaw<{ id: string }[]>`
+      SELECT r.id FROM test_results r
+      LEFT JOIN norm_tables n ON n.id = r.norm_table_id
+      WHERE r.norm_table_id IS NOT NULL AND n.id IS NULL`;
+    lapor('salah', 'hasil yang merujuk versi norma yang tidak ada', yatim.map((r) => `hasil ${pendek(r.id)}`));
+
+    const salahTes = await prisma.$queryRaw<{ id: string; kode: string }[]>`
+      SELECT r.id, d.code AS kode FROM test_results r
+      JOIN test_attempts a ON a.id = r.test_attempt_id
+      JOIN test_definitions d ON d.id = a.test_definition_id
+      JOIN norm_tables n ON n.id = r.norm_table_id
+      WHERE n.test_definition_id <> a.test_definition_id`;
+    lapor('salah', 'hasil yang memakai norma milik tes LAIN', salahTes.map((r) => `hasil ${pendek(r.id)} · ${r.kode}`));
+
+    const tanpaNorma = await prisma.$queryRaw<{ kode: string; jumlah: bigint }[]>`
+      SELECT d.code AS kode, count(*) AS jumlah FROM test_results r
+      JOIN test_attempts a ON a.id = r.test_attempt_id
+      JOIN test_definitions d ON d.id = a.test_definition_id
+      WHERE r.status IN ('CALCULATED', 'CONFIRMED', 'FLAGGED') AND r.norm_table_id IS NULL
+        AND EXISTS (SELECT 1 FROM norm_tables n WHERE n.test_definition_id = d.id)
+      GROUP BY d.code`;
+    lapor(
+      'info',
+      'hasil terhitung tanpa norma pada tes yang punya tabel norma',
+      tanpaNorma.map((r) => `${r.kode} · ${Number(r.jumlah)} hasil`),
+      tanpaNorma.reduce((a, r) => a + Number(r.jumlah), 0),
+    );
+
+    const aktifGanda = await prisma.normTable.groupBy({
+      by: ['testDefinitionId'],
+      where: { isActive: true },
+      _count: { _all: true },
+      having: { testDefinitionId: { _count: { gt: 1 } } },
+    });
+    lapor('salah', 'tes dengan lebih dari satu norma berlaku', aktifGanda.map((g) => `tes ${pendek(g.testDefinitionId)} · ${g._count._all} norma aktif`));
+  });
+
+  // -------------------------------------------------------------------------
+  await bagian('9. Hasil yang sudah dikirim ke user', async () => {
+    const belumBeku = await prisma.resultLink.count({
+      where: { lastSentAt: { not: null }, dibekukanPada: null },
+    });
+    lapor(
+      'salah',
+      'tautan hasil yang pernah terkirim tapi belum dibekukan (/u membaca hasil TERKINI — jalankan bekukan:hasil-terkirim)',
+      belumBeku ? [`${belumBeku} tautan`] : [],
+      belumBeku,
+    );
+
+    const bekuTanpaTanda = await prisma.hasilTerkirim.count({ where: { resultLink: { dibekukanPada: null } } });
+    lapor(
+      'salah',
+      'salinan hasil beku pada tautan yang tidak bertanda dibekukan (salinannya tidak dibaca /u)',
+      bekuTanpaTanda ? [`${bekuTanpaTanda} salinan`] : [],
+      bekuTanpaTanda,
+    );
+
+    const bekuNormaHilang = await prisma.$queryRaw<{ id: string }[]>`
+      SELECT h.id FROM hasil_terkirim h
+      LEFT JOIN norm_tables n ON n.id = h.norm_table_id
+      WHERE h.norm_table_id IS NOT NULL AND n.id IS NULL`;
+    lapor('salah', 'salinan hasil beku yang merujuk norma yang tidak ada', bekuNormaHilang.map((r) => `salinan ${pendek(r.id)}`));
+  });
+
+  // -------------------------------------------------------------------------
+  await bagian('10. Kandidat berjalan pada lowongan yang sudah ditutup (informasi)', async () => {
+    const corong = await bacaCorongRingkas();
+    const nama = await prisma.application.findMany({
+      where: { id: { in: corong.map((a) => a.id) } },
+      select: { id: true, applicantName: true },
+    });
+    const namaPer = new Map(nama.map((n) => [n.id, n.applicantName]));
+    const temuan: string[] = [];
+    for (const a of corong) {
+      if (!a.positionId) continue;
+      const l = lowonganPer.get(a.positionId);
+      if (!l || l.status === 'BUKA' || l.status === 'BELUM_BUKA') continue;
+      const tab = tahapLamaran(untukTab(a, paketPer), sekarang);
+      if (masihBerjalan(tab)) temuan.push(`${depan(namaPer.get(a.id))} · ${l.name} (${l.status}) · tab ${tab}`);
+    }
+    lapor('info', 'kandidat yang masih berjalan pada lowongan ditutup / lewat tanggal', temuan);
+  });
+
+  console.log(
+    kesalahan === 0
+      ? '\nBERES — tidak ada temuan bertanda ✗.'
+      : `\n${kesalahan} jenis temuan bertanda ✗. Baca contohnya di atas sebelum memperbaiki apa pun.`,
+  );
+  await dasar.$disconnect();
+  process.exit(kesalahan === 0 ? 0 : 1);
+}
+
+main().catch(async (e) => {
+  console.error(e instanceof PenulisanDitolak ? `Dihentikan: ${e.message}` : e);
+  await dasar.$disconnect();
+  process.exit(1);
+});

@@ -35,6 +35,7 @@
     "cek:jadwal": "tsx scripts/cek-jadwal.ts",
     "cek:akun": "tsx scripts/cek-akun.ts",
     "cek:rls": "tsx scripts/cek-rls.ts",
+    "cek:konsistensi": "tsx scripts/cek-konsistensi.ts",
     "laporan:sow-template": "tsx scripts/laporan-sow-template.ts",
     "cek:tahap": "tsx scripts/cek-tahap.ts",
     "cek:lowongan": "tsx scripts/cek-lowongan.ts",

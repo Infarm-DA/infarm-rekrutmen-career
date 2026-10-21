@@ -1,0 +1,285 @@
+# Peta dampak — Tahap H7a (laporan, 21 Oktober 2026)
+
+> **Status: LAPORAN TEMUAN, belum ada yang diperbaiki.** Disusun di cabang
+> `h7a-laporan` sehari sebelum launch, saat database Supabase tidak terjangkau.
+> Setiap baris berstatus **TIDAK dijaga** atau **hanya layar** adalah temuan
+> terbuka — penjaganya menyusul setelah launch (butir 3, 6, 7, 8 rencana H7
+> juga menyusul). Semua klaim di sini dibaca dari KODE, dengan `berkas:baris`
+> pada saat penulisan; nomor baris akan bergeser.
+
+## Ringkasan untuk keputusan launch
+
+**RLS (`docs/darurat-rls.sql`): aman** — aplikasi tidak memakai anon key
+maupun Data API; Storage lewat service role dari server; Prisma masuk sebagai
+`postgres` (pemilik tabel). Uji ulang sesudahnya: lihat bagian RLS di bawah.
+
+**Berisiko untuk launch** — bisa terjadi di hari pertama dengan pemakaian
+biasa, dan semuanya punya jalan keluar TANPA kode:
+
+| Kode | Risiko | Penanganan tanpa kode untuk besok |
+|---|---|---|
+| **S1·S2·S3** | Antrean WhatsApp: pesan dobel ke kandidat, atau pesan berisi link mati ke orang yang sudah ditolak | Setelah selesai satu antrean, **muat ulang halaman (F5)** sebelum mengirim lagi. Jangan menolak/menyesuaikan tes kandidat selagi antreannya masih terbuka. Tunggu "Siapkan pesan" selesai sebelum menekan tombol butir lain |
+| **P7** | Lowongan lama bermode WhatsApp (bawaan migrasi) tanpa template prescreening → kandidatnya **melompati prescreening** langsung ke Psikotes | Buka Rincian tiap lowongan yang dibuka: pastikan ada template, atau pilih "Lewat aplikasi". `cek:konsistensi` §4 mendaftarnya begitu database terjangkau |
+| **P3·P13** | Tes yang sedang dimatikan **dibuang diam-diam** dari link; layar Rincian keliru menyebut "akan ditolak" | Pastikan setiap tes di paket lowongan yang dibuka sedang AKTIF (Psikotes → Tes). `cek:konsistensi` §3 |
+| **P9** | "Buat link tes" di tab Cadangan melewati gerbang prescreening dan bisa menimpa lowongan kandidat | Jangan memakai tombol itu; pindahkan kandidat lewat alur biasa |
+| **S5** | Jendela kirim yang ditutup di tengah pengiriman memotong sisanya diam-diam | Jangan tutup jendela/Esc selagi angka kemajuan berjalan |
+
+**Bisa menyusul** (jarang terjadi di hari pertama, atau dampaknya kecil):
+P1 (tautan `/u/` user nonaktif tetap terbuka — **kebocoran**, prioritas pertama
+setelah launch), P2, P4, P10, P11, P12 (pastikan tidak ada lowongan dengan > 20
+user), P14, P15, P5, P6, P8, P16; I1–I9; S1b, S4, S6–S9.
+
+Cara membaca: "Kalau X berubah → apa yang ikut terbaca/berubah → di mana
+dijaga". **Dijaga** = ada fungsi server dan/atau `cek:*` yang menahannya;
+**hanya layar** = tombol/peringatan di browser saja; **TIDAK dijaga** = tidak
+ada apa pun, dan yang menemukannya orang.
+
+Kode temuan (**P1**, **I2**, **S3**, …) dipakai di ringkasan akhir dan di
+`cek:konsistensi`.
+
+### 1. Pemetaan lowongan → tab, gerbang psikotes, jendela kirim, perjalanan pelamar
+
+| Kalau X berubah | Yang ikut terbaca/berubah | Dijaga di | Status |
+|---|---|---|---|
+| Template `PRESCREENING_WA` ditulis/dihapus (mode WA) | `memakaiPrescreening()` `tahap.ts:389` → `paketTahapLowongan()` `screening-paket.ts:455` & `ringkasSemuaLowongan()` `:544` → tab baris tanpa jejak (Lolos CV ↔ Psikotes) | `tahapLamaran()`; "jejak menang atas pemetaan" `cek:tahap` | dijaga |
+| Mode WA ↔ aplikasi | tab, `halanganKirimWa()`, `bolehCatatKeputusanWa()`, gerbang psikotes | `bolehKirimPsikotes()` `tahap.ts:683`, dipanggil `terbitkanLinkTes()` | dijaga untuk jejak yang ada — lihat **P2** |
+| Form prescreening dipasang, mode tetap WA tanpa template | lowongan terbaca **tanpa** prescreening; kandidat baru langsung ke Psikotes | — (data lama, bawaan migrasi WHATSAPP) | **TIDAK dijaga** → `cek:konsistensi` §4 melaporkannya (**P7**) |
+| Tautan SoW diubah | `{{sow}}` dibaca LIVE (`bahanPesanWa()` → `pesanWaUntuk()`); peringatan di jendela kirim & Rincian | server, saat pesan disusun | dijaga (peringatan, tidak menahan — disengaja) |
+| Naskah SoW pustaka (mode aplikasi) | hanya tautan `/s/` BARU; yang terbit dibekukan | `terbitkanTautan()` | dijaga |
+| Paket psikotes | `PaketTahap.tes` → Psikotes dilewati/tidak; isi link BARU | lihat §3 | dijaga |
+| Tes teknis dipasang/dilepas | `PaketTahap.ujian` → tab sesudah psikotes | `cek:tahap` | dijaga; dilepas saat kandidat sudah di Tes teknis tanpa tautan → ia pindah ke Interview tanpa keputusan (**P5**, sesuai aturan "tahap tak dipakai dilewati") |
+| Form data diri | `paketScreening()` saat undangan interview; dibekukan saat terbit | — | dijaga |
+| Kartu "Perjalanan pelamar" | `perjalananLowongan()` `tahap.ts:657` → `tujuanSetelahLolosCv()` → `tahapLamaran()` | `cek:tahap` (16 kombinasi) | dijaga |
+
+### 2. Mode prescreening diganti / prescreening ditambah atau dilepas di tengah jalan
+
+| Kalau X | Yang terjadi | Dijaga di | Status |
+|---|---|---|---|
+| Kandidat sudah dikirimi WA (baris `PRESCREENING_WA`), lowongan dipindah ke mode **aplikasi** | baris tetap `MENUNGGU_WA` (yang terbaru menang, `untukTab()` `hitung-tab.ts:327`). Tombol "Kirim prescreening" mode aplikasi bisa menerbitkan tautan `/s/` — orang yang sudah menjawab di WA diminta menjawab lagi | — | **TIDAK dijaga** (**P2**) |
+| Sebaliknya: memegang `/s/`, lowongan dipindah ke WA | tetap mode aplikasi; "Catat keputusan" ditolak | `bolehCatatKeputusanWa()` | dijaga |
+| Diputuskan LANJUT, lalu prescreening dilepas | gerbang tetap terbuka | `bolehKirimPsikotes()` | dijaga |
+| Prescreening DILEPAS selagi kandidat menunggu jawaban WA | jejak menahan baris di Lolos CV, tapi `paket.prescreening = false` → gerbang terbuka tanpa keputusan | — | **TIDAK dijaga** — kemungkinan memang diharapkan, belum diputuskan HRD (**P6**) |
+| Prescreening DITAMBAH sesudah link psikotes terbit | sesi menang → tetap di Psikotes tanpa keputusan prescreening | disengaja ("jejak menang") | dijaga; `cek:konsistensi` §2 melaporkannya sebagai informasi |
+
+### 3. Paket tes diubah (aturan H2: link terbit tetap paket lama)
+
+| Kalau X | Yang terjadi | Dijaga di | Status |
+|---|---|---|---|
+| Paket berubah, link sudah terbit | attempt dibekukan saat `createTestSession()` | struktur data | dijaga |
+| Peringatan "N link sudah terbit" sebelum simpan | `sesiBerjalanLowongan()` `lowongan-berjalan.ts` di Rincian | **hanya layar** — route `PAKET` tidak memintanya | hanya layar (disengaja: peringatan, bukan kunci) |
+| "Sesuaikan tes" | link baru, tes yang disentuh tidak dibuang | `sesuaikanTesDenganLowongan()` `sessions.ts`, `rencanaSesuaikanTes()` `sesi-buka.ts` (`cek:sesi`), `updateMany where tokenId` + `sidik` | dijaga |
+| **Tes di paket sedang DIMATIKAN** saat link dibuat dari paket | `terbitkanLinkTes()` `lamaran-aksi.ts:283` membuang tes mati **diam-diam** (`paket.filter(t => t.aktif)`); link terbit tanpa tes itu. Input lamaran menyebutnya (`TambahManual.tsx:685`), kartu lowongan menyebut "ada yang dimatikan" (`LowonganManager.tsx:788`), **jendela "Kirim link tes" di Progress rekrutmen tidak** | sebagian layar | **hanya layar, tidak lengkap** (**P3**) — `cek:konsistensi` §3 |
+
+### 4. Lowongan ditutup / jenjang atau posisi diganti
+
+| Kalau X | Yang ikut | Dijaga di | Status |
+|---|---|---|---|
+| Lowongan ditutup | lencana `tandaLowonganTutup()`; prosesnya tidak terputus; penegasan di saklar kalau ada yang berjalan | `lowongan.ts` (`cek:lowongan`), `hitungBerjalanPerLowongan()` | dijaga |
+| Email baru untuk lowongan yang ditutup | `cocokkanPosisi()` tidak membaca `isActive`/tanggal → lamarannya tetap terpetakan ke lowongan tutup, masuk Inbox berlencana "lowongan ditutup" | — | **belum diputuskan** (**P8**) — tidak salah, tapi tidak ada keputusan tercatat |
+| Jenjang/posisi diganti | `namaLowongan()` → `name`/`slug` dihitung ulang di `RINCI`; email bersubjek nama lama berhenti cocok; yang sudah terhubung lewat id aman; nama bertabrakan ditolak | route lowongan `RINCI`, `cek:lowongan` | dijaga (layar menyebut `namaLama`) |
+| `{{posisi}}`, saringan `?posisi=` | `sebutanPosisi()` dibaca LIVE; saringan memakai id | — | dijaga |
+
+### 5. Departemen & user peminta
+
+| Kalau X | Yang ikut | Dijaga di | Status |
+|---|---|---|---|
+| Departemen dihapus padahal dipakai | ditolak | `onDelete: Restrict` (`schema.prisma`) + pesan di `departemen-store.ts` | dijaga (DB + server) |
+| User peminta dinonaktifkan → tamu jadwal **pertama** & `InterviewLangsung` | hanya user aktif | route `…/jadwal`, `lamaran-aksi.ts:514` | dijaga |
+| User nonaktif tapi emailnya sudah di `interviewGuests` sesi | ubah jadwal / kirim ulang tetap mengirim undangan & surat internal ke alamat itu (salinan, bukan rujukan) | — | **TIDAK dijaga** (**P4**) — `cek:konsistensi` §6 |
+| User nonaktif → **tautan hasil `/u/` yang sudah dikirim** | `/u/[token]/page.tsx` hanya membaca `expiresAt`/`revokedAt` tautannya, **tidak** `positionUser.isActive`; dan **tidak ada satu pun jalur yang pernah mengisi `revokedAt`** (`grep` di `src/`). Menonaktifkan user tidak mencabut akses ke hasil psikometri yang sudah dikirim kepadanya | — | **TIDAK dijaga** (**P1**) — `cek:konsistensi` §6 |
+| User nonaktif → penerima hasil bawaan (per kandidat & massal) | daftar dibaca `isActive: true`; pengiriman ditolak `hasil-link.ts:181` | server | dijaga |
+
+### 6. Template, nama tes, tes nonaktif
+
+| Kalau X | Yang ikut | Dijaga di | Status |
+|---|---|---|---|
+| Template diubah dari halaman Template pesan **atau** "perbarui template" di jendela kirim | satu penulis `simpanTemplate()` `kiriman.ts:106` → satu pemeriksa `periksaTemplateKiriman(…, { tautanSow, namaTesTambahan: namaTesDb() })` `kiriman.ts:125` | server, `cek:undangan`, `cek:whatsapp` | dijaga |
+| Suntingan sekali pakai saat kirim | pemeriksa yang sama di route `kiriman` KIRIM, `BUAT_LINK`, `lamaran/manual`, penolakan — semuanya menyertakan `namaTesDb()` | server | dijaga |
+| Daftar nama tes (`TestDefinition.name`) berubah | ikut terbaca pemeriksa saat simpan/kirim berikutnya; template LAMA tidak diperiksa ulang | — | template lama → `cek:konsistensi` §5 |
+| Template WA undangan interview menyebut nama asli tes | pemeriksanya sengaja tidak menolak (Tahap H3) | — | disengaja; `cek:konsistensi` §5 melaporkan sebagai informasi |
+| Template prescreening WA dihapus oleh HRD non-admin | lowongan itu langsung tanpa prescreening — kandidat baru melompat ke Psikotes | `requireHrd()` saja | sesuai aturan, lihat **I6** |
+
+### 7. Norma, gambar CFIT, video
+
+| Kalau X | Yang ikut | Dijaga di | Status |
+|---|---|---|---|
+| Norma versi baru | yang lama nonaktif; hasil HRD menyebut versinya (`sebutanVersiNorma()`); `/u` membaca salinan beku kalau `dibekukanPada`; Kelengkapan membaca norma aktif LIVE; hitung ulang lewat jalan tercatat (`jalanTerbuka()`) | `simpanVersiNorma()`, `cek:norma`, `cek:hasil-user` | dijaga |
+| "Hitung ulang" per hasil (halaman hasil) | memakai norma aktif **dan rumus berlaku**; tanpa saringan "rumus lain dilewati" dan tanpa saringan simulasi | — | **TIDAK dijaga** (**I1**) |
+| Tautan hasil terkirim sebelum migrasi hasil beku | `/u` membaca hasil terkini sampai `bekukan:hasil-terkirim -- --tulis` dijalankan | skrip sekali jalan | `cek:konsistensi` §9 |
+| Gambar CFIT diganti | route membaca baris berlaku LIVE; peramban boleh menyimpan versi lama ≤ 1 jam (`private, max-age=3600`); simulasi lewat route yang sama; Kelengkapan dari `gambar_soal_cfit.lebar` | `gantiGambarCfit()`, `cek:gambar-cfit` | dijaga (selisih ≤ 1 jam disengaja) |
+| Tautan video diganti | `bacaTautanVideo()` LIVE; satu `pilihSumberVideo()` untuk halaman tes & tab Video | `cek:video` | dijaga |
+
+### 7b. Temuan lintas bagian (dicocokkan ke kode)
+
+| Kode | Kalau X | Yang terjadi | Status |
+|---|---|---|---|
+| **P9** | Tombol lama "Buat link tes" di tab **Cadangan** (`LamaranList.tsx:618,1657`), untuk yang statusnya bukan LINKED/ON_HOLD — mis. dicadangkan lewat keputusan prescreening (status tetap LOLOS_CV) | mengirim `positionApplied` dari kotak posisi (terisi ketikan/usulan subjek, `:1669`) + **tes pilihan tangan** (`testCodes: selected`, `:4083`). Di `terbitkanLinkTes()` `lamaran-aksi.ts:220-222` ketikan itu **menang atas `positionId` HRD** — kebalikan komentarnya sendiri di `:214-218`. Ketikan yang tidak cocok → `positionId` null → `paketTahapLowongan(null)` null → `bolehKirimPsikotes()` true (`tahap.ts:690`): **gerbang prescreening terlewati**, sesi tanpa lowongan. Ketikan yang cocok ke lowongan LAIN menimpa `application.positionId` (`:307`) | **TIDAK dijaga** |
+| **P10** | Lowongan **menambah** tes teknis selagi kandidat sudah diputuskan lanjut interview (jadwal ada, hasil interview belum) | `tahap.ts:756-759` membaca `paket.ujian` LIVE tanpa memeriksa `interviewAt` → kandidat **mundur** dari Interview ke Tes teknis, dan tombol di sana bisa mengirim tautan ujian ke orang yang sudah dijadwalkan. `cek:tahap` hanya mengunci "tidak mundur ke Inbox/Lolos CV" | **TIDAK dijaga** |
+| **P11** | Undangan interview (surat & judul "Interview {posisi}") | memakai `candidate.positionApplied ?? applications[0].positionApplied` (`undangan-interview.ts:217`, `pengiriman.ts:454`), bukan `sebutanPosisi()` — padahal jalur ketikan sengaja tidak mengisi `positionApplied`, jadi kandidat input manual/interview langsung menerima undangan **tanpa posisi**, dan yang lain menerima ejaan pelamar, bukan nama lowongan | **TIDAK dijaga** |
+| **P12** | Surat internal jadwal interview | dikirim SATU pesan ke seluruh tamu (`ke: tembusan.join(', ')`, `mailer.ts:508`); `userIds` boleh 30 (`lamaran/[id]/route.ts:282`). Melanggar batas hosting **20 penerima per pesan** (CLAUDE.md, "Jebakan") — gagal baru terlihat di lowongan yang user-nya > 20 | **TIDAK dijaga** |
+| **P13** | Rincian lowongan memuat tes yang dimatikan | kotak amber `RincianLowongan.tsx:729-730` berbunyi "pembuatan link akan **menolaknya**" — keliru: link tetap terbit tanpa tes itu (**P3**) | teks layar salah |
+| **P14** | "Sesuaikan tes" saat tes tambahan sedang dimatikan | `sessions.ts:889` hanya membuat attempt untuk tes aktif, tapi `:977` melaporkan seluruh `rencana.ditambah` sebagai "ditambah" — kabar ke HRD (dan pesan ke kandidat) menyebut tes yang tidak dibuat | **TIDAK dijaga** |
+| **P15** | Mode/form prescreening diubah di Rincian | kandidat Lolos CV tanpa jejak berpindah Lolos CV ↔ Psikotes; penegasan sebelum simpan hanya untuk paket TES (`RincianLowongan.tsx:250`). Penulisan mode di `SCREENING` (`lowongan/[id]/route.ts:483-495`) tidak atomik dengan paketnya | hanya layar, tanpa penegasan |
+| **P16** | Layar Input lamaran memeriksa naskah | `TambahManual.tsx:279,802` tidak memberi `namaTes` dari database ke pemeriksa layar — lolos di layar, ditolak server | kosmetik (server menjaga) |
+
+### 8. Aksi pop-up → angka tab, chip, baris
+
+Ringkasnya: angka tab, chip, dan baris **selalu dari server** (`page.tsx:550-639`,
+`tampil = items`), jadi setiap `router.refresh()` menyegarkannya dengan benar.
+Celahnya di aksi yang tidak memanggil refresh dan di state klien yang tidak ikut
+dicocokkan ulang — rinciannya di "Audit penyegaran" di bawah.
+
+---
+
+## Audit izin — route & aksi yang mengubah data
+
+Tidak ada server action (`'use server'` tidak ditemukan di `src/`). Peran:
+`enum UserRole { ADMIN, HRD }` (`schema.prisma:218`); guard membaca peran dari
+DATABASE (`src/lib/guards.ts`). Middleware (`src/middleware.ts:12`) menutup
+seluruh `/api/hrd/**`; yang di luarnya berpenjaga token sendiri.
+
+"HRD" = semua peran berakun aktif. Kolom "Layar" menyebut pemanggil utama.
+
+| Route | Method / action | Guard | Boleh | Layar |
+|---|---|---|---|---|
+| `/api/auth/[...nextauth]` | POST login | credentials | publik | login (tanpa pembatas percobaan) |
+| `/api/cron/lamaran-sync` | **GET** (menarik mailbox) | Bearer `CRON_SECRET` `:30` | cron | — |
+| `/api/candidate/[token]/profile` | POST | `resolveCandidateSession` | token kandidat | `ProfileForm` |
+| `…/attempt/[id]/start` | POST | token + milik sesi + profil + `bolehBukaAttempt` | token kandidat | `StartPanel` |
+| `…/attempt/[id]/answer` | POST | token + milik sesi + IN_PROGRESS + batas waktu | token kandidat | runner |
+| `…/attempt/[id]/submit` | POST | **token + milik sesi saja** | token kandidat | runner — lihat **I2** |
+| `…/attempt/[id]/bagian/[nomor]` | POST | token + `bolehMulaiBagianCfit` | token kandidat | `CfitRunner` |
+| `…/attempt/[id]/time` | **GET** (bisa menutup attempt, menulis heartbeat) | token | token kandidat | runner |
+| `/api/screening/[token]` | POST SETUJU/TOLAK | token screening, `status=MENUNGGU` | token | `FormScreeningKandidat` |
+| `/api/hrd/account/password` | POST | `getApiHrdUser` | HRD (akun sendiri) | `PasswordForm` |
+| `/api/hrd/users`, `/users/[id]` | POST; SET_ROLE · SET_ACTIVE · RESET_PASSWORD | `getApiAdminUser` (403) | **ADMIN** | `UserManager` (halaman `requireAdmin`) |
+| `/api/hrd/departemen` | POST, DELETE | `getApiHrdUser` | HRD | `PilihDepartemen` |
+| `/api/hrd/lowongan` | POST | `getApiHrdUser` | HRD | `LowonganManager` |
+| `/api/hrd/lowongan/[id]` | AKTIF · RINCI · PAKET · SCREENING · USER_TAMBAH · USER_AKTIF · USER_ATUR | `getApiHrdUser` `:217` | HRD | `LowonganManager`, `RincianLowongan`, `UserLowongan` |
+| `/api/hrd/lowongan/[id]` | GABUNG; DELETE | `getApiAdminUser` `:217`, `:522` (dibalas **401**) | **ADMIN** | tombol khusus admin |
+| `/api/hrd/lamaran/sync`, `/impor`, `/manual` | POST | `getApiHrdUser` | HRD | `InputLamaran`, `ImporGlints`, `TambahManual` |
+| `/api/hrd/lamaran/[id]` | 16 aksi (ABAIKAN, TOLAK_*, CATAT_PRESCREENING_WA, CADANGAN, BATAL_CADANGAN, MUNDUR, BATAL_MUNDUR, LOLOS_CV, TUNDA, SUNTING, BUKA_LAGI, BUAT_LINK, INTERVIEW_LANGSUNG) | `getApiHrdUser` `:289` | HRD | `LamaranList`, `JendelaKeluar`, `CatatKeputusanWa`, `InterviewLangsung` |
+| `/api/hrd/lamaran/[id]/lampiran/[att]` | **GET** (menulis `lamaran_dibuka`) | `getApiHrdUser` | HRD | `LamaranList` |
+| `/api/hrd/sessions` | POST buat link | `getApiHrdUser` | HRD | `CreateLinkPanel` |
+| `/api/hrd/sessions/[id]` | 16 aksi (CANCEL, REACTIVATE, EXTEND, REOPEN, RELINK, LIHAT_LINK, KIRIM_ULANG_UNDANGAN, SESUAIKAN_TES, EXTRA_TIME, DECIDE, SCHEDULE_INTERVIEW, KIRIM_UNDANGAN, INTERVIEW_OUTCOME, OFFER, ONBOARDING; PRATINJAU_SESUAIKAN baca saja) | `getApiHrdUser` `:296` | HRD | `SessionActions`, `DecisionPanel`, `InterviewPanel`, `TinjauHasilTes`, `JadwalInterview`, `JendelaSesuaikanTes`, `LamaranList` |
+| `/api/hrd/sessions/[id]/kirim-hasil` | POST | `getApiHrdUser` + user milik lowongan (`hasil-link.ts:189`) | HRD | `KirimHasilUser`, `KirimHasilMassal` |
+| `/api/hrd/sessions/[id]/wa-interview` | POST (catat WA dibuka) | `getApiHrdUser` | HRD | `PanelWaInterview` |
+| `/api/hrd/kiriman` | SIAPKAN · TEMPLATE · HAPUS_TEMPLATE · KIRIM · DIBUKA_WA · ANTREAN · TAUTAN_WA | `getApiHrdUser` `:137` | HRD | `JendelaKirim`, `JendelaKeluar`, `PenyuntingTemplate`, `LamaranList` |
+| `/api/hrd/surat/[id]` | POST kirim ulang | `getApiHrdUser` | HRD | `SuratList` |
+| `/api/hrd/template-wa`, `/[id]` | POST, BAWAAN; PATCH, DELETE | `getApiHrdUser` | HRD | `TemplateWaManager` |
+| `/api/hrd/screening/naskah`, `/[id]` | BARU · VERSI · SIMPAN · TERBITKAN · PAKAI · DELETE (versi/keluarga) | `getApiHrdUser` | HRD | `NaskahManager` |
+| `/api/hrd/screening/form`, `/[id]`, `/jenis-form` | sama + jenis POST/DELETE | `getApiHrdUser` | HRD | `FormManager` |
+| `/api/hrd/screening/tautan`, `/[id]` | POST terbit; BUKA_KEMBALI | `getApiHrdUser` | HRD | `LamaranList` |
+| `/api/hrd/screening/jawaban/[id]` | POST tinjau | `getApiHrdUser` | HRD | `TinjauJawaban` |
+| `/api/hrd/simulasi` | MULAI · HAPUS (HAPUS: bertanda simulasi **dan** milik penghapus) | `getApiHrdUser` | HRD | `SimulasiPanel` |
+| `/api/hrd/results/[id]/review` | POST | `getApiHrdUser` | HRD | `ReviewActions` |
+| `/api/hrd/results/[id]/recalculate` | POST | `getApiHrdUser` `:15` | **HRD** | `ReviewActions` — lihat **I1** |
+| `/api/hrd/psikotes/tes`, `/video`, `/norma`, `/cfit/gambar`, `/cfit/kunci` | POST (saklar, tautan, norma & hitung ulang, ganti gambar, buka kunci) | `getApiAdminUser` (403) | **ADMIN** | `bolehUbah`/`admin` di layar |
+
+### Selisih & temuan izin
+
+**Bersih:** tidak ada route `/api/hrd` tanpa guard; tidak ada route yang membaca
+peran dari `session.user`; **tidak ada pasangan layar-admin/server-HRD yang
+berselisih** — seluruh tombol khusus admin (gabung & hapus lowongan, pengguna,
+psikotes tes/video/norma/gambar/kunci) juga dijaga admin di server.
+
+| Kode | Temuan | Skenario | Berat |
+|---|---|---|---|
+| **I1** | "Hitung ulang" per hasil terbuka untuk semua HRD (`recalculate/route.ts:15` → `hitungUlangHasil()` `hitung-ulang.ts:20` → `calculateAttemptResult()`), memakai norma **dan rumus** berlaku, tanpa saringan "rumus lain dilewati" dan tanpa saringan simulasi yang ada di jalur massal admin | hasil Kraepelin v2 diam-diam pindah ke v3; hasil sesi simulasi (5 soal) mendapat angka yang tampak sah | sedang |
+| **I2** | `submit` kandidat (`submit/route.ts:13-22`) hanya memeriksa token + kepemilikan; `closeAttempt(…,'MANUAL')` (`candidate-session.ts:245-253`) menandai attempt yang **belum dimulai** pun SUBMITTED. Aturan "tanpa tombol kirim sebelum soal 130 / sebelum bagian terakhir CFIT", profil wajib, dan urutan tes hanya dijaga layar | kandidat lewat devtools menutup tes lebih awal atau sebelum mengisi profil. Umumnya merugikan dirinya sendiri, tapi menghasilkan angka yang disandingkan dengan orang lain | sedang-rendah |
+| **I3** | `TAUTAN_WA` (`kiriman.ts:504`) tidak membandingkan `olehId` butir dengan pemanggil, dan tidak memeriksa batas 7 hari | HRD B yang memegang id butir milik HRD A bisa menyusun ulang tautan kandidat (link tes tetap tercatat `review_logs`, prescreening tidak) | rendah |
+| **I4** | `hrd/layout.tsx:158-160` memakai `session.user.role` untuk menampilkan menu Pengguna | admin yang diturunkan masih melihat menunya sampai login ulang; halamannya tetap `requireAdmin` | rendah |
+| **I5** | GABUNG & DELETE lowongan membalas **401** untuk non-admin, bukan 403 | pesan "sesi berakhir" yang salah | rendah |
+| **I6** | Tindakan yang merusak pengaturan terbuka untuk semua HRD — hapus departemen, hapus keluarga naskah/form (melepas dari lowongan), hapus jenis form, hapus template WA, dan **`HAPUS_TEMPLATE` prescreening WA** — sementara hapus lowongan khusus admin | HRD biasa menghapus template prescreening WA → seluruh kandidat baru lowongan itu melompat ke Psikotes. Sesuai CLAUDE.md (`requireHrd`), jadi keputusan kebijakan | kebijakan |
+| **I7** | Sesi simulasi milik HRD lain bisa CANCEL/RELINK lewat `sessions/[id]` (cek pembuat hanya di HAPUS) | HRD B mematikan link simulasi yang sedang direkam HRD A | rendah |
+| **I8** | GET yang menulis: `…/time`, `resolveCandidateSession` di GET kandidat, `lampiran` (`lamaran_dibuka`), `cron/lamaran-sync`, halaman `/u` & `/s` (cap akses) | semua berpenjaga; yang ditulis cap akses/batas waktu — perilaku yang sudah diterima | catatan |
+| **I9** | Gambar CFIT bagian yang BELUM dimulai bisa diambil kandidat (`candidate/…/gambar/[nomor]/route.ts:30-33` tidak memeriksa bagian) | 50 gambar diunduh sebelum tes dimulai, lalu dikerjakan tanpa batas waktu | sedang (bukan mutasi; IQ dibandingkan antar orang) |
+| **P1** | (lihat peta §5) `/u/` tidak memeriksa `positionUser.isActive`, dan `revokedAt` tidak pernah diisi kode mana pun | menonaktifkan user tidak mencabut aksesnya ke hasil psikometri yang sudah dikirim | **sedang, kebocoran data** |
+
+---
+
+## Audit penyegaran — Progress rekrutmen
+
+**Yang dipastikan aman:** angka tab, chip `?keadaan=`, dan baris seluruhnya
+dihitung server; `tampil = items` (`LamaranList.tsx:1209`), tidak ada
+`useState(props.items)` yang membeku. Centangan disaring dari `items`
+(`:1303`), jadi baris yang pindah tab tidak ikut tindakan massal. Jalur massal
+menyegarkan walau sebagian gagal.
+
+| Aksi | Refresh? | Pada gagal/sebagian |
+|---|---|---|
+| Lolos CV (baris & massal, `PindahLolosCv`) | ya, `LamaranList.tsx:2542` | ya; yang gagal disebut nama |
+| Tidak lolos (4 jalur, termasuk dari Tinjau jawaban/hasil & Catat WA) | ya, `:4868` | ya; jendela tinjauan ikut ditutup |
+| Cadangan · Mundur · batalkan · Buka lagi | ya, `:4886`, `:4900`, `:2472` | gagal: tidak (tidak ada yang ditulis) |
+| Kirim prescreening / link psikotes (email) | ya, `:4815` | ya — tapi lihat **S5** |
+| Siapkan antrean WA | ya, `:4822` | ya — antrean lama tertimpa (**S1b**) |
+| **"Buka WhatsApp"** di antrean | **tidak** | jawaban server tidak diperiksa (**S2**) |
+| Tinjau jawaban · Tinjau hasil · Catat keputusan WA · Atur jadwal | ya, lewat `onSelesai` | error jaringan tanpa `catch` → tombol macet (**S7**) |
+| Sesuaikan tes · Kirim ulang · Buka kembali · Sunting · tautan ujian | ya | — |
+| Kirim hasil ke user (per kandidat) | tidak (tidak mengubah tabel) | — |
+| Tarik email · Input lamaran · Impor CSV | ya | Tarik email: putus jaringan di tengah → tanpa refresh & tanpa kabar (**S7**) |
+
+| Kode | Temuan | Skenario | Berat |
+|---|---|---|---|
+| **S1** | Antrean WhatsApp di memori (`antrean`, `LamaranList.tsx:1950`) tidak pernah dicocokkan ulang setelah refresh; `masihLayak()` hanya dijalankan server saat muat ulang penuh (`ANTREAN`) | antrean link psikotes 5 orang; satu ditolak (`TOLAK_SEBELUM_TES` membatalkan sesinya) atau "Sesuaikan tes" mematikan linknya → butirnya tetap menawarkan "Buka WhatsApp" dengan teks berisi **link mati** untuk orang yang sudah ditolak | **sedang–tinggi** |
+| **S1b** | `setAntrean(a)` (`:4820`, `:4871`) menimpa antrean yang belum selesai | antrean psikotes separuh jalan hilang saat HRD membuat antrean penolakan; baru kembali setelah muat ulang penuh | sedang |
+| **S2** | "Buka WhatsApp" (`JendelaKirim.tsx:1028-1044`) memasang "Dibuka" SEBELUM server menjawab, `.catch(() => null)` tanpa `res.ok`, dan tidak menyegarkan | 10 prescreening WA dibuka → tabel tetap "Belum dikirim" dengan tombol utama "Kirim prescreening", chip berangka lama → **pesan dobel ke kandidat**. Kalau server gagal mencatat, layar tetap "Dibuka", lalu butirnya muncul lagi setelah muat ulang | **sedang–tinggi** |
+| **S3** | `gantiButir` (`JendelaKirim.tsx:995-997`) memakai `antrean` basi, bukan updater; "Buka WhatsApp" butir lain bisa ditekan selagi "Siapkan pesan" menunggu | status "Dibuka" milik B terhapus kembali saat jawaban A datang → B dikirimi dua kali | sedang |
+| **S4** | Halaman melewati ujung setelah baris terakhir pindah (`page.tsx:327-331`, disengaja) — tapi layar kosongnya berbunyi "Belum ada lamaran tercatat", kaki tabel & navigasi halaman ikut hilang, dan klik tab yang sama mempertahankan `hal` (`:1251`) | HRD mengira tab kosong; satu-satunya jalan keluar pindah tab lalu kembali | sedang (menyesatkan) |
+| **S5** | Jendela kirim & Tidak lolos bisa ditutup (Esc/latar/Batal) saat sedang mengirim (`Modal.tsx`, `JendelaKirim:435`, `JendelaKeluar:245`) | perulangan jalan terus tanpa layar; `useTahanKeluar` ikut hilang sehingga pindah halaman memotong sisanya diam-diam; jendela link baru langsung menulis "link baru BELUM dikirim" padahal sedang dikirim | sedang |
+| **S6** | Panel hasil di dalam baris hilang karena barisnya pindah: "Buat link tes" (Cadangan) menyegarkan **sebelum** `setLink` (`:2472` vs `:4088`); panel tautan ujian bisa pindah halaman | link & status email tidak pernah terlihat (masih bisa lewat "Lihat link tes") | sedang-rendah |
+| **S7** | `fetch` tanpa `catch` setelah server mungkin sudah menulis: Tarik email (`InputLamaran.tsx:182-203`), `TinjauJawaban:96`, `TinjauHasilTes:391`, `JadwalInterview:145`, `KirimHasilMassal:153` | koneksi putus → tombol macet, tidak ada refresh/kabar | rendah |
+| **S8** | Buka kembali prescreening (`:4962-4977`) tanpa status sibuk; errornya tertutup lapisan modal | terkirim dua kali | rendah |
+| **S9** | Kosmetik: `JendelaTidakLolos` mengambil ulang `SIAPKAN` tiap render induk (`JendelaKeluar:120`); `barisMaks` tidak ikut tombol Kembali; `LamaranList` tanpa `key` sehingga kabar lama tetap tampil setelah pindah tab | — | kosmetik |
+
+---
+
+## RLS (`docs/darurat-rls.sql`) — jawaban empat pertanyaan
+
+Dibaca dari kode tanpa koneksi database (Supabase sedang tidak terjangkau).
+
+1. **Apakah aplikasi memakai anon key di browser?** Tidak. Tidak ada satu pun
+   `NEXT_PUBLIC_SUPABASE_*`, `@supabase/supabase-js`, atau `createClient` di
+   `src/`, `prisma/`, `scripts/`, `package.json`, maupun `next.config.mjs`.
+   Satu-satunya `NEXT_PUBLIC_` yang disebut di `src/` adalah komentar larangan
+   di `src/lib/env.ts:149`.
+2. **Apakah ada fitur yang bergantung pada hak `anon`/`authenticated`?**
+   Tidak.
+   - Tabel: seluruh akses lewat Prisma (`src/lib/prisma.ts`), bukan Data API.
+   - Storage video (`src/lib/video-storage.ts:64,105`) dan gambar CFIT
+     (`src/lib/cfit-gambar-storage.ts:44,81,119`) dipanggil dari SERVER memakai
+     `SUPABASE_SERVICE_ROLE_KEY` (`env.ts:153-154`, `cfit-gambar-storage.ts:27`).
+     Service role melewati RLS, dan berkas darurat **tidak menyentuh skema
+     `storage`** sama sekali.
+   - Browser tidak pernah memegang alamat Supabase: video lewat 307 ke tautan
+     tertanda yang dibuat server, gambar CFIT dialirkan route.
+   - Tidak ada fungsi, trigger, view, atau extension di `public` yang dibuat
+     migrasi (`grep` atas `prisma/migrations` kosong), jadi
+     `REVOKE ALL ON ALL FUNCTIONS` tidak mencabut apa pun yang dipakai.
+3. **Apakah Prisma terhubung sebagai pemilik tabel?** Menurut konfigurasi,
+   ya: `DATABASE_URL`/`DIRECT_URL` memakai pengguna `postgres.[REF]`
+   (`.env.example:11-12`) = peran `postgres`, yang juga menjalankan
+   `prisma migrate` sehingga menjadi pemilik setiap tabel. Pemilik tidak
+   terkena RLS tanpa `FORCE`, dan berkas darurat sengaja tanpa `FORCE`. Ini
+   **tidak bisa dipastikan hari ini** tanpa database; `npm run cek:rls`
+   memastikannya (`scripts/cek-rls.ts:46-62` — gagal kalau ada tabel bukan
+   milik peran koneksi dan peran itu tanpa BYPASSRLS).
+4. **Kesimpulan: aman dijalankan sebelum launch** — perubahannya hanya
+   menutup jalan yang tidak dipakai aplikasi, satu transaksi, idempoten, dan
+   migrasi `20261029120000_rls_semua_tabel` isinya setara (dibandingkan baris
+   per baris; bedanya hanya huruf besar dan `raise notice`), jadi `db:deploy`
+   sesudahnya tidak bentrok. Menurut CLAUDE.md, produksi **sudah** ditutup
+   lewat berkas ini; menjalankannya lagi tidak berakibat apa pun.
+
+   **Uji ulang sesudahnya** (begitu database terjangkau):
+   - `npm run cek:rls` → wajib BERES (termasuk baris "peran koneksi").
+   - Buka satu halaman HRD yang membaca banyak tabel (Progress rekrutmen) —
+     kalau peran koneksi ternyata bukan pemilik, gejalanya **daftar kosong
+     tanpa error**, bukan halaman gagal.
+   - Login HRD (membaca `hrd_users`).
+   - Satu tautan kandidat `/t/…` sampai halaman tes (membaca + menulis).
+   - Satu video instruksi diputar dan satu gambar soal CFIT tampil (Storage,
+     service role).
+   - Satu `/s/…` dan satu `/u/…` terbuka.
+   - Supabase Advisors: 0 error, sisa `rls_enabled_no_policy` (INFO) memang
+     yang dimaksud.
