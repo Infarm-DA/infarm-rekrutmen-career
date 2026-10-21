@@ -1,10 +1,10 @@
-import Link from 'next/link';
 import { JenisSurat } from '@prisma/client';
 import { requireHrd } from '@/lib/guards';
 import { daftarGagal } from '@/lib/pengiriman';
 import { statusPengiriman } from '@/lib/mailer';
 import { formatDateTime } from '@/lib/labels';
 import SuratList, { type BarisSurat } from './SuratList';
+import { PageHeader } from '../_ui/StatTile';
 
 export const dynamic = 'force-dynamic';
 
@@ -54,15 +54,14 @@ export default async function SuratPage() {
 
   return (
     <div>
-      <Link href="/hrd" className="text-meta text-tinta-redup hover:text-tinta">
-        ← Semua kandidat
-      </Link>
-
-      <h1 className="m-0 mt-3 font-judul text-judul font-bold text-tinta">Surat belum terkirim</h1>
-      <p className="mt-1 max-w-baca text-meta text-tinta-redup">
-        Setiap surat yang gagal terkirim tetap tercatat di sini sampai dibereskan. Baris hilang
-        dari daftar hanya kalau pengirimannya akhirnya berhasil.
-      </p>
+      {/* PageHeader yang sama dengan halaman menu lain, tanpa tautan
+          "← Semua kandidat" di atasnya (21 Oktober 2026): halaman ini salah
+          satu menu bilah atas, dan tautan itu menurunkan judulnya sebaris
+          dibanding halaman lain — terasa melompat saat berpindah menu. */}
+      <PageHeader
+        judul="Surat belum terkirim"
+        keterangan="Setiap surat yang gagal terkirim tetap tercatat di sini sampai dibereskan. Baris hilang dari daftar hanya kalau pengirimannya akhirnya berhasil."
+      />
 
       {/**
        * BATAS DAFTAR INI DIKATAKAN, bukan didiamkan (7 September 2026).

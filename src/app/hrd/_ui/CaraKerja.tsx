@@ -27,7 +27,10 @@ export default function CaraKerja({
   const [buka, setBuka] = useState(false);
   return (
     <>
-      <Tombol onClick={() => setBuka(true)} aria-haspopup="dialog">
+      {/* `py-[5px]` menjaga tombolnya (30px) tidak lebih tinggi dari baris
+          judul (32px) — kalau lebih, judul halaman yang memakainya turun
+          beberapa piksel dibanding halaman lain. */}
+      <Tombol onClick={() => setBuka(true)} aria-haspopup="dialog" className="!py-[5px]">
         <span
           aria-hidden
           className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-current text-label font-bold leading-none"

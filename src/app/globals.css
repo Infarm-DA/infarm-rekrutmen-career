@@ -11,6 +11,11 @@
    pengaturan ponselnya, bukan halaman ini. */
 :root {
   color-scheme: only light;
+  /* Ruang scrollbar SELALU disediakan (21 Oktober 2026). Tanpa ini, halaman
+     yang cukup panjang untuk bergulir lebih sempit ±15px daripada yang tidak,
+     dan judul serta seluruh isinya bergeser kiri-kanan saat berpindah
+     halaman. Ikut menahan geseran saat Modal mengunci gulungan halaman. */
+  scrollbar-gutter: stable;
 }
 
 /* brand-50 adalah warna latar yang ditetapkan perusahaan. Kartu di atasnya
