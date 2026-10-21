@@ -701,6 +701,13 @@ model KirimanKandidat {
   /// bukan dirujuk: templatenya boleh diubah atau dihapus sesudahnya.
   judulTemplate String? @map("judul_template")
 
+  /// Sidik link yang berlaku saat baris DISIAPKAN_WA ditulis (12 huruf awal
+  /// tokenHash sesi/tautan — `sidikLink()`; tidak cukup untuk menyusun link).
+  /// H7b, 21 Oktober 2026: butir antrean yang linknya sudah DIGANTI sesudah
+  /// disiapkan dilewati, bukan diam-diam dikirimi link baru dengan naskah lama.
+  /// Kosong = baris sebelum kolom ini ada; yang dipakai link berlaku terbaru.
+  sidikLink String? @map("sidik_link")
+
   olehId String?  @map("oleh_id")
   pada   DateTime @default(now())
 

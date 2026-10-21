@@ -90,39 +90,45 @@ export type LowonganKirim = {
   };
 };
 
+/**
+ * Satu butir antrean WhatsApp.
+ *
+ * Sejak H7b (21 Oktober 2026) setiap butir yang masuk antrean DIRUJUK LEWAT
+ * `kirimanId` — baris DISIAPKAN_WA di server — dan teks bertautannya baru ada
+ * sesudah "Siapkan pesan", yang memeriksa ulang keadaan kandidat tepat sebelum
+ * WhatsApp dibuka. `kirimanId` null = tidak pernah masuk antrean (nomor tidak
+ * terbaca, atau gagal disiapkan) — butir itu hanya hidup di layar.
+ */
 export type ButirAntrean = {
+  kirimanId: string | null;
   lamaranId: string;
+  jenis: JenisKiriman;
   nama: string;
   posisi: string | null;
   tampil: string | null;
   e164: string | null;
-  /** Teks lengkap bertautan — hanya di browser, tidak pernah disimpan. */
+  /** Teks lengkap bertautan — hanya di browser, sesudah "Siapkan pesan". */
   teks: string | null;
-  /** Teks dengan {{link}} belum diganti — yang dicatat saat "Dibuka". */
-  teksBerpenanda: string | null;
+  /**
+   * Prescreening WhatsApp yang baru disiapkan: teks pesan (tanpa tautan)
+   * beserta suntingan sekali pakainya. Teks itu tidak pernah disimpan server,
+   * jadi hanya di sini ia bisa bertahan sampai WhatsApp dibuka.
+   */
+  teksLokal?: string;
+  /** Prescreening WhatsApp: judul template pesan yang dibuka. */
+  judul?: string;
   dibukaPada: string | null;
-  /** Nomor tidak terbaca: tidak bisa lewat WA. */
+  /** Dilewati / tidak bisa lewat WA, beserta alasannya. */
   alasan: string | null;
   /**
-   * Butir yang disusun ulang setelah halaman dimuat ulang: `teks` masih kosong
-   * sampai HRD menekan "Siapkan pesan", yang menyusun ulang tautannya (dan,
-   * untuk link tes, mencatatnya). Kosong pada antrean yang baru disiapkan.
+   * WhatsApp sudah terbuka tetapi "dibuka" belum tercatat di server. `ulangi`
+   * false = server MENOLAK (keadaan kandidat berubah) — pesannya tidak boleh
+   * dikirim.
    */
-  kirimanId?: string;
-  /** Jenis & tahap per butir — antrean tersimpan bisa mencampur jenis. */
-  jenis?: JenisKiriman;
-  tahap?: string | null;
-  /**
-   * Prescreening WhatsApp: judul template yang dicatat saat "Buka WhatsApp"
-   * ditekan. Teks pesannya sendiri TIDAK pernah dikirim ke server untuk
-   * disimpan.
-   */
-  judul?: string;
+  gagalCatat?: { pesan: string; ulangi: boolean } | null;
 };
 
 export type Antrean = {
-  jenis: JenisKiriman;
-  tahap: string | null;
   judul: string;
   butir: ButirAntrean[];
 };
@@ -163,8 +169,12 @@ export default function JendelaKirim({
   tutup: () => void;
   /** Dipanggil sesudah pengiriman email; pemanggil menyegarkan halaman. */
   selesai: (kabar: string, gagal: string[]) => void;
-  /** Antrean WhatsApp yang sudah disiapkan — disimpan pemanggilnya. */
-  onAntrean: (a: Antrean) => void;
+  /**
+   * Butir antrean WhatsApp yang barusan disiapkan. Pemanggilnya MEMUAT ULANG
+   * antrean dari server dan menggabungkannya (H7b) — bukan memasang daftar
+   * ini apa adanya di atas antrean yang belum selesai.
+   */
+  onAntrean: (butir: ButirAntrean[]) => void;
   /**
    * Link psikotes BARU untuk sesi yang sudah ada — sesudah "Sesuaikan tes"
    * (keputusan HRD 21 Oktober 2026). Tidak ada yang diterbitkan di sini; masa
@@ -356,13 +366,14 @@ export default function JendelaKirim({
       setMaju({ selesai: i, total: siap.length });
       if (!k.nomor) {
         butir.push({
+          kirimanId: null,
           lamaranId: k.id,
+          jenis,
           nama: k.nama,
           posisi: k.posisi,
           tampil: k.nomorMentah,
           e164: null,
           teks: null,
-          teksBerpenanda: null,
           dibukaPada: null,
           alasan: lewatWa
             ? `${k.nomorAlasan ?? 'Nomor tidak terbaca.'} Betulkan lewat menu ⋯ → “Ubah data & posisi”.`
@@ -383,25 +394,34 @@ export default function JendelaKirim({
         isi: p.isi,
         ulang,
       });
+      // Tautannya TIDAK kembali ke sini (H7b): butirnya dirujuk lewat
+      // `kirimanId`, dan teks bertautannya disusun saat "Siapkan pesan" — tepat
+      // sebelum WhatsApp dibuka, sesudah keadaan kandidat diperiksa ulang.
       const wa = json.wa as
-        | { e164: string; tampil: string; teks: string; teksBerpenanda: string; judul?: string }
+        | { kirimanId: string | null; e164: string; tampil: string; teksLokal?: string; judul?: string }
         | undefined;
       butir.push({
+        kirimanId: ok ? (wa?.kirimanId ?? null) : null,
         lamaranId: k.id,
+        jenis,
         nama: k.nama,
         posisi: k.posisi,
         tampil: wa?.tampil ?? k.nomor.tampil,
         e164: wa?.e164 ?? null,
-        teks: wa?.teks ?? null,
-        teksBerpenanda: wa?.teksBerpenanda ?? null,
+        teks: null,
         dibukaPada: null,
-        alasan: ok ? null : String(json.message ?? 'gagal disiapkan'),
+        alasan: !ok
+          ? String(json.message ?? 'gagal disiapkan')
+          : !wa?.kirimanId
+            ? 'Tautannya sudah terbit tetapi gagal masuk antrean — kirim lewat "Lihat link tes" di barisnya.'
+            : null,
+        ...(wa?.teksLokal ? { teksLokal: wa.teksLokal } : {}),
         ...(wa?.judul ? { judul: wa.judul } : {}),
       });
     }
     setMaju(null);
     setSibuk(null);
-    onAntrean({ jenis, tahap: null, judul, butir });
+    onAntrean(butir);
   }
 
   const tanpaEmail = siap.filter((k) => !k.email);
@@ -971,76 +991,128 @@ function TeksBerpenanda({ teks }: { teks: string }) {
 /**
  * Antrean WhatsApp — satu tombol "Buka WhatsApp" per orang. Statusnya
  * "Dibuka jam", bukan "terkirim": WhatsApp tidak punya catatan pengiriman.
+ *
+ * ## Tiga langkah per butir, dan urutannya yang menjaga (H7b, 21 Oktober 2026)
+ *
+ * 1. **Siapkan pesan** — server memeriksa ulang keadaan kandidat (masih di
+ *    tabnya, belum dibuka siapa pun, linknya masih yang itu) lalu menyusun teks
+ *    dengan link BERLAKU terbaru. Selalu, juga untuk butir yang barusan
+ *    disiapkan: kandidat bisa ditolak atau linknya diganti di antara keduanya.
+ * 2. **Buka WhatsApp** — tautan sungguhan (`target=_blank`); membukanya dari
+ *    dalam `fetch` dihentikan pemblokir sembulan.
+ * 3. **"Dibuka jam" baru ditulis SETELAH server mencatatnya.** Dulu ditulis
+ *    lebih dulu dan kegagalannya ditelan: butir yang tidak tercatat muncul lagi
+ *    di antrean, lalu kandidatnya dikirimi dua kali.
+ *
+ * Selama langkah 1 atau 3 berjalan, seluruh tombol butir itu terkunci.
  */
 export function AntreanWa({
   antrean,
   ubah,
   tutup,
   kirimLewatEmail,
+  onDibuka,
 }: {
   antrean: Antrean;
-  ubah: (a: Antrean) => void;
+  /** Pembaru STATE — selalu dipanggil dengan fungsi, bukan nilai basi. */
+  ubah: (f: (a: Antrean | null) => Antrean | null) => void;
   tutup: () => void;
   /** Nomor tidak terbaca → tawarkan email. Null kalau jenis ini tidak bisa. */
-  kirimLewatEmail: ((lamaranId: string) => Promise<string | null>) | null;
+  kirimLewatEmail: ((b: ButirAntrean) => void) | null;
+  /** Satu butir tercatat dibuka — pemanggil menyegarkan tabel di belakangnya. */
+  onDibuka: () => void;
 }) {
-  const [pesan, setPesan] = useState<string | null>(null);
-  const [menyiapkan, setMenyiapkan] = useState<string | null>(null);
-  const kunciButir = (b: ButirAntrean) => b.kirimanId ?? `${b.jenis ?? antrean.jenis}|${b.lamaranId}`;
+  /** Butir yang sedang menunggu server — kuncinya terkunci sampai jawabannya datang. */
+  const [sibuk, setSibuk] = useState<Record<string, 'siapkan' | 'catat'>>({});
+  const kunciButir = (b: ButirAntrean) => b.kirimanId ?? `${b.jenis}|${b.lamaranId}`;
   const dibuka = antrean.butir.filter((b) => b.dibukaPada).length;
-  const bisaWa = antrean.butir.filter((b) => b.e164 && (b.teks || b.kirimanId) && !b.alasan);
+  const bisaWa = antrean.butir.filter((b) => b.kirimanId && !b.alasan);
   const berikut = bisaWa.find((b) => !b.dibukaPada);
   const berikutKunci = berikut ? kunciButir(berikut) : null;
 
-  function gantiButir(b: ButirAntrean, ubahan: Partial<ButirAntrean>) {
-    ubah({ ...antrean, butir: antrean.butir.map((x) => (kunciButir(x) === kunciButir(b) ? { ...x, ...ubahan } : x)) });
+  /**
+   * Updater, bukan salinan `antrean` dari render ini: jawaban yang datang
+   * belakangan untuk butir A tidak boleh menimpa perubahan butir B yang terjadi
+   * sementara itu (temuan S3).
+   */
+  function gantiButir(kunci: string, ubahan: Partial<ButirAntrean>) {
+    ubah((a) => (a ? { ...a, butir: a.butir.map((x) => (kunciButir(x) === kunci ? { ...x, ...ubahan } : x)) } : a));
+  }
+  function setSibukButir(kunci: string, nilai: 'siapkan' | 'catat' | null) {
+    setSibuk((s) => {
+      const t = { ...s };
+      if (nilai) t[kunci] = nilai;
+      else delete t[kunci];
+      return t;
+    });
   }
 
-  /**
-   * Butir yang disusun ulang setelah muat ulang belum punya teks bertautan.
-   * Tautannya disusun ulang di server SAAT tombol ini ditekan — bukan ikut
-   * dimuat bersama antrean — dan link tes dicatat di review_logs. Tombol
-   * "Buka WhatsApp" baru muncul sesudahnya, sebagai tautan sungguhan: membuka
-   * jendela WhatsApp dari dalam `fetch` akan dihentikan pemblokir sembulan.
-   */
   async function siapkanButir(b: ButirAntrean) {
-    if (!b.kirimanId) return;
-    setMenyiapkan(kunciButir(b));
+    const kunci = kunciButir(b);
+    if (!b.kirimanId || sibuk[kunci]) return;
+    setSibukButir(kunci, 'siapkan');
     const res = await fetch('/api/hrd/kiriman', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'TAUTAN_WA', kirimanId: b.kirimanId }),
     }).catch(() => null);
     const json = res ? ((await res.json().catch(() => ({}))) as Record<string, unknown>) : {};
-    setMenyiapkan(null);
-    if (!res || !res.ok) {
-      gantiButir(b, { alasan: String(json.message ?? 'Pesan tidak bisa disiapkan.') });
+    setSibukButir(kunci, null);
+    if (!res) {
+      // Jaringan — butirnya tetap bisa dicoba lagi.
+      gantiButir(kunci, { gagalCatat: { pesan: 'Jaringan terputus saat menyiapkan pesan. Coba lagi.', ulangi: false } });
       return;
     }
-    gantiButir(b, {
-      teks: String(json.teks),
+    if (!res.ok) {
+      gantiButir(kunci, { alasan: String(json.message ?? 'Pesan tidak bisa disiapkan.'), teks: null, gagalCatat: null });
+      return;
+    }
+    gantiButir(kunci, {
+      // Prescreening WhatsApp yang baru disiapkan memakai teks hasil suntingan
+      // sekali pakainya; yang lain memakai teks dari server (link terbaru).
+      teks: b.teksLokal ?? String(json.teks),
       e164: String(json.e164),
       tampil: String(json.tampil),
-      ...(typeof json.judul === 'string' ? { judul: json.judul } : {}),
+      gagalCatat: null,
+      ...(!b.teksLokal && typeof json.judul === 'string' ? { judul: json.judul } : {}),
     });
   }
 
-  async function tandaiDibuka(b: ButirAntrean) {
-    const pada = new Date().toISOString();
-    gantiButir(b, { dibukaPada: pada });
-    await fetch('/api/hrd/kiriman', {
+  async function catatDibuka(b: ButirAntrean) {
+    const kunci = kunciButir(b);
+    if (!b.kirimanId) return;
+    setSibukButir(kunci, 'catat');
+    const res = await fetch('/api/hrd/kiriman', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'DIBUKA_WA',
-        jenis: b.jenis ?? antrean.jenis,
-        tahap: b.tahap !== undefined ? b.tahap : antrean.tahap,
-        lamaranId: b.lamaranId,
-        tujuan: b.tampil ?? '',
-        isi: b.teksBerpenanda ?? '',
-        ...(b.judul ? { judul: b.judul } : {}),
-      }),
+      body: JSON.stringify({ action: 'DIBUKA_WA', kirimanId: b.kirimanId, ...(b.judul ? { judul: b.judul } : {}) }),
     }).catch(() => null);
+    const json = res ? ((await res.json().catch(() => ({}))) as Record<string, unknown>) : {};
+    setSibukButir(kunci, null);
+    if (res?.ok) {
+      gantiButir(kunci, { dibukaPada: String(json.pada ?? new Date().toISOString()), gagalCatat: null });
+      onDibuka();
+      return;
+    }
+    if (res && res.status === 409) {
+      // Server MENOLAK: keadaan kandidat berubah sejak pesan disiapkan.
+      gantiButir(kunci, {
+        gagalCatat: {
+          pesan: `WhatsApp sudah terbuka, tetapi JANGAN tekan Kirim — ${String(json.message ?? 'kandidat ini sudah tidak layak dikirimi pesan ini.')}`,
+          ulangi: false,
+        },
+        teks: null,
+      });
+      return;
+    }
+    gantiButir(kunci, {
+      gagalCatat: {
+        pesan:
+          'WhatsApp sudah terbuka tetapi BELUM TERCATAT (jaringan atau server gagal). Kalau pesannya sudah ' +
+          'Anda kirim, tekan “Catat sebagai dibuka”; jangan membukanya lagi.',
+        ulangi: true,
+      },
+    });
   }
 
   const jam = (iso: string) =>
@@ -1053,7 +1125,7 @@ export function AntreanWa({
       tinggiTetap
       judul={antrean.judul}
       keterangan={`${antrean.butir.length} kandidat · antrean WhatsApp`}
-      keteranganKaki="Menutup jendela ini aman — antrean bisa dilanjutkan dari bilah di atas tabel."
+      keteranganKaki="Menutup jendela ini aman — antrean dibaca ulang dari server saat dibuka lagi."
       kaki={
         <button onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
           Tutup
@@ -1067,15 +1139,12 @@ export function AntreanWa({
             Kirim sendiri — beri jeda antar pesan supaya nomor tidak ditandai spam.
           </p>
         </KotakPeringatan>
-        {pesan && <p className="rounded-xl border border-brand-200 bg-brand-25 p-3 text-isi text-brand-800">{pesan}</p>}
-        {antrean.butir.some((b) => b.kirimanId) && (
-          <p className="text-meta text-tinta-redup">
-            Antrean ini disusun ulang dari pengiriman yang belum dibuka (7 hari terakhir). Tautannya
-            tidak ikut dimuat: tekan “Siapkan pesan” untuk menyusunnya ulang — bukan tautan baru, jadi
-            yang mungkin sudah dipegang kandidat tetap berlaku. Setiap link tes yang ditampilkan ulang
-            dicatat beserta nama Anda.
-          </p>
-        )}
+        <p className="text-meta text-tinta-redup">
+          “Siapkan pesan” memeriksa ulang keadaan kandidat lalu menyusun pesannya dengan link yang
+          berlaku sekarang — bukan link baru, jadi yang mungkin sudah dipegang kandidat tetap berlaku.
+          Kandidat yang sudah ditolak, mengundurkan diri, linknya diganti, atau sudah dibuka HRD lain
+          dilewati beserta alasannya. Setiap link tes yang ditampilkan dicatat beserta nama Anda.
+        </p>
         <div className="flex items-center justify-between text-isi">
           <p className={labelBagian}>Antrean</p>
           <p className="text-meta text-tinta-redup">
@@ -1083,68 +1152,98 @@ export function AntreanWa({
           </p>
         </div>
         <ol className="divide-y divide-zinc-100 rounded-xl border border-zinc-200">
-          {antrean.butir.map((b, i) => (
-            <li key={kunciButir(b)} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3.5 py-2.5 text-isi">
-              <span className="w-5 text-meta text-tinta-redup">{i + 1}</span>
-              <span className="min-w-0 flex-auto">
-                <span className="block font-semibold text-tinta">{b.nama}</span>
-                <span className="block text-meta text-tinta-redup">{b.posisi ?? '—'}</span>
-              </span>
-              <span className="text-meta text-tinta">{b.tampil ?? '—'}</span>
-              {b.alasan ? (
-                <>
-                  <Lencana nada="amber">Tidak bisa lewat WA</Lencana>
-                  <span className="w-full pl-8 text-meta text-amber-800">{b.alasan}</span>
-                  {kirimLewatEmail && !b.kirimanId && (
-                    <button
-                      onClick={async () => setPesan(await kirimLewatEmail(b.lamaranId))}
-                      className={kelasTombol('sekunder', 'kecil')}
-                    >
-                      Kirim lewat email
-                    </button>
-                  )}
-                </>
-              ) : b.dibukaPada ? (
-                <>
-                  <Lencana nada="hijau">Dibuka {jam(b.dibukaPada)}</Lencana>
-                  <a
-                    href={tautanWa(b.e164!, b.teks!)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => void tandaiDibuka(b)}
-                    className={kelasTombol('sekunder', 'kecil')}
-                  >
-                    Buka lagi
-                  </a>
-                </>
-              ) : (
-                <>
-                  <Lencana nada={kunciButir(b) === berikutKunci ? 'amber' : 'netral'}>
-                    {kunciButir(b) === berikutKunci ? 'Berikutnya' : 'Menunggu'}
-                  </Lencana>
-                  {b.teks ? (
-                    <a
-                      href={tautanWa(b.e164!, b.teks)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => void tandaiDibuka(b)}
-                      className={kelasTombol(kunciButir(b) === berikutKunci ? 'utama' : 'sekunder', 'kecil')}
-                    >
-                      Buka WhatsApp
-                    </a>
-                  ) : (
-                    <button
-                      onClick={() => void siapkanButir(b)}
-                      disabled={menyiapkan !== null}
-                      className={kelasTombol('sekunder', 'kecil')}
-                    >
-                      {menyiapkan === kunciButir(b) ? 'Menyiapkan…' : 'Siapkan pesan'}
-                    </button>
-                  )}
-                </>
-              )}
-            </li>
-          ))}
+          {antrean.butir.map((b, i) => {
+            const kunci = kunciButir(b);
+            const menunggu = sibuk[kunci];
+            return (
+              <li key={kunci} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3.5 py-2.5 text-isi">
+                <span className="w-5 text-meta text-tinta-redup">{i + 1}</span>
+                <span className="min-w-0 flex-auto">
+                  <span className="block font-semibold text-tinta">{b.nama}</span>
+                  <span className="block text-meta text-tinta-redup">{b.posisi ?? '—'}</span>
+                </span>
+                <span className="text-meta text-tinta">{b.tampil ?? '—'}</span>
+                {b.alasan ? (
+                  <>
+                    <Lencana nada="amber">{b.kirimanId ? 'Dilewati' : 'Tidak bisa lewat WA'}</Lencana>
+                    <span className="w-full pl-8 text-meta text-amber-800">{b.alasan}</span>
+                    {kirimLewatEmail && !b.kirimanId && (b.jenis === 'PRESCREENING' || b.jenis === 'PSIKOTES') && (
+                      <button onClick={() => kirimLewatEmail(b)} className={kelasTombol('sekunder', 'kecil')}>
+                        Kirim lewat email
+                      </button>
+                    )}
+                  </>
+                ) : b.dibukaPada ? (
+                  <>
+                    <Lencana nada="hijau">Dibuka {jam(b.dibukaPada)}</Lencana>
+                    {/* Membuka ulang pesan yang SAMA, tanpa dicatat lagi — untuk
+                        jendela WhatsApp yang tertutup sebelum Kirim ditekan. */}
+                    {b.teks && (
+                      <a
+                        href={tautanWa(b.e164!, b.teks)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Pesan yang sama — jangan dikirim dua kali"
+                        className={kelasTombol('sekunder', 'kecil')}
+                      >
+                        Buka lagi
+                      </a>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <Lencana nada={kunci === berikutKunci ? 'amber' : 'netral'}>
+                      {menunggu === 'catat' ? 'Mencatat…' : kunci === berikutKunci ? 'Berikutnya' : 'Menunggu'}
+                    </Lencana>
+                    {b.gagalCatat?.ulangi ? (
+                      <button
+                        onClick={() => void catatDibuka(b)}
+                        disabled={Boolean(menunggu)}
+                        className={kelasTombol('utama', 'kecil')}
+                      >
+                        {menunggu === 'catat' ? 'Mencatat…' : 'Catat sebagai dibuka'}
+                      </button>
+                    ) : b.teks ? (
+                      menunggu ? (
+                        <button disabled className={kelasTombol('sekunder', 'kecil')}>
+                          Buka WhatsApp
+                        </button>
+                      ) : (
+                        <a
+                          href={tautanWa(b.e164!, b.teks)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => void catatDibuka(b)}
+                          className={kelasTombol(kunci === berikutKunci ? 'utama' : 'sekunder', 'kecil')}
+                        >
+                          Buka WhatsApp
+                        </a>
+                      )
+                    ) : (
+                      <button
+                        onClick={() => void siapkanButir(b)}
+                        disabled={Boolean(menunggu)}
+                        className={kelasTombol('sekunder', 'kecil')}
+                      >
+                        {menunggu === 'siapkan' ? 'Menyiapkan…' : 'Siapkan pesan'}
+                      </button>
+                    )}
+                    {b.gagalCatat && (
+                      <span
+                        className={`w-full rounded-lg border px-2.5 py-1.5 text-meta ${
+                          b.gagalCatat.ulangi
+                            ? 'border-rose-200 bg-rose-50 text-rose-900'
+                            : 'border-amber-200 bg-amber-50 text-amber-900'
+                        }`}
+                      >
+                        {b.gagalCatat.pesan}
+                      </span>
+                    )}
+                  </>
+                )}
+              </li>
+            );
+          })}
         </ol>
       </div>
     </Modal>

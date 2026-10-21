@@ -23,6 +23,10 @@ import { rebuildScreeningLink } from './screening-token';
 import { pasangTautan } from './naskah-undangan';
 import { bacaNomor } from './whatsapp';
 import { sebutanPosisi } from './lowongan';
+import { sidikLink } from './sessions';
+import { bacaTabSatuLamaran } from './hitung-tab';
+import { tabLamaranLabel } from './labels';
+import type { TabLamaran } from './tahap';
 import {
   BATAS_EMAIL_SEKALI,
   cakupanTemplate,
@@ -209,6 +213,9 @@ export async function hapusTemplateLowongan(t: { jenis: JenisKiriman; saluran: S
  *
  * TIDAK PERNAH MELEMPAR, alasan yang sama dengan `catatKirim()`: pencatatan
  * yang gagal tidak boleh membatalkan pengiriman yang sudah terjadi.
+ *
+ * Mengembalikan id barisnya, atau null kalau gagal (H7b): butir antrean
+ * WhatsApp dirujuk lewat id itu sejak saat disiapkan.
  */
 export async function catatKiriman(k: {
   applicationId: string;
@@ -222,9 +229,10 @@ export async function catatKiriman(k: {
   olehId: string | null;
   testSessionId?: string | null;
   screeningId?: string | null;
-}) {
+  sidikLink?: string | null;
+}): Promise<string | null> {
   try {
-    await prisma.kirimanKandidat.create({
+    const baris = await prisma.kirimanKandidat.create({
       data: {
         applicationId: k.applicationId,
         jenis: k.jenis as JenisKirimanDb,
@@ -237,11 +245,35 @@ export async function catatKiriman(k: {
         olehId: k.olehId,
         testSessionId: k.testSessionId ?? null,
         screeningId: k.screeningId ?? null,
+        sidikLink: k.sidikLink ?? null,
       },
+      select: { id: true },
     });
+    return baris.id;
   } catch (error) {
     console.error('[kiriman] gagal mencatat teks kiriman:', error);
+    return null;
   }
+}
+
+/**
+ * Sidik link yang BERLAKU sekarang untuk sesi tes / tautan screening — dicatat
+ * pada butir antrean saat disiapkan, dan dibandingkan lagi saat dibuka (H7b).
+ * Satu rumus (`sidikLink()` di `sessions.ts`) untuk kedua jenis.
+ */
+export async function sidikSaatIni(k: {
+  testSessionId?: string | null;
+  screeningId?: string | null;
+}): Promise<string | null> {
+  if (k.testSessionId) {
+    const s = await prisma.testSession.findUnique({ where: { id: k.testSessionId }, select: { tokenHash: true } });
+    return s ? sidikLink(s.tokenHash) : null;
+  }
+  if (k.screeningId) {
+    const t = await prisma.screeningSubmission.findUnique({ where: { id: k.screeningId }, select: { tokenHash: true } });
+    return t?.tokenHash ? sidikLink(t.tokenHash) : null;
+  }
+  return null;
 }
 
 /**
@@ -318,11 +350,10 @@ export type ButirAntreanTersimpan = {
   tahap: string | null;
   e164: string;
   tampil: string;
-  /** Teks utuh — hanya untuk PENOLAKAN, yang memang tidak bertautan. */
-  teks: string | null;
-  /** Teks dengan {{link}} belum diganti. */
-  teksBerpenanda: string;
 };
+
+/** Butir yang dikenal layar tapi sudah tidak layak — disebut beserta alasannya. */
+export type ButirDilewati = { kirimanId: string; nama: string; alasan: string };
 
 /** Berapa lama antrean yang belum dibuka masih ditawarkan untuk dilanjutkan. */
 const UMUR_ANTREAN_HARI = 7;
@@ -339,7 +370,19 @@ const selectKirimanAntrean = {
   olehId: true,
   testSessionId: true,
   screeningId: true,
+  sidikLink: true,
+  judulTemplate: true,
+  application: {
+    select: {
+      applicantName: true,
+      applicantEmail: true,
+      positionApplied: true,
+      position: { select: { name: true, jabatan: true, posisi: true } },
+    },
+  },
 } satisfies Prisma.KirimanKandidatSelect;
+
+type BarisAntrean = Prisma.KirimanKandidatGetPayload<{ select: typeof selectKirimanAntrean }>;
 
 /**
  * Penanda `kiriman_kandidat.tahap` untuk kiriman link psikotes BARU sesudah
@@ -350,173 +393,238 @@ const selectKirimanAntrean = {
 export const TAHAP_LINK_BARU = 'LINK_BARU';
 
 /**
- * Masih layak dibuka atau tidak. Tautan yang sudah mati, sudah dibuka
- * kandidatnya, atau sudah dijawab tidak ditawarkan lagi: mengirim tautan mati
- * lebih buruk daripada tidak mengirim apa pun, dan tautan yang sudah dibuka
- * kandidat berarti sudah sampai lewat jalan lain.
+ * Tab tempat kandidat HARUS berada supaya butir jenis ini masih masuk akal.
+ * Dibaca dengan `bacaTabSatuLamaran()` — aturan corong yang sama dengan tabel,
+ * jadi yang ditolak, mengundurkan diri, dicadangkan, atau dibuka lagi sesudah
+ * butirnya disiapkan langsung gugur, tanpa daftar status kedua di sini.
  */
-async function masihLayak(k: {
-  applicationId: string;
-  jenis: JenisKirimanDb;
-  tahap: string | null;
-  testSessionId: string | null;
-  screeningId: string | null;
-}): Promise<{ tokenId: string | null; sesiId: string | null } | null> {
-  const sekarang = new Date();
-  if (k.jenis === JenisKirimanDb.PRESCREENING_WA) {
-    // Tanpa tautan. Gugur kalau keputusannya sudah dicatat, kalau kandidatnya
-    // sudah memegang tautan aplikasi, atau sudah punya link psikotes — pesan
-    // prescreening tidak ada gunanya lagi di sana.
-    const l = await prisma.application.findUnique({
-      where: { id: k.applicationId },
-      select: {
-        testSessionId: true,
-        screenings: {
-          where: {
-            OR: [
-              { jenis: JenisTautanDb.PRESCREENING },
-              { jenis: JenisTautanDb.PRESCREENING_WA, hasilTinjauan: { not: null } },
-            ],
-          },
-          select: { id: true },
-          take: 1,
-        },
-      },
-    });
-    if (!l || l.testSessionId || l.screenings.length > 0) return null;
-    return { tokenId: null, sesiId: null };
+const TAB_BUTIR: Record<JenisKirimanDb, TabLamaran> = {
+  PSIKOTES: 'PSIKOTES',
+  PRESCREENING: 'LOLOS_CV',
+  PRESCREENING_WA: 'LOLOS_CV',
+  PENOLAKAN: 'TIDAK_LOLOS',
+};
+
+type Kelayakan =
+  | { ok: true; tokenId: string | null; sesiId: string | null }
+  | { ok: false; alasan: string };
+
+const fmtJam = (d: Date) =>
+  new Intl.DateTimeFormat('id-ID', { timeStyle: 'short', dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(d);
+
+/**
+ * Masih boleh dibuka atau tidak — SATU pemeriksa untuk memuat antrean, menyiapkan
+ * satu butir, dan mencatat "dibuka" (H7b, 21 Oktober 2026; temuan S1, S2, S3,
+ * I3). Setiap penolakan membawa alasan yang bisa dibaca HRD.
+ *
+ * Urutannya: milik akun ini → umur → sudah dibuka siapa pun → tab kandidat
+ * sekarang → tautannya masih hidup → linknya belum diganti. Mengirim tautan
+ * mati, atau pesan kedua ke orang yang sama, lebih buruk daripada tidak
+ * mengirim apa pun.
+ */
+async function periksaButir(b: BarisAntrean, olehId: string, sekarang = new Date()): Promise<Kelayakan> {
+  if (b.status !== StatusKiriman.DISIAPKAN_WA) return { ok: false, alasan: 'Butir antrean tidak ditemukan.' };
+  if (b.olehId !== olehId) {
+    return { ok: false, alasan: 'Butir ini disiapkan akun HRD lain — antrean adalah pekerjaan orang yang menyiapkannya.' };
   }
-  if (k.jenis === JenisKirimanDb.PSIKOTES) {
-    if (!k.testSessionId) return null;
+  if (b.pada.getTime() < sekarang.getTime() - UMUR_ANTREAN_HARI * 24 * 60 * 60 * 1000) {
+    return { ok: false, alasan: `Disiapkan lebih dari ${UMUR_ANTREAN_HARI} hari lalu — kirim ulang dari tabnya.` };
+  }
+
+  const dibuka = await prisma.kirimanKandidat.findFirst({
+    where: {
+      applicationId: b.applicationId,
+      jenis: b.jenis,
+      saluran: SaluranKirimanDb.WHATSAPP,
+      status: StatusKiriman.DIBUKA_WA,
+      pada: { gte: b.pada },
+    },
+    orderBy: { pada: 'desc' },
+    select: { pada: true, olehId: true },
+  });
+  if (dibuka) {
+    const oleh = dibuka.olehId
+      ? (await prisma.hrdUser.findUnique({ where: { id: dibuka.olehId }, select: { name: true } }))?.name
+      : null;
+    return { ok: false, alasan: `Sudah dibuka ${oleh ?? 'HRD lain'} pada ${fmtJam(dibuka.pada)} — jangan dikirim dua kali.` };
+  }
+
+  const posisiTab = await bacaTabSatuLamaran(b.applicationId, sekarang);
+  if (!posisiTab) return { ok: false, alasan: 'Lamarannya sudah tidak ada.' };
+  const harus = TAB_BUTIR[b.jenis];
+  if (posisiTab.tab !== harus) {
+    return {
+      ok: false,
+      alasan: `Kandidat ini sekarang di tab ${tabLamaranLabel[posisiTab.tab].text}, bukan ${tabLamaranLabel[harus].text} — pesan ini tidak dikirim.`,
+    };
+  }
+
+  if (b.jenis === JenisKirimanDb.PRESCREENING_WA) {
+    const pre = posisiTab.lamaran.prescreening;
+    if (pre && (!pre.lewatWa || pre.hasilTinjauan)) {
+      return { ok: false, alasan: 'Keputusan prescreening kandidat ini sudah dicatat, atau ia memegang tautan aplikasi.' };
+    }
+    return { ok: true, tokenId: null, sesiId: null };
+  }
+
+  if (b.jenis === JenisKirimanDb.PSIKOTES) {
+    if (!b.testSessionId) return { ok: false, alasan: 'Butir ini tidak menunjuk sesi tes mana pun.' };
     const sesi = await prisma.testSession.findUnique({
-      where: { id: k.testSessionId },
-      select: { tokenId: true, status: true, expiresAt: true },
+      where: { id: b.testSessionId },
+      select: { tokenId: true, tokenHash: true, status: true, expiresAt: true },
     });
-    if (!sesi || sesi.expiresAt <= sekarang) return null;
+    if (!sesi) return { ok: false, alasan: 'Sesi tesnya sudah tidak ada.' };
+    if (sesi.expiresAt <= sekarang) {
+      return { ok: false, alasan: 'Link tesnya sudah kedaluwarsa — buka kembali sesinya dulu.' };
+    }
     /**
      * Link BARU sesudah paket tes disesuaikan (21 Oktober 2026): kandidatnya
      * mungkin sudah membuka link LAMA dan mulai mengerjakan — justru dia yang
-     * paling perlu menerima link barunya. Jadi butir bertanda `LINK_BARU`
-     * tetap ditawarkan selama sesinya belum selesai/dibatalkan; butir biasa
-     * tetap hanya selagi belum dibuka (sampai lewat jalan lain).
+     * paling perlu menerima link barunya. Butir biasa tetap hanya selagi belum
+     * dibuka kandidat (sampai lewat jalan lain).
      */
     const statusLayak: SessionStatus[] =
-      k.tahap === TAHAP_LINK_BARU
+      b.tahap === TAHAP_LINK_BARU
         ? [SessionStatus.PENDING, SessionStatus.PROFILE_COMPLETED, SessionStatus.IN_PROGRESS]
         : [SessionStatus.PENDING];
-    if (!statusLayak.includes(sesi.status)) return null;
-    return { tokenId: sesi.tokenId, sesiId: k.testSessionId };
+    if (!statusLayak.includes(sesi.status)) {
+      return { ok: false, alasan: 'Link tesnya sudah dibuka kandidat, selesai, atau dibatalkan.' };
+    }
+    if (b.sidikLink && b.sidikLink !== sidikLink(sesi.tokenHash)) {
+      return { ok: false, alasan: 'Link tesnya sudah diganti sesudah butir ini disiapkan — pakai butir link baru.' };
+    }
+    return { ok: true, tokenId: sesi.tokenId, sesiId: b.testSessionId };
   }
-  if (k.jenis === JenisKirimanDb.PRESCREENING) {
-    if (!k.screeningId) return null;
+
+  if (b.jenis === JenisKirimanDb.PRESCREENING) {
+    if (!b.screeningId) return { ok: false, alasan: 'Butir ini tidak menunjuk tautan prescreening mana pun.' };
     const t = await prisma.screeningSubmission.findUnique({
-      where: { id: k.screeningId },
-      select: { tokenId: true, status: true, expiresAt: true },
+      where: { id: b.screeningId },
+      select: { tokenId: true, tokenHash: true, status: true, expiresAt: true },
     });
-    if (!t || t.status !== StatusScreening.MENUNGGU || t.expiresAt <= sekarang) return null;
-    return { tokenId: t.tokenId, sesiId: null };
+    if (!t || !t.tokenId) return { ok: false, alasan: 'Tautan prescreeningnya sudah tidak ada.' };
+    if (t.status !== StatusScreening.MENUNGGU) return { ok: false, alasan: 'Tautan prescreeningnya sudah dijawab.' };
+    if (t.expiresAt <= sekarang) return { ok: false, alasan: 'Tautan prescreeningnya sudah kedaluwarsa.' };
+    if (b.sidikLink && t.tokenHash && b.sidikLink !== sidikLink(t.tokenHash)) {
+      return { ok: false, alasan: 'Tautan prescreeningnya sudah diganti sesudah butir ini disiapkan.' };
+    }
+    return { ok: true, tokenId: t.tokenId, sesiId: null };
   }
-  return { tokenId: null, sesiId: null };
+
+  // PENOLAKAN — tanpa tautan; cukup kandidatnya masih di Tidak lolos.
+  return { ok: true, tokenId: null, sesiId: null };
+}
+
+function namaButir(b: BarisAntrean): string {
+  return b.application.applicantName ?? b.application.applicantEmail;
 }
 
 /**
- * Antrean WhatsApp milik satu akun yang belum selesai dibuka — disusun ulang
- * dari `kiriman_kandidat` setelah halaman dimuat ulang (20 Oktober 2026).
+ * Antrean WhatsApp milik satu akun yang belum selesai dibuka — selalu dibaca
+ * dari `kiriman_kandidat` (20 Oktober 2026; sejak H7b juga tiap kali jendela
+ * antrean dibuka, bukan dari memori layar).
  *
  * Per pasangan lamaran × jenis, yang dihitung baris DISIAPKAN_WA terakhir milik
- * akun ini; ia gugur kalau sesudahnya ada DIBUKA_WA dari siapa pun. Per AKUN,
- * karena antrean adalah pekerjaan orang yang menyiapkannya.
+ * akun ini; layak-tidaknya diperiksa `periksaButir()`.
+ *
+ * `kenal` = id butir yang sedang dipegang layar. Yang di antaranya sudah tidak
+ * layak dikembalikan sebagai `dilewati` beserta alasannya — butir yang hilang
+ * diam-diam dari antrean terbaca seperti sudah dikirim.
  *
  * Tautannya TIDAK ikut di sini — tautan yang ikut dimuat bersama daftar terbaca
  * dari sumber halaman oleh siapa pun yang kebetulan membukanya. Ia disusun ulang
  * per butir lewat `tautanAntrean()`, saat tombolnya ditekan.
  *
  * Tidak pernah melempar: fitur ini tambahan, dan halaman Progress rekrutmen tidak
- * boleh ikut gagal karenanya (misalnya selama migrasinya belum dijalankan).
+ * boleh ikut gagal karenanya.
  */
-export async function antreanTersimpan(olehId: string): Promise<ButirAntreanTersimpan[]> {
+export async function antreanTersimpan(
+  olehId: string,
+  kenal: readonly string[] = [],
+): Promise<{ butir: ButirAntreanTersimpan[]; dilewati: ButirDilewati[] }> {
   try {
-    const sejak = new Date(Date.now() - UMUR_ANTREAN_HARI * 24 * 60 * 60 * 1000);
+    const sekarang = new Date();
+    const sejak = new Date(sekarang.getTime() - UMUR_ANTREAN_HARI * 24 * 60 * 60 * 1000);
     const baris = await prisma.kirimanKandidat.findMany({
       where: {
         saluran: SaluranKirimanDb.WHATSAPP,
-        status: { in: [StatusKiriman.DISIAPKAN_WA, StatusKiriman.DIBUKA_WA] },
-        pada: { gte: sejak },
+        status: StatusKiriman.DISIAPKAN_WA,
+        olehId,
+        OR: [{ pada: { gte: sejak } }, ...(kenal.length > 0 ? [{ id: { in: [...kenal] } }] : [])],
       },
       orderBy: { pada: 'asc' },
-      select: {
-        ...selectKirimanAntrean,
-        application: {
-          select: {
-            applicantName: true,
-            applicantEmail: true,
-            positionApplied: true,
-            position: { select: { name: true, jabatan: true, posisi: true } },
-          },
-        },
-      },
+      select: selectKirimanAntrean,
     });
 
-    // Urutan naik: baris yang datang belakangan menimpa keadaan pasangan itu.
-    const terakhir = new Map<string, (typeof baris)[number] | null>();
+    // Urutan naik: yang disiapkan belakangan menggantikan yang lama untuk
+    // pasangan lamaran × jenis yang sama.
+    const terakhir = new Map<string, BarisAntrean>();
+    const tergantikan: BarisAntrean[] = [];
     for (const b of baris) {
       const kunci = `${b.applicationId}|${b.jenis}`;
-      if (b.status === StatusKiriman.DIBUKA_WA) terakhir.set(kunci, null);
-      else if (b.olehId === olehId) terakhir.set(kunci, b);
+      const lama = terakhir.get(kunci);
+      if (lama) tergantikan.push(lama);
+      terakhir.set(kunci, b);
     }
 
-    const hasil: ButirAntreanTersimpan[] = [];
-    for (const b of terakhir.values()) {
-      if (!b) continue;
-      const nomor = bacaNomor(b.tujuan);
-      if (!nomor.ok) continue;
-      if (!(await masihLayak(b))) continue;
-      hasil.push({
-        kirimanId: b.id,
-        lamaranId: b.applicationId,
-        nama: b.application.applicantName ?? b.application.applicantEmail,
-        posisi: sebutanPosisi(b.application.position, b.application.positionApplied).teks,
-        jenis: b.jenis,
-        tahap: b.tahap,
-        e164: nomor.e164,
-        tampil: nomor.tampil,
-        teks: b.jenis === JenisKirimanDb.PENOLAKAN ? b.isi : null,
-        teksBerpenanda: b.isi,
-      });
+    const butir: ButirAntreanTersimpan[] = [];
+    const dilewati: ButirDilewati[] = [];
+    const kenalSet = new Set(kenal);
+    for (const b of tergantikan) {
+      if (kenalSet.has(b.id)) {
+        dilewati.push({ kirimanId: b.id, nama: namaButir(b), alasan: 'Sudah digantikan butir yang lebih baru.' });
+      }
     }
-    return hasil;
+    for (const b of terakhir.values()) {
+      const nomor = bacaNomor(b.tujuan);
+      const layak: Kelayakan = nomor.ok ? await periksaButir(b, olehId, sekarang) : { ok: false, alasan: nomor.alasan };
+      if (layak.ok && nomor.ok) {
+        butir.push({
+          kirimanId: b.id,
+          lamaranId: b.applicationId,
+          nama: namaButir(b),
+          posisi: sebutanPosisi(b.application.position, b.application.positionApplied).teks,
+          jenis: b.jenis,
+          tahap: b.tahap,
+          e164: nomor.e164,
+          tampil: nomor.tampil,
+        });
+      } else if (!layak.ok && kenalSet.has(b.id)) {
+        dilewati.push({ kirimanId: b.id, nama: namaButir(b), alasan: layak.alasan });
+      }
+    }
+    return { butir, dilewati };
   } catch (error) {
     console.error('[kiriman] gagal menyusun ulang antrean WhatsApp:', error);
-    return [];
+    return { butir: [], dilewati: [] };
   }
 }
 
+async function bacaButir(kirimanId: string): Promise<BarisAntrean> {
+  const b = await prisma.kirimanKandidat.findUnique({ where: { id: kirimanId }, select: selectKirimanAntrean });
+  if (!b) throw new KirimanError('Butir antrean tidak ditemukan.');
+  return b;
+}
+
 /**
- * Tautan + teks untuk SATU butir antrean tersimpan — disusun ulang, tidak
- * diterbitkan baru, jadi tautan yang mungkin sudah dipegang kandidat tetap sah.
+ * Tautan + teks untuk SATU butir antrean — disusun ulang dari token yang
+ * BERLAKU, tidak diterbitkan baru, tepat sebelum WhatsApp dibuka. Sejak H7b
+ * setiap butir lewat sini (juga yang barusan disiapkan), jadi keadaan kandidat
+ * selalu diperiksa ulang sesaat sebelum pesannya berangkat.
  *
  * Link tes DICATAT di `review_logs` beserta siapa yang membukanya — syarat yang
  * sama dengan "Lihat link tes" (`LIHAT_LINK`): kunci boleh muncul lagi di layar
- * asal setiap kemunculannya tercatat. Tautan prescreening tidak punya sesi
- * tempat mencatatnya; jejaknya baris DIBUKA_WA yang menyusul saat tombol
- * "Buka WhatsApp" ditekan.
+ * asal setiap kemunculannya tercatat.
  */
 export async function tautanAntrean(
   kirimanId: string,
   olehId: string,
 ): Promise<{ e164: string; tampil: string; teks: string; prescreeningWa?: { lamaranId: string } }> {
-  const b = await prisma.kirimanKandidat.findUnique({ where: { id: kirimanId }, select: selectKirimanAntrean });
-  if (!b || b.status !== StatusKiriman.DISIAPKAN_WA) throw new KirimanError('Butir antrean tidak ditemukan.');
+  const b = await bacaButir(kirimanId);
   const nomor = bacaNomor(b.tujuan);
   if (!nomor.ok) throw new KirimanError(nomor.alasan);
-  const layak = await masihLayak(b);
-  if (!layak) {
-    throw new KirimanError(
-      b.jenis === JenisKirimanDb.PRESCREENING_WA
-        ? 'Keputusan prescreening kandidat ini sudah dicatat, atau ia sudah lewat dari Lolos CV — tidak ditampilkan lagi.'
-        : 'Tautannya sudah tidak berlaku, sudah dibuka kandidat, atau sudah dijawab — tidak ditampilkan lagi.',
-    );
-  }
+  const layak = await periksaButir(b, olehId);
+  if (!layak.ok) throw new KirimanError(layak.alasan);
   // Prescreening WhatsApp: teksnya tidak pernah disimpan. Pemanggil menyusunnya
   // ulang dari template lowongan yang berlaku sekarang (`pesanWaUntuk()`).
   if (b.jenis === JenisKirimanDb.PRESCREENING_WA) {
@@ -533,10 +641,102 @@ export async function tautanAntrean(
         reviewerId: olehId,
         action: ReviewAction.COMMENT,
         note:
-          'Menampilkan ulang link tes untuk antrean WhatsApp yang dilanjutkan. Tidak ada link baru ' +
-          'yang diterbitkan, dan link lama tetap berlaku.',
+          'Menampilkan link tes untuk antrean WhatsApp. Tidak ada link baru yang diterbitkan, dan ' +
+          'link yang berlaku tidak berubah.',
       },
     });
   }
   return { e164: nomor.e164, tampil: nomor.tampil, teks: pasangTautan(b.isi, link) };
+}
+
+/**
+ * Pemeriksaan sebelum mencatat bahwa HRD MEMBUKA WhatsApp untuk satu butir
+ * (bukan "terkirim").
+ *
+ * Diperiksa ulang — kandidat bisa ditolak, atau butirnya dibuka HRD lain, di
+ * antara "Siapkan pesan" dan tombol ini (H7b, temuan S2). Layar hanya menulis
+ * "Dibuka" setelah pencatatannya berhasil; dulu ia menulisnya lebih dulu dan
+ * menelan kegagalan, sehingga butir yang tidak tercatat muncul lagi dan
+ * kandidatnya dikirimi dua kali.
+ *
+ * Idempoten untuk orang yang sama: "Catat sebagai dibuka" yang diulang setelah
+ * jaringan putus tidak membuat baris kedua (`sudahAda`).
+ */
+export async function periksaSebelumDibuka(
+  kirimanId: string,
+  olehId: string,
+): Promise<{ butir: BarisAntrean; sudahAda: Date | null }> {
+  const b = await bacaButir(kirimanId);
+  const sudah = await prisma.kirimanKandidat.findFirst({
+    where: {
+      applicationId: b.applicationId,
+      jenis: b.jenis,
+      saluran: SaluranKirimanDb.WHATSAPP,
+      status: StatusKiriman.DIBUKA_WA,
+      olehId,
+      pada: { gte: b.pada },
+    },
+    orderBy: { pada: 'desc' },
+    select: { pada: true },
+  });
+  if (sudah) return { butir: b, sudahAda: sudah.pada };
+  const layak = await periksaButir(b, olehId);
+  if (!layak.ok) throw new KirimanError(layak.alasan);
+  return { butir: b, sudahAda: null };
+}
+
+/**
+ * Baris DIBUKA_WA untuk butir yang bukan prescreening WA. MELEMPAR kalau gagal
+ * — kebalikan `catatKiriman()`, karena di sini kegagalan justru yang harus
+ * terbaca di layar.
+ */
+export async function tulisDibuka(b: BarisAntrean, olehId: string): Promise<Date> {
+  const pada = new Date();
+  await prisma.kirimanKandidat.create({
+    data: {
+      applicationId: b.applicationId,
+      jenis: b.jenis,
+      saluran: SaluranKirimanDb.WHATSAPP,
+      tahap: b.tahap,
+      tujuan: b.tujuan,
+      perihal: null,
+      isi: b.isi,
+      status: StatusKiriman.DIBUKA_WA,
+      olehId,
+      testSessionId: b.testSessionId,
+      screeningId: b.screeningId,
+      sidikLink: b.sidikLink,
+      judulTemplate: b.judulTemplate,
+      pada,
+    },
+  });
+  return pada;
+}
+
+export type StatusDiproses = 'TERKIRIM' | 'GAGAL' | 'DISIAPKAN_WA' | 'DIMATIKAN';
+
+/**
+ * Siapa yang SUDAH diproses sejak `sejak` — untuk pengiriman yang terputus di
+ * tengah (H7b, temuan S5). Jawaban server yang menentukan, bukan catatan yang
+ * ditinggalkan peramban: permintaan terakhir mungkin sudah sampai ke server
+ * walau jawabannya tidak pernah kembali.
+ */
+export async function statusKirimSejak(k: {
+  jenis: JenisKirimanDb;
+  lamaranIds: readonly string[];
+  sejak: Date;
+}): Promise<Record<string, StatusDiproses>> {
+  const baris = await prisma.kirimanKandidat.findMany({
+    where: {
+      applicationId: { in: [...k.lamaranIds] },
+      jenis: k.jenis,
+      pada: { gte: k.sejak },
+      status: { in: [StatusKiriman.TERKIRIM, StatusKiriman.GAGAL, StatusKiriman.DISIAPKAN_WA, StatusKiriman.DIMATIKAN] },
+    },
+    orderBy: { pada: 'asc' },
+    select: { applicationId: true, status: true },
+  });
+  const hasil: Record<string, StatusDiproses> = {};
+  for (const b of baris) hasil[b.applicationId] = b.status as StatusDiproses;
+  return hasil;
 }

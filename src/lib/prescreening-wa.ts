@@ -153,8 +153,15 @@ export async function pesanWaUntuk(lamaranId: string, isiDisunting?: string | nu
 }
 
 /** Masuk antrean. Teks TIDAK disimpan — hanya judul template & nomor. */
-export async function catatDisiapkanWa(a: { lamaranId: string; tujuan: string; judul: string; olehId: string }) {
-  await prisma.kirimanKandidat.create({
+export async function catatDisiapkanWa(a: {
+  lamaranId: string;
+  tujuan: string;
+  judul: string;
+  olehId: string;
+}): Promise<string> {
+  // Id-nya dikembalikan: butir antrean dirujuk lewat id ini (H7b).
+  const baris = await prisma.kirimanKandidat.create({
+    select: { id: true },
     data: {
       applicationId: a.lamaranId,
       jenis: JenisKiriman.PRESCREENING_WA,
@@ -166,6 +173,7 @@ export async function catatDisiapkanWa(a: { lamaranId: string; tujuan: string; j
       olehId: a.olehId,
     },
   });
+  return baris.id;
 }
 
 /**

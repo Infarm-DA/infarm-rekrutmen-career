@@ -25,8 +25,12 @@ import {
   hapusTemplateLowongan,
   namaTesDb,
   periksaJatahEmail,
+  periksaSebelumDibuka,
+  sidikSaatIni,
   simpanTemplate,
+  statusKirimSejak,
   tautanAntrean,
+  tulisDibuka,
   statusDariHasil,
   templateUntuk,
   TAHAP_LINK_BARU,
@@ -113,18 +117,30 @@ const schema = z.discriminatedUnion('action', [
     /** Lihat `SIAPKAN.ulang`. */
     ulang: z.boolean().optional(),
   }),
+  /**
+   * Sejak H7b (21 Oktober 2026) DIBUKA_WA merujuk BUTIR antrean lewat id-nya —
+   * isi, nomor, dan jenisnya dibaca dari baris DISIAPKAN_WA, bukan dari
+   * browser. Bentuk lama (lamaranId + isi) ditolak: tab yang dibuka sebelum
+   * deploy harus dimuat ulang, karena bentuk itu yang membuat pesan dobel.
+   */
   z.object({
     action: z.literal('DIBUKA_WA'),
-    jenis: JENIS,
-    tahap: z.string().max(40).nullish(),
-    lamaranId: z.string().min(1).max(60),
-    tujuan: z.string().max(40),
-    /** Teks yang dibuka, DENGAN {{link}} belum diganti — tautan tidak disimpan. */
-    isi: z.string().max(9000),
-    /** Prescreening WhatsApp: judul template. Teksnya TIDAK disimpan. */
+    kirimanId: z.string().min(1).max(60),
+    /** Prescreening WhatsApp: judul template pesan yang benar-benar dibuka. */
     judul: z.string().max(300).nullish(),
   }),
-  z.object({ action: z.literal('ANTREAN') }),
+  z.object({
+    action: z.literal('ANTREAN'),
+    /** Id butir yang sedang dipegang layar — yang gugur disebut alasannya. */
+    kenal: z.array(z.string().min(1).max(60)).max(500).optional(),
+  }),
+  /** Baca saja — siapa yang sudah diproses sejak pengiriman terputus (S5). */
+  z.object({
+    action: z.literal('STATUS_KIRIM'),
+    jenis: JENIS,
+    lamaranIds: z.array(z.string().min(1).max(60)).min(1).max(200),
+    sejak: z.string().datetime(),
+  }),
   z.object({ action: z.literal('TAUTAN_WA'), kirimanId: z.string().min(1).max(60) }),
   /** Bahan pop-up "Catat keputusan" prescreening WhatsApp — baca saja. */
   z.object({ action: z.literal('INFO_PRESCREENING_WA'), lamaranId: z.string().min(1).max(60) }),
@@ -165,36 +181,38 @@ export async function POST(req: Request) {
         await hapusTemplateLowongan({ jenis: body.jenis, saluran: 'WHATSAPP', positionId: body.positionId });
         return NextResponse.json({ ok: true });
 
-      case 'DIBUKA_WA':
+      case 'DIBUKA_WA': {
+        // Diperiksa ulang lebih dulu (kandidat bisa ditolak, atau butirnya dibuka
+        // HRD lain, sejak "Siapkan pesan"); 409 beserta alasannya kalau tidak
+        // layak. Kegagalan menulis TIDAK ditelan — layar baru menulis "Dibuka"
+        // setelah jawaban ini berhasil (H7b, temuan S2).
+        const { butir, sudahAda } = await periksaSebelumDibuka(body.kirimanId, user.id);
+        if (sudahAda) return NextResponse.json({ ok: true, pada: sudahAda.toISOString() });
         // Prescreening WhatsApp: yang dicatat hanya jam & judul template —
         // teks pesannya TIDAK disimpan (keputusan HRD 20 Oktober 2026, siang).
-        if (body.jenis === 'PRESCREENING_WA') {
-          const pada = await catatWaDibuka({
-            lamaranId: body.lamaranId,
-            tujuan: body.tujuan,
-            judul: body.judul ?? 'Prescreening WA',
-            olehId: user.id,
-          });
-          return NextResponse.json({ ok: true, pada: pada.toISOString() });
-        }
-        await catatKiriman({
-          applicationId: body.lamaranId,
-          jenis: body.jenis,
-          saluran: 'WHATSAPP',
-          tahap: body.tahap ?? null,
-          tujuan: body.tujuan,
-          perihal: null,
-          isi: body.isi,
-          status: StatusKiriman.DIBUKA_WA,
-          olehId: user.id,
-        });
-        return NextResponse.json({ ok: true, pada: new Date().toISOString() });
+        const pada =
+          butir.jenis === 'PRESCREENING_WA'
+            ? await catatWaDibuka({
+                lamaranId: butir.applicationId,
+                tujuan: butir.tujuan ?? '',
+                judul: body.judul ?? butir.judulTemplate ?? 'Prescreening WA',
+                olehId: user.id,
+              })
+            : await tulisDibuka(butir, user.id);
+        return NextResponse.json({ ok: true, pada: pada.toISOString() });
+      }
 
       case 'KIRIM':
         return NextResponse.json({ ok: true, ...(await kirimSatu(body, user.id)) });
 
       case 'ANTREAN':
-        return NextResponse.json({ ok: true, butir: await antreanTersimpan(user.id) });
+        return NextResponse.json({ ok: true, ...(await antreanTersimpan(user.id, body.kenal ?? [])) });
+
+      case 'STATUS_KIRIM':
+        return NextResponse.json({
+          ok: true,
+          status: await statusKirimSejak({ jenis: body.jenis, lamaranIds: body.lamaranIds, sejak: new Date(body.sejak) }),
+        });
 
       case 'TAUTAN_WA': {
         const t = await tautanAntrean(body.kirimanId, user.id);
@@ -433,8 +451,11 @@ async function kirimSatu(
     const h = await halanganKirimWa(l.id);
     if (h) throw new KirimanError(h);
     const pesan = await pesanWaUntuk(l.id, b.isi);
-    await catatDisiapkanWa({ lamaranId: l.id, tujuan: pesan.e164, judul: pesan.judul, olehId });
-    return { wa: { e164: pesan.e164, tampil: pesan.tampil, teks: pesan.teks, teksBerpenanda: '', judul: pesan.judul } };
+    const kirimanId = await catatDisiapkanWa({ lamaranId: l.id, tujuan: pesan.e164, judul: pesan.judul, olehId });
+    // `teksLokal` hanya untuk jenis ini: teksnya (tanpa tautan) tidak pernah
+    // disimpan, jadi suntingan sekali pakai cuma bisa tinggal di layar. Butirnya
+    // tetap diperiksa ulang lewat TAUTAN_WA sebelum WhatsApp dibuka.
+    return { wa: { kirimanId, e164: pesan.e164, tampil: pesan.tampil, teksLokal: pesan.teks, judul: pesan.judul } };
   }
 
   if (b.jenis === 'PRESCREENING') {
@@ -488,11 +509,10 @@ async function kirimSatu(
       });
       return { email, tujuan: l.applicantEmail };
     }
-    // WhatsApp: tidak ada yang dikirim di sini. Tautan dan teksnya kembali ke
-    // layar; "Dibuka" baru dicatat saat tombolnya ditekan. Yang dicatat sekarang
-    // cuma bahwa ia masuk antrean — supaya antrean bisa dilanjutkan setelah
-    // halaman dimuat ulang. Teksnya tetap berpenanda {{link}}.
-    await catatKiriman({
+    // WhatsApp: tidak ada yang dikirim di sini, dan tautannya TIDAK kembali ke
+    // layar (H7b). Yang dicatat cuma bahwa ia masuk antrean, beserta sidik
+    // tautannya; butirnya disiapkan lewat TAUTAN_WA tepat sebelum dibuka.
+    const kirimanId = await catatKiriman({
       applicationId: l.id,
       jenis: 'PRESCREENING',
       saluran: 'WHATSAPP',
@@ -502,10 +522,9 @@ async function kirimSatu(
       status: StatusKiriman.DISIAPKAN_WA,
       olehId,
       screeningId: hasil.id,
+      sidikLink: await sidikSaatIni({ screeningId: hasil.id }),
     });
-    return {
-      wa: { e164: nomor.ok ? nomor.e164 : '', tampil: nomor.ok ? nomor.tampil : '', teks: pasangTautan(terisi.teks, hasil.link), teksBerpenanda: terisi.teks },
-    };
+    return { wa: { kirimanId, e164: nomor.ok ? nomor.e164 : '', tampil: nomor.ok ? nomor.tampil : '' } };
   }
 
   // ---- PSIKOTES ----
@@ -552,7 +571,7 @@ async function kirimSatu(
       });
       return { email, tujuan };
     }
-    await catatKiriman({
+    const kirimanId = await catatKiriman({
       applicationId: l.id,
       jenis: 'PSIKOTES',
       saluran: 'WHATSAPP',
@@ -563,15 +582,9 @@ async function kirimSatu(
       status: StatusKiriman.DISIAPKAN_WA,
       olehId,
       testSessionId: sesi.id,
+      sidikLink: await sidikSaatIni({ testSessionId: sesi.id }),
     });
-    return {
-      wa: {
-        e164: nomor.ok ? nomor.e164 : '',
-        tampil: nomor.ok ? nomor.tampil : '',
-        teks: pasangTautan(terisi.teks, link),
-        teksBerpenanda: terisi.teks,
-      },
-    };
+    return { wa: { kirimanId, e164: nomor.ok ? nomor.e164 : '', tampil: nomor.ok ? nomor.tampil : '' } };
   }
   const hasil = await terbitkanLinkTes({
     lamaranId: l.id,
@@ -597,7 +610,7 @@ async function kirimSatu(
     });
     return { email: hasil.email, tujuan };
   }
-  await catatKiriman({
+  const kirimanId = await catatKiriman({
     applicationId: l.id,
     jenis: 'PSIKOTES',
     saluran: 'WHATSAPP',
@@ -607,13 +620,7 @@ async function kirimSatu(
     status: StatusKiriman.DISIAPKAN_WA,
     olehId,
     testSessionId: hasil.sessionId,
+    sidikLink: await sidikSaatIni({ testSessionId: hasil.sessionId }),
   });
-  return {
-    wa: {
-      e164: nomor.ok ? nomor.e164 : '',
-      tampil: nomor.ok ? nomor.tampil : '',
-      teks: pasangTautan(terisi.teks, hasil.link),
-      teksBerpenanda: terisi.teks,
-    },
-  };
+  return { wa: { kirimanId, e164: nomor.ok ? nomor.e164 : '', tampil: nomor.ok ? nomor.tampil : '' } };
 }

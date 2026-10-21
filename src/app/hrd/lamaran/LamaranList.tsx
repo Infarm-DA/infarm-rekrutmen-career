@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Pil } from '../_ui/Panel';
 import { KELAS_LENCANA } from '@/lib/lencana';
 import { IconPanahBawah, IconUnduh } from '../_ui/Icons';
@@ -15,7 +15,7 @@ import PanelWaInterview from '../_ui/PanelWaInterview';
 import KonfirmasiKirim, { type PenerimaSurat } from '../_ui/KonfirmasiKirim';
 import KirimHasilMassal from '../_ui/KirimHasilMassal';
 import PindahLolosCv, { type KandidatPindah } from '../_ui/PindahLolosCv';
-import JendelaKirim, { AntreanWa, type Antrean } from '../_ui/JendelaKirim';
+import JendelaKirim, { AntreanWa, type Antrean, type ButirAntrean } from '../_ui/JendelaKirim';
 import JendelaSesuaikanTes from '../_ui/JendelaSesuaikanTes';
 import JendelaTidakLolos, { JendelaCadangan, JendelaMundur } from '../_ui/JendelaKeluar';
 import CatatKeputusanWa from '../_ui/CatatKeputusanWa';
@@ -1943,57 +1943,79 @@ export default function LamaranList({
   const [cadanganFor, setCadanganFor] = useState<LamaranItem | null>(null);
   /**
    * Antrean WhatsApp — disimpan DI SINI, bukan di jendelanya: menutup jendela
-   * tidak menghilangkan antrean (keputusan HRD bagian 6). Tautannya sudah terbit
-   * saat antrean disiapkan; antrean yang hilang berarti tautan hidup yang tidak
-   * pernah sampai ke siapa pun.
+   * tidak menghilangkan antrean (keputusan HRD bagian 6).
+   *
+   * Sejak H7b (21 Oktober 2026) isinya SELALU dibaca dari server
+   * (`muatAntrean()`): saat halaman dipasang, setiap kali antrean baru
+   * disiapkan, dan setiap kali jendelanya dibuka lagi. Memori layar cuma
+   * menyimpan yang tidak dimiliki server — "Dibuka jam" sesi ini, teks
+   * prescreening WA yang disunting sekali pakai, dan butir yang tidak pernah
+   * masuk antrean (nomor tidak terbaca). Dulu antrean di memori tidak pernah
+   * dicocokkan ulang, jadi kandidat yang sudah ditolak tetap ditawari "Buka
+   * WhatsApp" berisi link mati (S1), dan antrean baru menimpa yang belum
+   * selesai (S1b).
    */
   const [antrean, setAntrean] = useState<Antrean | null>(null);
   const [antreanTerbuka, setAntreanTerbuka] = useState(false);
-  /**
-   * Antrean yang belum selesai dibuka disusun ulang dari server saat halaman
-   * dimuat — tanpa itu, memuat ulang halaman meninggalkan tautan hidup yang
-   * tidak pernah sampai ke siapa pun. Tautannya TIDAK ikut (lihat
-   * `antreanTersimpan()`); butirnya baru bertautan saat "Siapkan pesan" ditekan.
-   * Sekali saat dipasang: antrean yang sedang dikerjakan di layar tidak ditimpa.
-   */
-  useEffect(() => {
-    let batal = false;
-    void fetch('/api/hrd/kiriman', {
+  const antreanRef = useRef<Antrean | null>(null);
+  antreanRef.current = antrean;
+  const muatAntrean = useCallback(async (tambahan: ButirAntrean[] = []) => {
+    const lama = [...(antreanRef.current?.butir ?? []), ...tambahan];
+    const kenal = lama.map((b) => b.kirimanId).filter((id): id is string => Boolean(id));
+    const json = (await fetch('/api/hrd/kiriman', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'ANTREAN' }),
+      body: JSON.stringify({ action: 'ANTREAN', kenal }),
     })
       .then((r) => (r.ok ? r.json() : null))
-      .then((json: { butir?: ButirAntreanTersimpan[] } | null) => {
-        const butir = json?.butir ?? [];
-        if (batal || butir.length === 0) return;
-        setAntrean((ada) =>
-          ada ?? {
-            jenis: butir[0].jenis,
-            tahap: butir[0].tahap,
-            judul: 'Antrean WhatsApp yang belum selesai',
-            butir: butir.map((b) => ({
-              lamaranId: b.lamaranId,
-              nama: b.nama,
-              posisi: b.posisi,
-              tampil: b.tampil,
-              e164: b.e164,
-              teks: b.teks,
-              teksBerpenanda: b.teksBerpenanda,
-              dibukaPada: null,
-              alasan: null,
-              kirimanId: b.kirimanId,
-              jenis: b.jenis,
-              tahap: b.tahap,
-            })),
-          },
-        );
-      })
-      .catch(() => null);
-    return () => {
-      batal = true;
-    };
+      .catch(() => null)) as { butir?: ButirAntreanTersimpan[]; dilewati?: { kirimanId: string; alasan: string }[] } | null;
+    if (!json) {
+      // Server tidak terjangkau: yang di memori dipertahankan apa adanya, dan
+      // setiap butir tetap diperiksa server saat "Siapkan pesan" ditekan.
+      if (tambahan.length > 0) setAntrean((a) => ({ judul: 'Antrean WhatsApp', butir: [...(a?.butir ?? []), ...tambahan] }));
+      return;
+    }
+    const dariServer = new Map((json.butir ?? []).map((b) => [b.kirimanId, b]));
+    const dilewati = new Map((json.dilewati ?? []).map((d) => [d.kirimanId, d.alasan]));
+    const hasil: ButirAntrean[] = [];
+    const sudah = new Set<string>();
+    for (const b of lama) {
+      if (b.kirimanId && sudah.has(b.kirimanId)) continue;
+      if (b.kirimanId) sudah.add(b.kirimanId);
+      if (!b.kirimanId || b.dibukaPada) {
+        hasil.push(b);
+        continue;
+      }
+      const s = dariServer.get(b.kirimanId);
+      if (s) {
+        // Teks bertautan dari memori DIBUANG — harus disiapkan ulang, karena
+        // keadaan kandidat bisa berubah sejak ia disusun.
+        hasil.push({ ...b, e164: s.e164, tampil: s.tampil, teks: null, alasan: null });
+        dariServer.delete(b.kirimanId);
+      } else {
+        hasil.push({ ...b, teks: null, alasan: dilewati.get(b.kirimanId) ?? 'Sudah tidak ada di antrean.' });
+      }
+    }
+    for (const s of dariServer.values()) {
+      hasil.push({
+        kirimanId: s.kirimanId,
+        lamaranId: s.lamaranId,
+        jenis: s.jenis,
+        nama: s.nama,
+        posisi: s.posisi,
+        tampil: s.tampil,
+        e164: s.e164,
+        teks: null,
+        dibukaPada: null,
+        alasan: null,
+      });
+    }
+    setAntrean(hasil.length > 0 ? { judul: 'Antrean WhatsApp', butir: hasil } : null);
   }, []);
+  /** Dipasang sekali: antrean yang belum selesai dari muat sebelumnya. */
+  useEffect(() => {
+    void muatAntrean();
+  }, [muatAntrean]);
   /** Membuka kembali tautan prescreening yang kedaluwarsa. */
   const [bukaPreFor, setBukaPreFor] = useState<LamaranItem | null>(null);
   const [bukaPreTanggal, setBukaPreTanggal] = useState('');
@@ -3154,9 +3176,17 @@ export default function LamaranList({
             </>
           )}
           {antrean && !antreanTerbuka && (
-            <button onClick={() => setAntreanTerbuka(true)} className={kelasTombol('sekunder', 'kecil')}>
+            <button
+              onClick={() => {
+                // Dibaca ulang dari server setiap kali dibuka lagi (H7b) —
+                // keadaan kandidat bisa berubah selama jendelanya tertutup.
+                void muatAntrean();
+                setAntreanTerbuka(true);
+              }}
+              className={kelasTombol('sekunder', 'kecil')}
+            >
               Antrean WhatsApp: {antrean.butir.filter((b) => b.dibukaPada).length} dari{' '}
-              {antrean.butir.filter((b) => b.e164 && !b.alasan).length} dibuka — lanjutkan
+              {antrean.butir.filter((b) => b.kirimanId && (b.dibukaPada || !b.alasan)).length} dibuka — lanjutkan
             </button>
           )}
           {tampil.length > 0 && (
@@ -4814,10 +4844,10 @@ export default function LamaranList({
             setError(gagal.length > 0 ? `${gagal.length} gagal — ${gagal.join(' · ')}` : null);
             router.refresh();
           }}
-          onAntrean={(a) => {
+          onAntrean={(butir) => {
             setKirimFor(null);
             setPilih([]);
-            setAntrean(a);
+            void muatAntrean(butir);
             setAntreanTerbuka(true);
             router.refresh();
           }}
@@ -4867,8 +4897,8 @@ export default function LamaranList({
             setError(gagal.length > 0 ? `${gagal.length} gagal — ${gagal.join(' · ')}` : null);
             router.refresh();
           }}
-          onAntrean={(a) => {
-            setAntrean(a);
+          onAntrean={(butir) => {
+            void muatAntrean(butir);
             setAntreanTerbuka(true);
           }}
         />
@@ -4909,20 +4939,19 @@ export default function LamaranList({
           ubah={setAntrean}
           tutup={() => {
             setAntreanTerbuka(false);
-            // Antrean yang seluruhnya sudah dibuka tidak perlu dibawa terus.
-            if (antrean.butir.every((b) => !b.e164 || b.dibukaPada || b.alasan)) setAntrean(null);
+            // Antrean yang seluruhnya sudah dibuka atau dilewati tidak perlu dibawa terus.
+            if (antrean.butir.every((b) => !b.kirimanId || b.dibukaPada || b.alasan)) setAntrean(null);
           }}
-          kirimLewatEmail={
-            // Prescreening WhatsApp tidak punya jalur email (keputusan HRD 4.3):
-            // nomornya dibetulkan lewat "Ubah data & posisi".
-            antrean.jenis === 'PENOLAKAN' || antrean.jenis === 'PRESCREENING_WA'
-              ? null
-              : async (lamaranId) => {
-                  setAntreanTerbuka(false);
-                  setKirimFor({ jenis: antrean.jenis as 'PRESCREENING' | 'PSIKOTES', ids: [lamaranId] });
-                  return null;
-                }
-          }
+          // Prescreening WhatsApp dan penolakan tidak punya jalur email dari sini
+          // (keputusan HRD 4.3) — `AntreanWa` hanya menawarkannya untuk
+          // prescreening aplikasi & link psikotes.
+          kirimLewatEmail={(b) => {
+            if (b.jenis !== 'PRESCREENING' && b.jenis !== 'PSIKOTES') return;
+            setAntreanTerbuka(false);
+            setKirimFor({ jenis: b.jenis, ids: [b.lamaranId] });
+          }}
+          // Tabel di belakang jendela ikut berubah setelah setiap butir dibuka.
+          onDibuka={() => router.refresh()}
         />
       )}
 

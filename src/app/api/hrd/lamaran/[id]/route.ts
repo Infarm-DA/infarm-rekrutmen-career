@@ -354,7 +354,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     tahapKeluar: string,
   ): Promise<{
     email: HasilKirim | null;
-    wa: { e164: string; tampil: string; teks: string } | null;
+    wa: { kirimanId: string | null; e164: string; tampil: string } | null;
     waAlasan: string | null;
     catatan: string;
   }> {
@@ -362,12 +362,13 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     if (kabar === 'TIDAK') return { email: null, wa: null, waAlasan: null, catatan: 'Kandidat tidak dikabari.' };
 
     if (kabar === 'WHATSAPP') {
-      // Tidak ada yang dikirim di sini. Teksnya kembali ke layar untuk antrean
-      // WhatsApp; "Dibuka" dicatat saat tombolnya ditekan. Masuknya ke antrean
-      // dicatat sekarang, supaya bisa dilanjutkan setelah muat ulang.
+      // Tidak ada yang dikirim di sini. Masuknya ke antrean dicatat sekarang;
+      // teksnya TIDAK kembali ke layar (H7b) — butirnya disiapkan ulang lewat
+      // TAUTAN_WA tepat sebelum WhatsApp dibuka, dan "Dibuka" dicatat sesudahnya.
       const nomor = bacaNomor(l.phone);
+      let kirimanId: string | null = null;
       if (nomor.ok && naskah) {
-        await catatKiriman({
+        kirimanId = await catatKiriman({
           applicationId: l.id,
           jenis: 'PENOLAKAN',
           saluran: 'WHATSAPP',
@@ -382,7 +383,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       }
       return {
         email: null,
-        wa: nomor.ok && naskah ? { e164: nomor.e164, tampil: nomor.tampil, teks: naskah.teks } : null,
+        wa: nomor.ok && naskah ? { kirimanId, e164: nomor.e164, tampil: nomor.tampil } : null,
         waAlasan: nomor.ok ? null : nomor.alasan,
         catatan: 'Kabar lewat antrean WhatsApp — tanpa catatan terkirim.',
       };

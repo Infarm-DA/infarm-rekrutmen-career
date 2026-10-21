@@ -6,7 +6,7 @@ import KonfirmasiKirim from './KonfirmasiKirim';
 import { SaklarSegmen } from './SaklarSegmen';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
-import { PesanPerLowongan, type Antrean, type ButirAntrean, type LowonganKirim } from './JendelaKirim';
+import { PesanPerLowongan, type ButirAntrean, type LowonganKirim } from './JendelaKirim';
 import { useTahanKeluar } from './useTahanKeluar';
 import { tabLamaranLabel } from '@/lib/labels';
 import { BATAS_EMAIL_SEKALI, pesanBatasEmail, periksaTemplateKiriman } from '@/lib/template-kiriman';
@@ -74,7 +74,8 @@ export default function JendelaTidakLolos({
   penolakanMenyala: boolean;
   tutup: () => void;
   selesai: (kabar: string, gagal: string[]) => void;
-  onAntrean: (a: Antrean) => void;
+  /** Butir antrean WhatsApp — pemanggil memuat ulang antrean dari server (H7b). */
+  onAntrean: (butir: ButirAntrean[]) => void;
 }) {
   const [kabar, setKabar] = useState<'EMAIL' | 'WHATSAPP' | 'TIDAK'>(penolakanMenyala ? 'EMAIL' : 'TIDAK');
   const [alasan, setAlasan] = useState(alasanAwal ?? '');
@@ -205,23 +206,30 @@ export default function JendelaTidakLolos({
         gagal.push(`${k.nama}: ditandai tidak lolos, surat tidak terkirim — ${json.email.alasan}`);
       }
       if (kabar === 'WHATSAPP') {
+        // Teksnya tidak kembali ke sini (H7b): butirnya dirujuk lewat
+        // `kirimanId` dan disiapkan ulang tepat sebelum WhatsApp dibuka.
         antrean.push({
+          kirimanId: json.wa?.kirimanId ?? null,
           lamaranId: k.id,
+          jenis: 'PENOLAKAN',
           nama: k.nama,
           posisi: l?.nama ?? null,
           tampil: json.wa?.tampil ?? null,
           e164: json.wa?.e164 ?? null,
-          teks: json.wa?.teks ?? null,
-          teksBerpenanda: json.wa?.teks ?? null,
+          teks: null,
           dibukaPada: null,
-          alasan: json.wa ? null : (json.waAlasan ?? 'Nomor tidak terbaca.'),
+          alasan: !json.wa
+            ? (json.waAlasan ?? 'Nomor tidak terbaca.')
+            : !json.wa.kirimanId
+              ? 'Ditandai tidak lolos, tetapi gagal masuk antrean WhatsApp — kabari dari ponsel Anda.'
+              : null,
         });
       }
     }
     setMaju(null);
     setSibuk(false);
     if (antrean.length > 0) {
-      onAntrean({ jenis: 'PENOLAKAN', tahap, judul: 'Kabar tidak lolos', butir: antrean });
+      onAntrean(antrean);
     }
     selesai(
       `${n} kandidat ditandai tidak lolos — tercatat “gugur di ${tabLamaranLabel[tahap].text}”.` +
