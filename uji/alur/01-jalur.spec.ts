@@ -40,7 +40,7 @@ test.describe('1. Jalur lengkap tanpa prescreening (lowongan C)', () => {
     const sesiId = await sesiDari(k.id);
     await expect
       .poll(async () => (await hasilSesi(sesiId)).filter((h) => h.status === 'CALCULATED').length, {
-        timeout: 90_000,
+        timeout: 180_000,
         message: 'kelima hasil terhitung',
       })
       .toBe(5);

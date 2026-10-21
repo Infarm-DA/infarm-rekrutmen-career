@@ -18,7 +18,8 @@ export default defineConfig({
   workers: 1,
   fullyParallel: false,
   retries: 0,
-  timeout: 10 * 60_000,
+  // Longgar untuk jalur internet ke Supabase; satu permintaan yang macet tetap gagal dalam 60 detik (uji.ts).
+  timeout: 20 * 60_000,
   expect: { timeout: 15_000 },
   reporter: [
     ['list'],

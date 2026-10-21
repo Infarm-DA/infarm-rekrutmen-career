@@ -270,6 +270,16 @@ export function tautanTerakhir(email: string, jalur: '/t/' | '/s/' | '/u/'): str
 
 const acak = <T>(xs: T[]): T => xs[Math.floor(Math.random() * xs.length)];
 
+/** Menjalankan `fn` atas semua butir, paling banyak `lebar` bersamaan. */
+async function serentak<T>(butir: T[], fn: (b: T) => Promise<unknown>, lebar = 6): Promise<void> {
+  let i = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(lebar, butir.length) }, async () => {
+      while (i < butir.length) await fn(butir[i++]);
+    }),
+  );
+}
+
 type Soal = { id: string; nomor: number; bagian: number | null; opsi: string[] };
 
 async function soalTes(testDefinitionId: string): Promise<Soal[]> {
@@ -350,33 +360,41 @@ export async function kerjakanTes(
       return;
     }
 
-    if (kode === 'PAPI') for (const s of soal) await jawab(s.id, { choice: acak(s.opsi) });
+    // Jawaban dikirim SERENTAK, bukan satu-satu: ke Supabase lewat internet satu
+    // jawaban ±2,5 detik, dan 400 jawaban berurutan melewati batas waktu skenario.
+    // Server tidak memeriksa urutan jawaban (yang dijaga hanya "jawaban tidak
+    // diubah"), jadi ini tetap jalur yang sama dengan layar.
+    if (kode === 'PAPI') await serentak(soal, (s) => jawab(s.id, { choice: acak(s.opsi) }));
     else if (kode === 'DISC')
-      for (const s of soal) {
+      await serentak(soal, (s) => {
         const [most, least] = [...s.opsi].sort(() => Math.random() - 0.5);
-        await jawab(s.id, { most, least });
-      }
+        return jawab(s.id, { most, least });
+      });
     else if (kode === 'BELBIN')
-      for (const s of soal) {
+      await serentak(soal, (s) => {
         const pilih = [...s.opsi].sort(() => Math.random() - 0.5).slice(0, 4);
-        await jawab(s.id, { allocations: Object.fromEntries(pilih.map((k, i) => [k, [4, 3, 2, 1][i]])) });
-      }
+        return jawab(s.id, { allocations: Object.fromEntries(pilih.map((k, i) => [k, [4, 3, 2, 1][i]])) });
+      });
     else if (kode === 'KRAEPELIN_KOTAK') {
       let pindah = 0;
-      for (const [k, s] of soal.entries()) {
+      const rencana = soal.map((s, k) => {
         const harusPindah = pindah < 31 && (k + 1) % 4 === 0;
         if (harusPindah) pindah++;
-        await jawab(s.id, harusPindah ? { pindah: true } : { angka: Math.floor(Math.random() * 10) });
-      }
+        return { s, answer: harusPindah ? { pindah: true } : { angka: Math.floor(Math.random() * 10) } };
+      });
+      await serentak(rencana, (r) => jawab(r.s.id, r.answer));
     } else if (kode === 'CFIT') {
       const cfg = a.testDefinition.config as { bagian: { nomor: number; jumlahJawaban?: number }[] };
       for (const b of cfg.bagian) {
         await kirim(anon, `${api}/attempt/${a.id}/bagian/${b.nomor}`, { lanjut: false });
-        for (const s of soal.filter((x) => x.bagian === b.nomor)) {
-          const n = b.jumlahJawaban ?? 1;
-          const huruf = [...s.opsi].sort(() => Math.random() - 0.5).slice(0, n);
-          await jawab(s.id, { pilihan: n === 1 ? huruf[0] : huruf });
-        }
+        await serentak(
+          soal.filter((x) => x.bagian === b.nomor),
+          (s) => {
+            const n = b.jumlahJawaban ?? 1;
+            const huruf = [...s.opsi].sort(() => Math.random() - 0.5).slice(0, n);
+            return jawab(s.id, { pilihan: n === 1 ? huruf[0] : huruf });
+          },
+        );
         await kirim(anon, `${api}/attempt/${a.id}/bagian/${b.nomor}`, { tutup: true });
       }
     }
@@ -392,7 +410,7 @@ export async function hasilSesi(sessionId: string) {
         prisma.testResult.count({
           where: { testAttempt: { testSessionId: sessionId }, status: { in: ['CALCULATED', 'CONFIRMED', 'FLAGGED_FOR_PSYCHOLOGIST'] } },
         }),
-      { timeout: 60_000, message: 'hasil tes terhitung' },
+      { timeout: 180_000, message: 'hasil tes terhitung' },
     )
     .toBeGreaterThan(0);
   return prisma.testResult.findMany({

@@ -21,6 +21,7 @@
  * dikenalnya. Yang di sini cuma beberapa lamaran di Inbox untuk dilihat orang.
  */
 import { ENV_STAGING } from './_staging-env';
+import './_prisma-ulang.cjs';
 import { spawnSync } from 'node:child_process';
 import { ApplicationSource, UserRole } from '@prisma/client';
 import { prisma } from '../src/lib/prisma';
@@ -50,14 +51,25 @@ const DARI_NOL = process.argv.includes('--dari-nol');
 const SEMUA_TES = ['PAPI', 'DISC', 'BELBIN', 'KRAEPELIN_KOTAK', 'CFIT'];
 const SEBAGIAN = ['PAPI', 'DISC'];
 
+/** Galat sambungan ke Supabase yang aman diulang (lihat `_prisma-ulang.cjs`). */
+export const GALAT_SAMBUNGAN = /Can't reach database server|P1001|P2024|Timed out fetching a new connection/;
+
 function jalan(judul: string, perintah: string, envTambahan: Record<string, string> = {}) {
   process.stdout.write(`  • ${judul} … `);
-  const r = spawnSync(perintah, {
-    shell: true,
-    encoding: 'utf8',
-    env: { ...process.env, ...ENV_STAGING, ...envTambahan },
-  });
-  if (r.status !== 0) {
+  // Diulang hanya kalau gagalnya karena SAMBUNGAN: importer yang gagal karena
+  // isinya (berkas data cacat) harus berhenti, bukan dicoba tiga kali.
+  for (let coba = 1; ; coba++) {
+    const r = spawnSync(perintah, {
+      shell: true,
+      encoding: 'utf8',
+      env: { ...process.env, ...ENV_STAGING, ...envTambahan },
+    });
+    if (r.status === 0) break;
+    const keluaran = `${r.stdout ?? ''}\n${r.stderr ?? ''}`;
+    if (coba < 4 && GALAT_SAMBUNGAN.test(keluaran)) {
+      process.stdout.write(`(sambungan putus, ulang ${coba}) … `);
+      continue;
+    }
     console.log('GAGAL');
     console.error(r.stdout?.slice(-2000), r.stderr?.slice(-2000));
     process.exit(r.status ?? 1);

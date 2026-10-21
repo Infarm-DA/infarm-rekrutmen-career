@@ -59,10 +59,18 @@ const OPERASI_TULIS = new Set([
 class PenulisanDitolak extends Error {}
 
 const url = process.env.KONSISTENSI_DATABASE_URL || undefined;
-const dasar = new PrismaClient({
+const dasarMentah = new PrismaClient({
   log: ['error'],
   ...(url ? { datasources: { db: { url } } } : {}),
 });
+// Hanya runner staging (`uji:alur`) yang mengisi KONSISTENSI_ULANG_SAMBUNGAN:
+// dari laptop HRD pooler Supabase kerap menggantungkan sambungan baru, dan
+// pemeriksaan ini membuka banyak. Yang diulang hanya sambungan yang gagal
+// DIBUKA (lihat `_prisma-ulang.cjs`) — skrip ini tetap baca saja.
+const dasar: PrismaClient =
+  process.env.KONSISTENSI_ULANG_SAMBUNGAN === '1'
+    ? (require('./_prisma-ulang.cjs') as { pasangUlang: (c: PrismaClient) => PrismaClient }).pasangUlang(dasarMentah)
+    : dasarMentah;
 
 const bacaSaja = dasar.$extends({
   name: 'baca-saja',

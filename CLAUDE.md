@@ -497,6 +497,22 @@ GAGAL; nol skenario = gagal). Daftar skenario & mana yang masih manual:
 - Baris peta-dampak yang masih belum dijaga (P2, P6, P10) dikunci pada
   perilaku SEKARANG dan ditandai `temuanDiketahui()`. Begitu salah satunya
   diperbaiki, ujinya gagal — ganti harapannya bersama perbaikannya.
+- **Pengulang sambungan — `scripts/_prisma-ulang.cjs`.** Dari laptop HRD,
+  pooler Supabase kerap menggantungkan sambungan BARU (diukur 21 Oktober 2026:
+  ±4 dari 10, di wifi kantor maupun hotspot; TCP & TLS lancar). Berkas itu
+  memasang `globalThis.prisma` yang mengulang kueri HANYA saat sambungan gagal
+  DIBUKA (P1001, P2024, galat inisialisasi — kueri belum sampai ke database,
+  jadi penulisan pun aman diulang); putus di TENGAH kueri tidak diulang.
+  Dimuat proses uji, seed, dan **server uji lewat `NODE_OPTIONS=--require`** —
+  server produksi tidak pernah memuatnya, kode aplikasi tidak berubah.
+  `cek:konsistensi` memakainya hanya kalau `KONSISTENSI_ULANG_SAMBUNGAN=1`
+  (diisi runner). Importer seed diulang ≤3× kalau gagalnya karena sambungan.
+- **Kandidat otomatis menjawab 6 soal SERENTAK** — server tidak memeriksa
+  urutan jawaban, dan 400 jawaban berurutan lewat internet melewati batas
+  waktu skenario. Putaran penuh ke Supabase ±20 menit (seed ±6, build ±3,
+  skenario ±13); ke database lokal ±4 menit.
+- **Jangan pindah jaringan di tengah putaran** — sambungan server uji putus
+  dan sisa skenario gagal semua.
 - Chromium yang dipakai: `chromium_headless_shell-1243` yang sudah terpasang
   (pasangan Playwright **1.63.0**). Menaikkan versi Playwright menuntut
   `npx playwright install chromium`.

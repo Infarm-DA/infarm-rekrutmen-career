@@ -29,6 +29,8 @@ const PORT = Number(arg('port') ?? 3100);
 const BASE = (arg('base') ?? `http://localhost:${PORT}`).replace(/\/$/, '');
 const LOKAL = !arg('base');
 const SURAT = resolve(HASIL, 'surat-tertahan.jsonl');
+// Garis miring biasa: NODE_OPTIONS memakan garis miring terbalik jalur Windows.
+const PRISMA_ULANG = resolve(AKAR, 'scripts', '_prisma-ulang.cjs').split('\\').join('/');
 
 const envUji: NodeJS.ProcessEnv = {
   ...process.env,
@@ -162,15 +164,20 @@ async function main() {
      * juga lebih dekat ke produksi. `--dev` tetap ada untuk iterasi cepat.
      */
     const dev = process.argv.includes('--dev');
-    const envServer = { ...envUji, NEXT_DIST_DIR: '.next-uji', NEXT_TELEMETRY_DISABLED: '1' };
+    const envServer: NodeJS.ProcessEnv = { ...envUji, NEXT_DIST_DIR: '.next-uji', NEXT_TELEMETRY_DISABLED: '1' };
     if (!dev) {
       langkah('Build aplikasi untuk server uji (folder .next-uji)');
+      // Build TANPA pengulang sambungan: tidak ada kueri saat build, dan yang
+      // terbit dari build ini tetap kode aplikasi apa adanya.
       if (jalankan('npx next build', envServer) !== 0) process.exit(1);
     }
     langkah(`Menyalakan server staging di ${BASE} (${dev ? 'next dev' : 'next start'}, folder .next-uji)`);
     server = spawn(`npx next ${dev ? 'dev' : 'start'} -p ${PORT}`, {
       shell: true,
-      env: envServer,
+      // Server uji (dan HANYA server uji) memuat pengulang sambungan Prisma
+      // lewat --require: ia mengisi globalThis.prisma sebelum aplikasi
+      // memuat src/lib/prisma. Kode aplikasi tidak berubah sebaris pun.
+      env: { ...envServer, NODE_OPTIONS: `${envServer.NODE_OPTIONS ?? ''} --require "${PRISMA_ULANG}"`.trim() },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     server.stdout?.on('data', (d: Buffer) => process.env.UJI_LOG_SERVER && process.stdout.write(d));
@@ -195,7 +202,23 @@ async function main() {
     jalankan(`npx playwright test -c uji/playwright.config.ts${grep ? ` --grep "${grep}"` : ''}`);
 
     langkah('cek:konsistensi ke staging');
-    kodeKonsistensi = jalankan('npx tsx scripts/cek-konsistensi.ts', { ...envUji, KONSISTENSI_DATABASE_URL: '' });
+    // Diulang hanya kalau gagal karena SAMBUNGAN, bukan karena temuan: temuan
+    // ✗ adalah hasil, dan mengulangnya cuma menunda kabar buruk.
+    for (let coba = 1; coba <= 3; coba++) {
+      const r = spawnSync('npx tsx scripts/cek-konsistensi.ts', {
+        shell: true,
+        encoding: 'utf8',
+        env: { ...envUji, KONSISTENSI_DATABASE_URL: '', KONSISTENSI_ULANG_SAMBUNGAN: '1' },
+      });
+      const keluaran = `${r.stdout ?? ''}${r.stderr ?? ''}`;
+      kodeKonsistensi = r.status ?? 1;
+      if (kodeKonsistensi !== 0 && coba < 3 && /Can't reach database server|P1001|P2024/.test(keluaran)) {
+        console.log(`  (sambungan putus saat cek:konsistensi — ulang ${coba})`);
+        continue;
+      }
+      process.stdout.write(keluaran);
+      break;
+    }
   } finally {
     hentikan(server);
   }

@@ -1,0 +1,72 @@
+/**
+ * Klien Prisma yang MENGULANG kueri saat sambungan gagal DIBUKA — khusus
+ * proses staging (seed, uji alur, dan server uji lewat `--require`).
+ * Server produksi tidak pernah memuat berkas ini.
+ *
+ * Kenapa ada: dari laptop HRD, pooler Supabase kerap tidak menyelesaikan
+ * sambungan baru (diukur 21 Oktober 2026: TCP & TLS lancar, tapi ±4 dari 10
+ * sambungan menggantung sampai batas waktu, di wifi kantor maupun hotspot).
+ * Uji alur membuka ratusan sambungan, jadi satu yang macet menggagalkan
+ * skenario yang aplikasinya benar.
+ *
+ * Yang DIULANG hanya kegagalan yang pasti terjadi SEBELUM kueri sampai ke
+ * database — P1001 (tidak terjangkau), P2024 (antre sambungan habis waktu),
+ * dan galat inisialisasi. Di situ kuerinya belum dijalankan, jadi penulisan
+ * pun aman diulang. Putusnya sambungan DI TENGAH kueri (mis. P1017) TIDAK
+ * diulang: kuerinya bisa saja sudah tertulis, dan mengulangnya menulis dua kali.
+ *
+ * Dipasang ke `globalThis.prisma` — `src/lib/prisma.ts` memakai yang ada di
+ * sana lebih dulu, jadi seluruh kode aplikasi di proses ini ikut memakainya
+ * tanpa satu baris pun diubah.
+ */
+const { PrismaClient, Prisma } = require('@prisma/client');
+
+const KODE_ULANG = new Set(['P1001', 'P2024']);
+const COBA = 6;
+
+function bisaDiulang(e) {
+  if (!e) return false;
+  if (e instanceof Prisma.PrismaClientInitializationError) return true;
+  if (e instanceof Prisma.PrismaClientKnownRequestError && KODE_ULANG.has(e.code)) return true;
+  return /Can't reach database server|Timed out fetching a new connection/i.test(String(e.message || ''));
+}
+
+async function denganUlang(jalan, nama) {
+  for (let i = 1; ; i++) {
+    try {
+      return await jalan();
+    } catch (e) {
+      if (i >= COBA || !bisaDiulang(e)) throw e;
+      if (process.env.UJI_LOG_ULANG) console.warn(`[prisma-ulang] ${nama}: percobaan ${i} gagal, ulang`);
+      await new Promise((r) => setTimeout(r, 400 * i));
+    }
+  }
+}
+
+/** Membungkus satu klien Prisma dengan pengulang sambungan. */
+function pasangUlang(dasar) {
+  const ulang = (nama) =>
+    function (...args) {
+      return denganUlang(() => dasar[nama](...args), nama);
+    };
+  return dasar.$extends({
+    name: 'ulang-sambungan',
+    query: {
+      $allModels: {
+        $allOperations({ model, operation, args, query }) {
+          return denganUlang(() => query(args), `${model}.${operation}`);
+        },
+      },
+    },
+    client: {
+      $queryRaw: ulang('$queryRaw'),
+      $executeRaw: ulang('$executeRaw'),
+      $queryRawUnsafe: ulang('$queryRawUnsafe'),
+      $executeRawUnsafe: ulang('$executeRawUnsafe'),
+    },
+  });
+}
+
+if (!globalThis.prisma) globalThis.prisma = pasangUlang(new PrismaClient({ log: ['error'] }));
+
+module.exports = { bisaDiulang, pasangUlang };

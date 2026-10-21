@@ -51,9 +51,16 @@ test.describe('9. Dua HRD menyunting lowongan yang sama', () => {
     await hrd1.page.goto(alamat);
     await hrd2.page.goto(alamat);
 
+    // Simpanan PERTAMA harus benar-benar selesai dulu: yang diuji di sini orang
+    // kedua yang halamannya sudah basi. (Kata "tersimpan" juga ada di teks tetap
+    // halaman ini, jadi yang ditunggu jawaban server + kabar persisnya.)
     await hrd1.page.locator('#r-kuota').fill('3');
+    const simpanPertama = hrd1.page.waitForResponse(
+      (r) => r.url().includes(`/api/hrd/lowongan/${L.id}`) && r.request().method() === 'POST',
+    );
     await hrd1.page.getByRole('button', { name: 'Simpan perubahan' }).click();
-    await expect(hrd1.page.getByText(/tersimpan/i).first()).toBeVisible();
+    expect((await simpanPertama).status()).toBe(200);
+    await expect(hrd1.page.getByText('Perubahan tersimpan.', { exact: true })).toBeVisible();
 
     await hrd2.page.locator('#r-kuota').fill('5');
     await hrd2.page.getByRole('button', { name: 'Simpan perubahan' }).click();

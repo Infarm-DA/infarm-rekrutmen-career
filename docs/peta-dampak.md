@@ -31,6 +31,17 @@
 > perilaku sekarang dan dilaporkan "TEMUAN DIKETAHUI" — ujinya gagal begitu
 > perilakunya berubah, jadi harapannya diganti bersama perbaikannya.
 
+> **P17 (baru, ditemukan uji alur ke staging 21 Oktober 2026) — penjaga dua
+> HRD tidak atomik. TIDAK dijaga.** `api/hrd/lowongan/[id]/route.ts`
+> membandingkan `diubahPada` dengan `positions.updated_at` lalu MENULIS
+> terpisah; `update` tidak bersyarat `updatedAt`. Dua simpanan yang tiba
+> hampir bersamaan sama-sama membaca waktu yang sama, sama-sama lolos, dan
+> yang terakhir menimpa tanpa peringatan. Yang dijaga hanya kasus berurutan
+> (halaman basi) — dan itu yang dikunci skenario 9. Jendela celahnya = lama
+> satu permintaan: milidetik di Vercel, berdetik-detik dari laptop ke Supabase.
+> Perbaikan yang wajar: `updateMany({ where: { id, updatedAt: diubahPada } })`
+> dan 409 kalau `count === 0`. Tidak dikunci uji — hasilnya bergantung waktu.
+
 ## Ringkasan untuk keputusan launch
 
 **RLS (`docs/darurat-rls.sql`): aman** — aplikasi tidak memakai anon key
