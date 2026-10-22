@@ -8,6 +8,8 @@ import {
 } from '../src/lib/scoring/profile-rules';
 import type { NormLookup, ScoringInput } from '../src/lib/scoring/types';
 import { normaBerkas } from './_norma-berkas';
+import { isiTafsirBerkas } from './_tafsir-berkas';
+import { masukanEngine } from '../src/lib/tafsir';
 
 /**
  * Verifikasi engine scoring DISC memakai ITEM BANK & TABEL NORMA ASLI dari CSV,
@@ -114,14 +116,13 @@ const MAX_NORM_TALLY = 20;
 
 // ---------- muat rumus penentuan profil ----------
 
+// Lewat pembaca tafsir yang SAMA dengan importer & layar (1 November 2026),
+// lalu `masukanEngine()` — bentuk yang diterima engine dari run.ts.
 function loadRules(): ParsedRule[] {
-  const raw = JSON.parse(
-    readFileSync(resolve('prisma/data/disc-profile-rules.json'), 'utf8'),
-  ) as { rules: Array<{ rule: number; signs: unknown; order: unknown }> };
-
-  return raw.rules.map((r) => ({
-    ruleNumber: r.rule,
-    expression: parseRuleExpression({ signs: r.signs, order: r.order }, r.rule),
+  const isi = isiTafsirBerkas('DISC');
+  return (masukanEngine(isi).profileRules ?? []).map((r) => ({
+    ruleNumber: r.ruleNumber,
+    expression: parseRuleExpression(r.expression, r.ruleNumber),
   }));
 }
 

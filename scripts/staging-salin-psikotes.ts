@@ -7,6 +7,7 @@
  * Yang disalin (dan HANYA ini): definisi tes (termasuk saklar aktif, config,
  * petunjuk), bank soal + pilihannya (termasuk kunci — staging memang tidak
  * pernah dibuka kandidat sungguhan), seluruh versi norma beserta barisnya,
+ * seluruh versi tafsir (kalimat & aturan profil, 1 November 2026),
  * tautan video YouTube, dan baris gambar soal CFIT. Isi staging yang lama untuk
  * tabel-tabel itu DIGANTI seluruhnya, dengan id yang sama dengan produksi.
  *
@@ -45,6 +46,7 @@ const URUTAN = [
   'TestItemOption',
   'NormTable',
   'NormBand',
+  'TafsirVersi',
   'GambarSoalCfit',
   'VideoYoutube',
 ] as const;

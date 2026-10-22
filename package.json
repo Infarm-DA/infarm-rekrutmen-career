@@ -30,6 +30,8 @@
     "cek:papi-norms": "tsx prisma/cek-papi-norms.ts",
     "cek:norma": "tsx scripts/cek-norma.ts",
     "cek:tafsir": "tsx scripts/cek-tafsir.ts",
+    "tafsir:awal": "tsx scripts/tafsir-awal.ts",
+    "import:tafsir": "tsx prisma/import-tafsir.ts",
     "periksa:norma": "tsx scripts/periksa-norma.ts",
     "cek:mail": "tsx scripts/cek-mail.ts",
     "cek:subjek": "tsx scripts/cek-subjek-lamaran.ts",

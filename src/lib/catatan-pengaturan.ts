@@ -29,7 +29,11 @@ export type JenisCatatan =
    * "Hitung ulang" SATU hasil oleh admin (H7b, 21 Oktober 2026): versi norma
    * yang dipilih tegas, rumus hasil itu sendiri, beserta alasannya.
    */
-  | 'HITUNG_ULANG_HASIL';
+  | 'HITUNG_ULANG_HASIL'
+  /** Versi tafsir baru — kalimat atau aturan profil DISC (1 November 2026). */
+  | 'TAFSIR'
+  /** Penanda "ditinjau psikolog" ditambahkan pada versi norma/tafsir yang sudah ada. */
+  | 'DITINJAU_PSIKOLOG';
 
 export async function catatPengaturan(
   tx: Prisma.TransactionClient,

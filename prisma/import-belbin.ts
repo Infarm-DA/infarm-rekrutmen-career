@@ -3,7 +3,8 @@ import { resolve } from 'node:path';
 import { PrismaClient } from '@prisma/client';
 
 /**
- * Import bank soal Belbin dan keterangan sembilan perannya.
+ * Import bank soal Belbin. Keterangan sembilan perannya masuk sebagai VERSI
+ * TAFSIR lewat `npm run import:tafsir -- --kode BELBIN` (sejak 1 November 2026).
  *
  *   npm run import:belbin
  *
@@ -237,25 +238,17 @@ async function main() {
           });
         }
 
-        if (entries.length > 0) {
-          await tx.dimensionReference.deleteMany({ where: { testDefinitionId: def.id } });
-          await tx.dimensionReference.createMany({
-            data: entries.map((e, i) => ({
-              testDefinitionId: def.id,
-              dimension: e.dimension,
-              name: e.name,
-              strengths: e.strengths,
-              weaknesses: e.weaknesses,
-              sortOrder: i,
-            })),
-          });
-        }
+        // Keterangan peran TIDAK lagi ditulis di sini (1 November 2026): ia
+        // tafsir berversi — `npm run import:tafsir -- --kode BELBIN --alasan "…"`.
       },
       { timeout: 120_000, maxWait: 30_000 },
     );
 
     console.log(`Berhasil import ${byItem.size} soal ke ${TEST_CODE} v${def.version}.`);
-    console.log(`Keterangan peran: ${entries.length} dari ${ROLES.length}.`);
+    console.log(
+      `Keterangan peran di berkas: ${entries.length} dari ${ROLES.length} — masuk sebagai versi tafsir lewat: ` +
+        'npm run import:tafsir -- --kode BELBIN --alasan "…"',
+    );
     console.log(`Total poin yang dibagikan kandidat: ${byItem.size} soal x 10 = ${byItem.size * 10}.`);
 
     if (issues.length > 0) {

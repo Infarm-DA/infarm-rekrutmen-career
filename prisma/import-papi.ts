@@ -3,7 +3,9 @@ import { resolve } from 'node:path';
 import { PrismaClient } from '@prisma/client';
 
 /**
- * Import bank soal PAPI Kostick dan keterangan kedua puluh faktornya.
+ * Import bank soal PAPI Kostick. Keterangan kedua puluh faktornya dibaca untuk
+ * diperiksa saja — masuk ke database sebagai VERSI TAFSIR lewat
+ * `npm run import:tafsir -- --kode PAPI` (sejak 1 November 2026).
  *
  *   npm run import:papi
  *
@@ -293,41 +295,18 @@ async function main() {
           });
         }
 
-        if (entries.length > 0) {
-          const order = new Map<string, number>(FACTORS.map((f, i) => [f, i]));
-          await tx.dimensionReference.deleteMany({ where: { testDefinitionId: def.id } });
-          await tx.dimensionReference.createMany({
-            data: entries.map((e) => ({
-              testDefinitionId: def.id,
-              dimension: e.dimension,
-              name: e.name,
-              groupLabel: e.groupLabel || null,
-              description: e.description || null,
-              lowMeaning: e.lowMeaning,
-              highMeaning: e.highMeaning,
-              // Belbin memakai strengths/weaknesses; PAPI memakai low/highMeaning.
-              strengths: [],
-              weaknesses: [],
-              sortOrder: order.get(e.dimension) ?? 99,
-            })),
-          });
-        }
-
-        // Penjelasan kelompok ikut disimpan supaya halaman hasil tidak perlu
-        // membaca berkas — sumbernya tetap papi-factors.txt.
-        if (groups.length > 0) {
-          const config = (def.config as Record<string, unknown> | null) ?? {};
-          await tx.testDefinition.update({
-            where: { id: def.id },
-            data: { config: { ...config, groups } },
-          });
-        }
+        // Keterangan faktor & kelompok TIDAK lagi ditulis di sini (1 November
+        // 2026): keduanya tafsir berversi, masuk lewat `npm run import:tafsir
+        // -- --kode PAPI --alasan "…"`, pembaca yang sama dengan layar.
       },
       { timeout: 120_000, maxWait: 30_000 },
     );
 
     console.log(`Berhasil import ${byItem.size} soal ke ${TEST_CODE} v${def.version}.`);
-    console.log(`Keterangan faktor: ${entries.length} dari ${FACTORS.length}. Kelompok: ${groups.length}.`);
+    console.log(
+      `Keterangan faktor di berkas: ${entries.length} dari ${FACTORS.length}, kelompok ${groups.length} — ` +
+        'masuk sebagai versi tafsir lewat: npm run import:tafsir -- --kode PAPI --alasan "…"',
+    );
     console.log(
       `Kemunculan tiap faktor: ${FACTORS.map((f) => `${f}=${factorCount[f]}`).join(' ')}` +
         ` (skor maksimal tiap faktor ${APPEARANCES_PER_FACTOR}).`,

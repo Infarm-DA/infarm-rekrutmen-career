@@ -170,7 +170,6 @@ async function main() {
   for (const [judul, perintah] of [
     ['norma DISC', `npx tsx prisma/import-disc-norms.ts ${alasan}`],
     ['soal DISC', 'npx tsx prisma/import-disc-items.ts'],
-    ['profil DISC', 'npx tsx prisma/import-disc-profiles.ts'],
     ['soal Belbin', 'npx tsx prisma/import-belbin.ts'],
     ['soal PAPI', 'npx tsx prisma/import-papi.ts'],
     ['norma PAPI', `npx tsx prisma/import-papi-norms.ts ${alasan}`],
@@ -179,6 +178,7 @@ async function main() {
     ['soal CFIT', 'npx tsx prisma/import-cfit.ts'],
     ['norma CFIT', `npx tsx prisma/import-cfit-norma.ts ${alasan}`],
     ['soal contoh CFIT', 'npx tsx prisma/import-cfit-contoh.ts'],
+    ['tafsir (5 tes)', `npx tsx prisma/import-tafsir.ts --kode SEMUA ${alasan}`],
     ['nyalakan Kraepelin kotak', 'npx tsx scripts/aktifkan-test.ts --kode KRAEPELIN_KOTAK'],
     ['nyalakan CFIT', 'npx tsx scripts/aktifkan-test.ts --kode CFIT'],
   ] as const) {

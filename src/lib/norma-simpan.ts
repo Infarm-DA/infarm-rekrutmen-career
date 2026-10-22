@@ -154,6 +154,8 @@ export type SimpanNorma = {
   hitungUlang?: boolean;
   source?: string;
   populationDesc?: string;
+  /** Penanda opsional "ditinjau psikolog" — keterangan, tidak mengunci apa pun. */
+  ditinjau?: { nama: string; pada: Date } | null;
 };
 
 export async function simpanVersiNorma(p: SimpanNorma): Promise<{ id: string; versi: number; baris: number }> {
@@ -220,6 +222,8 @@ export async function simpanVersiNorma(p: SimpanNorma): Promise<{ id: string; ve
           dibuatOlehId: p.olehId,
           dariVersiId: aktif?.id ?? null,
           sidik,
+          ditinjauPsikologNama: p.ditinjau?.nama ?? null,
+          ditinjauPsikologPada: p.ditinjau?.pada ?? null,
         },
       });
 
@@ -238,6 +242,7 @@ export async function simpanVersiNorma(p: SimpanNorma): Promise<{ id: string; ve
           alasan: p.alasan.trim(),
           hitungUlang: p.hitungUlang === true,
           sidik,
+          ditinjau: p.ditinjau ? { nama: p.ditinjau.nama, pada: p.ditinjau.pada.toISOString().slice(0, 10) } : null,
         },
         olehId: p.olehId,
       });
