@@ -7,17 +7,25 @@ import { namaUntukKandidat, punyaNamaKandidat } from '@/lib/nama-tes';
 import { bacaBagianCfit } from '@/lib/cfit';
 import { detikPengerjaanTes, menitPengerjaan, teksMenit } from '@/lib/lama-tes';
 import { KODE_CONTOH, KODE_CFIT_CONTOH } from '@/lib/simulasi-soal';
-import { lebarGambarCfit } from '@/lib/cfit-gambar';
 import { bacaTautanVideo } from '@/lib/video-tautan';
 import { bacaCatatan } from '@/lib/catatan-pengaturan';
 import { kodeNormaUntukDef, slugNorma } from '@/lib/norma';
+import { nilaiTakDitemukan } from '@/lib/norma-cakupan';
+import { toLookup } from '@/lib/scoring/norm-lookup';
+import { interpretasiKraepelin } from '@/lib/kraepelin-interpretasi';
+import { bacaKategoriCfit } from '@/lib/cfit-kategori';
 import {
-  butirGambarCfit,
+  butirDiscTanpaRumus,
+  butirNormaTakTerbaca,
+  butirTafsirKosong,
   butirTangan,
   butirTes,
   butirVideo,
+  polaDiscTanpaRumus,
+  tafsirKosong,
   videoKosong,
   type ButirKelengkapan,
+  type TafsirUntukKelengkapan,
 } from '@/lib/kelengkapan-psikotes';
 import { Kartu } from '../_ui/Kartu';
 import { Lencana } from '../_ui/Lencana';
@@ -61,9 +69,19 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
         orderBy: [{ code: 'asc' }, { version: 'desc' }],
         include: {
           _count: { select: { bands: true, results: true } },
-          bands: { select: { bandType: true, description: true } },
+          // Lengkap, bukan cuma jenis & deskripsi: panel Kelengkapan menjalankan
+          // pencari aplikasi (`toLookup`) atas norma aktif.
+          bands: {
+            select: {
+              id: true, bandType: true, basis: true, dimension: true, scoreSet: true, rawMin: true, rawMax: true,
+              category: true, label: true, description: true, normedScore: true, percentile: true,
+            },
+          },
         },
       },
+      profileRules: { select: { ruleNumber: true, expression: true } },
+      profiles: { select: { profileNumber: true, personality: true, description: true } },
+      dimensions: { select: { dimension: true, name: true, description: true, strengths: true, weaknesses: true } },
     },
   });
   const tests = semua
@@ -71,9 +89,22 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
     .sort((a, b) => urutTes(a.code) - urutTes(b.code) || a.code.localeCompare(b.code));
   const contohCfit = semua.find((t) => t.code === KODE_CFIT_CONTOH)?._count.items ?? 0;
 
-  const [tautan, lebar, catatan, dibukaPerTes] = await Promise.all([
+  const [tautan, dimensiSoal, catatan, dibukaPerTes] = await Promise.all([
     bacaTautanVideo(),
-    tests.some((t) => t.scoringMethod === 'CFIT_IQ') ? lebarGambarCfit() : Promise.resolve([]),
+    // Dimensi yang muncul di bank soal PAPI & Belbin — tiap satunya harus
+    // punya rujukan kalimat (nama faktor, kelebihan/kekurangan peran).
+    Promise.all(
+      tests
+        .filter((t) => DIMENSI_WAJIB[t.code])
+        .map(async (t) => {
+          const baris = await prisma.testItemOption.findMany({
+            where: { testItem: { testDefinitionId: t.id } },
+            distinct: ['dimension'],
+            select: { dimension: true },
+          });
+          return [t.id, baris.map((b) => b.dimension)] as const;
+        }),
+    ).then((x) => new Map(x)),
     bacaCatatan(['TES_AKTIF']),
     // Lowongan masih dibuka yang paketnya memuat tiap tes — disebut saat
     // mematikannya (H7b, P3).
@@ -96,9 +127,21 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
       kategori: kategori.length,
       kategoriTanpaDeskripsi: kategori.filter((b) => !b.description?.trim()).length,
     });
-    if (t.scoringMethod === 'CFIT_IQ') {
-      const g = butirGambarCfit(t.code, lebar);
-      if (g) butir.push(g);
+    // Norma aktif harus terbaca pencari aplikasi — pemeriksa yang sama dengan
+    // `cek:norma`/`periksa:norma`. Sel kosong DISC memang tanpa baris.
+    for (const n of aktif) {
+      const { salah } = nilaiTakDitemukan(toLookup(n), n.bands, t.code === 'DISC');
+      const b = butirNormaTakTerbaca(t.code, t.name, salah);
+      if (b) butir.push(b);
+    }
+    const bTafsir = butirTafsirKosong(t.code, t.name, tafsirKosong(bahanTafsir(t, aktif, dimensiSoal.get(t.id))));
+    if (bTafsir) butir.push(bTafsir);
+    if (t.code === 'DISC' && t.profileRules.length > 0) {
+      const pola = polaDiscTanpaRumus(
+        t.profileRules.map((r) => ({ signs: ((r.expression as { signs?: Record<string, string> } | null)?.signs ?? {}) })),
+      );
+      const b = butirDiscTanpaRumus(t.code, t.name, pola);
+      if (b) butir.push(b);
     }
     butir.push(...tangan.filter((b) => b.kode === t.code));
     perKode.set(t.code, butir);
@@ -347,6 +390,42 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
       </Rincian>
     </div>
   );
+}
+
+/** Isian rujukan yang wajib ada per dimensi — test lain tidak memakai `dimension_references`. */
+const DIMENSI_WAJIB: Record<string, ('nama' | 'keterangan' | 'kekuatan' | 'kelemahan')[]> = {
+  PAPI: ['nama', 'keterangan'],
+  BELBIN: ['nama', 'kekuatan', 'kelemahan'],
+};
+
+/**
+ * Bahan `tafsirKosong()` untuk satu test, dari data yang sudah dimuat. Tiap
+ * test hanya memeriksa tempat kalimat yang memang dipakai layarnya.
+ */
+function bahanTafsir(
+  t: {
+    code: string;
+    scoringMethod: string;
+    profileRules: { ruleNumber: number }[];
+    profiles: { profileNumber: number; personality: string; description: string | null }[];
+    dimensions: { dimension: string; name: string; description: string | null; strengths: string[]; weaknesses: string[] }[];
+  },
+  aktif: { bands: { label: string | null; normedScore: number | null }[] }[],
+  soal: readonly string[] | undefined,
+): TafsirUntukKelengkapan {
+  const wajib = DIMENSI_WAJIB[t.code];
+  if (wajib) return { dimensi: { soal: soal ?? [], rujukan: t.dimensions, wajib } };
+  if (t.code === 'DISC') return { profil: { rumus: t.profileRules.map((r) => r.ruleNumber), rujukan: t.profiles } };
+  if (t.scoringMethod === 'KRAEPELIN_GRID_ACCURACY' && aktif.length > 0) {
+    // Skala tertinggi dibaca dari norma aktif, bukan ditulis 7.
+    const maks = Math.max(0, ...aktif.flatMap((n) => n.bands.map((b) => b.normedScore ?? 0)));
+    return { kombinasi: { maks, ada: (k, c) => Boolean(interpretasiKraepelin(k, c)?.judul.trim()) } };
+  }
+  if (t.scoringMethod === 'CFIT_IQ' && aktif.length > 0) {
+    const hasil = aktif.flatMap((n) => n.bands.map((b) => ({ iq: b.normedScore, iqTeks: b.normedScore === null ? b.label : null })));
+    return { kategoriIq: { hasil, ada: (h) => Boolean(bacaKategoriCfit(h)?.kategori) } };
+  }
+  return {};
 }
 
 function bentukKraepelin(metode: string): string {

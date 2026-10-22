@@ -32,44 +32,8 @@ export function bandNormaBerkas(kode: KodeNorma): BandLookup[] {
   }));
 }
 
-/**
- * Nilai yang punya baris tapi TIDAK ditemukan pencari aplikasi (atau ditemukan
- * di baris lain). Diperiksa setiap bilangan bulat dari batas bawah sampai batas
- * atas tiap dimensi. `bolehBerlubang` hanya untuk DISC: sel kosongnya memang
- * tidak punya baris dan tidak boleh diisi.
- */
-export function nilaiTakDitemukan(
-  lookup: NormLookup,
-  bands: Pick<BandLookup, 'id' | 'bandType' | 'dimension' | 'scoreSet' | 'rawMin' | 'rawMax'>[],
-  bolehBerlubang: boolean,
-): { diperiksa: number; salah: string[] } {
-  const kelompok = new Map<string, typeof bands>();
-  for (const b of bands) {
-    const k = `${b.dimension}|${b.scoreSet}`;
-    kelompok.set(k, [...(kelompok.get(k) ?? []), b]);
-  }
-  const salah: string[] = [];
-  let diperiksa = 0;
-  for (const [k, milik] of kelompok) {
-    const [dimensi, set] = k.split('|');
-    const lo = Math.min(...milik.map((b) => b.rawMin));
-    const hi = Math.max(...milik.map((b) => b.rawMax));
-    for (let v = lo; v <= hi; v++) {
-      const pemilik = milik.find((b) => v >= b.rawMin && v <= b.rawMax);
-      if (!pemilik) {
-        if (!bolehBerlubang) salah.push(`${k}@${v} tanpa baris`);
-        continue;
-      }
-      const hit =
-        pemilik.bandType === 'CATEGORY'
-          ? lookup.resolveCategory(dimensi, set, v, 'RAW')
-          : lookup.resolveScale(dimensi, set, v);
-      diperiksa++;
-      if (hit?.id !== pemilik.id) salah.push(`${k}@${v}`);
-    }
-  }
-  return { diperiksa, salah };
-}
+/** Pindah ke `src/lib/norma-cakupan.ts` (22 Okt 2026) supaya panel Kelengkapan memakai pemeriksa yang sama. */
+export { nilaiTakDitemukan } from '../src/lib/norma-cakupan';
 
 export function normaBerkas(kode: KodeNorma): NormLookup {
   const spek = SPEK_NORMA[kode];

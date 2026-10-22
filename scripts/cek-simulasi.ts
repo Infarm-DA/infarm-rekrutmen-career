@@ -34,11 +34,20 @@ import {
 } from '../src/lib/simulasi-soal';
 import { periksaNyalakan, tolakUbahAktif } from '../src/lib/tes-aktif';
 import {
-  butirGambarCfit,
+  butirDiscTanpaRumus,
+  butirNormaTakTerbaca,
+  butirTafsirKosong,
   butirTangan,
   butirTes,
   LEBAR_MIN_GAMBAR_CFIT,
+  polaDiscTanpaRumus,
+  tafsirKosong,
 } from '../src/lib/kelengkapan-psikotes';
+import { nilaiTakDitemukan } from '../src/lib/norma-cakupan';
+import { toLookup } from '../src/lib/scoring/norm-lookup';
+import { interpretasiKraepelin } from '../src/lib/kraepelin-interpretasi';
+import { bacaKategoriCfit } from '../src/lib/cfit-kategori';
+import { bandNormaBerkas, normaBerkas } from './_norma-berkas';
 
 let lolos = 0;
 let gagal = 0;
@@ -256,20 +265,55 @@ console.log('\nKelengkapan: dihitung dari data, bukan dikarang (Tahap H4)\n');
       ?.ringkas === '3 deskripsi kosong',
   );
 
-  benar('sasaran lebar gambar 1.500 piksel', LEBAR_MIN_GAMBAR_CFIT === 1500);
-  const kecil = butirGambarCfit('CFIT', Array(50).fill(740));
-  benar('gambar 740 piksel → perlu dipindai ulang', kecil?.ringkas === 'gambar perlu dipindai ulang');
-  benar('angka lebarnya dari berkas, disebut apa adanya', Boolean(kecil?.teks.includes('740')));
-  benar('semua cukup lebar → tanpa butir', butirGambarCfit('CFIT', Array(50).fill(1600)) === null);
-  benar(
-    'tak terbaca → disebut tak terbaca, bukan ditebak',
-    butirGambarCfit('CFIT', Array(50).fill(null))?.ringkas === 'lebar gambar tidak terbaca',
-  );
+  benar('sasaran lebar gambar 1.500 piksel (penanda Bank soal; bukan butir panel sejak K-P1)', LEBAR_MIN_GAMBAR_CFIT === 1500);
+  const isiPanel = readFileSync('src/app/hrd/tes/IsiTes.tsx', 'utf8');
+  benar('K-P1: lebar gambar CFIT tidak lagi dibaca panel', !isiPanel.includes('lebarGambarCfit') && !isiPanel.includes('butirGambarCfit'));
 
   const tangan = butirTangan();
-  benar('berkas tulis tangan terbaca, semuanya bertanda TANGAN', tangan.length > 0 && tangan.every((b) => b.asal === 'TANGAN'));
+  benar('berkas tulis tangan terbaca, semuanya bertanda TANGAN', tangan.every((b) => b.asal === 'TANGAN'));
+  benar('K-P2: tidak ada butir tulis tangan Kraepelin', !tangan.some((b) => b.kode === 'KRAEPELIN_KOTAK'));
+  benar('butir DISC "dua kombinasi" kini dihitung, bukan tulis tangan', !tangan.some((b) => b.kode === 'DISC'));
   benar('butir tulis tangan yang bentuknya keliru dibuang', butirTangan({ butir: [{ kode: 'X' }, 5] }).length === 0);
   benar('berkas tanpa daftar → kosong, bukan error', butirTangan({}).length === 0);
+}
+
+console.log('\nKelengkapan: norma tak terbaca, kalimat tafsir kosong, DISC tanpa rumus (22 Okt 2026)\n');
+{
+  benar('norma terbaca seluruhnya → tanpa butir', butirNormaTakTerbaca('PAPI', 'Tes PAPI', []) === null);
+  const tak = butirNormaTakTerbaca('PAPI', 'Tes PAPI', ['A|MAIN@0', 'A|MAIN@1']);
+  benar('nilai tak terbaca → butir menyebut jumlah & contohnya', tak?.ringkas === 'norma tidak terbaca' && Boolean(tak?.teks.includes('2 nilai')));
+
+  // Pemeriksa yang dipakai panel = pemeriksa cek:norma; norma berkas keempatnya bersih.
+  for (const kode of ['PAPI', 'DISC', 'KRAEPELIN', 'CFIT'] as const) {
+    benar(`norma berkas ${kode} terbaca seluruhnya`, nilaiTakDitemukan(normaBerkas(kode), bandNormaBerkas(kode), kode === 'DISC').salah.length === 0);
+  }
+  // Bentuk kerusakan 11 Agustus–22 Oktober 2026: pencari yang menolak baris tanpa kategori.
+  const papi = bandNormaBerkas('PAPI');
+  const asli = toLookup({ id: 'x', code: 'x', name: 'x', version: 1, bands: papi });
+  const pencariLama = { ...asli, resolveCategory: (...a: Parameters<typeof asli.resolveCategory>) => { const r = asli.resolveCategory(...a); return r?.category ? r : null; } };
+  benar(
+    'pencari yang menolak baris tanpa kategori (bug PAPI lama) tertangkap',
+    nilaiTakDitemukan(pencariLama, papi, false).salah.length === 200,
+  );
+
+  const rujukan = (d: string, isi = true) => ({ dimension: d, name: isi ? d : '', description: isi ? 'ada' : null, strengths: isi ? ['a'] : [], weaknesses: isi ? ['b'] : [] });
+  benar('PAPI lengkap → tanpa masalah', tafsirKosong({ dimensi: { soal: ['A', 'N'], rujukan: [rujukan('A'), rujukan('N')], wajib: ['nama', 'keterangan'] } }).length === 0);
+  benar('dimensi bank soal tanpa rujukan tertangkap', tafsirKosong({ dimensi: { soal: ['A', 'N'], rujukan: [rujukan('A')], wajib: ['nama'] } })[0]?.includes('(N)') === true);
+  benar('Belbin tanpa kekurangan tertangkap', tafsirKosong({ dimensi: { soal: ['PL'], rujukan: [{ ...rujukan('PL'), weaknesses: [] }], wajib: ['kekuatan', 'kelemahan'] } }).some((m) => m.includes('kekurangan')));
+  benar('rumus DISC tanpa profil tertangkap', tafsirKosong({ profil: { rumus: [1, 2], rujukan: [{ profileNumber: 1, personality: 'X', description: 'Y' }] } })[0]?.includes('No 2') === true);
+  benar('profil tanpa deskripsi tertangkap', tafsirKosong({ profil: { rumus: [1], rujukan: [{ profileNumber: 1, personality: 'X', description: '' }] } }).length === 1);
+  benar('Kraepelin 49 kombinasi berkas lengkap', tafsirKosong({ kombinasi: { maks: 7, ada: (k, c) => Boolean(interpretasiKraepelin(k, c)?.judul.trim()) } }).length === 0);
+  benar('kombinasi yang hilang tertangkap', tafsirKosong({ kombinasi: { maks: 7, ada: (k, c) => !(k === 3 && c === 5) } })[0]?.includes('3×5') === true);
+  const iqBerkas = bandNormaBerkas('CFIT').map((b) => ({ iq: b.normedScore, iqTeks: b.normedScore === null ? b.label : null }));
+  benar('setiap hasil tabel IQ berkas punya kategori', tafsirKosong({ kategoriIq: { hasil: iqBerkas, ada: (h) => Boolean(bacaKategoriCfit(h)?.kategori) } }).length === 0);
+  benar('butir tafsir kosong hanya kalau ada masalah', butirTafsirKosong('PAPI', 'Tes PAPI', []) === null && butirTafsirKosong('PAPI', 'Tes PAPI', ['x'])?.ringkas === 'kalimat tafsir kosong');
+
+  const aturan = JSON.parse(readFileSync('prisma/data/disc-profile-rules.json', 'utf8')).rules as { signs: Record<string, string> }[];
+  const pola = polaDiscTanpaRumus(aturan);
+  benar('40 rumus HRD: tepat dua pola tanpa rumus (audit 22 Okt: terbukti bisa terjadi)', pola.length === 2 && pola.includes('D+ I+ S+ C+') && pola.includes('D− I− S− C−'));
+  benar('butir DISC menyebut jumlahnya', butirDiscTanpaRumus('DISC', 'Tes DISC', pola)?.ringkas === '2 kombinasi belum ada aturannya');
+  const lengkap = [...aturan, { signs: { D: '>0', I: '>0', S: '>0', C: '>0' } }, { signs: { D: '<=0', I: '<=0', S: '<=0', C: '<=0' } }];
+  benar('kalau psikolog melengkapi kedua pola → butirnya hilang sendiri', butirDiscTanpaRumus('DISC', 'Tes DISC', polaDiscTanpaRumus(lengkap)) === null);
 }
 
 console.log('\nPenghapusan otomatis simulasi (24 jam setelah terakhir dipakai):');

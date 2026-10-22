@@ -11,11 +11,17 @@ import { LEBAR_MIN_GANTI } from './cfit-gambar-aturan';
  * DUA asal, dan layar membedakannya:
  *
  * - **Dihitung** dari data — bank soal kosong, engine belum ada, norma tanpa
- *   versi aktif, rentang kategori tanpa deskripsi, tautan YouTube kosong, lebar
- *   gambar CFIT. Berubah sendiri begitu datanya berubah.
+ *   versi aktif, rentang kategori tanpa deskripsi, tautan YouTube kosong, dan
+ *   sejak 22 Oktober 2026: norma aktif yang tidak terbaca pencari, kalimat
+ *   tafsir yang kosong, dan kombinasi tanda DISC tanpa rumus. Berubah sendiri
+ *   begitu datanya berubah.
  * - **Dicatat tangan** di `prisma/data/kelengkapan-psikotes.json` — yang tidak
- *   bisa dibaca dari database ("soal Kraepelin bukan lembar resmi"). Diambil
- *   dari README "Belum dikerjakan"; tidak ada butir yang dikarang di sini.
+ *   bisa dibaca dari database. Diambil dari README "Belum dikerjakan"; tidak
+ *   ada butir yang dikarang di sini. Sejak 22 Oktober 2026 kosong.
+ *
+ * Lebar gambar CFIT TIDAK lagi jadi butir (keputusan HRD K-P1, 22 Oktober
+ * 2026): pindaian ulang tidak sedang ditunggu dari siapa pun. Penandanya tetap
+ * ada di halaman Bank soal CFIT (amber di bawah 1.500 px).
  *
  * Yang SENGAJA tidak dihitung:
  * - "Tidak ada tabel norma sama sekali": Belbin (ipsatif) dan Kraepelin bentuk
@@ -103,34 +109,121 @@ export function butirVideo(kosong: readonly KunciVideo[]): ButirKelengkapan | nu
 }
 
 /**
- * Gambar soal CFIT yang lebarnya di bawah sasaran. `lebar` urut nomor soal;
- * `null` = berkasnya tidak terbaca. Angkanya dibaca dari berkas, bukan ditulis.
+ * Norma aktif yang nilainya TIDAK ditemukan pencari aplikasi (`toLookup`).
+ * `salah` dari `nilaiTakDitemukan()` (`norma-cakupan.ts`) — pemeriksa yang sama
+ * dengan `cek:norma` dan `periksa:norma`. Tafsir PAPI hilang 11 Agustus–22 Oktober
+ * 2026 justru karena baris yang ada tidak terbaca pencarinya.
  */
-export function butirGambarCfit(kode: string, lebar: readonly (number | null)[]): ButirKelengkapan | null {
-  if (lebar.length === 0) return null;
-  const terbaca = lebar.filter((x): x is number => x !== null);
-  const takTerbaca = lebar.length - terbaca.length;
-  const kecil = terbaca.filter((x) => x < LEBAR_MIN_GAMBAR_CFIT);
-  if (takTerbaca === lebar.length) {
-    return {
-      kode,
-      teks: `Lebar gambar soal CFIT tidak terbaca (${lebar.length} berkas).`,
-      ringkas: 'lebar gambar tidak terbaca',
-      asal: 'HITUNG',
-    };
-  }
-  if (kecil.length === 0 && takTerbaca === 0) return null;
-  const bagian: string[] = [];
-  if (kecil.length > 0) {
-    bagian.push(
-      `${kecil.length} dari ${lebar.length} gambar soal CFIT di bawah ${LEBAR_MIN_GAMBAR_CFIT.toLocaleString('id-ID')} piksel (terlebar ${Math.max(...kecil)} piksel) — menunggu pindaian ulang`,
-    );
-  }
-  if (takTerbaca > 0) bagian.push(`${takTerbaca} berkas tidak terbaca`);
+export function butirNormaTakTerbaca(kode: string, nama: string, salah: readonly string[]): ButirKelengkapan | null {
+  if (salah.length === 0) return null;
   return {
     kode,
-    teks: `${bagian.join('; ')}.`,
-    ringkas: kecil.length > 0 ? 'gambar perlu dipindai ulang' : 'ada gambar tak terbaca',
+    teks: `${nama}: ${salah.length} nilai di norma aktif tidak ditemukan pencari aplikasi (mis. ${salah.slice(0, 3).join(', ')}) — hasilnya tampil tanpa skor standar atau tanpa kalimat.`,
+    ringkas: 'norma tidak terbaca',
+    asal: 'HITUNG',
+  };
+}
+
+/** Bahan pemeriksa "kalimat tafsir kosong" — tiap bagian hanya diisi untuk test yang memakainya. */
+export type TafsirUntukKelengkapan = {
+  /**
+   * PAPI & Belbin: dimensi yang muncul di bank soal, dan rujukan kalimatnya
+   * (`dimension_references`). `wajib` = isian yang harus ada per dimensi.
+   */
+  dimensi?: {
+    soal: readonly string[];
+    rujukan: readonly { dimension: string; name: string; description: string | null; strengths: readonly string[]; weaknesses: readonly string[] }[];
+    wajib: readonly ('nama' | 'keterangan' | 'kekuatan' | 'kelemahan')[];
+  };
+  /** DISC: nomor rumus profil dan isi profilnya. */
+  profil?: {
+    rumus: readonly number[];
+    rujukan: readonly { profileNumber: number; personality: string; description: string | null }[];
+  };
+  /** Kraepelin kotak: skala 1..maks, setiap pasangan harus punya interpretasi. */
+  kombinasi?: { maks: number; ada: (ketelitian: number, kecepatan: number) => boolean };
+  /** CFIT: tiap hasil yang bisa keluar dari norma aktif harus jatuh ke satu kategori. */
+  kategoriIq?: { hasil: readonly { iq: number | null; iqTeks: string | null }[]; ada: (h: { iq: number | null; iqTeks: string | null }) => boolean };
+};
+
+/**
+ * Tempat kalimat tafsir yang kosong atau tak bisa ditemukan — dihitung, tidak
+ * ditulis tangan. Mengembalikan daftar masalah yang bisa dibaca orang; daftar
+ * kosong = lengkap. Rentang kategori norma tanpa deskripsi tetap di
+ * `butirTes()` (sudah ada sejak H4).
+ */
+export function tafsirKosong(t: TafsirUntukKelengkapan): string[] {
+  const masalah: string[] = [];
+  if (t.dimensi) {
+    const peta = new Map(t.dimensi.rujukan.map((r) => [r.dimension, r]));
+    const tanpa = [...new Set(t.dimensi.soal)].filter((d) => !peta.has(d));
+    if (tanpa.length > 0) masalah.push(`${tanpa.length} dimensi tanpa keterangan (${tanpa.join(', ')})`);
+    const isian = { nama: 'nama', keterangan: 'keterangan', kekuatan: 'kelebihan', kelemahan: 'kekurangan' } as const;
+    for (const w of t.dimensi.wajib) {
+      const kosong = t.dimensi.rujukan.filter((r) =>
+        w === 'nama' ? !r.name.trim() : w === 'keterangan' ? !r.description?.trim() : (w === 'kekuatan' ? r.strengths : r.weaknesses).length === 0,
+      );
+      if (kosong.length > 0) masalah.push(`${kosong.length} dimensi tanpa ${isian[w]} (${kosong.map((r) => r.dimension).join(', ')})`);
+    }
+  }
+  if (t.profil) {
+    const peta = new Map(t.profil.rujukan.map((p) => [p.profileNumber, p]));
+    const tanpa = t.profil.rumus.filter((n) => !peta.has(n));
+    if (tanpa.length > 0) masalah.push(`${tanpa.length} rumus profil tanpa isi profil (No ${tanpa.join(', ')})`);
+    const kosong = t.profil.rujukan.filter((p) => !p.personality.trim() || !p.description?.trim());
+    if (kosong.length > 0) masalah.push(`${kosong.length} profil tanpa kepribadian/deskripsi (No ${kosong.map((p) => p.profileNumber).join(', ')})`);
+  }
+  if (t.kombinasi) {
+    const tanpa: string[] = [];
+    for (let k = 1; k <= t.kombinasi.maks; k++)
+      for (let c = 1; c <= t.kombinasi.maks; c++) if (!t.kombinasi.ada(k, c)) tanpa.push(`${k}×${c}`);
+    if (tanpa.length > 0) masalah.push(`${tanpa.length} kombinasi Ketelitian×Kecepatan tanpa interpretasi (${tanpa.slice(0, 5).join(', ')})`);
+  }
+  if (t.kategoriIq) {
+    const tanpa = t.kategoriIq.hasil.filter((h) => !t.kategoriIq!.ada(h));
+    if (tanpa.length > 0) masalah.push(`${tanpa.length} hasil IQ tanpa kategori (${tanpa.slice(0, 3).map((h) => h.iqTeks ?? h.iq).join(', ')})`);
+  }
+  return masalah;
+}
+
+export function butirTafsirKosong(kode: string, nama: string, masalah: readonly string[]): ButirKelengkapan | null {
+  if (masalah.length === 0) return null;
+  return {
+    kode,
+    teks: `${nama}: kalimat tafsir belum lengkap — ${masalah.join('; ')}. Hasilnya tampil tanpa kalimat di tempat itu.`,
+    ringkas: 'kalimat tafsir kosong',
+    asal: 'HITUNG',
+  };
+}
+
+const DIMENSI_DISC = ['D', 'I', 'S', 'C'] as const;
+
+/**
+ * Pola tanda DISC (16 kemungkinan, "> 0" / "≤ 0" per dimensi) yang TIDAK
+ * dicakup satu pun rumus profil. Audit 22 Oktober 2026 membuktikan dua pola
+ * (`++++`, `−−−−`) bisa dicapai jawaban sungguhan di ketiga Line — jadi ini
+ * dihitung dari rumus di database, bukan dicatat tangan.
+ *
+ * Hanya TANDA yang diperiksa. Syarat urutan di dalam satu pola (mis. `I ≥ D`)
+ * terbukti menutup semua kemungkinan untuk 40 rumus HRD (enumerasi audit),
+ * tapi tidak diperiksa di sini.
+ */
+export function polaDiscTanpaRumus(rumus: readonly { signs: Readonly<Record<string, string>> }[]): string[] {
+  const hasil: string[] = [];
+  for (let m = 0; m < 16; m++) {
+    const tanda = DIMENSI_DISC.map((_, i) => ((m >> (3 - i)) & 1 ? '>0' : '<=0'));
+    const tercakup = rumus.some((r) => DIMENSI_DISC.every((d, i) => r.signs[d] === tanda[i]));
+    if (!tercakup) hasil.push(DIMENSI_DISC.map((d, i) => `${d}${tanda[i] === '>0' ? '+' : '−'}`).join(' '));
+  }
+  return hasil;
+}
+
+export function butirDiscTanpaRumus(kode: string, nama: string, pola: readonly string[]): ButirKelengkapan | null {
+  if (pola.length === 0) return null;
+  return {
+    kode,
+    teks: `${nama}: ${pola.length} kombinasi tanda belum punya rumus profil (${pola.join(' · ')}) — Line yang jatuh ke sana tampil tanpa profil dan diberi peringatan "perlu penilaian psikolog".`,
+    ringkas: `${pola.length} kombinasi belum ada aturannya`,
     asal: 'HITUNG',
   };
 }

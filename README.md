@@ -807,21 +807,30 @@ keamanan dan hal yang tidak bisa diperbaiki lewat kode ada di
 [docs/acuan-teknis.md](docs/acuan-teknis.md) Bagian B.
 
 Menunggu angka atau teks dari HRD/psikolog — program tidak mengarangnya. Yang
-tidak bisa dihitung dari database juga dicatat di
-`prisma/data/kelengkapan-psikotes.json`, yang ditampilkan di panel Kelengkapan
-Psikotes → Tes; perbarui keduanya bersamaan:
+bisa dihitung dari database tampil sendiri di panel Kelengkapan Psikotes → Tes;
+yang tidak bisa dihitung dicatat tangan di `prisma/data/kelengkapan-psikotes.json`
+(kosong sejak 22 Oktober 2026):
 
-- **DISC** — aturan untuk dua kombinasi tanda yang belum tercakup 40 rumus.
+- **DISC** — aturan untuk dua kombinasi tanda yang belum tercakup 40 rumus
+  (`++++` dan `−−−−`). **Terbukti bisa terjadi** di ketiga Line — lihat
+  `docs/audit-psikotes-2026-10-22.md` bagian 4. Di panel Kelengkapan sebagai
+  butir **dihitung**, dan hilang sendiri begitu rumusnya ada.
 - **Durasi** DISC/Belbin/PAPI (15 / 15 / 25 menit) masih asumsi; HRD memutuskan
   dibiarkan seperti ini dulu (11 Agustus 2026). Durasi Kraepelin dan CFIT
   **sudah** ditetapkan HRD dan bukan asumsi.
-- **Kraepelin** — 130 soal yang asli. Yang dipakai sekarang masih angka acak
-  berbenih tetap, bukan lembar resmi Infarm. Begitu lembar aslinya ada,
-  keputusan "acak per kandidat atau pakai lembar asli" harus diambil ulang.
+
+Keadaan yang diketahui, TIDAK sedang ditunggu (keputusan HRD K-P1/K-P2, 22
+Oktober 2026 — tidak tampil di panel Kelengkapan):
+
+- **Kraepelin** — 130 soal yang dipakai masih angka acak berbenih tetap, bukan
+  lembar resmi Infarm. Kalau suatu saat lembar aslinya ada, keputusan "acak per
+  kandidat atau pakai lembar asli" harus diambil ulang.
 - **Kraepelin** — tabel norma Kecepatan & Ketelitian belum dicocokkan ulang ke
   aturan kotak v2 (14 September 2026). Kalau v2 dinilai lebih mudah atau sulit
   dari lembar yang dipakai saat normanya disusun, yang perlu ditinjau normanya
   — bukan kodenya.
+- **CFIT** — gambar soal 740 px (di bawah 1.500 px). Ada **Perbesar gambar**;
+  penandanya tetap di halaman Bank soal CFIT.
 
 Sudah dijawab HRD 11 Agustus 2026, tidak perlu ditanyakan lagi:
 

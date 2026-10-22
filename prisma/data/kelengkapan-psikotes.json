@@ -1,20 +1,4 @@
 {
-  "_catatan": "DITULIS TANGAN — bukan hitungan aplikasi. Hal yang masih menunggu jawaban HRD/psikolog dan tidak bisa dihitung dari database; ditampilkan di panel Kelengkapan Psikotes → Tes, ditandai 'dicatat tangan'. Sumbernya README 'Belum dikerjakan'. Hapus butirnya saat sudah dijawab, lalu deploy. 'kode' = TestDefinition.code yang bersangkutan. Jangan menambah butir yang tidak tercatat di dokumen HRD/psikolog.",
-  "butir": [
-    {
-      "kode": "DISC",
-      "teks": "DISC: aturan untuk dua kombinasi tanda yang belum tercakup 40 rumus profil.",
-      "ringkas": "2 kombinasi belum ada aturannya"
-    },
-    {
-      "kode": "KRAEPELIN_KOTAK",
-      "teks": "Kraepelin: 130 soal masih kotak angka acak berbenih, bukan lembar resmi Infarm.",
-      "ringkas": "soal belum dari lembar resmi"
-    },
-    {
-      "kode": "KRAEPELIN_KOTAK",
-      "teks": "Kraepelin: norma Kecepatan & Ketelitian belum ditinjau untuk aturan kotak v2 (14 September 2026).",
-      "ringkas": "norma v2 belum ditinjau"
-    }
-  ]
+  "_catatan": "DITULIS TANGAN — bukan hitungan aplikasi. Hal yang masih menunggu jawaban HRD/psikolog dan tidak bisa dihitung dari database; ditampilkan di panel Kelengkapan Psikotes → Tes, ditandai 'dicatat tangan'. Sumbernya README 'Belum dikerjakan'. Hapus butirnya saat sudah dijawab, lalu deploy. 'kode' = TestDefinition.code yang bersangkutan. Jangan menambah butir yang tidak tercatat di dokumen HRD/psikolog. Kosong sejak 22 Oktober 2026: dua butir Kraepelin dibuang (keputusan HRD K-P2), butir DISC 'dua kombinasi tanda' kini DIHITUNG dari rumus di database (polaDiscTanpaRumus).",
+  "butir": []
 }

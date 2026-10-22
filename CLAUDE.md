@@ -5734,26 +5734,43 @@ dikirim tidak berubah.
 
 | Asal | Butir |
 |---|---|
-| dihitung | bank soal kosong · engine belum ada · ada norma tapi tak satu pun aktif · rentang kategori norma aktif tanpa deskripsi · tautan YouTube kosong untuk tes aktif · gambar CFIT di bawah 1.500 px |
-| dicatat tangan | `prisma/data/kelengkapan-psikotes.json` — ditandai "dicatat tangan" di layar |
+| dihitung | bank soal kosong · engine belum ada · ada norma tapi tak satu pun aktif · rentang kategori norma aktif tanpa deskripsi · tautan YouTube kosong untuk tes aktif · **norma aktif tidak terbaca pencari** · **kalimat tafsir kosong** · **kombinasi tanda DISC tanpa rumus** (tiga yang terakhir sejak 22 Oktober 2026) |
+| dicatat tangan | `prisma/data/kelengkapan-psikotes.json` — ditandai "dicatat tangan" di layar; **kosong sejak 22 Oktober 2026** |
 
 Yang **sengaja tidak dihitung**: "tanpa tabel norma" (Belbin ipsatif dan Kraepelin
 kolom memang tanpa norma), "norma tanpa baris kategori" (DISC sengaja tanpa
 kategori), dan sel konversi DISC yang kosong (importer tidak membuat barisnya,
 jadi database tidak bisa membedakannya).
 
-Lebar gambar dibaca dari kepala JPEG (`ukuranJpeg()` / `lebarGambarCfit()` di
-`cfit-gambar.ts`, 256 KB pertama tiap berkas) — saat dibangun semuanya 740 px.
-Karena berkasnya di luar `public/`, **`/hrd/psikotes` disebut di
-`outputFileTracingIncludes`**; tanpa itu produksi membaca nol berkas dan panelnya
-berbunyi "tidak terbaca". **Sejak Tahap H6** lebarnya dibaca dari tabel
-`gambar_soal_cfit` untuk soal yang sudah dipindah; baris tracing itu dibuang di
-Deploy 2.
+**Tiga butir hitung baru (audit psikotes 22 Oktober 2026,
+`docs/audit-psikotes-2026-10-22.md`)** — tafsir PAPI kosong 11 Agustus–22
+Oktober tanpa satu pun tanda di panel ini:
+
+- **Norma tidak terbaca pencari** — `nilaiTakDitemukan()` atas norma aktif,
+  dengan `toLookup()` aplikasi. Fungsinya pindah dari `scripts/_norma-berkas.ts`
+  ke `src/lib/norma-cakupan.ts` (skrip mengekspornya kembali): satu pemeriksa
+  untuk `cek:norma`, `periksa:norma`, dan panel ini.
+- **Kalimat tafsir kosong** — `tafsirKosong()`: PAPI (setiap faktor di bank
+  soal punya nama & keterangan), Belbin (setiap peran punya nama, kelebihan,
+  kekurangan), DISC (setiap rumus punya profil; profil punya kepribadian &
+  deskripsi), Kraepelin kotak (setiap pasangan 1..maks skala norma aktif punya
+  interpretasi), CFIT (setiap hasil tabel IQ aktif jatuh ke satu kategori).
+- **Kombinasi DISC tanpa rumus** — `polaDiscTanpaRumus()` atas rumus di
+  database (hanya TANDA). Audit membuktikan `++++` dan `−−−−` **bisa terjadi**
+  di ketiga Line (enumerasi seluruh tally yang mungkin; simulasi: 14% jawaban
+  acak, 0,04–0,3% penjawab konsisten), jadi butirnya menunggu psikolog dan
+  hilang sendiri begitu kedua pola diberi rumus.
+
+**Lebar gambar CFIT BUKAN butir lagi** (keputusan HRD K-P1, 22 Oktober 2026);
+penanda amber di bawah 1.500 px tetap di halaman Bank soal CFIT, dan halaman Tes
+tidak lagi membaca lebar berkas. **Dua butir tulis tangan Kraepelin dibuang**
+(K-P2: soal acak berbenih, norma v2 belum ditinjau) — keduanya tetap tercatat di
+README "Belum dikerjakan" sebagai keadaan, bukan pekerjaan yang ditunggu.
 
 Berkas tulis tangan **hanya memuat yang tercatat di README "Belum dikerjakan"**
-(DISC dua kombinasi tanda; Kraepelin soal acak; norma Kraepelin v2 belum
-ditinjau). Hapus butirnya saat dijawab; jangan menambah butir karangan. "Durasi
-DISC/Belbin/PAPI masih asumsi" tidak dimasukkan — HRD memutuskan membiarkannya.
+dan yang tidak bisa dihitung. Hapus butirnya saat dijawab; jangan menambah butir
+karangan. "Durasi DISC/Belbin/PAPI masih asumsi" tidak dimasukkan — HRD
+memutuskan membiarkannya.
 
 #### Tab Video instruksi (`psikotes/IsiVideo.tsx` + `VideoManager.tsx`)
 
