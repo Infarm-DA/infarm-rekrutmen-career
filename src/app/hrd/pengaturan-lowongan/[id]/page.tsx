@@ -73,7 +73,7 @@ const ISI_RINCIAN = {
  * menggantikan jendela Rincian lama DAN tab Pemetaan lowongan.
  *
  * Alamatnya di bawah Pengaturan lowongan, jadi menu bilah atas tetap menyala
- * di sana. Alamat lama `/hrd/lowongan` dialihkan, tapi `/hrd/lowongan/[id]`
+ * di sana. Alamat lama `/hrd/lowongan` dialihkan permanen, tapi `/hrd/lowongan/[id]`
  * tidak pernah ada — tidak ada yang perlu dialihkan untuk halaman ini.
  */
 export default async function RincianLowonganPage({ params }: { params: { id: string } }) {

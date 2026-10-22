@@ -104,16 +104,22 @@ const nextConfig = {
    * digabung jadi Pengaturan lowongan dan Psikotes. Tautannya sudah tersimpan
    * di catatan orang, jadi alamatnya tetap bisa dibuka — dialihkan, bukan 404.
    *
-   * SENGAJA TIDAK PERMANEN (307). Pengalihan permanen disimpan peramban, dan
-   * tujuannya masih bisa bergeser selama isi halaman barunya dibangun (H2–H6).
-   * Query yang dibawa alamat lama ikut diteruskan oleh Next.
+   * PERMANEN (308) sejak 22 Oktober 2026, setelah isi H2–H6 final. Dulu 307
+   * karena tujuannya masih bisa bergeser. 308 DISIMPAN peramban: kalau suatu
+   * hari tujuannya harus berubah lagi, buat alamat baru — jangan menggeser
+   * baris ini, karena peramban yang sudah menyimpannya tidak akan bertanya.
+   *
+   * Query alamat lama ikut diteruskan Next, tapi `tab` milik TUJUAN yang
+   * menang (Next 14.2, `prepare-destination`): halaman lama tidak pernah
+   * memakai `?tab=`, jadi `?tab=` apa pun di alamat lama tetap mendarat di
+   * tab yang benar. `uji/alur/06-alamat.spec.ts` menguncinya.
    */
   async redirects() {
     return [
-      { source: '/hrd/lowongan', destination: '/hrd/pengaturan-lowongan?tab=lowongan', permanent: false },
-      { source: '/hrd/screening', destination: '/hrd/pengaturan-lowongan?tab=dokumen', permanent: false },
-      { source: '/hrd/tes', destination: '/hrd/psikotes?tab=tes', permanent: false },
-      { source: '/hrd/simulasi', destination: '/hrd/psikotes?tab=simulasi', permanent: false },
+      { source: '/hrd/lowongan', destination: '/hrd/pengaturan-lowongan?tab=lowongan', permanent: true },
+      { source: '/hrd/screening', destination: '/hrd/pengaturan-lowongan?tab=dokumen', permanent: true },
+      { source: '/hrd/tes', destination: '/hrd/psikotes?tab=tes', permanent: true },
+      { source: '/hrd/simulasi', destination: '/hrd/psikotes?tab=simulasi', permanent: true },
     ];
   },
 };

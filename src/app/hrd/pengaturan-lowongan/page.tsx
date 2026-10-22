@@ -20,8 +20,8 @@ type Tab = 'lowongan' | 'dokumen';
  * satu lowongan ada di `/hrd/pengaturan-lowongan/[id]` (Rincian lowongan),
  * yang menggantikan jendela Rincian lama dan tab Pemetaan lowongan.
  *
- * Alamat lama `/hrd/lowongan` dan `/hrd/screening` DIALIHKAN ke sini lewat
- * `next.config.mjs` — tautannya sudah tersimpan di catatan orang.
+ * Alamat lama `/hrd/lowongan` dan `/hrd/screening` DIALIHKAN PERMANEN (308)
+ * ke sini lewat `next.config.mjs` — tautannya sudah tersimpan di catatan orang.
  *
  * Tab tinggal di alamat (`?tab=`), dan nilai yang tidak dikenal jatuh ke tab
  * pertama, bukan halaman kosong.

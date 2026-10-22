@@ -31,8 +31,8 @@ type Tab = 'tes' | 'video' | 'simulasi';
  * pengamanannya; route-nya yang menolak. Setiap perubahan dicatat di
  * `catatan_pengaturan` beserta siapa dan kapan.
  *
- * Alamat lama `/hrd/tes` dan `/hrd/simulasi` dialihkan ke sini lewat
- * `next.config.mjs`.
+ * Alamat lama `/hrd/tes` dan `/hrd/simulasi` dialihkan permanen (308) ke sini
+ * lewat `next.config.mjs`.
  */
 export default async function PsikotesPage({ searchParams }: { searchParams: { tab?: string } }) {
   const user = await requireHrd();
