@@ -294,7 +294,7 @@ async function main() {
     });
     lapor(
       'info',
-      'sesi psikotes pada lowongan berprescreening tanpa keputusan "Lanjut" (bisa sah kalau prescreening dipasang SESUDAH link terbit)',
+      'sesi psikotes tanpa keputusan prescreening "Lanjut" — lowongan berprescreening, atau prescreening sudah dikirim lalu dilepas (P6, terlanjur sebelum 22 Okt 2026); bisa sah kalau prescreening dipasang SESUDAH link terbit',
       temuan.map(
         (a) =>
           `${depan(a.applicantName)} · ${lowonganPer.get(a.positionId!)?.name ?? '?'} · link ${a.testSession!.createdAt.toISOString().slice(0, 10)}`,

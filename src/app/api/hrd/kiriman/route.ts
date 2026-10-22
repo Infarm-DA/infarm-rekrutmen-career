@@ -40,12 +40,12 @@ import {
   bahanPesanWa,
   catatDisiapkanWa,
   catatWaDibuka,
+  halanganKirimAplikasi,
   halanganKirimWa,
   pesanWaUntuk,
   PrescreeningWaError,
   ringkasanPrescreeningWa,
 } from '@/lib/prescreening-wa';
-import { paketTahapLowongan } from '@/lib/screening-paket';
 
 export const dynamic = 'force-dynamic';
 
@@ -308,9 +308,7 @@ async function siapkan(
     let halangan: string | null = null;
     if (jenis === 'PRESCREENING') {
       if (l.testSessionId) halangan = 'Sudah punya link psikotes — prescreening tidak dikirim lagi.';
-      else if ((await paketTahapLowongan(l.positionId))?.modePrescreening === 'WHATSAPP') {
-        halangan = 'Lowongannya memakai prescreening lewat WhatsApp — kirim terpisah.';
-      }
+      else halangan = await halanganKirimAplikasi(l.id);
     }
     if (jenis === 'PRESCREENING_WA') {
       halangan = l.positionId ? await halanganKirimWa(l.id) : 'Belum terhubung ke lowongan.';
@@ -325,7 +323,9 @@ async function siapkan(
       } else {
         const t = await bacaTabSatuLamaran(l.id);
         if (t && !bolehKirimPsikotes(t.lamaran)) {
-          halangan = 'Prescreening/SoW-nya belum diputuskan lanjut.';
+          // SoW bukan syarat (sejak 20 Oktober 2026) — kalimatnya tidak boleh
+          // menyiratkan sebaliknya (T2.8, 22 Oktober 2026).
+          halangan = 'Keputusan prescreening-nya belum dicatat "Lanjut".';
         } else {
           // Tes mati di paket menolak link (H7b, P3) — disebut di sini, sebelum
           // tombolnya ditekan, dengan kalimat yang sama dengan penolakan server.
@@ -478,9 +478,9 @@ async function kirimSatu(
   if (b.jenis === 'PRESCREENING') {
     if (l.testSessionId) throw new KirimanError('Kandidat ini sudah punya link psikotes.');
     if (l.status !== 'LOLOS_CV') throw new KirimanError('Prescreening hanya dikirim ke kandidat di tahap Lolos CV.');
-    if ((await paketTahapLowongan(l.positionId))?.modePrescreening === 'WHATSAPP') {
-      throw new KirimanError('Lowongan ini memakai prescreening lewat WhatsApp, bukan tautan aplikasi.');
-    }
+    // Jejak menang atas mode lowongan (K3, 22 Oktober 2026 — temuan P2).
+    const halanganAplikasi = await halanganKirimAplikasi(l.id);
+    if (halanganAplikasi) throw new KirimanError(halanganAplikasi);
 
     const hasil = await terbitkanTautan({
       applicationId: l.id,

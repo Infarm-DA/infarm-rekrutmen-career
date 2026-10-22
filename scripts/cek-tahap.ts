@@ -25,6 +25,7 @@ import {
   keadaanMenungguHrd,
   urutanKeadaan,
   bolehKirimPsikotes,
+  modePrescreeningKandidat,
   tujuanSetelahLolosCv,
   perjalananLowongan,
   memakaiPrescreening,
@@ -1912,6 +1913,65 @@ console.log('\nPrescreening lewat WhatsApp (20 Oktober 2026, siang):');
     lam({ status: 'LOLOS_CV', paket: paket({ prescreening: false }) }),
     'PSIKOTES',
   );
+}
+
+console.log('\nJejak prescreening menentukan mode & gerbang (K3, 22 Oktober 2026 — P2, P6):');
+{
+  const dikirimWa = scr({ lewatWa: true });
+  const dikirimS = scr();
+  const tanpaPre = paket({ prescreening: false, modePrescreening: 'WHATSAPP' });
+  // P6: prescreening dilepas selagi menunggu jawaban → gerbang TETAP tertutup.
+  sesuai(
+    'P6: WA dikirim, prescreening dilepas, belum diputuskan → DITOLAK',
+    bolehKirimPsikotes({ paket: tanpaPre, prescreening: dikirimWa, formKandidat: null }),
+    false,
+  );
+  sesuai(
+    'P6: /s/ dikirim, prescreening dilepas, belum diputuskan → DITOLAK',
+    bolehKirimPsikotes({ paket: paket({ prescreening: false }), prescreening: dikirimS, formKandidat: null }),
+    false,
+  );
+  sesuai(
+    'P6: jejak + CADANGAN, prescreening dilepas → DITOLAK',
+    bolehKirimPsikotes({ paket: tanpaPre, prescreening: scr({ lewatWa: true, hasilTinjauan: 'CADANGAN' }), formKandidat: null }),
+    false,
+  );
+  sesuai(
+    'P6: jejak + LANJUT, prescreening dilepas → boleh',
+    bolehKirimPsikotes({ paket: tanpaPre, prescreening: scr({ lewatWa: true, hasilTinjauan: 'LANJUT' }), formKandidat: null }),
+    true,
+  );
+  sesuai(
+    'jejak belum diputuskan, lowongan belum dipetakan → DITOLAK',
+    bolehKirimPsikotes({ paket: null, prescreening: dikirimWa, formKandidat: null }),
+    false,
+  );
+  sesuai(
+    'tanpa jejak, lowongan belum dipetakan → boleh (seperti dulu)',
+    bolehKirimPsikotes({ paket: null, prescreening: null, formKandidat: null }),
+    true,
+  );
+  // Tab dan gerbang membaca hal yang sama: yang ditahan di Lolos CV tidak bisa dikirimi psikotes.
+  const l6 = lam({ status: 'LOLOS_CV', paket: tanpaPre, prescreening: dikirimWa });
+  sesuai('P6: tab Lolos CV DAN gerbang tertutup — sepakat', [tahapLamaran(l6, SEKARANG_S), bolehKirimPsikotes(l6)].join(), 'LOLOS_CV,false');
+
+  // P2: mode kandidat dibaca dari jejaknya.
+  sesuai(
+    'P2: jejak WA, lowongan kini mode aplikasi → WHATSAPP',
+    modePrescreeningKandidat({ paket: paket({ modePrescreening: 'APLIKASI' }), prescreening: dikirimWa }),
+    'WHATSAPP',
+  );
+  sesuai(
+    'jejak /s/, lowongan kini mode WA → APLIKASI',
+    modePrescreeningKandidat({ paket: paket({ modePrescreening: 'WHATSAPP' }), prescreening: dikirimS }),
+    'APLIKASI',
+  );
+  sesuai(
+    'tanpa jejak → mode lowongan',
+    modePrescreeningKandidat({ paket: paket({ modePrescreening: 'WHATSAPP' }), prescreening: null }),
+    'WHATSAPP',
+  );
+  sesuai('tanpa jejak, belum dipetakan → null', modePrescreeningKandidat({ paket: null, prescreening: null }), null);
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

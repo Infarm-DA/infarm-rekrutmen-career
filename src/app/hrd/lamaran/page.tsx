@@ -6,6 +6,7 @@ import { statusPengiriman } from '@/lib/mailer';
 import { formatDateTime } from '@/lib/labels';
 import {
   keadaanBaris,
+  modePrescreeningKandidat,
   tahapLamaran,
   KEADAAN_BERCHIP,
   TAB_BERCHIP,
@@ -866,7 +867,8 @@ export default async function LamaranPage({
     tabSesudahLolosTes,
     tidakLolos: pilihTidakLolos(dasarTolak),
     tidakLolosMassal: bolehTidakLolosMassal(dasarTolak),
-    modePrescreening: a.positionId ? (paketPer.get(a.positionId)?.modePrescreening ?? null) : null,
+    // Mode KANDIDAT, bukan mode lowongan: jejak pengirimannya menang (K3, 22 Oktober 2026).
+    modePrescreening: modePrescreeningKandidat(untukTab),
     catatKeputusanWa: bolehCatatKeputusanWa(dasarTolak),
     tahapCadangan: (a.tahapCadangan as TabLamaran | null) ?? null,
     cadanganAlasan: a.cadanganAlasan,

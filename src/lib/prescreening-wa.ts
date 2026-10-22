@@ -33,6 +33,7 @@ import { sebutanPosisi } from './lowongan';
 import { bacaNomor } from './whatsapp';
 import { bacaTabSatuLamaran, dasarTidakLolos } from './hitung-tab';
 import { bolehCatatKeputusanWa } from './tidak-lolos';
+import { modePrescreeningKandidat } from './tahap';
 import { halanganPrescreeningWa, isiTemplateKiriman, judulTemplatePrescreeningWa } from './template-kiriman';
 import { templateUntuk } from './kiriman';
 
@@ -118,9 +119,28 @@ export async function halanganKirimWa(lamaranId: string): Promise<string | null>
   if (pre && !pre.lewatWa) {
     return 'Kandidat ini sudah memegang tautan prescreening aplikasi — tinjau jawabannya lewat "Tinjau jawaban".';
   }
-  if (posisiTab.lamaran.paket?.modePrescreening !== 'WHATSAPP') {
+  // Jejak menang atas mode lowongan (K3, 22 Oktober 2026): yang sudah dikirimi
+  // lewat WhatsApp tetap boleh "Buka lagi" walau lowongannya kini mode aplikasi.
+  if (modePrescreeningKandidat(posisiTab.lamaran) !== 'WHATSAPP') {
     return 'Lowongan kandidat ini memakai prescreening lewat aplikasi, bukan WhatsApp.';
   }
+  return null;
+}
+
+/**
+ * Penolakan tautan prescreening APLIKASI (`/s/`) untuk satu lamaran — null kalau
+ * boleh. Kandidat yang sudah dikirimi lewat WhatsApp ditolak walau lowongannya
+ * kini mode aplikasi (K3, 22 Oktober 2026 — temuan P2): ia sudah menjawab, atau
+ * sedang ditunggu jawabannya, di WhatsApp.
+ */
+export async function halanganKirimAplikasi(lamaranId: string): Promise<string | null> {
+  const posisiTab = await bacaTabSatuLamaran(lamaranId);
+  if (!posisiTab) return 'Lamaran tidak ditemukan.';
+  const mode = modePrescreeningKandidat(posisiTab.lamaran);
+  if (posisiTab.lamaran.prescreening?.lewatWa) {
+    return 'Kandidat ini sudah dikirimi prescreening lewat WhatsApp — catat keputusannya lewat "Catat keputusan", bukan tautan aplikasi.';
+  }
+  if (mode === 'WHATSAPP') return 'Lowongannya memakai prescreening lewat WhatsApp — kirim terpisah.';
   return null;
 }
 

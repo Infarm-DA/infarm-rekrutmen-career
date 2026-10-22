@@ -1,10 +1,11 @@
 /**
  * Pengaturan diubah DI TENGAH jalan — baris-baris `docs/peta-dampak.md` §2–§6.
  *
- * Baris yang di peta-dampak masih "TIDAK dijaga" (P2, P6) dikunci pada
- * perilaku SEKARANG dan ditandai `temuanDiketahui`: uji tetap lolos, laporan
- * menandainya kuning, dan begitu perilakunya berubah uji ini gagal — supaya
- * ada orang yang memutuskan, bukan berubah diam-diam.
+ * Baris peta-dampak yang belum dijaga dikunci pada perilaku SEKARANG dan
+ * ditandai `temuanDiketahui`: uji tetap lolos, laporan menandainya kuning, dan
+ * begitu perilakunya berubah uji ini gagal — supaya ada orang yang memutuskan,
+ * bukan berubah diam-diam. P2 & P6 sudah ditutup 22 Oktober 2026 (K3); saat ini
+ * tidak ada lagi yang ditandai.
  */
 import {
   test,
@@ -27,7 +28,6 @@ import {
   sesiDari,
   tabDari,
   tautanTerakhir,
-  temuanDiketahui,
   tokenDari,
   waDibuka,
   type Hrd,
@@ -107,19 +107,23 @@ test.describe('6. Perubahan di tengah jalan', () => {
     await buatLinkTes(admin, k);
   });
 
-  test('P6: prescreening dilepas saat MENUNGGU jawaban WA — gerbang terbuka tanpa keputusan', async ({ admin }) => {
-    temuanDiketahui('P6', 'Gerbang psikotes terbuka tanpa keputusan "Lanjut" setelah prescreening dilepas di tengah penantian.');
+  // K3 (22 Oktober 2026): jejak menang — P6 selesai.
+  test('P6: prescreening dilepas saat MENUNGGU jawaban WA — gerbang TETAP tertutup sampai "Lanjut"', async ({ admin }) => {
     const L = await buatLowonganUji(admin, { nama: 'P6', tes: ['PAPI'], prescreening: true, templateWa: true });
     const k = await buatKandidat(admin, L.id, 'P6');
     await lolosCv(admin, k);
     await waDibuka(admin, k);
     await buatLinkTes(admin, k, 409);
     await lepasPrescreening(admin, L.id);
+    await harapTab(k.id, 'LOLOS_CV', 'jejak WA menahan di Lolos CV');
+    await buatLinkTes(admin, k, 409);
+    // Keputusan tetap bisa dicatat walau prescreening sudah dilepas.
+    await aksiLamaran(admin.api, k.id, { action: 'CATAT_PRESCREENING_WA', hasil: 'LANJUT' });
     await buatLinkTes(admin, k, 200);
   });
 
-  test('P2: mode WA → aplikasi sesudah WA dibuka — tautan /s/ tetap bisa dikirim (minta jawab dua kali)', async ({ admin }) => {
-    temuanDiketahui('P2', 'Kandidat yang sudah dikirimi WA bisa dikirimi lagi tautan /s/ setelah mode diganti.');
+  // K3 (22 Oktober 2026): jejak menang — P2 selesai.
+  test('P2: mode WA → aplikasi sesudah WA dibuka — tautan /s/ DITOLAK', async ({ admin }) => {
     const L = await buatLowonganUji(admin, { nama: 'P2', tes: ['PAPI'], prescreening: true, templateWa: true });
     const k = await buatKandidat(admin, L.id, 'P2');
     await lolosCv(admin, k);
@@ -132,8 +136,20 @@ test.describe('6. Perubahan di tengah jalan', () => {
       prescreeningIds: [p.prescreening],
       modePrescreening: 'APLIKASI',
     });
-    await kirimPrescreeningAplikasi(admin, k);
-    expect(tautanTerakhir(k.email, '/s/')).toContain('/s/');
+    const n = naskahBawaan({ jenis: 'PRESCREENING', saluran: 'EMAIL' });
+    const tolak = await ditolak(admin.api, '/api/hrd/kiriman', {
+      action: 'KIRIM',
+      jenis: 'PRESCREENING',
+      lamaranId: k.id,
+      saluran: 'EMAIL',
+      perihal: n.perihal,
+      isi: n.isi,
+    });
+    expect(tolak.teks).toMatch(/WhatsApp/);
+    expect(() => tautanTerakhir(k.email, '/s/'), 'tidak ada tautan /s/ yang berangkat').toThrow();
+    expect(await prisma.screeningSubmission.count({ where: { applicationId: k.id, jenis: 'PRESCREENING' } })).toBe(0);
+    // Mode kandidat tetap WhatsApp: "Catat keputusan" masih jalan.
+    await aksiLamaran(admin.api, k.id, { action: 'CATAT_PRESCREENING_WA', hasil: 'LANJUT' });
   });
 
   test('mode aplikasi → WA saat kandidat memegang /s/ — "Catat keputusan" ditolak', async ({ admin }) => {

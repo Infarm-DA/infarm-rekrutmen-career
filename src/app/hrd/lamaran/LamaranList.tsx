@@ -89,9 +89,11 @@ export type LamaranItem = {
   /** Kapan HRD terakhir membuka WhatsApp untuk kiriman tahap ini (bukan "terkirim"). */
   waDibukaPada: string | null;
   /**
-   * Cara prescreening lowongannya dikirim (20 Oktober 2026, siang); null kalau
+   * Cara prescreening KANDIDAT INI dikirim (20 Oktober 2026, siang); null kalau
    * belum dipetakan. Menentukan tombol "Kirim prescreening" membuka jendela
-   * WhatsApp atau tautan aplikasi.
+   * WhatsApp atau tautan aplikasi. Sejak 22 Oktober 2026 (K3) jejak
+   * pengirimannya menang atas mode lowongan — `modePrescreeningKandidat()`,
+   * aturan yang sama dengan server.
    */
   modePrescreening: 'WHATSAPP' | 'APLIKASI' | null;
   /** "Catat keputusan" prescreening WhatsApp boleh dibuka — `bolehCatatKeputusanWa()`. */

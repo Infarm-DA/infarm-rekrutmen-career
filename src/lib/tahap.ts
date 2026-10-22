@@ -712,6 +712,14 @@ export function perjalananLowongan(paket: PaketTahap, sekarang: Date): LangkahPe
  * Tautan FORM LAMA (sebelum 29 Agustus 2026) yang diputuskan LANJUT ikut
  * diterima: itu gerbang yang sama di masa alurnya masih begitu, dan menolaknya
  * menyangkutkan orang yang dulu sudah diloloskan HRD.
+ *
+ * **Jejak menang atas pemetaan** (keputusan HRD 22 Oktober 2026, K3 — temuan
+ * P6): kandidat yang SUDAH dikirimi prescreening (WhatsApp maupun `/s/`) tetap
+ * butuh keputusan "Lanjut" yang tercatat, walau prescreening sudah dilepas dari
+ * lowongannya. Sebelumnya `paket.prescreening = false` membuka gerbangnya —
+ * orang yang sedang ditunggu jawabannya dikirimi psikotes tanpa keputusan
+ * siapa pun, sementara tabnya sendiri (`tabSesudahLolosCv()`) menahannya di
+ * Lolos CV. Tab dan gerbang sekarang membaca hal yang sama.
  */
 export function bolehKirimPsikotes(l: {
   paket: PaketTahap | null;
@@ -720,8 +728,30 @@ export function bolehKirimPsikotes(l: {
 }): boolean {
   if (l.prescreening?.hasilTinjauan === 'LANJUT') return true;
   if (l.formKandidat?.hasilTinjauan === 'LANJUT') return true;
+  if (l.prescreening !== null) return false; // sudah dikirimi, belum "Lanjut" — apa pun pemetaannya kini
   if (l.paket === null) return true; // tanpa lowongan, penolakannya datang dari paket tes yang kosong
   return !l.paket.prescreening;
+}
+
+/**
+ * Mode prescreening SATU KANDIDAT (keputusan HRD 22 Oktober 2026, K3 — temuan
+ * P2): jejak pengirimannya yang menentukan, bukan mode lowongannya sekarang.
+ * Yang sudah dikirimi lewat WhatsApp tidak bisa dikirimi tautan `/s/` (dan
+ * sebaliknya) walau mode lowongan diganti — kalau bisa, orang yang sudah
+ * menjawab di WhatsApp diminta menjawab lagi, dan dua keputusan untuk satu
+ * prescreening hidup berdampingan. Tanpa jejak: mode lowongan. Null = lowongan
+ * belum dipetakan.
+ *
+ * Dipakai layar (tombol baris, pembagian massal) DAN server (`kiriman`,
+ * `screening/tautan`, `halanganKirimWa()`), jadi tombol yang muncul tidak
+ * ditolak server dengan alasan yang tidak disebut layar.
+ */
+export function modePrescreeningKandidat(l: {
+  paket: Pick<PaketTahap, 'modePrescreening'> | null;
+  prescreening: Pick<ScreeningUntukTahap, 'lewatWa'> | null;
+}): 'WHATSAPP' | 'APLIKASI' | null {
+  if (l.prescreening) return l.prescreening.lewatWa ? 'WHATSAPP' : 'APLIKASI';
+  return l.paket?.modePrescreening ?? null;
 }
 
 export function tahapLamaran(lamaran: LamaranUntukTab, sekarang: Date): TabLamaran {
