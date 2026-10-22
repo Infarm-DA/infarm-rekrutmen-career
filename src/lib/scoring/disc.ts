@@ -445,9 +445,13 @@ export const scoreDisc: ScoringEngine = (input) => {
       `Skor Graph III sama pada dimensi ${ties.join(' & ')} — urutan kode dominan mengikuti urutan D-I-S-C. Perlu penilaian psikolog.`,
     );
   }
+  // Kalimatnya disetujui HRD 22 Oktober 2026 (audit psikotes usulan 10). Yang
+  // diperiksa selisih tally MENTAH (Paling − Kurang), bukan skor standar Line 3 —
+  // kalimat lama ("di atas titik netral pada Graph III") terbaca membantah grafik
+  // Line 3 yang positif. 'Paling'/'Kurang' = label kolom di layar kandidat.
   if (aboveNeutral.length === 0) {
     warnings.push(
-      'Tidak ada dimensi di atas titik netral pada Graph III — kode dominan hanya diambil dari dimensi tertinggi. Profil datar seperti ini sebaiknya direview psikolog.',
+      "Tidak ada dimensi yang lebih sering dipilih sebagai 'Paling' daripada 'Kurang' — kode dominan diambil dari skor Line 3 tertinggi saja. Profil datar seperti ini sebaiknya direview psikolog.",
     );
   }
 
