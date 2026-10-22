@@ -1,8 +1,14 @@
 # Catatan uji manual
 
-Daftar periksa untuk fitur yang sudah dibangun tapi **belum pernah dijalankan
-sungguhan**. Semuanya baru lolos `npm run typecheck` dan `npm run build` — itu
-memeriksa kode, bukan perilaku.
+Daftar periksa uji TANGAN. Sejak 21 Oktober 2026 sebagian besar alur yang
+lewat database sudah diuji otomatis oleh `npm run uji:alur` ke staging (tabel
+di bawah); yang tetap perlu tangan didaftar di "Tetap MANUAL".
+
+> **Nama menu di butir-butir lama berkas ini sebagian USANG** (ditulis sebelum
+> menu Oktober 2026). Menu sekarang: Kandidat · Progress rekrutmen · Surat belum
+> terkirim · Pengaturan lowongan · Template pesan · Psikotes — padanan lengkapnya
+> di bagian "Alamat & letak berubah". Uji selalu di **Preview staging** (lencana
+> STAGING), dengan akun `uji.*@contoh.test` — bukan dengan kandidat sungguhan.
 
 Tandai sendiri sambil menguji. Kalau ada yang tidak sesuai harapan, catat nomor
 langkahnya.
@@ -13,9 +19,10 @@ satu link kandidat yang berisi ketiga test.
 Bagian **A**, **B**, dan **E** paling penting — dua yang pertama karena menyangkut
 data kandidat, yang terakhir karena menyangkut siapa yang boleh masuk.
 
-**Sejak 22 September 2026 (mode pencatatan)** bagian **IL** — interview
-langsung, template WhatsApp, tidak lolos — adalah jalur yang paling sering
-dipakai, jadi layak didahulukan.
+Bagian **IL** (22 September 2026) masih berguna untuk template WhatsApp
+interview dan Tidak lolos; tombol "Jadwalkan interview" di Lolos CV yang
+diujinya **sudah dibuang 20 Oktober 2026** — lowongan tanpa psikotes langsung ke
+tab Interview ("Atur jadwal & kirim").
 
 ## Yang sekarang OTOMATIS — `npm run uji:alur` (21 Oktober 2026)
 
@@ -40,9 +47,15 @@ tangan sesudah perubahan BESAR pada layarnya — perilakunya sudah dikunci.
 | 11 Alamat lama `/hrd/lowongan`, `/hrd/screening`, `/hrd/tes`, `/hrd/simulasi` → 308 ke tab yang benar, query terbawa | — (baru, 22 Oktober 2026) |
 | penutup `cek:konsistensi` ke staging BERES | — |
 
-Uji yang mengunci baris peta-dampak yang **masih belum dijaga** (P2, P6)
-dilaporkan kuning **TEMUAN DIKETAHUI**, bukan hijau. P10 sudah dijaga sejak
-H7c dan diuji sebagai perilaku yang benar.
+Uji yang mengunci baris peta-dampak yang **masih belum dijaga** dilaporkan
+kuning **TEMUAN DIKETAHUI**, bukan hijau — saat ini tidak ada: P2 & P6 ditutup
+F2 (22 Oktober 2026) dan, seperti P10, diuji sebagai perilaku yang benar.
+
+Ditambahkan F1–F2 (22 Oktober 2026): skenario 6 "Gabungkan lowongan" (user
+peminta, tautan hasil, prescreening, template ikut pindah), "Terbitkan link
+baru di halaman sesi" (lencana sampai terkirim), dan "izin Terima … dicabut"
+(`/u/` menyempit); skenario 9 simpanan Rincian BERBARENGAN; skenario 9b dua HRD
+mencatat keputusan prescreening WA.
 
 **Tetap MANUAL**, karena uji otomatis memang tidak bisa menilainya:
 
@@ -55,7 +68,9 @@ H7c dan diuji sebagai perilaku yang benar.
   HTML surat) — di staging surat ditahan; uji ini dengan `MAIL_ALIHKAN_KE` ke
   alamat Anda sendiri, atau di produksi dengan alamat Anda sendiri.
 - **WhatsApp sungguhan**: membuka `wa.me` di ponsel, nomor yang salah ketik.
-- **Penarikan email (IMAP) dan impor CSV Glints** (G) — IMAP sengaja mati di staging.
+- **Penarikan email (IMAP) dan impor CSV Glints** (G) — `uji:alur` tidak menariknya;
+  Preview staging bisa menarik dari kotak uji sendiri ("email B"), lihat CLAUDE.md
+  "Preview dengan kotak uji sendiri".
 - **Pemilih jam 24 jam, jendela konfirmasi, salah klik** (IL5–IL9, penegasan kirim).
 - **Login/sesi**: akun dinonaktifkan di tengah sesi, ganti password (E bagian sesi).
 
@@ -435,7 +450,7 @@ yang paling mungkin terjadi, jadi diuji tersendiri.
 Sejak **26 Agustus 2026** keduanya di halaman yang sama, `/hrd/screening` — lihat
 KP4 di bawah.
 
-> **Alamat & letak berubah (H1–H2, 20–23 Oktober 2026; alamat lama dialihkan
+> **Alamat & letak berubah (H1–H2, 20 Oktober 2026; alamat lama dialihkan
 > permanen sejak 22 Oktober 2026).** `/hrd/screening` →
 > `/hrd/pengaturan-lowongan?tab=dokumen` (chip Prescreening · Tes teknis ·
 > Formulir data diri); `/hrd/lowongan` → `/hrd/pengaturan-lowongan?tab=lowongan`.

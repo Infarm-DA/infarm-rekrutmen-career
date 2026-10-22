@@ -469,7 +469,7 @@ penjelasan, dan yang menang ditentukan urutan baris) atau **berlubang** (ada
 skor yang tidak dapat penjelasan apa pun). `cek:` melaporkan semuanya sekaligus
 beserta nomor barisnya; `import:` membatalkan seluruh import.
 
-Sejak Tahap H5 (26 Oktober 2026) keempat tabel norma — PAPI, DISC, Kraepelin
+Sejak Tahap H5 (21 Oktober 2026) keempat tabel norma — PAPI, DISC, Kraepelin
 kotak, CFIT — juga bisa diubah admin di **Psikotes → Norma** (ubah sel atau
 unggah berkas berformat sama), lewat pemeriksa yang SAMA dengan importer.
 Setiap versi baru wajib beralasan dan tercatat asal, pembuat, dan sidik isinya.
@@ -847,12 +847,14 @@ Pekerjaan aplikasi:
 
 - Penyapu otomatis sesi yang ditinggal kandidat (butuh cron saat sudah online).
 - Modul Holland.
-- Menarik lamaran dari email — cara kerjanya di
-  [docs/acuan-teknis.md](docs/acuan-teknis.md) Bagian A.
+- Deploy 2 gambar CFIT — membuang cadangan berkas repo setelah
+  `npm run periksa:gambar-cfit` bersih (CLAUDE.md "Bank soal CFIT & gambar di
+  Supabase").
 
-**Yang paling menghambat sekarang bukan salah satu di atas, melainkan
-pengujian:** seluruh yang menyentuh database — alur screening, sebelas tab
-Progress rekrutmen, simulasi, hasil ke user, video Supabase — belum pernah
-dijalankan ujung ke ujung. `verify:*` dan `cek:*` hanya menguji fungsi murni.
-Daftar ujinya di [docs/uji-manual.md](docs/uji-manual.md); potret keadaannya di
-[docs/STATUS.md](docs/STATUS.md).
+Sudah berjalan, tidak lagi di daftar ini: **menarik lamaran dari email**
+(cara kerjanya di [docs/acuan-teknis.md](docs/acuan-teknis.md) Bagian A), dan
+**uji ujung ke ujung** — sejak 21 Oktober 2026 `npm run uji:alur` menjalankan
+alur lewat database ke staging (CLAUDE.md "Staging & uji alur"). Yang masih
+harus diuji tangan ada di [docs/uji-manual.md](docs/uji-manual.md). Temuan yang
+masih terbuka: [docs/peta-dampak.md](docs/peta-dampak.md) "Keadaan sekarang";
+audit seluruh rencana: [docs/audit-rencana-2026-10-22.md](docs/audit-rencana-2026-10-22.md).

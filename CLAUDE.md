@@ -372,7 +372,7 @@ mereka. Perubahan yang tampak seperti "perbaikan" hampir selalu keliru.
 jalankan `import:*` lagi — tanpa menyentuh kode. Jangan pernah memindahkan angka
 ini ke dalam TypeScript.
 
-**Satu pengecualian sejak Tahap H5 (26 Oktober 2026): TABEL NORMA berversi**
+**Satu pengecualian sejak Tahap H5 (21 Oktober 2026): TABEL NORMA berversi**
 (PAPI, DISC, Kraepelin kotak, CFIT) juga boleh diubah admin di **Psikotes →
 Norma** — unggah berkas untuk perubahan besar, ubah sel untuk yang kecil.
 Keputusan HRD. Jadi sumbernya DUA, dan yang membuatnya tetap satu kebenaran:
@@ -404,6 +404,19 @@ SEBELUM yang sudah terpasang, dan `migrate dev` membacanya sebagai riwayat yang
 bercabang. Setiap migrasi **hanya menambah** (kolom nullable / berbawaan, tabel,
 nilai enum di ekor) dan **bisa dipasang sebelum kodenya ter-deploy** — produksi
 dan staging dipasang lebih dulu, kode menyusul.
+
+Tanggal di nama folder itu **bukan** tanggal pembuatannya, dan **nama folder
+migrasi yang sudah ada tidak boleh diganti** (Prisma mencocokkannya ke
+`_prisma_migrations`). Judul bagian H2–H6 di berkas ini dulu ikut tanggal folder
+(23–27 Oktober); sejak 22 Oktober 2026 ditulis tanggal commit-nya (20–21
+Oktober) — lihat "Nama tahap: daftar audit ↔ repo" di "Dokumen lain".
+
+**Alamat halaman HRD tidak boleh diubah** (22 Oktober 2026, H7e). Alamat lama
+dialihkan PERMANEN (308), dan 308 **disimpan peramban**: tujuan yang digeser
+tidak pernah sampai ke peramban yang sudah menyimpannya, dan alamat yang
+diganti memutus tautan di catatan HRD. Halaman baru = alamat baru; tujuan
+pengalihan di `next.config.mjs` tidak digeser. Lihat "Halaman penunjang: menu &
+alamat baru — Tahap H1".
 
 **`prisma/migrations/**` dipaksa LF** (`.gitattributes`). Prisma menyimpan
 sha256 isi `migration.sql` apa adanya saat dipasang; tanpa itu checksumnya
@@ -1562,7 +1575,7 @@ memperlakukannya:
 
 #### Gambar soal TIDAK boleh di `public/`
 
-> **Sejak Tahap H6 (27 Oktober 2026) gambarnya di bucket PRIVAT Supabase
+> **Sejak Tahap H6 (21 Oktober 2026) gambarnya di bucket PRIVAT Supabase
 > `soal-cfit`**, satu baris `gambar_soal_cfit` per versi, dan DIALIRKAN lewat
 > route yang memeriksa izin — tidak ada alamat Supabase yang sampai ke browser.
 > Folder repo di bawah tinggal ARSIP (dan cadangan selama Deploy 1). Cara
@@ -1842,7 +1855,7 @@ Supabase menanggung ±10 GB kiriman sebulan — habis sebelum kandidat ke-60. Ya
 membuatnya genting: video dan **database** satu proyek, jadi proyek yang
 dibatasi karena video ikut menghentikan penyimpanan jawaban kandidat.
 
-**Tautannya di DATABASE sejak Tahap H4 (25 Oktober 2026)** — tabel
+**Tautannya di DATABASE sejak Tahap H4 (20 Oktober 2026)** — tabel
 `video_youtube`, satu baris per kunci di daftar bawah, disunting admin di
 **Psikotes → Video instruksi** dan berlaku tanpa deploy. Pembacanya
 `bacaTautanVideo()` di `src/lib/video-tautan.ts`, yang **tidak pernah
@@ -3302,7 +3315,7 @@ kolom, tidak menghapus apa pun.
 
 #### Rincian lowongan (19 Agustus 2026)
 
-> **Sejak Tahap H2 (23 Oktober 2026)** rinciannya diatur di HALAMAN
+> **Sejak Tahap H2 (20 Oktober 2026)** rinciannya diatur di HALAMAN
 > `/hrd/pengaturan-lowongan/[id]`, bukan jendela, beserta departemen dan
 > anggaran gaji — lihat "Pengaturan lowongan — Tahap H2". Aturan tanggal di
 > bawah tetap berlaku.
@@ -4106,7 +4119,7 @@ berikutnya ditekan adalah Terbitkan sekali lagi.
 
 ##### Pemetaan lowongan: tab terakhir di Dokumen & Form (26 Agustus 2026)
 
-> **Tidak berlaku lagi sejak Tahap H2 (23 Oktober 2026)** — tab ini DIBUANG;
+> **Tidak berlaku lagi sejak Tahap H2 (20 Oktober 2026)** — tab ini DIBUANG;
 > seluruh isinya pindah ke halaman Rincian lowongan. Alasan di bawah (urutan di
 > satu kotak, dua permintaan PAKET lalu SCREENING, lowongan tutup tetap ikut)
 > masih berlaku di sana.
@@ -4182,7 +4195,7 @@ bukan sambil menyusun naskah.
 
 ##### Halaman Lowongan: kartu + formulir menetap (26 Agustus 2026)
 
-> **Tahap H2 (23 Oktober 2026):** kartunya mengikuti mockup `PL-Lowongan`
+> **Tahap H2 (20 Oktober 2026):** kartunya mengikuti mockup `PL-Lowongan`
 > (departemen, prescreening + mode, SoW, psikotes, tes teknis, user, anggaran),
 > formulirnya menambah departemen dan anggaran, dan tombol Rincian membuka
 > HALAMAN, bukan jendela. "Departemen & anggaran gaji tidak diambil" di bawah
@@ -4828,7 +4841,7 @@ setelah disimpan". Simpan mati selama ada yang kosong. Tidak mengirim apa pun;
 
 #### Jendela kirim & template per lowongan (bagian 6) — `_ui/JendelaKirim.tsx`
 
-> **Tahap H3 (24 Oktober 2026) mengubah dua hal di bawah** — lihat "Template
+> **Tahap H3 (20 Oktober 2026) mengubah dua hal di bawah** — lihat "Template
 > pesan — Tahap H3": (1) "Kalimat terkunci tetap dikunci" **berakhir** — "24
 > jam" dan "mohon tidak diteruskan" sekarang PERINGATAN, dengan sadar; yang
 > tetap ditolak `{{link}}` hilang, nama asli tes, `{{tenggat}}`, dan lama
@@ -5115,8 +5128,10 @@ Keputusan HRD, `docs/keputusan-alur-ui-2026-10.md` bagian 4 (direvisi) dan 6,
 mockup `LolosCV`, `LolosCV-KirimWA`, `LolosCV-CatatKeputusan`. Prescreening
 dikirim sebagai **teks WhatsApp** dan dijawab kandidat **di WhatsApp** — jawaban
 dan sikap SoW kandidat **tidak disimpan** di aplikasi. Penegasan malam harinya
-(diskusi dengan HRD) membatalkan `{{sow}}`, `{{pertanyaan}}` wajib, dan template
-prescreening umum dari keputusan sore — dokumen keputusannya sudah diselaraskan.
+(diskusi dengan HRD) membatalkan `{{pertanyaan}}` wajib dan template
+prescreening umum dari keputusan sore — dua-duanya masih berlaku begitu. Malam
+itu `{{sow}}` juga sempat dibatalkan, tetapi **`{{sow}}` berlaku lagi sejak
+Tahap H1** (kotak di bawah).
 
 > **"Tautan SoW diketik di template" TIDAK BERLAKU LAGI sejak Tahap H1.**
 > Tautan SoW kembali disimpan di lowongan (`positions.sow_url`) dan masuk ke
@@ -5346,7 +5361,7 @@ yang SoW. `npm run laporan:sow-template` (BACA saja) mendaftarnya; HRD yang
 memindahkan. Saat H1 dijalankan hasilnya **kosong** — `template_kiriman` di
 produksi memang belum berisi satu baris pun.
 
-### Pengaturan lowongan — Tahap H2 (23 Oktober 2026)
+### Pengaturan lowongan — Tahap H2 (20 Oktober 2026, commit `87bad8f`)
 
 Mockup `PL-Lowongan`, `PL-Rincian`, `PL-Dokumen`; keputusan bagian 9a. Migrasi
 `20261023120000_pengaturan_lowongan` — **`npm run db:deploy` SEBELUM deploy**:
@@ -5455,7 +5470,7 @@ Keduanya **bawaan, bukan kunci**:
 
 #### Hasil ke user: IZIN PER BAGIAN + prescreening
 
-Keputusan HRD 23 Oktober 2026: centang "terima hasil" adalah **izin**, bukan
+Keputusan HRD 20 Oktober 2026: centang "terima hasil" adalah **izin**, bukan
 cuma centang bawaan — `/u/` hanya menampilkan bagian yang diizinkan.
 
 **Mencabut centangnya MENYEMPITKAN tautan yang sudah terbit** (22 Oktober 2026,
@@ -5511,7 +5526,7 @@ psikotes" tetap di `cek:tahap`. Jangan kembalikan bidangnya.
 ~~Halaman Template pesan → Prescreening (WA)~~ — dibangun Tahap H3, di bawah.
 Izin akses tetap `requireHrd()`.
 
-### Template pesan — Tahap H3 (24 Oktober 2026)
+### Template pesan — Tahap H3 (20 Oktober 2026, commit `ab1fdc9`)
 
 Mockup `TP-Prescreening`, `TP-Psikotes`; keputusan bagian 9a. Migrasi
 `20261024120000_template_pesan` — **`npm run db:deploy` SEBELUM deploy**:
@@ -5557,7 +5572,7 @@ Empat hal yang jangan diubah tanpa membaca ini:
   peringatan. **Naskah bawaan** `naskahTesWa()` tetap memuat keduanya, dan
   pengunci `cek:whatsapp` atas naskah bawaan tidak dilonggarkan.
 - **Tenggat yang bisa terbaca LEBIH PANJANG tetap DITOLAK** (dikonfirmasi HRD
-  24 Oktober 2026): "48 jam" cuma diperingatkan, "7 hari"/"2 minggu"/
+  20 Oktober 2026): "48 jam" cuma diperingatkan, "7 hari"/"2 minggu"/
   `{{tenggat}}` ditolak. Arah selisih yang aman tidak berubah.
 - **Nama asli tes**: `NAMA_ASLI_TES` + `namaTesDisebut()` di `nama-tes.ts`,
   digabung `TestDefinition.name` dari database (`namaTesDb()`, awalan "Tes "
@@ -5628,7 +5643,7 @@ TEMPLATE HRD".
 - Template penolakan per tahap (datanya siap, layarnya belum).
 - Izin akses tetap `requireHrd()`.
 
-### Psikotes — Tahap H4 (25 Oktober 2026)
+### Psikotes — Tahap H4 (20 Oktober 2026, commit `b7c4309`)
 
 Mockup `PS-Tes`, `PS-Video`; keputusan bagian 9a. Migrasi
 `20261025120000_psikotes_pengaturan` — **`npm run db:deploy` SEBELUM deploy**
@@ -5712,7 +5727,7 @@ membedakan Supabase tidak diatur, tidak menjawab, dan berkas belum diunggah.
 Bilah sub-tab menampilkan "N kosong" dari `videoKosong()`, aturan yang sama dengan
 panel Kelengkapan.
 
-### Norma dari layar — Tahap H5 (26 Oktober 2026)
+### Norma dari layar — Tahap H5 (21 Oktober 2026, commit `82382fa`)
 
 Mockup `PS-Norma`; keputusan bagian 9a. Halaman `/hrd/psikotes/norma/[kode]`
 (`papi` · `disc` · `kraepelin` · `cfit`), ditautkan dari kolom "Norma berlaku"
@@ -5723,7 +5738,7 @@ menulis/membaca kolom barunya. Hanya menambah.
 **Lingkupnya hanya `norm_tables`/`norm_bands`.** Kategori & interpretasi IQ,
 interpretasi Kraepelin, dan profil DISC tetap berkas + deploy. Deskripsi PAPI
 **ikut** (ia tersimpan di `norm_bands` dan berversi bersama batasnya —
-keputusan HRD 26 Oktober 2026).
+keputusan HRD 21 Oktober 2026).
 
 #### Satu pembaca, satu pemeriksa — `src/lib/norma.ts`
 
@@ -5816,7 +5831,7 @@ Melihat: semua HRD. Ubah sel, unggah, hitung ulang, **dan unduh CSV** (sejak
 `POST /api/hrd/psikotes/norma` dan `GET …/norma/[id]/csv` (403), `bolehUbah` di
 halaman (kolom Unduh hanya untuk admin).
 
-### Bank soal CFIT & gambar di Supabase — Tahap H6 (27 Oktober 2026)
+### Bank soal CFIT & gambar di Supabase — Tahap H6 (21 Oktober 2026, commit `5b396e7`, `8ee0096`)
 
 Mockup `PS-CFIT`; keputusan bagian 9a. Migrasi `20261027120000_gambar_cfit` —
 **`npm run db:deploy` SEBELUM deploy** (hanya menambah satu tabel; route gambar
@@ -5841,7 +5856,7 @@ Ganti gambar, dan riwayat versi (admin).
 |---|---|---|
 | Melihat halaman & gambar berlaku | ya | ya — sama dengan yang sudah terbaca di halaman hasil |
 | Tampilkan kunci | ya, **dicatat** | tidak (403) |
-| Ganti gambar, buka gambar versi lama | ya | tidak (403) — keputusan HRD 27 Oktober 2026 **untuk sekarang**; HRD biasa menyusul |
+| Ganti gambar, buka gambar versi lama | ya | tidak (403) — keputusan HRD 21 Oktober 2026 **untuk sekarang**; HRD biasa menyusul |
 
 **Kunci jawaban tidak pernah dimuat bersama halaman.** Select halaman memuat
 `optionKey` saja, tanpa `weight`. Kunci keluar hanya lewat `POST
@@ -5872,7 +5887,7 @@ Lima hal yang jangan diubah tanpa membaca ini:
   ditambah cuma kiriman Vercel (±150 KB per gambar). `cek:gambar-cfit`
   menolak `redirect`/`object/sign` di ketiga route gambar.
 - **`Cache-Control: private, max-age=3600`** (dulu `no-store`, keputusan HRD
-  27 Oktober 2026) — browser orang itu SENDIRI boleh menyimpannya sejam, supaya
+  21 Oktober 2026) — browser orang itu SENDIRI boleh menyimpannya sejam, supaya
   Perbesar dan kembali ke soal tidak mengunduh ulang dari Supabase. Tetap
   `private`: cache bersama berarti membagikan izinnya. Akibat yang diterima:
   kandidat yang sedang mengerjakan bisa melihat versi lama sampai sejam setelah
@@ -5925,7 +5940,7 @@ transaksi yang sama. Belum ada tombol "pulihkan versi lama".
 
    **Sambungan ke Supabase dari jaringan kantor sering putus sesaat**
    (*connect timeout* ke database maupun Storage — terjadi saat pemindahan
-   pertama 27 Oktober 2026: bucket terbentuk, 0 gambar terunggah). Karena itu
+   pertama 21 Oktober 2026: bucket terbentuk, 0 gambar terunggah). Karena itu
    unggah diulang 3×, unduh balik 4×, tulis baris 4×; satu soal yang gagal tidak
    menghentikan sisanya; dan "Supabase tidak menjawab" **dibedakan** dari
    "bucket tidak ada" (`KeadaanBucket.tidakMenjawab`) — menyamakannya membuat
@@ -5943,6 +5958,53 @@ asal** (keputusan HRD) — dibaca importer dan skrip pindah, tidak dilayani ke
 siapa pun setelah Deploy 2. Berbeda dari arsip setelah diganti lewat layar itu
 wajar, bukan kerusakan. Soal contoh BARU (import:cfit-contoh) perlu
 `cfit:pindah-gambar` lagi sesudahnya.
+
+### Penjaga H7b & tiga migrasi 30–31 Oktober — keputusan HRD 21 Oktober 2026
+
+Tutupan temuan H7a yang dulu hanya tercatat di `docs/peta-dampak.md` (kode
+temuan P1, S1, S5, I3). Ketiga migrasinya **hanya menambah**, dipasang ke
+produksi dan staging sebelum kodenya:
+
+| Migrasi | Isinya | Dipakai |
+|---|---|---|
+| `20261030120000_cabut_tautan_user_nonaktif` | mengisi `result_links.revoked_at` yang masih kosong untuk user peminta yang SUDAH nonaktif (idempoten, tidak menghapus baris) | pencabutan `/u/` (P1) |
+| `20261030130000_sidik_link_kiriman` | kolom nullable `kiriman_kandidat.sidik_link` | antrean WhatsApp (S1) |
+| `20261031120000_dua_hrd_link_baru` | tabel `jendela_dibuka` (RLS menyala), kolom `test_sessions.link_baru_sejak` & `ujian_saat_lolos` | H7c — peringatan dua HRD, lencana "link baru belum dikirim", P10; lihat bagian 9b di bawah |
+
+#### Menonaktifkan user peminta MENCABUT tautan `/u/`-nya (P1)
+
+`nonaktifkanUserPeminta()` (`hasil-link.ts`), satu transaksi: `isActive = false`,
+`revokedAt` diisi untuk setiap tautan hasilnya yang belum dicabut, dan satu
+`review_logs` per sesi. `/u/` menolak tautan yang dicabut **dan** tautan milik
+user nonaktif, dengan satu kalimat tanpa sebab. Mengaktifkan lagi **tidak
+memulihkan** tautan lama — kirim ulang menerbitkan token baru, URL lama tetap
+mati; "Surat belum terkirim" menolak mengirim ulang tautan yang dicabut. Layar
+Rincian lowongan menegaskan dulu: "N tautan hasil milik … akan dicabut".
+Mencabut CENTANG "Terima …" tanpa menonaktifkan diatur terpisah (K1 —
+`aturUserPeminta()`, lihat "Hasil ke user: IZIN PER BAGIAN").
+
+#### Antrean WhatsApp diperiksa ulang tiap butir — `periksaButir()` (S1, I3)
+
+Setiap butir dibuka lewat "Siapkan pesan" (`TAUTAN_WA`) tepat sebelum WhatsApp
+dibuka, dan `periksaButir()` (`kiriman.ts`) menolaknya kalau: disiapkan akun HRD
+lain, lebih dari 7 hari, sudah dibuka siapa pun, tab kandidat sekarang
+(`bacaTabSatuLamaran()`) bukan lagi tempatnya, tautannya mati, atau **sidik
+link** yang tercatat saat disiapkan (`sidik_link` = `sidikLink()`) berbeda dari
+link yang berlaku — tandanya link diganti (Sesuaikan tes, Terbitkan link baru)
+dan naskah lamanya tidak boleh dikirim. Link selalu disusun dari token yang
+berlaku, dan antrean dibaca ulang dari server tiap dibuka. Butir lama tanpa
+`sidik_link` diperlakukan seperti sebelumnya.
+
+#### Jendela kirim tidak bisa ditutup di tengah pengiriman (S5)
+
+Selama perulangan pengiriman berjalan, `JendelaKirim` dan `JendelaKeluar`
+mengabaikan Esc dan klik di luar (`Modal.tahan`), dan Batal / ✕ **menanyakan
+dulu** (`TanyaHentikan`). Kalau tetap ditutup, perulangannya **berhenti sebelum
+kandidat berikutnya** — permintaan yang sedang jalan tidak diputus — dan yang
+belum diproses **disebut namanya**. `useTahanKeluar` menahan pindah halaman.
+Jendela link baru tidak menulis "link baru BELUM dikirim" selagi sedang
+mengirim. Sebelumnya jendela yang ditutup membiarkan perulangan berjalan tanpa
+layar, lalu pindah halaman memotong sisanya diam-diam.
 
 ### Paket tes, lowongan ditutup, hasil beku — keputusan HRD 21 Oktober 2026
 
@@ -7371,7 +7433,7 @@ Dokumen & Form).
   pesannya kembali seperti semula dan tidak ada yang tahu bunyi mana yang sudah
   dipakai.
 - ~~**Tidak ada template yang terpilih lebih dulu**~~ — **dibatalkan Tahap H3
-  (24 Oktober 2026, keputusan HRD):** satu variasi boleh ditandai **default**
+  (20 Oktober 2026, keputusan HRD):** satu variasi boleh ditandai **default**
   (`wa_templates.bawaan`, paling banyak satu per jenis, dijaga
   `jadikanBawaanTemplateWa()` dalam satu transaksi) dan terpilih lebih dulu di
   panel kirim; HRD masih bisa memilih variasi lain. Tanpa default, perilakunya
@@ -7633,8 +7695,9 @@ adalah `BELUM_SCREENING`, jadi pemanggil lama tidak berubah perilakunya.
 - `README.md` — status modul, alur perhitungan tiap tes, format berkas data,
   asumsi yang masih menunggu konfirmasi HRD, dan daftar "Belum dikerjakan".
   **Baca ini sebelum menyentuh apa pun yang berhubungan dengan psikometri.**
-- `docs/README.md` — peta keempat dokumen di bawah ini. Mulai dari sini kalau
-  tidak yakin harus membaca yang mana.
+- `docs/README.md` — peta seluruh dokumen di `docs/`, termasuk subfolder
+  `mockup/` dan `rencana/`. Mulai dari sini kalau tidak yakin harus membaca yang
+  mana.
 - `docs/rencana-pengembangan.md` — semua yang **belum dibangun**, beserta
   urutannya: alur rekrutmen ujung ke ujung (form screening WhatsApp, perjanjian
   awal, sub-tab lamaran), rekrutmen massal ±100 undangan, perbaikan keadaan
@@ -7644,16 +7707,51 @@ adalah `BELUM_SCREENING`, jadi pemanggil lama tidak berubah perilakunya.
   ketik manual, CSV Glints), hasil pemeriksaan keamanan, hal yang tidak bisa
   diperbaiki lewat kode, catatan koreksi kunci faktor PAPI, dan cara memasang
   logo.
-- `docs/uji-manual.md` — daftar uji yang harus dijalankan sebelum dipakai
-  kandidat sungguhan.
+- `docs/uji-manual.md` — daftar uji tangan; bagian atasnya memetakan mana yang
+  sudah otomatis lewat `npm run uji:alur`.
+- `docs/keputusan-alur-ui-2026-10.md` — keputusan HRD alur & tampilan Oktober
+  2026 (bagian 1–10, termasuk 9a halaman penunjang, 9b, 9c keputusan K1–K6).
+  **Menang atas berkas ini kalau berselisih.**
+- `docs/perubahan-untuk-hrd-2026-10.md` — perubahan sejak aplikasi dipakai
+  (22 Oktober 2026), dalam bahasa sehari-hari, siap diteruskan ke HRD.
+- `docs/rencana/` — paket rencana Oktober 2026: `daftar-audit.md` (butir ber-ID
+  — X1–X12, T1–T6, RA/RB, H1–H7b, P1–P4), dan prompt pembangunan tiap tahap
+  (`prompt-claude-code.md`, `prompt-halaman-penunjang.md`, `prompt-audit.md`,
+  `prompt-pasca-launch.md`).
+- `docs/audit-rencana-2026-10-22.md` — audit seluruh rencana atas `main` @
+  `0a49831`: status tiap butir, 10 temuan terpenting (1–10), sambungan baru
+  N1–N5, dan usulan perbaikan. Potret 22 Oktober pagi — yang sudah ditutup F1–F2
+  tercatat di `docs/peta-dampak.md`, bukan di laporan itu.
 - `docs/peta-dampak.md` — "kalau X berubah, apa yang ikut terbaca, dan di mana
   dijaga", plus audit izin route dan audit penyegaran Progress rekrutmen
   (Tahap H7a, 21 Oktober 2026). **Wajib dibaca sebelum menambah fitur, dan
-  diperbarui sesudahnya.** Berangkat sebagai laporan temuan H7a; H7b–H7d
-  menutup sebagian besarnya (baris bertanda **selesai**), dan daftar yang
+  diperbarui sesudahnya.** Berangkat sebagai laporan temuan H7a; H7b–H7e dan
+  F1–F2 menutup sebagian besarnya (baris bertanda **selesai**), dan daftar yang
   MASIH terbuka ada di bagian "Keadaan sekarang" di kepalanya — bacalah itu,
   bukan ringkasan launch di bawahnya. `npm run cek:konsistensi` memeriksa
   sebagian barisnya terhadap data sungguhan — skripnya menolak setiap
   penulisan di lapisan client Prisma, dan membatalkan diri kalau peran
   koneksinya akan membaca tabel kosong karena RLS.
 - `prisma/schema.prisma` — skema beserta catatan desain per model.
+
+### Nama tahap: daftar audit ↔ repo
+
+`docs/rencana/daftar-audit.md` dan laporan audit memakai nama yang berbeda dari
+commit dan dokumen repo untuk tahap yang SAMA:
+
+| Daftar audit | Di repo (commit, CLAUDE.md, peta-dampak) | Isinya |
+|---|---|---|
+| H7b | staging & uji alur — `0cebab1` (tanpa label H7b) | database staging terpisah + `npm run uji:alur` |
+| P1 | **H7b** (`737abaf`…`45064a4`, "H7b-1…7") | tujuh temuan H7a pertama |
+| P2 | **H7c** | dua HRD, link baru belum dikirim, P10–P12 |
+| P3 | **H7d** | route kandidat, simulasi 24 jam |
+| P4 | **H7e** | alamat lama → 308 |
+| — | **F1**, **F2** (22 Oktober 2026) | perbaikan dari audit: temuan 1, 2, 3, 5, 9, 10 (F1), keputusan K1–K6 (F2) |
+
+**"P1…P17" di `docs/peta-dampak.md` adalah KODE TEMUAN**, bukan paket — "P2
+selesai" di sana berarti temuan P2 (kandidat WA dikirimi `/s/`), bukan paket P2.
+Begitu pula I1…, S1…, N1–N5. Nomor 1–10 tanpa huruf = "10 temuan terpenting" di
+laporan audit.
+
+Tanggal judul bagian H2–H6 di berkas ini = tanggal commit (H2–H4 20 Oktober,
+H5–H6 21 Oktober 2026), bukan tanggal folder migrasinya.

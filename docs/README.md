@@ -1,8 +1,15 @@
 # Peta dokumen
 
-Satu tingkat, tanpa subfolder. Masing-masing berkas menjawab satu pertanyaan.
-Jumlahnya sengaja tidak disebut di sini — angka yang harus diperbarui tiap ada
-berkas baru pasti tertinggal suatu hari.
+Berkas di `docs/` ditambah dua subfolder: `mockup/` (acuan tampilan) dan
+`rencana/` (paket rencana & prompt Oktober 2026). Masing-masing berkas menjawab
+satu pertanyaan. Jumlahnya sengaja tidak disebut di sini — angka yang harus
+diperbarui tiap ada berkas baru pasti tertinggal suatu hari.
+
+> **Alamat halaman HRD tidak boleh diubah.** Alamat lama dialihkan permanen
+> (308), dan peramban menyimpan pengalihan itu — tujuan yang digeser tidak pernah
+> sampai ke peramban yang sudah menyimpannya. Dokumen yang menyebut alamat
+> halaman memakai alamat yang sekarang; alasannya di `../CLAUDE.md` "Aturan yang
+> tidak boleh dilanggar".
 
 ## Yang jarang berubah
 
@@ -18,11 +25,32 @@ berkas baru pasti tertinggal suatu hari.
 | **`perubahan-untuk-hrd-2026-10.md`** | Apa yang berubah sejak aplikasi mulai dipakai (22 Oktober 2026), dalam bahasa sehari-hari — siap diteruskan | HRD |
 | **`peta-dampak.md`** | Kalau X diubah, apa yang ikut berubah dan di mana dijaga — beserta temuan yang masih terbuka | pengembang |
 | **`keputusan-alur-ui-2026-10.md`** | Keputusan HRD alur & tampilan Oktober 2026 — menang atas CLAUDE.md kalau berselisih | HRD & pengembang |
+| **`audit-rencana-2026-10-22.md`** | Seberapa jauh seluruh rencana Oktober 2026 sudah dibangun, dan apa yang berisiko? Potret 22 Okt pagi (`0a49831`) — yang sudah ditutup sesudahnya ada di `peta-dampak.md` | pengembang |
+| **`rencana/`** | `daftar-audit.md` (butir rencana ber-ID) + prompt pembangunan tiap tahap (`prompt-claude-code.md`, `prompt-halaman-penunjang.md`, `prompt-audit.md`, `prompt-pasca-launch.md`) | pengembang |
+| **`mockup/`** | Acuan tampilan yang mengikat: `progress-rekrutmen/` dan `halaman-penunjang/`, masing-masing ber-README | HRD & pengembang |
+
+### Nama tahap: daftar audit ↔ repo
+
+`rencana/daftar-audit.md` dan laporan audit menamai tahap berbeda dari commit &
+dokumen repo:
+
+| Daftar audit | Di repo |
+|---|---|
+| H7b | staging & uji alur — commit `0cebab1` (tanpa label H7b) |
+| P1 | H7b |
+| P2 | H7c |
+| P3 | H7d |
+| P4 | H7e |
+
+**"P1…P17" di `peta-dampak.md` adalah kode TEMUAN, bukan paket.** Rinciannya
+di `../CLAUDE.md` "Dokumen lain → Nama tahap".
 
 ## Yang berubah tiap sesi kerja
 
-Empat di atas menjawab *apa yang direncanakan dan kenapa*. Empat di bawah
-menjawab *sudah sampai mana*.
+Tabel di atas menjawab *apa yang direncanakan, diputuskan, dan kenapa*. Empat
+berkas di bawah menjawab *sudah sampai mana* — **sejak 22 Oktober 2026
+`STATUS.md` dan `TODO.md` tertinggal** (lihat banner di kepalanya); keadaan yang
+masih terbuka ada di `peta-dampak.md` "Keadaan sekarang".
 
 | Berkas | Menjawab |
 |---|---|
@@ -126,6 +154,12 @@ Penomoran bagian dan pemilik isi dibereskan.
 (commit terakhir 25 September). Yang paling banyak tertinggal: jumlah tab
 Progress rekrutmen (sebelas sejak 29 Agustus, masih tertulis lima belas di
 beberapa berkas) dan jalur mode pencatatan 22–25 September.
+
+**22 Oktober 2026** — dokumen diselaraskan dengan audit rencana (tabel C1):
+subfolder `rencana/` dan laporan audit dirujuk, pemetaan nama tahap daftar
+audit ↔ repo ditambahkan, tanggal judul H2–H6 dibetulkan ke tanggal commit,
+`STATUS.md`/`cara-penggunaan.md` diberi potret keadaan sekarang, `TODO.md`
+ditandai usang.
 
 **20 Oktober 2026** — norma PAPI diganti lembar tafsir baru dari HRD (81
 rentang, diimpor sebagai `PAPI_KATEGORI` v3). Diperbarui: `README.md`,

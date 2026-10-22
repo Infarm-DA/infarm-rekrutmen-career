@@ -25,7 +25,7 @@ dalam `<x-dc>` beserta `<style>` di `<helmet>`; pembungkus kanvas diabaikan.
 | `PL-Lowongan.dc.html` | Pengaturan lowongan — daftar lowongan + formulir "Buka lowongan baru" |
 | `PL-Rincian.dc.html` | Rincian satu lowongan: informasi, user peminta, pemetaan, perjalanan pelamar |
 | `PL-Dokumen.dc.html` | Tab Dokumen: penyusun prescreening + pratinjau teks WhatsApp |
-| `TP-Prescreening.dc.html` | Template pesan — prescreening, umum + per lowongan |
+| `TP-Prescreening.dc.html` | Template pesan — prescreening (WA), **per lowongan saja** (tanpa template umum; mockupnya masih menggambar baris umum — tidak diikuti, keputusan 9a) |
 | `TP-Psikotes.dc.html` | Template pesan — undangan psikotes, contoh hasil pemeriksaan |
 | `PS-Tes.dc.html` | Psikotes — daftar tes + panel Kelengkapan |
 | `PS-Norma.dc.html` | Norma — mode ubah sel, pemeriksa, alasan, versi baru |

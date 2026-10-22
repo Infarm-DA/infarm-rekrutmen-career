@@ -8,6 +8,13 @@ Penanda: ✅ selesai · 🔄 sedang berjalan · ⬜ belum dimulai · 🟡 menung
 Item yang selesai **tidak dihapus**, cukup ditandai — supaya jelas apa yang
 sudah pernah dikerjakan dan tidak diusulkan ulang.
 
+> **USANG sejak 22 Oktober 2026 — tidak diperbarui untuk pekerjaan Oktober.**
+> Daftar ini berhenti di 15–20 Oktober. Yang dikerjakan sesudahnya (Tahap 1–6,
+> Revisi A/B, H1–H7e, F1–F2) dan statusnya ada di
+> `audit-rencana-2026-10-22.md` (bagian 2 & 6) dan `rencana/daftar-audit.md`;
+> yang MASIH terbuka di `peta-dampak.md` "Keadaan sekarang". Butir lama di
+> bawah dibiarkan sebagai riwayat.
+
 **Diselaraskan 15 Oktober 2026.** Pekerjaan terbaru ada di bagian "Mode
 pencatatan" dan "Yang muncul dari sesi September" di ekor berkas.
 

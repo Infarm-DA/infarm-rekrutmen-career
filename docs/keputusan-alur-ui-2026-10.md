@@ -197,15 +197,17 @@ cuma tombolnya. SoW tidak menjadi syarat.
   **antrean**: satu tombol "Buka WhatsApp" per orang, status "Dibuka jam" (bukan
   "terkirim"), peringatan di atas, saran memberi jeda. Nomor yang tidak terbaca
   ditawarkan "Kirim lewat email". Menutup jendela tidak menghilangkan antrean.
-- **Template per jenis kiriman × saluran × lowongan.** Lowongan yang belum punya
-  template sendiri memakai **template umum**, dan jendela kirim menyebutnya. Kalau
-  yang dipilih berasal dari beberapa lowongan, pesannya tampil dalam **tab per
-  lowongan**.
+- **Template per jenis kiriman × saluran, dengan cakupan per jenis** (sejak Tahap H3,
+  `cakupanTemplate()`): prescreening mode WhatsApp **per lowongan saja, tanpa template
+  umum**; undangan psikotes dan penolakan **umum saja**; hanya prescreening mode
+  aplikasi yang punya template umum **dan** per lowongan. Jendela kirim menyebut
+  sumbernya. Kalau yang dipilih berasal dari beberapa lowongan, pesannya tampil dalam
+  **tab per lowongan** (untuk template umum, suntingannya satu untuk semua tab).
 - Penanda: `{{nama}}`, `{{posisi}}`, `{{link}}`, `{{tenggat}}`. `{{link}}` wajib ada —
   **kecuali** prescreening mode WhatsApp, yang tidak punya `{{link}}` sama sekali dan
   memakai `{{pertanyaan}}` sebagai penanda **opsional** (bagian 4.3).
 - ~~**Kalimat terkunci pada undangan psikotes tetap dikunci** sampai halaman template
-  dibuat~~ — **berakhir saat halaman template dibangun (Tahap H3, 24 Okt 2026)**.
+  dibuat~~ — **berakhir saat halaman template dibangun (Tahap H3, 20 Okt 2026)**.
   Aturan pemeriksaan finalnya di bagian 9a: `{{link}}` dan nama asli tes tetap
   ditolak; "24 jam" dan "mohon tidak diteruskan" jadi peringatan.
 - Suntingan berlaku untuk: **pengiriman ini saja** (bawaan) atau **perbarui template
@@ -231,7 +233,9 @@ cuma tombolnya. SoW tidak menjadi syarat.
 - Massal hanya di tab/keadaan yang **belum punya hasil untuk ditinjau** (Inbox, Lolos
   CV yang belum menjawab, Psikotes yang belum mulai).
 - Alasan **wajib** kalau sudah ada hasil yang ditinjau; **opsional** di Inbox.
-- Kabar: Email · WhatsApp (antrean) · Tidak dikabari. Template penolakan per tahap.
+- Kabar: Email · WhatsApp (antrean) · Tidak dikabari. Template penolakan **satu bunyi
+  di tahap mana pun** (21 Okt 2026); template per tahap belum dibangun — datanya
+  sudah disiapkan (slot `tahap` di `kunciSasaran()`).
 - Tercatat **tahap tempat kandidat gugur / mengundurkan diri**.
 
 ## 8. Tampilan (UI) — wajib mengikuti mockup
@@ -313,8 +317,10 @@ Judul memakai huruf awal kapital saja ("Kirim link psikotes"), bukan Title Case.
   berlatar `#fafafa` dengan keterangan di kiri dan tombol di kanan. Pop-up panjang:
   kepala & kaki tetap, isi bergulir.
 - **Saklar saluran**: kelompok tombol bersegmen (Email | WhatsApp).
-- **Kotak pesan**: penanda tampil sebagai pil hijau muda; baris terkunci berlatar
-  `#f4f4f5` dengan ikon gembok dan label "DIKUNCI" / "WAJIB ADA".
+- **Kotak pesan**: penanda tampil sebagai pil hijau muda. Hanya baris `{{link}}` yang
+  bergembok (berlatar `#f4f4f5`, label "WAJIB ADA"). Sejak Tahap H3 dua kalimat
+  undangan psikotes ("24 jam", "mohon tidak diteruskan") tidak lagi bergembok —
+  keduanya cuma diperingatkan kalau hilang (bagian 9a).
 - Ikon: SVG garis 2px buatan sendiri (tanpa pustaka ikon), **tanpa emoji**.
 
 ## 9. Belum di lingkup ini
@@ -328,7 +334,8 @@ Judul memakai huruf awal kapital saja ("Kirim link psikotes"), bukan Title Case.
 ## 9a. Halaman penunjang (keputusan 20 Okt 2026 sore — mockup baris 4–6)
 
 Acuan tampilan: `docs/mockup/halaman-penunjang/`. Prompt pembangunannya:
-`prompt-halaman-penunjang.md` (terpisah dari prompt Tahap 1–6).
+[`rencana/prompt-halaman-penunjang.md`](rencana/prompt-halaman-penunjang.md) (terpisah dari
+prompt Tahap 1–6).
 
 Menu bilah atas: Kandidat · Progress rekrutmen · Surat belum terkirim ·
 **Pengaturan lowongan** · **Template pesan** · **Psikotes**. "Lowongan" dan "Form
@@ -347,7 +354,7 @@ digabung jadi **Psikotes**. Alamat lama tetap bisa dibuka — dialihkan, dan sej
   "perjalanan pelamar lowongan ini".
 - Dokumen: pustaka prescreening (dengan pratinjau teks `{{pertanyaan}}`), tes teknis,
   formulir data diri. SoW lewat aplikasi tidak dipakai (tidak dihapus).
-- **Dibangun Tahap H2 (23 Okt 2026).** Yang ditetapkan saat membangunnya, dan selisih
+- **Dibangun Tahap H2 (20 Okt 2026).** Yang ditetapkan saat membangunnya, dan selisih
   dengan mockup:
   - Rincian lowongan berupa **halaman** `/hrd/pengaturan-lowongan/[id]`, menggantikan
     jendela Rincian lama **dan** sub-tab Pemetaan lowongan (dibuang). Tab Dokumen jadi
@@ -377,13 +384,15 @@ Tidak lolos.
   `TEMPLATE` route `/api/hrd/kiriman` (jenis `PRESCREENING_WA`); pemeriksanya
   `periksaTemplateKiriman()` dan `halanganPrescreeningWa()` yang sudah ada.
 - Undangan psikotes: satu template umum per saluran (email, WA).
-- Undangan interview: memindahkan template WA interview yang sudah ada; variasi boleh,
+- Undangan interview: **layarnya** pindah ke Template pesan, **datanya tetap di
+  `wa_templates`** (bukan `template_kiriman` — penyatuan ditunda, K4 bagian 9c;
+  pemeriksanya `periksaTemplateKiriman()` yang sama); variasi boleh,
   dan **satu variasi boleh ditandai default** — terpilih lebih dulu di panel kirim WA,
-  HRD masih bisa menggantinya (keputusan HRD 24 Okt 2026; membatalkan "tidak ada
+  HRD masih bisa menggantinya (keputusan HRD 20 Okt 2026; membatalkan "tidak ada
   template yang terpilih lebih dulu" dari 22 Sep).
 - Tidak lolos: **satu template umum untuk semua tahap**; per tahap dibangun menyusul
   (datanya sudah siap tanpa migrasi — kolom `tahap` di `template_kiriman`).
-- **Pemeriksaan final** (dibangun Tahap H3, 24 Okt 2026) — satu pemeriksa
+- **Pemeriksaan final** (dibangun Tahap H3, 20 Okt 2026) — satu pemeriksa
   (`periksaTemplateKiriman()`), dipakai halaman ini, jendela kirim (termasuk suntingan
   sekali pakai), jendela Tidak lolos, formulir Input lamaran, dan server:
   - **ditolak**:
@@ -395,7 +404,7 @@ Tidak lolos.
     - `{{link}}`/`{{tenggat}}` dipakai di prescreening WA;
     - undangan psikotes yang menyebut `{{tenggat}}` atau lama berlaku dalam
       hari/minggu/bulan — kandidat bisa mengira waktunya lebih panjang daripada masa
-      berlaku link sebenarnya (dikonfirmasi HRD 24 Okt 2026).
+      berlaku link sebenarnya (dikonfirmasi HRD 20 Okt 2026).
   - **peringatan saja**:
     - "mohon tidak diteruskan kepada orang lain" dihapus;
     - tenggat "24 jam" dihapus, atau angka jamnya diubah (mis. "48 jam");
@@ -416,13 +425,13 @@ Tidak lolos.
 **Psikotes** — tab Tes · Video instruksi · Simulasi. **Semua HRD boleh melihat dan memakai
 Simulasi; mengubah (aktif/mati tes, tautan video, norma, gambar CFIT) hanya admin**;
 setiap perubahan dicatat beserta siapa dan kapan. (Sebelumnya tertulis "hanya admin" —
-diselaraskan dengan keputusan Tahap H4, 25 Okt 2026.)
+diselaraskan dengan keputusan Tahap H4, 20 Okt 2026.)
 - Panel **Kelengkapan**: hal yang masih menunggu HRD/psikolog.
 - **Norma**: unggah berkas untuk perubahan besar, **ubah sel** untuk perubahan kecil.
   Keduanya lewat pemeriksa yang sama dengan importer (tidak boleh berlubang atau
   bertumpang tindih), wajib alasan, selalu menjadi **versi baru** (versi lama tidak
   dihapus); HRD memilih hasil lama tetap atau dihitung ulang.
-  - **Dibangun Tahap H5 (26 Okt 2026)** — halaman `/hrd/psikotes/norma/[kode]` untuk
+  - **Dibangun Tahap H5 (21 Okt 2026)** — halaman `/hrd/psikotes/norma/[kode]` untuk
     PAPI, DISC, Kraepelin kotak, CFIT (tabel IQ). Yang ditetapkan saat membangunnya:
     - Lingkupnya hanya tabel norma berversi; kategori/interpretasi IQ, interpretasi
       Kraepelin, dan profil DISC tetap berkas + deploy. **Deskripsi PAPI ikut** bisa
@@ -444,7 +453,7 @@ diselaraskan dengan keputusan Tahap H4, 25 Okt 2026.)
 - **CFIT** (50 soal, 4 bagian): sekarang hanya **mengganti gambar** dengan pindaian lebih
   tajam tanpa mengubah soal, kunci, maupun norma; kunci tersembunyi kecuali dibuka
   (pembukaan dicatat). **Menambah soal ditunda** — butuh tabel IQ baru dari psikolog.
-  - **Dibangun Tahap H6 (27 Okt 2026)** — halaman `/hrd/psikotes/cfit` (bank asli 4 bagian
+  - **Dibangun Tahap H6 (21 Okt 2026)** — halaman `/hrd/psikotes/cfit` (bank asli 4 bagian
     + soal contoh Simulasi). Yang ditetapkan saat membangunnya:
     - Semua HRD melihat gambar soal; **membuka kunci dan mengganti gambar hanya admin
       untuk sekarang** — HRD biasa dibolehkan mengganti gambar di tahap berikutnya.
@@ -461,7 +470,7 @@ diselaraskan dengan keputusan Tahap H4, 25 Okt 2026.)
       `TestDefinition.version`, karena mengganti gambar bukan versi bank soal baru.
 - **Video instruksi**: enam tautan YouTube disimpan di database, berlaku tanpa deploy;
   tautan Google Drive ditolak.
-- **Dibangun Tahap H4 (25 Okt 2026)** — tab Tes, Kelengkapan, Video, dan izin. Selisih
+- **Dibangun Tahap H4 (20 Okt 2026)** — tab Tes, Kelengkapan, Video, dan izin. Selisih
   dengan mockup:
   - Kolom Tindakan PS-Tes **dibangun Tahap H6**: tombol "Bank soal" (CFIT) dan "Norma";
     urutan baris mengikuti mockup (PAPI · DISC · Belbin · Kraepelin · CFIT). "Lihat soal"
@@ -595,12 +604,12 @@ prescreening, status template, dan tautan SoW Google Docs.
 | Tombol "Kirim link tes" di tab Lolos CV | Pindah ke tab Psikotes |
 | 22 Sep 2026: "Jadwalkan interview langsung" dari Lolos CV | Tahap yang tidak dipakai lowongan dilewati otomatis |
 | 22 Sep 2026: pratinjau WA tidak bisa disunting; tidak ada template terpilih | Template default per lowongan; suntingan sekali pakai atau simpan sebagai default |
-| 22 Sep 2026: undangan interview — tidak ada template yang terpilih lebih dulu | Satu variasi boleh ditandai default dan terpilih lebih dulu (Tahap H3, 24 Okt 2026) |
+| 22 Sep 2026: undangan interview — tidak ada template yang terpilih lebih dulu | Satu variasi boleh ditandai default dan terpilih lebih dulu (Tahap H3, 20 Okt 2026) |
 | 20 Okt 2026: kalimat terkunci undangan psikotes ditolak kalau dibuang | "24 jam" & "mohon tidak diteruskan" jadi peringatan; tenggat dalam hari tetap ditolak (Tahap H3) |
 | Link tes lewat WA hanya untuk satu kandidat | Antrean WhatsApp manual untuk banyak kandidat |
 | 7 Sep 2026: "Sesuaikan tes" — tautannya tidak berubah | Menerbitkan link baru; HRD wajib memberi tahu kandidat (bagian 9b) |
 | 4 Sep 2026: halaman user membaca hasil terkini | Hasil psikotes ke user dibekukan saat dikirim (bagian 9b) |
-| H5 26 Okt 2026: "Hitung ulang semua hasil" | Hitung ulang dalam rentang tanggal + pilihan hasil terkirim (bagian 9b) |
+| H5 21 Okt 2026: "Hitung ulang semua hasil" | Hitung ulang dalam rentang tanggal + pilihan hasil terkirim (bagian 9b) |
 | Warna Cadangan `sky` | Cokelat tanah `#6b4e3d` |
 | "Naskah ketentuan" | "SoW" (label saja) |
 | Prescreening lewat tautan aplikasi, jawaban tersimpan (pagi 20 Okt) | Bawaan lewat WhatsApp, jawaban tidak disimpan; mode aplikasi tetap ada |

@@ -3,7 +3,28 @@
 Berkas ini menjawab satu pertanyaan: **kalau saya melanjutkan besok, mulai dari
 mana?** Isinya selalu ditimpa, bukan ditumpuk — riwayatnya ada di `CHANGELOG.md`.
 
-**Terakhir diperbarui: 20 Oktober 2026.** Dua perubahan sejak penyelarasan
+## Potret 22 Oktober 2026 — baca ini dulu
+
+Bagian di bawah judul ini **USANG** (potret 20 Oktober) dan belum ditulis ulang.
+Keadaan sekarang, singkatnya:
+
+- **Aplikasi dipakai HRD dengan data pelamar sungguhan sejak 22 Oktober 2026.**
+  Menu & alurnya mengikuti `keputusan-alur-ui-2026-10.md`: halaman penunjang
+  H1–H6, penjaga H7b–H7e, dan perbaikan audit F1–F2 sudah di `main`.
+- **Staging terpisah + `npm run uji:alur`** (Playwright, ke staging saja) sejak
+  21 Oktober — "belum diuji ujung ke ujung" di bawah tidak berlaku lagi. Mencoba
+  di layar memakai Preview staging atau `npm run dev:staging`.
+- **Yang masih terbuka:** `peta-dampak.md` "Keadaan sekarang". Seberapa jauh
+  rencana Oktober terbangun: `audit-rencana-2026-10-22.md` (potret 22 Okt pagi).
+- **Mode pencatatan** di bawah sudah tidak berbentuk begitu: tombol "Jadwalkan
+  interview" di Lolos CV dibuang 20 Oktober; lowongan tanpa psikotes langsung ke
+  tab Interview.
+- Angka & teks psikometri yang menunggu HRD: `../README.md` "Belum dikerjakan"
+  dan panel Kelengkapan di Psikotes → Tes.
+
+---
+
+**Potret lama — terakhir diperbarui: 20 Oktober 2026.** Dua perubahan sejak penyelarasan
 15 Oktober: **UI mengikuti mockup Oktober 2026, Tahap 1** (token, huruf Geist, komponen
 bersama, bilah atas, tampilan Progress rekrutmen — tanpa perubahan perilaku; Tahap 2 = alur
 Inbox → Lolos CV → Psikotes sesuai `docs/keputusan-alur-ui-2026-10.md`), dan **norma PAPI diganti lembar tafsir baru dari HRD** (commit

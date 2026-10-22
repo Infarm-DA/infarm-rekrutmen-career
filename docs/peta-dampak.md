@@ -1,8 +1,8 @@
 # Peta dampak — Tahap H7 (H7a laporan 21 Oktober 2026; diperbarui sampai F2, 22 Oktober 2026)
 
 > **Keadaan sekarang (22 Oktober 2026).** Berangkat sebagai laporan temuan H7a
-> (cabang `h7a-laporan`, sehari sebelum launch, tanpa database). H7b, H7c, H7d,
-> dan H7e menutup sebagian besarnya; barisnya bertanda **selesai (H7x)** di
+> (sehari sebelum launch, tanpa database; laporannya kini di `main`). H7b, H7c,
+> H7d, H7e, F1, dan F2 menutup sebagian besarnya; barisnya bertanda **selesai (H7x)** di
 > bawah. Seluruh aturan sementara HRD (1–8) sudah dicabut.
 >
 > **Yang MASIH terbuka** — semuanya tercatat di tabelnya masing-masing:

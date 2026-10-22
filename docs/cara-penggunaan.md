@@ -3,19 +3,29 @@
 Panduan memakai layarnya, urut dari nol sampai hasil psikotes selesai dibaca.
 Untuk **HRD**, bukan pengembang.
 
-> **Nama menu berubah sejak Oktober 2026** dan panduan ini belum ditulis ulang
-> mengikutinya: **Test & norma** dan **Simulasi psikotes** → menu **Psikotes**
-> (tab Tes · Video instruksi · Simulasi); **Lowongan** dan **Dokumen & Form** →
-> **Pengaturan lowongan** (tab Lowongan · Dokumen, plus halaman Rincian tiap
-> lowongan); **Template WhatsApp** → menu **Template pesan**. Bookmark lama
-> tetap terbuka dan dialihkan. Perubahan sejak aplikasi dipakai:
-> `perubahan-untuk-hrd-2026-10.md`.
+> **USANG SEBAGIAN (diperiksa 22 Oktober 2026).** Panduan ini ditulis sebelum
+> menu & alur Oktober 2026 dan belum ditulis ulang. Yang berlaku sekarang:
+>
+> - **Menu bilah atas:** Kandidat · Progress rekrutmen · Surat belum terkirim ·
+>   **Pengaturan lowongan** (tab Lowongan · Dokumen, plus halaman Rincian tiap
+>   lowongan — tempat paket tes, prescreening, SoW, tes teknis, dan formulir data
+>   diri dipilih; tab "Pemetaan lowongan" sudah tidak ada) · **Template pesan**
+>   (Prescreening WA · Undangan psikotes · Tidak lolos · Undangan interview) ·
+>   **Psikotes** (Tes · Video instruksi · Simulasi). Bookmark lama tetap terbuka
+>   dan dialihkan.
+> - **Tab Progress rekrutmen:** Inbox · Lolos CV (prescreening + SoW) ·
+>   Psikotes (link tes dikirim dari SINI) · Tes teknis · Interview · Hasil
+>   interview · Offering · Bergabung, ditambah Cadangan · Mengundurkan diri ·
+>   Tidak lolos. Tahap yang tidak dipakai lowongan dilewati sendiri.
+> - Bahasa sehari-harinya: `perubahan-untuk-hrd-2026-10.md`; keputusannya:
+>   `keputusan-alur-ui-2026-10.md`.
 
-> **Mode pencatatan sejak 22 September 2026.** Selama paket hosting masih
-> gratis, psikotes lewat aplikasi **ditahan** atas keputusan HRD. Jalur yang
-> dipakai sekarang: **Lolos CV → Jadwalkan interview** (tanpa psikotes),
-> undangan ke kandidat lewat **WhatsApp bertemplate**. Langkahnya di bagian 7a.
-> Jalur psikotes di bagian lain berkas ini tetap ada dan tetap bisa dipakai.
+> **"Mode pencatatan" (22 September 2026) sudah tidak berbentuk seperti di
+> bagian 7a.** Tombol "Jadwalkan interview" di tab Lolos CV dibuang 20 Oktober
+> 2026: lowongan tanpa paket psikotes langsung melewati Psikotes, dan
+> kandidatnya dijadwalkan dari tab **Interview** ("Atur jadwal & kirim").
+> Template WhatsApp undangan interview sekarang di menu **Template pesan →
+> Undangan interview**.
 
 Berkas ini menjawab satu pertanyaan: *urutannya apa, dan tombolnya di mana*.
 Ia **tidak** menjelaskan kenapa aturannya begitu — itu milik `../CLAUDE.md`, dan

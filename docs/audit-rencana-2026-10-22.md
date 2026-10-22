@@ -310,6 +310,14 @@ dan `reset:lamaran`, dan larangan `db:migrate` ke produksi. Migrasi
 `20261030120000_cabut_tautan_user_nonaktif`, `20261030130000_sidik_link_kiriman`, dan
 `20261031120000_dua_hrd_link_baru` hanya disebut di peta-dampak.
 
+> **Dibereskan 22 Oktober 2026 (F3, dokumen saja).** Seluruh baris tabel C1
+> dibetulkan di berkas tujuannya, dan fitur di atas dicatat di CLAUDE.md
+> ("Penjaga H7b & tiga migrasi 30–31 Oktober"; larangan `db:migrate`, nama
+> migrasi, dan pengaman `reset:*` sudah dicatat F1). `STATUS.md` dan
+> `cara-penggunaan.md` diberi potret/banner keadaan sekarang; `TODO.md` ditandai
+> usang; `uji-manual.md` diperbarui sebagian. Tabel di atas dibiarkan sebagai
+> potret `0a49831`.
+
 ### C2. Migrasi
 
 - `migrate status` produksi: **47/47 terpasang**, tidak ada yang tertunda atau gagal.
