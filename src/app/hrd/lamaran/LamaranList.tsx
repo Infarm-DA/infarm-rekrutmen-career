@@ -249,6 +249,10 @@ export type LowonganPilihan = {
   tesMati: string[];
   /** Mode WA, soal prescreening dipasang, template belum ada (H7b) — `templatePrescreeningKurang()`. */
   templatePrescreeningKurang: boolean;
+  /** Mode WA: lowongan punya template prescreening sendiri (T2.8). */
+  adaTemplateWa: boolean;
+  /** Tautan SoW Google Docs — isi `{{sow}}` mode WhatsApp (T2.8). */
+  sowUrl: string | null;
   /** Tahap yang dipakai lowongan ini — dasar "tahap dilewati otomatis". */
   memakai: PaketTahap;
 };
@@ -4362,6 +4366,9 @@ export default function LamaranList({
             memakai: l.memakai,
             sow: l.naskah,
             prescreening: l.prescreening,
+            adaTemplateWa: l.adaTemplateWa,
+            templatePrescreeningKurang: l.templatePrescreeningKurang,
+            sowUrl: l.sowUrl,
           }))}
           tutup={() => setPindahFor(null)}
           simpan={(isian) => {

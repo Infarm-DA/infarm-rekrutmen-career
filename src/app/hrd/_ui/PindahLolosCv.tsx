@@ -48,8 +48,17 @@ export type LowonganPindah = {
   sebutan: string;
   isActive: boolean;
   memakai: PaketTahap;
+  /** SoW PUSTAKA (judul naskah) — hanya dibaca untuk mode aplikasi. */
   sow: string | null;
   prescreening: string[];
+  /**
+   * Mode WhatsApp (T2.8, 22 Oktober 2026): yang menentukan bisa-tidaknya
+   * prescreening dikirim adalah template lowongannya, dan SoW-nya tautan Google
+   * Docs di Rincian lowongan (`{{sow}}`), bukan pustaka SoW.
+   */
+  adaTemplateWa: boolean;
+  templatePrescreeningKurang: boolean;
+  sowUrl: string | null;
 };
 
 export default function PindahLolosCv({
@@ -243,16 +252,40 @@ export default function PindahLolosCv({
                   <Lencana nada={tujuan === 'LOLOS_CV' ? 'netral' : 'hijau'}>{label}</Lencana>
                   <span className="min-w-0 flex-1">
                     <strong>{k.nama.split(' ')[0]}</strong> — {l.sebutan}{' '}
-                    {tujuan === 'LOLOS_CV' ? (
+                    {tujuan === 'LOLOS_CV' && l.memakai.modePrescreening === 'WHATSAPP' ? (
                       <>
-                        memakai{' '}
+                        memakai prescreening <strong>lewat WhatsApp</strong>
+                        {l.prescreening.length > 0 && (
+                          <>
+                            {' '}(soal: {l.prescreening.map((p, i) => (
+                              <span key={p}>
+                                {i > 0 && ', '}
+                                <em>{p}</em>
+                              </span>
+                            ))}
+                            )
+                          </>
+                        )}
+                        . Template:{' '}
+                        {l.adaTemplateWa ? (
+                          'ada'
+                        ) : (
+                          <strong className="text-amber-800">belum ada — belum bisa dikirim</strong>
+                        )}
+                        . Tautan SoW (Google Docs):{' '}
+                        {l.sowUrl ? 'ada' : <span className="text-amber-800">belum ada — {'{{sow}}'} akan kosong</span>}
+                        . Menunggu dikirim dari tab Lolos CV.
+                      </>
+                    ) : tujuan === 'LOLOS_CV' ? (
+                      <>
+                        memakai prescreening lewat aplikasi{' '}
                         {[
                           ...l.prescreening.map((p) => (
                             <em key={p}>{p}</em>
                           )),
                           ...(l.sow ? [<em key="sow">{l.sow}</em>] : []),
                         ].reduce<React.ReactNode[]>((acc, x, i) => (i === 0 ? [x] : [...acc, ' dan ', x]), [])}
-                        {l.prescreening.length === 0 && !l.sow && 'SoW/prescreening yang belum terbit'}. Menunggu
+                        {l.prescreening.length === 0 && !l.sow && 'soal prescreening yang belum terbit'}. Menunggu
                         dikirim dari tab Lolos CV.
                       </>
                     ) : (

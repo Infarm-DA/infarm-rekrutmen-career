@@ -528,6 +528,13 @@ export type RingkasLowongan = {
    * tertahan di Lolos CV (H7b). Dasar lencana "template prescreening belum ada".
    */
   templatePrescreeningKurang: boolean;
+  /**
+   * Mode WhatsApp: lowongan ini punya template prescreening sendiri. Dibaca kotak
+   * "Yang terjadi setelah disimpan" (T2.8, 22 Oktober 2026).
+   */
+  adaTemplateWa: boolean;
+  /** Tautan SoW Google Docs (`positions.sow_url`) — isi `{{sow}}` mode WhatsApp. */
+  sowUrl: string | null;
 };
 
 /**
@@ -560,6 +567,7 @@ export async function ringkasSemuaLowongan(): Promise<RingkasLowongan[]> {
         closeAt: true,
         naskahId: true,
         modePrescreening: true,
+        sowUrl: true,
         templateKiriman: { where: { jenis: 'PRESCREENING_WA' }, select: { id: true }, take: 1 },
         screeningForms: {
           orderBy: { sequence: 'asc' },
@@ -672,6 +680,8 @@ export async function ringkasSemuaLowongan(): Promise<RingkasLowongan[]> {
         adaTemplateWa: p.templateKiriman.length > 0,
         adaFormPrescreening: pakaiPrescreening,
       }),
+      adaTemplateWa: p.templateKiriman.length > 0,
+      sowUrl: p.sowUrl,
     };
   });
 }
