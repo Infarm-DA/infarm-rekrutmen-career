@@ -160,6 +160,34 @@ export function butirNormaBerbedaBerkas(n: {
   };
 }
 
+/** Asal versi TAFSIR yang dibuat lewat layar (1 November 2026). */
+const ASAL_TAFSIR_LAYAR = ['UBAH_KALIMAT', 'UBAH_ATURAN', 'UNGGAH'];
+
+/**
+ * Pasangan `butirNormaBerbedaBerkas()` untuk TAFSIR (1 November 2026), aturan
+ * yang sama: hanya versi dari IMPOR BERKAS (`BERKAS_REPO`) yang dinilai; versi
+ * buatan layar memang boleh berbeda dari repo. Sidik berkas `null` = tidak
+ * dinilai.
+ */
+export function butirTafsirBerbedaBerkas(n: {
+  kode: string;
+  nama: string;
+  versi: number;
+  asal: string;
+  sidikAktif: string;
+  sidikBerkas: string | null;
+}): ButirKelengkapan | null {
+  if (ASAL_TAFSIR_LAYAR.includes(n.asal)) return null;
+  if (n.sidikBerkas === null || n.sidikBerkas === n.sidikAktif) return null;
+  return {
+    kode: n.kode,
+    teks: `${n.nama}: tafsir berlaku (versi ${n.versi}, dari impor berkas) BERBEDA dari berkas tafsir di repo — hasil memakai kalimat/aturan lama. Impor ulang berkasnya (npm run import:tafsir), lalu periksa di halaman Norma & tafsir.`,
+    ringkas: 'tafsir ≠ berkas repo',
+    asal: 'HITUNG',
+    nada: 'merah',
+  };
+}
+
 /** Apakah versi norma dibuat lewat layar (unggah / ubah sel). */
 export function normaDiubahLewatLayar(asal: string | null): boolean {
   return asal !== null && ASAL_LAYAR.includes(asal);

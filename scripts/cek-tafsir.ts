@@ -7,6 +7,7 @@ import {
   bacaTinjauan,
   bandingkanTafsir,
   masukanEngine,
+  pilihTafsirHasil,
   periksaTafsir,
   teksBakuTafsir,
   tulisBerkasTafsir,
@@ -17,7 +18,7 @@ import { periksaAturanDisc, vektorDiscMungkin, type BlokDisc } from '../src/lib/
 import { evaluateProfileRules } from '../src/lib/scoring/profile-rules';
 import { interpretasiKraepelin, TAFSIR_KRAEPELIN_BAWAAN } from '../src/lib/kraepelin-interpretasi';
 import { bacaKategoriCfit, TAFSIR_CFIT_BAWAAN } from '../src/lib/cfit-kategori';
-import { polaDiscTanpaRumus } from '../src/lib/kelengkapan-psikotes';
+import { butirTafsirBerbedaBerkas, polaDiscTanpaRumus } from '../src/lib/kelengkapan-psikotes';
 import { normaBerkas } from './_norma-berkas';
 import { isiTafsirBerkas, teksTafsirBerkas } from './_tafsir-berkas';
 
@@ -159,6 +160,36 @@ const ditolak = (nama: string, isi: IsiTafsir) => cek(nama, periksaTafsir(isi).m
   papiOk.faktor[0].keterangan += ' Tambahan uji.';
   cek('PAPI: perubahan kalimat biasa diterima', periksaTafsir(papiOk).masalah.length === 0);
   cek('PAPI: perubahan terbaca di perbandingan', bandingkanTafsir(isiRepo.get('PAPI')!, papiOk).some((p) => p.letak === 'Faktor A · keterangan'));
+}
+
+console.log('\nBerkas unduhan (dengan baris keterangan) terbaca sama');
+for (const [kode, isi] of isiRepo) {
+  const berkas = tulisBerkasTafsir(isi, [`Diunduh dari aplikasi: tafsir ${kode} versi 3 (ubah kalimat).`, 'Sidik isi: abc123']);
+  const ulang = bacaBerkasTafsir(isi.kode, Object.fromEntries(berkas.map((b) => [b.id, b.teks])));
+  cek(`${kode}: unduhan berketerangan → isi sama`, !!ulang.isi && teksBakuTafsir(ulang.isi) === teksBakuTafsir(isi));
+}
+
+console.log('\nKelengkapan: tafsir ≠ berkas repo');
+{
+  const dasar = { kode: 'PAPI', nama: 'Tes PAPI', versi: 2, sidikAktif: 'a', sidikBerkas: 'b' };
+  cek('impor berkas yang berbeda → merah', butirTafsirBerbedaBerkas({ ...dasar, asal: 'BERKAS_REPO' })?.nada === 'merah');
+  cek('buatan layar (ubah kalimat) → tidak merah', butirTafsirBerbedaBerkas({ ...dasar, asal: 'UBAH_KALIMAT' }) === null);
+  cek('buatan layar (ubah aturan) → tidak merah', butirTafsirBerbedaBerkas({ ...dasar, asal: 'UBAH_ATURAN' }) === null);
+  cek('unggah berkas → tidak merah', butirTafsirBerbedaBerkas({ ...dasar, asal: 'UNGGAH' }) === null);
+  cek('sidik sama → tidak ada butir', butirTafsirBerbedaBerkas({ ...dasar, asal: 'BERKAS_REPO', sidikBerkas: 'a' }) === null);
+  cek('berkas tak terbaca → tidak dinilai', butirTafsirBerbedaBerkas({ ...dasar, asal: 'BERKAS_REPO', sidikBerkas: null }) === null);
+}
+
+console.log('\nVersi tafsir milik hasil');
+{
+  const daftar = [
+    { id: 'v3', versi: 3 },
+    { id: 'v1', versi: 1 },
+    { id: 'v2', versi: 2 },
+  ];
+  cek('tafsir_versi_id kosong = versi 1', pilihTafsirHasil(daftar, null)?.id === 'v1');
+  cek('tafsir_versi_id terisi = versi itu', pilihTafsirHasil(daftar, 'v2')?.id === 'v2');
+  cek('tes tanpa versi = tidak ada', pilihTafsirHasil([], null) === null);
 }
 
 console.log('\nTinjauan psikolog');

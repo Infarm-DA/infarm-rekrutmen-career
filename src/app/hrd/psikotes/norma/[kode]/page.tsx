@@ -5,36 +5,63 @@ import { prisma } from '@/lib/prisma';
 import { requireHrd } from '@/lib/guards';
 import { formatDateTime } from '@/lib/labels';
 import { bacaCatatan, namaPengguna } from '@/lib/catatan-pengaturan';
-import { SPEK_NORMA, dariBand, kodeNormaDariSlug, sebutanAsal } from '@/lib/norma';
-import { cariDefinisiNorma, sidikBerkasRepo, sidikTersimpan } from '@/lib/norma-simpan';
-import { jalanTerbuka, ringkasHitungUlang } from '@/lib/hitung-ulang';
+import { KODE_NORMA, SPEK_NORMA, dariBand, sebutanAsal, type KodeNorma } from '@/lib/norma';
+import { sidikBerkasRepo, sidikTersimpan } from '@/lib/norma-simpan';
+import {
+  SPEK_TAFSIR,
+  kodeTafsirDariSlug,
+  sebutanAsalTafsir,
+  sebutanTinjauan,
+  slugTafsir,
+  type IsiTafsir,
+} from '@/lib/tafsir';
+import { cariDefinisiTes, daftarTafsir, sidikBerkasRepoTafsir } from '@/lib/tafsir-simpan';
+import { jalanTerbuka } from '@/lib/hitung-ulang';
 import { PageHeader } from '../../../_ui/StatTile';
 import { Kartu } from '../../../_ui/Kartu';
 import { Lencana } from '../../../_ui/Lencana';
 import { KELAS_TABEL } from '../../../_ui/Tabel';
 import { KELAS_TAUTAN } from '../../../_ui/Isian';
+import SubTabHalaman from '../../../_ui/SubTabHalaman';
 import NormaPanel from './NormaPanel';
+import TafsirPanel from './TafsirPanel';
+import JalanHitungUlang from './JalanHitungUlang';
+import TandaiDitinjau from './TandaiDitinjau';
 
 export const dynamic = 'force-dynamic';
 
+type Tab = 'norma' | 'tafsir' | 'aturan' | 'riwayat';
+
 /**
- * Psikotes → Norma satu tes (Tahap H5, mockup `PS-Norma`).
+ * Psikotes → Norma & tafsir satu tes (Tahap H5 + 1 November 2026).
  *
- * Semua HRD MELIHAT dan MENGUNDUH; mengubah (ubah sel, unggah berkas, hitung
- * ulang) hanya admin — route `/api/hrd/psikotes/norma` yang menjaga.
+ * ANGKA norma (sejak H5) dan KALIMAT tafsir + ATURAN profil DISC (sejak
+ * 1 November 2026) di satu halaman, masing-masing berversi: setiap perubahan =
+ * versi baru dengan alasan, pembuat, sidik, penanda opsional "ditinjau
+ * psikolog", dan pilihan penerapan pada hasil lama (lihat `PenerapanPanel`).
  *
- * Penelusuran dua sumber: setiap versi punya asal, alasan, pembuat, dan
- * SIDIK isi. Sidik versi berlaku dibandingkan dengan sidik berkas di
- * `prisma/data/` pada deploy ini — "berbeda" berarti berkas di repo perlu
- * disamakan (unduh CSV versi itu, lalu commit).
+ * Semua HRD MELIHAT; mengubah, mengunggah, mengunduh, dan menghitung ulang
+ * hanya admin — route `/api/hrd/psikotes/norma` & `/tafsir` yang menjaga.
+ *
+ * Penelusuran dua sumber: sidik versi berlaku dibandingkan dengan berkas di
+ * `prisma/data/` pada deploy ini. Versi dari impor berkas yang berbeda dari
+ * repo = repo perlu disamakan (unduh berkas versi itu, lalu commit); versi
+ * buatan layar memang boleh berbeda.
  */
-export default async function NormaPage({ params }: { params: { kode: string } }) {
-  const kode = kodeNormaDariSlug(params.kode);
+export default async function NormaPage({
+  params,
+  searchParams,
+}: {
+  params: { kode: string };
+  searchParams?: { tab?: string };
+}) {
+  const kode = kodeTafsirDariSlug(params.kode);
   if (!kode) notFound();
+  const kodeNorma: KodeNorma | null = (KODE_NORMA as readonly string[]).includes(kode) ? (kode as KodeNorma) : null;
   const user = await requireHrd();
   const bolehUbah = user.role === UserRole.ADMIN;
 
-  const def = await cariDefinisiNorma(kode);
+  const def = await cariDefinisiTes(kode);
   if (!def) {
     return (
       <Kartu className="p-10 text-center text-isi text-tinta-redup">
@@ -43,44 +70,48 @@ export default async function NormaPage({ params }: { params: { kode: string } }
     );
   }
 
-  const [versi, catatan, hitung, jalan] = await Promise.all([
-    prisma.normTable.findMany({
-      where: { testDefinitionId: def.id },
-      orderBy: [{ version: 'desc' }, { createdAt: 'desc' }],
-      include: {
-        _count: { select: { results: true } },
-        bands: {
-          orderBy: { sortOrder: 'asc' },
-          select: {
-            dimension: true,
-            scoreSet: true,
-            rawMin: true,
-            rawMax: true,
-            normedScore: true,
-            label: true,
-            description: true,
+  const daftarTab: Tab[] = [...(kodeNorma ? (['norma'] as const) : []), 'tafsir', ...(kode === 'DISC' ? (['aturan'] as const) : []), 'riwayat'];
+  const tab: Tab = daftarTab.includes(searchParams?.tab as Tab) ? (searchParams!.tab as Tab) : daftarTab[0];
+  const href = (t: Tab) => `/hrd/psikotes/norma/${slugTafsir(kode)}?tab=${t}`;
+
+  const [versi, tafsir, catatan, jalan] = await Promise.all([
+    kodeNorma
+      ? prisma.normTable.findMany({
+          where: { testDefinitionId: def.id },
+          orderBy: [{ version: 'desc' }, { createdAt: 'desc' }],
+          include: {
+            _count: { select: { results: true } },
+            bands: {
+              orderBy: { sortOrder: 'asc' },
+              select: { dimension: true, scoreSet: true, rawMin: true, rawMax: true, normedScore: true, label: true, description: true },
+            },
           },
-        },
-      },
-    }),
-    bacaCatatan(['NORMA', 'HITUNG_ULANG_NORMA', 'HITUNG_ULANG_NORMA_SELESAI'], 80),
-    ringkasHitungUlang(kode),
-    // Jalan hitung ulang yang belum selesai (21 Oktober 2026) — dasar
-    // "Lanjutkan", dibaca dari catatan jalannya, bukan dari catatan simpan.
+        })
+      : Promise.resolve([]),
+    daftarTafsir(def.id),
+    bacaCatatan(['NORMA', 'TAFSIR', 'HITUNG_ULANG_NORMA', 'HITUNG_ULANG_NORMA_SELESAI'], 80),
+    // Jalan hitung ulang yang belum selesai — dasar "Lanjutkan", dibaca dari
+    // catatan jalannya, bukan dari catatan simpan.
     jalanTerbuka(kode),
   ]);
   const aktif = versi.find((v) => v.isActive) ?? null;
-  const nama = await namaPengguna(versi.map((v) => v.dibuatOlehId));
-  const sidikRepo = sidikBerkasRepo(kode);
+  const tafsirAktif = tafsir.find((v) => v.aktif) ?? null;
+  const nama = await namaPengguna([...versi.map((v) => v.dibuatOlehId), ...tafsir.map((v) => v.dibuatOlehId), jalan?.olehId ?? null]);
+  const sidikRepo = kodeNorma ? sidikBerkasRepo(kodeNorma) : null;
   const sidikOf = (v: (typeof versi)[number]) => v.sidik ?? sidikTersimpan(v.bands);
   const sidikAktif = aktif ? sidikOf(aktif) : null;
+  const sidikRepoTafsir = sidikBerkasRepoTafsir(kode);
+  const isiNormaAktif = kodeNorma && aktif ? dariBand(kodeNorma, aktif.bands) : null;
+  const tes = { jenis: def.type, metodeScoring: def.scoringMethod };
+  const oleh = (id: string | null, asal: string | null) => (id ? (nama.get(id) ?? 'akun yang sudah dihapus') : asal ? 'lewat terminal' : '—');
+
   // Riwayat hitung ulang: siapa, kapan, versi asal → baru, rentang, jumlah, dan
   // apakah salinan user ikut diperbarui (keputusan HRD 21 Oktober 2026).
   const riwayatJalan = catatan
     .filter((c) => c.sasaran === kode && c.jenis === 'HITUNG_ULANG_NORMA')
     .map((c) => {
       const isi = c.sesudah as {
-        versi?: number; dari?: string; sampai?: string; perbaruiTerkirim?: boolean; sasaran?: number; terkirim?: number;
+        versi?: number | null; tafsirVersi?: number | null; dari?: string; sampai?: string; perbaruiTerkirim?: boolean; sasaran?: number; terkirim?: number;
       } | null;
       const asal = (c.sebelum as { asal?: { versi: number | null; jumlah: number }[] } | null)?.asal ?? [];
       const selesai = catatan.find(
@@ -89,7 +120,18 @@ export default async function NormaPage({ params }: { params: { kode: string } }
       const hasil = selesai?.sesudah as { dihitungUlang?: number; gagalTersisa?: number; salinanUserDiperbarui?: number } | null;
       return { c, isi, asal, selesai, hasil };
     });
-  const jumlahBerkas = SPEK_NORMA[kode].berkas.length;
+  const jumlahBerkas = kodeNorma ? SPEK_NORMA[kodeNorma].berkas.length : 0;
+
+  const keteranganVersi = [
+    aktif
+      ? `norma versi ${aktif.version} · ${formatDateTime(aktif.effectiveFrom ?? aktif.createdAt)} WIB · ${sebutanAsal(aktif.asal)} · ${sebutanTinjauan(aktif)}`
+      : kodeNorma
+        ? 'belum ada norma berlaku'
+        : 'tanpa tabel norma (ipsatif)',
+    tafsirAktif
+      ? `tafsir versi ${tafsirAktif.versi} · ${formatDateTime(tafsirAktif.createdAt)} WIB · ${sebutanAsalTafsir(tafsirAktif.asal)} · ${sebutanTinjauan(tafsirAktif)}`
+      : 'belum ada versi tafsir',
+  ].join('  —  ');
 
   return (
     <div className="space-y-4">
@@ -97,209 +139,322 @@ export default async function NormaPage({ params }: { params: { kode: string } }
         <Link href="/hrd/psikotes?tab=tes" className={KELAS_TAUTAN}>
           Psikotes
         </Link>{' '}
-        / {def.name} / Norma
+        / {def.name} / Norma & tafsir
       </p>
-      <PageHeader
-        judul={`Norma ${def.name}`}
-        keterangan={
-          aktif
-            ? `berlaku: ${aktif.name} versi ${aktif.version} · ${formatDateTime(aktif.effectiveFrom ?? aktif.createdAt)} WIB · ${sebutanAsal(aktif.asal)}`
-            : 'Belum ada versi yang berlaku.'
-        }
+      <PageHeader judul={`Norma & tafsir ${def.name}`} keterangan={`Berlaku: ${keteranganVersi}`} />
+
+      {jalan && jalan.sisa > 0 && (
+        <JalanHitungUlang
+          kode={kode}
+          bolehUbah={bolehUbah}
+          jalan={{
+            id: jalan.id,
+            dari: jalan.dari,
+            sampai: jalan.sampai,
+            perbaruiTerkirim: jalan.perbaruiTerkirim,
+            sisa: jalan.sisa,
+            oleh: nama.get(jalan.olehId ?? '') ?? 'akun lain',
+            versi: [jalan.versi ? `norma v${jalan.versi}` : null, jalan.tafsirVersi ? `tafsir v${jalan.tafsirVersi}` : null]
+              .filter(Boolean)
+              .join(' · '),
+          }}
+        />
+      )}
+
+      <SubTabHalaman<Tab>
+        label="Bagian"
+        aktif={tab}
+        butir={daftarTab.map((t) => ({
+          kunci: t,
+          teks: { norma: 'Norma (angka)', tafsir: 'Tafsir (kalimat)', aturan: 'Aturan profil', riwayat: 'Riwayat versi' }[t],
+          href: href(t),
+        }))}
       />
 
-      {aktif && (
-        <div
-          className={`rounded-xl border px-4 py-3 text-isi ${
-            sidikRepo && sidikRepo === sidikAktif
-              ? 'border-brand-200 bg-brand-50 text-brand-800'
-              : 'border-amber-200 bg-amber-50 text-amber-900'
-          }`}
-        >
-          {sidikRepo === null ? (
-            <>Berkas norma di repo tidak terbaca di server ini, jadi kesamaannya dengan versi berlaku tidak bisa dipastikan.</>
-          ) : sidikRepo === sidikAktif ? (
-            <>
-              Berkas di repo ({SPEK_NORMA[kode].berkas.map((b) => b.path).join(' + ')}) sama persis dengan versi{' '}
-              {aktif.version} yang berlaku.
-            </>
+      {tab === 'norma' && kodeNorma && (
+        <>
+          {aktif && (
+            <BandingRepo
+              sama={sidikRepo !== null && sidikRepo === sidikAktif}
+              tidakTerbaca={sidikRepo === null}
+              berkas={SPEK_NORMA[kodeNorma].berkas.map((b) => b.path)}
+              versi={aktif.version}
+              bolehUbah={bolehUbah}
+              lewatLayar={aktif.asal === 'UBAH_SEL' || aktif.asal === 'UNGGAH'}
+              jenis="CSV"
+            />
+          )}
+          <NormaPanel
+            key={aktif?.id ?? 'kosong'}
+            kode={kodeNorma}
+            aktif={aktif ? { id: aktif.id, versi: aktif.version } : null}
+            isi={isiNormaAktif}
+            bolehUbah={bolehUbah}
+            tes={tes}
+          />
+        </>
+      )}
+
+      {(tab === 'tafsir' || tab === 'aturan') && (
+        <>
+          {tafsirAktif && (
+            <BandingRepo
+              sama={sidikRepoTafsir !== null && sidikRepoTafsir === tafsirAktif.sidik}
+              tidakTerbaca={sidikRepoTafsir === null}
+              berkas={SPEK_TAFSIR[kode].berkas.map((b) => b.path)}
+              versi={tafsirAktif.versi}
+              bolehUbah={bolehUbah}
+              lewatLayar={tafsirAktif.asal !== 'BERKAS_REPO'}
+              jenis="berkas"
+            />
+          )}
+          <TafsirPanel
+            key={`${tafsirAktif?.id ?? 'kosong'}:${tab}`}
+            kode={kode}
+            bagian={tab === 'aturan' ? 'ATURAN' : 'KALIMAT'}
+            aktif={tafsirAktif ? { id: tafsirAktif.id, versi: tafsirAktif.versi } : null}
+            isi={(tafsirAktif?.isi ?? null) as IsiTafsir | null}
+            norma={isiNormaAktif}
+            bolehUbah={bolehUbah}
+            tes={tes}
+            tautanNorma={kodeNorma ? href('norma') : null}
+          />
+          <p className="max-w-baca text-meta text-tinta-redup">
+            Kalimat dan aturan hanya dari dokumen HRD atau psikolog — yang dikosongkan ditolak, tidak diisi apa pun.{' '}
+            {kode === 'PAPI' && 'Butir tafsir per rentang skor bagian dari norma (tab Norma), karena berversi bersama batasnya. '}
+            {kode === 'DISC' && 'Aturan penentuan No Profil ada di tab Aturan profil; jumlahnya tetap 40. '}
+          </p>
+        </>
+      )}
+
+      {tab === 'riwayat' && (
+        <>
+          {riwayatJalan.length > 0 && (
+            <Kartu className="overflow-x-auto">
+              <table className={`${KELAS_TABEL.tabel} min-w-[900px]`}>
+                <thead>
+                  <tr>
+                    {['Hitung ulang', 'Oleh · kapan', 'Versi asal → baru', 'Rentang selesai dikerjakan', 'Jumlah', 'Hasil yang sudah dikirim ke user'].map((k) => (
+                      <th key={k} className={KELAS_TABEL.kepala}>
+                        {k}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {riwayatJalan.map(({ c, isi, asal, selesai, hasil }) => (
+                    <tr key={c.id}>
+                      <td className={KELAS_TABEL.sel}>
+                        {selesai ? <Lencana nada="hijau">selesai</Lencana> : <Lencana nada="amber">belum selesai</Lencana>}
+                        {selesai && <div className="text-meta text-tinta-redup">{formatDateTime(selesai.pada)}</div>}
+                      </td>
+                      <td className={KELAS_TABEL.sel}>
+                        {c.oleh}
+                        <div className="text-meta text-tinta-redup">{formatDateTime(c.pada)}</div>
+                      </td>
+                      <td className={KELAS_TABEL.sel}>
+                        {asal.length > 0 ? asal.map((a) => `${a.versi === null ? 'tanpa norma' : `v${a.versi}`} (${a.jumlah})`).join(', ') : '—'} →{' '}
+                        {[isi?.versi ? `norma v${isi.versi}` : null, isi?.tafsirVersi ? `tafsir v${isi.tafsirVersi}` : null].filter(Boolean).join(' · ') || '?'}
+                      </td>
+                      <td className={KELAS_TABEL.sel}>
+                        {isi?.dari ?? '—'} s.d. {isi?.sampai ?? '—'}
+                      </td>
+                      <td className={`${KELAS_TABEL.sel} tabular-nums`}>
+                        {hasil ? `${hasil.dihitungUlang ?? 0} dari ${isi?.sasaran ?? '?'}` : `sasaran ${isi?.sasaran ?? '?'}`}
+                        {(hasil?.gagalTersisa ?? 0) > 0 && <div className="text-meta text-rose-700">{hasil!.gagalTersisa} gagal / tersisa</div>}
+                      </td>
+                      <td className={KELAS_TABEL.sel}>
+                        {isi?.terkirim ?? 0} hasil ·{' '}
+                        {isi?.perbaruiTerkirim ? <strong>ikut diperbarui</strong> : 'tidak diubah — user tetap melihat versi saat dikirim'}
+                        {hasil && isi?.perbaruiTerkirim && (
+                          <div className="text-meta text-tinta-redup">{hasil.salinanUserDiperbarui ?? 0} salinan user diperbarui</div>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Kartu>
+          )}
+
+          <h2 className="text-dasar font-semibold text-tinta">Versi tafsir</h2>
+          {tafsir.length === 0 ? (
+            <Kartu className="p-4 text-isi text-tinta-redup">
+              Belum ada versi tafsir. Jalankan <code>npm run tafsir:awal</code>.
+            </Kartu>
           ) : (
+            <Kartu className="overflow-x-auto">
+              <table className={`${KELAS_TABEL.tabel} min-w-[900px]`}>
+                <thead>
+                  <tr>
+                    {['Versi', 'Asal', 'Oleh · kapan', 'Alasan', 'Ditinjau psikolog', 'Dipakai hasil', 'Berkas repo', ...(bolehUbah ? ['Unduh'] : [])].map((k) => (
+                      <th key={k} className={KELAS_TABEL.kepala}>
+                        {k}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {tafsir.map((v) => (
+                    <tr key={v.id}>
+                      <td className={KELAS_TABEL.sel}>
+                        <span className="tabular-nums">v{v.versi}</span>{' '}
+                        {v.aktif ? <Lencana nada="hijau">berlaku</Lencana> : <span className="text-meta text-tinta-redup">lama</span>}
+                      </td>
+                      <td className={KELAS_TABEL.sel}>
+                        {sebutanAsalTafsir(v.asal)}
+                        {v.dariVersiId && (
+                          <div className="text-meta text-tinta-redup">menggantikan v{tafsir.find((x) => x.id === v.dariVersiId)?.versi ?? '?'}</div>
+                        )}
+                      </td>
+                      <td className={KELAS_TABEL.sel}>
+                        {oleh(v.dibuatOlehId, v.asal)}
+                        <div className="text-meta text-tinta-redup">{formatDateTime(v.createdAt)}</div>
+                      </td>
+                      <td className={`${KELAS_TABEL.sel} max-w-[320px]`}>{v.alasan}</td>
+                      <td className={KELAS_TABEL.sel}>
+                        <span className={v.ditinjauPsikologNama ? '' : 'text-meta text-tinta-redup'}>{sebutanTinjauan(v)}</span>
+                        {bolehUbah && !v.ditinjauPsikologNama && <TandaiDitinjau jenis="TAFSIR" versiId={v.id} />}
+                      </td>
+                      <td className={`${KELAS_TABEL.sel} tabular-nums`}>
+                        {v._count.hasil}
+                        {v.versi === 1 && <div className="text-meta text-tinta-redup">+ hasil sebelum versi tafsir</div>}
+                      </td>
+                      <td className={KELAS_TABEL.sel}>
+                        {sidikRepoTafsir === null ? '—' : sidikRepoTafsir === v.sidik ? <Lencana nada="hijau">sama</Lencana> : <span className="text-meta">berbeda</span>}
+                        <div className="font-mono text-meta text-zinc-400" title={v.sidik}>
+                          {v.sidik.slice(0, 10)}
+                        </div>
+                      </td>
+                      {bolehUbah && (
+                        <td className={KELAS_TABEL.sel}>
+                          {SPEK_TAFSIR[kode].berkas.map((b, i) => (
+                            <a key={b.id} href={`/api/hrd/psikotes/tafsir/${v.id}/berkas?berkas=${i}`} download className={`${KELAS_TAUTAN} mr-2 whitespace-nowrap`}>
+                              {b.path.split('/').pop()}
+                            </a>
+                          ))}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Kartu>
+          )}
+
+          {kodeNorma && (
             <>
-              Versi {aktif.version} yang berlaku <strong>berbeda</strong> dari berkas di repo (
-              {SPEK_NORMA[kode].berkas.map((b) => b.path).join(' + ')}).{' '}
-              {bolehUbah
-                ? 'Unduh CSV versi ini lalu commit ke repo'
-                : 'Minta admin mengunduh CSV versi ini lalu meng-commit-nya ke repo'}
-              , supaya
-              import berikutnya dari terminal tidak mengembalikan norma lama.
+              <h2 className="text-dasar font-semibold text-tinta">Versi norma</h2>
+              <Kartu className="overflow-x-auto">
+                <table className={`${KELAS_TABEL.tabel} min-w-[900px]`}>
+                  <thead>
+                    <tr>
+                      {/* Kolom Unduh hanya untuk admin (K5, 22 Oktober 2026) — route-nya juga. */}
+                      {['Versi', 'Asal', 'Oleh · kapan', 'Alasan', 'Ditinjau psikolog', 'Dipakai hasil', 'Berkas repo', ...(bolehUbah ? ['Unduh'] : [])].map((k) => (
+                        <th key={k} className={KELAS_TABEL.kepala}>
+                          {k}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {versi.map((v) => {
+                      const sama = sidikRepo !== null && sidikOf(v) === sidikRepo;
+                      return (
+                        <tr key={v.id}>
+                          <td className={KELAS_TABEL.sel}>
+                            <span className="tabular-nums">v{v.version}</span>{' '}
+                            {v.isActive ? <Lencana nada="hijau">berlaku</Lencana> : <span className="text-meta text-tinta-redup">lama</span>}
+                            <div className="font-mono text-meta text-zinc-400">{v.code}</div>
+                          </td>
+                          <td className={KELAS_TABEL.sel}>
+                            {sebutanAsal(v.asal)}
+                            {v.dariVersiId && (
+                              <div className="text-meta text-tinta-redup">menggantikan v{versi.find((x) => x.id === v.dariVersiId)?.version ?? '?'}</div>
+                            )}
+                          </td>
+                          <td className={KELAS_TABEL.sel}>
+                            {oleh(v.dibuatOlehId, v.asal)}
+                            <div className="text-meta text-tinta-redup">{formatDateTime(v.createdAt)}</div>
+                          </td>
+                          <td className={`${KELAS_TABEL.sel} max-w-[320px]`}>{v.alasan ?? <span className="text-tinta-redup">—</span>}</td>
+                          <td className={KELAS_TABEL.sel}>
+                            <span className={v.ditinjauPsikologNama ? '' : 'text-meta text-tinta-redup'}>{sebutanTinjauan(v)}</span>
+                            {bolehUbah && !v.ditinjauPsikologNama && <TandaiDitinjau jenis="NORMA" versiId={v.id} />}
+                          </td>
+                          <td className={`${KELAS_TABEL.sel} tabular-nums`}>{v._count.results}</td>
+                          <td className={KELAS_TABEL.sel}>
+                            {sidikRepo === null ? '—' : sama ? <Lencana nada="hijau">sama</Lencana> : <span className="text-meta">berbeda</span>}
+                            <div className="font-mono text-meta text-zinc-400" title={sidikOf(v)}>
+                              {sidikOf(v).slice(0, 10)}
+                            </div>
+                          </td>
+                          {bolehUbah && (
+                            <td className={KELAS_TABEL.sel}>
+                              {Array.from({ length: jumlahBerkas }, (_, i) => (
+                                <a key={i} href={`/api/hrd/psikotes/norma/${v.id}/csv?berkas=${i}`} download className={`${KELAS_TAUTAN} mr-2 whitespace-nowrap`}>
+                                  {jumlahBerkas > 1 ? (i === 0 ? 'CSV line 1&2' : 'CSV line 3') : 'Unduh CSV'}
+                                </a>
+                              ))}
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </Kartu>
             </>
           )}
-        </div>
+          <p className="max-w-baca text-meta text-tinta-redup">
+            Versi lama tidak pernah dihapus — hasil kandidat merujuk versi norma DAN versi tafsir yang dipakai saat dihitung.
+            Sidik adalah SHA-256 atas isi datanya. Dari terminal: <code>npm run periksa:norma</code>,{' '}
+            <code>npm run import:tafsir -- --kode {kode} --periksa</code>.
+          </p>
+        </>
       )}
+    </div>
+  );
+}
 
-      <NormaPanel
-        key={aktif?.id ?? 'kosong'}
-        kode={kode}
-        aktif={aktif ? { id: aktif.id, versi: aktif.version } : null}
-        isi={aktif ? dariBand(kode, aktif.bands) : null}
-        bolehUbah={bolehUbah}
-        hitung={{ sisa: hitung.sisa, rumusLain: hitung.rumusLain, semuaRumusIni: hitung.semuaRumusIni }}
-        jalan={
-          jalan && jalan.sisa > 0
-            ? {
-                id: jalan.id,
-                dari: jalan.dari,
-                sampai: jalan.sampai,
-                perbaruiTerkirim: jalan.perbaruiTerkirim,
-                sisa: jalan.sisa,
-                oleh: (await namaPengguna([jalan.olehId])).get(jalan.olehId ?? '') ?? 'akun lain',
-              }
-            : null
-        }
-      />
-
-      {riwayatJalan.length > 0 && (
-        <Kartu className="overflow-x-auto">
-          <table className={`${KELAS_TABEL.tabel} min-w-[900px]`}>
-            <thead>
-              <tr>
-                {['Hitung ulang', 'Oleh · kapan', 'Versi asal → baru', 'Rentang selesai dikerjakan', 'Jumlah', 'Hasil yang sudah dikirim ke user'].map((k) => (
-                  <th key={k} className={KELAS_TABEL.kepala}>
-                    {k}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {riwayatJalan.map(({ c, isi, asal, selesai, hasil }) => (
-                <tr key={c.id}>
-                  <td className={KELAS_TABEL.sel}>
-                    {selesai ? <Lencana nada="hijau">selesai</Lencana> : <Lencana nada="amber">belum selesai</Lencana>}
-                    {selesai && <div className="text-meta text-tinta-redup">{formatDateTime(selesai.pada)}</div>}
-                  </td>
-                  <td className={KELAS_TABEL.sel}>
-                    {c.oleh}
-                    <div className="text-meta text-tinta-redup">{formatDateTime(c.pada)}</div>
-                  </td>
-                  <td className={KELAS_TABEL.sel}>
-                    {asal.length > 0
-                      ? asal.map((a) => `${a.versi === null ? 'tanpa norma' : `v${a.versi}`} (${a.jumlah})`).join(', ')
-                      : '—'}{' '}
-                    → v{isi?.versi ?? '?'}
-                  </td>
-                  <td className={KELAS_TABEL.sel}>
-                    {isi?.dari ?? '—'} s.d. {isi?.sampai ?? '—'}
-                  </td>
-                  <td className={`${KELAS_TABEL.sel} tabular-nums`}>
-                    {hasil ? `${hasil.dihitungUlang ?? 0} dari ${isi?.sasaran ?? '?'}` : `sasaran ${isi?.sasaran ?? '?'}`}
-                    {(hasil?.gagalTersisa ?? 0) > 0 && (
-                      <div className="text-meta text-rose-700">{hasil!.gagalTersisa} gagal / tersisa</div>
-                    )}
-                  </td>
-                  <td className={KELAS_TABEL.sel}>
-                    {isi?.terkirim ?? 0} hasil ·{' '}
-                    {isi?.perbaruiTerkirim ? (
-                      <strong>ikut diperbarui</strong>
-                    ) : (
-                      'tidak diubah — user tetap melihat versi saat dikirim'
-                    )}
-                    {hasil && isi?.perbaruiTerkirim && (
-                      <div className="text-meta text-tinta-redup">{hasil.salinanUserDiperbarui ?? 0} salinan user diperbarui</div>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Kartu>
+/** Kotak "sama / berbeda dengan berkas repo" untuk versi berlaku. */
+function BandingRepo({
+  sama,
+  tidakTerbaca,
+  berkas,
+  versi,
+  bolehUbah,
+  lewatLayar,
+  jenis,
+}: {
+  sama: boolean;
+  tidakTerbaca: boolean;
+  berkas: string[];
+  versi: number;
+  bolehUbah: boolean;
+  lewatLayar: boolean;
+  jenis: 'CSV' | 'berkas';
+}) {
+  return (
+    <div
+      className={`rounded-xl border px-4 py-3 text-isi ${
+        sama || tidakTerbaca ? 'border-brand-200 bg-brand-50 text-brand-800' : 'border-amber-200 bg-amber-50 text-amber-900'
+      }`}
+    >
+      {tidakTerbaca ? (
+        <>Berkas di repo tidak terbaca di server ini, jadi kesamaannya dengan versi berlaku tidak bisa dipastikan.</>
+      ) : sama ? (
+        <>
+          Berkas di repo ({berkas.join(' + ')}) sama persis dengan versi {versi} yang berlaku.
+        </>
+      ) : (
+        <>
+          Versi {versi} yang berlaku <strong>berbeda</strong> dari berkas di repo ({berkas.join(' + ')})
+          {lewatLayar ? ', karena dibuat lewat layar' : ''}.{' '}
+          {bolehUbah ? `Unduh ${jenis} versi ini (tab Riwayat versi) lalu commit ke repo` : `Minta admin mengunduh ${jenis} versi ini lalu meng-commit-nya ke repo`},
+          supaya impor berikutnya dari terminal tidak mengembalikan isi lama.
+        </>
       )}
-
-      <p className="max-w-baca text-meta text-tinta-redup">
-        Yang diubah di sini hanya tabel norma berversi.{' '}
-        {kode === 'CFIT' && 'Kategori & interpretasi IQ (cfit-kategori.json) '}
-        {kode === 'KRAEPELIN' && 'Interpretasi 49 kombinasi (kraepelin-interpretasi.json) '}
-        {kode === 'DISC' && 'Rumus & deskripsi profil DISC '}
-        {kode !== 'PAPI' && 'tetap berkas di repo dan berubah lewat deploy. '}
-        Angka psikometri hanya dari dokumen HRD atau psikolog — sel yang kosong dibiarkan kosong.
-      </p>
-
-      <Kartu className="overflow-x-auto">
-        <table className={`${KELAS_TABEL.tabel} min-w-[900px]`}>
-          <thead>
-            <tr>
-              {/* Kolom Unduh hanya untuk admin (K5, 22 Oktober 2026) — route-nya juga. */}
-              {[
-                'Versi',
-                'Asal',
-                'Oleh · kapan',
-                'Alasan',
-                'Dipakai hasil',
-                'Berkas repo',
-                ...(bolehUbah ? ['Unduh'] : []),
-              ].map((k) => (
-                <th key={k} className={KELAS_TABEL.kepala}>
-                  {k}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {versi.map((v) => {
-              const sama = sidikRepo !== null && sidikOf(v) === sidikRepo;
-              return (
-                <tr key={v.id}>
-                  <td className={KELAS_TABEL.sel}>
-                    <span className="tabular-nums">v{v.version}</span>{' '}
-                    {v.isActive ? <Lencana nada="hijau">berlaku</Lencana> : <span className="text-meta text-tinta-redup">lama</span>}
-                    <div className="font-mono text-meta text-zinc-400">{v.code}</div>
-                  </td>
-                  <td className={KELAS_TABEL.sel}>
-                    {sebutanAsal(v.asal)}
-                    {v.dariVersiId && (
-                      <div className="text-meta text-tinta-redup">
-                        menggantikan v{versi.find((x) => x.id === v.dariVersiId)?.version ?? '?'}
-                      </div>
-                    )}
-                  </td>
-                  <td className={KELAS_TABEL.sel}>
-                    {v.dibuatOlehId ? (nama.get(v.dibuatOlehId) ?? 'akun yang sudah dihapus') : v.asal ? 'lewat terminal' : '—'}
-                    <div className="text-meta text-tinta-redup">{formatDateTime(v.createdAt)}</div>
-                  </td>
-                  <td className={`${KELAS_TABEL.sel} max-w-[320px]`}>
-                    {v.alasan ?? <span className="text-tinta-redup">—</span>}
-                  </td>
-                  <td className={`${KELAS_TABEL.sel} tabular-nums`}>{v._count.results}</td>
-                  <td className={KELAS_TABEL.sel}>
-                    {sidikRepo === null ? '—' : sama ? <Lencana nada="hijau">sama</Lencana> : <span className="text-meta">berbeda</span>}
-                    <div className="font-mono text-meta text-zinc-400" title={sidikOf(v)}>
-                      {sidikOf(v).slice(0, 10)}
-                    </div>
-                  </td>
-                  {bolehUbah && (
-                    <td className={KELAS_TABEL.sel}>
-                      {Array.from({ length: jumlahBerkas }, (_, i) => (
-                        <a
-                          key={i}
-                          href={`/api/hrd/psikotes/norma/${v.id}/csv?berkas=${i}`}
-                          download
-                          className={`${KELAS_TAUTAN} mr-2 whitespace-nowrap`}
-                        >
-                          {jumlahBerkas > 1 ? (i === 0 ? 'CSV line 1&2' : 'CSV line 3') : 'Unduh CSV'}
-                        </a>
-                      ))}
-                    </td>
-                  )}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </Kartu>
-      <p className="max-w-baca text-meta text-tinta-redup">
-        Versi lama tidak pernah dihapus — hasil kandidat merujuk versi yang dipakai saat dihitung. Sidik adalah
-        SHA-256 atas isi datanya; dua versi bersidik sama menghasilkan skor yang sama untuk setiap kandidat. Dari
-        terminal: <code>npm run periksa:norma</code>.
-      </p>
     </div>
   );
 }

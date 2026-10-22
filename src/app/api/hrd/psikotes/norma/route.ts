@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getApiAdminUser } from '@/lib/guards';
-import { KODE_NORMA, bacaBerkasNorma, bacaRentangHitungUlang, type IsiNorma } from '@/lib/norma';
+import { KODE_NORMA, bacaBerkasNorma, bacaRentangHitungUlang, periksaNorma, type IsiNorma, type KodeNorma } from '@/lib/norma';
+import { KODE_TAFSIR, bacaTinjauan } from '@/lib/tafsir';
 import { NormaError, bacaNormaAktif, simpanVersiNorma } from '@/lib/norma-simpan';
 import {
   HitungUlangError,
+  bandingkanDraf,
   hitungUlangBatch,
   mulaiHitungUlang,
   pratinjauHitungUlang,
@@ -26,6 +28,11 @@ import {
  *                satu hasil pun dihitung
  *   HITUNG_ULANG satu putaran jalan itu (bertahap, bisa dilanjutkan). Rentang &
  *                pilihannya dibaca dari catatan jalannya, bukan dari browser.
+ *   BANDINGKAN   baca saja — hasil yang tampilannya berubah dengan draf norma
+ *                ini, beserta contoh lama vs baru (1 November 2026).
+ *
+ * Sejak 1 November 2026 ketiga aksi hitung ulang juga melayani TAFSIR (dan
+ * Belbin, yang tanpa norma): "belum terbaru" = norma ATAU tafsir.
  */
 const tanggal = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const angka = z.number().finite();
@@ -78,10 +85,21 @@ const bodySchema = z.discriminatedUnion('aksi', [
     berkas: z.record(z.string().max(300_000)).optional(),
     alasan: z.string().max(1000),
     hitungUlang: z.boolean(),
+    ditinjauNama: z.string().max(200).optional(),
+    ditinjauPada: z.string().max(20).optional(),
+  }),
+  z.object({
+    aksi: z.literal('BANDINGKAN'),
+    kode: z.enum(KODE_NORMA),
+    asal: z.enum(['UBAH_SEL', 'UNGGAH']),
+    isi: isiSchema.optional(),
+    berkas: z.record(z.string().max(300_000)).optional(),
+    dari: tanggal.optional(),
+    sampai: tanggal.optional(),
   }),
   z.object({
     aksi: z.literal('PRATINJAU_HITUNG_ULANG'),
-    kode: z.enum(KODE_NORMA),
+    kode: z.enum(KODE_TAFSIR),
     dari: tanggal,
     sampai: tanggal,
     /** Dari jendela simpan: versi baru belum ada, jadi semua hasil berumus ini ikut. */
@@ -89,14 +107,14 @@ const bodySchema = z.discriminatedUnion('aksi', [
   }),
   z.object({
     aksi: z.literal('MULAI_HITUNG_ULANG'),
-    kode: z.enum(KODE_NORMA),
+    kode: z.enum(KODE_TAFSIR),
     dari: tanggal,
     sampai: tanggal,
     perbaruiTerkirim: z.boolean(),
   }),
   z.object({
     aksi: z.literal('HITUNG_ULANG'),
-    kode: z.enum(KODE_NORMA),
+    kode: z.enum(KODE_TAFSIR),
     jalanId: z.string().min(1).max(60),
     setelahId: z.string().nullable(),
   }),
@@ -138,24 +156,35 @@ export async function POST(req: Request) {
     }
     throw e;
   }
-  if (body.aksi !== 'SIMPAN') return NextResponse.json({ message: 'Tindakan tidak dikenal.' }, { status: 400 });
-
-  let isi: IsiNorma | null = null;
-  if (body.asal === 'UNGGAH') {
-    if (!body.berkas) return NextResponse.json({ message: 'Berkas belum dipilih.' }, { status: 400 });
-    const aktif = await bacaNormaAktif(body.kode);
-    const hasil = bacaBerkasNorma(body.kode, body.berkas, aktif?.isi ?? null);
-    if (!hasil.isi || hasil.masalah.length > 0) {
-      return NextResponse.json(
-        { message: 'Berkas belum bisa dibaca.', masalah: hasil.masalah },
-        { status: 400 },
-      );
-    }
-    isi = hasil.isi;
-  } else {
-    if (!body.isi) return NextResponse.json({ message: 'Isi norma kosong.' }, { status: 400 });
-    isi = body.isi;
+  if (body.aksi !== 'SIMPAN' && body.aksi !== 'BANDINGKAN') {
+    return NextResponse.json({ message: 'Tindakan tidak dikenal.' }, { status: 400 });
   }
+
+  const calon = await isiDari(body);
+  if ('masalah' in calon) {
+    return NextResponse.json({ message: 'Berkas belum bisa dibaca.', masalah: calon.masalah }, { status: 400 });
+  }
+  const isi = calon.isi;
+
+  if (body.aksi === 'BANDINGKAN') {
+    const p = periksaNorma(body.kode, isi);
+    if (p.masalah.length > 0) return NextResponse.json({ message: 'Perbaiki dulu isinya.', masalah: p.masalah }, { status: 400 });
+    let rentang = null;
+    if (body.dari && body.sampai) {
+      const r = bacaRentangHitungUlang(body.dari, body.sampai);
+      if (!r.ok) return NextResponse.json({ message: r.alasan }, { status: 400 });
+      rentang = r;
+    }
+    try {
+      return NextResponse.json({ ok: true, ...(await bandingkanDraf(body.kode, rentang, { normaDraf: { kode: body.kode, isi } })) });
+    } catch (e) {
+      if (e instanceof HitungUlangError) return NextResponse.json({ message: e.message }, { status: e.status });
+      throw e;
+    }
+  }
+
+  const tinjau = bacaTinjauan(body.ditinjauNama, body.ditinjauPada);
+  if (!tinjau.ok) return NextResponse.json({ message: tinjau.alasan }, { status: 400 });
 
   try {
     const hasil = await simpanVersiNorma({
@@ -166,6 +195,7 @@ export async function POST(req: Request) {
       olehId: admin.id,
       dariVersiId: body.dariVersiId,
       hitungUlang: body.hitungUlang,
+      ditinjau: tinjau.nama && tinjau.pada ? { nama: tinjau.nama, pada: tinjau.pada } : null,
     });
     return NextResponse.json({ ok: true, ...hasil });
   } catch (e) {
@@ -175,3 +205,24 @@ export async function POST(req: Request) {
     throw e;
   }
 }
+
+/** Isi calon dari permintaan — unggah dibaca ULANG di server, bukan dipercaya dari browser. */
+async function isiDari(b: {
+  kode: KodeNorma;
+  asal: 'UBAH_SEL' | 'UNGGAH';
+  isi?: IsiNorma;
+  berkas?: Record<string, string>;
+}): Promise<{ isi: IsiNorma } | { masalah: string[] }> {
+  if (b.asal === 'UNGGAH') {
+    if (!b.berkas) return { masalah: ['Berkas belum dipilih.'] };
+    const aktif = await bacaNormaAktif(b.kode);
+    const hasil = bacaBerkasNorma(b.kode, b.berkas, aktif?.isi ?? null);
+    if (!hasil.isi || hasil.masalah.length > 0) return { masalah: hasil.masalah.length ? hasil.masalah : ['Berkas belum bisa dibaca.'] };
+    return { isi: hasil.isi };
+  }
+  if (!b.isi) return { masalah: ['Isi norma kosong.'] };
+  return { isi: b.isi };
+}
+
+/** Pratinjau "bandingkan" menghitung sampai 400 hasil. */
+export const maxDuration = 60;

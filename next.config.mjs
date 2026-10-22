@@ -93,6 +93,14 @@ const nextConfig = {
         './prisma/data/disc-norms-line3.csv',
         './prisma/data/kraepelin-norma.csv',
         './prisma/data/cfit-norma.csv',
+        // Tafsir berversi (1 November 2026): sidik berkas tafsir repo — "tafsir ≠
+        // berkas repo" dan kotak sama/berbeda di halaman Norma & tafsir.
+        './prisma/data/papi-factors.txt',
+        './prisma/data/belbin-roles.txt',
+        './prisma/data/disc-profile-rules.json',
+        './prisma/data/disc-profiles.txt',
+        './prisma/data/kraepelin-interpretasi.json',
+        './prisma/data/cfit-kategori.json',
       ],
       // Psikotes → Norma membandingkan sidik versi berlaku dengan berkas norma di
       // repo (Tahap H5). Tanpa baris ini produksi tidak bisa membacanya, dan
@@ -103,6 +111,14 @@ const nextConfig = {
         './prisma/data/disc-norms-line3.csv',
         './prisma/data/kraepelin-norma.csv',
         './prisma/data/cfit-norma.csv',
+        // Tafsir berversi (1 November 2026): sidik berkas tafsir repo — "tafsir ≠
+        // berkas repo" dan kotak sama/berbeda di halaman Norma & tafsir.
+        './prisma/data/papi-factors.txt',
+        './prisma/data/belbin-roles.txt',
+        './prisma/data/disc-profile-rules.json',
+        './prisma/data/disc-profiles.txt',
+        './prisma/data/kraepelin-interpretasi.json',
+        './prisma/data/cfit-kategori.json',
       ],
     },
   },

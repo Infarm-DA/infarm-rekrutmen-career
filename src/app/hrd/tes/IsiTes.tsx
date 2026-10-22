@@ -8,7 +8,9 @@ import { bacaBagianCfit } from '@/lib/cfit';
 import { detikPengerjaanTes, menitPengerjaan, teksMenit } from '@/lib/lama-tes';
 import { KODE_CONTOH, KODE_CFIT_CONTOH } from '@/lib/simulasi-soal';
 import { bacaTautanVideo } from '@/lib/video-tautan';
-import { kodeNormaUntukDef, slugNorma } from '@/lib/norma';
+import { kodeNormaUntukDef } from '@/lib/norma';
+import { kodeTafsirUntukDef, masukanEngine, sebutanTinjauan, slugTafsir, type IsiTafsir } from '@/lib/tafsir';
+import { sidikBerkasRepoTafsir } from '@/lib/tafsir-simpan';
 import { nilaiTakDitemukan } from '@/lib/norma-cakupan';
 import { sidikBerkasRepo, sidikTersimpan } from '@/lib/norma-simpan';
 import { bacaCatatan, namaPengguna } from '@/lib/catatan-pengaturan';
@@ -18,6 +20,7 @@ import { bacaKategoriCfit } from '@/lib/cfit-kategori';
 import {
   butirDiscTanpaRumus,
   butirNormaBerbedaBerkas,
+  butirTafsirBerbedaBerkas,
   normaDiubahLewatLayar,
   butirNormaTakTerbaca,
   butirTafsirKosong,
@@ -85,6 +88,12 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
       profileRules: { select: { ruleNumber: true, expression: true } },
       profiles: { select: { profileNumber: true, personality: true, description: true } },
       dimensions: { select: { dimension: true, name: true, description: true, strengths: true, weaknesses: true } },
+      // Tafsir berlaku (1 November 2026) — sumber kalimat & aturan yang
+      // diperiksa Kelengkapan; tabel lama hanya kalau belum ada versi.
+      tafsirVersi: {
+        where: { aktif: true },
+        select: { id: true, versi: true, isi: true, asal: true, sidik: true, dibuatOlehId: true, createdAt: true, ditinjauPsikologNama: true, ditinjauPsikologPada: true },
+      },
     },
   });
   const tests = semua
@@ -149,13 +158,27 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
       const b = butirNormaTakTerbaca(t.code, t.name, salah);
       if (b) butir.push(b);
     }
-    const bTafsir = butirTafsirKosong(t.code, t.name, tafsirKosong(bahanTafsir(t, aktif, dimensiSoal.get(t.id))));
+    const tafsir = (t.tafsirVersi[0]?.isi ?? null) as IsiTafsir | null;
+    const bTafsir = butirTafsirKosong(t.code, t.name, tafsirKosong(bahanTafsir(t, aktif, dimensiSoal.get(t.id), tafsir)));
     if (bTafsir) butir.push(bTafsir);
-    if (t.code === 'DISC' && t.profileRules.length > 0) {
-      const pola = polaDiscTanpaRumus(
-        t.profileRules.map((r) => ({ signs: ((r.expression as { signs?: Record<string, string> } | null)?.signs ?? {}) })),
-      );
-      const b = butirDiscTanpaRumus(t.code, t.name, pola);
+    const kodeT = kodeTafsirUntukDef(t);
+    if (kodeT && t.tafsirVersi[0]) {
+      const b = butirTafsirBerbedaBerkas({
+        kode: t.code,
+        nama: t.name,
+        versi: t.tafsirVersi[0].versi,
+        asal: t.tafsirVersi[0].asal,
+        sidikAktif: t.tafsirVersi[0].sidik,
+        sidikBerkas: sidikBerkasRepoTafsir(kodeT),
+      });
+      if (b) butir.push(b);
+    }
+    const rumusDisc =
+      tafsir?.kode === 'DISC'
+        ? tafsir.aturan.map((a) => ({ signs: a.signs }))
+        : t.profileRules.map((r) => ({ signs: ((r.expression as { signs?: Record<string, string> } | null)?.signs ?? {}) }));
+    if (t.code === 'DISC' && rumusDisc.length > 0) {
+      const b = butirDiscTanpaRumus(t.code, t.name, polaDiscTanpaRumus(rumusDisc));
       if (b) butir.push(b);
     }
     butir.push(...tangan.filter((b) => b.kode === t.code));
@@ -174,7 +197,10 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
   ];
 
   const namaPembuat = await namaPengguna(
-    tests.flatMap((t) => t.normTables.filter((n) => n.isActive && normaDiubahLewatLayar(n.asal)).map((n) => n.dibuatOlehId)),
+    tests.flatMap((t) => [
+      ...t.normTables.filter((n) => n.isActive && normaDiubahLewatLayar(n.asal)).map((n) => n.dibuatOlehId),
+      ...t.tafsirVersi.map((v) => v.dibuatOlehId),
+    ]),
   );
 
   const terakhirPer = new Map<string, (typeof catatan)[number]>();
@@ -230,7 +256,8 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
               const normaAktif = t.normTables.filter((n) => n.isActive);
               const butir = perKode.get(t.code) ?? [];
               const ubah = terakhirPer.get(t.code);
-              const kodeNorma = kodeNormaUntukDef(t);
+              const kodeTafsir = kodeTafsirUntukDef(t);
+              const tafsirAktif = t.tafsirVersi[0] ?? null;
               return (
                 <tr key={t.id}>
                   <td className={KELAS_TABEL.sel}>
@@ -290,10 +317,17 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
                               .map((n) => n.effectiveFrom ?? n.createdAt)
                               .reduce((a, b) => (a > b ? a : b)),
                           )}
-                          {t._count.profileRules > 0 && ` · ${t._count.profileRules} rumus profil`}
-                          {t.scoringMethod === 'CFIT_IQ' && ' · kategori IQ dari berkas data'}
+                          {normaAktif[0] && ` · ${sebutanTinjauan(normaAktif[0])}`}
                         </div>
                       </>
+                    )}
+                    {tafsirAktif && (
+                      <div className="mt-1 text-meta text-tinta-redup">
+                        tafsir v{tafsirAktif.versi} · {tanggalWib(tafsirAktif.createdAt)}
+                        {tafsirAktif.asal !== 'BERKAS_REPO' &&
+                          ` · diubah lewat layar oleh ${(tafsirAktif.dibuatOlehId && namaPembuat.get(tafsirAktif.dibuatOlehId)) || '—'}`}
+                        {` · ${sebutanTinjauan(tafsirAktif)}`}
+                      </div>
                     )}
                   </td>
                   <td className={KELAS_TABEL.sel}>
@@ -319,16 +353,16 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
                           Bank soal
                         </Link>
                       )}
-                      {kodeNorma && (
+                      {kodeTafsir && (
                         <Link
-                          href={`/hrd/psikotes/norma/${slugNorma(kodeNorma)}`}
+                          href={`/hrd/psikotes/norma/${slugTafsir(kodeTafsir)}`}
                           className={kelasTombol('sekunder', 'kecil')}
-                          title={bolehUbah ? 'Lihat atau ubah tabel norma' : 'Lihat tabel norma'}
+                          title={bolehUbah ? 'Lihat atau ubah norma, kalimat tafsir, dan aturan profil' : 'Lihat norma & tafsir'}
                         >
-                          Norma
+                          Norma & tafsir
                         </Link>
                       )}
-                      {!kodeNorma && t.scoringMethod !== 'CFIT_IQ' && <span className="text-tinta-redup">—</span>}
+                      {!kodeTafsir && t.scoringMethod !== 'CFIT_IQ' && <span className="text-tinta-redup">—</span>}
                     </div>
                   </td>
                 </tr>
@@ -438,18 +472,28 @@ function bahanTafsir(
   },
   aktif: { bands: { label: string | null; normedScore: number | null }[] }[],
   soal: readonly string[] | undefined,
+  /** Tafsir berlaku (1 November 2026); kosong = tabel lama / berkas bawaan. */
+  tafsir: IsiTafsir | null,
 ): TafsirUntukKelengkapan {
   const wajib = DIMENSI_WAJIB[t.code];
-  if (wajib) return { dimensi: { soal: soal ?? [], rujukan: t.dimensions, wajib } };
-  if (t.code === 'DISC') return { profil: { rumus: t.profileRules.map((r) => r.ruleNumber), rujukan: t.profiles } };
+  const dariTafsir = tafsir ? masukanEngine(tafsir) : null;
+  if (wajib) return { dimensi: { soal: soal ?? [], rujukan: dariTafsir?.dimensionRefs ?? t.dimensions, wajib } };
+  if (t.code === 'DISC') {
+    if (tafsir?.kode === 'DISC') {
+      return { profil: { rumus: tafsir.aturan.map((a) => a.nomor), rujukan: dariTafsir?.profiles ?? [] } };
+    }
+    return { profil: { rumus: t.profileRules.map((r) => r.ruleNumber), rujukan: t.profiles } };
+  }
   if (t.scoringMethod === 'KRAEPELIN_GRID_ACCURACY' && aktif.length > 0) {
     // Skala tertinggi dibaca dari norma aktif, bukan ditulis 7.
     const maks = Math.max(0, ...aktif.flatMap((n) => n.bands.map((b) => b.normedScore ?? 0)));
-    return { kombinasi: { maks, ada: (k, c) => Boolean(interpretasiKraepelin(k, c)?.judul.trim()) } };
+    const isi = tafsir?.kode === 'KRAEPELIN' ? tafsir : undefined;
+    return { kombinasi: { maks, ada: (k, c) => Boolean(interpretasiKraepelin(k, c, isi)?.judul.trim()) } };
   }
   if (t.scoringMethod === 'CFIT_IQ' && aktif.length > 0) {
     const hasil = aktif.flatMap((n) => n.bands.map((b) => ({ iq: b.normedScore, iqTeks: b.normedScore === null ? b.label : null })));
-    return { kategoriIq: { hasil, ada: (h) => Boolean(bacaKategoriCfit(h)?.kategori) } };
+    const isi = tafsir?.kode === 'CFIT' ? tafsir : undefined;
+    return { kategoriIq: { hasil, ada: (h) => Boolean(bacaKategoriCfit(h, isi)?.kategori) } };
   }
   return {};
 }

@@ -1,28 +1,23 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useMemo, useState } from 'react';
 import {
-  ALASAN_MIN,
   ARAH_CFIT,
   SPEK_NORMA,
   bacaBerkasNorma,
   bandingkanNorma,
   namaBerkas,
-  periksaAlasan,
   periksaNorma,
   type BarisRentang,
   type IsiNorma,
-  bacaRentangHitungUlang,
   type KodeNorma,
 } from '@/lib/norma';
 import { Kartu } from '../../../_ui/Kartu';
-import { Tombol } from '../../../_ui/Tombol';
 import { SaklarSegmen } from '../../../_ui/SaklarSegmen';
 import { ChipSaring } from '../../../_ui/Chip';
 import { KELAS_ISIAN, KELAS_LABEL } from '../../../_ui/Isian';
 import { KELAS_TABEL } from '../../../_ui/Tabel';
-import { useTahanKeluar } from '../../../_ui/useTahanKeluar';
+import PenerapanPanel from './PenerapanPanel';
 
 /**
  * Psikotes → Norma: UBAH SEL (perubahan kecil) dan UNGGAH BERKAS (perubahan
@@ -76,25 +71,15 @@ export default function NormaPanel({
   aktif,
   isi,
   bolehUbah,
-  hitung,
-  jalan,
+  tes,
 }: {
   kode: KodeNorma;
   aktif: { id: string; versi: number } | null;
   isi: IsiNorma | null;
   bolehUbah: boolean;
-  hitung: { sisa: number; rumusLain: number; semuaRumusIni: number };
-  /** Jalan hitung ulang yang belum selesai — dasar "Lanjutkan" (21 Oktober 2026). */
-  jalan: {
-    id: string;
-    dari: string;
-    sampai: string;
-    perbaruiTerkirim: boolean;
-    sisa: number;
-    oleh: string;
-  } | null;
+  /** Untuk contoh lama vs baru — kartu hasil yang sama dengan halaman hasil. */
+  tes: { jenis: string; metodeScoring: string } | null;
 }) {
-  const router = useRouter();
   const spek = SPEK_NORMA[kode];
   const [mode, setMode] = useState<Mode>('SEL');
 
@@ -156,6 +141,7 @@ export default function NormaPanel({
   // ---------- unggah ----------
   const [berkasTeks, setBerkasTeks] = useState<Record<string, string>>({});
   const [berkasNama, setBerkasNama] = useState<Record<string, string>>({});
+  const [galat, setGalat] = useState<{ pesan: string; daftar: string[] } | null>(null);
   const hasilUnggah = useMemo(
     () => (Object.keys(berkasTeks).length === 0 ? null : bacaBerkasNorma(kode, berkasTeks, isi)),
     [berkasTeks, kode, isi],
@@ -172,170 +158,16 @@ export default function NormaPanel({
   const masalah = [...masalahBerkas, ...(periksa?.masalah ?? [])];
   const adaPerubahan = mode === 'SEL' ? selBerubah > 0 : perubahanUnggah.length > 0;
 
-  // ---------- simpan ----------
-  const [alasan, setAlasan] = useState('');
-  const [hitungUlang, setHitungUlang] = useState(false);
-  /**
-   * Hitung ulang hanya untuk hasil yang SELESAI DIKERJAKAN di rentang ini
-   * (keputusan HRD 21 Oktober 2026), dan salinan yang sudah dikirim ke user
-   * bawaannya TIDAK diubah — user tetap melihat versi saat dikirim.
-   */
-  const [tglDari, setTglDari] = useState('');
-  const [tglSampai, setTglSampai] = useState(() =>
-    new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10),
-  );
-  const [perbaruiTerkirim, setPerbaruiTerkirim] = useState(false);
-  const rentangHitung = bacaRentangHitungUlang(tglDari, tglSampai);
-  const [pratinjau, setPratinjau] = useState<{
-    jumlah: number;
-    asal: { versi: number | null; jumlah: number }[];
-    rumusLain: number;
-    terkirim: number;
-    user: { nama: string; email: string; jumlah: number }[];
-  } | null>(null);
-  useEffect(() => {
-    if (!hitungUlang || !rentangHitung.ok || !bolehUbah) {
-      setPratinjau(null);
-      return;
-    }
-    let batal = false;
-    void fetch('/api/hrd/psikotes/norma', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ aksi: 'PRATINJAU_HITUNG_ULANG', kode, dari: tglDari, sampai: tglSampai, sebelumSimpan: true }),
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => !batal && setPratinjau(data))
-      .catch(() => !batal && setPratinjau(null));
-    return () => {
-      batal = true;
-    };
-  }, [hitungUlang, tglDari, tglSampai, rentangHitung.ok, kode, bolehUbah]);
-  const [sedang, setSedang] = useState(false);
-  const [galat, setGalat] = useState<{ pesan: string; daftar: string[] } | null>(null);
-  const [kabar, setKabar] = useState<string | null>(null);
-
-  const salahAlasan = periksaAlasan(alasan);
-  const bisaSimpan =
-    bolehUbah &&
-    !!isi &&
-    !sedang &&
-    calon !== null &&
-    masalah.length === 0 &&
-    adaPerubahan &&
-    !salahAlasan &&
-    (!hitungUlang || rentangHitung.ok);
-
-  async function simpan() {
-    if (!bisaSimpan || !calon) return;
-    setSedang(true);
-    setGalat(null);
-    setKabar(null);
-    try {
-      const res = await fetch('/api/hrd/psikotes/norma', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          aksi: 'SIMPAN',
+  // ---------- calon versi baru (dikirim PenerapanPanel) ----------
+  const draf =
+    calon === null
+      ? null
+      : {
           kode,
           asal: mode === 'SEL' ? 'UBAH_SEL' : 'UNGGAH',
           dariVersiId: aktif?.id ?? null,
           ...(mode === 'SEL' ? { isi: calon } : { berkas: berkasTeks }),
-          alasan,
-          hitungUlang,
-        }),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        message?: string;
-        masalah?: string[];
-        versi?: number;
-      };
-      if (!res.ok) {
-        setGalat({ pesan: data.message ?? 'Gagal menyimpan.', daftar: data.masalah ?? [] });
-        return;
-      }
-      setKabar(
-        `Versi ${data.versi} tersimpan dan berlaku untuk perhitungan berikutnya. Versi ${aktif?.versi ?? '—'} ` +
-          'tetap tersimpan — hasil lama tetap merujuknya.',
-      );
-      setAlasan('');
-      setBerkasTeks({});
-      setBerkasNama({});
-      if (!hitungUlang) {
-        router.refresh();
-        return;
-      }
-      // Jalannya dicatat DULU (siapa, kapan, versi asal → baru, rentang,
-      // pilihan hasil terkirim), baru dijalankan bertahap.
-      const mulai = await fetch('/api/hrd/psikotes/norma', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          aksi: 'MULAI_HITUNG_ULANG',
-          kode,
-          dari: tglDari,
-          sampai: tglSampai,
-          perbaruiTerkirim,
-        }),
-      });
-      const m = (await mulai.json().catch(() => ({}))) as { message?: string; jalanId?: string };
-      if (!mulai.ok || !m.jalanId) {
-        setGalat({ pesan: m.message ?? 'Versi baru tersimpan, tetapi hitung ulangnya gagal dimulai.', daftar: [] });
-        router.refresh();
-        return;
-      }
-      await jalankanHitungUlang(m.jalanId);
-    } finally {
-      setSedang(false);
-    }
-  }
-
-  // ---------- hitung ulang bertahap ----------
-  const [berjalan, setBerjalan] = useState(false);
-  const [kemajuan, setKemajuan] = useState<{ diproses: number; gagal: string[]; selesai: boolean } | null>(null);
-  const hentikan = useRef(false);
-  useTahanKeluar(berjalan, 'Hitung ulang masih berjalan. Tinggalkan halaman ini? Sisanya bisa dilanjutkan nanti.');
-
-  async function jalankanHitungUlang(jalanId: string) {
-    setBerjalan(true);
-    hentikan.current = false;
-    let setelahId: string | null = null;
-    let diproses = 0;
-    const gagal: string[] = [];
-    let selesai = false;
-    setKemajuan({ diproses, gagal, selesai });
-    try {
-      // Batas putaran: `selesai` datang dari server; kalau suatu hari ia tidak
-      // pernah datang, perulangan tanpa batas menghantam server terus-menerus.
-      for (let putaran = 0; putaran < 2000 && !hentikan.current; putaran++) {
-        const res = await fetch('/api/hrd/psikotes/norma', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ aksi: 'HITUNG_ULANG', kode, jalanId, setelahId }),
-        });
-        const data = (await res.json().catch(() => ({}))) as {
-          message?: string;
-          diproses?: number;
-          gagal?: string[];
-          setelahId?: string | null;
-          selesai?: boolean;
         };
-        if (!res.ok) {
-          setGalat({ pesan: data.message ?? 'Hitung ulang terhenti.', daftar: [] });
-          break;
-        }
-        diproses += data.diproses ?? 0;
-        gagal.push(...(data.gagal ?? []));
-        setelahId = data.setelahId ?? setelahId;
-        selesai = data.selesai === true;
-        setKemajuan({ diproses, gagal: [...gagal], selesai });
-        if (selesai) break;
-      }
-    } finally {
-      setBerjalan(false);
-      router.refresh();
-    }
-  }
 
   // ---------- tampilan ----------
   if (!isi) {
@@ -370,21 +202,6 @@ export default function NormaPanel({
             { kunci: 'UNGGAH', teks: 'Unggah berkas · perubahan besar' },
           ]}
         />
-      )}
-
-      {jalan && !berjalan && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-isi text-amber-900">
-          <span>
-            Hitung ulang ke versi {aktif?.versi} oleh {jalan.oleh} (selesai dikerjakan {jalan.dari} s.d.{' '}
-            {jalan.sampai}) belum selesai — {jalan.sisa} hasil belum memakai norma ini. Hasil yang sudah dikirim
-            ke user {jalan.perbaruiTerkirim ? 'ikut diperbarui' : 'tidak diubah'}.
-          </span>
-          {bolehUbah && (
-            <Tombol varian="utama" onClick={() => jalankanHitungUlang(jalan.id)}>
-              Lanjutkan hitung ulang
-            </Tombol>
-          )}
-        </div>
       )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -602,6 +419,7 @@ export default function NormaPanel({
                   {berkasNama[b.id] && <span className="text-meta text-tinta-redup">terbaca: {berkasNama[b.id]}</span>}
                 </label>
               ))}
+              {galat && <p className="text-isi text-rose-700">{galat.pesan}</p>}
 
               {hasilUnggah?.isi && (
                 <div>
@@ -643,232 +461,43 @@ export default function NormaPanel({
           )}
         </Kartu>
 
-        {bolehUbah ? (
-          <Kartu className="space-y-4 p-4 lg:sticky lg:top-[72px] lg:self-start">
-            <div>
-              <p className={KELAS_LABEL}>Pemeriksaan</p>
-              {!calon && masalahBerkas.length === 0 ? (
-                <p className="mt-1 text-isi text-tinta-redup">Pilih berkas untuk diperiksa.</p>
-              ) : (
-                <ul className="mt-1 space-y-1 text-isi">
-                  {masalah.map((m, i) => (
-                    <li key={i} className="text-rose-700">
-                      ✗ {m}
-                    </li>
-                  ))}
-                  {periksa?.peringatan.map((m, i) => (
-                    <li key={`p${i}`} className="text-amber-800">
-                      ⚠ {m}
-                    </li>
-                  ))}
-                  {masalah.length === 0 && (
-                    <li className="text-brand-700">
-                      ✓{' '}
-                      {kode === 'DISC'
-                        ? 'Kunci urut satu-satu dan setiap kolom monoton.'
-                        : 'Setiap angka punya tepat satu baris — tidak berlubang, tidak bertumpang tindih.'}
-                    </li>
-                  )}
-                  <li className="text-tinta-redup">
-                    {mode === 'SEL'
+        <PenerapanPanel
+          kode={kode}
+          jenis="NORMA"
+          versiAktif={aktif?.versi ?? null}
+          endpoint="/api/hrd/psikotes/norma"
+          draf={draf}
+          adaPerubahan={adaPerubahan}
+          bolehUbah={bolehUbah}
+          tes={tes}
+          onTersimpan={() => {
+            setBerkasTeks({});
+            setBerkasNama({});
+          }}
+          catatanHitungUlang={
+            kode === 'CFIT' ? 'Jawaban lama bagian 2 yang hanya satu huruf tetap dihitung salah (aturan 2 September 2026).' : undefined
+          }
+          pemeriksaan={
+            !calon && masalahBerkas.length === 0
+              ? null
+              : {
+                  masalah,
+                  peringatan: periksa?.peringatan ?? [],
+                  ok:
+                    kode === 'DISC'
+                      ? 'Kunci urut satu-satu dan setiap kolom monoton.'
+                      : 'Setiap angka punya tepat satu baris — tidak berlubang, tidak bertumpang tindih.',
+                  ringkas:
+                    mode === 'SEL'
                       ? selBerubah === 0
                         ? 'Belum ada sel yang diubah.'
                         : `${selBerubah} sel diubah.`
                       : calon
                         ? `${perubahanUnggah.length} perubahan dari versi ${aktif?.versi}.`
-                        : ''}
-                  </li>
-                </ul>
-              )}
-            </div>
-
-            <label className="block">
-              <span className={KELAS_LABEL}>Alasan perubahan *</span>
-              <textarea
-                value={alasan}
-                onChange={(e) => setAlasan(e.target.value)}
-                rows={3}
-                placeholder="Misalnya: batas baru dari lembar psikolog 26 Oktober 2026"
-                className={`${KELAS_ISIAN} mt-1 w-full`}
-              />
-              <span className="text-meta text-tinta-redup">Wajib, minimal {ALASAN_MIN} huruf. Tersimpan bersama versinya.</span>
-            </label>
-
-            <fieldset>
-              <legend className={KELAS_LABEL}>Hasil yang sudah dihitung</legend>
-              <div className="mt-1 space-y-1.5">
-                {[
-                  {
-                    nilai: false,
-                    judul: 'Tetap memakai versi lama',
-                    ket:
-                      'Hanya perhitungan berikutnya yang memakai norma baru. Tombol "Hitung ulang" di halaman hasil satu ' +
-                      'kandidat tetap memakai norma yang berlaku.',
-                  },
-                  {
-                    nilai: true,
-                    judul: 'Hitung ulang hasil dalam rentang waktu',
-                    ket:
-                      'Hanya hasil yang selesai dikerjakan di rentang tanggal yang dipilih, bertahap dan bisa ' +
-                      'dilanjutkan; skornya bisa berubah, versi lama tetap tersimpan dan angka sebelumnya dicatat.' +
-                      (kode === 'CFIT'
-                        ? ' Jawaban lama bagian 2 yang hanya satu huruf tetap dihitung salah (aturan 2 September 2026).'
-                        : ''),
-                  },
-                ].map((o) => (
-                  <label
-                    key={String(o.nilai)}
-                    className={`flex cursor-pointer gap-2.5 rounded-[10px] border px-3 py-2 text-isi ${
-                      hitungUlang === o.nilai ? 'border-brand-600 bg-brand-50' : 'border-zinc-200'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="hitung-ulang"
-                      checked={hitungUlang === o.nilai}
-                      onChange={() => setHitungUlang(o.nilai)}
-                      className="mt-1"
-                    />
-                    <span>
-                      <span className="font-semibold">{o.judul}</span>
-                      <span className="block text-meta text-tinta-redup">{o.ket}</span>
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-
-            {hitungUlang && (
-              <div className="space-y-2 rounded-[10px] border border-zinc-200 p-3">
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="block">
-                    <span className={KELAS_LABEL}>Selesai dikerjakan dari</span>
-                    <input
-                      type="date"
-                      value={tglDari}
-                      onChange={(e) => setTglDari(e.target.value)}
-                      className={`${KELAS_ISIAN} mt-1 w-full`}
-                    />
-                  </label>
-                  <label className="block">
-                    <span className={KELAS_LABEL}>sampai</span>
-                    <input
-                      type="date"
-                      value={tglSampai}
-                      onChange={(e) => setTglSampai(e.target.value)}
-                      className={`${KELAS_ISIAN} mt-1 w-full`}
-                    />
-                  </label>
-                </div>
-                {!rentangHitung.ok && <p className="text-meta text-rose-700">{rentangHitung.alasan}</p>}
-
-                <fieldset className="space-y-1">
-                  <legend className={KELAS_LABEL}>Hasil yang sudah dikirim ke user</legend>
-                  {[
-                    {
-                      nilai: false,
-                      judul: 'Jangan ubah hasil yang sudah dikirim ke user',
-                      ket: 'Halaman user tetap menampilkan versi saat dikirim; HRD melihat keduanya berdampingan.',
-                    },
-                    {
-                      nilai: true,
-                      judul: 'Perbarui juga hasil yang sudah dikirim ke user',
-                      ket: 'Halaman user ikut menampilkan angka baru — tanpa surat pemberitahuan.',
-                    },
-                  ].map((o) => (
-                    <label key={String(o.nilai)} className="flex cursor-pointer gap-2 text-isi">
-                      <input
-                        type="radio"
-                        name="perbarui-terkirim"
-                        checked={perbaruiTerkirim === o.nilai}
-                        onChange={() => setPerbaruiTerkirim(o.nilai)}
-                        className="mt-1"
-                      />
-                      <span>
-                        <span className="font-semibold">{o.judul}</span>
-                        <span className="block text-meta text-tinta-redup">{o.ket}</span>
-                      </span>
-                    </label>
-                  ))}
-                </fieldset>
-
-                {rentangHitung.ok && (
-                  <div className="rounded-lg bg-zinc-50 p-2.5 text-meta text-tinta">
-                    {pratinjau ? (
-                      <>
-                        <p>
-                          <strong className="tabular-nums">{pratinjau.jumlah}</strong> hasil akan dihitung ulang
-                          {pratinjau.asal.length > 0 &&
-                            ` (dari ${pratinjau.asal
-                              .map((a) => `${a.versi === null ? 'tanpa norma' : `v${a.versi}`}: ${a.jumlah}`)
-                              .join(', ')})`}
-                          .
-                          {pratinjau.rumusLain > 0 && ` ${pratinjau.rumusLain} hasil berumus lain DILEWATI.`}
-                        </p>
-                        <p className="mt-1">
-                          <strong className="tabular-nums">{pratinjau.terkirim}</strong> di antaranya sudah dikirim
-                          ke user
-                          {pratinjau.user.length > 0
-                            ? `: ${pratinjau.user.map((u) => `${u.nama} (${u.jumlah})`).join(', ')}`
-                            : ''}
-                          {pratinjau.terkirim > 0 &&
-                            (perbaruiTerkirim ? ' — halaman mereka IKUT berubah.' : ' — halaman mereka tidak berubah.')}
-                        </p>
-                      </>
-                    ) : (
-                      'Menghitung…'
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div>
-              <Tombol varian="utama" ukuran="sedang" className="w-full" disabled={!bisaSimpan} onClick={simpan}>
-                {sedang ? 'Menyimpan…' : 'Simpan sebagai versi baru'}
-              </Tombol>
-              <p className="mt-1.5 text-meta text-tinta-redup">
-                Versi lama tidak pernah dihapus — hasil lama tetap merujuknya.
-                {salahAlasan && adaPerubahan && masalah.length === 0 && ` ${salahAlasan}`}
-              </p>
-            </div>
-
-            {galat && (
-              <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-isi text-rose-800">
-                {galat.pesan}
-                {galat.daftar.length > 0 && (
-                  <ul className="mt-1 list-disc pl-5">
-                    {galat.daftar.map((m, i) => (
-                      <li key={i}>{m}</li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
-            {kabar && <div className="rounded-lg border border-brand-200 bg-brand-50 p-3 text-isi text-brand-800">{kabar}</div>}
-            {kemajuan && (
-              <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-isi">
-                {berjalan
-                  ? `Menghitung ulang… ${kemajuan.diproses} hasil selesai.`
-                  : kemajuan.selesai
-                    ? `Hitung ulang selesai: ${kemajuan.diproses} hasil.`
-                    : `Hitung ulang dihentikan setelah ${kemajuan.diproses} hasil — sisanya bisa dilanjutkan.`}
-                {kemajuan.gagal.length > 0 && (
-                  <p className="mt-1 text-rose-700">Gagal dihitung: {kemajuan.gagal.join(', ')}.</p>
-                )}
-                {berjalan && (
-                  <Tombol className="mt-2" onClick={() => (hentikan.current = true)}>
-                    Hentikan
-                  </Tombol>
-                )}
-              </div>
-            )}
-          </Kartu>
-        ) : (
-          <Kartu className="p-4 text-isi text-tinta-redup lg:self-start">
-            Hanya admin yang bisa mengubah norma dan mengunduh CSV-nya. Semua HRD boleh melihat setiap versinya.
-          </Kartu>
-        )}
+                        : '',
+                }
+          }
+        />
       </div>
     </div>
   );
