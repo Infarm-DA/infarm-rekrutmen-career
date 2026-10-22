@@ -36,6 +36,8 @@ import type { HasilKirim } from '@/lib/mailer';
 import { emailKandidat } from '@/lib/profil-kandidat';
 
 export const dynamic = 'force-dynamic';
+// Pengiriman surat: satu surat paling lama 45 dtk (BATAS_SMTP, smtp-ulang.ts) — 60 dtk sah di Vercel Hobby.
+export const maxDuration = 60;
 
 /**
  * Kabar penolakan (20 Oktober 2026, keputusan HRD bagian 7): Email (bawaan,

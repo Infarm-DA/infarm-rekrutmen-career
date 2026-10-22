@@ -28,6 +28,9 @@ import { emailKandidat } from '@/lib/profil-kandidat';
 import { rebuildCandidateLink } from '@/lib/candidate-token';
 import { sebutanPosisi } from '@/lib/lowongan';
 
+// Pengiriman surat: satu surat paling lama 45 dtk (BATAS_SMTP, smtp-ulang.ts) — 60 dtk sah di Vercel Hobby.
+export const maxDuration = 60;
+
 /**
  * Kendali HRD atas sesi yang sudah terlanjur dibuat: batalkan, aktifkan lagi,
  * perpanjang, terbitkan link baru, dan tambah waktu satu test.

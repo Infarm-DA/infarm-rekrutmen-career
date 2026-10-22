@@ -20,6 +20,7 @@
 
 import { suratHtml } from '../src/lib/surat-html';
 import { TINTA } from '../src/lib/warna';
+import { BATAS_SMTP, bolehUlangSmtp } from '../src/lib/smtp-ulang';
 
 let lolos = 0;
 let gagal = 0;
@@ -153,6 +154,27 @@ console.log('\nTombol, tebal, dan logo (21 Oktober 2026)\n');
   benar('logo tergambar di kepala surat', berlogo.includes('src="https://infarm-rekrutmen.vercel.app/logo-karier.png"'));
   benar('logo punya teks pengganti', berlogo.includes('alt="infarm.id Career"'));
   benar('tanpa alamat = tanpa logo', !suratHtml('Halo.', { logoUrl: null }).includes('<img'));
+}
+
+console.log('\nPercobaan ulang SMTP: hanya SEBELUM DATA, sekali (22 Oktober 2026)\n');
+{
+  const u = (fase: 'SAMBUNG' | 'LOGIN' | 'KIRIM', kode: string | undefined, terpakaiMs = 5_000, percobaan = 1) =>
+    bolehUlangSmtp({ fase, kode, terpakaiMs, percobaan });
+  benar('timeout sambungan → diulang', u('SAMBUNG', 'ETIMEDOUT'));
+  benar('sambungan putus → diulang', u('SAMBUNG', 'ECONNECTION'));
+  benar('DNS gagal → diulang', u('SAMBUNG', 'EDNS'));
+  benar('TLS gagal → diulang', u('SAMBUNG', 'ETLS'));
+  benar('timeout saat login → diulang', u('LOGIN', 'ETIMEDOUT'));
+  benar('password salah (EAUTH) → TIDAK diulang', !u('LOGIN', 'EAUTH'));
+  benar('timeout di fase KIRIM → TIDAK diulang (mungkin sudah sesudah DATA)', !u('KIRIM', 'ETIMEDOUT'));
+  benar('soket putus di fase KIRIM → TIDAK diulang', !u('KIRIM', 'ECONNECTION'));
+  benar('penerima ditolak (EENVELOPE) → TIDAK diulang', !u('KIRIM', 'EENVELOPE'));
+  benar('galat tanpa kode → TIDAK diulang', !u('SAMBUNG', undefined));
+  benar('percobaan ke-2 gagal → TIDAK diulang lagi', !u('SAMBUNG', 'ETIMEDOUT', 5_000, 2));
+  benar('terpakai lewat batas → TIDAK diulang', !u('SAMBUNG', 'ETIMEDOUT', BATAS_SMTP.ulangSebelumMs + 1));
+  benar('tepat di batas → masih diulang', u('SAMBUNG', 'ETIMEDOUT', BATAS_SMTP.ulangSebelumMs));
+  benar('batas total satu surat di bawah maxDuration 60 dtk', BATAS_SMTP.totalMs < 60_000);
+  benar('batas sambungan dinaikkan dari 15 dtk', BATAS_SMTP.sambungMs > 15_000);
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

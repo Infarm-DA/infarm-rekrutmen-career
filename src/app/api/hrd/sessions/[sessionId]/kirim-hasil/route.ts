@@ -52,6 +52,9 @@ const schema = z.object({
     .optional(),
 });
 
+// Pengiriman surat: satu surat paling lama 45 dtk (BATAS_SMTP, smtp-ulang.ts) — 60 dtk sah di Vercel Hobby.
+export const maxDuration = 60;
+
 export async function GET(_req: Request, { params }: { params: { sessionId: string } }) {
   const hrd = await getApiHrdUser();
   if (!hrd) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });

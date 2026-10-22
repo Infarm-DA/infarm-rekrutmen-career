@@ -6,6 +6,8 @@ import { PengirimanError, kirimUlang } from '@/lib/pengiriman';
 import { SessionActionError } from '@/lib/sessions';
 
 export const dynamic = 'force-dynamic';
+// Pengiriman surat: satu surat paling lama 45 dtk (BATAS_SMTP, smtp-ulang.ts) — 60 dtk sah di Vercel Hobby.
+export const maxDuration = 60;
 
 /**
  * Mengirim ulang satu surat yang gagal.

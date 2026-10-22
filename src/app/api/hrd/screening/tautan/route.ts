@@ -9,6 +9,8 @@ import { kirimTautanScreening } from '@/lib/mailer';
 import { catatKirim } from '@/lib/pengiriman';
 
 export const dynamic = 'force-dynamic';
+// Pengiriman surat: satu surat paling lama 45 dtk (BATAS_SMTP, smtp-ulang.ts) — 60 dtk sah di Vercel Hobby.
+export const maxDuration = 60;
 
 /**
  * Menerbitkan tautan screening untuk satu pelamar.

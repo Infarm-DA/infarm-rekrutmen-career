@@ -14,6 +14,8 @@ import { paketLowongan } from '@/lib/posisi';
 import { tolakTesMati } from '@/lib/lowongan';
 
 export const dynamic = 'force-dynamic';
+// Pengiriman surat: satu surat paling lama 45 dtk (BATAS_SMTP, smtp-ulang.ts) — 60 dtk sah di Vercel Hobby.
+export const maxDuration = 60;
 
 /**
  * Mencatat satu lamaran — dan, kalau diminta, langsung membawanya ke tahap

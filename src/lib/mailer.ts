@@ -1,6 +1,10 @@
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import nodemailer from 'nodemailer';
+import type Mail from 'nodemailer/lib/mailer';
+import MailComposer from 'nodemailer/lib/mail-composer';
+import SMTPConnection from 'nodemailer/lib/smtp-connection';
+import { BATAS_SMTP, bolehUlangSmtp, type FaseSmtp } from './smtp-ulang';
 import { naskahUndanganTesEmail, pasangTautan, PERIHAL_UNDANGAN_TES } from './naskah-undangan';
 import { penolakanAktif, readSmtpEnv, suratDitahan } from './env';
 import { alihkanSurat, pesertaKalender, type SuratUji } from './surat-uji';
@@ -33,6 +37,28 @@ export type HasilKirim =
   | { terkirim: true }
   | { terkirim: false; alasan: string; sebab: 'BELUM_DIATUR' | 'DIMATIKAN' | 'GAGAL' };
 
+type SmtpEnv = NonNullable<ReturnType<typeof readSmtpEnv>>;
+
+/**
+ * Pengaturan sambungan SMTP — SATU, dipakai pengiriman (`kirimLewatSmtp`) dan
+ * `cekSmtp()`. Batas waktunya dari `BATAS_SMTP` (`smtp-ulang.ts`): server
+ * cPanel bisa lambat, dan batas ini mencegah function Vercel tergantung sampai
+ * dipotong paksa.
+ */
+function opsiSmtp(env: SmtpEnv) {
+  return {
+    host: env.SMTP_HOST,
+    port: env.SMTP_PORT,
+    // Port 465 memakai TLS sejak awal sambungan; 587 memulai polos lalu
+    // menaikkannya lewat STARTTLS. Menyalahkan salah satunya membuat
+    // sambungan menggantung sampai timeout, bukan gagal dengan jelas.
+    secure: env.SMTP_PORT === 465,
+    connectionTimeout: BATAS_SMTP.sambungMs,
+    greetingTimeout: BATAS_SMTP.salamMs,
+    socketTimeout: BATAS_SMTP.soketMs,
+  };
+}
+
 function transporter() {
   const env = readSmtpEnv();
   if (!env) return null;
@@ -40,25 +66,114 @@ function transporter() {
   // Lingkungan uji yang suratnya ditahan: `jsonTransport` hanya menyusun
   // suratnya jadi JSON, tanpa membuka satu sambungan pun. SMTP sungguhan yang
   // kebetulan terisi di env staging tidak tersentuh sama sekali.
-  if (suratDitahan()) return { env, tx: nodemailer.createTransport({ jsonTransport: true }) };
+  if (suratDitahan()) return { env, ditahan: true as const, tx: nodemailer.createTransport({ jsonTransport: true }) };
 
   return {
     env,
-    tx: nodemailer.createTransport({
-      host: env.SMTP_HOST,
-      port: env.SMTP_PORT,
-      // Port 465 memakai TLS sejak awal sambungan; 587 memulai polos lalu
-      // menaikkannya lewat STARTTLS. Menyalahkan salah satunya membuat
-      // sambungan menggantung sampai timeout, bukan gagal dengan jelas.
-      secure: env.SMTP_PORT === 465,
-      auth: { user: env.SMTP_USER, pass: env.SMTP_PASSWORD },
-      // Server cPanel bisa lambat; batas ini mencegah function Vercel
-      // tergantung sampai dipotong paksa.
-      connectionTimeout: 15_000,
-      greetingTimeout: 10_000,
-      socketTimeout: 20_000,
-    }),
+    ditahan: false as const,
+    // Hanya untuk `cekSmtp()` (verify). Pengiriman sungguhan lewat
+    // `kirimLewatSmtp()` supaya fase kegagalannya terbaca — lihat di bawah.
+    tx: nodemailer.createTransport({ ...opsiSmtp(env), auth: { user: env.SMTP_USER, pass: env.SMTP_PASSWORD } }),
   };
+}
+
+/** Galat dengan kode nodemailer — dipakai untuk kegagalan yang kita picu sendiri. */
+function galatSmtp(pesan: string, code: string) {
+  return Object.assign(new Error(pesan), { code });
+}
+
+/**
+ * Satu percobaan kirim, langkah demi langkah (22 Oktober 2026, temuan uji F1/F2).
+ *
+ * `sendMail()` menggabung sambung + login + kirim dalam satu galat, dan
+ * nodemailer menandai SEMUA timeout soket sebagai `CONN` — termasuk yang
+ * terjadi sesudah DATA. Jadi fasenya dicatat SENDIRI di `fase.nilai` sebelum
+ * tiap langkah, memakai modul publik yang sama yang dipakai `sendMail()` di
+ * dalamnya (`SMTPConnection`), supaya pemanggil tahu apakah surat mungkin sudah
+ * diterima server (fase KIRIM) atau pasti belum (SAMBUNG/LOGIN).
+ *
+ * `batasAkhir`: sambungan ditutup paksa pada jam itu — satu surat tidak boleh
+ * melewati `BATAS_SMTP.totalMs`.
+ */
+function satuPercobaan(
+  env: SmtpEnv,
+  envelope: { from: string | false; to: string[] },
+  raw: Buffer,
+  fase: { nilai: FaseSmtp },
+  batasAkhir: number,
+): Promise<void> {
+  return new Promise((selesaikan, tolak) => {
+    const conn = new SMTPConnection(opsiSmtp(env));
+    let usai = false;
+    const akhiri = (err?: unknown) => {
+      if (usai) return;
+      usai = true;
+      clearTimeout(jam);
+      try {
+        conn.close();
+      } catch {
+        /* sudah tertutup */
+      }
+      if (err) tolak(err);
+      else selesaikan();
+    };
+    const jam = setTimeout(
+      () => akhiri(galatSmtp('Batas waktu kirim habis', 'ETIMEDOUT')),
+      Math.max(1_000, batasAkhir - Date.now()),
+    );
+    // `on`, bukan `once`: galat kedua sesudah akhiri() tidak boleh jadi 'unhandled error'.
+    conn.on('error', (e: unknown) => akhiri(e));
+    conn.once('end', () => akhiri(galatSmtp('Sambungan ditutup server', 'ECONNECTION')));
+
+    fase.nilai = 'SAMBUNG';
+    conn.connect(() => {
+      fase.nilai = 'LOGIN';
+      conn.login({ user: env.SMTP_USER, pass: env.SMTP_PASSWORD }, (eLogin) => {
+        if (eLogin) return akhiri(eLogin);
+        fase.nilai = 'KIRIM';
+        conn.send(envelope, raw, (eKirim) => {
+          if (eKirim) return akhiri(eKirim);
+          try {
+            conn.quit();
+          } catch {
+            /* close di akhiri() yang menutup */
+          }
+          akhiri();
+        });
+      });
+    });
+  });
+}
+
+/**
+ * Kirim lewat SMTP sungguhan: surat disusun SEKALI (`MailComposer` — penyusun
+ * yang sama dengan `sendMail()`), lalu dikirim dengan paling banyak SATU
+ * percobaan ulang, hanya untuk gangguan sambungan sebelum DATA
+ * (`bolehUlangSmtp()`). Galat dilempar apa adanya; `kirim()` yang mengubahnya
+ * jadi `HasilKirim`.
+ */
+// Diekspor untuk uji dengan server SMTP palsu; pemanggil aplikasi tetap `kirim()`.
+export async function kirimLewatSmtp(env: SmtpEnv, surat: Mail.Options): Promise<void> {
+  const susunan = new MailComposer(surat).compile();
+  const envelope = susunan.getEnvelope();
+  const raw = await susunan.build();
+  const mulai = Date.now();
+  const batasAkhir = mulai + BATAS_SMTP.totalMs;
+  for (let percobaan = 1; ; percobaan++) {
+    const fase: { nilai: FaseSmtp } = { nilai: 'SAMBUNG' };
+    try {
+      await satuPercobaan(env, envelope, raw, fase, batasAkhir);
+      if (percobaan > 1) console.info(`[mailer] terkirim pada percobaan ke-${percobaan}`);
+      return;
+    } catch (error) {
+      const kode = (error as { code?: string }).code;
+      if (bolehUlangSmtp({ fase: fase.nilai, kode, terpakaiMs: Date.now() - mulai, percobaan })) {
+        console.warn(`[mailer] gagal di fase ${fase.nilai} (${kode}) — diulang sekali`);
+        continue;
+      }
+      throw error;
+    }
+  }
 }
 
 /**
@@ -148,7 +263,7 @@ async function kirim(args: {
           };
 
   try {
-    await t.tx.sendMail({
+    const surat: Mail.Options = {
       from: { name: t.env.SMTP_FROM_NAME, address: t.env.SMTP_FROM_EMAIL },
       ...tujuan,
       /**
@@ -203,7 +318,11 @@ async function kirim(args: {
             },
           ]
         : undefined,
-    });
+    };
+    // Ditahan: `jsonTransport` (tanpa sambungan). Selebihnya SMTP sungguhan,
+    // dengan satu percobaan ulang sebelum DATA — lihat `kirimLewatSmtp()`.
+    if (t.ditahan) await t.tx.sendMail(surat);
+    else await kirimLewatSmtp(t.env, surat);
     if (uji.mode !== 'BIASA') catatSuratUji(uji, args);
     return { terkirim: true };
   } catch (error) {
