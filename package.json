@@ -42,6 +42,8 @@
     "seed:staging": "tsx scripts/seed-staging.ts",
     "staging:hapus-kandidat": "tsx scripts/staging-hapus-kandidat.ts",
     "staging:salin-pengaturan": "tsx scripts/staging-salin-pengaturan.ts",
+    "staging:salin-psikotes": "tsx scripts/staging-salin-psikotes.ts",
+    "dev:staging": "tsx scripts/dev-staging.ts",
     "uji:alur": "tsx scripts/uji-alur.ts",
     "laporan:sow-template": "tsx scripts/laporan-sow-template.ts",
     "cek:tahap": "tsx scripts/cek-tahap.ts",

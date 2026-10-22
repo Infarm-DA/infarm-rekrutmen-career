@@ -537,15 +537,55 @@ rincian lowongan, Sesuaikan tes, simpan norma, dan hitung ulang.
 berlaku dan satu jalan terbuka per tes). Ditambah H7c: **enam pop-up tindakan**
 (Kirim, Catat keputusan, Tinjau hasil, Tinjau jawaban, Tidak lolos, Sesuaikan tes)
 menampilkan "sedang dibuka {nama} sejak {jam}" kalau HRD lain membuka kandidat yang
-sama dalam 10 menit terakhir — peringatan, bukan kunci. Yang masih terbuka: dua
-simpanan Rincian lowongan yang tiba **nyaris bersamaan** (P17 di `docs/peta-dampak.md`).
+sama dalam 10 menit terakhir — peringatan, bukan kunci. Dua simpanan Rincian lowongan
+yang tiba **nyaris bersamaan** (P17) dijaga atomik sejak 22 Okt 2026 — lihat 9c.
 
 **Database staging** — **sudah ada** (21 Okt 2026, H7b): proyek Supabase terpisah,
 `.env.staging`, `npm run staging:migrasi`, `npm run seed:staging`, dan `npm run uji:alur`
 (Playwright, skenario ujung ke ujung). Aplikasi dan skripnya **menolak** berjalan kalau
-alamat databasenya produksi, dan surat di staging ditahan atau dialihkan ke satu alamat
-uji. Migrasi, `bekukan:hasil-terkirim`, dan hitung ulang rentang dijalankan di staging
-lebih dulu, lalu halaman user & halaman hasil diperiksa, baru di produksi.
+alamat databasenya produksi. Surat di staging ditahan, dialihkan ke satu alamat uji,
+atau — di Preview dengan kotak uji sendiri (`MAIL_UJI_KIRIM_LANGSUNG`) — dikirim
+langsung **hanya ke tujuan yang diizinkan** (infarm.co.id, contoh.test, dan
+`MAIL_UJI_IZIN_TUJUAN`); tujuan lain ditahan dan dicatat (K2, 9c). Migrasi,
+`bekukan:hasil-terkirim`, dan hitung ulang rentang dijalankan di staging lebih dulu,
+lalu halaman user & halaman hasil diperiksa, baru di produksi.
+
+## 9c. Keputusan HRD 22 Oktober 2026 (audit rencana, bagian 6B)
+
+Dari `docs/audit-rencana-2026-10-22.md`. Tidak ada migrasi.
+
+**K1 — mencabut izin "Terima …" menyempitkan tautan yang sudah terbit.** Mencabut
+centang "Terima prescreening/psikotes/tes teknis" seorang user peminta menghapus
+bagian itu dari semua tautan `/u/` miliknya yang masih berlaku; tautan yang tidak
+menyisakan bagian apa pun ikut dicabut. Penegasan sebelum simpan menyebut berapa
+tautan yang ikut berubah. Mencentang kembali **tidak** melebarkan tautan lama — HRD
+mengirim ulang.
+
+**K2 — kirim langsung staging hanya ke tujuan yang diizinkan.** Domain `infarm.co.id`,
+`contoh.test`, ditambah daftar alamat `MAIL_UJI_IZIN_TUJUAN`. Tujuan lain ditahan dan
+dicatat (tampil di "Surat belum terkirim" staging). Dipaksa di kode, bukan kebiasaan.
+
+**K3 — jejak pengiriman menentukan mode prescreening seorang kandidat.** Yang sudah
+dikirimi lewat WhatsApp tidak bisa dikirimi tautan `/s/` (dan sebaliknya) walau mode
+lowongan berubah. Yang sudah dikirimi prescreening tetap butuh keputusan "Lanjut"
+yang tercatat walau prescreening dilepas dari lowongan. Menutup P2 & P6.
+
+**K4 — template undangan interview tetap di `wa_templates`**, tetapi diperiksa
+`periksaTemplateKiriman()` yang sama dengan pesan lain (nama asli tes ditolak, penanda
+asing ditolak, `{{tanggal}}`/`{{jam}}` wajib). **Penyatuan tabel ditunda — penyimpangan
+sah** dari rencana H3 ("satu tabel `template_kiriman`"); data dan layarnya tidak
+berubah.
+
+**K5 — unduh CSV norma hanya admin** (halaman dan route). Melihat tabel norma tetap
+untuk semua HRD.
+
+**K6 — Bank soal CFIT:** teks penjelasan "tambah/ubah soal" sudah cukup; tidak perlu
+tombol mati.
+
+Sekaligus dibereskan: penjaga dua HRD dibuat atomik (Rincian lowongan: `diubahPada`
+wajib + update bersyarat; Catat keputusan WA: transaksi + kunci baris, keputusan kedua
+409), dan kotak "Yang terjadi setelah disimpan" di Pindahkan ke Lolos CV menyebut mode
+prescreening, status template, dan tautan SoW Google Docs.
 
 ## 10. Keputusan lama yang dibatalkan
 

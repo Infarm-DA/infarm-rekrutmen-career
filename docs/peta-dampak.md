@@ -1,4 +1,4 @@
-# Peta dampak — Tahap H7 (H7a laporan 21 Oktober 2026; diperbarui sampai H7e, 22 Oktober 2026)
+# Peta dampak — Tahap H7 (H7a laporan 21 Oktober 2026; diperbarui sampai F2, 22 Oktober 2026)
 
 > **Keadaan sekarang (22 Oktober 2026).** Berangkat sebagai laporan temuan H7a
 > (cabang `h7a-laporan`, sehari sebelum launch, tanpa database). H7b, H7c, H7d,
@@ -9,9 +9,6 @@
 >
 > | Kode | Ringkas | Berat |
 > |---|---|---|
-> | **P2** | Kandidat yang sudah dikirimi prescreening WA, lowongannya dipindah ke mode aplikasi → bisa dikirimi tautan `/s/` lagi | sedang — dikunci uji alur sebagai TEMUAN DIKETAHUI |
-> | **P6** | Prescreening dilepas selagi kandidat menunggu jawaban WA → gerbang psikotes terbuka tanpa keputusan | menunggu keputusan HRD — TEMUAN DIKETAHUI |
-> | **P17** | Penjaga dua HRD di Rincian lowongan tidak atomik (dua simpanan nyaris bersamaan) | rendah |
 > | **P15** | Mode/form prescreening diubah tanpa penegasan sebelum simpan | sedang |
 > | **P4** | User nonaktif yang emailnya sudah jadi tamu interview tetap menerima ubah jadwal | rendah — `cek:konsistensi` §6 |
 > | **P5** | Tes teknis dilepas → kandidat di Tes teknis tanpa tautan pindah ke Interview | sesuai aturan "tahap tak dipakai dilewati" |
@@ -19,9 +16,8 @@
 > | **P16** | Input lamaran: pemeriksa layar tanpa nama tes dari database | kosmetik (server menjaga) |
 > | **I4–I7** | menu Pengguna dari JWT · 401 bukan 403 · tindakan hapus pengaturan untuk semua HRD (kebijakan) · simulasi HRD lain bisa CANCEL/RELINK | rendah / kebijakan |
 > | **S4, S6 (panel ujian), S7, S8, S9** | penyegaran Progress rekrutmen | rendah–sedang |
-> | **N2** | Mencabut centang "terima psikotes/ujian" tidak menyempitkan tautan `/u/` yang sudah terkirim (`result_links.bagian` beku) | menunggu keputusan HRD |
-> | **N4** | Preview + `MAIL_UJI_KIRIM_LANGSUNG` mengirim ke alamat apa pun yang diketik di staging | menunggu keputusan HRD |
-> | **N5** | `catatKeputusanWa` tanpa transaksi — dua HRD bersamaan bisa membuat dua baris keputusan | rendah |
+>
+> P2, P6, P17, N2, N4, N5 ditutup F2 (22 Oktober 2026) — lihat blok F2 di bawah.
 >
 > Semua klaim di sini dibaca dari KODE, dengan `berkas:baris` pada saat
 > penulisan; nomor baris akan bergeser.
@@ -74,6 +70,22 @@
 >
 > **Pekerjaan terpisah, belum dikerjakan:** `seed:staging --hanya-psikotes` (hanya tes, norma, bank soal CFIT, video — tanpa lowongan, template, user peminta, kandidat), dan `uji:alur` yang berjalan di atas data staging yang ada tanpa mengosongkannya, lalu membersihkan sendiri data "Uji …" yang dibuatnya. Sampai itu ada, spek uji:alur F1 ditulis tetapi TIDAK dijalankan.
 
+> **F2 (22 Oktober 2026) — keputusan HRD K1–K6 (`docs/keputusan-alur-ui-2026-10.md` bagian 9c), audit bagian 6(B). Tanpa migrasi.**
+>
+> | Temuan | Keadaan | Yang dijaga sekarang |
+> |---|---|---|
+> | **6 / P17** Rincian lowongan | **selesai (F2)** | `diubahPada` WAJIB untuk RINCI/PAKET/SCREENING (400 tanpa itu); `klaimLowongan()` = `updateMany where { id, updatedAt }` tepat sebelum menulis (RINCI: penulisannya sendiri bersyarat), 0 baris → 409. Respons membawa `diubahPada` baru; layar memakainya untuk langkah berikutnya. AKTIF/GABUNG/USER_* tetap tanpa penjaga |
+> | **6 / N5** Catat keputusan WA | **selesai (F2)** | `catatKeputusanWa()` satu transaksi, baris `applications` dikunci `FOR UPDATE`; keputusan prescreening terbaru yang sudah terisi → 409 sebelum surat penolakan berangkat. `catatWaDibuka()` memakai kunci yang sama. "Batalkan cadangan" tetap bisa (ia mengosongkan keputusan lebih dulu) |
+> | **8 / N2** izin "Terima …" | **selesai (F2)** | `aturUserPeminta()` (`hasil-link.ts`): mencabut centang menyempitkan semua tautan `/u/` orang itu yang belum dicabut, satu transaksi + `review_logs`; `sempitkanIzin()` (murni, `cek:hasil-user`) mewujudkan tautan lama dulu, sisa kosong = tautan dicabut. Mencentang kembali TIDAK melebarkan. Penegasan inline menyebut angkanya |
+> | **4 / N4** kirim langsung staging | **selesai (F2)** | `tujuanUjiDiizinkan()` (`lingkungan.ts`): domain `infarm.co.id`, `contoh.test` (persis) + `MAIL_UJI_IZIN_TUJUAN`. `alihkanSurat()` membuang tujuan di luar daftar; `to` tanpa tujuan sah → `TAHAN_TUJUAN` (tidak ada sambungan; tercatat tidak terkirim beserta alasannya). Peserta kalender ikut disaring. `cek:lingkungan` |
+> | **7 / P2** WA → `/s/` | **selesai (F2)** | `modePrescreeningKandidat()` (`tahap.ts`): jejak menang atas mode lowongan. `halanganKirimAplikasi()` menolak `/s/` untuk kandidat berjejak WA (SIAPKAN & KIRIM); layar membaca mode kandidat |
+> | **7 / P6** prescreening dilepas | **selesai (F2)** | `bolehKirimPsikotes()`: jejak prescreening yang belum "Lanjut" menutup gerbang walau `paket.prescreening = false`. Tab & gerbang sepakat (`cek:tahap`). `cek:konsistensi` §4 bisa menyebut kandidat lama yang terlanjur lolos lewat P6 — data lama, tidak dipindahkan |
+> | **H3.2** template interview | **selesai (F2, K4)** | `periksaTemplate()` memanggil `periksaTemplateKiriman()` jenis `UNDANGAN_INTERVIEW` — nama asli tes ditolak. Tabel `wa_templates` tetap (penyatuan ditunda — penyimpangan sah) |
+> | **H5.6** CSV norma | **selesai (F2, K5)** | route `getApiAdminUser` (403); kolom Unduh hanya untuk admin |
+> | **T2.8** kotak PindahLolosCv | **selesai (F2)** | mode WA menyebut template & tautan SoW, bukan SoW pustaka; pesan gerbang psikotes tidak menyebut SoW |
+>
+> Uji alur: skenario baru di `05-izin` (simpanan Rincian berbarengan, keputusan WA berbarengan, peringatan dua HRD, unduh CSV norma) dan `03-perubahan` (K1); P2/P6 tidak lagi `temuanDiketahui`. **Belum dijalankan** — user menjalankannya sendiri di localhost.
+
 > **Dikunci `npm run uji:alur` (staging, 21 Oktober 2026)** — baris berikut
 > sekarang diuji ke database sungguhan, bukan cuma dibaca dari kode (skenario
 > di `uji/alur/`): §1 pemetaan → tab untuk lowongan A–G; gerbang psikotes tanpa
@@ -90,8 +102,9 @@
 > P2·P6, 0 gagal; `cek:konsistensi` staging BERES; termasuk skenario 11 alamat
 > lama → 308).
 
-> **P17 (baru, ditemukan uji alur ke staging 21 Oktober 2026) — penjaga dua
-> HRD tidak atomik. TIDAK dijaga.** `api/hrd/lowongan/[id]/route.ts`
+> **P17 — selesai (F2, 22 Oktober 2026)**, lihat blok F2. Catatan aslinya:
+> **(ditemukan uji alur ke staging 21 Oktober 2026) — penjaga dua
+> HRD tidak atomik.** `api/hrd/lowongan/[id]/route.ts`
 > membandingkan `diubahPada` dengan `positions.updated_at` lalu MENULIS
 > terpisah; `update` tidak bersyarat `updatedAt`. Dua simpanan yang tiba
 > hampir bersamaan sama-sama membaca waktu yang sama, sama-sama lolos, dan
@@ -180,10 +193,10 @@ Kode temuan (**P1**, **I2**, **S3**, …) dipakai di ringkasan akhir dan di
 
 | Kalau X | Yang terjadi | Dijaga di | Status |
 |---|---|---|---|
-| Kandidat sudah dikirimi WA (baris `PRESCREENING_WA`), lowongan dipindah ke mode **aplikasi** | baris tetap `MENUNGGU_WA` (yang terbaru menang, `untukTab()` `hitung-tab.ts:327`). Tombol "Kirim prescreening" mode aplikasi bisa menerbitkan tautan `/s/` — orang yang sudah menjawab di WA diminta menjawab lagi | — | **TIDAK dijaga** (**P2**) |
+| Kandidat sudah dikirimi WA (baris `PRESCREENING_WA`), lowongan dipindah ke mode **aplikasi** | baris tetap `MENUNGGU_WA` (yang terbaru menang, `untukTab()` `hitung-tab.ts:327`). Tautan `/s/` DITOLAK — mode kandidat dibaca dari jejaknya | `modePrescreeningKandidat()`, `halanganKirimAplikasi()` | **selesai (F2)** (**P2**) |
 | Sebaliknya: memegang `/s/`, lowongan dipindah ke WA | tetap mode aplikasi; "Catat keputusan" ditolak | `bolehCatatKeputusanWa()` | dijaga |
 | Diputuskan LANJUT, lalu prescreening dilepas | gerbang tetap terbuka | `bolehKirimPsikotes()` | dijaga |
-| Prescreening DILEPAS selagi kandidat menunggu jawaban WA | jejak menahan baris di Lolos CV, tapi `paket.prescreening = false` → gerbang terbuka tanpa keputusan | — | **TIDAK dijaga** — kemungkinan memang diharapkan, belum diputuskan HRD (**P6**) |
+| Prescreening DILEPAS selagi kandidat menunggu jawaban WA | jejak menahan baris di Lolos CV DAN gerbang tetap tertutup sampai "Lanjut" dicatat (K3) | `bolehKirimPsikotes()` | **selesai (F2)** (**P6**) |
 | Prescreening DITAMBAH sesudah link psikotes terbit | sesi menang → tetap di Psikotes tanpa keputusan prescreening | disengaja ("jejak menang") | dijaga; `cek:konsistensi` §2 melaporkannya sebagai informasi |
 
 ### 3. Paket tes diubah (aturan H2: link terbit tetap paket lama)

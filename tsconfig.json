@@ -18,6 +18,6 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", ".next-uji/types/**/*.ts"],
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", ".next-uji/types/**/*.ts", ".next-dev-staging/types/**/*.ts"],
   "exclude": ["node_modules", "ui-reference", "uji/hasil"]
 }

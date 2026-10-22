@@ -217,8 +217,11 @@ npm run staging:migrasi      # migrate deploy + cek:rls ke database staging
 npm run seed:staging -- --dari-nol   # kosongkan staging, isi ulang data contoh (TERMASUK norma & akun)
 npm run staging:hapus-kandidat -- --hapus --mailbox  # kosongkan HANYA kandidat staging (Progress rekrutmen); lowongan, norma, akun tetap
 npm run staging:salin-pengaturan -- --tulis  # salin PENGATURAN produksi (lowongan, form, SoW, template, video) ke staging; produksi hanya dibaca, email user peminta diganti @contoh.test
-npm run uji:alur             # seed ulang + build + server lokal :3100 + Playwright + cek:konsistensi + laporan
-npm run uji:alur -- --tanpa-seed --grep "6\. "   # sebagian skenario, data yang ada
+npm run staging:salin-psikotes -- --tulis   # salin PSIKOTES produksi (tes, bank soal, norma, video, baris gambar CFIT) ke staging; produksi hanya dibaca
+npm run dev:staging          # dev server di laptop (localhost:3200) memakai database STAGING; surat ditahan
+npm run uji:alur             # data staging yang ADA + build + server lokal :3100 + Playwright + cek:konsistensi + laporan
+npm run uji:alur -- --grep "6\. "   # sebagian skenario
+npm run uji:alur -- --isi-ulang     # KOSONGKAN staging & isi data contoh dulu — hanya kalau memang boleh
 npm run laporan:sow-template # template yang masih memuat tautan Google Docs ketikan — BACA database
 npm run cek:lowongan         # periksa masa buka, paket tes, anggaran, departemen, & kebocoran anggaran — TANPA database
 npm run cek:screening        # periksa aturan penyusunan form screening, TANPA database
@@ -484,12 +487,21 @@ boot: staging **tidak bisa menarik** dari email A dan **tidak bisa mengirim
 atas nama** email A. Yang dibalas staging hanya orang yang melamar ke email B.
 
 - Pengiriman langsung harus dinyalakan TEGAS (`MAIL_UJI_KIRIM_LANGSUNG`, hanya
-  `"true"` persis). Tanpanya surat tetap ditahan/dialihkan — `.env.staging`
-  di laptop tidak mengisinya, jadi `uji:alur` tidak pernah mengirim apa pun.
-- **Tidak ada daftar izin alamat** — keputusan HRD: email B hanya diketahui
-  penguji. Akibatnya kalau pelamar sungguhan mengirim lamaran ke email B, ia
-  bisa dibalas staging; dan alamat user peminta yang diketik di staging ikut
-  menerima surat. Isi staging dengan alamat milik penguji.
+  `"true"` persis). Tanpanya surat tetap ditahan/dialihkan. `.env.staging` di
+  laptop BOLEH menyalakannya (22 Oktober 2026 — `dev:staging` mengirim seperti
+  produksi, dari email B, ke tujuan yang diizinkan K2), tetapi **`uji:alur`
+  selalu mengosongkannya** (`envUji` di `scripts/uji-alur.ts`): ratusan surat
+  skenario akan memakan jatah kirim hosting yang dipakai bersama produksi.
+- **Ada daftar izin tujuan sejak 22 Oktober 2026** (keputusan HRD K2 —
+  membalik "tidak ada daftar izin alamat"): kirim langsung hanya ke domain
+  `infarm.co.id` & `contoh.test` (persis, tanpa subdomain) dan alamat di
+  `MAIL_UJI_IZIN_TUJUAN` (dipisah koma; isi yang bukan alamat ditolak saat
+  boot). Tujuan lain dibuang dari surat; `to` tanpa tujuan sah → **TAHAN_TUJUAN**:
+  tidak ada sambungan SMTP, tercatat tidak terkirim beserta alasannya, tampil di
+  "Surat belum terkirim" staging. Peserta kalender ikut disaring. Aturannya
+  `tujuanUjiDiizinkan()` (`lingkungan.ts`) + `alihkanSurat()`, `cek:lingkungan`.
+  Alamat pribadi penguji di luar dua domain itu wajib ditambahkan ke
+  `MAIL_UJI_IZIN_TUJUAN` di variabel Preview Vercel.
 - Jatah kirim hosting (200/jam) dipakai bersama produksi.
 - `KOTAK_PRODUKSI` di `lingkungan.ts` ditulis tetap; kalau kotak produksi
   berganti, perbarui daftarnya.
@@ -542,9 +554,40 @@ teknis, template, dan tujuh lowongan "Contoh …" (`LOWONGAN_UJI`):
 Dibangun lewat fungsi aplikasi (naskah, form, paket, template, lamaran), bukan
 `create` mentah. Semua nama "Contoh …", semua alamat `@contoh.test`.
 
+### Uji di laptop ke staging — `dev:staging` (22 Oktober 2026)
+
+**`npm run dev` biasa memakai `.env` = database, SMTP, dan IMAP PRODUKSI.**
+Untuk mencoba fitur di layar, pakai `npm run dev:staging` (`scripts/dev-staging.ts`):
+`_staging-env` dimuat lebih dulu, penanda staging diperiksa, server `next dev`
+di `localhost:3200` dengan folder build `.next-dev-staging/`, surat ditahan dan
+dicatat di `uji/hasil/surat-dev-staging.jsonl`. Tidak ada seed; yang tertulis ke
+staging hanya yang dilakukan di layar.
+
+**Isi staging (keputusan 22 Oktober 2026): psikotes SAMA dengan produksi**
+(`npm run staging:salin-psikotes -- --tulis`), sisanya diisi HRD sendiri lewat
+layar. Karena itu `uji:alur` **tidak lagi mengosongkan staging secara bawaan** —
+mengisi ulang harus diminta (`--isi-ulang`; `--tanpa-seed` lama diterima tanpa arti).
+
+#### Data yang dibutuhkan uji alur
+
+Diperiksa `periksaDataUji()` sebelum server dinyalakan; yang kurang disebut
+satu per satu dan uji berhenti tanpa mengubah apa pun:
+
+| Data | Keterangan |
+|---|---|
+| penanda `PENANDA_STAGING` | sudah ada di staging |
+| akun `uji.admin@`, `uji.hrd1@`, `uji.hrd2@contoh.test` | password = `UJI_PASSWORD` di `.env.staging` |
+| tes PAPI, DISC, BELBIN, KRAEPELIN_KOTAK, CFIT aktif + bank soal | `staging:salin-psikotes` |
+| lowongan contoh A–F (posisi "Contoh Analis Data" … "Contoh Telemarketing") | susunannya tabel "Data contoh — seed:staging" di atas; skenario membaca tab dari susunan itu |
+| naskah SoW pustaka terbit; form FORM, UJIAN, PRESCREENING terbit | dipakai `buatLowonganUji()` |
+
+Skenario MENAMBAH data (lowongan "Uji …", kandidat "Contoh …" `@contoh.test`,
+tautan, surat tertahan) dan tidak membersihkannya. Penyiap & pembersih data uji
+yang tidak mengosongkan staging belum dibangun.
+
 ### Uji alur — `uji/` (Playwright 1.63, satu pekerja, berurutan)
 
-`npm run uji:alur` = seed ulang → `next build` + `next start -p 3100` dengan
+`npm run uji:alur` = (`--isi-ulang`: seed ulang →) periksa data → `next build` + `next start -p 3100` dengan
 **`NEXT_DIST_DIR=.next-uji`** (folder build sendiri — `distDir` dibaca dari env di
 `next.config.mjs`; tanpa itu ia mematikan `npm run dev` yang sedang berjalan).
 **Bukan `next dev`**: mode dev sempat tersangkut di tengah putaran penuh
@@ -562,9 +605,9 @@ GAGAL; nol skenario = gagal). Daftar skenario & mana yang masih manual:
   email ikut teruji.
 - Skenario yang MENGUBAH pengaturan membuat lowongan sekali pakai
   (`buatLowonganUji`) — tujuh lowongan contoh tetap seperti janji seed.
-- Baris peta-dampak yang masih belum dijaga (P2, P6) dikunci pada
-  perilaku SEKARANG dan ditandai `temuanDiketahui()`. Begitu salah satunya
-  diperbaiki, ujinya gagal — ganti harapannya bersama perbaikannya.
+- Baris peta-dampak yang belum dijaga dikunci pada perilaku SEKARANG dan
+  ditandai `temuanDiketahui()` (P2 & P6 ditutup 22 Oktober 2026 — saat ini tidak
+  ada yang ditandai). Begitu diperbaiki, ujinya gagal — ganti harapannya bersamanya.
 - **Pengulang sambungan — `scripts/_prisma-ulang.cjs`.** Dari laptop HRD,
   pooler Supabase kerap menggantungkan sambungan BARU (diukur 21 Oktober 2026:
   ±4 dari 10, di wifi kantor maupun hotspot; TCP & TLS lancar). Berkas itu
@@ -5201,6 +5244,15 @@ Lima hal yang jangan diubah tanpa membaca ini:
 - Kandidat yang sudah memegang tautan `/s/` **tetap mode aplikasi** sampai
   diputuskan, walau lowongannya kini mode WhatsApp — jejak menang atas pemetaan.
   "Catat keputusan" ditolak untuk mereka; keputusannya lewat "Tinjau jawaban".
+- **Arah sebaliknya juga dijaga sejak 22 Oktober 2026** (keputusan HRD K3,
+  temuan P2 & P6): mode SATU KANDIDAT = `modePrescreeningKandidat()`
+  (`tahap.ts`) — jejak terbaru (WA / `/s/`) menang atas mode lowongan.
+  Kandidat berjejak WA **tidak bisa dikirimi `/s/`** (`halanganKirimAplikasi()`,
+  SIAPKAN & KIRIM route `kiriman`) dan tetap boleh "Buka lagi" WA walau
+  lowongannya kini mode aplikasi. Layar Progress rekrutmen membaca mode kandidat
+  (`LamaranItem.modePrescreening`). Dan `bolehKirimPsikotes()`: **jejak
+  prescreening yang belum "Lanjut" menutup gerbang walau prescreening sudah
+  dilepas** dari lowongan — tab dan gerbang sepakat.
 - ~~**Lowongan yang sudah memasang form prescreening tapi belum punya template WA**
   terbaca tanpa prescreening — kandidat barunya langsung ke Psikotes~~ —
   **tidak berlaku lagi sejak H7b (21 Oktober 2026)**: lowongan itu memakai
@@ -5406,6 +5458,16 @@ Keduanya **bawaan, bukan kunci**:
 Keputusan HRD 23 Oktober 2026: centang "terima hasil" adalah **izin**, bukan
 cuma centang bawaan — `/u/` hanya menampilkan bagian yang diizinkan.
 
+**Mencabut centangnya MENYEMPITKAN tautan yang sudah terbit** (22 Oktober 2026,
+keputusan HRD K1 — temuan N2): `aturUserPeminta()` (`hasil-link.ts`) dalam satu
+transaksi mengubah centang, menghapus bagian itu dari setiap `result_links` orang
+itu yang belum dicabut (yang kedaluwarsa ikut), dan mencatat `review_logs`.
+`sempitkanIzin()` (murni, `cek:hasil-user`) mewujudkan tautan lama (daftar
+kosong) lewat `bagianIzin()` dulu — kalau langsung dikurangi, sisa kosong terbaca
+lagi sebagai psikotes + ujian; tautan yang tidak menyisakan bagian apa pun
+**dicabut**. Mencentang kembali TIDAK melebarkan tautan lama — HRD mengirim ulang.
+Layar Rincian menegaskan dulu, dengan angka tautan yang terdampak.
+
 - `BagianHasil` = `PRESCREENING | PSIKOTES | UJIAN` (urutan tampil).
 - **`result_links.bagian text[]`**, ditulis ulang tiap kali dikirim mengikuti
   pilihan HRD. **Daftar kosong = tautan lama**, dibaca `bagianIzin()` sebagai
@@ -5501,8 +5563,13 @@ Empat hal yang jangan diubah tanpa membaca ini:
   digabung `TestDefinition.name` dari database (`namaTesDb()`, awalan "Tes "
   dibuang; dikirim ke layar lewat respons `SIAPKAN`). Kata utuh dengan batas
   huruf Unicode, tanpa peduli huruf besar-kecil — "discount", "Disclaimer",
-  "papirus" tidak tertangkap. Pemeriksa interview (`template-wa.ts`) TIDAK
-  ikut memeriksa ini — perilakunya sengaja tidak diubah.
+  "papirus" tidak tertangkap. **Sejak 22 Oktober 2026 (keputusan HRD K4)
+  template undangan interview ikut**: `periksaTemplate()` (`template-wa.ts`)
+  memanggil `periksaTemplateKiriman()` dengan jenis `UNDANGAN_INTERVIEW` (tipe
+  lokal `JenisPeriksa` — `JenisKiriman` & enum DB tidak disentuh). Penyimpan,
+  layar Template pesan, dan panel kirim WA interview memberi `namaTesDb()`;
+  template lama yang memuat nama asli tes tidak dibukakan WhatsApp-nya. Tabelnya
+  tetap `wa_templates` — penyatuan ditunda, penyimpangan sah dari rencana H3.
 - **`{{pertanyaan}}` tidak diperiksa saat simpan** (opsional). Halangan
   "dipakai tapi tanpa soal yang terbit" tetap dijaga saat KIRIM
   (`halanganPrescreeningWa()`), dan penyunting menampilkannya sebagai "boleh
@@ -5744,9 +5811,10 @@ terakhir memilih hitung ulang dan masih ada sisa).
 
 #### Izin
 
-Melihat & mengunduh: semua HRD. Ubah sel, unggah, hitung ulang: admin —
-`getApiAdminUser()` di `POST /api/hrd/psikotes/norma` (403), `bolehUbah` di
-halaman.
+Melihat: semua HRD. Ubah sel, unggah, hitung ulang, **dan unduh CSV** (sejak
+22 Oktober 2026, keputusan HRD K5): admin — `getApiAdminUser()` di
+`POST /api/hrd/psikotes/norma` dan `GET …/norma/[id]/csv` (403), `bolehUbah` di
+halaman (kolom Unduh hanya untuk admin).
 
 ### Bank soal CFIT & gambar di Supabase — Tahap H6 (27 Oktober 2026)
 
@@ -5950,10 +6018,20 @@ membaca tabel barunya. Sesudah deploy: **`npm run bekukan:hasil-terkirim --
 - Kartu lowongan menyebut "N masih berjalan"; saklar Tutup **menegaskan**
   inline kalau N > 0 (membuka lagi tidak). Rincian lowongan menautkan "N
   kandidat masih berjalan" ke Progress rekrutmen `?posisi=`.
-- **Penjaga dua HRD** di Rincian: langkah simpan pertama membawa
-  `diubahPada` (`positions.updated_at` saat halaman dibuka); route menolak 409
-  kalau sudah berubah. `PAKET` dan `SCREENING` memajukan `updated_at`
-  (`sentuhLowongan()`), karena tabel anaknya tidak.
+- **Penjaga dua HRD** di Rincian — **atomik dan wajib sejak 22 Oktober 2026**
+  (temuan audit 6 / P17): RINCI, PAKET, dan SCREENING wajib membawa
+  `diubahPada` (400 tanpa itu). Yang menjaga `klaimLowongan()` —
+  `updateMany where { id, updatedAt: diubahPada }` tepat sebelum menulis (RINCI:
+  penulisannya sendiri bersyarat); 0 baris = 409. Respons membawa `diubahPada`
+  baru, dan layar memakainya untuk langkah berikutnya (juga sesudah langkah yang
+  gagal setelah klaim). `POST /api/hrd/lowongan` mengembalikan `updatedAt` untuk
+  RINCI formulir "Buka lowongan baru". `PAKET` dan `SCREENING` memajukan
+  `updated_at` (`sentuhLowongan()`), karena tabel anaknya tidak. AKTIF, GABUNG,
+  dan USER_* tidak dijaga.
+- **Catat keputusan prescreening WA atomik** (22 Oktober 2026, temuan N5):
+  `catatKeputusanWa()` satu transaksi dengan kunci `SELECT … FROM applications …
+  FOR UPDATE`; keputusan prescreening terbaru yang sudah terisi → 409, sebelum
+  surat penolakan apa pun berangkat. `catatWaDibuka()` memakai kunci yang sama.
 
 #### 3. Hasil lama setelah norma baru — dan hasil ke user MEMBEKU
 

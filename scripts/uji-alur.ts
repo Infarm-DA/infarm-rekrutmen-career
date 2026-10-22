@@ -1,8 +1,8 @@
 /**
  * UJI ALUR ujung ke ujung — HANYA ke staging (keputusan HRD 21 Oktober 2026).
  *
- *   npm run uji:alur                       # seed ulang, nyalakan server lokal, uji, cek:konsistensi
- *   npm run uji:alur -- --tanpa-seed       # pakai data staging yang sudah ada
+ *   npm run uji:alur                       # pakai data staging yang ADA, nyalakan server lokal, uji, cek:konsistensi
+ *   npm run uji:alur -- --isi-ulang        # KOSONGKAN staging & isi data contoh dulu (seed:staging --dari-nol)
  *   npm run uji:alur -- --base https://…   # uji Preview Vercel yang memakai database staging
  *   npm run uji:alur -- --grep "Izin"      # hanya skenario yang namanya cocok
  *   npm run uji:alur -- --dev              # next dev alih-alih build + start (lebih cepat dinyalakan, kurang stabil)
@@ -16,12 +16,21 @@
  *
  * Server lokal memakai `.next-uji/`, bukan `.next/`: build/dev yang berbagi
  * folder saling mematikan (lihat "Jebakan" di CLAUDE.md).
+ *
+ * **Bawaannya TIDAK lagi mengosongkan staging** (keputusan 22 Oktober 2026):
+ * staging berisi psikotes salinan produksi + data yang diisi HRD sendiri, dan
+ * seed `--dari-nol` menghapus semuanya. Mengisi ulang harus diminta tegas
+ * (`--isi-ulang`; `--tanpa-seed` lama tetap diterima, dan tidak berarti apa-apa
+ * lagi). Sebelum server dinyalakan, `periksaDataUji()` memastikan data yang
+ * dibutuhkan skenario ada — yang kurang disebut satu per satu, bukan dibiarkan
+ * jadi puluhan skenario gagal. Skenario MENAMBAH data ("Uji …", "Contoh …",
+ * kandidat `@contoh.test`) dan tidak membersihkannya.
  */
 import { ENV_STAGING } from './_staging-env';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { arg } from './_staging';
+import { AKUN_UJI, LOWONGAN_UJI, arg } from './_staging';
 
 const AKAR = process.cwd();
 const HASIL = join(AKAR, 'uji', 'hasil');
@@ -35,6 +44,11 @@ const PRISMA_ULANG = resolve(AKAR, 'scripts', '_prisma-ulang.cjs').split('\\').j
 const envUji: NodeJS.ProcessEnv = {
   ...process.env,
   ...ENV_STAGING,
+  // Uji alur TIDAK PERNAH mengirim langsung, walau `.env.staging` menyalakannya
+  // untuk `dev:staging` (22 Oktober 2026): ratusan surat skenario ke alamat
+  // `@contoh.test` akan memakan jatah kirim hosting yang dipakai bersama produksi.
+  // Tanpa saklar ini surat ditahan (atau dialihkan ke MAIL_ALIHKAN_KE kalau diisi).
+  MAIL_UJI_KIRIM_LANGSUNG: '',
   UJI_BASE_URL: BASE,
   SURAT_UJI_BERKAS: SURAT,
   ...(LOKAL ? { APP_BASE_URL: BASE, NEXTAUTH_URL: BASE } : {}),
@@ -144,15 +158,72 @@ function laporan(kodeKonsistensi: number) {
   return gagal === 0 && kodeKonsistensi === 0;
 }
 
+/**
+ * Data yang dibutuhkan skenario di `uji/alur/` — BACA saja. Kosong = lengkap.
+ * Dibaca dengan PrismaClient dari `.env.staging` (sudah dimuat `_staging-env`).
+ */
+async function periksaDataUji(): Promise<string[]> {
+  const { prisma } = await import('../src/lib/prisma');
+  const kurang: string[] = [];
+  try {
+    if ((await prisma.catatanPengaturan.count({ where: { jenis: 'PENANDA_STAGING' } })) === 0) {
+      kurang.push('penanda staging (PENANDA_STAGING) — database ini belum pernah disiapkan seed:staging');
+    }
+    for (const a of Object.values(AKUN_UJI)) {
+      if (!(await prisma.hrdUser.findUnique({ where: { email: a.email }, select: { id: true } }))) {
+        kurang.push(`akun ${a.email} (password = UJI_PASSWORD di .env.staging)`);
+      }
+    }
+    for (const kode of ['PAPI', 'DISC', 'BELBIN', 'KRAEPELIN_KOTAK', 'CFIT']) {
+      const t = await prisma.testDefinition.findUnique({
+        where: { code: kode },
+        select: { isActive: true, _count: { select: { items: true } } },
+      });
+      if (!t || !t.isActive || t._count.items === 0) kurang.push(`tes ${kode} aktif dengan bank soal (npm run staging:salin-psikotes)`);
+    }
+    // Lowongan contoh yang dipakai skenario lewat `lowonganContoh()` — susunannya di tabel CLAUDE.md.
+    for (const [kunci, posisi] of Object.entries(LOWONGAN_UJI)) {
+      if (kunci === 'G') continue;
+      if (!(await prisma.position.findFirst({ where: { posisi }, select: { id: true } }))) {
+        kurang.push(`lowongan contoh ${kunci} — posisi "${posisi}"`);
+      }
+    }
+    if (!(await prisma.agreementDoc.findFirst({ where: { akarId: null, publishedAt: { not: null } }, select: { id: true } }))) {
+      kurang.push('naskah SoW pustaka yang sudah terbit');
+    }
+    for (const peran of ['FORM', 'UJIAN', 'PRESCREENING'] as const) {
+      const ada = await prisma.screeningForm.findFirst({
+        where: { peran, akarId: null, arsipPada: null, publishedAt: { not: null } },
+        select: { id: true },
+      });
+      if (!ada) kurang.push(`form ${peran} di pustaka yang sudah terbit (versi pertama)`);
+    }
+  } finally {
+    await prisma.$disconnect();
+  }
+  return kurang;
+}
+
 async function main() {
   mkdirSync(HASIL, { recursive: true });
   rmSync(SURAT, { force: true });
   rmSync(join(HASIL, 'hasil.json'), { force: true });
 
-  if (!process.argv.includes('--tanpa-seed')) {
-    langkah('Mengisi ulang data contoh staging');
+  if (process.argv.includes('--isi-ulang')) {
+    langkah('Mengisi ulang data contoh staging (--isi-ulang: staging DIKOSONGKAN)');
     if (jalankan('npx tsx scripts/seed-staging.ts --dari-nol') !== 0) process.exit(1);
   }
+
+  langkah('Memeriksa data yang dibutuhkan skenario');
+  const kurang = await periksaDataUji();
+  if (kurang.length > 0) {
+    console.error(
+      `✗ Data staging belum lengkap untuk uji alur — tidak ada yang diubah:\n${kurang.map((k) => `   - ${k}`).join('\n')}\n` +
+        '  Siapkan dulu (lihat CLAUDE.md "Data yang dibutuhkan uji alur"), atau --isi-ulang kalau staging boleh dikosongkan.',
+    );
+    process.exit(1);
+  }
+  console.log('✓ Lengkap.');
 
   let server: ChildProcess | null = null;
   if (LOKAL) {
