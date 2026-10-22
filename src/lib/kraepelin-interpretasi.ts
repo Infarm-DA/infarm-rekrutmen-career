@@ -31,21 +31,22 @@
  * di sini berarti aturan norma kedua yang bisa berselisih dengan yang pertama.
  *
  * Dihitung SAAT DITAMPILKAN, tidak disimpan di `summary` — alasan yang sama
- * dengan kategori CFIT: hasil lama langsung ikut punya interpretasi, dan
- * kalimat yang diganti HRD tidak meninggalkan salinan basi di database.
+ * dengan kategori CFIT.
+ *
+ * **Sejak 1 November 2026 isinya BERVERSI** (`tafsir_versi`, lihat
+ * `src/lib/tafsir.ts`): kalimat yang dipakai satu hasil adalah versi yang
+ * tercatat di hasil itu, diberikan pemanggil lewat `isi`. Berkas JSON di repo
+ * tetap BAWAAN — dipakai kalau database belum punya versi, dan oleh
+ * `cek:hasil` — dan masuk jadi versi lewat `npm run import:tafsir`.
  */
 
 import data from '../../prisma/data/kraepelin-interpretasi.json';
+import type { IsiTafsirKraepelin, KombinasiKraepelin } from './tafsir';
 
-export type InterpretasiKraepelin = {
-  ketelitian: number;
-  kecepatan: number;
-  judul: string;
-  profilUmum: string;
-  polaKerja: string;
-  implikasi: string;
-  rekomendasi: string;
-};
+export type InterpretasiKraepelin = KombinasiKraepelin;
+
+/** Isi berkas repo dalam bentuk versi tafsir — bawaan kalau database belum punya versi. */
+export const TAFSIR_KRAEPELIN_BAWAAN: IsiTafsirKraepelin = { ...data, kode: 'KRAEPELIN' };
 
 /** Seluruh 49 kombinasi, urut seperti di dokumen HRD. */
 export const KOMBINASI_KRAEPELIN: readonly InterpretasiKraepelin[] = data.kombinasi;
@@ -82,9 +83,8 @@ export const HAL_DIHINDARI_KRAEPELIN: readonly string[] = data.halDihindari;
 export function interpretasiKraepelin(
   ketelitian: number | null,
   kecepatan: number | null,
+  isi: IsiTafsirKraepelin = TAFSIR_KRAEPELIN_BAWAAN,
 ): InterpretasiKraepelin | null {
   if (ketelitian === null || kecepatan === null) return null;
-  return (
-    KOMBINASI_KRAEPELIN.find((k) => k.ketelitian === ketelitian && k.kecepatan === kecepatan) ?? null
-  );
+  return isi.kombinasi.find((k) => k.ketelitian === ketelitian && k.kecepatan === kecepatan) ?? null;
 }

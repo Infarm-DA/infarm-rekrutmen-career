@@ -18,15 +18,17 @@
  */
 
 import data from '../../prisma/data/cfit-kategori.json';
+import type { IsiTafsirCfit, KategoriIq } from './tafsir';
 
-export type KategoriCfit = {
-  /** IQ terendah yang masuk kategori ini; `null` = kategori terbawah. */
-  batasBawah: number | null;
-  /** Tulisan rentangnya, apa adanya dari HRD — "140–169". */
-  rentang: string;
-  label: string;
-  interpretasi: string;
-};
+/**
+ * Sejak 1 November 2026 isinya BERVERSI (`tafsir_versi`, `src/lib/tafsir.ts`):
+ * versi yang dipakai satu hasil diberikan pemanggil lewat `isi`. Berkas JSON
+ * di repo tetap BAWAAN — dipakai kalau database belum punya versi.
+ */
+export type KategoriCfit = KategoriIq;
+
+/** Isi berkas repo dalam bentuk versi tafsir. */
+export const TAFSIR_CFIT_BAWAAN: IsiTafsirCfit = { ...data, kode: 'CFIT' };
 
 /** Ambang batas IQ yang ditulis di sebelah angkanya — "80/90". */
 export const AMBANG_CFIT: number = data.ambang;
@@ -46,8 +48,8 @@ export const CATATAN_CFIT: readonly string[] = data.catatan;
  * "140–169" meninggalkan 170 sendiri), dan angka di celah tampil tanpa
  * kategori tanpa ada yang tahu kenapa.
  */
-export function kategoriCfit(iq: number): KategoriCfit | null {
-  for (const k of KATEGORI_CFIT) {
+export function kategoriCfit(iq: number, isi: IsiTafsirCfit = TAFSIR_CFIT_BAWAAN): KategoriCfit | null {
+  for (const k of isi.kategori) {
     if (k.batasBawah === null || iq >= k.batasBawah) return k;
   }
   return null;
@@ -75,17 +77,20 @@ export type BacaanCfit = {
  * masing-masing sudah berada di dalam kategori ujungnya, jadi tidak ada angka
  * yang dikira-kira di sini.
  */
-export function bacaKategoriCfit(s: { iq: number | null; iqTeks: string | null }): BacaanCfit | null {
+export function bacaKategoriCfit(
+  s: { iq: number | null; iqTeks: string | null },
+  isi: IsiTafsirCfit = TAFSIR_CFIT_BAWAAN,
+): BacaanCfit | null {
   if (s.iq !== null) {
-    return { skor: `${s.iq}/${AMBANG_CFIT}`, kategori: kategoriCfit(s.iq) };
+    return { skor: `${s.iq}/${isi.ambang}`, kategori: kategoriCfit(s.iq, isi) };
   }
   if (!s.iqTeks) return null;
 
   const bunyi = s.iqTeks.trim().toLowerCase();
   const kategori = bunyi.startsWith('di bawah')
-    ? kategoriCfit(Number.NEGATIVE_INFINITY)
+    ? kategoriCfit(Number.NEGATIVE_INFINITY, isi)
     : bunyi.startsWith('di atas')
-      ? kategoriCfit(Number.POSITIVE_INFINITY)
+      ? kategoriCfit(Number.POSITIVE_INFINITY, isi)
       : null;
-  return { skor: `${s.iqTeks}/${AMBANG_CFIT}`, kategori };
+  return { skor: `${s.iqTeks}/${isi.ambang}`, kategori };
 }

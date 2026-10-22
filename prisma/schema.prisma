@@ -1713,6 +1713,7 @@ model TestDefinition {
   dimensions   DimensionReference[]
   positions    PositionTest[]
   gambarCfit   GambarSoalCfit[]
+  tafsirVersi  TafsirVersi[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -1971,6 +1972,11 @@ model TestResult {
   /// Norma yang dipakai untuk konversi kategori.
   normTableId    String?    @map("norm_table_id")
   normTable      NormTable? @relation(fields: [normTableId], references: [id])
+  /// Versi tafsir (kalimat & aturan profil) yang dipakai saat dihitung.
+  /// NULL = versi PERTAMA tes itu — hasil sebelum 1 November 2026 dihitung
+  /// dengan isi yang disalin `npm run tafsir:awal` ke versi 1.
+  tafsirVersiId  String?      @map("tafsir_versi_id")
+  tafsirVersi    TafsirVersi? @relation(fields: [tafsirVersiId], references: [id], onDelete: Restrict)
 
   /// Ringkasan siap tampil, mis. DISC: { "code": "DC", "primary": "D",
   /// "secondary": "C", "graphIII": { "D": 5, "I": -2, "S": -4, "C": 1 } }
@@ -2112,6 +2118,10 @@ model NormTable {
   /// SHA-256 atas `teksBaku()` (src/lib/norma.ts) — mencocokkan versi ini
   /// dengan berkas di prisma/data/ tanpa membandingkan baris satu per satu.
   sidik        String?
+  /// Penanda opsional "ditinjau psikolog" (1 November 2026) — keterangan saja,
+  /// tidak mengunci apa pun. Keduanya terisi atau keduanya kosong.
+  ditinjauPsikologNama String?   @map("ditinjau_psikolog_nama")
+  ditinjauPsikologPada DateTime? @map("ditinjau_psikolog_pada") @db.Date
 
   bands    NormBand[]
   results  TestResult[]
@@ -2867,6 +2877,9 @@ model HasilTerkirim {
 
   normTableId String?    @map("norm_table_id")
   normTable   NormTable? @relation(fields: [normTableId], references: [id], onDelete: Restrict)
+  /// Versi tafsir hasil saat dibekukan — NULL = versi pertama (lihat TestResult).
+  tafsirVersiId String?      @map("tafsir_versi_id")
+  tafsirVersi   TafsirVersi? @relation(fields: [tafsirVersiId], references: [id], onDelete: Restrict)
 
   formulaVersion String    @map("formula_version")
   calculationRun Int       @map("calculation_run")
@@ -2884,4 +2897,50 @@ model HasilTerkirim {
   @@unique([resultLinkId, testResultId])
   @@index([testResultId])
   @@map("hasil_terkirim")
+}
+
+/// TAFSIR berversi satu tes (1 November 2026): kalimat tafsir dan — untuk
+/// DISC — 40 aturan penentuan profil. Pasangan `norm_tables` untuk yang bukan
+/// angka norma. Satu baris = satu versi UTUH (`isi`), bentuknya per tes di
+/// `src/lib/tafsir.ts` dan diperiksa `periksaTafsir()`.
+///
+/// Menggantikan sebagai SUMBER yang dibaca perhitungan & layar:
+/// `profile_rules`, `profile_references`, `dimension_references`,
+/// `TestDefinition.config.groups` (PAPI), `kraepelin-interpretasi.json`, dan
+/// `cfit-kategori.json`. Tabel lama dibiarkan (tidak dibaca, tidak ditulis)
+/// sampai migrasi yang membuangnya.
+///
+/// Versi lama tidak pernah dihapus — `test_results.tafsir_versi_id` merujuknya.
+/// Tepat SATU versi `aktif` per tes, dijaga indeks unik parsial di migrasinya.
+model TafsirVersi {
+  id String @id @default(cuid())
+
+  testDefinitionId String         @map("test_definition_id")
+  testDefinition   TestDefinition @relation(fields: [testDefinitionId], references: [id], onDelete: Restrict)
+
+  versi Int
+  aktif Boolean @default(false)
+
+  isi Json @db.JsonB
+
+  /// BERKAS_REPO (importer / tafsir:awal) · UBAH_KALIMAT · UBAH_ATURAN ·
+  /// UNGGAH — teks, bukan enum.
+  asal         String
+  alasan       String
+  /// Akun HRD; NULL = lewat terminal. Tanpa relasi (pola `norm_tables`).
+  dibuatOlehId String? @map("dibuat_oleh_id")
+  dariVersiId  String? @map("dari_versi_id")
+  /// SHA-256 atas `teksBakuTafsir()` — dibandingkan dengan berkas di prisma/data/.
+  sidik        String
+
+  ditinjauPsikologNama String?   @map("ditinjau_psikolog_nama")
+  ditinjauPsikologPada DateTime? @map("ditinjau_psikolog_pada") @db.Date
+
+  hasil    TestResult[]
+  terkirim HasilTerkirim[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([testDefinitionId, versi])
+  @@map("tafsir_versi")
 }
