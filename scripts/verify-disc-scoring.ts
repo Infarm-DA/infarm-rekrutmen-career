@@ -7,6 +7,7 @@ import {
   type ParsedRule,
 } from '../src/lib/scoring/profile-rules';
 import type { NormLookup, ScoringInput } from '../src/lib/scoring/types';
+import { normaBerkas } from './_norma-berkas';
 
 /**
  * Verifikasi engine scoring DISC memakai ITEM BANK & TABEL NORMA ASLI dari CSV,
@@ -101,72 +102,11 @@ function keyFor(item: Item, dim: string) {
   return item.options.find((o) => o.dimension === dim)?.optionKey ?? null;
 }
 
-// ---------- muat norma asli ----------
-
+// ---------- muat norma asli lewat jalur aplikasi ----------
+// Pembaca importer + keBand() + pencari aplikasi (toLookup) — bukan pencari
+// tiruan, supaya yang diuji pencarian yang sama dengan produksi.
 function loadNormFromCsv(): NormLookup {
-  const scale = new Map<string, number>();
-  const bounds = new Map<string, { min: number; max: number }>();
-
-  const track = (scoreSet: string, key: number) => {
-    const b = bounds.get(scoreSet) ?? { min: key, max: key };
-    bounds.set(scoreSet, { min: Math.min(b.min, key), max: Math.max(b.max, key) });
-  };
-
-  // Line 1 & Line 2
-  const l12 = readFileSync(resolve('prisma/data/disc-norms-conversion.csv'), 'utf8')
-    .split(/\r?\n/)
-    .filter((l) => l.trim());
-  l12.shift();
-  for (const line of l12) {
-    const [tally, g1d, g1i, g1s, g1c, g2d, g2i, g2s, g2c] = line.split(',').map(Number);
-    track(GRAPH_I, tally);
-    track(GRAPH_II, tally);
-    const set = (scoreSet: string, dim: string, v: number) =>
-      scale.set(`${scoreSet}|${dim}|${tally}`, v);
-    set(GRAPH_I, 'D', g1d);
-    set(GRAPH_I, 'I', g1i);
-    set(GRAPH_I, 'S', g1s);
-    set(GRAPH_I, 'C', g1c);
-    set(GRAPH_II, 'D', g2d);
-    set(GRAPH_II, 'I', g2i);
-    set(GRAPH_II, 'S', g2s);
-    set(GRAPH_II, 'C', g2c);
-  }
-
-  // Line 3 — tabel tersendiri, dikunci pada SELISIH tally.
-  const l3 = readFileSync(resolve('prisma/data/disc-norms-line3.csv'), 'utf8')
-    .split(/\r?\n/)
-    .filter((l) => l.trim());
-  l3.shift();
-  for (const line of l3) {
-    const cells = line.split(',');
-    const diff = Number(cells[0]);
-    track(GRAPH_III, diff);
-    DIMENSIONS.forEach((dim, i) => {
-      const cell = cells[i + 1]?.trim();
-      // Sel kosong sengaja tidak menghasilkan band.
-      if (cell) scale.set(`${GRAPH_III}|${dim}|${diff}`, Number(cell));
-    });
-  }
-
-  return {
-    normTableId: 'csv',
-    code: 'DISC-CONV',
-    name: 'Konversi tally DISC ke skor standar',
-    version: 1,
-    resolveScale(dimension, scoreSet, rawScore) {
-      // Band ujung terbuka: nilai di luar tabel memakai baris terdekat.
-      const b = bounds.get(scoreSet);
-      if (!b) return null;
-      const key = Math.min(Math.max(rawScore, b.min), b.max);
-      const value = scale.get(`${scoreSet}|${dimension}|${key}`);
-      if (value === undefined) return null;
-      // `label` diabaikan engine DISC — ia menyusun labelnya sendiri dari angkanya.
-      return { id: `csv-${scoreSet}-${dimension}-${key}`, normedScore: value, percentile: null, label: null };
-    },
-    // Batas kategori belum tersedia — sengaja selalu null.
-    resolveCategory: () => null,
-  };
+  return normaBerkas('DISC');
 }
 
 const norm = loadNormFromCsv();

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { scorePapi } from '../src/lib/scoring/papi';
 import type { NormLookup, ScoringInput } from '../src/lib/scoring/types';
+import { bandNormaBerkas, normaBerkas } from './_norma-berkas';
 
 /**
  * Verifikasi engine scoring PAPI Kostick memakai BANK SOAL dan NORMA ASLI dari
@@ -88,51 +89,22 @@ function loadItems(): Item[] {
     }));
 }
 
-// ---------- muat norma asli sebagai NormLookup tiruan ----------
+// ---------- muat norma asli lewat jalur aplikasi ----------
+// Pembaca importer + keBand() + pencari aplikasi (toLookup), bukan pencari
+// tiruan. Pencari tiruan yang dulu ada di sini menerima baris tanpa kategori
+// sementara aplikasi menolaknya — tafsir PAPI kosong di produksi sejak
+// 11 Agustus 2026 dan uji ini tetap lolos (diperbaiki 22 Oktober 2026).
 
 type Band = { faktor: string; min: number; max: number; deskripsi: string | null };
 
 function loadNorm(): { lookup: NormLookup; bands: Band[] } {
-  const raw = readFileSync(resolve('prisma/data/papi-norms.csv'), 'utf8').split(/\r?\n/);
-  const bands: Band[] = [];
-  let headerSeen = false;
-
-  for (const line of raw) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
-    if (!headerSeen) {
-      headerSeen = true;
-      continue;
-    }
-    const [faktor, min, max, deskripsi] = splitCsvLine(line);
-    bands.push({
-      faktor: faktor.toUpperCase(),
-      min: Number(min),
-      max: Number(max),
-      deskripsi: deskripsi || null,
-    });
-  }
-
-  const lookup: NormLookup = {
-    normTableId: 'norm-uji',
-    code: 'PAPI_KATEGORI',
-    name: 'Kategori PAPI Kostick (berkas)',
-    version: 1,
-    resolveScale: () => null,
-    resolveCategory(dimension, _scoreSet, value) {
-      const band = bands.find((b) => b.faktor === dimension && value >= b.min && value <= b.max);
-      if (!band) return null;
-      // PAPI tidak lagi memakai kategori maupun label tingkatan.
-      return {
-        id: `${band.faktor}-${band.min}-${band.max}`,
-        category: null,
-        label: null,
-        description: band.deskripsi,
-      };
-    },
-  };
-
-  return { lookup, bands };
+  const bands = bandNormaBerkas('PAPI').map((b) => ({
+    faktor: b.dimension ?? '',
+    min: b.rawMin,
+    max: b.rawMax,
+    deskripsi: b.description,
+  }));
+  return { lookup: normaBerkas('PAPI'), bands };
 }
 
 const items = loadItems();

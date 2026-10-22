@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
+  FAKTOR_PAPI,
   KODE_NORMA,
   SPEK_NORMA,
   bacaBerkasNorma,
@@ -18,7 +19,11 @@ import {
   type BarisRentang,
   type IsiNorma,
   type KodeNorma,
+  pecahCsv,
 } from '../src/lib/norma';
+import { scorePapi } from '../src/lib/scoring/papi';
+import { bandNormaBerkas, nilaiTakDitemukan, normaBerkas } from './_norma-berkas';
+import { PEMISAH_BUTIR, bacaLembarPapi } from './_papi-lembar';
 
 /**
  * Memeriksa pemeriksa norma (Tahap H5) TANPA database.
@@ -34,10 +39,30 @@ import {
  *   - suntingan yang wajib DITOLAK: lubang, tumpang tindih, batas CFIT di
  *     tengah, kolom DISC tidak monoton, skor di luar skala;
  *   - sel DISC yang dikosongkan tetap kosong (tidak diisi), hanya diperingatkan;
- *   - alasan wajib.
+ *   - alasan wajib;
+ *   - pencari APLIKASI (toLookup) menemukan setiap nilai di setiap baris
+ *     keempat norma — penguji tidak lagi memakai pencari tiruan;
+ *   - papi-norms.csv memuat butir lembar HRD (papi-lembar-hrd.csv) persis, dan
+ *     engine PAPI sungguhan menampilkannya untuk setiap faktor × skor 0..9.
  */
 
 let gagal = 0;
+
+/** Bank soal PAPI asli dari berkas, bentuk masukan engine. */
+function bankSoalPapi() {
+  const per = new Map<number, { id: string; optionKey: string; dimension: string; statement: string; weight: number; scoreSets: string[] }[]>();
+  const baris = readFileSync(resolve('prisma/data/papi-items.csv'), 'utf8')
+    .split(/\r?\n/)
+    .filter((l) => l.trim() && !l.startsWith('#'))
+    .slice(1);
+  for (const l of baris) {
+    const [soal, kunci, pernyataan, faktor] = pecahCsv(l);
+    const n = Number(soal);
+    per.set(n, [...(per.get(n) ?? []), { id: `${n}-${kunci}`, optionKey: kunci, dimension: faktor.toUpperCase(), statement: pernyataan, weight: 1, scoreSets: [] }]);
+  }
+  return [...per.entries()].sort((a, b) => a[0] - b[0]).map(([n, options]) => ({ id: `soal-${n}`, itemNumber: n, options }));
+}
+
 function cek(nama: string, kondisi: boolean, rincian?: unknown) {
   if (kondisi) console.log(`  ok   ${nama}`);
   else {
@@ -232,6 +257,96 @@ cek(
   }) === 'Dihitung dengan norma Norma PAPI versi 2 (21 Oktober 2026)',
 );
 cek('hasil tanpa tabel norma disebut apa adanya', sebutanVersiNorma(null) === 'Dihitung tanpa tabel norma');
+
+// ---- Pencari APLIKASI menemukan setiap baris (22 Oktober 2026) ----
+// Tafsir PAPI kosong sejak 11 Agustus 2026 karena pencari aplikasi menolak
+// baris tanpa kategori — sementara semua penguji memakai pencari tiruan. Di
+// sini yang dipakai `toLookup()` yang sama dengan produksi, atas band yang
+// disusun `keBand()` yang sama dengan importer.
+console.log('\nPencari aplikasi menemukan setiap nilai di setiap baris');
+for (const kode of KODE_NORMA) {
+  // Sel DISC yang memang kosong tidak punya baris — dibiarkan, bukan diisi.
+  const { diperiksa, salah } = nilaiTakDitemukan(normaBerkas(kode), bandNormaBerkas(kode), kode === 'DISC');
+  cek(`${kode}: ${diperiksa} nilai ditemukan pencari aplikasi di barisnya sendiri`, salah.length === 0, salah.slice(0, 10));
+}
+cek(
+  'PAPI: setiap faktor punya baris untuk skor 0..9',
+  FAKTOR_PAPI.every((f) => Array.from({ length: 10 }, (_, s) => s).every((s) => normaBerkas('PAPI').resolveCategory(f, 'MAIN', s, 'RAW') !== null)),
+);
+
+// ---- papi-norms.csv = lembar tafsir HRD, butir demi butir (22 Oktober 2026) ----
+console.log('\nPAPI — berkas norma sama dengan lembar HRD (papi-lembar-hrd.csv)');
+{
+  const lembar = bacaLembarPapi();
+  const norma = rentang(asli.get('PAPI')!);
+  cek('lembar: 81 rentang', lembar.length === 81, lembar.length);
+  cek('lembar: 20 faktor', new Set(lembar.map((r) => r.faktor)).size === 20);
+  cek('berkas norma: 81 rentang', norma.length === 81, norma.length);
+  const tumpang: string[] = [];
+  for (const f of FAKTOR_PAPI) {
+    for (let s = 0; s <= 9; s++) {
+      const n = lembar.filter((r) => r.faktor === f && s >= r.min && s <= r.max).length;
+      if (n !== 1) tumpang.push(`${f}@${s}: ${n} rentang`);
+    }
+  }
+  cek('lembar: tiap skor 0..9 tiap faktor tepat satu rentang', tumpang.length === 0, tumpang);
+
+  const beda: string[] = [];
+  lembar.forEach((r, i) => {
+    const n = norma[i];
+    if (!n || n.dimensi !== r.faktor || n.min !== r.min || n.max !== r.max) {
+      beda.push(`${r.rentang}: rentang/urutan berbeda`);
+      return;
+    }
+    const butir = (n.deskripsi ?? '').split(PEMISAH_BUTIR);
+    if (butir.length !== r.butir.length) beda.push(`${r.rentang}: ${butir.length} butir, lembar ${r.butir.length}`);
+    else r.butir.forEach((b, j) => b !== butir[j] && beda.push(`${r.rentang} butir ${j + 1}`));
+  });
+  cek('jumlah & isi butir tiap rentang sama persis dengan lembar', beda.length === 0, beda);
+  cek('72 butir Value 2–4 ikut (total 153 butir)', lembar.reduce((a, r) => a + r.butir.length, 0) === 153);
+  const i89 = lembar.find((r) => r.rentang === 'I=8-9')!;
+  const x69 = lembar.find((r) => r.rentang === 'X=6-9')!;
+  cek(
+    'I 8–9 empat butir; butir 4 "Tidak sabar…" berdiri sendiri; "akurasi" terkoreksi',
+    i89.butir.length === 4 &&
+      i89.butir[3] === 'Tidak sabar, cenderung meloncat pada keputusan.' &&
+      i89.butir[2] === 'Impulsif, dapat membuat keputusan yang tidak praktis, cenderung lebih mementingkan kecepatan daripada akurasi',
+    i89.butir,
+  );
+  cek(
+    'X 6–9 dua butir; butir 2 "Mencari-cari perhatian…" berdiri sendiri',
+    x69.butir.length === 2 && x69.butir[1] === 'Mencari-cari perhatian dan suka menyombongkan diri.',
+    x69.butir,
+  );
+  cek('tidak ada butir yang memuat pemisah "|"', lembar.every((r) => r.butir.every((b) => !b.includes('|'))));
+
+  // Engine PAPI SUNGGUHAN, untuk setiap faktor × skor 0..9. `summary.factors[].deskripsi`
+  // itulah yang digambar PapiProfile di halaman hasil, Tinjau hasil, dan /u.
+  const soal = bankSoalPapi();
+  const salah: string[] = [];
+  let jalan = 0;
+  for (const f of FAKTOR_PAPI) {
+    for (let s = 0; s <= 9; s++) {
+      let sisa = s;
+      const responses = soal.map((it) => {
+        const milikF = it.options.find((o) => o.dimension === f);
+        const lain = it.options.find((o) => o.dimension !== f)!;
+        const pilih = milikF && sisa > 0 ? (sisa--, milikF) : lain;
+        return { testItemId: it.id, itemNumber: it.itemNumber, answer: { choice: pilih.optionKey }, isLate: false };
+      });
+      const out = scorePapi({ items: soal, responses, config: null, norm: normaBerkas('PAPI') });
+      jalan++;
+      const faktor = out.summary.factors as Array<{ dimension: string; score: number; deskripsi: string[] }>;
+      if (out.warnings.some((w) => w.includes('tidak punya rentang'))) salah.push(`${f}@${s}: peringatan rentang`);
+      for (const x of faktor) {
+        const r = lembar.find((l) => l.faktor === x.dimension && x.score >= l.min && x.score <= l.max)!;
+        if (x.dimension === f && x.score !== s) salah.push(`${f}@${s}: skor ${x.score}`);
+        if (JSON.stringify(x.deskripsi) !== JSON.stringify(r.butir)) salah.push(`${f}@${s}: deskripsi ${x.dimension}`);
+      }
+    }
+  }
+  cek(`engine: ${jalan} perhitungan, deskripsi tiap faktor = butir lembar rentangnya`, salah.length === 0, salah.slice(0, 10));
+}
 
 if (gagal > 0) {
   console.log(`\n${gagal} pemeriksaan GAGAL.`);

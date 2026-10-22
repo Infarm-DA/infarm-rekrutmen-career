@@ -42,6 +42,7 @@ import {
   type SesiBagianCfit,
 } from '../src/lib/cfit';
 import type { NormLookup, ScoringInput } from '../src/lib/scoring/types';
+import { normaBerkas } from './_norma-berkas';
 
 type SoalBerkas = { nomor: number; bagian: number; jumlahOpsi: number; kunci: string[] };
 
@@ -88,47 +89,12 @@ function bacaKunci(): SoalBerkas[] {
 }
 
 /**
- * Norma tiruan yang meniru importer PERSIS, termasuk perlakuan baris batas:
- * DI_BAWAH/DI_ATAS tidak menghasilkan angka, hanya label. Kalau tiruan ini
- * menyederhanakannya jadi angka, seluruh uji tentang batas jadi tidak menguji
- * apa pun.
+ * Norma dibaca lewat jalur aplikasi: pembaca importer + keBand() + pencari
+ * aplikasi (toLookup). Baris batas DI_BAWAH/DI_ATAS tetap tanpa angka, hanya
+ * label — persis yang tersimpan di database.
  */
 function bacaNorma(): NormLookup {
-  const teks = readFileSync(resolve('prisma/data/cfit-norma.csv'), 'utf8').replace(/^﻿/, '');
-  const bands: Array<{ min: number; max: number; iq: number; arah: string }> = [];
-  for (const baris of teks.split(/\r?\n/)) {
-    const isi = baris.trim();
-    if (isi === '' || isi.startsWith('#') || isi.startsWith('benar_min')) continue;
-    const [min, max, iq, arah] = isi.split(',').map((k) => k.trim());
-    bands.push({ min: Number(min), max: Number(max), iq: Number(iq), arah: arah.toUpperCase() });
-  }
-
-  return {
-    normTableId: 'uji',
-    code: 'CFIT_IQ',
-    name: 'Tabel uji dari berkas',
-    version: 1,
-    resolveScale(dimension, _scoreSet, rawScore) {
-      if (dimension !== 'IQ') return null;
-      const b = bands.find((x) => rawScore >= x.min && rawScore <= x.max);
-      if (!b) return null;
-      const label =
-        b.arah === 'DI_BAWAH'
-          ? `di bawah IQ ${b.iq}`
-          : b.arah === 'DI_ATAS'
-            ? `di atas IQ ${b.iq}`
-            : `IQ ${b.iq}`;
-      return {
-        id: `iq-${b.min}-${b.max}`,
-        normedScore: b.arah === 'TEPAT' ? b.iq : null,
-        percentile: null,
-        label,
-      };
-    },
-    resolveCategory() {
-      return null;
-    },
-  };
+  return normaBerkas('CFIT');
 }
 
 const SOAL = bacaKunci();
@@ -725,7 +691,7 @@ console.log('\n== Audit trail ==');
   );
   cek(
     'langkah terakhir menyebut nama tabel normanya',
-    hasil.calculationSteps[3].description.includes('Tabel uji dari berkas'),
+    hasil.calculationSteps[3].description.includes(NORMA.name),
   );
   sama('kontribusi = jumlah soal yang dijawab', hasil.contributions.length, 22);
   cek(

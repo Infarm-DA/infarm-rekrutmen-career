@@ -1,6 +1,8 @@
 import { KODE_NORMA, SPEK_NORMA, sebutanAsal } from '../src/lib/norma';
 import { cariDefinisiNorma, sidikBerkasRepo, sidikTersimpan } from '../src/lib/norma-simpan';
 import { prisma } from '../src/lib/prisma';
+import { toLookup } from '../src/lib/scoring/norm-lookup';
+import { nilaiTakDitemukan } from './_norma-berkas';
 
 /**
  * Apakah norma yang BERLAKU di database sama dengan berkas di prisma/data/?
@@ -12,6 +14,12 @@ import { prisma } from '../src/lib/prisma';
  * dibiarkan, import berikutnya dari terminal mengembalikan norma lama tanpa
  * ada yang menyadarinya. Yang dibandingkan SIDIK isinya (SHA-256 atas
  * `teksBaku()`), bukan teks berkasnya — komentar `#` tidak ikut.
+ *
+ * Sejak 22 Oktober 2026 juga: setiap nilai di setiap baris norma BERLAKU
+ * harus ditemukan pencari APLIKASI (`toLookup`) — tafsir PAPI kosong sejak
+ * 11 Agustus 2026 karena pencarinya menolak baris tanpa kategori, dan tidak
+ * ada yang memeriksanya terhadap database. Tes aktif tanpa norma berlaku
+ * juga dihitung masalah.
  *
  * Kalau berbeda: unduh CSV versi itu di Psikotes → Norma, timpa berkas di
  * prisma/data/, commit.
@@ -32,8 +40,16 @@ async function main() {
     });
     const repo = sidikBerkasRepo(kode);
     if (!aktif) {
-      console.log(`${kode}: belum ada versi berlaku.`);
+      console.log(`${kode}: belum ada versi berlaku.${def.isActive ? ' Tes ini AKTIF — hasilnya akan tanpa norma.' : ''}`);
+      if (def.isActive) beda++;
       continue;
+    }
+    const cakupan = nilaiTakDitemukan(toLookup(aktif), aktif.bands, kode === 'DISC');
+    if (cakupan.salah.length > 0) {
+      console.log(`${kode}: ${cakupan.salah.length} nilai TIDAK ditemukan pencari aplikasi: ${cakupan.salah.slice(0, 10).join(', ')}`);
+      beda++;
+    } else {
+      console.log(`${kode}: ${cakupan.diperiksa} nilai ditemukan pencari aplikasi.`);
     }
     const sidik = aktif.sidik ?? sidikTersimpan(aktif.bands);
     const ket = `${aktif.name} v${aktif.version} — ${sebutanAsal(aktif.asal)}${aktif.alasan ? ` ("${aktif.alasan}")` : ''}`;

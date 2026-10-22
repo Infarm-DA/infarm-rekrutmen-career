@@ -15,10 +15,10 @@
  */
 import { prisma } from '../bantu/db';
 import { pastikanPenanda } from '../../scripts/_staging';
-import { AWALAN, ambilSnapshot } from './snapshot';
+import { AWALAN, EMAIL_UJI, ambilSnapshot } from './snapshot';
 
 const HAPUS = process.argv.includes('--hapus');
-const EMAIL = 'uji-otomatis.';
+const EMAIL = EMAIL_UJI;
 
 async function sasaran() {
   const pos = (await prisma.position.findMany({ where: { posisi: { startsWith: AWALAN } }, select: { id: true } })).map((p) => p.id);

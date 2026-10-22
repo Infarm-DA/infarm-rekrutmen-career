@@ -452,6 +452,14 @@ sebelumnya tetap merujuk norma versi lamanya (`test_results.norm_table_id`);
 kalimat barunya baru muncul pada hasil yang dihitung atau dihitung ulang
 sesudah `npm run import:papi-norms`.
 
+**22 Oktober 2026:** seluruh butir lembar (Value 1–4 di "Norma PAPI.xlsx") kini
+ikut — versi 19 Oktober hanya memuat Value 1, sehingga 72 butir tidak pernah
+tampil. Salinan mentah lembarnya di
+[papi-lembar-hrd.csv](prisma/data/papi-lembar-hrd.csv), dan `npm run cek:norma`
+memastikan keduanya sama butir demi butir. Pada hari yang sama tafsir per faktor
+juga baru benar-benar tampil: pencari norma sebelumnya menolak baris tanpa
+kategori, jadi kalimatnya kosong di setiap hasil PAPI sejak 11 Agustus 2026.
+
 Konsekuensinya: **tidak ada lagi teks pengganti.** Dulu rentang yang deskripsinya
 kosong dipinjami teks "arti skor rendah/tinggi" karena dengan tiga kategori jelas
 mana yang rendah dan mana yang tinggi. Sekarang menebak rentang mana yang

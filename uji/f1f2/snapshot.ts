@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto';
 import { prisma } from '../bantu/db';
 
-export const AWALAN = 'UJI-OTOMATIS —';
+/** Awalan data uji; `UJI_AWALAN` untuk spek lain (mis. uji/papi: "UJI-PAPI —"). */
+export const AWALAN = process.env.UJI_AWALAN || 'UJI-OTOMATIS —';
+/** Awalan alamat email data uji. */
+export const EMAIL_UJI = process.env.UJI_EMAIL || 'uji-otomatis.';
 const sidik = (x: unknown) => createHash('sha256').update(JSON.stringify(x)).digest('hex').slice(0, 16);
 
 /** Yang TIDAK boleh berubah oleh uji ini: psikotes + data milik user (bukan UJI-OTOMATIS). */
@@ -36,7 +39,7 @@ export async function ambilSnapshot() {
       templateWa: await prisma.templateWa.count(),
       departemen: await prisma.departemen.count(),
       akunHrd: await prisma.hrdUser.count(),
-      suratBukanUji: await prisma.mailDelivery.count({ where: { tujuan: { not: { startsWith: 'uji-otomatis.' } } } }),
+      suratBukanUji: await prisma.mailDelivery.count({ where: { tujuan: { not: { startsWith: EMAIL_UJI } } } }),
       catatanPengaturan: await prisma.catatanPengaturan.count(),
     },
   };

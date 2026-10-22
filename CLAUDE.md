@@ -881,6 +881,36 @@ berversi, dan `test_results.norm_table_id` mencatat norma mana yang dipakai saat
 hasil itu dihitung. Engine menerimanya lewat `input.norm`, tidak pernah
 memuatnya sendiri.
 
+#### Satu pencari, dan penguji memakainya (22 Oktober 2026)
+
+Pencarinya `toLookup()` di `src/lib/scoring/norm-lookup.ts` — **murni**;
+`norms.ts` cuma memuat dari database lalu memanggilnya. **`resolveCategory()`
+mengembalikan baris tanpa kategori** (`category: null`), sesuai kontrak di
+`types.ts`. Dulu ia menolaknya (sisa setup DISC), dan karena PAPI tidak memakai
+tingkatan sejak 11 Agustus 2026, **tafsir PAPI kosong untuk semua orang** sejak
+itu — sementara `verify:papi` lolos karena memakai pencari tiruannya sendiri.
+
+Karena itu **`verify:*` dan `cek:norma` tidak boleh punya pencari sendiri**:
+`scripts/_norma-berkas.ts` menyusun norma dari berkas lewat pembaca importer
+(`bacaBerkasNorma`/`periksaNorma`), `keBand()`, lalu `toLookup()` — jalur yang
+sama dengan produksi. `cek:norma` memeriksa setiap nilai di setiap baris keempat
+norma ditemukan pencari itu; `periksa:norma` memeriksa hal yang sama atas norma
+BERLAKU di database, dan menganggap tes aktif tanpa norma berlaku sebagai masalah.
+
+#### Lembar tafsir PAPI: SEMUA butir, dan dicocokkan otomatis (22 Oktober 2026)
+
+`prisma/data/papi-lembar-hrd.csv` = salinan **mentah** "Norma PAPI.xlsx" dari HRD
+(rentang + Value 1–4, tanda "√" ikut), disalin lewat program; aplikasi tidak
+membacanya. `papi-norms.csv` 20 Oktober hanya memuat Value 1 — **72 butir di 44
+rentang tidak pernah tampil**. Sekarang tiap butir lembar = satu butir di
+`papi-norms.csv` (dipisah ` | `, dibaca `splitBullets()` engine): "√" dibuang,
+spasi ganda dirapikan, tidak ada kata yang diganti — kecuali koreksi yang
+tercatat di `KOREKSI_LEMBAR_PAPI` (`scripts/_papi-lembar.ts`; sejauh ini cuma
+"akuras" → "akurasi", I 8–9). `cek:norma` mengunci keduanya sama butir demi butir
+dan menjalankan engine PAPI sungguhan untuk setiap faktor × skor 0–9. **Lembar
+baru dari HRD = ganti KEDUA berkas bersama**; dugaan salah ketik lain menunggu
+HRD di `docs/papi-lembar-untuk-hrd-2026-10-22.md` — jangan dibetulkan sendiri.
+
 ### Kraepelin ada DUA bentuk, dan tidak boleh tertukar
 
 Keduanya memakai `TestType.KRAEPELIN` yang sama. Yang membedakan **hanya

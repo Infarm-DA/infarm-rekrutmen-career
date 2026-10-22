@@ -19,6 +19,7 @@ import {
   scoreKraepelinGridV3,
 } from '../src/lib/scoring/kraepelin-grid';
 import type { NormLookup, ScoringInput } from '../src/lib/scoring/types';
+import { normaBerkas } from './_norma-berkas';
 import {
   benihBaru,
   bersebelahan,
@@ -29,37 +30,12 @@ import {
 } from '../src/lib/kraepelin-soal';
 
 /**
- * Norma dibaca dari BERKAS ASLINYA, bukan diketik ulang di sini.
- *
- * Kalau angkanya diketik ulang, uji ini akan tetap lolos walau berkas normanya
- * salah — yang diuji cuma salinan di dalam berkas uji. Dengan membaca berkas
- * yang sama seperti importer, revisi norma yang keliru langsung ketahuan.
+ * Norma dibaca dari BERKAS ASLINYA lewat jalur aplikasi: pembaca importer +
+ * keBand() + pencari aplikasi (toLookup). Revisi norma yang keliru langsung
+ * ketahuan, dan pencariannya sama dengan produksi.
  */
 function bacaNorma(): NormLookup {
-  const teks = readFileSync(resolve('prisma/data/kraepelin-norma.csv'), 'utf8').replace(/^﻿/, '');
-  const bands: Array<{ dimensi: string; min: number; max: number; skor: number }> = [];
-
-  teks.split(/\r?\n/).forEach((baris, i) => {
-    const isi = baris.trim();
-    if (isi === '' || isi.startsWith('#') || (i === 0 && isi.startsWith('dimensi'))) return;
-    const [dimensi, min, max, skor] = isi.split(',').map((k) => k.trim());
-    bands.push({ dimensi, min: Number(min), max: Number(max), skor: Number(skor) });
-  });
-
-  return {
-    normTableId: 'uji',
-    code: 'KRAEPELIN_KOTAK_SKALA',
-    name: 'Skala uji dari berkas',
-    version: 1,
-    resolveScale(dimension, _scoreSet, rawScore) {
-      const b = bands.find((x) => x.dimensi === dimension && rawScore >= x.min && rawScore <= x.max);
-      // `label` diabaikan engine Kraepelin — ia menyusun labelnya sendiri.
-      return b ? { id: `${b.dimensi}-${b.skor}`, normedScore: b.skor, percentile: null, label: null } : null;
-    },
-    resolveCategory() {
-      return null;
-    },
-  };
+  return normaBerkas('KRAEPELIN');
 }
 
 const NORMA = bacaNorma();
