@@ -19,7 +19,8 @@ diperbarui tiap ada berkas baru pasti tertinggal suatu hari.
 | **`rencana-tampilan.md`** | Layarnya mau dirapikan jadi seperti apa, dan bagian mana dari `ui-reference/` yang tidak diikuti? | HRD & pengembang |
 | **`rencana-tautan-pewawancara.md`** | Pewawancara membaca hasil tes tanpa login, lalu menuliskan hasil interviewnya sendiri — **masih rancangan** | HRD & pengembang |
 | **`acuan-teknis.md`** | Yang sudah berjalan itu cara kerjanya bagaimana? | pengembang, sebagian bisa dibaca HRD |
-| **`cara-penggunaan.md`** | Urutan memakai layarnya — dari membuka lowongan sampai hasil psikotes dibaca. Tombolnya di mana? | HRD |
+| **`panduan-hrd.md`** | Panduan pemakaian untuk HRD, mengikuti perjalanan pelamar — dari membuka lowongan sampai hasil psikotes dikirim ke user, berikut tangkapan layar (`panduan/gambar/`). `cara-penggunaan.md` tinggal rujukan ke sini | HRD |
+| **`kesiapan-2026-10-22.md`** | Penilaian kesiapan jalur utama (22 Okt 2026): status tiap langkah, data produksi yang perlu diisi, penghalang (tafsir PAPI) | Pengembang, HRD |
 | **`uji-manual.md`** | Sebelum dipakai kandidat sungguhan, apa saja yang harus dicoba? | HRD |
 | **`uji-abe.html`** | Daftar uji bagian A, B, E — dibuka di browser | HRD |
 | **`perubahan-untuk-hrd-2026-10.md`** | Apa yang berubah sejak aplikasi mulai dipakai (22 Oktober 2026), dalam bahasa sehari-hari — siap diteruskan | HRD |
@@ -82,7 +83,7 @@ menimbulkan error — hanya dua dokumen yang sama-sama terlihat benar.
 | Rencana penyelarasan tampilan & aturan soal `ui-reference/` | `rencana-tampilan.md` | — |
 | Daftar periksa selesai/belum | `TODO.md` | — |
 | Cara kerja yang sudah berjalan | `acuan-teknis.md` | — |
-| Urutan langkah memakai layarnya | `cara-penggunaan.md` | — |
+| Urutan langkah memakai layarnya | `panduan-hrd.md` | — |
 
 ---
 
@@ -96,8 +97,8 @@ menimbulkan error — hanya dua dokumen yang sama-sama terlihat benar.
 | Satu lowongan menunjuk paket tes **dan** paket form | `rencana-pengembangan.md` A2 |
 | Rancangan awal sub-tab "Progress rekrutmen" (riwayat; sekarang sebelas tab) | `rencana-pengembangan.md` A3 |
 | Keadaan terkini aplikasi, data, dan pemeriksaan | `STATUS.md` |
-| Mode pencatatan: Lolos CV langsung ke interview | `cara-penggunaan.md` bagian 7a · `../CLAUDE.md` “Lolos CV → langsung INTERVIEW” |
-| Menyusun template WhatsApp undangan interview | `cara-penggunaan.md` bagian 3 |
+| Mode pencatatan: Lolos CV langsung ke interview | `../CLAUDE.md` “Lolos CV → langsung INTERVIEW” |
+| Menyusun template WhatsApp undangan interview | menu Template pesan → Undangan interview (`panduan-hrd.md` bagian 2) |
 | Daftar uji jalur interview langsung & template WA | `uji-manual.md` bagian IL |
 | Kuota & biaya Vercel + Supabase | Notion “Kapasitas & Kuota Supabase + Vercel” |
 | Membuka kembali sesi tes tanpa link baru | `rencana-pengembangan.md` A8 |
@@ -113,9 +114,9 @@ menimbulkan error — hanya dua dokumen yang sama-sama terlihat benar.
 | Hal yang tidak bisa diperbaiki lewat kode | `acuan-teknis.md` B2 |
 | Catatan koreksi kunci faktor PAPI | `acuan-teknis.md` Bagian C |
 | Cara memasang logo Infarm | `acuan-teknis.md` Bagian D |
-| Urutan menyiapkan lowongan, naskah, form, dan pemetaan | `cara-penggunaan.md` bagian 1–4 |
-| Arti kesebelas tab Progress rekrutmen (yang berlaku sejak 29 Agu 2026) | `cara-penggunaan.md` bagian 6 |
-| Membetulkan salah ketik setelah link terkirim | `cara-penggunaan.md` bagian 9 |
+| Urutan menyiapkan lowongan, naskah, form, dan pemetaan | `panduan-hrd.md` bagian 1–2 |
+| Arti kesebelas tab Progress rekrutmen (yang berlaku sejak 29 Agu 2026) | `panduan-hrd.md` bagian 3 |
+| Membetulkan salah ketik setelah link terkirim | `panduan-hrd.md` bagian 3 & 9 |
 | Mulai dari mana besok | `STATUS.md` |
 
 ---
