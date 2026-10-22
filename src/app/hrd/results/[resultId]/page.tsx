@@ -18,6 +18,7 @@ import { sebutanTesHrd } from '@/lib/nama-tes';
 import { Lencana } from '../../_ui/Lencana';
 import { sebutanVersiNorma } from '@/lib/norma';
 import { salinanUntukHasil } from '@/lib/hasil-beku';
+import { bacaJawaban as bacaJawabanCfit } from '@/lib/scoring/cfit';
 
 export const dynamic = 'force-dynamic';
 
@@ -713,13 +714,17 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                 })}
               {isCfit &&
                 attempt.responses.map((r) => {
-                  const pilihan = (r.answer as { pilihan?: string | null })?.pilihan ?? null;
+                  // Dua bentuk tersimpan: "B" (sebelum 2 Sep 2026) dan ["B","E"] (bagian
+                  // berkunci ganda). Pembacanya SAMA dengan engine penilaian.
+                  const jawaban = bacaJawabanCfit(r.answer);
                   return (
                     <tr key={r.id} className="border-b border-zinc-100 align-top last:border-0">
                       <td className="py-2 pr-3 tabular-nums text-tinta-redup">{r.itemNumber}</td>
                       <td className="py-2 pr-3 font-mono" colSpan={2}>
-                        {pilihan ? (
-                          pilihan.toLowerCase()
+                        {jawaban === null ? (
+                          <span className="text-zinc-400">(tidak terbaca)</span>
+                        ) : jawaban.pilihan.length > 0 ? (
+                          jawaban.pilihan.map((h) => h.toLowerCase()).join(' + ')
                         ) : (
                           <span className="text-zinc-400">— tidak dipilih —</span>
                         )}

@@ -1690,6 +1690,14 @@ Empat hal lain yang jangan diubah tanpa membaca ini:
   lama yang dihitung ulang akan turun** untuk yang menjawab satu huruf di
   bagian 2 — itu memang konsekuensinya.
 
+  **Pembacanya SATU: `bacaJawaban()` di `scoring/cfit.ts`, diekspor** dan
+  dipakai juga tabel jawaban mentah halaman hasil HRD (22 Oktober 2026). Tabel
+  itu dulu membaca `pilihan` sebagai satu huruf lalu GALAT
+  (`pilihan.toLowerCase is not a function`) pada setiap kandidat yang menjawab
+  bagian 2 — skornya benar, halamannya mati. Ditemukan audit psikotes; dikunci
+  `uji/psikotes/01-hasil-cfit-disc.spec.ts`. Penampil jawaban CFIT baru wajib
+  memakai pembaca ini, bukan membaca `answer.pilihan` sendiri.
+
 Bank soal CFIT sudah dipakai kandidat, jadi `npm run import:cfit` menolak
 menimpanya — dan penolakan itu benar, jangan dilonggarkan. Untuk mengisi
 `jumlahJawaban` pada definisi yang sudah ada: **`npm run cfit:jumlah-jawaban`**

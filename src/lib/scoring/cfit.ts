@@ -81,7 +81,7 @@ type PayloadCfit = {
  * Bentuk jawaban satu soal, sesuai cfitAnswerSchema — sudah dirapikan jadi
  * daftar huruf. Kosong berarti tidak dijawab.
  */
-type JawabanSoal = { pilihan: string[] };
+export type JawabanSoal = { pilihan: string[] };
 
 /**
  * Membaca jawaban yang tersimpan, DUA bentuk sekaligus:
@@ -92,8 +92,12 @@ type JawabanSoal = { pilihan: string[] };
  * Bentuk lamanya tetap dibaca karena `raw_responses` menyimpan apa yang dulu
  * dikirim; menghitung ulang hasil lama tidak boleh gagal hanya karena bentuk
  * jawabannya bertambah.
+ *
+ * Diekspor (22 Oktober 2026) untuk tabel jawaban mentah di halaman hasil HRD,
+ * yang dulu menganggap `pilihan` selalu satu huruf lalu galat pada setiap
+ * jawaban bagian 2. Satu pembaca untuk penilaian DAN tampilan.
  */
-function bacaJawaban(answer: unknown): JawabanSoal | null {
+export function bacaJawaban(answer: unknown): JawabanSoal | null {
   const a = answer as Record<string, unknown> | null;
   if (!a || typeof a !== 'object') return null;
   if (a.pilihan === null || a.pilihan === undefined) return { pilihan: [] };
