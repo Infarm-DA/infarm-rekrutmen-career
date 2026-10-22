@@ -43,6 +43,7 @@ import {
 } from '../src/lib/cfit';
 import type { NormLookup, ScoringInput } from '../src/lib/scoring/types';
 import { normaBerkas } from './_norma-berkas';
+import { bacaSoal } from '../prisma/cfit-berkas';
 
 type SoalBerkas = { nomor: number; bagian: number; jumlahOpsi: number; kunci: string[] };
 
@@ -71,21 +72,13 @@ function bacaBagianBerkas(): BagianCfitConfig[] {
   return bagian.sort((a, b) => a.nomor - b.nomor);
 }
 
+/**
+ * Kunci dibaca lewat pembaca IMPORTER (`prisma/cfit-berkas.ts`), bukan salinan —
+ * usulan 5 audit psikotes 22 Oktober 2026. Pemeriksaannya ikut: berkas yang
+ * ditolak importer membuat verify ini berhenti juga.
+ */
 function bacaKunci(): SoalBerkas[] {
-  const teks = readFileSync(resolve('prisma/data/cfit-kunci.csv'), 'utf8').replace(/^﻿/, '');
-  const soal: SoalBerkas[] = [];
-  for (const baris of teks.split(/\r?\n/)) {
-    const isi = baris.trim();
-    if (isi === '' || isi.startsWith('#') || isi.startsWith('nomor')) continue;
-    const [nomor, bagian, opsi, kunci] = isi.split(',').map((k) => k.trim());
-    soal.push({
-      nomor: Number(nomor),
-      bagian: Number(bagian),
-      jumlahOpsi: Number(opsi),
-      kunci: kunci.split('|').map((k) => k.trim().toUpperCase()),
-    });
-  }
-  return soal.sort((a, b) => a.nomor - b.nomor);
+  return bacaSoal(bacaBagianBerkas().map((b) => b.nomor)).map(({ nomor, bagian, jumlahOpsi, kunci }) => ({ nomor, bagian, jumlahOpsi, kunci }));
 }
 
 /**

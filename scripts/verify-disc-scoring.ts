@@ -465,5 +465,69 @@ console.log('\nBagian 5 — konsistensi Graph III pada 300 pola acak');
   );
 }
 
+// ---------- Pencocokan profil DI DALAM scoreDisc (audit psikotes 22 Okt 2026, usulan 5) ----------
+// Bagian rumus di atas memanggil evaluateProfileRules langsung; build() tidak
+// pernah memberi profileRules, jadi rumus yang tidak sampai ke hasil tidak akan
+// membuat uji ini gagal — celah sejenis tafsir PAPI. Di sini rumus masuk lewat
+// input engine, persis jalur run.ts.
+console.log('\nPencocokan profil lewat scoreDisc');
+{
+  const rumusInput = loadRules().map((r) => ({ ruleNumber: r.ruleNumber, expression: r.expression }));
+  const jalan = (pasangan: [string, string][]) =>
+    scoreDisc({
+      items,
+      responses: items.map((item, i) => ({
+        testItemId: item.id,
+        itemNumber: item.itemNumber,
+        answer: { most: pasangan[i][0], least: pasangan[i][1] },
+        isLate: false,
+      })),
+      config: { dimensions: [...DIMENSIONS] },
+      norm,
+      profileRules: rumusInput,
+      profiles: null,
+    });
+  type Line = { profileNumber: number | null; scores: Record<string, number | null> };
+  const tiga = (out: ReturnType<typeof scoreDisc>) => {
+    const s = out.summary as Record<string, Line | null>;
+    return [s.maskPublicSelf, s.corePrivateSelf, s.mirrorPerceivedSelf];
+  };
+
+  // Lembar hitung docs/lembar-hitung/disc.md: Paling = A, Kurang = D di setiap blok.
+  const contoh = tiga(jalan(items.map(() => ['A', 'D'] as [string, string])));
+  check('Lembar hitung: Line 1 → profil 17', contoh[0]?.profileNumber === 17, contoh[0]);
+  check('Lembar hitung: Line 2 → profil 25', contoh[1]?.profileNumber === 25, contoh[1]);
+  check('Lembar hitung: Line 3 → profil 25', contoh[2]?.profileNumber === 25, contoh[2]);
+
+  // Pola uji yang membuat Line K tanpa rumus (keempat skor > 0) — peringatan wajib muncul.
+  const polaK: [string, string][] = [
+    ['C', 'B'], ['B', 'D'], ['C', 'B'], ['C', 'B'], ['B', 'C'], ['A', 'B'], ['C', 'B'], ['B', 'A'],
+    ['B', 'A'], ['D', 'A'], ['A', 'D'], ['C', 'B'], ['D', 'A'], ['B', 'C'], ['C', 'D'], ['A', 'B'],
+    ['C', 'A'], ['B', 'D'], ['D', 'B'], ['B', 'C'], ['B', 'A'], ['D', 'A'], ['C', 'A'], ['D', 'C'],
+  ];
+  const outK = jalan(polaK);
+  const k = tiga(outK)[1];
+  check('Pola ++++ di Line K → tanpa profil', k?.profileNumber === null, k);
+  check('… dan peringatan "perlu penilaian psikolog" muncul', outK.warnings.some((w) => w.includes('line K') && w.includes('psikolog')), outK.warnings);
+
+  // 300 pola acak: profil yang dipasang engine = rumus pertama yang cocok atas skor standarnya.
+  let seed = 20261022;
+  const acak = (n: number) => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n);
+  let sepakat = true;
+  for (let n = 0; n < 300; n++) {
+    const pasangan = items.map((it) => {
+      const a = acak(4);
+      let c = acak(3);
+      if (c >= a) c++;
+      return [it.options[a].optionKey, it.options[c].optionKey] as [string, string];
+    });
+    for (const line of tiga(jalan(pasangan))) {
+      if (!line) continue;
+      if (line.profileNumber !== evaluateProfileRules(line.scores, loadRules()).ruleNumber) sepakat = false;
+    }
+  }
+  check('300 pola acak: profil di hasil = rumus pertama yang cocok', sepakat);
+}
+
 console.log(failures === 0 ? '\nSemua pemeriksaan lolos.' : `\n${failures} pemeriksaan GAGAL.`);
 process.exit(failures === 0 ? 0 : 1);

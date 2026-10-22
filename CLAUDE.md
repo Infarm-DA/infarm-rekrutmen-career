@@ -1646,6 +1646,13 @@ gambar tidak bisa diturunkan dari apa pun yang ada di database — ia keputusan
 penyusun tesnya. Yang bisa dijaga hanyalah **satu sumber tunggal**,
 `prisma/data/cfit-kunci.csv`, lewat importer.
 
+**Pembaca berkasnya juga satu** (22 Oktober 2026, audit psikotes usulan 5):
+`bacaSoal()` di `prisma/cfit-berkas.ts`, dipakai `import:cfit` DAN
+`verify:cfit` — dulu verify punya pembaca sendiri, dan aturan "kunci ganda
+dipisah `|`" tertulis dua kali. Sejalan dengan itu `verify:disc` kini menguji
+pencocokan profil **lewat `scoreDisc`** (rumus masuk sebagai input engine,
+jalur `run.ts`), bukan hanya `evaluateProfileRules` langsung.
+
 Kuncinya tersimpan sebagai `TestItemOption.weight = 1`. **Kolom itu tidak boleh
 sampai terkirim ke browser.** Halaman attempt memetakan pilihan menjadi huruf
 saja sebelum menyerahkannya ke runner; mengirim seluruh objek pilihan berarti
