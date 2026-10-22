@@ -35,6 +35,8 @@ import {
 import { periksaNyalakan, tolakUbahAktif } from '../src/lib/tes-aktif';
 import {
   butirDiscTanpaRumus,
+  butirNormaBerbedaBerkas,
+  normaDiubahLewatLayar,
   butirNormaTakTerbaca,
   butirTafsirKosong,
   butirTangan,
@@ -307,6 +309,19 @@ console.log('\nKelengkapan: norma tak terbaca, kalimat tafsir kosong, DISC tanpa
   const iqBerkas = bandNormaBerkas('CFIT').map((b) => ({ iq: b.normedScore, iqTeks: b.normedScore === null ? b.label : null }));
   benar('setiap hasil tabel IQ berkas punya kategori', tafsirKosong({ kategoriIq: { hasil: iqBerkas, ada: (h) => Boolean(bacaKategoriCfit(h)?.kategori) } }).length === 0);
   benar('butir tafsir kosong hanya kalau ada masalah', butirTafsirKosong('PAPI', 'Tes PAPI', []) === null && butirTafsirKosong('PAPI', 'Tes PAPI', ['x'])?.ringkas === 'kalimat tafsir kosong');
+
+  const dasarN = { kode: 'PAPI', nama: 'Tes PAPI', versi: 3, sidikAktif: 'aaa', sidikBerkas: 'bbb' };
+  const impor = butirNormaBerbedaBerkas({ ...dasarN, asal: null });
+  benar('impor lama (asal kosong) ≠ berkas → MERAH (keadaan PAPI produksi 22 Okt)', impor?.nada === 'merah' && impor.ringkas === 'norma ≠ berkas repo');
+  benar('impor terminal (BERKAS_REPO) ≠ berkas → merah', butirNormaBerbedaBerkas({ ...dasarN, asal: 'BERKAS_REPO' })?.nada === 'merah');
+  benar('unggah di layar ≠ berkas → BUKAN butir (disebut siapa & kapan)', butirNormaBerbedaBerkas({ ...dasarN, asal: 'UNGGAH' }) === null && normaDiubahLewatLayar('UNGGAH'));
+  benar('ubah sel di layar ≠ berkas → BUKAN butir', butirNormaBerbedaBerkas({ ...dasarN, asal: 'UBAH_SEL' }) === null && normaDiubahLewatLayar('UBAH_SEL'));
+  benar('sama dengan berkas → tanpa butir', butirNormaBerbedaBerkas({ ...dasarN, asal: null, sidikBerkas: 'aaa' }) === null);
+  benar('berkas tak terbaca di server → tidak dinilai, bukan ditebak', butirNormaBerbedaBerkas({ ...dasarN, asal: null, sidikBerkas: null }) === null);
+  benar('impor berkas bukan "lewat layar"', !normaDiubahLewatLayar(null) && !normaDiubahLewatLayar('BERKAS_REPO'));
+  const cfg = readFileSync('next.config.mjs', 'utf8');
+  const blok = cfg.slice(cfg.indexOf("'/hrd/psikotes': ["), cfg.indexOf('],', cfg.indexOf("'/hrd/psikotes': [")));
+  benar('berkas norma disertakan untuk /hrd/psikotes (sidik terbaca di produksi)', ['papi-norms.csv', 'disc-norms-conversion.csv', 'disc-norms-line3.csv', 'kraepelin-norma.csv', 'cfit-norma.csv'].every((b) => blok.includes(b)));
 
   const aturan = JSON.parse(readFileSync('prisma/data/disc-profile-rules.json', 'utf8')).rules as { signs: Record<string, string> }[];
   const pola = polaDiscTanpaRumus(aturan);

@@ -46,6 +46,8 @@ export type ButirKelengkapan = {
   asal: 'HITUNG' | 'TANGAN';
   /** Tab tempat menindaklanjutinya, kalau ada di halaman ini. */
   ke?: 'video';
+  /** `merah` = data yang dibaca kandidat/HRD sudah keliru, bukan sekadar menunggu. Bawaan amber. */
+  nada?: 'merah';
 };
 
 export type TesUntukKelengkapan = {
@@ -122,6 +124,45 @@ export function butirNormaTakTerbaca(kode: string, nama: string, salah: readonly
     ringkas: 'norma tidak terbaca',
     asal: 'HITUNG',
   };
+}
+
+/** Asal versi norma yang dibuat LEWAT LAYAR (Tahap H5) — perbedaannya dari berkas repo disengaja. */
+const ASAL_LAYAR = ['UNGGAH', 'UBAH_SEL'];
+
+/**
+ * Norma aktif yang berasal dari IMPOR BERKAS (terminal, atau import sebelum
+ * Tahap H5 — `asal` kosong) tapi isinya TIDAK sama dengan berkas repo yang
+ * sedang terbit. Itulah keadaan PAPI produksi 22 Oktober 2026: v3 lama
+ * bertahan sementara berkasnya sudah memuat seluruh butir lembar HRD, dan
+ * tidak satu pun butir panel menyalakannya.
+ *
+ * Versi yang dibuat lewat layar (unggah / ubah sel) memang boleh berbeda dari
+ * berkas — keputusan HRD 22 Oktober 2026: bukan merah, cukup disebut siapa dan
+ * kapan (`normaDiubahLewatLayar()`). Sidik berkas `null` (tidak terbaca di
+ * server) = tidak dinilai, bukan ditebak.
+ */
+export function butirNormaBerbedaBerkas(n: {
+  kode: string;
+  nama: string;
+  versi: number;
+  asal: string | null;
+  sidikAktif: string;
+  sidikBerkas: string | null;
+}): ButirKelengkapan | null {
+  if (n.asal !== null && ASAL_LAYAR.includes(n.asal)) return null;
+  if (n.sidikBerkas === null || n.sidikBerkas === n.sidikAktif) return null;
+  return {
+    kode: n.kode,
+    teks: `${n.nama}: norma aktif (versi ${n.versi}, dari impor berkas) BERBEDA dari berkas norma di repo — hasil dihitung dengan isi lama. Impor ulang berkasnya sebagai versi baru, lalu periksa di halaman Norma.`,
+    ringkas: 'norma ≠ berkas repo',
+    asal: 'HITUNG',
+    nada: 'merah',
+  };
+}
+
+/** Apakah versi norma dibuat lewat layar (unggah / ubah sel). */
+export function normaDiubahLewatLayar(asal: string | null): boolean {
+  return asal !== null && ASAL_LAYAR.includes(asal);
 }
 
 /** Bahan pemeriksa "kalimat tafsir kosong" — tiap bagian hanya diisi untuk test yang memakainya. */

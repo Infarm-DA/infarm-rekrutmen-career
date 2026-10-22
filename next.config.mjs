@@ -83,7 +83,17 @@ const nextConfig = {
       // Bank soal & panel Kelengkapan membaca lebar berkas repo untuk soal yang
       // belum punya baris di bucket.
       '/hrd/psikotes/cfit': ['./prisma/data/cfit/**', './prisma/data/cfit-contoh/**'],
-      '/hrd/psikotes': ['./prisma/data/cfit/**'],
+      // Psikotes → Tes: panel Kelengkapan membandingkan norma aktif dengan berkas
+      // repo ("norma ≠ berkas repo", 22 Okt 2026) — tanpa ini sidiknya tak terbaca
+      // di produksi dan butirnya diam.
+      '/hrd/psikotes': [
+        './prisma/data/cfit/**',
+        './prisma/data/papi-norms.csv',
+        './prisma/data/disc-norms-conversion.csv',
+        './prisma/data/disc-norms-line3.csv',
+        './prisma/data/kraepelin-norma.csv',
+        './prisma/data/cfit-norma.csv',
+      ],
       // Psikotes → Norma membandingkan sidik versi berlaku dengan berkas norma di
       // repo (Tahap H5). Tanpa baris ini produksi tidak bisa membacanya, dan
       // layar berbunyi "tidak terbaca" — bukan "sama" atau "berbeda".

@@ -8,14 +8,17 @@ import { bacaBagianCfit } from '@/lib/cfit';
 import { detikPengerjaanTes, menitPengerjaan, teksMenit } from '@/lib/lama-tes';
 import { KODE_CONTOH, KODE_CFIT_CONTOH } from '@/lib/simulasi-soal';
 import { bacaTautanVideo } from '@/lib/video-tautan';
-import { bacaCatatan } from '@/lib/catatan-pengaturan';
 import { kodeNormaUntukDef, slugNorma } from '@/lib/norma';
 import { nilaiTakDitemukan } from '@/lib/norma-cakupan';
+import { sidikBerkasRepo, sidikTersimpan } from '@/lib/norma-simpan';
+import { bacaCatatan, namaPengguna } from '@/lib/catatan-pengaturan';
 import { toLookup } from '@/lib/scoring/norm-lookup';
 import { interpretasiKraepelin } from '@/lib/kraepelin-interpretasi';
 import { bacaKategoriCfit } from '@/lib/cfit-kategori';
 import {
   butirDiscTanpaRumus,
+  butirNormaBerbedaBerkas,
+  normaDiubahLewatLayar,
   butirNormaTakTerbaca,
   butirTafsirKosong,
   butirTangan,
@@ -129,7 +132,19 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
     });
     // Norma aktif harus terbaca pencari aplikasi — pemeriksa yang sama dengan
     // `cek:norma`/`periksa:norma`. Sel kosong DISC memang tanpa baris.
+    const kodeN = kodeNormaUntukDef(t);
     for (const n of aktif) {
+      if (kodeN) {
+        const b = butirNormaBerbedaBerkas({
+          kode: t.code,
+          nama: t.name,
+          versi: n.version,
+          asal: n.asal,
+          sidikAktif: n.sidik ?? sidikTersimpan(n.bands),
+          sidikBerkas: sidikBerkasRepo(kodeN),
+        });
+        if (b) butir.push(b);
+      }
       const { salah } = nilaiTakDitemukan(toLookup(n), n.bands, t.code === 'DISC');
       const b = butirNormaTakTerbaca(t.code, t.name, salah);
       if (b) butir.push(b);
@@ -158,6 +173,10 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
     ...tangan.filter((b) => !b.kode || !tests.some((t) => t.code === b.kode)),
   ];
 
+  const namaPembuat = await namaPengguna(
+    tests.flatMap((t) => t.normTables.filter((n) => n.isActive && normaDiubahLewatLayar(n.asal)).map((n) => n.dibuatOlehId)),
+  );
+
   const terakhirPer = new Map<string, (typeof catatan)[number]>();
   for (const c of catatan) if (!terakhirPer.has(c.sasaran)) terakhirPer.set(c.sasaran, c);
 
@@ -180,7 +199,7 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
         {panel.length > 0 && (
           <ul className="mt-1.5 list-disc space-y-1 pl-5">
             {panel.map((b, i) => (
-              <li key={i}>
+              <li key={i} className={b.nada === 'merah' ? 'font-semibold text-rose-700' : undefined}>
                 {b.teks}
                 {b.ke === 'video' && (
                   <>
@@ -256,6 +275,13 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
                         {normaAktif.map((n) => (
                           <div key={n.id}>
                             {n.name} v{n.version}
+                            {/* Versi dari layar memang boleh berbeda dari berkas repo — disebut, tidak merah. */}
+                            {normaDiubahLewatLayar(n.asal) && (
+                              <div className="text-meta text-tinta-redup">
+                                diubah lewat layar oleh {(n.dibuatOlehId && namaPembuat.get(n.dibuatOlehId)) || '—'},{' '}
+                                {tanggalWib(n.createdAt)}
+                              </div>
+                            )}
                           </div>
                         ))}
                         <div className="text-meta text-tinta-redup">
@@ -276,7 +302,7 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
                     ) : (
                       <div className="flex flex-wrap gap-1">
                         {butir.map((b, i) => (
-                          <Lencana key={i} nada="amber" title={b.teks}>
+                          <Lencana key={i} nada={b.nada ?? 'amber'} title={b.teks}>
                             {b.ringkas}
                           </Lencana>
                         ))}

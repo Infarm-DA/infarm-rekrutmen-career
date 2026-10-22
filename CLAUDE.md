@@ -5761,6 +5761,16 @@ Oktober tanpa satu pun tanda di panel ini:
   acak, 0,04–0,3% penjawab konsisten), jadi butirnya menunggu psikolog dan
   hilang sendiri begitu kedua pola diberi rumus.
 
+**"Norma ≠ berkas repo" — butir MERAH** (`butirNormaBerbedaBerkas()`, usulan 3
+audit, keputusan HRD 22 Oktober 2026): hanya kalau versi aktif berasal dari
+**impor berkas** (`asal` `BERKAS_REPO`, atau kosong = import sebelum H5) dan
+sidiknya ≠ sidik berkas repo (`sidikBerkasRepo()`). Versi yang dibuat **lewat
+layar** (unggah / ubah sel) memang boleh berbeda: tidak merah, kolom Norma
+berlaku menulis "diubah lewat layar oleh <siapa>, <tanggal>". Berkas yang tidak
+terbaca di server = tidak dinilai. Karena itu kelima berkas norma ikut disebut
+di `outputFileTracingIncludes` untuk `/hrd/psikotes`. Inilah butir yang akan
+menyala untuk PAPI v3 produksi (22 Okt 2026).
+
 **Lebar gambar CFIT BUKAN butir lagi** (keputusan HRD K-P1, 22 Oktober 2026);
 penanda amber di bawah 1.500 px tetap di halaman Bank soal CFIT, dan halaman Tes
 tidak lagi membaca lebar berkas. **Dua butir tulis tangan Kraepelin dibuang**
