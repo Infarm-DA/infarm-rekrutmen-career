@@ -264,5 +264,6 @@ async function TabInterview() {
   } catch {
     tersedia = false;
   }
-  return <TemplateWaManager templates={templates} tersedia={tersedia} />;
+  // Nama asli tes dari database — pemeriksa yang sama dengan server (K4).
+  return <TemplateWaManager templates={templates} tersedia={tersedia} namaTes={await namaTesDb()} />;
 }

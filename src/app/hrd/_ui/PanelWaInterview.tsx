@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { kelasTombol } from './Tombol';
 import { useEffect, useMemo, useState } from 'react';
 import { bacaNomor, tautanWa } from '@/lib/whatsapp';
-import { dataUndanganInterview, isiTemplate } from '@/lib/template-wa';
+import { dataUndanganInterview, isiTemplate, periksaTemplate } from '@/lib/template-wa';
 import { KELAS_ISIAN } from './Isian';
 
 /**
@@ -44,6 +44,7 @@ type DataWa = {
   menit: number;
   lokasi: string | null;
   pewawancara: string | null;
+  namaTes?: string[];
 };
 
 type Template = { id: string; judul: string; isi: string; bawaan?: boolean };
@@ -99,7 +100,15 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
   const teks = hasilIsi?.teks ?? '';
   const kosong = hasilIsi?.kosong ?? [];
   const baca = nomor.trim() ? bacaNomor(nomor) : null;
-  const bisa = Boolean(template && baca?.ok && teks.trim());
+  // Template lama yang tersimpan sebelum K4 bisa memuat nama asli tes —
+  // pemeriksa yang SAMA dengan saat menyimpan menahannya di sini.
+  const masalahTemplate = template
+    ? periksaTemplate(
+        { jenis: 'UNDANGAN_INTERVIEW', judul: template.judul, isi: template.isi },
+        { namaTesTambahan: data?.namaTes },
+      )
+    : [];
+  const bisa = Boolean(template && baca?.ok && teks.trim() && masalahTemplate.length === 0);
 
   function pilih(id: string) {
     setPilihan(id);
@@ -201,6 +210,16 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
             </>
           )}
         </>
+      )}
+
+      {masalahTemplate.length > 0 && (
+        <p className="rounded-lg bg-rose-50 p-2.5 text-meta text-rose-800">
+          Template ini belum bisa dipakai: {masalahTemplate.join(' ')} Betulkan di{' '}
+          <Link href="/hrd/template-pesan?tab=interview" className="font-semibold underline">
+            Template pesan
+          </Link>
+          .
+        </p>
       )}
 
       <div className="text-right">

@@ -48,6 +48,12 @@ test.describe('8. Izin — HRD biasa tidak bisa memanggil aksi admin lewat API',
     await ditolak(hrd1.api, '/api/hrd/psikotes/norma', { aksi: 'MULAI_HITUNG_ULANG', kode: 'PAPI', dari: '2026-01-01', sampai: '2026-12-31', perbaruiTerkirim: true }, tolak);
     await ditolak(hrd1.api, '/api/hrd/psikotes/cfit/gambar', {}, tolak);
     await ditolak(hrd1.api, '/api/hrd/psikotes/cfit/kunci', { bank: 'asli' }, tolak);
+    // K5 (22 Oktober 2026): unduh CSV norma khusus admin.
+    const norma = await prisma.normTable.findFirst({ select: { id: true } });
+    if (norma) {
+      const unduh = await hrd1.api.get(`/api/hrd/psikotes/norma/${norma.id}/csv`);
+      expect(tolak, 'unduh CSV norma oleh HRD biasa').toContain(unduh.status());
+    }
 
     const sesudah = {
       akun: await prisma.hrdUser.count(),

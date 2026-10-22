@@ -1,3 +1,5 @@
+import { periksaTemplateKiriman } from './template-kiriman';
+
 /**
  * Template pesan WhatsApp yang disusun HRD (22 September 2026).
  * MURNI: tanpa database, tanpa env. Diuji `npm run cek:whatsapp`.
@@ -50,10 +52,6 @@ export const PENANDA_TEMPLATE = [
 ] as const;
 export type KunciPenanda = (typeof PENANDA_TEMPLATE)[number]['kunci'];
 
-const WAJIB: Record<JenisTemplateWa, KunciPenanda[]> = {
-  UNDANGAN_INTERVIEW: ['tanggal', 'jam'],
-};
-
 export const BATAS_JUDUL_TEMPLATE = 100;
 export const BATAS_ISI_TEMPLATE = 4000;
 /** Jaring pengaman terhadap salah tekan, bukan aturan HRD (yang diminta lima). */
@@ -66,8 +64,21 @@ export function penandaDipakai(isi: string): string[] {
   return [...isi.matchAll(POLA_PENANDA)].map((m) => m[1]);
 }
 
-/** Masalah pada template, dalam bahasa yang dibaca HRD. Kosong = boleh disimpan. */
-export function periksaTemplate(t: { jenis: string; judul: string; isi: string }): string[] {
+/**
+ * Masalah pada template, dalam bahasa yang dibaca HRD. Kosong = boleh disimpan.
+ *
+ * Isinya diperiksa `periksaTemplateKiriman()` — pemeriksa yang SAMA dengan
+ * ketiga jenis pesan lain (keputusan HRD 22 Oktober 2026, K4): penanda asing,
+ * kurung kurawal, `{{tanggal}}` + `{{jam}}` wajib, dan **nama asli tes
+ * ditolak**. Yang tetap di sini cuma yang khas pustaka ini — jenis, judul,
+ * dan batas panjangnya. `namaTesTambahan` = `TestDefinition.name` dari
+ * database (`namaTesDb()`), dikirim pemanggil; pemeriksa murni tidak bisa
+ * membacanya sendiri.
+ */
+export function periksaTemplate(
+  t: { jenis: string; judul: string; isi: string },
+  konteks: { namaTesTambahan?: readonly string[] } = {},
+): string[] {
   const masalah: string[] = [];
   if (!(JENIS_TEMPLATE_WA as readonly string[]).includes(t.jenis)) {
     masalah.push('Jenis template tidak dikenal.');
@@ -78,29 +89,18 @@ export function periksaTemplate(t: { jenis: string; judul: string; isi: string }
   if (judul.length > BATAS_JUDUL_TEMPLATE) {
     masalah.push(`Judul paling panjang ${BATAS_JUDUL_TEMPLATE} huruf.`);
   }
-  if (!isi) masalah.push('Isi pesan wajib diisi.');
+  if (!isi) {
+    masalah.push('Isi pesan wajib diisi.');
+    return masalah;
+  }
   if (isi.length > BATAS_ISI_TEMPLATE) masalah.push(`Isi pesan paling panjang ${BATAS_ISI_TEMPLATE} huruf.`);
 
-  const dikenal = new Set<string>(PENANDA_TEMPLATE.map((p) => p.kunci));
-  const asing = [...new Set(penandaDipakai(isi).filter((k) => !dikenal.has(k)))];
-  if (asing.length > 0) {
-    masalah.push(
-      `Penanda tidak dikenal: ${asing.map((k) => `{{${k}}}`).join(', ')}. ` +
-        `Yang bisa dipakai: ${PENANDA_TEMPLATE.map((p) => `{{${p.kunci}}}`).join(', ')}.`,
-    );
-  }
-  // Kurung kurawal yang tidak berpasangan tertinggal apa adanya di pesan.
-  const sisa = isi.replace(POLA_PENANDA, '');
-  if (sisa.includes('{{') || sisa.includes('}}')) {
-    masalah.push('Ada tanda {{ atau }} yang tidak berpasangan.');
-  }
-
-  const jenis = t.jenis as JenisTemplateWa;
-  const dipakai = new Set(penandaDipakai(isi));
-  const kurang = (WAJIB[jenis] ?? []).filter((k) => !dipakai.has(k));
-  if (kurang.length > 0) {
-    masalah.push(`Wajib memuat ${kurang.map((k) => `{{${k}}}`).join(' dan ')} — tanpa itu kandidat tidak tahu kapan harus datang.`);
-  }
+  masalah.push(
+    ...periksaTemplateKiriman(
+      { jenis: 'UNDANGAN_INTERVIEW', saluran: 'WHATSAPP', perihal: null, isi },
+      { namaTesTambahan: konteks.namaTesTambahan },
+    ).tolak,
+  );
   return masalah;
 }
 

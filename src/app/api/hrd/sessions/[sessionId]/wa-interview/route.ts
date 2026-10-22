@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
 import { sebutanPosisi } from '@/lib/lowongan';
 import { nomorKandidat } from '@/lib/profil-kandidat';
+import { namaTesDb } from '@/lib/kiriman';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,6 +50,9 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
     menit: sesi.interviewMinutes,
     lokasi: sesi.interviewLocation,
     pewawancara: sesi.interviewHost,
+    // Template tersimpan yang memuat nama asli tes tidak dibukakan WhatsApp-nya
+    // (K4, 22 Oktober 2026) — pemeriksa yang sama dengan saat menyimpan.
+    namaTes: await namaTesDb(),
   });
 }
 

@@ -866,7 +866,7 @@ export default function NormaPanel({
           </Kartu>
         ) : (
           <Kartu className="p-4 text-isi text-tinta-redup lg:self-start">
-            Hanya admin yang bisa mengubah norma. Semua HRD boleh melihat dan mengunduh setiap versinya.
+            Hanya admin yang bisa mengubah norma dan mengunduh CSV-nya. Semua HRD boleh melihat setiap versinya.
           </Kartu>
         )}
       </div>

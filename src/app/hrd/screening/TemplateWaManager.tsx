@@ -22,8 +22,10 @@ import { Lencana } from '../_ui/Lencana';
  *
  * Pratinjau memakai `isiTemplate()` yang sama dengan panel kirim, jadi yang
  * terbaca di sini persis yang nanti terkirim — hanya datanya yang contoh.
- * Pemeriksanya `periksaTemplate()` (`template-wa.ts`) dan TIDAK ikut diubah
- * di H3 — aturan penanda interview berbeda dari tiga jenis kiriman lain.
+ * Pemeriksanya `periksaTemplate()` (`template-wa.ts`), yang sejak 22 Oktober
+ * 2026 (K4) memeriksa isinya lewat `periksaTemplateKiriman()` — pemeriksa yang
+ * sama dengan tiga jenis kiriman lain, termasuk penolakan nama asli tes.
+ * Tabelnya tetap `wa_templates` (penyatuan ditunda).
  *
  * Yang ditambahkan H3: **satu variasi boleh ditandai default** (keputusan HRD
  * 24 Oktober 2026), lalu terpilih lebih dulu di panel kirim WA; dan catatan
@@ -57,8 +59,11 @@ type Draf = { id: string | null; judul: string; isi: string };
 export default function TemplateWaManager({
   templates,
   tersedia,
+  namaTes,
 }: {
   templates: TemplateWaTampil[];
+  /** `TestDefinition.name` dari database — ditolak di isi template (K4). */
+  namaTes: string[];
   /** false kalau tabel/kolomnya belum ada (migrasi belum dijalankan). */
   tersedia: boolean;
 }) {
@@ -70,8 +75,11 @@ export default function TemplateWaManager({
   const kotak = useRef<HTMLTextAreaElement>(null);
 
   const masalah = useMemo(
-    () => (draf ? periksaTemplate({ jenis: 'UNDANGAN_INTERVIEW', judul: draf.judul, isi: draf.isi }) : []),
-    [draf],
+    () =>
+      draf
+        ? periksaTemplate({ jenis: 'UNDANGAN_INTERVIEW', judul: draf.judul, isi: draf.isi }, { namaTesTambahan: namaTes })
+        : [],
+    [draf, namaTes],
   );
   const pratinjau = draf ? isiTemplate(draf.isi, CONTOH).teks : '';
   const sedangDisunting = draf?.id ? (templates.find((t) => t.id === draf.id) ?? null) : null;

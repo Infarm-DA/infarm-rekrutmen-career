@@ -19,11 +19,13 @@ import {
   isiTemplate,
   jamWib,
   periksaTemplate,
+  PENANDA_TEMPLATE,
   tanggalWib,
 } from '../src/lib/template-wa';
 import { bacaTautanSow } from '../src/lib/sow';
 import {
   CONTOH_PRESCREENING_WA,
+  PENANDA_UNDANGAN_INTERVIEW,
   isiTemplateKiriman,
   memakaiSow,
   periksaTemplateKiriman,
@@ -321,6 +323,38 @@ sama(
 sama('judul kosong DITOLAK', periksaTemplate({ jenis: 'UNDANGAN_INTERVIEW', judul: ' ', isi: baik }).length, 1);
 sama('jenis karangan DITOLAK', periksaTemplate({ jenis: 'LAIN', judul: 'T', isi: baik }).length, 1);
 sama('spasi di dalam penanda diterima', periksaTemplate({ jenis: 'UNDANGAN_INTERVIEW', judul: 'T', isi: '{{ tanggal }} {{jam}}' }), []);
+// K4 (22 Oktober 2026): pemeriksa yang SAMA dengan tiga jenis kiriman lain.
+sama(
+  'nama asli tes di template interview DITOLAK (K4)',
+  periksaTemplate({ jenis: 'UNDANGAN_INTERVIEW', judul: 'T', isi: `${baik} Siapkan diri untuk tes Kraepelin.` }).some((m) =>
+    m.includes('Nama asli tes'),
+  ),
+  true,
+);
+sama(
+  'nama tes dari database ikut ditolak (K4)',
+  periksaTemplate(
+    { jenis: 'UNDANGAN_INTERVIEW', judul: 'T', isi: `${baik} Ada Tes Logika Khusus juga.` },
+    { namaTesTambahan: ['Tes Logika Khusus'] },
+  ).some((m) => m.includes('Nama asli tes')),
+  true,
+);
+sama(
+  'interview: {{link}} bukan penanda yang sah (K4)',
+  periksaTemplate({ jenis: 'UNDANGAN_INTERVIEW', judul: 'T', isi: `${baik} {{link}}` }).some((m) => m.includes('{{link}}')),
+  true,
+);
+sama(
+  'interview: {{sow}} ditolak (K4)',
+  periksaTemplate({ jenis: 'UNDANGAN_INTERVIEW', judul: 'T', isi: `${baik} {{sow}}` }).some((m) => m.includes('{{sow}}')),
+  true,
+);
+sama(
+  'penanda interview = PENANDA_TEMPLATE (satu daftar, dua tempat)',
+  [...PENANDA_UNDANGAN_INTERVIEW].sort(),
+  PENANDA_TEMPLATE.map((p) => p.kunci).sort(),
+);
+sama('isi kosong: SATU masalah, bukan dua', periksaTemplate({ jenis: 'UNDANGAN_INTERVIEW', judul: 'T', isi: '  ' }).length, 1);
 
 // 28 Sep 2026 02.00 UTC = 09.00 WIB, Senin.
 const mulai = new Date('2026-09-28T02:00:00Z');

@@ -1,4 +1,5 @@
 import { prisma } from './prisma';
+import { namaTesDb } from './kiriman';
 import {
   BATAS_JUMLAH_TEMPLATE,
   periksaTemplate,
@@ -77,7 +78,8 @@ export async function buatTemplateWa(
   input: { jenis: string; judul: string; isi: string },
   olehId: string,
 ) {
-  const masalah = periksaTemplate(input);
+  // Nama asli tes dari database ikut ditolak (K4, 22 Oktober 2026).
+  const masalah = periksaTemplate(input, { namaTesTambahan: await namaTesDb() });
   if (masalah.length > 0) throw new TemplateWaError(masalah.join(' '));
 
   const jumlah = await prisma.templateWa.count({ where: { jenis: input.jenis } });
@@ -108,7 +110,10 @@ export async function ubahTemplateWa(id: string, input: { judul: string; isi: st
   if (!lama) throw new TemplateWaError('Template tidak ditemukan.');
   // Jenis dibaca dari BARISNYA, bukan dari pemanggil: menyunting isi tidak
   // boleh memindahkan template ke jenis pesan lain.
-  const masalah = periksaTemplate({ jenis: lama.jenis, judul: input.judul, isi: input.isi });
+  const masalah = periksaTemplate(
+    { jenis: lama.jenis, judul: input.judul, isi: input.isi },
+    { namaTesTambahan: await namaTesDb() },
+  );
   if (masalah.length > 0) throw new TemplateWaError(masalah.join(' '));
   return prisma.templateWa.update({
     where: { id },

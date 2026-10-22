@@ -225,10 +225,19 @@ export type KonteksPeriksaTemplate = {
  * Pemeriksa template — SATU, dipakai layar, saat simpan, DAN saat kirim
  * (termasuk suntingan sekali pakai). Lihat kepala berkas untuk pembagian
  * tolak/peringatan.
+ *
+ * Template WhatsApp undangan interview (`wa_templates`) ikut diperiksa di sini
+ * sejak 22 Oktober 2026 (keputusan HRD K4, H3.2) lewat jenis `UNDANGAN_INTERVIEW`
+ * — tabelnya tetap terpisah (penyatuannya ditunda, penyimpangan yang sah),
+ * tapi aturannya tidak lagi dua: nama asli tes ditolak di sana juga.
  */
+export type JenisPeriksa = JenisKiriman | 'UNDANGAN_INTERVIEW';
+
+/** Penanda template undangan interview — kunci yang sama dengan `PENANDA_TEMPLATE` di `template-wa.ts`. */
+export const PENANDA_UNDANGAN_INTERVIEW = ['nama', 'posisi', 'tanggal', 'jam', 'lokasi'] as const;
 export function periksaTemplateKiriman(
   t: {
-    jenis: JenisKiriman;
+    jenis: JenisPeriksa;
     saluran: SaluranKiriman;
     perihal: string | null;
     isi: string;
@@ -251,7 +260,8 @@ export function periksaTemplateKiriman(
     }
   }
 
-  const bolehDipakai = penandaUntuk(t.jenis);
+  const bolehDipakai: readonly string[] =
+    t.jenis === 'UNDANGAN_INTERVIEW' ? PENANDA_UNDANGAN_INTERVIEW : penandaUntuk(t.jenis);
   const dikenal = new Set<string>(bolehDipakai);
   const semua = [...penandaKiriman(isi), ...penandaKiriman(perihal)];
   // {{sow}} di jenis lain mendapat kalimatnya sendiri — "penanda tidak
@@ -282,6 +292,18 @@ export function periksaTemplateKiriman(
     );
   } else {
     terpenuhi.push('Nama asli tes tidak disebut.');
+  }
+
+  // Undangan interview (K4): WhatsApp saja, tanpa tautan; tanggal & jam wajib.
+  if (t.jenis === 'UNDANGAN_INTERVIEW') {
+    if (t.saluran !== 'WHATSAPP') tolak.push('Template undangan interview hanya untuk WhatsApp.');
+    const kurang = (['tanggal', 'jam'] as const).filter((k) => !semua.includes(k));
+    if (kurang.length > 0) {
+      tolak.push(
+        `Wajib memuat ${kurang.map((k) => `{{${k}}}`).join(' dan ')} — tanpa itu kandidat tidak tahu kapan harus datang.`,
+      );
+    }
+    return { tolak, peringatan, terpenuhi };
   }
 
   // Prescreening lewat WhatsApp (20 Oktober 2026, siang): WhatsApp saja, tanpa

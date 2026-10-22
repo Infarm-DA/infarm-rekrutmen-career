@@ -126,7 +126,11 @@ export default async function NormaPage({ params }: { params: { kode: string } }
           ) : (
             <>
               Versi {aktif.version} yang berlaku <strong>berbeda</strong> dari berkas di repo (
-              {SPEK_NORMA[kode].berkas.map((b) => b.path).join(' + ')}). Unduh CSV versi ini lalu commit ke repo, supaya
+              {SPEK_NORMA[kode].berkas.map((b) => b.path).join(' + ')}).{' '}
+              {bolehUbah
+                ? 'Unduh CSV versi ini lalu commit ke repo'
+                : 'Minta admin mengunduh CSV versi ini lalu meng-commit-nya ke repo'}
+              , supaya
               import berikutnya dari terminal tidak mengembalikan norma lama.
             </>
           )}
@@ -223,7 +227,16 @@ export default async function NormaPage({ params }: { params: { kode: string } }
         <table className={`${KELAS_TABEL.tabel} min-w-[900px]`}>
           <thead>
             <tr>
-              {['Versi', 'Asal', 'Oleh · kapan', 'Alasan', 'Dipakai hasil', 'Berkas repo', 'Unduh'].map((k) => (
+              {/* Kolom Unduh hanya untuk admin (K5, 22 Oktober 2026) — route-nya juga. */}
+              {[
+                'Versi',
+                'Asal',
+                'Oleh · kapan',
+                'Alasan',
+                'Dipakai hasil',
+                'Berkas repo',
+                ...(bolehUbah ? ['Unduh'] : []),
+              ].map((k) => (
                 <th key={k} className={KELAS_TABEL.kepala}>
                   {k}
                 </th>
@@ -262,18 +275,20 @@ export default async function NormaPage({ params }: { params: { kode: string } }
                       {sidikOf(v).slice(0, 10)}
                     </div>
                   </td>
-                  <td className={KELAS_TABEL.sel}>
-                    {Array.from({ length: jumlahBerkas }, (_, i) => (
-                      <a
-                        key={i}
-                        href={`/api/hrd/psikotes/norma/${v.id}/csv?berkas=${i}`}
-                        download
-                        className={`${KELAS_TAUTAN} mr-2 whitespace-nowrap`}
-                      >
-                        {jumlahBerkas > 1 ? (i === 0 ? 'CSV line 1&2' : 'CSV line 3') : 'Unduh CSV'}
-                      </a>
-                    ))}
-                  </td>
+                  {bolehUbah && (
+                    <td className={KELAS_TABEL.sel}>
+                      {Array.from({ length: jumlahBerkas }, (_, i) => (
+                        <a
+                          key={i}
+                          href={`/api/hrd/psikotes/norma/${v.id}/csv?berkas=${i}`}
+                          download
+                          className={`${KELAS_TAUTAN} mr-2 whitespace-nowrap`}
+                        >
+                          {jumlahBerkas > 1 ? (i === 0 ? 'CSV line 1&2' : 'CSV line 3') : 'Unduh CSV'}
+                        </a>
+                      ))}
+                    </td>
+                  )}
                 </tr>
               );
             })}

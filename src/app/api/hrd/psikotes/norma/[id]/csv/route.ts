@@ -1,13 +1,16 @@
 import { NextResponse } from 'next/server';
-import { getApiHrdUser } from '@/lib/guards';
+import { getApiAdminUser } from '@/lib/guards';
 import { dariBand, kodeNormaUntukDef, tulisCsvNorma, sebutanAsal } from '@/lib/norma';
 import { bacaVersiNorma, sidikTersimpan } from '@/lib/norma-simpan';
 
 /**
  * Unduh satu versi norma sebagai CSV berformat SAMA dengan `prisma/data/`
  * (Tahap H5) — supaya berkas di repo bisa disamakan dengan versi yang dibuat
- * dari layar, lalu di-commit. Semua HRD boleh mengunduh (melihat bukan
- * mengubah). DISC punya dua berkas: `?berkas=0` dan `?berkas=1`.
+ * dari layar, lalu di-commit. DISC punya dua berkas: `?berkas=0` dan `?berkas=1`.
+ *
+ * HANYA ADMIN (keputusan HRD 22 Oktober 2026, K5 — H5.6). Berkas norma yang
+ * diunduh tidak lagi terikat pada layar mana pun; yang menyamakannya ke repo
+ * memang admin. Melihat tabelnya di halaman tetap untuk semua HRD.
  *
  * Nama berkasnya sama dengan nama di repo, jadi bisa langsung menggantikannya.
  * Komentar `#` di berkas repo tidak ikut — yang tersimpan di database hanya
@@ -15,8 +18,8 @@ import { bacaVersiNorma, sidikTersimpan } from '@/lib/norma-simpan';
  * pembacanya tidak menerima komentar).
  */
 export async function GET(req: Request, { params }: { params: { id: string } }) {
-  const user = await getApiHrdUser();
-  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+  const user = await getApiAdminUser();
+  if (!user) return NextResponse.json({ message: 'Unduh CSV norma khusus admin.' }, { status: 403 });
 
   const tabel = await bacaVersiNorma(params.id);
   const kode = tabel ? kodeNormaUntukDef(tabel.testDefinition) : null;
