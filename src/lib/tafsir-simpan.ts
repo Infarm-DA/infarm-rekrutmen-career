@@ -251,6 +251,31 @@ export async function tandaiDitinjau(a: {
   });
 }
 
+/** Seluruh versi tafsir satu definisi tes. Tidak pernah melempar — gagal = daftar kosong. */
+export async function daftarTafsir(testDefinitionId: string) {
+  return prisma.tafsirVersi
+    .findMany({
+      where: { testDefinitionId },
+      orderBy: { versi: 'desc' },
+      select: {
+        id: true,
+        versi: true,
+        aktif: true,
+        isi: true,
+        asal: true,
+        alasan: true,
+        sidik: true,
+        dibuatOlehId: true,
+        dariVersiId: true,
+        ditinjauPsikologNama: true,
+        ditinjauPsikologPada: true,
+        createdAt: true,
+        _count: { select: { hasil: true } },
+      },
+    })
+    .catch(() => []);
+}
+
 /**
  * Isi tafsir per versi untuk sekumpulan hasil — `null` pada hasil berarti versi
  * PERTAMA tes itu (hasil sebelum tafsir berversi). Hanya Kraepelin & CFIT yang

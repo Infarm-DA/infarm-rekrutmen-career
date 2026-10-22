@@ -19,7 +19,8 @@
  * Server component: tidak ada yang perlu berubah setelah halaman terbuka.
  */
 
-import { AMBANG_CFIT, CATATAN_CFIT, bacaKategoriCfit } from '@/lib/cfit-kategori';
+import { TAFSIR_CFIT_BAWAAN, bacaKategoriCfit } from '@/lib/cfit-kategori';
+import type { IsiTafsirCfit } from '@/lib/tafsir';
 
 export type BagianCfit = {
   nomor: number;
@@ -47,7 +48,10 @@ export function CfitProfile({
   jawabanKurangLengkap,
   normaNama,
   normaVersi,
+  tafsir = TAFSIR_CFIT_BAWAAN,
 }: {
+  /** Versi tafsir hasil ini — kategori, ambang, dan catatannya. */
+  tafsir?: IsiTafsirCfit;
   /** Angka IQ. Null kalau tabelnya memberi batas, bukan angka. */
   iq: number | null;
   /** Keterangan siap tampil: "IQ 100", "di bawah IQ 55", atau null. */
@@ -75,7 +79,7 @@ export function CfitProfile({
    * Kategori & interpretasi HRD (14 September 2026) — dihitung dari angka yang
    * sama dengan yang tampil, lihat `src/lib/cfit-kategori.ts`.
    */
-  const bacaan = bacaKategoriCfit({ iq, iqTeks: iqBerupaBatas ? iqTeks : null });
+  const bacaan = bacaKategoriCfit({ iq, iqTeks: iqBerupaBatas ? iqTeks : null }, tafsir);
 
   return (
     <div className="rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
@@ -90,12 +94,12 @@ export function CfitProfile({
             <p className="mt-1 font-mono text-5xl font-semibold tabular-nums text-brand-800">
               {iq}
               {/* Ambang batas HRD ditulis di sebelahnya — "80/90". */}
-              <span className="text-judul text-zinc-400">/{AMBANG_CFIT}</span>
+              <span className="text-judul text-zinc-400">/{tafsir.ambang}</span>
             </p>
           ) : iqBerupaBatas ? (
             <p className="mt-1 font-mono text-3xl font-semibold text-brand-800">
               {iqTeks}
-              <span className="text-judul-modal text-zinc-400">/{AMBANG_CFIT}</span>
+              <span className="text-judul-modal text-zinc-400">/{tafsir.ambang}</span>
             </p>
           ) : (
             <p className="mt-1 font-mono text-5xl font-semibold tabular-nums text-zinc-300">—</p>
@@ -225,7 +229,7 @@ export function CfitProfile({
           Catatan penting untuk pembaca hasil (HRD &amp; Leader)
         </h3>
         <ol className="list-decimal space-y-1 pl-5 text-meta leading-relaxed text-zinc-600">
-          {CATATAN_CFIT.map((c, i) => (
+          {tafsir.catatan.map((c, i) => (
             <li key={i}>{c}</li>
           ))}
         </ol>

@@ -9,6 +9,8 @@ import type { BelbinRole, BelbinTopRole } from '../../../results/[resultId]/Belb
 import PrintButton from './PrintButton';
 import { sebutanTesHrd } from '@/lib/nama-tes';
 import { bacaKategoriCfit } from '@/lib/cfit-kategori';
+import { kunciTafsir, tafsirUntukHasil } from '@/lib/tafsir-simpan';
+import type { IsiTafsir, IsiTafsirCfit } from '@/lib/tafsir';
 import { Lencana } from '../../../_ui/Lencana';
 import { KELAS_TAUTAN } from '../../../_ui/Isian';
 
@@ -46,12 +48,13 @@ export default async function HasilGabunganPage({ params }: { params: { sessionI
       attempts: {
         orderBy: { sequence: 'asc' },
         include: {
-          testDefinition: { select: { name: true, code: true, type: true } },
+          testDefinition: { select: { name: true, code: true, type: true, scoringMethod: true } },
           result: {
             select: {
               id: true,
               status: true,
               summary: true,
+              tafsirVersiId: true,
               warnings: true,
               calculatedAt: true,
             },
@@ -63,6 +66,20 @@ export default async function HasilGabunganPage({ params }: { params: { sessionI
   if (!session) notFound();
 
   const c = session.candidate;
+  // Kategori IQ dari versi tafsir yang dipakai hasilnya (1 November 2026).
+  const isiTafsir = await tafsirUntukHasil(
+    session.attempts.map((a) => ({
+      tafsirVersiId: a.result?.tafsirVersiId ?? null,
+      testDefinitionId: a.testDefinitionId,
+      scoringMethod: a.testDefinition.scoringMethod,
+    })),
+  );
+  const tafsirCfit = (a: (typeof session.attempts)[number]): IsiTafsirCfit | undefined => {
+    const t: IsiTafsir | undefined = isiTafsir.get(
+      kunciTafsir({ tafsirVersiId: a.result?.tafsirVersiId ?? null, testDefinitionId: a.testDefinitionId }),
+    );
+    return t?.kode === 'CFIT' ? t : undefined;
+  };
 
   // Peringatan dari seluruh test dikumpulkan di satu tempat supaya tidak ada
   // yang terlewat hanya karena tersembunyi di bagian bawah.
@@ -173,7 +190,7 @@ export default async function HasilGabunganPage({ params }: { params: { sessionI
               ) : a.testDefinition.type === TestType.PAPI_KOSTICK ? (
                 <RingkasanPapi summary={summary} />
               ) : a.testDefinition.type === TestType.CFIT ? (
-                <RingkasanCfit summary={summary} />
+                <RingkasanCfit summary={summary} tafsir={tafsirCfit(a)} />
               ) : (
                 <p className="text-isi text-tinta-redup">
                   Ringkasan untuk jenis test ini belum dibuat. Buka “Lihat rincian”.
@@ -208,12 +225,12 @@ export default async function HasilGabunganPage({ params }: { params: { sessionI
  * lembar cetakan cuma IQ-nya. Rincian per soal beserta gambarnya ada di halaman
  * "Lihat rincian".
  */
-function RingkasanCfit({ summary }: { summary: Record<string, unknown> }) {
+function RingkasanCfit({ summary, tafsir }: { summary: Record<string, unknown>; tafsir?: IsiTafsirCfit }) {
   const iq = typeof summary.iq === 'number' ? summary.iq : null;
   const iqTeks = typeof summary.iqTeks === 'string' ? summary.iqTeks : null;
   const benar = Number(summary.benar ?? 0);
   // Skor "80/90" + kategori HRD — fungsi yang sama dengan kartu hasil.
-  const bacaan = bacaKategoriCfit({ iq, iqTeks });
+  const bacaan = bacaKategoriCfit({ iq, iqTeks }, tafsir);
   const bagian = (Array.isArray(summary.bagian) ? summary.bagian : []) as Array<{
     nomor: number;
     label: string;

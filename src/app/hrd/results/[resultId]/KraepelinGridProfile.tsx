@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { CATATAN_KRAEPELIN, interpretasiKraepelin } from '@/lib/kraepelin-interpretasi';
+import { TAFSIR_KRAEPELIN_BAWAAN, interpretasiKraepelin } from '@/lib/kraepelin-interpretasi';
+import type { IsiTafsirKraepelin } from '@/lib/tafsir';
 import { BRAND, ZINC } from '@/lib/warna';
 
 /**
@@ -77,7 +78,10 @@ export function KraepelinGridProfile({
   kehabisanSoal = false,
   normaNama,
   normaVersi,
+  tafsir = TAFSIR_KRAEPELIN_BAWAAN,
 }: {
+  /** Versi tafsir hasil ini — 49 kombinasi dan catatannya. */
+  tafsir?: IsiTafsirKraepelin;
   segmen: TitikSegmen[];
   jumlahSoal: number;
   dikerjakan: number;
@@ -154,7 +158,7 @@ export function KraepelinGridProfile({
   const dinilaiBenar = benarDinilai ?? benar;
   const dinilaiSalah = salahDinilai ?? salah;
 
-  const interpretasi = interpretasiKraepelin(skorKetelitian, skorKecepatan);
+  const interpretasi = interpretasiKraepelin(skorKetelitian, skorKecepatan, tafsir);
 
   return (
     <div className="rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
@@ -221,7 +225,7 @@ export function KraepelinGridProfile({
             <BagianInterpretasi label="Rekomendasi untuk tim rekrutmen" isi={interpretasi.rekomendasi} />
           </dl>
           <p className="mt-3 border-t border-brand-300/60 pt-2 text-meta leading-relaxed text-tinta-redup">
-            <strong>Catatan penting:</strong> {CATATAN_KRAEPELIN}
+            <strong>Catatan penting:</strong> {tafsir.catatan}
           </p>
         </div>
       ) : null}

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { sebutanVersiNorma } from '@/lib/norma';
+import { sebutanVersi, sebutanVersiNorma } from '@/lib/norma';
+import { kunciTafsir, tafsirUntukHasil } from '@/lib/tafsir-simpan';
 import { Prisma, ResultStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
@@ -42,6 +43,7 @@ const isiHasil = {
       // angkanya tidak boleh saling dibandingkan.
       // `code` (21 Oktober 2026): label tab = nama asli + nama samaran, dan
       // samarannya dipetakan dari KODE (`nama-tes.ts`), bukan dari jenis.
+      testDefinitionId: true,
       testDefinition: { select: { name: true, code: true, type: true, scoringMethod: true } },
       result: {
         select: {
@@ -49,6 +51,8 @@ const isiHasil = {
           status: true,
           summary: true,
           warnings: true,
+          tafsirVersiId: true,
+          tafsirVersi: { select: { versi: true } },
           // Versi norma (21 Oktober 2026): jendela menyebut "dihitung dengan
           // norma versi …", dan salinan yang dilihat user kalau berbeda.
           normTableId: true,
@@ -57,6 +61,7 @@ const isiHasil = {
           terkirim: {
             select: {
               normTableId: true,
+              tafsirVersiId: true,
               calculationRun: true,
               normTable: { select: { name: true, version: true, effectiveFrom: true, createdAt: true } },
               resultLink: { select: { nama: true } },
@@ -146,6 +151,18 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
   });
   if (!sesi) return NextResponse.json({ message: 'Sesi tidak ditemukan.' }, { status: 404 });
 
+  // Kalimat Kraepelin & CFIT dari versi tafsir yang dipakai tiap hasil.
+  const isiTafsir = await tafsirUntukHasil(
+    sesi.attempts.map((a) => ({
+      tafsirVersiId: a.result?.tafsirVersiId ?? null,
+      testDefinitionId: a.testDefinitionId,
+      scoringMethod: a.testDefinition.scoringMethod,
+    })),
+  );
+  const tafsirCfitOf = (a: (typeof sesi.attempts)[number]) => {
+    const t = isiTafsir.get(kunciTafsir({ tafsirVersiId: a.result?.tafsirVersiId ?? null, testDefinitionId: a.testDefinitionId }));
+    return t?.kode === 'CFIT' ? t : undefined;
+  };
   const tes = sesi.attempts.map((a) => {
     const hasilSiap =
       a.result !== null &&
@@ -170,7 +187,7 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
       statusHasil: (a.result?.status ?? 'BELUM_ADA') as string,
       // Angka dibaca APA ADANYA dari summary; tidak ada yang dihitung di sini.
       // Kalau hasilnya belum siap, daftarnya kosong — bukan diisi nol.
-      butir: hasilSiap ? ringkasHasil(a.testDefinition.type, a.result?.summary) : [],
+      butir: hasilSiap ? ringkasHasil(a.testDefinition.type, a.result?.summary, tafsirCfitOf(a)) : [],
       peringatan: Array.isArray(a.result?.warnings)
         ? (a.result.warnings as unknown[]).filter((w): w is string => typeof w === 'string')
         : [],
@@ -178,13 +195,21 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
       // keduanya membuat IQ berhenti dipakai semestinya dan skor ipsatif
       // dipakai untuk hal yang tidak bisa ditanggungnya.
       bolehDibandingkan: bolehDibandingkan(a.testDefinition.type),
-      versiNorma: hasilSiap && a.result ? sebutanVersiNorma(a.result.normTable) : null,
+      versiNorma: hasilSiap && a.result ? sebutanVersi(a.result.normTable, a.result.tafsirVersi?.versi ?? null) : null,
+      tafsir: hasilSiap
+        ? (isiTafsir.get(kunciTafsir({ tafsirVersiId: a.result?.tafsirVersiId ?? null, testDefinitionId: a.testDefinitionId })) ?? null)
+        : null,
       // User yang membaca salinan BERBEDA dari hasil sekarang — hasil ke user
       // dibekukan saat dikirim. Disebut, tidak ditautkan: jendela ini tidak
       // punya tautan keluar; perbandingannya di halaman hasil.
       userBeda: hasilSiap && a.result
         ? a.result.terkirim
-            .filter((t) => t.normTableId !== a.result!.normTableId || t.calculationRun !== a.result!.calculationRun)
+            .filter(
+              (t) =>
+                t.normTableId !== a.result!.normTableId ||
+                t.tafsirVersiId !== a.result!.tafsirVersiId ||
+                t.calculationRun !== a.result!.calculationRun,
+            )
             .map((t) => `${t.resultLink.nama} — ${sebutanVersiNorma(t.normTable).replace(/^Dihitung dengan /, '')}`)
         : [],
     };

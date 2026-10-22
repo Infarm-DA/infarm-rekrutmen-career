@@ -27,6 +27,7 @@ const SALINAN = {
   summary: true,
   warnings: true,
   normTableId: true,
+  tafsirVersiId: true,
   formulaVersion: true,
   calculationRun: true,
   calculatedAt: true,
@@ -39,6 +40,7 @@ function isiSalinan(r: Prisma.TestResultGetPayload<{ select: typeof SALINAN }>) 
     summary: r.summary ?? Prisma.JsonNull,
     warnings: r.warnings ?? Prisma.JsonNull,
     normTableId: r.normTableId,
+    tafsirVersiId: r.tafsirVersiId,
     formulaVersion: r.formulaVersion,
     calculationRun: r.calculationRun,
     calculatedAt: r.calculatedAt,
@@ -144,7 +146,7 @@ export async function salinanUntukHasil(testResultId: string) {
   const [r, salinan] = await Promise.all([
     prisma.testResult.findUnique({
       where: { id: testResultId },
-      select: { normTableId: true, calculationRun: true },
+      select: { normTableId: true, tafsirVersiId: true, calculationRun: true },
     }),
     prisma.hasilTerkirim.findMany({
       where: { testResultId },
@@ -153,12 +155,14 @@ export async function salinanUntukHasil(testResultId: string) {
         id: true,
         summary: true,
         normTableId: true,
+        tafsirVersiId: true,
         calculationRun: true,
         calculatedAt: true,
         sumber: true,
         dibekukanPada: true,
         diperbaruiPada: true,
         normTable: { select: { name: true, version: true, effectiveFrom: true, createdAt: true } },
+        tafsirVersi: { select: { versi: true } },
         resultLink: { select: { nama: true, email: true, lastSentAt: true } },
       },
     }),
@@ -166,6 +170,7 @@ export async function salinanUntukHasil(testResultId: string) {
   return salinan.map((s) => ({
     ...s,
     bedaDariSekarang:
-      !!r && (s.normTableId !== r.normTableId || s.calculationRun !== r.calculationRun),
+      !!r &&
+      (s.normTableId !== r.normTableId || s.tafsirVersiId !== r.tafsirVersiId || s.calculationRun !== r.calculationRun),
   }));
 }

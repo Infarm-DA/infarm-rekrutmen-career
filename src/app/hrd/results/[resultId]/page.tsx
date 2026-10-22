@@ -16,7 +16,11 @@ import ReviewActions from './ReviewActions';
 import { ProfilHasil } from '../../_ui/ProfilHasil';
 import { sebutanTesHrd } from '@/lib/nama-tes';
 import { Lencana } from '../../_ui/Lencana';
-import { sebutanVersiNorma } from '@/lib/norma';
+import { sebutanVersi } from '@/lib/norma';
+import { daftarTafsir } from '@/lib/tafsir-simpan';
+import { pilihTafsirHasil, type IsiTafsir } from '@/lib/tafsir';
+import { hitungKering } from '@/lib/scoring/run';
+import { bacaDeskripsiKepribadian } from '../../_ui/ProfilHasil';
 import { salinanUntukHasil } from '@/lib/hasil-beku';
 import { bacaJawaban as bacaJawabanCfit } from '@/lib/scoring/cfit';
 
@@ -38,7 +42,13 @@ const LINES = [
  * Lapis (b) dan (c) sengaja tertutup secara default: yang paling sering dibaca
  * hanya ringkasan, sisanya dibuka saat HRD ingin menelusuri angkanya.
  */
-export default async function ResultDetailPage({ params }: { params: { resultId: string } }) {
+export default async function ResultDetailPage({
+  params,
+  searchParams,
+}: {
+  params: { resultId: string };
+  searchParams?: { banding?: string };
+}) {
   // Peran dari HASIL GUARD (database), bukan dari JWT — "Hitung ulang" hanya
   // untuk admin sejak H7b (temuan I1); route-nya yang benar-benar menjaga.
   const pengguna = await requireHrd();
@@ -98,6 +108,32 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
   const normaBeda = result.normTable && normaBerlaku && normaBerlaku.id !== result.normTable.id;
 
   /**
+   * Versi TAFSIR (1 November 2026): yang dipakai hasil ini (kosong = versi 1),
+   * dan yang berlaku. Kalimat Kraepelin & CFIT dibaca dari versi hasilnya,
+   * bukan versi terbaru — pilihan "hanya hasil baru" saat menyimpan tafsir.
+   */
+  const semuaTafsir = await daftarTafsir(attempt.testDefinitionId);
+  const tafsirOf = (id: string | null) => pilihTafsirHasil(semuaTafsir, id);
+  const isiTafsir = (id: string | null) => (tafsirOf(id)?.isi ?? null) as IsiTafsir | null;
+  const versiTafsir = (id: string | null) => tafsirOf(id)?.versi ?? null;
+  const tafsirBerlaku = semuaTafsir.find((v) => v.aktif) ?? null;
+  const tafsirBeda = !!tafsirBerlaku && tafsirOf(result.tafsirVersiId)?.id !== tafsirBerlaku.id;
+
+  /**
+   * "Versi saat dihitung" vs "versi terbaru" (pilihan penerapan c): dihitung
+   * ulang DI LAYAR dengan norma & tafsir yang berlaku dan rumus hasil ini
+   * sendiri — tidak disimpan. Hanya kalau diminta (`?banding=1`): perhitungan
+   * itu tidak perlu dijalankan setiap kali halaman dibuka.
+   */
+  const usang = !!summary && !attempt.testSession.simulasi && (!!normaBeda || tafsirBeda);
+  const banding =
+    usang && searchParams?.banding === '1'
+      ? await hitungKering(attempt.id, {
+          formulaVersion: result.formulaVersion || attempt.testDefinition.formulaVersion,
+        }).catch((e: unknown) => ({ galat: e instanceof Error ? e.message : 'Perhitungan gagal.' }))
+      : null;
+
+  /**
    * Salinan yang DILIHAT USER (21 Oktober 2026). Hasil ke user dibekukan saat
    * dikirim; kalau sesudahnya hasil ini dihitung ulang tanpa "perbarui juga yang
    * sudah dikirim", HRD dan user membaca angka yang berbeda. Keduanya
@@ -110,7 +146,7 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
     ...salinan
       .filter((x) => x.bedaDariSekarang)
       .reduce((peta, x) => {
-        const kunci = `${x.normTableId ?? '-'}:${x.calculationRun}`;
+        const kunci = `${x.normTableId ?? '-'}:${x.tafsirVersiId ?? '-'}:${x.calculationRun}`;
         const ada = peta.get(kunci);
         if (ada) ada.user.push(x.resultLink.nama);
         else peta.set(kunci, { ...x, user: [x.resultLink.nama] });
@@ -162,7 +198,7 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
       </div>
 
       <p className="mt-3 text-meta text-tinta-redup">
-        {sebutanVersiNorma(result.normTable)}
+        {sebutanVersi(result.normTable, versiTafsir(result.tafsirVersiId))}
         {salinan.length > 0 &&
           ` · dikirim ke ${salinan.length} user${salinanBeda.length > 0 ? ' — sebagian melihat versi lain (lihat di bawah)' : ', sama dengan yang dilihat user'}`}
       </p>
@@ -213,6 +249,7 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                   jenis: attempt.testDefinition.type,
                   metodeScoring: attempt.testDefinition.scoringMethod,
                   summary,
+                  tafsir: isiTafsir(result.tafsirVersiId),
                 }}
               />
             </section>
@@ -224,13 +261,14 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
                     Dilihat user — {x.user.join(', ')}
                   </p>
                   <p className="mb-2 text-meta text-tinta-redup">
-                    {sebutanVersiNorma(x.normTable)} · dikirim {fmtTgl(x.resultLink.lastSentAt ?? x.dibekukanPada)}
+                    {sebutanVersi(x.normTable, versiTafsir(x.tafsirVersiId))} · dikirim {fmtTgl(x.resultLink.lastSentAt ?? x.dibekukanPada)}
                   </p>
                   <ProfilHasil
                     tes={{
                       jenis: attempt.testDefinition.type,
                       metodeScoring: attempt.testDefinition.scoringMethod,
                       summary: x.summary ?? {},
+                      tafsir: isiTafsir(x.tafsirVersiId),
                     }}
                   />
                 </div>
@@ -238,16 +276,83 @@ export default async function ResultDetailPage({ params }: { params: { resultId:
               <div className="min-w-0">
                 <p className="mb-2 text-label font-semibold uppercase tracking-label text-soil">Sekarang</p>
                 <p className="mb-2 text-meta text-tinta-redup">
-                  {sebutanVersiNorma(result.normTable)} · dihitung {fmtTgl(result.calculatedAt)}
+                  {sebutanVersi(result.normTable, versiTafsir(result.tafsirVersiId))} · dihitung {fmtTgl(result.calculatedAt)}
                 </p>
                 <ProfilHasil
                   tes={{
                     jenis: attempt.testDefinition.type,
                     metodeScoring: attempt.testDefinition.scoringMethod,
                     summary,
+                    tafsir: isiTafsir(result.tafsirVersiId),
                   }}
                 />
               </div>
+            </section>
+          )}
+
+          {usang && (
+            <section className="mt-4 rounded-xl border border-zinc-200 bg-zinc-50 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="max-w-baca text-isi text-tinta">
+                  Hasil ini dihitung dengan {normaBeda ? `norma versi ${result.normTable!.version}` : 'norma yang berlaku'}
+                  {tafsirBeda ? ` dan tafsir versi ${versiTafsir(result.tafsirVersiId) ?? '—'}` : ''}; yang berlaku sekarang{' '}
+                  {normaBeda ? `norma versi ${normaBerlaku!.version}` : ''}
+                  {normaBeda && tafsirBeda ? ' dan ' : ''}
+                  {tafsirBeda ? `tafsir versi ${tafsirBerlaku!.versi}` : ''}. Yang tampil di atas tetap versi saat dihitung.
+                </p>
+                <Link
+                  href={banding ? `/hrd/results/${result.id}` : `/hrd/results/${result.id}?banding=1`}
+                  scroll={false}
+                  className="shrink-0 rounded-[10px] border border-zinc-300 bg-white px-3 py-1.5 text-isi font-semibold text-tinta hover:bg-zinc-100"
+                >
+                  {banding ? 'Tutup perbandingan' : 'Bandingkan dengan versi terbaru'}
+                </Link>
+              </div>
+              {banding && 'galat' in banding && (
+                <p className="mt-3 text-isi text-rose-700">Versi terbaru gagal dihitung: {banding.galat}</p>
+              )}
+              {banding && !('galat' in banding) && (
+                <div className="mt-4 grid gap-4 xl:grid-cols-2">
+                  {[
+                    {
+                      judul: 'Versi saat dihitung',
+                      ket: `${sebutanVersi(result.normTable, versiTafsir(result.tafsirVersiId))} · tersimpan`,
+                      summary: summary as unknown,
+                      tafsir: isiTafsir(result.tafsirVersiId),
+                    },
+                    {
+                      judul: 'Versi terbaru',
+                      ket: `${sebutanVersi(normaBerlaku ? { ...normaBerlaku } : null, tafsirBerlaku?.versi ?? null)} · dihitung di layar ini, TIDAK disimpan`,
+                      summary: banding.summary as unknown,
+                      tafsir: (banding.tafsir ?? isiTafsir(tafsirBerlaku?.id ?? null)) as IsiTafsir | null,
+                    },
+                  ].map((k) => (
+                    <div key={k.judul} className="min-w-0">
+                      <p className="mb-1 text-label font-semibold uppercase tracking-label text-soil">{k.judul}</p>
+                      <p className="mb-2 text-meta text-tinta-redup">{k.ket}</p>
+                      <ProfilHasil
+                        tes={{
+                          jenis: attempt.testDefinition.type,
+                          metodeScoring: attempt.testDefinition.scoringMethod,
+                          summary: k.summary,
+                          tafsir: k.tafsir,
+                        }}
+                      />
+                      {bacaDeskripsiKepribadian(k.summary) && (
+                        <p className="mt-3 rounded-xl border border-zinc-100 bg-white p-4 text-isi leading-relaxed text-tinta shadow-kartu">
+                          {bacaDeskripsiKepribadian(k.summary)}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {banding && !('galat' in banding) && (
+                <p className="mt-3 text-meta text-tinta-redup">
+                  Menyimpan angka terbaru ke hasil ini dilakukan admin lewat &quot;Hitung ulang&quot; di atas, atau lewat
+                  hitung ulang rentang di halaman Norma &amp; tafsir. Yang sudah dikirim ke user tidak berubah.
+                </p>
+              )}
             </section>
           )}
 

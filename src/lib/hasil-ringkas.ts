@@ -17,6 +17,7 @@
  */
 
 import { bacaKategoriCfit } from './cfit-kategori';
+import type { IsiTafsirCfit } from './tafsir';
 
 /** Jenis test, dibaca dari `TestDefinition.type`. */
 export type JenisTest =
@@ -57,7 +58,12 @@ function namaDari(x: unknown, batas: number): string | null {
  * yang membedakannya metode scoringnya — bercabang pada `TestType` di sini
  * akan menampilkan skala 1–7 untuk bentuk yang tidak punya skala apa pun.
  */
-export function ringkasHasil(jenis: JenisTest, summary: unknown): ButirRingkas[] {
+export function ringkasHasil(
+  jenis: JenisTest,
+  summary: unknown,
+  /** Versi tafsir CFIT hasil ini (kategori & ambang); kosong = bawaan berkas. */
+  tafsirCfit?: IsiTafsirCfit,
+): ButirRingkas[] {
   if (typeof summary !== 'object' || summary === null) return [];
   const s = summary as Record<string, unknown>;
   const butir: ButirRingkas[] = [];
@@ -73,7 +79,7 @@ export function ringkasHasil(jenis: JenisTest, summary: unknown): ButirRingkas[]
       // Sejak 14 September 2026 ditulis bersama ambang & kategori HRD —
       // "80/90 (Low Average / Di bawah Rata-Rata)". Lihat cfit-kategori.ts.
       const iq = angka(s.iq);
-      const bacaan = bacaKategoriCfit({ iq, iqTeks: teks(s.iqTeks) });
+      const bacaan = bacaKategoriCfit({ iq, iqTeks: teks(s.iqTeks) }, tafsirCfit);
       tulis(
         'IQ',
         bacaan

@@ -6,6 +6,7 @@ import { PeringatanDuaHrd } from './PeringatanDuaHrd';
 import { Pil } from './Panel';
 import { BilahTab, type ButirTab } from './Tab';
 import { ProfilHasil, bacaDeskripsiKepribadian } from './ProfilHasil';
+import type { IsiTafsir } from '@/lib/tafsir';
 import IsiJawabanScreening from './IsiJawabanScreening';
 import { PanelKirimUser } from './KirimHasilUser';
 import KonfirmasiKirim from './KonfirmasiKirim';
@@ -56,6 +57,8 @@ export type TesRingkas = {
   versiNorma?: string | null;
   /** User yang membaca salinan berbeda (hasil ke user dibekukan saat dikirim). */
   userBeda?: string[];
+  /** Versi tafsir hasil ini — kalimat Kraepelin & CFIT (1 November 2026). */
+  tafsir?: IsiTafsir | null;
 };
 
 export type HasilSesi = {

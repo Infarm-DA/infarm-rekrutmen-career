@@ -2,28 +2,64 @@ import { Prisma, ResultStatus } from '@prisma/client';
 import { prisma } from '../prisma';
 import { getScoringEngine } from './registry';
 import { loadActiveNorm, loadNormById } from './norms';
+import { toLookup } from './norm-lookup';
 import { terapkanSoalAcak } from '../kraepelin-soal';
-import type { ScoringInput } from './types';
+import { keBand, type IsiNorma, type KodeNorma } from '../norma';
+import { masukanEngine, type IsiTafsir } from '../tafsir';
+import type { NormLookup, ScoringInput } from './types';
 
 /**
- * Menjalankan scoring untuk satu attempt dan menyimpan hasilnya.
- * Engine-agnostic: sama untuk DISC, Holland, maupun PAPI nanti.
+ * Dari mana norma & tafsir satu perhitungan diambil. Tanpa satu pun = norma
+ * aktif, tafsir aktif, rumus yang berlaku — perilaku sejak awal.
  *
- * Dipisah dari submit kandidat SECARA SENGAJA — jawaban mentah sudah aman
- * tersimpan, jadi fungsi ini boleh gagal, diulang, atau dijalankan ulang
- * dengan formula/norma baru tanpa risiko kehilangan data.
- *
- * `opsi` (H7b, 21 Oktober 2026 — temuan I1) hanya untuk "Hitung ulang" per
- * hasil oleh admin: versi norma yang DIPILIH tegas, dan rumus yang dipakai hasil
- * itu sendiri — supaya hasil tidak pernah pindah rumus diam-diam. TANPA opsi
- * perilakunya sama persis seperti sebelumnya: norma aktif dan rumus yang
- * berlaku (perhitungan pertama, `recalculateQuietly()`, hitung ulang norma).
- * Kecocokan norma dengan test-nya diperiksa PEMANGGIL.
+ * Yang ber-`Draf` hanya untuk `hitungKering()` (pratinjau di halaman Norma &
+ * tafsir dan kolom "versi terbaru" di halaman hasil): isi yang BELUM disimpan
+ * sebagai versi, jadi hasilnya tidak pernah ditulis.
  */
-export async function calculateAttemptResult(
-  attemptId: string,
-  opsi: { normTableId?: string; formulaVersion?: string } = {},
-) {
+export type SumberHitung = {
+  normTableId?: string;
+  formulaVersion?: string;
+  /** Versi tafsir tersimpan. Hanya untuk hitung ulang yang memilih versi tegas. */
+  tafsirVersiId?: string;
+  normaDraf?: { kode: KodeNorma; isi: IsiNorma };
+  tafsirDraf?: IsiTafsir;
+};
+
+/** Norma dari isi draf — `keBand()` + pencari aplikasi, jalur yang sama dengan `_norma-berkas`. */
+function lookupDraf(kode: KodeNorma, isi: IsiNorma): NormLookup {
+  return toLookup({
+    id: 'draf',
+    code: 'draf',
+    name: 'Draf (belum disimpan)',
+    version: 0,
+    bands: keBand(kode, isi).map((b, i) => ({ ...b, id: `draf-${i}`, percentile: null })),
+  });
+}
+
+/**
+ * Versi tafsir untuk satu perhitungan: yang dipilih, atau yang aktif. `null`
+ * kalau tes ini belum punya versi sama sekali (sebelum `tafsir:awal`) — engine
+ * lalu membaca tabel lama, yang memang isi versi 1. Tidak pernah melempar
+ * karena tabelnya belum ada: perhitungan kandidat tidak boleh gagal karena itu.
+ */
+async function tafsirUntuk(defId: string, sumber: SumberHitung): Promise<{ id: string | null; isi: IsiTafsir } | null> {
+  if (sumber.tafsirDraf) return { id: null, isi: sumber.tafsirDraf };
+  const v = await prisma.tafsirVersi
+    .findFirst({
+      where: sumber.tafsirVersiId ? { id: sumber.tafsirVersiId, testDefinitionId: defId } : { testDefinitionId: defId, aktif: true },
+      select: { id: true, isi: true },
+    })
+    .catch(() => null);
+  if (sumber.tafsirVersiId && !v) throw new Error('Versi tafsir yang dipilih tidak ditemukan.');
+  return v ? { id: v.id, isi: v.isi as unknown as IsiTafsir } : null;
+}
+
+/**
+ * Menyusun masukan engine untuk satu attempt — dipakai perhitungan yang
+ * DISIMPAN (`calculateAttemptResult`) dan yang tidak (`hitungKering`), supaya
+ * keduanya tidak pernah berbeda cara membaca soal, norma, dan tafsir.
+ */
+async function susunMasukan(attemptId: string, opsi: SumberHitung) {
   const attempt = await prisma.testAttempt.findUniqueOrThrow({
     where: { id: attemptId },
     include: {
@@ -45,9 +81,23 @@ export async function calculateAttemptResult(
   });
 
   const def = attempt.testDefinition;
-  const norm = opsi.normTableId ? await loadNormById(opsi.normTableId) : await loadActiveNorm(def.id);
+  const norm = opsi.normaDraf
+    ? lookupDraf(opsi.normaDraf.kode, opsi.normaDraf.isi)
+    : opsi.normTableId
+      ? await loadNormById(opsi.normTableId)
+      : await loadActiveNorm(def.id);
   if (opsi.normTableId && !norm) throw new Error('Versi norma yang dipilih tidak ditemukan.');
   const rumus = opsi.formulaVersion ?? def.formulaVersion;
+
+  /**
+   * Kalimat tafsir & aturan profil (1 November 2026): dari VERSI tafsir —
+   * bentuknya sama persis dengan yang dulu disusun dari tabel di bawah, jadi
+   * `summary` tidak berubah hanya karena sumbernya pindah. Tabel lama hanya
+   * dibaca kalau tes ini belum punya versi sama sekali.
+   */
+  const tafsir = await tafsirUntuk(def.id, opsi);
+  const dariTafsir = tafsir ? masukanEngine(tafsir.isi) : null;
+  const config = (def.config as Record<string, unknown> | null) ?? null;
 
   /**
    * Soal yang BENAR-BENAR dilihat kandidat.
@@ -85,16 +135,17 @@ export async function calculateAttemptResult(
       isLate: r.isLate,
       answeredAt: r.answeredAt,
     })),
-    config: (def.config as Record<string, unknown> | null) ?? null,
+    // PAPI: deskripsi kelompok ikut tafsir berversi (dulu `config.groups`).
+    config: dariTafsir?.groups ? { ...(config ?? {}), groups: dariTafsir.groups } : config,
     // Kraepelin v3 menurunkan jumlah aba-aba dari LAMANYA pengerjaan, dan
     // lamanya itu hanya bisa dihitung kalau titik mulainya ikut diberikan.
     mulaiPada: attempt.startedAt,
     norm,
-    profileRules: def.profileRules.map((r) => ({
+    profileRules: dariTafsir?.profileRules ?? def.profileRules.map((r) => ({
       ruleNumber: r.ruleNumber,
       expression: r.expression,
     })),
-    dimensionRefs: def.dimensions.map((d) => ({
+    dimensionRefs: dariTafsir?.dimensionRefs ?? def.dimensions.map((d) => ({
       dimension: d.dimension,
       name: d.name,
       strengths: d.strengths,
@@ -105,7 +156,7 @@ export async function calculateAttemptResult(
       highMeaning: d.highMeaning,
       sortOrder: d.sortOrder,
     })),
-    profiles: def.profiles.map((p) => ({
+    profiles: dariTafsir?.profiles ?? def.profiles.map((p) => ({
       profileNumber: p.profileNumber,
       discCode: p.discCode,
       personality: p.personality,
@@ -114,6 +165,46 @@ export async function calculateAttemptResult(
       description: p.description,
     })),
   };
+  return { attempt, def, norm, rumus, input, tafsir };
+}
+
+/**
+ * Menghitung TANPA menyimpan apa pun — pratinjau "lama vs baru" sebelum versi
+ * norma/tafsir disimpan, dan kolom "versi terbaru" di halaman hasil. Mesin dan
+ * masukannya sama persis dengan perhitungan yang disimpan.
+ */
+export async function hitungKering(attemptId: string, opsi: SumberHitung = {}) {
+  const { def, norm, rumus, input, tafsir } = await susunMasukan(attemptId, opsi);
+  const out = getScoringEngine(def.scoringMethod, rumus)(input);
+  return {
+    summary: out.summary,
+    warnings: out.warnings,
+    normTableId: norm?.normTableId ?? null,
+    tafsir: tafsir?.isi ?? null,
+    tafsirVersiId: tafsir?.id ?? null,
+  };
+}
+
+/**
+ * Menjalankan scoring untuk satu attempt dan menyimpan hasilnya.
+ * Engine-agnostic: sama untuk DISC, Holland, maupun PAPI nanti.
+ *
+ * Dipisah dari submit kandidat SECARA SENGAJA — jawaban mentah sudah aman
+ * tersimpan, jadi fungsi ini boleh gagal, diulang, atau dijalankan ulang
+ * dengan formula/norma baru tanpa risiko kehilangan data.
+ *
+ * `opsi` (H7b, 21 Oktober 2026 — temuan I1) hanya untuk "Hitung ulang" per
+ * hasil oleh admin: versi norma yang DIPILIH tegas, dan rumus yang dipakai hasil
+ * itu sendiri — supaya hasil tidak pernah pindah rumus diam-diam. TANPA opsi
+ * perilakunya sama persis seperti sebelumnya: norma aktif, tafsir aktif, dan
+ * rumus yang berlaku (perhitungan pertama, `recalculateQuietly()`, hitung ulang
+ * norma). Kecocokan norma dengan test-nya diperiksa PEMANGGIL.
+ */
+export async function calculateAttemptResult(
+  attemptId: string,
+  opsi: { normTableId?: string; formulaVersion?: string; tafsirVersiId?: string } = {},
+) {
+  const { attempt, def, norm, rumus, input, tafsir } = await susunMasukan(attemptId, opsi);
 
   const previousRun = attempt.result?.calculationRun ?? 0;
 
@@ -130,6 +221,7 @@ export async function calculateAttemptResult(
           formulaVersion: rumus,
           itemVersion: def.version,
           normTableId: norm?.normTableId ?? null,
+          tafsirVersiId: tafsir?.id ?? null,
           summary: out.summary as Prisma.InputJsonValue,
           calculationSteps: out.calculationSteps as unknown as Prisma.InputJsonValue,
           warnings: out.warnings as unknown as Prisma.InputJsonValue,
@@ -145,6 +237,7 @@ export async function calculateAttemptResult(
           formulaVersion: rumus,
           itemVersion: def.version,
           normTableId: norm?.normTableId ?? null,
+          tafsirVersiId: tafsir?.id ?? null,
           summary: out.summary as Prisma.InputJsonValue,
           calculationSteps: out.calculationSteps as unknown as Prisma.InputJsonValue,
           warnings: out.warnings as unknown as Prisma.InputJsonValue,

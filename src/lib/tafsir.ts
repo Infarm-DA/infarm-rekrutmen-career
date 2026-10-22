@@ -824,6 +824,16 @@ export function isiDariTabel(
   };
 }
 
+/**
+ * Versi tafsir milik satu hasil. `tafsirVersiId` kosong = versi PERTAMA tes itu
+ * (hasil sebelum tafsir berversi dihitung dengan isi yang disalin ke versi 1).
+ * `null` kalau tes itu belum punya versi sama sekali.
+ */
+export function pilihTafsirHasil<T extends { id: string; versi: number }>(daftar: readonly T[], tafsirVersiId: string | null): T | null {
+  if (tafsirVersiId) return daftar.find((v) => v.id === tafsirVersiId) ?? null;
+  return daftar.reduce<T | null>((a, v) => (a === null || v.versi < a.versi ? v : a), null);
+}
+
 /** "tafsir v2 (ditinjau Dr. X, 3 Nov 2026)" — dipakai baris versi di layar. */
 export function sebutanTinjauan(t: { ditinjauPsikologNama: string | null; ditinjauPsikologPada: Date | string | null }): string {
   if (!t.ditinjauPsikologNama) return 'belum ditinjau psikolog';

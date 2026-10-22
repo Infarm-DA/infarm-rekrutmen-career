@@ -4,6 +4,7 @@ import { PapiProfile, type PapiFactor, type PapiGroup } from '../results/[result
 import { KraepelinProfile, type TitikKurva } from '../results/[resultId]/KraepelinProfile';
 import { KraepelinGridProfile, type TitikSegmen } from '../results/[resultId]/KraepelinGridProfile';
 import { CfitProfile, type BagianCfit } from '../results/[resultId]/CfitProfile';
+import type { IsiTafsir } from '@/lib/tafsir';
 
 /**
  * Memilih dan mengisi kartu profil yang benar untuk satu hasil test.
@@ -33,6 +34,13 @@ export type TestUntukProfil = {
   /** Yang membedakan dua bentuk Kraepelin. Lihat catatan di bawah. */
   metodeScoring: string;
   summary: unknown;
+  /**
+   * Versi tafsir yang dipakai hasil ini (1 November 2026). Hanya Kraepelin
+   * kotak & CFIT yang membacanya — kalimat mereka dipilih saat tampil; PAPI,
+   * DISC, Belbin sudah tersalin ke `summary` saat dihitung. Kosong = bawaan
+   * berkas repo (database belum punya versi).
+   */
+  tafsir?: IsiTafsir | null;
 };
 
 /** Kalimat untuk Line DISC tanpa profil di halaman user (keputusan HRD 22 Oktober 2026). */
@@ -108,6 +116,7 @@ export function ProfilHasil({ tes, untukUser = false }: { tes: TestUntukProfil; 
         kehabisanSoal={summary.kehabisanSoal === true}
         normaNama={typeof summary.normaNama === 'string' ? summary.normaNama : null}
         normaVersi={typeof summary.normaVersi === 'number' ? summary.normaVersi : null}
+        tafsir={tes.tafsir?.kode === 'KRAEPELIN' ? tes.tafsir : undefined}
       />
     );
   }
@@ -149,6 +158,7 @@ export function ProfilHasil({ tes, untukUser = false }: { tes: TestUntukProfil; 
         jawabanKurangLengkap={Number(summary.jawabanKurangLengkap ?? 0)}
         normaNama={typeof summary.normaNama === 'string' ? summary.normaNama : null}
         normaVersi={typeof summary.normaVersi === 'number' ? summary.normaVersi : null}
+        tafsir={tes.tafsir?.kode === 'CFIT' ? tes.tafsir : undefined}
       />
     );
   }

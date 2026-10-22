@@ -1043,6 +1043,18 @@ export function sebutanVersiNorma(
 }
 
 /**
+ * `sebutanVersiNorma()` + versi tafsir yang dipakai hasil itu (1 November
+ * 2026). `null` = tes ini belum punya versi tafsir — tidak disebut, bukan
+ * dikarang.
+ */
+export function sebutanVersi(
+  n: Parameters<typeof sebutanVersiNorma>[0],
+  tafsirVersi: number | null,
+): string {
+  return sebutanVersiNorma(n) + (tafsirVersi === null ? '' : ` · tafsir versi ${tafsirVersi}`);
+}
+
+/**
  * Rentang "tanggal selesai dikerjakan" untuk hitung ulang hasil (keputusan HRD
  * 21 Oktober 2026) — MURNI, dipakai layar DAN server, diuji `cek:norma`.
  *

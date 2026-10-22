@@ -8,7 +8,8 @@ import {
 import { bagianIzin, tautanMasihHidup } from '@/lib/hasil-user';
 import { sebutanLowongan } from '@/lib/lowongan';
 import { sebutanTesHrd } from '@/lib/nama-tes';
-import { sebutanVersiNorma } from '@/lib/norma';
+import { sebutanVersi } from '@/lib/norma';
+import { kunciTafsir, tafsirUntukHasil } from '@/lib/tafsir-simpan';
 import { PENGANTAR_DESKRIPSI_DISC_USER, ProfilHasil, bacaDeskripsiKepribadian } from '@/app/hrd/_ui/ProfilHasil';
 import { bacaNilaiJawaban } from '@/lib/screening-tampil';
 import { PanelTab, type ButirHasil } from './PanelTab';
@@ -135,6 +136,9 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
           testResultId: true,
           summary: true,
           normTable: { select: { name: true, version: true, effectiveFrom: true, createdAt: true } },
+          // Versi tafsir saat dibekukan — kalimat Kraepelin & CFIT ikut versi itu.
+          tafsirVersiId: true,
+          tafsirVersi: { select: { versi: true } },
         },
       },
       testSession: {
@@ -147,6 +151,7 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
             orderBy: { sequence: 'asc' },
             select: {
               id: true,
+              testDefinitionId: true,
               testDefinition: {
                 select: { code: true, name: true, type: true, scoringMethod: true },
               },
@@ -157,6 +162,8 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
                   warnings: true,
                   calculatedAt: true,
                   normTable: { select: { name: true, version: true, effectiveFrom: true, createdAt: true } },
+                  tafsirVersiId: true,
+                  tafsirVersi: { select: { versi: true } },
                 },
               },
             },
@@ -266,11 +273,20 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
     : tautan.dibekukanPada
       ? sesi.attempts.flatMap((a) => {
           const h = a.result ? bekuPer.get(a.result.id) : undefined;
-          return h ? [{ ...a, tampil: { summary: h.summary, normTable: h.normTable } }] : [];
+          return h ? [{ ...a, tampil: { summary: h.summary, normTable: h.normTable, tafsirVersiId: h.tafsirVersiId, tafsirVersi: h.tafsirVersi } }] : [];
         })
       : sesi.attempts.flatMap((a) =>
-          a.result ? [{ ...a, tampil: { summary: a.result.summary, normTable: a.result.normTable } }] : [],
+          a.result
+            ? [{ ...a, tampil: { summary: a.result.summary, normTable: a.result.normTable, tafsirVersiId: a.result.tafsirVersiId, tafsirVersi: a.result.tafsirVersi } }]
+            : [],
         );
+  const isiTafsir = await tafsirUntukHasil(
+    sudahDihitung.map((a) => ({
+      tafsirVersiId: a.tampil.tafsirVersiId,
+      testDefinitionId: a.testDefinitionId,
+      scoringMethod: a.testDefinition.scoringMethod,
+    })),
+  );
   const kiriman = izin.includes('UJIAN')
     ? (sesi.applications.flatMap((a) => a.screenings)[0] ?? null)
     : null;
@@ -362,13 +378,16 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
       teks: sebutanTesHrd(a.testDefinition.name, a.testDefinition.code),
       isi: (
         <>
-          <p className="mb-2 text-meta text-tinta-redup">{sebutanVersiNorma(a.tampil.normTable)}</p>
+          <p className="mb-2 text-meta text-tinta-redup">
+            {sebutanVersi(a.tampil.normTable, a.tampil.tafsirVersi?.versi ?? null)}
+          </p>
           <ProfilHasil
             untukUser
             tes={{
               jenis: a.testDefinition.type,
               metodeScoring: a.testDefinition.scoringMethod,
               summary: a.tampil.summary ?? {},
+              tafsir: isiTafsir.get(kunciTafsir({ tafsirVersiId: a.tampil.tafsirVersiId, testDefinitionId: a.testDefinitionId })) ?? null,
             }}
           />
           {/* Deskripsi kepribadian DISC — keputusan HRD 22 Oktober 2026: user boleh
