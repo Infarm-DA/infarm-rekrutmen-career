@@ -56,7 +56,13 @@ const xFor = (index: number) =>
 
 const tickLabel = (v: number) => `${v.toLocaleString('id-ID')},0`;
 
-export function DiscProfileCards({ profiles }: { profiles: LineProfile[] }) {
+/**
+ * `tanpaProfil` = kalimat pengganti "—" untuk Line yang tidak cocok rumus mana
+ * pun. Hanya halaman user (`/u`) yang mengisinya (keputusan HRD 22 Oktober
+ * 2026): di sana peringatan engine sengaja disembunyikan, jadi "—" saja tidak
+ * menerangkan apa pun. Layar HRD tetap "—" + peringatan "perlu penilaian psikolog".
+ */
+export function DiscProfileCards({ profiles, tanpaProfil }: { profiles: LineProfile[]; tanpaProfil?: string }) {
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       {profiles.map((p) => {
@@ -81,7 +87,11 @@ export function DiscProfileCards({ profiles }: { profiles: LineProfile[] }) {
                   'Tidak ada rumus yang cocok'
                 )}
               </p>
-              <p className="text-dasar font-semibold">{p.personality ?? '—'}</p>
+              {p.profileNumber === null && tanpaProfil ? (
+                <p className="text-isi text-tinta">{tanpaProfil}</p>
+              ) : (
+                <p className="text-dasar font-semibold">{p.personality ?? '—'}</p>
+              )}
 
               {p.details.length > 0 && (
                 <ul className="mt-2 space-y-1 text-isi text-zinc-700">

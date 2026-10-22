@@ -35,7 +35,13 @@ export type TestUntukProfil = {
   summary: unknown;
 };
 
-export function ProfilHasil({ tes }: { tes: TestUntukProfil }) {
+/** Kalimat untuk Line DISC tanpa profil di halaman user (keputusan HRD 22 Oktober 2026). */
+export const DISC_TANPA_PROFIL_USER = 'Pola jawaban ini belum punya profil — perlu penilaian psikolog.';
+
+/** Pengantar deskripsi kepribadian DISC di halaman user (keputusan HRD 22 Oktober 2026). */
+export const PENGANTAR_DESKRIPSI_DISC_USER = 'Gambaran umum gaya kerja, bukan diagnosis; konfirmasi lewat interview.';
+
+export function ProfilHasil({ tes, untukUser = false }: { tes: TestUntukProfil; untukUser?: boolean }) {
   if (typeof tes.summary !== 'object' || tes.summary === null) return null;
   const summary = tes.summary as Record<string, unknown>;
 
@@ -153,7 +159,9 @@ export function ProfilHasil({ tes }: { tes: TestUntukProfil }) {
       summary.corePrivateSelf,
       summary.mirrorPerceivedSelf,
     ].filter(Boolean) as LineProfile[];
-    return selves.length > 0 ? <DiscProfileCards profiles={selves} /> : null;
+    return selves.length > 0 ? (
+      <DiscProfileCards profiles={selves} tanpaProfil={untukUser ? DISC_TANPA_PROFIL_USER : undefined} />
+    ) : null;
   }
 
   return null;

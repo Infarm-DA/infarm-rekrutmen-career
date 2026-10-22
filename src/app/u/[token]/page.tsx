@@ -9,7 +9,7 @@ import { bagianIzin, tautanMasihHidup } from '@/lib/hasil-user';
 import { sebutanLowongan } from '@/lib/lowongan';
 import { sebutanTesHrd } from '@/lib/nama-tes';
 import { sebutanVersiNorma } from '@/lib/norma';
-import { ProfilHasil } from '@/app/hrd/_ui/ProfilHasil';
+import { PENGANTAR_DESKRIPSI_DISC_USER, ProfilHasil, bacaDeskripsiKepribadian } from '@/app/hrd/_ui/ProfilHasil';
 import { bacaNilaiJawaban } from '@/lib/screening-tampil';
 import { PanelTab, type ButirHasil } from './PanelTab';
 
@@ -364,12 +364,26 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
         <>
           <p className="mb-2 text-meta text-tinta-redup">{sebutanVersiNorma(a.tampil.normTable)}</p>
           <ProfilHasil
+            untukUser
             tes={{
               jenis: a.testDefinition.type,
               metodeScoring: a.testDefinition.scoringMethod,
               summary: a.tampil.summary ?? {},
             }}
           />
+          {/* Deskripsi kepribadian DISC — keputusan HRD 22 Oktober 2026: user boleh
+              membacanya, dengan kalimat pengantar di atasnya. Dibaca dari salinan
+              yang sama dengan grafiknya (beku kalau tautannya beku). */}
+          {(() => {
+            const d = bacaDeskripsiKepribadian(a.tampil.summary);
+            return d ? (
+              <section className="mt-4 rounded-xl border border-zinc-100 bg-white p-5 shadow-kartu">
+                <h2 className="mb-1 text-label font-semibold uppercase tracking-label text-soil">Deskripsi kepribadian</h2>
+                <p className="mb-2 text-meta text-tinta-redup">{PENGANTAR_DESKRIPSI_DISC_USER}</p>
+                <p className="text-[15px] leading-relaxed text-tinta">{d}</p>
+              </section>
+            ) : null;
+          })()}
         </>
       ),
     })),

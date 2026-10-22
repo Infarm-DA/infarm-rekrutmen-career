@@ -2719,6 +2719,22 @@ pemeriksaan `cek:hasil-user` atasnya — yang berubah cuma satu layar yang
 berhenti menampilkannya, bukan aturannya. Jangan memasangnya kembali di halaman
 user tanpa menanyakan lebih dulu.
 
+**DISC di `/u` (keputusan HRD 22 Oktober 2026, audit psikotes usulan 6 & 7)** —
+dua keterangan, bukan peringatan, jadi tidak membantah aturan di atas:
+
+- **Deskripsi kepribadian tampil**, sama dengan layar HRD, dengan pengantar
+  `PENGANTAR_DESKRIPSI_DISC_USER` ("Gambaran umum gaya kerja, bukan diagnosis;
+  konfirmasi lewat interview."). Sebelumnya `/u` tidak memanggil
+  `bacaDeskripsiKepribadian()` sama sekali — bukan keputusan yang tercatat.
+- **Line tanpa profil** (pola tanda tanpa rumus) berbunyi
+  `DISC_TANPA_PROFIL_USER` ("Pola jawaban ini belum punya profil — perlu
+  penilaian psikolog."), bukan "—" kosong. Lewat `ProfilHasil untukUser` →
+  `DiscProfileCards tanpaProfil`; layar HRD tetap "—" + peringatan engine.
+
+Keduanya dibaca dari `summary` yang ditampilkan `/u` (salinan beku kalau
+tautannya beku) — isi `hasil_terkirim` tidak diubah. Dikunci
+`uji/psikotes/01-hasil-cfit-disc.spec.ts`.
+
 ##### 2. Isinya dipecah SUB-TAB, bukan satu halaman yang digulir
 
 Satu tab per test, ditambah **Jawaban ujian tulis** kalau ujiannya sudah
