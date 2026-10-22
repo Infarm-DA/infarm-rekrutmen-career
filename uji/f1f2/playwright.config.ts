@@ -1,0 +1,28 @@
+import { defineConfig } from '@playwright/test';
+
+/**
+ * Uji F1 + F2 SEMENTARA ke server dev:staging milik user di :3200 (22 Oktober 2026).
+ * Tidak di-commit. Jalankan: npx playwright test -c uji/f1f2/playwright.config.ts
+ * Pengamannya di persiapan.ts (staging, lencana, snapshot) dan zz-akhir.spec.ts.
+ */
+export default defineConfig({
+  testDir: '.',
+  outputDir: '../hasil/f1f2-artefak',
+  workers: 1,
+  fullyParallel: false,
+  retries: 0,
+  timeout: 15 * 60_000,
+  expect: { timeout: 20_000 },
+  reporter: [['list'], ['json', { outputFile: '../hasil/f1f2-hasil.json' }]],
+  globalSetup: './persiapan.ts',
+  use: {
+    baseURL: process.env.UJI_BASE_URL || 'http://localhost:3200',
+    headless: true,
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    locale: 'id-ID',
+    timezoneId: 'Asia/Jakarta',
+    actionTimeout: 30_000,
+    navigationTimeout: 120_000,
+  },
+});
