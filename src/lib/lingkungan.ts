@@ -104,6 +104,43 @@ export function kirimLangsungUji(e: Env = process.env): boolean {
 const POLA_SATU_ALAMAT = /^[^\s,;@<>]+@[^\s,;@<>]+\.[^\s,;@<>]+$/;
 
 /**
+ * Daftar tujuan yang DIIZINKAN untuk kirim langsung staging (keputusan HRD
+ * 22 Oktober 2026, K2 — temuan audit 4 / N4).
+ *
+ * Kirim langsung tanpa daftar membuat staging bisa mengirim ke alamat apa pun
+ * yang diketik di sana — termasuk pelamar sungguhan yang kebetulan melamar ke
+ * kotak uji, atau alamat user peminta yang tersalin dari produksi. Sekarang
+ * hanya domain di bawah ini plus alamat di `MAIL_UJI_IZIN_TUJUAN` (dipisah
+ * koma); tujuan lain DITAHAN dan dicatat (`alihkanSurat()`).
+ *
+ * Domainnya dicocokkan PERSIS, tanpa subdomain: `x@mail.infarm.co.id` bukan
+ * kotak Infarm yang dikenal, dan "cocok akhiran" juga meloloskan
+ * `x@bukaninfarm.co.id`.
+ */
+export const IZIN_DOMAIN_UJI = ['infarm.co.id', 'contoh.test'];
+
+/** Alamat tambahan dari env, huruf kecil. Isian yang bukan alamat ditolak saat boot. */
+export function alamatIzinUji(e: Env = process.env): string[] {
+  return (e.MAIL_UJI_IZIN_TUJUAN ?? '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+/** `Nama <a@b.c>` → `a@b.c`, huruf kecil. */
+function alamatSaja(tujuan: string): string {
+  const m = /<([^>]+)>/.exec(tujuan);
+  return (m ? m[1] : tujuan).trim().toLowerCase();
+}
+
+export function tujuanUjiDiizinkan(tujuan: string, e: Env = process.env): boolean {
+  const alamat = alamatSaja(tujuan);
+  if (!POLA_SATU_ALAMAT.test(alamat)) return false;
+  const domain = alamat.slice(alamat.lastIndexOf('@') + 1);
+  return IZIN_DOMAIN_UJI.includes(domain) || alamatIzinUji(e).includes(alamat);
+}
+
+/**
  * Daftar penolakan untuk lingkungan uji. Kosong = boleh jalan. Di produksi
  * selalu kosong: pemeriksaan ini hanya mempersempit lingkungan uji.
  */
@@ -118,6 +155,10 @@ export function periksaLingkungan(e: Env = process.env): string[] {
   const alihan = alamatAlihan(e);
   if (alihan !== null && !POLA_SATU_ALAMAT.test(alihan)) {
     tolak.push('MAIL_ALIHKAN_KE harus SATU alamat email (tanpa koma, titik koma, atau nama).');
+  }
+  const izinSalah = alamatIzinUji(e).filter((a) => !POLA_SATU_ALAMAT.test(a));
+  if (izinSalah.length > 0) {
+    tolak.push(`MAIL_UJI_IZIN_TUJUAN harus daftar alamat email dipisah koma — tidak terbaca: ${izinSalah.join(', ')}.`);
   }
   if (kotakProduksi(e.IMAP_USER)) {
     tolak.push(`IMAP_USER adalah kotak surat PRODUKSI (${e.IMAP_USER}) — staging menarik lamaran dari kotak ujinya sendiri.`);

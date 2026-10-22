@@ -75,7 +75,9 @@ function catatSuratUji(
     waktu: new Date().toISOString(),
     mode: uji.mode,
     tujuanAsli: uji.tujuanAsli,
-    dikirimKe: uji.mode === 'ALIHKAN' ? uji.ke : uji.mode === 'LANGSUNG' ? uji.tujuanAsli.join(', ') : null,
+    dikirimKe: uji.mode === 'ALIHKAN' ? uji.ke : uji.mode === 'LANGSUNG' ? uji.ke : null,
+    /** Tujuan di luar daftar izin kirim langsung (K2) — tidak menerima apa pun. */
+    ditahan: uji.mode === 'LANGSUNG' || uji.mode === 'TAHAN_TUJUAN' ? uji.ditahan : [],
     perihal: args.perihal,
     teks: args.teks,
     ics: Boolean(args.ics),
@@ -115,15 +117,35 @@ async function kirim(args: {
    * kirim yang bisa melewati keputusan ini.
    */
   const uji = alihkanSurat({ ke: args.ke, tembusan: args.tembusan, perihal: args.perihal });
+  if (uji.mode === 'TAHAN_TUJUAN') {
+    // Kirim langsung staging ke tujuan di luar daftar izin (K2, 22 Oktober
+    // 2026): tidak ada satu sambungan pun. Dicatat sebagai TIDAK terkirim,
+    // beserta alasannya, supaya terbaca di "Surat belum terkirim" staging.
+    catatSuratUji(uji, args);
+    return {
+      terkirim: false,
+      sebab: 'GAGAL',
+      alasan:
+        `Staging: tujuan ${uji.ditahan.join(', ')} di luar daftar izin kirim langsung ` +
+        '(infarm.co.id, contoh.test, MAIL_UJI_IZIN_TUJUAN) — surat ditahan.',
+    };
+  }
   const tujuan =
     uji.mode === 'ALIHKAN'
       ? { to: uji.ke, cc: undefined, replyTo: uji.ke, subject: uji.perihal }
-      : {
-          to: args.ke,
-          cc: args.tembusan?.length ? args.tembusan : undefined,
-          replyTo: t.env.SMTP_REPLY_TO ?? t.env.SMTP_FROM_EMAIL,
-          subject: args.perihal,
-        };
+      : uji.mode === 'LANGSUNG'
+        ? {
+            to: uji.ke,
+            cc: uji.tembusan.length ? uji.tembusan : undefined,
+            replyTo: t.env.SMTP_REPLY_TO ?? t.env.SMTP_FROM_EMAIL,
+            subject: args.perihal,
+          }
+        : {
+            to: args.ke,
+            cc: args.tembusan?.length ? args.tembusan : undefined,
+            replyTo: t.env.SMTP_REPLY_TO ?? t.env.SMTP_FROM_EMAIL,
+            subject: args.perihal,
+          };
 
   try {
     await t.tx.sendMail({

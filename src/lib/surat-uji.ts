@@ -1,4 +1,4 @@
-import { alamatAlihan, kirimLangsungUji, lingkunganUji } from './lingkungan';
+import { alamatAlihan, kirimLangsungUji, lingkunganUji, tujuanUjiDiizinkan } from './lingkungan';
 
 /**
  * Surat di lingkungan UJI (keputusan HRD 21 Oktober 2026).
@@ -9,14 +9,18 @@ import { alamatAlihan, kirimLangsungUji, lingkunganUji } from './lingkungan';
  *
  * | Pengaturan staging | Yang terjadi |
  * |---|---|
- * | `MAIL_UJI_KIRIM_LANGSUNG=true` (Preview dengan kotak uji "email B") | DIKIRIM langsung ke tujuannya, dari email B — kandidatnya tipu-tipu |
+ * | `MAIL_UJI_KIRIM_LANGSUNG=true` (Preview dengan kotak uji "email B") | DIKIRIM langsung ke tujuannya, dari email B — **hanya tujuan yang diizinkan** (K2, lihat bawah) |
  * | `MAIL_ALIHKAN_KE` diisi | DIALIHKAN ke satu alamat uji; tujuan asli ditulis di perihal |
  * | keduanya kosong (bawaan, mis. `uji:alur` di laptop) | DITAHAN — `jsonTransport`, tidak ada sambungan SMTP; isinya dicatat |
  *
- * Kirim langsung aman karena dua hal yang dijaga boot (`periksaLingkungan`):
+ * Kirim langsung dijaga TIGA hal. Dua dijaga boot (`periksaLingkungan`):
  * staging tidak bisa menarik lamaran dari kotak produksi, dan tidak bisa
- * mengirim atas nama kotak produksi — jadi yang dibalasnya hanya orang yang
- * melamar ke kotak uji.
+ * mengirim atas nama kotak produksi. Yang ketiga di sini (keputusan HRD
+ * 22 Oktober 2026, K2): tujuan di luar `tujuanUjiDiizinkan()` — domain
+ * infarm.co.id & contoh.test, plus `MAIL_UJI_IZIN_TUJUAN` — DIBUANG dari
+ * surat. Kalau `to`-nya tidak menyisakan satu pun, suratnya DITAHAN
+ * (`TAHAN_TUJUAN`) dan dicatat tidak terkirim beserta alasannya; tembusan
+ * yang diizinkan tidak menerima surat yang tujuan utamanya ditahan.
  *
  * Saat dialihkan, yang dibelokkan bukan cuma `to`: tembusan, balasan, dan
  * peserta undangan kalender ikut — aplikasi kalender mengirim jawaban
@@ -32,7 +36,8 @@ export function tujuanAsli(ke: string, tembusan?: string[]): string[] {
 
 export type SuratUji =
   | { mode: 'BIASA' }
-  | { mode: 'LANGSUNG'; tujuanAsli: string[] }
+  | { mode: 'LANGSUNG'; tujuanAsli: string[]; ke: string; tembusan: string[]; ditahan: string[] }
+  | { mode: 'TAHAN_TUJUAN'; tujuanAsli: string[]; ditahan: string[] }
   | { mode: 'TAHAN'; tujuanAsli: string[] }
   | { mode: 'ALIHKAN'; tujuanAsli: string[]; ke: string; perihal: string };
 
@@ -46,7 +51,19 @@ export function alihkanSurat(
 ): SuratUji {
   if (!lingkunganUji(e)) return { mode: 'BIASA' };
   const asli = tujuanAsli(surat.ke, surat.tembusan);
-  if (kirimLangsungUji(e)) return { mode: 'LANGSUNG', tujuanAsli: asli };
+  if (kirimLangsungUji(e)) {
+    const izin = (a: string) => tujuanUjiDiizinkan(a, e);
+    const ke = tujuanAsli(surat.ke).filter(izin);
+    const ditahan = asli.filter((a) => !izin(a));
+    if (ke.length === 0) return { mode: 'TAHAN_TUJUAN', tujuanAsli: asli, ditahan };
+    return {
+      mode: 'LANGSUNG',
+      tujuanAsli: asli,
+      ke: ke.join(', '),
+      tembusan: (surat.tembusan ?? []).filter(izin),
+      ditahan,
+    };
+  }
   const alihan = alamatAlihan(e);
   if (!alihan) return { mode: 'TAHAN', tujuanAsli: asli };
   return {
@@ -58,11 +75,13 @@ export function alihkanSurat(
 }
 
 /**
- * Peserta undangan kalender. Kirim langsung: apa adanya. Selebihnya di
- * lingkungan uji: alamat alihan saja, atau kosong — tidak pernah alamat asli.
+ * Peserta undangan kalender. Kirim langsung: hanya yang diizinkan (K2).
+ * Selebihnya di lingkungan uji: alamat alihan saja, atau kosong — tidak pernah
+ * alamat asli.
  */
 export function pesertaKalender<T extends { email: string }>(peserta: T[], e: Env = process.env): { email: string }[] {
-  if (!lingkunganUji(e) || kirimLangsungUji(e)) return peserta;
+  if (!lingkunganUji(e)) return peserta;
+  if (kirimLangsungUji(e)) return peserta.filter((p) => tujuanUjiDiizinkan(p.email, e));
   const alihan = alamatAlihan(e);
   return alihan ? [{ email: alihan }] : [];
 }

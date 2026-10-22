@@ -13,7 +13,15 @@
  *  - **Produksi tidak tersentuh sama sekali** oleh seluruh aturan ini.
  */
 
-import { PRODUKSI_REF, imapUjiDiizinkan, kirimLangsungUji, lingkunganUji, periksaLingkungan, refSupabase } from '../src/lib/lingkungan';
+import {
+  PRODUKSI_REF,
+  imapUjiDiizinkan,
+  kirimLangsungUji,
+  lingkunganUji,
+  periksaLingkungan,
+  refSupabase,
+  tujuanUjiDiizinkan,
+} from '../src/lib/lingkungan';
 import { alihkanSurat, pesertaKalender, tujuanAsli } from '../src/lib/surat-uji';
 
 let lolos = 0;
@@ -124,17 +132,65 @@ sama(
   2,
 );
 sama('produksi memakai kotak produksi → tidak ditolak', periksaLingkungan({ IMAP_USER: 'hrd@infarm.co.id', SMTP_USER: 'hrd@infarm.co.id' }), []);
+const L = { ...B, MAIL_UJI_KIRIM_LANGSUNG: 'true' };
 sama(
-  'MAIL_UJI_KIRIM_LANGSUNG=true → surat ke tujuan aslinya',
-  alihkanSurat(surat, { ...B, MAIL_UJI_KIRIM_LANGSUNG: 'true' }),
-  { mode: 'LANGSUNG', tujuanAsli: ['pelamar@gmail.com', 'user@infarm.co.id'] },
+  'MAIL_UJI_KIRIM_LANGSUNG=true, tujuan di DAFTAR IZIN → dikirim ke tujuan aslinya',
+  alihkanSurat({ ke: 'penguji@contoh.test', tembusan: ['user@infarm.co.id'], perihal: 'Undangan' }, L),
+  {
+    mode: 'LANGSUNG',
+    tujuanAsli: ['penguji@contoh.test', 'user@infarm.co.id'],
+    ke: 'penguji@contoh.test',
+    tembusan: ['user@infarm.co.id'],
+    ditahan: [],
+  },
 );
+
+console.log('\nDaftar tujuan yang diizinkan untuk kirim langsung (K2, 22 Oktober 2026)');
+sama('domain infarm.co.id → diizinkan', tujuanUjiDiizinkan('Siapa@Infarm.co.id', L), true);
+sama('domain contoh.test → diizinkan', tujuanUjiDiizinkan('kandidat.1@contoh.test', L), true);
+sama('bentuk "Nama <alamat>" dibaca alamatnya', tujuanUjiDiizinkan('Penguji <penguji@contoh.test>', L), true);
+sama('SUBDOMAIN tidak ikut', tujuanUjiDiizinkan('x@mail.infarm.co.id', L), false);
+sama('akhiran mirip tidak ikut', tujuanUjiDiizinkan('x@bukaninfarm.co.id', L), false);
+sama('gmail tanpa daftar → ditolak', tujuanUjiDiizinkan('pelamar@gmail.com', L), false);
+sama(
+  'gmail di MAIL_UJI_IZIN_TUJUAN → diizinkan',
+  tujuanUjiDiizinkan('Penguji.Pribadi@gmail.com', { ...L, MAIL_UJI_IZIN_TUJUAN: 'a@b.co, penguji.pribadi@gmail.com' }),
+  true,
+);
+sama('tujuan utama di luar daftar → DITAHAN seluruhnya (tembusan tidak menerima)', alihkanSurat(surat, L), {
+  mode: 'TAHAN_TUJUAN',
+  tujuanAsli: ['pelamar@gmail.com', 'user@infarm.co.id'],
+  ditahan: ['pelamar@gmail.com'],
+});
+sama(
+  'tembusan di luar daftar → dibuang, tujuan utama tetap',
+  alihkanSurat({ ke: 'user@infarm.co.id', tembusan: ['luar@gmail.com', 'b@contoh.test'], perihal: 'x' }, L),
+  {
+    mode: 'LANGSUNG',
+    tujuanAsli: ['user@infarm.co.id', 'luar@gmail.com', 'b@contoh.test'],
+    ke: 'user@infarm.co.id',
+    tembusan: ['b@contoh.test'],
+    ditahan: ['luar@gmail.com'],
+  },
+);
+sama(
+  'to berkoma campuran → hanya yang diizinkan',
+  (alihkanSurat({ ke: 'a@infarm.co.id, b@gmail.com', perihal: 'x' }, L) as { ke?: string }).ke,
+  'a@infarm.co.id',
+);
+sama(
+  'MAIL_UJI_IZIN_TUJUAN berisi bukan alamat → boot ditolak',
+  periksaLingkungan({ ...B, MAIL_UJI_IZIN_TUJUAN: 'penguji@gmail.com, bukan-alamat' }).length,
+  1,
+);
+sama('MAIL_UJI_IZIN_TUJUAN sah → boleh start', periksaLingkungan({ ...B, MAIL_UJI_IZIN_TUJUAN: 'a@gmail.com,b@yahoo.com' }), []);
+sama('daftar izin tidak berlaku di produksi (BIASA)', alihkanSurat(surat, { MAIL_UJI_KIRIM_LANGSUNG: 'true' }).mode, 'BIASA');
 sama('…tanpa saklar → tetap DITAHAN', alihkanSurat(surat, B).mode, 'TAHAN');
 sama('saklar bukan "true" persis → tetap DITAHAN', alihkanSurat(surat, { ...B, MAIL_UJI_KIRIM_LANGSUNG: 'ya' }).mode, 'TAHAN');
 sama('saklar di produksi tidak berarti apa-apa', kirimLangsungUji({ MAIL_UJI_KIRIM_LANGSUNG: 'true' }), false);
 sama(
-  'kirim langsung → peserta kalender apa adanya',
-  pesertaKalender(peserta, { ...B, MAIL_UJI_KIRIM_LANGSUNG: 'true' }),
+  'kirim langsung → peserta kalender yang diizinkan saja',
+  pesertaKalender([...peserta, { email: 'tamu@gmail.com' }], { ...B, MAIL_UJI_KIRIM_LANGSUNG: 'true' }),
   peserta,
 );
 
