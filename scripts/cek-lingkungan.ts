@@ -16,6 +16,7 @@
 import {
   PRODUKSI_REF,
   imapUjiDiizinkan,
+  keteranganLencanaUji,
   kirimLangsungUji,
   lingkunganUji,
   periksaLingkungan,
@@ -193,6 +194,29 @@ sama(
   pesertaKalender([...peserta, { email: 'tamu@gmail.com' }], { ...B, MAIL_UJI_KIRIM_LANGSUNG: 'true' }),
   peserta,
 );
+
+console.log('\nKeterangan lencana STAGING mengikuti mode surat (22 Oktober 2026)');
+sama(
+  'kirim langsung + SMTP → menyebut pengirim, domain izin, & jumlah alamat',
+  keteranganLencanaUji({ ...B, MAIL_UJI_KIRIM_LANGSUNG: 'true', MAIL_UJI_IZIN_TUJUAN: 'a@gmail.com' }, true),
+  'Lingkungan uji — surat dikirim langsung dari dataanalyst@infarm.co.id, hanya ke infarm.co.id, contoh.test, dan 1 alamat di MAIL_UJI_IZIN_TUJUAN; tujuan lain ditahan.',
+);
+sama(
+  'kirim langsung tanpa daftar alamat → tanpa "dan N alamat"',
+  keteranganLencanaUji({ ...B, MAIL_UJI_KIRIM_LANGSUNG: 'true' }, true).includes('MAIL_UJI_IZIN_TUJUAN'),
+  false,
+);
+sama(
+  'dialihkan + SMTP → menyebut alamat alihan',
+  keteranganLencanaUji({ APP_LINGKUNGAN: 'staging', MAIL_ALIHKAN_KE: 'uji@infarm.co.id' }, true),
+  'Lingkungan uji — semua surat dialihkan ke uji@infarm.co.id.',
+);
+sama(
+  'SMTP tidak ada → ditahan, walau saklar menyala',
+  keteranganLencanaUji({ ...B, MAIL_UJI_KIRIM_LANGSUNG: 'true' }, false),
+  'Lingkungan uji — surat ditahan, tidak ada yang terkirim.',
+);
+sama('tanpa saklar & tanpa alihan → ditahan', keteranganLencanaUji(B, true), 'Lingkungan uji — surat ditahan, tidak ada yang terkirim.');
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

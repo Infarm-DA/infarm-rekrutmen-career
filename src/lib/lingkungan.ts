@@ -133,6 +133,27 @@ function alamatSaja(tujuan: string): string {
   return (m ? m[1] : tujuan).trim().toLowerCase();
 }
 
+/**
+ * Keterangan lencana STAGING di bilah atas, mengikuti mode surat yang SEDANG
+ * menyala (22 Oktober 2026, temuan uji F1/F2 — sebelumnya selalu berbunyi
+ * "dialihkan" walau kirim langsung menyala). Urutannya sama dengan
+ * `alihkanSurat()` + `suratDitahan()`: tanpa SMTP sungguhan apa pun = ditahan.
+ * Alamat di daftar izin tidak ditampilkan, hanya jumlahnya.
+ */
+export function keteranganLencanaUji(e: Env, smtpAda: boolean): string {
+  if (smtpAda && kirimLangsungUji(e)) {
+    const dari = e.SMTP_FROM_EMAIL?.trim() || 'kotak uji';
+    const n = alamatIzinUji(e).length;
+    return (
+      `Lingkungan uji — surat dikirim langsung dari ${dari}, hanya ke ${IZIN_DOMAIN_UJI.join(', ')}` +
+      `${n > 0 ? `, dan ${n} alamat di MAIL_UJI_IZIN_TUJUAN` : ''}; tujuan lain ditahan.`
+    );
+  }
+  const alihan = alamatAlihan(e);
+  if (smtpAda && alihan) return `Lingkungan uji — semua surat dialihkan ke ${alihan}.`;
+  return 'Lingkungan uji — surat ditahan, tidak ada yang terkirim.';
+}
+
 export function tujuanUjiDiizinkan(tujuan: string, e: Env = process.env): boolean {
   const alamat = alamatSaja(tujuan);
   if (!POLA_SATU_ALAMAT.test(alamat)) return false;

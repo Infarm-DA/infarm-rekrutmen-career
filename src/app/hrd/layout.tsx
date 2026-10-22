@@ -6,7 +6,7 @@ import { prisma } from '@/lib/prisma';
 import { hitungMenungguTinjauan } from '@/lib/screening-link';
 import { roleLabel } from '@/lib/labels';
 import { suratDitahan } from '@/lib/env';
-import { lingkunganUji } from '@/lib/lingkungan';
+import { keteranganLencanaUji, lingkunganUji } from '@/lib/lingkungan';
 import Nav, { type NavItem } from './Nav';
 import { JamSekarang } from './_ui/JamSekarang';
 import { MenuPengguna } from './_ui/MenuPengguna';
@@ -154,7 +154,8 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
           {lingkunganUji() && (
             <span
               className="shrink-0 rounded-full bg-amber-100 px-2.5 py-0.5 text-label font-bold uppercase tracking-label text-amber-800"
-              title={suratDitahan() ? 'Lingkungan uji — surat ditahan, tidak ada yang berangkat.' : 'Lingkungan uji — surat dialihkan ke satu alamat uji.'}
+              // Mengikuti mode surat yang SEDANG menyala (22 Oktober 2026).
+              title={keteranganLencanaUji(process.env, !suratDitahan())}
             >
               Staging
             </span>
