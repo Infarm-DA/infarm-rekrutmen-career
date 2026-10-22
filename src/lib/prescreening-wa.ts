@@ -19,6 +19,7 @@
 import {
   HasilTinjauanScreening,
   JenisKiriman,
+  Prisma,
   JenisTautan,
   SaluranKiriman,
   SikapSow,
@@ -187,6 +188,9 @@ export async function catatWaDibuka(a: { lamaranId: string; tujuan: string; judu
   if (!l) throw new PrescreeningWaError('Lamaran tidak ditemukan.', 404);
   const pada = new Date();
   await prisma.$transaction(async (tx) => {
+    // Kunci yang sama dengan `catatKeputusanWa()`: dua "Buka WhatsApp"
+    // berbarengan tidak membuat dua baris terbuka.
+    await kunciLamaran(tx, l.id);
     await tx.kirimanKandidat.create({
       data: {
         applicationId: l.id,
@@ -207,6 +211,18 @@ export async function catatWaDibuka(a: { lamaranId: string; tujuan: string; judu
     if (!terbuka) await tx.screeningSubmission.create({ data: barisBaru(l, a.olehId, pada) });
   });
   return pada;
+}
+
+/**
+ * Mengunci baris lamaran sampai transaksinya selesai (22 Oktober 2026, temuan
+ * audit 6 / N5). Pemeriksaan "sudah ada keputusan?" lalu penulisannya baru
+ * aman kalau tidak ada transaksi lain untuk lamaran yang SAMA di antaranya —
+ * tanpa kunci, dua HRD yang menekan "Lanjut" dan "Cadangan" berbarengan
+ * sama-sama lolos pemeriksaan, lalu yang terakhir menimpa diam-diam (atau
+ * membuat dua baris keputusan).
+ */
+async function kunciLamaran(tx: Prisma.TransactionClient, lamaranId: string) {
+  await tx.$queryRaw`SELECT id FROM applications WHERE id = ${lamaranId} FOR UPDATE`;
 }
 
 function barisBaru(
@@ -273,16 +289,50 @@ export async function catatKeputusanWa(a: {
     reviewedAt: sekarang,
     reviewedById: a.olehId,
   };
-  const terbuka = await prisma.screeningSubmission.findFirst({
-    where: { applicationId: l.id, jenis: JenisTautan.PRESCREENING_WA, hasilTinjauan: null },
-    orderBy: { createdAt: 'desc' },
-    select: { id: true },
+  /**
+   * Pemeriksaan ulang + penulisan di DALAM kunci (22 Oktober 2026, temuan
+   * audit 6 / N5). Pemeriksaan tab di atas dibaca sebelum kunci, jadi dua HRD
+   * yang menekan bersamaan sama-sama lolos di sana; di sini yang kedua
+   * menemukan keputusan yang pertama dan ditolak 409 — sebelum surat
+   * penolakan apa pun berangkat (route memanggil fungsi ini lebih dulu).
+   *
+   * "Batalkan cadangan" tetap bisa: ia mengosongkan `hasilTinjauan` baris yang
+   * sama, jadi baris terbarunya terbaca terbuka lagi.
+   */
+  await prisma.$transaction(async (tx) => {
+    await kunciLamaran(tx, l.id);
+    const terbaru = await tx.screeningSubmission.findFirst({
+      where: { applicationId: l.id, jenis: { in: [JenisTautan.PRESCREENING, JenisTautan.PRESCREENING_WA] } },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, jenis: true, hasilTinjauan: true, reviewedAt: true, reviewedById: true },
+    });
+    if (terbaru && terbaru.jenis !== JenisTautan.PRESCREENING_WA) {
+      throw new PrescreeningWaError(
+        'Kandidat ini memegang tautan prescreening aplikasi — putuskan lewat "Tinjau jawaban".',
+      );
+    }
+    if (terbaru && terbaru.hasilTinjauan !== null) {
+      const oleh = terbaru.reviewedById
+        ? await tx.hrdUser.findUnique({ where: { id: terbaru.reviewedById }, select: { name: true } })
+        : null;
+      const pukul = terbaru.reviewedAt
+        ? ` pukul ${terbaru.reviewedAt.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' })} WIB`
+        : '';
+      throw new PrescreeningWaError(
+        `Keputusan prescreening kandidat ini sudah dicatat${oleh ? ` oleh ${oleh.name}` : ''}${pukul}. ` +
+          'Muat ulang halaman — keputusan itu tidak ditimpa.',
+      );
+    }
+    if (terbaru) {
+      const { count } = await tx.screeningSubmission.updateMany({
+        where: { id: terbaru.id, hasilTinjauan: null },
+        data: keputusan,
+      });
+      if (count === 0) throw new PrescreeningWaError('Keputusan prescreening kandidat ini sudah dicatat. Muat ulang halaman.');
+    } else {
+      await tx.screeningSubmission.create({ data: { ...barisBaru(l, a.olehId, sekarang), ...keputusan } });
+    }
   });
-  if (terbuka) {
-    await prisma.screeningSubmission.update({ where: { id: terbuka.id }, data: keputusan });
-  } else {
-    await prisma.screeningSubmission.create({ data: { ...barisBaru(l, a.olehId, sekarang), ...keputusan } });
-  }
 }
 
 /**

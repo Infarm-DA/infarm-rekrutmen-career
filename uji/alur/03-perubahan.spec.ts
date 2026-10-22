@@ -29,22 +29,12 @@ import {
   tautanTerakhir,
   temuanDiketahui,
   tokenDari,
+  waDibuka,
   type Hrd,
   type KandidatUji,
   TEMPLATE_WA_UJI,
 } from '../bantu/uji';
 import { naskahBawaan } from '../../src/lib/template-kiriman';
-
-async function waDibuka(admin: Hrd, k: KandidatUji) {
-  const r = await kirim<{ wa: { kirimanId: string } }>(admin.api, '/api/hrd/kiriman', {
-    action: 'KIRIM',
-    jenis: 'PRESCREENING_WA',
-    lamaranId: k.id,
-    saluran: 'WHATSAPP',
-    isi: TEMPLATE_WA_UJI,
-  });
-  await kirim(admin.api, '/api/hrd/kiriman', { action: 'DIBUKA_WA', kirimanId: r.wa.kirimanId });
-}
 
 async function lepasPrescreening(admin: Hrd, positionId: string) {
   await kirim(admin.api, '/api/hrd/kiriman', { action: 'HAPUS_TEMPLATE', jenis: 'PRESCREENING_WA', positionId });

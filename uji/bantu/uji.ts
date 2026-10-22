@@ -95,8 +95,26 @@ export const aksiLamaran = (api: APIRequestContext, id: string, badan: Record<st
   kirim(api, `/api/hrd/lamaran/${id}`, badan, harap);
 export const aksiSesi = (api: APIRequestContext, id: string, badan: Record<string, unknown>, harap = 200) =>
   kirim(api, `/api/hrd/sessions/${id}`, badan, harap);
-export const aksiLowongan = (api: APIRequestContext, id: string, badan: Record<string, unknown>, harap = 200) =>
-  kirim(api, `/api/hrd/lowongan/${id}`, badan, harap);
+/**
+ * RINCI/PAKET/SCREENING wajib membawa `diubahPada` (penjaga dua HRD, 22 Oktober
+ * 2026). Kalau badan tidak menyebutnya, dibaca dari database — sama dengan yang
+ * dibaca halaman Rincian saat dibuka. Sebut `diubahPada` sendiri (termasuk
+ * `null`) untuk menguji penjaganya.
+ */
+const DIJAGA_DUA_HRD = new Set(['RINCI', 'PAKET', 'SCREENING']);
+export async function diubahPadaLowongan(id: string): Promise<string> {
+  const p = await prisma.position.findUniqueOrThrow({ where: { id }, select: { updatedAt: true } });
+  return p.updatedAt.toISOString();
+}
+export const aksiLowongan = async (api: APIRequestContext, id: string, badan: Record<string, unknown>, harap = 200) =>
+  kirim(
+    api,
+    `/api/hrd/lowongan/${id}`,
+    DIJAGA_DUA_HRD.has(String(badan.action)) && !('diubahPada' in badan)
+      ? { ...badan, diubahPada: await diubahPadaLowongan(id) }
+      : badan,
+    harap,
+  );
 
 /** Catatan "temuan diketahui" — dibaca laporan `uji:alur`, ditandai kuning. */
 export function temuanDiketahui(kode: string, keterangan: string) {
@@ -192,6 +210,18 @@ export async function buatKandidat(hrd: Hrd, positionId: string, label: string):
 
 export async function lolosCv(hrd: Hrd, k: KandidatUji) {
   await aksiLamaran(hrd.api, k.id, { action: 'LOLOS_CV', positionId: k.positionId });
+}
+
+/** Prescreening WhatsApp: masuk antrean lalu "Buka WhatsApp" — jalur jendela kirim. */
+export async function waDibuka(hrd: Hrd, k: KandidatUji) {
+  const r = await kirim<{ wa: { kirimanId: string } }>(hrd.api, '/api/hrd/kiriman', {
+    action: 'KIRIM',
+    jenis: 'PRESCREENING_WA',
+    lamaranId: k.id,
+    saluran: 'WHATSAPP',
+    isi: TEMPLATE_WA_UJI,
+  });
+  await kirim(hrd.api, '/api/hrd/kiriman', { action: 'DIBUKA_WA', kirimanId: r.wa.kirimanId });
 }
 
 export async function tabDari(id: string): Promise<{ tab: TabLamaran; keadaan: string }> {

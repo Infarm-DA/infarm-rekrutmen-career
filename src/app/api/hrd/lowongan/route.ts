@@ -75,8 +75,8 @@ export async function POST(req: Request) {
   const posisi = await prisma.position.create({
     data: { name: nama, slug, jabatan, posisi: posisiBersih },
     // Sempit dengan sengaja: baris penuh membawa seluruh kolom ke browser,
-    // termasuk anggaran gaji (Tahap H2). Layar cuma membaca id-nya.
-    select: { id: true, name: true },
+    // termasuk anggaran gaji (Tahap H2). Layar membaca id-nya, dan `updatedAt` untuk penjaga dua HRD langkah RINCI.
+    select: { id: true, name: true, updatedAt: true },
   });
   return NextResponse.json({ ok: true, posisi });
 }

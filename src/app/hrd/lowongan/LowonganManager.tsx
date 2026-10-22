@@ -275,8 +275,11 @@ export default function LowonganManager({
     // Route pembuatan mengembalikan `{ ok, posisi }`. Dibaca dengan hati-hati,
     // bukan diasumsikan: kalau bentuknya berubah suatu hari, yang terjadi cukup
     // "rinciannya belum tersimpan" — bukan halaman yang gagal.
-    const dibuat = out.posisi as { id?: string } | undefined;
+    const dibuat = out.posisi as { id?: string; updatedAt?: string } | undefined;
     const id = typeof dibuat?.id === 'string' ? dibuat.id : null;
+    // Penjaga dua HRD wajib untuk RINCI (22 Oktober 2026) — baris yang barusan
+    // dibuat membawa `updated_at`-nya sendiri.
+    const diubahPada = typeof dibuat?.updatedAt === 'string' ? dibuat.updatedAt : null;
     const adaRincian =
       form.openAt !== '' ||
       form.closeAt !== '' ||
@@ -292,6 +295,7 @@ export default function LowonganManager({
           method: 'POST',
           body: JSON.stringify({
             action: 'RINCI',
+            diubahPada,
             jabatan: form.jabatan.trim(),
             posisi: form.posisi.trim(),
             openAt: form.openAt || null,

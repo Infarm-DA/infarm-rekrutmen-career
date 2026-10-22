@@ -1,7 +1,23 @@
 /**
  * Izin (audit izin di peta-dampak), peringatan dua HRD, dan pengaman surat.
  */
-import { test, expect, prisma, aksiLamaran, buatKandidat, buatLowonganUji, ditolak, lowonganContoh, suratTertahan, suratUntuk, BASE } from '../bantu/uji';
+import {
+  test,
+  expect,
+  prisma,
+  aksiLamaran,
+  buatKandidat,
+  buatLowonganUji,
+  diubahPadaLowongan,
+  ditolak,
+  kirim,
+  lolosCv,
+  lowonganContoh,
+  suratTertahan,
+  suratUntuk,
+  waDibuka,
+  BASE,
+} from '../bantu/uji';
 import { AKUN_UJI } from '../../scripts/_staging';
 
 test.describe('8. Izin — HRD biasa tidak bisa memanggil aksi admin lewat API', () => {
@@ -69,6 +85,82 @@ test.describe('9. Dua HRD menyunting lowongan yang sama', () => {
 
     const p = await prisma.position.findUniqueOrThrow({ where: { id: L.id }, select: { kuota: true } });
     expect(p.kuota, 'simpanan pertama tidak tertimpa').toBe(3);
+  });
+
+  // 22 Oktober 2026 (temuan audit 6 / P17): penjaganya atomik dan wajib.
+  test('simpanan BERBARENGAN — tepat satu lolos; tanpa diubahPada ditolak', async ({ admin, hrd1, hrd2 }) => {
+    const L = await buatLowonganUji(admin, { nama: 'Dua HRD Serentak', tes: ['PAPI'] });
+    const url = `/api/hrd/lowongan/${L.id}`;
+    const dasar = { action: 'RINCI', jabatan: 'Staff', posisi: L.posisi, openAt: null, closeAt: null };
+
+    await ditolak(hrd1.api, url, { ...dasar, kuota: 2, diubahPada: null }, [400]);
+
+    const diubahPada = await diubahPadaLowongan(L.id);
+    const [a, b] = await Promise.all([
+      hrd1.api.post(url, { data: { ...dasar, kuota: 3, diubahPada } }),
+      hrd2.api.post(url, { data: { ...dasar, kuota: 5, diubahPada } }),
+    ]);
+    expect([a.status(), b.status()].sort(), 'satu 200, satu 409').toEqual([200, 409]);
+    const menang = a.status() === 200 ? 3 : 5;
+    const p = await prisma.position.findUniqueOrThrow({ where: { id: L.id }, select: { kuota: true } });
+    expect(p.kuota, 'yang tersimpan milik simpanan yang lolos').toBe(menang);
+  });
+});
+
+test.describe('9b. Dua HRD mencatat keputusan prescreening WhatsApp', () => {
+  // 22 Oktober 2026 (temuan audit 6 / N5): keputusan kedua ditolak 409, dan
+  // yang kalah tidak mengirim surat penolakan.
+  test('Lanjut vs Tidak lolos berbarengan — tepat satu tercatat', async ({ admin, hrd1, hrd2 }) => {
+    const L = await buatLowonganUji(admin, { nama: 'Dua HRD WA', tes: ['PAPI'], prescreening: true, templateWa: true });
+    const k = await buatKandidat(admin, L.id, 'Dua HRD WA');
+    await lolosCv(admin, k);
+    await waDibuka(admin, k);
+
+    const url = `/api/hrd/lamaran/${k.id}`;
+    const [lanjut, tolak] = await Promise.all([
+      hrd1.api.post(url, { data: { action: 'CATAT_PRESCREENING_WA', hasil: 'LANJUT' } }),
+      hrd2.api.post(url, { data: { action: 'TOLAK_PRESCREENING_WA', note: 'Uji dua HRD — tidak sesuai', kabar: 'EMAIL' } }),
+    ]);
+    expect([lanjut.status(), tolak.status()].sort(), 'satu 200, satu 409').toEqual([200, 409]);
+
+    const baris = await prisma.screeningSubmission.findMany({
+      where: { applicationId: k.id, jenis: 'PRESCREENING_WA' },
+      select: { hasilTinjauan: true },
+    });
+    expect(baris.length, 'satu baris keputusan').toBe(1);
+    const tolakMenang = tolak.status() === 200;
+    expect(baris[0].hasilTinjauan).toBe(tolakMenang ? 'TIDAK_LOLOS' : 'LANJUT');
+    expect(suratUntuk(k.email).length, 'surat penolakan hanya kalau Tidak lolos yang tercatat').toBe(tolakMenang ? 1 : 0);
+
+    // Keputusan berikutnya (berurutan) juga ditolak — tidak menimpa.
+    await ditolak(hrd1.api, url, { action: 'CATAT_PRESCREENING_WA', hasil: 'CADANGAN' }, [409]);
+  });
+
+  test('peringatan "sedang dibuka HRD lain" di pop-up Catat keputusan', async ({ admin, hrd1, hrd2 }) => {
+    const L = await buatLowonganUji(admin, { nama: 'Peringatan Dua HRD', tes: ['PAPI'], prescreening: true, templateWa: true });
+    const k = await buatKandidat(admin, L.id, 'Peringatan Dua HRD');
+    await lolosCv(admin, k);
+    await waDibuka(admin, k);
+
+    const buka = await kirim<{ lain: unknown[] }>(hrd1.api, '/api/hrd/jendela-dibuka', {
+      aksi: 'BUKA',
+      lamaranIds: [k.id],
+      jendela: 'CATAT_KEPUTUSAN',
+    });
+    expect(buka.lain.length, 'belum ada HRD lain').toBe(0);
+    const kedua = await kirim<{ lain: { nama?: string }[] }>(hrd2.api, '/api/hrd/jendela-dibuka', {
+      aksi: 'BUKA',
+      lamaranIds: [k.id],
+      jendela: 'CATAT_KEPUTUSAN',
+    });
+    expect(kedua.lain.length, 'hrd1 terbaca sedang membuka').toBeGreaterThan(0);
+
+    // Layar: hrd2 membuka pop-up yang sama dan melihat peringatannya.
+    await hrd2.page.goto(`${BASE}/hrd/lamaran?tab=LOLOS_CV&posisi=${L.id}`);
+    await hrd2.page.getByRole('button', { name: 'Catat keputusan' }).first().click();
+    await expect(hrd2.page.getByText(/Sedang dibuka HRD lain/i)).toBeVisible();
+
+    await kirim(hrd1.api, '/api/hrd/jendela-dibuka', { aksi: 'TUTUP', lamaranIds: [k.id], jendela: 'CATAT_KEPUTUSAN' });
   });
 });
 

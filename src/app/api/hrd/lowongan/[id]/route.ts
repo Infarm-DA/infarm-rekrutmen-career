@@ -193,6 +193,45 @@ async function sentuhLowongan(id: string) {
   await prisma.position.update({ where: { id }, data: { updatedAt: new Date() }, select: { id: true } });
 }
 
+/**
+ * Klaim ATOMIK penjaga dua HRD (22 Oktober 2026, temuan audit 6 / P17).
+ *
+ * Membandingkan `updated_at` lalu menulis dalam SATU perintah: dua simpanan yang
+ * datang berbarengan dengan `diubahPada` yang sama tidak mungkin sama-sama lolos —
+ * yang kedua menemukan `updated_at` sudah maju dan mendapat 0 baris. Pemeriksaan
+ * baca-lalu-banding sebelumnya meloloskan keduanya.
+ */
+async function klaimLowongan(id: string, diubahPada: Date): Promise<boolean> {
+  const { count } = await prisma.position.updateMany({
+    where: { id, updatedAt: diubahPada },
+    data: { updatedAt: new Date() },
+  });
+  return count === 1;
+}
+
+/** `updated_at` terkini, dikirim balik supaya langkah simpan berikutnya memakainya. */
+async function diubahPadaKini(id: string): Promise<string | null> {
+  const p = await prisma.position.findUnique({ where: { id }, select: { updatedAt: true } });
+  return p ? p.updatedAt.toISOString() : null;
+}
+
+async function tolakDiubahOrangLain(id: string) {
+  const p = await prisma.position.findUnique({ where: { id }, select: { updatedAt: true } });
+  const pukul = (p?.updatedAt ?? new Date()).toLocaleString('id-ID', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Jakarta',
+  });
+  return NextResponse.json(
+    {
+      message:
+        `Lowongan ini sudah diubah orang lain pukul ${pukul} WIB, sesudah halaman ini dibuka. ` +
+        'Muat ulang halamannya dulu supaya perubahan itu tidak tertimpa.',
+    },
+    { status: 409 },
+  );
+}
+
 /** Membuang bidang yang tidak disebut, supaya `update` tidak menyentuhnya. */
 function bidangAturUser(b: {
   ikutInterview?: boolean;
@@ -233,27 +272,24 @@ export async function POST(req: Request, { params }: { params: { id: string } })
    * lowongannya sudah disimpan orang lain, simpanan ini ditolak SEBELUM apa pun
    * ditulis — kalau tidak, paket tes yang barusan dipilih HRD lain tertimpa
    * diam-diam, dan kandidat berikutnya menerima tes yang tidak dipilih siapa pun.
+   *
+   * Sejak 22 Oktober 2026 (temuan audit 6) `diubahPada` WAJIB untuk ketiga
+   * tindakan ini — tanpa itu penjaganya diam-diam tidak berlaku — dan yang
+   * benar-benar menjaga adalah `klaimLowongan()` tepat sebelum menulis.
+   * Pembandingan di bawah cuma menolak lebih awal, sebelum isian diperiksa.
    */
   const SUNTING_PEMETAAN = body.action === 'RINCI' || body.action === 'PAKET' || body.action === 'SCREENING';
-  if (
-    SUNTING_PEMETAAN &&
-    diubahPada.success &&
-    diubahPada.data.diubahPada &&
-    new Date(diubahPada.data.diubahPada).getTime() !== posisi.updatedAt.getTime()
-  ) {
-    const pukul = posisi.updatedAt.toLocaleString('id-ID', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-      timeZone: 'Asia/Jakarta',
-    });
-    return NextResponse.json(
-      {
-        message:
-          `Lowongan ini sudah diubah orang lain pukul ${pukul} WIB, sesudah halaman ini dibuka. ` +
-          'Muat ulang halamannya dulu supaya perubahan itu tidak tertimpa.',
-      },
-      { status: 409 },
-    );
+  let jagaPada = posisi.updatedAt;
+  let diklaim = false;
+  if (SUNTING_PEMETAAN) {
+    if (!diubahPada.success || !diubahPada.data.diubahPada) {
+      return NextResponse.json(
+        { message: 'Halaman ini belum memuat keadaan lowongan terbaru. Muat ulang halamannya, lalu simpan lagi.' },
+        { status: 400 },
+      );
+    }
+    jagaPada = new Date(diubahPada.data.diubahPada);
+    if (jagaPada.getTime() !== posisi.updatedAt.getTime()) return tolakDiubahOrangLain(posisi.id);
   }
 
   try {
@@ -368,8 +404,9 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           gantiNama = { name: namaBaru, slug: slugBaru };
         }
 
-        const out = await prisma.position.update({
-          where: { id: posisi.id },
+        // Pembandingan dan penulisan SATU perintah — lihat `klaimLowongan()`.
+        const { count } = await prisma.position.updateMany({
+          where: { id: posisi.id, updatedAt: jagaPada },
           data: {
             jabatan,
             posisi: posisiBaru,
@@ -382,11 +419,13 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             ...(body.anggaranMax !== undefined ? { anggaranMax: body.anggaranMax } : {}),
             ...(gantiNama ?? {}),
           },
-          select: RINGKAS,
         });
+        if (count === 0) return tolakDiubahOrangLain(posisi.id);
+        const out = await prisma.position.findUniqueOrThrow({ where: { id: posisi.id }, select: RINGKAS });
         return NextResponse.json({
           ok: true,
           posisi: out,
+          diubahPada: await diubahPadaKini(posisi.id),
           // Layar menyebutkan penggantian namanya apa adanya. Nama yang berubah
           // sendiri tanpa dikabarkan terbaca seperti data yang rusak.
           namaLama: gantiNama ? posisi.name : null,
@@ -394,9 +433,11 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       }
 
       case 'PAKET': {
+        if (!(await klaimLowongan(posisi.id, jagaPada))) return tolakDiubahOrangLain(posisi.id);
+        diklaim = true;
         const paket = await simpanPaketLowongan(posisi.id, body.testCodes);
         await sentuhLowongan(posisi.id);
-        return NextResponse.json({ ok: true, jumlah: paket.length });
+        return NextResponse.json({ ok: true, jumlah: paket.length, diubahPada: await diubahPadaKini(posisi.id) });
       }
 
       case 'USER_TAMBAH': {
@@ -497,6 +538,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       }
 
       case 'SCREENING': {
+        if (!(await klaimLowongan(posisi.id, jagaPada))) return tolakDiubahOrangLain(posisi.id);
+        diklaim = true;
         if (body.modePrescreening) {
           await prisma.position.update({
             where: { id: posisi.id },
@@ -515,15 +558,20 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           ok: true,
           jumlahForm: hasil.formAkarIds.length,
           jumlahUjian: hasil.ujianAkarIds.length,
+          diubahPada: await diubahPadaKini(posisi.id),
         });
       }
     }
   } catch (error) {
+    // Klaimnya sudah memajukan `updated_at` walau penulisannya ditolak. Nilai
+    // barunya dikirim balik, supaya simpanan ulang orang yang SAMA tidak ditolak
+    // sebagai "diubah orang lain" atas percobaannya sendiri.
+    const tambahan = diklaim ? { diubahPada: await diubahPadaKini(posisi.id) } : {};
     if (error instanceof PosisiError || error instanceof ScreeningError || error instanceof KirimanError) {
-      return NextResponse.json({ message: error.message }, { status: 409 });
+      return NextResponse.json({ message: error.message, ...tambahan }, { status: 409 });
     }
     const pesan = error instanceof Error ? error.message : 'Tindakan gagal.';
-    return NextResponse.json({ message: pesan }, { status: 400 });
+    return NextResponse.json({ message: pesan, ...tambahan }, { status: 400 });
   }
 }
 

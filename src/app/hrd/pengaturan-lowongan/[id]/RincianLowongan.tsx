@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { namaUntukKandidat, sebutanTesHrd } from '@/lib/nama-tes';
 import { JENJANG_JABATAN, bacaAnggaran, namaLowongan } from '@/lib/lowongan';
 import { bacaTautanSow } from '@/lib/sow';
@@ -161,6 +161,13 @@ export default function RincianLowongan({
   const awal = useMemo(() => drafDari(lowongan), [kunciAwal]);
   const [draf, setDraf] = useState<Draf>(awal);
   useEffect(() => setDraf(awal), [awal]);
+  // `updated_at` yang dipegang halaman ini. Setiap langkah simpan membawanya,
+  // dan server mengembalikan nilai barunya — langkah berikutnya (dan simpanan
+  // ulang sesudah gagal) memakai yang terbaru, bukan yang dibaca saat dibuka.
+  const jaga = useRef(diubahPada);
+  useEffect(() => {
+    jaga.current = diubahPada;
+  }, [diubahPada]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [kabar, setKabar] = useState<string | null>(null);
@@ -272,8 +279,9 @@ export default function RincianLowongan({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
+      const json = (await res.json().catch(() => ({}))) as { message?: string; diubahPada?: string | null };
+      if (json.diubahPada) jaga.current = json.diubahPada;
       if (res.ok) return null;
-      const json = (await res.json().catch(() => ({}))) as { message?: string };
       return json.message ?? 'Tindakan gagal.';
     }
 
@@ -310,16 +318,14 @@ export default function RincianLowongan({
       },
     ];
 
-    // Langkah PERTAMA yang berjalan membawa `diubahPada`: kalau HRD lain sudah
-    // menyimpan lowongan ini sejak halaman dibuka, server menolaknya (409)
-    // sebelum apa pun ditulis. Langkah berikutnya tidak membawanya — langkah
-    // pertama sendiri sudah memajukan `updated_at`.
-    let pertama = true;
+    // SETIAP langkah membawa `diubahPada` (wajib sejak 22 Oktober 2026): kalau
+    // HRD lain sudah menyimpan lowongan ini sejak halaman dibuka, server
+    // menolaknya (409) sebelum apa pun ditulis. Nilainya maju per langkah —
+    // dikirim balik server, lihat `kirim()`.
     for (const l of langkahSimpan) {
       if (!l.jalan) continue;
       const body = l.body() as Record<string, unknown>;
-      const gagal = await kirim(pertama ? { ...body, diubahPada } : body);
-      pertama = false;
+      const gagal = await kirim({ ...body, diubahPada: jaga.current });
       if (gagal) {
         setBusy(false);
         setError(
