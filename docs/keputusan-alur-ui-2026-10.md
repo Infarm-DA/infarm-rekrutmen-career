@@ -333,7 +333,8 @@ Acuan tampilan: `docs/mockup/halaman-penunjang/`. Prompt pembangunannya:
 Menu bilah atas: Kandidat · Progress rekrutmen · Surat belum terkirim ·
 **Pengaturan lowongan** · **Template pesan** · **Psikotes**. "Lowongan" dan "Form
 screening" digabung jadi **Pengaturan lowongan**; "Test & norma" dan "Simulasi psikotes"
-digabung jadi **Psikotes**. Alamat lama tetap bisa dibuka (dialihkan).
+digabung jadi **Psikotes**. Alamat lama tetap bisa dibuka — dialihkan, dan sejak
+22 Okt 2026 **permanen** (308) karena isi halaman barunya sudah final.
 
 **Pengaturan lowongan** — tab Lowongan · Dokumen.
 - Lowongan: departemen (daftar dikelola HRD, bukan ketik bebas), anggaran gaji
@@ -531,10 +532,20 @@ mengubah hal yang sama bersamaan, yang menyimpan belakangan **ditolak** dengan k
 "sudah diubah orang lain … muat ulang", bukan menimpa diam-diam. Berlaku untuk paket &
 rincian lowongan, Sesuaikan tes, simpan norma, dan hitung ulang.
 
-**Database staging** (rekomendasi, belum ada): proyek Supabase terpisah dengan
-`DATABASE_URL`/`DIRECT_URL` sendiri. Migrasi, `bekukan:hasil-terkirim`, dan satu kali
-hitung ulang rentang dijalankan di staging lebih dulu, lalu halaman user & halaman hasil
-diperiksa, baru di produksi. Proyeknya dibuat pemegang akun Supabase.
+*Keadaan 22 Okt 2026:* penolakannya sudah berjalan (Rincian lowongan membawa waktu
+"diubah pada"; Sesuaikan tes memakai sidik link; norma & hitung ulang memakai versi
+berlaku dan satu jalan terbuka per tes). Ditambah H7c: **enam pop-up tindakan**
+(Kirim, Catat keputusan, Tinjau hasil, Tinjau jawaban, Tidak lolos, Sesuaikan tes)
+menampilkan "sedang dibuka {nama} sejak {jam}" kalau HRD lain membuka kandidat yang
+sama dalam 10 menit terakhir — peringatan, bukan kunci. Yang masih terbuka: dua
+simpanan Rincian lowongan yang tiba **nyaris bersamaan** (P17 di `docs/peta-dampak.md`).
+
+**Database staging** — **sudah ada** (21 Okt 2026, H7b): proyek Supabase terpisah,
+`.env.staging`, `npm run staging:migrasi`, `npm run seed:staging`, dan `npm run uji:alur`
+(Playwright, skenario ujung ke ujung). Aplikasi dan skripnya **menolak** berjalan kalau
+alamat databasenya produksi, dan surat di staging ditahan atau dialihkan ke satu alamat
+uji. Migrasi, `bekukan:hasil-terkirim`, dan hitung ulang rentang dijalankan di staging
+lebih dulu, lalu halaman user & halaman hasil diperiksa, baru di produksi.
 
 ## 10. Keputusan lama yang dibatalkan
 
@@ -559,3 +570,4 @@ diperiksa, baru di produksi. Proyeknya dibuat pemegang akun Supabase.
 | Sore 20 Okt: `{{pertanyaan}}` wajib; template prescreening umum + per lowongan | Malam 20 Okt: `{{pertanyaan}}` opsional (copas atau per poin); per lowongan saja, tanpa template = tanpa prescreening |
 | Malam 20 Okt (Revisi A): mode WA tanpa template = tanpa prescreening, walau form dipasang | **H7b (21 Okt 2026)**: form ATAU template = memakai; form tanpa template → tertahan di Lolos CV berlencana (bagian 4.3, 9b) |
 | Menu Lowongan, Form screening, Test & norma, Simulasi psikotes | Pengaturan lowongan, Template pesan, Psikotes |
+| H1 20 Okt 2026: alamat lama dialihkan **sementara** (307) | **Permanen** (308) sejak 22 Okt 2026 — isi halaman barunya sudah final |

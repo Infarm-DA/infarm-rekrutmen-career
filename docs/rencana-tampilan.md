@@ -8,6 +8,12 @@ menambah fitur, mengubah aturan, mengganti alur — bukan di sini; tempatnya
 dikerjakan kapan saja dan mudah ditarik kembali, sedangkan perubahan aturan
 tidak.
 
+> **Catatan 22 Oktober 2026:** alamat di judul tahap (`/hrd/screening`,
+> `/hrd/lowongan`, `/hrd/tes`) adalah alamat saat dokumen ini disusun. Sekarang
+> dua yang pertama ada di Pengaturan lowongan (`?tab=dokumen` /
+> `?tab=lowongan`), Test & norma di Psikotes (`?tab=tes`), dan alamat lamanya
+> dialihkan permanen (308).
+
 > **Catatan 15 Oktober 2026:** angka "lima belas tab" di bawah adalah keadaan
 > saat dokumen ini disusun. Sejak 29 Agustus 2026 tab Progress rekrutmen
 > tinggal **sebelas** — delapan berjajar, tiga tertutup di belakang satu tombol

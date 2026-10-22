@@ -3,6 +3,14 @@
 Panduan memakai layarnya, urut dari nol sampai hasil psikotes selesai dibaca.
 Untuk **HRD**, bukan pengembang.
 
+> **Nama menu berubah sejak Oktober 2026** dan panduan ini belum ditulis ulang
+> mengikutinya: **Test & norma** dan **Simulasi psikotes** → menu **Psikotes**
+> (tab Tes · Video instruksi · Simulasi); **Lowongan** dan **Dokumen & Form** →
+> **Pengaturan lowongan** (tab Lowongan · Dokumen, plus halaman Rincian tiap
+> lowongan); **Template WhatsApp** → menu **Template pesan**. Bookmark lama
+> tetap terbuka dan dialihkan. Perubahan sejak aplikasi dipakai:
+> `perubahan-untuk-hrd-2026-10.md`.
+
 > **Mode pencatatan sejak 22 September 2026.** Selama paket hosting masih
 > gratis, psikotes lewat aplikasi **ditahan** atas keputusan HRD. Jalur yang
 > dipakai sekarang: **Lolos CV → Jadwalkan interview** (tanpa psikotes),

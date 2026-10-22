@@ -241,7 +241,7 @@ Karena itu tiga hal harus benar sejak hari pertama:
 Ini jawaban langsung atas pertanyaan HRD: *bagaimana kalau lowongan A mengikuti
 tes a, b, c dan form a, b, c?*
 
-Halaman lowongan yang sudah ada (`/hrd/lowongan`) sudah menyimpan jenjang
+Halaman lowongan yang sudah ada (`/hrd/lowongan`, sejak Oktober 2026 Pengaturan lowongan → Lowongan) sudah menyimpan jenjang
 jabatan, posisi, kebutuhan, tanggal buka–tutup, dan **paket tes**
 (`position_tests`). Yang ditambahkan hanya dua baris lagi pada bentuk yang sama:
 

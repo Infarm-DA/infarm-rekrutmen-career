@@ -1,11 +1,27 @@
-# Peta dampak — Tahap H7a (laporan, 21 Oktober 2026)
+# Peta dampak — Tahap H7 (H7a laporan 21 Oktober 2026; diperbarui sampai H7e, 22 Oktober 2026)
 
-> **Status: LAPORAN TEMUAN, belum ada yang diperbaiki.** Disusun di cabang
-> `h7a-laporan` sehari sebelum launch, saat database Supabase tidak terjangkau.
-> Setiap baris berstatus **TIDAK dijaga** atau **hanya layar** adalah temuan
-> terbuka — penjaganya menyusul setelah launch (butir 3, 6, 7, 8 rencana H7
-> juga menyusul). Semua klaim di sini dibaca dari KODE, dengan `berkas:baris`
-> pada saat penulisan; nomor baris akan bergeser.
+> **Keadaan sekarang (22 Oktober 2026).** Berangkat sebagai laporan temuan H7a
+> (cabang `h7a-laporan`, sehari sebelum launch, tanpa database). H7b, H7c, H7d,
+> dan H7e menutup sebagian besarnya; barisnya bertanda **selesai (H7x)** di
+> bawah. Seluruh aturan sementara HRD (1–8) sudah dicabut.
+>
+> **Yang MASIH terbuka** — semuanya tercatat di tabelnya masing-masing:
+>
+> | Kode | Ringkas | Berat |
+> |---|---|---|
+> | **P2** | Kandidat yang sudah dikirimi prescreening WA, lowongannya dipindah ke mode aplikasi → bisa dikirimi tautan `/s/` lagi | sedang — dikunci uji alur sebagai TEMUAN DIKETAHUI |
+> | **P6** | Prescreening dilepas selagi kandidat menunggu jawaban WA → gerbang psikotes terbuka tanpa keputusan | menunggu keputusan HRD — TEMUAN DIKETAHUI |
+> | **P17** | Penjaga dua HRD di Rincian lowongan tidak atomik (dua simpanan nyaris bersamaan) | rendah |
+> | **P15** | Mode/form prescreening diubah tanpa penegasan sebelum simpan | sedang |
+> | **P4** | User nonaktif yang emailnya sudah jadi tamu interview tetap menerima ubah jadwal | rendah — `cek:konsistensi` §6 |
+> | **P5** | Tes teknis dilepas → kandidat di Tes teknis tanpa tautan pindah ke Interview | sesuai aturan "tahap tak dipakai dilewati" |
+> | **P8** | Email baru untuk lowongan yang ditutup tetap terpetakan ke lowongan itu | belum diputuskan HRD |
+> | **P16** | Input lamaran: pemeriksa layar tanpa nama tes dari database | kosmetik (server menjaga) |
+> | **I4–I7** | menu Pengguna dari JWT · 401 bukan 403 · tindakan hapus pengaturan untuk semua HRD (kebijakan) · simulasi HRD lain bisa CANCEL/RELINK | rendah / kebijakan |
+> | **S4, S6 (panel ujian), S7, S8, S9** | penyegaran Progress rekrutmen | rendah–sedang |
+>
+> Semua klaim di sini dibaca dari KODE, dengan `berkas:baris` pada saat
+> penulisan; nomor baris akan bergeser.
 
 > **H7b (21 Oktober 2026) — tujuh temuan berisiko DITUTUP:** P1 (tautan `/u/`
 > user nonaktif), S1·S1b·S2·S3 + I3 (antrean WhatsApp), P3·P13·P14 (tes
@@ -16,8 +32,8 @@
 > dan `20261030130000_sidik_link_kiriman` (kolom nullable) — **`npm run
 > db:deploy` SEBELUM deploy**, lalu `cek:rls` dan `cek:konsistensi`. Aturan
 > sementara HRD di tabel "Berisiko untuk launch" di bawah boleh dicabut
-> setelah deploy itu. Sisanya (P2, P4–P6, P8, P10–P12, P15, P16, I2, I4–I9,
-> S4, S6–S9) masih terbuka.
+> setelah deploy itu. Sisa pada saat itu (P2, P4–P6, P8, P10–P12, P15, P16,
+> I2, I4–I9, S4, S6–S9) — sebagian ditutup H7c/H7d; daftar terkini di kepala.
 
 > **H7c (21 Oktober 2026) — lima butir ditutup:** peringatan dua HRD di
 > pop-up tindakan (butir 3 rencana H7), lencana "link baru belum dikirim"
@@ -28,6 +44,19 @@
 > **`npm run db:deploy` SEBELUM deploy**, lalu `cek:rls` dan `cek:konsistensi`.
 > Barisnya bertanda **selesai (H7c)**. Seluruh aturan sementara HRD (1–8) kini
 > tercabut — lihat "Aturan sementara HRD" di bawah.
+
+> **H7d (21 Oktober 2026) — jalur kandidat & simulasi ditutup:** **I2**
+> (submit menjaga aturan tombol kirim tiap tes), **I9** (gambar CFIT hanya
+> bagian yang berjalan), **I10** (data diri satu transaksi), **I11** (jawaban
+> CFIT tanpa bagian / soal nonaktif ditolak), **I12** (tautan screening
+> kedaluwarsa di tengah penulisan), **I13** (simulasi terhapus 24 jam setelah
+> terakhir dipakai). Tanpa migrasi. Barisnya bertanda **selesai (H7d)**.
+
+> **H7e (22 Oktober 2026) — alamat lama permanen & dokumen diselaraskan:**
+> `/hrd/lowongan`, `/hrd/screening`, `/hrd/tes`, `/hrd/simulasi` dialihkan
+> **308** (sebelumnya 307 sementara); `?tab=` lama kalah dari tab tujuan, query
+> lain terbawa. Dikunci `uji/alur/06-alamat.spec.ts`. Tidak ada tautan di
+> aplikasi maupun naskah surat yang menunjuk alamat lama. Tanpa migrasi.
 
 > **Dikunci `npm run uji:alur` (staging, 21 Oktober 2026)** — baris berikut
 > sekarang diuji ke database sungguhan, bukan cuma dibaca dari kode (skenario
@@ -40,8 +69,10 @@
 > API); peringatan dua HRD (`diubahPada`). **P2, P6** dikunci pada
 > perilaku sekarang dan dilaporkan "TEMUAN DIKETAHUI" — ujinya gagal begitu
 > perilakunya berubah, jadi harapannya diganti bersama perbaikannya. P10
-> dikunci sebagai perilaku yang BENAR sejak H7c (skenario ditulis ulang; belum
-> dijalankan ulang ke staging).
+> dikunci sebagai perilaku yang BENAR sejak H7c, dan **lolos di staging
+> 22 Oktober 2026** (putaran H7e: 30 skenario — 28 lolos, 2 temuan diketahui
+> P2·P6, 0 gagal; `cek:konsistensi` staging BERES; termasuk skenario 11 alamat
+> lama → 308).
 
 > **P17 (baru, ditemukan uji alur ke staging 21 Oktober 2026) — penjaga dua
 > HRD tidak atomik. TIDAK dijaga.** `api/hrd/lowongan/[id]/route.ts`
@@ -76,6 +107,10 @@ ter-deploy — bukan saat commit.
 
 ## Ringkasan untuk keputusan launch
 
+> **Arsip keputusan launch (21 Oktober 2026).** Kelima risiko di tabel
+> "Berisiko untuk launch" sudah **selesai (H7b)**, dan penanganan tanpa kodenya
+> tidak berlaku lagi. Yang masih terbuka: tabel di kepala dokumen ini.
+
 **RLS (`docs/darurat-rls.sql`): aman** — aplikasi tidak memakai anon key
 maupun Data API; Storage lewat service role dari server; Prisma masuk sebagai
 `postgres` (pemilik tabel). Uji ulang sesudahnya: lihat bagian RLS di bawah.
@@ -92,13 +127,13 @@ biasa, dan semuanya punya jalan keluar TANPA kode:
 
 | Kode | Risiko | Penanganan tanpa kode untuk besok |
 |---|---|---|
-| **S1·S2·S3** | Antrean WhatsApp: pesan dobel ke kandidat, atau pesan berisi link mati ke orang yang sudah ditolak | Setelah selesai satu antrean, **muat ulang halaman (F5)** sebelum mengirim lagi. Jangan menolak/menyesuaikan tes kandidat selagi antreannya masih terbuka. Tunggu "Siapkan pesan" selesai sebelum menekan tombol butir lain |
-| **P7** | Lowongan lama bermode WhatsApp (bawaan migrasi) tanpa template prescreening → kandidatnya **melompati prescreening** langsung ke Psikotes | Buka Rincian tiap lowongan yang dibuka: pastikan ada template, atau pilih "Lewat aplikasi". `cek:konsistensi` §4 mendaftarnya begitu database terjangkau |
-| **P3·P13** | Tes yang sedang dimatikan **dibuang diam-diam** dari link; layar Rincian keliru menyebut "akan ditolak" | Pastikan setiap tes di paket lowongan yang dibuka sedang AKTIF (Psikotes → Tes). `cek:konsistensi` §3 |
-| **P9** | "Buat link tes" di tab Cadangan melewati gerbang prescreening dan bisa menimpa lowongan kandidat | Jangan memakai tombol itu; pindahkan kandidat lewat alur biasa |
-| **S5** | Jendela kirim yang ditutup di tengah pengiriman memotong sisanya diam-diam | Jangan tutup jendela/Esc selagi angka kemajuan berjalan |
+| **S1·S2·S3** — **selesai (H7b)** | Antrean WhatsApp: pesan dobel ke kandidat, atau pesan berisi link mati ke orang yang sudah ditolak | Setelah selesai satu antrean, **muat ulang halaman (F5)** sebelum mengirim lagi. Jangan menolak/menyesuaikan tes kandidat selagi antreannya masih terbuka. Tunggu "Siapkan pesan" selesai sebelum menekan tombol butir lain |
+| **P7** — **selesai (H7b)** | Lowongan lama bermode WhatsApp (bawaan migrasi) tanpa template prescreening → kandidatnya **melompati prescreening** langsung ke Psikotes | Buka Rincian tiap lowongan yang dibuka: pastikan ada template, atau pilih "Lewat aplikasi". `cek:konsistensi` §4 mendaftarnya begitu database terjangkau |
+| **P3·P13** — **selesai (H7b)** | Tes yang sedang dimatikan **dibuang diam-diam** dari link; layar Rincian keliru menyebut "akan ditolak" | Pastikan setiap tes di paket lowongan yang dibuka sedang AKTIF (Psikotes → Tes). `cek:konsistensi` §3 |
+| **P9** — **selesai (H7b)** | "Buat link tes" di tab Cadangan melewati gerbang prescreening dan bisa menimpa lowongan kandidat | Jangan memakai tombol itu; pindahkan kandidat lewat alur biasa |
+| **S5** — **selesai (H7b)** | Jendela kirim yang ditutup di tengah pengiriman memotong sisanya diam-diam | Jangan tutup jendela/Esc selagi angka kemajuan berjalan |
 
-**Bisa menyusul** (jarang terjadi di hari pertama, atau dampaknya kecil):
+**Bisa menyusul** (jarang terjadi di hari pertama, atau dampaknya kecil) — *keadaan 21 Oktober; yang sudah ditutup sejak itu: P1, P10–P12, P14, I1–I3, I9–I13, S1b*:
 P1 (tautan `/u/` user nonaktif tetap terbuka — **kebocoran**, prioritas pertama
 setelah launch), P2, P4, P10, P11, P12 (pastikan tidak ada lowongan dengan > 20
 user), P14, P15, P5, P6, P8, P16; I1–I9; S1b, S4, S6–S9.
@@ -310,7 +345,7 @@ menyegarkan walau sebagian gagal.
 | **S2** | "Buka WhatsApp" (`JendelaKirim.tsx:1028-1044`) memasang "Dibuka" SEBELUM server menjawab, `.catch(() => null)` tanpa `res.ok`, dan tidak menyegarkan | 10 prescreening WA dibuka → tabel tetap "Belum dikirim" dengan tombol utama "Kirim prescreening", chip berangka lama → **pesan dobel ke kandidat**. Kalau server gagal mencatat, layar tetap "Dibuka", lalu butirnya muncul lagi setelah muat ulang | **selesai (H7b)** — `DIBUKA_WA` merujuk butir lewat `kirimanId`, diperiksa ulang (409 beserta alasan), dan TIDAK menelan kegagalan menulis; "Dibuka jam" ditulis layar hanya setelah `res.ok`, lalu `router.refresh()`; gagal → kotak merah + "Catat sebagai dibuka" (idempoten) |
 | **S3** | `gantiButir` (`JendelaKirim.tsx:995-997`) memakai `antrean` basi, bukan updater; "Buka WhatsApp" butir lain bisa ditekan selagi "Siapkan pesan" menunggu | status "Dibuka" milik B terhapus kembali saat jawaban A datang → B dikirimi dua kali | **selesai (H7b)** — `gantiButir` memakai updater; seluruh tombol satu butir terkunci selama siapkan/mencatat |
 | **S4** | Halaman melewati ujung setelah baris terakhir pindah (`page.tsx:327-331`, disengaja) — tapi layar kosongnya berbunyi "Belum ada lamaran tercatat", kaki tabel & navigasi halaman ikut hilang, dan klik tab yang sama mempertahankan `hal` (`:1251`) | HRD mengira tab kosong; satu-satunya jalan keluar pindah tab lalu kembali | sedang (menyesatkan) |
-| **S5** | Jendela kirim & Tidak lolos bisa ditutup (Esc/latar/Batal) saat sedang mengirim (`Modal.tsx`, `JendelaKirim:435`, `JendelaKeluar:245`) | perulangan jalan terus tanpa layar; `useTahanKeluar` ikut hilang sehingga pindah halaman memotong sisanya diam-diam; jendela link baru langsung menulis "link baru BELUM dikirim" padahal sedang dikirim | sedang |
+| **S5** | Jendela kirim & Tidak lolos bisa ditutup (Esc/latar/Batal) saat sedang mengirim (`Modal.tsx`, `JendelaKirim:435`, `JendelaKeluar:245`) | perulangan jalan terus tanpa layar; `useTahanKeluar` ikut hilang sehingga pindah halaman memotong sisanya diam-diam; jendela link baru langsung menulis "link baru BELUM dikirim" padahal sedang dikirim | **selesai (H7b)** |
 | **S6** | Panel hasil di dalam baris hilang karena barisnya pindah: "Buat link tes" (Cadangan) menyegarkan **sebelum** `setLink` (`:2472` vs `:4088`); panel tautan ujian bisa pindah halaman | link & status email tidak pernah terlihat (masih bisa lewat "Lihat link tes") | sedang-rendah — jalur "Buat link tes" (Cadangan) **hilang bersama tombolnya (H7b)**; panel tautan ujian tetap |
 | **S7** | `fetch` tanpa `catch` setelah server mungkin sudah menulis: Tarik email (`InputLamaran.tsx:182-203`), `TinjauJawaban:96`, `TinjauHasilTes:391`, `JadwalInterview:145`, `KirimHasilMassal:153` | koneksi putus → tombol macet, tidak ada refresh/kabar | rendah |
 | **S8** | Buka kembali prescreening (`:4962-4977`) tanpa status sibuk; errornya tertutup lapisan modal | terkirim dua kali | rendah |

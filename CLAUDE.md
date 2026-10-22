@@ -1984,7 +1984,7 @@ kandidat benar-benar mengirim sesuatu.
 
 ### Simulasi psikotes untuk HRD (7 September 2026)
 
-Halaman `/hrd/simulasi`. HRD menerangkan tes ini kepada kandidat setiap hari,
+Psikotes → Simulasi (`/hrd/psikotes?tab=simulasi`; dulu `/hrd/simulasi`). HRD menerangkan tes ini kepada kandidat setiap hari,
 tapi sebelum halaman ini ada, satu-satunya cara mengetahui bunyinya adalah
 **menjadi kandidat sendiri** — menerbitkan link atas nama alamat pribadi lalu
 mengerjakannya. Yang dilakukan orang bukan itu; yang dilakukan orang adalah
@@ -2777,7 +2777,7 @@ Empat hal yang jangan diubah tanpa membaca ini:
 
 `sebutanTesHrd()` menghasilkan "Tes Kraepelin (Tes Kerja A)". Dipakai di
 pemilih tes (Pemetaan lowongan, panel pembuatan link, Progress rekrutmen),
-`/hrd/tes`, halaman sesi, dan halaman hasil.
+Psikotes → Tes, halaman sesi, dan halaman hasil.
 
 Keduanya disebut, bukan salah satu: HRD bekerja dengan nama aslinya, tapi
 pertanyaan kandidat datang memakai nama samarannya — "Tes Kerja A saya
@@ -2977,7 +2977,7 @@ ditelusuri.
 Pencocokannya lewat `slugPosisi()` (`src/lib/posisi.ts`), yang hanya menyamakan
 besar-kecil huruf dan spasi berlebih. Perbedaan yang lebih jauh — "Staff IT"
 versus "IT Support" — sengaja **tidak** disatukan mesin; itu tombol "Gabungkan"
-di `/hrd/lowongan`, karena hanya orang yang tahu keduanya sama.
+di Pengaturan lowongan, karena hanya orang yang tahu keduanya sama.
 
 Pemetaan dicoba **saat lamaran masuk**, bukan menunggu link dibuat. Lamaran yang
 ditolak tidak pernah sampai ke pembuatan link, dan kalau pemetaannya menunggu
@@ -3274,7 +3274,7 @@ dipaksakan, orang akan membuat lowongan palsu demi menyiasatinya.
 > undangan interview — dan dibaca kandidat di AKHIR tautan, sesudah jawabannya.
 
 Naskah perjanjian awal + pertanyaan screening disusun HRD lewat layar
-(`/hrd/screening`, judulnya **Dokumen & Form**), bukan lewat berkas data +
+(Pengaturan lowongan → Dokumen; dulu `/hrd/screening`, **Dokumen & Form**), bukan lewat berkas data +
 importer. Ini **pengecualian yang disengaja** dari aturan "data psikometri adalah
 berkas": HRD mengoperasikan aplikasi ini sepenuhnya lewat UI, dan naskah yang
 perlu terminal untuk memperbaruinya tidak akan pernah diperbarui.
@@ -3572,7 +3572,7 @@ cara menyatakan tidak bersedia. Sudah diperbaiki.
 > berlaku untuk `peran` apa adanya: kolom skema, tidak bisa diubah setelah baris
 > dibuat. Kolom `ujian` lama masih ada di database sampai migrasi berikutnya.
 
-Tab **Ujian tulis** di `/hrd/screening`, jadi sub-tabnya empat: Naskah
+Tab **Ujian tulis** di Dokumen & Form (dulu `/hrd/screening`; sejak H2 chip "Tes teknis" di Pengaturan lowongan → Dokumen), jadi sub-tabnya empat: Naskah
 ketentuan · Formulir screening · **Ujian tulis** · Pemetaan lowongan.
 
 **Ujian memakai `screening_forms` yang sama**, dibedakan satu kolom boolean
@@ -4073,7 +4073,7 @@ dipertahankan di sana — angka per tab, titik hijau "menunggu HRD", dan latar
 amber pada angkanya — ketiganya menjawab masalah yang nyata pada bilah yang
 tabnya banyak.
 
-Yang **tetap** di `/hrd/lowongan`: menambah lowongan, merinci jenjang & posisi,
+Yang **tetap** di halaman Lowongan (dulu `/hrd/lowongan`, sekarang Pengaturan lowongan → Lowongan): menambah lowongan, merinci jenjang & posisi,
 masa buka, jumlah yang dicari, menutup, menggabungkan, menghapus. **Mengganti
 nama sendiri sudah tidak ada** sejak 31 Agustus 2026 — namanya dihitung dari
 jenjang + posisi, jadi yang menggantinya tombol Rincian. Hasil pemetaannya **ditampilkan** di sana sebagai ringkasan
@@ -5169,8 +5169,8 @@ pesan** · **Psikotes**.
 | Template pesan | `/hrd/template-pesan` | `prescreening` · `psikotes` · `tidak-lolos` · `interview` — **isinya Tahap H3**; sub-tab mendatar diganti navigasi tegak "Jenis pesan" |
 | Psikotes | `/hrd/psikotes` | `tes` → `IsiTes` · `video` → `IsiVideo` · `simulasi` → `IsiSimulasi` — **isinya Tahap H4** |
 
-**Alamat lama DIALIHKAN** (`redirects()` di `next.config.mjs`), karena tautannya
-sudah tersimpan di catatan orang:
+**Alamat lama DIALIHKAN PERMANEN (308)** (`redirects()` di `next.config.mjs`),
+karena tautannya sudah tersimpan di catatan orang:
 
 | Alamat lama | Dialihkan ke |
 |---|---|
@@ -5181,8 +5181,14 @@ sudah tersimpan di catatan orang:
 
 Lima hal yang jangan diubah tanpa membaca ini:
 
-- **Pengalihannya 307, TIDAK permanen.** 308 disimpan peramban, dan tujuannya
-  masih bisa bergeser selama H2–H6. Jadikan permanen setelah isinya final.
+- **Pengalihannya PERMANEN (308) sejak 22 Oktober 2026**, setelah isi H2–H6
+  final (dulu 307 selama tujuannya masih bisa bergeser). 308 DISIMPAN
+  peramban: tujuan yang digeser tidak pernah sampai ke peramban yang sudah
+  menyimpannya — kalau tujuannya harus berubah, buat alamat baru. Query alamat
+  lama ikut terbawa, tapi `tab` tujuan yang menang (Next 14.2), jadi `?tab=`
+  lama apa pun mendarat di tab yang benar. `uji/alur/06-alamat.spec.ts`
+  menguncinya. Tautan di aplikasi & naskah surat tidak ada yang menunjuk alamat
+  lama; jangan menambahkannya.
 - **Isi lama DIPANGGIL, bukan disalin.** Keempat `page.tsx` lama jadi komponen
   server (`lowongan/IsiLowongan.tsx`, `screening/IsiDokumen.tsx`,
   `tes/IsiTes.tsx`, `simulasi/IsiSimulasi.tsx`); halaman baru memanggilnya.
@@ -7498,8 +7504,10 @@ adalah `BELUM_SCREENING`, jadi pemanggil lama tidak berubah perilakunya.
 - `docs/peta-dampak.md` — "kalau X berubah, apa yang ikut terbaca, dan di mana
   dijaga", plus audit izin route dan audit penyegaran Progress rekrutmen
   (Tahap H7a, 21 Oktober 2026). **Wajib dibaca sebelum menambah fitur, dan
-  diperbarui sesudahnya.** Versi pertamanya LAPORAN TEMUAN: baris berstatus
-  "TIDAK dijaga" belum diperbaiki. `npm run cek:konsistensi` memeriksa
+  diperbarui sesudahnya.** Berangkat sebagai laporan temuan H7a; H7b–H7d
+  menutup sebagian besarnya (baris bertanda **selesai**), dan daftar yang
+  MASIH terbuka ada di bagian "Keadaan sekarang" di kepalanya — bacalah itu,
+  bukan ringkasan launch di bawahnya. `npm run cek:konsistensi` memeriksa
   sebagian barisnya terhadap data sungguhan — skripnya menolak setiap
   penulisan di lapisan client Prisma, dan membatalkan diri kalau peran
   koneksinya akan membaca tabel kosong karena RLS.

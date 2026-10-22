@@ -15,6 +15,9 @@ berkas baru pasti tertinggal suatu hari.
 | **`cara-penggunaan.md`** | Urutan memakai layarnya — dari membuka lowongan sampai hasil psikotes dibaca. Tombolnya di mana? | HRD |
 | **`uji-manual.md`** | Sebelum dipakai kandidat sungguhan, apa saja yang harus dicoba? | HRD |
 | **`uji-abe.html`** | Daftar uji bagian A, B, E — dibuka di browser | HRD |
+| **`perubahan-untuk-hrd-2026-10.md`** | Apa yang berubah sejak aplikasi mulai dipakai (22 Oktober 2026), dalam bahasa sehari-hari — siap diteruskan | HRD |
+| **`peta-dampak.md`** | Kalau X diubah, apa yang ikut berubah dan di mana dijaga — beserta temuan yang masih terbuka | pengembang |
+| **`keputusan-alur-ui-2026-10.md`** | Keputusan HRD alur & tampilan Oktober 2026 — menang atas CLAUDE.md kalau berselisih | HRD & pengembang |
 
 ## Yang berubah tiap sesi kerja
 

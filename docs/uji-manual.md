@@ -37,10 +37,12 @@ tangan sesudah perubahan BESAR pada layarnya — perilakunya sudah dikunci.
 | 8 HRD biasa memanggil setiap aksi admin lewat API → ditolak, database tidak berubah | E (izin) bagian API |
 | 9 Dua HRD menyunting Rincian lowongan → peringatan "sudah diubah orang lain" | — (baru) |
 | 10 Pengaman surat staging: semua tertahan, semua tujuan `@contoh.test` | — (baru) |
+| 11 Alamat lama `/hrd/lowongan`, `/hrd/screening`, `/hrd/tes`, `/hrd/simulasi` → 308 ke tab yang benar, query terbawa | — (baru, 22 Oktober 2026) |
 | penutup `cek:konsistensi` ke staging BERES | — |
 
-Uji yang mengunci baris peta-dampak yang **masih belum dijaga** (P2, P6, P10)
-dilaporkan kuning **TEMUAN DIKETAHUI**, bukan hijau.
+Uji yang mengunci baris peta-dampak yang **masih belum dijaga** (P2, P6)
+dilaporkan kuning **TEMUAN DIKETAHUI**, bukan hijau. P10 sudah dijaga sejak
+H7c dan diuji sebagai perilaku yang benar.
 
 **Tetap MANUAL**, karena uji otomatis memang tidak bisa menilainya:
 
@@ -433,7 +435,17 @@ yang paling mungkin terjadi, jadi diuji tersendiri.
 Sejak **26 Agustus 2026** keduanya di halaman yang sama, `/hrd/screening` — lihat
 KP4 di bawah.
 
-- [ ] **KP1** Di `/hrd/screening`, sub-tab **Naskah perjanjian**: tekan
+> **Alamat & letak berubah (H1–H2, 20–23 Oktober 2026; alamat lama dialihkan
+> permanen sejak 22 Oktober 2026).** `/hrd/screening` →
+> `/hrd/pengaturan-lowongan?tab=dokumen` (chip Prescreening · Tes teknis ·
+> Formulir data diri); `/hrd/lowongan` → `/hrd/pengaturan-lowongan?tab=lowongan`.
+> Tab **Pemetaan lowongan** sudah tidak ada: naskah, form, dan paket tes satu
+> lowongan dipilih di halaman **Rincian lowongan**
+> (`/hrd/pengaturan-lowongan/[id]`), satu tombol "Simpan perubahan". Langkah
+> KP1–KP7 di bawah dibaca dengan letak baru itu; chip `•` per lowongan (KP4a)
+> dan angka amber tab Pemetaan (KP4d) ikut hilang bersama tabnya.
+
+- [ ] **KP1** Di Pengaturan lowongan → Dokumen (dulu `/hrd/screening`), sub-tab **Naskah perjanjian**: tekan
       **+ Tambah naskah**. Isinya harus **kosong** — bukan contoh naskah. Beri
       judul, tempel naskahnya, **Terbitkan**. Tanpa judul atau tanpa naskah,
       tombol Terbitkan harus mati beserta daftar alasannya.
@@ -453,19 +465,19 @@ KP4 di bawah.
       bertanda "ditutup".
 - [ ] **KP4d** Angka pada tab **Pemetaan lowongan** berlatar **amber** selama ada
       lowongan yang masih dibuka tapi belum memilih naskah.
-- [ ] **KP4e** Di `/hrd/lowongan`, kolom **Dokumen & tes** menampilkan naskah,
+- [ ] **KP4e** Di Pengaturan lowongan → Lowongan (dulu `/hrd/lowongan`), kolom **Dokumen & tes** menampilkan naskah,
       form, dan tes yang barusan dipetakan — **baca-saja**, dengan tautan
       "Atur di Dokumen & Form". Tombol **Rincian** di sana **tidak lagi**
       menawarkan naskah, form, maupun paket tes.
 - [ ] **KP5** Isi `jabatan` dan `posisi` lowongan yang sama lewat tombol
-      **Rincian** di `/hrd/lowongan`, supaya kedua kotak pilihan di halaman
+      **Rincian** di Pengaturan lowongan → Lowongan, supaya kedua kotak pilihan di halaman
       kandidat ada isinya.
 
 ### Yang harus DITOLAK di penyiapan
 
 - [ ] **KP6** Lowongan **tanpa naskah**: tombol Kirim form screening harus menolak
       beserta kalimat yang menyebut halaman Lowongan. Peringatan yang sama harus
-      muncul di kepala halaman `/hrd/lowongan` sebagai hitungan lowongan.
+      muncul di kepala halaman Pengaturan lowongan → Lowongan sebagai hitungan lowongan.
 - [ ] **KP7** Lowongan dengan naskah yang **masih draf** (belum terbit): ditolak
       juga, dan kalimatnya menyebut bahwa naskahnya belum diterbitkan.
 - [ ] **KP8** Lowongan dengan naskah terbit tapi **paket form kosong**: harus
