@@ -54,33 +54,21 @@ async function tafsirUntuk(defId: string, sumber: SumberHitung): Promise<{ id: s
   return v ? { id: v.id, isi: v.isi as unknown as IsiTafsir } : null;
 }
 
-/**
- * Menyusun masukan engine untuk satu attempt — dipakai perhitungan yang
- * DISIMPAN (`calculateAttemptResult`) dan yang tidak (`hitungKering`), supaya
- * keduanya tidak pernah berbeda cara membaca soal, norma, dan tafsir.
- */
-async function susunMasukan(attemptId: string, opsi: SumberHitung) {
-  const attempt = await prisma.testAttempt.findUniqueOrThrow({
-    where: { id: attemptId },
-    include: {
-      testDefinition: {
-        include: {
-          items: {
-            where: { isActive: true },
-            orderBy: { itemNumber: 'asc' },
-            include: { options: { orderBy: { displayOrder: 'asc' } } },
-          },
-          profileRules: { orderBy: { ruleNumber: 'asc' } },
-          profiles: { orderBy: { profileNumber: 'asc' } },
-          dimensions: { orderBy: { sortOrder: 'asc' } },
-        },
-      },
-      responses: { orderBy: { itemNumber: 'asc' } },
-      result: true,
-    },
-  });
+const ISI_DEFINISI = {
+  items: {
+    where: { isActive: true },
+    orderBy: { itemNumber: 'asc' },
+    include: { options: { orderBy: { displayOrder: 'asc' } } },
+  },
+  profileRules: { orderBy: { ruleNumber: 'asc' } },
+  profiles: { orderBy: { profileNumber: 'asc' } },
+  dimensions: { orderBy: { sortOrder: 'asc' } },
+} satisfies Prisma.TestDefinitionInclude;
+type DefinisiLengkap = Prisma.TestDefinitionGetPayload<{ include: typeof ISI_DEFINISI }>;
+type AttemptUntukMasukan = Prisma.TestAttemptGetPayload<{ include: { responses: true } }>;
 
-  const def = attempt.testDefinition;
+/** Norma, rumus, dan tafsir untuk satu definisi — sama bagi setiap attempt-nya. */
+async function sumberUntuk(def: DefinisiLengkap, opsi: SumberHitung) {
   const norm = opsi.normaDraf
     ? lookupDraf(opsi.normaDraf.kode, opsi.normaDraf.isi)
     : opsi.normTableId
@@ -88,14 +76,28 @@ async function susunMasukan(attemptId: string, opsi: SumberHitung) {
       : await loadActiveNorm(def.id);
   if (opsi.normTableId && !norm) throw new Error('Versi norma yang dipilih tidak ditemukan.');
   const rumus = opsi.formulaVersion ?? def.formulaVersion;
-
   /**
    * Kalimat tafsir & aturan profil (1 November 2026): dari VERSI tafsir —
-   * bentuknya sama persis dengan yang dulu disusun dari tabel di bawah, jadi
-   * `summary` tidak berubah hanya karena sumbernya pindah. Tabel lama hanya
-   * dibaca kalau tes ini belum punya versi sama sekali.
+   * bentuknya sama persis dengan yang dulu disusun dari tabel, jadi `summary`
+   * tidak berubah hanya karena sumbernya pindah. Tabel lama hanya dibaca kalau
+   * tes ini belum punya versi sama sekali.
    */
   const tafsir = await tafsirUntuk(def.id, opsi);
+  return { norm, rumus, tafsir };
+}
+
+/**
+ * Masukan engine untuk satu attempt — dipakai perhitungan yang DISIMPAN
+ * (`calculateAttemptResult`) dan yang tidak (`hitungKering`,
+ * `hitungKeringBanyak`), supaya ketiganya tidak pernah berbeda cara membaca
+ * soal, norma, dan tafsir.
+ */
+function masukanDari(
+  def: DefinisiLengkap,
+  attempt: Pick<AttemptUntukMasukan, 'soalSeed' | 'startedAt' | 'responses'>,
+  norm: NormLookup | null,
+  tafsir: { isi: IsiTafsir } | null,
+): ScoringInput {
   const dariTafsir = tafsir ? masukanEngine(tafsir.isi) : null;
   const config = (def.config as Record<string, unknown> | null) ?? null;
 
@@ -114,7 +116,7 @@ async function susunMasukan(attemptId: string, opsi: SumberHitung) {
    */
   const items = terapkanSoalAcak(def.items, attempt.soalSeed);
 
-  const input: ScoringInput = {
+  return {
     items: items.map((item) => ({
       id: item.id,
       itemNumber: item.itemNumber,
@@ -128,13 +130,15 @@ async function susunMasukan(attemptId: string, opsi: SumberHitung) {
         scoreSets: o.scoreSets,
       })),
     })),
-    responses: attempt.responses.map((r) => ({
-      testItemId: r.testItemId,
-      itemNumber: r.itemNumber,
-      answer: r.answer,
-      isLate: r.isLate,
-      answeredAt: r.answeredAt,
-    })),
+    responses: [...attempt.responses]
+      .sort((a, b) => a.itemNumber - b.itemNumber)
+      .map((r) => ({
+        testItemId: r.testItemId,
+        itemNumber: r.itemNumber,
+        answer: r.answer,
+        isLate: r.isLate,
+        answeredAt: r.answeredAt,
+      })),
     // PAPI: deskripsi kelompok ikut tafsir berversi (dulu `config.groups`).
     config: dariTafsir?.groups ? { ...(config ?? {}), groups: dariTafsir.groups } : config,
     // Kraepelin v3 menurunkan jumlah aba-aba dari LAMANYA pengerjaan, dan
@@ -165,7 +169,44 @@ async function susunMasukan(attemptId: string, opsi: SumberHitung) {
       description: p.description,
     })),
   };
-  return { attempt, def, norm, rumus, input, tafsir };
+}
+
+async function susunMasukan(attemptId: string, opsi: SumberHitung) {
+  const attempt = await prisma.testAttempt.findUniqueOrThrow({
+    where: { id: attemptId },
+    include: {
+      testDefinition: { include: ISI_DEFINISI },
+      responses: { orderBy: { itemNumber: 'asc' } },
+      result: true,
+    },
+  });
+  const def = attempt.testDefinition;
+  const { norm, rumus, tafsir } = await sumberUntuk(def, opsi);
+  return { attempt, def, norm, rumus, input: masukanDari(def, attempt, norm, tafsir), tafsir };
+}
+
+/**
+ * Hitung kering untuk BANYAK attempt satu definisi sekaligus — pratinjau
+ * "berapa hasil yang berubah" sebelum versi norma/tafsir disimpan. Definisi,
+ * norma, dan tafsir dimuat sekali; jawaban seluruh attempt satu kueri.
+ */
+export async function hitungKeringBanyak(defId: string, attemptIds: readonly string[], opsi: SumberHitung = {}) {
+  const def = await prisma.testDefinition.findUniqueOrThrow({ where: { id: defId }, include: ISI_DEFINISI });
+  const { norm, rumus, tafsir } = await sumberUntuk(def, opsi);
+  const engine = getScoringEngine(def.scoringMethod, rumus);
+  const attempts = await prisma.testAttempt.findMany({
+    where: { id: { in: [...attemptIds] }, testDefinitionId: defId },
+    include: { responses: true },
+  });
+  const hasil = new Map<string, { summary: unknown; galat: string | null }>();
+  for (const a of attempts) {
+    try {
+      hasil.set(a.id, { summary: engine(masukanDari(def, a, norm, tafsir)).summary, galat: null });
+    } catch (e) {
+      hasil.set(a.id, { summary: null, galat: e instanceof Error ? e.message : 'Perhitungan gagal.' });
+    }
+  }
+  return { hasil, tafsir: tafsir?.isi ?? null };
 }
 
 /**

@@ -1,8 +1,11 @@
 import { Prisma, ResultStatus, ReviewAction } from '@prisma/client';
 import { prisma } from './prisma';
-import { calculateAttemptResult } from './scoring/run';
-import { cariDefinisiNorma } from './norma-simpan';
-import { bacaRentangHitungUlang, periksaAlasan, type KodeNorma } from './norma';
+import { calculateAttemptResult, hitungKeringBanyak, type SumberHitung } from './scoring/run';
+import { bacaRentangHitungUlang, periksaAlasan } from './norma';
+import { cariDefinisiTes } from './tafsir-simpan';
+import { pilihTafsirHasil, type IsiTafsir, type KodeTafsir } from './tafsir';
+import { interpretasiKraepelin } from './kraepelin-interpretasi';
+import { bacaKategoriCfit } from './cfit-kategori';
 import { perbaruiSalinanTerkirim } from './hasil-beku';
 import { catatPengaturan, namaPengguna } from './catatan-pengaturan';
 
@@ -12,7 +15,10 @@ import { catatPengaturan, namaPengguna } from './catatan-pengaturan';
  * diganti (Tahap H5). Snapshot hasil sebelumnya disimpan di `review_logs`
  * supaya angka lama tidak hilang.
  *
- * Yang dihitung ulang selalu memakai norma AKTIF dan rumus yang berlaku
+ * Sejak 1 November 2026 juga setelah TAFSIR diganti (kalimat atau aturan profil
+ * DISC) — "belum terbaru" berarti norma ATAU tafsirnya bukan yang berlaku.
+ *
+ * Yang dihitung ulang selalu memakai norma AKTIF, tafsir aktif, dan rumus yang berlaku
  * sekarang (`calculateAttemptResult()`) — itu sebabnya jalur massal
  * MELEWATI hasil yang dihitung dengan rumus lain: menghitungnya ulang berarti
  * memindahkan hasil Kraepelin v2 ke rumus v3 tanpa ada yang memutuskannya.
@@ -152,11 +158,30 @@ export type RentangSelesai = { mulai: Date; akhir: Date };
  * dengan rumus yang berlaku sekarang, dan belum memakai norma aktif — serta,
  * sejak 21 Oktober 2026, selesai dikerjakan di dalam RENTANG yang dipilih HRD.
  */
+/**
+ * Versi yang BERLAKU untuk satu tes — pembanding "sudah terbaru". `pertama`:
+ * versi tafsir aktif adalah versi 1, jadi hasil bertafsir kosong (= versi 1)
+ * sudah terbaru.
+ */
+export type Pembanding = { normaId: string | null; tafsir: { id: string; pertama: boolean } | null };
+
+/** Syarat "belum memakai versi berlaku" — norma ATAU tafsir. */
+function belumTerbaru(p: Pembanding): Prisma.TestResultWhereInput {
+  const atau: Prisma.TestResultWhereInput[] = [];
+  if (p.normaId) atau.push({ normTableId: null }, { normTableId: { not: p.normaId } });
+  if (p.tafsir) {
+    atau.push({ tafsirVersiId: { not: p.tafsir.id } });
+    if (!p.tafsir.pertama) atau.push({ tafsirVersiId: null });
+  }
+  // Tanpa norma DAN tanpa tafsir: tidak ada yang bisa "belum terbaru".
+  return atau.length > 0 ? { OR: atau } : { id: { in: [] } };
+}
+
 function saringan(
   defId: string,
   formulaVersion: string,
   /** null = SEBELUM versi baru disimpan: seluruh hasil berumus ini ikut. */
-  aktifId: string | null,
+  pembanding: Pembanding | null,
   rentang?: RentangSelesai,
 ): Prisma.TestResultWhereInput {
   return {
@@ -166,9 +191,26 @@ function saringan(
       ...(rentang ? { submittedAt: { gte: rentang.mulai, lte: rentang.akhir } } : {}),
     },
     formulaVersion,
-    ...(aktifId ? { OR: [{ normTableId: null }, { normTableId: { not: aktifId } }] } : {}),
+    ...(pembanding ? belumTerbaru(pembanding) : {}),
   };
 }
+
+/** Norma & tafsir yang berlaku sekarang untuk satu definisi. */
+async function pembandingBerlaku(defId: string): Promise<Pembanding & { normaVersi: number | null; tafsirVersi: number | null }> {
+  const [norma, tafsir, pertama] = await Promise.all([
+    normaAktif(defId),
+    prisma.tafsirVersi.findFirst({ where: { testDefinitionId: defId, aktif: true }, select: { id: true, versi: true } }).catch(() => null),
+    prisma.tafsirVersi.findFirst({ where: { testDefinitionId: defId }, orderBy: { versi: 'asc' }, select: { id: true } }).catch(() => null),
+  ]);
+  return {
+    normaId: norma?.id ?? null,
+    normaVersi: norma?.version ?? null,
+    tafsir: tafsir ? { id: tafsir.id, pertama: pertama?.id === tafsir.id } : null,
+    tafsirVersi: tafsir?.versi ?? null,
+  };
+}
+
+const adaBerlaku = (p: Pembanding) => p.normaId !== null || p.tafsir !== null;
 
 export type RingkasHitungUlang = {
   normaAktifId: string | null;
@@ -181,26 +223,22 @@ export type RingkasHitungUlang = {
   formulaVersion: string | null;
 };
 
-export async function ringkasHitungUlang(kode: KodeNorma): Promise<RingkasHitungUlang> {
-  const def = await cariDefinisiNorma(kode);
+export async function ringkasHitungUlang(kode: KodeTafsir): Promise<RingkasHitungUlang> {
+  const def = await cariDefinisiTes(kode);
   if (!def) return { normaAktifId: null, sisa: 0, rumusLain: 0, semuaRumusIni: 0, formulaVersion: null };
-  const aktif = await normaAktif(def.id);
+  const p = await pembandingBerlaku(def.id);
   const milikTes = { testDefinitionId: def.id, testSession: { simulasi: false } };
   const semuaRumusIni = await prisma.testResult.count({
     where: { testAttempt: milikTes, formulaVersion: def.formulaVersion },
   });
-  if (!aktif) return { normaAktifId: null, sisa: 0, rumusLain: 0, semuaRumusIni, formulaVersion: def.formulaVersion };
+  if (!adaBerlaku(p)) return { normaAktifId: null, sisa: 0, rumusLain: 0, semuaRumusIni, formulaVersion: def.formulaVersion };
   const [sisa, rumusLain] = await Promise.all([
-    prisma.testResult.count({ where: saringan(def.id, def.formulaVersion, aktif.id) }),
+    prisma.testResult.count({ where: saringan(def.id, def.formulaVersion, p) }),
     prisma.testResult.count({
-      where: {
-        testAttempt: milikTes,
-        formulaVersion: { not: def.formulaVersion },
-        OR: [{ normTableId: null }, { normTableId: { not: aktif.id } }],
-      },
+      where: { testAttempt: milikTes, formulaVersion: { not: def.formulaVersion }, ...belumTerbaru(p) },
     }),
   ]);
-  return { normaAktifId: aktif.id, sisa, rumusLain, semuaRumusIni, formulaVersion: def.formulaVersion };
+  return { normaAktifId: p.normaId, sisa, rumusLain, semuaRumusIni, formulaVersion: def.formulaVersion };
 }
 
 async function normaAktif(defId: string) {
@@ -230,7 +268,7 @@ export type PratinjauHitungUlang = {
   jumlah: number;
   /** Rincian versi ASAL norma mereka — "versi 1: 12, tanpa norma: 2". */
   asal: { versi: number | null; jumlah: number }[];
-  /** Belum memakai norma aktif di rentang itu, tapi rumusnya lain — dilewati. */
+  /** Belum memakai versi berlaku di rentang itu, tapi rumusnya lain — dilewati. */
   rumusLain: number;
   /** Berapa dari `jumlah` yang salinannya sudah dikirim ke user. */
   terkirim: number;
@@ -244,20 +282,20 @@ export type PratinjauHitungUlang = {
  * SAMA dengan yang dijalankan batch (`saringan()`).
  */
 export async function pratinjauHitungUlang(
-  kode: KodeNorma,
+  kode: KodeTafsir,
   rentang: RentangSelesai,
   /**
-   * true = dipanggil SEBELUM versi baru disimpan (jendela simpan norma): versi
-   * baru belum ada, jadi seluruh hasil berumus ini di rentang itu akan ikut —
+   * true = dipanggil SEBELUM versi baru disimpan (jendela simpan): versi baru
+   * belum ada, jadi seluruh hasil berumus ini di rentang itu akan ikut —
    * termasuk yang sekarang memakai versi berlaku.
    */
   sebelumSimpan = false,
 ): Promise<PratinjauHitungUlang> {
-  const def = await cariDefinisiNorma(kode);
+  const def = await cariDefinisiTes(kode);
   if (!def) throw new HitungUlangError('Definisi tes ini belum ada.', 404);
-  const aktif = await normaAktif(def.id);
-  if (!aktif) throw new HitungUlangError('Belum ada versi norma yang berlaku.', 409);
-  const pembanding = sebelumSimpan ? null : aktif.id;
+  const berlaku = await pembandingBerlaku(def.id);
+  if (!sebelumSimpan && !adaBerlaku(berlaku)) throw new HitungUlangError('Belum ada versi norma atau tafsir yang berlaku.', 409);
+  const pembanding = sebelumSimpan ? null : berlaku;
 
   const where = saringan(def.id, def.formulaVersion, pembanding, rentang);
   const [jumlah, perAsal, rumusLain, salinan] = await Promise.all([
@@ -271,7 +309,7 @@ export async function pratinjauHitungUlang(
           submittedAt: { gte: rentang.mulai, lte: rentang.akhir },
         },
         formulaVersion: { not: def.formulaVersion },
-        ...(pembanding ? { OR: [{ normTableId: null }, { normTableId: { not: pembanding } }] } : {}),
+        ...(pembanding ? belumTerbaru(pembanding) : {}),
       },
     }),
     prisma.hasilTerkirim.findMany({
@@ -305,10 +343,127 @@ export async function pratinjauHitungUlang(
   };
 }
 
+// ============================================================
+// PERBANDINGAN "LAMA vs BARU" SEBELUM MENYIMPAN (pilihan penerapan c)
+// ============================================================
+
+/** Paling banyak sekian hasil yang dihitung kering untuk satu pratinjau. */
+export const BATAS_PRATINJAU = 400;
+
+export type ContohPerubahan = {
+  resultId: string;
+  nama: string;
+  selesai: string | null;
+  lama: { summary: unknown; tafsir: IsiTafsir | null };
+  baru: { summary: unknown; tafsir: IsiTafsir | null };
+};
+
+export type PerbandinganDraf = {
+  /** Hasil di rentang (rumus berlaku, bukan simulasi). */
+  diRentang: number;
+  /** Yang benar-benar dihitung kering (paling banyak BATAS_PRATINJAU, terbaru dulu). */
+  dihitung: number;
+  /** Yang tampilannya akan BERUBAH kalau dihitung ulang dengan draf ini. */
+  berubah: number;
+  /** Yang berubah DAN sudah dikirim ke user. */
+  berubahTerkirim: number;
+  gagal: number;
+  contoh: ContohPerubahan[];
+};
+
+/** Bacaan yang benar-benar tampil di layar — summary, plus kalimat Kraepelin/CFIT dari versinya. */
+function bacaanTampil(summary: unknown, tafsir: IsiTafsir | null): string {
+  const s = (summary ?? {}) as Record<string, unknown>;
+  let kalimat: unknown = null;
+  if (tafsir?.kode === 'KRAEPELIN') {
+    const k = typeof s.skorKetelitian === 'number' ? s.skorKetelitian : null;
+    const c = typeof s.skorKecepatan === 'number' ? s.skorKecepatan : null;
+    kalimat = [interpretasiKraepelin(k, c, tafsir), tafsir.catatan];
+  } else if (tafsir?.kode === 'CFIT') {
+    const iq = typeof s.iq === 'number' ? s.iq : null;
+    const iqTeks = s.iqBerupaBatas === true && typeof s.iqTeks === 'string' ? s.iqTeks : null;
+    kalimat = [bacaKategoriCfit({ iq, iqTeks }, tafsir), tafsir.catatan];
+  }
+  return JSON.stringify(summary ?? null) + '|' + JSON.stringify(kalimat);
+}
+
+/**
+ * Berapa hasil di rentang yang tampilannya berubah kalau dihitung ulang dengan
+ * DRAF norma/tafsir — dihitung sungguhan (mesin yang sama, tanpa menyimpan),
+ * bukan diperkirakan. Contoh lama vs baru diambil dari yang berubah.
+ */
+export async function bandingkanDraf(
+  kode: KodeTafsir,
+  rentang: RentangSelesai | null,
+  draf: Pick<SumberHitung, 'normaDraf' | 'tafsirDraf'>,
+  jumlahContoh = 3,
+): Promise<PerbandinganDraf> {
+  const def = await cariDefinisiTes(kode);
+  if (!def) throw new HitungUlangError('Definisi tes ini belum ada.', 404);
+  const where = saringan(def.id, def.formulaVersion, null, rentang ?? undefined);
+  const [diRentang, baris, semuaTafsir] = await Promise.all([
+    prisma.testResult.count({ where }),
+    prisma.testResult.findMany({
+      where: { ...where, summary: { not: Prisma.DbNull } },
+      orderBy: { testAttempt: { submittedAt: 'desc' } },
+      take: BATAS_PRATINJAU,
+      select: {
+        id: true,
+        summary: true,
+        tafsirVersiId: true,
+        testAttemptId: true,
+        _count: { select: { terkirim: true } },
+        testAttempt: {
+          select: { submittedAt: true, testSession: { select: { candidate: { select: { fullName: true } } } } },
+        },
+      },
+    }),
+    prisma.tafsirVersi
+      .findMany({ where: { testDefinitionId: def.id }, select: { id: true, versi: true, isi: true } })
+      .catch(() => []),
+  ]);
+  const { hasil, tafsir: tafsirBaru } = await hitungKeringBanyak(
+    def.id,
+    baris.map((b) => b.testAttemptId),
+    { ...draf, formulaVersion: def.formulaVersion },
+  );
+
+  let berubah = 0;
+  let berubahTerkirim = 0;
+  let gagal = 0;
+  const contoh: ContohPerubahan[] = [];
+  for (const b of baris) {
+    const k = hasil.get(b.testAttemptId);
+    if (!k || k.galat) {
+      gagal++;
+      continue;
+    }
+    const tafsirLama = (pilihTafsirHasil(semuaTafsir, b.tafsirVersiId)?.isi ?? null) as IsiTafsir | null;
+    const tafsirKini = draf.tafsirDraf ?? tafsirBaru;
+    if (bacaanTampil(b.summary, tafsirLama) === bacaanTampil(k.summary, tafsirKini)) continue;
+    berubah++;
+    if (b._count.terkirim > 0) berubahTerkirim++;
+    if (contoh.length < jumlahContoh) {
+      contoh.push({
+        resultId: b.id,
+        nama: b.testAttempt.testSession.candidate?.fullName ?? '(tanpa nama)',
+        selesai: b.testAttempt.submittedAt?.toISOString() ?? null,
+        lama: { summary: b.summary, tafsir: tafsirLama },
+        baru: { summary: k.summary, tafsir: tafsirKini },
+      });
+    }
+  }
+  return { diRentang, dihitung: baris.length, berubah, berubahTerkirim, gagal, contoh };
+}
+
 /** Isi `sesudah` catatan HITUNG_ULANG_NORMA — dibaca ulang server tiap batch. */
 type IsiJalan = {
-  versiId: string;
-  versi: number;
+  /** Versi NORMA berlaku saat jalan dimulai; null = tes tanpa norma (Belbin). */
+  versiId: string | null;
+  versi: number | null;
+  /** Versi TAFSIR berlaku saat jalan dimulai (1 November 2026); kosong = tanpa versi. */
+  tafsirVersiId?: string | null;
+  tafsirVersi?: number | null;
   dari: string;
   sampai: string;
   perbaruiTerkirim: boolean;
@@ -320,9 +475,14 @@ export type JalanHitungUlang = IsiJalan & {
   id: string;
   olehId: string | null;
   mulaiPada: Date;
-  /** Sisa yang belum memakai norma aktif di rentang itu. */
+  /** Sisa yang belum memakai versi berlaku di rentang itu. */
   sisa: number;
 };
+
+/** Jalan ini masih untuk versi yang berlaku sekarang (norma DAN tafsir). */
+function jalanMasihBerlaku(isi: IsiJalan, p: Pembanding): boolean {
+  return (isi.versiId ?? null) === p.normaId && (isi.tafsirVersiId ?? null) === (p.tafsir?.id ?? null);
+}
 
 /**
  * Jalan hitung ulang yang BELUM SELESAI untuk tes ini — untuk "Lanjutkan" dan
@@ -332,19 +492,19 @@ export type JalanHitungUlang = IsiJalan & {
  *
  * TIDAK pernah melempar — halaman norma tidak boleh mati karena riwayatnya.
  */
-export async function jalanTerbuka(kode: KodeNorma): Promise<JalanHitungUlang | null> {
+export async function jalanTerbuka(kode: KodeTafsir): Promise<JalanHitungUlang | null> {
   try {
-    const def = await cariDefinisiNorma(kode);
+    const def = await cariDefinisiTes(kode);
     if (!def) return null;
-    const aktif = await normaAktif(def.id);
-    if (!aktif) return null;
+    const p = await pembandingBerlaku(def.id);
+    if (!adaBerlaku(p)) return null;
     const mulai = await prisma.catatanPengaturan.findFirst({
       where: { jenis: 'HITUNG_ULANG_NORMA', sasaran: kode },
       orderBy: { createdAt: 'desc' },
     });
     if (!mulai) return null;
     const isi = mulai.sesudah as IsiJalan | null;
-    if (!isi || isi.versiId !== aktif.id) return null;
+    if (!isi || !jalanMasihBerlaku(isi, p)) return null;
     const selesai = await prisma.catatanPengaturan.findFirst({
       where: { jenis: 'HITUNG_ULANG_NORMA_SELESAI', sasaran: kode, createdAt: { gte: mulai.createdAt } },
       select: { sebelum: true },
@@ -354,7 +514,7 @@ export async function jalanTerbuka(kode: KodeNorma): Promise<JalanHitungUlang | 
     const rentang = bacaRentangHitungUlang(isi.dari, isi.sampai);
     if (!rentang.ok) return null;
     const sisa = await prisma.testResult.count({
-      where: saringan(def.id, def.formulaVersion, aktif.id, rentang),
+      where: saringan(def.id, def.formulaVersion, p, rentang),
     });
     return { ...isi, id: mulai.id, olehId: mulai.olehId, mulaiPada: mulai.createdAt, sisa };
   } catch (e) {
@@ -365,16 +525,16 @@ export async function jalanTerbuka(kode: KodeNorma): Promise<JalanHitungUlang | 
 
 /**
  * Memulai satu jalan hitung ulang — mencatat SIAPA, KAPAN, versi ASAL → versi
- * BARU, RENTANG, jumlah sasaran, dan pilihan "perbarui juga yang sudah dikirim"
- * di `catatan_pengaturan` SEBELUM satu hasil pun dihitung. Batch membaca
- * rentang & pilihannya dari catatan ini, bukan dari browser.
+ * BARU (norma & tafsir), RENTANG, jumlah sasaran, dan pilihan "perbarui juga
+ * yang sudah dikirim" di `catatan_pengaturan` SEBELUM satu hasil pun dihitung.
+ * Batch membaca rentang & pilihannya dari catatan ini, bukan dari browser.
  *
  * Satu jalan terbuka per tes: jalan kedua (HRD lain, tab lain) ditolak beserta
  * nama yang menjalankannya — dua jalan bersamaan menghitung hasil yang sama dua
  * kali dan mencatat dua jumlah yang sama-sama salah.
  */
 export async function mulaiHitungUlang(args: {
-  kode: KodeNorma;
+  kode: KodeTafsir;
   dari: string;
   sampai: string;
   perbaruiTerkirim: boolean;
@@ -382,10 +542,10 @@ export async function mulaiHitungUlang(args: {
 }): Promise<JalanHitungUlang> {
   const rentang = bacaRentangHitungUlang(args.dari, args.sampai);
   if (!rentang.ok) throw new HitungUlangError(rentang.alasan);
-  const def = await cariDefinisiNorma(args.kode);
+  const def = await cariDefinisiTes(args.kode);
   if (!def) throw new HitungUlangError('Definisi tes ini belum ada.', 404);
-  const aktif = await normaAktif(def.id);
-  if (!aktif) throw new HitungUlangError('Belum ada versi norma yang berlaku.', 409);
+  const p = await pembandingBerlaku(def.id);
+  if (!adaBerlaku(p)) throw new HitungUlangError('Belum ada versi norma atau tafsir yang berlaku.', 409);
 
   const terbuka = await jalanTerbuka(args.kode);
   if (terbuka && terbuka.sisa > 0) {
@@ -397,15 +557,17 @@ export async function mulaiHitungUlang(args: {
     );
   }
 
-  const p = await pratinjauHitungUlang(args.kode, rentang);
+  const pr = await pratinjauHitungUlang(args.kode, rentang);
   const isi: IsiJalan = {
-    versiId: aktif.id,
-    versi: aktif.version,
+    versiId: p.normaId,
+    versi: p.normaVersi,
+    tafsirVersiId: p.tafsir?.id ?? null,
+    tafsirVersi: p.tafsirVersi,
     dari: args.dari,
     sampai: args.sampai,
     perbaruiTerkirim: args.perbaruiTerkirim,
-    sasaran: p.jumlah,
-    terkirim: p.terkirim,
+    sasaran: pr.jumlah,
+    terkirim: pr.terkirim,
   };
   const catatan = await prisma.catatanPengaturan.create({
     data: {
@@ -413,12 +575,12 @@ export async function mulaiHitungUlang(args: {
       sasaran: args.kode,
       // Versi ASAL, dengan rinciannya — satu jalan bisa memindahkan hasil dari
       // beberapa versi lama sekaligus.
-      sebelum: { asal: p.asal } as Prisma.InputJsonValue,
+      sebelum: { asal: pr.asal } as Prisma.InputJsonValue,
       sesudah: isi as unknown as Prisma.InputJsonValue,
       olehId: args.olehId,
     },
   });
-  return { ...isi, id: catatan.id, olehId: args.olehId, mulaiPada: catatan.createdAt, sisa: p.jumlah };
+  return { ...isi, id: catatan.id, olehId: args.olehId, mulaiPada: catatan.createdAt, sisa: pr.jumlah };
 }
 
 /** Berapa hasil per panggilan — function Vercel Hobby berumur pendek. */
@@ -426,7 +588,7 @@ export const BATCH_HITUNG_ULANG = 10;
 
 /**
  * Satu putaran hitung ulang massal untuk SATU jalan. Bisa dilanjutkan: yang
- * sudah dihitung ulang memakai norma aktif dan keluar sendiri dari saringan,
+ * sudah dihitung ulang memakai versi aktif dan keluar sendiri dari saringan,
  * dan `setelahId` memastikan yang GAGAL dalam satu putaran berjalan tidak
  * diulang terus. Kalau halaman ditutup di tengah, "Lanjutkan" mengambil sisanya.
  *
@@ -434,7 +596,7 @@ export const BATCH_HITUNG_ULANG = 10;
  * jalannya, tidak pernah dari browser.
  */
 export async function hitungUlangBatch(
-  kode: KodeNorma,
+  kode: KodeTafsir,
   olehId: string,
   jalanId: string,
   setelahId: string | null,
@@ -445,14 +607,14 @@ export async function hitungUlangBatch(
   setelahId: string | null;
   selesai: boolean;
 }> {
-  const def = await cariDefinisiNorma(kode);
-  const aktif = def ? await normaAktif(def.id) : null;
+  const def = await cariDefinisiTes(kode);
+  const p = def ? await pembandingBerlaku(def.id) : null;
   const jalan = await prisma.catatanPengaturan.findUnique({ where: { id: jalanId } });
   const isi = jalan?.jenis === 'HITUNG_ULANG_NORMA' && jalan.sasaran === kode ? (jalan.sesudah as IsiJalan) : null;
-  if (!def || !aktif || !isi) throw new HitungUlangError('Jalan hitung ulang ini tidak ditemukan.', 404);
-  if (isi.versiId !== aktif.id) {
+  if (!def || !p || !adaBerlaku(p) || !isi) throw new HitungUlangError('Jalan hitung ulang ini tidak ditemukan.', 404);
+  if (!jalanMasihBerlaku(isi, p)) {
     throw new HitungUlangError(
-      `Versi norma yang berlaku sudah berganti sejak jalan ini dimulai (v${isi.versi}). Mulai jalan baru untuk versi sekarang.`,
+      'Versi norma atau tafsir yang berlaku sudah berganti sejak jalan ini dimulai. Mulai jalan baru untuk versi sekarang.',
       409,
     );
   }
@@ -461,7 +623,7 @@ export async function hitungUlangBatch(
 
   const baris = await prisma.testResult.findMany({
     where: {
-      ...saringan(def.id, def.formulaVersion, aktif.id, rentang),
+      ...saringan(def.id, def.formulaVersion, p, rentang),
       ...(setelahId ? { id: { gt: setelahId } } : {}),
     },
     orderBy: { id: 'asc' },
@@ -488,7 +650,7 @@ export async function hitungUlangBatch(
     }
   }
   const selesai = baris.length < BATCH_HITUNG_ULANG;
-  if (selesai) await tutupJalan(kode, jalanId, olehId, rentang, def.id, aktif.id, def.formulaVersion);
+  if (selesai) await tutupJalan(kode, jalanId, olehId, rentang, def.id, p, def.formulaVersion);
   return {
     diproses: baris.length,
     gagal,
@@ -504,12 +666,12 @@ export async function hitungUlangBatch(
  * lain tetap tercatat utuh.
  */
 async function tutupJalan(
-  kode: KodeNorma,
+  kode: KodeTafsir,
   jalanId: string,
   olehId: string,
   rentang: RentangSelesai,
   defId: string,
-  aktifId: string,
+  p: Pembanding,
   formulaVersion: string,
 ) {
   const jalan = await prisma.catatanPengaturan.findUnique({ where: { id: jalanId }, select: { createdAt: true } });
@@ -522,16 +684,17 @@ async function tutupJalan(
           testSession: { simulasi: false },
           submittedAt: { gte: rentang.mulai, lte: rentang.akhir },
         },
-        normTableId: aktifId,
+        ...(p.normaId ? { normTableId: p.normaId } : {}),
+        ...(p.tafsir ? { tafsirVersiId: p.tafsir.id } : {}),
         calculatedAt: { gte: jalan.createdAt },
       },
     }),
-    prisma.testResult.count({ where: saringan(defId, formulaVersion, aktifId, rentang) }),
+    prisma.testResult.count({ where: saringan(defId, formulaVersion, p, rentang) }),
     prisma.hasilTerkirim.count({
       where: {
         sumber: 'HITUNG_ULANG',
         diperbaruiPada: { gte: jalan.createdAt },
-        normTableId: aktifId,
+        testResult: { testAttempt: { testDefinitionId: defId } },
       },
     }),
   ]);
