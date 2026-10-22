@@ -473,7 +473,7 @@ surat. Di lingkungan uji:
 | penarikan lamaran (IMAP) hanya dari **kotak uji sendiri** — mati kalau `IMAP_USER` kosong; cron selalu mati | `readMailEnv()`, `readCronSecret()` |
 | kunci Storage produksi tidak dipakai | `readVideoEnv()` |
 | **surat tidak sampai ke tujuan aslinya** | `surat-uji.ts` + `kirim()` di `mailer.ts` |
-| lencana **STAGING** di bilah atas HRD | `hrd/layout.tsx` |
+| lencana **STAGING** di bilah atas HRD — keterangannya mengikuti mode surat yang menyala (`keteranganLencanaUji()`, 22 Okt 2026) | `hrd/layout.tsx` |
 
 Akibat yang disengaja: Preview Vercel yang masih mewarisi `DATABASE_URL`
 produksi **berhenti bisa dibuka**. Variabel Preview harus diisi staging.
@@ -5041,6 +5041,14 @@ Lima hal yang jangan diubah tanpa membaca ini:
   keduanya tertutup begitu penolakannya tercatat. Keputusannya baru tercatat
   saat jendela kabar itu dikirim. Esc hanya menutup jendela paling atas
   (`Modal.tsx`).
+- **Urutan JSX = urutan tumpukan** (22 Oktober 2026, temuan uji F1/F2). `Modal`
+  tidak memakai portal: jendela yang ditulis BELAKANGAN di `LamaranList.tsx`
+  tergambar di atas, dan pengaman Esc membaca urutan DOM yang sama. Pop-up yang
+  bisa membuka jendela kedua (Tinjau jawaban, Tinjau hasil, Catat keputusan WA)
+  WAJIB ditulis SEBELUM `<JendelaTidakLolos>`. Catat keputusan WA dulu ditulis
+  sesudahnya (sejak 20 Okt, ikut ke Production), sehingga jendela Tidak lolos
+  tergambar di bawahnya dan tombolnya tidak bisa diklik. Dikunci
+  `uji/f1f2/03-dua-hrd.spec.ts` (3c).
 
 #### Cadangan umum — migrasi `20261021120000_cadangan_umum`
 
@@ -7657,6 +7665,20 @@ adalah `BELUM_SCREENING`, jadi pemanggil lama tidak berubah perilakunya.
   menjaga gambar soal CFIT tetap terbit. **Jangan menggandakannya lagi**:
   berkas yang tidak dibaca apa pun tapi terbaca seperti sumber kebenaran adalah
   bentuk jebakan yang sama.
+- **SMTP lambat: batas waktu & SATU percobaan ulang sebelum DATA** (22 Oktober
+  2026, temuan uji F1/F2). Login ke `mail.infarm.co.id` terukur 0,3–15,4 dtk,
+  sementara `connectionTimeout` lama 15 dtk. Sekarang `BATAS_SMTP`
+  (`src/lib/smtp-ulang.ts`): sambungan 20 dtk, salam 15 dtk, soket 20 dtk, total
+  per surat 45 dtk; route pengirim surat ber-`maxDuration = 60`.
+  Pengiriman SMTP sungguhan lewat `kirimLewatSmtp()` (`MailComposer` +
+  `SMTPConnection`, modul publik nodemailer), bukan `sendMail()` — nodemailer
+  menandai SEMUA timeout soket sebagai `CONN`, termasuk yang terjadi sesudah
+  DATA, jadi fasenya (SAMBUNG / LOGIN / KIRIM) dicatat sendiri. **Diulang sekali
+  hanya di fase SAMBUNG/LOGIN, kode sementara, terpakai ≤ 20 dtk**
+  (`bolehUlangSmtp()`, `cek:surat`); fase KIRIM tidak pernah diulang — tidak ada
+  surat dobel. Mode ditahan tetap `jsonTransport`. Batasan yang tersisa: route
+  yang mengirim beberapa surat dalam SATU permintaan (kirim-hasil sampai 20 user,
+  jadwal internal per tamu) masih bisa melewati 60 dtk kalau SMTP lambat.
 - **Batas kirim hosting: 2.400/hari, 200/jam, dan MAKSIMAL 20 PENERIMA PER
   PESAN** (cPanel Cloud Standard, dijawab pemegang akun 16 September 2026).
   Jatahnya **gabungan SMTP + PHP dan bukan per mailbox**, jadi sistem Infarm lain

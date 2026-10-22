@@ -86,6 +86,17 @@
 >
 > Uji alur: skenario baru di `05-izin` (simpanan Rincian berbarengan, keputusan WA berbarengan, peringatan dua HRD, unduh CSV norma) dan `03-perubahan` (K1); P2/P6 tidak lagi `temuanDiketahui`. **Belum dijalankan** — user menjalankannya sendiri di localhost.
 
+> **Uji F1/F2 di dev:staging (22 Oktober 2026) — tiga temuan, ditutup:**
+>
+> | Temuan | Keadaan | Yang dijaga sekarang |
+> |---|---|---|
+> | **T1** jendela Tidak lolos tertutup pop-up Catat keputusan WA (sudah ada di Production sejak 20 Okt) | **selesai** | urutan JSX di `LamaranList.tsx` (pop-up asal sebelum jendela kedua); `uji/f1f2` 3c menekan tombolnya lewat layar & memeriksa Esc |
+> | **T2** SMTP habis waktu (staging 4/8 surat; produksi belum ada data sejak 22 Okt) | **selesai** | `BATAS_SMTP` dinaikkan, `kirimLewatSmtp()` mengulang SEKALI hanya sebelum DATA (`bolehUlangSmtp()`, `cek:surat`; diuji server SMTP palsu), `maxDuration = 60` di route pengirim surat |
+> | **T3** keterangan lencana STAGING salah | **selesai** | `keteranganLencanaUji()` (`cek:lingkungan`); `uji/f1f2` 11 |
+>
+> Spek `uji/f1f2/` (14 skenario, ke `dev:staging` :3200, data "UJI-OTOMATIS —",
+> pengaman snapshot psikotes & data user) dan pembersihnya `uji/f1f2/bersihkan.ts`.
+
 > **Dikunci `npm run uji:alur` (staging, 21 Oktober 2026)** — baris berikut
 > sekarang diuji ke database sungguhan, bukan cuma dibaca dari kode (skenario
 > di `uji/alur/`): §1 pemetaan → tab untuk lowongan A–G; gerbang psikotes tanpa
