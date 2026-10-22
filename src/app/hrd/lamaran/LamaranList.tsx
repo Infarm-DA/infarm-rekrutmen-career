@@ -4444,6 +4444,35 @@ export default function LamaranList({
         />
       )}
 
+      {/* ------------------- Catat keputusan prescreening WhatsApp (20 Oktober 2026, siang) */}
+      {catatWaFor && (
+        <CatatKeputusanWa
+          lamaranId={catatWaFor.id}
+          tujuanLanjut={catatWaFor.tabSesudahLanjut ? tabLamaranLabel[catatWaFor.tabSesudahLanjut].text : 'Psikotes'}
+          tutup={() => setCatatWaFor(null)}
+          selesai={(kabar) => {
+            setCatatWaFor(null);
+            setNotice(kabar);
+            router.refresh();
+          }}
+          // Tidak lolos lewat jendela kabar yang sama dengan jalur lain; pop-up
+          // ini tetap terbuka di belakangnya sampai penolakannya tercatat.
+          tidakLolos={(catatan, sow) =>
+            setKeluarFor({ ids: [catatWaFor.id], tahap: catatWaFor.tab, alasanAwal: catatan, prescreeningWa: { sow } })
+          }
+        />
+      )}
+
+      {/*
+        URUTAN DI SINI = URUTAN TUMPUKAN (22 Oktober 2026, temuan uji F1/F2).
+        `Modal` tidak memakai portal: setiap jendela `fixed z-50` tergambar di
+        tempat JSX-nya, jadi yang ditulis BELAKANGAN berada di atas — dan pengaman
+        Esc di `Modal` membaca urutan DOM yang sama ("dialog terakhir = paling
+        atas"). Pop-up yang bisa membuka jendela kedua (Tinjau jawaban, Tinjau
+        hasil, Catat keputusan WA → Tidak lolos) WAJIB ditulis SEBELUM jendela itu.
+        Catat keputusan dulu ditulis sesudah Jendela Tidak lolos, sehingga jendela
+        Tidak lolos tergambar di bawahnya dan tombolnya tidak bisa diklik.
+      */}
       {/* ------------------- Jendela Tidak lolos (pilihan kabar) */}
       {keluarFor && (
         <JendelaTidakLolos
@@ -4545,25 +4574,6 @@ export default function LamaranList({
           }}
           // Tabel di belakang jendela ikut berubah setelah setiap butir dibuka.
           onDibuka={() => router.refresh()}
-        />
-      )}
-
-      {/* ------------------- Catat keputusan prescreening WhatsApp (20 Oktober 2026, siang) */}
-      {catatWaFor && (
-        <CatatKeputusanWa
-          lamaranId={catatWaFor.id}
-          tujuanLanjut={catatWaFor.tabSesudahLanjut ? tabLamaranLabel[catatWaFor.tabSesudahLanjut].text : 'Psikotes'}
-          tutup={() => setCatatWaFor(null)}
-          selesai={(kabar) => {
-            setCatatWaFor(null);
-            setNotice(kabar);
-            router.refresh();
-          }}
-          // Tidak lolos lewat jendela kabar yang sama dengan jalur lain; pop-up
-          // ini tetap terbuka di belakangnya sampai penolakannya tercatat.
-          tidakLolos={(catatan, sow) =>
-            setKeluarFor({ ids: [catatWaFor.id], tahap: catatWaFor.tab, alasanAwal: catatan, prescreeningWa: { sow } })
-          }
         />
       )}
 
