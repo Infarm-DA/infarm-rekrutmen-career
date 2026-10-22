@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_ISIAN } from '../_ui/Isian';
 import { KELAS_TABEL } from '../_ui/Tabel';
+import { BAGIAN_TERIMA, LABEL_BAGIAN_PENDEK, sempitkanIzin } from '@/lib/hasil-user';
 
 /**
  * Daftar user departemen pengguna ("user peminta") pada satu lowongan.
@@ -28,6 +29,8 @@ import { KELAS_TABEL } from '../_ui/Tabel';
  * menjadwalkan, dan bagian hasil saat mengirim. HRD tetap bisa mengubahnya di
  * jendelanya masing-masing. Disimpan per centang, langsung: ia pengaturan
  * orangnya, bukan bagian dari draf pemetaan yang menunggu "Simpan perubahan".
+ * Satu pengecualian, ke arah menyempit saja: mencabut "Terima …" juga
+ * mencabut bagian itu dari tautan yang sudah terbit — lihat di bawah.
  *
  * ## Dinonaktifkan, tidak dihapus
  *
@@ -38,6 +41,14 @@ import { KELAS_TABEL } from '../_ui/Tabel';
  * Menonaktifkan MENCABUT seluruh tautan hasil orang itu (H7b, 21 Oktober 2026)
  * — tanpa itu ia tetap bisa membuka hasil yang pernah dikirim kepadanya.
  * Mengaktifkan kembali tidak memulihkannya; tautan berikutnya diterbitkan baru.
+ *
+ * ## Mencabut centang "Terima …" ikut menyempitkan tautan yang sudah terbit
+ *
+ * Keputusan HRD 22 Oktober 2026 (K1): bagian itu hilang dari setiap tautan
+ * hasil orang itu yang belum dicabut, dan tautan yang tidak menyisakan bagian
+ * apa pun ikut dicabut. Karena tidak bisa dibalik dengan mencentang lagi,
+ * ditegaskan dulu beserta angkanya — dihitung dengan `sempitkanIzin()`, aturan
+ * yang sama dengan server. Mencentang kembali tidak melebarkan tautan lama.
  */
 
 export type UserLowonganBaris = {
@@ -52,6 +63,8 @@ export type UserLowonganBaris = {
   terimaUjian: boolean;
   /** Tautan hasil yang masih bisa dibuka orang ini — dicabut saat dinonaktifkan. */
   tautanBerlaku: number;
+  /** Izin bagian tiap tautan yang belum dicabut — angka penegasan cabut izin. */
+  bagianTautan: string[][];
 };
 
 type Atur = Pick<
@@ -67,7 +80,21 @@ const ATUR_BAWAAN: Atur = {
   terimaUjian: true,
 };
 
-const TERIMA: { kunci: keyof Atur; teks: string }[] = [
+type KunciTerima = 'terimaPrescreening' | 'terimaPsikotes' | 'terimaUjian';
+
+/** Tautan yang ikut berubah kalau satu izin bagian dicabut. */
+function dampakCabut(u: UserLowonganBaris, kunci: KunciTerima) {
+  let disempitkan = 0;
+  let dicabut = 0;
+  for (const b of u.bagianTautan) {
+    const h = sempitkanIzin(b, [BAGIAN_TERIMA[kunci]]);
+    if (h.cabut) dicabut += 1;
+    else if (h.berubah) disempitkan += 1;
+  }
+  return { disempitkan, dicabut };
+}
+
+const TERIMA: { kunci: KunciTerima; teks: string }[] = [
   { kunci: 'terimaPrescreening', teks: 'Prescreening' },
   { kunci: 'terimaPsikotes', teks: 'Psikotes' },
   { kunci: 'terimaUjian', teks: 'Tes teknis' },
@@ -93,6 +120,8 @@ export function UserLowongan({
   const [error, setError] = useState<string | null>(null);
   /** User yang sedang ditanyakan penonaktifannya — penegasan inline, dua langkah. */
   const [tanyaNonaktif, setTanyaNonaktif] = useState<string | null>(null);
+  /** Centang "Terima …" yang sedang ditanyakan pencabutannya. */
+  const [tanyaCabut, setTanyaCabut] = useState<{ userId: string; kunci: KunciTerima } | null>(null);
 
   async function kirim(body: unknown, tag: string) {
     setBusy(tag);
@@ -198,17 +227,65 @@ export function UserLowongan({
                               className={centang}
                               checked={u[t.kunci]}
                               disabled={!u.aktif || busy === tag}
-                              onChange={(e) =>
+                              onChange={(e) => {
+                                const d = dampakCabut(u, t.kunci);
+                                if (!e.target.checked && d.disempitkan + d.dicabut > 0) {
+                                  setTanyaCabut({ userId: u.id, kunci: t.kunci });
+                                  return;
+                                }
                                 void kirim(
                                   { action: 'USER_ATUR', userId: u.id, [t.kunci]: e.target.checked },
                                   tag,
-                                )
-                              }
+                                );
+                              }}
                             />
                             {t.teks}
                           </label>
                         ))}
                       </div>
+                      {tanyaCabut?.userId === u.id &&
+                        (() => {
+                          const d = dampakCabut(u, tanyaCabut.kunci);
+                          const bagian = LABEL_BAGIAN_PENDEK[BAGIAN_TERIMA[tanyaCabut.kunci]];
+                          return (
+                            <div className="mt-2 max-w-sm rounded-lg border border-amber-200 bg-amber-50 p-2 text-meta text-amber-900">
+                              <p>
+                                <strong className="tabular-nums">{d.disempitkan + d.dicabut}</strong> tautan
+                                hasil milik {u.nama} akan kehilangan bagian <strong>{bagian}</strong>
+                                {d.dicabut > 0 && (
+                                  <>
+                                    {' '}— <strong className="tabular-nums">{d.dicabut}</strong> di antaranya
+                                    tidak menyisakan bagian apa pun dan ikut dicabut
+                                  </>
+                                )}
+                                . Mencentang kembali tidak mengembalikannya; hasilnya harus dikirim ulang.
+                              </p>
+                              <div className="mt-2 flex justify-end gap-2">
+                                <button
+                                  type="button"
+                                  disabled={busy !== null}
+                                  onClick={() => setTanyaCabut(null)}
+                                  className={kelasTombol('sekunder', 'kecil')}
+                                >
+                                  Batal
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busy !== null}
+                                  onClick={() =>
+                                    void kirim(
+                                      { action: 'USER_ATUR', userId: u.id, [tanyaCabut.kunci]: false },
+                                      tag,
+                                    ).then((ok) => ok && setTanyaCabut(null))
+                                  }
+                                  className={kelasTombol('bahaya', 'kecil')}
+                                >
+                                  {busy === tag ? 'Menyimpan…' : 'Ya, cabut izinnya'}
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })()}
                     </td>
                     <td className={`${KELAS_TABEL.sel} text-right`}>
                       {/* Menonaktifkan MENCABUT tautan hasilnya (H7b) dan tidak bisa
@@ -279,7 +356,8 @@ export function UserLowongan({
           tersimpan padahal belum. */}
       <p className="mt-2 text-meta leading-relaxed text-tinta-redup">
         Pilihan &ldquo;Terima hasil&rdquo; jadi centang bawaan saat HRD mengirim hasil; tetap bisa
-        diubah saat mengirim. <strong>Formulir data diri tidak pernah dikirim ke user</strong>, dan
+        diubah saat mengirim. Mencabut centangnya juga menghapus bagian itu dari tautan hasil yang
+        sudah terkirim ke orang itu. <strong>Formulir data diri tidak pernah dikirim ke user</strong>, dan
         dari prescreening yang terbaca hanya keputusan serta sikap SoW — catatan HRD tidak ikut.
         Setiap centang tersimpan langsung, tidak ikut tombol &ldquo;Simpan perubahan&rdquo;.
       </p>

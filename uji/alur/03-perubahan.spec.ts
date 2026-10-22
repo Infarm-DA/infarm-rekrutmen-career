@@ -296,4 +296,39 @@ test.describe('6. Perubahan di tengah jalan', () => {
     expect((await prisma.testSession.findUniqueOrThrow({ where: { id: sesiId } })).linkBaruSejak).toBeNull();
     expect((await tabDari(k.id)).keadaan).not.toBe('LINK_BARU_BELUM_DIKIRIM');
   });
+
+  // K1 — temuan audit 8 / N2 (22 Oktober 2026).
+  test('izin "Terima …" dicabut — tautan /u/ yang sudah terbit ikut menyempit, lalu dicabut', async ({ admin, anon }) => {
+    const L = await buatLowonganUji(admin, { nama: 'Cabut Izin', tes: ['PAPI'] });
+    const email = `user.izin.${Date.now()}@contoh.test`;
+    await aksiLowongan(admin.api, L.id, { action: 'USER_TAMBAH', nama: 'Contoh User Izin', email, terimaPsikotes: true, terimaUjian: true });
+    const user = await prisma.positionUser.findFirstOrThrow({ where: { positionId: L.id, email }, select: { id: true } });
+    const k = await buatKandidat(admin, L.id, 'Cabut Izin');
+    await lolosCv(admin, k);
+    const { link } = await buatLinkTes(admin, k);
+    await kerjakanTes(anon, link!, { nama: k.nama, email: k.email });
+    const sesiId = await sesiDari(k.id);
+    await kirim(admin.api, `/api/hrd/sessions/${sesiId}/kirim-hasil`, { userIds: [user.id] });
+    const tautanU = tautanTerakhir(email, '/u/');
+    // Bentuk tautan LAMA (sebelum Tahap H2): daftar kosong = psikotes + ujian.
+    await prisma.resultLink.updateMany({ where: { positionUserId: user.id }, data: { bagian: [] } });
+
+    const r1 = await aksiLowongan(admin.api, L.id, { action: 'USER_ATUR', userId: user.id, terimaPsikotes: false });
+    expect(r1).toMatchObject({ disempitkan: 1, dicabut: 0 });
+    let t = await prisma.resultLink.findFirstOrThrow({ where: { positionUserId: user.id } });
+    expect(t.bagian, 'psikotes hilang, ujian tersisa').toEqual(['UJIAN']);
+    expect(t.revokedAt).toBeNull();
+    expect((await anon.get(new URL(tautanU).pathname)).status()).toBe(200);
+
+    // Mencentang kembali TIDAK melebarkan tautan lama.
+    await aksiLowongan(admin.api, L.id, { action: 'USER_ATUR', userId: user.id, terimaPsikotes: true });
+    t = await prisma.resultLink.findFirstOrThrow({ where: { positionUserId: user.id } });
+    expect(t.bagian).toEqual(['UJIAN']);
+
+    // Bagian terakhir dicabut → tautannya dicabut, bukan disimpan kosong.
+    const r2 = await aksiLowongan(admin.api, L.id, { action: 'USER_ATUR', userId: user.id, terimaUjian: false });
+    expect(r2).toMatchObject({ disempitkan: 0, dicabut: 1 });
+    t = await prisma.resultLink.findFirstOrThrow({ where: { positionUserId: user.id } });
+    expect(t.revokedAt).not.toBeNull();
+  });
 });

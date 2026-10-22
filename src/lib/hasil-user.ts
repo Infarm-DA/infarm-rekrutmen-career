@@ -80,6 +80,39 @@ export type TerimaHasil = {
   terimaUjian: boolean;
 };
 
+/** Centang "Terima …" → bagian yang diizinkannya. */
+export const BAGIAN_TERIMA: Record<keyof TerimaHasil, BagianHasil> = {
+  terimaPrescreening: 'PRESCREENING',
+  terimaPsikotes: 'PSIKOTES',
+  terimaUjian: 'UJIAN',
+};
+
+/**
+ * Tautan yang SUDAH TERBIT setelah izin bagian dicabut (keputusan HRD 22 Oktober
+ * 2026, K1 — temuan audit 8 / N2).
+ *
+ * Mencabut centang "Terima psikotes" menghapus bagian itu dari tautan yang masih
+ * berlaku — sebelumnya cuma mengubah centang bawaan kiriman berikutnya, sementara
+ * tautan lama tetap menampilkan psikotes kepada orang yang izinnya sudah dicabut.
+ *
+ * Daftar KOSONG (tautan lama) diwujudkan lebih dulu lewat `bagianIzin()`. Kalau
+ * langsung dikurangi, daftar kosong yang tersisa terbaca lagi sebagai
+ * psikotes + ujian — persis yang barusan dicabut. Karena itu juga, tautan yang
+ * tidak menyisakan bagian apa pun DICABUT (`cabut`), bukan disimpan kosong.
+ *
+ * Arahnya satu: mencentang kembali TIDAK melebarkan tautan lama; HRD mengirim
+ * ulang.
+ */
+export function sempitkanIzin(
+  tersimpan: readonly string[],
+  dicabut: readonly BagianHasil[],
+): { bagian: BagianHasil[]; cabut: boolean; berubah: boolean } {
+  const izin = bagianIzin(tersimpan);
+  const bagian = izin.filter((b) => !dicabut.includes(b));
+  const berubah = bagian.length !== izin.length;
+  return { bagian, cabut: berubah && bagian.length === 0, berubah };
+}
+
 /**
  * Centang bawaan satu user: bagian yang TERSEDIA dan memang diterimanya.
  * Bawaan saja — HRD masih bisa mengubahnya saat mengirim.

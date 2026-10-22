@@ -36,6 +36,8 @@ import {
   MIN_HARI,
   periksaHari,
   tautanMasihHidup,
+  sempitkanIzin,
+  BAGIAN_TERIMA,
   type BagianHasil,
 } from '../src/lib/hasil-user';
 
@@ -646,5 +648,44 @@ console.log('\n== Tautan BEKU (21 Oktober 2026): psikotes sampai = tidak ada yan
     ['PSIKOTES'],
   );
 }
+
+console.log('\n== Cabut izin bagian MENYEMPITKAN tautan yang sudah terbit (K1, 22 Oktober 2026) ==');
+{
+  sama('tautan lama (kosong = psikotes + ujian) — cabut psikotes -> tinggal ujian', sempitkanIzin([], ['PSIKOTES']), {
+    bagian: ['UJIAN'],
+    cabut: false,
+    berubah: true,
+  });
+  sama(
+    'tautan lama — cabut psikotes & ujian -> DICABUT, bukan disimpan kosong (kosong = psikotes + ujian lagi)',
+    sempitkanIzin([], ['PSIKOTES', 'UJIAN']),
+    { bagian: [], cabut: true, berubah: true },
+  );
+  sama('bagian terakhir dicabut -> tautan dicabut', sempitkanIzin(['PRESCREENING'], ['PRESCREENING']), {
+    bagian: [],
+    cabut: true,
+    berubah: true,
+  });
+  sama('bagian yang memang tidak ada -> tidak berubah', sempitkanIzin(['UJIAN'], ['PSIKOTES']), {
+    bagian: ['UJIAN'],
+    cabut: false,
+    berubah: false,
+  });
+  sama('urutan tampil tetap', sempitkanIzin(['UJIAN', 'PSIKOTES', 'PRESCREENING'], ['PSIKOTES']).bagian, [
+    'PRESCREENING',
+    'UJIAN',
+  ]);
+  sama(
+    'hasilnya dibaca bagianIzin apa adanya (tidak kembali ke bentuk lama)',
+    bagianIzin(sempitkanIzin([], ['UJIAN']).bagian),
+    ['PSIKOTES'],
+  );
+  sama('centang -> bagian', BAGIAN_TERIMA, {
+    terimaPrescreening: 'PRESCREENING',
+    terimaPsikotes: 'PSIKOTES',
+    terimaUjian: 'UJIAN',
+  });
+}
+
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

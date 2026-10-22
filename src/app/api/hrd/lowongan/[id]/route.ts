@@ -15,7 +15,7 @@ import { bacaTautanSow } from '@/lib/sow';
 import { simpanPaketScreening } from '@/lib/screening-paket';
 import { ScreeningError } from '@/lib/screening-store';
 import { KirimanError } from '@/lib/kiriman';
-import { nonaktifkanUserPeminta } from '@/lib/hasil-link';
+import { aturUserPeminta, nonaktifkanUserPeminta } from '@/lib/hasil-link';
 
 export const dynamic = 'force-dynamic';
 
@@ -533,8 +533,10 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         }
         const data = bidangAturUser(body);
         if (Object.keys(data).length === 0) return NextResponse.json({ ok: true });
-        await prisma.positionUser.update({ where: { id: sasaran.id }, data, select: { id: true } });
-        return NextResponse.json({ ok: true });
+        // Mencabut izin bagian ikut menyempitkan tautan yang sudah terbit
+        // (K1, 22 Oktober 2026) — satu transaksi di `aturUserPeminta()`.
+        const hasil = await aturUserPeminta(sasaran.id, data, user.id);
+        return NextResponse.json({ ok: true, ...hasil });
       }
 
       case 'SCREENING': {

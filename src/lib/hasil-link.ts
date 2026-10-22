@@ -6,8 +6,12 @@ import { catatKirim } from './pengiriman';
 import { bekukanHasilTautan, hitungBekuPerTautan } from './hasil-beku';
 import { sebutanLowongan } from './lowongan';
 import {
+  BAGIAN_TERIMA,
   LABEL_BAGIAN,
+  LABEL_BAGIAN_PENDEK,
   PERINGATAN_IPSATIF,
+  sempitkanIzin,
+  type TerimaHasil,
   bagianBawaanUser,
   bagianBaru,
   bagianIzin,
@@ -383,6 +387,69 @@ export async function nonaktifkanUserPeminta(userId: string, olehId: string): Pr
       })),
     });
     return tautan.length;
+  });
+}
+
+/**
+ * Menyimpan centang "Ikut interview" / "Terima …" satu user peminta, dan —
+ * kalau ada izin bagian yang DICABUT — menyempitkan seluruh tautan hasilnya
+ * yang belum dicabut, dalam transaksi yang sama (keputusan HRD 22 Oktober 2026,
+ * K1 — temuan audit 8 / N2). Aturannya `sempitkanIzin()`.
+ *
+ * Yang sudah kedaluwarsa ikut disempitkan, alasan yang sama dengan
+ * `nonaktifkanUserPeminta()`: kirim ulang dari "Surat belum terkirim" memakai
+ * izin yang tersimpan di tautannya. Mencentang kembali hanya mengubah
+ * centangnya — tautan lama tidak dilebarkan.
+ */
+export async function aturUserPeminta(
+  userId: string,
+  data: Partial<TerimaHasil> & { ikutInterview?: boolean },
+  olehId: string,
+): Promise<{ disempitkan: number; dicabut: number }> {
+  const sekarang = new Date();
+  return prisma.$transaction(async (tx) => {
+    const lama = await tx.positionUser.findUniqueOrThrow({
+      where: { id: userId },
+      select: { nama: true, terimaPrescreening: true, terimaPsikotes: true, terimaUjian: true },
+    });
+    await tx.positionUser.update({ where: { id: userId }, data, select: { id: true } });
+
+    const dicabutBagian = (Object.keys(BAGIAN_TERIMA) as (keyof TerimaHasil)[])
+      .filter((k) => lama[k] && data[k] === false)
+      .map((k) => BAGIAN_TERIMA[k]);
+    if (dicabutBagian.length === 0) return { disempitkan: 0, dicabut: 0 };
+
+    const tautan = await tx.resultLink.findMany({
+      where: { positionUserId: userId, revokedAt: null },
+      select: { id: true, testSessionId: true, bagian: true },
+    });
+    let disempitkan = 0;
+    let dicabut = 0;
+    const sebutan = dicabutBagian.map((b) => LABEL_BAGIAN_PENDEK[b]).join(', ');
+    for (const t of tautan) {
+      const hasil = sempitkanIzin(t.bagian, dicabutBagian);
+      if (!hasil.berubah) continue;
+      if (hasil.cabut) {
+        dicabut += 1;
+        await tx.resultLink.update({ where: { id: t.id }, data: { revokedAt: sekarang }, select: { id: true } });
+      } else {
+        disempitkan += 1;
+        await tx.resultLink.update({ where: { id: t.id }, data: { bagian: hasil.bagian }, select: { id: true } });
+      }
+      await tx.reviewLog.create({
+        data: {
+          testSessionId: t.testSessionId,
+          reviewerId: olehId,
+          action: ReviewAction.COMMENT,
+          note: hasil.cabut
+            ? `Izin ${sebutan} untuk ${lama.nama} dicabut; tautan hasilnya tidak menyisakan bagian apa pun dan ikut dicabut.`
+            : `Izin ${sebutan} untuk ${lama.nama} dicabut; bagian itu dihapus dari tautan hasilnya ` +
+              `(tersisa: ${hasil.bagian.map((b) => LABEL_BAGIAN_PENDEK[b]).join(', ')}). ` +
+              'Mencentang kembali tidak mengembalikannya; hasil harus dikirim ulang.',
+        },
+      });
+    }
+    return { disempitkan, dicabut };
   });
 }
 

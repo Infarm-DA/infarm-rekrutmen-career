@@ -79,7 +79,7 @@ const ISI_RINCIAN = {
 export default async function RincianLowonganPage({ params }: { params: { id: string } }) {
   await requireHrd();
 
-  const [p, departemen, pustaka, sesiBerjalan, paket, tautanBerlaku] = await Promise.all([
+  const [p, departemen, pustaka, sesiBerjalan, paket, tautanBerlaku, tautanBelumDicabut] = await Promise.all([
     prisma.position.findUnique({ where: { id: params.id }, select: ISI_RINCIAN }),
     daftarDepartemen(),
     susunPustakaDokumen(),
@@ -98,9 +98,20 @@ export default async function RincianLowonganPage({ params }: { params: { id: st
       },
       _count: { _all: true },
     }),
+    // Izin bagian tiap tautan yang belum dicabut (yang kedaluwarsa ikut) — angka
+    // penegasan saat centang "Terima …" dicabut (K1, 22 Oktober 2026). Dihitung
+    // di layar dengan `sempitkanIzin()`, aturan yang sama dengan server.
+    prisma.resultLink.findMany({
+      where: { positionUser: { positionId: params.id }, revokedAt: null },
+      select: { positionUserId: true, bagian: true },
+    }),
   ]);
   if (!p) notFound();
   const jumlahTautan = new Map(tautanBerlaku.map((t) => [t.positionUserId, t._count._all]));
+  const bagianTautan = new Map<string, string[][]>();
+  for (const t of tautanBelumDicabut) {
+    bagianTautan.set(t.positionUserId, [...(bagianTautan.get(t.positionUserId) ?? []), t.bagian]);
+  }
 
   const status = statusLowongan({ aktif: p.isActive, openAt: p.openAt, closeAt: p.closeAt }, new Date());
   const tanda = tandaLowonganTutup(status);
@@ -184,6 +195,7 @@ export default async function RincianLowonganPage({ params }: { params: { id: st
           terimaPsikotes: u.terimaPsikotes,
           terimaUjian: u.terimaUjian,
           tautanBerlaku: jumlahTautan.get(u.id) ?? 0,
+          bagianTautan: bagianTautan.get(u.id) ?? [],
         }))}
         departemen={departemen}
         pilihanNaskah={pustaka.pilihanNaskah}
