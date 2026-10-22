@@ -212,10 +212,15 @@ export const scorePapi: ScoringEngine = (input) => {
       `Norma ${input.norm.name} tidak punya rentang yang cocok untuk faktor ${noBand.join(', ')}.`,
     );
   }
-  if (input.norm && noDescription.length > 0 && noDescription.length < factors.length) {
+  // Faktor tanpa baris norma sudah disebut peringatan di atas — yang dikecualikan
+  // cuma mereka. Dulu syaratnya `noDescription.length < factors.length`, jadi
+  // norma yang barisnya ADA tapi SELURUH kalimatnya kosong lewat tanpa satu
+  // peringatan pun (audit psikotes 22 Oktober 2026). Hanya pesan; skor tidak berubah.
+  const tanpaKalimat = noDescription.filter((f) => !noBand.includes(f));
+  if (input.norm && tanpaKalimat.length > 0) {
     warnings.push(
       `Deskripsi hasil belum diisi pada rentang skor yang dicapai kandidat untuk faktor ` +
-        `${noDescription.join(', ')}. Rentang itu tampil tanpa kalimat penjelasan.`,
+        `${tanpaKalimat.join(', ')}. Rentang itu tampil tanpa kalimat penjelasan.`,
     );
   }
   if ((input.dimensionRefs ?? []).length === 0) {

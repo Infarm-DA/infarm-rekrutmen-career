@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { scorePapi } from '../src/lib/scoring/papi';
+import { toLookup } from '../src/lib/scoring/norm-lookup';
 import type { NormLookup, ScoringInput } from '../src/lib/scoring/types';
 import { bandNormaBerkas, normaBerkas } from './_norma-berkas';
 
@@ -365,6 +366,22 @@ console.log('\nBagian 6 — tanpa tabel norma');
   check('Skor mentah tetap benar', scoreOf(out, 'L') === HARAPAN.L, scoreOf(out, 'L'));
   check('Kategori kosong', out.finalScores.every((s) => s.category === null));
   check('Peringatan norma muncul', out.warnings.some((w) => w.includes('norma PAPI belum tersedia')), out.warnings);
+}
+
+// ---------- Bagian 6b: baris norma ada, SELURUH kalimatnya kosong ----------
+// Dulu tanpa peringatan sama sekali (syarat `< factors.length`) — audit psikotes
+// 22 Oktober 2026. Pencarinya tetap toLookup aplikasi, hanya isi deskripsinya dikosongkan.
+console.log('\nBagian 6b — norma tanpa satu kalimat pun');
+{
+  const kosong = bandNormaBerkas('PAPI').map((b) => ({ ...b, description: null }));
+  const normaKosong = toLookup({ id: 'kosong', code: 'PAPI_KATEGORI', name: 'Norma tanpa kalimat', version: 1, bands: kosong });
+  const out = scorePapi({ ...build(CONTOH), norm: normaKosong });
+  check('Skor mentah tetap sama', scoreOf(out, 'L') === HARAPAN.L, scoreOf(out, 'L'));
+  check('Peringatan "deskripsi belum diisi" muncul walau SEMUA faktor kosong', out.warnings.some((w) => w.includes('Deskripsi hasil belum diisi') && w.includes('Z')), out.warnings);
+  check('Tidak ada peringatan "tidak punya rentang" (barisnya ada)', !out.warnings.some((w) => w.includes('tidak punya rentang')), out.warnings);
+
+  const out2 = scorePapi(build(CONTOH));
+  check('Norma berkas lengkap → tanpa peringatan deskripsi', !out2.warnings.some((w) => w.includes('Deskripsi hasil belum diisi')), out2.warnings);
 }
 
 // ---------- Bagian 7: konsistensi pada 200 pola acak ----------

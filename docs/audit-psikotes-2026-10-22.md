@@ -81,10 +81,14 @@ Semua `verify:*`, `cek:norma`, dan `cek:hasil` **lolos** sebelum audit dimulai.
      `bacaDeskripsiKepribadian()`.
    - Line DISC tanpa profil tampil di `/u` sebagai **"Tidak ada rumus yang cocok
      —"** tanpa keterangan, karena peringatannya sengaja disembunyikan dari user.
-5. **Mesin PAPI tidak memberi peringatan kalau SEMUA faktor tanpa kalimat.**
+5. **Mesin PAPI tidak memberi peringatan kalau SEMUA faktor tanpa kalimat**
+   padahal barisnya ada.
    - Syaratnya `noDescription.length < factors.length`
-     ([papi.ts:215](../src/lib/scoring/papi.ts#L215)). Inilah keadaan yang
-     membuat masalah 11 Agustus–22 Oktober tak terlihat.
+     ([papi.ts:215](../src/lib/scoring/papi.ts#L215)).
+   - *Koreksi (Tahap 2):* masalah 11 Agustus–22 Oktober **memang** memunculkan
+     peringatan lain, yaitu "tidak punya rentang yang cocok" (kesiapan
+     langkah 9). Yang tidak berperingatan hanya bentuk lain: baris ada, semua
+     kalimatnya kosong. Diperbaiki di Tahap 2.
    - Panel Kelengkapan juga tidak bisa menangkap norma yang isinya kurang dari
      sumbernya. Ia hanya menghitung rentang yang deskripsinya kosong sama
      sekali, sedangkan v3 punya deskripsi, hanya tidak lengkap.
