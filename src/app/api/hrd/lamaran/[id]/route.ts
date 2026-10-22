@@ -18,17 +18,15 @@ import {
   AksiLamaranError,
   jadwalkanInterviewLangsung,
   tandaiLolosCv,
-  terbitkanLinkTes,
 } from '@/lib/lamaran-aksi';
 import { bacaTabSatuLamaran, dasarTidakLolos } from '@/lib/hitung-tab';
 import { catatKiriman, KirimanError, namaTesDb, periksaJatahEmail, statusDariHasil } from '@/lib/kiriman';
 import { penolakanAktif } from '@/lib/env';
-import { isiTemplateKiriman, periksaNaskahPsikotes, periksaTemplateKiriman } from '@/lib/template-kiriman';
+import { isiTemplateKiriman, periksaTemplateKiriman } from '@/lib/template-kiriman';
 import { sebutanPosisi } from '@/lib/lowongan';
 import { bacaNomor } from '@/lib/whatsapp';
 import { TAB_PERJALANAN } from '@/lib/tahap';
 import { catatanSunting, periksaSunting, ringkasPerubahan } from '@/lib/lamaran-sunting';
-import { periksaPerihalUndangan } from '@/lib/naskah-undangan';
 import { bacaWaktuWib, tanggalWibJamSimpan } from '@/lib/kalender';
 import { setHiringDecision, tolakSebelumTes } from '@/lib/sessions';
 import { tinjauJawaban } from '@/lib/screening-link';
@@ -192,75 +190,12 @@ const bodySchema = z.discriminatedUnion('action', [
      */
     telepon: z.string().max(60).nullish(),
   }),
-  z.object({
-    action: z.literal('BUAT_LINK'),
-    /**
-     * Tes yang akan dikerjakan. **Boleh kosong**, dan itu jalur utamanya.
-     *
-     * Kosong berarti "pakai paket lowongannya" — pertanyaan yang sudah
-     * dijawab sekali di halaman Lowongan tidak ditanyakan lagi seratus kali,
-     * dan setiap kali ditanyakan ada kemungkinan salah centang yang baru
-     * ketahuan setelah kandidat mengerjakan tes yang keliru.
-     *
-     * Diisi hanya untuk pengecualian, dari panel pembuatan link di halaman
-     * Kandidat. Konsekuensinya diterima terang-terangan: kalau paket
-     * lowongannya salah, SELURUH kandidat lowongan itu menerima tes yang
-     * salah, dan tidak ada layar yang menanyakan ulang.
-     */
-    testCodes: z.array(z.string().min(1)).min(1).optional(),
-    validForDays: z.number().int().min(1).max(90).default(7),
-    // `positionApplied` DIBUANG (H7b, 21 Oktober 2026, temuan P9): ketikan
-    // posisi dari layar menang atas lowongan pilihan HRD, bisa menimpanya, dan
-    // kalau tidak cocok membuat gerbang prescreening terlewati. Kalau masih
-    // dikirim pemanggil lama, zod membuangnya — lowongan selalu dibaca dari
-    // lamarannya sendiri (`terbitkanLinkTes()`).
-    /**
-     * Kirimkan undangan tesnya lewat email (29 Agustus 2026).
-     *
-     * Bawaannya **true**, berbeda dari `kirimEmail` pada tautan screening yang
-     * bawaannya false: pengiriman lewat email sudah jadi perilaku jalur ini
-     * sejak awal, dan pemanggil lama tidak boleh berubah artinya karena kolom
-     * baru ditambahkan. Yang meminta jalur lain menyebutkannya.
-     *
-     * `false` berarti HRD akan mengirimkan sendiri lewat WhatsApp — linknya
-     * dikembalikan ke layar dan **hanya di sana**, sama seperti biasa.
-     *
-     * **Ini menyimpang dari aturan lama "link tes hanya lewat email".** Yang
-     * ditukar nyata dan harus tetap terbaca: email punya catatan pengiriman
-     * (terkirim, gagal, kapan) dan alamatnya sudah terverifikasi sejak
-     * melamar, sedangkan WhatsApp tidak punya keduanya — nomor bisa salah
-     * ketik atau dipakai bersama, dan yang menekan kirim manusia, jadi
-     * aplikasi tidak pernah tahu pesannya sampai atau tidak. Diminta HRD
-     * secara eksplisit dan dikonfirmasi ulang setelah diangkat.
-     *
-     * Karena tidak tercatat, jalur WhatsApp **tidak bisa dijalankan massal** —
-     * itu dijaga di layar, tempat tombol kirimnya memang ditekan satu-satu.
-     */
-    kirimEmail: z.boolean().default(true),
-    /**
-     * Naskah undangan suntingan HRD, memuat penanda `{{link}}` (10 September
-     * 2026).
-     *
-     * Kolom yang sama sudah lama diterima route "Input lamaran"; yang ditambah
-     * di sini cuma jalannya, supaya jendela "Kirim link tes" bisa menampilkan
-     * naskah yang benar-benar akan berangkat — bukan mengirim naskah yang tidak
-     * pernah dilihat siapa pun.
-     *
-     * Tidak disebut = pakai naskah bawaan, jadi pemanggil lama tidak berubah
-     * perilakunya. Bentuknya diperiksa di bawah dengan fungsi yang sama dengan
-     * yang dipakai layar — bukan aturan kedua.
-     */
-    pesan: z.string().max(8000).optional(),
-    perihal: z.string().max(200).optional(),
-    /**
-     * Nomor WhatsApp, kalau tautannya hendak dikirim lewat sana.
-     *
-     * Ditanyakan di jendela itu karena jalur WhatsApp tidak bisa berjalan tanpa
-     * nomor, sementara kotak nomornya di "Tandai lolos CV" boleh dikosongkan —
-     * dan yang dikosongkan di sana baru ketahuan di sini.
-     */
-    telepon: z.string().max(60).optional(),
-  }),
+  // BUAT_LINK DIBUANG (22 Oktober 2026, temuan audit 3): tidak ada pemanggil di
+  // layar, dan jalurnya melewati batas email per jam, tidak mencatat teks yang
+  // terkirim ke `kiriman_kandidat`, serta menerima `testCodes` dari klien yang
+  // bisa mengganti paket lowongan. Link psikotes terbit lewat SATU jalan:
+  // `POST /api/hrd/kiriman` (KIRIM jenis PSIKOTES), dan formulir Input lamaran
+  // memanggil `terbitkanLinkTes()` langsung.
   /**
    * Lolos CV → langsung interview, tanpa psikotes (22 September 2026).
    * Isinya di `jadwalkanInterviewLangsung()`. Bentuk jadwalnya sama dengan
@@ -957,56 +892,6 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           },
         });
         return NextResponse.json({ ok: true });
-
-      case 'BUAT_LINK': {
-        /**
-         * Isinya di `src/lib/lamaran-aksi.ts`.
-         *
-         * Dipindahkan 31 Agustus 2026 karena pemanggilnya jadi dua: tombol per
-         * baris di Progress rekrutmen, dan formulir "Input lamaran" yang bisa
-         * memasukkan kandidat langsung di tahap psikotes. Salinan kedua akan
-         * menyimpang suatu hari, dan yang menyimpang di sini tidak memunculkan
-         * error — hanya satu jalur yang berhenti menuliskan `positionId` pada
-         * sesinya, atau berhenti mencatat di `review_logs`.
-         *
-         * `link` hanya muncul di response ini, sekali — signature-nya tidak
-         * pernah disimpan.
-         */
-        /**
-         * Naskahnya diperiksa SEBELUM sesinya dibuat.
-         *
-         * Kalau diperiksa sesudahnya, link yang sudah terbit tidak bisa
-         * dibatalkan lagi — signature-nya tidak pernah disimpan — dan yang
-         * tertinggal adalah sesi hidup beserta pesan gagal. Fungsi pemeriksanya
-         * sama dengan yang dipakai layar, bukan aturan kedua: aturan kedua
-         * pasti menyimpang, dan yang menemukan selisihnya HRD yang naskahnya
-         * diterima di satu layar lalu ditolak di layar lain.
-         *
-         * Hanya berarti pada jalur EMAIL. Di jalur WhatsApp server tidak
-         * mengirim apa pun — naskahnya tinggal di browser sampai tombol
-         * WhatsApp ditekan.
-         */
-        if (body.kirimEmail) {
-          const salah =
-            (body.pesan !== undefined
-              ? periksaNaskahPsikotes(body.pesan, await namaTesDb()).tolak.join(' ') || null
-              : null) ??
-            (body.perihal !== undefined ? periksaPerihalUndangan(body.perihal) : null);
-          if (salah) return NextResponse.json({ message: salah }, { status: 400 });
-        }
-
-        const hasil = await terbitkanLinkTes({
-          lamaranId: lamaran.id,
-          olehId: user.id,
-          testCodes: body.testCodes,
-          validForDays: body.validForDays,
-          kirimEmail: body.kirimEmail,
-          pesan: body.pesan,
-          perihal: body.perihal,
-          telepon: body.telepon,
-        });
-        return NextResponse.json({ ok: true, ...hasil });
-      }
 
       case 'INTERVIEW_LANGSUNG': {
         const mulai = bacaWaktuWib(body.mulai);

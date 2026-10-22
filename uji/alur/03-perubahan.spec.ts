@@ -25,6 +25,7 @@ import {
   lolosCv,
   pustakaContoh,
   sesiDari,
+  tabDari,
   tautanTerakhir,
   temuanDiketahui,
   tokenDari,
@@ -234,5 +235,75 @@ test.describe('6. Perubahan di tengah jalan', () => {
     } finally {
       await kirim(admin.api, '/api/hrd/psikotes/tes', { kode: 'BELBIN', aktif: true });
     }
+  });
+
+  // Temuan audit 1 / N3 (22 Oktober 2026).
+  test('Gabungkan lowongan — user peminta, tautan hasil, prescreening, & template ikut pindah', async ({ admin, anon }) => {
+    const asal = await buatLowonganUji(admin, { nama: 'Gabung Asal', tes: ['PAPI'], templateWa: true });
+    const tujuan = await buatLowonganUji(admin, { nama: 'Gabung Tujuan', tes: ['PAPI'], templateWa: true });
+    const kode = Date.now();
+    const sama = `user.gabung.${kode}@contoh.test`;
+    const sendiri = `user.gabung.asal.${kode}@contoh.test`;
+    await aksiLowongan(admin.api, asal.id, { action: 'USER_TAMBAH', nama: 'Contoh User Sama', email: sama, ikutInterview: true, terimaPsikotes: true });
+    await aksiLowongan(admin.api, asal.id, { action: 'USER_TAMBAH', nama: 'Contoh User Asal', email: sendiri });
+    await aksiLowongan(admin.api, tujuan.id, {
+      action: 'USER_TAMBAH',
+      nama: 'Contoh User Sama (tujuan)',
+      email: sama,
+      ikutInterview: false,
+      terimaPrescreening: true,
+    });
+    const userAsal = await prisma.positionUser.findFirstOrThrow({ where: { positionId: asal.id, email: sama }, select: { id: true } });
+    const userTujuan = await prisma.positionUser.findFirstOrThrow({ where: { positionId: tujuan.id, email: sama }, select: { id: true } });
+
+    // Kandidat lowongan asal, hasil psikotes dikirim ke user yang alamatnya ada di kedua lowongan.
+    const k = await buatKandidat(admin, asal.id, 'Gabung');
+    await lolosCv(admin, k);
+    const { link } = await buatLinkTes(admin, k);
+    await kerjakanTes(anon, link!, { nama: k.nama, email: k.email });
+    const sesiId = await sesiDari(k.id);
+    await kirim(admin.api, `/api/hrd/sessions/${sesiId}/kirim-hasil`, { userIds: [userAsal.id] });
+    const tautanU = tautanTerakhir(sama, '/u/');
+
+    const p = await aksiLowongan(admin.api, asal.id, { action: 'PRATINJAU_GABUNG', keId: tujuan.id });
+    expect(p).toMatchObject({ halangan: null, tautanHasil: 1, templateDibuang: 1, lamaran: 1, sesi: 1 });
+    expect((p as { userDigabung: string[] }).userDigabung.join()).toContain(sama);
+    expect((p as { userPindah: string[] }).userPindah.join()).toContain(sendiri);
+
+    await aksiLowongan(admin.api, asal.id, { action: 'GABUNG', keId: tujuan.id });
+    expect(await prisma.position.count({ where: { id: asal.id } })).toBe(0);
+    const users = await prisma.positionUser.findMany({ where: { positionId: tujuan.id }, orderBy: { email: 'asc' } });
+    expect(users.map((u) => u.email).sort()).toEqual([sendiri, sama].sort());
+    const gabung = users.find((u) => u.email === sama)!;
+    expect(gabung.id).toBe(userTujuan.id);
+    // Paling luas: ikut interview dari asal, terima prescreening dari tujuan.
+    expect(gabung).toMatchObject({ ikutInterview: true, terimaPsikotes: true, terimaPrescreening: true });
+    expect(await prisma.resultLink.count({ where: { testSessionId: sesiId, positionUserId: userTujuan.id } })).toBe(1);
+    expect((await prisma.application.findUniqueOrThrow({ where: { id: k.id } })).positionId).toBe(tujuan.id);
+    expect(await prisma.templateKiriman.count({ where: { positionId: tujuan.id, jenis: 'PRESCREENING_WA' } })).toBe(1);
+    // Tautan /u/ yang sudah dikirim tetap terbuka.
+    const u = await anon.get(new URL(tautanU).pathname);
+    expect(u.status()).toBe(200);
+  });
+
+  // Temuan audit 2 / N1 (22 Oktober 2026).
+  test('Terbitkan link baru di halaman sesi — lencana "link baru belum dikirim" sampai terkirim', async ({ admin, anon }) => {
+    const L = await buatLowonganUji(admin, { nama: 'Relink', tes: ['PAPI'] });
+    const k = await buatKandidat(admin, L.id, 'Relink');
+    await lolosCv(admin, k);
+    const linkLama = await kirimPsikotesEmail(admin, k);
+    const sesiId = await sesiDari(k.id);
+
+    const r = await aksiSesi(admin.api, sesiId, { action: 'RELINK' });
+    expect(r).toMatchObject({ lamaranId: k.id });
+    expect((r as { link?: string }).link).toBeUndefined();
+    expect((await tabDari(k.id)).keadaan).toBe('LINK_BARU_BELUM_DIKIRIM');
+    const lama = await anon.post(`/api/candidate/${tokenDari(linkLama)}/attempt/x/start`);
+    expect([401, 403, 404]).toContain(lama.status());
+
+    const linkBaru = await kirimPsikotesEmail(admin, k, { ulang: true });
+    expect(linkBaru).not.toBe(linkLama);
+    expect((await prisma.testSession.findUniqueOrThrow({ where: { id: sesiId } })).linkBaruSejak).toBeNull();
+    expect((await tabDari(k.id)).keadaan).not.toBe('LINK_BARU_BELUM_DIKIRIM');
   });
 });

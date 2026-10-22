@@ -136,7 +136,7 @@ export type HasilLinkTes = {
 /**
  * Membuat sesi tes untuk satu lamaran, lalu (kalau diminta) mengirim undangannya.
  *
- * Dipindahkan apa adanya dari `BUAT_LINK`. Seluruh catatan di dalamnya tetap
+ * Dipindahkan apa adanya dari `BUAT_LINK` (aksi itu sendiri dibuang 22 Oktober 2026). Seluruh catatan di dalamnya tetap
  * berlaku — terutama urutan "sesi tersimpan dulu, surat menyusul": kalau
  * dibalik, atau kalau errornya diteruskan, link yang sudah dibuat hilang
  * selamanya karena signature-nya tidak pernah disimpan.
@@ -144,12 +144,10 @@ export type HasilLinkTes = {
 export async function terbitkanLinkTes(args: {
   lamaranId: string;
   olehId: string;
-  /**
-   * Tes yang akan dikerjakan. **Boleh kosong**, dan itu jalur utamanya: kosong
-   * berarti "pakai paket lowongannya". Diisi hanya untuk pengecualian, dari
-   * panel pembuatan link di halaman Kandidat.
-   */
-  testCodes?: string[];
+  // `testCodes` DIBUANG (22 Oktober 2026, temuan audit 3): satu-satunya yang
+  // mengisinya aksi lama BUAT_LINK, yang ikut dibuang. Tesnya SELALU paket
+  // lowongan; pilihan tes satu per satu tinggal di halaman Kandidat
+  // (`/api/hrd/sessions`), yang tidak lewat fungsi ini.
   validForDays: number;
   kirimEmail: boolean;
   // `positionApplied` (ketikan posisi dari layar) DIBUANG sejak H7b (21 Oktober
@@ -275,8 +273,8 @@ export async function terbitkanLinkTes(args: {
     }
   }
 
-  let kodeTes = args.testCodes ?? [];
-  if (kodeTes.length === 0) {
+  let kodeTes: string[] = [];
+  {
     if (!positionId) {
       throw new AksiLamaranError(
         'Lamaran ini belum terhubung ke lowongan mana pun, jadi paket tesnya tidak bisa dibaca. Tetapkan lowongannya lewat “Tandai lolos CV”, atau pilih tesnya sendiri dari halaman Kandidat.',

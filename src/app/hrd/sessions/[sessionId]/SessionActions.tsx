@@ -5,15 +5,21 @@ import { useState } from 'react';
 import type { SessionStatus } from '@prisma/client';
 import { kelasTombol } from '../../_ui/Tombol';
 import { KELAS_ISIAN, KELAS_LABEL } from '../../_ui/Isian';
+import JendelaKirim, { AntreanWa, type Antrean } from '../../_ui/JendelaKirim';
 
 /**
  * Kendali HRD atas sesi yang sudah dibuat.
  *
  * Semua aksi di sini bisa dibatalkan efeknya kecuali satu: menerbitkan link
  * baru mematikan link lama seketika. Karena itu aksi tersebut minta konfirmasi
- * tersendiri, dan hasilnya ditampilkan dengan peringatan yang sama seperti saat
- * link pertama kali dibuat — signature-nya tidak disimpan dan tidak bisa
- * ditampilkan ulang.
+ * tersendiri.
+ *
+ * Sesudahnya (22 Oktober 2026, temuan audit 2): kalau sesi punya lamaran,
+ * jendela kirim yang SAMA dengan "Sesuaikan tes" langsung terbuka — email atau
+ * antrean WhatsApp — dan linknya tidak ditampilkan. Lencana merah "link baru
+ * belum dikirim" baru lepas lewat pengiriman itu; link yang disalin lalu
+ * dikirim sendiri tidak melepasnya. Sesi tanpa lamaran tetap menampilkan
+ * linknya untuk disalin.
  */
 
 type Panel = 'extend' | 'relink' | 'cancel' | null;
@@ -22,10 +28,12 @@ export function SessionActions({
   sessionId,
   status,
   expiresAt,
+  nama,
 }: {
   sessionId: string;
   status: SessionStatus;
   expiresAt: string;
+  nama: string;
 }) {
   const router = useRouter();
   const [panel, setPanel] = useState<Panel>(null);
@@ -35,6 +43,10 @@ export function SessionActions({
   const [reason, setReason] = useState('');
   const [newLink, setNewLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  /** Lamaran yang link barunya sedang dikirim lewat jendela kirim. */
+  const [kirimUlang, setKirimUlang] = useState<string | null>(null);
+  const [antrean, setAntrean] = useState<Antrean | null>(null);
+  const [kabar, setKabar] = useState<string | null>(null);
 
   const cancelled = status === 'CANCELLED';
   const completed = status === 'COMPLETED';
@@ -168,13 +180,18 @@ export function SessionActions({
           <p className="text-isi text-amber-900">
             Link yang sekarang akan <strong>langsung berhenti bekerja</strong>. Kalau kandidat
             menyimpannya, dia perlu link yang baru. Progres dan jawaban yang sudah masuk tidak
-            hilang.
+            hilang. Sesudahnya jendela kirim (email atau antrean WhatsApp) terbuka — sampai link
+            barunya terkirim, barisnya di Progress rekrutmen berlencana merah “link baru belum
+            dikirim”.
           </p>
           <div className="mt-3 flex gap-2">
             <button
               onClick={async () => {
                 const out = await send({ action: 'RELINK' });
-                if (out?.link) {
+                setKabar(null);
+                if (out?.lamaranId) {
+                  setKirimUlang(String(out.lamaranId));
+                } else if (out?.link) {
                   setNewLink(String(out.link));
                   setCopied(false);
                 }
@@ -220,6 +237,52 @@ export function SessionActions({
             Sudah disalin, tutup
           </button>
         </div>
+      )}
+
+      {kabar && (
+        <p className="mt-4 rounded-lg border border-brand-200 bg-brand-25 p-3 text-isi text-brand-800">{kabar}</p>
+      )}
+
+      {kirimUlang && (
+        <JendelaKirim
+          jenis="PSIKOTES"
+          lamaranIds={[kirimUlang]}
+          ulang
+          tutup={() => {
+            // Ditutup tanpa mengirim: kandidatnya memegang link yang sudah
+            // mati — dikatakan, tidak didiamkan (sama dengan Sesuaikan tes).
+            setKirimUlang(null);
+            setError(
+              `Link baru ${nama} BELUM dikirim, dan link lamanya sudah mati. Lencana merah “link baru belum dikirim” ` +
+                'di tab Psikotes akan mengingatkan — kirim dari sana lewat “Kirim link baru”.',
+            );
+            router.refresh();
+          }}
+          selesai={(teks, gagal) => {
+            setKirimUlang(null);
+            setKabar(teks);
+            setError(gagal.length > 0 ? `${gagal.length} gagal — ${gagal.join(' · ')}` : null);
+            router.refresh();
+          }}
+          onAntrean={(butir) => {
+            // Butirnya sudah tersimpan di server (DISIAPKAN_WA), jadi antrean
+            // yang sama juga terbaca di Progress rekrutmen kalau halaman ini
+            // ditinggal sebelum WhatsApp dibuka.
+            setKirimUlang(null);
+            setAntrean({ judul: 'Kirim link psikotes BARU', butir });
+            router.refresh();
+          }}
+        />
+      )}
+
+      {antrean && (
+        <AntreanWa
+          antrean={antrean}
+          ubah={(f) => setAntrean((a) => f(a))}
+          tutup={() => setAntrean(null)}
+          kirimLewatEmail={null}
+          onDibuka={() => router.refresh()}
+        />
       )}
 
       {panel === 'cancel' && (

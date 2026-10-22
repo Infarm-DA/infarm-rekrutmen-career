@@ -204,13 +204,31 @@ export async function harapTab(id: string, tab: TabLamaran, pesan?: string) {
   expect((await tabDari(id)).tab, pesan ?? `tab lamaran ${id}`).toBe(tab);
 }
 
-/** Link psikotes tanpa email: BUAT_LINK `kirimEmail:false` (jalur WhatsApp). */
-export async function buatLinkTes(hrd: Hrd, k: KandidatUji, harap = 200) {
-  return aksiLamaran(hrd.api, k.id, { action: 'BUAT_LINK', kirimEmail: false }, harap) as Promise<{
-    link?: string;
-    sessionId?: string;
-    message?: string;
-  }>;
+/**
+ * Link psikotes tanpa email — jalur WhatsApp jendela kirim yang SAMA dengan
+ * layar: KIRIM (link terbit, butir antrean tersimpan) lalu TAUTAN_WA (pesan
+ * berisi link, disusun ulang dari token yang berlaku). Menggantikan aksi lama
+ * BUAT_LINK yang dibuang 22 Oktober 2026 (temuan audit 3). Penolakan gerbang
+ * tetap datang dari `terbitkanLinkTes()` dengan kode yang sama (409/400).
+ */
+export async function buatLinkTes(
+  hrd: Hrd,
+  k: KandidatUji,
+  harap = 200,
+): Promise<{ link?: string; sessionId?: string; message?: string }> {
+  const n = naskahBawaan({ jenis: 'PSIKOTES', saluran: 'WHATSAPP' });
+  const r = await kirim<{ wa?: { kirimanId: string } }>(
+    hrd.api,
+    '/api/hrd/kiriman',
+    { action: 'KIRIM', jenis: 'PSIKOTES', lamaranId: k.id, saluran: 'WHATSAPP', isi: n.isi },
+    harap,
+  );
+  if (harap !== 200) return { message: r.message };
+  expect(r.wa?.kirimanId, 'butir antrean WhatsApp').toBeTruthy();
+  const t = await kirim<{ teks: string }>(hrd.api, '/api/hrd/kiriman', { action: 'TAUTAN_WA', kirimanId: r.wa!.kirimanId });
+  const link = /https?:\/\/[^\s)>"]+\/t\/[^\s)>"]+/.exec(t.teks)?.[0];
+  expect(link, 'link tes di pesan WhatsApp').toBeTruthy();
+  return { link, sessionId: await sesiDari(k.id) };
 }
 
 /** Link psikotes LEWAT EMAIL — jendela kirim, template umum. Surat ditahan; tautan dibaca dari berkasnya. */

@@ -140,7 +140,9 @@ benar adalah dua hal lain, dan keduanya jangan dilanggar:
   `bacaNomor()` yang sama dengan tombolnya, bukan aturan kedua, dan nomornya
   dibacakan kembali dalam bentuk internasional selagi diketik.
 
-  Di API itu `kirimEmail` pada `action: 'BUAT_LINK'`, **bawaannya `true`** —
+  Di API itu `kirimEmail` pada `action: 'BUAT_LINK'` (aksi itu **dibuang
+  22 Oktober 2026**, temuan audit 3 — link psikotes kini hanya terbit lewat
+  `/api/hrd/kiriman` dan formulir Input lamaran), **bawaannya `true`** —
   pemanggil lama tidak berubah perilakunya. Yang `false` **tidak** dicatat
   sebagai kegagalan surat; ia dicatat di `review_logs` sebagai "undangan TIDAK
   dikirim aplikasi", karena mencampurnya membuat daftar "belum terkirim" penuh
@@ -207,6 +209,8 @@ npm run cek:jadwal           # periksa penyusun undangan kalender, TANPA databas
 npm run cek:akun             # periksa password akun HRD bukan bawaan — BACA database
 npm run cek:rls              # Data API Supabase tertutup: RLS, hak anon, bucket — BACA database
 npm run cek:konsistensi      # data saling sepakat (tab, gerbang, template, norma, user) — BACA database, aman ke produksi
+npm run cek:checksum-migrasi -- --staging   # checksum _prisma_migrations vs berkas (LF/CRLF/manual) — BACA database
+npm run cek:checksum-migrasi -- --produksi  # sama, ke produksi — hanya setelah disetujui
 npm run cek:lingkungan       # pengaman staging: surat dialihkan/ditahan, ref produksi ditolak — TANPA database
 # STAGING SAJA — ketiganya memuat .env.staging dan BERHENTI kalau isinya produksi:
 npm run staging:migrasi      # migrate deploy + cek:rls ke database staging
@@ -246,6 +250,12 @@ npm run verify:cfit
 npm run link                 # buat link kandidat dari terminal
 npm run set-password -- --email admin@infarm.co.id
 
+# reset:data & reset:lamaran — STAGING SAJA sejak 22 Oktober 2026 (memuat
+# .env.staging, berhenti kalau produksi; --hapus minta ketik "staging"/ref):
+npm run reset:data                      # hitung data kandidat staging
+npm run reset:lamaran -- --cari "Ainur" # reset satu lamaran staging (--id <id> --hapus)
+# reset:kandidat, sisakan:kandidat, reset:jenis-form, rapikan:tanggal BELUM
+# dijaga pengaman staging — memakai .env apa adanya:
 npm run reset:kandidat                  # lihat data kandidat, TANPA menghapus
 npm run reset:kandidat -- --hapus       # kosongkan; pustaka & bank soal TIDAK disentuh
 npm run reset:kandidat -- --hapus --mailbox   # sekalian lupakan email yang sudah ditarik
@@ -382,6 +392,33 @@ Keputusan HRD. Jadi sumbernya DUA, dan yang membuatnya tetap satu kebenaran:
 bawah `CREATE TABLE`, **tanpa policy dan tanpa FORCE**. Lalu jalankan
 `npm run cek:rls` sesudah `db:deploy`; ia wajib BERES. Lihat "Data API Supabase
 ditutup" di bawah.
+
+**Nama migrasi baru berurut SESUDAH `20261031120000`** (22 Oktober 2026,
+temuan audit 5) — mis. `20261101090000_…`, walau tanggal hari ini lebih awal.
+Folder H2–H7 diberi tanggal ke depan (`20261023…`–`20261031…`) dan Prisma
+mengurutkan migrasi menurut NAMA: migrasi bertanggal "hari ini" akan berurut
+SEBELUM yang sudah terpasang, dan `migrate dev` membacanya sebagai riwayat yang
+bercabang. Setiap migrasi **hanya menambah** (kolom nullable / berbawaan, tabel,
+nilai enum di ekor) dan **bisa dipasang sebelum kodenya ter-deploy** — produksi
+dan staging dipasang lebih dulu, kode menyusul.
+
+**`prisma/migrations/**` dipaksa LF** (`.gitattributes`). Prisma menyimpan
+sha256 isi `migration.sql` apa adanya saat dipasang; tanpa itu checksumnya
+bergantung pada laptop yang menjalankan `db:deploy`. **Jangan menyunting berkas
+migrasi yang sudah terpasang** untuk menyamakan checksum — periksa dengan
+`npm run cek:checksum-migrasi` (staging 22 Okt: 40 cocok LF, 7 cocok CRLF).
+
+**`npm run db:migrate` (`prisma migrate dev`) TIDAK PERNAH ke produksi atau
+staging.** Ia memakai shadow database, dan begitu melihat drift atau checksum
+yang berbeda ia menawarkan **reset database** — satu Enter menghapus seluruh
+data pelamar. Produksi hanya `npm run db:deploy`; staging hanya
+`npm run staging:migrasi`. `db:migrate` hanya untuk Postgres lokal.
+
+**Skrip penghapus `reset:data` & `reset:lamaran` hanya ke staging** (22 Oktober
+2026, temuan audit 10): keduanya mengimpor `scripts/_staging-env` PERTAMA, dan
+`--hapus` meminta ketik `staging` atau ref staging (`tegaskanHapusStaging()`).
+`reset:kandidat`, `sisakan:kandidat`, `reset:jenis-form`, dan `rapikan:tanggal`
+**belum** dijaga begitu — membaca `.env` apa adanya, jadi menunjuk produksi.
 
 **Bank soal berversi.** Importer menolak menimpa bank soal yang sudah dipakai
 kandidat; yang benar adalah membuat `TestDefinition` versi baru supaya hasil lama
@@ -2979,6 +3016,25 @@ besar-kecil huruf dan spasi berlebih. Perbedaan yang lebih jauh — "Staff IT"
 versus "IT Support" — sengaja **tidak** disatukan mesin; itu tombol "Gabungkan"
 di Pengaturan lowongan, karena hanya orang yang tahu keduanya sama.
 
+**"Gabungkan" memindahkan SEMUA yang menunjuk lowongan asal** (22 Oktober 2026,
+temuan audit 1 / N3) — `gabungPosisi()` di `posisi.ts`, satu transaksi; aturannya
+`src/lib/gabung-lowongan.ts` (murni, `cek:lowongan`). Dulu yang dipindah cuma
+lamaran & sesi; user peminta ikut terhapus (`Cascade`) atau penghapusannya gagal
+mentah (`ResultLink` `Restrict`), baris prescreening kehilangan lowongannya
+(`SetNull`), dan template per lowongan terhapus (`Cascade`). Sekarang:
+
+| Yang menunjuk lowongan asal | Nasibnya |
+|---|---|
+| user peminta, alamat belum ada di tujuan | barisnya dipindah (id tetap — tautan hasil ikut) |
+| user peminta, alamat sama (huruf besar-kecil & spasi diabaikan) | digabung ke baris tujuan; izin "ikut interview", "terima …", dan aktif diambil yang **paling luas**; tautan hasilnya pindah ke baris tujuan |
+| user yang sama punya tautan hasil kandidat yang sama di KEDUA lowongan | **DITOLAK** beserta nama kandidat & user — satu tautan harus dicabut orang |
+| template per lowongan | dipindah; kalau tujuan sudah punya jenis × saluran yang sama, **tujuan menang, asal dibuang** (keputusan HRD) |
+| lamaran, sesi, baris prescreening | `positionId` dipindah |
+| paket tes, dokumen, SoW, departemen, anggaran | milik **tujuan** yang berlaku; milik asal hilang bersama barisnya |
+
+Pratinjau `PRATINJAU_GABUNG` (admin, baca saja) menyebut semuanya di kotak
+penegasan, dan tombol Gabungkan mati sampai pratinjaunya terbaca tanpa halangan.
+
 Pemetaan dicoba **saat lamaran masuk**, bukan menunggu link dibuat. Lamaran yang
 ditolak tidak pernah sampai ke pembuatan link, dan kalau pemetaannya menunggu
 sampai sana, penyebutnya hilang — jumlah pelamar per lowongan hanya akan
@@ -5420,7 +5476,8 @@ SATU tabel untuk tiga jenis kiriman; tidak ada tabel kedua.
 
 Satu pemeriksa, dipakai halaman ini, `JendelaKirim`, `JendelaKeluar`,
 formulir Input lamaran (`periksaNaskahPsikotes()`, pembungkusnya), dan server
-di keempat jalur (simpan, kirim, `BUAT_LINK`, `lamaran/manual`, penolakan).
+di ketiga jalur (simpan, kirim, `lamaran/manual`, penolakan; `BUAT_LINK`
+dibuang 22 Oktober 2026).
 `periksaNaskahUndangan()` **dibuang** — pemeriksa kedua untuk hal yang sama.
 
 | Ditolak (tidak bisa disimpan maupun dikirim) | Peringatan (boleh, dikatakan) |
@@ -5857,8 +5914,17 @@ membaca tabel barunya. Sesudah deploy: **`npm run bekukan:hasil-terkirim --
   Kedaluwarsa). Dilepas `tandaiLinkBaruSampai()` HANYA oleh pengiriman yang
   sungguh terjadi atas link berlaku — email terkirim, WhatsApp dibuka di antrean
   bersidik link berlaku, "Kirim ulang undangan" terkirim. Gagal, dimatikan env,
-  dan "Lihat link tes" tidak melepasnya. RELINK dari halaman sesi tidak
-  mengisinya. Mencabut aturan sementara HRD nomor 8.
+  dan "Lihat link tes" tidak melepasnya. Mencabut aturan sementara HRD nomor 8.
+
+  **Sejak 22 Oktober 2026 (temuan audit 2 / N1) RELINK ikut mengisinya** —
+  "Terbitkan link baru" di halaman sesi (dan kirim ulang di Surat belum
+  terkirim, yang memanggil `reissueSessionLink()` yang sama). Kalimat lama
+  "RELINK dari halaman sesi tidak mengisinya" tidak berlaku lagi: link lama
+  mati di sana juga, jadi kandidatnya memegang link mati sementara barisnya
+  terbaca "menunggu kandidat". Penulisannya bersyarat `tokenId` lama (dua HRD),
+  dan sesi yang punya lamaran TIDAK menampilkan linknya — halaman sesi langsung
+  membuka `JendelaKirim` `ulang` (email / antrean WA). Sesi tanpa lamaran tetap
+  menampilkan link untuk disalin. `cek:sesi` mengunci kedua penerbit link baru.
 - **Peringatan dua HRD di pop-up tindakan** (H7c): Kirim, Catat keputusan,
   Tinjau hasil, Tinjau jawaban, Tidak lolos, dan Sesuaikan tes memasang
   `_ui/PeringatanDuaHrd.tsx`, yang mencatat ke `jendela_dibuka` (satu baris per
@@ -6308,7 +6374,8 @@ menemuinya tidak punya petunjuk apa pun. Pemeriksanya `bacaNomor()` yang sama
 dengan tombolnya, bukan aturan kedua, dan nomornya dibacakan kembali dalam
 bentuk internasional selagi diketik lewat `PetunjukNomor` yang sudah ada.
 
-**Nomornya IKUT TERSIMPAN** lewat `telepon` pada `BUAT_LINK` — bukan dipakai
+**Nomornya IKUT TERSIMPAN** lewat `telepon` pada `BUAT_LINK` (dibuang 22 Oktober
+2026; jalur kiriman sekarang menyimpan nomornya lewat `terbitkanLinkTes()`) — bukan dipakai
 sekali lalu hilang. Kalau tidak, orang berikutnya yang membuka lamaran itu
 menemukan kolom nomor yang masih kosong lalu mengetiknya lagi dari CV yang sama.
 
@@ -6389,7 +6456,7 @@ bukan kesalahan — sudah ditandai kuning ("melamar sebagai X, memilih Y"). Yang
 **tidak** ikut berubah kalau ia mengganti pilihannya: naskah, form, dan paket
 tes yang sudah dikirim, semuanya dibekukan saat tautan diterbitkan.
 
-Ikutannya di `BUAT_LINK`: **`positionId` yang sudah ditetapkan HRD menang atas
+Ikutannya di `terbitkanLinkTes()` (dulu `BUAT_LINK`): **`positionId` yang sudah ditetapkan HRD menang atas
 `positionApplied`.** Sejak lowongan ditanyakan di muka, yang pertama adalah
 keputusan orang sedangkan yang kedua cuma ejaan yang terlanjur ada di subjek
 email. Kalau ketikan yang menang, naskah dan paket tes yang sudah dipilih bisa

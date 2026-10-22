@@ -447,6 +447,15 @@ export async function bukaKembaliSesi(args: {
  * Link LAMA langsung mati begitu fungsi ini jalan — tokenId-nya tidak ada lagi
  * di database, jadi bukan sekadar tidak dianjurkan, memang tidak bisa dipakai.
  * Progres kandidat tidak hilang: yang diganti hanya pintu masuknya.
+ *
+ * Sejak 22 Oktober 2026 (temuan audit 2 / N1) ia juga mengisi `linkBaruSejak`
+ * di perintah tulis yang SAMA, persis "Sesuaikan tes": link lama mati, yang
+ * baru belum sampai ke siapa pun, jadi lencana merah "link baru belum dikirim"
+ * menyala sampai email terkirim / WhatsApp dibuka (`tandaiLinkBaruSampai`).
+ * Sebelumnya barisnya terbaca "menunggu kandidat" sementara kandidatnya
+ * memegang link mati. Penulisannya bersyarat `tokenId` lama — dua HRD yang
+ * menekan bersamaan: yang kedua ditolak, bukan mematikan link yang barusan
+ * terbit.
  */
 export async function reissueSessionLink(sessionId: string) {
   const session = await loadForAction(sessionId);
@@ -459,15 +468,21 @@ export async function reissueSessionLink(sessionId: string) {
     throw new SessionActionError('Sesi ini sudah selesai — link baru tidak bisa dipakai lagi.');
   }
 
+  const lama = await prisma.testSession.findUniqueOrThrow({ where: { id: sessionId }, select: { tokenId: true } });
   const token = issueCandidateToken();
-  const updated = await prisma.testSession.update({
-    where: { id: sessionId },
+  const kunci = await prisma.testSession.updateMany({
+    where: { id: sessionId, tokenId: lama.tokenId },
     data: {
       tokenId: token.tokenId,
       tokenHash: token.tokenHash,
       tokenVersion: token.tokenVersion,
+      linkBaruSejak: new Date(),
     },
   });
+  if (kunci.count === 0) {
+    throw new SessionActionError('Link kandidat ini baru saja diganti orang lain. Muat ulang halaman lalu periksa lagi.');
+  }
+  const updated = await prisma.testSession.findUniqueOrThrow({ where: { id: sessionId } });
 
   return {
     session: updated,

@@ -112,6 +112,7 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
             sessionId={session.id}
             status={session.status}
             expiresAt={session.expiresAt.toISOString()}
+            nama={namaTampil}
           />
 
           <div>

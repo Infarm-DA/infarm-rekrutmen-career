@@ -18,6 +18,14 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { periksaNamaDepartemen, slugDepartemen } from '../src/lib/departemen';
 import {
+  bentrokTautan,
+  kunciEmail,
+  pesanBentrok,
+  rencanaGabungUser,
+  rencanaTemplate,
+  type UserGabung,
+} from '../src/lib/gabung-lowongan';
+import {
   bacaAnggaran,
   sebutanAnggaran,
   BATAS_ANGGARAN,
@@ -379,6 +387,69 @@ console.log('\nAnggaran tidak termuat di jalur kandidat / user / surat:');
     return /anggaran(Min|Max)|anggaran_(min|max)/.test(isi) || /position:\s*true/.test(isi);
   });
   sama(`${berkas.length} berkas diperiksa, yang menyebut anggaran / memuat lowongan utuh`, melanggar.map((p) => p.slice(AKAR.length + 1)), []);
+}
+
+console.log('\nGabungkan lowongan — user peminta, tautan hasil, template (temuan audit 1 / N3)');
+{
+  const u = (id: string, email: string, b: Partial<UserGabung> = {}): UserGabung => ({
+    id,
+    nama: `User ${id}`,
+    email,
+    isActive: true,
+    ikutInterview: false,
+    terimaPrescreening: false,
+    terimaPsikotes: false,
+    terimaUjian: false,
+    ...b,
+  });
+  const asal = [
+    u('a1', 'Budi@Infarm.co.id ', { ikutInterview: true, terimaPsikotes: true, isActive: false }),
+    u('a2', 'sari@infarm.co.id', { terimaUjian: true }),
+  ];
+  const tujuan = [u('t1', 'budi@infarm.co.id', { terimaPrescreening: true, isActive: true })];
+  const r = rencanaGabungUser(asal, tujuan);
+  sama('alamat beda huruf/spasi = orang yang sama → digabung; yang lain dipindah', r.map((l) => l.jenis), ['GABUNG', 'PINDAH']);
+  const g = r[0];
+  sama(
+    'bendera digabung OR — yang paling luas, tidak mencabut izin mana pun',
+    g.jenis === 'GABUNG' ? g.bendera : null,
+    { isActive: true, ikutInterview: true, terimaPrescreening: true, terimaPsikotes: true, terimaUjian: false },
+  );
+  sama('baris tujuan yang dipakai (nama & jabatan tujuan dipertahankan)', g.jenis === 'GABUNG' ? g.tujuan.id : null, 't1');
+  sama('tanpa user di tujuan → semua dipindah', rencanaGabungUser(asal, []).map((l) => l.jenis), ['PINDAH', 'PINDAH']);
+
+  sama(
+    'tautan hasil ke sesi BERBEDA tidak bentrok',
+    bentrokTautan(r, [
+      { positionUserId: 'a1', testSessionId: 's1', kandidat: 'Ani' },
+      { positionUserId: 't1', testSessionId: 's2', kandidat: 'Beni' },
+    ]),
+    [],
+  );
+  const bentrok = bentrokTautan(r, [
+    { positionUserId: 'a1', testSessionId: 's1', kandidat: 'Ani' },
+    { positionUserId: 't1', testSessionId: 's1', kandidat: 'Ani' },
+  ]);
+  sama('user yang sama punya tautan kandidat yang sama di KEDUA lowongan → bentrok, disebut namanya', bentrok.length, 1);
+  benar('pesan bentrok menyebut kandidat & alamatnya', /Ani/.test(pesanBentrok(bentrok)) && /budi@infarm/.test(pesanBentrok(bentrok)));
+  sama(
+    'user yang dipindah (bukan digabung) tidak pernah bentrok',
+    bentrokTautan(r, [
+      { positionUserId: 'a2', testSessionId: 's1', kandidat: 'Ani' },
+      { positionUserId: 't1', testSessionId: 's1', kandidat: 'Ani' },
+    ]),
+    [],
+  );
+
+  const tpl = rencanaTemplate(
+    [
+      { id: 'x1', jenis: 'PRESCREENING_WA', saluran: 'WHATSAPP' },
+      { id: 'x2', jenis: 'PRESCREENING', saluran: 'EMAIL' },
+    ],
+    [{ id: 'y1', jenis: 'PRESCREENING_WA', saluran: 'WHATSAPP' }],
+  );
+  sama('template: tujuan sudah punya → asal dibuang; belum punya → dipindah', tpl.map((l) => l.jenis), ['BUANG', 'PINDAH']);
+  sama('kunciEmail', kunciEmail('  A@B.C '), 'a@b.c');
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

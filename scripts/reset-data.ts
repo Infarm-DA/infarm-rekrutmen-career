@@ -1,5 +1,7 @@
-import { createInterface } from 'node:readline/promises';
-import { stdin, stdout } from 'node:process';
+// PENGAMAN (22 Oktober 2026, temuan audit 10) — impor PERTAMA: memuat .env.staging
+// dan berhenti sebelum satu sambungan pun dibuka kalau sasarannya bukan staging.
+// Skrip ini tidak bisa lagi menyentuh produksi sama sekali.
+import { tegaskanHapusStaging } from './_staging-env';
 import { prisma } from '../src/lib/prisma';
 
 /**
@@ -108,18 +110,7 @@ async function main() {
     return;
   }
 
-  console.log(
-    '\nPenghapusan ini permanen dan tidak bisa dibatalkan.\n' +
-      'Ketik HAPUS (huruf besar) untuk melanjutkan, atau Enter untuk batal.',
-  );
-  const rl = createInterface({ input: stdin, output: stdout });
-  const jawab = (await rl.question('> ')).trim();
-  rl.close();
-
-  if (jawab !== 'HAPUS') {
-    console.log('\nDibatalkan. Tidak ada yang berubah.\n');
-    return;
-  }
+  if (!(await tegaskanHapusStaging('Seluruh data kandidat, lamaran, dan hasil tes akan DIHAPUS'))) return;
 
   // Urutannya penting walau sebagian besar relasi sudah ber-cascade:
   //  - review_logs dihapus lebih dulu karena barisnya bisa menunjuk ke hasil

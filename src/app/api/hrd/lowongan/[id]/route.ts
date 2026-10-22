@@ -6,6 +6,7 @@ import { getApiAdminUser, getApiHrdUser } from '@/lib/guards';
 import {
   PosisiError,
   gabungPosisi,
+  pratinjauGabungPosisi,
   simpanPaketLowongan,
   slugPosisi,
 } from '@/lib/posisi';
@@ -77,6 +78,8 @@ const schema = z.discriminatedUnion('action', [
    * menutup lowongan boleh siapa saja karena keduanya bisa diperbaiki.
    */
   z.object({ action: z.literal('GABUNG'), keId: z.string().min(1) }),
+  /** Baca saja: apa yang akan ikut pindah kalau digabung ke `keId` (temuan audit 1). */
+  z.object({ action: z.literal('PRATINJAU_GABUNG'), keId: z.string().min(1) }),
   /**
    * Rincian lowongan: jenjang jabatan, nama posisi, masa buka, jumlah yang
    * dicari. Semuanya boleh dikosongkan — mengosongkan adalah tindakan yang sah,
@@ -215,7 +218,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   const diubahPada = penjagaDuaHrd.safeParse(mentah);
 
   const user =
-    body.action === 'GABUNG' ? await getApiAdminUser() : await getApiHrdUser();
+    body.action === 'GABUNG' || body.action === 'PRATINJAU_GABUNG' ? await getApiAdminUser() : await getApiHrdUser();
   if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
 
   const posisi = await prisma.position.findUnique({
@@ -268,6 +271,9 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         const hasil = await gabungPosisi(posisi.id, body.keId);
         return NextResponse.json({ ok: true, ...hasil });
       }
+
+      case 'PRATINJAU_GABUNG':
+        return NextResponse.json({ ok: true, ...(await pratinjauGabungPosisi(posisi.id, body.keId)) });
 
       case 'RINCI': {
         // Tanggal disusun pada tengah malam UTC — bentuk yang sama dengan yang

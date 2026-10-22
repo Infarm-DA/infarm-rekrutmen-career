@@ -1,3 +1,7 @@
+// PENGAMAN (22 Oktober 2026, temuan audit 10) — impor PERTAMA: memuat .env.staging
+// dan berhenti sebelum satu sambungan pun dibuka kalau sasarannya bukan staging.
+// Skrip ini tidak bisa lagi menyentuh produksi sama sekali.
+import { tegaskanHapusStaging } from './_staging-env';
 import { prisma } from '../src/lib/prisma';
 
 /**
@@ -117,6 +121,7 @@ async function main() {
       console.log('Belum ada yang diubah. Tambahkan --hapus untuk menjalankannya.\n');
       return;
     }
+    if (!(await tegaskanHapusStaging(`${daftar.length} sesi tes tanpa lamaran akan DIHAPUS`))) return;
 
     for (const { sesi } of daftar) {
       await prisma.$transaction(async (tx) => {
@@ -201,6 +206,7 @@ async function main() {
     console.log('\nBelum ada yang diubah. Tambahkan --hapus untuk menjalankannya.\n');
     return;
   }
+  if (!(await tegaskanHapusStaging(`Lamaran ${lamaran.id} akan DIRESET`))) return;
 
   const sesiId = lamaran.testSession?.id ?? null;
   const kandidatId = lamaran.testSession?.candidateId ?? null;

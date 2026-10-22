@@ -11,6 +11,7 @@ import {
   type StatusLowongan,
 } from '@/lib/lowongan';
 import type { DepartemenPilihan } from '@/lib/departemen';
+import type { RingkasGabung } from '@/lib/posisi';
 import { IconCari, IconLowongan } from '../_ui/Icons';
 import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_KARTU } from '../_ui/Kartu';
@@ -162,7 +163,26 @@ export default function LowonganManager({
   const [form, setForm] = useState<FormBaru>(FORM_KOSONG);
   const [gabungId, setGabungId] = useState<string | null>(null);
   const [gabungKe, setGabungKe] = useState('');
+  /**
+   * Pratinjau penggabungan (temuan audit 1): dibaca begitu tujuan dipilih, dan
+   * tombol Gabungkan mati sampai ada — menggabung tidak bisa dibatalkan, jadi
+   * yang ikut pindah harus terbaca sebelum ditekan, bukan sesudahnya.
+   */
+  const [pratinjau, setPratinjau] = useState<PratinjauGabung>(null);
   const [hapusId, setHapusId] = useState<string | null>(null);
+
+  async function pilihTujuan(dariId: string, keId: string) {
+    setGabungKe(keId);
+    if (!keId) return setPratinjau(null);
+    setPratinjau('memuat');
+    const res = await fetch(`/api/hrd/lowongan/${dariId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'PRATINJAU_GABUNG', keId }),
+    }).catch(() => null);
+    const json = res ? await res.json().catch(() => ({})) : {};
+    setPratinjau(res?.ok ? (json as RingkasGabung) : { galat: json.message ?? 'Pratinjau gagal dibaca.' });
+  }
 
   async function panggil(url: string, init: RequestInit, tag: string) {
     setBusy(tag);
@@ -351,7 +371,8 @@ export default function LowonganManager({
                   busy={busy}
                   sedangGabung={gabungId === b.id}
                   gabungKe={gabungKe}
-                  setGabungKe={setGabungKe}
+                  setGabungKe={(v) => void pilihTujuan(b.id, v)}
+                  pratinjau={gabungId === b.id ? pratinjau : null}
                   sedangHapus={hapusId === b.id}
                   daftarLain={baris.filter((o) => o.id !== b.id)}
                   onToggleAktif={() =>
@@ -364,6 +385,7 @@ export default function LowonganManager({
                   onMulaiGabung={() => {
                     setGabungId(gabungId === b.id ? null : b.id);
                     setGabungKe('');
+                    setPratinjau(null);
                     setHapusId(null);
                   }}
                   onBatalGabung={() => setGabungId(null)}
@@ -382,9 +404,14 @@ export default function LowonganManager({
                       `gabung-${b.id}`,
                     );
                     if (out) {
+                      const r = out as unknown as RingkasGabung;
                       setGabungId(null);
+                      setPratinjau(null);
                       setKabar(
-                        `“${out.dari}” digabungkan ke “${out.ke}” — ${out.lamaran} lamaran dan ${out.sesi} kandidat dipindahkan.`,
+                        `“${r.dari}” digabungkan ke “${r.ke}” — ${r.lamaran} lamaran, ${r.sesi} kandidat, ` +
+                          `${r.prescreening} catatan prescreening, ${r.userPindah.length + r.userDigabung.length} user peminta, ` +
+                          `dan ${r.tautanHasil} tautan hasil ikut dipindahkan` +
+                          (r.templateDibuang > 0 ? `; ${r.templateDibuang} template lowongan asal dibuang (memakai template tujuan).` : '.'),
                       );
                     }
                   }}
@@ -627,6 +654,7 @@ function KartuLowongan({
   sedangGabung,
   gabungKe,
   setGabungKe,
+  pratinjau,
   sedangHapus,
   daftarLain,
   onToggleAktif,
@@ -644,6 +672,7 @@ function KartuLowongan({
   sedangGabung: boolean;
   gabungKe: string;
   setGabungKe: (v: string) => void;
+  pratinjau: PratinjauGabung;
   sedangHapus: boolean;
   daftarLain: BarisLowongan[];
   onToggleAktif: () => void;
@@ -887,8 +916,10 @@ function KartuLowongan({
         {sedangGabung && (
           <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
             <p className="text-meta leading-relaxed text-amber-900">
-              Seluruh lamaran dan kandidat <strong>{b.nama}</strong> dipindahkan ke lowongan yang
-              dipilih, lalu <strong>{b.nama}</strong> dihapus.{' '}
+              Seluruh lamaran, kandidat, catatan prescreening, user peminta beserta tautan hasilnya,
+              dan template <strong>{b.nama}</strong> dipindahkan ke lowongan yang dipilih, lalu{' '}
+              <strong>{b.nama}</strong> dihapus. Paket tes, dokumen, SoW, departemen, dan anggaran
+              yang berlaku milik lowongan <strong>tujuan</strong>.{' '}
               <strong>Tidak bisa dibatalkan.</strong>
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -907,7 +938,14 @@ function KartuLowongan({
               </select>
               <button
                 onClick={onGabung}
-                disabled={!gabungKe || busy === `gabung-${b.id}`}
+                disabled={
+                  !gabungKe ||
+                  busy === `gabung-${b.id}` ||
+                  pratinjau === null ||
+                  pratinjau === 'memuat' ||
+                  'galat' in pratinjau ||
+                  pratinjau.halangan !== null
+                }
                 className={kelasTombol('bahaya')}
               >
                 {busy === `gabung-${b.id}` ? 'Menggabungkan…' : 'Gabungkan'}
@@ -916,9 +954,45 @@ function KartuLowongan({
                 Batal
               </button>
             </div>
+            {gabungKe && <IsiPratinjauGabung p={pratinjau} />}
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+type PratinjauGabung = RingkasGabung | 'memuat' | { galat: string } | null;
+
+/** Apa yang ikut pindah kalau digabung — dibaca server, sebelum tombolnya ditekan. */
+function IsiPratinjauGabung({ p }: { p: PratinjauGabung }) {
+  if (p === null) return null;
+  if (p === 'memuat') return <p className="mt-2 text-meta text-amber-900">Membaca yang akan ikut pindah…</p>;
+  if ('galat' in p) return <p className="mt-2 text-meta text-rose-700">{p.galat}</p>;
+  const user = p.userPindah.length + p.userDigabung.length;
+  return (
+    <div className="mt-2 rounded-md border border-amber-200 bg-white p-2.5 text-meta leading-relaxed text-tinta">
+      <p>
+        Ikut pindah ke <strong>{p.ke}</strong>: <span className="tabular-nums">{p.lamaran}</span> lamaran ·{' '}
+        <span className="tabular-nums">{p.sesi}</span> kandidat ·{' '}
+        <span className="tabular-nums">{p.prescreening}</span> catatan prescreening ·{' '}
+        <span className="tabular-nums">{user}</span> user peminta ·{' '}
+        <span className="tabular-nums">{p.tautanHasil}</span> tautan hasil
+        {p.templatePindah > 0 && <> · {p.templatePindah} template</>}.
+      </p>
+      {p.userDigabung.length > 0 && (
+        <p className="mt-1">
+          Sudah ada di tujuan (alamat sama) — digabung jadi satu baris, izin “ikut interview” &amp; “terima hasil”
+          diambil yang paling luas: {p.userDigabung.join(', ')}.
+        </p>
+      )}
+      {p.templateDibuang > 0 && (
+        <p className="mt-1 text-amber-900">
+          {p.templateDibuang} template lowongan asal <strong>dibuang</strong> — lowongan tujuan sudah punya template
+          jenis yang sama, dan itu yang dipakai.
+        </p>
+      )}
+      {p.halangan && <p className="mt-1 font-medium text-rose-700">{p.halangan}</p>}
     </div>
   );
 }

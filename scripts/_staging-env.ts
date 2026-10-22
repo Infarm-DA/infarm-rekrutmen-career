@@ -39,24 +39,8 @@ function hostLokal(url: string): boolean {
   }
 }
 
-/** Pembaca `.env` sederhana: KUNCI=nilai, tanda kutip dibuang, `#` = komentar. */
-export function bacaBerkasEnv(teks: string): Record<string, string> {
-  const hasil: Record<string, string> = {};
-  for (const mentah of teks.split(/\r?\n/)) {
-    const baris = mentah.trim();
-    if (!baris || baris.startsWith('#')) continue;
-    const m = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(baris);
-    if (!m) continue;
-    let nilai = m[2].trim();
-    if ((nilai.startsWith('"') && nilai.endsWith('"')) || (nilai.startsWith("'") && nilai.endsWith("'"))) {
-      nilai = nilai.slice(1, -1);
-    } else {
-      nilai = nilai.replace(/\s+#.*$/, '');
-    }
-    hasil[m[1]] = nilai;
-  }
-  return hasil;
-}
+export { bacaBerkasEnv } from './_baca-env';
+import { bacaBerkasEnv } from './_baca-env';
 
 function berhenti(pesan: string[]): never {
   console.error('\n✗ DIHENTIKAN — bukan lingkungan staging.\n');
@@ -104,3 +88,25 @@ export const ENV_STAGING: Record<string, string> = {};
   tolak.push(...periksaLingkungan(process.env));
   if (tolak.length) berhenti([...new Set(tolak)]);
 })();
+
+/**
+ * Penegasan untuk skrip penghapus (22 Oktober 2026, temuan audit 10): orangnya
+ * mengetik `staging` atau ref proyek staging persis. Lapis kedua di atas
+ * penolakan ref produksi di atas — yang dijaga di sini terminal yang salah,
+ * bukan berkas yang salah. Mengembalikan false = batal; pemanggil berhenti
+ * tanpa menyentuh apa pun.
+ */
+export async function tegaskanHapusStaging(apa: string): Promise<boolean> {
+  const { createInterface } = await import('node:readline/promises');
+  const ref = process.env.STAGING_PROJECT_REF?.trim() ?? '';
+  console.log(
+    `\n${apa} di database STAGING (ref ${ref}). Permanen, tidak bisa dibatalkan.\n` +
+      `Ketik "staging" atau "${ref}" untuk melanjutkan, atau Enter untuk batal.`,
+  );
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  const jawab = (await rl.question('> ')).trim();
+  rl.close();
+  const ok = jawab === 'staging' || (ref !== '' && jawab === ref);
+  if (!ok) console.log('\nDibatalkan. Tidak ada yang berubah.\n');
+  return ok;
+}

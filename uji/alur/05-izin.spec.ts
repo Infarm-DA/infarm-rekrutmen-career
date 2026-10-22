@@ -21,6 +21,7 @@ test.describe('8. Izin — HRD biasa tidak bisa memanggil aksi admin lewat API',
     await ditolak(hrd1.api, '/api/hrd/users', { name: 'Penyusup', email: 'penyusup@contoh.test', role: 'ADMIN', password: 'PenyusupUji-2026!' }, tolak);
     await ditolak(hrd1.api, `/api/hrd/users/${hrd1.id}`, { action: 'SET_ROLE', role: 'ADMIN' }, tolak);
     await ditolak(hrd1.api, `/api/hrd/lowongan/${L.id}`, { action: 'GABUNG', keId: L2.id }, tolak);
+    await ditolak(hrd1.api, `/api/hrd/lowongan/${L.id}`, { action: 'PRATINJAU_GABUNG', keId: L2.id }, tolak);
     const hapus = await hrd1.api.delete(`/api/hrd/lowongan/${L.id}`);
     expect(tolak).toContain(hapus.status());
     if (hasil) {

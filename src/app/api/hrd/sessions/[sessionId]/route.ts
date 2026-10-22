@@ -380,8 +380,19 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
       case 'RELINK': {
         const out = await reissueSessionLink(params.sessionId);
         note = 'Menerbitkan link baru. Link lama tidak berlaku lagi.';
-        // `link` hanya muncul di response ini — sama seperti saat sesi dibuat.
-        payload = { link: out.link, expiresAt: out.expiresAt, expired: out.expired };
+        // Sesi yang punya lamaran: link TIDAK dikembalikan — layar langsung
+        // membuka jendela kirim (email / antrean WA), yang menyusunnya ulang
+        // dari token yang berlaku (temuan audit 2). Link yang disalin lalu
+        // dikirim sendiri tidak melepas lencana "link baru belum dikirim".
+        // Sesi tanpa lamaran (dibuat dari halaman Kandidat) tidak punya baris
+        // lencana, jadi linknya tetap ditampilkan untuk disalin.
+        const lamaran = await prisma.application.findFirst({
+          where: { testSessionId: params.sessionId },
+          select: { id: true },
+        });
+        payload = lamaran
+          ? { lamaranId: lamaran.id, expiresAt: out.expiresAt, expired: out.expired }
+          : { link: out.link, expiresAt: out.expiresAt, expired: out.expired };
         break;
       }
       case 'LIHAT_LINK': {

@@ -2078,3 +2078,20 @@ lalu isi otomatis begitu pewawancaranya dipilih.
   Produksi ditutup lewat `docs/darurat-rls.sql` (RLS di seluruh tabel + cabut
   hak anon/authenticated), disusul migrasi `20261029120000_rls_semua_tabel` dan
   `npm run cek:rls`. Butir 6 ringkasan urutan selesai.
+
+## C3 — Staging yang tidak dikosongkan uji (dicatat 22 Oktober 2026, F1)
+
+Keputusan HRD 22 Oktober 2026: database staging diisi sendiri lewat UI Preview,
+dan uji tidak boleh mengosongkannya. Dua pekerjaan, **belum dikerjakan** —
+sampai keduanya ada, spek `uji:alur` baru ditulis dan di-typecheck, tapi tidak
+dijalankan.
+
+1. **`seed:staging --hanya-psikotes`** — hanya mengisi data psikotes: definisi
+   tes, norma, bank soal (termasuk CFIT & gambarnya), dan video. Tidak menyentuh
+   lowongan, template, dokumen, departemen, user peminta, maupun kandidat.
+   Bawaan `seed:staging --dari-nol` yang sekarang mengosongkan semuanya.
+2. **`uji:alur` di atas data staging yang ada** — tanpa seed ulang dan tanpa
+   server di localhost (sasarannya Preview Vercel lewat `UJI_BASE_URL`), lalu
+   **membersihkan sendiri** seluruh baris "Uji …"/`@contoh.test` yang dibuatnya
+   (lowongan, kandidat, sesi, tautan, user peminta, template, surat tertahan).
+   `--tanpa-seed` yang sekarang tetap meninggalkan semuanya.

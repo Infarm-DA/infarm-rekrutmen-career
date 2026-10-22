@@ -11,3 +11,12 @@
 *.txt text
 *.json text
 *.prisma text
+
+# Migrasi Prisma SELALU ber-LF di salinan kerja juga (22 Oktober 2026, temuan
+# audit 5). Prisma menyimpan sha256 isi migration.sql APA ADANYA saat dipasang,
+# jadi tanpa ini checksum di _prisma_migrations bergantung pada laptop mana yang
+# menjalankan db:deploy (Windows menulis CRLF). Isi berkas yang sudah terpasang
+# TIDAK diubah — di repository semuanya sudah LF; yang berubah hanya salinan
+# kerja saat berkasnya di-checkout ulang. `npm run cek:checksum-migrasi`
+# melaporkan migrasi yang dulu terpasang dengan checksum CRLF.
+prisma/migrations/** text eol=lf

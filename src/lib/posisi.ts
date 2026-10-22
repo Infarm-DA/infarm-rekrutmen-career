@@ -2,6 +2,8 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 import { susunPaket } from './lowongan';
 import { KODE_CONTOH } from './simulasi-soal';
+import { bentrokTautan, pesanBentrok, rencanaGabungUser, rencanaTemplate } from './gabung-lowongan';
+import { kunciSasaran } from './template-kiriman';
 
 /**
  * Daftar lowongan sebagai data.
@@ -175,6 +177,107 @@ export async function daftarPosisi(): Promise<PosisiRingkas[]> {
 
 export class PosisiError extends Error {}
 
+const USER_GABUNG = {
+  id: true,
+  nama: true,
+  email: true,
+  isActive: true,
+  ikutInterview: true,
+  terimaPrescreening: true,
+  terimaPsikotes: true,
+  terimaUjian: true,
+} satisfies Prisma.PositionUserSelect;
+
+/**
+ * Bahan penggabungan — SATU pembaca untuk pratinjau dan pelaksanaan. Dipanggil
+ * dengan `tx` di dalam transaksi penggabungan, supaya yang dilaksanakan adalah
+ * keadaan saat itu, bukan keadaan saat pratinjau dibuka.
+ */
+async function bahanGabung(db: Prisma.TransactionClient, dariId: string, keId: string) {
+  if (dariId === keId) throw new PosisiError('Lowongan asal dan tujuan sama.');
+  const [dari, ke] = await Promise.all([
+    db.position.findUnique({ where: { id: dariId }, select: { id: true, name: true } }),
+    db.position.findUnique({ where: { id: keId }, select: { id: true, name: true } }),
+  ]);
+  if (!dari) throw new PosisiError('Lowongan yang akan digabung tidak ditemukan.');
+  if (!ke) throw new PosisiError('Lowongan tujuan tidak ditemukan.');
+
+  const [userAsal, userTujuan, templateAsal, templateTujuan, lamaran, sesi, prescreening] = await Promise.all([
+    db.positionUser.findMany({ where: { positionId: dariId }, select: USER_GABUNG, orderBy: { createdAt: 'asc' } }),
+    db.positionUser.findMany({ where: { positionId: keId }, select: USER_GABUNG }),
+    db.templateKiriman.findMany({ where: { positionId: dariId }, select: { id: true, jenis: true, saluran: true, tahap: true } }),
+    db.templateKiriman.findMany({ where: { positionId: keId }, select: { id: true, jenis: true, saluran: true } }),
+    db.application.count({ where: { positionId: dariId } }),
+    db.testSession.count({ where: { positionId: dariId } }),
+    db.screeningSubmission.count({ where: { positionId: dariId } }),
+  ]);
+
+  const langkahUser = rencanaGabungUser(userAsal, userTujuan);
+  const idTerlibat = langkahUser.flatMap((l) => (l.jenis === 'GABUNG' ? [l.asal.id, l.tujuan.id] : []));
+  const tautan =
+    idTerlibat.length === 0
+      ? []
+      : await db.resultLink.findMany({
+          where: { positionUserId: { in: idTerlibat } },
+          select: {
+            positionUserId: true,
+            testSessionId: true,
+            testSession: {
+              select: {
+                candidate: { select: { fullName: true } },
+                applications: { select: { applicantName: true }, take: 1 },
+              },
+            },
+          },
+        });
+  const bentrok = bentrokTautan(
+    langkahUser,
+    tautan.map((t) => ({
+      positionUserId: t.positionUserId,
+      testSessionId: t.testSessionId,
+      kandidat: t.testSession.candidate?.fullName ?? t.testSession.applications[0]?.applicantName ?? 'Kandidat',
+    })),
+  );
+  const tautanIkut = await db.resultLink.count({ where: { positionUser: { positionId: dariId } } });
+
+  return {
+    dari,
+    ke,
+    lamaran,
+    sesi,
+    prescreening,
+    langkahUser,
+    langkahTemplate: rencanaTemplate(templateAsal, templateTujuan),
+    templateAsal,
+    tautanIkut,
+    bentrok,
+  };
+}
+
+/** Ringkasan yang dibaca layar sebelum tombol Gabungkan ditekan. */
+function ringkasGabung(b: Awaited<ReturnType<typeof bahanGabung>>) {
+  return {
+    dari: b.dari.name,
+    ke: b.ke.name,
+    lamaran: b.lamaran,
+    sesi: b.sesi,
+    prescreening: b.prescreening,
+    userPindah: b.langkahUser.filter((l) => l.jenis === 'PINDAH').map((l) => `${l.asal.nama} <${l.asal.email}>`),
+    userDigabung: b.langkahUser.filter((l) => l.jenis === 'GABUNG').map((l) => `${l.asal.nama} <${l.asal.email}>`),
+    tautanHasil: b.tautanIkut,
+    templatePindah: b.langkahTemplate.filter((l) => l.jenis === 'PINDAH').length,
+    templateDibuang: b.langkahTemplate.filter((l) => l.jenis === 'BUANG').length,
+    halangan: b.bentrok.length > 0 ? pesanBentrok(b.bentrok) : null,
+  };
+}
+
+export type RingkasGabung = ReturnType<typeof ringkasGabung>;
+
+/** Pratinjau penggabungan — BACA SAJA. */
+export async function pratinjauGabungPosisi(dariId: string, keId: string): Promise<RingkasGabung> {
+  return ringkasGabung(await bahanGabung(prisma, dariId, keId));
+}
+
 /**
  * Menggabungkan dua lowongan yang ternyata satu.
  *
@@ -182,30 +285,63 @@ export class PosisiError extends Error {}
  * dan "IT Support" yang sebenarnya sama, atau salah ketik yang terlanjur
  * tersimpan sebagai lowongan tersendiri.
  *
- * Lamaran dan sesi dipindahkan lebih dulu, baru barisnya dihapus — kalau
- * urutannya dibalik, `onDelete: SetNull` akan memutus keduanya dan lamaran itu
- * kehilangan lowongannya tanpa ada yang menyadari.
+ * Semua yang menunjuk lowongan asal dipindahkan lebih dulu, baru barisnya
+ * dihapus — kalau urutannya dibalik, `SetNull`/`Cascade` memutus atau
+ * menghapusnya tanpa ada yang menyadari. Sejak 22 Oktober 2026 (temuan audit
+ * 1) itu termasuk user peminta beserta tautan hasilnya, baris prescreening,
+ * dan template per lowongan; aturannya di `gabung-lowongan.ts`.
  */
 export async function gabungPosisi(dariId: string, keId: string) {
-  if (dariId === keId) throw new PosisiError('Lowongan asal dan tujuan sama.');
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const b = await bahanGabung(tx, dariId, keId);
+      if (b.bentrok.length > 0) throw new PosisiError(pesanBentrok(b.bentrok));
 
-  const [dari, ke] = await Promise.all([
-    prisma.position.findUnique({ where: { id: dariId }, select: { id: true, name: true } }),
-    prisma.position.findUnique({ where: { id: keId }, select: { id: true, name: true } }),
-  ]);
-  if (!dari) throw new PosisiError('Lowongan yang akan digabung tidak ditemukan.');
-  if (!ke) throw new PosisiError('Lowongan tujuan tidak ditemukan.');
+      for (const l of b.langkahUser) {
+        if (l.jenis === 'PINDAH') {
+          // id tetap — tautan hasilnya ikut tanpa disentuh.
+          await tx.positionUser.update({ where: { id: l.asal.id }, data: { positionId: keId } });
+        } else {
+          await tx.resultLink.updateMany({ where: { positionUserId: l.asal.id }, data: { positionUserId: l.tujuan.id } });
+          await tx.positionUser.update({ where: { id: l.tujuan.id }, data: l.bendera });
+          await tx.positionUser.delete({ where: { id: l.asal.id } });
+        }
+      }
 
-  return prisma.$transaction(async (tx) => {
-    const lamaran = await tx.application.updateMany({
-      where: { positionId: dariId },
-      data: { positionId: keId },
-    });
-    const sesi = await tx.testSession.updateMany({
-      where: { positionId: dariId },
-      data: { positionId: keId },
-    });
-    await tx.position.delete({ where: { id: dariId } });
-    return { dari: dari.name, ke: ke.name, lamaran: lamaran.count, sesi: sesi.count };
-  });
+      for (const l of b.langkahTemplate) {
+        if (l.jenis === 'BUANG') {
+          await tx.templateKiriman.delete({ where: { id: l.asal.id } });
+        } else {
+          const t = b.templateAsal.find((x) => x.id === l.asal.id)!;
+          await tx.templateKiriman.update({
+            where: { id: t.id },
+            data: { positionId: keId, sasaran: kunciSasaran({ jenis: t.jenis, saluran: t.saluran, tahap: t.tahap, positionId: keId }) },
+          });
+        }
+      }
+
+      const lamaran = await tx.application.updateMany({ where: { positionId: dariId }, data: { positionId: keId } });
+      const sesi = await tx.testSession.updateMany({ where: { positionId: dariId }, data: { positionId: keId } });
+      const prescreening = await tx.screeningSubmission.updateMany({
+        where: { positionId: dariId },
+        data: { positionId: keId },
+      });
+      await tx.position.delete({ where: { id: dariId } });
+
+      return {
+        ...ringkasGabung(b),
+        lamaran: lamaran.count,
+        sesi: sesi.count,
+        prescreening: prescreening.count,
+      };
+    }, { maxWait: 10_000, timeout: 30_000 }); // bawaan 5 detik terlalu sempit: satu perintah per user & template
+  } catch (error) {
+    if (error instanceof PosisiError) throw error;
+    // Galat database di tengah transaksi — semuanya dibatalkan. Disebut dengan
+    // kalimat, bukan galat mentah Prisma.
+    console.error('[posisi] gabung gagal:', error);
+    throw new PosisiError(
+      'Penggabungan dibatalkan seluruhnya — tidak ada yang berubah. Kemungkinan lowongan ini baru saja diubah orang lain; muat ulang halaman lalu coba lagi.',
+    );
+  }
 }

@@ -11,7 +11,7 @@
  *   3. membuka 20 CV lamaran sungguhan (hanya dihitung bytenya, tidak disimpan)
  *   4. tarik email sampai habis
  *   5. keputusan pada lamaran UJI buatan sendiri: LOLOS_CV, ABAIKAN (tidak
- *      lolos), BUAT_LINK tanpa email, PINDAH_INTERVIEW — masing-masing diikuti
+ *      lolos) — masing-masing diikuti
  *      router.refresh() seperti layar aslinya. Tidak ada satu pun pelamar asli
  *      yang diputuskan. INTERVIEW_LANGSUNG sengaja tidak dipakai: ia selalu
  *      mengirim email internal.
@@ -144,8 +144,10 @@ async function main() {
   const pos = bahan.posisi?.id;
   for (const id of [a1, a2, a3, a4, a5, a6]) await aksi('lolos-cv', id, { action: 'LOLOS_CV', positionId: pos, note: 'uji beban' }, 'BELUM_SCREENING');
   for (const id of [a7, a8]) await aksi('tidak-lolos', id, { action: 'ABAIKAN', note: 'uji beban' }, 'BELUM_SCREENING');
-  for (const id of [a1, a2]) await aksi('buat-link-tanpa-email', id, { action: 'BUAT_LINK', testCodes: ['DISC'], validForDays: 1, kirimEmail: false }, 'LOLOS_CV');
-  for (const id of [a3, a4]) await aksi('pindah-interview', id, { action: 'PINDAH_INTERVIEW' }, 'LOLOS_CV');
+  // BUAT_LINK (dibuang 22 Okt 2026) dan PINDAH_INTERVIEW (dibuang 20 Okt 2026)
+  // tidak ada lagi. Link psikotes terbit lewat /api/hrd/kiriman, yang butuh
+  // nomor WA atau mengirim email — lamaran uji beban di sini tidak punya
+  // keduanya, jadi langkah itu ditiadakan.
 
   console.log(`Selesai. ${log.catatan.length} permintaan tercatat. Lamaran uji: ${dibuat.lamaran.join(', ')}`);
 }

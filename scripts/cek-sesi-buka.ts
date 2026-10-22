@@ -381,5 +381,24 @@ console.log('\nKirim (submit) kandidat — temuan I2:');
   benar('route submit menutup attempt yang lewat waktu lewat assertAttemptOpen()', rute.includes('assertAttemptOpen('));
 }
 
+console.log('\nLink baru menyalakan lencana "link baru belum dikirim" (temuan audit 2 / N1)');
+{
+  // Penerbit link baru ada dua: "Terbitkan link baru" (RELINK, juga kirim ulang
+  // di Surat belum terkirim) dan "Sesuaikan tes". Keduanya WAJIB mengisi
+  // `linkBaruSejak` di perintah tulis token yang sama — yang lupa membuat
+  // kandidat memegang link mati sementara barisnya terbaca "menunggu kandidat".
+  const sesi = readFileSync('src/lib/sessions.ts', 'utf8');
+  const badan = (nama: string) => {
+    const i = sesi.indexOf(`export async function ${nama}(`);
+    const j = sesi.indexOf('\nexport ', i + 1);
+    return i < 0 ? '' : sesi.slice(i, j < 0 ? undefined : j);
+  };
+  for (const f of ['reissueSessionLink', 'sesuaikanTesDenganLowongan']) {
+    const b = badan(f);
+    benar(`${f}() mengganti token DAN mengisi linkBaruSejak`, b.includes('tokenHash: token.tokenHash') && b.includes('linkBaruSejak: new Date()'));
+    benar(`${f}() menulis bersyarat tokenId lama (dua HRD)`, /updateMany\(\{\s*where: \{ id: sessionId, tokenId:/.test(b));
+  }
+}
+
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

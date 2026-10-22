@@ -19,6 +19,9 @@
 > | **P16** | Input lamaran: pemeriksa layar tanpa nama tes dari database | kosmetik (server menjaga) |
 > | **I4–I7** | menu Pengguna dari JWT · 401 bukan 403 · tindakan hapus pengaturan untuk semua HRD (kebijakan) · simulasi HRD lain bisa CANCEL/RELINK | rendah / kebijakan |
 > | **S4, S6 (panel ujian), S7, S8, S9** | penyegaran Progress rekrutmen | rendah–sedang |
+> | **N2** | Mencabut centang "terima psikotes/ujian" tidak menyempitkan tautan `/u/` yang sudah terkirim (`result_links.bagian` beku) | menunggu keputusan HRD |
+> | **N4** | Preview + `MAIL_UJI_KIRIM_LANGSUNG` mengirim ke alamat apa pun yang diketik di staging | menunggu keputusan HRD |
+> | **N5** | `catatKeputusanWa` tanpa transaksi — dua HRD bersamaan bisa membuat dua baris keputusan | rendah |
 >
 > Semua klaim di sini dibaca dari KODE, dengan `berkas:baris` pada saat
 > penulisan; nomor baris akan bergeser.
@@ -57,6 +60,19 @@
 > **308** (sebelumnya 307 sementara); `?tab=` lama kalah dari tab tujuan, query
 > lain terbawa. Dikunci `uji/alur/06-alamat.spec.ts`. Tidak ada tautan di
 > aplikasi maupun naskah surat yang menunjuk alamat lama. Tanpa migrasi.
+
+> **F1 (22 Oktober 2026) — temuan audit `docs/audit-rencana-2026-10-22.md`:**
+>
+> | Temuan | Keadaan | Yang dijaga sekarang |
+> |---|---|---|
+> | **1 / N3** gabung lowongan | **selesai (F1)** | `gabungPosisi()` satu transaksi memindahkan user peminta (alamat sama digabung, izin diambil yang paling luas), tautan hasilnya, baris prescreening (`SetNull` dulu), dan template per lowongan (tujuan menang). Bentrok tautan sesi yang sama = DITOLAK beserta namanya. Aturannya `gabung-lowongan.ts` (murni, `cek:lowongan`); pratinjau `PRATINJAU_GABUNG` sebelum tombol. Aturan sementara "jangan Gabungkan" dicabut |
+> | **2 / N1** RELINK di halaman sesi | **selesai (F1)** | `reissueSessionLink()` mengisi `linkBaruSejak` di perintah tulis token yang sama, bersyarat `tokenId` lama; halaman sesi membuka jendela kirim `ulang` (email / antrean WA). `cek:sesi` mengunci kedua penerbit link baru. Aturan sementara "kirim sendiri" dicabut |
+> | **3** `BUAT_LINK` | **selesai (F1)** | aksinya dibuang; `terbitkanLinkTes()` tanpa `testCodes` (paket selalu dari lowongan); helper uji `buatLinkTes` lewat `kiriman` KIRIM → TAUTAN_WA |
+> | **5 / X12** migrasi | **selesai (F1)** | aturan nama migrasi di CLAUDE.md; `.gitattributes` `prisma/migrations/** eol=lf`; `npm run cek:checksum-migrasi` (baca saja). Staging 22 Okt: 47/47 cocok (40 LF, 7 CRLF). Produksi: menunggu persetujuan |
+> | **9** pesan kata sandi | **diperiksa, tidak ada sisa** | `mail_sync_state.last_error` produksi kosong (satu baris, penarikan terakhir 21 Okt 10.50 WIB — sebelum jendela 15.24–16.47); staging kosong. Log Vercel jendela itu di luar database — periksa sendiri |
+> | **10** skrip penghapus | **selesai (F1)** | `reset:data` & `reset:lamaran` mengimpor `_staging-env` PERTAMA (tidak bisa menyentuh produksi) + penegasan ketik `staging`/ref. `reset:kandidat`, `sisakan:kandidat`, `reset:jenis-form`, `rapikan:tanggal` BELUM dijaga |
+>
+> **Pekerjaan terpisah, belum dikerjakan:** `seed:staging --hanya-psikotes` (hanya tes, norma, bank soal CFIT, video — tanpa lowongan, template, user peminta, kandidat), dan `uji:alur` yang berjalan di atas data staging yang ada tanpa mengosongkannya, lalu membersihkan sendiri data "Uji …" yang dibuatnya. Sampai itu ada, spek uji:alur F1 ditulis tetapi TIDAK dijalankan.
 
 > **Dikunci `npm run uji:alur` (staging, 21 Oktober 2026)** — baris berikut
 > sekarang diuji ke database sungguhan, bukan cuma dibaca dari kode (skenario
@@ -204,7 +220,7 @@ Kode temuan (**P1**, **I2**, **S3**, …) dipakai di ringkasan akhir dan di
 | Kalau X | Yang ikut | Dijaga di | Status |
 |---|---|---|---|
 | Template diubah dari halaman Template pesan **atau** "perbarui template" di jendela kirim | satu penulis `simpanTemplate()` `kiriman.ts:106` → satu pemeriksa `periksaTemplateKiriman(…, { tautanSow, namaTesTambahan: namaTesDb() })` `kiriman.ts:125` | server, `cek:undangan`, `cek:whatsapp` | dijaga |
-| Suntingan sekali pakai saat kirim | pemeriksa yang sama di route `kiriman` KIRIM, `BUAT_LINK`, `lamaran/manual`, penolakan — semuanya menyertakan `namaTesDb()` | server | dijaga |
+| Suntingan sekali pakai saat kirim | pemeriksa yang sama di route `kiriman` KIRIM, `lamaran/manual`, penolakan (`BUAT_LINK` dibuang, F1) — semuanya menyertakan `namaTesDb()` | server | dijaga |
 | Daftar nama tes (`TestDefinition.name`) berubah | ikut terbaca pemeriksa saat simpan/kirim berikutnya; template LAMA tidak diperiksa ulang | — | template lama → `cek:konsistensi` §5 |
 | Template WA undangan interview menyebut nama asli tes | pemeriksanya sengaja tidak menolak (Tahap H3) | — | disengaja; `cek:konsistensi` §5 melaporkan sebagai informasi |
 | Template prescreening WA dihapus oleh HRD non-admin | sejak H7b: kalau form prescreening dipasang, kandidat baru tertahan di Lolos CV (tidak melompat); tanpa form, lowongan itu tanpa prescreening | `requireHrd()` saja | sesuai aturan, lihat **I6** |
@@ -271,9 +287,9 @@ seluruh `/api/hrd/**`; yang di luarnya berpenjaga token sendiri.
 | `/api/hrd/departemen` | POST, DELETE | `getApiHrdUser` | HRD | `PilihDepartemen` |
 | `/api/hrd/lowongan` | POST | `getApiHrdUser` | HRD | `LowonganManager` |
 | `/api/hrd/lowongan/[id]` | AKTIF · RINCI · PAKET · SCREENING · USER_TAMBAH · USER_AKTIF · USER_ATUR | `getApiHrdUser` `:217` | HRD | `LowonganManager`, `RincianLowongan`, `UserLowongan` |
-| `/api/hrd/lowongan/[id]` | GABUNG; DELETE | `getApiAdminUser` `:217`, `:522` (dibalas **401**) | **ADMIN** | tombol khusus admin |
+| `/api/hrd/lowongan/[id]` | GABUNG · PRATINJAU_GABUNG (baca saja, F1); DELETE | `getApiAdminUser` `:217`, `:522` (dibalas **401**) | **ADMIN** | tombol khusus admin |
 | `/api/hrd/lamaran/sync`, `/impor`, `/manual` | POST | `getApiHrdUser` | HRD | `InputLamaran`, `ImporGlints`, `TambahManual` |
-| `/api/hrd/lamaran/[id]` | 16 aksi (ABAIKAN, TOLAK_*, CATAT_PRESCREENING_WA, CADANGAN, BATAL_CADANGAN, MUNDUR, BATAL_MUNDUR, LOLOS_CV, TUNDA, SUNTING, BUKA_LAGI, BUAT_LINK, INTERVIEW_LANGSUNG) | `getApiHrdUser` `:289` | HRD | `LamaranList`, `JendelaKeluar`, `CatatKeputusanWa`, `InterviewLangsung` |
+| `/api/hrd/lamaran/[id]` | 15 aksi (ABAIKAN, TOLAK_*, CATAT_PRESCREENING_WA, CADANGAN, BATAL_CADANGAN, MUNDUR, BATAL_MUNDUR, LOLOS_CV, TUNDA, SUNTING, BUKA_LAGI, INTERVIEW_LANGSUNG; `BUAT_LINK` dibuang F1) | `getApiHrdUser` `:289` | HRD | `LamaranList`, `JendelaKeluar`, `CatatKeputusanWa`, `InterviewLangsung` |
 | `/api/hrd/lamaran/[id]/lampiran/[att]` | **GET** (menulis `lamaran_dibuka`) | `getApiHrdUser` | HRD | `LamaranList` |
 | `/api/hrd/sessions` | POST buat link | `getApiHrdUser` | HRD | `CreateLinkPanel` |
 | `/api/hrd/sessions/[id]` | 16 aksi (CANCEL, REACTIVATE, EXTEND, REOPEN, RELINK, LIHAT_LINK, KIRIM_ULANG_UNDANGAN, SESUAIKAN_TES, EXTRA_TIME, DECIDE, SCHEDULE_INTERVIEW, KIRIM_UNDANGAN, INTERVIEW_OUTCOME, OFFER, ONBOARDING; PRATINJAU_SESUAIKAN baca saja) | `getApiHrdUser` `:296` | HRD | `SessionActions`, `DecisionPanel`, `InterviewPanel`, `TinjauHasilTes`, `JadwalInterview`, `JendelaSesuaikanTes`, `LamaranList` |

@@ -36,6 +36,7 @@
     "cek:akun": "tsx scripts/cek-akun.ts",
     "cek:rls": "tsx scripts/cek-rls.ts",
     "cek:konsistensi": "tsx scripts/cek-konsistensi.ts",
+    "cek:checksum-migrasi": "tsx scripts/cek-checksum-migrasi.ts",
     "cek:lingkungan": "tsx scripts/cek-lingkungan.ts",
     "staging:migrasi": "tsx scripts/staging-migrasi.ts",
     "seed:staging": "tsx scripts/seed-staging.ts",
