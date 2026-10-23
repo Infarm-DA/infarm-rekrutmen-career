@@ -2,6 +2,7 @@ import { ImapFlow, type FetchMessageObject, type MessageStructureObject } from '
 import { ApplicationSource } from '@prisma/client';
 import { prisma } from './prisma';
 import { cocokkanPosisi } from './posisi';
+import { riwayatDiterima } from './riwayat-tahap';
 import { readMailEnv, type MailEnv } from './env';
 
 /**
@@ -531,6 +532,8 @@ export async function syncMailbox(olehId?: string | null): Promise<SyncOutcome> 
             // waktunya. Layar membacanya sebagai "otomatis (terjadwal)".
             importedById: olehId ?? null,
             importedAt: new Date(),
+            // Riwayat tahap (M2a): tercatat di perintah tulis yang sama.
+            riwayat: riwayatDiterima({ terjadiPada: msg.envelope?.date ?? new Date(), olehId: olehId ?? null }),
             attachments: {
               create: lampiran.map((l) => ({
                 filename: l.filename.slice(0, 300),

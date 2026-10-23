@@ -151,12 +151,15 @@ export async function denganRiwayat<T>(
  * berstatus `NEW` pasti di Inbox — jaminan yang dikunci `cek:tahap`.
  */
 export function riwayatDiterima(a: { terjadiPada: Date; olehId: string | null }) {
+  // Tanggal surat dari jam pengirim yang maju tidak boleh jadi kejadian di masa
+  // depan — selangnya akan negatif. Yang dipakai jam yang lebih awal.
+  const sekarang = new Date();
   return {
     create: {
       tahapAsal: null,
       tahapTujuan: 'BELUM_SCREENING' satisfies TabLamaran,
       keadaan: 'diterima' satisfies KeadaanRiwayat,
-      terjadiPada: a.terjadiPada,
+      terjadiPada: a.terjadiPada.getTime() > sekarang.getTime() ? sekarang : a.terjadiPada,
       olehId: a.olehId,
       sumber: 'aksi',
     },

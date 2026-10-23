@@ -34,6 +34,7 @@ import { bolehCadangan, bolehCatatKeputusanWa, pilihTidakLolos } from '@/lib/tid
 import { catatKeputusanWa, PrescreeningWaError } from '@/lib/prescreening-wa';
 import type { HasilKirim } from '@/lib/mailer';
 import { emailKandidat } from '@/lib/profil-kandidat';
+import { denganRiwayat, RiwayatGagalError } from '@/lib/riwayat-tahap';
 
 export const dynamic = 'force-dynamic';
 // Pengiriman surat: satu surat paling lama 45 dtk (BATAS_SMTP, smtp-ulang.ts) — 60 dtk sah di Vercel Hobby.
@@ -682,14 +683,17 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       }
 
       case 'TUNDA':
-        await prisma.application.update({
-          where: { id: lamaran.id },
-          data: {
-            status: ApplicationStatus.ON_HOLD,
-            note: body.note || null,
-            handledById: user.id,
-            handledAt: new Date(),
-          },
+        await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
+          await tx.application.update({
+            where: { id: lamaran.id },
+            data: {
+              status: ApplicationStatus.ON_HOLD,
+              note: body.note || null,
+              handledById: user.id,
+              handledAt: new Date(),
+            },
+          });
+          await riwayat.catat({ keadaan: 'cadangan', olehId: user.id });
         });
         return NextResponse.json({ ok: true });
 
@@ -772,72 +776,83 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           },
         );
 
-        await prisma.application.update({
-          where: { id: lamaran.id },
-          data: {
-            applicantName: body.applicantName.trim() || null,
-            applicantEmail: body.applicantEmail.trim().toLowerCase(),
-            phone: body.phone.trim() || null,
-            positionId: body.positionId,
-            source: body.source as ApplicationSource,
-            sourceLain: body.source === 'LAINNYA' ? body.sourceLain.trim() : null,
-            sourceUrl: body.sourceUrl.trim() || null,
-            receivedAt: tanggalBaru,
-            note: body.note.trim() || null,
-            handledById: user.id,
-            handledAt: new Date(),
-          },
-        });
-
-        /**
-         * SESI TES ikut dibetulkan alamatnya — kalau ada, dan kalau berubah.
-         *
-         * Ini menyimpang dari aturan "`invitedEmail` TIDAK ditimpa", dan
-         * menyimpangnya beralasan. Aturan itu dibuat untuk kandidat yang
-         * membetulkan alamatnya sendiri di formulir data diri: di sana
-         * `invitedEmail` mencatat ke mana undangan DULU dikirim — kejadian
-         * sungguhan yang menjawab "kok dia tidak pernah menerima linknya".
-         *
-         * Di sini yang dibetulkan SALAH KETIK HRD. Alamat yang tersimpan bukan
-         * catatan pengiriman yang berhasil, melainkan catatan alamat yang tidak
-         * pernah ada — dan membiarkannya berarti surat penolakan serta undangan
-         * interview berikutnya ikut berangkat ke sana, karena `emailKandidat()`
-         * membaca `invitedEmail` selama kandidat belum mengisi formulirnya.
-         * Membetulkan satu kolom lalu membiarkan surat tetap salah alamat
-         * bukan perbaikan.
-         *
-         * Alamat lamanya TIDAK hilang: ia tercatat di `review_logs` di bawah,
-         * lengkap dengan alamat baru dan siapa yang mengubahnya. Itu tempat
-         * yang benar untuk jejak, dan tidak bisa ditimpa penyuntingan berikutnya.
-         */
         const emailBerubah =
           lamaran.applicantEmail.trim().toLowerCase() !== body.applicantEmail.trim().toLowerCase();
         const posisiBerubah = (lamaran.positionId ?? null) !== body.positionId;
 
-        /**
-         * LOWONGAN pada sesinya ikut dibetulkan — alasannya sama dengan email.
-         *
-         * `TestSession.positionId` bukan salinan yang boleh ketinggalan: ia yang
-         * dipakai menghitung corong per lowongan. Kalau lamarannya sudah pindah
-         * ke lowongan yang benar sementara sesinya tinggal di lowongan lama,
-         * satu kandidat terhitung di dua tempat sekaligus — dan tidak ada layar
-         * yang bisa menerangkan selisihnya.
-         *
-         * Yang TIDAK ikut berubah: paket tesnya. `test_attempts` sudah terbentuk
-         * saat link dibuat, dan kandidat yang sudah mulai mengerjakan tidak
-         * boleh menemukan daftar tes yang berbeda. Menyesuaikannya pintu
-         * tersendiri — "Sesuaikan tes" di tab Psikotes — yang memang memeriksa
-         * dulu apakah ada tes yang sudah disentuh.
-         */
-        if ((emailBerubah || posisiBerubah) && lamaran.testSessionId) {
-          await prisma.testSession.update({
-            where: { id: lamaran.testSessionId },
+        // Riwayat tahap (M2a): lowongan yang dibetulkan bisa memindahkan
+        // kandidat tanpa jejak ke tab lain (paket lowongan baru). Dicatat hanya
+        // kalau tab atau keadaan barisnya memang berubah.
+        await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
+          await tx.application.update({
+            where: { id: lamaran.id },
             data: {
-              ...(emailBerubah ? { invitedEmail: body.applicantEmail.trim().toLowerCase() } : {}),
-              ...(posisiBerubah ? { positionId: body.positionId } : {}),
+              applicantName: body.applicantName.trim() || null,
+              applicantEmail: body.applicantEmail.trim().toLowerCase(),
+              phone: body.phone.trim() || null,
+              positionId: body.positionId,
+              source: body.source as ApplicationSource,
+              sourceLain: body.source === 'LAINNYA' ? body.sourceLain.trim() : null,
+              sourceUrl: body.sourceUrl.trim() || null,
+              receivedAt: tanggalBaru,
+              note: body.note.trim() || null,
+              handledById: user.id,
+              handledAt: new Date(),
             },
           });
-        }
+
+          /**
+           * SESI TES ikut dibetulkan alamatnya — kalau ada, dan kalau berubah.
+           *
+           * Ini menyimpang dari aturan "`invitedEmail` TIDAK ditimpa", dan
+           * menyimpangnya beralasan. Aturan itu dibuat untuk kandidat yang
+           * membetulkan alamatnya sendiri di formulir data diri: di sana
+           * `invitedEmail` mencatat ke mana undangan DULU dikirim — kejadian
+           * sungguhan yang menjawab "kok dia tidak pernah menerima linknya".
+           *
+           * Di sini yang dibetulkan SALAH KETIK HRD. Alamat yang tersimpan bukan
+           * catatan pengiriman yang berhasil, melainkan catatan alamat yang tidak
+           * pernah ada — dan membiarkannya berarti surat penolakan serta undangan
+           * interview berikutnya ikut berangkat ke sana, karena `emailKandidat()`
+           * membaca `invitedEmail` selama kandidat belum mengisi formulirnya.
+           * Membetulkan satu kolom lalu membiarkan surat tetap salah alamat
+           * bukan perbaikan.
+           *
+           * Alamat lamanya TIDAK hilang: ia tercatat di `review_logs` di bawah,
+           * lengkap dengan alamat baru dan siapa yang mengubahnya. Itu tempat
+           * yang benar untuk jejak, dan tidak bisa ditimpa penyuntingan berikutnya.
+           */
+          /**
+           * LOWONGAN pada sesinya ikut dibetulkan — alasannya sama dengan email.
+           *
+           * `TestSession.positionId` bukan salinan yang boleh ketinggalan: ia yang
+           * dipakai menghitung corong per lowongan. Kalau lamarannya sudah pindah
+           * ke lowongan yang benar sementara sesinya tinggal di lowongan lama,
+           * satu kandidat terhitung di dua tempat sekaligus — dan tidak ada layar
+           * yang bisa menerangkan selisihnya.
+           *
+           * Yang TIDAK ikut berubah: paket tesnya. `test_attempts` sudah terbentuk
+           * saat link dibuat, dan kandidat yang sudah mulai mengerjakan tidak
+           * boleh menemukan daftar tes yang berbeda. Menyesuaikannya pintu
+           * tersendiri — "Sesuaikan tes" di tab Psikotes — yang memang memeriksa
+           * dulu apakah ada tes yang sudah disentuh.
+           */
+          if ((emailBerubah || posisiBerubah) && lamaran.testSessionId) {
+            await tx.testSession.update({
+              where: { id: lamaran.testSessionId },
+              data: {
+                ...(emailBerubah ? { invitedEmail: body.applicantEmail.trim().toLowerCase() } : {}),
+                ...(posisiBerubah ? { positionId: body.positionId } : {}),
+              },
+            });
+          }
+          await riwayat.catat({
+            keadaan: 'pemetaan_berubah',
+            olehId: user.id,
+            testSessionId: lamaran.testSessionId,
+            hanyaJikaBerubah: true,
+          });
+        });
 
         /**
          * Dicatat WALAU tidak ada yang berubah.
@@ -875,23 +890,26 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       }
 
       case 'BUKA_LAGI':
-        await prisma.application.update({
-          where: { id: lamaran.id },
-          data: {
-            status: ApplicationStatus.NEW,
-            handledById: user.id,
-            handledAt: new Date(),
-            // Dibuka lagi = tidak lagi gugur; jejak tahap gugurnya dibuang
-            // bersama statusnya, supaya baris tidak menyebut "gugur di X"
-            // untuk orang yang sedang diproses.
-            tahapKeluar: null,
-            keluarPada: null,
-            keluarAlasan: null,
-            statusSebelumCadangan: null,
-            tahapCadangan: null,
-            cadanganPada: null,
-            cadanganAlasan: null,
-          },
+        await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
+          await tx.application.update({
+            where: { id: lamaran.id },
+            data: {
+              status: ApplicationStatus.NEW,
+              handledById: user.id,
+              handledAt: new Date(),
+              // Dibuka lagi = tidak lagi gugur; jejak tahap gugurnya dibuang
+              // bersama statusnya, supaya baris tidak menyebut "gugur di X"
+              // untuk orang yang sedang diproses.
+              tahapKeluar: null,
+              keluarPada: null,
+              keluarAlasan: null,
+              statusSebelumCadangan: null,
+              tahapCadangan: null,
+              cadanganPada: null,
+              cadanganAlasan: null,
+            },
+          });
+          await riwayat.catat({ keadaan: 'dibuka_lagi', olehId: user.id });
         });
         return NextResponse.json({ ok: true });
 
@@ -930,6 +948,11 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     }
     if (error instanceof KirimanError) {
       return NextResponse.json({ message: error.message }, { status: 409 });
+    }
+    // Riwayat tahap gagal ditulis — aksinya sudah dibatalkan bersama transaksinya.
+    if (error instanceof RiwayatGagalError) {
+      console.error('[riwayat-tahap]', error.sebab);
+      return NextResponse.json({ message: error.message }, { status: 500 });
     }
     const pesan = error instanceof Error ? error.message : 'Tindakan gagal.';
     return NextResponse.json({ message: pesan }, { status: 400 });
