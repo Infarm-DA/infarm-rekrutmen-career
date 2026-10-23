@@ -5359,9 +5359,11 @@ tidak disetujui, beserta tulisan tombol yang ditekan dan naskah yang dibacanya)
   Prescreening berlencana amber "SoW tidak disetujui"
   (`prescreeningSowDitolak`, hanya untuk tautan yang memang ber-SoW).
 - ~~Kalimat ipsatif pindah ke kotak hijau muda **di atas** kartunya~~ — sejak
-  M3 (23 Oktober 2026) ia catatan kecil NETRAL di bilah di bawah tab, tetap per
-  test, tetap menyebut pengecualian CFIT; untuk CFIT catatannya di bawah angka
-  IQ. Lihat "Tampilan hasil psikotes — M3".
+  M3 (23 Oktober 2026) ia catatan kecil NETRAL; sejak M3c keterangan kecil di
+  bawah judul kartu PAPI/Belbin dan di atas grafik DISC (`KALIMAT_IPSATIF` di
+  `ProfilHasil.tsx`), tetap menyebut pengecualian CFIT; untuk CFIT catatannya di
+  bawah angka IQ. Hanya Tinjau hasil — `/u` tidak. Lihat "Tampilan hasil
+  psikotes — M3".
 - **"Lolos, lanjut tes teknis / interview"** dari `tabSesudahLolosTes`,
   dihitung server dengan `tahapLamaran()` (pola `tabSesudahLanjut`). Kabarnya
   tidak lagi menyebut tab "Penjadwalan" yang sudah tidak ada.
@@ -6122,16 +6124,16 @@ terpisah "M3b" di `docs/peta-dampak.md`; jangan dianggap sudah ikut.
 
 | Bagian | Yang berlaku sejak M3 |
 |---|---|
-| Kepala Tinjau hasil | "Hasil psikotes kandidat", nama, **Lowongan** (`sebutanPosisi()` di route `…/hasil` — dulu "jabatan · posisi" yang terbaca "Staff · - Posisi untuk TRIAL"), email, Selesai; "Diputuskan <lencana> · waktu · nama" atau "Menunggu keputusan HRD". **Tanpa tautan ke halaman sesi** (keputusan HRD — jalan ke sana lewat menu ⋯, putaran berikutnya) |
+| Kepala Tinjau hasil | "Hasil psikotes kandidat", nama, **Lowongan** (`sebutanPosisi()` di route `…/hasil` — dulu "jabatan · posisi" yang terbaca "Staff · - Posisi untuk TRIAL"), email, Selesai. Kolom kanan (M3c): tombol "Kirim hasil ke user", di bawahnya satu baris lencana keputusan · waktu · nama ("hanya dibaca di tahap ini" = tooltip lencana) atau "Menunggu keputusan HRD". **Tanpa tautan ke halaman sesi** (keputusan HRD — jalan ke sana lewat menu ⋯, putaran berikutnya) |
 | Kirim hasil ke user | tombol di kepala → `PanelKirimUser` dalam pop-up di atas jendela (fungsi sama; juga saat baca-saja) |
 | Bilah keputusan | hanya kalau bukan `bacaSaja`; di baca-saja keadaannya di kepala |
 | Tab tes | lencana amber "N catatan" (= `peringatan.length`) atau "perlu diperiksa" (ringkasan kosong) — sumber yang sama dengan titik amber lama |
-| Bilah di bawah tab | versi norma + kalimat ipsatif (catatan netral) + saklar Ringkasan \| Jawaban dan baris status hitung ulang (**M4**, bagian di bawah) |
-| PAPI | tabel 20 faktor per AREA dari `summary.groups` (nama area dari data, bukan mockup); radar dilipat; area pertama & faktor pertama terbuka; **"Kalau skornya rendah/tinggi" KEDUANYA terlipat tanpa lencana** — PAPI tidak punya batas rendah/tinggi |
-| CFIT | IQ tinta + "/ambang" **tetap** (ambang = data tafsir); catatan "dari tabel konversi · boleh dibandingkan" di bawah angka (HRD saja); kunci ganda hanya di kotak "Perlu diperhatikan" (tidak diulang di paragraf); tabel per bagian berbilah netral + %; tombol "Lihat N soal ini" di kotak "Perlu diperhatikan" (M4) |
-| Kraepelin | netral; grafik per bagian TUMPUK benar (abu tua) + salah (rose-300) dari `summary.segmen`, legenda bertulisan; "dilewati" per bagian TIDAK di Ringkasan — di tampilan Jawaban (M4), lihat di bawah |
+| Bilah di bawah tab | **satu baris** (M3c): saklar Ringkasan \| Jawaban di kiri; versi norma + "Dihitung ulang: cocok" di kanan (`BarisHitungUlang ringkas`; kalimat lengkap & selisih di tooltip; TIDAK COCOK tetap merah bertulisan). Turun dua baris di layar sempit. Kalimat ipsatif tidak di sini lagi — di kartu |
+| PAPI | tabel 20 faktor per AREA dari `summary.groups` (nama area dari data, bukan mockup) — sejak M3c nama area = **judul baris** di atas kelompoknya (dulu kolom kiri 150px yang melipat nama faktor), kolom kode · nama · bilah 160px · skor, tinggi baris rata; nama faktor (layar HRD) `<button>` tanpa garis bawah permanen — garis bawah saat disentuh/fokus + `IconSaring`; subjudul tanpa "bilah abu-abu…" (catatan desain); radar dilipat; area pertama & faktor pertama terbuka; **"Kalau skornya rendah/tinggi" KEDUANYA terlipat tanpa lencana** — PAPI tidak punya batas rendah/tinggi |
+| CFIT | kaki "Tabel konversi: …" tidak digambar di Tinjau hasil (`tanpaKakiNorma`, M3c — versi norma sudah di bilah); IQ tinta + "/ambang" **tetap** (ambang = data tafsir); catatan "dari tabel konversi · boleh dibandingkan" di bawah angka (HRD saja); kunci ganda hanya di kotak "Perlu diperhatikan" (tidak diulang di paragraf); tabel per bagian berbilah netral + %; tombol "Lihat N soal ini" di kotak "Perlu diperhatikan" (M4) |
+| Kraepelin | netral; kotak amber "Tombol PINDAH ditekan …" tidak digambar di layar yang sudah menampilkan peringatan engine yang sama (Tinjau hasil, halaman hasil HRD — `peringatanTampil`, M3c), `/u` tetap; grafik per bagian TUMPUK benar (abu tua) + salah (rose-300) dari `summary.segmen`, legenda bertulisan; "dilewati" per bagian TIDAK di Ringkasan — di tampilan Jawaban (M4), lihat di bawah |
 | DISC | grafik 330×232, nilai di tiap titik (koma desimal, minus sungguhan), kartu profil berdiri sendiri di bawah grafiknya; garis HIJAU mengikuti mockup (keputusan HRD 23 Okt) |
-| Belbin | poligon LURUS dan HIJAU (mockup, keputusan HRD 23 Okt), cincin segi sembilan, bilah proporsi netral, label utuh + skor; kalimat penjelas lengkungan dibuang (teks UI, bukan tafsir) |
+| Belbin | poligon LURUS dan HIJAU (mockup, keputusan HRD 23 Okt), cincin segi sembilan, bilah proporsi netral, label utuh + skor; kalimat penjelas lengkungan dibuang (teks UI, bukan tafsir); "· garis lurus antar sumbu" ikut dibuang (M3c) |
 | `/u` | logo `public/brand/logo-infarm-career.png` (**hanya `/u`**); kepala rata tengah + pil Untuk/Rahasia/Tautan berlaku sampai (`expiresAt`); bilah tab menempel (logo kecil + nama); nama tes tanpa samaran; versi norma di kaki tab; footer "Dikirim … · `lastSentAt`"; cetak = kop nama + Rahasia diulang tiap halaman (`print:table-header-group`), semua panel & lipatan tercetak (`beforeprint` di `PanelTab`) |
 
 Semua lipatan memakai `<details>` — isinya tetap di DOM, jadi tercetak dan
