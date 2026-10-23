@@ -1,4 +1,4 @@
-import { PUTIH, ZINC } from '@/lib/warna';
+import { BRAND, PUTIH, ZINC } from '@/lib/warna';
 /**
  * Hasil Belbin: radar sembilan peran, tabel skor, dan keterangan tiga peran
  * teratas. Server component murni — SVG dirender di server.
@@ -12,7 +12,8 @@ import { PUTIH, ZINC } from '@/lib/warna';
  *    bersama lengkungannya.
  *  - **Label sumbu tidak terpotong**: kanvasnya diberi ruang di kiri-kanan, dan
  *    skornya ditulis di sebelah nama peran.
- *  - **Warna netral** (aturan F): skor Belbin ipsatif, tidak punya baik/buruk.
+ *  - **Poligon HIJAU** mengikuti mockup (keputusan HRD 23 Oktober 2026);
+ *    bilah proporsi tetap netral — skor Belbin ipsatif, tidak punya baik/buruk.
  *
  * Nama peran, kelebihan, dan "yang perlu diperhatikan" dari tafsir, apa adanya.
  */
@@ -38,7 +39,7 @@ const RING_STEP = 5;
 /** Ruang di kiri & kanan kanvas untuk nama peran yang panjang. */
 const TEPI = 90;
 
-const SERIES = ZINC[700];
+const SERIES = BRAND[600];
 const GRID = ZINC[200];
 const AXIS = ZINC[300];
 const MUTED = ZINC[500];
@@ -241,7 +242,7 @@ function RadarChart({ roles }: { roles: BelbinRole[] }) {
       <polygon
         points={poligon(dataPoints)}
         fill={SERIES}
-        fillOpacity="0.12"
+        fillOpacity="0.14"
         stroke={SERIES}
         strokeWidth="2"
         strokeLinejoin="round"

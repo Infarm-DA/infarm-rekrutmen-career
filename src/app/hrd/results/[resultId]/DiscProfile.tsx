@@ -1,4 +1,4 @@
-import { PUTIH, TINTA, ZINC } from '@/lib/warna';
+import { BRAND, PUTIH, TINTA, ZINC } from '@/lib/warna';
 /**
  * Hasil DISC: tiga grafik profil bersebelahan, mengikuti bentuk lembar kerja HRD
  * (GRAPH 1 MOST / GRAPH 2 LEAST / GRAPH 3 CHANGE) beserta rujukan kepribadiannya.
@@ -8,8 +8,8 @@ import { PUTIH, TINTA, ZINC } from '@/lib/warna';
  * sendiri tepat di bawah grafiknya. Kalimat profil (kepribadian, ciri, profesi)
  * dari tafsir, apa adanya.
  *
- * Garisnya NETRAL, bukan hijau (aturan F): skor DISC tidak punya baik/buruk.
- * Mockup memakai hijau; yang menang aturan warnanya.
+ * Garisnya HIJAU mengikuti mockup (keputusan HRD 23 Oktober 2026): garis data
+ * grafik, bukan penilaian — skor DISC tetap tidak punya baik/buruk.
  *
  * Server component murni — SVG dirender di server, tidak ada JavaScript yang
  * dikirim ke browser untuk menggambar grafik ini.
@@ -49,7 +49,7 @@ const PLOT = {
 const MAX = 8;
 const TICKS = [8, 4, 0, -4, -8];
 
-const SERIES = ZINC[700];
+const SERIES = BRAND[600];
 const GRID = ZINC[200];
 const ZERO = TINTA.utama;
 const MUTED = ZINC[500];
