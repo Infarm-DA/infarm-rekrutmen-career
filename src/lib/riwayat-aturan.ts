@@ -41,6 +41,8 @@ export const KEADAAN_RIWAYAT = [
   'diperpanjang',
   /** Interview dijadwalkan atau dijadwal ulang (`jadwal_pada` = jam interview). */
   'dijadwalkan',
+  /** Penawaran disiapkan (belum dikirim). */
+  'penawaran_disiapkan',
   'penawaran_dikirim',
   'penawaran_dijawab',
   /** Rencana hari bergabung dicatat (`jadwal_pada` = tanggal itu). */
@@ -57,6 +59,8 @@ export const KEADAAN_RIWAYAT = [
   'dibuka_lagi',
   /** Tab berubah karena pemetaan lowongan/lamaran berubah, bukan karena aksi atas orangnya. */
   'pemetaan_berubah',
+  /** Catatan tahap dicabut (hasil interview, penawaran, atau masuk kerja dikosongkan). */
+  'dicabut',
 ] as const;
 
 export type KeadaanRiwayat = (typeof KEADAAN_RIWAYAT)[number];
