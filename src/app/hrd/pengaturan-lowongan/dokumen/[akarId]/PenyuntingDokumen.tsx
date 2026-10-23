@@ -1,0 +1,1124 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useMemo, useRef, useState } from 'react';
+import {
+  BENTUK_UTAMA,
+  KETERANGAN_BENTUK,
+  adalahJudul,
+  bentukTersedia,
+  bisaBerkunci,
+  bisaBertautanBahan,
+  butuhPilihan,
+  nomorPertanyaan,
+  periksaFormTerbit,
+  pilihanKunci,
+  sebutanBentuk,
+  teksPertanyaanWa,
+  type BentukJawaban,
+  type JenisFormPilihan,
+  type NilaiJawaban,
+  type PeranForm,
+  type PertanyaanDraf,
+} from '@/lib/screening';
+import { IsiBagian } from '@/app/s/[token]/FormScreeningKandidat';
+import { KELAS_KARTU } from '../../../_ui/Kartu';
+import { KELAS_ISIAN, KELAS_LABEL } from '../../../_ui/Isian';
+import { kelasTombol } from '../../../_ui/Tombol';
+import { SaklarSegmen } from '../../../_ui/SaklarSegmen';
+import { Lencana } from '../../../_ui/Lencana';
+import { IconGembok, IconPeringatan } from '../../../_ui/Icons';
+import { useTahanKeluar } from '../../../_ui/useTahanKeluar';
+import { waktuTampil } from '../../../screening/_ui';
+import type { KeluargaForm, VersiForm } from '../../../screening/pustaka-dokumen';
+
+/**
+ * Penyunting satu dokumen — halaman penuh, tiga kolom (M1, 23 Oktober 2026).
+ *
+ * Kiri: susunan bagian & pertanyaan, bisa diseret. Tengah: kartu pertanyaan,
+ * hanya SATU yang terbuka. Kanan: pratinjau yang ikut berubah saat mengetik.
+ * Di layar sempit ketiganya turun bertumpuk.
+ *
+ * Dua tombol simpan (keputusan 23 Okt 2026):
+ *
+ *  - **"Simpan sebagai versi N+1"** — terbit DAN berlaku sekaligus. Lowongan
+ *    menunjuk AKAR dokumen, jadi pengiriman berikutnya langsung memakai versi
+ *    itu; yang sudah terkirim tidak berubah (dibekukan).
+ *  - **"Simpan draf"** — mesin draf yang sudah ada: isi tersimpan tanpa nomor
+ *    versi, tidak dikirim ke siapa pun.
+ *
+ * Keduanya lewat `simpanDokumen()` (satu transaksi, penjaga dua HRD → 409).
+ * Aturan yang dipakai SAMA dengan server: `rapikanDraf()`/`periksaFormTerbit()`
+ * untuk penerbitan, `nomorPertanyaan()` untuk nomor, `teksPertanyaanWa()`
+ * untuk pratinjau WhatsApp, dan `IsiBagian` dari halaman `/s/` untuk pratinjau
+ * kandidat — tidak ada penyusun kedua.
+ *
+ * Isi yang ditulis HRD tidak dirapikan diam-diam: yang dikirim ke server persis
+ * yang terlihat di kotak isian.
+ */
+
+type Baris = PertanyaanDraf & { _id: string };
+
+type Isi = {
+  judul: string;
+  jenisId: string | null;
+  petunjuk: string;
+  pertanyaan: Baris[];
+};
+
+const SEBUTAN: Record<PeranForm, { jenis: string; ini: string; kelompok: string; tambahKelompok: string }> = {
+  PRESCREENING: { jenis: 'Prescreening', ini: 'prescreening', kelompok: 'Susunan', tambahKelompok: '+ Judul bagian' },
+  UJIAN: { jenis: 'Tes teknis', ini: 'tes teknis', kelompok: 'Susunan', tambahKelompok: '+ Judul bagian' },
+  FORM: { jenis: 'Formulir data diri', ini: 'formulir data diri', kelompok: 'Kelompok isian', tambahKelompok: '+ Kelompok' },
+};
+
+const JENIS_URL: Record<PeranForm, string> = { PRESCREENING: 'prescreening', UJIAN: 'tes-teknis', FORM: 'data-diri' };
+
+let urutan = 0;
+const idBaru = () => `b${Date.now().toString(36)}${(urutan++).toString(36)}`;
+
+function isiDari(v: VersiForm | null): Isi {
+  return {
+    judul: v?.judul ?? '',
+    jenisId: v?.jenisId ?? null,
+    petunjuk: v?.petunjuk ?? '',
+    pertanyaan: (v?.pertanyaan ?? []).map((p) => ({
+      ...p,
+      pilihan: [...p.pilihan],
+      kunci: [...p.kunci],
+      tautanBahan: p.tautanBahan ?? null,
+      _id: idBaru(),
+    })),
+  };
+}
+
+/** Isi tanpa `_id` — bentuk yang dikirim & dibandingkan. */
+function polos(isi: Isi) {
+  return {
+    judul: isi.judul,
+    jenisId: isi.jenisId,
+    petunjuk: isi.petunjuk,
+    pertanyaan: isi.pertanyaan.map(({ _id, ...p }) => {
+      void _id;
+      return p;
+    }),
+  };
+}
+
+/** Akhir bagian yang diawali judul di `i` (eksklusif) — judul berikutnya atau ujung daftar. */
+function batasBagian(daftar: { bentuk: BentukJawaban }[], i: number): number {
+  let j = i + 1;
+  while (j < daftar.length && !adalahJudul(daftar[j].bentuk)) j++;
+  return j;
+}
+
+/** Rentang baris yang ikut bergerak: satu pertanyaan, atau satu bagian utuh. */
+function rentang(daftar: { bentuk: BentukJawaban }[], i: number): [number, number] {
+  return adalahJudul(daftar[i].bentuk) ? [i, batasBagian(daftar, i)] : [i, i + 1];
+}
+
+/** Pindahkan rentang [dari, sampai) supaya mulai sebelum `ke` (indeks pada daftar asal). */
+function pindahRentang<T>(daftar: T[], dari: number, sampai: number, ke: number): T[] {
+  if (ke >= dari && ke <= sampai) return daftar;
+  const potong = daftar.slice(dari, sampai);
+  const sisa = [...daftar.slice(0, dari), ...daftar.slice(sampai)];
+  const sisip = ke > sampai ? ke - (sampai - dari) : ke;
+  return [...sisa.slice(0, sisip), ...potong, ...sisa.slice(sisip)];
+}
+
+export default function PenyuntingDokumen({
+  keluarga,
+  jenis,
+  isianBaku,
+}: {
+  keluarga: KeluargaForm;
+  jenis: JenisFormPilihan[];
+  isianBaku: { kunci: string; label: string; keterangan: string }[];
+}) {
+  const router = useRouter();
+  const peran = keluarga.peran;
+  const kata = SEBUTAN[peran];
+  const alamatDaftar = `/hrd/pengaturan-lowongan?tab=dokumen&jenis=${JENIS_URL[peran]}`;
+
+  const berlakuAwal = keluarga.versi.find((v) => v.dipakai && v.versi !== null) ?? null;
+  const drafAwal = keluarga.versi.find((v) => v.versi === null) ?? null;
+
+  // Penjaga dua HRD: versi berlaku & waktu simpan draf yang DILIHAT layar ini.
+  const [dariVersiId, setDariVersiId] = useState<string | null>(berlakuAwal?.id ?? null);
+  const [versiBerlaku, setVersiBerlaku] = useState<number | null>(berlakuAwal?.versi ?? null);
+  const [drafDiubahPada, setDrafDiubahPada] = useState<number | null>(
+    drafAwal ? new Date(drafAwal.diubahPada).getTime() : null,
+  );
+  const versiTertinggi = Math.max(0, ...keluarga.versi.map((v) => v.versi ?? 0));
+  const [versiBerikut, setVersiBerikut] = useState(versiTertinggi + 1);
+
+  // Tanpa versi berlaku, draf yang ada langsung jadi titik awal. Kalau keduanya
+  // ada, HRD memilih lewat kotak "Ada draf belum terbit" (versi berlaku dulu).
+  const [isi, setIsi] = useState<Isi>(() => isiDari(berlakuAwal ? berlakuAwal : drafAwal));
+  const [tersimpan, setTersimpan] = useState(() => JSON.stringify(polos(isiDari(berlakuAwal ? berlakuAwal : drafAwal))));
+  const [tanyaDraf, setTanyaDraf] = useState(Boolean(berlakuAwal && drafAwal));
+
+  const [buka, setBuka] = useState<string | null>(null);
+  const [pratinjau, setPratinjau] = useState<'WA' | 'APLIKASI'>('WA');
+  const [jawabanContoh, setJawabanContoh] = useState<Record<string, NilaiJawaban>>({});
+  const [busy, setBusy] = useState<'DRAF' | 'VERSI' | null>(null);
+  const [error, setError] = useState<{ pesan: string; konflik: boolean } | null>(null);
+  const [kabar, setKabar] = useState<string | null>(null);
+  const [tampilMasalah, setTampilMasalah] = useState(false);
+
+  const [tempel, setTempel] = useState('');
+  const [bentukTempel, setBentukTempel] = useState<BentukJawaban>(peran === 'UJIAN' ? 'TEKS_PANJANG' : 'TEKS_SINGKAT');
+  const [wajibTempel, setWajibTempel] = useState(true);
+
+  const seret = useRef<number | null>(null);
+  const [sasaranSeret, setSasaranSeret] = useState<number | null>(null);
+
+  const berubah = JSON.stringify(polos(isi)) !== tersimpan;
+  useTahanKeluar(berubah, 'Ada perubahan yang belum disimpan. Tinggalkan halaman ini dan buang perubahannya?');
+
+  const nomor = useMemo(() => nomorPertanyaan(isi.pertanyaan), [isi.pertanyaan]);
+  const masalah = useMemo(() => periksaFormTerbit({ ...polos(isi), peran }), [isi, peran]);
+  const tersedia = bentukTersedia(peran);
+
+  function ubah(bagian: Partial<Isi>) {
+    setIsi((x) => ({ ...x, ...bagian }));
+  }
+  function ubahBaris(id: string, bagian: Partial<PertanyaanDraf>) {
+    setIsi((x) => ({ ...x, pertanyaan: x.pertanyaan.map((p) => (p._id === id ? { ...p, ...bagian } : p)) }));
+  }
+  function tambah(bentuk: BentukJawaban) {
+    const b: Baris = {
+      _id: idBaru(),
+      label: '',
+      bentuk,
+      hint: null,
+      pilihan: butuhPilihan(bentuk) ? ['', ''] : [],
+      kunci: [],
+      wajib: !adalahJudul(bentuk),
+      tautanBahan: null,
+    };
+    setIsi((x) => ({ ...x, pertanyaan: [...x.pertanyaan, b] }));
+    setBuka(b._id);
+  }
+  function geser(id: string, arah: -1 | 1) {
+    setIsi((x) => {
+      const i = x.pertanyaan.findIndex((p) => p._id === id);
+      if (i < 0) return x;
+      const [a, z] = rentang(x.pertanyaan, i);
+      // Naik: sebelum baris/bagian sebelumnya. Turun: sesudah yang berikutnya.
+      if (arah === -1) {
+        if (a === 0) return x;
+        let ke = a - 1;
+        if (adalahJudul(x.pertanyaan[i].bentuk)) {
+          while (ke > 0 && !adalahJudul(x.pertanyaan[ke].bentuk)) ke--;
+        }
+        return { ...x, pertanyaan: pindahRentang(x.pertanyaan, a, z, ke) };
+      }
+      if (z >= x.pertanyaan.length) return x;
+      const [, zBerikut] = adalahJudul(x.pertanyaan[i].bentuk) ? rentang(x.pertanyaan, z) : [z, z + 1];
+      return { ...x, pertanyaan: pindahRentang(x.pertanyaan, a, z, zBerikut) };
+    });
+  }
+  function gandakan(id: string) {
+    setIsi((x) => {
+      const i = x.pertanyaan.findIndex((p) => p._id === id);
+      if (i < 0) return x;
+      const [a, z] = rentang(x.pertanyaan, i);
+      const salinan = x.pertanyaan
+        .slice(a, z)
+        .map((p) => ({ ...p, pilihan: [...p.pilihan], kunci: [...p.kunci], _id: idBaru() }));
+      return { ...x, pertanyaan: [...x.pertanyaan.slice(0, z), ...salinan, ...x.pertanyaan.slice(z)] };
+    });
+  }
+  function hapus(id: string) {
+    setIsi((x) => ({ ...x, pertanyaan: x.pertanyaan.filter((p) => p._id !== id) }));
+    if (buka === id) setBuka(null);
+  }
+  function lepasSeret(ke: number) {
+    const dari = seret.current;
+    seret.current = null;
+    setSasaranSeret(null);
+    if (dari === null) return;
+    setIsi((x) => {
+      const [a, z] = rentang(x.pertanyaan, dari);
+      return { ...x, pertanyaan: pindahRentang(x.pertanyaan, a, z, ke) };
+    });
+  }
+
+  /** "Tempel banyak" (27 Agu 2026, dipertahankan): satu baris = satu pertanyaan, `#` = judul bagian. */
+  function tempelBanyak() {
+    const baru: Baris[] = tempel
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter((s) => s !== '')
+      .map((s) => {
+        const judul = s.startsWith('#');
+        const bentuk: BentukJawaban = judul ? 'JUDUL_BAGIAN' : bentukTempel;
+        return {
+          _id: idBaru(),
+          label: judul ? s.replace(/^#+\s*/, '') : s,
+          bentuk,
+          hint: null,
+          pilihan: butuhPilihan(bentuk) ? ['', ''] : [],
+          kunci: [],
+          wajib: judul ? false : wajibTempel,
+          tautanBahan: null,
+        };
+      });
+    if (baru.length === 0) return;
+    setIsi((x) => ({ ...x, pertanyaan: [...x.pertanyaan, ...baru] }));
+    setTempel('');
+    setKabar(`${baru.length} baris ditambahkan di ujung daftar.`);
+  }
+
+  async function simpan(terbitkan: boolean) {
+    if (terbitkan && masalah.length > 0) {
+      setTampilMasalah(true);
+      return;
+    }
+    setBusy(terbitkan ? 'VERSI' : 'DRAF');
+    setError(null);
+    setKabar(null);
+    const kirim = polos(isi);
+    const res = await fetch(`/api/hrd/screening/dokumen/${keluarga.akarId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        judul: kirim.judul,
+        jenisId: peran === 'FORM' ? kirim.jenisId : null,
+        petunjuk: peran === 'UJIAN' ? kirim.petunjuk : null,
+        pertanyaan: kirim.pertanyaan,
+        dariVersiId,
+        drafDiubahPada,
+        terbitkan,
+      }),
+    });
+    const out = await res.json().catch(() => ({}));
+    setBusy(null);
+    if (!res.ok) {
+      setError({ pesan: out.message ?? 'Gagal menyimpan.', konflik: Boolean(out.konflik) });
+      return;
+    }
+    setTersimpan(JSON.stringify(kirim));
+    setTanyaDraf(false);
+    if (terbitkan) {
+      setDariVersiId(out.id);
+      setVersiBerlaku(out.versi);
+      setVersiBerikut(out.versi + 1);
+      setDrafDiubahPada(null);
+      setKabar(
+        `Tersimpan sebagai versi ${out.versi} dan langsung berlaku.` +
+          (keluarga.dipakaiDi.length > 0 ? ' Pengiriman berikutnya memakai versi ini.' : ''),
+      );
+    } else {
+      setDrafDiubahPada(out.drafDiubahPada);
+      setKabar('Draf tersimpan. Belum dikirim ke siapa pun — kandidat tetap menerima versi yang berlaku.');
+    }
+    router.refresh();
+  }
+
+  const terakhir = [...keluarga.versi].sort((a, b) => b.diubahPada.localeCompare(a.diubahPada))[0] ?? null;
+  const pemakaiWa = keluarga.dipakaiDi.filter((l) => l.mode === 'WHATSAPP');
+
+  // Bentuk untuk pratinjau `/s/` — `IsiBagian` yang sama dengan halaman kandidat.
+  const bagianPratinjau = {
+    judul: isi.judul || '(belum diberi judul)',
+    versi: null,
+    ujian: peran === 'UJIAN',
+    petunjuk: peran === 'UJIAN' ? isi.petunjuk.trim() || null : null,
+    pertanyaan: isi.pertanyaan.map((p) => ({
+      id: p._id,
+      label: p.label || '(pertanyaan belum ditulis)',
+      bentuk: p.bentuk,
+      hint: p.hint ?? null,
+      pilihan: p.pilihan.filter((x) => x.trim() !== ''),
+      wajib: p.wajib,
+      tautanBahan: p.tautanBahan ?? null,
+    })),
+  };
+  const nomorPratinjau = new Map(isi.pertanyaan.map((p, i) => [p._id, nomor[i]]));
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <nav aria-label="Jejak" className="text-meta text-tinta-redup">
+          <Link href="/hrd/pengaturan-lowongan?tab=lowongan" className="hover:text-tinta">
+            Pengaturan lowongan
+          </Link>{' '}
+          ›{' '}
+          <Link href="/hrd/pengaturan-lowongan?tab=dokumen" className="hover:text-tinta">
+            Dokumen
+          </Link>{' '}
+          ›{' '}
+          <Link href={alamatDaftar} className="hover:text-tinta">
+            {kata.jenis}
+          </Link>
+        </nav>
+        <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="m-0 font-judul text-judul font-bold text-tinta">Sunting {kata.ini}</h1>
+            <p className="mt-1 text-meta text-tinta-redup">
+              {versiBerlaku !== null ? `Versi ${versiBerlaku}` : 'Belum pernah terbit'}
+              {terakhir && ` · terakhir diubah ${terakhir.diubahOleh ?? '—'}, ${waktuTampil(terakhir.diubahPada)}`}
+              {berubah && (
+                <>
+                  {' · '}
+                  <span className="font-medium text-amber-800">ada perubahan yang belum disimpan</span>
+                </>
+              )}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href={alamatDaftar} className={kelasTombol('sekunder', 'sedang')}>
+              Batal
+            </Link>
+            <button
+              type="button"
+              onClick={() => simpan(false)}
+              disabled={busy !== null || !berubah}
+              className={kelasTombol('sekunder', 'sedang')}
+            >
+              {busy === 'DRAF' ? 'Menyimpan…' : 'Simpan draf'}
+            </button>
+            <button
+              type="button"
+              onClick={() => simpan(true)}
+              disabled={busy !== null}
+              title={masalah.length > 0 ? `${masalah.length} hal perlu dibetulkan dulu` : undefined}
+              className={kelasTombol('utama', 'sedang')}
+            >
+              {busy === 'VERSI' ? 'Menyimpan…' : `Simpan sebagai versi ${versiBerikut}`}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Keterangan jenis dokumen. */}
+      <p className={`${KELAS_KARTU} flex items-start gap-2 p-3 text-isi text-zinc-700`}>
+        {peran === 'FORM' && <IconGembok className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />}
+        <span>
+          {peran === 'PRESCREENING' ? (
+            <>
+              Lowongan bermode WhatsApp mengirim soal ini sebagai teks bernomor lewat penanda{' '}
+              <code>{'{{pertanyaan}}'}</code>; mode lewat aplikasi mengirimnya sebagai tautan.
+            </>
+          ) : peran === 'UJIAN' ? (
+            <>
+              Dikerjakan kandidat lewat tautan aplikasi setelah psikotes. Jawaban tersimpan dan ditinjau HRD di
+              pop-up Tinjau jawaban. Tidak ada kunci jawaban; HRD yang menilai.
+            </>
+          ) : (
+            <>
+              Dikirim bersama undangan interview. Isinya hanya terlihat HRD dan{' '}
+              <strong>tidak pernah ikut terkirim ke user peminta</strong>.
+            </>
+          )}
+        </span>
+      </p>
+
+      {/* Kotak amber SEBELUM menyimpan: lowongan DIBUKA yang memakai dokumen ini. */}
+      {keluarga.dipakaiDi.length > 0 && (
+        <p role="note" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
+          <IconPeringatan className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            Dipasang di {keluarga.dipakaiDi.length} lowongan yang dibuka:{' '}
+            {keluarga.dipakaiDi.map((l, i) => (
+              <span key={l.id}>
+                {i > 0 && ', '}
+                <strong>{l.sebutan}</strong>
+                {peran === 'PRESCREENING' && ` (lewat ${l.mode === 'WHATSAPP' ? 'WhatsApp' : 'aplikasi'})`}
+              </span>
+            ))}
+            . Menyimpan sebagai versi {versiBerikut} membuat pengiriman berikutnya memakai versi {versiBerikut}.{' '}
+            {peran === 'PRESCREENING' ? 'Pesan dan tautan' : 'Tautan'} yang sudah terkirim tidak berubah. “Simpan draf”
+            tidak mengubah apa pun yang dikirim.
+          </span>
+        </p>
+      )}
+
+      {tanyaDraf && drafAwal && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
+          <p>
+            <strong>Ada draf belum terbit</strong> dari {drafAwal.diubahOleh ?? 'HRD'}, {waktuTampil(drafAwal.diubahPada)}.
+            Yang tampil sekarang versi berlaku (v{versiBerlaku}). Menyimpan — draf maupun versi — menimpa draf itu.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              className={kelasTombol('sekunder')}
+              onClick={() => {
+                // Draf itu sudah tersimpan — memulainya bukan perubahan.
+                const dariDraf = isiDari(drafAwal);
+                setIsi(dariDraf);
+                setTersimpan(JSON.stringify(polos(dariDraf)));
+                setBuka(null);
+                setTanyaDraf(false);
+              }}
+            >
+              Mulai dari draf
+            </button>
+            <button type="button" className={kelasTombol('sekunder')} onClick={() => setTanyaDraf(false)}>
+              Tetap dari versi berlaku
+            </button>
+          </div>
+        </div>
+      )}
+
+      {error && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-800">
+          {error.pesan}
+          {error.konflik && (
+            <button type="button" onClick={() => window.location.reload()} className={`ml-2 ${kelasTombol('sekunder')}`}>
+              Muat ulang
+            </button>
+          )}
+        </div>
+      )}
+      {kabar && <p className="rounded-xl border border-brand-200 bg-brand-50 p-3 text-isi text-brand-800">{kabar}</p>}
+      {tampilMasalah && masalah.length > 0 && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
+          <p className="font-semibold">Belum bisa disimpan sebagai versi baru — {masalah.length} hal perlu dibetulkan:</p>
+          <ul className="mt-1 space-y-0.5">
+            {masalah.map((m, i) => (
+              <li key={i}>• {m.pertanyaan ? `Pertanyaan ${m.pertanyaan}: ` : ''}{m.pesan}</li>
+            ))}
+          </ul>
+          <p className="mt-1 text-meta">“Simpan draf” tetap bisa dipakai untuk pekerjaan yang belum selesai.</p>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-start gap-4">
+        {/* ============================================ KIRI: susunan */}
+        <aside className={`${KELAS_KARTU} flex-[0_1_250px] min-w-[220px] p-3 lg:sticky lg:top-[72px]`}>
+          <p className="px-1 pb-2 text-label font-semibold uppercase tracking-label text-soil">{kata.kelompok}</p>
+          {isi.pertanyaan.length === 0 ? (
+            <p className="px-1 text-meta text-tinta-redup">Belum ada isi.</p>
+          ) : (
+            <ol className="space-y-0.5">
+              {isi.pertanyaan.map((p, i) => {
+                const judul = adalahJudul(p.bentuk);
+                const isiBagian = judul ? batasBagian(isi.pertanyaan, i) - i - 1 : 0;
+                return (
+                  <li
+                    key={p._id}
+                    draggable
+                    onDragStart={(e) => {
+                      seret.current = i;
+                      e.dataTransfer.effectAllowed = 'move';
+                    }}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setSasaranSeret(i);
+                    }}
+                    onDragEnd={() => {
+                      seret.current = null;
+                      setSasaranSeret(null);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      lepasSeret(i);
+                    }}
+                    className={`flex cursor-grab items-center gap-1.5 rounded-lg px-1.5 py-1 text-meta ${
+                      sasaranSeret === i ? 'border-t-2 border-brand-600' : ''
+                    } ${buka === p._id ? 'bg-brand-50 font-semibold text-brand-800' : 'text-zinc-700 hover:bg-zinc-50'} ${
+                      judul ? '' : 'pl-5'
+                    }`}
+                  >
+                    <span aria-hidden className="select-none text-zinc-400">⠿</span>
+                    <button
+                      type="button"
+                      onClick={() => setBuka(p._id)}
+                      className={`min-w-0 flex-1 truncate text-left ${judul ? 'font-semibold text-tinta' : ''}`}
+                    >
+                      {judul ? p.label || '(judul bagian)' : `${nomor[i]} ${p.label || '(belum ditulis)'}`}
+                    </button>
+                    {judul && peran === 'FORM' && <span className="tabular-nums text-tinta-redup">{isiBagian}</span>}
+                  </li>
+                );
+              })}
+              {/* Sasaran lepas di ujung daftar. */}
+              <li
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setSasaranSeret(isi.pertanyaan.length);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  lepasSeret(isi.pertanyaan.length);
+                }}
+                className={`h-3 ${sasaranSeret === isi.pertanyaan.length ? 'border-t-2 border-brand-600' : ''}`}
+              />
+            </ol>
+          )}
+          <p className="mt-2 border-t border-zinc-100 px-1 pt-2 text-meta text-tinta-redup">
+            Seret untuk mengubah urutan — judul bagian ikut membawa isinya. Nomor dihitung ulang otomatis.
+          </p>
+        </aside>
+
+        {/* ============================================ TENGAH: kartu */}
+        <section className="min-w-0 flex-[999_1_560px] space-y-3">
+          <div className={`${KELAS_KARTU} space-y-3 p-4`}>
+            <div>
+              <label className={`block ${KELAS_LABEL}`} htmlFor="nama-dokumen">
+                Nama dokumen
+              </label>
+              <input
+                id="nama-dokumen"
+                value={isi.judul}
+                onChange={(e) => ubah({ judul: e.target.value })}
+                maxLength={200}
+                className={`${KELAS_ISIAN} mt-1 w-full`}
+              />
+              <p className="mt-1 text-meta text-tinta-redup">
+                {peran === 'PRESCREENING'
+                  ? 'Nama ini dibaca HRD saat memilih di Rincian lowongan; pada mode lewat aplikasi ia juga jadi kepala bagian di halaman kandidat.'
+                  : 'Dibaca HRD saat memilih di Rincian lowongan, dan kandidat sebagai kepala bagian.'}
+              </p>
+            </div>
+            {peran === 'FORM' && (
+              <div>
+                <label className={`block ${KELAS_LABEL}`} htmlFor="jenis-dokumen">
+                  Jenis form
+                </label>
+                <select
+                  id="jenis-dokumen"
+                  value={isi.jenisId ?? ''}
+                  onChange={(e) => ubah({ jenisId: e.target.value || null })}
+                  className={`${KELAS_ISIAN} mt-1 w-full`}
+                >
+                  <option value="">— pilih —</option>
+                  {jenis.map((j) => (
+                    <option key={j.id} value={j.id}>
+                      {j.nama}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {peran === 'UJIAN' && (
+              <div>
+                <label className={`block ${KELAS_LABEL}`} htmlFor="petunjuk">
+                  Petunjuk pengerjaan{' '}
+                  <span className="font-normal normal-case tracking-normal text-tinta-redup">
+                    — tampil di halaman pertama, sebelum soal
+                  </span>
+                </label>
+                <textarea
+                  id="petunjuk"
+                  value={isi.petunjuk}
+                  onChange={(e) => ubah({ petunjuk: e.target.value })}
+                  rows={3}
+                  className={`${KELAS_ISIAN} mt-1 w-full`}
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Formulir data diri: isian baku yang selalu ikut, terkunci. */}
+          {peran === 'FORM' && (
+            <div className={`${KELAS_KARTU} p-4`}>
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="text-label font-semibold uppercase tracking-label text-soil">Data Anda</p>
+                <p className="text-meta text-tinta-redup">{isianBaku.length} isian terisi otomatis</p>
+              </div>
+              <ul className="mt-2 divide-y divide-zinc-100">
+                {isianBaku.map((b) => (
+                  <li key={b.kunci} className="flex items-center gap-2 py-2 text-isi">
+                    <IconGembok className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                    <span className="min-w-0 flex-1 rounded bg-zinc-100 px-2 py-1 text-zinc-700">{b.label}</span>
+                    <span className="w-48 shrink-0 text-meta text-tinta-redup">{b.keterangan}</span>
+                    <span className="w-12 shrink-0 text-right text-meta text-tinta-redup">Selalu</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1 text-meta text-tinta-redup">
+                Selalu ikut di setiap tautan dan tidak bisa dihapus — tanpa itu formulir kehilangan cara mengenali siapa
+                yang mengisi.
+              </p>
+            </div>
+          )}
+
+          {isi.pertanyaan.map((p, i) =>
+            adalahJudul(p.bentuk) ? (
+              <KartuJudul
+                key={p._id}
+                p={p}
+                peran={peran}
+                aktif={buka === p._id}
+                buka={() => setBuka(p._id)}
+                ubah={(b) => ubahBaris(p._id, b)}
+                naik={() => geser(p._id, -1)}
+                turun={() => geser(p._id, 1)}
+                gandakan={() => gandakan(p._id)}
+                hapus={() => hapus(p._id)}
+              />
+            ) : (
+              <KartuPertanyaan
+                key={p._id}
+                p={p}
+                nomor={nomor[i]}
+                peran={peran}
+                tersedia={tersedia}
+                aktif={buka === p._id}
+                buka={() => setBuka(buka === p._id ? null : p._id)}
+                ubah={(b) => ubahBaris(p._id, b)}
+                naik={() => geser(p._id, -1)}
+                turun={() => geser(p._id, 1)}
+                gandakan={() => gandakan(p._id)}
+                hapus={() => hapus(p._id)}
+              />
+            ),
+          )}
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => tambah(peran === 'UJIAN' ? 'TEKS_PANJANG' : 'TEKS_SINGKAT')}
+              className="rounded-xl border border-dashed border-zinc-300 bg-white py-3 text-isi font-medium text-brand-700 hover:border-brand-600"
+            >
+              {peran === 'FORM' ? '+ Isian' : '+ Pertanyaan'}
+            </button>
+            <button
+              type="button"
+              onClick={() => tambah('JUDUL_BAGIAN')}
+              className="rounded-xl border border-dashed border-zinc-300 bg-white py-3 text-isi font-medium text-brand-700 hover:border-brand-600"
+            >
+              {kata.tambahKelompok}
+            </button>
+          </div>
+
+          {/* Tempel banyak — dipertahankan (keputusan 23 Okt 2026), sekunder. */}
+          <details className={`${KELAS_KARTU} p-4`}>
+            <summary className="cursor-pointer text-isi font-medium text-tinta">Tempel banyak pertanyaan sekaligus</summary>
+            <p className="mt-2 text-meta text-tinta-redup">
+              Satu baris jadi satu pertanyaan; baris berawalan <code>#</code> jadi judul bagian. Semua baris memakai satu
+              bentuk jawaban — betulkan per kartu sesudahnya.
+            </p>
+            <textarea
+              value={tempel}
+              onChange={(e) => setTempel(e.target.value)}
+              rows={5}
+              aria-label="Pertanyaan yang ditempel"
+              className={`${KELAS_ISIAN} mt-2 w-full`}
+            />
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <select
+                value={bentukTempel}
+                onChange={(e) => setBentukTempel(e.target.value as BentukJawaban)}
+                aria-label="Bentuk jawaban baris yang ditempel"
+                className={KELAS_ISIAN}
+              >
+                {tersedia
+                  .filter((b) => !adalahJudul(b))
+                  .map((b) => (
+                    <option key={b} value={b}>
+                      {sebutanBentuk(peran, b)}
+                    </option>
+                  ))}
+              </select>
+              <label className="flex items-center gap-1.5 text-isi text-zinc-700">
+                <input type="checkbox" checked={wajibTempel} onChange={(e) => setWajibTempel(e.target.checked)} />
+                Wajib dijawab
+              </label>
+              <button type="button" onClick={tempelBanyak} disabled={tempel.trim() === ''} className={kelasTombol('sekunder')}>
+                Tambahkan
+              </button>
+            </div>
+          </details>
+        </section>
+
+        {/* ============================================ KANAN: pratinjau */}
+        <aside className={`${KELAS_KARTU} min-w-0 flex-[1_1_340px] space-y-3 p-4 lg:sticky lg:top-[72px]`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-label font-semibold uppercase tracking-label text-soil">
+              {peran === 'PRESCREENING' ? 'Pratinjau' : peran === 'UJIAN' ? 'Pratinjau halaman kandidat' : 'Pratinjau formulir kandidat'}
+            </p>
+            {peran === 'PRESCREENING' && (
+              <SaklarSegmen<'WA' | 'APLIKASI'>
+                label="Mode pratinjau"
+                nilai={pratinjau}
+                onPilih={setPratinjau}
+                pilihan={[
+                  { kunci: 'WA', teks: 'Teks WhatsApp' },
+                  { kunci: 'APLIKASI', teks: 'Lewat aplikasi' },
+                ]}
+              />
+            )}
+          </div>
+
+          {peran === 'PRESCREENING' && pratinjau === 'WA' ? (
+            <>
+              <p className="text-meta text-tinta-redup">
+                Isi penanda <code>{'{{pertanyaan}}'}</code>, diperbarui saat Anda mengetik.
+              </p>
+              <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap rounded-lg border border-zinc-200 bg-zinc-50 p-3 font-sans text-isi text-tinta">
+                {teksPertanyaanWa(polos(isi).pertanyaan) || '(belum ada pertanyaan)'}
+              </pre>
+              <p className="text-meta text-tinta-redup">
+                Pesan lengkap (dengan sapaan dan tautan SoW) diatur di Template pesan.
+              </p>
+              {pemakaiWa.map((l) => (
+                <Link
+                  key={l.id}
+                  href={`/hrd/template-pesan?tab=prescreening&lowongan=${encodeURIComponent(l.id)}`}
+                  className="block text-meta font-medium text-brand-700 hover:text-brand-750"
+                >
+                  Buka template prescreening {l.sebutan}
+                </Link>
+              ))}
+            </>
+          ) : (
+            <>
+              <p className="text-meta text-tinta-redup">
+                {peran === 'FORM'
+                  ? 'Seperti yang dilihat kandidat, lebar layar ponsel. Isian baku tampil di atasnya.'
+                  : 'Seperti yang dilihat kandidat di halaman tautan. Isiannya bisa dicoba; tidak ada yang tersimpan.'}
+              </p>
+              <div className={`rounded-lg bg-brand-50 p-3 ${peran === 'FORM' ? 'mx-auto max-w-[340px]' : ''}`}>
+                <div className="space-y-4 rounded-lg bg-white p-4">
+                  <IsiBagian
+                    bagian={bagianPratinjau}
+                    nomorPer={nomorPratinjau}
+                    jawaban={jawabanContoh}
+                    ubah={(id, nilai) => setJawabanContoh((x) => ({ ...x, [id]: nilai }))}
+                    pesanUntuk={() => null}
+                  />
+                  {bagianPratinjau.pertanyaan.length === 0 && (
+                    <p className="text-meta text-tinta-redup">(belum ada isi)</p>
+                  )}
+                </div>
+              </div>
+              <p className="text-meta text-tinta-redup">Nomor soal dihitung menyeluruh di semua bagian satu tautan.</p>
+            </>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ kartu
+
+type AksiKartu = {
+  naik: () => void;
+  turun: () => void;
+  gandakan: () => void;
+  hapus: () => void;
+};
+
+function TombolKartu({ naik, turun, gandakan, hapus, labelHapus }: AksiKartu & { labelHapus: string }) {
+  const k = 'rounded-md px-2 py-1 text-meta text-zinc-600 hover:bg-zinc-100';
+  return (
+    <span className="flex items-center gap-0.5">
+      <button type="button" onClick={naik} aria-label="Naikkan" title="Naikkan" className={k}>
+        ▲
+      </button>
+      <button type="button" onClick={turun} aria-label="Turunkan" title="Turunkan" className={k}>
+        ▼
+      </button>
+      <button type="button" onClick={gandakan} aria-label="Gandakan" title="Gandakan" className={k}>
+        ⧉
+      </button>
+      <button
+        type="button"
+        onClick={hapus}
+        aria-label={labelHapus}
+        title={labelHapus}
+        className="rounded-md px-2 py-1 text-meta text-rose-700 hover:bg-rose-50"
+      >
+        ✕
+      </button>
+    </span>
+  );
+}
+
+function KartuJudul({
+  p,
+  peran,
+  aktif,
+  buka,
+  ubah,
+  ...aksi
+}: AksiKartu & {
+  p: Baris;
+  peran: PeranForm;
+  aktif: boolean;
+  buka: () => void;
+  ubah: (b: Partial<PertanyaanDraf>) => void;
+}) {
+  return (
+    <div
+      onFocus={buka}
+      className={`rounded-xl border bg-zinc-50 p-3 ${aktif ? 'border-brand-600 ring-2 ring-brand-100' : 'border-zinc-200'}`}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="min-w-0 flex-1">
+          <span className={`block ${KELAS_LABEL}`}>{peran === 'FORM' ? 'Nama kelompok' : 'Judul bagian'}</span>
+          <input
+            value={p.label}
+            onChange={(e) => ubah({ label: e.target.value })}
+            maxLength={400}
+            className={`${KELAS_ISIAN} mt-1 w-full font-semibold`}
+          />
+        </label>
+        <span className="text-meta text-tinta-redup">tidak dinomori</span>
+        <TombolKartu {...aksi} labelHapus="Hapus bagian (isinya tetap)" />
+      </div>
+      {aktif && (
+        <label className="mt-2 block">
+          <span className="text-meta text-tinta-redup">Keterangan bagian (opsional)</span>
+          <input
+            value={p.hint ?? ''}
+            onChange={(e) => ubah({ hint: e.target.value || null })}
+            maxLength={400}
+            className={`${KELAS_ISIAN} mt-1 w-full`}
+          />
+        </label>
+      )}
+    </div>
+  );
+}
+
+function KartuPertanyaan({
+  p,
+  nomor,
+  peran,
+  tersedia,
+  aktif,
+  buka,
+  ubah,
+  ...aksi
+}: AksiKartu & {
+  p: Baris;
+  nomor: number | null;
+  peran: PeranForm;
+  tersedia: BentukJawaban[];
+  aktif: boolean;
+  buka: () => void;
+  ubah: (b: Partial<PertanyaanDraf>) => void;
+}) {
+  const utama = BENTUK_UTAMA[peran];
+  // Bentuk lama yang sudah dipakai dokumen ini tetap tampil apa adanya — pilihan
+  // yang hilang dari daftar akan mengganti bentuknya diam-diam.
+  const lainnya = tersedia.filter((b) => !utama.includes(b) && !adalahJudul(b) && b !== 'PILIHAN_BANYAK');
+  const nilaiPilih = p.bentuk === 'PILIHAN_BANYAK' ? 'PILIHAN_SATU' : p.bentuk;
+  const pilihan = butuhPilihan(p.bentuk);
+
+  if (!aktif) {
+    return (
+      <button
+        type="button"
+        onClick={buka}
+        className="flex w-full items-center gap-3 rounded-xl border border-zinc-200 bg-white p-3 text-left hover:border-zinc-300"
+      >
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-meta font-semibold tabular-nums text-zinc-700">
+          {nomor}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-isi text-tinta">{p.label || '(pertanyaan belum ditulis)'}</span>
+        <Lencana>{sebutanBentuk(peran, p.bentuk)}</Lencana>
+      </button>
+    );
+  }
+
+  return (
+    <div className="space-y-3 rounded-xl border border-brand-600 bg-white p-4 ring-2 ring-brand-100">
+      <div className="flex items-start gap-3">
+        <span className="mt-6 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-600 text-meta font-semibold tabular-nums text-white">
+          {nomor}
+        </span>
+        <label className="min-w-0 flex-1">
+          <span className={`block ${KELAS_LABEL}`}>{peran === 'UJIAN' ? 'Pertanyaan atau instruksi tugas' : 'Pertanyaan'}</span>
+          {peran === 'UJIAN' ? (
+            <textarea
+              value={p.label}
+              onChange={(e) => ubah({ label: e.target.value })}
+              maxLength={400}
+              rows={3}
+              autoFocus
+              className={`${KELAS_ISIAN} mt-1 w-full`}
+            />
+          ) : (
+            <input
+              value={p.label}
+              onChange={(e) => ubah({ label: e.target.value })}
+              maxLength={400}
+              autoFocus
+              className={`${KELAS_ISIAN} mt-1 w-full`}
+            />
+          )}
+        </label>
+      </div>
+
+      <label className="block">
+        <span className={`block ${KELAS_LABEL}`}>{peran === 'FORM' ? 'Jenis isian' : 'Jenis jawaban'}</span>
+        <select
+          value={nilaiPilih}
+          onChange={(e) => {
+            const b = e.target.value as BentukJawaban;
+            ubah({
+              bentuk: b,
+              pilihan: butuhPilihan(b) ? (p.pilihan.length > 0 ? p.pilihan : ['', '']) : [],
+              kunci: bisaBerkunci(b) ? p.kunci : [],
+            });
+          }}
+          className={`${KELAS_ISIAN} mt-1 w-full max-w-xs`}
+        >
+          {utama.map((b) => (
+            <option key={b} value={b}>
+              {sebutanBentuk(peran, b)}
+            </option>
+          ))}
+          {lainnya.length > 0 && (
+            <optgroup label="Lainnya">
+              {lainnya.map((b) => (
+                <option key={b} value={b}>
+                  {sebutanBentuk(peran, b)}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </select>
+        {KETERANGAN_BENTUK[p.bentuk] && p.bentuk !== 'TAUTAN' && (
+          <span className="mt-1 block text-meta text-tinta-redup">{KETERANGAN_BENTUK[p.bentuk]}</span>
+        )}
+      </label>
+
+      {pilihan && (
+        <div>
+          <span className={`block ${KELAS_LABEL}`}>Pilihan</span>
+          <ul className="mt-1 space-y-1.5">
+            {p.pilihan.map((x, j) => (
+              <li key={j} className="flex items-center gap-2">
+                <span className="w-5 text-meta text-tinta-redup">{String.fromCharCode(97 + (j % 26))}.</span>
+                <input
+                  value={x}
+                  onChange={(e) => {
+                    const daftar = [...p.pilihan];
+                    const lama = daftar[j];
+                    daftar[j] = e.target.value;
+                    ubah({ pilihan: daftar, kunci: p.kunci.map((k) => (k === lama ? e.target.value : k)) });
+                  }}
+                  maxLength={200}
+                  aria-label={`Pilihan ${String.fromCharCode(97 + (j % 26))}`}
+                  className={`${KELAS_ISIAN} min-w-0 flex-1`}
+                />
+                <button
+                  type="button"
+                  onClick={() => ubah({ pilihan: p.pilihan.filter((_, k) => k !== j), kunci: p.kunci.filter((k) => k !== x) })}
+                  aria-label={`Hapus pilihan ${String.fromCharCode(97 + (j % 26))}`}
+                  className="rounded-md px-2 py-1 text-meta text-zinc-500 hover:bg-zinc-100"
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            onClick={() => ubah({ pilihan: [...p.pilihan, ''] })}
+            className="mt-1 rounded-md px-2 py-1 text-meta font-medium text-brand-700 hover:bg-brand-50"
+          >
+            + Pilihan
+          </button>
+          <label className="mt-1 flex items-center gap-2 text-isi text-zinc-700">
+            <input
+              type="checkbox"
+              checked={p.bentuk === 'PILIHAN_BANYAK'}
+              onChange={(e) =>
+                ubah({
+                  bentuk: e.target.checked ? 'PILIHAN_BANYAK' : 'PILIHAN_SATU',
+                  kunci: e.target.checked ? p.kunci : p.kunci.slice(0, 1),
+                })
+              }
+            />
+            Boleh memilih lebih dari satu
+          </label>
+        </div>
+      )}
+
+      {/* Kunci jawaban — hanya prescreening, hanya mode lewat aplikasi. Yang
+          sudah ada TIDAK boleh hilang saat versi baru disimpan. */}
+      {peran === 'PRESCREENING' && bisaBerkunci(p.bentuk) && (
+        <div>
+          <span className="block text-meta text-tinta-redup">
+            Kunci jawaban (opsional, hanya dibaca pada mode lewat aplikasi; tidak pernah menggugurkan)
+          </span>
+          <div className="mt-1 flex flex-wrap gap-2">
+            {pilihanKunci(p)
+              .filter((x) => x.trim() !== '')
+              .map((x) => (
+                <label key={x} className="flex items-center gap-1.5 text-isi text-zinc-700">
+                  <input
+                    type={p.bentuk === 'PILIHAN_BANYAK' ? 'checkbox' : 'radio'}
+                    name={`kunci-${p._id}`}
+                    checked={p.kunci.includes(x)}
+                    onChange={(e) =>
+                      ubah({
+                        kunci:
+                          p.bentuk === 'PILIHAN_BANYAK'
+                            ? e.target.checked
+                              ? [...p.kunci, x]
+                              : p.kunci.filter((k) => k !== x)
+                            : [x],
+                      })
+                    }
+                  />
+                  {p.bentuk === 'YA_TIDAK' ? (x === 'YA' ? 'Ya' : 'Tidak') : x}
+                </label>
+              ))}
+            {p.kunci.length > 0 && (
+              <button type="button" onClick={() => ubah({ kunci: [] })} className="text-meta text-zinc-500 underline">
+                tanpa kunci
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {bisaBertautanBahan(peran, p.bentuk) && (
+        <label className="block">
+          <span className={`block ${KELAS_LABEL}`}>Tautan bahan untuk kandidat</span>
+          <input
+            value={p.tautanBahan ?? ''}
+            onChange={(e) => ubah({ tautanBahan: e.target.value || null })}
+            maxLength={500}
+            inputMode="url"
+            placeholder="https://docs.google.com/…"
+            className={`${KELAS_ISIAN} mt-1 w-full`}
+          />
+          <span className="mt-1 block text-meta text-tinta-redup">
+            Opsional; Google Drive, Docs, atau Sheets dengan akses “siapa saja yang punya tautan”. Tidak ada unggah berkas.
+          </span>
+        </label>
+      )}
+
+      {peran === 'UJIAN' && p.bentuk === 'TAUTAN' && (
+        <p className="rounded-lg bg-zinc-50 p-2 text-meta text-zinc-600">
+          Kandidat menjawab dengan menempel satu tautan. HRD membukanya di tab baru saat meninjau.
+        </p>
+      )}
+
+      <label className="block">
+        <span className="text-meta text-tinta-redup">
+          {peran === 'FORM' ? 'Keterangan untuk kandidat (opsional)' : 'Keterangan untuk kandidat — opsional, tampil di bawah pertanyaan'}
+        </span>
+        <input
+          value={p.hint ?? ''}
+          onChange={(e) => ubah({ hint: e.target.value || null })}
+          maxLength={400}
+          className={`${KELAS_ISIAN} mt-1 w-full`}
+        />
+      </label>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3">
+        <label className="flex items-center gap-2 text-isi text-zinc-700">
+          <input type="checkbox" checked={p.wajib} onChange={(e) => ubah({ wajib: e.target.checked })} />
+          Wajib dijawab
+          {peran === 'PRESCREENING' && <span className="text-meta text-tinta-redup">berlaku untuk mode lewat aplikasi</span>}
+        </label>
+        <TombolKartu {...aksi} labelHapus="Hapus pertanyaan" />
+      </div>
+    </div>
+  );
+}
