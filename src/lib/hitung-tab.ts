@@ -136,8 +136,12 @@ const SUDAH_MASUK_CORONG = {
  * bukan keyakinan bahwa jumlahnya kecil, melainkan ukuran barisnya: lihat
  * `RINGKAS_CORONG`.
  */
-export async function bacaCorongRingkas(tambahan: Prisma.ApplicationWhereInput = {}) {
-  return prisma.application.findMany({
+export async function bacaCorongRingkas(
+  tambahan: Prisma.ApplicationWhereInput = {},
+  /** Client transaksi — dipakai riwayat tahap (M2a) supaya terbaca di transaksi aksinya. */
+  db: Prisma.TransactionClient = prisma,
+) {
+  return db.application.findMany({
     /**
      * `tambahan` = saringan layar (posisi, 14 September 2026). Digabung lewat
      * `AND`, bukan disebar ke objeknya: `SUDAH_MASUK_CORONG` berisi `OR`, dan
@@ -157,10 +161,19 @@ export async function bacaCorongRingkas(tambahan: Prisma.ApplicationWhereInput =
  * SAMA dengan angka tab, jadi tahap yang tercatat selalu tab tempat baris itu
  * tergambar saat tombolnya ditekan.
  */
-export async function bacaTabSatuLamaran(id: string, sekarang = new Date()) {
-  const a = await prisma.application.findUnique({ where: { id }, select: RINGKAS_CORONG });
+export async function bacaTabSatuLamaran(
+  id: string,
+  sekarang = new Date(),
+  /**
+   * Client transaksi (M2a). Riwayat tahap membaca tab sebelum dan sesudah aksi
+   * DI DALAM transaksi aksinya — dibaca lewat koneksi lain, perubahan yang
+   * belum di-commit tidak terlihat dan tab "sesudah" sama dengan "sebelum".
+   */
+  db: Prisma.TransactionClient = prisma,
+) {
+  const a = await db.application.findUnique({ where: { id }, select: RINGKAS_CORONG });
   if (!a) return null;
-  const paket = await paketTahapLowongan(a.positionId);
+  const paket = await paketTahapLowongan(a.positionId, db);
   const paketPer = new Map<string, PaketTahap>();
   if (a.positionId && paket) paketPer.set(a.positionId, paket);
   const l = untukTab(a, paketPer);

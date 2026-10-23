@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 import { SEBUTAN_PERAN, type PeranForm } from './screening';
 import { memakaiPrescreening, templatePrescreeningKurang, type PaketTahap } from './tahap';
@@ -452,9 +453,13 @@ export async function pilihanPustaka() {
  * lowongan sekaligus, yang satu untuk satu baris — dan keduanya ditulis
  * berdampingan supaya yang menyunting satu melihat yang lain.
  */
-export async function paketTahapLowongan(positionId: string | null): Promise<PaketTahap | null> {
+export async function paketTahapLowongan(
+  positionId: string | null,
+  /** Client transaksi — riwayat tahap membaca paket sebelum & sesudah aksi lowongan (M2a). */
+  db: Prisma.TransactionClient = prisma,
+): Promise<PaketTahap | null> {
   if (!positionId) return null;
-  const p = await prisma.position.findUnique({
+  const p = await db.position.findUnique({
     where: { id: positionId },
     select: {
       naskahId: true,
