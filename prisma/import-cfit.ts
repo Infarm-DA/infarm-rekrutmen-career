@@ -1,3 +1,4 @@
+import './_sasaran-db';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PrismaClient, ScoringMethod } from '@prisma/client';

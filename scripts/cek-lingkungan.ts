@@ -20,6 +20,7 @@ import {
   kirimLangsungUji,
   lingkunganUji,
   periksaLingkungan,
+  tolakTulisProduksi,
   refSupabase,
   tujuanUjiDiizinkan,
 } from '../src/lib/lingkungan';
@@ -217,6 +218,21 @@ sama(
   'Lingkungan uji — surat ditahan, tidak ada yang terkirim.',
 );
 sama('tanpa saklar & tanpa alihan → ditahan', keteranganLencanaUji(B, true), 'Lingkungan uji — surat ditahan, tidak ada yang terkirim.');
+
+console.log('\nImporter & seed menolak produksi tanpa --produksi (23 Oktober 2026)');
+{
+  const prod = { DATABASE_URL: POOLER_PROD, DIRECT_URL: LANGSUNG_PROD };
+  const stg = {
+    DATABASE_URL: 'postgresql://postgres.stagingref123:x@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres',
+    DIRECT_URL: 'postgresql://postgres:x@db.stagingref123.supabase.co:5432/postgres',
+  };
+  sama('produksi tanpa --produksi → ditolak', tolakTulisProduksi(prod, ['--kode', 'CFIT', '--alasan', 'x']) !== null, true);
+  sama('produksi lewat DIRECT_URL saja → ditolak', tolakTulisProduksi({ DIRECT_URL: LANGSUNG_PROD }, []) !== null, true);
+  sama('produksi dengan --produksi → boleh', tolakTulisProduksi(prod, ['--kode', 'CFIT', '--produksi']), null);
+  sama('staging tanpa bendera → boleh', tolakTulisProduksi(stg, ['--kode', 'CFIT']), null);
+  sama('staging DENGAN --produksi → ditolak (salah sasaran)', tolakTulisProduksi(stg, ['--produksi']) !== null, true);
+  sama('--periksa ke produksi → boleh (tanpa database)', tolakTulisProduksi(prod, ['--kode', 'SEMUA', '--periksa']), null);
+}
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

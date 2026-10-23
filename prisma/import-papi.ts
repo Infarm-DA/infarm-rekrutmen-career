@@ -1,3 +1,4 @@
+import './_sasaran-db';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PrismaClient } from '@prisma/client';

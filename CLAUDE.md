@@ -443,6 +443,16 @@ data pelamar. Produksi hanya `npm run db:deploy`; staging hanya
 `reset:kandidat`, `sisakan:kandidat`, `reset:jenis-form`, dan `rapikan:tanggal`
 **belum** dijaga begitu — membaca `.env` apa adanya, jadi menunjuk produksi.
 
+**Seluruh `import:*` dan `db:seed` menolak PRODUKSI tanpa `--produksi`**
+(23 Oktober 2026). Impor PERTAMA mereka `prisma/_sasaran-db.ts`: membaca `.env`
+seperti Prisma (kunci dari shell / `seed:staging` menang), lalu
+`tolakTulisProduksi()` (`lingkungan.ts`, `cek:lingkungan`) berhenti kalau
+`DATABASE_URL`/`DIRECT_URL` ber-ref produksi dan `--produksi` tidak disebut —
+atau sebaliknya, `--produksi` ke database yang bukan produksi. `--periksa`
+selalu boleh (tanpa database). `--produksi` dibuang dari argv sesudah dibaca.
+Importer BARU wajib mengimpornya di baris pertama. `tes:aktif`,
+`cfit:jumlah-jawaban`, dan skrip `reset:*` di atas belum ikut.
+
 **Bank soal berversi.** Importer menolak menimpa bank soal yang sudah dipakai
 kandidat; yang benar adalah membuat `TestDefinition` versi baru supaya hasil lama
 tetap bisa diaudit. Setiap import norma membuat versi baru dan menonaktifkan yang

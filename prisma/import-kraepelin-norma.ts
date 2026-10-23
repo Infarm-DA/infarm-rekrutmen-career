@@ -1,3 +1,4 @@
+import './_sasaran-db';
 import { jalankanImportNorma, selesai } from './norma-cli';
 
 /**

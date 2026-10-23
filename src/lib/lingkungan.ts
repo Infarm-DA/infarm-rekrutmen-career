@@ -191,3 +191,33 @@ export function periksaLingkungan(e: Env = process.env): string[] {
   }
   return tolak;
 }
+
+/**
+ * Importer & seed yang MENULIS ke database (23 Oktober 2026). Mereka membaca
+ * `.env` apa adanya — dan `.env` di laptop HRD adalah PRODUKSI — jadi
+ * `npm run import:tafsir -- --kode CFIT --alasan "coba"` yang diketik untuk
+ * mencoba langsung menjadi versi berlaku bagi seluruh pelamar.
+ *
+ * Aturannya sama dengan `tafsir:awal`: ke produksi harus disebut tegas
+ * (`--produksi`). Sebaliknya juga ditolak — `--produksi` ke database yang
+ * BUKAN produksi berarti orangnya mengira sedang menulis ke tempat lain.
+ * `--periksa` tidak menyambung ke database sama sekali, jadi selalu boleh.
+ *
+ * null = boleh jalan.
+ */
+export function tolakTulisProduksi(e: Env, argv: readonly string[]): string | null {
+  if (argv.includes('--periksa')) return null;
+  const keProduksi = ['DATABASE_URL', 'DIRECT_URL'].some((k) => refSupabase(e[k]) === PRODUKSI_REF);
+  const disebut = argv.includes('--produksi');
+  if (keProduksi && !disebut) {
+    return (
+      `Database sasaran adalah PRODUKSI (ref ${PRODUKSI_REF}), dan skrip ini MENULIS ke database.\n` +
+      'Kalau memang disengaja dan sudah disetujui, ulangi dengan --produksi. ' +
+      'Untuk mencoba, pakai staging (npm run seed:staging / dev:staging) atau --periksa.'
+    );
+  }
+  if (!keProduksi && disebut) {
+    return `--produksi disebut, tetapi DATABASE_URL bukan proyek produksi (ref ${refSupabase(e.DATABASE_URL) ?? 'tak dikenal'}). Tidak dijalankan.`;
+  }
+  return null;
+}

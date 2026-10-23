@@ -1,3 +1,4 @@
+import './_sasaran-db';
 import { labelCfit } from '../src/lib/norma';
 import { jalankanImportNorma, selesai } from './norma-cli';
 

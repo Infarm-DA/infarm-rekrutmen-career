@@ -1,3 +1,4 @@
+import './_sasaran-db';
 import { prisma } from '../src/lib/prisma';
 import { jalankanImportTafsir } from './tafsir-cli';
 

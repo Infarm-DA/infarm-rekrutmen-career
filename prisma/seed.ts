@@ -1,3 +1,4 @@
+import './_sasaran-db';
 import { PrismaClient, ScoringMethod, TestType, UserRole } from '@prisma/client';
 import { hash } from 'bcryptjs';
 

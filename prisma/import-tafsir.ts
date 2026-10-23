@@ -1,3 +1,4 @@
+import './_sasaran-db';
 import { KODE_TAFSIR, type KodeTafsir } from '../src/lib/tafsir';
 import { prisma } from '../src/lib/prisma';
 import { jalankanImportTafsir } from './tafsir-cli';
@@ -6,7 +7,8 @@ import { jalankanImportTafsir } from './tafsir-cli';
  * Import kalimat tafsir & aturan profil DISC dari berkas di prisma/data/ —
  * sebagai VERSI BARU (1 November 2026).
  *
- *   npm run import:tafsir -- --kode PAPI --alasan "…"
+ *   npm run import:tafsir -- --kode PAPI --alasan "…"            (staging / lokal)
+ *   npm run import:tafsir -- --kode PAPI --alasan "…" --produksi (produksi — setelah disetujui)
  *   npm run import:tafsir -- --kode SEMUA --periksa
  *
  * Kode: PAPI · DISC · BELBIN · KRAEPELIN · CFIT · SEMUA. Rincian bendera di
