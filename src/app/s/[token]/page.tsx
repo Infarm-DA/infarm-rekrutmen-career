@@ -102,6 +102,7 @@ export default async function HalamanScreening({ params }: { params: { token: st
         judul: f.form.judul,
         versi: f.form.version,
         ujian: f.form.peran === 'UJIAN',
+        petunjuk: f.form.peran === 'UJIAN' ? f.form.petunjuk : null,
         pertanyaan: f.form.pertanyaan.map((p) => ({
           id: p.id,
           label: p.label,
@@ -109,6 +110,7 @@ export default async function HalamanScreening({ params }: { params: { token: st
           hint: p.hint,
           pilihan: p.pilihan,
           wajib: p.wajib,
+          tautanBahan: p.tautanBahan,
         })),
       }))}
       isianBaku={ISIAN_BAKU.map((i) => ({ kunci: i.kunci, label: i.label }))}

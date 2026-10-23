@@ -43,6 +43,10 @@ import {
   tulisRupiah,
   bacaRentangRupiah,
   nomorPertanyaan,
+  bulanTahunSah,
+  tulisBulanTahun,
+  BENTUK_UTAMA,
+  sebutanBentuk,
 } from '../src/lib/screening';
 import {
   periksaBukaTautan,
@@ -293,7 +297,10 @@ console.log('\nBentuk jawaban:');
 // diperiksa, tanpa satu error pun. Kalau baris ini gagal, yang benar bukan
 // menaikkan angkanya melainkan memeriksa tiga tempat lebih dulu:
 // `FormScreeningKandidat.tsx`, `periksaIsianKandidat()`, dan `TinjauJawaban.tsx`.
-sama('ada tiga belas bentuk', SEMUA_BENTUK.length, 13);
+//
+// Empat belas sejak Bulan & tahun (M1, 23 Okt 2026) — ketiga tempat itu sudah
+// menanganinya: IsianBulanTahun, case 'BULAN_TAHUN', dan tampilkanNilai().
+sama('ada empat belas bentuk', SEMUA_BENTUK.length, 14);
 sama(
   'semua bentuk punya nama untuk dibaca orang',
   SEMUA_BENTUK.every((b) => (LABEL_BENTUK[b] ?? '') !== ''),
@@ -1171,6 +1178,92 @@ console.log('\nIsi {{pertanyaan}} untuk prescreening WhatsApp (20 Oktober 2026, 
     true,
   );
   sama('daftar kosong = teks kosong', teksPertanyaanWa([]), '');
+}
+
+// ============================================================
+// M1 (23 Oktober 2026): Bulan & tahun, tautan bahan, petunjuk pengerjaan
+// ============================================================
+console.log('\nM1 — bulan & tahun, tautan bahan, petunjuk:');
+{
+  sama('BULAN_TAHUN ada di ekor daftar bentuk', SEMUA_BENTUK[SEMUA_BENTUK.length - 1], 'BULAN_TAHUN');
+  sama('"2024-03" sah', bulanTahunSah('2024-03'), true);
+  sama('bulan 13 ditolak', bulanTahunSah('2024-13'), false);
+  sama('separuh ("2024-") ditolak', bulanTahunSah('2024-'), false);
+  sama('tanggal penuh ditolak', bulanTahunSah('2024-03-01'), false);
+  sama('ditulis "Maret 2024"', tulisBulanTahun('2024-03'), 'Maret 2024');
+  sama('yang tidak terbaca tampil apa adanya', tulisBulanTahun('kemarin'), 'kemarin');
+
+  const soalBt: PertanyaanTerbit[] = [
+    { id: 'bt', label: 'Mulai bekerja', bentuk: 'BULAN_TAHUN', pilihan: [], wajib: true },
+  ];
+  const isianBt = (nilai: string): IsianKandidat => ({
+    nama: 'A',
+    email: 'a@contoh.test',
+    jabatan: '',
+    posisi: '',
+    jawaban: [{ questionId: 'bt', nilai }],
+  });
+  const tanpaLowongan: PilihanLowongan = { jabatan: [], posisi: [] };
+  sama('isian bulan & tahun yang benar diterima', periksaIsianKandidat(soalBt, isianBt('2023-11'), tanpaLowongan), []);
+  sama(
+    'isian separuh ditolak dengan pesan',
+    periksaIsianKandidat(soalBt, isianBt('-11'), tanpaLowongan).map((m) => m.pesan),
+    ['Pilih bulan dan tahunnya.'],
+  );
+
+  const ujian = (bahan: string | null, petunjuk: string | null = null): FormDraf => ({
+    judul: 'Tes teknis',
+    jenisId: null,
+    peran: 'UJIAN',
+    petunjuk,
+    pertanyaan: [
+      { label: 'Olah data', bentuk: 'TEKS_PANJANG', pilihan: [], kunci: [], wajib: true, tautanBahan: bahan },
+    ],
+  });
+  sama('tes teknis bertautan bahan sah', periksaFormTerbit(ujian('https://docs.google.com/x')), []);
+  sama('tautan bahan javascript: ditolak', periksaFormTerbit(ujian('javascript:alert(1)')).length, 1);
+  sama(
+    'tautan bahan di prescreening ditolak',
+    periksaFormTerbit({ ...ujian('https://docs.google.com/x'), peran: 'PRESCREENING' }).map((m) => m.pesan),
+    ['Tautan bahan hanya bisa dipasang pada soal tes teknis.'],
+  );
+  sama(
+    'awalan tautan bahan dilengkapi saat dirapikan',
+    rapikanDraf(ujian('docs.google.com/x')).pertanyaan[0].tautanBahan,
+    'https://docs.google.com/x',
+  );
+  sama(
+    'tautan bahan dibuang di luar tes teknis',
+    rapikanDraf({ ...ujian('https://a.id/x'), peran: 'FORM' }).pertanyaan[0].tautanBahan,
+    null,
+  );
+  sama('petunjuk tes teknis tersimpan', rapikanDraf(ujian(null, '  Kerjakan sendiri.  ')).petunjuk, 'Kerjakan sendiri.');
+  sama('petunjuk dibuang di luar tes teknis', rapikanDraf({ ...ujian(null, 'X'), peran: 'PRESCREENING' }).petunjuk, null);
+  sama(
+    'petunjuk di prescreening ditolak saat terbit',
+    periksaFormTerbit({ ...ujian(null, 'X'), peran: 'PRESCREENING' }).map((m) => m.pesan),
+    ['Petunjuk pengerjaan hanya untuk tes teknis.'],
+  );
+
+  // Keputusan 23 Okt 2026: tes teknis TETAP tanpa pilihan ganda (CLAUDE.md).
+  sama('tes teknis tetap menolak pilihan ganda', BENTUK_UJIAN.includes('PILIHAN_SATU'), false);
+  sama('pemilih utama tes teknis tanpa pilihan ganda', BENTUK_UTAMA.UJIAN.includes('PILIHAN_SATU'), false);
+  sama('pemilih utama prescreening', BENTUK_UTAMA.PRESCREENING, ['TEKS_SINGKAT', 'TEKS_PANJANG', 'PILIHAN_SATU']);
+  sama(
+    'semua bentuk utama memang sah untuk perannya',
+    (['FORM', 'UJIAN', 'PRESCREENING'] as const).every((r) => BENTUK_UTAMA[r].every((b) => bentukTersedia(r).includes(b))),
+    true,
+  );
+  sama('sebutan "Tautan hasil kerja" di tes teknis', sebutanBentuk('UJIAN', 'TAUTAN'), 'Tautan hasil kerja');
+
+  // Kunci yang sudah ada TIDAK hilang saat versi baru disimpan lewat penyunting.
+  const pre: FormDraf = {
+    judul: 'P',
+    jenisId: null,
+    peran: 'PRESCREENING',
+    pertanyaan: [{ label: 'Pilih', bentuk: 'PILIHAN_SATU', pilihan: ['a', 'b'], kunci: ['b'], wajib: true }],
+  };
+  sama('kunci prescreening bertahan di rapikanDraf', rapikanDraf(pre).pertanyaan[0].kunci, ['b']);
 }
 
 console.log('');

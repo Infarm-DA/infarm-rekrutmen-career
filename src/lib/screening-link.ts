@@ -112,6 +112,8 @@ const isiTautan = {
           // membiarkannya tampak seperti pertanyaan screening berikutnya.
           // (Sejak 20 Oktober 2026 kolomnya `peran`, bukan boolean `ujian`.)
           peran: true,
+          // Petunjuk pengerjaan tes teknis (M1) — tampil sebelum soal.
+          petunjuk: true,
           // `jenis` TIDAK diminta di sini, dan itu bukan kelalaian: sejak jenis
           // form jadi tabel tersendiri (24 Agu 2026) kolomnya tidak ada lagi —
           // yang tersisa `jenisId` + relasi `jenisRef`. Halaman kandidat memang
@@ -132,6 +134,8 @@ const isiTautan = {
               // tidak terlihat di layar, tapi terbaca oleh siapa pun yang
               // membuka sumber halamannya. Alasan yang sama dengan kunci CFIT.
               wajib: true,
+              // Tautan bahan soal tes teknis (M1) — memang untuk kandidat.
+              tautanBahan: true,
             },
           },
         },
@@ -730,6 +734,8 @@ const isiJawaban = {
               bentuk: true,
               wajib: true,
               kunci: true,
+              // Tautan bahan tes teknis (M1) — HRD membaca soal beserta bahannya.
+              tautanBahan: true,
               // Daftar pilihan (21 Oktober 2026): jendela tinjauan menggambar
               // SEMUA opsi beserta jawaban kandidat dan kuncinya, bukan cuma
               // jawabannya — "salah" tanpa melihat pilihan lainnya tidak bisa

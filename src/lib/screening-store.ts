@@ -601,6 +601,8 @@ const isiForm = {
   createdAt: true,
   updatedAt: true,
   createdBy: { select: { name: true } },
+  diubahOlehId: true,
+  petunjuk: true,
   _count: { select: { terkirim: true, paketLowongan: true } },
   pertanyaan: {
     orderBy: { sequence: 'asc' },
@@ -616,6 +618,7 @@ const isiForm = {
       // sengaja tidak memuatnya.
       kunci: true,
       wajib: true,
+      tautanBahan: true,
     },
   },
 } satisfies Prisma.ScreeningFormSelect;
@@ -719,7 +722,9 @@ export async function buatDrafForm(akarId: string, olehId: string) {
       // Disalin dari versi sumbernya, bukan diterima dari pemanggil: versi baru
       // satu ujian tetap ujian, dan tidak ada layar yang menawarkan sebaliknya.
       peran: sumber.peran,
+      petunjuk: sumber.petunjuk,
       createdById: olehId,
+      diubahOlehId: olehId,
       pertanyaan: {
         create: sumber.pertanyaan.map((p) => ({
           sequence: p.sequence,
@@ -729,6 +734,7 @@ export async function buatDrafForm(akarId: string, olehId: string) {
           pilihan: p.pilihan,
           kunci: p.kunci,
           wajib: p.wajib,
+          tautanBahan: p.tautanBahan,
         })),
       },
     },
@@ -764,7 +770,12 @@ async function ambilDrafForm(id: string) {
  * baris per baris membuat nomor urut berlubang begitu ada satu yang dikeluarkan.
  * Aman dilakukan karena draf belum pernah dijawab siapa pun.
  */
-export async function simpanDrafForm(id: string, draf: Omit<FormDraf, 'peran'>) {
+export async function simpanDrafForm(
+  id: string,
+  draf: Omit<FormDraf, 'peran'>,
+  /** Siapa yang menyimpan (M1). Tidak disebut = kolomnya tidak disentuh. */
+  olehId?: string,
+) {
   const baris = await ambilDrafForm(id);
   // `peran` dibaca dari barisnya sendiri, TIDAK diterima dari pemanggil.
   // Menyimpan draf adalah menyunting isinya; kalau kolom ini ikut bisa dikirim,
@@ -779,6 +790,11 @@ export async function simpanDrafForm(id: string, draf: Omit<FormDraf, 'peran'>) 
       data: {
         judul: bersih.judul,
         jenisId: bersih.jenisId,
+        // Petunjuk TIDAK disentuh kalau pemanggil tidak menyebutnya — penyimpan
+        // lama (sebelum M1) tidak tahu kolom ini, dan menyimpan lewat sana tidak
+        // boleh menghapus petunjuk yang ditulis di penyunting baru.
+        ...(draf.petunjuk !== undefined ? { petunjuk: bersih.petunjuk } : {}),
+        ...(olehId ? { diubahOlehId: olehId } : {}),
         pertanyaan: {
           create: bersih.pertanyaan.map((p, i) => ({
             sequence: i + 1,
@@ -788,6 +804,7 @@ export async function simpanDrafForm(id: string, draf: Omit<FormDraf, 'peran'>) 
             pilihan: p.pilihan,
             kunci: p.kunci,
             wajib: p.wajib,
+            tautanBahan: p.tautanBahan,
           })),
         },
       },
@@ -944,7 +961,7 @@ export async function hapusKeluargaForm(akarId: string, olehId: string | null = 
  * dari kelalaian. Kalau keluarganya belum punya versi berlaku, penerbitan
  * pertama langsung berlaku walau tidak diminta.
  */
-export async function terbitkanForm(id: string, berlakukan: boolean) {
+export async function terbitkanForm(id: string, berlakukan: boolean, olehId?: string) {
   await ambilDrafForm(id);
 
   const draf = await prisma.screeningForm.findUniqueOrThrow({ where: { id }, select: isiForm });
@@ -953,6 +970,7 @@ export async function terbitkanForm(id: string, berlakukan: boolean) {
     judul: draf.judul,
     jenisId: draf.jenisId,
     peran: draf.peran,
+    petunjuk: draf.petunjuk,
     pertanyaan: draf.pertanyaan.map((p) => ({
       label: p.label,
       bentuk: p.bentuk,
@@ -960,6 +978,7 @@ export async function terbitkanForm(id: string, berlakukan: boolean) {
       pilihan: p.pilihan,
       kunci: p.kunci,
       wajib: p.wajib,
+      tautanBahan: p.tautanBahan,
     })),
   });
 
@@ -995,12 +1014,136 @@ export async function terbitkanForm(id: string, berlakukan: boolean) {
 
     const baris = await tx.screeningForm.update({
       where: { id },
-      data: { version: versi, publishedAt: new Date(), isActive: jadiBerlaku },
+      data: {
+        version: versi,
+        publishedAt: new Date(),
+        isActive: jadiBerlaku,
+        ...(olehId ? { diubahOlehId: olehId } : {}),
+      },
       select: isiForm,
     });
     return { baris, jadiBerlaku, dipaksaBerlaku: jadiBerlaku && !berlakukan };
   });
 }
+
+/**
+ * Penyimpan penyunting halaman penuh (M1, 23 Oktober 2026) — SATU transaksi.
+ *
+ * `terbitkan: true` = "Simpan sebagai versi N+1": isi draf ditulis, langsung
+ * diterbitkan DAN diberlakukan. `terbitkan: false` = "Simpan draf": isi ditulis
+ * ke draf keluarga itu (dibuat kalau belum ada), tanpa nomor versi.
+ *
+ * Kenapa bukan memanggil `buatDrafForm` → `simpanDrafForm` → `terbitkanForm`
+ * berurutan: ketiganya transaksi sendiri-sendiri, dan yang putus di tengah
+ * meninggalkan draf separuh tersimpan atau versi terbit yang isinya belum
+ * ditulis. Aturannya tetap SATU — `rapikanDraf()` dan `periksaFormTerbit()`.
+ *
+ * Penjaga dua HRD: baris akar dikunci `FOR UPDATE`, lalu versi berlaku dan
+ * waktu simpan draf yang DILIHAT layar saat dibuka dibandingkan dengan yang
+ * ada sekarang. Berbeda = 409 — yang menyimpan belakangan tidak menimpa diam-diam.
+ *
+ * Tidak menyentuh `position_screening_forms`, jadi tidak ada tab kandidat yang
+ * berubah dan tidak ada riwayat tahap yang perlu ditulis (lowongan menunjuk
+ * AKAR; versi berlaku baru dibaca saat dikirim).
+ */
+export async function simpanDokumen(
+  akarId: string,
+  olehId: string,
+  input: {
+    draf: Omit<FormDraf, 'peran'>;
+    /** Versi berlaku yang dilihat layar saat dibuka; null = belum ada yang berlaku. */
+    dariVersiId: string | null;
+    /** `updatedAt` draf yang dilihat layar (ms); null = layar tidak melihat draf. */
+    drafDiubahPada: number | null;
+    terbitkan: boolean;
+  },
+) {
+  return prisma.$transaction(
+    async (tx) => {
+      const terkunci = await tx.$queryRaw<{ id: string; peran: PeranForm; akar_id: string | null; arsip_pada: Date | null }[]>`
+        SELECT id, peran, akar_id, arsip_pada FROM screening_forms WHERE id = ${akarId} FOR UPDATE`;
+      const akar = terkunci[0];
+      if (!akar || akar.akar_id !== null) throw new ScreeningError('Dokumen tidak ditemukan.');
+      if (akar.arsip_pada !== null) throw new ScreeningError('Dokumen ini sudah dihapus dari pustaka.');
+
+      const berlaku = await tx.screeningForm.findFirst({
+        where: { ...seKeluarga(akarId), isActive: true, publishedAt: { not: null } },
+        select: { id: true },
+      });
+      const draf = await tx.screeningForm.findFirst({
+        where: { ...seKeluarga(akarId), publishedAt: null },
+        select: { id: true, updatedAt: true },
+      });
+      const BERUBAH =
+        'Dokumen ini sudah diubah orang lain sejak halaman ini dibuka. Muat ulang halaman, lalu ulangi perubahan Anda.';
+      if ((berlaku?.id ?? null) !== input.dariVersiId) throw new KonflikDokumenError(BERUBAH);
+      if ((draf ? draf.updatedAt.getTime() : null) !== input.drafDiubahPada) throw new KonflikDokumenError(BERUBAH);
+
+      const bersih = rapikanDraf({ ...input.draf, peran: akar.peran });
+
+      if (input.terbitkan) {
+        const masalah = periksaFormTerbit(bersih);
+        if (masalah.length > 0) {
+          throw new ScreeningError(
+            'Belum bisa disimpan sebagai versi baru. ' +
+              masalah.map((m) => (m.pertanyaan ? `Pertanyaan ${m.pertanyaan}: ${m.pesan}` : m.pesan)).join(' • '),
+          );
+        }
+      }
+
+      const isi = {
+        judul: bersih.judul,
+        jenisId: bersih.jenisId,
+        petunjuk: bersih.petunjuk ?? null,
+        diubahOlehId: olehId,
+      };
+      const soal = bersih.pertanyaan.map((p, i) => ({
+        sequence: i + 1,
+        label: p.label,
+        bentuk: p.bentuk,
+        hint: p.hint,
+        pilihan: p.pilihan,
+        kunci: p.kunci,
+        wajib: p.wajib,
+        tautanBahan: p.tautanBahan ?? null,
+      }));
+
+      let id: string;
+      if (draf) {
+        id = draf.id;
+        await tx.screeningQuestion.deleteMany({ where: { formId: id } });
+        await tx.screeningForm.update({ where: { id }, data: { ...isi, pertanyaan: { create: soal } } });
+      } else {
+        const baru = await tx.screeningForm.create({
+          data: { ...isi, akarId, peran: akar.peran, createdById: olehId, pertanyaan: { create: soal } },
+          select: { id: true },
+        });
+        id = baru.id;
+      }
+
+      if (!input.terbitkan) {
+        const baris = await tx.screeningForm.findUniqueOrThrow({ where: { id }, select: { updatedAt: true } });
+        return { id, versi: null as number | null, drafDiubahPada: baris.updatedAt.getTime() };
+      }
+
+      const tertinggi = await tx.screeningForm.aggregate({ where: seKeluarga(akarId), _max: { version: true } });
+      const versi = (tertinggi._max.version ?? 0) + 1;
+      await tx.screeningForm.updateMany({
+        where: { ...seKeluarga(akarId), isActive: true },
+        data: { isActive: false },
+      });
+      await tx.screeningForm.update({
+        where: { id },
+        data: { version: versi, publishedAt: new Date(), isActive: true },
+      });
+      return { id, versi, drafDiubahPada: null as number | null };
+    },
+    { timeout: 20_000 },
+  );
+}
+
+/** Dokumen diubah orang lain sejak penyunting dibuka — route menjawab 409. */
+export class KonflikDokumenError extends ScreeningError {}
 
 export async function aktifkanForm(id: string) {
   const form = await prisma.screeningForm.findUnique({

@@ -7,6 +7,7 @@ import {
   bacaRentangRupiah,
   bacaRupiah,
   pilihanKunci,
+  tulisBulanTahun,
   tulisRupiah,
 } from '@/lib/screening';
 import {
@@ -357,6 +358,18 @@ export function KartuJawaban({
                 </span>
                 <LencanaSoal p={p} />
               </div>
+              {/* Bahan soal tes teknis (M1): HRD membaca jawaban sambil bisa
+                  membuka bahan yang sama dengan yang dibuka kandidat. */}
+              {p.tautanBahan && tautanAman(p.tautanBahan) && (
+                <a
+                  href={tautanAman(p.tautanBahan) ?? undefined}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mb-1 inline-block text-meta text-brand-600 hover:text-brand-750"
+                >
+                  Bahan soal ↗
+                </a>
+              )}
               <IsiJawaban baris={b} p={p} />
             </div>
           </div>
@@ -474,6 +487,8 @@ function tampilkanNilai(bentuk: BarisJawaban['pertanyaan'][number]['bentuk'], ni
     return rentang === null ? nilai : `${tulisRupiah(rentang.dari)} – ${tulisRupiah(rentang.sampai)}`;
   }
   if (bentuk === 'YA_TIDAK') return nilai === 'YA' ? 'Ya' : nilai === 'TIDAK' ? 'Tidak' : nilai;
+  // "2024-03" → "Maret 2024"; yang tidak terbaca tampil apa adanya.
+  if (bentuk === 'BULAN_TAHUN') return tulisBulanTahun(nilai);
   return nilai;
 }
 

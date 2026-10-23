@@ -69,7 +69,8 @@ export type BentukJawaban =
   | 'RENTANG_RUPIAH'
   | 'EMAIL'
   | 'TELEPON'
-  | 'JUDUL_BAGIAN';
+  | 'JUDUL_BAGIAN'
+  | 'BULAN_TAHUN';
 
 export const LABEL_BENTUK: Record<BentukJawaban, string> = {
   TEKS_SINGKAT: 'Teks singkat',
@@ -85,6 +86,7 @@ export const LABEL_BENTUK: Record<BentukJawaban, string> = {
   EMAIL: 'Alamat email',
   TELEPON: 'Nomor HP / WhatsApp',
   JUDUL_BAGIAN: 'Judul bagian (bukan pertanyaan)',
+  BULAN_TAHUN: 'Bulan & tahun',
 };
 
 /** Keterangan yang muncul di layar HRD saat bentuknya dipilih. */
@@ -99,6 +101,8 @@ export const KETERANGAN_BENTUK: Partial<Record<BentukJawaban, string>> = {
     'Bukan pertanyaan — hanya judul pemisah, mis. "A. Data Pribadi". Tidak menyimpan jawaban dan tidak ikut dinomori.',
   TAUTAN:
     'Kandidat menempelkan satu alamat, mis. tautan Drive atau GitHub. Bukan unggah berkas — penyimpanan berkas belum ada di aplikasi ini.',
+  BULAN_TAHUN:
+    'Dua kotak pilihan, bulan dan tahun, tanpa tanggal — untuk hal yang orangnya cuma ingat bulannya, mis. mulai dan selesai bekerja.',
 };
 
 export const SEMUA_BENTUK = Object.keys(LABEL_BENTUK) as BentukJawaban[];
@@ -148,6 +152,86 @@ export const SEBUTAN_PERAN: Record<PeranForm, string> = {
 /** Bentuk yang ditawarkan penyusun, menurut peran formnya. */
 export function bentukTersedia(peran: PeranForm): BentukJawaban[] {
   return peran === 'UJIAN' ? BENTUK_UJIAN : SEMUA_BENTUK;
+}
+
+/**
+ * Bentuk yang ditawarkan LEBIH DULU di penyunting halaman penuh (M1, 23 Okt
+ * 2026), menurut peran. Hanya urutan tampil di pemilih — BUKAN aturan
+ * penerbitan: bentuk lain yang sudah dipakai dokumen lama tetap sah, tetap
+ * tampil apa adanya, dan tetap bisa dipilih di kelompok "Lainnya". Aturan yang
+ * benar-benar membatasi tetap `bentukTersedia()` + `periksaFormTerbit()`.
+ *
+ * Pilihan ganda ditulis `PILIHAN_SATU`; centang "boleh memilih lebih dari satu"
+ * mengubahnya jadi `PILIHAN_BANYAK` — dua nilai yang sudah ada, bukan baru.
+ * Tes teknis TIDAK menawarkan pilihan ganda (keputusan 23 Okt 2026 — lihat
+ * `BENTUK_UJIAN`).
+ */
+export const BENTUK_UTAMA: Record<PeranForm, BentukJawaban[]> = {
+  PRESCREENING: ['TEKS_SINGKAT', 'TEKS_PANJANG', 'PILIHAN_SATU'],
+  UJIAN: ['TEKS_SINGKAT', 'TEKS_PANJANG', 'TAUTAN'],
+  FORM: ['TEKS_SINGKAT', 'TEKS_PANJANG', 'TANGGAL', 'BULAN_TAHUN', 'ANGKA', 'PILIHAN_SATU'],
+};
+
+/**
+ * Sebutan bentuk di penyunting halaman penuh — istilah mockup Oktober 2026.
+ * `LABEL_BENTUK` tetap dipakai di tempat lain (layar tinjauan, pesan
+ * pemeriksa); yang berbeda cuma kata yang dibaca HRD di pemilih jenis.
+ */
+export function sebutanBentuk(peran: PeranForm, bentuk: BentukJawaban): string {
+  if (peran === 'FORM') {
+    if (bentuk === 'PILIHAN_SATU' || bentuk === 'PILIHAN_BANYAK') return 'Pilihan';
+    return LABEL_BENTUK[bentuk];
+  }
+  switch (bentuk) {
+    case 'TEKS_SINGKAT':
+      return 'Isian singkat';
+    case 'TEKS_PANJANG':
+      return 'Isian panjang';
+    case 'PILIHAN_SATU':
+    case 'PILIHAN_BANYAK':
+      return 'Pilihan ganda';
+    case 'TAUTAN':
+      return peran === 'UJIAN' ? 'Tautan hasil kerja' : LABEL_BENTUK.TAUTAN;
+    default:
+      return LABEL_BENTUK[bentuk];
+  }
+}
+
+/** Bentuk yang boleh membawa tautan bahan — hanya soal tes teknis, bukan judul. */
+export function bisaBertautanBahan(peran: PeranForm, bentuk: BentukJawaban): boolean {
+  return peran === 'UJIAN' && !adalahJudul(bentuk);
+}
+
+// ============================================================
+// BULAN & TAHUN
+// ============================================================
+
+export const NAMA_BULAN = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+];
+
+/** Tahun yang diterima — jaring pengaman salah ketik, bukan aturan. */
+export const TAHUN_BULAN_TAHUN = { dari: 1950, sampai: 2100 } as const;
+
+/**
+ * `"2024-03"` → sah atau tidak. Bulan & tahun disimpan apa adanya dalam bentuk
+ * itu (bukan Date), alasan yang sama dengan TANGGAL: yang dijawab kandidat
+ * bulan di kalendernya, bukan satu titik waktu.
+ */
+export function bulanTahunSah(teks: string): boolean {
+  const m = /^(\d{4})-(\d{2})$/.exec(teks);
+  if (!m) return false;
+  const tahun = Number(m[1]);
+  const bulan = Number(m[2]);
+  return bulan >= 1 && bulan <= 12 && tahun >= TAHUN_BULAN_TAHUN.dari && tahun <= TAHUN_BULAN_TAHUN.sampai;
+}
+
+/** `"2024-03"` → "Maret 2024"; yang tidak sah dikembalikan apa adanya. */
+export function tulisBulanTahun(teks: string): string {
+  if (!bulanTahunSah(teks)) return teks;
+  const [tahun, bulan] = teks.split('-');
+  return `${NAMA_BULAN[Number(bulan) - 1]} ${tahun}`;
 }
 
 /**
@@ -429,6 +513,11 @@ export type PertanyaanDraf = {
    */
   kunci: string[];
   wajib: boolean;
+  /**
+   * Tautan bahan soal tes teknis (M1). Opsional, hanya peran UJIAN, hanya
+   * http/https. Tidak disebut = tidak ada — pemanggil lama tidak berubah.
+   */
+  tautanBahan?: string | null;
 };
 
 /**
@@ -467,8 +556,16 @@ export type FormDraf = {
    * menyebutkan ke mana perginya.
    */
   peran: PeranForm;
+  /**
+   * Petunjuk pengerjaan tes teknis, tampil sebelum soal (M1). Hanya peran
+   * UJIAN; `rapikanDraf()` mengosongkannya untuk peran lain.
+   */
+  petunjuk?: string | null;
   pertanyaan: PertanyaanDraf[];
 };
+
+/** Batas petunjuk pengerjaan tes teknis. */
+export const BATAS_PETUNJUK = 5000;
 
 /** Satu masalah yang ditemukan. `pertanyaan` null berarti masalahnya di form. */
 export type Masalah = {
@@ -588,6 +685,16 @@ export function periksaFormTerbit(form: FormDraf): Masalah[] {
     });
   }
 
+  const petunjuk = (form.petunjuk ?? '').trim();
+  if (petunjuk !== '' && !ujian) {
+    masalah.push({ pertanyaan: null, pesan: 'Petunjuk pengerjaan hanya untuk tes teknis.' });
+  } else if (petunjuk.length > BATAS_PETUNJUK) {
+    masalah.push({
+      pertanyaan: null,
+      pesan: `Petunjuk pengerjaan melebihi ${BATAS_PETUNJUK.toLocaleString('id-ID')} huruf.`,
+    });
+  }
+
   // Pertanyaan yang bunyinya sama persis membuat jawabannya tidak bisa
   // dibedakan lagi saat dibaca HRD. Dibandingkan setelah huruf diturunkan,
   // karena beda besar-kecil huruf bukan beda pertanyaan.
@@ -602,6 +709,21 @@ export function periksaFormTerbit(form: FormDraf): Masalah[] {
     if (!SEMUA_BENTUK.includes(p.bentuk)) {
       masalah.push({ pertanyaan: nomor, pesan: 'Bentuk jawabannya tidak dikenal.' });
       return;
+    }
+
+    // Tautan bahan (M1): hanya soal tes teknis, hanya alamat yang bisa dibuka.
+    // Diperiksa di sini, bukan cuma disembunyikan kotaknya — tautan yang lolos
+    // ke database tampil sebagai "Buka bahan soal" di halaman kandidat.
+    const bahan = (p.tautanBahan ?? '').trim();
+    if (bahan !== '') {
+      if (!bisaBertautanBahan(form.peran, p.bentuk)) {
+        masalah.push({ pertanyaan: nomor, pesan: 'Tautan bahan hanya bisa dipasang pada soal tes teknis.' });
+      } else if (bahan.length > BATAS_TAUTAN || bacaTautan(bahan) === null) {
+        masalah.push({
+          pertanyaan: nomor,
+          pesan: 'Tautan bahan belum bisa dibuka. Tempelkan alamat lengkapnya, mis. https://docs.google.com/… — satu tautan saja.',
+        });
+      }
     }
 
     // Ujian tulis hanya menerima bentuk yang kandidatnya MENULIS jawabannya.
@@ -775,6 +897,9 @@ export function rapikanDraf(form: FormDraf): FormDraf {
     // lencana di daftar form — di tab yang sama sekali tidak menampilkannya.
     jenisId: form.peran === 'FORM' ? form.jenisId : null,
     peran: form.peran,
+    // Petunjuk hanya milik tes teknis; peran lain tidak punya tempat
+    // menampilkannya, jadi yang tertinggal di sana tidak pernah terbaca.
+    petunjuk: form.peran === 'UJIAN' ? form.petunjuk?.replace(/\r\n/g, '\n').trim() || null : null,
     pertanyaan: form.pertanyaan.map((p) => ({
       label: p.label.trim(),
       bentuk: p.bentuk,
@@ -794,6 +919,15 @@ export function rapikanDraf(form: FormDraf): FormDraf {
       // lolos ke database tidak memunculkan error; ia cuma membuat form itu
       // tidak bisa dikirim siapa pun, dan yang menemukannya kandidat.
       wajib: adalahJudul(p.bentuk) ? false : p.wajib,
+      // Tautan bahan: dilengkapi awalannya kalau terbaca, dibiarkan apa adanya
+      // kalau tidak — supaya pemeriksa penerbitan yang menyebutnya, bukan
+      // hilang diam-diam saat draf disimpan.
+      tautanBahan: bisaBertautanBahan(form.peran, p.bentuk)
+        ? (() => {
+            const t = (p.tautanBahan ?? '').trim();
+            return t === '' ? null : (bacaTautan(t) ?? t);
+          })()
+        : null,
     })),
   };
 }
@@ -1063,6 +1197,9 @@ export function periksaIsianKandidat(
         break;
       case 'TANGGAL':
         if (!tanggalSah(teks)) tulis('Tanggalnya belum benar.');
+        break;
+      case 'BULAN_TAHUN':
+        if (!bulanTahunSah(teks)) tulis('Pilih bulan dan tahunnya.');
         break;
       case 'YA_TIDAK':
         if (teks !== 'YA' && teks !== 'TIDAK') tulis('Jawabannya harus Ya atau Tidak.');
