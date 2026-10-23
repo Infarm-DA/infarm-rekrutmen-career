@@ -5,6 +5,7 @@ import { Prisma, ResultStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
 import { bolehDibandingkan, ringkasHasil } from '@/lib/hasil-ringkas';
+import { sebutanPosisi } from '@/lib/lowongan';
 
 export const dynamic = 'force-dynamic';
 
@@ -221,11 +222,14 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
       sesiId: sesi.id,
       nama: sesi.candidate?.fullName ?? sesi.invitedEmail ?? '(tanpa nama)',
       email: sesi.candidate?.email ?? sesi.invitedEmail ?? null,
-      posisi:
-        [sesi.position?.jabatan, sesi.position?.posisi].filter(Boolean).join(' · ') ||
-        sesi.position?.name ||
-        sesi.candidate?.positionApplied ||
-        null,
+      // `sebutanPosisi()` — sumber yang sama dengan kolom Posisi (23 Oktober
+      // 2026, M3). Sebelumnya disusun di sini sebagai "jabatan · posisi", yang
+      // terbaca "Staff · - Posisi untuk TRIAL" untuk lowongan bernama
+      // "Staff - Posisi untuk TRIAL".
+      ...(() => {
+        const s = sebutanPosisi(sesi.position, sesi.candidate?.positionApplied);
+        return { posisi: s.teks, posisiDipetakan: s.dipetakan };
+      })(),
       selesaiPada: sesi.completedAt?.toISOString() ?? null,
       keputusan: sesi.hiringDecision as string | null,
       catatanKeputusan: sesi.decisionNote,

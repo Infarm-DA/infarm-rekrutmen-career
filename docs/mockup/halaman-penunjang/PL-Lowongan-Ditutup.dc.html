@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Daftar lowongan</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Montserrat:wght@700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f5ffef;font-family:Geist,system-ui,sans-serif;color:#1a1a1a;font-size:14px}
+a{color:#00843b}a:hover{color:#007534}
+.h{font-family:Montserrat,system-ui,sans-serif}
+.btn{font:500 13px Geist,system-ui,sans-serif;border-radius:8px;padding:8px 14px;border:1px solid #d4d4d8;background:#fff;color:#1a1a1a;display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn-p{background:#00843b;border-color:#00843b;color:#fff}
+.btn-p:hover{background:#007534;color:#fff}
+.btn-g{border-color:transparent;background:transparent;color:#3f3f46}
+.lbl{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:#6b4e3d}
+.meta{font-size:12px;color:#6b7280}
+.bd{font-size:11px;font-weight:600;border-radius:999px;padding:2px 8px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.bd-g{background:#e8f5e0;color:#00652d}
+.bd-a{background:#fef3c7;color:#92400e}
+.bd-n{background:#f4f4f5;color:#3f3f46}
+.card{background:#fff;border:1px solid #e4e4e7;border-radius:12px;box-shadow:0 1px 3px rgb(0 0 0 / .1)}
+.inp{font:400 13px Geist,system-ui,sans-serif;border:1px solid #d4d4d8;border-radius:8px;padding:8px 10px;background:#fff;color:#1a1a1a;box-sizing:border-box}
+.nav{font-size:13px;font-weight:500;color:#52525b;padding:6px 12px;border-radius:999px;white-space:nowrap;text-decoration:none}
+.nav-on{background:#e8f5e0;color:#00652d;font-weight:600}
+.tab{font-size:13px;font-weight:500;color:#6b7280;padding:10px 2px;border-bottom:2px solid transparent;text-decoration:none;display:inline-flex;gap:6px;align-items:center;margin-bottom:-1px}
+.tab-on{color:#00843b;font-weight:600;border-bottom-color:#00843b}
+.cnt{font-size:11px;font-weight:600;background:#f4f4f5;color:#52525b;border-radius:999px;padding:1px 7px}
+.tab-on .cnt{background:#e8f5e0;color:#00652d}
+.lc{padding:16px;display:flex;flex-direction:column;gap:10px}
+.lc-off{background:#fafafa;box-shadow:none}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #f5ffef;">
+<header style="background: #ffffff; border-bottom: 1px solid #e4e4e7;">
+<div style="max-width: 1600px; margin: 0 auto; padding: 0 24px; height: 56px; display: flex; align-items: center; gap: 20px;">
+<div style="display: flex; align-items: baseline; gap: 8px; flex-shrink: 0;"><span class="h" style="font-size: 20px; font-weight: 700; color: #00843b;">infarm</span><span class="lbl">Rekrutmen</span></div>
+<nav aria-label="Menu utama" style="display: flex; gap: 4px; overflow-x: auto; flex: 1 1 auto; min-width: 0;">
+<a class="nav" href="#">Kandidat</a><a class="nav" href="#">Progress rekrutmen</a><a class="nav" href="#">Surat belum terkirim</a><a class="nav nav-on" href="#" aria-current="page">Pengaturan lowongan</a><a class="nav" href="#">Template pesan</a><a class="nav" href="#">Psikotes</a>
+</nav>
+<span class="meta" style="font-variant-numeric: tabular-nums; white-space: nowrap;">Rab, 21 Okt 2026 · 11.53.20 WIB</span>
+<button class="btn btn-g" type="button">Rina · HRD <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+</div>
+</header>
+
+<main style="max-width: 1600px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box;">
+<div style="display: flex; flex-direction: column; gap: 4px;">
+<h1 class="h" style="margin: 0; font-size: 24px; font-weight: 700;">Pengaturan lowongan</h1>
+<p class="meta" style="margin: 0; max-width: 75ch;">Lowongan yang dibuka, dokumen yang dipasang ke lowongan, dan pemetaan tahap tiap lowongan.</p>
+</div>
+
+<div style="display: flex; gap: 24px; border-bottom: 1px solid #e4e4e7;">
+<a class="tab tab-on" href="#" aria-current="page">Lowongan <span class="cnt">4</span></a>
+<a class="tab" href="PL-Dokumen-Daftar.dc.html">Dokumen</a>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;">
+<label style="position: relative; display: flex; align-items: center; flex: 0 1 300px;">
+<span style="position: absolute; left: 10px; color: #a1a1aa; display: flex;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></span>
+<input class="inp" type="search" placeholder="Cari lowongan" aria-label="Cari lowongan" style="padding-left: 32px; width: 100%;">
+</label>
+<button class="btn btn-p" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Buka lowongan baru</button>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px;">
+<article class="card lc">
+<div><div style="font-weight: 600; font-size: 15px;">Admin Marketplace</div><div class="meta">Pemasaran · dibuka sejak 1 Okt 2026</div></div>
+<div style="display: flex; gap: 6px; flex-wrap: wrap;"><span class="bd bd-n">Prescreening lewat WA</span><span class="bd bd-n">Psikotes 3 tes</span><span class="bd bd-n">Tes teknis</span></div>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid #f4f4f5; padding-top: 10px;"><span style="font-size: 13px;"><b>14</b> kandidat berjalan</span><a class="btn" href="#">Rincian lowongan</a></div>
+</article>
+<article class="card lc">
+<div><div style="font-weight: 600; font-size: 15px;">Magang Agronomi</div><div class="meta">Riset &amp; agronomi · dibuka sejak 6 Okt 2026</div></div>
+<div style="display: flex; gap: 6px; flex-wrap: wrap;"><span class="bd bd-n">Prescreening lewat WA</span><span class="bd bd-n">Psikotes 2 tes</span></div>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid #f4f4f5; padding-top: 10px;"><span style="font-size: 13px;"><b>9</b> kandidat berjalan</span><a class="btn" href="#">Rincian lowongan</a></div>
+</article>
+<article class="card lc">
+<div><div style="font-weight: 600; font-size: 15px;">Magang Pemasaran Digital</div><div class="meta">Pemasaran · dibuka sejak 6 Okt 2026</div></div>
+<div style="display: flex; gap: 6px; flex-wrap: wrap;"><span class="bd bd-n">Prescreening lewat WA</span><span class="bd bd-n">Psikotes 2 tes</span></div>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid #f4f4f5; padding-top: 10px;"><span style="font-size: 13px;"><b>6</b> kandidat berjalan</span><a class="btn" href="#">Rincian lowongan</a></div>
+</article>
+<article class="card lc">
+<div><div style="font-weight: 600; font-size: 15px;">Staf Gudang Sidoarjo</div><div class="meta">Operasional · dibuka sejak 15 Sep 2026</div></div>
+<div style="display: flex; gap: 6px; flex-wrap: wrap;"><span class="bd bd-n">Prescreening lewat aplikasi</span><span class="bd bd-n">Tanpa psikotes</span></div>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid #f4f4f5; padding-top: 10px;"><span style="font-size: 13px;"><b>11</b> kandidat berjalan</span><a class="btn" href="#">Rincian lowongan</a></div>
+</article>
+</div>
+
+<div style="display: flex; justify-content: center; padding-top: 4px;">
+<button class="btn btn-g" type="button" onClick="{{toggle}}" aria-expanded="{{expanded}}" style="color: #52525b;">
+<sc-if value="{{hidden}}" hint-placeholder-val="{{ true }}">3 lowongan ditutup tidak ditampilkan · <span style="color: #00843b;">Tampilkan</span></sc-if>
+<sc-if value="{{showClosed}}" hint-placeholder-val="{{ false }}"><span style="color: #00843b;">Sembunyikan lowongan ditutup</span></sc-if>
+</button>
+</div>
+
+<sc-if value="{{showClosed}}" hint-placeholder-val="{{ false }}">
+<section aria-label="Lowongan ditutup" style="display: flex; flex-direction: column; gap: 10px;">
+<div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;"><span class="lbl">Lowongan ditutup</span><span class="meta">Tidak muncul di pilihan posisi, saringan, maupun daftar Dokumen.</span></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px;">
+<article class="card lc lc-off">
+<div><div style="font-weight: 600; font-size: 15px; color: #3f3f46;">Customer Service</div><div class="meta">Layanan pelanggan · ditutup 12 Okt 2026</div></div>
+<div style="display: flex; gap: 6px; flex-wrap: wrap;"><span class="bd bd-a">2 kandidat masih berjalan</span></div>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid #e4e4e7; padding-top: 10px;"><a href="#" style="font-size: 13px;">Lihat di Progress rekrutmen</a><a class="btn" href="#">Rincian lowongan</a></div>
+</article>
+<article class="card lc lc-off">
+<div><div style="font-weight: 600; font-size: 15px; color: #3f3f46;">Desainer Grafis</div><div class="meta">Pemasaran · ditutup 30 Sep 2026</div></div>
+<div><span class="meta">Tidak ada kandidat berjalan</span></div>
+<div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px; border-top: 1px solid #e4e4e7; padding-top: 10px;"><a class="btn" href="#">Rincian lowongan</a></div>
+</article>
+<article class="card lc lc-off">
+<div><div style="font-weight: 600; font-size: 15px; color: #3f3f46;">Kurir Internal</div><div class="meta">Operasional · ditutup 2 Sep 2026</div></div>
+<div><span class="meta">Tidak ada kandidat berjalan</span></div>
+<div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px; border-top: 1px solid #e4e4e7; padding-top: 10px;"><a class="btn" href="#">Rincian lowongan</a></div>
+</article>
+</div>
+</section>
+</sc-if>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { showClosed: false };
+}
+renderVals() {
+const showClosed = !!this.state.showClosed;
+return {
+showClosed: showClosed,
+hidden: !showClosed,
+expanded: showClosed ? 'true' : 'false',
+toggle: () => this.setState({ showClosed: !this.state.showClosed })
+};
+}
+}
+</script>
+</body>
+</html>

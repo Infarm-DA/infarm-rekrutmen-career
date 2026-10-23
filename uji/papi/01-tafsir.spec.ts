@@ -63,7 +63,7 @@ test('PAPI: 20 faktor bertafsir di Tinjau hasil dan /u, I 8–9 empat butir, X 6
   await admin.page.screenshot({ path: 'uji/hasil/papi-tinjau-hasil.png', fullPage: true });
 
   // Kirim ke user, lalu buka /u tanpa login.
-  await dlg.getByRole('button', { name: /Kirim hasil ke user departemen pengguna/ }).click();
+  await dlg.getByRole('button', { name: /^Kirim hasil ke user$/ }).click();
   const pilihU = dlg.locator('label', { hasText: emailU }).locator('input[type=checkbox]');
   if (!(await pilihU.isChecked())) await pilihU.check();
   const r = admin.page.waitForResponse((x) => x.url().includes(`/api/hrd/sessions/${sesiId}/kirim-hasil`) && x.request().method() === 'POST');

@@ -64,4 +64,16 @@ body {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+
+  /**
+   * Halaman hasil untuk user (`/u`, M3): SEMUA panel tab tercetak, bukan cuma
+   * yang sedang terbuka — `hidden` milik tab yang tidak aktif dilepas di
+   * kertas — dan tiap tes mulai di halaman baru.
+   */
+  [data-panel-hasil][hidden] {
+    display: block !important;
+  }
+  [data-panel-hasil] + [data-panel-hasil] {
+    break-before: page;
+  }
 }

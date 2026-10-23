@@ -32,7 +32,7 @@ test('5 & 6. Hasil ke user beku + versi norma; K1 cabut izin menyempitkan lalu m
   await bukaLamaran(admin.page, 'PSIKOTES', H.id);
   await tindakanBaris(admin.page, k.nama, 'Tinjau hasil');
   const dlg = admin.page.getByRole('dialog', { name: 'Hasil psikotes' });
-  await dlg.getByRole('button', { name: /Kirim hasil ke user departemen pengguna/ }).click();
+  await dlg.getByRole('button', { name: /^Kirim hasil ke user$/ }).click();
   const pilih = dlg.locator('label', { hasText: emailU }).locator('input[type=checkbox]');
   await expect(pilih).toBeVisible();
   if (!(await pilih.isChecked())) await pilih.check();

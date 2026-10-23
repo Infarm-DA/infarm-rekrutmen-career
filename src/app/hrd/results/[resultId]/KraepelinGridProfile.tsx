@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { TAFSIR_KRAEPELIN_BAWAAN, interpretasiKraepelin } from '@/lib/kraepelin-interpretasi';
 import type { IsiTafsirKraepelin } from '@/lib/tafsir';
-import { BRAND, ZINC } from '@/lib/warna';
+import { ROSE, ZINC } from '@/lib/warna';
 
 /**
  * Hasil Kraepelin bentuk KOTAK.
@@ -31,8 +31,15 @@ export type TitikSegmen = {
   salah: number;
 };
 
-/** Satu-satunya warna data. Lolos pemeriksaan kontras & chroma di atas latar terang. */
-const WARNA = BRAND[600];
+/**
+ * Warna data (M3, 23 Oktober 2026 — aturan F): abu tua untuk benar dan untuk
+ * petak skala, BUKAN hijau — hijau berarti merek & tombol utama. Salah
+ * per bagian memakai rose-300: "jawaban salah per soal" adalah fakta per soal,
+ * bukan penilaian kandidat (keputusan HRD 23 Oktober 2026; M4 memakai warna
+ * yang sama). Keduanya selalu disertai legenda bertulisan.
+ */
+const WARNA = ZINC[600];
+const WARNA_SALAH = ROSE[300];
 
 const L = 800;
 const T = 240;
@@ -133,7 +140,8 @@ export function KraepelinGridProfile({
   const adaGrafik = segmen.length >= 2;
 
   const nilai = segmen.map((s) => s.benar);
-  const maks = Math.max(1, ...nilai);
+  // Sumbu mengikuti batang TUMPUK (benar + salah), bukan benar saja (M3).
+  const maks = Math.max(1, ...segmen.map((s) => s.benar + s.salah));
   const rata = nilai.length > 0 ? nilai.reduce((a, b) => a + b, 0) / nilai.length : 0;
 
   const lebarPlot = L - KIRI - KANAN;
@@ -211,10 +219,11 @@ export function KraepelinGridProfile({
           17 September 2026), apa adanya — lihat `src/lib/kraepelin-interpretasi.ts`.
           Tidak tampil kalau salah satu skor belum bisa ditentukan. */}
       {interpretasi ? (
-        <div className="mt-4 rounded-lg border border-brand-300 bg-brand-50 p-4">
-          <p className="text-isi font-semibold text-brand-800">
+        // Kartu tafsir NETRAL (aturan F, M3) — kalimatnya dari tafsir, apa adanya.
+        <div className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4">
+          <p className="text-isi font-semibold text-tinta">
             {interpretasi.judul}{' '}
-            <span className="font-normal text-brand-800">
+            <span className="font-normal text-tinta-redup">
               · Ketelitian {interpretasi.ketelitian} &amp; Kecepatan {interpretasi.kecepatan}
             </span>
           </p>
@@ -224,7 +233,7 @@ export function KraepelinGridProfile({
             <BagianInterpretasi label="Implikasi terhadap pekerjaan" isi={interpretasi.implikasi} />
             <BagianInterpretasi label="Rekomendasi untuk tim rekrutmen" isi={interpretasi.rekomendasi} />
           </dl>
-          <p className="mt-3 border-t border-brand-300/60 pt-2 text-meta leading-relaxed text-tinta-redup">
+          <p className="mt-3 border-t border-zinc-200 pt-2 text-meta leading-relaxed text-tinta-redup">
             <strong>Catatan penting:</strong> {tafsir.catatan}
           </p>
         </div>
@@ -400,7 +409,7 @@ export function KraepelinGridProfile({
       {adaGrafik ? (
         <>
           <h3 className="mt-6 text-label font-semibold uppercase tracking-label text-soil">
-            Jumlah benar per bagian
+            Jumlah benar &amp; salah per bagian
           </h3>
           <p className="mt-1 text-meta text-tinta-redup">
             Satu bagian = satu selang waktu antar perpindahan, panjangnya sama untuk semua
@@ -408,13 +417,31 @@ export function KraepelinGridProfile({
             berarti kelelahan, naik-turun tak beraturan berarti kurang stabil. Bagian ini{' '}
             <strong>tidak masuk</strong> skor Kecepatan maupun Ketelitian.
           </p>
+          {/* Legenda BERTULISAN — warna saja bukan keterangan (aturan F).
+              "Dilewati saat pindah bagian" belum ada: hitungan per bagiannya
+              tidak tersimpan di summary, dan menurunkannya dari jawaban mentah
+              adalah aturan hitung kedua — ditunda ke M4. */}
+          <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-meta text-zinc-600">
+            <span className="flex items-center gap-1.5">
+              <span className="h-3 w-3 rounded-sm" style={{ backgroundColor: WARNA }} aria-hidden />
+              Benar
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-3 w-3 rounded-sm" style={{ backgroundColor: WARNA_SALAH }} aria-hidden />
+              Salah
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-4 border-t border-dashed border-zinc-400" aria-hidden />
+              Rata-rata benar
+            </span>
+          </p>
 
           <div className="mt-3 overflow-x-auto">
             <svg
               viewBox={`0 0 ${L} ${T}`}
               className="h-auto w-full min-w-[480px]"
               role="img"
-              aria-label={`Grafik jumlah benar pada ${segmen.length} bagian pengerjaan.`}
+              aria-label={`Grafik jumlah benar dan salah pada ${segmen.length} bagian pengerjaan.`}
             >
               {tingkatUnik.map((v) => (
                 <g key={v}>
@@ -439,7 +466,34 @@ export function KraepelinGridProfile({
                 </g>
               ))}
 
-              {/* Garis putus-putus khusus untuk rujukan, bukan untuk data. */}
+
+              {segmen.map((s, i) => {
+                // Tumpuk: benar di dasar, salah di atasnya. Angka keduanya
+                // apa adanya dari `summary.segmen` — tidak ada yang dihitung.
+                const tinggiBenar = Math.max(0, ATAS + tinggiPlot - y(s.benar));
+                const tinggiSalah = Math.max(0, y(s.benar) - y(s.benar + s.salah));
+                const x = xSlot(i) + (lebarSlot - lebarBatang) / 2;
+                const redup = sorot === null || sorot === i ? 1 : 0.45;
+                return (
+                  <g key={s.nomor} opacity={redup}>
+                    <rect x={x} y={y(s.benar)} width={lebarBatang} height={tinggiBenar} fill={WARNA} />
+                    {tinggiSalah > 0 && (
+                      <rect
+                        x={x}
+                        y={y(s.benar + s.salah)}
+                        width={lebarBatang}
+                        height={tinggiSalah}
+                        fill={WARNA_SALAH}
+                      />
+                    )}
+                  </g>
+                );
+              })}
+
+              {/* Garis putus-putus khusus untuk rujukan, bukan untuk data.
+                  Digambar SESUDAH batang (M3) — batang tumpuk menutupinya
+                  kalau digambar lebih dulu. Labelnya berbingkai putih supaya
+                  tetap terbaca di atas batang. */}
               <line
                 x1={KIRI}
                 x2={L - KANAN}
@@ -449,32 +503,20 @@ export function KraepelinGridProfile({
                 strokeWidth={1}
                 strokeDasharray="5 4"
                 vectorEffect="non-scaling-stroke"
+                pointerEvents="none"
               />
               <text
-                x={L - KANAN}
+                x={KIRI + 4}
                 y={y(rata) - 5}
-                textAnchor="end"
-                className="fill-zinc-500"
+                className="fill-zinc-600"
+                stroke="white"
+                strokeWidth={3}
+                paintOrder="stroke"
+                pointerEvents="none"
                 style={{ fontSize: 11 }}
               >
-                rata-rata {Math.round(rata * 10) / 10}
+                rata-rata benar {Math.round(rata * 10) / 10}
               </text>
-
-              {segmen.map((s, i) => {
-                const tinggi = Math.max(0, ATAS + tinggiPlot - y(s.benar));
-                return (
-                  <rect
-                    key={s.nomor}
-                    x={xSlot(i) + (lebarSlot - lebarBatang) / 2}
-                    y={y(s.benar)}
-                    width={lebarBatang}
-                    height={tinggi}
-                    rx={Math.min(4, lebarBatang / 2)}
-                    fill={WARNA}
-                    opacity={sorot === null || sorot === i ? 1 : 0.45}
-                  />
-                );
-              })}
 
               {/* Bidang tangkap menutupi seluruh slot, bukan cuma batangnya —
                   batang pendek nyaris tidak bisa disentuh kalau tidak begini. */}
@@ -694,7 +736,7 @@ function HitungBaris({
 function BagianInterpretasi({ label, isi }: { label: string; isi: string }) {
   return (
     <div>
-      <dt className="text-meta font-semibold uppercase tracking-label text-brand-800">{label}</dt>
+      <dt className="text-meta font-semibold uppercase tracking-label text-soil">{label}</dt>
       <dd className="mt-0.5">{isi}</dd>
     </div>
   );

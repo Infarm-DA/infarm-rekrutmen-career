@@ -104,7 +104,7 @@ test('CFIT dua huruf tampil di halaman hasil; /u: deskripsi DISC + kalimat Line 
   await expect(dlg.getByText(DISC_TANPA_PROFIL_USER)).toHaveCount(0);
 
   // (6) & (7) /u — tautan dibuat lewat tombol (SMTP staging boleh gagal), dibuka dari token.
-  await dlg.getByRole('button', { name: /Kirim hasil ke user departemen pengguna/ }).click();
+  await dlg.getByRole('button', { name: /^Kirim hasil ke user$/ }).click();
   const pilihU = dlg.locator('label', { hasText: emailU }).locator('input[type=checkbox]');
   if (!(await pilihU.isChecked())) await pilihU.check();
   const r = admin.page.waitForResponse((x) => x.url().includes(`/api/hrd/sessions/${sesiId}/kirim-hasil`) && x.request().method() === 'POST');

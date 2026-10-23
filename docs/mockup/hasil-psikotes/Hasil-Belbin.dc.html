@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Hasil psikotes · Belbin</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@500&amp;family=Montserrat:wght@700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#e4e4e7;font-family:Geist,system-ui,sans-serif;color:#1a1a1a;font-size:14px}
+a{color:#00843b}a:hover{color:#007534}
+.h{font-family:Montserrat,system-ui,sans-serif}
+.btn{font:500 13px Geist,system-ui,sans-serif;border-radius:8px;padding:8px 14px;border:1px solid #d4d4d8;background:#fff;color:#1a1a1a;display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn-i{padding:8px;border-color:#d4d4d8}
+.btn-p{background:#00843b;border-color:#00843b;color:#fff;font-weight:600}
+.btn-r{background:#e11d48;border-color:#e11d48;color:#fff;font-weight:600}
+.btn-c{background:#6b4e3d;border-color:#6b4e3d;color:#fff;font-weight:600}
+.lbl{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:#6b4e3d}
+.meta{font-size:12px;color:#6b7280}
+.bd{font-size:11px;font-weight:600;border-radius:999px;padding:2px 8px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.bd-a{background:#fef3c7;color:#92400e}
+.bd-n{background:#f4f4f5;color:#3f3f46}
+.card{background:#fff;border:1px solid #e4e4e7;border-radius:12px;box-shadow:0 1px 3px rgb(0 0 0 / .08)}
+.tab{font-size:14px;font-weight:500;color:#3f3f46;padding:12px 2px;border-bottom:2px solid transparent;text-decoration:none;display:inline-flex;gap:6px;align-items:baseline;margin-bottom:-1px;white-space:nowrap}
+.tab small{font-size:12px;color:#6b7280;font-weight:400}
+.tab-on{color:#00843b;font-weight:600;border-bottom-color:#00843b}
+.seg{display:inline-flex;border:1px solid #d4d4d8;border-radius:8px;overflow:hidden;background:#fff}
+.seg a{font-size:13px;font-weight:500;padding:6px 14px;color:#52525b;text-decoration:none;border-right:1px solid #e4e4e7}
+.seg a:last-child{border-right:0}
+.seg a.on{background:#e8f5e0;color:#00652d;font-weight:600}
+.ok{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:#00652d;font-weight:500}
+.inp{font:400 13px Geist,system-ui,sans-serif;border:1px solid #d4d4d8;border-radius:8px;padding:9px 12px;background:#fff;color:#1a1a1a;box-sizing:border-box;width:100%}
+.th{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:#6b7280;text-align:left;padding:8px 10px;border-bottom:1px solid #e4e4e7}
+.td{padding:9px 10px;border-bottom:1px solid #f4f4f5;font-size:14px;font-variant-numeric:tabular-nums}
+.code{font-family:"Geist Mono",ui-monospace,monospace;font-size:12px;color:#52525b}
+.bar{height:8px;border-radius:999px;background:#f4f4f5;overflow:hidden}
+.bar span{display:block;height:100%;background:#71717a;border-radius:999px}
+.plus{margin:0;padding:0;list-style:none;font-size:14px;line-height:1.6}
+.plus li{display:flex;gap:8px}
+</style>
+</helmet>
+<div style="width: 1320px; min-height: 1240px; background: #ffffff; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column;">
+
+<header style="position: sticky; top: 0; z-index: 2; background: #ffffff; border-bottom: 1px solid #e4e4e7; padding: 20px 28px 0; display: flex; flex-direction: column; gap: 14px;">
+<div style="display: flex; gap: 14px; align-items: flex-start;">
+<div style="width: 48px; height: 48px; border-radius: 999px; background: #e8f5e0; color: #00652d; font-weight: 600; font-size: 16px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;" aria-hidden="true">FT</div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px;">
+<span class="lbl">Hasil psikotes kandidat</span>
+<h1 class="h" style="margin: 0; font-size: 22px; font-weight: 700;">fiqih trial</h1>
+<div style="display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 13px; color: #3f3f46;">
+<span><span class="meta">Lowongan</span> Staff - Posisi untuk TRIAL</span>
+<span>infarmdataanalyst@gmail.com</span>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
+<div style="display: flex; gap: 8px; align-items: center;">
+<button class="btn" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"></path></svg>Kirim hasil ke user</button>
+<button class="btn btn-i" type="button" aria-label="Tutup"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+</div>
+<span class="bd bd-n">Menunggu keputusan HRD</span>
+</div>
+</div>
+<nav aria-label="Tes" style="display: flex; gap: 24px; overflow-x: auto;">
+<a class="tab" href="#">Prescreening</a>
+<a class="tab" href="#">Tes PAPI Kostick <small>Tes A</small> <span class="bd bd-a">1 catatan</span></a>
+<a class="tab" href="Hasil-DISC.dc.html">Tes DISC <small>Tes B</small></a>
+<a class="tab tab-on" href="#" aria-current="page">Tes Belbin Team Roles <small>Tes C</small></a>
+<a class="tab" href="#">Tes Kraepelin <small>Tes Kerja A</small> <span class="bd bd-a">1 catatan</span></a>
+<a class="tab" href="#">Tes CFIT <small>Tes Kerja B</small> <span class="bd bd-a">1 catatan</span></a>
+</nav>
+</header>
+
+<div style="padding: 14px 28px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid #f4f4f5; background: #fafafa;">
+<div class="seg" role="tablist" aria-label="Tampilan"><a class="on" href="#" role="tab" aria-selected="true">Ringkasan</a><a href="#" role="tab" aria-selected="false">Jawaban</a></div>
+<span class="ok"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>Dihitung ulang dari 7 bagian × 10 poin: cocok</span>
+</div>
+
+<main style="padding: 20px 28px 24px; display: flex; flex-direction: column; gap: 16px; flex: 1;">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 16px;">
+<section class="card" style="padding: 16px 18px; display: flex; flex-direction: column; gap: 4px;" aria-labelledby="ps">
+<h2 id="ps" style="margin: 0; font-size: 15px;">Profil sembilan peran</h2>
+<span class="meta">Total 70 dari 70 poin · garis lurus antar sumbu</span>
+<svg width="100%" height="380" viewBox="-70 0 560 380" role="img" aria-label="Radar sembilan peran Belbin: Coordinator 22, Implementor 11, Plant 11, Completer Finisher 9, Monitor Evaluator 8, Specialist 7, Shaper 2, Resource Investigator 0, Team Worker 0">
+<g fill="none" stroke="#e4e4e7" stroke-width="1">
+<polygon points="210.0,172.0 228.0,178.6 237.6,195.1 234.2,214.0 219.6,226.3 200.4,226.3 185.8,214.0 182.4,195.1 192.0,178.6"></polygon>
+<polygon points="210.0,144.0 246.0,157.1 265.1,190.3 258.5,228.0 229.2,252.6 190.8,252.6 161.5,228.0 154.9,190.3 174.0,157.1"></polygon>
+<polygon points="210.0,116.0 264.0,135.7 292.7,185.4 282.7,242.0 238.7,278.9 181.3,278.9 137.3,242.0 127.3,185.4 156.0,135.7"></polygon>
+<polygon points="210.0,88.0 282.0,114.2 320.3,180.6 307.0,256.0 248.3,305.2 171.7,305.2 113.0,256.0 99.7,180.6 138.0,114.2"></polygon>
+<polygon points="210.0,60.0 300.0,92.8 347.9,175.7 331.2,270.0 257.9,331.6 162.1,331.6 88.8,270.0 72.1,175.7 120.0,92.8" stroke="#d4d4d8"></polygon>
+<line x1="210" y1="200" x2="210.0" y2="60.0"></line><line x1="210" y1="200" x2="300.0" y2="92.8"></line><line x1="210" y1="200" x2="347.9" y2="175.7"></line><line x1="210" y1="200" x2="331.2" y2="270.0"></line><line x1="210" y1="200" x2="257.9" y2="331.6"></line><line x1="210" y1="200" x2="162.1" y2="331.6"></line><line x1="210" y1="200" x2="88.8" y2="270.0"></line><line x1="210" y1="200" x2="72.1" y2="175.7"></line><line x1="210" y1="200" x2="120.0" y2="92.8"></line>
+</g>
+<g font-family="Geist, system-ui, sans-serif" font-size="10" fill="#6b7280"><text x="214" y="146">10</text><text x="214" y="90">20</text></g>
+<polygon points="210.0,149.6 289.2,105.6 270.7,189.3 248.8,222.4 231.1,257.9 210.0,200.0 200.3,205.6 171.4,193.2 210.0,200.0" fill="#00843b" fill-opacity="0.14" stroke="#00843b" stroke-width="2" stroke-linejoin="round"></polygon>
+<g fill="#00843b"><circle cx="210.0" cy="149.6" r="4"></circle><circle cx="289.2" cy="105.6" r="4"></circle><circle cx="270.7" cy="189.3" r="4"></circle><circle cx="248.8" cy="222.4" r="4"></circle><circle cx="231.1" cy="257.9" r="4"></circle><circle cx="210.0" cy="200.0" r="4"></circle><circle cx="200.3" cy="205.6" r="4"></circle><circle cx="171.4" cy="193.2" r="4"></circle></g>
+<g font-family="Geist, system-ui, sans-serif" font-size="12" font-weight="600" fill="#3f3f46">
+<text x="210" y="40" text-anchor="middle">Completer Finisher 9</text>
+<text x="312" y="80" text-anchor="start">Coordinator 22</text>
+<text x="368" y="178" text-anchor="start">Implementor 11</text>
+<text x="348" y="285" text-anchor="start">Monitor Evaluator 8</text>
+<text x="266" y="356" text-anchor="start">Plant 11</text>
+<text x="156" y="356" text-anchor="end">Resource Investigator 0</text>
+<text x="72" y="285" text-anchor="end">Shaper 2</text>
+<text x="52" y="178" text-anchor="end">Specialist 7</text>
+<text x="108" y="80" text-anchor="end">Team Worker 0</text>
+</g>
+</svg>
+</section>
+
+<section class="card" style="padding: 16px 18px;" aria-labelledby="sp">
+<h2 id="sp" style="margin: 0 0 8px; font-size: 15px;">Skor &amp; peringkat</h2>
+<table style="width: 100%; border-collapse: collapse;">
+<thead><tr><th class="th">Peringkat</th><th class="th">Peran</th><th class="th" style="text-align: right;">Poin</th><th class="th" style="width: 38%;">Proporsi</th></tr></thead>
+<tbody>
+<tr><td class="td">1</td><td class="td"><b>Coordinator</b> <span class="code">CO</span></td><td class="td" style="text-align: right;"><b>22</b></td><td class="td"><div class="bar"><span style="width: 31%;"></span></div></td></tr>
+<tr><td class="td">2</td><td class="td"><b>Implementor</b> <span class="code">IM</span></td><td class="td" style="text-align: right;"><b>11</b></td><td class="td"><div class="bar"><span style="width: 16%;"></span></div></td></tr>
+<tr><td class="td">3</td><td class="td"><b>Plant</b> <span class="code">PL</span></td><td class="td" style="text-align: right;"><b>11</b></td><td class="td"><div class="bar"><span style="width: 16%;"></span></div></td></tr>
+<tr><td class="td">4</td><td class="td">Completer Finisher <span class="code">CF</span></td><td class="td" style="text-align: right;">9</td><td class="td"><div class="bar"><span style="width: 13%;"></span></div></td></tr>
+<tr><td class="td">5</td><td class="td">Monitor Evaluator <span class="code">ME</span></td><td class="td" style="text-align: right;">8</td><td class="td"><div class="bar"><span style="width: 11%;"></span></div></td></tr>
+<tr><td class="td">6</td><td class="td">Specialist <span class="code">SP</span></td><td class="td" style="text-align: right;">7</td><td class="td"><div class="bar"><span style="width: 10%;"></span></div></td></tr>
+<tr><td class="td">7</td><td class="td">Shaper <span class="code">SH</span></td><td class="td" style="text-align: right;">2</td><td class="td"><div class="bar"><span style="width: 3%;"></span></div></td></tr>
+<tr><td class="td">8</td><td class="td">Resource Investigator <span class="code">RI</span></td><td class="td" style="text-align: right;">0</td><td class="td"><div class="bar"><span style="width: 0%;"></span></div></td></tr>
+<tr><td class="td">9</td><td class="td">Team Worker <span class="code">TW</span></td><td class="td" style="text-align: right;">0</td><td class="td"><div class="bar"><span style="width: 0%;"></span></div></td></tr>
+</tbody>
+</table>
+</section>
+</div>
+
+<div class="lbl">Tiga peran terkuat</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px;">
+<section class="card" style="padding: 16px 18px; display: flex; flex-direction: column; gap: 8px;">
+<div style="display: flex; justify-content: space-between;"><b style="font-size: 16px;">Coordinator</b><span class="code">CO</span></div>
+<span class="meta">Peringkat 1 · 22 poin</span>
+<span class="lbl" style="color: #00652d;">Kelebihan</span>
+<ul class="plus"><li><span aria-hidden="true">+</span>Dewasa dan percaya diri</li><li><span aria-hidden="true">+</span>Pemimpin yang baik</li><li><span aria-hidden="true">+</span>Menentukan sasaran dan mendorong pengambilan keputusan</li><li><span aria-hidden="true">+</span>Mampu mendelegasikan tugas</li></ul>
+<span class="lbl" style="color: #92400e;">Yang perlu diperhatikan</span>
+<ul class="plus"><li><span aria-hidden="true">–</span>Dapat bersifat manipulatif</li><li><span aria-hidden="true">–</span>Cenderung mendelegasikan terlalu banyak tugas kepada orang lain</li></ul>
+</section>
+<section class="card" style="padding: 16px 18px; display: flex; flex-direction: column; gap: 8px;">
+<div style="display: flex; justify-content: space-between;"><b style="font-size: 16px;">Implementor</b><span class="code">IM</span></div>
+<span class="meta">Peringkat 2 · 11 poin</span>
+<span class="lbl" style="color: #00652d;">Kelebihan</span>
+<ul class="plus"><li><span aria-hidden="true">+</span>Disiplin dan dapat diandalkan</li><li><span aria-hidden="true">+</span>Konservatif dan efisien</li><li><span aria-hidden="true">+</span>Mampu mengubah ide menjadi tindakan</li></ul>
+<span class="lbl" style="color: #92400e;">Yang perlu diperhatikan</span>
+<ul class="plus"><li><span aria-hidden="true">–</span>Cenderung berpikiran tertutup</li><li><span aria-hidden="true">–</span>Kurang fleksibel</li><li><span aria-hidden="true">–</span>Lambat merespons kesempatan atau kemungkinan baru</li></ul>
+</section>
+<section class="card" style="padding: 16px 18px; display: flex; flex-direction: column; gap: 8px;">
+<div style="display: flex; justify-content: space-between;"><b style="font-size: 16px;">Plant</b><span class="code">PL</span></div>
+<span class="meta">Peringkat 3 · 11 poin</span>
+<span class="lbl" style="color: #00652d;">Kelebihan</span>
+<ul class="plus"><li><span aria-hidden="true">+</span>Kreatif dan imajinatif</li><li><span aria-hidden="true">+</span>Tidak umum dalam cara berpikir</li><li><span aria-hidden="true">+</span>Mampu menyelesaikan masalah yang sulit</li></ul>
+<span class="lbl" style="color: #92400e;">Yang perlu diperhatikan</span>
+<ul class="plus"><li><span aria-hidden="true">–</span>Pelupa</li><li><span aria-hidden="true">–</span>Lemah dalam komunikasi</li><li><span aria-hidden="true">–</span>Kurang perhatian terhadap hal praktis</li></ul>
+</section>
+</div>
+</main>
+
+<footer style="position: sticky; bottom: 0; background: #fafafa; border-top: 1px solid #e4e4e7; padding: 14px 28px; display: flex; flex-direction: column; gap: 8px;">
+<div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+<label style="flex: 1 1 420px; display: flex; flex-direction: column; gap: 4px;"><span class="lbl">Alasan / catatan <span class="meta" style="text-transform: none; letter-spacing: 0; font-weight: 400;">(wajib untuk Tidak lolos)</span></span><input class="inp" type="text" placeholder="Catatan HRD — tidak sampai ke kandidat"></label>
+<div style="display: flex; gap: 8px; align-self: flex-end;">
+<button class="btn btn-r" type="button">Tidak lolos</button>
+<button class="btn btn-c" type="button">Cadangan</button>
+<button class="btn btn-p" type="button">Lolos, lanjut interview</button>
+</div>
+</div>
+<span class="meta">"Lolos" memindahkan kandidat ke tab <b>Interview</b>, tidak mengirim apa pun. Tidak lolos mengirim surat penolakan ke alamat emailnya.</span>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1320,"height":1240}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

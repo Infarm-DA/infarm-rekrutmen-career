@@ -161,9 +161,19 @@ dicatat hanya UID + nomor part, lalu berkasnya diambil dari IMAP saat diunduh.
 
 **Batasan yang memengaruhi keputusan teknis:**
 
-- **Vercel paket Hobby** — cron hanya 1×/hari, function berumur pendek. Apa pun
-  yang perlu berjalan berkala harus batch, bisa dilanjutkan, dan idealnya punya
-  pemicu manual. Koneksi jaringan yang persisten tidak mungkin.
+- **Vercel paket Pro** (sejak siklus tagihan 20 Oktober 2026; sebelumnya Hobby)
+  — function tetap berumur pendek dan koneksi jaringan yang persisten tetap tidak
+  mungkin. Apa pun yang perlu berjalan berkala harus batch, bisa dilanjutkan,
+  dan idealnya punya pemicu manual; cron yang terpasang masih 1×/hari.
+  **Biaya ikut jumlah push** (dicatat 23 Oktober 2026): build dan penyimpanan
+  deployment memotong kredit bulanan Pro. **Setiap push = satu build + ±0,85 GB
+  penyimpanan** (81 function × ±10,6 MB — hampir seluruhnya engine Prisma, yang
+  wajib ikut di setiap route yang membaca database; bukan kesalahan import).
+  Karena itu: **uji lokal dulu** (`npm run dev:staging`), lalu **push satu
+  potongan pekerjaan yang utuh**, bukan per perubahan kecil. Commit yang hanya
+  mengubah `docs/`, `*.md`, atau `uji/` tidak memicu build — lihat "Build Vercel
+  dilewati …" di "Jebakan yang sudah ditemukan". Upgrade ke Prisma 7 (tanpa
+  engine Rust) **ditunda**: hematnya ±$1–2/bulan, tidak sebanding risikonya.
 - **Tidak ada test runner unit** (Jest/Vitest). Yang ada `verify:*` untuk
   scoring, `cek:*` untuk aturan murni, dan — sejak 21 Oktober 2026 —
   **`uji:alur` (Playwright) untuk alur ujung ke ujung, HANYA ke staging**. Lihat
@@ -316,6 +326,17 @@ bagian 8. Kalau ragu, samakan dengan mockup, bukan dengan tampilan lama.
 - **Larangan biru**: tidak ada `sky`/`blue`/`indigo`/`cyan` di mana pun.
   Cadangan = cokelat (lencana `KELAS_LENCANA.cokelat`, tombol varian
   `cadangan`); lencana sumber lamaran netral.
+- **Hijau = merek & tombol utama, BUKAN penilaian** (M3, 23 Oktober 2026).
+  Skor yang tidak punya baik/buruk — bilah PAPI & Belbin, bilah per bagian CFIT,
+  skala & grafik Kraepelin — memakai abu (`zinc`), dan kartu tafsir (kategori
+  IQ, interpretasi Kraepelin) netral. Amber hanya "perlu diperhatikan"; merah
+  hanya galat & tindakan menolak — **satu penjelasan**: merah muda `rose-300`
+  (`ROSE[300]`) boleh untuk **"jawaban salah per soal"** (grafik per bagian
+  Kraepelin, nanti tampilan Jawaban M4), karena itu fakta per soal, bukan
+  penilaian kandidat (keputusan HRD 23 Oktober 2026). Status selalu disertai
+  kata atau legenda bertulisan, bukan warna saja. **Pengecualian dari HRD**
+  (23 Oktober 2026): garis grafik DISC dan poligon radar Belbin tetap HIJAU
+  seperti mockup — garis data grafik, bukan penanda baik/buruk.
 - **Huruf**: Geist dasar 14px (`text-dasar`), Montserrat untuk `h1`/`h2`
   (aturan base di `globals.css`) dan wordmark. Skala bernama menurut pemakaian:
   `text-label` 11 · `text-meta` 12 · `text-isi` 13 · `text-dasar` 14 ·
@@ -5201,8 +5222,10 @@ tidak disetujui, beserta tulisan tombol yang ditekan dan naskah yang dibacanya)
   `nama-tes.ts` lewat kode test — route hasil sekarang mengirim `kode`). Tab
   Prescreening berlencana amber "SoW tidak disetujui"
   (`prescreeningSowDitolak`, hanya untuk tautan yang memang ber-SoW).
-- Kalimat ipsatif pindah ke kotak hijau muda **di atas** kartunya, tetap per
-  test, tetap menyebut pengecualian CFIT. `ProfilHasil` tidak disentuh.
+- ~~Kalimat ipsatif pindah ke kotak hijau muda **di atas** kartunya~~ — sejak
+  M3 (23 Oktober 2026) ia catatan kecil NETRAL di bilah di bawah tab, tetap per
+  test, tetap menyebut pengecualian CFIT; untuk CFIT catatannya di bawah angka
+  IQ. Lihat "Tampilan hasil psikotes — M3".
 - **"Lolos, lanjut tes teknis / interview"** dari `tabSesudahLolosTes`,
   dihitung server dengan `tahapLamaran()` (pola `tabSesudahLanjut`). Kabarnya
   tidak lagi menyebut tab "Penjadwalan" yang sudah tidak ada.
@@ -5946,6 +5969,42 @@ Melihat: semua HRD. Ubah sel, unggah, hitung ulang, **dan unduh CSV** (sejak
 `POST /api/hrd/psikotes/norma` dan `GET …/norma/[id]/csv` (403), `bolehUbah` di
 halaman (kolom Unduh hanya untuk admin).
 
+### Tampilan hasil psikotes — M3 (23 Oktober 2026)
+
+Mockup `docs/mockup/hasil-psikotes/Hasil-*.dc.html`. **Hanya tata letak, warna,
+urutan bagian layar, dan lipatan** — kalimat tafsir, skor, norma, dan salinan
+beku tidak disentuh (`verify:*` & `cek:*` keluar identik; spek
+`uji/psikotes/05-urutan-tafsir` membuktikan setiap kalimat tafsir ada dan
+URUTANNYA sama di kode lama & baru, termasuk salinan beku `/u`).
+
+**Satu komponen per tes, di semua tempat**: kelima kartu di
+`src/app/hrd/results/[resultId]/` lewat `ProfilHasil` — dipakai jendela Tinjau
+hasil (tab Psikotes/Tes teknis, dan baca-saja di tab lain), halaman hasil
+`/hrd/results/[id]`, dan `/u` (`untukUser`). **Halaman cetak gabungan
+`/hrd/sessions/[id]/hasil` masih memakai ringkasannya sendiri** — pekerjaan
+terpisah "M3b" di `docs/peta-dampak.md`; jangan dianggap sudah ikut.
+
+| Bagian | Yang berlaku sejak M3 |
+|---|---|
+| Kepala Tinjau hasil | "Hasil psikotes kandidat", nama, **Lowongan** (`sebutanPosisi()` di route `…/hasil` — dulu "jabatan · posisi" yang terbaca "Staff · - Posisi untuk TRIAL"), email, Selesai; "Diputuskan <lencana> · waktu · nama" atau "Menunggu keputusan HRD". **Tanpa tautan ke halaman sesi** (keputusan HRD — jalan ke sana lewat menu ⋯, putaran berikutnya) |
+| Kirim hasil ke user | tombol di kepala → `PanelKirimUser` dalam pop-up di atas jendela (fungsi sama; juga saat baca-saja) |
+| Bilah keputusan | hanya kalau bukan `bacaSaja`; di baca-saja keadaannya di kepala |
+| Tab tes | lencana amber "N catatan" (= `peringatan.length`) atau "perlu diperiksa" (ringkasan kosong) — sumber yang sama dengan titik amber lama |
+| Bilah di bawah tab | versi norma + kalimat ipsatif (catatan netral). Saklar Ringkasan \| Jawaban = **M4**, belum digambar |
+| PAPI | tabel 20 faktor per AREA dari `summary.groups` (nama area dari data, bukan mockup); radar dilipat; area pertama & faktor pertama terbuka; **"Kalau skornya rendah/tinggi" KEDUANYA terlipat tanpa lencana** — PAPI tidak punya batas rendah/tinggi |
+| CFIT | IQ tinta + "/ambang" **tetap** (ambang = data tafsir); catatan "dari tabel konversi · boleh dibandingkan" di bawah angka (HRD saja); kunci ganda hanya di kotak "Perlu diperhatikan" (tidak diulang di paragraf); tabel per bagian berbilah netral + %; tombol "Lihat N soal ini" = M4 |
+| Kraepelin | netral; grafik per bagian TUMPUK benar (abu tua) + salah (rose-300) dari `summary.segmen`, legenda bertulisan; "dilewati" per bagian = M4 (tidak tersimpan, dan menurunkannya = aturan hitung kedua) |
+| DISC | grafik 330×232, nilai di tiap titik (koma desimal, minus sungguhan), kartu profil berdiri sendiri di bawah grafiknya; garis HIJAU mengikuti mockup (keputusan HRD 23 Okt) |
+| Belbin | poligon LURUS dan HIJAU (mockup, keputusan HRD 23 Okt), cincin segi sembilan, bilah proporsi netral, label utuh + skor; kalimat penjelas lengkungan dibuang (teks UI, bukan tafsir) |
+| `/u` | logo `public/brand/logo-infarm-career.png` (**hanya `/u`**); kepala rata tengah + pil Untuk/Rahasia/Tautan berlaku sampai (`expiresAt`); bilah tab menempel (logo kecil + nama); nama tes tanpa samaran; versi norma di kaki tab; footer "Dikirim … · `lastSentAt`"; cetak = kop nama + Rahasia diulang tiap halaman (`print:table-header-group`), semua panel & lipatan tercetak (`beforeprint` di `PanelTab`) |
+
+Semua lipatan memakai `<details>` — isinya tetap di DOM, jadi tercetak dan
+terbaca uji (`textContent`). **Jangan mengganti lipatan dengan render
+bersyarat**: kalimat yang tidak di-DOM hilang dari cetakan dan dari uji.
+
+Spek 04 (`04-hasil-lama`) membandingkan baris teks UI apa adanya, jadi BEDA
+sejak M3 karena tata letaknya — penggantinya spek 05 (urutan kalimat tafsir).
+
 ### Norma & tafsir berversi (dikerjakan 22–23 Oktober 2026; migrasi `20261101090000_tafsir_berversi`)
 
 Halaman Norma (H5) jadi **Norma & tafsir**: `/hrd/psikotes/norma/[kode]` —
@@ -6595,7 +6654,8 @@ bentuk kolom — angka yang berbeda arti, disajikan seolah sama.
 
 **`ringkasHasil()`** (`src/lib/hasil-ringkas.ts`, murni, diuji
 `npm run cek:hasil`) **tetap dipakai**, sekarang untuk menandai tab yang
-hasilnya belum bisa dibaca (titik amber). Tidak ada satu pun perhitungan di
+hasilnya belum bisa dibaca (lencana "perlu diperiksa" sejak M3; dulu titik
+amber). Tidak ada satu pun perhitungan di
 jendela itu; kalau `summary` tidak punya fieldnya, barisnya tidak muncul —
 bukan diisi nol.
 
@@ -7941,6 +8001,19 @@ adalah `BELUM_SCREENING`, jadi pemanggil lama tidak berubah perilakunya.
   dev harus dijalankan ulang. Yang menyesatkan: 500-nya terlihat persis seperti
   kerusakan aplikasi, jadi mudah dikira temuan uji. Kalau perlu memeriksa
   keduanya, hentikan dev dulu, atau jalankan build setelah pengujian selesai.
+- **Build Vercel dilewati kalau yang berubah hanya `docs/`, `*.md`, atau
+  `uji/`** (23 Oktober 2026) — `ignoreCommand` di `vercel.json` memanggil
+  `scripts/vercel-ignore.sh`. Pembandingnya **deployment sukses terakhir**
+  (`VERCEL_GIT_PREVIOUS_SHA`), **bukan `HEAD^`**: satu push bisa membawa banyak
+  commit, dan kalau yang terakhir cuma `.md`, membandingkan `HEAD^` melewatkan
+  seluruh perubahan kode di bawahnya. Variabel kosong, commit pembanding tidak
+  ada di clone dangkal Vercel, atau git galat = **BUILD** — arah salahnya
+  selalu ke build. Satu akibat: `uji/**/*.ts` ikut diperiksa tipe oleh
+  `next build`, jadi galat tipe di `uji/` baru muncul pada build berikutnya
+  yang memang jalan. Uji lokal:
+  `VERCEL_GIT_PREVIOUS_SHA=<sha> bash scripts/vercel-ignore.sh; echo $?`
+  (0 = lewati, 1 = build). Berkas yang DIBACA aplikasi saat berjalan jangan
+  ditaruh di salah satu jalur yang dikecualikan.
 - Repo ini dikerjakan di Windows; `.gitattributes` menormalkan akhir baris.
 
 ## Dokumen lain
