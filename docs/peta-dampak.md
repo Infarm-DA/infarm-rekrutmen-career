@@ -16,6 +16,7 @@
 > | **P16** | Input lamaran: pemeriksa layar tanpa nama tes dari database | kosmetik (server menjaga) |
 > | **I4–I7** | menu Pengguna dari JWT · 401 bukan 403 · tindakan hapus pengaturan untuk semua HRD (kebijakan) · simulasi HRD lain bisa CANCEL/RELINK | rendah / kebijakan |
 > | **S4, S6 (panel ujian), S7, S8, S9** | penyegaran Progress rekrutmen | rendah–sedang |
+> | **M3b** | Cetak gabungan `/hrd/sessions/[id]/hasil` belum memakai `ProfilHasil` (PAPI "lima tertinggi/terendah", Kraepelin tanpa ringkasan) — §7a | sedang |
 >
 > P2, P6, P17, N2, N4, N5 ditutup F2 (22 Oktober 2026) — lihat blok F2 di bawah.
 >
@@ -259,6 +260,21 @@ Kode temuan (**P1**, **I2**, **S3**, …) dipakai di ringkasan akhir dan di
 | Gambar CFIT diganti | route membaca baris berlaku LIVE; peramban boleh menyimpan versi lama ≤ 1 jam (`private, max-age=3600`); simulasi lewat route yang sama; Kelengkapan dari `gambar_soal_cfit.lebar` | `gantiGambarCfit()`, `cek:gambar-cfit` | dijaga (selisih ≤ 1 jam disengaja) |
 | Tautan video diganti | `bacaTautanVideo()` LIVE; satu `pilihSumberVideo()` untuk halaman tes & tab Video | `cek:video` | dijaga |
 | Tafsir versi baru (kalimat / aturan DISC, 1 Nov 2026) | yang lama nonaktif; hasil lama tetap versinya (`tafsir_versi_id`, NULL = v1) — Kraepelin & CFIT dibaca saat tampil dari versi hasil, termasuk `/u` beku; hitung ulang rentang membaca norma ATAU tafsir; Kelengkapan membaca versi aktif | `simpanVersiTafsir()`, `periksaAturanDisc()`, `cek:tafsir`, `uji/psikotes/02` | dijaga |
+
+### 7a. Tampilan hasil psikotes — M3 (23 Oktober 2026)
+
+Tata letak saja; skor, norma, tafsir, dan salinan beku tidak disentuh
+(`verify:*`/`cek:hasil`/`cek:hasil-user` identik; `uji/psikotes/05-urutan-tafsir`
+= setiap kalimat tafsir ada & berurutan sama di kode lama dan baru, termasuk
+`/u` beku). Rincian di CLAUDE.md "Tampilan hasil psikotes — M3".
+
+| Kalau X | Yang ikut | Dijaga di | Status |
+|---|---|---|---|
+| Kartu hasil satu tes diubah (`results/[resultId]/*Profile.tsx`) | jendela Tinjau hasil (semua tab), halaman hasil HRD, `/u` — satu komponen lewat `ProfilHasil` | `uji/psikotes/01`, `03`, `05` | dijaga |
+| Kepala Tinjau hasil (lowongan) | `sebutanPosisi()` di route `sessions/[id]/hasil` — sama dengan kolom Posisi | — | **selesai (M3)** — dulu "jabatan · posisi" sendiri ("Staff · - Posisi untuk TRIAL") |
+| Lipatan (`<details>`) di kartu hasil | cetak `/u` membuka semua (`beforeprint`), uji membaca `textContent` | `PanelTab`, spek 05/06 | dijaga — jangan ganti dengan render bersyarat |
+| **M3b — halaman cetak gabungan `/hrd/sessions/[id]/hasil`** | masih memakai ringkasan sendiri (`RingkasanPapi/Disc/Belbin/Cfit`), BUKAN `ProfilHasil`: (1) PAPI "Lima faktor tertinggi/terendah" bertentangan dengan keputusan HRD 2 September 2026 (daftar itu dibuang dari kartu karena PAPI ipsatif); (2) Kraepelin belum punya ringkasan ("Ringkasan untuk jenis test ini belum dibuat"); (3) warna & bentuk berbeda dari kartu M3 | — | **terbuka (M3b, pekerjaan terpisah)** — M3 tidak menyentuh halaman itu; ia tetap terbuka & tercetak seperti sebelumnya |
+| Audit psikotes usulan 11 — "9 pola & 4 hal yang dihindari" Kraepelin | **Pertanyaan terbuka untuk HRD** (keputusan 23 Oktober 2026: TIDAK ditampilkan di M3). Sumber: `prisma/data/kraepelin-interpretasi.json` (`pengantarPola`, `ringkasanPola`, `halDihindari`), ikut tafsir berversi (`tafsir_versi.isi` KRAEPELIN — staging v1: 9 pola, 4 butir); terbawa unggah/unduh berkas tafsir, TIDAK bisa disunting per kalimat di layar Norma & tafsir. Isinya rujukan UMUM yang sama untuk semua kandidat; pola satu kandidat ditentukan dua skor akhir (Ketelitian × Kecepatan), bukan data per bagian — dan sebutan polanya sudah tampil sebagai ekor judul kombinasi (dikunci `cek:hasil`). Pemilih pola sebagai FUNGSI aplikasi belum ada (yang ada cuma pencocok rentang di `cek:hasil`). Tidak ada di `hasil_terkirim.summary`; terbaca lewat `tafsir_versi_id` salinan itu. Belum pernah tampil di layar mana pun (`git log -S` di `src/app`: kosong). Yang perlu diputuskan HRD: ditampilkan atau tidak, dan di mana (HRD saja atau juga `/u`) | `cek:hasil` (9 pola, 4 butir, pola ⇔ judul) | **terbuka — menunggu HRD** |
 
 ### 7b. Temuan lintas bagian (dicocokkan ke kode)
 

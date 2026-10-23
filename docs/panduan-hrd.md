@@ -498,15 +498,41 @@ Begitu kandidat selesai, barisnya pindah ke chip **Perlu ditinjau**. Tekan
 
 ### Cara membaca jendela Tinjau hasil
 
-- **Tab di bagian atas:** **Prescreening**, lalu satu tab per tes, dengan nama
-  asli dan nama samarannya ("Tes CFIT Tes Kerja B"). Titik kuning di depan nama
-  tab = ada catatan yang perlu dibaca di tab itu.
-- *Kotak hijau* mengingatkan: skor DISC, PAPI, dan Belbin hanya bermakna untuk
-  orang itu sendiri — *jangan dibandingkan antar kandidat*. IQ CFIT
-  pengecualian: memang dibuat untuk dibandingkan.
+- **Bagian atas jendela** (tetap terlihat saat digulir): nama kandidat,
+  **Lowongan**, email, dan kapan tesnya **Selesai**. Di bawahnya keadaan
+  keputusan — "Menunggu keputusan HRD", atau "Diputuskan **Lanjut interview** ·
+  tanggal · nama". Di kanan: tombol **Kirim hasil ke user** dan ✕.
+- **Tab:** **Prescreening**, lalu satu tab per tes, dengan nama asli dan nama
+  samarannya ("Tes CFIT Tes Kerja B"). Lencana kuning **"1 catatan"** (atau
+  "perlu diperiksa") di sebelah nama tab = ada catatan yang perlu dibaca di tab
+  itu.
+- **Bilah tipis di bawah tab** menyebut tabel penilaian yang dipakai
+  ("Dihitung dengan norma … versi …") dan mengingatkan: skor DISC, PAPI, dan
+  Belbin hanya bermakna untuk orang itu sendiri — *jangan dibandingkan antar
+  kandidat*. IQ CFIT pengecualian: catatan "boleh dibandingkan antar kandidat"
+  ada di bawah angka IQ.
 - *Kotak kuning* **Perlu diperhatikan** berisi catatan perhitungan. Bacalah
   sebelum memutuskan.
-- **"Dihitung dengan norma … versi …"** menyebut tabel penilaian yang dipakai.
+- **Bagian yang terlipat** (tanda ▶) cukup ditekan untuk dibuka. Isinya tidak
+  hilang — hanya dilipat supaya halaman tidak terlalu panjang.
+
+Yang perlu diketahui per tes:
+
+- **PAPI** — tabel dua puluh faktor per area (bilah abu-abu: PAPI tidak punya
+  skor baik/buruk). Radar ada di balik **Tampilkan radar**. Di bawahnya rincian
+  per area; area pertama dan faktor pertamanya terbuka. **"Kalau skornya
+  rendah"** dan **"Kalau skornya tinggi"** keduanya terlipat: PAPI tidak punya
+  batas rendah/tinggi, jadi aplikasi tidak memilihkan salah satunya — baca
+  keduanya bersama skornya.
+- **CFIT** — IQ besar (ditulis "angka/90", 90 = ambang HRD), jumlah benar,
+  kategori beserta penjelasannya, lalu tabel per bagian (benar, salah, kosong,
+  persen).
+- **Kraepelin** — skala Kecepatan & Ketelitian 1–7, penjelasan kombinasinya,
+  dan grafik per bagian: abu tua = benar, merah muda = salah.
+- **DISC** — tiga grafik dengan nilai tertulis di setiap titik; kartu profil
+  tepat di bawah grafiknya.
+- **Belbin** — radar sembilan peran (garis lurus antar sumbu), tabel skor, dan
+  tiga peran terkuat.
 
 ![Tinjau hasil — tab Prescreening](panduan/gambar/09-tinjau-hasil.png)
 *Tab Prescreening: keputusan, sikap SoW, catatan.*
@@ -534,12 +560,17 @@ Di bagian bawah jendela, tulis alasan atau catatan, lalu pilih:
 Sebaiknya kirim hasil ke user peminta (bagian 7) **sebelum** menekan Lolos,
 selagi jendelanya terbuka.
 
+Bilah keputusan ini hanya ada kalau jendelanya dibuka dari tab **Psikotes**
+atau **Tes teknis**. Dari tab lain (Interview, Offering, …) hasilnya **hanya
+dibaca**: keputusan yang sudah diambil tertulis di bagian atas jendela, dan
+tombol keputusannya tidak ada.
+
 ---
 
 ## 7. Mengirim hasil ke user peminta
 
-1. Di jendela **Tinjau hasil**, buka bagian **Kirim hasil ke user departemen
-   pengguna**.
+1. Di jendela **Tinjau hasil**, tekan **Kirim hasil ke user** di kanan atas.
+   Jendela kecil **Kirim hasil ke user departemen pengguna** terbuka di atasnya.
 2. Centang user yang akan dikirimi, dan bagian yang boleh dibacanya
    (**Prescreening**, **Psikotes**). Centangnya terisi dari pengaturan Rincian
    lowongan.
@@ -554,6 +585,14 @@ hanya bagian yang diizinkan.
 
 ![Halaman yang dibaca user](panduan/gambar/10-halaman-user.png)
 *Halaman user: satu tab per bagian.*
+
+Halaman user berlogo **infarm.id Career**. Di bagian atas: nama kandidat,
+lowongan, tanggal tes selesai, dan tiga keterangan — **Untuk <nama user>**,
+**Rahasia — mohon tidak diteruskan**, dan **Tautan berlaku sampai <tanggal>**.
+Bilah tab tetap terlihat saat digulir. Kalau user mencetak halamannya (Ctrl+P),
+semua tes tercetak berurutan, bagian yang terlipat ikut tercetak terbuka, dan
+setiap halaman kertas memuat nama kandidat serta tulisan "Rahasia".
+*(Gambar contoh halaman user diperbarui menyusul.)*
 
 > **Perlu diingat — yang tidak pernah sampai ke user.** Formulir data diri,
 > catatan HRD, dan jawaban prescreening tidak ikut. Dari prescreening, user
