@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Kandidat</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Montserrat:wght@700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f5ffef;font-family:Geist,system-ui,sans-serif;color:#1a1a1a;font-size:14px}
+a{color:#00843b}a:hover{color:#007534}
+.h{font-family:Montserrat,system-ui,sans-serif}
+.btn{font:500 13px Geist,system-ui,sans-serif;border-radius:8px;padding:8px 14px;border:1px solid #d4d4d8;background:#fff;color:#1a1a1a;display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn-g{border-color:transparent;background:transparent;color:#3f3f46}
+.lbl{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:#6b4e3d}
+.meta{font-size:12px;color:#6b7280}
+.bd{font-size:11px;font-weight:600;border-radius:999px;padding:2px 8px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.bd-g{background:#e8f5e0;color:#00652d}
+.bd-a{background:#fef3c7;color:#92400e}
+.bd-n{background:#f4f4f5;color:#3f3f46}
+.card{background:#fff;border:1px solid #e4e4e7;border-radius:12px;box-shadow:0 1px 3px rgb(0 0 0 / .1)}
+.inp{font:400 13px Geist,system-ui,sans-serif;border:1px solid #d4d4d8;border-radius:8px;padding:7px 10px;background:#fff;color:#1a1a1a}
+.nav{font-size:13px;font-weight:500;color:#52525b;padding:6px 12px;border-radius:999px;white-space:nowrap;text-decoration:none}
+.nav-on{background:#e8f5e0;color:#00652d;font-weight:600}
+.act{padding:14px 16px;display:flex;flex-direction:column;gap:6px;text-decoration:none;color:#1a1a1a}
+.act:hover{border-color:#00843b}
+.big{font-family:Montserrat,system-ui,sans-serif;font-size:26px;font-weight:700;line-height:1.1}
+.th{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:#6b7280;background:#fafafa;text-align:left;padding:10px 14px;border-bottom:1px solid #e4e4e7;white-space:nowrap}
+.td{padding:11px 14px;border-bottom:1px solid #f4f4f5;font-size:13px;vertical-align:middle;font-variant-numeric:tabular-nums}
+.n{text-align:right}
+.z{color:#a1a1aa}
+.st{border:1px solid #e4e4e7;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.st-on{background:#f7fdf3;border-color:#c9e9c9}
+.bar{height:8px;border-radius:999px;background:#f4f4f5;overflow:hidden}
+.bar span{display:block;height:100%;background:#6b4e3d;border-radius:999px}
+.sb{height:14px;border-radius:4px;background:#f4f4f5;display:flex;overflow:hidden}
+.sb-h{background:#00843b;height:100%}
+.sb-k{background:#6b4e3d;height:100%}
+.sb-m{height:100%;background:repeating-linear-gradient(45deg,#00843b 0 4px,#6b4e3d 4px 8px)}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+.seg{display:inline-flex;border:1px solid #d4d4d8;border-radius:8px;overflow:hidden;background:#fff}
+.seg button{font:500 12px Geist,system-ui,sans-serif;padding:6px 12px;color:#52525b;border:0;border-right:1px solid #e4e4e7;background:#fff;cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button.on{background:#e8f5e0;color:#00652d;font-weight:600}
+.li{display:flex;flex-direction:column;gap:4px;padding:12px 16px;border-bottom:1px solid #f4f4f5;text-decoration:none;color:#1a1a1a}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #f5ffef;">
+<header style="background: #ffffff; border-bottom: 1px solid #e4e4e7;">
+<div style="max-width: 1600px; margin: 0 auto; padding: 0 24px; height: 56px; display: flex; align-items: center; gap: 20px;">
+<div style="display: flex; align-items: baseline; gap: 8px; flex-shrink: 0;"><span class="h" style="font-size: 20px; font-weight: 700; color: #00843b;">infarm</span><span class="lbl">Rekrutmen</span></div>
+<nav aria-label="Menu utama" style="display: flex; gap: 4px; overflow-x: auto; flex: 1 1 auto; min-width: 0;">
+<a class="nav nav-on" href="#" aria-current="page">Kandidat</a><a class="nav" href="#">Progress rekrutmen</a><a class="nav" href="#">Surat belum terkirim</a><a class="nav" href="#">Pengaturan lowongan</a><a class="nav" href="#">Template pesan</a><a class="nav" href="#">Psikotes</a>
+</nav>
+<span class="meta" style="font-variant-numeric: tabular-nums; white-space: nowrap;">Rab, 21 Okt 2026 · 15.26.51 WIB</span>
+<button class="btn btn-g" type="button">Admin Infarm · Administrator <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+</div>
+</header>
+
+<main style="max-width: 1600px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box;">
+
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between;">
+<div style="display: flex; flex-direction: column; gap: 4px;">
+<h1 class="h" style="margin: 0; font-size: 24px; font-weight: 700;">Kandidat</h1>
+<p class="meta" style="margin: 0; max-width: 75ch;">Yang perlu dikerjakan hari ini, berapa lama tiap tahap berjalan, dan daftar semua kandidat.</p>
+</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap;">
+<label class="meta" style="display: flex; align-items: center; gap: 6px;">Lowongan<select class="inp"><option>Semua lowongan dibuka</option></select></label>
+<label class="meta" style="display: flex; align-items: center; gap: 6px;">Periode<select class="inp"><option>30 hari terakhir</option><option selected="selected">90 hari terakhir</option><option>Tahun ini</option></select></label>
+</div>
+</div>
+
+<section class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 12px;" aria-labelledby="pt">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap;">
+<span id="pt" class="lbl">Perlu tindakan</span>
+<span class="meta">Setiap kotak membuka tab Progress rekrutmen dengan saringan yang sama. Angkanya sama dengan chip di sana.</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px;">
+<a class="card act" href="#" style="box-shadow: none; border-color: #fde68a; background: #fffbeb;"><span style="font-size: 13px; font-weight: 600;">Inbox belum disaring</span><span class="big">212</span><span class="bd bd-a" style="align-self: flex-start;">tertua 9 hari</span></a>
+<a class="card act" href="#" style="box-shadow: none;"><span style="font-size: 13px; font-weight: 600;">Prescreening menunggu jawaban WA</span><span class="big">0</span><span class="meta">diam lebih dari 3 hari: 0</span></a>
+<a class="card act" href="#" style="box-shadow: none;"><span style="font-size: 13px; font-weight: 600;">Psikotes perlu ditinjau</span><span class="big">0</span><span class="meta">1 kandidat belum membuka link</span></a>
+<a class="card act" href="#" style="box-shadow: none;"><span style="font-size: 13px; font-weight: 600;">Hasil interview menunggu keputusan</span><span class="big">1</span><span class="meta">sejak 2 hari</span></a>
+<a class="card act" href="#" style="box-shadow: none;"><span style="font-size: 13px; font-weight: 600;">Surat belum terkirim</span><span class="big">0</span><span class="meta">email gagal berangkat</span></a>
+<a class="card act" href="#" style="box-shadow: none; border-color: #fde68a; background: #fffbeb;"><span style="font-size: 13px; font-weight: 600;">Pengaturan belum lengkap</span><span class="big">1</span><span class="meta" style="color: #78350f;">lowongan tanpa template prescreening</span></a>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: stretch;">
+<section class="card" style="flex: 999 1 640px; min-width: 0; padding: 16px; display: flex; flex-direction: column; gap: 12px;" aria-labelledby="cr">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap;">
+<span id="cr" class="lbl">Posisi kandidat sekarang</span>
+<span class="meta">214 berjalan · angka = tab Progress rekrutmen</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px;">
+<div class="st st-on"><span class="meta">Inbox</span><span class="big" style="color: #00652d;">212</span><span class="meta">tertua 9 hari</span></div>
+<div class="st"><span class="meta">Lolos CV</span><span class="big z">0</span><span class="meta">—</span></div>
+<div class="st st-on"><span class="meta">Psikotes</span><span class="big" style="color: #00652d;">1</span><span class="meta">tertua 6 jam</span></div>
+<div class="st"><span class="meta">Tes teknis</span><span class="big z">0</span><span class="meta">—</span></div>
+<div class="st"><span class="meta">Interview</span><span class="big z">0</span><span class="meta">—</span></div>
+<div class="st st-on"><span class="meta">Hasil interview</span><span class="big" style="color: #00652d;">1</span><span class="meta">tertua 2 hari</span></div>
+<div class="st"><span class="meta">Offering</span><span class="big z">0</span><span class="meta">—</span></div>
+<div class="st"><span class="meta">Bergabung</span><span class="big z">0</span><span class="meta">dalam periode</span></div>
+</div>
+<p class="meta" style="margin: 0;">Baris bawah tiap kotak: kandidat yang paling lama menunggu di tahap itu sekarang.</p>
+</section>
+
+<section class="card" style="flex: 1 1 360px; min-width: 0; padding: 16px; display: flex; flex-direction: column; gap: 12px;" aria-labelledby="gg">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;">
+<span id="gg" class="lbl">Keluar dari proses</span>
+<span class="meta">tahap tempat gugur</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px; font-size: 13px;">
+<div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) 44px; gap: 10px; align-items: center;"><span>Inbox</span><div class="bar"><span style="width: 78%;"></span></div><span class="n" style="font-variant-numeric: tabular-nums;">142</span></div>
+<div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) 44px; gap: 10px; align-items: center;"><span>Lolos CV</span><div class="bar"><span style="width: 9%;"></span></div><span class="n" style="font-variant-numeric: tabular-nums;">16</span></div>
+<div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) 44px; gap: 10px; align-items: center;"><span>Psikotes</span><div class="bar"><span style="width: 4%;"></span></div><span class="n" style="font-variant-numeric: tabular-nums;">7</span></div>
+<div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) 44px; gap: 10px; align-items: center;"><span>Interview</span><div class="bar"><span style="width: 2%;"></span></div><span class="n" style="font-variant-numeric: tabular-nums;">3</span></div>
+</div>
+<div style="display: flex; gap: 14px; flex-wrap: wrap; border-top: 1px solid #f4f4f5; padding-top: 10px; font-size: 13px;">
+<span>Tidak lolos <b>168</b></span><span>Mengundurkan diri <b>0</b></span><span>Cadangan <b>0</b></span>
+</div>
+<p class="meta" style="margin: 0;">Penolakan sebelum 20 Okt 2026 tidak mencatat tahapnya dan dihitung sebagai "tahap tidak tercatat".</p>
+</section>
+</div>
+
+<section class="card" style="overflow: hidden;" aria-labelledby="wt">
+<div style="padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; border-bottom: 1px solid #e4e4e7;">
+<div style="display: flex; flex-direction: column; gap: 4px;">
+<span id="wt" class="lbl">Waktu per tahap</span>
+<span class="meta" style="max-width: 75ch;">Kandidat yang sudah keluar dari tahap dalam periode ini. Waktu HRD dalam jam kerja, waktu kandidat dalam jam kalender.</span>
+</div>
+<div class="seg" role="tablist" aria-label="Ukuran"><button class="on" type="button" role="tab" aria-selected="true">Median</button><button type="button" role="tab" aria-selected="false">P90</button></div>
+</div>
+<div style="padding: 10px 16px; display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: #3f3f46; border-bottom: 1px solid #f4f4f5;">
+<span><span class="sw" style="background: #00843b;"></span>Menunggu HRD</span>
+<span><span class="sw" style="background: #6b4e3d;"></span>Menunggu kandidat atau jadwal</span>
+<span><span class="sw" style="background: repeating-linear-gradient(45deg,#00843b 0 3px,#6b4e3d 3px 6px);"></span>Bercampur (jawaban WA tidak tercatat jamnya)</span>
+</div>
+<div style="overflow-x: auto;">
+<table style="width: 100%; border-collapse: collapse; min-width: 980px;">
+<thead><tr>
+<th class="th" style="width: 130px;">Tahap</th><th class="th">Median per bagian</th><th class="th n">HRD</th><th class="th n">Kandidat</th><th class="th n">Total</th><th class="th n">P90 total</th><th class="th n">n</th>
+</tr></thead>
+<tbody>
+<tr><td class="td">Inbox</td><td class="td"><div class="sb"><div class="sb-h" style="width: 53%;"></div></div></td><td class="td n">3,2 hari</td><td class="td n z">—</td><td class="td n">3,2 hari</td><td class="td n">9 hari</td><td class="td n">168</td></tr>
+<tr><td class="td">Lolos CV</td><td class="td"><div class="sb"><div class="sb-h" style="width: 4%;"></div><div class="sb-m" style="width: 35%;"></div></div></td><td class="td n">6 jam</td><td class="td n">2,1 hari*</td><td class="td n">2,4 hari</td><td class="td n">5 hari</td><td class="td n">24</td></tr>
+<tr style="background: #f7fdf3;"><td class="td" style="font-weight: 600;"><span style="display: inline-flex; gap: 6px; align-items: center;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>Psikotes</span></td><td class="td"><div class="sb"><div class="sb-h" style="width: 25%;"></div><div class="sb-k" style="width: 18%;"></div></div></td><td class="td n">1,5 hari</td><td class="td n">1,1 hari</td><td class="td n">2,6 hari</td><td class="td n">6 hari</td><td class="td n">9</td></tr>
+<tr style="background: #f7fdf3;"><td class="td" colspan="7" style="padding: 4px 14px 14px 36px;">
+<div style="display: grid; grid-template-columns: minmax(0, 1.4fr) 110px minmax(0, 1fr) 80px; gap: 6px 14px; align-items: center; font-size: 12px; max-width: 760px;">
+<span>Masuk tab → link terbit</span><span class="bd bd-g" style="justify-self: start;">HRD</span><div class="bar"><span style="width: 12%; background: #00843b;"></span></div><span class="n">4 jam</span>
+<span>Link terbit → mulai mengerjakan</span><span class="bd bd-n" style="justify-self: start;">kandidat</span><div class="bar"><span style="width: 62%;"></span></div><span class="n">22 jam</span>
+<span>Mulai → semua tes selesai</span><span class="bd bd-n" style="justify-self: start;">kandidat</span><div class="bar"><span style="width: 11%;"></span></div><span class="n">4 jam</span>
+<span>Selesai → hasil ditinjau</span><span class="bd bd-g" style="justify-self: start;">HRD</span><div class="bar"><span style="width: 88%; background: #00843b;"></span></div><span class="n">1,3 hari</span>
+</div>
+</td></tr>
+<tr><td class="td">Tes teknis</td><td class="td"><div class="sb"><div class="sb-h" style="width: 13%;"></div><div class="sb-k" style="width: 33%;"></div></div></td><td class="td n">0,8 hari</td><td class="td n">2,0 hari</td><td class="td n">2,8 hari</td><td class="td n">4 hari</td><td class="td n">3</td></tr>
+<tr><td class="td"><span style="display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap;">Interview <span class="bd bd-a">paling lama</span></span></td><td class="td"><div class="sb"><div class="sb-h" style="width: 33%;"></div><div class="sb-k" style="width: 58%;"></div></div></td><td class="td n">2,0 hari</td><td class="td n">3,5 hari</td><td class="td n" style="font-weight: 600;">5,5 hari</td><td class="td n">9 hari</td><td class="td n">3</td></tr>
+<tr><td class="td">Offering</td><td class="td"><span class="meta">Data belum cukup (minimal 5 kandidat)</span></td><td class="td n z">—</td><td class="td n z">—</td><td class="td n z">—</td><td class="td n z">—</td><td class="td n">0</td></tr>
+</tbody>
+</table>
+</div>
+<div style="padding: 12px 16px; background: #fafafa; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: center;">
+<div style="display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px;">
+<span>Lamaran masuk → bergabung: <span class="meta">belum ada yang bergabung</span></span>
+<span>Lowongan dibuka → bergabung pertama: <span class="meta">—</span></span>
+</div>
+<span class="meta">* bercampur. Pencatatan jam mulai 22 Okt 2026; sebelum itu perkiraan.</span>
+</div>
+</section>
+
+<section aria-labelledby="dk" style="display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start;">
+<div class="card" style="flex: 1 1 420px; min-width: 0; overflow: hidden;">
+<div style="padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid #e4e4e7;">
+<label style="position: relative; display: flex; align-items: center;">
+<span style="position: absolute; left: 10px; color: #a1a1aa; display: flex;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></span>
+<input class="inp" type="search" placeholder="Cari nama, posisi, atau email" aria-label="Cari kandidat" style="padding-left: 32px; width: 100%; box-sizing: border-box;">
+</label>
+<span id="dk" class="lbl">Daftar kandidat (3)</span>
+</div>
+<a class="li" href="#" style="background: #f7fdf3; box-shadow: inset 3px 0 0 #00843b;"><span style="font-weight: 600; font-size: 13px;">Sari Wulandari</span><span class="meta">Admin Marketplace · Psikotes</span><span class="bd bd-n" style="align-self: flex-start;">Belum dibuka</span></a>
+<a class="li" href="#"><span style="font-weight: 600; font-size: 13px;">Bagus Pratama</span><span class="meta">Admin Marketplace · Hasil interview</span><span class="bd bd-g" style="align-self: flex-start;">Menunggu keputusan</span></a>
+<a class="li" href="#" style="border-bottom: 0;"><span style="font-weight: 600; font-size: 13px;">Nanda Putri</span><span class="meta">Magang Agronomi · Inbox</span></a>
+</div>
+<div class="card" style="flex: 999 1 560px; min-width: 0; overflow: hidden;">
+<div style="padding: 16px; background: #fafafa; border-bottom: 1px solid #e4e4e7; display: flex; flex-direction: column; gap: 4px;">
+<div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;"><span class="h" style="font-size: 18px; font-weight: 700;">Sari Wulandari</span><span class="bd bd-n">Belum dibuka</span></div>
+<span style="font-size: 13px; color: #3f3f46;">Admin Marketplace</span>
+</div>
+<div style="padding: 16px; display: flex; flex-direction: column; gap: 10px;">
+<span class="lbl">Perjalanan kandidat</span>
+<div style="display: grid; grid-template-columns: 120px minmax(0, 1fr) 90px; gap: 8px 14px; font-size: 13px; align-items: center;">
+<span>Inbox</span><span class="meta">diterima 17 Okt 08.12 → Lolos CV 18 Okt 10.40</span><span class="n">1,1 hari</span>
+<span>Lolos CV</span><span class="meta">WA dibuka 18 Okt 11.02 → keputusan 20 Okt 09.15</span><span class="n">1,9 hari</span>
+<span style="font-weight: 600;">Psikotes</span><span class="meta">link terbit 21 Okt 09.10 · belum dibuka</span><span class="n" style="font-weight: 600;">6 jam</span>
+</div>
+<p class="meta" style="margin: 0;">Kemajuan tes per tes tetap tampil di bawah ini seperti sekarang.</p>
+</div>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2000}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
