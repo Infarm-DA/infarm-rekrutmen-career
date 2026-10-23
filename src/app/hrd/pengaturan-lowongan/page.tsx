@@ -1,5 +1,6 @@
 import { requireHrd } from '@/lib/guards';
 import { prisma } from '@/lib/prisma';
+import { KUERI_LOWONGAN_DIBUKA } from '@/lib/lowongan-pilihan';
 import { PageHeader } from '../_ui/StatTile';
 import SubTabHalaman from '../_ui/SubTabHalaman';
 import { IconLowongan, IconPerjanjian } from '../_ui/Icons';
@@ -38,7 +39,8 @@ export default async function PengaturanLowonganPage({
   // tes teknis, dan formulir data diri yang belum diarsipkan (SoW pustaka
   // tidak dihitung — ia tersembunyi dari tampilan utama).
   const [jumlahLowongan, jumlahDokumen] = await Promise.all([
-    prisma.position.count(),
+    // Angka tab = lowongan yang DIBUKA (M1); yang ditutup ada di balik "Tampilkan".
+    prisma.position.count({ where: KUERI_LOWONGAN_DIBUKA }),
     prisma.screeningForm.count({ where: { akarId: null, arsipPada: null } }),
   ]);
 

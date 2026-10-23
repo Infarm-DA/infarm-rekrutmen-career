@@ -13,6 +13,7 @@ import {
   type TahapMasuk,
 } from '@/lib/masuk-tahap';
 import { sebutanLowongan, tolakTesMati } from '@/lib/lowongan';
+import { opsiLowongan } from '@/lib/lowongan-pilihan';
 import {
   naskahUndanganTesEmail,
   PENANDA_LINK,
@@ -187,7 +188,9 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
 
   // Diurutkan menurut sebutannya, dan itu sudah mengelompok sendiri menurut
   // jenjang — nama lowongan diawali jenjangnya.
-  const daftarPosisi = [...lowongan].sort((a, b) =>
+  // Lowongan ditutup tidak ditawarkan (M1): pelamar baru tidak dimasukkan ke
+  // lowongan yang sudah ditutup. "Pakai lamaran ini" tidak memakai daftar ini.
+  const daftarPosisi = opsiLowongan(lowongan).sort((a, b) =>
     sebutanLowongan(a).localeCompare(sebutanLowongan(b), 'id-ID'),
   );
 
@@ -567,7 +570,6 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
             {daftarPosisi.map((l) => (
               <option key={l.id} value={l.id}>
                 {sebutanLowongan(l)}
-                {l.isActive ? '' : ' (ditutup)'}
               </option>
             ))}
           </select>

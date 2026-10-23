@@ -10,6 +10,7 @@ import { ScreeningError } from './screening-store';
 import { bukaRiwayat, denganRiwayat } from './riwayat-tahap';
 import { TRANSAKSI_RIWAYAT } from './riwayat-aturan';
 import { paketScreening, pisahPaket } from './screening-paket';
+import { KUERI_LOWONGAN_DIBUKA } from './lowongan-pilihan';
 import {
   buildScreeningLink,
   issueScreeningToken,
@@ -431,7 +432,8 @@ export async function catatAkses(id: string) {
  */
 export async function pilihanLowongan(): Promise<PilihanLowongan> {
   const baris = await prisma.position.findMany({
-    where: { isActive: true },
+    // Penyaring bersama lowongan ditutup (M1) — `lowongan-pilihan.ts`.
+    where: KUERI_LOWONGAN_DIBUKA,
     select: { jabatan: true, posisi: true },
   });
 

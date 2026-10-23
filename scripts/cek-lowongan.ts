@@ -17,6 +17,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { periksaNamaDepartemen, slugDepartemen } from '../src/lib/departemen';
+import { KUERI_LOWONGAN_DIBUKA, lowonganDitutup, opsiLowongan, pisahLowongan } from '../src/lib/lowongan-pilihan';
 import {
   bentrokTautan,
   kunciEmail,
@@ -450,6 +451,62 @@ console.log('\nGabungkan lowongan — user peminta, tautan hasil, template (temu
   );
   sama('template: tujuan sudah punya → asal dibuang; belum punya → dipindah', tpl.map((l) => l.jenis), ['BUANG', 'PINDAH']);
   sama('kunciEmail', kunciEmail('  A@B.C '), 'a@b.c');
+}
+
+// ------------------------------------------------------------
+// Lowongan DITUTUP tidak ditawarkan sebagai pilihan (M1, 23 Oktober 2026).
+// ------------------------------------------------------------
+console.log('\nLowongan ditutup disembunyikan dari daftar pilihan (M1)');
+{
+  const kini = wib('2026-10-23', 10);
+  const l = (id: string, aktif: boolean, closeAt: Date | null = null) => ({
+    id,
+    status: statusLowongan({ aktif, openAt: null, closeAt }, kini),
+  });
+  const daftar = [l('buka', true), l('tutup', false), l('lewat', true, tgl('2026-10-01'))];
+
+  sama('ditutup = saklar dimatikan', daftar.map((x) => lowonganDitutup(x)), [false, true, false]);
+  sama('opsi: yang ditutup dibuang, "lewat tanggal" TETAP ditawarkan', opsiLowongan(daftar).map((x) => x.id), ['buka', 'lewat']);
+  sama('opsi: yang ditutup tapi sedang terpasang tetap muncul', opsiLowongan(daftar, ['tutup']).map((x) => x.id), ['buka', 'tutup', 'lewat']);
+  sama('opsi: null/kosong di "tetap" tidak membuka apa pun', opsiLowongan(daftar, [null, undefined, '']).map((x) => x.id), ['buka', 'lewat']);
+  sama('pisah: dibuka / ditutup', ((p) => [p.dibuka.map((x) => x.id), p.ditutup.map((x) => x.id)])(pisahLowongan(daftar)), [['buka', 'lewat'], ['tutup']]);
+  // KUERI_LOWONGAN_DIBUKA = { isActive: true } hanya setara selama DITUTUP
+  // ditentukan saklar saja, berapa pun tanggalnya.
+  sama(
+    'KUERI_LOWONGAN_DIBUKA setara statusLowongan() !== DITUTUP untuk semua tanggal',
+    [true, false].every((aktif) =>
+      [null, tgl('2020-01-01'), tgl('2099-01-01')].every((d) =>
+        (statusLowongan({ aktif, openAt: d, closeAt: d }, kini) !== 'DITUTUP') ===
+        (aktif === KUERI_LOWONGAN_DIBUKA.isActive),
+      ),
+    ),
+    true,
+  );
+
+  // Setiap tempat yang menawarkan PILIHAN lowongan wajib memakai penyaring
+  // bersama — bukan saringan sendiri yang suatu hari menyimpang.
+  const AKAR = join(__dirname, '..');
+  const pemilih: [string, RegExp][] = [
+    ['src/app/hrd/lowongan/LowonganManager.tsx', /pisahLowongan\(/],
+    ['src/app/hrd/lowongan/LowonganManager.tsx', /daftarLain=\{opsiLowongan\(/],
+    ['src/app/hrd/lamaran/LamaranList.tsx', /opsiLowongan\(lowonganTerurut, \[posisiDipilih\]\)/],
+    ['src/app/hrd/lamaran/LamaranList.tsx', /lowongan=\{opsiLowongan\(\s*lowonganTerurut,/],
+    ['src/app/hrd/lamaran/SuntingLamaran.tsx', /opsiLowongan\(lowongan, \[lamaran\.positionId\]\)/],
+    ['src/app/hrd/lamaran/TambahManual.tsx', /opsiLowongan\(lowongan\)/],
+    ['src/app/hrd/template-pesan/page.tsx', /opsiLowongan\(berstatus/],
+    ['src/lib/screening-link.ts', /where: KUERI_LOWONGAN_DIBUKA/],
+    ['src/app/hrd/pengaturan-lowongan/page.tsx', /count\(\{ where: KUERI_LOWONGAN_DIBUKA \}\)/],
+  ];
+  const tidakMemakai = pemilih.filter(([f, pola]) => !pola.test(readFileSync(join(AKAR, f), 'utf8'))).map(([f, p]) => `${f} ${p}`);
+  sama(`${pemilih.length} pemilih memakai penyaring bersama`, tidakMemakai, []);
+
+  // Pemilih lama yang menyusun sendiri: "(ditutup)" dari isActive di daftar
+  // yang tidak disaring. Kalau baris ini gagal, ada pemilih yang kembali
+  // menawarkan lowongan ditutup.
+  const pemilihMentah = ['src/app/hrd/lamaran/TambahManual.tsx', 'src/app/hrd/lamaran/SuntingLamaran.tsx'].filter((f) =>
+    /\[\.\.\.lowongan\]\.sort/.test(readFileSync(join(AKAR, f), 'utf8')),
+  );
+  sama('tidak ada pemilih yang mengurutkan daftar lowongan mentah', pemilihMentah, []);
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
