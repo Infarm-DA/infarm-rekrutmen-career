@@ -16,6 +16,9 @@ tipe kolom, maupun UPDATE/DELETE data; semua perintahnya `IF NOT EXISTS` /
 idempoten. Tabel lama (`profile_rules`, `profile_references`,
 `dimension_references`) tidak disentuh.
 
+> **SELESAI — dipasang 23 Oktober 2026 (siang, bukan malam seperti rencana
+> awal), commit `9e88bd5`.** Catatannya di "Catatan pemasangan" di akhir berkas.
+
 **Aturan:** setiap langkah bertanda ⛔ MENULIS ke produksi. Berhenti di sana,
 laporkan hasil langkah sebelumnya, dan **jalankan hanya setelah kata
 "jalankan" untuk langkah itu**. Langkah tanpa ⛔ hanya membaca.
@@ -287,3 +290,24 @@ lewat `PGPASSWORD` (jangan diketik di baris perintah).
   versi baru (layar atau `import:tafsir … --produksi`), bukan dihapus.
 - Sesudah ini, **setiap skrip yang menulis ke produksi wajib `--produksi`**,
   dan `reset:*` tidak bisa ke produksi sama sekali.
+
+## Catatan pemasangan — 23 Oktober 2026, SELESAI
+
+Dipasang siang hari (rencana awal malam). Commit terbit: **`9e88bd5`**
+(`06149ca..9e88bd5`). Jam WIB.
+
+| Langkah | Jam | Hasil |
+|---|---|---|
+| A | ±11.05 | typecheck bersih · 21 `cek:*` & 6 `verify:*` lolos · `build` sukses |
+| B | ±11.13 | 1 migrasi belum terpasang (`20261101090000_tafsir_berversi`), tanpa drift; checksum: 41 cocok LF · 5 cocok CRLF · 1 dipasang manual (Agustus) · 0 berbeda |
+| B2 | 11.15.47 | ketujuh tabel cocok; `C:/Users/LENOVO/cadangan-infarm/cadangan-sebelum-tafsir-20261023T041547Z.dump` (64.837 byte); jumlah baris diperiksa ulang sebelum C — tidak berubah |
+| C ⛔ | 11.18.51 | `db:deploy` menerapkan migrasi; `cek:rls` BERES |
+| D | ±11.19 | kelima tes SAMA dengan berkas repo, tanpa masalah |
+| E ⛔ | 11.20.33 | lima versi 1 (aktif, `BERKAS_REPO`); `test_results` versi kosong 11/11, `hasil_terkirim` 3/3 |
+| pra-F | 11.21 | sesi psikotes berjalan / aktif 30 menit terakhir: 0 |
+| F ⛔ | 11.23.00 | push `9e88bd5`; Vercel Production Ready |
+| G | ±12.20 | `periksa:norma` SAMA (4 norma) · `cek:konsistensi` BERES · importer tanpa `--produksi` ditolak (exit 2) · butir layar 1–6 diperiksa HRD: sesuai |
+
+Nama folder migrasi bertanggal 1 November dipertahankan dengan sengaja (aturan
+"migrasi baru berurut sesudah `20261031120000`"); migrasi berikutnya dinamai
+sesudah `20261101090000`.
