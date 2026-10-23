@@ -7,13 +7,13 @@ import {
   attemptStatusLabel,
   formatDateTime,
   resultStatusLabel,
-  scoreSetLabel,
   signedNumber,
 } from '@/lib/labels';
 import type { CalculationStep } from '@/lib/scoring/types';
 import { TestType, UserRole } from '@prisma/client';
 import ReviewActions from './ReviewActions';
 import { ProfilHasil } from '../../_ui/ProfilHasil';
+import { BagianJawabanHasil } from '../../_ui/jawaban/BagianJawabanHasil';
 import { sebutanTesHrd } from '@/lib/nama-tes';
 import { Lencana } from '../../_ui/Lencana';
 import { sebutanVersi } from '@/lib/norma';
@@ -22,7 +22,6 @@ import { pilihTafsirHasil, type IsiTafsir } from '@/lib/tafsir';
 import { hitungKering } from '@/lib/scoring/run';
 import { bacaDeskripsiKepribadian } from '../../_ui/ProfilHasil';
 import { salinanUntukHasil } from '@/lib/hasil-beku';
-import { bacaJawaban as bacaJawabanCfit } from '@/lib/scoring/cfit';
 
 export const dynamic = 'force-dynamic';
 
@@ -84,11 +83,8 @@ export default async function ResultDetailPage({
   const summary = (result.summary as Record<string, unknown> | null) ?? null;
   const status = resultStatusLabel[result.status];
 
-  const isBelbin = attempt.testDefinition.type === TestType.BELBIN;
-  const isPapi = attempt.testDefinition.type === TestType.PAPI_KOSTICK;
   /// Hanya DISC yang punya tabel tally + skor standar per line.
   const isDisc = attempt.testDefinition.type === TestType.DISC;
-  const isCfit = attempt.testDefinition.type === TestType.CFIT;
 
   // Skor dipetakan ke bentuk tabel: baris = dimensi, kolom = line.
   const scoreAt = (dimension: string, scoreSet: string) =>
@@ -444,278 +440,15 @@ export default async function ResultDetailPage({
           </Section>
           )}
 
-          <Section
-            title={
-              isBelbin
-                ? 'Pembagian poin tiap soal'
-                : isPapi
-                  ? 'Pilihan tiap soal'
-                  : isCfit
-                    ? 'Jawaban tiap soal beserta gambarnya'
-                    : 'Kontribusi tiap blok'
-            }
-            subtitle={
-              isBelbin
-                ? 'Poin yang diberikan kandidat, dan peran mana yang bertambah.'
-                : isPapi
-                  ? 'Pernyataan yang dipilih kandidat, dan faktor mana yang bertambah satu poin.'
-                  : isCfit
-                    ? 'Soal mana yang salah, beserta kuncinya. Tekan gambarnya untuk membukanya.'
-                    : 'Apa yang dipilih kandidat di tiap blok, dan menambah nilai ke dimensi mana.'
-            }
-            collapsed
-          >
-            <div className="overflow-x-auto">
-              {isCfit ? (
-                /**
-                 * Gambarnya ikut ditampilkan, dan itu bukan hiasan: tanpa gambar,
-                 * satu-satunya yang bisa dibaca HRD adalah "soal 23 dijawab c" —
-                 * dan itu tidak bisa ditelusuri siapa pun. Hasil yang tidak bisa
-                 * diperiksa hanya bisa dipercaya atau tidak dipercaya.
-                 *
-                 * Sumbernya route ber-otentikasi HRD, bukan public/ — kunci CFIT
-                 * dulu tertulis pada nama berkasnya, dan berkasnya terbit ke
-                 * internet.
-                 */
-                <table className="w-full text-isi">
-                  <thead className="border-b border-zinc-200 text-left text-label font-semibold uppercase tracking-kolom text-tinta-redup">
-                    <tr>
-                      <th className="py-2 pr-3">Soal</th>
-                      <th className="py-2 pr-3">Gambar</th>
-                      <th className="py-2 pr-3">Dijawab</th>
-                      <th className="py-2 pr-3">Kunci</th>
-                      <th className="py-2 text-right">Nilai</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {attempt.responses.map((r) => {
-                      /**
-                       * Dua bentuk jawaban, dan keduanya harus terbaca: satu
-                       * huruf (sebelum 2 September 2026) dan daftar huruf.
-                       */
-                      const isi = (r.answer as { pilihan?: string | string[] | null })?.pilihan;
-                      const pilihan =
-                        isi === null || isi === undefined ? [] : Array.isArray(isi) ? isi : [isi];
-                      const kunci = r.testItem.options
-                        .filter((o) => o.weight > 0)
-                        .map((o) => o.optionKey);
-                      /**
-                       * SAMA PERSIS dengan kuncinya — sama seperti `scoreCfit()`.
-                       * Soal berkunci dua yang dijawab satu huruf dihitung salah
-                       * (aturan HRD, 2 September 2026).
-                       *
-                       * Aturannya memang ditulis dua kali: di engine dan di sini.
-                       * Kalau keduanya menyimpang, tabel ini menampilkan +1 untuk
-                       * soal yang engine hitung 0 — dan yang membacanya tidak
-                       * punya cara tahu mana yang benar. Ubah keduanya bersamaan.
-                       */
-                      const benar =
-                        pilihan.length > 0 &&
-                        pilihan.length === kunci.length &&
-                        pilihan.every((h) => kunci.includes(h));
-                      const bagian = (r.testItem.payload as { bagian?: number } | null)?.bagian;
-                      return (
-                        <tr
-                          key={r.id}
-                          className="border-b border-zinc-100 align-middle last:border-0"
-                        >
-                          <td className="py-2 pr-3 tabular-nums text-tinta-redup">
-                            {r.itemNumber}
-                            {bagian && (
-                              <span className="ml-1 text-label text-tinta-redup">b{bagian}</span>
-                            )}
-                          </td>
-                          <td className="py-2 pr-3">
-                            <a
-                              href={`/api/hrd/cfit/gambar/${r.itemNumber}`}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={`/api/hrd/cfit/gambar/${r.itemNumber}`}
-                                alt={`Soal ${r.itemNumber}`}
-                                className="h-12 w-auto max-w-[220px] rounded-lg border border-zinc-200 object-contain"
-                                loading="lazy"
-                              />
-                            </a>
-                          </td>
-                          <td className="py-2 pr-3 font-mono">
-                            {pilihan.length > 0 ? (
-                              <>
-                                {pilihan.map((h) => h.toLowerCase()).join(' + ')}
-                                {/* Jawaban yang kurang dari yang diminta ditandai
-                                    di barisnya sendiri: tanpa itu, "b" pada soal
-                                    berkunci dua terbaca seperti jawaban yang
-                                    salah pilih, padahal ia jawaban yang belum
-                                    selesai. */}
-                                {kunci.length > 1 && pilihan.length < kunci.length && (
-                                  <span className="ml-1 text-label font-sans text-amber-700">
-                                    ({pilihan.length} dari {kunci.length})
-                                  </span>
-                                )}
-                              </>
-                            ) : (
-                              <span className="text-zinc-400">— kosong —</span>
-                            )}
-                          </td>
-                          <td className="py-2 pr-3 font-mono text-tinta-redup">
-                            {kunci.length === 0
-                              ? '—'
-                              : kunci.map((k) => k.toLowerCase()).join(' + ')}
-                          </td>
-                          <td className="py-2 text-right">
-                            {pilihan.length === 0 ? (
-                              <span className="text-zinc-400">—</span>
-                            ) : benar ? (
-                              <span className="rounded-full bg-brand-100 px-2 py-0.5 text-label font-semibold text-brand-800">
-                                +1
-                              </span>
-                            ) : (
-                              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-label font-semibold text-rose-700">
-                                0
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              ) : isPapi ? (
-                <table className="w-full text-isi">
-                  <thead className="border-b border-zinc-200 text-left text-label font-semibold uppercase tracking-kolom text-tinta-redup">
-                    <tr>
-                      <th className="py-2 pr-3">Soal</th>
-                      <th className="py-2 pr-3">Pernyataan yang dipilih</th>
-                      <th className="py-2 pr-3">Faktor</th>
-                      <th className="py-2 text-right">Nilai</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {attempt.responses.map((r) => {
-                      const choice = (r.answer as { choice?: string | null })?.choice ?? null;
-                      const option = r.testItem.options.find((o) => o.optionKey === choice);
-                      return (
-                        <tr key={r.id} className="border-b border-zinc-100 align-top last:border-0">
-                          <td className="py-2 pr-3 tabular-nums text-tinta-redup">{r.itemNumber}</td>
-                          <td className="py-2 pr-3">
-                            {option ? (
-                              <>
-                                <span className="font-mono text-meta text-tinta-redup">
-                                  {option.optionKey}
-                                </span>{' '}
-                                {option.statement}
-                              </>
-                            ) : (
-                              <span className="text-zinc-400">— tidak dipilih —</span>
-                            )}
-                          </td>
-                          <td className="py-2 pr-3 font-mono text-meta text-tinta-redup">
-                            {option?.dimension ?? '—'}
-                          </td>
-                          <td className="py-2 text-right font-medium tabular-nums">
-                            {option ? '+1' : '—'}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              ) : isBelbin ? (
-                <table className="w-full text-isi">
-                  <thead className="border-b border-zinc-200 text-left text-label font-semibold uppercase tracking-kolom text-tinta-redup">
-                    <tr>
-                      <th className="py-2 pr-3">Soal</th>
-                      <th className="py-2 pr-3">Pernyataan yang diberi poin</th>
-                      <th className="py-2 pr-3">Peran</th>
-                      <th className="py-2 text-right">Poin</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {attempt.responses.map((r) => {
-                      const allocations =
-                        (r.answer as { allocations?: Record<string, number> })?.allocations ?? {};
-                      const rows = Object.entries(allocations)
-                        .filter(([, v]) => v > 0)
-                        .map(([key, points]) => ({
-                          points,
-                          option: r.testItem.options.find((o) => o.optionKey === key),
-                        }));
-                      const total = rows.reduce((a, b) => a + b.points, 0);
-
-                      if (rows.length === 0) {
-                        return (
-                          <tr key={r.id} className="border-b border-zinc-100 last:border-0">
-                            <td className="py-2 pr-3 tabular-nums text-tinta-redup">{r.itemNumber}</td>
-                            <td colSpan={3} className="py-2 text-zinc-400">
-                              — tidak ada poin diberikan —
-                            </td>
-                          </tr>
-                        );
-                      }
-
-                      return rows.map((row, i) => (
-                        <tr
-                          key={`${r.id}-${row.option?.optionKey ?? i}`}
-                          className={`align-top ${
-                            i === rows.length - 1 ? 'border-b border-zinc-100' : ''
-                          }`}
-                        >
-                          <td className="py-2 pr-3 tabular-nums text-tinta-redup">
-                            {i === 0 && (
-                              <>
-                                {r.itemNumber}
-                                {total !== 10 && (
-                                  <span
-                                    className="ml-1 rounded-lg bg-amber-100 px-1 text-label text-amber-800"
-                                    title={`Total soal ini ${total} poin, seharusnya 10`}
-                                  >
-                                    {total}
-                                  </span>
-                                )}
-                              </>
-                            )}
-                          </td>
-                          <td className="py-2 pr-3">{row.option?.statement ?? '—'}</td>
-                          <td className="py-2 pr-3 font-mono text-meta text-tinta-redup">
-                            {row.option?.dimension ?? '—'}
-                          </td>
-                          <td className="py-2 text-right font-medium tabular-nums">{row.points}</td>
-                        </tr>
-                      ));
-                    })}
-                  </tbody>
-                </table>
-              ) : (
-                <table className="w-full text-isi">
-                  <thead className="border-b border-zinc-200 text-left text-label font-semibold uppercase tracking-kolom text-tinta-redup">
-                    <tr>
-                      <th className="py-2 pr-3">Blok</th>
-                      <th className="py-2 pr-3">Dipilih “Paling”</th>
-                      <th className="py-2 pr-3 text-center">Nilai</th>
-                      <th className="py-2 pr-3">Dipilih “Kurang”</th>
-                      <th className="py-2 text-center">Nilai</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {attempt.responses.map((r) => {
-                      const answer = r.answer as { most?: string | null; least?: string | null };
-                      const most = r.testItem.options.find((o) => o.optionKey === answer.most);
-                      const least = r.testItem.options.find((o) => o.optionKey === answer.least);
-
-                      return (
-                        <tr key={r.id} className="border-b border-zinc-100 align-top last:border-0">
-                          <td className="py-2 pr-3 tabular-nums text-tinta-redup">{r.itemNumber}</td>
-                          <Pick option={most} scoreSet="GRAPH_I" />
-                          <Pick option={least} scoreSet="GRAPH_II" />
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              )}
-            </div>
+          {/* Jawaban per soal (M4): SATU komponen dengan jendela Tinjau hasil. Menggantikan
+              tabel kontribusi per soal dan salinan aturan benar/salah CFIT yang dulu di sini. */}
+          <Section title="Jawaban kandidat" subtitle="Soal dan jawaban mentah, dengan status tiap soal dari fungsi skor aplikasi.">
+            <BagianJawabanHasil
+              resultId={result.id}
+              summary={summary}
+              versiNorma={sebutanVersi(result.normTable, sebutTafsir(result.tafsirVersiId))}
+              kraepelinKotak={attempt.testDefinition.scoringMethod === "KRAEPELIN_GRID_ACCURACY"}
+            />
           </Section>
 
           <Section
@@ -759,159 +492,7 @@ export default async function ResultDetailPage({
         </>
       )}
 
-      {/* ---------- C · JAWABAN ASLI ---------- */}
-      <Section
-        title="Jawaban asli kandidat"
-        subtitle={`${attempt.responses.length} ${isDisc ? 'blok' : 'soal'} tersimpan, urut sesuai nomor soal.`}
-        collapsed
-      >
-        <div className="overflow-x-auto">
-          <table className="w-full text-isi">
-            <thead className="border-b border-zinc-200 text-left text-label font-semibold uppercase tracking-kolom text-tinta-redup">
-              <tr>
-                <th className="py-2 pr-3">{isDisc ? 'Blok' : 'Soal'}</th>
-                {isBelbin && (
-                  <th className="py-2 pr-3" colSpan={2}>
-                    Poin yang tersimpan
-                  </th>
-                )}
-                {(isPapi || isCfit) && (
-                  <th className="py-2 pr-3" colSpan={2}>
-                    Pilihan yang tersimpan
-                  </th>
-                )}
-                {isDisc && (
-                  <>
-                    <th className="py-2 pr-3">Paling</th>
-                    <th className="py-2 pr-3">Kurang</th>
-                  </>
-                )}
-                <th className="py-2">Waktu jawab</th>
-              </tr>
-            </thead>
-            <tbody>
-              {attempt.responses.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="py-6 text-center text-tinta-redup">
-                    Tidak ada jawaban tersimpan.
-                  </td>
-                </tr>
-              )}
-              {isBelbin &&
-                attempt.responses.map((r) => {
-                  const allocations =
-                    (r.answer as { allocations?: Record<string, number> })?.allocations ?? {};
-                  const entries = Object.entries(allocations).filter(([, v]) => v > 0);
-                  return (
-                    <tr key={r.id} className="border-b border-zinc-100 align-top last:border-0">
-                      <td className="py-2 pr-3 tabular-nums text-tinta-redup">{r.itemNumber}</td>
-                      <td className="py-2 pr-3 font-mono text-meta" colSpan={2}>
-                        {entries.length === 0 ? (
-                          <span className="text-zinc-400">— kosong —</span>
-                        ) : (
-                          entries.map(([k, v]) => `${k}=${v}`).join('  ')
-                        )}
-                      </td>
-                      <td className="py-2 text-meta text-tinta-redup">
-                        {formatDateTime(r.answeredAt, true)}
-                        {r.isLate && (
-                          <span className="ml-2 rounded-full bg-rose-100 px-2 py-0.5 text-label font-semibold text-rose-700">
-                            setelah waktu habis
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              {isCfit &&
-                attempt.responses.map((r) => {
-                  // Dua bentuk tersimpan: "B" (sebelum 2 Sep 2026) dan ["B","E"] (bagian
-                  // berkunci ganda). Pembacanya SAMA dengan engine penilaian.
-                  const jawaban = bacaJawabanCfit(r.answer);
-                  return (
-                    <tr key={r.id} className="border-b border-zinc-100 align-top last:border-0">
-                      <td className="py-2 pr-3 tabular-nums text-tinta-redup">{r.itemNumber}</td>
-                      <td className="py-2 pr-3 font-mono" colSpan={2}>
-                        {jawaban === null ? (
-                          <span className="text-zinc-400">(tidak terbaca)</span>
-                        ) : jawaban.pilihan.length > 0 ? (
-                          jawaban.pilihan.map((h) => h.toLowerCase()).join(' + ')
-                        ) : (
-                          <span className="text-zinc-400">— tidak dipilih —</span>
-                        )}
-                      </td>
-                      <td className="py-2 text-meta text-tinta-redup">
-                        {formatDateTime(r.answeredAt, true)}
-                        {r.isLate && (
-                          <span className="ml-2 rounded-full bg-rose-100 px-2 py-0.5 text-label font-semibold text-rose-700">
-                            setelah waktu habis
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              {isPapi &&
-                attempt.responses.map((r) => {
-                  const choice = (r.answer as { choice?: string | null })?.choice ?? null;
-                  const option = r.testItem.options.find((o) => o.optionKey === choice);
-                  return (
-                    <tr key={r.id} className="border-b border-zinc-100 align-top last:border-0">
-                      <td className="py-2 pr-3 tabular-nums text-tinta-redup">{r.itemNumber}</td>
-                      <td className="py-2 pr-3" colSpan={2}>
-                        {choice ? (
-                          <>
-                            <span className="font-mono text-meta text-tinta-redup">{choice}</span>{' '}
-                            {option?.statement ?? '—'}
-                          </>
-                        ) : (
-                          <span className="text-zinc-400">— tidak dipilih —</span>
-                        )}
-                      </td>
-                      <td className="py-2 text-meta text-tinta-redup">
-                        {formatDateTime(r.answeredAt, true)}
-                        {r.isLate && (
-                          <span className="ml-2 rounded-full bg-rose-100 px-2 py-0.5 text-label font-semibold text-rose-700">
-                            setelah waktu habis
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              {isDisc &&
-                attempt.responses.map((r) => {
-                const answer = r.answer as { most?: string | null; least?: string | null };
-                const text = (key?: string | null) => {
-                  if (!key) return <span className="text-zinc-400">— tidak dipilih —</span>;
-                  const opt = r.testItem.options.find((o) => o.optionKey === key);
-                  return (
-                    <>
-                      <span className="font-mono text-meta text-tinta-redup">{key}</span>{' '}
-                      {opt?.statement ?? '—'}
-                    </>
-                  );
-                };
-                return (
-                  <tr key={r.id} className="border-b border-zinc-100 last:border-0">
-                    <td className="py-2 pr-3 tabular-nums text-tinta-redup">{r.itemNumber}</td>
-                    <td className="py-2 pr-3">{text(answer.most)}</td>
-                    <td className="py-2 pr-3">{text(answer.least)}</td>
-                    <td className="py-2 text-meta text-tinta-redup">
-                      {formatDateTime(r.answeredAt, true)}
-                      {r.isLate && (
-                        <span className="ml-2 rounded-full bg-rose-100 px-2 py-0.5 text-label font-semibold text-rose-700">
-                          setelah waktu habis
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </Section>
+      {/* ---------- C · JAWABAN ASLI: pindah ke "Jawaban kandidat" di atas (M4) ---------- */}
 
       {/* ---------- RIWAYAT REVIEW ---------- */}
       <Section
@@ -975,46 +556,5 @@ function Section({
       </summary>
       <div className="border-t border-zinc-100 px-5 py-4">{children}</div>
     </details>
-  );
-}
-
-/** Dua sel: pernyataan yang dipilih + nilai kontribusinya. */
-function Pick({
-  option,
-  scoreSet,
-}: {
-  option?: { statement: string; dimension: string; scoreSets: string[] } | undefined;
-  scoreSet: string;
-}) {
-  if (!option) {
-    return (
-      <>
-        <td className="py-2 pr-3 text-zinc-400">— tidak dipilih —</td>
-        <td className="py-2 pr-3 text-center text-zinc-400">—</td>
-      </>
-    );
-  }
-
-  const scores = option.scoreSets.length === 0 || option.scoreSets.includes(scoreSet);
-
-  return (
-    <>
-      <td className="py-2 pr-3">
-        {option.statement}{' '}
-        <span className="font-mono text-meta text-tinta-redup">({option.dimension})</span>
-      </td>
-      <td className="py-2 pr-3 text-center">
-        {scores ? (
-          <span className="font-medium tabular-nums">+1</span>
-        ) : (
-          <span
-            className="text-zinc-400"
-            title={`Pernyataan ini bertanda * pada ${scoreSetLabel[scoreSet]} — tidak menghasilkan nilai.`}
-          >
-            *
-          </span>
-        )}
-      </td>
-    </>
   );
 }

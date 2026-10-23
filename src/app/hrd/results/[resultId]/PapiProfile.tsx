@@ -125,6 +125,7 @@ export function PapiProfile({
   soalDijawab,
   soalTotal,
   semuaTerbuka = false,
+  onPilihFaktor,
 }: {
   factors: PapiFactor[];
   groups: PapiGroup[];
@@ -136,6 +137,12 @@ export function PapiProfile({
    * terlipat (batasnya tidak ada, sama seperti di layar HRD).
    */
   semuaTerbuka?: boolean;
+  /**
+   * Tampilan Jawaban (M4): nama faktor jadi tombol yang membuka Jawaban
+   * tersaring ke soal penyumbang faktor itu. Hanya diisi di layar HRD; `/u`
+   * tidak pernah mengisinya, jadi di sana tabelnya tetap tulisan biasa.
+   */
+  onPilihFaktor?: (kode: string) => void;
 }) {
   const maksimal = factors[0]?.maksimal ?? 9;
   const area = susunArea(factors, groups);
@@ -174,7 +181,18 @@ export function PapiProfile({
                         className="grid grid-cols-[28px_minmax(0,1fr)_minmax(60px,1.3fr)_32px] items-center gap-3 py-1.5 text-isi"
                       >
                         <Kode>{f.dimension}</Kode>
-                        <span className="text-zinc-700">{f.name}</span>
+                        {onPilihFaktor ? (
+                          <button
+                            type="button"
+                            onClick={() => onPilihFaktor(f.dimension)}
+                            title={`Lihat soal yang menyumbang poin ke ${f.name}`}
+                            className="text-left text-zinc-700 underline decoration-zinc-300 underline-offset-2 hover:text-brand-750 hover:decoration-brand-600"
+                          >
+                            {f.name}
+                          </button>
+                        ) : (
+                          <span className="text-zinc-700">{f.name}</span>
+                        )}
                         <Bilah f={f} />
                         <span className="text-right font-semibold tabular-nums text-tinta">{f.score}</span>
                       </div>

@@ -49,7 +49,16 @@ export const DISC_TANPA_PROFIL_USER = 'Pola jawaban ini belum punya profil — p
 /** Pengantar deskripsi kepribadian DISC di halaman user (keputusan HRD 22 Oktober 2026). */
 export const PENGANTAR_DESKRIPSI_DISC_USER = 'Gambaran umum gaya kerja, bukan diagnosis; konfirmasi lewat interview.';
 
-export function ProfilHasil({ tes, untukUser = false }: { tes: TestUntukProfil; untukUser?: boolean }) {
+export function ProfilHasil({
+  tes,
+  untukUser = false,
+  onPilihFaktorPapi,
+}: {
+  tes: TestUntukProfil;
+  untukUser?: boolean;
+  /** Layar HRD saja (M4): klik faktor PAPI → tampilan Jawaban tersaring. */
+  onPilihFaktorPapi?: (kode: string) => void;
+}) {
   if (typeof tes.summary !== 'object' || tes.summary === null) return null;
   const summary = tes.summary as Record<string, unknown>;
 
@@ -78,6 +87,7 @@ export function ProfilHasil({ tes, untukUser = false }: { tes: TestUntukProfil; 
         soalDijawab={Number(summary.soalDijawab ?? 0)}
         soalTotal={Number(summary.soalTotal ?? 0)}
         semuaTerbuka={untukUser}
+        onPilihFaktor={untukUser ? undefined : onPilihFaktorPapi}
       />
     );
   }
