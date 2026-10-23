@@ -8019,11 +8019,13 @@ adalah `BELUM_SCREENING`, jadi pemanggil lama tidak berubah perilakunya.
   (0 = lewati, 1 = build). Berkas yang DIBACA aplikasi saat berjalan jangan
   ditaruh di salah satu jalur yang dikecualikan.
 
-  **Hanya `main` dan `staging` yang di-build** (23 Oktober 2026): branch lain
-  yang di-push (mis. `ui-m4`) dilewati, karena setiap build = satu deployment
-  yang disimpan. Butuh Preview untuk branch lain → tambahkan namanya di
+  **Hanya `main` yang di-build** (23 Oktober 2026, keputusan user): `staging`
+  dan branch kerja yang di-push (mis. `ui-m4`) dilewati, karena setiap build =
+  satu deployment yang disimpan. Staging diuji di laptop lewat
+  `npm run dev:staging`; Preview `infarm-rekrutmen-staging.vercel.app` berhenti
+  mengikuti push. Butuh Preview untuk satu branch → tambahkan namanya di
   `scripts/vercel-ignore.sh`. Uji lokal:
-  `VERCEL_GIT_COMMIT_REF=ui-m4 bash scripts/vercel-ignore.sh; echo $?` (0).
+  `VERCEL_GIT_COMMIT_REF=staging bash scripts/vercel-ignore.sh; echo $?` (0).
 - **Function CFIT menyeret seluruh folder proyek** (ditemukan 23 Oktober 2026).
   `cfit-gambar.ts` membaca `join(process.cwd(), …)` dengan nama yang dirangkai
   saat berjalan; pelacak berkas Next tidak bisa menebaknya lalu mengemas SEMUA

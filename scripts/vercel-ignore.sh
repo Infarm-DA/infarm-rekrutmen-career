@@ -16,17 +16,18 @@
 # oleh `next build` (tsconfig include **/*.ts), jadi galat tipe di sana baru
 # muncul pada build berikutnya yang memang jalan.
 #
-# Hanya `main` (Production) dan `staging` (Preview) yang di-build (23 Oktober
-# 2026). Setiap build = satu deployment yang disimpan (±0,85 GB Functions
-# Storage) — branch kerja seperti `ui-m4` yang ikut di-push tidak perlu punya
-# Preview sendiri. Butuh Preview untuk branch lain? Tambahkan namanya di sini.
+# Hanya `main` (Production) yang di-build (23 Oktober 2026, keputusan user):
+# staging diuji di laptop (`npm run dev:staging`), bukan di Preview Vercel.
+# Setiap build = satu deployment yang disimpan (Functions Storage), jadi
+# `staging` dan branch kerja seperti `ui-m4` yang ikut di-push dilewati.
+# Butuh Preview untuk satu branch? Tambahkan namanya di pola `main` di bawah.
 # Ref kosong (deploy lewat CLI, bukan Git) tetap BUILD.
 
 cabang="${VERCEL_GIT_COMMIT_REF:-}"
 case "$cabang" in
-  ""|main|staging) ;;
+  ""|main) ;;
   *)
-    echo "vercel-ignore: branch '$cabang' bukan main/staging -> LEWATI"
+    echo "vercel-ignore: branch '$cabang' bukan main -> LEWATI"
     exit 0
     ;;
 esac
