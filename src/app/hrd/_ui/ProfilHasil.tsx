@@ -47,17 +47,40 @@ export type TestUntukProfil = {
 export const DISC_TANPA_PROFIL_USER = 'Pola jawaban ini belum punya profil — perlu penilaian psikolog.';
 
 /** Pengantar deskripsi kepribadian DISC di halaman user (keputusan HRD 22 Oktober 2026). */
+/**
+ * Kalimat ipsatif (CLAUDE.md) — SATU bunyi, dan WAJIB menyebut pengecualian
+ * CFIT. Sejak M3c (23 Oktober 2026) tampil sebagai keterangan kecil di bawah
+ * judul kartu PAPI/Belbin dan di atas grafik DISC, hanya di jendela Tinjau
+ * hasil; `/u` tidak memasangnya (keterangannya di surat).
+ */
+export const KALIMAT_IPSATIF =
+  'Skor DISC, PAPI, dan Belbin hanya bermakna di dalam diri satu orang — jangan dibandingkan antar kandidat. IQ CFIT pengecualian: memang dibuat untuk dibandingkan.';
+
 export const PENGANTAR_DESKRIPSI_DISC_USER = 'Gambaran umum gaya kerja, bukan diagnosis; konfirmasi lewat interview.';
 
 export function ProfilHasil({
   tes,
   untukUser = false,
   onPilihFaktorPapi,
+  catatanIpsatif,
+  peringatanTampil = false,
+  tanpaKakiNorma = false,
 }: {
   tes: TestUntukProfil;
   untukUser?: boolean;
   /** Layar HRD saja (M4): klik faktor PAPI → tampilan Jawaban tersaring. */
   onPilihFaktorPapi?: (kode: string) => void;
+  /** Kalimat ipsatif di bawah judul kartu PAPI/Belbin/DISC — hanya Tinjau hasil (M3c). */
+  catatanIpsatif?: string;
+  /**
+   * Layar ini SUDAH menampilkan kotak "Perlu diperhatikan" (peringatan engine)
+   * di atas kartu — kotak amber PINDAH Kraepelin yang mengulangnya tidak
+   * digambar lagi (M3c 6b). `/u` tidak menampilkan peringatan, jadi di sana
+   * kotaknya tetap.
+   */
+  peringatanTampil?: boolean;
+  /** Kaki "Tabel konversi: …" CFIT dibuang — versi norma sudah di bilah (Tinjau hasil, M3c 6c). */
+  tanpaKakiNorma?: boolean;
 }) {
   if (typeof tes.summary !== 'object' || tes.summary === null) return null;
   const summary = tes.summary as Record<string, unknown>;
@@ -75,6 +98,7 @@ export function ProfilHasil({
         topRoles={(summary.topRoles ?? []) as BelbinTopRole[]}
         totalPoin={Number(summary.totalPoin ?? 0)}
         totalPoinSeharusnya={Number(summary.totalPoinSeharusnya ?? 0)}
+        catatanIpsatif={catatanIpsatif}
       />
     );
   }
@@ -88,6 +112,7 @@ export function ProfilHasil({
         soalTotal={Number(summary.soalTotal ?? 0)}
         semuaTerbuka={untukUser}
         onPilihFaktor={untukUser ? undefined : onPilihFaktorPapi}
+        catatanIpsatif={catatanIpsatif}
       />
     );
   }
@@ -128,6 +153,7 @@ export function ProfilHasil({
         normaNama={typeof summary.normaNama === 'string' ? summary.normaNama : null}
         normaVersi={typeof summary.normaVersi === 'number' ? summary.normaVersi : null}
         tafsir={tes.tafsir?.kode === 'KRAEPELIN' ? tes.tafsir : undefined}
+        tanpaKotakPindah={peringatanTampil}
       />
     );
   }
@@ -171,6 +197,7 @@ export function ProfilHasil({
         normaVersi={typeof summary.normaVersi === 'number' ? summary.normaVersi : null}
         tafsir={tes.tafsir?.kode === 'CFIT' ? tes.tafsir : undefined}
         catatanBanding={!untukUser}
+        tanpaKakiNorma={tanpaKakiNorma}
       />
     );
   }
@@ -181,8 +208,13 @@ export function ProfilHasil({
       summary.corePrivateSelf,
       summary.mirrorPerceivedSelf,
     ].filter(Boolean) as LineProfile[];
+    // DISC tidak punya judul kartu: kalimat ipsatif jadi satu baris kecil di
+    // atas ketiga grafiknya (M3c, keputusan user 23 Oktober 2026).
     return selves.length > 0 ? (
-      <DiscProfileCards profiles={selves} tanpaProfil={untukUser ? DISC_TANPA_PROFIL_USER : undefined} />
+      <div className="space-y-2">
+        {catatanIpsatif && <p className="text-meta text-tinta-redup">{catatanIpsatif}</p>}
+        <DiscProfileCards profiles={selves} tanpaProfil={untukUser ? DISC_TANPA_PROFIL_USER : undefined} />
+      </div>
     ) : null;
   }
 

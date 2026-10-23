@@ -232,6 +232,15 @@ export function IconCentang(p: Props) {
   );
 }
 
+/** Saring (corong) — penanda "buka Jawaban tersaring" di nama faktor PAPI (M3c). */
+export function IconSaring(p: Props) {
+  return (
+    <Svg {...p}>
+      <path d="M4 5h16l-6 7.5V18l-4 2v-7.5L4 5Z" />
+    </Svg>
+  );
+}
+
 export function IconPanahBawah(p: Props) {
   return (
     <Svg {...p}>

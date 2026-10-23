@@ -1,4 +1,5 @@
 import { PUTIH, ZINC } from '@/lib/warna';
+import { IconSaring } from '../../_ui/Icons';
 /**
  * Hasil PAPI Kostick (mockup `Hasil-PAPI`, 23 Oktober 2026 — M3).
  *
@@ -126,6 +127,7 @@ export function PapiProfile({
   soalTotal,
   semuaTerbuka = false,
   onPilihFaktor,
+  catatanIpsatif,
 }: {
   factors: PapiFactor[];
   groups: PapiGroup[];
@@ -143,6 +145,8 @@ export function PapiProfile({
    * tidak pernah mengisinya, jadi di sana tabelnya tetap tulisan biasa.
    */
   onPilihFaktor?: (kode: string) => void;
+  /** Kalimat ipsatif di bawah judul kartu — hanya jendela Tinjau hasil (M3c). */
+  catatanIpsatif?: string;
 }) {
   const maksimal = factors[0]?.maksimal ?? 9;
   const area = susunArea(factors, groups);
@@ -162,42 +166,48 @@ export function PapiProfile({
         <p className="mt-0.5 text-meta text-tinta-redup">
           {soalDijawab} dari {soalTotal} soal dijawab · skala 0–{maksimal}
           {soalDijawab !== soalTotal && ' — belum lengkap, periksa peringatan di atas'}
-          {' · bilah abu-abu karena PAPI tidak punya skor baik/buruk'}
         </p>
+        {catatanIpsatif && <p className="mt-0.5 text-meta text-tinta-redup">{catatanIpsatif}</p>}
 
+        {/*
+          Tabel 20 faktor (M3c, 23 Oktober 2026): nama AREA jadi judul baris di
+          atas kelompoknya — dulu kolom kiri 150px, yang membuat sebagian besar
+          nama faktor terlipat dua baris. Kolom: kode · nama (sisa lebar) ·
+          bilah 160px · skor; tinggi baris rata.
+        */}
         <div className="mt-3 grid gap-x-10 lg:grid-cols-2">
           {kolom.map((daftar, k) => (
             <div key={k}>
               {daftar.map((a) => (
-                <div
-                  key={a.name}
-                  className="grid gap-x-3 border-t border-zinc-100 py-2.5 sm:grid-cols-[150px_minmax(0,1fr)]"
-                >
-                  <p className="pt-1.5 text-isi font-semibold text-tinta">{a.name}</p>
-                  <div>
-                    {a.members.map((f) => (
-                      <div
-                        key={f.dimension}
-                        className="grid grid-cols-[28px_minmax(0,1fr)_minmax(60px,1.3fr)_32px] items-center gap-3 py-1.5 text-isi"
-                      >
-                        <Kode>{f.dimension}</Kode>
-                        {onPilihFaktor ? (
-                          <button
-                            type="button"
-                            onClick={() => onPilihFaktor(f.dimension)}
-                            title={`Lihat soal yang menyumbang poin ke ${f.name}`}
-                            className="text-left text-zinc-700 underline decoration-zinc-300 underline-offset-2 hover:text-brand-750 hover:decoration-brand-600"
-                          >
+                <div key={a.name} className="border-t border-zinc-100 pb-1.5 pt-2.5">
+                  <p className="text-isi font-semibold text-tinta">{a.name}</p>
+                  {a.members.map((f) => (
+                    <div
+                      key={f.dimension}
+                      className="grid min-h-[34px] grid-cols-[28px_minmax(0,1fr)_minmax(96px,160px)_32px] items-center gap-3 text-isi"
+                    >
+                      <Kode>{f.dimension}</Kode>
+                      {onPilihFaktor ? (
+                        // Garis bawah hanya saat disentuh/fokus, plus ikon
+                        // saring kecil (M3c) — tetap <button>, terjangkau papan ketik.
+                        <button
+                          type="button"
+                          onClick={() => onPilihFaktor(f.dimension)}
+                          title={`Lihat soal yang menyumbang poin ke ${f.name}`}
+                          className="group/faktor inline-flex items-center gap-1.5 justify-self-start rounded-sm text-left text-zinc-700 hover:text-brand-750 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
+                        >
+                          <span className="underline-offset-2 group-hover/faktor:underline group-focus-visible/faktor:underline">
                             {f.name}
-                          </button>
-                        ) : (
-                          <span className="text-zinc-700">{f.name}</span>
-                        )}
-                        <Bilah f={f} />
-                        <span className="text-right font-semibold tabular-nums text-tinta">{f.score}</span>
-                      </div>
-                    ))}
-                  </div>
+                          </span>
+                          <IconSaring className="h-3.5 w-3.5 shrink-0 text-zinc-400 group-hover/faktor:text-brand-600" />
+                        </button>
+                      ) : (
+                        <span className="text-zinc-700">{f.name}</span>
+                      )}
+                      <Bilah f={f} />
+                      <span className="text-right font-semibold tabular-nums text-tinta">{f.score}</span>
+                    </div>
+                  ))}
                 </div>
               ))}
             </div>
