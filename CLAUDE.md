@@ -161,9 +161,19 @@ dicatat hanya UID + nomor part, lalu berkasnya diambil dari IMAP saat diunduh.
 
 **Batasan yang memengaruhi keputusan teknis:**
 
-- **Vercel paket Hobby** — cron hanya 1×/hari, function berumur pendek. Apa pun
-  yang perlu berjalan berkala harus batch, bisa dilanjutkan, dan idealnya punya
-  pemicu manual. Koneksi jaringan yang persisten tidak mungkin.
+- **Vercel paket Pro** (sejak siklus tagihan 20 Oktober 2026; sebelumnya Hobby)
+  — function tetap berumur pendek dan koneksi jaringan yang persisten tetap tidak
+  mungkin. Apa pun yang perlu berjalan berkala harus batch, bisa dilanjutkan,
+  dan idealnya punya pemicu manual; cron yang terpasang masih 1×/hari.
+  **Biaya ikut jumlah push** (dicatat 23 Oktober 2026): build dan penyimpanan
+  deployment memotong kredit bulanan Pro. **Setiap push = satu build + ±0,85 GB
+  penyimpanan** (81 function × ±10,6 MB — hampir seluruhnya engine Prisma, yang
+  wajib ikut di setiap route yang membaca database; bukan kesalahan import).
+  Karena itu: **uji lokal dulu** (`npm run dev:staging`), lalu **push satu
+  potongan pekerjaan yang utuh**, bukan per perubahan kecil. Commit yang hanya
+  mengubah `docs/`, `*.md`, atau `uji/` tidak memicu build — lihat "Build Vercel
+  dilewati …" di "Jebakan yang sudah ditemukan". Upgrade ke Prisma 7 (tanpa
+  engine Rust) **ditunda**: hematnya ±$1–2/bulan, tidak sebanding risikonya.
 - **Tidak ada test runner unit** (Jest/Vitest). Yang ada `verify:*` untuk
   scoring, `cek:*` untuk aturan murni, dan — sejak 21 Oktober 2026 —
   **`uji:alur` (Playwright) untuk alur ujung ke ujung, HANYA ke staging**. Lihat
