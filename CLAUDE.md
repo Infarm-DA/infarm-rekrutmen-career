@@ -227,6 +227,7 @@ npm run cek:jadwal           # periksa penyusun undangan kalender, TANPA databas
 npm run cek:akun             # periksa password akun HRD bukan bawaan — BACA database
 npm run cek:rls              # Data API Supabase tertutup: RLS, hak anon, bucket — BACA database
 npm run cek:konsistensi      # data saling sepakat (tab, gerbang, template, norma, user) — BACA database, aman ke produksi
+npm run riwayat:isi-awal     # isi awal riwayat tahap dari data lama — dry-run (BACA); --tulis [--produksi] hanya setelah disetujui
 npm run cek:checksum-migrasi -- --staging   # checksum _prisma_migrations vs berkas (LF/CRLF/manual) — BACA database
 npm run cek:checksum-migrasi -- --produksi  # sama, ke produksi — hanya setelah disetujui
 npm run cek:lingkungan       # pengaman staging: surat dialihkan/ditahan, ref produksi ditolak — TANPA database
@@ -3184,6 +3185,117 @@ Pencatatannya ada di `src/lib/pipeline.ts`. Urutannya dijaga: penawaran hanya
 untuk yang lolos interview, masuk kerja hanya untuk yang menerima penawaran.
 **Aplikasi tidak mengirim surat apa pun dari tahap-tahap ini** — semuanya
 pencatatan atas kejadian di luar sistem.
+
+### Riwayat tahap — catatan WAKTU, bukan sumber tab (M2a, 23 Oktober 2026)
+
+Keputusan HRD 21 Oktober 2026, `docs/keputusan-alur-ui-2026-10.md` bagian 9d:
+HRD perlu tahu berapa lama tiap tahap berjalan, dipisah waktu HRD vs waktu
+kandidat/jadwal. Tabel `riwayat_tahap` (migrasi `20261102090000_riwayat_tahap`,
+hanya menambah, RLS menyala) mencatat satu baris per KEJADIAN yang mengubah tab
+atau keadaan baris satu lamaran. Fungsi hitung durasi, jam kerja, agregasi, dan
+halaman Kandidat menyusul (M2a butir 4–6, sesi lain) dan membaca SATU bentuk
+data ini — kejadian yang jamnya sudah tersimpan di tempat lain (sesi
+mulai/selesai, `agreed_at`, `offer_sent_at`) dicatat ulang di sini.
+
+| Kolom | Arti |
+|---|---|
+| `tahap_asal` / `tahap_tujuan` | kunci `TabLamaran` sebelum / sesudah kejadian, dibaca di transaksi aksinya |
+| `keadaan` | kejadiannya — `KEADAAN_RIWAYAT` di `riwayat-aturan.ts` (teks, bukan enum: kejadian baru tanpa migrasi) |
+| `terjadi_pada` | `timestamptz` — **berbeda dari kolom lain di repo** (`timestamp(3)` UTC); dibandingkan aman karena zona sesi Supabase UTC |
+| `jadwal_pada` | jam yang DIJADWALKAN (interview, hari bergabung) — dasar selang [jadwal] |
+| `dicatat_pada` | kapan barisnya ditulis; = jam AWAL transaksi (baris satu transaksi berjam sama) |
+| `oleh_id` | kosong untuk kejadian kandidat/sistem; disimpan, **tidak pernah ditampilkan per HRD** |
+| `sumber` | `'aksi'` (ditulis saat kejadian) · `'perkiraan'` (isi awal dari data lama) |
+| `kunci` | unik, hanya untuk isi awal — supaya diulang tidak menggandakan |
+
+Tujuh hal yang jangan diubah tanpa membaca ini:
+
+- **Tab TIDAK dibaca dari riwayat.** `tahapLamaran()` tetap satu-satunya aturan;
+  riwayat cuma "kapan". Baris terakhir yang berselisih dengan tab hitungan
+  adalah temuan `cek:konsistensi` §11, bukan petunjuk tab yang benar.
+- **SATU penulis**, `src/lib/riwayat-tahap.ts`: `denganRiwayat()` (aksi satu
+  sasaran), `bukaRiwayat()` (di transaksi yang sudah ada), `denganRiwayatLowongan()`
+  (aksi lowongan), `riwayatDiterima()` (nested create lamaran baru). Pola:
+  transaksi bertimeout eksplisit (`TRANSAKSI_RIWAYAT` 20 dtk) → kunci baris
+  lamaran `FOR UPDATE` + baca tab sebelum → aksinya → baca tab sesudah → tulis.
+  Peta setiap aksi → barisnya: `docs/peta-dampak.md` §8a.
+- **Di dalam transaksi itu JANGAN menulis `applications` lewat `prisma`
+  global** — barisnya terkunci oleh `tx`, penulisan lewat koneksi lain menunggu
+  sampai transaksinya habis waktu. Karena itu fungsi pustaka yang menulis
+  (`tandaiLolosCv`, `setHiringDecision`, `tolakSebelumTes`, `tinjauJawaban`,
+  `catatKeputusanWa`, `setJadwalInterview`, `createTestSession`,
+  `createSesiTanpaTes`, `simpanPaketLowongan`, `simpanPaketScreening`,
+  `simpanTemplate`, `gabungPosisi`, …) menerima client transaksi. Yang dipanggil
+  TANPA client membuka transaksinya sendiri dan mencatat riwayatnya.
+- **Riwayat gagal = aksinya batal** (`RiwayatGagalError`, pesan
+  `PESAN_RIWAYAT_GAGAL` untuk HRD; sebab aslinya di log server). Di jalur
+  kandidat (start, submit) pesannya umum (`PESAN_GAGAL_KANDIDAT`), tanpa sebab
+  teknis. Satu pengecualian: `tandaiLinkBaruSampai()` — suratnya sudah
+  berangkat, jadi kegagalan riwayat ditelan (tanda link baru ikut batal) dan
+  `cek:konsistensi` menyebut selisihnya. Uji: `npx tsx uji/m2a/gagal-riwayat.ts`.
+- **Satu transaksi = satu lamaran** untuk aksi massal: layar memanggil route
+  sekali per lamaran (Lolos CV 3 serentak, Tidak lolos berurutan) — tidak ada
+  transaksi yang tumbuh bersama jumlah kandidat. **Aksi lowongan** (paket tes,
+  mode/form prescreening & ujian, template prescreening WA, gabung, hapus form
+  yang dilepas) tidak mengunci baris lamaran: di transaksinya cukup dua kueri
+  ringkas (`bacaCorongRingkas`) + paket per lowongan, tab dihitung di MEMORI
+  dengan `tahapLamaran()`, lalu satu `createMany` (`pemetaan_berubah`) untuk
+  yang berubah. Kotak masuk `NEW` tidak dibaca — tabnya Inbox apa pun paketnya.
+  Diukur 23 Oktober 2026 (`uji/m2a/02-massal.spec.ts`, 300 lamaran, dev:staging
+  di laptop ke Supabase — `next dev`, lebih lambat dari produksi): Lolos CV massal
+  per permintaan median 1,6 dtk / maks 6,8 dtk; ubah paket yang memindahkan 300
+  kandidat SATU permintaan 13,4 dtk dan 9,3 dtk; Tidak lolos massal median 2,9 dtk
+  / maks 10,6 dtk. Batasnya 60 detik route Vercel.
+- **Yang tidak dicatat, dengan sengaja:** perpindahan karena WAKTU (jadwal
+  interview lewat → Hasil interview; tautan kedaluwarsa), profil diisi, jawaban
+  per soal, bagian CFIT, akses tautan, LIHAT_LINK, simulasi. `cek:konsistensi`
+  memaafkan perpindahan karena waktu (`perpindahanKarenaWaktu()`); yang lain
+  harus punya baris.
+- **Simpan ulang tanpa perubahan** (penawaran disunting gajinya, WA dibuka lagi,
+  tenggat yang masih hidup dimajukan) tidak meninggalkan baris
+  (`hanyaJikaBerubah`). Tiap transaksi hanya boleh SATU `catat()` biasa, plus
+  `diAsal` untuk kejadian yang terjadi sebelumnya di tab asal.
+
+#### "Kandidat menjawab pada" — Catat keputusan prescreening WA (butir 3)
+
+Isian opsional tanggal + `PilihJam` (24 jam, WIB) di `CatatKeputusanWa.tsx`,
+terbawa ke jendela Tidak lolos. Kalau diisi, baris `menjawab` ditulis di tab
+asal (`diAsal`) sebelum `diputuskan`, `oleh` = HRD yang mengetik — satu-satunya
+jejak bahwa jam ini datang dari orang. `periksaJamMenjawab()` (murni, layar DAN
+server): tidak di masa depan, tidak lebih awal dari WA dibuka (`created_at` baris
+PRESCREENING_WA) dengan kelonggaran 5 menit karena pemilih jam berkelipatan
+lima. Kosong = selang Lolos CV dihitung "bercampur" (aturan fungsi durasi).
+Isi jawaban kandidat tetap tidak disimpan (bagian 4.1).
+
+#### Isi awal dari data lama — `npm run riwayat:isi-awal`
+
+Bawaan dry-run (baca saja) + laporan cakupan per tahap dan bagian, dipisah
+lamaran sungguhan vs data uji/percobaan (`dataUji()`: nama berawalan
+Uji/Contoh, "fiqih trial", `@contoh.test`, lowongan "Posisi untuk TRIAL").
+`--tulis` (produksi: `--tulis --produksi`, **hanya setelah disetujui**) menulis
+`sumber = 'perkiraan'`, `oleh` kosong, idempoten lewat `kunci`
+(`ON CONFLICT DO NOTHING`), dan **hanya kejadian sebelum migrasinya terpasang**
+— sesudahnya aksi mencatat sendiri, jadi jam dari kolom sumbernya akan kembar.
+
+- **Hanya jam yang ada.** Tidak ada `lolos_cv` — jam ditandai Lolos CV tidak
+  pernah tersimpan (`handled_at` ditimpa hampir setiap aksi; LOLOS_CV tidak
+  menulis `review_logs`). Form data diri lama dilewati (artinya berubah sejak
+  29 Agustus 2026).
+- **`dijadwalkan` dari `review_logs`**: jamnya `created_at` baris log, dikenali
+  dari awalan yang ditulis kode — "Mengatur jadwal interview:" / "Mengubah
+  jadwal interview:" (tidak pernah berubah sejak `28379d8`) dan "Dipindah
+  langsung dari Lolos CV ke interview" (`85c0ce0`). `jadwal_pada` hanya untuk
+  log TERAKHIR (= `interview_at` sekarang); jadwal lama tidak diurai dari teks.
+- `tahap_asal` dari arti kejadiannya; `tahap_tujuan` hanya kalau pasti.
+
+#### Cara membaca angka waktu (untuk butir 4–6)
+
+Sebuah selang = dua baris riwayat lamaran yang sama. Baris `aksi` dan
+`perkiraan` boleh bercampur; `perkiraan` berjam dari kolom aslinya, jadi
+urutkan menurut `terjadi_pada`, bukan `dicatat_pada`. Kejadian di Cadangan
+(`cadangan` → `batal_cadangan`) bukan waktu tahap mana pun. Link yang diganti
+(`link_diganti`) tidak memulai selang baru — dihitung dari `link_terbit`
+pertama.
 
 ### Lowongan adalah data, bukan ketikan
 
