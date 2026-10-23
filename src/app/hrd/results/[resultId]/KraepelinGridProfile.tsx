@@ -466,26 +466,6 @@ export function KraepelinGridProfile({
                 </g>
               ))}
 
-              {/* Garis putus-putus khusus untuk rujukan, bukan untuk data. */}
-              <line
-                x1={KIRI}
-                x2={L - KANAN}
-                y1={y(rata)}
-                y2={y(rata)}
-                stroke={ZINC[400]}
-                strokeWidth={1}
-                strokeDasharray="5 4"
-                vectorEffect="non-scaling-stroke"
-              />
-              <text
-                x={L - KANAN}
-                y={y(rata) - 5}
-                textAnchor="end"
-                className="fill-zinc-500"
-                style={{ fontSize: 11 }}
-              >
-                rata-rata benar {Math.round(rata * 10) / 10}
-              </text>
 
               {segmen.map((s, i) => {
                 // Tumpuk: benar di dasar, salah di atasnya. Angka keduanya
@@ -509,6 +489,34 @@ export function KraepelinGridProfile({
                   </g>
                 );
               })}
+
+              {/* Garis putus-putus khusus untuk rujukan, bukan untuk data.
+                  Digambar SESUDAH batang (M3) — batang tumpuk menutupinya
+                  kalau digambar lebih dulu. Labelnya berbingkai putih supaya
+                  tetap terbaca di atas batang. */}
+              <line
+                x1={KIRI}
+                x2={L - KANAN}
+                y1={y(rata)}
+                y2={y(rata)}
+                stroke={ZINC[400]}
+                strokeWidth={1}
+                strokeDasharray="5 4"
+                vectorEffect="non-scaling-stroke"
+                pointerEvents="none"
+              />
+              <text
+                x={KIRI + 4}
+                y={y(rata) - 5}
+                className="fill-zinc-600"
+                stroke="white"
+                strokeWidth={3}
+                paintOrder="stroke"
+                pointerEvents="none"
+                style={{ fontSize: 11 }}
+              >
+                rata-rata benar {Math.round(rata * 10) / 10}
+              </text>
 
               {/* Bidang tangkap menutupi seluruh slot, bukan cuma batangnya —
                   batang pendek nyaris tidak bisa disentuh kalau tidak begini. */}

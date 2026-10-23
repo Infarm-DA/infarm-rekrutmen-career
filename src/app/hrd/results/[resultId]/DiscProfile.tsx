@@ -175,7 +175,7 @@ function ProfileChart({
    */
   const labelDiBawah = (i: number) => {
     const v = points[i].value ?? 0;
-    if (v >= MAX - 1) return true;
+    if (v >= MAX - 0.5) return true;
     const kiri = points[i - 1]?.value ?? null;
     const kanan = points[i + 1]?.value ?? null;
     return (kiri !== null && kiri > v) && (kanan === null || kanan > v);
