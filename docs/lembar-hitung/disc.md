@@ -5,6 +5,8 @@ Sumber: `prisma/data/disc-items.csv` (kolom `dimensi_p` untuk **Paling**,
 (tally → skor standar Graph I & II), `disc-norms-line3.csv` (selisih → Line 3),
 `disc-profile-rules.json` (40 rumus), `disc-profiles.txt` (40 profil).
 Dikerjakan di `dev:staging` 22 Okt 2026 — hasil aplikasi **sama** dengan lembar ini.
+Diulang 23 Okt 2026 sesudah tafsir berversi, lewat jalur kandidat
+(`uji/psikotes/03-lembar-hitung.spec.ts`) — angka dan kalimat tafsir **sama**.
 
 ## 1. Jawaban
 

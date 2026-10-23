@@ -4,6 +4,8 @@ Contoh yang bisa diulang dengan tangan. Sumber: `prisma/data/papi-items.csv`
 (soal & faktor tiap pernyataan) dan `prisma/data/papi-norms.csv` (rentang +
 butir tafsir, salinan lembar HRD "Norma PAPI.xlsx" Value 1–4).
 Dikerjakan di `dev:staging` 22 Okt 2026 — hasil aplikasi **sama** dengan lembar ini.
+Diulang 23 Okt 2026 sesudah tafsir berversi, lewat jalur kandidat
+(`uji/psikotes/03-lembar-hitung.spec.ts`) — angka dan kalimat tafsir **sama**.
 
 ## 1. Jawaban
 

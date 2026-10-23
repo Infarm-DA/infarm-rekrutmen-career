@@ -4,6 +4,8 @@ Sumber: `prisma/data/belbin-items.csv` (peran tiap pernyataan) dan
 `prisma/data/belbin-roles.txt` (kelebihan & kekurangan tiap peran). Belbin
 **tanpa norma** — skor dibaca di dalam diri satu orang (ipsatif).
 Dikerjakan di `dev:staging` 22 Okt 2026 — hasil aplikasi **sama** dengan lembar ini.
+Diulang 23 Okt 2026 sesudah tafsir berversi, lewat jalur kandidat
+(`uji/psikotes/03-lembar-hitung.spec.ts`) — angka dan kalimat tafsir **sama**.
 
 ## 1. Jawaban
 

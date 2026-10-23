@@ -3,6 +3,8 @@
 Sumber: `prisma/data/cfit-kunci.csv` (kunci 50 soal; bagian 2 berkunci ganda),
 `cfit-bagian.csv`, `cfit-norma.csv` (jumlah benar → IQ), `cfit-kategori.json`.
 Dikerjakan di `dev:staging` 22 Okt 2026 — hasil aplikasi **sama** dengan lembar ini.
+Diulang 23 Okt 2026 sesudah tafsir berversi, lewat jalur kandidat
+(`uji/psikotes/03-lembar-hitung.spec.ts`) — angka dan kalimat tafsir **sama**.
 
 ## 1. Jawaban
 

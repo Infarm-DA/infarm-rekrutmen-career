@@ -4,6 +4,8 @@ Sumber: aturan di CLAUDE.md ("Kraepelin ada DUA bentuk" → bentuk KOTAK, v3),
 `prisma/data/kraepelin-norma.csv`, `prisma/data/kraepelin-interpretasi.json`.
 Dikerjakan di `dev:staging` 22 Okt 2026 dengan tempo sungguhan (8 menit) —
 hasil aplikasi **sama** dengan lembar ini.
+Diulang 23 Okt 2026 sesudah tafsir berversi, lewat jalur kandidat
+(`uji/psikotes/03-lembar-hitung.spec.ts`) — angka dan kalimat tafsir **sama**.
 
 Kotak angkanya diacak per kandidat, jadi isi kotaknya tidak bisa dicantumkan
 untuk semua orang. Lembar ini memakai pola jawaban yang bisa dihitung **tanpa**

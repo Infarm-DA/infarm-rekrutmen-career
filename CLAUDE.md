@@ -6049,6 +6049,12 @@ ditinjau, unduh — admin (`getApiAdminUser()` di `/api/hrd/psikotes/tafsir`,
 non-admin 403). Pembersihnya `uji/f1f2/bersihkan.ts --hapus` (awalan
 `UJI-PSIKOTES —`) kini juga membuang versi tafsir & catatan uji dan
 membandingkan dengan snapshot SEBELUM uji (`snapshot.ts` memuat `tafsir_versi`).
+`uji/psikotes/03-lembar-hitung.spec.ts` mencocokkan kelima lembar
+`docs/lembar-hitung/` lewat jalur kandidat (Kraepelin 8 menit sungguhan) —
+angka dan kalimat tafsir dari BERKAS repo di halaman hasil, Tinjau hasil, dan
+`/u`; laporan `uji/hasil/lembar-hitung.json`. `04-hasil-lama.spec.ts`
+(butuh `UJI_BASE_LAMA` = server kode `4a8fd36` dari git worktree) membuktikan
+hasil & salinan beku TANPA versi tafsir tampil sama di kode lama dan baru.
 
 ### Bank soal CFIT & gambar di Supabase — Tahap H6 (21 Oktober 2026, commit `5b396e7`, `8ee0096`)
 
