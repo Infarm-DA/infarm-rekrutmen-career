@@ -599,6 +599,21 @@ tetap terbaca seperti saat dihitung.
 Untuk perubahan banyak sekaligus, pilih **Unggah berkas · format repo**. Berkas
 yang sama bisa diunduh per versi di **Riwayat versi**.
 
+> **Perlu diingat — kalimat baru TIDAK mengubah hasil yang sudah ada**, di
+> kelima tes, selama Anda memakai pilihan bawaan. Setiap hasil mencatat versi
+> kalimat yang dipakainya, dan tetap menampilkan versi itu — di halaman hasil,
+> Tinjau hasil, dan halaman user.
+>
+> | Tes | Di mana kalimatnya disimpan | Hasil yang sudah ada |
+> |---|---|---|
+> | PAPI, DISC, Belbin | disalin ke dalam hasil saat dihitung | tetap kalimat lama |
+> | Kraepelin, CFIT | dipilih saat tampil, dari versi yang tercatat di hasil | tetap kalimat lama |
+>
+> Cara penyimpanannya berbeda, akibatnya sama. Supaya hasil lama ikut memakai
+> kalimat baru, pilih **Perbarui juga hasil yang sudah dihitung, dalam rentang
+> waktu** — berlaku untuk kelima tes. Hasil yang dihitung sebelum fitur ini ada
+> dibaca sebagai versi 1.
+
 ### Mengubah aturan profil DISC
 
 Ada 40 aturan, dan jumlahnya **tetap 40**: aturan bisa diubah, tapi tidak bisa
