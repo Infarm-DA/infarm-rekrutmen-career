@@ -16,8 +16,12 @@
  * dikirim ke user juga lewat kode lama, jadi salinan bekunya pun tanpa versi.
  *
  * Lalu halaman hasil HRD (5 tes), Tinjau hasil (5 tab), dan /u dibaca dari
- * KEDUA server dan dibandingkan baris per baris. Yang boleh berbeda hanya
- * baris versi ("Dihitung dengan norma … · tafsir versi 1"), yang memang baru.
+ * KEDUA server dan dibandingkan baris per baris — harus IDENTIK. Hasil berversi
+ * kosong tidak menyebut versi tafsir (23 Oktober 2026).
+ *
+ * Sesudahnya tafsir CFIT diberi versi baru (berawalan uji, dibuang pembersih),
+ * lalu "Bandingkan dengan versi terbaru" pada hasil berversi KOSONG harus muncul
+ * dan menampilkan kalimat lama (versi 1) berdampingan dengan kalimat baru.
  * Laporan: `uji/hasil/hasil-lama.json`.
  */
 import { writeFileSync } from 'node:fs';
@@ -27,6 +31,9 @@ import { buatKandidat, buatLowongan, kode, lolosCv, tambahUser, tindakanBaris } 
 import { AKUN_UJI } from '../../scripts/_staging';
 import { rebuildResultLink } from '../../src/lib/hasil-token';
 import { soalDariBenih } from '../../src/lib/kraepelin-soal';
+import { bacaKategoriCfit } from '../../src/lib/cfit-kategori';
+import type { IsiUntuk } from '../../src/lib/tafsir';
+import { AWALAN } from '../f1f2/snapshot';
 
 const LAMA = process.env.UJI_BASE_LAMA;
 const BARU = process.env.UJI_BASE_URL || 'http://localhost:3200';
@@ -60,8 +67,6 @@ function banding(layar: string, lama: string[], baru: string[]): Banding {
   const hanyaBaru = kurang(mb, ml);
   return { layar, sama: hanyaLama.length === 0 && hanyaBaru.length === 0, hanyaLama, hanyaBaru };
 }
-/** Satu-satunya perbedaan yang disengaja: baris versi kini menyebut versi tafsir. */
-const tanpaTafsir = (s: string) => s.replace(/ · tafsir versi \d+/, '');
 
 test('Hasil tanpa versi tafsir (dihitung kode lama) tampil sama di kode baru', async ({ admin, browser }) => {
   test.skip(!LAMA, 'UJI_BASE_LAMA belum diisi — butuh server kode lama, lihat kepala berkas.');
@@ -194,11 +199,57 @@ test('Hasil tanpa versi tafsir (dihitung kode lama) tampil sama di kode baru', a
   for (const b of laporan) {
     console.log(`${b.sama ? 'SAMA' : 'BEDA'} — ${b.layar}${b.sama ? '' : `\n   hanya lama: ${JSON.stringify(b.hanyaLama)}\n   hanya baru: ${JSON.stringify(b.hanyaBaru)}`}`);
   }
-  // Baris yang berbeda harus berpasangan: baris baru = baris lama + " · tafsir versi N".
   for (const b of laporan) {
-    expect(b.hanyaBaru.map(tanpaTafsir), `${b.layar}: beda di luar kalimat versi`).toEqual(b.hanyaLama);
-    expect(b.hanyaBaru.every((s) => tanpaTafsir(s) !== s), `${b.layar}: baris baru tanpa sebutan versi tafsir`).toBe(true);
+    expect({ hanyaLama: b.hanyaLama, hanyaBaru: b.hanyaBaru }, `${b.layar}: harus identik`).toEqual({ hanyaLama: [], hanyaBaru: [] });
   }
+
+  // ---------- "Bandingkan dengan versi terbaru" untuk hasil berversi KOSONG ----------
+  const idCfit = hasil.find((h) => h.testAttempt.testDefinition.code === 'CFIT')!.id;
+  const sCfit = (await prisma.testResult.findUniqueOrThrow({ where: { id: idCfit }, select: { summary: true } })).summary as {
+    iq: number | null;
+    iqTeks: string | null;
+    iqBerupaBatas?: boolean;
+  };
+  const v1 = await prisma.tafsirVersi.findFirstOrThrow({
+    where: { aktif: true, testDefinition: { code: 'CFIT' } },
+    select: { id: true, versi: true, isi: true },
+  });
+  const isi1 = v1.isi as unknown as IsiUntuk<'CFIT'>;
+  const kat = bacaKategoriCfit({ iq: sCfit.iq, iqTeks: sCfit.iqBerupaBatas ? sCfit.iqTeks : null }, isi1)!.kategori!;
+  const ekor = `${AWALAN} kalimat uji ${kode()}.`;
+  const isi2 = structuredClone(isi1);
+  isi2.kategori.find((x) => x.label === kat.label)!.interpretasi = `${kat.interpretasi} ${ekor}`;
+  const simpan = await kirim<{ versi: number }>(admin.api, '/api/hrd/psikotes/tafsir', {
+    aksi: 'SIMPAN',
+    kode: 'CFIT',
+    asal: 'LAYAR',
+    isi: isi2,
+    dariVersiId: v1.id,
+    alasan: `${AWALAN} banding hasil tanpa versi`,
+  });
+  expect(simpan.versi).toBe(v1.versi + 1);
+
+  await baru.page.goto(`/hrd/results/${idCfit}`);
+  const tanpaBanding = await baris(baru.page, 'main');
+  const garisVersi = tanpaBanding.find((s) => s.startsWith('Dihitung dengan norma'))!;
+  expect(garisVersi, 'baris versi tetap tanpa sebutan tafsir').not.toContain('tafsir versi');
+  expect(tanpaBanding.join('\n')).toContain('Bandingkan dengan versi terbaru');
+  expect(tanpaBanding.join('\n'), 'tampilan tetap kalimat versi 1').not.toContain(ekor);
+  expect(tanpaBanding.join('\n')).toContain(kat.interpretasi.slice(0, 60));
+
+  await baru.page.goto(`/hrd/results/${idCfit}?banding=1`);
+  const denganBanding = (await baru.page.locator('main').textContent()) ?? '';
+  expect(denganBanding).toContain('Versi saat dihitung');
+  expect(denganBanding).toContain('Versi terbaru');
+  expect(denganBanding, 'kolom versi terbaru memuat kalimat baru').toContain(ekor);
+  expect(denganBanding).toContain(`tafsir versi ${v1.versi + 1}`);
+  expect(denganBanding.indexOf(kat.interpretasi.slice(0, 60)), 'kolom versi saat dihitung memuat kalimat lama').toBeLessThan(
+    denganBanding.indexOf(ekor),
+  );
+  const tetap = await prisma.testResult.findUniqueOrThrow({ where: { id: idCfit }, select: { tafsirVersiId: true } });
+  expect(tetap.tafsirVersiId, 'perbandingan tidak menyimpan apa pun').toBeNull();
+  console.log(`BANDINGKAN — hasil berversi kosong: tombol tampil, kolom versi terbaru = tafsir versi ${v1.versi + 1}, hasil tetap tanpa versi`);
+  await baru.page.screenshot({ path: 'uji/hasil/psikotes-banding-hasil-lama.png', fullPage: true });
   await lama.tutup();
   await baru.tutup();
 });

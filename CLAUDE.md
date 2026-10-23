@@ -6023,7 +6023,9 @@ diterima dan disebut; aturan kembar & aturan ke-41 ditolak.
   (route `sessions/[id]/hasil`), cetak gabungan, dan `/u` (dari salinan beku).
   Pemuatnya `tafsirUntukHasil()`/`kunciTafsir()`.
 - Salinan beku menyalin `tafsir_versi_id`; `bedaDariSekarang` ikut
-  membandingkannya. Kalimat versi: `sebutanVersi(norma, tafsirVersi)`.
+  membandingkannya. Kalimat versi: `sebutanVersi(norma, tafsirVersi)` — hasil
+  yang kolom versinya KOSONG tidak menyebut versi tafsir (halaman hasil HRD
+  identik dengan sebelum fitur ini; `04-hasil-lama.spec.ts`).
 
 **Pilihan penerapan (K-P4)** — `PenerapanPanel.tsx`, satu panel untuk norma
 DAN tafsir:

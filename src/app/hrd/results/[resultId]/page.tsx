@@ -116,6 +116,12 @@ export default async function ResultDetailPage({
   const tafsirOf = (id: string | null) => pilihTafsirHasil(semuaTafsir, id);
   const isiTafsir = (id: string | null) => (tafsirOf(id)?.isi ?? null) as IsiTafsir | null;
   const versiTafsir = (id: string | null) => tafsirOf(id)?.versi ?? null;
+  /**
+   * Untuk KALIMAT VERSI: hasil yang kolom versinya KOSONG (dihitung sebelum
+   * tafsir berversi) tidak menyebut versi tafsir sama sekali — barisnya tetap
+   * persis seperti sebelum 1 November 2026. Isinya tetap dibaca dari versi 1.
+   */
+  const sebutTafsir = (id: string | null) => (id ? versiTafsir(id) : null);
   const tafsirBerlaku = semuaTafsir.find((v) => v.aktif) ?? null;
   const tafsirBeda = !!tafsirBerlaku && tafsirOf(result.tafsirVersiId)?.id !== tafsirBerlaku.id;
 
@@ -198,7 +204,7 @@ export default async function ResultDetailPage({
       </div>
 
       <p className="mt-3 text-meta text-tinta-redup">
-        {sebutanVersi(result.normTable, versiTafsir(result.tafsirVersiId))}
+        {sebutanVersi(result.normTable, sebutTafsir(result.tafsirVersiId))}
         {salinan.length > 0 &&
           ` · dikirim ke ${salinan.length} user${salinanBeda.length > 0 ? ' — sebagian melihat versi lain (lihat di bawah)' : ', sama dengan yang dilihat user'}`}
       </p>
@@ -261,7 +267,7 @@ export default async function ResultDetailPage({
                     Dilihat user — {x.user.join(', ')}
                   </p>
                   <p className="mb-2 text-meta text-tinta-redup">
-                    {sebutanVersi(x.normTable, versiTafsir(x.tafsirVersiId))} · dikirim {fmtTgl(x.resultLink.lastSentAt ?? x.dibekukanPada)}
+                    {sebutanVersi(x.normTable, sebutTafsir(x.tafsirVersiId))} · dikirim {fmtTgl(x.resultLink.lastSentAt ?? x.dibekukanPada)}
                   </p>
                   <ProfilHasil
                     tes={{
@@ -276,7 +282,7 @@ export default async function ResultDetailPage({
               <div className="min-w-0">
                 <p className="mb-2 text-label font-semibold uppercase tracking-label text-soil">Sekarang</p>
                 <p className="mb-2 text-meta text-tinta-redup">
-                  {sebutanVersi(result.normTable, versiTafsir(result.tafsirVersiId))} · dihitung {fmtTgl(result.calculatedAt)}
+                  {sebutanVersi(result.normTable, sebutTafsir(result.tafsirVersiId))} · dihitung {fmtTgl(result.calculatedAt)}
                 </p>
                 <ProfilHasil
                   tes={{
@@ -316,7 +322,7 @@ export default async function ResultDetailPage({
                   {[
                     {
                       judul: 'Versi saat dihitung',
-                      ket: `${sebutanVersi(result.normTable, versiTafsir(result.tafsirVersiId))} · tersimpan`,
+                      ket: `${sebutanVersi(result.normTable, sebutTafsir(result.tafsirVersiId))} · tersimpan`,
                       summary: summary as unknown,
                       tafsir: isiTafsir(result.tafsirVersiId),
                     },
