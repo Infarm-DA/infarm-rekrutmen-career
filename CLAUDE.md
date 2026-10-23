@@ -6084,9 +6084,15 @@ Lima hal yang jangan diubah tanpa membaca ini:
   diaudit per soal" (ringkasan tetap). Yang menjamin pembuat soal tidak berubah:
   `cek:kraepelin-benih`. Benihnya tidak pernah ikut respons; yang ikut cuma versi
   pembuat soal (`versiPembuatSoal()`).
-- **Gambar CFIT yang tampil = versi BERLAKU sekarang** (route HRD
-  `/api/hrd/cfit/gambar/[nomor]`), dikatakan di kaki tabel. Isinya soal yang sama
-  (H6 hanya mengizinkan pindaian ulang soal yang sama).
+- **Gambar CFIT yang tampil = versi yang BERLAKU SEKARANG** (route HRD
+  `/api/hrd/cfit/gambar/[nomor]`), **bukan pasti gambar yang dilihat
+  kandidat** — dikatakan di kaki tabel. Penggantian lewat Bank soal (H6)
+  memang hanya untuk pindaian ulang soal yang sama, tapi kesamaannya dinyatakan
+  orang, bukan diperiksa program. Kalau gambar soal itu pernah diganti,
+  bandingkan tanggal penggantiannya (Psikotes → Tes → Bank soal, riwayat versi
+  per soal; `gambar_soal_cfit.created_at`) dengan tanggal kandidat mengerjakan
+  bagiannya. Tampilan Jawaban belum menandai soal yang gambarnya diganti
+  sesudah dikerjakan.
 - **Hanya HRD login** — tidak pernah di `/u`, `/s`, surat, atau "Kirim hasil ke
   user"; `cek:gambar-cfit` memindai jalur itu tidak menyentuh modul/route
   Jawaban. Halaman `/u` tidak memuat saklar maupun kalimat "Hanya untuk HRD".
