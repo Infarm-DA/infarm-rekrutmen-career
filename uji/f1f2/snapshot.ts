@@ -10,7 +10,7 @@ const sidik = (x: unknown) => createHash('sha256').update(JSON.stringify(x)).dig
 /** Yang TIDAK boleh berubah oleh uji ini: psikotes + data milik user (bukan UJI-OTOMATIS). */
 export async function ambilSnapshot() {
   const bukan = { not: { startsWith: AWALAN } };
-  const [defs, items, opsi, normT, normB, video, gambar] = await Promise.all([
+  const [defs, items, opsi, normT, normB, video, gambar, tafsir] = await Promise.all([
     prisma.testDefinition.findMany({ orderBy: { id: 'asc' } }),
     prisma.testItem.findMany({ orderBy: { id: 'asc' } }),
     prisma.testItemOption.findMany({ orderBy: { id: 'asc' } }),
@@ -18,6 +18,8 @@ export async function ambilSnapshot() {
     prisma.normBand.findMany({ orderBy: { id: 'asc' } }),
     prisma.videoYoutube.findMany({ orderBy: { kunci: 'asc' } }),
     prisma.gambarSoalCfit.findMany({ orderBy: { id: 'asc' } }),
+    // Tafsir berversi (1 November 2026) — versi buatan uji dibuang pembersih.
+    prisma.tafsirVersi.findMany({ orderBy: { id: 'asc' } }).catch(() => []),
   ]);
   return {
     psikotes: {
@@ -28,6 +30,7 @@ export async function ambilSnapshot() {
       norm_bands: `${normB.length} · ${sidik(normB)}`,
       video_youtube: `${video.length} · ${sidik(video)}`,
       gambar_soal_cfit: `${gambar.length} · ${sidik(gambar)}`,
+      tafsir_versi: `${tafsir.length} · ${sidik(tafsir)}`,
     },
     dataUser: {
       lowongan: await prisma.position.count({ where: { OR: [{ posisi: null }, { posisi: bukan }] } }),

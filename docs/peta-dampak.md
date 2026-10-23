@@ -258,6 +258,7 @@ Kode temuan (**P1**, **I2**, **S3**, …) dipakai di ringkasan akhir dan di
 | Tautan hasil terkirim sebelum migrasi hasil beku | `/u` membaca hasil terkini sampai `bekukan:hasil-terkirim -- --tulis` dijalankan | skrip sekali jalan | `cek:konsistensi` §9 |
 | Gambar CFIT diganti | route membaca baris berlaku LIVE; peramban boleh menyimpan versi lama ≤ 1 jam (`private, max-age=3600`); simulasi lewat route yang sama; Kelengkapan dari `gambar_soal_cfit.lebar` | `gantiGambarCfit()`, `cek:gambar-cfit` | dijaga (selisih ≤ 1 jam disengaja) |
 | Tautan video diganti | `bacaTautanVideo()` LIVE; satu `pilihSumberVideo()` untuk halaman tes & tab Video | `cek:video` | dijaga |
+| Tafsir versi baru (kalimat / aturan DISC, 1 Nov 2026) | yang lama nonaktif; hasil lama tetap versinya (`tafsir_versi_id`, NULL = v1) — Kraepelin & CFIT dibaca saat tampil dari versi hasil, termasuk `/u` beku; hitung ulang rentang membaca norma ATAU tafsir; Kelengkapan membaca versi aktif | `simpanVersiTafsir()`, `periksaAturanDisc()`, `cek:tafsir`, `uji/psikotes/02` | dijaga |
 
 ### 7b. Temuan lintas bagian (dicocokkan ke kode)
 

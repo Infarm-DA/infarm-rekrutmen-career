@@ -181,9 +181,12 @@ npm run build                # prisma generate && next build
 npm run db:seed              # admin + definisi 6 test (item bank kosong)
 npm run import:disc-items    # bank soal + kunci skoring
 npm run import:disc-norms    # tabel konversi tally -> skor standar
-npm run import:disc-profiles # 40 rumus + rujukan kepribadian
-npm run import:belbin
-npm run import:papi
+npm run import:disc-profiles -- --alasan "…"  # 40 rumus + profil → VERSI TAFSIR DISC
+npm run import:belbin        # bank soal saja; keterangan peran lewat import:tafsir
+npm run import:papi          # bank soal saja; keterangan faktor lewat import:tafsir
+npm run import:tafsir -- --kode PAPI --alasan "…"   # kalimat tafsir/aturan → versi baru (PAPI·DISC·BELBIN·KRAEPELIN·CFIT·SEMUA)
+npm run import:tafsir -- --kode SEMUA --periksa     # baca & periksa saja, TANPA database
+npm run tafsir:awal -- --staging [--tulis]          # SEKALI: versi 1 tafsir dari tabel lama/berkas (--produksi setelah disetujui)
 npm run import:papi-norms
 npm run import:kraepelin         # bentuk KOLOM: deret angka per kolom
 npm run buat:kolom-kraepelin     # bangkitkan ulang deret angkanya (benih tetap)
@@ -201,6 +204,7 @@ npm run import:papi-norms -- --alasan "Lembar tafsir baru dari psikolog"
 npm run import:papi-norms -- --periksa
 
 npm run cek:norma            # periksa pemeriksa norma bersama + putaran CSV, TANPA database
+npm run cek:tafsir           # pembaca/pemeriksa tafsir, putaran berkas, pemeriksa aturan DISC, TANPA database
 npm run periksa:norma        # norma BERLAKU vs berkas di prisma/data/ (sidik) — BACA database
 npm run cek:papi-norms       # periksa rentang papi-norms.csv, TANPA database
 npm run cek:tahap            # periksa pembacaan tahap corong, TANPA database
@@ -387,8 +391,11 @@ Keputusan HRD. Jadi sumbernya DUA, dan yang membuatnya tetap satu kebenaran:
   `npm run periksa:norma`. **"Berbeda" berarti berkas repo harus disamakan**:
   unduh CSV versi itu, timpa berkasnya, commit — kalau tidak, import
   berikutnya dari terminal mengembalikan norma lama tanpa ada yang menyadarinya.
-- Teks/JSON lain (kategori IQ, interpretasi Kraepelin, profil DISC) **tetap
-  hanya berkas**. Lihat "Norma dari layar — Tahap H5".
+- ~~Teks/JSON lain (kategori IQ, interpretasi Kraepelin, profil DISC) tetap
+  hanya berkas~~ — **tidak berlaku lagi sejak 1 November 2026**: KALIMAT
+  TAFSIR dan ATURAN PROFIL DISC juga berversi dan boleh diubah admin dari layar,
+  dengan aturan yang sama (satu pembaca/pemeriksa, asal-alasan-pembuat-sidik,
+  berkas repo harus disamakan). Lihat "Norma & tafsir berversi".
 
 **Migrasi yang membuat tabel WAJIB menyalakan RLS-nya di migrasi yang sama**
 (21 Oktober 2026) — `ALTER TABLE "x" ENABLE ROW LEVEL SECURITY;` tepat di
@@ -5926,6 +5933,112 @@ Melihat: semua HRD. Ubah sel, unggah, hitung ulang, **dan unduh CSV** (sejak
 22 Oktober 2026, keputusan HRD K5): admin — `getApiAdminUser()` di
 `POST /api/hrd/psikotes/norma` dan `GET …/norma/[id]/csv` (403), `bolehUbah` di
 halaman (kolom Unduh hanya untuk admin).
+
+### Norma & tafsir berversi (dikerjakan 22–23 Oktober 2026; migrasi `20261101090000_tafsir_berversi`)
+
+Halaman Norma (H5) jadi **Norma & tafsir**: `/hrd/psikotes/norma/[kode]` —
+alamat tetap, kode `papi · disc · belbin · kraepelin · cfit` (Belbin baru, tanpa
+bagian angka). Sub-tab `?tab=` **Norma** · **Tafsir** · **Aturan profil** (DISC)
+· **Riwayat versi**. Migrasi **`npm run db:deploy` SEBELUM deploy** (hanya
+menambah), lalu **`npm run tafsir:awal -- --produksi --tulis`**; kode baru tetap
+jalan sebelum versi awal ada (jatuh ke tabel lama / berkas JSON).
+
+| Yang ditafsir | Sumber dulu | Sekarang |
+|---|---|---|
+| PAPI butir per rentang | `norm_bands.description` | tetap di NORMA (berversi bersama batasnya) |
+| PAPI nama/kelompok/keterangan/arti skor + deskripsi kelompok | `dimension_references` + `config.groups` | tafsir |
+| DISC 40 aturan + isi 40 profil | `profile_rules` + `profile_references` | tafsir |
+| Belbin 9 peran | `dimension_references` | tafsir |
+| Kraepelin 49 kombinasi + catatan | `kraepelin-interpretasi.json` (saat tampil) | tafsir |
+| CFIT ambang + 8 kategori + catatan | `cfit-kategori.json` (saat tampil) | tafsir |
+
+Tabel lama **tidak dibaca dan tidak ditulis lagi** (dibuang di migrasi
+berikutnya); berkas JSON Kraepelin/CFIT tetap BAWAAN kalau database belum punya
+versi, dan dipakai `cek:hasil`.
+
+**Data**: `tafsir_versi` (satu baris = isi UTUH satu versi, JSONB; satu `aktif`
+per tes lewat indeks unik parsial; RLS menyala). `test_results.tafsir_versi_id`
+dan `hasil_terkirim.tafsir_versi_id` — **NULL = versi 1** (`pilihTafsirHasil()`),
+karena `tafsir:awal` menyalin ke versi 1 isi yang benar-benar dipakai hasil lama
+(tabel lama untuk PAPI/DISC/Belbin, JSON untuk Kraepelin/CFIT). `norm_tables` dan
+`tafsir_versi` punya `ditinjau_psikolog_nama/pada` — **keterangan abu**, bukan
+butir Kelengkapan (keputusan 22 Oktober 2026, selaras K-P2); bisa diisi saat
+menyimpan atau ditandai belakangan (`TANDAI_DITINJAU`, tercatat
+`DITINJAU_PSIKOLOG`, bukan versi baru).
+
+**Satu pembaca, satu pemeriksa, satu jalan tulis** — pola `norma.ts`:
+
+- `src/lib/tafsir.ts` (murni): `bacaBerkasTafsir()` — parser importer lama
+  DIPINDAH apa adanya (staging 22 Okt: isi tabel lama = isi berkas, kelima tes);
+  `periksaTafsir()` — jumlah & kode tetap (DISC 40, PAPI 20, Belbin 9,
+  Kraepelin 49, CFIT batas menurun & terbawah tanpa batas), **kalimat kosong
+  untuk keadaan yang bisa terjadi DITOLAK**, dan isinya harus bisa ditulis
+  kembali sebagai berkas repo lalu terbaca sama persis; `tulisBerkasTafsir()`
+  (unduh per versi, admin); `masukanEngine()` — bentuk yang SAMA dengan yang
+  dulu disusun `run.ts` dari tabel, jadi `summary` tidak berubah karena
+  sumbernya pindah.
+- `src/lib/tafsir-simpan.ts`: `simpanVersiTafsir()` — dipakai route, layar,
+  `import:tafsir`, `import:disc-profiles`, `tafsir:awal`. Versi baru selalu;
+  alasan wajib; `dariVersiId` harus masih berlaku (409); catatan `TAFSIR`. Asal
+  `UBAH_KALIMAT` / `UBAH_ATURAN` ditentukan SERVER dari isi (aturan DISC berubah
+  atau tidak), `UNGGAH`, `BERKAS_REPO`.
+- **`import:papi` & `import:belbin` tidak lagi menulis keterangan** (bank soal
+  saja) — tafsirnya lewat `import:tafsir`, yang tidak terhalang "bank soal sudah
+  dipakai". `import:disc-profiles` kini MEWAJIBKAN `--alasan`.
+
+**Aturan profil DISC (K-P5)** — `src/lib/disc-aturan.ts`, murni:
+`vektorDiscMungkin()` menyusun semua kombinasi tally yang bisa dicapai (jumlah
+Minkowski per blok; Line 3 dari pasangan Paling ≠ Kurang — cara audit bagian 4),
+dikonversi norma berlaku, dipadatkan jadi **KELAS** (pola tanda + urutan
+antar-dimensi; 739 kelas, ±3 detik) karena aturan hanya membaca keduanya.
+`periksaAturanDisc()` memakai `evaluateProfileRules()` engine: DITOLAK kalau
+kombinasi yang tadinya berprofil jadi tanpa profil, atau tumpang tindih BARU
+(pasangan aturan yang tidak bertumpang tindih di versi lama — yang lama cuma
+peringatan); jumlah/nomor tidak boleh berubah; kombinasi yang No Profil-nya
+berubah DISEBUT per Line. Server memeriksa ulang di `simpanVersiTafsir()`
+(kelas disimpan di memori per norma); layar memeriksanya selagi disunting
+(`KOMBINASI_DISC`). `cek:tafsir` mengunci: aturan sama → tidak ada perubahan;
+pola tanpa aturan tetap hanya `++++`/`−−−−`; menukar urutan aturan 3 & 18
+diterima dan disebut; aturan kembar & aturan ke-41 ditolak.
+
+**Hasil membaca versinya sendiri:**
+
+- `run.ts`: `susunMasukan()`/`masukanDari()` bersama untuk
+  `calculateAttemptResult()` (menulis `tafsir_versi_id`), `hitungKering()` dan
+  `hitungKeringBanyak()` (tanpa menulis). PAPI/DISC/Belbin tersalin ke `summary`
+  saat dihitung; **Kraepelin & CFIT dibaca SAAT TAMPIL dari versi hasil itu** —
+  `ProfilHasil` menerima `tafsir`, diteruskan halaman hasil, Tinjau hasil
+  (route `sessions/[id]/hasil`), cetak gabungan, dan `/u` (dari salinan beku).
+  Pemuatnya `tafsirUntukHasil()`/`kunciTafsir()`.
+- Salinan beku menyalin `tafsir_versi_id`; `bedaDariSekarang` ikut
+  membandingkannya. Kalimat versi: `sebutanVersi(norma, tafsirVersi)`.
+
+**Pilihan penerapan (K-P4)** — `PenerapanPanel.tsx`, satu panel untuk norma
+DAN tafsir:
+
+| | |
+|---|---|
+| (a) bawaan | hanya hasil yang dihitung sesudah versi baru; hasil lama tetap angka & kalimat versinya |
+| (b) | hitung ulang rentang tanggal selesai dikerjakan; "belum terbaru" = norma **ATAU** tafsir bukan versi berlaku (`belumTerbaru()`); salinan `/u` tetap beku kecuali "perbarui juga yang terkirim"; jalan mencatat kedua versi |
+| (c) | **sebelum** simpan: `BANDINGKAN` menghitung kering ≤400 hasil di rentang (satu kueri), menyebut berapa yang tampilannya BERUBAH, berapa yang sudah dikirim, dan contoh lama vs baru (`bandingkanDraf()`); **sesudah**: halaman hasil HRD "Bandingkan dengan versi terbaru" (`?banding=1`, dihitung di layar, tidak disimpan) |
+
+Hitung ulang per hasil (admin, H7b) memakai tafsir yang BERLAKU — versi tafsir
+tidak dipilih di sana.
+
+**Kelengkapan**: `tafsirKosong` & `polaDiscTanpaRumus` membaca versi aktif;
+butir merah **"tafsir ≠ berkas repo"** (`butirTafsirBerbedaBerkas()`) hanya
+untuk asal `BERKAS_REPO` — versi buatan layar tidak merah, sama dengan norma.
+Keenam berkas tafsir disebut di `outputFileTracingIncludes`.
+
+**Izin**: melihat semua HRD; ubah, unggah, bandingkan, hitung ulang, tandai
+ditinjau, unduh — admin (`getApiAdminUser()` di `/api/hrd/psikotes/tafsir`,
+`…/tafsir/[id]/berkas`, `/api/hrd/psikotes/norma`).
+
+**Uji**: `cek:tafsir`; `uji/psikotes/02-norma-tafsir.spec.ts` ke dev:staging
+(23 Oktober 2026: lolos — kalimat CFIT, aturan DISC ditolak/diterima, (a)(b)(c),
+non-admin 403). Pembersihnya `uji/f1f2/bersihkan.ts --hapus` (awalan
+`UJI-PSIKOTES —`) kini juga membuang versi tafsir & catatan uji dan
+membandingkan dengan snapshot SEBELUM uji (`snapshot.ts` memuat `tafsir_versi`).
 
 ### Bank soal CFIT & gambar di Supabase — Tahap H6 (21 Oktober 2026, commit `5b396e7`, `8ee0096`)
 

@@ -13,6 +13,7 @@
  * Impor pertama `../bantu/db` memuat `scripts/_staging-env` (menolak ref
  * produksi); penanda staging diperiksa sebelum apa pun.
  */
+import { existsSync, readFileSync } from 'node:fs';
 import { prisma } from '../bantu/db';
 import { pastikanPenanda } from '../../scripts/_staging';
 import { AWALAN, EMAIL_UJI, ambilSnapshot } from './snapshot';
@@ -74,7 +75,14 @@ async function main() {
   const ref = /postgres\.([a-z0-9]+)/.exec(process.env.DATABASE_URL ?? '')?.[1];
   console.log(`\nBersihkan data ${AWALAN} — database ${ref} (${HAPUS ? 'HAPUS' : 'lihat saja'})\n`);
 
-  const snapAwal = await ambilSnapshot();
+  // Snapshot SEBELUM uji (persiapan) — pembanding yang benar setelah versi
+  // tafsir & catatan uji ikut dibuang.
+  const berkasAwal = 'uji/hasil/f1f2-awal.json';
+  const awalUji = existsSync(berkasAwal)
+    ? (JSON.parse(readFileSync(berkasAwal, 'utf8')) as { mulai: string; snapshot: Awaited<ReturnType<typeof ambilSnapshot>> })
+    : null;
+  const mulaiUji = awalUji ? new Date(awalUji.mulai) : null;
+  const snapAwal = awalUji?.snapshot ?? (await ambilSnapshot());
   const s = await sasaran();
   const sebelum = await hitung(s);
   console.log('Sebelum:', sebelum);
@@ -99,6 +107,27 @@ async function main() {
       await tx.screeningForm.deleteMany({ where: { id: { in: s.form }, akarId: { not: null } } });
       await tx.screeningForm.deleteMany({ where: { id: { in: s.akarForm } } });
       await tx.candidate.deleteMany({ where: { email: { startsWith: EMAIL } } });
+
+      // Tafsir berversi (1 November 2026): versi yang dibuat uji (alasan
+      // berawalan AWALAN) dibuang — hasil yang merujuknya sudah ikut terhapus di
+      // atas — lalu versi tertinggi yang tersisa diberlakukan lagi. Catatan
+      // pengaturan uji (simpan tafsir, hitung ulang, tinjauan) sejak uji mulai
+      // ikut dibuang, supaya staging kembali persis seperti sebelum uji.
+      const ujiTafsir = await tx.tafsirVersi.findMany({ where: { alasan: { startsWith: AWALAN } }, select: { testDefinitionId: true } });
+      await tx.tafsirVersi.deleteMany({ where: { alasan: { startsWith: AWALAN } } });
+      for (const defId of new Set(ujiTafsir.map((t) => t.testDefinitionId))) {
+        if (await tx.tafsirVersi.count({ where: { testDefinitionId: defId, aktif: true } })) continue;
+        const atas = await tx.tafsirVersi.findFirst({ where: { testDefinitionId: defId }, orderBy: { versi: 'desc' }, select: { id: true } });
+        if (atas) await tx.tafsirVersi.update({ where: { id: atas.id }, data: { aktif: true } });
+      }
+      if (mulaiUji) {
+        await tx.catatanPengaturan.deleteMany({
+          where: {
+            createdAt: { gte: mulaiUji },
+            jenis: { in: ['TAFSIR', 'HITUNG_ULANG_NORMA', 'HITUNG_ULANG_NORMA_SELESAI', 'DITINJAU_PSIKOLOG', 'HITUNG_ULANG_HASIL'] },
+          },
+        });
+      }
     },
     { timeout: 120_000, maxWait: 30_000 },
   );
