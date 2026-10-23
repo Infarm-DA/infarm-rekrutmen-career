@@ -52,13 +52,25 @@ klien **pg_dump 17.11** terpasang di `C:/Users/LENOVO/pgsql-klien/pgsql/bin`
 profile_rules 40 · profile_references 40 · dimension_references 29 ·
 test_definitions 6 — sama dengan database).
 
-- [ ] Supabase Dashboard → proyek produksi → **Database → Backups**. Catat:
-      cadangan harian terakhir (tanggal & jam) dan apakah tab **Point in Time**
-      aktif. **Belum diketahui** — tidak bisa dibaca dari SQL (`archive_mode`
-      selalu `on` di Supabase, untuk cadangan harian maupun PITR) dan laptop
-      ini tidak punya token Management API. Kalau PITR tidak aktif, cadangan
-      harian itulah titik pulih terdekat, dan dump di bawah wajib.
-      → PITR: ☐ aktif ☐ tidak · cadangan harian terakhir: ________________
+Cadangan Supabase produksi (Dashboard → Database → Backups, dibaca pemilik
+proyek 23 Okt 2026):
+
+| | |
+|---|---|
+| Point in Time Recovery | **TIDAK aktif** (add-on belum dinyalakan) |
+| Scheduled backups | **ada**, harian sekitar 00:00 WIB, fisik |
+| Terakhir | 22 Okt 2026 17:08 UTC = **23 Okt 2026 00:08 WIB** |
+| Berkas Storage (gambar CFIT, video) | **tidak termasuk** |
+
+**Urutan pegangan pemulihan:**
+
+1. **Dump B2 (di bawah) — UTAMA.** Paling baru (beberapa menit sebelum
+   langkah C), tapi hanya ketujuh tabel yang disentuh migrasi.
+2. **Cadangan harian — jalan TERAKHIR.** Ia menimpa SELURUH proyek ke keadaan
+   00:08 WIB; semua data hari itu (lamaran, jawaban tes, keputusan, surat
+   tercatat) hilang. Hanya kalau kerusakannya di luar ketujuh tabel dan tidak
+   ada jalan lain.
+
 - [ ] Dump + periksa, satu perintah (HANYA MEMBACA produksi):
       ```
       node scripts/cadangan-tafsir.cjs
@@ -73,6 +85,11 @@ test_definitions 6 — sama dengan database).
 - [ ] Catat waktu yang dicetak skrip (UTC & WIB) dan nama berkasnya — itulah
       titik pulih: ______________________ (UTC) / ______________ (WIB),
       berkas ________________________________.
+
+**Langkah C TIDAK BOLEH dimulai** sebelum skrip cadangan melaporkan jumlah
+baris dump = database (`cocok`) untuk KETUJUH tabel dan mencetak
+`Cadangan lengkap.` Satu `BEDA`, galat, atau keluaran yang terpotong → ulangi
+B2; jangan lanjut dengan cadangan harian sebagai gantinya.
 
 Karena migrasinya hanya menambah, cadangan ini tidak dibutuhkan untuk mundur
 kode (lihat "Rencana mundur") — ia untuk kejadian yang tidak terduga.
@@ -207,10 +224,62 @@ alasan yang sama.
 
 ### Kalau database memang harus dipulihkan
 
-Hanya untuk kerusakan data, bukan untuk mundur kode: pulihkan dari titik di
-B2 (PITR) atau dari dump tabel B2 (`pg_restore --data-only` ke tabel yang
-rusak saja). Hasil tes yang masuk sesudah titik itu ikut hilang — catat dulu
-siapa saja dari Progress rekrutmen.
+Hanya untuk kerusakan data, bukan untuk mundur kode. PITR **tidak ada**; urutan
+pegangannya seperti di B2: **dump B2 dulu**, cadangan harian 00:08 WIB hanya
+sebagai jalan terakhir (menimpa seluruh proyek, semua data hari itu hilang —
+catat dulu siapa saja dari Progress rekrutmen).
+
+#### Memulihkan tabel tertentu dari dump B2 — TERTULIS, BELUM PERNAH DIJALANKAN
+
+⛔ Setiap langkah yang menulis ke produksi butuh kata "jalankan" tersendiri.
+Dump B2 hanya berisi ketujuh tabel, dan **tidak memuat kolom
+`tafsir_versi_id`** (dibuat sebelum migrasi). Ketujuh tabel saling dirujuk
+foreign key (`hasil_terkirim` → `test_results` → `norm_tables`/
+`test_definitions`, juga dari `review_logs`, `test_attempts`, dll.), jadi
+**jangan** `TRUNCATE` lalu restore utuh — yang dipulihkan BARIS, lewat schema
+sementara.
+
+Variabel di bawah: `PGBIN=C:/Users/LENOVO/pgsql-klien/pgsql/bin`,
+`DUMP=<berkas B2>`, `T=<nama tabel>`, `URL=<DIRECT_URL tanpa sandi>`, sandi
+lewat `PGPASSWORD` (jangan diketik di baris perintah).
+
+1. Lihat isi dump (baca saja):
+   `"$PGBIN/pg_restore" --list "$DUMP"`
+2. Keluarkan data satu tabel ke teks (lokal, tidak menyentuh database):
+   `"$PGBIN/pg_restore" --data-only -t $T -f C:/Users/LENOVO/cadangan-infarm/pulih-$T.sql "$DUMP"`
+   lalu ganti sasaran `COPY public.$T` → `COPY pulih.$T` di berkas itu (baris
+   COPY menyebut kolomnya satu per satu, jadi kolom baru tidak mengganggu).
+3. ⛔ Buat tempat sementara di produksi:
+   ```sql
+   CREATE SCHEMA pulih;
+   CREATE TABLE pulih.<T> (LIKE public.<T> INCLUDING DEFAULTS);  -- tanpa FK
+   ```
+   lalu muat: `"$PGBIN/psql" "$URL" -v ON_ERROR_STOP=1 -f .../pulih-$T.sql`
+4. Bandingkan (baca saja) — baris yang hilang / berubah:
+   ```sql
+   SELECT id FROM pulih.<T> EXCEPT SELECT id FROM public.<T>;   -- hilang
+   SELECT p.id FROM pulih.<T> p JOIN public.<T> q USING (id)
+    WHERE (p.<kolom1>, p.<kolom2>, …) IS DISTINCT FROM (q.<kolom1>, q.<kolom2>, …);
+   ```
+   Sebut kolom yang ada di dump saja: `LIKE` ikut menyalin kolom
+   `tafsir_versi_id`, yang di `pulih` selalu NULL — membandingkannya membuat
+   setiap hasil baru terbaca "berubah".
+   Tulis daftarnya dan putuskan baris mana yang dikembalikan — baris yang
+   ditambahkan SESUDAH B2 (hasil tes baru) **tidak** ada di dump dan tidak
+   boleh ikut terhapus.
+5. ⛔ Kembalikan hanya baris terpilih, dalam satu transaksi:
+   ```sql
+   BEGIN;
+   INSERT INTO public.<T> (<kolom di dump>)
+     SELECT <kolom di dump> FROM pulih.<T> WHERE id IN (...)
+     ON CONFLICT (id) DO UPDATE SET <kolom> = EXCLUDED.<kolom>, ...;
+   -- periksa jumlah baris yang tersentuh, lalu COMMIT atau ROLLBACK
+   COMMIT;
+   ```
+   `tafsir_versi_id` tidak disebut → baris lama tetap/menjadi NULL = versi 1,
+   artinya sama dengan sebelum migrasi.
+6. ⛔ Bereskan: `DROP SCHEMA pulih CASCADE;` lalu `npm run cek:rls` (harus
+   BERES) dan `npm run cek:konsistensi`.
 
 ## Lain-lain
 
