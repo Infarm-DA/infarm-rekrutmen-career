@@ -441,52 +441,79 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         // teksnya ditolak tidak boleh sudah terlanjur memindahkan orangnya.
         const naskah = body.kabar === 'TIDAK' ? null : await teksPenolakan(body, tahapKeluar);
 
-        switch (body.action) {
-          case 'ABAIKAN':
-            await prisma.application.update({
-              where: { id: lamaran.id },
-              data: {
-                status: ApplicationStatus.IGNORED,
-                note: body.note || null,
-                handledById: user.id,
-                handledAt: new Date(),
-              },
-            });
-            break;
-          case 'TOLAK_SEBELUM_TES':
-            await tolakSebelumTes({ sessionId: lamaran.testSessionId!, note: alasan, olehId: user.id });
-            break;
-          case 'TOLAK_PRESCREENING': {
-            const pre = await prisma.screeningSubmission.findFirst({
-              where: { applicationId: lamaran.id, jenis: JenisTautan.PRESCREENING },
-              orderBy: { createdAt: 'desc' },
-              select: { id: true },
-            });
-            if (!pre) return NextResponse.json({ message: 'Tautan prescreening tidak ditemukan.' }, { status: 404 });
-            await tinjauJawaban({ id: pre.id, hasil: HasilTinjauanScreening.TIDAK_LOLOS, catatan: alasan, olehId: user.id });
-            break;
-          }
-          case 'TOLAK_PRESCREENING_WA':
-            await catatKeputusanWa({
-              lamaranId: lamaran.id,
-              hasil: HasilTinjauanScreening.TIDAK_LOLOS,
-              sow: body.sow ?? null,
-              catatan: alasan,
-              olehId: user.id,
-            });
-            break;
-          case 'TOLAK_HASIL_TES':
-            await setHiringDecision({
-              sessionId: lamaran.testSessionId!,
-              decision: HiringDecision.REJECTED,
-              note: alasan,
-              olehId: user.id,
-            });
-            break;
+        // Baris prescreening dan jam jawaban dibaca/diperiksa SEBELUM
+        // transaksinya — penolakannya tidak boleh separuh jalan.
+        const pre =
+          body.action === 'TOLAK_PRESCREENING'
+            ? await prisma.screeningSubmission.findFirst({
+                where: { applicationId: lamaran.id, jenis: JenisTautan.PRESCREENING },
+                orderBy: { createdAt: 'desc' },
+                select: { id: true },
+              })
+            : null;
+        if (body.action === 'TOLAK_PRESCREENING' && !pre) {
+          return NextResponse.json({ message: 'Tautan prescreening tidak ditemukan.' }, { status: 404 });
         }
-        await prisma.application.update({
-          where: { id: lamaran.id },
-          data: { tahapKeluar, keluarPada: new Date(), keluarAlasan: alasan || null },
+        const jamJawab = body.action === 'TOLAK_PRESCREENING_WA' ? bacaJamJawab(body.menjawabPada) : null;
+        if (jamJawab === 'TIDAK_TERBACA') {
+          return NextResponse.json({ message: 'Jam jawaban kandidat tidak terbaca.' }, { status: 400 });
+        }
+
+        // Riwayat tahap (M2a): keputusan, tahap keluar, dan baris `tidak_lolos`
+        // SATU transaksi (dulu 2–5 tulisan terpisah). Kabar menyusul sesudahnya.
+        await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
+          switch (body.action) {
+            case 'ABAIKAN':
+              await tx.application.update({
+                where: { id: lamaran.id },
+                data: {
+                  status: ApplicationStatus.IGNORED,
+                  note: body.note || null,
+                  handledById: user.id,
+                  handledAt: new Date(),
+                },
+              });
+              break;
+            case 'TOLAK_SEBELUM_TES':
+              await tolakSebelumTes({ sessionId: lamaran.testSessionId!, note: alasan, olehId: user.id }, tx);
+              break;
+            case 'TOLAK_PRESCREENING':
+              await tinjauJawaban(
+                { id: pre!.id, hasil: HasilTinjauanScreening.TIDAK_LOLOS, catatan: alasan, olehId: user.id },
+                tx,
+              );
+              break;
+            case 'TOLAK_PRESCREENING_WA':
+              await catatKeputusanWa(
+                {
+                  lamaranId: lamaran.id,
+                  hasil: HasilTinjauanScreening.TIDAK_LOLOS,
+                  sow: body.sow ?? null,
+                  catatan: alasan,
+                  olehId: user.id,
+                  menjawabPada: jamJawab,
+                },
+                tx,
+                riwayat,
+              );
+              break;
+            case 'TOLAK_HASIL_TES':
+              await setHiringDecision(
+                {
+                  sessionId: lamaran.testSessionId!,
+                  decision: HiringDecision.REJECTED,
+                  note: alasan,
+                  olehId: user.id,
+                },
+                tx,
+              );
+              break;
+          }
+          await tx.application.update({
+            where: { id: lamaran.id },
+            data: { tahapKeluar, keluarPada: new Date(), keluarAlasan: alasan || null },
+          });
+          await riwayat.catat({ keadaan: 'tidak_lolos', olehId: user.id, testSessionId: lamaran.testSessionId });
         });
 
         const hasil = await kabariPenolakan(body.kabar, naskah, tahapKeluar);
@@ -536,17 +563,20 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         if (!boleh.boleh) return NextResponse.json({ message: boleh.sebab }, { status: 409 });
         const tahapCadangan = posisiTab?.tab ?? 'BELUM_SCREENING';
         const alasan = body.alasan?.trim() || null;
-        await prisma.application.update({
-          where: { id: lamaran.id },
-          data: {
-            status: ApplicationStatus.ON_HOLD,
-            statusSebelumCadangan: lamaran.status,
-            tahapCadangan,
-            cadanganPada: new Date(),
-            cadanganAlasan: alasan,
-            handledById: user.id,
-            handledAt: new Date(),
-          },
+        await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
+          await tx.application.update({
+            where: { id: lamaran.id },
+            data: {
+              status: ApplicationStatus.ON_HOLD,
+              statusSebelumCadangan: lamaran.status,
+              tahapCadangan,
+              cadanganPada: new Date(),
+              cadanganAlasan: alasan,
+              handledById: user.id,
+              handledAt: new Date(),
+            },
+          });
+          await riwayat.catat({ keadaan: 'cadangan', olehId: user.id });
         });
         if (lamaran.testSessionId) {
           await prisma.reviewLog.create({
@@ -588,32 +618,38 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             return NextResponse.json({ message: 'Lamaran ini tidak sedang cadangan.' }, { status: 409 });
           }
           const tanggal = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(new Date());
-          await prisma.screeningSubmission.update({
-            where: { id: keputusan.id },
-            data: {
-              hasilTinjauan: null,
-              reviewedAt: null,
-              reviewedById: null,
-              catatanTinjauan:
-                `[Cadangan dibatalkan ${tanggal} oleh ${user.name ?? user.email} — diputuskan ulang] ` +
-                (keputusan.catatanTinjauan ?? ''),
-            },
+          await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
+            await tx.screeningSubmission.update({
+              where: { id: keputusan.id },
+              data: {
+                hasilTinjauan: null,
+                reviewedAt: null,
+                reviewedById: null,
+                catatanTinjauan:
+                  `[Cadangan dibatalkan ${tanggal} oleh ${user.name ?? user.email} — diputuskan ulang] ` +
+                  (keputusan.catatanTinjauan ?? ''),
+              },
+            });
+            await riwayat.catat({ keadaan: 'batal_cadangan', olehId: user.id });
           });
           return NextResponse.json({ ok: true });
         }
         // ON_HOLD lama ("Pertimbangkan", tanpa status sebelumnya) kembali ke
         // NEW — sama dengan "Batalkan pertimbangkan" yang sudah ada.
-        await prisma.application.update({
-          where: { id: lamaran.id },
-          data: {
-            status: lamaran.statusSebelumCadangan ?? ApplicationStatus.NEW,
-            statusSebelumCadangan: null,
-            tahapCadangan: null,
-            cadanganPada: null,
-            cadanganAlasan: null,
-            handledById: user.id,
-            handledAt: new Date(),
-          },
+        await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
+          await tx.application.update({
+            where: { id: lamaran.id },
+            data: {
+              status: lamaran.statusSebelumCadangan ?? ApplicationStatus.NEW,
+              statusSebelumCadangan: null,
+              tahapCadangan: null,
+              cadanganPada: null,
+              cadanganAlasan: null,
+              handledById: user.id,
+              handledAt: new Date(),
+            },
+          });
+          await riwayat.catat({ keadaan: 'batal_cadangan', olehId: user.id });
         });
         return NextResponse.json({ ok: true });
       }
@@ -633,17 +669,20 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             { status: 409 },
           );
         }
-        await prisma.application.update({
-          where: { id: lamaran.id },
-          data: {
-            status: ApplicationStatus.MENGUNDURKAN_DIRI,
-            statusSebelumMundur: lamaran.status,
-            tahapKeluar,
-            keluarPada: new Date(),
-            keluarAlasan: body.alasan?.trim() || null,
-            handledById: user.id,
-            handledAt: new Date(),
-          },
+        await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
+          await tx.application.update({
+            where: { id: lamaran.id },
+            data: {
+              status: ApplicationStatus.MENGUNDURKAN_DIRI,
+              statusSebelumMundur: lamaran.status,
+              tahapKeluar,
+              keluarPada: new Date(),
+              keluarAlasan: body.alasan?.trim() || null,
+              handledById: user.id,
+              handledAt: new Date(),
+            },
+          });
+          await riwayat.catat({ keadaan: 'mundur', olehId: user.id });
         });
         if (lamaran.testSessionId) {
           await prisma.reviewLog.create({
@@ -667,17 +706,20 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         // Dikembalikan PERSIS ke status sebelumnya — tautan tidak pernah
         // disentuh saat mundur dicatat, jadi tabnya kembali dihitung dari jejak
         // yang sama.
-        await prisma.application.update({
-          where: { id: lamaran.id },
-          data: {
-            status: lamaran.statusSebelumMundur ?? (lamaran.testSessionId ? ApplicationStatus.LINKED : ApplicationStatus.LOLOS_CV),
-            statusSebelumMundur: null,
-            tahapKeluar: null,
-            keluarPada: null,
-            keluarAlasan: null,
-            handledById: user.id,
-            handledAt: new Date(),
-          },
+        await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
+          await tx.application.update({
+            where: { id: lamaran.id },
+            data: {
+              status: lamaran.statusSebelumMundur ?? (lamaran.testSessionId ? ApplicationStatus.LINKED : ApplicationStatus.LOLOS_CV),
+              statusSebelumMundur: null,
+              tahapKeluar: null,
+              keluarPada: null,
+              keluarAlasan: null,
+              handledById: user.id,
+              handledAt: new Date(),
+            },
+          });
+          await riwayat.catat({ keadaan: 'batal_mundur', olehId: user.id });
         });
         return NextResponse.json({ ok: true });
       }
