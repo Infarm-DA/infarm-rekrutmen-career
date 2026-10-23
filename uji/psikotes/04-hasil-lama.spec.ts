@@ -23,6 +23,10 @@
  * lalu "Bandingkan dengan versi terbaru" pada hasil berversi KOSONG harus muncul
  * dan menampilkan kalimat lama (versi 1) berdampingan dengan kalimat baru.
  * Laporan: `uji/hasil/hasil-lama.json`.
+ *
+ * SEJAK M3 (23 Oktober 2026) perbandingan baris-per-baris ini BEDA dengan
+ * sendirinya terhadap kode sebelum M3 — tata letak & teks UI hasil berubah.
+ * Kalimat tafsir dan urutannya dijaga spek 05 (`05-urutan-tafsir`).
  */
 import { writeFileSync } from 'node:fs';
 import { request, type APIRequestContext, type Browser, type Page } from '@playwright/test';
