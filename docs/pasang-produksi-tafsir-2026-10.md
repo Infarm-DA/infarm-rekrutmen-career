@@ -1,11 +1,20 @@
 # Daftar periksa — pasang "Norma & tafsir berversi" ke produksi
 
 Untuk: pemasang (pengembang/admin) yang memegang `.env` produksi.
-Disusun 23 Oktober 2026. Yang dipasang: `main` lokal, 11 commit di depan
-`origin/main` — `4a8fd36` (kalimat DISC profil datar, usulan 10), enam commit
-"Tafsir berversi 1–7/7", penjaga importer (`fe7b7c2`), panduan HRD, uji &
-dokumen. Satu migrasi baru: `20261101090000_tafsir_berversi` (hanya
-menambah: tabel `tafsir_versi` ber-RLS, kolom nullable).
+Disusun 23 Oktober 2026. Yang dipasang: `main` lokal — seluruh commit di
+`git log --oneline origin/main..main`, mulai `4a8fd36` (kalimat DISC profil
+datar, usulan 10), enam commit "Tafsir berversi 1–7/7", penjaga produksi untuk
+skrip, perbaikan pengaman staging, panduan HRD, uji & dokumen. Satu migrasi
+baru: `20261101090000_tafsir_berversi`.
+
+**Migrasinya HANYA MENAMBAH** (diperiksa baris per baris, 23 Okt): satu tabel
+baru `tafsir_versi` (+ `ENABLE ROW LEVEL SECURITY`), dua indeks unik di tabel
+itu, tiga foreign key `ON DELETE RESTRICT`, dan empat kolom NULLABLE —
+`test_results.tafsir_versi_id`, `hasil_terkirim.tafsir_versi_id`,
+`norm_tables.ditinjau_psikolog_nama/pada`. **Tidak ada** DROP, RENAME, ubah
+tipe kolom, maupun UPDATE/DELETE data; semua perintahnya `IF NOT EXISTS` /
+idempoten. Tabel lama (`profile_rules`, `profile_references`,
+`dimension_references`) tidak disentuh.
 
 **Aturan:** setiap langkah bertanda ⛔ MENULIS ke produksi. Berhenti di sana,
 laporkan hasil langkah sebelumnya, dan **jalankan hanya setelah kata
@@ -33,6 +42,35 @@ Semua perintah dari akar repo, di laptop yang `.env`-nya produksi.
       Kalau ada yang lain, atau "drift" → BERHENTI, laporkan.
 - [ ] `npm run cek:checksum-migrasi -- --produksi`
       **Harap:** tidak ada migrasi terpasang yang berbeda dari berkasnya.
+
+## B2. Titik cadangan — SEBELUM langkah C
+
+- [ ] Catat waktunya, dalam UTC dan WIB: `date -u; TZ=Asia/Jakarta date`
+      → tulis di sini: ______________________ (UTC) / ______________ (WIB).
+      Inilah titik pulih kalau database harus dikembalikan.
+- [ ] Supabase Dashboard → proyek produksi → **Database → Backups**: catat
+      cadangan harian terakhir (tanggal & jam). Kalau **Point in Time
+      Recovery** aktif, catat bahwa titik di atas bisa dipulihkan; kalau tidak
+      aktif, cadangan harian itulah titik pulih terdekat — dan dump di bawah
+      wajib.
+- [ ] Dump tabel yang terdampak (laptop ini belum punya `pg_dump`; pakai
+      PostgreSQL client 15+ atau Supabase CLI):
+      ```
+      pg_dump "$DIRECT_URL" -Fc \
+        -t test_results -t hasil_terkirim -t norm_tables \
+        -t profile_rules -t profile_references -t dimension_references \
+        -t test_definitions \
+        -f cadangan-sebelum-tafsir-<YYYYMMDD-HHMM>.dump
+      ```
+      `DIRECT_URL` dibaca dari `.env` produksi tanpa ditampilkan
+      (`set -a; . ./.env; set +a` di terminal TERPISAH, lalu tutup terminal itu
+      sesudahnya — jangan biarkan variabel produksi tinggal di terminal kerja).
+      Simpan berkasnya di
+      luar repo. Periksa: `pg_restore -l cadangan-….dump | head` membaca tujuh
+      tabel itu.
+
+Karena migrasinya hanya menambah, cadangan ini tidak dibutuhkan untuk mundur
+kode (lihat "Rencana mundur") — ia untuk kejadian yang tidak terduga.
 
 ## C. ⛔ Migrasi
 
@@ -98,11 +136,57 @@ Semua perintah dari akar repo, di laptop yang `.env`-nya produksi.
       CFIT --alasan "uji penjaga"`) — **harap: ditolak, exit 2**, tidak ada
       versi baru.
 
-## Kalau ada yang salah
+## Rencana mundur
 
-- Migrasi hanya menambah; kode lama tetap jalan di atasnya. Mundur = deploy
-  ulang commit sebelumnya di Vercel (Instant Rollback), tanpa menyentuh
-  database.
+### Kapan
+
+Halaman HRD galat sesudah langkah F, hasil tes gagal dihitung, atau kalimat
+tafsir yang tampil berbeda dari yang dipakai kemarin. Yang **bukan** alasan
+mundur: butir merah "tafsir ≠ berkas repo" di Kelengkapan (itu temuan untuk
+disamakan).
+
+### Caranya — KODE saja, database tidak disentuh
+
+1. Vercel → proyek `infarm-rekrutmen` → **Deployments** → deployment
+   Production SEBELUM langkah F (commit `06149ca`, `origin/main` lama) → **⋯ →
+   Promote to Production** (atau **Instant Rollback** di halaman proyek).
+2. Tunggu "Ready", buka `/hrd` dan satu halaman hasil.
+3. **Jangan** membalik migrasi, menghapus tabel `tafsir_versi`, atau
+   mengosongkan kolom `tafsir_versi_id`. Kode lama memang tidak membacanya —
+   dibuktikan di staging: kode `4a8fd36` menghitung, mengirim ke user, dan
+   menampilkan hasil di database yang sudah dimigrasi
+   (`uji/psikotes/04-hasil-lama.spec.ts`).
+4. `git push` berikutnya ke `main` menerbitkan kode baru lagi — jangan push
+   sampai sebabnya ditemukan.
+
+### Yang terjadi pada data tafsir selama mundur
+
+| Data | Selama kode lama berjalan | Sesudah kode baru terbit lagi |
+|---|---|---|
+| Tabel `tafsir_versi` (versi 1 dari `tafsir:awal`, dan versi buatan layar) | tetap ada, **tidak dibaca dan tidak ditulis** | dipakai lagi apa adanya; tidak ada yang hilang |
+| Kalimat yang diubah lewat layar sebelum mundur | **tidak tampil** — kode lama membaca tabel lama (PAPI/DISC/Belbin) dan berkas JSON (Kraepelin/CFIT) | berlaku lagi |
+| Hasil yang dihitung kode BARU sebelum mundur | PAPI/DISC/Belbin: kalimatnya tersimpan di hasil, tampil sama. **Kraepelin/CFIT: tampil dengan kalimat berkas JSON**, bukan versi yang tercatat — beda hanya kalau versi itu sudah diubah lewat layar | kembali ke versi yang tercatat |
+| Hasil yang dihitung kode LAMA selama mundur | kolom versi kosong | dibaca sebagai versi 1 = isi yang memang dipakai kode lama (tabel lama / JSON) — **tepat**, selama tabel lama tidak diubah selama mundur |
+| `/u` yang dikirim selama mundur | salinan beku tanpa versi | dibaca versi 1 — tepat, alasan yang sama |
+| Hitung ulang yang sedang berjalan (`HITUNG_ULANG_NORMA` terbuka) | berhenti (tombolnya tidak ada di kode lama) | "Lanjutkan" muncul lagi |
+
+Dua hal yang harus dihindari SELAMA mundur, karena kode lama masih bisa
+melakukannya: (1) menjalankan `import:papi`, `import:belbin`, atau
+`import:disc-profiles` versi lama — itu menulis tabel lama sehingga hasil
+yang dihitung selama mundur tidak lagi sama dengan versi 1; (2) mengubah
+`prisma/data/kraepelin-interpretasi.json` / `cfit-kategori.json` lalu deploy —
+alasan yang sama.
+
+### Kalau database memang harus dipulihkan
+
+Hanya untuk kerusakan data, bukan untuk mundur kode: pulihkan dari titik di
+B2 (PITR) atau dari dump tabel B2 (`pg_restore --data-only` ke tabel yang
+rusak saja). Hasil tes yang masuk sesudah titik itu ikut hilang — catat dulu
+siapa saja dari Progress rekrutmen.
+
+## Lain-lain
+
 - Versi tafsir tidak pernah dihapus aplikasi. Versi yang keliru diganti dengan
   versi baru (layar atau `import:tafsir … --produksi`), bukan dihapus.
-- Sesudah ini, **setiap `import:*` ke produksi wajib `--produksi`**.
+- Sesudah ini, **setiap skrip yang menulis ke produksi wajib `--produksi`**,
+  dan `reset:*` tidak bisa ke produksi sama sekali.
