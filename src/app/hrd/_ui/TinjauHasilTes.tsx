@@ -599,7 +599,7 @@ export default function TinjauHasilTes({
             )}
           </div>
           <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
-            {tampilan === 'JAWABAN' && <span>Hanya untuk HRD — jawaban mentah tidak ikut terkirim ke user.</span>}
+            {tampilan === 'JAWABAN' && <span>Hanya untuk HRD. Jawaban mentah tidak ikut terkirim ke user.</span>}
             {tesAktif.versiNorma && <span>{tesAktif.versiNorma}</span>}
             {tesAktif.resultId && (
               <BarisHitungUlang
