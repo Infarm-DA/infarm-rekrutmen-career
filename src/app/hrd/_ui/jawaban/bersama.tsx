@@ -53,10 +53,50 @@ export function useDataJawaban(resultId: string) {
 export function BarisHitungUlang({
   status,
   satuan = 'jawaban',
+  ringkas = false,
 }: {
   status: Muat<{ hitungUlang: StatusHitungUlang }>;
   satuan?: 'jawaban' | 'soal tersimpan';
+  /**
+   * Bentuk SINGKAT untuk bilah satu baris di Tinjau hasil (M3c, 23 Oktober
+   * 2026): "Dihitung ulang: cocok", kalimat lengkapnya di tooltip. TIDAK COCOK
+   * tetap merah dan bertulisan — yang disingkat cuma rinciannya.
+   */
+  ringkas?: boolean;
 }) {
+  if (ringkas) {
+    if (status.keadaan === 'memuat') return <span className="text-meta text-tinta-redup">Menghitung ulang…</span>;
+    if (status.keadaan === 'galat')
+      return (
+        <span className="text-meta text-tinta-redup" title={status.pesan}>
+          Hitung ulang tidak terbaca
+        </span>
+      );
+    const s = status.data.hitungUlang;
+    const lengkap = kalimatHitungUlang(s, satuan);
+    if (s.status === 'COCOK')
+      return (
+        <span className="inline-flex items-center gap-1.5 text-meta font-medium text-brand-800" title={lengkap}>
+          <IconCentang className="h-4 w-4" />
+          Dihitung ulang: cocok
+        </span>
+      );
+    if (s.status === 'TIDAK_COCOK')
+      return (
+        <span
+          className="inline-flex items-center gap-1.5 text-meta font-semibold text-rose-700"
+          title={[lengkap, ...s.selisih].join('\n')}
+        >
+          <IconPeringatan className="h-4 w-4 shrink-0" />
+          Dihitung ulang: TIDAK COCOK
+        </span>
+      );
+    return (
+      <span className="text-meta text-tinta-redup" title={lengkap}>
+        Tidak bisa dihitung ulang
+      </span>
+    );
+  }
   if (status.keadaan === 'memuat') return <span className="text-meta text-tinta-redup">Menghitung ulang dari jawaban tersimpan…</span>;
   if (status.keadaan === 'galat') return <span className="text-meta text-tinta-redup">Hitung ulang tidak terbaca: {status.pesan}</span>;
   const s = status.data.hitungUlang;
