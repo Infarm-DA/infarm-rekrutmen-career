@@ -256,6 +256,8 @@ npm run cek:simulasi         # periksa aturan soal di halaman simulasi, TANPA da
 npm run cek:video            # periksa aturan video instruksi (Supabase Storage), TANPA database
 npm run periksa:video        # BACA bucket Supabase: kunci, bucket, nama berkas, tautan — butuh SUPABASE_* di .env
 npm run cek:gambar-cfit      # periksa aturan gambar soal CFIT & kunci yang tidak bocor, TANPA database
+npm run cek:kraepelin-benih  # kunci sidik soal tiap versi pembuat soal Kraepelin, TANPA database
+npm run cek:hitung-ulang     # semua hasil staging dihitung ulang = tersimpan, + kasus rusak terdeteksi — STAGING, BACA saja
 npm run cfit:pindah-gambar             # rencana pindah gambar CFIT ke bucket privat — butuh SUPABASE_*
 npm run cfit:pindah-gambar -- --tulis  # SEKALI JALAN: unggah, cocokkan sidik, catat
 npm run periksa:gambar-cfit  # BACA bucket soal-cfit: privat, satu berlaku per soal, sidik cocok
@@ -1263,6 +1265,23 @@ Empat hal yang jangan diubah tanpa membaca ini:
 test lain yang soalnya memang tetap, dan attempt lama yang dikerjakan sebelum
 pengacakan ada.
 
+##### Pembuat soal DIKUNCI, bukan disalin per sesi (23 Oktober 2026, M4)
+
+Keputusan HRD: soal Kraepelin **tidak** disalin per sesi dan **tidak** diberi
+kolom sidik. Yang membuat "soal dibuat ulang dari benih" bisa dipercaya untuk
+audit adalah **`npm run cek:kraepelin-benih`**: sidik SHA-256 dari 130 kotak
+untuk lima benih per versi pembuat soal, ditulis tetap di skripnya.
+
+- **Versi pembuat soal lama TIDAK BOLEH diubah atau dihapus** — `soalKraepelinGrid()`
+  (v1, benih positif) dan `soalKraepelinGridV2()` (v2, benih negatif).
+- **Versi baru = fungsi baru + tanda versi baru** di `soalDariBenih()` dan
+  `versiPembuatSoal()`, lalu sidiknya DITAMBAHKAN ke daftar `TERKUNCI` — baris
+  lama tidak disentuh.
+- **Kalau `cek:kraepelin-benih` gagal, yang benar mengembalikan kodenya**,
+  bukan memperbarui sidiknya: sidik yang diperbarui berarti setiap hasil lama
+  dinilai ulang terhadap kotak yang tidak pernah dilihat kandidatnya.
+- Jalankan setiap kali menyentuh `src/lib/kraepelin-soal.ts`.
+
 ##### Aturan kotak v2 — lembar soal HRD (14 September 2026)
 
 HRD menyebut dua aturan lembar soalnya, dan keduanya berbeda dari penyusun
@@ -1742,7 +1761,8 @@ Empat hal lain yang jangan diubah tanpa membaca ini:
   bagian 2 — itu memang konsekuensinya.
 
   **Pembacanya SATU: `bacaJawaban()` di `scoring/cfit.ts`, diekspor** dan
-  dipakai juga tabel jawaban mentah halaman hasil HRD (22 Oktober 2026). Tabel
+  dipakai juga tampilan Jawaban HRD (`jawaban-audit.ts`, M4 — dulu tabel jawaban
+  mentah halaman hasil, 22 Oktober 2026). Tabel
   itu dulu membaca `pilihan` sebagai satu huruf lalu GALAT
   (`pilihan.toLowerCase is not a function`) pada setiap kandidat yang menjawab
   bagian 2 — skornya benar, halamannya mati. Ditemukan audit psikotes; dikunci
@@ -5994,10 +6014,10 @@ terpisah "M3b" di `docs/peta-dampak.md`; jangan dianggap sudah ikut.
 | Kirim hasil ke user | tombol di kepala → `PanelKirimUser` dalam pop-up di atas jendela (fungsi sama; juga saat baca-saja) |
 | Bilah keputusan | hanya kalau bukan `bacaSaja`; di baca-saja keadaannya di kepala |
 | Tab tes | lencana amber "N catatan" (= `peringatan.length`) atau "perlu diperiksa" (ringkasan kosong) — sumber yang sama dengan titik amber lama |
-| Bilah di bawah tab | versi norma + kalimat ipsatif (catatan netral). Saklar Ringkasan \| Jawaban = **M4**, belum digambar |
+| Bilah di bawah tab | versi norma + kalimat ipsatif (catatan netral) + saklar Ringkasan \| Jawaban dan baris status hitung ulang (**M4**, bagian di bawah) |
 | PAPI | tabel 20 faktor per AREA dari `summary.groups` (nama area dari data, bukan mockup); radar dilipat; area pertama & faktor pertama terbuka; **"Kalau skornya rendah/tinggi" KEDUANYA terlipat tanpa lencana** — PAPI tidak punya batas rendah/tinggi |
-| CFIT | IQ tinta + "/ambang" **tetap** (ambang = data tafsir); catatan "dari tabel konversi · boleh dibandingkan" di bawah angka (HRD saja); kunci ganda hanya di kotak "Perlu diperhatikan" (tidak diulang di paragraf); tabel per bagian berbilah netral + %; tombol "Lihat N soal ini" = M4 |
-| Kraepelin | netral; grafik per bagian TUMPUK benar (abu tua) + salah (rose-300) dari `summary.segmen`, legenda bertulisan; "dilewati" per bagian = M4 (tidak tersimpan, dan menurunkannya = aturan hitung kedua) |
+| CFIT | IQ tinta + "/ambang" **tetap** (ambang = data tafsir); catatan "dari tabel konversi · boleh dibandingkan" di bawah angka (HRD saja); kunci ganda hanya di kotak "Perlu diperhatikan" (tidak diulang di paragraf); tabel per bagian berbilah netral + %; tombol "Lihat N soal ini" di kotak "Perlu diperhatikan" (M4) |
+| Kraepelin | netral; grafik per bagian TUMPUK benar (abu tua) + salah (rose-300) dari `summary.segmen`, legenda bertulisan; "dilewati" per bagian TIDAK di Ringkasan — di tampilan Jawaban (M4), lihat di bawah |
 | DISC | grafik 330×232, nilai di tiap titik (koma desimal, minus sungguhan), kartu profil berdiri sendiri di bawah grafiknya; garis HIJAU mengikuti mockup (keputusan HRD 23 Okt) |
 | Belbin | poligon LURUS dan HIJAU (mockup, keputusan HRD 23 Okt), cincin segi sembilan, bilah proporsi netral, label utuh + skor; kalimat penjelas lengkungan dibuang (teks UI, bukan tafsir) |
 | `/u` | logo `public/brand/logo-infarm-career.png` (**hanya `/u`**); kepala rata tengah + pil Untuk/Rahasia/Tautan berlaku sampai (`expiresAt`); bilah tab menempel (logo kecil + nama); nama tes tanpa samaran; versi norma di kaki tab; footer "Dikirim … · `lastSentAt`"; cetak = kop nama + Rahasia diulang tiap halaman (`print:table-header-group`), semua panel & lipatan tercetak (`beforeprint` di `PanelTab`) |
@@ -6008,6 +6028,86 @@ bersyarat**: kalimat yang tidak di-DOM hilang dari cetakan dan dari uji.
 
 Spek 04 (`04-hasil-lama`) membandingkan baris teks UI apa adanya, jadi BEDA
 sejak M3 karena tata letaknya — penggantinya spek 05 (urutan kalimat tafsir).
+
+### Tampilan Jawaban & hitung ulang audit — M4 (23 Oktober 2026)
+
+Mockup `Hasil-CFIT-Jawaban`, `Hasil-Kraepelin-Jawaban`. Gunanya: HRD bisa
+**mengaudit** hasil psikotes — melihat soal dan jawaban mentah kandidat, dan
+melihat bahwa skor yang tampil memang keluaran fungsi skor aplikasi atas jawaban
+itu. Skor, norma, tafsir, runner, dan lamanya tes **tidak disentuh** (`verify:*`
+identik sebelum/sesudah). **Tanpa migrasi.**
+
+**Tempatnya:** saklar **Ringkasan | Jawaban** di bilah bawah tab tes jendela
+Tinjau hasil (bawaan Ringkasan, kembali ke sana tiap ganti tab), dan bagian
+**"Jawaban kandidat"** di halaman hasil `/hrd/results/[id]` — SATU komponen
+(`src/app/hrd/_ui/jawaban/TampilanJawaban.tsx`), bukan salinan. Bagian lama
+halaman hasil ("Jawaban tiap soal / kontribusi tiap blok" dan "Jawaban asli
+kandidat", termasuk salinan aturan benar/salah CFIT) DIBUANG.
+
+**Status hitung ulang** — baris di bilah yang sama, dibaca saat tab tes dibuka:
+
+| Bunyi | Artinya |
+|---|---|
+| "Dihitung ulang dari N jawaban: cocok dengan hasil tersimpan" (hijau tua + centang) | engine dijalankan ulang atas jawaban tersimpan, dengan norma, rumus, dan versi tafsir MILIK hasil itu; `summary`, `warnings`, dan skor per dimensi sama persis |
+| "… TIDAK COCOK …" (merah, beserta selisihnya) | yang tampil bukan keluaran engine atas jawaban yang ada — data perlu diperiksa, jangan dipakai memutuskan |
+| "Tidak bisa dihitung ulang: …" (abu) | simulasi (tidak pernah dinilai), belum dihitung, perhitungan tersimpan gagal, atau engine galat |
+
+Kraepelin berbunyi "dari N **soal tersimpan**".
+
+Jalurnya: `hitungUlangAudit()` (`src/lib/hitung-ulang-audit.ts`, TIDAK PERNAH
+menulis) → `hitungKering()` (`run.ts` — masukan & engine yang sama dengan
+perhitungan yang disimpan; kini ikut mengembalikan skor, kontribusi, langkah,
+dan masukan; `tanpaNorma` untuk hasil yang tersimpan tanpa norma) →
+`bandingkanHasil()` (`hitung-ulang-banding.ts`, murni). Route:
+`GET /api/hrd/hasil/[resultId]/jawaban` (`?isi=status` = baris status saja),
+`getApiHrdUser()`.
+
+**Status tiap soal DIBACA dari keluaran engine**, tidak dihitung di layar —
+`rincian` di `calculationSteps` (CFIT, Kraepelin) dan `contributions` (PAPI,
+DISC, Belbin); penyusunnya `susunJawaban()` (`src/lib/jawaban-audit.ts`, murni).
+Kalimat soal & pernyataan dari bank soal apa adanya (aturan B).
+
+| Tes | Isi tampilan Jawaban |
+|---|---|
+| CFIT | saringan Semua · Benar · Salah · Kunci ganda kurang huruf · Tidak dijawab + per bagian; baris: no (dan no di gambar), bagian, gambar kecil (Perbesar, route HRD), kunci, jawaban, status ("Salah · kurang N huruf"), lama bagian. "Lihat N soal ini" membuka saringan kunci ganda. **Kunci terlihat semua HRD login** (keputusan HRD 23 Okt, sama dengan halaman hasil dulu); "Tampilkan kunci" Bank soal tetap admin |
+| Kraepelin kotak | ringkas angka; grafik per bagian benar/salah/dilewati; kisi soal per bagian; panel soal (kotak 5×5 yang SAMA dengan layar kandidat, "a + b = n → kunci", jawaban, status, jeda dari `timeSpentMs`, sebelumnya/berikutnya); tabel "Hanya salah & dilewati" |
+| PAPI | 90 pasang pernyataan, pilihan ditandai, faktor yang mendapat poin; saringan "penyumbang faktor". Di jendela Tinjau hasil, nama faktor di tabel Ringkasan = tombol ke saringan itu (halaman hasil: lewat pilihan saringan saja — server component tidak bisa memberi penangan klik) |
+| DISC | tiap blok: kata + dimensi + Paling/Kurang + poin yang dihitung (bertanda * = dipilih tapi tidak dihitung); jumlah per Line dari `summary.profile` |
+| Belbin | matriks bagian × peran (poin dari kontribusi, total per bagian, jumlah = total peran Ringkasan) + rincian kalimat per bagian (terlipat) |
+
+Lima hal yang jangan diubah tanpa membaca ini:
+
+- **Kraepelin "bagian" = segmen antar PINDAH dari `summary.segmen`**, panjangnya
+  berbeda tiap bagian — bukan 10 × 13 seperti contoh mockup. "Dilewati" = soal
+  berlabel `PINDAH` di rincian engine (yang hangus saat PINDAH ditekan); per
+  bagian jumlahnya selalu 1 kecuali bagian terakhir, menurut definisi segmen —
+  karena itu TIDAK ditambahkan ke grafik Ringkasan. "Tidak dicapai" (sesudah soal
+  terakhir yang dibuka) digambar terpisah dan tidak dihitung apa pun.
+- **Soal Kraepelin dibuat ulang dari benih** — kisinya hanya tampil kalau hitung
+  ulangnya COCOK; kalau tidak: "Soal sesi ini tidak tersimpan — tidak bisa
+  diaudit per soal" (ringkasan tetap). Yang menjamin pembuat soal tidak berubah:
+  `cek:kraepelin-benih`. Benihnya tidak pernah ikut respons; yang ikut cuma versi
+  pembuat soal (`versiPembuatSoal()`).
+- **Gambar CFIT yang tampil = versi yang BERLAKU SEKARANG** (route HRD
+  `/api/hrd/cfit/gambar/[nomor]`), **bukan pasti gambar yang dilihat
+  kandidat** — dikatakan di kaki tabel. Penggantian lewat Bank soal (H6)
+  memang hanya untuk pindaian ulang soal yang sama, tapi kesamaannya dinyatakan
+  orang, bukan diperiksa program. Kalau gambar soal itu pernah diganti,
+  bandingkan tanggal penggantiannya (Psikotes → Tes → Bank soal, riwayat versi
+  per soal; `gambar_soal_cfit.created_at`) dengan tanggal kandidat mengerjakan
+  bagiannya. Tampilan Jawaban belum menandai soal yang gambarnya diganti
+  sesudah dikerjakan.
+- **Hanya HRD login** — tidak pernah di `/u`, `/s`, surat, atau "Kirim hasil ke
+  user"; `cek:gambar-cfit` memindai jalur itu tidak menyentuh modul/route
+  Jawaban. Halaman `/u` tidak memuat saklar maupun kalimat "Hanya untuk HRD".
+- **Hitung ulang yang COCOK tidak membuktikan setiap jawaban** — jawaban salah
+  yang diganti jawaban salah lain tidak menggeser skor. Yang dibuktikan: skor
+  yang tampil = fungsi skor atas jawaban yang tersimpan.
+
+Uji: `npm run cek:hitung-ulang` (staging, baca saja — semua hasil cocok + kasus
+rusak di MEMORI terdeteksi tidak cocok) dan `uji/psikotes/07-jawaban-audit.spec.ts`
+(satu sesi per tes lewat jalur kandidat, angka per soal = ringkasan engine,
+tangkapan layar `uji/hasil/tangkap-m4/`).
 
 ### Norma & tafsir berversi (dikerjakan 22–23 Oktober 2026; migrasi `20261101090000_tafsir_berversi`)
 

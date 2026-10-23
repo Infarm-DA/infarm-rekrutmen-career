@@ -64,7 +64,7 @@ function tulisDurasi(detik: number | null): string {
   return d === 0 ? `${m} menit` : `${m} menit ${d} detik`;
 }
 
-function bacaKotak(payload: unknown): KotakSoal | null {
+export function bacaKotak(payload: unknown): KotakSoal | null {
   const p = payload as Partial<KotakSoal> | null;
   if (!p || !Array.isArray(p.kotak) || !Array.isArray(p.tanda)) return null;
   if (p.kotak.length === 0 || p.kotak.length !== p.tanda.length) return null;
@@ -82,7 +82,7 @@ function bacaKotak(payload: unknown): KotakSoal | null {
  * setiap kali. Kalau kuncinya ikut disimpan, suatu saat kotak dan kuncinya
  * berbeda — dan yang berbeda itu tidak menimbulkan error, hanya skor yang salah.
  */
-function kunciJawaban(soal: KotakSoal): { nilai: number; suku: number[] } | null {
+export function kunciJawaban(soal: KotakSoal): { nilai: number; suku: number[] } | null {
   const suku: number[] = [];
   for (let b = 0; b < soal.kotak.length; b++) {
     for (let k = 0; k < soal.kotak[b].length; k++) {

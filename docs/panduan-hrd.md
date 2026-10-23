@@ -548,6 +548,54 @@ Yang perlu diketahui per tes:
 > atau tunda keputusan yang bergantung pada tafsir PAPI sampai perbaikan
 > selesai.
 
+### Memeriksa jawaban kandidat (saklar Ringkasan | Jawaban)
+
+Di bilah tipis bawah tab tes ada saklar **Ringkasan | Jawaban**. Jendela selalu
+dibuka di **Ringkasan**. Tekan **Jawaban** untuk melihat soal dan jawaban
+kandidat satu per satu. Jawaban ini **hanya untuk HRD** — tidak ikut terkirim ke
+user peminta, dan tidak pernah tampil di halaman user.
+
+Di bilah yang sama ada **baris pemeriksaan**. Saat tab dibuka, aplikasi
+menghitung ulang skornya dari jawaban yang tersimpan:
+
+- **"Dihitung ulang dari N jawaban: cocok dengan hasil tersimpan"** (hijau,
+  bertanda centang) — skor yang tampil memang hasil perhitungan aplikasi atas
+  jawaban kandidat itu.
+- **"… TIDAK COCOK …"** (merah) — ada yang tidak beres pada datanya.
+  **Jangan memutuskan memakai hasil ini**; laporkan ke administrator beserta
+  nama kandidat dan tesnya.
+- **"Tidak bisa dihitung ulang: …"** (abu-abu) — misalnya sesi simulasi, atau
+  hasil yang belum dihitung. Sebabnya ditulis di sana.
+
+Yang terlihat per tes:
+
+- **CFIT** — daftar 50 soal dengan gambar kecilnya (tekan untuk memperbesar),
+  kunci, jawaban kandidat, dan statusnya. Saringan di atas: Benar, Salah, Kunci
+  ganda kurang huruf, Tidak dijawab, dan per bagian. Tombol **"Lihat N soal
+  ini"** di kotak kuning langsung membuka soal-soal berkunci ganda yang hanya
+  dijawab satu huruf.
+- **Kraepelin** — kotak bernomor untuk setiap soal, dikelompokkan per bagian.
+  Satu bagian = jarak antara dua kali menekan PINDAH, jadi panjangnya
+  berbeda-beda. Abu tua = benar, merah muda = salah, bergaris = dilewati saat
+  pindah bagian, bergaris putus = tidak dicapai. Tekan satu kotak untuk melihat
+  soalnya persis seperti di layar kandidat, beserta kunci, jawaban, dan jedanya.
+  Di bawahnya ada daftar "Hanya salah & dilewati".
+- **PAPI** — 90 pasang pernyataan dengan pilihan kandidat ditandai, dan faktor
+  yang mendapat poin. Di Ringkasan, nama faktor bisa ditekan untuk langsung
+  melihat soal-soal yang menyumbang skor faktor itu.
+- **DISC** — tiap blok: kata-katanya, pilihan Paling/Kurang, dan poin yang
+  benar-benar dihitung. Di atasnya jumlah per Line.
+- **Belbin** — tabel poin per bagian dan peran, dan kalimat lengkap tiap bagian.
+
+> **Perlu diingat.** Soal Kraepelin berbeda untuk setiap kandidat dan tidak
+> disimpan satu per satu; yang tampil disusun ulang dari kode soal kandidat
+> itu. Itu hanya ditampilkan kalau pemeriksaannya **cocok**. Kalau tidak,
+> tertulis "Soal sesi ini tidak tersimpan — tidak bisa diaudit per soal", dan
+> Ringkasannya tetap bisa dibaca.
+
+Tampilan yang sama ada di halaman hasil satu tes (bagian **Jawaban kandidat**,
+tombol **Tampilkan jawaban per soal**).
+
 ### Memutuskan
 
 Di bagian bawah jendela, tulis alasan atau catatan, lalu pilih:

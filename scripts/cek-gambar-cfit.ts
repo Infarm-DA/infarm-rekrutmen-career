@@ -169,5 +169,36 @@ benar('kosong ditolak', periksaGambarBaru(new Uint8Array(), lama).tolak.length >
 benar('lebih dari 4 MB ditolak', periksaGambarBaru(jpegPalsu(1600, 432, UKURAN_MAKS_GANTI + 1), lama).tolak.length > 0);
 benar('selisih rasio tanpa pembanding = null', selisihRasio({ lebar: 1, tinggi: 1 }, null) === null);
 
+// ── Tampilan JAWABAN (M4) hanya untuk HRD login ──────────────────────────────
+// Jawaban mentah, kunci CFIT, dan kotak Kraepelin tidak boleh sampai ke /u, /s,
+// halaman kandidat, surat, atau "Kirim hasil ke user". Yang dijaga di sini:
+// tidak satu pun berkas jalur itu menyentuh modul/route Jawaban.
+{
+  const jalurLuar = [
+    ...berkasDi('src/app/u'),
+    ...berkasDi('src/app/s'),
+    ...berkasDi('src/app/t'),
+    ...berkasDi('src/app/api/candidate'),
+    ...berkasDi('src/app/api/screening'),
+    ...berkasDi('src/app/api/hrd/sessions/[sessionId]/kirim-hasil'),
+    ...berkasDi('src/app/api/hrd/hasil-massal'),
+    'src/lib/mailer.ts',
+    'src/lib/hasil-link.ts',
+    'src/lib/hasil-beku.ts',
+  ].filter((f) => existsSync(f));
+  benar('jalur luar HRD terbaca', jalurLuar.length > 15, `${jalurLuar.length} berkas`);
+  for (const f of jalurLuar) {
+    const kode = readFileSync(f, 'utf8');
+    benar(
+      `${f} tidak menyentuh tampilan Jawaban`,
+      !/jawaban-audit|hitung-ulang-audit|_ui\/jawaban\/|\/api\/hrd\/hasil\/[^'"`]*\/jawaban/.test(kode),
+    );
+  }
+  const rJawaban = readFileSync('src/app/api/hrd/hasil/[resultId]/jawaban/route.ts', 'utf8');
+  benar('route Jawaban menuntut HRD login', rJawaban.includes('getApiHrdUser()') && rJawaban.includes("status: 401"));
+  benar('route Jawaban tidak mengirim benih Kraepelin', !/soalSeed\s*[,:}]/.test(rJawaban.replace(/soalSeed: true/, '').replace(/versiPembuatSoal\(attempt\.soalSeed\)/, '')));
+  benar('route Jawaban tidak mengalirkan gambar CFIT sendiri', !/bacaGambarCfit|object\/sign/.test(rJawaban));
+}
+
 console.log(`\ncek:gambar-cfit — ${lolos} lolos, ${gagal} gagal`);
 if (gagal > 0) process.exit(1);

@@ -23,6 +23,12 @@ export type SumberHitung = {
   tafsirVersiId?: string;
   normaDraf?: { kode: KodeNorma; isi: IsiNorma };
   tafsirDraf?: IsiTafsir;
+  /**
+   * Hitung TANPA norma — hanya untuk hitung ulang audit (M4) atas hasil yang
+   * dulu tersimpan tanpa norma. Tanpa ini norma aktif dimuat, dan hasil yang
+   * memang tidak punya norma terbaca berbeda hanya karena norma terbit sesudahnya.
+   */
+  tanpaNorma?: boolean;
 };
 
 /** Norma dari isi draf — `keBand()` + pencari aplikasi, jalur yang sama dengan `_norma-berkas`. */
@@ -69,7 +75,9 @@ type AttemptUntukMasukan = Prisma.TestAttemptGetPayload<{ include: { responses: 
 
 /** Norma, rumus, dan tafsir untuk satu definisi — sama bagi setiap attempt-nya. */
 async function sumberUntuk(def: DefinisiLengkap, opsi: SumberHitung) {
-  const norm = opsi.normaDraf
+  const norm = opsi.tanpaNorma
+    ? null
+    : opsi.normaDraf
     ? lookupDraf(opsi.normaDraf.kode, opsi.normaDraf.isi)
     : opsi.normTableId
       ? await loadNormById(opsi.normTableId)
@@ -220,6 +228,15 @@ export async function hitungKering(attemptId: string, opsi: SumberHitung = {}) {
   return {
     summary: out.summary,
     warnings: out.warnings,
+    /** Skor per dimensi & keluaran per soal — dibaca hitung ulang audit (M4). */
+    finalScores: out.finalScores,
+    contributions: out.contributions,
+    calculationSteps: out.calculationSteps,
+    /**
+     * Masukan engine apa adanya: soal yang BENAR-BENAR dinilai (kotak Kraepelin
+     * dari benih) dan jawabannya. Hanya untuk server — benihnya tidak ikut.
+     */
+    masukan: input,
     normTableId: norm?.normTableId ?? null,
     tafsir: tafsir?.isi ?? null,
     tafsirVersiId: tafsir?.id ?? null,

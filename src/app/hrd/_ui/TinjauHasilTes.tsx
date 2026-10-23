@@ -15,6 +15,9 @@ import type { BarisJawaban } from '@/lib/screening-tampil';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
 import { namaUntukKandidat, punyaNamaKandidat } from '@/lib/nama-tes';
+import { SaklarSegmen } from './SaklarSegmen';
+import { BarisHitungUlang, useStatusHitungUlang } from './jawaban/bersama';
+import { TampilanJawaban, type SaringAwal } from './jawaban/TampilanJawaban';
 
 /**
  * Hasil seluruh psikotes satu kandidat beserta tombol keputusannya.
@@ -467,6 +470,26 @@ export default function TinjauHasilTes({
 
   const tesAktif = hasil.tes.find((t) => t.attemptId === tab) ?? null;
 
+  /**
+   * Saklar Ringkasan | Jawaban (M4, 23 Oktober 2026) di bilah bawah tab tes.
+   * Bawaannya Ringkasan, dan kembali ke sana setiap kali tab tes berganti.
+   * Status hitung ulang dibaca saat tab dibuka; isi soalnya baru dimuat saat
+   * "Jawaban" ditekan.
+   */
+  const [tampilan, setTampilan] = useState<'RINGKASAN' | 'JAWABAN'>('RINGKASAN');
+  const [saringAwal, setSaringAwal] = useState<SaringAwal | undefined>(undefined);
+  useEffect(() => {
+    setTampilan('RINGKASAN');
+    setSaringAwal(undefined);
+  }, [tab]);
+  const statusHitungUlang = useStatusHitungUlang(tesAktif?.resultId ?? null);
+  const bukaJawaban = (s?: SaringAwal) => {
+    setSaringAwal(s);
+    setTampilan('JAWABAN');
+  };
+  const kurangHurufCfit =
+    tesAktif?.metodeScoring === 'CFIT_IQ' ? Number((tesAktif.summary as { jawabanKurangLengkap?: unknown } | null)?.jawabanKurangLengkap ?? 0) : 0;
+
   return (
     <>
       {/* ---------------------------------------------------------- KEPALA */}
@@ -546,18 +569,42 @@ export default function TinjauHasilTes({
         </div>
       </KepalaModal>
       {/* Bilah kecil di bawah tab tes (M3): versi norma tes itu dan kalimat
-          ipsatif sebagai catatan netral. Tempat saklar Ringkasan | Jawaban
-          (M4) di kirinya — belum digambar. Kalimat ipsatif TETAP ada di jendela
-          keputusan, dan tetap menyebut pengecualian CFIT; untuk CFIT sendiri
-          catatannya ada di bawah angka IQ. */}
-      {tesAktif && (tesAktif.versiNorma || !tesAktif.bolehDibandingkan) && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-zinc-100 bg-zinc-50 px-6 py-2.5 text-meta text-tinta-redup">
-          <span>{tesAktif.versiNorma ?? ''}</span>
-          {!tesAktif.bolehDibandingkan && (
-            <span>
-              Skor DISC, PAPI, dan Belbin hanya bermakna di dalam diri satu orang — jangan
-              dibandingkan antar kandidat. IQ CFIT pengecualian: memang dibuat untuk dibandingkan.
-            </span>
+          ipsatif sebagai catatan netral. Saklar Ringkasan | Jawaban (M4) di
+          kirinya, beserta baris status hitung ulang. Kalimat ipsatif TETAP ada
+          di jendela keputusan, dan tetap menyebut pengecualian CFIT; untuk CFIT
+          sendiri catatannya ada di bawah angka IQ. */}
+      {tesAktif && (tesAktif.resultId || tesAktif.versiNorma || !tesAktif.bolehDibandingkan) && (
+        <div className="shrink-0 space-y-1.5 border-b border-zinc-100 bg-zinc-50 px-6 py-2.5 text-meta text-tinta-redup">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+              {tesAktif.resultId && (
+                <SaklarSegmen
+                  label="Tampilan hasil tes"
+                  nilai={tampilan}
+                  onPilih={(k) => (k === 'JAWABAN' ? bukaJawaban() : setTampilan('RINGKASAN'))}
+                  pilihan={[
+                    { kunci: 'RINGKASAN', teks: 'Ringkasan' },
+                    { kunci: 'JAWABAN', teks: 'Jawaban' },
+                  ]}
+                />
+              )}
+              <span>{tesAktif.versiNorma ?? ''}</span>
+            </div>
+            {!tesAktif.bolehDibandingkan && (
+              <span>
+                Skor DISC, PAPI, dan Belbin hanya bermakna di dalam diri satu orang — jangan
+                dibandingkan antar kandidat. IQ CFIT pengecualian: memang dibuat untuk dibandingkan.
+              </span>
+            )}
+          </div>
+          {tesAktif.resultId && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <BarisHitungUlang
+                status={statusHitungUlang}
+                satuan={tesAktif.metodeScoring === 'KRAEPELIN_GRID_ACCURACY' ? 'soal tersimpan' : 'jawaban'}
+              />
+              {tampilan === 'JAWABAN' && <span>Hanya untuk HRD. Jawaban mentah tidak ikut terkirim ke user.</span>}
+            </div>
           )}
         </div>
       )}
@@ -592,6 +639,14 @@ export default function TinjauHasilTes({
               Jawabannya belum bisa dibaca. Tutup jendelanya lalu buka lagi.
             </p>
           )
+        ) : tesAktif && tampilan === 'JAWABAN' && tesAktif.resultId ? (
+          <TampilanJawaban
+            key={`${tesAktif.resultId}-${JSON.stringify(saringAwal ?? {})}`}
+            resultId={tesAktif.resultId}
+            saringAwal={saringAwal}
+            summary={tesAktif.summary}
+            versiNorma={tesAktif.versiNorma}
+          />
         ) : tesAktif ? (
           <div className="space-y-3">
             {tesAktif.peringatan.length > 0 && (
@@ -602,6 +657,14 @@ export default function TinjauHasilTes({
                     <li key={i}>{w}</li>
                   ))}
                 </ul>
+                {/* "Lihat N soal ini" (mockup Hasil-CFIT, M4): membuka Jawaban
+                    tersaring ke soal berkunci ganda yang hurufnya kurang. N dari
+                    summary engine — angka yang sama dengan peringatannya. */}
+                {kurangHurufCfit > 0 && tesAktif.resultId && (
+                  <button type="button" onClick={() => bukaJawaban({ cfit: 'KURANG' })} className={`${kelasTombol('sekunder')} mt-2`}>
+                    Lihat {kurangHurufCfit} soal ini
+                  </button>
+                )}
               </div>
             )}
 
@@ -613,7 +676,10 @@ export default function TinjauHasilTes({
             )}
             {tesAktif.summary ? (
               <>
-                <ProfilHasil tes={tesAktif} />
+                <ProfilHasil
+                  tes={tesAktif}
+                  onPilihFaktorPapi={tesAktif.resultId ? (kode) => bukaJawaban({ papiFaktor: kode }) : undefined}
+                />
                 {bacaDeskripsiKepribadian(tesAktif.summary) && (
                   <section className="rounded-xl border border-zinc-200 bg-white p-4">
                     <h3 className={judulKecil}>Deskripsi kepribadian</h3>

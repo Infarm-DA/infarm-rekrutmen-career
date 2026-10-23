@@ -17,6 +17,7 @@
 > | **I4–I7** | menu Pengguna dari JWT · 401 bukan 403 · tindakan hapus pengaturan untuk semua HRD (kebijakan) · simulasi HRD lain bisa CANCEL/RELINK | rendah / kebijakan |
 > | **S4, S6 (panel ujian), S7, S8, S9** | penyegaran Progress rekrutmen | rendah–sedang |
 > | **M3b** | Cetak gabungan `/hrd/sessions/[id]/hasil` belum memakai `ProfilHasil` (PAPI "lima tertinggi/terendah", Kraepelin tanpa ringkasan) — §7a | sedang |
+> | **I14** (dulu M4-a) | Kiriman ulang jawaban Kraepelin yang isinya sama memajukan `answeredAt` → lama pengerjaan v3, aba-aba "seharusnya", dan SKOR bisa bergeser — lingkup P3 (route jawaban kandidat), tabel I | sedang |
 >
 > P2, P6, P17, N2, N4, N5 ditutup F2 (22 Oktober 2026) — lihat blok F2 di bawah.
 >
@@ -278,6 +279,21 @@ Tata letak saja; skor, norma, tafsir, dan salinan beku tidak disentuh
 | Uji `uji/psikotes/02-norma-tafsir` dijalankan di staging | (1) versi tafsir UJI yang dibuatnya (DISC, CFIT) TETAP AKTIF sesudah uji, dan hitung ulang rentangnya ikut memakai versi itu atas hasil uji LAIN di tanggal yang sama — uji 03 yang dijalankan sesudahnya gagal "isi versi berlaku = berkas repo" (bukan kesalahan aplikasi); (2) pembersih `uji/f1f2/bersihkan.ts` tidak menghapus `catatan_pengaturan` buatan uji (TAFSIR, HITUNG_ULANG_NORMA, …_SELESAI) — 23 Okt 2026 tujuh baris dihapus tangan (id per id, setelah dipastikan milik uji 02) supaya snapshot kembali sama | pembersih + snapshot | **terbuka** — jalankan pembersih di antara 02 dan 03; pembersih perlu menangani catatan uji |
 | Perbaikan `f8ca334` (garis rata-rata Kraepelin di atas batang, label puncak DISC) | lolos typecheck & build, tetapi BELUM dipotret ulang — tangkapan `uji/hasil/tangkap-m3/` dibuat sebelum perbaikan, dan data ujinya sudah dibersihkan | `uji/psikotes/06` (butuh sesi dari 05) | **terbuka** — potret ulang saat uji berikutnya |
 
+#### M4 — tampilan Jawaban & hitung ulang audit (23 Oktober 2026)
+
+Tanpa migrasi; skor, norma, tafsir, dan runner tidak disentuh (`verify:*` identik
+sebelum/sesudah). Rincian di CLAUDE.md "Tampilan Jawaban & hitung ulang audit — M4".
+
+| Kalau X | Yang ikut | Dijaga di | Status |
+|---|---|---|---|
+| Engine skor (`src/lib/scoring/*`) diubah | baris status hitung ulang di Tinjau hasil & halaman hasil; hasil lama terbaca TIDAK COCOK kalau keluarannya bergeser | `cek:hitung-ulang` (staging), `hitungUlangAudit()` | dijaga — memang itu gunanya |
+| Bentuk `rincian` / `contributions` engine berubah | status per soal di tampilan Jawaban (dibaca dari keluaran engine, bukan aturan kedua) | `uji/psikotes/07` (angka per soal = ringkasan engine, kelima tes) | dijaga |
+| Pembuat soal Kraepelin (`kraepelin-soal.ts`) diubah | kisi Kraepelin di Jawaban, DAN skor setiap hasil lama yang dihitung ulang | `cek:kraepelin-benih` (sidik 130 kotak, 5 benih × v1/v2) | dijaga — versi baru = fungsi + tanda baru |
+| Jawaban/kunci/kotak bocor ke luar HRD | `/u`, `/s`, kandidat, surat, kirim hasil ke user | `cek:gambar-cfit` (pindai jalur itu tidak menyentuh modul/route Jawaban), `getApiHrdUser()`, `uji/psikotes/07` (`/u` tanpa saklar & tanpa panggilan `/jawaban`) | dijaga |
+| Halaman hasil `/hrd/results/[id]` | bagian lama "Jawaban tiap soal / kontribusi" + "Jawaban asli kandidat" DIBUANG, diganti komponen yang sama dengan Tinjau hasil; salinan aturan benar/salah CFIT ikut hilang (temuan aturan D) | `uji/psikotes/07` | **selesai (M4)** |
+| "Lihat N soal ini" CFIT, "dilewati" Kraepelin | tombol aktif (kotak "Perlu diperhatikan"); dilewati per bagian dibaca dari label PINDAH di rincian engine — selalu 1 per bagian kecuali terakhir, jadi tidak ditambahkan ke grafik Ringkasan | — | **selesai (M4)** |
+| Kiriman ulang jawaban Kraepelin yang isinya SAMA | dipindah ke lingkup P3 (route jawaban kandidat) sebagai **I14** — lihat tabel I di "Selisih & temuan izin" | — | **terbuka — lihat I14** |
+
 ### 7b. Temuan lintas bagian (dicocokkan ke kode)
 
 | Kode | Kalau X | Yang terjadi | Status |
@@ -372,6 +388,7 @@ psikotes tes/video/norma/gambar/kunci) juga dijaga admin di server.
 | **I11** | `answer`: soal CFIT tanpa `payload.bagian` melewati seluruh pemeriksaan bagian; soal nonaktif diterima | jawaban di luar batas waktu bagian (hanya kalau datanya cacat) | **selesai (H7d)** — keduanya ditolak 400 |
 | **I12** | `/api/screening/[token]`: syarat tulis `status = MENUNGGU` tanpa `expiresAt` | tautan yang kedaluwarsa di antara pemeriksaan dan penulisan masih menerima jawaban | **selesai (H7d)** — `expiresAt > sekarang` di syarat yang sama; pesannya membedakan kedaluwarsa |
 | **I13** | Sesi simulasi beserta jawabannya tersimpan selamanya; menghapusnya meninggalkan baris kandidat pengganti | jawaban latihan HRD menumpuk di produksi (keputusan HRD: harus hilang ≤ 24 jam) | **selesai (H7d)** — `bersihkanSimulasiLama()`: dihapus 24 jam setelah jejak terakhir, dipicu halaman Simulasi, pembuatan simulasi, dan cron harian `simulasi-bersih`; satu penghapus `hapusSesiSimulasi()` (bersyarat `simulasi: true`) ikut menghapus kandidat yatimnya. Catatan I8: membuka halaman Simulasi kini juga menulis (menghapus) |
+| **I14** (temuan Tahap 1 M4, 23 Okt 2026; lingkup **P3** — pengamanan route jawaban kandidat) | `answer` Kraepelin kotak menerima kiriman ulang yang ISINYA SAMA (benar: bukan pengubahan), tapi `upsert`-nya tetap menulis `answeredAt: new Date()` | lama pengerjaan v3 dihitung sampai jawaban TERAKHIR, jadi kiriman ulang jawaban terakhir (jaringan tersendat, tab dimuat ulang) memperpanjangnya → `penandaSeharusnya` bisa naik → kekurangan pindah bertambah → **Kecepatan & Ketelitian bisa turun**. Dampaknya ke SKOR, bukan hanya ke audit: perhitungan pertama sudah memakai waktu yang bergeser kalau kiriman ulang terjadi sebelum submit; kalau terjadi sesudah dihitung, hitung ulang audit terbaca TIDAK COCOK. Belum pernah terjadi di produksi (11 hasil, semua cocok, 23 Okt 2026) | **terbuka — jangan dikerjakan di M4.** Arah perbaikan: kiriman yang isinya sama tidak menyentuh `answeredAt` (kembalikan `ok` tanpa menulis); periksa juga runner lain yang bergantung pada `answeredAt` |
 | **P1** | (lihat peta §5) `/u/` tidak memeriksa `positionUser.isActive`, dan `revokedAt` tidak pernah diisi kode mana pun | menonaktifkan user tidak mencabut aksesnya ke hasil psikometri yang sudah dikirim | **selesai (H7b)** — lihat §5 |
 
 ---

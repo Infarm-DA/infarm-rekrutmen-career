@@ -213,6 +213,20 @@ export function soalDariBenih(benih: number, jumlah: number): KotakSoal[] {
 }
 
 /**
+ * Versi pembuat soal yang dipakai satu benih — dibaca dari TANDA-nya, aturan
+ * yang sama dengan `soalDariBenih()`. Untuk keterangan "soal dibuat ulang dari
+ * benih (aturan v2)" di tampilan Jawaban HRD (M4); benihnya sendiri tetap tidak
+ * pernah keluar dari server. `null` = tanpa benih, soalnya payload bank apa adanya.
+ *
+ * Versi baru = fungsi baru + tanda baru, didaftarkan di sini DAN di
+ * `cek:kraepelin-benih`. Versi lama tidak pernah diubah atau dihapus.
+ */
+export function versiPembuatSoal(benih: number | null): 'v1' | 'v2' | null {
+  if (benih === null) return null;
+  return benih < 0 ? 'v2' : 'v1';
+}
+
+/**
  * Mengganti `payload` tiap item dengan kotak yang disusun dari benih attempt.
  *
  * Dipakai DUA tempat, dan keduanya wajib memakai fungsi yang sama: halaman yang
