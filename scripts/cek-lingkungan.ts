@@ -232,6 +232,11 @@ console.log('\nImporter & seed menolak produksi tanpa --produksi (23 Oktober 202
   sama('staging tanpa bendera → boleh', tolakTulisProduksi(stg, ['--kode', 'CFIT']), null);
   sama('staging DENGAN --produksi → ditolak (salah sasaran)', tolakTulisProduksi(stg, ['--produksi']) !== null, true);
   sama('--periksa ke produksi → boleh (tanpa database)', tolakTulisProduksi(prod, ['--kode', 'SEMUA', '--periksa']), null);
+  const dilarang = { produksiDilarang: true };
+  sama('reset:* ke produksi → ditolak', tolakTulisProduksi(prod, ['--hapus'], dilarang) !== null, true);
+  sama('reset:* ke produksi DENGAN --produksi → tetap ditolak', tolakTulisProduksi(prod, ['--hapus', '--produksi'], dilarang) !== null, true);
+  sama('reset:* ke produksi dengan --periksa → tetap ditolak', tolakTulisProduksi(prod, ['--periksa'], dilarang) !== null, true);
+  sama('reset:* ke staging → boleh', tolakTulisProduksi(stg, ['--hapus'], dilarang), null);
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

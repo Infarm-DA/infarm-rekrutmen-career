@@ -1,3 +1,6 @@
+import { pastikanSasaran } from './_sasaran';
+// Pengaman produksi (23 Oktober 2026) — sebelum kueri pertama. Lihat scripts/_sasaran.ts.
+pastikanSasaran({ menulis: process.argv.includes('--hapus') });
 /**
  * Menghapus data kandidat KECUALI yang namanya disebut.
  *

@@ -1,3 +1,6 @@
+import { pastikanSasaran } from './_sasaran';
+// Pengaman produksi (23 Oktober 2026) — sebelum kueri pertama. Lihat scripts/_sasaran.ts.
+pastikanSasaran({ menulis: process.argv.includes('--tulis') });
 /**
  * Mengisi `config.bagian[].jumlahJawaban` pada TestDefinition CFIT yang sudah ada.
  *

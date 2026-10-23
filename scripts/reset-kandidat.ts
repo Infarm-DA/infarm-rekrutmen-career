@@ -1,3 +1,6 @@
+import { pastikanSasaran } from './_sasaran';
+// Pengaman produksi (23 Oktober 2026) — sebelum kueri pertama. Lihat scripts/_sasaran.ts.
+pastikanSasaran({ menulis: true, produksiDilarang: true });
 /**
  * Mengosongkan SELURUH data kandidat, untuk pengujian ujung ke ujung.
  *

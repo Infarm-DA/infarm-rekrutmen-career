@@ -202,12 +202,26 @@ export function periksaLingkungan(e: Env = process.env): string[] {
  * (`--produksi`). Sebaliknya juga ditolak — `--produksi` ke database yang
  * BUKAN produksi berarti orangnya mengira sedang menulis ke tempat lain.
  * `--periksa` tidak menyambung ke database sama sekali, jadi selalu boleh.
+ * `produksiDilarang` (skrip `reset:*`, 23 Oktober 2026): produksi ditolak TANPA
+ * pengecualian.
  *
  * null = boleh jalan.
  */
-export function tolakTulisProduksi(e: Env, argv: readonly string[]): string | null {
-  if (argv.includes('--periksa')) return null;
+export function tolakTulisProduksi(
+  e: Env,
+  argv: readonly string[],
+  opsi: { produksiDilarang?: boolean } = {},
+): string | null {
   const keProduksi = ['DATABASE_URL', 'DIRECT_URL'].some((k) => refSupabase(e[k]) === PRODUKSI_REF);
+  // Skrip pengosong (reset:*) tidak pernah ke produksi — --produksi pun tidak
+  // membukanya, dan --periksa tidak berlaku di sana.
+  if (opsi.produksiDilarang && keProduksi) {
+    return (
+      `Database sasaran adalah PRODUKSI (ref ${PRODUKSI_REF}). Skrip ini mengosongkan data dan TIDAK PERNAH ` +
+      'boleh dijalankan ke produksi — juga dengan --produksi. Pakai staging (npm run staging:hapus-kandidat).'
+    );
+  }
+  if (argv.includes('--periksa')) return null;
   const disebut = argv.includes('--produksi');
   if (keProduksi && !disebut) {
     return (

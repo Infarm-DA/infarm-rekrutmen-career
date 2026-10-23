@@ -261,8 +261,8 @@ npm run set-password -- --email admin@infarm.co.id
 # .env.staging, berhenti kalau produksi; --hapus minta ketik "staging"/ref):
 npm run reset:data                      # hitung data kandidat staging
 npm run reset:lamaran -- --cari "Ainur" # reset satu lamaran staging (--id <id> --hapus)
-# reset:kandidat, sisakan:kandidat, reset:jenis-form, rapikan:tanggal BELUM
-# dijaga pengaman staging — memakai .env apa adanya:
+# reset:kandidat & reset:jenis-form MENOLAK produksi (walau --produksi);
+# sisakan:kandidat & rapikan:tanggal ke produksi hanya dengan --produksi:
 npm run reset:kandidat                  # lihat data kandidat, TANPA menghapus
 npm run reset:kandidat -- --hapus       # kosongkan; pustaka & bank soal TIDAK disentuh
 npm run reset:kandidat -- --hapus --mailbox   # sekalian lupakan email yang sudah ditarik
@@ -440,18 +440,20 @@ data pelamar. Produksi hanya `npm run db:deploy`; staging hanya
 **Skrip penghapus `reset:data` & `reset:lamaran` hanya ke staging** (22 Oktober
 2026, temuan audit 10): keduanya mengimpor `scripts/_staging-env` PERTAMA, dan
 `--hapus` meminta ketik `staging` atau ref staging (`tegaskanHapusStaging()`).
-`reset:kandidat`, `sisakan:kandidat`, `reset:jenis-form`, dan `rapikan:tanggal`
-**belum** dijaga begitu — membaca `.env` apa adanya, jadi menunjuk produksi.
+`reset:kandidat` & `reset:jenis-form` menolak produksi tanpa pengecualian; lihat
+di bawah.
 
-**Seluruh `import:*` dan `db:seed` menolak PRODUKSI tanpa `--produksi`**
-(23 Oktober 2026). Impor PERTAMA mereka `prisma/_sasaran-db.ts`: membaca `.env`
-seperti Prisma (kunci dari shell / `seed:staging` menang), lalu
-`tolakTulisProduksi()` (`lingkungan.ts`, `cek:lingkungan`) berhenti kalau
-`DATABASE_URL`/`DIRECT_URL` ber-ref produksi dan `--produksi` tidak disebut —
-atau sebaliknya, `--produksi` ke database yang bukan produksi. `--periksa`
-selalu boleh (tanpa database). `--produksi` dibuang dari argv sesudah dibaca.
-Importer BARU wajib mengimpornya di baris pertama. `tes:aktif`,
-`cfit:jumlah-jawaban`, dan skrip `reset:*` di atas belum ikut.
+**Skrip yang menulis menolak PRODUKSI tanpa `--produksi`** (23 Oktober 2026):
+seluruh `import:*`, `db:seed`, `tes:aktif` (dengan `--kode`), `cfit:jumlah-jawaban`
+(`--tulis`), `sisakan:kandidat` (`--hapus`), dan `rapikan:tanggal` (`--tulis`).
+`reset:kandidat` & `reset:jenis-form` menolak produksi **walau `--produksi`
+disebut** (`produksiDilarang`); `reset:data` & `reset:lamaran` memuat
+`.env.staging`. Satu pengaman: `pastikanSasaran()` (`scripts/_sasaran.ts`;
+importer lewat `prisma/_sasaran-db.ts`, impor PERTAMA) membaca `.env` seperti
+Prisma (kunci dari shell / skrip staging menang), lalu `tolakTulisProduksi()`
+(`lingkungan.ts`, `cek:lingkungan`). `--produksi` ke database yang bukan
+produksi juga ditolak; `--periksa` selalu boleh kecuali di `reset:*`. Skrip
+baru yang menulis wajib memanggilnya sebelum kueri pertama.
 
 **Bank soal berversi.** Importer menolak menimpa bank soal yang sudah dipakai
 kandidat; yang benar adalah membuat `TestDefinition` versi baru supaya hasil lama

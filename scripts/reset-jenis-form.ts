@@ -1,3 +1,6 @@
+import { pastikanSasaran } from './_sasaran';
+// Pengaman produksi (23 Oktober 2026) — sebelum kueri pertama. Lihat scripts/_sasaran.ts.
+pastikanSasaran({ menulis: true, produksiDilarang: true });
 import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
 import { prisma } from '../src/lib/prisma';
