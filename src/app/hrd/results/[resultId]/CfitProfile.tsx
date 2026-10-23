@@ -49,7 +49,14 @@ export function CfitProfile({
   normaVersi,
   tafsir = TAFSIR_CFIT_BAWAAN,
   catatanBanding = false,
+  tanpaKakiNorma = false,
 }: {
+  /**
+   * Kaki "Tabel konversi: …" tidak digambar — jendela Tinjau hasil sudah
+   * menyebut versi norma di bilahnya (M3c 6c). "Tidak ada tabel konversi
+   * aktif" TETAP tampil: itu keadaan, bukan pengulangan.
+   */
+  tanpaKakiNorma?: boolean;
   /** Versi tafsir hasil ini — kategori, ambang, dan catatannya. */
   tafsir?: IsiTafsirCfit;
   /**
@@ -257,11 +264,13 @@ export function CfitProfile({
         </ol>
       </div>
 
-      <p className="mt-4 text-meta text-tinta-redup">
-        {normaNama
-          ? `Tabel konversi: ${normaNama} v${normaVersi}.`
-          : 'Tidak ada tabel konversi aktif, jadi IQ tidak bisa ditentukan.'}
-      </p>
+      {!(normaNama && tanpaKakiNorma) && (
+        <p className="mt-4 text-meta text-tinta-redup">
+          {normaNama
+            ? `Tabel konversi: ${normaNama} v${normaVersi}.`
+            : 'Tidak ada tabel konversi aktif, jadi IQ tidak bisa ditentukan.'}
+        </p>
+      )}
     </div>
   );
 }

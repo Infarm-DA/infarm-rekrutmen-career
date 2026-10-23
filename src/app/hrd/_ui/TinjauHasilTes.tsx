@@ -6,7 +6,7 @@ import { Lencana } from './Lencana';
 import { PeringatanDuaHrd } from './PeringatanDuaHrd';
 import { Pil } from './Panel';
 import { BilahTab, type ButirTab } from './Tab';
-import { ProfilHasil, bacaDeskripsiKepribadian } from './ProfilHasil';
+import { KALIMAT_IPSATIF, ProfilHasil, bacaDeskripsiKepribadian } from './ProfilHasil';
 import type { IsiTafsir } from '@/lib/tafsir';
 import IsiJawabanScreening from './IsiJawabanScreening';
 import { PanelKirimUser } from './KirimHasilUser';
@@ -504,13 +504,37 @@ export default function TinjauHasilTes({
         judul={hasil.nama}
         tutup={tutup}
         aksi={
-          <button
-            type="button"
-            onClick={() => setKirimTerbuka(true)}
-            className={kelasTombol('sekunder', 'sedang')}
-          >
-            Kirim hasil ke user
-          </button>
+          // Kolom kanan (M3c, mengikuti mockup): tombol kirim, lalu keadaan
+          // keputusannya satu baris — lencana · tanggal · nama. "Hanya dibaca
+          // di tahap ini" jadi tooltip lencananya.
+          <div className="flex flex-col items-end gap-2">
+            <button
+              type="button"
+              onClick={() => setKirimTerbuka(true)}
+              className={kelasTombol('sekunder', 'sedang')}
+            >
+              Kirim hasil ke user
+            </button>
+            {hasil.keputusan && keputusanLabel[hasil.keputusan] ? (
+              <div className="flex items-center gap-1.5 whitespace-nowrap text-meta text-tinta-redup">
+                <span
+                  title={
+                    bacaSaja
+                      ? 'Diputuskan — hanya dibaca di tahap ini; keputusannya tidak diubah dari jendela ini.'
+                      : 'Diputuskan'
+                  }
+                >
+                  <Pil {...keputusanLabel[hasil.keputusan]} />
+                </span>
+                <span>
+                  {waktuWib(hasil.diputuskanPada)}
+                  {hasil.diputuskanOleh && ` · ${hasil.diputuskanOleh}`}
+                </span>
+              </div>
+            ) : (
+              <Lencana nada="netral">Menunggu keputusan HRD</Lencana>
+            )}
+          </div>
         }
         keterangan={
           <div className="space-y-1.5">
@@ -529,21 +553,6 @@ export default function TinjauHasilTes({
                 <span>
                   <span className="text-meta text-tinta-redup">Selesai</span> {waktuWib(hasil.selesaiPada)}
                 </span>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              {hasil.keputusan && keputusanLabel[hasil.keputusan] ? (
-                <>
-                  <span className="text-meta text-tinta-redup">Diputuskan</span>
-                  <Pil {...keputusanLabel[hasil.keputusan]} />
-                  <span className="text-meta text-tinta-redup">
-                    · {waktuWib(hasil.diputuskanPada)}
-                    {hasil.diputuskanOleh && ` · ${hasil.diputuskanOleh}`}
-                    {bacaSaja && ' · hanya dibaca di tahap ini'}
-                  </span>
-                </>
-              ) : (
-                <Lencana nada="netral">Menunggu keputusan HRD</Lencana>
               )}
             </div>
             {bacaSaja && hasil.catatanKeputusan && (
@@ -568,44 +577,38 @@ export default function TinjauHasilTes({
           />
         </div>
       </KepalaModal>
-      {/* Bilah kecil di bawah tab tes (M3): versi norma tes itu dan kalimat
-          ipsatif sebagai catatan netral. Saklar Ringkasan | Jawaban (M4) di
-          kirinya, beserta baris status hitung ulang. Kalimat ipsatif TETAP ada
-          di jendela keputusan, dan tetap menyebut pengecualian CFIT; untuk CFIT
-          sendiri catatannya ada di bawah angka IQ. */}
-      {tesAktif && (tesAktif.resultId || tesAktif.versiNorma || !tesAktif.bolehDibandingkan) && (
-        <div className="shrink-0 space-y-1.5 border-b border-zinc-100 bg-zinc-50 px-6 py-2.5 text-meta text-tinta-redup">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-              {tesAktif.resultId && (
-                <SaklarSegmen
-                  label="Tampilan hasil tes"
-                  nilai={tampilan}
-                  onPilih={(k) => (k === 'JAWABAN' ? bukaJawaban() : setTampilan('RINGKASAN'))}
-                  pilihan={[
-                    { kunci: 'RINGKASAN', teks: 'Ringkasan' },
-                    { kunci: 'JAWABAN', teks: 'Jawaban' },
-                  ]}
-                />
-              )}
-              <span>{tesAktif.versiNorma ?? ''}</span>
-            </div>
-            {!tesAktif.bolehDibandingkan && (
-              <span>
-                Skor DISC, PAPI, dan Belbin hanya bermakna di dalam diri satu orang — jangan
-                dibandingkan antar kandidat. IQ CFIT pengecualian: memang dibuat untuk dibandingkan.
-              </span>
+      {/* Bilah di bawah tab tes — SATU baris (M3c, 23 Oktober 2026): saklar
+          Ringkasan | Jawaban di kiri; versi norma + "Dihitung ulang: cocok"
+          di kanan (kalimat lengkapnya di tooltip). Di layar sempit turun jadi
+          dua baris. Kalimat ipsatif pindah ke bawah judul kartu PAPI/Belbin
+          dan di atas grafik DISC (`KALIMAT_IPSATIF`) — TETAP ada di jendela
+          keputusan dan tetap menyebut pengecualian CFIT. */}
+      {tesAktif && (tesAktif.resultId || tesAktif.versiNorma) && (
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-zinc-100 bg-zinc-50 px-6 py-2.5 text-meta text-tinta-redup">
+          <div>
+            {tesAktif.resultId && (
+              <SaklarSegmen
+                label="Tampilan hasil tes"
+                nilai={tampilan}
+                onPilih={(k) => (k === 'JAWABAN' ? bukaJawaban() : setTampilan('RINGKASAN'))}
+                pilihan={[
+                  { kunci: 'RINGKASAN', teks: 'Ringkasan' },
+                  { kunci: 'JAWABAN', teks: 'Jawaban' },
+                ]}
+              />
             )}
           </div>
-          {tesAktif.resultId && (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
+            {tampilan === 'JAWABAN' && <span>Hanya untuk HRD. Jawaban mentah tidak ikut terkirim ke user.</span>}
+            {tesAktif.versiNorma && <span>{tesAktif.versiNorma}</span>}
+            {tesAktif.resultId && (
               <BarisHitungUlang
+                ringkas
                 status={statusHitungUlang}
                 satuan={tesAktif.metodeScoring === 'KRAEPELIN_GRID_ACCURACY' ? 'soal tersimpan' : 'jawaban'}
               />
-              {tampilan === 'JAWABAN' && <span>Hanya untuk HRD. Jawaban mentah tidak ikut terkirim ke user.</span>}
-            </div>
-          )}
+            )}
+          </div>
         </div>
       )}
       {lamaranId && <PeringatanDuaHrd lamaranIds={[lamaranId]} jendela="TINJAU_HASIL" className="mx-6 mt-3 shrink-0" />}
@@ -679,6 +682,9 @@ export default function TinjauHasilTes({
                 <ProfilHasil
                   tes={tesAktif}
                   onPilihFaktorPapi={tesAktif.resultId ? (kode) => bukaJawaban({ papiFaktor: kode }) : undefined}
+                  catatanIpsatif={tesAktif.bolehDibandingkan ? undefined : KALIMAT_IPSATIF}
+                  peringatanTampil={tesAktif.peringatan.some((w) => w.includes('PINDAH'))}
+                  tanpaKakiNorma
                 />
                 {bacaDeskripsiKepribadian(tesAktif.summary) && (
                   <section className="rounded-xl border border-zinc-200 bg-white p-4">

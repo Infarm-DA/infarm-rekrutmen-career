@@ -80,6 +80,10 @@ export default async function ResultDetailPage({
   const candidate = attempt.testSession.candidate;
   const steps = (result.calculationSteps as CalculationStep[] | null) ?? [];
   const warnings = (result.warnings as string[] | null) ?? [];
+  // Peringatan engine soal PINDAH Kraepelin sudah tampil di "Perlu
+  // diperhatikan" di atas — kotak amber yang mengulangnya di kartu tidak
+  // digambar lagi (M3c 6b).
+  const adaPeringatanPindah = warnings.some((w) => w.includes('PINDAH'));
   const summary = (result.summary as Record<string, unknown> | null) ?? null;
   const status = resultStatusLabel[result.status];
 
@@ -253,6 +257,7 @@ export default async function ResultDetailPage({
                   summary,
                   tafsir: isiTafsir(result.tafsirVersiId),
                 }}
+                peringatanTampil={adaPeringatanPindah}
               />
             </section>
           ) : (
@@ -287,6 +292,7 @@ export default async function ResultDetailPage({
                     summary,
                     tafsir: isiTafsir(result.tafsirVersiId),
                   }}
+                  peringatanTampil={adaPeringatanPindah}
                 />
               </div>
             </section>

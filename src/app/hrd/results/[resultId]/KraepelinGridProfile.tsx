@@ -85,6 +85,7 @@ export function KraepelinGridProfile({
   kehabisanSoal = false,
   normaNama,
   normaVersi,
+  tanpaKotakPindah = false,
   tafsir = TAFSIR_KRAEPELIN_BAWAAN,
 }: {
   /** Versi tafsir hasil ini — 49 kombinasi dan catatannya. */
@@ -133,6 +134,12 @@ export function KraepelinGridProfile({
   kehabisanSoal?: boolean;
   normaNama: string | null;
   normaVersi: number | null;
+  /**
+   * Layar ini sudah menampilkan peringatan engine ("Perlu diperhatikan") yang
+   * menyebut selisih PINDAH yang sama — kotak amber di bawah skala tidak
+   * digambar lagi (M3c 6b, layar HRD). `/u` tidak menampilkan peringatan.
+   */
+  tanpaKotakPindah?: boolean;
 }) {
   const [lihatTabel, setLihatTabel] = useState(false);
   const [sorot, setSorot] = useState<number | null>(null);
@@ -203,7 +210,7 @@ export function KraepelinGridProfile({
         />
       </div>
 
-      {koreksiPindah && selisihPindah > 0 && (
+      {koreksiPindah && selisihPindah > 0 && !tanpaKotakPindah && (
         <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
           <strong>
             Tombol PINDAH ditekan {jumlahPindah} kali dari {penandaSeharusnya ?? '?'} yang

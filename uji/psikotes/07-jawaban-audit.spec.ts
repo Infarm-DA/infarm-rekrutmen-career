@@ -190,7 +190,10 @@ test('Tampilan Jawaban & hitung ulang audit, satu sesi per tes', async ({ admin,
     const dlg = page.getByRole('dialog', { name: 'Hasil psikotes' });
     await dlg.waitFor();
     await dlg.getByRole('tab', { name: NAMA_TAB[tes] }).first().click();
-    await expect(dlg.getByText(/Dihitung ulang dari \d+ (jawaban|soal tersimpan): cocok/)).toBeVisible({ timeout: 60_000 });
+    // Bilah satu baris (M3c): "Dihitung ulang: cocok", kalimat lengkapnya di tooltip.
+    const status = dlg.getByText('Dihitung ulang: cocok', { exact: true });
+    await expect(status).toBeVisible({ timeout: 60_000 });
+    await expect(status).toHaveAttribute('title', /Dihitung ulang dari \d+ (jawaban|soal tersimpan): cocok/);
     const ringkas = await dlg.screenshot();
     if (tes === 'CFIT') {
       await dlg.getByRole('button', { name: /Lihat 3 soal ini/ }).click();

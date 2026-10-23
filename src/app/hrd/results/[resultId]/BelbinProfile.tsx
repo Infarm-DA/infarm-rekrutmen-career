@@ -67,11 +67,14 @@ export function BelbinProfile({
   topRoles,
   totalPoin,
   totalPoinSeharusnya,
+  catatanIpsatif,
 }: {
   roles: BelbinRole[];
   topRoles: BelbinTopRole[];
   totalPoin: number;
   totalPoinSeharusnya: number;
+  /** Kalimat ipsatif di bawah judul kartu — hanya jendela Tinjau hasil (M3c). */
+  catatanIpsatif?: string;
 }) {
   return (
     <div className="space-y-4">
@@ -81,8 +84,8 @@ export function BelbinProfile({
           <p className="mt-0.5 text-meta text-tinta-redup">
             Total {totalPoin} dari {totalPoinSeharusnya} poin
             {totalPoin !== totalPoinSeharusnya && ' — tidak genap, periksa peringatan di atas'}
-            {' · garis lurus antar sumbu'}
           </p>
+          {catatanIpsatif && <p className="mt-0.5 text-meta text-tinta-redup">{catatanIpsatif}</p>}
           <RadarChart roles={roles} />
         </section>
 
