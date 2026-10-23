@@ -1,7 +1,20 @@
-import { BRAND, PUTIH, ZINC } from '@/lib/warna';
+import { PUTIH, ZINC } from '@/lib/warna';
 /**
- * Hasil Belbin: radar chart sembilan peran, tabel skor, dan keterangan tiga
- * peran teratas. Server component murni — SVG dirender di server.
+ * Hasil Belbin: radar sembilan peran, tabel skor, dan keterangan tiga peran
+ * teratas. Server component murni — SVG dirender di server.
+ *
+ * Mockup `Hasil-Belbin` (23 Oktober 2026, M3):
+ *
+ *  - **Garis LURUS antar sumbu**, cincin segi sembilan. Kurva Catmull-Rom yang
+ *    dulu dipakai menggambar lengkungan di antara dua peran — padahal di antara
+ *    dua peran tidak ada nilai, dan karena itu kartunya dulu butuh kalimat
+ *    penjelas. Kalimat itu teks UI komponen ini (bukan tafsir), dan dibuang
+ *    bersama lengkungannya.
+ *  - **Label sumbu tidak terpotong**: kanvasnya diberi ruang di kiri-kanan, dan
+ *    skornya ditulis di sebelah nama peran.
+ *  - **Warna netral** (aturan F): skor Belbin ipsatif, tidak punya baik/buruk.
+ *
+ * Nama peran, kelebihan, dan "yang perlu diperhatikan" dari tafsir, apa adanya.
  */
 
 export type BelbinRole = {
@@ -17,16 +30,15 @@ export type BelbinTopRole = BelbinRole & {
 };
 
 // --- Geometri radar ---
-// Ukuran dinaikkan dari 320 supaya nama peran lengkap muat di tepi radar.
-const SIZE = 460;
+const SIZE = 420;
 const CENTER = SIZE / 2;
-const RADIUS = 132;
-const LABEL_GAP = 20;
+const RADIUS = 140;
+const LABEL_GAP = 18;
 const RING_STEP = 5;
+/** Ruang di kiri & kanan kanvas untuk nama peran yang panjang. */
+const TEPI = 90;
 
-const SERIES = BRAND[600];
-/** Peran di luar tiga besar — warna muda dari palet yang sama, bukan abu-abu. */
-const SERIES_LIGHT = BRAND[300];
+const SERIES = ZINC[700];
 const GRID = ZINC[200];
 const AXIS = ZINC[300];
 const MUTED = ZINC[500];
@@ -49,42 +61,6 @@ function labelLines(name: string): string[] {
   return [parts.slice(0, mid).join(' '), parts.slice(mid).join(' ')];
 }
 
-/**
- * Jalur tertutup melengkung (Catmull-Rom yang diubah ke kurva Bezier) melewati
- * kesembilan titik skor.
- *
- * Lengkungannya murni tampilan: garis di ANTARA dua sumbu tidak mewakili nilai
- * apa pun, karena di antara dua peran memang tidak ada nilai. Karena itu titik
- * data di tiap sumbu tetap digambar dan tabel skor di sebelahnya tetap menjadi
- * rujukan angka yang sebenarnya.
- */
-function smoothClosedPath(points: Array<{ x: number; y: number }>): string {
-  const n = points.length;
-  if (n < 3) return '';
-
-  const at = (i: number) => points[((i % n) + n) % n];
-  let d = `M ${at(0).x.toFixed(1)},${at(0).y.toFixed(1)}`;
-
-  for (let i = 0; i < n; i++) {
-    const p0 = at(i - 1);
-    const p1 = at(i);
-    const p2 = at(i + 1);
-    const p3 = at(i + 2);
-
-    const c1x = p1.x + (p2.x - p0.x) / 6;
-    const c1y = p1.y + (p2.y - p0.y) / 6;
-    const c2x = p2.x - (p3.x - p1.x) / 6;
-    const c2y = p2.y - (p3.y - p1.y) / 6;
-
-    d +=
-      ` C ${c1x.toFixed(1)},${c1y.toFixed(1)}` +
-      ` ${c2x.toFixed(1)},${c2y.toFixed(1)}` +
-      ` ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
-  }
-
-  return `${d} Z`;
-}
-
 export function BelbinProfile({
   roles,
   topRoles,
@@ -98,29 +74,26 @@ export function BelbinProfile({
 }) {
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 lg:grid-cols-[auto_1fr]">
-        <section className="rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
-          <h3 className="mb-1 text-isi font-semibold">Profil sembilan peran</h3>
-          <p className="mb-2 text-meta text-tinta-redup">
+      <div className="grid gap-4 lg:grid-cols-[1fr_1.1fr]">
+        <section className="rounded-xl border border-zinc-100 bg-white p-5 shadow-kartu">
+          <h3 className="text-[15px] font-semibold text-tinta">Profil sembilan peran</h3>
+          <p className="mt-0.5 text-meta text-tinta-redup">
             Total {totalPoin} dari {totalPoinSeharusnya} poin
             {totalPoin !== totalPoinSeharusnya && ' — tidak genap, periksa peringatan di atas'}
+            {' · garis lurus antar sumbu'}
           </p>
           <RadarChart roles={roles} />
-          <p className="mt-2 max-w-[460px] text-meta text-tinta-redup">
-            Angka yang sebenarnya hanya ada pada titik di tiap sumbu. Lengkungan di antara
-            dua peran sekadar bentuk garis — di antara dua peran memang tidak ada nilai.
-          </p>
         </section>
 
-        <section className="overflow-x-auto rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
-          <h3 className="mb-3 text-isi font-semibold">Skor & peringkat</h3>
+        <section className="overflow-x-auto rounded-xl border border-zinc-100 bg-white p-5 shadow-kartu">
+          <h3 className="mb-3 text-[15px] font-semibold text-tinta">Skor &amp; peringkat</h3>
           <table className="w-full text-isi">
             <thead className="border-b border-zinc-200 text-left text-label font-semibold uppercase tracking-kolom text-tinta-redup">
               <tr>
                 <th className="py-2 pr-3">Peringkat</th>
                 <th className="py-2 pr-3">Peran</th>
                 <th className="py-2 pr-3 text-right">Poin</th>
-                <th className="py-2 w-1/3">Proporsi</th>
+                <th className="w-[38%] py-2">Proporsi</th>
               </tr>
             </thead>
             <tbody>
@@ -134,16 +107,14 @@ export function BelbinProfile({
                       <span className={isTop ? 'font-semibold' : ''}>{r.name}</span>{' '}
                       <span className="font-mono text-meta text-tinta-redup">{r.dimension}</span>
                     </td>
-                    <td className="py-2 pr-3 text-right font-medium tabular-nums">{r.total}</td>
+                    <td className={`py-2 pr-3 text-right tabular-nums ${isTop ? 'font-semibold' : 'font-medium'}`}>
+                      {r.total}
+                    </td>
                     <td className="py-2">
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-100">
-                        <div
-                          className="h-full rounded-full"
-                          style={{
-                            width: `${share}%`,
-                            backgroundColor: isTop ? SERIES : SERIES_LIGHT,
-                          }}
-                        />
+                      {/* Bilah netral (aturan F) — satu warna untuk semua peran;
+                          tiga teratas cukup ditandai huruf tebal. */}
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-100" aria-hidden>
+                        <div className="h-full rounded-full bg-zinc-500" style={{ width: `${share}%` }} />
                       </div>
                     </td>
                   </tr>
@@ -160,12 +131,10 @@ export function BelbinProfile({
         </h3>
         <div className="grid gap-4 lg:grid-cols-3">
           {topRoles.map((r, i) => (
-            <article key={r.dimension} className="rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
+            <article key={r.dimension} className="rounded-xl border border-zinc-100 bg-white p-5 shadow-kartu">
               <div className="flex items-baseline justify-between gap-2">
                 <h4 className="text-dasar font-semibold">{r.name}</h4>
-                <span className="shrink-0 rounded-full bg-zinc-100 px-2 py-0.5 font-mono text-meta text-zinc-600">
-                  {r.dimension}
-                </span>
+                <span className="shrink-0 font-mono text-meta text-zinc-600">{r.dimension}</span>
               </div>
               <p className="mt-0.5 text-meta text-tinta-redup">
                 Peringkat {r.rank ?? i + 1} · {r.total} poin
@@ -173,13 +142,13 @@ export function BelbinProfile({
 
               {r.strengths.length > 0 && (
                 <>
-                  <p className="mt-3 text-meta font-medium uppercase tracking-label text-brand-800">
+                  <p className="mt-3 text-label font-semibold uppercase tracking-label text-zinc-700">
                     Kelebihan
                   </p>
                   <ul className="mt-1 space-y-1 text-isi text-zinc-700">
                     {r.strengths.map((s, j) => (
                       <li key={j} className="flex gap-2">
-                        <span className="text-brand-600">+</span>
+                        <span aria-hidden className="text-zinc-500">+</span>
                         <span>{s}</span>
                       </li>
                     ))}
@@ -189,13 +158,13 @@ export function BelbinProfile({
 
               {r.weaknesses.length > 0 && (
                 <>
-                  <p className="mt-3 text-meta font-medium uppercase tracking-label text-amber-700">
+                  <p className="mt-3 text-label font-semibold uppercase tracking-label text-amber-800">
                     Yang perlu diperhatikan
                   </p>
                   <ul className="mt-1 space-y-1 text-isi text-zinc-700">
                     {r.weaknesses.map((s, j) => (
                       <li key={j} className="flex gap-2">
-                        <span className="text-amber-600">−</span>
+                        <span aria-hidden className="text-amber-700">−</span>
                         <span>{s}</span>
                       </li>
                     ))}
@@ -215,41 +184,40 @@ function RadarChart({ roles }: { roles: BelbinRole[] }) {
   const ordered = [...roles].sort((a, b) => a.dimension.localeCompare(b.dimension));
   const max = scaleMax(ordered);
   const n = ordered.length;
+  if (n < 3) return null;
 
   // Sumbu pertama menunjuk ke atas.
   const angleFor = (i: number) => (i / n) * Math.PI * 2 - Math.PI / 2;
-  const pointAt = (i: number, value: number) => {
-    const r = (Math.min(value, max) / max) * RADIUS;
+  const pointAt = (i: number, value: number, radius = RADIUS) => {
+    const r = (Math.min(value, max) / max) * radius;
     const a = angleFor(i);
     return { x: CENTER + r * Math.cos(a), y: CENTER + r * Math.sin(a) };
   };
+  const poligon = (pts: Array<{ x: number; y: number }>) =>
+    pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
 
   // Cincin pada setiap kelipatan 5, supaya angkanya bisa dibaca dari grafik.
   const ringValues: number[] = [];
   for (let v = RING_STEP; v <= max; v += RING_STEP) ringValues.push(v);
 
   const dataPoints = ordered.map((role, i) => pointAt(i, role.total));
-  const curve = smoothClosedPath(dataPoints);
-
   const description = ordered.map((r) => `${r.name} ${r.total}`).join(', ');
 
   return (
     <svg
-      viewBox={`0 0 ${SIZE} ${SIZE}`}
-      className="h-auto w-full max-w-[460px]"
+      viewBox={`${-TEPI} 0 ${SIZE + TEPI * 2} ${SIZE}`}
+      className="mx-auto mt-2 h-auto w-full max-w-[560px]"
       role="img"
       aria-label={`Radar sembilan peran Belbin. ${description}.`}
     >
-      {/* jaring — lingkaran, mengikuti bentuk garis profil yang melengkung */}
+      {/* jaring — segi sembilan, sama lurusnya dengan garis profil */}
       {ringValues.map((value) => (
-        <circle
+        <polygon
           key={value}
-          cx={CENTER}
-          cy={CENTER}
-          r={(value / max) * RADIUS}
+          points={poligon(ordered.map((_, i) => pointAt(i, value)))}
           fill="none"
           stroke={value === max ? AXIS : GRID}
-          strokeWidth={value === max ? 1 : 0.75}
+          strokeWidth="1"
         />
       ))}
 
@@ -264,30 +232,28 @@ function RadarChart({ roles }: { roles: BelbinRole[] }) {
             x2={CENTER + RADIUS * Math.cos(a)}
             y2={CENTER + RADIUS * Math.sin(a)}
             stroke={GRID}
-            strokeWidth="0.75"
+            strokeWidth="1"
           />
         );
       })}
 
-      {/* area profil */}
-      <path d={curve} fill={SERIES} fillOpacity="0.18" stroke={SERIES} strokeWidth="2" strokeLinejoin="round" />
+      {/* area profil — garis lurus antar titik skor */}
+      <polygon
+        points={poligon(dataPoints)}
+        fill={SERIES}
+        fillOpacity="0.12"
+        stroke={SERIES}
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
 
-      {/* titik data — nilai sebenarnya hanya ada di sumbu, bukan di lengkungan */}
       {dataPoints.map((p, i) => (
-        <circle
-          key={ordered[i].dimension}
-          cx={p.x}
-          cy={p.y}
-          r="4"
-          fill={SERIES}
-          stroke={PUTIH}
-          strokeWidth="1.5"
-        >
+        <circle key={ordered[i].dimension} cx={p.x} cy={p.y} r="4" fill={SERIES} stroke={PUTIH} strokeWidth="1.5">
           <title>{`${ordered[i].name}: ${ordered[i].total} poin`}</title>
         </circle>
       ))}
 
-      {/* label sumbu — nama peran lengkap, dipecah dua baris kalau panjang */}
+      {/* label sumbu — nama peran lengkap + skornya */}
       {ordered.map((role, i) => {
         const a = angleFor(i);
         const x = CENTER + (RADIUS + LABEL_GAP) * Math.cos(a);
@@ -296,7 +262,7 @@ function RadarChart({ roles }: { roles: BelbinRole[] }) {
         const lines = labelLines(role.name);
         // Blok dua baris digeser ke atas separuh tingginya supaya tetap
         // terpusat pada arah sumbunya.
-        const firstY = y + 4 - (lines.length - 1) * 6;
+        const firstY = y + 4 - (lines.length - 1) * 7;
 
         return (
           <text
@@ -304,30 +270,27 @@ function RadarChart({ roles }: { roles: BelbinRole[] }) {
             x={x}
             y={firstY}
             textAnchor={anchor}
-            fontSize="11"
+            fontSize="12"
             fontWeight="600"
-            fill={MUTED}
+            fill={ZINC[700]}
           >
             {lines.map((line, j) => (
-              <tspan key={j} x={x} dy={j === 0 ? 0 : 12}>
+              <tspan key={j} x={x} dy={j === 0 ? 0 : 14}>
                 {line}
+                {j === lines.length - 1 && <tspan fontWeight="400" fill={MUTED}>{` ${role.total}`}</tspan>}
               </tspan>
             ))}
           </text>
         );
       })}
 
-      {/* skala angka pada sumbu atas */}
-      <text x={CENTER - 6} y={CENTER + 4} textAnchor="end" fontSize="9" fill={MUTED}>
-        0
-      </text>
+      {/* skala angka di sebelah sumbu atas */}
       {ringValues.map((value) => (
         <text
           key={`tick-${value}`}
-          x={CENTER - 6}
-          y={CENTER - (value / max) * RADIUS + 4}
-          textAnchor="end"
-          fontSize="9"
+          x={CENTER + 5}
+          y={CENTER - (value / max) * RADIUS + 11}
+          fontSize="10"
           fill={MUTED}
         >
           {value}
