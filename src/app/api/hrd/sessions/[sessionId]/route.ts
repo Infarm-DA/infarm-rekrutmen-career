@@ -25,6 +25,7 @@ import { bacaWaktuWib } from '@/lib/kalender';
 import { catatKirim } from '@/lib/pengiriman';
 import { kirimUndanganInterview } from '@/lib/undangan-interview';
 import { emailKandidat } from '@/lib/profil-kandidat';
+import { denganRiwayat } from '@/lib/riwayat-tahap';
 import { rebuildCandidateLink } from '@/lib/candidate-token';
 import { sebutanPosisi } from '@/lib/lowongan';
 
@@ -337,18 +338,18 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
 
     switch (body.action) {
       case 'CANCEL': {
-        await cancelSession(params.sessionId);
+        await cancelSession(params.sessionId, user.id);
         note = 'Membatalkan sesi.' + (body.note ? ` ${body.note}` : '');
         break;
       }
       case 'REACTIVATE': {
-        const session = await reactivateSession(params.sessionId);
+        const session = await reactivateSession(params.sessionId, user.id);
         note = 'Mengaktifkan kembali sesi yang dibatalkan.' + (body.note ? ` ${body.note}` : '');
         payload = { status: session.status };
         break;
       }
       case 'EXTEND': {
-        const session = await extendSession(params.sessionId, body.days);
+        const session = await extendSession(params.sessionId, body.days, user.id);
         note = `Memperpanjang masa berlaku link ${body.days} hari, sampai ${fmt(session.expiresAt)}.`;
         payload = { expiresAt: session.expiresAt, status: session.status };
         break;
@@ -358,6 +359,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           sessionId: params.sessionId,
           tanggal: body.tanggal,
           alasan: body.alasan,
+          olehId: user.id,
         });
 
         // Alasannya masuk ke catatan APA ADANYA, bukan diringkas. Yang membaca
@@ -381,7 +383,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         break;
       }
       case 'RELINK': {
-        const out = await reissueSessionLink(params.sessionId);
+        const out = await reissueSessionLink(params.sessionId, user.id);
         note = 'Menerbitkan link baru. Link lama tidak berlaku lagi.';
         // Sesi yang punya lamaran: link TIDAK dikembalikan — layar langsung
         // membuka jendela kirim (email / antrean WA), yang menyusunnya ulang
@@ -520,7 +522,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
       }
 
       case 'SESUAIKAN_TES': {
-        const out = await sesuaikanTesDenganLowongan(params.sessionId, { sidik: body.sidik });
+        const out = await sesuaikanTesDenganLowongan(params.sessionId, { sidik: body.sidik, olehId: user.id });
         note = out.sudahCocok
           ? 'Memeriksa paket tes sesi ini — sudah sesuai dengan lowongannya.'
           : 'Menyesuaikan tes dengan paket lowongan dan menerbitkan LINK BARU — link lama tidak berlaku lagi.' +
@@ -552,7 +554,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           );
         }
 
-        const out = await grantExtraTime(body.attemptId, body.minutes);
+        const out = await grantExtraTime(body.attemptId, body.minutes, user.id);
         const how =
           out.mode === 'DURATION'
             ? 'ditambahkan ke durasi (test belum dimulai)'
@@ -564,11 +566,32 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         break;
       }
       case 'DECIDE': {
-        const session = await setHiringDecision({
-          sessionId: params.sessionId,
-          decision: body.decision as HiringDecision | null,
-          note: body.note,
-          olehId: user.id,
+        // Riwayat tahap (M2a): keputusan dan tahap keluarnya satu transaksi
+        // dengan barisnya. Surat penolakan menyusul sesudahnya.
+        const session = await denganRiwayat({ sessionId: params.sessionId }, async (tx, riwayat) => {
+          const s = await setHiringDecision(
+            {
+              sessionId: params.sessionId,
+              decision: body.decision as HiringDecision | null,
+              note: body.note,
+              olehId: user.id,
+            },
+            tx,
+          );
+          if (body.decision === 'REJECTED') {
+            // Tahap gugurnya dicatat pada lamarannya (21 Oktober 2026).
+            await tx.application.updateMany({
+              where: { testSessionId: params.sessionId, tahapKeluar: null },
+              data: { tahapKeluar: 'PSIKOTES', keluarPada: new Date(), keluarAlasan: body.note?.trim() || null },
+            });
+          }
+          await riwayat.catat({
+            keadaan:
+              body.decision === 'REJECTED' ? 'tidak_lolos' : body.decision === 'RESERVE' ? 'cadangan' : 'diputuskan',
+            olehId: user.id,
+            testSessionId: params.sessionId,
+          });
+          return s;
         });
         note = body.decision
           ? `Memutuskan: ${decisionLabel[body.decision]}.` + (body.note ? ` Alasan: ${body.note}` : '')
@@ -594,11 +617,8 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         if (body.decision === 'REJECTED') {
           // Tahap gugurnya dicatat pada lamarannya (21 Oktober 2026), sama
           // dengan "Tidak lolos" dari Progress rekrutmen — tanpa itu baris di
-          // tab Tidak lolos tidak menyebut "gugur di Psikotes".
-          await prisma.application.updateMany({
-            where: { testSessionId: params.sessionId, tahapKeluar: null },
-            data: { tahapKeluar: 'PSIKOTES', keluarPada: new Date(), keluarAlasan: body.note?.trim() || null },
-          });
+          // tab Tidak lolos tidak menyebut "gugur di Psikotes". Ditulis di
+          // transaksi keputusannya di atas (M2a).
           const tujuan = await prisma.testSession.findUnique({
             where: { id: params.sessionId },
             select: {

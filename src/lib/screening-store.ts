@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
+import { denganRiwayatLowongan } from './riwayat-tahap';
 import {
   periksaFormTerbit,
   periksaNaskahTerbit,
@@ -877,7 +878,7 @@ export async function hapusVersiForm(id: string) {
  *    bisa menerbitkan tautan. Itu sebabnya di sini pelepasannya tidak menghalangi
  *    apa pun — beda dari naskah, yang tanpa itu tautannya berhenti bisa terbit.
  */
-export async function hapusKeluargaForm(akarId: string): Promise<HasilBuang> {
+export async function hapusKeluargaForm(akarId: string, olehId: string | null = null): Promise<HasilBuang> {
   const versi = await prisma.screeningForm.findMany({
     where: { ...seKeluarga(akarId), ...belumDiarsipkan },
     orderBy: { version: 'asc' },
@@ -895,11 +896,13 @@ export async function hapusKeluargaForm(akarId: string): Promise<HasilBuang> {
 
   const paket = await prisma.positionScreeningForm.findMany({
     where: { formId: akarId },
-    select: { position: { select: { name: true } } },
+    select: { positionId: true, position: { select: { name: true } } },
   });
   const namaLowongan = paket.map((p) => p.position.name);
 
-  return prisma.$transaction(async (tx) => {
+  // Riwayat tahap (M2a): melepas form prescreening/ujian dari lowongan bisa
+  // memindahkan kandidat tanpa jejak — `pemetaan_berubah`, satu transaksi.
+  return denganRiwayatLowongan(paket.map((p) => p.positionId), olehId, async (tx) => {
     if (namaLowongan.length > 0) {
       await tx.positionScreeningForm.deleteMany({ where: { formId: akarId } });
     }

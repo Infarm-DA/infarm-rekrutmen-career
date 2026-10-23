@@ -36,6 +36,7 @@ import {
   TAHAP_LINK_BARU,
 } from '@/lib/kiriman';
 import { isiTemplateKiriman, periksaTemplateKiriman } from '@/lib/template-kiriman';
+import { denganRiwayatLowongan } from '@/lib/riwayat-tahap';
 import {
   bahanPesanWa,
   catatDisiapkanWa,
@@ -168,19 +169,27 @@ export async function POST(req: Request) {
         });
 
       case 'TEMPLATE': {
-        const { peringatan } = await simpanTemplate({
+        const isiTemplate = {
           jenis: body.jenis,
           saluran: body.saluran,
           positionId: body.positionId ?? null,
           perihal: body.perihal ?? null,
           isi: body.isi,
           olehId: user.id,
-        });
+        };
+        // Riwayat tahap (M2a): template prescreening WA per lowongan menentukan
+        // apakah lowongan memakai prescreening — kandidat tanpa jejak bisa pindah
+        // tab. Template umum tidak memindahkan siapa pun.
+        const { peringatan } = isiTemplate.positionId
+          ? await denganRiwayatLowongan([isiTemplate.positionId], user.id, (tx) => simpanTemplate(isiTemplate, tx))
+          : await simpanTemplate(isiTemplate);
         return NextResponse.json({ ok: true, peringatan });
       }
 
       case 'HAPUS_TEMPLATE':
-        await hapusTemplateLowongan({ jenis: body.jenis, saluran: 'WHATSAPP', positionId: body.positionId });
+        await denganRiwayatLowongan([body.positionId], user.id, (tx) =>
+          hapusTemplateLowongan({ jenis: body.jenis, saluran: 'WHATSAPP', positionId: body.positionId }, tx),
+        );
         return NextResponse.json({ ok: true });
 
       case 'DIBUKA_WA': {

@@ -1,6 +1,39 @@
-import { HiringDecision, InterviewOutcome, OfferDeclineReason, OfferStatus, OnboardingStatus } from '@prisma/client';
+import {
+  HiringDecision,
+  InterviewOutcome,
+  OfferDeclineReason,
+  OfferStatus,
+  OnboardingStatus,
+  type Prisma,
+} from '@prisma/client';
 import { prisma } from './prisma';
 import { SessionActionError } from './sessions';
+import { denganRiwayat } from './riwayat-tahap';
+import { awalHariWib } from './kalender';
+import type { KeadaanRiwayat } from './riwayat-aturan';
+
+/**
+ * Penulisan `hiring_progress` + riwayat tahap lamaran yang memegang sesinya
+ * (M2a), satu transaksi. Simpan ulang tanpa perubahan status (menyunting
+ * catatan, gaji) tidak meninggalkan baris: `hanyaJikaBerubah`.
+ */
+function tulisProgress<T>(
+  sessionId: string,
+  catatan: { keadaan: KeadaanRiwayat; olehId: string; jadwalPada?: Date | null; statusSama: boolean },
+  fn: (db: Prisma.TransactionClient) => Promise<T>,
+): Promise<T> {
+  return denganRiwayat({ sessionId }, async (tx, riwayat) => {
+    const hasil = await fn(tx);
+    await riwayat.catat({
+      keadaan: catatan.keadaan,
+      olehId: catatan.olehId,
+      jadwalPada: catatan.jadwalPada ?? null,
+      testSessionId: sessionId,
+      hanyaJikaBerubah: catatan.statusSama,
+    });
+    return hasil;
+  });
+}
 
 /**
  * Pencatatan tahap rekrutmen setelah wawancara: hasil interview, penawaran,
@@ -99,11 +132,22 @@ export async function setHasilInterview(args: {
     updatedById: olehId,
   };
 
-  return prisma.hiringProgress.upsert({
-    where: { testSessionId: sessionId },
-    create: { testSessionId: sessionId, ...isi },
-    update: isi,
-  });
+  const keadaan: KeadaanRiwayat =
+    hasil === null
+      ? 'dicabut'
+      : hasil === InterviewOutcome.FAILED || hasil === InterviewOutcome.NO_SHOW
+        ? 'tidak_lolos'
+        : 'diputuskan';
+  return tulisProgress(
+    sessionId,
+    { keadaan, olehId, statusSama: (sesi.progress?.interviewOutcome ?? null) === hasil },
+    (db) =>
+      db.hiringProgress.upsert({
+        where: { testSessionId: sessionId },
+        create: { testSessionId: sessionId, ...isi },
+        update: isi,
+      }),
+  );
 }
 
 /**
@@ -183,7 +227,21 @@ export async function setPenawaran(args: {
     updatedById: olehId,
   };
 
-  return prisma.hiringProgress.update({ where: { testSessionId: sessionId }, data: isi });
+  const keadaan: KeadaanRiwayat =
+    status === null
+      ? 'dicabut'
+      : status === OfferStatus.PREPARED
+        ? 'penawaran_disiapkan'
+        : status === OfferStatus.SENT
+          ? 'penawaran_dikirim'
+          : status === OfferStatus.WITHDRAWN
+            ? 'tidak_lolos'
+            : 'penawaran_dijawab';
+  return tulisProgress(
+    sessionId,
+    { keadaan, olehId, statusSama: (p?.offerStatus ?? null) === status },
+    (db) => db.hiringProgress.update({ where: { testSessionId: sessionId }, data: isi }),
+  );
 }
 
 /**
@@ -225,14 +283,35 @@ export async function setOnboarding(args: {
     throw new SessionActionError('Isi tanggal masuk yang sebenarnya.');
   }
 
-  return prisma.hiringProgress.update({
-    where: { testSessionId: sessionId },
-    data: {
-      onboardingStatus: status,
-      onboardingPlannedOn: status === null ? null : rencana,
-      onboardingJoinedOn: status === null ? null : masuk,
-      onboardingNote: status === null ? null : catatan?.trim() || null,
-      updatedById: olehId,
-    },
-  });
+  // Tanggal masuk hanya TANGGAL (diketik HRD); `jadwal_pada` = awal hari itu
+  // menurut WIB, bukan tengah malam UTC.
+  const keadaan: KeadaanRiwayat =
+    status === null
+      ? 'dicabut'
+      : status === OnboardingStatus.SCHEDULED
+        ? 'bergabung_dijadwalkan'
+        : status === OnboardingStatus.JOINED
+          ? 'bergabung'
+          : 'tidak_lolos';
+  const jadwalPada =
+    status === OnboardingStatus.JOINED && tanggalMasuk
+      ? awalHariWib(tanggalMasuk)
+      : status === OnboardingStatus.SCHEDULED && rencanaMasuk
+        ? awalHariWib(rencanaMasuk)
+        : null;
+  return tulisProgress(
+    sessionId,
+    { keadaan, olehId, jadwalPada, statusSama: (sesi.progress?.onboardingStatus ?? null) === status },
+    (db) =>
+      db.hiringProgress.update({
+        where: { testSessionId: sessionId },
+        data: {
+          onboardingStatus: status,
+          onboardingPlannedOn: status === null ? null : rencana,
+          onboardingJoinedOn: status === null ? null : masuk,
+          onboardingNote: status === null ? null : catatan?.trim() || null,
+          updatedById: olehId,
+        },
+      }),
+  );
 }

@@ -18,6 +18,7 @@
 > | **S4, S6 (panel ujian), S7, S8, S9** | penyegaran Progress rekrutmen | rendah–sedang |
 > | **M3b** | Cetak gabungan `/hrd/sessions/[id]/hasil` belum memakai `ProfilHasil` (PAPI "lima tertinggi/terendah", Kraepelin tanpa ringkasan) — §7a | sedang |
 > | **I14** (dulu M4-a) | Kiriman ulang jawaban Kraepelin yang isinya sama memajukan `answeredAt` → lama pengerjaan v3, aba-aba "seharusnya", dan SKOR bisa bergeser — lingkup P3 (route jawaban kandidat), tabel I | sedang |
+> | **G1–G5** (M2a, 23 Okt 2026) | Celah gerbang tahap: jalan keluar tanpa `tahap_keluar`, route jawaban tanpa jejak, KIRIM prescreening memeriksa status bukan tab, tautan ujian tanpa penjaga tahap, "Pakai lamaran ini" dari tab mana pun — §8b, lingkup **P3** bersama I14 | sedang |
 >
 > P2, P6, P17, N2, N4, N5 ditutup F2 (22 Oktober 2026) — lihat blok F2 di bawah.
 >
@@ -315,6 +316,66 @@ Ringkasnya: angka tab, chip, dan baris **selalu dari server** (`page.tsx:550-639
 `tampil = items`), jadi setiap `router.refresh()` menyegarkannya dengan benar.
 Celahnya di aksi yang tidak memanggil refresh dan di state klien yang tidak ikut
 dicocokkan ulang — rinciannya di "Audit penyegaran" di bawah.
+
+### 8a. Riwayat tahap — setiap aksi → baris riwayat (M2a, 23 Oktober 2026)
+
+Tabel `riwayat_tahap` (migrasi `20261102090000_riwayat_tahap`) mencatat JAM tiap
+kejadian yang mengubah tab atau keadaan baris. **Tab tidak dibaca dari sini** —
+tetap `tahapLamaran()`. Satu penulis: `denganRiwayat()` / `bukaRiwayat()` /
+`denganRiwayatLowongan()` / `riwayatDiterima()` di `src/lib/riwayat-tahap.ts`,
+selalu di transaksi yang SAMA dengan aksinya (gagal = aksi batal,
+`RiwayatGagalError`). `tahap_asal` = tab sebelum aksi (dibaca di awal transaksi,
+baris lamaran dikunci), `tahap_tujuan` = tab sesudah (dibaca di transaksi yang
+sama). `cek:konsistensi` §11 menjaganya.
+
+| Aksi (layar / route) | Fungsi yang menulis | `keadaan` | Catatan |
+|---|---|---|---|
+| Tarik email, impor CSV, Input lamaran langkah 1 | `mailbox.ts`, `importApplications()`, `createManualApplication()` — nested create | `diterima` | `terjadi_pada` = `received_at` (dipotong ke sekarang kalau di masa depan); tab ditulis BELUM_SCREENING (dijamin `cek:tahap`) |
+| LOLOS_CV satuan & massal (×3 serentak), Input lamaran langkah 2 | `tandaiLolosCv()` | `lolos_cv` | |
+| KIRIM prescreening email/WA aplikasi, tautan ujian, form data diri | `terbitkanTautan()` | `link_terbit` | form data diri hanya kalau tab/keadaan berubah |
+| DIBUKA_WA prescreening | `catatWaDibuka()` | `wa_dibuka` | hanya pembukaan PERTAMA (hanyaJikaBerubah) |
+| Kandidat SETUJU/TOLAK di `/s/` | `simpanPersetujuan()` / `simpanPenolakan()` → `tulisJawabanKandidat()` | `menjawab` (oleh kosong) | kiriman kedua yang ditolak tidak menulis apa pun |
+| Catat keputusan WA (Lanjut/Cadangan) | `catatKeputusanWa()` | `diputuskan` (+ `menjawab` kalau "Kandidat menjawab pada" diisi) | `menjawab` ditulis di tab ASAL, oleh = HRD yang mengetik |
+| Tinjau jawaban (route jawaban) | `tinjauJawaban()` | `diputuskan` | |
+| BUKA_KEMBALI tautan | route `screening/tautan/[id]` | `diperpanjang` | hanya kalau tab/keadaan berubah |
+| KIRIM psikotes, Input lamaran langkah 3 | `terbitkanLinkTes()` (sesi + penautan + riwayat satu transaksi; surat sesudahnya) | `link_terbit` | |
+| Kandidat mulai tes pertama | `startAttempt()` | `mulai` (oleh kosong) | hanya saat `test_sessions.started_at` pertama terisi |
+| Tes terakhir sesi ditutup (kirim / waktu habis) | `closeAttempt()` | `selesai` (oleh kosong) | |
+| DECIDE | route sesi: `setHiringDecision(…, tx)` + tahap keluar | `diputuskan` / `tidak_lolos` / `cadangan` | tahap keluar REJECTED kini satu transaksi dengan keputusannya |
+| CANCEL / REACTIVATE | `cancelSession()` / `reactivateSession()` | `sesi_dibatalkan` / `dibuka_lagi` | |
+| EXTEND / REOPEN | `extendSession()` / `bukaKembaliSesi()` | `diperpanjang` | hanya kalau berubah |
+| RELINK, kirim ulang UNDANGAN_TEST (Surat belum terkirim), SESUAIKAN_TES | `reissueSessionLink()` / `sesuaikanTesDenganLowongan()` | `link_diganti` | |
+| Link baru sampai (email terkirim, WA dibuka, kirim ulang undangan) | `tandaiLinkBaruSampai()` | `link_terkirim` | surat sudah berangkat: kegagalan riwayat DITELAN (tanda link baru ikut batal), `cek:konsistensi` menyebut selisihnya |
+| EXTRA_TIME yang membuka kembali tes selesai | `grantExtraTime()` | `tes_dibuka_lagi` | |
+| SCHEDULE_INTERVIEW, interview langsung | `setJadwalInterview()` / `jadwalkanInterviewLangsung()` | `dijadwalkan` | `jadwal_pada` = jam interview |
+| INTERVIEW_OUTCOME | `setHasilInterview()` | `diputuskan` / `tidak_lolos` / `dicabut` | simpan ulang tanpa ganti status: tanpa baris |
+| OFFER | `setPenawaran()` | `penawaran_disiapkan` / `_dikirim` / `_dijawab` / `tidak_lolos` / `dicabut` | sama |
+| ONBOARDING | `setOnboarding()` | `bergabung_dijadwalkan` / `bergabung` / `tidak_lolos` / `dicabut` | `jadwal_pada` = awal hari WIB tanggal itu |
+| ABAIKAN, TOLAK_SEBELUM_TES, TOLAK_PRESCREENING, TOLAK_PRESCREENING_WA, TOLAK_HASIL_TES | route lamaran — keputusan + `tahap_keluar` + riwayat SATU transaksi (dulu 2–5 tulisan terpisah) | `tidak_lolos` | kabar (email/WA) sesudah transaksi |
+| CADANGAN, BATAL_CADANGAN (kedua bentuk), TUNDA | route lamaran | `cadangan` / `batal_cadangan` | |
+| MUNDUR / BATAL_MUNDUR | route lamaran | `mundur` / `batal_mundur` | |
+| BUKA_LAGI | route lamaran | `dibuka_lagi` | |
+| SUNTING (lowongan lamaran diganti) | route lamaran | `pemetaan_berubah` | hanya kalau tab/keadaan berubah |
+| PAKET, SCREENING (mode/form/ujian), template prescreening WA simpan/hapus, GABUNG, hapus keluarga form | `denganRiwayatLowongan()` | `pemetaan_berubah` | satu transaksi pendek: 2 kueri ringkas + paket per lowongan + satu `createMany`; diuji 300 kandidat — lihat CLAUDE.md |
+
+**Tidak dicatat, dan itu disengaja:** perpindahan karena WAKTU (jadwal
+interview lewat → Hasil interview; tautan kedaluwarsa), profil kandidat diisi,
+jawaban per soal, bagian CFIT, catatan akses tautan, LIHAT_LINK, TAUTAN_WA,
+catatan WA undangan interview, simulasi (sesinya tanpa lamaran).
+
+### 8b. Celah gerbang tahap — dicatat M2a, lingkup **P3** (bersama I14)
+
+Ditemukan saat menginventaris aksi untuk riwayat tahap (23 Oktober 2026). **Tidak
+dibetulkan di M2a** (keputusan user). Riwayat mencatat apa yang terjadi, jadi
+kejadiannya kini terbaca.
+
+| Kode | Kalau X | Yang terjadi | Status |
+|---|---|---|---|
+| **G1** | Jalan keluar selain jalur "Tidak lolos" | CANCEL, hasil interview FAILED/NO_SHOW, penawaran WITHDRAWN/DECLINED, bergabung NO_SHOW/CANCELLED, keputusan langsung lewat route jawaban (TIDAK_LOLOS/CADANGAN), dan DECIDE RESERVE tidak menulis `tahap_keluar`/`tahap_cadangan`; DECIDE REJECTED selalu menulis `'PSIKOTES'` | **terbuka — P3** (riwayat M2a sudah mencatat tahap asalnya) |
+| **G2** | Route `screening/jawaban/[id]` dipanggil langsung | memutuskan Tidak lolos/Cadangan atas UJIAN tanpa `tahap_keluar`, tanpa `review_logs`, menimpa keputusan lama tanpa pemeriksaan; `TinjauJawaban.tsx` memakai jalur itu untuk setiap UJIAN | **terbuka — P3** |
+| **G3** | KIRIM prescreening email pada kandidat tanpa sesi berstatus LOLOS_CV | server memeriksa status, bukan tab: di lowongan tanpa prescreening kandidat di Psikotes ditarik kembali ke Lolos CV; yang dicadangkan lewat keputusan prescreening juga | **terbuka — P3** |
+| **G4** | `screening/tautan` POST jenis UJIAN | tanpa penjaga tahap: kandidat di Interview (tes teknis dilewati) atau Lolos CV tanpa sesi bisa dipindah ke Tes teknis, melewati gerbang prescreening & psikotes | **terbuka — P3** |
+| **G5** | Input lamaran "Pakai lamaran ini" (`pakaiLamaranId`) | bisa menarik lamaran dari tab mana pun (termasuk Tidak lolos) ke Lolos CV/Psikotes dan meninggalkan `tahap_keluar` basi | **terbuka — P3** |
 
 ---
 

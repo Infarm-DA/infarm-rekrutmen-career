@@ -97,7 +97,12 @@ export type PosisiRingkas = { id: string; name: string; isActive: boolean };
  * saat link dibuat. Kalau lolos sampai ke sana, yang melihat kegagalannya adalah
  * orang yang sedang mengundang kandidat — bukan orang yang salah menyusun paket.
  */
-export async function simpanPaketLowongan(positionId: string, kodeUrut: string[]) {
+export async function simpanPaketLowongan(
+  positionId: string,
+  kodeUrut: string[],
+  /** Transaksi pemanggil — riwayat tahap aksi lowongan (M2a). */
+  db?: Prisma.TransactionClient,
+) {
   const paket = susunPaket(kodeUrut);
 
   /**
@@ -127,14 +132,16 @@ export async function simpanPaketLowongan(positionId: string, kodeUrut: string[]
     }
   }
 
-  await prisma.$transaction(async (tx) => {
+  const tulis = async (tx: Prisma.TransactionClient) => {
     await tx.positionTest.deleteMany({ where: { positionId } });
     if (paket.length > 0) {
       await tx.positionTest.createMany({
         data: paket.map((p) => ({ positionId, testCode: p.testCode, sequence: p.sequence })),
       });
     }
-  });
+  };
+  if (db) await tulis(db);
+  else await prisma.$transaction(tulis);
 
   return paket;
 }
@@ -291,9 +298,19 @@ export async function pratinjauGabungPosisi(dariId: string, keId: string): Promi
  * 1) itu termasuk user peminta beserta tautan hasilnya, baris prescreening,
  * dan template per lowongan; aturannya di `gabung-lowongan.ts`.
  */
-export async function gabungPosisi(dariId: string, keId: string) {
+export async function gabungPosisi(
+  dariId: string,
+  keId: string,
+  /** Transaksi pemanggil — riwayat tahap aksi lowongan (M2a). */
+  db?: Prisma.TransactionClient,
+) {
+  // Di transaksi pemanggil, batas waktunya milik pemanggil (`TRANSAKSI_RIWAYAT_LOWONGAN`).
+  const jalan = <T>(
+    fn: (tx: Prisma.TransactionClient) => Promise<T>,
+    opsi: { maxWait: number; timeout: number },
+  ) => (db ? fn(db) : prisma.$transaction(fn, opsi));
   try {
-    return await prisma.$transaction(async (tx) => {
+    return await jalan(async (tx) => {
       const b = await bahanGabung(tx, dariId, keId);
       if (b.bentrok.length > 0) throw new PosisiError(pesanBentrok(b.bentrok));
 

@@ -44,6 +44,11 @@ export async function ambilSnapshot() {
       akunHrd: await prisma.hrdUser.count(),
       suratBukanUji: await prisma.mailDelivery.count({ where: { tujuan: { not: { startsWith: EMAIL_UJI } } } }),
       catatanPengaturan: await prisma.catatanPengaturan.count(),
+      // Riwayat tahap (M2a) milik lamaran BUKAN uji — baris uji ikut terhapus
+      // bersama lamarannya (Cascade). Sebelum migrasinya terpasang: -1.
+      riwayatBukanUji: await prisma.riwayatTahap
+        .count({ where: { application: { OR: [{ applicantName: null }, { applicantName: bukan }] } } })
+        .catch(() => -1),
     },
   };
 }

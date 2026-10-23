@@ -575,6 +575,148 @@ async function main() {
     lapor('info', 'kandidat yang masih berjalan pada lowongan ditutup / lewat tanggal', temuan);
   });
 
+  // -------------------------------------------------------------------------
+  await bagian('11. Riwayat tahap (M2a)', async () => {
+    const { perpindahanKarenaWaktu } = await import('../src/lib/riwayat-aturan');
+    // Tabel & tanggal pemasangan dibaca dari database, tidak ditulis mati:
+    // sebelum migrasinya terpasang, bagian ini cuma memberi tahu.
+    const [tabel] = await prisma.$queryRaw<{ ada: boolean }[]>`
+      SELECT to_regclass('public.riwayat_tahap') IS NOT NULL AS ada`;
+    if (!tabel.ada) {
+      lapor('info', 'tabel riwayat_tahap belum terpasang di database ini (migrasi 20261102090000)', ['—'], 1);
+      return;
+    }
+    const [pasang] = await prisma.$queryRaw<{ pada: Date | null }[]>`
+      SELECT finished_at AS pada FROM _prisma_migrations
+      WHERE migration_name = '20261102090000_riwayat_tahap' AND rolled_back_at IS NULL
+      ORDER BY finished_at DESC LIMIT 1`;
+    const T = pasang?.pada ?? null;
+    console.log(`  · terpasang ${T ? T.toISOString() : '(tidak tercatat di _prisma_migrations)'}`);
+
+    // (a) Baris riwayat `aksi` TERAKHIR tiap lamaran vs tab hasil hitungan.
+    //     "Terakhir" = dicatat paling akhir; baris satu transaksi punya
+    //     dicatat_pada yang sama (jam awal transaksi), dan di sana yang terjadi
+    //     paling akhir yang menang (`menjawab` dicatat mundur).
+    const terakhir = await prisma.$queryRaw<{ application_id: string; tahap_tujuan: string | null; keadaan: string }[]>`
+      SELECT DISTINCT ON (application_id) application_id, tahap_tujuan, keadaan
+      FROM riwayat_tahap WHERE sumber = 'aksi'
+      ORDER BY application_id, dicatat_pada DESC, terjadi_pada DESC, id DESC`;
+    const ids = terakhir.map((r) => r.application_id);
+    const corong = ids.length ? await bacaCorongRingkas({ id: { in: ids } }) : [];
+    const tabPer = new Map<string, string>(corong.map((a) => [a.id, tahapLamaran(untukTab(a, paketPer), sekarang)]));
+    const luarCorong = ids.filter((id) => !tabPer.has(id));
+    if (luarCorong.length) {
+      // Di luar corong = tanpa sesi, tanpa tautan, NEW/IGNORED: tabnya pasti
+      // Inbox / Tidak lolos (jaminan yang dikunci cek:tahap).
+      const st = await prisma.application.findMany({ where: { id: { in: luarCorong } }, select: { id: true, status: true } });
+      for (const a of st) tabPer.set(a.id, a.status === 'IGNORED' ? 'TIDAK_LOLOS' : 'BELUM_SCREENING');
+    }
+    const selisih: string[] = [];
+    for (const r of terakhir) {
+      const tab = tabPer.get(r.application_id);
+      if (!tab || !r.tahap_tujuan) continue;
+      if (!perpindahanKarenaWaktu(r.tahap_tujuan, tab)) {
+        selisih.push(`lamaran ${pendek(r.application_id)} · riwayat terakhir ${r.keadaan} → ${r.tahap_tujuan}, tab sekarang ${tab}`);
+      }
+    }
+    lapor('salah', 'riwayat terakhir tidak sama dengan tab hasil hitungan', selisih);
+
+    // (b) Selang negatif: baris `aksi` satu lamaran yang terjadi LEBIH AWAL
+    //     dari baris sebelumnya (urut dicatat). `menjawab` diperiksa
+    //     tersendiri; `diterima` membawa tanggal surat.
+    const mundur = await prisma.$queryRaw<{ application_id: string; keadaan: string; selisih_menit: number }[]>`
+      SELECT application_id, keadaan, selisih_menit FROM (
+        SELECT application_id, keadaan,
+          EXTRACT(EPOCH FROM (terjadi_pada - lag(terjadi_pada) OVER w)) / 60 AS selisih_menit
+        FROM riwayat_tahap
+        WHERE sumber = 'aksi' AND keadaan NOT IN ('menjawab', 'diterima')
+        WINDOW w AS (PARTITION BY application_id ORDER BY dicatat_pada, terjadi_pada, id)
+      ) x WHERE selisih_menit < -1`;
+    lapor(
+      'salah',
+      'selang negatif (kejadian lebih awal dari yang sebelumnya)',
+      mundur.map((r) => `lamaran ${pendek(r.application_id)} · ${r.keadaan} · ${Math.round(Number(r.selisih_menit))} menit`),
+    );
+    const jawabSalah = await prisma.$queryRaw<{ application_id: string }[]>`
+      SELECT j.application_id FROM riwayat_tahap j
+      WHERE j.keadaan = 'menjawab' AND j.sumber = 'aksi' AND (
+        j.terjadi_pada > j.dicatat_pada + interval '1 minute'
+        OR EXISTS (SELECT 1 FROM riwayat_tahap w WHERE w.application_id = j.application_id
+                   AND w.keadaan IN ('wa_dibuka', 'link_terbit') AND w.terjadi_pada > j.terjadi_pada + interval '5 minutes'
+                   AND w.dicatat_pada <= j.dicatat_pada))`;
+    lapor(
+      'salah',
+      'jam "kandidat menjawab" sesudah dicatat atau sebelum tautannya dikirim',
+      jawabSalah.map((r) => `lamaran ${pendek(r.application_id)}`),
+    );
+    const depanWaktu = await prisma.$queryRaw<{ application_id: string; keadaan: string }[]>`
+      SELECT application_id, keadaan FROM riwayat_tahap WHERE terjadi_pada > now() + interval '5 minutes'`;
+    lapor('salah', 'kejadian bertanggal di masa depan', depanWaktu.map((r) => `lamaran ${pendek(r.application_id)} · ${r.keadaan}`));
+
+    // (c) Aksi SESUDAH pemasangan yang tidak punya baris riwayat. Jejaknya
+    //     dibaca dari kolom jam yang ditulis aksinya sendiri; padanannya baris
+    //     riwayat lamaran yang sama dalam ±2 menit.
+    if (T) {
+      const tanpa = await prisma.$queryRaw<{ application_id: string; asal: string; pada: Date }[]>`
+        WITH jejak AS (
+          SELECT a.id AS application_id, 'lamaran masuk' AS asal, a.created_at AS pada FROM applications a WHERE a.created_at > ${T}
+          UNION ALL SELECT a.id, 'link/sesi dibuat', s.created_at FROM applications a JOIN test_sessions s ON s.id = a.test_session_id WHERE s.created_at > ${T}
+          UNION ALL SELECT a.id, 'tes mulai', s.started_at FROM applications a JOIN test_sessions s ON s.id = a.test_session_id WHERE s.started_at > ${T}
+          UNION ALL SELECT a.id, 'tes selesai', s.completed_at FROM applications a JOIN test_sessions s ON s.id = a.test_session_id WHERE s.completed_at > ${T}
+          UNION ALL SELECT a.id, 'keputusan hasil tes', s.decided_at FROM applications a JOIN test_sessions s ON s.id = a.test_session_id WHERE s.decided_at > ${T}
+          UNION ALL SELECT p.application_id, 'tautan prescreening/ujian / WA dibuka', p.created_at FROM screening_submissions p WHERE p.application_id IS NOT NULL AND p.jenis <> 'FORM' AND p.created_at > ${T}
+          UNION ALL SELECT p.application_id, 'kandidat menjawab', COALESCE(p.agreed_at, p.declined_at) FROM screening_submissions p WHERE p.application_id IS NOT NULL AND COALESCE(p.agreed_at, p.declined_at) > ${T}
+          UNION ALL SELECT p.application_id, 'keputusan prescreening/ujian', p.reviewed_at FROM screening_submissions p WHERE p.application_id IS NOT NULL AND p.reviewed_at > ${T}
+          UNION ALL SELECT a.id, 'keluar (tidak lolos/mundur)', a.keluar_pada FROM applications a WHERE a.keluar_pada > ${T}
+          UNION ALL SELECT a.id, 'cadangan', a.cadangan_pada FROM applications a WHERE a.cadangan_pada > ${T}
+          UNION ALL SELECT a.id, 'hasil interview', h.interview_outcome_at FROM applications a JOIN hiring_progress h ON h.test_session_id = a.test_session_id WHERE h.interview_outcome_at > ${T}
+          UNION ALL SELECT a.id, 'penawaran dikirim', h.offer_sent_at FROM applications a JOIN hiring_progress h ON h.test_session_id = a.test_session_id WHERE h.offer_sent_at > ${T}
+          UNION ALL SELECT a.id, 'penawaran dijawab', h.offer_responded_at FROM applications a JOIN hiring_progress h ON h.test_session_id = a.test_session_id WHERE h.offer_responded_at > ${T}
+        )
+        SELECT j.application_id, j.asal, j.pada FROM jejak j
+        WHERE NOT EXISTS (
+          SELECT 1 FROM riwayat_tahap r WHERE r.application_id = j.application_id
+            AND r.sumber = 'aksi'
+            AND (r.terjadi_pada BETWEEN j.pada - interval '2 minutes' AND j.pada + interval '2 minutes'
+              OR r.dicatat_pada BETWEEN j.pada - interval '2 minutes' AND j.pada + interval '2 minutes'))`;
+      lapor(
+        'salah',
+        'aksi sesudah pemasangan tanpa baris riwayat',
+        tanpa.map((r) => `lamaran ${pendek(r.application_id)} · ${r.asal} · ${r.pada.toISOString()}`),
+      );
+    }
+
+    // (d) Lamaran BERJALAN tanpa satu pun baris riwayat. Yang masuk sesudah
+    //     pemasangan = salah; yang lebih lama menunggu isi awal = informasi.
+    const adaRiwayat = new Set(
+      (await prisma.$queryRaw<{ application_id: string }[]>`SELECT DISTINCT application_id FROM riwayat_tahap`).map(
+        (r) => r.application_id,
+      ),
+    );
+    const semuaCorong = await bacaCorongRingkas();
+    const berjalan = semuaCorong.filter((a) => masihBerjalan(tahapLamaran(untukTab(a, paketPer), sekarang))).map((a) => a.id);
+    const inbox = await prisma.application.findMany({
+      where: { status: 'NEW', testSessionId: null, screenings: { none: {} } },
+      select: { id: true },
+    });
+    const tanpaRiwayat = [...berjalan, ...inbox.map((a) => a.id)].filter((id) => !adaRiwayat.has(id));
+    const masuk = tanpaRiwayat.length
+      ? await prisma.application.findMany({ where: { id: { in: tanpaRiwayat } }, select: { id: true, createdAt: true } })
+      : [];
+    const sesudahPasang = (d: Date) => T !== null && d > T;
+    lapor(
+      'salah',
+      'lamaran berjalan tanpa riwayat, masuk sesudah pemasangan',
+      masuk.filter((a) => sesudahPasang(a.createdAt)).map((a) => `lamaran ${pendek(a.id)}`),
+    );
+    lapor(
+      'info',
+      'lamaran berjalan tanpa riwayat, masuk sebelum pemasangan (menunggu isi awal)',
+      [],
+      masuk.filter((a) => !sesudahPasang(a.createdAt)).length,
+    );
+  });
+
   console.log(
     kesalahan === 0
       ? '\nBERES — tidak ada temuan bertanda ✗.'

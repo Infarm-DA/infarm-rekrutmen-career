@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ApplicationSource, ApplicationStatus, Prisma } from '@prisma/client';
 import { prisma } from './prisma';
+import { riwayatDiterima } from './riwayat-tahap';
 import { tanggalWibJamSimpan } from './kalender';
 import { cocokkanPosisi } from './posisi';
 
@@ -210,6 +211,11 @@ export async function importApplications(args: {
         rawData: baris as Prisma.InputJsonValue,
         importedById: olehId ?? null,
         importedAt: new Date(),
+        // Riwayat tahap (M2a): tercatat di perintah tulis yang sama.
+        riwayat: riwayatDiterima({
+          terjadiPada: bacaTanggal(mapping.receivedAt ? baris[mapping.receivedAt] : undefined, sekarang) ?? sekarang,
+          olehId: olehId ?? null,
+        }),
       },
     });
     hasil.masuk += 1;
@@ -372,6 +378,8 @@ export async function createManualApplication(
       // berganti begitu lamaran ini diputuskan lolos atau tidak.
       importedById: opsi.olehId,
       importedAt: new Date(),
+      // Riwayat tahap (M2a): tercatat di perintah tulis yang sama.
+      riwayat: riwayatDiterima({ terjadiPada: receivedAt, olehId: opsi.olehId }),
     },
     select: { id: true, applicantEmail: true },
   });

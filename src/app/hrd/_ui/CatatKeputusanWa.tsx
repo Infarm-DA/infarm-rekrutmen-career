@@ -7,6 +7,9 @@ import { KotakPeringatan } from './KotakPeringatan';
 import { PeringatanDuaHrd } from './PeringatanDuaHrd';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
+import PilihJam from './PilihJam';
+import { bacaWaktuWib } from '@/lib/kalender';
+import { periksaJamMenjawab } from '@/lib/riwayat-aturan';
 
 /**
  * Pop-up "Catat keputusan" prescreening lewat WhatsApp (keputusan HRD
@@ -63,14 +66,18 @@ export default function CatatKeputusanWa({
   tujuanLanjut: string;
   tutup: () => void;
   selesai: (kabar: string) => void;
-  /** Membuka jendela kabar penolakan, membawa catatan & sikap SoW. */
-  tidakLolos: (catatan: string, sow: 'SETUJU' | 'TIDAK_SETUJU' | null) => void;
+  /** Membuka jendela kabar penolakan, membawa catatan, sikap SoW, dan jam jawaban (`YYYY-MM-DDTHH:mm` WIB). */
+  tidakLolos: (catatan: string, sow: 'SETUJU' | 'TIDAK_SETUJU' | null, menjawabPada: string | null) => void;
 }) {
   const [data, setData] = useState<Ringkasan | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sow, setSow] = useState<Sow>('BELUM');
   const [catatan, setCatatan] = useState('');
   const [sibuk, setSibuk] = useState(false);
+  // "Kandidat menjawab pada" (M2a): tanggal + jam dipisah, alasan yang sama
+  // dengan jadwal interview — kotak jam bawaan peramban bisa tampil AM/PM.
+  const [tglJawab, setTglJawab] = useState('');
+  const [jamJawab, setJamJawab] = useState('');
 
   useEffect(() => {
     let batal = false;
@@ -97,13 +104,31 @@ export default function CatatKeputusanWa({
 
   const sowKirim = sow === 'BELUM' ? null : sow;
 
+  // Kosong keduanya = tidak diisi (sah, selangnya dihitung bercampur).
+  // Separuh terisi atau tidak masuk akal = tombol keputusan ditahan, supaya HRD
+  // tidak mengira jamnya tercatat. Pemeriksanya sama dengan server.
+  const menjawabPada = tglJawab && jamJawab ? `${tglJawab}T${jamJawab}` : null;
+  const masalahJam = (() => {
+    if (!tglJawab && !jamJawab) return null;
+    if (!menjawabPada) return 'Lengkapi tanggal dan jamnya, atau kosongkan keduanya.';
+    const d = bacaWaktuWib(menjawabPada);
+    if (!d) return 'Tanggal atau jamnya tidak terbaca.';
+    return periksaJamMenjawab(d, data?.waDibuka ? new Date(data.waDibuka.pada) : null, new Date());
+  })();
+
   async function catat(hasil: 'LANJUT' | 'CADANGAN') {
     setSibuk(true);
     setError(null);
     const res = await fetch(`/api/hrd/lamaran/${lamaranId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'CATAT_PRESCREENING_WA', hasil, sow: sowKirim, catatan: catatan.trim() || null }),
+      body: JSON.stringify({
+        action: 'CATAT_PRESCREENING_WA',
+        hasil,
+        sow: sowKirim,
+        catatan: catatan.trim() || null,
+        menjawabPada,
+      }),
     }).catch(() => null);
     const json = res ? ((await res.json().catch(() => ({}))) as { message?: string }) : {};
     setSibuk(false);
@@ -127,17 +152,25 @@ export default function CatatKeputusanWa({
       kaki={
         <>
           <button
-            onClick={() => tidakLolos(catatan.trim(), sowKirim)}
-            disabled={!data || sibuk || catatanKosong}
+            onClick={() => tidakLolos(catatan.trim(), sowKirim, menjawabPada)}
+            disabled={!data || sibuk || catatanKosong || masalahJam !== null}
             title={catatanKosong ? 'Isi catatan dulu — wajib untuk Tidak lolos' : undefined}
             className={kelasTombol('bahaya', 'sedang')}
           >
             Tidak lolos
           </button>
-          <button onClick={() => void catat('CADANGAN')} disabled={!data || sibuk} className={kelasTombol('cadangan', 'sedang')}>
+          <button
+            onClick={() => void catat('CADANGAN')}
+            disabled={!data || sibuk || masalahJam !== null}
+            className={kelasTombol('cadangan', 'sedang')}
+          >
             Cadangan
           </button>
-          <button onClick={() => void catat('LANJUT')} disabled={!data || sibuk} className={kelasTombol('utama', 'sedang')}>
+          <button
+            onClick={() => void catat('LANJUT')}
+            disabled={!data || sibuk || masalahJam !== null}
+            className={kelasTombol('utama', 'sedang')}
+          >
             {sibuk ? 'Menyimpan…' : `Lanjut ke ${tujuanLanjut.toLowerCase()}`}
           </button>
         </>
@@ -184,6 +217,44 @@ export default function CatatKeputusanWa({
           <p className="mt-1.5 text-meta text-tinta-redup">
             Keterangan saja — tidak mengunci apa pun. “Tidak setuju” tampil sebagai lencana amber.
           </p>
+        </section>
+
+        <section>
+          <p className={labelBagian}>
+            Kandidat menjawab pada{' '}
+            <span className="font-normal normal-case tracking-normal text-tinta-redup">(opsional)</span>
+          </p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+            <input
+              type="date"
+              aria-label="Tanggal kandidat menjawab"
+              value={tglJawab}
+              onChange={(e) => setTglJawab(e.target.value)}
+              className={KELAS_ISIAN}
+            />
+            <PilihJam nilai={jamJawab} onUbah={setJamJawab} />
+            {(tglJawab || jamJawab) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTglJawab('');
+                  setJamJawab('');
+                }}
+                className="text-meta text-tinta-redup underline"
+              >
+                Kosongkan
+              </button>
+            )}
+          </div>
+          {masalahJam ? (
+            <p className="mt-1.5 text-meta text-rose-700">{masalahJam}</p>
+          ) : (
+            <p className="mt-1.5 text-meta text-tinta-redup">
+              Lihat jam balasan kandidat di WhatsApp. Kalau diisi, lama tahap Lolos CV terpisah jadi waktu
+              kandidat dan waktu HRD; kalau kosong, selangnya dihitung bercampur. Jawabannya sendiri tetap tidak
+              disimpan.
+            </p>
+          )}
         </section>
 
         <label className="block">

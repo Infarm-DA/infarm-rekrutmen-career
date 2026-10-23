@@ -596,6 +596,48 @@ wajib + update bersyarat; Catat keputusan WA: transaksi + kunci baris, keputusan
 409), dan kotak "Yang terjadi setelah disimpan" di Pindahkan ke Lolos CV menyebut mode
 prescreening, status template, dan tautan SoW Google Docs.
 
+## 9d. Waktu per tahap rekrutmen (keputusan HRD 21 Oktober 2026)
+
+Tujuannya: HRD bisa mengevaluasi berapa lama tiap tahap berjalan, dipisah antara
+waktu yang menunggu HRD dan waktu yang menunggu kandidat atau jadwal, supaya
+terlihat di tahap mana proses paling lama. Ditampilkan di halaman **Kandidat**
+yang sudah ada — tidak ada halaman maupun menu baru.
+
+Bagian ini ditulis dua kali. Bagian pertama (riwayat tahap, jam jawaban
+prescreening WA, isi awal, pemeriksaan konsistensi) dikerjakan M2a, 23 Oktober
+2026. Bagian kedua — fungsi hitung durasi, jam kerja HRD, hari libur, agregasi,
+dan halaman Kandidat — menyusul dari pekerjaan berikutnya, dan ditulis di bawah
+judul "9d (lanjutan)".
+
+**Riwayat tahap.** Setiap aksi yang mengubah tab atau keadaan baris kandidat
+meninggalkan satu catatan berjam: tahap asal, tahap tujuan, kejadiannya (tautan
+terbit, WA dibuka, kandidat menjawab, mulai tes, selesai, diputuskan,
+dijadwalkan, penawaran dikirim/dijawab, bergabung, tidak lolos, cadangan,
+mengundurkan diri, …), siapa yang melakukannya, dan sumbernya (dicatat saat
+kejadian, atau perkiraan dari data lama).
+
+- Catatan ini **hanya ditambah**; tidak pernah diubah atau dihapus lewat
+  aplikasi.
+- **Cara tab dihitung tidak berubah.** Riwayat hanya catatan waktu.
+- Ditulis bersamaan dengan aksinya. Kalau catatannya gagal disimpan, aksinya
+  ikut batal dan HRD diberi tahu untuk mengulang — tidak ada aksi yang berjalan
+  tanpa jejak waktu.
+- "Siapa" disimpan, tetapi **tidak ada angka per HRD di layar**.
+
+**"Kandidat menjawab pada" di Catat keputusan prescreening WA.** Isian opsional
+tanggal dan jam (24 jam, WIB). Kalau diisi, lama tahap Lolos CV bisa dipisah
+jadi waktu kandidat (dikirim → menjawab) dan waktu HRD (menjawab → keputusan);
+kalau kosong, selangnya dihitung **bercampur**. Jamnya tidak boleh di masa depan
+dan tidak boleh lebih awal dari saat WA dibuka. Isi jawaban kandidat **tetap
+tidak disimpan** (bagian 4.1).
+
+**Data lama.** Diisi sekali dari jam yang benar-benar ada di data, ditandai
+"perkiraan"; yang tidak ada dibiarkan kosong — tidak ada jam yang ditebak. Yang
+paling bolong: **jam kandidat ditandai Lolos CV tidak pernah tercatat**, jadi
+lama tahap Inbox untuk kandidat lama hanya bisa dihitung untuk yang gugur di
+Inbox. Penulisan ke produksi menunggu persetujuan setelah laporan cakupannya
+dibaca.
+
 ## 10. Keputusan lama yang dibatalkan
 
 | Keputusan lama (CLAUDE.md) | Diganti dengan |

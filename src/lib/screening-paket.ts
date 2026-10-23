@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 import { SEBUTAN_PERAN, type PeranForm } from './screening';
 import { memakaiPrescreening, templatePrescreeningKurang, type PaketTahap } from './tahap';
@@ -227,6 +228,8 @@ export async function simpanPaketScreening(
     ujianAkarIds?: string[];
     prescreeningAkarIds?: string[];
   },
+  /** Transaksi pemanggil — riwayat tahap aksi lowongan (M2a). */
+  db?: Prisma.TransactionClient,
 ) {
   // Rangkap dibuang, urutan pertama yang dipertahankan. Satu form dua kali di
   // satu halaman bukan pertanyaan yang ditanyakan dua kali — ia dua kotak
@@ -323,7 +326,7 @@ export async function simpanPaketScreening(
     }
   }
 
-  await prisma.$transaction(async (tx) => {
+  const tulis = async (tx: Prisma.TransactionClient) => {
     await tx.position.update({
       where: { id: positionId },
       data: { naskahId: input.naskahAkarId },
@@ -334,7 +337,9 @@ export async function simpanPaketScreening(
         data: semuaIds.map((formId, i) => ({ positionId, formId, sequence: i + 1 })),
       });
     }
-  });
+  };
+  if (db) await tulis(db);
+  else await prisma.$transaction(tulis);
 
   return {
     naskahAkarId: input.naskahAkarId,
@@ -452,9 +457,13 @@ export async function pilihanPustaka() {
  * lowongan sekaligus, yang satu untuk satu baris — dan keduanya ditulis
  * berdampingan supaya yang menyunting satu melihat yang lain.
  */
-export async function paketTahapLowongan(positionId: string | null): Promise<PaketTahap | null> {
+export async function paketTahapLowongan(
+  positionId: string | null,
+  /** Client transaksi — riwayat tahap membaca paket sebelum & sesudah aksi lowongan (M2a). */
+  db: Prisma.TransactionClient = prisma,
+): Promise<PaketTahap | null> {
   if (!positionId) return null;
-  const p = await prisma.position.findUnique({
+  const p = await db.position.findUnique({
     where: { id: positionId },
     select: {
       naskahId: true,

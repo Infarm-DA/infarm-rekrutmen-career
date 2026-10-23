@@ -7,6 +7,8 @@ import {
 } from '@prisma/client';
 import { prisma } from './prisma';
 import { ScreeningError } from './screening-store';
+import { bukaRiwayat, denganRiwayat } from './riwayat-tahap';
+import { TRANSAKSI_RIWAYAT } from './riwayat-aturan';
 import { paketScreening, pisahPaket } from './screening-paket';
 import {
   buildScreeningLink,
@@ -263,6 +265,8 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
   const expiresAt = new Date(Date.now() + hari * HARI);
 
   const dibuat = await prisma.$transaction(async (tx) => {
+    // Riwayat tahap (M2a): satu transaksi dengan penerbitannya.
+    const riwayat = input.applicationId ? await bukaRiwayat(tx, { lamaranId: input.applicationId }) : null;
     // Tautan lama yang belum dijawab dimatikan dengan memajukan masa
     // berlakunya, bukan dihapus: dua tautan hidup untuk satu orang berarti dua
     // jawaban yang sama-sama sah, dan tidak ada layar yang bisa memberi tahu
@@ -284,7 +288,7 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
       });
     }
 
-    return tx.screeningSubmission.create({
+    const baru = await tx.screeningSubmission.create({
       data: {
         jenis,
         agreementId: naskah?.id ?? null,
@@ -307,7 +311,15 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
       },
       select: { id: true, expiresAt: true },
     });
-  });
+    // Form data diri ikut undangan interview dan tidak memindahkan siapa pun —
+    // hanya dicatat kalau memang mengubah tab atau keadaan baris.
+    await riwayat?.catat({
+      keadaan: 'link_terbit',
+      olehId: input.olehId ?? null,
+      hanyaJikaBerubah: jenis === JenisTautan.FORM,
+    });
+    return baru;
+  }, TRANSAKSI_RIWAYAT);
 
   return {
     id: dibuat.id,
@@ -478,23 +490,25 @@ export async function simpanPersetujuan(
   // jejak.
   // `expiresAt` ikut di syarat yang sama (21 Oktober 2026): tautan yang mati di
   // antara pemeriksaan di atas dan baris ini tidak boleh masih menerima jawaban.
-  const hasil = await prisma.screeningSubmission.updateMany({
-    where: { id: tautan.id, status: StatusScreening.MENUNGGU, expiresAt: { gt: new Date() } },
-    data: {
-      status: StatusScreening.SETUJU,
-      namaDiisi: bersih.nama,
-      emailDiisi: bersih.email,
-      jabatanDiisi: bersih.jabatan || null,
-      posisiDiisi: bersih.posisi || null,
-      jawaban: bersih.jawaban,
-      agreedAt: new Date(),
-      agreedIp: jejak.ip?.slice(0, 100) ?? null,
-      agreedUserAgent: jejak.userAgent?.slice(0, 300) ?? null,
-      // Null kalau tautannya tanpa naskah — tidak ada dokumen yang bisa disidik,
-      // dan sidik atas teks kosong akan terbaca seolah ada naskahnya.
-      naskahHash: tautan.agreement ? sidikNaskah(tautan.agreement.naskah) : null,
-    },
-  });
+  const hasil = await tulisJawabanKandidat(tautan.id, (tx) =>
+    tx.screeningSubmission.updateMany({
+      where: { id: tautan.id, status: StatusScreening.MENUNGGU, expiresAt: { gt: new Date() } },
+      data: {
+        status: StatusScreening.SETUJU,
+        namaDiisi: bersih.nama,
+        emailDiisi: bersih.email,
+        jabatanDiisi: bersih.jabatan || null,
+        posisiDiisi: bersih.posisi || null,
+        jawaban: bersih.jawaban,
+        agreedAt: new Date(),
+        agreedIp: jejak.ip?.slice(0, 100) ?? null,
+        agreedUserAgent: jejak.userAgent?.slice(0, 300) ?? null,
+        // Null kalau tautannya tanpa naskah — tidak ada dokumen yang bisa disidik,
+        // dan sidik atas teks kosong akan terbaca seolah ada naskahnya.
+        naskahHash: tautan.agreement ? sidikNaskah(tautan.agreement.naskah) : null,
+      },
+    }),
+  );
 
   if (hasil.count === 0) {
     throw new JawabanError(
@@ -551,23 +565,46 @@ export async function simpanPenolakan(
     };
   }
 
-  const hasil = await prisma.screeningSubmission.updateMany({
-    where: { id: tautan.id, status: StatusScreening.MENUNGGU, expiresAt: { gt: new Date() } },
-    data: {
-      ...jawab,
-      status: StatusScreening.TIDAK_BERSEDIA,
-      declinedAt: new Date(),
-      alasanTolak: alasan?.trim().slice(0, BATAS_ALASAN_TOLAK) || null,
-      agreedIp: jejak.ip?.slice(0, 100) ?? null,
-      agreedUserAgent: jejak.userAgent?.slice(0, 300) ?? null,
-    },
-  });
+  const hasil = await tulisJawabanKandidat(tautan.id, (tx) =>
+    tx.screeningSubmission.updateMany({
+      where: { id: tautan.id, status: StatusScreening.MENUNGGU, expiresAt: { gt: new Date() } },
+      data: {
+        ...jawab,
+        status: StatusScreening.TIDAK_BERSEDIA,
+        declinedAt: new Date(),
+        alasanTolak: alasan?.trim().slice(0, BATAS_ALASAN_TOLAK) || null,
+        agreedIp: jejak.ip?.slice(0, 100) ?? null,
+        agreedUserAgent: jejak.userAgent?.slice(0, 300) ?? null,
+      },
+    }),
+  );
 
   if (hasil.count === 0) {
     throw new JawabanError(
       pesanTolak(tautan.expiresAt.getTime() <= Date.now() ? 'KEDALUWARSA' : 'SUDAH_DIJAWAB'),
     );
   }
+}
+
+/**
+ * Penulisan jawaban kandidat + riwayat tahap `menjawab` (M2a), satu transaksi.
+ *
+ * Lamarannya dibaca di sini, bukan dari `isiTautan` — select itu sampai ke
+ * halaman kandidat, dan id lamaran tidak ada urusannya di sana. Riwayat hanya
+ * ditulis kalau jawabannya memang tersimpan (count 1); kiriman kedua yang
+ * ditolak tidak meninggalkan jejak apa pun.
+ */
+async function tulisJawabanKandidat(
+  id: string,
+  tulis: (tx: Prisma.TransactionClient) => Promise<{ count: number }>,
+): Promise<{ count: number }> {
+  return prisma.$transaction(async (tx) => {
+    const s = await tx.screeningSubmission.findUnique({ where: { id }, select: { applicationId: true } });
+    const riwayat = s?.applicationId ? await bukaRiwayat(tx, { lamaranId: s.applicationId }) : null;
+    const hasil = await tulis(tx);
+    if (hasil.count === 1) await riwayat?.catat({ keadaan: 'menjawab', olehId: null });
+    return hasil;
+  }, TRANSAKSI_RIWAYAT);
 }
 
 // ============================================================
@@ -799,13 +836,35 @@ export function hitungMenungguTinjauan() {
  * **Tidak** mengirim surat apa pun. Sama seperti penandaan tahap lain di
  * `pipeline.ts`: ini pencatatan atas keputusan, bukan pemberitahuan.
  */
-export async function tinjauJawaban(args: {
-  id: string;
-  hasil: HasilTinjauanScreening;
-  catatan?: string | null;
-  olehId: string;
-}) {
-  const baris = await prisma.screeningSubmission.findUnique({
+export async function tinjauJawaban(
+  args: {
+    id: string;
+    hasil: HasilTinjauanScreening;
+    catatan?: string | null;
+    olehId: string;
+  },
+  /**
+   * Transaksi pemanggil (M2a). Diberikan = pemanggil yang mencatat riwayatnya
+   * (jalur "Tidak lolos", yang ikut menulis tahap keluar). Tidak diberikan =
+   * fungsi ini membuka transaksinya sendiri dan mencatat `diputuskan`.
+   */
+  db?: Prisma.TransactionClient,
+): Promise<{ id: string; hasilTinjauan: HasilTinjauanScreening | null }> {
+  if (!db) {
+    const lamaran = await prisma.screeningSubmission.findUnique({
+      where: { id: args.id },
+      select: { applicationId: true },
+    });
+    if (lamaran?.applicationId) {
+      return denganRiwayat({ lamaranId: lamaran.applicationId }, async (tx, riwayat) => {
+        const hasil = await tinjauJawaban(args, tx);
+        await riwayat.catat({ keadaan: 'diputuskan', olehId: args.olehId });
+        return hasil;
+      });
+    }
+  }
+  const q = db ?? prisma;
+  const baris = await q.screeningSubmission.findUnique({
     where: { id: args.id },
     select: { id: true, status: true, hasilTinjauan: true, namaDiisi: true },
   });
@@ -830,7 +889,7 @@ export async function tinjauJawaban(args: {
     );
   }
 
-  return prisma.screeningSubmission.update({
+  return q.screeningSubmission.update({
     where: { id: args.id },
     data: {
       hasilTinjauan: args.hasil,

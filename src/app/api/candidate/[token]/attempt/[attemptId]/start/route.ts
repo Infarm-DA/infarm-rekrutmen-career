@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { PESAN_GAGAL_KANDIDAT } from '@/lib/riwayat-aturan';
 import {
   bolehBukaAttempt,
   resolveCandidateSession,
@@ -34,6 +35,14 @@ export async function POST(
     return NextResponse.json({ message: izin.pesan, code: izin.sebab }, { status: 409 });
   }
 
-  const updated = await startAttempt(attempt.id);
-  return NextResponse.json({ ok: true, time: timeState(updated) });
+  // Gagal di tengah transaksi (termasuk riwayat tahap, M2a) = tidak ada yang
+  // berubah. Kandidat cukup diberi tahu untuk mencoba lagi — tanpa nama tabel
+  // atau sebab teknis apa pun.
+  try {
+    const updated = await startAttempt(attempt.id);
+    return NextResponse.json({ ok: true, time: timeState(updated) });
+  } catch (e) {
+    console.error('[start] gagal memulai', attempt.id, e);
+    return NextResponse.json({ message: PESAN_GAGAL_KANDIDAT }, { status: 500 });
+  }
 }

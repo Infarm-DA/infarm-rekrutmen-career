@@ -13,6 +13,7 @@ import {
 import { BATAS_ANGGARAN, namaLowongan, periksaRentang, rapikanJabatan } from '@/lib/lowongan';
 import { bacaTautanSow } from '@/lib/sow';
 import { simpanPaketScreening } from '@/lib/screening-paket';
+import { denganRiwayatLowongan } from '@/lib/riwayat-tahap';
 import { ScreeningError } from '@/lib/screening-store';
 import { KirimanError } from '@/lib/kiriman';
 import { aturUserPeminta, nonaktifkanUserPeminta } from '@/lib/hasil-link';
@@ -304,7 +305,11 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       }
 
       case 'GABUNG': {
-        const hasil = await gabungPosisi(posisi.id, body.keId);
+        // Riwayat tahap (M2a): kandidat lowongan asal bisa berpindah tab karena
+        // paket lowongan tujuan berbeda — `pemetaan_berubah`, satu transaksi.
+        const hasil = await denganRiwayatLowongan([posisi.id, body.keId], user.id, (tx) =>
+          gabungPosisi(posisi.id, body.keId, tx),
+        );
         return NextResponse.json({ ok: true, ...hasil });
       }
 
@@ -435,7 +440,11 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       case 'PAKET': {
         if (!(await klaimLowongan(posisi.id, jagaPada))) return tolakDiubahOrangLain(posisi.id);
         diklaim = true;
-        const paket = await simpanPaketLowongan(posisi.id, body.testCodes);
+        // Riwayat tahap (M2a): kandidat tanpa jejak bisa berpindah tab karena
+        // paket tesnya berubah — `pemetaan_berubah`, satu transaksi.
+        const paket = await denganRiwayatLowongan([posisi.id], user.id, (tx) =>
+          simpanPaketLowongan(posisi.id, body.testCodes, tx),
+        );
         await sentuhLowongan(posisi.id);
         return NextResponse.json({ ok: true, jumlah: paket.length, diubahPada: await diubahPadaKini(posisi.id) });
       }
@@ -542,18 +551,26 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       case 'SCREENING': {
         if (!(await klaimLowongan(posisi.id, jagaPada))) return tolakDiubahOrangLain(posisi.id);
         diklaim = true;
-        if (body.modePrescreening) {
-          await prisma.position.update({
-            where: { id: posisi.id },
-            data: { modePrescreening: body.modePrescreening },
-            select: { id: true },
-          });
-        }
-        const hasil = await simpanPaketScreening(posisi.id, {
-          naskahAkarId: body.naskahId,
-          formAkarIds: body.formIds,
-          ujianAkarIds: body.ujianIds,
-          prescreeningAkarIds: body.prescreeningIds,
+        // Riwayat tahap (M2a): mode & form prescreening, ujian — kandidat tanpa
+        // jejak bisa berpindah tab. Satu transaksi dengan `pemetaan_berubah`.
+        const hasil = await denganRiwayatLowongan([posisi.id], user.id, async (tx) => {
+          if (body.modePrescreening) {
+            await tx.position.update({
+              where: { id: posisi.id },
+              data: { modePrescreening: body.modePrescreening },
+              select: { id: true },
+            });
+          }
+          return simpanPaketScreening(
+            posisi.id,
+            {
+              naskahAkarId: body.naskahId,
+              formAkarIds: body.formIds,
+              ujianAkarIds: body.ujianIds,
+              prescreeningAkarIds: body.prescreeningIds,
+            },
+            tx,
+          );
         });
         await sentuhLowongan(posisi.id);
         return NextResponse.json({

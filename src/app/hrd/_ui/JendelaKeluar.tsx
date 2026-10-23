@@ -46,9 +46,10 @@ export type KandidatKeluar = {
   aksi: JalurTidakLolos;
   /**
    * Isian tambahan untuk aksinya — dipakai "Catat keputusan" prescreening
-   * WhatsApp untuk sikap SoW (20 Oktober 2026, siang).
+   * WhatsApp untuk sikap SoW (20 Oktober 2026, siang) dan jam jawaban
+   * kandidat (`YYYY-MM-DDTHH:mm` WIB, M2a).
    */
-  tambahan?: { sow?: 'SETUJU' | 'TIDAK_SETUJU' | null };
+  tambahan?: { sow?: 'SETUJU' | 'TIDAK_SETUJU' | null; menjawabPada?: string | null };
 };
 
 const labelBagian = 'text-label font-semibold uppercase tracking-label text-soil';

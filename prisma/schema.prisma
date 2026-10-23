@@ -2299,6 +2299,7 @@ model HrdUser {
   resultLinksDibuat    ResultLink[]          @relation("ResultLinkDibuat")
   lamaranDibuka        LamaranDibuka[]
   jendelaDibuka        JendelaDibuka[]
+  riwayatTahap         RiwayatTahap[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -2518,6 +2519,7 @@ model Application {
   dibuka      LamaranDibuka[]
   jendela     JendelaDibuka[]
   kiriman     KirimanKandidat[]
+  riwayat     RiwayatTahap[]
 
   // ----------------------------------------------------------------
   // Keluar dari proses (20 Oktober 2026).
@@ -2584,6 +2586,51 @@ model LamaranDibuka {
   @@unique([applicationId, userId])
   @@index([userId, dibukaPada])
   @@map("lamaran_dibuka")
+}
+
+/// Riwayat tahap rekrutmen (M2a, 23 Oktober 2026; migrasi 20261102090000).
+///
+/// Satu baris = satu kejadian yang mengubah tab atau keadaan baris satu
+/// lamaran, beserta JAMNYA. Tab TIDAK dibaca dari sini — tab tetap dihitung
+/// `tahapLamaran()`; riwayat cuma catatan waktu untuk mengevaluasi berapa lama
+/// tiap tahap berjalan. Hanya ditambah, tidak pernah diubah atau dihapus lewat
+/// aplikasi. Ditulis SATU penulis, `catatRiwayat()` di
+/// `src/lib/riwayat-tahap.ts`, di transaksi yang sama dengan aksinya.
+model RiwayatTahap {
+  id String @id @default(cuid())
+
+  applicationId String      @map("application_id")
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  /// Kunci `TabLamaran`. Kosong pada baris pertama satu lamaran.
+  tahapAsal   String? @map("tahap_asal")
+  /// Tab sesudah kejadian. Kosong hanya pada baris `perkiraan` yang tabnya tidak pasti.
+  tahapTujuan String? @map("tahap_tujuan")
+  /// `KeadaanRiwayat` di riwayat-tahap.ts — teks, bukan enum, supaya kejadian baru tanpa migrasi.
+  keadaan     String
+
+  terjadiPada DateTime  @map("terjadi_pada") @db.Timestamptz(3)
+  /// Jam yang DIJADWALKAN (interview, hari bergabung) — dasar selang [jadwal].
+  jadwalPada  DateTime? @map("jadwal_pada") @db.Timestamptz(3)
+  dicatatPada DateTime  @default(now()) @map("dicatat_pada") @db.Timestamptz(3)
+
+  /// Kosong untuk kejadian dari kandidat atau sistem.
+  olehId String?  @map("oleh_id")
+  oleh   HrdUser? @relation(fields: [olehId], references: [id], onDelete: SetNull)
+
+  /// 'aksi' (ditulis saat kejadiannya) | 'perkiraan' (isi awal dari data lama).
+  sumber String
+
+  /// Penelusuran saja, tanpa foreign key — sesi boleh dihapus (simulasi, reset).
+  testSessionId String? @map("test_session_id")
+
+  /// Hanya diisi isi awal (`perkiraan:<asal>:<id>`) supaya diulang tidak menggandakan.
+  kunci String? @unique
+
+  @@index([applicationId, terjadiPada])
+  @@index([terjadiPada])
+  @@index([tahapAsal, terjadiPada])
+  @@map("riwayat_tahap")
 }
 
 /// Pop-up tindakan yang sedang DIBUKA seorang HRD atas satu kandidat (H7c,

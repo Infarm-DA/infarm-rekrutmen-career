@@ -29,6 +29,7 @@ import { sebutanPosisi, tolakTesMati } from '@/lib/lowongan';
 import { paketTahapLowongan } from '@/lib/screening-paket';
 import { bolehKirimPsikotes } from '@/lib/tahap';
 import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
+import { denganRiwayat } from '@/lib/riwayat-tahap';
 
 /** Bentuk hasil pengiriman dari `src/lib/mailer.ts`. */
 type HasilKirim =
@@ -97,29 +98,33 @@ export async function tandaiLolosCv(args: {
     }
   }
 
-  await prisma.application.update({
-    where: { id: args.lamaranId },
-    data: {
-      status: ApplicationStatus.LOLOS_CV,
-      // Dari Cadangan (21 Oktober 2026): penanda cadangannya ikut dibuang,
-      // supaya baris tidak menyebut "dicadangkan di X" untuk orang yang
-      // sedang diproses.
-      statusSebelumCadangan: null,
-      tahapCadangan: null,
-      cadanganPada: null,
-      cadanganAlasan: null,
-      ...(args.note === undefined ? {} : { note: args.note || null }),
-      ...(args.positionId === undefined ? {} : { positionId: args.positionId }),
-      // Spasi berlebih dirapikan, tapi bentuk nomornya TIDAK dinilai di sini —
-      // `bacaNomor()` yang menilainya saat tombol WhatsApp hendak dipakai. Nomor
-      // yang bentuknya aneh tetap perlu tersimpan supaya bisa dibaca dan
-      // diperbaiki orang, bukan hilang karena ditolak kotak isian.
-      ...(args.telepon === undefined
-        ? {}
-        : { phone: args.telepon === null ? null : args.telepon.trim() || null }),
-      handledById: args.olehId,
-      handledAt: new Date(),
-    },
+  // Riwayat tahap (M2a): satu transaksi dengan penandaannya.
+  await denganRiwayat({ lamaranId: args.lamaranId }, async (tx, riwayat) => {
+    await tx.application.update({
+      where: { id: args.lamaranId },
+      data: {
+        status: ApplicationStatus.LOLOS_CV,
+        // Dari Cadangan (21 Oktober 2026): penanda cadangannya ikut dibuang,
+        // supaya baris tidak menyebut "dicadangkan di X" untuk orang yang
+        // sedang diproses.
+        statusSebelumCadangan: null,
+        tahapCadangan: null,
+        cadanganPada: null,
+        cadanganAlasan: null,
+        ...(args.note === undefined ? {} : { note: args.note || null }),
+        ...(args.positionId === undefined ? {} : { positionId: args.positionId }),
+        // Spasi berlebih dirapikan, tapi bentuk nomornya TIDAK dinilai di sini —
+        // `bacaNomor()` yang menilainya saat tombol WhatsApp hendak dipakai. Nomor
+        // yang bentuknya aneh tetap perlu tersimpan supaya bisa dibaca dan
+        // diperbaiki orang, bukan hilang karena ditolak kotak isian.
+        ...(args.telepon === undefined
+          ? {}
+          : { phone: args.telepon === null ? null : args.telepon.trim() || null }),
+        handledById: args.olehId,
+        handledAt: new Date(),
+      },
+    });
+    await riwayat.catat({ keadaan: 'lolos_cv', olehId: args.olehId });
   });
 }
 
@@ -299,35 +304,45 @@ export async function terbitkanLinkTes(args: {
     }
   }
 
-  const { session, link, expiresAt } = await createTestSession({
-    testCodes: kodeTes,
-    invitedEmail: lamaran.applicantEmail,
-    validForDays: args.validForDays,
-    createdById: args.olehId,
-  });
+  // Riwayat tahap (M2a): sesi, penautan ke lamaran, dan baris `link_terbit`
+  // satu transaksi. Surat menyusul SESUDAH transaksinya selesai.
+  const { session, link, expiresAt } = await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
+    const terbit = await createTestSession(
+      {
+        testCodes: kodeTes,
+        invitedEmail: lamaran.applicantEmail,
+        validForDays: args.validForDays,
+        createdById: args.olehId,
+      },
+      tx,
+    );
+    const session = terbit.session;
 
-  await prisma.application.update({
-    where: { id: lamaran.id },
-    data: {
-      status: ApplicationStatus.LINKED,
-      testSessionId: session.id,
-      handledById: args.olehId,
-      handledAt: new Date(),
-      // Hanya MENGISI lowongan yang kosong (hasil pencocokan ketikan lamarannya
-      // sendiri) — tidak pernah mengganti yang sudah dipilih HRD.
-      ...(positionId && !lamaran.positionId ? { positionId } : {}),
-      ...(args.telepon === undefined || args.telepon === null
-        ? {}
-        : { phone: args.telepon.trim() || null }),
-    },
-  });
+    await tx.application.update({
+      where: { id: lamaran.id },
+      data: {
+        status: ApplicationStatus.LINKED,
+        testSessionId: session.id,
+        handledById: args.olehId,
+        handledAt: new Date(),
+        // Hanya MENGISI lowongan yang kosong (hasil pencocokan ketikan lamarannya
+        // sendiri) — tidak pernah mengganti yang sudah dipilih HRD.
+        ...(positionId && !lamaran.positionId ? { positionId } : {}),
+        ...(args.telepon === undefined || args.telepon === null
+          ? {}
+          : { phone: args.telepon.trim() || null }),
+      },
+    });
 
-  // Lowongan juga melekat pada SESI, bukan hanya lamaran. Sesi yang dibuat
-  // manual tidak punya lamaran sama sekali; tanpa kolom ini, corong per lowongan
-  // bocor persis pada kandidat yang dimasukkan HRD sendiri.
-  if (positionId) {
-    await prisma.testSession.update({ where: { id: session.id }, data: { positionId } });
-  }
+    // Lowongan juga melekat pada SESI, bukan hanya lamaran. Sesi yang dibuat
+    // manual tidak punya lamaran sama sekali; tanpa kolom ini, corong per lowongan
+    // bocor persis pada kandidat yang dimasukkan HRD sendiri.
+    if (positionId) {
+      await tx.testSession.update({ where: { id: session.id }, data: { positionId } });
+    }
+    await riwayat.catat({ keadaan: 'link_terbit', olehId: args.olehId, testSessionId: session.id });
+    return terbit;
+  });
 
   // Undangan dikirim SETELAH sesi tersimpan, dan kegagalannya tidak membatalkan
   // apa pun — linknya tetap dikembalikan ke layar supaya HRD bisa menyalin dan
@@ -533,39 +548,53 @@ export async function jadwalkanInterviewLangsung(args: {
     );
   }
 
-  const sesi = await createSesiTanpaTes({
-    invitedEmail: lamaran.applicantEmail,
-    positionId: lamaran.positionId,
-    createdById: args.olehId,
-    catatan: 'Langsung ke interview dari Lolos CV, tanpa psikotes.',
-  });
+  // Riwayat tahap (M2a): sesi tanpa tes, penautan, dan jadwal satu transaksi
+  // dengan baris `dijadwalkan` (jadwal_pada = jam interview). Surat menyusul.
+  const sesi = await denganRiwayat({ lamaranId: lamaran.id }, async (tx, riwayat) => {
+    const sesi = await createSesiTanpaTes(
+      {
+        invitedEmail: lamaran.applicantEmail,
+        positionId: lamaran.positionId,
+        createdById: args.olehId,
+        catatan: 'Langsung ke interview dari Lolos CV, tanpa psikotes.',
+      },
+      tx,
+    );
 
-  await prisma.application.update({
-    where: { id: lamaran.id },
-    data: {
-      status: ApplicationStatus.LINKED,
+    await tx.application.update({
+      where: { id: lamaran.id },
+      data: {
+        status: ApplicationStatus.LINKED,
+        testSessionId: sesi.id,
+        handledById: args.olehId,
+        handledAt: new Date(),
+        ...(args.telepon === undefined || args.telepon === null
+          ? {}
+          : { phone: args.telepon.trim() || null }),
+      },
+    });
+
+    await setJadwalInterview({
+      sessionId: sesi.id,
+      olehId: args.olehId,
+      jadwal: {
+        mulai: args.mulai,
+        menit: args.menit,
+        lokasi: args.lokasi,
+        pewawancara: args.pewawancara,
+        catatan: args.catatan,
+        // User yang dipilih disimpan sebagai tamu undangan: dari sinilah
+        // pengubahan jadwal dan pengiriman ulang tahu siapa penerimanya.
+        tamu: users.map((u) => u.email.toLowerCase().trim()),
+      },
+    }, tx);
+    await riwayat.catat({
+      keadaan: 'dijadwalkan',
+      olehId: args.olehId,
+      jadwalPada: args.mulai,
       testSessionId: sesi.id,
-      handledById: args.olehId,
-      handledAt: new Date(),
-      ...(args.telepon === undefined || args.telepon === null
-        ? {}
-        : { phone: args.telepon.trim() || null }),
-    },
-  });
-
-  await setJadwalInterview({
-    sessionId: sesi.id,
-    olehId: args.olehId,
-    jadwal: {
-      mulai: args.mulai,
-      menit: args.menit,
-      lokasi: args.lokasi,
-      pewawancara: args.pewawancara,
-      catatan: args.catatan,
-      // User yang dipilih disimpan sebagai tamu undangan: dari sinilah
-      // pengubahan jadwal dan pengiriman ulang tahu siapa penerimanya.
-      tamu: users.map((u) => u.email.toLowerCase().trim()),
-    },
+    });
+    return sesi;
   });
 
   const kirim = await kirimUndanganInterview({

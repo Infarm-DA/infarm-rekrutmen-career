@@ -113,7 +113,10 @@ export async function simpanTemplate(t: {
   perihal: string | null;
   isi: string;
   olehId: string;
-}): Promise<{ peringatan: string[] }> {
+},
+  /** Transaksi pemanggil — template prescreening WA bisa memindahkan kandidat (M2a). */
+  db: Prisma.TransactionClient = prisma,
+): Promise<{ peringatan: string[] }> {
   const cakupan = cakupanTemplate(t.jenis);
   if (cakupan === 'UMUM' && t.positionId) {
     throw new KirimanError('Template ini satu untuk semua lowongan — simpan sebagai template umum.');
@@ -137,7 +140,7 @@ export async function simpanTemplate(t: {
     isi: t.isi.replace(/\r\n/g, '\n').trimEnd(),
     diubahOlehId: t.olehId,
   };
-  await prisma.templateKiriman.upsert({
+  await db.templateKiriman.upsert({
     where: { sasaran },
     create: { sasaran, ...data },
     update: data,
@@ -203,8 +206,12 @@ export async function daftarTemplatePesan(jenis: JenisKiriman): Promise<Template
  * Tombolnya di halaman Template pesan → Prescreening (WA), dan layar
  * mengatakan akibat itu sebelum ditekan.
  */
-export async function hapusTemplateLowongan(t: { jenis: JenisKiriman; saluran: SaluranKiriman; positionId: string }) {
-  await prisma.templateKiriman.deleteMany({ where: { sasaran: kunciSasaran({ ...t, tahap: null }) } });
+export async function hapusTemplateLowongan(
+  t: { jenis: JenisKiriman; saluran: SaluranKiriman; positionId: string },
+  /** Transaksi pemanggil (M2a). */
+  db: Prisma.TransactionClient = prisma,
+) {
+  await db.templateKiriman.deleteMany({ where: { sasaran: kunciSasaran({ ...t, tahap: null }) } });
 }
 
 /**
