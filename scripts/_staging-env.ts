@@ -20,8 +20,8 @@
  *  - **Ref harus SAMA dengan `STAGING_PROJECT_REF`**, bukan sekadar "bukan
  *    produksi": URL yang salah tempel dari proyek lain pun tertangkap.
  */
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { PRODUKSI_REF, periksaLingkungan, refSupabase } from '../src/lib/lingkungan';
 
 /** Bisa diganti lewat `STAGING_ENV_BERKAS` (mis. `.env.staging.lokal` untuk Postgres di mesin sendiri). */
@@ -49,6 +49,27 @@ function berhenti(pesan: string[]): never {
   process.exit(2);
 }
 
+/**
+ * Berkas `.env` yang akan dimuat Prisma atau Next SENDIRI (23 Oktober 2026).
+ *
+ * Bukan cuma `.env` di folder kerja: Prisma Client yang ter-generate menyimpan
+ * `schemaEnvPath` relatif terhadap LETAK ASLINYA (`node_modules/.prisma/client`
+ * → `../../../.env`). Di salinan kode yang `node_modules`-nya junction/symlink ke
+ * repo utama (git worktree), jalur itu berujung ke `.env` PRODUKSI repo utama —
+ * dan kunci yang tidak disebut `.env.staging` (mis. `SUPABASE_URL`) terisi nilai
+ * produksi tanpa satu pun tanda. Terjadi 23 Oktober 2026; yang menangkapnya
+ * penolakan boot `periksaLingkungan()`, bukan pengaman ini.
+ */
+function berkasEnvYangDimuat(akar: string): string[] {
+  const calon = [join(akar, '.env'), join(akar, 'prisma', '.env')];
+  try {
+    calon.push(resolve(realpathSync(join(akar, 'node_modules', '.prisma', 'client')), '..', '..', '..', '.env'));
+  } catch {
+    // Prisma Client belum di-generate — tidak ada yang akan dimuatnya.
+  }
+  return [...new Set(calon.map((p) => resolve(p)))].filter((p) => existsSync(p));
+}
+
 /** Variabel yang dimuat dari `.env.staging`, untuk diteruskan ke proses anak. */
 export const ENV_STAGING: Record<string, string> = {};
 
@@ -59,7 +80,8 @@ export const ENV_STAGING: Record<string, string> = {};
     berhenti([`${BERKAS_ENV_STAGING} tidak ada. Salin .env.staging.example lalu isi dengan proyek Supabase STAGING.`]);
   }
   const staging = bacaBerkasEnv(readFileSync(berkas, 'utf8'));
-  const produksi = existsSync(join(akar, '.env')) ? bacaBerkasEnv(readFileSync(join(akar, '.env'), 'utf8')) : {};
+  const produksi: Record<string, string> = {};
+  for (const p of berkasEnvYangDimuat(akar)) Object.assign(produksi, bacaBerkasEnv(readFileSync(p, 'utf8')));
 
   for (const kunci of Object.keys(produksi)) {
     if (!(kunci in staging)) ENV_STAGING[kunci] = '';

@@ -7920,6 +7920,16 @@ adalah `BELUM_SCREENING`, jadi pemanggil lama tidak berubah perilakunya.
   Keterkiriman sendiri sudah aman: SPF, DKIM, **dan DMARC ketiganya diuji PASS**
   oleh Gmail (DMARC dipasang 16 September 2026). Rinciannya di
   `docs/rencana-pengembangan.md` B1.
+- **Prisma Client memuat `.env` dari LETAK ASLINYA, bukan dari folder kerja**
+  (23 Oktober 2026). Client yang ter-generate menyimpan `schemaEnvPath:
+  "../../../.env"` relatif terhadap `node_modules/.prisma/client`. Salinan kode
+  yang `node_modules`-nya junction/symlink ke repo ini (git worktree untuk
+  membandingkan kode lama) diam-diam mendapat kunci `.env` PRODUKSI yang belum
+  diisi — `SUPABASE_URL` server staging di worktree terisi produksi, dan
+  `periksaLingkungan()` menolaknya saat boot. `_staging-env` kini mengosongkan
+  kunci dari SEMUA `.env` yang akan dimuat Prisma (`berkasEnvYangDimuat()`),
+  bukan hanya `.env` di folder kerja. Di luar `_staging-env`, setiap skrip yang
+  mengimpor Prisma memang membaca `.env` repo = produksi.
 - **`next build` MEMATIKAN `npm run dev` yang sedang berjalan.** Keduanya memakai
   `.next/` yang sama: build menimpa isinya, lalu server dev yang masih hidup
   kehilangan potongan yang sudah dimuatnya dan **setiap halaman jadi 500**
