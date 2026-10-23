@@ -28,6 +28,7 @@ diperbarui tiap ada berkas baru pasti tertinggal suatu hari.
 | **`peta-dampak.md`** | Kalau X diubah, apa yang ikut berubah dan di mana dijaga — beserta temuan yang masih terbuka | pengembang |
 | **`keputusan-alur-ui-2026-10.md`** | Keputusan HRD alur & tampilan Oktober 2026 — menang atas CLAUDE.md kalau berselisih | HRD & pengembang |
 | **`audit-rencana-2026-10-22.md`** | Seberapa jauh seluruh rencana Oktober 2026 sudah dibangun, dan apa yang berisiko? Potret 22 Okt pagi (`0a49831`) — yang sudah ditutup sesudahnya ada di `peta-dampak.md` | pengembang |
+| **`serah-terima-m2a.md`** | Apa yang dipasang M2a (riwayat tahap), kapan dipasang di produksi, dan apa yang tersisa untuk M2b | pengembang |
 | **`rencana/`** | `daftar-audit.md` (butir rencana ber-ID) + prompt pembangunan tiap tahap (`prompt-claude-code.md`, `prompt-halaman-penunjang.md`, `prompt-audit.md`, `prompt-pasca-launch.md`) | pengembang |
 | **`mockup/`** | Acuan tampilan yang mengikat: `progress-rekrutmen/` dan `halaman-penunjang/`, masing-masing ber-README | HRD & pengembang |
 
