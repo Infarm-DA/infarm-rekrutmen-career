@@ -79,6 +79,7 @@
     "cek:video": "tsx scripts/cek-video.ts",
     "periksa:video": "tsx scripts/periksa-video.ts",
     "cek:gambar-cfit": "tsx scripts/cek-gambar-cfit.ts",
+    "cek:kraepelin-benih": "tsx scripts/cek-kraepelin-benih.ts",
     "periksa:gambar-cfit": "tsx scripts/periksa-gambar-cfit.ts",
     "posisi:rapikan": "tsx scripts/rapikan-posisi.ts",
     "rapikan:tanggal": "tsx scripts/rapikan-tanggal-lamaran.ts",

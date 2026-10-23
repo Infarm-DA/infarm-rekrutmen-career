@@ -252,6 +252,7 @@ npm run cek:simulasi         # periksa aturan soal di halaman simulasi, TANPA da
 npm run cek:video            # periksa aturan video instruksi (Supabase Storage), TANPA database
 npm run periksa:video        # BACA bucket Supabase: kunci, bucket, nama berkas, tautan — butuh SUPABASE_* di .env
 npm run cek:gambar-cfit      # periksa aturan gambar soal CFIT & kunci yang tidak bocor, TANPA database
+npm run cek:kraepelin-benih  # kunci sidik soal tiap versi pembuat soal Kraepelin, TANPA database
 npm run cfit:pindah-gambar             # rencana pindah gambar CFIT ke bucket privat — butuh SUPABASE_*
 npm run cfit:pindah-gambar -- --tulis  # SEKALI JALAN: unggah, cocokkan sidik, catat
 npm run periksa:gambar-cfit  # BACA bucket soal-cfit: privat, satu berlaku per soal, sidik cocok
@@ -1258,6 +1259,23 @@ Empat hal yang jangan diubah tanpa membaca ini:
 `soalSeed` **kosong berarti "pakai `TestItem.payload` apa adanya"**: seluruh
 test lain yang soalnya memang tetap, dan attempt lama yang dikerjakan sebelum
 pengacakan ada.
+
+##### Pembuat soal DIKUNCI, bukan disalin per sesi (23 Oktober 2026, M4)
+
+Keputusan HRD: soal Kraepelin **tidak** disalin per sesi dan **tidak** diberi
+kolom sidik. Yang membuat "soal dibuat ulang dari benih" bisa dipercaya untuk
+audit adalah **`npm run cek:kraepelin-benih`**: sidik SHA-256 dari 130 kotak
+untuk lima benih per versi pembuat soal, ditulis tetap di skripnya.
+
+- **Versi pembuat soal lama TIDAK BOLEH diubah atau dihapus** — `soalKraepelinGrid()`
+  (v1, benih positif) dan `soalKraepelinGridV2()` (v2, benih negatif).
+- **Versi baru = fungsi baru + tanda versi baru** di `soalDariBenih()` dan
+  `versiPembuatSoal()`, lalu sidiknya DITAMBAHKAN ke daftar `TERKUNCI` — baris
+  lama tidak disentuh.
+- **Kalau `cek:kraepelin-benih` gagal, yang benar mengembalikan kodenya**,
+  bukan memperbarui sidiknya: sidik yang diperbarui berarti setiap hasil lama
+  dinilai ulang terhadap kotak yang tidak pernah dilihat kandidatnya.
+- Jalankan setiap kali menyentuh `src/lib/kraepelin-soal.ts`.
 
 ##### Aturan kotak v2 — lembar soal HRD (14 September 2026)
 
