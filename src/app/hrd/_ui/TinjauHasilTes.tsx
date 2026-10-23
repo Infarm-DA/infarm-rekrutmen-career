@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { KepalaModal } from './Modal';
+import Modal, { KepalaModal } from './Modal';
+import { Lencana } from './Lencana';
 import { PeringatanDuaHrd } from './PeringatanDuaHrd';
 import { Pil } from './Panel';
 import { BilahTab, type ButirTab } from './Tab';
@@ -65,7 +66,10 @@ export type HasilSesi = {
   sesiId: string;
   nama: string;
   email: string | null;
+  /** Sebutan lowongan dari `sebutanPosisi()` — atau ketikan pelamar kalau belum dipetakan. */
   posisi: string | null;
+  /** `false` = `posisi` masih ketikan pelamar, ditandai "belum dipetakan". */
+  posisiDipetakan?: boolean;
   selesaiPada: string | null;
   keputusan: string | null;
   catatanKeputusan: string | null;
@@ -107,6 +111,19 @@ const keputusanLabel: Record<string, { text: string; cls: string }> = {
   RESERVE: { text: 'Cadangan', cls: 'bg-soil-100 text-soil-600' },
   REJECTED: { text: 'Tidak lolos', cls: 'bg-zinc-100 text-zinc-600' },
 };
+
+/**
+ * Lencana tab tes (23 Oktober 2026, M3) — menggantikan titik amber.
+ *
+ * Sumbernya SAMA dengan titik yang lama: peringatan engine, atau ringkasan yang
+ * belum bisa dibaca. Yang berubah cuma bunyinya — titik tidak mengatakan berapa
+ * yang perlu dibaca, dan warna saja bukan keterangan.
+ */
+function lencanaTes(t: TesRingkas): ButirTab<string>['lencana'] {
+  if (t.peringatan.length > 0) return { teks: `${t.peringatan.length} catatan`, nada: 'amber' };
+  if (t.butir.length === 0) return { teks: 'perlu diperiksa', nada: 'amber' };
+  return undefined;
+}
 
 const judulKecil = 'text-label font-semibold uppercase tracking-label text-soil';
 
@@ -442,9 +459,9 @@ export default function TinjauHasilTes({
       kunci: t.attemptId,
       teks: t.nama,
       samping: samaranTab(t.kode, i + 1),
-      // Angka pada tab menandai test yang hasilnya belum bisa dibaca, supaya
-      // HRD tahu ada yang perlu dibuka SEBELUM menekan tombol keputusan.
-      perhatian: t.butir.length === 0 || t.peringatan.length > 0,
+      // Lencana menandai test yang perlu dibaca SEBELUM menekan tombol
+      // keputusan — catatan engine, atau hasil yang belum bisa dibaca.
+      lencana: lencanaTes(t),
     })),
   ];
 
@@ -454,19 +471,62 @@ export default function TinjauHasilTes({
     <>
       {/* ---------------------------------------------------------- KEPALA */}
       {/* Kepala baku pop-up (mockup Oktober 2026): judulnya NAMA orangnya. */}
+      {/* Kepala mockup `Hasil-*` (23 Oktober 2026, M3): label kecil, NAMA
+          sebagai judul, baris berlabel, lalu keadaan keputusannya. Kepala ini di
+          luar bidang yang bergulir, jadi tetap terlihat saat isi digulir.
+          TIDAK ada tautan ke halaman sesi — jendela ini tidak punya tautan
+          keluar (keputusan HRD 23 Oktober 2026). */}
       <KepalaModal
+        judulKecil="Hasil psikotes kandidat"
         judul={hasil.nama}
         tutup={tutup}
+        aksi={
+          <button
+            type="button"
+            onClick={() => setKirimTerbuka(true)}
+            className={kelasTombol('sekunder', 'sedang')}
+          >
+            Kirim hasil ke user
+          </button>
+        }
         keterangan={
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span>
-              Hasil psikotes · {[hasil.posisi, hasil.email].filter(Boolean).join(' · ') || '—'}
-              {hasil.selesaiPada && ` · selesai ${waktuWib(hasil.selesaiPada)}`}
-            </span>
-            {hasil.keputusan && keputusanLabel[hasil.keputusan] && (
-              <Pil {...keputusanLabel[hasil.keputusan]} />
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-isi text-zinc-700">
+              <span>
+                <span className="text-meta text-tinta-redup">Lowongan</span>{' '}
+                {hasil.posisi ?? '—'}
+                {hasil.posisi && hasil.posisiDipetakan === false && (
+                  <Lencana nada="amber" className="ml-1.5">
+                    belum dipetakan
+                  </Lencana>
+                )}
+              </span>
+              {hasil.email && <span>{hasil.email}</span>}
+              {hasil.selesaiPada && (
+                <span>
+                  <span className="text-meta text-tinta-redup">Selesai</span> {waktuWib(hasil.selesaiPada)}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              {hasil.keputusan && keputusanLabel[hasil.keputusan] ? (
+                <>
+                  <span className="text-meta text-tinta-redup">Diputuskan</span>
+                  <Pil {...keputusanLabel[hasil.keputusan]} />
+                  <span className="text-meta text-tinta-redup">
+                    · {waktuWib(hasil.diputuskanPada)}
+                    {hasil.diputuskanOleh && ` · ${hasil.diputuskanOleh}`}
+                    {bacaSaja && ' · hanya dibaca di tahap ini'}
+                  </span>
+                </>
+              ) : (
+                <Lencana nada="netral">Menunggu keputusan HRD</Lencana>
+              )}
+            </div>
+            {bacaSaja && hasil.catatanKeputusan && (
+              <p className="text-meta text-zinc-600">Catatan keputusan: {hasil.catatanKeputusan}</p>
             )}
-          </span>
+          </div>
         }
       >
         {/* Bilah filter. Komponen yang sama dengan sub-tab Dokumen & Form —
@@ -485,6 +545,22 @@ export default function TinjauHasilTes({
           />
         </div>
       </KepalaModal>
+      {/* Bilah kecil di bawah tab tes (M3): versi norma tes itu dan kalimat
+          ipsatif sebagai catatan netral. Tempat saklar Ringkasan | Jawaban
+          (M4) di kirinya — belum digambar. Kalimat ipsatif TETAP ada di jendela
+          keputusan, dan tetap menyebut pengecualian CFIT; untuk CFIT sendiri
+          catatannya ada di bawah angka IQ. */}
+      {tesAktif && (tesAktif.versiNorma || !tesAktif.bolehDibandingkan) && (
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-zinc-100 bg-zinc-50 px-6 py-2.5 text-meta text-tinta-redup">
+          <span>{tesAktif.versiNorma ?? ''}</span>
+          {!tesAktif.bolehDibandingkan && (
+            <span>
+              Skor DISC, PAPI, dan Belbin hanya bermakna di dalam diri satu orang — jangan
+              dibandingkan antar kandidat. IQ CFIT pengecualian: memang dibuat untuk dibandingkan.
+            </span>
+          )}
+        </div>
+      )}
       {lamaranId && <PeringatanDuaHrd lamaranIds={[lamaranId]} jendela="TINJAU_HASIL" className="mx-6 mt-3 shrink-0" />}
 
       {/* -------------------------------------------------- ISI YANG BERGULIR */}
@@ -518,23 +594,6 @@ export default function TinjauHasilTes({
           )
         ) : tesAktif ? (
           <div className="space-y-3">
-            {/* Di ATAS kartunya (mockup), bukan catatan kecil di bawah: di jendela
-                keputusan godaan membandingkan paling besar. Tetap per test, dan
-                tetap menyebut pengecualian CFIT. */}
-            <p className="rounded-[10px] bg-brand-50 px-3.5 py-2.5 text-isi text-tinta">
-              {tesAktif.bolehDibandingkan ? (
-                <>
-                  IQ berasal dari tabel konversi — <strong>angka ini BOLEH dibandingkan</strong> antar
-                  kandidat.
-                </>
-              ) : (
-                <>
-                  Skor DISC, PAPI, dan Belbin hanya bermakna di dalam diri satu orang — jangan
-                  dibandingkan antar kandidat. <strong>IQ CFIT pengecualian</strong>: memang dibuat
-                  untuk dibandingkan.
-                </>
-              )}
-            </p>
             {tesAktif.peringatan.length > 0 && (
               <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
                 <p className="text-meta font-semibold text-amber-900">Perlu diperhatikan</p>
@@ -546,9 +605,6 @@ export default function TinjauHasilTes({
               </div>
             )}
 
-            {tesAktif.versiNorma && (
-              <p className="text-meta text-tinta-redup">{tesAktif.versiNorma}</p>
-            )}
             {(tesAktif.userBeda?.length ?? 0) > 0 && (
               <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-meta text-amber-900">
                 User melihat versi lain dari hasil ini (dibekukan saat dikirim):{' '}
@@ -594,68 +650,26 @@ export default function TinjauHasilTes({
       {/**
         * ── Kirim hasil ke user ────────────────────────────────────────────
         *
-        * Disatukan ke jendela ini 4 September 2026 (permintaan HRD),
-        * menggantikan tombol terpisah di baris tabel yang membuka jendela
-        * kedua. Mengirim hasil adalah hal yang diputuskan SESUDAH membacanya;
-        * tombol di baris tabel menuntut HRD memutuskan sebelum membuka apa pun.
+        * Sejak M3 (23 Oktober 2026) tombolnya di KEPALA jendela dan panelnya
+        * terbuka sebagai pop-up di atas jendela ini — fungsinya sama persis
+        * (`PanelKirimUser`). Tetap di dalam jendela ini, bukan halaman lain:
+        * mengirim hasil diputuskan sesudah membacanya.
         *
-        * Berdiri di bloknya SENDIRI, di atas tombol keputusan — bukan berjajar
-        * sebagai tombol keempat. Mengirim hasil bukan keputusan atas nasib
-        * orangnya, dan menaruhnya berdampingan dengan "Tidak lolos" membuat
-        * keduanya terbaca sebagai pilihan yang setara.
-        *
-        * TERSEDIA JUGA saat `bacaSaja` — berbeda dari tombol keputusan. Di tahap
-        * interview ke belakang hasilnya memang sudah lama dikirim, tapi user
-        * baru bisa saja ditambahkan sesudahnya, dan tautan yang sama tetap
-        * dipakai. Yang dilarang di tahap itu mengubah nasib orangnya, bukan
-        * mengirimkan bacaan.
+        * TERSEDIA JUGA saat `bacaSaja` — berbeda dari tombol keputusan. User
+        * baru bisa saja ditambahkan sesudah interview, dan tautan yang sama
+        * tetap dipakai. Yang dilarang di tahap itu mengubah nasib orangnya,
+        * bukan mengirimkan bacaan.
         */}
-      <div className="shrink-0 border-t border-zinc-100 bg-white px-6 py-2.5">
-        <button
-          onClick={() => setKirimTerbuka((v) => !v)}
-          aria-expanded={kirimTerbuka}
-          className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-isi font-medium text-zinc-700 transition hover:bg-zinc-50"
-        >
-          <span>Kirim hasil ke user departemen pengguna</span>
-          <span className="text-meta text-tinta-redup">{kirimTerbuka ? 'Tutup ▲' : 'Buka ▼'}</span>
-        </button>
-        {/* Panelnya dibatasi tingginya dan bergulir sendiri: jendela ini sudah
-            setinggi layar, dan panel yang tumbuh bebas akan mendorong tombol
-            keputusan keluar layar — persis hal yang `tinggiTetap` hendak
-            cegah. */}
-        {kirimTerbuka && (
-          <div className="mt-1 max-h-64 overflow-y-auto rounded-lg bg-zinc-50/70 p-3">
-            <PanelKirimUser sessionId={hasil.sesiId} />
-          </div>
-        )}
-      </div>
+      {kirimTerbuka && (
+        <Modal tutup={() => setKirimTerbuka(false)} judul="Kirim hasil ke user departemen pengguna" keterangan={hasil.nama}>
+          <PanelKirimUser sessionId={hasil.sesiId} />
+        </Modal>
+      )}
 
-      {/* Tetap terlihat di tab mana pun. Keputusannya diambil atas satu orang
-          secara utuh, bukan per test — kalau tombolnya ikut berpindah tab, HRD
-          harus kembali ke tab tertentu hanya untuk menekannya. */}
-      {/* Keadaannya DIKATAKAN, bukan bidangnya dihilangkan diam-diam. Kalau
-          tombolnya cuma hilang, yang membuka jendela ini dari tab Offering akan
-          mengira jendelanya belum termuat penuh. */}
-      {bacaSaja ? (
-        <div className="shrink-0 border-t border-zinc-100 bg-zinc-50 px-6 py-4">
-          <p className="text-meta text-tinta-redup">
-            {hasil.keputusan && keputusanLabel[hasil.keputusan] && (
-              <>
-                Sudah diputuskan <strong>{keputusanLabel[hasil.keputusan].text}</strong> pada{' '}
-                {waktuWib(hasil.diputuskanPada)}
-                {hasil.diputuskanOleh && ` oleh ${hasil.diputuskanOleh}`}.{' '}
-              </>
-            )}
-            Di tahap ini hasilnya <strong>hanya dibaca</strong> — keputusan setelah tes diambil di
-            tab Psikotes atau Tes teknis. Kalau memang harus dicabut, buka halaman sesinya.
-          </p>
-          {hasil.catatanKeputusan && (
-            <p className="mt-1 text-meta text-zinc-600">
-              Catatan waktu itu: {hasil.catatanKeputusan}
-            </p>
-          )}
-        </div>
-      ) : (
+      {/* Bilah keputusan hanya di tempat keputusan memang bisa diambil (tab
+          Psikotes & Tes teknis). Di tempat baca-saja keadaannya sudah DIKATAKAN
+          di kepala jendela ("Diputuskan … · hanya dibaca di tahap ini"). */}
+      {!bacaSaja && (
       <div className="shrink-0 border-t border-zinc-100 bg-zinc-50 px-6 py-4">
         {error && (
           <p className="mb-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
@@ -665,9 +679,7 @@ export default function TinjauHasilTes({
 
         {hasil.keputusan && (
           <p className="mb-2 text-meta text-tinta-redup">
-            Sudah diputuskan {waktuWib(hasil.diputuskanPada)}
-            {hasil.diputuskanOleh && ` oleh ${hasil.diputuskanOleh}`}. Menekan tombol lain akan
-            menggantinya.
+            Keputusannya sudah tercatat (lihat kepala jendela). Menekan tombol lain akan menggantinya.
           </p>
         )}
 
