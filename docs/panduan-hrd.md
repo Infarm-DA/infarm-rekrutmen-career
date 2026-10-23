@@ -7,7 +7,7 @@ ditulis **tebal**, persis seperti di layar.
 Semua gambar diambil dari server percobaan, dengan nama dan alamat contoh
 (berawalan "UJI-PANDUAN —"). Di layar Anda, isinya data pelamar sungguhan.
 
-Keadaan per 22 Oktober 2026.
+Keadaan per 23 Oktober 2026.
 
 ---
 
@@ -22,6 +22,7 @@ Keadaan per 22 Oktober 2026.
 6. [Psikotes: mengirim link dan membantu kandidat](#5-psikotes-mengirim-link-dan-membantu-kandidat)
 7. [Membaca hasil psikotes dan memutuskan](#6-membaca-hasil-psikotes-dan-memutuskan)
 8. [Mengirim hasil ke user peminta](#7-mengirim-hasil-ke-user-peminta)
+   - [Norma & tafsir (administrator)](#7a-norma--tafsir-administrator)
 9. [Tidak lolos, Mengundurkan diri, Cadangan](#8-tidak-lolos-mengundurkan-diri-cadangan)
 10. [Yang sering ditanyakan & kalau ada masalah](#9-yang-sering-ditanyakan--kalau-ada-masalah)
 11. [Yang tidak boleh dilakukan](#10-yang-tidak-boleh-dilakukan)
@@ -568,6 +569,76 @@ hanya bagian yang diizinkan.
 
 ---
 
+## 7a. Norma & tafsir (administrator)
+
+Angka norma, kalimat tafsir, dan aturan profil DISC bisa diubah dari layar,
+**hanya oleh administrator**. HRD lain bisa membaca halamannya, tapi tidak bisa
+mengubah apa pun. Isinya tetap dari dokumen psikolog/HRD — layar ini cuma jalan
+memasukkannya, bukan tempat mengarang kalimat atau angka.
+
+Buka **Psikotes** → tab **Tes** → tombol **Norma & tafsir** di baris tesnya
+(PAPI, DISC, Belbin, Kraepelin, CFIT). Halamannya punya empat bagian:
+**Norma (angka)**, **Tafsir (kalimat)**, **Aturan profil** (khusus DISC), dan
+**Riwayat versi**.
+
+Setiap kali disimpan, aplikasi membuat **versi baru** dan langsung
+memberlakukannya. Versi lama tidak dihapus — hasil yang dihitung dengannya
+tetap terbaca seperti saat dihitung.
+
+### Mengubah kalimat
+
+1. Buka **Tafsir (kalimat)**, pilih **Ubah kalimat di layar**.
+2. Ubah kalimatnya. Kalimat yang dikosongkan **ditolak** — setiap keadaan yang
+   bisa dialami kandidat harus punya kalimat.
+3. Isi **Alasan perubahan** (wajib, minimal 10 huruf). Kalau kalimatnya sudah
+   ditinjau psikolog, centang **Sudah ditinjau psikolog** dan isi nama serta
+   tanggalnya. Centang ini cuma keterangan; tanpa centang pun versi tetap
+   berlaku.
+4. Pilih penerapan (di bawah), lalu **Simpan sebagai versi baru**.
+
+Untuk perubahan banyak sekaligus, pilih **Unggah berkas · format repo**. Berkas
+yang sama bisa diunduh per versi di **Riwayat versi**.
+
+### Mengubah aturan profil DISC
+
+Ada 40 aturan, dan jumlahnya **tetap 40**: aturan bisa diubah, tapi tidak bisa
+ditambah atau dihapus. Selagi Anda mengubah, aplikasi memeriksa semua kombinasi
+jawaban yang mungkin terjadi, lalu:
+
+- **menolak** perubahan yang membuat suatu kombinasi kehilangan profil;
+- **menolak** perubahan yang membuat dua aturan bertumpang tindih, kalau
+  sebelumnya keduanya tidak bertumpang tindih;
+- **menyebut** kombinasi yang No Profil-nya berubah, per Line, sebelum Anda
+  menyimpan.
+
+Pola tanpa profil yang sudah ada sejak dulu (`++++` dan `−−−−`) tetap tanpa
+profil sampai psikolog memberi aturannya.
+
+### Tiga pilihan penerapan
+
+| Pilihan | Yang terjadi |
+|---|---|
+| **Hanya hasil yang dihitung sesudah versi ini berlaku** (bawaan) | Hasil lama tidak berubah — angka dan kalimatnya tetap versi saat dihitung. |
+| **Perbarui juga hasil yang sudah dihitung, dalam rentang waktu** | Hasil yang *selesai dikerjakan* di rentang tanggal itu dihitung ulang, bertahap. Hasil yang sudah dikirim ke user **tetap beku**, kecuali Anda memilih **Perbarui juga yang sudah dikirim ke user** (tanpa surat pemberitahuan). |
+| **Bandingkan dulu: lama vs baru** | Sebelum menyimpan: aplikasi menghitung hasil di rentang itu dengan versi baru *tanpa menyimpan apa pun*, lalu menyebut berapa yang tampilannya berubah, berapa yang sudah dikirim ke user, dan contoh lama vs baru. |
+
+Kalau ragu, pakai **Bandingkan dulu**, lalu simpan dengan pilihan bawaan.
+
+### "Bandingkan dengan versi terbaru" di halaman hasil
+
+Halaman hasil satu tes menyebut versi yang dipakai, misalnya *"Dihitung dengan
+norma … versi 4 · tafsir versi 1"*. Kalau versi itu bukan yang berlaku
+sekarang, ada tombol **Bandingkan dengan versi terbaru**: hasil yang sama
+ditampilkan berdampingan — versi saat dihitung dan versi terbaru. Perbandingan
+ini hanya tampilan; hasilnya tidak diubah.
+
+> **Perlu diingat — berkas repo.** Versi yang dibuat lewat layar memang boleh
+> berbeda dari berkas di repo. Beri tahu pengembang supaya berkas reponya
+> disamakan (unduh dari **Riwayat versi**). Tanpa itu, impor berikutnya dari
+> terminal mengembalikan isi lama.
+
+---
+
 ## 8. Tidak lolos, Mengundurkan diri, Cadangan
 
 Ketiganya ada di menu **⋯** di setiap tab.
@@ -685,7 +756,8 @@ saat Anda menekan **Lolos CV**.
 
 ### Hanya administrator
 
-- Menyalakan/mematikan tes, mengubah norma, mengganti gambar soal, dan menyunting
+- Menyalakan/mematikan tes, mengubah norma, kalimat tafsir, dan aturan profil
+  DISC (lihat [7a](#7a-norma--tafsir-administrator)), mengganti gambar soal, dan menyunting
   tautan video (menu **Psikotes**). HRD biasa bisa melihat, tapi tidak bisa
   mengubah.
 - Mengelola akun di **Pengguna**.
