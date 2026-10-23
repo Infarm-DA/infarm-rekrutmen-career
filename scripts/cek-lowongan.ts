@@ -494,6 +494,7 @@ console.log('\nLowongan ditutup disembunyikan dari daftar pilihan (M1)');
     ['src/app/hrd/lamaran/SuntingLamaran.tsx', /opsiLowongan\(lowongan, \[lamaran\.positionId\]\)/],
     ['src/app/hrd/lamaran/TambahManual.tsx', /opsiLowongan\(lowongan\)/],
     ['src/app/hrd/template-pesan/page.tsx', /opsiLowongan\(berstatus/],
+    ['src/app/hrd/screening/pustaka-dokumen.ts', /if \(lowonganDitutup\(\{ status \}\)\) continue;/],
     ['src/lib/screening-link.ts', /where: KUERI_LOWONGAN_DIBUKA/],
     ['src/app/hrd/pengaturan-lowongan/page.tsx', /count\(\{ where: KUERI_LOWONGAN_DIBUKA \}\)/],
   ];

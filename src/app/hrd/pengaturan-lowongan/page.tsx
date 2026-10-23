@@ -30,7 +30,7 @@ type Tab = 'lowongan' | 'dokumen';
 export default async function PengaturanLowonganPage({
   searchParams,
 }: {
-  searchParams: { tab?: string };
+  searchParams: { tab?: string; jenis?: string };
 }) {
   const user = await requireHrd();
   const tab: Tab = searchParams.tab === 'dokumen' ? 'dokumen' : 'lowongan';
@@ -80,7 +80,7 @@ export default async function PengaturanLowonganPage({
           ]}
         />
       </div>
-      <div className="mt-4">{tab === 'lowongan' ? <IsiLowongan /> : <IsiDokumen />}</div>
+      <div className="mt-4">{tab === 'lowongan' ? <IsiLowongan /> : <IsiDokumen jenis={searchParams.jenis} />}</div>
     </div>
   );
 }
