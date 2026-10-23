@@ -109,7 +109,7 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
 
   try {
     if (keluarga) {
-      const hasil = await hapusKeluargaForm(params.id);
+      const hasil = await hapusKeluargaForm(params.id, user.id);
       return NextResponse.json({ ok: true, ...hasil });
     }
     const hasil = await hapusVersiForm(params.id);
