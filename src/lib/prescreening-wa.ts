@@ -36,6 +36,8 @@ import { bolehCatatKeputusanWa } from './tidak-lolos';
 import { modePrescreeningKandidat } from './tahap';
 import { halanganPrescreeningWa, isiTemplateKiriman, judulTemplatePrescreeningWa } from './template-kiriman';
 import { templateUntuk } from './kiriman';
+import { bukaRiwayat } from './riwayat-tahap';
+import { TRANSAKSI_RIWAYAT } from './riwayat-aturan';
 
 export class PrescreeningWaError extends Error {
   constructor(
@@ -209,7 +211,9 @@ export async function catatWaDibuka(a: { lamaranId: string; tujuan: string; judu
   const pada = new Date();
   await prisma.$transaction(async (tx) => {
     // Kunci yang sama dengan `catatKeputusanWa()`: dua "Buka WhatsApp"
-    // berbarengan tidak membuat dua baris terbuka.
+    // berbarengan tidak membuat dua baris terbuka. `bukaRiwayat` mengunci
+    // baris lamaran yang sama sekaligus membaca tab sebelum (M2a).
+    const riwayat = await bukaRiwayat(tx, { lamaranId: l.id });
     await kunciLamaran(tx, l.id);
     await tx.kirimanKandidat.create({
       data: {
@@ -229,7 +233,10 @@ export async function catatWaDibuka(a: { lamaranId: string; tujuan: string; judu
       select: { id: true },
     });
     if (!terbuka) await tx.screeningSubmission.create({ data: barisBaru(l, a.olehId, pada) });
-  });
+    // Hanya pembukaan PERTAMA yang memindahkan baris (Belum dikirim → Menunggu
+    // jawaban WA); "Buka lagi" tidak meninggalkan baris riwayat.
+    await riwayat.catat({ keadaan: 'wa_dibuka', olehId: a.olehId, terjadiPada: pada, hanyaJikaBerubah: true });
+  }, TRANSAKSI_RIWAYAT);
   return pada;
 }
 
@@ -278,13 +285,21 @@ function barisBaru(
  * TIDAK mengirim apa pun dan TIDAK membuat link tes, sama seperti
  * `tinjauJawaban()`.
  */
-export async function catatKeputusanWa(a: {
-  lamaranId: string;
-  hasil: HasilTinjauanScreening;
-  sow: SikapSow | null;
-  catatan: string | null;
-  olehId: string;
-}) {
+export async function catatKeputusanWa(
+  a: {
+    lamaranId: string;
+    hasil: HasilTinjauanScreening;
+    sow: SikapSow | null;
+    catatan: string | null;
+    olehId: string;
+  },
+  /**
+   * Transaksi pemanggil (M2a). Diberikan = pemanggil yang mencatat riwayatnya
+   * (jalur "Tidak lolos", yang ikut menulis tahap keluar di transaksi yang
+   * sama). Tidak diberikan = transaksi sendiri + riwayat `diputuskan`.
+   */
+  db?: Prisma.TransactionClient,
+) {
   const posisiTab = await bacaTabSatuLamaran(a.lamaranId);
   if (!posisiTab) throw new PrescreeningWaError('Lamaran tidak ditemukan.', 404);
   if (!bolehCatatKeputusanWa(dasarTidakLolos(posisiTab.lamaran, posisiTab.tab, posisiTab.keadaan, false))) {
@@ -319,7 +334,7 @@ export async function catatKeputusanWa(a: {
    * "Batalkan cadangan" tetap bisa: ia mengosongkan `hasilTinjauan` baris yang
    * sama, jadi baris terbarunya terbaca terbuka lagi.
    */
-  await prisma.$transaction(async (tx) => {
+  const tulis = async (tx: Prisma.TransactionClient) => {
     await kunciLamaran(tx, l.id);
     const terbaru = await tx.screeningSubmission.findFirst({
       where: { applicationId: l.id, jenis: { in: [JenisTautan.PRESCREENING, JenisTautan.PRESCREENING_WA] } },
@@ -352,7 +367,16 @@ export async function catatKeputusanWa(a: {
     } else {
       await tx.screeningSubmission.create({ data: { ...barisBaru(l, a.olehId, sekarang), ...keputusan } });
     }
-  });
+  };
+  if (db) {
+    await tulis(db);
+    return;
+  }
+  await prisma.$transaction(async (tx) => {
+    const riwayat = await bukaRiwayat(tx, { lamaranId: l.id });
+    await tulis(tx);
+    await riwayat.catat({ keadaan: 'diputuskan', olehId: a.olehId });
+  }, TRANSAKSI_RIWAYAT);
 }
 
 /**

@@ -951,7 +951,6 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     }
     // Riwayat tahap gagal ditulis — aksinya sudah dibatalkan bersama transaksinya.
     if (error instanceof RiwayatGagalError) {
-      console.error('[riwayat-tahap]', error.sebab);
       return NextResponse.json({ message: error.message }, { status: 500 });
     }
     const pesan = error instanceof Error ? error.message : 'Tindakan gagal.';

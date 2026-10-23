@@ -35,6 +35,9 @@ export class RiwayatGagalError extends Error {
   constructor(public readonly sebab: unknown) {
     super(PESAN_RIWAYAT_GAGAL);
     this.name = 'RiwayatGagalError';
+    // Sebab aslinya dicatat di log server di satu tempat. Route cukup
+    // meneruskan `message` — kalimat yang aman dibaca HRD — tanpa nama tabel.
+    console.error('[riwayat-tahap] gagal mencatat; aksi dibatalkan:', sebab);
   }
 }
 

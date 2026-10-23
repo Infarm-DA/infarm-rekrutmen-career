@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
-import { ReviewAction } from '@prisma/client';
+import { Prisma, ReviewAction } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
 import { periksaTanggalBuka } from '@/lib/sesi-buka';
 import { periksaBukaTautan, sebutanTautan } from '@/lib/tautan-buka';
+import { denganRiwayat, RiwayatGagalError } from '@/lib/riwayat-tahap';
 
 export const dynamic = 'force-dynamic';
 
@@ -81,10 +82,28 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   const tanggal = periksaTanggalBuka(body.berlakuSampai, sekarang);
   if (!tanggal.ok) return NextResponse.json({ message: tanggal.pesan }, { status: 400 });
 
-  await prisma.screeningSubmission.update({
-    where: { id: tautan.id },
-    data: { expiresAt: tanggal.berlakuSampai },
-  });
+  // Riwayat tahap (M2a): dicatat kalau tab/keadaan berubah (Kedaluwarsa →
+  // Menunggu kandidat). Memajukan tenggat yang masih hidup tidak meninggalkan baris.
+  const tulis = (q: Prisma.TransactionClient) =>
+    q.screeningSubmission.update({
+      where: { id: tautan.id },
+      data: { expiresAt: tanggal.berlakuSampai },
+    });
+  try {
+    if (tautan.applicationId) {
+      await denganRiwayat({ lamaranId: tautan.applicationId }, async (tx, riwayat) => {
+        await tulis(tx);
+        await riwayat.catat({ keadaan: 'diperpanjang', olehId: user.id, hanyaJikaBerubah: true });
+      });
+    } else {
+      await tulis(prisma);
+    }
+  } catch (e) {
+    if (e instanceof RiwayatGagalError) {
+      return NextResponse.json({ message: e.message }, { status: 500 });
+    }
+    throw e;
+  }
 
   /**
    * Dicatat di `review_logs` beserta siapa yang membukanya.
