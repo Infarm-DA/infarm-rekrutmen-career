@@ -81,6 +81,9 @@ export const ROSE = {
   50: '#fff1f2',
   100: '#ffe4e6',
   200: '#fecdd3',
+  // "Jawaban salah per soal" di grafik Kraepelin (M3, keputusan HRD 23 Oktober
+  // 2026) — fakta per soal, bukan penilaian kandidat. Nilai Tailwind rose-300.
+  300: '#fda4af',
   600: '#e11d48',
   700: '#be123c',
 } as const;

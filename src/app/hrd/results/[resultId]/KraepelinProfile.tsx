@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { BRAND, PUTIH, ZINC } from '@/lib/warna';
+import { PUTIH, ZINC } from '@/lib/warna';
 
 /**
  * Hasil Kraepelin: grafik kerja beserta angka ringkasnya.
@@ -25,7 +25,8 @@ export type TitikKurva = {
 };
 
 /** Satu-satunya warna data. Lolos pemeriksaan kontras & chroma di atas latar terang. */
-const WARNA = BRAND[600];
+// Netral, bukan hijau (aturan F, M3): hijau berarti merek & tombol utama.
+const WARNA = ZINC[600];
 
 // Bidang gambar. Ruang bawah menyediakan tempat label sumbu X, supaya kartunya
 // tidak perlu menggulir sendiri untuk menampilkan angka kolom.
