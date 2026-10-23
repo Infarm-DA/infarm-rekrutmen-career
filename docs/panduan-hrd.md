@@ -639,6 +639,14 @@ profil sampai psikolog memberi aturannya.
 
 Kalau ragu, pakai **Bandingkan dulu**, lalu simpan dengan pilihan bawaan.
 
+> **Untuk sementara, sub-pilihan "Perbarui juga yang sudah dikirim ke user"
+> TIDAK dipakai.** Kalau dicentang, halaman hasil yang sudah dipegang user
+> berubah isinya tanpa penanda apa pun di halaman itu dan tanpa surat — user
+> yang membukanya lagi membaca angka atau kalimat lain dari yang dulu
+> dibicarakan, tanpa tahu ada yang berubah. Biarkan tidak tercentang. Mengirim
+> ulang hasil juga tidak mengganti yang sudah dikirim — kalau user memang perlu
+> membaca versi baru, bicarakan dulu dengan admin.
+
 ### "Bandingkan dengan versi terbaru" di halaman hasil
 
 Halaman hasil satu tes menyebut versi yang dipakai, misalnya *"Dihitung dengan
