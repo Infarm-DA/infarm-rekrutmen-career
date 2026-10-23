@@ -21,6 +21,7 @@ diperbarui tiap ada berkas baru pasti tertinggal suatu hari.
 | **`acuan-teknis.md`** | Yang sudah berjalan itu cara kerjanya bagaimana? | pengembang, sebagian bisa dibaca HRD |
 | **`panduan-hrd.md`** | Panduan pemakaian untuk HRD, mengikuti perjalanan pelamar — dari membuka lowongan sampai hasil psikotes dikirim ke user, berikut tangkapan layar (`panduan/gambar/`). `cara-penggunaan.md` tinggal rujukan ke sini | HRD |
 | **`kesiapan-2026-10-22.md`** | Penilaian kesiapan jalur utama (22 Okt 2026): status tiap langkah, data produksi yang perlu diisi, penghalang (tafsir PAPI) | Pengembang, HRD |
+| **`pasang-produksi-tafsir-2026-10.md`** | Daftar periksa memasang Norma & tafsir berversi ke produksi (23 Okt 2026): baca → ⛔ db:deploy → tafsir:awal → ⛔ --tulis → ⛔ push main → periksa | Pemasang |
 | **`uji-manual.md`** | Sebelum dipakai kandidat sungguhan, apa saja yang harus dicoba? | HRD |
 | **`uji-abe.html`** | Daftar uji bagian A, B, E — dibuka di browser | HRD |
 | **`perubahan-untuk-hrd-2026-10.md`** | Apa yang berubah sejak aplikasi mulai dipakai (22 Oktober 2026), dalam bahasa sehari-hari — siap diteruskan | HRD |
