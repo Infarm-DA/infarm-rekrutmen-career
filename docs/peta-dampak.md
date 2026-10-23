@@ -17,6 +17,7 @@
 > | **I4–I7** | menu Pengguna dari JWT · 401 bukan 403 · tindakan hapus pengaturan untuk semua HRD (kebijakan) · simulasi HRD lain bisa CANCEL/RELINK | rendah / kebijakan |
 > | **S4, S6 (panel ujian), S7, S8, S9** | penyegaran Progress rekrutmen | rendah–sedang |
 > | **M3b** | Cetak gabungan `/hrd/sessions/[id]/hasil` belum memakai `ProfilHasil` (PAPI "lima tertinggi/terendah", Kraepelin tanpa ringkasan) — §7a | sedang |
+> | **M4-a** | Kiriman ulang jawaban Kraepelin yang isinya sama memajukan `answeredAt` → lamanya pengerjaan v3 bisa bergeser saat dihitung ulang — §7a M4 | rendah (terdeteksi hitung ulang audit) |
 >
 > P2, P6, P17, N2, N4, N5 ditutup F2 (22 Oktober 2026) — lihat blok F2 di bawah.
 >
@@ -277,6 +278,21 @@ Tata letak saja; skor, norma, tafsir, dan salinan beku tidak disentuh
 | Audit psikotes usulan 11 — "9 pola & 4 hal yang dihindari" Kraepelin | **Pertanyaan terbuka untuk HRD** (keputusan 23 Oktober 2026: TIDAK ditampilkan di M3). Sumber: `prisma/data/kraepelin-interpretasi.json` (`pengantarPola`, `ringkasanPola`, `halDihindari`), ikut tafsir berversi (`tafsir_versi.isi` KRAEPELIN — staging v1: 9 pola, 4 butir); terbawa unggah/unduh berkas tafsir, TIDAK bisa disunting per kalimat di layar Norma & tafsir. Isinya rujukan UMUM yang sama untuk semua kandidat; pola satu kandidat ditentukan dua skor akhir (Ketelitian × Kecepatan), bukan data per bagian — dan sebutan polanya sudah tampil sebagai ekor judul kombinasi (dikunci `cek:hasil`). Pemilih pola sebagai FUNGSI aplikasi belum ada (yang ada cuma pencocok rentang di `cek:hasil`). Tidak ada di `hasil_terkirim.summary`; terbaca lewat `tafsir_versi_id` salinan itu. Belum pernah tampil di layar mana pun (`git log -S` di `src/app`: kosong). Yang perlu diputuskan HRD: ditampilkan atau tidak, dan di mana (HRD saja atau juga `/u`) | `cek:hasil` (9 pola, 4 butir, pola ⇔ judul) | **terbuka — menunggu keputusan HRD (M3b)** |
 | Uji `uji/psikotes/02-norma-tafsir` dijalankan di staging | (1) versi tafsir UJI yang dibuatnya (DISC, CFIT) TETAP AKTIF sesudah uji, dan hitung ulang rentangnya ikut memakai versi itu atas hasil uji LAIN di tanggal yang sama — uji 03 yang dijalankan sesudahnya gagal "isi versi berlaku = berkas repo" (bukan kesalahan aplikasi); (2) pembersih `uji/f1f2/bersihkan.ts` tidak menghapus `catatan_pengaturan` buatan uji (TAFSIR, HITUNG_ULANG_NORMA, …_SELESAI) — 23 Okt 2026 tujuh baris dihapus tangan (id per id, setelah dipastikan milik uji 02) supaya snapshot kembali sama | pembersih + snapshot | **terbuka** — jalankan pembersih di antara 02 dan 03; pembersih perlu menangani catatan uji |
 | Perbaikan `f8ca334` (garis rata-rata Kraepelin di atas batang, label puncak DISC) | lolos typecheck & build, tetapi BELUM dipotret ulang — tangkapan `uji/hasil/tangkap-m3/` dibuat sebelum perbaikan, dan data ujinya sudah dibersihkan | `uji/psikotes/06` (butuh sesi dari 05) | **terbuka** — potret ulang saat uji berikutnya |
+
+#### M4 — tampilan Jawaban & hitung ulang audit (23 Oktober 2026)
+
+Tanpa migrasi; skor, norma, tafsir, dan runner tidak disentuh (`verify:*` identik
+sebelum/sesudah). Rincian di CLAUDE.md "Tampilan Jawaban & hitung ulang audit — M4".
+
+| Kalau X | Yang ikut | Dijaga di | Status |
+|---|---|---|---|
+| Engine skor (`src/lib/scoring/*`) diubah | baris status hitung ulang di Tinjau hasil & halaman hasil; hasil lama terbaca TIDAK COCOK kalau keluarannya bergeser | `cek:hitung-ulang` (staging), `hitungUlangAudit()` | dijaga — memang itu gunanya |
+| Bentuk `rincian` / `contributions` engine berubah | status per soal di tampilan Jawaban (dibaca dari keluaran engine, bukan aturan kedua) | `uji/psikotes/07` (angka per soal = ringkasan engine, kelima tes) | dijaga |
+| Pembuat soal Kraepelin (`kraepelin-soal.ts`) diubah | kisi Kraepelin di Jawaban, DAN skor setiap hasil lama yang dihitung ulang | `cek:kraepelin-benih` (sidik 130 kotak, 5 benih × v1/v2) | dijaga — versi baru = fungsi + tanda baru |
+| Jawaban/kunci/kotak bocor ke luar HRD | `/u`, `/s`, kandidat, surat, kirim hasil ke user | `cek:gambar-cfit` (pindai jalur itu tidak menyentuh modul/route Jawaban), `getApiHrdUser()`, `uji/psikotes/07` (`/u` tanpa saklar & tanpa panggilan `/jawaban`) | dijaga |
+| Halaman hasil `/hrd/results/[id]` | bagian lama "Jawaban tiap soal / kontribusi" + "Jawaban asli kandidat" DIBUANG, diganti komponen yang sama dengan Tinjau hasil; salinan aturan benar/salah CFIT ikut hilang (temuan aturan D) | `uji/psikotes/07` | **selesai (M4)** |
+| "Lihat N soal ini" CFIT, "dilewati" Kraepelin | tombol aktif (kotak "Perlu diperhatikan"); dilewati per bagian dibaca dari label PINDAH di rincian engine — selalu 1 per bagian kecuali terakhir, jadi tidak ditambahkan ke grafik Ringkasan | — | **selesai (M4)** |
+| Kiriman ulang jawaban Kraepelin yang isinya SAMA | route `answer` menerimanya (bukan pengubahan) tapi upsert-nya memajukan `answeredAt`; kalau itu jawaban terakhir, lamanya pengerjaan v3 (dan aba-aba "seharusnya") bergeser saat dihitung ulang → terbaca TIDAK COCOK | hitung ulang audit (mendeteksi), bukan mencegah | **terbuka (temuan Tahap 1 M4)** — perbaikannya menyentuh route jawaban kandidat; belum pernah terjadi di produksi (11 hasil cocok) |
 
 ### 7b. Temuan lintas bagian (dicocokkan ke kode)
 
