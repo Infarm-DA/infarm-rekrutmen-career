@@ -23,7 +23,7 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
   if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
 
   try {
-    const out = await kirimUlang(params.id);
+    const out = await kirimUlang(params.id, user.id);
 
     const baris = await prisma.mailDelivery.findUnique({
       where: { id: params.id },

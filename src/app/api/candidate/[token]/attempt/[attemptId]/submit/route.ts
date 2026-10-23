@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { AttemptStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { PESAN_GAGAL_KANDIDAT } from '@/lib/riwayat-aturan';
 import {
   assertAttemptOpen,
   closeAttempt,
@@ -115,6 +116,13 @@ export async function POST(
     return TOLAK();
   }
 
-  const ditutup = await closeAttempt(attempt.id, 'MANUAL');
-  return NextResponse.json({ ok: true, status: ditutup.status });
+  // Lihat route start: kegagalan transaksi (termasuk riwayat tahap, M2a)
+  // tidak menutup apa pun, dan pesannya tidak menyebut sebab teknis.
+  try {
+    const ditutup = await closeAttempt(attempt.id, 'MANUAL');
+    return NextResponse.json({ ok: true, status: ditutup.status });
+  } catch (e) {
+    console.error('[submit] gagal menutup', attempt.id, e);
+    return NextResponse.json({ message: PESAN_GAGAL_KANDIDAT }, { status: 500 });
+  }
 }

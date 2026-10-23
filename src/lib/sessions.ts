@@ -1,4 +1,4 @@
-import { AttemptStatus, HiringDecision, SessionStatus } from '@prisma/client';
+import { AttemptStatus, HiringDecision, SessionStatus, type TestSession } from '@prisma/client';
 import { prisma } from './prisma';
 import { buildCandidateLink, issueCandidateToken } from './candidate-token';
 import { isAttemptFinished } from './candidate-session';
@@ -14,6 +14,26 @@ import { paketLowongan } from './posisi';
 import { paketTahapLowongan } from './screening-paket';
 import { tolakTesMati } from './lowongan';
 import { DURASI_SIMULASI_DETIK } from './simulasi-soal';
+import { bukaRiwayat, denganRiwayat, type CatatanRiwayat } from './riwayat-tahap';
+import { TRANSAKSI_RIWAYAT, type KeadaanRiwayat } from './riwayat-aturan';
+import type { Prisma } from '@prisma/client';
+
+/**
+ * Penulisan satu sesi + riwayat tahap lamaran yang memegangnya (M2a), satu
+ * transaksi. Sesi tanpa lamaran (link dari halaman Kandidat, simulasi) tidak
+ * punya perjalanan rekrutmen — tidak ada baris yang ditulis untuknya.
+ */
+function denganRiwayatSesi<T>(
+  sessionId: string,
+  catatan: { keadaan: KeadaanRiwayat; olehId: string | null } & Omit<CatatanRiwayat, 'keadaan' | 'olehId'>,
+  fn: (db: Prisma.TransactionClient) => Promise<T>,
+): Promise<T> {
+  return denganRiwayat({ sessionId }, async (tx, riwayat) => {
+    const hasil = await fn(tx);
+    await riwayat.catat({ testSessionId: sessionId, ...catatan });
+    return hasil;
+  });
+}
 
 /**
  * Umur attempt simulasi REKAM VIDEO — definisinya pindah ke `simulasi-soal.ts`
@@ -61,7 +81,11 @@ export type CreateSessionInput = {
  * kandidat. Link (bagian signature-nya) HANYA dikembalikan di sini dan tidak
  * bisa diambil lagi setelahnya — kalau hilang, buat sesi baru.
  */
-export async function createTestSession(input: CreateSessionInput) {
+export async function createTestSession(
+  input: CreateSessionInput,
+  /** Transaksi pemanggil — penerbitan link dari lamaran mencatat riwayatnya (M2a). */
+  q: Prisma.TransactionClient = prisma,
+) {
   if (input.testCodes.length === 0) throw new Error('Minimal satu test harus dipilih.');
 
   /**
@@ -79,7 +103,7 @@ export async function createTestSession(input: CreateSessionInput) {
    * bukan daftar kode istimewa melainkan kenyataan bahwa sesi bertanda simulasi
    * hanya lahir di satu tempat, dari HRD yang sudah masuk.
    */
-  const definitions = await prisma.testDefinition.findMany({
+  const definitions = await q.testDefinition.findMany({
     where: {
       code: { in: input.testCodes },
       ...(input.simulasi ? {} : { isActive: true }),
@@ -96,7 +120,7 @@ export async function createTestSession(input: CreateSessionInput) {
   const validForDays = input.validForDays ?? 7;
   const expiresAt = new Date(Date.now() + validForDays * 24 * 60 * 60 * 1000);
 
-  const session = await prisma.testSession.create({
+  const session = await q.testSession.create({
     data: {
       tokenId: token.tokenId,
       tokenHash: token.tokenHash,
@@ -171,10 +195,13 @@ export async function createSesiTanpaTes(input: {
    * per satu di kotak tamu.
    */
   tamu?: string[];
-}) {
+  },
+  /** Transaksi pemanggil — interview langsung mencatat riwayatnya (M2a). */
+  q: Prisma.TransactionClient = prisma,
+) {
   const token = issueCandidateToken();
   const validForDays = 30;
-  return prisma.testSession.create({
+  return q.testSession.create({
     data: {
       tokenId: token.tokenId,
       tokenHash: token.tokenHash,
@@ -249,7 +276,7 @@ function statusFromAttempts(session: SessionForAction): SessionStatus {
  * yang sudah ada TIDAK dihapus — sesi yang dibatalkan tetap bisa diaudit dan
  * bisa diaktifkan kembali.
  */
-export async function cancelSession(sessionId: string) {
+export async function cancelSession(sessionId: string, olehId: string | null = null) {
   const session = await loadForAction(sessionId);
   if (session.status === SessionStatus.CANCELLED) {
     throw new SessionActionError('Sesi ini sudah dibatalkan.');
@@ -260,23 +287,27 @@ export async function cancelSession(sessionId: string) {
         'Hasilnya tetap tersimpan.',
     );
   }
-  return prisma.testSession.update({
-    where: { id: sessionId },
-    data: { status: SessionStatus.CANCELLED },
-  });
+  return denganRiwayatSesi(sessionId, { keadaan: 'sesi_dibatalkan', olehId }, (db) =>
+    db.testSession.update({
+      where: { id: sessionId },
+      data: { status: SessionStatus.CANCELLED },
+    }),
+  );
 }
 
 /** Kebalikan cancelSession. Status dihitung ulang dari keadaan attempt. */
-export async function reactivateSession(sessionId: string) {
+export async function reactivateSession(sessionId: string, olehId: string | null = null) {
   const session = await loadForAction(sessionId);
   if (session.status !== SessionStatus.CANCELLED) {
     throw new SessionActionError('Sesi ini tidak sedang dibatalkan.');
   }
   const expired = session.expiresAt.getTime() <= Date.now();
-  return prisma.testSession.update({
-    where: { id: sessionId },
-    data: { status: expired ? SessionStatus.EXPIRED : statusFromAttempts(session) },
-  });
+  return denganRiwayatSesi(sessionId, { keadaan: 'dibuka_lagi', olehId }, (db) =>
+    db.testSession.update({
+      where: { id: sessionId },
+      data: { status: expired ? SessionStatus.EXPIRED : statusFromAttempts(session) },
+    }),
+  );
 }
 
 /**
@@ -284,7 +315,7 @@ export async function reactivateSession(sessionId: string) {
  * sekarang kalau sudah lewat — supaya "tambah 7 hari" pada link yang sudah mati
  * seminggu lalu benar-benar memberi 7 hari ke depan, bukan langsung mati lagi.
  */
-export async function extendSession(sessionId: string, days: number) {
+export async function extendSession(sessionId: string, days: number, olehId: string | null = null) {
   const session = await loadForAction(sessionId);
   if (session.status === SessionStatus.CANCELLED) {
     throw new SessionActionError(
@@ -298,16 +329,18 @@ export async function extendSession(sessionId: string, days: number) {
   const base = Math.max(Date.now(), session.expiresAt.getTime());
   const expiresAt = new Date(base + days * 24 * 60 * 60 * 1000);
 
-  return prisma.testSession.update({
-    where: { id: sessionId },
-    data: {
-      expiresAt,
-      // Sesi yang tadinya mati karena lewat tanggal perlu dihidupkan lagi,
-      // kalau tidak link barunya tetap ditolak resolveCandidateSession().
-      status:
-        session.status === SessionStatus.EXPIRED ? statusFromAttempts(session) : session.status,
-    },
-  });
+  return denganRiwayatSesi(sessionId, { keadaan: 'diperpanjang', olehId, hanyaJikaBerubah: true }, (db) =>
+    db.testSession.update({
+      where: { id: sessionId },
+      data: {
+        expiresAt,
+        // Sesi yang tadinya mati karena lewat tanggal perlu dihidupkan lagi,
+        // kalau tidak link barunya tetap ditolak resolveCandidateSession().
+        status:
+          session.status === SessionStatus.EXPIRED ? statusFromAttempts(session) : session.status,
+      },
+    }),
+  );
 }
 
 /**
@@ -377,6 +410,8 @@ export async function bukaKembaliSesi(args: {
   /** `YYYY-MM-DD`. Dibaca sebagai akhir hari itu menurut WIB. */
   tanggal: string;
   alasan: string;
+  /** Untuk riwayat tahap (M2a). */
+  olehId?: string | null;
 }) {
   const { sessionId, tanggal, alasan } = args;
 
@@ -413,24 +448,29 @@ export async function bukaKembaliSesi(args: {
 
   const tadinyaMati = session.expiresAt.getTime() <= sekarang.getTime();
 
-  const updated = await prisma.testSession.update({
-    where: { id: sessionId },
-    data: {
-      expiresAt: tanggalnya.berlakuSampai,
-      // Status dihitung ULANG dari keadaan attempt, bukan dikembalikan ke status
-      // sebelum mati — status sebelumnya bisa saja sudah basi.
-      status:
-        session.status === SessionStatus.EXPIRED
-          ? statusFromAttempts({
-              id: session.id,
-              status: session.status,
-              candidateId: session.candidateId,
-              expiresAt: session.expiresAt,
-              attempts: session.attempts.map((a) => ({ status: a.status })),
-            })
-          : session.status,
-    },
-  });
+  const updated = await denganRiwayatSesi(
+    sessionId,
+    { keadaan: 'diperpanjang', olehId: args.olehId ?? null, hanyaJikaBerubah: true },
+    (db) =>
+      db.testSession.update({
+        where: { id: sessionId },
+        data: {
+          expiresAt: tanggalnya.berlakuSampai,
+          // Status dihitung ULANG dari keadaan attempt, bukan dikembalikan ke status
+          // sebelum mati — status sebelumnya bisa saja sudah basi.
+          status:
+            session.status === SessionStatus.EXPIRED
+              ? statusFromAttempts({
+                  id: session.id,
+                  status: session.status,
+                  candidateId: session.candidateId,
+                  expiresAt: session.expiresAt,
+                  attempts: session.attempts.map((a) => ({ status: a.status })),
+                })
+              : session.status,
+        },
+      }),
+  );
 
   return {
     session: updated,
@@ -457,7 +497,7 @@ export async function bukaKembaliSesi(args: {
  * menekan bersamaan: yang kedua ditolak, bukan mematikan link yang barusan
  * terbit.
  */
-export async function reissueSessionLink(sessionId: string) {
+export async function reissueSessionLink(sessionId: string, olehId: string | null = null) {
   const session = await loadForAction(sessionId);
   if (session.status === SessionStatus.CANCELLED) {
     throw new SessionActionError(
@@ -470,18 +510,22 @@ export async function reissueSessionLink(sessionId: string) {
 
   const lama = await prisma.testSession.findUniqueOrThrow({ where: { id: sessionId }, select: { tokenId: true } });
   const token = issueCandidateToken();
-  const kunci = await prisma.testSession.updateMany({
-    where: { id: sessionId, tokenId: lama.tokenId },
-    data: {
-      tokenId: token.tokenId,
-      tokenHash: token.tokenHash,
-      tokenVersion: token.tokenVersion,
-      linkBaruSejak: new Date(),
-    },
+  // Riwayat tahap (M2a): link diganti = baris Menunggu kandidat → Link baru
+  // belum dikirim, satu transaksi dengan penggantian tokennya.
+  await denganRiwayatSesi(sessionId, { keadaan: 'link_diganti', olehId }, async (db) => {
+    const kunci = await db.testSession.updateMany({
+      where: { id: sessionId, tokenId: lama.tokenId },
+      data: {
+        tokenId: token.tokenId,
+        tokenHash: token.tokenHash,
+        tokenVersion: token.tokenVersion,
+        linkBaruSejak: new Date(),
+      },
   });
-  if (kunci.count === 0) {
-    throw new SessionActionError('Link kandidat ini baru saja diganti orang lain. Muat ulang halaman lalu periksa lagi.');
-  }
+    if (kunci.count === 0) {
+      throw new SessionActionError('Link kandidat ini baru saja diganti orang lain. Muat ulang halaman lalu periksa lagi.');
+    }
+  });
   const updated = await prisma.testSession.findUniqueOrThrow({ where: { id: sessionId } });
 
   return {
@@ -505,7 +549,7 @@ export async function reissueSessionLink(sessionId: string) {
  * dihitung dibiarkan apa adanya dan akan dihitung ulang otomatis begitu
  * kandidat submit lagi.
  */
-export async function grantExtraTime(attemptId: string, minutes: number) {
+export async function grantExtraTime(attemptId: string, minutes: number, olehId: string | null = null) {
   const attempt = await prisma.testAttempt.findUnique({
     where: { id: attemptId },
     include: { testSession: { select: { id: true, status: true, expiresAt: true } } },
@@ -541,6 +585,9 @@ export async function grantExtraTime(attemptId: string, minutes: number) {
   const deadlineAt = new Date((stillRunning ? attempt.deadlineAt!.getTime() : now) + ms);
 
   const updated = await prisma.$transaction(async (tx) => {
+    // Riwayat tahap (M2a): membuka kembali tes yang sudah selesai memindahkan
+    // baris dari Perlu ditinjau ke Menunggu kandidat.
+    const riwayat = wasClosed ? await bukaRiwayat(tx, { sessionId: session.id }) : null;
     const a = await tx.testAttempt.update({
       where: { id: attemptId },
       data: {
@@ -558,8 +605,9 @@ export async function grantExtraTime(attemptId: string, minutes: number) {
         data: { status: SessionStatus.IN_PROGRESS, completedAt: null },
       });
     }
+    await riwayat?.catat({ keadaan: 'tes_dibuka_lagi', olehId, testSessionId: session.id });
     return a;
-  });
+  }, TRANSAKSI_RIWAYAT);
 
   return { attempt: updated, mode: wasClosed ? ('REOPENED' as const) : ('DEADLINE' as const) };
 }
@@ -577,15 +625,29 @@ export async function grantExtraTime(attemptId: string, minutes: number) {
  * pertanyaan "kenapa saya tidak lanjut" beberapa bulan kemudian tidak ada yang
  * bisa menjawab, dan pola penolakan tidak bisa ditinjau.
  */
-export async function setHiringDecision(args: {
-  sessionId: string;
-  decision: HiringDecision | null;
-  note?: string;
-  olehId: string;
-}) {
+export async function setHiringDecision(
+  args: {
+    sessionId: string;
+    decision: HiringDecision | null;
+    note?: string;
+    olehId: string;
+  },
+  /**
+   * Transaksi pemanggil (M2a). Diberikan = pemanggil yang mencatat riwayatnya
+   * (jalur Tidak lolos, yang ikut menulis tahap keluar). Tidak diberikan =
+   * transaksi sendiri + riwayat `diputuskan`.
+   */
+  db?: Prisma.TransactionClient,
+): Promise<TestSession> {
+  if (!db) {
+    return denganRiwayatSesi(args.sessionId, { keadaan: 'diputuskan', olehId: args.olehId }, (tx) =>
+      setHiringDecision(args, tx),
+    );
+  }
+  const q = db;
   const { sessionId, decision, note, olehId } = args;
 
-  const session = await prisma.testSession.findUnique({
+  const session = await q.testSession.findUnique({
     where: { id: sessionId },
     select: { id: true, status: true, positionId: true, attempts: { select: { status: true } } },
   });
@@ -593,7 +655,7 @@ export async function setHiringDecision(args: {
 
   // Mencabut keputusan selalu boleh — HRD bisa salah tekan.
   if (decision === null) {
-    return prisma.testSession.update({
+    return q.testSession.update({
       where: { id: sessionId },
       data: { hiringDecision: null, decisionNote: null, decidedById: olehId, decidedAt: new Date() },
     });
@@ -618,10 +680,10 @@ export async function setHiringDecision(args: {
   // Keputusan lain mengosongkannya: ia hanya berarti untuk "lanjut interview".
   const ujianSaatLolos =
     decision === HiringDecision.INTERVIEW
-      ? ((await paketTahapLowongan(session.positionId))?.ujian ?? null)
+      ? ((await paketTahapLowongan(session.positionId, q))?.ujian ?? null)
       : null;
 
-  return prisma.testSession.update({
+  return q.testSession.update({
     where: { id: sessionId },
     data: {
       hiringDecision: decision,
@@ -651,8 +713,13 @@ export async function setHiringDecision(args: {
  * penolakan masih bisa membuka linknya dan mengerjakan tes yang tidak akan
  * dibaca siapa pun.
  */
-export async function tolakSebelumTes(args: { sessionId: string; note: string; olehId: string }) {
-  const session = await prisma.testSession.findUnique({
+export async function tolakSebelumTes(
+  args: { sessionId: string; note: string; olehId: string },
+  /** Transaksi pemanggil — jalur Tidak lolos yang mencatat riwayatnya (M2a). */
+  db: Prisma.TransactionClient = prisma,
+) {
+  const q = db;
+  const session = await q.testSession.findUnique({
     where: { id: args.sessionId },
     select: {
       id: true,
@@ -675,7 +742,7 @@ export async function tolakSebelumTes(args: { sessionId: string; note: string; o
   const alasan = args.note.trim();
   if (alasan.length < 3) throw new SessionActionError('Alasan wajib diisi.');
 
-  return prisma.testSession.update({
+  return q.testSession.update({
     where: { id: session.id },
     data: {
       hiringDecision: HiringDecision.REJECTED,
@@ -741,14 +808,30 @@ export type JadwalInterview = {
  * dipertahankan. Itulah yang membuat kalender kandidat MENIMPA jadwal lama alih-
  * alih menambah acara kedua di jam yang berbeda.
  */
-export async function setJadwalInterview(args: {
-  sessionId: string;
-  jadwal: JadwalInterview;
-  olehId: string;
-}) {
+export async function setJadwalInterview(
+  args: {
+    sessionId: string;
+    jadwal: JadwalInterview;
+    olehId: string;
+  },
+  /**
+   * Transaksi pemanggil (M2a) — dipakai jalur interview langsung yang mencatat
+   * riwayatnya sendiri. Tidak diberikan = transaksi sendiri + riwayat
+   * `dijadwalkan` dengan `jadwal_pada` = jam interview.
+   */
+  db?: Prisma.TransactionClient,
+): Promise<TestSession> {
+  if (!db) {
+    return denganRiwayatSesi(
+      args.sessionId,
+      { keadaan: 'dijadwalkan', olehId: args.olehId, jadwalPada: args.jadwal.mulai },
+      (tx) => setJadwalInterview(args, tx),
+    );
+  }
+  const q = db;
   const { sessionId, jadwal } = args;
 
-  const session = await prisma.testSession.findUnique({
+  const session = await q.testSession.findUnique({
     where: { id: sessionId },
     select: { id: true, hiringDecision: true, interviewUid: true, interviewRevision: true },
   });
@@ -772,7 +855,7 @@ export async function setJadwalInterview(args: {
 
   const pertamaKali = session.interviewUid === null;
 
-  return prisma.testSession.update({
+  return q.testSession.update({
     where: { id: sessionId },
     data: {
       interviewAt: jadwal.mulai,
@@ -848,10 +931,16 @@ export async function tandaiLinkBaruSampai(sessionId: string, sidik?: string | n
       const s = await prisma.testSession.findUnique({ where: { id: sessionId }, select: { tokenHash: true } });
       if (!s || !sidik || sidik !== sidikLink(s.tokenHash)) return;
     }
-    await prisma.testSession.updateMany({
-      where: { id: sessionId, linkBaruSejak: { not: null } },
-      data: { linkBaruSejak: null },
-    });
+    // Riwayat tahap (M2a): link baru sampai = Link baru belum dikirim →
+    // Menunggu kandidat. Suratnya SUDAH berangkat saat fungsi ini dipanggil,
+    // jadi kegagalan riwayat tidak menggagalkan permintaannya — tandanya ikut
+    // batal (satu transaksi), dan cek:konsistensi menyebut barisnya.
+    await denganRiwayatSesi(sessionId, { keadaan: 'link_terkirim', olehId: null, hanyaJikaBerubah: true }, (db) =>
+      db.testSession.updateMany({
+        where: { id: sessionId, linkBaruSejak: { not: null } },
+        data: { linkBaruSejak: null },
+      }),
+    );
   } catch (error) {
     console.warn('[sessions] gagal melepas tanda link baru:', error);
   }
@@ -919,7 +1008,7 @@ export async function bacaSesuaikanTes(sessionId: string) {
 
 export async function sesuaikanTesDenganLowongan(
   sessionId: string,
-  opsi: { sidik?: string } = {},
+  opsi: { sidik?: string; olehId?: string | null } = {},
 ) {
   const { session, paket, rencana } = await bacaSesuaikanTes(sessionId);
 
@@ -965,6 +1054,8 @@ export async function sesuaikanTesDenganLowongan(
   const token = issueCandidateToken();
 
   await prisma.$transaction(async (tx) => {
+    // Riwayat tahap (M2a): link diganti, satu transaksi dengan perubahannya.
+    const riwayat = await bukaRiwayat(tx, { sessionId });
     // Pengaman dua HRD di dalam transaksi: yang menang adalah yang pertama
     // menulis token. Yang kedua tidak menemukan versi yang dibacanya.
     const kunci = await tx.testSession.updateMany({
@@ -1041,7 +1132,8 @@ export async function sesuaikanTesDenganLowongan(
             completedAt: null,
           },
     });
-  });
+    await riwayat.catat({ keadaan: 'link_diganti', olehId: opsi.olehId ?? null, testSessionId: sessionId });
+  }, TRANSAKSI_RIWAYAT);
 
   return {
     ditambah: rencana.ditambah.map((t) => t.nama),

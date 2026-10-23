@@ -213,7 +213,7 @@ export type HasilUlang = {
  * pernah memegang linknya. Tetapi layar wajib mengatakannya terang-terangan,
  * bukan berpura-pura mengulang kiriman yang sama.
  */
-export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
+export async function kirimUlang(deliveryId: string, olehId: string | null = null): Promise<HasilUlang> {
   const baris = await prisma.mailDelivery.findUnique({
     where: { id: deliveryId },
     include: {
@@ -246,7 +246,7 @@ export async function kirimUlang(deliveryId: string): Promise<HasilUlang> {
 
       // Melempar SessionActionError kalau sesinya dibatalkan atau sudah selesai.
       // Dibiarkan naik: keduanya berarti undangan ini memang tidak boleh dikirim.
-      const terbit = await reissueSessionLink(sesi.id);
+      const terbit = await reissueSessionLink(sesi.id, olehId);
 
       // Teks yang dulu DITINJAU HRD di jendela kirim (20 Oktober 2026), kalau
       // tercatat — surat ulang tidak boleh berbunyi lain dari yang disetujui.

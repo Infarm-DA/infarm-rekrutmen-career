@@ -4,6 +4,8 @@ import { benihBaru } from './kraepelin-soal';
 import { parsePublicToken, verifySignature, verifyTokenHash } from './candidate-token';
 import { calculateAttemptResult } from './scoring/run';
 import { isAttemptFinished } from './attempt-status';
+import { bukaRiwayat } from './riwayat-tahap';
+import { TRANSAKSI_RIWAYAT } from './riwayat-aturan';
 
 /**
  * Semua akses kandidat lewat sini. Tidak ada route kandidat yang boleh
@@ -178,24 +180,33 @@ export async function startAttempt(attemptId: string) {
       ? benihBaru()
       : null);
 
-  const [updated] = await prisma.$transaction([
-    prisma.testAttempt.update({
+  // Satu transaksi (M2a): status, jam mulai sesi, dan riwayat tahap `mulai`
+  // — yang terakhir hanya untuk tes PERTAMA sesi itu (jam mulai sesi masih
+  // kosong), karena yang diukur "link terbit → mulai mengerjakan".
+  return prisma.$transaction(async (tx) => {
+    const riwayat = await bukaRiwayat(tx, { sessionId: attempt.testSessionId });
+    const updated = await tx.testAttempt.update({
       where: { id: attemptId },
       data: { status: AttemptStatus.IN_PROGRESS, startedAt, deadlineAt, soalSeed },
-    }),
-    prisma.testSession.update({
+    });
+    await tx.testSession.update({
       where: { id: attempt.testSessionId },
       data: { status: SessionStatus.IN_PROGRESS },
-    }),
-  ]);
-
-  // startedAt sesi hanya di-set sekali, pada attempt pertama.
-  await prisma.testSession.updateMany({
-    where: { id: attempt.testSessionId, startedAt: null },
-    data: { startedAt },
-  });
-
-  return updated;
+    });
+    const pertama = await tx.testSession.updateMany({
+      where: { id: attempt.testSessionId, startedAt: null },
+      data: { startedAt },
+    });
+    if (pertama.count === 1) {
+      await riwayat.catat({
+        keadaan: 'mulai',
+        olehId: null,
+        terjadiPada: startedAt,
+        testSessionId: attempt.testSessionId,
+      });
+    }
+    return updated;
+  }, TRANSAKSI_RIWAYAT);
 }
 
 export type TimeState = {
@@ -260,6 +271,8 @@ export async function closeAttempt(attemptId: string, reason: 'MANUAL' | 'TIMEOU
    * menimpa status dan jam kirim yang pertama dan menghitung skornya dua kali.
    */
   const ditutup = await prisma.$transaction(async (tx) => {
+    // Riwayat tahap (M2a): sesi selesai = baris `selesai`, satu transaksi.
+    const riwayat = await bukaRiwayat(tx, { sessionId: attempt.testSessionId });
     const tulis = await tx.testAttempt.updateMany({
       where: {
         id: attemptId,
@@ -293,13 +306,15 @@ export async function closeAttempt(attemptId: string, reason: 'MANUAL' | 'TIMEOU
       },
     });
     if (remaining === 0) {
+      const selesai = new Date();
       await tx.testSession.update({
         where: { id: attempt.testSessionId },
-        data: { status: SessionStatus.COMPLETED, completedAt: new Date() },
+        data: { status: SessionStatus.COMPLETED, completedAt: selesai },
       });
+      await riwayat.catat({ keadaan: 'selesai', olehId: null, terjadiPada: selesai, testSessionId: attempt.testSessionId });
     }
     return true;
-  });
+  }, TRANSAKSI_RIWAYAT);
 
   /**
    * Hitung skor sekarang juga — SETELAH transaksi di atas commit.
