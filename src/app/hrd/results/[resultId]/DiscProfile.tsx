@@ -1,7 +1,15 @@
-import { BRAND, PUTIH, TINTA, ZINC } from '@/lib/warna';
+import { PUTIH, TINTA, ZINC } from '@/lib/warna';
 /**
  * Hasil DISC: tiga grafik profil bersebelahan, mengikuti bentuk lembar kerja HRD
  * (GRAPH 1 MOST / GRAPH 2 LEAST / GRAPH 3 CHANGE) beserta rujukan kepribadiannya.
+ *
+ * Mockup `Hasil-DISC` (23 Oktober 2026, M3): grafik lebih pendek, label D/I/S/C
+ * di sumbu bawah, NILAI tertulis di setiap titik, dan kartu profil berdiri
+ * sendiri tepat di bawah grafiknya. Kalimat profil (kepribadian, ciri, profesi)
+ * dari tafsir, apa adanya.
+ *
+ * Garisnya NETRAL, bukan hijau (aturan F): skor DISC tidak punya baik/buruk.
+ * Mockup memakai hijau; yang menang aturan warnanya.
  *
  * Server component murni — SVG dirender di server, tidak ada JavaScript yang
  * dikirim ke browser untuk menggambar grafik ini.
@@ -29,9 +37,9 @@ const PANEL: Record<string, { title: string; self: string }> = {
 };
 
 // --- Geometri grafik. Skala Y dikunci -8..+8 supaya ketiga panel sebanding. ---
-const W = 220;
-const H = 250;
-const PAD = { top: 12, right: 10, bottom: 24, left: 32 };
+const W = 330;
+const H = 232;
+const PAD = { top: 10, right: 30, bottom: 32, left: 44 };
 const PLOT = {
   x0: PAD.left,
   x1: W - PAD.right,
@@ -39,22 +47,27 @@ const PLOT = {
   y1: H - PAD.bottom,
 };
 const MAX = 8;
-const TICKS = [8, 6, 4, 2, 0, -2, -4, -6, -8];
+const TICKS = [8, 4, 0, -4, -8];
 
-/** Warna garis: hijau utama Infarm, kontras 4,8:1 terhadap permukaan kartu putih. */
-const SERIES = BRAND[600];
+const SERIES = ZINC[700];
 const GRID = ZINC[200];
-const AXIS = ZINC[300];
 const ZERO = TINTA.utama;
 const MUTED = ZINC[500];
 
 const yFor = (value: number) =>
   PLOT.y0 + ((MAX - value) / (MAX * 2)) * (PLOT.y1 - PLOT.y0);
 
-const xFor = (index: number) =>
-  PLOT.x0 + (index / (DIMENSIONS.length - 1)) * (PLOT.x1 - PLOT.x0);
+/** Titik D/I/S/C diberi jarak dari tepi, supaya label nilainya tidak terpotong. */
+const xFor = (index: number) => {
+  const sisi = (PLOT.x1 - PLOT.x0) / (DIMENSIONS.length * 2);
+  return PLOT.x0 + sisi + (index / (DIMENSIONS.length - 1)) * (PLOT.x1 - PLOT.x0 - sisi * 2);
+};
 
-const tickLabel = (v: number) => `${v.toLocaleString('id-ID')},0`;
+/** "−0,7" — koma desimal dan tanda minus sungguhan, satu angka di belakang koma. */
+const tulisNilai = (v: number) =>
+  v.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).replace('-', '−');
+
+const tickLabel = (v: number) => v.toLocaleString('id-ID').replace('-', '−');
 
 /**
  * `tanpaProfil` = kalimat pengganti "—" untuk Line yang tidak cocok rumus mana
@@ -68,16 +81,19 @@ export function DiscProfileCards({ profiles, tanpaProfil }: { profiles: LineProf
       {profiles.map((p) => {
         const panel = PANEL[p.line] ?? { title: `LINE ${p.line}`, self: p.self };
         return (
-          <article key={p.line} className="rounded-xl border border-zinc-100 bg-white shadow-kartu p-4">
-            <header className="text-center">
-              <h3 className="text-isi font-semibold text-tinta">{panel.title}</h3>
-              <p className="text-isi text-zinc-600">{panel.self}</p>
-            </header>
+          // Satu kolom per Line: kartu grafik, lalu kartu profil TEPAT di
+          // bawahnya — bukan satu kartu besar.
+          <div key={p.line} className="flex flex-col gap-3">
+            <article className="rounded-xl border border-zinc-100 bg-white px-4 py-3.5 shadow-kartu">
+              <header className="text-center">
+                <h3 className="text-isi font-semibold text-tinta">{panel.title}</h3>
+                <p className="text-meta text-tinta-redup">{panel.self}</p>
+              </header>
+              <ProfileChart scores={p.scores} label={`${panel.title} — ${panel.self}`} />
+            </article>
 
-            <ProfileChart scores={p.scores} label={`${panel.title} — ${panel.self}`} />
-
-            <div className="mt-3 border-t border-zinc-100 pt-3">
-              <p className="text-label font-semibold uppercase tracking-kolom text-tinta-redup">
+            <article className="flex-1 rounded-xl border border-zinc-100 bg-white p-4 shadow-kartu">
+              <p className="text-label font-semibold uppercase tracking-label text-soil">
                 {p.profileNumber !== null ? (
                   <>
                     No Profil {p.profileNumber}
@@ -88,13 +104,13 @@ export function DiscProfileCards({ profiles, tanpaProfil }: { profiles: LineProf
                 )}
               </p>
               {p.profileNumber === null && tanpaProfil ? (
-                <p className="text-isi text-tinta">{tanpaProfil}</p>
+                <p className="mt-1 text-isi text-tinta">{tanpaProfil}</p>
               ) : (
-                <p className="text-dasar font-semibold">{p.personality ?? '—'}</p>
+                <p className="mt-1 text-dasar font-bold text-tinta">{p.personality ?? '—'}</p>
               )}
 
               {p.details.length > 0 && (
-                <ul className="mt-2 space-y-1 text-isi text-zinc-700">
+                <ul className="mt-2 space-y-1 text-isi leading-relaxed text-zinc-700">
                   {p.details.map((d, i) => (
                     <li key={i} className="flex gap-2">
                       <span className="text-zinc-400">•</span>
@@ -105,15 +121,18 @@ export function DiscProfileCards({ profiles, tanpaProfil }: { profiles: LineProf
               )}
 
               {p.professions && (
-                <details className="mt-3">
-                  <summary className="cursor-pointer text-meta font-medium text-tinta-redup">
+                <details className="group mt-3">
+                  <summary className="flex cursor-pointer list-none items-center gap-2 text-meta font-medium text-zinc-600 hover:text-tinta">
+                    <span aria-hidden className="text-zinc-400 transition group-open:rotate-90">
+                      ▶
+                    </span>
                     Profesi yang sesuai
                   </summary>
                   <p className="mt-1 text-meta leading-relaxed text-zinc-600">{p.professions}</p>
                 </details>
               )}
-            </div>
-          </article>
+            </article>
+          </div>
         );
       })}
     </div>
@@ -149,10 +168,23 @@ function ProfileChart({
     .map((p) => `${p.dim} ${p.original === null ? 'tidak tersedia' : p.original.toLocaleString('id-ID')}`)
     .join(', ');
 
+  /**
+   * Label nilai di atas titik, kecuali titiknya di dekat batas atas (atau
+   * tetangganya lebih tinggi) — di situ labelnya ditaruh di bawah supaya tidak
+   * menabrak garis.
+   */
+  const labelDiBawah = (i: number) => {
+    const v = points[i].value ?? 0;
+    if (v >= MAX - 1) return true;
+    const kiri = points[i - 1]?.value ?? null;
+    const kanan = points[i + 1]?.value ?? null;
+    return (kiri !== null && kiri > v) && (kanan === null || kanan > v);
+  };
+
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
-      className="mt-3 h-auto w-full"
+      className="mt-1 h-auto w-full"
       role="img"
       aria-label={`${label}. ${description}.`}
     >
@@ -165,7 +197,7 @@ function ProfileChart({
           y1={yFor(t)}
           y2={yFor(t)}
           stroke={t === 0 ? ZERO : GRID}
-          strokeWidth={t === 0 ? 1 : 0.75}
+          strokeWidth={t === 0 ? 1.2 : 1}
         />
       ))}
 
@@ -173,26 +205,15 @@ function ProfileChart({
       {TICKS.map((t) => (
         <text
           key={`tick-${t}`}
-          x={PLOT.x0 - 6}
-          y={yFor(t) + 3}
+          x={PLOT.x0 - 8}
+          y={yFor(t) + 4}
           textAnchor="end"
-          fontSize="9"
-          fill={MUTED}
+          fontSize="11"
+          fill={TINTA.redup}
         >
           {tickLabel(t)}
         </text>
       ))}
-
-      {/* bingkai area plot */}
-      <rect
-        x={PLOT.x0}
-        y={PLOT.y0}
-        width={PLOT.x1 - PLOT.x0}
-        height={PLOT.y1 - PLOT.y0}
-        fill="none"
-        stroke={AXIS}
-        strokeWidth="1"
-      />
 
       {/* garis profil */}
       {segments.map(([a, b]) => (
@@ -203,7 +224,7 @@ function ProfileChart({
           x2={b.x}
           y2={yFor(b.value!)}
           stroke={SERIES}
-          strokeWidth="2"
+          strokeWidth="2.5"
           strokeLinecap="round"
         />
       ))}
@@ -215,13 +236,30 @@ function ProfileChart({
             key={`dot-${p.dim}`}
             cx={p.x}
             cy={yFor(p.value)}
-            r="4"
+            r="4.5"
             fill={SERIES}
             stroke={PUTIH}
             strokeWidth="1.5"
           >
             <title>{`${p.dim}: ${p.original?.toLocaleString('id-ID')}`}</title>
           </circle>
+        ),
+      )}
+
+      {/* nilai di setiap titik (M3) — angka dari summary apa adanya */}
+      {points.map((p, i) =>
+        p.value === null || p.original === null ? null : (
+          <text
+            key={`val-${p.dim}`}
+            x={p.x}
+            y={labelDiBawah(i) ? yFor(p.value) + 17 : yFor(p.value) - 9}
+            textAnchor="middle"
+            fontSize="11"
+            className="font-mono"
+            fill={TINTA.utama}
+          >
+            {tulisNilai(p.original)}
+          </text>
         ),
       )}
 
@@ -233,7 +271,7 @@ function ProfileChart({
             x={p.x}
             y={yFor(0) - 6}
             textAnchor="middle"
-            fontSize="9"
+            fontSize="10"
             fill={MUTED}
           >
             n/a
@@ -246,11 +284,11 @@ function ProfileChart({
         <text
           key={`x-${p.dim}`}
           x={p.x}
-          y={PLOT.y1 + 15}
+          y={H - 8}
           textAnchor="middle"
-          fontSize="11"
+          fontSize="13"
           fontWeight="600"
-          fill={MUTED}
+          fill={ZINC[700]}
         >
           {p.dim}
         </text>
