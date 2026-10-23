@@ -141,6 +141,29 @@ kode (lihat "Rencana mundur") — ia untuk kejadian yang tidak terduga.
       CFIT --alasan "uji penjaga"`) — **harap: ditolak, exit 2**, tidak ada
       versi baru.
 
+### Bandingkan dengan tampilan 06149ca — beda yang WAJAR, sisanya harus sama
+
+Produksi sebelum malam ini = `06149ca`. Selain fitur tafsir, yang ikut terbit
+hanya `4a8fd36` — satu kalimat di `src/lib/scoring/disc.ts`, dan tidak ada yang
+lain (`git diff 06149ca 4a8fd36 --stat` = 1 berkas).
+
+| Beda | Di layar mana | Kena hasil yang mana |
+|---|---|---|
+| **4a8fd36** — peringatan DISC profil datar berbunyi *"Tidak ada dimensi yang lebih sering dipilih sebagai 'Paling' daripada 'Kurang' — kode dominan diambil dari skor Line 3 tertinggi saja. …"*, menggantikan *"Tidak ada dimensi di atas titik netral pada Graph III — …"* | halaman hasil HRD, Tinjau hasil, cetak hasil sesi. **Tidak** di `/u` (halaman user tidak menampilkan peringatan) | hanya hasil DISC yang **dihitung atau dihitung ulang sesudah terbit** DAN profilnya datar (tidak satu pun selisih Paling − Kurang > 0). Kalimat tersimpan di `test_results.warnings` saat dihitung, jadi hasil lama dan salinan beku `/u` tetap kalimat lama |
+| tafsir — baris versi menyebut `· tafsir versi N` | halaman hasil HRD | hanya hasil yang **dihitung sesudah terbit** (kolom versinya terisi). Hasil lama tidak menyebutnya — identik baris per baris dengan kode lama (`04-hasil-lama.spec.ts`) |
+| tafsir — tombol **Norma & tafsir** (juga di baris Belbin), halaman Norma & tafsir 4 bagian, butir Kelengkapan "tafsir ≠ berkas repo" | Psikotes → Tes | — |
+
+Data produksi 23 Okt (dibaca langsung, read-only): hasil DISC hanya satu
+(kandidat sungguhan, 23 Okt) dan **tidak memuat kalimat lama maupun baru** —
+jadi 4a8fd36 tidak mengubah tampilan satu pun hasil yang sudah ada. Hasil
+"Uji - Audit Psikotes" di produksi berisi CFIT, Kraepelin kotak, dan PAPI —
+**tanpa DISC** — jadi tidak terlihat beda karenanya.
+
+- [ ] Buka halaman hasil HRD dan Tinjau hasil "Uji - Audit Psikotes" (PAPI,
+      Kraepelin, CFIT) dan satu kandidat lama lain: **sama persis** dengan
+      kemarin. Beda apa pun di luar tabel di atas → laporkan, pertimbangkan
+      mundur.
+
 ## Rencana mundur
 
 ### Kapan
