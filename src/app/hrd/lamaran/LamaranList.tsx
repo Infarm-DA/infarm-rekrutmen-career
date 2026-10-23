@@ -4252,7 +4252,7 @@ export default function LamaranList({
         <Modal
           tutup={() => setHasilFor(null)}
           label="Hasil psikotes"
-          lebar
+          lebar="hasil"
           tinggiTetap={Boolean(hasilSesi) && !hasilError}
         >
           {hasilError ? (

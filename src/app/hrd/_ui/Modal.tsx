@@ -86,8 +86,12 @@ export default function Modal({
    * DISC bersebelahan, kurva Kraepelin. Pada lebar biasa grafik itu terjepit
    * jadi lajur sempit, dan yang hilang justru bentuk sebarannya: itulah satu-
    * satunya hal yang dibaca orang dari sebuah grafik.
+   *
+   * `'hasil'` = 1320px, lebar rancangan mockup `docs/mockup/hasil-psikotes/`
+   * (permintaan HRD 23 Oktober 2026) — hanya jendela Tinjau hasil psikotes,
+   * yang memuat tabel Jawaban dan kisi Kraepelin berdampingan dengan panel soal.
    */
-  lebar?: boolean;
+  lebar?: boolean | 'hasil';
   /**
    * Selama `true`, Esc dan klik di luar kartu TIDAK menutup (H7b, 21 Oktober
    * 2026 — temuan S5). Dipakai selama pengiriman berurutan berjalan: jendela
@@ -150,7 +154,7 @@ export default function Modal({
         // isiannya hilang.
         onClick={(e) => e.stopPropagation()}
         className={`w-full overflow-hidden rounded-2xl bg-white shadow-xl ${
-          lebar ? 'max-w-6xl' : 'max-w-3xl'
+          lebar === 'hasil' ? 'max-w-[1320px]' : lebar ? 'max-w-6xl' : 'max-w-3xl'
         } ${
           tinggiTetap ? 'flex max-h-[calc(100vh-2rem)] flex-col sm:max-h-[calc(100vh-4rem)]' : ''
         }`}

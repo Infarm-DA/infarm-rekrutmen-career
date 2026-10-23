@@ -6044,6 +6044,10 @@ Tinjau hasil (bawaan Ringkasan, kembali ke sana tiap ganti tab), dan bagian
 halaman hasil ("Jawaban tiap soal / kontribusi tiap blok" dan "Jawaban asli
 kandidat", termasuk salinan aturan benar/salah CFIT) DIBUANG.
 
+Jendela Tinjau hasil selebar **1320px** (`Modal lebar="hasil"`, lebar rancangan
+mockup — permintaan HRD 23 Oktober 2026), tetap rata tengah. Jendela lain yang
+memakai `lebar` (Input lamaran) tetap `max-w-6xl`.
+
 **Status hitung ulang** — baris di bilah yang sama, dibaca saat tab tes dibuka:
 
 | Bunyi | Artinya |
