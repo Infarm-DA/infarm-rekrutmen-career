@@ -50,13 +50,23 @@ type Baris = {
   kunci: string;
 };
 
-/** Data uji/percobaan — dipisah di laporan, TETAP ikut diisi kalau --tulis. */
+/**
+ * Data uji/percobaan — dipisah di laporan, TETAP ikut diisi kalau --tulis.
+ *
+ * Nama kosong / "Tanpa nama" SENDIRIAN tidak pernah menggolongkan lamaran
+ * sebagai uji: banyak pelamar sungguhan masuk tanpa nama pengirim di emailnya.
+ */
 function dataUji(a: { nama: string | null; email: string; lowongan: string | null }): boolean {
   const nama = (a.nama ?? '').trim();
+  const email = a.email.trim().toLowerCase();
   return (
     /^(uji|contoh)\b/i.test(nama) ||
     /fiqih\s*trial/i.test(nama) ||
-    /@contoh\.test$/i.test(a.email) ||
+    /@contoh\.test$/.test(email) ||
+    // Akun tim (keputusan user 23 Oktober 2026): alamat percobaan data analyst
+    // dan seluruh alamat internal Infarm.
+    email === 'infarmdataanalyst@gmail.com' ||
+    /@infarm\.(co\.)?id$/.test(email) ||
     /posisi untuk trial/i.test(a.lowongan ?? '')
   );
 }
@@ -320,6 +330,14 @@ async function main() {
       console.log(`    ${s.tahap.padEnd(10)} ${s.bagian.padEnd(48)} ${String(n).padStart(5)}${terbalik ? `  (+${terbalik} terbalik, dilaporkan)` : ''}`);
     }
   }
+  // Daftar yang tergolong uji/percobaan — untuk diperiksa orang: tidak boleh
+  // ada pelamar sungguhan di sini.
+  const daftarUji = kelompok(true);
+  console.log(`\nTergolong uji/percobaan: ${daftarUji.length} lamaran${daftarUji.length > 30 ? ' (30 pertama)' : ''}`);
+  for (const a of daftarUji.slice(0, 30)) {
+    console.log(`  ${(a.nama ?? '(tanpa nama)').slice(0, 40).padEnd(40)}  ${a.email.padEnd(38)}  ${a.lowongan ?? '(belum dipetakan)'}`);
+  }
+
   if (Object.keys(dilewati).length) {
     console.log('\nTidak dijadikan baris (sengaja):');
     for (const [k, n] of Object.entries(dilewati)) console.log(`  ${n}× ${k}`);
