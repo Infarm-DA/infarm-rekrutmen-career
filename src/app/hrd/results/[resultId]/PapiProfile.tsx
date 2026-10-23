@@ -1,11 +1,27 @@
-import { BRAND, PUTIH, ZINC } from '@/lib/warna';
+import { PUTIH, ZINC } from '@/lib/warna';
 /**
- * Hasil PAPI Kostick: radar dua puluh faktor, lalu kartu per kelompok berisi
- * skor dan deskripsi hasil tiap faktor. Server component murni — SVG dirender
- * di server.
+ * Hasil PAPI Kostick (mockup `Hasil-PAPI`, 23 Oktober 2026 — M3).
  *
- * PAPI tidak memakai kategori Rendah/Sedang/Tinggi (11 Agustus 2026), jadi
- * warna tidak menyampaikan tingkatan apa pun — lihat `fillFor()`.
+ * Tiga lapis, dari yang dipindai ke yang dibaca:
+ *
+ *  1. **Tabel dua puluh faktor per area** — kode, nama, bilah, skor. Radarnya
+ *     tetap ada tapi dilipat ("Tampilkan radar"): yang dicari orang hampir
+ *     selalu skor satu faktor, dan radar dua puluh sumbu tidak menjawabnya.
+ *  2. **Rincian per area** — area pertama terbuka, sisanya terlipat; di dalam
+ *     area, faktor PERTAMA (urutan data) terbuka.
+ *  3. **"Kalau skornya rendah" / "Kalau skornya tinggi"** — KEDUANYA terlipat,
+ *     tanpa lencana "berlaku untuk skor ini". PAPI tidak punya batas rendah/
+ *     tinggi (keputusan HRD 11 Agustus 2026, `papi-norms.csv`), jadi memilih
+ *     mana yang "berlaku" sama dengan mengarang batasnya. Keputusan HRD
+ *     23 Oktober 2026.
+ *
+ * Area dan nama faktor DIBACA dari `summary.groups`/`factors` (tafsir berversi),
+ * bukan dari mockup — nama area mockup ("Gaya kerja", "Ketaatan", …) cuma
+ * contoh. Semua kalimat tafsir ditampilkan apa adanya; yang dilipat tetap ada
+ * di DOM (`<details>`), jadi ikut tercetak dan ikut terbaca uji.
+ *
+ * Bilah ABU-ABU (aturan F): PAPI tidak punya skor baik/buruk. Hijau berarti
+ * merek dan tombol utama, bukan penilaian.
  *
  * `category`, `categoryLabel`, dan `deskripsiSumber: 'arti-skor'` tetap ada di
  * tipe karena `summary` hasil lama masih memuatnya; engine sekarang tidak
@@ -40,23 +56,67 @@ const CENTER = SIZE / 2;
 const RADIUS = 130;
 const LABEL_GAP = 22;
 
-const SERIES = BRAND[600];
-const SERIES_MID = BRAND[400];
-const SERIES_LIGHT = BRAND[300];
+// Netral, bukan hijau: PAPI tidak punya skor baik/buruk (aturan F, M3).
+const SERIES = ZINC[600];
 const GRID = ZINC[200];
 const AXIS = ZINC[300];
 const MUTED = ZINC[500];
 
+const KELAS_LABEL = 'text-label font-semibold uppercase tracking-label text-soil';
+
+type Area = { name: string; description: string | null; members: PapiFactor[] };
+
 /**
- * Satu warna untuk semua batang.
- *
- * Dulu kepekatannya mengikuti kategori Rendah/Sedang/Tinggi. PAPI tidak lagi
- * memakai kategori itu, dan mewarnai berdasarkan skor akan membuat pembaca
- * menyimpulkan ada tingkatan yang sebenarnya tidak ada. Besarnya skor sudah
- * terbaca dari panjang batangnya, dan angkanya selalu tertulis di sebelahnya.
+ * Area dari `summary.groups`, urut seperti datanya. Faktor yang tidak masuk
+ * area mana pun (hasil lama tanpa `groups`, atau kelompok yang terhapus) tidak
+ * dihilangkan: ia dikumpulkan di "Faktor lain" — sebutan layar, bukan nama area.
  */
-function fillFor() {
-  return SERIES;
+function susunArea(factors: PapiFactor[], groups: PapiGroup[]): Area[] {
+  const byCode = new Map(factors.map((f) => [f.dimension, f]));
+  const terpakai = new Set<string>();
+  const area: Area[] = [];
+  for (const g of groups) {
+    const members = g.factors
+      .map((c) => byCode.get(c))
+      .filter((f): f is PapiFactor => f !== undefined && !terpakai.has(f.dimension));
+    if (members.length === 0) continue;
+    members.forEach((f) => terpakai.add(f.dimension));
+    area.push({ name: g.name, description: g.description, members });
+  }
+  const sisa = factors.filter((f) => !terpakai.has(f.dimension));
+  if (sisa.length > 0) {
+    area.push({ name: area.length === 0 ? 'Faktor' : 'Faktor lain', description: null, members: sisa });
+  }
+  return area;
+}
+
+function persen(f: PapiFactor): number {
+  return f.maksimal > 0 ? Math.min(100, Math.max(0, (f.score / f.maksimal) * 100)) : 0;
+}
+
+function Bilah({ f }: { f: PapiFactor }) {
+  return (
+    <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-100" aria-hidden>
+      <div className="h-full rounded-full bg-zinc-500" style={{ width: `${persen(f)}%` }} />
+    </div>
+  );
+}
+
+function Kode({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="inline-block rounded bg-zinc-100 px-1.5 py-px font-mono text-meta text-zinc-600">
+      {children}
+    </span>
+  );
+}
+
+/** Panah lipatan — satu bentuk untuk semua `<details>` di kartu ini. */
+function Panah({ grup }: { grup: 'group-open:rotate-90' | 'group-open/f:rotate-90' | 'group-open/m:rotate-90' }) {
+  return (
+    <span aria-hidden className={`text-meta text-zinc-400 transition ${grup}`}>
+      ▶
+    </span>
+  );
 }
 
 export function PapiProfile({
@@ -64,166 +124,186 @@ export function PapiProfile({
   groups,
   soalDijawab,
   soalTotal,
+  semuaTerbuka = false,
 }: {
   factors: PapiFactor[];
   groups: PapiGroup[];
   soalDijawab: number;
   soalTotal: number;
+  /**
+   * Halaman user (`/u`): semua area & faktor terbuka — user membaca hasilnya
+   * dari atas ke bawah, bukan mencari satu faktor. Rendah/tinggi tetap
+   * terlipat (batasnya tidak ada, sama seperti di layar HRD).
+   */
+  semuaTerbuka?: boolean;
 }) {
-  const byCode = new Map(factors.map((f) => [f.dimension, f]));
   const maksimal = factors[0]?.maksimal ?? 9;
+  const area = susunArea(factors, groups);
+  const tengah = Math.ceil(area.length / 2);
+  const kolom = [area.slice(0, tengah), area.slice(tengah)];
 
   return (
     <div className="space-y-4">
       {/**
-       * Radar berdiri SENDIRI di tengah atas (2 September 2026, keputusan HRD).
-       *
-       * Kartu "Lima faktor tertinggi" & "Lima faktor terendah" di sebelahnya
-       * dibuang. Keduanya tidak menambah satu keterangan pun — kedua puluh
-       * faktornya sudah tergambar di radar dan tertulis lengkap beserta skornya
-       * di bawah — sementara keberadaannya di sebelah radar menyiratkan
-       * peringkat yang tidak dimaksudkan tes ini.
-       *
-       * Itu bukan sekadar soal ruang: **skor PAPI ipsatif**, bermakna relatif
-       * antar faktor pada satu orang. "Lima tertinggi" mudah dibaca sebagai
-       * kekuatan dan "lima terendah" sebagai kelemahan, padahal keduanya cuma
-       * urutan di dalam diri orang itu sendiri — dan pada skala 0–9 selisih satu
-       * angka bisa memindahkan satu faktor dari daftar yang satu ke yang lain.
+       * Kartu "Lima faktor tertinggi" & "Lima faktor terendah" TETAP dibuang
+       * (2 September 2026, keputusan HRD): skor PAPI ipsatif, dan daftar
+       * tertinggi/terendah menyiratkan kekuatan/kelemahan yang tidak dimaksudkan
+       * tes ini. Tabel di bawah urut AREA, bukan skor.
        */}
-      <section className="mx-auto w-fit rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
-        <h3 className="mb-1 text-isi font-semibold">Profil dua puluh faktor</h3>
-        <p className="mb-2 text-meta text-tinta-redup">
+      <section className="rounded-xl border border-zinc-100 bg-white p-5 shadow-kartu">
+        <h3 className="text-[15px] font-semibold text-tinta">Profil dua puluh faktor</h3>
+        <p className="mt-0.5 text-meta text-tinta-redup">
           {soalDijawab} dari {soalTotal} soal dijawab · skala 0–{maksimal}
           {soalDijawab !== soalTotal && ' — belum lengkap, periksa peringatan di atas'}
+          {' · bilah abu-abu karena PAPI tidak punya skor baik/buruk'}
         </p>
-        <RadarChart factors={factors} maksimal={maksimal} />
-      </section>
 
-      {groups.map((group) => {
-        const members = group.factors.map((c) => byCode.get(c)).filter(Boolean) as PapiFactor[];
-        if (members.length === 0) return null;
-
-        return (
-          <section key={group.name} className="rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
-            <h3 className="text-label font-semibold uppercase tracking-label text-soil">
-              {group.name}
-            </h3>
-            {group.description && (
-              <p className="mt-1 text-isi leading-relaxed text-zinc-600">{group.description}</p>
-            )}
-
-            <div className="mt-4 space-y-4">
-              {members.map((f) => (
-                <FactorCard key={f.dimension} factor={f} />
+        <div className="mt-3 grid gap-x-10 lg:grid-cols-2">
+          {kolom.map((daftar, k) => (
+            <div key={k}>
+              {daftar.map((a) => (
+                <div
+                  key={a.name}
+                  className="grid gap-x-3 border-t border-zinc-100 py-2.5 sm:grid-cols-[150px_minmax(0,1fr)]"
+                >
+                  <p className="pt-1.5 text-isi font-semibold text-tinta">{a.name}</p>
+                  <div>
+                    {a.members.map((f) => (
+                      <div
+                        key={f.dimension}
+                        className="grid grid-cols-[28px_minmax(0,1fr)_minmax(60px,1.3fr)_32px] items-center gap-3 py-1.5 text-isi"
+                      >
+                        <Kode>{f.dimension}</Kode>
+                        <span className="text-zinc-700">{f.name}</span>
+                        <Bilah f={f} />
+                        <span className="text-right font-semibold tabular-nums text-tinta">{f.score}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
-          </section>
-        );
-      })}
+          ))}
+        </div>
+
+        <details className="group mt-2" open={semuaTerbuka || undefined}>
+          <summary className="flex cursor-pointer list-none items-center gap-2 text-isi font-medium text-zinc-600 hover:text-tinta">
+            <Panah grup="group-open:rotate-90" />
+            Tampilkan radar
+          </summary>
+          <div className="mt-2 flex justify-center">
+            <RadarChart factors={factors} maksimal={maksimal} />
+          </div>
+        </details>
+      </section>
+
+      {area.map((a, i) => (
+        <details
+          key={a.name}
+          className="group rounded-xl border border-zinc-100 bg-white shadow-kartu"
+          open={semuaTerbuka || i === 0 || undefined}
+        >
+          <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-3.5">
+            <Panah grup="group-open:rotate-90" />
+            <span className={`flex-auto ${KELAS_LABEL}`}>{a.name}</span>
+            <span className="text-meta text-tinta-redup">{a.members.map((f) => f.dimension).join(' · ')}</span>
+          </summary>
+          <div className="space-y-2 border-t border-zinc-100 px-5 pb-4 pt-3">
+            {a.description && (
+              <p className="max-w-[110ch] text-isi leading-relaxed text-zinc-700">{a.description}</p>
+            )}
+            <div>
+              {a.members.map((f, j) => (
+                <FactorCard key={f.dimension} factor={f} terbuka={semuaTerbuka || j === 0} />
+              ))}
+            </div>
+          </div>
+        </details>
+      ))}
     </div>
   );
 }
 
-function FactorCard({ factor: f }: { factor: PapiFactor }) {
-  const share = f.maksimal > 0 ? (f.score / f.maksimal) * 100 : 0;
-
+function FactorCard({ factor: f, terbuka }: { factor: PapiFactor; terbuka: boolean }) {
   return (
-    <article className="border-t border-zinc-100 pt-4 first:border-0 first:pt-0">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h4 className="text-[15px] font-semibold">
-          {f.name} <span className="font-mono text-meta font-normal text-zinc-400">{f.dimension}</span>
-        </h4>
-        <p className="shrink-0 text-isi tabular-nums text-zinc-600">
-          Skor {f.score} dari {f.maksimal}
+    <details className="group/f border-t border-zinc-100 first:border-0" open={terbuka || undefined}>
+      <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-3 gap-y-1 py-3">
+        <span className="flex items-center gap-2">
+          <Panah grup="group-open/f:rotate-90" />
+          <span className="text-[15px] font-semibold text-tinta">{f.name}</span>
+          <Kode>{f.dimension}</Kode>
+        </span>
+        <span className="shrink-0 text-isi tabular-nums text-zinc-600">
+          Skor <strong className="text-tinta">{f.score}</strong> dari {f.maksimal}
           {f.categoryLabel && (
             <span className="ml-2 rounded-full bg-zinc-100 px-2 py-0.5 text-label font-semibold text-zinc-700">
               {f.categoryLabel}
             </span>
           )}
-        </p>
+        </span>
+      </summary>
+
+      <div className="space-y-3 pb-4">
+        <Bilah f={f} />
+
+        {f.keterangan && <p className="text-isi leading-relaxed text-zinc-700">{f.keterangan}</p>}
+
+        {f.deskripsi.length > 0 && (
+          <div>
+            <p className={KELAS_LABEL}>Deskripsi hasil</p>
+            <ul className="mt-1 space-y-1 text-isi text-tinta">
+              {f.deskripsi.map((d, i) => (
+                <li key={i} className="flex gap-2">
+                  <span className="text-zinc-300">•</span>
+                  <span>{d}</span>
+                </li>
+              ))}
+            </ul>
+            {f.deskripsiSumber === 'arti-skor' && (
+              <p className="mt-1 text-meta text-amber-700">
+                Teks di atas diambil dari “arti skor {f.category === 'HIGH' ? 'tinggi' : 'rendah'}”
+                karena deskripsi untuk rentang skor ini belum diisi di tabel norma.
+              </p>
+            )}
+          </div>
+        )}
+
+        {/**
+         * Arti skor rendah & tinggi: KEDUANYA terlipat (keputusan HRD 23 Oktober
+         * 2026, M3) — tidak ada batas yang bisa memilih salah satunya, jadi
+         * tidak ada yang ditandai "berlaku". Isinya tidak berubah, hanya dilipat.
+         */}
+        <div className="space-y-2">
+          <Meaning title="Kalau skornya rendah" items={f.artiSkorRendah} />
+          <Meaning title="Kalau skornya tinggi" items={f.artiSkorTinggi} />
+        </div>
       </div>
-
-      <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-zinc-100">
-        <div
-          className="h-full rounded-full"
-          style={{ width: `${share}%`, backgroundColor: fillFor() }}
-        />
-      </div>
-
-      {f.keterangan && <p className="mt-2 text-isi leading-relaxed text-zinc-600">{f.keterangan}</p>}
-
-      {f.deskripsi.length > 0 && (
-        <>
-          <p className="mt-3 text-label font-semibold uppercase tracking-label text-soil">
-            Deskripsi hasil
-          </p>
-          <ul className="mt-1 space-y-1 text-isi text-tinta">
-            {f.deskripsi.map((d, i) => (
-              <li key={i} className="flex gap-2">
-                <span className="text-zinc-300">•</span>
-                <span>{d}</span>
-              </li>
-            ))}
-          </ul>
-          {f.deskripsiSumber === 'arti-skor' && (
-            <p className="mt-1 text-meta text-amber-700">
-              Teks di atas diambil dari “arti skor {f.category === 'HIGH' ? 'tinggi' : 'rendah'}”
-              karena deskripsi untuk rentang skor ini belum diisi di tabel norma.
-            </p>
-          )}
-        </>
-      )}
-
-      {/**
-       * Peringatan "deskripsi untuk rentang skor ini belum ada di tabel norma"
-       * DIBUANG (2 September 2026, keputusan HRD).
-       *
-       * Ia benar secara teknis tapi tidak menuntut tindakan siapa pun: kolom
-       * deskripsi per rentang skor memang tidak dipakai Infarm — yang dibaca
-       * arti skor rendah & tinggi di bawah, dan itu selalu ada. Peringatan yang
-       * muncul pada keadaan yang memang biasa membuat orang berhenti membaca
-       * peringatan, dan yang ikut berhenti dibaca adalah yang benar-benar
-       * menuntut tindakan.
-       *
-       * Yang TIDAK ikut dibuang: catatan `deskripsiSumber === 'arti-skor'` di
-       * atas. Di sana ada teks yang benar-benar ditampilkan, dan pembacanya
-       * berhak tahu teks itu bukan berasal dari rentang skornya sendiri.
-       */}
-
-      {/**
-       * Arti skor rendah & tinggi TERBUKA TERUS, tidak lagi di balik `<details>`.
-       *
-       * Inilah satu-satunya keterangan yang benar-benar dibaca HRD pada tiap
-       * faktor — kolom deskripsi per rentang skor tidak dipakai. Menaruhnya di
-       * balik tombol berarti dua puluh kali menekan untuk membaca satu hasil,
-       * dan keterangan yang harus ditekan dulu adalah keterangan yang tidak
-       * dibaca siapa pun.
-       */}
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <Meaning title="Kalau skornya rendah" items={f.artiSkorRendah} />
-        <Meaning title="Kalau skornya tinggi" items={f.artiSkorTinggi} />
-      </div>
-    </article>
+    </details>
   );
 }
 
 function Meaning({ title, items }: { title: string; items: string[] }) {
   return (
-    <div className="rounded-lg bg-zinc-50 p-3">
-      <p className="text-label font-semibold uppercase tracking-label text-soil">{title}</p>
-      {items.length === 0 ? (
-        <p className="mt-1 text-meta text-tinta-redup">Belum diisi.</p>
-      ) : (
-        <ul className="mt-1 space-y-1 text-isi text-zinc-700">
-          {items.map((s, i) => (
-            <li key={i} className="flex gap-2">
-              <span className="text-zinc-300">•</span>
-              <span>{s}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <details className="group/m rounded-lg border border-zinc-200 bg-zinc-50">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-3.5 py-2.5">
+        <Panah grup="group-open/m:rotate-90" />
+        <span className={KELAS_LABEL}>{title}</span>
+      </summary>
+      <div className="px-3.5 pb-3">
+        {items.length === 0 ? (
+          <p className="text-meta text-tinta-redup">Belum diisi.</p>
+        ) : (
+          <ul className="space-y-1 text-isi text-zinc-700">
+            {items.map((s, i) => (
+              <li key={i} className="flex gap-2">
+                <span className="text-zinc-300">•</span>
+                <span>{s}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </details>
   );
 }
 

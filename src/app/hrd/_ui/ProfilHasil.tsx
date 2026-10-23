@@ -77,6 +77,7 @@ export function ProfilHasil({ tes, untukUser = false }: { tes: TestUntukProfil; 
         groups={(summary.groups ?? []) as PapiGroup[]}
         soalDijawab={Number(summary.soalDijawab ?? 0)}
         soalTotal={Number(summary.soalTotal ?? 0)}
+        semuaTerbuka={untukUser}
       />
     );
   }
