@@ -160,6 +160,7 @@ export function ProfilHasil({ tes, untukUser = false }: { tes: TestUntukProfil; 
         normaNama={typeof summary.normaNama === 'string' ? summary.normaNama : null}
         normaVersi={typeof summary.normaVersi === 'number' ? summary.normaVersi : null}
         tafsir={tes.tafsir?.kode === 'CFIT' ? tes.tafsir : undefined}
+        catatanBanding={!untukUser}
       />
     );
   }

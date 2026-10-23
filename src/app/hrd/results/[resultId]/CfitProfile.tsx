@@ -45,13 +45,19 @@ export function CfitProfile({
   bagian,
   soalTanpaKunci,
   soalKunciGanda,
-  jawabanKurangLengkap,
   normaNama,
   normaVersi,
   tafsir = TAFSIR_CFIT_BAWAAN,
+  catatanBanding = false,
 }: {
   /** Versi tafsir hasil ini — kategori, ambang, dan catatannya. */
   tafsir?: IsiTafsirCfit;
+  /**
+   * Catatan kecil di bawah angka IQ: "dari tabel konversi · boleh dibandingkan
+   * antar kandidat" (M3, menggantikan kotak hijau di jendela Tinjau hasil).
+   * Hanya layar HRD — halaman user tidak memasang catatan cara membaca angka.
+   */
+  catatanBanding?: boolean;
   /** Angka IQ. Null kalau tabelnya memberi batas, bukan angka. */
   iq: number | null;
   /** Keterangan siap tampil: "IQ 100", "di bawah IQ 55", atau null. */
@@ -67,8 +73,10 @@ export function CfitProfile({
   soalTanpaKunci: number;
   /**
    * Soal berkunci ganda yang dijawab, tapi hurufnya kurang dari yang diminta.
-   * Hasil lama yang dihitung sebelum 2 September 2026 tidak punya bidang ini —
-   * karena itu bawaannya nol, bukan penolakan.
+   * Sejak M3 TIDAK lagi diulang di paragraf kartu ini: peringatan engine
+   * ("… soal berkunci ganda dijawab dengan huruf yang kurang …") sudah tampil
+   * sekali di kotak "Perlu diperhatikan". Bidangnya tetap diterima — tombol
+   * "Lihat N soal ini" (M4) membacanya.
    */
   jawabanKurangLengkap?: number;
   soalKunciGanda: number;
@@ -90,19 +98,28 @@ export function CfitProfile({
             Tiga tampilan, dan bedanya harus terbaca dari layar tanpa membuka
             audit trail: angka, batas, atau benar-benar tidak ada.
           */}
+          {/* Angkanya warna TINTA, bukan hijau (aturan F, M3): IQ bukan tombol
+              dan bukan merek. "/ambang" TETAP — ambangnya data tafsir
+              (`cfit-kategori.json`, keputusan HRD 14 September 2026), jadi
+              tidak diubah tampilan. */}
           {iq !== null ? (
-            <p className="mt-1 font-mono text-5xl font-semibold tabular-nums text-brand-800">
+            <p className="mt-1 font-judul text-[52px] font-bold leading-none tabular-nums text-tinta">
               {iq}
               {/* Ambang batas HRD ditulis di sebelahnya — "80/90". */}
-              <span className="text-judul text-zinc-400">/{tafsir.ambang}</span>
+              <span className="text-judul font-semibold text-zinc-400">/{tafsir.ambang}</span>
             </p>
           ) : iqBerupaBatas ? (
-            <p className="mt-1 font-mono text-3xl font-semibold text-brand-800">
+            <p className="mt-1 font-judul text-3xl font-bold text-tinta">
               {iqTeks}
-              <span className="text-judul-modal text-zinc-400">/{tafsir.ambang}</span>
+              <span className="text-judul-modal font-semibold text-zinc-400">/{tafsir.ambang}</span>
             </p>
           ) : (
-            <p className="mt-1 font-mono text-5xl font-semibold tabular-nums text-zinc-300">—</p>
+            <p className="mt-1 font-judul text-[52px] font-bold leading-none tabular-nums text-zinc-300">—</p>
+          )}
+          {catatanBanding && (
+            <p className="mt-1.5 text-meta text-tinta-redup">
+              dari tabel konversi · boleh dibandingkan antar kandidat
+            </p>
           )}
 
           {iqBerupaBatas && (
@@ -128,10 +145,12 @@ export function CfitProfile({
       </div>
 
       {bacaan?.kategori ? (
-        <div className="mt-4 rounded-lg border border-brand-300 bg-brand-50 p-4">
-          <p className="text-isi font-semibold text-brand-800">
+        // Kartu tafsir NETRAL (aturan F, M3): kategori IQ adalah bacaan, bukan
+        // hijau-berarti-baik. Kalimatnya dari tafsir, apa adanya.
+        <div className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4">
+          <p className="text-[15px] font-semibold text-tinta">
             {bacaan.kategori.label}{' '}
-            <span className="font-normal text-brand-800">· IQ {bacaan.kategori.rentang}</span>
+            <span className="text-isi font-normal text-tinta-redup">· IQ {bacaan.kategori.rentang}</span>
           </p>
           <p className="mt-1 text-isi leading-relaxed text-zinc-700">
             {bacaan.kategori.interpretasi}
@@ -150,19 +169,10 @@ export function CfitProfile({
             hurufnya, dan dihitung benar hanya kalau semuanya tepat.
           </>
         )}
-        {/* Yang menjawab kurang dari yang diminta disebut TERPISAH, bukan
-            dilebur ke jumlah salah. Kalau angkanya besar, yang keliru hampir
-            selalu bukan kemampuan kandidat melainkan pemahamannya atas
-            instruksi bagian itu — dan itu keterangan yang mengubah keputusan. */}
-        {(jawabanKurangLengkap ?? 0) > 0 && (
-          <>
-            {' '}
-            <span className="text-amber-700">
-              {jawabanKurangLengkap} di antaranya dijawab dengan huruf yang kurang dari yang
-              diminta, jadi dihitung salah.
-            </span>
-          </>
-        )}
+        {/* "N di antaranya dijawab dengan huruf yang kurang" DIBUANG dari sini
+            (M3): peringatan engine yang sama sudah tampil sekali di kotak
+            "Perlu diperhatikan" — dua kali menyebut hal yang sama membuat yang
+            kedua berhenti dibaca. */}
         {soalTanpaKunci > 0 && (
           <>
             {' '}
@@ -189,7 +199,8 @@ export function CfitProfile({
                   <th className="py-2 pr-3 text-right">Benar</th>
                   <th className="py-2 pr-3 text-right">Salah</th>
                   <th className="py-2 pr-3 text-right">Kosong</th>
-                  <th className="py-2 text-right">Benar dari soalnya</th>
+                  <th className="w-[34%] py-2 pr-3">Benar dari soalnya</th>
+                  <th className="py-2 text-right">%</th>
                 </tr>
               </thead>
               <tbody>
@@ -209,6 +220,17 @@ export function CfitProfile({
                       <td className="py-2 pr-3 text-right tabular-nums text-zinc-600">{b.salah}</td>
                       <td className="py-2 pr-3 text-right tabular-nums text-zinc-600">
                         {b.jumlahSoal - b.dijawab}
+                      </td>
+                      {/* Bilah netral (aturan F): persen benar per bagian
+                          bukan penilaian baik/buruk — angka yang sama dengan
+                          kolom %. */}
+                      <td className="py-2 pr-3">
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-100" aria-hidden>
+                          <div
+                            className="h-full rounded-full bg-zinc-500"
+                            style={{ width: `${persen ?? 0}%` }}
+                          />
+                        </div>
                       </td>
                       <td className="py-2 text-right tabular-nums text-zinc-600">
                         {persen === null ? '—' : `${persen}%`}
