@@ -15,6 +15,21 @@
 # di mana pun, dan uji/ (Playwright). Catatan: uji/**/*.ts ikut diperiksa tipe
 # oleh `next build` (tsconfig include **/*.ts), jadi galat tipe di sana baru
 # muncul pada build berikutnya yang memang jalan.
+#
+# Hanya `main` (Production) dan `staging` (Preview) yang di-build (23 Oktober
+# 2026). Setiap build = satu deployment yang disimpan (±0,85 GB Functions
+# Storage) — branch kerja seperti `ui-m4` yang ikut di-push tidak perlu punya
+# Preview sendiri. Butuh Preview untuk branch lain? Tambahkan namanya di sini.
+# Ref kosong (deploy lewat CLI, bukan Git) tetap BUILD.
+
+cabang="${VERCEL_GIT_COMMIT_REF:-}"
+case "$cabang" in
+  ""|main|staging) ;;
+  *)
+    echo "vercel-ignore: branch '$cabang' bukan main/staging -> LEWATI"
+    exit 0
+    ;;
+esac
 
 sebelum="${VERCEL_GIT_PREVIOUS_SHA:-}"
 

@@ -166,9 +166,13 @@ dicatat hanya UID + nomor part, lalu berkasnya diambil dari IMAP saat diunduh.
   mungkin. Apa pun yang perlu berjalan berkala harus batch, bisa dilanjutkan,
   dan idealnya punya pemicu manual; cron yang terpasang masih 1×/hari.
   **Biaya ikut jumlah push** (dicatat 23 Oktober 2026): build dan penyimpanan
-  deployment memotong kredit bulanan Pro. **Setiap push = satu build + ±0,85 GB
-  penyimpanan** (81 function × ±10,6 MB — hampir seluruhnya engine Prisma, yang
-  wajib ikut di setiap route yang membaca database; bukan kesalahan import).
+  deployment memotong kredit bulanan Pro. **Setiap push = satu build + satu
+  deployment yang disimpan** (Functions Storage). Vercel menggabung function
+  berpengaturan sama jadi satu paket: tab Resources deployment 23 Oktober 2026
+  menunjukkan paket ≤300 dtk **55,2 MB** dan paket ≤60 dtk **10,2 MB**. Selisih
+  ±45 MB itu BUKAN engine Prisma, melainkan route CFIT yang menyeret seluruh
+  folder proyek — lihat "Function CFIT menyeret seluruh folder proyek" di
+  "Jebakan yang sudah ditemukan". Engine Prisma memang ikut di setiap paket.
   Karena itu: **uji lokal dulu** (`npm run dev:staging`), lalu **push satu
   potongan pekerjaan yang utuh**, bukan per perubahan kecil. Commit yang hanya
   mengubah `docs/`, `*.md`, atau `uji/` tidak memicu build — lihat "Build Vercel
@@ -8014,6 +8018,32 @@ adalah `BELUM_SCREENING`, jadi pemanggil lama tidak berubah perilakunya.
   `VERCEL_GIT_PREVIOUS_SHA=<sha> bash scripts/vercel-ignore.sh; echo $?`
   (0 = lewati, 1 = build). Berkas yang DIBACA aplikasi saat berjalan jangan
   ditaruh di salah satu jalur yang dikecualikan.
+
+  **Hanya `main` dan `staging` yang di-build** (23 Oktober 2026): branch lain
+  yang di-push (mis. `ui-m4`) dilewati, karena setiap build = satu deployment
+  yang disimpan. Butuh Preview untuk branch lain → tambahkan namanya di
+  `scripts/vercel-ignore.sh`. Uji lokal:
+  `VERCEL_GIT_COMMIT_REF=ui-m4 bash scripts/vercel-ignore.sh; echo $?` (0).
+- **Function CFIT menyeret seluruh folder proyek** (ditemukan 23 Oktober 2026).
+  `cfit-gambar.ts` membaca `join(process.cwd(), …)` dengan nama yang dirangkai
+  saat berjalan; pelacak berkas Next tidak bisa menebaknya lalu mengemas SEMUA
+  isi proyek — `docs/`, `src/`, `scripts/`, dan `.next/cache` yang dipulihkan
+  Vercel sebelum build — ke halaman Bank soal CFIT, Psikotes, dan route gambar
+  & kunci CFIT. Build lokal dengan cache: ±270–299 MB per function itu (yang
+  lain ±0,2–3 MB). Ditutup `outputFileTracingExcludes` di `next.config.mjs`;
+  yang dibaca saat berjalan sudah disebut di `outputFileTracingIncludes`.
+  Tiga hal yang jangan diubah tanpa membaca ini:
+  - **Kuncinya `'**'`, bukan `'*'`** — kunci dicocokkan dengan alamat route, dan
+    `'*'` tidak melewati garis miring (sempat dipasang dan tidak berakibat apa pun).
+  - **Di Windows pengecualian ini TIDAK berjalan** (Next 14.2.35 menyusun
+    polanya dengan `path.join`, jadi bergaris miring terbalik dan tidak pernah
+    cocok). Build lokal di laptop tetap terlihat besar; yang menentukan build
+    Linux di Vercel. Periksa hasilnya di tab **Resources** deployment, bukan
+    dari `.next/` laptop.
+  - **Jangan menambahkan `prisma/data/**`, `.next/server/**`, atau
+    `node_modules/**` ke daftar itu** — norma, tafsir, gambar CFIT, dan kode
+    function sendiri dibaca saat berjalan.
+  Akar masalahnya hilang di "Deploy 2" Tahap H6 (cadangan berkas repo dibuang).
 - Repo ini dikerjakan di Windows; `.gitattributes` menormalkan akhir baris.
 
 ## Dokumen lain

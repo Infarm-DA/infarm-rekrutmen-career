@@ -121,6 +121,43 @@ const nextConfig = {
         './prisma/data/cfit-kategori.json',
       ],
     },
+    /**
+     * Yang TIDAK boleh ikut ke function mana pun (23 Oktober 2026).
+     *
+     * `cfit-gambar.ts` membaca `join(process.cwd(), …)` dengan nama yang
+     * dirangkai saat berjalan. Pelacak berkas Next tidak bisa menebaknya, lalu
+     * menyeret SELURUH folder proyek ke function yang memakainya (halaman Bank
+     * soal CFIT, Psikotes, dan route gambar & kunci CFIT) — `docs/`, `src/`,
+     * `scripts/`, dan cache build `.next/cache` yang dipulihkan Vercel sebelum
+     * build. Diukur di build lokal dengan cache: ±269 MB per function, padahal
+     * yang lain ±0,2–3 MB, dan itu tersimpan di setiap deployment (Functions
+     * Storage). Yang benar-benar dibaca saat berjalan sudah disebut tegas di
+     * `outputFileTracingIncludes`, jadi tidak ada yang hilang.
+     *
+     * Jangan menambahkan `prisma/data/**` ke sini — norma, tafsir, dan gambar
+     * CFIT dibaca saat berjalan. Hilang setelah "Deploy 2" Tahap H6 membuang
+     * cadangan berkas repo di `cfit-gambar.ts`; daftarnya boleh tetap tinggal.
+     */
+    outputFileTracingExcludes: {
+      // '**', bukan '*': kuncinya dicocokkan dengan alamat route, dan '*' tidak
+      // melewati garis miring — sempat dipasang begitu dan tidak berakibat apa pun.
+      '**': [
+        './.git/**',
+        // Hanya cache — kode function sendiri ada di .next/server.
+        './.next/cache/**',
+        './.next-*/**',
+        './.vercel/**',
+        './src/**',
+        './scripts/**',
+        './uji/**',
+        './docs/**',
+        './ui-reference/**',
+        './prisma/migrations/**',
+        './**/*.md',
+        './**/*.tsbuildinfo',
+        './package-lock.json',
+      ],
+    },
   },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
