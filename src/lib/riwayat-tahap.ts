@@ -57,6 +57,12 @@ export type CatatanRiwayat = {
    * memindahkan orang dan kadang tidak (menyunting lowongan lamaran).
    */
   hanyaJikaBerubah?: boolean;
+  /**
+   * Kejadian yang terjadi SEBELUM aksinya, di tab asal — jam jawaban WA yang
+   * dicatat HRD bersama keputusannya (butir 3). Tujuan = asal; tidak membaca
+   * tab sesudah, dan boleh dipanggil di samping satu `catat()` biasa.
+   */
+  diAsal?: boolean;
 };
 
 type Posisi = { tab: TabLamaran; keadaan: KeadaanBaris };
@@ -104,12 +110,14 @@ export async function bukaRiwayat(tx: Tx, sasaran: SasaranRiwayat): Promise<Penc
     async catat(c) {
       // Satu aksi = satu baris per lamaran. Dua kali catat di transaksi yang
       // sama menandakan aksi yang belum dipikirkan riwayatnya.
-      if (sudah) throw new RiwayatGagalError(new Error('catat() dipanggil dua kali dalam satu transaksi'));
-      sudah = true;
+      if (!c.diAsal) {
+        if (sudah) throw new RiwayatGagalError(new Error('catat() dipanggil dua kali dalam satu transaksi'));
+        sudah = true;
+      }
       try {
         const sekarang = new Date();
         for (const [id, asal] of sebelum) {
-          const sesudah = await bacaTabSatuLamaran(id, sekarang, tx);
+          const sesudah = c.diAsal ? asal : await bacaTabSatuLamaran(id, sekarang, tx);
           if (!sesudah) continue;
           if (c.hanyaJikaBerubah && sesudah.tab === asal.tab && sesudah.keadaan === asal.keadaan) continue;
           await tx.riwayatTahap.create({

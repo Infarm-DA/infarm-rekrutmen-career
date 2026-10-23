@@ -93,6 +93,8 @@ const bodySchema = z.discriminatedUnion('action', [
     action: z.literal('TOLAK_PRESCREENING_WA'),
     note: z.string().max(2000),
     sow: z.enum(['SETUJU', 'TIDAK_SETUJU']).nullish(),
+    /** "Kandidat menjawab pada", `YYYY-MM-DDTHH:mm` WIB — opsional (M2a butir 3). */
+    menjawabPada: z.string().max(20).nullish(),
     ...kabarPenolakan,
   }),
   z.object({
@@ -100,6 +102,8 @@ const bodySchema = z.discriminatedUnion('action', [
     hasil: z.enum(['LANJUT', 'CADANGAN']),
     sow: z.enum(['SETUJU', 'TIDAK_SETUJU']).nullish(),
     catatan: z.string().max(2000).nullish(),
+    /** "Kandidat menjawab pada", `YYYY-MM-DDTHH:mm` WIB — opsional (M2a butir 3). */
+    menjawabPada: z.string().max(20).nullish(),
   }),
   /**
    * Cadangan di tahap mana pun (21 Oktober 2026, keputusan HRD). Tidak
@@ -218,6 +222,16 @@ const bodySchema = z.discriminatedUnion('action', [
     telepon: z.string().max(60).optional(),
   }),
 ]);
+
+/**
+ * "Kandidat menjawab pada" dari pop-up Catat keputusan (M2a butir 3).
+ * Kosong = tidak diisi (sah); isi yang tidak terbaca ditolak, bukan dibuang
+ * diam-diam — HRD mengira jamnya tercatat.
+ */
+function bacaJamJawab(teks: string | null | undefined): Date | null | 'TIDAK_TERBACA' {
+  if (!teks?.trim()) return null;
+  return bacaWaktuWib(teks.trim()) ?? 'TIDAK_TERBACA';
+}
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   const user = await getApiHrdUser();
@@ -498,12 +512,17 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         // Lanjut ke psikotes / Cadangan — keputusan atas prescreening WhatsApp.
         // Tidak mengirim apa pun; "Lanjut" hanya memindahkan kandidat ke tab
         // Psikotes (pola "pindah dulu, kirim di tab tujuan").
+        const jamJawab = bacaJamJawab(body.menjawabPada);
+        if (jamJawab === 'TIDAK_TERBACA') {
+          return NextResponse.json({ message: 'Jam jawaban kandidat tidak terbaca.' }, { status: 400 });
+        }
         await catatKeputusanWa({
           lamaranId: lamaran.id,
           hasil: body.hasil === 'LANJUT' ? HasilTinjauanScreening.LANJUT : HasilTinjauanScreening.CADANGAN,
           sow: body.sow ?? null,
           catatan: body.catatan ?? null,
           olehId: user.id,
+          menjawabPada: jamJawab,
         });
         return NextResponse.json({ ok: true });
       }

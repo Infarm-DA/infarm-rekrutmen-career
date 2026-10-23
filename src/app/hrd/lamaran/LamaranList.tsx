@@ -1790,7 +1790,7 @@ export default function LamaranList({
      * `TOLAK_PRESCREENING_WA` (juga untuk kandidat yang belum dikirimi lewat
      * aplikasi), dan sikap SoW-nya ikut tercatat.
      */
-    prescreeningWa?: { sow: 'SETUJU' | 'TIDAK_SETUJU' | null };
+    prescreeningWa?: { sow: 'SETUJU' | 'TIDAK_SETUJU' | null; menjawabPada: string | null };
   } | null>(null);
   /** Jendela Mengundurkan diri. */
   const [mundurFor, setMundurFor] = useState<LamaranItem | null>(null);
@@ -4457,8 +4457,13 @@ export default function LamaranList({
           }}
           // Tidak lolos lewat jendela kabar yang sama dengan jalur lain; pop-up
           // ini tetap terbuka di belakangnya sampai penolakannya tercatat.
-          tidakLolos={(catatan, sow) =>
-            setKeluarFor({ ids: [catatWaFor.id], tahap: catatWaFor.tab, alasanAwal: catatan, prescreeningWa: { sow } })
+          tidakLolos={(catatan, sow, menjawabPada) =>
+            setKeluarFor({
+              ids: [catatWaFor.id],
+              tahap: catatWaFor.tab,
+              alasanAwal: catatan,
+              prescreeningWa: { sow, menjawabPada },
+            })
           }
         />
       )}
@@ -4491,7 +4496,14 @@ export default function LamaranList({
                 : i.tidakLolos.boleh
                   ? i.tidakLolos.jalur
                   : ('ABAIKAN' as const),
-              ...(keluarFor.prescreeningWa ? { tambahan: { sow: keluarFor.prescreeningWa.sow } } : {}),
+              ...(keluarFor.prescreeningWa
+                ? {
+                    tambahan: {
+                      sow: keluarFor.prescreeningWa.sow,
+                      menjawabPada: keluarFor.prescreeningWa.menjawabPada,
+                    },
+                  }
+                : {}),
             }))}
           tahap={keluarFor.tahap}
           alasanWajib={

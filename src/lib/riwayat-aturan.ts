@@ -114,3 +114,25 @@ export function perpindahanKarenaWaktu(asal: string, sekarang: string): boolean 
 export function kunciPerkiraan(asal: string, id: string, keadaan: KeadaanRiwayat): string {
   return `perkiraan:${asal}:${keadaan}:${id}`;
 }
+
+/** Kelonggaran pemilih jam (kelipatan 5 menit) terhadap jam WA dibuka. */
+const KELONGGARAN_JAM_MENIT = 5;
+
+/**
+ * Jam "kandidat menjawab pada" yang diketik HRD di pop-up Catat keputusan
+ * (M2a butir 3). Dipakai layar DAN server; `null` = sah.
+ *
+ * - tidak boleh di masa depan;
+ * - tidak boleh lebih awal dari WA dibuka (kalau WA-nya dibuka lewat
+ *   aplikasi) — dengan kelonggaran 5 menit, karena pemilih jam berkelipatan
+ *   lima: WA dibuka 10.02, dijawab 10.03, yang bisa dipilih 10.00.
+ */
+export function periksaJamMenjawab(jam: Date, waDibuka: Date | null, sekarang: Date): string | null {
+  if (jam.getTime() > sekarang.getTime() + 60_000) {
+    return 'Jam jawaban kandidat tidak boleh di masa depan.';
+  }
+  if (waDibuka && jam.getTime() < waDibuka.getTime() - KELONGGARAN_JAM_MENIT * 60_000) {
+    return 'Jam jawaban kandidat lebih awal dari saat WA prescreening dibuka — periksa lagi tanggal dan jamnya.';
+  }
+  return null;
+}
