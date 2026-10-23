@@ -7991,6 +7991,19 @@ adalah `BELUM_SCREENING`, jadi pemanggil lama tidak berubah perilakunya.
   dev harus dijalankan ulang. Yang menyesatkan: 500-nya terlihat persis seperti
   kerusakan aplikasi, jadi mudah dikira temuan uji. Kalau perlu memeriksa
   keduanya, hentikan dev dulu, atau jalankan build setelah pengujian selesai.
+- **Build Vercel dilewati kalau yang berubah hanya `docs/`, `*.md`, atau
+  `uji/`** (23 Oktober 2026) — `ignoreCommand` di `vercel.json` memanggil
+  `scripts/vercel-ignore.sh`. Pembandingnya **deployment sukses terakhir**
+  (`VERCEL_GIT_PREVIOUS_SHA`), **bukan `HEAD^`**: satu push bisa membawa banyak
+  commit, dan kalau yang terakhir cuma `.md`, membandingkan `HEAD^` melewatkan
+  seluruh perubahan kode di bawahnya. Variabel kosong, commit pembanding tidak
+  ada di clone dangkal Vercel, atau git galat = **BUILD** — arah salahnya
+  selalu ke build. Satu akibat: `uji/**/*.ts` ikut diperiksa tipe oleh
+  `next build`, jadi galat tipe di `uji/` baru muncul pada build berikutnya
+  yang memang jalan. Uji lokal:
+  `VERCEL_GIT_PREVIOUS_SHA=<sha> bash scripts/vercel-ignore.sh; echo $?`
+  (0 = lewati, 1 = build). Berkas yang DIBACA aplikasi saat berjalan jangan
+  ditaruh di salah satu jalur yang dikecualikan.
 - Repo ini dikerjakan di Windows; `.gitattributes` menormalkan akhir baris.
 
 ## Dokumen lain
