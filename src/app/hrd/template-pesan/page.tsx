@@ -5,7 +5,8 @@ import { prisma } from '@/lib/prisma';
 import { daftarTemplateWa, type TemplateWaTampil } from '@/lib/template-wa-store';
 import { daftarTemplatePesan, namaTesDb, type TemplatePesanTersimpan } from '@/lib/kiriman';
 import { bahanPesanWa } from '@/lib/prescreening-wa';
-import { sebutanLowongan } from '@/lib/lowongan';
+import { sebutanLowongan, statusLowongan } from '@/lib/lowongan';
+import { opsiLowongan, pisahLowongan } from '@/lib/lowongan-pilihan';
 import {
   NAMA_CONTOH_PRATINJAU,
   naskahBawaan,
@@ -39,6 +40,8 @@ const LOWONGAN_PRESCREENING = {
   jabatan: true,
   posisi: true,
   isActive: true,
+  openAt: true,
+  closeAt: true,
   sowUrl: true,
 } satisfies Prisma.PositionSelect;
 
@@ -74,7 +77,7 @@ function tampil(t: TemplatePesanTersimpan): TersimpanTampil {
 export default async function TemplatePesanPage({
   searchParams,
 }: {
-  searchParams: { tab?: string; lowongan?: string };
+  searchParams: { tab?: string; lowongan?: string; ditutup?: string };
 }) {
   await requireHrd();
   const tab: Tab = JENIS_PESAN.some((j) => j.kunci === searchParams.tab) ? (searchParams.tab as Tab) : 'prescreening';
@@ -104,7 +107,7 @@ export default async function TemplatePesanPage({
           ))}
         </nav>
         <div className="min-w-0">
-          {tab === 'prescreening' && <TabPrescreening pilih={searchParams.lowongan} />}
+          {tab === 'prescreening' && <TabPrescreening pilih={searchParams.lowongan} tampilDitutup={searchParams.ditutup === '1'} />}
           {tab === 'psikotes' && <TabUmum jenis="PSIKOTES" />}
           {tab === 'tidak-lolos' && <TabUmum jenis="PENOLAKAN" />}
           {tab === 'interview' && <TabInterview />}
@@ -115,8 +118,8 @@ export default async function TemplatePesanPage({
 }
 
 /** Prescreening (WA): satu baris per lowongan bermode WhatsApp. */
-async function TabPrescreening({ pilih }: { pilih?: string }) {
-  const [lowongan, templates, namaTes] = await Promise.all([
+async function TabPrescreening({ pilih, tampilDitutup }: { pilih?: string; tampilDitutup: boolean }) {
+  const [semuaLowongan, templates, namaTes] = await Promise.all([
     prisma.position.findMany({
       where: { modePrescreening: ModePrescreening.WHATSAPP },
       select: LOWONGAN_PRESCREENING,
@@ -126,6 +129,16 @@ async function TabPrescreening({ pilih }: { pilih?: string }) {
     namaTesDb(),
   ]);
   const milik = new Map(templates.map((t) => [t.positionId, t]));
+  // Lowongan DITUTUP disembunyikan secara bawaan (M1) — aturan bersama
+  // `lowongan-pilihan.ts`. Yang sedang dibuka lewat `?lowongan=` tetap tampil.
+  const sekarang = new Date();
+  const berstatus = semuaLowongan.map((l) => ({
+    ...l,
+    status: statusLowongan({ aktif: l.isActive, openAt: l.openAt, closeAt: l.closeAt }, sekarang),
+  }));
+  const { ditutup } = pisahLowongan(berstatus);
+  const lowongan = tampilDitutup ? berstatus : opsiLowongan(berstatus, [pilih]);
+  const tersembunyi = ditutup.filter((l) => !lowongan.includes(l)).length;
   const terpilih = lowongan.find((l) => l.id === pilih) ?? lowongan[0] ?? null;
   const bahan = terpilih ? await bahanPesanWa(terpilih.id) : null;
 
@@ -163,6 +176,21 @@ async function TabPrescreening({ pilih }: { pilih?: string }) {
               );
             })}
           </ul>
+        )}
+        {(tampilDitutup ? ditutup.length > 0 : tersembunyi > 0) && (
+          <Link
+            href={`/hrd/template-pesan?tab=prescreening${pilih ? `&lowongan=${encodeURIComponent(pilih)}` : ''}${tampilDitutup ? '' : '&ditutup=1'}`}
+            className="mt-2 block rounded-lg px-1 py-1 text-meta text-zinc-600 no-underline hover:bg-zinc-50"
+          >
+            {tampilDitutup ? (
+              <span className="font-medium text-brand-700">Sembunyikan lowongan ditutup</span>
+            ) : (
+              <>
+                {tersembunyi} lowongan ditutup tidak ditampilkan ·{' '}
+                <span className="font-medium text-brand-700">Tampilkan</span>
+              </>
+            )}
+          </Link>
         )}
         <p className="mt-2 px-1 text-meta text-tinta-redup">
           Tidak ada template umum. Lowongan yang memasang soal prescreening tapi belum punya template:

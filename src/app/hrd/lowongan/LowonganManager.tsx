@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
+import { opsiLowongan, pisahLowongan } from '@/lib/lowongan-pilihan';
 import {
   JENJANG_JABATAN,
   LABEL_STATUS_LOWONGAN,
@@ -213,6 +214,11 @@ export default function LowonganManager({
     );
   }, [baris, cari]);
 
+  // Lowongan ditutup disembunyikan secara bawaan (M1) — aturan bersama
+  // `pisahLowongan()`, bukan saringan sendiri.
+  const { dibuka, ditutup } = pisahLowongan(tersaring);
+  const [tampilDitutup, setTampilDitutup] = useState(false);
+
   function bacaKuota(teks: string): number | null | 'salah' {
     if (teks.trim() === '') return null;
     const n = Number(teks);
@@ -350,7 +356,7 @@ export default function LowonganManager({
               />
             </div>
             <span className="shrink-0 text-label font-semibold text-zinc-400">
-              Menampilkan {tersaring.length} dari {baris.length}
+              Menampilkan {dibuka.length + (tampilDitutup ? ditutup.length : 0)} dari {baris.length}
             </span>
           </div>
 
@@ -366,9 +372,21 @@ export default function LowonganManager({
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
-              {tersaring.map((b) => (
+              {[...dibuka, ...(tampilDitutup ? ditutup : [])].map((b, i) => (
+                <Fragment key={b.id}>
+                {/* Lowongan DITUTUP disembunyikan secara bawaan (M1); kalau
+                    ditampilkan, mereka berkumpul di bawah kepala sendiri. */}
+                {tampilDitutup && i === dibuka.length && (
+                  <div className="col-span-full mt-2 flex flex-wrap items-baseline gap-x-2">
+                    <span className="text-label font-semibold uppercase tracking-label text-soil">
+                      Lowongan ditutup
+                    </span>
+                    <span className="text-meta text-tinta-redup">
+                      Tidak muncul di pilihan posisi, saringan, maupun daftar Dokumen.
+                    </span>
+                  </div>
+                )}
                 <KartuLowongan
-                  key={b.id}
                   b={b}
                   admin={admin}
                   banyakBaris={baris.length > 1}
@@ -378,7 +396,7 @@ export default function LowonganManager({
                   setGabungKe={(v) => void pilihTujuan(b.id, v)}
                   pratinjau={gabungId === b.id ? pratinjau : null}
                   sedangHapus={hapusId === b.id}
-                  daftarLain={baris.filter((o) => o.id !== b.id)}
+                  daftarLain={opsiLowongan(baris.filter((o) => o.id !== b.id))}
                   onToggleAktif={() =>
                     panggil(
                       `/api/hrd/lowongan/${b.id}`,
@@ -431,7 +449,28 @@ export default function LowonganManager({
                     }
                   }}
                 />
+                </Fragment>
               ))}
+            </div>
+          )}
+
+          {ditutup.length > 0 && (
+            <div className="text-center">
+              <button
+                type="button"
+                onClick={() => setTampilDitutup((v) => !v)}
+                aria-expanded={tampilDitutup}
+                className="rounded-lg px-3 py-1.5 text-meta text-zinc-600 hover:bg-zinc-100"
+              >
+                {tampilDitutup ? (
+                  <span className="font-medium text-brand-700">Sembunyikan lowongan ditutup</span>
+                ) : (
+                  <>
+                    {ditutup.length} lowongan ditutup tidak ditampilkan ·{' '}
+                    <span className="font-medium text-brand-700">Tampilkan</span>
+                  </>
+                )}
+              </button>
             </div>
           )}
 
@@ -708,19 +747,25 @@ function KartuLowongan({
 
   return (
     <div
-      className={`flex flex-col justify-between gap-4 rounded-xl border bg-white p-5 shadow-kartu transition ${
-        b.aktif ? 'border-zinc-100' : 'border-zinc-100 opacity-75'
+      className={`flex flex-col justify-between gap-4 rounded-xl border p-5 transition ${
+        b.status === 'DITUTUP' ? 'border-zinc-200 bg-zinc-50' : 'border-zinc-100 bg-white shadow-kartu'
       }`}
     >
       <div className="space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
             {/* Namanya dihitung dari jenjang + posisi, dan diubah lewat Rincian. */}
-            <h3 className="text-dasar font-semibold leading-snug text-tinta">{b.nama}</h3>
+            <h3
+              className={`text-dasar font-semibold leading-snug ${b.status === 'DITUTUP' ? 'text-zinc-700' : 'text-tinta'}`}
+            >
+              {b.nama}
+            </h3>
             <p className="text-meta text-tinta-redup">
               {[
                 b.departemen ?? 'departemen belum dipilih',
-                b.status === 'DITUTUP' ? 'ditutup' : masa,
+                // Jam saklar dimatikan tidak tercatat; yang ada tanggal tutup
+                // yang diisi HRD, kalau ada.
+                b.status === 'DITUTUP' ? (b.closeAt ? `ditutup ${tanggalTampil(b.closeAt)}` : 'ditutup') : masa,
                 b.kuota === null ? null : `dicari ${b.kuota}`,
               ]
                 .filter(Boolean)
@@ -733,6 +778,22 @@ function KartuLowongan({
                 {LABEL_STATUS_LOWONGAN[b.status]}
               </span>
             )}
+            {/* Lowongan ditutup yang masih punya kandidat berjalan (M1, mockup
+                PL-Lowongan-Ditutup): prosesnya tetap jalan, dan jalannya ke
+                kandidat-kandidat itu disebut di kartu. */}
+            {b.status === 'DITUTUP' &&
+              (b.berjalan > 0 ? (
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="inline-block rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-label font-semibold text-amber-800">
+                    {b.berjalan} kandidat masih berjalan
+                  </span>
+                  <Link href={`/hrd/lamaran?posisi=${encodeURIComponent(b.id)}`} className={`text-meta ${KELAS_TAUTAN}`}>
+                    Lihat di Progress rekrutmen
+                  </Link>
+                </span>
+              ) : (
+                <span className="block text-meta text-tinta-redup">Tidak ada kandidat berjalan</span>
+              ))}
           </div>
 
           {/* Saklar buka/tutup ditaruh di pojok, bentuknya saklar sungguhan —

@@ -18,6 +18,8 @@
 > | **S4, S6 (panel ujian), S7, S8, S9** | penyegaran Progress rekrutmen | rendah–sedang |
 > | **M3b** | Cetak gabungan `/hrd/sessions/[id]/hasil` belum memakai `ProfilHasil` (PAPI "lima tertinggi/terendah", Kraepelin tanpa ringkasan) — §7a | sedang |
 > | **I14** (dulu M4-a) | Kiriman ulang jawaban Kraepelin yang isinya sama memajukan `answeredAt` → lama pengerjaan v3, aba-aba "seharusnya", dan SKOR bisa bergeser — lingkup P3 (route jawaban kandidat), tabel I | sedang |
+> | **M1-a** kelompok berulang (formulir data diri) | ditunda (keputusan 23 Okt 2026) — bentuk jawaban jadi daftar per baris; jalan keluar sementara "gandakan bagian" | ditunda |
+> | **M1-b** nomor WhatsApp terkunci di formulir data diri | ditunda (keputusan 23 Okt 2026) — butuh kolom kiriman baru & menyentuh `nomorKandidat()`; isian baku tetap nama · jenjang · posisi · email | ditunda |
 > | **G1–G5** (M2a, 23 Okt 2026) | Celah gerbang tahap: jalan keluar tanpa `tahap_keluar`, route jawaban tanpa jejak, KIRIM prescreening memeriksa status bukan tab, tautan ujian tanpa penjaga tahap, "Pakai lamaran ini" dari tab mana pun — §8b, lingkup **P3** bersama I14 | sedang |
 >
 > P2, P6, P17, N2, N4, N5 ditutup F2 (22 Oktober 2026) — lihat blok F2 di bawah.
@@ -213,6 +215,17 @@ Kode temuan (**P1**, **I2**, **S3**, …) dipakai di ringkasan akhir dan di
 | Prescreening DILEPAS selagi kandidat menunggu jawaban WA | jejak menahan baris di Lolos CV DAN gerbang tetap tertutup sampai "Lanjut" dicatat (K3) | `bolehKirimPsikotes()` | **selesai (F2)** (**P6**) |
 | Prescreening DITAMBAH sesudah link psikotes terbit | sesi menang → tetap di Psikotes tanpa keputusan prescreening | disengaja ("jejak menang") | dijaga; `cek:konsistensi` §2 melaporkannya sebagai informasi |
 
+### 2a. Dokumen disimpan sebagai versi baru — penyunting halaman penuh (M1, 23 Oktober 2026)
+
+| Kalau X | Yang ikut | Dijaga di | Status |
+|---|---|---|---|
+| "Simpan sebagai versi N+1" | versi lama nonaktif, versi baru terbit + berlaku; lowongan menunjuk AKAR, jadi pengiriman BERIKUTNYA (teks WA `{{pertanyaan}}`, tautan `/s/` baru) memakai versi baru; tautan yang sudah terbit tetap versi bekunya. Tab kandidat TIDAK berubah (`paketTahapLowongan()` membaca dokumen yang DIPASANG, terbit atau belum) → tidak ada riwayat tahap; dibuktikan uji M1 #4 | `simpanDokumen()` (satu transaksi, `FOR UPDATE` akar), `rapikanDraf`/`periksaFormTerbit` | dijaga |
+| "Simpan draf" | baris draf keluarga (satu per keluarga) ditulis; tidak dikirim ke siapa pun | `simpanDokumen(terbitkan:false)` | dijaga |
+| Dua HRD menyunting dokumen yang sama | yang menyimpan belakangan ditolak 409 "sudah diubah orang lain … muat ulang" (versi berlaku & waktu draf yang dilihat layar) | `KonflikDokumenError`, uji M1 #5 | dijaga |
+| Kolom baru (petunjuk, tautan bahan, Bulan & tahun) di data lama | kosong = tidak ada; baris lama terbaca apa adanya; jalur penyimpan lama (`form/[id]` SIMPAN) tidak menghapus petunjuk kalau tidak menyebutnya | `cek:screening` (14 bentuk + aturan M1) | dijaga |
+| Kunci pilihan ganda prescreening yang sudah ada | ikut tersalin ke versi baru (bukan dibuang penyunting) | `cek:screening` | dijaga |
+| G3 / G4 (§8b) | M1 hanya menyentuh ISI dokumen, bukan route kirim prescreening maupun `screening/tautan` UJIAN — tidak makin buruk | — | tetap terbuka (P3) |
+
 ### 3. Paket tes diubah (aturan H2: link terbit tetap paket lama)
 
 | Kalau X | Yang terjadi | Dijaga di | Status |
@@ -228,6 +241,7 @@ Kode temuan (**P1**, **I2**, **S3**, …) dipakai di ringkasan akhir dan di
 | Kalau X | Yang ikut | Dijaga di | Status |
 |---|---|---|---|
 | Lowongan ditutup | lencana `tandaLowonganTutup()`; prosesnya tidak terputus; penegasan di saklar kalau ada yang berjalan | `lowongan.ts` (`cek:lowongan`), `hitungBerjalanPerLowongan()` | dijaga |
+| Lowongan ditutup → daftar PILIHAN (M1, 23 Okt 2026) | SATU penyaring `lowongan-pilihan.ts` (`lowonganDitutup` = `statusLowongan() === 'DITUTUP'`; "lewat tanggal tutup" TETAP ditawarkan, amber): tab Lowongan (bawaan tersembunyi, "N lowongan ditutup tidak ditampilkan · Tampilkan", kartu redup + amber "N kandidat masih berjalan"; angka tab = yang dibuka) · Gabungkan (tujuan) · kolom "Dipakai di" tab Dokumen & kotak amber penyunting (`susunPustakaDokumen()`) · Pindahkan ke Lolos CV (dua dropdown; usulan dari subjek tidak memilih lowongan ditutup) · Ubah data & posisi · Input lamaran → Ketik manual · Template pesan (prescreening WA, "Tampilkan" lewat `?ditutup=1`) · saringan posisi Progress rekrutmen (satu butir "Lowongan ditutup (N kandidat)", `?posisi=lowongan-ditutup`; `?posisi=<id ditutup>` tetap bekerja) · `/s/` (`KUERI_LOWONGAN_DIBUKA`). Yang sedang terpasang tetap muncul ("tetap"). Halaman Kandidat (M2b) tinggal memakai `opsiLowongan()`. TIDAK berubah: lencana di baris kandidat, Rincian lowongan ditutup tetap bisa dibuka, data/hasil/riwayat | `lowongan-pilihan.ts`, `cek:lowongan` (aturan murni + pemindaian tiap pemilih) | dijaga (M1) |
 | Email baru untuk lowongan yang ditutup | `cocokkanPosisi()` tidak membaca `isActive`/tanggal → lamarannya tetap terpetakan ke lowongan tutup, masuk Inbox berlencana "lowongan ditutup" | — | **belum diputuskan** (**P8**) — tidak salah, tapi tidak ada keputusan tercatat |
 | Jenjang/posisi diganti | `namaLowongan()` → `name`/`slug` dihitung ulang di `RINCI`; email bersubjek nama lama berhenti cocok; yang sudah terhubung lewat id aman; nama bertabrakan ditolak | route lowongan `RINCI`, `cek:lowongan` | dijaga (layar menyebut `namaLama`) |
 | `{{posisi}}`, saringan `?posisi=` | `sebutanPosisi()` dibaca LIVE; saringan memakai id | — | dijaga |

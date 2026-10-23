@@ -458,6 +458,13 @@ enum BentukJawaban {
   /// sudah dijaga `sequence` yang sama: tabel kedua berarti dua urutan yang
   /// harus dijaga tetap sepadan, dan yang menyimpang tidak memunculkan error.
   JUDUL_BAGIAN
+
+  /// Bulan & tahun tanpa tanggal — "Mulai bekerja: Maret 2024" (M1, 23 Okt 2026).
+  ///
+  /// Disimpan `"YYYY-MM"`. Sengaja bukan TANGGAL: tanggal yang dipaksa diisi
+  /// untuk hal yang orangnya cuma ingat bulannya menghasilkan angka karangan.
+  /// Ditaruh di ekor daftar — alasan yang sama dengan `TAUTAN`.
+  BULAN_TAHUN
 }
 
 /// Jenis satu form screening — TABEL, bukan enum (24 Agustus 2026).
@@ -905,6 +912,18 @@ model ScreeningForm {
   createdById String?  @map("created_by_id")
   createdBy   HrdUser? @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
+  /// Siapa yang terakhir MENYIMPAN baris ini — draf disimpan atau versi
+  /// diterbitkan (M1, 23 Okt 2026). Kosong pada baris sebelum kolom ini ada;
+  /// layar jatuh ke `createdBy`. Dipisah dari `createdBy` karena draf yang
+  /// dibuka satu orang bisa diterbitkan orang lain. Tanpa relasi, nama dicari
+  /// dari `hrd_users` — pola `TemplateKiriman.diubahOlehId`.
+  diubahOlehId String? @map("diubah_oleh_id")
+
+  /// Petunjuk pengerjaan tes teknis, tampil di halaman kandidat SEBELUM soal
+  /// (M1). Hanya peran UJIAN — `rapikanDraf()` mengosongkannya untuk peran
+  /// lain. Ikut dibekukan per versi, seperti pertanyaannya.
+  petunjuk String?
+
   pertanyaan ScreeningQuestion[]
 
   /// Lowongan yang memakai form ini. Hanya baris AKAR yang muncul di sini.
@@ -1032,6 +1051,11 @@ model ScreeningQuestion {
   kunci String[] @default([])
 
   wajib Boolean @default(true)
+
+  /// Tautan bahan soal tes teknis — Google Drive/Docs/Sheets yang dibuka
+  /// kandidat (M1, 23 Okt 2026). Hanya http/https, hanya peran UJIAN. TIDAK
+  /// ada unggah berkas: berkasnya tinggal di penyimpanan HRD sendiri.
+  tautanBahan String? @map("tautan_bahan")
 
   @@unique([formId, sequence])
   @@index([formId, sequence])

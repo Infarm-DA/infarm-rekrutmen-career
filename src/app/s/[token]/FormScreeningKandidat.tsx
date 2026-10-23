@@ -4,9 +4,12 @@ import { useMemo, useState } from 'react';
 import {
   adalahJudul,
   bacaRupiah,
+  bacaTautan,
   butuhPilihan,
+  NAMA_BULAN,
   nomorPertanyaan,
   periksaIsianKandidat,
+  TAHUN_BULAN_TAHUN,
   tulisRentangRupiah,
   tulisRupiah,
   type BentukJawaban,
@@ -35,17 +38,19 @@ import { KELAS_ISIAN } from '@/app/hrd/_ui/Isian';
  * ditolak" dari orang yang tidak bisa memperbaiki apa pun.
  */
 
-type Pertanyaan = {
+export type Pertanyaan = {
   id: string;
   label: string;
   bentuk: BentukJawaban;
   hint: string | null;
   pilihan: string[];
   wajib: boolean;
+  /** Tautan bahan soal tes teknis (M1). */
+  tautanBahan?: string | null;
 };
 
 /** Satu bagian pertanyaan. Satu tautan bisa memuat beberapa. */
-type FormBagian = {
+export type FormBagian = {
   judul: string;
   versi: number | null;
   /**
@@ -56,6 +61,8 @@ type FormBagian = {
    * disimpan di tempat yang sama, dan diperiksa aturan yang sama.
    */
   ujian: boolean;
+  /** Petunjuk pengerjaan tes teknis (M1) — tampil sebelum soal. */
+  petunjuk?: string | null;
   pertanyaan: Pertanyaan[];
 };
 
@@ -362,62 +369,16 @@ export default function FormScreeningKandidat({
             bukan disatukan jadi satu daftar panjang, karena pertanyaan
             kompetensi menuntut cara berpikir yang berbeda dari pertanyaan
             kesediaan — dan yang menjawabnya perlu tahu ia sedang di bagian mana. */}
-        {forms.map((f, fi) => {
-          if (f.pertanyaan.length === 0) return null;
-
-          return (
-            <section key={`${f.judul}-${fi}`} className="space-y-4">
-              <h2 className="text-label font-semibold uppercase tracking-label text-soil">
-                {f.judul}
-              </h2>
-
-              {/* Disebutkan terang-terangan bahwa ini ujian, dan bahwa jawabannya
-                  dibaca orang. Tanpa itu, soal uraian di ekor form screening
-                  terbaca seperti pertanyaan isian biasa — dan yang dijawab
-                  sekenanya adalah bagian yang justru dinilai. */}
-              {f.ujian && (
-                <p className="rounded-xl border border-brand-200 bg-brand-50 p-3 text-dasar text-brand-800">
-                  <strong>Bagian ini ujian tulis.</strong> Jawabannya dibaca langsung oleh tim
-                  rekrutmen — tulis selengkap yang Anda perlukan. Kalau ada yang meminta tautan
-                  (portofolio, contoh pekerjaan), pastikan tautannya bisa dibuka orang lain.
-                </p>
-              )}
-
-              {f.pertanyaan.map((p) =>
-                // Judul bagian bukan pertanyaan: tidak ada kotak isian, tidak
-                // ada tanda wajib, tidak ada nomor. Ia cuma memecah daftar
-                // panjang jadi bagian yang bisa dikerjakan satu per satu.
-                adalahJudul(p.bentuk) ? (
-                  <h3
-                    key={p.id}
-                    className="border-t border-zinc-200 pt-4 text-dasar font-bold text-tinta"
-                  >
-                    {p.label}
-                    {p.hint && (
-                      <span className="mt-0.5 block text-meta font-normal text-tinta-redup">
-                        {p.hint}
-                      </span>
-                    )}
-                  </h3>
-                ) : (
-                  <Baris
-                    key={p.id}
-                    label={p.label}
-                    wajib={p.wajib}
-                    keterangan={p.hint ?? undefined}
-                    salah={pesanUntuk(null, nomorPer.get(p.id) ?? null)}
-                  >
-                    <Isian
-                      pertanyaan={p}
-                      nilai={jawaban[p.id] ?? null}
-                      ubah={(nilai) => setJawaban((lama) => ({ ...lama, [p.id]: nilai }))}
-                    />
-                  </Baris>
-                ),
-              )}
-            </section>
-          );
-        })}
+        {forms.map((f, fi) => (
+          <IsiBagian
+            key={`${f.judul}-${fi}`}
+            bagian={f}
+            nomorPer={nomorPer}
+            jawaban={jawaban}
+            ubah={(id, nilai) => setJawaban((lama) => ({ ...lama, [id]: nilai }))}
+            pesanUntuk={(nomor) => pesanUntuk(null, nomor)}
+          />
+        ))}
 
         {/* SoW (nama baru "naskah ketentuan") — di AKHIR, sesudah seluruh
             jawaban (20 Oktober 2026, keputusan HRD). Kandidat mengisi semua
@@ -523,6 +484,106 @@ export default function FormScreeningKandidat({
         Kalau ada yang tidak jelas, balas saja pesan WhatsApp dari tim rekrutmen Infarm.
       </p>
     </main>
+  );
+}
+
+/**
+ * Satu bagian (satu form) sebagaimana dibaca kandidat — kepala, kotak ujian,
+ * petunjuk pengerjaan, lalu soalnya.
+ *
+ * Diekspor untuk PRATINJAU penyunting dokumen HRD (M1, 23 Okt 2026): yang
+ * dipratinjau harus potongan yang SAMA dengan halaman kandidat, bukan
+ * gambarannya. Ini tidak membatalkan catatan di kepala berkas ("layar HRD dan
+ * halaman kandidat bukan satu komponen") — yang dibagi cuma isi bagiannya;
+ * kotak data baku, SoW, dan tombol kirim tetap milik halaman ini sendiri.
+ */
+export function IsiBagian({
+  bagian: f,
+  nomorPer,
+  jawaban,
+  ubah,
+  pesanUntuk,
+}: {
+  bagian: FormBagian;
+  nomorPer: Map<string, number | null>;
+  jawaban: Record<string, NilaiJawaban>;
+  ubah: (id: string, nilai: NilaiJawaban) => void;
+  pesanUntuk: (nomor: number | null) => string | null;
+}) {
+  if (f.pertanyaan.length === 0 && !(f.ujian && f.petunjuk)) return null;
+
+  return (
+    <section className="space-y-4">
+      <h2 className="text-label font-semibold uppercase tracking-label text-soil">{f.judul}</h2>
+
+      {/* Disebutkan terang-terangan bahwa ini ujian, dan bahwa jawabannya
+          dibaca orang. Tanpa itu, soal uraian di ekor form screening
+          terbaca seperti pertanyaan isian biasa — dan yang dijawab
+          sekenanya adalah bagian yang justru dinilai. */}
+      {f.ujian && (
+        <p className="rounded-xl border border-brand-200 bg-brand-50 p-3 text-dasar text-brand-800">
+          <strong>Bagian ini ujian tulis.</strong> Jawabannya dibaca langsung oleh tim
+          rekrutmen — tulis selengkap yang Anda perlukan. Kalau ada yang meminta tautan
+          (portofolio, contoh pekerjaan), pastikan tautannya bisa dibuka orang lain.
+        </p>
+      )}
+
+      {/* Petunjuk pengerjaan tulisan HRD (M1) — teks apa adanya, baris baru
+          dipertahankan, tanpa HTML. */}
+      {f.ujian && f.petunjuk && (
+        <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+          <p className="text-label font-semibold uppercase tracking-label text-soil">
+            Petunjuk pengerjaan
+          </p>
+          <p className="mt-1 whitespace-pre-wrap text-dasar text-zinc-700">{f.petunjuk}</p>
+        </div>
+      )}
+
+      {f.pertanyaan.map((p) =>
+        // Judul bagian bukan pertanyaan: tidak ada kotak isian, tidak
+        // ada tanda wajib, tidak ada nomor. Ia cuma memecah daftar
+        // panjang jadi bagian yang bisa dikerjakan satu per satu.
+        adalahJudul(p.bentuk) ? (
+          <h3 key={p.id} className="border-t border-zinc-200 pt-4 text-dasar font-bold text-tinta">
+            {p.label}
+            {p.hint && (
+              <span className="mt-0.5 block text-meta font-normal text-tinta-redup">{p.hint}</span>
+            )}
+          </h3>
+        ) : (
+          <Baris
+            key={p.id}
+            label={p.label}
+            wajib={p.wajib}
+            keterangan={p.hint ?? undefined}
+            salah={pesanUntuk(nomorPer.get(p.id) ?? null)}
+          >
+            <TautanBahan alamat={p.tautanBahan ?? null} />
+            <Isian pertanyaan={p} nilai={jawaban[p.id] ?? null} ubah={(nilai) => ubah(p.id, nilai)} />
+          </Baris>
+        ),
+      )}
+    </section>
+  );
+}
+
+/**
+ * "Buka bahan soal" — tautan bahan tes teknis (M1). Dibaca ulang lewat
+ * `bacaTautan()` saat digambar: hanya http/https yang jadi tautan, walau
+ * penyimpannya sudah menolak yang lain. Tab baru, tanpa perujuk.
+ */
+function TautanBahan({ alamat }: { alamat: string | null }) {
+  const url = alamat ? bacaTautan(alamat) : null;
+  if (!url) return null;
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="mt-1 inline-block text-dasar font-medium text-brand-700 underline hover:text-brand-750"
+    >
+      Buka bahan soal ↗
+    </a>
   );
 }
 
@@ -661,6 +722,8 @@ function Isian({
           className={kotak}
         />
       );
+    case 'BULAN_TAHUN':
+      return <IsianBulanTahun nilai={teks} ubah={ubah} />;
     case 'RUPIAH':
       return <IsianRupiah nilai={teks} ubah={ubah} />;
     case 'RENTANG_RUPIAH':
@@ -668,6 +731,54 @@ function Isian({
     default:
       return <input value={teks} onChange={(e) => ubah(e.target.value)} className={kotak} />;
   }
+}
+
+/**
+ * Bulan & tahun (M1) — dua kotak pilihan, disimpan `"YYYY-MM"`.
+ *
+ * Sengaja bukan `type="month"`: sebagian peramban (Safari & Firefox desktop)
+ * menggambarnya sebagai kotak teks polos tanpa petunjuk bentuk apa pun.
+ * Selagi baru satu yang dipilih, yang tersimpan separuh ("2024-" / "-03") —
+ * `periksaIsianKandidat()` yang menolaknya, satu tempat, alasan yang sama
+ * dengan rentang rupiah.
+ */
+function IsianBulanTahun({ nilai, ubah }: { nilai: string; ubah: (n: NilaiJawaban) => void }) {
+  const [tahun = '', bulan = ''] = nilai.split('-');
+  const sekarang = new Date().getFullYear();
+  const daftarTahun: number[] = [];
+  for (let t = Math.min(sekarang + 5, TAHUN_BULAN_TAHUN.sampai); t >= TAHUN_BULAN_TAHUN.dari; t--) daftarTahun.push(t);
+  const tulis = (t: string, b: string) => ubah(t === '' && b === '' ? '' : `${t}-${b}`);
+
+  return (
+    <div className="mt-1 grid grid-cols-2 gap-2">
+      <select
+        value={bulan}
+        onChange={(e) => tulis(tahun, e.target.value)}
+        aria-label="Bulan"
+        className={`${kotak} mt-0`}
+      >
+        <option value="">Bulan</option>
+        {NAMA_BULAN.map((n, i) => (
+          <option key={n} value={String(i + 1).padStart(2, '0')}>
+            {n}
+          </option>
+        ))}
+      </select>
+      <select
+        value={tahun}
+        onChange={(e) => tulis(e.target.value, bulan)}
+        aria-label="Tahun"
+        className={`${kotak} mt-0`}
+      >
+        <option value="">Tahun</option>
+        {daftarTahun.map((t) => (
+          <option key={t} value={String(t)}>
+            {t}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
 }
 
 /**

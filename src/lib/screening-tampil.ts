@@ -88,6 +88,8 @@ export type BarisJawaban = {
      * `pilihanKunci()`.
      */
     pilihan: string[];
+    /** Tautan bahan soal tes teknis (M1); null kalau tidak ada. */
+    tautanBahan: string | null;
     /** Benar/salah menurut kunci; null kalau soalnya tanpa kunci. */
     benar: boolean | null;
     /**
@@ -168,6 +170,7 @@ export type BarisMentah = {
         wajib: boolean;
         kunci: string[];
         pilihan: string[];
+        tautanBahan?: string | null;
       }[];
     };
   }[];
@@ -259,6 +262,7 @@ export function susunBarisJawaban(b: BarisMentah, sekarang: Date): BarisJawaban 
         peran: x.peran,
         kunci: x.p.kunci,
         pilihan: x.p.pilihan,
+        tautanBahan: x.p.tautanBahan ?? null,
         benar: nilai?.perSoal.get(x.p.id) ?? null,
         ujian: x.peran === 'UJIAN',
       }));

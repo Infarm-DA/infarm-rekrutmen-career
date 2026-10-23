@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { bacaNomor } from '@/lib/whatsapp';
 import { sebutanLowongan } from '@/lib/lowongan';
+import { opsiLowongan, tandaPilihanDitutup } from '@/lib/lowongan-pilihan';
 import { SUMBER_PILIHAN, perluKeterangan, type SumberPilihan } from '@/lib/sumber-lamaran';
 import { periksaSunting } from '@/lib/lamaran-sunting';
 import type { LamaranItem, LowonganPilihan } from './LamaranList';
@@ -66,7 +67,9 @@ export function SuntingLamaran({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const daftarPosisi = [...lowongan].sort((a, b) =>
+  // Lowongan ditutup tidak ditawarkan (M1) — kecuali yang sedang terpasang,
+  // supaya menyimpan perubahan lain tidak mengosongkan posisinya diam-diam.
+  const daftarPosisi = opsiLowongan(lowongan, [lamaran.positionId]).sort((a, b) =>
     sebutanLowongan(a).localeCompare(sebutanLowongan(b), 'id-ID'),
   );
 
@@ -183,6 +186,7 @@ export function SuntingLamaran({
             {daftarPosisi.map((l) => (
               <option key={l.id} value={l.id}>
                 {sebutanLowongan(l)}
+                {tandaPilihanDitutup(l)}
               </option>
             ))}
           </select>

@@ -16,7 +16,14 @@ import {
   type LamaranUntukTab,
   type TabLamaran,
 } from '@/lib/tahap';
-import { bacaCorongRingkas, dasarTidakLolos, ringkasTabCorong, untukTab as untukTabBersama } from '@/lib/hitung-tab';
+import {
+  bacaCorongRingkas,
+  dasarTidakLolos,
+  hitungBerjalanPerLowongan,
+  ringkasTabCorong,
+  untukTab as untukTabBersama,
+} from '@/lib/hitung-tab';
+import { KUERI_LOWONGAN_DIBUKA, POSISI_DITUTUP } from '@/lib/lowongan-pilihan';
 import { bolehCatatKeputusanWa, bolehTidakLolosMassal, pilihTidakLolos } from '@/lib/tidak-lolos';
 import { nilaiPilihanGanda } from '@/lib/screening';
 
@@ -347,17 +354,27 @@ export default async function LamaranPage({
    * seluruh tab kosong, dan yang membukanya mengira pelamarnya hilang.
    */
   const posisiDiminta = searchParams?.posisi ?? '';
+  /**
+   * Lowongan DITUTUP (M1) — dasar butir "Lowongan ditutup (N kandidat)" di
+   * saringan posisi. Kebalikan `KUERI_LOWONGAN_DIBUKA`, satu aturan dengan
+   * `lowonganDitutup()` (`lowongan-pilihan.ts`, dikunci `cek:lowongan`).
+   */
+  const idDitutup = (
+    await prisma.position.findMany({ where: { NOT: KUERI_LOWONGAN_DIBUKA }, select: { id: true } })
+  ).map((p) => p.id);
   const saringPosisi: string | null =
-    posisiDiminta === POSISI_BELUM_DIPETAKAN
-      ? POSISI_BELUM_DIPETAKAN
+    posisiDiminta === POSISI_BELUM_DIPETAKAN || posisiDiminta === POSISI_DITUTUP
+      ? posisiDiminta
       : posisiDiminta &&
           (await prisma.position.findUnique({ where: { id: posisiDiminta }, select: { id: true } }))
         ? posisiDiminta
         : null;
-  const wherePosisi: { positionId?: string | null } =
+  const wherePosisi: { positionId?: string | null | { in: string[] } } =
     saringPosisi === null
       ? {}
-      : { positionId: saringPosisi === POSISI_BELUM_DIPETAKAN ? null : saringPosisi };
+      : saringPosisi === POSISI_DITUTUP
+        ? { positionId: { in: idDitutup } }
+        : { positionId: saringPosisi === POSISI_BELUM_DIPETAKAN ? null : saringPosisi };
 
   /**
    * TAB YANG SEDANG DIBUKA — sekarang tinggal di alamat (11 September 2026).
@@ -519,6 +536,13 @@ export default async function LamaranPage({
   const paketPer = new Map(lowongan.map((l) => [l.id, l.memakai]));
 
   const sekarang = new Date();
+
+  // N pada "Lowongan ditutup (N kandidat)" — "berjalan" = aturan yang sama
+  // dengan kartu lowongan (`hitungBerjalanPerLowongan()`), bukan hitungan kedua.
+  const berjalanDitutup =
+    idDitutup.length === 0
+      ? 0
+      : [...(await hitungBerjalanPerLowongan(idDitutup, paketPer, sekarang)).values()].reduce((a, b) => a + b, 0);
 
   /**
    * SELURUH yang sudah diproses, dibaca ringkas lalu dipilah di sini.
@@ -1179,6 +1203,7 @@ export default async function LamaranPage({
           // Saringan posisi yang BERLAKU — sudah diperiksa server; id yang
           // tidak dikenal sampai di sini sebagai null.
           posisiDipilih={saringPosisi}
+          berjalanDitutup={berjalanDitutup}
           sesiTanpaLamaran={sesiTanpaLamaran}
           dibukaTerakhir={dibukaTerakhir}
           urutDibuka={urutDibuka}

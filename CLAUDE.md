@@ -3797,7 +3797,7 @@ jawabannya berjajar tanpa cara membedakannya.
 diterbitkan. Yang tersisa jaring pengaman terhadap salah tempel, bukan aturan
 psikometri.
 
-`cek:screening` mengunci **jumlah bentuknya (13)**. Kalau baris itu gagal, yang
+`cek:screening` mengunci **jumlah bentuknya (14 sejak Bulan & tahun, M1)**. Kalau baris itu gagal, yang
 benar bukan menaikkan angkanya melainkan memeriksa tiga tempat lebih dulu:
 `FormScreeningKandidat.tsx`, `periksaIsianKandidat()`, dan `TinjauJawaban.tsx`.
 Bentuk yang lolos ke database tapi tidak dikenal layar muncul sebagai kotak
@@ -3936,7 +3936,7 @@ Yang benar-benar berbeda cuma tiga, dan ketiganya di layar:
 
 | | Form screening | Ujian tulis |
 |---|---|---|
-| Bentuk jawaban | 13 (`SEMUA_BENTUK`) | **4** (`BENTUK_UJIAN`) |
+| Bentuk jawaban | 14 (`SEMUA_BENTUK`, sejak M1) | **4** (`BENTUK_UJIAN`) |
 | `jenisId` | wajib | **null** — ujian tidak berjenis |
 | Kotak di Pemetaan | nomor 2 | nomor 3, terpisah |
 | Saat ditinjau HRD | bidang kiri | **bidang kanan sendiri** |
@@ -5774,6 +5774,70 @@ psikotes" tetap di `cek:tahap`. Jangan kembalikan bidangnya.
 
 ~~Halaman Template pesan → Prescreening (WA)~~ — dibangun Tahap H3, di bawah.
 Izin akses tetap `requireHrd()`.
+
+### Penyunting dokumen & lowongan ditutup — M1 (23 Oktober 2026)
+
+Mockup `PL-Dokumen-Daftar`, `PL-Dokumen-Prescreening`, `-TesTeknis`, `-DataDiri`,
+`PL-Lowongan-Ditutup`; keputusan bagian **9e**. Migrasi
+`20261103090000_dokumen_penyunting` — **`npm run db:deploy` DAN `npm run staging:migrasi`
+SEBELUM deploy** (hanya menambah: `BentukJawaban.BULAN_TAHUN` di ekor,
+`screening_forms.diubah_oleh_id` & `petunjuk`, `screening_questions.tautan_bahan`).
+Kode lama tetap jalan sesudah migrasi; kode baru gagal di setiap pembacaan form
+tanpa migrasinya.
+
+**Tab Dokumen = daftar** (`screening/DaftarDokumen.tsx`, `?jenis=prescreening|tes-teknis|data-diri`),
+menggantikan `PustakaScreening` + `FormManager` (keduanya dibuang). Penyuntingnya HALAMAN
+`/hrd/pengaturan-lowongan/dokumen/[akarId]` (`PenyuntingDokumen.tsx`), semua HRD.
+
+Enam hal yang jangan diubah tanpa membaca ini:
+
+- **Satu jalan tulis penyunting: `simpanDokumen()`** (`screening-store.ts`, route
+  `POST /api/hrd/screening/dokumen/[akarId]`) — SATU transaksi, kunci `FOR UPDATE` pada
+  baris akar. `terbitkan: true` = "Simpan sebagai versi N+1" (terbit DAN berlaku);
+  `false` = "Simpan draf" (draf keluarga, satu per keluarga). Layar mengirim versi
+  berlaku & `updatedAt` draf yang DILIHATNYA; berbeda = `KonflikDokumenError` → 409.
+  Route lama `form/[id]` (SIMPAN/TERBITKAN/PAKAI) tetap ada — Riwayat versi memakai PAKAI
+  & DELETE — dan sekarang ikut menyalin `petunjuk`/`tautanBahan` (petunjuk yang tidak
+  disebut = tidak disentuh).
+- **Menyimpan versi tidak memindahkan tab siapa pun**: `paketTahapLowongan()` membaca
+  dokumen yang DIPASANG (`position_screening_forms` → akar), terbit atau belum. Karena itu
+  tidak ada riwayat tahap; uji M1 #4 menguncinya.
+- **Pratinjau memakai penampil yang SAMA**: teks WA = `teksPertanyaanWa()` (judul bagian
+  tetap `*tebal*` — mockup menulisnya polos, tidak diikuti); pratinjau kandidat =
+  `IsiBagian` yang diekspor dari `FormScreeningKandidat.tsx` (halaman `/s/` memakainya juga).
+  Halaman kandidat tetap tanpa nomor soal.
+- **Tes teknis TETAP tanpa pilihan ganda** (`BENTUK_UJIAN` tidak berubah; mockup
+  mengusulkannya, keputusan 23 Okt 2026 menolak). `BENTUK_UTAMA` cuma urutan tampil di
+  pemilih; bentuk lama dokumen tetap tampil di "Lainnya". Kunci prescreening yang sudah
+  ada ikut tersalin. `sebutanBentuk()` = istilah mockup ("Isian singkat", "Tautan hasil
+  kerja"); `LABEL_BENTUK` tetap untuk layar lain.
+- **Bulan & tahun** disimpan `"YYYY-MM"` (`bulanTahunSah`/`tulisBulanTahun`), dua dropdown
+  di `/s/` (bukan `type="month"`). **Tautan bahan** hanya UJIAN, hanya http/https
+  (`bacaTautan`), tampil "Buka bahan soal ↗" di `/s/` dan "Bahan soal ↗" di
+  `IsiJawabanScreening`. **Petunjuk** hanya UJIAN, tampil sebelum soal.
+- **Ditunda:** kelompok berulang dan nomor WhatsApp terkunci (peta-dampak M1-a/M1-b).
+
+**Lowongan ditutup — SATU penyaring** `src/lib/lowongan-pilihan.ts` (murni):
+`lowonganDitutup()` (= `statusLowongan() === 'DITUTUP'`; "lewat tanggal tutup" tetap
+ditawarkan), `opsiLowongan(daftar, tetap)` (yang sedang terpasang tetap muncul, bertanda
+"(ditutup)"), `pisahLowongan()`, `KUERI_LOWONGAN_DIBUKA` (setara `{ isActive: true }`, dikunci
+`cek:lowongan`), `POSISI_DITUTUP` (`?posisi=lowongan-ditutup`). Dipakai tab Lowongan,
+Gabungkan, kolom Dipakai di, Pindahkan ke Lolos CV, Ubah data & posisi, Ketik manual,
+Template pesan (`?ditutup=1`), saringan posisi Progress rekrutmen, `/s/`. **Daftar
+lowongan lengkap TIDAK disaring** — lencana, nama posisi baris, dan paket per lamaran
+tetap membacanya; yang disaring hanya opsinya. `cek:lowongan` memindai setiap pemilih;
+pemilih BARU wajib memakai `opsiLowongan()` dan ditambahkan ke daftar pindainya.
+Halaman Kandidat (M2b) belum dibangun — tinggal memakai `opsiLowongan()`.
+
+Selisih dari mockup yang disengaja: tab Lowongan tetap kartu H2 (saklar + formulir samping),
+hanya ditambah penyembunyian; "ditutup <tgl>" memakai tanggal tutup yang diisi (jam saklar
+dimatikan tidak tercatat); wizard "Langkah 2 dari 4" di pratinjau data diri tidak diikuti
+(halaman kandidat satu gulungan).
+
+Uji: `uji/m1/` (Playwright ke dev:staging, data `UJI-M1 —`; pembersih
+`UJI_AWALAN="UJI-M1 —" UJI_EMAIL="uji-m1." npx tsx uji/f1f2/bersihkan.ts --hapus` lalu
+`npx tsx uji/m1/bersihkan-jenis.ts --hapus`, yang juga membandingkan snapshot);
+`npx tsx uji/m1/konsistensi-staging.ts` menjalankan `cek:konsistensi` ke staging.
 
 ### Template pesan — Tahap H3 (20 Oktober 2026, commit `ab1fdc9`)
 

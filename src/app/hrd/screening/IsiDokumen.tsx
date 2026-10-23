@@ -1,8 +1,10 @@
 import { requireHrd } from '@/lib/guards';
 import { ISIAN_BAKU } from '@/lib/screening';
 import CaraKerja from '../_ui/CaraKerja';
-import PustakaScreening from './PustakaScreening';
+import DaftarDokumen, { type JenisDokumen } from './DaftarDokumen';
 import { susunPustakaDokumen } from './pustaka-dokumen';
+
+const JENIS: JenisDokumen[] = ['prescreening', 'tes-teknis', 'data-diri'];
 
 /**
  * Tab Dokumen di Pengaturan lowongan: pustaka prescreening, tes teknis, dan
@@ -22,15 +24,22 @@ import { susunPustakaDokumen } from './pustaka-dokumen';
  *
  * Penyusun pustakanya `susunPustakaDokumen()`, satu-satunya, dipakai juga oleh
  * halaman Rincian lowongan.
+ *
+ * **M1 (23 Oktober 2026):** daftar per jenis (`DaftarDokumen`, mockup
+ * `PL-Dokumen-Daftar`); penyuntingnya halaman penuh
+ * `/hrd/pengaturan-lowongan/dokumen/[akarId]`. Jenis yang dibuka tinggal di
+ * alamat (`?jenis=`) supaya kembali dari penyunting mendarat di jenis yang sama.
  */
-export default async function IsiDokumen() {
+export default async function IsiDokumen({ jenis }: { jenis?: string }) {
   await requireHrd();
 
   const pustaka = await susunPustakaDokumen();
+  const jenisAwal = JENIS.includes(jenis as JenisDokumen) ? (jenis as JenisDokumen) : 'prescreening';
 
   return (
     <div>
-      <PustakaScreening
+      <DaftarDokumen
+        jenisAwal={jenisAwal}
         naskah={pustaka.keluargaNaskah}
         form={pustaka.keluargaFormBiasa}
         ujian={pustaka.keluargaUjian}
@@ -62,8 +71,14 @@ export function CaraKerjaDokumen() {
         <strong>Template pesan</strong>.
       </p>
       <p>
-        Versi yang sudah terbit <strong>tidak bisa diedit</strong>; pelamar yang sudah dikirimi
-        tetap menerima bunyi lamanya. Untuk mengubahnya, buat versi baru.
+        Tombol <strong>Sunting</strong> membuka halaman penyunting. <strong>Simpan sebagai versi
+        baru</strong> langsung berlaku untuk pengiriman berikutnya; pelamar yang sudah dikirimi
+        tetap menerima bunyi lamanya. <strong>Simpan draf</strong> menyimpan pekerjaan yang belum
+        selesai tanpa mengubah apa pun yang dikirim.
+      </p>
+      <p>
+        Kolom <strong>Dipakai di lowongan</strong> hanya menyebut lowongan yang dibuka; lowongan
+        yang ditutup tidak ditampilkan di daftar pilihan mana pun.
       </p>
       <p>
         Menghapus dokumen <strong>tidak mengubah jawaban yang sudah masuk</strong>. Yang pernah

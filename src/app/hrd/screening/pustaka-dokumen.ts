@@ -7,9 +7,57 @@ import {
   daftarNaskah,
   kunciKeluarga,
 } from '@/lib/screening-store';
-import type { JenisFormPilihan, PeranForm } from '@/lib/screening';
+import type { JenisFormPilihan, PeranForm, PertanyaanDraf } from '@/lib/screening';
+import { sebutanLowongan, statusLowongan } from '@/lib/lowongan';
+import { lowonganDitutup } from '@/lib/lowongan-pilihan';
 import type { KeluargaNaskah, VersiNaskah } from './NaskahManager';
-import type { KeluargaForm, VersiForm } from './FormManager';
+
+/** Satu versi satu dokumen (prescreening / tes teknis / formulir data diri). */
+export type VersiForm = {
+  id: string;
+  versi: number | null;
+  judul: string;
+  /** Kosong untuk ujian tulis & prescreening — keduanya tidak berjenis. */
+  jenisId: string | null;
+  jenisNama: string | null;
+  /** Sama untuk seluruh versi satu keluarga. */
+  peran: PeranForm;
+  terbitPada: string | null;
+  dipakai: boolean;
+  disusunOleh: string | null;
+  /** Yang terakhir menyimpan baris ini (M1); baris lama jatuh ke penyusunnya. */
+  diubahOleh: string | null;
+  diubahPada: string;
+  /** Berapa tautan yang benar-benar mengirim versi ini. */
+  terkirim: number;
+  /** Petunjuk pengerjaan tes teknis (M1). */
+  petunjuk: string | null;
+  pertanyaan: PertanyaanDraf[];
+};
+
+/** Lowongan DIBUKA yang memasang satu dokumen — kolom "Dipakai di lowongan" (M1). */
+export type PemakaiDokumen = {
+  id: string;
+  sebutan: string;
+  mode: 'WHATSAPP' | 'APLIKASI';
+};
+
+export type KeluargaForm = {
+  akarId: string;
+  judul: string;
+  jenisId: string | null;
+  jenisNama: string | null;
+  peran: PeranForm;
+  /** Berapa lowongan memasang dokumen ini — SEMUA, termasuk yang ditutup (penghapusan menyebutnya). */
+  lowongan: number;
+  /**
+   * Lowongan yang DIBUKA saja (M1, penyaring bersama `lowongan-pilihan.ts`):
+   * dokumen yang cuma dipasang di lowongan ditutup terbaca "Belum dipakai
+   * lowongan yang dibuka".
+   */
+  dipakaiDi: PemakaiDokumen[];
+  versi: VersiForm[];
+};
 
 /**
  * Pustaka dokumen (SoW, prescreening, tes teknis, formulir data diri) beserta
@@ -56,7 +104,7 @@ function urutVersi(a: { versi: number | null }, b: { versi: number | null }) {
 }
 
 export async function susunPustakaDokumen() {
-  const [naskah, form, jenisForm, definisiTest] = await Promise.all([
+  const [naskah, form, jenisForm, definisiTest, pemasangan] = await Promise.all([
     daftarNaskah(),
     daftarForm(),
     daftarJenisForm(),
@@ -80,7 +128,50 @@ export async function susunPustakaDokumen() {
         config: true,
       },
     }),
+    // Lowongan yang memasang tiap dokumen (M1) — nama & mode untuk kolom
+    // "Dipakai di lowongan". Yang ditutup disaring di bawah, lewat aturan bersama.
+    prisma.positionScreeningForm.findMany({
+      orderBy: { sequence: 'asc' },
+      select: {
+        formId: true,
+        position: {
+          select: {
+            id: true,
+            name: true,
+            jabatan: true,
+            posisi: true,
+            isActive: true,
+            openAt: true,
+            closeAt: true,
+            modePrescreening: true,
+          },
+        },
+      },
+    }),
   ]);
+
+  const sekarang = new Date();
+  const dipakaiPer = new Map<string, PemakaiDokumen[]>();
+  for (const p of pemasangan) {
+    const status = statusLowongan(
+      { aktif: p.position.isActive, openAt: p.position.openAt, closeAt: p.position.closeAt },
+      sekarang,
+    );
+    if (lowonganDitutup({ status })) continue;
+    const daftar = dipakaiPer.get(p.formId) ?? [];
+    daftar.push({ id: p.position.id, sebutan: sebutanLowongan(p.position), mode: p.position.modePrescreening });
+    dipakaiPer.set(p.formId, daftar);
+  }
+
+  // Nama pengubah terakhir (M1) — tanpa relasi, pola template_kiriman.
+  const idPengubah = [...new Set(form.map((f) => f.diubahOlehId).filter((x): x is string => x !== null))];
+  const namaPengubah = new Map(
+    idPengubah.length === 0
+      ? []
+      : (await prisma.hrdUser.findMany({ where: { id: { in: idPengubah } }, select: { id: true, name: true } })).map(
+          (u) => [u.id, u.name],
+        ),
+  );
 
   const pilihanTest: PilihanTest[] = definisiTest.map((t) => ({
     kode: t.code,
@@ -160,8 +251,10 @@ export async function susunPustakaDokumen() {
       terbitPada: f.publishedAt?.toISOString() ?? null,
       dipakai: f.isActive,
       disusunOleh: f.createdBy?.name ?? null,
+      diubahOleh: (f.diubahOlehId ? namaPengubah.get(f.diubahOlehId) : null) ?? f.createdBy?.name ?? null,
       diubahPada: f.updatedAt.toISOString(),
       terkirim: f._count.terkirim,
+      petunjuk: f.petunjuk,
       pertanyaan: f.pertanyaan.map((p) => ({
         label: p.label,
         bentuk: p.bentuk,
@@ -169,6 +262,7 @@ export async function susunPustakaDokumen() {
         pilihan: p.pilihan,
         kunci: p.kunci,
         wajib: p.wajib,
+        tautanBahan: p.tautanBahan,
       })),
     });
     petaForm.set(kunci, daftar);
@@ -193,6 +287,7 @@ export async function susunPustakaDokumen() {
       // keluarga selalu sama nilainya (`buatDrafForm()` menyalinnya).
       peran: peranPer.get(akarId) ?? berlaku.peran,
       lowongan: lowonganFormPer.get(akarId) ?? 0,
+      dipakaiDi: dipakaiPer.get(akarId) ?? [],
       versi: urut,
     });
   }

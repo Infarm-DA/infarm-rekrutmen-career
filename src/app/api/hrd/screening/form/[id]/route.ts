@@ -9,7 +9,7 @@ import {
   simpanDrafForm,
   terbitkanForm,
 } from '@/lib/screening-store';
-import { BATAS_PERTANYAAN, SEMUA_BENTUK } from '@/lib/screening';
+import { BATAS_PERTANYAAN, BATAS_PETUNJUK, SEMUA_BENTUK } from '@/lib/screening';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,6 +26,8 @@ const pertanyaan = z.object({
   // `periksaFormTerbit()` saat terbit, dan dirapikan `rapikanDraf()` saat simpan.
   kunci: z.array(z.string().max(200)).max(30).default([]),
   wajib: z.boolean(),
+  // Tautan bahan soal tes teknis (M1). Tidak disebut = tidak ada.
+  tautanBahan: z.string().max(500).nullish(),
 });
 
 const schema = z.discriminatedUnion('action', [
@@ -43,6 +45,8 @@ const schema = z.discriminatedUnion('action', [
     // pertanyaan ditolak di batas sistem, jauh sebelum aturan yang sebenarnya
     // sempat membacanya, dan pesannya cuma "Data tidak valid."
     pertanyaan: z.array(pertanyaan).max(BATAS_PERTANYAAN),
+    // Petunjuk tes teknis (M1). TIDAK disebut = petunjuk yang ada dibiarkan.
+    petunjuk: z.string().max(BATAS_PETUNJUK).nullish(),
   }),
   // Sama seperti naskah: memberlakukan harus diminta, bukan terjadi karena
   // tidak disebut.
@@ -71,13 +75,15 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             pilihan: p.pilihan,
             kunci: p.kunci,
             wajib: p.wajib,
+            tautanBahan: p.tautanBahan ?? null,
           })),
-        });
+          ...(body.petunjuk !== undefined ? { petunjuk: body.petunjuk } : {}),
+        }, user.id);
         return NextResponse.json({ ok: true, updatedAt: form.updatedAt });
       }
 
       case 'TERBITKAN': {
-        const hasil = await terbitkanForm(params.id, body.berlakukan);
+        const hasil = await terbitkanForm(params.id, body.berlakukan, user.id);
         return NextResponse.json({
           ok: true,
           versi: hasil.baris.version,

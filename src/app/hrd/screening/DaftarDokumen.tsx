@@ -1,0 +1,836 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  adalahJudul,
+  nomorPertanyaan,
+  periksaNamaJenisForm,
+  teksPertanyaanWa,
+  type JenisFormPilihan,
+  type PeranForm,
+} from '@/lib/screening';
+import Modal, { KakiModal, KepalaModal } from '../_ui/Modal';
+import { SaklarSegmen } from '../_ui/SaklarSegmen';
+import { ChipSaring } from '../_ui/Chip';
+import { KELAS_KARTU } from '../_ui/Kartu';
+import { KELAS_TABEL } from '../_ui/Tabel';
+import { Lencana } from '../_ui/Lencana';
+import { KELAS_PANEL_MENU, PemisahMenu, TombolTitikTiga, kelasButirMenu } from '../_ui/MenuBaris';
+import { kelasTombol } from '../_ui/Tombol';
+import { KELAS_ISIAN } from '../_ui/Isian';
+import { IconCari } from '../_ui/Icons';
+import { kotakIsian, labelIsian, waktuTampil } from './_ui';
+import NaskahManager, { type KeluargaNaskah } from './NaskahManager';
+import type { KeluargaForm, VersiForm } from './pustaka-dokumen';
+
+/**
+ * Daftar dokumen per jenis — Prescreening · Tes teknis · Formulir data diri
+ * (M1, 23 Oktober 2026, mockup `PL-Dokumen-Daftar`).
+ *
+ * Menggantikan penyunting yang menempel di halaman (`FormManager`). Yang di sini
+ * tinggal MEMILIH dan MENGELOLA: menyunting satu dokumen pindah ke halaman
+ * penuh `/hrd/pengaturan-lowongan/dokumen/[akarId]`, karena menyusun puluhan
+ * pertanyaan adalah satu pekerjaan utuh, dan menaruhnya di sebelah daftar
+ * memotong lebarnya jadi separuh.
+ *
+ * Tiga hal yang jangan diubah tanpa membaca ini:
+ *
+ *  - **"Dipakai di lowongan" hanya lowongan yang DIBUKA** — penyaring bersama
+ *    `lowongan-pilihan.ts`, dipasang di `susunPustakaDokumen()`. Penghapusan
+ *    tetap menyebut SEMUA lowongan (`lowongan`), karena lowongan ditutup pun
+ *    kehilangan dokumennya.
+ *  - **Pratinjau teks WhatsApp = `teksPertanyaanWa()`**, penyusun yang sama
+ *    dengan pesan sungguhan (`prescreening-wa.ts`). Bukan salinan — yang
+ *    berbeda sedikit saja membuat HRD menyalin teks yang tidak pernah dikirim.
+ *  - **SoW lewat aplikasi TIDAK dihapus** (keputusan 23 Okt 2026): tautan kecil
+ *    di bawah saklar membuka pustakanya, untuk lowongan mode aplikasi.
+ */
+
+export type JenisDokumen = 'prescreening' | 'tes-teknis' | 'data-diri';
+
+const PERAN: Record<JenisDokumen, PeranForm> = {
+  prescreening: 'PRESCREENING',
+  'tes-teknis': 'UJIAN',
+  'data-diri': 'FORM',
+};
+
+const SEBUTAN: Record<JenisDokumen, { teks: string; buat: string; ini: string }> = {
+  prescreening: { teks: 'Prescreening', buat: 'Buat prescreening', ini: 'prescreening' },
+  'tes-teknis': { teks: 'Tes teknis', buat: 'Buat tes teknis', ini: 'tes teknis' },
+  'data-diri': { teks: 'Formulir data diri', buat: 'Buat formulir data diri', ini: 'formulir data diri' },
+};
+
+type Saring = 'SEMUA' | 'DIPAKAI' | 'BELUM';
+
+/** Versi yang dibaca di daftar: yang berlaku, kalau belum ada yang terbit draf. */
+function versiTampil(k: KeluargaForm): VersiForm | null {
+  return k.versi.find((v) => v.dipakai && v.versi !== null) ?? k.versi.find((v) => v.versi === null) ?? k.versi[0] ?? null;
+}
+
+/** Baris yang paling akhir disimpan di keluarga itu — "Terakhir diubah". */
+function terakhirDiubah(k: KeluargaForm): VersiForm | null {
+  return [...k.versi].sort((a, b) => b.diubahPada.localeCompare(a.diubahPada))[0] ?? null;
+}
+
+function hitungIsi(v: VersiForm | null): { bagian: number; soal: number } {
+  if (!v) return { bagian: 0, soal: 0 };
+  return {
+    bagian: v.pertanyaan.filter((p) => adalahJudul(p.bentuk)).length,
+    soal: nomorPertanyaan(v.pertanyaan).filter((n) => n !== null).length,
+  };
+}
+
+export default function DaftarDokumen({
+  jenisAwal,
+  prescreening,
+  ujian,
+  form,
+  naskah,
+  jenis,
+  isianBaku,
+}: {
+  jenisAwal: JenisDokumen;
+  prescreening: KeluargaForm[];
+  ujian: KeluargaForm[];
+  form: KeluargaForm[];
+  naskah: KeluargaNaskah[];
+  jenis: JenisFormPilihan[];
+  isianBaku: { label: string; keterangan: string }[];
+}) {
+  const router = useRouter();
+  const [jenisDok, setJenisDok] = useState<JenisDokumen>(jenisAwal);
+  const [cari, setCari] = useState('');
+  const [saring, setSaring] = useState<Saring>('SEMUA');
+  const [pilih, setPilih] = useState<string | null>(null);
+  const [tampilSow, setTampilSow] = useState(false);
+
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [kabar, setKabar] = useState<string | null>(null);
+
+  const [buat, setBuat] = useState(false);
+  const [judulBaru, setJudulBaru] = useState('');
+  const [jenisBaru, setJenisBaru] = useState(jenis[0]?.id ?? '');
+
+  const [menu, setMenu] = useState<{ akarId: string; x: number; y: number } | null>(null);
+  const [riwayat, setRiwayat] = useState<KeluargaForm | null>(null);
+  const [hapusVersi, setHapusVersi] = useState<VersiForm | null>(null);
+  const [buang, setBuang] = useState<KeluargaForm | null>(null);
+  const [kelolaJenis, setKelolaJenis] = useState(false);
+
+  const daftar = jenisDok === 'prescreening' ? prescreening : jenisDok === 'tes-teknis' ? ujian : form;
+  const kata = SEBUTAN[jenisDok];
+
+  // Jenis dokumen ikut di alamat supaya "Batal" dari penyunting kembali ke
+  // daftar yang sama. Tanpa memuat ulang — yang berubah cuma alamatnya.
+  useEffect(() => {
+    const u = new URL(window.location.href);
+    if (u.searchParams.get('jenis') === jenisDok) return;
+    u.searchParams.set('tab', 'dokumen');
+    u.searchParams.set('jenis', jenisDok);
+    window.history.replaceState(null, '', u.toString());
+  }, [jenisDok]);
+
+  // Menu ⋯ digambar `fixed` di luar tabel (tabel bergulir mendatar dan akan
+  // memotongnya); tertutup saat halaman digulir atau ukuran layar berubah.
+  useEffect(() => {
+    if (!menu) return;
+    const tutup = () => setMenu(null);
+    window.addEventListener('scroll', tutup, true);
+    window.addEventListener('resize', tutup);
+    return () => {
+      window.removeEventListener('scroll', tutup, true);
+      window.removeEventListener('resize', tutup);
+    };
+  }, [menu]);
+
+  const tersaring = useMemo(() => {
+    const k = cari.trim().toLowerCase();
+    return daftar.filter((d) => {
+      if (saring === 'DIPAKAI' && d.dipakaiDi.length === 0) return false;
+      if (saring === 'BELUM' && d.dipakaiDi.length > 0) return false;
+      return k === '' || d.judul.toLowerCase().includes(k);
+    });
+  }, [daftar, cari, saring]);
+
+  const jumlahDipakai = daftar.filter((d) => d.dipakaiDi.length > 0).length;
+  const dipilih = tersaring.find((d) => d.akarId === pilih) ?? tersaring[0] ?? null;
+  const pratinjauWa = jenisDok === 'prescreening' && dipilih ? versiTampil(dipilih) : null;
+  const teksWa = pratinjauWa ? teksPertanyaanWa(pratinjauWa.pertanyaan) : '';
+
+  async function panggil(url: string, init: RequestInit, tag: string) {
+    setBusy(tag);
+    setError(null);
+    setKabar(null);
+    const res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...init });
+    const json = await res.json().catch(() => ({}));
+    setBusy(null);
+    if (!res.ok) {
+      setError(json.message ?? 'Tindakan gagal.');
+      return null;
+    }
+    router.refresh();
+    return json as Record<string, unknown>;
+  }
+
+  const peran = PERAN[jenisDok];
+  const tanpaJenis = peran !== 'FORM';
+  const adaJenis = tanpaJenis || jenis.length > 0;
+
+  async function buatBaru() {
+    const out = await panggil(
+      '/api/hrd/screening/form',
+      {
+        method: 'POST',
+        body: JSON.stringify({ action: 'BARU', jenisId: tanpaJenis ? null : jenisBaru, judul: judulBaru, peran }),
+      },
+      'baru',
+    );
+    if (out && typeof out.id === 'string') {
+      setBuat(false);
+      setJudulBaru('');
+      router.push(`/hrd/pengaturan-lowongan/dokumen/${out.id}`);
+    }
+  }
+
+  async function salinTeks() {
+    try {
+      await navigator.clipboard.writeText(teksWa);
+      setKabar('Teks pertanyaan disalin.');
+    } catch {
+      setError('Peramban menolak menyalin. Pilih teksnya lalu salin manual.');
+    }
+  }
+
+  const menuK = menu ? daftar.find((d) => d.akarId === menu.akarId) ?? null : null;
+
+  return (
+    <div className="mt-4 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <SaklarSegmen<JenisDokumen>
+            label="Jenis dokumen"
+            nilai={jenisDok}
+            onPilih={(k) => {
+              setJenisDok(k);
+              setPilih(null);
+              setSaring('SEMUA');
+              setTampilSow(false);
+            }}
+            pilihan={(['prescreening', 'tes-teknis', 'data-diri'] as const).map((k) => ({
+              kunci: k,
+              teks: `${SEBUTAN[k].teks} ${(k === 'prescreening' ? prescreening : k === 'tes-teknis' ? ujian : form).length}`,
+            }))}
+          />
+          {jenisDok === 'prescreening' && (
+            <button
+              type="button"
+              onClick={() => setTampilSow((v) => !v)}
+              aria-expanded={tampilSow}
+              className="text-meta text-tinta-redup underline-offset-2 hover:text-zinc-700 hover:underline"
+            >
+              SoW lewat aplikasi · {tampilSow ? 'tutup' : 'buka'}
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {jenisDok === 'data-diri' && (
+            <button type="button" onClick={() => setKelolaJenis(true)} className={kelasTombol('sekunder')}>
+              Jenis form ({jenis.length})
+            </button>
+          )}
+          <button type="button" onClick={() => setBuat(true)} className={kelasTombol('utama', 'sedang')}>
+            + {kata.buat}
+          </button>
+        </div>
+      </div>
+
+      <p className="text-meta text-tinta-redup">
+        {jenisDok === 'prescreening' ? (
+          <>
+            Prescreening disusun di sini, lalu dipasang ke lowongan di Rincian lowongan. Lowongan
+            bermode WhatsApp mengirimnya sebagai teks bernomor lewat penanda{' '}
+            <code>{'{{pertanyaan}}'}</code>.
+          </>
+        ) : jenisDok === 'tes-teknis' ? (
+          <>Tes teknis dikerjakan kandidat lewat tautan aplikasi setelah psikotes, lalu dipasang ke lowongan di Rincian lowongan.</>
+        ) : (
+          <>Formulir data diri dikirim bersama undangan interview dan tidak pernah ikut terkirim ke user peminta.</>
+        )}
+      </p>
+
+      {error && (
+        <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-800">{error}</p>
+      )}
+      {kabar && (
+        <p className="rounded-xl border border-brand-200 bg-brand-50 p-3 text-isi text-brand-800">{kabar}</p>
+      )}
+
+      {tampilSow && jenisDok === 'prescreening' ? (
+        <div>
+          <p className="max-w-baca text-meta leading-relaxed text-tinta-redup">
+            Pustaka SoW hanya dipakai lowongan yang prescreening-nya <strong>lewat aplikasi</strong>:
+            kandidat membacanya di akhir tautan lalu menekan setuju atau tidak. Lowongan lewat WhatsApp
+            memakai <strong>tautan Google Docs</strong> di Rincian lowongan.
+          </p>
+          <NaskahManager keluarga={naskah} isianBaku={isianBaku} />
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-start gap-4">
+          <div className={`${KELAS_KARTU} min-w-0 flex-[999_1_640px]`}>
+            <div className="flex flex-wrap items-center gap-2 border-b border-zinc-100 p-3">
+              <div className="relative min-w-[12rem] flex-[0_1_280px]">
+                <IconCari className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-zinc-400" />
+                <input
+                  value={cari}
+                  onChange={(e) => setCari(e.target.value)}
+                  placeholder="Cari dokumen"
+                  aria-label="Cari dokumen"
+                  className={`${KELAS_ISIAN} w-full pl-9`}
+                />
+              </div>
+              <ChipSaring aktif={saring === 'SEMUA'} onClick={() => setSaring('SEMUA')}>
+                Semua <strong>{daftar.length}</strong>
+              </ChipSaring>
+              <ChipSaring aktif={saring === 'DIPAKAI'} onClick={() => setSaring('DIPAKAI')}>
+                Dipakai <strong>{jumlahDipakai}</strong>
+              </ChipSaring>
+              <ChipSaring aktif={saring === 'BELUM'} onClick={() => setSaring('BELUM')}>
+                Belum dipakai <strong>{daftar.length - jumlahDipakai}</strong>
+              </ChipSaring>
+            </div>
+
+            {daftar.length === 0 ? (
+              <p className="p-8 text-center text-meta text-tinta-redup">
+                Belum ada {kata.ini}. Tekan “{kata.buat}” untuk menyusun yang pertama.
+              </p>
+            ) : tersaring.length === 0 ? (
+              <p className="p-8 text-center text-meta text-tinta-redup">Tidak ada dokumen yang cocok.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className={`${KELAS_TABEL.tabel} min-w-[720px]`}>
+                  <thead>
+                    <tr>
+                      <th className={KELAS_TABEL.kepala}>Dokumen</th>
+                      <th className={KELAS_TABEL.kepala}>Dipakai di lowongan</th>
+                      <th className={KELAS_TABEL.kepala}>Versi</th>
+                      <th className={KELAS_TABEL.kepala}>Terakhir diubah</th>
+                      <th className={`${KELAS_TABEL.kepala} text-right`}>Tindakan</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {tersaring.map((d) => {
+                      const v = versiTampil(d);
+                      const isi = hitungIsi(v);
+                      const ubah = terakhirDiubah(d);
+                      const berlaku = d.versi.find((x) => x.dipakai && x.versi !== null) ?? null;
+                      const draf = d.versi.find((x) => x.versi === null) ?? null;
+                      const terpilih = jenisDok === 'prescreening' && dipilih?.akarId === d.akarId;
+                      return (
+                        <tr
+                          key={d.akarId}
+                          className={terpilih ? KELAS_TABEL.terpilih : ''}
+                          onClick={() => setPilih(d.akarId)}
+                        >
+                          <td className={KELAS_TABEL.sel}>
+                            <span className="block font-semibold text-tinta">{d.judul || '(belum diberi judul)'}</span>
+                            <span className="text-meta text-tinta-redup">
+                              {isi.bagian} bagian · {isi.soal} pertanyaan
+                              {d.jenisNama ? ` · ${d.jenisNama}` : ''}
+                            </span>
+                          </td>
+                          <td className={KELAS_TABEL.sel}>
+                            {d.dipakaiDi.length === 0 ? (
+                              <span className="text-meta text-tinta-redup">Belum dipakai lowongan yang dibuka</span>
+                            ) : (
+                              <span className="flex flex-wrap gap-1">
+                                {d.dipakaiDi.map((l) => (
+                                  <Lencana key={l.id}>
+                                    {l.sebutan}
+                                    {jenisDok === 'prescreening' ? ` · ${l.mode === 'WHATSAPP' ? 'WA' : 'aplikasi'}` : ''}
+                                  </Lencana>
+                                ))}
+                              </span>
+                            )}
+                          </td>
+                          <td className={KELAS_TABEL.sel}>
+                            {berlaku ? (
+                              <span className="font-semibold tabular-nums text-tinta">v{berlaku.versi}</span>
+                            ) : (
+                              <span className="text-meta text-amber-800">belum terbit</span>
+                            )}
+                            {draf && berlaku && (
+                              <span className="ml-1.5">
+                                <Lencana nada="amber">ada draf</Lencana>
+                              </span>
+                            )}
+                          </td>
+                          <td className={KELAS_TABEL.sel}>
+                            {ubah ? (
+                              <>
+                                <span className="block tabular-nums text-tinta">{waktuTampil(ubah.diubahPada)}</span>
+                                <span className="text-meta text-tinta-redup">{ubah.diubahOleh ?? '—'}</span>
+                              </>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                          <td className={`${KELAS_TABEL.sel} text-right`}>
+                            <span className="inline-flex items-center gap-1.5">
+                              <Link
+                                href={`/hrd/pengaturan-lowongan/dokumen/${d.akarId}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className={kelasTombol('sekunder')}
+                              >
+                                Sunting
+                              </Link>
+                              <TombolTitikTiga
+                                label="Tindakan lain"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  const r = e.currentTarget.getBoundingClientRect();
+                                  setMenu(menu?.akarId === d.akarId ? null : { akarId: d.akarId, x: r.right, y: r.bottom });
+                                }}
+                              />
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* Pratinjau teks WhatsApp — prescreening saja; tes teknis & data diri
+              dibaca di halaman penyuntingnya. */}
+          {jenisDok === 'prescreening' && dipilih && (
+            <aside className={`${KELAS_KARTU} min-w-0 flex-[1_1_340px] p-4`}>
+              <p className="text-label font-semibold uppercase tracking-label text-soil">Pratinjau teks WhatsApp</p>
+              <p className="mt-1 text-isi font-semibold text-tinta">
+                {dipilih.judul || '(belum diberi judul)'}
+                {pratinjauWa?.versi ? ` · v${pratinjauWa.versi}` : ' · draf'}
+              </p>
+              <p className="mt-0.5 text-meta text-tinta-redup">
+                Isi penanda <code>{'{{pertanyaan}}'}</code> persis seperti yang dikirim.
+              </p>
+              <pre className="mt-3 max-h-[28rem] overflow-auto whitespace-pre-wrap rounded-lg border border-zinc-200 bg-zinc-50 p-3 font-sans text-isi text-tinta">
+                {teksWa || '(belum ada pertanyaan)'}
+              </pre>
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <span className="text-meta text-tinta-redup">Judul bagian tidak dinomori.</span>
+                <button
+                  type="button"
+                  onClick={salinTeks}
+                  disabled={teksWa === ''}
+                  className={kelasTombol('sekunder')}
+                >
+                  Salin teks
+                </button>
+              </div>
+            </aside>
+          )}
+        </div>
+      )}
+
+      {/* ------------------------------------------------------- menu ⋯ */}
+      {menu && menuK && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} aria-hidden />
+          <div
+            role="menu"
+            className={`${KELAS_PANEL_MENU} fixed z-50 w-56`}
+            style={{ top: menu.y + 4, left: Math.max(8, menu.x - 224) }}
+          >
+            <button
+              type="button"
+              role="menuitem"
+              className={kelasButirMenu()}
+              onClick={() => {
+                setRiwayat(menuK);
+                setMenu(null);
+              }}
+            >
+              Riwayat versi
+            </button>
+            <PemisahMenu />
+            <button
+              type="button"
+              role="menuitem"
+              className={kelasButirMenu('bahaya')}
+              onClick={() => {
+                setBuang(menuK);
+                setMenu(null);
+              }}
+            >
+              Hapus dokumen
+            </button>
+          </div>
+        </>
+      )}
+
+      {/* ------------------------------------------------ JENDELA: buat baru */}
+      {buat && (
+        <Modal
+          tutup={() => setBuat(false)}
+          judul={kata.buat}
+          keterangan="Judul ditanyakan lebih dulu; pertanyaannya disusun di halaman berikutnya."
+          kaki={
+            <>
+              <button type="button" onClick={() => setBuat(false)} className={kelasTombol('sekunder', 'sedang')}>
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={buatBaru}
+                disabled={busy !== null || judulBaru.trim() === '' || !adaJenis}
+                className={kelasTombol('utama', 'sedang')}
+              >
+                {busy === 'baru' ? 'Membuat…' : 'Buat & sunting'}
+              </button>
+            </>
+          }
+        >
+          <div className="space-y-3">
+            <div>
+              <label className={labelIsian} htmlFor="judul-baru">
+                Nama dokumen
+              </label>
+              <input
+                id="judul-baru"
+                value={judulBaru}
+                onChange={(e) => setJudulBaru(e.target.value)}
+                maxLength={200}
+                autoFocus
+                className={`mt-1 ${kotakIsian}`}
+              />
+              <p className="mt-1 text-meta text-tinta-redup">
+                Dibaca HRD saat memilih di Rincian lowongan
+                {jenisDok === 'prescreening' ? '.' : ', dan kandidat sebagai kepala bagian.'}
+              </p>
+            </div>
+            {!tanpaJenis && (
+              <div>
+                <label className={labelIsian} htmlFor="jenis-baru">
+                  Jenis form
+                </label>
+                {jenis.length === 0 ? (
+                  <p className="mt-1 text-isi text-amber-800">
+                    Belum ada jenis form. Tambahkan dulu lewat tombol “Jenis form”.
+                  </p>
+                ) : (
+                  <select
+                    id="jenis-baru"
+                    value={jenisBaru}
+                    onChange={(e) => setJenisBaru(e.target.value)}
+                    className={`mt-1 ${kotakIsian}`}
+                  >
+                    {jenis.map((j) => (
+                      <option key={j.id} value={j.id}>
+                        {j.nama}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            )}
+            <p className="text-meta text-tinta-redup">
+              Yang dibuat masih <strong>draf</strong> dan belum terpasang di lowongan mana pun.
+            </p>
+          </div>
+        </Modal>
+      )}
+
+      {/* ---------------------------------------------- JENDELA: riwayat versi */}
+      {riwayat && (
+        <Modal
+          tutup={() => setRiwayat(null)}
+          judul={`Riwayat versi — ${riwayat.judul || '(belum diberi judul)'}`}
+          keterangan="Versi yang sudah terbit tidak bisa disunting. Yang berlaku dipakai pengiriman berikutnya."
+        >
+          <ul className="divide-y divide-zinc-100">
+            {(daftar.find((d) => d.akarId === riwayat.akarId) ?? riwayat).versi.map((v) => (
+              <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <span className="min-w-0">
+                  <span className="font-semibold text-tinta">{v.versi === null ? 'Draf' : `v${v.versi}`}</span>
+                  {v.dipakai && v.versi !== null && (
+                    <span className="ml-1.5">
+                      <Lencana nada="hijau">berlaku</Lencana>
+                    </span>
+                  )}
+                  <span className="block text-meta text-tinta-redup">
+                    {v.terbitPada ? `terbit ${waktuTampil(v.terbitPada)}` : `disimpan ${waktuTampil(v.diubahPada)}`}
+                    {v.diubahOleh ? ` · ${v.diubahOleh}` : ''} ·{' '}
+                    {v.terkirim > 0 ? `terkirim ke ${v.terkirim} kandidat` : 'belum dikirim ke siapa pun'}
+                  </span>
+                </span>
+                <span className="flex gap-1.5">
+                  {v.versi !== null && !v.dipakai && (
+                    <button
+                      type="button"
+                      disabled={busy !== null}
+                      className={kelasTombol('sekunder')}
+                      onClick={async () => {
+                        const out = await panggil(
+                          `/api/hrd/screening/form/${v.id}`,
+                          { method: 'POST', body: JSON.stringify({ action: 'PAKAI' }) },
+                          `pakai-${v.id}`,
+                        );
+                        if (out) setKabar(`Versi ${v.versi} sekarang berlaku.`);
+                      }}
+                    >
+                      Berlakukan
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    className={kelasTombol('bahayaGaris')}
+                    onClick={() => setHapusVersi(v)}
+                  >
+                    {v.versi === null ? 'Buang draf' : 'Hapus'}
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Modal>
+      )}
+
+      {/* ------------------------------------------------ JENDELA: hapus versi */}
+      {hapusVersi && (
+        <Modal tutup={() => setHapusVersi(null)} label="Hapus versi">
+          <KepalaModal
+            judul={hapusVersi.versi === null ? 'Buang draf ini?' : `Hapus versi ${hapusVersi.versi}?`}
+            tutup={() => setHapusVersi(null)}
+          />
+          <div className="space-y-4 px-6 py-5">
+            {hapusVersi.terkirim > 0 && (
+              <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-800">
+                <strong>Versi ini sudah dikirim ke {hapusVersi.terkirim} kandidat.</strong> Server akan
+                menolak menghapusnya — pertanyaan yang mereka baca harus tetap bisa dibuka. Kalau tidak
+                dipakai lagi, berlakukan versi lain.
+              </p>
+            )}
+            {hapusVersi.dipakai && hapusVersi.terkirim === 0 && (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
+                Ini versi yang <strong>sedang berlaku</strong>. Setelah dihapus, versi terbit tertinggi
+                yang tersisa menggantikannya.
+              </p>
+            )}
+            <p className="text-isi text-tinta-redup">Penghapusan ini tidak bisa dibatalkan.</p>
+            <KakiModal diDalamIsi>
+              <button type="button" onClick={() => setHapusVersi(null)} className={kelasTombol('sekunder', 'sedang')}>
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={busy !== null}
+                className={kelasTombol('bahaya', 'sedang')}
+                onClick={async () => {
+                  const v = hapusVersi;
+                  const out = await panggil(`/api/hrd/screening/form/${v.id}`, { method: 'DELETE' }, `hapus-${v.id}`);
+                  setHapusVersi(null);
+                  if (out) {
+                    setKabar(
+                      v.versi === null
+                        ? 'Draf dibuang. Versi yang terbit tidak ikut berubah.'
+                        : `Versi ${v.versi} dihapus.` + (out.gantinya ? ` Versi ${out.gantinya} yang sekarang berlaku.` : ''),
+                    );
+                  }
+                }}
+              >
+                {busy?.startsWith('hapus-') ? 'Menghapus…' : 'Hapus'}
+              </button>
+            </KakiModal>
+          </div>
+        </Modal>
+      )}
+
+      {/* ------------------------------------------- JENDELA: hapus dokumen */}
+      {buang && (
+        <Modal tutup={() => setBuang(null)} label="Hapus dokumen">
+          <KepalaModal
+            judul={`Hapus “${buang.judul || '(belum diberi judul)'}” beserta semua versinya?`}
+            tutup={() => setBuang(null)}
+          />
+          <div className="space-y-4 px-6 py-5">
+            {buang.versi.reduce((n, v) => n + v.terkirim, 0) > 0 ? (
+              <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
+                <strong>Dokumen ini sudah dikirim ke {buang.versi.reduce((n, v) => n + v.terkirim, 0)} kandidat,</strong>{' '}
+                jadi pertanyaannya tidak dihapus — hanya dikeluarkan dari pustaka. Jawaban yang sudah masuk
+                tetap bisa dibaca lengkap.
+              </p>
+            ) : (
+              <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
+                Belum pernah dikirim ke siapa pun, jadi{' '}
+                <strong>{buang.versi.length} versinya benar-benar dihapus dan tidak bisa dikembalikan</strong>.
+              </p>
+            )}
+            {buang.lowongan > 0 && (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
+                <strong>{buang.lowongan} lowongan memasang dokumen ini</strong> (termasuk yang ditutup) dan akan
+                dilepaskan. Namanya kami sebutkan setelah ini.
+              </p>
+            )}
+            <KakiModal diDalamIsi>
+              <button type="button" onClick={() => setBuang(null)} className={kelasTombol('sekunder', 'sedang')}>
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={busy !== null}
+                className={kelasTombol('bahaya', 'sedang')}
+                onClick={async () => {
+                  const k = buang;
+                  const out = await panggil(
+                    `/api/hrd/screening/form/${k.akarId}?keluarga=1`,
+                    { method: 'DELETE' },
+                    `buang-${k.akarId}`,
+                  );
+                  setBuang(null);
+                  if (!out) return;
+                  const lowongan = Array.isArray(out.lowongan) ? (out.lowongan as string[]) : [];
+                  setKabar(
+                    (out.cara === 'ARSIP'
+                      ? `"${out.judul}" dikeluarkan dari pustaka. Sudah dikirim ke ${out.dipakaiKandidat} kandidat, jadi pertanyaannya TIDAK dihapus — jawaban yang sudah masuk tetap bisa dibaca lengkap.`
+                      : `"${out.judul}" dihapus beserta ${out.versi} versinya.`) +
+                      (lowongan.length > 0 ? ` Dilepaskan dari ${lowongan.length} lowongan: ${lowongan.join(', ')}.` : ''),
+                  );
+                }}
+              >
+                {busy?.startsWith('buang-') ? 'Memproses…' : 'Hapus dokumen'}
+              </button>
+            </KakiModal>
+          </div>
+        </Modal>
+      )}
+
+      {kelolaJenis && <KelolaJenis jenis={jenis} tutup={() => setKelolaJenis(false)} panggil={panggil} busy={busy} />}
+    </div>
+  );
+}
+
+/**
+ * Jenis form data diri — dipindah apa adanya dari panel `FormManager` lama.
+ * Jenis cuma label pengelompokan; yang masih dipakai form tidak bisa dihapus.
+ */
+function KelolaJenis({
+  jenis,
+  tutup,
+  panggil,
+  busy,
+}: {
+  jenis: JenisFormPilihan[];
+  tutup: () => void;
+  panggil: (url: string, init: RequestInit, tag: string) => Promise<Record<string, unknown> | null>;
+  busy: string | null;
+}) {
+  const [nama, setNama] = useState('');
+  const [keterangan, setKeterangan] = useState('');
+  const [kabar, setKabar] = useState<string | null>(null);
+  const masalah = useMemo(
+    () => (nama.trim() === '' ? [] : periksaNamaJenisForm(nama, jenis.map((j) => j.nama))),
+    [nama, jenis],
+  );
+  const kotakNama = useRef<HTMLInputElement>(null);
+
+  return (
+    <Modal
+      tutup={tutup}
+      judul="Jenis form"
+      keterangan="Jenis mengelompokkan formulir supaya enam bulan lagi masih terbaca untuk apa satu form disusun. Ia tidak mengubah apa yang ditanyakan ke kandidat."
+    >
+      <div className="space-y-3">
+        {kabar && <p className="rounded-lg bg-brand-50 p-2 text-meta text-brand-800">{kabar}</p>}
+        {jenis.length === 0 ? (
+          <p className="text-isi text-tinta-redup">Belum ada jenis. Tanpa satu pun jenis, formulir data diri tidak bisa dibuat.</p>
+        ) : (
+          <ul className="space-y-2">
+            {jenis.map((j) => (
+              <li key={j.id} className="flex items-start justify-between gap-2 rounded-xl border border-zinc-200 p-3">
+                <span className="min-w-0">
+                  <span className="block text-isi font-medium text-tinta">{j.nama}</span>
+                  {j.keterangan && <span className="text-meta text-tinta-redup">{j.keterangan}</span>}
+                </span>
+                {j.bawaan ? (
+                  <span className="shrink-0 text-meta text-tinta-redup">bawaan</span>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    aria-label={`Hapus jenis ${j.nama}`}
+                    className={kelasTombol('bahayaGaris', 'kecil', 'shrink-0')}
+                    onClick={async () => {
+                      const out = await panggil(
+                        `/api/hrd/screening/jenis-form?id=${encodeURIComponent(j.id)}`,
+                        { method: 'DELETE' },
+                        `hapus-jenis-${j.id}`,
+                      );
+                      if (out) setKabar(`Jenis "${out.nama}" dihapus.`);
+                    }}
+                  >
+                    Hapus
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="space-y-2 border-t border-zinc-100 pt-3">
+          <label className={labelIsian} htmlFor="nama-jenis">
+            Tambah jenis
+          </label>
+          <input
+            ref={kotakNama}
+            id="nama-jenis"
+            value={nama}
+            onChange={(e) => setNama(e.target.value)}
+            maxLength={60}
+            placeholder="Nama jenis"
+            className={kotakIsian}
+          />
+          <input
+            value={keterangan}
+            onChange={(e) => setKeterangan(e.target.value)}
+            maxLength={300}
+            placeholder="Keterangan (boleh kosong)"
+            aria-label="Keterangan jenis"
+            className={kotakIsian}
+          />
+          {masalah.length > 0 && (
+            <ul className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
+              {masalah.map((m, i) => (
+                <li key={i}>• {m.pesan}</li>
+              ))}
+            </ul>
+          )}
+          <button
+            type="button"
+            disabled={busy !== null || nama.trim() === '' || masalah.length > 0}
+            className={kelasTombol('utama', 'sedang')}
+            onClick={async () => {
+              const out = await panggil(
+                '/api/hrd/screening/jenis-form',
+                { method: 'POST', body: JSON.stringify({ nama, keterangan }) },
+                'jenis-baru',
+              );
+              if (out) {
+                setNama('');
+                setKeterangan('');
+                setKabar(`Jenis "${out.nama}" ditambahkan.`);
+                kotakNama.current?.focus();
+              }
+            }}
+          >
+            {busy === 'jenis-baru' ? 'Menambahkan…' : 'Tambah jenis'}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

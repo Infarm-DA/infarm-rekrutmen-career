@@ -45,6 +45,7 @@ import {
   tandaLowonganTutup,
   type StatusLowongan,
 } from '@/lib/lowongan';
+import { POSISI_DITUTUP, lowonganDitutup, opsiLowongan } from '@/lib/lowongan-pilihan';
 import { SuntingLamaran } from './SuntingLamaran';
 import { LABEL_SUMBER, sebutanSumber, type SumberLamaran } from '@/lib/sumber-lamaran';
 import { kelasTombol } from '../_ui/Tombol';
@@ -727,6 +728,7 @@ export default function LamaranList({
   halaman,
   urutKotak,
   posisiDipilih,
+  berjalanDitutup,
   sesiTanpaLamaran,
   dibukaTerakhir,
   urutDibuka,
@@ -813,6 +815,12 @@ export default function LamaranList({
    * angka tab dan isi halaman yang diterima layar ini SUDAH tersaring.
    */
   posisiDipilih: string | null;
+  /**
+   * Kandidat yang masih berjalan pada lowongan DITUTUP (M1) — angka butir
+   * "Lowongan ditutup (N kandidat)" di ujung saringan posisi. Nol = butirnya
+   * tidak ditampilkan (kecuali sedang dipilih).
+   */
+  berjalanDitutup: number;
   /** Kapan akun ini terakhir membuka CV-nya (ISO), per id lamaran di halaman ini. */
   dibukaTerakhir: Record<string, string>;
   /** Urutan menurut CV dibuka yang sedang berlaku — hanya tab Lolos CV; null = bawaan. */
@@ -2886,12 +2894,19 @@ export default function LamaranList({
               }`}
             >
               <option value="">Semua posisi</option>
-              {lowonganTerurut.map((l) => (
+              {/* Lowongan ditutup TIDAK ditawarkan satu per satu (M1) — kecuali
+                  yang sedang dipilih (tautan "Lihat di Progress rekrutmen" dari
+                  Rincian lowongan); semuanya terwakili SATU butir di ujung. */}
+              {opsiLowongan(lowonganTerurut, [posisiDipilih]).map((l) => (
                 <option key={l.id} value={l.id}>
                   {sebutanLowongan(l)}
+                  {lowonganDitutup(l) ? ' (ditutup)' : ''}
                 </option>
               ))}
               <option value={POSISI_BELUM_DIPETAKAN}>Belum dipetakan</option>
+              {(berjalanDitutup > 0 || posisiDipilih === POSISI_DITUTUP) && (
+                <option value={POSISI_DITUTUP}>Lowongan ditutup ({berjalanDitutup} kandidat)</option>
+              )}
             </select>
           </label>
           {/* CHIP SARINGAN PER KEADAAN (20 Oktober 2026, keputusan HRD bagian 2)
@@ -4348,7 +4363,10 @@ export default function LamaranList({
             .filter((i): i is LamaranItem => Boolean(i))
             .map<KandidatPindah>((i) => {
               const ketikan = i.positionApplied ?? usulanPosisi(i.subject);
-              const usulan = cocokLowongan(ketikan);
+              // Lowongan ditutup tidak diusulkan (M1): yang cocok dengan subjek
+              // tapi sudah ditutup dibaca sebagai "tidak ada di daftar".
+              const cocok = cocokLowongan(ketikan);
+              const usulan = cocok && !lowonganDitutup(cocok) ? cocok : null;
               return {
                 id: i.id,
                 nama: i.applicantName ?? i.applicantEmail,
@@ -4359,7 +4377,10 @@ export default function LamaranList({
                 telepon: i.phone,
               };
             })}
-          lowongan={lowonganTerurut.map((l) => ({
+          lowongan={opsiLowongan(
+            lowonganTerurut,
+            pindahFor.map((id) => items.find((i) => i.id === id)?.positionId),
+          ).map((l) => ({
             id: l.id,
             sebutan: sebutanLowongan(l),
             isActive: l.isActive,

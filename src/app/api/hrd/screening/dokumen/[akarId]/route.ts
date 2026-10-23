@@ -1,0 +1,79 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { getApiHrdUser } from '@/lib/guards';
+import { KonflikDokumenError, ScreeningError, simpanDokumen } from '@/lib/screening-store';
+import { BATAS_PERTANYAAN, BATAS_PETUNJUK, SEMUA_BENTUK } from '@/lib/screening';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * Penyimpan penyunting dokumen halaman penuh (M1, 23 Oktober 2026).
+ *
+ * Satu tindakan, dua tombol: `terbitkan: true` = "Simpan sebagai versi N+1"
+ * (terbit DAN berlaku), `false` = "Simpan draf". Isinya `simpanDokumen()`,
+ * satu transaksi. Izin sama dengan Pengaturan lowongan: semua HRD.
+ *
+ * Batas tiap kolom sama dengan route form lama (`form/[id]`) — dua batas untuk
+ * kolom yang sama pasti menyimpang, dan yang lebih ketat menolak isian yang
+ * diterima jalur lain dengan pesan "Data tidak valid".
+ */
+const pertanyaan = z.object({
+  label: z.string().max(400),
+  bentuk: z.enum(SEMUA_BENTUK as [string, ...string[]]),
+  hint: z.string().max(400).nullable().optional(),
+  pilihan: z.array(z.string().max(200)).max(30),
+  kunci: z.array(z.string().max(200)).max(30).default([]),
+  wajib: z.boolean(),
+  tautanBahan: z.string().max(500).nullish(),
+});
+
+const schema = z.object({
+  judul: z.string().max(200),
+  jenisId: z.string().min(1).max(60).nullish(),
+  petunjuk: z.string().max(BATAS_PETUNJUK).nullish(),
+  pertanyaan: z.array(pertanyaan).max(BATAS_PERTANYAAN),
+  dariVersiId: z.string().min(1).max(60).nullable(),
+  drafDiubahPada: z.number().int().nonnegative().nullable(),
+  terbitkan: z.boolean(),
+});
+
+export async function POST(req: Request, { params }: { params: { akarId: string } }) {
+  const user = await getApiHrdUser();
+  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+
+  const parsed = schema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
+  const b = parsed.data;
+
+  try {
+    const hasil = await simpanDokumen(params.akarId, user.id, {
+      draf: {
+        judul: b.judul,
+        jenisId: b.jenisId ?? null,
+        petunjuk: b.petunjuk ?? null,
+        pertanyaan: b.pertanyaan.map((p) => ({
+          label: p.label,
+          bentuk: p.bentuk as (typeof SEMUA_BENTUK)[number],
+          hint: p.hint ?? null,
+          pilihan: p.pilihan,
+          kunci: p.kunci,
+          wajib: p.wajib,
+          tautanBahan: p.tautanBahan ?? null,
+        })),
+      },
+      dariVersiId: b.dariVersiId,
+      drafDiubahPada: b.drafDiubahPada,
+      terbitkan: b.terbitkan,
+    });
+    return NextResponse.json({ ok: true, ...hasil });
+  } catch (error) {
+    if (error instanceof KonflikDokumenError) {
+      return NextResponse.json({ message: error.message, konflik: true }, { status: 409 });
+    }
+    if (error instanceof ScreeningError) {
+      return NextResponse.json({ message: error.message }, { status: 409 });
+    }
+    const pesan = error instanceof Error ? error.message : 'Gagal menyimpan.';
+    return NextResponse.json({ message: pesan }, { status: 400 });
+  }
+}
