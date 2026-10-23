@@ -7,7 +7,7 @@ import {
 } from '@/lib/hasil-token';
 import { bagianIzin, tautanMasihHidup } from '@/lib/hasil-user';
 import { sebutanLowongan } from '@/lib/lowongan';
-import { sebutanTesHrd } from '@/lib/nama-tes';
+import { IconGembok } from '@/app/hrd/_ui/Icons';
 import { sebutanVersi } from '@/lib/norma';
 import { kunciTafsir, tafsirUntukHasil } from '@/lib/tafsir-simpan';
 import { PENGANTAR_DESKRIPSI_DISC_USER, ProfilHasil, bacaDeskripsiKepribadian } from '@/app/hrd/_ui/ProfilHasil';
@@ -121,6 +121,8 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
       expiresAt: true,
       revokedAt: true,
       firstAccessAt: true,
+      // Footer "Dikirim … · <tanggal kirim>" (M3).
+      lastSentAt: true,
       bagian: true,
       // Lapis kedua atas pencabutan (H7b): user yang dinonaktifkan ditolak
       // walau tautannya — entah kenapa — belum bertanda dicabut.
@@ -146,6 +148,8 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
           id: true,
           candidate: { select: { fullName: true } },
           invitedEmail: true,
+          // "tes selesai <tanggal>" di kepala halaman (M3).
+          completedAt: true,
           position: { select: { name: true, jabatan: true, posisi: true } },
           attempts: {
             orderBy: { sequence: 'asc' },
@@ -375,12 +379,11 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
       : []),
     ...sudahDihitung.map((a) => ({
       kunci: a.id,
-      teks: sebutanTesHrd(a.testDefinition.name, a.testDefinition.code),
+      // Nama tes TANPA samaran "Tes A"/"Tes Kerja B" (M3): samaran itu untuk
+      // layar kandidat; user departemen membaca nama aslinya.
+      teks: a.testDefinition.name,
       isi: (
         <>
-          <p className="mb-2 text-meta text-tinta-redup">
-            {sebutanVersi(a.tampil.normTable, a.tampil.tafsirVersi?.versi ?? null)}
-          </p>
           <ProfilHasil
             untukUser
             tes={{
@@ -403,6 +406,11 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
               </section>
             ) : null;
           })()}
+          {/* Versi norma di CATATAN KAKI tab (M3) — dari salinan yang sama dengan
+              isinya (beku kalau tautannya beku). */}
+          <p className="mt-4 text-meta text-tinta-redup">
+            {sebutanVersi(a.tampil.normTable, a.tampil.tafsirVersi?.versi ?? null)}
+          </p>
         </>
       ),
     })),
@@ -438,64 +446,126 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
       : []),
   ];
 
+  const tglPanjang = (d: Date) =>
+    new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' }).format(d);
+
+  /**
+   * Logo infarm.id Career — HANYA di halaman ini (M3, mockup `Hasil-User`).
+   * Layar HRD tetap memakai logonya sendiri. `<img>` biasa: berkas statis di
+   * `public/brand/`, tanpa pengoptimal gambar.
+   */
+  const logo = (tinggiKecil: boolean) => (
+    <img
+      src="/brand/logo-infarm-career.png"
+      alt="infarm.id Career"
+      className={tinggiKecil ? 'h-[30px] w-auto' : 'h-auto w-[168px]'}
+    />
+  );
+
   return (
-    <main className="mx-auto min-h-screen max-w-5xl p-4 sm:p-6">
-      <header className="rounded-xl border border-zinc-100 bg-white p-5 shadow-kartu">
-        <p className="text-label font-semibold uppercase tracking-label text-soil">
-          Hasil tes kandidat · Infarm
-        </p>
-        <h1 className="mt-1 text-judul-modal font-bold text-tinta">{namaKandidat}</h1>
-        <p className="mt-0.5 text-dasar text-tinta-redup">
-          {posisi ?? 'Posisi belum dicatat'} · untuk {tautan.nama}
-        </p>
-      </header>
+    <div className="min-h-screen bg-brand-50 px-4 pb-12 pt-8 print:bg-white print:p-0">
+      {/* Kop yang diulang di SETIAP halaman cetak (M3): nama kandidat +
+          "Rahasia". Kelompok kepala tabel diulang peramban di tiap halaman —
+          cara yang bisa diandalkan tanpa pustaka PDF. Tidak tampil di layar. */}
+      <div className="mx-auto w-full max-w-[1220px] print:table">
+        <div className="hidden print:table-header-group">
+          <div className="print:table-row">
+            <div className="print:table-cell print:pb-3">
+              <div className="flex items-center justify-between border-b border-zinc-300 pb-2 text-meta text-zinc-700">
+                <span className="font-semibold">{namaKandidat}</span>
+                <span>Rahasia — mohon tidak diteruskan</span>
+              </div>
+            </div>
+          </div>
+        </div>
 
-      {/**
-        * TIDAK ADA KOTAK KUNING DI HALAMAN INI (4 September 2026, keputusan
-        * HRD). Dua yang dulu ada dibuang: keterangan cara membaca angka
-        * ipsatif, dan daftar peringatan perhitungan tiap test.
-        *
-        * Sebabnya satu, dan disebutkan HRD sendiri: **hasilnya dibacakan
-        * bersama HRD**, bukan ditinggal untuk dibaca sendiri. Keterangan yang
-        * disampaikan orang tidak perlu diulang sebagai kotak peringatan, dan
-        * peringatan perhitungan memang pekerjaan HRD — user tidak bisa
-        * menindaklanjutinya, jadi yang tersisa cuma keraguan atas angka yang
-        * sedang diterangkan kepadanya.
-        *
-        * Keduanya TIDAK hilang dari aplikasi:
-        *
-        *  - kalimat ipsatif tetap ada di SURATNYA (`mailer.ts`, dari
-        *    `PERINGATAN_IPSATIF`) — sebagian orang membaca surat lalu
-        *    meneruskannya tanpa pernah membuka tautannya, dan di situ tidak ada
-        *    HRD yang mendampingi;
-        *  - kalimat ipsatif juga tetap ada di jendela "Tinjau hasil" HRD;
-        *  - peringatan perhitungan tetap terbaca penuh di layar HRD (jendela
-        *    tinjauan dan halaman hasil per test).
-        *
-        * Jangan memasangnya kembali di sini tanpa menanyakan lebih dulu.
-        */}
+        <div className="print:table-row-group">
+          <div className="print:table-row">
+            <div className="print:table-cell">
+              <header className="flex flex-col items-center gap-2.5 rounded-t-xl border border-zinc-200 bg-white px-6 pb-6 pt-8 text-center print:rounded-none print:border-0 print:pt-0">
+                {logo(false)}
+                <p className="text-label font-semibold uppercase tracking-label text-soil">Hasil tes kandidat</p>
+                <h1 className="font-judul text-[34px] font-bold leading-tight text-tinta">{namaKandidat}</h1>
+                <p className="text-[15px] text-zinc-700">
+                  {posisi ?? 'Posisi belum dicatat'}
+                  {sesi.completedAt && ` · tes selesai ${tglPanjang(sesi.completedAt)}`}
+                </p>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <span className="rounded-full bg-zinc-100 px-3 py-1 text-meta font-medium text-zinc-700">
+                    Untuk {tautan.nama}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-meta font-medium text-amber-900">
+                    <IconGembok className="h-[13px] w-[13px]" />
+                    Rahasia — mohon tidak diteruskan
+                  </span>
+                  {tautan.expiresAt && (
+                    <span className="rounded-full bg-zinc-100 px-3 py-1 text-meta font-medium text-zinc-700">
+                      Tautan berlaku sampai {tglPanjang(tautan.expiresAt)}
+                    </span>
+                  )}
+                </div>
+              </header>
 
-      {butir.length === 0 ? (
-        <p className="mt-4 rounded-xl border border-zinc-100 bg-white p-5 shadow-kartu text-dasar text-tinta-redup">
-          {tautan.dibekukanPada
-            ? 'Belum ada hasil yang dikirimkan lewat tautan ini. Tim rekrutmen akan mengirimkannya — tautannya tetap sama.'
-            : 'Belum ada hasil yang bisa ditampilkan. Kalau kandidatnya baru saja mengerjakan tes, hasilnya menyusul — tautan ini akan menampilkannya sendiri tanpa perlu tautan baru.'}
-        </p>
-      ) : (
-        <PanelTab butir={butir} />
-      )}
+              {/**
+                * TIDAK ADA KOTAK KUNING DI HALAMAN INI (4 September 2026, keputusan
+                * HRD). Dua yang dulu ada dibuang: keterangan cara membaca angka
+                * ipsatif, dan daftar peringatan perhitungan tiap test.
+                *
+                * Sebabnya satu, dan disebutkan HRD sendiri: **hasilnya dibacakan
+                * bersama HRD**, bukan ditinggal untuk dibaca sendiri. Keterangan yang
+                * disampaikan orang tidak perlu diulang sebagai kotak peringatan, dan
+                * peringatan perhitungan memang pekerjaan HRD — user tidak bisa
+                * menindaklanjutinya, jadi yang tersisa cuma keraguan atas angka yang
+                * sedang diterangkan kepadanya.
+                *
+                * Keduanya TIDAK hilang dari aplikasi:
+                *
+                *  - kalimat ipsatif tetap ada di SURATNYA (`mailer.ts`, dari
+                *    `PERINGATAN_IPSATIF`) — sebagian orang membaca surat lalu
+                *    meneruskannya tanpa pernah membuka tautannya, dan di situ tidak ada
+                *    HRD yang mendampingi;
+                *  - kalimat ipsatif juga tetap ada di jendela "Tinjau hasil" HRD;
+                *  - peringatan perhitungan tetap terbaca penuh di layar HRD (jendela
+                *    tinjauan dan halaman hasil per test).
+                *
+                * Jangan memasangnya kembali di sini tanpa menanyakan lebih dulu.
+                * (Pil amber "Rahasia" di kepala bukan peringatan hasil — ia
+                * pengganti kalimat "mohon tidak diteruskan" yang dulu di kaki.)
+                */}
 
-      <footer className="mt-8 border-t border-zinc-200 pt-4 text-meta leading-relaxed text-tinta-redup">
-        <p>
-          Halaman ini berisi data pribadi pelamar dan khusus untuk {tautan.nama}. Mohon tidak
-          diteruskan kepada orang lain.
-        </p>
-        <p className="mt-1">
-          {tautan.dibekukanPada
-            ? 'Hasil tes yang ditampilkan adalah yang dikirimkan kepada Anda. Kalau ada hasil tahap berikutnya, tim rekrutmen akan mengirimkannya — tautannya tetap sama.'
-            : 'Kalau ada hasil tahap berikutnya, halaman ini akan menampilkannya sendiri — tautannya tetap sama.'}
-        </p>
-      </footer>
-    </main>
+              <PanelTab
+                butir={butir}
+                kepala={
+                  <>
+                    {logo(true)}
+                    <span aria-hidden className="h-5 w-px bg-zinc-200" />
+                    <span className="text-dasar font-semibold text-tinta">{namaKandidat}</span>
+                  </>
+                }
+              />
+              {butir.length === 0 && (
+                <p className="mt-5 rounded-xl border border-zinc-100 bg-white p-5 text-dasar text-tinta-redup shadow-kartu">
+                  {tautan.dibekukanPada
+                    ? 'Belum ada hasil yang dikirimkan lewat tautan ini. Tim rekrutmen akan mengirimkannya — tautannya tetap sama.'
+                    : 'Belum ada hasil yang bisa ditampilkan. Kalau kandidatnya baru saja mengerjakan tes, hasilnya menyusul — tautan ini akan menampilkannya sendiri tanpa perlu tautan baru.'}
+                </p>
+              )}
+
+              <footer className="mt-8 flex flex-wrap justify-between gap-x-6 gap-y-1 px-0.5 text-meta leading-relaxed text-tinta-redup">
+                <p>
+                  {tautan.dibekukanPada
+                    ? 'Hasil tes yang ditampilkan adalah yang dikirimkan kepada Anda. Kalau ada hasil tahap berikutnya, tim rekrutmen akan mengirimkannya — tautannya tetap sama.'
+                    : 'Kalau ada hasil tahap berikutnya, halaman ini akan menampilkannya sendiri — tautannya tetap sama.'}
+                </p>
+                <p>
+                  Dikirim HRD infarm.id Career untuk {tautan.nama}
+                  {tautan.lastSentAt && ` · ${tglPanjang(tautan.lastSentAt)}`}
+                </p>
+              </footer>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
