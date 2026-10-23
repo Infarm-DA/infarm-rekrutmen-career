@@ -45,29 +45,34 @@ Semua perintah dari akar repo, di laptop yang `.env`-nya produksi.
 
 ## B2. Titik cadangan — SEBELUM langkah C
 
-- [ ] Catat waktunya, dalam UTC dan WIB: `date -u; TZ=Asia/Jakarta date`
-      → tulis di sini: ______________________ (UTC) / ______________ (WIB).
-      Inilah titik pulih kalau database harus dikembalikan.
-- [ ] Supabase Dashboard → proyek produksi → **Database → Backups**: catat
-      cadangan harian terakhir (tanggal & jam). Kalau **Point in Time
-      Recovery** aktif, catat bahwa titik di atas bisa dipulihkan; kalau tidak
-      aktif, cadangan harian itulah titik pulih terdekat — dan dump di bawah
-      wajib.
-- [ ] Dump tabel yang terdampak (laptop ini belum punya `pg_dump`; pakai
-      PostgreSQL client 15+ atau Supabase CLI):
+Keadaan diperiksa 23 Okt 2026 (siang): server produksi **PostgreSQL 17.6**;
+klien **pg_dump 17.11** terpasang di `C:/Users/LENOVO/pgsql-klien/pgsql/bin`
+(zip biner EDB, di luar repo, tidak di PATH). Dump uji tujuh tabel berhasil
+(64.837 byte; baris: test_results 11 · hasil_terkirim 3 · norm_tables 8 ·
+profile_rules 40 · profile_references 40 · dimension_references 29 ·
+test_definitions 6 — sama dengan database).
+
+- [ ] Supabase Dashboard → proyek produksi → **Database → Backups**. Catat:
+      cadangan harian terakhir (tanggal & jam) dan apakah tab **Point in Time**
+      aktif. **Belum diketahui** — tidak bisa dibaca dari SQL (`archive_mode`
+      selalu `on` di Supabase, untuk cadangan harian maupun PITR) dan laptop
+      ini tidak punya token Management API. Kalau PITR tidak aktif, cadangan
+      harian itulah titik pulih terdekat, dan dump di bawah wajib.
+      → PITR: ☐ aktif ☐ tidak · cadangan harian terakhir: ________________
+- [ ] Dump + periksa, satu perintah (HANYA MEMBACA produksi):
       ```
-      pg_dump "$DIRECT_URL" -Fc \
-        -t test_results -t hasil_terkirim -t norm_tables \
-        -t profile_rules -t profile_references -t dimension_references \
-        -t test_definitions \
-        -f cadangan-sebelum-tafsir-<YYYYMMDD-HHMM>.dump
+      node scripts/cadangan-tafsir.cjs
       ```
-      `DIRECT_URL` dibaca dari `.env` produksi tanpa ditampilkan
-      (`set -a; . ./.env; set +a` di terminal TERPISAH, lalu tutup terminal itu
-      sesudahnya — jangan biarkan variabel produksi tinggal di terminal kerja).
-      Simpan berkasnya di
-      luar repo. Periksa: `pg_restore -l cadangan-….dump | head` membaca tujuh
-      tabel itu.
+      **Harap:** `klien … 17.11` ≥ `server … 17.6`, lalu ketujuh tabel
+      `cocok` (jumlah baris di database = di dalam dump), dan baris
+      `Cadangan lengkap.` Exit selain 0 → BERHENTI.
+      Skripnya membaca `DIRECT_URL` dari `.env`, kata sandinya diteruskan lewat
+      `PGPASSWORD` ke `pg_dump`/`psql` saja (tidak tercetak, tidak tinggal di
+      terminal), dan menolak folder di dalam repo. Berkasnya:
+      `C:/Users/LENOVO/cadangan-infarm/cadangan-sebelum-tafsir-<waktu>Z.dump`.
+- [ ] Catat waktu yang dicetak skrip (UTC & WIB) dan nama berkasnya — itulah
+      titik pulih: ______________________ (UTC) / ______________ (WIB),
+      berkas ________________________________.
 
 Karena migrasinya hanya menambah, cadangan ini tidak dibutuhkan untuk mundur
 kode (lihat "Rencana mundur") — ia untuk kejadian yang tidak terduga.
