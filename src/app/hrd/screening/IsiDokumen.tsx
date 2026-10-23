@@ -71,8 +71,14 @@ export function CaraKerjaDokumen() {
         <strong>Template pesan</strong>.
       </p>
       <p>
-        Versi yang sudah terbit <strong>tidak bisa diedit</strong>; pelamar yang sudah dikirimi
-        tetap menerima bunyi lamanya. Untuk mengubahnya, buat versi baru.
+        Tombol <strong>Sunting</strong> membuka halaman penyunting. <strong>Simpan sebagai versi
+        baru</strong> langsung berlaku untuk pengiriman berikutnya; pelamar yang sudah dikirimi
+        tetap menerima bunyi lamanya. <strong>Simpan draf</strong> menyimpan pekerjaan yang belum
+        selesai tanpa mengubah apa pun yang dikirim.
+      </p>
+      <p>
+        Kolom <strong>Dipakai di lowongan</strong> hanya menyebut lowongan yang dibuka; lowongan
+        yang ditutup tidak ditampilkan di daftar pilihan mana pun.
       </p>
       <p>
         Menghapus dokumen <strong>tidak mengubah jawaban yang sudah masuk</strong>. Yang pernah

@@ -638,6 +638,51 @@ lama tahap Inbox untuk kandidat lama hanya bisa dihitung untuk yang gugur di
 Inbox. Penulisan ke produksi menunggu persetujuan setelah laporan cakupannya
 dibaca.
 
+## 9e. Penyunting dokumen & lowongan ditutup (M1, keputusan 23 Oktober 2026)
+
+Mockup: `docs/mockup/halaman-penunjang/PL-Dokumen-Daftar`, `PL-Dokumen-Prescreening`,
+`PL-Dokumen-TesTeknis`, `PL-Dokumen-DataDiri`, `PL-Lowongan-Ditutup`.
+
+**1. Daftar dokumen per jenis** (tab Dokumen): Prescreening · Tes teknis · Formulir data
+diri; kolom Dokumen (bagian · pertanyaan), Dipakai di lowongan (hanya yang **dibuka**,
+prescreening beserta modenya), Versi, Terakhir diubah (siapa & kapan), Sunting + menu ⋯
+(Riwayat versi, Hapus dokumen); chip Semua · Dipakai · Belum dipakai; pratinjau teks
+`{{pertanyaan}}` + Salin teks untuk prescreening.
+
+**2. Penyunting HALAMAN PENUH** `/hrd/pengaturan-lowongan/dokumen/[id]` (alamat baru),
+tiga kolom yang turun bertumpuk: susunan (bisa diseret), kartu (satu terbuka), pratinjau
+langsung. Dua tombol simpan:
+- **Simpan sebagai versi N+1** — terbit **dan** berlaku. Lowongan menunjuk dokumennya,
+  bukan versinya, jadi **pengiriman berikutnya memakai versi baru**; yang sudah terkirim
+  tidak berubah. Kotak amber menyebut lowongan dibuka yang memakainya sebelum menyimpan.
+- **Simpan draf** — tanpa nomor versi, tidak dikirim ke siapa pun. Draf yang ada
+  ditawarkan lewat kotak "Ada draf belum terbit dari …".
+- Perubahan yang belum disimpan (draf maupun versi) ditanyakan sebelum meninggalkan halaman.
+- Dua HRD menyimpan bersamaan: yang belakangan ditolak ("sudah diubah orang lain").
+
+**3. Jenis isian yang disetujui**
+- Prescreening: Isian singkat, Isian panjang, Pilihan ganda (+ boleh memilih lebih dari
+  satu), keterangan untuk kandidat. "Wajib dijawab" berlaku untuk mode lewat aplikasi.
+  Kunci pilihan ganda yang sudah ada **dipertahankan**.
+- Tes teknis: petunjuk pengerjaan (sebelum soal), Isian singkat, Isian panjang, **Tautan
+  hasil kerja**, dan **tautan bahan** per soal (URL saja, tanpa unggah berkas). **Pilihan
+  ganda TIDAK** (tetap dilarang — usulan mockup, bukan permintaan HRD). Tanpa kunci.
+- Formulir data diri: kelompok isian, isian baku terkunci (nama, jenjang, posisi, email),
+  Teks singkat/panjang, Tanggal, **Bulan & tahun** (baru), Angka, Pilihan; bentuk lama
+  (rupiah, telepon, dst.) tetap tersedia di "Lainnya".
+- **Ditunda:** kelompok berulang; nomor WhatsApp sebagai isian terkunci.
+- "Tempel banyak" dan pustaka "SoW lewat aplikasi" **dipertahankan** walau tidak di mockup.
+
+**4. Lowongan ditutup disembunyikan** dari setiap daftar pilihan dan saringan (tab
+Lowongan, Gabungkan, kolom Dipakai di, Pindahkan ke Lolos CV, Ubah data & posisi, Input
+lamaran, Template pesan, saringan posisi Progress rekrutmen; halaman Kandidat menyusul
+memakai penyaring yang sama). "Ditutup" = saklar dimatikan HRD; **"lewat tanggal tutup"
+tetap tampil** dengan lencana amber. Tab Lowongan: "N lowongan ditutup tidak ditampilkan ·
+Tampilkan"; kartunya redup dengan "N kandidat masih berjalan". Saringan posisi punya satu
+butir "Lowongan ditutup (N kandidat)". Lowongan ditutup yang sedang terpasang pada seorang
+kandidat tetap muncul di pilihan orang itu. Lencana "lowongan ditutup" pada baris kandidat,
+Rincian lowongan, data, hasil, dan riwayat tidak berubah.
+
 ## 10. Keputusan lama yang dibatalkan
 
 | Keputusan lama (CLAUDE.md) | Diganti dengan |
