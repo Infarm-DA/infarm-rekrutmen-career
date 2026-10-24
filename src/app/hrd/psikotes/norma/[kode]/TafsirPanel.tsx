@@ -823,6 +823,60 @@ function EditorKraepelin({ draf, asli, ubah, mati, norma, tautanNorma }: PropEdi
         onUbah={(v) => ubah((d) => d.kode === 'KRAEPELIN' && (d.catatan = v))}
         disabled={mati}
       />
+
+      {/* 9 pola & 4 hal (M3b, 24 Oktober 2026). Kalimatnya bisa disunting
+          per kalimat, versi baru + alasan wajib seperti teks tafsir lain.
+          RENTANG tiap pola TIDAK disunting di sini — ia data pencocok;
+          pemeriksa versi menolak kalau ada kombinasi yang tidak tepat satu pola. */}
+      {Array.isArray(draf.ringkasanPola) && draf.ringkasanPola.length > 0 && (
+        <div className="space-y-3 border-t border-zinc-100 pt-3">
+          <p className={KELAS_LABEL}>Ringkasan pola (tampil terlipat di layar HRD, tidak di /u)</p>
+          <Isian
+            label="Pengantar pola"
+            nilai={draf.pengantarPola}
+            asli={asli.pengantarPola}
+            baris={2}
+            onUbah={(v) => ubah((d) => d.kode === 'KRAEPELIN' && (d.pengantarPola = v))}
+            disabled={mati}
+          />
+          {draf.ringkasanPola.map((p, j) => (
+            <div key={j} className="space-y-2 rounded-lg border border-zinc-200 p-3">
+              <p className="text-meta font-semibold text-tinta">{p.kombinasi}</p>
+              <Isian
+                label="Sebutan"
+                nilai={p.sebutan}
+                asli={asli.ringkasanPola[j]?.sebutan ?? ''}
+                onUbah={(v) => ubah((d) => d.kode === 'KRAEPELIN' && (d.ringkasanPola[j].sebutan = v))}
+                disabled={mati}
+              />
+              <Isian
+                label="Interpretasi"
+                nilai={p.interpretasi}
+                asli={asli.ringkasanPola[j]?.interpretasi ?? ''}
+                baris={3}
+                onUbah={(v) => ubah((d) => d.kode === 'KRAEPELIN' && (d.ringkasanPola[j].interpretasi = v))}
+                disabled={mati}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+      {Array.isArray(draf.halDihindari) && draf.halDihindari.length > 0 && (
+        <div className="space-y-3 border-t border-zinc-100 pt-3">
+          <p className={KELAS_LABEL}>Hal yang perlu dihindari saat membaca hasil (tampil di layar HRD dan /u)</p>
+          {draf.halDihindari.map((h, j) => (
+            <Isian
+              key={j}
+              label={`Hal ${j + 1}`}
+              nilai={h}
+              asli={asli.halDihindari[j] ?? ''}
+              baris={2}
+              onUbah={(v) => ubah((d) => d.kode === 'KRAEPELIN' && (d.halDihindari[j] = v))}
+              disabled={mati}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

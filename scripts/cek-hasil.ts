@@ -12,6 +12,7 @@
  * — bukan diisi nol atau tanda hubung yang terbaca seperti hasil sungguhan.
  */
 
+import { polaKraepelin, polaYangMemuat } from '../src/lib/kraepelin-pola';
 import { bolehDibandingkan, ringkasHasil } from '../src/lib/hasil-ringkas';
 import {
   AMBANG_CFIT,
@@ -218,23 +219,19 @@ console.log('\nKraepelin kotak — interpretasi 49 kombinasi HRD (17 September 2
 
   // Bagian 3 dan bagian 4 dokumen harus sepakat: tiap kombinasi jatuh ke tepat
   // satu pola, dan judulnya berekor sebutan pola itu.
-  const rentang = (s: string): [number, number] => {
-    const m = s.match(/(\d)(?:–(\d))?/);
-    return m ? [Number(m[1]), Number(m[2] ?? m[1])] : [0, -1];
-  };
+  // Pencocoknya SATU — `polaYangMemuat()` (kraepelin-pola.ts), sama dengan
+  // kartu hasil dan pemeriksa versi tafsir (M3b, 24 Oktober 2026).
   sama(
     'judul setiap kombinasi sesuai pola ringkasannya',
     KOMBINASI_KRAEPELIN.every((k) => {
-      const cocok = POLA_KRAEPELIN.filter((p) => {
-        const [bagianT, bagianC] = p.kombinasi.split(' + ');
-        const [t0, t1] = rentang(bagianT ?? '');
-        const [c0, c1] = rentang(bagianC ?? '');
-        return k.ketelitian >= t0 && k.ketelitian <= t1 && k.kecepatan >= c0 && k.kecepatan <= c1;
-      });
-      return cocok.length === 1 && k.judul.endsWith(`— ${cocok[0].sebutan}`);
+      const cocok = polaYangMemuat(k.ketelitian, k.kecepatan, POLA_KRAEPELIN);
+      return cocok.length === 1 && k.judul.endsWith(`— ${POLA_KRAEPELIN[cocok[0]].sebutan}`);
     }),
     true,
   );
+  sama('pola 7 & 7 terbaca', polaKraepelin(7, 7, POLA_KRAEPELIN) !== null, true);
+  sama('skor kosong → tanpa pola', polaKraepelin(null, 7, POLA_KRAEPELIN), null);
+  sama('teks rentang tak terbaca → tidak memuat apa pun', polaYangMemuat(4, 4, [{ kombinasi: 'Ketelitian ? + Kecepatan ?' }]), []);
 
   // Kejanggalan 1 versi lama: "lemah di/pada kedua sisi/aspek" di luar kelompok
   // yang memang lemah di keduanya (11 kombinasi, termasuk "Profil Unggul").

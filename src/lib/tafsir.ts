@@ -26,6 +26,7 @@
  */
 
 import { ProfileRuleError, parseRuleExpression, type Sign } from './scoring/profile-rules';
+import { polaYangMemuat } from './kraepelin-pola';
 
 export const KODE_TAFSIR = ['PAPI', 'DISC', 'BELBIN', 'KRAEPELIN', 'CFIT'] as const;
 export type KodeTafsir = (typeof KODE_TAFSIR)[number];
@@ -630,6 +631,23 @@ function periksaIsi(isi: IsiTafsir): { masalah: string[]; peringatan: string[] }
       }
       if (!Array.isArray(isi.ringkasanPola) || !daftarTeks(isi.halDihindari) || !Array.isArray(isi.tingkatKetelitian)) {
         masalah.push('Bagian ringkasan pola / hal dihindari / tingkat ketelitian tidak berbentuk daftar.');
+      } else {
+        // 9 pola & 4 hal (M3b): kalimatnya boleh disunting, tapi tidak boleh
+        // kosong, dan tiap kombinasi harus jatuh ke TEPAT satu pola — pencocok
+        // yang sama dengan kartu hasil (`polaYangMemuat`).
+        isi.ringkasanPola.forEach((p, i) => {
+          teksWajib(`Pola ${i + 1}: sebutan`, p.sebutan);
+          teksWajib(`Pola ${i + 1}: interpretasi`, p.interpretasi);
+        });
+        isi.halDihindari.forEach((h, i) => teksWajib(`Hal yang dihindari ${i + 1}`, h));
+        if (isi.ringkasanPola.length > 0) {
+          for (const x of isi.kombinasi) {
+            const n = polaYangMemuat(x.ketelitian, x.kecepatan, isi.ringkasanPola).length;
+            if (n !== 1) {
+              masalah.push(`Ketelitian ${x.ketelitian} × Kecepatan ${x.kecepatan} masuk ${n} pola — harus tepat satu.`);
+            }
+          }
+        }
       }
       break;
     }
