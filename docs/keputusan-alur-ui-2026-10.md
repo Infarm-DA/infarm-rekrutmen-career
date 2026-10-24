@@ -667,10 +667,12 @@ langsung. Dua tombol simpan:
 - Tes teknis: petunjuk pengerjaan (sebelum soal), Isian singkat, Isian panjang, **Tautan
   hasil kerja**, dan **tautan bahan** per soal (URL saja, tanpa unggah berkas). **Pilihan
   ganda TIDAK** (tetap dilarang — usulan mockup, bukan permintaan HRD). Tanpa kunci.
+  **Dibalik 24 Oktober 2026 (K-H): pilihan ganda boleh, tanpa kunci dan tanpa skor.**
 - Formulir data diri: kelompok isian, isian baku terkunci (nama, jenjang, posisi, email),
   Teks singkat/panjang, Tanggal, **Bulan & tahun** (baru), Angka, Pilihan; bentuk lama
   (rupiah, telepon, dst.) tetap tersedia di "Lainnya".
-- **Ditunda:** kelompok berulang; nomor WhatsApp sebagai isian terkunci.
+- ~~**Ditunda:** kelompok berulang; nomor WhatsApp sebagai isian terkunci.~~ Dibangun
+  24 Oktober 2026 — lihat bagian 9f.
 - "Tempel banyak" dan pustaka "SoW lewat aplikasi" **dipertahankan** walau tidak di mockup.
 
 **4. Lowongan ditutup disembunyikan** dari setiap daftar pilihan dan saringan (tab
@@ -682,6 +684,45 @@ Tampilkan"; kartunya redup dengan "N kandidat masih berjalan". Saringan posisi p
 butir "Lowongan ditutup (N kandidat)". Lowongan ditutup yang sedang terpasang pada seorang
 kandidat tetap muncul di pilihan orang itu. Lencana "lowongan ditutup" pada baris kandidat,
 Rincian lowongan, data, hasil, dan riwayat tidak berubah.
+
+## 9d (lanjutan). Halaman Kandidat — waktu per tahap (24 Oktober 2026)
+
+- **Jam kerja HRD Senin–Jumat 08.00–17.00 WIB (K-C)** dan **hari libur = libur
+  nasional + cuti bersama SKB 2026/2027 (K-D)** — keduanya **belum dikonfirmasi
+  HRD**; disimpan di berkas `prisma/data/kalender-kerja.json` dan bisa dibetulkan
+  tanpa mengubah kode. Tahun yang daftar liburnya belum ada disebut di layar.
+- Waktu yang menunggu **HRD** dihitung dalam **hari kerja** (9 jam = 1 hari);
+  waktu yang menunggu **kandidat/jadwal** dalam jam/hari kalender.
+- Angka per bagian: **median** dan **P90**, hanya kalau ada minimal 5 data.
+- **Batas "diam" (K-E)**: Inbox 3 hari kerja, prescreening WA tanpa keputusan 3,
+  link psikotes belum dimulai 2, hasil menunggu keputusan 2.
+- Halaman Kandidat memuat: **Perlu tindakan** (bertaut ke Progress rekrutmen),
+  **Posisi sekarang**, **Keluar dari proses** (tahap tempat gugur), **Waktu per
+  tahap**, dan **Perjalanan kandidat** per orang. Data uji tidak ikut di angka
+  waktu dan keluar; `hrd@infarm.co.id` dihitung pelamar sungguhan (K-F).
+- Lamaran lama tanpa catatan tahap keluar tertulis **"tahap tidak tercatat"** —
+  itu memang keadaan datanya.
+
+## 9f. Formulir data diri, Kraepelin, lowongan (24 Oktober 2026)
+
+- **Formulir data diri berlangkah** per kelompok, tersimpan sementara selagi
+  diisi; kandidat yang menutup halaman melanjutkan dari langkah terakhir (K-I).
+- **Kelompok berulang** (mis. riwayat pekerjaan) dengan maksimal N baris,
+  bawaan 5 (K-J).
+- **Nomor WhatsApp** jadi isian baku formulir data diri. Kalau kandidat
+  mengoreksinya, HRD melihat tanda "kandidat mengoreksi nomor" dan memutuskan
+  sendiri lewat "Pakai nomor ini…" → Ubah data (K-K).
+- **Nomor soal** tampil di halaman kandidat untuk prescreening dan tes teknis (K-M).
+- **Kraepelin**: ringkasan 9 pola hanya untuk HRD, terlipat, pola kandidat
+  ditandai (K-A); 4 hal yang perlu dihindari saat membaca hasil tampil di HRD
+  dan halaman user (K-B), termasuk di tautan yang sudah terkirim (semua tautan
+  produksi saat ini kiriman uji); salinan beku tidak diubah.
+- **Lowongan**: kartu ringkas, "Buka lowongan baru" berupa pop-up (jenjang,
+  posisi, departemen), dan saklar buka/tutup, Gabungkan, Hapus pindah ke
+  halaman Rincian (K-L).
+- **Cadangan dari hasil psikotes** tidak mengubah status lamaran; tahapnya
+  tercatat untuk lencana "dicadangkan di …" (G1). **Tidak lolos atas jawaban
+  prescreening** hanya lewat jendela Tidak lolos (G2).
 
 ## 10. Keputusan lama yang dibatalkan
 

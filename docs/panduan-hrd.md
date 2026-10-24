@@ -24,6 +24,8 @@ Keadaan per 23 Oktober 2026.
 8. [Mengirim hasil ke user peminta](#7-mengirim-hasil-ke-user-peminta)
    - [Norma & tafsir (administrator)](#7a-norma--tafsir-administrator)
 9. [Tidak lolos, Mengundurkan diri, Cadangan](#8-tidak-lolos-mengundurkan-diri-cadangan)
+   - [Halaman Kandidat: yang perlu dikerjakan & waktu per tahap](#8a-halaman-kandidat-yang-perlu-dikerjakan--waktu-per-tahap)
+   - [Formulir data diri yang baru](#8b-formulir-data-diri-yang-baru)
 10. [Yang sering ditanyakan & kalau ada masalah](#9-yang-sering-ditanyakan--kalau-ada-masalah)
 11. [Yang tidak boleh dilakukan](#10-yang-tidak-boleh-dilakukan)
 
@@ -43,7 +45,7 @@ sandi? Hubungi administrator — sandi tidak bisa diatur ulang sendiri.
 
 | Menu | Untuk apa |
 |---|---|
-| **Kandidat** | Daftar semua orang yang pernah dikirimi link tes |
+| **Kandidat** | Ringkasan: yang perlu dikerjakan, posisi kandidat, waktu per tahap, dan daftar orang yang pernah dikirimi link tes |
 | **Progress rekrutmen** | Tempat kerja sehari-hari: semua pelamar, dibagi per tahap |
 | **Surat belum terkirim** | Email yang gagal berangkat. Angka merah = ada yang perlu dikirim ulang |
 | **Pengaturan lowongan** | Membuka lowongan, mengatur rinciannya, menyusun soal |
@@ -112,13 +114,15 @@ Kerjakan daftar ini sekali, sebelum meloloskan pelamar pertama.
 ### Membuka lowongan
 
 1. Buka **Pengaturan lowongan** → tab **Lowongan**.
-2. Di kotak kanan **Buka lowongan baru**, isi **Jenjang jabatan** dan **Posisi**
-   (keduanya wajib). Nama lowongan tersusun sendiri dari keduanya — lihat kotak
-   **Nama lowongan**.
-3. Isi kalau sudah tahu: **Departemen** (tekan **Kelola** untuk menambah
-   departemen baru), **Dicari (orang)**, **Tanggal buka**, **Tanggal tutup**,
-   dan anggaran gaji (hanya terlihat HRD).
-4. Tekan **+ Buka lowongan**.
+2. Tekan **+ Buka lowongan baru**. Di jendela yang muncul isi **Jenjang
+   jabatan** dan **Posisi** (keduanya wajib) dan, kalau sudah tahu,
+   **Departemen**. Nama lowongan tersusun sendiri dari jenjang + posisi.
+3. Tekan **Buka lowongan** — Anda dibawa ke halaman **Rincian** lowongan itu
+   untuk mengisi sisanya: jumlah dicari, tanggal buka/tutup, anggaran gaji
+   (hanya terlihat HRD), dan paketnya.
+
+> **Sejak 24 Oktober 2026** kartu lowongan lebih ringkas. Saklar buka/tutup,
+> **Gabungkan**, dan **Hapus** ada di halaman **Rincian**, bukan di kartu.
 
 ![Formulir Buka lowongan baru](panduan/gambar/01-buka-lowongan.png)
 *Formulir di kanan. Nama lowongan terbentuk dari jenjang + posisi.*
@@ -815,6 +819,37 @@ pada tab Tidak lolos — tetapi surat penolakan yang sudah terkirim tidak bisa
 ditarik.
 
 ---
+
+## 8a. Halaman Kandidat: yang perlu dikerjakan & waktu per tahap
+
+Menu **Kandidat** sekarang membuka ringkasan:
+
+- **Perlu tindakan** — berapa kandidat yang sudah terlalu lama diam di tiap
+  tahap (mis. Inbox lebih dari 3 hari kerja). Tekan angkanya untuk langsung
+  membuka tab yang tepat di Progress rekrutmen.
+- **Posisi sekarang** — jumlah kandidat per tahap.
+- **Keluar dari proses** — di tahap mana orang gugur atau mengundurkan diri.
+  Lamaran lama tertulis "tahap tidak tercatat"; itu wajar.
+- **Waktu per tahap** — median dan P90 (9 dari 10 kandidat selesai dalam
+  waktu ini). Waktu HRD dihitung dalam hari kerja (Senin–Jumat 08.00–17.00,
+  tanpa hari libur); waktu kandidat dalam hari kalender. Angka baru muncul
+  kalau datanya minimal 5.
+- **Perjalanan kandidat** — urutan kejadian satu orang, dari lamaran sampai
+  sekarang.
+
+Data uji (nama berawalan Uji/Contoh, alamat internal) tidak ikut di angka
+waktu.
+
+## 8b. Formulir data diri yang baru
+
+- Kandidat mengisinya **per langkah**, dan isiannya tersimpan sendiri. Kalau
+  halaman tertutup, kandidat melanjutkan dari langkah terakhir.
+- Di penyunting dokumen, judul bagian bisa dicentang **Boleh berulang**
+  (mis. riwayat pekerjaan), dengan batas jumlah baris.
+- Formulir memuat **Nomor WhatsApp**. Kalau kandidat mengoreksi nomornya, di
+  Tinjau hasil muncul tanda **"kandidat mengoreksi nomor"**. Tekan **Pakai
+  nomor ini…** untuk membuka **Ubah data** — nomornya baru berubah setelah
+  Anda menyimpan.
 
 ## 9. Yang sering ditanyakan & kalau ada masalah
 

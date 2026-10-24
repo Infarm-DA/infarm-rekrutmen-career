@@ -1,4 +1,11 @@
-# Peta dampak — Tahap H7 (H7a laporan 21 Oktober 2026; diperbarui sampai F2, 22 Oktober 2026)
+# Peta dampak — Tahap H7 (H7a laporan 21 Oktober 2026; diperbarui sampai sesi akhir, 24 Oktober 2026)
+
+> **Sesi akhir (24 Oktober 2026, branch `ui-akhir`) — DITUTUP:** G1–G5 (gerbang tahap, §8b),
+> I14 (kiriman ulang jawaban Kraepelin yang sama tidak memajukan `answeredAt`), P15
+> (penegasan pemetaan lowongan yang memindahkan Lolos CV tanpa jejak), M3b (cetak
+> gabungan memakai `ProfilHasil`), M1-a (kelompok berulang) dan M1-b (nomor
+> WhatsApp isian baku formulir data diri). Rinciannya di "Sesi akhir" di bawah dan
+> di CLAUDE.md. Baris kelimanya dibuang dari tabel "MASIH terbuka".
 
 > **Keadaan sekarang (22 Oktober 2026).** Berangkat sebagai laporan temuan H7a
 > (sehari sebelum launch, tanpa database; laporannya kini di `main`). H7b, H7c,
@@ -9,18 +16,12 @@
 >
 > | Kode | Ringkas | Berat |
 > |---|---|---|
-> | **P15** | Mode/form prescreening diubah tanpa penegasan sebelum simpan | sedang |
 > | **P4** | User nonaktif yang emailnya sudah jadi tamu interview tetap menerima ubah jadwal | rendah — `cek:konsistensi` §6 |
 > | **P5** | Tes teknis dilepas → kandidat di Tes teknis tanpa tautan pindah ke Interview | sesuai aturan "tahap tak dipakai dilewati" |
 > | **P8** | Email baru untuk lowongan yang ditutup tetap terpetakan ke lowongan itu | belum diputuskan HRD |
 > | **P16** | Input lamaran: pemeriksa layar tanpa nama tes dari database | kosmetik (server menjaga) |
 > | **I4–I7** | menu Pengguna dari JWT · 401 bukan 403 · tindakan hapus pengaturan untuk semua HRD (kebijakan) · simulasi HRD lain bisa CANCEL/RELINK | rendah / kebijakan |
 > | **S4, S6 (panel ujian), S7, S8, S9** | penyegaran Progress rekrutmen | rendah–sedang |
-> | **M3b** | Cetak gabungan `/hrd/sessions/[id]/hasil` belum memakai `ProfilHasil` (PAPI "lima tertinggi/terendah", Kraepelin tanpa ringkasan) — §7a | sedang |
-> | **I14** (dulu M4-a) | Kiriman ulang jawaban Kraepelin yang isinya sama memajukan `answeredAt` → lama pengerjaan v3, aba-aba "seharusnya", dan SKOR bisa bergeser — lingkup P3 (route jawaban kandidat), tabel I | sedang |
-> | **M1-a** kelompok berulang (formulir data diri) | ditunda (keputusan 23 Okt 2026) — bentuk jawaban jadi daftar per baris; jalan keluar sementara "gandakan bagian" | ditunda |
-> | **M1-b** nomor WhatsApp terkunci di formulir data diri | ditunda (keputusan 23 Okt 2026) — butuh kolom kiriman baru & menyentuh `nomorKandidat()`; isian baku tetap nama · jenjang · posisi · email | ditunda |
-> | **G1–G5** (M2a, 23 Okt 2026) | Celah gerbang tahap: jalan keluar tanpa `tahap_keluar`, route jawaban tanpa jejak, KIRIM prescreening memeriksa status bukan tab, tautan ujian tanpa penjaga tahap, "Pakai lamaran ini" dari tab mana pun — §8b, lingkup **P3** bersama I14 | sedang |
 >
 > P2, P6, P17, N2, N4, N5 ditutup F2 (22 Oktober 2026) — lihat blok F2 di bawah.
 >
@@ -319,7 +320,6 @@ sebelum/sesudah). Rincian di CLAUDE.md "Tampilan Jawaban & hitung ulang audit �
 | **P12** | Surat internal jadwal interview | **selesai (H7c)**: satu pesan per tamu (berurutan, `.ics` sama), dicatat per penerima (`JADWAL_INTERVIEW_INTERNAL:<sesi>:<email>`), kirim ulang hanya surat milik baris yang diklik, daftar tamu satu penyusun (`penerimaInternalInterview()`). Dulu: dikirim SATU pesan ke seluruh tamu (`ke: tembusan.join(', ')`, `mailer.ts:508`); `userIds` boleh 30 (`lamaran/[id]/route.ts:282`). Melanggar batas hosting **20 penerima per pesan** (CLAUDE.md, "Jebakan") — gagal baru terlihat di lowongan yang user-nya > 20 | **selesai** |
 | **P13** | Rincian lowongan memuat tes yang dimatikan | kotak amber `RincianLowongan.tsx:729-730` berbunyi "pembuatan link akan **menolaknya**" — keliru: link tetap terbit tanpa tes itu (**P3**) | **selesai (H7b)** — kalimatnya kini benar (P3), ditambah "link baru tidak bisa terbit"; kartu lowongan ikut |
 | **P14** | "Sesuaikan tes" saat tes tambahan sedang dimatikan | `sessions.ts:889` hanya membuat attempt untuk tes aktif, tapi `:977` melaporkan seluruh `rencana.ditambah` sebagai "ditambah" — kabar ke HRD (dan pesan ke kandidat) menyebut tes yang tidak dibuat | **selesai (H7b)** — paket bertes mati ditolak sebelum rencana disusun, dan `defs.length !== rencana.ditambah.length` melempar |
-| **P15** | Mode/form prescreening diubah di Rincian | kandidat Lolos CV tanpa jejak berpindah Lolos CV ↔ Psikotes; penegasan sebelum simpan hanya untuk paket TES (`RincianLowongan.tsx:250`). Penulisan mode di `SCREENING` (`lowongan/[id]/route.ts:483-495`) tidak atomik dengan paketnya | hanya layar, tanpa penegasan |
 | **P16** | Layar Input lamaran memeriksa naskah | `TambahManual.tsx:279,802` tidak memberi `namaTes` dari database ke pemeriksa layar — lolos di layar, ditolak server | kosmetik (server menjaga) |
 | **Dua HRD** (H7a butir 3) | Dua HRD membuka pop-up tindakan (Kirim, Catat keputusan, Tinjau hasil, Tinjau jawaban, Tidak lolos, Sesuaikan tes) atas kandidat yang sama | ~~tidak ada yang memberi tahu; yang terjadi dua pesan WA ke orang yang sama~~ → **selesai (H7c)**: tabel `jendela_dibuka` (satu baris per lamaran × akun), `PeringatanDuaHrd` amber "sedang dibuka {nama} sejak {jam}" untuk catatan akun lain ≤ 10 menit; dihapus saat pop-up ditutup, disapu setelah sehari. TIDAK mengunci — 409 yang ada tetap. Aturan di `jendela-dibuka-aturan.ts` (`cek:sesi`) | **selesai** (peringatan, bukan kunci — disengaja) |
 | **Tarik email** | Login IMAP ditolak | ~~"Command failed" tanpa sebab~~; versi `aa41882` sempat menyebut panjang & bentuk kata sandi → **selesai (H7c)**: sebab (ditolak / host tidak ditemukan / tidak bisa dihubungi) + user, host, port, **tanpa keterangan kata sandi apa pun**. Diperiksa 21 Okt 2026: `mail_sync_state.last_error` kosong, tidak ada `mail_deliveries.alasan` yang memuat keterangan sandi | **selesai** |
@@ -463,7 +463,6 @@ psikotes tes/video/norma/gambar/kunci) juga dijaga admin di server.
 | **I11** | `answer`: soal CFIT tanpa `payload.bagian` melewati seluruh pemeriksaan bagian; soal nonaktif diterima | jawaban di luar batas waktu bagian (hanya kalau datanya cacat) | **selesai (H7d)** — keduanya ditolak 400 |
 | **I12** | `/api/screening/[token]`: syarat tulis `status = MENUNGGU` tanpa `expiresAt` | tautan yang kedaluwarsa di antara pemeriksaan dan penulisan masih menerima jawaban | **selesai (H7d)** — `expiresAt > sekarang` di syarat yang sama; pesannya membedakan kedaluwarsa |
 | **I13** | Sesi simulasi beserta jawabannya tersimpan selamanya; menghapusnya meninggalkan baris kandidat pengganti | jawaban latihan HRD menumpuk di produksi (keputusan HRD: harus hilang ≤ 24 jam) | **selesai (H7d)** — `bersihkanSimulasiLama()`: dihapus 24 jam setelah jejak terakhir, dipicu halaman Simulasi, pembuatan simulasi, dan cron harian `simulasi-bersih`; satu penghapus `hapusSesiSimulasi()` (bersyarat `simulasi: true`) ikut menghapus kandidat yatimnya. Catatan I8: membuka halaman Simulasi kini juga menulis (menghapus) |
-| **I14** (temuan Tahap 1 M4, 23 Okt 2026; lingkup **P3** — pengamanan route jawaban kandidat) | `answer` Kraepelin kotak menerima kiriman ulang yang ISINYA SAMA (benar: bukan pengubahan), tapi `upsert`-nya tetap menulis `answeredAt: new Date()` | lama pengerjaan v3 dihitung sampai jawaban TERAKHIR, jadi kiriman ulang jawaban terakhir (jaringan tersendat, tab dimuat ulang) memperpanjangnya → `penandaSeharusnya` bisa naik → kekurangan pindah bertambah → **Kecepatan & Ketelitian bisa turun**. Dampaknya ke SKOR, bukan hanya ke audit: perhitungan pertama sudah memakai waktu yang bergeser kalau kiriman ulang terjadi sebelum submit; kalau terjadi sesudah dihitung, hitung ulang audit terbaca TIDAK COCOK. Belum pernah terjadi di produksi (11 hasil, semua cocok, 23 Okt 2026) | **terbuka — jangan dikerjakan di M4.** Arah perbaikan: kiriman yang isinya sama tidak menyentuh `answeredAt` (kembalikan `ok` tanpa menulis); periksa juga runner lain yang bergantung pada `answeredAt` |
 | **P1** | (lihat peta §5) `/u/` tidak memeriksa `positionUser.isActive`, dan `revokedAt` tidak pernah diisi kode mana pun | menonaktifkan user tidak mencabut aksesnya ke hasil psikometri yang sudah dikirim | **selesai (H7b)** — lihat §5 |
 
 ---
@@ -553,3 +552,21 @@ Dibaca dari kode tanpa koneksi database (Supabase sedang tidak terjangkau).
    - Satu `/s/…` dan satu `/u/…` terbuka.
    - Supabase Advisors: 0 error, sisa `rls_enabled_no_policy` (INFO) memang
      yang dimaksud.
+
+
+## Sesi akhir — 24 Oktober 2026 (branch `ui-akhir`)
+
+| Kode | Ditutup dengan | Dijaga |
+|---|---|---|
+| **G1** jalan keluar tanpa `tahap_keluar` | `src/lib/jejak-keluar.ts` — DECIDE REJECTED/RESERVE, CANCEL, `setHiringDecision()` mencatat `tahap_keluar`/`tahap_cadangan` dari tab SEBELUM aksi (lamaran LINKED saja). RESERVE tidak mengubah status lamaran | `cek:tahap`, `uji/akhir` G1 |
+| **G2** route jawaban screening tanpa jejak | route `screening/jawaban/[id]` menolak TIDAK_LOLOS (409); satu keputusan per tautan; Cadangan hanya PRESCREENING/FORM. Pemanggil POST di layar: **hanya `TinjauJawaban`** (lewat `LamaranList` TINJAU_PRESCREENING) — tombol Tidak lolosnya membuka `JendelaTidakLolos` | `uji/akhir` G2 |
+| **G3/G4** penerbit tautan memeriksa status, bukan tab | `terbitkanTautan()`: UJIAN hanya dari tab Tes teknis, PRESCREENING hanya dari Lolos CV (tab dibaca `riwayat.sebelum`); `halanganKirimAplikasi()` membaca tab | `uji/akhir` G3/G4 |
+| **G5** "Pakai lamaran ini" dari tab mana pun | `halanganLolosCv()` (`masuk-tahap.ts`, murni) di `tandaiLolosCv()` dan route manual | `cek:masuk`, `uji/akhir` |
+| **I14** | route jawaban mengembalikan `ok` tanpa menulis kalau isinya sama | `uji/akhir` I14 |
+| **P15** | `lolosCvTanpaJejak()` + penegasan "Pemetaan lowongan berubah" di Rincian sebelum simpan | `uji/akhir` (lewat fungsi, bukan layar) |
+| **M3b** | cetak gabungan memakai `ProfilHasil`, kop berulang, semua lipatan terbuka | `uji/akhir` M3b |
+| **M1-a / M1-b** | formulir data diri berlangkah + simpan sementara, kelompok berulang (maks N baris), Nomor WhatsApp isian baku; koreksi nomor kandidat DITANDAI, dipakai lewat "Ubah data" | `cek:screening`, `uji/akhir` M1b, `uji/m1` |
+
+Migrasi `20261104090000_formulir_berlangkah` (hanya menambah). Putaran kecil 3–8
+(menu Psikotes, antrean memuat, teks basi, menu ke atas, `{{tenggat}}`, pengaman
+skrip produksi) — lihat `docs/serah-terima-akhir.md`.
