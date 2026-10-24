@@ -270,6 +270,9 @@ export async function calculateAttemptResult(
     const engine = getScoringEngine(def.scoringMethod, rumus);
     const out = engine(input);
 
+    // Batas bawaan Prisma 5 detik terlalu ketat: PAPI (20 skor + 90 kontribusi)
+    // dari laptop ke pooler terukur 5,1 detik lalu ROLLBACK, dan hasilnya
+    // tercatat gagal dihitung. Angkanya sama dengan TRANSAKSI_RIWAYAT.
     return await prisma.$transaction(async (tx) => {
       const result = await tx.testResult.upsert({
         where: { testAttemptId: attemptId },
@@ -340,7 +343,7 @@ export async function calculateAttemptResult(
       }
 
       return result;
-    });
+    }, { timeout: 20000, maxWait: 10000 });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Perhitungan gagal.';
     return prisma.testResult.upsert({
