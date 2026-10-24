@@ -1,0 +1,44 @@
+{
+  "keterangan": "DITULIS TANGAN (M2b, 24 Oktober 2026). Jam kerja HRD dan hari libur kantor untuk menghitung WAKTU HRD di halaman Kandidat. Ubah berkas ini (tanpa mengubah kode) kalau HRD menetapkan lain; berlaku sesudah deploy.",
+  "jamKerja": {
+    "sumber": "Keputusan pemilik 24 Oktober 2026 (K-C) — BELUM DIKONFIRMASI HRD.",
+    "hari": [1, 2, 3, 4, 5],
+    "mulai": "08:00",
+    "selesai": "17:00",
+    "zona": "Asia/Jakarta (WIB)",
+    "potonganIstirahat": false
+  },
+  "libur": {
+    "2026": {
+      "sumber": "SKB 3 Menteri 19 September 2025 — libur nasional + cuti bersama. Asumsi: kantor ikut cuti bersama (perusahaan swasta boleh berbeda) — dari SKB, belum dikonfirmasi HRD. Idulfitri/Iduladha bisa disesuaikan Keputusan Menteri Agama.",
+      "nasional": [
+        "2026-01-01", "2026-01-16", "2026-02-17", "2026-03-19", "2026-03-21", "2026-03-22",
+        "2026-04-03", "2026-04-05", "2026-05-01", "2026-05-14", "2026-05-27", "2026-05-31",
+        "2026-06-01", "2026-06-16", "2026-08-17", "2026-08-25", "2026-12-25"
+      ],
+      "cutiBersama": [
+        "2026-02-16", "2026-03-18", "2026-03-20", "2026-03-23", "2026-03-24",
+        "2026-05-15", "2026-05-28", "2026-12-24"
+      ]
+    },
+    "2027": {
+      "sumber": "SKB 3 Menteri 15 September 2026 — libur nasional + cuti bersama. Asumsi: kantor ikut cuti bersama — dari SKB, belum dikonfirmasi HRD. Idulfitri/Iduladha bisa disesuaikan Keputusan Menteri Agama.",
+      "nasional": [
+        "2027-01-01", "2027-01-05", "2027-02-06", "2027-03-08", "2027-03-10", "2027-03-11",
+        "2027-03-26", "2027-03-28", "2027-05-01", "2027-05-06", "2027-05-17", "2027-05-20",
+        "2027-06-01", "2027-06-06", "2027-08-15", "2027-08-17", "2027-12-25", "2027-12-26"
+      ],
+      "cutiBersama": [
+        "2027-02-05", "2027-03-09", "2027-03-12", "2027-03-15", "2027-03-25",
+        "2027-05-18", "2027-05-19", "2027-12-24"
+      ]
+    }
+  },
+  "batasDiam": {
+    "sumber": "Keputusan pemilik 24 Oktober 2026 (K-E). Dalam HARI KERJA.",
+    "inbox": 3,
+    "prescreeningWa": 3,
+    "psikotesBelumMulai": 2,
+    "hasilMenungguKeputusan": 2
+  }
+}

@@ -35,6 +35,8 @@ pastikanSasaran({ menulis: process.argv.includes('--tulis') });
 import { PrismaClient } from '@prisma/client';
 import { kunciPerkiraan, type KeadaanRiwayat } from '../src/lib/riwayat-aturan';
 import type { TabLamaran } from '../src/lib/tahap';
+import { dataUji } from '../src/lib/data-uji';
+import { DEFINISI_BAGIAN, selangLamaran } from '../src/lib/durasi-tahap';
 
 const TULIS = process.argv.includes('--tulis');
 const prisma = new PrismaClient();
@@ -56,20 +58,7 @@ type Baris = {
  * Nama kosong / "Tanpa nama" SENDIRIAN tidak pernah menggolongkan lamaran
  * sebagai uji: banyak pelamar sungguhan masuk tanpa nama pengirim di emailnya.
  */
-function dataUji(a: { nama: string | null; email: string; lowongan: string | null }): boolean {
-  const nama = (a.nama ?? '').trim();
-  const email = a.email.trim().toLowerCase();
-  return (
-    /^(uji|contoh)\b/i.test(nama) ||
-    /fiqih\s*trial/i.test(nama) ||
-    /@contoh\.test$/.test(email) ||
-    // Akun tim (keputusan user 23 Oktober 2026): alamat percobaan data analyst
-    // dan seluruh alamat internal Infarm.
-    email === 'infarmdataanalyst@gmail.com' ||
-    /@infarm\.(co\.)?id$/.test(email) ||
-    /posisi untuk trial/i.test(a.lowongan ?? '')
-  );
-}
+// `dataUji()` pindah ke `src/lib/data-uji.ts` (M2b) — satu aturan dengan halaman Kandidat.
 
 const awalHariWib = (d: Date) => new Date(`${d.toISOString().slice(0, 10)}T00:00:00.000+07:00`);
 
@@ -285,28 +274,12 @@ async function main() {
     d.push(b);
     barisPer.set(b.applicationId, d);
   }
-  const ada = (id: string, f: (b: Baris) => boolean) => (barisPer.get(id) ?? []).find(f);
 
   /**
    * Selang yang bisa dihitung = kedua ujungnya punya jam, dan ujung akhir
    * tidak lebih awal dari ujung awal. Bagian sesuai butir 4 prompt M2a.
    */
-  const SELANG: Array<{ tahap: string; bagian: string; awal: (b: Baris) => boolean; akhir: (b: Baris) => boolean }> = [
-    { tahap: 'Inbox', bagian: 'diterima → keputusan CV', awal: (b) => b.keadaan === 'diterima', akhir: (b) => b.keadaan === 'lolos_cv' || (b.keadaan === 'tidak_lolos' && b.tahapAsal === 'BELUM_SCREENING') },
-    { tahap: 'Lolos CV', bagian: 'masuk → tautan dikirim / WA dibuka [HRD]', awal: (b) => b.keadaan === 'lolos_cv', akhir: (b) => b.tahapAsal === 'LOLOS_CV' && (b.keadaan === 'link_terbit' || b.keadaan === 'wa_dibuka') },
-    { tahap: 'Lolos CV', bagian: 'dikirim → kandidat menjawab [kandidat]', awal: (b) => b.tahapAsal === 'LOLOS_CV' && b.keadaan === 'link_terbit', akhir: (b) => b.tahapAsal === 'LOLOS_CV' && b.keadaan === 'menjawab' },
-    { tahap: 'Lolos CV', bagian: 'menjawab → keputusan [HRD]', awal: (b) => b.tahapAsal === 'LOLOS_CV' && b.keadaan === 'menjawab', akhir: (b) => b.tahapAsal === 'LOLOS_CV' && b.keadaan === 'diputuskan' },
-    { tahap: 'Lolos CV', bagian: 'WA dibuka → keputusan [bercampur]', awal: (b) => b.keadaan === 'wa_dibuka', akhir: (b) => b.tahapAsal === 'LOLOS_CV' && b.keadaan === 'diputuskan' },
-    { tahap: 'Psikotes', bagian: 'masuk → link terbit [HRD]', awal: (b) => b.tahapAsal === 'LOLOS_CV' && b.keadaan === 'diputuskan', akhir: (b) => b.tahapAsal === 'PSIKOTES' && b.keadaan === 'link_terbit' },
-    { tahap: 'Psikotes', bagian: 'terbit → mulai [kandidat]', awal: (b) => b.tahapAsal === 'PSIKOTES' && b.keadaan === 'link_terbit', akhir: (b) => b.keadaan === 'mulai' },
-    { tahap: 'Psikotes', bagian: 'mulai → semua selesai [kandidat]', awal: (b) => b.keadaan === 'mulai', akhir: (b) => b.keadaan === 'selesai' },
-    { tahap: 'Psikotes', bagian: 'selesai → ditinjau [HRD]', awal: (b) => b.keadaan === 'selesai', akhir: (b) => b.tahapAsal === 'PSIKOTES' && (b.keadaan === 'diputuskan' || b.keadaan === 'cadangan' || b.keadaan === 'tidak_lolos') },
-    { tahap: 'Tes teknis', bagian: 'terbit → menjawab [kandidat]', awal: (b) => b.tahapAsal === 'TES_TEKNIS' && b.keadaan === 'link_terbit', akhir: (b) => b.tahapAsal === 'TES_TEKNIS' && b.keadaan === 'menjawab' },
-    { tahap: 'Tes teknis', bagian: 'menjawab → keputusan [HRD]', awal: (b) => b.tahapAsal === 'TES_TEKNIS' && b.keadaan === 'menjawab', akhir: (b) => b.tahapAsal === 'TES_TEKNIS' && b.keadaan === 'diputuskan' },
-    { tahap: 'Interview', bagian: 'dijadwalkan → hasil diputuskan', awal: (b) => b.keadaan === 'dijadwalkan', akhir: (b) => (b.tahapAsal === 'HASIL_INTERVIEW' || b.tahapAsal === 'INTERVIEW') && (b.keadaan === 'diputuskan' || b.keadaan === 'tidak_lolos') },
-    { tahap: 'Offering', bagian: 'dikirim → dijawab [kandidat]', awal: (b) => b.keadaan === 'penawaran_dikirim', akhir: (b) => b.keadaan === 'penawaran_dijawab' },
-    { tahap: 'Offering', bagian: 'dijawab → bergabung [jadwal]', awal: (b) => b.keadaan === 'penawaran_dijawab', akhir: (b) => b.keadaan === 'bergabung' },
-  ];
+  // Selang = aturan halaman Kandidat (`durasi-tahap.ts`), bukan daftar kedua (M2b).
 
   for (const uji of [false, true]) {
     const grup = kelompok(uji);
@@ -317,17 +290,11 @@ async function main() {
     for (const id of ids) for (const b of barisPer.get(id) ?? []) perKeadaan.set(b.keadaan, (perKeadaan.get(b.keadaan) ?? 0) + 1);
     console.log('  Baris per kejadian: ' + [...perKeadaan].map(([k, n]) => `${k} ${n}`).join(' · '));
     console.log('  Selang yang bisa dihitung (lamaran dengan kedua ujung berjam):');
-    for (const s of SELANG) {
-      let n = 0;
-      let terbalik = 0;
-      for (const id of ids) {
-        const a = ada(id, s.awal);
-        const z = ada(id, s.akhir);
-        if (!a || !z) continue;
-        if (z.terjadiPada < a.terjadiPada) terbalik++;
-        else n++;
-      }
-      console.log(`    ${s.tahap.padEnd(10)} ${s.bagian.padEnd(48)} ${String(n).padStart(5)}${terbalik ? `  (+${terbalik} terbalik, dilaporkan)` : ''}`);
+    const hasilPer = ids.map((id) => selangLamaran(barisPer.get(id) ?? []));
+    for (const d of DEFINISI_BAGIAN) {
+      const n = hasilPer.filter((h) => h.selang.some((x) => x.kunci === d.kunci)).length;
+      const terbalik = hasilPer.filter((h) => h.terbalik.some((x) => x.kunci === d.kunci)).length;
+      console.log(`    ${d.tahap.padEnd(16)} ${d.label.padEnd(52)} ${String(n).padStart(5)}${terbalik ? `  (+${terbalik} terbalik, dilaporkan)` : ''}`);
     }
   }
   // Daftar yang tergolong uji/percobaan — untuk diperiksa orang: tidak boleh

@@ -1,0 +1,120 @@
+/**
+ * Jam kerja & hari libur HRD — dasar WAKTU HRD di halaman Kandidat (M2b,
+ * 24 Oktober 2026). MURNI: datanya berkas ditulis tangan
+ * `prisma/data/kalender-kerja.json` (K-C jam kerja, K-D libur nasional + cuti
+ * bersama per tahun, K-E batas diam), diuji `npm run cek:durasi`.
+ *
+ * Waktu HRD dihitung DALAM JAM KERJA (Senin–Jumat 08.00–17.00 WIB, di luar hari
+ * libur); waktu kandidat & jadwal dalam jam kalender. Zona WIB tetap +7 jam —
+ * Indonesia tanpa jam musim panas, jadi tidak ada yang perlu ditebak.
+ *
+ * Tahun yang belum ada di berkasnya dihitung TANPA hari libur (hanya akhir
+ * pekan) — dan `tahunTanpaLibur()` menyebutnya supaya layar bisa mengatakannya.
+ */
+import data from '../../prisma/data/kalender-kerja.json';
+
+export type KalenderKerja = {
+  hari: number[];
+  mulaiMenit: number;
+  selesaiMenit: number;
+  libur: ReadonlySet<string>;
+  tahun: ReadonlySet<string>;
+};
+
+const JAM_MS = 3_600_000;
+const HARI_MS = 24 * JAM_MS;
+const WIB_MS = 7 * JAM_MS;
+
+function menit(teks: string): number {
+  const [j, m] = teks.split(':').map(Number);
+  return j * 60 + m;
+}
+
+export function kalenderDari(d: {
+  jamKerja: { hari: number[]; mulai: string; selesai: string };
+  libur: Record<string, { nasional: string[]; cutiBersama: string[] }>;
+}): KalenderKerja {
+  const libur = new Set<string>();
+  for (const t of Object.values(d.libur)) for (const x of [...t.nasional, ...t.cutiBersama]) libur.add(x);
+  return {
+    hari: d.jamKerja.hari,
+    mulaiMenit: menit(d.jamKerja.mulai),
+    selesaiMenit: menit(d.jamKerja.selesai),
+    libur,
+    tahun: new Set(Object.keys(d.libur)),
+  };
+}
+
+/** Kalender bawaan dari berkas data. */
+export const KALENDER_BAWAAN: KalenderKerja = kalenderDari(data);
+
+/** Batas "diam terlalu lama" (K-E), dalam hari kerja. */
+export const BATAS_DIAM: {
+  inbox: number;
+  prescreeningWa: number;
+  psikotesBelumMulai: number;
+  hasilMenungguKeputusan: number;
+} = {
+  inbox: data.batasDiam.inbox,
+  prescreeningWa: data.batasDiam.prescreeningWa,
+  psikotesBelumMulai: data.batasDiam.psikotesBelumMulai,
+  hasilMenungguKeputusan: data.batasDiam.hasilMenungguKeputusan,
+};
+
+/** Jam kerja per hari — "1 hari kerja" di layar. */
+export function jamPerHari(k: KalenderKerja = KALENDER_BAWAAN): number {
+  return (k.selesaiMenit - k.mulaiMenit) / 60;
+}
+
+/** `YYYY-MM-DD` menurut WIB. */
+export function tanggalWib(d: Date): string {
+  return new Date(d.getTime() + WIB_MS).toISOString().slice(0, 10);
+}
+
+/** Hari kerja atau bukan (akhir pekan & hari libur bukan). */
+export function hariKerja(tanggal: string, k: KalenderKerja = KALENDER_BAWAAN): boolean {
+  const hari = new Date(`${tanggal}T00:00:00.000Z`).getUTCDay(); // 0 = Minggu
+  return k.hari.includes(hari) && !k.libur.has(tanggal);
+}
+
+/**
+ * Jam kerja di antara dua titik waktu (desimal). Jam terbalik → 0 (pemanggil
+ * yang melaporkannya, bukan angka negatif).
+ */
+export function jamKerjaAntara(a: Date, b: Date, k: KalenderKerja = KALENDER_BAWAAN): number {
+  const t0 = a.getTime();
+  const t1 = b.getTime();
+  if (!(t1 > t0)) return 0;
+  let ms = 0;
+  // Tengah malam WIB hari pertama, dalam UTC.
+  let hari = Date.parse(`${tanggalWib(a)}T00:00:00.000Z`) - WIB_MS;
+  for (let i = 0; hari < t1 && i < 4000; i++, hari += HARI_MS) {
+    const tanggal = new Date(hari + WIB_MS).toISOString().slice(0, 10);
+    if (!hariKerja(tanggal, k)) continue;
+    const buka = hari + k.mulaiMenit * 60_000;
+    const tutup = hari + k.selesaiMenit * 60_000;
+    const x0 = Math.max(buka, t0);
+    const x1 = Math.min(tutup, t1);
+    if (x1 > x0) ms += x1 - x0;
+  }
+  return ms / JAM_MS;
+}
+
+/** Jam kalender di antara dua titik waktu. Jam terbalik → 0. */
+export function jamKalenderAntara(a: Date, b: Date): number {
+  return Math.max(0, (b.getTime() - a.getTime()) / JAM_MS);
+}
+
+/** Hari kerja (desimal) sejak `a` — dasar "diam lebih dari N hari kerja". */
+export function hariKerjaSejak(a: Date, sekarang: Date, k: KalenderKerja = KALENDER_BAWAAN): number {
+  return jamKerjaAntara(a, sekarang, k) / jamPerHari(k);
+}
+
+/** Tahun di rentang ini yang hari liburnya belum ada di berkas. */
+export function tahunTanpaLibur(a: Date, b: Date, k: KalenderKerja = KALENDER_BAWAAN): string[] {
+  const hasil: string[] = [];
+  for (let y = Number(tanggalWib(a).slice(0, 4)); y <= Number(tanggalWib(b).slice(0, 4)); y++) {
+    if (!k.tahun.has(String(y))) hasil.push(String(y));
+  }
+  return hasil;
+}

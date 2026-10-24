@@ -51,6 +51,7 @@
     "uji:alur": "tsx scripts/uji-alur.ts",
     "laporan:sow-template": "tsx scripts/laporan-sow-template.ts",
     "cek:tahap": "tsx scripts/cek-tahap.ts",
+    "cek:durasi": "tsx scripts/cek-durasi.ts",
     "cek:lowongan": "tsx scripts/cek-lowongan.ts",
     "cek:screening": "tsx scripts/cek-screening.ts",
     "cek:whatsapp": "tsx scripts/cek-whatsapp.ts",
