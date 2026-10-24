@@ -22,6 +22,7 @@ import {
   hitungBerjalanPerLowongan,
   ringkasTabCorong,
   untukTab as untukTabBersama,
+  KOTAK_MASUK,
 } from '@/lib/hitung-tab';
 import { KUERI_LOWONGAN_DIBUKA, POSISI_DITUTUP } from '@/lib/lowongan-pilihan';
 import { bolehCatatKeputusanWa, bolehTidakLolosMassal, pilihTidakLolos } from '@/lib/tidak-lolos';
@@ -111,11 +112,7 @@ const HALAMAN_AWAL = 20;
  * Kalau jaminan itu suatu hari dilanggar, `cek:tahap` yang gagal lebih dulu —
  * bukan HRD yang menemukan orang hilang dari layar berbulan-bulan kemudian.
  */
-const KOTAK_MASUK = {
-  testSessionId: null,
-  screenings: { none: {} },
-  status: { in: [ApplicationStatus.NEW, ApplicationStatus.IGNORED] },
-} satisfies Prisma.ApplicationWhereInput;
+// Definisinya di `hitung-tab.ts` (M2b) — dipakai juga halaman Kandidat.
 
 /**
  * Kotak masuk lamaran.

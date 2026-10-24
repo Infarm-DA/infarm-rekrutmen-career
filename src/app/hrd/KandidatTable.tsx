@@ -60,6 +60,12 @@ export type BarisKandidat = {
   dibuat: string;
   mulai: string | null;
   tes: TesKandidat[];
+  /**
+   * Perjalanan kandidat (M2b) — selang per bagian dari riwayat tahap
+   * lamarannya, aturan yang sama dengan "Waktu per tahap". Kosong = sesi tanpa
+   * lamaran.
+   */
+  perjalanan: { pada: string; teks: string; durasi: string }[];
 };
 
 /**
@@ -270,6 +276,23 @@ export default function KandidatTable({
             </div>
 
             <div className="flex-1 space-y-6 p-5">
+              {/* --- Perjalanan kandidat (M2b) --- */}
+              <section>
+                <p className={KELAS_LABEL}>Perjalanan kandidat</p>
+                {terpilih.perjalanan.length === 0 ? (
+                  <p className="mt-2 text-isi text-tinta-redup">Belum ada selang waktu yang tercatat.</p>
+                ) : (
+                  <ol className="mt-2 space-y-1.5">
+                    {terpilih.perjalanan.map((p, i) => (
+                      <li key={i} className="flex flex-wrap justify-between gap-2 text-meta">
+                        <span className="text-tinta">{p.teks}</span>
+                        <span className="tabular-nums text-tinta-redup">{p.durasi}</span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </section>
+
               {/* --- Kemajuan pengerjaan --- */}
               <section>
                 <p className={KELAS_LABEL}>

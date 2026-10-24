@@ -130,6 +130,18 @@ const SUDAH_MASUK_CORONG = {
 } satisfies Prisma.ApplicationWhereInput;
 
 /**
+ * KOTAK MASUK — kebalikan tepat dari `SUDAH_MASUK_CORONG`: tanpa sesi, tanpa
+ * tautan screening, status NEW/IGNORED. Pasti jatuh ke Inbox (NEW) atau Tidak
+ * lolos (IGNORED) — dikunci `cek:tahap`. Dipakai Progress rekrutmen dan
+ * halaman Kandidat (M2b), jadi angkanya sama.
+ */
+export const KOTAK_MASUK = {
+  testSessionId: null,
+  screenings: { none: {} },
+  status: { in: [ApplicationStatus.NEW, ApplicationStatus.IGNORED] },
+} satisfies Prisma.ApplicationWhereInput;
+
+/**
  * Seluruh baris corong, TANPA BATAS.
  *
  * Tidak ada `take` di sini, dan itu inti perubahannya. Yang membuatnya aman
