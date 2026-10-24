@@ -69,7 +69,6 @@ export type LamaranItem = {
   subject: string | null;
   sourceUrl: string | null;
   receivedAt: string;
-  bodyText: string | null;
   /**
    * Baris ini datang dari kotak masuk (dimuat per halaman), bukan dari corong.
    *
@@ -987,12 +986,31 @@ export default function LamaranList({
   /**
    * Jendela "Rincian lamaran": lamaran mana yang sedang dibuka.
    *
-   * Isinya sudah ikut termuat bersama daftarnya — subjek, isi email, dan
-   * keterangan penariknya semua ada di `LamaranItem`. Jadi jendela ini TIDAK
-   * memanggil apa pun ke server, berbeda dari jendela tinjauan jawaban
-   * screening yang isinya memang belum ada.
+   * Hampir seluruh isinya sudah ikut termuat bersama daftarnya — subjek dan
+   * keterangan penariknya ada di `LamaranItem`. Satu pengecualian: ISI EMAIL
+   * dibaca saat jendelanya dibuka (Optimasi V10/S11, 24 Oktober 2026). Dulu
+   * isi email setiap baris ikut terkirim ke browser bersama daftarnya, padahal
+   * hanya baris yang dibuka yang membacanya.
    */
   const [rincianFor, setRincianFor] = useState<string | null>(null);
+  /** Isi email jendela Rincian: null / id lain = sedang dimuat, 'GAGAL' = gagal dimuat. */
+  const [isiEmail, setIsiEmail] = useState<{ id: string; isi: string | null | 'GAGAL' } | null>(null);
+  useEffect(() => {
+    if (!rincianFor) return;
+    let batal = false;
+    setIsiEmail(null);
+    fetch(`/api/hrd/lamaran/${rincianFor}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d: { bodyText: string | null }) => {
+        if (!batal) setIsiEmail({ id: rincianFor, isi: d.bodyText });
+      })
+      .catch(() => {
+        if (!batal) setIsiEmail({ id: rincianFor, isi: 'GAGAL' });
+      });
+    return () => {
+      batal = true;
+    };
+  }, [rincianFor]);
   /** Jendela Rincian sedang menampilkan formulir suntingnya, bukan bacaannya. */
   const [sunting, setSunting] = useState(false);
   /** Nomor WhatsApp dari formulir data diri yang diusulkan "Pakai nomor ini" (K-K). */
@@ -4219,13 +4237,19 @@ export default function LamaranList({
               </a>
             )}
 
-            {rincianLamaran.bodyText ? (
+            {isiEmail?.id !== rincianLamaran.id ? (
+              <p className="text-meta text-tinta-redup">Memuat isi email…</p>
+            ) : isiEmail.isi === 'GAGAL' ? (
+              <p className="text-meta text-rose-700">
+                Isi email gagal dimuat. Tutup lalu buka lagi jendela ini.
+              </p>
+            ) : isiEmail.isi ? (
               <div>
                 <p className="mb-1 text-label font-semibold uppercase tracking-label text-soil">
                   Isi email
                 </p>
                 <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-meta leading-relaxed text-zinc-700">
-                  {rincianLamaran.bodyText}
+                  {isiEmail.isi}
                 </pre>
               </div>
             ) : (

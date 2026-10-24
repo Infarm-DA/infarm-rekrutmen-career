@@ -131,6 +131,33 @@ const HALAMAN_AWAL = 20;
  * dari data yang kurang lengkap.
  */
 const ISI_LAMARAN = {
+  // Kolom skalar ditulis satu per satu (Optimasi V10/S11, 24 Okt 2026).
+  // `bodyText` & `rawData` sengaja TIDAK ikut: isi email (±0,8 KB) dan data
+  // mentah impor (±1,5 KB) per baris dulu terbawa ke setiap halaman dan ke
+  // browser, padahal yang membacanya cuma jendela Rincian lamaran — ia
+  // memuatnya sendiri lewat GET /api/hrd/lamaran/[id] saat dibuka.
+  id: true,
+  source: true,
+  sourceLain: true,
+  applicantEmail: true,
+  applicantName: true,
+  phone: true,
+  positionApplied: true,
+  positionId: true,
+  receivedAt: true,
+  subject: true,
+  sourceUrl: true,
+  status: true,
+  testSessionId: true,
+  handledAt: true,
+  note: true,
+  importedAt: true,
+  tahapKeluar: true,
+  keluarPada: true,
+  keluarAlasan: true,
+  tahapCadangan: true,
+  cadanganPada: true,
+  cadanganAlasan: true,
   attachments: {
     select: { id: true, filename: true, sizeBytes: true, imapPartId: true, mimeType: true },
   },
@@ -214,7 +241,7 @@ const ISI_LAMARAN = {
       agreementId: true,
     },
   },
-} satisfies Prisma.ApplicationInclude;
+} satisfies Prisma.ApplicationSelect;
 
 /**
  * Lamaran yang sudah MASUK CORONG — apa pun umurnya.
@@ -463,7 +490,7 @@ export default async function LamaranPage({
           orderBy: { receivedAt: urutKotak },
           skip: (halaman - 1) * ukuranHalaman,
           take: ukuranHalaman,
-          include: ISI_LAMARAN,
+          select: ISI_LAMARAN,
         })
       : [],
     // Ikut disaring posisi: pemeriksaan diri di layar membandingkan jumlah
@@ -605,7 +632,7 @@ export default async function LamaranPage({
       ? []
       : await prisma.application.findMany({
           where: { id: { in: idDiambil } },
-          include: ISI_LAMARAN,
+          select: ISI_LAMARAN,
         });
 
   /**
@@ -917,7 +944,6 @@ export default async function LamaranPage({
     subject: a.subject,
     sourceUrl: a.sourceUrl,
     receivedAt: a.receivedAt.toISOString(),
-    bodyText: a.bodyText,
     status: a.status,
     testSessionId: a.testSessionId,
 
