@@ -981,6 +981,8 @@ export default function LamaranList({
   const [rincianFor, setRincianFor] = useState<string | null>(null);
   /** Jendela Rincian sedang menampilkan formulir suntingnya, bukan bacaannya. */
   const [sunting, setSunting] = useState(false);
+  /** Nomor WhatsApp dari formulir data diri yang diusulkan "Pakai nomor ini" (K-K). */
+  const [teleponUsulan, setTeleponUsulan] = useState<string | null>(null);
   const [waFor, setWaFor] = useState<string | null>(null);
   const [waHari, setWaHari] = useState(7);
   /**
@@ -3997,9 +3999,14 @@ export default function LamaranList({
             <SuntingLamaran
               lamaran={rincianLamaran}
               lowongan={lowongan}
-              batal={() => setSunting(false)}
+              teleponUsulan={teleponUsulan}
+              batal={() => {
+                setSunting(false);
+                setTeleponUsulan(null);
+              }}
               selesai={(kabar) => {
                 setSunting(false);
+                setTeleponUsulan(null);
                 setRincianFor(null);
                 if (kabar) setNotice(kabar);
                 router.refresh();
@@ -4287,6 +4294,17 @@ export default function LamaranList({
             <TinjauHasilTes
               hasil={hasilSesi}
               lamaranId={items.find((i) => i.testSessionId === hasilFor)?.id}
+              // K-K: nomor yang dikoreksi kandidat dipakai lewat jalur Sunting
+              // biasa — jendela Ubah data terbuka dengan nomornya terisi, dan
+              // HRD sendiri yang menekan Simpan. Tidak ada perubahan otomatis.
+              pakaiNomor={(nomor) => {
+                const it = items.find((i) => i.testSessionId === hasilFor);
+                if (!it) return;
+                setHasilFor(null);
+                setTeleponUsulan(nomor);
+                setRincianFor(it.id);
+                setSunting(true);
+              }}
               /**
                * Tombol keputusannya hanya hidup SEBELUM interview dijadwalkan.
                *

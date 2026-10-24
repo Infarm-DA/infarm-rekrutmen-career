@@ -759,6 +759,9 @@ const isiJawaban = {
   emailDiisi: true,
   jabatanDiisi: true,
   posisiDiisi: true,
+  // Nomor WhatsApp yang dikonfirmasi kandidat (K-K) — dibandingkan dengan
+  // nomor lamaran & profil di layar tinjauan.
+  teleponDiisi: true,
   jawaban: true,
   naskahHash: true,
   agreedIp: true,
@@ -777,6 +780,7 @@ const isiJawaban = {
       positionApplied: true,
       status: true,
       testSessionId: true,
+      testSession: { select: { candidate: { select: { phone: true } } } },
     },
   },
   // `naskah` dan `labelSetuju` ikut supaya jendela tinjauan bisa menampilkan

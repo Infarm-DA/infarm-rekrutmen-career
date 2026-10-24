@@ -242,8 +242,11 @@ export default function TinjauHasilTes({
   bacaSaja = false,
   tujuanLolos,
   tidakLolos,
+  pakaiNomor,
 }: {
   hasil: HasilSesi;
+  /** "Pakai nomor ini" dari jawaban formulir data diri (K-K) — membuka Ubah data. */
+  pakaiNomor?: (nomor: string) => void;
   /**
    * Tab tujuan kalau "Lolos" ditekan, menurut pemetaan lowongan (21 Oktober
    * 2026) — "Tes teknis" atau "Interview". Dihitung server dengan aturan tab;
@@ -629,6 +632,7 @@ export default function TinjauHasilTes({
             <IsiJawabanScreening
               baris={jawaban[tab]}
               bagian={tab === TAB_UJIAN ? 'UJIAN' : tab === TAB_PRE ? 'SEMUA' : 'FORM'}
+              pakaiNomor={pakaiNomor}
             />
           ) : memuat === tab ? (
             <p className="py-8 text-center text-isi text-tinta-redup">Membaca jawabannya…</p>

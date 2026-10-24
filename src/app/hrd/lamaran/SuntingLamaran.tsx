@@ -31,9 +31,15 @@ export function SuntingLamaran({
   lowongan,
   batal,
   selesai,
+  teleponUsulan = null,
 }: {
   lamaran: LamaranItem;
   lowongan: LowonganPilihan[];
+  /**
+   * Nomor dari formulir data diri ("Pakai nomor ini", K-K): kotak No. HP terisi
+   * nomor itu — belum tersimpan sampai Simpan ditekan.
+   */
+  teleponUsulan?: string | null;
   batal: () => void;
   /** Pesan susulan yang perlu dibaca HRD, kalau ada. */
   selesai: (kabar?: string) => void;
@@ -51,7 +57,7 @@ export function SuntingLamaran({
 
   const [nama, setNama] = useState(lamaran.applicantName ?? '');
   const [email, setEmail] = useState(lamaran.applicantEmail);
-  const [telepon, setTelepon] = useState(lamaran.phone ?? '');
+  const [telepon, setTelepon] = useState(teleponUsulan ?? lamaran.phone ?? '');
   const [posisiId, setPosisiId] = useState(lamaran.positionId ?? '');
   const [sumber, setSumber] = useState<SumberPilihan>(
     // Lamaran dari email (dan baris lama bertanda MANUAL) tidak punya padanan
