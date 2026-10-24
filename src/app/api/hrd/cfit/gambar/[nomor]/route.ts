@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getApiHrdUser } from '@/lib/guards';
 import { bacaGambarCfit, definisiBank, HEADER_GAMBAR_CFIT } from '@/lib/cfit-gambar';
 
-/** Diunduh dari bucket (cadangan berkas repo selama Deploy 1), jadi wajib runtime Node. */
+/** Diunduh dari bucket (berkas repo hanya di lingkungan uji, sejak Deploy 2), jadi wajib runtime Node. */
 export const runtime = 'nodejs';
 
 /**

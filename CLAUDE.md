@@ -6536,6 +6536,14 @@ transaksi yang sama. Belum ada tombol "pulihkan versi lama".
    menampilkan seluruh gambarnya: buang cadangan disk di `bacaGambarCfit()` /
    `bacaGambarVersi()` / `lebarGambarCfit()` dan kelima baris tracing.
 
+   **Kodenya dikerjakan 24 Oktober 2026 (branch `optimasi-1`, Paket 1)**:
+   produksi tidak membaca berkas repo lagi, `lebarGambarCfit()` dibuang. Cadangan
+   disk **tetap untuk lingkungan uji** (`lingkunganUji()`) — staging tidak
+   memegang kunci Supabase, jadi tanpa itu dev:staging & uji alur tidak
+   menampilkan satu pun gambar CFIT. Baris tracing cfit di `next.config.mjs`
+   **belum** dibuang (menunggu keputusan; lihat `docs/optimasi/paket-1.md`), dan
+   `outputFileTracingExcludes` tetap perlu: `join(process.cwd(), …)` masih ada.
+
 `prisma/data/cfit/` dan `cfit-contoh/` **tetap di repo sebagai ARSIP berkas
 asal** (keputusan HRD) — dibaca importer dan skrip pindah, tidak dilayani ke
 siapa pun setelah Deploy 2. Berbeda dari arsip setelah diganti lewat layar itu

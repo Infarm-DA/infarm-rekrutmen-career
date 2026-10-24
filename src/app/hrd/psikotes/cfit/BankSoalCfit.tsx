@@ -38,7 +38,7 @@ export type SoalBank = {
     tinggi: number;
     diganti: { pada: string; oleh: string } | null;
   } | null;
-  /** Lebar berkas repo, untuk soal yang belum dipindah ke bucket. */
+  /** Lebar berkas repo, untuk soal yang belum dipindah ke bucket — lingkungan uji saja (produksi: null). */
   lebarRepo: number | null;
   riwayat: {
     id: string;
@@ -190,13 +190,13 @@ export default function BankSoalCfit({
 
       {!tabelSiap ? (
         <KotakPeringatan className="px-3.5 py-3 text-isi">
-          Tabel gambar belum ada di database (migrasi Tahap H6 belum dijalankan). Gambar masih dilayani dari berkas
-          repo; mengganti gambar belum bisa.
+          Tabel gambar belum ada di database (migrasi Tahap H6 belum dijalankan). Gambar tidak bisa dilayani (berkas
+          repo hanya dibaca di lingkungan uji), dan mengganti gambar belum bisa.
         </KotakPeringatan>
       ) : !tersimpan ? (
         <KotakPeringatan className="px-3.5 py-3 text-isi">
-          Gambar bank soal ini belum dipindah ke penyimpanan Supabase — masih dilayani dari berkas repo. Mengganti
-          gambar baru bisa setelah <code>npm run cfit:pindah-gambar -- --tulis</code> dijalankan.
+          Gambar bank soal ini belum dipindah ke penyimpanan Supabase — di produksi gambarnya TIDAK tampil (berkas
+          repo hanya dibaca di lingkungan uji). Jalankan <code>npm run cfit:pindah-gambar -- --tulis</code>.
         </KotakPeringatan>
       ) : !storageSiap ? (
         <KotakPeringatan className="px-3.5 py-3 text-isi">

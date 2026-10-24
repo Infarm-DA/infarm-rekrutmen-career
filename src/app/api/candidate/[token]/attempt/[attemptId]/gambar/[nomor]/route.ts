@@ -9,8 +9,8 @@ import { bacaGambarCfit, bankDariKode, HEADER_GAMBAR_CFIT } from '@/lib/cfit-gam
  * Pelayan gambar soal CFIT untuk KANDIDAT.
  *
  * Wajib runtime Node: berkasnya diunduh dari bucket privat lalu DIALIRKAN
- * (Tahap H6), dengan cadangan berkas repo selama Deploy 1 — Edge tidak punya
- * akses berkas.
+ * (Tahap H6). Sejak Deploy 2 berkas repo hanya dibaca di lingkungan uji
+ * (`cfit-gambar.ts`).
  */
 export const runtime = 'nodejs';
 

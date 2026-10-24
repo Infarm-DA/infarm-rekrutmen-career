@@ -2,6 +2,7 @@ import { open, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { JUMLAH_SOAL_CFIT } from './cfit';
 import { prisma } from './prisma';
+import { lingkunganUji } from './lingkungan';
 import { KODE_CFIT_CONTOH, KODE_CONTOH } from './simulasi-soal';
 import { ukuranJpeg, type BankGambar } from './cfit-gambar-aturan';
 import { unduhGambar } from './cfit-gambar-storage';
@@ -25,12 +26,21 @@ export { ukuranJpeg, HEADER_GAMBAR_CFIT, HEADER_GAMBAR_VERSI } from './cfit-gamb
  * `prisma/data/cfit/` dan `cfit-contoh/` tetap di repo sebagai ARSIP berkas asal
  * (keputusan HRD): dibaca importer dan `npm run cfit:pindah-gambar`.
  *
- * DEPLOY 1 (selama pemindahan): kalau soal belum punya baris di bucket, atau
- * Supabase tidak menjawab, berkas repo dipakai sebagai cadangan — karena itu
- * folder-foldernya MASIH disebut di `outputFileTracingIncludes`. Cadangan ini
- * dan baris tracing-nya dibuang di Deploy 2, setelah `npm run
- * periksa:gambar-cfit` bersih di produksi.
+ * DEPLOY 2 (Optimasi Paket 1, 24 Oktober 2026 — `periksa:gambar-cfit` bersih
+ * di produksi): **produksi tidak pernah membaca berkas repo lagi.** Soal tanpa
+ * baris, atau bucket yang tidak menjawab, = 404, bukan berkas disk.
+ *
+ * Satu pengecualian, sengaja: **lingkungan uji** (`lingkunganUji()` —
+ * staging/Preview). Staging tidak memegang kunci Supabase (`.env.staging`
+ * mengosongkannya), jadi tanpa cadangan ini dev:staging, uji alur, dan simulasi
+ * di staging tidak menampilkan satu pun gambar CFIT. Folder repo tidak perlu
+ * disebut di `outputFileTracingIncludes` untuk itu: staging berjalan di laptop.
  */
+
+/** Berkas repo hanya boleh dibaca di lingkungan uji — lihat catatan di atas. */
+function bolehBerkasRepo(): boolean {
+  return lingkunganUji();
+}
 
 const DIR = 'prisma/data/cfit';
 const DIR_CONTOH = 'prisma/data/cfit-contoh';
@@ -67,7 +77,8 @@ export async function definisiBank(sumber: SumberGambarCfit): Promise<{ id: stri
  * Gambar BERLAKU soal ke-`nomor` milik test `testDefinitionId`.
  *
  * `nomor` diperiksa sebagai bilangan bulat dalam rentang; jalur berkas cadangan
- * DIRANGKAI ULANG dari angka itu — bukan diambil dari apa yang dikirim.
+ * (lingkungan uji saja) DIRANGKAI ULANG dari angka itu — bukan diambil dari apa
+ * yang dikirim.
  */
 export async function bacaGambarCfit(
   testDefinitionId: string,
@@ -89,7 +100,10 @@ export async function bacaGambarCfit(
   if (baris) {
     const isi = await unduhGambar(baris.letak);
     if (isi) return { isi, tipe: 'image/jpeg' };
-    console.warn(`[cfit-gambar] soal ${n} (${sumber}): bucket gagal, jatuh ke berkas repo`);
+  }
+  if (!bolehBerkasRepo()) {
+    console.warn(`[cfit-gambar] soal ${n} (${sumber}): ${baris ? 'bucket gagal' : 'belum ada di bucket'}`);
+    return null;
   }
   return bacaBerkasRepo(n, sumber);
 }
@@ -105,13 +119,13 @@ export async function bacaGambarVersi(
   if (!baris) return null;
   const isi = await unduhGambar(baris.letak);
   if (isi) return { gambar: { isi, tipe: 'image/jpeg' }, berlaku: baris.berlaku };
-  // Cadangan Deploy 1 — hanya untuk versi yang memang berasal dari berkas repo.
-  if (baris.asal !== 'BERKAS_REPO') return null;
+  // Cadangan lingkungan uji — hanya untuk versi yang memang berasal dari berkas repo.
+  if (!bolehBerkasRepo() || baris.asal !== 'BERKAS_REPO') return null;
   const repo = await bacaBerkasRepo(baris.itemNumber, bankDariKode(baris.testDefinition.code));
   return repo ? { gambar: repo, berlaku: baris.berlaku } : null;
 }
 
-/** Berkas arsip di repo. Dipakai cadangan Deploy 1 dan skrip pindah. */
+/** Berkas arsip di repo. Dipakai skrip pindah/periksa dan cadangan lingkungan uji. */
 export async function bacaBerkasRepo(nomor: number, sumber: SumberGambarCfit): Promise<GambarCfit | null> {
   try {
     const isi = await readFile(join(process.cwd(), sumber === 'CONTOH' ? DIR_CONTOH : DIR, namaBerkasRepo(nomor)));
@@ -130,8 +144,9 @@ export function folderRepo(sumber: SumberGambarCfit): string {
   return sumber === 'CONTOH' ? DIR_CONTOH : DIR;
 }
 
-/** Lebar berkas repo dari kepalanya (256 KB pertama). */
+/** Lebar berkas repo dari kepalanya (256 KB pertama). Produksi: selalu null. */
 export async function lebarBerkasRepo(nomor: number, sumber: SumberGambarCfit): Promise<number | null> {
+  if (!bolehBerkasRepo()) return null;
   try {
     const berkas = await open(join(process.cwd(), folderRepo(sumber), namaBerkasRepo(nomor)), 'r');
     try {
@@ -144,23 +159,4 @@ export async function lebarBerkasRepo(nomor: number, sumber: SumberGambarCfit): 
   } catch {
     return null;
   }
-}
-
-/**
- * Lebar gambar BERLAKU tiap soal CFIT ASLI, urut nomor 1..50 — panel
- * Kelengkapan. Dari tabel kalau sudah dipindah; soal yang belum punya baris
- * dibaca dari kepala berkas repo (Deploy 1). `null` = tidak terbaca, bukan
- * ditebak.
- */
-export async function lebarGambarCfit(): Promise<(number | null)[]> {
-  const def = await definisiBank('ASLI').catch(() => null);
-  const baris = def
-    ? await prisma.gambarSoalCfit
-        .findMany({ where: { testDefinitionId: def.id, berlaku: true }, select: { itemNumber: true, lebar: true } })
-        .catch(() => [])
-    : [];
-  const peta = new Map(baris.map((b) => [b.itemNumber, b.lebar]));
-  return Promise.all(
-    Array.from({ length: JUMLAH_SOAL_CFIT }, (_, i) => peta.get(i + 1) ?? lebarBerkasRepo(i + 1, 'ASLI')),
-  );
 }
