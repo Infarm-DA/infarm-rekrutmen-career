@@ -26,6 +26,8 @@ import {
   perluLowongan,
   perluTanggal,
   periksaMasukTahap,
+  halanganLolosCv,
+  type DasarLolosCv,
   type IsianMasuk,
   type TahapMasuk,
 } from '../src/lib/masuk-tahap';
@@ -499,5 +501,35 @@ console.log('\nMenyunting data lamaran\n');
   );
 }
 
+// ============================================================
+// G5: halanganLolosCv — "Pakai lamaran ini" & tandaiLolosCv
+// ============================================================
+{
+  console.log('\nG5 — boleh ditandai lolos CV:');
+  const d = (x: Partial<DasarLolosCv>): DasarLolosCv => ({
+    status: 'NEW',
+    adaSesi: false,
+    tahapCadangan: null,
+    tab: 'BELUM_SCREENING',
+    ...x,
+  });
+  sama('Inbox boleh', halanganLolosCv(d({})), null);
+  sama('Lolos CV boleh (ulang posisi)', halanganLolosCv(d({ status: 'LOLOS_CV', tab: 'LOLOS_CV' })), null);
+  sama('Lolos CV tanpa sesi yang terbaca Psikotes boleh', halanganLolosCv(d({ status: 'LOLOS_CV', tab: 'PSIKOTES' })), null);
+  sama('Cadangan di tahap CV boleh', halanganLolosCv(d({ status: 'ON_HOLD', tab: 'CADANGAN', tahapCadangan: 'BELUM_SCREENING' })), null);
+  sama('ON_HOLD lama boleh', halanganLolosCv(d({ status: 'ON_HOLD', tab: 'CADANGAN' })), null);
+  benar('Tidak lolos ditolak → Buka lagi', (halanganLolosCv(d({ status: 'IGNORED', tab: 'TIDAK_LOLOS' })) ?? '').includes('Buka lagi'));
+  benar(
+    'Mundur ditolak → Batalkan mengundurkan diri',
+    (halanganLolosCv(d({ status: 'MENGUNDURKAN_DIRI', tab: 'MENGUNDURKAN_DIRI' })) ?? '').includes('Batalkan mengundurkan diri'),
+  );
+  benar('Bergabung (bersesi) ditolak', halanganLolosCv(d({ status: 'LINKED', adaSesi: true, tab: 'BERGABUNG' })) !== null);
+  benar(
+    'Cadangan di tahap lain ditolak',
+    halanganLolosCv(d({ status: 'ON_HOLD', tab: 'CADANGAN', tahapCadangan: 'INTERVIEW' })) !== null,
+  );
+  benar('Cadangan keputusan prescreening ditolak', halanganLolosCv(d({ status: 'LOLOS_CV', tab: 'CADANGAN' })) !== null);
+  benar('Tidak lolos prescreening (tanpa sesi) ditolak', halanganLolosCv(d({ status: 'LOLOS_CV', tab: 'TIDAK_LOLOS' })) !== null);
+}
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

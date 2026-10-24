@@ -234,3 +234,53 @@ export function catatanMasuk(isi: Pick<IsianMasuk, 'tahap' | 'tanggal' | 'catata
   const penanda = `Dimasukkan langsung di tahap ${label} — tahap sebelumnya diproses di luar aplikasi${kapan}.`;
   return catatan ? `${penanda}\n${catatan}` : penanda;
 }
+
+// ============================================================
+// G5 (24 Oktober 2026): siapa yang BOLEH ditandai lolos CV
+// ============================================================
+
+/**
+ * Bahan aturan — status & kolom lamaran ditambah tab yang dihitung
+ * `tahapLamaran()` SEBELUM aksi. Murni; dipakai `tandaiLolosCv()` (di dalam
+ * transaksinya) dan formulir Input lamaran ("Pakai lamaran ini") sebelum apa
+ * pun ditulis.
+ */
+export type DasarLolosCv = {
+  status: string;
+  adaSesi: boolean;
+  tahapCadangan: string | null;
+  /** Kunci `TabLamaran`. */
+  tab: string;
+};
+
+/**
+ * Null = boleh. Selain itu kalimat penolakan yang menyebut jalan keluarnya.
+ *
+ * Lamaran yang sudah KELUAR (Tidak lolos, Mengundurkan diri, Bergabung, atau
+ * sudah punya sesi) tidak ditarik kembali diam-diam: dulu "Pakai lamaran ini"
+ * memindahkannya ke Lolos CV dan meninggalkan `tahap_keluar` yang basi. Jalan
+ * kembali yang sah sudah ada — "Buka lagi" dan "Batalkan mengundurkan diri" —
+ * dan keduanya membersihkan kolom keluar & menulis riwayatnya.
+ */
+export function halanganLolosCv(d: DasarLolosCv): string | null {
+  if (d.status === 'IGNORED') {
+    return 'Lamaran ini sudah Tidak lolos. Pakai "Buka lagi" dari menu ⋯ pada barisnya dulu.';
+  }
+  if (d.status === 'MENGUNDURKAN_DIRI') {
+    return 'Kandidat ini tercatat mengundurkan diri. Pakai "Batalkan mengundurkan diri" dari menu ⋯ dulu.';
+  }
+  if (d.adaSesi) {
+    return 'Lamaran ini sudah punya sesi tes — tidak bisa ditandai lolos CV lagi.';
+  }
+  if (d.tab === 'BELUM_SCREENING' || d.tab === 'LOLOS_CV' || d.tab === 'PSIKOTES') return null;
+  // Cadangan di tahap CV (atau ON_HOLD lama) — sama dengan tombol "Lolos CV"
+  // di tab Cadangan.
+  if (
+    d.tab === 'CADANGAN' &&
+    d.status === 'ON_HOLD' &&
+    (d.tahapCadangan === null || d.tahapCadangan === 'BELUM_SCREENING')
+  ) {
+    return null;
+  }
+  return 'Lamaran ini sudah melewati tahap Lolos CV — tidak bisa ditandai lolos CV lagi.';
+}

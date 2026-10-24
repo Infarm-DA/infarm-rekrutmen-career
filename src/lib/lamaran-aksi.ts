@@ -29,6 +29,7 @@ import { sebutanPosisi, tolakTesMati } from '@/lib/lowongan';
 import { paketTahapLowongan } from '@/lib/screening-paket';
 import { bolehKirimPsikotes } from '@/lib/tahap';
 import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
+import { halanganLolosCv } from '@/lib/masuk-tahap';
 import { denganRiwayat } from '@/lib/riwayat-tahap';
 
 /** Bentuk hasil pengiriman dari `src/lib/mailer.ts`. */
@@ -100,6 +101,21 @@ export async function tandaiLolosCv(args: {
 
   // Riwayat tahap (M2a): satu transaksi dengan penandaannya.
   await denganRiwayat({ lamaranId: args.lamaranId }, async (tx, riwayat) => {
+    // G5 (24 Oktober 2026): lamaran yang sudah keluar tidak ditarik kembali
+    // diam-diam — dibaca di dalam transaksinya, sesudah barisnya terkunci.
+    const kini = await tx.application.findUnique({
+      where: { id: args.lamaranId },
+      select: { status: true, testSessionId: true, tahapCadangan: true },
+    });
+    const asal = riwayat.sebelum.get(args.lamaranId);
+    if (!kini || !asal) throw new AksiLamaranError('Lamaran tidak ditemukan.', 404);
+    const halangan = halanganLolosCv({
+      status: kini.status,
+      adaSesi: Boolean(kini.testSessionId),
+      tahapCadangan: kini.tahapCadangan,
+      tab: asal.tab,
+    });
+    if (halangan) throw new AksiLamaranError(halangan, 409);
     await tx.application.update({
       where: { id: args.lamaranId },
       data: {
