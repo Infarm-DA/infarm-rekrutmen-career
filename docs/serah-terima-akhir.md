@@ -1,7 +1,8 @@
 # Serah terima — sesi gabungan terakhir (24 Oktober 2026)
 
 G (gerbang G1–G5, I14, P15) + M1b + M3b + M2b + putaran kecil 3–8. Branch
-`ui-akhir`, digabung ke **`main` lokal `5e0c9ce`** (`--no-ff`).
+`ui-akhir`, digabung ke `main` lokal lewat merge `5e0c9ce` (`--no-ff`), disusul commit dokumen
+serah terima (`19c8312` dan pembetulan ini).
 **BELUM di-push** — push satu kali dilakukan Anda (lihat "Rencana pemasangan").
 
 ## 1. Keadaan repo
@@ -9,7 +10,7 @@ G (gerbang G1–G5, I14, P15) + M1b + M3b + M2b + putaran kecil 3–8. Branch
 | | |
 |---|---|
 | `origin/main` (produksi sekarang) | `f5a3719` — **titik rollback** |
-| `main` lokal | `5e0c9ce`, 34 commit di depan `origin/main` |
+| `main` lokal | merge `5e0c9ce` + `19c8312` (berkas ini saja, +175 baris) + pembetulan berkas ini — 36 commit di depan `origin/main`; periksa dengan `git rev-list --count origin/main..main` |
 | Ikut naik bersama push ini | M3c (`ca52eed`), M1 (`f8d7f33`), hapus `ui-reference/` (`42b5d7d`, K-G), sesi ini |
 | Migrasi yang belum di produksi | `20261103090000_dokumen_penyunting` (M1) dan `20261104090000_formulir_berlangkah` (sesi ini) — keduanya hanya menambah |
 
@@ -71,7 +72,7 @@ Commit sesi ini (`ui-akhir`, urut):
 
 Tidak ada pemanggil yang berakhir galat 409. Diuji `uji/akhir` G2.
 
-## 4. Verifikasi (di `main` lokal `5e0c9ce`)
+## 4. Verifikasi (di `main` lokal; kode sama dengan merge `5e0c9ce`)
 
 | Pemeriksaan | Hasil |
 |---|---|
@@ -87,7 +88,7 @@ Tidak ada pemanggil yang berakhir galat 409. Diuji `uji/akhir` G2.
 | `uji/akhir` (G1, G2, G3/G4/G5/P15, I14 + putaran 3, M1b, M3b, K-L, M2b) | 8/8 lolos |
 | `uji/m1` | 12/12 lolos |
 | `uji/m2a` 01-riwayat | 6/6 lolos |
-| `uji/m2a` 02-massal (300 lamaran) | **tidak dijalankan** — Anda menolak putaran penuh m2a |
+| `uji/m2a` 02-massal (300 lamaran, dijalankan 24 Okt siang atas `19c8312`) | lolos (14,1 menit). Per permintaan: Input lamaran maks 1,6 dtk · Lolos CV massal ×3 maks 3,6 dtk · ubah paket 2,8 / 2,4 dtk · Tidak lolos massal maks 3,3 dtk — jauh di bawah 60 dtk. Data UJI-M2A dibersihkan; snapshot = `akhir-awal.json` |
 | `uji/psikotes` 07 (Jawaban & hitung ulang audit), 08 (halaman hasil) | lolos |
 | `uji/psikotes` 05 (kode lama vs baru) | dilewati — butuh `UJI_BASE_LAMA` (server kode lama) |
 
@@ -171,5 +172,4 @@ mencatat riwayat — `cek:konsistensi` §11 menyebut lamarannya.
 - Konfirmasi HRD atas jam kerja (K-C) dan cuti bersama (K-D).
 - F4, putaran 9, 10, dan 13 (di luar lingkup sesi ini).
 - Peninjauan psikolog atas pola DISC `++++`/`−−−−` (tanpa rumus).
-- `uji/m2a` 02-massal belum dijalankan untuk kode ini.
 - Sisa peta dampak: P4, P5, P8, P16, I4–I7, S4/S6–S9 (`docs/peta-dampak.md`).
