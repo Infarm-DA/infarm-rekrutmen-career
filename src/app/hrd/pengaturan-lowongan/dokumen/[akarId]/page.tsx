@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { requireHrd } from '@/lib/guards';
-import { ISIAN_BAKU } from '@/lib/screening';
+import { isianBakuUntuk } from '@/lib/screening';
 import { susunPustakaDokumen } from '../../../screening/pustaka-dokumen';
 import PenyuntingDokumen from './PenyuntingDokumen';
 
@@ -32,7 +32,7 @@ export default async function HalamanPenyuntingDokumen({ params }: { params: { a
     <PenyuntingDokumen
       keluarga={keluarga}
       jenis={pustaka.pilihanJenis}
-      isianBaku={ISIAN_BAKU.map((i) => ({ kunci: i.kunci, label: i.label, keterangan: i.keterangan }))}
+      isianBaku={isianBakuUntuk(keluarga.peran).map((i) => ({ kunci: i.kunci, label: i.label, keterangan: i.keterangan }))}
     />
   );
 }
