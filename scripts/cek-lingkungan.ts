@@ -21,6 +21,8 @@ import {
   lingkunganUji,
   periksaLingkungan,
   tolakTulisProduksi,
+  perluKetikRef,
+  refKetikanCocok,
   refSupabase,
   tujuanUjiDiizinkan,
 } from '../src/lib/lingkungan';
@@ -228,10 +230,15 @@ console.log('\nImporter & seed menolak produksi tanpa --produksi (23 Oktober 202
   };
   sama('produksi tanpa --produksi → ditolak', tolakTulisProduksi(prod, ['--kode', 'CFIT', '--alasan', 'x']) !== null, true);
   sama('produksi lewat DIRECT_URL saja → ditolak', tolakTulisProduksi({ DIRECT_URL: LANGSUNG_PROD }, []) !== null, true);
-  sama('produksi dengan --produksi → boleh', tolakTulisProduksi(prod, ['--kode', 'CFIT', '--produksi']), null);
+  sama('produksi dengan --produksi → boleh (lalu ref diketik)', tolakTulisProduksi(prod, ['--kode', 'CFIT', '--produksi']), null);
+  sama('… --produksi polos menuntut ref diketik', perluKetikRef(prod, ['--produksi']), true);
+  sama('--produksi=<ref benar> → boleh tanpa mengetik', [tolakTulisProduksi(prod, ['--produksi=aeadrpxrfyavguiemxpn']), perluKetikRef(prod, ['--produksi=aeadrpxrfyavguiemxpn'])], [null, false]);
+  sama('--produksi=<ref salah> → ditolak', tolakTulisProduksi(prod, ['--produksi=salah']) !== null, true);
+  sama('ref ketikan dibandingkan persis', [refKetikanCocok(' aeadrpxrfyavguiemxpn '), refKetikanCocok('aeadrpxrfyavguiemxp')], [true, false]);
   sama('staging tanpa bendera → boleh', tolakTulisProduksi(stg, ['--kode', 'CFIT']), null);
   sama('staging DENGAN --produksi → ditolak (salah sasaran)', tolakTulisProduksi(stg, ['--produksi']) !== null, true);
-  sama('--periksa ke produksi → boleh (tanpa database)', tolakTulisProduksi(prod, ['--kode', 'SEMUA', '--periksa']), null);
+  sama('--periksa ke produksi → boleh HANYA untuk skrip yang mendukungnya', tolakTulisProduksi(prod, ['--kode', 'SEMUA', '--periksa'], { dukungPeriksa: true }), null);
+  sama('--periksa pada skrip yang tidak mendukungnya → TETAP ditolak (celah putaran 8)', tolakTulisProduksi(prod, ['--hapus', '--periksa']) !== null, true);
   const dilarang = { produksiDilarang: true };
   sama('reset:* ke produksi → ditolak', tolakTulisProduksi(prod, ['--hapus'], dilarang) !== null, true);
   sama('reset:* ke produksi DENGAN --produksi → tetap ditolak', tolakTulisProduksi(prod, ['--hapus', '--produksi'], dilarang) !== null, true);

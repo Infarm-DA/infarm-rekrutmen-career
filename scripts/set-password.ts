@@ -1,3 +1,6 @@
+// Pengaman produksi (putaran 8, 24 Oktober 2026): skrip ini MENULIS ke database.
+import { pastikanSasaran } from './_sasaran';
+pastikanSasaran({ menulis: true });
 import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
 import { hash } from 'bcryptjs';
