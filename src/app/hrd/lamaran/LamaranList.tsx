@@ -89,6 +89,8 @@ export type LamaranItem = {
   adaSow: boolean;
   /** Kapan HRD terakhir membuka WhatsApp untuk kiriman tahap ini (bukan "terkirim"). */
   waDibukaPada: string | null;
+  /** Punya keputusan prescreening lewat WhatsApp (baris PRESCREENING_WA) — putaran 6. */
+  prescreeningLewatWa: boolean;
   /**
    * Cara prescreening KANDIDAT INI dikirim (20 Oktober 2026, siang); null kalau
    * belum dipetakan. Menentukan tombol "Kirim prescreening" membuka jendela
@@ -248,6 +250,8 @@ export type LowonganPilihan = {
   halangan: string[];
   tes: string[];
   tesMati: string[];
+  /** Sebutan tes per kode (putaran 7). */
+  namaTes: Record<string, string>;
   /** Mode WA, soal prescreening dipasang, template belum ada (H7b) — `templatePrescreeningKurang()`. */
   templatePrescreeningKurang: boolean;
   /** Mode WA: lowongan punya template prescreening sendiri (T2.8). */
@@ -923,7 +927,8 @@ export default function LamaranList({
    * kekeliruan yang baru saja dibetulkan pada `BATAS_BARU`.
    */
   const [barisMaks, setBarisMaks] = useState<20 | 50 | 100>(ukuranHalaman);
-  const [menuFor, setMenuFor] = useState<{ id: string; x: number; y: number } | null>(null);
+  /** `bawah`: menu dibuka KE ATAS (putaran 7) — jarak dari tepi bawah layar. */
+  const [menuFor, setMenuFor] = useState<{ id: string; x: number; y: number; bawah?: number } | null>(null);
   /** Menu yang sedang tergambar & tombol yang membukanya — lihat `tutup()`. */
   const menuRef = useRef<HTMLDivElement | null>(null);
   const pemicuRef = useRef<HTMLButtonElement | null>(null);
@@ -1503,7 +1508,7 @@ export default function LamaranList({
           disabled={sedang}
           className={kelas}
         >
-          Lolos CV
+          Pindahkan ke Lolos CV
         </button>
       ));
     }
@@ -2738,7 +2743,7 @@ export default function LamaranList({
                     onClick={() => setPindahFor(terpilih.map((i) => i.id))}
                     className={kelasTombol('utama', 'kecil')}
                   >
-                    Lolos CV &amp; petakan posisi
+                    Pindahkan ke Lolos CV…
                   </button>
                 )}
 
@@ -2856,8 +2861,8 @@ export default function LamaranList({
 
       {items.length === 0 && (
         <p className={`${KELAS_KARTU} p-10 text-center text-isi text-tinta-redup`}>
-          Belum ada lamaran tercatat. Tekan “Catat lamaran” untuk memasukkan pelamar satu per satu,
-          atau “Tarik email sekarang” untuk mengambil lamaran dari mailbox.
+          Belum ada lamaran tercatat. Tekan “+ Input lamaran” untuk mengetik pelamar satu per satu,
+          mengimpor CSV, atau menarik lamaran dari mailbox.
         </p>
       )}
 
@@ -3652,7 +3657,13 @@ export default function LamaranList({
                     // dan wadah yang bergulir memotong apa pun yang keluar dari
                     // batasnya, termasuk ke bawah.
                     const r = e.currentTarget.getBoundingClientRect();
-                    setMenuFor({ id: it.id, x: r.right, y: r.bottom + 4 });
+                    // Dekat dasar layar: menu dibuka ke ATAS supaya tidak terpotong (putaran 7).
+                    const ruangBawah = window.innerHeight - r.bottom;
+                    setMenuFor(
+                      ruangBawah < 280 && r.top > ruangBawah
+                        ? { id: it.id, x: r.right, y: r.top, bawah: window.innerHeight - r.top + 4 }
+                        : { id: it.id, x: r.right, y: r.bottom + 4 },
+                    );
                   }}
                 />
                       )}
@@ -3941,7 +3952,7 @@ export default function LamaranList({
             onClick={() => setMenuFor(null)}
             style={{
               position: 'fixed',
-              top: menuFor.y,
+              ...(menuFor.bawah !== undefined ? { bottom: menuFor.bawah } : { top: menuFor.y }),
               // Ditarik dari tepi KANAN tombolnya supaya menu tidak menjorok
               // keluar layar pada kolom terakhir. Lebar 210px seperti mockup.
               left: Math.max(8, menuFor.x - 210),
@@ -3949,7 +3960,7 @@ export default function LamaranList({
               // Sejak menunya punya tiga kelompok (21 Oktober 2026) ia bisa lebih
               // tinggi daripada sisa layar di bawah baris terakhir — bergulir di
               // dalam, bukan terpotong di tepi layar.
-              maxHeight: `calc(100vh - ${menuFor.y + 8}px)`,
+              maxHeight: menuFor.bawah !== undefined ? `${menuFor.y - 8}px` : `calc(100vh - ${menuFor.y + 8}px)`,
               overflowY: 'auto',
               zIndex: 50,
             }}
@@ -5876,7 +5887,12 @@ function lencanaKeadaan(it: LamaranItem): { teks: string; nada: 'hijau' | 'netra
       return {
         teks: 'Belum dikirim link',
         nada: 'netral',
-        sub: it.prescreening ? 'lolos prescreening' : 'langsung dari Lolos CV — lowongan tanpa prescreening',
+        // Putaran 6: yang lolos prescreening lewat WhatsApp ("Catat keputusan")
+        // tidak punya tautan aplikasi — dulu terbaca "lowongan tanpa prescreening".
+        sub:
+          it.prescreening || it.prescreeningLewatWa
+            ? 'lolos prescreening'
+            : 'langsung dari Lolos CV — lowongan tanpa prescreening',
       };
     case 'KEDALUWARSA':
       return { teks: it.tesSelesai > 0 ? 'Kedaluwarsa · sebagian dikerjakan' : 'Kedaluwarsa · belum mulai', nada: 'merah', sub: null };

@@ -873,6 +873,7 @@ export default async function LamaranPage({
     pilihanGanda: tautanPre ? (nilaiPre.get(tautanPre.id) ?? null) : null,
     adaSow: Boolean(tautanPre?.agreementId),
     waDibukaPada: waDibuka.get(a.id)?.toISOString() ?? null,
+    prescreeningLewatWa: Boolean(barisPreWa),
     tesSelesai:
       a.testSession?.attempts.filter((t) => t.status === 'SUBMITTED' || t.status === 'AUTO_SUBMITTED').length ?? 0,
     tesTotal: a.testSession?.attempts.length ?? 0,

@@ -114,7 +114,7 @@ export default function DaftarDokumen({
   const [judulBaru, setJudulBaru] = useState('');
   const [jenisBaru, setJenisBaru] = useState(jenis[0]?.id ?? '');
 
-  const [menu, setMenu] = useState<{ akarId: string; x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<{ akarId: string; x: number; y: number; atas?: number } | null>(null);
   const [riwayat, setRiwayat] = useState<KeluargaForm | null>(null);
   const [hapusVersi, setHapusVersi] = useState<VersiForm | null>(null);
   const [buang, setBuang] = useState<KeluargaForm | null>(null);
@@ -391,7 +391,9 @@ export default function DaftarDokumen({
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   const r = e.currentTarget.getBoundingClientRect();
-                                  setMenu(menu?.akarId === d.akarId ? null : { akarId: d.akarId, x: r.right, y: r.bottom });
+                                  // Dekat dasar layar: dibuka ke atas (putaran 7).
+                                  const ke = window.innerHeight - r.bottom < 200 ? { atas: window.innerHeight - r.top + 4 } : {};
+                                  setMenu(menu?.akarId === d.akarId ? null : { akarId: d.akarId, x: r.right, y: r.bottom, ...ke });
                                 }}
                               />
                             </span>
@@ -443,7 +445,7 @@ export default function DaftarDokumen({
           <div
             role="menu"
             className={`${KELAS_PANEL_MENU} fixed z-50 w-56`}
-            style={{ top: menu.y + 4, left: Math.max(8, menu.x - 224) }}
+            style={{ ...(menu.atas !== undefined ? { bottom: menu.atas } : { top: menu.y + 4 }), left: Math.max(8, menu.x - 224) }}
           >
             <button
               type="button"
