@@ -4252,10 +4252,17 @@ export default function LamaranList({
               // "Tidak lolos" atas jawaban prescreening lewat jendela kabar
               // (21 Oktober 2026) — jendela ini tetap terbuka di belakangnya,
               // dan ikut ditutup begitu penolakannya tercatat.
+              // G2 (24 Oktober 2026): Tidak lolos SELALU lewat jendela kabar —
+              // route jawaban tidak menerimanya lagi. Jalurnya dihitung server
+              // per baris (`tidakLolos`), jadi jawaban form/tes teknis ikut.
               tidakLolos={(() => {
-                const it = items.find((i) => i.prescreening?.id === tinjauFor);
-                if (!it || !it.tidakLolos.boleh || it.tidakLolos.jalur !== 'TOLAK_PRESCREENING') return undefined;
+                const it = items.find((i) => i.prescreening?.id === tinjauFor || i.screening?.id === tinjauFor);
+                if (!it || !it.tidakLolos.boleh) return undefined;
                 return (catatan: string) => setKeluarFor({ ids: [it.id], tahap: it.tab, alasanAwal: catatan });
+              })()}
+              sebabTanpaTidakLolos={(() => {
+                const it = items.find((i) => i.prescreening?.id === tinjauFor || i.screening?.id === tinjauFor);
+                return it && !it.tidakLolos.boleh ? it.tidakLolos.sebab : undefined;
               })()}
             />
           ) : (

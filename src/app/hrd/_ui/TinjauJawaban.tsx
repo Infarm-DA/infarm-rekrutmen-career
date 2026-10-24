@@ -60,6 +60,7 @@ export default function TinjauJawaban({
   selesai,
   labelLanjut,
   tidakLolos,
+  sebabTanpaTidakLolos,
 }: {
   baris: BarisJawaban;
   /**
@@ -80,6 +81,12 @@ export default function TinjauJawaban({
    * tetap mencatat keputusan langsung, tanpa kabar — perilaku lama.
    */
   tidakLolos?: (catatan: string) => void;
+  /**
+   * Kalau `tidakLolos` tidak diberikan: kenapa Tidak lolos tidak bisa dari
+   * sini. Sejak G2 (24 Oktober 2026) route jawaban tidak menerima Tidak lolos,
+   * jadi tombolnya mati beserta sebabnya — tidak pernah berakhir galat.
+   */
+  sebabTanpaTidakLolos?: string;
   /** Lamaran pemilik jawaban ini — untuk peringatan dua HRD (H7c). */
   lamaranId?: string;
 }) {
@@ -94,7 +101,9 @@ export default function TinjauJawaban({
   const catatanKosong = catatan.trim() === '';
   const [sibuk, setSibuk] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  async function tinjau(hasil: 'LANJUT' | 'CADANGAN' | 'TIDAK_LOLOS') {
+  // Cadangan dari jendela ini hanya untuk prescreening/form (G2).
+  const bolehCadangan = b.jenis === 'PRESCREENING' || b.jenis === 'FORM';
+  async function tinjau(hasil: 'LANJUT' | 'CADANGAN') {
     setSibuk(true);
     setError(null);
     const res = await fetch(`/api/hrd/screening/jawaban/${b.id}`, {
@@ -117,9 +126,7 @@ export default function TinjauJawaban({
           // menggabungkannya dengan keputusan meninjau berarti ada email yang
           // meninggalkan server sebelum HRD sempat memeriksa daftarnya.
           'Ditandai lanjut. Orangnya pindah ke tahap berikutnya — belum ada yang dikirim.'
-        : hasil === 'CADANGAN'
-          ? 'Ditandai cadangan. Belum ada yang dikirim.'
-          : 'Ditandai tidak lolos. Tidak ada surat yang dikirim dari sini.',
+        : 'Ditandai cadangan. Belum ada yang dikirim.',
     );
   }
 
@@ -267,20 +274,28 @@ export default function TinjauJawaban({
                 dari tab tujuan.{tidakLolos && ' Tidak lolos membuka pilihan kabar lebih dulu.'}
               </span>
               <button
-                onClick={() => (tidakLolos ? tidakLolos(catatan.trim()) : tinjau('TIDAK_LOLOS'))}
-                disabled={sibuk || catatanKosong}
-                title={catatanKosong ? 'Isi catatan dulu — wajib untuk Tidak lolos.' : undefined}
+                onClick={() => tidakLolos?.(catatan.trim())}
+                disabled={sibuk || catatanKosong || !tidakLolos}
+                title={
+                  !tidakLolos
+                    ? (sebabTanpaTidakLolos ?? 'Tidak lolos dicatat dari menu ⋯ pada baris kandidat.')
+                    : catatanKosong
+                      ? 'Isi catatan dulu — wajib untuk Tidak lolos.'
+                      : undefined
+                }
                 className={kelasTombol('bahaya', 'sedang')}
               >
                 Tidak lolos
               </button>
-              <button
-                onClick={() => tinjau('CADANGAN')}
-                disabled={sibuk}
-                className={kelasTombol('cadangan', 'sedang')}
-              >
-                Cadangan
-              </button>
+              {bolehCadangan && (
+                <button
+                  onClick={() => tinjau('CADANGAN')}
+                  disabled={sibuk}
+                  className={kelasTombol('cadangan', 'sedang')}
+                >
+                  Cadangan
+                </button>
+              )}
               <button
                 onClick={() => tinjau('LANJUT')}
                 disabled={sibuk}

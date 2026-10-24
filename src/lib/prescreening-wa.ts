@@ -401,7 +401,7 @@ export async function catatKeputusanWa(
     const riwayat = await bukaRiwayat(tx, { lamaranId: l.id });
     await tulis(tx);
     await catatMenjawab(riwayat);
-    await riwayat.catat({ keadaan: 'diputuskan', olehId: a.olehId });
+    await riwayat.catat({ keadaan: a.hasil === 'CADANGAN' ? 'cadangan' : 'diputuskan', olehId: a.olehId });
   }, TRANSAKSI_RIWAYAT);
 }
 

@@ -850,6 +850,12 @@ export async function tinjauJawaban(
     hasil: HasilTinjauanScreening;
     catatan?: string | null;
     olehId: string;
+    /**
+     * G2 (24 Oktober 2026): keputusan yang sudah tercatat tidak ditimpa, dan
+     * Cadangan hanya untuk prescreening/form. Dipasang route jawaban; jalur
+     * "Tidak lolos" route lamaran memeriksa jalurnya sendiri.
+     */
+    satuKeputusan?: boolean;
   },
   /**
    * Transaksi pemanggil (M2a). Diberikan = pemanggil yang mencatat riwayatnya
@@ -866,7 +872,10 @@ export async function tinjauJawaban(
     if (lamaran?.applicationId) {
       return denganRiwayat({ lamaranId: lamaran.applicationId }, async (tx, riwayat) => {
         const hasil = await tinjauJawaban(args, tx);
-        await riwayat.catat({ keadaan: 'diputuskan', olehId: args.olehId });
+        await riwayat.catat({
+          keadaan: args.hasil === HasilTinjauanScreening.CADANGAN ? 'cadangan' : 'diputuskan',
+          olehId: args.olehId,
+        });
         return hasil;
       });
     }
@@ -874,9 +883,24 @@ export async function tinjauJawaban(
   const q = db ?? prisma;
   const baris = await q.screeningSubmission.findUnique({
     where: { id: args.id },
-    select: { id: true, status: true, hasilTinjauan: true, namaDiisi: true },
+    select: { id: true, status: true, hasilTinjauan: true, namaDiisi: true, jenis: true },
   });
   if (!baris) throw new ScreeningError('Jawaban tidak ditemukan.');
+  if (args.satuKeputusan) {
+    if (baris.hasilTinjauan !== null) {
+      throw new ScreeningError(
+        'Keputusan atas jawaban ini sudah tercatat. Untuk mengubahnya, batalkan dulu lewat menu ⋯ ' +
+          '(Batalkan cadangan atau Buka lagi).',
+      );
+    }
+    if (
+      args.hasil === HasilTinjauanScreening.CADANGAN &&
+      baris.jenis !== JenisTautan.PRESCREENING &&
+      baris.jenis !== JenisTautan.FORM
+    ) {
+      throw new ScreeningError('Cadangan untuk tes teknis dicatat lewat Cadangan di menu ⋯.');
+    }
+  }
 
   // Yang ditinjau harus jawaban yang benar-benar masuk. Meninjau tautan yang
   // belum dijawab berarti memutuskan atas isian yang belum ada — dan sesudahnya
