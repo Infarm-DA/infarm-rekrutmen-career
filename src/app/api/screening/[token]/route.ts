@@ -4,6 +4,7 @@ import {
   JawabanError,
   simpanPenolakan,
   simpanPersetujuan,
+  simpanSementara,
 } from '@/lib/screening-link';
 import {
   BATAS_ALASAN_TOLAK,
@@ -11,6 +12,7 @@ import {
   BATAS_NAMA,
   BATAS_PERTANYAAN,
   BATAS_TEKS_PANJANG,
+  BATAS_MAKS_BARIS,
 } from '@/lib/screening';
 
 export const dynamic = 'force-dynamic';
@@ -28,7 +30,18 @@ export const dynamic = 'force-dynamic';
  * dalam pesan akan mematikan lamaran orang sebelum dia sempat membacanya.
  */
 
+const nilaiSatu = z.object({
+  questionId: z.string().min(1).max(60),
+  nilai: z.union([z.string().max(BATAS_TEKS_PANJANG + 1000), z.array(z.string().max(300)).max(100), z.null()]),
+});
+
 const jawaban = z.object({
+  /**
+   * Kelompok berulang (M1b, K-J): entri ber-id judul bagiannya, tiap baris
+   * daftar jawaban biasa. Batasnya diturunkan dari `BATAS_MAKS_BARIS`; yang
+   * memberi pesan terbaca tetap `periksaIsianKandidat()`.
+   */
+  baris: z.array(z.array(nilaiSatu).max(BATAS_PERTANYAAN)).max(BATAS_MAKS_BARIS + 5).optional(),
   questionId: z.string().min(1).max(60),
   // Panjangnya dibatasi di sini juga, bukan hanya di pemeriksaan isian: yang di
   // sana memberi pesan yang enak dibaca, yang di sini menolak kiriman yang
@@ -51,6 +64,8 @@ const isianSchema = {
     email: z.string().max(BATAS_EMAIL + 50),
     jabatan: z.string().max(200),
     posisi: z.string().max(200),
+    /** Nomor WhatsApp — formulir data diri saja (K-K). */
+    telepon: z.string().max(60).optional(),
     /**
      * Batasnya diturunkan dari `BATAS_PERTANYAAN`, BUKAN angka tersendiri
      * (29 Agustus 2026).
@@ -79,6 +94,13 @@ const isianSchema = {
 
 const schema = z.discriminatedUnion('aksi', [
   z.object({ aksi: z.literal('SETUJU'), ...isianSchema }),
+  /**
+   * Simpan sementara formulir data diri berlangkah (M1b, K-I) — BUKAN jawaban.
+   * Bentuknya sama dengan isian lengkap (yang setengah kosong pun sah di
+   * sini); `simpanSementara()` tidak memeriksa isinya dan tidak menyentuh
+   * status, isian baku, maupun riwayat.
+   */
+  z.object({ aksi: z.literal('SIMPAN_SEMENTARA'), langkah: z.number().int().min(0).max(500), isian: z.object(isianSchema) }),
   z.object({
     aksi: z.literal('TOLAK'),
     alasan: z.string().max(BATAS_ALASAN_TOLAK).nullable().optional(),
@@ -124,6 +146,10 @@ export async function POST(req: Request, { params }: { params: { token: string }
   };
 
   try {
+    if (body.aksi === 'SIMPAN_SEMENTARA') {
+      await simpanSementara(params.token, body.isian, body.langkah);
+      return NextResponse.json({ ok: true });
+    }
     if (body.aksi === 'TOLAK') {
       await simpanPenolakan(params.token, body.alasan ?? null, jejak, body.isian ?? null);
       return NextResponse.json({ ok: true });
@@ -136,6 +162,7 @@ export async function POST(req: Request, { params }: { params: { token: string }
         email: body.email,
         jabatan: body.jabatan,
         posisi: body.posisi,
+        ...(body.telepon !== undefined ? { telepon: body.telepon } : {}),
         jawaban: body.jawaban,
       },
       jejak,

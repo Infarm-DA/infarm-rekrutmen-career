@@ -25,6 +25,9 @@ const pertanyaan = z.object({
   kunci: z.array(z.string().max(200)).max(30).default([]),
   wajib: z.boolean(),
   tautanBahan: z.string().max(500).nullish(),
+  // Kelompok berulang (M1b, K-J) — batasnya diperiksa periksaFormTerbit().
+  berulang: z.boolean().optional(),
+  maksBaris: z.number().int().min(0).max(999).nullish(),
 });
 
 const schema = z.object({
@@ -59,6 +62,8 @@ export async function POST(req: Request, { params }: { params: { akarId: string 
           kunci: p.kunci,
           wajib: p.wajib,
           tautanBahan: p.tautanBahan ?? null,
+          berulang: p.berulang ?? false,
+          maksBaris: p.maksBaris ?? null,
         })),
       },
       dariVersiId: b.dariVersiId,

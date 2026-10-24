@@ -71,6 +71,9 @@ export type AlasanTolakTautan =
  */
 const isiTautan = {
   id: true,
+  // Jenis tautan (M1b): formulir data diri berlangkah, ber-WhatsApp, dan boleh
+  // disimpan sementara — dibedakan dari sini, bukan dari peran form-nya.
+  jenis: true,
   status: true,
   expiresAt: true,
   namaTujuan: true,
@@ -80,7 +83,11 @@ const isiTautan = {
   emailDiisi: true,
   jabatanDiisi: true,
   posisiDiisi: true,
+  teleponDiisi: true,
   jawaban: true,
+  // Isian sementara milik kandidat yang memegang tautan ini sendiri (K-I).
+  isianSementara: true,
+  langkahTerakhir: true,
   agreedAt: true,
   declinedAt: true,
   alasanTolak: true,
@@ -137,6 +144,8 @@ const isiTautan = {
               wajib: true,
               // Tautan bahan soal tes teknis (M1) — memang untuk kandidat.
               tautanBahan: true,
+              berulang: true,
+              maksBaris: true,
             },
           },
         },
@@ -154,7 +163,19 @@ const isiTautan = {
  * mengetahui yang mana.
  */
 export function pertanyaanTautan(tautan: {
-  forms: { form: { pertanyaan: { id: string; label: string; bentuk: BentukJawabanDb; pilihan: string[]; wajib: boolean }[] } }[];
+  forms: {
+    form: {
+      pertanyaan: {
+        id: string;
+        label: string;
+        bentuk: BentukJawabanDb;
+        pilihan: string[];
+        wajib: boolean;
+        berulang?: boolean;
+        maksBaris?: number | null;
+      }[];
+    };
+  }[];
 }) {
   return tautan.forms.flatMap((f) =>
     f.form.pertanyaan.map((p) => ({
@@ -163,8 +184,41 @@ export function pertanyaanTautan(tautan: {
       bentuk: p.bentuk,
       pilihan: p.pilihan,
       wajib: p.wajib,
+      berulang: p.berulang ?? false,
+      maksBaris: p.maksBaris ?? null,
     })),
   );
+}
+
+/** Formulir data diri (K-I, K-K): berlangkah, ber-WhatsApp, boleh disimpan sementara. */
+export function tautanFormulirDataDiri(t: { jenis: JenisTautan }): boolean {
+  return t.jenis === JenisTautan.FORM;
+}
+
+/**
+ * Simpan sementara formulir data diri berlangkah (M1b, K-I).
+ *
+ * **Bukan menjawab.** Status, isian baku (`namaDiisi` = tanda "sudah dijawab"),
+ * `jawaban`, dan riwayat `menjawab` TIDAK disentuh — yang berubah cuma
+ * salinan sementara milik kandidat dan langkah terakhirnya, supaya membuka lagi
+ * tautannya melanjutkan dari sana. Isinya tidak diperiksa `periksaIsianKandidat`
+ * (setengah isian memang belum lengkap); batas ukurannya dijaga zod di route.
+ * Hanya selama tautannya hidup dan belum dijawab — syaratnya di perintah tulis
+ * yang sama, jadi kiriman sementara yang terlambat tidak menimpa apa pun.
+ */
+export async function simpanSementara(publicToken: string, isian: unknown, langkah: number) {
+  const buka = await bukaTautan(publicToken);
+  if (!buka.ok) throw new JawabanError(pesanTolak(buka.alasan));
+  if (!tautanFormulirDataDiri(buka.tautan)) throw new JawabanError('Tautan ini tidak bisa disimpan sementara.');
+  const hasil = await prisma.screeningSubmission.updateMany({
+    where: { id: buka.tautan.id, status: StatusScreening.MENUNGGU, expiresAt: { gt: new Date() } },
+    data: {
+      isianSementara: isian as Prisma.InputJsonValue,
+      langkahTerakhir: langkah,
+      disimpanSementaraPada: new Date(),
+    },
+  });
+  if (hasil.count === 0) throw new JawabanError(pesanTolak('SUDAH_DIJAWAB'));
 }
 
 export type TautanTerbuka = NonNullable<Awaited<ReturnType<typeof cariTautan>>>;
@@ -500,7 +554,8 @@ export async function simpanPersetujuan(
   const bersih = rapikanIsianKandidat(isian);
   const pilihan = await pilihanLowongan();
 
-  const masalah = periksaIsianKandidat(pertanyaanTautan(tautan), bersih, pilihan);
+  const dataDiri = tautanFormulirDataDiri(tautan);
+  const masalah = periksaIsianKandidat(pertanyaanTautan(tautan), bersih, pilihan, { telepon: dataDiri });
 
   if (masalah.length > 0) {
     throw new JawabanError('Ada isian yang belum benar.', masalah);
@@ -522,7 +577,11 @@ export async function simpanPersetujuan(
         emailDiisi: bersih.email,
         jabatanDiisi: bersih.jabatan || null,
         posisiDiisi: bersih.posisi || null,
+        // K-K: nomor yang DIKONFIRMASI kandidat — data lamaran tidak berubah.
+        teleponDiisi: dataDiri ? (bersih.telepon ?? null) : null,
         jawaban: bersih.jawaban,
+        // Salinan sementara tidak diperlukan lagi sesudah jawaban masuk.
+        isianSementara: Prisma.DbNull,
         agreedAt: new Date(),
         agreedIp: jejak.ip?.slice(0, 100) ?? null,
         agreedUserAgent: jejak.userAgent?.slice(0, 300) ?? null,
@@ -755,6 +814,8 @@ const isiJawaban = {
               kunci: true,
               // Tautan bahan tes teknis (M1) — HRD membaca soal beserta bahannya.
               tautanBahan: true,
+              berulang: true,
+              maksBaris: true,
               // Daftar pilihan (21 Oktober 2026): jendela tinjauan menggambar
               // SEMUA opsi beserta jawaban kandidat dan kuncinya, bukan cuma
               // jawabannya — "salah" tanpa melihat pilihan lainnya tidak bisa
