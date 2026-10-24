@@ -1057,6 +1057,13 @@ model ScreeningQuestion {
   /// ada unggah berkas: berkasnya tinggal di penyimpanan HRD sendiri.
   tautanBahan String? @map("tautan_bahan")
 
+  /// Kelompok berulang (M1b, 24 Okt 2026, K-J). Bermakna HANYA pada baris
+  /// `JUDUL_BAGIAN` formulir data diri (peran FORM): pertanyaan sesudahnya
+  /// sampai judul berikutnya diisi kandidat per BARIS (+ Tambah baris), paling
+  /// banyak `maksBaris` (bawaan 5). Dipaksa false/null di tempat lain.
+  berulang  Boolean @default(false)
+  maksBaris Int?    @map("maks_baris")
+
   @@unique([formId, sequence])
   @@index([formId, sequence])
   @@map("screening_questions")
@@ -1224,6 +1231,17 @@ model ScreeningSubmission {
   emailDiisi   String? @map("email_diisi")
   jabatanDiisi String? @map("jabatan_diisi")
   posisiDiisi  String? @map("posisi_diisi")
+  /// Nomor WhatsApp yang dikonfirmasi kandidat di formulir data diri (M1b,
+  /// K-K) — terisi dari `teleponTujuan`, boleh dikoreksi. Data lamaran TIDAK
+  /// berubah; HRD yang memakainya lewat "Pakai nomor ini" (jalur Sunting).
+  teleponDiisi String? @map("telepon_diisi")
+
+  /// Simpan sementara formulir data diri berlangkah (M1b, K-I). BUKAN jawaban:
+  /// `status`, isian baku, dan `jawaban` hanya berubah saat Kirim. Dibaca
+  /// hanya selama tautannya hidup.
+  isianSementara        Json?     @map("isian_sementara") @db.JsonB
+  langkahTerakhir       Int?      @map("langkah_terakhir")
+  disimpanSementaraPada DateTime? @map("disimpan_sementara_pada")
 
   /// Jawaban pertanyaan tambahan: `[{ questionId, nilai }]`.
   ///
