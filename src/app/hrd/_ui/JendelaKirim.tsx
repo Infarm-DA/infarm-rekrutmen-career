@@ -1119,7 +1119,14 @@ export function AntreanWa({
   tutup,
   kirimLewatEmail,
   onDibuka,
+  memuat = false,
 }: {
+  /**
+   * Antrean sedang dibaca ulang dari server (putaran 5) — "Siapkan pesan"
+   * ditahan sampai selesai, supaya pesan yang disiapkan tidak tertimpa hasil
+   * muat yang datang belakangan.
+   */
+  memuat?: boolean;
   antrean: Antrean;
   /** Pembaru STATE — selalu dipanggil dengan fungsi, bukan nilai basi. */
   ubah: (f: (a: Antrean | null) => Antrean | null) => void;
@@ -1329,10 +1336,10 @@ export function AntreanWa({
                     ) : (
                       <button
                         onClick={() => void siapkanButir(b)}
-                        disabled={Boolean(menunggu)}
+                        disabled={Boolean(menunggu) || memuat}
                         className={kelasTombol('sekunder', 'kecil')}
                       >
-                        {menunggu === 'siapkan' ? 'Menyiapkan…' : 'Siapkan pesan'}
+                        {memuat ? 'Memuat antrean…' : menunggu === 'siapkan' ? 'Menyiapkan…' : 'Siapkan pesan'}
                       </button>
                     )}
                     {b.gagalCatat && (
