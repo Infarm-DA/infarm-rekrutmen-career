@@ -436,3 +436,109 @@ log kueri (17.724 baris), dan log permintaan harness. Satu skrip baca sementara
 di `scripts/` (membaca `video_youtube` dan jumlah `test_results` produksi) dibuat
 lalu langsung dihapus. Tidak ada berkas di repo yang berubah selain berkas ini
 (dan penghapusan branch `ui-m4`).
+
+## 8. Tambahan 24 Oktober 2026 (sore)
+
+### 8a. Checksum migrasi produksi
+
+`npm run cek:checksum-migrasi -- --produksi` (baca saja, atas persetujuan):
+**BERES** — cocok LF 45, cocok CRLF 5, dipasang manual 1; tidak ada yang hilang,
+gagal, atau berbeda. `20261103090000_dokumen_penyunting` dan
+`20261104090000_formulir_berlangkah` terpasang.
+
+### 8b. Transaksi skor (`src/lib/scoring/run.ts:273-343`)
+
+Engine dihitung **di luar** transaksi (`run.ts:270-271`). Di dalamnya ada 4–5
+operasi Prisma = BEGIN + `DEALLOCATE ALL` (pgbouncer) + 5–6 pernyataan + COMMIT,
+**sama untuk kelima tes**. Yang berbeda hanya jumlah baris:
+
+| Tes | Skor | Kontribusi | Pernyataan | Dinding dari laptop (uji 24 Okt) |
+|---|---|---|---|---|
+| PAPI | 20 | 90 | 8 | **5.127 ms → ROLLBACK** (INSERT skor tidak selesai sebelum 5 dtk) |
+| DISC | 12 | 84 | 8 | 1.273 ms |
+| Belbin | 9 | 7 | 8 | **3.343 ms** (INSERT skor 2.419 ms) |
+| Kraepelin kotak | 8 | 121 | 8 | 971 ms |
+| CFIT | 7 | 50 | 8 | 945 ms |
+
+Dari laptop: `COMMIT`/`DEALLOCATE` ±30 ms (≈ 1 RTT), pernyataan biasa ±60 ms.
+`INSERT test_result_scores` melonjak 0,5–2,4 dtk tanpa kaitan dengan jumlah
+barisnya (121 kontribusi Kraepelin cuma 91 ms). Polanya cocok dengan sambungan
+laptop → pooler yang tersendat (CLAUDE.md: ±4 dari 10 sambungan baru
+menggantung), bukan beban database.
+
+Produksi: Vercel `sin1` → `aws-0-ap-southeast-1.pooler.supabase.com`, satu
+region. RTT ±1–2 ms, jadi 8 pernyataan ≈ **50–200 ms** — perkiraan, tidak
+terukur (log function Vercel tidak terbaca dari sini). Bukti yang ada: 0 hasil
+gagal di produksi.
+
+**Kalau gagal di produksi:**
+
+- **Kandidat:** tidak melihat apa pun. Jawaban dan status attempt sudah
+  di-commit lebih dulu di transaksi `closeAttempt()`;
+  `recalculateQuietly()` menelan galatnya (`src/lib/candidate-session.ts:347`,
+  `:354-360`); submit 200 → halaman selesai.
+- **Attempt:** tertutup (SUBMITTED/AUTO_SUBMITTED). Hasil = `CALCULATION_FAILED`
+  + `errorMessage` (`run.ts:344-360`), tanpa summary/skor. Kalau yang gagal
+  adalah hitung ulang, skor lama tetap ada (transaksinya dibatalkan utuh), tetapi
+  statusnya ikut jadi gagal.
+- **HRD:** lencana "Perhitungan gagal" (`src/lib/labels.ts:48`); dasbor menandai
+  `skorBermasalah` (`src/app/hrd/page.tsx:109-111`). Tinjau hasil berbunyi
+  "Perhitungannya gagal. Buka halaman sesinya lalu tekan 'Hitung ulang'"
+  (`src/app/hrd/_ui/TinjauHasilTes.tsx:707-708`). **Kalimat itu keliru**:
+  tombolnya ada di halaman HASIL `/hrd/results/[id]`
+  (`ReviewActions.tsx:88`, berlabel "Hitung skor…"), bukan halaman sesi.
+- **Pemulihan:**
+  - **Admin saja** (`src/app/api/hrd/results/[resultId]/recalculate/route.ts:22-24`;
+    HRD biasa melihat "Hitung ulang hanya oleh admin.").
+  - **Wajib memilih versi norma** (`route.ts:17` `normTableId min(1)`;
+    `src/lib/hitung-ulang.ts:113-119`) + alasan ≥ 10 huruf.
+  - PAPI, DISC, Kraepelin, CFIT: bisa (produksi punya 4/2/1/1 tabel norma).
+  - **BELBIN: TIDAK BISA dari layar.** Produksi punya 0 tabel norma Belbin, jadi
+    pemilihnya kosong dan route menolak. Jalur massal Norma & tafsir juga tidak
+    mengambilnya: tanpa norma, "belum terbaru" hanya `tafsirVersiId ≠ aktif`, dan
+    tafsir Belbin aktif = versi 1 (`hitung-ulang.ts:169-178`; `{ not: id }`
+    mengecualikan NULL). Hasil Belbin yang gagal tertinggal sampai ada jalur
+    terminal atau perbaikan.
+  - Untuk tes bernorma, hasil gagal (`normTableId` NULL) ikut "belum terbaru",
+    jadi bisa diambil hitung ulang massal rentang tanggal juga.
+
+### 8c. `cfit-pembuka` dikosongkan, bucket belum ada
+
+`page.tsx:118-125`: `ytPembuka = null` → `videoTersedia()` → `object/list` ke
+bucket yang tidak ada → 400 → `catatGagal()` hanya `console.warn` di server
+(`video-storage.ts:157-160`). Tidak ada yang melempar; batas tunggu 5 dtk
+(`:27`), dan bucket yang tidak ada langsung menjawab 400. `video = null` →
+`StartPanel.tsx:86` **tidak menggambar apa pun** — tanpa kotak hitam, tanpa
+kotak kosong, tanpa pesan. Yang tampil: judul, "Jumlah soal" (`:77-84`), naskah
+petunjuk CFIT (`:88-93`), dan tombol "Mulai test sekarang" (`:109-115`).
+Daftar catatan dikosongkan untuk CFIT (`page.tsx:146`). Tombol tidak bergantung
+pada video. Naskah petunjuk CFIT di produksi **tidak menyebut video pembuka**;
+yang disebutnya hanya video per bagian, dan keempatnya tetap YouTube (hidup).
+Layar bagian tidak terpengaruh (`page.tsx:265-277`).
+
+Dibanding tautan mati (iframe berisi galat YouTube di posisi yang sama): tautan
+kosong lebih bersih bagi kandidat. Ikutannya di sisi HRD: tab Video instruksi
+dan Kelengkapan akan menyebut `cfit-pembuka` kosong.
+
+### 8d. `email-previews/`
+
+Bukan dari kode repo: tidak ada satu pun rujukan di `src/`, `scripts/`, `uji/`,
+`package.json`, atau konfigurasi. Folder itu berdiri sendiri, dibuat 24 Okt
+19:37 WIB, dan memuat skripnya sendiri:
+
+- `kirim-audit.ts` — "AUDIT TAMPILAN EMAIL — STAGING SAJA. Tidak di-commit".
+  Memuat `_staging-env` lebih dulu, memanggil pengirim asli `mailer.ts`, dan
+  membatalkan surat ke penerima selain `infarmdataanalyst@gmail.com`.
+- `tangkap-layar.ts`.
+
+Isi: 12 pratinjau surat (HTML + TXT), `screenshots/`, `daftar.json`,
+`index.html`, `log-kirim.json`. **Semua data UJI**: nama "Uji - Audit …",
+alamat `infarmdataanalyst@gmail.com` / `staging@contoh.test` /
+`dataanalyst@infarm.co.id`, tautan `http://localhost:3100/…/DUMMY-AUDIT-…`.
+`log-kirim.json` mencatat **12 surat TERKIRIM** ke
+`infarmdataanalyst@gmail.com` pukul 19.37–19.39 WIB.
+
+**Tidak diabaikan git** (`git check-ignore` kosong; `.gitignore` tidak memuat
+pola apa pun yang cocok). `git add -A` / `git add .` akan meng-commit-nya,
+termasuk skrip yang bisa mengirim surat sungguhan. Usulan: tambah
+`email-previews/` ke `.gitignore` (di bawah `uji/hasil/`). Belum diubah.
