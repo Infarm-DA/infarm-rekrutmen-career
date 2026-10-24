@@ -3345,8 +3345,10 @@ export default function LamaranList({
                      * memercayai keduanya. Hal yang sama di tab Cadangan.
                      */
                     // Cadangan umum (21 Oktober 2026): tahap tempat ia ditahan,
-                    // beserta alasannya kalau ada — dicatat server.
-                    if (it.tab === 'CADANGAN' && it.status === 'ON_HOLD' && it.tahapCadangan) {
+                    // beserta alasannya kalau ada — dicatat server. Sejak G1
+                    // (24 Oktober 2026) juga keputusan "Cadangan" sesudah tes,
+                    // yang statusnya tetap LINKED.
+                    if (it.tab === 'CADANGAN' && it.tahapCadangan) {
                       return (
                         <span title={it.cadanganAlasan ?? undefined}>
                           <Pil text={`dicadangkan di ${tabLamaranLabel[it.tahapCadangan].text}`} cls="bg-soil-100 text-soil-600" />

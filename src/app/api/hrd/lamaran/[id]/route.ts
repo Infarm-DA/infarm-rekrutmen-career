@@ -35,6 +35,7 @@ import { catatKeputusanWa, PrescreeningWaError } from '@/lib/prescreening-wa';
 import type { HasilKirim } from '@/lib/mailer';
 import { emailKandidat } from '@/lib/profil-kandidat';
 import { denganRiwayat, RiwayatGagalError } from '@/lib/riwayat-tahap';
+import { bersihkanCadanganSesi } from '@/lib/jejak-keluar';
 
 export const dynamic = 'force-dynamic';
 // Pengiriman surat: satu surat paling lama 45 dtk (BATAS_SMTP, smtp-ulang.ts) — 60 dtk sah di Vercel Hobby.
@@ -507,6 +508,9 @@ export async function POST(req: Request, { params }: { params: { id: string } })
                 },
                 tx,
               );
+              // Keputusan "Cadangan" sesudah tes yang digantikan tidak boleh
+              // meninggalkan tahap cadangannya (G1).
+              await bersihkanCadanganSesi(tx, [lamaran.id]);
               break;
           }
           await tx.application.update({

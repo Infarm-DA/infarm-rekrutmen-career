@@ -1700,6 +1700,18 @@ periksaTab(
   'LOLOS_CV',
 );
 periksaTab('ON_HOLD lama tanpa jejak tetap Cadangan', lam({ status: 'ON_HOLD' }), 'CADANGAN');
+// G1 (24 Oktober 2026): jalur sesi menulis tahap_cadangan/tahap_keluar pada
+// lamaran berstatus LINKED. Kolom itu catatan saja — tab tetap dari sesinya.
+periksaTab(
+  'keputusan Cadangan sesudah tes (LINKED + tahapCadangan) tetap Cadangan lewat sesinya',
+  lam({ status: 'LINKED', tahapCadangan: 'PSIKOTES', sesi: sesiInterview({ hiringDecision: 'RESERVE' as const }) }),
+  'CADANGAN',
+);
+periksaTab(
+  'tahapCadangan basi pada LINKED tidak menahan orang di Cadangan',
+  lam({ status: 'LINKED', tahapCadangan: 'PSIKOTES', sesi: sesiBelumMulai }),
+  'PSIKOTES',
+);
 periksaTab(
   'tidak lolos tetap menang atas cadangan',
   lam({ status: 'IGNORED', tahapCadangan: 'PSIKOTES', sesi: sesiBelumMulai }),
