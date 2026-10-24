@@ -2605,6 +2605,11 @@ model Application {
   @@index([applicantEmail])
   @@index([receivedAt])
   @@index([positionId])
+  // Optimasi Paket 1 (migrasi 20261105090000_indeks_lamaran): kolom foreign key
+  // sesi tes, dan saringan kotak masuk Progress rekrutmen (status + posisi,
+  // urut tanggal masuk).
+  @@index([testSessionId])
+  @@index([status, positionId, receivedAt])
   @@map("applications")
 }
 
