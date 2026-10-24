@@ -1,3 +1,8 @@
+// Pengaman produksi (Optimasi Paket 1, 24 Oktober 2026): skrip ini MENULIS ke
+// database (membuat sesi tes). Ke produksi hanya dengan ref yang diketik /
+// --produksi=<ref>, sama dengan skrip penulis lain.
+import { pastikanSasaran } from './_sasaran';
+pastikanSasaran({ menulis: true });
 import { createTestSession } from '../src/lib/sessions';
 import { prisma } from '../src/lib/prisma';
 

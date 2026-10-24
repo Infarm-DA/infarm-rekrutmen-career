@@ -65,6 +65,7 @@ harusDitolak('set-password (dulu tanpa pengaman)', 'scripts/set-password.ts', ['
 harusDitolak('posisi:rapikan --tulis (dulu tanpa pengaman)', 'scripts/rapikan-posisi.ts', ['--tulis']);
 harusDitolak('bekukan:hasil-terkirim --tulis (dulu tanpa pengaman)', 'scripts/bekukan-hasil-terkirim.ts', ['--tulis']);
 harusDitolak('cfit:pindah-gambar --tulis (dulu tanpa pengaman)', 'scripts/pindah-gambar-cfit.ts', ['--tulis']);
+harusDitolak('link (create-link, dulu tanpa pengaman)', 'scripts/create-link.ts', ['--tests', 'DISC']);
 harusDitolak('reset:kandidat --hapus --produksi=<ref benar> (produksi dilarang)', 'scripts/reset-kandidat.ts', [
   '--hapus',
   `--produksi=${PRODUKSI_REF}`,
