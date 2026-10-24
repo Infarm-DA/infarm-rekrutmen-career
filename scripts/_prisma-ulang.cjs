@@ -67,6 +67,14 @@ function pasangUlang(dasar) {
   });
 }
 
-if (!globalThis.prisma) globalThis.prisma = pasangUlang(new PrismaClient({ log: ['error'] }));
+if (!globalThis.prisma) {
+  globalThis.prisma = pasangUlang(new PrismaClient({ log: ['error'] }));
+  // Dicatat untuk `_staging-env.ts` (24 Oktober 2026): klien ini dibuat SAAT
+  // berkas ini di-`require`, dengan env apa pun yang sedang berlaku. Kalau itu
+  // terjadi SEBELUM `.env.staging` dimuat (mis. NODE_OPTIONS=--require di shell),
+  // klien ini menunjuk `.env` = PRODUKSI. `_staging-env` membandingkan alamat ini
+  // dengan DATABASE_URL staging dan berhenti kalau berbeda.
+  globalThis.__prismaDibuatDenganUrl = process.env.DATABASE_URL ?? null;
+}
 
 module.exports = { bisaDiulang, pasangUlang };
