@@ -14,7 +14,7 @@ import { prisma } from '../bantu/db';
 import { pastikanPenanda } from '../../scripts/_staging';
 import { ambilSnapshot } from '../f1f2/snapshot';
 
-const AWALAN = 'UJI-M1 —';
+const AWALAN = process.env.UJI_AWALAN || 'UJI-M1 —';
 
 async function utama() {
   await pastikanPenanda(prisma);

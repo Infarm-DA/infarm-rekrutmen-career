@@ -181,7 +181,7 @@ test.describe.serial('M1', () => {
     await tangkap(page, 'daftar-prescreening');
   });
 
-  test('7. tes teknis: tanpa pilihan ganda; petunjuk & tautan bahan tersimpan', async ({ admin }) => {
+  test('7. tes teknis: pilihan ganda ditawarkan (K-H, tanpa kunci); petunjuk & tautan bahan tersimpan', async ({ admin }) => {
     const { page } = admin;
     await page.goto('/hrd/pengaturan-lowongan?tab=dokumen&jenis=tes-teknis');
     await page.getByRole('button', { name: '+ Buat tes teknis' }).click();
@@ -195,7 +195,8 @@ test.describe.serial('M1', () => {
     await page.getByRole('button', { name: '+ Pertanyaan' }).click();
     await page.getByLabel('Pertanyaan atau instruksi tugas').fill('Buat ringkasan pesanan per kategori.');
     const opsi = await page.getByLabel('Jenis jawaban').locator('option').allTextContents();
-    expect(opsi).not.toContain('Pilihan ganda');
+    // K-H (24 Oktober 2026): pilihan ganda TANPA kunci kini boleh di tes teknis.
+    expect(opsi).toContain('Pilihan ganda');
     expect(opsi).toContain('Tautan hasil kerja');
     await page.getByLabel('Jenis jawaban').selectOption('TAUTAN');
     await page.getByLabel('Tautan bahan untuk kandidat').fill('docs.google.com/spreadsheets/d/contoh');
@@ -220,12 +221,14 @@ test.describe.serial('M1', () => {
     await page.getByRole('button', { name: 'Buat & sunting' }).click();
     await page.waitForURL(/\/dokumen\//);
     const id = page.url().split('/dokumen/')[1].split(/[?#]/)[0];
-    await expect(page.getByText('Nama lengkap')).toBeVisible();
+    await expect(page.getByText('Nama lengkap').first()).toBeVisible();
     await page.getByRole('button', { name: '+ Kelompok' }).click();
     await page.getByLabel('Nama kelompok').fill('Pengalaman kerja');
     await page.getByRole('button', { name: '+ Isian' }).click();
     await page.getByLabel('Pertanyaan', { exact: true }).fill('Mulai bekerja');
     await page.getByLabel('Jenis isian').selectOption('BULAN_TAHUN');
+    // Pratinjau berlangkah (M1b, K-I): kelompoknya di langkah kedua.
+    await page.getByRole('button', { name: 'Lanjut', exact: true }).click();
     await expect(page.getByLabel('Bulan', { exact: true }).first()).toBeVisible();
     await page.getByRole('button', { name: 'Simpan sebagai versi 1' }).click();
     await expect(page.getByText('Tersimpan sebagai versi 1')).toBeVisible();
