@@ -5,7 +5,7 @@ import { kirimJadwalInterview, penerimaInternalInterview } from './mailer';
 import { catatKirim, catatInternalInterview } from './pengiriman';
 import { sebutanPosisi } from './lowongan';
 import { terbitkanTautan } from './screening-link';
-import { emailKandidat } from './profil-kandidat';
+import { emailKandidat, nomorKandidat } from './profil-kandidat';
 
 /**
  * Mengirim undangan interview beserta form kandidatnya.
@@ -159,7 +159,9 @@ export async function kirimUndanganInterview(args: {
           positionId: lamaran.positionId,
           nama: lamaran.applicantName,
           email: lamaran.applicantEmail,
-          telepon: lamaran.phone,
+          // Nomor yang dipakai sistem (`nomorKandidat()`), bukan kolom lamaran
+          // apa adanya — formulir data diri menampilkannya untuk dikonfirmasi (K-K).
+          telepon: nomorKandidat(sesi),
           validForDays: args.formValidForDays,
           olehId: args.olehId,
           jenis: JenisTautan.FORM,

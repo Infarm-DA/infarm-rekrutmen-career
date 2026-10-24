@@ -2,7 +2,7 @@
 
 import { NaskahTampil } from '@/app/_ui/NaskahTampil';
 import {
-  ISIAN_BAKU,
+  isianBakuUntuk,
   adalahJudul,
   bacaRentangRupiah,
   bacaRupiah,
@@ -11,6 +11,7 @@ import {
   tulisRupiah,
 } from '@/lib/screening';
 import {
+  bacaBarisKelompok,
   bacaNilaiJawaban,
   bacaPilihanJawaban,
   ringkasJawaban,
@@ -64,9 +65,16 @@ export function saringBagian(b: BarisJawaban, bagian: BagianJawaban) {
 export default function IsiJawabanScreening({
   baris,
   bagian = 'SEMUA',
+  pakaiNomor,
 }: {
   baris: BarisJawaban;
   bagian?: BagianJawaban;
+  /**
+   * "Pakai nomor ini" (K-K): membuka jendela Ubah data lamaran dengan nomor
+   * yang dikoreksi kandidat sudah terisi — jalur Sunting biasa, HRD yang
+   * menekan Simpan. Tidak diberikan = hanya lencananya.
+   */
+  pakaiNomor?: (nomor: string) => void;
 }) {
   const b = baris;
   const pertanyaan = saringBagian(b, bagian);
@@ -90,6 +98,7 @@ export default function IsiJawabanScreening({
   return (
     <div className="space-y-4">
       <PeringatanPosisi baris={b} />
+      <KoreksiNomor baris={b} pakaiNomor={pakaiNomor} />
       <KotakSow baris={b} />
 
       {/* "Benar X dari Y" — hanya bacaan, tidak pernah menggugurkan. */}
@@ -120,6 +129,46 @@ export default function IsiJawabanScreening({
       )}
 
       <CatatanTinjauan baris={b} />
+    </div>
+  );
+}
+
+/**
+ * Kandidat mengoreksi nomor WhatsApp-nya di formulir data diri (K-K, 24 Oktober
+ * 2026). Tidak ada perubahan otomatis: nomor yang dipakai antrean WA tetap
+ * nomor lamaran sampai HRD memakainya lewat Ubah data.
+ */
+export function KoreksiNomor({
+  baris: b,
+  pakaiNomor,
+}: {
+  baris: BarisJawaban;
+  pakaiNomor?: (nomor: string) => void;
+}) {
+  const k = b.koreksiTelepon;
+  if (!k) return null;
+  return (
+    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
+      <p>
+        <span className={`${lencana} mr-2 bg-amber-100 text-amber-800`}>kandidat mengoreksi nomor</span>
+        Nomor WhatsApp di formulir: <strong>{k.nomor}</strong> — di lamaran:{' '}
+        <strong>{k.nomorLamaran ?? '(kosong)'}</strong>.
+      </p>
+      {k.nomorProfil && (
+        <p className="mt-1 text-meta">
+          Nomor di profil psikotes: <strong>{k.nomorProfil}</strong> — nomor itu yang dipakai sistem selama
+          masih ada; tidak ikut berubah.
+        </p>
+      )}
+      {pakaiNomor && (
+        <button
+          type="button"
+          onClick={() => pakaiNomor(k.nomor)}
+          className="mt-2 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-meta font-semibold text-amber-900 hover:bg-amber-100"
+        >
+          Pakai nomor ini…
+        </button>
+      )}
     </div>
   );
 }
@@ -221,9 +270,12 @@ export function KartuRingkasan({
     <div className={KELAS_KARTU_ISI}>
       <span className={labelBagian}>Ringkasan</span>
       <dl className="divide-y divide-zinc-100 text-isi">
-        <BarisKv label="Pilihan ganda">
-          {b.pilihanGanda ? `${b.pilihanGanda.benar} dari ${b.pilihanGanda.dari} benar` : 'tanpa kunci'}
-        </BarisKv>
+        {/* Tes teknis tidak punya kunci maupun skor (K-H) — barisnya tidak digambar. */}
+        {b.jenis !== 'UJIAN' && (
+          <BarisKv label="Pilihan ganda">
+            {b.pilihanGanda ? `${b.pilihanGanda.benar} dari ${b.pilihanGanda.dari} benar` : 'tanpa kunci'}
+          </BarisKv>
+        )}
         <BarisKv label="Uraian">{r.uraianDijawab} dijawab</BarisKv>
         <BarisKv label="Tautan tugas">{r.tautanDilampirkan} dilampirkan</BarisKv>
         <BarisKv label="Wajib tapi kosong">
@@ -237,15 +289,15 @@ export function KartuRingkasan({
   );
 }
 
-/** Empat isian baku — tulisannya dari `ISIAN_BAKU`, bukan diketik ulang. */
+/** Isian baku — tulisannya dari `isianBakuUntuk()`, bukan diketik ulang (lima untuk formulir data diri). */
 export function KartuIsianBaku({ baris: b }: { baris: BarisJawaban }) {
   return (
     <div className={KELAS_KARTU_ISI}>
       <span className={labelBagian}>Isian baku</span>
       <dl className="divide-y divide-zinc-100 text-isi">
-        {ISIAN_BAKU.map((i) => (
+        {isianBakuUntuk(b.jenis === 'FORM' ? 'FORM' : 'PRESCREENING').map((i) => (
           <BarisKv key={i.kunci} label={i.label}>
-            {b.diisi[i.kunci] ?? <span className="text-zinc-400">—</span>}
+            {b.diisi[i.kunci as keyof BarisJawaban['diisi']] ?? <span className="text-zinc-400">—</span>}
           </BarisKv>
         ))}
       </dl>
@@ -274,6 +326,7 @@ export function KeteranganTautan({
       <Baris label={b.ditolakPada ? 'Menyatakan tidak bersedia' : 'Dijawab'}>
         {waktuWib(b.ditolakPada ?? b.dijawabPada)}
       </Baris>
+      {b.diisi.telepon && <Baris label="Nomor WhatsApp diisi">{b.diisi.telepon}</Baris>}
       {b.diisi.jabatan && <Baris label="Jenjang dipilih">{b.diisi.jabatan}</Baris>}
       {b.diisi.posisi && <Baris label="Posisi dipilih">{b.diisi.posisi}</Baris>}
       {b.posisiDiketik && <Baris label="Posisi pada lamaran">{b.posisiDiketik}</Baris>}
@@ -328,11 +381,20 @@ export function KartuJawaban({
         // Judul bagian ditampilkan sebagai judul, bukan kartu yang jawabannya
         // kosong — kalau jadi kartu, tiap bagian menambah satu "tidak dijawab"
         // yang terbaca seperti kelalaian kandidat.
+        // Anggota kelompok berulang digambar sebagai tabel di bawah judulnya.
+        if (p.kelompok) return null;
         if (adalahJudul(p.bentuk)) {
-          return (
+          const judul = (
             <h4 key={p.id} className="border-t border-zinc-200 pt-3 text-isi font-semibold text-tinta">
               {p.label}
             </h4>
+          );
+          if (!p.berulang) return judul;
+          return (
+            <div key={p.id}>
+              {judul}
+              <TabelBaris baris={b} judulId={p.id} anggota={b.pertanyaan.filter((q) => q.kelompok === p.id)} />
+            </div>
           );
         }
 
@@ -376,6 +438,60 @@ export function KartuJawaban({
         );
       })}
     </>
+  );
+}
+
+/**
+ * Kelompok berulang (K-J) — satu baris kandidat = satu baris tabel, satu
+ * kolom per pertanyaan. Nilai dirapikan `tampilkanNilai()` yang sama.
+ */
+function TabelBaris({
+  baris: b,
+  judulId,
+  anggota,
+}: {
+  baris: BarisJawaban;
+  judulId: string;
+  anggota: BarisJawaban['pertanyaan'];
+}) {
+  const isi = bacaBarisKelompok(b.jawaban, judulId);
+  if (!isi || isi.length === 0) {
+    return <Kosong wajib={anggota.some((q) => q.wajib)} />;
+  }
+  return (
+    <div className="mt-2 overflow-x-auto rounded-xl border border-zinc-200 bg-white">
+      <table className="min-w-full text-isi">
+        <thead className="bg-zinc-50 text-left text-label font-semibold uppercase tracking-kolom text-tinta-redup">
+          <tr>
+            <th className="px-3 py-2">#</th>
+            {anggota.map((q) => (
+              <th key={q.id} className="px-3 py-2">
+                {q.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-zinc-100">
+          {isi.map((r, i) => (
+            <tr key={i}>
+              <td className="px-3 py-2 tabular-nums text-tinta-redup">{i + 1}</td>
+              {anggota.map((q) => {
+                const v = r.get(q.id);
+                return (
+                  <td key={q.id} className="whitespace-pre-wrap px-3 py-2 text-tinta">
+                    {v === undefined || v.trim() === '' ? (
+                      <span className="text-zinc-400">—</span>
+                    ) : (
+                      tampilkanNilai(q.bentuk, v)
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

@@ -1,11 +1,13 @@
 import { tahapKandidat } from './tahap';
 import { tahapLabel } from './labels';
 import {
+  kelompokBerulang,
   nilaiPilihanGanda,
   nomorPertanyaan,
   type BentukJawaban,
   type PeranForm,
 } from './screening';
+import { bacaNomor } from './whatsapp';
 
 /**
  * Bentuk satu jawaban screening SEBAGAIMANA DIBACA LAYAR, beserta cara
@@ -47,7 +49,17 @@ export type BarisJawaban = {
     email: string | null;
     jabatan: string | null;
     posisi: string | null;
+    /** Nomor WhatsApp yang dikonfirmasi kandidat — formulir data diri saja (K-K). */
+    telepon: string | null;
   };
+  /**
+   * K-K (24 Oktober 2026): kandidat mengoreksi nomor WhatsApp-nya di formulir
+   * data diri — nomor yang diisinya berbeda dari nomor di LAMARAN sekarang.
+   * Tidak ada yang berubah otomatis; HRD memakainya lewat "Ubah data".
+   * `nomorProfil` = nomor di profil psikotes (`Candidate.phone`), yang MENANG
+   * di `nomorKandidat()` selama masih ada — disebut supaya HRD tahu.
+   */
+  koreksiTelepon: { nomor: string; nomorLamaran: string | null; nomorProfil: string | null } | null;
   lowonganTerbaca: { nama: string; jabatan: string | null; posisi: string | null } | null;
   posisiDiketik: string | null;
   formVersi: number | null;
@@ -90,6 +102,10 @@ export type BarisJawaban = {
     pilihan: string[];
     /** Tautan bahan soal tes teknis (M1); null kalau tidak ada. */
     tautanBahan: string | null;
+    /** Judul bagian berulang (K-J) — jawabannya per baris. */
+    berulang: boolean;
+    /** Id judul kelompok berulang tempat pertanyaan ini, kalau ada. */
+    kelompok: string | null;
     /** Benar/salah menurut kunci; null kalau soalnya tanpa kunci. */
     benar: boolean | null;
     /**
@@ -139,6 +155,7 @@ export type BarisMentah = {
   emailDiisi: string | null;
   jabatanDiisi: string | null;
   posisiDiisi: string | null;
+  teleponDiisi?: string | null;
   jawaban: unknown;
   hasilTinjauan: 'LANJUT' | 'CADANGAN' | 'TIDAK_LOLOS' | null;
   catatanTinjauan: string | null;
@@ -150,6 +167,8 @@ export type BarisMentah = {
     id: string;
     positionApplied: string | null;
     testSessionId: string | null;
+    phone?: string | null;
+    testSession?: { candidate: { phone: string | null } | null } | null;
   } | null;
   agreement: {
     version: number | null;
@@ -171,10 +190,21 @@ export type BarisMentah = {
         kunci: string[];
         pilihan: string[];
         tautanBahan?: string | null;
+        berulang?: boolean;
+        maksBaris?: number | null;
       }[];
     };
   }[];
 };
+
+/** Nomor dalam bentuk +62… untuk dibandingkan; yang tidak terbaca dibandingkan apa adanya. */
+function nomorSama(a: string | null | undefined, b: string | null | undefined): boolean {
+  const x = a ? bacaNomor(a) : null;
+  const y = b ? bacaNomor(b) : null;
+  const kx = x?.ok ? x.e164 : (a ?? '').trim();
+  const ky = y?.ok ? y.e164 : (b ?? '').trim();
+  return kx === ky;
+}
 
 export function susunBarisJawaban(b: BarisMentah, sekarang: Date): BarisJawaban {
   /**
@@ -218,7 +248,20 @@ export function susunBarisJawaban(b: BarisMentah, sekarang: Date): BarisJawaban 
       email: b.emailDiisi,
       jabatan: b.jabatanDiisi,
       posisi: b.posisiDiisi,
+      telepon: b.teleponDiisi ?? null,
     },
+    koreksiTelepon:
+      b.jenis === 'FORM' && b.teleponDiisi && !nomorSama(b.teleponDiisi, b.application?.phone ?? b.teleponTujuan)
+        ? {
+            nomor: b.teleponDiisi,
+            nomorLamaran: b.application?.phone ?? null,
+            nomorProfil:
+              b.application?.testSession?.candidate?.phone &&
+              !nomorSama(b.application.testSession.candidate.phone, b.teleponDiisi)
+                ? b.application.testSession.candidate.phone
+                : null,
+          }
+        : null,
     lowonganTerbaca: b.position
       ? { nama: b.position.name, jabatan: b.position.jabatan, posisi: b.position.posisi }
       : null,
@@ -251,6 +294,9 @@ export function susunBarisJawaban(b: BarisMentah, sekarang: Date): BarisJawaban 
         })),
       );
       const nomor = nomorPertanyaan(datar.map((x) => x.p));
+      const kelompok = kelompokBerulang(datar.map((x) => x.p));
+      const kelompokPer = new Map<string, string>();
+      for (const [judulId, k] of kelompok) for (const id of k.anggota) kelompokPer.set(id, judulId);
       return datar.map((x, i) => ({
         id: x.p.id,
         nomor: nomor[i],
@@ -263,6 +309,8 @@ export function susunBarisJawaban(b: BarisMentah, sekarang: Date): BarisJawaban 
         kunci: x.p.kunci,
         pilihan: x.p.pilihan,
         tautanBahan: x.p.tautanBahan ?? null,
+        berulang: kelompok.has(x.p.id),
+        kelompok: kelompokPer.get(x.p.id) ?? null,
         benar: nilai?.perSoal.get(x.p.id) ?? null,
         ujian: x.peran === 'UJIAN',
       }));
@@ -306,6 +354,40 @@ export function bacaNilaiJawaban(jawaban: unknown[], questionId: string): string
     if (typeof nilai === 'string') return nilai;
     if (Array.isArray(nilai)) return nilai.filter((x) => typeof x === 'string').join(', ');
     return '(tidak terbaca)';
+  }
+  return null;
+}
+
+/**
+ * Baris kelompok berulang (K-J) dari JSONB: tiap baris = peta id pertanyaan →
+ * nilai terbaca (sama dengan `bacaNilaiJawaban`). `null` = tidak ada entri.
+ * Bentuknya diperiksa, bukan dipercaya.
+ */
+export function bacaBarisKelompok(jawaban: unknown[], judulId: string): Map<string, string>[] | null {
+  for (const j of jawaban) {
+    if (typeof j !== 'object' || j === null) continue;
+    const e = j as { questionId?: unknown; baris?: unknown };
+    if (e.questionId !== judulId) continue;
+    if (!Array.isArray(e.baris)) return [];
+    return e.baris.map((b) => {
+      const peta = new Map<string, string>();
+      if (Array.isArray(b)) {
+        for (const x of b) {
+          if (typeof x !== 'object' || x === null) continue;
+          const s = x as { questionId?: unknown; nilai?: unknown };
+          if (typeof s.questionId !== 'string') continue;
+          peta.set(
+            s.questionId,
+            typeof s.nilai === 'string'
+              ? s.nilai
+              : Array.isArray(s.nilai)
+                ? s.nilai.filter((y) => typeof y === 'string').join(', ')
+                : '(tidak terbaca)',
+          );
+        }
+      }
+      return peta;
+    });
   }
   return null;
 }
@@ -358,6 +440,13 @@ export function ringkasJawaban(
   let tautanDilampirkan = 0;
   let wajibKosong = 0;
   for (const p of pertanyaan) {
+    // Kelompok berulang (K-J): dihitung dari barisnya, bukan entri datar.
+    if (p.berulang) {
+      const wajib = pertanyaan.some((q) => q.kelompok === p.id && q.wajib);
+      if (wajib && (bacaBarisKelompok(jawaban, p.id)?.length ?? 0) === 0) wajibKosong += 1;
+      continue;
+    }
+    if (p.kelompok) continue;
     if (p.bentuk === 'JUDUL_BAGIAN') continue;
     const nilai = bacaNilaiJawaban(jawaban, p.id);
     const kosong = nilai === null || nilai.trim() === '';

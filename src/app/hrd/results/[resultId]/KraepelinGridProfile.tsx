@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { TAFSIR_KRAEPELIN_BAWAAN, interpretasiKraepelin } from '@/lib/kraepelin-interpretasi';
+import { polaKraepelin } from '@/lib/kraepelin-pola';
 import type { IsiTafsirKraepelin } from '@/lib/tafsir';
 import { ROSE, ZINC } from '@/lib/warna';
 
@@ -87,7 +88,13 @@ export function KraepelinGridProfile({
   normaVersi,
   tanpaKotakPindah = false,
   tafsir = TAFSIR_KRAEPELIN_BAWAAN,
+  untukUser = false,
 }: {
+  /**
+   * Halaman user `/u` (M3b, K-A): "9 pola" tidak digambar — HRD saja. "4 hal
+   * yang dihindari" tampil di kedua tempat (K-B).
+   */
+  untukUser?: boolean;
   /** Versi tafsir hasil ini — 49 kombinasi dan catatannya. */
   tafsir?: IsiTafsirKraepelin;
   segmen: TitikSegmen[];
@@ -245,6 +252,57 @@ export function KraepelinGridProfile({
           </p>
         </div>
       ) : null}
+
+      {/* "Hal yang perlu dihindari saat membaca hasil" (bagian 5 dokumen HRD,
+          M3b — K-B): HRD DAN /u, sebagai catatan di bawah hasil. Kalimatnya
+          dari versi tafsir milik hasil ini, apa adanya. */}
+      {interpretasi && Array.isArray(tafsir.halDihindari) && tafsir.halDihindari.length > 0 && (
+        <div className="mt-3 rounded-lg border border-zinc-200 p-3">
+          <p className="text-label font-semibold uppercase tracking-label text-soil">
+            Hal yang perlu dihindari saat membaca hasil
+          </p>
+          <ul className="mt-1.5 list-disc space-y-1 pl-5 text-meta leading-relaxed text-zinc-700">
+            {tafsir.halDihindari.map((h, i) => (
+              <li key={i}>{h}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* "9 pola" ringkasan (bagian 4 dokumen HRD, M3b — K-A): HRD SAJA,
+          terlipat; pola kandidat ini ditandai lewat pencocok yang sama dengan
+          pemeriksa versi tafsir (`polaKraepelin`). */}
+      {!untukUser && interpretasi && Array.isArray(tafsir.ringkasanPola) && tafsir.ringkasanPola.length > 0 && (
+        <details className="mt-3">
+          <summary className="cursor-pointer text-meta text-tinta-redup">
+            Ringkasan {tafsir.ringkasanPola.length} pola Ketelitian × Kecepatan
+          </summary>
+          {tafsir.pengantarPola && (
+            <p className="mt-2 text-meta leading-relaxed text-zinc-700">{tafsir.pengantarPola}</p>
+          )}
+          <ul className="mt-2 space-y-1.5">
+            {tafsir.ringkasanPola.map((p, i) => {
+              const milikKandidat = i === polaKraepelin(skorKetelitian, skorKecepatan, tafsir.ringkasanPola);
+              return (
+                <li
+                  key={i}
+                  className={`rounded-lg border px-3 py-2 text-meta leading-relaxed ${
+                    milikKandidat ? 'border-zinc-400 bg-zinc-100 text-tinta' : 'border-zinc-200 text-zinc-700'
+                  }`}
+                >
+                  <span className="font-semibold">{p.kombinasi}</span> — {p.sebutan}
+                  {milikKandidat && (
+                    <span className="ml-2 rounded-full bg-zinc-700 px-2 py-0.5 text-label font-semibold text-white">
+                      pola kandidat ini
+                    </span>
+                  )}
+                  <span className="mt-0.5 block">{p.interpretasi}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      )}
 
       {/* Kolom-kolom antara pada lembar kerja HRD. Ditampilkan supaya hasil di
           layar bisa disandingkan baris demi baris dengan berkas Excel mereka —

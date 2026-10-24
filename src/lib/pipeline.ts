@@ -9,6 +9,7 @@ import {
 import { prisma } from './prisma';
 import { SessionActionError } from './sessions';
 import { denganRiwayat } from './riwayat-tahap';
+import { bersihkanKeluarSesi, catatKeluarSesi } from './jejak-keluar';
 import { awalHariWib } from './kalender';
 import type { KeadaanRiwayat } from './riwayat-aturan';
 
@@ -19,11 +20,25 @@ import type { KeadaanRiwayat } from './riwayat-aturan';
  */
 function tulisProgress<T>(
   sessionId: string,
-  catatan: { keadaan: KeadaanRiwayat; olehId: string; jadwalPada?: Date | null; statusSama: boolean },
+  catatan: {
+    keadaan: KeadaanRiwayat;
+    olehId: string;
+    jadwalPada?: Date | null;
+    statusSama: boolean;
+    /**
+     * G1 (24 Oktober 2026): `keluar` = jalan keluar (tidak lolos, mundur dari
+     * penawaran) — tahapnya dicatat dari tab SEBELUM aksi; selain itu tahap
+     * keluar yang mungkin tertinggal dibersihkan.
+     */
+    keluar: boolean;
+    alasan?: string | null;
+  },
   fn: (db: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T> {
   return denganRiwayat({ sessionId }, async (tx, riwayat) => {
     const hasil = await fn(tx);
+    if (catatan.keluar) await catatKeluarSesi(tx, riwayat.sebelum, catatan.alasan ?? null);
+    else await bersihkanKeluarSesi(tx, riwayat.sebelum);
     await riwayat.catat({
       keadaan: catatan.keadaan,
       olehId: catatan.olehId,
@@ -140,7 +155,13 @@ export async function setHasilInterview(args: {
         : 'diputuskan';
   return tulisProgress(
     sessionId,
-    { keadaan, olehId, statusSama: (sesi.progress?.interviewOutcome ?? null) === hasil },
+    {
+      keadaan,
+      olehId,
+      statusSama: (sesi.progress?.interviewOutcome ?? null) === hasil,
+      keluar: keadaan === 'tidak_lolos',
+      alasan,
+    },
     (db) =>
       db.hiringProgress.upsert({
         where: { testSessionId: sessionId },
@@ -239,7 +260,14 @@ export async function setPenawaran(args: {
             : 'penawaran_dijawab';
   return tulisProgress(
     sessionId,
-    { keadaan, olehId, statusSama: (p?.offerStatus ?? null) === status },
+    {
+      keadaan,
+      olehId,
+      statusSama: (p?.offerStatus ?? null) === status,
+      // Menolak penawaran = Mengundurkan diri; ditarik perusahaan = Tidak lolos.
+      keluar: status === OfferStatus.WITHDRAWN || status === OfferStatus.DECLINED,
+      alasan: catatan ?? null,
+    },
     (db) => db.hiringProgress.update({ where: { testSessionId: sessionId }, data: isi }),
   );
 }
@@ -301,7 +329,14 @@ export async function setOnboarding(args: {
         : null;
   return tulisProgress(
     sessionId,
-    { keadaan, olehId, jadwalPada, statusSama: (sesi.progress?.onboardingStatus ?? null) === status },
+    {
+      keadaan,
+      olehId,
+      jadwalPada,
+      statusSama: (sesi.progress?.onboardingStatus ?? null) === status,
+      keluar: keadaan === 'tidak_lolos',
+      alasan: catatan ?? null,
+    },
     (db) =>
       db.hiringProgress.update({
         where: { testSessionId: sessionId },

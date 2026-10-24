@@ -154,6 +154,7 @@ export function ProfilHasil({
         normaVersi={typeof summary.normaVersi === 'number' ? summary.normaVersi : null}
         tafsir={tes.tafsir?.kode === 'KRAEPELIN' ? tes.tafsir : undefined}
         tanpaKotakPindah={peringatanTampil}
+        untukUser={untukUser}
       />
     );
   }

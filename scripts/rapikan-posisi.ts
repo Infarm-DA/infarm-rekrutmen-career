@@ -19,6 +19,9 @@
  * tahu keduanya sama. Untuk itu ada tombol "Gabungkan" di halaman Lowongan.
  */
 
+// Pengaman produksi (putaran 8, 24 Oktober 2026): skrip ini MENULIS ke database.
+import { pastikanSasaran } from './_sasaran';
+pastikanSasaran({ menulis: process.argv.includes('--tulis') });
 import { PrismaClient } from '@prisma/client';
 import { rapikanNama, slugPosisi } from '../src/lib/posisi';
 

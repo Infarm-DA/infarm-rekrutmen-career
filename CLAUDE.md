@@ -252,6 +252,8 @@ npm run cek:masuk            # periksa aturan input lamaran: tahap masuk & sumbe
 npm run cek:profil           # periksa formulir data diri & tujuan kabar, TANPA database
 npm run cek:undangan         # periksa naskah undangan tes & penandanya, TANPA database
 npm run cek:hasil-user       # periksa aturan kirim hasil ke user, TANPA database
+npm run cek:durasi           # jam kerja, hari libur, selang & statistik waktu tahap (M2b), TANPA database
+npm run cek:pengaman-skrip   # setiap skrip yang menulis berpengaman; --periksa hanya yang mendukung — TANPA database
 npm run cek:surat            # periksa penyusun HTML surat, TANPA database
 npm run cek:simulasi         # periksa aturan soal di halaman simulasi, TANPA database
 npm run cek:video            # periksa aturan video instruksi (Supabase Storage), TANPA database
@@ -1581,8 +1583,8 @@ cara menyalinnya, dan keduanya berlaku lagi kalau HRD mengirim versi berikutnya:
 Versi baru juga membawa dua bagian yang belum ada sebelumnya — **ringkasan
 sembilan pola** (bagian 4) dan **empat hal yang perlu dihindari saat membaca
 hasil** (bagian 5). Keduanya tersimpan di berkas yang sama dan diekspor
-(`POLA_KRAEPELIN`, `HAL_DIHINDARI_KRAEPELIN`), tapi **belum ditampilkan di
-layar mana pun**. `cek:hasil` memakai yang pertama untuk memastikan bagian 3 dan
+(`POLA_KRAEPELIN`, `HAL_DIHINDARI_KRAEPELIN`), dan **sejak M3b (24 Oktober 2026) tampil di kartu hasil** — lihat "Sesi
+akhir" di ujung berkas. `cek:hasil` memakai yang pertama untuk memastikan bagian 3 dan
 bagian 4 dokumennya tidak saling membantah: judul setiap kombinasi harus berekor
 sebutan pola yang rentangnya memuat skor kombinasi itu.
 
@@ -3941,7 +3943,10 @@ Yang benar-benar berbeda cuma tiga, dan ketiganya di layar:
 | Kotak di Pemetaan | nomor 2 | nomor 3, terpisah |
 | Saat ditinjau HRD | bidang kiri | **bidang kanan sendiri** |
 
-`BENTUK_UJIAN` = `TEKS_PANJANG`, `TEKS_SINGKAT`, `TAUTAN`, `JUDUL_BAGIAN`.
+`BENTUK_UJIAN` = `TEKS_PANJANG`, `TEKS_SINGKAT`, `TAUTAN`, `JUDUL_BAGIAN`, dan
+— **sejak 24 Oktober 2026 (K-H)** — `PILIHAN_SATU`/`PILIHAN_BANYAK` **tanpa kunci
+dan tanpa skor**; kalimat di bawah tentang pilihan ganda berlaku untuk KUNCI
+dan ANGKA, bukan bentuknya.
 Dibatasi bukan karena bentuk lain tidak bisa digambar — semuanya bisa, ujian
 memakai penampil yang sama — melainkan karena artinya: ujian tulis menilai
 bagaimana orangnya menyusun jawabannya sendiri. Soal pilihan ganda pada lembar
@@ -5805,9 +5810,11 @@ Enam hal yang jangan diubah tanpa membaca ini:
 - **Pratinjau memakai penampil yang SAMA**: teks WA = `teksPertanyaanWa()` (judul bagian
   tetap `*tebal*` — mockup menulisnya polos, tidak diikuti); pratinjau kandidat =
   `IsiBagian` yang diekspor dari `FormScreeningKandidat.tsx` (halaman `/s/` memakainya juga).
-  Halaman kandidat tetap tanpa nomor soal.
-- **Tes teknis TETAP tanpa pilihan ganda** (`BENTUK_UJIAN` tidak berubah; mockup
-  mengusulkannya, keputusan 23 Okt 2026 menolak). `BENTUK_UTAMA` cuma urutan tampil di
+  Halaman kandidat tetap tanpa nomor soal — **kecuali prescreening & tes teknis sejak
+  24 Oktober 2026 (K-M)**.
+- ~~**Tes teknis TETAP tanpa pilihan ganda**~~ — **dibalik 24 Oktober 2026 (K-H)**: pilihan
+  ganda boleh, TANPA kunci dan TANPA skor (baris "Pilihan ganda benar X dari Y" tidak
+  digambar untuk UJIAN). `BENTUK_UTAMA` cuma urutan tampil di
   pemilih; bentuk lama dokumen tetap tampil di "Lainnya". Kunci prescreening yang sudah
   ada ikut tersalin. `sebutanBentuk()` = istilah mockup ("Isian singkat", "Tautan hasil
   kerja"); `LABEL_BENTUK` tetap untuk layar lain.
@@ -5815,7 +5822,8 @@ Enam hal yang jangan diubah tanpa membaca ini:
   di `/s/` (bukan `type="month"`). **Tautan bahan** hanya UJIAN, hanya http/https
   (`bacaTautan`), tampil "Buka bahan soal ↗" di `/s/` dan "Bahan soal ↗" di
   `IsiJawabanScreening`. **Petunjuk** hanya UJIAN, tampil sebelum soal.
-- **Ditunda:** kelompok berulang dan nomor WhatsApp terkunci (peta-dampak M1-a/M1-b).
+- ~~**Ditunda:** kelompok berulang dan nomor WhatsApp terkunci~~ — dibangun M1b (24 Oktober
+  2026), lihat "Sesi akhir".
 
 **Lowongan ditutup — SATU penyaring** `src/lib/lowongan-pilihan.ts` (murni):
 `lowonganDitutup()` (= `statusLowongan() === 'DITUTUP'`; "lewat tanggal tutup" tetap
@@ -5827,9 +5835,11 @@ Template pesan (`?ditutup=1`), saringan posisi Progress rekrutmen, `/s/`. **Daft
 lowongan lengkap TIDAK disaring** — lencana, nama posisi baris, dan paket per lamaran
 tetap membacanya; yang disaring hanya opsinya. `cek:lowongan` memindai setiap pemilih;
 pemilih BARU wajib memakai `opsiLowongan()` dan ditambahkan ke daftar pindainya.
-Halaman Kandidat (M2b) belum dibangun — tinggal memakai `opsiLowongan()`.
+Halaman Kandidat (M2b, 24 Oktober 2026) memakai `opsiLowongan()` di saringannya.
 
-Selisih dari mockup yang disengaja: tab Lowongan tetap kartu H2 (saklar + formulir samping),
+Sejak 24 Oktober 2026 (K-L) kartu lowongan RINGKAS, "Buka lowongan baru" berupa pop-up,
+dan saklar · Gabungkan · Hapus pindah ke halaman Rincian (`[id]/KelolaLowongan.tsx`).
+Selisih dari mockup yang disengaja (sebelum K-L): tab Lowongan tetap kartu H2 (saklar + formulir samping),
 hanya ditambah penyembunyian; "ditutup <tgl>" memakai tanggal tutup yang diisi (jam saklar
 dimatikan tidak tercatat); wizard "Langkah 2 dari 4" di pratinjau data diri tidak diikuti
 (halaman kandidat satu gulungan).
@@ -6182,9 +6192,8 @@ URUTANNYA sama di kode lama & baru, termasuk salinan beku `/u`).
 **Satu komponen per tes, di semua tempat**: kelima kartu di
 `src/app/hrd/results/[resultId]/` lewat `ProfilHasil` — dipakai jendela Tinjau
 hasil (tab Psikotes/Tes teknis, dan baca-saja di tab lain), halaman hasil
-`/hrd/results/[id]`, dan `/u` (`untukUser`). **Halaman cetak gabungan
-`/hrd/sessions/[id]/hasil` masih memakai ringkasannya sendiri** — pekerjaan
-terpisah "M3b" di `docs/peta-dampak.md`; jangan dianggap sudah ikut.
+`/hrd/results/[id]`, dan `/u` (`untukUser`). Halaman cetak gabungan
+`/hrd/sessions/[id]/hasil` **ikut memakai `ProfilHasil` sejak M3b (24 Oktober 2026)**.
 
 | Bagian | Yang berlaku sejak M3 |
 |---|---|
@@ -8395,3 +8404,84 @@ laporan audit.
 
 Tanggal judul bagian H2–H6 di berkas ini = tanggal commit (H2–H4 20 Oktober,
 H5–H6 21 Oktober 2026), bukan tanggal folder migrasinya.
+
+
+## Sesi akhir — 24 Oktober 2026 (branch `ui-akhir`)
+
+Keputusan K-A…K-M dan rincian serah terima: `docs/serah-terima-akhir.md`.
+Migrasi `20261104090000_formulir_berlangkah` (hanya menambah) — **`npm run
+db:deploy` DAN `npm run staging:migrasi` SEBELUM deploy**, bersama
+`20261103090000_dokumen_penyunting` yang juga belum terpasang di produksi.
+
+### Gerbang tahap G1–G5, I14, P15
+
+- **`src/lib/jejak-keluar.ts`** — keputusan atas SESI (DECIDE REJECTED/RESERVE,
+  CANCEL, `setHiringDecision()`) ikut mencatat `tahap_keluar`/`tahap_cadangan`
+  lamaran dari tab SEBELUM aksi (`riwayat.sebelum`). Hanya lamaran LINKED; yang
+  sudah TIDAK_LOLOS/MENGUNDURKAN_DIRI tidak disentuh. RESERVE **tidak** mengubah
+  status lamaran (lencana "dicadangkan di …" kini juga untuk yang bukan ON_HOLD).
+- **Route `screening/jawaban/[id]` menolak TIDAK_LOLOS (409)** — Tidak lolos
+  hanya lewat `JendelaTidakLolos`. Pemanggil POST di layar cuma `TinjauJawaban`,
+  dan tombolnya membuka jendela itu. Satu keputusan per tautan (`satuKeputusan`).
+- **`terbitkanTautan()` memeriksa TAB**: UJIAN hanya dari Tes teknis,
+  PRESCREENING hanya dari Lolos CV. `halanganLolosCv()` (`masuk-tahap.ts`)
+  menolak "Pakai lamaran ini" / Lolos CV dari tab yang sudah lewat.
+- **I14**: jawaban yang isinya sama dengan yang tersimpan dijawab `ok` TANPA
+  menulis — `answeredAt` tidak maju, lama pengerjaan v3 tidak bergeser.
+- **P15**: Rincian lowongan menegaskan sebelum menyimpan pemetaan yang
+  memindahkan kandidat Lolos CV tanpa jejak (`lolosCvTanpaJejak()`).
+
+### M1b — formulir data diri berlangkah, kelompok berulang, Nomor WhatsApp
+
+- **Berlangkah per judul bagian** (`langkahForm()`), **simpan sementara**
+  (`SIMPAN_SEMENTARA` → `isian_sementara`, `langkah_terakhir`) — kandidat yang
+  menutup halaman melanjutkan dari langkah terakhir. Dikosongkan saat dikirim.
+- **Kelompok berulang**: judul bagian bertanda `berulang` (+ `maks_baris`,
+  bawaan 5, batas 20) — jawaban jadi `baris` per kelompok, diperiksa
+  `periksaIsianKandidat()` yang sama. Hanya peran FORM.
+- **Nomor WhatsApp = isian baku ke-5 untuk FORM** (`isianBakuUntuk(peran)`),
+  terisi `nomorKandidat()`. Koreksi kandidat disimpan `telepon_diisi` dan
+  DITANDAI di Tinjau ("kandidat mengoreksi nomor"); **tidak** mengubah data
+  otomatis — "Pakai nomor ini…" membuka "Ubah data" berisi usulannya (K-K).
+  Nomor di profil psikotes yang berbeda hanya disebut di lencana.
+- Nomor soal di `/s/` untuk prescreening & tes teknis (K-M).
+
+### M3b — hasil Kraepelin & cetak gabungan
+
+- 9 pola (`src/lib/kraepelin-pola.ts`, rentang DIBACA dari teks pola, satu
+  pencocok untuk kartu, `periksaTafsir()`, dan `cek:hasil`) tampil **HRD saja**,
+  terlipat, pola kandidat ditandai (K-A). Rentangnya tidak bisa disunting;
+  sebutan, interpretasi, pengantar, dan 4 hal bisa (Tafsir Kraepelin).
+- **4 hal yang dihindari tampil di HRD DAN `/u`** (K-B). **Pengecualian yang
+  disengaja**: ia ikut tampil di tautan `/u` yang SUDAH terkirim (dibaca dari
+  tafsir saat tampil), karena seluruh tautan `/u` produksi saat ini kiriman uji.
+  Salinan beku `hasil_terkirim` TIDAK diubah.
+- Cetak gabungan `/hrd/sessions/[id]/hasil` = `ProfilHasil` per tes, kop berulang
+  (nama · lowongan · Rahasia), satu tes per halaman, semua lipatan terbuka
+  (`BukaSemuaLipatan`).
+
+### M2b — halaman Kandidat
+
+- **Jam kerja & libur = BERKAS** `prisma/data/kalender-kerja.json` (ditulis
+  tangan, bersumber SKB; K-C/K-D **belum dikonfirmasi HRD**), dibaca
+  `src/lib/kalender-kerja.ts` (murni). Tahun tanpa daftar libur disebut di layar.
+- **`src/lib/durasi-tahap.ts`** (murni, `cek:durasi`): 17 bagian, selang dari
+  `riwayat_tahap` (Cadangan dipotong, jadwal pakai yang terakhir), median/P90,
+  minimal 5 data. Waktu HRD dalam **hari kerja** (9 jam), waktu kandidat/jadwal
+  dalam jam/hari kalender. `riwayat:isi-awal` memakai definisi yang sama.
+- **`src/lib/data-uji.ts`** — satu pengenal data uji; `hrd@infarm.co.id` BUKAN
+  data uji (K-F). Data uji dibuang dari Waktu & Keluar, tetap ikut Perlu
+  tindakan/Posisi supaya sama dengan chip Progress rekrutmen.
+- "Keluar dari proses" menulis **"tahap tidak tercatat"** untuk lamaran lama
+  tanpa `tahap_keluar` (±1.930 dari 1.937 Tidak lolos di produksi) — itu benar,
+  bukan galat.
+
+### Pengaman skrip produksi (putaran 8)
+
+`tolakTulisProduksi()` kini: ke produksi wajib **mengetik ref proyek** di
+terminal, atau `--produksi=<ref>` tanpa terminal interaktif; `--periksa` hanya
+diterima skrip yang memang mendukungnya (`dukungPeriksa`, daftar
+`DUKUNG_PERIKSA` di `prisma/_sasaran-db.ts`) — dulu `--periksa` pada skrip
+lain diam-diam MENULIS. `set-password`, `posisi:rapikan`,
+`bekukan:hasil-terkirim`, `cfit:pindah-gambar` kini berpengaman.
+`npm run cek:pengaman-skrip` memindai setiap skrip yang menulis.

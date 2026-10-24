@@ -290,7 +290,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
           dipilih
             ? tolakTesMati(
                 dipilih.name,
-                dipilih.tesMati.map((kode) => ({ nama: kode, aktif: false })),
+                dipilih.tesMati.map((kode) => ({ nama: dipilih.namaTes[kode] ?? kode, aktif: false })),
               )
             : null,
         ]
@@ -684,7 +684,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
               {dipilih.tes.length > 0 ? (
                 <ul className="mt-1 list-disc pl-5 text-zinc-600">
                   {dipilih.tes.map((t) => (
-                    <li key={t}>{t}</li>
+                    <li key={t}>{dipilih.namaTes[t] ?? t}</li>
                   ))}
                 </ul>
               ) : (
@@ -695,7 +695,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
               )}
               {dipilih.tesMati.length > 0 && (
                 <p className="mt-1 text-rose-800">
-                  Sedang dimatikan: {dipilih.tesMati.join(', ')} — link tidak bisa terbit sampai tesnya
+                  Sedang dimatikan: {dipilih.tesMati.map((k) => dipilih.namaTes[k] ?? k).join(', ')} — link tidak bisa terbit sampai tesnya
                   dinyalakan atau dikeluarkan dari paket lowongan.
                 </p>
               )}
@@ -989,7 +989,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
             <>
               Lamarannya dicatat, ditandai lolos CV, lalu link tesnya diterbitkan dan undangannya
               dikirim — <strong>tiga langkah sekaligus</strong>. Link berlaku {hari} hari.
-              {dipilih && <> Paket tes: {dipilih.tes.join(', ') || '—'}.</>}
+              {dipilih && <> Paket tes: {dipilih.tes.map((k) => dipilih.namaTes[k] ?? k).join(', ') || '—'}.</>}
             </>
           }
           onBatal={() => setTanyaKirim(null)}

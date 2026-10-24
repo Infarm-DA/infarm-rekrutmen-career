@@ -1,286 +1,303 @@
+import Link from 'next/link';
 import { AttemptStatus, ResultStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { requireHrd } from '@/lib/guards';
-import { tahapLamaran, tahapRekrutmen, type TabLamaran } from '@/lib/tahap';
+import { tahapRekrutmen, type TabLamaran } from '@/lib/tahap';
 import { tabLamaranLabel } from '@/lib/labels';
-import { untukTab } from '@/lib/hitung-tab';
-import { ringkasSemuaLowongan } from '@/lib/screening-paket';
-import { Corong } from './_ui/Corong';
+import { opsiLowongan } from '@/lib/lowongan-pilihan';
+import { statusLowongan } from '@/lib/lowongan';
+import { daftarDepartemen } from '@/lib/departemen-store';
+import { bacaRingkasanKandidat, riwayatLamaran, type Periode } from '@/lib/ringkasan-kandidat';
+import { selangLamaran, tulisDurasi } from '@/lib/durasi-tahap';
 import KandidatTable, { type BarisKandidat } from './KandidatTable';
-import { PageHeader, StatTile } from './_ui/StatTile';
-import { IconAkun, IconKandidat, IconKeluar, IconPeringatan, IconPeriksa } from './_ui/Icons';
+import { PageHeader } from './_ui/StatTile';
+import { KELAS_KARTU } from './_ui/Kartu';
+import { SaringKandidat } from './_kandidat/SaringKandidat';
+import { WaktuTahap } from './_kandidat/WaktuTahap';
 
 export const dynamic = 'force-dynamic';
 
 const BATAS_DAFTAR = 100;
 
-export default async function HrdDashboardPage() {
+/**
+ * Halaman Kandidat (M2b, 24 Oktober 2026 — mockup `Kandidat-Ringkasan`).
+ *
+ * Saringan → Perlu tindakan → Posisi kandidat sekarang → Keluar dari proses →
+ * Waktu per tahap → daftar kandidat dengan "Perjalanan kandidat". Kartu total
+ * sepanjang waktu dibuang. Angka "Perlu tindakan" & "Posisi" = fungsi hitung
+ * tab & chip Progress rekrutmen (lihat `ringkasan-kandidat.ts`), dan tiap
+ * kotak menaut ke tab + chip itu.
+ *
+ * Halaman ini tetap HANYA MEMANTAU — tidak ada tombol yang mengubah keadaan.
+ */
+export default async function HrdDashboardPage({
+  searchParams,
+}: {
+  searchParams?: { periode?: string; posisi?: string; departemen?: string };
+}) {
   await requireHrd();
+  const sekarang = new Date();
+  const periode: Periode = searchParams?.periode === '30' || searchParams?.periode === 'TAHUN' ? searchParams.periode : '90';
 
-  /**
-   * `totalSesi` dihitung dari SELURUH data, bukan dari 100 sesi yang dimuat —
-   * kalau tidak, keterangan "menampilkan N dari M" di bawah daftar berhenti
-   * benar begitu sesi melewati seratus.
-   */
-  const [totalSesi, sessions, lamaran] =
-    await Promise.all([
-    /**
-     * SIMULASI HRD DISARING, di daftar maupun di angkanya (7 September 2026).
-     *
-     * Sesi latihan dari halaman "Simulasi psikotes" adalah sesi sungguhan —
-     * itulah yang membuatnya berguna. Tapi ia bukan calon karyawan, dan
-     * membiarkannya ikut terhitung membuat "N kandidat" salah tanpa satu pun
-     * error. Angka itu dibaca orang untuk mengambil keputusan.
-     *
-     * Disaring di KEDUANYA, bukan cuma di daftarnya: kalau cuma daftarnya,
-     * keterangan "menampilkan N dari M" menyebut M yang tidak akan pernah bisa
-     * ditemukan orang di layar mana pun.
-     */
+  const [semuaLowongan, departemen] = await Promise.all([
+    prisma.position.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true, isActive: true, openAt: true, closeAt: true } }),
+    daftarDepartemen(),
+  ]);
+  const positionId = semuaLowongan.some((l) => l.id === searchParams?.posisi) ? (searchParams?.posisi ?? null) : null;
+  const departemenId = !positionId && departemen.some((d) => d.id === searchParams?.departemen) ? (searchParams?.departemen ?? null) : null;
+
+  const [ringkasan, totalSesi, sessions] = await Promise.all([
+    bacaRingkasanKandidat({ periode, positionId, departemenId }, sekarang),
     prisma.testSession.count({ where: { simulasi: false } }),
+    /** Simulasi HRD disaring di daftar maupun angkanya (7 September 2026). */
     prisma.testSession.findMany({
-      where: { simulasi: false },
+      where: {
+        simulasi: false,
+        ...(positionId ? { positionId } : departemenId ? { position: { departemenId } } : {}),
+      },
       orderBy: { createdAt: 'desc' },
       take: BATAS_DAFTAR,
       include: {
         candidate: true,
         position: { select: { name: true } },
-        progress: {
-          select: {
-            interviewOutcome: true,
-            offerStatus: true,
-            onboardingStatus: true,
-          },
-        },
+        applications: { select: { id: true }, take: 1 },
+        progress: { select: { interviewOutcome: true, offerStatus: true, onboardingStatus: true } },
         attempts: {
           orderBy: { sequence: 'asc' },
           include: {
             testDefinition: { select: { code: true, name: true } },
-            // `id` ikut dibaca supaya bidang rincian bisa menautkan langsung ke
-            // lembar hasilnya. Tanpa itu, satu-satunya jalan ke sana adalah
-            // membuka halaman sesi lebih dulu — dan itu satu ketukan tambahan
-            // untuk tiap tes, tiap orang.
             result: { select: { id: true, status: true } },
-          },
-        },
-      },
-    }),
-
-    /**
-     * Bahan menghitung corong — kolomnya seminim mungkin.
-     *
-     * Yang dibaca hanya yang dibutuhkan `tahapLamaran()`, bukan seluruh isi
-     * lamaran: halaman ini cuma menghitung, tidak menampilkan satu barisnya
-     * pun. Membaca lampiran dan isi email untuk itu berarti menarik berkas
-     * ratusan pelamar demi delapan angka.
-     */
-    prisma.application.findMany({
-      select: {
-        status: true,
-        tahapCadangan: true,
-        positionId: true,
-        // Bentuk yang sama dengan `bacaCorongRingkas()` (20 Oktober 2026):
-        // terbaru dulu, beberapa sekaligus supaya ketiga jenis tautan terbaca.
-        // Dulu cuma satu tautan terbaru tanpa jenisnya — angka di sini lalu
-        // berselisih dengan halaman Progress begitu ada tautan ujian.
-        screenings: {
-          orderBy: { createdAt: 'desc' },
-          take: 8,
-          select: { jenis: true, status: true, expiresAt: true, hasilTinjauan: true },
-        },
-        testSession: {
-          select: {
-            status: true,
-            expiresAt: true,
-            hiringDecision: true,
-            interviewAt: true,
-            interviewMinutes: true,
-            ujianSaatLolos: true,
-            linkBaruSejak: true,
-            attempts: { select: { status: true } },
-            progress: {
-              select: { interviewOutcome: true, offerStatus: true, onboardingStatus: true },
-            },
           },
         },
       },
     }),
   ]);
 
-  /**
-   * Jumlah orang per tahap.
-   *
-   * Dihitung dengan `tahapLamaran()` yang SAMA dengan halaman Progress
-   * rekrutmen — bukan dengan kueri hitung per status. Dua aturan untuk satu
-   * pertanyaan pasti menyimpang suatu hari, dan yang terjadi bukan error:
-   * cuma dua halaman yang menyebut angka berbeda untuk hal yang sama, lalu
-   * tidak ada yang tahu mana yang benar.
-   */
-  const sekarang = new Date();
-  const jumlahTab = {} as Record<TabLamaran, number>;
-  for (const k of Object.keys(tabLamaranLabel) as TabLamaran[]) jumlahTab[k] = 0;
+  // "Perjalanan kandidat" — riwayat lamaran tiap sesi di daftar, aturan selang
+  // yang SAMA dengan "Waktu per tahap" (`selangLamaran`).
+  const riwayat = await riwayatLamaran(sessions.flatMap((s) => s.applications.map((a) => a.id)));
+  const jam = (d: Date) =>
+    d.toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
 
-  // Pemetaan lowongan — tahap yang tidak dipakai lowongan dilewati otomatis
-  // (20 Oktober 2026), jadi tanpa ini angka di sini berselisih dengan halaman
-  // Progress rekrutmen.
-  const paketPer = new Map((await ringkasSemuaLowongan()).map((l) => [l.id, l.memakai]));
+  const baris: BarisKandidat[] = sessions.map((s) => {
+    const lamaranId = s.applications[0]?.id ?? null;
+    const h = lamaranId ? selangLamaran(riwayat.get(lamaranId) ?? [], sekarang) : null;
+    const perjalanan = h
+      ? [
+          ...h.selang.map((x) => ({
+            pada: x.awal.toISOString(),
+            teks: `${tabLamaranLabel[x.tahap].text} · ${x.label}: ${jam(x.awal)} → ${jam(x.akhir)}`,
+            durasi: tulisDurasi(x.jam, x.pihak),
+          })),
+          ...h.berjalan.map((x) => ({
+            pada: x.awal.toISOString(),
+            teks: `${tabLamaranLabel[x.tahap].text} · ${x.label}: sejak ${jam(x.awal)} · belum selesai`,
+            durasi: tulisDurasi((sekarang.getTime() - x.awal.getTime()) / 3_600_000, 'KANDIDAT'),
+          })),
+        ].sort((a, b) => a.pada.localeCompare(b.pada))
+      : [];
+    return {
+      id: s.id,
+      nama: s.candidate?.fullName ?? null,
+      email: s.candidate?.email ?? s.invitedEmail ?? null,
+      telepon: s.candidate?.phone ?? null,
+      posisi: s.position?.name ?? s.candidate?.positionApplied ?? null,
+      status: s.status,
+      hiringDecision: s.hiringDecision,
+      tahap: tahapRekrutmen(s),
+      perluReview: s.attempts.some((a) => a.result?.status === ResultStatus.CALCULATED),
+      skorBermasalah: s.attempts.some(
+        (a) => a.result?.status === ResultStatus.PENDING_CALCULATION || a.result?.status === ResultStatus.CALCULATION_FAILED,
+      ),
+      selesai: s.attempts.filter((a) => a.status !== AttemptStatus.NOT_STARTED && a.status !== AttemptStatus.IN_PROGRESS).length,
+      total: s.attempts.length,
+      kode: s.attempts.map((a) => a.testDefinition.code),
+      terakhirAktif: s.lastAccessAt?.toISOString() ?? null,
+      dibuat: s.createdAt.toISOString(),
+      mulai: s.startedAt?.toISOString() ?? null,
+      tes: s.attempts.map((a) => ({
+        kode: a.testDefinition.code,
+        nama: a.testDefinition.name,
+        status: a.status,
+        dikirimPada: a.submittedAt?.toISOString() ?? null,
+        hasilId: a.result?.id ?? null,
+        hasilStatus: a.result?.status ?? null,
+      })),
+      perjalanan,
+    };
+  });
 
-  for (const a of lamaran) {
-    // `untukTab()` yang sama dengan halaman Progress rekrutmen.
-    const tab = tahapLamaran(untukTab(a, paketPer), sekarang);
-    jumlahTab[tab] += 1;
-  }
-
-  /**
-   * Kelima angka ringkasan, mengikuti `ui-reference`.
-   *
-   * Semuanya diturunkan dari `jumlahTab` — bukan dari kueri hitung tersendiri.
-   * Kalau dihitung terpisah, "Total pelamar" bisa tidak sama dengan jumlah
-   * seluruh kotak corong tepat di bawahnya, dan tidak ada yang bisa menerangkan
-   * selisihnya.
-   *
-   * **Aktif = total dikurangi yang sudah keluar**, bukan daftar tahap yang
-   * ditulis sendiri. Kalau ditulis sendiri, tiap tahap baru harus diingat untuk
-   * ditambahkan ke sana — dan yang lupa ditambahkan tidak memunculkan error,
-   * cuma angka yang diam-diam kurang.
-   */
-  const hired = jumlahTab.BERGABUNG;
-  const gagal = jumlahTab.TIDAK_LOLOS;
-  const mundur = jumlahTab.MENGUNDURKAN_DIRI;
-  const totalPelamar = lamaran.length;
-  const aktif = totalPelamar - hired - gagal - mundur;
-
-  // Baris disiapkan di server: penyaringan di browser cukup membaca nilai jadi,
-  // tidak perlu menelusuri ulang attempt tiap kali huruf pencarian diketik.
-  const baris: BarisKandidat[] = sessions.map((s) => ({
-    id: s.id,
-    nama: s.candidate?.fullName ?? null,
-    email: s.candidate?.email ?? s.invitedEmail ?? null,
-    telepon: s.candidate?.phone ?? null,
-    // Lowongan baku didahulukan atas ketikan kandidat: yang pertama itulah yang
-    // dipakai menghitung, jadi kalau keduanya berbeda, yang terlihat di daftar
-    // harus yang dipakai menghitung.
-    posisi: s.position?.name ?? s.candidate?.positionApplied ?? null,
-    status: s.status,
-    hiringDecision: s.hiringDecision,
-    tahap: tahapRekrutmen(s),
-    perluReview: s.attempts.some((a) => a.result?.status === ResultStatus.CALCULATED),
-    // Skor dihitung otomatis saat submit, jadi dua status ini berarti ada yang
-    // tidak beres — bukan sekadar antrean yang belum digarap.
-    skorBermasalah: s.attempts.some(
-      (a) =>
-        a.result?.status === ResultStatus.PENDING_CALCULATION ||
-        a.result?.status === ResultStatus.CALCULATION_FAILED,
-    ),
-    selesai: s.attempts.filter(
-      (a) => a.status !== AttemptStatus.NOT_STARTED && a.status !== AttemptStatus.IN_PROGRESS,
-    ).length,
-    total: s.attempts.length,
-    kode: s.attempts.map((a) => a.testDefinition.code),
-    terakhirAktif: s.lastAccessAt?.toISOString() ?? null,
-
-    // --- Bahan bidang rincian ---
-    dibuat: s.createdAt.toISOString(),
-    mulai: s.startedAt?.toISOString() ?? null,
-    /**
-     * Tes yang benar-benar ada di sesi ini, urut.
-     *
-     * Diambil apa adanya, tidak dilengkapi daftar tes baku: paket tes berbeda
-     * per lowongan, dan menampilkan tes yang tidak pernah diberikan kepada
-     * orangnya membuat sesi yang utuh terbaca seolah ada yang belum dikerjakan.
-     */
-    tes: s.attempts.map((a) => ({
-      kode: a.testDefinition.code,
-      nama: a.testDefinition.name,
-      status: a.status,
-      dikirimPada: a.submittedAt?.toISOString() ?? null,
-      hasilId: a.result?.id ?? null,
-      hasilStatus: a.result?.status ?? null,
+  const q = (tab: TabLamaran, keadaan?: string) => {
+    const p = new URLSearchParams();
+    if (tab !== 'BELUM_SCREENING') p.set('tab', tab);
+    if (keadaan) p.set('keadaan', keadaan);
+    if (positionId) p.set('posisi', positionId);
+    const s = p.toString();
+    return `/hrd/lamaran${s ? `?${s}` : ''}`;
+  };
+  const t = ringkasan.perluTindakan;
+  const kalender = (jamX: number | null) => (jamX === null ? '—' : tulisDurasi(jamX, 'KANDIDAT'));
+  const opsi = opsiLowongan(
+    semuaLowongan.map((l) => ({
+      id: l.id,
+      nama: l.name,
+      status: statusLowongan({ aktif: l.isActive, openAt: l.openAt, closeAt: l.closeAt }, sekarang),
     })),
-  }));
+    [positionId],
+  );
 
   return (
     <div>
-      {/**
-       * "Buat link kandidat" DIMATIKAN (29 Agustus 2026, keputusan HRD).
-       *
-       * Panelnya menerbitkan link tes langsung tanpa lewat lamaran — orang yang
-       * dibuatkan begitu tidak muncul di halaman Progress rekrutmen sama sekali,
-       * karena halaman itu berangkat dari lamaran. Hasilnya: dua daftar kandidat
-       * yang tidak pernah sepakat jumlahnya.
-       *
-       * Halaman ini sekarang **hanya memantau**. Link tes diterbitkan dari satu
-       * tempat saja: tombol "Kirim link tes" di tab Lolos CV pada Progress
-       * rekrutmen, yang membaca paket tes dari lowongan orangnya.
-       *
-       * `CreateLinkPanel.tsx` sengaja TIDAK dihapus — HRD menyebutnya "dimatikan
-       * dulu", dan rencananya ia dipakai lagi untuk **PHL**, bukan kandidat.
-       * Kalau nanti dihidupkan, sebutannya ikut berganti: yang dibuatkan link di
-       * sana bukan pelamar yang sedang diseleksi.
-       */}
       <PageHeader
         judul="Kandidat"
-        keterangan="Memantau sesi test yang sedang berjalan beserta hasilnya. Link tes dibuat dari halaman Progress rekrutmen."
+        keterangan="Pantauan seluruh proses: yang perlu ditindaklanjuti, posisi kandidat sekarang, dan berapa lama tiap tahap berjalan."
       />
+      <SaringKandidat lowongan={opsi.map((o) => ({ id: o.id, nama: o.nama }))} departemen={departemen.map((d) => ({ id: d.id, nama: d.nama }))} />
+      {departemenId && (
+        <p className="mt-2 text-meta text-tinta-redup">
+          Saringan departemen tidak terbawa ke Progress rekrutmen — kotak di bawah membuka tab tanpa saringan.
+        </p>
+      )}
 
-      {/**
-       * Lima kotak ringkasan, mengikuti `ui-reference`.
-       *
-       * Menggantikan empat kotak lama (Total kandidat · Sedang mengerjakan ·
-       * Perlu review · Skor belum jadi). Keempatnya menjawab pertanyaan yang
-       * berbeda — **kesehatan sesi tes** — dan itu pertanyaan yang tidak dibaca
-       * di halaman pantau: yang perlu diketahui di sini berapa orang ada di
-       * corong dan berapa yang sudah keluar.
-       *
-       * **Warnanya tidak ikut mockup.** Di sana "Gagal / gugur" merah dan
-       * "Mundur" abu sekadar sebagai hiasan; di aplikasi ini warna kotak hanya
-       * boleh dipakai kalau angkanya memang bermakna keadaan (lihat catatan di
-       * `StatTile.tsx`). Kandidat yang tidak lolos bukan kerusakan — itu hasil
-       * yang wajar, dan mewarnainya merah membuat merah berhenti berarti
-       * "ada yang perlu diperiksa".
-       */}
-      <section className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        <StatTile
-          label="Total pelamar"
-          nilai={totalPelamar}
-          keterangan="semua yang tercatat, apa pun tahapnya"
-          icon={<IconKandidat />}
-        />
-        <StatTile
-          label="Aktif di pipeline"
-          nilai={aktif}
-          keterangan="masih berjalan"
-          icon={<IconPeriksa />}
-          nada={aktif > 0 ? 'baik' : 'netral'}
-        />
-        <StatTile
-          label="Kandidat hired"
-          nilai={hired}
-          keterangan="sudah masuk kerja"
-          icon={<IconAkun />}
-          nada={hired > 0 ? 'baik' : 'netral'}
-        />
-        <StatTile
-          label="Gagal / gugur"
-          nilai={gagal}
-          keterangan="tidak dilanjutkan"
-          icon={<IconPeringatan />}
-        />
-        <StatTile
-          label="Mundur"
-          nilai={mundur}
-          // Sengaja dipisah dari "gagal": yang menolak penawaran adalah orang
-          // yang KITA inginkan dan DIA yang tidak mau. Begitu dicampur, angka
-          // yang paling perlu dibaca HRD tidak bisa dihitung lagi.
-          keterangan="menolak penawaran"
-          icon={<IconKeluar />}
-        />
+      {/* ---------------- Perlu tindakan ---------------- */}
+      <section className="mt-5">
+        <h2 className="m-0 text-label font-semibold uppercase tracking-label text-soil">Perlu tindakan</h2>
+        <p className="mt-1 text-meta text-tinta-redup">
+          Setiap kotak membuka tab Progress rekrutmen dengan saringan yang sama. Angkanya sama dengan chip di sana.
+        </p>
+        <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
+          <KotakTindakan href={q('BELUM_SCREENING')} judul="Inbox belum disaring" angka={t.inbox.jumlah}
+            sub={`tertua ${kalender(t.inbox.tertuaJam)}`} amber={t.inbox.lewat} amberTeks="lebih dari 3 hari kerja" />
+          <KotakTindakan href={q('LOLOS_CV', 'MENUNGGU_WA')} judul="Prescreening menunggu jawaban WA" angka={t.wa.jumlah}
+            amber={t.wa.lewat} amberTeks="diam lebih dari 3 hari kerja" />
+          <KotakTindakan href={q('PSIKOTES', 'SIAP_DITINJAU')} judul="Psikotes perlu ditinjau" angka={t.psikotes.jumlah}
+            amber={t.psikotes.lewat} amberTeks="menunggu lebih dari 2 hari kerja"
+            sub={t.psikotes.belumMulaiLewat > 0 ? `${t.psikotes.belumMulaiLewat} belum mulai lebih dari 2 hari kerja` : undefined} />
+          <KotakTindakan href={q('HASIL_INTERVIEW')} judul="Hasil interview menunggu keputusan" angka={t.hasilInterview.jumlah}
+            amber={t.hasilInterview.lewat} amberTeks="lebih dari 2 hari kerja" />
+          <KotakTindakan href="/hrd/surat" judul="Surat belum terkirim" angka={t.surat} sub="email gagal berangkat" />
+          <KotakTindakan href="/hrd/pengaturan-lowongan?tab=lowongan" judul="Pengaturan belum lengkap" angka={t.pengaturan}
+            sub="lowongan tanpa template prescreening" />
+        </div>
       </section>
 
-      <div className="mt-5">
-        <Corong jumlah={jumlahTab} />
-      </div>
+      {/* ---------------- Posisi kandidat sekarang ---------------- */}
+      <section className={`${KELAS_KARTU} mt-5 p-5`}>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="m-0 text-label font-semibold uppercase tracking-label text-soil">Posisi kandidat sekarang</h2>
+          <span className="text-meta text-tinta-redup">
+            <span className="tabular-nums">{ringkasan.berjalan}</span> berjalan · angka = tab Progress rekrutmen
+          </span>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
+          {ringkasan.posisi.map((p) => (
+            <Link key={p.tab} href={q(p.tab)} className="rounded-lg border border-zinc-200 p-3 hover:bg-zinc-50">
+              <span className="block text-meta text-tinta-redup">{tabLamaranLabel[p.tab].text}</span>
+              <span className="block text-judul-modal font-bold tabular-nums text-tinta">{p.jumlah}</span>
+              <span className="block text-meta text-tinta-redup">
+                {p.tab === 'BERGABUNG' ? 'sepanjang waktu' : p.tertuaJam === null ? '—' : `tertua ${kalender(p.tertuaJam)}`}
+              </span>
+            </Link>
+          ))}
+        </div>
+        <p className="mt-2 text-meta text-tinta-redup">Baris bawah tiap kotak: kandidat yang paling lama menunggu di tahap itu sekarang.</p>
+      </section>
+
+      {/* ---------------- Keluar dari proses ---------------- */}
+      <section className={`${KELAS_KARTU} mt-5 p-5`}>
+        <h2 className="m-0 text-label font-semibold uppercase tracking-label text-soil">Keluar dari proses</h2>
+        <div className="mt-3 grid gap-4 md:grid-cols-3">
+          {ringkasan.keluar.map((k) => {
+            const maks = Math.max(1, ...k.perTahap.map((x) => x.jumlah));
+            return (
+              <div key={k.kelompok}>
+                <p className="text-isi font-semibold text-tinta">
+                  {tabLamaranLabel[k.kelompok].text} <span className="tabular-nums text-tinta-redup">{k.total}</span>
+                </p>
+                <ul className="mt-1.5 space-y-1">
+                  {k.perTahap.length === 0 && <li className="text-meta text-tinta-redup">—</li>}
+                  {k.perTahap.map((x) => (
+                    <li key={x.tahap ?? 'kosong'} className="text-meta">
+                      <div className="flex justify-between gap-2">
+                        <span className={x.tahap ? 'text-tinta' : 'text-tinta-redup'}>
+                          {x.tahap ? tabLamaranLabel[x.tahap].text : 'tahap tidak tercatat'}
+                        </span>
+                        <span className="tabular-nums">{x.jumlah}</span>
+                      </div>
+                      <div className="mt-0.5 h-1.5 rounded-full bg-zinc-100" aria-hidden>
+                        <div className="h-full rounded-full bg-zinc-400" style={{ width: `${(x.jumlah / maks) * 100}%` }} />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
+        <p className="mt-3 text-meta text-tinta-redup">
+          Penolakan sebelum 20 Oktober 2026 tidak mencatat tahapnya dan dihitung sebagai “tahap tidak tercatat”.
+          {ringkasan.dataUjiDisaring > 0 && ` Data uji/percobaan tidak ikut dihitung (${ringkasan.dataUjiDisaring}).`}
+        </p>
+      </section>
+
+      <WaktuTahap
+        waktu={ringkasan.waktu}
+        kaki={
+          <>
+        <p>
+          Lamaran masuk → bergabung:{' '}
+          {ringkasan.masukSampaiBergabung.n === 0
+            ? 'belum ada yang bergabung dalam periode ini'
+            : ringkasan.masukSampaiBergabung.median === null
+              ? `data belum cukup (n ${ringkasan.masukSampaiBergabung.n})`
+              : `median ${tulisDurasi(ringkasan.masukSampaiBergabung.median, 'KANDIDAT')} (n ${ringkasan.masukSampaiBergabung.n})`}
+        </p>
+        {positionId && (
+          <p>
+            Lowongan dibuka → bergabung pertama:{' '}
+            {ringkasan.dibukaSampaiBergabungPertama === null ? '—' : tulisDurasi(ringkasan.dibukaSampaiBergabungPertama, 'KANDIDAT')}
+          </p>
+        )}
+        <p>
+          Pencatatan jam tiap aksi mulai 23 Okt 2026 22.19 WIB; sebelum itu dari perkiraan data lama.
+          {ringkasan.tahunTanpaLibur.length > 0 && ` Hari libur ${ringkasan.tahunTanpaLibur.join(', ')} belum dicatat — dihitung akhir pekan saja.`}
+          {ringkasan.emailTerusanHrd > 0 &&
+            ` ${ringkasan.emailTerusanHrd} lamaran beralamat hrd@infarm.co.id (kemungkinan CV terusan) — betulkan email kandidatnya lewat Ubah data.`}
+        </p>
+          </>
+        }
+      />
 
       <KandidatTable baris={baris} totalSesi={totalSesi} batasDaftar={BATAS_DAFTAR} />
     </div>
+  );
+}
+
+function KotakTindakan({
+  href,
+  judul,
+  angka,
+  sub,
+  amber = 0,
+  amberTeks,
+}: {
+  href: string;
+  judul: string;
+  angka: number;
+  sub?: string;
+  amber?: number;
+  amberTeks?: string;
+}) {
+  return (
+    <Link href={href} className={`${KELAS_KARTU} block p-4 hover:bg-zinc-50`}>
+      <span className="block text-meta text-tinta-redup">{judul}</span>
+      <span className="block text-judul font-bold tabular-nums text-tinta">{angka}</span>
+      {amber > 0 && amberTeks && (
+        <span className="mt-0.5 block text-meta font-semibold text-amber-800">
+          {amber} {amberTeks}
+        </span>
+      )}
+      {sub && <span className="mt-0.5 block text-meta text-tinta-redup">{sub}</span>}
+    </Link>
   );
 }

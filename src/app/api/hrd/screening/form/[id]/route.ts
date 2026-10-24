@@ -28,6 +28,9 @@ const pertanyaan = z.object({
   wajib: z.boolean(),
   // Tautan bahan soal tes teknis (M1). Tidak disebut = tidak ada.
   tautanBahan: z.string().max(500).nullish(),
+  // Kelompok berulang (M1b, K-J) — batasnya diperiksa periksaFormTerbit().
+  berulang: z.boolean().optional(),
+  maksBaris: z.number().int().min(0).max(999).nullish(),
 });
 
 const schema = z.discriminatedUnion('action', [
@@ -76,6 +79,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             kunci: p.kunci,
             wajib: p.wajib,
             tautanBahan: p.tautanBahan ?? null,
+            berulang: p.berulang ?? false,
+            maksBaris: p.maksBaris ?? null,
           })),
           ...(body.petunjuk !== undefined ? { petunjuk: body.petunjuk } : {}),
         }, user.id);

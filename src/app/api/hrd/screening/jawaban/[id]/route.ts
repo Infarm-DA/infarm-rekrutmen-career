@@ -19,6 +19,14 @@ export const dynamic = 'force-dynamic';
  *    siapa pun.
  *  - **Tidak mengirim surat.** Sama seperti penandaan tahap lain di
  *    `pipeline.ts` — ini pencatatan atas keputusan, bukan pemberitahuan.
+ *
+ * **Sejak G2 (24 Oktober 2026) TIDAK menerima "Tidak lolos"** dan tidak
+ * menimpa keputusan yang sudah ada. Tidak lolos selalu lewat jendela Tidak
+ * lolos di Progress rekrutmen (route lamaran: alasan wajib, kabar, tahap
+ * keluar, riwayat `tidak_lolos`); route ini dulu mencatatnya tanpa satu pun
+ * dari itu. "Cadangan" di sini hanya untuk jawaban prescreening/form — tes
+ * teknis memakai Cadangan umum dari menu ⋯. Mengubah keputusan = batalkan
+ * dulu (Batalkan cadangan / Buka lagi).
  */
 const schema = z.object({
   hasil: z.enum([
@@ -62,12 +70,20 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
 
+  if (parsed.data.hasil === HasilTinjauanScreening.TIDAK_LOLOS) {
+    return NextResponse.json(
+      { message: 'Tidak lolos dicatat lewat jendela Tidak lolos (menu ⋯ pada baris kandidat), bukan dari sini.' },
+      { status: 409 },
+    );
+  }
+
   try {
     const out = await tinjauJawaban({
       id: params.id,
       hasil: parsed.data.hasil,
       catatan: parsed.data.catatan ?? null,
       olehId: user.id,
+      satuKeputusan: true,
     });
     return NextResponse.json({ ok: true, hasil: out.hasilTinjauan });
   } catch (error) {

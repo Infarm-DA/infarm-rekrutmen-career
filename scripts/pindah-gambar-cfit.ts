@@ -17,6 +17,9 @@
  * publik. Kunci tidak pernah dicetak.
  */
 
+// Pengaman produksi (putaran 8, 24 Oktober 2026): skrip ini MENULIS ke database.
+import { pastikanSasaran } from './_sasaran';
+pastikanSasaran({ menulis: process.argv.includes('--tulis') });
 import { randomUUID } from 'node:crypto';
 import { loadEnvConfig } from '@next/env';
 

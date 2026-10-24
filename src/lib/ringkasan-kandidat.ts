@@ -1,0 +1,297 @@
+/**
+ * Angka halaman Kandidat (M2b, 24 Oktober 2026) — mockup `Kandidat-Ringkasan`.
+ *
+ * Empat bagian, dan sumbernya disengaja:
+ *
+ *  - **Perlu tindakan** & **Posisi kandidat sekarang** — fungsi hitung yang SAMA
+ *    dengan tab & chip Progress rekrutmen (`bacaCorongRingkas` +
+ *    `ringkasTabCorong` + `KOTAK_MASUK`). Kotak di sini menaut ke tab + chip
+ *    itu, jadi angkanya harus sama persis — karena itu data uji TIDAK disaring
+ *    di dua bagian ini (Progress rekrutmen juga tidak).
+ *  - **Keluar dari proses** — tab tertutup sekarang, dipecah menurut
+ *    `tahap_keluar` / `tahap_cadangan`; yang kosong = "tahap tidak tercatat"
+ *    (penolakan lama — memang perilaku yang benar). Data uji disaring.
+ *  - **Waktu per tahap** — riwayat tahap lamaran yang punya kejadian dalam
+ *    periode, dipasangkan `selangLamaran()` (SATU aturan dengan "Perjalanan
+ *    kandidat" dan `cek:durasi`), lalu median/P90 di `ringkasWaktu()`. Data uji
+ *    disaring. Riwayat utuh tidak pernah dimuat: hanya lima kolom ringkas
+ *    lamaran yang punya kejadian dalam periode.
+ *
+ * Tidak ada metrik per HRD di mana pun — `oleh_id` tidak dibaca.
+ */
+import { ApplicationStatus, StatusKirim, type Prisma } from '@prisma/client';
+import { prisma } from './prisma';
+import { bacaCorongRingkas, KOTAK_MASUK, ringkasTabCorong } from './hitung-tab';
+import { ringkasSemuaLowongan } from './screening-paket';
+import { TAB_PERJALANAN, type KeadaanBaris, type TabLamaran } from './tahap';
+import { dataUji, emailTerusanHrd } from './data-uji';
+import { BATAS_DIAM, hariKerjaSejak, tahunTanpaLibur } from './kalender-kerja';
+import { ringkasWaktu, selangLamaran, statistik, type BarisRiwayat, type RingkasTahap, type Statistik } from './durasi-tahap';
+
+export type Periode = '30' | '90' | 'TAHUN';
+
+export function awalPeriode(p: Periode, sekarang: Date): Date {
+  if (p === 'TAHUN') {
+    const tahun = new Date(sekarang.getTime() + 7 * 3_600_000).getUTCFullYear();
+    return new Date(`${tahun}-01-01T00:00:00.000+07:00`);
+  }
+  return new Date(sekarang.getTime() - Number(p) * 86_400_000);
+}
+
+export type SaringKandidat = { periode: Periode; positionId: string | null; departemenId: string | null };
+
+export type RingkasanKandidat = {
+  perluTindakan: {
+    inbox: { jumlah: number; tertuaJam: number | null; lewat: number };
+    wa: { jumlah: number; lewat: number };
+    psikotes: { jumlah: number; lewat: number; belumMulaiLewat: number };
+    hasilInterview: { jumlah: number; lewat: number };
+    surat: number;
+    pengaturan: number;
+  };
+  posisi: { tab: TabLamaran; jumlah: number; tertuaJam: number | null }[];
+  berjalan: number;
+  keluar: {
+    kelompok: 'TIDAK_LOLOS' | 'MENGUNDURKAN_DIRI' | 'CADANGAN';
+    total: number;
+    perTahap: { tahap: TabLamaran | null; jumlah: number }[];
+  }[];
+  waktu: RingkasTahap[];
+  /** Lamaran masuk → bergabung (jam kalender). */
+  masukSampaiBergabung: Statistik;
+  /** Lowongan dibuka → bergabung pertama (hanya kalau satu lowongan dipilih). */
+  dibukaSampaiBergabungPertama: number | null;
+  dataUjiDisaring: number;
+  emailTerusanHrd: number;
+  tahunTanpaLibur: string[];
+};
+
+const JAM_MS = 3_600_000;
+
+export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = new Date()): Promise<RingkasanKandidat> {
+  const dari = awalPeriode(s.periode, sekarang);
+  // Saringan lowongan/departemen untuk SELURUH bagian.
+  const where: Prisma.ApplicationWhereInput = s.positionId
+    ? { positionId: s.positionId }
+    : s.departemenId
+      ? { position: { departemenId: s.departemenId } }
+      : {};
+
+  const [corong, kotak, lowongan, surat] = await Promise.all([
+    bacaCorongRingkas(where),
+    prisma.application.findMany({
+      where: { ...KOTAK_MASUK, ...where },
+      select: { id: true, status: true, receivedAt: true },
+    }),
+    ringkasSemuaLowongan(),
+    prisma.mailDelivery.count({ where: { status: StatusKirim.GAGAL } }),
+  ]);
+  const paketPer = new Map(lowongan.map((l) => [l.id, l.memakai]));
+  const ringkas = ringkasTabCorong(corong, paketPer, sekarang);
+  const kotakNew = kotak.filter((k) => k.status === ApplicationStatus.NEW);
+  const kotakIgnored = kotak.filter((k) => k.status === ApplicationStatus.IGNORED);
+
+  const id = (tab: TabLamaran) => ringkas.idPerTab[tab] ?? [];
+  const idKeadaan = (tab: TabLamaran, k: KeadaanBaris): string[] => ringkas.idPerKeadaan[tab]?.[k] ?? [];
+  const jumlahTab = (tab: TabLamaran) =>
+    (ringkas.jumlah[tab] ?? 0) + (tab === 'BELUM_SCREENING' ? kotakNew.length : tab === 'TIDAK_LOLOS' ? kotakIgnored.length : 0);
+
+  // ---------- jam-jam penanda "diam" (satu kueri per jenis, hanya id yang perlu) ----------
+  const idWa = idKeadaan('LOLOS_CV', 'MENUNGGU_WA');
+  const idSiap = idKeadaan('PSIKOTES', 'SIAP_DITINJAU');
+  const idBelumMulai = idKeadaan('PSIKOTES', 'MENUNGGU_KANDIDAT');
+  const idHasil = id('HASIL_INTERVIEW');
+  const idInboxCorong = id('BELUM_SCREENING');
+  const [waRows, sesiRows, inboxCorong] = await Promise.all([
+    idWa.length
+      ? prisma.screeningSubmission.findMany({
+          where: { applicationId: { in: idWa }, jenis: 'PRESCREENING_WA' },
+          select: { applicationId: true, createdAt: true },
+        })
+      : [],
+    [...idSiap, ...idBelumMulai, ...idHasil].length
+      ? prisma.application.findMany({
+          where: { id: { in: [...idSiap, ...idBelumMulai, ...idHasil] } },
+          select: {
+            id: true,
+            testSession: { select: { createdAt: true, completedAt: true, interviewAt: true, interviewMinutes: true } },
+          },
+        })
+      : [],
+    idInboxCorong.length
+      ? prisma.application.findMany({ where: { id: { in: idInboxCorong } }, select: { receivedAt: true } })
+      : [],
+  ]);
+  const lewatHari = (t: Date | null | undefined, batas: number) => (t ? hariKerjaSejak(t, sekarang) > batas : false);
+  const sesiPer = new Map(sesiRows.map((r) => [r.id, r.testSession]));
+  const inboxJam = [...kotakNew.map((k) => k.receivedAt), ...inboxCorong.map((k) => k.receivedAt)];
+
+  // ---------- Posisi sekarang: tertua per tab, dari riwayat (DB: MAX per lamaran × tab) ----------
+  const idBerjalan = TAB_PERJALANAN.filter((t) => t !== 'BELUM_SCREENING').flatMap((t) => id(t));
+  const masukTab = idBerjalan.length
+    ? await prisma.riwayatTahap.groupBy({
+        by: ['applicationId', 'tahapTujuan'],
+        where: { applicationId: { in: idBerjalan } },
+        _max: { terjadiPada: true },
+      })
+    : [];
+  const masukPer = new Map(masukTab.map((m) => [`${m.applicationId}|${m.tahapTujuan}`, m._max.terjadiPada]));
+  const tertuaJam = (tab: TabLamaran): number | null => {
+    if (tab === 'BELUM_SCREENING') {
+      const t = inboxJam.length ? Math.min(...inboxJam.map((x) => x.getTime())) : null;
+      return t === null ? null : (sekarang.getTime() - t) / JAM_MS;
+    }
+    const jam = id(tab)
+      .map((x) => masukPer.get(`${x}|${tab}`))
+      .filter((x): x is Date => x instanceof Date)
+      .map((x) => (sekarang.getTime() - x.getTime()) / JAM_MS);
+    return jam.length ? Math.max(...jam) : null;
+  };
+
+  // ---------- Keluar dari proses (data uji disaring) ----------
+  const idKeluar = [...id('TIDAK_LOLOS'), ...id('MENGUNDURKAN_DIRI'), ...id('CADANGAN')];
+  const keluarRows = await prisma.application.findMany({
+    where: {
+      OR: [{ id: { in: idKeluar } }, { ...KOTAK_MASUK, ...where, status: ApplicationStatus.IGNORED }],
+    },
+    select: {
+      id: true,
+      tahapKeluar: true,
+      tahapCadangan: true,
+      applicantName: true,
+      applicantEmail: true,
+      position: { select: { name: true } },
+    },
+  });
+  const tabPer = new Map<string, 'TIDAK_LOLOS' | 'MENGUNDURKAN_DIRI' | 'CADANGAN'>();
+  for (const t of ['TIDAK_LOLOS', 'MENGUNDURKAN_DIRI', 'CADANGAN'] as const) for (const x of id(t)) tabPer.set(x, t);
+  for (const k of kotakIgnored) tabPer.set(k.id, 'TIDAK_LOLOS');
+  let dataUjiDisaring = 0;
+  const keluarHitung = new Map<string, Map<string | null, number>>();
+  for (const r of keluarRows) {
+    if (dataUji({ nama: r.applicantName, email: r.applicantEmail, lowongan: r.position?.name ?? null })) {
+      dataUjiDisaring++;
+      continue;
+    }
+    const k = tabPer.get(r.id);
+    if (!k) continue;
+    const tahap = k === 'CADANGAN' ? r.tahapCadangan : r.tahapKeluar;
+    const m = keluarHitung.get(k) ?? new Map<string | null, number>();
+    m.set(tahap ?? null, (m.get(tahap ?? null) ?? 0) + 1);
+    keluarHitung.set(k, m);
+  }
+  const keluar = (['TIDAK_LOLOS', 'MENGUNDURKAN_DIRI', 'CADANGAN'] as const).map((kelompok) => {
+    const m = keluarHitung.get(kelompok) ?? new Map();
+    const perTahap = [...m.entries()]
+      .map(([tahap, jumlah]) => ({ tahap: tahap as TabLamaran | null, jumlah }))
+      .sort((a, b) => (TAB_PERJALANAN.indexOf(a.tahap as never) + 99 * Number(a.tahap === null)) - (TAB_PERJALANAN.indexOf(b.tahap as never) + 99 * Number(b.tahap === null)));
+    return { kelompok, total: perTahap.reduce((a, x) => a + x.jumlah, 0), perTahap };
+  });
+
+  // ---------- Waktu per tahap ----------
+  const aktifDalamPeriode = await prisma.riwayatTahap.groupBy({
+    by: ['applicationId'],
+    where: { terjadiPada: { gte: dari }, application: where },
+  });
+  const idWaktu = aktifDalamPeriode.map((x) => x.applicationId);
+  const [barisWaktu, infoWaktu] = idWaktu.length
+    ? await Promise.all([
+        prisma.riwayatTahap.findMany({
+          where: { applicationId: { in: idWaktu } },
+          orderBy: [{ applicationId: 'asc' }, { terjadiPada: 'asc' }, { dicatatPada: 'asc' }],
+          select: { applicationId: true, keadaan: true, tahapAsal: true, tahapTujuan: true, terjadiPada: true, jadwalPada: true },
+        }),
+        prisma.application.findMany({
+          where: { id: { in: idWaktu } },
+          select: { id: true, applicantName: true, applicantEmail: true, position: { select: { name: true } } },
+        }),
+      ])
+    : [[], []];
+  const ujiWaktu = new Set(
+    infoWaktu.filter((a) => dataUji({ nama: a.applicantName, email: a.applicantEmail, lowongan: a.position?.name ?? null })).map((a) => a.id),
+  );
+  const perLamaran = new Map<string, BarisRiwayat[]>();
+  for (const b of barisWaktu) {
+    if (ujiWaktu.has(b.applicationId)) continue;
+    perLamaran.set(b.applicationId, [...(perLamaran.get(b.applicationId) ?? []), b]);
+  }
+  const hasilSelang = [...perLamaran.values()].map((b) => selangLamaran(b, sekarang));
+  const waktu = ringkasWaktu(hasilSelang, dari, sekarang);
+
+  // Lamaran masuk → bergabung (jadwal bergabung dalam periode), jam kalender.
+  const masukBergabung: number[] = [];
+  let bergabungPertama: number | null = null;
+  for (const b of perLamaran.values()) {
+    const diterima = b.find((x) => x.keadaan === 'diterima');
+    const gabung = b.find((x) => x.keadaan === 'bergabung' && x.jadwalPada);
+    if (diterima && gabung?.jadwalPada && gabung.jadwalPada >= dari && gabung.jadwalPada <= sekarang) {
+      masukBergabung.push(Math.max(0, (gabung.jadwalPada.getTime() - diterima.terjadiPada.getTime()) / JAM_MS));
+      if (bergabungPertama === null || gabung.jadwalPada.getTime() < bergabungPertama) bergabungPertama = gabung.jadwalPada.getTime();
+    }
+  }
+  let dibukaSampaiBergabungPertama: number | null = null;
+  if (s.positionId && bergabungPertama !== null) {
+    const p = await prisma.position.findUnique({ where: { id: s.positionId }, select: { openAt: true, createdAt: true } });
+    const buka = p?.openAt ?? p?.createdAt ?? null;
+    if (buka) dibukaSampaiBergabungPertama = Math.max(0, (bergabungPertama - buka.getTime()) / JAM_MS);
+  }
+
+  const emailHrd = await prisma.application.count({
+    where: { ...where, applicantEmail: { equals: 'hrd@infarm.co.id', mode: 'insensitive' } },
+  });
+
+  const posisi = TAB_PERJALANAN.map((tab) => ({ tab, jumlah: jumlahTab(tab), tertuaJam: tab === 'BERGABUNG' ? null : tertuaJam(tab) }));
+
+  return {
+    perluTindakan: {
+      inbox: {
+        jumlah: jumlahTab('BELUM_SCREENING'),
+        tertuaJam: tertuaJam('BELUM_SCREENING'),
+        lewat: inboxJam.filter((t) => lewatHari(t, BATAS_DIAM.inbox)).length,
+      },
+      wa: {
+        jumlah: idWa.length,
+        lewat: idWa.filter((x) => lewatHari(waRows.find((w) => w.applicationId === x)?.createdAt, BATAS_DIAM.prescreeningWa)).length,
+      },
+      psikotes: {
+        jumlah: idSiap.length,
+        lewat: idSiap.filter((x) => lewatHari(sesiPer.get(x)?.completedAt, BATAS_DIAM.hasilMenungguKeputusan)).length,
+        belumMulaiLewat: idBelumMulai.filter((x) => lewatHari(sesiPer.get(x)?.createdAt, BATAS_DIAM.psikotesBelumMulai)).length,
+      },
+      hasilInterview: {
+        jumlah: jumlahTab('HASIL_INTERVIEW'),
+        lewat: idHasil.filter((x) => {
+          const sesi = sesiPer.get(x);
+          if (!sesi?.interviewAt) return false;
+          return lewatHari(new Date(sesi.interviewAt.getTime() + (sesi.interviewMinutes ?? 0) * 60_000), BATAS_DIAM.hasilMenungguKeputusan);
+        }).length,
+      },
+      surat,
+      pengaturan: lowongan.filter((l) => l.status !== 'DITUTUP' && l.templatePrescreeningKurang).length,
+    },
+    posisi,
+    berjalan: posisi.filter((p) => p.tab !== 'BERGABUNG').reduce((a, p) => a + p.jumlah, 0),
+    keluar,
+    waktu,
+    masukSampaiBergabung: statistik(masukBergabung),
+    dibukaSampaiBergabungPertama,
+    dataUjiDisaring: dataUjiDisaring + ujiWaktu.size,
+    emailTerusanHrd: emailHrd,
+    tahunTanpaLibur: tahunTanpaLibur(dari, sekarang),
+  };
+}
+
+/** Riwayat beberapa lamaran untuk "Perjalanan kandidat" di rincian daftar. */
+export async function riwayatLamaran(ids: string[]): Promise<Map<string, BarisRiwayat[]>> {
+  if (!ids.length) return new Map();
+  const baris = await prisma.riwayatTahap.findMany({
+    where: { applicationId: { in: ids } },
+    orderBy: [{ terjadiPada: 'asc' }, { dicatatPada: 'asc' }],
+    select: { applicationId: true, keadaan: true, tahapAsal: true, tahapTujuan: true, terjadiPada: true, jadwalPada: true },
+  });
+  const per = new Map<string, BarisRiwayat[]>();
+  for (const b of baris) per.set(b.applicationId, [...(per.get(b.applicationId) ?? []), b]);
+  return per;
+}
+
+export { emailTerusanHrd };

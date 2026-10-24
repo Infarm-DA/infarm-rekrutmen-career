@@ -26,6 +26,7 @@ import { catatKirim } from '@/lib/pengiriman';
 import { kirimUndanganInterview } from '@/lib/undangan-interview';
 import { emailKandidat } from '@/lib/profil-kandidat';
 import { denganRiwayat } from '@/lib/riwayat-tahap';
+import { aturJejakKeputusan } from '@/lib/jejak-keluar';
 import { rebuildCandidateLink } from '@/lib/candidate-token';
 import { sebutanPosisi } from '@/lib/lowongan';
 
@@ -338,7 +339,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
 
     switch (body.action) {
       case 'CANCEL': {
-        await cancelSession(params.sessionId, user.id);
+        await cancelSession(params.sessionId, user.id, body.note ?? null);
         note = 'Membatalkan sesi.' + (body.note ? ` ${body.note}` : '');
         break;
       }
@@ -578,13 +579,9 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
             },
             tx,
           );
-          if (body.decision === 'REJECTED') {
-            // Tahap gugurnya dicatat pada lamarannya (21 Oktober 2026).
-            await tx.application.updateMany({
-              where: { testSessionId: params.sessionId, tahapKeluar: null },
-              data: { tahapKeluar: 'PSIKOTES', keluarPada: new Date(), keluarAlasan: body.note?.trim() || null },
-            });
-          }
+          // Tahap gugur / tahap cadangan dicatat pada lamarannya, dari tab
+          // SEBELUM keputusan (G1, 24 Oktober 2026 — dulu selalu 'PSIKOTES').
+          await aturJejakKeputusan(tx, riwayat.sebelum, (body.decision as HiringDecision | null) ?? null, body.note ?? null);
           await riwayat.catat({
             keadaan:
               body.decision === 'REJECTED' ? 'tidak_lolos' : body.decision === 'RESERVE' ? 'cadangan' : 'diputuskan',

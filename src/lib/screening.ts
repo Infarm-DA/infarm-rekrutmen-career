@@ -52,6 +52,35 @@ export const ISIAN_BAKU = [
   },
 ] as const;
 
+/**
+ * Isian baku KELIMA, khusus formulir data diri (M1b, 24 Oktober 2026, K-K).
+ *
+ * Terpisah dari `ISIAN_BAKU`, bukan ditambahkan ke sana: prescreening dan tes
+ * teknis tidak menanyakannya, dan setiap layar yang melingkari `ISIAN_BAKU`
+ * akan ikut menampilkannya. Isinya terisi dari lamaran (`nomorKandidat()`),
+ * boleh dikoreksi kandidat — tapi koreksinya HANYA tersimpan di jawaban
+ * (`teleponDiisi`) dan ditandai untuk HRD. Nomor yang dipakai antrean WA
+ * baru berubah kalau HRD menekan "Pakai nomor ini" (jalur Sunting).
+ */
+export const ISIAN_BAKU_WHATSAPP = {
+  kunci: 'telepon',
+  label: 'Nomor WhatsApp',
+  keterangan: 'Terisi dari lamaran, boleh dikoreksi kandidat. Nomor di lamaran baru berubah kalau HRD memakainya.',
+} as const;
+
+export type IsianBaku = { kunci: string; label: string; keterangan: string };
+
+/**
+ * Isian baku menurut peran — SATU daftar untuk penyunting, halaman kandidat,
+ * dan layar tinjauan. Formulir data diri: nama, email, WhatsApp, jenjang,
+ * posisi (lima, keputusan 24 Oktober 2026); peran lain empat seperti dulu.
+ */
+export function isianBakuUntuk(peran: PeranForm): IsianBaku[] {
+  if (peran !== 'FORM') return [...ISIAN_BAKU];
+  const [nama, jabatan, posisi, email] = ISIAN_BAKU;
+  return [nama, email, ISIAN_BAKU_WHATSAPP, jabatan, posisi];
+}
+
 // ============================================================
 // BENTUK JAWABAN
 // ============================================================
@@ -111,11 +140,15 @@ export const SEMUA_BENTUK = Object.keys(LABEL_BENTUK) as BentukJawaban[];
  * Bentuk jawaban yang boleh dipakai UJIAN TULIS.
  *
  * Sengaja lebih sempit dari `SEMUA_BENTUK`, dan bukan karena bentuk lain tidak
- * bisa digambar — semuanya bisa, ujian memakai penampil yang sama. Yang
- * dijaga adalah artinya: ujian tulis menilai bagaimana orangnya menyusun
- * jawabannya sendiri. Pertanyaan pilihan ganda pada lembar ujian menghasilkan
- * angka yang tampak seperti nilai padahal tidak pernah ada kuncinya — tidak ada
- * satu pun perhitungan di jalur ini, dan tidak akan ada tanpa kunci dari HRD.
+ * bisa digambar — semuanya bisa, ujian memakai penampil yang sama.
+ *
+ * **Pilihan ganda BOLEH sejak 24 Oktober 2026** (keputusan pemilik, K-H) —
+ * membatalkan larangan lama "pilihan ganda menghasilkan angka yang tampak
+ * seperti nilai". Yang dijaga sekarang adalah ARTINYA, bukan bentuknya:
+ * **tanpa kunci jawaban dan tanpa skor apa pun** — banyak soal kerja memang
+ * tidak punya satu jawaban benar. Kunci di peran UJIAN dibuang `rapikanDraf()`
+ * dan ditolak `periksaFormTerbit()`; ringkasan "benar X dari Y" tidak pernah
+ * digambar untuk tes teknis. Pilihan kandidat ditampilkan apa adanya.
  *
  * `TAUTAN` ikut karena itulah yang diminta: tempat menempelkan tautan
  * portofolio. `JUDUL_BAGIAN` ikut karena ujian panjang pun perlu pemisah, dan
@@ -128,6 +161,8 @@ export const BENTUK_UJIAN: BentukJawaban[] = [
   'TEKS_PANJANG',
   'TEKS_SINGKAT',
   'TAUTAN',
+  'PILIHAN_SATU',
+  'PILIHAN_BANYAK',
   'JUDUL_BAGIAN',
 ];
 
@@ -163,12 +198,12 @@ export function bentukTersedia(peran: PeranForm): BentukJawaban[] {
  *
  * Pilihan ganda ditulis `PILIHAN_SATU`; centang "boleh memilih lebih dari satu"
  * mengubahnya jadi `PILIHAN_BANYAK` — dua nilai yang sudah ada, bukan baru.
- * Tes teknis TIDAK menawarkan pilihan ganda (keputusan 23 Okt 2026 — lihat
- * `BENTUK_UJIAN`).
+ * Tes teknis menawarkan pilihan ganda TANPA kunci (keputusan 24 Okt 2026,
+ * K-H — membatalkan larangan 23 Okt; lihat `BENTUK_UJIAN`).
  */
 export const BENTUK_UTAMA: Record<PeranForm, BentukJawaban[]> = {
   PRESCREENING: ['TEKS_SINGKAT', 'TEKS_PANJANG', 'PILIHAN_SATU'],
-  UJIAN: ['TEKS_SINGKAT', 'TEKS_PANJANG', 'TAUTAN'],
+  UJIAN: ['TEKS_SINGKAT', 'TEKS_PANJANG', 'PILIHAN_SATU', 'TAUTAN'],
   FORM: ['TEKS_SINGKAT', 'TEKS_PANJANG', 'TANGGAL', 'BULAN_TAHUN', 'ANGKA', 'PILIHAN_SATU'],
 };
 
@@ -518,7 +553,17 @@ export type PertanyaanDraf = {
    * http/https. Tidak disebut = tidak ada — pemanggil lama tidak berubah.
    */
   tautanBahan?: string | null;
+  /**
+   * Kelompok berulang (M1b, K-J) — hanya pada JUDUL_BAGIAN formulir data diri.
+   * Tidak disebut = kelompok biasa; pemanggil lama tidak berubah.
+   */
+  berulang?: boolean;
+  maksBaris?: number | null;
 };
+
+/** Bawaan & batas jumlah baris kelompok berulang (K-J). */
+export const MAKS_BARIS_BAWAAN = 5;
+export const BATAS_MAKS_BARIS = 20;
 
 /**
  * Naskah perjanjian beserta tulisan kedua tombolnya.
@@ -739,6 +784,33 @@ export function periksaFormTerbit(form: FormDraf): Masalah[] {
       return;
     }
 
+    // Kelompok berulang (K-J): hanya judul bagian formulir data diri, batas
+    // baris yang masuk akal, dan minimal satu pertanyaan di dalamnya — kelompok
+    // berulang kosong menggambar tombol "+ Tambah baris" yang tidak menambah
+    // apa pun.
+    if (p.berulang) {
+      if (!adalahJudul(p.bentuk) || form.peran !== 'FORM') {
+        masalah.push({ pertanyaan: nomor, pesan: 'Hanya judul bagian formulir data diri yang bisa dibuat berulang.' });
+      } else {
+        const maks = p.maksBaris ?? MAKS_BARIS_BAWAAN;
+        if (!Number.isInteger(maks) || maks < 1 || maks > BATAS_MAKS_BARIS) {
+          masalah.push({
+            pertanyaan: null,
+            pesan: `Bagian "${label || '(tanpa judul)'}": maksimal baris harus 1–${BATAS_MAKS_BARIS}.`,
+          });
+        }
+        const sesudah = form.pertanyaan.slice(i + 1);
+        const akhir = sesudah.findIndex((q) => adalahJudul(q.bentuk));
+        const isi = akhir === -1 ? sesudah : sesudah.slice(0, akhir);
+        if (isi.length === 0) {
+          masalah.push({
+            pertanyaan: null,
+            pesan: `Bagian berulang "${label || '(tanpa judul)'}" belum punya pertanyaan.`,
+          });
+        }
+      }
+    }
+
     // Judul bagian diperiksa sendiri: yang berlaku untuknya cuma "ada
     // tulisannya". Judul yang berulang justru wajar — "Riwayat pekerjaan A"
     // dan "B" memang bersaudara, dan pada form panjang judul yang sama bisa
@@ -794,8 +866,8 @@ export function periksaFormTerbit(form: FormDraf): Masalah[] {
     }
 
     // Kunci jawaban (20 Oktober 2026). Opsional, dan hanya di prescreening:
-    // form data diri tidak punya jawaban "benar", dan ujian tulis memang
-    // tidak menerima pilihan ganda sama sekali.
+    // form data diri tidak punya jawaban "benar", dan pilihan ganda tes teknis
+    // memang TANPA kunci (K-H, 24 Oktober 2026).
     const kunci = (p.kunci ?? []).map((x) => x.trim()).filter((x) => x !== '');
     if (kunci.length > 0) {
       if (form.peran !== 'PRESCREENING') {
@@ -928,8 +1000,63 @@ export function rapikanDraf(form: FormDraf): FormDraf {
             return t === '' ? null : (bacaTautan(t) ?? t);
           })()
         : null,
+      // Kelompok berulang hanya milik judul bagian formulir data diri.
+      ...(() => {
+        const boleh = form.peran === 'FORM' && adalahJudul(p.bentuk) && p.berulang === true;
+        return {
+          berulang: boleh,
+          maksBaris: boleh ? (p.maksBaris ?? MAKS_BARIS_BAWAAN) : null,
+        };
+      })(),
     })),
   };
+}
+
+// ============================================================
+// KELOMPOK BERULANG & LANGKAH (M1b, 24 Oktober 2026)
+// ============================================================
+
+/**
+ * Pertanyaan yang termasuk kelompok berulang: id judul → anggota & batas.
+ * SATU pembaca untuk halaman kandidat, pemeriksa isian, dan layar tinjauan —
+ * batas kelompok (judul berikutnya) yang dihitung sendiri-sendiri pasti
+ * menyimpang di satu tempat.
+ */
+export function kelompokBerulang(
+  daftar: { id: string; bentuk: BentukJawaban; berulang?: boolean | null; maksBaris?: number | null }[],
+): Map<string, { maks: number; anggota: string[] }> {
+  const hasil = new Map<string, { maks: number; anggota: string[] }>();
+  let aktif: { maks: number; anggota: string[] } | null = null;
+  for (const p of daftar) {
+    if (adalahJudul(p.bentuk)) {
+      aktif = p.berulang ? { maks: p.maksBaris ?? MAKS_BARIS_BAWAAN, anggota: [] } : null;
+      if (aktif) hasil.set(p.id, aktif);
+      continue;
+    }
+    if (aktif) aktif.anggota.push(p.id);
+  }
+  return hasil;
+}
+
+/**
+ * Langkah formulir data diri (K-I): satu langkah = satu kelompok, dipotong di
+ * setiap JUDUL_BAGIAN. Pertanyaan sebelum judul pertama ikut langkah pertama
+ * bersama isian baku ("Identitas"). Indeks menunjuk daftar pertanyaan rata.
+ */
+export function langkahForm(daftar: { bentuk: BentukJawaban; label: string }[]): {
+  judul: string | null;
+  dari: number;
+  sampai: number;
+}[] {
+  const langkah: { judul: string | null; dari: number; sampai: number }[] = [{ judul: null, dari: 0, sampai: 0 }];
+  daftar.forEach((p, i) => {
+    if (adalahJudul(p.bentuk)) {
+      langkah[langkah.length - 1].sampai = i;
+      langkah.push({ judul: p.label.trim() || null, dari: i, sampai: i });
+    }
+  });
+  langkah[langkah.length - 1].sampai = daftar.length;
+  return langkah;
 }
 
 // ============================================================
@@ -963,6 +1090,9 @@ export type PertanyaanTerbit = {
   bentuk: BentukJawaban;
   pilihan: string[];
   wajib: boolean;
+  /** Kelompok berulang (K-J) — hanya pada judul bagian formulir data diri. */
+  berulang?: boolean;
+  maksBaris?: number | null;
 };
 
 /**
@@ -975,12 +1105,26 @@ export type PertanyaanTerbit = {
  */
 export type NilaiJawaban = string | string[] | null;
 
+/**
+ * Satu jawaban tersimpan. Pertanyaan biasa: `{ questionId, nilai }`.
+ *
+ * Kelompok berulang (K-J, 24 Oktober 2026): SATU entri ber-id JUDUL bagiannya,
+ * `nilai: null`, dan `baris` = daftar baris, tiap baris daftar jawaban biasa.
+ * Pertanyaan di dalam kelompok berulang tidak punya entri datar. Jawaban lama
+ * dan kelompok biasa tetap berbentuk datar — versi form dibekukan per tautan,
+ * jadi kiriman lama selalu dibaca dengan versi tanpa kelompok berulang.
+ */
+export type JawabanSatu = { questionId: string; nilai: NilaiJawaban };
+export type JawabanKandidat = JawabanSatu & { baris?: JawabanSatu[][] };
+
 export type IsianKandidat = {
   nama: string;
   email: string;
   jabatan: string;
   posisi: string;
-  jawaban: { questionId: string; nilai: NilaiJawaban }[];
+  /** Nomor WhatsApp — hanya formulir data diri (K-K). */
+  telepon?: string;
+  jawaban: JawabanKandidat[];
 };
 
 /**
@@ -1076,8 +1220,20 @@ export function periksaIsianKandidat(
   pertanyaan: PertanyaanTerbit[],
   isian: IsianKandidat,
   pilihan: PilihanLowongan,
+  /** Formulir data diri: nomor WhatsApp wajib & diperiksa (K-K). */
+  opsi: { telepon?: boolean } = {},
 ): MasalahIsian[] {
   const masalah: MasalahIsian[] = [];
+
+  if (opsi.telepon) {
+    const t = (isian.telepon ?? '').trim();
+    if (t === '') {
+      masalah.push({ kunci: 'telepon', nomor: null, pesan: 'Nomor WhatsApp belum diisi.' });
+    } else {
+      const n = bacaNomor(t);
+      if (!n.ok) masalah.push({ kunci: 'telepon', nomor: null, pesan: n.alasan });
+    }
+  }
 
   const nama = isian.nama.trim();
   if (nama === '') {
@@ -1123,9 +1279,21 @@ export function periksaIsianKandidat(
   const nomorPer = new Map<string, number | null>();
   pertanyaan.forEach((p, i) => nomorPer.set(p.id, nomorBaris[i]));
 
+  const kelompok = kelompokBerulang(pertanyaan);
+  const dalamKelompok = new Map<string, string>();
+  for (const [judulId, k] of kelompok) for (const id of k.anggota) dalamKelompok.set(id, judulId);
+
   const terjawab = new Set<string>();
   for (const j of isian.jawaban) {
     const nomor = nomorPer.get(j.questionId);
+    if (j.baris !== undefined && !kelompok.has(j.questionId)) {
+      masalah.push({ kunci: null, nomor: null, pesan: 'Ada jawaban berbaris untuk bagian yang tidak berulang.' });
+      continue;
+    }
+    if (dalamKelompok.has(j.questionId)) {
+      masalah.push({ kunci: null, nomor: nomor ?? null, pesan: 'Jawaban bagian berulang harus dikirim per baris.' });
+      continue;
+    }
     if (nomor === undefined) {
       masalah.push({
         kunci: null,
@@ -1141,11 +1309,40 @@ export function periksaIsianKandidat(
   }
 
   const jawabanPer = new Map(isian.jawaban.map((j) => [j.questionId, j.nilai]));
+  const barisPer = new Map(isian.jawaban.filter((j) => j.baris !== undefined).map((j) => [j.questionId, j.baris ?? []]));
+  const indeksPer = new Map(pertanyaan.map((p, i) => [p.id, i]));
+
+  // Kelompok berulang: tiap baris diperiksa dengan aturan pertanyaan biasa.
+  for (const [judulId, k] of kelompok) {
+    const baris = barisPer.get(judulId) ?? [];
+    const anggota = k.anggota.map((id) => pertanyaan[indeksPer.get(id)!]);
+    const nomorPertama = nomorPer.get(k.anggota[0]) ?? null;
+    if (baris.length > k.maks) {
+      masalah.push({ kunci: null, nomor: nomorPertama, pesan: `Paling banyak ${k.maks} baris.` });
+    }
+    if (baris.length === 0 && anggota.some((p) => p.wajib)) {
+      masalah.push({ kunci: null, nomor: nomorPertama, pesan: 'Isi minimal satu baris.' });
+    }
+    baris.slice(0, k.maks).forEach((isiBaris, b) => {
+      const per = new Map(isiBaris.map((j) => [j.questionId, j.nilai]));
+      for (const j of isiBaris) {
+        if (!k.anggota.includes(j.questionId)) {
+          masalah.push({ kunci: null, nomor: nomorPertama, pesan: `Baris ${b + 1}: ada jawaban di luar bagian ini.` });
+        }
+      }
+      for (const p of anggota) {
+        periksaSatuJawaban(p, per.get(p.id) ?? null, (pesan) =>
+          masalah.push({ kunci: null, nomor: nomorPer.get(p.id) ?? null, pesan: `Baris ${b + 1}: ${pesan}` }),
+        );
+      }
+    });
+  }
 
   pertanyaan.forEach((p, i) => {
     const nomor = nomorBaris[i];
     const nilai = jawabanPer.get(p.id) ?? null;
     const tulis = (pesan: string) => masalah.push({ kunci: null, nomor, pesan });
+    if (dalamKelompok.has(p.id)) return;
 
     // Judul bagian tidak punya kotak isian di layar, jadi jawaban untuknya
     // hanya bisa datang dari panggilan langsung ke API. `wajib` diabaikan di
@@ -1156,7 +1353,15 @@ export function periksaIsianKandidat(
       if (!kosong(nilai)) tulis('Ini judul bagian, bukan pertanyaan.');
       return;
     }
+    periksaSatuJawaban(p, nilai, tulis);
+  });
 
+  return masalah;
+}
+
+/** Aturan satu jawaban satu pertanyaan — dipakai pertanyaan biasa DAN tiap baris kelompok berulang. */
+function periksaSatuJawaban(p: PertanyaanTerbit, nilai: NilaiJawaban, tulis: (pesan: string) => void): void {
+  {
     if (kosong(nilai)) {
       if (p.wajib) tulis('Belum dijawab.');
       return;
@@ -1247,9 +1452,7 @@ export function periksaIsianKandidat(
         break;
       }
     }
-  });
-
-  return masalah;
+  }
 }
 
 /**
@@ -1261,21 +1464,32 @@ export function periksaIsianKandidat(
  * saat HRD membaca pertanyaan yang tidak wajib.
  */
 export function rapikanIsianKandidat(isian: IsianKandidat): IsianKandidat {
+  const rapikanSatu = (j: JawabanSatu): JawabanSatu => ({
+    questionId: j.questionId,
+    nilai: Array.isArray(j.nilai)
+      ? j.nilai.map((x) => x.trim()).filter((x) => x !== '')
+      : typeof j.nilai === 'string'
+        ? j.nilai.trim()
+        : null,
+  });
   return {
     nama: isian.nama.trim(),
     email: isian.email.trim(),
     jabatan: isian.jabatan.trim(),
     posisi: isian.posisi.trim(),
-    jawaban: isian.jawaban
-      .map((j) => ({
-        questionId: j.questionId,
-        nilai: Array.isArray(j.nilai)
-          ? j.nilai.map((x) => x.trim()).filter((x) => x !== '')
-          : typeof j.nilai === 'string'
-            ? j.nilai.trim()
-            : null,
-      }))
-      .filter((j) => !kosong(j.nilai)),
+    ...(isian.telepon !== undefined ? { telepon: isian.telepon.trim() } : {}),
+    jawaban: isian.jawaban.flatMap((j): JawabanKandidat[] => {
+      if (j.baris !== undefined) {
+        // Baris yang seluruh isinya kosong dibuang; kelompok tanpa baris tidak
+        // disimpan sama sekali — sama dengan jawaban kosong biasa.
+        const baris = j.baris
+          .map((b) => b.map(rapikanSatu).filter((x) => !kosong(x.nilai)))
+          .filter((b) => b.length > 0);
+        return baris.length ? [{ questionId: j.questionId, nilai: null, baris }] : [];
+      }
+      const r = rapikanSatu(j);
+      return kosong(r.nilai) ? [] : [r];
+    }),
   };
 }
 

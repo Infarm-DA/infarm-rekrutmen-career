@@ -619,6 +619,8 @@ const isiForm = {
       kunci: true,
       wajib: true,
       tautanBahan: true,
+      berulang: true,
+      maksBaris: true,
     },
   },
 } satisfies Prisma.ScreeningFormSelect;
@@ -735,6 +737,8 @@ export async function buatDrafForm(akarId: string, olehId: string) {
           kunci: p.kunci,
           wajib: p.wajib,
           tautanBahan: p.tautanBahan,
+          berulang: p.berulang ?? false,
+          maksBaris: p.maksBaris ?? null,
         })),
       },
     },
@@ -805,6 +809,8 @@ export async function simpanDrafForm(
             kunci: p.kunci,
             wajib: p.wajib,
             tautanBahan: p.tautanBahan,
+            berulang: p.berulang ?? false,
+            maksBaris: p.maksBaris ?? null,
           })),
         },
       },
@@ -979,6 +985,8 @@ export async function terbitkanForm(id: string, berlakukan: boolean, olehId?: st
       kunci: p.kunci,
       wajib: p.wajib,
       tautanBahan: p.tautanBahan,
+      berulang: p.berulang ?? false,
+      maksBaris: p.maksBaris ?? null,
     })),
   });
 
@@ -1106,6 +1114,8 @@ export async function simpanDokumen(
         kunci: p.kunci,
         wajib: p.wajib,
         tautanBahan: p.tautanBahan ?? null,
+        berulang: p.berulang ?? false,
+        maksBaris: p.maksBaris ?? null,
       }));
 
       let id: string;

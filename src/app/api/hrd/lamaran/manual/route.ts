@@ -5,7 +5,8 @@ import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
 import { DuplikatError, ImportError, createManualApplication } from '@/lib/applications';
 import { AksiLamaranError, tandaiLolosCv, terbitkanLinkTes } from '@/lib/lamaran-aksi';
-import { catatanMasuk, periksaMasukTahap, type TahapMasuk } from '@/lib/masuk-tahap';
+import { catatanMasuk, halanganLolosCv, periksaMasukTahap, type TahapMasuk } from '@/lib/masuk-tahap';
+import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
 import { periksaPerihalUndangan } from '@/lib/naskah-undangan';
 import { periksaNaskahPsikotes } from '@/lib/template-kiriman';
 import { namaTesDb } from '@/lib/kiriman';
@@ -224,6 +225,18 @@ export async function POST(req: Request) {
     if (!ada) {
       return NextResponse.json({ message: 'Lamaran yang dipilih tidak ditemukan.' }, { status: 404 });
     }
+    // G5 (24 Oktober 2026): ditolak SEBELUM apa pun ditulis — lamaran yang
+    // sudah keluar dibuka lewat "Buka lagi" / "Batalkan mengundurkan diri".
+    const posisiTab = await bacaTabSatuLamaran(ada.id);
+    const halangan = posisiTab
+      ? halanganLolosCv({
+          status: posisiTab.lamaran.status,
+          adaSesi: posisiTab.lamaran.sesi !== null,
+          tahapCadangan: posisiTab.lamaran.tahapCadangan,
+          tab: posisiTab.tab,
+        })
+      : 'Lamaran yang dipilih tidak ditemukan.';
+    if (halangan) return NextResponse.json({ message: halangan }, { status: 409 });
     lamaranId = ada.id;
     // Tanggal masuk proses TIDAK menimpa `receivedAt` yang sudah ada: tanggal
     // lamaran aslinya kejadian sungguhan, dan yang diketik HRD di jendela ini

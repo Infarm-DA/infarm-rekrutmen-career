@@ -11,6 +11,9 @@ import {
   bisaBerkunci,
   bisaBertautanBahan,
   butuhPilihan,
+  langkahForm,
+  MAKS_BARIS_BAWAAN,
+  BATAS_MAKS_BARIS,
   nomorPertanyaan,
   periksaFormTerbit,
   pilihanKunci,
@@ -162,6 +165,9 @@ export default function PenyuntingDokumen({
   const [buka, setBuka] = useState<string | null>(null);
   const [pratinjau, setPratinjau] = useState<'WA' | 'APLIKASI'>('WA');
   const [jawabanContoh, setJawabanContoh] = useState<Record<string, NilaiJawaban>>({});
+  const [barisContoh, setBarisContoh] = useState<Record<string, Record<string, NilaiJawaban>[]>>({});
+  /** Pratinjau formulir data diri ikut berlangkah (K-I), seperti halaman kandidat. */
+  const [langkahPratinjau, setLangkahPratinjau] = useState(0);
   const [busy, setBusy] = useState<'DRAF' | 'VERSI' | null>(null);
   const [error, setError] = useState<{ pesan: string; konflik: boolean } | null>(null);
   const [kabar, setKabar] = useState<string | null>(null);
@@ -322,11 +328,13 @@ export default function PenyuntingDokumen({
   const pemakaiWa = keluarga.dipakaiDi.filter((l) => l.mode === 'WHATSAPP');
 
   // Bentuk untuk pratinjau `/s/` — `IsiBagian` yang sama dengan halaman kandidat.
-  const bagianPratinjau = {
+  const semuaPratinjau = {
     judul: isi.judul || '(belum diberi judul)',
     versi: null,
     ujian: peran === 'UJIAN',
     petunjuk: peran === 'UJIAN' ? isi.petunjuk.trim() || null : null,
+    // Bernomor untuk prescreening & tes teknis (K-M) — sama dengan /s/.
+    bernomor: peran !== 'FORM',
     pertanyaan: isi.pertanyaan.map((p) => ({
       id: p._id,
       label: p.label || '(pertanyaan belum ditulis)',
@@ -335,7 +343,17 @@ export default function PenyuntingDokumen({
       pilihan: p.pilihan.filter((x) => x.trim() !== ''),
       wajib: p.wajib,
       tautanBahan: p.tautanBahan ?? null,
+      berulang: p.berulang ?? false,
+      maksBaris: p.maksBaris ?? null,
     })),
+  };
+  // Formulir data diri: langkah dipotong `langkahForm()` — pemotong yang sama
+  // dengan halaman kandidat (langkah pertama = isian baku + sebelum judul).
+  const langkahP = peran === 'FORM' ? langkahForm(semuaPratinjau.pertanyaan) : [{ judul: null, dari: 0, sampai: semuaPratinjau.pertanyaan.length }];
+  const lp = Math.min(langkahPratinjau, langkahP.length - 1);
+  const bagianPratinjau = {
+    ...semuaPratinjau,
+    pertanyaan: semuaPratinjau.pertanyaan.slice(langkahP[lp].dari, langkahP[lp].sampai),
   };
   const nomorPratinjau = new Map(isi.pertanyaan.map((p, i) => [p._id, nomor[i]]));
 
@@ -777,15 +795,50 @@ export default function PenyuntingDokumen({
               </p>
               <div className={`rounded-lg bg-brand-50 p-3 ${peran === 'FORM' ? 'mx-auto max-w-[340px]' : ''}`}>
                 <div className="space-y-4 rounded-lg bg-white p-4">
+                  {langkahP.length > 1 && (
+                    <p className="text-label font-semibold uppercase tracking-label text-soil">
+                      Langkah {lp + 1} dari {langkahP.length}
+                      {langkahP[lp].judul ? ` · ${langkahP[lp].judul}` : ' · Identitas'}
+                    </p>
+                  )}
+                  {peran === 'FORM' && lp === 0 && (
+                    <ul className="space-y-1 text-meta text-tinta-redup">
+                      {isianBaku.map((b) => (
+                        <li key={b.kunci}>{b.label} — terisi otomatis</li>
+                      ))}
+                    </ul>
+                  )}
                   <IsiBagian
                     bagian={bagianPratinjau}
                     nomorPer={nomorPratinjau}
                     jawaban={jawabanContoh}
                     ubah={(id, nilai) => setJawabanContoh((x) => ({ ...x, [id]: nilai }))}
+                    baris={barisContoh}
+                    ubahBaris={(id, isiBaru) => setBarisContoh((x) => ({ ...x, [id]: isiBaru }))}
                     pesanUntuk={() => null}
                   />
                   {bagianPratinjau.pertanyaan.length === 0 && (
                     <p className="text-meta text-tinta-redup">(belum ada isi)</p>
+                  )}
+                  {langkahP.length > 1 && (
+                    <div className="flex justify-between gap-2">
+                      <button
+                        type="button"
+                        disabled={lp === 0}
+                        onClick={() => setLangkahPratinjau(lp - 1)}
+                        className={kelasTombol('sekunder', 'kecil')}
+                      >
+                        Kembali
+                      </button>
+                      <button
+                        type="button"
+                        disabled={lp >= langkahP.length - 1}
+                        onClick={() => setLangkahPratinjau(lp + 1)}
+                        className={kelasTombol('utama', 'kecil')}
+                      >
+                        Lanjut
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>
@@ -865,6 +918,38 @@ function KartuJudul({
         <span className="text-meta text-tinta-redup">tidak dinomori</span>
         <TombolKartu {...aksi} labelHapus="Hapus bagian (isinya tetap)" />
       </div>
+      {/* Kelompok berulang (K-J) — formulir data diri saja: kandidat mengisi
+          pertanyaan kelompok ini per baris, sampai batasnya. */}
+      {peran === 'FORM' && (
+        <div className="mt-2 flex flex-wrap items-center gap-3 text-isi">
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={p.berulang ?? false}
+              onChange={(e) =>
+                ubah({ berulang: e.target.checked, maksBaris: e.target.checked ? (p.maksBaris ?? MAKS_BARIS_BAWAAN) : null })
+              }
+              className="h-4 w-4"
+            />
+            Boleh berulang (kandidat menambah baris)
+          </label>
+          {p.berulang && (
+            <label className="flex items-center gap-2">
+              maksimal
+              <input
+                type="number"
+                min={1}
+                max={BATAS_MAKS_BARIS}
+                value={p.maksBaris ?? MAKS_BARIS_BAWAAN}
+                onChange={(e) => ubah({ maksBaris: e.target.value === '' ? null : Number(e.target.value) })}
+                className={`${KELAS_ISIAN} w-16`}
+                aria-label="Maksimal baris"
+              />
+              baris
+            </label>
+          )}
+        </div>
+      )}
       {aktif && (
         <label className="mt-2 block">
           <span className="text-meta text-tinta-redup">Keterangan bagian (opsional)</span>

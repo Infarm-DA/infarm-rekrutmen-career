@@ -71,6 +71,9 @@ export type AlasanTolakTautan =
  */
 const isiTautan = {
   id: true,
+  // Jenis tautan (M1b): formulir data diri berlangkah, ber-WhatsApp, dan boleh
+  // disimpan sementara — dibedakan dari sini, bukan dari peran form-nya.
+  jenis: true,
   status: true,
   expiresAt: true,
   namaTujuan: true,
@@ -80,7 +83,11 @@ const isiTautan = {
   emailDiisi: true,
   jabatanDiisi: true,
   posisiDiisi: true,
+  teleponDiisi: true,
   jawaban: true,
+  // Isian sementara milik kandidat yang memegang tautan ini sendiri (K-I).
+  isianSementara: true,
+  langkahTerakhir: true,
   agreedAt: true,
   declinedAt: true,
   alasanTolak: true,
@@ -137,6 +144,8 @@ const isiTautan = {
               wajib: true,
               // Tautan bahan soal tes teknis (M1) — memang untuk kandidat.
               tautanBahan: true,
+              berulang: true,
+              maksBaris: true,
             },
           },
         },
@@ -154,7 +163,19 @@ const isiTautan = {
  * mengetahui yang mana.
  */
 export function pertanyaanTautan(tautan: {
-  forms: { form: { pertanyaan: { id: string; label: string; bentuk: BentukJawabanDb; pilihan: string[]; wajib: boolean }[] } }[];
+  forms: {
+    form: {
+      pertanyaan: {
+        id: string;
+        label: string;
+        bentuk: BentukJawabanDb;
+        pilihan: string[];
+        wajib: boolean;
+        berulang?: boolean;
+        maksBaris?: number | null;
+      }[];
+    };
+  }[];
 }) {
   return tautan.forms.flatMap((f) =>
     f.form.pertanyaan.map((p) => ({
@@ -163,8 +184,41 @@ export function pertanyaanTautan(tautan: {
       bentuk: p.bentuk,
       pilihan: p.pilihan,
       wajib: p.wajib,
+      berulang: p.berulang ?? false,
+      maksBaris: p.maksBaris ?? null,
     })),
   );
+}
+
+/** Formulir data diri (K-I, K-K): berlangkah, ber-WhatsApp, boleh disimpan sementara. */
+export function tautanFormulirDataDiri(t: { jenis: JenisTautan }): boolean {
+  return t.jenis === JenisTautan.FORM;
+}
+
+/**
+ * Simpan sementara formulir data diri berlangkah (M1b, K-I).
+ *
+ * **Bukan menjawab.** Status, isian baku (`namaDiisi` = tanda "sudah dijawab"),
+ * `jawaban`, dan riwayat `menjawab` TIDAK disentuh — yang berubah cuma
+ * salinan sementara milik kandidat dan langkah terakhirnya, supaya membuka lagi
+ * tautannya melanjutkan dari sana. Isinya tidak diperiksa `periksaIsianKandidat`
+ * (setengah isian memang belum lengkap); batas ukurannya dijaga zod di route.
+ * Hanya selama tautannya hidup dan belum dijawab — syaratnya di perintah tulis
+ * yang sama, jadi kiriman sementara yang terlambat tidak menimpa apa pun.
+ */
+export async function simpanSementara(publicToken: string, isian: unknown, langkah: number) {
+  const buka = await bukaTautan(publicToken);
+  if (!buka.ok) throw new JawabanError(pesanTolak(buka.alasan));
+  if (!tautanFormulirDataDiri(buka.tautan)) throw new JawabanError('Tautan ini tidak bisa disimpan sementara.');
+  const hasil = await prisma.screeningSubmission.updateMany({
+    where: { id: buka.tautan.id, status: StatusScreening.MENUNGGU, expiresAt: { gt: new Date() } },
+    data: {
+      isianSementara: isian as Prisma.InputJsonValue,
+      langkahTerakhir: langkah,
+      disimpanSementaraPada: new Date(),
+    },
+  });
+  if (hasil.count === 0) throw new JawabanError(pesanTolak('SUDAH_DIJAWAB'));
 }
 
 export type TautanTerbuka = NonNullable<Awaited<ReturnType<typeof cariTautan>>>;
@@ -272,6 +326,23 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
   const dibuat = await prisma.$transaction(async (tx) => {
     // Riwayat tahap (M2a): satu transaksi dengan penerbitannya.
     const riwayat = input.applicationId ? await bukaRiwayat(tx, { lamaranId: input.applicationId }) : null;
+    // G3 & G4 (24 Oktober 2026): tautan yang MEMINDAHKAN tab hanya untuk
+    // kandidat yang memang sedang di tab penerbitnya — dibaca dari tab SEBELUM
+    // aksi, di transaksi yang sama, jadi dua HRD bersamaan pun tidak lolos.
+    // Dulu pemeriksanya STATUS lamaran: kandidat Psikotes di lowongan tanpa
+    // prescreening bisa ditarik kembali ke Lolos CV, dan tautan ujian bisa
+    // memindahkan orang dari Interview atau Lolos CV ke Tes teknis.
+    const tabWajib = jenis === JenisTautan.UJIAN ? 'TES_TEKNIS' : jenis === JenisTautan.PRESCREENING ? 'LOLOS_CV' : null;
+    if (tabWajib) {
+      const asal = input.applicationId ? riwayat?.sebelum.get(input.applicationId) : undefined;
+      if (!asal || asal.tab !== tabWajib) {
+        throw new ScreeningError(
+          jenis === JenisTautan.UJIAN
+            ? 'Tautan tes teknis hanya untuk kandidat di tab Tes teknis.'
+            : 'Prescreening hanya dikirim ke kandidat di tab Lolos CV.',
+        );
+      }
+    }
     // Tautan lama yang belum dijawab dimatikan dengan memajukan masa
     // berlakunya, bukan dihapus: dua tautan hidup untuk satu orang berarti dua
     // jawaban yang sama-sama sah, dan tidak ada layar yang bisa memberi tahu
@@ -483,7 +554,8 @@ export async function simpanPersetujuan(
   const bersih = rapikanIsianKandidat(isian);
   const pilihan = await pilihanLowongan();
 
-  const masalah = periksaIsianKandidat(pertanyaanTautan(tautan), bersih, pilihan);
+  const dataDiri = tautanFormulirDataDiri(tautan);
+  const masalah = periksaIsianKandidat(pertanyaanTautan(tautan), bersih, pilihan, { telepon: dataDiri });
 
   if (masalah.length > 0) {
     throw new JawabanError('Ada isian yang belum benar.', masalah);
@@ -505,7 +577,11 @@ export async function simpanPersetujuan(
         emailDiisi: bersih.email,
         jabatanDiisi: bersih.jabatan || null,
         posisiDiisi: bersih.posisi || null,
+        // K-K: nomor yang DIKONFIRMASI kandidat — data lamaran tidak berubah.
+        teleponDiisi: dataDiri ? (bersih.telepon ?? null) : null,
         jawaban: bersih.jawaban,
+        // Salinan sementara tidak diperlukan lagi sesudah jawaban masuk.
+        isianSementara: Prisma.DbNull,
         agreedAt: new Date(),
         agreedIp: jejak.ip?.slice(0, 100) ?? null,
         agreedUserAgent: jejak.userAgent?.slice(0, 300) ?? null,
@@ -683,6 +759,9 @@ const isiJawaban = {
   emailDiisi: true,
   jabatanDiisi: true,
   posisiDiisi: true,
+  // Nomor WhatsApp yang dikonfirmasi kandidat (K-K) — dibandingkan dengan
+  // nomor lamaran & profil di layar tinjauan.
+  teleponDiisi: true,
   jawaban: true,
   naskahHash: true,
   agreedIp: true,
@@ -701,6 +780,7 @@ const isiJawaban = {
       positionApplied: true,
       status: true,
       testSessionId: true,
+      testSession: { select: { candidate: { select: { phone: true } } } },
     },
   },
   // `naskah` dan `labelSetuju` ikut supaya jendela tinjauan bisa menampilkan
@@ -738,6 +818,8 @@ const isiJawaban = {
               kunci: true,
               // Tautan bahan tes teknis (M1) — HRD membaca soal beserta bahannya.
               tautanBahan: true,
+              berulang: true,
+              maksBaris: true,
               // Daftar pilihan (21 Oktober 2026): jendela tinjauan menggambar
               // SEMUA opsi beserta jawaban kandidat dan kuncinya, bukan cuma
               // jawabannya — "salah" tanpa melihat pilihan lainnya tidak bisa
@@ -850,6 +932,12 @@ export async function tinjauJawaban(
     hasil: HasilTinjauanScreening;
     catatan?: string | null;
     olehId: string;
+    /**
+     * G2 (24 Oktober 2026): keputusan yang sudah tercatat tidak ditimpa, dan
+     * Cadangan hanya untuk prescreening/form. Dipasang route jawaban; jalur
+     * "Tidak lolos" route lamaran memeriksa jalurnya sendiri.
+     */
+    satuKeputusan?: boolean;
   },
   /**
    * Transaksi pemanggil (M2a). Diberikan = pemanggil yang mencatat riwayatnya
@@ -866,7 +954,10 @@ export async function tinjauJawaban(
     if (lamaran?.applicationId) {
       return denganRiwayat({ lamaranId: lamaran.applicationId }, async (tx, riwayat) => {
         const hasil = await tinjauJawaban(args, tx);
-        await riwayat.catat({ keadaan: 'diputuskan', olehId: args.olehId });
+        await riwayat.catat({
+          keadaan: args.hasil === HasilTinjauanScreening.CADANGAN ? 'cadangan' : 'diputuskan',
+          olehId: args.olehId,
+        });
         return hasil;
       });
     }
@@ -874,9 +965,24 @@ export async function tinjauJawaban(
   const q = db ?? prisma;
   const baris = await q.screeningSubmission.findUnique({
     where: { id: args.id },
-    select: { id: true, status: true, hasilTinjauan: true, namaDiisi: true },
+    select: { id: true, status: true, hasilTinjauan: true, namaDiisi: true, jenis: true },
   });
   if (!baris) throw new ScreeningError('Jawaban tidak ditemukan.');
+  if (args.satuKeputusan) {
+    if (baris.hasilTinjauan !== null) {
+      throw new ScreeningError(
+        'Keputusan atas jawaban ini sudah tercatat. Untuk mengubahnya, batalkan dulu lewat menu ⋯ ' +
+          '(Batalkan cadangan atau Buka lagi).',
+      );
+    }
+    if (
+      args.hasil === HasilTinjauanScreening.CADANGAN &&
+      baris.jenis !== JenisTautan.PRESCREENING &&
+      baris.jenis !== JenisTautan.FORM
+    ) {
+      throw new ScreeningError('Cadangan untuk tes teknis dicatat lewat Cadangan di menu ⋯.');
+    }
+  }
 
   // Yang ditinjau harus jawaban yang benar-benar masuk. Meninjau tautan yang
   // belum dijawab berarti memutuskan atas isian yang belum ada — dan sesudahnya

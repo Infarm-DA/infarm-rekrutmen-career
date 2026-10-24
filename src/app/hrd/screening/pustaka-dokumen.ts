@@ -263,6 +263,8 @@ export async function susunPustakaDokumen() {
         kunci: p.kunci,
         wajib: p.wajib,
         tautanBahan: p.tautanBahan,
+        berulang: p.berulang,
+        maksBaris: p.maksBaris,
       })),
     });
     petaForm.set(kunci, daftar);

@@ -33,6 +33,9 @@
  * Aman diulang: tautan yang `dibekukan_pada`-nya terisi dilewati.
  */
 
+// Pengaman produksi (putaran 8, 24 Oktober 2026): skrip ini MENULIS ke database.
+import { pastikanSasaran } from './_sasaran';
+pastikanSasaran({ menulis: process.argv.includes('--tulis') });
 import { PrismaClient, ResultStatus } from '@prisma/client';
 
 const TULIS = process.argv.includes('--tulis');

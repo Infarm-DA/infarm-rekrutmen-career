@@ -6,6 +6,8 @@ import {
   bacaRupiah,
   bacaTautan,
   butuhPilihan,
+  kelompokBerulang,
+  langkahForm,
   NAMA_BULAN,
   nomorPertanyaan,
   periksaIsianKandidat,
@@ -47,6 +49,9 @@ export type Pertanyaan = {
   wajib: boolean;
   /** Tautan bahan soal tes teknis (M1). */
   tautanBahan?: string | null;
+  /** Kelompok berulang (M1b, K-J) — hanya pada judul bagian formulir data diri. */
+  berulang?: boolean;
+  maksBaris?: number | null;
 };
 
 /** Satu bagian pertanyaan. Satu tautan bisa memuat beberapa. */
@@ -63,6 +68,11 @@ export type FormBagian = {
   ujian: boolean;
   /** Petunjuk pengerjaan tes teknis (M1) — tampil sebelum soal. */
   petunjuk?: string | null;
+  /**
+   * Soal dinomori (M1b, K-M): prescreening & tes teknis ya, formulir data diri
+   * tidak. Nomornya dari `nomorPertanyaan()` — sama dengan teks WhatsApp.
+   */
+  bernomor?: boolean;
   pertanyaan: Pertanyaan[];
 };
 
@@ -84,8 +94,12 @@ type Props = {
   forms: FormBagian[];
   isianBaku: { kunci: string; label: string }[];
   pilihan: PilihanLowongan;
-  awal: { nama: string; email: string; jabatan: string; posisi: string };
+  awal: { nama: string; email: string; jabatan: string; posisi: string; telepon?: string };
   berlakuSampai: string;
+  /** Formulir data diri (M1b): berlangkah, ber-WhatsApp, disimpan sementara. */
+  dataDiri?: boolean;
+  /** Isian sementara milik tautan ini — melanjutkan dari langkah terakhir (K-I). */
+  sementara?: { isian: IsianKandidat; langkah: number } | null;
 };
 
 const kotak =
@@ -99,12 +113,26 @@ export default function FormScreeningKandidat({
   pilihan,
   awal,
   berlakuSampai,
+  dataDiri = false,
+  sementara = null,
 }: Props) {
-  const [nama, setNama] = useState(awal.nama);
-  const [email, setEmail] = useState(awal.email);
-  const [jabatan, setJabatan] = useState(awal.jabatan);
-  const [posisi, setPosisi] = useState(awal.posisi);
-  const [jawaban, setJawaban] = useState<Record<string, NilaiJawaban>>({});
+  const s0 = sementara?.isian;
+  const [nama, setNama] = useState(s0?.nama ?? awal.nama);
+  const [email, setEmail] = useState(s0?.email ?? awal.email);
+  const [telepon, setTelepon] = useState(s0?.telepon ?? awal.telepon ?? '');
+  const [jabatan, setJabatan] = useState(s0?.jabatan || awal.jabatan);
+  const [posisi, setPosisi] = useState(s0?.posisi || awal.posisi);
+  const [jawaban, setJawaban] = useState<Record<string, NilaiJawaban>>(() =>
+    Object.fromEntries((s0?.jawaban ?? []).filter((j) => j.baris === undefined).map((j) => [j.questionId, j.nilai])),
+  );
+  /** Kelompok berulang (K-J): id judul → baris → id pertanyaan → nilai. */
+  const [baris, setBaris] = useState<Record<string, Record<string, NilaiJawaban>[]>>(() =>
+    Object.fromEntries(
+      (s0?.jawaban ?? [])
+        .filter((j) => j.baris !== undefined)
+        .map((j) => [j.questionId, (j.baris ?? []).map((b) => Object.fromEntries(b.map((x) => [x.questionId, x.nilai])))]),
+    ),
+  );
 
   const [masalah, setMasalah] = useState<MasalahIsian[]>([]);
   const [kabar, setKabar] = useState<string | null>(null);
@@ -112,6 +140,7 @@ export default function FormScreeningKandidat({
   const [menolak, setMenolak] = useState(false);
   const [alasan, setAlasan] = useState('');
   const [sibuk, setSibuk] = useState(false);
+  const [simpanKabar, setSimpanKabar] = useState<string | null>(null);
 
   /**
    * Seluruh pertanyaan dari semua form, dalam satu urutan.
@@ -119,34 +148,41 @@ export default function FormScreeningKandidat({
    * Nomor yang dipakai memeriksa isian dihitung MENYELURUH, bukan per form —
    * kalau per form, "pertanyaan 2 belum dijawab" bisa menunjuk tiga kotak
    * berbeda di satu halaman, dan yang membacanya tidak punya cara mengetahui
-   * yang mana. Nomor global itulah yang dipakai `nomorAwal` di bawah.
+   * yang mana.
    */
   const semuaPertanyaan = useMemo(() => forms.flatMap((f) => f.pertanyaan), [forms]);
 
   /**
    * Nomor tiap pertanyaan, dihitung MENYELURUH dan lewat fungsi yang sama yang
    * dipakai server. Judul bagian dilewati.
-   *
-   * Sebelumnya layar ini menghitungnya sendiri (`nomorAwal + i + 1`). Selama
-   * belum ada judul bagian hasilnya kebetulan sama; begitu ada, penghitungan
-   * sendiri menggeser seluruh nomor sesudahnya — dan pesan "pertanyaan 12
-   * belum dijawab" menempel pada kotak yang salah, tanpa satu error pun.
    */
   const nomorPer = useMemo(() => {
     const nomor = nomorPertanyaan(semuaPertanyaan);
     return new Map(semuaPertanyaan.map((p, i) => [p.id, nomor[i]]));
   }, [semuaPertanyaan]);
 
-  const isian: IsianKandidat = useMemo(
-    () => ({
+  /** Kelompok berulang — pembaca yang SAMA dengan server (`kelompokBerulang`). */
+  const kelompok = useMemo(() => kelompokBerulang(semuaPertanyaan), [semuaPertanyaan]);
+
+  const isian: IsianKandidat = useMemo(() => {
+    const anggota = new Set([...kelompok.values()].flatMap((k) => k.anggota));
+    const datar = semuaPertanyaan
+      .filter((p) => !anggota.has(p.id) && !kelompok.has(p.id))
+      .map((p) => ({ questionId: p.id, nilai: jawaban[p.id] ?? null }));
+    const berbaris = [...kelompok].map(([judulId, k]) => ({
+      questionId: judulId,
+      nilai: null,
+      baris: (baris[judulId] ?? []).map((b) => k.anggota.map((id) => ({ questionId: id, nilai: b[id] ?? null }))),
+    }));
+    return {
       nama,
       email,
       jabatan,
       posisi,
-      jawaban: semuaPertanyaan.map((p) => ({ questionId: p.id, nilai: jawaban[p.id] ?? null })),
-    }),
-    [nama, email, jabatan, posisi, jawaban, semuaPertanyaan],
-  );
+      ...(dataDiri ? { telepon } : {}),
+      jawaban: [...datar, ...berbaris],
+    };
+  }, [nama, email, telepon, jabatan, posisi, jawaban, baris, semuaPertanyaan, kelompok, dataDiri]);
 
   const labelBaku = (kunci: string, bawaan: string) =>
     isianBaku.find((i) => i.kunci === kunci)?.label ?? bawaan;
@@ -155,23 +191,49 @@ export default function FormScreeningKandidat({
     masalah.find((m) => m.kunci === kunci && m.nomor === nomor)?.pesan ?? null;
 
   /**
+   * LANGKAH formulir data diri (M1b, 24 Oktober 2026, K-I). Satu langkah = satu
+   * kelompok, dipotong `langkahForm()` di setiap judul bagian; bagian awal tiap
+   * form ikut langkahnya sendiri. Langkah pertama memuat isian baku. Bukan
+   * formulir data diri = satu langkah berisi semuanya (prescreening & tes
+   * teknis tetap satu gulungan).
+   */
+  const langkah = useMemo(() => {
+    if (!dataDiri) return [{ judul: null as string | null, bagian: forms }];
+    const hasil: { judul: string | null; bagian: FormBagian[] }[] = [];
+    forms.forEach((f, fi) => {
+      for (const l of langkahForm(f.pertanyaan)) {
+        const isi = f.pertanyaan.slice(l.dari, l.sampai);
+        const pertama = fi === 0 && l.dari === 0;
+        if (isi.length === 0 && !pertama) continue;
+        hasil.push({ judul: l.judul ?? (pertama ? null : f.judul), bagian: [{ ...f, pertanyaan: isi }] });
+      }
+    });
+    return hasil.length ? hasil : [{ judul: null, bagian: [] }];
+  }, [dataDiri, forms]);
+  const [langkahKe, setLangkahKe] = useState(() =>
+    Math.min(Math.max(sementara?.langkah ?? 0, 0), Math.max(langkah.length - 1, 0)),
+  );
+  const terakhir = langkahKe >= langkah.length - 1;
+
+  const pertanyaanTerbit = () =>
+    semuaPertanyaan.map((p) => ({
+      id: p.id,
+      label: p.label,
+      bentuk: p.bentuk,
+      pilihan: p.pilihan,
+      wajib: p.wajib,
+      berulang: p.berulang ?? false,
+      maksBaris: p.maksBaris ?? null,
+    }));
+
+  /**
    * Isian diperiksa SEBELUM pilihan apa pun atas SoW dikirim — termasuk "tidak
    * bersedia" (20 Oktober 2026, keputusan HRD): kandidat mengisi semua
    * jawaban dulu, baru memilih di akhir, dan jawabannya tersimpan di kedua
    * pilihan. Pemeriksanya sama dengan server.
    */
   function periksaDulu(): boolean {
-    const temuan = periksaIsianKandidat(
-      semuaPertanyaan.map((p) => ({
-        id: p.id,
-        label: p.label,
-        bentuk: p.bentuk,
-        pilihan: p.pilihan,
-        wajib: p.wajib,
-      })),
-      isian,
-      pilihan,
-    );
+    const temuan = periksaIsianKandidat(pertanyaanTerbit(), isian, pilihan, { telepon: dataDiri });
 
     setMasalah(temuan);
     if (temuan.length > 0) {
@@ -181,11 +243,59 @@ export default function FormScreeningKandidat({
     return true;
   }
 
+  /**
+   * Pemeriksaan SATU langkah sebelum Lanjut (K-I) — aturan yang sama, disaring
+   * ke isian baku (langkah pertama) dan nomor pertanyaan langkah itu.
+   */
+  function periksaLangkah(ke: number): boolean {
+    const nomorLangkah = new Set(
+      langkah[ke].bagian.flatMap((b) => b.pertanyaan.map((p) => nomorPer.get(p.id) ?? null)).filter((n) => n !== null),
+    );
+    const temuan = periksaIsianKandidat(pertanyaanTerbit(), isian, pilihan, { telepon: dataDiri }).filter((m) =>
+      m.kunci !== null ? ke === 0 : m.nomor !== null && nomorLangkah.has(m.nomor),
+    );
+    setMasalah(temuan);
+    if (temuan.length > 0) {
+      setKabar('Ada isian yang belum benar di langkah ini.');
+      return false;
+    }
+    setKabar(null);
+    return true;
+  }
+
+  /**
+   * Simpan sementara di server tiap pindah langkah (K-I). BUKAN mengirim:
+   * server tidak mengubah status, isian baku, maupun riwayat. Kegagalannya
+   * tidak menahan perpindahan — disebut kecil saja.
+   */
+  async function simpanSementaraKe(ke: number) {
+    try {
+      const res = await fetch(`/api/screening/${token}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ aksi: 'SIMPAN_SEMENTARA', langkah: ke, isian }),
+      });
+      setSimpanKabar(res.ok ? 'Isian tersimpan sementara.' : 'Isian belum tersimpan sementara — jangan tutup halaman ini.');
+    } catch {
+      setSimpanKabar('Isian belum tersimpan sementara — jangan tutup halaman ini.');
+    }
+  }
+
+  function pindahLangkah(ke: number) {
+    if (ke > langkahKe && !periksaLangkah(langkahKe)) return;
+    if (ke < langkahKe) {
+      setMasalah([]);
+      setKabar(null);
+    }
+    setLangkahKe(ke);
+    void simpanSementaraKe(ke);
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0 });
+  }
+
   async function kirim() {
     // Centangan "saya menyetujui perjanjian di atas" DIBUANG (20 Oktober 2026):
     // SoW sekarang dibaca di AKHIR halaman, dan tombol yang ditekan di bawahnya
-    // — setuju atau tidak bersedia — itulah pilihannya. Centangan di samping
-    // tombol "setuju" cuma meminta orang menyatakan hal yang sama dua kali.
+    // — setuju atau tidak bersedia — itulah pilihannya.
     if (!periksaDulu()) return;
 
     setSibuk(true);
@@ -237,8 +347,6 @@ export default function FormScreeningKandidat({
         setKabar(out?.message ?? 'Tindakan gagal. Coba lagi.');
         return;
       }
-      // Ber-SoW: keputusannya tetap di tim rekrutmen, jadi kalimatnya tidak
-      // boleh menyatakan lamarannya ditutup.
       setSelesai(
         naskah
           ? 'Terima kasih. Jawaban Anda sudah kami terima, beserta pilihan Anda atas SoW. Tim rekrutmen akan meninjaunya.'
@@ -266,6 +374,9 @@ export default function FormScreeningKandidat({
     );
   }
 
+  const tampilBaku = langkahKe === 0;
+  const isiLangkah = langkah[langkahKe] ?? langkah[0];
+
   return (
     <main className="mx-auto min-h-screen max-w-2xl p-4 sm:p-6">
       <div className="space-y-5 rounded-xl border border-zinc-100 bg-white p-5 shadow-kartu sm:p-6">
@@ -277,105 +388,146 @@ export default function FormScreeningKandidat({
             Isi paling lambat <strong>{berlakuSampai}</strong>. Sesudah itu tautan ini tidak bisa
             dibuka lagi.
           </p>
-        </div>
-
-        {/* Empat isian baku. Terisi dari lamaran, boleh dikoreksi. */}
-        <section className="space-y-4">
-          <h2 className="text-label font-semibold uppercase tracking-label text-soil">
-            Data Anda
-          </h2>
-
-          <Baris label={labelBaku('nama', 'Nama lengkap')} wajib salah={pesanUntuk('nama', null)}>
-            <input
-              value={nama}
-              onChange={(e) => setNama(e.target.value)}
-              className={kotak}
-              autoComplete="name"
-            />
-          </Baris>
-
-          <Baris
-            label={labelBaku('email', 'Alamat email')}
-            wajib
-            salah={pesanUntuk('email', null)}
-            keterangan="Link tes akan dikirim ke alamat ini. Pastikan benar."
-          >
-            <input
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className={kotak}
-              inputMode="email"
-              autoComplete="email"
-            />
-          </Baris>
-
-          {pilihan.jabatan.length === 0 && pilihan.posisi.length === 0 ? (
-            // Daftar lowongan belum dirinci HRD. Dikatakan apa adanya, bukan
-            // ditampilkan sebagai kotak kosong yang tidak bisa dipilih — dan
-            // isiannya tidak diwajibkan, karena orang yang membuka halaman ini
-            // tidak bisa berbuat apa pun soal itu.
-            <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-dasar text-amber-800">
-              Daftar jenjang jabatan dan posisi belum tersedia, jadi kedua isian itu dilewati.
-              Posisi yang Anda lamar sudah kami catat dari lamaran Anda.
-            </p>
-          ) : (
+          {langkah.length > 1 && (
             <>
-              {pilihan.jabatan.length > 0 && (
-                <Baris
-                  label={labelBaku('jabatan', 'Jenjang jabatan yang dilamar')}
-                  wajib
-                  salah={pesanUntuk('jabatan', null)}
-                >
-                  <select
-                    value={jabatan}
-                    onChange={(e) => setJabatan(e.target.value)}
-                    className={kotak}
-                  >
-                    <option value="">— pilih —</option>
-                    {pilihan.jabatan.map((x) => (
-                      <option key={x} value={x}>
-                        {x}
-                      </option>
-                    ))}
-                  </select>
-                </Baris>
-              )}
-
-              {pilihan.posisi.length > 0 && (
-                <Baris
-                  label={labelBaku('posisi', 'Posisi yang dilamar')}
-                  wajib
-                  salah={pesanUntuk('posisi', null)}
-                >
-                  <select
-                    value={posisi}
-                    onChange={(e) => setPosisi(e.target.value)}
-                    className={kotak}
-                  >
-                    <option value="">— pilih —</option>
-                    {pilihan.posisi.map((x) => (
-                      <option key={x} value={x}>
-                        {x}
-                      </option>
-                    ))}
-                  </select>
-                </Baris>
-              )}
+              <p className="mt-3 text-label font-semibold uppercase tracking-label text-soil">
+                Langkah {langkahKe + 1} dari {langkah.length}
+                {isiLangkah.judul ? ` · ${isiLangkah.judul}` : ' · Identitas'}
+              </p>
+              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-zinc-100" aria-hidden>
+                <div
+                  className="h-full rounded-full bg-brand-600"
+                  style={{ width: `${((langkahKe + 1) / langkah.length) * 100}%` }}
+                />
+              </div>
+              <p className="mt-1.5 text-meta text-tinta-redup">
+                Isian tersimpan sementara setiap pindah langkah — kalau halaman tertutup, buka lagi
+                tautannya untuk melanjutkan.
+              </p>
             </>
           )}
-        </section>
+        </div>
 
-        {/* Satu bagian per form, judulnya dari judul form itu. Dipisah begini,
-            bukan disatukan jadi satu daftar panjang, karena pertanyaan
-            kompetensi menuntut cara berpikir yang berbeda dari pertanyaan
-            kesediaan — dan yang menjawabnya perlu tahu ia sedang di bagian mana. */}
-        {forms.map((f, fi) => (
+        {/* Isian baku. Terisi dari lamaran, boleh dikoreksi. */}
+        {tampilBaku && (
+          <section className="space-y-4">
+            <h2 className="text-label font-semibold uppercase tracking-label text-soil">
+              {dataDiri ? 'Identitas' : 'Data Anda'}
+            </h2>
+
+            <Baris label={labelBaku('nama', 'Nama lengkap')} wajib salah={pesanUntuk('nama', null)}>
+              <input
+                value={nama}
+                onChange={(e) => setNama(e.target.value)}
+                className={kotak}
+                autoComplete="name"
+              />
+            </Baris>
+
+            <Baris
+              label={labelBaku('email', 'Alamat email')}
+              wajib
+              salah={pesanUntuk('email', null)}
+              keterangan={dataDiri ? 'Kabar berikutnya dikirim ke alamat ini. Pastikan benar.' : 'Link tes akan dikirim ke alamat ini. Pastikan benar.'}
+            >
+              <input
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className={kotak}
+                inputMode="email"
+                autoComplete="email"
+              />
+            </Baris>
+
+            {/* Nomor WhatsApp (K-K) — formulir data diri saja. Koreksi di sini
+                tersimpan di jawaban ini saja; tim rekrutmen yang memutuskan
+                memakainya. Pemeriksanya `bacaNomor()`, sama dengan server. */}
+            {dataDiri && (
+              <Baris
+                label={labelBaku('telepon', 'Nomor WhatsApp')}
+                wajib
+                salah={pesanUntuk('telepon', null)}
+                keterangan="Terisi dari lamaran Anda. Kalau sudah berganti, perbaiki di sini."
+              >
+                <input
+                  value={telepon}
+                  onChange={(e) => setTelepon(e.target.value)}
+                  className={kotak}
+                  inputMode="tel"
+                  autoComplete="tel"
+                  placeholder="08…"
+                />
+              </Baris>
+            )}
+
+            {pilihan.jabatan.length === 0 && pilihan.posisi.length === 0 ? (
+              // Daftar lowongan belum dirinci HRD. Dikatakan apa adanya, bukan
+              // ditampilkan sebagai kotak kosong yang tidak bisa dipilih — dan
+              // isiannya tidak diwajibkan, karena orang yang membuka halaman ini
+              // tidak bisa berbuat apa pun soal itu.
+              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-dasar text-amber-800">
+                Daftar jenjang jabatan dan posisi belum tersedia, jadi kedua isian itu dilewati.
+                Posisi yang Anda lamar sudah kami catat dari lamaran Anda.
+              </p>
+            ) : (
+              <>
+                {pilihan.jabatan.length > 0 && (
+                  <Baris
+                    label={labelBaku('jabatan', 'Jenjang jabatan yang dilamar')}
+                    wajib
+                    salah={pesanUntuk('jabatan', null)}
+                  >
+                    <select
+                      value={jabatan}
+                      onChange={(e) => setJabatan(e.target.value)}
+                      className={kotak}
+                    >
+                      <option value="">— pilih —</option>
+                      {pilihan.jabatan.map((x) => (
+                        <option key={x} value={x}>
+                          {x}
+                        </option>
+                      ))}
+                    </select>
+                  </Baris>
+                )}
+
+                {pilihan.posisi.length > 0 && (
+                  <Baris
+                    label={labelBaku('posisi', 'Posisi yang dilamar')}
+                    wajib
+                    salah={pesanUntuk('posisi', null)}
+                  >
+                    <select
+                      value={posisi}
+                      onChange={(e) => setPosisi(e.target.value)}
+                      className={kotak}
+                    >
+                      <option value="">— pilih —</option>
+                      {pilihan.posisi.map((x) => (
+                        <option key={x} value={x}>
+                          {x}
+                        </option>
+                      ))}
+                    </select>
+                  </Baris>
+                )}
+              </>
+            )}
+          </section>
+        )}
+
+        {/* Satu bagian per form, judulnya dari judul form itu. Pada formulir
+            data diri hanya bagian langkah yang sedang dibuka. */}
+        {isiLangkah.bagian.map((f, fi) => (
           <IsiBagian
-            key={`${f.judul}-${fi}`}
+            key={`${f.judul}-${langkahKe}-${fi}`}
             bagian={f}
             nomorPer={nomorPer}
             jawaban={jawaban}
             ubah={(id, nilai) => setJawaban((lama) => ({ ...lama, [id]: nilai }))}
+            baris={baris}
+            ubahBaris={(judulId, isiBaru) => setBaris((lama) => ({ ...lama, [judulId]: isiBaru }))}
             pesanUntuk={(nomor) => pesanUntuk(null, nomor)}
           />
         ))}
@@ -390,7 +542,7 @@ export default function FormScreeningKandidat({
             dalamnya. NaskahTampil membaca penanda susunannya (tebal, miring,
             perataan) jadi elemen React satu per satu; tidak ada
             dangerouslySetInnerHTML di jalur ini, dan jangan ditambahkan. */}
-        {naskah && (
+        {naskah && terakhir && (
           <section>
             <h2 className="text-label font-semibold uppercase tracking-label text-soil">SoW</h2>
             <p className="mt-1 text-dasar font-medium text-tinta">{naskah.judul}</p>
@@ -416,32 +568,66 @@ export default function FormScreeningKandidat({
             </p>
           )}
 
-          <button
-            onClick={kirim}
-            disabled={sibuk}
-            className={kelasTombol('utama', 'besar', 'w-full text-dasar')}
-          >
-            {sibuk ? 'Mengirim…' : (naskah?.labelSetuju ?? TANPA_NASKAH.labelSetuju)}
-          </button>
+          {!terakhir ? (
+            // Kembali / Lanjut (K-I). Lanjut memeriksa langkah ini lebih dulu.
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+              <button
+                type="button"
+                onClick={() => pindahLangkah(langkahKe - 1)}
+                disabled={langkahKe === 0}
+                className={kelasTombol('sekunder', 'besar', 'w-full text-dasar sm:w-auto')}
+              >
+                Kembali
+              </button>
+              <button
+                type="button"
+                onClick={() => pindahLangkah(langkahKe + 1)}
+                className={kelasTombol('utama', 'besar', 'w-full text-dasar sm:w-auto')}
+              >
+                Lanjut
+              </button>
+            </div>
+          ) : (
+            <>
+              {langkah.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => pindahLangkah(langkahKe - 1)}
+                  disabled={sibuk}
+                  className={kelasTombol('sekunder', 'besar', 'w-full text-dasar')}
+                >
+                  Kembali
+                </button>
+              )}
+              <button
+                onClick={kirim}
+                disabled={sibuk}
+                className={kelasTombol('utama', 'besar', 'w-full text-dasar')}
+              >
+                {sibuk ? 'Mengirim…' : (naskah?.labelSetuju ?? TANPA_NASKAH.labelSetuju)}
+              </button>
+            </>
+          )}
+
+          {simpanKabar && langkah.length > 1 && (
+            <p className="text-center text-meta text-tinta-redup">{simpanKabar}</p>
+          )}
 
           {/* "Tidak bersedia" sengaja berupa tautan teks, bukan tombol sebesar
               yang di atas: keputusannya tidak bisa dibatalkan kandidat, dan beda
               ukuran itu sendiri mengurangi salah tekan di layar sempit.
               Penekanan pertama hanya membuka konfirmasi, tidak mengeksekusi. */}
-          {!menolak ? (
+          {terakhir && !menolak ? (
             <button
               onClick={() => setMenolak(true)}
               disabled={sibuk}
               className="w-full text-center text-dasar text-tinta-redup underline hover:text-zinc-700 disabled:opacity-50"
             >
               {/* Tulisannya dari naskah yang dibekukan saat tautan diterbitkan,
-                  sama seperti tombol setuju. Sebelum 28 Agustus 2026 tombol ini
-                  KOSONG — `labelTolak` tersimpan, dibekukan, lalu tidak pernah
-                  digambar. Yang tampil cuma garis bawah tanpa tulisan, dan tidak
-                  ada error yang muncul; yang menemukannya kandidat. */}
+                  sama seperti tombol setuju. */}
               {naskah?.labelTolak ?? TANPA_NASKAH.labelTolak}
             </button>
-          ) : (
+          ) : terakhir ? (
             <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4">
               <p className="text-dasar font-medium text-tinta">
                 {naskah
@@ -476,7 +662,7 @@ export default function FormScreeningKandidat({
                 </button>
               </div>
             </div>
-          )}
+          ) : null}
         </section>
       </div>
 
@@ -496,21 +682,42 @@ export default function FormScreeningKandidat({
  * gambarannya. Ini tidak membatalkan catatan di kepala berkas ("layar HRD dan
  * halaman kandidat bukan satu komponen") — yang dibagi cuma isi bagiannya;
  * kotak data baku, SoW, dan tombol kirim tetap milik halaman ini sendiri.
+ *
+ * M1b (24 Oktober 2026): soal BERNOMOR untuk prescreening & tes teknis
+ * (`bagian.bernomor`, nomor dari `nomorPertanyaan()` — sama dengan teks
+ * WhatsApp; judul bagian tidak dinomori, formulir data diri tidak dinomori),
+ * dan kelompok berulang digambar per baris dengan "+ Tambah baris".
  */
 export function IsiBagian({
   bagian: f,
   nomorPer,
   jawaban,
   ubah,
+  baris = {},
+  ubahBaris,
   pesanUntuk,
 }: {
   bagian: FormBagian;
   nomorPer: Map<string, number | null>;
   jawaban: Record<string, NilaiJawaban>;
   ubah: (id: string, nilai: NilaiJawaban) => void;
+  /** Isi kelompok berulang: id judul → baris → id pertanyaan → nilai. */
+  baris?: Record<string, Record<string, NilaiJawaban>[]>;
+  /** Tidak diberikan (pratinjau) = baris tidak bisa ditambah. */
+  ubahBaris?: (judulId: string, isi: Record<string, NilaiJawaban>[]) => void;
   pesanUntuk: (nomor: number | null) => string | null;
 }) {
   if (f.pertanyaan.length === 0 && !(f.ujian && f.petunjuk)) return null;
+
+  // Kelompok berulang di bagian ini: judul → anggota (pembaca yang sama dengan
+  // server). Anggota tidak digambar di daftar datar — mereka digambar per baris.
+  const kelompok = kelompokBerulang(f.pertanyaan);
+  const anggota = new Set([...kelompok.values()].flatMap((k) => k.anggota));
+  const perId = new Map(f.pertanyaan.map((p) => [p.id, p]));
+  const labelBernomor = (p: Pertanyaan) => {
+    const n = f.bernomor ? nomorPer.get(p.id) : null;
+    return n ? `${n}. ${p.label}` : p.label;
+  };
 
   return (
     <section className="space-y-4">
@@ -539,21 +746,92 @@ export function IsiBagian({
         </div>
       )}
 
-      {f.pertanyaan.map((p) =>
+      {f.pertanyaan.map((p) => {
+        if (anggota.has(p.id)) return null;
         // Judul bagian bukan pertanyaan: tidak ada kotak isian, tidak
         // ada tanda wajib, tidak ada nomor. Ia cuma memecah daftar
         // panjang jadi bagian yang bisa dikerjakan satu per satu.
-        adalahJudul(p.bentuk) ? (
-          <h3 key={p.id} className="border-t border-zinc-200 pt-4 text-dasar font-bold text-tinta">
-            {p.label}
-            {p.hint && (
-              <span className="mt-0.5 block text-meta font-normal text-tinta-redup">{p.hint}</span>
-            )}
-          </h3>
-        ) : (
+        if (adalahJudul(p.bentuk)) {
+          const k = kelompok.get(p.id);
+          const judul = (
+            <h3 key={p.id} className="border-t border-zinc-200 pt-4 text-dasar font-bold text-tinta">
+              {p.label}
+              {p.hint && (
+                <span className="mt-0.5 block text-meta font-normal text-tinta-redup">{p.hint}</span>
+              )}
+            </h3>
+          );
+          if (!k) return judul;
+          // Kelompok berulang (K-J): minimal satu baris tampil supaya
+          // pertanyaannya terbaca; baris yang tidak diisi tidak dikirim.
+          const isi = baris[p.id]?.length ? baris[p.id] : [{}];
+          const tulisBaris = (b: number, id: string, nilai: NilaiJawaban) =>
+            ubahBaris?.(
+              p.id,
+              isi.map((r, i) => (i === b ? { ...r, [id]: nilai } : r)),
+            );
+          return (
+            <div key={p.id} className="space-y-3">
+              {judul}
+              {isi.map((r, b) => (
+                <div key={b} className="space-y-3 rounded-xl border border-zinc-200 p-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-label font-semibold uppercase tracking-label text-soil">
+                      Baris {b + 1}
+                    </span>
+                    {ubahBaris && isi.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => ubahBaris(p.id, isi.filter((_, i) => i !== b))}
+                        className="text-meta text-tinta-redup underline hover:text-rose-700"
+                      >
+                        Hapus baris
+                      </button>
+                    )}
+                  </div>
+                  {k.anggota.map((id) => {
+                    const q = perId.get(id);
+                    if (!q) return null;
+                    return (
+                      <Baris
+                        key={id}
+                        label={labelBernomor(q)}
+                        wajib={q.wajib}
+                        keterangan={q.hint ?? undefined}
+                      >
+                        <Isian pertanyaan={q} nilai={r[id] ?? null} ubah={(nilai) => tulisBaris(b, id, nilai)} />
+                      </Baris>
+                    );
+                  })}
+                </div>
+              ))}
+              {/* Masalah kelompok (batas baris, wajib per baris) ditulis
+                  pemeriksa dengan nomor pertanyaan anggotanya. */}
+              {k.anggota.map((id) => {
+                const pesan = pesanUntuk(nomorPer.get(id) ?? null);
+                return pesan ? (
+                  <span key={id} className="block text-meta text-rose-600">
+                    {pesan}
+                  </span>
+                ) : null;
+              })}
+              {ubahBaris && (
+                <button
+                  type="button"
+                  onClick={() => ubahBaris(p.id, [...isi, {}])}
+                  disabled={isi.length >= k.maks}
+                  className={kelasTombol('sekunder', 'sedang', 'w-full sm:w-auto')}
+                >
+                  + Tambah baris {isi.length >= k.maks ? `(maksimal ${k.maks})` : ''}
+                </button>
+              )}
+            </div>
+          );
+        }
+        return (
           <Baris
             key={p.id}
-            label={p.label}
+            label={labelBernomor(p)}
             wajib={p.wajib}
             keterangan={p.hint ?? undefined}
             salah={pesanUntuk(nomorPer.get(p.id) ?? null)}
@@ -561,8 +839,8 @@ export function IsiBagian({
             <TautanBahan alamat={p.tautanBahan ?? null} />
             <Isian pertanyaan={p} nilai={jawaban[p.id] ?? null} ubah={(nilai) => ubah(p.id, nilai)} />
           </Baris>
-        ),
-      )}
+        );
+      })}
     </section>
   );
 }

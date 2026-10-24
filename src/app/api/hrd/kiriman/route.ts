@@ -488,7 +488,6 @@ async function kirimSatu(
 
   if (b.jenis === 'PRESCREENING') {
     if (l.testSessionId) throw new KirimanError('Kandidat ini sudah punya link psikotes.');
-    if (l.status !== 'LOLOS_CV') throw new KirimanError('Prescreening hanya dikirim ke kandidat di tahap Lolos CV.');
     // Jejak menang atas mode lowongan (K3, 22 Oktober 2026 — temuan P2).
     const halanganAplikasi = await halanganKirimAplikasi(l.id);
     if (halanganAplikasi) throw new KirimanError(halanganAplikasi);

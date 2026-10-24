@@ -208,7 +208,11 @@ export default function PenyuntingTemplate({
     router.refresh();
   }
 
-  const penanda = penandaUntuk(jenis);
+  // Putaran 7: `{{tenggat}}` DITOLAK di undangan psikotes (lama berlaku tidak
+  // boleh terbaca lebih panjang) — tombolnya tidak ditawarkan di sana.
+  // `penandaUntuk()` tetap apa adanya supaya pesan penolakannya yang khusus
+  // tetap muncul kalau penandanya diketik tangan.
+  const penanda = penandaUntuk(jenis).filter((k) => !(jenis === 'PSIKOTES' && k === 'tenggat'));
   const keteranganPenanda = new Map<string, string>(PENANDA_KIRIMAN.map((p) => [p.kunci, p.keterangan]));
 
   return (
@@ -237,9 +241,10 @@ export default function PenyuntingTemplate({
           <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-isi text-amber-900">
             <p className="font-semibold">Belum ada template — lowongan ini belum bisa dikirimi prescreening.</p>
             <p className="mt-1 max-w-baca text-meta">
-              Selama tidak ada template, kandidat lowongan ini melewati tahap prescreening dan langsung masuk
-              Psikotes. &quot;Buat template&quot; mengisi kotak dengan contoh awal; template baru berlaku setelah
-              disimpan.
+              {(jumlahSoal ?? 0) > 0
+                ? 'Lowongan ini memasang soal prescreening, jadi selama tidak ada template kandidat barunya tertahan di Lolos CV.'
+                : 'Selama tidak ada template (dan tidak ada soal prescreening dipasang), kandidat lowongan ini melewati tahap prescreening dan langsung masuk Psikotes.'}{' '}
+              &quot;Buat template&quot; mengisi kotak dengan contoh awal; template baru berlaku setelah disimpan.
             </p>
             <button
               type="button"

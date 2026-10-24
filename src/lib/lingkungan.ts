@@ -201,16 +201,25 @@ export function periksaLingkungan(e: Env = process.env): string[] {
  * Aturannya sama dengan `tafsir:awal`: ke produksi harus disebut tegas
  * (`--produksi`). Sebaliknya juga ditolak — `--produksi` ke database yang
  * BUKAN produksi berarti orangnya mengira sedang menulis ke tempat lain.
- * `--periksa` tidak menyambung ke database sama sekali, jadi selalu boleh.
  * `produksiDilarang` (skrip `reset:*`, 23 Oktober 2026): produksi ditolak TANPA
  * pengecualian.
+ *
+ * **Putaran 8 (24 Oktober 2026):**
+ *  - `--periksa` HANYA meloloskan skrip yang memang mendukungnya
+ *    (`dukungPeriksa` — importer norma & tafsir, yang tidak menyambung ke
+ *    database saat `--periksa`). Dulu ia meloloskan SEMUA skrip, termasuk yang
+ *    tidak membaca `--periksa` sama sekali — lalu menulis ke produksi tanpa
+ *    `--produksi`.
+ *  - Ke produksi butuh `--produksi` DAN ref proyek: `--produksi=<ref>`, atau
+ *    `--produksi` lalu ref diketik di terminal (`perluKetikRef()`,
+ *    `pastikanSasaran()`). Ref yang keliru ditolak.
  *
  * null = boleh jalan.
  */
 export function tolakTulisProduksi(
   e: Env,
   argv: readonly string[],
-  opsi: { produksiDilarang?: boolean } = {},
+  opsi: { produksiDilarang?: boolean; dukungPeriksa?: boolean } = {},
 ): string | null {
   const keProduksi = ['DATABASE_URL', 'DIRECT_URL'].some((k) => refSupabase(e[k]) === PRODUKSI_REF);
   // Skrip pengosong (reset:*) tidak pernah ke produksi — --produksi pun tidak
@@ -221,17 +230,31 @@ export function tolakTulisProduksi(
       'boleh dijalankan ke produksi — juga dengan --produksi. Pakai staging (npm run staging:hapus-kandidat).'
     );
   }
-  if (argv.includes('--periksa')) return null;
-  const disebut = argv.includes('--produksi');
-  if (keProduksi && !disebut) {
+  if (opsi.dukungPeriksa && argv.includes('--periksa')) return null;
+  const bendera = argv.find((a) => a === '--produksi' || a.startsWith('--produksi='));
+  if (keProduksi && !bendera) {
     return (
       `Database sasaran adalah PRODUKSI (ref ${PRODUKSI_REF}), dan skrip ini MENULIS ke database.\n` +
-      'Kalau memang disengaja dan sudah disetujui, ulangi dengan --produksi. ' +
-      'Untuk mencoba, pakai staging (npm run seed:staging / dev:staging) atau --periksa.'
+      'Kalau memang disengaja dan sudah disetujui, ulangi dengan --produksi (lalu ketik ref proyeknya) ' +
+      'atau --produksi=<ref>. Untuk mencoba, pakai staging (npm run seed:staging / dev:staging).'
     );
   }
-  if (!keProduksi && disebut) {
+  if (keProduksi && bendera?.startsWith('--produksi=') && bendera.slice('--produksi='.length) !== PRODUKSI_REF) {
+    return '--produksi=<ref> tidak cocok dengan ref proyek produksi. Tidak dijalankan.';
+  }
+  if (!keProduksi && bendera) {
     return `--produksi disebut, tetapi DATABASE_URL bukan proyek produksi (ref ${refSupabase(e.DATABASE_URL) ?? 'tak dikenal'}). Tidak dijalankan.`;
   }
   return null;
+}
+
+/** Ke produksi dengan `--produksi` polos → ref proyek wajib diketik dulu (putaran 8). */
+export function perluKetikRef(e: Env, argv: readonly string[]): boolean {
+  const keProduksi = ['DATABASE_URL', 'DIRECT_URL'].some((k) => refSupabase(e[k]) === PRODUKSI_REF);
+  return keProduksi && argv.includes('--produksi');
+}
+
+/** Ref yang diketik sama dengan ref proyek produksi. */
+export function refKetikanCocok(teks: string): boolean {
+  return teks.trim() === PRODUKSI_REF;
 }

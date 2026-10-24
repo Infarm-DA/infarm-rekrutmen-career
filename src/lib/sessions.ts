@@ -14,7 +14,8 @@ import { paketLowongan } from './posisi';
 import { paketTahapLowongan } from './screening-paket';
 import { tolakTesMati } from './lowongan';
 import { DURASI_SIMULASI_DETIK } from './simulasi-soal';
-import { bukaRiwayat, denganRiwayat, type CatatanRiwayat } from './riwayat-tahap';
+import { bukaRiwayat, denganRiwayat, type CatatanRiwayat, type Pencatat } from './riwayat-tahap';
+import { aturJejakKeputusan, bersihkanKeluarSesi, catatKeluarSesi } from './jejak-keluar';
 import { TRANSAKSI_RIWAYAT, type KeadaanRiwayat } from './riwayat-aturan';
 import type { Prisma } from '@prisma/client';
 
@@ -26,10 +27,10 @@ import type { Prisma } from '@prisma/client';
 function denganRiwayatSesi<T>(
   sessionId: string,
   catatan: { keadaan: KeadaanRiwayat; olehId: string | null } & Omit<CatatanRiwayat, 'keadaan' | 'olehId'>,
-  fn: (db: Prisma.TransactionClient) => Promise<T>,
+  fn: (db: Prisma.TransactionClient, sebelum: Pencatat['sebelum']) => Promise<T>,
 ): Promise<T> {
   return denganRiwayat({ sessionId }, async (tx, riwayat) => {
-    const hasil = await fn(tx);
+    const hasil = await fn(tx, riwayat.sebelum);
     await riwayat.catat({ testSessionId: sessionId, ...catatan });
     return hasil;
   });
@@ -276,7 +277,7 @@ function statusFromAttempts(session: SessionForAction): SessionStatus {
  * yang sudah ada TIDAK dihapus — sesi yang dibatalkan tetap bisa diaudit dan
  * bisa diaktifkan kembali.
  */
-export async function cancelSession(sessionId: string, olehId: string | null = null) {
+export async function cancelSession(sessionId: string, olehId: string | null = null, alasan?: string | null) {
   const session = await loadForAction(sessionId);
   if (session.status === SessionStatus.CANCELLED) {
     throw new SessionActionError('Sesi ini sudah dibatalkan.');
@@ -287,12 +288,15 @@ export async function cancelSession(sessionId: string, olehId: string | null = n
         'Hasilnya tetap tersimpan.',
     );
   }
-  return denganRiwayatSesi(sessionId, { keadaan: 'sesi_dibatalkan', olehId }, (db) =>
-    db.testSession.update({
+  return denganRiwayatSesi(sessionId, { keadaan: 'sesi_dibatalkan', olehId }, async (db, sebelum) => {
+    const s = await db.testSession.update({
       where: { id: sessionId },
       data: { status: SessionStatus.CANCELLED },
-    }),
-  );
+    });
+    // G1: sesi yang dibatalkan terbaca di Tidak lolos — tahapnya dicatat.
+    await catatKeluarSesi(db, sebelum, alasan ?? null);
+    return s;
+  });
 }
 
 /** Kebalikan cancelSession. Status dihitung ulang dari keadaan attempt. */
@@ -302,12 +306,16 @@ export async function reactivateSession(sessionId: string, olehId: string | null
     throw new SessionActionError('Sesi ini tidak sedang dibatalkan.');
   }
   const expired = session.expiresAt.getTime() <= Date.now();
-  return denganRiwayatSesi(sessionId, { keadaan: 'dibuka_lagi', olehId }, (db) =>
-    db.testSession.update({
+  return denganRiwayatSesi(sessionId, { keadaan: 'dibuka_lagi', olehId }, async (db, sebelum) => {
+    const s = await db.testSession.update({
       where: { id: sessionId },
       data: { status: expired ? SessionStatus.EXPIRED : statusFromAttempts(session) },
-    }),
-  );
+    });
+    // Tahap keluar dari pembatalan (atau dari "Tidak lolos" sebelum tes) basi
+    // begitu sesinya hidup lagi.
+    await bersihkanKeluarSesi(db, sebelum);
+    return s;
+  });
 }
 
 /**
@@ -640,9 +648,17 @@ export async function setHiringDecision(
   db?: Prisma.TransactionClient,
 ): Promise<TestSession> {
   if (!db) {
-    return denganRiwayatSesi(args.sessionId, { keadaan: 'diputuskan', olehId: args.olehId }, (tx) =>
-      setHiringDecision(args, tx),
-    );
+    const keadaan: KeadaanRiwayat =
+      args.decision === HiringDecision.REJECTED
+        ? 'tidak_lolos'
+        : args.decision === HiringDecision.RESERVE
+          ? 'cadangan'
+          : 'diputuskan';
+    return denganRiwayatSesi(args.sessionId, { keadaan, olehId: args.olehId }, async (tx, sebelum) => {
+      const s = await setHiringDecision(args, tx);
+      await aturJejakKeputusan(tx, sebelum, args.decision, args.note ?? null);
+      return s;
+    });
   }
   const q = db;
   const { sessionId, decision, note, olehId } = args;

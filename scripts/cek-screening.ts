@@ -47,6 +47,10 @@ import {
   tulisBulanTahun,
   BENTUK_UTAMA,
   sebutanBentuk,
+  isianBakuUntuk,
+  kelompokBerulang,
+  langkahForm,
+  MAKS_BARIS_BAWAAN,
 } from '../src/lib/screening';
 import {
   periksaBukaTautan,
@@ -904,7 +908,9 @@ for (const b of SEMUA_BENTUK) {
   const boleh = BENTUK_UJIAN.includes(b);
   sama(
     `bentuk ${b} di ujian ${boleh ? 'diterima' : 'DITOLAK'}`,
-    ringkas(ujian({ pertanyaan: [tanya({ bentuk: b, label: 'Soal contoh' })] })).length === 0,
+    ringkas(
+      ujian({ pertanyaan: [tanya({ bentuk: b, label: 'Soal contoh', pilihan: butuhPilihan(b) ? ['A', 'B'] : [] })] }),
+    ).length === 0,
     boleh,
   );
 }
@@ -1245,9 +1251,28 @@ console.log('\nM1 — bulan & tahun, tautan bahan, petunjuk:');
     ['Petunjuk pengerjaan hanya untuk tes teknis.'],
   );
 
-  // Keputusan 23 Okt 2026: tes teknis TETAP tanpa pilihan ganda (CLAUDE.md).
-  sama('tes teknis tetap menolak pilihan ganda', BENTUK_UJIAN.includes('PILIHAN_SATU'), false);
-  sama('pemilih utama tes teknis tanpa pilihan ganda', BENTUK_UTAMA.UJIAN.includes('PILIHAN_SATU'), false);
+  // K-H (24 Okt 2026, membatalkan keputusan 23 Okt): tes teknis BOLEH pilihan
+  // ganda, TANPA kunci dan tanpa skor apa pun.
+  sama('tes teknis menerima pilihan satu', BENTUK_UJIAN.includes('PILIHAN_SATU'), true);
+  sama('tes teknis menerima pilihan banyak', BENTUK_UJIAN.includes('PILIHAN_BANYAK'), true);
+  sama('pemilih utama tes teknis menawarkan pilihan ganda', BENTUK_UTAMA.UJIAN.includes('PILIHAN_SATU'), true);
+  {
+    const pg = tanya({ label: 'Pendekatan mana yang Anda pilih?', bentuk: 'PILIHAN_SATU', pilihan: ['A', 'B'], kunci: ['A'] });
+    sama(
+      'kunci di pilihan ganda tes teknis DITOLAK saat terbit',
+      periksaFormTerbit(form({ peran: 'UJIAN', jenisId: null, pertanyaan: [pg] })).map((m) => m.pesan),
+      ['Kunci jawaban hanya bisa dipasang pada prescreening.'],
+    );
+    sama('kunci tes teknis DIBUANG saat draf disimpan', rapikanDraf(form({ peran: 'UJIAN', jenisId: null, pertanyaan: [pg] })).pertanyaan[0].kunci, []);
+    sama(
+      'tanpa kunci: tidak ada "benar X dari Y" untuk tes teknis',
+      nilaiPilihanGanda(
+        [{ id: 'q1', bentuk: 'PILIHAN_SATU', kunci: [] }],
+        [{ questionId: 'q1', nilai: 'A' }],
+      ).dari,
+      0,
+    );
+  }
   sama('pemilih utama prescreening', BENTUK_UTAMA.PRESCREENING, ['TEKS_SINGKAT', 'TEKS_PANJANG', 'PILIHAN_SATU']);
   sama(
     'semua bentuk utama memang sah untuk perannya',
@@ -1264,6 +1289,67 @@ console.log('\nM1 — bulan & tahun, tautan bahan, petunjuk:');
     pertanyaan: [{ label: 'Pilih', bentuk: 'PILIHAN_SATU', pilihan: ['a', 'b'], kunci: ['b'], wajib: true }],
   };
   sama('kunci prescreening bertahan di rapikanDraf', rapikanDraf(pre).pertanyaan[0].kunci, ['b']);
+}
+
+// ============================================================
+// M1b (24 Oktober 2026): isian baku WhatsApp, kelompok berulang, langkah
+// ============================================================
+{
+  console.log('\nM1b — isian baku formulir data diri:');
+  sama('formulir data diri: lima isian baku', isianBakuUntuk('FORM').map((i) => i.kunci), ['nama', 'email', 'telepon', 'jabatan', 'posisi']);
+  sama('prescreening & tes teknis tetap empat', [isianBakuUntuk('PRESCREENING').length, isianBakuUntuk('UJIAN').length], [4, 4]);
+  sama('ISIAN_BAKU lama tidak berubah', ISIAN_BAKU.length, 4);
+  const tel = (t: string) => periksaIsianKandidat([], isi({ jawaban: [], telepon: t }), PILIHAN_KOSONG, { telepon: true }).map((m) => m.kunci);
+  sama('WA sah diterima', tel('081234567890'), []);
+  sama('WA kosong ditolak', tel(''), ['telepon']);
+  sama('WA berhuruf ditolak (bacaNomor yang sama)', tel('0812 (WA)'), ['telepon']);
+  sama('tanpa opsi telepon: tidak diperiksa', periksaIsianKandidat([], isi({ jawaban: [] }), PILIHAN_KOSONG).length, 0);
+
+  console.log('\nM1b — kelompok berulang:');
+  const judul = per({ id: 'j1', label: 'Riwayat pekerjaan', bentuk: 'JUDUL_BAGIAN', wajib: false, berulang: true, maksBaris: 2 });
+  const pt = per({ id: 'q1', label: 'Nama perusahaan', bentuk: 'TEKS_SINGKAT', wajib: true });
+  const jab = per({ id: 'q2', label: 'Jabatan', bentuk: 'TEKS_SINGKAT', wajib: false });
+  const daftar = [judul, pt, jab];
+  sama('anggota kelompok dibaca sampai judul berikutnya', [...kelompokBerulang([...daftar, per({ id: 'j2', bentuk: 'JUDUL_BAGIAN', label: 'B' }), per({ id: 'q3' })]).entries()], [['j1', { maks: 2, anggota: ['q1', 'q2'] }]]);
+  const b = (rows: { questionId: string; nilai: string }[][]) =>
+    titik(daftar, isi({ jawaban: [{ questionId: 'j1', nilai: null, baris: rows }] }));
+  sama('dua baris sah', b([[{ questionId: 'q1', nilai: 'PT A' }], [{ questionId: 'q1', nilai: 'PT B' }, { questionId: 'q2', nilai: 'Staf' }]]), []);
+  sama('melebihi maksimal ditolak', b([[{ questionId: 'q1', nilai: 'A' }], [{ questionId: 'q1', nilai: 'B' }], [{ questionId: 'q1', nilai: 'C' }]]), [1]);
+  sama('wajib diperiksa per baris', b([[{ questionId: 'q1', nilai: 'A' }], [{ questionId: 'q2', nilai: 'Staf' }]]), [1]);
+  sama('tanpa baris padahal ada yang wajib → ditolak', titik(daftar, isi({ jawaban: [] })), [1]);
+  sama('jawaban datar untuk anggota kelompok ditolak', titik(daftar, isi({ jawaban: [{ questionId: 'q1', nilai: 'PT A' }] })), [1, 1]);
+  sama(
+    'baris untuk bagian yang tidak berulang ditolak',
+    titik([per({ id: 'j1', bentuk: 'JUDUL_BAGIAN', label: 'A', wajib: false }), pt], isi({ jawaban: [{ questionId: 'j1', nilai: null, baris: [] }] })),
+    [null, 1],
+  );
+  sama(
+    'rapikan: baris kosong dibuang, kelompok kosong tidak disimpan',
+    rapikanIsianKandidat(isi({ jawaban: [{ questionId: 'j1', nilai: null, baris: [[{ questionId: 'q1', nilai: ' ' }], [{ questionId: 'q1', nilai: ' PT A ' }]] }] })).jawaban,
+    [{ questionId: 'j1', nilai: null, baris: [[{ questionId: 'q1', nilai: 'PT A' }]] }],
+  );
+  sama('rapikan: kelompok tanpa isi hilang', rapikanIsianKandidat(isi({ jawaban: [{ questionId: 'j1', nilai: null, baris: [[]] }] })).jawaban, []);
+  sama('jawaban datar lama tetap terbaca seperti dulu', titik([pt], isi({ jawaban: [{ questionId: 'q1', nilai: 'PT A' }] })), []);
+
+  const fBerulang = (over: Partial<PertanyaanDraf>, peran: 'FORM' | 'UJIAN' = 'FORM') =>
+    (peran === 'FORM' ? form : ujian)({
+      pertanyaan: [tanya({ label: 'Riwayat', bentuk: 'JUDUL_BAGIAN', wajib: false, ...over }), tanya({ label: 'Nama perusahaan', bentuk: 'TEKS_SINGKAT' })],
+    });
+  sama('judul berulang formulir data diri sah', ringkas(fBerulang({ berulang: true, maksBaris: 5 })), []);
+  sama('maksimal baris di luar 1–20 ditolak', ringkas(fBerulang({ berulang: true, maksBaris: 21 })), [null]);
+  sama('berulang di tes teknis ditolak', ringkas(fBerulang({ berulang: true }, 'UJIAN')).length > 0, true);
+  sama('berulang tanpa pertanyaan ditolak', ringkas(form({ pertanyaan: [tanya({ label: 'X', bentuk: 'JUDUL_BAGIAN', wajib: false, berulang: true })] })), [null]);
+  sama('rapikan: bawaan maksimal 5', rapikanDraf(fBerulang({ berulang: true, maksBaris: null })).pertanyaan[0].maksBaris, MAKS_BARIS_BAWAAN);
+  sama('rapikan: berulang dibuang di luar formulir data diri', rapikanDraf(fBerulang({ berulang: true }, 'UJIAN')).pertanyaan[0].berulang, false);
+  sama('rapikan: berulang dibuang pada pertanyaan biasa', rapikanDraf(form({ pertanyaan: [tanya({ berulang: true, maksBaris: 3 })] })).pertanyaan[0], { ...rapikanDraf(form()).pertanyaan[0], berulang: false, maksBaris: null });
+
+  console.log('\nM1b — langkah formulir:');
+  sama(
+    'langkah dipotong di setiap judul; yang sebelum judul ikut langkah pertama',
+    langkahForm([{ bentuk: 'TEKS_SINGKAT', label: 'a' }, { bentuk: 'JUDUL_BAGIAN', label: 'B. Keluarga' }, { bentuk: 'TEKS_SINGKAT', label: 'b' }]),
+    [{ judul: null, dari: 0, sampai: 1 }, { judul: 'B. Keluarga', dari: 1, sampai: 3 }],
+  );
+  sama('tanpa judul: satu langkah', langkahForm([{ bentuk: 'TEKS_SINGKAT', label: 'a' }]), [{ judul: null, dari: 0, sampai: 1 }]);
 }
 
 console.log('');

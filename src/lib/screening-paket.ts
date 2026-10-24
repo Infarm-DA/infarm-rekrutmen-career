@@ -1,3 +1,4 @@
+import { sebutanTesHrd } from './nama-tes';
 import type { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 import { SEBUTAN_PERAN, type PeranForm } from './screening';
@@ -532,6 +533,8 @@ export type RingkasLowongan = {
   tes: string[];
   /** Tes di paket yang sedang dimatikan — disebutkan, tidak didiamkan. */
   tesMati: string[];
+  /** Sebutan tes untuk layar HRD (`sebutanTesHrd`) per kode — putaran 7: kode mentah tidak tampil. */
+  namaTes: Record<string, string>;
   /**
    * Mode WhatsApp, soal prescreening dipasang, template belum ada — kandidatnya
    * tertahan di Lolos CV (H7b). Dasar lencana "template prescreening belum ada".
@@ -584,7 +587,7 @@ export async function ringkasSemuaLowongan(): Promise<RingkasLowongan[]> {
         },
         tests: {
           orderBy: { sequence: 'asc' },
-          select: { testCode: true, test: { select: { isActive: true } } },
+          select: { testCode: true, test: { select: { isActive: true, name: true } } },
         },
       },
     }),
@@ -684,6 +687,7 @@ export async function ringkasSemuaLowongan(): Promise<RingkasLowongan[]> {
       },
       tes: p.tests.filter((t) => t.test.isActive).map((t) => t.testCode),
       tesMati: p.tests.filter((t) => !t.test.isActive).map((t) => t.testCode),
+      namaTes: Object.fromEntries(p.tests.map((t) => [t.testCode, sebutanTesHrd(t.test.name, t.testCode)])),
       templatePrescreeningKurang: templatePrescreeningKurang({
         modePrescreening: p.modePrescreening,
         adaTemplateWa: p.templateKiriman.length > 0,

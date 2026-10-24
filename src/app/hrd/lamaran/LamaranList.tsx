@@ -89,6 +89,8 @@ export type LamaranItem = {
   adaSow: boolean;
   /** Kapan HRD terakhir membuka WhatsApp untuk kiriman tahap ini (bukan "terkirim"). */
   waDibukaPada: string | null;
+  /** Punya keputusan prescreening lewat WhatsApp (baris PRESCREENING_WA) — putaran 6. */
+  prescreeningLewatWa: boolean;
   /**
    * Cara prescreening KANDIDAT INI dikirim (20 Oktober 2026, siang); null kalau
    * belum dipetakan. Menentukan tombol "Kirim prescreening" membuka jendela
@@ -248,6 +250,8 @@ export type LowonganPilihan = {
   halangan: string[];
   tes: string[];
   tesMati: string[];
+  /** Sebutan tes per kode (putaran 7). */
+  namaTes: Record<string, string>;
   /** Mode WA, soal prescreening dipasang, template belum ada (H7b) — `templatePrescreeningKurang()`. */
   templatePrescreeningKurang: boolean;
   /** Mode WA: lowongan punya template prescreening sendiri (T2.8). */
@@ -424,6 +428,7 @@ type Tindakan =
   | 'LIHAT_LINK'
   | 'KIRIM_ULANG'
   | 'SESUAIKAN_TES'
+  | 'RELINK'
   | 'BUKA_LAGI';
 // Cadangan · Mengundurkan diri · Tidak lolos TIDAK lagi diatur per tab di
 // sini (21 Oktober 2026): ketiganya ada di SETIAP tab, dipilih `tidakLolos`
@@ -528,6 +533,12 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
    * di tab ini = "belum dikirim link". 'TIDAK_LOLOS' untuk yang belum dikirimi
    * link, 'TOLAK_SEBELUM_TES' untuk yang sudah dikirimi tapi belum mulai.
    */
+  /**
+   * 'BUKA_SESI' & 'RELINK' KEMBALI ke sini (24 Oktober 2026, putaran 3) —
+   * keduanya di menu ⋯ (bukan tombol utama). "Buat link baru…" = jalur RELINK
+   * yang sama dengan halaman sesi (penegasan → link lama mati → jendela kirim
+   * link baru), riwayat `link_diganti` ditulis server.
+   */
   PSIKOTES: [
     'KIRIM_TES',
     'TINJAU_HASIL',
@@ -535,6 +546,8 @@ const TINDAKAN_TAB: Record<TabLamaran, readonly Tindakan[]> = {
     'LIHAT_LINK',
     'KIRIM_ULANG',
     'SESUAIKAN_TES',
+    'RELINK',
+    'BUKA_SESI',
   ],
   /**
    * Tab TES TEKNIS — TOMBOL KIRIM & TINJAUNYA MENYUSUL di langkah 2 & 3.
@@ -914,7 +927,8 @@ export default function LamaranList({
    * kekeliruan yang baru saja dibetulkan pada `BATAS_BARU`.
    */
   const [barisMaks, setBarisMaks] = useState<20 | 50 | 100>(ukuranHalaman);
-  const [menuFor, setMenuFor] = useState<{ id: string; x: number; y: number } | null>(null);
+  /** `bawah`: menu dibuka KE ATAS (putaran 7) — jarak dari tepi bawah layar. */
+  const [menuFor, setMenuFor] = useState<{ id: string; x: number; y: number; bawah?: number } | null>(null);
   /** Menu yang sedang tergambar & tombol yang membukanya — lihat `tutup()`. */
   const menuRef = useRef<HTMLDivElement | null>(null);
   const pemicuRef = useRef<HTMLButtonElement | null>(null);
@@ -981,6 +995,8 @@ export default function LamaranList({
   const [rincianFor, setRincianFor] = useState<string | null>(null);
   /** Jendela Rincian sedang menampilkan formulir suntingnya, bukan bacaannya. */
   const [sunting, setSunting] = useState(false);
+  /** Nomor WhatsApp dari formulir data diri yang diusulkan "Pakai nomor ini" (K-K). */
+  const [teleponUsulan, setTeleponUsulan] = useState<string | null>(null);
   const [waFor, setWaFor] = useState<string | null>(null);
   const [waHari, setWaHari] = useState(7);
   /**
@@ -1270,7 +1286,7 @@ export default function LamaranList({
       // persis di satu baris membuat orang menekan yang mana saja.
       tambah(
         'BUKA_SESI',
-        !(it.tab === 'MENGUNDURKAN_DIRI' || it.tab === 'INTERVIEW'),
+        !(it.tab === 'MENGUNDURKAN_DIRI' || it.tab === 'INTERVIEW' || it.tab === 'PSIKOTES'),
         (kelas) => (
           <Link href={`/hrd/sessions/${it.testSessionId}`} className={kelas}>
             {it.tab === 'INTERVIEW'
@@ -1336,6 +1352,13 @@ export default function LamaranList({
         </button>
       ));
     }
+    if (it.testSessionId && bolehDiTab('RELINK') && it.status === 'LINKED') {
+      tambah('RELINK', false, (kelas) => (
+        <button onClick={() => setRelinkFor(it)} className={kelas}>
+          Buat link baru…
+        </button>
+      ));
+    }
     if (it.testSessionId && it.tesTidakCocok && bolehDiTab('SESUAIKAN_TES')) {
       tambah('SESUAIKAN_TES', false, (kelas) => (
         <button
@@ -1354,7 +1377,14 @@ export default function LamaranList({
      * perlu ada: alamat salah ketik yang domainnya benar diterima server email,
      * jadi kegagalannya tidak pernah muncul di "Surat belum terkirim".
      */
-    if (it.testSessionId && it.undanganPernahDikirim && bolehDiTab('KIRIM_ULANG')) {
+    // Putaran 4: selama link baru BELUM dikirim, "Kirim ulang undangan" tidak
+    // ditawarkan — link lamanya sudah mati, dan tombol utamanya "Kirim link baru".
+    if (
+      it.testSessionId &&
+      it.undanganPernahDikirim &&
+      it.keadaan !== 'LINK_BARU_BELUM_DIKIRIM' &&
+      bolehDiTab('KIRIM_ULANG')
+    ) {
       tambah('KIRIM_ULANG', false, (kelas) => (
         <button
           onClick={() =>
@@ -1478,7 +1508,7 @@ export default function LamaranList({
           disabled={sedang}
           className={kelas}
         >
-          Lolos CV
+          Pindahkan ke Lolos CV
         </button>
       ));
     }
@@ -1775,6 +1805,10 @@ export default function LamaranList({
     /** Link psikotes BARU untuk sesi yang sudah ada — sesudah "Sesuaikan tes". */
     ulang?: { nama: string };
   } | null>(null);
+  /** Penegasan "Buat link baru…" di menu ⋯ tab Psikotes (putaran 3). */
+  const [relinkFor, setRelinkFor] = useState<LamaranItem | null>(null);
+  const [relinkSibuk, setRelinkSibuk] = useState(false);
+  const [relinkGalat, setRelinkGalat] = useState<string | null>(null);
   /** Jendela "Sesuaikan tes" (21 Oktober 2026) — menerbitkan link baru. */
   const [sesuaikanFor, setSesuaikanFor] = useState<{
     lamaranId: string;
@@ -1822,7 +1856,16 @@ export default function LamaranList({
   const [antreanTerbuka, setAntreanTerbuka] = useState(false);
   const antreanRef = useRef<Antrean | null>(null);
   antreanRef.current = antrean;
+  const [antreanMemuat, setAntreanMemuat] = useState(false);
   const muatAntrean = useCallback(async (tambahan: ButirAntrean[] = []) => {
+    setAntreanMemuat(true);
+    try {
+      await muatAntreanIsi(tambahan);
+    } finally {
+      setAntreanMemuat(false);
+    }
+  }, []);
+  const muatAntreanIsi = async (tambahan: ButirAntrean[] = []) => {
     const lama = [...(antreanRef.current?.butir ?? []), ...tambahan];
     const kenal = lama.map((b) => b.kirimanId).filter((id): id is string => Boolean(id));
     const json = (await fetch('/api/hrd/kiriman', {
@@ -1874,7 +1917,7 @@ export default function LamaranList({
       });
     }
     setAntrean(hasil.length > 0 ? { judul: 'Antrean WhatsApp', butir: hasil } : null);
-  }, []);
+  };
   /** Dipasang sekali: antrean yang belum selesai dari muat sebelumnya. */
   useEffect(() => {
     void muatAntrean();
@@ -2700,7 +2743,7 @@ export default function LamaranList({
                     onClick={() => setPindahFor(terpilih.map((i) => i.id))}
                     className={kelasTombol('utama', 'kecil')}
                   >
-                    Lolos CV &amp; petakan posisi
+                    Pindahkan ke Lolos CV…
                   </button>
                 )}
 
@@ -2818,8 +2861,8 @@ export default function LamaranList({
 
       {items.length === 0 && (
         <p className={`${KELAS_KARTU} p-10 text-center text-isi text-tinta-redup`}>
-          Belum ada lamaran tercatat. Tekan “Catat lamaran” untuk memasukkan pelamar satu per satu,
-          atau “Tarik email sekarang” untuk mengambil lamaran dari mailbox.
+          Belum ada lamaran tercatat. Tekan “+ Input lamaran” untuk mengetik pelamar satu per satu,
+          mengimpor CSV, atau menarik lamaran dari mailbox.
         </p>
       )}
 
@@ -3345,8 +3388,10 @@ export default function LamaranList({
                      * memercayai keduanya. Hal yang sama di tab Cadangan.
                      */
                     // Cadangan umum (21 Oktober 2026): tahap tempat ia ditahan,
-                    // beserta alasannya kalau ada — dicatat server.
-                    if (it.tab === 'CADANGAN' && it.status === 'ON_HOLD' && it.tahapCadangan) {
+                    // beserta alasannya kalau ada — dicatat server. Sejak G1
+                    // (24 Oktober 2026) juga keputusan "Cadangan" sesudah tes,
+                    // yang statusnya tetap LINKED.
+                    if (it.tab === 'CADANGAN' && it.tahapCadangan) {
                       return (
                         <span title={it.cadanganAlasan ?? undefined}>
                           <Pil text={`dicadangkan di ${tabLamaranLabel[it.tahapCadangan].text}`} cls="bg-soil-100 text-soil-600" />
@@ -3612,7 +3657,13 @@ export default function LamaranList({
                     // dan wadah yang bergulir memotong apa pun yang keluar dari
                     // batasnya, termasuk ke bawah.
                     const r = e.currentTarget.getBoundingClientRect();
-                    setMenuFor({ id: it.id, x: r.right, y: r.bottom + 4 });
+                    // Dekat dasar layar: menu dibuka ke ATAS supaya tidak terpotong (putaran 7).
+                    const ruangBawah = window.innerHeight - r.bottom;
+                    setMenuFor(
+                      ruangBawah < 280 && r.top > ruangBawah
+                        ? { id: it.id, x: r.right, y: r.top, bawah: window.innerHeight - r.top + 4 }
+                        : { id: it.id, x: r.right, y: r.bottom + 4 },
+                    );
                   }}
                 />
                       )}
@@ -3901,7 +3952,7 @@ export default function LamaranList({
             onClick={() => setMenuFor(null)}
             style={{
               position: 'fixed',
-              top: menuFor.y,
+              ...(menuFor.bawah !== undefined ? { bottom: menuFor.bawah } : { top: menuFor.y }),
               // Ditarik dari tepi KANAN tombolnya supaya menu tidak menjorok
               // keluar layar pada kolom terakhir. Lebar 210px seperti mockup.
               left: Math.max(8, menuFor.x - 210),
@@ -3909,7 +3960,7 @@ export default function LamaranList({
               // Sejak menunya punya tiga kelompok (21 Oktober 2026) ia bisa lebih
               // tinggi daripada sisa layar di bawah baris terakhir — bergulir di
               // dalam, bukan terpotong di tepi layar.
-              maxHeight: `calc(100vh - ${menuFor.y + 8}px)`,
+              maxHeight: menuFor.bawah !== undefined ? `${menuFor.y - 8}px` : `calc(100vh - ${menuFor.y + 8}px)`,
               overflowY: 'auto',
               zIndex: 50,
             }}
@@ -3995,9 +4046,14 @@ export default function LamaranList({
             <SuntingLamaran
               lamaran={rincianLamaran}
               lowongan={lowongan}
-              batal={() => setSunting(false)}
+              teleponUsulan={teleponUsulan}
+              batal={() => {
+                setSunting(false);
+                setTeleponUsulan(null);
+              }}
               selesai={(kabar) => {
                 setSunting(false);
+                setTeleponUsulan(null);
                 setRincianFor(null);
                 if (kabar) setNotice(kabar);
                 router.refresh();
@@ -4250,10 +4306,17 @@ export default function LamaranList({
               // "Tidak lolos" atas jawaban prescreening lewat jendela kabar
               // (21 Oktober 2026) — jendela ini tetap terbuka di belakangnya,
               // dan ikut ditutup begitu penolakannya tercatat.
+              // G2 (24 Oktober 2026): Tidak lolos SELALU lewat jendela kabar —
+              // route jawaban tidak menerimanya lagi. Jalurnya dihitung server
+              // per baris (`tidakLolos`), jadi jawaban form/tes teknis ikut.
               tidakLolos={(() => {
-                const it = items.find((i) => i.prescreening?.id === tinjauFor);
-                if (!it || !it.tidakLolos.boleh || it.tidakLolos.jalur !== 'TOLAK_PRESCREENING') return undefined;
+                const it = items.find((i) => i.prescreening?.id === tinjauFor || i.screening?.id === tinjauFor);
+                if (!it || !it.tidakLolos.boleh) return undefined;
                 return (catatan: string) => setKeluarFor({ ids: [it.id], tahap: it.tab, alasanAwal: catatan });
+              })()}
+              sebabTanpaTidakLolos={(() => {
+                const it = items.find((i) => i.prescreening?.id === tinjauFor || i.screening?.id === tinjauFor);
+                return it && !it.tidakLolos.boleh ? it.tidakLolos.sebab : undefined;
               })()}
             />
           ) : (
@@ -4278,6 +4341,17 @@ export default function LamaranList({
             <TinjauHasilTes
               hasil={hasilSesi}
               lamaranId={items.find((i) => i.testSessionId === hasilFor)?.id}
+              // K-K: nomor yang dikoreksi kandidat dipakai lewat jalur Sunting
+              // biasa — jendela Ubah data terbuka dengan nomornya terisi, dan
+              // HRD sendiri yang menekan Simpan. Tidak ada perubahan otomatis.
+              pakaiNomor={(nomor) => {
+                const it = items.find((i) => i.testSessionId === hasilFor);
+                if (!it) return;
+                setHasilFor(null);
+                setTeleponUsulan(nomor);
+                setRincianFor(it.id);
+                setSunting(true);
+              }}
               /**
                * Tombol keputusannya hanya hidup SEBELUM interview dijadwalkan.
                *
@@ -4409,6 +4483,60 @@ export default function LamaranList({
       )}
 
       {/* ------------------- Jendela kirim prescreening / link psikotes */}
+      {relinkFor && (
+        <Modal
+          tutup={() => !relinkSibuk && (setRelinkFor(null), setRelinkGalat(null))}
+          judul="Buat link baru?"
+          keterangan={relinkFor.applicantName ?? relinkFor.applicantEmail}
+          kaki={
+            <>
+              <button
+                type="button"
+                onClick={() => (setRelinkFor(null), setRelinkGalat(null))}
+                disabled={relinkSibuk}
+                className={kelasTombol('sekunder')}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={relinkSibuk}
+                onClick={async () => {
+                  const it = relinkFor;
+                  setRelinkSibuk(true);
+                  setRelinkGalat(null);
+                  const res = await fetch(`/api/hrd/sessions/${it.testSessionId}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'RELINK' }),
+                  }).catch(() => null);
+                  const json = res ? await res.json().catch(() => ({})) : {};
+                  setRelinkSibuk(false);
+                  if (!res?.ok) {
+                    setRelinkGalat((json as { message?: string }).message ?? 'Link baru gagal dibuat.');
+                    return;
+                  }
+                  setRelinkFor(null);
+                  router.refresh();
+                  // Jalur yang sama dengan halaman sesi: link baru langsung dikirim.
+                  setKirimFor({ jenis: 'PSIKOTES', ids: [it.id], ulang: { nama: it.applicantName ?? it.applicantEmail } });
+                }}
+                className={kelasTombol('bahaya')}
+              >
+                {relinkSibuk ? 'Membuat…' : 'Ya, buat link baru'}
+              </button>
+            </>
+          }
+        >
+          <p className="text-isi text-amber-900">
+            Link yang sekarang akan <strong>langsung berhenti bekerja</strong>. Kalau kandidat menyimpannya, dia perlu
+            link yang baru. Progres dan jawaban yang sudah masuk tidak hilang. Sesudahnya jendela kirim (email atau
+            antrean WhatsApp) terbuka — sampai link barunya terkirim, barisnya berlencana merah “link baru belum dikirim”.
+          </p>
+          {relinkGalat && <p className="mt-2 text-meta text-rose-700">{relinkGalat}</p>}
+        </Modal>
+      )}
+
       {sesuaikanFor && (
         <JendelaSesuaikanTes
           sesiId={sesuaikanFor.sesiId}
@@ -4587,6 +4715,7 @@ export default function LamaranList({
       {/* ------------------- Antrean WhatsApp (bertahan walau ditutup) */}
       {antrean && antreanTerbuka && (
         <AntreanWa
+          memuat={antreanMemuat}
           antrean={antrean}
           ubah={setAntrean}
           tutup={() => {
@@ -5758,7 +5887,12 @@ function lencanaKeadaan(it: LamaranItem): { teks: string; nada: 'hijau' | 'netra
       return {
         teks: 'Belum dikirim link',
         nada: 'netral',
-        sub: it.prescreening ? 'lolos prescreening' : 'langsung dari Lolos CV — lowongan tanpa prescreening',
+        // Putaran 6: yang lolos prescreening lewat WhatsApp ("Catat keputusan")
+        // tidak punya tautan aplikasi — dulu terbaca "lowongan tanpa prescreening".
+        sub:
+          it.prescreening || it.prescreeningLewatWa
+            ? 'lolos prescreening'
+            : 'langsung dari Lolos CV — lowongan tanpa prescreening',
       };
     case 'KEDALUWARSA':
       return { teks: it.tesSelesai > 0 ? 'Kedaluwarsa · sebagian dikerjakan' : 'Kedaluwarsa · belum mulai', nada: 'merah', sub: null };
