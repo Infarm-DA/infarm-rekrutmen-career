@@ -272,6 +272,23 @@ export async function terbitkanTautan(input: TerbitkanTautanInput) {
   const dibuat = await prisma.$transaction(async (tx) => {
     // Riwayat tahap (M2a): satu transaksi dengan penerbitannya.
     const riwayat = input.applicationId ? await bukaRiwayat(tx, { lamaranId: input.applicationId }) : null;
+    // G3 & G4 (24 Oktober 2026): tautan yang MEMINDAHKAN tab hanya untuk
+    // kandidat yang memang sedang di tab penerbitnya — dibaca dari tab SEBELUM
+    // aksi, di transaksi yang sama, jadi dua HRD bersamaan pun tidak lolos.
+    // Dulu pemeriksanya STATUS lamaran: kandidat Psikotes di lowongan tanpa
+    // prescreening bisa ditarik kembali ke Lolos CV, dan tautan ujian bisa
+    // memindahkan orang dari Interview atau Lolos CV ke Tes teknis.
+    const tabWajib = jenis === JenisTautan.UJIAN ? 'TES_TEKNIS' : jenis === JenisTautan.PRESCREENING ? 'LOLOS_CV' : null;
+    if (tabWajib) {
+      const asal = input.applicationId ? riwayat?.sebelum.get(input.applicationId) : undefined;
+      if (!asal || asal.tab !== tabWajib) {
+        throw new ScreeningError(
+          jenis === JenisTautan.UJIAN
+            ? 'Tautan tes teknis hanya untuk kandidat di tab Tes teknis.'
+            : 'Prescreening hanya dikirim ke kandidat di tab Lolos CV.',
+        );
+      }
+    }
     // Tautan lama yang belum dijawab dimatikan dengan memajukan masa
     // berlakunya, bukan dihapus: dua tautan hidup untuk satu orang berarti dua
     // jawaban yang sama-sama sah, dan tidak ada layar yang bisa memberi tahu

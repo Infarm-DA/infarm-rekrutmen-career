@@ -139,6 +139,8 @@ export async function halanganKirimAplikasi(lamaranId: string): Promise<string |
   const posisiTab = await bacaTabSatuLamaran(lamaranId);
   if (!posisiTab) return 'Lamaran tidak ditemukan.';
   const mode = modePrescreeningKandidat(posisiTab.lamaran);
+  // G3: TAB, bukan status — sama dengan `halanganKirimWa()`.
+  if (posisiTab.tab !== 'LOLOS_CV') return 'Kandidat ini sudah tidak di tab Lolos CV.';
   if (posisiTab.lamaran.prescreening?.lewatWa) {
     return 'Kandidat ini sudah dikirimi prescreening lewat WhatsApp — catat keputusannya lewat "Catat keputusan", bukan tautan aplikasi.';
   }
