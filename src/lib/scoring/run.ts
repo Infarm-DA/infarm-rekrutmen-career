@@ -260,7 +260,7 @@ export async function hitungKering(attemptId: string, opsi: SumberHitung = {}) {
  */
 export async function calculateAttemptResult(
   attemptId: string,
-  opsi: { normTableId?: string; formulaVersion?: string; tafsirVersiId?: string } = {},
+  opsi: Pick<SumberHitung, 'normTableId' | 'formulaVersion' | 'tafsirVersiId' | 'tanpaNorma'> = {},
 ) {
   const { attempt, def, norm, rumus, input, tafsir } = await susunMasukan(attemptId, opsi);
 

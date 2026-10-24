@@ -14,7 +14,8 @@ import { HitungUlangError, hitungUlangSatuHasil } from '@/lib/hitung-ulang';
  * guard, bukan dari JWT.
  */
 const bodySchema = z.object({
-  normTableId: z.string().min(1).max(60),
+  // null = tes tanpa tabel norma (mis. Belbin) — diperiksa `hitungUlangSatuHasil()`.
+  normTableId: z.string().min(1).max(60).nullable(),
   alasan: z.string().max(1000),
 });
 

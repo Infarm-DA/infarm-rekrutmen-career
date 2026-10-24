@@ -27,7 +27,7 @@ export async function hitungUlangHasil(
   resultId: string,
   reviewerId: string,
   /** Lihat `calculateAttemptResult()` — hanya dipakai `hitungUlangSatuHasil()`. */
-  opsi: { normTableId?: string; formulaVersion?: string } = {},
+  opsi: { normTableId?: string; formulaVersion?: string; tanpaNorma?: boolean } = {},
 ) {
   const before = await prisma.testResult.findUnique({
     where: { id: resultId },
@@ -84,7 +84,13 @@ export async function hitungUlangHasil(
 export async function hitungUlangSatuHasil(a: {
   resultId: string;
   olehId: string;
-  normTableId: string;
+  /**
+   * `null` HANYA untuk tes yang tidak punya satu pun tabel norma (mis. Belbin —
+   * produksi 24 Okt 2026: 0 tabel). Tanpa jalur ini hasil Belbin yang gagal
+   * dihitung tidak bisa dipulihkan dari layar sama sekali. Engine-nya sama;
+   * perhitungan pertamanya pun berjalan tanpa norma (`loadActiveNorm` = null).
+   */
+  normTableId: string | null;
   alasan: string;
 }) {
   const masalah = periksaAlasan(a.alasan);
@@ -110,12 +116,20 @@ export async function hitungUlangSatuHasil(a: {
   if (hasil.testAttempt.testSession.simulasi) {
     throw new HitungUlangError('Hasil sesi simulasi tidak pernah dihitung — angkanya tidak milik siapa pun.', 409);
   }
-  const norma = await prisma.normTable.findUnique({
-    where: { id: a.normTableId },
-    select: { id: true, testDefinitionId: true, name: true, version: true },
-  });
-  if (!norma || norma.testDefinitionId !== hasil.testAttempt.testDefinitionId) {
+  const norma = a.normTableId
+    ? await prisma.normTable.findUnique({
+        where: { id: a.normTableId },
+        select: { id: true, testDefinitionId: true, name: true, version: true },
+      })
+    : null;
+  if (a.normTableId && (!norma || norma.testDefinitionId !== hasil.testAttempt.testDefinitionId)) {
     throw new HitungUlangError('Versi norma yang dipilih bukan milik tes hasil ini.', 409);
+  }
+  if (!a.normTableId) {
+    // Tanpa norma hanya kalau tes ini memang TIDAK PUNYA norma — kalau punya,
+    // versinya wajib dipilih, sama seperti sebelumnya.
+    const ada = await prisma.normTable.count({ where: { testDefinitionId: hasil.testAttempt.testDefinitionId } });
+    if (ada > 0) throw new HitungUlangError('Pilih versi norma — tes ini punya tabel norma.', 400);
   }
   const normaLama = hasil.normTableId
     ? await prisma.normTable.findUnique({ where: { id: hasil.normTableId }, select: { name: true, version: true } })
@@ -123,7 +137,11 @@ export async function hitungUlangSatuHasil(a: {
 
   // Rumus hasil itu sendiri — tombol ini tidak pernah memindahkan rumus.
   const rumus = hasil.formulaVersion || hasil.testAttempt.testDefinition.formulaVersion;
-  const updated = await hitungUlangHasil(a.resultId, a.olehId, { normTableId: norma.id, formulaVersion: rumus });
+  const updated = await hitungUlangHasil(
+    a.resultId,
+    a.olehId,
+    norma ? { normTableId: norma.id, formulaVersion: rumus } : { tanpaNorma: true, formulaVersion: rumus },
+  );
   if (!updated) throw new HitungUlangError('Hasil tidak ditemukan.', 404);
 
   await prisma.$transaction((tx) =>
@@ -138,8 +156,8 @@ export async function hitungUlangSatuHasil(a: {
         putaran: hasil.calculationRun,
       },
       sesudah: {
-        norma: `${norma.name} v${norma.version}`,
-        normTableId: norma.id,
+        norma: norma ? `${norma.name} v${norma.version}` : 'tanpa norma (tes ini tidak punya tabel norma)',
+        normTableId: norma?.id ?? null,
         rumus,
         status: updated.status,
         alasan: a.alasan.trim(),
