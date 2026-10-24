@@ -28,7 +28,7 @@ kepadatan dan gayanya.
 | Validasi | **zod 3** | Di batas sistem: env, body API, form |
 | Skrip CLI | **tsx** | Semua importer & verifier dijalankan lewat ini |
 | Uji alur | **Playwright 1.63** | `npm run uji:alur`, **ke staging saja** — lihat "Staging & uji alur" |
-| Baca email | **imapflow** | Hanya untuk menarik lamaran (`mailparser` dibuang 24 Oktober 2026 — tidak pernah diimpor). Wajib Node runtime — Edge tidak bisa buka TCP ke port 993 |
+| Baca email | **imapflow** | Hanya untuk menarik lamaran (`mailparser` dibuang 24 Oktober 2026 — tidak diimpor di mana pun). Wajib Node runtime — Edge tidak bisa buka TCP ke port 993 |
 | Kirim email | **nodemailer 7** | Undangan tes, surat penolakan, jadwal interview. Wajib Node runtime. Bisa DIMATIKAN lewat env — lihat catatan di bawah |
 | Hosting | **Vercel**, region `sin1` | Dekat database Supabase |
 
