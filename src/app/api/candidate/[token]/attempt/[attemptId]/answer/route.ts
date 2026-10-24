@@ -301,6 +301,17 @@ export async function POST(
         { status: 409 },
       );
     }
+    /**
+     * I14 (24 Oktober 2026): kiriman ulang yang isinya SAMA tidak menyentuh
+     * apa pun. Lama pengerjaan v3 dihitung sampai jawaban TERAKHIR
+     * (`answeredAt`), jadi menulis ulang jamnya — jaringan tersendat, tab
+     * dimuat ulang — memperpanjang lamanya, menaikkan "seharusnya pindah", dan
+     * bisa menurunkan Kecepatan & Ketelitian. Jawabannya sudah tersimpan;
+     * yang dibalas cukup "ok".
+     */
+    if (lamaTersimpan) {
+      return NextResponse.json({ ok: true, time: timeState(attempt) });
+    }
 
     answer = grid.data;
   } else if (attempt.testDefinition.type === TestType.KRAEPELIN) {
