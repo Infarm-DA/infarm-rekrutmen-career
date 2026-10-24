@@ -7,7 +7,8 @@ import { namaUntukKandidat, sebutanTesHrd } from '@/lib/nama-tes';
 import { JENJANG_JABATAN, bacaAnggaran, namaLowongan } from '@/lib/lowongan';
 import { bacaTautanSow } from '@/lib/sow';
 import { adalahJudul } from '@/lib/screening';
-import { memakaiPrescreening, perjalananLowongan, type PaketTahap } from '@/lib/tahap';
+import { memakaiPrescreening, perjalananLowongan, tujuanSetelahLolosCv, type PaketTahap } from '@/lib/tahap';
+import { tabLamaranLabel } from '@/lib/labels';
 import {
   halanganPrescreeningWa,
   memakaiPertanyaan,
@@ -130,6 +131,7 @@ const geserKecil =
  */
 export default function RincianLowongan({
   sesiBerjalan,
+  tanpaJejak,
   diubahPada,
   lowongan,
   users,
@@ -142,6 +144,8 @@ export default function RincianLowongan({
 }: {
   /** Kandidat yang linknya sudah terbit dan tesnya belum selesai — `sesiBerjalanLowongan()`. */
   sesiBerjalan: { jumlah: number; nama: string[] };
+  /** Kandidat Lolos CV tanpa jejak — `lolosCvTanpaJejak()` (P15). */
+  tanpaJejak: { jumlah: number; nama: string[] };
   /** `positions.updated_at` saat halaman dibuka — penjaga dua HRD. */
   diubahPada: string;
   lowongan: LowonganRinci;
@@ -239,6 +243,25 @@ export default function RincianLowongan({
     ujian: draf.ujianIds.length > 0,
   };
   const langkah = perjalananLowongan(paket, new Date());
+  /**
+   * P15 (24 Oktober 2026): tujuan kandidat Lolos CV tanpa jejak menurut
+   * pemetaan yang TERSIMPAN vs DRAF — aturan tab yang sama
+   * (`tujuanSetelahLolosCv()`). Berbeda = mereka berpindah tab begitu
+   * disimpan, dan itu disebut sebelum Simpan.
+   */
+  const paketAwal: PaketTahap = {
+    prescreening: memakaiPrescreening({
+      modePrescreening: awal.modePrescreening,
+      adaTemplateWa: adaTemplate,
+      adaFormPrescreening: awal.prescreeningIds.length > 0,
+    }),
+    modePrescreening: awal.modePrescreening,
+    tes: awal.testCodes.length > 0,
+    ujian: awal.ujianIds.length > 0,
+  };
+  const tujuanAwal = tujuanSetelahLolosCv(paketAwal, new Date());
+  const tujuanBaru = tujuanSetelahLolosCv(paket, new Date());
+  const pindahTanpaJejak = tujuanAwal !== tujuanBaru && tanpaJejak.jumlah > 0;
   const dipakai = (t: (typeof langkah)[number]['tahap']) => langkah.find((x) => x.tahap === t)?.dipakai;
 
   /**
@@ -254,7 +277,7 @@ export default function RincianLowongan({
   async function simpan(sudahDitegaskan = false) {
     setError(null);
     setKabar(null);
-    if (berubahPaket && sesiBerjalan.jumlah > 0 && !sudahDitegaskan) {
+    if (((berubahPaket && sesiBerjalan.jumlah > 0) || pindahTanpaJejak) && !sudahDitegaskan) {
       setTanyaPaket(true);
       return;
     }
@@ -376,20 +399,40 @@ export default function RincianLowongan({
       {tanyaPaket && (
         <Modal
           tutup={() => setTanyaPaket(false)}
-          judul="Paket psikotes berubah"
-          keterangan="Hanya berlaku untuk kandidat yang link psikotesnya belum terbit."
-          keteranganKaki="Link yang sudah terbit tetap memakai paket lama."
+          judul={berubahPaket && sesiBerjalan.jumlah > 0 ? 'Paket psikotes berubah' : 'Pemetaan lowongan berubah'}
+          keterangan="Periksa siapa yang ikut terdampak sebelum menyimpan."
+          keteranganKaki="Kandidat yang sudah dikirimi sesuatu tidak ikut berpindah."
           kaki={
             <>
               <button type="button" onClick={() => setTanyaPaket(false)} className={kelasTombol('sekunder')}>
                 Batal
               </button>
               <button type="button" onClick={() => void simpan(true)} className={kelasTombol('utama')}>
-                Simpan paket baru
+                Simpan perubahan
               </button>
             </>
           }
         >
+          {pindahTanpaJejak && (
+            <div className="mb-4">
+              <p className="text-isi leading-relaxed text-tinta">
+                <strong className="tabular-nums">{tanpaJejak.jumlah} kandidat</strong> di Lolos CV yang belum
+                dikirimi apa pun akan <strong>pindah</strong> dari tab{' '}
+                <strong>{tabLamaranLabel[tujuanAwal].text}</strong> ke{' '}
+                <strong>{tabLamaranLabel[tujuanBaru].text}</strong>:
+              </p>
+              <ul className="mt-2 list-disc pl-5 text-isi text-tinta">
+                {tanpaJejak.nama.map((n, i) => (
+                  <li key={i}>{n}</li>
+                ))}
+                {tanpaJejak.jumlah > tanpaJejak.nama.length && (
+                  <li className="text-tinta-redup">dan {tanpaJejak.jumlah - tanpaJejak.nama.length} lainnya</li>
+                )}
+              </ul>
+            </div>
+          )}
+          {berubahPaket && sesiBerjalan.jumlah > 0 && (
+          <>
           <p className="text-isi leading-relaxed text-tinta">
             <strong className="tabular-nums">{sesiBerjalan.jumlah} kandidat</strong> lowongan ini sudah
             menerima link psikotes dan tesnya belum selesai. Mereka <strong>TIDAK ikut berubah</strong> —
@@ -411,6 +454,8 @@ export default function RincianLowongan({
             menerbitkan <strong>link baru</strong> — link lama mati, dan kandidatnya harus diberi
             tahu. Tes yang sudah selesai dikerjakan tidak hilang.
           </p>
+          </>
+          )}
         </Modal>
       )}
 

@@ -4,7 +4,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { requireHrd } from '@/lib/guards';
 import { LABEL_STATUS_LOWONGAN, statusLowongan, tandaLowonganTutup } from '@/lib/lowongan';
-import { sesiBerjalanLowongan } from '@/lib/lowongan-berjalan';
+import { lolosCvTanpaJejak, sesiBerjalanLowongan } from '@/lib/lowongan-berjalan';
 import { hitungBerjalanPerLowongan } from '@/lib/hitung-tab';
 import { paketTahapLowongan } from '@/lib/screening-paket';
 import { daftarDepartemen } from '@/lib/departemen-store';
@@ -79,13 +79,16 @@ const ISI_RINCIAN = {
 export default async function RincianLowonganPage({ params }: { params: { id: string } }) {
   await requireHrd();
 
-  const [p, departemen, pustaka, sesiBerjalan, paket, tautanBerlaku, tautanBelumDicabut] = await Promise.all([
+  const [p, departemen, pustaka, sesiBerjalan, tanpaJejak, paket, tautanBerlaku, tautanBelumDicabut] = await Promise.all([
     prisma.position.findUnique({ where: { id: params.id }, select: ISI_RINCIAN }),
     daftarDepartemen(),
     susunPustakaDokumen(),
     // Kandidat yang linknya sudah terbit — tidak ikut berubah kalau paket tes
     // diubah, dan itu disebut sebelum Simpan (keputusan HRD 21 Oktober 2026).
     sesiBerjalanLowongan(params.id),
+    // P15: kandidat Lolos CV tanpa jejak — mereka yang tabnya ikut berpindah
+    // kalau pemetaan diubah. Disebut sebelum Simpan.
+    lolosCvTanpaJejak(params.id),
     paketTahapLowongan(params.id),
     // Tautan hasil yang MASIH BISA DIBUKA per user — disebut di penegasan
     // "Nonaktifkan" (H7b): menonaktifkan mencabut semuanya.
@@ -182,6 +185,7 @@ export default async function RincianLowonganPage({ params }: { params: { id: st
 
       <RincianLowongan
         sesiBerjalan={sesiBerjalan}
+        tanpaJejak={tanpaJejak}
         diubahPada={p.updatedAt.toISOString()}
         lowongan={lowongan}
         users={p.users.map((u) => ({

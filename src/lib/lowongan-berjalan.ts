@@ -63,3 +63,32 @@ export async function sesiBerjalanLowongan(
     ),
   };
 }
+
+/**
+ * Kandidat Lolos CV lowongan ini yang BELUM punya jejak apa pun — belum
+ * dikirimi prescreening (aplikasi maupun WA), tes teknis, form, dan belum
+ * punya sesi (P15, 24 Oktober 2026).
+ *
+ * Tab merekalah satu-satunya yang mengikuti PEMETAAN saat ini
+ * (`tujuanSetelahLolosCv()`): mengubah mode/form prescreening, paket tes, atau
+ * tes teknis bisa memindahkan mereka Lolos CV ↔ Psikotes ↔ Tes teknis ↔
+ * Interview. Yang berjejak tidak ikut — jejak menang atas pemetaan.
+ */
+export async function lolosCvTanpaJejak(positionId: string): Promise<{ jumlah: number; nama: string[] }> {
+  const where = {
+    positionId,
+    status: 'LOLOS_CV',
+    testSessionId: null,
+    screenings: { none: { jenis: { in: ['PRESCREENING', 'PRESCREENING_WA', 'UJIAN', 'FORM'] } } },
+  } satisfies Prisma.ApplicationWhereInput;
+  const [jumlah, baris] = await Promise.all([
+    prisma.application.count({ where }),
+    prisma.application.findMany({
+      where,
+      orderBy: { receivedAt: 'desc' },
+      take: BATAS_NAMA,
+      select: { applicantName: true, applicantEmail: true },
+    }),
+  ]);
+  return { jumlah, nama: baris.map((b) => b.applicantName?.trim() || b.applicantEmail) };
+}
