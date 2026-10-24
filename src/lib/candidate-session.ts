@@ -1,4 +1,4 @@
-import { AttemptStatus, ResultStatus, ScoringMethod, SessionStatus } from '@prisma/client';
+import { AttemptStatus, Prisma, ResultStatus, ScoringMethod, SessionStatus } from '@prisma/client';
 import { prisma } from './prisma';
 import { benihBaru } from './kraepelin-soal';
 import { parsePublicToken, verifySignature, verifyTokenHash } from './candidate-token';
@@ -21,6 +21,19 @@ export type SessionGuardError =
 
 export type ResolvedSession = NonNullable<Awaited<ReturnType<typeof loadSession>>>;
 
+// Guard dibaca ulang di setiap /time dan /answer. `config` & `instructions`
+// sengaja TIDAK ikut: keduanya bagian terbesar barisnya (diukur 24 Okt: 77%
+// byte database satu kandidat), dan route yang membutuhkannya — halaman tes,
+// jawaban CFIT, mulai bagian, gambar — membacanya sendiri dari attempt-nya.
+const DEFINISI_GUARD = {
+  id: true,
+  code: true,
+  name: true,
+  type: true,
+  durationSeconds: true,
+  scoringMethod: true,
+} satisfies Prisma.TestDefinitionSelect;
+
 function loadSession(tokenId: string) {
   return prisma.testSession.findUnique({
     where: { tokenId },
@@ -28,7 +41,7 @@ function loadSession(tokenId: string) {
       candidate: true,
       attempts: {
         orderBy: { sequence: 'asc' },
-        include: { testDefinition: true },
+        include: { testDefinition: { select: DEFINISI_GUARD } },
       },
     },
   });
