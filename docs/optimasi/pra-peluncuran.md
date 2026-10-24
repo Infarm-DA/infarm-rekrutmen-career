@@ -542,3 +542,49 @@ alamat `infarmdataanalyst@gmail.com` / `staging@contoh.test` /
 pola apa pun yang cocok). `git add -A` / `git add .` akan meng-commit-nya,
 termasuk skrip yang bisa mengirim surat sungguhan. Usulan: tambah
 `email-previews/` ke `.gitignore` (di bawah `uji/hasil/`). Belum diubah.
+
+### 8e. Tautan `cfit-pembuka` yang mati DIPERTAHANKAN — yang dialami kandidat
+
+Keputusan 24 Okt: tautan mati dipertahankan sampai berkas asli dari HRD ada.
+
+**Tidak ada yang menunggu video diputar.** Tidak satu pun komponen membaca
+event pemutar (`onEnded`, `postMessage`, `enablejsapi` tidak ada).
+`PemutarVideo.tsx:12-19` hanya `<iframe>`.
+
+- "Mulai test sekarang" hanya mati selama permintaan berjalan
+  (`StartPanel.tsx:111` `disabled={busy}`).
+- "Mulai bagian N" juga hanya mati selama permintaan berjalan
+  (`CfitRunner.tsx:1062` `disabled={sedang}`).
+
+Kalimat "tonton sampai selesai" (`CfitRunner.tsx:1049`) cuma ajakan.
+
+**Instruksi tertulis tetap tampil** (`StartPanel.tsx:88-93`, naskah dari
+`test_definitions.instructions`). CFIT kandidat **tidak punya soal latihan
+terpisah**: "latihan" di runner hanya untuk mode simulasi HRD
+(`CfitRunner.tsx:651-779`), dan contohnya ada di gambar soal itu sendiri.
+
+**Dibuktikan di dev:staging (24 Okt).** Staging sudah memakai tautan mati yang
+sama (`qpog7EZXguA`), jadi pengaturan staging tidak diubah. Satu sesi UJI-OPT
+khusus CFIT dibuka di Chromium headless (Playwright):
+
+| Langkah | Hasil |
+|---|---|
+| Halaman petunjuk | iframe berisi "Video tidak tersedia — Video ini telah dihapus karena melanggar Persyaratan Layanan YouTube"; naskah petunjuk utuh di bawahnya; tombol "Mulai test sekarang" terlihat & aktif |
+| Klik → layar bagian 1 | video bagian 1 (hidup) tampil; "Mulai bagian 1" aktif |
+| Klik → soal 1 | gambar soal termuat, 6 tombol pilihan, pilihan bisa ditekan |
+
+**Galat:**
+
+- **Konsol peramban:** tidak ada `pageerror`, tidak ada respons ≥ 400 dari aplikasi.
+- **Yang muncul hanya peringatan berikut**, dan semuanya muncul juga pada
+  video bagian 1 yang hidup, jadi bukan akibat video mati:
+  - "Allow attribute will take precedence over 'allowfullscreen'" — dari
+    `PemutarVideo.tsx` sendiri, muncul untuk setiap sematan.
+  - "No available adapters" (WebGPU di headless).
+  - Permintaan telemetri YouTube `api/stats/*`, `log_event` berstatus
+    ERR_ABORTED.
+- **Server:** tidak ada galat. Server tidak pernah memanggil YouTube; yang
+  dibaca hanya tautan dari database.
+
+Data UJI-OPT dihapus. Potret staging sesudah = sebelum (46 model, sidik
+psikotes & data user sama).
