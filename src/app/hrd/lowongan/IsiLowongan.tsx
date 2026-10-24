@@ -197,7 +197,6 @@ export default async function IsiLowongan() {
         belumDipetakan={belumDipetakan
           .filter((b) => b.positionApplied)
           .map((b) => ({ teks: b.positionApplied as string, jumlah: b._count._all }))}
-        admin={user.role === 'ADMIN'}
       />
     </div>
   );
@@ -212,7 +211,8 @@ export function CaraKerjaLowongan({ admin }: { admin: boolean }) {
     <CaraKerja>
       <p>
         Prescreening, SoW, paket psikotes, tes teknis, formulir data diri, dan user peminta diatur
-        di <strong>Rincian</strong> tiap lowongan. Yang di sini cuma ringkasannya.
+        di <strong>Rincian lowongan</strong> — begitu pula buka/tutup, <strong>Gabungkan</strong>, dan{' '}
+        <strong>Hapus</strong>. Yang di sini cuma ringkasannya.
       </p>
       <p>
         Ketikan posisi di subjek email dicocokkan ke daftar ini dengan mengabaikan besar-kecil

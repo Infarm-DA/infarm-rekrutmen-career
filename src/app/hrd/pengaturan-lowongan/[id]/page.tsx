@@ -11,6 +11,8 @@ import { daftarDepartemen } from '@/lib/departemen-store';
 import { Lencana } from '../../_ui/Lencana';
 import { susunPustakaDokumen } from '../../screening/pustaka-dokumen';
 import RincianLowongan, { type LowonganRinci } from './RincianLowongan';
+import KelolaLowongan from './KelolaLowongan';
+import { opsiLowongan } from '@/lib/lowongan-pilihan';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,6 +33,8 @@ const ISI_RINCIAN = {
   id: true,
   name: true,
   isActive: true,
+  // Untuk Hapus (K-L): lowongan yang sudah dipakai tidak bisa dihapus.
+  _count: { select: { applications: true, sessions: true } },
   jabatan: true,
   posisi: true,
   departemenId: true,
@@ -77,9 +81,9 @@ const ISI_RINCIAN = {
  * tidak pernah ada — tidak ada yang perlu dialihkan untuk halaman ini.
  */
 export default async function RincianLowonganPage({ params }: { params: { id: string } }) {
-  await requireHrd();
+  const user = await requireHrd();
 
-  const [p, departemen, pustaka, sesiBerjalan, tanpaJejak, paket, tautanBerlaku, tautanBelumDicabut] = await Promise.all([
+  const [p, departemen, pustaka, sesiBerjalan, tanpaJejak, paket, tautanBerlaku, tautanBelumDicabut, semuaLowongan] = await Promise.all([
     prisma.position.findUnique({ where: { id: params.id }, select: ISI_RINCIAN }),
     daftarDepartemen(),
     susunPustakaDokumen(),
@@ -107,6 +111,12 @@ export default async function RincianLowonganPage({ params }: { params: { id: st
     prisma.resultLink.findMany({
       where: { positionUser: { positionId: params.id }, revokedAt: null },
       select: { positionUserId: true, bagian: true },
+    }),
+    // Tujuan "Gabungkan" (K-L) — penyaring lowongan ditutup yang sama (M1).
+    prisma.position.findMany({
+      where: { id: { not: params.id } },
+      orderBy: { name: 'asc' },
+      select: { id: true, name: true, isActive: true, openAt: true, closeAt: true },
     }),
   ]);
   if (!p) notFound();
@@ -182,6 +192,20 @@ export default async function RincianLowonganPage({ params }: { params: { id: st
           </>
         )}
       </p>
+
+      {/* Buka/tutup, Gabungkan, Hapus — pindah dari kartu tab Lowongan (M1b, K-L). */}
+      <KelolaLowongan
+        id={p.id}
+        nama={p.name}
+        aktif={p.isActive}
+        berjalan={berjalan}
+        lamaran={p._count.applications}
+        sesi={p._count.sessions}
+        admin={user.role === 'ADMIN'}
+        daftarLain={opsiLowongan(
+          semuaLowongan.map((l) => ({ id: l.id, nama: l.name, aktif: l.isActive, status: statusLowongan({ aktif: l.isActive, openAt: l.openAt, closeAt: l.closeAt }, new Date()) })),
+        ).map((l) => ({ id: l.id, nama: l.nama }))}
+      />
 
       <RincianLowongan
         sesiBerjalan={sesiBerjalan}

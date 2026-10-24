@@ -488,7 +488,8 @@ console.log('\nLowongan ditutup disembunyikan dari daftar pilihan (M1)');
   const AKAR = join(__dirname, '..');
   const pemilih: [string, RegExp][] = [
     ['src/app/hrd/lowongan/LowonganManager.tsx', /pisahLowongan\(/],
-    ['src/app/hrd/lowongan/LowonganManager.tsx', /daftarLain=\{opsiLowongan\(/],
+    // Gabungkan pindah ke Rincian lowongan (M1b, K-L).
+    ['src/app/hrd/pengaturan-lowongan/[id]/page.tsx', /daftarLain=\{opsiLowongan\(/],
     ['src/app/hrd/lamaran/LamaranList.tsx', /opsiLowongan\(lowonganTerurut, \[posisiDipilih\]\)/],
     ['src/app/hrd/lamaran/LamaranList.tsx', /lowongan=\{opsiLowongan\(\s*lowonganTerurut,/],
     ['src/app/hrd/lamaran/SuntingLamaran.tsx', /opsiLowongan\(lowongan, \[lamaran\.positionId\]\)/],
