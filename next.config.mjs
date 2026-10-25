@@ -53,41 +53,25 @@ const nextConfig = {
     // Body kecil saja — semua submit test berupa JSON ringkas.
     serverActions: { bodySizeLimit: '1mb' },
     /**
-     * Gambar soal & video instruksi CFIT ikut terkirim ke Vercel.
+     * Berkas `prisma/data/` yang dibaca saat berjalan ikut terkirim ke Vercel.
      *
-     * Berkasnya sengaja di luar `public/` (lihat `src/lib/cfit-gambar.ts` dan
-     * `src/lib/cfit-video.ts`), dan Next hanya menyertakan berkas yang bisa ia
-     * lacak dari kode. Nama berkasnya di sini dirangkai saat berjalan, jadi tidak
-     * ada yang bisa dilacak — tanpa baris ini, berkasnya ada saat `npm run dev`
-     * dan HILANG di produksi. Kegagalannya pun tidak terlihat sampai ada kandidat
-     * yang membuka tesnya dan menemukan kotak kosong.
+     * Next hanya menyertakan berkas yang bisa ia lacak dari kode. Nama berkasnya
+     * di sini dirangkai saat berjalan, jadi tidak ada yang bisa dilacak — tanpa
+     * baris ini, berkasnya ada saat `npm run dev` dan HILANG di produksi.
+     *
+     * Gambar soal CFIT TIDAK disebut lagi (Deploy 2 Tahap H6): produksi
+     * melayaninya dari bucket privat Supabase `soal-cfit`; berkas repo hanya
+     * dibaca di lingkungan uji (`lingkunganUji()`) di laptop. Preview Vercel juga
+     * lingkungan uji: kalau dinyalakan lagi, gambar CFIT di sana 404.
      */
     outputFileTracingIncludes: {
-      // GAMBAR SOAL CFIT — SEMENTARA, Deploy 1 Tahap H6 (27 Oktober 2026).
-      //
-      // Gambarnya sekarang dilayani dari bucket PRIVAT Supabase `soal-cfit`
-      // (`src/lib/cfit-gambar.ts`). Berkas repo di bawah ini hanya CADANGAN
-      // selama pemindahan: soal yang belum punya baris di bucket, atau Supabase
-      // yang tidak menjawab. Kelima baris cfit di sini DIBUANG di Deploy 2,
-      // HANYA setelah `npm run periksa:gambar-cfit` bersih di produksi dan
-      // Simulasi "sama persis" menampilkan seluruh gambarnya.
-      '/api/candidate/[token]/attempt/[attemptId]/gambar/[nomor]': [
-        './prisma/data/cfit/**',
-        './prisma/data/cfit-contoh/**',
-      ],
       // Video instruksi TIDAK disertakan lagi (14 September 2026): pindah ke
       // Supabase Storage, dan route videonya cuma mengarahkan ke sana. Lihat
       // `src/lib/video-instruksi.ts`.
-      '/api/hrd/cfit/gambar/[nomor]': ['./prisma/data/cfit/**', './prisma/data/cfit-contoh/**'],
-      '/api/hrd/psikotes/cfit/gambar/[id]': ['./prisma/data/cfit/**', './prisma/data/cfit-contoh/**'],
-      // Bank soal & panel Kelengkapan membaca lebar berkas repo untuk soal yang
-      // belum punya baris di bucket.
-      '/hrd/psikotes/cfit': ['./prisma/data/cfit/**', './prisma/data/cfit-contoh/**'],
       // Psikotes → Tes: panel Kelengkapan membandingkan norma aktif dengan berkas
       // repo ("norma ≠ berkas repo", 22 Okt 2026) — tanpa ini sidiknya tak terbaca
       // di produksi dan butirnya diam.
       '/hrd/psikotes': [
-        './prisma/data/cfit/**',
         './prisma/data/papi-norms.csv',
         './prisma/data/disc-norms-conversion.csv',
         './prisma/data/disc-norms-line3.csv',
@@ -134,9 +118,11 @@ const nextConfig = {
      * Storage). Yang benar-benar dibaca saat berjalan sudah disebut tegas di
      * `outputFileTracingIncludes`, jadi tidak ada yang hilang.
      *
-     * Jangan menambahkan `prisma/data/**` ke sini — norma, tafsir, dan gambar
-     * CFIT dibaca saat berjalan. Hilang setelah "Deploy 2" Tahap H6 membuang
-     * cadangan berkas repo di `cfit-gambar.ts`; daftarnya boleh tetap tinggal.
+     * Jangan menambahkan `prisma/data/**` ke sini — norma & tafsir dibaca saat
+     * berjalan. Sejak "Deploy 2" Tahap H6 produksi tidak membaca gambar CFIT
+     * dari disk, tapi `join(process.cwd(), …)` itu MASIH ada di `cfit-gambar.ts`
+     * untuk lingkungan uji, jadi pengecualian ini tetap perlu sampai jalur itu
+     * dibuang.
      */
     outputFileTracingExcludes: {
       // '**', bukan '*': kuncinya dicocokkan dengan alamat route, dan '*' tidak
