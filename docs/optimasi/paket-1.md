@@ -159,8 +159,9 @@ lupa memasangnya pun tidak membuat apa pun gagal (hanya tanpa indeks).
 3. **`lebarGambarCfit()` dibuang** (tidak ada pemanggil sejak K-P1).
 4. **`scripts/_uji-siapkan.ts` (dilacak git) menulis ke database lewat `.env` =
    produksi, tanpa pengaman.** Tidak saya jalankan; penyiap baterai ditulis ulang
-   di `uji/hasil/opt/` dengan `_staging-env` lebih dulu. Usul: tambah
-   `_staging-env` di skrip itu, atau hapus (lihat inventaris).
+   di `uji/hasil/opt/siapkan.ts` dengan `_staging-env` lebih dulu. **Dihapus
+   25 Okt (Sesi B2)**; penggantinya `uji/hasil/opt/siapkan.ts` — tidak dilacak
+   git (`uji/hasil/` diabaikan), jadi hanya ada di laptop ini.
 5. **`email-previews/` tidak ada** di folder repo saat inventaris (pra-peluncuran
    §8d menyebutnya). Usulan `.gitignore`-nya tetap berlaku kalau muncul lagi.
 6. **`/time` kini mengecek heartbeat sebelum menulis** — pembersih simulasi 24 jam
@@ -188,7 +189,7 @@ sendiri):
 
 | Jalur | Ukuran | Catatan |
 |---|---|---|
-| `scripts/_uji-siapkan.ts` | 4,7 KB | tanpa pengaman (butir 4 di atas) — hapus, atau perbaiki bila harness masih dipakai |
+| `scripts/_uji-siapkan.ts` | 4,7 KB | tanpa pengaman (butir 4 di atas) — **dihapus 25 Okt**, pengganti `uji/hasil/opt/siapkan.ts` |
 
 Sisa kandidat yang terlihat tidak dipakai ternyata dirujuk dokumen:
 `scripts/_uji-kandidat.ts`, `_uji-http.ts`, `_uji-hrd.ts`, `ukur-corong.ts`
