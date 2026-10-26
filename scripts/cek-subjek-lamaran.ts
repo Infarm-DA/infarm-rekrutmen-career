@@ -1,4 +1,4 @@
-import { bacaSubjekLamaran } from '../src/lib/mailbox';
+import { bacaSubjekLamaran, isiDariSubjek, subjekLamaranDikenali } from '../src/lib/subjek-lamaran';
 
 /**
  * Menguji pembacaan subjek `Lamaran - Posisi - Nama`.
@@ -6,74 +6,134 @@ import { bacaSubjekLamaran } from '../src/lib/mailbox';
  *   npm run cek:subjek
  *
  * TIDAK menyentuh database maupun mailbox — murni memeriksa aturan pembacaannya.
- * Dijalankan setiap kali pola di bacaSubjekLamaran() disentuh: salah baca di
+ * Dijalankan setiap kali `src/lib/subjek-lamaran.ts` disentuh: salah baca di
  * sini berarti posisi yang salah tersimpan, dan posisi itulah yang nanti
  * menentukan test apa yang diberikan ke pelamar berikutnya.
+ *
+ * Tiga hal diperiksa per subjek (26 Oktober 2026):
+ *  - SESUAI (tiga bagian) → posisi & nama dari subjek;
+ *  - DIKENALI → ikut ditarik walau tidak bertanda (aturan lama, tidak berubah);
+ *  - isi kolom lamaran: nama pengirim + subjek utuh kalau tidak sesuai.
  */
 
-const kasus: [string, string | null, string | null][] = [
-  // [subjek, posisi yang diharapkan, nama yang diharapkan]
-  ['Lamaran - Data Analyst - Ainur Risma', 'Data Analyst', 'Ainur Risma'],
-  ['Lamaran-Data Analyst-Ainur Risma', 'Data Analyst', 'Ainur Risma'],
-  ['lamaran - data analyst - ainur', 'data analyst', 'ainur'],
-  ['LAMARAN - AI Specialist - Budi', 'AI Specialist', 'Budi'],
-  ['Lamaran – Data Analyst – Ainur', 'Data Analyst', 'Ainur'],
-  ['  Lamaran  -  Data Analyst  -  Ainur Risma  ', 'Data Analyst', 'Ainur Risma'],
-  ['Lamaran - Front-End Developer - Ainur', 'Front-End Developer', 'Ainur'],
-  ['Lamaran - Staff HR - Ainur Risma M-M', 'Staff HR', 'Ainur Risma M-M'],
+const PENGIRIM = 'Nama Akun Email';
 
-  // GARIS BAWAH (8 September 2026). Sebagian papan ketik ponsel menaruh `_` dan
-  // `-` di tombol yang sama, jadi pelamar yang menyalin format dari iklan
-  // lowongan sering mendapat yang ini.
-  ['Lamaran_Data Analyst_Ainur Risma', 'Data Analyst', 'Ainur Risma'],
-  ['Lamaran _ Data Analyst _ Ainur Risma', 'Data Analyst', 'Ainur Risma'],
-  ['lamaran_data analyst_ainur', 'data analyst', 'ainur'],
-  ['  Lamaran _ Data Analyst _ Ainur Risma  ', 'Data Analyst', 'Ainur Risma'],
-  // Tanda hubung di dalam posisi tetap utuh kalau pemisahnya garis bawah.
-  ['Lamaran_Front-End Developer_Ainur', 'Front-End Developer', 'Ainur'],
-  ['Lamaran _ Front-End Developer _ Ainur', 'Front-End Developer', 'Ainur'],
+type Kasus = {
+  subjek: string;
+  /** null = tidak sesuai aturan. */
+  sesuai: { posisi: string; nama: string } | null;
+  dikenali: boolean;
+};
+
+const s = (posisi: string, nama: string) => ({ posisi, nama });
+
+const kasus: Kasus[] = [
+  // Contoh HRD (26 Oktober 2026).
+  { subjek: 'Lamaran_Koordinator Warehouse Jakarta_Dani Pranayudha', sesuai: s('Koordinator Warehouse Jakarta', 'Dani Pranayudha'), dikenali: true },
+
+  // Tiga bagian, tanda hubung.
+  { subjek: 'Lamaran - Data Analyst - Ainur Risma', sesuai: s('Data Analyst', 'Ainur Risma'), dikenali: true },
+  { subjek: 'Lamaran-Data Analyst-Ainur Risma', sesuai: s('Data Analyst', 'Ainur Risma'), dikenali: true },
+  { subjek: 'lamaran - data analyst - ainur', sesuai: s('data analyst', 'ainur'), dikenali: true },
+  { subjek: 'LAMARAN - AI Specialist - Budi', sesuai: s('AI Specialist', 'Budi'), dikenali: true },
+  { subjek: 'Lamaran – Data Analyst – Ainur', sesuai: s('Data Analyst', 'Ainur'), dikenali: true },
+  { subjek: '  Lamaran  -  Data   Analyst  -  Ainur   Risma  ', sesuai: s('Data Analyst', 'Ainur Risma'), dikenali: true },
+  { subjek: 'Lamaran - Front-End Developer - Ainur', sesuai: s('Front-End Developer', 'Ainur'), dikenali: true },
+  { subjek: 'Lamaran - Staff HR - Ainur Risma M-M', sesuai: s('Staff HR', 'Ainur Risma M-M'), dikenali: true },
+  // Spasi tidak rata — dikenali sejak dulu, dan memang tiga bagian.
+  { subjek: 'Lamaran - Data Analyst-Ainur', sesuai: s('Data Analyst', 'Ainur'), dikenali: true },
+
+  // Tiga bagian, garis bawah.
+  { subjek: 'Lamaran_Data Analyst_Ainur Risma', sesuai: s('Data Analyst', 'Ainur Risma'), dikenali: true },
+  { subjek: 'Lamaran _ Data Analyst _ Ainur Risma', sesuai: s('Data Analyst', 'Ainur Risma'), dikenali: true },
+  { subjek: 'lamaran_data analyst_ainur', sesuai: s('data analyst', 'ainur'), dikenali: true },
+  { subjek: '  Lamaran _  Data Analyst _ Ainur  Risma  ', sesuai: s('Data Analyst', 'Ainur Risma'), dikenali: true },
+  { subjek: 'Lamaran_Front-End Developer_Ainur', sesuai: s('Front-End Developer', 'Ainur'), dikenali: true },
+  { subjek: 'Lamaran _ Front-End Developer _ Ainur', sesuai: s('Front-End Developer', 'Ainur'), dikenali: true },
 
   /**
    * Yang BERSPASI menang atas yang rapat — ini yang paling mudah rusak kalau
-   * urutan pengujian polanya ditukar.
-   *
-   * Kalau bentuk rapat diuji lebih dulu, subjek pertama terbaca sebagai posisi
-   * "Data" dan subjek kedua "Front", tanpa satu pun error.
+   * urutan pemisahnya ditukar.
    */
-  ['Lamaran - Data_Analyst - Ainur', 'Data_Analyst', 'Ainur'],
-  ['Lamaran _ Front-End Developer _ Ainur Risma', 'Front-End Developer', 'Ainur Risma'],
+  { subjek: 'Lamaran - Data_Analyst - Ainur', sesuai: s('Data_Analyst', 'Ainur'), dikenali: true },
+  { subjek: 'Lamaran _ Front-End Developer _ Ainur Risma', sesuai: s('Front-End Developer', 'Ainur Risma'), dikenali: true },
 
-  // Harus DITOLAK
-  // Pemisah CAMPUR tidak ditebak: yang mencampurnya hampir pasti mengetik
-  // bebas, dan tidak ada satu bacaan pun yang lebih benar dari yang lain.
-  ['Lamaran_Data Analyst - Ainur', null, null],
-  ['Lamaran - Data Analyst_Ainur', null, null],
-  ['Re: Lamaran_Data Analyst_Ainur', null, null],
-  ['Lamaran_Data Analyst', null, null],
-  ['Re: Lamaran - Data Analyst - Ainur', null, null],
-  ['RE: Lamaran-Data Analyst-Ainur', null, null],
-  ['Fwd: Lamaran - Data Analyst - Ainur', null, null],
-  ['Balasan: Lamaran - Data Analyst - Ainur', null, null],
-  ['Lamaran Pekerjaan', null, null],
-  ['Lamaran Data Analyst', null, null],
-  ['Lamaran - Data Analyst', null, null],
-  ['Data Analyst - Ainur Risma', null, null],
-  ['CV Ainur', null, null],
-  ['', null, null],
+  /**
+   * EMPAT bagian atau lebih: TIDAK sesuai — tidak ditebak, bagiannya tidak
+   * digabung (26 Oktober 2026). Tetap DIKENALI: email ini ditarik seperti
+   * sebelumnya, hanya posisi & namanya tidak diambil dari subjek.
+   */
+  { subjek: 'Lamaran_Data_Analyst_Ainur', sesuai: null, dikenali: true },
+  { subjek: 'Lamaran-Front-End Developer-Ainur', sesuai: null, dikenali: true },
+  { subjek: 'Lamaran - Data Analyst - Ainur - Jakarta', sesuai: null, dikenali: true },
+
+  // Nama kosong.
+  { subjek: 'Lamaran_Data Analyst_', sesuai: null, dikenali: false },
+  { subjek: 'Lamaran - Data Analyst - ', sesuai: null, dikenali: false },
+  { subjek: 'Lamaran_Data Analyst_ ', sesuai: null, dikenali: false },
+
+  // Pemisah CAMPUR tidak ditebak.
+  { subjek: 'Lamaran_Data Analyst - Ainur', sesuai: null, dikenali: false },
+  { subjek: 'Lamaran - Data Analyst_Ainur', sesuai: null, dikenali: false },
+
+  // Balasan, penerusan, dan subjek format lain.
+  { subjek: 'Re: Lamaran_Data Analyst_Ainur', sesuai: null, dikenali: false },
+  { subjek: 'Re: Lamaran - Data Analyst - Ainur', sesuai: null, dikenali: false },
+  { subjek: 'RE: Lamaran-Data Analyst-Ainur', sesuai: null, dikenali: false },
+  { subjek: 'Fwd: Lamaran - Data Analyst - Ainur', sesuai: null, dikenali: false },
+  { subjek: 'Balasan: Lamaran - Data Analyst - Ainur', sesuai: null, dikenali: false },
+  { subjek: 'Lamaran_Data Analyst', sesuai: null, dikenali: false },
+  { subjek: 'Lamaran Pekerjaan', sesuai: null, dikenali: false },
+  { subjek: 'Lamaran Data Analyst', sesuai: null, dikenali: false },
+  { subjek: 'Lamaran - Data Analyst', sesuai: null, dikenali: false },
+  { subjek: 'Data Analyst - Ainur Risma', sesuai: null, dikenali: false },
+  { subjek: 'CV Ainur', sesuai: null, dikenali: false },
+  { subjek: '', sesuai: null, dikenali: false },
 ];
 
 let gagal = 0;
-for (const [subjek, posisi, nama] of kasus) {
-  const hasil = bacaSubjekLamaran(subjek);
-  const cocok = posisi === null ? hasil === null : hasil?.posisi === posisi && hasil?.nama === nama;
-  if (!cocok) {
-    gagal += 1;
-    console.log(`GAGAL  "${subjek}"`);
-    console.log(`       diharapkan: ${posisi === null ? 'ditolak' : `${posisi} | ${nama}`}`);
-    console.log(`       hasilnya  : ${hasil ? `${hasil.posisi} | ${hasil.nama}` : 'ditolak'}`);
-  } else {
-    console.log(`ok     "${subjek}" -> ${hasil ? `${hasil.posisi} | ${hasil.nama}` : 'ditolak'}`);
+const tulis = (h: { posisi: string; nama: string } | null) => (h ? `${h.posisi} | ${h.nama}` : 'tidak sesuai');
+
+for (const k of kasus) {
+  const hasil = bacaSubjekLamaran(k.subjek);
+  const dikenali = subjekLamaranDikenali(k.subjek);
+  const isi = isiDariSubjek(k.subjek, PENGIRIM);
+  const harapIsi = k.sesuai
+    ? { applicantName: k.sesuai.nama, positionApplied: k.sesuai.posisi, posisiDicocokkan: k.sesuai.posisi }
+    : {
+        applicantName: PENGIRIM,
+        positionApplied: k.subjek.replace(/\s+/g, ' ').trim() || null,
+        posisiDicocokkan: null,
+      };
+
+  const masalah: string[] = [];
+  if (tulis(hasil) !== tulis(k.sesuai)) masalah.push(`sesuai: diharapkan ${tulis(k.sesuai)}, hasilnya ${tulis(hasil)}`);
+  if (dikenali !== k.dikenali) masalah.push(`dikenali: diharapkan ${k.dikenali}, hasilnya ${dikenali}`);
+  if (JSON.stringify(isi) !== JSON.stringify(harapIsi)) {
+    masalah.push(`isi: diharapkan ${JSON.stringify(harapIsi)}, hasilnya ${JSON.stringify(isi)}`);
   }
+
+  if (masalah.length > 0) {
+    gagal += 1;
+    console.log(`GAGAL  "${k.subjek}"`);
+    for (const m of masalah) console.log(`       ${m}`);
+  } else {
+    console.log(`ok     "${k.subjek}" -> ${tulis(hasil)}${k.dikenali ? '' : ' · tidak ditarik tanpa tanda'}`);
+  }
+}
+
+// Besar-kecil huruf nama tidak pernah diubah.
+const hurufTiga = bacaSubjekLamaran('Lamaran_Staff IT_dAnI pRaNa');
+if (hurufTiga?.nama !== 'dAnI pRaNa') {
+  gagal += 1;
+  console.log(`GAGAL  huruf nama diubah: ${hurufTiga?.nama}`);
+}
+
+// Tanpa subjek sama sekali: nama pengirim, tanpa ketikan.
+const kosong = isiDariSubjek(null, null);
+if (kosong.applicantName !== null || kosong.positionApplied !== null || kosong.posisiDicocokkan !== null) {
+  gagal += 1;
+  console.log(`GAGAL  subjek kosong: ${JSON.stringify(kosong)}`);
 }
 
 console.log(`\n${kasus.length - gagal}/${kasus.length} benar`);

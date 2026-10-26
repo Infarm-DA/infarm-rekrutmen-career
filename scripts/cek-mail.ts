@@ -182,7 +182,7 @@ async function laporSubjek(
   menyala: boolean,
   sejakTanggal: Date | null,
 ) {
-  const { bacaSubjekLamaran } = await import('../src/lib/mailbox');
+  const { subjekLamaranDikenali } = await import('../src/lib/subjek-lamaran');
 
   const sejak = sejakTanggal ? { since: sejakTanggal } : {};
   const hasil = await client.search({ subject: 'Lamaran', ...sejak }, { uid: true });
@@ -201,7 +201,7 @@ async function laporSubjek(
   let tidakCocok = 0;
   for await (const msg of client.fetch(uids.join(','), { uid: true, envelope: true }, { uid: true })) {
     const subjek = msg.envelope?.subject ?? '';
-    if (bacaSubjekLamaran(subjek)) cocok.push(subjek);
+    if (subjekLamaranDikenali(subjek)) cocok.push(subjek);
     else tidakCocok += 1;
   }
 

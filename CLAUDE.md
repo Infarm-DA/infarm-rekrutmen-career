@@ -129,6 +129,20 @@ benar adalah dua hal lain, dan keduanya jangan dilanggar:
   bagi regex — tanpa itu "Lamaran_Data Analyst" diusulkan apa adanya, lengkap
   dengan kata "Lamaran" di depannya.
 
+  **Nama & posisi dari subjek — 26 Oktober 2026, keputusan HRD.** Pembacanya
+  pindah ke `src/lib/subjek-lamaran.ts` (murni, `cek:subjek`):
+
+  | Subjek | PELAMAR | ketikan posisi | lowongan |
+  |---|---|---|---|
+  | SESUAI — tepat tiga bagian `Lamaran`·posisi·nama | nama dari subjek | posisi dari subjek | dicocokkan |
+  | tidak sesuai (mis. `Lamaran_Data_Analyst_Ainur`, empat bagian) | nama pengirim | **subjek utuh** | kosong — HRD memetakan |
+
+  Ini membalik "nama pengirim didahulukan". Empat bagian atau lebih tidak
+  ditebak dan bagiannya tidak digabung. Yang **ditarik** tidak berubah:
+  `subjekLamaranDikenali()` = empat pola lama apa adanya, jadi email
+  bersubjek empat bagian tetap masuk, hanya tanpa posisi terpetakan. Data
+  lama tidak disentuh.
+
   **Nomornya diperiksa SEBELUM tombol Simpan** di formulir Input lamaran
   (7 September 2026). Kotak "No. HP / WhatsApp" sudah lama bertuliskan "wajib
   untuk mengirim lewat WhatsApp", tapi tidak ada yang menahannya: HRD memilih
