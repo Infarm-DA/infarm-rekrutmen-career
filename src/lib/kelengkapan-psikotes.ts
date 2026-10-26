@@ -48,6 +48,20 @@ export type ButirKelengkapan = {
   ke?: 'video';
   /** `merah` = data yang dibaca kandidat/HRD sudah keliru, bukan sekadar menunggu. Bawaan amber. */
   nada?: 'merah';
+  /**
+   * Alamat tempat membenahinya (26 Oktober 2026) — mis. tab Aturan profil DISC
+   * tepat di bagian "Kombinasi belum ada aturan". Layar menulisnya "Benahi".
+   */
+  benahi?: string;
+};
+
+/** Alamat halaman Norma & tafsir per kode test — sama dengan `slugTafsir()`. */
+const HALAMAN_TAFSIR: Record<string, string> = {
+  PAPI: 'papi',
+  DISC: 'disc',
+  BELBIN: 'belbin',
+  KRAEPELIN_KOTAK: 'kraepelin',
+  CFIT: 'cfit',
 };
 
 export type TesUntukKelengkapan = {
@@ -262,6 +276,7 @@ export function butirTafsirKosong(kode: string, nama: string, masalah: readonly 
     teks: `${nama}: kalimat tafsir belum lengkap — ${masalah.join('; ')}. Hasilnya tampil tanpa kalimat di tempat itu.`,
     ringkas: 'kalimat tafsir kosong',
     asal: 'HITUNG',
+    ...(HALAMAN_TAFSIR[kode] ? { benahi: `/hrd/psikotes/norma/${HALAMAN_TAFSIR[kode]}?tab=tafsir` } : {}),
   };
 }
 
@@ -292,8 +307,11 @@ export function butirDiscTanpaRumus(kode: string, nama: string, pola: readonly s
   return {
     kode,
     teks: `${nama}: ${pola.length} kombinasi tanda belum punya rumus profil (${pola.join(' · ')}) — Line yang jatuh ke sana tampil tanpa profil dan diberi peringatan "perlu penilaian psikolog".`,
-    ringkas: `${pola.length} kombinasi belum ada aturannya`,
+    // Polanya disebut di lencana juga (26 Oktober 2026) — "2 kombinasi" saja
+    // tidak memberi tahu yang mana.
+    ringkas: `${pola.length} kombinasi belum ada aturannya: ${pola.join(' · ')}`,
     asal: 'HITUNG',
+    benahi: '/hrd/psikotes/norma/disc?tab=aturan&saring=tanpa-aturan#tanpa-aturan',
   };
 }
 

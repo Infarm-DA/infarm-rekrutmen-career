@@ -124,6 +124,10 @@ export async function simpanTemplate(t: {
   if (cakupan === 'LOWONGAN' && !t.positionId) {
     throw new KirimanError('Template prescreening WhatsApp selalu milik satu lowongan — tidak ada template umum.');
   }
+  // Versi WhatsApp undangan interview tinggal di wa_templates (beberapa variasi).
+  if (t.jenis === 'UNDANGAN_INTERVIEW' && t.saluran !== 'EMAIL') {
+    throw new KirimanError('Template undangan interview di sini hanya versi email — versi WhatsApp disusun di daftar variasinya.');
+  }
   const tautanSow =
     t.jenis === 'PRESCREENING_WA' && t.positionId
       ? ((await prisma.position.findUnique({ where: { id: t.positionId }, select: { sowUrl: true } }))?.sowUrl ?? null)
@@ -410,6 +414,8 @@ const TAB_BUTIR: Record<JenisKirimanDb, TabLamaran> = {
   PRESCREENING: 'LOLOS_CV',
   PRESCREENING_WA: 'LOLOS_CV',
   PENOLAKAN: 'TIDAK_LOLOS',
+  // Email saja, tidak pernah masuk antrean WhatsApp — pengisi tipe.
+  UNDANGAN_INTERVIEW: 'INTERVIEW',
 };
 
 type Kelayakan =

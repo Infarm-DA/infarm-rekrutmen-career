@@ -4,11 +4,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Fragment, useMemo, useState } from 'react';
 import { pisahLowongan } from '@/lib/lowongan-pilihan';
-import { JENJANG_JABATAN, LABEL_STATUS_LOWONGAN, namaLowongan, type StatusLowongan } from '@/lib/lowongan';
+import { JENJANG_JABATAN, LABEL_STATUS_LOWONGAN, POSISI_BELUM_DIPETAKAN, namaLowongan, type StatusLowongan } from '@/lib/lowongan';
 import type { DepartemenPilihan } from '@/lib/departemen';
 import { IconCari } from '../_ui/Icons';
 import { kelasTombol } from '../_ui/Tombol';
-import { KELAS_KARTU } from '../_ui/Kartu';
 import { KELAS_ISIAN, KELAS_LABEL, KELAS_TAUTAN } from '../_ui/Isian';
 import Modal from '../_ui/Modal';
 import { PilihDepartemen } from './PilihDepartemen';
@@ -79,12 +78,12 @@ const chip = 'inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.
 export default function LowonganManager({
   baris,
   departemen,
-  belumDipetakan,
+  jumlahBelumDipetakan,
 }: {
   baris: BarisLowongan[];
   departemen: DepartemenPilihan[];
-  /** Ketikan bebas dari lamaran lama yang belum punya lowongan bakunya. */
-  belumDipetakan: { teks: string; jumlah: number }[];
+  /** Lamaran yang belum dipetakan ke lowongan (`positionId` kosong) — sama dengan saringan tujuannya. */
+  jumlahBelumDipetakan: number;
   admin?: boolean;
 }) {
   const router = useRouter();
@@ -171,23 +170,19 @@ export default function LowonganManager({
         </div>
       )}
 
-      {belumDipetakan.length > 0 && (
-        <div className={`${KELAS_KARTU} mt-5 p-5`}>
-          <p className={`block ${KELAS_LABEL}`}>Ketikan lama yang belum masuk daftar ({belumDipetakan.length})</p>
-          <p className="mt-1.5 text-meta leading-relaxed text-tinta-redup">
-            Lamaran ini tercatat sebelum daftar lowongan ada, jadi posisinya masih berupa ketikan lepas dan{' '}
-            <strong>belum ikut terhitung</strong> di laporan per lowongan. Jalankan <code>npm run posisi:rapikan</code>{' '}
-            sekali untuk memasukkan semuanya — perintah itu menyusun daftar lowongan dari ketikan yang sudah ada, tanpa
-            mengubah teks aslinya.
-          </p>
-          <ul className="mt-3 flex flex-wrap gap-1.5">
-            {belumDipetakan.map((x) => (
-              <li key={x.teks} className="rounded-full bg-zinc-100 px-2 py-0.5 text-label font-semibold text-zinc-600">
-                {x.teks} <span className="font-bold tabular-nums text-tinta-redup">×{x.jumlah}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+      {/* Lamaran tanpa lowongan (26 Oktober 2026, keputusan A3) — satu baris
+          tautan ke Progress rekrutmen, tempat memetakannya. Menggantikan kotak
+          "Ketikan lama yang belum masuk daftar", yang menyuruh menjalankan
+          `posisi:rapikan` di terminal — perintah yang membuat lowongan dari
+          ketikan, bertentangan dengan keputusan 31 Agustus 2026. */}
+      {jumlahBelumDipetakan > 0 && (
+        <p className="mt-5 text-meta text-tinta-redup">
+          <span className="tabular-nums font-semibold text-tinta">{jumlahBelumDipetakan}</span> lamaran belum dipetakan ke
+          lowongan ·{' '}
+          <Link href={`/hrd/lamaran?posisi=${POSISI_BELUM_DIPETAKAN}`} className={KELAS_TAUTAN}>
+            Lihat di Progress rekrutmen
+          </Link>
+        </p>
       )}
 
       {baru && (

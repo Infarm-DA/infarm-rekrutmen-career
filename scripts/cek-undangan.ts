@@ -15,6 +15,7 @@
  *      naskahnya sendiri dan tidak ada yang bisa mengirim apa pun.
  */
 
+import { userJadwal } from '../src/lib/jadwal-bahan';
 import {
   naskahUndanganTesEmail,
   pasangTautan,
@@ -437,6 +438,65 @@ console.log('\nTemplate prescreening WhatsApp (20 Oktober 2026, siang):');
   // {{pertanyaan}} OPSIONAL dan TIDAK diperiksa saat simpan — halangannya
   // ("dipakai tapi tanpa soal") dijaga saat kirim, lihat halanganPrescreeningWa.
   sama('{{pertanyaan}} tidak memunculkan peringatan saat simpan', ingat('{{pertanyaan}}', null), []);
+}
+
+// ---------------------------------------------------------------------------
+// Undangan interview lewat EMAIL (26 Oktober 2026) — template umum, tanggal &
+// jam wajib, tanpa {{link}}.
+// ---------------------------------------------------------------------------
+console.log('\nUndangan interview lewat email (26 Oktober 2026)');
+{
+  const bawaan = naskahBawaan({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL' });
+  sama(
+    'naskah bawaan email interview lolos pemeriksaan',
+    periksaTolak({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL', perihal: bawaan.perihal, isi: bawaan.isi }),
+    [],
+  );
+  // Versi EMAIL cuma pembuka (26 Oktober 2026): rincian jadwal disusun
+  // `suratUndanganInterview()`, jadi tanggal & jam tidak wajib di sana.
+  sama(
+    'email tanpa {{tanggal}}/{{jam}} DITERIMA (pembuka saja)',
+    periksaTolak({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL', perihal: 'Undangan', isi: 'Halo {{nama}}, selamat.' }),
+    [],
+  );
+  benar(
+    'WhatsApp tanpa {{jam}} tetap ditolak',
+    periksaTolak({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'WHATSAPP', perihal: null, isi: 'Halo {{nama}}, {{tanggal}}' }).some(
+      (m) => m.includes('{{jam}}'),
+    ),
+  );
+  benar('pembuka bawaan tanpa rincian & penutup', !bawaan.isi.includes('Hari & waktu') && !bawaan.isi.includes('Hormat kami'));
+  benar(
+    'email tanpa perihal ditolak',
+    periksaTolak({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL', perihal: '', isi: '{{tanggal}} {{jam}}' }).length > 0,
+  );
+  benar(
+    '{{link}} tidak dikenal di undangan interview',
+    periksaTolak({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL', perihal: 'U', isi: '{{tanggal}} {{jam}} {{link}}' }).some(
+      (m) => m.includes('Penanda tidak dikenal'),
+    ),
+  );
+  sama('kunci template email interview umum', kunciSasaran({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL', tahap: null, positionId: null }), 'UNDANGAN_INTERVIEW|EMAIL||');
+  sama(
+    'penanda tanggal/jam/lokasi diisi',
+    isiTemplateKiriman('{{tanggal}} · {{jam}} · {{lokasi}}', { tanggal: 'Senin, 2 November 2026', jam: '09.00 - Selesai', lokasi: 'Kantor' }).teks,
+    'Senin, 2 November 2026 · 09.00 - Selesai · Kantor',
+  );
+}
+
+// "Atur jadwal & kirim" (26 Oktober 2026): user lowongan yang dicentang.
+console.log('\nUser lowongan di jendela jadwal interview (26 Oktober 2026)');
+{
+  const daftar = [
+    { id: 'a', nama: 'Ani', email: 'Ani@contoh.test', peran: null, ikutInterview: true },
+    { id: 'b', nama: 'Budi', email: 'budi@contoh.test', peran: 'Manajer', ikutInterview: false },
+  ];
+  const pertama = userJadwal(daftar, null);
+  sama('jadwal pertama: centang = "ikut interview"', pertama.users.map((u) => u.dicentang), [true, false]);
+  const ada = userJadwal(daftar, ['budi@contoh.test', ' lain@contoh.test ']);
+  sama('jadwal yang ada: centang = tamunya sendiri', ada.users.map((u) => u.dicentang), [false, true]);
+  sama('tamu yang bukan user jadi "email lain"', ada.tamuLain, ['lain@contoh.test']);
+  sama('huruf besar-kecil tidak membedakan', userJadwal(daftar, ['ANI@contoh.test']).users[0].dicentang, true);
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

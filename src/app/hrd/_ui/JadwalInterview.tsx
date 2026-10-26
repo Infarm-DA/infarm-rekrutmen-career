@@ -1,29 +1,41 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
+import { bacaNomor } from '@/lib/whatsapp';
+import type { UserJadwal } from '@/lib/jadwal-bahan';
 import { KepalaModal } from './Modal';
 import KonfirmasiKirim from './KonfirmasiKirim';
+import PanelWaInterview from './PanelWaInterview';
 import PilihJam from './PilihJam';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
+import { Pilihan } from './Pilihan';
+import { SaklarSegmen } from './SaklarSegmen';
 
 /**
- * Menjadwalkan interview satu kandidat, dari tab "Penjadwalan".
+ * "Atur jadwal & kirim" — SATU jendela untuk semua kandidat di tab Interview
+ * (26 Oktober 2026), menggantikan juga "Jadwalkan interview" (kandidat tanpa
+ * sesi, lowongan tanpa psikotes).
  *
- * Jendela mengambang, bukan halaman tersendiri — alasannya sama dengan jendela
- * tinjau hasil: menjadwalkan setumpuk kandidat adalah pekerjaan berturut-turut,
- * dan berpindah halaman tiap orang berarti daftar antreannya hilang tiap kali.
+ * | | Sudah punya sesi | Belum punya sesi |
+ * |---|---|---|
+ * | Bahan | `GET …/sessions/[id]/jadwal` | `GET …/lamaran/[id]/interview` |
+ * | Simpan | `SCHEDULE_INTERVIEW` (route sesi) | `INTERVIEW_LANGSUNG` (sesi tanpa tes dibuat) |
  *
- * Panelnya di halaman sesi (`InterviewPanel`) **tetap ada** dan tetap jadi
- * tempat menyunting jadwal yang sudah berjalan. Yang di sini sengaja lebih
- * sempit: satu jadwal, satu kali kirim.
+ * Bentuk bahannya SAMA (`JadwalSesi`); `sesiId` null yang membedakan. Tidak ada
+ * jalan tulis baru — dua jalur yang sudah ada, masing-masing menjaga aturannya
+ * sendiri (revisi kalender, riwayat tahap, sesi tanpa tes).
  *
- * **Tidak ada jalan tulis baru.** Penyimpanannya lewat
- * `action: 'SCHEDULE_INTERVIEW'` pada route sesi yang sudah dipakai panel itu.
- * Dua jalan tulis untuk satu hal pasti menyimpang, dan yang menyimpang di sini
- * berarti nomor revisi undangan kalender yang tidak berurutan — kandidat
- * melihat dua acara dengan jam berbeda dan tidak ada yang bisa menghapus yang
- * lama dari kalendernya.
+ * Yang dibawa dari "Jadwalkan interview": daftar user lowongan sebagai kotak
+ * centang (bawaan "ikut interview"), kotak nomor WA kandidat yang ikut
+ * tersimpan, penegasan yang menyebut SETIAP penerima email, dan panel WhatsApp
+ * di jendela yang sama sesudah disimpan.
+ *
+ * Saklar Email | WhatsApp | Tidak dikabari HANYA untuk KANDIDAT, bawaannya
+ * WhatsApp. Pewawancara & user selalu diundang lewat EMAIL mengikuti centang,
+ * termasuk saat "Tidak dikabari". Email kandidat MATI selama template email
+ * interview belum disimpan — server menolaknya juga.
  */
 
 type HasilKirim =
@@ -31,22 +43,25 @@ type HasilKirim =
   | { terkirim: false; alasan: string; sebab: 'BELUM_DIATUR' | 'DIMATIKAN' | 'GAGAL' };
 
 export type JadwalSesi = {
-  sesiId: string;
+  /** null = kandidat belum punya sesi; menyimpan membuat sesi tanpa tes. */
+  sesiId: string | null;
+  lamaranId: string | null;
   nama: string;
   tujuan: string | null;
   posisi: string | null;
   bolehDijadwalkan: boolean;
+  /** Sebab tidak boleh dijadwalkan, kalau bukan karena keputusan tes. */
+  alasanTidakBoleh?: string | null;
   smtpSiap: boolean;
-  /** Sesi tanpa lamaran tidak punya lowongan, jadi formnya tidak bisa disusun. */
+  templateEmailSiap: boolean;
   bisaKirimForm: boolean;
   /** Tautan form kandidat terakhir. `null` = belum pernah diterbitkan. */
   formSebelumnya: { status: 'MENUNGGU' | 'SETUJU' | 'TIDAK_BERSEDIA'; expiresAt: string } | null;
-  /**
-   * Tamu yang diisikan lebih dulu untuk jadwal PERTAMA: user lowongan bertanda
-   * "ikut interview" (Tahap H2). Kosong kalau sudah pernah dijadwalkan.
-   * Opsional demi pemanggil lama.
-   */
-  tamuBawaan?: string[];
+  users: UserJadwal[];
+  tamuLain: string[];
+  telepon: string | null;
+  /** Nomor dari formulir kandidat — kotaknya dikunci. */
+  teleponDariProfil: boolean;
   tersimpan: {
     mulai: string;
     mulaiTeks: string;
@@ -70,11 +85,17 @@ export default function JadwalInterview({
   jadwal,
   tutup,
   selesai,
+  segarkan,
+  peringatan,
 }: {
+  /** Peringatan di awal isi — mis. "cek nama" (26 Oktober 2026). */
+  peringatan?: React.ReactNode;
   jadwal: JadwalSesi;
   tutup: () => void;
-  /** Dipanggil setelah jadwal tersimpan, supaya pemanggilnya menyegarkan. */
+  /** Dipanggil saat jendelanya selesai dipakai; pemanggil menyegarkan & menutup. */
   selesai: (kabar: string) => void;
+  /** Menyegarkan daftar tanpa menutup — sesudah disimpan, selagi panel WA terbuka. */
+  segarkan?: () => void;
 }) {
   const t = jadwal.tersimpan;
   const [mulai, setMulai] = useState(t?.mulai ?? '');
@@ -82,173 +103,204 @@ export default function JadwalInterview({
   const [lokasi, setLokasi] = useState(t?.lokasi ?? '');
   const [pewawancara, setPewawancara] = useState(t?.pewawancara ?? '');
   const [catatan, setCatatan] = useState(t?.catatan ?? '');
-  const [tamu, setTamu] = useState((t?.tamu ?? jadwal.tamuBawaan ?? []).join(', '));
-  const [kirim, setKirim] = useState(true);
+  const [userIds, setUserIds] = useState<string[]>(jadwal.users.filter((u) => u.dicentang).map((u) => u.id));
+  const [tamu, setTamu] = useState(jadwal.tamuLain.join(', '));
+  const [telepon, setTelepon] = useState(jadwal.telepon ?? '');
+  /**
+   * Kabari KANDIDAT lewat — bawaannya WhatsApp (keputusan HRD 26 Oktober 2026:
+   * kandidat biasanya diundang lewat WhatsApp). Email mati selama template
+   * email interview belum disimpan.
+   */
+  const [kabar, setKabar] = useState<'EMAIL' | 'WHATSAPP' | 'TIDAK'>('WHATSAPP');
   const [sibuk, setSibuk] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** Penegasan sebelum undangan interview berangkat. Lihat `KonfirmasiKirim`. */
   const [tanyaKirim, setTanyaKirim] = useState(false);
+  /** Sesudah disimpan lewat WhatsApp: panel WA menggantikan formulirnya. */
+  const [waSesi, setWaSesi] = useState<{ sesiId: string; kabar: string } | null>(null);
 
   /**
-   * Form kandidat ikut atau tidak (29 Agustus 2026).
-   *
-   * Dicentang lebih dulu kalau kandidatnya belum pernah menerima formnya —
-   * itulah jalur utamanya, dan tahap ini memang tempat formnya berangkat.
-   * Kalau sudah pernah, sengaja TIDAK dicentang: menerbitkan yang baru
-   * mematikan tautan lama, dan HRD yang cuma menggeser jamnya tidak boleh
-   * membuang isian yang sedang diketik kandidat tanpa memilihnya sendiri.
+   * Form kandidat ikut atau tidak (29 Agustus 2026). Dicentang lebih dulu kalau
+   * kandidatnya belum pernah menerimanya; kalau sudah pernah, TIDAK — yang baru
+   * mematikan tautan lama.
    */
-  const [sertakanForm, setSertakanForm] = useState(
-    jadwal.bisaKirimForm && jadwal.formSebelumnya === null,
-  );
+  const [sertakanForm, setSertakanForm] = useState(jadwal.bisaKirimForm && jadwal.formSebelumnya === null);
   const [formHari, setFormHari] = useState(14);
   const formSudahDijawab = jadwal.formSebelumnya?.status === 'SETUJU';
+  const formIkut = kabar === 'EMAIL' && sertakanForm && jadwal.bisaKirimForm;
 
-  /**
-   * Alamat pewawancara dipisah koma. Dibersihkan di sini supaya kesalahan ketik
-   * yang paling umum — spasi berlebih dan koma di ujung — tidak jadi alasan
-   * seluruh penyimpanan ditolak server.
-   */
   const daftarTamu = tamu
     .split(/[,;\s]+/)
     .map((x) => x.trim())
     .filter(Boolean);
   const tamuSalah = daftarTamu.filter((x) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+  const userDipilih = jadwal.users.filter((u) => userIds.includes(u.id));
 
   // Kotak isian browser memberi waktu tanpa zona; dibaca sebagai WIB, sama
-  // seperti server (`bacaWaktuWib`). Kalau dibaca sebagai waktu lokal peramban,
-  // HRD yang jamnya disetel zona lain menjadwalkan pada jam yang berbeda dari
-  // yang diketiknya — dan yang datang salah jam kandidatnya.
+  // seperti server (`bacaWaktuWib`).
   const sudahLewat = mulai !== '' && new Date(`${mulai}:00+07:00`).getTime() <= Date.now();
-  const bisaSimpan = mulai !== '' && !sudahLewat && tamuSalah.length === 0 && !sibuk;
+  const emailMati = !jadwal.templateEmailSiap || !jadwal.tujuan;
+  const bisaSimpan =
+    jadwal.bolehDijadwalkan &&
+    mulai.length === 16 &&
+    !sudahLewat &&
+    tamuSalah.length === 0 &&
+    !(kabar === 'EMAIL' && emailMati) &&
+    !sibuk;
+  const nomorBaca = telepon.trim() ? bacaNomor(telepon) : null;
 
-  /**
-   * Yang ditekan tombolnya.
-   *
-   * Penegasan hanya muncul kalau undangannya MEMANG dikirim. Dengan centangan
-   * "kirim" dimatikan, tombol ini cuma menyimpan jadwal — tidak ada surat yang
-   * berangkat, jadi tidak ada yang perlu ditegaskan.
-   */
+  /** Setiap penerima email, disebut sebelum berangkat. */
+  const penerima = [
+    ...userDipilih.map((u) => ({ nama: `${u.nama}${u.peran ? ` · ${u.peran}` : ''} (user)`, email: u.email })),
+    ...daftarTamu
+      .filter((e) => !userDipilih.some((u) => u.email.toLowerCase() === e.toLowerCase()))
+      .map((e) => ({ nama: 'Pewawancara / tamu', email: e })),
+    ...(kabar === 'EMAIL' ? [{ nama: `${jadwal.nama} (kandidat)`, email: jadwal.tujuan }] : []),
+  ];
+
   function mintaSimpan() {
-    if (!kirim) {
+    setError(null);
+    if (penerima.length === 0) {
       void simpan();
       return;
     }
-    setError(null);
     setTanyaKirim(true);
   }
 
   async function simpan() {
     setSibuk(true);
     setError(null);
-
-    const res = await fetch(`/api/hrd/sessions/${jadwal.sesiId}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'SCHEDULE_INTERVIEW',
-        mulai,
-        menit,
-        lokasi: lokasi.trim() || undefined,
-        pewawancara: pewawancara.trim() || undefined,
-        catatan: catatan.trim() || undefined,
-        tamu: daftarTamu,
-        kirim,
-        // Formnya hanya boleh ikut kalau undangannya memang dikirim: tautan
-        // yang terbit tanpa satu pun surat yang menyebutkannya adalah tautan
-        // yang tidak pernah sampai ke siapa pun, dan masa berlakunya sudah
-        // mulai berjalan.
-        sertakanForm: kirim && sertakanForm,
-        formValidForDays: formHari,
-      }),
-    });
-    const json = await res.json().catch(() => ({}));
+    const tamuSemua = [...new Set([...userDipilih.map((u) => u.email), ...daftarTamu].map((e) => e.toLowerCase().trim()))];
+    const umum = {
+      mulai,
+      menit,
+      lokasi: lokasi.trim() || undefined,
+      pewawancara: pewawancara.trim() || undefined,
+      catatan: catatan.trim() || undefined,
+      kabar,
+      // Form data diri hanya ikut lewat EMAIL — pesan WhatsApp tidak membawanya.
+      sertakanForm: formIkut,
+      formValidForDays: formHari,
+      ...(jadwal.teleponDariProfil ? {} : { telepon: telepon.trim() }),
+    };
+    const res = jadwal.sesiId
+      ? await fetch(`/api/hrd/sessions/${jadwal.sesiId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'SCHEDULE_INTERVIEW', ...umum, tamu: tamuSemua, kirim: true }),
+        }).catch(() => null)
+      : await fetch(`/api/hrd/lamaran/${jadwal.lamaranId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'INTERVIEW_LANGSUNG',
+            ...umum,
+            lokasi: lokasi.trim(),
+            pewawancara: pewawancara.trim(),
+            catatan: catatan.trim(),
+            userIds,
+            tamu: daftarTamu.filter((e) => !userDipilih.some((u) => u.email.toLowerCase() === e.toLowerCase())),
+          }),
+        }).catch(() => null);
+    const json = (await res?.json().catch(() => ({}))) ?? {};
     setSibuk(false);
-
-    if (!res.ok) {
+    if (!res?.ok) {
       setError(json.message ?? 'Gagal menyimpan jadwal.');
       return;
     }
 
-    // Jadwal TETAP tersimpan walau undangannya gagal terkirim, dan kabarnya
-    // harus mengatakan itu apa adanya — kalau ditulis "tersimpan" saja, HRD
-    // mengira kandidat sudah tahu jadwalnya.
+    const sesiId: string = jadwal.sesiId ?? json.sessionId;
+    // Jadwal TETAP tersimpan walau undangannya gagal terkirim — kabarnya
+    // mengatakan itu apa adanya.
     const email = json.email as HasilKirim | undefined;
-    // Formnya disebut terpisah dari jadwalnya: keduanya bisa berbeda nasib —
-    // undangan terkirim sementara formnya gagal diterbitkan. Kabar yang
-    // menggabungkannya jadi satu kalimat membuat HRD mengira dua-duanya beres.
-    const ikutForm = kirim && sertakanForm ? ' Form kandidat ikut di dalam undangannya.' : '';
-    selesai(
-      !kirim
-        ? 'Jadwal tersimpan. Undangannya BELUM dikirim — kandidat belum tahu jadwalnya, dan form kandidat belum diterbitkan.'
-        : email && !email.terkirim
-          ? `Jadwal tersimpan, tetapi undangannya tidak terkirim: ${email.alasan} Kabari kandidat sendiri.`
-          : `Jadwal tersimpan dan undangannya terkirim ke kandidat.${ikutForm}`,
+    const internal = penerima.length - (kabar === 'EMAIL' ? 1 : 0);
+    const keUser = internal > 0 ? ` Undangan email untuk ${internal} pewawancara/user ikut dikirim.` : '';
+    const teks =
+      kabar === 'TIDAK'
+        ? `Jadwal tersimpan. Kandidat BELUM dikabari.${keUser}`
+        : kabar === 'WHATSAPP'
+          ? `Jadwal tersimpan.${keUser} Kirim pesan WhatsApp ke kandidat dari panel ini.`
+          : jadwal.sesiId && !email
+            ? 'Jadwal tersimpan, tetapi email ke kandidat TIDAK dikirim (jatah email per jam habis atau alamatnya kosong). Kabari kandidat sendiri.'
+            : email && !email.terkirim
+              ? `Jadwal tersimpan, tetapi undangannya tidak terkirim: ${email.alasan} Kabari kandidat sendiri.`
+              : `Jadwal tersimpan dan undangannya terkirim ke kandidat.${formIkut ? ' Form kandidat ikut di dalamnya.' : ''}${keUser}`;
+    if (kabar === 'WHATSAPP' && sesiId) {
+      setWaSesi({ sesiId, kabar: teks });
+      segarkan?.();
+      return;
+    }
+    selesai(teks);
+  }
+
+  if (waSesi) {
+    return (
+      <>
+        <KepalaModal judul="Kirim undangan ke kandidat lewat WhatsApp" tutup={() => selesai(waSesi.kabar)} keterangan={jadwal.nama} />
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-6 py-5">
+          <p className="rounded-xl bg-brand-50 p-3 text-isi text-brand-800">{waSesi.kabar}</p>
+          <PanelWaInterview sessionId={waSesi.sesiId} />
+        </div>
+        <div className="shrink-0 border-t border-zinc-100 bg-zinc-50 px-6 py-4 text-right">
+          <button type="button" onClick={() => selesai(waSesi.kabar)} className={kelasTombol('sekunder', 'sedang')}>
+            Tutup
+          </button>
+        </div>
+      </>
     );
   }
 
   return (
     <>
-      {/* ---------------------------------------------------------- KEPALA */}
-      {/* Kepala baku pop-up (mockup Oktober 2026). */}
       <KepalaModal
         judul={t ? 'Ubah jadwal interview' : 'Atur jadwal interview'}
         tutup={tutup}
-        keterangan={`${jadwal.nama} · ${[jadwal.posisi, jadwal.tujuan].filter(Boolean).join(' · ') || '—'}`}
+        keterangan={`${jadwal.nama} · ${[jadwal.posisi, jadwal.tujuan].filter(Boolean).join(' · ') || '—'}${
+          jadwal.sesiId ? '' : ' · tanpa psikotes'
+        }`}
       />
 
-      {/* -------------------------------------------------- ISI YANG BERGULIR */}
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-6 py-5">
-        {/* Dijaga server juga (`SCHEDULE_INTERVIEW` menolak sesi yang bukan
-            INTERVIEW). Ditampilkan di sini supaya sebabnya terbaca sebelum
-            tombolnya ditekan, bukan sesudahnya. */}
+        {peringatan}
         {!jadwal.bolehDijadwalkan && (
           <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
-            Kandidat ini belum diputuskan lanjut interview, jadi jadwalnya belum bisa dibuat.
-            Putuskan dulu lewat <strong>Tinjau hasil</strong> di tab “Tes selesai”.
+            {jadwal.alasanTidakBoleh ?? (
+              <>
+                Kandidat ini belum diputuskan lanjut interview, jadi jadwalnya belum bisa dibuat. Putuskan dulu lewat{' '}
+                <strong>Tinjau hasil</strong>.
+              </>
+            )}
           </p>
         )}
 
         {t && (
           <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
             <strong>Sudah dijadwalkan:</strong> {t.mulaiTeks} · {t.menit} menit.{' '}
-            {t.terkirimPada
-              ? 'Undangannya sudah terkirim.'
-              : 'Undangannya belum pernah dikirim — kandidat belum tahu.'}
-          </p>
-        )}
-
-        {!jadwal.tujuan && (
-          <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
-            Kandidat ini tidak punya alamat email, jadi undangan tidak bisa dikirim. Jadwalnya tetap
-            bisa disimpan sebagai catatan.
+            {t.terkirimPada ? 'Undangannya sudah terkirim.' : 'Undangannya belum pernah dikirim.'}
           </p>
         )}
 
         {!jadwal.smtpSiap && (
           <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
-            Pengaturan pengiriman email belum diisi, jadi undangan tidak akan terkirim. Jadwalnya
-            tetap tersimpan dan bisa dikirim ulang setelah pengaturannya lengkap.
+            Pengaturan pengiriman email belum diisi, jadi undangan email tidak akan terkirim. Jadwalnya tetap
+            tersimpan.
           </p>
         )}
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label className={labelIsian} htmlFor="jadwal-mulai">
+            <label className={labelIsian} htmlFor="jadwal-tanggal">
               Mulai (WIB)
             </label>
-            {/* Tanggal dan jam DIPISAH (23 September 2026, permintaan HRD):
-                bagian jam pada kotak `datetime-local` menampilkan AM/PM
-                mengikuti bahasa perangkat, bukan bahasa halaman. */}
+            {/* Tanggal dan jam DIPISAH (23 September 2026): bagian jam kotak
+                `datetime-local` menampilkan AM/PM mengikuti bahasa perangkat. */}
             <div className="flex flex-wrap items-center gap-2">
               <input
-                id="jadwal-mulai"
+                id="jadwal-tanggal"
+                aria-label="Tanggal interview"
                 type="date"
                 value={mulai.slice(0, 10)}
-                onChange={(e) =>
-                  setMulai(e.target.value ? `${e.target.value}T${mulai.slice(11, 16) || '09:00'}` : '')
-                }
-                className={`${KELAS_ISIAN}`}
+                onChange={(e) => setMulai(e.target.value ? `${e.target.value}T${mulai.slice(11, 16) || '09:00'}` : '')}
+                className={KELAS_ISIAN}
               />
               <PilihJam
                 nilai={mulai.slice(11, 16)}
@@ -257,28 +309,21 @@ export default function JadwalInterview({
             </div>
             {sudahLewat && (
               <span className="mt-1 block text-meta text-rose-600">
-                Waktunya sudah lewat. Undangan untuk waktu yang sudah lewat tidak muncul di kalender
-                siapa pun.
+                Waktunya sudah lewat. Undangan untuk waktu yang sudah lewat tidak muncul di kalender siapa pun.
               </span>
             )}
           </div>
-
           <div>
             <label className={labelIsian} htmlFor="jadwal-menit">
               Lama
             </label>
-            <select
-              id="jadwal-menit"
-              value={menit}
-              onChange={(e) => setMenit(Number(e.target.value))}
-              className={kotak}
-            >
-              {DURASI.map((d) => (
+            <Pilihan id="jadwal-menit" value={menit} onChange={(e) => setMenit(Number(e.target.value))} className={kotak}>
+              {[...new Set([...DURASI, menit])].sort((a, b) => a - b).map((d) => (
                 <option key={d} value={d}>
                   {d} menit
                 </option>
               ))}
-            </select>
+            </Pilihan>
           </div>
         </div>
 
@@ -294,8 +339,6 @@ export default function JadwalInterview({
             placeholder="mis. Kantor Infarm lt. 3, atau https://meet.google.com/…"
             className={kotak}
           />
-          {/* Aplikasi tidak membuatkan tautan rapat sendiri — kalau dikira bisa,
-              HRD mengirim undangan tanpa tempat sama sekali. */}
           <span className="mt-1 block text-meta text-tinta-redup">
             Tautan rapatnya dibuat sendiri lalu ditempel di sini; aplikasi tidak membuatkannya.
           </span>
@@ -313,103 +356,155 @@ export default function JadwalInterview({
               maxLength={200}
               className={kotak}
             />
+            <span className="mt-1 block text-meta text-tinta-redup">Hanya di email untuk user; tidak ke kandidat.</span>
           </div>
           <div>
-            <label className={labelIsian} htmlFor="jadwal-tamu">
-              Email pewawancara yang ikut diundang
+            <label className={labelIsian} htmlFor="jadwal-catatan">
+              Catatan untuk kandidat (boleh kosong)
             </label>
-            <input
-              id="jadwal-tamu"
-              value={tamu}
-              onChange={(e) => setTamu(e.target.value)}
-              placeholder="dipisah koma"
+            <textarea
+              id="jadwal-catatan"
+              value={catatan}
+              onChange={(e) => setCatatan(e.target.value)}
+              rows={2}
+              maxLength={2000}
+              placeholder="mis. bawa KTP asli dan ijazah terakhir"
               className={kotak}
             />
-            {tamuSalah.length > 0 && (
-              <span className="mt-1 block text-meta text-rose-600">
-                Bukan alamat email: {tamuSalah.join(', ')}
-              </span>
-            )}
           </div>
         </div>
 
-        <div>
-          <label className={labelIsian} htmlFor="jadwal-catatan">
-            Pesan untuk kandidat (boleh kosong)
-          </label>
-          <textarea
-            id="jadwal-catatan"
-            value={catatan}
-            onChange={(e) => setCatatan(e.target.value)}
-            rows={3}
-            maxLength={2000}
-            placeholder="mis. bawa KTP asli dan ijazah terakhir"
-            className={kotak}
-          />
-        </div>
-
-        {/* ------------------------------------------- FORM KANDIDAT
-
-            Digabung ke jendela ini (29 Agustus 2026), menggantikan tombol
-            "Kirim form kandidat" yang berdiri sendiri di menu Tindakan.
-
-            Alasannya bukan kerapian: dua tindakan terpisah untuk satu langkah
-            yang sama berarti urutan antar keduanya tidak dijaga apa pun — dan
-            yang sering terjadi jadwalnya terkirim, formnya lupa. Kandidat
-            datang wawancara tanpa data dirinya pernah terisi, dan tidak ada
-            layar yang menyebutkan itu sebelum harinya. */}
-        <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
-          <p className={judulKecil}>Form kandidat</p>
-
-          {!jadwal.bisaKirimForm ? (
-            <p className="mt-2 text-meta text-zinc-600">
-              Sesi ini tidak terhubung ke lamaran mana pun, jadi form kandidatnya tidak bisa
-              disusun — isinya diambil dari lowongan yang dilamar. Jadwalnya tetap bisa dikirim.
+        {/* ---------------------------------- PEWAWANCARA & USER — selalu email */}
+        <fieldset className="rounded-xl border border-zinc-200 p-3">
+          <legend className={`${judulKecil} px-1`}>Undangan email ke pewawancara & user</legend>
+          {jadwal.users.length === 0 ? (
+            <p className="text-meta text-tinta-redup">
+              Lowongan ini belum punya user. Tambahkan di Pengaturan lowongan → Rincian.
             </p>
           ) : (
-            <>
+            <ul className="space-y-1">
+              {jadwal.users.map((u) => (
+                <li key={u.id}>
+                  <label className="flex items-center gap-2 text-isi text-zinc-700">
+                    <input
+                      type="checkbox"
+                      checked={userIds.includes(u.id)}
+                      onChange={(e) =>
+                        setUserIds((ids) => (e.target.checked ? [...ids, u.id] : ids.filter((x) => x !== u.id)))
+                      }
+                      className="h-4 w-4 accent-brand-600"
+                    />
+                    <span>
+                      {u.nama}
+                      {u.peran ? ` · ${u.peran}` : ''} <span className="text-meta text-tinta-redup">{u.email}</span>
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+          <label className="mt-2 block">
+            <span className="text-meta text-zinc-600">Email lain (dipisah koma)</span>
+            <input value={tamu} onChange={(e) => setTamu(e.target.value)} className={kotak} placeholder="opsional" />
+          </label>
+          {tamuSalah.length > 0 && (
+            <span className="mt-1 block text-meta text-rose-600">Bukan alamat email: {tamuSalah.join(', ')}</span>
+          )}
+          <p className="mt-2 text-meta text-tinta-redup">
+            Yang dicentang SELALU menerima undangan email beserta berkas kalender — apa pun pilihan kabar untuk
+            kandidat, termasuk &quot;Tidak dikabari&quot;.
+          </p>
+        </fieldset>
+
+        {/* ------------------------------------------------------- KANDIDAT */}
+        <fieldset className="rounded-xl border border-zinc-200 p-3">
+          <legend className={`${judulKecil} px-1`}>Kandidat</legend>
+          <label className="block">
+            <span className="text-meta text-zinc-600">Nomor WhatsApp kandidat</span>
+            <input
+              value={telepon}
+              onChange={(e) => setTelepon(e.target.value)}
+              disabled={jadwal.teleponDariProfil}
+              placeholder="08…"
+              className={`${kotak} disabled:bg-zinc-50 disabled:text-zinc-500`}
+            />
+          </label>
+          {jadwal.teleponDariProfil ? (
+            <span className="mt-1 block text-meta text-tinta-redup">
+              Dari formulir kandidat — nomor inilah yang dipakai pesan WhatsApp.
+            </span>
+          ) : nomorBaca === null ? (
+            <span className="mt-1 block text-meta text-amber-700">
+              Nomor kosong — jadwal tetap tersimpan, tapi pesan WhatsApp baru bisa dibuka setelah nomornya diisi.
+            </span>
+          ) : nomorBaca.ok ? (
+            <span className="mt-1 block text-meta text-brand-800">
+              Terbaca sebagai <strong>{nomorBaca.tampil}</strong>.
+            </span>
+          ) : (
+            <span className="mt-1 block text-meta text-amber-700">{nomorBaca.alasan}</span>
+          )}
+
+          <p className={`${judulKecil} mt-3`}>Kabari kandidat lewat</p>
+          <div className="mt-1.5">
+            <SaklarSegmen
+              label="Kabari kandidat lewat"
+              nilai={kabar}
+              onPilih={setKabar}
+              pilihan={[
+                {
+                  kunci: 'EMAIL',
+                  teks: 'Email',
+                  mati: emailMati,
+                  title: !jadwal.templateEmailSiap
+                    ? 'Template email interview belum dibuat'
+                    : !jadwal.tujuan
+                      ? 'Kandidat tidak punya alamat email'
+                      : undefined,
+                },
+                { kunci: 'WHATSAPP', teks: 'WhatsApp' },
+                { kunci: 'TIDAK', teks: 'Tidak dikabari' },
+              ]}
+            />
+          </div>
+          {!jadwal.templateEmailSiap && (
+            <p className="mt-1.5 text-meta text-amber-800">
+              Template email interview belum dibuat —{' '}
+              <Link href="/hrd/template-pesan?tab=interview" className="font-semibold underline">
+                buat di Template pesan → Undangan interview
+              </Link>
+              .
+            </p>
+          )}
+          <p className="mt-1.5 text-meta text-tinta-redup">
+            {kabar === 'EMAIL'
+              ? `Email ke ${jadwal.tujuan} dari template undangan interview — tercatat terkirim atau gagal.`
+              : kabar === 'WHATSAPP'
+                ? 'Panel WhatsApp terbuka di jendela ini sesudah disimpan — Anda yang menekan kirim. Tidak ada catatan terkirim; form kandidat tidak ikut.'
+                : 'Kandidat tidak dikabari dari sini.'}
+          </p>
+
+          {kabar === 'EMAIL' && jadwal.bisaKirimForm && (
+            <div className="mt-3 rounded-lg border border-zinc-200 bg-zinc-50 p-3">
               {jadwal.formSebelumnya && (
-                <p
-                  className={`mt-2 rounded-lg border p-2 text-meta ${
-                    formSudahDijawab
-                      ? 'border-brand-200 bg-brand-50 text-brand-800'
-                      : 'border-amber-200 bg-amber-50 text-amber-900'
-                  }`}
-                >
-                  {formSudahDijawab ? (
-                    <>
-                      Kandidat ini <strong>sudah mengisi</strong> form kandidatnya. Menerbitkan yang
-                      baru berarti dia diminta mengisi ulang dari kosong.
-                    </>
-                  ) : (
-                    <>
-                      Kandidat ini <strong>sudah pernah</strong> dikirimi form kandidat.
-                      Menerbitkan yang baru <strong>mematikan tautan yang lama</strong> — kalau dia
-                      sedang mengisinya, isiannya hilang.
-                    </>
-                  )}
+                <p className={`mb-2 text-meta ${formSudahDijawab ? 'text-brand-800' : 'text-amber-900'}`}>
+                  {formSudahDijawab
+                    ? 'Kandidat ini sudah mengisi form kandidatnya. Menerbitkan yang baru berarti dia diminta mengisi ulang.'
+                    : 'Kandidat ini sudah pernah dikirimi form kandidat. Menerbitkan yang baru mematikan tautan yang lama.'}
                 </p>
               )}
-
-              <label className="mt-2 flex cursor-pointer items-start gap-2 text-isi text-zinc-700">
+              <label className="flex cursor-pointer items-start gap-2 text-isi text-zinc-700">
                 <input
                   type="checkbox"
                   checked={sertakanForm}
-                  disabled={!kirim}
                   onChange={(e) => setSertakanForm(e.target.checked)}
                   className="mt-0.5 h-4 w-4 accent-brand-600"
                 />
                 <span>
-                  Sertakan <strong>tautan form kandidat</strong> di undangan yang sama.
-                  <span className="mt-0.5 block text-meta text-tinta-redup">
-                    Satu surat, satu tautan — bukan surat kedua. Dua surat untuk satu orang berarti
-                    satu di antaranya pasti ada yang lupa dibuka.
-                    {!kirim && ' Tidak bisa dicentang selama undangannya tidak dikirim.'}
-                  </span>
+                  Sertakan <strong>tautan form kandidat</strong> di email yang sama.
                 </span>
               </label>
-
-              {sertakanForm && kirim && (
+              {sertakanForm && (
                 <label className="mt-2 flex flex-wrap items-center gap-2 text-meta text-zinc-600">
                   Form bisa diisi selama
                   <input
@@ -423,90 +518,47 @@ export default function JadwalInterview({
                   hari sejak dikirim.
                 </label>
               )}
-            </>
+            </div>
           )}
-        </div>
+        </fieldset>
       </div>
 
-      {/* -------------------------------------------------------- TOMBOL */}
       <div className="shrink-0 border-t border-zinc-100 bg-zinc-50 px-6 py-4">
         {error && (
-          <p className="mb-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">
-            {error}
-          </p>
+          <p className="mb-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>
         )}
-
-        {/* Menyimpan tanpa mengirim berguna saat waktunya masih mungkin
-            bergeser: undangan yang sebentar lagi ditarik lagi lebih buruk
-            daripada belum ada undangan. */}
-        <label className="flex cursor-pointer items-start gap-2 text-isi text-zinc-700">
-          <input
-            type="checkbox"
-            checked={kirim}
-            onChange={(e) => setKirim(e.target.checked)}
-            className="mt-0.5 h-4 w-4 accent-brand-600"
-          />
-          <span>
-            Kirim undangannya sekarang
-            <span className="block text-meta text-tinta-redup">
-              Dimatikan berarti jadwalnya cuma tersimpan — kandidat belum tahu apa-apa.
-            </span>
-          </span>
-        </label>
-
-        <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
-          <button
-            onClick={tutup}
-            disabled={sibuk}
-            className={kelasTombol('sekunder', 'sedang')}
-          >
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <button onClick={tutup} disabled={sibuk} className={kelasTombol('sekunder', 'sedang')}>
             Batal
           </button>
-          <button
-            onClick={mintaSimpan}
-            disabled={!bisaSimpan || !jadwal.bolehDijadwalkan}
-            className={kelasTombol('utama', 'sedang')}
-          >
-            {/* Tulisannya menyebut APA YANG BENAR-BENAR AKAN TERKIRIM. Tombol
-                yang cuma berbunyi "kirim undangan" sementara formnya ikut
-                membuat orang mengira formnya belum berangkat, lalu dia
-                menerbitkannya sekali lagi — dan yang kedua mematikan yang
-                pertama. */}
+          <button onClick={mintaSimpan} disabled={!bisaSimpan} className={kelasTombol('utama', 'sedang')}>
             {sibuk
               ? 'Menyimpan…'
-              : !kirim
-                ? 'Simpan jadwalnya saja'
-                : sertakanForm
-                  ? t
-                    ? 'Simpan & kirim ulang undangan + form'
-                    : 'Simpan & kirim undangan + form'
-                  : t
-                    ? 'Simpan & kirim ulang undangan'
-                    : 'Simpan & kirim undangan'}
+              : kabar === 'WHATSAPP'
+                ? 'Simpan & buka WhatsApp'
+                : kabar === 'EMAIL'
+                  ? formIkut
+                    ? 'Simpan & kirim undangan + form'
+                    : 'Simpan & kirim undangan'
+                  : penerima.length > 0
+                    ? 'Simpan & undang pewawancara'
+                    : 'Simpan jadwalnya saja'}
           </button>
         </div>
       </div>
 
       {tanyaKirim && (
         <KonfirmasiKirim
-          judul={t ? 'Kirim ulang undangan interview?' : 'Kirim undangan interview?'}
-          jenisSurat={
-            sertakanForm ? 'undangan interview beserta tautan form kandidat' : 'undangan interview'
-          }
-          penerima={[{ nama: jadwal.nama, email: jadwal.tujuan }]}
+          judul={t ? 'Simpan perubahan & kirim undangan?' : 'Simpan jadwal & kirim undangan?'}
+          jenisSurat={formIkut ? 'undangan interview beserta tautan form kandidat' : 'undangan interview'}
+          penerima={penerima}
           sedang={sibuk}
           labelLanjut="Ya, simpan & kirim"
           catatan={
             <>
               Jadwalnya <strong>{mulai.replace('T', ' ')} WIB</strong>, {menit} menit
               {lokasi.trim() ? ` · ${lokasi.trim()}` : ''}.
-              {sertakanForm && (
-                <>
-                  {' '}
-                  Tautan form kandidat ikut diterbitkan di dalam undangan yang sama —{' '}
-                  <strong>tautan form sebelumnya (kalau ada) akan mati.</strong>
-                </>
-              )}
+              {kabar !== 'EMAIL' && ' Kandidat TIDAK menerima email.'}
             </>
           }
           onBatal={() => setTanyaKirim(false)}

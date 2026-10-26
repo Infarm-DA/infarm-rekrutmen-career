@@ -1,6 +1,7 @@
 'use client';
 
 import { KELAS_ISIAN } from './Isian';
+import { Pilihan } from './Pilihan';
 
 /**
  * Pemilih JAM 24 jam (00.00–23.55 WIB), dua dropdown (23 September 2026,
@@ -41,23 +42,23 @@ export default function PilihJam({
 
   return (
     <span className="mt-1 flex items-center gap-1">
-      <select id={id} value={jam} onChange={(e) => ubah(e.target.value, menit || '00')} className={kelas}>
+      <Pilihan id={id} value={jam} onChange={(e) => ubah(e.target.value, menit || '00')} className={kelas}>
         <option value="">--</option>
         {JAM.map((j) => (
           <option key={j} value={j}>
             {j}
           </option>
         ))}
-      </select>
+      </Pilihan>
       <span className="text-isi text-tinta-redup">.</span>
-      <select value={menit} onChange={(e) => ubah(jam || '09', e.target.value)} className={kelas}>
+      <Pilihan value={menit} onChange={(e) => ubah(jam || '09', e.target.value)} className={kelas}>
         <option value="">--</option>
         {MENIT.map((m) => (
           <option key={m} value={m}>
             {m}
           </option>
         ))}
-      </select>
+      </Pilihan>
       <span className="text-meta text-tinta-redup">WIB</span>
     </span>
   );

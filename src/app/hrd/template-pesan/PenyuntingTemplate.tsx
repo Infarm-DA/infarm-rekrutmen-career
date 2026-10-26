@@ -1,12 +1,14 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Kartu } from '../_ui/Kartu';
 import { Lencana } from '../_ui/Lencana';
 import { SaklarSegmen } from '../_ui/SaklarSegmen';
 import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_ISIAN } from '../_ui/Isian';
+import { PenyuntingPesan, type PenyuntingPesanRef } from '../_ui/PenyuntingPesan';
+import { TeksBerformat } from '../_ui/TeksBerformat';
 import {
   halanganPrescreeningWa,
   PENANDA_KIRIMAN,
@@ -16,6 +18,7 @@ import {
   type DataKiriman,
   type SaluranKiriman,
 } from '@/lib/template-kiriman';
+import { suratUndanganInterview } from '@/lib/surat-interview';
 
 /**
  * Penyunting satu template di halaman Template pesan (Tahap H3, mockup
@@ -49,12 +52,13 @@ export type TersimpanTampil = {
   diubahOleh: string | null;
 };
 
-type Jenis = 'PRESCREENING_WA' | 'PSIKOTES' | 'PENOLAKAN';
+type Jenis = 'PRESCREENING_WA' | 'PSIKOTES' | 'PENOLAKAN' | 'UNDANGAN_INTERVIEW';
 
 const JUDUL_JENIS: Record<Jenis, string> = {
   PRESCREENING_WA: 'Prescreening',
   PSIKOTES: 'Undangan psikotes',
   PENOLAKAN: 'Tidak lolos',
+  UNDANGAN_INTERVIEW: 'Undangan interview',
 };
 
 const fmtWaktu = (iso: string) =>
@@ -80,7 +84,20 @@ export default function PenyuntingTemplate({
   tautanSow,
   namaTes,
   jumlahSoal,
+  saklar,
+  contohJadwal,
 }: {
+  /**
+   * Pengganti saklar/lencana saluran di pojok kanan atas (26 Oktober 2026) —
+   * undangan interview memasang saklar Email | WhatsApp-nya sendiri di sini,
+   * karena sisi WhatsApp-nya penyunting lain (`wa_templates`).
+   */
+  saklar?: ReactNode;
+  /**
+   * Hanya undangan interview lewat EMAIL: jadwal contoh untuk pratinjau surat
+   * UTUH — pembuka ini + tabel rincian + penutup (`suratUndanganInterview()`).
+   */
+  contohJadwal?: { mulai: string; lokasi: string | null };
   jenis: Jenis;
   /** Lowongan pemilik template — null untuk template umum. */
   positionId: string | null;
@@ -115,7 +132,7 @@ export default function PenyuntingTemplate({
   const [sibuk, setSibuk] = useState(false);
   const [kabar, setKabar] = useState<{ ok: boolean; teks: string } | null>(null);
   const [tanyaHapus, setTanyaHapus] = useState(false);
-  const kotak = useRef<HTMLTextAreaElement>(null);
+  const kotak = useRef<PenyuntingPesanRef>(null);
 
   const isian = draf[saluran] ?? awal(saluran);
   const berubah =
@@ -131,26 +148,34 @@ export default function PenyuntingTemplate({
     jenis === 'PRESCREENING_WA' && mulai
       ? halanganPrescreeningWa({ isi: isian.isi, jumlahSoal: jumlahSoal ?? 0 })
       : null;
-  const pratinjau = pratinjauTemplate(
+  const pratinjauPembuka = pratinjauTemplate(
     { perihal: saluran === 'EMAIL' ? isian.perihal : null, isi: isian.isi },
     contoh,
   );
+  // Email undangan interview: yang ditulis HRD cuma pembukanya — pratinjau
+  // menampilkan surat utuh lewat penyusun yang SAMA dengan pengirimnya.
+  const surat =
+    jenis === 'UNDANGAN_INTERVIEW' && saluran === 'EMAIL' && contohJadwal
+      ? suratUndanganInterview({
+          pembuka: { perihal: pratinjauPembuka.perihal ?? '', isi: pratinjauPembuka.teks },
+          mulai: new Date(contohJadwal.mulai),
+          lokasi: contohJadwal.lokasi,
+          catatan: null,
+          tautanForm: null,
+          formSampai: null,
+          perubahan: false,
+        })
+      : null;
+  const pratinjau = surat ? { ...pratinjauPembuka, perihal: surat.perihal, teks: surat.teks } : pratinjauPembuka;
 
   function ubah(p: { perihal?: string; isi?: string }) {
     setKabar(null);
     setDraf((d) => ({ ...d, [saluran]: { ...isian, ...p } }));
   }
 
+  // Disisipkan di posisi kursor penyunting, sebagai chip (26 Oktober 2026).
   function sisipkan(kunci: string) {
-    const el = kotak.current;
-    const tanda = `{{${kunci}}}`;
-    const a = el?.selectionStart ?? isian.isi.length;
-    const b = el?.selectionEnd ?? isian.isi.length;
-    ubah({ isi: isian.isi.slice(0, a) + tanda + isian.isi.slice(b) });
-    requestAnimationFrame(() => {
-      el?.focus();
-      el?.setSelectionRange(a + tanda.length, a + tanda.length);
-    });
+    kotak.current?.sisipkanPenanda(kunci);
   }
 
   async function simpan() {
@@ -222,7 +247,7 @@ export default function PenyuntingTemplate({
           <h2 className="m-0 font-judul text-judul-modal font-bold text-tinta">
             {JUDUL_JENIS[jenis]} — {sasaran}
           </h2>
-          {saluranTersedia.length > 1 ? (
+          {saklar ?? (saluranTersedia.length > 1 ? (
             <SaklarSegmen
               label="Saluran"
               nilai={saluran}
@@ -233,8 +258,8 @@ export default function PenyuntingTemplate({
               pilihan={saluranTersedia.map((s) => ({ kunci: s, teks: s === 'EMAIL' ? 'Email' : 'WhatsApp' }))}
             />
           ) : (
-            <Lencana nada="hijau">WhatsApp</Lencana>
-          )}
+            <Lencana nada="hijau">{saluranTersedia[0] === 'EMAIL' ? 'Email' : 'WhatsApp'}</Lencana>
+          ))}
         </div>
 
         {!mulai ? (
@@ -263,6 +288,13 @@ export default function PenyuntingTemplate({
               <p className="mt-3 text-meta text-tinta-redup">
                 {jenis === 'PRESCREENING_WA' ? (
                   <>Belum tersimpan — kotak berisi contoh awal.</>
+                ) : jenis === 'UNDANGAN_INTERVIEW' ? (
+                  // Tanpa template tersimpan email kandidat TIDAK dikirim (26 Oktober
+                  // 2026) — "Atur jadwal & kirim" mematikan pilihan Email-nya.
+                  <span className="block rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
+                    <strong>Template email interview belum dibuat</strong> — email undangan interview ke kandidat
+                    belum bisa dikirim sampai template ini disimpan. Kotak di bawah berisi contoh awal.
+                  </span>
                 ) : (
                   <>
                     <Lencana nada="netral">bawaan aplikasi</Lencana> Belum ada template tersimpan untuk saluran
@@ -290,6 +322,8 @@ export default function PenyuntingTemplate({
                   key={k}
                   type="button"
                   title={keteranganPenanda.get(k)}
+                  // Fokus tetap di penyunting, supaya chip masuk di posisi kursor.
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => sisipkan(k)}
                   className="rounded-md border border-dashed border-brand-600 bg-brand-50 px-2 py-1 text-meta font-semibold text-brand-800 hover:bg-brand-100"
                 >
@@ -298,14 +332,13 @@ export default function PenyuntingTemplate({
               ))}
             </div>
 
-            <textarea
+            <PenyuntingPesan
               ref={kotak}
-              aria-label="Isi template"
-              value={isian.isi}
-              onChange={(e) => ubah({ isi: e.target.value })}
-              rows={Math.min(22, Math.max(10, isian.isi.split('\n').length + 2))}
-              spellCheck={false}
-              className={`${KELAS_ISIAN} mt-2 w-full font-mono`}
+              label="Isi template"
+              nilai={isian.isi}
+              ubah={(isi) => ubah({ isi })}
+              baris={Math.min(22, Math.max(10, isian.isi.split('\n').length + 2))}
+              className="mt-2"
             />
 
             <p className={`${labelBagian} mt-4`}>Pemeriksaan sebelum disimpan</p>
@@ -438,7 +471,7 @@ export default function PenyuntingTemplate({
                 saluran === 'WHATSAPP' ? 'rounded-xl rounded-bl-sm bg-brand-100' : 'rounded-xl border border-zinc-200'
               }`}
             >
-              {pratinjau.teks || <span className="text-tinta-redup">—</span>}
+              {pratinjau.teks ? <TeksBerformat teks={pratinjau.teks} /> : <span className="text-tinta-redup">—</span>}
             </div>
             {pratinjau.kosong.length > 0 && (
               <p className="mt-2 text-meta text-amber-800">
@@ -451,7 +484,9 @@ export default function PenyuntingTemplate({
               Nama kandidatnya contoh.{' '}
               {jenis === 'PRESCREENING_WA'
                 ? 'Pertanyaan diambil dari prescreening yang dipasang di lowongan; SoW dari tautan di Rincian lowongan — keduanya data sungguhan.'
-                : 'Tautan kandidat baru diterbitkan saat dikirim.'}
+                : jenis === 'UNDANGAN_INTERVIEW'
+                  ? 'Yang ditulis di sini hanya pembukanya. Tabel rincian (hari & waktu, tempat, catatan), tautan formulir, dan penutup disusun otomatis — jadwalnya contoh, saat dikirim dibaca dari jadwal kandidat.'
+                  : 'Tautan kandidat baru diterbitkan saat dikirim.'}
             </p>
           </>
         ) : (

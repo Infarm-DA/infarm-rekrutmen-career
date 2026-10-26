@@ -6,6 +6,7 @@ import type { SessionStatus } from '@prisma/client';
 import { kelasTombol } from '../../_ui/Tombol';
 import { KELAS_ISIAN, KELAS_LABEL } from '../../_ui/Isian';
 import JendelaKirim, { AntreanWa, type Antrean } from '../../_ui/JendelaKirim';
+import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 /**
  * Kendali HRD atas sesi yang sudah dibuat.
@@ -146,7 +147,7 @@ export function SessionActions({
             Tambah berapa lama?
           </label>
           <div className="flex flex-wrap items-center gap-2">
-            <select
+            <Pilihan
               id="extend-days"
               value={days}
               onChange={(e) => setDays(Number(e.target.value))}
@@ -157,7 +158,7 @@ export function SessionActions({
               <option value={7}>7 hari</option>
               <option value={14}>14 hari</option>
               <option value={30}>30 hari</option>
-            </select>
+            </Pilihan>
             <button
               onClick={() => send({ action: 'EXTEND', days })}
               disabled={busy}
@@ -385,7 +386,7 @@ export function ExtraTimeButton({
   return (
     <div className="w-full rounded-lg border border-zinc-200 bg-zinc-50 p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <select
+        <Pilihan
           value={minutes}
           onChange={(e) => setMinutes(Number(e.target.value))}
           aria-label="Tambahan waktu"
@@ -396,7 +397,7 @@ export function ExtraTimeButton({
           <option value={15}>15 menit</option>
           <option value={30}>30 menit</option>
           <option value={60}>60 menit</option>
-        </select>
+        </Pilihan>
         <button
           onClick={submit}
           disabled={busy}

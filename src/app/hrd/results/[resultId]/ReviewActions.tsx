@@ -6,6 +6,7 @@ import type { ResultStatus } from '@prisma/client';
 import { kelasTombol } from '../../_ui/Tombol';
 import { KELAS_ISIAN } from '../../_ui/Isian';
 import { ALASAN_MIN } from '@/lib/norma';
+import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 /**
  * Tindakan atas satu hasil.
@@ -128,7 +129,7 @@ export default function ReviewActions({
           ) : (
           <label className="block text-meta font-semibold text-tinta">
             Versi norma
-            <select
+            <Pilihan
               value={normaId}
               onChange={(e) => setNormaId(e.target.value)}
               className={`${KELAS_ISIAN} mt-1 w-full`}
@@ -141,7 +142,7 @@ export default function ReviewActions({
                   {n.sebutan}
                 </option>
               ))}
-            </select>
+            </Pilihan>
           </label>
           )}
           <p className="mt-1.5 text-meta text-tinta-redup">

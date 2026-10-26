@@ -5,6 +5,7 @@ import { kelasTombol } from '../_ui/Tombol';
 import { useState } from 'react';
 import { KELAS_ISIAN, KELAS_LABEL } from '../_ui/Isian';
 import { KELAS_TABEL } from '../_ui/Tabel';
+import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 /**
  * Impor lamaran dari CSV Glints.
@@ -235,7 +236,7 @@ export function IsiGlints() {
                   {t.label}
                   {t.wajib && <span className="text-status-critical"> *</span>}
                 </label>
-                <select
+                <Pilihan
                   id={t.key}
                   value={map[t.key] ?? ''}
                   onChange={(e) =>
@@ -249,7 +250,7 @@ export function IsiGlints() {
                       {h}
                     </option>
                   ))}
-                </select>
+                </Pilihan>
                 {t.petunjuk && <p className="mt-1 text-meta text-tinta-redup">{t.petunjuk}</p>}
               </div>
             ))}

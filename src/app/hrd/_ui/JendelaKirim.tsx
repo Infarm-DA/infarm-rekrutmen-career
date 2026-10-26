@@ -9,7 +9,11 @@ import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
 import { KotakPeringatan } from './KotakPeringatan';
 import { PeringatanDuaHrd } from './PeringatanDuaHrd';
+import { PeringatanCekNama } from './PeringatanCekNama';
 import { IconGembok } from './Icons';
+import { PenyuntingPesan } from './PenyuntingPesan';
+import { TeksBerformat } from './TeksBerformat';
+import { uraiBaris } from '@/lib/format-pesan';
 import { useTahanKeluar } from './useTahanKeluar';
 import { hapusCatatanKirim, tandaiCatatanKirim, tulisCatatanKirim } from './catatan-kirim';
 import { tautanWa } from '@/lib/whatsapp';
@@ -196,7 +200,13 @@ export default function JendelaKirim({
   selesai,
   onAntrean,
   ulang = false,
+  cekNama = [],
+  ubahData,
 }: {
+  /** Penerima bertanda "cek nama" (26 Oktober 2026) — peringatan, tidak menghalangi. */
+  cekNama?: { id: string; nama: string }[];
+  /** Tautan "Ubah data" di peringatan cek nama. */
+  ubahData?: (id: string) => void;
   /**
    * `PRESCREENING` = lewat aplikasi (tautan /s/), `PRESCREENING_WA` = lewat
    * WhatsApp (teks bebas, WhatsApp saja, tanpa tautan apa pun).
@@ -585,6 +595,7 @@ export default function JendelaKirim({
 
         {data && (
           <>
+            <PeringatanCekNama daftar={cekNama} ubahData={ubahData} />
             <PeringatanDuaHrd
               lamaranIds={lamaranIds}
               jendela="KIRIM"
@@ -933,11 +944,12 @@ export function PesanPerLowongan({
           </label>
         )}
         {sunting ? (
-          <textarea
-            value={p.isi}
-            onChange={(e) => ubah(l, { perihal: p.perihal, isi: e.target.value })}
-            rows={Math.min(18, Math.max(8, p.isi.split('\n').length + 1))}
-            className={`${KELAS_ISIAN} m-0 block w-full rounded-none border-0 font-mono text-isi`}
+          <PenyuntingPesan
+            label="Isi pesan"
+            nilai={p.isi}
+            ubah={(isi) => ubah(l, { perihal: p.perihal, isi })}
+            baris={Math.min(18, Math.max(8, p.isi.split('\n').length + 1))}
+            className="p-2"
           />
         ) : terisi && contoh ? (
           <div className="px-3.5 py-3 text-isi text-tinta">
@@ -946,7 +958,7 @@ export function PesanPerLowongan({
               {jumlahPer(l.positionId) > 1 ? ' (kandidat pertama)' : ''} — begini pesan yang dibuka di WhatsApp.
             </p>
             <div className="mt-2 whitespace-pre-wrap rounded-xl rounded-bl-sm bg-brand-100 px-3.5 py-3 leading-5">
-              {terisi.teks}
+              <TeksBerformat teks={terisi.teks} />
             </div>
             {terisi.kosong.length > 0 && (
               <p className="mt-1.5 text-meta text-amber-800">
@@ -1078,19 +1090,24 @@ function IsiPertanyaanWa({
 }
 
 /** Penanda {{…}} tampil sebagai pil hijau muda (mockup). */
+/** Satu baris berpenanda: `{{x}}` jadi pil, `*tebal*`/`_miring_` digambar (26 Oktober 2026). */
 function TeksBerpenanda({ teks }: { teks: string }) {
-  const potong = teks.split(/(\{\{[^{}]*\}\})/g);
   return (
     <>
-      {potong.map((x, i) =>
-        /^\{\{[^{}]*\}\}$/.test(x) ? (
-          <span key={i} className="rounded-full bg-brand-100 px-1.5 text-label font-semibold text-brand-800">
-            {x}
-          </span>
-        ) : (
-          <span key={i}>{x}</span>
-        ),
-      )}
+      {uraiBaris(teks).map((r, j) => {
+        let isi: React.ReactNode = r.teks.split(/(\{\{[^{}]*\}\})/g).map((x, i) =>
+          /^\{\{[^{}]*\}\}$/.test(x) ? (
+            <span key={i} className="rounded-full bg-brand-100 px-1.5 text-label font-semibold text-brand-800">
+              {x}
+            </span>
+          ) : (
+            <span key={i}>{x}</span>
+          ),
+        );
+        if (r.miring) isi = <em>{isi}</em>;
+        if (r.tebal) isi = <strong className="font-semibold">{isi}</strong>;
+        return <span key={j}>{isi}</span>;
+      })}
     </>
   );
 }

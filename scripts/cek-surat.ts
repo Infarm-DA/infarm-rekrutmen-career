@@ -18,7 +18,9 @@
  *      benar-benar harus dikerjakan penerimanya.
  */
 
-import { suratHtml } from '../src/lib/surat-html';
+import { LOGO_PRODUKSI, logoBawaan, suratHtml } from '../src/lib/surat-html';
+import { PENUTUP_INTERVIEW, suratUndanganInterview } from '../src/lib/surat-interview';
+import { formatKeHtml, susunFormat, uraiFormat } from '../src/lib/format-pesan';
 import { TINTA } from '../src/lib/warna';
 import { BATAS_SMTP, bolehUlangSmtp } from '../src/lib/smtp-ulang';
 
@@ -175,6 +177,77 @@ console.log('\nPercobaan ulang SMTP: hanya SEBELUM DATA, sekali (22 Oktober 2026
   benar('tepat di batas → masih diulang', u('SAMBUNG', 'ETIMEDOUT', BATAS_SMTP.ulangSebelumMs));
   benar('batas total satu surat di bawah maxDuration 60 dtk', BATAS_SMTP.totalMs < 60_000);
   benar('batas sambungan dinaikkan dari 15 dtk', BATAS_SMTP.sambungMs > 15_000);
+}
+
+// ---------------------------------------------------------------------------
+// Tebal & miring (26 Oktober 2026) — format-pesan.ts, satu pengurai untuk
+// penyunting, pratinjau, dan surat.
+// ---------------------------------------------------------------------------
+console.log('\nTebal & miring (26 Oktober 2026)');
+{
+  benar('*tebal* → strong', formatKeHtml('Halo *Budi*, apa kabar') === 'Halo <strong>Budi</strong>, apa kabar');
+  benar('_miring_ → em', formatKeHtml('mohon _segera_ dibaca') === 'mohon <em>segera</em> dibaca');
+  benar('*_bersarang_* → strong>em', formatKeHtml('*_penting_*') === '<strong><em>penting</em></strong>');
+  benar('**tebal** bentuk lama tetap', formatKeHtml('**Tes**') === '<strong>Tes</strong>');
+  benar('nama_file_baru tidak dimiringkan', formatKeHtml('nama_file_baru') === 'nama_file_baru');
+  benar('2*3*4 tidak ditebalkan', formatKeHtml('2*3*4') === '2*3*4');
+  benar('bintang menggantung *) dibiarkan', formatKeHtml('catatan *) di bawah') === 'catatan *) di bawah');
+  benar('teks diloloskan sebelum dibungkus', formatKeHtml('*<b>x</b>*') === '<strong>&lt;b&gt;x&lt;/b&gt;</strong>');
+  benar('penanda di dalam teks tebal tetap utuh', formatKeHtml('*Halo {{nama}}*') === '<strong>Halo {{nama}}</strong>');
+  const url = suratHtml('Buka https://contoh.test/a_b_c/_x_/ sekarang _ya_');
+  benar('garis bawah di dalam URL bukan miring', url.includes('https://contoh.test/a_b_c/_x_/') && !url.includes('<em>x</em>'));
+  benar('miring di luar URL tetap', url.includes('<em>ya</em>'));
+  // Pulang-balik penyunting: urai → susun = semula.
+  for (const t of ['Halo *Budi* dan _Ani_.', '*_dua gaya_* lalu biasa', 'Baris satu\n*Baris dua*', 'Tanpa gaya apa pun']) {
+    benar(`pulang-balik: ${t.replace('\n', ' ⏎ ')}`, susunFormat(uraiFormat(t)) === t);
+  }
+  // Spasi di tepi ruas bergaya dipindah ke luar penanda.
+  benar(
+    'spasi tepi keluar dari penanda',
+    susunFormat([
+      [
+        { teks: 'Halo ', tebal: false, miring: false },
+        { teks: 'Budi ', tebal: true, miring: false },
+        { teks: 'ya', tebal: false, miring: false },
+      ],
+    ]) === 'Halo *Budi* ya',
+  );
+}
+
+// Surat undangan interview — SATU penyusun (26 Oktober 2026). Dua tampilan
+// berbeda pada 24 Oktober: logo hanya dari alamat https, dan tabel hilang
+// kalau Tempat kosong. Keduanya dikunci di sini.
+console.log('\nSurat undangan interview (26 Oktober 2026)\n');
+{
+  const mulai = new Date('2026-11-02T02:00:00Z'); // Senin 09.00 WIB
+  const pembuka = { perihal: 'Undangan Interview — Infarm', isi: 'Yth. Budi,\n\nSelamat, Bapak/Ibu kami undang. Berikut rinciannya:' };
+  const lengkap = suratUndanganInterview({
+    pembuka,
+    mulai,
+    lokasi: 'Kantor Infarm Bandung',
+    catatan: 'Bawa KTP.\nDatang 10 menit lebih awal.',
+    tautanForm: 'https://contoh.test/s/abc.def',
+    formSampai: new Date('2026-11-01T10:00:00Z'),
+    perubahan: false,
+  });
+  const tanpaTempat = suratUndanganInterview({ pembuka, mulai, lokasi: '  ', catatan: null, tautanForm: null, formSampai: null, perubahan: false });
+  const hL = suratHtml(lengkap.teks, { logoUrl: logoBawaan('http://localhost:3200') });
+  const hT = suratHtml(tanpaTempat.teks, { logoUrl: logoBawaan('https://infarm-rekrutmen.vercel.app') });
+
+  benar('pembuka template di awal', lengkap.teks.startsWith('Yth. Budi,'));
+  benar('rincian: Hari & waktu · Tempat · Catatan berurutan', /Hari & waktu: .+ - Selesai\nTempat: Kantor Infarm Bandung\nCatatan: Bawa KTP\. Datang 10 menit lebih awal\./.test(lengkap.teks));
+  benar('rincian lengkap jadi tabel', (hL.match(/<tr>/g) ?? []).length === 3);
+  benar('tanpa Tempat: baris Tempat DIBUANG', !tanpaTempat.teks.includes('Tempat'));
+  benar('tanpa Tempat: Hari & waktu TETAP tabel', hT.includes('<table') && hT.includes('Hari &amp; waktu'));
+  benar('formulir jadi tombol "Buka formulir"', hL.includes('>Buka formulir</a>'));
+  benar('batas pengisian ditulis', /Mohon diisi paling lambat 1 November 2026\./.test(lengkap.teks));
+  benar('penutup tetap', lengkap.teks.trimEnd().endsWith(PENUTUP_INTERVIEW.join('\n')));
+  benar('tanpa formulir = tanpa tombol', !hT.includes('Buka formulir'));
+  benar('logo dari laptop = logo produksi', hL.includes(`src="${LOGO_PRODUKSI}"`));
+  benar('logo dari server https = alamatnya sendiri', hT.includes('src="https://infarm-rekrutmen.vercel.app/logo-karier.png"'));
+  const ubah = suratUndanganInterview({ pembuka, mulai, lokasi: null, catatan: null, tautanForm: null, formSampai: null, perubahan: true });
+  benar('perubahan: perihal & kalimat pembuka', ubah.perihal.startsWith('Perubahan Jadwal — ') && ubah.teks.startsWith('Jadwal interview Bapak/Ibu'));
+  benar('"Catatan: …" sendirian di surat lain tetap kalimat', !suratHtml('Catatan: mohon datang.').includes('<table'));
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

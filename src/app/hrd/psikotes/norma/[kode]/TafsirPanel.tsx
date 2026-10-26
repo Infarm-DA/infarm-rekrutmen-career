@@ -24,6 +24,7 @@ import { ChipSaring } from '../../../_ui/Chip';
 import { KELAS_ISIAN, KELAS_LABEL, KELAS_TAUTAN } from '../../../_ui/Isian';
 import { KELAS_TABEL } from '../../../_ui/Tabel';
 import PenerapanPanel from './PenerapanPanel';
+import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 /**
  * Psikotes → Norma & tafsir: KALIMAT TAFSIR (`bagian="KALIMAT"`) dan ATURAN
@@ -507,7 +508,7 @@ function EditorPapi({ draf, asli, ubah, mati, norma, tautanNorma }: PropEditor<'
             <Isian label="Nama faktor" nilai={f.nama} asli={a.nama} onUbah={(v) => ubahF((x) => (x.nama = v))} disabled={mati} />
             <label className="block">
               <span className={KELAS_LABEL}>Kelompok</span>
-              <select
+              <Pilihan
                 value={f.kelompok}
                 disabled={mati}
                 onChange={(e) => ubahF((x) => (x.kelompok = e.target.value))}
@@ -518,7 +519,7 @@ function EditorPapi({ draf, asli, ubah, mati, norma, tautanNorma }: PropEditor<'
                     {k.nama}
                   </option>
                 ))}
-              </select>
+              </Pilihan>
             </label>
             <Isian label="Keterangan (satu paragraf)" nilai={f.keterangan} asli={a.keterangan} baris={4} onUbah={(v) => ubahF((x) => (x.keterangan = v))} disabled={mati} />
             <IsianDaftar label="Arti skor rendah" nilai={f.artiRendah} asli={a.artiRendah} onUbah={(v) => ubahF((x) => (x.artiRendah = v))} disabled={mati} />
@@ -665,7 +666,7 @@ function EditorDiscAturan({
                   <td className={`${KELAS_TABEL.sel} tabular-nums`}>{a.nomor}</td>
                   {DIMENSI_DISC.map((d) => (
                     <td key={d} className={KELAS_TABEL.sel}>
-                      <select
+                      <Pilihan
                         value={a.signs[d]}
                         disabled={mati}
                         aria-label={`Aturan ${a.nomor} tanda ${d}`}
@@ -674,7 +675,7 @@ function EditorDiscAturan({
                       >
                         <option value=">0">&gt; 0</option>
                         <option value="<=0">≤ 0</option>
-                      </select>
+                      </Pilihan>
                     </td>
                   ))}
                   <td className={KELAS_TABEL.sel}>

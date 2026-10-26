@@ -233,6 +233,12 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
                     — <Link href="/hrd/psikotes?tab=video" className={KELAS_TAUTAN}>isi di Video instruksi</Link>
                   </>
                 )}
+                {b.benahi && (
+                  <>
+                    {' '}
+                    — <Link href={b.benahi} className={KELAS_TAUTAN}>Benahi</Link>
+                  </>
+                )}
                 {b.asal === 'TANGAN' && <span className="ml-1.5 text-meta text-amber-700">(dicatat tangan)</span>}
               </li>
             ))}
@@ -335,11 +341,18 @@ export default async function IsiTes({ bolehUbah }: { bolehUbah: boolean }) {
                       <Lencana nada="hijau">lengkap</Lencana>
                     ) : (
                       <div className="flex flex-wrap gap-1">
-                        {butir.map((b, i) => (
-                          <Lencana key={i} nada={b.nada ?? 'amber'} title={b.teks}>
-                            {b.ringkas}
-                          </Lencana>
-                        ))}
+                        {butir.map((b, i) =>
+                          b.benahi ? (
+                            // Lencana yang bisa dibenahi menaut langsung ke tempatnya.
+                            <Link key={i} href={b.benahi} className="no-underline" title={`${b.teks} — klik untuk membenahi`}>
+                              <Lencana nada={b.nada ?? 'amber'}>{b.ringkas} · Benahi →</Lencana>
+                            </Link>
+                          ) : (
+                            <Lencana key={i} nada={b.nada ?? 'amber'} title={b.teks}>
+                              {b.ringkas}
+                            </Lencana>
+                          ),
+                        )}
                       </div>
                     )}
                   </td>

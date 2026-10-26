@@ -326,7 +326,14 @@ console.log('\nKelengkapan: norma tak terbaca, kalimat tafsir kosong, DISC tanpa
   const aturan = JSON.parse(readFileSync('prisma/data/disc-profile-rules.json', 'utf8')).rules as { signs: Record<string, string> }[];
   const pola = polaDiscTanpaRumus(aturan);
   benar('40 rumus HRD: tepat dua pola tanpa rumus (audit 22 Okt: terbukti bisa terjadi)', pola.length === 2 && pola.includes('D+ I+ S+ C+') && pola.includes('D− I− S− C−'));
-  benar('butir DISC menyebut jumlahnya', butirDiscTanpaRumus('DISC', 'Tes DISC', pola)?.ringkas === '2 kombinasi belum ada aturannya');
+  // 26 Oktober 2026: lencananya menyebut POLANYA juga, dan menaut ke tab
+  // Aturan profil tepat di bagiannya.
+  const bDisc = butirDiscTanpaRumus('DISC', 'Tes DISC', pola);
+  benar(
+    'butir DISC menyebut jumlah DAN polanya',
+    bDisc?.ringkas === '2 kombinasi belum ada aturannya: D− I− S− C− · D+ I+ S+ C+',
+  );
+  benar('butir DISC menaut ke "Belum ada aturan"', bDisc?.benahi === '/hrd/psikotes/norma/disc?tab=aturan&saring=tanpa-aturan#tanpa-aturan');
   const lengkap = [...aturan, { signs: { D: '>0', I: '>0', S: '>0', C: '>0' } }, { signs: { D: '<=0', I: '<=0', S: '<=0', C: '<=0' } }];
   benar('kalau psikolog melengkapi kedua pola → butirnya hilang sendiri', butirDiscTanpaRumus('DISC', 'Tes DISC', polaDiscTanpaRumus(lengkap)) === null);
 }

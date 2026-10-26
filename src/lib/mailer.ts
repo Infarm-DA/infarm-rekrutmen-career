@@ -11,6 +11,7 @@ import { alihkanSurat, pesertaKalender, type SuratUji } from './surat-uji';
 import { naskahPenolakan, naskahScreeningEmail } from './template-kiriman';
 import { buatIcs, tulisWaktuWib } from './kalender';
 import { suratHtml } from './surat-html';
+import { PESAN_TEMPLATE_EMAIL_BELUM, suratUndanganInterview } from './surat-interview';
 
 /**
  * Pengiriman email keluar.
@@ -607,6 +608,12 @@ export async function kirimJadwalInterview(args: {
    * sebagai peserta di berkas kalendernya — ia tidak menerima berkas itu.
    */
   kirimKeKandidat?: boolean;
+  /**
+   * PEMBUKA surat kandidat dari template email TERSIMPAN, penandanya sudah
+   * diisi (26 Oktober 2026 — `naskahEmailInterview()`). Null/tidak disebut =
+   * template belum dibuat: surat kandidat TIDAK dikirim (`BELUM_DIATUR`).
+   */
+  naskahKandidat?: { perihal: string; isi: string } | null;
 }): Promise<HasilJadwal> {
   const keKandidat = args.kirimKeKandidat !== false;
   const tujuanInternal =
@@ -667,73 +674,33 @@ export async function kirimJadwalInterview(args: {
 
   // ---- Surat 1: untuk kandidat ----
 
-  const sapaan = args.nama ? `Yth. ${args.nama},` : 'Yth. Bapak/Ibu,';
   /**
-   * TITIK DUANYA TIDAK LAGI DIRATAKAN DENGAN SPASI.
+   * SATU penyusun (`suratUndanganInterview()`, 26 Oktober 2026): pembuka dari
+   * template email HRD, lalu tabel Hari & waktu · Tempat · Catatan, tombol
+   * formulir, dan penutup tetap. Jam mulai saja, tanpa perkiraan lama dan
+   * tanpa nama pewawancara — keduanya di surat internal (23 September 2026).
    *
-   * Perataan itu cuma lurus di huruf monospasi, dan tidak ada aplikasi email
-   * arus utama yang menggambar teks polos begitu — Gmail memakai huruf
-   * proporsional, jadi yang terlihat justru deretan titik dua yang bergerigi.
-   * Pada versi HTML-nya blok ini digambar sebagai tabel dua lajur, dan di situ
-   * perataannya betul-betul lurus tanpa satu spasi tambahan pun.
+   * Tanpa template tersimpan TIDAK ada surat kandidat: bunyi bawaan aplikasi
+   * maupun teks WhatsApp tidak pernah lagi dipakai sebagai cadangan.
    */
-  /**
-   * Surat KANDIDAT menyebut jam mulai saja — tanpa perkiraan lama dan tanpa
-   * nama pewawancara (23 September 2026, keputusan HRD; aturan yang sama
-   * dengan pesan WhatsApp-nya, lihat `src/lib/template-wa.ts`).
-   *
-   * Keduanya tetap ada di surat internal di bawah: yang perlu tahu berapa lama
-   * dan siapa yang mewawancarai adalah pewawancaranya sendiri.
-   */
-  const rincianKandidat = [
-    `Hari & waktu: ${waktu} - Selesai`,
-    ...(args.lokasi ? [`Tempat: ${args.lokasi}`] : []),
-  ];
-
-  const kandidat = !keKandidat || args.kirimSuratKandidat === false ? null : await kirim({
-    ke: args.ke,
-    perihal: args.perubahan
-      ? 'Perubahan Jadwal Interview — Infarm'
-      : 'Undangan Interview — Infarm',
-    teks: [
-      sapaan,
-      '',
-      args.perubahan
-        ? 'Jadwal interview Bapak/Ibu di Infarm mengalami perubahan. Berikut jadwal'
-        : 'Selamat, Bapak/Ibu kami undang untuk mengikuti tahap interview di Infarm.',
-      args.perubahan ? 'yang berlaku sekarang:' : 'Berikut rinciannya:',
-      '',
-      ...rincianKandidat,
-      '',
-      ...(args.catatan ? [args.catatan, ''] : []),
-      // Form kandidat, kalau ikut. Ditaruh SEBELUM keterangan berkas jadwal
-      // supaya tidak tenggelam di ekor surat: yang perlu dikerjakan kandidat
-      // sebelum hari H adalah ini, bukan menambahkan acara ke kalendernya.
-      ...(args.tautanForm
-        ? [
-            'Sebelum hari tersebut, mohon Bapak/Ibu melengkapi formulir data kandidat melalui tautan berikut:',
-            '',
-            args.tautanForm,
-            ...(args.formSampai
-              ? [
-                  '',
-                  `Mohon diisi paling lambat ${new Intl.DateTimeFormat('id-ID', {
-                    dateStyle: 'long',
-                    timeZone: 'Asia/Jakarta',
-                  }).format(args.formSampai)}.`,
-                ]
-              : []),
-            '',
-            'Tautan tersebut hanya berlaku untuk Bapak/Ibu, mohon tidak diteruskan kepada orang lain.',
-            '',
-          ]
-        : []),
-      'Mohon balas email ini apabila waktu tersebut berhalangan, agar dapat kami jadwalkan ulang.',
-      '',
-      'Hormat kami,',
-      'Tim Rekrutmen Infarm',
-    ].join('\n'),
-  });
+  const naskah = args.naskahKandidat;
+  const kandidat =
+    !keKandidat || args.kirimSuratKandidat === false
+      ? null
+      : !naskah
+        ? ({ terkirim: false, sebab: 'BELUM_DIATUR', alasan: PESAN_TEMPLATE_EMAIL_BELUM } as const)
+        : await kirim({
+            ke: args.ke,
+            ...suratUndanganInterview({
+              pembuka: naskah,
+              mulai: args.mulai,
+              lokasi: args.lokasi,
+              catatan: args.catatan,
+              tautanForm: args.tautanForm ?? null,
+              formSampai: args.formSampai ?? null,
+              perubahan: args.perubahan,
+            }),
+          });
 
   if (tujuanInternal.length === 0) return { kandidat, internal: null, internalPer: [] };
 

@@ -10,6 +10,7 @@ import {
   periksaNamaDepartemen,
   type DepartemenPilihan,
 } from '@/lib/departemen';
+import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 /**
  * Dropdown departemen + tombol "Kelola" (Tahap H2, 23 Oktober 2026).
@@ -39,7 +40,7 @@ export function PilihDepartemen({
   return (
     <>
       <div className="mt-1 flex gap-2">
-        <select
+        <Pilihan
           id={id}
           value={nilai}
           onChange={(e) => ubah(e.target.value)}
@@ -51,7 +52,7 @@ export function PilihDepartemen({
               {d.nama}
             </option>
           ))}
-        </select>
+        </Pilihan>
         <button type="button" onClick={() => setKelola(true)} className={kelasTombol('sekunder')}>
           Kelola
         </button>

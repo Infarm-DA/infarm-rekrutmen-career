@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ModePrescreening, Prisma } from '@prisma/client';
 import { requireHrd } from '@/lib/guards';
 import { prisma } from '@/lib/prisma';
-import { daftarTemplateWa, type TemplateWaTampil } from '@/lib/template-wa-store';
+import { daftarTemplateWa } from '@/lib/template-wa-store';
 import { daftarTemplatePesan, namaTesDb, type TemplatePesanTersimpan } from '@/lib/kiriman';
 import { bahanPesanWa } from '@/lib/prescreening-wa';
 import { sebutanLowongan, statusLowongan } from '@/lib/lowongan';
@@ -16,8 +16,11 @@ import {
 import { PageHeader } from '../_ui/StatTile';
 import { Kartu } from '../_ui/Kartu';
 import { Lencana } from '../_ui/Lencana';
-import TemplateWaManager from '../screening/TemplateWaManager';
 import PenyuntingTemplate, { type TersimpanTampil } from './PenyuntingTemplate';
+import { KartuUmum } from './KartuUmum';
+import PenyuntingInterview from './PenyuntingInterview';
+import { naskahEmailInterview } from '@/lib/naskah-interview';
+import { dataUndanganInterview } from '@/lib/template-wa';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,7 +33,7 @@ type Tab = 'prescreening' | 'psikotes' | 'interview' | 'tidak-lolos';
 const JENIS_PESAN: { kunci: Tab; judul: string; keterangan: string }[] = [
   { kunci: 'prescreening', judul: 'Prescreening', keterangan: 'WhatsApp · khusus per lowongan' },
   { kunci: 'psikotes', judul: 'Undangan psikotes', keterangan: 'Email · WhatsApp · satu umum' },
-  { kunci: 'interview', judul: 'Undangan interview', keterangan: 'WhatsApp · beberapa variasi, satu default' },
+  { kunci: 'interview', judul: 'Undangan interview', keterangan: 'Email · WhatsApp · beberapa variasi WA, satu default' },
   { kunci: 'tidak-lolos', judul: 'Tidak lolos', keterangan: 'Email · WhatsApp · satu umum untuk semua tahap' },
 ];
 
@@ -77,7 +80,7 @@ function tampil(t: TemplatePesanTersimpan): TersimpanTampil {
 export default async function TemplatePesanPage({
   searchParams,
 }: {
-  searchParams: { tab?: string; lowongan?: string; ditutup?: string };
+  searchParams: { tab?: string; lowongan?: string; ditutup?: string; kanal?: string };
 }) {
   await requireHrd();
   const tab: Tab = JENIS_PESAN.some((j) => j.kunci === searchParams.tab) ? (searchParams.tab as Tab) : 'prescreening';
@@ -110,7 +113,7 @@ export default async function TemplatePesanPage({
           {tab === 'prescreening' && <TabPrescreening pilih={searchParams.lowongan} tampilDitutup={searchParams.ditutup === '1'} />}
           {tab === 'psikotes' && <TabUmum jenis="PSIKOTES" />}
           {tab === 'tidak-lolos' && <TabUmum jenis="PENOLAKAN" />}
-          {tab === 'interview' && <TabInterview />}
+          {tab === 'interview' && <TabInterview kanal={searchParams.kanal === 'wa' ? 'wa' : 'email'} />}
         </div>
       </div>
     </div>
@@ -245,25 +248,15 @@ async function TabUmum({ jenis }: { jenis: 'PSIKOTES' | 'PENOLAKAN' }) {
 
   return (
     <div className="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
-      <Kartu className="h-fit p-3">
-        <p className="px-1 pb-2 text-label font-semibold uppercase tracking-label text-soil">
-          {jenis === 'PSIKOTES' ? 'Template undangan psikotes' : 'Template tidak lolos'}
-        </p>
-        <div className="flex items-start justify-between gap-2 rounded-[10px] border border-brand-600 bg-brand-50 px-3 py-2.5 text-isi">
-          <span>
-            <strong className="block">Umum</strong>
-            <span className="text-meta text-tinta-redup">
-              {jenis === 'PSIKOTES' ? 'dipakai semua lowongan' : 'dipakai semua lowongan & semua tahap'}
-            </span>
-          </span>
-          <Lencana nada="hijau">default</Lencana>
-        </div>
-        <p className="mt-2 px-1 text-meta text-tinta-redup">
-          {jenis === 'PSIKOTES'
+      <KartuUmum
+        judul={jenis === 'PSIKOTES' ? 'Template undangan psikotes' : 'Template tidak lolos'}
+        dipakai={jenis === 'PSIKOTES' ? 'dipakai semua lowongan' : 'dipakai semua lowongan & semua tahap'}
+        keterangan={
+          jenis === 'PSIKOTES'
             ? 'Nama posisi dan paket tes sudah berbeda per kandidat lewat penanda, jadi tidak perlu template per lowongan.'
-            : 'Satu bunyi untuk tahap mana pun. Template per tahap belum tersedia.'}
-        </p>
-      </Kartu>
+            : 'Satu bunyi untuk tahap mana pun. Template per tahap belum tersedia.'
+        }
+      />
       <PenyuntingTemplate
         jenis={jenis}
         positionId={null}
@@ -281,17 +274,53 @@ async function TabUmum({ jenis }: { jenis: 'PSIKOTES' | 'PENOLAKAN' }) {
   );
 }
 
-/** Undangan interview — pustaka variasi WA yang sudah ada (`wa_templates`). */
-async function TabInterview() {
-  // Kalau tabelnya/kolom barunya belum ada (migrasi belum jalan), layar
-  // menyebutkannya alih-alih gagal.
-  let templates: TemplateWaTampil[] = [];
-  let tersedia = true;
-  try {
-    templates = await daftarTemplateWa('UNDANGAN_INTERVIEW');
-  } catch {
-    tersedia = false;
-  }
-  // Nama asli tes dari database — pemeriksa yang sama dengan server (K4).
-  return <TemplateWaManager templates={templates} tersedia={tersedia} namaTes={await namaTesDb()} />;
+/**
+ * Undangan interview — disamakan dengan Undangan psikotes (26 Oktober 2026):
+ * saklar Email | WhatsApp di pojok kanan atas kartu penyunting
+ * (`PenyuntingInterview`). Email = satu template umum di `template_kiriman`
+ * (PEMBUKA surat; rincian & penutup disusun `suratUndanganInterview()`);
+ * WhatsApp = pustaka variasi `wa_templates`. Bawaannya Email; `?kanal=wa`
+ * membuka WhatsApp.
+ */
+async function TabInterview({ kanal }: { kanal: 'email' | 'wa' }) {
+  // Kalau tabelnya/kolom barunya belum ada (migrasi belum jalan), sisi
+  // WhatsApp menyebutkannya alih-alih gagal.
+  const [templates, namaTes, contohLowongan, naskah, waTemplates] = await Promise.all([
+    daftarTemplatePesan('UNDANGAN_INTERVIEW'),
+    namaTesDb(),
+    prisma.position.findFirst({
+      where: { isActive: true },
+      select: { name: true, jabatan: true, posisi: true },
+      orderBy: { name: 'asc' },
+    }),
+    naskahEmailInterview(),
+    daftarTemplateWa('UNDANGAN_INTERVIEW').catch(() => null),
+  ]);
+  const tersimpan: Partial<Record<'EMAIL', TersimpanTampil>> = {};
+  for (const t of templates) if (t.saluran === 'EMAIL') tersimpan.EMAIL = tampil(t);
+  // Jadwal contoh: besok pukul 09.00 WIB.
+  const besok = new Date(Date.now() + 24 * 3600_000);
+  besok.setUTCHours(2, 0, 0, 0);
+  const lokasi = 'Kantor Infarm';
+  const contoh: DataKiriman = {
+    ...dataUndanganInterview({
+      nama: NAMA_CONTOH_PRATINJAU,
+      posisi: contohLowongan ? sebutanLowongan(contohLowongan) : null,
+      mulai: besok,
+      lokasi,
+    }),
+  };
+  return (
+    <PenyuntingInterview
+      kanalAwal={kanal === 'wa' ? 'WHATSAPP' : 'EMAIL'}
+      email={{
+        tersimpan,
+        bawaan: { perihal: naskah.perihal, isi: naskah.isi },
+        contoh,
+        contohJadwal: { mulai: besok.toISOString(), lokasi },
+      }}
+      wa={{ templates: waTemplates ?? [], tersedia: waTemplates !== null }}
+      namaTes={namaTes}
+    />
+  );
 }

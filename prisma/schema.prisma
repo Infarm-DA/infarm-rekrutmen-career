@@ -590,6 +590,9 @@ enum JenisKiriman {
   /// bukan PRESCREENING + saluran WA: template WA mode aplikasi wajib memuat
   /// tautan, yang ini justru tidak boleh. Di ekor, aturan enum yang lama.
   PRESCREENING_WA
+  /// Undangan interview lewat EMAIL (26 Oktober 2026) — template umum per
+  /// saluran EMAIL; versi WhatsApp-nya tetap di `wa_templates`. Di ekor.
+  UNDANGAN_INTERVIEW
 }
 
 enum SaluranKiriman {
@@ -2421,6 +2424,18 @@ enum ApplicationSource {
   LAINNYA
 }
 
+/// Alasan tidak lolos (26 Oktober 2026, keputusan HRD). Daftarnya dari HRD —
+/// jangan ditambah sendiri; nilai baru ditaruh di EKOR. Labelnya di
+/// `src/lib/alasan-tidak-lolos.ts`.
+enum AlasanTidakLolos {
+  /// Teknis atau pengalaman belum sesuai kebutuhan.
+  TEKNIS_BELUM_SESUAI
+  /// Pernah mendaftar dan belum sesuai kebutuhan.
+  PERNAH_MENDAFTAR
+  /// Berkas tidak lengkap.
+  BERKAS_TIDAK_LENGKAP
+}
+
 /// Tahap penanganan satu lamaran oleh HRD.
 enum ApplicationStatus {
   /// Baru masuk, belum disentuh.
@@ -2578,6 +2593,15 @@ model Application {
   keluarPada          DateTime?          @map("keluar_pada")
   keluarAlasan        String?            @map("keluar_alasan")
   statusSebelumMundur ApplicationStatus? @map("status_sebelum_mundur")
+  /// Alasan TIDAK LOLOS sebagai kode (26 Oktober 2026, keputusan HRD) — dipilih
+  /// dari dropdown di setiap jalan "Tidak lolos". Kosong pada baris lama dan
+  /// pada yang mengundurkan diri; teks bebas lama tetap di `keluarAlasan`.
+  /// Internal: tidak pernah masuk pesan ke kandidat.
+  alasanTidakLolos    AlasanTidakLolos?  @map("alasan_tidak_lolos")
+  /// Kapan HRD terakhir menyimpan "Ubah data" lamaran ini (26 Oktober 2026).
+  /// Mematikan tanda "cek nama" — nama yang sudah dilihat HRD tidak ditandai
+  /// lagi walau masih satu kata. Kosong pada baris lama.
+  namaDicekPada       DateTime?          @map("nama_dicek_pada")
 
   // ----------------------------------------------------------------
   // Cadangan di tahap mana pun (21 Oktober 2026).

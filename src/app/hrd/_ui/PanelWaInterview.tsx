@@ -6,6 +6,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { bacaNomor, tautanWa } from '@/lib/whatsapp';
 import { dataUndanganInterview, isiTemplate, periksaTemplate } from '@/lib/template-wa';
 import { KELAS_ISIAN } from './Isian';
+import { Pilihan } from './Pilihan';
+import { TeksBerformat } from './TeksBerformat';
 
 /**
  * Kirim undangan interview ke kandidat lewat WhatsApp (22 September 2026).
@@ -172,7 +174,7 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
         <>
           <label className="block text-meta font-medium text-zinc-700">
             Pilih template
-            <select
+            <Pilihan
               value={pilihan}
               onChange={(e) => pilih(e.target.value)}
               className={`${KELAS_ISIAN} mt-1 w-full`}
@@ -184,14 +186,14 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
                   {t.bawaan ? ' (default)' : ''}
                 </option>
               ))}
-            </select>
+            </Pilihan>
           </label>
 
           {template && (
             <>
               <p className="text-meta font-medium text-zinc-700">Pesan yang akan dikirim</p>
               <div className="whitespace-pre-wrap rounded-lg border border-brand-200 bg-brand-25 px-3 py-2 text-isi text-tinta">
-                {teks}
+                <TeksBerformat teks={teks} />
               </div>
               <p className="text-meta text-tinta-redup">
                 Bunyinya mengikuti template. Untuk mengubahnya, sunting templatenya di{' '}

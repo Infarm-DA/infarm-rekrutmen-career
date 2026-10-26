@@ -10,6 +10,7 @@ import type { LamaranItem, LowonganPilihan } from './LamaranList';
 import { kelasTombol } from '../_ui/Tombol';
 import { KakiModal } from '../_ui/Modal';
 import { KELAS_ISIAN as KELAS_ISIAN_BAKU } from '../_ui/Isian';
+import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 /**
  * Membetulkan data lamaran yang salah ketik (7 September 2026, permintaan HRD).
@@ -32,6 +33,7 @@ export function SuntingLamaran({
   batal,
   selesai,
   teleponUsulan = null,
+  namaUsulan = null,
 }: {
   lamaran: LamaranItem;
   lowongan: LowonganPilihan[];
@@ -40,6 +42,8 @@ export function SuntingLamaran({
    * nomor itu — belum tersimpan sampai Simpan ditekan.
    */
   teleponUsulan?: string | null;
+  /** Nama dari formulir data diri ("Pakai nama dari formulir", 26 Oktober 2026) — kotak Nama terisi, HRD yang menyimpan. */
+  namaUsulan?: string | null;
   batal: () => void;
   /** Pesan susulan yang perlu dibaca HRD, kalau ada. */
   selesai: (kabar?: string) => void;
@@ -55,7 +59,7 @@ export function SuntingLamaran({
     timeZone: 'Asia/Jakarta',
   }).format(new Date(lamaran.receivedAt));
 
-  const [nama, setNama] = useState(lamaran.applicantName ?? '');
+  const [nama, setNama] = useState(namaUsulan ?? lamaran.applicantName ?? '');
   const [email, setEmail] = useState(lamaran.applicantEmail);
   const [telepon, setTelepon] = useState(teleponUsulan ?? lamaran.phone ?? '');
   const [posisiId, setPosisiId] = useState(lamaran.positionId ?? '');
@@ -183,7 +187,7 @@ export function SuntingLamaran({
         </Kotak>
 
         <Kotak label="Lowongan yang dilamar">
-          <select
+          <Pilihan
             value={posisiId}
             onChange={(e) => setPosisiId(e.target.value)}
             className={KELAS_ISIAN}
@@ -195,11 +199,11 @@ export function SuntingLamaran({
                 {tandaPilihanDitutup(l)}
               </option>
             ))}
-          </select>
+          </Pilihan>
         </Kotak>
 
         <Kotak label="Dari mana pelamarnya datang">
-          <select
+          <Pilihan
             value={sumber}
             onChange={(e) => setSumber(e.target.value as SumberPilihan)}
             className={KELAS_ISIAN}
@@ -209,7 +213,7 @@ export function SuntingLamaran({
                 {s.label}
               </option>
             ))}
-          </select>
+          </Pilihan>
         </Kotak>
 
         {perluKeterangan(sumber) && (

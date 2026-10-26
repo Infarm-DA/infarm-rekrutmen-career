@@ -4,6 +4,7 @@ import { prisma } from './prisma';
 import { cocokkanPosisi } from './posisi';
 import { riwayatDiterima } from './riwayat-tahap';
 import { readMailEnv, type MailEnv } from './env';
+import { isiDariSubjek, subjekLamaranDikenali } from './subjek-lamaran';
 
 /**
  * Penarikan lamaran dari mailbox lewat IMAP.
@@ -169,77 +170,10 @@ async function bacaTeks(client: ImapFlow, uid: number, part: string): Promise<st
 }
 
 /**
- * Membaca subjek berformat `Lamaran - Posisi - Nama`.
- *
- * Pemisahnya boleh **tanda hubung atau garis bawah**, berspasi maupun rapat —
- * keempat bentuk di bawah dibaca sama (permintaan HRD, 8 September 2026):
- *
- * ```
- * Lamaran - Data Analyst - Ainur      Lamaran-Data Analyst-Ainur
- * Lamaran _ Data Analyst _ Ainur      Lamaran_Data Analyst_Ainur
- * ```
- *
- * Pelamar menyalin format itu dari iklan lowongan, dan yang menyalinnya lewat
- * ponsel sering mendapat garis bawah — sebagian papan ketik menaruh `_` dan `-`
- * di tombol yang sama. Subjek yang tidak terbaca tidak menghasilkan error apa
- * pun: lamarannya tetap masuk, hanya tanpa posisi, lalu tampil "belum
- * dipetakan" sampai ada yang memilihkan posisinya tangan.
- *
- * Berbeda dari tebakan longgar di halaman Lamaran (yang memotong subjek apa pun
- * di tanda hubung pertama), yang ini menuntut format persis. Kalau tidak cocok,
- * hasilnya null — tidak ada yang dipaksakan. Karena itulah posisinya boleh
- * langsung disimpan: pelamar menyatakannya sendiri di tempat yang ditentukan
- * iklan lowongan, bukan ditebak mesin dari kalimat bebas.
- *
- * Balasan dan penerusan ditolak. `Re: Lamaran - Data Analyst - Ainur` cocok
- * dengan polanya, tapi itu bukan lamaran baru — menariknya akan membuat kartu
- * ganda untuk orang yang sama. Kalau balasan memang perlu ditarik (misalnya
- * menyusulkan CV yang lupa dilampirkan), HRD tinggal memberinya bendera.
+ * Pembaca subjek pindah ke `subjek-lamaran.ts` (murni, `cek:subjek`) sejak
+ * 26 Oktober 2026; diekspor kembali supaya pemanggil lama tidak berubah.
  */
-export function bacaSubjekLamaran(subject?: string | null): { posisi: string; nama: string } | null {
-  const teks = (subject ?? '').trim();
-  if (!teks) return null;
-  if (/^\s*(re|fwd|fw|balasan|bls)\s*:/i.test(teks)) return null;
-
-  const rapikan = (v: string) => v.replace(/\s+/g, ' ').trim();
-
-  /**
-   * Empat bentuk, dan URUTANNYA menentukan hasilnya — jangan ditukar.
-   *
-   * **Yang BERSPASI didahulukan seluruhnya**, baru yang rapat. Sebabnya posisi
-   * yang mengandung pemisah: pada "Lamaran - Data_Analyst - Ainur", pemisah
-   * sesungguhnya dikenali dari spasi di kedua sisinya, sehingga garis bawah di
-   * dalam "Data_Analyst" tidak ikut memotong. Kalau bentuk rapat diuji lebih
-   * dulu, subjek itu terbaca sebagai posisi "Data" — tanpa satu pun error, dan
-   * posisi itulah yang nanti menentukan tes apa yang diterima pelamarnya.
-   *
-   * Hal yang sama untuk tanda hubung: "Lamaran - Front-End Developer - Ainur"
-   * hanya utuh kalau yang berspasi menang.
-   *
-   * Pada bentuk RAPAT perbedaan itu tidak bisa dilihat sama sekali —
-   * "Lamaran-Front-End Developer-Ainur" memang tidak punya cara dibaca yang
-   * pasti benar. Di situ posisi dianggap tidak boleh mengandung pemisah yang
-   * sama, dan yang tidak cocok dilewatkan begitu saja.
-   *
-   * **Pemisahnya tidak boleh dicampur.** "Lamaran_Data Analyst - Ainur" ditolak,
-   * bukan ditebak: yang mencampurnya hampir pasti mengetik bebas, dan di situ
-   * tidak ada satu bacaan pun yang lebih benar dari yang lain.
-   */
-  const berspasiHubung = teks.match(/^lamaran\s+[-–—]\s+(.+?)\s+[-–—]\s+(.+)$/i);
-  const berspasiGaris = teks.match(/^lamaran\s+_\s+(.+?)\s+_\s+(.+)$/i);
-  const rapatHubung = teks.match(/^lamaran\s*[-–—]\s*([^-–—]+?)\s*[-–—]\s*(.+)$/i);
-  const rapatGaris = teks.match(/^lamaran\s*_\s*([^_]+?)\s*_\s*(.+)$/i);
-  const cocok = berspasiHubung ?? berspasiGaris ?? rapatHubung ?? rapatGaris;
-  if (!cocok) return null;
-
-  const posisi = rapikan(cocok[1]);
-  const nama = rapikan(cocok[2]);
-  // Potongan satu-dua huruf hampir pasti salah baca, bukan isi sungguhan.
-  if (posisi.length < 2 || posisi.length > 120) return null;
-  if (nama.length < 2 || nama.length > 120) return null;
-
-  return { posisi, nama };
-}
+export { bacaSubjekLamaran, subjekLamaranDikenali } from './subjek-lamaran';
 
 function alamatPengirim(msg: FetchMessageObject) {
   const from = msg.envelope?.from?.[0];
@@ -457,8 +391,7 @@ export async function syncMailbox(olehId?: string | null): Promise<SyncOutcome> 
          * "Lamaran Pekerjaan" dan "Balasan Lamaran" ikut terjaring. Penyaringan
          * sesungguhnya di sini: yang tidak bertanda WAJIB lolos pola ketat.
          */
-        const dariSubjek = bacaSubjekLamaran(msg.envelope?.subject);
-        if (cfg.IMAP_HANYA_BERTANDA && !setBertanda.has(msg.uid) && !dariSubjek) {
+        if (cfg.IMAP_HANYA_BERTANDA && !setBertanda.has(msg.uid) && !subjekLamaranDikenali(msg.envelope?.subject)) {
           dilewati += 1;
           continue;
         }
@@ -487,6 +420,7 @@ export async function syncMailbox(olehId?: string | null): Promise<SyncOutcome> 
         const lampiran = kumpulkanLampiran(struktur);
         const bagianTeks = cariBagianTeks(struktur);
         const teks = bagianTeks ? await bacaTeks(client, msg.uid, bagianTeks) : null;
+        const dariSubjek = isiDariSubjek(msg.envelope?.subject, nama);
 
         await prisma.application.create({
           data: {
@@ -496,15 +430,13 @@ export async function syncMailbox(olehId?: string | null): Promise<SyncOutcome> 
             imapUid: msg.uid,
             uidValidity,
             applicantEmail: email,
-            // Nama pengirim didahulukan: diketik sekali di pengaturan akun email
-            // lalu dipakai selamanya, sedangkan nama di subjek diketik ulang
-            // tiap kali mengirim — lebih banyak kesempatan salah tulis. Subjek
-            // hanya menambal kalau akunnya memang tidak memasang nama.
-            applicantName: nama ?? dariSubjek?.nama ?? null,
-            // Boleh disimpan langsung, bukan sekadar diusulkan: pada format ini
-            // posisinya dinyatakan pelamar di tempat yang ditentukan iklan
-            // lowongan, bukan ditebak dari kalimat bebas.
-            positionApplied: dariSubjek?.posisi ?? null,
+            // Subjek SESUAI aturan (tiga bagian) → nama dari subjek, membalik
+            // "nama pengirim didahulukan" (26 Oktober 2026, keputusan HRD):
+            // nama tampilan akun email sering nama orang lain atau kosong.
+            // Tidak sesuai → nama pengirim, dan ketikan posisinya SUBJEK UTUH.
+            // Keduanya tetap bisa dibetulkan lewat "Ubah data".
+            applicantName: dariSubjek.applicantName,
+            positionApplied: dariSubjek.positionApplied,
             /**
              * DICOCOKKAN ke lowongan yang sudah ada — tidak pernah membuat yang
              * baru (31 Agustus 2026, keputusan HRD).
@@ -523,8 +455,12 @@ export async function syncMailbox(olehId?: string | null): Promise<SyncOutcome> 
              *
              * Ketikan pelamarnya tidak hilang: ia tetap di `positionApplied`,
              * dan itu satu-satunya jejak kalau pemetaan HRD nanti keliru.
+             *
+             * Subjek yang tidak sesuai aturan TIDAK dicocokkan sama sekali
+             * (26 Oktober 2026): subjek utuh bukan posisi, dan kebetulan cocok
+             * dengan satu nama lowongan bukan pemetaan.
              */
-            positionId: await cocokkanPosisi(dariSubjek?.posisi),
+            positionId: await cocokkanPosisi(dariSubjek.posisiDicocokkan),
             subject: msg.envelope?.subject?.trim() || null,
             receivedAt: msg.envelope?.date ?? new Date(),
             bodyText: teks,

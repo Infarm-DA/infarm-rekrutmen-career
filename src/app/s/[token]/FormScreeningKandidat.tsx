@@ -24,6 +24,7 @@ import {
 import { NaskahTampil } from '@/app/_ui/NaskahTampil';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import { KELAS_ISIAN } from '@/app/hrd/_ui/Isian';
+import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 /**
  * Form screening sebagaimana dilihat kandidat.
@@ -477,7 +478,7 @@ export default function FormScreeningKandidat({
                     wajib
                     salah={pesanUntuk('jabatan', null)}
                   >
-                    <select
+                    <Pilihan
                       value={jabatan}
                       onChange={(e) => setJabatan(e.target.value)}
                       className={kotak}
@@ -488,7 +489,7 @@ export default function FormScreeningKandidat({
                           {x}
                         </option>
                       ))}
-                    </select>
+                    </Pilihan>
                   </Baris>
                 )}
 
@@ -498,7 +499,7 @@ export default function FormScreeningKandidat({
                     wajib
                     salah={pesanUntuk('posisi', null)}
                   >
-                    <select
+                    <Pilihan
                       value={posisi}
                       onChange={(e) => setPosisi(e.target.value)}
                       className={kotak}
@@ -509,7 +510,7 @@ export default function FormScreeningKandidat({
                           {x}
                         </option>
                       ))}
-                    </select>
+                    </Pilihan>
                   </Baris>
                 )}
               </>
@@ -1029,7 +1030,7 @@ function IsianBulanTahun({ nilai, ubah }: { nilai: string; ubah: (n: NilaiJawaba
 
   return (
     <div className="mt-1 grid grid-cols-2 gap-2">
-      <select
+      <Pilihan
         value={bulan}
         onChange={(e) => tulis(tahun, e.target.value)}
         aria-label="Bulan"
@@ -1041,8 +1042,8 @@ function IsianBulanTahun({ nilai, ubah }: { nilai: string; ubah: (n: NilaiJawaba
             {n}
           </option>
         ))}
-      </select>
-      <select
+      </Pilihan>
+      <Pilihan
         value={tahun}
         onChange={(e) => tulis(e.target.value, bulan)}
         aria-label="Tahun"
@@ -1054,7 +1055,7 @@ function IsianBulanTahun({ nilai, ubah }: { nilai: string; ubah: (n: NilaiJawaba
             {t}
           </option>
         ))}
-      </select>
+      </Pilihan>
     </div>
   );
 }

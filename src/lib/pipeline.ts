@@ -1,4 +1,5 @@
 import {
+  type AlasanTidakLolos,
   HiringDecision,
   InterviewOutcome,
   OfferDeclineReason,
@@ -12,6 +13,7 @@ import { denganRiwayat } from './riwayat-tahap';
 import { bersihkanKeluarSesi, catatKeluarSesi } from './jejak-keluar';
 import { awalHariWib } from './kalender';
 import type { KeadaanRiwayat } from './riwayat-aturan';
+import { teksAlasanTidakLolos } from './alasan-tidak-lolos';
 
 /**
  * Penulisan `hiring_progress` + riwayat tahap lamaran yang memegang sesinya
@@ -32,12 +34,14 @@ function tulisProgress<T>(
      */
     keluar: boolean;
     alasan?: string | null;
+    /** Kode alasan tidak lolos (26 Oktober 2026) — hanya untuk hasil interview "tidak lolos". */
+    kode?: AlasanTidakLolos | null;
   },
   fn: (db: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T> {
   return denganRiwayat({ sessionId }, async (tx, riwayat) => {
     const hasil = await fn(tx);
-    if (catatan.keluar) await catatKeluarSesi(tx, riwayat.sebelum, catatan.alasan ?? null);
+    if (catatan.keluar) await catatKeluarSesi(tx, riwayat.sebelum, catatan.alasan ?? null, catatan.kode ?? null);
     else await bersihkanKeluarSesi(tx, riwayat.sebelum);
     await riwayat.catat({
       keadaan: catatan.keadaan,
@@ -113,6 +117,11 @@ export async function setHasilInterview(args: {
   sessionId: string;
   hasil: InterviewOutcome | null;
   catatan?: string;
+  /**
+   * Alasan tidak lolos dari dropdown — WAJIB untuk FAILED (26 Oktober 2026,
+   * keputusan HRD), DI SAMPING catatan pewawancara yang juga tetap wajib.
+   */
+  alasanKode?: AlasanTidakLolos | null;
   olehId: string;
 }) {
   const { sessionId, hasil, catatan, olehId } = args;
@@ -136,8 +145,12 @@ export async function setHasilInterview(args: {
   }
 
   const alasan = (catatan ?? '').trim();
+  const kode = hasil === InterviewOutcome.FAILED ? (args.alasanKode ?? null) : null;
+  if (hasil === InterviewOutcome.FAILED && !kode) {
+    throw new SessionActionError('Alasan tidak lolos wajib dipilih untuk hasil wawancara "tidak lolos".');
+  }
   if (hasil === InterviewOutcome.FAILED && alasan === '') {
-    throw new SessionActionError('Catatan wajib diisi untuk hasil wawancara "tidak lolos".');
+    throw new SessionActionError('Catatan pewawancara wajib diisi untuk hasil wawancara "tidak lolos".');
   }
 
   const isi = {
@@ -160,7 +173,8 @@ export async function setHasilInterview(args: {
       olehId,
       statusSama: (sesi.progress?.interviewOutcome ?? null) === hasil,
       keluar: keadaan === 'tidak_lolos',
-      alasan,
+      alasan: kode ? teksAlasanTidakLolos(kode, alasan) : alasan,
+      kode,
     },
     (db) =>
       db.hiringProgress.upsert({

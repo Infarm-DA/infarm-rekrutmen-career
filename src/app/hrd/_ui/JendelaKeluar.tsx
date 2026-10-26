@@ -3,12 +3,22 @@
 import { useEffect, useRef, useState } from 'react';
 import Modal from './Modal';
 import { PeringatanDuaHrd } from './PeringatanDuaHrd';
+import { PeringatanCekNama } from './PeringatanCekNama';
 import KonfirmasiKirim from './KonfirmasiKirim';
 import { SaklarSegmen } from './SaklarSegmen';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
 import { PesanPerLowongan, TanyaHentikan, type ButirAntrean, type LowonganKirim } from './JendelaKirim';
 import { useTahanKeluar } from './useTahanKeluar';
+import { PilihAlasanTidakLolos } from './PilihAlasanTidakLolos';
+import {
+  PilihPosisiKandidat,
+  TerapkanPosisiSemua,
+  posisiAwal,
+  type KandidatPemetaan,
+  type OpsiLowongan,
+} from './PemilihLowonganKandidat';
+import type { KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
 import { hapusCatatanKirim, tandaiCatatanKirim, tulisCatatanKirim } from './catatan-kirim';
 import { tabLamaranLabel } from '@/lib/labels';
 import { BATAS_EMAIL_SEKALI, pesanBatasEmail, periksaTemplateKiriman } from '@/lib/template-kiriman';
@@ -19,8 +29,11 @@ import type { JalurTidakLolos } from '@/lib/tidak-lolos';
  * Tidak lolos — 1 atau banyak kandidat (20 Oktober 2026, keputusan HRD
  * bagian 7). Mengikuti mockup `Inbox-TidakLolos`.
  *
- * - **Alasan**: opsional di Inbox, WAJIB kalau sudah ada hasil yang ditinjau
- *   (`alasanWajib`). Server menjaganya juga.
+ * - **Alasan = dropdown WAJIB** di semua tab (26 Oktober 2026, keputusan
+ *   HRD), disimpan sebagai kode. Kotak alasan bebas dibuang; catatan yang
+ *   sudah diketik di jendela tinjauan ikut sebagai catatan tambahan.
+ * - **Inbox: posisi WAJIB per kandidat** (26 Oktober 2026), pemilih yang sama
+ *   dengan "Pindahkan ke Lolos CV". Server menjaganya juga.
  * - **Kabar**: Email (tercatat terkirim/gagal) · WhatsApp (antrean yang dibuka
  *   HRD sendiri) · Tidak dikabari (hanya dicatat).
  * - **Template penolakan SATU bunyi di tahap mana pun** (21 Oktober 2026),
@@ -57,22 +70,30 @@ const labelBagian = 'text-label font-semibold uppercase tracking-label text-soil
 export default function JendelaTidakLolos({
   kandidat,
   tahap,
-  alasanWajib,
   alasanAwal,
+  pemetaan,
   penolakanMenyala,
   tutup,
   selesai,
   onAntrean,
+  cekNama = [],
+  ubahData,
 }: {
+  /** Penerima bertanda "cek nama" (26 Oktober 2026) — peringatan, tidak menghalangi. */
+  cekNama?: { id: string; nama: string }[];
+  /** Tautan "Ubah data" di peringatan cek nama. */
+  ubahData?: (id: string) => void;
   kandidat: KandidatKeluar[];
   /** Tab tempat kandidatnya sekarang — jadi "gugur di …". */
   tahap: TabLamaran;
-  alasanWajib: boolean;
   /**
    * Catatan yang sudah diketik di jendela tinjauan (Tinjau jawaban / Tinjau
-   * hasil) — supaya tidak diketik dua kali.
+   * hasil / Catat keputusan WA) — disimpan sebagai catatan TAMBAHAN di samping
+   * kode alasan.
    */
   alasanAwal?: string;
+  /** Inbox: pemetaan lowongan per kandidat (wajib). Tab lain: tidak disebut. */
+  pemetaan?: { kandidat: KandidatPemetaan[]; lowongan: OpsiLowongan[] };
   /** Surat penolakan dinyalakan lewat env — kalau mati, "Email" hanya mencatat. */
   penolakanMenyala: boolean;
   tutup: () => void;
@@ -81,7 +102,13 @@ export default function JendelaTidakLolos({
   onAntrean: (butir: ButirAntrean[]) => void;
 }) {
   const [kabar, setKabar] = useState<'EMAIL' | 'WHATSAPP' | 'TIDAK'>(penolakanMenyala ? 'EMAIL' : 'TIDAK');
-  const [alasan, setAlasan] = useState(alasanAwal ?? '');
+  const [alasanKode, setAlasanKode] = useState<KodeAlasanTidakLolos | ''>('');
+  const catatanTambahan = alasanAwal?.trim() ?? '';
+  const [posisiPilih, setPosisiPilih] = useState<Record<string, string>>(
+    Object.fromEntries((pemetaan?.kandidat ?? []).map((k) => [k.id, posisiAwal(k)])),
+  );
+  const [posisiSemua, setPosisiSemua] = useState('');
+  const belumDipetakan = pemetaan ? pemetaan.kandidat.filter((k) => !posisiPilih[k.id]) : [];
   const [lowongan, setLowongan] = useState<LowonganKirim[] | null>(null);
   const [namaTes, setNamaTes] = useState<string[]>([]);
   const [posisiPer, setPosisiPer] = useState<Record<string, string | null>>({});
@@ -154,7 +181,7 @@ export default function JendelaTidakLolos({
         )
       : { tolak: [], peringatan: [], terpenuhi: [] };
 
-  const alasanKosong = alasanWajib && alasan.trim() === '';
+  const alasanKosong = alasanKode === '' || belumDipetakan.length > 0;
   /** Hanya kalau surat benar-benar berangkat — yang dimatikan tidak memakan jatah. */
   const lewatBatasEmail = kabar === 'EMAIL' && penolakanMenyala && kandidat.length > BATAS_EMAIL_SEKALI;
 
@@ -205,6 +232,8 @@ export default function JendelaTidakLolos({
       setMaju({ selesai: i, total: kandidat.length });
       tandaiCatatanKirim(k.id);
       const l = lowongan?.find((x) => kunci(x.positionId) === kunci(posisiPer[k.id] ?? null)) ?? null;
+      // Nama posisi di pesan WhatsApp antrean: pilihan Inbox, kalau ada.
+      const sebutanPilihan = pemetaan?.lowongan.find((x) => x.id === posisiPilih[k.id])?.sebutan ?? null;
       const p = l ? pesanUntuk(l) : null;
       const res = await fetch(`/api/hrd/lamaran/${k.id}`, {
         method: 'POST',
@@ -212,7 +241,9 @@ export default function JendelaTidakLolos({
         body: JSON.stringify({
           ...(k.tambahan ?? {}),
           action: k.aksi,
-          note: alasan.trim(),
+          alasanKode,
+          note: catatanTambahan || undefined,
+          ...(pemetaan ? { positionId: posisiPilih[k.id] || null } : {}),
           kabar,
           perihal: kabar === 'EMAIL' ? (p?.perihal ?? null) : null,
           isi: kabar === 'TIDAK' ? null : (p?.isi ?? null),
@@ -235,7 +266,7 @@ export default function JendelaTidakLolos({
           lamaranId: k.id,
           jenis: 'PENOLAKAN',
           nama: k.nama,
-          posisi: l?.nama ?? null,
+          posisi: sebutanPilihan ?? l?.nama ?? null,
           tampil: json.wa?.tampil ?? null,
           e164: json.wa?.e164 ?? null,
           teks: null,
@@ -274,7 +305,17 @@ export default function JendelaTidakLolos({
       tinggiTetap
       judul="Tidak lolos"
       keterangan={`${kandidat.length} kandidat · tahap ${tabLamaranLabel[tahap].text}`}
-      keteranganKaki={`Kandidat pindah ke tab Tidak lolos, tercatat “gugur di ${tabLamaranLabel[tahap].text}”.`}
+      keteranganKaki={
+        belumDipetakan.length > 0 ? (
+          <span className="font-semibold text-amber-800">
+            Posisi belum dipilih: {belumDipetakan.map((k) => k.nama).join(', ')}
+          </span>
+        ) : alasanKode === '' ? (
+          <span className="font-semibold text-amber-800">Alasan belum dipilih</span>
+        ) : (
+          `Kandidat pindah ke tab Tidak lolos, tercatat “gugur di ${tabLamaranLabel[tahap].text}”.`
+        )
+      }
       kaki={
         <>
           <button onClick={mintaTutup} className={kelasTombol('sekunder', 'sedang')}>
@@ -297,6 +338,7 @@ export default function JendelaTidakLolos({
       }
     >
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
+        <PeringatanCekNama daftar={cekNama} ubahData={ubahData} />
         <PeringatanDuaHrd
           lamaranIds={kandidat.map((k) => k.id)}
           jendela="TIDAK_LOLOS"
@@ -321,22 +363,61 @@ export default function JendelaTidakLolos({
           ))}
         </ul>
 
-        <label className="block">
-          <span className={labelBagian}>Alasan</span>{' '}
-          <span className="text-meta text-tinta-redup">
-            {alasanWajib
-              ? '(wajib — sudah ada hasil yang ditinjau)'
-              : '(opsional di tahap ini — wajib setelah ada hasil yang ditinjau)'}
-          </span>
-          <textarea
-            value={alasan}
-            onChange={(e) => setAlasan(e.target.value)}
-            rows={2}
-            maxLength={2000}
-            className={`${KELAS_ISIAN} mt-1.5 w-full`}
-            placeholder="Catatan internal — tidak pernah sampai ke kandidat"
-          />
-        </label>
+        {pemetaan && (
+          <div className="space-y-3">
+            <p className={labelBagian}>
+              Posisi <span className="text-rose-600">*</span>{' '}
+              <span className="normal-case tracking-normal text-meta font-normal text-tinta-redup">
+                — yang gugur di Inbox tetap dipetakan ke lowongan
+              </span>
+            </p>
+            {pemetaan.lowongan.length === 0 && (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
+                Belum ada lowongan. Buka lowongannya dulu di Pengaturan lowongan — posisi wajib dipilih.
+              </p>
+            )}
+            {pemetaan.kandidat.length > 1 && (
+              <TerapkanPosisiSemua
+                jumlah={pemetaan.kandidat.length}
+                lowongan={pemetaan.lowongan}
+                nilai={posisiSemua}
+                ubah={setPosisiSemua}
+                terapkan={() =>
+                  setPosisiPilih(Object.fromEntries(pemetaan.kandidat.map((k) => [k.id, posisiSemua])))
+                }
+              />
+            )}
+            <table className="w-full table-fixed border-collapse text-isi">
+              <tbody>
+                {pemetaan.kandidat.map((k) => (
+                  <tr key={k.id} className="align-top">
+                    <td className="w-[38%] border-b border-zinc-100 py-2.5 pr-3">
+                      <p className="font-semibold text-tinta">{k.nama}</p>
+                      {k.subjek && <p className="mt-0.5 break-words text-meta text-tinta-redup">{k.subjek}</p>}
+                    </td>
+                    <td className="border-b border-zinc-100 py-2.5">
+                      <PilihPosisiKandidat
+                        kandidat={k}
+                        lowongan={pemetaan.lowongan}
+                        nilai={posisiPilih[k.id] ?? ''}
+                        ubah={(id) => setPosisiPilih((x) => ({ ...x, [k.id]: id }))}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <PilihAlasanTidakLolos nilai={alasanKode} ubah={setAlasanKode} />
+        {catatanTambahan && (
+          <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
+            <span className={labelBagian}>Catatan dari jendela tinjauan</span>
+            <span className="mt-1 block whitespace-pre-wrap">{catatanTambahan}</span>
+            <span className="mt-1 block text-meta text-tinta-redup">Disimpan di samping alasan — tidak dikirim ke kandidat.</span>
+          </p>
+        )}
 
         <div>
           <p className={labelBagian}>Kabari kandidat lewat</p>
@@ -399,7 +480,7 @@ export default function JendelaTidakLolos({
           jenisSurat="surat penolakan"
           penerima={kandidat.map((k) => ({ nama: k.nama, email: k.email || null }))}
           labelLanjut="Ya, tandai & kirim"
-          catatan={<>Satu email per kandidat. Alasan yang Anda tulis <strong>tidak</strong> ikut dikirim.</>}
+          catatan={<>Satu email per kandidat. Alasan yang Anda pilih <strong>tidak</strong> ikut dikirim.</>}
           sedang={sibuk}
           onBatal={() => setTanya(false)}
           onLanjut={() => void jalankan()}

@@ -98,7 +98,6 @@ export default function TinjauJawaban({
   const [catatan, setCatatan] = useState(b.tinjauan?.catatan ?? '');
   // Catatan WAJIB untuk Tidak lolos (keputusan HRD 20 Oktober 2026, bagian 4).
   // Dijaga di server juga.
-  const catatanKosong = catatan.trim() === '';
   const [sibuk, setSibuk] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Cadangan dari jendela ini hanya untuk prescreening/form (G2).
@@ -250,7 +249,7 @@ export default function TinjauJawaban({
             <label className="mb-1.5 block text-label font-semibold uppercase tracking-label text-soil" htmlFor="catatan-tinjau">
               Catatan HRD{' '}
               <span className="font-normal normal-case tracking-normal text-tinta-redup">
-                (wajib untuk Tidak lolos · tidak pernah sampai ke kandidat)
+                (opsional · alasan Tidak lolos dipilih di langkah berikutnya · tidak pernah sampai ke kandidat)
               </span>
             </label>
             <input
@@ -275,13 +274,11 @@ export default function TinjauJawaban({
               </span>
               <button
                 onClick={() => tidakLolos?.(catatan.trim())}
-                disabled={sibuk || catatanKosong || !tidakLolos}
+                disabled={sibuk || !tidakLolos}
                 title={
                   !tidakLolos
                     ? (sebabTanpaTidakLolos ?? 'Tidak lolos dicatat dari menu ⋯ pada baris kandidat.')
-                    : catatanKosong
-                      ? 'Isi catatan dulu — wajib untuk Tidak lolos.'
-                      : undefined
+                    : undefined
                 }
                 className={kelasTombol('bahaya', 'sedang')}
               >

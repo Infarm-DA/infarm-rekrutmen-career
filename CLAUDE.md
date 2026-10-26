@@ -129,6 +129,20 @@ benar adalah dua hal lain, dan keduanya jangan dilanggar:
   bagi regex — tanpa itu "Lamaran_Data Analyst" diusulkan apa adanya, lengkap
   dengan kata "Lamaran" di depannya.
 
+  **Nama & posisi dari subjek — 26 Oktober 2026, keputusan HRD.** Pembacanya
+  pindah ke `src/lib/subjek-lamaran.ts` (murni, `cek:subjek`):
+
+  | Subjek | PELAMAR | ketikan posisi | lowongan |
+  |---|---|---|---|
+  | SESUAI — tepat tiga bagian `Lamaran`·posisi·nama | nama dari subjek | posisi dari subjek | dicocokkan |
+  | tidak sesuai (mis. `Lamaran_Data_Analyst_Ainur`, empat bagian) | nama pengirim | **subjek utuh** | kosong — HRD memetakan |
+
+  Ini membalik "nama pengirim didahulukan". Empat bagian atau lebih tidak
+  ditebak dan bagiannya tidak digabung. Yang **ditarik** tidak berubah:
+  `subjekLamaranDikenali()` = empat pola lama apa adanya, jadi email
+  bersubjek empat bagian tetap masuk, hanya tanpa posisi terpetakan. Data
+  lama tidak disentuh. Subjek KOSONG → ketikan `(tanpa subjek)`.
+
   **Nomornya diperiksa SEBELUM tombol Simpan** di formulir Input lamaran
   (7 September 2026). Kotak "No. HP / WhatsApp" sudah lama bertuliskan "wajib
   untuk mengirim lewat WhatsApp", tapi tidak ada yang menahannya: HRD memilih
@@ -5292,6 +5306,56 @@ Lima hal yang jangan diubah tanpa membaca ini:
   sesudahnya (sejak 20 Okt, ikut ke Production), sehingga jendela Tidak lolos
   tergambar di bawahnya dan tombolnya tidak bisa diklik. Dikunci
   `uji/f1f2/03-dua-hrd.spec.ts` (3c).
+
+#### Alasan = dropdown, posisi wajib di Inbox (26 Oktober 2026, migrasi `20261106090000_alasan_tidak_lolos`)
+
+Keputusan HRD. **Membatalkan "alasan opsional di Inbox, wajib setelah ada
+hasil"** di tabel di atas: alasan sekarang KODE dari dropdown, wajib di semua
+jalur (`src/lib/alasan-tidak-lolos.ts`, tiga pilihan dari HRD — jangan
+ditambah sendiri). `pilihTidakLolos().alasanWajib` masih dihitung tapi tidak
+dibaca layar lagi.
+
+- Disimpan `applications.alasan_tidak_lolos`; labelnya (+ catatan tambahan)
+  tetap ditulis ke `keluarAlasan` / catatan tinjauan / catatan keputusan sesi,
+  jadi layar lama tetap terbaca. Baris lama: NULL, teks bebasnya tetap.
+- Dropdown satu komponen `_ui/PilihAlasanTidakLolos.tsx`: jendela Tidak lolos
+  (semua tab, satu & massal), DECIDE REJECTED di halaman sesi dan Tinjau hasil
+  tanpa lamaran, hasil interview FAILED — di sana catatan pewawancara TETAP
+  WAJIB di samping dropdown (keputusan HRD), dua-duanya dijaga server.
+  Penawaran DITARIK dan "Batalkan sesi" tidak memakai dropdown. Server menolak
+  tanpa kode.
+- **Golongan alasan satu aturan** — `golonganAlasan()`: kode; tanpa kode +
+  sesi CANCELLED = **"Sesi dibatalkan"**; selebihnya "alasan tidak tercatat".
+  Dipakai chip, Rincian, dan Kandidat → Keluar dari proses.
+- Kotak catatan di Tinjau jawaban/hasil & Catat keputusan WA tetap, opsional;
+  isinya ikut sebagai catatan tambahan. Kotak alasan bebas di jendela Tidak
+  lolos dibuang.
+- **Inbox: posisi WAJIB** — `_ui/PemilihLowonganKandidat.tsx`, pemilih yang
+  sama dengan "Pindahkan ke Lolos CV" (usulan subjek, "Terapkan ke semua");
+  server: `ABAIKAN` dari Inbox tanpa `positionId` → 400, dan posisinya disimpan.
+- Tab Tidak lolos: chip `?alasan=` (kode atau `TANPA`), disaring server
+  sebelum dipotong per halaman. Rincian lamaran menulis alasannya. Kandidat →
+  "Keluar dari proses" merinci per alasan (data uji tetap tersaring).
+- Alasan tidak pernah masuk pesan ke kandidat.
+
+#### Undangan interview lewat EMAIL bertemplate (26 Oktober 2026, migrasi `20261106100000_kiriman_undangan_interview`)
+
+- Template email UMUM di `template_kiriman` (jenis `UNDANGAN_INTERVIEW`,
+  saluran EMAIL saja — versi WA tetap `wa_templates`). Template pesan →
+  Undangan interview punya saklar Email | WhatsApp (`?kanal=email`).
+- Naskahnya `naskahEmailInterview()` (`src/lib/naskah-interview.ts`): tersimpan
+  → template WA default (atau yang pertama) → `NASKAH_UNDANGAN_INTERVIEW_EMAIL`.
+  Halaman dan pengirim membaca sumber yang SAMA. Penanda {{nama}} {{posisi}}
+  {{tanggal}} {{jam}} {{lokasi}} (tanggal & jam wajib); baris "Label:" kosong
+  dibuang. Catatan jadwal & tautan form ditempel di bawah isi; perubahan jadwal
+  = perihal "Perubahan Jadwal — …" + kalimat pembuka.
+- "Atur jadwal & kirim" (`JadwalInterview`, bawaan Email) dan "Jadwalkan
+  interview" (`InterviewLangsung`, bawaan WhatsApp) memakai saklar Email |
+  WhatsApp | Tidak dikabari (`kabar` pada SCHEDULE_INTERVIEW). WhatsApp →
+  surat internal saja + panel WA; form hanya ikut lewat email.
+- Email kandidat: jatah 150/jam diperiksa (`periksaJatahEmail`), dicatat di
+  `kiriman_kandidat` + `mail_delivery` (gagal → Surat belum terkirim; kirim
+  ulang memakai template yang berlaku).
 
 #### Cadangan umum — migrasi `20261021120000_cadangan_umum`
 

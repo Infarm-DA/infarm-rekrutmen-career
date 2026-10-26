@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { AttemptStatus, ResultStatus } from '@prisma/client';
+import { LABEL_ALASAN_TIDAK_LOLOS } from '@/lib/alasan-tidak-lolos';
 import { prisma } from '@/lib/prisma';
 import { requireHrd } from '@/lib/guards';
 import { tahapRekrutmen, type TabLamaran } from '@/lib/tahap';
@@ -230,6 +231,26 @@ export default async function HrdDashboardPage({
                     </li>
                   ))}
                 </ul>
+                {/* Per alasan tidak lolos (26 Oktober 2026) — dari kode dropdown. */}
+                {k.perAlasan.length > 0 && (
+                  <>
+                    <p className="mt-3 text-label font-semibold uppercase tracking-label text-soil">Alasan</p>
+                    <ul className="mt-1 space-y-0.5">
+                      {k.perAlasan.map((x) => (
+                        <li key={x.alasan} className="flex justify-between gap-2 text-meta">
+                          <span className={x.alasan === 'TANPA' ? 'text-tinta-redup' : 'text-tinta'}>
+                            {x.alasan === 'TANPA'
+                              ? 'alasan tidak tercatat'
+                              : x.alasan === 'SESI_DIBATALKAN'
+                                ? 'Sesi dibatalkan'
+                                : LABEL_ALASAN_TIDAK_LOLOS[x.alasan]}
+                          </span>
+                          <span className="tabular-nums">{x.jumlah}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
               </div>
             );
           })}

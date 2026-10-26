@@ -10,11 +10,20 @@ import Modal, { KakiModal } from '../_ui/Modal';
 import TinjauJawaban from '../_ui/TinjauJawaban';
 import TinjauHasilTes, { type HasilSesi } from '../_ui/TinjauHasilTes';
 import JadwalInterview, { type JadwalSesi } from '../_ui/JadwalInterview';
-import InterviewLangsung from '../_ui/InterviewLangsung';
 import PanelWaInterview from '../_ui/PanelWaInterview';
 import KonfirmasiKirim, { type PenerimaSurat } from '../_ui/KonfirmasiKirim';
 import KirimHasilMassal from '../_ui/KirimHasilMassal';
 import PindahLolosCv, { type KandidatPindah } from '../_ui/PindahLolosCv';
+import type { KandidatPemetaan } from '../_ui/PemilihLowonganKandidat';
+import { alasanCekNama, perluCekNama } from '@/lib/cek-nama';
+import { PeringatanCekNama } from '../_ui/PeringatanCekNama';
+import {
+  LABEL_ALASAN_TIDAK_LOLOS,
+  LABEL_SARING_ALASAN,
+  SARING_ALASAN,
+  type KodeAlasanTidakLolos,
+  type SaringAlasan,
+} from '@/lib/alasan-tidak-lolos';
 import JendelaKirim, { AntreanWa, type Antrean, type ButirAntrean } from '../_ui/JendelaKirim';
 import { bacaCatatanKirim, hapusCatatanKirim, type CatatanKirim } from '../_ui/catatan-kirim';
 import JendelaSesuaikanTes from '../_ui/JendelaSesuaikanTes';
@@ -56,6 +65,7 @@ import { KELAS_KARTU } from '../_ui/Kartu';
 import { KELAS_TABEL } from '../_ui/Tabel';
 import { KELAS_ISIAN, KELAS_LABEL, KELAS_TAUTAN } from '../_ui/Isian';
 import { KELAS_PANEL_MENU, PemisahMenu, TombolTitikTiga, kelasButirMenu } from '../_ui/MenuBaris';
+import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 export type LamaranItem = {
   id: string;
@@ -110,6 +120,12 @@ export type LamaranItem = {
   /** Tab tempat orangnya gugur / mundur, dicatat server (20 Oktober 2026). */
   tahapKeluar: TabLamaran | null;
   keluarAlasan: string | null;
+  /** Kode alasan tidak lolos (26 Oktober 2026); null pada baris lama. */
+  alasanTidakLolos: KodeAlasanTidakLolos | null;
+  /** Golongan untuk chip & Rincian — `golonganAlasan()`, sama dengan saringan server. */
+  golonganAlasan: SaringAlasan;
+  /** HRD sudah menyimpan Ubah data — tanda "cek nama" padam (26 Oktober 2026). */
+  namaDicek: boolean;
   /**
    * Tab tujuan kalau prescreening-nya diputuskan "Lanjut" — untuk tulisan tombol
    * "Lanjut ke …" di jendela tinjauan. Dihitung server dengan aturan tab.
@@ -746,6 +762,8 @@ export default function LamaranList({
   urutDibuka,
   perKeadaan,
   keadaanDipilih,
+  perAlasan,
+  alasanDipilih,
 }: {
   items: LamaranItem[];
   /**
@@ -845,6 +863,10 @@ export default function LamaranList({
   perKeadaan: Record<KeadaanBaris, number> | null;
   /** Chip keadaan yang sedang dipilih, dari alamat `?keadaan=`. */
   keadaanDipilih: KeadaanBaris | null;
+  /** Angka per alasan tidak lolos (26 Oktober 2026) — tab Tidak lolos saja, dari server. */
+  perAlasan: Record<SaringAlasan, number> | null;
+  /** Saringan alasan yang sedang dipilih, dari alamat `?alasan=`. */
+  alasanDipilih: SaringAlasan | null;
   /**
    * Sesi tes yang tidak punya lamaran sama sekali — dibuat langsung dari halaman
    * Kandidat. Orang-orang itu tidak muncul di halaman ini, dan itu harus
@@ -1015,6 +1037,8 @@ export default function LamaranList({
   const [sunting, setSunting] = useState(false);
   /** Nomor WhatsApp dari formulir data diri yang diusulkan "Pakai nomor ini" (K-K). */
   const [teleponUsulan, setTeleponUsulan] = useState<string | null>(null);
+  /** Nama dari formulir data diri yang diusulkan "Pakai nama dari formulir" (26 Oktober 2026). */
+  const [namaUsulan, setNamaUsulan] = useState<string | null>(null);
   const [waFor, setWaFor] = useState<string | null>(null);
   const [waHari, setWaHari] = useState(7);
   /**
@@ -1145,6 +1169,8 @@ export default function LamaranList({
     dibuka?: 'baru' | 'lama' | null;
     /** Chip keadaan (20 Oktober 2026). `null` = Semua. */
     keadaan?: KeadaanBaris | null;
+    /** Saringan alasan tidak lolos (26 Oktober 2026). `null` = Semua. */
+    alasan?: SaringAlasan | null;
   }) => {
     const q = new URLSearchParams();
     /**
@@ -1187,6 +1213,15 @@ export default function LamaranList({
     if (keadaanTujuan && (TAB_BERCHIP as readonly string[]).includes(tabTujuan)) {
       q.set('keadaan', keadaanTujuan);
     }
+    // Saringan alasan: aturan yang sama dengan chip keadaan — tidak terbawa ke
+    // tab lain, lepas saat posisi diganti.
+    const alasanTujuan =
+      ubah.alasan !== undefined
+        ? ubah.alasan
+        : (ubah.tab && ubah.tab !== tab) || ubah.posisi !== undefined
+          ? null
+          : alasanDipilih;
+    if (alasanTujuan && tabTujuan === 'TIDAK_LOLOS') q.set('alasan', alasanTujuan);
     const teks = q.toString();
     return teks ? `/hrd/lamaran?${teks}` : '/hrd/lamaran';
   };
@@ -1204,7 +1239,11 @@ export default function LamaranList({
    * sedikit, dan kalau ikut dihitung halaman terakhir bisa kosong.
    */
   const jumlahDitampilkan =
-    keadaanDipilih && perKeadaan ? perKeadaan[keadaanDipilih] : jumlah(tab);
+    keadaanDipilih && perKeadaan
+      ? perKeadaan[keadaanDipilih]
+      : alasanDipilih && perAlasan
+        ? perAlasan[alasanDipilih]
+        : jumlah(tab);
   const totalHalaman = Math.max(1, Math.ceil(jumlahDitampilkan / barisMaks));
 
   /**
@@ -1565,7 +1604,9 @@ export default function LamaranList({
       tambah('INTERVIEW_LANGSUNG', true, (kelas) => (
         <button
           onClick={() => {
-            setInterviewLangsungFor(it.id);
+            // SATU jendela "Atur jadwal & kirim" untuk semua kandidat (26 Oktober
+            // 2026) — yang belum punya sesi membaca bahannya dari lamaran.
+            void bukaJadwal(it.id, 'lamaran');
             setTolakFor(null);
             setWaFor(null);
           }}
@@ -1812,8 +1853,6 @@ export default function LamaranList({
 
   // --- Jendela penjadwalan interview ---
   const [jadwalFor, setJadwalFor] = useState<string | null>(null);
-  /** Lamaran yang sedang dijadwalkan langsung ke interview (22 September 2026). */
-  const [interviewLangsungFor, setInterviewLangsungFor] = useState<string | null>(null);
   /** Pop-up "Pindahkan ke Lolos CV" (20 Oktober 2026) — 1 atau banyak. */
   const [pindahFor, setPindahFor] = useState<string[] | null>(null);
   /** Jendela kirim prescreening / link psikotes (20 Oktober 2026). */
@@ -1988,14 +2027,41 @@ export default function LamaranList({
   const [bukaPreTanggal, setBukaPreTanggal] = useState('');
   /** Sesi yang sedang dikirimi WA undangan interview. */
   const [waInterviewFor, setWaInterviewFor] = useState<string | null>(null);
+
+  /**
+   * "Cek nama" di jendela kirim (26 Oktober 2026): penerima yang namanya tampak
+   * seperti nama akun email. Aturannya `perluCekNama()` — sama dengan lencana
+   * di kolom Pelamar.
+   */
+  function cekNamaUntuk(ids: (string | null | undefined)[]): { id: string; nama: string }[] {
+    return ids
+      .map((id) => items.find((i) => i.id === id))
+      .filter((i): i is LamaranItem => Boolean(i))
+      .filter((i) => perluCekNama({ nama: i.applicantName, email: i.applicantEmail, namaDicek: i.namaDicek }))
+      .map((i) => ({ id: i.id, nama: i.applicantName || i.applicantEmail }));
+  }
+  /** Tautan "Ubah data": jendela kirim ditutup, Ubah data lamaran itu dibuka. */
+  function ubahDataDariKirim(id: string) {
+    setKirimFor(null);
+    setKeluarFor(null);
+    setJadwalFor(null);
+    setWaInterviewFor(null);
+    setRincianFor(id);
+    setSunting(true);
+  }
+  function peringatanCekNama(ids: (string | null | undefined)[]) {
+    const d = cekNamaUntuk(ids);
+    return d.length > 0 ? <PeringatanCekNama daftar={d} ubahData={ubahDataDariKirim} /> : null;
+  }
   const [jadwalSesi, setJadwalSesi] = useState<JadwalSesi | null>(null);
   const [jadwalError, setJadwalError] = useState<string | null>(null);
 
-  async function bukaJadwal(sessionId: string) {
-    setJadwalFor(sessionId);
+  /** `id` = sesi, atau lamaran (`dari: 'lamaran'`) untuk kandidat yang belum punya sesi. */
+  async function bukaJadwal(id: string, dari: 'sesi' | 'lamaran' = 'sesi') {
+    setJadwalFor(id);
     setJadwalSesi(null);
     setJadwalError(null);
-    const res = await fetch(`/api/hrd/sessions/${sessionId}/jadwal`);
+    const res = await fetch(dari === 'sesi' ? `/api/hrd/sessions/${id}/jadwal` : `/api/hrd/lamaran/${id}/interview`);
     if (!res.ok) {
       const json = await res.json().catch(() => ({}));
       setJadwalError(json.message ?? 'Gagal membaca jadwalnya.');
@@ -2258,6 +2324,26 @@ export default function LamaranList({
       lowongan.find((l) => l.posisi !== null && samakan(l.posisi) === kunci) ??
       null
     );
+  }
+
+  /**
+   * Bahan pemilih lowongan per kandidat — SATU penyusun untuk "Pindahkan ke
+   * Lolos CV" dan "Tidak lolos" di Inbox (26 Oktober 2026). Lowongan ditutup
+   * tidak diusulkan (M1): yang cocok dengan subjek tapi sudah ditutup dibaca
+   * sebagai "tidak ada di daftar".
+   */
+  function kandidatPemetaan(i: LamaranItem): KandidatPemetaan {
+    const ketikan = i.positionApplied ?? usulanPosisi(i.subject);
+    const cocok = cocokLowongan(ketikan);
+    const usulan = cocok && !lowonganDitutup(cocok) ? cocok : null;
+    return {
+      id: i.id,
+      nama: i.applicantName ?? i.applicantEmail,
+      subjek: i.subject,
+      positionIdTercatat: i.positionId,
+      usulanPositionId: usulan?.id ?? null,
+      ketikanTakCocok: usulan ? null : ketikan || null,
+    };
   }
 
   async function act(id: string, body: Record<string, unknown>) {
@@ -2943,7 +3029,7 @@ export default function LamaranList({
           */}
           <label htmlFor="saring-posisi" className="flex items-center gap-1.5 text-meta text-zinc-600">
             Posisi
-            <select
+            <Pilihan
               id="saring-posisi"
               value={posisiDipilih ?? ''}
               onChange={(e) => {
@@ -2968,7 +3054,7 @@ export default function LamaranList({
               {(berjalanDitutup > 0 || posisiDipilih === POSISI_DITUTUP) && (
                 <option value={POSISI_DITUTUP}>Lowongan ditutup ({berjalanDitutup} kandidat)</option>
               )}
-            </select>
+            </Pilihan>
           </label>
           {/* CHIP SARINGAN PER KEADAAN (20 Oktober 2026, keputusan HRD bagian 2)
               — Lolos CV & Psikotes. Angkanya dari server (dihitung dari baris
@@ -2998,6 +3084,33 @@ export default function LamaranList({
                     <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-brand-600" aria-hidden />
                   )}
                   {LABEL_CHIP[tab === 'PSIKOTES' ? 'PSIKOTES' : 'LOLOS_CV'][k]} {perKeadaan[k]}
+                </ChipSaring>
+              ))}
+            </>
+          )}
+          {/* CHIP ALASAN TIDAK LOLOS (26 Oktober 2026) — tab Tidak lolos saja.
+              Angkanya dari server; memilih chip berpindah ALAMAT. */}
+          {perAlasan && tab === 'TIDAK_LOLOS' && (
+            <>
+              <ChipSaring
+                aktif={alasanDipilih === null}
+                onClick={() => {
+                  setPilih([]);
+                  if (alasanDipilih !== null) router.push(alamatDengan({ alasan: null, hal: 1 }));
+                }}
+              >
+                Semua alasan {jumlah(tab)}
+              </ChipSaring>
+              {SARING_ALASAN.filter((k) => perAlasan[k] > 0 || alasanDipilih === k).map((k) => (
+                <ChipSaring
+                  key={k}
+                  aktif={alasanDipilih === k}
+                  onClick={() => {
+                    setPilih([]);
+                    if (alasanDipilih !== k) router.push(alamatDengan({ alasan: k, hal: 1 }));
+                  }}
+                >
+                  {LABEL_SARING_ALASAN[k]} {perAlasan[k]}
                 </ChipSaring>
               ))}
             </>
@@ -3068,7 +3181,7 @@ export default function LamaranList({
           {tab === 'LOLOS_CV' && (
             <label className="flex items-center gap-1.5 text-meta text-zinc-600">
               Urutkan
-              <select
+              <Pilihan
                 value={urutDibuka ?? ''}
                 onChange={(e) => {
                   const v = e.target.value;
@@ -3082,12 +3195,12 @@ export default function LamaranList({
                 <option value="">Bawaan</option>
                 <option value="baru">Terakhir dibuka dulu</option>
                 <option value="lama">Paling lama dibuka dulu</option>
-              </select>
+              </Pilihan>
             </label>
           )}
           <label className="flex items-center gap-1.5 text-meta text-zinc-600">
             Tampilkan
-            <select
+            <Pilihan
               value={barisMaks}
               onChange={(e) => {
                 const n = Number(e.target.value) as 20 | 50 | 100;
@@ -3115,7 +3228,7 @@ export default function LamaranList({
               <option value={20}>20</option>
               <option value={50}>50</option>
               <option value={100}>100</option>
-            </select>
+            </Pilihan>
             baris
           </label>
           </>
@@ -3134,26 +3247,35 @@ export default function LamaranList({
        * tidak menyisakan kotak putih kosong di bawahnya.
        */}
       <div className={`${KELAS_KARTU} overflow-hidden`}>
-      <div className="max-h-[42rem] overflow-auto">
+      {/* `scrollbar-gutter: stable` (26 Oktober 2026): scrollbar tegak wadah ini
+          dulu hanya muncul kalau barisnya lebih dari ±20, dan di Windows ia
+          memakan ±17px — kolom berlebar sisa ikut menyempit tiap pindah tab atau
+          saringan. Ruangnya sekarang selalu disediakan. */}
+      <div className="max-h-[42rem] overflow-auto [scrollbar-gutter:stable]">
       {/* `table-fixed` + colgroup: lebar kolom ditentukan DI SINI, bukan oleh
           isinya. Tanpa itu, tiap tab menghitung lebarnya sendiri dari isi yang
           kebetulan ada — nama panjang di satu tab menggeser seluruh kolom, dan
           berpindah tab terasa seperti berpindah tabel. */}
-      <table className={`${KELAS_TABEL.tabel} min-w-[72rem] table-fixed`}>
+      <table className={`${KELAS_TABEL.tabel} min-w-[76rem] table-fixed`}>
         {/* Lebar kolom (21 Oktober 2026, permintaan HRD): Status, Diterima, dan
             Tindakan berlebar TETAP sesempit isinya; Pelamar, Posisi, dan CV
             sengaja TANPA lebar, jadi `table-fixed` membagi sisanya sama rata —
             ketiganya seragam di layar selebar apa pun. Nama berkas yang tetap
             terlalu panjang dipotong, dan nama utuhnya terbaca dari tooltip
             serta jendela Rincian. Isi tiap sel dijaga paling tinggi DUA baris. */}
+        {/* Opsi B (26 Oktober 2026, keputusan A1): Pilih · Status · Diterima ·
+            CV · Tindakan berlebar TETAP; Pelamar & Posisi berbagi sisanya sama
+            rata. Lebar minimum tabel 76rem — di bawah itu bergulir menyamping,
+            dan kolom Pilih + Pelamar menempel di kiri. Lebar tidak pernah
+            ditentukan isi, jadi tidak bergeser antar tab atau saringan. */}
         <colgroup>
           <col className="w-10" />
           <col />
-          <col className="w-[13rem]" />
+          <col className="w-[14rem]" />
           <col />
-          <col className="w-[9.5rem]" />
-          <col />
-          <col className="w-[15rem]" />
+          <col className="w-[8.5rem]" />
+          <col className="w-[11rem]" />
+          <col className="w-[16rem]" />
         </colgroup>
         {/* `sticky` supaya kepala kolom tetap terlihat selagi isinya digulir.
             `z-10` menahannya di atas isi baris; tanpa itu, keping CV dan lencana
@@ -3169,7 +3291,7 @@ export default function LamaranList({
                 Hanya muncul di tab yang PUNYA tindakan massal. Centangan yang
                 tidak bisa dipakai apa-apa cuma mengajak orang mencentang lalu
                 menunggu bilah tindakan yang tidak akan pernah muncul. */}
-            <th scope="col" className={`${KELAS_TABEL.kepala} pl-4`}>
+            <th scope="col" className={`${KELAS_TABEL.kepala} sticky left-0 z-20 pl-4`}>
               {tampil.length > 0 && MASSAL_TAB[tab].length > 0 ? (
                 <input
                   type="checkbox"
@@ -3183,7 +3305,7 @@ export default function LamaranList({
                 <span className="sr-only">Pilih</span>
               )}
             </th>
-            <th scope="col" className={KELAS_TABEL.kepala}>Pelamar</th>
+            <th scope="col" className={`${KELAS_TABEL.kepala} sticky left-10 z-20`}>Pelamar</th>
             <th scope="col" className={KELAS_TABEL.kepala}>Status</th>
             <th scope="col" className={KELAS_TABEL.kepala}>Posisi</th>
             <th scope="col" className={KELAS_TABEL.kepala}>Diterima</th>
@@ -3275,13 +3397,15 @@ export default function LamaranList({
                 2026) — yang akan terkena tindakan massal terbaca sekilas. */}
             <tr
               className={`align-top transition-colors ${
-                pilih.includes(it.id) ? KELAS_TABEL.terpilih : 'hover:bg-zinc-50'
+                pilih.includes(it.id) ? KELAS_TABEL.terpilih : 'bg-white hover:bg-zinc-50'
               }`}
             >
               {/* Kolom centang selalu ada walau tabnya tidak punya tindakan
                   massal — kolom yang muncul-hilang membuat lebar seluruh tabel
                   bergeser tiap ganti tab, dan mata kehilangan tempat membaca. */}
-              <td className={`${KELAS_TABEL.sel} pl-4`}>
+              {/* Pilih + Pelamar menempel di kiri saat digulir menyamping;
+                  latarnya `inherit` dari baris (putih / disentuh / terpilih). */}
+              <td className={`${KELAS_TABEL.sel} sticky left-0 z-[1] bg-inherit pl-4`}>
                 {MASSAL_TAB[it.tab].length > 0 && (
                   <input
                     type="checkbox"
@@ -3299,12 +3423,14 @@ export default function LamaranList({
 
               {/* PELAMAR — nama, alamat, nomor. Ketiganya satu kolom karena
                   ketiganya menjawab satu pertanyaan: ini siapa. */}
-              <td className={KELAS_TABEL.sel}>
+              <td className={`${KELAS_TABEL.sel} sticky left-10 z-[1] bg-inherit`}>
                 {/* Tanpa ubin inisial sejak mockup Oktober 2026: nama 13/600
                     di atas alamat 12px sudah cukup jadi jangkar mata, dan ubin
                     itu memakan lebar kolom yang justru dibutuhkan nama panjang. */}
                 <div className="min-w-0">
-                  <p className="truncate font-semibold text-tinta">
+                  {/* Nama boleh DUA baris (26 Oktober 2026), lalu dipotong;
+                      utuhnya di tooltip dan Rincian. */}
+                  <p className="line-clamp-2 break-words font-semibold text-tinta" title={it.applicantName ?? it.applicantEmail}>
                     {it.applicantName ?? it.applicantEmail}
                   </p>
                   {/* Alamat dan nomor SATU baris (21 Oktober 2026): baris tabel
@@ -3322,7 +3448,7 @@ export default function LamaranList({
               {/* KEADAAN — seluruh penanda dikumpulkan di satu kolom. Sebelum
                   jadi tabel, lencana-lencana ini berbaris di samping nama dan
                   mendorong panjang barisnya berbeda-beda tiap orang. */}
-              <td className={KELAS_TABEL.sel}>
+              <td className={`${KELAS_TABEL.sel} overflow-hidden`}>
                 {/* Paling tinggi DUA baris lencana (21 Oktober 2026). Yang
                     melampauinya terpotong — keadaan lengkapnya tetap terbaca di
                     jendela tinjauan dan Rincian. */}
@@ -3466,6 +3592,13 @@ export default function LamaranList({
                       text={`${beda.join(' & ')} berbeda`}
                       cls="bg-amber-100 text-amber-800"
                     />
+                  )}
+                  {/* "Cek nama" (26 Oktober 2026): nama tampak seperti nama akun
+                      email. Peringatan saja — padam setelah Ubah data disimpan. */}
+                  {perluCekNama({ nama: it.applicantName, email: it.applicantEmail, namaDicek: it.namaDicek }) && (
+                    <span title={`Nama tampak seperti nama akun: ${alasanCekNama(it.applicantName, it.applicantEmail).join(', ')}. Betulkan lewat Ubah data.`}>
+                      <Pil text="cek nama" cls="bg-amber-100 text-amber-800" />
+                    </span>
                   )}
                 </div>
               </td>
@@ -4065,13 +4198,16 @@ export default function LamaranList({
               lamaran={rincianLamaran}
               lowongan={lowongan}
               teleponUsulan={teleponUsulan}
+              namaUsulan={namaUsulan}
               batal={() => {
                 setSunting(false);
                 setTeleponUsulan(null);
+                setNamaUsulan(null);
               }}
               selesai={(kabar) => {
                 setSunting(false);
                 setTeleponUsulan(null);
+                setNamaUsulan(null);
                 setRincianFor(null);
                 if (kabar) setNotice(kabar);
                 router.refresh();
@@ -4136,6 +4272,38 @@ export default function LamaranList({
                   cls={warnaSumber[rincianLamaran.source]}
                 />
               </Baris>
+
+              {/* Alasan tidak lolos (26 Oktober 2026): kode dari dropdown; baris
+                  lama tanpa kode menampilkan teks bebasnya apa adanya. */}
+              {rincianLamaran.tab === 'TIDAK_LOLOS' && (
+                <Baris label="Alasan tidak lolos">
+                  {rincianLamaran.alasanTidakLolos ? (
+                    <>
+                      {LABEL_ALASAN_TIDAK_LOLOS[rincianLamaran.alasanTidakLolos]}
+                      {rincianLamaran.tahapKeluar && (
+                        <span className="text-tinta-redup">
+                          {' '}
+                          · gugur di {tabLamaranLabel[rincianLamaran.tahapKeluar].text}
+                        </span>
+                      )}
+                    </>
+                  ) : rincianLamaran.golonganAlasan === 'SESI_DIBATALKAN' ? (
+                    <>
+                      {LABEL_SARING_ALASAN.SESI_DIBATALKAN}
+                      {rincianLamaran.keluarAlasan && (
+                        <span className="text-tinta-redup"> — {rincianLamaran.keluarAlasan}</span>
+                      )}
+                    </>
+                  ) : rincianLamaran.keluarAlasan || rincianLamaran.note ? (
+                    <span>
+                      {rincianLamaran.keluarAlasan ?? rincianLamaran.note}{' '}
+                      <span className="text-tinta-redup">(teks lama)</span>
+                    </span>
+                  ) : (
+                    <span className="text-zinc-400">tidak tercatat</span>
+                  )}
+                </Baris>
+              )}
 
               {/* Tiga keadaan yang berbeda artinya, jadi tidak boleh
                   diseragamkan jadi satu tanda hubung. */}
@@ -4376,6 +4544,16 @@ export default function LamaranList({
                 setRincianFor(it.id);
                 setSunting(true);
               }}
+              // "Pakai nama dari formulir" (26 Oktober 2026): jalur yang sama —
+              // Ubah data terbuka dengan namanya terisi, HRD yang menyimpan.
+              pakaiNama={(nama) => {
+                const it = items.find((i) => i.testSessionId === hasilFor);
+                if (!it) return;
+                setHasilFor(null);
+                setNamaUsulan(nama);
+                setRincianFor(it.id);
+                setSunting(true);
+              }}
               /**
                * Tombol keputusannya hanya hidup SEBELUM interview dijadwalkan.
                *
@@ -4435,7 +4613,11 @@ export default function LamaranList({
           ) : jadwalSesi ? (
             <JadwalInterview
               jadwal={jadwalSesi}
+              peringatan={peringatanCekNama([jadwalSesi.lamaranId])}
               tutup={() => setJadwalFor(null)}
+              // Panel WhatsApp terbuka di jendela yang sama sesudah disimpan;
+              // daftarnya disegarkan tanpa menutup jendela.
+              segarkan={() => router.refresh()}
               selesai={(kabar) => {
                 setJadwalFor(null);
                 setNotice(kabar);
@@ -4459,22 +4641,7 @@ export default function LamaranList({
           kandidat={pindahFor
             .map((id) => items.find((i) => i.id === id))
             .filter((i): i is LamaranItem => Boolean(i))
-            .map<KandidatPindah>((i) => {
-              const ketikan = i.positionApplied ?? usulanPosisi(i.subject);
-              // Lowongan ditutup tidak diusulkan (M1): yang cocok dengan subjek
-              // tapi sudah ditutup dibaca sebagai "tidak ada di daftar".
-              const cocok = cocokLowongan(ketikan);
-              const usulan = cocok && !lowonganDitutup(cocok) ? cocok : null;
-              return {
-                id: i.id,
-                nama: i.applicantName ?? i.applicantEmail,
-                subjek: i.subject,
-                positionIdTercatat: i.positionId,
-                usulanPositionId: usulan?.id ?? null,
-                ketikanTakCocok: usulan ? null : ketikan || null,
-                telepon: i.phone,
-              };
-            })}
+            .map<KandidatPindah>((i) => ({ ...kandidatPemetaan(i), telepon: i.phone }))}
           lowongan={opsiLowongan(
             lowonganTerurut,
             pindahFor.map((id) => items.find((i) => i.id === id)?.positionId),
@@ -4587,6 +4754,8 @@ export default function LamaranList({
         <JendelaKirim
           jenis={kirimFor.jenis}
           lamaranIds={kirimFor.ids}
+          cekNama={cekNamaUntuk(kirimFor.ids)}
+          ubahData={ubahDataDariKirim}
           ulang={kirimFor.ulang !== undefined}
           tutup={() => {
             // Jendela link baru ditutup tanpa mengirim: kandidatnya memegang
@@ -4654,6 +4823,8 @@ export default function LamaranList({
       {/* ------------------- Jendela Tidak lolos (pilihan kabar) */}
       {keluarFor && (
         <JendelaTidakLolos
+          cekNama={cekNamaUntuk(keluarFor.ids)}
+          ubahData={ubahDataDariKirim}
           kandidat={keluarFor.ids
             .map((id) => items.find((i) => i.id === id))
             .filter((i): i is LamaranItem => Boolean(i))
@@ -4679,14 +4850,23 @@ export default function LamaranList({
                 : {}),
             }))}
           tahap={keluarFor.tahap}
-          alasanWajib={
-            Boolean(keluarFor.prescreeningWa) ||
-            keluarFor.ids.some((id) => {
-              const p = items.find((i) => i.id === id)?.tidakLolos;
-              return p?.boleh === true && p.alasanWajib;
-            })
-          }
           alasanAwal={keluarFor.alasanAwal}
+          // Inbox: posisi WAJIB per kandidat (26 Oktober 2026) — pemilih dan
+          // usulan subjek yang sama dengan "Pindahkan ke Lolos CV".
+          pemetaan={
+            keluarFor.tahap === 'BELUM_SCREENING'
+              ? {
+                  kandidat: keluarFor.ids
+                    .map((id) => items.find((i) => i.id === id))
+                    .filter((i): i is LamaranItem => Boolean(i))
+                    .map((i) => kandidatPemetaan(i)),
+                  lowongan: opsiLowongan(
+                    lowonganTerurut,
+                    keluarFor.ids.map((id) => items.find((i) => i.id === id)?.positionId),
+                  ).map((l) => ({ id: l.id, sebutan: sebutanLowongan(l), isActive: l.isActive })),
+                }
+              : undefined
+          }
           penolakanMenyala={penolakanMenyala}
           tutup={() => setKeluarFor(null)}
           selesai={(kabar, gagal) => {
@@ -4814,15 +4994,8 @@ export default function LamaranList({
         </Modal>
       )}
 
-      {/* ------------------- Jendela "Jadwalkan interview" (tanpa psikotes) */}
-      {interviewLangsungFor && (
-        <Modal tutup={() => setInterviewLangsungFor(null)} label="Jadwalkan interview">
-          <InterviewLangsung
-            lamaranId={interviewLangsungFor}
-            tutup={() => setInterviewLangsungFor(null)}
-          />
-        </Modal>
-      )}
+      {/* Jendela "Jadwalkan interview" (tanpa psikotes) DIGABUNG ke "Atur jadwal
+          & kirim" di atas (26 Oktober 2026). */}
 
       {/* ------------------------------ Jendela "Kirim WA undangan interview" */}
       {waInterviewFor && (
@@ -4831,6 +5004,7 @@ export default function LamaranList({
           label="Kirim WA undangan interview"
           judul="Kirim undangan interview lewat WhatsApp"
         >
+          {peringatanCekNama([items.find((i) => i.testSessionId === waInterviewFor)?.id])}
           <PanelWaInterview sessionId={waInterviewFor} />
         </Modal>
       )}

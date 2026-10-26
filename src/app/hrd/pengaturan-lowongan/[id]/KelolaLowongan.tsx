@@ -5,6 +5,7 @@ import { useState } from 'react';
 import type { RingkasGabung } from '@/lib/posisi';
 import { kelasTombol } from '../../_ui/Tombol';
 import { KELAS_ISIAN } from '../../_ui/Isian';
+import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 /**
  * Buka/tutup, Gabungkan, dan Hapus SATU lowongan — di kepala Rincian lowongan
@@ -196,7 +197,7 @@ export default function KelolaLowongan({
             <strong>Tidak bisa dibatalkan.</strong>
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <select
+            <Pilihan
               value={gabungKe}
               onChange={(e) => void pilihTujuan(e.target.value)}
               aria-label="Gabungkan ke lowongan"
@@ -208,7 +209,7 @@ export default function KelolaLowongan({
                   {o.nama}
                 </option>
               ))}
-            </select>
+            </Pilihan>
             <button
               type="button"
               onClick={() => void gabung()}

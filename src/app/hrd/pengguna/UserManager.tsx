@@ -8,6 +8,7 @@ import { roleLabel } from '@/lib/labels';
 import { Inisial, Panel, PanelHead, Pil, TableHead, selIsi, selKepala } from '../_ui/Panel';
 import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_ISIAN, KELAS_LABEL } from '../_ui/Isian';
+import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 /**
  * Daftar akun HRD beserta tindakannya.
@@ -118,7 +119,7 @@ export default function UserManager({
                     </div>
                   </td>
                   <td className={selIsi}>
-                    <select
+                    <Pilihan
                       value={u.role}
                       disabled={saya || busy}
                       aria-label={`Peran ${u.name}`}
@@ -127,7 +128,7 @@ export default function UserManager({
                     >
                       <option value="ADMIN">{roleLabel.ADMIN}</option>
                       <option value="HRD">{roleLabel.HRD}</option>
-                    </select>
+                    </Pilihan>
                   </td>
                   <td className={selIsi}>
                     <Pil
@@ -290,10 +291,10 @@ function AddUserForm({
         </div>
         <div>
           <label className={label} htmlFor="role">Peran</label>
-          <select id="role" name="role" defaultValue="HRD" className={field}>
+          <Pilihan id="role" name="role" defaultValue="HRD" className={field}>
             <option value="HRD">{roleLabel.HRD} — melihat & mereview hasil</option>
             <option value="ADMIN">{roleLabel.ADMIN} — termasuk mengelola pengguna</option>
-          </select>
+          </Pilihan>
         </div>
         <div>
           <label className={label} htmlFor="password">Password awal</label>

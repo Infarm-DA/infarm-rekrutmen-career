@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { PENDIDIKAN, perluKeteranganPendidikan, periksaPendidikan } from '@/lib/profil-kandidat';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import { KELAS_ISIAN } from '@/app/hrd/_ui/Isian';
+import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 /**
  * Formulir data diri kandidat.
@@ -174,13 +175,13 @@ export default function ProfileForm({
           <label className={label} htmlFor="gender">
             Jenis kelamin *
           </label>
-          <select id="gender" name="gender" required defaultValue="" className={field}>
+          <Pilihan id="gender" name="gender" required defaultValue="" className={field}>
             <option value="" disabled>
               Pilih…
             </option>
             <option value="MALE">Laki-laki</option>
             <option value="FEMALE">Perempuan</option>
-          </select>
+          </Pilihan>
         </div>
       </div>
 
@@ -189,7 +190,7 @@ export default function ProfileForm({
           <label className={label} htmlFor="lastEducation">
             Pendidikan terakhir
           </label>
-          <select
+          <Pilihan
             id="lastEducation"
             name="lastEducation"
             value={pendidikan}
@@ -202,7 +203,7 @@ export default function ProfileForm({
                 {p.label}
               </option>
             ))}
-          </select>
+          </Pilihan>
 
           {/* Kotak keterangan muncul HANYA saat "Lainnya" dipilih. Kotak yang
               selalu ada tapi hampir selalu kosong cuma mengajak orang

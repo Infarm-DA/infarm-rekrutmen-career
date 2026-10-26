@@ -18,6 +18,9 @@ import {
 import { Pil } from '../../_ui/Panel';
 import { kelasTombol } from '../../_ui/Tombol';
 import { KELAS_ISIAN, KELAS_LABEL } from '../../_ui/Isian';
+import { PilihAlasanTidakLolos } from '../../_ui/PilihAlasanTidakLolos';
+import type { KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
+import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 /**
  * Tiga tahap setelah wawancara: hasil interview, penawaran kerja, masuk kerja.
@@ -118,6 +121,8 @@ export function TahapanPanel(p: TahapanProps) {
   const [ubahHasil, setUbahHasil] = useState(p.hasil === null);
   const [hasil, setHasil] = useState<InterviewOutcome | null>(p.hasil);
   const [hasilCatatan, setHasilCatatan] = useState(p.hasilCatatan ?? '');
+  /** Alasan tidak lolos dari dropdown — wajib untuk FAILED (26 Oktober 2026). */
+  const [alasanKode, setAlasanKode] = useState<KodeAlasanTidakLolos | ''>('');
 
   const [ubahOffer, setUbahOffer] = useState(p.offerStatus === null);
   const [offerStatus, setOfferStatus] = useState<OfferStatus | null>(p.offerStatus);
@@ -238,6 +243,11 @@ export function TahapanPanel(p: TahapanProps) {
               ))}
             </fieldset>
 
+            {hasil === 'FAILED' && (
+              <div className="mt-4 max-w-md">
+                <PilihAlasanTidakLolos id="alasan-wawancara" nilai={alasanKode} ubah={setAlasanKode} />
+              </div>
+            )}
             <label className={`mt-4 mb-1 block ${KELAS_LABEL}`} htmlFor="catatan-wawancara">
               Catatan pewawancara {hasil === 'FAILED' && <span className="text-status-critical">*</span>}
             </label>
@@ -260,10 +270,11 @@ export function TahapanPanel(p: TahapanProps) {
                   action: 'INTERVIEW_OUTCOME',
                   hasil,
                   catatan: hasilCatatan.trim() || undefined,
+                  ...(hasil === 'FAILED' ? { alasanKode } : {}),
                 });
                 if (ok) setUbahHasil(false);
               }}
-              matikan={!hasil || (hasil === 'FAILED' && hasilCatatan.trim() === '')}
+              matikan={!hasil || (hasil === 'FAILED' && (!alasanKode || hasilCatatan.trim() === ''))}
               busy={busy === 'hasil'}
               batal={
                 p.hasil
@@ -319,7 +330,7 @@ export function TahapanPanel(p: TahapanProps) {
               <label className={`mb-1 block ${KELAS_LABEL}`} htmlFor="status-penawaran">
                 Status penawaran
               </label>
-              <select
+              <Pilihan
                 id="status-penawaran"
                 value={offerStatus ?? ''}
                 onChange={(e) => setOfferStatus((e.target.value || null) as OfferStatus | null)}
@@ -331,7 +342,7 @@ export function TahapanPanel(p: TahapanProps) {
                     {s.label}
                   </option>
                 ))}
-              </select>
+              </Pilihan>
 
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <div>
@@ -372,7 +383,7 @@ export function TahapanPanel(p: TahapanProps) {
                   <label className={`mb-1 block ${KELAS_LABEL}`} htmlFor="alasan-tolak">
                     Alasan kandidat menolak <span className="text-status-critical">*</span>
                   </label>
-                  <select
+                  <Pilihan
                     id="alasan-tolak"
                     value={alasanTolak}
                     onChange={(e) => setAlasanTolak(e.target.value as OfferDeclineReason | '')}
@@ -384,7 +395,7 @@ export function TahapanPanel(p: TahapanProps) {
                         {offerDeclineReasonLabel[a]}
                       </option>
                     ))}
-                  </select>
+                  </Pilihan>
                   {/* Kenapa wajib: inilah satu-satunya bagian dari seluruh
                       catatan rekrutmen yang bisa mengubah keputusan perusahaan. */}
                   <p className="mt-1 text-meta text-tinta-redup">
@@ -464,7 +475,7 @@ export function TahapanPanel(p: TahapanProps) {
               <label className={`mb-1 block ${KELAS_LABEL}`} htmlFor="status-masuk">
                 Status
               </label>
-              <select
+              <Pilihan
                 id="status-masuk"
                 value={masukStatus ?? ''}
                 onChange={(e) =>
@@ -478,7 +489,7 @@ export function TahapanPanel(p: TahapanProps) {
                     {s.label}
                   </option>
                 ))}
-              </select>
+              </Pilihan>
 
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <div>

@@ -1,4 +1,6 @@
 import { BRAND, PUTIH, TINTA, ZINC } from './warna';
+import { formatKeHtml } from './format-pesan';
+import { LABEL_RINCIAN_TETAP } from './surat-interview';
 /**
  * Versi HTML surat, disusun DARI teks polosnya sendiri.
  *
@@ -40,7 +42,8 @@ import { BRAND, PUTIH, TINTA, ZINC } from './warna';
  *   Label: isi          blok rincian, kalau SELURUH baris blok itu berbentuk sama
  *   ---                 garis pemisah kaki surat
  *   https://…           jadi tautan; yang SATU BARIS SENDIRIAN jadi tombol
- *   *teks* / **teks**   ditebalkan (21 Oktober 2026) — bentuk tebal WhatsApp,
+ *   *teks* / **teks**   ditebalkan (21 Oktober 2026) — bentuk tebal WhatsApp;
+ *   _teks_              dimiringkan (26 Oktober 2026),
  *                       jadi naskah yang sama tebal di kedua saluran
  *
  * Tidak ada yang perlu dihafal HRD: keempatnya sudah dipakai di naskah yang ada
@@ -119,19 +122,10 @@ function sebutanTautan(url: string): string {
 }
 
 /**
- * `*teks*` dan `**teks**` -> tebal, pada potongan yang SUDAH diloloskan.
- *
- * Syaratnya sama dengan WhatsApp supaya satu naskah terbaca sama di kedua
- * saluran: bintang menempel pada kata (tidak diikuti/didahului spasi) dan
- * pasangannya di baris yang sama. Bintang yang menggantung — catatan kaki
- * "*)", perkalian "2 * 3" — dibiarkan apa adanya.
+ * `*tebal*`, `**tebal**`, dan `_miring_` (26 Oktober 2026) — lewat
+ * `formatKeHtml()` di `format-pesan.ts`, pengurai yang SAMA dengan penyunting
+ * template dan pratinjaunya. Teksnya diloloskan di sana sebelum dibungkus tag.
  */
-function tebalkan(teks: string): string {
-  return teks
-    .replace(/\*\*(?=\S)([^*\n]*?\S)\*\*/g, '<strong>$1</strong>')
-    .replace(/(^|[^\w*])\*(?=\S)([^*\n]*?\S)\*(?![\w*])/g, '$1<strong>$2</strong>');
-}
-
 /** Mengubah tautan telanjang jadi tautan yang bisa diklik, sisanya diloloskan. */
 function tautkan(teks: string): string {
   let hasil = '';
@@ -140,7 +134,7 @@ function tautkan(teks: string): string {
 
   let cocok = POLA_TAUTAN.exec(teks);
   while (cocok !== null) {
-    hasil += tebalkan(lolos(teks.slice(akhir, cocok.index)));
+    hasil += formatKeHtml(teks.slice(akhir, cocok.index));
     const url = lolos(cocok[0]);
     // `word-break` supaya tautan panjang — dan tautan di aplikasi ini semuanya
     // panjang, karena memuat tanda tangan sesi — melipat sendiri alih-alih
@@ -150,7 +144,7 @@ function tautkan(teks: string): string {
     cocok = POLA_TAUTAN.exec(teks);
   }
 
-  return hasil + tebalkan(lolos(teks.slice(akhir)));
+  return hasil + formatKeHtml(teks.slice(akhir));
 }
 
 /** Satu blok = beberapa baris berturut-turut tanpa baris kosong di antaranya. */
@@ -248,9 +242,12 @@ export function suratHtml(teks: string, opsi: { logoUrl?: string | null } = {}):
 
     // Blok rincian hanya kalau SELURUH barisnya berbentuk `Label: isi`, dan ada
     // lebih dari satu. Satu baris sendirian hampir selalu kalimat biasa yang
-    // kebetulan memuat titik dua.
+    // kebetulan memuat titik dua — KECUALI "Hari & waktu" undangan interview
+    // (26 Oktober 2026): tanpa Tempat ia tinggal sebaris, dan tetap tabel supaya
+    // surat tanpa lokasi tidak tampil berbeda dari surat yang berlokasi.
     const rincian = blok.map((b) => POLA_RINCIAN.exec(b));
-    if (blok.length > 1 && rincian.every((r) => r !== null)) {
+    const tetap = blok.length === 1 && (LABEL_RINCIAN_TETAP as readonly string[]).includes(rincian[0]?.[1] ?? '');
+    if ((blok.length > 1 || tetap) && rincian.every((r) => r !== null)) {
       const baris = rincian
         .map(
           (r) =>
@@ -292,12 +289,15 @@ export function suratHtml(teks: string, opsi: { logoUrl?: string | null } = {}):
  *
  * Satu-satunya bagian berkas ini yang membaca env, dan sengaja tidak lewat
  * `env.ts`: `cek:surat` harus jalan tanpa .env. Alamat localhost/http tidak
- * dipakai — gambar di surat dimuat oleh aplikasi email penerima, dan localhost
- * di sana bukan aplikasi ini; lebih baik tanpa logo daripada kotak gambar rusak.
+ * bisa dimuat aplikasi email penerima, jadi surat dari laptop memakai logo di
+ * alamat produksi (`LOGO_PRODUKSI`, 26 Oktober 2026 — keputusan HRD: surat
+ * selalu berlogo, di mana pun dikirim). Berkasnya publik dan sama persis.
  */
-function logoBawaan(): string | null {
-  const dasar = process.env.APP_BASE_URL?.trim().replace(/\/+$/, '');
-  if (!dasar || !dasar.startsWith('https://') || /localhost|127\.0\.0\.1/.test(dasar)) return null;
+export const LOGO_PRODUKSI = 'https://infarm-rekrutmen.vercel.app/logo-karier.png';
+
+export function logoBawaan(dasarUrl: string | undefined = process.env.APP_BASE_URL): string {
+  const dasar = dasarUrl?.trim().replace(/\/+$/, '');
+  if (!dasar || !dasar.startsWith('https://') || /localhost|127\.0\.0\.1/.test(dasar)) return LOGO_PRODUKSI;
   return `${dasar}/logo-karier.png`;
 }
 

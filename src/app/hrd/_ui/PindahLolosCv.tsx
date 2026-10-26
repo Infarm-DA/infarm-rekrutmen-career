@@ -5,6 +5,7 @@ import Modal from './Modal';
 import { Lencana } from './Lencana';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
+import { PilihPosisiKandidat, TerapkanPosisiSemua, posisiAwal, type KandidatPemetaan } from './PemilihLowonganKandidat';
 import { bacaNomor } from '@/lib/whatsapp';
 import { tujuanSetelahLolosCv, type PaketTahap } from '@/lib/tahap';
 import { tabLamaranLabel } from '@/lib/labels';
@@ -30,18 +31,7 @@ import { tabLamaranLabel } from '@/lib/labels';
  *    bagian 2); tombol kirim ada di tab tujuan.
  */
 
-export type KandidatPindah = {
-  id: string;
-  nama: string;
-  subjek: string | null;
-  /** Lowongan yang sudah tercatat, kalau ada — menang atas usulan subjek. */
-  positionIdTercatat: string | null;
-  /** Usulan dari subjek email (sudah dicocokkan ke daftar lowongan), kalau ada. */
-  usulanPositionId: string | null;
-  /** Ketikan posisi dari subjek yang TIDAK cocok — untuk alasan amber. */
-  ketikanTakCocok: string | null;
-  telepon: string | null;
-};
+export type KandidatPindah = KandidatPemetaan & { telepon: string | null };
 
 export type LowonganPindah = {
   id: string;
@@ -76,9 +66,8 @@ export default function PindahLolosCv({
    */
   simpan: (isian: { id: string; positionId: string; telepon: string | null }[]) => void;
 }) {
-  const awal = (k: KandidatPindah) => k.positionIdTercatat ?? k.usulanPositionId ?? '';
   const [posisi, setPosisi] = useState<Record<string, string>>(
-    Object.fromEntries(kandidat.map((k) => [k.id, awal(k)])),
+    Object.fromEntries(kandidat.map((k) => [k.id, posisiAwal(k)])),
   );
   const [telepon, setTelepon] = useState<Record<string, string>>(
     Object.fromEntries(kandidat.map((k) => [k.id, k.telepon ?? ''])),
@@ -135,29 +124,13 @@ export default function PindahLolosCv({
         )}
 
         {kandidat.length > 1 && (
-          <div className="flex flex-wrap items-end gap-2 rounded-xl bg-brand-50 p-3">
-            <label className="min-w-[14rem] flex-auto">
-              <span className="text-label font-semibold uppercase tracking-label text-soil">
-                Terapkan satu posisi ke semua (opsional)
-              </span>
-              <select value={semua} onChange={(e) => setSemua(e.target.value)} className={`${KELAS_ISIAN} mt-1 w-full`}>
-                <option value="">— Pilih posisi —</option>
-                {lowongan.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.sebutan}
-                    {!l.isActive ? ' (ditutup)' : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              disabled={!semua}
-              onClick={() => setPosisi(Object.fromEntries(kandidat.map((k) => [k.id, semua])))}
-              className={kelasTombol('sekunder', 'sedang')}
-            >
-              Terapkan ke {kandidat.length} kandidat
-            </button>
-          </div>
+          <TerapkanPosisiSemua
+            jumlah={kandidat.length}
+            lowongan={lowongan}
+            nilai={semua}
+            ubah={setSemua}
+            terapkan={() => setPosisi(Object.fromEntries(kandidat.map((k) => [k.id, semua])))}
+          />
         )}
 
         <div className="overflow-x-auto">
@@ -176,7 +149,6 @@ export default function PindahLolosCv({
             <tbody>
               {kandidat.map((k) => {
                 const dipilih = posisi[k.id];
-                const usulan = !k.positionIdTercatat && k.usulanPositionId && dipilih === k.usulanPositionId;
                 const nomor = telepon[k.id].trim() ? bacaNomor(telepon[k.id]) : null;
                 return (
                   <tr key={k.id} className="align-top">
@@ -185,31 +157,12 @@ export default function PindahLolosCv({
                       {k.subjek && <p className="mt-0.5 break-words text-meta text-tinta-redup">{k.subjek}</p>}
                     </td>
                     <td className="border-b border-zinc-100 px-2 py-3">
-                      <select
-                        value={dipilih}
-                        onChange={(e) => setPosisi((s) => ({ ...s, [k.id]: e.target.value }))}
-                        aria-label={`Posisi untuk ${k.nama}`}
-                        className={`${KELAS_ISIAN} w-full ${dipilih ? '' : 'border-amber-400'}`}
-                      >
-                        <option value="">— Pilih posisi —</option>
-                        {lowongan.map((l) => (
-                          <option key={l.id} value={l.id}>
-                            {l.sebutan}
-                            {!l.isActive ? ' (ditutup)' : ''}
-                          </option>
-                        ))}
-                      </select>
-                      <div className="mt-1">
-                        {usulan ? (
-                          <Lencana nada="hijau">usulan dari subjek — sudah dicek</Lencana>
-                        ) : !dipilih ? (
-                          <Lencana nada="amber">
-                            {k.ketikanTakCocok
-                              ? `wajib dipilih — “${k.ketikanTakCocok}” tidak ada di daftar lowongan`
-                              : 'wajib dipilih'}
-                          </Lencana>
-                        ) : null}
-                      </div>
+                      <PilihPosisiKandidat
+                        kandidat={k}
+                        lowongan={lowongan}
+                        nilai={dipilih}
+                        ubah={(id) => setPosisi((x) => ({ ...x, [k.id]: id }))}
+                      />
                     </td>
                     <td className="border-b border-zinc-100 px-2 py-3">
                       <input

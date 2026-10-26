@@ -27,8 +27,10 @@ import { kirimUndanganInterview } from '@/lib/undangan-interview';
 import { emailKandidat } from '@/lib/profil-kandidat';
 import { denganRiwayat } from '@/lib/riwayat-tahap';
 import { aturJejakKeputusan } from '@/lib/jejak-keluar';
+import { KODE_ALASAN_TIDAK_LOLOS, teksAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
 import { rebuildCandidateLink } from '@/lib/candidate-token';
 import { sebutanPosisi } from '@/lib/lowongan';
+import { naskahEmailInterview, PESAN_TEMPLATE_EMAIL_BELUM } from '@/lib/naskah-interview';
 
 // Pengiriman surat: satu surat paling lama 45 dtk (BATAS_SMTP, smtp-ulang.ts) — 60 dtk sah di Vercel Hobby.
 export const maxDuration = 60;
@@ -113,6 +115,8 @@ const bodySchema = z.discriminatedUnion('action', [
     // null = mencabut keputusan yang sudah tercatat.
     decision: z.enum(['INTERVIEW', 'REJECTED', 'RESERVE']).nullable(),
     note: z.string().max(2000).optional(),
+    /** Wajib untuk REJECTED (26 Oktober 2026); `note` jadi catatan tambahan. */
+    alasanKode: z.enum(KODE_ALASAN_TIDAK_LOLOS).nullish(),
   }),
   z.object({
     action: z.literal('SCHEDULE_INTERVIEW'),
@@ -122,13 +126,32 @@ const bodySchema = z.discriminatedUnion('action', [
     lokasi: z.string().max(500).optional(),
     pewawancara: z.string().max(200).optional(),
     catatan: z.string().max(2000).optional(),
-    tamu: z.array(z.string().email('Alamat pewawancara tidak sah.')).max(10).default([]),
+    // 30: jendela "Atur jadwal & kirim" (26 Oktober 2026) menggabung user
+    // lowongan yang dicentang dengan email tamu tambahan.
+    tamu: z.array(z.string().email('Alamat pewawancara tidak sah.')).max(30).default([]),
+    /**
+     * Nomor WhatsApp kandidat (26 Oktober 2026), disimpan ke lamarannya.
+     * Tidak disebut = jangan disentuh. Diabaikan kalau nomor yang dipakai
+     * datang dari formulir kandidat — jendelanya mengunci kotaknya.
+     */
+    telepon: z.string().max(60).nullish(),
     /**
      * Kirim undangannya sekarang. Dimatikan berarti jadwalnya hanya disimpan —
      * berguna saat waktunya masih mungkin bergeser dan HRD belum mau kandidat
      * menerima undangan yang sebentar lagi ditarik lagi.
      */
     kirim: z.boolean().default(true),
+    /**
+     * Kabari kandidat lewat (26 Oktober 2026) — Email · WhatsApp · Tidak
+     * dikabari, saklar yang sama dengan pop-up kirim lain. Menggantikan
+     * `kirim` kalau disebut:
+     *  - EMAIL    → surat kandidat (template) + surat internal;
+     *  - WHATSAPP → surat internal saja; layar membuka panel WA sesudahnya;
+     *  - TIDAK    → kandidat tidak dikabari; user/tamu yang dicentang TETAP
+     *              menerima undangan email (26 Oktober 2026). `kirim: false`
+     *              tanpa `kabar` (panel halaman sesi) tetap tidak mengirim apa pun.
+     */
+    kabar: z.enum(['EMAIL', 'WHATSAPP', 'TIDAK']).optional(),
     /**
      * Terbitkan **form kandidat** sekalian, dan sertakan tautannya di undangan
      * yang sama (29 Agustus 2026).
@@ -190,6 +213,8 @@ const bodySchema = z.discriminatedUnion('action', [
     // null = mencabut catatan hasil wawancara.
     hasil: z.enum(['PASSED', 'FAILED', 'NEXT_ROUND', 'NO_SHOW']).nullable(),
     catatan: z.string().max(4000).optional(),
+    /** Wajib untuk FAILED (26 Oktober 2026), bersama catatan pewawancara (`setHasilInterview`). */
+    alasanKode: z.enum(KODE_ALASAN_TIDAK_LOLOS).nullish(),
   }),
   z.object({
     action: z.literal('OFFER'),
@@ -567,6 +592,14 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         break;
       }
       case 'DECIDE': {
+        // Alasan tidak lolos = KODE dari dropdown, wajib untuk REJECTED
+        // (26 Oktober 2026). Teks yang ditulis ke catatan keputusan = label +
+        // catatan tambahan.
+        if (body.decision === 'REJECTED' && !body.alasanKode) {
+          return NextResponse.json({ message: 'Alasan tidak lolos wajib dipilih.' }, { status: 400 });
+        }
+        const catatanKeputusan =
+          body.decision === 'REJECTED' && body.alasanKode ? teksAlasanTidakLolos(body.alasanKode, body.note) : body.note;
         // Riwayat tahap (M2a): keputusan dan tahap keluarnya satu transaksi
         // dengan barisnya. Surat penolakan menyusul sesudahnya.
         const session = await denganRiwayat({ sessionId: params.sessionId }, async (tx, riwayat) => {
@@ -574,14 +607,20 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
             {
               sessionId: params.sessionId,
               decision: body.decision as HiringDecision | null,
-              note: body.note,
+              note: catatanKeputusan,
               olehId: user.id,
             },
             tx,
           );
           // Tahap gugur / tahap cadangan dicatat pada lamarannya, dari tab
           // SEBELUM keputusan (G1, 24 Oktober 2026 — dulu selalu 'PSIKOTES').
-          await aturJejakKeputusan(tx, riwayat.sebelum, (body.decision as HiringDecision | null) ?? null, body.note ?? null);
+          await aturJejakKeputusan(
+            tx,
+            riwayat.sebelum,
+            (body.decision as HiringDecision | null) ?? null,
+            catatanKeputusan ?? null,
+            body.decision === 'REJECTED' ? (body.alasanKode ?? null) : null,
+          );
           await riwayat.catat({
             keadaan:
               body.decision === 'REJECTED' ? 'tidak_lolos' : body.decision === 'RESERVE' ? 'cadangan' : 'diputuskan',
@@ -591,7 +630,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           return s;
         });
         note = body.decision
-          ? `Memutuskan: ${decisionLabel[body.decision]}.` + (body.note ? ` Alasan: ${body.note}` : '')
+          ? `Memutuskan: ${decisionLabel[body.decision]}.` + (catatanKeputusan ? ` Alasan: ${catatanKeputusan}` : '')
           : 'Mencabut keputusan hasil test.';
         payload = { hiringDecision: session.hiringDecision };
 
@@ -664,9 +703,19 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
 
         const sebelum = await prisma.testSession.findUnique({
           where: { id: params.sessionId },
-          select: { interviewSentAt: true },
+          select: {
+            interviewSentAt: true,
+            candidate: { select: { phone: true } },
+            applications: { select: { id: true }, take: 1 },
+          },
         });
         const perubahan = sebelum?.interviewSentAt !== null;
+
+        // Email kandidat tanpa template email tersimpan DITOLAK sebelum jadwal
+        // disimpan (26 Oktober 2026) — tidak ada lagi bunyi cadangan.
+        if (body.kabar === 'EMAIL' && !(await naskahEmailInterview()).siap) {
+          return NextResponse.json({ message: PESAN_TEMPLATE_EMAIL_BELUM }, { status: 409 });
+        }
 
         const session = await setJadwalInterview({
           sessionId: params.sessionId,
@@ -683,12 +732,26 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
 
         note = `${perubahan ? 'Mengubah' : 'Mengatur'} jadwal interview: ${fmt(mulai)}, ${body.menit} menit` +
           (body.lokasi ? ` di ${body.lokasi.trim()}` : '') + '.';
+
+        // Nomor WA kandidat — hanya kalau nomor yang dipakai pesan WA memang
+        // nomor lamaran (`nomorKandidat()` mendahulukan formulir kandidat).
+        const lamaranSesi = sebelum?.applications[0]?.id;
+        if (body.telepon !== undefined && lamaranSesi && !sebelum?.candidate?.phone?.trim()) {
+          await prisma.application.update({
+            where: { id: lamaranSesi },
+            data: { phone: body.telepon?.trim() || null },
+          });
+        }
         payload = {
           interviewAt: session.interviewAt,
           interviewMinutes: session.interviewMinutes,
         };
 
-        if (!body.kirim) {
+        const kabar = body.kabar ?? (body.kirim ? null : 'TIDAK');
+        // "Tidak dikabari" dari jendela baru (kabar disebut): kandidat tidak
+        // dikabari, tapi user/tamu yang dicentang tetap diundang. Tanpa tamu —
+        // atau dari panel lama (`kirim: false`) — tidak ada yang dikirim.
+        if (kabar === 'TIDAK' && (body.kabar !== 'TIDAK' || body.tamu.length === 0)) {
           note += ' Undangan belum dikirim — jadwal baru disimpan.';
           break;
         }
@@ -699,9 +762,13 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         const kirimHasil = await kirimUndanganInterview({
           sessionId: params.sessionId,
           olehId: user.id,
-          sertakanForm: body.sertakanForm,
+          // Form data diri hanya ikut lewat EMAIL — pesan WhatsApp tidak membawanya.
+          // null = panel halaman sesi (tanpa `kabar`), yang memang mengirim email.
+          sertakanForm: body.sertakanForm && (kabar === 'EMAIL' || kabar === null),
           formValidForDays: body.formValidForDays,
           perubahan,
+          // null = perilaku lama (dibaca dari sesinya).
+          kirimKeKandidat: kabar === null ? undefined : kabar === 'EMAIL',
         });
         note += ' ' + kirimHasil.catatan;
         payload = { ...payload, email: kirimHasil.email, emailInternal: kirimHasil.emailInternal };
@@ -751,10 +818,12 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           sessionId: params.sessionId,
           hasil: body.hasil,
           catatan: body.catatan,
+          alasanKode: body.alasanKode ?? null,
           olehId: user.id,
         });
         note = body.hasil
           ? `Hasil wawancara: ${hasilInterviewLabel[body.hasil]}.` +
+            (body.hasil === 'FAILED' && body.alasanKode ? ` Alasan: ${teksAlasanTidakLolos(body.alasanKode)}.` : '') +
             (body.catatan?.trim() ? ` Catatan: ${body.catatan.trim()}` : '')
           : 'Mencabut catatan hasil wawancara.';
         payload = { interviewOutcome: body.hasil };
