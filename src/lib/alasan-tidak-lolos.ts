@@ -34,8 +34,12 @@ export function teksAlasanTidakLolos(kode: KodeAlasanTidakLolos, catatan?: strin
   return LABEL_ALASAN_TIDAK_LOLOS[kode] + (c ? ` — Catatan: ${c}` : '');
 }
 
-/** Nilai saringan di tab Tidak lolos: kode, atau `TANPA` (baris tanpa kode). */
-export const SARING_ALASAN = [...KODE_ALASAN_TIDAK_LOLOS, 'TANPA'] as const;
+/**
+ * Nilai saringan di tab Tidak lolos: kode, `SESI_DIBATALKAN` (keluar lewat
+ * "Batalkan sesi", yang memang tanpa dropdown — keputusan HRD 26 Oktober
+ * 2026), atau `TANPA` (baris lama tanpa kode).
+ */
+export const SARING_ALASAN = [...KODE_ALASAN_TIDAK_LOLOS, 'SESI_DIBATALKAN', 'TANPA'] as const;
 export type SaringAlasan = (typeof SARING_ALASAN)[number];
 
 /** Tulisan chip saringan — pendek, karena berjajar di satu baris. */
@@ -43,5 +47,19 @@ export const LABEL_SARING_ALASAN: Record<SaringAlasan, string> = {
   TEKNIS_BELUM_SESUAI: 'Teknis/pengalaman',
   PERNAH_MENDAFTAR: 'Pernah mendaftar',
   BERKAS_TIDAK_LENGKAP: 'Berkas tidak lengkap',
+  SESI_DIBATALKAN: 'Sesi dibatalkan',
   TANPA: 'Alasan tidak tercatat',
 };
+
+/**
+ * Golongan alasan SATU baris Tidak lolos — satu aturan untuk chip, Rincian,
+ * dan halaman Kandidat: kode kalau ada; tanpa kode + sesinya dibatalkan =
+ * `SESI_DIBATALKAN`; selebihnya `TANPA`.
+ */
+export function golonganAlasan(
+  kode: KodeAlasanTidakLolos | null,
+  statusSesi: string | null | undefined,
+): SaringAlasan {
+  if (kode) return kode;
+  return statusSesi === 'CANCELLED' ? 'SESI_DIBATALKAN' : 'TANPA';
+}

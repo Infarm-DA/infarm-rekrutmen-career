@@ -193,7 +193,7 @@ const bodySchema = z.discriminatedUnion('action', [
     // null = mencabut catatan hasil wawancara.
     hasil: z.enum(['PASSED', 'FAILED', 'NEXT_ROUND', 'NO_SHOW']).nullable(),
     catatan: z.string().max(4000).optional(),
-    /** Wajib untuk FAILED (26 Oktober 2026); catatan pewawancara tetap ada. */
+    /** Wajib untuk FAILED (26 Oktober 2026), bersama catatan pewawancara (`setHasilInterview`). */
     alasanKode: z.enum(KODE_ALASAN_TIDAK_LOLOS).nullish(),
   }),
   z.object({

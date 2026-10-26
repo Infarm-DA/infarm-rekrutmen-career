@@ -1,0 +1,121 @@
+/**
+ * Perbaikan 26 Oktober 2026 — keputusan HRD atas catatan titik berhenti 2:
+ *  1. Interview tidak lolos: alasan (dropdown) DAN catatan pewawancara wajib.
+ *  2. "Batalkan sesi" bergolongan sendiri: chip & Rincian "Sesi dibatalkan".
+ * (3. subjek kosong → "(tanpa subjek)" diuji murni di `cek:subjek`.)
+ *
+ * Data "UJI-PB —", alamat `uji-pb.*@contoh.test`.
+ */
+import { mkdirSync } from 'node:fs';
+import type { Page } from '@playwright/test';
+import { test, expect, prisma, kirim, ditolak, aksiLamaran, aksiSesi, buatLinkTes, type KandidatUji } from '../bantu/uji';
+import { AWALAN, buatLowongan, kode, lolosCv } from '../f1f2/bantu';
+
+const KELUAR = 'uji/hasil/tangkap-perbaikan';
+mkdirSync(KELUAR, { recursive: true });
+
+async function tangkap(page: Page, nama: string) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${KELUAR}/${nama}-1440.png` });
+}
+
+let nomorUji = 0;
+async function kandidat(api: Parameters<typeof kirim>[0], label: string, positionId: string): Promise<KandidatUji> {
+  const k = kode();
+  const nama = `${AWALAN} ${label} ${k}`;
+  const email = `uji-pb.${k}@contoh.test`;
+  const r = await kirim<{ id: string }>(api, '/api/hrd/lamaran/manual', {
+    source: 'REFERENSI',
+    applicantName: nama,
+    applicantEmail: email,
+    phone: `081200000${String(950 + (nomorUji += 1)).slice(-3)}`,
+    positionId,
+    tahap: 'BELUM_SCREENING',
+    paksa: true,
+  });
+  return { id: r.id, nama, email, positionId };
+}
+
+/** Besok pukul 10.00 WIB, `YYYY-MM-DDTHH:mm`. */
+function besok(): string {
+  const d = new Date(Date.now() + 7 * 3600_000 + 24 * 3600_000);
+  return `${d.toISOString().slice(0, 10)}T10:00`;
+}
+
+const ctx: { polos?: { id: string }; tes?: { id: string }; iv?: KandidatUji; batal?: KandidatUji } = {};
+
+test.describe.serial('Keputusan HRD — interview & sesi dibatalkan', () => {
+  test('1. siapkan', async ({ admin }) => {
+    // Lowongan tanpa prescreening & tanpa psikotes → Lolos CV langsung ke Interview.
+    ctx.polos = await buatLowongan(admin, { nama: 'Supir' });
+    ctx.tes = await buatLowongan(admin, { nama: 'Staf Admin', tes: ['PAPI'] });
+    ctx.iv = await kandidat(admin.api, 'Interview', ctx.polos.id);
+    await lolosCv(admin, ctx.iv);
+    await aksiLamaran(admin.api, ctx.iv.id, { action: 'INTERVIEW_LANGSUNG', mulai: besok(), menit: 30, userIds: [] });
+    ctx.batal = await kandidat(admin.api, 'Batal', ctx.tes.id);
+    await lolosCv(admin, ctx.batal);
+    await buatLinkTes(admin, ctx.batal);
+  });
+
+  test('2. interview tidak lolos: alasan DAN catatan wajib (server)', async ({ admin }) => {
+    const sesi = (await prisma.application.findUniqueOrThrow({ where: { id: ctx.iv!.id }, select: { testSessionId: true } }))
+      .testSessionId!;
+    const url = `/api/hrd/sessions/${sesi}`;
+    const a = await ditolak(admin.api, url, { action: 'INTERVIEW_OUTCOME', hasil: 'FAILED', alasanKode: 'TEKNIS_BELUM_SESUAI' }, [400, 409]);
+    expect(a.teks).toContain('Catatan pewawancara wajib');
+    const b = await ditolak(admin.api, url, { action: 'INTERVIEW_OUTCOME', hasil: 'FAILED', catatan: 'kurang pengalaman' }, [400, 409]);
+    expect(b.teks).toContain('Alasan tidak lolos wajib');
+    await aksiSesi(admin.api, sesi, {
+      action: 'INTERVIEW_OUTCOME',
+      hasil: 'FAILED',
+      catatan: 'Belum pernah memegang armada sendiri.',
+      alasanKode: 'TEKNIS_BELUM_SESUAI',
+    });
+    const l = await prisma.application.findUniqueOrThrow({
+      where: { id: ctx.iv!.id },
+      select: { alasanTidakLolos: true, keluarAlasan: true },
+    });
+    expect(l.alasanTidakLolos).toBe('TEKNIS_BELUM_SESUAI');
+    expect(l.keluarAlasan).toBe('Teknis atau pengalaman belum sesuai kebutuhan — Catatan: Belum pernah memegang armada sendiri.');
+  });
+
+  test('3. interview tidak lolos: tombol Simpan mati sampai keduanya terisi (layar)', async ({ admin }) => {
+    const { page } = admin;
+    // Kandidat kedua di Interview, lewat layar halaman sesi.
+    const k = await kandidat(admin.api, 'Interview Layar', ctx.polos!.id);
+    await lolosCv(admin, k);
+    await aksiLamaran(admin.api, k.id, { action: 'INTERVIEW_LANGSUNG', mulai: besok(), menit: 30, userIds: [] });
+    const sesi = (await prisma.application.findUniqueOrThrow({ where: { id: k.id }, select: { testSessionId: true } })).testSessionId!;
+    await page.goto(`/hrd/sessions/${sesi}`);
+    await page.getByRole('radio', { name: /Tidak lolos/ }).first().check();
+    const simpan = page.getByRole('button', { name: /^Simpan/ }).first();
+    await expect(simpan).toBeDisabled();
+    await page.getByLabel(/Alasan tidak lolos/).selectOption('BERKAS_TIDAK_LENGKAP');
+    await expect(simpan).toBeDisabled();
+    await page.locator('#catatan-wawancara').fill('Dokumen SIM tidak dibawa.');
+    await expect(simpan).toBeEnabled();
+    await page.locator('#catatan-wawancara').scrollIntoViewIfNeeded();
+    await tangkap(page, 'interview-tidak-lolos');
+  });
+
+  test('4. batalkan sesi → golongan "Sesi dibatalkan" di chip & Rincian', async ({ admin }) => {
+    const { page } = admin;
+    const sesi = (await prisma.application.findUniqueOrThrow({ where: { id: ctx.batal!.id }, select: { testSessionId: true } }))
+      .testSessionId!;
+    await aksiSesi(admin.api, sesi, { action: 'CANCEL', note: 'Kandidat minta dibatalkan.' });
+    await page.goto(`/hrd/lamaran?tab=TIDAK_LOLOS&posisi=${ctx.tes!.id}`);
+    await expect(page.getByRole('button', { name: 'Sesi dibatalkan 1' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Alasan tidak tercatat/ })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Sesi dibatalkan 1' }).click();
+    await page.waitForURL(/alasan=SESI_DIBATALKAN/);
+    await expect(page.getByLabel(`Pilih ${ctx.batal!.nama}`).or(page.getByText(ctx.batal!.nama).first())).toBeVisible();
+    await tangkap(page, 'tidak-lolos-chip-sesi-dibatalkan');
+    await page.getByRole('button', { name: `Tindakan lain untuk ${ctx.batal!.nama}` }).click();
+    await page.getByRole('menu').getByRole('button', { name: 'Rincian lamaran' }).click();
+    const rinci = page.getByRole('dialog');
+    await expect(rinci.getByText('Sesi dibatalkan', { exact: false })).toBeVisible();
+    await expect(rinci.getByText('alasan tidak tercatat')).toHaveCount(0);
+    await tangkap(page, 'tidak-lolos-rincian-sesi-dibatalkan');
+  });
+});

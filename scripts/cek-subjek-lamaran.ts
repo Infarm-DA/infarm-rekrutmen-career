@@ -1,4 +1,4 @@
-import { bacaSubjekLamaran, isiDariSubjek, subjekLamaranDikenali } from '../src/lib/subjek-lamaran';
+import { TANPA_SUBJEK, bacaSubjekLamaran, isiDariSubjek, subjekLamaranDikenali } from '../src/lib/subjek-lamaran';
 
 /**
  * Menguji pembacaan subjek `Lamaran - Posisi - Nama`.
@@ -89,6 +89,8 @@ const kasus: Kasus[] = [
   { subjek: 'Data Analyst - Ainur Risma', sesuai: null, dikenali: false },
   { subjek: 'CV Ainur', sesuai: null, dikenali: false },
   { subjek: '', sesuai: null, dikenali: false },
+  // Subjek KOSONG / hanya spasi → ketikan posisi "(tanpa subjek)" (keputusan HRD).
+  { subjek: '   ', sesuai: null, dikenali: false },
 ];
 
 let gagal = 0;
@@ -102,7 +104,7 @@ for (const k of kasus) {
     ? { applicantName: k.sesuai.nama, positionApplied: k.sesuai.posisi, posisiDicocokkan: k.sesuai.posisi }
     : {
         applicantName: PENGIRIM,
-        positionApplied: k.subjek.replace(/\s+/g, ' ').trim() || null,
+        positionApplied: k.subjek.replace(/\s+/g, ' ').trim() || TANPA_SUBJEK,
         posisiDicocokkan: null,
       };
 
@@ -129,9 +131,9 @@ if (hurufTiga?.nama !== 'dAnI pRaNa') {
   console.log(`GAGAL  huruf nama diubah: ${hurufTiga?.nama}`);
 }
 
-// Tanpa subjek sama sekali: nama pengirim, tanpa ketikan.
+// Tanpa subjek sama sekali (null): nama pengirim, ketikan "(tanpa subjek)".
 const kosong = isiDariSubjek(null, null);
-if (kosong.applicantName !== null || kosong.positionApplied !== null || kosong.posisiDicocokkan !== null) {
+if (kosong.applicantName !== null || kosong.positionApplied !== TANPA_SUBJEK || kosong.posisiDicocokkan !== null) {
   gagal += 1;
   console.log(`GAGAL  subjek kosong: ${JSON.stringify(kosong)}`);
 }

@@ -248,7 +248,7 @@ export function TahapanPanel(p: TahapanProps) {
               </div>
             )}
             <label className={`mt-4 mb-1 block ${KELAS_LABEL}`} htmlFor="catatan-wawancara">
-              Catatan pewawancara
+              Catatan pewawancara {hasil === 'FAILED' && <span className="text-status-critical">*</span>}
             </label>
             <textarea
               id="catatan-wawancara"
@@ -273,7 +273,7 @@ export function TahapanPanel(p: TahapanProps) {
                 });
                 if (ok) setUbahHasil(false);
               }}
-              matikan={!hasil || (hasil === 'FAILED' && !alasanKode)}
+              matikan={!hasil || (hasil === 'FAILED' && (!alasanKode || hasilCatatan.trim() === ''))}
               busy={busy === 'hasil'}
               batal={
                 p.hasil

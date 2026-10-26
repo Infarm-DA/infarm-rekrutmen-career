@@ -120,6 +120,8 @@ export type LamaranItem = {
   keluarAlasan: string | null;
   /** Kode alasan tidak lolos (26 Oktober 2026); null pada baris lama. */
   alasanTidakLolos: KodeAlasanTidakLolos | null;
+  /** Golongan untuk chip & Rincian — `golonganAlasan()`, sama dengan saringan server. */
+  golonganAlasan: SaringAlasan;
   /**
    * Tab tujuan kalau prescreening-nya diputuskan "Lanjut" — untuk tulisan tombol
    * "Lanjut ke …" di jendela tinjauan. Dihitung server dengan aturan tab.
@@ -4227,6 +4229,13 @@ export default function LamaranList({
                           {' '}
                           · gugur di {tabLamaranLabel[rincianLamaran.tahapKeluar].text}
                         </span>
+                      )}
+                    </>
+                  ) : rincianLamaran.golonganAlasan === 'SESI_DIBATALKAN' ? (
+                    <>
+                      {LABEL_SARING_ALASAN.SESI_DIBATALKAN}
+                      {rincianLamaran.keluarAlasan && (
+                        <span className="text-tinta-redup"> — {rincianLamaran.keluarAlasan}</span>
                       )}
                     </>
                   ) : rincianLamaran.keluarAlasan || rincianLamaran.note ? (

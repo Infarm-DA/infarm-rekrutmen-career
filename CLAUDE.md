@@ -141,7 +141,7 @@ benar adalah dua hal lain, dan keduanya jangan dilanggar:
   ditebak dan bagiannya tidak digabung. Yang **ditarik** tidak berubah:
   `subjekLamaranDikenali()` = empat pola lama apa adanya, jadi email
   bersubjek empat bagian tetap masuk, hanya tanpa posisi terpetakan. Data
-  lama tidak disentuh.
+  lama tidak disentuh. Subjek KOSONG → ketikan `(tanpa subjek)`.
 
   **Nomornya diperiksa SEBELUM tombol Simpan** di formulir Input lamaran
   (7 September 2026). Kotak "No. HP / WhatsApp" sudah lama bertuliskan "wajib
@@ -5320,8 +5320,13 @@ dibaca layar lagi.
   jadi layar lama tetap terbaca. Baris lama: NULL, teks bebasnya tetap.
 - Dropdown satu komponen `_ui/PilihAlasanTidakLolos.tsx`: jendela Tidak lolos
   (semua tab, satu & massal), DECIDE REJECTED di halaman sesi dan Tinjau hasil
-  tanpa lamaran, hasil interview FAILED (catatan pewawancara tetap, kini
-  opsional). Penawaran DITARIK tidak memakai dropdown. Server menolak tanpa kode.
+  tanpa lamaran, hasil interview FAILED — di sana catatan pewawancara TETAP
+  WAJIB di samping dropdown (keputusan HRD), dua-duanya dijaga server.
+  Penawaran DITARIK dan "Batalkan sesi" tidak memakai dropdown. Server menolak
+  tanpa kode.
+- **Golongan alasan satu aturan** — `golonganAlasan()`: kode; tanpa kode +
+  sesi CANCELLED = **"Sesi dibatalkan"**; selebihnya "alasan tidak tercatat".
+  Dipakai chip, Rincian, dan Kandidat → Keluar dari proses.
 - Kotak catatan di Tinjau jawaban/hasil & Catat keputusan WA tetap, opsional;
   isinya ikut sebagai catatan tambahan. Kotak alasan bebas di jendela Tidak
   lolos dibuang.

@@ -1,6 +1,6 @@
-import { ApplicationStatus, JenisSurat, JenisTautan, Prisma } from '@prisma/client';
+import { ApplicationStatus, JenisSurat, JenisTautan, Prisma, SessionStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { SARING_ALASAN, type SaringAlasan, type KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
+import { SARING_ALASAN, golonganAlasan, type SaringAlasan, type KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
 import { requireHrd } from '@/lib/guards';
 import { readMailEnv } from '@/lib/env';
 import { statusPengiriman } from '@/lib/mailer';
@@ -440,16 +440,26 @@ export default async function LamaranPage({
 
   /**
    * Saringan ALASAN tidak lolos (26 Oktober 2026) — hanya tab Tidak lolos.
-   * `TANPA` = baris tanpa kode (data lama, atau yang keluar lewat pembatalan
-   * sesi). Nilai lain diabaikan: saringan atas nilai karangan mengosongkan tab.
+   * `SESI_DIBATALKAN` = tanpa kode + sesinya dibatalkan ("Batalkan sesi" memang
+   * tanpa dropdown); `TANPA` = selebihnya tanpa kode (data lama). Aturannya sama
+   * dengan `golonganAlasan()`. Nilai lain diabaikan: saringan atas nilai
+   * karangan mengosongkan tab.
    */
   const alasanDipilih: SaringAlasan | null =
     tab === 'TIDAK_LOLOS' && (SARING_ALASAN as readonly string[]).includes(searchParams?.alasan ?? '')
       ? (searchParams!.alasan as SaringAlasan)
       : null;
-  const whereAlasan: { alasanTidakLolos?: KodeAlasanTidakLolos | null } = alasanDipilih
-    ? { alasanTidakLolos: alasanDipilih === 'TANPA' ? null : alasanDipilih }
-    : {};
+  const SESI_BATAL = { testSession: { status: SessionStatus.CANCELLED } } satisfies Prisma.ApplicationWhereInput;
+  const whereAlasan: Prisma.ApplicationWhereInput = !alasanDipilih
+    ? {}
+    : alasanDipilih === 'SESI_DIBATALKAN'
+      ? { alasanTidakLolos: null, ...SESI_BATAL }
+      : alasanDipilih === 'TANPA'
+        ? {
+            alasanTidakLolos: null,
+            OR: [{ testSessionId: null }, { testSession: { status: { not: SessionStatus.CANCELLED } } }],
+          }
+        : { alasanTidakLolos: alasanDipilih as KodeAlasanTidakLolos };
 
   const [
     lamaranKotak,
@@ -660,23 +670,26 @@ export default async function LamaranPage({
   const perAlasan: Record<SaringAlasan, number> | null =
     tab === 'TIDAK_LOLOS'
       ? await (async () => {
-          const g = await prisma.application.groupBy({
-            by: ['alasanTidakLolos'],
-            where: {
-              AND: [
-                wherePosisi,
-                {
-                  OR: [
-                    { AND: [KOTAK_MASUK, { status: ApplicationStatus.IGNORED }] },
-                    { id: { in: ringkas.idPerTab.TIDAK_LOLOS } },
-                  ],
-                },
-              ],
-            },
-            _count: { _all: true },
-          });
+          const lingkup: Prisma.ApplicationWhereInput = {
+            AND: [
+              wherePosisi,
+              {
+                OR: [
+                  { AND: [KOTAK_MASUK, { status: ApplicationStatus.IGNORED }] },
+                  { id: { in: ringkas.idPerTab.TIDAK_LOLOS } },
+                ],
+              },
+            ],
+          };
+          const [g, sesiBatal] = await Promise.all([
+            prisma.application.groupBy({ by: ['alasanTidakLolos'], where: lingkup, _count: { _all: true } }),
+            prisma.application.count({ where: { AND: [lingkup, { alasanTidakLolos: null, ...SESI_BATAL }] } }),
+          ]);
           const hasil = Object.fromEntries(SARING_ALASAN.map((k) => [k, 0])) as Record<SaringAlasan, number>;
           for (const x of g) hasil[x.alasanTidakLolos ?? 'TANPA'] += x._count._all;
+          // Yang tanpa kode dipecah: sesi dibatalkan vs alasan tidak tercatat.
+          hasil.SESI_DIBATALKAN = sesiBatal;
+          hasil.TANPA -= sesiBatal;
           return hasil;
         })()
       : null;
@@ -972,6 +985,7 @@ export default async function LamaranPage({
     tahapKeluar: (a.tahapKeluar as TabLamaran | null) ?? null,
     keluarAlasan: a.keluarAlasan,
     alasanTidakLolos: a.alasanTidakLolos,
+    golonganAlasan: golonganAlasan(a.alasanTidakLolos, a.testSession?.status),
     tabSesudahLanjut,
     tabSesudahLolosTes,
     tidakLolos: pilihTidakLolos(dasarTolak),

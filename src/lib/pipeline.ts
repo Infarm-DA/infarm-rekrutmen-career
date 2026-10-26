@@ -119,7 +119,7 @@ export async function setHasilInterview(args: {
   catatan?: string;
   /**
    * Alasan tidak lolos dari dropdown — WAJIB untuk FAILED (26 Oktober 2026,
-   * keputusan HRD). Catatan pewawancara tetap ada, sekarang boleh kosong.
+   * keputusan HRD), DI SAMPING catatan pewawancara yang juga tetap wajib.
    */
   alasanKode?: AlasanTidakLolos | null;
   olehId: string;
@@ -148,6 +148,9 @@ export async function setHasilInterview(args: {
   const kode = hasil === InterviewOutcome.FAILED ? (args.alasanKode ?? null) : null;
   if (hasil === InterviewOutcome.FAILED && !kode) {
     throw new SessionActionError('Alasan tidak lolos wajib dipilih untuk hasil wawancara "tidak lolos".');
+  }
+  if (hasil === InterviewOutcome.FAILED && alasan === '') {
+    throw new SessionActionError('Catatan pewawancara wajib diisi untuk hasil wawancara "tidak lolos".');
   }
 
   const isi = {

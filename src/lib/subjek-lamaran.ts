@@ -90,6 +90,9 @@ export function bacaSubjekLamaran(subject?: string | null): { posisi: string; na
 /** Panjang ketikan posisi yang disimpan saat subjeknya tidak sesuai. */
 export const BATAS_KETIKAN_SUBJEK = 200;
 
+/** Ketikan posisi untuk email yang subjeknya KOSONG sama sekali (keputusan HRD). */
+export const TANPA_SUBJEK = '(tanpa subjek)';
+
 /**
  * Isi kolom lamaran dari subjek + nama pengirim.
  *
@@ -99,7 +102,8 @@ export const BATAS_KETIKAN_SUBJEK = 200;
  * | tidak sesuai | nama pengirim | SUBJEK UTUH | **tidak** — HRD memetakan sendiri |
  *
  * Subjek utuh disimpan sebagai ketikan supaya HRD membaca apa yang ditulis
- * pelamar di kolom Posisi, beserta penanda "belum dipetakan".
+ * pelamar di kolom Posisi, beserta penanda "belum dipetakan". Subjek kosong
+ * tertulis `(tanpa subjek)` — kolom kosong terbaca seperti data yang hilang.
  */
 export function isiDariSubjek(
   subject: string | null | undefined,
@@ -110,7 +114,7 @@ export function isiDariSubjek(
   const utuh = rapikan(subject ?? '');
   return {
     applicantName: namaPengirim,
-    positionApplied: utuh ? utuh.slice(0, BATAS_KETIKAN_SUBJEK) : null,
+    positionApplied: utuh ? utuh.slice(0, BATAS_KETIKAN_SUBJEK) : TANPA_SUBJEK,
     posisiDicocokkan: null,
   };
 }
