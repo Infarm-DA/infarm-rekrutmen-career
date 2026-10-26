@@ -439,5 +439,41 @@ console.log('\nTemplate prescreening WhatsApp (20 Oktober 2026, siang):');
   sama('{{pertanyaan}} tidak memunculkan peringatan saat simpan', ingat('{{pertanyaan}}', null), []);
 }
 
+// ---------------------------------------------------------------------------
+// Undangan interview lewat EMAIL (26 Oktober 2026) — template umum, tanggal &
+// jam wajib, tanpa {{link}}.
+// ---------------------------------------------------------------------------
+console.log('\nUndangan interview lewat email (26 Oktober 2026)');
+{
+  const bawaan = naskahBawaan({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL' });
+  sama(
+    'naskah bawaan email interview lolos pemeriksaan',
+    periksaTolak({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL', perihal: bawaan.perihal, isi: bawaan.isi }),
+    [],
+  );
+  benar(
+    'email tanpa {{jam}} ditolak',
+    periksaTolak({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL', perihal: 'Undangan', isi: 'Halo {{nama}}, {{tanggal}}' }).some(
+      (m) => m.includes('{{jam}}'),
+    ),
+  );
+  benar(
+    'email tanpa perihal ditolak',
+    periksaTolak({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL', perihal: '', isi: '{{tanggal}} {{jam}}' }).length > 0,
+  );
+  benar(
+    '{{link}} tidak dikenal di undangan interview',
+    periksaTolak({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL', perihal: 'U', isi: '{{tanggal}} {{jam}} {{link}}' }).some(
+      (m) => m.includes('Penanda tidak dikenal'),
+    ),
+  );
+  sama('kunci template email interview umum', kunciSasaran({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL', tahap: null, positionId: null }), 'UNDANGAN_INTERVIEW|EMAIL||');
+  sama(
+    'penanda tanggal/jam/lokasi diisi',
+    isiTemplateKiriman('{{tanggal}} · {{jam}} · {{lokasi}}', { tanggal: 'Senin, 2 November 2026', jam: '09.00 - Selesai', lokasi: 'Kantor' }).teks,
+    'Senin, 2 November 2026 · 09.00 - Selesai · Kantor',
+  );
+}
+
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
 if (gagal > 0) process.exitCode = 1;

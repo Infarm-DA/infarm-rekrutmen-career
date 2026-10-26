@@ -4562,7 +4562,10 @@ export default function LamaranList({
             <JadwalInterview
               jadwal={jadwalSesi}
               tutup={() => setJadwalFor(null)}
-              selesai={(kabar) => {
+              selesai={(kabar, bukaWa) => {
+                // Kandidat dikabari lewat WhatsApp: panel WA interview yang
+                // sudah ada langsung dibuka untuk sesi ini (26 Oktober 2026).
+                if (bukaWa) setWaInterviewFor(jadwalSesi.sesiId);
                 setJadwalFor(null);
                 setNotice(kabar);
                 router.refresh();

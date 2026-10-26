@@ -6,6 +6,8 @@ import { catatKirim, catatInternalInterview } from './pengiriman';
 import { sebutanPosisi } from './lowongan';
 import { terbitkanTautan } from './screening-link';
 import { emailKandidat, nomorKandidat } from './profil-kandidat';
+import { catatKiriman, periksaJatahEmail, statusDariHasil } from './kiriman';
+import { isiNaskahInterview, naskahEmailInterview } from './naskah-interview';
 
 /**
  * Mengirim undangan interview beserta form kandidatnya.
@@ -201,12 +203,42 @@ export async function kirimUndanganInterview(args: {
     };
   }
 
+  const nama = sesi.candidate?.fullName ?? sesi.applications[0]?.applicantName ?? null;
+  const posisi = sebutanPosisi(
+    sesi.position,
+    sesi.candidate?.positionApplied ?? sesi.applications[0]?.positionApplied ?? null,
+  ).teks;
+
+  /**
+   * Badan surat kandidat dari TEMPLATE (26 Oktober 2026) — `naskahEmailInterview()`.
+   * Jatah email per jam diperiksa lebih dulu: yang melewatinya tidak
+   * mengirim email kandidat (jadwal tetap tersimpan, surat internal tetap
+   * berangkat), dan sebabnya disebut.
+   */
+  let jatahHabis: string | null = null;
+  let naskahKandidat: { perihal: string; isi: string } | null = null;
+  if (keKandidat && ke) {
+    try {
+      await periksaJatahEmail();
+      naskahKandidat = isiNaskahInterview(await naskahEmailInterview(), {
+        nama,
+        posisi,
+        mulai: sesi.interviewAt,
+        lokasi: sesi.interviewLocation,
+      });
+    } catch (e) {
+      jatahHabis = e instanceof Error ? e.message : 'Jatah email per jam habis.';
+    }
+  }
+
   const hasil = await kirimJadwalInterview({
     ke: ke ?? '',
     kirimKeKandidat: keKandidat,
+    kirimSuratKandidat: jatahHabis ? false : undefined,
+    naskahKandidat,
     // Kandidat tanpa psikotes belum pernah mengisi formulir data diri, jadi
     // namanya dibaca dari lamarannya.
-    nama: sesi.candidate?.fullName ?? sesi.applications[0]?.applicantName ?? null,
+    nama,
     telepon: sesi.candidate?.phone ?? sesi.applications[0]?.phone ?? null,
     tembusan,
     mulai: sesi.interviewAt,
@@ -216,10 +248,7 @@ export async function kirimUndanganInterview(args: {
     catatan: sesi.interviewNote,
     // Sebutan yang sama dengan kolom Posisi di layar: nama lowongan kalau
     // sudah dipetakan, ketikan pelamar kalau belum (H7c, temuan P11).
-    posisi: sebutanPosisi(
-      sesi.position,
-      sesi.candidate?.positionApplied ?? sesi.applications[0]?.positionApplied ?? null,
-    ).teks,
+    posisi,
     // Tautan "hasil tes kandidat" tidak berarti apa-apa untuk sesi tanpa tes.
     tautanSesi: tanpaTes ? null : `${env.APP_BASE_URL}/hrd/sessions/${args.sessionId}`,
     tautanForm: formTautan,
@@ -247,12 +276,30 @@ export async function kirimUndanganInterview(args: {
       hasil: hasil.kandidat,
       testSessionId: args.sessionId,
     });
+    // Teks yang benar-benar berangkat, per kandidat — ikut jatah email per
+    // jam dan riwayat kiriman (26 Oktober 2026).
+    const lamaranId = sesi.applications[0]?.id;
+    if (lamaranId && naskahKandidat) {
+      await catatKiriman({
+        applicationId: lamaranId,
+        jenis: 'UNDANGAN_INTERVIEW',
+        saluran: 'EMAIL',
+        tujuan: ke,
+        perihal: naskahKandidat.perihal,
+        isi: naskahKandidat.isi,
+        status: statusDariHasil(hasil.kandidat),
+        olehId: args.olehId,
+        testSessionId: args.sessionId,
+      });
+    }
   }
   await catatInternalInterview(args.sessionId, hasil);
 
   catatan +=
     ' ' +
-    (!hasil.kandidat
+    (jatahHabis
+      ? `Undangan email ke kandidat TIDAK dikirim — ${jatahHabis}`
+      : !hasil.kandidat
       ? 'Kandidat tidak dikirimi email — dikabari lewat WhatsApp.'
       : hasil.kandidat.terkirim
         ? `Undangan dikirim ke ${ke}.`
@@ -273,4 +320,5 @@ export async function kirimUndanganInterview(args: {
     emailInternal: hasil.internal,
   };
 }
+
 

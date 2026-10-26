@@ -133,6 +133,15 @@ const bodySchema = z.discriminatedUnion('action', [
      */
     kirim: z.boolean().default(true),
     /**
+     * Kabari kandidat lewat (26 Oktober 2026) — Email · WhatsApp · Tidak
+     * dikabari, saklar yang sama dengan pop-up kirim lain. Menggantikan
+     * `kirim` kalau disebut:
+     *  - EMAIL    → surat kandidat (template) + surat internal;
+     *  - WHATSAPP → surat internal saja; layar membuka panel WA sesudahnya;
+     *  - TIDAK    → jadwal disimpan, tidak ada yang dikirim (= `kirim: false`).
+     */
+    kabar: z.enum(['EMAIL', 'WHATSAPP', 'TIDAK']).optional(),
+    /**
      * Terbitkan **form kandidat** sekalian, dan sertakan tautannya di undangan
      * yang sama (29 Agustus 2026).
      *
@@ -707,7 +716,8 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           interviewMinutes: session.interviewMinutes,
         };
 
-        if (!body.kirim) {
+        const kabar = body.kabar ?? (body.kirim ? null : 'TIDAK');
+        if (kabar === 'TIDAK') {
           note += ' Undangan belum dikirim — jadwal baru disimpan.';
           break;
         }
@@ -718,9 +728,12 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         const kirimHasil = await kirimUndanganInterview({
           sessionId: params.sessionId,
           olehId: user.id,
-          sertakanForm: body.sertakanForm,
+          // Form data diri hanya ikut lewat EMAIL — pesan WhatsApp tidak membawanya.
+          sertakanForm: body.sertakanForm && kabar !== 'WHATSAPP',
           formValidForDays: body.formValidForDays,
           perubahan,
+          // null = perilaku lama (dibaca dari sesinya).
+          kirimKeKandidat: kabar === null ? undefined : kabar === 'EMAIL',
         });
         note += ' ' + kirimHasil.catatan;
         payload = { ...payload, email: kirimHasil.email, emailInternal: kirimHasil.emailInternal };

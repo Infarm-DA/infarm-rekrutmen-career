@@ -94,7 +94,9 @@ const schema = z.discriminatedUnion('action', [
   }),
   z.object({
     action: z.literal('TEMPLATE'),
-    jenis: JENIS,
+    // + undangan interview versi EMAIL (26 Oktober 2026) — hanya disimpan di
+    // sini; pengirimnya jalur jadwal interview, bukan aksi KIRIM.
+    jenis: z.enum(['PRESCREENING', 'PSIKOTES', 'PENOLAKAN', 'PRESCREENING_WA', 'UNDANGAN_INTERVIEW']),
     saluran: SALURAN,
     /** Diterima untuk pemanggil lama, tidak dipakai — penolakan satu bunyi di tahap mana pun. */
     tahap: z.string().max(40).nullish(),

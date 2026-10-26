@@ -18,6 +18,7 @@ import { emailKandidat } from './profil-kandidat';
 import { sebutanPosisi } from './lowongan';
 import { bekukanSesudahTerkirim, tautanHasilUntukKirimUlang } from './hasil-link';
 import { LABEL_BAGIAN, PERINGATAN_IPSATIF } from './hasil-user';
+import { isiNaskahInterview, naskahEmailInterview } from './naskah-interview';
 
 /**
  * Catatan pengiriman surat, dan pengiriman ulangnya.
@@ -501,13 +502,25 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
         throw new PengirimanError('Tidak ada penerima internal untuk undangan ini.');
       }
 
+      const nama = sesi.candidate?.fullName ?? lamaranSesi?.applicantName ?? null;
+      const posisi = sebutanPosisi(sesi.position, sesi.candidate?.positionApplied ?? lamaranSesi?.positionApplied ?? null).teks;
       const hasilPenuh = await kirimJadwalInterview({
         ke,
         kirimKeKandidat,
         kirimSuratKandidat: !internal,
+        // Surat kandidat dari template yang SAMA dengan pengiriman pertama
+        // (26 Oktober 2026) — template yang berlaku sekarang.
+        naskahKandidat: internal
+          ? null
+          : isiNaskahInterview(await naskahEmailInterview(), {
+              nama,
+              posisi,
+              mulai: sesi.interviewAt,
+              lokasi: sesi.interviewLocation,
+            }),
         kirimInternal: internal,
         internalKe: satuAlamat ? [satuAlamat] : undefined,
-        nama: sesi.candidate?.fullName ?? lamaranSesi?.applicantName ?? null,
+        nama,
         telepon: sesi.candidate?.phone ?? lamaranSesi?.phone ?? null,
         tembusan: satuAlamat && !tembusan.includes(satuAlamat) ? [...tembusan, satuAlamat] : tembusan,
         mulai: sesi.interviewAt,
@@ -516,7 +529,7 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
         pewawancara: sesi.interviewHost,
         catatan: sesi.interviewNote,
         // Nama lowongan, bukan ketikan pelamar (H7c, temuan P11).
-        posisi: sebutanPosisi(sesi.position, sesi.candidate?.positionApplied ?? lamaranSesi?.positionApplied ?? null).teks,
+        posisi,
         tautanSesi: jumlahTes > 0 ? `${env.APP_BASE_URL}/hrd/sessions/${sesi.id}` : null,
         tautanForm: formKirim?.link ?? null,
         formSampai: formKirim?.berlakuSampai ?? null,

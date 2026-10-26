@@ -607,6 +607,12 @@ export async function kirimJadwalInterview(args: {
    * sebagai peserta di berkas kalendernya — ia tidak menerima berkas itu.
    */
   kirimKeKandidat?: boolean;
+  /**
+   * Badan surat kandidat dari TEMPLATE, penandanya sudah diisi (26 Oktober
+   * 2026 — `naskahEmailInterview()`). Catatan jadwal & tautan form ditempel di
+   * bawahnya. Tidak disebut = bunyi surat lama (pemanggil lama).
+   */
+  naskahKandidat?: { perihal: string; isi: string } | null;
 }): Promise<HasilJadwal> {
   const keKandidat = args.kirimKeKandidat !== false;
   const tujuanInternal =
@@ -690,7 +696,47 @@ export async function kirimJadwalInterview(args: {
     ...(args.lokasi ? [`Tempat: ${args.lokasi}`] : []),
   ];
 
-  const kandidat = !keKandidat || args.kirimSuratKandidat === false ? null : await kirim({
+  /** Catatan jadwal + form — sama untuk surat bertemplate maupun surat lama. */
+  const tambahanKandidat = [
+    ...(args.catatan ? [args.catatan, ''] : []),
+    ...(args.tautanForm
+      ? [
+          'Sebelum hari tersebut, mohon Bapak/Ibu melengkapi formulir data kandidat melalui tautan berikut:',
+          '',
+          args.tautanForm,
+          ...(args.formSampai
+            ? [
+                '',
+                `Mohon diisi paling lambat ${new Intl.DateTimeFormat('id-ID', {
+                  dateStyle: 'long',
+                  timeZone: 'Asia/Jakarta',
+                }).format(args.formSampai)}.`,
+              ]
+            : []),
+          '',
+          'Tautan tersebut hanya berlaku untuk Bapak/Ibu, mohon tidak diteruskan kepada orang lain.',
+          '',
+        ]
+      : []),
+  ];
+
+  const naskah = args.naskahKandidat;
+  const kandidat = !keKandidat || args.kirimSuratKandidat === false ? null : naskah ? await kirim({
+    ke: args.ke,
+    // Perubahan jadwal: perihal & kalimat pembuka penanda perubahan, lalu
+    // template apa adanya — jadwal yang tertulis di template sudah yang baru.
+    perihal: args.perubahan ? `Perubahan Jadwal — ${naskah.perihal}` : naskah.perihal,
+    teks: [
+      ...(args.perubahan
+        ? ['Jadwal interview Bapak/Ibu di Infarm mengalami perubahan. Berikut jadwal yang berlaku sekarang.', '']
+        : []),
+      naskah.isi.trim(),
+      '',
+      ...tambahanKandidat,
+    ]
+      .join('\n')
+      .trimEnd(),
+  }) : await kirim({
     ke: args.ke,
     perihal: args.perubahan
       ? 'Perubahan Jadwal Interview — Infarm'

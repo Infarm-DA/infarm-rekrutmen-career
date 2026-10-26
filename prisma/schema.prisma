@@ -590,6 +590,9 @@ enum JenisKiriman {
   /// bukan PRESCREENING + saluran WA: template WA mode aplikasi wajib memuat
   /// tautan, yang ini justru tidak boleh. Di ekor, aturan enum yang lama.
   PRESCREENING_WA
+  /// Undangan interview lewat EMAIL (26 Oktober 2026) — template umum per
+  /// saluran EMAIL; versi WhatsApp-nya tetap di `wa_templates`. Di ekor.
+  UNDANGAN_INTERVIEW
 }
 
 enum SaluranKiriman {

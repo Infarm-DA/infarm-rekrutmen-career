@@ -7,6 +7,7 @@ import PilihJam from './PilihJam';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
 import { Pilihan } from './Pilihan';
+import { SaklarSegmen } from './SaklarSegmen';
 
 /**
  * Menjadwalkan interview satu kandidat, dari tab "Penjadwalan".
@@ -74,8 +75,11 @@ export default function JadwalInterview({
 }: {
   jadwal: JadwalSesi;
   tutup: () => void;
-  /** Dipanggil setelah jadwal tersimpan, supaya pemanggilnya menyegarkan. */
-  selesai: (kabar: string) => void;
+  /**
+   * Dipanggil setelah jadwal tersimpan, supaya pemanggilnya menyegarkan.
+   * `bukaWa` = kandidat dikabari lewat WhatsApp: pemanggil membuka panel WA.
+   */
+  selesai: (kabar: string, bukaWa?: boolean) => void;
 }) {
   const t = jadwal.tersimpan;
   const [mulai, setMulai] = useState(t?.mulai ?? '');
@@ -84,7 +88,14 @@ export default function JadwalInterview({
   const [pewawancara, setPewawancara] = useState(t?.pewawancara ?? '');
   const [catatan, setCatatan] = useState(t?.catatan ?? '');
   const [tamu, setTamu] = useState((t?.tamu ?? jadwal.tamuBawaan ?? []).join(', '));
-  const [kirim, setKirim] = useState(true);
+  /**
+   * Kabari kandidat lewat (26 Oktober 2026) — saklar yang sama dengan pop-up
+   * kirim lain, menggantikan centang "Kirim undangannya sekarang":
+   * Email (template email) · WhatsApp (panel WA dibuka sesudah simpan) ·
+   * Tidak dikabari (jadwal disimpan saja, tidak ada yang dikirim).
+   */
+  const [kabar, setKabar] = useState<'EMAIL' | 'WHATSAPP' | 'TIDAK'>('EMAIL');
+  const kirim = kabar !== 'TIDAK';
   const [sibuk, setSibuk] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** Penegasan sebelum undangan interview berangkat. Lihat `KonfirmasiKirim`. */
@@ -131,7 +142,9 @@ export default function JadwalInterview({
    * berangkat, jadi tidak ada yang perlu ditegaskan.
    */
   function mintaSimpan() {
-    if (!kirim) {
+    // Penegasan hanya untuk EMAIL ke kandidat — di jalur WhatsApp yang menekan
+    // kirim terakhir adalah HRD sendiri, di panel WA sesudahnya.
+    if (kabar !== 'EMAIL') {
       void simpan();
       return;
     }
@@ -155,11 +168,12 @@ export default function JadwalInterview({
         catatan: catatan.trim() || undefined,
         tamu: daftarTamu,
         kirim,
-        // Formnya hanya boleh ikut kalau undangannya memang dikirim: tautan
-        // yang terbit tanpa satu pun surat yang menyebutkannya adalah tautan
-        // yang tidak pernah sampai ke siapa pun, dan masa berlakunya sudah
-        // mulai berjalan.
-        sertakanForm: kirim && sertakanForm,
+        kabar,
+        // Formnya hanya boleh ikut kalau undangannya memang dikirim LEWAT EMAIL:
+        // tautan yang terbit tanpa satu pun surat yang menyebutkannya adalah
+        // tautan yang tidak pernah sampai ke siapa pun, dan masa berlakunya
+        // sudah mulai berjalan. Pesan WhatsApp tidak membawanya.
+        sertakanForm: kabar === 'EMAIL' && sertakanForm,
         formValidForDays: formHari,
       }),
     });
@@ -178,13 +192,18 @@ export default function JadwalInterview({
     // Formnya disebut terpisah dari jadwalnya: keduanya bisa berbeda nasib —
     // undangan terkirim sementara formnya gagal diterbitkan. Kabar yang
     // menggabungkannya jadi satu kalimat membuat HRD mengira dua-duanya beres.
-    const ikutForm = kirim && sertakanForm ? ' Form kandidat ikut di dalam undangannya.' : '';
+    const ikutForm = kabar === 'EMAIL' && sertakanForm ? ' Form kandidat ikut di dalam undangannya.' : '';
     selesai(
-      !kirim
+      kabar === 'TIDAK'
         ? 'Jadwal tersimpan. Undangannya BELUM dikirim — kandidat belum tahu jadwalnya, dan form kandidat belum diterbitkan.'
-        : email && !email.terkirim
-          ? `Jadwal tersimpan, tetapi undangannya tidak terkirim: ${email.alasan} Kabari kandidat sendiri.`
-          : `Jadwal tersimpan dan undangannya terkirim ke kandidat.${ikutForm}`,
+        : kabar === 'WHATSAPP'
+          ? 'Jadwal tersimpan. Kandidat belum dikabari — kirim pesannya dari panel WhatsApp yang terbuka sekarang.'
+          : !email
+            ? 'Jadwal tersimpan, tetapi email ke kandidat TIDAK dikirim (jatah email per jam habis atau alamatnya kosong). Kabari kandidat sendiri.'
+            : !email.terkirim
+              ? `Jadwal tersimpan, tetapi undangannya tidak terkirim: ${email.alasan} Kabari kandidat sendiri.`
+              : `Jadwal tersimpan dan undangannya terkirim ke kandidat.${ikutForm}`,
+      kabar === 'WHATSAPP',
     );
   }
 
@@ -396,7 +415,7 @@ export default function JadwalInterview({
                 <input
                   type="checkbox"
                   checked={sertakanForm}
-                  disabled={!kirim}
+                  disabled={kabar !== 'EMAIL'}
                   onChange={(e) => setSertakanForm(e.target.checked)}
                   className="mt-0.5 h-4 w-4 accent-brand-600"
                 />
@@ -405,12 +424,12 @@ export default function JadwalInterview({
                   <span className="mt-0.5 block text-meta text-tinta-redup">
                     Satu surat, satu tautan — bukan surat kedua. Dua surat untuk satu orang berarti
                     satu di antaranya pasti ada yang lupa dibuka.
-                    {!kirim && ' Tidak bisa dicentang selama undangannya tidak dikirim.'}
+                    {kabar !== 'EMAIL' && ' Hanya ikut lewat email.'}
                   </span>
                 </span>
               </label>
 
-              {sertakanForm && kirim && (
+              {sertakanForm && kabar === 'EMAIL' && (
                 <label className="mt-2 flex flex-wrap items-center gap-2 text-meta text-zinc-600">
                   Form bisa diisi selama
                   <input
@@ -437,23 +456,31 @@ export default function JadwalInterview({
           </p>
         )}
 
-        {/* Menyimpan tanpa mengirim berguna saat waktunya masih mungkin
-            bergeser: undangan yang sebentar lagi ditarik lagi lebih buruk
-            daripada belum ada undangan. */}
-        <label className="flex cursor-pointer items-start gap-2 text-isi text-zinc-700">
-          <input
-            type="checkbox"
-            checked={kirim}
-            onChange={(e) => setKirim(e.target.checked)}
-            className="mt-0.5 h-4 w-4 accent-brand-600"
-          />
-          <span>
-            Kirim undangannya sekarang
-            <span className="block text-meta text-tinta-redup">
-              Dimatikan berarti jadwalnya cuma tersimpan — kandidat belum tahu apa-apa.
-            </span>
-          </span>
-        </label>
+        {/* "Tidak dikabari" berguna saat waktunya masih mungkin bergeser:
+            undangan yang sebentar lagi ditarik lagi lebih buruk daripada belum
+            ada undangan. */}
+        <div>
+          <p className={judulKecil}>Kabari kandidat lewat</p>
+          <div className="mt-1.5">
+            <SaklarSegmen
+              label="Kabari kandidat lewat"
+              nilai={kabar}
+              onPilih={setKabar}
+              pilihan={[
+                { kunci: 'EMAIL', teks: 'Email' },
+                { kunci: 'WHATSAPP', teks: 'WhatsApp' },
+                { kunci: 'TIDAK', teks: 'Tidak dikabari' },
+              ]}
+            />
+          </div>
+          <p className="mt-1.5 text-meta text-tinta-redup">
+            {kabar === 'EMAIL'
+              ? 'Email dari template undangan interview — tercatat terkirim atau gagal; yang gagal masuk Surat belum terkirim.'
+              : kabar === 'WHATSAPP'
+                ? 'Panel WhatsApp terbuka sesudah disimpan — Anda yang menekan kirim. Tidak ada catatan terkirim; form kandidat tidak ikut.'
+                : 'Jadwalnya cuma tersimpan — kandidat dan pewawancara belum tahu apa-apa.'}
+          </p>
+        </div>
 
         <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
           <button
@@ -477,7 +504,9 @@ export default function JadwalInterview({
               ? 'Menyimpan…'
               : !kirim
                 ? 'Simpan jadwalnya saja'
-                : sertakanForm
+                : kabar === 'WHATSAPP'
+                  ? 'Simpan & buka WhatsApp'
+                  : sertakanForm
                   ? t
                     ? 'Simpan & kirim ulang undangan + form'
                     : 'Simpan & kirim undangan + form'

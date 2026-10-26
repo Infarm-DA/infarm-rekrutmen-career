@@ -5338,6 +5338,25 @@ dibaca layar lagi.
   "Keluar dari proses" merinci per alasan (data uji tetap tersaring).
 - Alasan tidak pernah masuk pesan ke kandidat.
 
+#### Undangan interview lewat EMAIL bertemplate (26 Oktober 2026, migrasi `20261106100000_kiriman_undangan_interview`)
+
+- Template email UMUM di `template_kiriman` (jenis `UNDANGAN_INTERVIEW`,
+  saluran EMAIL saja — versi WA tetap `wa_templates`). Template pesan →
+  Undangan interview punya saklar Email | WhatsApp (`?kanal=email`).
+- Naskahnya `naskahEmailInterview()` (`src/lib/naskah-interview.ts`): tersimpan
+  → template WA default (atau yang pertama) → `NASKAH_UNDANGAN_INTERVIEW_EMAIL`.
+  Halaman dan pengirim membaca sumber yang SAMA. Penanda {{nama}} {{posisi}}
+  {{tanggal}} {{jam}} {{lokasi}} (tanggal & jam wajib); baris "Label:" kosong
+  dibuang. Catatan jadwal & tautan form ditempel di bawah isi; perubahan jadwal
+  = perihal "Perubahan Jadwal — …" + kalimat pembuka.
+- "Atur jadwal & kirim" (`JadwalInterview`, bawaan Email) dan "Jadwalkan
+  interview" (`InterviewLangsung`, bawaan WhatsApp) memakai saklar Email |
+  WhatsApp | Tidak dikabari (`kabar` pada SCHEDULE_INTERVIEW). WhatsApp →
+  surat internal saja + panel WA; form hanya ikut lewat email.
+- Email kandidat: jatah 150/jam diperiksa (`periksaJatahEmail`), dicatat di
+  `kiriman_kandidat` + `mail_delivery` (gagal → Surat belum terkirim; kirim
+  ulang memakai template yang berlaku).
+
 #### Cadangan umum — migrasi `20261021120000_cadangan_umum`
 
 Empat kolom di `applications`: `status_sebelum_cadangan`, `tahap_cadangan`,

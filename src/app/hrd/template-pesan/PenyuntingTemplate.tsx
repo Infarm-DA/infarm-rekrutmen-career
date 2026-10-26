@@ -51,12 +51,13 @@ export type TersimpanTampil = {
   diubahOleh: string | null;
 };
 
-type Jenis = 'PRESCREENING_WA' | 'PSIKOTES' | 'PENOLAKAN';
+type Jenis = 'PRESCREENING_WA' | 'PSIKOTES' | 'PENOLAKAN' | 'UNDANGAN_INTERVIEW';
 
 const JUDUL_JENIS: Record<Jenis, string> = {
   PRESCREENING_WA: 'Prescreening',
   PSIKOTES: 'Undangan psikotes',
   PENOLAKAN: 'Tidak lolos',
+  UNDANGAN_INTERVIEW: 'Undangan interview',
 };
 
 const fmtWaktu = (iso: string) =>
@@ -228,7 +229,7 @@ export default function PenyuntingTemplate({
               pilihan={saluranTersedia.map((s) => ({ kunci: s, teks: s === 'EMAIL' ? 'Email' : 'WhatsApp' }))}
             />
           ) : (
-            <Lencana nada="hijau">WhatsApp</Lencana>
+            <Lencana nada="hijau">{saluranTersedia[0] === 'EMAIL' ? 'Email' : 'WhatsApp'}</Lencana>
           )}
         </div>
 
@@ -258,6 +259,10 @@ export default function PenyuntingTemplate({
               <p className="mt-3 text-meta text-tinta-redup">
                 {jenis === 'PRESCREENING_WA' ? (
                   <>Belum tersimpan — kotak berisi contoh awal.</>
+                ) : jenis === 'UNDANGAN_INTERVIEW' ? (
+                  // Sumbernya disebut kotak di atas penyunting (template WA default
+                  // atau naskah bawaan) — `naskahEmailInterview()`.
+                  <>Belum tersimpan — kotak berisi yang terkirim sekarang; simpan untuk menetapkannya.</>
                 ) : (
                   <>
                     <Lencana nada="netral">bawaan aplikasi</Lencana> Belum ada template tersimpan untuk saluran
@@ -447,7 +452,9 @@ export default function PenyuntingTemplate({
               Nama kandidatnya contoh.{' '}
               {jenis === 'PRESCREENING_WA'
                 ? 'Pertanyaan diambil dari prescreening yang dipasang di lowongan; SoW dari tautan di Rincian lowongan — keduanya data sungguhan.'
-                : 'Tautan kandidat baru diterbitkan saat dikirim.'}
+                : jenis === 'UNDANGAN_INTERVIEW'
+                  ? 'Jadwalnya contoh; saat dikirim, tanggal, jam, dan tempat dibaca dari jadwal kandidat. Catatan jadwal & tautan form ditempel di bawahnya.'
+                  : 'Tautan kandidat baru diterbitkan saat dikirim.'}
             </p>
           </>
         ) : (

@@ -18,6 +18,8 @@ import { Kartu } from '../_ui/Kartu';
 import { Lencana } from '../_ui/Lencana';
 import TemplateWaManager from '../screening/TemplateWaManager';
 import PenyuntingTemplate, { type TersimpanTampil } from './PenyuntingTemplate';
+import { naskahEmailInterview } from '@/lib/naskah-interview';
+import { dataUndanganInterview } from '@/lib/template-wa';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,7 +32,7 @@ type Tab = 'prescreening' | 'psikotes' | 'interview' | 'tidak-lolos';
 const JENIS_PESAN: { kunci: Tab; judul: string; keterangan: string }[] = [
   { kunci: 'prescreening', judul: 'Prescreening', keterangan: 'WhatsApp · khusus per lowongan' },
   { kunci: 'psikotes', judul: 'Undangan psikotes', keterangan: 'Email · WhatsApp · satu umum' },
-  { kunci: 'interview', judul: 'Undangan interview', keterangan: 'WhatsApp · beberapa variasi, satu default' },
+  { kunci: 'interview', judul: 'Undangan interview', keterangan: 'Email · WhatsApp (beberapa variasi, satu default)' },
   { kunci: 'tidak-lolos', judul: 'Tidak lolos', keterangan: 'Email · WhatsApp · satu umum untuk semua tahap' },
 ];
 
@@ -77,7 +79,7 @@ function tampil(t: TemplatePesanTersimpan): TersimpanTampil {
 export default async function TemplatePesanPage({
   searchParams,
 }: {
-  searchParams: { tab?: string; lowongan?: string; ditutup?: string };
+  searchParams: { tab?: string; lowongan?: string; ditutup?: string; kanal?: string };
 }) {
   await requireHrd();
   const tab: Tab = JENIS_PESAN.some((j) => j.kunci === searchParams.tab) ? (searchParams.tab as Tab) : 'prescreening';
@@ -110,7 +112,7 @@ export default async function TemplatePesanPage({
           {tab === 'prescreening' && <TabPrescreening pilih={searchParams.lowongan} tampilDitutup={searchParams.ditutup === '1'} />}
           {tab === 'psikotes' && <TabUmum jenis="PSIKOTES" />}
           {tab === 'tidak-lolos' && <TabUmum jenis="PENOLAKAN" />}
-          {tab === 'interview' && <TabInterview />}
+          {tab === 'interview' && <TabInterview kanal={searchParams.kanal === 'email' ? 'email' : 'wa'} />}
         </div>
       </div>
     </div>
@@ -281,8 +283,88 @@ async function TabUmum({ jenis }: { jenis: 'PSIKOTES' | 'PENOLAKAN' }) {
   );
 }
 
-/** Undangan interview — pustaka variasi WA yang sudah ada (`wa_templates`). */
-async function TabInterview() {
+/**
+ * Undangan interview — saklar Email | WhatsApp (26 Oktober 2026).
+ * WhatsApp = pustaka variasi yang sudah ada (`wa_templates`); Email = satu
+ * template umum di `template_kiriman`, teks awalnya dari template WhatsApp
+ * default (`naskahEmailInterview()` — sumber yang SAMA dengan pengirimnya).
+ */
+async function TabInterview({ kanal }: { kanal: 'email' | 'wa' }) {
+  const saklar = (
+    <div className="mb-4 inline-flex rounded-lg border border-zinc-200 bg-zinc-50 p-0.5" role="tablist" aria-label="Saluran">
+      {(
+        [
+          ['email', 'Email'],
+          ['wa', 'WhatsApp'],
+        ] as const
+      ).map(([k, teks]) => (
+        <Link
+          key={k}
+          href={`/hrd/template-pesan?tab=interview${k === 'email' ? '&kanal=email' : ''}`}
+          aria-current={kanal === k ? 'page' : undefined}
+          className={`rounded-md px-3.5 py-1.5 text-isi font-medium no-underline ${
+            kanal === k ? 'bg-white text-brand-800 shadow-sm' : 'text-tinta-redup hover:text-tinta'
+          }`}
+        >
+          {teks}
+        </Link>
+      ))}
+    </div>
+  );
+
+  if (kanal === 'email') {
+    const [templates, namaTes, contohLowongan, naskah] = await Promise.all([
+      daftarTemplatePesan('UNDANGAN_INTERVIEW'),
+      namaTesDb(),
+      prisma.position.findFirst({
+        where: { isActive: true },
+        select: { name: true, jabatan: true, posisi: true },
+        orderBy: { name: 'asc' },
+      }),
+      naskahEmailInterview(),
+    ]);
+    const tersimpan: Partial<Record<SaluranKiriman, TersimpanTampil>> = {};
+    for (const t of templates) tersimpan[t.saluran] = tampil(t);
+    // Jadwal contoh: besok pukul 09.00 WIB.
+    const besok = new Date(Date.now() + 24 * 3600_000);
+    besok.setUTCHours(2, 0, 0, 0);
+    const contoh: DataKiriman = {
+      ...dataUndanganInterview({
+        nama: NAMA_CONTOH_PRATINJAU,
+        posisi: contohLowongan ? sebutanLowongan(contohLowongan) : null,
+        mulai: besok,
+        lokasi: 'Kantor Infarm',
+      }),
+    };
+    return (
+      <div>
+        {saklar}
+        {naskah.sumber !== 'TERSIMPAN' && (
+          <p className="mb-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
+            Belum ada template email tersimpan. Yang terkirim sekarang:{' '}
+            <strong>
+              {naskah.sumber === 'WHATSAPP'
+                ? 'teks template WhatsApp interview yang default'
+                : 'naskah bawaan aplikasi'}
+            </strong>{' '}
+            — itulah isi kotak di bawah. Catatan jadwal dan tautan form data diri selalu ditempel otomatis di
+            bawahnya.
+          </p>
+        )}
+        <PenyuntingTemplate
+          jenis="UNDANGAN_INTERVIEW"
+          positionId={null}
+          sasaran="Umum"
+          saluranTersedia={['EMAIL']}
+          tersimpan={tersimpan}
+          bawaan={{ EMAIL: { perihal: naskah.perihal, isi: naskah.isi } }}
+          contoh={contoh}
+          namaTes={namaTes}
+        />
+      </div>
+    );
+  }
+
   // Kalau tabelnya/kolom barunya belum ada (migrasi belum jalan), layar
   // menyebutkannya alih-alih gagal.
   let templates: TemplateWaTampil[] = [];
@@ -293,5 +375,10 @@ async function TabInterview() {
     tersedia = false;
   }
   // Nama asli tes dari database — pemeriksa yang sama dengan server (K4).
-  return <TemplateWaManager templates={templates} tersedia={tersedia} namaTes={await namaTesDb()} />;
+  return (
+    <div>
+      {saklar}
+      <TemplateWaManager templates={templates} tersedia={tersedia} namaTes={await namaTesDb()} />
+    </div>
+  );
 }

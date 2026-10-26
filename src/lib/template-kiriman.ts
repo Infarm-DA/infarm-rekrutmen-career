@@ -47,7 +47,12 @@ import { namaTesDisebut } from './nama-tes';
  * teks bebas tulisan HRD, tanpa tautan; soalnya boleh ditulis langsung di
  * template ATAU disisipkan dari pustaka lewat `{{pertanyaan}}`.
  */
-export type JenisKiriman = 'PRESCREENING' | 'PSIKOTES' | 'PENOLAKAN' | 'PRESCREENING_WA';
+/**
+ * `UNDANGAN_INTERVIEW` = undangan interview lewat EMAIL (26 Oktober 2026) —
+ * template umum, saluran EMAIL saja. Versi WhatsApp-nya tetap di
+ * `wa_templates` (beberapa variasi, satu default).
+ */
+export type JenisKiriman = 'PRESCREENING' | 'PSIKOTES' | 'PENOLAKAN' | 'PRESCREENING_WA' | 'UNDANGAN_INTERVIEW';
 export type SaluranKiriman = 'EMAIL' | 'WHATSAPP';
 
 
@@ -56,6 +61,7 @@ export const LABEL_JENIS_KIRIMAN: Record<JenisKiriman, string> = {
   PSIKOTES: 'Undangan psikotes',
   PENOLAKAN: 'Penolakan',
   PRESCREENING_WA: 'Prescreening WhatsApp',
+  UNDANGAN_INTERVIEW: 'Undangan interview',
 };
 
 /** Penanda yang boleh dipakai. Diisi per kandidat saat dikirim. */
@@ -72,6 +78,11 @@ export const PENANDA_KIRIMAN = [
     kunci: 'sow',
     keterangan: 'Tautan SoW Google Docs dari Rincian lowongan — opsional, hanya prescreening WhatsApp',
   },
+  // Undangan interview (26 Oktober 2026) — kunci & bunyi yang sama dengan
+  // `PENANDA_TEMPLATE` di `template-wa.ts`, jadi email & WA satu bunyi.
+  { kunci: 'tanggal', keterangan: 'Hari & tanggal interview, mis. Senin, 28 September 2026' },
+  { kunci: 'jam', keterangan: 'Jam mulai, mis. 08.00 - Selesai' },
+  { kunci: 'lokasi', keterangan: 'Tempat atau tautan rapat daring' },
 ] as const;
 export type KunciPenandaKiriman = (typeof PENANDA_KIRIMAN)[number]['kunci'];
 
@@ -84,6 +95,7 @@ export function penandaUntuk(jenis: JenisKiriman): KunciPenandaKiriman[] {
   // {{sow}} hanya di sini (20 Oktober 2026): tautan SoW lowongan cuma dipakai
   // prescreening WhatsApp. Mode aplikasi membawa SoW-nya di dalam tautan /s/.
   if (jenis === 'PRESCREENING_WA') return ['nama', 'posisi', 'pertanyaan', 'sow'];
+  if (jenis === 'UNDANGAN_INTERVIEW') return [...PENANDA_UNDANGAN_INTERVIEW];
   return ['nama', 'posisi', 'link', 'tenggat'];
 }
 
@@ -186,7 +198,7 @@ export function kunciSasaran(t: {
  */
 export type CakupanTemplate = 'UMUM' | 'LOWONGAN' | 'KEDUANYA';
 export function cakupanTemplate(jenis: JenisKiriman): CakupanTemplate {
-  if (jenis === 'PSIKOTES' || jenis === 'PENOLAKAN') return 'UMUM';
+  if (jenis === 'PSIKOTES' || jenis === 'PENOLAKAN' || jenis === 'UNDANGAN_INTERVIEW') return 'UMUM';
   if (jenis === 'PRESCREENING_WA') return 'LOWONGAN';
   return 'KEDUANYA';
 }
@@ -260,8 +272,7 @@ export function periksaTemplateKiriman(
     }
   }
 
-  const bolehDipakai: readonly string[] =
-    t.jenis === 'UNDANGAN_INTERVIEW' ? PENANDA_UNDANGAN_INTERVIEW : penandaUntuk(t.jenis);
+  const bolehDipakai: readonly string[] = penandaUntuk(t.jenis);
   const dikenal = new Set<string>(bolehDipakai);
   const semua = [...penandaKiriman(isi), ...penandaKiriman(perihal)];
   // {{sow}} di jenis lain mendapat kalimatnya sendiri — "penanda tidak
@@ -294,9 +305,10 @@ export function periksaTemplateKiriman(
     terpenuhi.push('Nama asli tes tidak disebut.');
   }
 
-  // Undangan interview (K4): WhatsApp saja, tanpa tautan; tanggal & jam wajib.
+  // Undangan interview (K4): tanpa tautan; tanggal & jam wajib. Sejak
+  // 26 Oktober 2026 juga EMAIL (template umum di template_kiriman) — tautan
+  // form data diri ditempel otomatis di bawah isi, bukan lewat penanda.
   if (t.jenis === 'UNDANGAN_INTERVIEW') {
-    if (t.saluran !== 'WHATSAPP') tolak.push('Template undangan interview hanya untuk WhatsApp.');
     const kurang = (['tanggal', 'jam'] as const).filter((k) => !semua.includes(k));
     if (kurang.length > 0) {
       tolak.push(
@@ -472,8 +484,29 @@ export function naskahBawaan(t: {
       // menyimpannya. Tautan SoW lewat {{sow}} — diambil dari Rincian lowongan
       // saat dikirim, bukan diketik di template (20 Oktober 2026).
       return { perihal: null, isi: CONTOH_PRESCREENING_WA };
+    case 'UNDANGAN_INTERVIEW':
+      // Isi surat undangan interview yang selama ini disusun `kirimJadwalInterview()`,
+      // dengan penanda di tempat datanya. Dipakai hanya kalau belum ada template
+      // email tersimpan DAN belum ada template WhatsApp interview sama sekali —
+      // lihat `naskahEmailInterview()` di `undangan-interview.ts`.
+      return { perihal: perihal('Undangan Interview — Infarm'), isi: NASKAH_UNDANGAN_INTERVIEW_EMAIL };
   }
 }
+
+/** Badan surat undangan interview bawaan — catatan & form ditempel otomatis di bawahnya. */
+export const NASKAH_UNDANGAN_INTERVIEW_EMAIL = [
+  'Yth. {{nama}},',
+  '',
+  'Selamat, Bapak/Ibu kami undang untuk mengikuti tahap interview di Infarm. Berikut rinciannya:',
+  '',
+  'Hari & waktu: {{tanggal}}, {{jam}}',
+  'Tempat: {{lokasi}}',
+  '',
+  'Mohon balas email ini apabila waktu tersebut berhalangan, agar dapat kami jadwalkan ulang.',
+  '',
+  'Hormat kami,',
+  'Tim Rekrutmen Infarm',
+].join('\n');
 
 /**
  * Judul template prescreening WhatsApp yang dicatat saat WA dibuka — satu

@@ -8,6 +8,7 @@ import PanelWaInterview from './PanelWaInterview';
 import PilihJam from './PilihJam';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
+import { SaklarSegmen } from './SaklarSegmen';
 
 /**
  * Jendela "Jadwalkan interview (tanpa psikotes)" untuk kandidat Lolos CV
@@ -61,7 +62,14 @@ export default function InterviewLangsung({
   const [catatan, setCatatan] = useState('');
   const [userIds, setUserIds] = useState<string[]>([]);
   const [telepon, setTelepon] = useState('');
-  const [emailKandidat, setEmailKandidat] = useState(false);
+  /**
+   * Kabari kandidat lewat (26 Oktober 2026) — saklar yang sama dengan pop-up
+   * kirim lain. Bawaannya WhatsApp: jalur ini sejak 22 September 2026 memang
+   * mengabari kandidat lewat WA; email kandidat memakai template undangan
+   * interview versi email.
+   */
+  const [kabar, setKabar] = useState<'EMAIL' | 'WHATSAPP' | 'TIDAK'>('WHATSAPP');
+  const emailKandidat = kabar === 'EMAIL';
   const [hasil, setHasil] = useState<{ sessionId: string; catatan: string } | null>(null);
 
   useEffect(() => {
@@ -255,10 +263,26 @@ export default function InterviewLangsung({
                 <span className="mt-1 block text-meta text-amber-700">{nomorBaca.alasan}</span>
               )}
             </label>
-            <label className="mt-3 flex items-center gap-2 text-isi text-zinc-700">
-              <input type="checkbox" checked={emailKandidat} onChange={(e) => setEmailKandidat(e.target.checked)} />
-              Kirim juga undangan lewat email ke kandidat ({bahan.email})
-            </label>
+            <p className="mt-3 text-meta font-medium text-zinc-700">Kabari kandidat lewat</p>
+            <div className="mt-1">
+              <SaklarSegmen
+                label="Kabari kandidat lewat"
+                nilai={kabar}
+                onPilih={setKabar}
+                pilihan={[
+                  { kunci: 'EMAIL', teks: 'Email' },
+                  { kunci: 'WHATSAPP', teks: 'WhatsApp' },
+                  { kunci: 'TIDAK', teks: 'Tidak dikabari' },
+                ]}
+              />
+            </div>
+            <p className="mt-1 text-meta text-tinta-redup">
+              {kabar === 'EMAIL'
+                ? `Email ke ${bahan.email} dari template undangan interview — tercatat terkirim atau gagal.`
+                : kabar === 'WHATSAPP'
+                  ? 'Panel WhatsApp terbuka sesudah disimpan — Anda yang menekan kirim.'
+                  : 'Kandidat tidak dikabari dari sini; user yang dicentang tetap menerima undangan.'}
+            </p>
           </fieldset>
 
           {!bahan.smtpSiap && penerimaEmail.length > 0 && (
@@ -322,7 +346,7 @@ export default function InterviewLangsung({
             Jadwal tersimpan — kandidat sekarang ada di tab <strong>Interview</strong>.
             {hasil.catatan ? ` ${hasil.catatan}` : ''}
           </p>
-          <PanelWaInterview sessionId={hasil.sessionId} />
+          {kabar === 'WHATSAPP' && <PanelWaInterview sessionId={hasil.sessionId} />}
           <div className="text-right">
             <button type="button" onClick={tutup} className={kelasTombol('sekunder', 'sedang')}>
               Tutup
