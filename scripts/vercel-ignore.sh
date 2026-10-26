@@ -39,6 +39,14 @@ if [ -z "$sebelum" ]; then
   exit 1
 fi
 
+# Redeploy commit yang SAMA dengan deployment sukses terakhir selalu disengaja
+# — biasanya supaya env yang baru diubah berlaku (26 Oktober 2026: redeploy
+# sesudah IMAP_SEJAK diganti dilewati dalam 1 detik, env lama tetap jalan).
+if [ "$sebelum" = "${VERCEL_GIT_COMMIT_SHA:-}" ]; then
+  echo "vercel-ignore: redeploy commit yang sama ($sebelum) -> BUILD"
+  exit 1
+fi
+
 if ! git cat-file -e "${sebelum}^{commit}" 2>/dev/null; then
   echo "vercel-ignore: commit $sebelum tidak ada di clone -> BUILD"
   exit 1

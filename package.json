@@ -68,6 +68,7 @@
     "cfit:pindah-gambar": "tsx scripts/pindah-gambar-cfit.ts",
     "reset:kandidat": "tsx scripts/reset-kandidat.ts",
     "sisakan:kandidat": "tsx scripts/sisakan-kandidat.ts",
+    "hapus:tidak-lolos": "tsx scripts/hapus-tidak-lolos.ts",
     "link": "tsx scripts/create-link.ts",
     "set-password": "tsx scripts/set-password.ts",
     "reset:data": "tsx scripts/reset-data.ts",

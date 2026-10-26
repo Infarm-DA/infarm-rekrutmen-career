@@ -60,6 +60,8 @@ function harusDitolak(judul: string, berkas: string, argumen: string[]) {
 console.log('Skrip penulis ke PRODUKSI (palsu) harus ditolak sebelum menyambung:');
 harusDitolak('import:belbin --periksa (tidak mendukung --periksa)', 'prisma/import-belbin.ts', ['--periksa']);
 harusDitolak('sisakan:kandidat --hapus --periksa', 'scripts/sisakan-kandidat.ts', ['--nama', 'X', '--hapus', '--periksa']);
+harusDitolak('hapus:tidak-lolos --hapus (tanpa --produksi)', 'scripts/hapus-tidak-lolos.ts', ['--hapus']);
+harusDitolak('hapus:tidak-lolos --hapus --produksi=<ref salah>', 'scripts/hapus-tidak-lolos.ts', ['--hapus', '--produksi=bukan-ref']);
 harusDitolak('rapikan:tanggal --tulis --periksa', 'scripts/rapikan-tanggal-lamaran.ts', ['--tulis', '--periksa']);
 harusDitolak('import:papi --produksi=<ref salah>', 'prisma/import-papi.ts', ['--produksi=bukan-ref']);
 harusDitolak('import:papi --produksi tanpa terminal untuk mengetik ref', 'prisma/import-papi.ts', ['--produksi']);
