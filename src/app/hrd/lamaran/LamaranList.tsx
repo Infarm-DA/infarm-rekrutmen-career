@@ -16,7 +16,6 @@ import KonfirmasiKirim, { type PenerimaSurat } from '../_ui/KonfirmasiKirim';
 import KirimHasilMassal from '../_ui/KirimHasilMassal';
 import PindahLolosCv, { type KandidatPindah } from '../_ui/PindahLolosCv';
 import type { KandidatPemetaan } from '../_ui/PemilihLowonganKandidat';
-import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 import {
   LABEL_ALASAN_TIDAK_LOLOS,
   LABEL_SARING_ALASAN,
@@ -65,6 +64,7 @@ import { KELAS_KARTU } from '../_ui/Kartu';
 import { KELAS_TABEL } from '../_ui/Tabel';
 import { KELAS_ISIAN, KELAS_LABEL, KELAS_TAUTAN } from '../_ui/Isian';
 import { KELAS_PANEL_MENU, PemisahMenu, TombolTitikTiga, kelasButirMenu } from '../_ui/MenuBaris';
+import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 export type LamaranItem = {
   id: string;
@@ -3215,26 +3215,35 @@ export default function LamaranList({
        * tidak menyisakan kotak putih kosong di bawahnya.
        */}
       <div className={`${KELAS_KARTU} overflow-hidden`}>
-      <div className="max-h-[42rem] overflow-auto">
+      {/* `scrollbar-gutter: stable` (26 Oktober 2026): scrollbar tegak wadah ini
+          dulu hanya muncul kalau barisnya lebih dari ±20, dan di Windows ia
+          memakan ±17px — kolom berlebar sisa ikut menyempit tiap pindah tab atau
+          saringan. Ruangnya sekarang selalu disediakan. */}
+      <div className="max-h-[42rem] overflow-auto [scrollbar-gutter:stable]">
       {/* `table-fixed` + colgroup: lebar kolom ditentukan DI SINI, bukan oleh
           isinya. Tanpa itu, tiap tab menghitung lebarnya sendiri dari isi yang
           kebetulan ada — nama panjang di satu tab menggeser seluruh kolom, dan
           berpindah tab terasa seperti berpindah tabel. */}
-      <table className={`${KELAS_TABEL.tabel} min-w-[72rem] table-fixed`}>
+      <table className={`${KELAS_TABEL.tabel} min-w-[76rem] table-fixed`}>
         {/* Lebar kolom (21 Oktober 2026, permintaan HRD): Status, Diterima, dan
             Tindakan berlebar TETAP sesempit isinya; Pelamar, Posisi, dan CV
             sengaja TANPA lebar, jadi `table-fixed` membagi sisanya sama rata —
             ketiganya seragam di layar selebar apa pun. Nama berkas yang tetap
             terlalu panjang dipotong, dan nama utuhnya terbaca dari tooltip
             serta jendela Rincian. Isi tiap sel dijaga paling tinggi DUA baris. */}
+        {/* Opsi B (26 Oktober 2026, keputusan A1): Pilih · Status · Diterima ·
+            CV · Tindakan berlebar TETAP; Pelamar & Posisi berbagi sisanya sama
+            rata. Lebar minimum tabel 76rem — di bawah itu bergulir menyamping,
+            dan kolom Pilih + Pelamar menempel di kiri. Lebar tidak pernah
+            ditentukan isi, jadi tidak bergeser antar tab atau saringan. */}
         <colgroup>
           <col className="w-10" />
           <col />
-          <col className="w-[13rem]" />
+          <col className="w-[14rem]" />
           <col />
-          <col className="w-[9.5rem]" />
-          <col />
-          <col className="w-[15rem]" />
+          <col className="w-[8.5rem]" />
+          <col className="w-[11rem]" />
+          <col className="w-[16rem]" />
         </colgroup>
         {/* `sticky` supaya kepala kolom tetap terlihat selagi isinya digulir.
             `z-10` menahannya di atas isi baris; tanpa itu, keping CV dan lencana
@@ -3250,7 +3259,7 @@ export default function LamaranList({
                 Hanya muncul di tab yang PUNYA tindakan massal. Centangan yang
                 tidak bisa dipakai apa-apa cuma mengajak orang mencentang lalu
                 menunggu bilah tindakan yang tidak akan pernah muncul. */}
-            <th scope="col" className={`${KELAS_TABEL.kepala} pl-4`}>
+            <th scope="col" className={`${KELAS_TABEL.kepala} sticky left-0 z-20 pl-4`}>
               {tampil.length > 0 && MASSAL_TAB[tab].length > 0 ? (
                 <input
                   type="checkbox"
@@ -3264,7 +3273,7 @@ export default function LamaranList({
                 <span className="sr-only">Pilih</span>
               )}
             </th>
-            <th scope="col" className={KELAS_TABEL.kepala}>Pelamar</th>
+            <th scope="col" className={`${KELAS_TABEL.kepala} sticky left-10 z-20`}>Pelamar</th>
             <th scope="col" className={KELAS_TABEL.kepala}>Status</th>
             <th scope="col" className={KELAS_TABEL.kepala}>Posisi</th>
             <th scope="col" className={KELAS_TABEL.kepala}>Diterima</th>
@@ -3356,13 +3365,15 @@ export default function LamaranList({
                 2026) — yang akan terkena tindakan massal terbaca sekilas. */}
             <tr
               className={`align-top transition-colors ${
-                pilih.includes(it.id) ? KELAS_TABEL.terpilih : 'hover:bg-zinc-50'
+                pilih.includes(it.id) ? KELAS_TABEL.terpilih : 'bg-white hover:bg-zinc-50'
               }`}
             >
               {/* Kolom centang selalu ada walau tabnya tidak punya tindakan
                   massal — kolom yang muncul-hilang membuat lebar seluruh tabel
                   bergeser tiap ganti tab, dan mata kehilangan tempat membaca. */}
-              <td className={`${KELAS_TABEL.sel} pl-4`}>
+              {/* Pilih + Pelamar menempel di kiri saat digulir menyamping;
+                  latarnya `inherit` dari baris (putih / disentuh / terpilih). */}
+              <td className={`${KELAS_TABEL.sel} sticky left-0 z-[1] bg-inherit pl-4`}>
                 {MASSAL_TAB[it.tab].length > 0 && (
                   <input
                     type="checkbox"
@@ -3380,12 +3391,14 @@ export default function LamaranList({
 
               {/* PELAMAR — nama, alamat, nomor. Ketiganya satu kolom karena
                   ketiganya menjawab satu pertanyaan: ini siapa. */}
-              <td className={KELAS_TABEL.sel}>
+              <td className={`${KELAS_TABEL.sel} sticky left-10 z-[1] bg-inherit`}>
                 {/* Tanpa ubin inisial sejak mockup Oktober 2026: nama 13/600
                     di atas alamat 12px sudah cukup jadi jangkar mata, dan ubin
                     itu memakan lebar kolom yang justru dibutuhkan nama panjang. */}
                 <div className="min-w-0">
-                  <p className="truncate font-semibold text-tinta">
+                  {/* Nama boleh DUA baris (26 Oktober 2026), lalu dipotong;
+                      utuhnya di tooltip dan Rincian. */}
+                  <p className="line-clamp-2 break-words font-semibold text-tinta" title={it.applicantName ?? it.applicantEmail}>
                     {it.applicantName ?? it.applicantEmail}
                   </p>
                   {/* Alamat dan nomor SATU baris (21 Oktober 2026): baris tabel
@@ -3403,7 +3416,7 @@ export default function LamaranList({
               {/* KEADAAN — seluruh penanda dikumpulkan di satu kolom. Sebelum
                   jadi tabel, lencana-lencana ini berbaris di samping nama dan
                   mendorong panjang barisnya berbeda-beda tiap orang. */}
-              <td className={KELAS_TABEL.sel}>
+              <td className={`${KELAS_TABEL.sel} overflow-hidden`}>
                 {/* Paling tinggi DUA baris lencana (21 Oktober 2026). Yang
                     melampauinya terpotong — keadaan lengkapnya tetap terbaca di
                     jendela tinjauan dan Rincian. */}
