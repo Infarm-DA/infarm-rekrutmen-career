@@ -6,7 +6,7 @@
 import { mkdirSync } from 'node:fs';
 import { test, expect } from '../bantu/uji';
 
-const KELUAR = 'uji/hasil/tangkap-perbaikan';
+const KELUAR = process.env.UJI_TANGKAP ?? 'uji/hasil/tangkap-perbaikan';
 mkdirSync(KELUAR, { recursive: true });
 
 test('Kelengkapan DISC → Benahi → kombinasi tanpa aturan', async ({ admin }) => {

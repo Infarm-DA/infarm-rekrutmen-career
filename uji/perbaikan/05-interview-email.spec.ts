@@ -14,7 +14,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, prisma, kirim, aksiLamaran, suratTertahan, type KandidatUji } from '../bantu/uji';
 import { AWALAN, buatLowongan, kode, lolosCv } from '../f1f2/bantu';
 
-const KELUAR = 'uji/hasil/tangkap-perbaikan';
+const KELUAR = process.env.UJI_TANGKAP ?? 'uji/hasil/tangkap-perbaikan';
 mkdirSync(KELUAR, { recursive: true });
 
 async function tangkap(page: Page, nama: string) {

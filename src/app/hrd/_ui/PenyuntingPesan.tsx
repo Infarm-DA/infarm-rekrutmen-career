@@ -138,6 +138,14 @@ export const PenyuntingPesan = forwardRef<
   const kotak = useRef<HTMLDivElement>(null);
   /** Teks terakhir yang KITA kirim — pembeda suntingan sendiri dari nilai baru dari luar. */
   const terakhir = useRef<string | null>(null);
+  /**
+   * Seluruh teks yang pernah kita kirim. Saat mengetik cepat, induk bisa
+   * merender dengan nilai yang SATU KETUKAN lebih lama dari `terakhir`; kalau
+   * itu dianggap "nilai dari luar", isi kotak digambar ulang dengan teks basi
+   * dan kursornya meloncat (ditemukan uji regresi 26 Oktober 2026). Nilai yang
+   * pernah kita kirim sendiri tidak pernah memicu gambar ulang.
+   */
+  const terkirim = useRef<Set<string>>(new Set());
   const rentang = useRef<Range | null>(null);
   const [aktif, setAktif] = useState({ tebal: false, miring: false });
 
@@ -146,16 +154,17 @@ export const PenyuntingPesan = forwardRef<
   }, []);
 
   useEffect(() => {
-    if (nilai !== terakhir.current) {
-      gambar(nilai);
-      terakhir.current = nilai;
-    }
+    if (nilai === terakhir.current || terkirim.current.has(nilai)) return;
+    gambar(nilai);
+    terakhir.current = nilai;
+    terkirim.current = new Set();
   }, [nilai, gambar]);
 
   const kirim = useCallback(() => {
     if (!kotak.current) return;
     const teks = susunFormat(domKeRuas(kotak.current));
     terakhir.current = teks;
+    terkirim.current.add(teks);
     ubah(teks);
   }, [ubah]);
 
@@ -179,6 +188,12 @@ export const PenyuntingPesan = forwardRef<
     const el = kotak.current;
     const sel = document.getSelection();
     if (!el || !sel) return;
+    // Kursor yang SUDAH di dalam kotak dipakai apa adanya — rentang tersimpan
+    // bisa tertinggal satu ketukan (selectionchange datang belakangan).
+    if (sel.anchorNode && el.contains(sel.anchorNode)) {
+      if (document.activeElement !== el) el.focus();
+      return;
+    }
     el.focus();
     const r = rentang.current;
     if (r && r.startContainer.isConnected && el.contains(r.startContainer)) {
