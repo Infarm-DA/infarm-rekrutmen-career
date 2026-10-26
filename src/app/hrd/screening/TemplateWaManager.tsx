@@ -12,6 +12,8 @@ import {
 import type { TemplateWaTampil } from '@/lib/template-wa-store';
 import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_ISIAN } from '../_ui/Isian';
+import { PenyuntingPesan, type PenyuntingPesanRef } from '../_ui/PenyuntingPesan';
+import { TeksBerformat } from '../_ui/TeksBerformat';
 import { Kartu } from '../_ui/Kartu';
 import { Lencana } from '../_ui/Lencana';
 
@@ -72,7 +74,7 @@ export default function TemplateWaManager({
   const [sibuk, setSibuk] = useState(false);
   const [pesan, setPesan] = useState<{ jenis: 'ok' | 'gagal'; teks: string } | null>(null);
   const [tanyaHapus, setTanyaHapus] = useState<string | null>(null);
-  const kotak = useRef<HTMLTextAreaElement>(null);
+  const kotak = useRef<PenyuntingPesanRef>(null);
 
   const masalah = useMemo(
     () =>
@@ -84,18 +86,9 @@ export default function TemplateWaManager({
   const pratinjau = draf ? isiTemplate(draf.isi, CONTOH).teks : '';
   const sedangDisunting = draf?.id ? (templates.find((t) => t.id === draf.id) ?? null) : null;
 
+  // Disisipkan di posisi kursor penyunting, sebagai chip (26 Oktober 2026).
   function sisipkan(kunci: string) {
-    if (!draf) return;
-    const el = kotak.current;
-    const tanda = `{{${kunci}}}`;
-    const awal = el?.selectionStart ?? draf.isi.length;
-    const akhir = el?.selectionEnd ?? draf.isi.length;
-    const isi = draf.isi.slice(0, awal) + tanda + draf.isi.slice(akhir);
-    setDraf({ ...draf, isi });
-    requestAnimationFrame(() => {
-      el?.focus();
-      el?.setSelectionRange(awal + tanda.length, awal + tanda.length);
-    });
+    kotak.current?.sisipkanPenanda(kunci);
   }
 
   async function simpan() {
@@ -262,6 +255,7 @@ export default function TemplateWaManager({
                     key={p.kunci}
                     type="button"
                     title={p.keterangan}
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={() => sisipkan(p.kunci)}
                     className="rounded-md border border-dashed border-brand-600 bg-brand-50 px-2 py-1 text-meta font-semibold text-brand-800 hover:bg-brand-100"
                   >
@@ -270,16 +264,17 @@ export default function TemplateWaManager({
                 ))}
               </div>
 
-              <textarea
+              <PenyuntingPesan
                 ref={kotak}
-                aria-label="Isi template"
-                value={draf.isi}
-                onChange={(e) => setDraf({ ...draf, isi: e.target.value })}
-                rows={12}
-                spellCheck={false}
-                className={`${KELAS_ISIAN} mt-2 w-full font-mono`}
-                placeholder={'Halo {{nama}}, …\n\nWajib memuat {{tanggal}} dan {{jam}}.'}
+                label="Isi template"
+                nilai={draf.isi}
+                ubah={(isi) => setDraf((d) => (d ? { ...d, isi } : d))}
+                baris={12}
+                className="mt-2"
               />
+              {draf.isi.trim() === '' && (
+                <p className="mt-1 text-meta text-tinta-redup">Wajib memuat {'{{tanggal}}'} dan {'{{jam}}'}.</p>
+              )}
 
               {masalah.length > 0 && (
                 <ul className="mt-2 space-y-1.5">
@@ -361,7 +356,7 @@ export default function TemplateWaManager({
         <Kartu className="h-fit p-5 2xl:sticky 2xl:top-20">
           <p className={labelBagian}>Pratinjau · kandidat contoh</p>
           <div className="mt-2 whitespace-pre-wrap rounded-xl rounded-bl-sm bg-brand-100 px-3.5 py-3 text-isi leading-5 text-tinta">
-            {pratinjau || <span className="text-tinta-redup">—</span>}
+            {pratinjau ? <TeksBerformat teks={pratinjau} /> : <span className="text-tinta-redup">—</span>}
           </div>
           <p className="mt-2 text-meta text-tinta-redup">
             Nama, posisi, dan jadwalnya contoh. Saat dikirim, jadwal dibaca dari sesi kandidat.

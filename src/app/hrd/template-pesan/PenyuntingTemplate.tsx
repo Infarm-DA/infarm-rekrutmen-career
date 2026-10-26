@@ -7,6 +7,8 @@ import { Lencana } from '../_ui/Lencana';
 import { SaklarSegmen } from '../_ui/SaklarSegmen';
 import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_ISIAN } from '../_ui/Isian';
+import { PenyuntingPesan, type PenyuntingPesanRef } from '../_ui/PenyuntingPesan';
+import { TeksBerformat } from '../_ui/TeksBerformat';
 import {
   halanganPrescreeningWa,
   PENANDA_KIRIMAN,
@@ -115,7 +117,7 @@ export default function PenyuntingTemplate({
   const [sibuk, setSibuk] = useState(false);
   const [kabar, setKabar] = useState<{ ok: boolean; teks: string } | null>(null);
   const [tanyaHapus, setTanyaHapus] = useState(false);
-  const kotak = useRef<HTMLTextAreaElement>(null);
+  const kotak = useRef<PenyuntingPesanRef>(null);
 
   const isian = draf[saluran] ?? awal(saluran);
   const berubah =
@@ -141,16 +143,9 @@ export default function PenyuntingTemplate({
     setDraf((d) => ({ ...d, [saluran]: { ...isian, ...p } }));
   }
 
+  // Disisipkan di posisi kursor penyunting, sebagai chip (26 Oktober 2026).
   function sisipkan(kunci: string) {
-    const el = kotak.current;
-    const tanda = `{{${kunci}}}`;
-    const a = el?.selectionStart ?? isian.isi.length;
-    const b = el?.selectionEnd ?? isian.isi.length;
-    ubah({ isi: isian.isi.slice(0, a) + tanda + isian.isi.slice(b) });
-    requestAnimationFrame(() => {
-      el?.focus();
-      el?.setSelectionRange(a + tanda.length, a + tanda.length);
-    });
+    kotak.current?.sisipkanPenanda(kunci);
   }
 
   async function simpan() {
@@ -290,6 +285,8 @@ export default function PenyuntingTemplate({
                   key={k}
                   type="button"
                   title={keteranganPenanda.get(k)}
+                  // Fokus tetap di penyunting, supaya chip masuk di posisi kursor.
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => sisipkan(k)}
                   className="rounded-md border border-dashed border-brand-600 bg-brand-50 px-2 py-1 text-meta font-semibold text-brand-800 hover:bg-brand-100"
                 >
@@ -298,14 +295,13 @@ export default function PenyuntingTemplate({
               ))}
             </div>
 
-            <textarea
+            <PenyuntingPesan
               ref={kotak}
-              aria-label="Isi template"
-              value={isian.isi}
-              onChange={(e) => ubah({ isi: e.target.value })}
-              rows={Math.min(22, Math.max(10, isian.isi.split('\n').length + 2))}
-              spellCheck={false}
-              className={`${KELAS_ISIAN} mt-2 w-full font-mono`}
+              label="Isi template"
+              nilai={isian.isi}
+              ubah={(isi) => ubah({ isi })}
+              baris={Math.min(22, Math.max(10, isian.isi.split('\n').length + 2))}
+              className="mt-2"
             />
 
             <p className={`${labelBagian} mt-4`}>Pemeriksaan sebelum disimpan</p>
@@ -438,7 +434,7 @@ export default function PenyuntingTemplate({
                 saluran === 'WHATSAPP' ? 'rounded-xl rounded-bl-sm bg-brand-100' : 'rounded-xl border border-zinc-200'
               }`}
             >
-              {pratinjau.teks || <span className="text-tinta-redup">—</span>}
+              {pratinjau.teks ? <TeksBerformat teks={pratinjau.teks} /> : <span className="text-tinta-redup">—</span>}
             </div>
             {pratinjau.kosong.length > 0 && (
               <p className="mt-2 text-meta text-amber-800">

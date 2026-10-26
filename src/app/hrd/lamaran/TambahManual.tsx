@@ -30,6 +30,7 @@ import {
 import type { LowonganPilihan } from './LamaranList';
 import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_ISIAN, KELAS_LABEL } from '../_ui/Isian';
+import { PenyuntingPesan } from '../_ui/PenyuntingPesan';
 import { KELAS_PERINGATAN } from '../_ui/KotakPeringatan';
 import { periksaNaskahPsikotes } from '@/lib/template-kiriman';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
@@ -794,13 +795,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
           )}
 
           <div className="mt-3">
-            <textarea
-              value={pesan}
-              onChange={(e) => setPesanSuntingan(e.target.value)}
-              rows={16}
-              spellCheck={false}
-              className={`${KELAS_ISIAN} w-full font-mono text-meta`}
-            />
+            <PenyuntingPesan label="Naskah undangan" nilai={pesan} ubah={setPesanSuntingan} baris={16} />
           </div>
 
           {/* Penanda dijelaskan sekali, di tempat ia dipakai. Keterangan yang
