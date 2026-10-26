@@ -31,6 +31,7 @@ import { bacaWaktuWib, tanggalWibJamSimpan } from '@/lib/kalender';
 import { setHiringDecision, tolakSebelumTes } from '@/lib/sessions';
 import { tinjauJawaban } from '@/lib/screening-link';
 import { bolehCadangan, bolehCatatKeputusanWa, pilihTidakLolos } from '@/lib/tidak-lolos';
+import { KODE_ALASAN_TIDAK_LOLOS, teksAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
 import { catatKeputusanWa, PrescreeningWaError } from '@/lib/prescreening-wa';
 import type { HasilKirim } from '@/lib/mailer';
 import { emailKandidat } from '@/lib/profil-kandidat';
@@ -51,10 +52,22 @@ const kabarPenolakan = {
   kabar: z.enum(['EMAIL', 'WHATSAPP', 'TIDAK']).default('EMAIL'),
   perihal: z.string().max(300).nullish(),
   isi: z.string().max(9000).nullish(),
+  /**
+   * Alasan sebagai KODE, WAJIB di setiap jalan Tidak lolos (26 Oktober 2026,
+   * keputusan HRD). `note` sekarang catatan TAMBAHAN — dari kotak catatan
+   * jendela tinjauan — dan boleh kosong.
+   */
+  alasanKode: z.enum(KODE_ALASAN_TIDAK_LOLOS),
 };
 
 const bodySchema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('ABAIKAN'), note: z.string().max(2000).optional(), ...kabarPenolakan }),
+  z.object({
+    action: z.literal('ABAIKAN'),
+    note: z.string().max(2000).optional(),
+    /** Wajib kalau dari Inbox (26 Oktober 2026): yang gugur di Inbox tetap dipetakan ke lowongan. */
+    positionId: z.string().min(1).nullish(),
+    ...kabarPenolakan,
+  }),
   z.object({ action: z.literal('BUKA_LAGI') }),
   /**
    * Mengundurkan diri — di tahap MANA PUN (20 Oktober 2026, keputusan HRD
@@ -74,7 +87,7 @@ const bodySchema = z.discriminatedUnion('action', [
    * dengan kalimat "setelah menelaah hasil tes", padahal tidak ada tes yang
    * dikerjakan.
    */
-  z.object({ action: z.literal('TOLAK_SEBELUM_TES'), note: z.string().max(2000), ...kabarPenolakan }),
+  z.object({ action: z.literal('TOLAK_SEBELUM_TES'), note: z.string().max(2000).optional(), ...kabarPenolakan }),
   /**
    * Tidak lolos atas jawaban prescreening yang sudah masuk, dan atas hasil
    * psikotes yang sudah selesai (21 Oktober 2026). Lewat route LAMARAN — bukan
@@ -82,8 +95,8 @@ const bodySchema = z.discriminatedUnion('action', [
    * jendela kabar (Email / WhatsApp / Tidak dikabari) dan satu pencatatan
    * `tahapKeluar`. Jalurnya diperiksa ulang dengan `pilihTidakLolos()`.
    */
-  z.object({ action: z.literal('TOLAK_PRESCREENING'), note: z.string().max(2000), ...kabarPenolakan }),
-  z.object({ action: z.literal('TOLAK_HASIL_TES'), note: z.string().max(2000), ...kabarPenolakan }),
+  z.object({ action: z.literal('TOLAK_PRESCREENING'), note: z.string().max(2000).optional(), ...kabarPenolakan }),
+  z.object({ action: z.literal('TOLAK_HASIL_TES'), note: z.string().max(2000).optional(), ...kabarPenolakan }),
   /**
    * Prescreening lewat WhatsApp (20 Oktober 2026, siang) — pop-up "Catat
    * keputusan". Jawabannya ada di WhatsApp; yang dicatat hanya keputusan HRD,
@@ -92,7 +105,7 @@ const bodySchema = z.discriminatedUnion('action', [
    */
   z.object({
     action: z.literal('TOLAK_PRESCREENING_WA'),
-    note: z.string().max(2000),
+    note: z.string().max(2000).optional(),
     sow: z.enum(['SETUJU', 'TIDAK_SETUJU']).nullish(),
     /** "Kandidat menjawab pada", `YYYY-MM-DDTHH:mm` WIB — opsional (M2a butir 3). */
     menjawabPada: z.string().max(20).nullish(),
@@ -272,6 +285,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   async function teksPenolakan(
     b: { perihal?: string | null; isi?: string | null; kabar: 'EMAIL' | 'WHATSAPP' | 'TIDAK' },
     tahap: string,
+    /** Lowongan yang baru dipilih di jendela Tidak lolos (Inbox) — menang atas yang tersimpan. */
+    posisiId: string | null = null,
   ) {
     // Jatah email per jam, juga SEBELUM statusnya diubah. Surat yang sedang
     // dimatikan lewat env tidak berangkat, jadi tidak memakan jatah apa pun.
@@ -287,9 +302,10 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       { namaTesTambahan: await namaTesDb() },
     );
     if (tolak.length > 0) throw new AksiLamaranError(tolak.join(' '), 400);
-    const pos = lamaran!.positionId
+    const pidPesan = posisiId ?? lamaran!.positionId;
+    const pos = pidPesan
       ? await prisma.position.findUnique({
-          where: { id: lamaran!.positionId },
+          where: { id: pidPesan },
           select: { name: true, jabatan: true, posisi: true },
         })
       : null;
@@ -445,19 +461,30 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             { status: 409 },
           );
         }
-        // Alasan WAJIB kalau sudah ada hasil yang ditinjau (keputusan HRD
-        // bagian 7); opsional di Inbox. Dijaga di sini juga, bukan cuma di layar.
-        const alasan = body.note?.trim() ?? '';
-        if ((pilihan.alasanWajib || body.action === 'TOLAK_PRESCREENING_WA') && alasan === '') {
-          return NextResponse.json(
-            { message: 'Alasan wajib diisi — kandidat ini sudah punya hasil yang ditinjau.' },
-            { status: 400 },
-          );
+        // Alasan = KODE dari dropdown, wajib di semua jalur (26 Oktober 2026,
+        // keputusan HRD — dijaga zod). Teks yang diteruskan ke kolom catatan
+        // lama = label + catatan tambahan, jadi tidak pernah kosong.
+        const alasan = teksAlasanTidakLolos(body.alasanKode, body.note);
+
+        // Yang gugur di Inbox WAJIB dipetakan ke lowongan (26 Oktober 2026),
+        // sama seperti Lolos CV — dijaga di sini juga, bukan cuma di layar.
+        let posisiInbox: string | null = null;
+        if (tahapKeluar === 'BELUM_SCREENING' && body.action === 'ABAIKAN') {
+          const pid = body.positionId ?? lamaran.positionId ?? null;
+          if (!pid) {
+            return NextResponse.json(
+              { message: 'Posisi wajib dipilih sebelum menandai tidak lolos di Inbox.' },
+              { status: 400 },
+            );
+          }
+          const ada = await prisma.position.findUnique({ where: { id: pid }, select: { id: true } });
+          if (!ada) return NextResponse.json({ message: 'Lowongan tidak ditemukan.' }, { status: 400 });
+          posisiInbox = pid;
         }
 
         // Teks kabarnya diperiksa SEBELUM apa pun berubah — penolakan yang
         // teksnya ditolak tidak boleh sudah terlanjur memindahkan orangnya.
-        const naskah = body.kabar === 'TIDAK' ? null : await teksPenolakan(body, tahapKeluar);
+        const naskah = body.kabar === 'TIDAK' ? null : await teksPenolakan(body, tahapKeluar, posisiInbox);
 
         // Baris prescreening dan jam jawaban dibaca/diperiksa SEBELUM
         // transaksinya — penolakannya tidak boleh separuh jalan.
@@ -486,7 +513,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
                 where: { id: lamaran.id },
                 data: {
                   status: ApplicationStatus.IGNORED,
-                  note: body.note || null,
+                  note: alasan,
+                  ...(posisiInbox ? { positionId: posisiInbox } : {}),
                   handledById: user.id,
                   handledAt: new Date(),
                 },
@@ -532,7 +560,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           }
           await tx.application.update({
             where: { id: lamaran.id },
-            data: { tahapKeluar, keluarPada: new Date(), keluarAlasan: alasan || null },
+            data: { tahapKeluar, keluarPada: new Date(), keluarAlasan: alasan, alasanTidakLolos: body.alasanKode },
           });
           await riwayat.catat({ keadaan: 'tidak_lolos', olehId: user.id, testSessionId: lamaran.testSessionId });
         });
@@ -985,6 +1013,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
               tahapKeluar: null,
               keluarPada: null,
               keluarAlasan: null,
+              alasanTidakLolos: null,
               statusSebelumCadangan: null,
               tahapCadangan: null,
               cadanganPada: null,

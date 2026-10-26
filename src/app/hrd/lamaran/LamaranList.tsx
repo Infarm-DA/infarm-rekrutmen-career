@@ -15,6 +15,14 @@ import PanelWaInterview from '../_ui/PanelWaInterview';
 import KonfirmasiKirim, { type PenerimaSurat } from '../_ui/KonfirmasiKirim';
 import KirimHasilMassal from '../_ui/KirimHasilMassal';
 import PindahLolosCv, { type KandidatPindah } from '../_ui/PindahLolosCv';
+import type { KandidatPemetaan } from '../_ui/PemilihLowonganKandidat';
+import {
+  LABEL_ALASAN_TIDAK_LOLOS,
+  LABEL_SARING_ALASAN,
+  SARING_ALASAN,
+  type KodeAlasanTidakLolos,
+  type SaringAlasan,
+} from '@/lib/alasan-tidak-lolos';
 import JendelaKirim, { AntreanWa, type Antrean, type ButirAntrean } from '../_ui/JendelaKirim';
 import { bacaCatatanKirim, hapusCatatanKirim, type CatatanKirim } from '../_ui/catatan-kirim';
 import JendelaSesuaikanTes from '../_ui/JendelaSesuaikanTes';
@@ -110,6 +118,8 @@ export type LamaranItem = {
   /** Tab tempat orangnya gugur / mundur, dicatat server (20 Oktober 2026). */
   tahapKeluar: TabLamaran | null;
   keluarAlasan: string | null;
+  /** Kode alasan tidak lolos (26 Oktober 2026); null pada baris lama. */
+  alasanTidakLolos: KodeAlasanTidakLolos | null;
   /**
    * Tab tujuan kalau prescreening-nya diputuskan "Lanjut" — untuk tulisan tombol
    * "Lanjut ke …" di jendela tinjauan. Dihitung server dengan aturan tab.
@@ -746,6 +756,8 @@ export default function LamaranList({
   urutDibuka,
   perKeadaan,
   keadaanDipilih,
+  perAlasan,
+  alasanDipilih,
 }: {
   items: LamaranItem[];
   /**
@@ -845,6 +857,10 @@ export default function LamaranList({
   perKeadaan: Record<KeadaanBaris, number> | null;
   /** Chip keadaan yang sedang dipilih, dari alamat `?keadaan=`. */
   keadaanDipilih: KeadaanBaris | null;
+  /** Angka per alasan tidak lolos (26 Oktober 2026) — tab Tidak lolos saja, dari server. */
+  perAlasan: Record<SaringAlasan, number> | null;
+  /** Saringan alasan yang sedang dipilih, dari alamat `?alasan=`. */
+  alasanDipilih: SaringAlasan | null;
   /**
    * Sesi tes yang tidak punya lamaran sama sekali — dibuat langsung dari halaman
    * Kandidat. Orang-orang itu tidak muncul di halaman ini, dan itu harus
@@ -1145,6 +1161,8 @@ export default function LamaranList({
     dibuka?: 'baru' | 'lama' | null;
     /** Chip keadaan (20 Oktober 2026). `null` = Semua. */
     keadaan?: KeadaanBaris | null;
+    /** Saringan alasan tidak lolos (26 Oktober 2026). `null` = Semua. */
+    alasan?: SaringAlasan | null;
   }) => {
     const q = new URLSearchParams();
     /**
@@ -1187,6 +1205,15 @@ export default function LamaranList({
     if (keadaanTujuan && (TAB_BERCHIP as readonly string[]).includes(tabTujuan)) {
       q.set('keadaan', keadaanTujuan);
     }
+    // Saringan alasan: aturan yang sama dengan chip keadaan — tidak terbawa ke
+    // tab lain, lepas saat posisi diganti.
+    const alasanTujuan =
+      ubah.alasan !== undefined
+        ? ubah.alasan
+        : (ubah.tab && ubah.tab !== tab) || ubah.posisi !== undefined
+          ? null
+          : alasanDipilih;
+    if (alasanTujuan && tabTujuan === 'TIDAK_LOLOS') q.set('alasan', alasanTujuan);
     const teks = q.toString();
     return teks ? `/hrd/lamaran?${teks}` : '/hrd/lamaran';
   };
@@ -1204,7 +1231,11 @@ export default function LamaranList({
    * sedikit, dan kalau ikut dihitung halaman terakhir bisa kosong.
    */
   const jumlahDitampilkan =
-    keadaanDipilih && perKeadaan ? perKeadaan[keadaanDipilih] : jumlah(tab);
+    keadaanDipilih && perKeadaan
+      ? perKeadaan[keadaanDipilih]
+      : alasanDipilih && perAlasan
+        ? perAlasan[alasanDipilih]
+        : jumlah(tab);
   const totalHalaman = Math.max(1, Math.ceil(jumlahDitampilkan / barisMaks));
 
   /**
@@ -2260,6 +2291,26 @@ export default function LamaranList({
     );
   }
 
+  /**
+   * Bahan pemilih lowongan per kandidat — SATU penyusun untuk "Pindahkan ke
+   * Lolos CV" dan "Tidak lolos" di Inbox (26 Oktober 2026). Lowongan ditutup
+   * tidak diusulkan (M1): yang cocok dengan subjek tapi sudah ditutup dibaca
+   * sebagai "tidak ada di daftar".
+   */
+  function kandidatPemetaan(i: LamaranItem): KandidatPemetaan {
+    const ketikan = i.positionApplied ?? usulanPosisi(i.subject);
+    const cocok = cocokLowongan(ketikan);
+    const usulan = cocok && !lowonganDitutup(cocok) ? cocok : null;
+    return {
+      id: i.id,
+      nama: i.applicantName ?? i.applicantEmail,
+      subjek: i.subject,
+      positionIdTercatat: i.positionId,
+      usulanPositionId: usulan?.id ?? null,
+      ketikanTakCocok: usulan ? null : ketikan || null,
+    };
+  }
+
   async function act(id: string, body: Record<string, unknown>) {
     setBusy(id);
     setError(null);
@@ -2998,6 +3049,33 @@ export default function LamaranList({
                     <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-brand-600" aria-hidden />
                   )}
                   {LABEL_CHIP[tab === 'PSIKOTES' ? 'PSIKOTES' : 'LOLOS_CV'][k]} {perKeadaan[k]}
+                </ChipSaring>
+              ))}
+            </>
+          )}
+          {/* CHIP ALASAN TIDAK LOLOS (26 Oktober 2026) — tab Tidak lolos saja.
+              Angkanya dari server; memilih chip berpindah ALAMAT. */}
+          {perAlasan && tab === 'TIDAK_LOLOS' && (
+            <>
+              <ChipSaring
+                aktif={alasanDipilih === null}
+                onClick={() => {
+                  setPilih([]);
+                  if (alasanDipilih !== null) router.push(alamatDengan({ alasan: null, hal: 1 }));
+                }}
+              >
+                Semua alasan {jumlah(tab)}
+              </ChipSaring>
+              {SARING_ALASAN.filter((k) => perAlasan[k] > 0 || alasanDipilih === k).map((k) => (
+                <ChipSaring
+                  key={k}
+                  aktif={alasanDipilih === k}
+                  onClick={() => {
+                    setPilih([]);
+                    if (alasanDipilih !== k) router.push(alamatDengan({ alasan: k, hal: 1 }));
+                  }}
+                >
+                  {LABEL_SARING_ALASAN[k]} {perAlasan[k]}
                 </ChipSaring>
               ))}
             </>
@@ -4137,6 +4215,31 @@ export default function LamaranList({
                 />
               </Baris>
 
+              {/* Alasan tidak lolos (26 Oktober 2026): kode dari dropdown; baris
+                  lama tanpa kode menampilkan teks bebasnya apa adanya. */}
+              {rincianLamaran.tab === 'TIDAK_LOLOS' && (
+                <Baris label="Alasan tidak lolos">
+                  {rincianLamaran.alasanTidakLolos ? (
+                    <>
+                      {LABEL_ALASAN_TIDAK_LOLOS[rincianLamaran.alasanTidakLolos]}
+                      {rincianLamaran.tahapKeluar && (
+                        <span className="text-tinta-redup">
+                          {' '}
+                          · gugur di {tabLamaranLabel[rincianLamaran.tahapKeluar].text}
+                        </span>
+                      )}
+                    </>
+                  ) : rincianLamaran.keluarAlasan || rincianLamaran.note ? (
+                    <span>
+                      {rincianLamaran.keluarAlasan ?? rincianLamaran.note}{' '}
+                      <span className="text-tinta-redup">(teks lama)</span>
+                    </span>
+                  ) : (
+                    <span className="text-zinc-400">tidak tercatat</span>
+                  )}
+                </Baris>
+              )}
+
               {/* Tiga keadaan yang berbeda artinya, jadi tidak boleh
                   diseragamkan jadi satu tanda hubung. */}
               <Baris label="Ditarik oleh">
@@ -4459,22 +4562,7 @@ export default function LamaranList({
           kandidat={pindahFor
             .map((id) => items.find((i) => i.id === id))
             .filter((i): i is LamaranItem => Boolean(i))
-            .map<KandidatPindah>((i) => {
-              const ketikan = i.positionApplied ?? usulanPosisi(i.subject);
-              // Lowongan ditutup tidak diusulkan (M1): yang cocok dengan subjek
-              // tapi sudah ditutup dibaca sebagai "tidak ada di daftar".
-              const cocok = cocokLowongan(ketikan);
-              const usulan = cocok && !lowonganDitutup(cocok) ? cocok : null;
-              return {
-                id: i.id,
-                nama: i.applicantName ?? i.applicantEmail,
-                subjek: i.subject,
-                positionIdTercatat: i.positionId,
-                usulanPositionId: usulan?.id ?? null,
-                ketikanTakCocok: usulan ? null : ketikan || null,
-                telepon: i.phone,
-              };
-            })}
+            .map<KandidatPindah>((i) => ({ ...kandidatPemetaan(i), telepon: i.phone }))}
           lowongan={opsiLowongan(
             lowonganTerurut,
             pindahFor.map((id) => items.find((i) => i.id === id)?.positionId),
@@ -4679,14 +4767,23 @@ export default function LamaranList({
                 : {}),
             }))}
           tahap={keluarFor.tahap}
-          alasanWajib={
-            Boolean(keluarFor.prescreeningWa) ||
-            keluarFor.ids.some((id) => {
-              const p = items.find((i) => i.id === id)?.tidakLolos;
-              return p?.boleh === true && p.alasanWajib;
-            })
-          }
           alasanAwal={keluarFor.alasanAwal}
+          // Inbox: posisi WAJIB per kandidat (26 Oktober 2026) — pemilih dan
+          // usulan subjek yang sama dengan "Pindahkan ke Lolos CV".
+          pemetaan={
+            keluarFor.tahap === 'BELUM_SCREENING'
+              ? {
+                  kandidat: keluarFor.ids
+                    .map((id) => items.find((i) => i.id === id))
+                    .filter((i): i is LamaranItem => Boolean(i))
+                    .map((i) => kandidatPemetaan(i)),
+                  lowongan: opsiLowongan(
+                    lowonganTerurut,
+                    keluarFor.ids.map((id) => items.find((i) => i.id === id)?.positionId),
+                  ).map((l) => ({ id: l.id, sebutan: sebutanLowongan(l), isActive: l.isActive })),
+                }
+              : undefined
+          }
           penolakanMenyala={penolakanMenyala}
           tutup={() => setKeluarFor(null)}
           selesai={(kabar, gagal) => {

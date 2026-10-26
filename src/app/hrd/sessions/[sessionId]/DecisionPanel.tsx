@@ -6,6 +6,8 @@ import type { HiringDecision } from '@prisma/client';
 import KonfirmasiKirim from '@/app/hrd/_ui/KonfirmasiKirim';
 import { kelasTombol } from '../../_ui/Tombol';
 import { KELAS_ISIAN, KELAS_LABEL } from '../../_ui/Isian';
+import { PilihAlasanTidakLolos } from '../../_ui/PilihAlasanTidakLolos';
+import type { KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
 
 /**
  * Keputusan rekrutmen setelah hasil test dibaca.
@@ -79,6 +81,8 @@ export function DecisionPanel({
   const [ubah, setUbah] = useState(decision === null);
   /** Penegasan sebelum surat penolakan berangkat. Lihat `KonfirmasiKirim`. */
   const [tanyaTolak, setTanyaTolak] = useState(false);
+  /** Alasan tidak lolos dari dropdown — wajib untuk "tidak lolos" (26 Oktober 2026). */
+  const [alasanKode, setAlasanKode] = useState<KodeAlasanTidakLolos | ''>('');
   // Hasil pengiriman surat pemberitahuan, kalau keputusannya "tidak lolos".
   const [emailStatus, setEmailStatus] = useState<HasilKirim | null>(null);
 
@@ -90,7 +94,12 @@ export function DecisionPanel({
     const res = await fetch(`/api/hrd/sessions/${sessionId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'DECIDE', decision: nilai, note: alasan.trim() || undefined }),
+      body: JSON.stringify({
+        action: 'DECIDE',
+        decision: nilai,
+        note: alasan.trim() || undefined,
+        ...(nilai === 'REJECTED' ? { alasanKode } : {}),
+      }),
     });
     const json = await res.json().catch(() => ({}));
     setBusy(false);
@@ -107,7 +116,7 @@ export function DecisionPanel({
   }
 
   const terpilih = PILIHAN.find((p) => p.key === decision);
-  const wajibAlasan = pilih === 'REJECTED' && alasan.trim() === '';
+  const wajibAlasan = pilih === 'REJECTED' && !alasanKode;
 
   return (
     <section className="rounded-xl border border-zinc-100 bg-white shadow-kartu p-5">
@@ -211,8 +220,13 @@ export function DecisionPanel({
             ))}
           </fieldset>
 
+          {pilih === 'REJECTED' && (
+            <div className="mt-4 max-w-md">
+              <PilihAlasanTidakLolos nilai={alasanKode} ubah={setAlasanKode} />
+            </div>
+          )}
           <label className={`mt-4 mb-1 block ${KELAS_LABEL}`} htmlFor="alasan">
-            Alasan {pilih === 'REJECTED' && <span className="text-status-critical">*</span>}
+            Catatan <span className="font-normal normal-case tracking-normal text-tinta-redup">(opsional)</span>
           </label>
           <textarea
             id="alasan"

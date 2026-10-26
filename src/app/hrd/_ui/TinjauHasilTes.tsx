@@ -14,6 +14,8 @@ import KonfirmasiKirim from './KonfirmasiKirim';
 import type { BarisJawaban } from '@/lib/screening-tampil';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
+import { PilihAlasanTidakLolos } from './PilihAlasanTidakLolos';
+import type { KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
 import { namaUntukKandidat, punyaNamaKandidat } from '@/lib/nama-tes';
 import { SaklarSegmen } from './SaklarSegmen';
 import { BarisHitungUlang, useStatusHitungUlang } from './jawaban/bersama';
@@ -282,6 +284,12 @@ export default function TinjauHasilTes({
   bacaSaja?: boolean;
 }) {
   const [catatan, setCatatan] = useState(hasil.catatanKeputusan ?? '');
+  /**
+   * Alasan tidak lolos (26 Oktober 2026) — dipilih DI SINI hanya untuk jalur
+   * tanpa jendela kabar (sesi tanpa lamaran → DECIDE langsung). Kalau ada
+   * jendela kabar (`tidakLolos`), alasannya dipilih di sana.
+   */
+  const [alasanKode, setAlasanKode] = useState<KodeAlasanTidakLolos | ''>('');
   /** Penegasan sebelum surat penolakan berangkat. Lihat `KonfirmasiKirim`. */
   const [tanyaTolak, setTanyaTolak] = useState(false);
   const [sibuk, setSibuk] = useState(false);
@@ -393,15 +401,17 @@ export default function TinjauHasilTes({
       void putuskan(decision);
       return;
     }
-    // Alasannya diperiksa SEBELUM penegasan muncul: jendela yang terbuka lalu
-    // ditutup lagi oleh pesan kesalahan cuma menambah satu langkah.
-    if (catatan.trim() === '') {
-      setError('Alasan wajib diisi untuk keputusan tidak lolos.');
-      return;
-    }
     setError(null);
+    // Jendela kabar: alasannya dipilih di sana, catatan ini ikut sebagai
+    // catatan tambahan (26 Oktober 2026).
     if (tidakLolos) {
       tidakLolos(catatan.trim());
+      return;
+    }
+    // Alasannya diperiksa SEBELUM penegasan muncul: jendela yang terbuka lalu
+    // ditutup lagi oleh pesan kesalahan cuma menambah satu langkah.
+    if (!alasanKode) {
+      setError('Alasan tidak lolos wajib dipilih.');
       return;
     }
     setTanyaTolak(true);
@@ -411,8 +421,8 @@ export default function TinjauHasilTes({
     // Alasan wajib untuk yang digugurkan. Dijaga juga di server
     // (`setHiringDecision`), tapi ditahan di sini supaya HRD tidak menekan
     // tombolnya lalu menerima penolakan tanpa tahu apa yang kurang.
-    if (decision === 'REJECTED' && catatan.trim() === '') {
-      setError('Alasan wajib diisi untuk keputusan tidak lolos.');
+    if (decision === 'REJECTED' && !alasanKode) {
+      setError('Alasan tidak lolos wajib dipilih.');
       return;
     }
 
@@ -421,7 +431,12 @@ export default function TinjauHasilTes({
     const res = await fetch(`/api/hrd/sessions/${hasil.sesiId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'DECIDE', decision, note: catatan.trim() || undefined }),
+      body: JSON.stringify({
+        action: 'DECIDE',
+        decision,
+        note: catatan.trim() || undefined,
+        ...(decision === 'REJECTED' ? { alasanKode } : {}),
+      }),
     });
     setSibuk(false);
 
@@ -760,8 +775,10 @@ export default function TinjauHasilTes({
         )}
 
         <label className="mb-1.5 block text-label font-semibold uppercase tracking-label text-soil" htmlFor="catatan-hasil">
-          Alasan / catatan{' '}
-          <span className="font-normal normal-case tracking-normal text-tinta-redup">(wajib untuk Tidak lolos)</span>
+          Catatan{' '}
+          <span className="font-normal normal-case tracking-normal text-tinta-redup">
+            (opsional · {tidakLolos ? 'alasan Tidak lolos dipilih di langkah berikutnya' : 'tidak sampai ke kandidat'})
+          </span>
         </label>
         <input
           id="catatan-hasil"
@@ -771,6 +788,11 @@ export default function TinjauHasilTes({
           maxLength={2000}
           className={`${KELAS_ISIAN} w-full`}
         />
+        {!tidakLolos && (
+          <div className="mt-2.5 max-w-md">
+            <PilihAlasanTidakLolos id="alasan-hasil" nilai={alasanKode} ubah={setAlasanKode} />
+          </div>
+        )}
 
         <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
           <p className="min-w-[18rem] flex-1 text-meta text-tinta-redup">

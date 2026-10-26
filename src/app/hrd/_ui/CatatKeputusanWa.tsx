@@ -25,7 +25,8 @@ import { periksaJamMenjawab } from '@/lib/riwayat-aturan';
  *    penolakan yang sama dengan jalur lain (Email · WhatsApp · Tidak dikabari),
  *    dan keputusannya baru tercatat saat jendela itu dikirim — aksi
  *    `TOLAK_PRESCREENING_WA`, yang membawa sikap SoW-nya.
- *  - **Catatan wajib untuk Tidak lolos**, dan tidak pernah sampai ke kandidat.
+ *  - **Alasan Tidak lolos dipilih di jendela Tidak lolos** (dropdown, 26 Oktober
+ *    2026); catatan di sini opsional dan ikut sebagai catatan tambahan.
  *    Dijaga server juga (`catatKeputusanWa()`).
  *  - **Boleh untuk kandidat yang belum dikirimi lewat aplikasi** — HRD bisa
  *    mengirim dari ponselnya sendiri. Ringkasannya lalu berbunyi "belum pernah
@@ -140,8 +141,6 @@ export default function CatatKeputusanWa({
     selesai(hasil === 'LANJUT' ? `${nama} lanjut — pindah ke tab ${tujuanLanjut}.` : `${nama} dicadangkan.`);
   }
 
-  const catatanKosong = catatan.trim() === '';
-
   return (
     <Modal
       tutup={tutup}
@@ -153,8 +152,7 @@ export default function CatatKeputusanWa({
         <>
           <button
             onClick={() => tidakLolos(catatan.trim(), sowKirim, menjawabPada)}
-            disabled={!data || sibuk || catatanKosong || masalahJam !== null}
-            title={catatanKosong ? 'Isi catatan dulu — wajib untuk Tidak lolos' : undefined}
+            disabled={!data || sibuk || masalahJam !== null}
             className={kelasTombol('bahaya', 'sedang')}
           >
             Tidak lolos
@@ -261,7 +259,7 @@ export default function CatatKeputusanWa({
           <span className={labelBagian}>
             Catatan HRD{' '}
             <span className="font-normal normal-case tracking-normal text-tinta-redup">
-              (wajib untuk Tidak lolos · tidak pernah sampai ke kandidat)
+              (opsional · alasan Tidak lolos dipilih di langkah berikutnya · tidak pernah sampai ke kandidat)
             </span>
           </span>
           <textarea

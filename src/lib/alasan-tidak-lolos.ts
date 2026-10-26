@@ -1,0 +1,47 @@
+/**
+ * Alasan tidak lolos (26 Oktober 2026, keputusan HRD) — MURNI, dipakai layar
+ * DAN server.
+ *
+ * Dipilih dari dropdown di SETIAP jalan "Tidak lolos" (jendela Tidak lolos di
+ * semua tab, satu maupun massal, keputusan di halaman sesi, hasil interview
+ * "tidak lolos"). Disimpan sebagai KODE di `applications.alasan_tidak_lolos`;
+ * labelnya juga ditulis ke kolom catatan yang sudah ada (`keluarAlasan`,
+ * catatan tinjauan, catatan keputusan), supaya layar lama tetap terbaca.
+ *
+ * Daftarnya dari HRD — jangan ditambah sendiri. Alasan ini INTERNAL: tidak
+ * pernah masuk pesan ke kandidat.
+ */
+
+export const KODE_ALASAN_TIDAK_LOLOS = ['TEKNIS_BELUM_SESUAI', 'PERNAH_MENDAFTAR', 'BERKAS_TIDAK_LENGKAP'] as const;
+export type KodeAlasanTidakLolos = (typeof KODE_ALASAN_TIDAK_LOLOS)[number];
+
+export const LABEL_ALASAN_TIDAK_LOLOS: Record<KodeAlasanTidakLolos, string> = {
+  TEKNIS_BELUM_SESUAI: 'Teknis atau pengalaman belum sesuai kebutuhan',
+  PERNAH_MENDAFTAR: 'Pernah mendaftar dan belum sesuai kebutuhan',
+  BERKAS_TIDAK_LENGKAP: 'Berkas tidak lengkap',
+};
+
+export function kodeAlasanSah(v: unknown): v is KodeAlasanTidakLolos {
+  return typeof v === 'string' && (KODE_ALASAN_TIDAK_LOLOS as readonly string[]).includes(v);
+}
+
+/**
+ * Teks yang ditulis ke kolom catatan lama: label + catatan tambahan (dari kotak
+ * catatan jendela tinjauan), kalau ada.
+ */
+export function teksAlasanTidakLolos(kode: KodeAlasanTidakLolos, catatan?: string | null): string {
+  const c = catatan?.trim();
+  return LABEL_ALASAN_TIDAK_LOLOS[kode] + (c ? ` — Catatan: ${c}` : '');
+}
+
+/** Nilai saringan di tab Tidak lolos: kode, atau `TANPA` (baris tanpa kode). */
+export const SARING_ALASAN = [...KODE_ALASAN_TIDAK_LOLOS, 'TANPA'] as const;
+export type SaringAlasan = (typeof SARING_ALASAN)[number];
+
+/** Tulisan chip saringan — pendek, karena berjajar di satu baris. */
+export const LABEL_SARING_ALASAN: Record<SaringAlasan, string> = {
+  TEKNIS_BELUM_SESUAI: 'Teknis/pengalaman',
+  PERNAH_MENDAFTAR: 'Pernah mendaftar',
+  BERKAS_TIDAK_LENGKAP: 'Berkas tidak lengkap',
+  TANPA: 'Alasan tidak tercatat',
+};

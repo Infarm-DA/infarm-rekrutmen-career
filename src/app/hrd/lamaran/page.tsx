@@ -1,5 +1,6 @@
 import { ApplicationStatus, JenisSurat, JenisTautan, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { SARING_ALASAN, type SaringAlasan, type KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
 import { requireHrd } from '@/lib/guards';
 import { readMailEnv } from '@/lib/env';
 import { statusPengiriman } from '@/lib/mailer';
@@ -155,6 +156,7 @@ const ISI_LAMARAN = {
   tahapKeluar: true,
   keluarPada: true,
   keluarAlasan: true,
+  alasanTidakLolos: true,
   tahapCadangan: true,
   cadanganPada: true,
   cadanganAlasan: true,
@@ -315,6 +317,7 @@ export default async function LamaranPage({
     posisi?: string;
     dibuka?: string;
     keadaan?: string;
+    alasan?: string;
   };
 }) {
   // Akunnya disimpan: "Baru saja Anda buka" dibaca per akun.
@@ -435,6 +438,19 @@ export default async function LamaranPage({
    */
   const tabKotakMasuk = tab === 'BELUM_SCREENING' || tab === 'TIDAK_LOLOS';
 
+  /**
+   * Saringan ALASAN tidak lolos (26 Oktober 2026) — hanya tab Tidak lolos.
+   * `TANPA` = baris tanpa kode (data lama, atau yang keluar lewat pembatalan
+   * sesi). Nilai lain diabaikan: saringan atas nilai karangan mengosongkan tab.
+   */
+  const alasanDipilih: SaringAlasan | null =
+    tab === 'TIDAK_LOLOS' && (SARING_ALASAN as readonly string[]).includes(searchParams?.alasan ?? '')
+      ? (searchParams!.alasan as SaringAlasan)
+      : null;
+  const whereAlasan: { alasanTidakLolos?: KodeAlasanTidakLolos | null } = alasanDipilih
+    ? { alasanTidakLolos: alasanDipilih === 'TANPA' ? null : alasanDipilih }
+    : {};
+
   const [
     lamaranKotak,
     totalLamaran,
@@ -481,6 +497,7 @@ export default async function LamaranPage({
           where: {
             ...KOTAK_MASUK,
             ...wherePosisi,
+            ...(tab === 'TIDAK_LOLOS' ? whereAlasan : {}),
             // Satu status saja — tab yang sedang dibuka. Dulu keduanya selalu
             // diambil, dan yang tidak sedang dilihat siapa pun ikut dibayar
             // tiap kali halaman ini dibuka.
@@ -618,9 +635,51 @@ export default async function LamaranPage({
   const idDasar = keadaanDipilih
     ? (ringkas.idPerKeadaan[tab][keadaanDipilih] ?? [])
     : ringkas.idPerTab[tab];
+  // Saringan alasan juga SEBELUM dipotong per halaman; urutannya tetap urutan
+  // `ringkasTabCorong()`.
+  const idLolosAlasan =
+    alasanDipilih && idDasar.length > 0
+      ? new Set(
+          (
+            await prisma.application.findMany({
+              where: { id: { in: idDasar }, ...whereAlasan },
+              select: { id: true },
+            })
+          ).map((x) => x.id),
+        )
+      : null;
+  const idTersaring = idLolosAlasan ? idDasar.filter((id) => idLolosAlasan.has(id)) : idDasar;
   const idTab = urutDibuka
-    ? urutkanMenurutDibuka(idDasar, await bacaDibukaTerakhir(pengguna.id, idDasar), urutDibuka)
-    : idDasar;
+    ? urutkanMenurutDibuka(idTersaring, await bacaDibukaTerakhir(pengguna.id, idTersaring), urutDibuka)
+    : idTersaring;
+
+  /**
+   * Angka chip alasan — kotak masuk IGNORED + yang gugur sesudah corong, dari
+   * database (bukan dari baris yang dimuat).
+   */
+  const perAlasan: Record<SaringAlasan, number> | null =
+    tab === 'TIDAK_LOLOS'
+      ? await (async () => {
+          const g = await prisma.application.groupBy({
+            by: ['alasanTidakLolos'],
+            where: {
+              AND: [
+                wherePosisi,
+                {
+                  OR: [
+                    { AND: [KOTAK_MASUK, { status: ApplicationStatus.IGNORED }] },
+                    { id: { in: ringkas.idPerTab.TIDAK_LOLOS } },
+                  ],
+                },
+              ],
+            },
+            _count: { _all: true },
+          });
+          const hasil = Object.fromEntries(SARING_ALASAN.map((k) => [k, 0])) as Record<SaringAlasan, number>;
+          for (const x of g) hasil[x.alasanTidakLolos ?? 'TANPA'] += x._count._all;
+          return hasil;
+        })()
+      : null;
   const idDiambil = tabKotakMasuk
     ? halaman === 1
       ? idTab
@@ -912,6 +971,7 @@ export default async function LamaranPage({
     linkDikirimPada: a.testSession?.invitedAt?.toISOString() ?? null,
     tahapKeluar: (a.tahapKeluar as TabLamaran | null) ?? null,
     keluarAlasan: a.keluarAlasan,
+    alasanTidakLolos: a.alasanTidakLolos,
     tabSesudahLanjut,
     tabSesudahLolosTes,
     tidakLolos: pilihTidakLolos(dasarTolak),
@@ -1233,6 +1293,8 @@ export default async function LamaranPage({
           urutDibuka={urutDibuka}
           perKeadaan={(TAB_BERCHIP as readonly string[]).includes(tab) ? ringkas.perKeadaan[tab] : null}
           keadaanDipilih={keadaanDipilih}
+          perAlasan={perAlasan}
+          alasanDipilih={alasanDipilih}
         />
       </div>
 

@@ -20,6 +20,7 @@
  * Tidak ada metrik per HRD di mana pun — `oleh_id` tidak dibaca.
  */
 import { ApplicationStatus, StatusKirim, type Prisma } from '@prisma/client';
+import { KODE_ALASAN_TIDAK_LOLOS, type KodeAlasanTidakLolos } from './alasan-tidak-lolos';
 import { prisma } from './prisma';
 import { bacaCorongRingkas, KOTAK_MASUK, ringkasTabCorong } from './hitung-tab';
 import { ringkasSemuaLowongan } from './screening-paket';
@@ -55,6 +56,11 @@ export type RingkasanKandidat = {
     kelompok: 'TIDAK_LOLOS' | 'MENGUNDURKAN_DIRI' | 'CADANGAN';
     total: number;
     perTahap: { tahap: TabLamaran | null; jumlah: number }[];
+    /**
+     * Per alasan tidak lolos (26 Oktober 2026) — hanya kelompok TIDAK_LOLOS;
+     * `null` = alasan tidak tercatat (baris lama). Kosong untuk kelompok lain.
+     */
+    perAlasan: { alasan: KodeAlasanTidakLolos | null; jumlah: number }[];
   }[];
   waktu: RingkasTahap[];
   /** Lamaran masuk → bergabung (jam kalender). */
@@ -158,6 +164,7 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
       id: true,
       tahapKeluar: true,
       tahapCadangan: true,
+      alasanTidakLolos: true,
       applicantName: true,
       applicantEmail: true,
       position: { select: { name: true } },
@@ -168,6 +175,7 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
   for (const k of kotakIgnored) tabPer.set(k.id, 'TIDAK_LOLOS');
   let dataUjiDisaring = 0;
   const keluarHitung = new Map<string, Map<string | null, number>>();
+  const alasanHitung = new Map<KodeAlasanTidakLolos | null, number>();
   for (const r of keluarRows) {
     if (dataUji({ nama: r.applicantName, email: r.applicantEmail, lowongan: r.position?.name ?? null })) {
       dataUjiDisaring++;
@@ -179,13 +187,20 @@ export async function bacaRingkasanKandidat(s: SaringKandidat, sekarang: Date = 
     const m = keluarHitung.get(k) ?? new Map<string | null, number>();
     m.set(tahap ?? null, (m.get(tahap ?? null) ?? 0) + 1);
     keluarHitung.set(k, m);
+    if (k === 'TIDAK_LOLOS') alasanHitung.set(r.alasanTidakLolos, (alasanHitung.get(r.alasanTidakLolos) ?? 0) + 1);
   }
   const keluar = (['TIDAK_LOLOS', 'MENGUNDURKAN_DIRI', 'CADANGAN'] as const).map((kelompok) => {
     const m = keluarHitung.get(kelompok) ?? new Map();
     const perTahap = [...m.entries()]
       .map(([tahap, jumlah]) => ({ tahap: tahap as TabLamaran | null, jumlah }))
       .sort((a, b) => (TAB_PERJALANAN.indexOf(a.tahap as never) + 99 * Number(a.tahap === null)) - (TAB_PERJALANAN.indexOf(b.tahap as never) + 99 * Number(b.tahap === null)));
-    return { kelompok, total: perTahap.reduce((a, x) => a + x.jumlah, 0), perTahap };
+    const perAlasan =
+      kelompok === 'TIDAK_LOLOS'
+        ? [...KODE_ALASAN_TIDAK_LOLOS, null]
+            .map((alasan) => ({ alasan, jumlah: alasanHitung.get(alasan) ?? 0 }))
+            .filter((x) => x.jumlah > 0)
+        : [];
+    return { kelompok, total: perTahap.reduce((a, x) => a + x.jumlah, 0), perTahap, perAlasan };
   });
 
   // ---------- Waktu per tahap ----------

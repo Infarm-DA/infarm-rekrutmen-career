@@ -5307,6 +5307,32 @@ Lima hal yang jangan diubah tanpa membaca ini:
   tergambar di bawahnya dan tombolnya tidak bisa diklik. Dikunci
   `uji/f1f2/03-dua-hrd.spec.ts` (3c).
 
+#### Alasan = dropdown, posisi wajib di Inbox (26 Oktober 2026, migrasi `20261106090000_alasan_tidak_lolos`)
+
+Keputusan HRD. **Membatalkan "alasan opsional di Inbox, wajib setelah ada
+hasil"** di tabel di atas: alasan sekarang KODE dari dropdown, wajib di semua
+jalur (`src/lib/alasan-tidak-lolos.ts`, tiga pilihan dari HRD — jangan
+ditambah sendiri). `pilihTidakLolos().alasanWajib` masih dihitung tapi tidak
+dibaca layar lagi.
+
+- Disimpan `applications.alasan_tidak_lolos`; labelnya (+ catatan tambahan)
+  tetap ditulis ke `keluarAlasan` / catatan tinjauan / catatan keputusan sesi,
+  jadi layar lama tetap terbaca. Baris lama: NULL, teks bebasnya tetap.
+- Dropdown satu komponen `_ui/PilihAlasanTidakLolos.tsx`: jendela Tidak lolos
+  (semua tab, satu & massal), DECIDE REJECTED di halaman sesi dan Tinjau hasil
+  tanpa lamaran, hasil interview FAILED (catatan pewawancara tetap, kini
+  opsional). Penawaran DITARIK tidak memakai dropdown. Server menolak tanpa kode.
+- Kotak catatan di Tinjau jawaban/hasil & Catat keputusan WA tetap, opsional;
+  isinya ikut sebagai catatan tambahan. Kotak alasan bebas di jendela Tidak
+  lolos dibuang.
+- **Inbox: posisi WAJIB** — `_ui/PemilihLowonganKandidat.tsx`, pemilih yang
+  sama dengan "Pindahkan ke Lolos CV" (usulan subjek, "Terapkan ke semua");
+  server: `ABAIKAN` dari Inbox tanpa `positionId` → 400, dan posisinya disimpan.
+- Tab Tidak lolos: chip `?alasan=` (kode atau `TANPA`), disaring server
+  sebelum dipotong per halaman. Rincian lamaran menulis alasannya. Kandidat →
+  "Keluar dari proses" merinci per alasan (data uji tetap tersaring).
+- Alasan tidak pernah masuk pesan ke kandidat.
+
 #### Cadangan umum — migrasi `20261021120000_cadangan_umum`
 
 Empat kolom di `applications`: `status_sebelum_cadangan`, `tahap_cadangan`,
