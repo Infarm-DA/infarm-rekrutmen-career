@@ -232,7 +232,17 @@ const bodySchema = z.discriminatedUnion('action', [
     pewawancara: z.string().max(200).optional(),
     catatan: z.string().max(2000).optional(),
     userIds: z.array(z.string().min(1).max(60)).max(30).default([]),
+    /** Email tamu tambahan yang bukan user lowongan (26 Oktober 2026). */
+    tamu: z.array(z.string().email('Alamat tamu tidak sah.')).max(10).default([]),
     kirimEmailKandidat: z.boolean().default(false),
+    /**
+     * Kabari kandidat lewat (26 Oktober 2026) — menggantikan
+     * `kirimEmailKandidat` kalau disebut. User/tamu yang dicentang SELALU
+     * menerima undangan email, termasuk saat "Tidak dikabari".
+     */
+    kabar: z.enum(['EMAIL', 'WHATSAPP', 'TIDAK']).optional(),
+    sertakanForm: z.boolean().default(false),
+    formValidForDays: z.number().int().min(1).max(90).default(14),
     telepon: z.string().max(60).optional(),
   }),
 ]);
@@ -1040,7 +1050,10 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           pewawancara: body.pewawancara?.trim() || null,
           catatan: body.catatan?.trim() || null,
           userIds: body.userIds,
-          kirimEmailKandidat: body.kirimEmailKandidat,
+          tamu: body.tamu,
+          kirimEmailKandidat: body.kabar ? body.kabar === 'EMAIL' : body.kirimEmailKandidat,
+          sertakanForm: body.sertakanForm,
+          formValidForDays: body.formValidForDays,
           telepon: body.telepon,
         });
         return NextResponse.json({ ok: true, ...hasil });

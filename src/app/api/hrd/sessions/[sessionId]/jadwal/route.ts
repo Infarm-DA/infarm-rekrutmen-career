@@ -4,7 +4,9 @@ import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
 import { tulisWaktuWib, untukKotakIsian } from '@/lib/kalender';
 import { statusPengiriman } from '@/lib/mailer';
-import { emailKandidat } from '@/lib/profil-kandidat';
+import { emailKandidat, nomorKandidat } from '@/lib/profil-kandidat';
+import { naskahEmailInterview } from '@/lib/naskah-interview';
+import { userJadwal } from '@/lib/jadwal-bahan';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,7 +36,7 @@ const isiJadwal = {
   interviewGuests: true,
   interviewSentAt: true,
   positionId: true,
-  candidate: { select: { fullName: true, email: true } },
+  candidate: { select: { fullName: true, email: true, phone: true } },
   position: { select: { name: true, jabatan: true, posisi: true } },
   /**
    * Lamaran yang jadi asal sesi ini — dipakai untuk dua hal, dan keduanya soal
@@ -47,6 +49,7 @@ const isiJadwal = {
   applications: {
     select: {
       id: true,
+      phone: true,
       screenings: {
         where: { jenis: 'FORM' },
         orderBy: { createdAt: 'desc' },
@@ -69,25 +72,26 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
   if (!sesi) return NextResponse.json({ message: 'Sesi tidak ditemukan.' }, { status: 404 });
 
   /**
-   * Tamu bawaan untuk jadwal PERTAMA (Tahap H2): user lowongan yang bertanda
-   * "ikut interview" di Rincian lowongan. Hanya kalau belum pernah dijadwalkan
-   * DAN belum ada tamu yang tersimpan — jadwal yang sudah ada tetap memakai
-   * tamunya sendiri, supaya mengubah pengaturan lowongan tidak menggeser undangan
-   * yang sudah dipegang orang. Batas 10 tamu di route POST tetap berlaku.
+   * User lowongan sebagai kotak centang (26 Oktober 2026 — satu jendela
+   * "Atur jadwal & kirim" untuk semua kandidat). Jadwal PERTAMA mencentang yang
+   * bertanda "ikut interview" (Tahap H2); jadwal yang sudah ada mencentang
+   * tamunya sendiri, supaya mengubah pengaturan lowongan tidak menggeser
+   * undangan yang sudah dipegang orang. Tamu yang bukan user lowongan tampil
+   * sebagai "email lain".
    */
-  const tamuBawaan =
-    !sesi.interviewAt && sesi.positionId
-      ? sesi.interviewGuests.length > 0
-        ? sesi.interviewGuests
-        : (
-            await prisma.positionUser.findMany({
-              where: { positionId: sesi.positionId, isActive: true, ikutInterview: true },
-              orderBy: { nama: 'asc' },
-              select: { email: true },
-              take: 10,
-            })
-          ).map((u) => u.email)
-      : [];
+  const daftarUser = sesi.positionId
+    ? await prisma.positionUser.findMany({
+        where: { positionId: sesi.positionId, isActive: true },
+        orderBy: { nama: 'asc' },
+        select: { id: true, nama: true, email: true, peran: true, ikutInterview: true },
+      })
+    : [];
+  const { users, tamuLain } = userJadwal(
+    daftarUser,
+    // Tamu yang tersimpan tanpa jadwal (dulu "Pindahkan ke Interview") tetap dibaca.
+    sesi.interviewAt || sesi.interviewGuests.length > 0 ? sesi.interviewGuests : null,
+  );
+  const naskah = await naskahEmailInterview();
 
   return NextResponse.json({
     ok: true,
@@ -118,7 +122,16 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
             expiresAt: sesi.applications[0].screenings[0].expiresAt.toISOString(),
           }
         : null,
-      tamuBawaan,
+      lamaranId: sesi.applications[0]?.id ?? null,
+      users,
+      tamuLain,
+      // Nomor yang DIPAKAI pesan WA (`nomorKandidat()`). Kalau datangnya dari
+      // formulir kandidat, kotaknya dikunci — mengubah nomor lamaran tidak akan
+      // mengubah tujuan pesannya, dan kotak yang tampak bisa disunting padahal
+      // tidak berakibat apa pun menyesatkan.
+      telepon: nomorKandidat(sesi),
+      teleponDariProfil: Boolean(sesi.candidate?.phone?.trim()),
+      templateEmailSiap: naskah.siap,
       tersimpan: sesi.interviewAt
         ? {
             mulai: untukKotakIsian(sesi.interviewAt),

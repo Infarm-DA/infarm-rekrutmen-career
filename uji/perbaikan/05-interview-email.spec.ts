@@ -1,18 +1,23 @@
 /**
- * Perbaikan 26 Oktober 2026 — butir 8: undangan interview lewat EMAIL
- * bertemplate, saklar Email | WhatsApp | Tidak dikabari.
+ * Perbaikan 26 Oktober 2026 — butir 8, 12, & 14: undangan interview.
  *
- * WAJIB dijalankan ke dev:staging yang suratnya DITAHAN
- * (`STAGING_ENV_BERKAS=.env.staging.tahan`, MAIL_UJI_KIRIM_LANGSUNG=false) —
- * spek ini memeriksa sendiri bahwa surat terakhir bermode tahan.
+ *   - SATU jendela "Atur jadwal & kirim" untuk kandidat dengan/tanpa sesi;
+ *   - saklar Email | WhatsApp | Tidak dikabari hanya untuk KANDIDAT, bawaan
+ *     WhatsApp; user lowongan yang dicentang SELALU diundang lewat email;
+ *   - Email kandidat nonaktif (layar) dan ditolak (server) selama template
+ *     email interview belum disimpan;
+ *   - surat kandidat = pembuka template + tabel rincian + penutup.
  *
- * Template WhatsApp uji dibuat lalu DIHAPUS di akhir; template email TIDAK
- * disimpan (sumbernya dibuktikan dari template WA).
+ * WAJIB ke dev:staging yang suratnya DITAHAN (`STAGING_ENV_BERKAS=.env.staging.tahan`)
+ * — spek ini memeriksa sendiri bahwa surat terakhir bermode tahan.
+ *
+ * Template email interview UMUM yang ada di staging disimpan dulu, dihapus
+ * selama uji, lalu DIKEMBALIKAN apa adanya di langkah terakhir.
  */
 import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { test, expect, prisma, kirim, aksiLamaran, suratTertahan, type KandidatUji } from '../bantu/uji';
-import { AWALAN, buatLowongan, kode, lolosCv } from '../f1f2/bantu';
+import { test, expect, prisma, kirim, ditolak, suratTertahan, suratUntuk, type KandidatUji } from '../bantu/uji';
+import { AWALAN, buatLowongan, kode, lolosCv, tambahUser } from '../f1f2/bantu';
 
 const KELUAR = process.env.UJI_TANGKAP ?? 'uji/hasil/tangkap-perbaikan';
 mkdirSync(KELUAR, { recursive: true });
@@ -23,8 +28,7 @@ async function tangkap(page: Page, nama: string) {
   await page.screenshot({ path: `${KELUAR}/${nama}-1440.png` });
 }
 
-const JUDUL_WA = `${AWALAN} WA interview`;
-const ISI_WA = 'Halo {{nama}}, *undangan interview* posisi {{posisi}} pada {{tanggal}} pukul {{jam}} di {{lokasi}}. _Mohon hadir tepat waktu._';
+const PEMBUKA = 'Yth. {{nama}},\n\n*Selamat*, Bapak/Ibu kami undang interview untuk posisi {{posisi}}. Berikut rinciannya:';
 
 let nomorUji = 0;
 async function kandidat(api: Parameters<typeof kirim>[0], label: string, positionId: string): Promise<KandidatUji> {
@@ -43,106 +47,164 @@ async function kandidat(api: Parameters<typeof kirim>[0], label: string, positio
   return { id: r.id, nama, email, positionId };
 }
 
-const ctx: { polos?: { id: string; nama: string }; email?: KandidatUji; wa?: KandidatUji; waId?: string } = {};
+type TemplateAsli = { perihal: string | null; isi: string; sasaran: string; diubahOlehId: string | null } | null;
+const ctx: {
+  low?: { id: string; nama: string };
+  user?: string;
+  diam?: KandidatUji;
+  email?: KandidatUji;
+  wa?: KandidatUji;
+  asli?: TemplateAsli;
+} = {};
+const kunciEmail = { jenis: 'UNDANGAN_INTERVIEW' as const, saluran: 'EMAIL' as const, positionId: null };
 
-test.describe.serial('Undangan interview lewat email', () => {
-  test('1. siapkan: lowongan tanpa tahap lain, dua kandidat di Interview, template WA default', async ({ admin }) => {
-    ctx.polos = await buatLowongan(admin, { nama: 'Kurir' });
-    ctx.email = await kandidat(admin.api, 'Interview Email', ctx.polos.id);
-    ctx.wa = await kandidat(admin.api, 'Interview WA', ctx.polos.id);
-    await lolosCv(admin, ctx.email);
-    await lolosCv(admin, ctx.wa);
-    await kirim(admin.api, '/api/hrd/template-wa', { jenis: 'UNDANGAN_INTERVIEW', judul: JUDUL_WA, isi: ISI_WA });
-    ctx.waId = (await prisma.templateWa.findFirstOrThrow({ where: { judul: JUDUL_WA }, select: { id: true } })).id;
-  });
+async function bukaJadwal(page: Page, nama: string, tombol: string | RegExp) {
+  await page.goto(`/hrd/lamaran?tab=INTERVIEW&posisi=${ctx.low!.id}`);
+  await page.locator('tr', { hasText: nama }).getByRole('button', { name: tombol }).click();
+  const dlg = page.getByRole('dialog', { name: 'Jadwal interview' });
+  await expect(dlg.getByRole('group', { name: 'Kabari kandidat lewat' })).toBeVisible({ timeout: 60_000 });
+  return dlg;
+}
 
-  test('2. Template pesan → Undangan interview → Email: teks awal dari template WA', async ({ admin }) => {
-    const { page } = admin;
-    await page.goto('/hrd/template-pesan?tab=interview&kanal=email');
-    await expect(page.getByText('teks template WhatsApp interview yang default')).toBeVisible();
-    const kotak = page.getByRole('textbox', { name: 'Isi template' });
-    await expect(kotak.locator('b', { hasText: 'undangan interview' })).toBeVisible();
-    await expect(kotak.locator('[data-penanda="tanggal"]')).toHaveCount(1);
-    await tangkap(page, 'template-interview-email');
-  });
+function besok(jam = 24) {
+  return new Date(Date.now() + 7 * 3600_000 + jam * 3600_000).toISOString().slice(0, 10);
+}
 
-  test('3. Jadwalkan interview → Email: surat kandidat bertemplate (ditahan), tercatat', async ({ admin }) => {
-    const { page } = admin;
-    const k = ctx.email!;
-    await page.goto(`/hrd/lamaran?tab=INTERVIEW&posisi=${ctx.polos!.id}`);
-    const baris = page.locator('tr', { hasText: k.nama });
-    await baris.getByRole('button', { name: 'Atur jadwal & kirim' }).click();
-    const dlg = page.getByRole('dialog', { name: 'Jadwalkan interview' });
-    const besok = new Date(Date.now() + 7 * 3600_000 + 24 * 3600_000).toISOString().slice(0, 10);
-    await dlg.getByRole('textbox', { name: /^Tanggal/ }).fill(besok);
-    await dlg.getByRole('textbox', { name: /^Tempat/ }).fill('Kantor Infarm Bandung');
-    await expect(dlg.getByRole('group', { name: 'Kabari kandidat lewat' })).toBeVisible();
-    await dlg.getByRole('button', { name: 'Email', exact: true }).click();
-    await tangkap(page, 'jadwal-interview-saklar');
-    const sebelum = suratTertahan().length;
-    await dlg.getByRole('button', { name: 'Lanjut' }).click();
-    await dlg.getByRole('button', { name: 'Ya, simpan & kirim' }).click();
-    await expect(dlg.getByText('Jadwal tersimpan')).toBeVisible({ timeout: 90_000 });
-    await expect.poll(() => suratTertahan().length, { timeout: 60_000 }).toBeGreaterThan(sebelum);
-
-    const surat = suratTertahan().filter((s) => s.tujuanAsli.includes(k.email));
-    const akhir = surat[surat.length - 1];
-    expect(akhir.mode, 'surat staging harus DITAHAN').not.toBe('LANGSUNG');
-    expect(akhir.perihal).toContain('Undangan Interview');
-    expect(akhir.teks).toContain('*undangan interview*');
-    expect(akhir.teks).toContain('Kantor Infarm Bandung');
-    expect(akhir.teks).toContain(ctx.polos!.nama.replace(/^Staff /, ''));
-    const kk = await prisma.kirimanKandidat.findFirst({
-      where: { applicationId: k.id, jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL' },
-      select: { status: true, perihal: true },
+test.describe.serial('Undangan interview — satu jendela', () => {
+  test('1. siapkan: lowongan tanpa tahap lain + user "ikut interview", tiga kandidat di Interview', async ({ admin }) => {
+    // Template email umum yang ada disimpan untuk dikembalikan di akhir.
+    const ada = await prisma.templateKiriman.findFirst({
+      where: kunciEmail,
+      select: { perihal: true, isi: true, sasaran: true, diubahOlehId: true },
     });
-    expect(kk, 'kiriman_kandidat tercatat (ikut jatah email per jam)').not.toBeNull();
+    ctx.asli = ada;
+    await prisma.templateKiriman.deleteMany({ where: kunciEmail });
+
+    ctx.low = await buatLowongan(admin, { nama: 'Kurir' });
+    ctx.user = `uji-pb.user.${kode()}@contoh.test`;
+    await tambahUser(admin, ctx.low.id, 'Pewawancara', ctx.user, { ikutInterview: true });
+    ctx.diam = await kandidat(admin.api, 'Interview Diam', ctx.low.id);
+    ctx.email = await kandidat(admin.api, 'Interview Email', ctx.low.id);
+    ctx.wa = await kandidat(admin.api, 'Interview WA', ctx.low.id);
+    for (const k of [ctx.diam, ctx.email, ctx.wa]) await lolosCv(admin, k);
   });
 
-  test('4. Ubah jadwal (sesi sudah ada) → Email: "Perubahan Jadwal —" dari template yang sama', async ({ admin }) => {
+  test('2. tanpa template email: Email NONAKTIF; "Tidak dikabari" tetap mengundang user lewat email', async ({ admin }) => {
+    const { page } = admin;
+    const k = ctx.diam!;
+    const dlg = await bukaJadwal(page, k.nama, 'Atur jadwal & kirim');
+    const saklar = dlg.getByRole('group', { name: 'Kabari kandidat lewat' });
+    await expect(saklar.getByRole('button', { name: 'WhatsApp', exact: true }), 'bawaan WhatsApp').toHaveAttribute('aria-pressed', 'true');
+    await expect(saklar.getByRole('button', { name: 'Email', exact: true })).toBeDisabled();
+    await expect(dlg.getByText('Template email interview belum dibuat')).toBeVisible();
+    await expect(dlg.getByRole('link', { name: /Template pesan → Undangan interview/ })).toHaveAttribute('href', '/hrd/template-pesan?tab=interview');
+    await expect(dlg.getByRole('checkbox', { name: /Pewawancara/ }), 'user "ikut interview" tercentang').toBeChecked();
+    await dlg.getByLabel('Tanggal interview').fill(besok());
+    await saklar.scrollIntoViewIfNeeded();
+    await tangkap(page, 'atur-jadwal-email-nonaktif');
+
+    await saklar.getByRole('button', { name: 'Tidak dikabari' }).click();
+    const sebelum = suratTertahan().length;
+    await dlg.getByRole('button', { name: 'Simpan & undang pewawancara' }).click();
+    const tanya = page.getByRole('dialog', { name: /kirim undangan/ });
+    await expect(tanya).toContainText(ctx.user!);
+    await expect(tanya).not.toContainText(k.email);
+    await tanya.getByRole('button', { name: 'Ya, simpan & kirim' }).click();
+    await expect.poll(() => suratTertahan().length, { timeout: 90_000 }).toBeGreaterThan(sebelum);
+    const keUser = suratUntuk(ctx.user!);
+    expect(keUser.length, 'user diundang').toBeGreaterThan(0);
+    expect(keUser[keUser.length - 1].mode, 'surat staging DITAHAN').not.toBe('LANGSUNG');
+    expect(suratUntuk(k.email).length, 'kandidat TIDAK menerima email').toBe(0);
+  });
+
+  test('3. server menolak email kandidat tanpa template (INTERVIEW_LANGSUNG & SCHEDULE_INTERVIEW)', async ({ admin }) => {
+    const r = await ditolak(
+      admin.api,
+      `/api/hrd/lamaran/${ctx.email!.id}`,
+      { action: 'INTERVIEW_LANGSUNG', mulai: `${besok(48)}T10:00`, kabar: 'EMAIL', userIds: [] },
+      [409],
+    );
+    expect(r.teks).toContain('Template email interview belum dibuat');
+    expect((await prisma.application.findUniqueOrThrow({ where: { id: ctx.email!.id } })).testSessionId, 'tidak ada sesi terbentuk').toBeNull();
+    const sesi = (await prisma.application.findUniqueOrThrow({ where: { id: ctx.diam!.id } })).testSessionId!;
+    await ditolak(admin.api, `/api/hrd/sessions/${sesi}`, { action: 'SCHEDULE_INTERVIEW', mulai: `${besok(48)}T10:00`, kabar: 'EMAIL' }, [409]);
+  });
+
+  test('4. template email disimpan → Email AKTIF; surat = pembuka + tabel rincian + penutup', async ({ admin }) => {
+    await kirim(admin.api, '/api/hrd/kiriman', {
+      action: 'TEMPLATE',
+      jenis: 'UNDANGAN_INTERVIEW',
+      saluran: 'EMAIL',
+      positionId: null,
+      perihal: 'Undangan Interview — Infarm',
+      isi: PEMBUKA,
+    });
     const { page } = admin;
     const k = ctx.email!;
-    await page.goto(`/hrd/lamaran?tab=INTERVIEW&posisi=${ctx.polos!.id}`);
-    await page.locator('tr', { hasText: k.nama }).getByRole('button', { name: 'Ubah jadwal' }).click();
-    const dlg = page.getByRole('dialog');
-    await expect(dlg.getByRole('group', { name: 'Kabari kandidat lewat' })).toBeVisible({ timeout: 60_000 });
-    await dlg.getByRole('textbox', { name: /^Tempat/ }).fill('Kantor Infarm Jakarta');
-    await tangkap(page, 'jadwal-interview-ubah-saklar');
+    const dlg = await bukaJadwal(page, k.nama, 'Atur jadwal & kirim');
+    const saklar = dlg.getByRole('group', { name: 'Kabari kandidat lewat' });
+    await expect(saklar.getByRole('button', { name: 'Email', exact: true })).toBeEnabled();
+    await expect(dlg.getByText('Template email interview belum dibuat')).toHaveCount(0);
+    await saklar.getByRole('button', { name: 'Email', exact: true }).click();
+    await dlg.getByLabel('Tanggal interview').fill(besok());
+    await dlg.getByRole('textbox', { name: /^Tempat/ }).fill('Kantor Infarm Bandung');
+    await saklar.scrollIntoViewIfNeeded();
+    await tangkap(page, 'atur-jadwal-email-aktif');
     const sebelum = suratTertahan().length;
-    await dlg.getByRole('button', { name: /^Simpan & kirim ulang undangan/ }).click();
-    await page.getByRole('button', { name: /^Ya/ }).last().click();
+    await dlg.getByRole('button', { name: /^Simpan & kirim undangan/ }).click();
+    const tanya = page.getByRole('dialog', { name: /kirim undangan/ });
+    await expect(tanya).toContainText(k.email);
+    await expect(tanya).toContainText(ctx.user!);
+    await tanya.getByRole('button', { name: 'Ya, simpan & kirim' }).click();
     await expect.poll(() => suratTertahan().length, { timeout: 90_000 }).toBeGreaterThan(sebelum);
-    const surat = suratTertahan().filter((s) => s.tujuanAsli.includes(k.email));
-    const akhir = surat[surat.length - 1];
-    expect(akhir.perihal).toMatch(/^Perubahan Jadwal — /);
-    expect(akhir.teks).toContain('Kantor Infarm Jakarta');
-    expect(akhir.teks).toContain('*undangan interview*');
+    await expect.poll(() => suratUntuk(k.email).length, { timeout: 60_000 }).toBeGreaterThan(0);
+
+    const akhir = suratUntuk(k.email).at(-1)!;
+    expect(akhir.mode).not.toBe('LANGSUNG');
+    expect(akhir.perihal).toBe('Undangan Interview — Infarm');
+    expect(akhir.teks).toContain('*Selamat*, Bapak/Ibu kami undang interview');
+    expect(akhir.teks).toMatch(/Hari & waktu: .+ - Selesai\nTempat: Kantor Infarm Bandung/);
+    expect(akhir.teks.trimEnd()).toMatch(/Hormat kami,\nTim Rekrutmen Infarm$/);
+    expect(suratUntuk(ctx.user!).length, 'user ikut diundang').toBeGreaterThan(1);
   });
 
-  test('5. Jadwalkan interview → WhatsApp: tanpa email kandidat, panel WA terbuka', async ({ admin }) => {
+  test('5. Ubah jadwal (sesi sudah ada) → Email: "Perubahan Jadwal —", tanpa Tempat tetap berrincian', async ({ admin }) => {
+    const { page } = admin;
+    const k = ctx.email!;
+    const dlg = await bukaJadwal(page, k.nama, 'Ubah jadwal');
+    await dlg.getByRole('group', { name: 'Kabari kandidat lewat' }).getByRole('button', { name: 'Email', exact: true }).click();
+    await dlg.getByRole('textbox', { name: /^Tempat/ }).fill('');
+    const sebelum = suratUntuk(k.email).length;
+    await dlg.getByRole('button', { name: /^Simpan & kirim undangan/ }).click();
+    await page.getByRole('dialog', { name: /kirim undangan/ }).getByRole('button', { name: 'Ya, simpan & kirim' }).click();
+    await expect.poll(() => suratUntuk(k.email).length, { timeout: 90_000 }).toBeGreaterThan(sebelum);
+    const akhir = suratUntuk(k.email).at(-1)!;
+    expect(akhir.perihal).toMatch(/^Perubahan Jadwal — /);
+    expect(akhir.teks).toContain('Hari & waktu:');
+    expect(akhir.teks).not.toContain('Tempat:');
+  });
+
+  test('6. WhatsApp (bawaan): panel WA terbuka di jendela yang SAMA, kandidat tanpa email', async ({ admin }) => {
     const { page } = admin;
     const k = ctx.wa!;
-    await page.goto(`/hrd/lamaran?tab=INTERVIEW&posisi=${ctx.polos!.id}`);
-    await page.locator('tr', { hasText: k.nama }).getByRole('button', { name: 'Atur jadwal & kirim' }).click();
-    const dlg = page.getByRole('dialog', { name: 'Jadwalkan interview' });
-    const besok = new Date(Date.now() + 7 * 3600_000 + 48 * 3600_000).toISOString().slice(0, 10);
-    await dlg.getByRole('textbox', { name: /^Tanggal/ }).fill(besok);
-    await expect(dlg.getByRole('button', { name: 'WhatsApp', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    const sebelum = suratTertahan().filter((s) => s.tujuanAsli.includes(k.email)).length;
-    await dlg.getByRole('button', { name: 'Simpan jadwal' }).click();
-    await expect(dlg.getByText('Jadwal tersimpan')).toBeVisible({ timeout: 90_000 });
-    // Panel WA interview yang sudah ada — pemilih template-nya terlihat.
-    await expect(dlg.getByRole('combobox').first()).toBeVisible();
-    await tangkap(page, 'jadwal-interview-wa-panel');
-    expect(suratTertahan().filter((s) => s.tujuanAsli.includes(k.email)).length, 'tidak ada email ke kandidat').toBe(sebelum);
+    const dlg = await bukaJadwal(page, k.nama, 'Atur jadwal & kirim');
+    await dlg.getByLabel('Tanggal interview').fill(besok(48));
+    await dlg.getByRole('button', { name: 'Simpan & buka WhatsApp' }).click();
+    await page.getByRole('dialog', { name: /kirim undangan/ }).getByRole('button', { name: 'Ya, simpan & kirim' }).click();
+    await expect(dlg.getByRole('heading', { name: 'Kirim undangan ke kandidat lewat WhatsApp' })).toBeVisible({ timeout: 90_000 });
+    await expect(dlg.getByText('Jadwal tersimpan')).toBeVisible();
+    await expect(dlg.getByText('Memuat…')).toHaveCount(0, { timeout: 60_000 });
+    await tangkap(page, 'atur-jadwal-wa-panel');
+    expect(suratUntuk(k.email).length, 'tidak ada email ke kandidat').toBe(0);
   });
 
-  test('6. bersihkan template WA uji (termasuk sisa putaran sebelumnya)', async ({ admin }) => {
-    const sisa = await prisma.templateWa.findMany({ where: { judul: JUDUL_WA }, select: { id: true } });
-    for (const t of sisa) {
-      const r = await admin.api.delete(`/api/hrd/template-wa/${t.id}`);
-      expect(r.status()).toBe(200);
+  test('7. kembalikan template email interview staging seperti semula', async () => {
+    await prisma.templateKiriman.deleteMany({ where: kunciEmail });
+    if (ctx.asli) {
+      await prisma.templateKiriman.create({
+        data: { ...kunciEmail, tahap: null, perihal: ctx.asli.perihal, isi: ctx.asli.isi, sasaran: ctx.asli.sasaran, diubahOlehId: ctx.asli.diubahOlehId },
+      });
     }
-    expect(await prisma.templateWa.count({ where: { judul: JUDUL_WA } })).toBe(0);
+    expect(await prisma.templateKiriman.count({ where: kunciEmail })).toBe(ctx.asli ? 1 : 0);
   });
 });

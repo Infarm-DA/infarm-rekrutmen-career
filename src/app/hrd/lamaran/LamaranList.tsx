@@ -10,7 +10,6 @@ import Modal, { KakiModal } from '../_ui/Modal';
 import TinjauJawaban from '../_ui/TinjauJawaban';
 import TinjauHasilTes, { type HasilSesi } from '../_ui/TinjauHasilTes';
 import JadwalInterview, { type JadwalSesi } from '../_ui/JadwalInterview';
-import InterviewLangsung from '../_ui/InterviewLangsung';
 import PanelWaInterview from '../_ui/PanelWaInterview';
 import KonfirmasiKirim, { type PenerimaSurat } from '../_ui/KonfirmasiKirim';
 import KirimHasilMassal from '../_ui/KirimHasilMassal';
@@ -1605,7 +1604,9 @@ export default function LamaranList({
       tambah('INTERVIEW_LANGSUNG', true, (kelas) => (
         <button
           onClick={() => {
-            setInterviewLangsungFor(it.id);
+            // SATU jendela "Atur jadwal & kirim" untuk semua kandidat (26 Oktober
+            // 2026) — yang belum punya sesi membaca bahannya dari lamaran.
+            void bukaJadwal(it.id, 'lamaran');
             setTolakFor(null);
             setWaFor(null);
           }}
@@ -1852,8 +1853,6 @@ export default function LamaranList({
 
   // --- Jendela penjadwalan interview ---
   const [jadwalFor, setJadwalFor] = useState<string | null>(null);
-  /** Lamaran yang sedang dijadwalkan langsung ke interview (22 September 2026). */
-  const [interviewLangsungFor, setInterviewLangsungFor] = useState<string | null>(null);
   /** Pop-up "Pindahkan ke Lolos CV" (20 Oktober 2026) — 1 atau banyak. */
   const [pindahFor, setPindahFor] = useState<string[] | null>(null);
   /** Jendela kirim prescreening / link psikotes (20 Oktober 2026). */
@@ -2046,7 +2045,6 @@ export default function LamaranList({
     setKirimFor(null);
     setKeluarFor(null);
     setJadwalFor(null);
-    setInterviewLangsungFor(null);
     setWaInterviewFor(null);
     setRincianFor(id);
     setSunting(true);
@@ -2058,11 +2056,12 @@ export default function LamaranList({
   const [jadwalSesi, setJadwalSesi] = useState<JadwalSesi | null>(null);
   const [jadwalError, setJadwalError] = useState<string | null>(null);
 
-  async function bukaJadwal(sessionId: string) {
-    setJadwalFor(sessionId);
+  /** `id` = sesi, atau lamaran (`dari: 'lamaran'`) untuk kandidat yang belum punya sesi. */
+  async function bukaJadwal(id: string, dari: 'sesi' | 'lamaran' = 'sesi') {
+    setJadwalFor(id);
     setJadwalSesi(null);
     setJadwalError(null);
-    const res = await fetch(`/api/hrd/sessions/${sessionId}/jadwal`);
+    const res = await fetch(dari === 'sesi' ? `/api/hrd/sessions/${id}/jadwal` : `/api/hrd/lamaran/${id}/interview`);
     if (!res.ok) {
       const json = await res.json().catch(() => ({}));
       setJadwalError(json.message ?? 'Gagal membaca jadwalnya.');
@@ -4614,12 +4613,12 @@ export default function LamaranList({
           ) : jadwalSesi ? (
             <JadwalInterview
               jadwal={jadwalSesi}
-              peringatan={peringatanCekNama([items.find((i) => i.testSessionId === jadwalSesi.sesiId)?.id])}
+              peringatan={peringatanCekNama([jadwalSesi.lamaranId])}
               tutup={() => setJadwalFor(null)}
-              selesai={(kabar, bukaWa) => {
-                // Kandidat dikabari lewat WhatsApp: panel WA interview yang
-                // sudah ada langsung dibuka untuk sesi ini (26 Oktober 2026).
-                if (bukaWa) setWaInterviewFor(jadwalSesi.sesiId);
+              // Panel WhatsApp terbuka di jendela yang sama sesudah disimpan;
+              // daftarnya disegarkan tanpa menutup jendela.
+              segarkan={() => router.refresh()}
+              selesai={(kabar) => {
                 setJadwalFor(null);
                 setNotice(kabar);
                 router.refresh();
@@ -4995,16 +4994,8 @@ export default function LamaranList({
         </Modal>
       )}
 
-      {/* ------------------- Jendela "Jadwalkan interview" (tanpa psikotes) */}
-      {interviewLangsungFor && (
-        <Modal tutup={() => setInterviewLangsungFor(null)} label="Jadwalkan interview">
-          <InterviewLangsung
-            lamaranId={interviewLangsungFor}
-            tutup={() => setInterviewLangsungFor(null)}
-            peringatan={peringatanCekNama([interviewLangsungFor])}
-          />
-        </Modal>
-      )}
+      {/* Jendela "Jadwalkan interview" (tanpa psikotes) DIGABUNG ke "Atur jadwal
+          & kirim" di atas (26 Oktober 2026). */}
 
       {/* ------------------------------ Jendela "Kirim WA undangan interview" */}
       {waInterviewFor && (

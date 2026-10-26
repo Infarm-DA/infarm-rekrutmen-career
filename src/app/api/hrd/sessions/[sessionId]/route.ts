@@ -30,6 +30,7 @@ import { aturJejakKeputusan } from '@/lib/jejak-keluar';
 import { KODE_ALASAN_TIDAK_LOLOS, teksAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
 import { rebuildCandidateLink } from '@/lib/candidate-token';
 import { sebutanPosisi } from '@/lib/lowongan';
+import { naskahEmailInterview, PESAN_TEMPLATE_EMAIL_BELUM } from '@/lib/naskah-interview';
 
 // Pengiriman surat: satu surat paling lama 45 dtk (BATAS_SMTP, smtp-ulang.ts) — 60 dtk sah di Vercel Hobby.
 export const maxDuration = 60;
@@ -125,7 +126,15 @@ const bodySchema = z.discriminatedUnion('action', [
     lokasi: z.string().max(500).optional(),
     pewawancara: z.string().max(200).optional(),
     catatan: z.string().max(2000).optional(),
-    tamu: z.array(z.string().email('Alamat pewawancara tidak sah.')).max(10).default([]),
+    // 30: jendela "Atur jadwal & kirim" (26 Oktober 2026) menggabung user
+    // lowongan yang dicentang dengan email tamu tambahan.
+    tamu: z.array(z.string().email('Alamat pewawancara tidak sah.')).max(30).default([]),
+    /**
+     * Nomor WhatsApp kandidat (26 Oktober 2026), disimpan ke lamarannya.
+     * Tidak disebut = jangan disentuh. Diabaikan kalau nomor yang dipakai
+     * datang dari formulir kandidat — jendelanya mengunci kotaknya.
+     */
+    telepon: z.string().max(60).nullish(),
     /**
      * Kirim undangannya sekarang. Dimatikan berarti jadwalnya hanya disimpan —
      * berguna saat waktunya masih mungkin bergeser dan HRD belum mau kandidat
@@ -138,7 +147,9 @@ const bodySchema = z.discriminatedUnion('action', [
      * `kirim` kalau disebut:
      *  - EMAIL    → surat kandidat (template) + surat internal;
      *  - WHATSAPP → surat internal saja; layar membuka panel WA sesudahnya;
-     *  - TIDAK    → jadwal disimpan, tidak ada yang dikirim (= `kirim: false`).
+     *  - TIDAK    → kandidat tidak dikabari; user/tamu yang dicentang TETAP
+     *              menerima undangan email (26 Oktober 2026). `kirim: false`
+     *              tanpa `kabar` (panel halaman sesi) tetap tidak mengirim apa pun.
      */
     kabar: z.enum(['EMAIL', 'WHATSAPP', 'TIDAK']).optional(),
     /**
@@ -692,9 +703,19 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
 
         const sebelum = await prisma.testSession.findUnique({
           where: { id: params.sessionId },
-          select: { interviewSentAt: true },
+          select: {
+            interviewSentAt: true,
+            candidate: { select: { phone: true } },
+            applications: { select: { id: true }, take: 1 },
+          },
         });
         const perubahan = sebelum?.interviewSentAt !== null;
+
+        // Email kandidat tanpa template email tersimpan DITOLAK sebelum jadwal
+        // disimpan (26 Oktober 2026) — tidak ada lagi bunyi cadangan.
+        if (body.kabar === 'EMAIL' && !(await naskahEmailInterview()).siap) {
+          return NextResponse.json({ message: PESAN_TEMPLATE_EMAIL_BELUM }, { status: 409 });
+        }
 
         const session = await setJadwalInterview({
           sessionId: params.sessionId,
@@ -711,13 +732,26 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
 
         note = `${perubahan ? 'Mengubah' : 'Mengatur'} jadwal interview: ${fmt(mulai)}, ${body.menit} menit` +
           (body.lokasi ? ` di ${body.lokasi.trim()}` : '') + '.';
+
+        // Nomor WA kandidat — hanya kalau nomor yang dipakai pesan WA memang
+        // nomor lamaran (`nomorKandidat()` mendahulukan formulir kandidat).
+        const lamaranSesi = sebelum?.applications[0]?.id;
+        if (body.telepon !== undefined && lamaranSesi && !sebelum?.candidate?.phone?.trim()) {
+          await prisma.application.update({
+            where: { id: lamaranSesi },
+            data: { phone: body.telepon?.trim() || null },
+          });
+        }
         payload = {
           interviewAt: session.interviewAt,
           interviewMinutes: session.interviewMinutes,
         };
 
         const kabar = body.kabar ?? (body.kirim ? null : 'TIDAK');
-        if (kabar === 'TIDAK') {
+        // "Tidak dikabari" dari jendela baru (kabar disebut): kandidat tidak
+        // dikabari, tapi user/tamu yang dicentang tetap diundang. Tanpa tamu —
+        // atau dari panel lama (`kirim: false`) — tidak ada yang dikirim.
+        if (kabar === 'TIDAK' && (body.kabar !== 'TIDAK' || body.tamu.length === 0)) {
           note += ' Undangan belum dikirim — jadwal baru disimpan.';
           break;
         }
@@ -729,7 +763,8 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           sessionId: params.sessionId,
           olehId: user.id,
           // Form data diri hanya ikut lewat EMAIL — pesan WhatsApp tidak membawanya.
-          sertakanForm: body.sertakanForm && kabar !== 'WHATSAPP',
+          // null = panel halaman sesi (tanpa `kabar`), yang memang mengirim email.
+          sertakanForm: body.sertakanForm && (kabar === 'EMAIL' || kabar === null),
           formValidForDays: body.formValidForDays,
           perubahan,
           // null = perilaku lama (dibaca dari sesinya).

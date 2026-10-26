@@ -15,6 +15,7 @@
  *      naskahnya sendiri dan tidak ada yang bisa mengirim apa pun.
  */
 
+import { userJadwal } from '../src/lib/jadwal-bahan';
 import {
   naskahUndanganTesEmail,
   pasangTautan,
@@ -481,6 +482,21 @@ console.log('\nUndangan interview lewat email (26 Oktober 2026)');
     isiTemplateKiriman('{{tanggal}} · {{jam}} · {{lokasi}}', { tanggal: 'Senin, 2 November 2026', jam: '09.00 - Selesai', lokasi: 'Kantor' }).teks,
     'Senin, 2 November 2026 · 09.00 - Selesai · Kantor',
   );
+}
+
+// "Atur jadwal & kirim" (26 Oktober 2026): user lowongan yang dicentang.
+console.log('\nUser lowongan di jendela jadwal interview (26 Oktober 2026)');
+{
+  const daftar = [
+    { id: 'a', nama: 'Ani', email: 'Ani@contoh.test', peran: null, ikutInterview: true },
+    { id: 'b', nama: 'Budi', email: 'budi@contoh.test', peran: 'Manajer', ikutInterview: false },
+  ];
+  const pertama = userJadwal(daftar, null);
+  sama('jadwal pertama: centang = "ikut interview"', pertama.users.map((u) => u.dicentang), [true, false]);
+  const ada = userJadwal(daftar, ['budi@contoh.test', ' lain@contoh.test ']);
+  sama('jadwal yang ada: centang = tamunya sendiri', ada.users.map((u) => u.dicentang), [false, true]);
+  sama('tamu yang bukan user jadi "email lain"', ada.tamuLain, ['lain@contoh.test']);
+  sama('huruf besar-kecil tidak membedakan', userJadwal(daftar, ['ANI@contoh.test']).users[0].dicentang, true);
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

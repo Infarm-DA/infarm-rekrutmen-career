@@ -31,6 +31,7 @@ import { bolehKirimPsikotes } from '@/lib/tahap';
 import { bacaTabSatuLamaran } from '@/lib/hitung-tab';
 import { halanganLolosCv } from '@/lib/masuk-tahap';
 import { denganRiwayat } from '@/lib/riwayat-tahap';
+import { naskahEmailInterview, PESAN_TEMPLATE_EMAIL_BELUM } from '@/lib/naskah-interview';
 
 /** Bentuk hasil pengiriman dari `src/lib/mailer.ts`. */
 type HasilKirim =
@@ -537,11 +538,23 @@ export async function jadwalkanInterviewLangsung(args: {
   catatan: string | null;
   /** Id `position_users` yang dikirimi undangan email. Boleh kosong. */
   userIds: string[];
+  /** Email tamu tambahan yang bukan user lowongan. */
+  tamu?: string[];
   kirimEmailKandidat: boolean;
+  /** Form kandidat ikut di email kandidat (hanya kalau `kirimEmailKandidat`). */
+  sertakanForm?: boolean;
+  formValidForDays?: number;
   /** Tidak disebut = jangan disentuh; lihat `tandaiLolosCv()`. */
   telepon?: string | null;
 }): Promise<HasilInterviewLangsung> {
   const lamaran = await siapkanPindahInterview(args.lamaranId);
+
+  // Email kandidat tanpa template email tersimpan DITOLAK sebelum apa pun
+  // ditulis (26 Oktober 2026): sesi yang sudah terbentuk memindahkan orangnya,
+  // lalu email yang tidak bisa dikirim meninggalkan kandidat tanpa kabar.
+  if (args.kirimEmailKandidat && !(await naskahEmailInterview()).siap) {
+    throw new AksiLamaranError(PESAN_TEMPLATE_EMAIL_BELUM, 409);
+  }
 
   if (args.menit < 15 || args.menit > 480) {
     throw new AksiLamaranError('Perkiraan durasi interview antara 15 dan 480 menit.', 400);
@@ -601,7 +614,7 @@ export async function jadwalkanInterviewLangsung(args: {
         catatan: args.catatan,
         // User yang dipilih disimpan sebagai tamu undangan: dari sinilah
         // pengubahan jadwal dan pengiriman ulang tahu siapa penerimanya.
-        tamu: users.map((u) => u.email.toLowerCase().trim()),
+        tamu: [...new Set([...users.map((u) => u.email), ...(args.tamu ?? [])].map((e) => e.toLowerCase().trim()))],
       },
     }, tx);
     await riwayat.catat({
@@ -616,8 +629,9 @@ export async function jadwalkanInterviewLangsung(args: {
   const kirim = await kirimUndanganInterview({
     sessionId: sesi.id,
     olehId: args.olehId,
-    sertakanForm: false,
-    formValidForDays: 14,
+    // Form data diri hanya ikut lewat EMAIL — pesan WhatsApp tidak membawanya.
+    sertakanForm: Boolean(args.sertakanForm) && args.kirimEmailKandidat,
+    formValidForDays: args.formValidForDays ?? 14,
     perubahan: false,
     kirimKeKandidat: args.kirimEmailKandidat,
   });

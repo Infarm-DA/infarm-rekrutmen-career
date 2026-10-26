@@ -3,17 +3,21 @@ import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
 import { readSmtpEnv } from '@/lib/env';
 import { sebutanPosisi } from '@/lib/lowongan';
+import { naskahEmailInterview } from '@/lib/naskah-interview';
+import { userJadwal } from '@/lib/jadwal-bahan';
 
 export const dynamic = 'force-dynamic';
 
 /**
- * Bahan jendela "Jadwalkan interview" untuk kandidat Lolos CV (22 September
- * 2026). HANYA MEMBACA — penyimpanannya lewat `action: 'INTERVIEW_LANGSUNG'`
- * pada route lamaran.
+ * Bahan jendela "Atur jadwal & kirim" untuk kandidat di tab Interview yang
+ * BELUM punya sesi (lowongan tanpa psikotes). HANYA MEMBACA — penyimpanannya
+ * lewat `action: 'INTERVIEW_LANGSUNG'` pada route lamaran.
  *
- * Dibaca saat jendelanya dibuka, bukan ikut dimuat bersama daftar lamaran:
- * daftar user tiap lowongan tidak dibutuhkan untuk ratusan baris yang tidak
- * pernah dibuka jendelanya.
+ * Bentuknya SAMA dengan `GET /api/hrd/sessions/[id]/jadwal` (26 Oktober 2026):
+ * satu jendela untuk semua kandidat, jadi dua sumber bahan harus bisa dibaca
+ * tanpa percabangan di layar. `sesiId` null yang membedakannya.
+ *
+ * Dibaca saat jendelanya dibuka, bukan ikut dimuat bersama daftar lamaran.
  */
 export async function GET(_req: Request, { params }: { params: { id: string } }) {
   const user = await getApiHrdUser();
@@ -23,7 +27,6 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     where: { id: params.id },
     select: {
       id: true,
-      status: true,
       applicantName: true,
       applicantEmail: true,
       phone: true,
@@ -31,26 +34,51 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
       positionId: true,
       testSessionId: true,
       position: { select: { name: true, jabatan: true, posisi: true } },
+      screenings: {
+        where: { jenis: 'FORM' },
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+        select: { status: true, expiresAt: true },
+      },
     },
   });
   if (!lamaran) return NextResponse.json({ message: 'Lamaran tidak ditemukan.' }, { status: 404 });
 
-  const users = lamaran.positionId
+  const daftarUser = lamaran.positionId
     ? await prisma.positionUser.findMany({
         where: { positionId: lamaran.positionId, isActive: true },
         orderBy: { nama: 'asc' },
         select: { id: true, nama: true, email: true, peran: true, ikutInterview: true },
       })
     : [];
+  const { users, tamuLain } = userJadwal(daftarUser, null);
+  const naskah = await naskahEmailInterview();
+  const form = lamaran.screenings[0] ?? null;
 
   return NextResponse.json({
-    nama: lamaran.applicantName,
-    email: lamaran.applicantEmail,
-    telepon: lamaran.phone,
-    posisi: sebutanPosisi(lamaran.position, lamaran.positionApplied).teks,
-    adaLowongan: lamaran.positionId !== null,
-    sudahPunyaSesi: lamaran.testSessionId !== null,
-    users,
-    smtpSiap: readSmtpEnv() !== null,
+    ok: true,
+    jadwal: {
+      sesiId: null,
+      lamaranId: lamaran.id,
+      nama: lamaran.applicantName ?? lamaran.applicantEmail,
+      tujuan: lamaran.applicantEmail,
+      posisi: sebutanPosisi(lamaran.position, lamaran.positionApplied).teks,
+      bolehDijadwalkan: lamaran.positionId !== null && lamaran.testSessionId === null,
+      alasanTidakBoleh:
+        lamaran.testSessionId !== null
+          ? 'Lamaran ini sudah punya sesi (link tes atau jadwal). Atur jadwalnya dari tab tempat orangnya sekarang.'
+          : lamaran.positionId === null
+            ? 'Lamaran ini belum dipetakan ke lowongan. Tetapkan lowongannya dulu lewat "Ubah data" — daftar user dibaca dari lowongan.'
+            : null,
+      smtpSiap: readSmtpEnv() !== null,
+      templateEmailSiap: naskah.siap,
+      bisaKirimForm: true,
+      formSebelumnya: form ? { status: form.status, expiresAt: form.expiresAt.toISOString() } : null,
+      users,
+      tamuLain,
+      telepon: lamaran.phone,
+      teleponDariProfil: false,
+      tersimpan: null,
+    },
   });
 }
