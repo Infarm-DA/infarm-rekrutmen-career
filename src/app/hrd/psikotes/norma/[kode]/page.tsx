@@ -20,6 +20,8 @@ import { jalanTerbuka } from '@/lib/hitung-ulang';
 import { PageHeader } from '../../../_ui/StatTile';
 import { Kartu } from '../../../_ui/Kartu';
 import { Lencana } from '../../../_ui/Lencana';
+import { ChipSaring } from '../../../_ui/Chip';
+import { polaDiscTanpaRumus } from '@/lib/kelengkapan-psikotes';
 import { KELAS_TABEL } from '../../../_ui/Tabel';
 import { KELAS_TAUTAN } from '../../../_ui/Isian';
 import SubTabHalaman from '../../../_ui/SubTabHalaman';
@@ -53,7 +55,7 @@ export default async function NormaPage({
   searchParams,
 }: {
   params: { kode: string };
-  searchParams?: { tab?: string };
+  searchParams?: { tab?: string; saring?: string };
 }) {
   const kode = kodeTafsirDariSlug(params.kode);
   if (!kode) notFound();
@@ -96,6 +98,12 @@ export default async function NormaPage({
   ]);
   const aktif = versi.find((v) => v.isActive) ?? null;
   const tafsirAktif = tafsir.find((v) => v.aktif) ?? null;
+  // DISC: pola tanda tanpa aturan, dari versi tafsir BERLAKU — fungsi yang sama
+  // dengan Kelengkapan di tab Tes.
+  const isiAktif = (tafsirAktif?.isi ?? null) as IsiTafsir | null;
+  const polaTanpaAturan =
+    kode === 'DISC' && isiAktif?.kode === 'DISC' ? polaDiscTanpaRumus(isiAktif.aturan.map((a) => ({ signs: a.signs }))) : [];
+  const saringTanpaAturan = searchParams?.saring === 'tanpa-aturan';
   const nama = await namaPengguna([...versi.map((v) => v.dibuatOlehId), ...tafsir.map((v) => v.dibuatOlehId), jalan?.olehId ?? null]);
   const sidikRepo = kodeNorma ? sidikBerkasRepo(kodeNorma) : null;
   const sidikOf = (v: (typeof versi)[number]) => v.sidik ?? sidikTersimpan(v.bands);
@@ -208,6 +216,46 @@ export default async function NormaPage({
               jenis="berkas"
             />
           )}
+          {/* Kombinasi tanda DISC yang belum punya aturan (26 Oktober 2026) —
+              fungsi hitung yang SAMA dengan kolom Kelengkapan tab Tes
+              (`polaDiscTanpaRumus`). Aturan tidak pernah diisi aplikasi; pola
+              ini menunggu psikolog. */}
+          {tab === 'aturan' && kode === 'DISC' && (
+            <section id="tanpa-aturan" className="scroll-mt-20 rounded-xl border border-amber-200 bg-amber-50 p-4 text-isi text-amber-900">
+              <div className="flex flex-wrap items-center gap-2">
+                <strong className="font-semibold">
+                  {polaTanpaAturan.length === 0
+                    ? 'Semua kombinasi tanda sudah punya aturan.'
+                    : `${polaTanpaAturan.length} kombinasi belum ada aturannya`}
+                </strong>
+                <span className="ml-auto flex gap-1.5">
+                  <ChipSaring aktif={!saringTanpaAturan} href={`${href('aturan')}`}>
+                    Semua aturan
+                  </ChipSaring>
+                  <ChipSaring aktif={saringTanpaAturan} href={`${href('aturan')}&saring=tanpa-aturan#tanpa-aturan`}>
+                    Belum ada aturan {polaTanpaAturan.length}
+                  </ChipSaring>
+                </span>
+              </div>
+              {polaTanpaAturan.length > 0 && (
+                <>
+                  <ul className="mt-2 flex flex-wrap gap-1.5">
+                    {polaTanpaAturan.map((p) => (
+                      <li key={p}>
+                        <Lencana nada="amber">{p} · belum ada aturan</Lencana>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-2 max-w-baca text-meta">
+                    Line yang tandanya jatuh ke pola ini tampil tanpa profil dan diberi peringatan &quot;perlu penilaian
+                    psikolog&quot;. Aturannya hanya dari dokumen psikolog — tambahkan lewat &quot;Ubah aturan di layar&quot;
+                    atau unggah berkas aturan, setelah psikolog menetapkannya.
+                  </p>
+                </>
+              )}
+            </section>
+          )}
+          {!(tab === 'aturan' && kode === 'DISC' && saringTanpaAturan) && (
           <TafsirPanel
             key={`${tafsirAktif?.id ?? 'kosong'}:${tab}`}
             kode={kode}
@@ -219,6 +267,7 @@ export default async function NormaPage({
             tes={tes}
             tautanNorma={kodeNorma ? href('norma') : null}
           />
+          )}
           <p className="max-w-baca text-meta text-tinta-redup">
             Kalimat dan aturan hanya dari dokumen HRD atau psikolog — yang dikosongkan ditolak, tidak diisi apa pun.{' '}
             {kode === 'PAPI' && 'Butir tafsir per rentang skor bagian dari norma (tab Norma), karena berversi bersama batasnya. '}
