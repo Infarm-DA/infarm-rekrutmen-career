@@ -305,11 +305,11 @@ export function periksaTemplateKiriman(
     terpenuhi.push('Nama asli tes tidak disebut.');
   }
 
-  // Undangan interview (K4): tanpa tautan; tanggal & jam wajib. Sejak
-  // 26 Oktober 2026 juga EMAIL (template umum di template_kiriman) — tautan
-  // form data diri ditempel otomatis di bawah isi, bukan lewat penanda.
+  // Undangan interview (K4): tanpa tautan. Tanggal & jam wajib di WHATSAPP;
+  // versi EMAIL (26 Oktober 2026) cuma PEMBUKA — rincian jadwal, formulir, dan
+  // penutup disusun `suratUndanganInterview()`, jadi keduanya tidak wajib.
   if (t.jenis === 'UNDANGAN_INTERVIEW') {
-    const kurang = (['tanggal', 'jam'] as const).filter((k) => !semua.includes(k));
+    const kurang = t.saluran === 'EMAIL' ? [] : (['tanggal', 'jam'] as const).filter((k) => !semua.includes(k));
     if (kurang.length > 0) {
       tolak.push(
         `Wajib memuat ${kurang.map((k) => `{{${k}}}`).join(' dan ')} — tanpa itu kandidat tidak tahu kapan harus datang.`,
@@ -485,27 +485,22 @@ export function naskahBawaan(t: {
       // saat dikirim, bukan diketik di template (20 Oktober 2026).
       return { perihal: null, isi: CONTOH_PRESCREENING_WA };
     case 'UNDANGAN_INTERVIEW':
-      // Isi surat undangan interview yang selama ini disusun `kirimJadwalInterview()`,
-      // dengan penanda di tempat datanya. Dipakai hanya kalau belum ada template
-      // email tersimpan DAN belum ada template WhatsApp interview sama sekali —
-      // lihat `naskahEmailInterview()` di `undangan-interview.ts`.
+      // PEMBUKA email undangan interview — hanya isi awal kotak penyunting.
+      // Tidak pernah dikirim: email ke kandidat menunggu template tersimpan
+      // (`naskahEmailInterview().siap`). Rincian, formulir, dan penutup disusun
+      // `suratUndanganInterview()`.
       return { perihal: perihal('Undangan Interview — Infarm'), isi: NASKAH_UNDANGAN_INTERVIEW_EMAIL };
   }
 }
 
-/** Badan surat undangan interview bawaan — catatan & form ditempel otomatis di bawahnya. */
+/**
+ * Pembuka bawaan email undangan interview — rincian jadwal (tabel), formulir,
+ * dan penutup ditempel otomatis di bawahnya oleh `suratUndanganInterview()`.
+ */
 export const NASKAH_UNDANGAN_INTERVIEW_EMAIL = [
   'Yth. {{nama}},',
   '',
-  'Selamat, Bapak/Ibu kami undang untuk mengikuti tahap interview di Infarm. Berikut rinciannya:',
-  '',
-  'Hari & waktu: {{tanggal}}, {{jam}}',
-  'Tempat: {{lokasi}}',
-  '',
-  'Mohon balas email ini apabila waktu tersebut berhalangan, agar dapat kami jadwalkan ulang.',
-  '',
-  'Hormat kami,',
-  'Tim Rekrutmen Infarm',
+  'Selamat, Bapak/Ibu kami undang untuk mengikuti tahap interview untuk posisi {{posisi}} di Infarm. Berikut rinciannya:',
 ].join('\n');
 
 /**

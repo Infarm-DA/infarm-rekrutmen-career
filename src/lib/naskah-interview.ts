@@ -1,43 +1,36 @@
-import { prisma } from './prisma';
 import { templateUntuk } from './kiriman';
 import { isiTemplateKiriman } from './template-kiriman';
 import { dataUndanganInterview } from './template-wa';
 
 /**
- * Naskah email undangan interview (26 Oktober 2026), urutannya:
+ * Pembuka email undangan interview (26 Oktober 2026).
  *
- * 1. template EMAIL tersimpan (Template pesan → Undangan interview → Email);
- * 2. belum ada → template WHATSAPP interview yang default (atau yang pertama)
- *    — keputusan HRD: email diisi dari versi WhatsApp yang sudah ada;
- * 3. belum ada keduanya → naskah bawaan aplikasi (`NASKAH_UNDANGAN_INTERVIEW_EMAIL`).
+ * Email ke kandidat hanya terkirim kalau template EMAIL interview SUDAH
+ * DISIMPAN (Template pesan → Undangan interview → Email) — `siap`. Teks
+ * WhatsApp TIDAK lagi jadi cadangan isi email (keputusan HRD): dua saluran
+ * dengan gaya tulis berbeda, dan surat yang diam-diam memakai teks WhatsApp
+ * terbaca seperti pesan yang salah kirim. Naskah bawaan hanya isi awal kotak
+ * penyunting, tidak pernah dikirim.
  *
- * Halaman Template pesan menampilkan sumber yang SAMA, jadi yang terlihat di
- * sana = yang terkirim. Catatan jadwal dan tautan form ditempel di bawahnya oleh
- * `kirimJadwalInterview()`, bukan lewat penanda.
+ * Yang ditulis HRD hanya PEMBUKA; rincian jadwal, formulir, dan penutup
+ * disusun `suratUndanganInterview()` (`surat-interview.ts`).
  */
 export async function naskahEmailInterview(): Promise<{
   perihal: string;
   isi: string;
-  sumber: 'TERSIMPAN' | 'WHATSAPP' | 'BAWAAN';
+  siap: boolean;
 }> {
   const t = await templateUntuk({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL', tahap: null, positionId: null });
-  if (t.sumber !== 'BAWAAN') return { perihal: t.perihal ?? PERIHAL_INTERVIEW, isi: t.isi, sumber: 'TERSIMPAN' };
-  const wa = await prisma.templateWa
-    .findFirst({
-      where: { jenis: 'UNDANGAN_INTERVIEW' },
-      orderBy: [{ bawaan: 'desc' }, { urut: 'asc' }, { createdAt: 'asc' }],
-      select: { isi: true },
-    })
-    .catch(() => null);
-  if (wa) return { perihal: PERIHAL_INTERVIEW, isi: wa.isi, sumber: 'WHATSAPP' };
-  return { perihal: t.perihal ?? PERIHAL_INTERVIEW, isi: t.isi, sumber: 'BAWAAN' };
+  return { perihal: t.perihal ?? PERIHAL_INTERVIEW, isi: t.isi, siap: t.sumber !== 'BAWAAN' };
 }
 
 const PERIHAL_INTERVIEW = 'Undangan Interview — Infarm';
 
+export { PESAN_TEMPLATE_EMAIL_BELUM } from './surat-interview';
+
 /**
- * Mengisi penanda naskah interview. Baris rincian yang isinya kosong
- * ("Tempat:" tanpa lokasi) dibuang, bukan dikirim setengah — pola surat lama.
+ * Mengisi penanda pembuka. Baris "Label:" yang isinya kosong dibuang, bukan
+ * dikirim setengah.
  */
 export function isiNaskahInterview(
   n: { perihal: string; isi: string },

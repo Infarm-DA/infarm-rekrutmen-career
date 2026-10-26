@@ -1,5 +1,6 @@
 import { BRAND, PUTIH, TINTA, ZINC } from './warna';
 import { formatKeHtml } from './format-pesan';
+import { LABEL_RINCIAN_TETAP } from './surat-interview';
 /**
  * Versi HTML surat, disusun DARI teks polosnya sendiri.
  *
@@ -241,9 +242,12 @@ export function suratHtml(teks: string, opsi: { logoUrl?: string | null } = {}):
 
     // Blok rincian hanya kalau SELURUH barisnya berbentuk `Label: isi`, dan ada
     // lebih dari satu. Satu baris sendirian hampir selalu kalimat biasa yang
-    // kebetulan memuat titik dua.
+    // kebetulan memuat titik dua — KECUALI "Hari & waktu" undangan interview
+    // (26 Oktober 2026): tanpa Tempat ia tinggal sebaris, dan tetap tabel supaya
+    // surat tanpa lokasi tidak tampil berbeda dari surat yang berlokasi.
     const rincian = blok.map((b) => POLA_RINCIAN.exec(b));
-    if (blok.length > 1 && rincian.every((r) => r !== null)) {
+    const tetap = blok.length === 1 && (LABEL_RINCIAN_TETAP as readonly string[]).includes(rincian[0]?.[1] ?? '');
+    if ((blok.length > 1 || tetap) && rincian.every((r) => r !== null)) {
       const baris = rincian
         .map(
           (r) =>
@@ -285,12 +289,15 @@ export function suratHtml(teks: string, opsi: { logoUrl?: string | null } = {}):
  *
  * Satu-satunya bagian berkas ini yang membaca env, dan sengaja tidak lewat
  * `env.ts`: `cek:surat` harus jalan tanpa .env. Alamat localhost/http tidak
- * dipakai — gambar di surat dimuat oleh aplikasi email penerima, dan localhost
- * di sana bukan aplikasi ini; lebih baik tanpa logo daripada kotak gambar rusak.
+ * bisa dimuat aplikasi email penerima, jadi surat dari laptop memakai logo di
+ * alamat produksi (`LOGO_PRODUKSI`, 26 Oktober 2026 — keputusan HRD: surat
+ * selalu berlogo, di mana pun dikirim). Berkasnya publik dan sama persis.
  */
-function logoBawaan(): string | null {
-  const dasar = process.env.APP_BASE_URL?.trim().replace(/\/+$/, '');
-  if (!dasar || !dasar.startsWith('https://') || /localhost|127\.0\.0\.1/.test(dasar)) return null;
+export const LOGO_PRODUKSI = 'https://infarm-rekrutmen.vercel.app/logo-karier.png';
+
+export function logoBawaan(dasarUrl: string | undefined = process.env.APP_BASE_URL): string {
+  const dasar = dasarUrl?.trim().replace(/\/+$/, '');
+  if (!dasar || !dasar.startsWith('https://') || /localhost|127\.0\.0\.1/.test(dasar)) return LOGO_PRODUKSI;
   return `${dasar}/logo-karier.png`;
 }
 

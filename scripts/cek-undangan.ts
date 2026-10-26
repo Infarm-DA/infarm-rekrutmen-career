@@ -451,12 +451,20 @@ console.log('\nUndangan interview lewat email (26 Oktober 2026)');
     periksaTolak({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL', perihal: bawaan.perihal, isi: bawaan.isi }),
     [],
   );
+  // Versi EMAIL cuma pembuka (26 Oktober 2026): rincian jadwal disusun
+  // `suratUndanganInterview()`, jadi tanggal & jam tidak wajib di sana.
+  sama(
+    'email tanpa {{tanggal}}/{{jam}} DITERIMA (pembuka saja)',
+    periksaTolak({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL', perihal: 'Undangan', isi: 'Halo {{nama}}, selamat.' }),
+    [],
+  );
   benar(
-    'email tanpa {{jam}} ditolak',
-    periksaTolak({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL', perihal: 'Undangan', isi: 'Halo {{nama}}, {{tanggal}}' }).some(
+    'WhatsApp tanpa {{jam}} tetap ditolak',
+    periksaTolak({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'WHATSAPP', perihal: null, isi: 'Halo {{nama}}, {{tanggal}}' }).some(
       (m) => m.includes('{{jam}}'),
     ),
   );
+  benar('pembuka bawaan tanpa rincian & penutup', !bawaan.isi.includes('Hari & waktu') && !bawaan.isi.includes('Hormat kami'));
   benar(
     'email tanpa perihal ditolak',
     periksaTolak({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL', perihal: '', isi: '{{tanggal}} {{jam}}' }).length > 0,

@@ -7,7 +7,7 @@ import { sebutanPosisi } from './lowongan';
 import { terbitkanTautan } from './screening-link';
 import { emailKandidat, nomorKandidat } from './profil-kandidat';
 import { catatKiriman, periksaJatahEmail, statusDariHasil } from './kiriman';
-import { isiNaskahInterview, naskahEmailInterview } from './naskah-interview';
+import { isiNaskahInterview, naskahEmailInterview, PESAN_TEMPLATE_EMAIL_BELUM } from './naskah-interview';
 
 /**
  * Mengirim undangan interview beserta form kandidatnya.
@@ -215,26 +215,32 @@ export async function kirimUndanganInterview(args: {
    * mengirim email kandidat (jadwal tetap tersimpan, surat internal tetap
    * berangkat), dan sebabnya disebut.
    */
-  let jatahHabis: string | null = null;
+  let sebabTanpaEmail: string | null = null;
   let naskahKandidat: { perihal: string; isi: string } | null = null;
-  if (keKandidat && ke) {
+  // Template email belum dibuat → surat kandidat tidak dikirim (keputusan HRD
+  // 26 Oktober 2026), surat internal tetap. Jalur layar sudah menolaknya lebih
+  // dulu; ini untuk "Kirim undangan" yang membaca sesi lama.
+  const pembuka = keKandidat && ke ? await naskahEmailInterview() : null;
+  if (pembuka && !pembuka.siap) {
+    sebabTanpaEmail = PESAN_TEMPLATE_EMAIL_BELUM;
+  } else if (pembuka) {
     try {
       await periksaJatahEmail();
-      naskahKandidat = isiNaskahInterview(await naskahEmailInterview(), {
+      naskahKandidat = isiNaskahInterview(pembuka, {
         nama,
         posisi,
         mulai: sesi.interviewAt,
         lokasi: sesi.interviewLocation,
       });
     } catch (e) {
-      jatahHabis = e instanceof Error ? e.message : 'Jatah email per jam habis.';
+      sebabTanpaEmail = e instanceof Error ? e.message : 'Jatah email per jam habis.';
     }
   }
 
   const hasil = await kirimJadwalInterview({
     ke: ke ?? '',
     kirimKeKandidat: keKandidat,
-    kirimSuratKandidat: jatahHabis ? false : undefined,
+    kirimSuratKandidat: sebabTanpaEmail ? false : undefined,
     naskahKandidat,
     // Kandidat tanpa psikotes belum pernah mengisi formulir data diri, jadi
     // namanya dibaca dari lamarannya.
@@ -297,8 +303,8 @@ export async function kirimUndanganInterview(args: {
 
   catatan +=
     ' ' +
-    (jatahHabis
-      ? `Undangan email ke kandidat TIDAK dikirim — ${jatahHabis}`
+    (sebabTanpaEmail
+      ? `Undangan email ke kandidat TIDAK dikirim — ${sebabTanpaEmail}`
       : !hasil.kandidat
       ? 'Kandidat tidak dikirimi email — dikabari lewat WhatsApp.'
       : hasil.kandidat.terkirim

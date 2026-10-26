@@ -18,7 +18,8 @@
  *      benar-benar harus dikerjakan penerimanya.
  */
 
-import { suratHtml } from '../src/lib/surat-html';
+import { LOGO_PRODUKSI, logoBawaan, suratHtml } from '../src/lib/surat-html';
+import { PENUTUP_INTERVIEW, suratUndanganInterview } from '../src/lib/surat-interview';
 import { formatKeHtml, susunFormat, uraiFormat } from '../src/lib/format-pesan';
 import { TINTA } from '../src/lib/warna';
 import { BATAS_SMTP, bolehUlangSmtp } from '../src/lib/smtp-ulang';
@@ -211,6 +212,42 @@ console.log('\nTebal & miring (26 Oktober 2026)');
       ],
     ]) === 'Halo *Budi* ya',
   );
+}
+
+// Surat undangan interview — SATU penyusun (26 Oktober 2026). Dua tampilan
+// berbeda pada 24 Oktober: logo hanya dari alamat https, dan tabel hilang
+// kalau Tempat kosong. Keduanya dikunci di sini.
+console.log('\nSurat undangan interview (26 Oktober 2026)\n');
+{
+  const mulai = new Date('2026-11-02T02:00:00Z'); // Senin 09.00 WIB
+  const pembuka = { perihal: 'Undangan Interview — Infarm', isi: 'Yth. Budi,\n\nSelamat, Bapak/Ibu kami undang. Berikut rinciannya:' };
+  const lengkap = suratUndanganInterview({
+    pembuka,
+    mulai,
+    lokasi: 'Kantor Infarm Bandung',
+    catatan: 'Bawa KTP.\nDatang 10 menit lebih awal.',
+    tautanForm: 'https://contoh.test/s/abc.def',
+    formSampai: new Date('2026-11-01T10:00:00Z'),
+    perubahan: false,
+  });
+  const tanpaTempat = suratUndanganInterview({ pembuka, mulai, lokasi: '  ', catatan: null, tautanForm: null, formSampai: null, perubahan: false });
+  const hL = suratHtml(lengkap.teks, { logoUrl: logoBawaan('http://localhost:3200') });
+  const hT = suratHtml(tanpaTempat.teks, { logoUrl: logoBawaan('https://infarm-rekrutmen.vercel.app') });
+
+  benar('pembuka template di awal', lengkap.teks.startsWith('Yth. Budi,'));
+  benar('rincian: Hari & waktu · Tempat · Catatan berurutan', /Hari & waktu: .+ - Selesai\nTempat: Kantor Infarm Bandung\nCatatan: Bawa KTP\. Datang 10 menit lebih awal\./.test(lengkap.teks));
+  benar('rincian lengkap jadi tabel', (hL.match(/<tr>/g) ?? []).length === 3);
+  benar('tanpa Tempat: baris Tempat DIBUANG', !tanpaTempat.teks.includes('Tempat'));
+  benar('tanpa Tempat: Hari & waktu TETAP tabel', hT.includes('<table') && hT.includes('Hari &amp; waktu'));
+  benar('formulir jadi tombol "Buka formulir"', hL.includes('>Buka formulir</a>'));
+  benar('batas pengisian ditulis', /Mohon diisi paling lambat 1 November 2026\./.test(lengkap.teks));
+  benar('penutup tetap', lengkap.teks.trimEnd().endsWith(PENUTUP_INTERVIEW.join('\n')));
+  benar('tanpa formulir = tanpa tombol', !hT.includes('Buka formulir'));
+  benar('logo dari laptop = logo produksi', hL.includes(`src="${LOGO_PRODUKSI}"`));
+  benar('logo dari server https = alamatnya sendiri', hT.includes('src="https://infarm-rekrutmen.vercel.app/logo-karier.png"'));
+  const ubah = suratUndanganInterview({ pembuka, mulai, lokasi: null, catatan: null, tautanForm: null, formSampai: null, perubahan: true });
+  benar('perubahan: perihal & kalimat pembuka', ubah.perihal.startsWith('Perubahan Jadwal — ') && ubah.teks.startsWith('Jadwal interview Bapak/Ibu'));
+  benar('"Catatan: …" sendirian di surat lain tetap kalimat', !suratHtml('Catatan: mohon datang.').includes('<table'));
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

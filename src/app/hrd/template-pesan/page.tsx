@@ -339,16 +339,10 @@ async function TabInterview({ kanal }: { kanal: 'email' | 'wa' }) {
     return (
       <div>
         {saklar}
-        {naskah.sumber !== 'TERSIMPAN' && (
-          <p className="mb-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-700">
-            Belum ada template email tersimpan. Yang terkirim sekarang:{' '}
-            <strong>
-              {naskah.sumber === 'WHATSAPP'
-                ? 'teks template WhatsApp interview yang default'
-                : 'naskah bawaan aplikasi'}
-            </strong>{' '}
-            — itulah isi kotak di bawah. Catatan jadwal dan tautan form data diri selalu ditempel otomatis di
-            bawahnya.
+        {!naskah.siap && (
+          <p className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
+            <strong>Template email interview belum dibuat</strong> — email undangan interview ke kandidat belum
+            bisa dikirim sampai template ini disimpan. Kotak di bawah berisi contoh awal.
           </p>
         )}
         <PenyuntingTemplate

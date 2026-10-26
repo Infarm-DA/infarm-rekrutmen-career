@@ -1,0 +1,87 @@
+import { tulisWaktuWib } from './kalender';
+
+/**
+ * SATU penyusun email undangan interview untuk KANDIDAT (26 Oktober 2026).
+ *
+ * Dua tampilan berbeda pada 24 Oktober 2026 datang dari pengirim yang SAMA:
+ * logo hanya dipasang kalau suratnya dikirim dari alamat https (laptop tidak),
+ * dan tabel rincian hanya terbentuk kalau bloknya dua baris atau lebih — surat
+ * tanpa Tempat tinggal satu baris lalu jatuh jadi paragraf. Penyusun ini
+ * menetapkan bentuknya sendiri, dan `suratHtml()` menggambar blok rinciannya
+ * sebagai tabel walau tinggal satu baris (`LABEL_RINCIAN_TETAP` — hanya
+ * "Hari & waktu", baris yang selalu ada; "Catatan: …" sendirian di surat lain
+ * tetap kalimat biasa).
+ *
+ * Susunannya tetap, dan hanya bagian pertama yang ditulis HRD:
+ *
+ *   1. pembuka      — template email interview (Template pesan), penanda terisi
+ *   2. rincian      — Hari & waktu · Tempat · Catatan, sebagai tabel
+ *   3. formulir     — tombol "Buka formulir" + batas pengisian, kalau ikut
+ *   4. penutup      — kalimat jadwal ulang + salam, tidak bisa disunting
+ *
+ * Tempat yang kosong DIBUANG barisnya (keputusan HRD), bukan ditulis "—".
+ * Catatan jadwal dirapatkan ke satu baris: sel tabel membaca satu baris
+ * `Label: isi`, dan catatan yang patah di tengah tabel jatuh jadi paragraf lepas.
+ *
+ * MURNI — dipakai mailer, pratinjau Template pesan, dan `cek:surat`.
+ */
+export const LABEL_RINCIAN_TETAP = ['Hari & waktu'] as const;
+
+/** Kalimat penolakan saat email kandidat diminta tapi templatenya belum ada. */
+export const PESAN_TEMPLATE_EMAIL_BELUM =
+  'Template email interview belum dibuat. Simpan dulu di Template pesan → Undangan interview → Email, atau kabari kandidat lewat WhatsApp.';
+
+export const PENUTUP_INTERVIEW = [
+  'Mohon balas email ini apabila waktu tersebut berhalangan, agar dapat kami jadwalkan ulang.',
+  '',
+  'Hormat kami,',
+  'Tim Rekrutmen Infarm',
+];
+
+export function suratUndanganInterview(a: {
+  pembuka: { perihal: string; isi: string };
+  mulai: Date;
+  lokasi: string | null;
+  catatan: string | null;
+  tautanForm: string | null;
+  formSampai: Date | null;
+  perubahan: boolean;
+}): { perihal: string; teks: string } {
+  const lokasi = a.lokasi?.trim() ?? '';
+  const catatan = (a.catatan ?? '').replace(/\s+/g, ' ').trim();
+  const rincian = [
+    `Hari & waktu: ${tulisWaktuWib(a.mulai)} - Selesai`,
+    ...(lokasi ? [`Tempat: ${lokasi}`] : []),
+    ...(catatan ? [`Catatan: ${catatan}`] : []),
+  ];
+  const form = a.tautanForm
+    ? [
+        'Sebelum hari tersebut, mohon Bapak/Ibu melengkapi formulir data kandidat melalui tautan berikut:',
+        '',
+        a.tautanForm,
+        '',
+        ...(a.formSampai
+          ? [
+              `Mohon diisi paling lambat ${new Intl.DateTimeFormat('id-ID', {
+                dateStyle: 'long',
+                timeZone: 'Asia/Jakarta',
+              }).format(a.formSampai)}.`,
+            ]
+          : []),
+        'Tautan tersebut hanya berlaku untuk Bapak/Ibu, mohon tidak diteruskan kepada orang lain.',
+        '',
+      ]
+    : [];
+  const teks = [
+    ...(a.perubahan
+      ? ['Jadwal interview Bapak/Ibu di Infarm mengalami perubahan. Berikut jadwal yang berlaku sekarang.', '']
+      : []),
+    a.pembuka.isi.trim(),
+    '',
+    ...rincian,
+    '',
+    ...form,
+    ...PENUTUP_INTERVIEW,
+  ].join('\n');
+  return { perihal: a.perubahan ? `Perubahan Jadwal — ${a.pembuka.perihal}` : a.pembuka.perihal, teks };
+}
