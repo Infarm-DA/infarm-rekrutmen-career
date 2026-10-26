@@ -87,16 +87,9 @@ export default async function IsiLowongan() {
     new Map(ringkas.map((l) => [l.id, l.memakai])),
   );
 
-  // Ketikan bebas yang belum punya lowongan bakunya. Inilah sisa dari masa
-  // sebelum daftar ini ada — ditampilkan supaya bisa dibereskan, bukan
-  // dibiarkan menumpuk diam-diam di kolom yang tidak pernah dilihat lagi.
-  const belumDipetakan = await prisma.application.groupBy({
-    by: ['positionApplied'],
-    where: { positionId: null, positionApplied: { not: null } },
-    _count: { _all: true },
-    orderBy: { _count: { positionApplied: 'desc' } },
-    take: 50,
-  });
+  // Lamaran yang belum dipetakan ke lowongan (26 Oktober 2026) — aturan yang
+  // SAMA dengan saringan `?posisi=belum-dipetakan` di Progress rekrutmen.
+  const jumlahBelumDipetakan = await prisma.application.count({ where: { positionId: null } });
 
   const sekarang = new Date();
   const judulForm = (akarId: string) =>
@@ -194,9 +187,7 @@ export default async function IsiLowongan() {
       <LowonganManager
         baris={baris}
         departemen={departemen}
-        belumDipetakan={belumDipetakan
-          .filter((b) => b.positionApplied)
-          .map((b) => ({ teks: b.positionApplied as string, jumlah: b._count._all }))}
+        jumlahBelumDipetakan={jumlahBelumDipetakan}
       />
     </div>
   );
