@@ -77,7 +77,9 @@ export default async function SuratPage() {
        * diam berhari-hari. Daftar yang kosong lalu terbaca sebagai "semuanya
        * beres" adalah cara paling mudah kejadian itu terulang.
        */}
-      <p className="mt-2 max-w-2xl rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-600">
+      {/* Selebar konten halaman (26 Oktober 2026) — kotak sempit memanjang ke bawah
+          dan mendorong "Tidak ada surat yang tertinggal" jauh dari judulnya. */}
+      <p className="mt-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-isi text-zinc-600">
         <strong className="text-tinta">Yang tidak bisa dilihat daftar ini:</strong> “terkirim”
         berarti suratnya diterima server email tujuan — bukan berarti sudah dibaca orangnya.
         Alamat yang salah ketik tapi domainnya benar tetap diterima, lalu pantulannya masuk ke
