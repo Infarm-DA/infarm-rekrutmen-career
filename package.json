@@ -42,6 +42,7 @@
     "riwayat:isi-awal": "tsx scripts/riwayat-isi-awal.ts",
     "cek:checksum-migrasi": "tsx scripts/cek-checksum-migrasi.ts",
     "cek:lingkungan": "tsx scripts/cek-lingkungan.ts",
+    "cek:pembaruan": "tsx scripts/cek-pembaruan.ts",
     "cek:pengaman-skrip": "tsx scripts/cek-pengaman-skrip.ts",
     "staging:migrasi": "tsx scripts/staging-migrasi.ts",
     "seed:staging": "tsx scripts/seed-staging.ts",

@@ -18,6 +18,7 @@ import KraepelinGridRunner from './KraepelinGridRunner';
 import KraepelinRunner from './KraepelinRunner';
 import PapiRunner from './PapiRunner';
 import StartPanel from './StartPanel';
+import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
 
 export const dynamic = 'force-dynamic';
 
@@ -125,26 +126,35 @@ export default async function TestPage({
         )
       : null;
 
+    // Pemberitahuan versi baru HANYA di petunjuk, tidak di runner: memuat ulang
+    // di tengah tes tidak mereset waktunya, tapi perhatian yang terpecah selama
+    // tes berjalan adalah hal yang justru diukur. Route API kandidat tetap
+    // melayani bundel lama sampai tesnya selesai.
     return (
-      <StartPanel
-        video={videoPembuka}
-        token={params.token}
-        attemptId={attempt.id}
-        name={namaKandidat}
-        itemCount={soal.length}
-        itemLabel={
-          def.type === TestType.DISC
-            ? 'blok'
-            : def.scoringMethod === ScoringMethod.KRAEPELIN_SPEED_ACCURACY
-              ? 'kolom'
-              : 'soal'
-        }
-        instructions={def.instructions}
-        // CFIT: TANPA butir catatan (14 September 2026, keputusan HRD). Naskah
-        // petunjuknya sudah memuat "Ringkasan" berisi aturan yang sama persis,
-        // dan dua daftar berjajar membuat orang mengira ada dua aturan.
-        catatan={bagianCfit.length > 0 ? [] : undefined}
-      />
+      <>
+        <div className="mx-auto max-w-2xl px-6">
+          <PemberitahuanVersi className="mt-6" />
+        </div>
+        <StartPanel
+          video={videoPembuka}
+          token={params.token}
+          attemptId={attempt.id}
+          name={namaKandidat}
+          itemCount={soal.length}
+          itemLabel={
+            def.type === TestType.DISC
+              ? 'blok'
+              : def.scoringMethod === ScoringMethod.KRAEPELIN_SPEED_ACCURACY
+                ? 'kolom'
+                : 'soal'
+          }
+          instructions={def.instructions}
+          // CFIT: TANPA butir catatan (14 September 2026, keputusan HRD). Naskah
+          // petunjuknya sudah memuat "Ringkasan" berisi aturan yang sama persis,
+          // dan dua daftar berjajar membuat orang mengira ada dua aturan.
+          catatan={bagianCfit.length > 0 ? [] : undefined}
+        />
+      </>
     );
   }
 

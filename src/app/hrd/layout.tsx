@@ -11,6 +11,7 @@ import Nav, { type NavItem } from './Nav';
 import { JamSekarang } from './_ui/JamSekarang';
 import { MenuPengguna } from './_ui/MenuPengguna';
 import { KELAS_WADAH } from './_ui/Wadah';
+import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
 
 export default async function HrdLayout({ children }: { children: React.ReactNode }) {
   const session = await getServerSession(authOptions);
@@ -176,6 +177,11 @@ export default async function HrdLayout({ children }: { children: React.ReactNod
         </div>
       </header>
 
+      {/* Versi baru tersedia (26 Oktober 2026) — tidak menempel: tidak menutupi
+          bilah tindakan yang menempel di bawah bilah atas. */}
+      <div className={KELAS_WADAH}>
+        <PemberitahuanVersi className="mt-4" />
+      </div>
       <main className={`${KELAS_WADAH} pb-10 pt-6`}>{children}</main>
     </div>
   );
