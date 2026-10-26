@@ -16,6 +16,8 @@ import KonfirmasiKirim, { type PenerimaSurat } from '../_ui/KonfirmasiKirim';
 import KirimHasilMassal from '../_ui/KirimHasilMassal';
 import PindahLolosCv, { type KandidatPindah } from '../_ui/PindahLolosCv';
 import type { KandidatPemetaan } from '../_ui/PemilihLowonganKandidat';
+import { alasanCekNama, perluCekNama } from '@/lib/cek-nama';
+import { PeringatanCekNama } from '../_ui/PeringatanCekNama';
 import {
   LABEL_ALASAN_TIDAK_LOLOS,
   LABEL_SARING_ALASAN,
@@ -123,6 +125,8 @@ export type LamaranItem = {
   alasanTidakLolos: KodeAlasanTidakLolos | null;
   /** Golongan untuk chip & Rincian — `golonganAlasan()`, sama dengan saringan server. */
   golonganAlasan: SaringAlasan;
+  /** HRD sudah menyimpan Ubah data — tanda "cek nama" padam (26 Oktober 2026). */
+  namaDicek: boolean;
   /**
    * Tab tujuan kalau prescreening-nya diputuskan "Lanjut" — untuk tulisan tombol
    * "Lanjut ke …" di jendela tinjauan. Dihitung server dengan aturan tab.
@@ -1034,6 +1038,8 @@ export default function LamaranList({
   const [sunting, setSunting] = useState(false);
   /** Nomor WhatsApp dari formulir data diri yang diusulkan "Pakai nomor ini" (K-K). */
   const [teleponUsulan, setTeleponUsulan] = useState<string | null>(null);
+  /** Nama dari formulir data diri yang diusulkan "Pakai nama dari formulir" (26 Oktober 2026). */
+  const [namaUsulan, setNamaUsulan] = useState<string | null>(null);
   const [waFor, setWaFor] = useState<string | null>(null);
   const [waHari, setWaHari] = useState(7);
   /**
@@ -2022,6 +2028,33 @@ export default function LamaranList({
   const [bukaPreTanggal, setBukaPreTanggal] = useState('');
   /** Sesi yang sedang dikirimi WA undangan interview. */
   const [waInterviewFor, setWaInterviewFor] = useState<string | null>(null);
+
+  /**
+   * "Cek nama" di jendela kirim (26 Oktober 2026): penerima yang namanya tampak
+   * seperti nama akun email. Aturannya `perluCekNama()` — sama dengan lencana
+   * di kolom Pelamar.
+   */
+  function cekNamaUntuk(ids: (string | null | undefined)[]): { id: string; nama: string }[] {
+    return ids
+      .map((id) => items.find((i) => i.id === id))
+      .filter((i): i is LamaranItem => Boolean(i))
+      .filter((i) => perluCekNama({ nama: i.applicantName, email: i.applicantEmail, namaDicek: i.namaDicek }))
+      .map((i) => ({ id: i.id, nama: i.applicantName || i.applicantEmail }));
+  }
+  /** Tautan "Ubah data": jendela kirim ditutup, Ubah data lamaran itu dibuka. */
+  function ubahDataDariKirim(id: string) {
+    setKirimFor(null);
+    setKeluarFor(null);
+    setJadwalFor(null);
+    setInterviewLangsungFor(null);
+    setWaInterviewFor(null);
+    setRincianFor(id);
+    setSunting(true);
+  }
+  function peringatanCekNama(ids: (string | null | undefined)[]) {
+    const d = cekNamaUntuk(ids);
+    return d.length > 0 ? <PeringatanCekNama daftar={d} ubahData={ubahDataDariKirim} /> : null;
+  }
   const [jadwalSesi, setJadwalSesi] = useState<JadwalSesi | null>(null);
   const [jadwalError, setJadwalError] = useState<string | null>(null);
 
@@ -3561,6 +3594,13 @@ export default function LamaranList({
                       cls="bg-amber-100 text-amber-800"
                     />
                   )}
+                  {/* "Cek nama" (26 Oktober 2026): nama tampak seperti nama akun
+                      email. Peringatan saja — padam setelah Ubah data disimpan. */}
+                  {perluCekNama({ nama: it.applicantName, email: it.applicantEmail, namaDicek: it.namaDicek }) && (
+                    <span title={`Nama tampak seperti nama akun: ${alasanCekNama(it.applicantName, it.applicantEmail).join(', ')}. Betulkan lewat Ubah data.`}>
+                      <Pil text="cek nama" cls="bg-amber-100 text-amber-800" />
+                    </span>
+                  )}
                 </div>
               </td>
 
@@ -4159,13 +4199,16 @@ export default function LamaranList({
               lamaran={rincianLamaran}
               lowongan={lowongan}
               teleponUsulan={teleponUsulan}
+              namaUsulan={namaUsulan}
               batal={() => {
                 setSunting(false);
                 setTeleponUsulan(null);
+                setNamaUsulan(null);
               }}
               selesai={(kabar) => {
                 setSunting(false);
                 setTeleponUsulan(null);
+                setNamaUsulan(null);
                 setRincianFor(null);
                 if (kabar) setNotice(kabar);
                 router.refresh();
@@ -4502,6 +4545,16 @@ export default function LamaranList({
                 setRincianFor(it.id);
                 setSunting(true);
               }}
+              // "Pakai nama dari formulir" (26 Oktober 2026): jalur yang sama —
+              // Ubah data terbuka dengan namanya terisi, HRD yang menyimpan.
+              pakaiNama={(nama) => {
+                const it = items.find((i) => i.testSessionId === hasilFor);
+                if (!it) return;
+                setHasilFor(null);
+                setNamaUsulan(nama);
+                setRincianFor(it.id);
+                setSunting(true);
+              }}
               /**
                * Tombol keputusannya hanya hidup SEBELUM interview dijadwalkan.
                *
@@ -4561,6 +4614,7 @@ export default function LamaranList({
           ) : jadwalSesi ? (
             <JadwalInterview
               jadwal={jadwalSesi}
+              peringatan={peringatanCekNama([items.find((i) => i.testSessionId === jadwalSesi.sesiId)?.id])}
               tutup={() => setJadwalFor(null)}
               selesai={(kabar, bukaWa) => {
                 // Kandidat dikabari lewat WhatsApp: panel WA interview yang
@@ -4701,6 +4755,8 @@ export default function LamaranList({
         <JendelaKirim
           jenis={kirimFor.jenis}
           lamaranIds={kirimFor.ids}
+          cekNama={cekNamaUntuk(kirimFor.ids)}
+          ubahData={ubahDataDariKirim}
           ulang={kirimFor.ulang !== undefined}
           tutup={() => {
             // Jendela link baru ditutup tanpa mengirim: kandidatnya memegang
@@ -4768,6 +4824,8 @@ export default function LamaranList({
       {/* ------------------- Jendela Tidak lolos (pilihan kabar) */}
       {keluarFor && (
         <JendelaTidakLolos
+          cekNama={cekNamaUntuk(keluarFor.ids)}
+          ubahData={ubahDataDariKirim}
           kandidat={keluarFor.ids
             .map((id) => items.find((i) => i.id === id))
             .filter((i): i is LamaranItem => Boolean(i))
@@ -4943,6 +5001,7 @@ export default function LamaranList({
           <InterviewLangsung
             lamaranId={interviewLangsungFor}
             tutup={() => setInterviewLangsungFor(null)}
+            peringatan={peringatanCekNama([interviewLangsungFor])}
           />
         </Modal>
       )}
@@ -4954,6 +5013,7 @@ export default function LamaranList({
           label="Kirim WA undangan interview"
           judul="Kirim undangan interview lewat WhatsApp"
         >
+          {peringatanCekNama([items.find((i) => i.testSessionId === waInterviewFor)?.id])}
           <PanelWaInterview sessionId={waInterviewFor} />
         </Modal>
       )}

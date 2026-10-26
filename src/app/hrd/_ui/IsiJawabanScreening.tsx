@@ -66,7 +66,10 @@ export default function IsiJawabanScreening({
   baris,
   bagian = 'SEMUA',
   pakaiNomor,
+  pakaiNama,
 }: {
+  /** "Pakai nama dari formulir" (26 Oktober 2026) — pola "Pakai nomor ini". */
+  pakaiNama?: (nama: string) => void;
   baris: BarisJawaban;
   bagian?: BagianJawaban;
   /**
@@ -99,6 +102,7 @@ export default function IsiJawabanScreening({
     <div className="space-y-4">
       <PeringatanPosisi baris={b} />
       <KoreksiNomor baris={b} pakaiNomor={pakaiNomor} />
+      <KoreksiNama baris={b} pakaiNama={pakaiNama} />
       <KotakSow baris={b} />
 
       {/* "Benar X dari Y" — hanya bacaan, tidak pernah menggugurkan. */}
@@ -129,6 +133,40 @@ export default function IsiJawabanScreening({
       )}
 
       <CatatanTinjauan baris={b} />
+    </div>
+  );
+}
+
+/**
+ * Nama lengkap di formulir data diri berbeda dari nama di lamaran (26 Oktober
+ * 2026) — pola yang sama dengan `KoreksiNomor`. Nama TIDAK diganti otomatis:
+ * "Pakai nama dari formulir" membuka Ubah data dengan nama itu terisi, dan HRD
+ * yang menekan Simpan.
+ */
+export function KoreksiNama({
+  baris: b,
+  pakaiNama,
+}: {
+  baris: BarisJawaban;
+  pakaiNama?: (nama: string) => void;
+}) {
+  const k = b.koreksiNama;
+  if (!k) return null;
+  return (
+    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
+      <p>
+        <span className={`${lencana} mr-2 bg-amber-100 text-amber-800`}>nama di formulir berbeda</span>
+        Nama lengkap di formulir: <strong>{k.nama}</strong> — di lamaran: <strong>{k.namaLamaran ?? '(kosong)'}</strong>.
+      </p>
+      {pakaiNama && (
+        <button
+          type="button"
+          onClick={() => pakaiNama(k.nama)}
+          className="mt-2 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-meta font-semibold text-amber-900 hover:bg-amber-100"
+        >
+          Pakai nama dari formulir…
+        </button>
+      )}
     </div>
   );
 }

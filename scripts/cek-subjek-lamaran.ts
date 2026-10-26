@@ -1,3 +1,4 @@
+import { alasanCekNama, perluCekNama } from '../src/lib/cek-nama';
 import { TANPA_SUBJEK, bacaSubjekLamaran, isiDariSubjek, subjekLamaranDikenali } from '../src/lib/subjek-lamaran';
 
 /**
@@ -138,5 +139,34 @@ if (kosong.applicantName !== null || kosong.positionApplied !== TANPA_SUBJEK || 
   console.log(`GAGAL  subjek kosong: ${JSON.stringify(kosong)}`);
 }
 
-console.log(`\n${kasus.length - gagal}/${kasus.length} benar`);
+// "Cek nama" (26 Oktober 2026): nama yang tampak seperti nama akun email.
+const KASUS_NAMA: { nama: string; email: string | null; tanda: boolean }[] = [
+  { nama: 'dani.p99', email: null, tanda: true },
+  { nama: 'Dani Pranayudha', email: null, tanda: false },
+  { nama: 'dani pranayudha', email: null, tanda: true },
+  { nama: 'Dani_Pranayudha', email: null, tanda: true },
+  { nama: 'Dani', email: null, tanda: true },
+  { nama: 'Dani Pranayudha', email: 'danipranayudha@gmail.com', tanda: true },
+  { nama: 'Dani Pranayudha', email: 'dani.p@gmail.com', tanda: false },
+  { nama: "Siti Nur'aini", email: null, tanda: false },
+  { nama: '   ', email: null, tanda: true },
+];
+for (const k of KASUS_NAMA) {
+  const hasil = perluCekNama({ nama: k.nama, email: k.email, namaDicek: false });
+  const alasan = alasanCekNama(k.nama, k.email).join(', ');
+  if (hasil !== k.tanda) {
+    gagal += 1;
+    console.log(`GAGAL  cek nama "${k.nama}" (${k.email ?? '-'}): diharapkan ${k.tanda}, alasan ${alasan}`);
+  } else {
+    console.log(`ok     cek nama "${k.nama}" -> ${hasil ? alasan : 'tanpa tanda'}`);
+  }
+}
+// Setelah HRD menyimpan lewat Ubah data, tanda hilang walau aturannya masih kena.
+if (perluCekNama({ nama: 'dani.p99', email: null, namaDicek: true })) {
+  gagal += 1;
+  console.log('GAGAL  cek nama: tanda tidak hilang setelah Ubah data');
+}
+
+const jumlah = kasus.length + KASUS_NAMA.length;
+console.log(`\n${jumlah - gagal}/${jumlah} benar`);
 process.exit(gagal > 0 ? 1 : 0);

@@ -245,8 +245,11 @@ export default function TinjauHasilTes({
   tujuanLolos,
   tidakLolos,
   pakaiNomor,
+  pakaiNama,
 }: {
   hasil: HasilSesi;
+  /** "Pakai nama dari formulir" (26 Oktober 2026) — membuka Ubah data. */
+  pakaiNama?: (nama: string) => void;
   /** "Pakai nomor ini" dari jawaban formulir data diri (K-K) — membuka Ubah data. */
   pakaiNomor?: (nomor: string) => void;
   /**
@@ -362,6 +365,7 @@ export default function TinjauHasilTes({
 
     diminta.current.add(tab);
     let batal = false;
+    let rampung = false;
     setMemuat(tab);
     setJawabanError(null);
 
@@ -382,11 +386,17 @@ export default function TinjauHasilTes({
         return;
       }
       const json = await res.json();
+      rampung = true;
       setJawaban((lama) => ({ ...lama, [tab]: json.baris as BarisJawaban }));
     })();
 
+    // Pembacaan yang dibatalkan sebelum selesai melepas penandanya (26 Oktober
+    // 2026). Tanpa itu, effect yang dijalankan dua kali di mode pengembangan
+    // membatalkan bacaan pertama lalu melewati yang kedua — jendela macet di
+    // "Membaca jawabannya…".
     return () => {
       batal = true;
+      if (!rampung) diminta.current.delete(tab);
     };
   }, [tab, hasil.screeningId, hasil.ujianId, hasil.prescreeningId]);
 
@@ -648,6 +658,7 @@ export default function TinjauHasilTes({
               baris={jawaban[tab]}
               bagian={tab === TAB_UJIAN ? 'UJIAN' : tab === TAB_PRE ? 'SEMUA' : 'FORM'}
               pakaiNomor={pakaiNomor}
+              pakaiNama={pakaiNama}
             />
           ) : memuat === tab ? (
             <p className="py-8 text-center text-isi text-tinta-redup">Membaca jawabannya…</p>

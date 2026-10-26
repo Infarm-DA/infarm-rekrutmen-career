@@ -9,6 +9,7 @@ import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
 import { KotakPeringatan } from './KotakPeringatan';
 import { PeringatanDuaHrd } from './PeringatanDuaHrd';
+import { PeringatanCekNama } from './PeringatanCekNama';
 import { IconGembok } from './Icons';
 import { PenyuntingPesan } from './PenyuntingPesan';
 import { TeksBerformat } from './TeksBerformat';
@@ -199,7 +200,13 @@ export default function JendelaKirim({
   selesai,
   onAntrean,
   ulang = false,
+  cekNama = [],
+  ubahData,
 }: {
+  /** Penerima bertanda "cek nama" (26 Oktober 2026) — peringatan, tidak menghalangi. */
+  cekNama?: { id: string; nama: string }[];
+  /** Tautan "Ubah data" di peringatan cek nama. */
+  ubahData?: (id: string) => void;
   /**
    * `PRESCREENING` = lewat aplikasi (tautan /s/), `PRESCREENING_WA` = lewat
    * WhatsApp (teks bebas, WhatsApp saja, tanpa tautan apa pun).
@@ -588,6 +595,7 @@ export default function JendelaKirim({
 
         {data && (
           <>
+            <PeringatanCekNama daftar={cekNama} ubahData={ubahData} />
             <PeringatanDuaHrd
               lamaranIds={lamaranIds}
               jendela="KIRIM"

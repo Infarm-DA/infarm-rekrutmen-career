@@ -44,9 +44,12 @@ type Bahan = {
 export default function InterviewLangsung({
   lamaranId,
   tutup,
+  peringatan,
 }: {
   lamaranId: string;
   tutup: () => void;
+  /** Peringatan di awal isi — mis. "cek nama" (26 Oktober 2026). */
+  peringatan?: React.ReactNode;
 }) {
   const router = useRouter();
   const [bahan, setBahan] = useState<Bahan | null>(null);
@@ -151,6 +154,7 @@ export default function InterviewLangsung({
       keterangan={`${bahan?.nama ?? '—'}${bahan?.posisi ? ` · ${bahan.posisi}` : ''} · tanpa psikotes`}
     />
     <div className="px-6 pb-5 pt-1">
+      {peringatan && <div className="mt-3">{peringatan}</div>}
 
       {galat && <p className="mt-3 rounded-lg bg-rose-50 p-3 text-isi text-rose-800">{galat}</p>}
       {!bahan && !galat && <p className="mt-4 text-isi text-tinta-redup">Memuat…</p>}

@@ -60,6 +60,14 @@ export type BarisJawaban = {
    * di `nomorKandidat()` selama masih ada — disebut supaya HRD tahu.
    */
   koreksiTelepon: { nomor: string; nomorLamaran: string | null; nomorProfil: string | null } | null;
+  /**
+   * 26 Oktober 2026: nama lengkap di formulir data diri BERBEDA dari nama di
+   * lamaran — pola yang sama dengan `koreksiTelepon`. Nama tidak diganti
+   * otomatis; HRD memakainya lewat "Ubah data" ("Pakai nama dari formulir").
+   * Perbedaan besar-kecil huruf dan spasi saja juga dihitung berbeda: justru
+   * itu yang paling sering (nama akun "dani pranayudha").
+   */
+  koreksiNama: { nama: string; namaLamaran: string | null } | null;
   lowonganTerbaca: { nama: string; jabatan: string | null; posisi: string | null } | null;
   posisiDiketik: string | null;
   formVersi: number | null;
@@ -168,6 +176,7 @@ export type BarisMentah = {
     positionApplied: string | null;
     testSessionId: string | null;
     phone?: string | null;
+    applicantName?: string | null;
     testSession?: { candidate: { phone: string | null } | null } | null;
   } | null;
   agreement: {
@@ -261,6 +270,13 @@ export function susunBarisJawaban(b: BarisMentah, sekarang: Date): BarisJawaban 
                 ? b.application.testSession.candidate.phone
                 : null,
           }
+        : null,
+    koreksiNama:
+      b.jenis === 'FORM' &&
+      b.namaDiisi?.trim() &&
+      b.application &&
+      b.namaDiisi.replace(/\s+/g, ' ').trim() !== (b.application.applicantName ?? '').replace(/\s+/g, ' ').trim()
+        ? { nama: b.namaDiisi.replace(/\s+/g, ' ').trim(), namaLamaran: b.application.applicantName ?? null }
         : null,
     lowonganTerbaca: b.position
       ? { nama: b.position.name, jabatan: b.position.jabatan, posisi: b.position.posisi }

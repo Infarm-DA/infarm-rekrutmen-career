@@ -72,7 +72,10 @@ export default function JadwalInterview({
   jadwal,
   tutup,
   selesai,
+  peringatan,
 }: {
+  /** Peringatan di awal isi — mis. "cek nama" (26 Oktober 2026). */
+  peringatan?: React.ReactNode;
   jadwal: JadwalSesi;
   tutup: () => void;
   /**
@@ -219,6 +222,7 @@ export default function JadwalInterview({
 
       {/* -------------------------------------------------- ISI YANG BERGULIR */}
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-6 py-5">
+        {peringatan}
         {/* Dijaga server juga (`SCHEDULE_INTERVIEW` menolak sesi yang bukan
             INTERVIEW). Ditampilkan di sini supaya sebabnya terbaca sebelum
             tombolnya ditekan, bukan sesudahnya. */}

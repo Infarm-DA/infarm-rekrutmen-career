@@ -898,6 +898,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             where: { id: lamaran.id },
             data: {
               applicantName: body.applicantName.trim() || null,
+              // HRD sudah melihat namanya — tanda "cek nama" padam (26 Oktober 2026).
+              namaDicekPada: new Date(),
               applicantEmail: body.applicantEmail.trim().toLowerCase(),
               phone: body.phone.trim() || null,
               positionId: body.positionId,

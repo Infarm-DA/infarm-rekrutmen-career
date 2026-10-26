@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Modal from './Modal';
 import { PeringatanDuaHrd } from './PeringatanDuaHrd';
+import { PeringatanCekNama } from './PeringatanCekNama';
 import KonfirmasiKirim from './KonfirmasiKirim';
 import { SaklarSegmen } from './SaklarSegmen';
 import { kelasTombol } from './Tombol';
@@ -75,7 +76,13 @@ export default function JendelaTidakLolos({
   tutup,
   selesai,
   onAntrean,
+  cekNama = [],
+  ubahData,
 }: {
+  /** Penerima bertanda "cek nama" (26 Oktober 2026) — peringatan, tidak menghalangi. */
+  cekNama?: { id: string; nama: string }[];
+  /** Tautan "Ubah data" di peringatan cek nama. */
+  ubahData?: (id: string) => void;
   kandidat: KandidatKeluar[];
   /** Tab tempat kandidatnya sekarang — jadi "gugur di …". */
   tahap: TabLamaran;
@@ -331,6 +338,7 @@ export default function JendelaTidakLolos({
       }
     >
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
+        <PeringatanCekNama daftar={cekNama} ubahData={ubahData} />
         <PeringatanDuaHrd
           lamaranIds={kandidat.map((k) => k.id)}
           jendela="TIDAK_LOLOS"

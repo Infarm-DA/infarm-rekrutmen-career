@@ -2598,6 +2598,10 @@ model Application {
   /// pada yang mengundurkan diri; teks bebas lama tetap di `keluarAlasan`.
   /// Internal: tidak pernah masuk pesan ke kandidat.
   alasanTidakLolos    AlasanTidakLolos?  @map("alasan_tidak_lolos")
+  /// Kapan HRD terakhir menyimpan "Ubah data" lamaran ini (26 Oktober 2026).
+  /// Mematikan tanda "cek nama" — nama yang sudah dilihat HRD tidak ditandai
+  /// lagi walau masih satu kata. Kosong pada baris lama.
+  namaDicekPada       DateTime?          @map("nama_dicek_pada")
 
   // ----------------------------------------------------------------
   // Cadangan di tahap mana pun (21 Oktober 2026).

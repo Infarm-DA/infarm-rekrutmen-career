@@ -33,6 +33,7 @@ export function SuntingLamaran({
   batal,
   selesai,
   teleponUsulan = null,
+  namaUsulan = null,
 }: {
   lamaran: LamaranItem;
   lowongan: LowonganPilihan[];
@@ -41,6 +42,8 @@ export function SuntingLamaran({
    * nomor itu — belum tersimpan sampai Simpan ditekan.
    */
   teleponUsulan?: string | null;
+  /** Nama dari formulir data diri ("Pakai nama dari formulir", 26 Oktober 2026) — kotak Nama terisi, HRD yang menyimpan. */
+  namaUsulan?: string | null;
   batal: () => void;
   /** Pesan susulan yang perlu dibaca HRD, kalau ada. */
   selesai: (kabar?: string) => void;
@@ -56,7 +59,7 @@ export function SuntingLamaran({
     timeZone: 'Asia/Jakarta',
   }).format(new Date(lamaran.receivedAt));
 
-  const [nama, setNama] = useState(lamaran.applicantName ?? '');
+  const [nama, setNama] = useState(namaUsulan ?? lamaran.applicantName ?? '');
   const [email, setEmail] = useState(lamaran.applicantEmail);
   const [telepon, setTelepon] = useState(teleponUsulan ?? lamaran.phone ?? '');
   const [posisiId, setPosisiId] = useState(lamaran.positionId ?? '');
