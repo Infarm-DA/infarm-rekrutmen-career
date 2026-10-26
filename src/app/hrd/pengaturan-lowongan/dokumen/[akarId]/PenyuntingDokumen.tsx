@@ -35,6 +35,7 @@ import { IconGembok, IconPeringatan } from '../../../_ui/Icons';
 import { useTahanKeluar } from '../../../_ui/useTahanKeluar';
 import { waktuTampil } from '../../../screening/_ui';
 import type { KeluargaForm, VersiForm } from '../../../screening/pustaka-dokumen';
+import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 /**
  * Penyunting satu dokumen — halaman penuh, tiga kolom (M1, 23 Oktober 2026).
@@ -599,7 +600,7 @@ export default function PenyuntingDokumen({
                 <label className={`block ${KELAS_LABEL}`} htmlFor="jenis-dokumen">
                   Jenis form
                 </label>
-                <select
+                <Pilihan
                   id="jenis-dokumen"
                   value={isi.jenisId ?? ''}
                   onChange={(e) => ubah({ jenisId: e.target.value || null })}
@@ -611,7 +612,7 @@ export default function PenyuntingDokumen({
                       {j.nama}
                     </option>
                   ))}
-                </select>
+                </Pilihan>
               </div>
             )}
             {peran === 'UJIAN' && (
@@ -721,7 +722,7 @@ export default function PenyuntingDokumen({
               className={`${KELAS_ISIAN} mt-2 w-full`}
             />
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <select
+              <Pilihan
                 value={bentukTempel}
                 onChange={(e) => setBentukTempel(e.target.value as BentukJawaban)}
                 aria-label="Bentuk jawaban baris yang ditempel"
@@ -734,7 +735,7 @@ export default function PenyuntingDokumen({
                       {sebutanBentuk(peran, b)}
                     </option>
                   ))}
-              </select>
+              </Pilihan>
               <label className="flex items-center gap-1.5 text-isi text-zinc-700">
                 <input type="checkbox" checked={wajibTempel} onChange={(e) => setWajibTempel(e.target.checked)} />
                 Wajib dijawab
@@ -1037,7 +1038,7 @@ function KartuPertanyaan({
 
       <label className="block">
         <span className={`block ${KELAS_LABEL}`}>{peran === 'FORM' ? 'Jenis isian' : 'Jenis jawaban'}</span>
-        <select
+        <Pilihan
           value={nilaiPilih}
           onChange={(e) => {
             const b = e.target.value as BentukJawaban;
@@ -1063,7 +1064,7 @@ function KartuPertanyaan({
               ))}
             </optgroup>
           )}
-        </select>
+        </Pilihan>
         {KETERANGAN_BENTUK[p.bentuk] && p.bentuk !== 'TAUTAN' && (
           <span className="mt-1 block text-meta text-tinta-redup">{KETERANGAN_BENTUK[p.bentuk]}</span>
         )}

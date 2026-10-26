@@ -18,6 +18,7 @@ import { ChipSaring } from '../../../_ui/Chip';
 import { KELAS_ISIAN, KELAS_LABEL } from '../../../_ui/Isian';
 import { KELAS_TABEL } from '../../../_ui/Tabel';
 import PenerapanPanel from './PenerapanPanel';
+import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 /**
  * Psikotes → Norma: UBAH SEL (perubahan kecil) dan UNGGAH BERKAS (perubahan
@@ -270,7 +271,7 @@ export default function NormaPanel({
                                 {sel('max', 'w-20')}
                                 {sel('skor', 'w-20')}
                                 <td className={KELAS_TABEL.sel}>
-                                  <select
+                                  <Pilihan
                                     value={d.arah}
                                     disabled={!bolehUbah}
                                     onChange={(e) => ubah('arah', e.target.value)}
@@ -281,7 +282,7 @@ export default function NormaPanel({
                                         {x === 'TEPAT' ? 'tepat' : x === 'DI_BAWAH' ? 'di bawah (batas)' : 'di atas (batas)'}
                                       </option>
                                     ))}
-                                  </select>
+                                  </Pilihan>
                                   {d.arah !== a.arah && <div className="mt-0.5 text-meta text-amber-700">semula {a.arah}</div>}
                                 </td>
                               </>

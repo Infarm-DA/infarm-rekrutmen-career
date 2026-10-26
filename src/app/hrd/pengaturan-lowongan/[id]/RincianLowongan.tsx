@@ -24,6 +24,7 @@ import { useTahanKeluar } from '../../_ui/useTahanKeluar';
 import { PilihDepartemen } from '../../lowongan/PilihDepartemen';
 import { UserLowongan, type UserLowonganBaris } from '../../lowongan/UserLowongan';
 import type { PilihanDokumen, PilihanTest } from '../../screening/pustaka-dokumen';
+import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 /** Satu lowongan seperti yang tersimpan sekarang. */
 export type LowonganRinci = {
@@ -734,7 +735,7 @@ export default function RincianLowongan({
                     Dibaca kandidat di akhir tautan prescreening, lalu disetujui atau tidak. Satu per
                     lowongan, boleh kosong. Disusun di tab Dokumen → <em>SoW lewat aplikasi</em>.
                   </p>
-                  <select
+                  <Pilihan
                     value={draf.naskahId}
                     onChange={(e) => ubah({ naskahId: e.target.value })}
                     aria-label="SoW pustaka"
@@ -747,7 +748,7 @@ export default function RincianLowongan({
                         {n.versiAktif === null ? ' (belum terbit)' : ` (v${n.versiAktif} berlaku)`}
                       </option>
                     ))}
-                  </select>
+                  </Pilihan>
                   {naskahDipilih && naskahDipilih.versiAktif === null && (
                     <p className={kotakAmber}>
                       SoW ini <strong>belum punya versi yang terbit</strong> — tautannya tetap terbit,

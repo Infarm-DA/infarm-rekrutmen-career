@@ -6,6 +6,7 @@ import KonfirmasiKirim from '@/app/hrd/_ui/KonfirmasiKirim';
 import PilihJam from '@/app/hrd/_ui/PilihJam';
 import { kelasTombol } from '../../_ui/Tombol';
 import { KELAS_ISIAN, KELAS_LABEL } from '../../_ui/Isian';
+import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 /**
  * Jadwal interview untuk kandidat yang diputuskan lanjut.
@@ -237,7 +238,7 @@ export function InterviewPanel({
               <label className={`mb-1 block ${KELAS_LABEL}`} htmlFor="menit">
                 Perkiraan lama
               </label>
-              <select
+              <Pilihan
                 id="menit"
                 value={menit}
                 onChange={(e) => setMenit(Number(e.target.value))}
@@ -248,7 +249,7 @@ export function InterviewPanel({
                     {d} menit
                   </option>
                 ))}
-              </select>
+              </Pilihan>
             </div>
           </div>
 

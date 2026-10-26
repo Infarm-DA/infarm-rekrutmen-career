@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { bacaNomor, tautanWa } from '@/lib/whatsapp';
 import { dataUndanganInterview, isiTemplate, periksaTemplate } from '@/lib/template-wa';
 import { KELAS_ISIAN } from './Isian';
+import { Pilihan } from './Pilihan';
 
 /**
  * Kirim undangan interview ke kandidat lewat WhatsApp (22 September 2026).
@@ -172,7 +173,7 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
         <>
           <label className="block text-meta font-medium text-zinc-700">
             Pilih template
-            <select
+            <Pilihan
               value={pilihan}
               onChange={(e) => pilih(e.target.value)}
               className={`${KELAS_ISIAN} mt-1 w-full`}
@@ -184,7 +185,7 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
                   {t.bawaan ? ' (default)' : ''}
                 </option>
               ))}
-            </select>
+            </Pilihan>
           </label>
 
           {template && (

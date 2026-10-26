@@ -6,6 +6,7 @@ import {
   LABEL_ALASAN_TIDAK_LOLOS,
   type KodeAlasanTidakLolos,
 } from '@/lib/alasan-tidak-lolos';
+import { Pilihan } from './Pilihan';
 
 /**
  * Dropdown alasan tidak lolos (26 Oktober 2026, keputusan HRD) — SATU
@@ -27,7 +28,7 @@ export function PilihAlasanTidakLolos({
       <label htmlFor={id} className={`block ${KELAS_LABEL}`}>
         Alasan tidak lolos <span className="text-rose-600">*</span>
       </label>
-      <select
+      <Pilihan
         id={id}
         value={nilai}
         onChange={(e) => ubah(e.target.value as KodeAlasanTidakLolos | '')}
@@ -39,7 +40,7 @@ export function PilihAlasanTidakLolos({
             {LABEL_ALASAN_TIDAK_LOLOS[k]}
           </option>
         ))}
-      </select>
+      </Pilihan>
       <p className="mt-1 text-meta text-tinta-redup">Hanya untuk HRD — tidak pernah masuk pesan ke kandidat.</p>
     </div>
   );

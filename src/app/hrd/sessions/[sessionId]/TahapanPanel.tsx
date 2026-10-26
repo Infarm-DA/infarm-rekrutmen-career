@@ -20,6 +20,7 @@ import { kelasTombol } from '../../_ui/Tombol';
 import { KELAS_ISIAN, KELAS_LABEL } from '../../_ui/Isian';
 import { PilihAlasanTidakLolos } from '../../_ui/PilihAlasanTidakLolos';
 import type { KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
+import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 /**
  * Tiga tahap setelah wawancara: hasil interview, penawaran kerja, masuk kerja.
@@ -329,7 +330,7 @@ export function TahapanPanel(p: TahapanProps) {
               <label className={`mb-1 block ${KELAS_LABEL}`} htmlFor="status-penawaran">
                 Status penawaran
               </label>
-              <select
+              <Pilihan
                 id="status-penawaran"
                 value={offerStatus ?? ''}
                 onChange={(e) => setOfferStatus((e.target.value || null) as OfferStatus | null)}
@@ -341,7 +342,7 @@ export function TahapanPanel(p: TahapanProps) {
                     {s.label}
                   </option>
                 ))}
-              </select>
+              </Pilihan>
 
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <div>
@@ -382,7 +383,7 @@ export function TahapanPanel(p: TahapanProps) {
                   <label className={`mb-1 block ${KELAS_LABEL}`} htmlFor="alasan-tolak">
                     Alasan kandidat menolak <span className="text-status-critical">*</span>
                   </label>
-                  <select
+                  <Pilihan
                     id="alasan-tolak"
                     value={alasanTolak}
                     onChange={(e) => setAlasanTolak(e.target.value as OfferDeclineReason | '')}
@@ -394,7 +395,7 @@ export function TahapanPanel(p: TahapanProps) {
                         {offerDeclineReasonLabel[a]}
                       </option>
                     ))}
-                  </select>
+                  </Pilihan>
                   {/* Kenapa wajib: inilah satu-satunya bagian dari seluruh
                       catatan rekrutmen yang bisa mengubah keputusan perusahaan. */}
                   <p className="mt-1 text-meta text-tinta-redup">
@@ -474,7 +475,7 @@ export function TahapanPanel(p: TahapanProps) {
               <label className={`mb-1 block ${KELAS_LABEL}`} htmlFor="status-masuk">
                 Status
               </label>
-              <select
+              <Pilihan
                 id="status-masuk"
                 value={masukStatus ?? ''}
                 onChange={(e) =>
@@ -488,7 +489,7 @@ export function TahapanPanel(p: TahapanProps) {
                     {s.label}
                   </option>
                 ))}
-              </select>
+              </Pilihan>
 
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <div>

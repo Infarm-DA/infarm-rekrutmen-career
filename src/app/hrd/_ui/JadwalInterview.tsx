@@ -6,6 +6,7 @@ import KonfirmasiKirim from './KonfirmasiKirim';
 import PilihJam from './PilihJam';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
+import { Pilihan } from './Pilihan';
 
 /**
  * Menjadwalkan interview satu kandidat, dari tab "Penjadwalan".
@@ -267,7 +268,7 @@ export default function JadwalInterview({
             <label className={labelIsian} htmlFor="jadwal-menit">
               Lama
             </label>
-            <select
+            <Pilihan
               id="jadwal-menit"
               value={menit}
               onChange={(e) => setMenit(Number(e.target.value))}
@@ -278,7 +279,7 @@ export default function JadwalInterview({
                   {d} menit
                 </option>
               ))}
-            </select>
+            </Pilihan>
           </div>
         </div>
 

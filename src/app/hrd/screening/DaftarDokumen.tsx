@@ -24,6 +24,7 @@ import { IconCari } from '../_ui/Icons';
 import { kotakIsian, labelIsian, waktuTampil } from './_ui';
 import NaskahManager, { type KeluargaNaskah } from './NaskahManager';
 import type { KeluargaForm, VersiForm } from './pustaka-dokumen';
+import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 /**
  * Daftar dokumen per jenis — Prescreening · Tes teknis · Formulir data diri
@@ -524,7 +525,7 @@ export default function DaftarDokumen({
                     Belum ada jenis form. Tambahkan dulu lewat tombol “Jenis form”.
                   </p>
                 ) : (
-                  <select
+                  <Pilihan
                     id="jenis-baru"
                     value={jenisBaru}
                     onChange={(e) => setJenisBaru(e.target.value)}
@@ -535,7 +536,7 @@ export default function DaftarDokumen({
                         {j.nama}
                       </option>
                     ))}
-                  </select>
+                  </Pilihan>
                 )}
               </div>
             )}

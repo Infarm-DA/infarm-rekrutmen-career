@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { KELAS_ISIAN, KELAS_LABEL } from '../_ui/Isian';
+import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 /**
  * Saringan halaman Kandidat (M2b): lowongan, departemen, periode — tinggal di
@@ -28,7 +29,7 @@ export function SaringKandidat({
     <div className="mt-4 flex flex-wrap items-end gap-3">
       <label className="block">
         <span className={`block ${KELAS_LABEL}`}>Lowongan</span>
-        <select
+        <Pilihan
           value={sp.get('posisi') ?? ''}
           onChange={(e) => ganti('posisi', e.target.value, 'departemen')}
           className={`${KELAS_ISIAN} mt-1 min-w-[14rem]`}
@@ -39,12 +40,12 @@ export function SaringKandidat({
               {l.nama}
             </option>
           ))}
-        </select>
+        </Pilihan>
       </label>
       {departemen.length > 0 && (
         <label className="block">
           <span className={`block ${KELAS_LABEL}`}>Departemen</span>
-          <select
+          <Pilihan
             value={sp.get('departemen') ?? ''}
             onChange={(e) => ganti('departemen', e.target.value, 'posisi')}
             className={`${KELAS_ISIAN} mt-1 min-w-[12rem]`}
@@ -55,12 +56,12 @@ export function SaringKandidat({
                 {d.nama}
               </option>
             ))}
-          </select>
+          </Pilihan>
         </label>
       )}
       <label className="block">
         <span className={`block ${KELAS_LABEL}`}>Periode</span>
-        <select
+        <Pilihan
           value={sp.get('periode') ?? '90'}
           onChange={(e) => ganti('periode', e.target.value === '90' ? '' : e.target.value)}
           className={`${KELAS_ISIAN} mt-1`}
@@ -68,7 +69,7 @@ export function SaringKandidat({
           <option value="30">30 hari terakhir</option>
           <option value="90">90 hari terakhir</option>
           <option value="TAHUN">Tahun ini</option>
-        </select>
+        </Pilihan>
       </label>
     </div>
   );

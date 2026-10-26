@@ -6,6 +6,7 @@ import { ChipSaring } from '../Chip';
 import { KELAS_TABEL } from '../Tabel';
 import { KELAS_ISIAN } from '../Isian';
 import { KELAS_KARTU_JAWABAN, tulisJeda } from './bersama';
+import { Pilihan } from '../Pilihan';
 
 type DataPapi = Extract<JawabanAudit, { jenis: 'PAPI' }>;
 
@@ -37,7 +38,7 @@ export function JawabanPapi({ data, faktorAwal = null }: { data: DataPapi; fakto
         </div>
         <label className="flex items-center gap-2 text-meta text-tinta-redup">
           Penyumbang faktor
-          <select
+          <Pilihan
             value={faktor ?? ''}
             onChange={(e) => (setFaktor(e.target.value || null), setHanyaKosong(false))}
             className={`${KELAS_ISIAN} w-auto py-1.5`}
@@ -48,7 +49,7 @@ export function JawabanPapi({ data, faktorAwal = null }: { data: DataPapi; fakto
                 {f.kode} · {f.nama} ({data.soal.filter((s) => s.faktorPoin === f.kode).length})
               </option>
             ))}
-          </select>
+          </Pilihan>
         </label>
       </div>
       {faktor && (

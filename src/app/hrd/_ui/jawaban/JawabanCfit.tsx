@@ -8,6 +8,7 @@ import { KELAS_TABEL } from '../Tabel';
 import { GambarDiperbesar } from '../GambarDiperbesar';
 import { KELAS_ISIAN } from '../Isian';
 import { KELAS_KARTU_JAWABAN, jamWib, tulisDetik } from './bersama';
+import { Pilihan } from '../Pilihan';
 
 type DataCfit = Extract<JawabanAudit, { jenis: 'CFIT' }>;
 export type SaringCfit = 'SEMUA' | 'BENAR' | 'SALAH' | 'KURANG' | 'KOSONG';
@@ -66,14 +67,14 @@ export function JawabanCfit({ data, saringAwal = 'SEMUA' }: { data: DataCfit; sa
         </div>
         <label className="flex items-center gap-2 text-meta text-tinta-redup">
           Bagian
-          <select value={bagian} onChange={(e) => setBagian(Number(e.target.value))} className={`${KELAS_ISIAN} w-auto py-1.5`}>
+          <Pilihan value={bagian} onChange={(e) => setBagian(Number(e.target.value))} className={`${KELAS_ISIAN} w-auto py-1.5`}>
             <option value={0}>Semua bagian</option>
             {data.bagian.map((b) => (
               <option key={b.nomor} value={b.nomor}>
                 {b.nomor}. {b.label}
               </option>
             ))}
-          </select>
+          </Pilihan>
         </label>
       </div>
 

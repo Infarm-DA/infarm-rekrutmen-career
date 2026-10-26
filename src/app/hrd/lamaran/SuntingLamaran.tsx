@@ -10,6 +10,7 @@ import type { LamaranItem, LowonganPilihan } from './LamaranList';
 import { kelasTombol } from '../_ui/Tombol';
 import { KakiModal } from '../_ui/Modal';
 import { KELAS_ISIAN as KELAS_ISIAN_BAKU } from '../_ui/Isian';
+import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 /**
  * Membetulkan data lamaran yang salah ketik (7 September 2026, permintaan HRD).
@@ -183,7 +184,7 @@ export function SuntingLamaran({
         </Kotak>
 
         <Kotak label="Lowongan yang dilamar">
-          <select
+          <Pilihan
             value={posisiId}
             onChange={(e) => setPosisiId(e.target.value)}
             className={KELAS_ISIAN}
@@ -195,11 +196,11 @@ export function SuntingLamaran({
                 {tandaPilihanDitutup(l)}
               </option>
             ))}
-          </select>
+          </Pilihan>
         </Kotak>
 
         <Kotak label="Dari mana pelamarnya datang">
-          <select
+          <Pilihan
             value={sumber}
             onChange={(e) => setSumber(e.target.value as SumberPilihan)}
             className={KELAS_ISIAN}
@@ -209,7 +210,7 @@ export function SuntingLamaran({
                 {s.label}
               </option>
             ))}
-          </select>
+          </Pilihan>
         </Kotak>
 
         {perluKeterangan(sumber) && (

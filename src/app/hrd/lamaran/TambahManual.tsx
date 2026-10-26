@@ -32,6 +32,7 @@ import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_ISIAN, KELAS_LABEL } from '../_ui/Isian';
 import { KELAS_PERINGATAN } from '../_ui/KotakPeringatan';
 import { periksaNaskahPsikotes } from '@/lib/template-kiriman';
+import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 /**
  * Mencatat lamaran satu per satu — dan, kalau perlu, langsung di tahap tempat
@@ -561,7 +562,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
               : 'boleh menyusul — ditanyakan lagi saat menandai lolos CV'
           }
         >
-          <select
+          <Pilihan
             value={posisiId}
             onChange={(e) => setPosisiId(e.target.value)}
             className={`${KELAS_ISIAN} w-full`}
@@ -572,7 +573,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
                 {sebutanLowongan(l)}
               </option>
             ))}
-          </select>
+          </Pilihan>
         </Bidang>
 
         {/**
@@ -590,7 +591,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
          * ditarik dari mailbox.
          */}
         <Bidang label="Sumber lamaran" wajib>
-          <select
+          <Pilihan
             value={isi.source}
             onChange={(e) => ubah('source', e.target.value)}
             className={`${KELAS_ISIAN} w-full`}
@@ -600,7 +601,7 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
                 {s.label}
               </option>
             ))}
-          </select>
+          </Pilihan>
         </Bidang>
 
         {/* Selebar dua kolom, dan itu bukan selera: kotak ini muncul-hilang
@@ -704,14 +705,14 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
 
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <Bidang label="Kirim link lewat">
-              <select
+              <Pilihan
                 value={lewat}
                 onChange={(e) => setLewat(e.target.value as 'EMAIL' | 'WA')}
                 className={`${KELAS_ISIAN} w-full`}
               >
                 <option value="EMAIL">Email — dikirim aplikasi, tercatat</option>
                 <option value="WA">WhatsApp — dikirim HRD sendiri</option>
-              </select>
+              </Pilihan>
             </Bidang>
             <Bidang label="Link berlaku" petunjuk="1–90 hari">
               <input

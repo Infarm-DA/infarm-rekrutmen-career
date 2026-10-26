@@ -16,6 +16,7 @@ import KonfirmasiKirim, { type PenerimaSurat } from '../_ui/KonfirmasiKirim';
 import KirimHasilMassal from '../_ui/KirimHasilMassal';
 import PindahLolosCv, { type KandidatPindah } from '../_ui/PindahLolosCv';
 import type { KandidatPemetaan } from '../_ui/PemilihLowonganKandidat';
+import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 import {
   LABEL_ALASAN_TIDAK_LOLOS,
   LABEL_SARING_ALASAN,
@@ -2996,7 +2997,7 @@ export default function LamaranList({
           */}
           <label htmlFor="saring-posisi" className="flex items-center gap-1.5 text-meta text-zinc-600">
             Posisi
-            <select
+            <Pilihan
               id="saring-posisi"
               value={posisiDipilih ?? ''}
               onChange={(e) => {
@@ -3021,7 +3022,7 @@ export default function LamaranList({
               {(berjalanDitutup > 0 || posisiDipilih === POSISI_DITUTUP) && (
                 <option value={POSISI_DITUTUP}>Lowongan ditutup ({berjalanDitutup} kandidat)</option>
               )}
-            </select>
+            </Pilihan>
           </label>
           {/* CHIP SARINGAN PER KEADAAN (20 Oktober 2026, keputusan HRD bagian 2)
               — Lolos CV & Psikotes. Angkanya dari server (dihitung dari baris
@@ -3148,7 +3149,7 @@ export default function LamaranList({
           {tab === 'LOLOS_CV' && (
             <label className="flex items-center gap-1.5 text-meta text-zinc-600">
               Urutkan
-              <select
+              <Pilihan
                 value={urutDibuka ?? ''}
                 onChange={(e) => {
                   const v = e.target.value;
@@ -3162,12 +3163,12 @@ export default function LamaranList({
                 <option value="">Bawaan</option>
                 <option value="baru">Terakhir dibuka dulu</option>
                 <option value="lama">Paling lama dibuka dulu</option>
-              </select>
+              </Pilihan>
             </label>
           )}
           <label className="flex items-center gap-1.5 text-meta text-zinc-600">
             Tampilkan
-            <select
+            <Pilihan
               value={barisMaks}
               onChange={(e) => {
                 const n = Number(e.target.value) as 20 | 50 | 100;
@@ -3195,7 +3196,7 @@ export default function LamaranList({
               <option value={20}>20</option>
               <option value={50}>50</option>
               <option value={100}>100</option>
-            </select>
+            </Pilihan>
             baris
           </label>
           </>

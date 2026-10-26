@@ -3,6 +3,7 @@
 import { Lencana } from './Lencana';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
+import { Pilihan } from './Pilihan';
 
 /**
  * Pemilih lowongan per kandidat — SATU komponen untuk "Pindahkan ke Lolos CV"
@@ -62,14 +63,14 @@ export function PilihPosisiKandidat({
   const usulan = !k.positionIdTercatat && k.usulanPositionId && nilai === k.usulanPositionId;
   return (
     <>
-      <select
+      <Pilihan
         value={nilai}
         onChange={(e) => ubah(e.target.value)}
         aria-label={`Posisi untuk ${k.nama}`}
         className={`${KELAS_ISIAN} w-full ${nilai ? '' : 'border-amber-400'}`}
       >
         <DaftarLowongan lowongan={lowongan} />
-      </select>
+      </Pilihan>
       <div className="mt-1">
         {usulan ? (
           <Lencana nada="hijau">usulan dari subjek — sudah dicek</Lencana>
@@ -105,9 +106,9 @@ export function TerapkanPosisiSemua({
         <span className="text-label font-semibold uppercase tracking-label text-soil">
           Terapkan satu posisi ke semua (opsional)
         </span>
-        <select value={nilai} onChange={(e) => ubah(e.target.value)} className={`${KELAS_ISIAN} mt-1 w-full`}>
+        <Pilihan value={nilai} onChange={(e) => ubah(e.target.value)} className={`${KELAS_ISIAN} mt-1 w-full`}>
           <DaftarLowongan lowongan={lowongan} />
-        </select>
+        </Pilihan>
       </label>
       <button disabled={!nilai} onClick={terapkan} className={kelasTombol('sekunder', 'sedang')}>
         Terapkan ke {jumlah} kandidat
