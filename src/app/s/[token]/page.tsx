@@ -2,6 +2,7 @@ import { StatusScreening } from '@prisma/client';
 import { bukaTautan, catatAkses, pesanTolak, pilihanLowongan, tautanFormulirDataDiri } from '@/lib/screening-link';
 import { isianBakuUntuk, type IsianKandidat, type NilaiJawaban } from '@/lib/screening';
 import FormScreeningKandidat from './FormScreeningKandidat';
+import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
 
 export const dynamic = 'force-dynamic';
 
@@ -83,51 +84,56 @@ export default async function HalamanScreening({ params }: { params: { token: st
   const sementara = dataDiri ? bacaSementara(tautan.isianSementara, tautan.langkahTerakhir) : null;
 
   return (
-    <FormScreeningKandidat
-      token={params.token}
-      /* Null kalau lowongannya memang tidak memakai naskah ketentuan
-         (28 Agustus 2026). Halamannya tetap tampil dan tetap bisa dikirim —
-         yang hilang cuma bagian perjanjiannya. */
-      naskah={
-        tautan.agreement
-          ? {
-              judul: tautan.agreement.judul,
-              versi: tautan.agreement.version,
-              isi: tautan.agreement.naskah,
-              labelSetuju: tautan.agreement.labelSetuju,
-              labelTolak: tautan.agreement.labelTolak,
-            }
-          : null
-      }
-      /* Beberapa form dalam SATU tautan (22 Agustus 2026). Urutannya dibekukan
-         saat tautan diterbitkan, jadi yang di layar sama dengan yang dicatat —
-         dan nomor pertanyaannya dihitung menyeluruh, bukan per form, supaya
-         pesan "pertanyaan 2 belum dijawab" hanya menunjuk satu kotak. */
-      forms={tautan.forms.map((f) => ({
-        judul: f.form.judul,
-        versi: f.form.version,
-        ujian: f.form.peran === 'UJIAN',
-        petunjuk: f.form.peran === 'UJIAN' ? f.form.petunjuk : null,
-        bernomor: f.form.peran !== 'FORM',
-        pertanyaan: f.form.pertanyaan.map((p) => ({
-          id: p.id,
-          label: p.label,
-          bentuk: p.bentuk,
-          hint: p.hint,
-          pilihan: p.pilihan,
-          wajib: p.wajib,
-          tautanBahan: p.tautanBahan,
-          berulang: p.berulang,
-          maksBaris: p.maksBaris,
-        })),
-      }))}
-      isianBaku={isianBakuUntuk(dataDiri ? 'FORM' : 'PRESCREENING').map((i) => ({ kunci: i.kunci, label: i.label }))}
-      pilihan={pilihan}
-      awal={awal}
-      berlakuSampai={tanggalPanjang(tautan.expiresAt)}
-      dataDiri={dataDiri}
-      sementara={sementara}
-    />
+    <>
+      <div className="mx-auto max-w-2xl px-4 sm:px-6">
+        <PemberitahuanVersi jenis="formulir" className="mt-6" />
+      </div>
+      <FormScreeningKandidat
+        token={params.token}
+        /* Null kalau lowongannya memang tidak memakai naskah ketentuan
+           (28 Agustus 2026). Halamannya tetap tampil dan tetap bisa dikirim —
+           yang hilang cuma bagian perjanjiannya. */
+        naskah={
+          tautan.agreement
+            ? {
+                judul: tautan.agreement.judul,
+                versi: tautan.agreement.version,
+                isi: tautan.agreement.naskah,
+                labelSetuju: tautan.agreement.labelSetuju,
+                labelTolak: tautan.agreement.labelTolak,
+              }
+            : null
+        }
+        /* Beberapa form dalam SATU tautan (22 Agustus 2026). Urutannya dibekukan
+           saat tautan diterbitkan, jadi yang di layar sama dengan yang dicatat —
+           dan nomor pertanyaannya dihitung menyeluruh, bukan per form, supaya
+           pesan "pertanyaan 2 belum dijawab" hanya menunjuk satu kotak. */
+        forms={tautan.forms.map((f) => ({
+          judul: f.form.judul,
+          versi: f.form.version,
+          ujian: f.form.peran === 'UJIAN',
+          petunjuk: f.form.peran === 'UJIAN' ? f.form.petunjuk : null,
+          bernomor: f.form.peran !== 'FORM',
+          pertanyaan: f.form.pertanyaan.map((p) => ({
+            id: p.id,
+            label: p.label,
+            bentuk: p.bentuk,
+            hint: p.hint,
+            pilihan: p.pilihan,
+            wajib: p.wajib,
+            tautanBahan: p.tautanBahan,
+            berulang: p.berulang,
+            maksBaris: p.maksBaris,
+          })),
+        }))}
+        isianBaku={isianBakuUntuk(dataDiri ? 'FORM' : 'PRESCREENING').map((i) => ({ kunci: i.kunci, label: i.label }))}
+        pilihan={pilihan}
+        awal={awal}
+        berlakuSampai={tanggalPanjang(tautan.expiresAt)}
+        dataDiri={dataDiri}
+        sementara={sementara}
+      />
+    </>
   );
 }
 

@@ -10,6 +10,7 @@ import {
 } from '@/lib/candidate-session';
 import { namaUntukKandidat } from '@/lib/nama-tes';
 import { LogoKandidat } from '@/app/_ui/LogoKandidat';
+import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 
 export const dynamic = 'force-dynamic';
@@ -64,6 +65,7 @@ export default async function SessionLandingPage({ params }: { params: { token: 
   return (
     <main className="mx-auto min-h-screen max-w-7xl p-6">
       <LogoKandidat className="mb-6" />
+      <PemberitahuanVersi className="mb-6" />
       {/* DUA KOLOM SAMA LEBAR (15 September 2026, permintaan HRD): daftar tes di
           kiri, "Informasi Penting Pelaksanaan Psikotest" di kanan. Sempat 26rem
           untuk panelnya — terlalu sempit, kalimatnya terlipat hampir tiap tiga

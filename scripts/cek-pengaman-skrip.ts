@@ -10,6 +10,7 @@
  * dan empat skrip yang dulu tanpa pengaman sama sekali.
  */
 import { spawnSync } from 'node:child_process';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PRODUKSI_REF } from '../src/lib/lingkungan';
 
@@ -19,7 +20,7 @@ const TSX = join(process.cwd(), 'node_modules', 'tsx', 'dist', 'cli.mjs');
 let lolos = 0;
 let gagal = 0;
 
-function jalankan(berkas: string, argumen: string[]) {
+function jalankan(berkas: string, argumen: string[], tambahanEnv: Record<string, string> = {}) {
   const r = spawnSync(process.execPath, [TSX, berkas, ...argumen], {
     // Supabase/SMTP/IMAP DIKOSONGKAN: kalau pengamannya bobol, skrip pun tidak
     // punya alamat sungguhan untuk disentuh.
@@ -35,6 +36,7 @@ function jalankan(berkas: string, argumen: string[]) {
       SMTP_PASS: '',
       IMAP_USER: '',
       IMAP_PASS: '',
+      ...tambahanEnv,
     },
     encoding: 'utf8',
     timeout: 90_000,
@@ -65,6 +67,7 @@ harusDitolak('set-password (dulu tanpa pengaman)', 'scripts/set-password.ts', ['
 harusDitolak('posisi:rapikan --tulis (dulu tanpa pengaman)', 'scripts/rapikan-posisi.ts', ['--tulis']);
 harusDitolak('bekukan:hasil-terkirim --tulis (dulu tanpa pengaman)', 'scripts/bekukan-hasil-terkirim.ts', ['--tulis']);
 harusDitolak('cfit:pindah-gambar --tulis (dulu tanpa pengaman)', 'scripts/pindah-gambar-cfit.ts', ['--tulis']);
+harusDitolak('link (create-link, dulu tanpa pengaman)', 'scripts/create-link.ts', ['--tests', 'DISC']);
 harusDitolak('reset:kandidat --hapus --produksi=<ref benar> (produksi dilarang)', 'scripts/reset-kandidat.ts', [
   '--hapus',
   `--produksi=${PRODUKSI_REF}`,
@@ -79,6 +82,55 @@ harusDitolak('reset:kandidat --hapus --produksi=<ref benar> (produksi dilarang)'
   } else {
     gagal++;
     console.log(`  ✗ import:papi-norms --periksa — kode ${kode}\n      ${teks.split('\n').slice(0, 4).join('\n      ')}`);
+  }
+}
+
+{
+  // Klien Prisma yang dibuat SEBELUM .env.staging dimuat (pra-peluncuran §5,
+  // 24 Oktober 2026): _prisma-ulang.cjs dipasang lewat NODE_OPTIONS di shell
+  // sementara DATABASE_URL masih produksi (palsu). `.env.staging` di sini juga
+  // PALSU (localhost:1), jadi kalau penjaganya bobol pun tidak ada yang
+  // tersambung — cek ini hanya gagal.
+  console.log('\nSkrip staging dengan klien Prisma dibuat lebih dulu (NODE_OPTIONS --require) harus berhenti:');
+  const dir = join('uji', 'hasil');
+  mkdirSync(dir, { recursive: true });
+  const berkasPalsu = join(dir, '.env.staging.palsu-pengaman');
+  writeFileSync(
+    berkasPalsu,
+    [
+      'APP_LINGKUNGAN=staging',
+      'STAGING_PROJECT_REF=lokal',
+      'DATABASE_URL=postgresql://bukan:bukan@localhost:1/postgres',
+      'DIRECT_URL=postgresql://bukan:bukan@localhost:1/postgres',
+      'NEXTAUTH_SECRET=palsu-palsu-palsu-palsu-palsu-palsu',
+      'CANDIDATE_TOKEN_SECRET=palsu-palsu-palsu-palsu-palsu-palsu',
+      'APP_BASE_URL=http://localhost:1',
+      'NEXTAUTH_URL=http://localhost:1',
+      '',
+    ].join('\n'),
+  );
+  // Garis miring biasa: NODE_OPTIONS memakan garis miring terbalik jalur Windows.
+  const pengulang = join(process.cwd(), 'scripts', '_prisma-ulang.cjs').split('\\').join('/');
+  try {
+    for (const [judul, berkas] of [
+      ['dev:staging', 'scripts/dev-staging.ts'],
+      ['seed:staging', 'scripts/seed-staging.ts'],
+      ['staging:migrasi', 'scripts/staging-migrasi.ts'],
+    ] as const) {
+      const { kode, teks } = jalankan(berkas, [], {
+        NODE_OPTIONS: `--require "${pengulang}"`,
+        STAGING_ENV_BERKAS: berkasPalsu,
+      });
+      if (kode === 2 && /Klien Prisma sudah dibuat SEBELUM/.test(teks)) {
+        lolos++;
+        console.log(`  ✓ ${judul}: berhenti sebelum menyambung`);
+      } else {
+        gagal++;
+        console.log(`  ✗ ${judul} — kode ${kode}\n${teks.split('\n').slice(0, 6).map((l) => `      ${l}`).join('\n')}`);
+      }
+    }
+  } finally {
+    rmSync(berkasPalsu, { force: true });
   }
 }
 

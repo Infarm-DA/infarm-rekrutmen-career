@@ -70,7 +70,7 @@ export default function ReviewActions({
     const res = await fetch(`/api/hrd/results/${resultId}/recalculate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ normTableId: normaId, alasan: alasan.trim() }),
+      body: JSON.stringify({ normTableId: tanpaNorma ? null : normaId, alasan: alasan.trim() }),
     }).catch(() => null);
     const body = res ? await res.json().catch(() => ({})) : {};
     setBusy(null);
@@ -85,6 +85,8 @@ export default function ReviewActions({
   }
 
   const alasanCukup = alasan.trim().length >= ALASAN_MIN;
+  /** Tes tanpa satu pun tabel norma (mis. Belbin): dihitung tanpa norma, seperti perhitungan pertamanya. */
+  const tanpaNorma = pilihanNorma.length === 0;
   const label = status === 'PENDING_CALCULATION' || status === 'CALCULATION_FAILED' ? 'Hitung skor' : 'Hitung ulang';
 
   return (
@@ -118,6 +120,12 @@ export default function ReviewActions({
 
       {hitungBuka && bolehHitungUlang && !simulasi && (
         <div className="w-full max-w-md rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-isi">
+          {tanpaNorma ? (
+            <p className="text-meta text-tinta">
+              Tes ini <strong>tidak punya tabel norma</strong> — dihitung tanpa norma, sama dengan perhitungan
+              pertamanya.
+            </p>
+          ) : (
           <label className="block text-meta font-semibold text-tinta">
             Versi norma
             <select
@@ -135,6 +143,7 @@ export default function ReviewActions({
               ))}
             </select>
           </label>
+          )}
           <p className="mt-1.5 text-meta text-tinta-redup">
             Rumus: <strong>{rumus}</strong> — rumus hasil ini sendiri; hitung ulang tidak pernah memindahkannya.
             Salinan yang sudah dikirim ke user <strong>tidak berubah</strong>.
@@ -155,7 +164,7 @@ export default function ReviewActions({
             <button
               type="button"
               onClick={() => void hitungUlang()}
-              disabled={busy !== null || !normaId || !alasanCukup}
+              disabled={busy !== null || (!tanpaNorma && !normaId) || !alasanCukup}
               className={kelasTombol('utama', 'kecil')}
             >
               {busy === 'RECALCULATED' ? 'Menghitung…' : label}

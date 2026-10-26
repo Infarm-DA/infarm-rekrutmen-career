@@ -705,7 +705,7 @@ export default function TinjauHasilTes({
               // yang kedua berarti datanya memang tidak lengkap.
               <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-isi text-amber-800">
                 {tesAktif.statusHasil === 'CALCULATION_FAILED'
-                  ? 'Perhitungannya gagal. Buka halaman sesinya lalu tekan “Hitung ulang”.'
+                  ? 'Perhitungannya gagal. Admin bisa memulihkannya di halaman HASIL tes ini (dari halaman sesinya, buka hasil tes ini), tombol “Hitung skor…”.'
                   : tesAktif.statusHasil === 'PENDING_CALCULATION'
                     ? 'Hasilnya belum dihitung.'
                     : tesAktif.statusHasil === 'BELUM_ADA'

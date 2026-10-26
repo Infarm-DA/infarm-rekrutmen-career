@@ -234,6 +234,23 @@ function bacaJamJawab(teks: string | null | undefined): Date | null | 'TIDAK_TER
   return bacaWaktuWib(teks.trim()) ?? 'TIDAK_TERBACA';
 }
 
+/**
+ * Isi email satu lamaran — dibaca jendela Rincian lamaran saat DIBUKA, bukan
+ * ikut dimuat bersama daftar Progress rekrutmen (Optimasi V10/S11). `rawData`
+ * tidak dikirim: tidak ada layar yang menampilkannya.
+ */
+export async function GET(_req: Request, { params }: { params: { id: string } }) {
+  const user = await getApiHrdUser();
+  if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
+
+  const lamaran = await prisma.application.findUnique({
+    where: { id: params.id },
+    select: { bodyText: true },
+  });
+  if (!lamaran) return NextResponse.json({ message: 'Lamaran tidak ditemukan.' }, { status: 404 });
+  return NextResponse.json({ bodyText: lamaran.bodyText });
+}
+
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });

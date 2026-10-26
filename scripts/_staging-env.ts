@@ -73,6 +73,32 @@ function berkasEnvYangDimuat(akar: string): string[] {
 /** Variabel yang dimuat dari `.env.staging`, untuk diteruskan ke proses anak. */
 export const ENV_STAGING: Record<string, string> = {};
 
+/**
+ * Klien Prisma yang SUDAH ADA sebelum berkas ini dimuat (24 Oktober 2026).
+ *
+ * `src/lib/prisma.ts` memakai `globalThis.prisma` yang sudah ada. Kalau klien
+ * itu dibuat sebelum `.env.staging` dimuat — urutan impor yang salah, atau
+ * `NODE_OPTIONS=--require scripts/_prisma-ulang.cjs` di shell — ia membaca
+ * `.env` = PRODUKSI, dan seluruh pengaman di bawah memeriksa `process.env`
+ * yang benar sementara kliennya menyambung ke tempat lain. Terjadi 24 Oktober
+ * 2026 (pra-peluncuran §5: satu pembacaan penanda staging ke produksi).
+ *
+ * Satu-satunya klien yang boleh sudah ada: buatan `_prisma-ulang.cjs` di proses
+ * ANAK yang env-nya sudah staging (server uji, `next dev` dari dev:staging) —
+ * ia mencatat `DATABASE_URL` saat dibuat, dan alamat itu harus sama persis
+ * dengan milik staging.
+ */
+function periksaKlienLebihDulu() {
+  const g = globalThis as unknown as { prisma?: unknown; __prismaDibuatDenganUrl?: string | null };
+  if (!g.prisma) return;
+  if (g.__prismaDibuatDenganUrl && g.__prismaDibuatDenganUrl === process.env.DATABASE_URL) return;
+  berhenti([
+    'Klien Prisma sudah dibuat SEBELUM .env.staging dimuat — urutan impor/preload salah.',
+    'Klien itu membaca .env (produksi). Pastikan _staging-env diimpor PERTAMA, dan',
+    'jangan memasang NODE_OPTIONS=--require scripts/_prisma-ulang.cjs di shell.',
+  ]);
+}
+
 (function muat() {
   const akar = process.cwd();
   const berkas = join(akar, BERKAS_ENV_STAGING);
@@ -109,6 +135,7 @@ export const ENV_STAGING: Record<string, string> = {};
   }
   tolak.push(...periksaLingkungan(process.env));
   if (tolak.length) berhenti([...new Set(tolak)]);
+  periksaKlienLebihDulu();
 })();
 
 /**

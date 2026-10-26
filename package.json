@@ -42,6 +42,7 @@
     "riwayat:isi-awal": "tsx scripts/riwayat-isi-awal.ts",
     "cek:checksum-migrasi": "tsx scripts/cek-checksum-migrasi.ts",
     "cek:lingkungan": "tsx scripts/cek-lingkungan.ts",
+    "cek:pembaruan": "tsx scripts/cek-pembaruan.ts",
     "cek:pengaman-skrip": "tsx scripts/cek-pengaman-skrip.ts",
     "staging:migrasi": "tsx scripts/staging-migrasi.ts",
     "seed:staging": "tsx scripts/seed-staging.ts",
@@ -99,7 +100,6 @@
     "bcryptjs": "^2.4.3",
     "geist": "1.7.2",
     "imapflow": "^1.6.6",
-    "mailparser": "^3.9.15",
     "next": "^14.2.15",
     "next-auth": "^4.24.11",
     "nodemailer": "^7.0.13",
@@ -110,7 +110,6 @@
   "devDependencies": {
     "@playwright/test": "1.63.0",
     "@types/bcryptjs": "^2.4.6",
-    "@types/mailparser": "^3.4.6",
     "@types/node": "^20.16.11",
     "@types/nodemailer": "^8.0.1",
     "@types/react": "^18.3.11",

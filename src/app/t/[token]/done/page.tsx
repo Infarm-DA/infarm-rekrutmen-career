@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
 import { parsePublicToken, verifySignature } from '@/lib/candidate-token';
 import { LogoKandidat } from '@/app/_ui/LogoKandidat';
+import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 
 export const dynamic = 'force-dynamic';
@@ -33,6 +34,7 @@ export default async function DonePage({
   return (
     <main className="mx-auto flex min-h-screen max-w-lg items-center p-6">
       <div className="w-full rounded-xl border border-zinc-100 bg-white p-6 shadow-kartu text-center">
+        <PemberitahuanVersi className="mb-4 text-left" />
         <LogoKandidat className="mx-auto mb-4" />
         <h1 className="text-judul-modal font-bold text-tinta">
           {timeUp ? 'Waktu habis' : 'Jawaban terkirim'}

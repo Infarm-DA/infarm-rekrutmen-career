@@ -167,8 +167,8 @@ export async function terbitkanLinkTes(args: {
   olehId: string;
   // `testCodes` DIBUANG (22 Oktober 2026, temuan audit 3): satu-satunya yang
   // mengisinya aksi lama BUAT_LINK, yang ikut dibuang. Tesnya SELALU paket
-  // lowongan; pilihan tes satu per satu tinggal di halaman Kandidat
-  // (`/api/hrd/sessions`), yang tidak lewat fungsi ini.
+  // lowongan. (Pilihan tes satu per satu lewat `POST /api/hrd/sessions` &
+  // `CreateLinkPanel` ikut dibuang 24 Oktober 2026 — tidak ada pemanggilnya.)
   validForDays: number;
   kirimEmail: boolean;
   // `positionApplied` (ketikan posisi dari layar) DIBUANG sejak H7b (21 Oktober

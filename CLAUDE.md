@@ -28,7 +28,7 @@ kepadatan dan gayanya.
 | Validasi | **zod 3** | Di batas sistem: env, body API, form |
 | Skrip CLI | **tsx** | Semua importer & verifier dijalankan lewat ini |
 | Uji alur | **Playwright 1.63** | `npm run uji:alur`, **ke staging saja** — lihat "Staging & uji alur" |
-| Baca email | **imapflow** + **mailparser** | Hanya untuk menarik lamaran. Wajib Node runtime — Edge tidak bisa buka TCP ke port 993 |
+| Baca email | **imapflow** | Hanya untuk menarik lamaran (`mailparser` dibuang 24 Oktober 2026 — tidak diimpor di mana pun). Wajib Node runtime — Edge tidak bisa buka TCP ke port 993 |
 | Kirim email | **nodemailer 7** | Undangan tes, surat penolakan, jadwal interview. Wajib Node runtime. Bisa DIMATIKAN lewat env — lihat catatan di bawah |
 | Hosting | **Vercel**, region `sin1` | Dekat database Supabase |
 
@@ -231,6 +231,7 @@ npm run riwayat:isi-awal     # isi awal riwayat tahap dari data lama — dry-run
 npm run cek:checksum-migrasi -- --staging   # checksum _prisma_migrations vs berkas (LF/CRLF/manual) — BACA database
 npm run cek:checksum-migrasi -- --produksi  # sama, ke produksi — hanya setelah disetujui
 npm run cek:lingkungan       # pengaman staging: surat dialihkan/ditahan, ref produksi ditolak — TANPA database
+npm run cek:pembaruan        # aturan banner "versi baru tersedia" (pembanding & jadwal) — TANPA database
 # STAGING SAJA — ketiganya memuat .env.staging dan BERHENTI kalau isinya produksi:
 npm run staging:migrasi      # migrate deploy + cek:rls ke database staging
 npm run seed:staging -- --dari-nol   # kosongkan staging, isi ulang data contoh (TERMASUK norma & akun)
@@ -6536,6 +6537,14 @@ transaksi yang sama. Belum ada tombol "pulihkan versi lama".
    menampilkan seluruh gambarnya: buang cadangan disk di `bacaGambarCfit()` /
    `bacaGambarVersi()` / `lebarGambarCfit()` dan kelima baris tracing.
 
+   **Kodenya dikerjakan 24 Oktober 2026 (branch `optimasi-1`, Paket 1)**:
+   produksi tidak membaca berkas repo lagi, `lebarGambarCfit()` dibuang. Cadangan
+   disk **tetap untuk lingkungan uji** (`lingkunganUji()`) — staging tidak
+   memegang kunci Supabase, jadi tanpa itu dev:staging & uji alur tidak
+   menampilkan satu pun gambar CFIT. Baris tracing cfit di `next.config.mjs`
+   **belum** dibuang (menunggu keputusan; lihat `docs/optimasi/paket-1.md`), dan
+   `outputFileTracingExcludes` tetap perlu: `join(process.cwd(), …)` masih ada.
+
 `prisma/data/cfit/` dan `cfit-contoh/` **tetap di repo sebagai ARSIP berkas
 asal** (keputusan HRD) — dibaca importer dan skrip pindah, tidak dilayani ke
 siapa pun setelah Deploy 2. Berbeda dari arsip setelah diganti lewat layar itu
@@ -8196,6 +8205,38 @@ satu orang.
 `POST /api/hrd/lamaran/manual` yang sudah ada, dengan kolom tambahan `tahap`,
 `positionId`, `validForDays`, `kirimEmail`, dan `pakaiLamaranId`. Bawaan `tahap`
 adalah `BELUM_SCREENING`, jadi pemanggil lama tidak berubah perilakunya.
+
+### Pemberitahuan "versi baru tersedia" (26 Oktober 2026)
+
+Setiap deployment baru, halaman yang masih terbuka memakai kode lama. Banner
+amber "Versi baru aplikasi sudah tersedia. Simpan pekerjaan Anda, lalu muat
+ulang halaman." + **Muat ulang** / **Tutup** memberi tahu orangnya. **Tidak
+pernah memuat ulang sendiri.**
+
+| Bagian | Berkas |
+|---|---|
+| aturan murni (pembanding, jadwal) | `src/lib/pembaruan.ts`, `npm run cek:pembaruan` |
+| versi deployment aktif | `GET /api/versi` — `force-static`: ditulis saat build, dilayani CDN, **tanpa function** |
+| banner | `src/app/_ui/BannerVersi.tsx` (klien) + `PemberitahuanVersi.tsx` (pemasang server) |
+
+- **Versi = SHA commit Vercel.** Versi halaman dari
+  `NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA` (ditanam saat build), cadangannya
+  `VERCEL_GIT_COMMIT_SHA` yang dibaca server saat halaman digambar. Salah satu
+  kosong (laptop, staging) = mati diam-diam. Arah salahnya selalu diam.
+- **Memeriksa** saat tab kembali terlihat/difokuskan dan lewat detak 1 menit,
+  tapi **paling sering sekali per 5 menit** (`bolehPeriksa()`); tab tersembunyi
+  tidak memeriksa; gagal jaringan diam dan dicoba di jadwal berikutnya.
+  Permintaannya `?_=<jam>` + `cache: 'no-store'` — query diabaikan berkas statis.
+- **Tempatnya**: layout HRD (di bawah bilah atas, tidak menempel), `/t`
+  pembuka, profil, petunjuk tes (`NOT_STARTED`), selesai; `/s` (kalimat
+  "simpan dulu isian"); `/u`. **TIDAK di runner selama attempt berjalan** —
+  dipasang di cabang `StartPanel` saja, jadi runner tidak memanggil
+  `/api/versi` sama sekali. Route API kandidat tidak berubah, jadi bundel lama
+  yang sedang mengerjakan tes tetap menyimpan & mengirim jawaban.
+- **Tutup** menyembunyikan sampai pemeriksaan berikutnya; muncul lagi selama
+  versinya masih beda.
+- Uji: `uji/psikotes/09-versi-baru.spec.ts` ke dev:staging yang dijalankan
+  dengan dua versi lewat env SEMENTARA (cara di kepala berkasnya).
 
 ## Jebakan yang sudah ditemukan
 

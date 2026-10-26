@@ -4,6 +4,7 @@ import { resolveCandidateSession } from '@/lib/candidate-session';
 import { sebutanLowongan } from '@/lib/lowongan';
 import ProfileForm from './ProfileForm';
 import { LogoKandidat } from '@/app/_ui/LogoKandidat';
+import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,6 +41,7 @@ export default async function ProfilePage({ params }: { params: { token: string 
   return (
     <main className="mx-auto min-h-screen max-w-2xl p-6">
       <LogoKandidat className="mb-6" />
+      <PemberitahuanVersi className="mb-6" />
       <h1 className="text-judul-modal font-bold text-tinta">Formulir Data Diri</h1>
       <p className="mt-1 text-dasar text-zinc-600">
         Isi dengan data yang benar. Data ini dipakai tim rekrutmen untuk mengidentifikasi hasil test

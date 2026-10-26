@@ -13,6 +13,7 @@ import { kunciTafsir, tafsirUntukHasil } from '@/lib/tafsir-simpan';
 import { PENGANTAR_DESKRIPSI_DISC_USER, ProfilHasil, bacaDeskripsiKepribadian } from '@/app/hrd/_ui/ProfilHasil';
 import { bacaNilaiJawaban } from '@/lib/screening-tampil';
 import { PanelTab, type ButirHasil } from './PanelTab';
+import PemberitahuanVersi from '@/app/_ui/PemberitahuanVersi';
 
 export const dynamic = 'force-dynamic';
 
@@ -464,6 +465,7 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
 
   return (
     <div className="min-h-screen bg-brand-50 px-4 pb-12 pt-8 print:bg-white print:p-0">
+      <PemberitahuanVersi className="mx-auto mb-4 w-full max-w-[1220px]" />
       {/* Kop yang diulang di SETIAP halaman cetak (M3): nama kandidat +
           "Rahasia". Kelompok kepala tabel diulang peramban di tiap halaman —
           cara yang bisa diandalkan tanpa pustaka PDF. Tidak tampil di layar. */}

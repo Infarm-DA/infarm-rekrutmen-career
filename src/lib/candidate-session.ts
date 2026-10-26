@@ -1,4 +1,4 @@
-import { AttemptStatus, ResultStatus, ScoringMethod, SessionStatus } from '@prisma/client';
+import { AttemptStatus, Prisma, ResultStatus, ScoringMethod, SessionStatus } from '@prisma/client';
 import { prisma } from './prisma';
 import { benihBaru } from './kraepelin-soal';
 import { parsePublicToken, verifySignature, verifyTokenHash } from './candidate-token';
@@ -21,6 +21,19 @@ export type SessionGuardError =
 
 export type ResolvedSession = NonNullable<Awaited<ReturnType<typeof loadSession>>>;
 
+// Guard dibaca ulang di setiap /time dan /answer. `config` & `instructions`
+// sengaja TIDAK ikut: keduanya bagian terbesar barisnya (diukur 24 Okt: 77%
+// byte database satu kandidat), dan route yang membutuhkannya — halaman tes,
+// jawaban CFIT, mulai bagian, gambar — membacanya sendiri dari attempt-nya.
+const DEFINISI_GUARD = {
+  id: true,
+  code: true,
+  name: true,
+  type: true,
+  durationSeconds: true,
+  scoringMethod: true,
+} satisfies Prisma.TestDefinitionSelect;
+
 function loadSession(tokenId: string) {
   return prisma.testSession.findUnique({
     where: { tokenId },
@@ -28,7 +41,7 @@ function loadSession(tokenId: string) {
       candidate: true,
       attempts: {
         orderBy: { sequence: 'asc' },
-        include: { testDefinition: true },
+        include: { testDefinition: { select: DEFINISI_GUARD } },
       },
     },
   });
@@ -38,23 +51,27 @@ export type GuardResult =
   | { ok: true; session: ResolvedSession }
   | { ok: false; error: SessionGuardError };
 
-export async function resolveCandidateSession(publicToken: string): Promise<GuardResult> {
+/** Token publik yang tanda tangannya sah, atau null. Belum menyentuh database. */
+function bacaTokenSah(publicToken: string) {
   const parsed = parsePublicToken(publicToken);
-  if (!parsed) return { ok: false, error: 'INVALID_TOKEN' };
-  if (!verifySignature(parsed.tokenId, parsed.signature)) {
-    return { ok: false, error: 'INVALID_TOKEN' };
-  }
+  if (!parsed) return null;
+  if (!verifySignature(parsed.tokenId, parsed.signature)) return null;
+  return parsed;
+}
 
-  const session = await loadSession(parsed.tokenId);
-  if (!session) return { ok: false, error: 'NOT_FOUND' };
-  if (!verifyTokenHash(parsed.signature, session.tokenHash)) {
-    return { ok: false, error: 'INVALID_TOKEN' };
-  }
+/**
+ * Pemeriksaan sesi yang SAMA untuk guard penuh dan untuk /time — satu aturan,
+ * dua bentuk muatan. Termasuk penandaan EXPIRED saat sesinya ditemukan lewat.
+ */
+async function periksaSesi(
+  signature: string,
+  session: { id: string; tokenHash: string; status: SessionStatus; expiresAt: Date } | null,
+): Promise<SessionGuardError | null> {
+  if (!session) return 'NOT_FOUND';
+  if (!verifyTokenHash(signature, session.tokenHash)) return 'INVALID_TOKEN';
 
-  if (session.status === SessionStatus.CANCELLED) return { ok: false, error: 'CANCELLED' };
-  if (session.status === SessionStatus.COMPLETED) {
-    return { ok: false, error: 'ALREADY_COMPLETED' };
-  }
+  if (session.status === SessionStatus.CANCELLED) return 'CANCELLED';
+  if (session.status === SessionStatus.COMPLETED) return 'ALREADY_COMPLETED';
 
   // Expiry sesi dievaluasi terhadap waktu SERVER.
   if (session.expiresAt.getTime() <= Date.now()) {
@@ -64,10 +81,51 @@ export async function resolveCandidateSession(publicToken: string): Promise<Guar
         data: { status: SessionStatus.EXPIRED },
       });
     }
-    return { ok: false, error: 'EXPIRED' };
+    return 'EXPIRED';
   }
+  return null;
+}
+
+export async function resolveCandidateSession(publicToken: string): Promise<GuardResult> {
+  const parsed = bacaTokenSah(publicToken);
+  if (!parsed) return { ok: false, error: 'INVALID_TOKEN' };
+
+  const session = await loadSession(parsed.tokenId);
+  const galat = await periksaSesi(parsed.signature, session);
+  if (galat || !session) return { ok: false, error: galat ?? 'NOT_FOUND' };
 
   return { ok: true, session };
+}
+
+/**
+ * Guard untuk /time — dipanggil tiap 15 detik selama tes berjalan, jadi yang
+ * dibaca hanya kolom sesi untuk pemeriksaan di atas plus SATU attempt yang
+ * ditanyakan, dalam satu kueri. Pemeriksaannya `periksaSesi()` yang sama
+ * dengan guard penuh.
+ *
+ * `attempt: null` = attempt itu bukan milik sesi ini.
+ */
+export async function bacaWaktuAttempt(publicToken: string, attemptId: string) {
+  const parsed = bacaTokenSah(publicToken);
+  if (!parsed) return { ok: false as const, error: 'INVALID_TOKEN' as SessionGuardError };
+
+  const session = await prisma.testSession.findUnique({
+    where: { tokenId: parsed.tokenId },
+    select: {
+      id: true,
+      tokenHash: true,
+      status: true,
+      expiresAt: true,
+      attempts: {
+        where: { id: attemptId },
+        select: { id: true, status: true, deadlineAt: true, lastHeartbeatAt: true },
+      },
+    },
+  });
+  const galat = await periksaSesi(parsed.signature, session);
+  if (galat || !session) return { ok: false as const, error: galat ?? 'NOT_FOUND' };
+
+  return { ok: true as const, attempt: session.attempts[0] ?? null };
 }
 
 export async function touchAccess(sessionId: string, ip?: string | null, ua?: string | null) {
@@ -368,15 +426,37 @@ export async function recalculateQuietly(attemptId: string) {
 export async function assertAttemptOpen(attemptId: string) {
   const attempt = await prisma.testAttempt.findUniqueOrThrow({ where: { id: attemptId } });
 
-  if (isAttemptFinished(attempt.status)) {
-    return { open: false as const, attempt, reason: 'ALREADY_CLOSED' as const };
-  }
-  if (attempt.status !== AttemptStatus.IN_PROGRESS || !attempt.deadlineAt) {
-    return { open: false as const, attempt, reason: 'NOT_STARTED' as const };
-  }
-  if (attempt.deadlineAt.getTime() <= Date.now()) {
+  const sebab = sebabAttemptTertutup(attempt);
+  if (sebab === 'TIME_UP') {
     const closed = await closeAttempt(attemptId, 'TIMEOUT');
     return { open: false as const, attempt: closed, reason: 'TIME_UP' as const };
   }
+  if (sebab) return { open: false as const, attempt, reason: sebab };
   return { open: true as const, attempt, reason: null };
+}
+
+/**
+ * Kenapa attempt tidak terbuka, atau null kalau terbuka. Satu aturan untuk
+ * `assertAttemptOpen()` dan /time; yang MENUTUP attempt saat TIME_UP tetap
+ * hanya `assertAttemptOpen()`.
+ */
+export function sebabAttemptTertutup(attempt: {
+  status: AttemptStatus;
+  deadlineAt: Date | null;
+}): 'ALREADY_CLOSED' | 'NOT_STARTED' | 'TIME_UP' | null {
+  if (isAttemptFinished(attempt.status)) return 'ALREADY_CLOSED';
+  if (attempt.status !== AttemptStatus.IN_PROGRESS || !attempt.deadlineAt) return 'NOT_STARTED';
+  if (attempt.deadlineAt.getTime() <= Date.now()) return 'TIME_UP';
+  return null;
+}
+
+/**
+ * `lastHeartbeatAt` cukup sampai ketelitian satu menit: satu-satunya pembacanya
+ * pembersih simulasi 24 jam (`simulasi.ts`). Menulisnya tiap 15 detik cuma
+ * menambah tulisan pada baris `test_attempts` yang sama sepanjang tes.
+ */
+export const SELANG_DETAK_MS = 60_000;
+
+export function perluTulisDetak(terakhir: Date | null, sekarang: number): boolean {
+  return !terakhir || sekarang - terakhir.getTime() >= SELANG_DETAK_MS;
 }
