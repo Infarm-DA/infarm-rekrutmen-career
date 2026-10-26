@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   BATAS_JUMLAH_TEMPLATE,
@@ -62,7 +62,13 @@ export default function TemplateWaManager({
   templates,
   tersedia,
   namaTes,
+  saklar,
 }: {
+  /**
+   * Saklar Email | WhatsApp halaman Template pesan (26 Oktober 2026), di pojok
+   * kanan atas kartu penyunting — tempat yang sama dengan Undangan psikotes.
+   */
+  saklar?: ReactNode;
   templates: TemplateWaTampil[];
   /** `TestDefinition.name` dari database — ditolak di isi template (K4). */
   namaTes: string[];
@@ -225,7 +231,11 @@ export default function TemplateWaManager({
         <Kartu className="p-5">
           {!draf ? (
             <>
-              <p className="text-isi text-tinta-redup">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="m-0 font-judul text-judul-modal font-bold text-tinta">Undangan interview — variasi WhatsApp</h2>
+                {saklar ?? <Lencana nada="hijau">WhatsApp</Lencana>}
+              </div>
+              <p className="mt-4 text-isi text-tinta-redup">
                 Pilih salah satu variasi di kiri, atau &quot;+ Tambah&quot; untuk membuat yang baru.
               </p>
               {pesan && <KabarSimpan pesan={pesan} />}
@@ -236,7 +246,7 @@ export default function TemplateWaManager({
                 <h2 className="m-0 font-judul text-judul-modal font-bold text-tinta">
                   Undangan interview — {draf.id ? draf.judul || 'tanpa judul' : 'variasi baru'}
                 </h2>
-                <Lencana nada="hijau">WhatsApp</Lencana>
+                {saklar ?? <Lencana nada="hijau">WhatsApp</Lencana>}
               </div>
               <label className="mt-4 block">
                 <span className={labelBagian}>Judul (hanya dibaca HRD)</span>

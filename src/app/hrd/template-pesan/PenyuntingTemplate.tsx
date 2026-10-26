@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Kartu } from '../_ui/Kartu';
 import { Lencana } from '../_ui/Lencana';
@@ -18,6 +18,7 @@ import {
   type DataKiriman,
   type SaluranKiriman,
 } from '@/lib/template-kiriman';
+import { suratUndanganInterview } from '@/lib/surat-interview';
 
 /**
  * Penyunting satu template di halaman Template pesan (Tahap H3, mockup
@@ -83,7 +84,20 @@ export default function PenyuntingTemplate({
   tautanSow,
   namaTes,
   jumlahSoal,
+  saklar,
+  contohJadwal,
 }: {
+  /**
+   * Pengganti saklar/lencana saluran di pojok kanan atas (26 Oktober 2026) —
+   * undangan interview memasang saklar Email | WhatsApp-nya sendiri di sini,
+   * karena sisi WhatsApp-nya penyunting lain (`wa_templates`).
+   */
+  saklar?: ReactNode;
+  /**
+   * Hanya undangan interview lewat EMAIL: jadwal contoh untuk pratinjau surat
+   * UTUH — pembuka ini + tabel rincian + penutup (`suratUndanganInterview()`).
+   */
+  contohJadwal?: { mulai: string; lokasi: string | null };
   jenis: Jenis;
   /** Lowongan pemilik template — null untuk template umum. */
   positionId: string | null;
@@ -134,10 +148,25 @@ export default function PenyuntingTemplate({
     jenis === 'PRESCREENING_WA' && mulai
       ? halanganPrescreeningWa({ isi: isian.isi, jumlahSoal: jumlahSoal ?? 0 })
       : null;
-  const pratinjau = pratinjauTemplate(
+  const pratinjauPembuka = pratinjauTemplate(
     { perihal: saluran === 'EMAIL' ? isian.perihal : null, isi: isian.isi },
     contoh,
   );
+  // Email undangan interview: yang ditulis HRD cuma pembukanya — pratinjau
+  // menampilkan surat utuh lewat penyusun yang SAMA dengan pengirimnya.
+  const surat =
+    jenis === 'UNDANGAN_INTERVIEW' && saluran === 'EMAIL' && contohJadwal
+      ? suratUndanganInterview({
+          pembuka: { perihal: pratinjauPembuka.perihal ?? '', isi: pratinjauPembuka.teks },
+          mulai: new Date(contohJadwal.mulai),
+          lokasi: contohJadwal.lokasi,
+          catatan: null,
+          tautanForm: null,
+          formSampai: null,
+          perubahan: false,
+        })
+      : null;
+  const pratinjau = surat ? { ...pratinjauPembuka, perihal: surat.perihal, teks: surat.teks } : pratinjauPembuka;
 
   function ubah(p: { perihal?: string; isi?: string }) {
     setKabar(null);
@@ -218,7 +247,7 @@ export default function PenyuntingTemplate({
           <h2 className="m-0 font-judul text-judul-modal font-bold text-tinta">
             {JUDUL_JENIS[jenis]} — {sasaran}
           </h2>
-          {saluranTersedia.length > 1 ? (
+          {saklar ?? (saluranTersedia.length > 1 ? (
             <SaklarSegmen
               label="Saluran"
               nilai={saluran}
@@ -230,7 +259,7 @@ export default function PenyuntingTemplate({
             />
           ) : (
             <Lencana nada="hijau">{saluranTersedia[0] === 'EMAIL' ? 'Email' : 'WhatsApp'}</Lencana>
-          )}
+          ))}
         </div>
 
         {!mulai ? (
@@ -260,9 +289,12 @@ export default function PenyuntingTemplate({
                 {jenis === 'PRESCREENING_WA' ? (
                   <>Belum tersimpan — kotak berisi contoh awal.</>
                 ) : jenis === 'UNDANGAN_INTERVIEW' ? (
-                  // Sumbernya disebut kotak di atas penyunting (template WA default
-                  // atau naskah bawaan) — `naskahEmailInterview()`.
-                  <>Belum tersimpan — kotak berisi yang terkirim sekarang; simpan untuk menetapkannya.</>
+                  // Tanpa template tersimpan email kandidat TIDAK dikirim (26 Oktober
+                  // 2026) — "Atur jadwal & kirim" mematikan pilihan Email-nya.
+                  <span className="block rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
+                    <strong>Template email interview belum dibuat</strong> — email undangan interview ke kandidat
+                    belum bisa dikirim sampai template ini disimpan. Kotak di bawah berisi contoh awal.
+                  </span>
                 ) : (
                   <>
                     <Lencana nada="netral">bawaan aplikasi</Lencana> Belum ada template tersimpan untuk saluran
@@ -453,7 +485,7 @@ export default function PenyuntingTemplate({
               {jenis === 'PRESCREENING_WA'
                 ? 'Pertanyaan diambil dari prescreening yang dipasang di lowongan; SoW dari tautan di Rincian lowongan — keduanya data sungguhan.'
                 : jenis === 'UNDANGAN_INTERVIEW'
-                  ? 'Jadwalnya contoh; saat dikirim, tanggal, jam, dan tempat dibaca dari jadwal kandidat. Catatan jadwal & tautan form ditempel di bawahnya.'
+                  ? 'Yang ditulis di sini hanya pembukanya. Tabel rincian (hari & waktu, tempat, catatan), tautan formulir, dan penutup disusun otomatis — jadwalnya contoh, saat dikirim dibaca dari jadwal kandidat.'
                   : 'Tautan kandidat baru diterbitkan saat dikirim.'}
             </p>
           </>
