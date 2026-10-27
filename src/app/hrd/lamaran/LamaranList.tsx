@@ -2963,13 +2963,6 @@ export default function LamaranList({
         </p>
       )}
 
-      {items.length === 0 && (
-        <p className={`${KELAS_KARTU} p-10 text-center text-isi text-tinta-redup`}>
-          Belum ada lamaran tercatat. Tekan “+ Input lamaran” untuk mengetik pelamar satu per satu,
-          mengimpor CSV, atau menarik lamaran dari mailbox.
-        </p>
-      )}
-
       {/**
        * Daftar lamaran berbentuk TABEL (29 Agustus 2026).
        *
@@ -3316,12 +3309,18 @@ export default function LamaranList({
         <tbody>
       {/* Kosongnya tab yang menunggu HRD adalah KABAR BAIK, dan kalimatnya
           sebaiknya mengatakan begitu — bukan "tidak ada data", yang terbaca
-          seperti sesuatu yang hilang. */}
+          seperti sesuatu yang hilang.
+
+          Satu-satunya keadaan kosong di halaman ini (27 Oktober 2026): kartu
+          kosong terpisah di atas tabel dibuang, karena mengulang baris ini.
+          "Belum ada lamaran tercatat" hanya kalau SELURUH database kosong —
+          `items` cuma berisi tab yang dibuka, jadi tab kosong biasa dulu ikut
+          berbunyi begitu. */}
       {tampil.length === 0 && (
         <tr>
           <td colSpan={KOLOM_TABEL} className="px-4 py-12 text-center text-isi text-tinta-redup">
-            {items.length === 0
-              ? 'Belum ada lamaran tercatat.'
+            {totalLamaran === 0
+              ? 'Belum ada lamaran tercatat. Tekan “+ Input lamaran” untuk mengetik pelamar satu per satu, mengimpor CSV, atau menarik lamaran dari mailbox.'
               : tab === 'BELUM_SCREENING'
                 ? 'Tidak ada lamaran yang menunggu discreening. Semua sudah diputuskan.'
                 : `Belum ada lamaran di “${tabLamaranLabel[tab].text}”.`}
