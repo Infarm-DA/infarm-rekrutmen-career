@@ -83,7 +83,7 @@ export default function PindahLolosCv({
       tutup={tutup}
       label="Pindahkan ke Lolos CV"
       tinggiTetap
-      lebar={kandidat.length > 1}
+      lebar={kandidat.length > 1 ? true : 'sedang'}
       judul="Pindahkan ke Lolos CV"
       keterangan={`${kandidat.length} kandidat · posisi dipetakan sekarang dan tidak ditanyakan lagi di tahap berikutnya`}
       keteranganKaki={
@@ -116,7 +116,9 @@ export default function PindahLolosCv({
         </>
       }
     >
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
+      {/* Padding & guliran sudah dari IsiModal (prop `judul`) — yang kedua di
+          sini dulu membuat jarak tepinya dobel (27 Oktober 2026). */}
+      <div className="space-y-4">
         {lowongan.length === 0 && (
           <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
             Belum ada lowongan. Buka lowongannya dulu di Pengaturan lowongan — posisi wajib dipilih.
@@ -253,7 +255,6 @@ export default function PindahLolosCv({
               );
             })}
           </ul>
-          <p className="mt-2 text-meta text-tinta-redup">Tidak ada pesan yang dikirim dari jendela ini.</p>
         </div>
       </div>
     </Modal>

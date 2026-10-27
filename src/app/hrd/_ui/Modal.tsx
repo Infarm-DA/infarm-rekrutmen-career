@@ -90,8 +90,12 @@ export default function Modal({
    * `'hasil'` = 1320px, lebar rancangan mockup `docs/mockup/hasil-psikotes/`
    * (permintaan HRD 23 Oktober 2026) — hanya jendela Tinjau hasil psikotes,
    * yang memuat tabel Jawaban dan kisi Kraepelin berdampingan dengan panel soal.
+   *
+   * `'sedang'` = `max-w-5xl`, untuk tabel isian tiga kolom (Pindahkan ke Lolos
+   * CV, satu kandidat — permintaan HRD 27 Oktober 2026): di `max-w-3xl` kotak
+   * posisinya memotong nama lowongan, di `max-w-6xl` satu baris terasa kosong.
    */
-  lebar?: boolean | 'hasil';
+  lebar?: boolean | 'hasil' | 'sedang';
   /**
    * Selama `true`, Esc dan klik di luar kartu TIDAK menutup (H7b, 21 Oktober
    * 2026 — temuan S5). Dipakai selama pengiriman berurutan berjalan: jendela
@@ -154,7 +158,13 @@ export default function Modal({
         // isiannya hilang.
         onClick={(e) => e.stopPropagation()}
         className={`w-full overflow-hidden rounded-2xl bg-white shadow-xl ${
-          lebar === 'hasil' ? 'max-w-[1320px]' : lebar ? 'max-w-6xl' : 'max-w-3xl'
+          lebar === 'hasil'
+            ? 'max-w-[1320px]'
+            : lebar === 'sedang'
+              ? 'max-w-5xl'
+              : lebar
+                ? 'max-w-6xl'
+                : 'max-w-3xl'
         } ${
           tinggiTetap ? 'flex max-h-[calc(100vh-2rem)] flex-col sm:max-h-[calc(100vh-4rem)]' : ''
         }`}

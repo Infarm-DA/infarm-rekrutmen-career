@@ -4980,7 +4980,7 @@ export default function LamaranList({
             </>
           }
         >
-          <div className="px-6 py-5">
+          <div>
             <label className="block text-isi">
               <span className="text-label font-semibold uppercase tracking-label text-soil">Berlaku sampai</span>
               <input
