@@ -101,7 +101,7 @@ export default function PenyuntingInterview({
         <KartuUmum
           judul="Template undangan interview"
           dipakai="dipakai semua lowongan"
-          keterangan="Satu email untuk semua kandidat. Rincian jadwal dan tautan formulir disusun otomatis di bawah pembukanya."
+          keterangan="Satu email untuk semua kandidat. Rincian jadwal dan tautan formulir disisipkan otomatis di tempat {{rincian}}."
         />
         <PenyuntingTemplate
           jenis="UNDANGAN_INTERVIEW"

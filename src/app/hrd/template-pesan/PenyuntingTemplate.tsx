@@ -21,7 +21,9 @@ import {
   type DataKiriman,
   type SaluranKiriman,
 } from '@/lib/template-kiriman';
-import { suratUndanganInterview } from '@/lib/surat-interview';
+import { PENUTUP_INTERVIEW, suratUndanganInterview } from '@/lib/surat-interview';
+
+const POLA_RINCIAN_LAYAR = /\{\{\s*rincian\s*\}\}/;
 import SalinVersi, { type SumberSalin } from './SalinVersi';
 
 /**
@@ -659,6 +661,24 @@ export default function PenyuntingTemplate({
               <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-meta text-amber-900">
                 Boleh disimpan, tapi belum bisa dikirim: {halangan}
               </p>
+            )}
+            {/* Template email interview susunan lama (tanpa {{rincian}}): satu
+                tombol memindahkan rincian + penutup bawaan ke kotak tulis, supaya
+                bunyinya tidak berubah dan penutupnya jadi bisa disunting. Baru
+                berlaku setelah Simpan. */}
+            {jenis === 'UNDANGAN_INTERVIEW' && saluran === 'EMAIL' && isian.isi.trim() && !POLA_RINCIAN_LAYAR.test(isian.isi) && (
+              <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-meta text-zinc-700">
+                <span className="flex-1">
+                  Penutup surat ini masih ditempel otomatis dan tidak bisa disunting.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => ubah({ isi: `${isian.isi.trimEnd()}\n\n{{rincian}}\n\n${PENUTUP_INTERVIEW.join('\n')}` })}
+                  className={kelasTombol('sekunder', 'kecil')}
+                >
+                  Pindahkan rincian &amp; penutup ke kotak tulis
+                </button>
+              </div>
             )}
 
             {kabar && (
