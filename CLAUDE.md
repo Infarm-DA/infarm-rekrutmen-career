@@ -6093,6 +6093,14 @@ supaya pesan berurutan dari nomor HRD tidak berbunyi sama (mudah ditandai spam).
   bawaan, **kecuali yang masih punya kandidat di Lolos CV**
   (`hitungLolosCvPerLowongan()`, aturan tab yang sama) — pesannya masih terkirim.
   Menutup lowongan tidak menonaktifkan versinya.
+- **Undangan interview tampil seperti psikotes** (permintaan user, 27 Oktober):
+  sisi WhatsApp memakai `PenyuntingTemplate` berversi yang sama, lewat
+  `PenyimpanVersi` di `PenyuntingInterview` yang memanggil
+  `/api/hrd/template-wa` — tabelnya tetap `wa_templates`. `TemplateWaManager`
+  dibuang. Judul wajib di `wa_templates`, opsional di layar: versi tanpa judul
+  disimpan "Versi B" dan dibaca kembali sebagai tanpa judul; hurufnya mengikuti
+  urutan variasi (bisa bergeser kalau yang di depan dihapus), batasnya
+  `BATAS_JUMLAH_TEMPLATE` (10).
 - **Gabungkan lowongan**: aturan lama per baris tetap — template tujuan menang,
   SEMUA versi asal dibuang (atau dipindah semua kalau tujuan belum punya);
   kunci baru ikut `varian`.

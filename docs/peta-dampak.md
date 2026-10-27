@@ -431,7 +431,7 @@ seluruh `/api/hrd/**`; yang di luarnya berpenjaga token sendiri.
 | `/api/hrd/sessions/[id]/wa-interview` | POST (catat WA dibuka) | `getApiHrdUser` | HRD | `PanelWaInterview` |
 | `/api/hrd/kiriman` | SIAPKAN · TEMPLATE · HAPUS_TEMPLATE · KIRIM · DIBUKA_WA · ANTREAN · TAUTAN_WA | `getApiHrdUser` `:137` | HRD | `JendelaKirim`, `JendelaKeluar`, `PenyuntingTemplate`, `LamaranList` |
 | `/api/hrd/surat/[id]` | POST kirim ulang | `getApiHrdUser` | HRD | `SuratList` |
-| `/api/hrd/template-wa`, `/[id]` | POST, BAWAAN; PATCH, DELETE | `getApiHrdUser` | HRD | `TemplateWaManager` |
+| `/api/hrd/template-wa`, `/[id]` | POST, AKTIF, BAWAAN; PATCH, DELETE | `getApiHrdUser` | HRD | `PenyuntingInterview` (sisi WhatsApp) |
 | `/api/hrd/screening/naskah`, `/[id]` | BARU · VERSI · SIMPAN · TERBITKAN · PAKAI · DELETE (versi/keluarga) | `getApiHrdUser` | HRD | `NaskahManager` |
 | `/api/hrd/screening/form`, `/[id]`, `/jenis-form` | sama + jenis POST/DELETE | `getApiHrdUser` | HRD | `FormManager` |
 | `/api/hrd/screening/tautan`, `/[id]` | POST terbit; BUKA_KEMBALI | `getApiHrdUser` | HRD | `LamaranList` |

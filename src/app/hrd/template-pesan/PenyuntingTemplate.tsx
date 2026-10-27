@@ -97,6 +97,22 @@ const labelBagian = 'text-label font-semibold uppercase tracking-label text-soil
 /** Versi yang sedang dibuka: id tersimpan, atau draf versi baru. */
 type PilihVersi = string | 'BARU';
 
+type HasilPanggil = { ok: boolean; message?: string; peringatan?: string[]; id?: string };
+
+/**
+ * Penyimpan versi WhatsApp yang BUKAN `template_kiriman` — undangan interview
+ * (`wa_templates`, 27 Oktober 2026): tampilannya disamakan dengan Undangan
+ * psikotes, tabelnya tetap terpisah (penyatuan ditunda). Tanpa ini, versi
+ * disimpan lewat `/api/hrd/kiriman`.
+ */
+export type PenyimpanVersi = {
+  simpan: (a: { templateId: string | null; isi: string; judul: string | null; huruf: string }) => Promise<HasilPanggil>;
+  aturAktif: (id: string, aktif: boolean) => Promise<HasilPanggil>;
+  hapus: (id: string) => Promise<HasilPanggil>;
+  /** Batas jumlah versi pustaka itu. */
+  batas: number;
+};
+
 export default function PenyuntingTemplate({
   jenis,
   positionId,
@@ -113,7 +129,10 @@ export default function PenyuntingTemplate({
   contohJadwal,
   sumberSalin,
   lowonganDitutup,
+  penyimpan,
 }: {
+  /** Lihat `PenyimpanVersi` — hanya undangan interview. */
+  penyimpan?: PenyimpanVersi;
   /**
    * Pengganti saklar/lencana saluran di pojok kanan atas (26 Oktober 2026) —
    * undangan interview memasang saklar Email | WhatsApp-nya sendiri di sini,
@@ -156,6 +175,7 @@ export default function PenyuntingTemplate({
   const router = useRouter();
   const [saluran, setSaluran] = useState<SaluranKiriman>(saluranTersedia[0]);
   const daftarVersi = versiWa ?? [];
+  const batas = penyimpan?.batas ?? BATAS_VERSI_WA;
   const [pilihanVersi, setVersiPilih] = useState<PilihVersi | null>(daftarVersi[0]?.id ?? null);
   // Pilihan yang sudah tidak ada (dihapus, atau daftar baru terisi sesudah
   // disalin) jatuh ke versi pertama.
@@ -222,10 +242,10 @@ export default function PenyuntingTemplate({
   const pratinjau = surat ? { ...pratinjauPembuka, perihal: surat.perihal, teks: surat.teks } : pratinjauPembuka;
 
   const jumlahAktif = daftarVersi.filter((v) => v.aktif).length;
-  const penuh = daftarVersi.length >= BATAS_VERSI_WA;
+  const penuh = daftarVersi.length >= batas;
   // Huruf versi baru = nomor terkecil yang kosong — sama dengan server.
   const hurufBaru = hurufVersi(
-    Array.from({ length: BATAS_VERSI_WA }, (_, i) => i + 1).find((n) => !daftarVersi.some((v) => v.varian === n)) ??
+    Array.from({ length: batas }, (_, i) => i + 1).find((n) => !daftarVersi.some((v) => v.varian === n)) ??
       daftarVersi.length + 1,
   );
 
@@ -269,17 +289,27 @@ export default function PenyuntingTemplate({
   async function simpan() {
     setSibuk(true);
     setKabar(null);
-    const { ok, json } = await panggil({
-      action: 'TEMPLATE',
-      jenis,
-      saluran,
-      positionId,
-      perihal: saluran === 'EMAIL' ? isian.perihal : null,
-      isi: isian.isi,
-      ...(pakaiVersi
-        ? { judul: isian.judul.trim() || null, ...(versi ? { templateId: versi.id } : { baru: true }) }
-        : {}),
-    });
+    const { ok, json } =
+      pakaiVersi && penyimpan
+        ? await penyimpan
+            .simpan({
+              templateId: versi?.id ?? null,
+              isi: isian.isi,
+              judul: isian.judul.trim() || null,
+              huruf: versi ? hurufVersi(versi.varian) : hurufBaru,
+            })
+            .then((h) => ({ ok: h.ok, json: h }))
+        : await panggil({
+            action: 'TEMPLATE',
+            jenis,
+            saluran,
+            positionId,
+            perihal: saluran === 'EMAIL' ? isian.perihal : null,
+            isi: isian.isi,
+            ...(pakaiVersi
+              ? { judul: isian.judul.trim() || null, ...(versi ? { templateId: versi.id } : { baru: true }) }
+              : {}),
+          });
     setSibuk(false);
     if (!ok) {
       setKabar({ ok: false, teks: json?.message ?? 'Gagal menyimpan template.' });
@@ -305,7 +335,9 @@ export default function PenyuntingTemplate({
     if (!versi) return;
     setSibuk(true);
     setKabar(null);
-    const { ok, json } = await panggil({ action: 'VERSI_AKTIF', templateId: versi.id, aktif });
+    const { ok, json } = penyimpan
+      ? await penyimpan.aturAktif(versi.id, aktif).then((h) => ({ ok: h.ok, json: h }))
+      : await panggil({ action: 'VERSI_AKTIF', templateId: versi.id, aktif });
     setSibuk(false);
     if (!ok) {
       setKabar({ ok: false, teks: json?.message ?? 'Gagal mengubah keadaan versi.' });
@@ -324,7 +356,9 @@ export default function PenyuntingTemplate({
     if (!versi) return;
     setSibuk(true);
     setKabar(null);
-    const { ok, json } = await panggil({ action: 'HAPUS_VERSI', templateId: versi.id });
+    const { ok, json } = penyimpan
+      ? await penyimpan.hapus(versi.id).then((h) => ({ ok: h.ok, json: h }))
+      : await panggil({ action: 'HAPUS_VERSI', templateId: versi.id });
     setSibuk(false);
     setTanyaHapus(false);
     if (!ok) {
@@ -403,7 +437,7 @@ export default function PenyuntingTemplate({
                 Versi WhatsApp {positionId ? '· lowongan ini' : '· semua lowongan'}
               </p>
               <span className="text-meta text-tinta-redup">
-                {daftarVersi.length} dari maks. {BATAS_VERSI_WA}
+                {daftarVersi.length} dari maks. {batas}
               </span>
             </div>
             <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Versi WhatsApp">
@@ -444,7 +478,7 @@ export default function PenyuntingTemplate({
                   disabled={penuh || sibuk}
                   onClick={() => bukaVersi('BARU', { isi: '', judul: '' })}
                   className={kelasTombol('sekunder', 'kecil')}
-                  title={penuh ? `Paling banyak ${BATAS_VERSI_WA} versi` : undefined}
+                  title={penuh ? `Paling banyak ${batas} versi` : undefined}
                 >
                   + Tambah versi
                 </button>
@@ -462,13 +496,17 @@ export default function PenyuntingTemplate({
             </div>
             <p className="rounded-xl bg-brand-50 px-3 py-2 text-meta text-brand-800">
               {jumlahAktif > 1
-                ? `↻ Dirotasi otomatis di antara ${jumlahAktif} versi aktif — dipilih saat kandidat masuk antrean WhatsApp, bergiliran mulai dari versi acak, jadi pesan berurutan tidak pernah sama.`
+                ? jenis === 'UNDANGAN_INTERVIEW'
+                  ? `↻ Dirotasi otomatis di antara ${jumlahAktif} versi aktif — panel kirim WA interview memilih acak, menghindari yang terakhir dipakai.`
+                  : `↻ Dirotasi otomatis di antara ${jumlahAktif} versi aktif — dipilih saat kandidat masuk antrean WhatsApp, bergiliran mulai dari versi acak, jadi pesan berurutan tidak pernah sama.`
                 : jumlahAktif === 1
                   ? 'Tidak dirotasi — hanya satu versi aktif. Tambah versi supaya pesan berurutan tidak berbunyi sama.'
                   : daftarVersi.length > 0
                     ? jenis === 'PRESCREENING_WA'
                       ? `Tidak ada versi aktif — ${akibatTanpaVersi}.`
-                      : 'Tidak ada versi aktif — yang terkirim naskah bawaan aplikasi.'
+                      : jenis === 'UNDANGAN_INTERVIEW'
+                        ? 'Tidak ada versi aktif — panel kirim WA interview meminta HRD memilih versi dulu.'
+                        : 'Tidak ada versi aktif — yang terkirim naskah bawaan aplikasi.'
                     : 'Belum ada versi tersimpan.'}{' '}
               Email tidak dirotasi.
             </p>
@@ -523,7 +561,14 @@ export default function PenyuntingTemplate({
                 )}
               </p>
             )}
-            {versiBaru && daftarVersi.length === 0 && jenis !== 'PRESCREENING_WA' && (
+            {versiBaru && daftarVersi.length === 0 && jenis === 'UNDANGAN_INTERVIEW' && (
+              <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-isi text-amber-900">
+                <strong>Belum ada versi WhatsApp undangan interview</strong> — panel kirim WA interview belum punya
+                pesan untuk dipakai. Tulis di bawah; menyimpannya membuat Versi A. Wajib memuat {'{{tanggal}}'} dan{' '}
+                {'{{jam}}'}.
+              </p>
+            )}
+            {versiBaru && daftarVersi.length === 0 && jenis !== 'PRESCREENING_WA' && jenis !== 'UNDANGAN_INTERVIEW' && (
               <p className="mt-3 text-meta text-tinta-redup">
                 <Lencana nada="netral">bawaan aplikasi</Lencana> Belum ada versi tersimpan — yang terkirim sekarang
                 naskah bawaan di bawah. Menyimpannya membuat Versi A.
@@ -701,7 +746,7 @@ export default function PenyuntingTemplate({
                           judul: isian.judul.trim() ? `${isian.judul.trim()} (salinan)`.slice(0, 60) : '',
                         })
                       }
-                      title={penuh ? `Paling banyak ${BATAS_VERSI_WA} versi` : undefined}
+                      title={penuh ? `Paling banyak ${batas} versi` : undefined}
                       className={kelasTombol('sekunder')}
                     >
                       Gandakan
@@ -765,7 +810,9 @@ export default function PenyuntingTemplate({
               Nama kandidatnya contoh.{' '}
               {jenis === 'PRESCREENING_WA'
                 ? 'Pertanyaan diambil dari prescreening yang dipasang di lowongan; SoW dari tautan di Rincian lowongan — keduanya data sungguhan.'
-                : jenis === 'UNDANGAN_INTERVIEW'
+                : jenis === 'UNDANGAN_INTERVIEW' && saluran === 'WHATSAPP'
+                  ? 'Jadwalnya contoh — saat dikirim, tanggal, jam, dan tempat dibaca dari jadwal kandidat.'
+                  : jenis === 'UNDANGAN_INTERVIEW'
                   ? 'Yang ditulis di sini hanya pembukanya. Tabel rincian (hari & waktu, tempat, catatan), tautan formulir, dan penutup disusun otomatis — jadwalnya contoh, saat dikirim dibaca dari jadwal kandidat.'
                   : 'Tautan kandidat baru diterbitkan saat dikirim.'}
             </p>
@@ -779,10 +826,10 @@ export default function PenyuntingTemplate({
         <SalinVersi
           keNama={sasaran}
           kePositionId={positionId}
-          tempat={BATAS_VERSI_WA - daftarVersi.length}
+          tempat={batas - daftarVersi.length}
           hurufBerikutnya={(i) =>
             hurufVersi(
-              Array.from({ length: BATAS_VERSI_WA }, (_, n) => n + 1).filter(
+              Array.from({ length: batas }, (_, n) => n + 1).filter(
                 (n) => !daftarVersi.some((v) => v.varian === n),
               )[i] ?? daftarVersi.length + i + 1,
             )
