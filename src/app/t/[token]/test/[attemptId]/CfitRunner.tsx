@@ -10,6 +10,7 @@ import {
 } from '@/lib/cfit';
 import { InstruksiTampil } from '@/app/_ui/InstruksiTampil';
 import { PenandaLatihan } from './PenandaLatihan';
+import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 import { PemutarVideo } from '@/app/_ui/PemutarVideo';
 import type { SumberVideo } from '@/lib/video-youtube';
 
@@ -728,190 +729,142 @@ export default function CfitRunner({
 
       {notice && <p className="mt-3 rounded bg-amber-50 p-3 text-sm text-amber-800">{notice}</p>}
 
-      <div className="mt-6 flex items-center justify-between gap-3">
-        <button
-          onClick={() => setIndex((i) => Math.max(0, i - 1))}
-          disabled={index === 0}
-          className="rounded border border-zinc-300 px-4 py-2 text-sm disabled:opacity-40"
-        >
-          Sebelumnya
-        </button>
-        <button
-          onClick={() => setIndex((i) => Math.min(soalBagian.length - 1, i + 1))}
-          disabled={index >= soalBagian.length - 1}
-          className="rounded bg-brand-600 px-6 py-2 text-sm font-medium text-white disabled:opacity-40"
-        >
-          Berikutnya
-        </button>
-      </div>
-
       {/**
-       * SIMULASI: satu-satunya jalan berpindah bagian.
+       * SATU baris tombol, dan hanya satu yang hijau (27 Oktober 2026,
+       * permintaan HRD). Dulu "Lanjut ke bagian N" / "Kirim jawaban" berdiri
+       * di kotaknya sendiri di bawah Sebelumnya/Berikutnya pada SETIAP soal,
+       * jadi kandidat melihat tiga tombol sekaligus dan tidak tahu mana yang
+       * harus ditekan. Sekarang tombol itu MENGGANTIKAN Berikutnya di soal
+       * terakhir bagian — satu-satunya tempat Berikutnya memang tidak ke
+       * mana-mana.
        *
-       * Pada tes yang sungguhan bagian berpindah karena WAKTUNYA habis, dan
-       * tombol semacam ini tidak ada sama sekali. Di simulasi waktunya tidak
-       * berjalan, jadi tanpa tombol ini HRD terjebak di bagian pertama dan tiga
-       * video instruksi sisanya tidak bisa direkam.
+       * Akibat yang diterima: yang ingin pindah bagian lebih awal membuka soal
+       * terakhir bagian dulu (lewat Berikutnya atau deret nomor), sekalian
+       * melewati soal yang belum dilihatnya.
        *
-       * Ditaruh TERPISAH dari "Sebelumnya/Berikutnya" dan diberi kotaknya
-       * sendiri: kedua tombol di atas berpindah SOAL dan bisa dibatalkan, yang
-       * ini berpindah BAGIAN dan tidak bisa — persis seperti pada kandidat,
-       * bagian yang ditinggalkan tertutup selamanya.
+       * Penegasan dua langkah TIDAK berubah, hanya tempatnya: ia menggantikan
+       * baris tombol ini selagi terbuka. Simulasi rekam video tetap tanpa
+       * penegasan (tombolnya "Selesai latihan" / "Lanjut ke bagian N", seperti
+       * sebelumnya) — bagian di sana memang ditutup HRD sendiri saat merekam.
        */}
-      {tanpaWaktu ? (
-        <div className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-center">
-          <button
-            type="button"
-            onClick={lanjutSimulasi}
-            disabled={memulai}
-            className="rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
-          >
-            {memulai
-              ? 'Menyiapkan…'
-              : bagianSesudahIni === null
-                ? 'Selesai latihan'
-                : `Lanjut ke bagian ${bagianSesudahIni}`}
-          </button>
-          <p className="mt-2 text-xs text-amber-900">
-            {bagianSesudahIni === null
-              ? 'Ini bagian terakhir. Menekan tombol ini mengakhiri latihan.'
-              : `Bagian ${berjalan.nomor} akan ditutup dan tidak bisa dibuka lagi — sama seperti yang dialami kandidat saat waktunya habis.`}{' '}
-            Tombol “Selesai latihan” hanya ada di latihan.
+      {tanyaLanjut && !tanpaWaktu ? (
+        <div className="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-4">
+          <p className="text-sm font-semibold text-amber-900">
+            {bagianSesudahIni !== null
+              ? `Tutup bagian ${berjalan.nomor} dan lanjut ke bagian ${bagianSesudahIni}?`
+              : 'Kirim seluruh jawaban dan akhiri tes ini sekarang?'}
           </p>
-        </div>
-      ) : bagianSesudahIni !== null ? (
-        /**
-         * LANJUT KE BAGIAN BERIKUTNYA — untuk kandidat (11 September 2026,
-         * keputusan HRD).
-         *
-         * Sebelumnya bagian hanya berpindah saat waktunya habis, jadi yang
-         * sudah selesai memeriksa jawabannya duduk menunggu. Naskah instruksi
-         * yang baru memang menjanjikan pilihan ini.
-         *
-         * TIDAK ADA pada bagian TERAKHIR — di sana tombolnya "Kirim jawaban"
-         * (sejak 14 September 2026, keputusan HRD; lihat cabang di bawah).
-         *
-         * Penegasannya DUA LANGKAH dan inline — bukan `window.confirm`, yang
-         * tidak bisa menyebut bagian mana dan berapa sisa waktunya. Sekali
-         * ditekan, sisa waktu bagian ini hangus dan bagiannya tertutup
-         * selamanya.
-         */
-        <div className="mt-4 rounded-lg border border-zinc-200 bg-white p-3">
-          {tanyaLanjut ? (
-            <>
-              <p className="text-sm font-medium text-zinc-800">
-                Tutup bagian {berjalan.nomor} dan lanjut ke bagian {bagianSesudahIni}?
-              </p>
-              <p className="mt-1 text-xs text-zinc-600">
-                Sisa waktu bagian ini <strong>hangus</strong>, dan bagian {berjalan.nomor}{' '}
-                <strong>tidak bisa dibuka lagi</strong> — termasuk{' '}
+          <p className="mt-1 text-xs text-amber-900">
+            Sisa waktu bagian ini <strong>hangus</strong>, dan{' '}
+            {bagianSesudahIni !== null ? (
+              <>
+                bagian {berjalan.nomor} <strong>tidak bisa dibuka lagi</strong> — termasuk{' '}
                 {belumLengkap > 0
                   ? `${belumLengkap} soal yang jawabannya belum lengkap.`
                   : 'kalau Anda ingin memeriksanya lagi nanti.'}
-              </p>
-              {rincianBelumLengkap}
-              <div className="mt-3 flex flex-wrap justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setTanyaLanjut(false)}
-                  className="rounded-lg px-3 py-2 text-sm text-zinc-500 underline"
-                >
-                  Batal, saya periksa lagi
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTanyaLanjut(false);
-                    // Menutup saja — kandidat dibawa ke layar video bagian
-                    // berikutnya, bukan langsung ke soalnya.
-                    void tutupBagian(nomorBerjalan);
-                  }}
-                  disabled={memulai}
-                  className="rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
-                >
-                  {memulai ? 'Menyiapkan…' : `Ya, lanjut ke bagian ${bagianSesudahIni}`}
-                </button>
-              </div>
-            </>
-          ) : (
-            <div className="text-center">
-              <button
-                type="button"
-                onClick={() => setTanyaLanjut(true)}
-                disabled={memulai}
-                className="rounded-lg border border-zinc-300 bg-white px-5 py-2.5 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50"
-              >
-                Lanjut ke bagian {bagianSesudahIni}
-              </button>
-              <p className="mt-2 text-xs text-zinc-500">
-                Kalau sudah selesai memeriksa bagian ini. Tidak wajib — bagiannya berpindah
-                sendiri saat waktunya habis.
-              </p>
-            </div>
-          )}
-        </div>
-      ) : (
-        /**
-         * KIRIM JAWABAN dari bagian TERAKHIR — untuk kandidat (14 September
-         * 2026, keputusan HRD). Membatalkan catatan 11 September di atas yang
-         * menyebut CFIT tidak punya tombol kirim.
-         *
-         * Keberatan lamanya ("yang menekannya kehilangan bagian berikutnya")
-         * memang tidak berlaku di sini: sesudah bagian terakhir tidak ada bagian
-         * lagi, jadi yang hangus hanya sisa waktu bagian ini. Karena itu pula
-         * tombolnya HANYA di bagian terakhir — bagian 1–3 tetap "Lanjut".
-         *
-         * Penegasannya dua langkah, bentuk yang sama dengan "Lanjut", dan
-         * memakai state `tanyaLanjut` yang sama — keduanya tidak pernah tampil
-         * bersamaan, dan penutupan otomatisnya saat bagian berpindah ikut
-         * berlaku.
-         */
-        <div className="mt-4 rounded-lg border border-zinc-200 bg-white p-3">
-          {tanyaLanjut ? (
-            <>
-              <p className="text-sm font-medium text-zinc-800">
-                Kirim seluruh jawaban dan akhiri tes ini sekarang?
-              </p>
-              <p className="mt-1 text-xs text-zinc-600">
-                Sisa waktu bagian ini <strong>hangus</strong>, dan jawaban{' '}
-                <strong>tidak bisa diubah lagi</strong>
+              </>
+            ) : (
+              <>
+                jawaban <strong>tidak bisa diubah lagi</strong>
                 {belumLengkap > 0
                   ? ` — termasuk ${belumLengkap} soal yang jawabannya belum lengkap.`
                   : '.'}
+              </>
+            )}
+          </p>
+          {rincianBelumLengkap}
+          <div className="mt-3 flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setTanyaLanjut(false)}
+              disabled={memulai || mengirim}
+              className={kelasTombol('sekunder', 'sedang', 'disabled:opacity-50')}
+            >
+              Batal, saya periksa lagi
+            </button>
+            {bagianSesudahIni !== null ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setTanyaLanjut(false);
+                  // Menutup saja — kandidat dibawa ke layar video bagian
+                  // berikutnya, bukan langsung ke soalnya.
+                  void tutupBagian(nomorBerjalan);
+                }}
+                disabled={memulai}
+                className={kelasTombol('utama', 'sedang', 'disabled:opacity-50')}
+              >
+                {memulai ? 'Menyiapkan…' : `Ya, lanjut ke bagian ${bagianSesudahIni}`}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void kirimLebihAwal()}
+                disabled={mengirim}
+                className={kelasTombol('utama', 'sedang', 'disabled:opacity-50')}
+              >
+                {mengirim ? 'Mengirim…' : 'Ya, kirim jawaban'}
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="mt-6 flex flex-wrap items-start justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => setIndex((i) => Math.max(0, i - 1))}
+            disabled={index === 0}
+            className={kelasTombol('sekunder', 'sedang', 'disabled:opacity-40')}
+          >
+            Sebelumnya
+          </button>
+          {index < soalBagian.length - 1 ? (
+            <button
+              type="button"
+              onClick={() => setIndex((i) => Math.min(soalBagian.length - 1, i + 1))}
+              className={kelasTombol('utama', 'sedang')}
+            >
+              Berikutnya
+            </button>
+          ) : tanpaWaktu ? (
+            /**
+             * SIMULASI: satu-satunya jalan berpindah bagian. Waktunya tidak
+             * berjalan, jadi tanpa tombol ini HRD terjebak di bagian pertama
+             * dan tiga video instruksi sisanya tidak bisa direkam.
+             */
+            <div className="flex flex-col items-end gap-1.5">
+              <button
+                type="button"
+                onClick={lanjutSimulasi}
+                disabled={memulai}
+                className={kelasTombol('utama', 'sedang', 'disabled:opacity-50')}
+              >
+                {memulai
+                  ? 'Menyiapkan…'
+                  : bagianSesudahIni === null
+                    ? 'Selesai latihan'
+                    : `Lanjut ke bagian ${bagianSesudahIni}`}
+              </button>
+              <p className="max-w-xs text-right text-xs text-amber-900">
+                {bagianSesudahIni === null
+                  ? 'Ini bagian terakhir. Menekan tombol ini mengakhiri latihan.'
+                  : `Bagian ${berjalan.nomor} akan ditutup dan tidak bisa dibuka lagi — sama seperti yang dialami kandidat saat waktunya habis.`}
               </p>
-              {rincianBelumLengkap}
-              <div className="mt-3 flex flex-wrap justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setTanyaLanjut(false)}
-                  disabled={mengirim}
-                  className="rounded-lg px-3 py-2 text-sm text-zinc-500 underline disabled:opacity-50"
-                >
-                  Batal, saya periksa lagi
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void kirimLebihAwal()}
-                  disabled={mengirim}
-                  className="rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
-                >
-                  {mengirim ? 'Mengirim…' : 'Ya, kirim jawaban'}
-                </button>
-              </div>
-            </>
+            </div>
           ) : (
-            <div className="text-center">
+            <div className="flex flex-col items-end gap-1.5">
               <button
                 type="button"
                 onClick={() => setTanyaLanjut(true)}
-                disabled={mengirim}
-                className="rounded-lg border border-zinc-300 bg-white px-5 py-2.5 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50"
+                disabled={memulai || mengirim}
+                className={kelasTombol('utama', 'sedang', 'disabled:opacity-50')}
               >
-                Kirim jawaban
+                {bagianSesudahIni !== null ? `Lanjut ke bagian ${bagianSesudahIni}` : 'Kirim jawaban'}
               </button>
-              <p className="mt-2 text-xs text-zinc-500">
-                Kalau sudah selesai memeriksa. Tidak wajib — jawaban terkirim sendiri saat waktunya
-                habis.
+              <p className="max-w-xs text-right text-xs text-zinc-500">
+                {bagianSesudahIni !== null
+                  ? 'Tidak wajib — bagian berpindah sendiri saat waktunya habis.'
+                  : 'Tidak wajib — jawaban terkirim sendiri saat waktunya habis.'}
               </p>
             </div>
           )}
@@ -921,7 +874,7 @@ export default function CfitRunner({
       {/* Navigasi HANYA soal bagian yang sedang berjalan. Bagian yang sudah lewat
           tidak digambar sama sekali — tombol mati akan ditekan berulang kali dan
           membuat kandidat mengira aplikasinya macet. */}
-      <nav className="mt-6 flex flex-wrap gap-1" aria-label={`Soal bagian ${berjalan.nomor}`}>
+      <nav className="mt-4 flex flex-wrap gap-1" aria-label={`Soal bagian ${berjalan.nomor}`}>
         {soalBagian.map((s, i) => {
           const banyak = (answers[s.id] ?? []).length;
           const sudah = banyak >= perluHuruf;

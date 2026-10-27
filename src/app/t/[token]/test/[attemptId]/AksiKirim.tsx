@@ -3,18 +3,28 @@
 import { kelasTombol } from '@/app/hrd/_ui/Tombol';
 
 /**
- * Bagian bawah runner: tombol "Selesai & kirim", atau peringatan kalau masih
- * ada yang kosong.
+ * Bagian bawah runner DISC, PAPI, dan Belbin: Sebelumnya · Berikutnya ·
+ * Selesai & kirim, ditambah satu baris keadaan.
  *
  * Dipakai ketiga runner supaya perilakunya tidak bercabang — kandidat DISC dan
- * kandidat PAPI harus mendapat perlakuan yang sama persis.
+ * kandidat PAPI harus mendapat perlakuan yang sama persis. Sejak 27 Oktober
+ * 2026 tombol pindah soal ikut dipegang di sini, karena yang perlu dijaga
+ * justru HUBUNGAN antara keduanya: **hanya satu tombol hijau di layar pada
+ * satu waktu** (permintaan HRD). Dulu Berikutnya dan Selesai & kirim
+ * sama-sama hijau begitu semua terisi, dan kandidat tidak tahu harus menekan
+ * yang mana.
  *
- * Tiga aturan yang dipegang di sini:
+ * | Keadaan        | Hijau            | Garis                     |
+ * |----------------|------------------|---------------------------|
+ * | belum lengkap  | Berikutnya       | Sebelumnya                |
+ * | sudah lengkap  | Selesai & kirim  | Sebelumnya · Berikutnya   |
+ *
+ * Tiga aturan lama yang tetap dipegang:
  *
  *  1. **Tombol kirim hanya ada kalau semuanya sudah terisi.** Bukan tombol mati
  *     — benar-benar tidak digambar. Tombol mati tidak menjelaskan apa pun:
  *     kandidat menekannya, tidak terjadi apa-apa, lalu mengira aplikasinya
- *     rusak. Yang menempati tempatnya adalah peringatan yang bisa dibaca.
+ *     rusak. Yang menempati tempatnya adalah keterangan yang bisa dibaca.
  *
  *  2. **Jawaban tidak lengkap tidak bisa dikirim.** Keputusan HRD, 14 Agustus
  *     2026: mengurangi risiko salah hitung. Tidak ada jalan pintas di layar ini.
@@ -23,12 +33,21 @@ import { kelasTombol } from '@/app/hrd/_ui/Tombol';
  *     sehingga kandidat yang mengisi tidak berurutan harus menyusuri kembali
  *     sampai nomor 90 hanya untuk menemukannya.
  *
+ * Kotak kuning "Anda belum selesai mengerjakan" beserta tombol hijau "Periksa
+ * yang belum terisi" diganti SATU baris kecil bertautan (27 Oktober 2026):
+ * deret nomor di bawahnya sudah menandai mana yang kosong, dan kotak sebesar
+ * itu yang tampil sejak soal pertama terbaca seperti kesalahan.
+ *
  * Perlu diingat: aturan nomor 2 hanya berlaku pada pengiriman yang ditekan
  * kandidat. Jawaban yang kehabisan waktu tetap terkirim otomatis apa adanya,
  * termasuk yang belum lengkap — dan engine scoring memang sudah menandai
  * keadaan itu lewat peringatan pada hasilnya.
  */
 export default function AksiKirim({
+  bisaMundur,
+  bisaMaju,
+  onSebelumnya,
+  onBerikutnya,
   lengkap,
   sisa,
   satuan,
@@ -36,6 +55,10 @@ export default function AksiKirim({
   onKirim,
   onLompat,
 }: {
+  bisaMundur: boolean;
+  bisaMaju: boolean;
+  onSebelumnya: () => void;
+  onBerikutnya: () => void;
   lengkap: boolean;
   /** Berapa soal/blok yang belum lengkap. */
   sisa: number;
@@ -46,41 +69,63 @@ export default function AksiKirim({
   /** Melompat ke soal pertama yang belum lengkap. */
   onLompat: () => void;
 }) {
-  if (!lengkap) {
-    return (
-      <div
-        role="status"
-        className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-dasar text-amber-900"
-      >
-        <p className="font-semibold">
-          Anda belum selesai mengerjakan, mohon cek {satuan} yang belum lengkap.
-        </p>
-        <p className="mt-1">
-          Masih ada <strong>{sisa}</strong> {satuan} yang belum terisi. Tombol kirim akan muncul
-          setelah semuanya lengkap.
-        </p>
-        <button
-          type="button"
-          onClick={onLompat}
-          className={kelasTombol('utama', 'sedang', 'mt-3')}
-        >
-          Periksa yang belum terisi
-        </button>
-      </div>
-    );
-  }
-
   return (
-    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-4">
-      <p className="text-meta text-tinta-redup">Semua {satuan} sudah terisi.</p>
-      <button
-        type="button"
-        onClick={onKirim}
-        disabled={sedang}
-        className={kelasTombol('utama', 'sedang')}
-      >
-        {sedang ? 'Mengirim…' : 'Selesai & kirim'}
-      </button>
-    </div>
+    <>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={onSebelumnya}
+            disabled={!bisaMundur}
+            className={kelasTombol('sekunder', 'sedang', 'disabled:opacity-40')}
+          >
+            Sebelumnya
+          </button>
+          {lengkap && (
+            <button
+              type="button"
+              onClick={onBerikutnya}
+              disabled={!bisaMaju}
+              className={kelasTombol('sekunder', 'sedang', 'disabled:opacity-40')}
+            >
+              Berikutnya
+            </button>
+          )}
+        </div>
+
+        {lengkap ? (
+          <button
+            type="button"
+            onClick={onKirim}
+            disabled={sedang}
+            className={kelasTombol('utama', 'sedang')}
+          >
+            {sedang ? 'Mengirim…' : 'Selesai & kirim'}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onBerikutnya}
+            disabled={!bisaMaju}
+            className={kelasTombol('utama', 'sedang', 'disabled:opacity-40')}
+          >
+            Berikutnya
+          </button>
+        )}
+      </div>
+
+      <p role="status" className="mt-4 text-meta">
+        {lengkap ? (
+          <span className="text-brand-800">Semua {satuan} sudah terisi.</span>
+        ) : (
+          <span className="text-amber-900">
+            {sisa} {satuan} belum terisi · tombol kirim muncul setelah semuanya lengkap ·{' '}
+            <button type="button" onClick={onLompat} className="font-medium text-brand-600 underline hover:text-brand-750">
+              tunjukkan
+            </button>
+          </span>
+        )}
+      </p>
+    </>
   );
 }

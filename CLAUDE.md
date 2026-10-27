@@ -1843,6 +1843,15 @@ jawabannya boleh menutup bagiannya lebih awal.
 | Bagian 1–3 | "Lanjut ke bagian N" | **"Lanjut ke bagian N"** |
 | Bagian terakhir | "Selesai latihan" | **"Kirim jawaban"** (sejak 14 September 2026) |
 
+**Letaknya: menggantikan "Berikutnya" di soal TERAKHIR bagian** (27 Oktober
+2026, permintaan HRD — mockup "Runner psikotes — tombol ringkas"). Dulu
+tombolnya berdiri di kotak sendiri di bawah Sebelumnya/Berikutnya pada setiap
+soal. Penegasan dua langkahnya tidak berubah, hanya tempatnya (menggantikan
+baris tombol selagi terbuka). Yang ingin pindah bagian lebih awal membuka soal
+terakhir bagian dulu. Tes A/B/C ikut: satu tombol hijau di layar
+(`AksiKirim.tsx` memegang seluruh baris tombol), kotak kuning "belum selesai"
+jadi satu baris bertautan, dan petunjuk tes tidak diulang di atas soal 1.
+
 **"Kirim jawaban" di bagian TERAKHIR (14 September 2026, keputusan HRD)** —
 membatalkan batas lama "tidak ada tombol pada bagian terakhir, CFIT tidak punya
 tombol kirim". Alasan lamanya ("yang menekannya kehilangan bagian berikutnya")

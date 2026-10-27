@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import AksiKirim from './AksiKirim';
-import { InstruksiTampil } from '@/app/_ui/InstruksiTampil';
 import { PenandaLatihan } from './PenandaLatihan';
 
 type Item = {
@@ -21,7 +20,6 @@ export default function DiscRunner({
   token,
   attemptId,
   testName,
-  instructions,
   initialRemainingSeconds,
   tanpaWaktu,
   items,
@@ -30,6 +28,7 @@ export default function DiscRunner({
   token: string;
   attemptId: string;
   testName: string;
+  /** Tidak digambar lagi (27 Oktober 2026) — petunjuk hanya di halaman sebelum "Mulai". */
   instructions: string | null;
   initialRemainingSeconds: number;
   /** Sesi SIMULASI HRD: jamnya tidak ditampilkan, dan tidak akan pernah habis. */
@@ -176,12 +175,9 @@ export default function DiscRunner({
         {tanpaWaktu ? <PenandaLatihan /> : null}
       </header>
 
-      {instructions && index === 0 && (
-        <InstruksiTampil
-          teks={instructions}
-          className="mb-4 rounded bg-white p-4 text-sm text-zinc-600 ring-1 ring-zinc-200"
-        />
-      )}
+      {/* Petunjuk tes TIDAK diulang di atas soal pertama (27 Oktober 2026,
+          permintaan HRD): kandidat baru saja membacanya di halaman sebelum
+          "Mulai", dan kotak yang sama di soal 1 terbaca seperti petunjuk baru. */}
 
       <div className="rounded-lg border border-zinc-200 bg-white">
         <div className="grid grid-cols-[1fr_auto_auto] items-center gap-2 border-b border-zinc-200 px-4 py-2 text-xs font-medium uppercase tracking-wide text-zinc-500">
@@ -231,25 +227,11 @@ export default function DiscRunner({
 
       {notice && <p className="mt-3 rounded bg-amber-50 p-3 text-sm text-amber-800">{notice}</p>}
 
-      <div className="mt-6 flex items-center justify-between gap-3">
-        <button
-          onClick={() => setIndex((i) => Math.max(0, i - 1))}
-          disabled={index === 0}
-          className="rounded border border-zinc-300 px-4 py-2 text-sm disabled:opacity-40"
-        >
-          Sebelumnya
-        </button>
-
-        <button
-          onClick={() => setIndex((i) => Math.min(items.length - 1, i + 1))}
-          disabled={index === items.length - 1}
-          className="rounded bg-brand-600 px-6 py-2 text-sm font-medium text-white disabled:opacity-40"
-        >
-          Berikutnya
-        </button>
-      </div>
-
       <AksiKirim
+        bisaMundur={index > 0}
+        bisaMaju={index < items.length - 1}
+        onSebelumnya={() => setIndex((i) => Math.max(0, i - 1))}
+        onBerikutnya={() => setIndex((i) => Math.min(items.length - 1, i + 1))}
         lengkap={allDone}
         sisa={items.length - completed}
         satuan="blok"
@@ -264,7 +246,7 @@ export default function DiscRunner({
         }}
       />
 
-      <nav className="mt-6 flex flex-wrap gap-1.5" aria-label="Navigasi blok">
+      <nav className="mt-3 flex flex-wrap gap-1.5" aria-label="Navigasi blok">
         {items.map((it, i) => {
           const a = answers[it.id];
           const done = a?.most && a?.least;
