@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Template pesan — versi WhatsApp (umum)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Montserrat:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#00843b}a:hover{color:#006a2f}
+.btn{display:inline-flex;align-items:center;gap:6px;font:500 13px/18px Geist,Arial,sans-serif;border-radius:8px;padding:7px 12px;border:1px solid #d4d4d8;background:#fff;color:#1a1a1a;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn:hover{color:#1a1a1a;background:#fafafa}
+.btn-p{background:#00843b;border-color:#00843b;color:#fff}
+.btn-s{padding:4px 9px;font-size:12px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.bdg{display:inline-flex;align-items:center;gap:5px;font:600 11px/16px Geist,Arial,sans-serif;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.bg{background:#e8f5e0;color:#00652d}.bn{background:#f4f4f5;color:#52525b}.ba{background:#fef3c7;color:#92400e}
+.mut{color:#6b7280;font-size:12px;line-height:16px}
+.lbl{font:600 11px/16px Geist,Arial,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#6b4e3d}
+.inp{font:400 13px/20px Geist,Arial,sans-serif;border:1px solid #d4d4d8;border-radius:8px;padding:8px 10px;background:#fff;color:#1a1a1a;box-sizing:border-box;width:100%}
+.card{background:#fff;border:1px solid #f4f4f5;border-radius:12px;box-shadow:0 1px 3px 0 rgb(0 0 0 / .1)}
+.nav{padding:6px 10px;border-radius:8px;color:#52525b;font-size:13px;text-decoration:none;white-space:nowrap}
+.nav-on{background:#e8f5e0;color:#00652d;font-weight:600}
+.jn{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:10px;text-decoration:none;color:#1a1a1a;border:1px solid transparent}
+.jn:hover{background:#fafafa;color:#1a1a1a}
+.jn-on{background:#fff;border-color:#00843b}
+.seg{display:inline-flex;border:1px solid #d4d4d8;border-radius:10px;padding:3px;gap:3px;background:#fafafa}
+.sg{font:500 13px/18px Geist,Arial,sans-serif;border:0;border-radius:7px;padding:6px 14px;background:none;color:#52525b;cursor:pointer}
+.sg-on{background:#fff;color:#00652d;box-shadow:0 1px 2px rgb(0 0 0 / 0.08);font-weight:600}
+.vs{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid #e4e4e7;border-radius:10px;background:#fff}
+.vs-on{border-color:#00843b;background:#f5ffef}
+.vs-off{background:#fafafa}
+.vh{display:flex;align-items:center;gap:8px}
+.hrf{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;background:#00843b;color:#fff;font:700 12px/1 Geist,Arial,sans-serif;flex:0 0 auto}
+.hrf-off{background:#d4d4d8;color:#52525b}
+.sw{width:30px;height:17px;border-radius:999px;background:#00843b;position:relative;flex:0 0 auto}
+.sw::after{content:"";position:absolute;top:2px;right:2px;width:13px;height:13px;border-radius:50%;background:#fff}
+.sw-off{background:#d4d4d8}.sw-off::after{right:auto;left:2px}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;font-size:13px;line-height:19px}
+.rot{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:#e8f5e0;color:#00652d;font-size:12px;line-height:17px}
+</style>
+</helmet>
+<div style="min-height: 1000px; background: #f5ffef; font-family: Geist, Arial, sans-serif; color: #1a1a1a; font-size: 14px;">
+  <header style="background: #ffffff; border-bottom: 1px solid #e4e4e7;">
+    <div style="max-width: 1600px; margin: 0 auto; padding: 0 24px; height: 56px; display: flex; align-items: center; gap: 20px;">
+      <div style="display: flex; align-items: baseline; gap: 8px; flex: 0 0 auto;">
+        <span style="font-family: Montserrat, Arial, sans-serif; font-weight: 700; font-size: 20px; color: #00843b;">infarm</span>
+        <span style="font-size: 12px; font-weight: 600; color: #6b4e3d; letter-spacing: .06em;">REKRUTMEN</span>
+      </div>
+      <nav aria-label="Menu utama" style="display: flex; gap: 4px; flex: 1 1 auto; min-width: 0; overflow-x: auto;">
+        <a href="#" class="nav">Kandidat</a>
+        <a href="#" class="nav">Progress rekrutmen</a>
+        <a href="#" class="nav">Surat belum terkirim</a>
+        <a href="#" class="nav">Pengaturan lowongan</a>
+        <a href="TP-VersiWA-Prescreening.dc.html" class="nav nav-on">Template pesan</a>
+        <a href="#" class="nav">Psikotes</a>
+      </nav>
+      <span class="mut" style="white-space: nowrap; font-variant-numeric: tabular-nums;">Sel, 27 Okt 2026 · 10.12.40 WIB</span>
+      <button type="button" class="btn" style="border-color: transparent;">Admin Infarm · Administrator ▾</button>
+    </div>
+  </header>
+
+  <main style="max-width: 1600px; margin: 0 auto; padding: 24px 24px 40px; display: flex; flex-direction: column; gap: 14px;">
+    <h1 style="margin: 0; font-family: Montserrat, Arial, sans-serif; font-size: 24px; font-weight: 700;">Template pesan</h1>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start;">
+      <!-- Navigasi jenis pesan: baris kedua menyebut jumlah versi WA aktif -->
+      <nav aria-label="Jenis pesan" style="flex: 1 1 220px; max-width: 250px; display: flex; flex-direction: column; gap: 4px;">
+        <span class="lbl" style="padding: 0 12px 4px;">Jenis pesan</span>
+        <a href="TP-VersiWA-Prescreening.dc.html" class="jn"><strong style="font-size: 13px;">Prescreening</strong><span class="mut">WhatsApp · versi per lowongan</span></a>
+        <a href="TP-VersiWA-Umum.dc.html" class="jn jn-on"><strong style="font-size: 13px;">Undangan psikotes</strong><span class="mut">Email · WhatsApp 3 versi aktif</span></a>
+        <a href="#" class="jn"><strong style="font-size: 13px;">Undangan interview</strong><span class="mut">Email · WhatsApp 2 versi aktif</span></a>
+        <a href="#" class="jn"><strong style="font-size: 13px;">Tidak lolos</strong><span class="mut">Email · WhatsApp 1 versi aktif</span></a>
+      </nav>
+
+      <!-- Daftar versi WhatsApp (berlaku semua lowongan) -->
+      <section style="flex: 1 1 300px; max-width: 360px; display: flex; flex-direction: column; gap: 8px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+          <span class="lbl">Versi WhatsApp · semua lowongan</span>
+          <span class="mut">4 dari maks. 5</span>
+        </div>
+
+        <div class="rot">
+          <span aria-hidden="true">↻</span>
+          <div><strong>Dirotasi otomatis di antara 3 versi aktif.</strong> Dipilih saat kandidat masuk antrean WhatsApp; pesan berurutan tidak pernah memakai versi yang sama. Email tidak dirotasi.</div>
+        </div>
+
+        <div class="vs">
+          <div class="vh">
+            <span class="hrf">A</span>
+            <span style="flex: 1 1 auto; font-size: 13px;"><strong>Versi A</strong> · Formal</span>
+            <span class="sw" role="switch" aria-checked="true" title="Aktif dalam rotasi"></span>
+          </div>
+          <span class="mut">dipakai 34× · diubah Ulfa Hanifah, 21 Okt 2026</span>
+        </div>
+
+        <div class="vs vs-on">
+          <div class="vh">
+            <span class="hrf">B</span>
+            <span style="flex: 1 1 auto; font-size: 13px;"><strong>Versi B</strong> · Singkat</span>
+            <span class="sw" role="switch" aria-checked="true" title="Aktif dalam rotasi"></span>
+          </div>
+          <span class="mut">dipakai 31× · diubah Admin Infarm, 26 Okt 2026</span>
+          <span class="bdg ba" style="align-self: flex-start;">1 peringatan</span>
+        </div>
+
+        <div class="vs">
+          <div class="vh">
+            <span class="hrf">C</span>
+            <span style="flex: 1 1 auto; font-size: 13px;"><strong>Versi C</strong> · <span class="mut">tanpa judul</span></span>
+            <span class="sw" role="switch" aria-checked="true" title="Aktif dalam rotasi"></span>
+          </div>
+          <span class="mut">dipakai 29× · diubah Admin Infarm, 26 Okt 2026</span>
+        </div>
+
+        <div class="vs vs-off">
+          <div class="vh">
+            <span class="hrf hrf-off">D</span>
+            <span style="flex: 1 1 auto; font-size: 13px; color: #52525b;"><strong>Versi D</strong> · Santai</span>
+            <span class="sw sw-off" role="switch" aria-checked="false" title="Nonaktif — tidak ikut rotasi"></span>
+          </div>
+          <span class="mut">nonaktif · dipakai 2×</span>
+        </div>
+
+        <button type="button" class="btn" style="justify-content: center;">+ Tambah versi</button>
+        <p class="mut" style="margin: 2px 0 0;">Versi yang ditolak pemeriksaan tidak bisa diaktifkan. Menghapus versi tidak mengubah riwayat — yang tercatat per kandidat salinan namanya ("Versi B · Singkat").</p>
+      </section>
+
+      <!-- Penyunting versi yang dipilih -->
+      <section class="card" style="flex: 999 1 460px; min-width: 0; padding: 18px; display: flex; flex-direction: column; gap: 12px;">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <h2 style="margin: 0; font-family: Montserrat, Arial, sans-serif; font-size: 16px; font-weight: 700; flex: 1 1 auto;">Undangan psikotes — Versi B</h2>
+          <div class="seg" role="group" aria-label="Saluran">
+            <button type="button" class="sg" aria-pressed="false">Email</button>
+            <button type="button" class="sg sg-on" aria-pressed="true">WhatsApp</button>
+          </div>
+        </div>
+
+        <label style="display: flex; flex-direction: column; gap: 4px;">
+          <span class="lbl">Judul versi (opsional)</span>
+          <input class="inp" value="Singkat" style="max-width: 320px;">
+        </label>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 14px;">
+          <div style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 4px;">
+            <span class="lbl">Isi pesan</span>
+            <div class="inp" aria-label="Isi template" style="white-space: pre-line; min-height: 220px;">Halo &#123;&#123;nama&#125;&#125;, kami dari Tim Rekrutmen Infarm.
+
+Untuk lamaran &#123;&#123;posisi&#125;&#125;, silakan kerjakan psikotes lewat tautan ini:
+&#123;&#123;link&#125;&#125;
+
+Tautan berlaku sampai 24 jam kedepan.
+
+Terima kasih.</div>
+            <span class="mut">Penanda: &#123;&#123;nama&#125;&#125; &#123;&#123;posisi&#125;&#125; &#123;&#123;link&#125;&#125; (wajib)</span>
+          </div>
+          <div style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 4px;">
+            <span class="lbl">Pratinjau terisi</span>
+            <div style="background: #e7f8dc; border-radius: 10px 10px 2px 10px; padding: 10px 12px; font-size: 13px; line-height: 19px; white-space: pre-line;">Halo Kandidat Contoh, kami dari Tim Rekrutmen Infarm.
+
+Untuk lamaran Staff Gudang, silakan kerjakan psikotes lewat tautan ini:
+https://contoh-tautan.invalid/…
+
+Tautan berlaku sampai 24 jam kedepan.
+
+Terima kasih.</div>
+          </div>
+        </div>
+
+        <span class="lbl">Pemeriksaan versi ini</span>
+        <div class="chk" style="background: #e8f5e0; color: #00652d;">
+          <span aria-hidden="true">✓</span>
+          <div><strong>&#123;&#123;link&#125;&#125; ada</strong> dan tidak menyebut nama asli tes.</div>
+        </div>
+        <div class="chk" style="background: #fffbeb; color: #78350f;">
+          <span aria-hidden="true">!</span>
+          <div><strong>"Mohon tidak diteruskan kepada orang lain" tidak ada.</strong> Boleh disimpan dan tetap ikut rotasi, tapi disarankan dicantumkan — link tes bisa dikerjakan orang lain atas nama kandidat.</div>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 6px; border-top: 1px solid #f4f4f5;">
+          <span class="mut" style="flex: 1 1 auto;">Terakhir diubah Admin Infarm · 26 Okt 2026 14.05</span>
+          <button type="button" class="btn">Gandakan</button>
+          <button type="button" class="btn" style="color: #be123c;">Hapus versi</button>
+          <button type="button" class="btn btn-p">Simpan versi</button>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
