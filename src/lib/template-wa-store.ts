@@ -20,8 +20,10 @@ export type TemplateWaTampil = {
   isi: string;
   urut: number;
   updatedAt: string;
-  /** Terpilih lebih dulu di panel kirim (Tahap H3). Paling banyak satu. */
+  /** Terpilih lebih dulu di panel kirim (Tahap H3). Tidak dibaca lagi sejak rotasi (27 Oktober 2026). */
   bawaan: boolean;
+  /** Ikut dirotasi otomatis di panel kirim (27 Oktober 2026). */
+  aktif: boolean;
   /** Nama akun yang terakhir mengubah — null untuk baris lama atau akun terhapus. */
   diubahOleh: string | null;
 };
@@ -50,9 +52,22 @@ export async function daftarTemplateWa(jenis: JenisTemplateWa): Promise<Template
       urut: t.urut,
       updatedAt: t.updatedAt.toISOString(),
       bawaan: t.bawaan,
+      aktif: t.aktif,
       diubahOleh: oleh ? (namaDari.get(oleh) ?? null) : null,
     };
   });
+}
+
+/**
+ * Menyalakan/mematikan satu variasi dalam ROTASI (27 Oktober 2026) —
+ * menggantikan "default": panel kirim memilih acak di antara variasi aktif,
+ * supaya undangan berurutan tidak berbunyi sama. Variasi tersimpan sudah lolos
+ * pemeriksa saat disimpan, jadi menyalakan tidak memeriksa ulang.
+ */
+export async function aturAktifTemplateWa(id: string, aktif: boolean, olehId: string) {
+  const lama = await prisma.templateWa.findUnique({ where: { id }, select: { id: true } });
+  if (!lama) throw new TemplateWaError('Template tidak ditemukan.');
+  await prisma.templateWa.update({ where: { id }, data: { aktif, diubahOlehId: olehId } });
 }
 
 /**

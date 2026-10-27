@@ -6040,6 +6040,66 @@ TEMPLATE HRD".
 - Template penolakan per tahap (datanya siap, layarnya belum).
 - Izin akses tetap `requireHrd()`.
 
+### Versi pesan WhatsApp + rotasi otomatis (27 Oktober 2026)
+
+Keputusan user, mockup `docs/mockup/template-wa-versi/`. Migrasi
+`20261107090000_versi_pesan_wa` (hanya menambah) — **`npm run db:deploy` DAN
+`npm run staging:migrasi` SEBELUM deploy**; staging sudah terpasang 27 Oktober.
+
+Pesan WhatsApp boleh punya **beberapa versi** (maks. `BATAS_VERSI_WA` = 5,
+huruf A–E + judul opsional), dan aplikasi **membagikannya sendiri** ke kandidat
+supaya pesan berurutan dari nomor HRD tidak berbunyi sama (mudah ditandai spam).
+**Email tidak berversi.**
+
+| Pesan | Tempat versi | Cakupan |
+|---|---|---|
+| Prescreening (WA) | `template_kiriman` | **per lowongan** — tetap tanpa template umum |
+| Undangan psikotes · Tidak lolos | `template_kiriman` | umum, semua lowongan |
+| Undangan interview | `wa_templates` | umum; saklar `aktif` **menggantikan "default"** H3 |
+
+- **Kunci**: `template_kiriman.varian/judul/aktif`; `kunciSasaran({…, varian})`
+  memberi akhiran `|vN` hanya untuk versi > 1 — **kunci versi 1 = kunci lama**,
+  jadi template yang sudah tersimpan terbaca sebagai Versi A tanpa disentuh
+  (`cek:undangan`). Penyimpanan per versi di `kiriman.ts`: `simpanTemplate()`
+  (`templateId` = sunting, `baru` = tambah, nomor terkecil yang kosong),
+  `aturAktifVersi()` (menyalakan diperiksa `periksaTemplateKiriman()` — versi
+  yang ditolak tidak bisa ikut rotasi), `hapusVersi()`, `salinVersi()`.
+  Route `/api/hrd/kiriman`: `TEMPLATE` (+`templateId`/`baru`/`judul`),
+  `VERSI_AKTIF`, `HAPUS_VERSI`, `SALIN_VERSI`.
+- **Rotasi = `bagiVersi()`** (`template-kiriman.ts`, murni): acak berimbang —
+  mulai dari versi acak lalu bergiliran mengikuti urutan kandidat, jadi dua
+  pesan berurutan tidak pernah sama dan tiap versi terpakai hampir rata.
+  Dibagi di **jendela kirim** (`JendelaKirim`, `JendelaKeluar`) saat datanya
+  termuat; template umum dirotasi melintasi seluruh antrean, prescreening per
+  lowongan. HRD boleh mengganti versi per kandidat (kolom Versi di Penerima).
+  Undangan interview (satu kandidat per panel): `PanelWaInterview` memilih acak
+  di antara variasi aktif, menghindari yang terakhir dipakai di peramban itu
+  (`localStorage`, kemudahan saja).
+- **Versi tercatat per kiriman**: `kiriman_kandidat.template_id` + sebutannya
+  di `judul_template` ("Versi B · Singkat", + "(disunting …)"). Prescreening WA
+  (teksnya tidak disimpan) menyusun ulang pesan "Buka lagi"/antrean yang
+  dilanjutkan dari **versi yang tercatat** (`pesanWaUntuk(…, templateId)` lewat
+  `versiWaDipakai()`), bukan rotasi baru.
+- **"Lowongan memakai prescreening" = punya versi AKTIF** — kueri
+  `templateKiriman` di `screening-paket.ts`, `IsiLowongan`, Rincian lowongan, dan
+  `cek:konsistensi` menyaring `aktif: true`. Mematikan/menghapus versi aktif
+  terakhir bisa memindahkan kandidat → `VERSI_AKTIF`/`HAPUS_VERSI` dibungkus
+  `denganRiwayatLowongan()`, sama dengan `HAPUS_TEMPLATE` (yang kini menghapus
+  SEMUA versi). Layar menyebut akibatnya sebelum ditekan.
+- **Salin dari lowongan lain** (prescreening): versi salinan masuk **NONAKTIF**
+  — kalimat ketikan bisa menyebut lowongan sumbernya; `{{pertanyaan}}`/`{{sow}}`
+  mengikuti lowongan tujuan. Lowongan **ditutup** tetap jadi sumber.
+- **Lowongan ditutup** di Template pesan → Prescreening: tersembunyi secara
+  bawaan, **kecuali yang masih punya kandidat di Lolos CV**
+  (`hitungLolosCvPerLowongan()`, aturan tab yang sama) — pesannya masih terkirim.
+  Menutup lowongan tidak menonaktifkan versinya.
+- **Gabungkan lowongan**: aturan lama per baris tetap — template tujuan menang,
+  SEMUA versi asal dibuang (atau dipindah semua kalau tujuan belum punya);
+  kunci baru ikut `varian`.
+
+Yang belum: laporan "versi mana paling sering dibalas"; template prescreening
+umum (sengaja tidak — membalik keputusan 20 Oktober).
+
 ### Psikotes — Tahap H4 (20 Oktober 2026, commit `b7c4309`)
 
 Mockup `PS-Tes`, `PS-Video`; keputusan bagian 9a. Migrasi

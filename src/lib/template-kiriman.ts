@@ -171,7 +171,12 @@ export function kunciSasaran(t: {
   saluran: SaluranKiriman;
   tahap: string | null;
   positionId: string | null;
+  /** Nomor versi WhatsApp (27 Oktober 2026); 1 / kosong = kunci lama apa adanya. */
+  varian?: number | null;
 }): string {
+  // Versi > 1 mendapat akhiran — kunci versi 1 SAMA dengan kunci sebelum versi
+  // ada, jadi template yang sudah tersimpan terbaca sebagai versi A tanpa disentuh.
+  const akhiran = t.varian && t.varian > 1 ? `|v${t.varian}` : '';
   // Tahap TIDAK ikut lagi untuk penolakan (21 Oktober 2026): templatenya sama
   // di tahap mana pun. Kolom `tahap` pada template lama yang terlanjur disimpan
   // per tahap tidak terbaca lagi — templatenya perlu disimpan ulang. Slotnya
@@ -182,7 +187,45 @@ export function kunciSasaran(t: {
   // mencari kunci bertahap → kunci umum → naskah bawaan. Kolom `tahap` sudah
   // ada di tabel, jadi tidak perlu migrasi; template umum yang sudah tersimpan
   // tetap terbaca karena kuncinya tidak berubah.
-  return [t.jenis, t.saluran, '', t.positionId ?? ''].join('|');
+  return [t.jenis, t.saluran, '', t.positionId ?? ''].join('|') + akhiran;
+}
+
+/**
+ * VERSI pesan WhatsApp + rotasi otomatis (27 Oktober 2026).
+ *
+ * Satu jenis × lowongan boleh punya beberapa versi WhatsApp, dan aplikasi
+ * memilihkan versinya per kandidat — supaya puluhan pesan berurutan dari nomor
+ * HRD tidak berbunyi sama persis (nomor yang mengirim pesan kembar mudah
+ * ditandai spam). Email tidak berversi.
+ */
+export const BATAS_VERSI_WA = 5;
+
+/** 1 → "A", 2 → "B", … — nama versi yang selalu ada, judul hanya tambahan. */
+export function hurufVersi(varian: number): string {
+  return String.fromCharCode(64 + Math.min(26, Math.max(1, varian)));
+}
+
+/** "Versi B · Singkat" — tulisan yang dibaca HRD DAN yang disalin ke riwayat kandidat. */
+export function sebutanVersi(v: { varian: number; judul?: string | null }): string {
+  const judul = v.judul?.trim();
+  return `Versi ${hurufVersi(v.varian)}${judul ? ` · ${judul}` : ''}`;
+}
+
+/**
+ * Membagi versi ke kandidat — ACAK BERIMBANG: mulai dari versi acak, lalu
+ * bergiliran mengikuti urutan kandidat. Dua pesan berurutan di satu antrean
+ * tidak pernah berbunyi sama (selama versinya lebih dari satu), dan tiap versi
+ * terpakai hampir sama banyak. Acak murni bisa memberi versi yang sama lima
+ * kali berturut-turut — justru yang hendak dihindari.
+ *
+ * `acak` diterima sebagai argumen supaya fungsinya murni dan bisa diuji.
+ */
+export function bagiVersi<T>(kandidatIds: readonly string[], versi: readonly T[], acak: () => number = Math.random): Map<string, T> {
+  const hasil = new Map<string, T>();
+  if (versi.length === 0) return hasil;
+  const mulai = Math.floor(acak() * versi.length) % versi.length;
+  kandidatIds.forEach((id, i) => hasil.set(id, versi[(mulai + i) % versi.length]));
+  return hasil;
 }
 
 /**
@@ -509,8 +552,8 @@ export const NASKAH_UNDANGAN_INTERVIEW_EMAIL = [
  * keputusan. Template tidak punya kolom judul; yang dicatat adalah tulisan
  * yang dibaca HRD.
  */
-export function judulTemplatePrescreeningWa(lowongan: string | null, disunting: boolean): string {
-  return `Prescreening WA — ${lowongan ?? 'tanpa lowongan'}${disunting ? ' (disunting untuk pengiriman ini)' : ''}`;
+export function judulTemplatePrescreeningWa(lowongan: string | null, disunting: boolean, versi?: string | null): string {
+  return `Prescreening WA — ${lowongan ?? 'tanpa lowongan'}${versi ? ` · ${versi}` : ''}${disunting ? ' (disunting untuk pengiriman ini)' : ''}`;
 }
 
 /**

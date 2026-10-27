@@ -28,6 +28,8 @@ import { tabLamaranLabel } from './labels';
 import type { TabLamaran } from './tahap';
 import {
   BATAS_EMAIL_SEKALI,
+  BATAS_VERSI_WA,
+  sebutanVersi,
   cakupanTemplate,
   kunciSasaran,
   naskahBawaan,
@@ -60,6 +62,14 @@ export async function templateUntuk(t: {
   positionId: string | null;
   adaSow?: boolean;
 }): Promise<TemplateTerpilih> {
+  // WhatsApp berversi (27 Oktober 2026): "template" = versi aktif pertama.
+  // Pengiriman memilih versinya per kandidat lewat `versiWaAktif()`; yang ini
+  // tetap dipakai pemanggil yang cuma butuh satu teks.
+  if (t.saluran === 'WHATSAPP') {
+    const [v] = await versiWaAktif({ jenis: t.jenis, positionId: t.positionId });
+    if (v) return { perihal: null, isi: v.isi, sumber: v.positionId ? 'LOWONGAN' : 'UMUM' };
+    return { ...naskahBawaan(t), sumber: 'BAWAAN' };
+  }
   // Cakupan menentukan kunci yang dicari (Tahap H3): psikotes & penolakan
   // hanya umum — baris per lowongan yang mungkin tertinggal dari sebelum H3
   // tidak dibaca, supaya yang tampil di halaman Template pesan memang yang
@@ -80,6 +90,85 @@ export async function templateUntuk(t: {
     return { perihal: pakai.perihal, isi: pakai.isi, sumber: pakai.positionId ? 'LOWONGAN' : 'UMUM' };
   }
   return { ...naskahBawaan(t), sumber: 'BAWAAN' };
+}
+
+/** Satu versi WhatsApp yang ikut dirotasi. */
+export type VersiWa = {
+  id: string;
+  varian: number;
+  judul: string | null;
+  /** "Versi B · Singkat". */
+  sebutan: string;
+  isi: string;
+  positionId: string | null;
+};
+
+const selectVersi = {
+  id: true,
+  sasaran: true,
+  jenis: true,
+  saluran: true,
+  positionId: true,
+  varian: true,
+  judul: true,
+  aktif: true,
+  isi: true,
+} satisfies Prisma.TemplateKirimanSelect;
+
+type BarisVersi = Prisma.TemplateKirimanGetPayload<{ select: typeof selectVersi }>;
+
+/**
+ * Baris yang memang berlaku — kuncinya sama dengan yang disusun
+ * `kunciSasaran()` sekarang. Baris lama per tahap (penolakan sebelum 21 Oktober
+ * 2026) punya kunci yang tidak dicari siapa pun lagi.
+ */
+function kunciBerlaku(b: BarisVersi): boolean {
+  return b.sasaran === kunciSasaran({ jenis: b.jenis, saluran: b.saluran, tahap: null, positionId: b.positionId, varian: b.varian });
+}
+
+function keVersi(b: BarisVersi): VersiWa {
+  return { id: b.id, varian: b.varian, judul: b.judul, sebutan: sebutanVersi(b), isi: b.isi, positionId: b.positionId };
+}
+
+/**
+ * Versi WhatsApp AKTIF satu jenis untuk satu lowongan, urut A, B, C — yang
+ * dirotasi saat antrean disiapkan. Cakupannya mengikuti `cakupanTemplate()`:
+ * umum (psikotes, penolakan), milik lowongan (prescreening WA), atau milik
+ * lowongan lalu umum (prescreening aplikasi). Kosong = tidak ada versi
+ * tersimpan; pemanggil jatuh ke naskah bawaan, atau — prescreening WA —
+ * lowongannya belum bisa dikirimi.
+ */
+export async function versiWaAktif(t: { jenis: JenisKiriman; positionId: string | null }): Promise<VersiWa[]> {
+  const cakupan = cakupanTemplate(t.jenis);
+  const cari = (positionId: string | null) =>
+    prisma.templateKiriman.findMany({
+      where: { jenis: t.jenis as JenisKirimanDb, saluran: SaluranKirimanDb.WHATSAPP, aktif: true, positionId },
+      orderBy: { varian: 'asc' },
+      select: selectVersi,
+    });
+  const [baris, umum] = await Promise.all([
+    t.positionId && cakupan !== 'UMUM' ? cari(t.positionId) : Promise.resolve([]),
+    cakupan === 'LOWONGAN' ? Promise.resolve([]) : cari(null),
+  ]);
+  const milikLowongan = baris.filter(kunciBerlaku);
+  const pakai = milikLowongan.length > 0 ? milikLowongan : umum.filter(kunciBerlaku);
+  return pakai.map(keVersi);
+}
+
+/**
+ * Versi yang dipakai satu kiriman — yang tercatat kalau masih ada (apa pun
+ * keadaan aktifnya: kandidat ini sudah menerima bunyi itu), kalau tidak versi
+ * aktif pertama. Null = tidak ada versi sama sekali.
+ */
+export async function versiWaDipakai(
+  t: { jenis: JenisKiriman; positionId: string | null },
+  templateId: string | null | undefined,
+): Promise<VersiWa | null> {
+  if (templateId) {
+    const b = await prisma.templateKiriman.findUnique({ where: { id: templateId }, select: selectVersi });
+    if (b && b.jenis === t.jenis && b.saluran === SaluranKirimanDb.WHATSAPP) return keVersi(b);
+  }
+  return (await versiWaAktif(t))[0] ?? null;
 }
 
 /**
@@ -113,10 +202,19 @@ export async function simpanTemplate(t: {
   perihal: string | null;
   isi: string;
   olehId: string;
+  /**
+   * WhatsApp berversi (27 Oktober 2026). `templateId` = menyunting versi itu;
+   * `baru` = menambah versi; keduanya kosong = versi A (perilaku lama, mis.
+   * template pertama sebuah lowongan). Email mengabaikan keduanya.
+   */
+  templateId?: string | null;
+  baru?: boolean;
+  /** Judul versi; undefined = jangan disentuh. */
+  judul?: string | null;
 },
   /** Transaksi pemanggil — template prescreening WA bisa memindahkan kandidat (M2a). */
   db: Prisma.TransactionClient = prisma,
-): Promise<{ peringatan: string[] }> {
+): Promise<{ peringatan: string[]; id: string }> {
   const cakupan = cakupanTemplate(t.jenis);
   if (cakupan === 'UMUM' && t.positionId) {
     throw new KirimanError('Template ini satu untuk semua lowongan — simpan sebagai template umum.');
@@ -134,7 +232,7 @@ export async function simpanTemplate(t: {
       : undefined;
   const hasil = periksaTemplateKiriman(t, { tautanSow, namaTesTambahan: await namaTesDb() });
   if (hasil.tolak.length > 0) throw new KirimanError(hasil.tolak.join(' '));
-  const sasaran = kunciSasaran({ ...t, tahap: null });
+  const judul = t.judul === undefined ? undefined : t.judul?.trim().slice(0, 60) || null;
   const data = {
     jenis: t.jenis as JenisKirimanDb,
     saluran: t.saluran as SaluranKirimanDb,
@@ -143,17 +241,154 @@ export async function simpanTemplate(t: {
     perihal: t.saluran === 'EMAIL' ? (t.perihal ?? '').trim() : null,
     isi: t.isi.replace(/\r\n/g, '\n').trimEnd(),
     diubahOlehId: t.olehId,
+    ...(judul !== undefined && t.saluran === 'WHATSAPP' ? { judul } : {}),
   };
-  await db.templateKiriman.upsert({
+
+  if (t.saluran === 'WHATSAPP' && t.templateId) {
+    const lama = await db.templateKiriman.findUnique({ where: { id: t.templateId }, select: selectVersi });
+    if (!lama || lama.jenis !== t.jenis || lama.saluran !== 'WHATSAPP' || lama.positionId !== t.positionId) {
+      throw new KirimanError('Versi template ini tidak ditemukan — muat ulang halaman.');
+    }
+    await db.templateKiriman.update({ where: { id: lama.id }, data });
+    return { peringatan: hasil.peringatan, id: lama.id };
+  }
+
+  if (t.saluran === 'WHATSAPP' && t.baru) {
+    const ada = (await semuaVersi({ jenis: t.jenis, positionId: t.positionId }, db)).map((v) => v.varian);
+    if (ada.length >= BATAS_VERSI_WA) {
+      throw new KirimanError(`Paling banyak ${BATAS_VERSI_WA} versi — hapus atau sunting versi yang ada.`);
+    }
+    // Nomor terkecil yang kosong, supaya hurufnya tetap A–E walau ada yang dihapus.
+    const varian = Array.from({ length: BATAS_VERSI_WA }, (_, i) => i + 1).find((n) => !ada.includes(n))!;
+    const sasaran = kunciSasaran({ ...t, tahap: null, varian });
+    const baris = await db.templateKiriman.create({ data: { sasaran, varian, ...data }, select: { id: true } });
+    return { peringatan: hasil.peringatan, id: baris.id };
+  }
+
+  const sasaran = kunciSasaran({ ...t, tahap: null });
+  const baris = await db.templateKiriman.upsert({
     where: { sasaran },
     create: { sasaran, ...data },
     update: data,
+    select: { id: true },
   });
-  return { peringatan: hasil.peringatan };
+  return { peringatan: hasil.peringatan, id: baris.id };
+}
+
+/** Seluruh versi WhatsApp (aktif maupun tidak) satu jenis × lowongan, urut A, B, C. */
+async function semuaVersi(
+  t: { jenis: JenisKiriman; positionId: string | null },
+  db: Prisma.TransactionClient = prisma,
+): Promise<BarisVersi[]> {
+  const baris = await db.templateKiriman.findMany({
+    where: { jenis: t.jenis as JenisKirimanDb, saluran: SaluranKirimanDb.WHATSAPP, positionId: t.positionId },
+    orderBy: { varian: 'asc' },
+    select: selectVersi,
+  });
+  return baris.filter(kunciBerlaku);
+}
+
+async function bacaVersi(id: string, db: Prisma.TransactionClient = prisma): Promise<BarisVersi> {
+  const b = await db.templateKiriman.findUnique({ where: { id }, select: selectVersi });
+  if (!b || b.saluran !== 'WHATSAPP') throw new KirimanError('Versi template ini tidak ditemukan — muat ulang halaman.');
+  return b;
+}
+
+/**
+ * Menyalakan/mematikan satu versi dalam rotasi. Menyalakan diperiksa dengan
+ * pemeriksa yang SAMA dengan simpan & kirim — versi yang ditolak tidak boleh
+ * ikut dirotasi, karena rotasi tidak bertanya lagi sebelum memakainya.
+ *
+ * Mematikan versi aktif TERAKHIR prescreening WA membuat lowongan itu
+ * berhenti memakai prescreening (kalau soalnya tidak dipasang) — pemanggil
+ * membungkusnya `denganRiwayatLowongan()`.
+ */
+export async function aturAktifVersi(
+  id: string,
+  aktif: boolean,
+  olehId: string,
+  db: Prisma.TransactionClient = prisma,
+): Promise<{ peringatan: string[] }> {
+  const b = await bacaVersi(id, db);
+  let peringatan: string[] = [];
+  if (aktif) {
+    const tautanSow =
+      b.jenis === 'PRESCREENING_WA' && b.positionId
+        ? ((await db.position.findUnique({ where: { id: b.positionId }, select: { sowUrl: true } }))?.sowUrl ?? null)
+        : undefined;
+    const hasil = periksaTemplateKiriman(
+      { jenis: b.jenis, saluran: 'WHATSAPP', perihal: null, isi: b.isi },
+      { tautanSow, namaTesTambahan: await namaTesDb() },
+    );
+    if (hasil.tolak.length > 0) {
+      throw new KirimanError(`${sebutanVersi(b)} belum bisa diaktifkan: ${hasil.tolak.join(' ')}`);
+    }
+    peringatan = hasil.peringatan;
+  }
+  await db.templateKiriman.update({ where: { id }, data: { aktif, diubahOlehId: olehId } });
+  return { peringatan };
+}
+
+/** Membuang SATU versi. Riwayat kandidat menyimpan salinan judulnya, jadi tidak ada yang rusak. */
+export async function hapusVersi(id: string, db: Prisma.TransactionClient = prisma): Promise<void> {
+  await bacaVersi(id, db);
+  await db.templateKiriman.delete({ where: { id } });
+}
+
+/**
+ * "Salin dari lowongan lain" — prescreening WA (27 Oktober 2026). Versi yang
+ * dipilih disalin ke lowongan tujuan sebagai versi BARU dalam keadaan
+ * NONAKTIF: kalimat yang diketik langsung (bukan lewat penanda) ikut tersalin
+ * apa adanya dan bisa menyebut lowongan sumbernya, jadi HRD membacanya dulu
+ * sebelum mengaktifkannya. `{{pertanyaan}}` & `{{sow}}` dengan sendirinya
+ * diisi dari lowongan tujuan.
+ */
+export async function salinVersi(a: {
+  dariPositionId: string;
+  kePositionId: string;
+  ids: readonly string[];
+  olehId: string;
+}): Promise<{ jumlah: number }> {
+  if (a.dariPositionId === a.kePositionId) throw new KirimanError('Pilih lowongan lain sebagai sumber.');
+  return prisma.$transaction(async (tx) => {
+    const sumber = (await semuaVersi({ jenis: 'PRESCREENING_WA', positionId: a.dariPositionId }, tx)).filter((v) =>
+      a.ids.includes(v.id),
+    );
+    if (sumber.length === 0) throw new KirimanError('Tidak ada versi yang dipilih.');
+    const ada = (await semuaVersi({ jenis: 'PRESCREENING_WA', positionId: a.kePositionId }, tx)).map((v) => v.varian);
+    const kosong = Array.from({ length: BATAS_VERSI_WA }, (_, i) => i + 1).filter((n) => !ada.includes(n));
+    if (sumber.length > kosong.length) {
+      throw new KirimanError(
+        `Lowongan tujuan hanya punya tempat untuk ${kosong.length} versi lagi (paling banyak ${BATAS_VERSI_WA}).`,
+      );
+    }
+    for (const [i, v] of sumber.entries()) {
+      const varian = kosong[i];
+      await tx.templateKiriman.create({
+        data: {
+          sasaran: kunciSasaran({ jenis: 'PRESCREENING_WA', saluran: 'WHATSAPP', tahap: null, positionId: a.kePositionId, varian }),
+          jenis: JenisKirimanDb.PRESCREENING_WA,
+          saluran: SaluranKirimanDb.WHATSAPP,
+          positionId: a.kePositionId,
+          varian,
+          judul: v.judul,
+          aktif: false,
+          isi: v.isi,
+          diubahOlehId: a.olehId,
+        },
+      });
+    }
+    return { jumlah: sumber.length };
+  });
 }
 
 /** Satu template tersimpan, untuk halaman Template pesan. */
 export type TemplatePesanTersimpan = {
+  id: string;
+  /** Versi WhatsApp (1 = A); email selalu 1. */
+  varian: number;
+  judul: string | null;
+  aktif: boolean;
   saluran: SaluranKiriman;
   positionId: string | null;
   perihal: string | null;
@@ -180,12 +415,27 @@ export async function daftarTemplatePesan(jenis: JenisKiriman): Promise<Template
       jenis: jenis as JenisKirimanDb,
       ...(cakupan === 'UMUM' ? { positionId: null } : cakupan === 'LOWONGAN' ? { positionId: { not: null } } : {}),
     },
-    select: { sasaran: true, saluran: true, positionId: true, perihal: true, isi: true, updatedAt: true, diubahOlehId: true },
+    orderBy: { varian: 'asc' },
+    select: {
+      id: true,
+      sasaran: true,
+      saluran: true,
+      positionId: true,
+      varian: true,
+      judul: true,
+      aktif: true,
+      perihal: true,
+      isi: true,
+      updatedAt: true,
+      diubahOlehId: true,
+    },
   });
   // Baris lama per tahap (sebelum 21 Oktober 2026) punya kunci yang tidak
   // dicari siapa pun lagi — saring lewat kuncinya, bukan lewat kolom `tahap`.
   const berlaku = baris.filter(
-    (b) => b.sasaran === kunciSasaran({ jenis, saluran: b.saluran, tahap: null, positionId: b.positionId }),
+    (b) =>
+      b.sasaran ===
+      kunciSasaran({ jenis, saluran: b.saluran, tahap: null, positionId: b.positionId, varian: b.varian }),
   );
   const ids = [...new Set(berlaku.map((b) => b.diubahOlehId).filter((x): x is string => Boolean(x)))];
   const pengguna = ids.length
@@ -193,6 +443,10 @@ export async function daftarTemplatePesan(jenis: JenisKiriman): Promise<Template
     : [];
   const namaDari = new Map(pengguna.map((p) => [p.id, p.name]));
   return berlaku.map((b) => ({
+    id: b.id,
+    varian: b.varian,
+    judul: b.judul,
+    aktif: b.aktif,
     saluran: b.saluran,
     positionId: b.positionId,
     perihal: b.perihal,
@@ -215,7 +469,10 @@ export async function hapusTemplateLowongan(
   /** Transaksi pemanggil (M2a). */
   db: Prisma.TransactionClient = prisma,
 ) {
-  await db.templateKiriman.deleteMany({ where: { sasaran: kunciSasaran({ ...t, tahap: null }) } });
+  // SEMUA versinya — lowongan tanpa template adalah lowongan tanpa versi apa pun.
+  await db.templateKiriman.deleteMany({
+    where: { jenis: t.jenis as JenisKirimanDb, saluran: t.saluran as SaluranKirimanDb, positionId: t.positionId },
+  });
 }
 
 /**
@@ -241,6 +498,9 @@ export async function catatKiriman(k: {
   testSessionId?: string | null;
   screeningId?: string | null;
   sidikLink?: string | null;
+  /** Versi WhatsApp yang dipakai, dan sebutannya ("Versi B · Singkat"). */
+  templateId?: string | null;
+  judulTemplate?: string | null;
 }): Promise<string | null> {
   try {
     const baris = await prisma.kirimanKandidat.create({
@@ -257,6 +517,8 @@ export async function catatKiriman(k: {
         testSessionId: k.testSessionId ?? null,
         screeningId: k.screeningId ?? null,
         sidikLink: k.sidikLink ?? null,
+        templateId: k.templateId ?? null,
+        judulTemplate: k.judulTemplate ?? null,
       },
       select: { id: true },
     });
@@ -361,6 +623,8 @@ export type ButirAntreanTersimpan = {
   tahap: string | null;
   e164: string;
   tampil: string;
+  /** Sebutan template/versi yang tercatat saat disiapkan, kalau ada. */
+  judul: string | null;
 };
 
 /** Butir yang dikenal layar tapi sudah tidak layak — disebut beserta alasannya. */
@@ -383,6 +647,7 @@ const selectKirimanAntrean = {
   screeningId: true,
   sidikLink: true,
   judulTemplate: true,
+  templateId: true,
   application: {
     select: {
       applicantName: true,
@@ -601,6 +866,7 @@ export async function antreanTersimpan(
           tahap: b.tahap,
           e164: nomor.e164,
           tampil: nomor.tampil,
+          judul: b.judulTemplate,
         });
       } else if (!layak.ok && kenalSet.has(b.id)) {
         dilewati.push({ kirimanId: b.id, nama: namaButir(b), alasan: layak.alasan });
@@ -632,7 +898,7 @@ async function bacaButir(kirimanId: string): Promise<BarisAntrean> {
 export async function tautanAntrean(
   kirimanId: string,
   olehId: string,
-): Promise<{ e164: string; tampil: string; teks: string; prescreeningWa?: { lamaranId: string } }> {
+): Promise<{ e164: string; tampil: string; teks: string; prescreeningWa?: { lamaranId: string; templateId: string | null } }> {
   const b = await bacaButir(kirimanId);
   const nomor = bacaNomor(b.tujuan);
   if (!nomor.ok) throw new KirimanError(nomor.alasan);
@@ -641,7 +907,7 @@ export async function tautanAntrean(
   // Prescreening WhatsApp: teksnya tidak pernah disimpan. Pemanggil menyusunnya
   // ulang dari template lowongan yang berlaku sekarang (`pesanWaUntuk()`).
   if (b.jenis === JenisKirimanDb.PRESCREENING_WA) {
-    return { e164: nomor.e164, tampil: nomor.tampil, teks: '', prescreeningWa: { lamaranId: b.applicationId } };
+    return { e164: nomor.e164, tampil: nomor.tampil, teks: '', prescreeningWa: { lamaranId: b.applicationId, templateId: b.templateId } };
   }
   if (!layak.tokenId) return { e164: nomor.e164, tampil: nomor.tampil, teks: b.isi };
 
@@ -720,6 +986,7 @@ export async function tulisDibuka(b: BarisAntrean, olehId: string): Promise<Date
       screeningId: b.screeningId,
       sidikLink: b.sidikLink,
       judulTemplate: b.judulTemplate,
+      templateId: b.templateId,
       pada,
     },
   });

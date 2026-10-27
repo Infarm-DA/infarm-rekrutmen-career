@@ -17,12 +17,12 @@ import { TeksBerformat } from './TeksBerformat';
  *
  * Tiga hal yang jangan diubah tanpa membaca ini:
  *
- * - **Variasi DEFAULT terpilih lebih dulu** (Tahap H3, keputusan HRD
- *   24 Oktober 2026 — membatalkan "tidak ada template yang terpilih lebih
- *   dulu" dari 22 September). Default ditandai di halaman Template pesan →
- *   Undangan interview; HRD tetap bisa memilih variasi lain di sini. Kalau
- *   tidak ada yang ditandai, perilakunya seperti dulu: tombol WhatsApp mati
- *   sampai satu template dipilih.
+ * - **Variasi dipilih OTOMATIS secara acak di antara yang AKTIF** (27 Oktober
+ *   2026, menggantikan "default" Tahap H3): undangan berurutan dari nomor HRD
+ *   yang berbunyi sama persis mudah ditandai spam. Variasi yang terakhir
+ *   dipakai di peramban ini dihindari kalau ada pilihan lain. HRD tetap bisa
+ *   memilih variasi lain di sini; tanpa variasi aktif, tombol WhatsApp mati
+ *   sampai satu template dipilih (seperti dulu).
  * - **Pratinjaunya TIDAK bisa disunting di sini** (23 September 2026, keputusan
  *   HRD). Yang berangkat persis isi template yang dipilih. Bunyi pesan memang
  *   perlu berganti-ganti supaya nomor WhatsApp tidak diblokir, tapi tempat
@@ -49,7 +49,27 @@ type DataWa = {
   namaTes?: string[];
 };
 
-type Template = { id: string; judul: string; isi: string; bawaan?: boolean };
+type Template = { id: string; judul: string; isi: string; aktif?: boolean };
+
+/** Variasi yang terakhir dipakai di peramban ini — kemudahan saja, boleh hilang. */
+const KUNCI_TERAKHIR = 'waInterviewTerakhir';
+
+/**
+ * Acak di antara variasi aktif, menghindari yang terakhir dipakai kalau masih
+ * ada pilihan lain — pesan berurutan tidak berbunyi sama.
+ */
+function pilihAcak(daftar: Template[]): string {
+  const aktif = daftar.filter((t) => t.aktif !== false);
+  if (aktif.length === 0) return '';
+  let terakhir: string | null = null;
+  try {
+    terakhir = localStorage.getItem(KUNCI_TERAKHIR);
+  } catch {
+    terakhir = null;
+  }
+  const calon = aktif.length > 1 ? aktif.filter((t) => t.id !== terakhir) : aktif;
+  return calon[Math.floor(Math.random() * calon.length)].id;
+}
 
 export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
   const [data, setData] = useState<DataWa | null>(null);
@@ -77,7 +97,7 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
       const db = (await b?.json().catch(() => null)) as { templates?: Template[] } | null;
       const daftar = b?.ok ? (db?.templates ?? []) : [];
       setTemplates(daftar);
-      setPilihan(daftar.find((t) => t.bawaan)?.id ?? '');
+      setPilihan(pilihAcak(daftar));
     })();
     return () => {
       batal = true;
@@ -120,6 +140,11 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
   function catat() {
     if (!template || !baca?.ok) return;
     setDibuka(true);
+    try {
+      localStorage.setItem(KUNCI_TERAKHIR, template.id);
+    } catch {
+      // Tanpa penyimpanan peramban, rotasinya tetap acak — hanya tanpa menghindari yang terakhir.
+    }
     // Dicatat tanpa ditunggu: WhatsApp-nya sudah terbuka di tab lain, dan
     // catatan yang gagal tidak boleh menghalangi pesan yang sedang dikirim.
     void fetch(`/api/hrd/sessions/${sessionId}/wa-interview`, {
@@ -173,7 +198,7 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
       ) : (
         <>
           <label className="block text-meta font-medium text-zinc-700">
-            Pilih template
+            Template (dipilih acak di antara variasi aktif — boleh diganti)
             <Pilihan
               value={pilihan}
               onChange={(e) => pilih(e.target.value)}
@@ -183,7 +208,7 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
               {templates.map((t, i) => (
                 <option key={t.id} value={t.id}>
                   {i + 1}. {t.judul}
-                  {t.bawaan ? ' (default)' : ''}
+                  {t.aktif === false ? ' (nonaktif — tidak ikut rotasi)' : ''}
                 </option>
               ))}
             </Pilihan>

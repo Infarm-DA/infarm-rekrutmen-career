@@ -50,7 +50,7 @@ const ISI_RINCIAN = {
   updatedAt: true,
   // Template prescreening WhatsApp lowongan ini — hanya keadaannya yang
   // ditampilkan; ia ditulis di halaman Template pesan.
-  templateKiriman: { where: { jenis: 'PRESCREENING_WA' }, select: { isi: true }, take: 1 },
+  templateKiriman: { where: { jenis: 'PRESCREENING_WA', aktif: true }, orderBy: { varian: 'asc' }, select: { isi: true }, take: 1 },
   screeningForms: {
     orderBy: { sequence: 'asc' },
     select: { formId: true, form: { select: { peran: true } } },

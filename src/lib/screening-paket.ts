@@ -470,7 +470,7 @@ export async function paketTahapLowongan(
       naskahId: true,
       modePrescreening: true,
       screeningForms: { select: { form: { select: { peran: true } } } },
-      templateKiriman: { where: { jenis: 'PRESCREENING_WA' }, select: { id: true }, take: 1 },
+      templateKiriman: { where: { jenis: 'PRESCREENING_WA', aktif: true }, select: { id: true }, take: 1 },
       _count: { select: { tests: true } },
     },
   });
@@ -580,7 +580,7 @@ export async function ringkasSemuaLowongan(): Promise<RingkasLowongan[]> {
         naskahId: true,
         modePrescreening: true,
         sowUrl: true,
-        templateKiriman: { where: { jenis: 'PRESCREENING_WA' }, select: { id: true }, take: 1 },
+        templateKiriman: { where: { jenis: 'PRESCREENING_WA', aktif: true }, select: { id: true }, take: 1 },
         screeningForms: {
           orderBy: { sequence: 'asc' },
           select: { formId: true },

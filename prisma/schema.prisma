@@ -567,6 +567,10 @@ model TemplateWa {
   /// menyatakannya).
   bawaan Boolean @default(false)
 
+  /// Ikut dirotasi otomatis di panel kirim (27 Oktober 2026). Menggantikan
+  /// peran `bawaan` sebagai yang terpilih lebih dulu; `bawaan` tidak dibaca lagi.
+  aktif Boolean @default(true)
+
   /// Siapa yang terakhir mengubah. Tanpa relasi, sama dengan
   /// `TemplateKiriman.diubahOlehId`.
   diubahOlehId String? @map("diubah_oleh_id")
@@ -648,7 +652,16 @@ model TemplateKiriman {
 
   isi String @db.Text
 
-  /// `jenis|saluran|tahap|positionId`, yang kosong ditulis kosong. Disusun
+  /// Nomor VERSI WhatsApp (27 Oktober 2026): 1 = A, 2 = B, … Baris lama = 1.
+  /// Email selalu 1. Ikut kunci `sasaran` hanya untuk versi > 1, jadi kunci
+  /// baris lama tidak berubah.
+  varian Int    @default(1)
+  /// Judul versi yang ditulis HRD ("Formal", "Singkat") — opsional.
+  judul  String?
+  /// Ikut dirotasi. Versi nonaktif tetap tersimpan dan tetap bisa disunting.
+  aktif  Boolean @default(true)
+
+  /// `jenis|saluran|tahap|positionId[|vN]`, yang kosong ditulis kosong. Disusun
   /// `kunciSasaran()` di `src/lib/template-kiriman.ts` — satu-satunya penyusun.
   sasaran String @unique
 
@@ -717,6 +730,11 @@ model KirimanKandidat {
   /// disiapkan dilewati, bukan diam-diam dikirimi link baru dengan naskah lama.
   /// Kosong = baris sebelum kolom ini ada; yang dipakai link berlaku terbaru.
   sidikLink String? @map("sidik_link")
+
+  /// Versi template WhatsApp yang dipakai (27 Oktober 2026) — supaya "Buka
+  /// lagi" dan antrean yang dilanjutkan memakai versi yang sama. Tanpa relasi:
+  /// versinya boleh dihapus; judulnya sudah disalin di `judulTemplate`.
+  templateId String? @map("template_id")
 
   olehId String?  @map("oleh_id")
   pada   DateTime @default(now())

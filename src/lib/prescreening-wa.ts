@@ -35,7 +35,7 @@ import { bacaTabSatuLamaran, dasarTidakLolos } from './hitung-tab';
 import { bolehCatatKeputusanWa } from './tidak-lolos';
 import { modePrescreeningKandidat } from './tahap';
 import { halanganPrescreeningWa, isiTemplateKiriman, judulTemplatePrescreeningWa } from './template-kiriman';
-import { templateUntuk } from './kiriman';
+import { versiWaAktif, versiWaDipakai, type VersiWa } from './kiriman';
 import { bukaRiwayat, type Pencatat } from './riwayat-tahap';
 import { periksaJamMenjawab, TRANSAKSI_RIWAYAT } from './riwayat-aturan';
 
@@ -68,19 +68,20 @@ export async function soalPrescreeningWa(positionId: string | null) {
  * `{{pertanyaan}}`, dan halangannya.
  */
 export async function bahanPesanWa(positionId: string | null) {
-  const [t, soal, pos] = await Promise.all([
-    positionId
-      ? templateUntuk({ jenis: 'PRESCREENING_WA', saluran: 'WHATSAPP', tahap: null, positionId })
-      : Promise.resolve(null),
+  const [versi, soal, pos] = await Promise.all([
+    positionId ? versiWaAktif({ jenis: 'PRESCREENING_WA', positionId }) : Promise.resolve([] as VersiWa[]),
     soalPrescreeningWa(positionId),
     positionId
       ? prisma.position.findUnique({ where: { id: positionId }, select: { sowUrl: true } })
       : Promise.resolve(null),
   ]);
-  const isi = t && t.sumber === 'LOWONGAN' ? t.isi : null;
+  // Versi aktif pertama — yang dipakai pemanggil yang cuma butuh satu teks.
+  const isi = versi[0]?.isi ?? null;
   const jumlahSoal = soal.filter((s) => !adalahJudul(s.bentuk)).length;
   return {
     isi,
+    /** Seluruh versi aktif lowongan ini (27 Oktober 2026) — yang dirotasi. */
+    versi,
     pertanyaan: teksPertanyaanWa(soal),
     jumlahSoal,
     /**
@@ -153,13 +154,17 @@ export async function halanganKirimAplikasi(lamaranId: string): Promise<string |
  * `isiDisunting` = suntingan sekali pakai dari jendela kirim; kosong = template
  * lowongan.
  */
-export async function pesanWaUntuk(lamaranId: string, isiDisunting?: string | null) {
+export async function pesanWaUntuk(lamaranId: string, isiDisunting?: string | null, templateId?: string | null) {
   const l = await bacaLamaran(lamaranId);
   if (!l) throw new PrescreeningWaError('Lamaran tidak ditemukan.', 404);
   const nomor = bacaNomor(l.phone);
   if (!nomor.ok) throw new PrescreeningWaError(`${nomor.alasan} Betulkan lewat "Ubah data & posisi".`);
   const bahan = await bahanPesanWa(l.positionId);
-  const isi = isiDisunting?.trim() ? isiDisunting : bahan.isi;
+  // Versi yang dipilih rotasi (atau HRD) untuk kandidat ini — "Buka lagi" dan
+  // antrean yang dilanjutkan memakai versi yang SAMA, lewat `templateId` yang
+  // tercatat di butirnya.
+  const versi = l.positionId ? await versiWaDipakai({ jenis: 'PRESCREENING_WA', positionId: l.positionId }, templateId) : null;
+  const isi = isiDisunting?.trim() ? isiDisunting : (versi?.isi ?? bahan.isi);
   const halangan = halanganPrescreeningWa({ isi, jumlahSoal: bahan.jumlahSoal });
   if (halangan) throw new PrescreeningWaError(halangan);
   const posisi = sebutanPosisi(l.position, l.positionApplied).teks;
@@ -173,16 +178,22 @@ export async function pesanWaUntuk(lamaranId: string, isiDisunting?: string | nu
     e164: nomor.e164,
     tampil: nomor.tampil,
     teks,
-    judul: judulTemplatePrescreeningWa(posisi, Boolean(isiDisunting?.trim()) && isiDisunting !== bahan.isi),
+    judul: judulTemplatePrescreeningWa(
+      posisi,
+      Boolean(isiDisunting?.trim()) && isiDisunting !== (versi?.isi ?? bahan.isi),
+      versi?.sebutan ?? null,
+    ),
+    templateId: versi?.id ?? null,
   };
 }
 
-/** Masuk antrean. Teks TIDAK disimpan — hanya judul template & nomor. */
+/** Masuk antrean. Teks TIDAK disimpan — hanya judul template, versinya & nomor. */
 export async function catatDisiapkanWa(a: {
   lamaranId: string;
   tujuan: string;
   judul: string;
   olehId: string;
+  templateId?: string | null;
 }): Promise<string> {
   // Id-nya dikembalikan: butir antrean dirujuk lewat id ini (H7b).
   const baris = await prisma.kirimanKandidat.create({
@@ -194,6 +205,7 @@ export async function catatDisiapkanWa(a: {
       tujuan: a.tujuan,
       isi: '',
       judulTemplate: a.judul,
+      templateId: a.templateId ?? null,
       status: StatusKiriman.DISIAPKAN_WA,
       olehId: a.olehId,
     },

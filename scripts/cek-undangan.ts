@@ -38,6 +38,11 @@ import {
   cakupanTemplate,
   halanganPrescreeningWa,
   CONTOH_PRESCREENING_WA,
+  bagiVersi,
+  hurufVersi,
+  sebutanVersi,
+  judulTemplatePrescreeningWa,
+  BATAS_VERSI_WA,
 } from '../src/lib/template-kiriman';
 
 /** Penolakan naskah undangan psikotes yang disunting — `null` = boleh (Tahap H3). */
@@ -497,6 +502,52 @@ console.log('\nUser lowongan di jendela jadwal interview (26 Oktober 2026)');
   sama('jadwal yang ada: centang = tamunya sendiri', ada.users.map((u) => u.dicentang), [false, true]);
   sama('tamu yang bukan user jadi "email lain"', ada.tamuLain, ['lain@contoh.test']);
   sama('huruf besar-kecil tidak membedakan', userJadwal(daftar, ['ANI@contoh.test']).users[0].dicentang, true);
+}
+
+// Versi pesan WhatsApp + rotasi (27 Oktober 2026).
+console.log('\nVersi pesan WhatsApp + rotasi (27 Oktober 2026)');
+{
+  // Kunci versi 1 = kunci lama apa adanya — template tersimpan terbaca sebagai Versi A.
+  const lama = kunciSasaran({ jenis: 'PSIKOTES', saluran: 'WHATSAPP', tahap: null, positionId: null });
+  sama('versi 1 = kunci lama', kunciSasaran({ jenis: 'PSIKOTES', saluran: 'WHATSAPP', tahap: null, positionId: null, varian: 1 }), lama);
+  sama('versi kosong = kunci lama', kunciSasaran({ jenis: 'PSIKOTES', saluran: 'WHATSAPP', tahap: null, positionId: null, varian: null }), lama);
+  sama(
+    'versi 2 berakhiran |v2',
+    kunciSasaran({ jenis: 'PRESCREENING_WA', saluran: 'WHATSAPP', tahap: null, positionId: 'p', varian: 2 }),
+    'PRESCREENING_WA|WHATSAPP||p|v2',
+  );
+  sama('huruf versi A–E', [1, 2, 3, 4, 5].map(hurufVersi), ['A', 'B', 'C', 'D', 'E']);
+  sama('batas versi 5', BATAS_VERSI_WA, 5);
+  sama('sebutan tanpa judul', sebutanVersi({ varian: 2, judul: null }), 'Versi B');
+  sama('sebutan dengan judul', sebutanVersi({ varian: 1, judul: ' Formal ' }), 'Versi A · Formal');
+  sama(
+    'judul prescreening menyebut versinya',
+    judulTemplatePrescreeningWa('Staff Gudang', false, 'Versi B · Singkat'),
+    'Prescreening WA — Staff Gudang · Versi B · Singkat',
+  );
+  sama(
+    'judul prescreening tanpa versi tidak berubah',
+    judulTemplatePrescreeningWa('Staff Gudang', true),
+    'Prescreening WA — Staff Gudang (disunting untuk pengiriman ini)',
+  );
+
+  const ids = ['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7'];
+  const v = ['A', 'B', 'C'];
+  const dari = (n: number) => () => n;
+  const bagi = bagiVersi(ids, v, dari(0.5)); // mulai dari indeks 1 (B)
+  sama('bergiliran mulai dari versi acak', ids.map((i) => bagi.get(i)), ['B', 'C', 'A', 'B', 'C', 'A', 'B']);
+  let berurutanSama = false;
+  for (const r of [0, 0.2, 0.4, 0.6, 0.8, 0.999]) {
+    const b = bagiVersi(ids, v, dari(r));
+    for (let i = 1; i < ids.length; i++) if (b.get(ids[i]) === b.get(ids[i - 1])) berurutanSama = true;
+  }
+  sama('dua pesan berurutan tidak pernah sama (versi > 1)', berurutanSama, false);
+  const hitung = new Map<string, number>();
+  for (const x of bagiVersi(ids, v, dari(0)).values()) hitung.set(x, (hitung.get(x) ?? 0) + 1);
+  sama('terbagi hampir rata (selisih paling banyak 1)', Math.max(...hitung.values()) - Math.min(...hitung.values()) <= 1, true);
+  sama('satu versi = semua kandidat versi itu', [...bagiVersi(ids, ['A'], dari(0.9)).values()].every((x) => x === 'A'), true);
+  sama('tanpa versi = kosong', bagiVersi(ids, [], dari(0.5)).size, 0);
+  sama('acak = 1 tidak melewati batas', bagiVersi(['k'], v, dari(1)).get('k'), 'A');
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

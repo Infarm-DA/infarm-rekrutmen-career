@@ -10,15 +10,19 @@ import { KELAS_ISIAN } from '../_ui/Isian';
 import { PenyuntingPesan, type PenyuntingPesanRef } from '../_ui/PenyuntingPesan';
 import { TeksBerformat } from '../_ui/TeksBerformat';
 import {
+  BATAS_VERSI_WA,
   halanganPrescreeningWa,
+  hurufVersi,
   PENANDA_KIRIMAN,
   penandaUntuk,
   periksaTemplateKiriman,
   pratinjauTemplate,
+  sebutanVersi,
   type DataKiriman,
   type SaluranKiriman,
 } from '@/lib/template-kiriman';
 import { suratUndanganInterview } from '@/lib/surat-interview';
+import SalinVersi, { type SumberSalin } from './SalinVersi';
 
 /**
  * Penyunting satu template di halaman Template pesan (Tahap H3, mockup
@@ -29,20 +33,29 @@ import { suratUndanganInterview } from '@/lib/surat-interview';
  * dan tidak lolos (keduanya template umum). Yang berbeda cuma sasaran dan
  * saluran yang tersedia — aturannya seluruhnya dari `template-kiriman.ts`.
  *
- * Empat hal yang jangan diubah tanpa membaca ini:
+ * Sisi WHATSAPP berversi sejak 27 Oktober 2026 (mockup
+ * `docs/mockup/template-wa-versi/`): deret versi A–E di atas penyunting, tiap
+ * versi punya judul opsional dan saklar "aktif dalam rotasi". Jendela kirim
+ * membagi versi aktif ke kandidat secara bergiliran mulai dari versi acak.
+ * Email tetap satu template.
+ *
+ * Lima hal yang jangan diubah tanpa membaca ini:
  *
  *  - **Pemeriksanya `periksaTemplateKiriman()` yang sama dengan server dan
- *    jendela kirim.** Yang ditolak mematikan Simpan; peringatan tidak.
+ *    jendela kirim.** Yang ditolak mematikan Simpan; peringatan tidak. Versi
+ *    yang ditolak juga tidak bisa diaktifkan (server menolaknya).
  *  - **Pratinjau memakai `pratinjauTemplate()`** — pengisi yang sama dengan
  *    pengiriman sungguhan. Nama kandidatnya CONTOH dan ditandai begitu;
  *    `{{sow}}` dan `{{pertanyaan}}` diisi data sungguhan lowongannya.
  *  - **Penyimpanan lewat aksi `TEMPLATE` route `/api/hrd/kiriman`** — jalan
- *    tulis yang sama dengan "perbarui template …" di jendela kirim.
- *  - **Prescreening tanpa template DAN tanpa soal dipasang = lowongan tanpa
+ *    tulis yang sama dengan "perbarui …" di jendela kirim; versi lewat
+ *    `templateId` (sunting) atau `baru` (tambah).
+ *  - **Prescreening tanpa versi aktif DAN tanpa soal dipasang = lowongan tanpa
  *    prescreening** (H7b: yang memasang soal tetap memakainya, tertahan di
- *    Lolos CV sampai templatenya ada). Contoh awal
- *    baru masuk ke kotak setelah "Buat template" ditekan, dan baru berlaku
- *    setelah disimpan.
+ *    Lolos CV sampai ada versi aktif). Contoh awal baru masuk ke kotak setelah
+ *    "Buat template" ditekan, dan baru berlaku setelah disimpan.
+ *  - **Versi salinan dari lowongan lain masuk NONAKTIF** — kalimat ketikannya
+ *    bisa menyebut lowongan sumbernya, jadi dibaca dulu sebelum diaktifkan.
  */
 
 export type TersimpanTampil = {
@@ -50,6 +63,14 @@ export type TersimpanTampil = {
   isi: string;
   diubahPada: string;
   diubahOleh: string | null;
+};
+
+/** Satu versi WhatsApp tersimpan. */
+export type VersiTampil = TersimpanTampil & {
+  id: string;
+  varian: number;
+  judul: string | null;
+  aktif: boolean;
 };
 
 type Jenis = 'PRESCREENING_WA' | 'PSIKOTES' | 'PENOLAKAN' | 'UNDANGAN_INTERVIEW';
@@ -73,12 +94,16 @@ const fmtWaktu = (iso: string) =>
 
 const labelBagian = 'text-label font-semibold uppercase tracking-label text-soil';
 
+/** Versi yang sedang dibuka: id tersimpan, atau draf versi baru. */
+type PilihVersi = string | 'BARU';
+
 export default function PenyuntingTemplate({
   jenis,
   positionId,
   sasaran,
   saluranTersedia,
   tersimpan,
+  versiWa,
   bawaan,
   contoh,
   tautanSow,
@@ -86,6 +111,8 @@ export default function PenyuntingTemplate({
   jumlahSoal,
   saklar,
   contohJadwal,
+  sumberSalin,
+  lowonganDitutup,
 }: {
   /**
    * Pengganti saklar/lencana saluran di pojok kanan atas (26 Oktober 2026) —
@@ -104,7 +131,10 @@ export default function PenyuntingTemplate({
   /** "Umum" atau nama lowongannya, untuk judul. */
   sasaran: string;
   saluranTersedia: SaluranKiriman[];
+  /** Template EMAIL tersimpan. Sisi WhatsApp lewat `versiWa`. */
   tersimpan: Partial<Record<SaluranKiriman, TersimpanTampil>>;
+  /** Seluruh versi WhatsApp tersimpan (aktif & nonaktif), urut A, B, C. */
+  versiWa?: VersiTampil[];
   /**
    * Teks yang tampil kalau belum ada baris tersimpan — naskah bawaan aplikasi
    * (psikotes, penolakan) atau contoh awal (prescreening; baru dipakai setelah
@@ -118,27 +148,50 @@ export default function PenyuntingTemplate({
   namaTes: string[];
   /** Hanya prescreening: jumlah soal pustaka yang terbit, untuk halangan kirim. */
   jumlahSoal?: number;
+  /** Hanya prescreening: lowongan lain yang versinya bisa disalin ke sini. */
+  sumberSalin?: SumberSalin[];
+  /** Hanya prescreening: lowongan ini ditutup — keterangan, tidak menghalangi apa pun. */
+  lowonganDitutup?: { kandidatLolosCv: number } | null;
 }) {
   const router = useRouter();
   const [saluran, setSaluran] = useState<SaluranKiriman>(saluranTersedia[0]);
-  const awal = (s: SaluranKiriman) => {
-    const t = tersimpan[s] ?? bawaan[s];
-    return { perihal: t?.perihal ?? '', isi: t?.isi ?? '' };
+  const daftarVersi = versiWa ?? [];
+  const [pilihanVersi, setVersiPilih] = useState<PilihVersi | null>(daftarVersi[0]?.id ?? null);
+  // Pilihan yang sudah tidak ada (dihapus, atau daftar baru terisi sesudah
+  // disalin) jatuh ke versi pertama.
+  const versiPilih: PilihVersi | null =
+    pilihanVersi === 'BARU' || daftarVersi.some((v) => v.id === pilihanVersi)
+      ? pilihanVersi
+      : (daftarVersi[0]?.id ?? null);
+  const pakaiVersi = saluran === 'WHATSAPP' && versiWa !== undefined;
+  const versi = pakaiVersi && versiPilih !== 'BARU' ? (daftarVersi.find((v) => v.id === versiPilih) ?? null) : null;
+  // Kunci draf: per saluran, dan per versi di sisi WhatsApp.
+  const kunciDraf = pakaiVersi ? `WHATSAPP|${versiPilih ?? 'BARU'}` : saluran;
+
+  /** Teks tersimpan yang sedang dibuka (undefined = belum pernah disimpan). */
+  const t: TersimpanTampil | undefined = pakaiVersi ? (versi ?? undefined) : tersimpan[saluran];
+  const awal = (): { perihal: string; isi: string; judul: string } => {
+    const sumber = t ?? bawaan[saluran];
+    return { perihal: sumber?.perihal ?? '', isi: sumber?.isi ?? '', judul: versi?.judul ?? '' };
   };
-  const [draf, setDraf] = useState<Partial<Record<SaluranKiriman, { perihal: string; isi: string }>>>({});
-  // Prescreening yang belum punya template mulai dari keadaan kosong — contoh
+  const [draf, setDraf] = useState<Record<string, { perihal: string; isi: string; judul: string }>>({});
+  // Prescreening yang belum punya versi mulai dari keadaan kosong — contoh
   // awal baru dimuat saat "Buat template" ditekan.
-  const [mulai, setMulai] = useState(jenis !== 'PRESCREENING_WA' || Boolean(tersimpan.WHATSAPP));
+  const [mulai, setMulai] = useState(jenis !== 'PRESCREENING_WA' || daftarVersi.length > 0);
   const [sibuk, setSibuk] = useState(false);
   const [kabar, setKabar] = useState<{ ok: boolean; teks: string } | null>(null);
   const [tanyaHapus, setTanyaHapus] = useState(false);
+  const [salinBuka, setSalinBuka] = useState(false);
   const kotak = useRef<PenyuntingPesanRef>(null);
 
-  const isian = draf[saluran] ?? awal(saluran);
+  const isian = draf[kunciDraf] ?? awal();
+  const asli = awal();
   const berubah =
-    draf[saluran] !== undefined &&
-    (isian.isi !== awal(saluran).isi || (saluran === 'EMAIL' && isian.perihal !== awal(saluran).perihal));
-  const t = tersimpan[saluran];
+    draf[kunciDraf] !== undefined &&
+    (isian.isi !== asli.isi ||
+      (saluran === 'EMAIL' && isian.perihal !== asli.perihal) ||
+      (pakaiVersi && isian.judul.trim() !== asli.judul.trim()));
+  const versiBaru = pakaiVersi && (versiPilih === 'BARU' || (versiPilih === null && daftarVersi.length === 0));
 
   const hasil = periksaTemplateKiriman(
     { jenis, saluran, perihal: saluran === 'EMAIL' ? isian.perihal : null, isi: isian.isi },
@@ -168,9 +221,32 @@ export default function PenyuntingTemplate({
       : null;
   const pratinjau = surat ? { ...pratinjauPembuka, perihal: surat.perihal, teks: surat.teks } : pratinjauPembuka;
 
-  function ubah(p: { perihal?: string; isi?: string }) {
+  const jumlahAktif = daftarVersi.filter((v) => v.aktif).length;
+  const penuh = daftarVersi.length >= BATAS_VERSI_WA;
+  // Huruf versi baru = nomor terkecil yang kosong — sama dengan server.
+  const hurufBaru = hurufVersi(
+    Array.from({ length: BATAS_VERSI_WA }, (_, i) => i + 1).find((n) => !daftarVersi.some((v) => v.varian === n)) ??
+      daftarVersi.length + 1,
+  );
+
+  function ubah(p: { perihal?: string; isi?: string; judul?: string }) {
     setKabar(null);
-    setDraf((d) => ({ ...d, [saluran]: { ...isian, ...p } }));
+    setDraf((d) => ({ ...d, [kunciDraf]: { ...isian, ...p } }));
+  }
+
+  function buangDraf(kunci = kunciDraf) {
+    setDraf((d) => {
+      const salin = { ...d };
+      delete salin[kunci];
+      return salin;
+    });
+  }
+
+  function bukaVersi(id: PilihVersi, isiAwal?: { isi: string; judul: string }) {
+    setKabar(null);
+    setTanyaHapus(false);
+    setVersiPilih(id);
+    if (isiAwal) setDraf((d) => ({ ...d, [`WHATSAPP|${id}`]: { perihal: '', ...isiAwal } }));
   }
 
   // Disisipkan di posisi kursor penyunting, sebagai chip (26 Oktober 2026).
@@ -178,58 +254,88 @@ export default function PenyuntingTemplate({
     kotak.current?.sisipkanPenanda(kunci);
   }
 
-  async function simpan() {
-    setSibuk(true);
-    setKabar(null);
+  async function panggil(body: Record<string, unknown>) {
     const res = await fetch('/api/hrd/kiriman', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'TEMPLATE',
-        jenis,
-        saluran,
-        positionId,
-        perihal: saluran === 'EMAIL' ? isian.perihal : null,
-        isi: isian.isi,
-      }),
+      body: JSON.stringify(body),
     }).catch(() => null);
-    const json = (await res?.json().catch(() => null)) as { message?: string; peringatan?: string[] } | null;
+    const json = (await res?.json().catch(() => null)) as
+      | { message?: string; peringatan?: string[]; id?: string; jumlah?: number }
+      | null;
+    return { ok: Boolean(res?.ok), json };
+  }
+
+  async function simpan() {
+    setSibuk(true);
+    setKabar(null);
+    const { ok, json } = await panggil({
+      action: 'TEMPLATE',
+      jenis,
+      saluran,
+      positionId,
+      perihal: saluran === 'EMAIL' ? isian.perihal : null,
+      isi: isian.isi,
+      ...(pakaiVersi
+        ? { judul: isian.judul.trim() || null, ...(versi ? { templateId: versi.id } : { baru: true }) }
+        : {}),
+    });
     setSibuk(false);
-    if (!res?.ok) {
+    if (!ok) {
       setKabar({ ok: false, teks: json?.message ?? 'Gagal menyimpan template.' });
       return;
     }
-    setDraf((d) => {
-      const salin = { ...d };
-      delete salin[saluran];
-      return salin;
-    });
+    buangDraf();
+    if (pakaiVersi && !versi && json?.id) setVersiPilih(json.id);
     setKabar({
       ok: true,
       teks:
         (json?.peringatan?.length ?? 0) > 0
-          ? `Template tersimpan, dengan ${json!.peringatan!.length} peringatan.`
-          : 'Template tersimpan. Pengiriman berikutnya memakai teks ini.',
+          ? `Tersimpan, dengan ${json!.peringatan!.length} peringatan.`
+          : pakaiVersi
+            ? versi
+              ? 'Versi tersimpan. Pengiriman berikutnya memakai teks ini.'
+              : 'Versi baru tersimpan dan langsung ikut rotasi.'
+            : 'Template tersimpan. Pengiriman berikutnya memakai teks ini.',
     });
     router.refresh();
   }
 
-  async function hapus() {
+  async function aturAktif(aktif: boolean) {
+    if (!versi) return;
     setSibuk(true);
     setKabar(null);
-    const res = await fetch('/api/hrd/kiriman', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'HAPUS_TEMPLATE', jenis: 'PRESCREENING_WA', positionId }),
-    }).catch(() => null);
+    const { ok, json } = await panggil({ action: 'VERSI_AKTIF', templateId: versi.id, aktif });
     setSibuk(false);
-    setTanyaHapus(false);
-    if (!res?.ok) {
-      setKabar({ ok: false, teks: 'Gagal menghapus template.' });
+    if (!ok) {
+      setKabar({ ok: false, teks: json?.message ?? 'Gagal mengubah keadaan versi.' });
       return;
     }
-    setDraf({});
-    setMulai(false);
+    setKabar({
+      ok: true,
+      teks: aktif
+        ? `${sebutanVersi(versi)} ikut dirotasi.`
+        : `${sebutanVersi(versi)} tidak ikut rotasi lagi — tetap tersimpan.`,
+    });
+    router.refresh();
+  }
+
+  async function hapusVersi() {
+    if (!versi) return;
+    setSibuk(true);
+    setKabar(null);
+    const { ok, json } = await panggil({ action: 'HAPUS_VERSI', templateId: versi.id });
+    setSibuk(false);
+    setTanyaHapus(false);
+    if (!ok) {
+      setKabar({ ok: false, teks: json?.message ?? 'Gagal menghapus versi.' });
+      return;
+    }
+    buangDraf();
+    const sisa = daftarVersi.filter((v) => v.id !== versi.id);
+    setVersiPilih(sisa[0]?.id ?? null);
+    if (sisa.length === 0 && jenis === 'PRESCREENING_WA') setMulai(false);
+    setKabar({ ok: true, teks: `${sebutanVersi(versi)} dihapus.` });
     router.refresh();
   }
 
@@ -239,6 +345,12 @@ export default function PenyuntingTemplate({
   // tetap muncul kalau penandanya diketik tangan.
   const penanda = penandaUntuk(jenis).filter((k) => !(jenis === 'PSIKOTES' && k === 'tenggat'));
   const keteranganPenanda = new Map<string, string>(PENANDA_KIRIMAN.map((p) => [p.kunci, p.keterangan]));
+  // Versi aktif terakhir prescreening — mematikan/menghapusnya berakibat ke tahap.
+  const aktifTerakhir = jenis === 'PRESCREENING_WA' && versi?.aktif && jumlahAktif === 1;
+  const akibatTanpaVersi =
+    (jumlahSoal ?? 0) > 0
+      ? 'kandidat barunya tertahan di Lolos CV sampai ada versi aktif lagi'
+      : 'kandidat barunya melewati prescreening dan langsung masuk Psikotes';
 
   return (
     <div className="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
@@ -246,21 +358,122 @@ export default function PenyuntingTemplate({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="m-0 font-judul text-judul-modal font-bold text-tinta">
             {JUDUL_JENIS[jenis]} — {sasaran}
+            {pakaiVersi && mulai && (
+              <span className="font-normal text-tinta-redup">
+                {' '}
+                · {versi ? sebutanVersi(versi) : `Versi ${hurufBaru} (baru)`}
+              </span>
+            )}
           </h2>
-          {saklar ?? (saluranTersedia.length > 1 ? (
-            <SaklarSegmen
-              label="Saluran"
-              nilai={saluran}
-              onPilih={(s) => {
-                setSaluran(s);
-                setKabar(null);
-              }}
-              pilihan={saluranTersedia.map((s) => ({ kunci: s, teks: s === 'EMAIL' ? 'Email' : 'WhatsApp' }))}
-            />
-          ) : (
-            <Lencana nada="hijau">{saluranTersedia[0] === 'EMAIL' ? 'Email' : 'WhatsApp'}</Lencana>
-          ))}
+          <span className="flex items-center gap-2">
+            {lowonganDitutup && <Lencana nada="netral">lowongan ditutup</Lencana>}
+            {saklar ??
+              (saluranTersedia.length > 1 ? (
+                <SaklarSegmen
+                  label="Saluran"
+                  nilai={saluran}
+                  onPilih={(s) => {
+                    setSaluran(s);
+                    setKabar(null);
+                    setTanyaHapus(false);
+                  }}
+                  pilihan={saluranTersedia.map((s) => ({ kunci: s, teks: s === 'EMAIL' ? 'Email' : 'WhatsApp' }))}
+                />
+              ) : (
+                <Lencana nada="hijau">{saluranTersedia[0] === 'EMAIL' ? 'Email' : 'WhatsApp'}</Lencana>
+              ))}
+          </span>
         </div>
+
+        {lowonganDitutup && (
+          <p className="mt-3 rounded-xl bg-zinc-100 px-3 py-2 text-meta text-zinc-700">
+            <strong>Lowongan ini ditutup.</strong>{' '}
+            {lowonganDitutup.kandidatLolosCv > 0
+              ? `${lowonganDitutup.kandidatLolosCv} kandidat masih di Lolos CV — versi di bawah tetap dirotasi untuk mereka dan masih bisa disunting.`
+              : 'Tidak ada kandidat di Lolos CV lagi — versinya tetap tersimpan dan bisa disalin ke lowongan baru.'}{' '}
+            Menutup lowongan tidak menonaktifkan versinya.
+          </p>
+        )}
+
+        {/* Deret versi WhatsApp (27 Oktober 2026). */}
+        {pakaiVersi && mulai && (
+          <div className="mt-4 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className={labelBagian}>
+                Versi WhatsApp {positionId ? '· lowongan ini' : '· semua lowongan'}
+              </p>
+              <span className="text-meta text-tinta-redup">
+                {daftarVersi.length} dari maks. {BATAS_VERSI_WA}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Versi WhatsApp">
+              {daftarVersi.map((v) => {
+                const dipilih = versiPilih === v.id;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={dipilih}
+                    onClick={() => bukaVersi(v.id)}
+                    className={`flex items-center gap-1.5 rounded-[10px] border px-2.5 py-1.5 text-isi ${
+                      dipilih ? 'border-brand-600 bg-brand-50' : 'border-zinc-200 bg-white hover:bg-zinc-50'
+                    } ${v.aktif ? 'text-tinta' : 'text-zinc-500'}`}
+                  >
+                    <span
+                      className={`inline-flex h-5 w-5 items-center justify-center rounded-md text-label font-bold ${
+                        v.aktif ? 'bg-brand-600 text-white' : 'bg-zinc-300 text-zinc-600'
+                      }`}
+                    >
+                      {hurufVersi(v.varian)}
+                    </span>
+                    <span className="max-w-[10rem] truncate">{v.judul?.trim() || 'tanpa judul'}</span>
+                    {!v.aktif && <span className="text-meta">· nonaktif</span>}
+                    {draf[`WHATSAPP|${v.id}`] && <span title="belum disimpan">•</span>}
+                  </button>
+                );
+              })}
+              {versiPilih === 'BARU' && (
+                <span className="flex items-center gap-1.5 rounded-[10px] border border-dashed border-brand-600 bg-brand-50 px-2.5 py-1.5 text-isi">
+                  Versi {hurufBaru} (belum disimpan)
+                </span>
+              )}
+              {versiPilih !== 'BARU' && daftarVersi.length > 0 && (
+                <button
+                  type="button"
+                  disabled={penuh || sibuk}
+                  onClick={() => bukaVersi('BARU', { isi: '', judul: '' })}
+                  className={kelasTombol('sekunder', 'kecil')}
+                  title={penuh ? `Paling banyak ${BATAS_VERSI_WA} versi` : undefined}
+                >
+                  + Tambah versi
+                </button>
+              )}
+              {jenis === 'PRESCREENING_WA' && sumberSalin && sumberSalin.length > 0 && versiPilih !== 'BARU' && (
+                <button
+                  type="button"
+                  disabled={penuh || sibuk}
+                  onClick={() => setSalinBuka(true)}
+                  className={kelasTombol('sekunder', 'kecil')}
+                >
+                  Salin dari lowongan lain…
+                </button>
+              )}
+            </div>
+            <p className="rounded-xl bg-brand-50 px-3 py-2 text-meta text-brand-800">
+              {jumlahAktif > 1
+                ? `↻ Dirotasi otomatis di antara ${jumlahAktif} versi aktif — dipilih saat kandidat masuk antrean WhatsApp, bergiliran mulai dari versi acak, jadi pesan berurutan tidak pernah sama.`
+                : jumlahAktif === 1
+                  ? 'Tidak dirotasi — hanya satu versi aktif. Tambah versi supaya pesan berurutan tidak berbunyi sama.'
+                  : daftarVersi.length > 0
+                    ? jenis === 'PRESCREENING_WA'
+                      ? `Tidak ada versi aktif — ${akibatTanpaVersi}.`
+                      : 'Tidak ada versi aktif — yang terkirim naskah bawaan aplikasi.'
+                    : 'Belum ada versi tersimpan.'}{' '}
+              Email tidak dirotasi.
+            </p>
+          </div>
+        )}
 
         {!mulai ? (
           <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-isi text-amber-900">
@@ -271,20 +484,27 @@ export default function PenyuntingTemplate({
                 : 'Selama tidak ada template (dan tidak ada soal prescreening dipasang), kandidat lowongan ini melewati tahap prescreening dan langsung masuk Psikotes.'}{' '}
               &quot;Buat template&quot; mengisi kotak dengan contoh awal; template baru berlaku setelah disimpan.
             </p>
-            <button
-              type="button"
-              onClick={() => {
-                setMulai(true);
-                ubah({ isi: bawaan.WHATSAPP?.isi ?? '' });
-              }}
-              className={kelasTombol('utama', 'sedang', 'mt-3')}
-            >
-              Buat template
-            </button>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setMulai(true);
+                  bukaVersi('BARU', { isi: bawaan.WHATSAPP?.isi ?? '', judul: '' });
+                }}
+                className={kelasTombol('utama', 'sedang')}
+              >
+                Buat template
+              </button>
+              {sumberSalin && sumberSalin.length > 0 && (
+                <button type="button" onClick={() => setSalinBuka(true)} className={kelasTombol('sekunder', 'sedang')}>
+                  Salin dari lowongan lain…
+                </button>
+              )}
+            </div>
           </div>
         ) : (
           <>
-            {!t && (
+            {!t && !versiBaru && (
               <p className="mt-3 text-meta text-tinta-redup">
                 {jenis === 'PRESCREENING_WA' ? (
                   <>Belum tersimpan — kotak berisi contoh awal.</>
@@ -302,6 +522,25 @@ export default function PenyuntingTemplate({
                   </>
                 )}
               </p>
+            )}
+            {versiBaru && daftarVersi.length === 0 && jenis !== 'PRESCREENING_WA' && (
+              <p className="mt-3 text-meta text-tinta-redup">
+                <Lencana nada="netral">bawaan aplikasi</Lencana> Belum ada versi tersimpan — yang terkirim sekarang
+                naskah bawaan di bawah. Menyimpannya membuat Versi A.
+              </p>
+            )}
+
+            {pakaiVersi && (
+              <label className="mt-4 block">
+                <span className={labelBagian}>Judul versi (opsional, hanya dibaca HRD)</span>
+                <input
+                  value={isian.judul}
+                  maxLength={60}
+                  onChange={(e) => ubah({ judul: e.target.value })}
+                  placeholder="mis. Formal, Singkat, Ramah"
+                  className={`${KELAS_ISIAN} mt-1.5 w-full max-w-sm`}
+                />
+              </label>
             )}
 
             {saluran === 'EMAIL' && (
@@ -333,6 +572,7 @@ export default function PenyuntingTemplate({
             </div>
 
             <PenyuntingPesan
+              key={kunciDraf}
               ref={kotak}
               label="Isi template"
               nilai={isian.isi}
@@ -386,11 +626,15 @@ export default function PenyuntingTemplate({
               </p>
             )}
 
-            {tanyaHapus && (
+            {tanyaHapus && versi && (
               <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-800">
-                Hapus template prescreening lowongan ini? Kalau lowongan ini memasang soal prescreening,
-                kandidat barunya <strong>tertahan di Lolos CV</strong> sampai template baru disimpan; kalau
-                tidak, mereka <strong>melewati</strong> prescreening dan langsung masuk Psikotes.
+                Hapus {sebutanVersi(versi)}? Riwayat kandidat yang pernah menerimanya tetap menyebut namanya.
+                {aktifTerakhir && (
+                  <>
+                    {' '}
+                    Ini versi aktif <strong>terakhir</strong> lowongan ini — sesudahnya {akibatTanpaVersi}.
+                  </>
+                )}
                 <div className="mt-2 flex gap-2">
                   <button type="button" onClick={() => setTanyaHapus(false)} className={kelasTombol('sekunder')}>
                     Batal
@@ -398,13 +642,37 @@ export default function PenyuntingTemplate({
                   <button
                     type="button"
                     disabled={sibuk}
-                    onClick={() => void hapus()}
+                    onClick={() => void hapusVersi()}
                     className={kelasTombol('bahaya')}
                   >
-                    Hapus template
+                    Hapus versi
                   </button>
                 </div>
               </div>
+            )}
+
+            {pakaiVersi && versi && (
+              <label className="mt-4 flex items-start gap-2 text-isi">
+                <input
+                  type="checkbox"
+                  checked={versi.aktif}
+                  disabled={sibuk || (!versi.aktif && hasil.tolak.length > 0) || berubah}
+                  onChange={(e) => void aturAktif(e.target.checked)}
+                  className="mt-1 accent-brand-600"
+                />
+                <span>
+                  <strong>Aktif dalam rotasi</strong>
+                  <span className="block text-meta text-tinta-redup">
+                    {berubah
+                      ? 'Simpan perubahan dulu sebelum mengubah keadaan aktifnya.'
+                      : !versi.aktif && hasil.tolak.length > 0
+                        ? 'Versi yang ditolak pemeriksaan tidak bisa diaktifkan.'
+                        : aktifTerakhir
+                          ? `Versi aktif terakhir — mematikannya: ${akibatTanpaVersi}.`
+                          : 'Versi nonaktif tetap tersimpan, tidak ikut dipilih saat mengirim.'}
+                  </span>
+                </span>
+              </label>
             )}
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-3">
@@ -421,22 +689,35 @@ export default function PenyuntingTemplate({
                     : 'Belum pernah disimpan'}
                 </p>
               </div>
-              <div className="flex gap-2">
-                {jenis === 'PRESCREENING_WA' && t && !tanyaHapus && (
-                  <button type="button" onClick={() => setTanyaHapus(true)} className={kelasTombol('bahayaGaris')}>
-                    Hapus template
-                  </button>
+              <div className="flex flex-wrap gap-2">
+                {pakaiVersi && versi && !tanyaHapus && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={penuh || sibuk}
+                      onClick={() =>
+                        bukaVersi('BARU', {
+                          isi: isian.isi,
+                          judul: isian.judul.trim() ? `${isian.judul.trim()} (salinan)`.slice(0, 60) : '',
+                        })
+                      }
+                      title={penuh ? `Paling banyak ${BATAS_VERSI_WA} versi` : undefined}
+                      className={kelasTombol('sekunder')}
+                    >
+                      Gandakan
+                    </button>
+                    <button type="button" onClick={() => setTanyaHapus(true)} className={kelasTombol('bahayaGaris')}>
+                      Hapus versi
+                    </button>
+                  </>
                 )}
                 <button
                   type="button"
-                  disabled={sibuk || (!berubah && !(jenis === 'PRESCREENING_WA' && !t))}
+                  disabled={sibuk || (!berubah && !versiBaru && !(jenis === 'PRESCREENING_WA' && !t))}
                   onClick={() => {
-                    setDraf((d) => {
-                      const salin = { ...d };
-                      delete salin[saluran];
-                      return salin;
-                    });
-                    if (jenis === 'PRESCREENING_WA' && !t) setMulai(false);
+                    buangDraf();
+                    if (versiPilih === 'BARU') setVersiPilih(daftarVersi[0]?.id ?? null);
+                    if (jenis === 'PRESCREENING_WA' && daftarVersi.length === 0) setMulai(false);
                   }}
                   className={kelasTombol('sekunder')}
                 >
@@ -444,11 +725,11 @@ export default function PenyuntingTemplate({
                 </button>
                 <button
                   type="button"
-                  disabled={sibuk || hasil.tolak.length > 0 || (!berubah && Boolean(t))}
+                  disabled={sibuk || hasil.tolak.length > 0 || (!berubah && Boolean(t)) || !isian.isi.trim()}
                   onClick={() => void simpan()}
                   className={kelasTombol('utama')}
                 >
-                  {sibuk ? 'Menyimpan…' : 'Simpan template'}
+                  {sibuk ? 'Menyimpan…' : pakaiVersi ? (versi ? 'Simpan versi' : 'Simpan versi baru') : 'Simpan template'}
                 </button>
               </div>
             </div>
@@ -493,6 +774,32 @@ export default function PenyuntingTemplate({
           <p className="mt-2 text-meta text-tinta-redup">Belum ada template untuk dipratinjau.</p>
         )}
       </Kartu>
+
+      {salinBuka && positionId && sumberSalin && (
+        <SalinVersi
+          keNama={sasaran}
+          kePositionId={positionId}
+          tempat={BATAS_VERSI_WA - daftarVersi.length}
+          hurufBerikutnya={(i) =>
+            hurufVersi(
+              Array.from({ length: BATAS_VERSI_WA }, (_, n) => n + 1).filter(
+                (n) => !daftarVersi.some((v) => v.varian === n),
+              )[i] ?? daftarVersi.length + i + 1,
+            )
+          }
+          sumber={sumberSalin}
+          tutup={() => setSalinBuka(false)}
+          selesai={(jumlah) => {
+            setSalinBuka(false);
+            setMulai(true);
+            setKabar({
+              ok: true,
+              teks: `${jumlah} versi disalin dalam keadaan NONAKTIF — baca dulu, lalu centang "Aktif dalam rotasi".`,
+            });
+            router.refresh();
+          }}
+        />
+      )}
     </div>
   );
 }

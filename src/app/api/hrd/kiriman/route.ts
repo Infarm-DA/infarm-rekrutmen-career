@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { JenisSurat, JenisTautan, StatusKiriman } from '@prisma/client';
+import { JenisSurat, JenisTautan, Prisma, StatusKiriman } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
@@ -20,6 +20,11 @@ import { bolehKirimPsikotes } from '@/lib/tahap';
 import { emailKandidat, nomorKandidat } from '@/lib/profil-kandidat';
 import {
   antreanTersimpan,
+  aturAktifVersi,
+  hapusVersi,
+  salinVersi,
+  versiWaAktif,
+  versiWaDipakai,
   catatKiriman,
   KirimanError,
   hapusTemplateLowongan,
@@ -104,11 +109,26 @@ const schema = z.discriminatedUnion('action', [
     positionId: z.string().min(1).max(60).nullish(),
     perihal: z.string().max(300).nullish(),
     isi: z.string().max(9000),
+    /** WhatsApp berversi: sunting versi ini / tambah versi baru. Lihat `simpanTemplate()`. */
+    templateId: z.string().min(1).max(60).nullish(),
+    baru: z.boolean().optional(),
+    /** Judul versi; tidak disebut = tidak disentuh. */
+    judul: z.string().max(60).nullish(),
   }),
   z.object({
     action: z.literal('HAPUS_TEMPLATE'),
     jenis: z.literal('PRESCREENING_WA'),
     positionId: z.string().min(1).max(60),
+  }),
+  /** Versi WhatsApp (27 Oktober 2026): nyalakan/matikan dalam rotasi. */
+  z.object({ action: z.literal('VERSI_AKTIF'), templateId: z.string().min(1).max(60), aktif: z.boolean() }),
+  z.object({ action: z.literal('HAPUS_VERSI'), templateId: z.string().min(1).max(60) }),
+  /** Prescreening WA: salin versi lowongan lain ke lowongan ini — masuk NONAKTIF. */
+  z.object({
+    action: z.literal('SALIN_VERSI'),
+    dariPositionId: z.string().min(1).max(60),
+    kePositionId: z.string().min(1).max(60),
+    ids: z.array(z.string().min(1).max(60)).min(1).max(10),
   }),
   z.object({
     action: z.literal('KIRIM'),
@@ -121,6 +141,8 @@ const schema = z.discriminatedUnion('action', [
     isi: z.string().max(9000),
     /** Lihat `SIAPKAN.ulang`. */
     ulang: z.boolean().optional(),
+    /** Versi WhatsApp yang dipakai kandidat ini (rotasi atau pilihan HRD) — dicatat. */
+    templateId: z.string().min(1).max(60).nullish(),
   }),
   /**
    * Sejak H7b (21 Oktober 2026) DIBUKA_WA merujuk BUTIR antrean lewat id-nya —
@@ -178,14 +200,17 @@ export async function POST(req: Request) {
           perihal: body.perihal ?? null,
           isi: body.isi,
           olehId: user.id,
+          templateId: body.templateId ?? null,
+          baru: body.baru === true,
+          ...(body.judul !== undefined ? { judul: body.judul } : {}),
         };
         // Riwayat tahap (M2a): template prescreening WA per lowongan menentukan
         // apakah lowongan memakai prescreening — kandidat tanpa jejak bisa pindah
         // tab. Template umum tidak memindahkan siapa pun.
-        const { peringatan } = isiTemplate.positionId
+        const { peringatan, id } = isiTemplate.positionId
           ? await denganRiwayatLowongan([isiTemplate.positionId], user.id, (tx) => simpanTemplate(isiTemplate, tx))
           : await simpanTemplate(isiTemplate);
-        return NextResponse.json({ ok: true, peringatan });
+        return NextResponse.json({ ok: true, peringatan, id });
       }
 
       case 'HAPUS_TEMPLATE':
@@ -193,6 +218,30 @@ export async function POST(req: Request) {
           hapusTemplateLowongan({ jenis: body.jenis, saluran: 'WHATSAPP', positionId: body.positionId }, tx),
         );
         return NextResponse.json({ ok: true });
+
+      case 'VERSI_AKTIF':
+      case 'HAPUS_VERSI': {
+        // Versi prescreening WA milik lowongan: versi aktif terakhir yang mati
+        // atau terhapus bisa membuat lowongan berhenti memakai prescreening —
+        // dicatat lewat riwayat tahap, sama dengan HAPUS_TEMPLATE.
+        const v = await prisma.templateKiriman.findUnique({
+          where: { id: body.templateId },
+          select: { positionId: true },
+        });
+        if (!v) throw new KirimanError('Versi template ini tidak ditemukan — muat ulang halaman.');
+        const jalankan = (tx?: Prisma.TransactionClient) =>
+          body.action === 'VERSI_AKTIF'
+            ? aturAktifVersi(body.templateId, body.aktif, user.id, tx)
+            : hapusVersi(body.templateId, tx).then(() => ({ peringatan: [] as string[] }));
+        const { peringatan } = v.positionId
+          ? await denganRiwayatLowongan([v.positionId], user.id, (tx) => jalankan(tx))
+          : await jalankan();
+        return NextResponse.json({ ok: true, peringatan });
+      }
+
+      case 'SALIN_VERSI':
+        // Salinan masuk nonaktif, jadi tidak ada kandidat yang berpindah tab.
+        return NextResponse.json({ ok: true, ...(await salinVersi({ ...body, olehId: user.id })) });
 
       case 'DIBUKA_WA': {
         // Diperiksa ulang lebih dulu (kandidat bisa ditolak, atau butirnya dibuka
@@ -246,7 +295,8 @@ export async function POST(req: Request) {
           // yang berlaku sekarang.
           const h = await halanganKirimWa(t.prescreeningWa.lamaranId);
           if (h) throw new PrescreeningWaError(h);
-          const pesan = await pesanWaUntuk(t.prescreeningWa.lamaranId);
+          // Versi yang tercatat di butirnya — bukan rotasi baru.
+          const pesan = await pesanWaUntuk(t.prescreeningWa.lamaranId, null, t.prescreeningWa.templateId);
           return NextResponse.json({ ok: true, e164: pesan.e164, tampil: pesan.tampil, teks: pesan.teks, judul: pesan.judul });
         }
         return NextResponse.json({ ok: true, ...t });
@@ -403,6 +453,17 @@ async function siapkan(
       isiTautan,
       paketTes,
       prescreeningWa,
+      /**
+       * Versi WhatsApp aktif (27 Oktober 2026) — jendela kirim membaginya ke
+       * kandidat lewat `bagiVersi()`. Kosong = tanpa versi tersimpan; jendela
+       * memakai `template.WHATSAPP` (naskah bawaan / contoh awal) apa adanya.
+       */
+      versiWa: (await versiWaAktif({ jenis, positionId: pid })).map((v) => ({
+        id: v.id,
+        varian: v.varian,
+        sebutan: v.sebutan,
+        isi: v.isi,
+      })),
       template: {
         EMAIL: await templateUntuk({ jenis, saluran: 'EMAIL', tahap, positionId: pid, adaSow }),
         WHATSAPP: await templateUntuk({ jenis, saluran: 'WHATSAPP', tahap, positionId: pid, adaSow }),
@@ -452,6 +513,7 @@ async function kirimSatu(
     perihal?: string | null;
     isi: string;
     ulang?: boolean;
+    templateId?: string | null;
   },
   olehId: string,
 ) {
@@ -473,6 +535,20 @@ async function kirimSatu(
   const nomor = bacaNomor(l.phone);
   if (b.saluran === 'WHATSAPP' && !nomor.ok) throw new KirimanError(nomor.alasan);
 
+  // Versi WhatsApp yang dipakai kandidat ini (27 Oktober 2026) — dicatat di
+  // butir antreannya, supaya riwayat menyebut bunyi mana yang dikirim dan
+  // "Buka lagi" memakai versi yang sama.
+  const versi =
+    b.saluran === 'WHATSAPP' && b.templateId
+      ? await versiWaDipakai({ jenis: b.jenis, positionId: l.positionId }, b.templateId)
+      : null;
+  const catatVersi = versi
+    ? {
+        templateId: versi.id,
+        judulTemplate: `${versi.sebutan}${b.isi.trim() !== versi.isi.trim() ? ' (disunting untuk pengiriman ini)' : ''}`,
+      }
+    : {};
+
   // ---- PRESCREENING lewat WHATSAPP (20 Oktober 2026, siang) ----
   // Tidak ada yang diterbitkan dan tidak ada teks yang disimpan: hanya masuk
   // antrean (judul template + nomor). "Dibuka" dicatat saat tombolnya ditekan.
@@ -480,8 +556,14 @@ async function kirimSatu(
     if (b.saluran !== 'WHATSAPP') throw new KirimanError('Prescreening lewat WhatsApp hanya lewat WhatsApp.');
     const h = await halanganKirimWa(l.id);
     if (h) throw new KirimanError(h);
-    const pesan = await pesanWaUntuk(l.id, b.isi);
-    const kirimanId = await catatDisiapkanWa({ lamaranId: l.id, tujuan: pesan.e164, judul: pesan.judul, olehId });
+    const pesan = await pesanWaUntuk(l.id, b.isi, b.templateId);
+    const kirimanId = await catatDisiapkanWa({
+      lamaranId: l.id,
+      tujuan: pesan.e164,
+      judul: pesan.judul,
+      olehId,
+      templateId: pesan.templateId,
+    });
     // `teksLokal` hanya untuk jenis ini: teksnya (tanpa tautan) tidak pernah
     // disimpan, jadi suntingan sekali pakai cuma bisa tinggal di layar. Butirnya
     // tetap diperiksa ulang lewat TAUTAN_WA sebelum WhatsApp dibuka.
@@ -549,6 +631,7 @@ async function kirimSatu(
       perihal: null,
       isi: terisi.teks,
       status: StatusKiriman.DISIAPKAN_WA,
+      ...catatVersi,
       olehId,
       screeningId: hasil.id,
       sidikLink: await sidikSaatIni({ screeningId: hasil.id }),
@@ -612,6 +695,7 @@ async function kirimSatu(
       perihal: null,
       isi: terisi.teks,
       status: StatusKiriman.DISIAPKAN_WA,
+      ...catatVersi,
       olehId,
       testSessionId: sesi.id,
       sidikLink: await sidikSaatIni({ testSessionId: sesi.id }),
@@ -650,6 +734,7 @@ async function kirimSatu(
     perihal: null,
     isi: terisi.teks,
     status: StatusKiriman.DISIAPKAN_WA,
+    ...catatVersi,
     olehId,
     testSessionId: hasil.sessionId,
     sidikLink: await sidikSaatIni({ testSessionId: hasil.sessionId }),

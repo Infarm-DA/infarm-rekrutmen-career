@@ -276,6 +276,29 @@ export async function hitungBerjalanPerLowongan(
   return hasil;
 }
 
+/**
+ * Kandidat yang SEKARANG di tab Lolos CV, per lowongan (27 Oktober 2026) —
+ * Template pesan → Prescreening menampilkan lowongan DITUTUP yang masih punya
+ * kandidat di sana, karena pesan prescreeningnya masih terkirim. Aturan tab
+ * yang sama dengan Progress rekrutmen (`tahapLamaran()`); lamaran Lolos CV
+ * pasti sudah masuk corong (statusnya bukan NEW/IGNORED).
+ */
+export async function hitungLolosCvPerLowongan(
+  positionIds: string[],
+  paketPer: ReadonlyMap<string, PaketTahap>,
+  sekarang = new Date(),
+): Promise<Map<string, number>> {
+  const hasil = new Map<string, number>(positionIds.map((id) => [id, 0]));
+  if (positionIds.length === 0) return hasil;
+  for (const a of await bacaCorongRingkas({ positionId: { in: positionIds } })) {
+    if (!a.positionId) continue;
+    if (tahapLamaran(untukTab(a, paketPer), sekarang) === 'LOLOS_CV') {
+      hasil.set(a.positionId, (hasil.get(a.positionId) ?? 0) + 1);
+    }
+  }
+  return hasil;
+}
+
 /** Angka per tab, seluruh tab ada — tab yang kosong berisi 0, bukan hilang. */
 export type HitunganTab = Record<TabLamaran, number>;
 

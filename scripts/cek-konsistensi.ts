@@ -320,7 +320,7 @@ async function main() {
   // -------------------------------------------------------------------------
   await bagian('4. Lowongan bermode WhatsApp tanpa template prescreening', async () => {
     const wa = await prisma.position.findMany({
-      where: { modePrescreening: 'WHATSAPP', templateKiriman: { none: { jenis: 'PRESCREENING_WA' } } },
+      where: { modePrescreening: 'WHATSAPP', templateKiriman: { none: { jenis: 'PRESCREENING_WA', aktif: true } } },
       select: {
         id: true,
         name: true,

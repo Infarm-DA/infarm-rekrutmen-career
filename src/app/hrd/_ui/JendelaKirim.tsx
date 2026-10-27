@@ -18,6 +18,7 @@ import { useTahanKeluar } from './useTahanKeluar';
 import { hapusCatatanKirim, tandaiCatatanKirim, tulisCatatanKirim } from './catatan-kirim';
 import { tautanWa } from '@/lib/whatsapp';
 import {
+  bagiVersi,
   barisTerkunci,
   BATAS_EMAIL_SEKALI,
   cakupanTemplate,
@@ -77,12 +78,32 @@ export type KandidatKirim = {
 
 export type TemplateKirim = { perihal: string | null; isi: string; sumber: 'LOWONGAN' | 'UMUM' | 'BAWAAN' };
 
+/** Satu versi WhatsApp tersimpan. */
+export type VersiKirim = { id: string; varian: number; sebutan: string; isi: string };
+
+/**
+ * Versi yang bisa dipakai satu lowongan lewat WhatsApp. Tanpa versi tersimpan
+ * = satu "versi" semu ber-id null berisi `template.WHATSAPP` (naskah bawaan
+ * atau contoh awal) — supaya seluruh jalur di bawah cukup memikirkan satu
+ * bentuk.
+ */
+export function versiLowongan(l: LowonganKirim): { id: string | null; sebutan: string | null; isi: string }[] {
+  if (l.versiWa.length > 0) return l.versiWa;
+  return [{ id: null, sebutan: null, isi: l.template.WHATSAPP.isi }];
+}
+
 export type LowonganKirim = {
   positionId: string | null;
   nama: string;
   isiTautan: { sow: string | null; prescreening: string[]; dilewati: string[] } | null;
   paketTes: { kode: string; nama: string; samaran: string; aktif: boolean }[] | null;
   template: Record<SaluranKiriman, TemplateKirim>;
+  /**
+   * Versi WhatsApp aktif (27 Oktober 2026), urut A, B, C — dibagi ke kandidat
+   * lewat `bagiVersi()`. Kosong = tanpa versi tersimpan; yang dipakai
+   * `template.WHATSAPP` apa adanya.
+   */
+  versiWa: VersiKirim[];
   /**
    * Prescreening lewat WhatsApp saja (20 Oktober 2026, siang): isi
    * `{{pertanyaan}}` untuk lowongan ini — soal pustaka yang berlaku, sudah
@@ -286,14 +307,66 @@ export default function JendelaKirim({
    * lowongan — kalau per lowongan, "perbarui template umum" tidak tahu
    * suntingan mana yang disimpan.
    */
-  const kunciPesan = (l: LowonganKirim) =>
-    `${cakupanTemplate(jenis) === 'UMUM' ? '__umum__' : kunciLow(l.positionId)}|${saluran}`;
+  const umumSaja = cakupanTemplate(jenis) === 'UMUM';
+  const kunciPesan = (l: LowonganKirim, versiId: string | null = null) =>
+    `${umumSaja ? '__umum__' : kunciLow(l.positionId)}|${saluran}${saluran === 'WHATSAPP' ? `|${versiId ?? '-'}` : ''}`;
 
-  /** Pesan yang berlaku untuk satu lowongan × saluran — suntingan atau template. */
-  function pesanUntuk(l: LowonganKirim) {
-    const sunting = pesan[kunciPesan(l)];
-    const t = l.template[saluran];
-    return sunting ?? { perihal: t.perihal ?? '', isi: t.isi, disunting: false };
+  /**
+   * Versi WhatsApp per kandidat (27 Oktober 2026) — dibagi SEKALI saat data
+   * termuat, acak berimbang (`bagiVersi()`): template umum dirotasi melintasi
+   * seluruh antrean, prescreening per lowongan. HRD boleh menggantinya per
+   * kandidat di daftar Penerima.
+   */
+  const [versiKandidat, setVersiKandidat] = useState<Record<string, string | null>>({});
+  /** Versi yang sedang ditinjau/disunting per lowongan di bagian Pesan. */
+  const [versiTampil, setVersiTampil] = useState<Record<string, string | null>>({});
+  useEffect(() => {
+    if (!data) return;
+    const siapIni = data.kandidat.filter((k) => !k.halangan);
+    const hasil: Record<string, string | null> = {};
+    const kelompok = umumSaja
+      ? [{ l: data.lowongan[0], ids: siapIni.map((k) => k.id) }]
+      : data.lowongan.map((l) => ({
+          l,
+          ids: siapIni.filter((k) => kunciLow(k.positionId) === kunciLow(l.positionId)).map((k) => k.id),
+        }));
+    for (const { l, ids } of kelompok) {
+      if (!l) continue;
+      const bagian = bagiVersi(ids, versiLowongan(l).map((v) => v.id));
+      for (const id of ids) hasil[id] = bagian.get(id) ?? null;
+    }
+    setVersiKandidat(hasil);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+
+  const kunciTampil = (l: LowonganKirim) => (umumSaja ? '__umum__' : kunciLow(l.positionId));
+
+  function versiDari(l: LowonganKirim, versiId: string | null | undefined) {
+    const daftar = versiLowongan(umumSaja && data ? (data.lowongan[0] ?? l) : l);
+    return daftar.find((v) => v.id === versiId) ?? daftar[0];
+  }
+
+  /**
+   * Pesan yang berlaku untuk satu lowongan × saluran (× versi, WhatsApp) —
+   * suntingan atau template. Tanpa `versiId` = versi yang sedang ditinjau.
+   */
+  function pesanUntuk(l: LowonganKirim, versiId?: string | null) {
+    if (saluran === 'EMAIL') {
+      const sunting = pesan[kunciPesan(l)];
+      const t = l.template.EMAIL;
+      return sunting ?? { perihal: t.perihal ?? '', isi: t.isi, disunting: false };
+    }
+    const v = versiDari(l, versiId === undefined ? versiTampil[kunciTampil(l)] : versiId);
+    return pesan[kunciPesan(l, v.id)] ?? { perihal: '', isi: v.isi, disunting: false };
+  }
+
+  /** Pasangan lowongan × versi yang benar-benar dipakai kandidat — yang diperiksa. */
+  function versiDipakai(l: LowonganKirim): (string | null)[] {
+    if (saluran === 'EMAIL') return [null];
+    const ids = siap
+      .filter((k) => kunciLow(k.positionId) === kunciLow(l.positionId))
+      .map((k) => versiDari(l, versiKandidat[k.id]).id);
+    return [...new Set(ids)];
   }
 
   const lowonganDipakai = useMemo(
@@ -306,8 +379,8 @@ export default function JendelaKirim({
   );
 
   /** Pemeriksa yang sama dengan server — tolak menahan, peringatan tidak. */
-  function periksa(l: LowonganKirim) {
-    const p = pesanUntuk(l);
+  function periksa(l: LowonganKirim, versiId?: string | null) {
+    const p = pesanUntuk(l, versiId);
     return periksaTemplateKiriman(
       { jenis, saluran, perihal: saluran === 'EMAIL' ? p.perihal : null, isi: p.isi },
       {
@@ -318,49 +391,70 @@ export default function JendelaKirim({
     );
   }
 
-  // Peringatan per lowongan, beserta NAMA kandidatnya — yang membaca perlu
-  // tahu siapa yang menerima pesan itu, bukan cuma berapa. Tidak menahan.
+  /** "Lowongan X · Versi B" — dipakai pesan masalah & peringatan. */
+  const sebutLowVersi = (l: LowonganKirim, versiId: string | null) => {
+    const s = saluran === 'WHATSAPP' && versiLowongan(l).length > 1 ? versiDari(l, versiId).sebutan : null;
+    return s ? `${l.nama} · ${s}` : l.nama;
+  };
+
+  // Peringatan per lowongan × versi, beserta NAMA kandidatnya — yang membaca
+  // perlu tahu siapa yang menerima pesan itu, bukan cuma berapa. Tidak menahan.
   const peringatanPesan = lowonganDipakai.flatMap((l) =>
-    periksa(l).peringatan.map((m) => ({
-      lowongan: l.nama,
-      pesan: m,
-      nama: siap.filter((k) => kunciLow(k.positionId) === kunciLow(l.positionId)).map((k) => k.nama),
-    })),
+    versiDipakai(l).flatMap((vid) =>
+      periksa(l, vid).peringatan.map((m) => ({
+        lowongan: sebutLowVersi(l, vid),
+        pesan: m,
+        nama: siap
+          .filter(
+            (k) =>
+              kunciLow(k.positionId) === kunciLow(l.positionId) &&
+              (saluran === 'EMAIL' || versiDari(l, versiKandidat[k.id]).id === vid),
+          )
+          .map((k) => k.nama),
+      })),
+    ),
   );
 
-  const masalahPesan = lowonganDipakai.flatMap((l) => {
-    const p = pesanUntuk(l);
-    const masalah = periksa(l).tolak;
-    if (lewatWa) {
-      // Lowongan tanpa template sendiri hanya bisa dikirimi dengan suntingan
-      // sekali pakai — contoh awal bukan template, dan aturan yang sama dipakai
-      // server (`halanganPrescreeningWa()`).
-      const isi = p.disunting || l.template.WHATSAPP.sumber === 'LOWONGAN' ? p.isi : null;
-      const h = halanganPrescreeningWa({ isi, jumlahSoal: l.prescreeningWa?.jumlahSoal ?? 0 });
-      if (h) masalah.push(h);
-    }
-    return masalah.map((m) => `${l.nama}: ${m}`);
-  });
+  const masalahPesan = lowonganDipakai.flatMap((l) =>
+    versiDipakai(l).flatMap((vid) => {
+      const p = pesanUntuk(l, vid);
+      const masalah = periksa(l, vid).tolak;
+      if (lewatWa) {
+        // Lowongan tanpa template sendiri hanya bisa dikirimi dengan suntingan
+        // sekali pakai — contoh awal bukan template, dan aturan yang sama dipakai
+        // server (`halanganPrescreeningWa()`).
+        const isi = p.disunting || vid !== null ? p.isi : null;
+        const h = halanganPrescreeningWa({ isi, jumlahSoal: l.prescreeningWa?.jumlahSoal ?? 0 });
+        if (h) masalah.push(h);
+      }
+      return masalah.map((m) => `${sebutLowVersi(l, vid)}: ${m}`);
+    }),
+  );
 
   async function simpanTemplateKalauDiminta(): Promise<boolean> {
     if (!simpanDefault) return true;
     const umum = cakupanTemplate(jenis) === 'UMUM';
-    // Template umum: satu suntingan, disimpan sekali.
+    // Template umum: satu suntingan per versi, disimpan sekali.
     const sasaran = umum ? lowonganDipakai.slice(0, 1) : lowonganDipakai;
     for (const l of sasaran) {
-      const p = pesanUntuk(l);
-      if (!p.disunting || (!umum && !l.positionId)) continue;
-      const { ok, json } = await panggil({
-        action: 'TEMPLATE',
-        jenis,
-        saluran,
-        positionId: umum ? null : l.positionId,
-        perihal: saluran === 'EMAIL' ? p.perihal : null,
-        isi: p.isi,
-      });
-      if (!ok) {
-        setError(`Template ${umum ? 'umum' : l.nama} tidak tersimpan: ${String(json.message ?? 'gagal')}`);
-        return false;
+      // WhatsApp: setiap versi yang disunting disimpan ke VERSI ITU SENDIRI.
+      const versi = saluran === 'WHATSAPP' ? versiLowongan(l).map((v) => v.id) : [null];
+      for (const vid of versi) {
+        const p = pesanUntuk(l, vid);
+        if (!p.disunting || (!umum && !l.positionId)) continue;
+        const { ok, json } = await panggil({
+          action: 'TEMPLATE',
+          jenis,
+          saluran,
+          positionId: umum ? null : l.positionId,
+          perihal: saluran === 'EMAIL' ? p.perihal : null,
+          isi: p.isi,
+          ...(vid ? { templateId: vid } : {}),
+        });
+        if (!ok) {
+          setError(`Template ${umum ? 'umum' : l.nama} tidak tersimpan: ${String(json.message ?? 'gagal')}`);
+          return false;
+        }
       }
     }
     return true;
@@ -483,7 +577,9 @@ export default function JendelaKirim({
       }
       const l = lowonganOf(k);
       if (!l) continue;
-      const p = pesanUntuk(l);
+      // Versi kandidat ini (rotasi atau pilihan HRD) — dicatat di butirnya.
+      const versiId = versiDari(l, versiKandidat[k.id]).id;
+      const p = pesanUntuk(l, versiId);
       const { ok, json } = await panggil({
         action: 'KIRIM',
         jenis,
@@ -493,6 +589,7 @@ export default function JendelaKirim({
         perihal: null,
         isi: p.isi,
         ulang,
+        ...(versiId ? { templateId: versiId } : {}),
       });
       // Tautannya TIDAK kembali ke sini (H7b): butirnya dirujuk lewat
       // `kirimanId`, dan teks bertautannya disusun saat "Siapkan pesan" — tepat
@@ -622,9 +719,40 @@ export default function JendelaKirim({
                       {k.posisi ?? 'belum dipetakan'}
                     </span>
                     {k.halangan && <Lencana nada="amber">dilewati — {k.halangan}</Lencana>}
+                    {/* Versi WhatsApp (27 Oktober 2026): dipilih rotasi, boleh
+                        diganti untuk orang ini saja. */}
+                    {!k.halangan && saluran === 'WHATSAPP' && (() => {
+                      const l = lowonganOf(k);
+                      const daftar = l ? versiLowongan(umumSaja ? (data.lowongan[0] ?? l) : l) : [];
+                      if (!l || daftar.length < 2) return null;
+                      return (
+                        <label className="ml-auto flex items-center gap-1.5 text-meta text-tinta-redup">
+                          Versi
+                          <select
+                            value={versiDari(l, versiKandidat[k.id]).id ?? ''}
+                            onChange={(e) => setVersiKandidat((s) => ({ ...s, [k.id]: e.target.value || null }))}
+                            disabled={sibuk !== null}
+                            className={`${KELAS_ISIAN} py-1 text-meta`}
+                            aria-label={`Versi pesan untuk ${k.nama}`}
+                          >
+                            {daftar.map((v) => (
+                              <option key={v.id ?? '-'} value={v.id ?? ''}>
+                                {v.sebutan}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      );
+                    })()}
                   </li>
                 ))}
               </ul>
+              {saluran === 'WHATSAPP' && lowonganDipakai.some((l) => versiLowongan(l).length > 1) && (
+                <p className="mt-1.5 text-meta text-tinta-redup">
+                  Versi pesan dibagi otomatis secara bergiliran mulai dari versi acak — pesan berurutan
+                  tidak pernah berbunyi sama. Ganti per kandidat kalau perlu.
+                </p>
+              )}
               {terhalang.length > 0 && (
                 <p className="mt-1.5 text-meta text-tinta-redup">
                   {terhalang.length} kandidat dilewati dan tidak dikirimi apa pun.
@@ -776,10 +904,40 @@ export default function JendelaKirim({
               saluran={saluran}
               lowongan={lowonganDipakai}
               jumlahPer={(pid) => siap.filter((k) => kunciLow(k.positionId) === kunciLow(pid)).length}
-              ambil={pesanUntuk}
-              ubah={(l, p) => setPesan((s) => ({ ...s, [kunciPesan(l)]: { ...p, disunting: true } }))}
+              ambil={(l) => pesanUntuk(l)}
+              ubah={(l, p) =>
+                setPesan((s) => ({
+                  ...s,
+                  [kunciPesan(l, saluran === 'WHATSAPP' ? versiDari(l, versiTampil[kunciTampil(l)]).id : null)]: {
+                    ...p,
+                    disunting: true,
+                  },
+                }))
+              }
+              pemilihVersi={
+                saluran === 'WHATSAPP'
+                  ? (l) => {
+                      const daftar = versiLowongan(umumSaja && data ? (data.lowongan[0] ?? l) : l);
+                      if (daftar.length < 2) return null;
+                      const kini = versiDari(l, versiTampil[kunciTampil(l)]).id;
+                      return (
+                        <SaklarSegmen
+                          label="Versi yang ditinjau"
+                          nilai={kini ?? ''}
+                          onPilih={(id) => setVersiTampil((s) => ({ ...s, [kunciTampil(l)]: id || null }))}
+                          pilihan={daftar.map((v) => ({
+                            kunci: v.id ?? '',
+                            teks: `${v.sebutan ?? 'Bawaan'}${pesan[kunciPesan(l, v.id)] ? ' •' : ''}`,
+                            ...(pesan[kunciPesan(l, v.id)] ? { title: 'disunting untuk pengiriman ini' } : {}),
+                          }))}
+                        />
+                      );
+                    }
+                  : undefined
+              }
               simpanDefault={simpanDefault}
               setSimpanDefault={setSimpanDefault}
+              adaSuntingan={Object.values(pesan).some((p) => p.disunting)}
               kandidatPertama={(l) => siap.find((k) => kunciLow(k.positionId) === kunciLow(l.positionId)) ?? null}
             />
 
@@ -845,6 +1003,8 @@ export function PesanPerLowongan({
   simpanDefault,
   setSimpanDefault,
   kandidatPertama,
+  pemilihVersi,
+  adaSuntingan: adaSuntinganLuar,
 }: {
   jenis: JenisKiriman;
   saluran: SaluranKiriman;
@@ -859,13 +1019,21 @@ export function PesanPerLowongan({
    * WhatsApp diisi untuknya (Tahap H3), bukan menampilkan penanda sebagai pil.
    */
   kandidatPertama?: (l: LowonganKirim) => { nama: string } | null;
+  /**
+   * Pemilih versi WhatsApp yang sedang ditinjau (27 Oktober 2026) — `ambil`
+   * dan `ubah` pemanggil sudah mengikuti versi itu. Null = satu versi saja.
+   */
+  pemilihVersi?: (l: LowonganKirim) => import('react').ReactNode;
+  /** Ada suntingan di versi mana pun — `ambil` hanya melihat versi yang ditinjau. */
+  adaSuntingan?: boolean;
 }) {
   const [aktif, setAktif] = useState(0);
   const [sunting, setSunting] = useState(false);
   const l = lowongan[Math.min(aktif, Math.max(0, lowongan.length - 1))];
   if (!l) return null;
   const p = ambil(l);
-  const adaSuntingan = lowongan.some((x) => ambil(x).disunting);
+  const adaSuntingan = adaSuntinganLuar ?? lowongan.some((x) => ambil(x).disunting);
+  const pemilih = pemilihVersi?.(l) ?? null;
   const umum = cakupanTemplate(jenis) === 'UMUM';
   const sumber =
     l.template[saluran].sumber === 'LOWONGAN'
@@ -915,6 +1083,13 @@ export function PesanPerLowongan({
               {x.nama} · {jumlahPer(x.positionId)}
             </button>
           ))}
+        </div>
+      )}
+
+      {pemilih && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <span className="text-meta text-tinta-redup">Versi yang ditinjau</span>
+          {pemilih}
         </div>
       )}
 
@@ -1036,11 +1211,19 @@ export function PesanPerLowongan({
           <label className="flex items-start gap-2">
             <input type="radio" checked={simpanDefault} onChange={() => setSimpanDefault(true)} className="mt-1" />
             <span>
-              <strong>{umum ? 'Perbarui template umum' : 'Perbarui template default lowongan ini'}</strong>
+              <strong>
+                {pemilih
+                  ? 'Perbarui versi yang disunting'
+                  : umum
+                    ? 'Perbarui template umum'
+                    : 'Perbarui template default lowongan ini'}
+              </strong>
               <span className="block text-meta text-tinta-redup">
-                {umum
-                  ? 'Pengiriman berikutnya untuk SEMUA lowongan memakai teks ini — sama dengan menyimpannya di halaman Template pesan.'
-                  : 'Pengiriman berikutnya untuk lowongan yang disunting memakai teks ini.'}
+                {pemilih
+                  ? 'Setiap versi yang disunting (bertanda •) disimpan ke versinya sendiri — sama dengan menyuntingnya di halaman Template pesan.'
+                  : umum
+                    ? 'Pengiriman berikutnya untuk SEMUA lowongan memakai teks ini — sama dengan menyimpannya di halaman Template pesan.'
+                    : 'Pengiriman berikutnya untuk lowongan yang disunting memakai teks ini.'}
               </span>
             </span>
           </label>

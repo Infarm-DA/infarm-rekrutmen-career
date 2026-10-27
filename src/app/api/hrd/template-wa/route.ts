@@ -4,6 +4,7 @@ import { getApiHrdUser } from '@/lib/guards';
 import { JENIS_TEMPLATE_WA } from '@/lib/template-wa';
 import {
   TemplateWaError,
+  aturAktifTemplateWa,
   buatTemplateWa,
   daftarTemplateWa,
   jadikanBawaanTemplateWa,
@@ -43,10 +44,29 @@ const bawaanSchema = z.object({
   id: z.string().min(1).max(60).nullable(),
 });
 
+/** Ikut rotasi atau tidak (27 Oktober 2026) — menggantikan default. */
+const aktifSchema = z.object({
+  action: z.literal('AKTIF'),
+  id: z.string().min(1).max(60),
+  aktif: z.boolean(),
+});
+
 export async function POST(req: Request) {
   const user = await getApiHrdUser();
   if (!user) return NextResponse.json({ message: 'Tidak diizinkan.' }, { status: 401 });
   const body = await req.json().catch(() => null);
+  const aktif = aktifSchema.safeParse(body);
+  if (aktif.success) {
+    try {
+      await aturAktifTemplateWa(aktif.data.id, aktif.data.aktif, user.id);
+      return NextResponse.json({ ok: true });
+    } catch (error) {
+      if (error instanceof TemplateWaError) {
+        return NextResponse.json({ message: error.message }, { status: 404 });
+      }
+      throw error;
+    }
+  }
   const bawaan = bawaanSchema.safeParse(body);
   if (bawaan.success) {
     try {

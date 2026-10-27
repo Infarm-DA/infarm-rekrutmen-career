@@ -124,7 +124,8 @@ export type LangkahTemplate =
 /**
  * Template per lowongan asal. Tujuan belum punya template jenis × saluran itu
  * → template asal dipindah. Sudah punya → template TUJUAN yang dipakai, asal
- * dibuang (keputusan HRD 22 Oktober 2026) — dan pratinjau menyebutnya sebelum
+ * dibuang (keputusan HRD 22 Oktober 2026) — SEMUA versinya, karena aturannya per
+ * baris (versi WhatsApp, 27 Oktober 2026) — dan pratinjau menyebutnya sebelum
  * tombolnya ditekan.
  */
 export function rencanaTemplate(asal: TemplateGabung[], tujuan: TemplateGabung[]): LangkahTemplate[] {

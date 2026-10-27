@@ -29,9 +29,9 @@ import { Lencana } from '../_ui/Lencana';
  * sama dengan tiga jenis kiriman lain, termasuk penolakan nama asli tes.
  * Tabelnya tetap `wa_templates` (penyatuan ditunda).
  *
- * Yang ditambahkan H3: **satu variasi boleh ditandai default** (keputusan HRD
- * 24 Oktober 2026), lalu terpilih lebih dulu di panel kirim WA; dan catatan
- * siapa/kapan terakhir mengubah.
+ * Yang ditambahkan H3: catatan siapa/kapan terakhir mengubah. "Satu variasi
+ * default" H3 DIGANTI rotasi (27 Oktober 2026): setiap variasi punya saklar
+ * aktif, dan panel kirim memilih acak di antara yang aktif.
  *
  * Berangkat KOSONG: isi template ditulis HRD sendiri.
  */
@@ -117,27 +117,30 @@ export default function TemplateWaManager({
     router.refresh();
   }
 
-  async function jadikanDefault(id: string | null) {
+  /** Ikut rotasi atau tidak (27 Oktober 2026) — menggantikan "Jadikan default". */
+  async function aturAktif(id: string, aktif: boolean) {
     setSibuk(true);
     setPesan(null);
     const res = await fetch('/api/hrd/template-wa', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'BAWAAN', jenis: 'UNDANGAN_INTERVIEW', id }),
+      body: JSON.stringify({ action: 'AKTIF', id, aktif }),
     }).catch(() => null);
     setSibuk(false);
     if (!res?.ok) {
-      setPesan({ jenis: 'gagal', teks: 'Gagal mengubah template default.' });
+      setPesan({ jenis: 'gagal', teks: 'Gagal mengubah keadaan variasi.' });
       return;
     }
     setPesan({
       jenis: 'ok',
-      teks: id
-        ? 'Template default diganti — panel kirim WA interview langsung memilihnya.'
-        : 'Default dilepas — panel kirim kembali meminta HRD memilih template dulu.',
+      teks: aktif
+        ? 'Variasi diaktifkan — ikut dipilih acak di panel kirim WA interview.'
+        : 'Variasi dinonaktifkan — tidak ikut rotasi, tetap tersimpan dan masih bisa dipilih manual.',
     });
     router.refresh();
   }
+
+  const jumlahAktif = templates.filter((t) => t.aktif).length;
 
   async function hapus(id: string) {
     setSibuk(true);
@@ -207,7 +210,7 @@ export default function TemplateWaManager({
                     <strong className="text-isi text-tinta">
                       {i + 1}. {t.judul}
                     </strong>
-                    {t.bawaan && <Lencana nada="hijau">default</Lencana>}
+                    {t.aktif ? <Lencana nada="hijau">aktif</Lencana> : <Lencana nada="netral">nonaktif</Lencana>}
                   </span>
                   <span className="mt-0.5 line-clamp-2 whitespace-pre-line text-meta text-tinta-redup">{t.isi}</span>
                 </button>
@@ -216,9 +219,12 @@ export default function TemplateWaManager({
           </ul>
         )}
         <p className="mt-2 px-1 text-meta text-tinta-redup">
-          Beberapa variasi yang bunyinya berbeda-beda bisa diganti-ganti saat mengirim — pesan yang persis sama ke
-          banyak nomor lebih mudah ditandai WhatsApp sebagai pesan massal. Variasi default terpilih lebih dulu di
-          panel kirim.
+          {jumlahAktif > 1
+            ? `Dirotasi otomatis di antara ${jumlahAktif} variasi aktif — panel kirim memilih acak, menghindari yang terakhir dipakai.`
+            : jumlahAktif === 1
+              ? 'Tidak dirotasi — hanya satu variasi aktif.'
+              : 'Tidak ada variasi aktif — panel kirim meminta HRD memilih dulu.'}{' '}
+          Pesan yang persis sama ke banyak nomor lebih mudah ditandai WhatsApp sebagai pesan massal.
         </p>
         {penuh && (
           <p className="mt-2 px-1 text-meta text-tinta-redup">
@@ -332,10 +338,10 @@ export default function TemplateWaManager({
                       <button
                         type="button"
                         disabled={sibuk}
-                        onClick={() => void jadikanDefault(sedangDisunting.bawaan ? null : sedangDisunting.id)}
+                        onClick={() => void aturAktif(sedangDisunting.id, !sedangDisunting.aktif)}
                         className={kelasTombol('sekunder')}
                       >
-                        {sedangDisunting.bawaan ? 'Lepas default' : 'Jadikan default'}
+                        {sedangDisunting.aktif ? 'Nonaktifkan dari rotasi' : 'Aktifkan dalam rotasi'}
                       </button>
                       <button
                         type="button"

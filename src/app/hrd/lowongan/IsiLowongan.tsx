@@ -34,7 +34,7 @@ const ISI_KARTU = {
   anggaranMin: true,
   anggaranMax: true,
   departemen: { select: { nama: true } },
-  templateKiriman: { where: { jenis: 'PRESCREENING_WA' }, select: { id: true }, take: 1 },
+  templateKiriman: { where: { jenis: 'PRESCREENING_WA', aktif: true }, select: { id: true }, take: 1 },
   tests: {
     orderBy: { sequence: 'asc' },
     select: { testCode: true, test: { select: { name: true, isActive: true } } },

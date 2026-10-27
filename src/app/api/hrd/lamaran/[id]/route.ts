@@ -20,7 +20,7 @@ import {
   tandaiLolosCv,
 } from '@/lib/lamaran-aksi';
 import { bacaTabSatuLamaran, dasarTidakLolos } from '@/lib/hitung-tab';
-import { catatKiriman, KirimanError, namaTesDb, periksaJatahEmail, statusDariHasil } from '@/lib/kiriman';
+import { catatKiriman, KirimanError, namaTesDb, periksaJatahEmail, statusDariHasil, versiWaDipakai } from '@/lib/kiriman';
 import { penolakanAktif } from '@/lib/env';
 import { isiTemplateKiriman, periksaTemplateKiriman } from '@/lib/template-kiriman';
 import { sebutanPosisi } from '@/lib/lowongan';
@@ -52,6 +52,8 @@ const kabarPenolakan = {
   kabar: z.enum(['EMAIL', 'WHATSAPP', 'TIDAK']).default('EMAIL'),
   perihal: z.string().max(300).nullish(),
   isi: z.string().max(9000).nullish(),
+  /** Versi WhatsApp yang dipakai (rotasi atau pilihan HRD) — dicatat di antreannya. */
+  templateId: z.string().min(1).max(60).nullish(),
   /**
    * Alasan sebagai KODE, WAJIB di setiap jalan Tidak lolos (26 Oktober 2026,
    * keputusan HRD). `note` sekarang catatan TAMBAHAN — dari kotak catatan
@@ -293,7 +295,12 @@ export async function POST(req: Request, { params }: { params: { id: string } })
    * boleh sudah terlanjur memindahkan orangnya.
    */
   async function teksPenolakan(
-    b: { perihal?: string | null; isi?: string | null; kabar: 'EMAIL' | 'WHATSAPP' | 'TIDAK' },
+    b: {
+      perihal?: string | null;
+      isi?: string | null;
+      kabar: 'EMAIL' | 'WHATSAPP' | 'TIDAK';
+      templateId?: string | null;
+    },
     tahap: string,
     /** Lowongan yang baru dipilih di jendela Tidak lolos (Inbox) — menang atas yang tersimpan. */
     posisiId: string | null = null,
@@ -323,10 +330,21 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       nama: lamaran!.applicantName,
       posisi: sebutanPosisi(pos, lamaran!.positionApplied).teks,
     };
+    // Versi WhatsApp (27 Oktober 2026): dicatat beserta butir antreannya.
+    const versi =
+      b.kabar === 'WHATSAPP' && b.templateId
+        ? await versiWaDipakai({ jenis: 'PENOLAKAN', positionId: null }, b.templateId)
+        : null;
     return {
       perihal: isiTemplateKiriman(b.perihal ?? 'Pemberitahuan Hasil Seleksi — Infarm', data).teks,
       teks: isiTemplateKiriman(b.isi, data).teks,
       tahap,
+      versi: versi
+        ? {
+            templateId: versi.id,
+            judulTemplate: `${versi.sebutan}${b.isi.trim() !== versi.isi.trim() ? ' (disunting untuk pengiriman ini)' : ''}`,
+          }
+        : null,
     };
   }
 
@@ -342,7 +360,12 @@ export async function POST(req: Request, { params }: { params: { id: string } })
    */
   async function kabariPenolakan(
     kabar: 'EMAIL' | 'WHATSAPP' | 'TIDAK',
-    naskah: { perihal: string; teks: string; tahap: string } | null,
+    naskah: {
+      perihal: string;
+      teks: string;
+      tahap: string;
+      versi?: { templateId: string; judulTemplate: string } | null;
+    } | null,
     tahapKeluar: string,
   ): Promise<{
     email: HasilKirim | null;
@@ -371,6 +394,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           status: StatusKiriman.DISIAPKAN_WA,
           olehId: user!.id,
           testSessionId: l.testSessionId,
+          ...(naskah.versi ?? {}),
         });
       }
       return {

@@ -10,13 +10,17 @@ import { opsiLowongan, pisahLowongan } from '@/lib/lowongan-pilihan';
 import {
   NAMA_CONTOH_PRATINJAU,
   naskahBawaan,
+  sebutanVersi,
   type DataKiriman,
   type SaluranKiriman,
 } from '@/lib/template-kiriman';
+import { ringkasSemuaLowongan } from '@/lib/screening-paket';
+import { hitungLolosCvPerLowongan } from '@/lib/hitung-tab';
 import { PageHeader } from '../_ui/StatTile';
 import { Kartu } from '../_ui/Kartu';
 import { Lencana } from '../_ui/Lencana';
-import PenyuntingTemplate, { type TersimpanTampil } from './PenyuntingTemplate';
+import PenyuntingTemplate, { type TersimpanTampil, type VersiTampil } from './PenyuntingTemplate';
+import type { SumberSalin } from './SalinVersi';
 import { KartuUmum } from './KartuUmum';
 import PenyuntingInterview from './PenyuntingInterview';
 import { naskahEmailInterview } from '@/lib/naskah-interview';
@@ -31,10 +35,10 @@ type Tab = 'prescreening' | 'psikotes' | 'interview' | 'tidak-lolos';
  * di ALAMAT (`?tab=`), seperti sub-tab halaman penunjang lain.
  */
 const JENIS_PESAN: { kunci: Tab; judul: string; keterangan: string }[] = [
-  { kunci: 'prescreening', judul: 'Prescreening', keterangan: 'WhatsApp · khusus per lowongan' },
-  { kunci: 'psikotes', judul: 'Undangan psikotes', keterangan: 'Email · WhatsApp · satu umum' },
-  { kunci: 'interview', judul: 'Undangan interview', keterangan: 'Email · WhatsApp · beberapa variasi WA, satu default' },
-  { kunci: 'tidak-lolos', judul: 'Tidak lolos', keterangan: 'Email · WhatsApp · satu umum untuk semua tahap' },
+  { kunci: 'prescreening', judul: 'Prescreening', keterangan: 'WhatsApp · versi per lowongan, dirotasi' },
+  { kunci: 'psikotes', judul: 'Undangan psikotes', keterangan: 'Email · WhatsApp beberapa versi, dirotasi' },
+  { kunci: 'interview', judul: 'Undangan interview', keterangan: 'Email · WhatsApp beberapa variasi, dirotasi' },
+  { kunci: 'tidak-lolos', judul: 'Tidak lolos', keterangan: 'Email · WhatsApp beberapa versi · semua tahap' },
 ];
 
 const LOWONGAN_PRESCREENING = {
@@ -57,6 +61,14 @@ function tenggatContoh(): string {
 
 function tampil(t: TemplatePesanTersimpan): TersimpanTampil {
   return { perihal: t.perihal, isi: t.isi, diubahPada: t.diubahPada, diubahOleh: t.diubahOleh };
+}
+
+/** Versi WhatsApp tersimpan, urut A, B, C (27 Oktober 2026). */
+function versiDari(templates: TemplatePesanTersimpan[]): VersiTampil[] {
+  return templates
+    .filter((t) => t.saluran === 'WHATSAPP')
+    .sort((a, b) => a.varian - b.varian)
+    .map((t) => ({ ...tampil(t), id: t.id, varian: t.varian, judul: t.judul, aktif: t.aktif }));
 }
 
 /**
@@ -122,7 +134,7 @@ export default async function TemplatePesanPage({
 
 /** Prescreening (WA): satu baris per lowongan bermode WhatsApp. */
 async function TabPrescreening({ pilih, tampilDitutup }: { pilih?: string; tampilDitutup: boolean }) {
-  const [semuaLowongan, templates, namaTes] = await Promise.all([
+  const [semuaLowongan, templates, namaTes, ringkas] = await Promise.all([
     prisma.position.findMany({
       where: { modePrescreening: ModePrescreening.WHATSAPP },
       select: LOWONGAN_PRESCREENING,
@@ -130,20 +142,50 @@ async function TabPrescreening({ pilih, tampilDitutup }: { pilih?: string; tampi
     }),
     daftarTemplatePesan('PRESCREENING_WA'),
     namaTesDb(),
+    ringkasSemuaLowongan(),
   ]);
-  const milik = new Map(templates.map((t) => [t.positionId, t]));
-  // Lowongan DITUTUP disembunyikan secara bawaan (M1) — aturan bersama
-  // `lowongan-pilihan.ts`. Yang sedang dibuka lewat `?lowongan=` tetap tampil.
+  // Versi per lowongan (27 Oktober 2026) — seluruh versi, aktif & nonaktif.
+  const versiPer = new Map<string, VersiTampil[]>();
+  for (const t of templates) {
+    if (!t.positionId) continue;
+    versiPer.set(t.positionId, [...(versiPer.get(t.positionId) ?? []), ...versiDari([t])]);
+  }
+  for (const [k, v] of versiPer) versiPer.set(k, v.sort((a, b) => a.varian - b.varian));
   const sekarang = new Date();
   const berstatus = semuaLowongan.map((l) => ({
     ...l,
     status: statusLowongan({ aktif: l.isActive, openAt: l.openAt, closeAt: l.closeAt }, sekarang),
   }));
   const { ditutup } = pisahLowongan(berstatus);
-  const lowongan = tampilDitutup ? berstatus : opsiLowongan(berstatus, [pilih]);
+  // Lowongan DITUTUP disembunyikan secara bawaan (M1) — KECUALI yang masih
+  // punya kandidat di Lolos CV (27 Oktober 2026): pesan prescreeningnya masih
+  // terkirim ke mereka. Yang sedang dibuka lewat `?lowongan=` tetap tampil.
+  const lolosCvPer = await hitungLolosCvPerLowongan(
+    ditutup.map((l) => l.id),
+    new Map(ringkas.map((l) => [l.id, l.memakai])),
+    sekarang,
+  );
+  const masihDipakai = ditutup.filter((l) => (lolosCvPer.get(l.id) ?? 0) > 0).map((l) => l.id);
+  const lowongan = tampilDitutup ? berstatus : opsiLowongan(berstatus, [pilih, ...masihDipakai]);
   const tersembunyi = ditutup.filter((l) => !lowongan.includes(l)).length;
   const terpilih = lowongan.find((l) => l.id === pilih) ?? lowongan[0] ?? null;
   const bahan = terpilih ? await bahanPesanWa(terpilih.id) : null;
+  const terpilihDitutup = terpilih ? ditutup.some((l) => l.id === terpilih.id) : false;
+  // Sumber "Salin dari lowongan lain": lowongan mode WA lain yang punya versi
+  // — termasuk yang ditutup.
+  const sumberSalin: SumberSalin[] = berstatus
+    .filter((l) => l.id !== terpilih?.id && (versiPer.get(l.id)?.length ?? 0) > 0)
+    .map((l) => ({
+      positionId: l.id,
+      nama: sebutanLowongan(l),
+      ditutup: ditutup.includes(l),
+      versi: (versiPer.get(l.id) ?? []).map((v) => ({
+        id: v.id,
+        sebutan: sebutanVersi(v),
+        aktif: v.aktif,
+        cuplikan: v.isi.replace(/\s+/g, ' ').slice(0, 120),
+      })),
+    }));
 
   return (
     <div className="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
@@ -157,7 +199,11 @@ async function TabPrescreening({ pilih, tampilDitutup }: { pilih?: string; tampi
         ) : (
           <ul className="flex flex-col gap-1.5">
             {lowongan.map((l) => {
-              const ada = milik.has(l.id);
+              const versi = versiPer.get(l.id) ?? [];
+              const aktif = versi.filter((v) => v.aktif).length;
+              const ada = aktif > 0;
+              const tutup = ditutup.includes(l);
+              const diLolosCv = lolosCvPer.get(l.id) ?? 0;
               return (
                 <li key={l.id}>
                   <Link
@@ -169,11 +215,20 @@ async function TabPrescreening({ pilih, tampilDitutup }: { pilih?: string; tampi
                   >
                     <span className="min-w-0">
                       <strong className="block">{sebutanLowongan(l)}</strong>
-                      <span className={`text-meta ${ada ? 'text-tinta-redup' : 'text-amber-800'}`}>
-                        {ada ? 'khusus lowongan ini' : 'belum ada template — belum bisa dikirimi prescreening'}
+                      <span className={`block text-meta ${ada ? 'text-tinta-redup' : 'text-amber-800'}`}>
+                        {ada
+                          ? `${aktif} versi aktif${versi.length > aktif ? ` · ${versi.length - aktif} nonaktif` : ''}`
+                          : versi.length > 0
+                            ? 'tidak ada versi aktif — belum bisa dikirimi prescreening'
+                            : 'belum ada template — belum bisa dikirimi prescreening'}
                       </span>
+                      {tutup && (
+                        <span className="block text-meta text-tinta-redup">
+                          {diLolosCv > 0 ? `${diLolosCv} kandidat masih di Lolos CV` : 'tidak ada kandidat di Lolos CV'}
+                        </span>
+                      )}
                     </span>
-                    {!l.isActive && <Lencana nada="netral">ditutup</Lencana>}
+                    {tutup && <Lencana nada="netral">ditutup</Lencana>}
                   </Link>
                 </li>
               );
@@ -189,7 +244,7 @@ async function TabPrescreening({ pilih, tampilDitutup }: { pilih?: string; tampi
               <span className="font-medium text-brand-700">Sembunyikan lowongan ditutup</span>
             ) : (
               <>
-                {tersembunyi} lowongan ditutup tidak ditampilkan ·{' '}
+                {tersembunyi} lowongan ditutup tanpa kandidat di Lolos CV tidak ditampilkan ·{' '}
                 <span className="font-medium text-brand-700">Tampilkan</span>
               </>
             )}
@@ -208,7 +263,10 @@ async function TabPrescreening({ pilih, tampilDitutup }: { pilih?: string; tampi
           positionId={terpilih.id}
           sasaran={sebutanLowongan(terpilih)}
           saluranTersedia={['WHATSAPP']}
-          tersimpan={milik.get(terpilih.id) ? { WHATSAPP: tampil(milik.get(terpilih.id)!) } : {}}
+          tersimpan={{}}
+          versiWa={versiPer.get(terpilih.id) ?? []}
+          sumberSalin={sumberSalin}
+          lowonganDitutup={terpilihDitutup ? { kandidatLolosCv: lolosCvPer.get(terpilih.id) ?? 0 } : null}
           bawaan={{ WHATSAPP: naskahBawaan({ jenis: 'PRESCREENING_WA', saluran: 'WHATSAPP' }) }}
           contoh={{
             nama: NAMA_CONTOH_PRATINJAU,
@@ -237,7 +295,7 @@ async function TabUmum({ jenis }: { jenis: 'PSIKOTES' | 'PENOLAKAN' }) {
     }),
   ]);
   const tersimpan: Partial<Record<SaluranKiriman, TersimpanTampil>> = {};
-  for (const t of templates) tersimpan[t.saluran] = tampil(t);
+  for (const t of templates) if (t.saluran === 'EMAIL') tersimpan.EMAIL = tampil(t);
   const contoh: DataKiriman = {
     nama: NAMA_CONTOH_PRATINJAU,
     // Posisi contoh dari lowongan sungguhan yang sedang dibuka — bukan nama
@@ -263,6 +321,7 @@ async function TabUmum({ jenis }: { jenis: 'PSIKOTES' | 'PENOLAKAN' }) {
         sasaran="Umum"
         saluranTersedia={['EMAIL', 'WHATSAPP']}
         tersimpan={tersimpan}
+        versiWa={versiDari(templates)}
         bawaan={{
           EMAIL: naskahBawaan({ jenis, saluran: 'EMAIL' }),
           WHATSAPP: naskahBawaan({ jenis, saluran: 'WHATSAPP' }),

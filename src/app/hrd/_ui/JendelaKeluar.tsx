@@ -8,7 +8,7 @@ import KonfirmasiKirim from './KonfirmasiKirim';
 import { SaklarSegmen } from './SaklarSegmen';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
-import { PesanPerLowongan, TanyaHentikan, type ButirAntrean, type LowonganKirim } from './JendelaKirim';
+import { PesanPerLowongan, TanyaHentikan, versiLowongan, type ButirAntrean, type LowonganKirim } from './JendelaKirim';
 import { useTahanKeluar } from './useTahanKeluar';
 import { PilihAlasanTidakLolos } from './PilihAlasanTidakLolos';
 import {
@@ -21,7 +21,7 @@ import {
 import type { KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
 import { hapusCatatanKirim, tandaiCatatanKirim, tulisCatatanKirim } from './catatan-kirim';
 import { tabLamaranLabel } from '@/lib/labels';
-import { BATAS_EMAIL_SEKALI, pesanBatasEmail, periksaTemplateKiriman } from '@/lib/template-kiriman';
+import { bagiVersi, BATAS_EMAIL_SEKALI, pesanBatasEmail, periksaTemplateKiriman } from '@/lib/template-kiriman';
 import type { TabLamaran } from '@/lib/tahap';
 import type { JalurTidakLolos } from '@/lib/tidak-lolos';
 
@@ -158,28 +158,62 @@ export default function JendelaTidakLolos({
   }, [kandidat, tahap]);
 
   const kunci = (pid: string | null) => pid ?? '__tanpa__';
-  /** Template umum: satu suntingan per saluran untuk semua tab lowongan. */
-  const kunciPesan = `__umum__|${saluran}`;
-  function pesanUntuk(l: LowonganKirim) {
-    const s = pesan[kunciPesan];
-    return s ?? { perihal: l.template[saluran].perihal ?? '', isi: l.template[saluran].isi, disunting: false };
+  /** Template umum: satu suntingan per saluran (× versi WhatsApp) untuk semua tab lowongan. */
+  const kunciPesan = (versiId: string | null = null) =>
+    `__umum__|${saluran}${saluran === 'WHATSAPP' ? `|${versiId ?? '-'}` : ''}`;
+  const contohLowongan = lowongan?.[0] ?? null;
+
+  /**
+   * Versi WhatsApp (27 Oktober 2026): penolakan satu template umum, jadi
+   * versinya dirotasi melintasi seluruh kandidat jendela ini — acak berimbang,
+   * boleh diganti per kandidat.
+   */
+  const daftarVersi = contohLowongan ? versiLowongan(contohLowongan) : [];
+  const [versiKandidat, setVersiKandidat] = useState<Record<string, string | null>>({});
+  const [versiTampil, setVersiTampil] = useState<string | null>(null);
+  useEffect(() => {
+    if (!contohLowongan) return;
+    const bagian = bagiVersi(
+      kandidat.map((k) => k.id),
+      versiLowongan(contohLowongan).map((v) => v.id),
+    );
+    setVersiKandidat(Object.fromEntries(kandidat.map((k) => [k.id, bagian.get(k.id) ?? null])));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lowongan]);
+  const versiDari = (id: string | null | undefined) =>
+    daftarVersi.find((v) => v.id === id) ?? daftarVersi[0] ?? { id: null, sebutan: null, isi: '' };
+
+  function pesanUntuk(l: LowonganKirim, versiId?: string | null) {
+    if (saluran === 'EMAIL') {
+      const s = pesan[kunciPesan()];
+      return s ?? { perihal: l.template.EMAIL.perihal ?? '', isi: l.template.EMAIL.isi, disunting: false };
+    }
+    const v = versiDari(versiId === undefined ? versiTampil : versiId);
+    return pesan[kunciPesan(v.id)] ?? { perihal: '', isi: v.isi, disunting: false };
   }
 
   // Pemeriksa yang SAMA dengan server — sebelumnya jendela ini tidak memeriksa
-  // apa pun dan penolakannya baru terbaca per kandidat sesudah dikirim.
-  const contohLowongan = lowongan?.[0] ?? null;
+  // apa pun dan penolakannya baru terbaca per kandidat sesudah dikirim. Lewat
+  // WhatsApp: setiap versi yang benar-benar dipakai diperiksa.
+  const versiTerpakai =
+    saluran === 'WHATSAPP' ? [...new Set(kandidat.map((k) => versiDari(versiKandidat[k.id]).id))] : [null];
   const masalahPesan =
     kabar !== 'TIDAK' && contohLowongan
-      ? periksaTemplateKiriman(
-          {
-            jenis: 'PENOLAKAN',
-            saluran,
-            perihal: saluran === 'EMAIL' ? pesanUntuk(contohLowongan).perihal : null,
-            isi: pesanUntuk(contohLowongan).isi,
+      ? versiTerpakai.reduce(
+          (acc, vid) => {
+            const p = pesanUntuk(contohLowongan, vid);
+            const h = periksaTemplateKiriman(
+              { jenis: 'PENOLAKAN', saluran, perihal: saluran === 'EMAIL' ? p.perihal : null, isi: p.isi },
+              { namaTesTambahan: namaTes },
+            );
+            const awalan = saluran === 'WHATSAPP' && daftarVersi.length > 1 ? `${versiDari(vid).sebutan}: ` : '';
+            acc.tolak.push(...h.tolak.map((m) => awalan + m));
+            acc.peringatan.push(...h.peringatan.map((m) => awalan + m));
+            return acc;
           },
-          { namaTesTambahan: namaTes },
+          { tolak: [] as string[], peringatan: [] as string[] },
         )
-      : { tolak: [], peringatan: [], terpenuhi: [] };
+      : { tolak: [] as string[], peringatan: [] as string[] };
 
   const alasanKosong = alasanKode === '' || belumDipetakan.length > 0;
   /** Hanya kalau surat benar-benar berangkat — yang dimatikan tidak memakan jatah. */
@@ -190,9 +224,11 @@ export default function JendelaTidakLolos({
     setSibuk(true);
     setError(null);
     if (simpanDefault && kabar !== 'TIDAK' && contohLowongan) {
-      // Template umum — disimpan sekali, bukan per lowongan.
-      const p = pesanUntuk(contohLowongan);
-      if (p.disunting) {
+      // Template umum — disimpan sekali, bukan per lowongan; lewat WhatsApp
+      // setiap versi yang disunting disimpan ke versinya sendiri.
+      for (const vid of saluran === 'WHATSAPP' ? daftarVersi.map((v) => v.id) : [null]) {
+        const p = pesanUntuk(contohLowongan, vid);
+        if (!p.disunting) continue;
         const res = await fetch('/api/hrd/kiriman', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -203,6 +239,7 @@ export default function JendelaTidakLolos({
             positionId: null,
             perihal: saluran === 'EMAIL' ? p.perihal : null,
             isi: p.isi,
+            ...(vid ? { templateId: vid } : {}),
           }),
         }).catch(() => null);
         if (!res || !res.ok) {
@@ -234,7 +271,8 @@ export default function JendelaTidakLolos({
       const l = lowongan?.find((x) => kunci(x.positionId) === kunci(posisiPer[k.id] ?? null)) ?? null;
       // Nama posisi di pesan WhatsApp antrean: pilihan Inbox, kalau ada.
       const sebutanPilihan = pemetaan?.lowongan.find((x) => x.id === posisiPilih[k.id])?.sebutan ?? null;
-      const p = l ? pesanUntuk(l) : null;
+      const versiId = kabar === 'WHATSAPP' ? versiDari(versiKandidat[k.id]).id : null;
+      const p = l ? pesanUntuk(l, versiId) : null;
       const res = await fetch(`/api/hrd/lamaran/${k.id}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -247,6 +285,7 @@ export default function JendelaTidakLolos({
           kabar,
           perihal: kabar === 'EMAIL' ? (p?.perihal ?? null) : null,
           isi: kabar === 'TIDAK' ? null : (p?.isi ?? null),
+          ...(versiId ? { templateId: versiId } : {}),
         }),
       }).catch(() => null);
       const json = res ? await res.json().catch(() => ({})) : {};
@@ -357,11 +396,32 @@ export default function JendelaTidakLolos({
         {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
         <ul className="flex flex-wrap gap-1.5">
           {kandidat.map((k) => (
-            <li key={k.id} className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-isi text-tinta">
+            <li key={k.id} className="flex items-center gap-1.5 rounded-full bg-zinc-100 px-2.5 py-0.5 text-isi text-tinta">
               {k.nama}
+              {/* Versi WhatsApp kandidat ini — rotasi, boleh diganti. */}
+              {kabar === 'WHATSAPP' && daftarVersi.length > 1 && (
+                <select
+                  value={versiDari(versiKandidat[k.id]).id ?? ''}
+                  onChange={(e) => setVersiKandidat((s) => ({ ...s, [k.id]: e.target.value || null }))}
+                  disabled={sibuk}
+                  aria-label={`Versi pesan untuk ${k.nama}`}
+                  className="rounded-full border border-zinc-300 bg-white px-1.5 py-0 text-meta"
+                >
+                  {daftarVersi.map((v) => (
+                    <option key={v.id ?? '-'} value={v.id ?? ''}>
+                      {v.sebutan}
+                    </option>
+                  ))}
+                </select>
+              )}
             </li>
           ))}
         </ul>
+        {kabar === 'WHATSAPP' && daftarVersi.length > 1 && (
+          <p className="-mt-3 text-meta text-tinta-redup">
+            Versi pesan dibagi otomatis secara bergiliran mulai dari versi acak — ganti per kandidat kalau perlu.
+          </p>
+        )}
 
         {pemetaan && (
           <div className="space-y-3">
@@ -454,10 +514,31 @@ export default function JendelaTidakLolos({
             saluran={saluran}
             lowongan={lowonganDipakai}
             jumlahPer={(pid) => kandidat.filter((k) => kunci(posisiPer[k.id] ?? null) === kunci(pid)).length}
-            ambil={pesanUntuk}
-            ubah={(_l, p) => setPesan((s) => ({ ...s, [kunciPesan]: { ...p, disunting: true } }))}
+            ambil={(l) => pesanUntuk(l)}
+            ubah={(_l, p) =>
+              setPesan((s) => ({
+                ...s,
+                [kunciPesan(saluran === 'WHATSAPP' ? versiDari(versiTampil).id : null)]: { ...p, disunting: true },
+              }))
+            }
             simpanDefault={simpanDefault}
             setSimpanDefault={setSimpanDefault}
+            adaSuntingan={Object.values(pesan).some((p) => p.disunting)}
+            pemilihVersi={
+              saluran === 'WHATSAPP' && daftarVersi.length > 1
+                ? () => (
+                    <SaklarSegmen
+                      label="Versi yang ditinjau"
+                      nilai={versiDari(versiTampil).id ?? ''}
+                      onPilih={(id) => setVersiTampil(id || null)}
+                      pilihan={daftarVersi.map((v) => ({
+                        kunci: v.id ?? '',
+                        teks: `${v.sebutan ?? 'Bawaan'}${pesan[kunciPesan(v.id)] ? ' •' : ''}`,
+                      }))}
+                    />
+                  )
+                : undefined
+            }
           />
         )}
         {masalahPesan.tolak.length > 0 && (

@@ -212,7 +212,7 @@ async function bahanGabung(db: Prisma.TransactionClient, dariId: string, keId: s
   const [userAsal, userTujuan, templateAsal, templateTujuan, lamaran, sesi, prescreening] = await Promise.all([
     db.positionUser.findMany({ where: { positionId: dariId }, select: USER_GABUNG, orderBy: { createdAt: 'asc' } }),
     db.positionUser.findMany({ where: { positionId: keId }, select: USER_GABUNG }),
-    db.templateKiriman.findMany({ where: { positionId: dariId }, select: { id: true, jenis: true, saluran: true, tahap: true } }),
+    db.templateKiriman.findMany({ where: { positionId: dariId }, select: { id: true, jenis: true, saluran: true, tahap: true, varian: true } }),
     db.templateKiriman.findMany({ where: { positionId: keId }, select: { id: true, jenis: true, saluran: true } }),
     db.application.count({ where: { positionId: dariId } }),
     db.testSession.count({ where: { positionId: dariId } }),
@@ -332,7 +332,7 @@ export async function gabungPosisi(
           const t = b.templateAsal.find((x) => x.id === l.asal.id)!;
           await tx.templateKiriman.update({
             where: { id: t.id },
-            data: { positionId: keId, sasaran: kunciSasaran({ jenis: t.jenis, saluran: t.saluran, tahap: t.tahap, positionId: keId }) },
+            data: { positionId: keId, sasaran: kunciSasaran({ jenis: t.jenis, saluran: t.saluran, tahap: t.tahap, positionId: keId, varian: t.varian }) },
           });
         }
       }
