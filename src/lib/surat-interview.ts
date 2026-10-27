@@ -40,6 +40,19 @@ export const PESAN_TEMPLATE_EMAIL_BELUM =
 /** Penanda tempat rincian jadwal di template email (27 Oktober 2026). */
 const POLA_RINCIAN = /\{\{\s*rincian\s*\}\}/;
 
+/**
+ * Template email interview yang tersimpan SEBELUM `{{rincian}}` ada, dirapikan
+ * jadi susunan baru: penanda + penutup bawaan ditulis di ekornya. Hasilnya
+ * persis surat yang selama ini terkirim (`cek:surat` menguncinya), tapi
+ * sekarang terlihat di kotak tulis — jadi pratinjau = yang diketik, tanpa
+ * bagian yang ditempel diam-diam. Template yang sudah memuat penanda tidak
+ * disentuh.
+ */
+export function rapikanTemplateInterviewLama(isi: string): string {
+  if (POLA_RINCIAN.test(isi) || !isi.trim()) return isi;
+  return `${isi.trimEnd()}\n\n{{rincian}}\n\n${PENUTUP_INTERVIEW.join('\n')}`;
+}
+
 /** Penutup untuk template TANPA `{{rincian}}` (yang tersimpan sebelum 27 Oktober 2026). */
 export const PENUTUP_INTERVIEW = [
   'Mohon balas email ini apabila waktu tersebut berhalangan, agar dapat kami jadwalkan ulang.',
@@ -56,6 +69,13 @@ export function suratUndanganInterview(a: {
   tautanForm: string | null;
   formSampai: Date | null;
   perubahan: boolean;
+  /**
+   * Pratinjau Template pesan: TANPA `{{rincian}}` tidak ada yang ditempel —
+   * pratinjau menampilkan persis yang diketik. Pengiriman tetap menempel
+   * rincian + penutup untuk template lama (sama dengan
+   * `rapikanTemplateInterviewLama()`), supaya surat tidak pernah tanpa jadwal.
+   */
+  hanyaYangDitulis?: boolean;
 }): { perihal: string; teks: string } {
   const lokasi = a.lokasi?.trim() ?? '';
   const catatan = (a.catatan ?? '').replace(/\s+/g, ' ').trim();
@@ -94,6 +114,8 @@ export function suratUndanganInterview(a: {
         // berikutnya di template tetap satu baris.
         isi.replace(POLA_RINCIAN, () => [...rincian, '', ...form].join('\n').replace(/\n+$/, '')),
       ].join('\n')
-    : [...awalan, isi, '', ...rincian, '', ...form, ...PENUTUP_INTERVIEW].join('\n');
+    : a.hanyaYangDitulis
+      ? [...awalan, isi].join('\n')
+      : [...awalan, isi, '', ...rincian, '', ...form, ...PENUTUP_INTERVIEW].join('\n');
   return { perihal: a.perubahan ? `Perubahan Jadwal — ${a.pembuka.perihal}` : a.pembuka.perihal, teks };
 }

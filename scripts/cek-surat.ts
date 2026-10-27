@@ -19,7 +19,7 @@
  */
 
 import { LOGO_PRODUKSI, logoBawaan, suratHtml } from '../src/lib/surat-html';
-import { PENUTUP_INTERVIEW, suratUndanganInterview } from '../src/lib/surat-interview';
+import { PENUTUP_INTERVIEW, rapikanTemplateInterviewLama, suratUndanganInterview } from '../src/lib/surat-interview';
 import { formatKeHtml, susunFormat, uraiFormat } from '../src/lib/format-pesan';
 import { TINTA } from '../src/lib/warna';
 import { BATAS_SMTP, bolehUlangSmtp } from '../src/lib/smtp-ulang';
@@ -270,6 +270,18 @@ console.log('\nSurat undangan interview (26 Oktober 2026)\n');
   benar('{{rincian}}: penutup = tulisan HRD, bawaan tidak ditempel', sisip.teks.trimEnd().endsWith('Salam, HRD') && !sisip.teks.includes(PENUTUP_INTERVIEW[0]));
   benar('{{rincian}}: kalimat perubahan tetap di depan', sisip.teks.startsWith('Jadwal interview Bapak/Ibu'));
   benar('{{rincian}}: rincian tetap jadi tabel', suratHtml(sisip.teks).includes('<table'));
+
+  // Template LAMA dirapikan = surat yang SAMA PERSIS dengan yang selama ini
+  // terkirim (dengan & tanpa formulir) — perapian tidak mengubah bunyi apa pun.
+  for (const tautanForm of [null, 'https://contoh.test/s/abc.def']) {
+    const dasar = { mulai, lokasi: 'Kantor Infarm Bandung', catatan: 'Bawa KTP.', tautanForm, formSampai: null, perubahan: false };
+    const lama = suratUndanganInterview({ pembuka, ...dasar });
+    const rapi = suratUndanganInterview({ pembuka: { ...pembuka, isi: rapikanTemplateInterviewLama(pembuka.isi) }, ...dasar });
+    benar(`template lama dirapikan = surat sama persis${tautanForm ? ' (dengan formulir)' : ''}`, rapi.teks === lama.teks);
+  }
+  benar('perapian tidak menyentuh template yang sudah ber-{{rincian}}', rapikanTemplateInterviewLama(berpenanda.isi) === berpenanda.isi);
+  const hanya = suratUndanganInterview({ pembuka, mulai, lokasi: 'X', catatan: null, tautanForm: null, formSampai: null, perubahan: false, hanyaYangDitulis: true });
+  benar('pratinjau tanpa {{rincian}} = hanya yang ditulis', hanya.teks === pembuka.isi);
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

@@ -1,6 +1,7 @@
 import { templateUntuk } from './kiriman';
 import { isiTemplateKiriman } from './template-kiriman';
 import { dataUndanganInterview } from './template-wa';
+import { rapikanTemplateInterviewLama } from './surat-interview';
 
 /**
  * Pembuka email undangan interview (26 Oktober 2026).
@@ -21,7 +22,10 @@ export async function naskahEmailInterview(): Promise<{
   siap: boolean;
 }> {
   const t = await templateUntuk({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL', tahap: null, positionId: null });
-  return { perihal: t.perihal ?? PERIHAL_INTERVIEW, isi: t.isi, siap: t.sumber !== 'BAWAAN' };
+  // Template lama tanpa {{rincian}} dirapikan di sini (27 Oktober 2026) — SATU
+  // pembaca untuk pengirim dan halaman Template pesan, jadi yang tampil di
+  // kotak tulis persis yang terkirim.
+  return { perihal: t.perihal ?? PERIHAL_INTERVIEW, isi: rapikanTemplateInterviewLama(t.isi), siap: t.sumber !== 'BAWAAN' };
 }
 
 const PERIHAL_INTERVIEW = 'Undangan Interview — Infarm';

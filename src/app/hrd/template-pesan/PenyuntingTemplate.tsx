@@ -21,9 +21,7 @@ import {
   type DataKiriman,
   type SaluranKiriman,
 } from '@/lib/template-kiriman';
-import { PENUTUP_INTERVIEW, suratUndanganInterview } from '@/lib/surat-interview';
-
-const POLA_RINCIAN_LAYAR = /\{\{\s*rincian\s*\}\}/;
+import { suratUndanganInterview } from '@/lib/surat-interview';
 import SalinVersi, { type SumberSalin } from './SalinVersi';
 
 /**
@@ -239,6 +237,8 @@ export default function PenyuntingTemplate({
           tautanForm: null,
           formSampai: null,
           perubahan: false,
+          // Pratinjau = persis yang diketik; tanpa {{rincian}} tidak ada yang ditempel.
+          hanyaYangDitulis: true,
         })
       : null;
   const pratinjau = surat ? { ...pratinjauPembuka, perihal: surat.perihal, teks: surat.teks } : pratinjauPembuka;
@@ -662,24 +662,6 @@ export default function PenyuntingTemplate({
                 Boleh disimpan, tapi belum bisa dikirim: {halangan}
               </p>
             )}
-            {/* Template email interview susunan lama (tanpa {{rincian}}): satu
-                tombol memindahkan rincian + penutup bawaan ke kotak tulis, supaya
-                bunyinya tidak berubah dan penutupnya jadi bisa disunting. Baru
-                berlaku setelah Simpan. */}
-            {jenis === 'UNDANGAN_INTERVIEW' && saluran === 'EMAIL' && isian.isi.trim() && !POLA_RINCIAN_LAYAR.test(isian.isi) && (
-              <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-meta text-zinc-700">
-                <span className="flex-1">
-                  Penutup surat ini masih ditempel otomatis dan tidak bisa disunting.
-                </span>
-                <button
-                  type="button"
-                  onClick={() => ubah({ isi: `${isian.isi.trimEnd()}\n\n{{rincian}}\n\n${PENUTUP_INTERVIEW.join('\n')}` })}
-                  className={kelasTombol('sekunder', 'kecil')}
-                >
-                  Pindahkan rincian &amp; penutup ke kotak tulis
-                </button>
-              </div>
-            )}
 
             {kabar && (
               <p
@@ -835,7 +817,7 @@ export default function PenyuntingTemplate({
                   : jenis === 'UNDANGAN_INTERVIEW'
                   ? /\{\{\s*rincian\s*\}\}/.test(isian.isi)
                     ? 'Tabel rincian (hari & waktu, tempat, catatan) dan tautan formulir disisipkan di tempat {{rincian}} — jadwalnya contoh, saat dikirim dibaca dari jadwal kandidat. Selebihnya persis seperti yang ditulis di template.'
-                    : 'Template ini tanpa {{rincian}}: tabel rincian, tautan formulir, dan penutup bawaan ditempel otomatis di bawahnya. Sisipkan {{rincian}} supaya penutupnya bisa ditulis sendiri.'
+                    : 'Tanpa {{rincian}}, surat ini tidak memuat jadwal — sisipkan penandanya di tempat rincian jadwal seharusnya muncul.'
                   : 'Tautan kandidat baru diterbitkan saat dikirim.'}
             </p>
           </>

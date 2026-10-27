@@ -6105,10 +6105,15 @@ supaya pesan berurutan dari nomor HRD tidak berbunyi sama (mudah ditandai spam).
   `{{rincian}}` — hanya EMAIL undangan interview (`penandaUntuk(jenis,
   saluran)`), paling banyak sekali — menandai tempat rincian jadwal + tautan
   formulir disisipkan `suratUndanganInterview()`; selebihnya, termasuk penutup,
-  persis tulisan HRD. Template TANPA penanda (yang tersimpan sebelumnya) disusun
-  seperti dulu: rincian + `PENUTUP_INTERVIEW` ditempel di bawah. Naskah bawaan
-  `NASKAH_UNDANGAN_INTERVIEW_EMAIL` sekarang memuat `{{rincian}}` + penutup.
-  `cek:surat` & `cek:undangan` menguncinya.
+  persis tulisan HRD. **`{{rincian}}` WAJIB** di email interview (surat tanpa
+  jadwal ditolak, seperti `{{link}}` di psikotes). **Pratinjau = persis yang
+  diketik** (`hanyaYangDitulis`) — tidak ada bagian yang ditempel diam-diam
+  (permintaan user). Template TANPA penanda yang tersimpan sebelumnya dirapikan
+  saat DIBACA — `rapikanTemplateInterviewLama()` di `naskahEmailInterview()`
+  (pengirim) dan halaman Template pesan — jadi kotak tulis langsung
+  menampilkan `{{rincian}}` + penutup bawaan; `cek:surat` membuktikan surat
+  hasilnya sama persis dengan susunan lama. Naskah bawaan
+  `NASKAH_UNDANGAN_INTERVIEW_EMAIL` memuat `{{rincian}}` + penutup.
 - **Gabungkan lowongan**: aturan lama per baris tetap — template tujuan menang,
   SEMUA versi asal dibuang (atau dipindah semua kalau tujuan belum punya);
   kunci baru ikut `varian`.

@@ -460,9 +460,14 @@ console.log('\nUndangan interview lewat email (26 Oktober 2026)');
   // Versi EMAIL cuma pembuka (26 Oktober 2026): rincian jadwal disusun
   // `suratUndanganInterview()`, jadi tanggal & jam tidak wajib di sana.
   sama(
-    'email tanpa {{tanggal}}/{{jam}} DITERIMA (pembuka saja)',
-    periksaTolak({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL', perihal: 'Undangan', isi: 'Halo {{nama}}, selamat.' }),
+    'email tanpa {{tanggal}}/{{jam}} DITERIMA (jadwal lewat {{rincian}})',
+    periksaTolak({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL', perihal: 'Undangan', isi: 'Halo {{nama}}, selamat.\n\n{{rincian}}\n\nSalam' }),
     [],
+  );
+  sama(
+    'email interview tanpa {{rincian}} DITOLAK (surat tanpa jadwal)',
+    periksaTolak({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL', perihal: 'Undangan', isi: 'Halo {{nama}}, selamat.' }).length,
+    1,
   );
   benar(
     'WhatsApp tanpa {{jam}} tetap ditolak',
@@ -478,6 +483,20 @@ console.log('\nUndangan interview lewat email (26 Oktober 2026)');
   benar(
     '{{rincian}} sah di email interview',
     periksaTolak({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL', perihal: 'P', isi: 'Halo\n{{rincian}}' }).length === 0,
+  );
+  benar(
+    '{{rincian}} tanpa penutup sesudahnya = peringatan (tidak menahan)',
+    periksaTemplateKiriman(
+      { jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL', perihal: 'P', isi: 'Halo\n\n{{rincian}}\n' },
+      {},
+    ).peringatan.some((m) => m.includes('penutup')),
+  );
+  benar(
+    '{{rincian}} dengan penutup = tanpa peringatan',
+    periksaTemplateKiriman(
+      { jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL', perihal: 'P', isi: 'Halo\n\n{{rincian}}\n\nSalam' },
+      {},
+    ).peringatan.length === 0,
   );
   benar(
     '{{rincian}} dua kali ditolak',

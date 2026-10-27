@@ -369,13 +369,20 @@ export function periksaTemplateKiriman(
       );
     }
     // Email (27 Oktober 2026): {{rincian}} = tempat rincian jadwal disisipkan,
-    // dan penutup ditulis HRD sendiri. Tanpa penanda itu (template lama),
-    // rincian + penutup bawaan ditempel di bawah — tetap sah.
+    // dan penutup ditulis HRD sendiri — yang tertulis itulah suratnya, tidak
+    // ada yang ditempel diam-diam. WAJIB, seperti {{link}} di psikotes: surat
+    // undangan interview tanpa jadwal tidak menyampaikan apa pun. Template lama
+    // tanpa penanda dirapikan saat dibuka (`rapikanTemplateInterviewLama()`).
     if (t.saluran === 'EMAIL') {
       const jumlah = penandaKiriman(isi).filter((k) => k === 'rincian').length;
-      if (jumlah > 1) tolak.push('{{rincian}} hanya boleh sekali — rincian jadwal dikirim satu kali.');
-      else if (jumlah === 1) terpenuhi.push('{{rincian}} ada — rincian jadwal disisipkan di situ; penutup ditulis di template ini.');
-      else terpenuhi.push('Tanpa {{rincian}} — rincian jadwal dan penutup bawaan ditempel otomatis di bawah pesan ini.');
+      if (jumlah === 0) {
+        tolak.push('Wajib memuat {{rincian}} — di situlah hari, jam, dan tempat interview disisipkan. Tanpa itu suratnya tidak memuat jadwal.');
+      } else if (jumlah > 1) tolak.push('{{rincian}} hanya boleh sekali — rincian jadwal dikirim satu kali.');
+      else if (jumlah === 1 && !isi.split(/\{\{\s*rincian\s*\}\}/)[1]?.trim()) {
+        peringatan.push(
+          'Tidak ada kalimat penutup sesudah {{rincian}} — surat berakhir di rincian jadwal, tanpa salam. Tulis penutupnya di bawah penanda itu.',
+        );
+      } else if (jumlah === 1) terpenuhi.push('{{rincian}} ada — rincian jadwal disisipkan di situ.');
     }
     return { tolak, peringatan, terpenuhi };
   }

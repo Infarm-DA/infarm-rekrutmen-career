@@ -25,6 +25,7 @@ import { KartuUmum } from './KartuUmum';
 import PenyuntingInterview from './PenyuntingInterview';
 import { naskahEmailInterview } from '@/lib/naskah-interview';
 import { dataUndanganInterview } from '@/lib/template-wa';
+import { rapikanTemplateInterviewLama } from '@/lib/surat-interview';
 
 export const dynamic = 'force-dynamic';
 
@@ -356,7 +357,7 @@ async function TabInterview({ kanal }: { kanal: 'email' | 'wa' }) {
     daftarTemplateWa('UNDANGAN_INTERVIEW').catch(() => null),
   ]);
   const tersimpan: Partial<Record<'EMAIL', TersimpanTampil>> = {};
-  for (const t of templates) if (t.saluran === 'EMAIL') tersimpan.EMAIL = tampil(t);
+  for (const t of templates) if (t.saluran === 'EMAIL') tersimpan.EMAIL = { ...tampil(t), isi: rapikanTemplateInterviewLama(t.isi) };
   // Jadwal contoh: besok pukul 09.00 WIB.
   const besok = new Date(Date.now() + 24 * 3600_000);
   besok.setUTCHours(2, 0, 0, 0);
