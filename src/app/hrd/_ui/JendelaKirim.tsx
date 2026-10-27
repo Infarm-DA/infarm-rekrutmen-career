@@ -577,7 +577,7 @@ export default function JendelaKirim({
         </>
       }
     >
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
+      <div className="space-y-5">
         {tanyaTutup && sibuk !== null && (
           <TanyaHentikan
             maju={maju}
@@ -641,9 +641,12 @@ export default function JendelaKirim({
               <p className={labelBagian}>
                 {jenis === 'PRESCREENING' ? 'Isi tautan (dari pemetaan lowongan)' : 'Paket tes per lowongan'}
               </p>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              {/* Kartu selebar isinya, bukan setengah kolom (27 Oktober 2026,
+                  permintaan HRD): deret tes memanjang satu baris dulu, baru
+                  turun kalau ruangnya habis. */}
+              <div className="mt-2 flex flex-wrap gap-2">
                 {lowonganDipakai.map((l) => (
-                  <div key={kunciLow(l.positionId)} className="rounded-xl border border-zinc-200 p-3 text-isi">
+                  <div key={kunciLow(l.positionId)} className="min-w-0 max-w-full rounded-xl border border-zinc-200 p-3 text-isi">
                     <p className="font-semibold text-tinta">{l.nama}</p>
                     {jenis === 'PRESCREENING' && l.isiTautan && (
                       <div className="mt-1 space-y-0.5 text-meta text-tinta-redup">
@@ -1263,7 +1266,7 @@ export function AntreanWa({
         </button>
       }
     >
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
+      <div className="space-y-4">
         <KotakPeringatan>
           <p>
             <strong>Tidak ada yang terkirim otomatis.</strong> Buka WhatsApp satu per satu dan tekan

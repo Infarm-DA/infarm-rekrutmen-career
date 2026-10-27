@@ -337,7 +337,7 @@ export default function JendelaTidakLolos({
         </>
       }
     >
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
+      <div className="space-y-5">
         <PeringatanCekNama daftar={cekNama} ubahData={ubahData} />
         <PeringatanDuaHrd
           lamaranIds={kandidat.map((k) => k.id)}
@@ -546,7 +546,7 @@ export function JendelaMundur({
         </>
       }
     >
-      <div className="space-y-3 px-6 py-5">
+      <div className="space-y-3">
         {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
         <p className="text-isi text-tinta">
           Kandidat ini menyatakan tidak melanjutkan prosesnya. Tidak ada kabar yang dikirim dari sini.
@@ -625,7 +625,7 @@ export function JendelaCadangan({
         </>
       }
     >
-      <div className="space-y-3 px-6 py-5">
+      <div className="space-y-3">
         {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
         <p className="text-isi text-tinta">
           Kandidat ini ditahan dulu — tidak dilanjutkan sekarang, tapi tidak ditutup. Ia pindah ke tab{' '}

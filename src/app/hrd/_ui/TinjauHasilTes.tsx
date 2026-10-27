@@ -785,25 +785,29 @@ export default function TinjauHasilTes({
           </p>
         )}
 
-        <label className="mb-1.5 block text-label font-semibold uppercase tracking-label text-soil" htmlFor="catatan-hasil">
-          Catatan{' '}
-          <span className="font-normal normal-case tracking-normal text-tinta-redup">
-            (opsional · {tidakLolos ? 'alasan Tidak lolos dipilih di langkah berikutnya' : 'tidak sampai ke kandidat'})
-          </span>
-        </label>
-        <input
-          id="catatan-hasil"
-          value={catatan}
-          onChange={(e) => setCatatan(e.target.value)}
-          placeholder="Catatan HRD — tidak sampai ke kandidat"
-          maxLength={2000}
-          className={`${KELAS_ISIAN} w-full`}
-        />
-        {!tidakLolos && (
-          <div className="mt-2.5 max-w-md">
-            <PilihAlasanTidakLolos id="alasan-hasil" nilai={alasanKode} ubah={setAlasanKode} />
+        {/* Catatan & alasan BERJAJAR (27 Oktober 2026, permintaan HRD): satu
+            baris isian lebih sedikit = area hasil tes di atasnya lebih tinggi.
+            Label & jarak kotaknya sama dengan PilihAlasanTidakLolos supaya
+            kedua kotak sejajar; di layar sempit keduanya kembali bertumpuk. */}
+        <div className={`grid gap-x-4 gap-y-2.5 ${tidakLolos ? '' : 'md:grid-cols-2'}`}>
+          <div>
+            <label className="block text-label font-semibold uppercase tracking-label text-soil" htmlFor="catatan-hasil">
+              Catatan{' '}
+              <span className="font-normal normal-case tracking-normal text-tinta-redup">
+                (opsional · {tidakLolos ? 'alasan Tidak lolos dipilih di langkah berikutnya' : 'tidak sampai ke kandidat'})
+              </span>
+            </label>
+            <input
+              id="catatan-hasil"
+              value={catatan}
+              onChange={(e) => setCatatan(e.target.value)}
+              placeholder="Catatan HRD — tidak sampai ke kandidat"
+              maxLength={2000}
+              className={`${KELAS_ISIAN} mt-1 w-full`}
+            />
           </div>
-        )}
+          {!tidakLolos && <PilihAlasanTidakLolos id="alasan-hasil" nilai={alasanKode} ubah={setAlasanKode} />}
+        </div>
 
         <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
           <p className="min-w-[18rem] flex-1 text-meta text-tinta-redup">
