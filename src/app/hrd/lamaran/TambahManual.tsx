@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { bacaNomor, naskahTesWa, tautanWa } from '@/lib/whatsapp';
 import KonfirmasiKirim from '../_ui/KonfirmasiKirim';
 import {
@@ -32,7 +32,7 @@ import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_ISIAN, KELAS_LABEL } from '../_ui/Isian';
 import { PenyuntingPesan } from '../_ui/PenyuntingPesan';
 import { KELAS_PERINGATAN } from '../_ui/KotakPeringatan';
-import { periksaNaskahPsikotes } from '@/lib/template-kiriman';
+import { isiTemplateKiriman, periksaNaskahPsikotes } from '@/lib/template-kiriman';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
 
 /**
@@ -149,6 +149,34 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
    */
   const [pesanSuntingan, setPesanSuntingan] = useState('');
   const [perihalSuntingan, setPerihalSuntingan] = useState('');
+  /**
+   * Template Undangan psikotes dari Template pesan (27 Oktober 2026), dibaca
+   * sekali saat formulir dibuka. Null = belum termuat / gagal → naskah kode.
+   */
+  const [tplPsikotes, setTplPsikotes] = useState<{
+    email: { perihal: string | null; isi: string };
+    wa: { id: string; sebutan: string; isi: string }[];
+  } | null>(null);
+  const [versiWaId, setVersiWaId] = useState<string | null>(null);
+  useEffect(() => {
+    let batal = false;
+    void fetch('/api/hrd/kiriman', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'TEMPLATE_PSIKOTES' }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { email: { perihal: string | null; isi: string }; wa: { id: string; sebutan: string; isi: string }[] } | null) => {
+        if (batal || !j?.email) return;
+        setTplPsikotes({ email: j.email, wa: j.wa ?? [] });
+        // Rotasi: satu versi WhatsApp aktif dipilih acak untuk kandidat ini.
+        if (j.wa?.length) setVersiWaId(j.wa[Math.floor(Math.random() * j.wa.length)].id);
+      })
+      .catch(() => null);
+    return () => {
+      batal = true;
+    };
+  }, []);
   const [busy, setBusy] = useState(false);
   /**
    * Penegasan sebelum undangan psikotes berangkat. Lihat `KonfirmasiKirim`.
@@ -227,21 +255,26 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
    * "mohon tidak diteruskan kepada orang lain"). Salinan di layar pasti
    * menyimpang dari yang benar-benar dikirim suatu hari.
    */
+  //
+  // Sejak 27 Oktober 2026 yang dipakai lebih dulu TEMPLATE Undangan psikotes
+  // di halaman Template pesan (email, dan versi WhatsApp aktif — satu dipilih
+  // acak, boleh diganti). Kedua naskah kode di bawah tinggal cadangan selama
+  // templatenya belum termuat atau gagal dibaca.
+  const dataNaskah = { nama: isi.applicantName || null, posisi: dipilih ? sebutanLowongan(dipilih) : null };
+  const versiWa = tplPsikotes?.wa.find((v) => v.id === versiWaId) ?? tplPsikotes?.wa[0] ?? null;
   const pesanBawaan =
     lewat === 'EMAIL'
-      ? naskahUndanganTesEmail({
-          nama: isi.applicantName || null,
-          posisi: dipilih ? sebutanLowongan(dipilih) : null,
-          tautan: PENANDA_LINK,
-        })
-      : naskahTesWa({
-          nama: isi.applicantName || null,
-          posisi: dipilih ? sebutanLowongan(dipilih) : null,
-          tautan: PENANDA_LINK,
-        });
+      ? tplPsikotes
+        ? isiTemplateKiriman(tplPsikotes.email.isi, dataNaskah).teks
+        : naskahUndanganTesEmail({ ...dataNaskah, tautan: PENANDA_LINK })
+      : versiWa
+        ? isiTemplateKiriman(versiWa.isi, dataNaskah).teks
+        : naskahTesWa({ ...dataNaskah, tautan: PENANDA_LINK });
 
   const pesan = pesanSuntingan || pesanBawaan;
-  const perihal = perihalSuntingan || PERIHAL_UNDANGAN_TES;
+  const perihal =
+    perihalSuntingan ||
+    (tplPsikotes?.email.perihal ? isiTemplateKiriman(tplPsikotes.email.perihal, dataNaskah).teks : PERIHAL_UNDANGAN_TES);
 
   /**
    * Seluruh masalah isian, dari pemeriksa yang sama dengan yang dipakai server.
@@ -781,6 +814,29 @@ export function IsiManual({ lowongan }: { lowongan: LowonganPilihan[] }) {
               ? 'Inilah yang benar-benar dikirim aplikasi. Silakan disunting seperlunya sebelum menekan Simpan.'
               : 'Naskah ini yang terbuka di WhatsApp Anda setelah link terbit. Masih bisa disunting lagi di sana sebelum ditekan kirim.'}
           </p>
+
+          {/* Versi WhatsApp (27 Oktober 2026): dipilih acak, boleh diganti.
+              Mengganti versi membuang suntingan — suntingannya milik versi lama. */}
+          {lewat === 'WA' && tplPsikotes && tplPsikotes.wa.length > 1 && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-meta text-tinta-redup">
+              Versi pesan (dipilih acak)
+              <Pilihan
+                value={versiWa?.id ?? ''}
+                onChange={(e) => {
+                  setVersiWaId(e.target.value);
+                  setPesanSuntingan('');
+                }}
+                className={`${KELAS_ISIAN} py-1`}
+                aria-label="Versi pesan WhatsApp"
+              >
+                {tplPsikotes.wa.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.sebutan}
+                  </option>
+                ))}
+              </Pilihan>
+            </div>
+          )}
 
           {lewat === 'EMAIL' && (
             <div className="mt-3">

@@ -30,6 +30,8 @@ import { aturJejakKeputusan } from '@/lib/jejak-keluar';
 import { KODE_ALASAN_TIDAK_LOLOS, teksAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
 import { rebuildCandidateLink } from '@/lib/candidate-token';
 import { sebutanPosisi } from '@/lib/lowongan';
+import { teksEmailTerakhir, templateUntuk } from '@/lib/kiriman';
+import { isiTemplateKiriman } from '@/lib/template-kiriman';
 import { naskahEmailInterview, PESAN_TEMPLATE_EMAIL_BELUM } from '@/lib/naskah-interview';
 import { periksaAlasanBuka } from '@/lib/sesi-buka';
 import { isAttemptFinished } from '@/lib/attempt-status';
@@ -473,7 +475,7 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
             status: true,
             invitedEmail: true,
             candidate: { select: { email: true, fullName: true } },
-            applications: { select: { applicantName: true, positionApplied: true }, take: 1 },
+            applications: { select: { id: true, applicantName: true, positionApplied: true }, take: 1 },
             // Sebutan lowongannya, untuk naskah undangan yang sejak 14 September
             // 2026 menyebut posisi alih-alih daftar nama tes.
             position: { select: { name: true, jabatan: true, posisi: true } },
@@ -519,14 +521,45 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           );
         }
 
+        const namaUlang = sesi.candidate?.fullName ?? sesi.applications[0]?.applicantName ?? null;
+        const posisiUlang = sebutanPosisi(sesi.position, sesi.applications[0]?.positionApplied).teks;
+        /**
+         * Bunyinya (27 Oktober 2026): teks email yang DULU benar-benar dikirim
+         * ke kandidat ini — kandidat menerima surat yang sama dua kali, bukan
+         * dua bunyi berbeda — lalu template Undangan psikotes email di Template
+         * pesan, baru naskah bawaan kode. Sebelumnya selalu naskah kode, jadi
+         * suntingan HRD di Template pesan tidak pernah sampai ke surat ulang.
+         * `{{link}}` tetap di teksnya; `kirimUndanganTest()` yang memasangnya.
+         */
+        const dulu = sesi.applications[0]
+          ? await teksEmailTerakhir({
+              applicationId: sesi.applications[0].id,
+              jenis: 'PSIKOTES',
+              testSessionId: params.sessionId,
+            })
+          : null;
+        let naskahUlang: { perihal: string; isi: string };
+        if (dulu) {
+          naskahUlang = dulu;
+        } else {
+          const t = await templateUntuk({ jenis: 'PSIKOTES', saluran: 'EMAIL', tahap: null, positionId: null });
+          const data = { nama: namaUlang, posisi: posisiUlang };
+          naskahUlang = {
+            perihal: isiTemplateKiriman(t.perihal ?? '', data).teks,
+            isi: isiTemplateKiriman(t.isi, data).teks,
+          };
+        }
+
         const hasil = await kirimUndanganTest({
           ke: tujuan,
-          nama: sesi.candidate?.fullName ?? sesi.applications[0]?.applicantName ?? null,
+          nama: namaUlang,
           // Link LAMA disusun ulang — tidak ada yang diterbitkan, tidak ada
           // yang dimatikan. Kandidat yang terlanjur menerima yang pertama tetap
           // bisa memakainya.
           link: rebuildCandidateLink(sesi.tokenId),
-          posisi: sebutanPosisi(sesi.position, sesi.applications[0]?.positionApplied).teks,
+          posisi: posisiUlang,
+          teks: naskahUlang.isi,
+          perihal: naskahUlang.perihal || null,
         });
 
         /**

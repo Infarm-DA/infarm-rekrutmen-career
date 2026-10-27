@@ -169,6 +169,11 @@ const schema = z.discriminatedUnion('action', [
     sejak: z.string().datetime(),
   }),
   z.object({ action: z.literal('TAUTAN_WA'), kirimanId: z.string().min(1).max(60) }),
+  /**
+   * Template Undangan psikotes untuk formulir Input lamaran (27 Oktober 2026) —
+   * baca saja: email (template umum, atau naskah bawaan) dan versi WhatsApp aktif.
+   */
+  z.object({ action: z.literal('TEMPLATE_PSIKOTES') }),
   /** Bahan pop-up "Catat keputusan" prescreening WhatsApp — baca saja. */
   z.object({ action: z.literal('INFO_PRESCREENING_WA'), lamaranId: z.string().min(1).max(60) }),
 ]);
@@ -300,6 +305,16 @@ export async function POST(req: Request) {
           return NextResponse.json({ ok: true, e164: pesan.e164, tampil: pesan.tampil, teks: pesan.teks, judul: pesan.judul });
         }
         return NextResponse.json({ ok: true, ...t });
+      }
+
+      case 'TEMPLATE_PSIKOTES': {
+        const email = await templateUntuk({ jenis: 'PSIKOTES', saluran: 'EMAIL', tahap: null, positionId: null });
+        const wa = await versiWaAktif({ jenis: 'PSIKOTES', positionId: null });
+        return NextResponse.json({
+          ok: true,
+          email: { perihal: email.perihal, isi: email.isi },
+          wa: wa.map((v) => ({ id: v.id, sebutan: v.sebutan, isi: v.isi })),
+        });
       }
 
       case 'INFO_PRESCREENING_WA':
