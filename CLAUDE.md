@@ -6101,6 +6101,14 @@ supaya pesan berurutan dari nomor HRD tidak berbunyi sama (mudah ditandai spam).
   disimpan "Versi B" dan dibaca kembali sebagai tanpa judul; hurufnya mengikuti
   urutan variasi (bisa bergeser kalau yang di depan dihapus), batasnya
   `BATAS_JUMLAH_TEMPLATE` (= `BATAS_VERSI_WA`, 5 — dulu 10).
+- **Penutup email interview bisa disunting** (27 Oktober): penanda
+  `{{rincian}}` — hanya EMAIL undangan interview (`penandaUntuk(jenis,
+  saluran)`), paling banyak sekali — menandai tempat rincian jadwal + tautan
+  formulir disisipkan `suratUndanganInterview()`; selebihnya, termasuk penutup,
+  persis tulisan HRD. Template TANPA penanda (yang tersimpan sebelumnya) disusun
+  seperti dulu: rincian + `PENUTUP_INTERVIEW` ditempel di bawah. Naskah bawaan
+  `NASKAH_UNDANGAN_INTERVIEW_EMAIL` sekarang memuat `{{rincian}}` + penutup.
+  `cek:surat` & `cek:undangan` menguncinya.
 - **Gabungkan lowongan**: aturan lama per baris tetap — template tujuan menang,
   SEMUA versi asal dibuang (atau dipindah semua kalau tujuan belum punya);
   kunci baru ikut `varian`.

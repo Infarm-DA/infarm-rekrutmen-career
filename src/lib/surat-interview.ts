@@ -12,12 +12,18 @@ import { tulisWaktuWib } from './kalender';
  * "Hari & waktu", baris yang selalu ada; "Catatan: …" sendirian di surat lain
  * tetap kalimat biasa).
  *
- * Susunannya tetap, dan hanya bagian pertama yang ditulis HRD:
+ * Susunannya:
  *
  *   1. pembuka      — template email interview (Template pesan), penanda terisi
  *   2. rincian      — Hari & waktu · Tempat · Catatan, sebagai tabel
  *   3. formulir     — tombol "Buka formulir" + batas pengisian, kalau ikut
- *   4. penutup      — kalimat jadwal ulang + salam, tidak bisa disunting
+ *   4. penutup      — kalimat jadwal ulang + salam
+ *
+ * Sejak 27 Oktober 2026 template boleh memuat `{{rincian}}`: rincian +
+ * formulir (2–3) disisipkan DI SITU, dan seluruh sisanya — termasuk penutup —
+ * ditulis HRD di template, jadi bisa disunting. Template tanpa penanda itu
+ * (yang tersimpan sebelumnya) disusun seperti dulu: pembuka, lalu 2–4 di
+ * bawahnya dengan penutup bawaan `PENUTUP_INTERVIEW`.
  *
  * Tempat yang kosong DIBUANG barisnya (keputusan HRD), bukan ditulis "—".
  * Catatan jadwal dirapatkan ke satu baris: sel tabel membaca satu baris
@@ -31,6 +37,10 @@ export const LABEL_RINCIAN_TETAP = ['Hari & waktu'] as const;
 export const PESAN_TEMPLATE_EMAIL_BELUM =
   'Template email interview belum dibuat. Simpan dulu di Template pesan → Undangan interview → Email, atau kabari kandidat lewat WhatsApp.';
 
+/** Penanda tempat rincian jadwal di template email (27 Oktober 2026). */
+const POLA_RINCIAN = /\{\{\s*rincian\s*\}\}/;
+
+/** Penutup untuk template TANPA `{{rincian}}` (yang tersimpan sebelum 27 Oktober 2026). */
 export const PENUTUP_INTERVIEW = [
   'Mohon balas email ini apabila waktu tersebut berhalangan, agar dapat kami jadwalkan ulang.',
   '',
@@ -72,16 +82,18 @@ export function suratUndanganInterview(a: {
         '',
       ]
     : [];
-  const teks = [
-    ...(a.perubahan
-      ? ['Jadwal interview Bapak/Ibu di Infarm mengalami perubahan. Berikut jadwal yang berlaku sekarang.', '']
-      : []),
-    a.pembuka.isi.trim(),
-    '',
-    ...rincian,
-    '',
-    ...form,
-    ...PENUTUP_INTERVIEW,
-  ].join('\n');
+  const awalan = a.perubahan
+    ? ['Jadwal interview Bapak/Ibu di Infarm mengalami perubahan. Berikut jadwal yang berlaku sekarang.', '']
+    : [];
+  const isi = a.pembuka.isi.trim();
+  const teks = POLA_RINCIAN.test(isi)
+    ? [
+        ...awalan,
+        // Blok rincian berdiri sebagai paragraf sendiri (tabel), formulir di
+        // bawahnya; baris kosong ekor dirapikan supaya jaraknya ke kalimat
+        // berikutnya di template tetap satu baris.
+        isi.replace(POLA_RINCIAN, () => [...rincian, '', ...form].join('\n').replace(/\n+$/, '')),
+      ].join('\n')
+    : [...awalan, isi, '', ...rincian, '', ...form, ...PENUTUP_INTERVIEW].join('\n');
   return { perihal: a.perubahan ? `Perubahan Jadwal — ${a.pembuka.perihal}` : a.pembuka.perihal, teks };
 }

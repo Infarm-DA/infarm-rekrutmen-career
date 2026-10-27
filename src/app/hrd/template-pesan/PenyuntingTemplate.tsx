@@ -377,7 +377,7 @@ export default function PenyuntingTemplate({
   // boleh terbaca lebih panjang) — tombolnya tidak ditawarkan di sana.
   // `penandaUntuk()` tetap apa adanya supaya pesan penolakannya yang khusus
   // tetap muncul kalau penandanya diketik tangan.
-  const penanda = penandaUntuk(jenis).filter((k) => !(jenis === 'PSIKOTES' && k === 'tenggat'));
+  const penanda = penandaUntuk(jenis, saluran).filter((k) => !(jenis === 'PSIKOTES' && k === 'tenggat'));
   const keteranganPenanda = new Map<string, string>(PENANDA_KIRIMAN.map((p) => [p.kunci, p.keterangan]));
   // Versi aktif terakhir prescreening — mematikan/menghapusnya berakibat ke tahap.
   const aktifTerakhir = jenis === 'PRESCREENING_WA' && versi?.aktif && jumlahAktif === 1;
@@ -813,7 +813,9 @@ export default function PenyuntingTemplate({
                 : jenis === 'UNDANGAN_INTERVIEW' && saluran === 'WHATSAPP'
                   ? 'Jadwalnya contoh — saat dikirim, tanggal, jam, dan tempat dibaca dari jadwal kandidat.'
                   : jenis === 'UNDANGAN_INTERVIEW'
-                  ? 'Yang ditulis di sini hanya pembukanya. Tabel rincian (hari & waktu, tempat, catatan), tautan formulir, dan penutup disusun otomatis — jadwalnya contoh, saat dikirim dibaca dari jadwal kandidat.'
+                  ? /\{\{\s*rincian\s*\}\}/.test(isian.isi)
+                    ? 'Tabel rincian (hari & waktu, tempat, catatan) dan tautan formulir disisipkan di tempat {{rincian}} — jadwalnya contoh, saat dikirim dibaca dari jadwal kandidat. Selebihnya persis seperti yang ditulis di template.'
+                    : 'Template ini tanpa {{rincian}}: tabel rincian, tautan formulir, dan penutup bawaan ditempel otomatis di bawahnya. Sisipkan {{rincian}} supaya penutupnya bisa ditulis sendiri.'
                   : 'Tautan kandidat baru diterbitkan saat dikirim.'}
             </p>
           </>

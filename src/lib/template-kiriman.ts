@@ -83,6 +83,12 @@ export const PENANDA_KIRIMAN = [
   { kunci: 'tanggal', keterangan: 'Hari & tanggal interview, mis. Senin, 28 September 2026' },
   { kunci: 'jam', keterangan: 'Jam mulai, mis. 08.00 - Selesai' },
   { kunci: 'lokasi', keterangan: 'Tempat atau tautan rapat daring' },
+  // Email undangan interview saja (27 Oktober 2026): tempat rincian jadwal +
+  // tautan formulir disisipkan, supaya penutup surat ikut bisa disunting.
+  {
+    kunci: 'rincian',
+    keterangan: 'Rincian jadwal (hari & waktu, tempat, catatan) dan tautan formulir — disusun otomatis dari jadwal kandidat',
+  },
 ] as const;
 export type KunciPenandaKiriman = (typeof PENANDA_KIRIMAN)[number]['kunci'];
 
@@ -91,11 +97,15 @@ export type KunciPenandaKiriman = (typeof PENANDA_KIRIMAN)[number]['kunci'];
  * Larangan yang lebih tajam (`{{link}}` di penolakan, `{{tenggat}}` di
  * psikotes) tetap di `periksaTemplateKiriman()` dengan kalimatnya sendiri.
  */
-export function penandaUntuk(jenis: JenisKiriman): KunciPenandaKiriman[] {
+export function penandaUntuk(jenis: JenisKiriman, saluran?: SaluranKiriman): KunciPenandaKiriman[] {
   // {{sow}} hanya di sini (20 Oktober 2026): tautan SoW lowongan cuma dipakai
   // prescreening WhatsApp. Mode aplikasi membawa SoW-nya di dalam tautan /s/.
   if (jenis === 'PRESCREENING_WA') return ['nama', 'posisi', 'pertanyaan', 'sow'];
-  if (jenis === 'UNDANGAN_INTERVIEW') return [...PENANDA_UNDANGAN_INTERVIEW];
+  // {{rincian}} hanya EMAIL undangan interview (27 Oktober 2026) — versi
+  // WhatsApp menulis tanggal & jamnya sendiri lewat penanda.
+  if (jenis === 'UNDANGAN_INTERVIEW') {
+    return saluran === 'EMAIL' ? [...PENANDA_UNDANGAN_INTERVIEW, 'rincian'] : [...PENANDA_UNDANGAN_INTERVIEW];
+  }
   return ['nama', 'posisi', 'link', 'tenggat'];
 }
 
@@ -315,7 +325,7 @@ export function periksaTemplateKiriman(
     }
   }
 
-  const bolehDipakai: readonly string[] = penandaUntuk(t.jenis);
+  const bolehDipakai: readonly string[] = penandaUntuk(t.jenis, t.saluran);
   const dikenal = new Set<string>(bolehDipakai);
   const semua = [...penandaKiriman(isi), ...penandaKiriman(perihal)];
   // {{sow}} di jenis lain mendapat kalimatnya sendiri — "penanda tidak
@@ -357,6 +367,15 @@ export function periksaTemplateKiriman(
       tolak.push(
         `Wajib memuat ${kurang.map((k) => `{{${k}}}`).join(' dan ')} — tanpa itu kandidat tidak tahu kapan harus datang.`,
       );
+    }
+    // Email (27 Oktober 2026): {{rincian}} = tempat rincian jadwal disisipkan,
+    // dan penutup ditulis HRD sendiri. Tanpa penanda itu (template lama),
+    // rincian + penutup bawaan ditempel di bawah — tetap sah.
+    if (t.saluran === 'EMAIL') {
+      const jumlah = penandaKiriman(isi).filter((k) => k === 'rincian').length;
+      if (jumlah > 1) tolak.push('{{rincian}} hanya boleh sekali — rincian jadwal dikirim satu kali.');
+      else if (jumlah === 1) terpenuhi.push('{{rincian}} ada — rincian jadwal disisipkan di situ; penutup ditulis di template ini.');
+      else terpenuhi.push('Tanpa {{rincian}} — rincian jadwal dan penutup bawaan ditempel otomatis di bawah pesan ini.');
     }
     return { tolak, peringatan, terpenuhi };
   }
@@ -544,6 +563,15 @@ export const NASKAH_UNDANGAN_INTERVIEW_EMAIL = [
   'Yth. {{nama}},',
   '',
   'Selamat, Bapak/Ibu kami undang untuk mengikuti tahap interview untuk posisi {{posisi}} di Infarm. Berikut rinciannya:',
+  '',
+  '{{rincian}}',
+  '',
+  // Penutup yang dulu dikunci di kode (`PENUTUP_INTERVIEW`) — sekarang ikut
+  // di template supaya bisa disunting (27 Oktober 2026).
+  'Mohon balas email ini apabila waktu tersebut berhalangan, agar dapat kami jadwalkan ulang.',
+  '',
+  'Hormat kami,',
+  'Tim Rekrutmen Infarm',
 ].join('\n');
 
 /**

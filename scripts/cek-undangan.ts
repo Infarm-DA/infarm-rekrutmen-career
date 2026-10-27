@@ -470,7 +470,27 @@ console.log('\nUndangan interview lewat email (26 Oktober 2026)');
       (m) => m.includes('{{jam}}'),
     ),
   );
-  benar('pembuka bawaan tanpa rincian & penutup', !bawaan.isi.includes('Hari & waktu') && !bawaan.isi.includes('Hormat kami'));
+  // Sejak 27 Oktober 2026 bawaannya memuat {{rincian}} + penutup yang bisa disunting.
+  benar(
+    'naskah bawaan: {{rincian}} sekali, penutup ikut, tanpa rincian ketikan',
+    bawaan.isi.split('{{rincian}}').length === 2 && bawaan.isi.includes('Hormat kami') && !bawaan.isi.includes('Hari & waktu'),
+  );
+  benar(
+    '{{rincian}} sah di email interview',
+    periksaTolak({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL', perihal: 'P', isi: 'Halo\n{{rincian}}' }).length === 0,
+  );
+  benar(
+    '{{rincian}} dua kali ditolak',
+    periksaTolak({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL', perihal: 'P', isi: '{{rincian}}\n{{rincian}}' }).length > 0,
+  );
+  benar(
+    '{{rincian}} ditolak di WhatsApp interview',
+    periksaTolak({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'WHATSAPP', perihal: null, isi: '{{tanggal}} {{jam}} {{rincian}}' }).length > 0,
+  );
+  benar(
+    '{{rincian}} ditolak di jenis lain',
+    periksaTolak({ jenis: 'PENOLAKAN', saluran: 'EMAIL', perihal: 'P', isi: 'Halo {{rincian}}' }).length > 0,
+  );
   benar(
     'email tanpa perihal ditolak',
     periksaTolak({ jenis: 'UNDANGAN_INTERVIEW', saluran: 'EMAIL', perihal: '', isi: '{{tanggal}} {{jam}}' }).length > 0,

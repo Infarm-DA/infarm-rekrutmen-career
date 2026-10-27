@@ -248,6 +248,28 @@ console.log('\nSurat undangan interview (26 Oktober 2026)\n');
   const ubah = suratUndanganInterview({ pembuka, mulai, lokasi: null, catatan: null, tautanForm: null, formSampai: null, perubahan: true });
   benar('perubahan: perihal & kalimat pembuka', ubah.perihal.startsWith('Perubahan Jadwal — ') && ubah.teks.startsWith('Jadwal interview Bapak/Ibu'));
   benar('"Catatan: …" sendirian di surat lain tetap kalimat', !suratHtml('Catatan: mohon datang.').includes('<table'));
+
+  // {{rincian}} (27 Oktober 2026): rincian + formulir disisipkan di situ,
+  // penutup = yang ditulis di template, PENUTUP_INTERVIEW tidak ditempel.
+  const berpenanda = {
+    perihal: 'Undangan Interview — Infarm',
+    isi: 'Yth. Budi,\n\nBerikut rinciannya:\n\n{{rincian}}\n\nSampai jumpa!\nSalam, HRD',
+  };
+  const sisip = suratUndanganInterview({
+    pembuka: berpenanda,
+    mulai,
+    lokasi: 'Kantor Infarm Bandung',
+    catatan: null,
+    tautanForm: 'https://contoh.test/s/abc.def',
+    formSampai: null,
+    perubahan: true,
+  });
+  benar('{{rincian}}: penanda hilang dari surat', !sisip.teks.includes('{{rincian}}'));
+  benar('{{rincian}}: rincian di tempat penanda', /Berikut rinciannya:\n\nHari & waktu: .+ - Selesai\nTempat: Kantor Infarm Bandung\n\n/.test(sisip.teks));
+  benar('{{rincian}}: formulir ikut sebelum penutup HRD', sisip.teks.indexOf('https://contoh.test/s/abc.def') < sisip.teks.indexOf('Sampai jumpa!'));
+  benar('{{rincian}}: penutup = tulisan HRD, bawaan tidak ditempel', sisip.teks.trimEnd().endsWith('Salam, HRD') && !sisip.teks.includes(PENUTUP_INTERVIEW[0]));
+  benar('{{rincian}}: kalimat perubahan tetap di depan', sisip.teks.startsWith('Jadwal interview Bapak/Ibu'));
+  benar('{{rincian}}: rincian tetap jadi tabel', suratHtml(sisip.teks).includes('<table'));
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);
