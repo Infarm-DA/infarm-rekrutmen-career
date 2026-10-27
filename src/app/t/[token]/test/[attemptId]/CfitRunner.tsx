@@ -274,7 +274,48 @@ export default function CfitRunner({
   }, [gambarUrl, index, soalBagian]);
 
   /**
-   * `lanjut` = permintaan menutup bagian yang sedang berjalan lebih dulu.
+   * Bidang gambar tidak pernah mengempis (27 Oktober 2026, permintaan HRD).
+   *
+   * `<img>` dipasang ulang tiap ganti soal (`key`), dan selama gambar barunya
+   * belum termuat tingginya nol — tombol Sebelumnya/Berikutnya dan pilihan
+   * jawaban naik lalu turun lagi, tepat di bawah jari yang hendak menekannya.
+   * Tinggi tertinggi yang pernah tergambar di bagian ini dijadikan tinggi
+   * minimum bidangnya, jadi yang berganti cuma gambarnya. Diukur, bukan angka
+   * tetap: bentuk gambar berbeda antar bagian (bagian 2 jauh lebih pendek),
+   * dan tinggi tetap 420px menyisakan bidang kosong yang lebih tinggi dari
+   * gambarnya sendiri. Lebar layar berubah = ukuran lama tidak berlaku lagi.
+   */
+  const [tinggiGambar, setTinggiGambar] = useState<{
+    bagian: number;
+    lebar: number;
+    tinggi: number;
+  } | null>(null);
+  const pengamatGambar = useRef<ResizeObserver | null>(null);
+  const nomorBagianIni = berjalan?.nomor ?? -1;
+  const pasangGambar = useCallback(
+    (el: HTMLImageElement | null) => {
+      pengamatGambar.current?.disconnect();
+      pengamatGambar.current = null;
+      if (!el || typeof ResizeObserver === 'undefined') return;
+      const pengamat = new ResizeObserver(([e]) => {
+        const { width, height } = e.contentRect;
+        if (height <= 0) return; // belum termuat
+        setTinggiGambar((lama) =>
+          lama && lama.bagian === nomorBagianIni && Math.round(lama.lebar) === Math.round(width)
+            ? height > lama.tinggi
+              ? { ...lama, tinggi: height }
+              : lama
+            : { bagian: nomorBagianIni, lebar: width, tinggi: height },
+        );
+      });
+      pengamat.observe(el);
+      pengamatGambar.current = pengamat;
+    },
+    [nomorBagianIni],
+  );
+
+  /**
+   * `lanjut` =permintaan menutup bagian yang sedang berjalan lebih dulu.
    *
    * Dikirim HANYA oleh tombol Lanjut, tidak pernah oleh "Mulai bagian ini" di
    * layar instruksi. Dengan begitu aturan "tidak bisa memulai selagi ada yang
@@ -664,14 +705,23 @@ export default function CfitRunner({
       </p>
 
       <figure className="rounded-lg border border-zinc-200 bg-white p-3">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          key={item.id}
-          src={gambarUrl(item.itemNumber)}
-          alt={`Soal ${item.nomorDiBagian} bagian ${item.bagian}`}
-          onClick={() => setPerbesar(true)}
-          className="mx-auto max-h-[420px] w-full cursor-zoom-in object-contain"
-        />
+        <div
+          className="flex items-center"
+          style={{
+            minHeight:
+              tinggiGambar?.bagian === berjalan.nomor ? `${tinggiGambar.tinggi}px` : undefined,
+          }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            key={item.id}
+            ref={pasangGambar}
+            src={gambarUrl(item.itemNumber)}
+            alt={`Soal ${item.nomorDiBagian} bagian ${item.bagian}`}
+            onClick={() => setPerbesar(true)}
+            className="mx-auto max-h-[420px] w-full cursor-zoom-in object-contain"
+          />
+        </div>
         <div className="mt-2 text-center">
           <button
             type="button"

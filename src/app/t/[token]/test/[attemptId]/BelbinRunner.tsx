@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import AksiKirim from './AksiKirim';
 import { PenandaLatihan } from './PenandaLatihan';
+import { TumpukSoal } from './TumpukSoal';
 
 type Item = {
   id: string;
@@ -124,7 +125,6 @@ export default function BelbinRunner({
   const item = items[index];
   const allocation = answers[item.id] ?? {};
   const used = sum(allocation);
-  const left = POINTS - used;
 
   function setPoints(optionKey: string, value: number) {
     const current = allocation[optionKey] ?? 0;
@@ -179,94 +179,115 @@ export default function BelbinRunner({
           permintaan HRD): kandidat baru saja membacanya di halaman sebelum
           "Mulai", dan kotak yang sama di soal 1 terbaca seperti petunjuk baru. */}
 
-      <div className="rounded-lg border border-zinc-200 bg-white">
-        <div className="border-b border-zinc-200 px-4 py-3">
-          <p className="font-medium">
-            {item.itemNumber}. {item.prompt}
-          </p>
-          <div className="mt-2 flex items-center gap-3">
-            <div className="h-2 flex-1 overflow-hidden rounded bg-zinc-100">
-              <div
-                className={`h-full transition-all ${used === POINTS ? 'bg-brand-500' : 'bg-amber-400'}`}
-                style={{ width: `${(used / POINTS) * 100}%` }}
-              />
-            </div>
-            <p
-              className={`shrink-0 text-sm font-medium tabular-nums ${
-                used === POINTS ? 'text-brand-700' : 'text-amber-700'
-              }`}
-            >
-              {used} / {POINTS} poin
-            </p>
-          </div>
-          {left > 0 && (
-            <p className="mt-1 text-xs text-zinc-500">Sisa {left} poin untuk dibagikan.</p>
-          )}
-        </div>
-
-        <ul>
-          {item.options.map((opt) => {
-            const value = allocation[opt.optionKey] ?? 0;
-            // Pilihan yang belum diberi poin ikut terkunci begitu 10 poin habis.
-            const locked = left === 0 && value === 0;
-
-            return (
-              <li
-                key={opt.optionKey}
-                className={`border-b border-zinc-100 px-4 py-3 last:border-0 ${
-                  locked ? 'opacity-50' : ''
-                }`}
-              >
-                <p className="text-sm">{opt.statement}</p>
-                <div className="mt-2 flex flex-wrap items-center gap-1">
-                  {Array.from({ length: POINTS }, (_, i) => i + 1).map((n) => {
-                    const disabled = locked || n > value + left;
-                    const active = value === n;
-                    return (
-                      <button
-                        key={n}
-                        type="button"
-                        disabled={disabled}
-                        onClick={() => setPoints(opt.optionKey, active ? 0 : n)}
-                        aria-pressed={active}
-                        aria-label={`${n} poin untuk: ${opt.statement}`}
-                        className={`h-9 w-9 rounded text-sm font-medium tabular-nums transition ${
-                          active
-                            ? 'bg-brand-600 text-white'
-                            : disabled
-                              ? 'bg-zinc-50 text-zinc-300'
-                              : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
-                        }`}
-                      >
-                        {n}
-                      </button>
-                    );
-                  })}
-                  {value > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setPoints(opt.optionKey, 0)}
-                      className="ml-1 text-xs text-zinc-500 underline"
-                    >
-                      hapus
-                    </button>
-                  )}
+      {/* Baris "Sisa N poin", tombol "hapus", dan "Kosongkan soal ini" TETAP
+          memakan tempat saat tidak berlaku (`invisible`, bukan dibuang) —
+          kalau tidak, tinggi soal berubah di tengah pengisiannya dan tombol
+          di bawahnya ikut bergeser (27 Oktober 2026, permintaan HRD). */}
+      <TumpukSoal
+        daftar={items}
+        aktif={item}
+        isi={(soal) => {
+          const alokasi = answers[soal.id] ?? {};
+          const terpakai = sum(alokasi);
+          const sisa = POINTS - terpakai;
+          return (
+            <div className="rounded-lg border border-zinc-200 bg-white">
+              <div className="border-b border-zinc-200 px-4 py-3">
+                <p className="font-medium">
+                  {soal.itemNumber}. {soal.prompt}
+                </p>
+                <div className="mt-2 flex items-center gap-3">
+                  <div className="h-2 flex-1 overflow-hidden rounded bg-zinc-100">
+                    <div
+                      className={`h-full transition-all ${terpakai === POINTS ? 'bg-brand-500' : 'bg-amber-400'}`}
+                      style={{ width: `${(terpakai / POINTS) * 100}%` }}
+                    />
+                  </div>
+                  <p
+                    className={`shrink-0 text-sm font-medium tabular-nums ${
+                      terpakai === POINTS ? 'text-brand-700' : 'text-amber-700'
+                    }`}
+                  >
+                    {terpakai} / {POINTS} poin
+                  </p>
                 </div>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+                <p
+                  aria-hidden={sisa > 0 ? undefined : true}
+                  className={`mt-1 text-xs text-zinc-500 ${sisa > 0 ? '' : 'invisible'}`}
+                >
+                  Sisa {sisa} poin untuk dibagikan.
+                </p>
+              </div>
 
-      <div className="mt-2 flex items-center justify-between">
+              <ul>
+                {soal.options.map((opt) => {
+                  const value = alokasi[opt.optionKey] ?? 0;
+                  // Pilihan yang belum diberi poin ikut terkunci begitu 10 poin habis.
+                  const locked = sisa === 0 && value === 0;
+
+                  return (
+                    <li
+                      key={opt.optionKey}
+                      className={`border-b border-zinc-100 px-4 py-3 last:border-0 ${
+                        locked ? 'opacity-50' : ''
+                      }`}
+                    >
+                      <p className="text-sm">{opt.statement}</p>
+                      <div className="mt-2 flex flex-wrap items-center gap-1">
+                        {Array.from({ length: POINTS }, (_, i) => i + 1).map((n) => {
+                          const disabled = locked || n > value + sisa;
+                          const active = value === n;
+                          return (
+                            <button
+                              key={n}
+                              type="button"
+                              disabled={disabled}
+                              onClick={() => setPoints(opt.optionKey, active ? 0 : n)}
+                              aria-pressed={active}
+                              aria-label={`${n} poin untuk: ${opt.statement}`}
+                              className={`h-9 w-9 rounded text-sm font-medium tabular-nums transition ${
+                                active
+                                  ? 'bg-brand-600 text-white'
+                                  : disabled
+                                    ? 'bg-zinc-50 text-zinc-300'
+                                    : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
+                              }`}
+                            >
+                              {n}
+                            </button>
+                          );
+                        })}
+                        <button
+                          type="button"
+                          onClick={() => setPoints(opt.optionKey, 0)}
+                          aria-hidden={value > 0 ? undefined : true}
+                          tabIndex={value > 0 ? undefined : -1}
+                          className={`ml-1 text-xs text-zinc-500 underline ${value > 0 ? '' : 'invisible'}`}
+                        >
+                          hapus
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          );
+        }}
+      />
+
+      <div className="mt-2 flex items-center justify-between gap-3">
         <p className="text-xs text-zinc-500">
           Tekan angka untuk memberi poin. Tekan angka yang sama untuk membatalkan.
         </p>
-        {used > 0 && (
-          <button onClick={reset} className="text-xs text-zinc-500 underline">
-            Kosongkan soal ini
-          </button>
-        )}
+        <button
+          onClick={reset}
+          aria-hidden={used > 0 ? undefined : true}
+          tabIndex={used > 0 ? undefined : -1}
+          className={`shrink-0 text-xs text-zinc-500 underline ${used > 0 ? '' : 'invisible'}`}
+        >
+          Kosongkan soal ini
+        </button>
       </div>
 
       {notice && <p className="mt-3 rounded bg-amber-50 p-3 text-sm text-amber-800">{notice}</p>}

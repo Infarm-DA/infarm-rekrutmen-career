@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import AksiKirim from './AksiKirim';
 import { PenandaLatihan } from './PenandaLatihan';
+import { TumpukSoal } from './TumpukSoal';
 
 type Item = {
   id: string;
@@ -186,33 +187,39 @@ export default function PapiRunner({
         Mana yang lebih menggambarkan diri Anda?
       </p>
 
-      <div className="space-y-2">
-        {item.options.map((opt) => {
-          const active = choice === opt.optionKey;
-          return (
-            <button
-              key={opt.optionKey}
-              type="button"
-              onClick={() => pick(opt.optionKey)}
-              aria-pressed={active}
-              className={`flex w-full items-start gap-3 rounded-lg border p-4 text-left transition ${
-                active
-                  ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500'
-                  : 'border-zinc-200 bg-white hover:border-zinc-300 hover:bg-zinc-50'
-              }`}
-            >
-              <span
-                className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                  active ? 'bg-brand-600 text-white' : 'bg-zinc-100 text-zinc-500'
-                }`}
-              >
-                {opt.optionKey}
-              </span>
-              <span className="text-[15px] leading-relaxed">{opt.statement}</span>
-            </button>
-          );
-        })}
-      </div>
+      <TumpukSoal
+        daftar={items}
+        aktif={item}
+        isi={(soal) => (
+          <div className="space-y-2">
+            {soal.options.map((opt) => {
+              const active = (answers[soal.id] ?? null) === opt.optionKey;
+              return (
+                <button
+                  key={opt.optionKey}
+                  type="button"
+                  onClick={() => pick(opt.optionKey)}
+                  aria-pressed={active}
+                  className={`flex w-full items-start gap-3 rounded-lg border p-4 text-left transition ${
+                    active
+                      ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500'
+                      : 'border-zinc-200 bg-white hover:border-zinc-300 hover:bg-zinc-50'
+                  }`}
+                >
+                  <span
+                    className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                      active ? 'bg-brand-600 text-white' : 'bg-zinc-100 text-zinc-500'
+                    }`}
+                  >
+                    {opt.optionKey}
+                  </span>
+                  <span className="text-[15px] leading-relaxed">{opt.statement}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      />
 
       <p className="mt-2 text-xs text-zinc-500">
         Tekan pilihan yang sama untuk membatalkannya. Kedua pernyataan boleh terasa sama-sama

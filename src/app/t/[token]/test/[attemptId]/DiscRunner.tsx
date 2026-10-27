@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import AksiKirim from './AksiKirim';
 import { PenandaLatihan } from './PenandaLatihan';
+import { TumpukSoal } from './TumpukSoal';
 
 type Item = {
   id: string;
@@ -149,7 +150,6 @@ export default function DiscRunner({
   }
 
   const item = items[index];
-  const answer = answers[item.id] ?? { most: null, least: null };
   const completed = items.filter((it) => {
     const a = answers[it.id];
     return a?.most && a?.least;
@@ -179,46 +179,55 @@ export default function DiscRunner({
           permintaan HRD): kandidat baru saja membacanya di halaman sebelum
           "Mulai", dan kotak yang sama di soal 1 terbaca seperti petunjuk baru. */}
 
-      <div className="rounded-lg border border-zinc-200 bg-white">
-        <div className="grid grid-cols-[1fr_auto_auto] items-center gap-2 border-b border-zinc-200 px-4 py-2 text-xs font-medium uppercase tracking-wide text-zinc-500">
-          <span>Pernyataan</span>
-          <span className="w-14 text-center">Paling</span>
-          <span className="w-14 text-center">Kurang</span>
-        </div>
+      <TumpukSoal
+        daftar={items}
+        aktif={item}
+        isi={(soal) => {
+          const jawaban = answers[soal.id] ?? { most: null, least: null };
+          return (
+            <div className="rounded-lg border border-zinc-200 bg-white">
+              <div className="grid grid-cols-[1fr_auto_auto] items-center gap-2 border-b border-zinc-200 px-4 py-2 text-xs font-medium uppercase tracking-wide text-zinc-500">
+                <span>Pernyataan</span>
+                <span className="w-14 text-center">Paling</span>
+                <span className="w-14 text-center">Kurang</span>
+              </div>
 
-        {item.options.map((opt) => (
-          <div
-            key={opt.optionKey}
-            className="grid grid-cols-[1fr_auto_auto] items-center gap-2 border-b border-zinc-100 px-4 py-3 last:border-0"
-          >
-            <span className="text-sm">{opt.statement}</span>
-            <label className="flex w-14 justify-center">
-              <span className="sr-only">
-                Paling sesuai: {opt.statement}
-              </span>
-              <input
-                type="radio"
-                name={`most-${item.id}`}
-                checked={answer.most === opt.optionKey}
-                onChange={() => select(item, 'most', opt.optionKey)}
-                className="h-5 w-5 accent-brand-600"
-              />
-            </label>
-            <label className="flex w-14 justify-center">
-              <span className="sr-only">
-                Kurang sesuai: {opt.statement}
-              </span>
-              <input
-                type="radio"
-                name={`least-${item.id}`}
-                checked={answer.least === opt.optionKey}
-                onChange={() => select(item, 'least', opt.optionKey)}
-                className="h-5 w-5 accent-zinc-500"
-              />
-            </label>
-          </div>
-        ))}
-      </div>
+              {soal.options.map((opt) => (
+                <div
+                  key={opt.optionKey}
+                  className="grid grid-cols-[1fr_auto_auto] items-center gap-2 border-b border-zinc-100 px-4 py-3 last:border-0"
+                >
+                  <span className="text-sm">{opt.statement}</span>
+                  <label className="flex w-14 justify-center">
+                    <span className="sr-only">
+                      Paling sesuai: {opt.statement}
+                    </span>
+                    <input
+                      type="radio"
+                      name={`most-${soal.id}`}
+                      checked={jawaban.most === opt.optionKey}
+                      onChange={() => select(soal, 'most', opt.optionKey)}
+                      className="h-5 w-5 accent-brand-600"
+                    />
+                  </label>
+                  <label className="flex w-14 justify-center">
+                    <span className="sr-only">
+                      Kurang sesuai: {opt.statement}
+                    </span>
+                    <input
+                      type="radio"
+                      name={`least-${soal.id}`}
+                      checked={jawaban.least === opt.optionKey}
+                      onChange={() => select(soal, 'least', opt.optionKey)}
+                      className="h-5 w-5 accent-zinc-500"
+                    />
+                  </label>
+                </div>
+              ))}
+            </div>
+          );
+        }}
+      />
 
       <p className="mt-2 text-xs text-zinc-500">
         Pilih satu pernyataan yang <strong>paling</strong> menggambarkan Anda dan satu yang{' '}
