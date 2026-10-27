@@ -31,6 +31,8 @@ import { KODE_ALASAN_TIDAK_LOLOS, teksAlasanTidakLolos } from '@/lib/alasan-tida
 import { rebuildCandidateLink } from '@/lib/candidate-token';
 import { sebutanPosisi } from '@/lib/lowongan';
 import { naskahEmailInterview, PESAN_TEMPLATE_EMAIL_BELUM } from '@/lib/naskah-interview';
+import { periksaAlasanBuka } from '@/lib/sesi-buka';
+import { isAttemptFinished } from '@/lib/attempt-status';
 
 // Pengiriman surat: satu surat paling lama 45 dtk (BATAS_SMTP, smtp-ulang.ts) — 60 dtk sah di Vercel Hobby.
 export const maxDuration = 60;
@@ -47,7 +49,13 @@ export const maxDuration = 60;
 const bodySchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('CANCEL'), note: z.string().max(2000).optional() }),
   z.object({ action: z.literal('REACTIVATE'), note: z.string().max(2000).optional() }),
-  z.object({ action: z.literal('EXTEND'), days: z.number().int().min(1).max(90) }),
+  /**
+   * `alasan` wajib (27 Oktober 2026, permintaan HRD) — aturan yang sama dengan
+   * REOPEN: memperpanjang link berarti memberi satu orang kesempatan yang tidak
+   * diberikan kepada yang lain, dan "kenapa dia boleh" ditanyakan belakangan.
+   * Diperiksa `periksaAlasanBuka()` di case-nya, supaya pesannya sama dengan layar.
+   */
+  z.object({ action: z.literal('EXTEND'), days: z.number().int().min(1).max(90), alasan: z.string().max(2000).optional() }),
   /**
    * Membuka kembali sesi kedaluwarsa TANPA link baru.
    *
@@ -109,6 +117,8 @@ const bodySchema = z.discriminatedUnion('action', [
     action: z.literal('EXTRA_TIME'),
     attemptId: z.string().min(1),
     minutes: z.number().int().min(1).max(180),
+    /** Wajib kalau tesnya sudah tertutup (dikirim / waktu habis) — lihat case-nya. */
+    alasan: z.string().max(2000).optional(),
   }),
   z.object({
     action: z.literal('DECIDE'),
@@ -375,8 +385,10 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         break;
       }
       case 'EXTEND': {
+        const salahAlasan = periksaAlasanBuka(body.alasan ?? '');
+        if (salahAlasan) return NextResponse.json({ message: salahAlasan }, { status: 400 });
         const session = await extendSession(params.sessionId, body.days, user.id);
-        note = `Memperpanjang masa berlaku link ${body.days} hari, sampai ${fmt(session.expiresAt)}.`;
+        note = `Memperpanjang masa berlaku link ${body.days} hari, sampai ${fmt(session.expiresAt)}. Alasan: ${(body.alasan ?? '').trim()}`;
         payload = { expiresAt: session.expiresAt, status: session.status };
         break;
       }
@@ -580,6 +592,15 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
           );
         }
 
+        // Tes yang sudah tertutup (dikirim kandidat atau waktunya habis) dibuka
+        // lagi oleh tambahan waktu, dan hasilnya tidak lagi setara dengan
+        // kandidat lain (IQ CFIT & skala Kraepelin dibandingkan antar orang).
+        // Alasan WAJIB di sana (27 Oktober 2026, permintaan HRD) — aturan yang
+        // sama dengan "Buka kembali".
+        if (isAttemptFinished(attempt.status)) {
+          const salahAlasan = periksaAlasanBuka(body.alasan ?? '');
+          if (salahAlasan) return NextResponse.json({ message: salahAlasan }, { status: 400 });
+        }
         const out = await grantExtraTime(body.attemptId, body.minutes, user.id);
         const how =
           out.mode === 'DURATION'
@@ -587,7 +608,9 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
             : out.mode === 'REOPENED'
               ? 'test dibuka kembali dan dihitung dari sekarang'
               : 'ditambahkan ke sisa waktu yang sedang berjalan';
-        note = `Menambah waktu ${body.minutes} menit untuk ${attempt.testDefinition.name} — ${how}.`;
+        note =
+          `Menambah waktu ${body.minutes} menit untuk ${attempt.testDefinition.name} — ${how}.` +
+          (body.alasan?.trim() ? ` Alasan: ${body.alasan.trim()}` : '');
         payload = { mode: out.mode, deadlineAt: out.attempt.deadlineAt };
         break;
       }

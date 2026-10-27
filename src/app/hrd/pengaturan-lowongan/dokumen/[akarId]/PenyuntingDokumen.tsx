@@ -162,6 +162,15 @@ export default function PenyuntingDokumen({
   const [isi, setIsi] = useState<Isi>(() => isiDari(berlakuAwal ? berlakuAwal : drafAwal));
   const [tersimpan, setTersimpan] = useState(() => JSON.stringify(polos(isiDari(berlakuAwal ? berlakuAwal : drafAwal))));
   const [tanyaDraf, setTanyaDraf] = useState(Boolean(berlakuAwal && drafAwal));
+  /**
+   * Isi versi yang BERLAKU, untuk mematikan "Simpan sebagai versi N" kalau isinya
+   * sama persis (27 Oktober 2026, permintaan HRD) — tanpa itu satu ketukan
+   * membuat versi kembar yang langsung dipakai lowongan. Server tidak memeriksa
+   * isi yang sama; penjagaannya di layar.
+   */
+  const [isiBerlaku, setIsiBerlaku] = useState<string | null>(() =>
+    berlakuAwal ? JSON.stringify(polos(isiDari(berlakuAwal))) : null,
+  );
 
   const [buka, setBuka] = useState<string | null>(null);
   const [pratinjau, setPratinjau] = useState<'WA' | 'APLIKASI'>('WA');
@@ -182,6 +191,7 @@ export default function PenyuntingDokumen({
   const [sasaranSeret, setSasaranSeret] = useState<number | null>(null);
 
   const berubah = JSON.stringify(polos(isi)) !== tersimpan;
+  const samaDenganBerlaku = isiBerlaku !== null && JSON.stringify(polos(isi)) === isiBerlaku;
   useTahanKeluar(berubah, 'Ada perubahan yang belum disimpan. Tinggalkan halaman ini dan buang perubahannya?');
 
   const nomor = useMemo(() => nomorPertanyaan(isi.pertanyaan), [isi.pertanyaan]);
@@ -310,6 +320,7 @@ export default function PenyuntingDokumen({
     setTersimpan(JSON.stringify(kirim));
     setTanyaDraf(false);
     if (terbitkan) {
+      setIsiBerlaku(JSON.stringify(kirim));
       setDariVersiId(out.id);
       setVersiBerlaku(out.versi);
       setVersiBerikut(out.versi + 1);
@@ -403,8 +414,14 @@ export default function PenyuntingDokumen({
             <button
               type="button"
               onClick={() => simpan(true)}
-              disabled={busy !== null}
-              title={masalah.length > 0 ? `${masalah.length} hal perlu dibetulkan dulu` : undefined}
+              disabled={busy !== null || samaDenganBerlaku}
+              title={
+                samaDenganBerlaku
+                  ? `Isinya sama persis dengan versi ${versiBerlaku} yang berlaku — tidak ada yang perlu disimpan`
+                  : masalah.length > 0
+                    ? `${masalah.length} hal perlu dibetulkan dulu`
+                    : undefined
+              }
               className={kelasTombol('utama', 'sedang')}
             >
               {busy === 'VERSI' ? 'Menyimpan…' : `Simpan sebagai versi ${versiBerikut}`}

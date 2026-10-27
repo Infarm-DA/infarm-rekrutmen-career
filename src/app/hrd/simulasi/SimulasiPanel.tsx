@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { kelasTombol } from '../_ui/Tombol';
+import Penegasan from '../_ui/Penegasan';
 
 type Mode = 'SAMA_PERSIS' | 'REKAM_VIDEO';
 
@@ -63,6 +64,8 @@ export default function SimulasiPanel({
   const [dipilih, setDipilih] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Penegasan hapus simulasi (27 Oktober 2026) — jawabannya ikut hilang, termasuk rekaman yang belum selesai. */
+  const [tanyaHapus, setTanyaHapus] = useState<Simulasi | null>(null);
 
   const tersedia = tests.filter((t) => (mode === 'SAMA_PERSIS' ? t.diSamaPersis : t.diRekamVideo));
 
@@ -138,6 +141,7 @@ export default function SimulasiPanel({
       setError(json.message ?? 'Gagal menghapus simulasi.');
       return;
     }
+    setTanyaHapus(null);
     router.refresh();
   }
 
@@ -322,7 +326,7 @@ export default function SimulasiPanel({
                   </p>
                 </div>
                 <button
-                  onClick={() => hapus(s.id)}
+                  onClick={() => setTanyaHapus(s)}
                   disabled={busy === s.id}
                   className={kelasTombol('sekunder')}
                 >
@@ -333,6 +337,30 @@ export default function SimulasiPanel({
           </ul>
         )}
       </section>
+
+      {tanyaHapus && (
+        <Penegasan
+          judul="Hapus simulasi ini?"
+          keterangan={tanyaHapus.tes.map((t) => t.nama).join(', ')}
+          labelLanjut="Ya, hapus"
+          varian="bahaya"
+          sedang={busy === tanyaHapus.id}
+          galat={error}
+          onBatal={() => setTanyaHapus(null)}
+          onLanjut={() => hapus(tanyaHapus.id)}
+        >
+          <p className="m-0">
+            Simulasi ini beserta seluruh jawabannya dihapus dan tautannya berhenti bekerja. Tidak bisa
+            dibatalkan.
+          </p>
+          {tanyaHapus.mode === 'REKAM_VIDEO' && (
+            <p className="m-0 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-900">
+              Ini simulasi <strong>rekam video</strong>. Kalau perekaman belum selesai, tab yang sedang
+              dipakai merekam akan berhenti bekerja.
+            </p>
+          )}
+        </Penegasan>
+      )}
     </div>
   );
 }

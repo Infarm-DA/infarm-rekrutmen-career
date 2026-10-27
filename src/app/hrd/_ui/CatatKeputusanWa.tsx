@@ -8,6 +8,7 @@ import { PeringatanDuaHrd } from './PeringatanDuaHrd';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
 import PilihJam from './PilihJam';
+import Penegasan from './Penegasan';
 import { bacaWaktuWib } from '@/lib/kalender';
 import { periksaJamMenjawab } from '@/lib/riwayat-aturan';
 
@@ -74,6 +75,12 @@ export default function CatatKeputusanWa({
   const [error, setError] = useState<string | null>(null);
   const [sow, setSow] = useState<Sow>('BELUM');
   const [catatan, setCatatan] = useState('');
+  /**
+   * Penegasan "Lanjut" (27 Oktober 2026, permintaan HRD): keputusan ini membuka
+   * jalan ke psikotes. Sikap SoW yang dipilih dibacakan ulang, dan kalau bukan
+   * "Setuju" diberi kotak amber — SoW tetap keterangan, tidak mengunci apa pun.
+   */
+  const [tanyaLanjut, setTanyaLanjut] = useState(false);
   const [sibuk, setSibuk] = useState(false);
   // "Kandidat menjawab pada" (M2a): tanggal + jam dipisah, alasan yang sama
   // dengan jadwal interview — kotak jam bawaan peramban bisa tampil AM/PM.
@@ -142,6 +149,7 @@ export default function CatatKeputusanWa({
   }
 
   return (
+    <>
     <Modal
       tutup={tutup}
       label="Catat keputusan prescreening"
@@ -165,7 +173,7 @@ export default function CatatKeputusanWa({
             Cadangan
           </button>
           <button
-            onClick={() => void catat('LANJUT')}
+            onClick={() => setTanyaLanjut(true)}
             disabled={!data || sibuk || masalahJam !== null}
             className={kelasTombol('utama', 'sedang')}
           >
@@ -272,6 +280,38 @@ export default function CatatKeputusanWa({
         </label>
       </div>
     </Modal>
+
+    {tanyaLanjut && (
+      <Penegasan
+        judul={`Lanjutkan ke ${tujuanLanjut.toLowerCase()}?`}
+        keterangan={data?.nama}
+        labelLanjut={`Ya, lanjut ke ${tujuanLanjut.toLowerCase()}`}
+        sedang={sibuk}
+        galat={error}
+        onBatal={() => setTanyaLanjut(false)}
+        onLanjut={async () => {
+          await catat('LANJUT');
+          setTanyaLanjut(false);
+        }}
+      >
+        <p className="m-0">
+          <strong>{data?.nama ?? 'Kandidat'}</strong> dinyatakan lolos prescreening dan pindah ke tab{' '}
+          <strong>{tujuanLanjut}</strong>. Belum ada yang dikirim.
+        </p>
+        <p className="m-0">
+          Sikap terhadap SoW yang dicatat:{' '}
+          <strong>{sow === 'SETUJU' ? 'Setuju' : sow === 'TIDAK_SETUJU' ? 'Tidak setuju' : 'Belum menjawab'}</strong>.
+        </p>
+        {sow !== 'SETUJU' && (
+          <p className="m-0 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-900">
+            {sow === 'TIDAK_SETUJU'
+              ? 'Kandidat menyatakan tidak setuju dengan SoW. Pastikan memang tetap dilanjutkan.'
+              : 'Kandidat belum menyatakan sikap terhadap SoW. Pastikan ini disengaja, atau pilih sikapnya dulu.'}
+          </p>
+        )}
+      </Penegasan>
+    )}
+    </>
   );
 }
 

@@ -45,7 +45,7 @@ export default function KelolaLowongan({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [kabar, setKabar] = useState<string | null>(null);
-  const [tanya, setTanya] = useState<'TUTUP' | 'GABUNG' | 'HAPUS' | null>(null);
+  const [tanya, setTanya] = useState<'TUTUP' | 'BUKA' | 'GABUNG' | 'HAPUS' | null>(null);
   const [gabungKe, setGabungKe] = useState('');
   const [pratinjau, setPratinjau] = useState<RingkasGabung | 'memuat' | { galat: string } | null>(null);
 
@@ -107,7 +107,13 @@ export default function KelolaLowongan({
         <span className="text-meta text-tinta-redup">Lowongan {aktif ? 'dibuka' : 'ditutup'}</span>
         <button
           type="button"
-          onClick={() => (aktif && berjalan > 0 ? setTanya(tanya === 'TUTUP' ? null : 'TUTUP') : void ubahAktif(!aktif))}
+          // Menutup DAN membuka lagi sama-sama ditegaskan (27 Oktober 2026,
+          // permintaan HRD) — saklar mudah tersentuh tanpa sengaja, dan keduanya
+          // mengubah apa yang ditawarkan ke lamaran baru.
+          onClick={() => {
+            const mau = aktif ? 'TUTUP' : 'BUKA';
+            setTanya(tanya === mau ? null : mau);
+          }}
           disabled={busy === 'aktif'}
           aria-pressed={aktif}
           title={aktif ? 'Tutup lowongan' : 'Buka lagi'}
@@ -139,13 +145,39 @@ export default function KelolaLowongan({
         <p className="rounded-xl border border-brand-200 bg-brand-50 px-3 py-2 text-meta font-semibold text-brand-800">{kabar}</p>
       )}
 
+      {tanya === 'BUKA' && !aktif && (
+        <div className="max-w-baca rounded-lg border border-zinc-200 bg-zinc-50 p-3">
+          <p className="text-meta leading-relaxed text-tinta">
+            Buka lagi lowongan <strong>{nama}</strong>? Lowongan ini kembali muncul di pilihan posisi dan
+            ditawarkan lagi saat memilih posisi kandidat.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <button type="button" onClick={() => void ubahAktif(true)} disabled={busy === 'aktif'} className={kelasTombol('utama')}>
+              Buka lagi
+            </button>
+            <button type="button" onClick={() => setTanya(null)} className={kelasTombol('sekunder')}>
+              Batal
+            </button>
+          </div>
+        </div>
+      )}
+
       {tanya === 'TUTUP' && aktif && (
         <div className="max-w-baca rounded-lg border border-amber-200 bg-amber-50 p-3">
           <p className="text-meta leading-relaxed text-amber-900">
-            <strong className="tabular-nums">{berjalan} kandidat</strong> lowongan ini masih berjalan. Menutupnya{' '}
-            <strong>tidak menghentikan</strong> proses mereka — tes, interview, dan penawaran tetap jalan — tapi
-            barisnya di Progress rekrutmen akan bertanda <strong>“lowongan ditutup”</strong>, dan lowongan ini berhenti
-            diusulkan untuk lamaran baru.
+            {berjalan > 0 ? (
+              <>
+                <strong className="tabular-nums">{berjalan} kandidat</strong> lowongan ini masih berjalan. Menutupnya{' '}
+                <strong>tidak menghentikan</strong> proses mereka — tes, interview, dan penawaran tetap jalan — tapi
+                barisnya di Progress rekrutmen akan bertanda <strong>“lowongan ditutup”</strong>, dan lowongan ini
+                berhenti diusulkan untuk lamaran baru.
+              </>
+            ) : (
+              <>
+                Tutup lowongan <strong>{nama}</strong>? Lowongan ini berhenti diusulkan untuk lamaran baru dan
+                hilang dari pilihan posisi. Tidak ada kandidat yang sedang berjalan.
+              </>
+            )}
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <button type="button" onClick={() => void ubahAktif(false)} disabled={busy === 'aktif'} className={kelasTombol('utama')}>

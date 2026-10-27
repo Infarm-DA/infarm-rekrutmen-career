@@ -1227,6 +1227,22 @@ export default async function LamaranPage({
            dibaca dari lowongan orang itu, bukan dicentang sendiri. */
         aksi={<InputLamaran mailAktif={mailAktif} lowongan={lowongan} />}
         bantuan={mail || (kirim.smtpSiap && !kirim.penolakanMenyala) ? caraKerja : undefined}
+        /* Keadaan sebaliknya justru lebih perlu diumumkan: menandai "tidak
+           lolos" berubah dari catatan internal jadi tindakan yang mengirim
+           surat ke orang, dan surat tidak bisa ditarik kembali. Ringkas di
+           baris tombol (27 Oktober 2026, permintaan HRD) — dulu kotak amber
+           selebar halaman yang mendorong tabel ke bawah; kalimat lengkapnya
+           di tooltip. */
+        penanda={
+          kirim.smtpSiap && kirim.penolakanMenyala ? (
+            <span
+              title="Menandai pelamar tidak lolos — di halaman ini maupun setelah tes — mengirim surat pemberitahuan ke alamat pelamar, dan surat yang sudah terkirim tidak bisa ditarik kembali. Alasan yang dipilih tidak ikut dikirim; itu tetap catatan internal."
+              className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-meta text-amber-900"
+            >
+              <strong>Surat penolakan menyala</strong> · Menandai tidak lolos akan mengirimkan email ke pelamar
+            </span>
+          ) : undefined
+        }
       />
 
       {!kirim.smtpSiap && (
@@ -1239,18 +1255,6 @@ export default async function LamaranPage({
             <code>SMTP_FROM_EMAIL</code> untuk mengaktifkannya.
           </p>
         </div>
-      )}
-
-      {/* Keadaan sebaliknya justru lebih perlu diumumkan: menandai "tidak lolos"
-          berubah dari catatan internal jadi tindakan yang mengirim surat ke
-          orang, dan surat tidak bisa ditarik kembali. */}
-      {kirim.smtpSiap && kirim.penolakanMenyala && (
-        <p className="mt-3.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-isi text-amber-900">
-          <strong>Surat penolakan sedang menyala.</strong> Menandai pelamar{' '}
-          <strong>tidak lolos</strong> — baik di halaman ini maupun setelah tes — akan mengirim surat
-          pemberitahuan ke alamat pelamar, dan surat yang sudah terkirim tidak bisa ditarik kembali.
-          Alasan yang dipilih tidak ikut dikirim; itu tetap catatan internal.
-        </p>
       )}
 
       {!mailAktif && (

@@ -7,6 +7,7 @@ import { kelasTombol } from '../../_ui/Tombol';
 import { KELAS_ISIAN } from '../../_ui/Isian';
 import { ALASAN_MIN } from '@/lib/norma';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
+import Penegasan from '../../_ui/Penegasan';
 
 /**
  * Tindakan atas satu hasil.
@@ -40,12 +41,16 @@ export default function ReviewActions({
   const [hitungBuka, setHitungBuka] = useState(false);
   const [normaId, setNormaId] = useState('');
   const [alasan, setAlasan] = useState('');
+  /**
+   * "Tandai untuk review SPV HRD" memakai jendela biasa, bukan `window.prompt`
+   * (27 Oktober 2026, permintaan HRD) — kotak bawaan peramban tidak bisa
+   * menyebut hasil siapa yang ditandai, dan Batal-nya dulu tetap menandai.
+   */
+  const [tanyaTandai, setTanyaTandai] = useState(false);
+  const [catatanSpv, setCatatanSpv] = useState('');
 
-  async function act(action: 'CONFIRMED_CORRECT' | 'FLAGGED_FOR_PSYCHOLOGIST') {
-    const note =
-      action === 'FLAGGED_FOR_PSYCHOLOGIST'
-        ? window.prompt('Catatan untuk SPV HRD (opsional):') ?? ''
-        : '';
+  async function act(action: 'CONFIRMED_CORRECT' | 'FLAGGED_FOR_PSYCHOLOGIST'): Promise<boolean> {
+    const note = action === 'FLAGGED_FOR_PSYCHOLOGIST' ? catatanSpv.trim() : '';
 
     setBusy(action);
     setError(null);
@@ -59,10 +64,11 @@ export default function ReviewActions({
       const body = res ? await res.json().catch(() => ({})) : {};
       setError(body.message ?? 'Gagal menyimpan tindakan.');
       setBusy(null);
-      return;
+      return false;
     }
     setBusy(null);
     router.refresh();
+    return true;
   }
 
   async function hitungUlang() {
@@ -101,7 +107,7 @@ export default function ReviewActions({
           {status === 'CONFIRMED' ? 'Sudah dikonfirmasi' : 'Konfirmasi hasil benar'}
         </button>
         <button
-          onClick={() => act('FLAGGED_FOR_PSYCHOLOGIST')}
+          onClick={() => setTanyaTandai(true)}
           disabled={busy !== null || status === 'FLAGGED_FOR_PSYCHOLOGIST'}
           className={kelasTombol('sekunder', 'sedang')}
         >
@@ -173,7 +179,37 @@ export default function ReviewActions({
           </div>
         </div>
       )}
-      {error && <p className="text-isi text-rose-700">{error}</p>}
+      {tanyaTandai && (
+        <Penegasan
+          judul="Tandai untuk review SPV HRD?"
+          keterangan="Hasil ini ditandai perlu diperiksa atasan sebelum dipakai memutuskan."
+          labelLanjut="Ya, tandai"
+          sedang={busy === 'FLAGGED_FOR_PSYCHOLOGIST'}
+          galat={error}
+          onBatal={() => setTanyaTandai(false)}
+          onLanjut={async () => {
+            if (await act('FLAGGED_FOR_PSYCHOLOGIST')) {
+              setTanyaTandai(false);
+              setCatatanSpv('');
+            }
+          }}
+        >
+          <label className="block text-meta font-semibold text-tinta" htmlFor="catatan-spv">
+            Catatan untuk SPV HRD (opsional)
+          </label>
+          <textarea
+            id="catatan-spv"
+            rows={3}
+            value={catatanSpv}
+            onChange={(e) => setCatatanSpv(e.target.value)}
+            placeholder="mis. jawaban DISC tampak asal, mohon dicek sebelum interview"
+            className={`${KELAS_ISIAN} w-full`}
+          />
+          <p className="m-0 text-meta text-tinta-redup">Catatan ini hanya terbaca HRD, tidak sampai ke kandidat.</p>
+        </Penegasan>
+      )}
+
+      {error && !tanyaTandai && <p className="text-isi text-rose-700">{error}</p>}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import type { HiringDecision } from '@prisma/client';
 import KonfirmasiKirim from '@/app/hrd/_ui/KonfirmasiKirim';
 import { kelasTombol } from '../../_ui/Tombol';
+import Penegasan from '../../_ui/Penegasan';
 import { KELAS_ISIAN, KELAS_LABEL } from '../../_ui/Isian';
 import { PilihAlasanTidakLolos } from '../../_ui/PilihAlasanTidakLolos';
 import type { KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
@@ -81,12 +82,19 @@ export function DecisionPanel({
   const [ubah, setUbah] = useState(decision === null);
   /** Penegasan sebelum surat penolakan berangkat. Lihat `KonfirmasiKirim`. */
   const [tanyaTolak, setTanyaTolak] = useState(false);
+  /**
+   * Penegasan "Cabut" (27 Oktober 2026, permintaan HRD): mencabut keputusan
+   * memindahkan kandidat kembali ke tab Psikotes dan mengubah jejaknya. Surat
+   * yang sudah berangkat (penolakan) tidak ikut ditarik — itu yang paling perlu
+   * dikatakan sebelum tombolnya ditekan.
+   */
+  const [tanyaCabut, setTanyaCabut] = useState(false);
   /** Alasan tidak lolos dari dropdown — wajib untuk "tidak lolos" (26 Oktober 2026). */
   const [alasanKode, setAlasanKode] = useState<KodeAlasanTidakLolos | ''>('');
   // Hasil pengiriman surat pemberitahuan, kalau keputusannya "tidak lolos".
   const [emailStatus, setEmailStatus] = useState<HasilKirim | null>(null);
 
-  async function simpan(nilai: HiringDecision | null) {
+  async function simpan(nilai: HiringDecision | null): Promise<boolean> {
     setBusy(true);
     setError(null);
     setEmailStatus(null);
@@ -106,13 +114,14 @@ export function DecisionPanel({
 
     if (!res.ok) {
       setError(json.message ?? 'Gagal menyimpan keputusan.');
-      return;
+      return false;
     }
     // Keputusan tetap tersimpan walau suratnya gagal — hasilnya ditampilkan
     // apa adanya supaya HRD tahu perlu mengabari sendiri atau tidak.
     setEmailStatus((json.email as HasilKirim | undefined) ?? null);
     setUbah(false);
     router.refresh();
+    return true;
   }
 
   const terpilih = PILIHAN.find((p) => p.key === decision);
@@ -182,7 +191,7 @@ export function DecisionPanel({
               Ubah keputusan
             </button>
             <button
-              onClick={() => simpan(null)}
+              onClick={() => setTanyaCabut(true)}
               disabled={busy}
               className={kelasTombol('sekunder')}
             >
@@ -294,6 +303,33 @@ export function DecisionPanel({
             </p>
           )}
         </div>
+      )}
+
+      {tanyaCabut && (
+        <Penegasan
+          judul="Cabut keputusan?"
+          keterangan={nama}
+          labelLanjut="Ya, cabut keputusan"
+          varian="bahaya"
+          sedang={busy}
+          galat={error}
+          onBatal={() => setTanyaCabut(false)}
+          onLanjut={async () => {
+            if (await simpan(null)) setTanyaCabut(false);
+          }}
+        >
+          <p className="m-0">
+            Keputusan <strong>{PILIHAN.find((p) => p.key === decision)?.label ?? 'yang tercatat'}</strong>{' '}
+            untuk <strong>{nama}</strong> akan dihapus, dan kandidat kembali ke tab Psikotes menunggu
+            keputusan baru.
+          </p>
+          {decision === 'REJECTED' && (
+            <p className="m-0 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-900">
+              Surat penolakan yang sudah terkirim <strong>tidak bisa ditarik</strong>. Kalau kandidat
+              sudah menerimanya, kabari dia secara terpisah.
+            </p>
+          )}
+        </Penegasan>
       )}
 
       {tanyaTolak && (

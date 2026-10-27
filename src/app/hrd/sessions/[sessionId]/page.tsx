@@ -20,6 +20,7 @@ import { DecisionPanel } from './DecisionPanel';
 import { InterviewPanel } from './InterviewPanel';
 import { TahapanPanel } from './TahapanPanel';
 import { sebutanTesHrd } from '@/lib/nama-tes';
+import { isAttemptFinished } from '@/lib/attempt-status';
 import { kelasTombol } from '../../_ui/Tombol';
 import { Lencana } from '../../_ui/Lencana';
 
@@ -268,6 +269,9 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
                     attemptId={a.id}
                     disabled={Boolean(extraTimeBlocked)}
                     disabledReason={extraTimeBlocked ?? undefined}
+                    nama={namaTampil}
+                    namaTes={sebutanTesHrd(a.testDefinition.name, a.testDefinition.code)}
+                    tertutup={isAttemptFinished(a.status)}
                   />
                   {a.result && (
                     <Link

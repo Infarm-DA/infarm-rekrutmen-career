@@ -735,6 +735,8 @@ function KelolaJenis({
   const [nama, setNama] = useState('');
   const [keterangan, setKeterangan] = useState('');
   const [kabar, setKabar] = useState<string | null>(null);
+  /** Hapus dua langkah (27 Oktober 2026, permintaan HRD) — satu klik dulu langsung menghapus. */
+  const [yakinHapus, setYakinHapus] = useState<string | null>(null);
   const masalah = useMemo(
     () => (nama.trim() === '' ? [] : periksaNamaJenisForm(nama, jenis.map((j) => j.nama))),
     [nama, jenis],
@@ -761,20 +763,36 @@ function KelolaJenis({
                 </span>
                 {j.bawaan ? (
                   <span className="shrink-0 text-meta text-tinta-redup">bawaan</span>
+                ) : yakinHapus === j.id ? (
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    <span className="text-meta text-rose-700">Hapus jenis ini?</span>
+                    <button
+                      type="button"
+                      disabled={busy !== null}
+                      className={kelasTombol('bahaya', 'kecil')}
+                      onClick={async () => {
+                        const out = await panggil(
+                          `/api/hrd/screening/jenis-form?id=${encodeURIComponent(j.id)}`,
+                          { method: 'DELETE' },
+                          `hapus-jenis-${j.id}`,
+                        );
+                        setYakinHapus(null);
+                        if (out) setKabar(`Jenis "${out.nama}" dihapus.`);
+                      }}
+                    >
+                      Ya, hapus
+                    </button>
+                    <button type="button" onClick={() => setYakinHapus(null)} className={kelasTombol('sekunder', 'kecil')}>
+                      Batal
+                    </button>
+                  </span>
                 ) : (
                   <button
                     type="button"
                     disabled={busy !== null}
                     aria-label={`Hapus jenis ${j.nama}`}
                     className={kelasTombol('bahayaGaris', 'kecil', 'shrink-0')}
-                    onClick={async () => {
-                      const out = await panggil(
-                        `/api/hrd/screening/jenis-form?id=${encodeURIComponent(j.id)}`,
-                        { method: 'DELETE' },
-                        `hapus-jenis-${j.id}`,
-                      );
-                      if (out) setKabar(`Jenis "${out.nama}" dihapus.`);
-                    }}
+                    onClick={() => setYakinHapus(j.id)}
                   >
                     Hapus
                   </button>

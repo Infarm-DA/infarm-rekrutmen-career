@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
+import Penegasan from './Penegasan';
 import { LABEL_BAGIAN_PENDEK, type BagianHasil } from '@/lib/hasil-user';
 
 /**
@@ -104,6 +105,12 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
   const [hari, setHari] = useState(30);
   const [busy, setBusy] = useState(false);
   const [kabar, setKabar] = useState<string[] | null>(null);
+  /**
+   * Penegasan terakhir (27 Oktober 2026, permintaan HRD): yang berangkat hasil
+   * psikometri seseorang dan TIDAK bisa ditarik. Menyebut setiap penerima,
+   * alamatnya, dan bagian yang terbaca olehnya — sama dengan versi massal.
+   */
+  const [tanya, setTanya] = useState(false);
 
   /**
    * Isinya dibaca saat panelnya DIBUKA, bukan saat jendelanya dibuka.
@@ -310,7 +317,7 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
           <span className="text-label text-tinta-redup">hari</span>
         </label>
         <button
-          onClick={() => void kirim()}
+          onClick={() => setTanya(true)}
           disabled={busy || pilih.length === 0 || !adaHasil || tanpaBagian.length > 0}
           className={kelasTombol('utama', 'sedang')}
         >
@@ -338,6 +345,39 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
         dan dari prescreening yang terbaca hanya keputusan, sikap SoW, dan tanggalnya — catatan HRD
         tidak ikut. Yang tercentang di atas menggantikan izin tautan sebelumnya.
       </p>
+
+      {tanya && isi && (
+        <Penegasan
+          judul={`Kirim hasil ${isi.namaKandidat}?`}
+          keterangan="Surat berisi tautan hasil berangkat ke setiap user di bawah."
+          labelLanjut={`Ya, kirim ke ${pilih.length} user`}
+          sedang={busy}
+          galat={error}
+          onBatal={() => setTanya(false)}
+          onLanjut={async () => {
+            await kirim();
+            setTanya(false);
+          }}
+        >
+          <ul className="m-0 max-h-60 list-none overflow-y-auto rounded-[10px] border border-zinc-200 px-3 py-2.5">
+            {isi.users
+              .filter((u) => pilih.includes(u.id))
+              .map((u) => (
+                <li key={u.id} className="py-0.5">
+                  <span className="font-semibold">{u.nama}</span>{' '}
+                  <span className="text-tinta-redup">&lt;{u.email}&gt;</span>
+                  <span className="text-meta text-tinta-redup">
+                    {' '}— {(bagianUser[u.id] ?? []).map((b) => LABEL_BAGIAN_PENDEK[b]).join(', ')}
+                  </span>
+                </li>
+              ))}
+          </ul>
+          <p className="m-0 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-900">
+            Hasil yang sudah dikirim <strong>tidak bisa ditarik</strong>. Tautannya berlaku {hari} hari
+            dan bisa dibuka tanpa login oleh siapa pun yang memegangnya.
+          </p>
+        </Penegasan>
+      )}
 
       {kabar && (
         <ul className="mt-2 space-y-1 rounded-lg border border-zinc-200 bg-white p-2 text-meta">

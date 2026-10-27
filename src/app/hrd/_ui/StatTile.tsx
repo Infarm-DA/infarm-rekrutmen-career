@@ -59,6 +59,7 @@ export function PageHeader({
   lencana,
   aksi,
   bantuan,
+  penanda,
 }: {
   judul: string;
   keterangan?: string;
@@ -77,7 +78,19 @@ export function PageHeader({
    * (21 Oktober 2026). Berbeda dari `aksi`, yang rata bawah dengan keterangan.
    */
   bantuan?: React.ReactNode;
+  /**
+   * Keadaan ringkas yang perlu terus terlihat (mis. "Surat penolakan
+   * menyala"), di kelompok tombol kanan sebelum "Cara kerja", dipisah "|"
+   * (27 Oktober 2026, permintaan HRD) — menggantikan kotak amber selebar
+   * halaman yang mendorong tabel ke bawah. Hanya dipakai bersama `aksi`.
+   */
+  penanda?: React.ReactNode;
 }) {
+  const pemisah = (
+    <span aria-hidden className="select-none text-zinc-300">
+      |
+    </span>
+  );
   return (
     // Mockup Oktober 2026: judul Montserrat 24/700, keterangan 12px abu, tombol
     // rata bawah dengan judulnya.
@@ -104,12 +117,12 @@ export function PageHeader({
       {/* Halaman bertombol (Progress rekrutmen): "Cara kerja" sebaris dengan
           tombolnya, dipisah "|" — keterangan dan tindakan tetap terbaca dua
           kelompok (21 Oktober 2026, permintaan HRD). */}
-      {aksi && bantuan ? (
+      {aksi && (bantuan || penanda) ? (
         <div className="flex flex-wrap items-center gap-3">
+          {penanda}
+          {penanda && bantuan && pemisah}
           {bantuan}
-          <span aria-hidden className="select-none text-zinc-300">
-            |
-          </span>
+          {pemisah}
           {aksi}
         </div>
       ) : (
