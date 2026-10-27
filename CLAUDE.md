@@ -6100,7 +6100,7 @@ supaya pesan berurutan dari nomor HRD tidak berbunyi sama (mudah ditandai spam).
   dibuang. Judul wajib di `wa_templates`, opsional di layar: versi tanpa judul
   disimpan "Versi B" dan dibaca kembali sebagai tanpa judul; hurufnya mengikuti
   urutan variasi (bisa bergeser kalau yang di depan dihapus), batasnya
-  `BATAS_JUMLAH_TEMPLATE` (10).
+  `BATAS_JUMLAH_TEMPLATE` (= `BATAS_VERSI_WA`, 5 — dulu 10).
 - **Gabungkan lowongan**: aturan lama per baris tetap — template tujuan menang,
   SEMUA versi asal dibuang (atau dipindah semua kalau tujuan belum punya);
   kunci baru ikut `varian`.

@@ -1,4 +1,4 @@
-import { periksaTemplateKiriman } from './template-kiriman';
+import { BATAS_VERSI_WA, periksaTemplateKiriman } from './template-kiriman';
 
 /**
  * Template pesan WhatsApp yang disusun HRD (22 September 2026).
@@ -54,8 +54,12 @@ export type KunciPenanda = (typeof PENANDA_TEMPLATE)[number]['kunci'];
 
 export const BATAS_JUDUL_TEMPLATE = 100;
 export const BATAS_ISI_TEMPLATE = 4000;
-/** Jaring pengaman terhadap salah tekan, bukan aturan HRD (yang diminta lima). */
-export const BATAS_JUMLAH_TEMPLATE = 10;
+/**
+ * Sama dengan batas versi WhatsApp pesan lain (`BATAS_VERSI_WA`, 5) sejak
+ * 27 Oktober 2026 — dulu 10. Variasi yang sudah lebih dari lima tetap
+ * tersimpan; yang baru saja tidak bisa ditambah sampai jumlahnya di bawah lima.
+ */
+export const BATAS_JUMLAH_TEMPLATE = BATAS_VERSI_WA;
 
 const POLA_PENANDA = /\{\{\s*([^{}]*?)\s*\}\}/g;
 
