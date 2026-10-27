@@ -12,6 +12,7 @@ import TinjauHasilTes, { type HasilSesi } from '../_ui/TinjauHasilTes';
 import JadwalInterview, { type JadwalSesi } from '../_ui/JadwalInterview';
 import PanelWaInterview from '../_ui/PanelWaInterview';
 import KonfirmasiKirim, { type PenerimaSurat } from '../_ui/KonfirmasiKirim';
+import Penegasan from '../_ui/Penegasan';
 import KirimHasilMassal from '../_ui/KirimHasilMassal';
 import PindahLolosCv, { type KandidatPindah } from '../_ui/PindahLolosCv';
 import type { KandidatPemetaan } from '../_ui/PemilihLowonganKandidat';
@@ -1855,6 +1856,11 @@ export default function LamaranList({
   const [jadwalFor, setJadwalFor] = useState<string | null>(null);
   /** Pop-up "Pindahkan ke Lolos CV" (20 Oktober 2026) — 1 atau banyak. */
   const [pindahFor, setPindahFor] = useState<string[] | null>(null);
+  /**
+   * Penegasan "Cadangan" massal (27 Oktober 2026, permintaan HRD): dulu langsung
+   * jalan untuk semua yang dicentang — mudah salah centang. Menyebut nama-namanya.
+   */
+  const [tanyaCadangan, setTanyaCadangan] = useState<{ id: string; nama: string }[] | null>(null);
   /** Jendela kirim prescreening / link psikotes (20 Oktober 2026). */
   const [kirimFor, setKirimFor] = useState<{
     jenis: 'PRESCREENING' | 'PSIKOTES' | 'PRESCREENING_WA';
@@ -2854,11 +2860,7 @@ export default function LamaranList({
                 {MASSAL_TAB[tab].includes('TUNDA') && (
                   <button
                     onClick={() =>
-                      massal(
-                        terpilih.map((i) => i.id),
-                        { action: 'CADANGAN' },
-                        (n) => `${n} lamaran dijadikan cadangan. Tidak ada surat yang dikirim.`,
-                      )
+                      setTanyaCadangan(terpilih.map((i) => ({ id: i.id, nama: i.applicantName ?? i.applicantEmail })))
                     }
                     className={kelasTombol('cadangan', 'kecil')}
                   >
@@ -4635,6 +4637,35 @@ export default function LamaranList({
           sendirinya. */}
 
       {/* ------------------- Pop-up "Pindahkan ke Lolos CV" (20 Oktober 2026) */}
+      {tanyaCadangan && (
+        <Penegasan
+          judul={`Jadikan ${tanyaCadangan.length} lamaran cadangan?`}
+          labelLanjut="Ya, jadikan cadangan"
+          varian="cadangan"
+          onBatal={() => setTanyaCadangan(null)}
+          onLanjut={() => {
+            const ids = tanyaCadangan.map((x) => x.id);
+            setTanyaCadangan(null);
+            void massal(ids, { action: 'CADANGAN' }, (n) => `${n} lamaran dijadikan cadangan. Tidak ada surat yang dikirim.`);
+          }}
+        >
+          <ul className="m-0 max-h-60 list-none overflow-y-auto rounded-[10px] border border-zinc-200 px-3 py-2.5">
+            {tanyaCadangan.slice(0, 12).map((x) => (
+              <li key={x.id} className="py-0.5 font-semibold">
+                {x.nama}
+              </li>
+            ))}
+            {tanyaCadangan.length > 12 && (
+              <li className="py-0.5 text-tinta-redup">…dan {tanyaCadangan.length - 12} lainnya</li>
+            )}
+          </ul>
+          <p className="m-0 text-meta text-tinta-redup">
+            Mereka pindah ke tab Cadangan. Tidak ada surat yang dikirim, dan bisa dikembalikan lewat
+            “Batalkan cadangan” di menu ⋯.
+          </p>
+        </Penegasan>
+      )}
+
       {pindahFor && (
         <PindahLolosCv
           kandidat={pindahFor

@@ -9,6 +9,7 @@ import { Inisial, Panel, PanelHead, Pil, TableHead, selIsi, selKepala } from '..
 import { kelasTombol } from '../_ui/Tombol';
 import { KELAS_ISIAN, KELAS_LABEL } from '../_ui/Isian';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
+import Penegasan from '../_ui/Penegasan';
 
 /**
  * Daftar akun HRD beserta tindakannya.
@@ -30,6 +31,12 @@ export default function UserManager({
   const [newPassword, setNewPassword] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [showAdd, setShowAdd] = useState(false);
+  /**
+   * Penegasan menonaktifkan akun (27 Oktober 2026, permintaan HRD): berlaku
+   * SEKETIKA — orangnya terputus walau sedang mengisi sesuatu. Mengaktifkan
+   * kembali tidak ditanya: tidak ada yang hilang karenanya.
+   */
+  const [tanyaNonaktif, setTanyaNonaktif] = useState<HrdUserRow | null>(null);
 
   async function act(id: string, body: Record<string, unknown>, sukses?: string) {
     setBusyId(id);
@@ -161,13 +168,9 @@ export default function UserManager({
                       </button>
                       <button
                         onClick={() =>
-                          act(
-                            u.id,
-                            { action: 'SET_ACTIVE', isActive: !u.isActive },
-                            u.isActive
-                              ? `${u.name} dinonaktifkan dan langsung keluar dari aplikasi.`
-                              : `${u.name} diaktifkan kembali.`,
-                          )
+                          u.isActive
+                            ? setTanyaNonaktif(u)
+                            : act(u.id, { action: 'SET_ACTIVE', isActive: true }, `${u.name} diaktifkan kembali.`)
                         }
                         disabled={saya || busy}
                         title={saya ? 'Akun sendiri tidak bisa dinonaktifkan' : undefined}
@@ -234,6 +237,34 @@ export default function UserManager({
         </table>
         </div>
       </Panel>
+
+      {tanyaNonaktif && (
+        <Penegasan
+          judul="Nonaktifkan akun ini?"
+          keterangan={`${tanyaNonaktif.name} · ${tanyaNonaktif.email}`}
+          labelLanjut="Ya, nonaktifkan"
+          varian="bahaya"
+          sedang={busyId === tanyaNonaktif.id}
+          onBatal={() => setTanyaNonaktif(null)}
+          onLanjut={async () => {
+            const ok = await act(
+              tanyaNonaktif.id,
+              { action: 'SET_ACTIVE', isActive: false },
+              `${tanyaNonaktif.name} dinonaktifkan dan langsung keluar dari aplikasi.`,
+            );
+            if (ok) setTanyaNonaktif(null);
+          }}
+        >
+          <p className="m-0">
+            <strong>{tanyaNonaktif.name}</strong> langsung terputus dan tidak bisa masuk lagi. Kalau
+            dia sedang mengisi sesuatu sekarang, simpanannya berikutnya akan ditolak.
+          </p>
+          <p className="m-0 text-meta text-tinta-redup">
+            Data dan catatan yang pernah ia buat tetap tersimpan. Akunnya bisa diaktifkan lagi kapan
+            saja.
+          </p>
+        </Penegasan>
+      )}
     </div>
   );
 }

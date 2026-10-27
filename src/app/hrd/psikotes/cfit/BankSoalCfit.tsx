@@ -254,7 +254,7 @@ export default function BankSoalCfit({
             {isi.length === 0 ? (
               <p className="m-0 text-isi text-tinta-redup">Belum ada soal di bagian ini.</p>
             ) : (
-              <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}>
+              <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))' }}>
                 {isi.map((s) => (
                   <KartuSoal
                     key={s.itemNumber}
@@ -343,7 +343,10 @@ function KartuSoal({
   const lebar = s.gambar?.lebar ?? s.lebarRepo;
   const tajam = lebar !== null && lebar >= LEBAR_MIN_GANTI;
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-3">
+    // `min-w-0`: kartu di kisi tidak boleh melebar mengikuti isinya — lencana
+    // dan tombol yang tidak bisa turun baris dulu meluber keluar kartu
+    // (27 Oktober 2026).
+    <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-3">
       <button
         type="button"
         onClick={onPerbesar}
@@ -364,15 +367,19 @@ function KartuSoal({
             kunci {kunci ? kunci.join(' ') || '—' : '•'.repeat(Math.max(1, jumlahJawaban))}
           </Lencana>
         )}
-        <Lencana
-          nada={lebar === null ? 'merah' : tajam ? 'hijau' : 'amber'}
-          title={s.gambar?.diganti ? `diganti oleh ${s.gambar.diganti.oleh}` : undefined}
-        >
+        <Lencana nada={lebar === null ? 'merah' : tajam ? 'hijau' : 'amber'}>
           {lebar === null ? 'lebar tak terbaca' : `${lebar.toLocaleString('id-ID')} px`}
-          {s.gambar?.diganti && ` · diganti ${s.gambar.diganti.pada}`}
         </Lencana>
       </div>
-      <div className="flex gap-1.5">
+      {/* Keterangan penggantian di barisnya sendiri, bukan di dalam lencana:
+          lencana tidak turun baris, dan tanggal + jam membuatnya lebih lebar
+          dari kartu. */}
+      {s.gambar?.diganti && (
+        <p className="m-0 text-meta text-tinta-redup" title={`diganti oleh ${s.gambar.diganti.oleh}`}>
+          Diganti {s.gambar.diganti.pada}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-1.5">
         <Tombol onClick={onPerbesar}>Perbesar</Tombol>
         {admin && (
           <Tombol

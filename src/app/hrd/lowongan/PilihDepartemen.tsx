@@ -73,6 +73,12 @@ function KelolaDepartemen({
   const [nama, setNama] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * Hapus dua langkah (27 Oktober 2026, permintaan HRD): departemen yang belum
+   * dipakai langsung hilang begitu ditekan. Yang masih dipakai tetap langsung
+   * dikirim — penolakan server (berapa lowongan) justru yang perlu dibaca.
+   */
+  const [yakinHapus, setYakinHapus] = useState<string | null>(null);
 
   // Aturan yang SAMA dengan server — supaya nama kembar terbaca sebelum ditekan.
   const masalah = useMemo(
@@ -124,16 +130,37 @@ function KelolaDepartemen({
               </span>
               {/* Tombol hapus TETAP muncul walau departemennya dipakai — alasan
                   penolakannya (berapa lowongan) justru yang perlu dibaca. */}
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  void panggil({ method: 'DELETE' }, `/api/hrd/departemen?id=${encodeURIComponent(d.id)}`)
-                }
-                className={kelasTombol('bahayaGaris', 'kecil', 'shrink-0')}
-              >
-                Hapus
-              </button>
+              {yakinHapus === d.id ? (
+                <span className="flex shrink-0 items-center gap-1.5">
+                  <span className="text-meta text-rose-700">Hapus “{d.nama}”?</span>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={async () => {
+                      if (await panggil({ method: 'DELETE' }, `/api/hrd/departemen?id=${encodeURIComponent(d.id)}`)) setYakinHapus(null);
+                    }}
+                    className={kelasTombol('bahaya', 'kecil')}
+                  >
+                    Ya, hapus
+                  </button>
+                  <button type="button" onClick={() => setYakinHapus(null)} className={kelasTombol('sekunder', 'kecil')}>
+                    Batal
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    d.dipakai > 0
+                      ? void panggil({ method: 'DELETE' }, `/api/hrd/departemen?id=${encodeURIComponent(d.id)}`)
+                      : setYakinHapus(d.id)
+                  }
+                  className={kelasTombol('bahayaGaris', 'kecil', 'shrink-0')}
+                >
+                  Hapus
+                </button>
+              )}
             </li>
           ))}
         </ul>

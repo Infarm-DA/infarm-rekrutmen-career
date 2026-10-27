@@ -11,6 +11,7 @@ import type { IsiTafsir } from '@/lib/tafsir';
 import IsiJawabanScreening from './IsiJawabanScreening';
 import { PanelKirimUser } from './KirimHasilUser';
 import KonfirmasiKirim from './KonfirmasiKirim';
+import Penegasan from './Penegasan';
 import type { BarisJawaban } from '@/lib/screening-tampil';
 import { kelasTombol } from './Tombol';
 import { KELAS_ISIAN } from './Isian';
@@ -295,6 +296,12 @@ export default function TinjauHasilTes({
   const [alasanKode, setAlasanKode] = useState<KodeAlasanTidakLolos | ''>('');
   /** Penegasan sebelum surat penolakan berangkat. Lihat `KonfirmasiKirim`. */
   const [tanyaTolak, setTanyaTolak] = useState(false);
+  /**
+   * Penegasan "Lolos, lanjut …" (27 Oktober 2026, permintaan HRD). Tidak ada
+   * surat yang berangkat, tapi ini keputusan atas nasib orang dan memindahkan
+   * kandidat ke tab berikutnya — layar menyebut siapa dan ke mana.
+   */
+  const [tanyaLolos, setTanyaLolos] = useState(false);
   const [sibuk, setSibuk] = useState(false);
   /**
    * Panelnya TERTUTUP secara bawaan. Yang dikerjakan di jendela ini hampir
@@ -833,7 +840,7 @@ export default function TinjauHasilTes({
               Cadangan
             </button>
             <button
-              onClick={() => putuskan('INTERVIEW')}
+              onClick={() => setTanyaLolos(true)}
               disabled={sibuk}
               className={kelasTombol('utama', 'sedang')}
             >
@@ -847,6 +854,30 @@ export default function TinjauHasilTes({
       {/* Penegasan terakhir sebelum surat penolakan berangkat. Ia menyebut nama
           dan ALAMATNYA — itulah satu-satunya tempat alamat yang salah ketik
           masih bisa ketahuan sebelum suratnya tidak bisa ditarik lagi. */}
+      {tanyaLolos && (
+        <Penegasan
+          judul="Tandai lolos?"
+          keterangan={hasil.nama}
+          labelLanjut={`Ya, lanjut ${(tujuanLolos ?? 'Interview').toLowerCase()}`}
+          sedang={sibuk}
+          galat={error}
+          onBatal={() => setTanyaLolos(false)}
+          onLanjut={async () => {
+            await putuskan('INTERVIEW');
+            setTanyaLolos(false);
+          }}
+        >
+          <p className="m-0">
+            <strong>{hasil.nama}</strong> dinyatakan lolos psikotes dan pindah ke tab{' '}
+            <strong>{tujuanLolos ?? 'Interview'}</strong>.
+          </p>
+          <p className="m-0 text-meta text-tinta-redup">
+            Belum ada yang dikirim ke kandidat. Langkah berikutnya (tautan tes teknis atau jadwal
+            interview) dikirim dari tab tujuan. Keputusan ini masih bisa dicabut dari halaman sesi.
+          </p>
+        </Penegasan>
+      )}
+
       {tanyaTolak && (
         <KonfirmasiKirim
           judul="Kirim surat penolakan?"

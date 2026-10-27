@@ -120,6 +120,11 @@ export function UserLowongan({
   const [error, setError] = useState<string | null>(null);
   /** User yang sedang ditanyakan penonaktifannya — penegasan inline, dua langkah. */
   const [tanyaNonaktif, setTanyaNonaktif] = useState<string | null>(null);
+  /**
+   * Mengaktifkan lagi juga ditegaskan (27 Oktober 2026, permintaan HRD): yang
+   * sering dikira terjadi — tautan hasil lama hidup lagi — justru TIDAK terjadi.
+   */
+  const [tanyaAktifkan, setTanyaAktifkan] = useState<string | null>(null);
   /** Centang "Terima …" yang sedang ditanyakan pencabutannya. */
   const [tanyaCabut, setTanyaCabut] = useState<{ userId: string; kunci: KunciTerima } | null>(null);
 
@@ -290,7 +295,7 @@ export function UserLowongan({
                     <td className={`${KELAS_TABEL.sel} text-right`}>
                       {/* Menonaktifkan MENCABUT tautan hasilnya (H7b) dan tidak bisa
                           dipulihkan dengan mengaktifkan lagi — jadi ditegaskan dulu,
-                          dengan angkanya. Mengaktifkan tidak perlu ditanyakan. */}
+                          dengan angkanya. Mengaktifkan juga ditegaskan (27 Okt 2026). */}
                       {u.aktif && tanyaNonaktif === u.id ? (
                         <div className="ml-auto max-w-xs rounded-lg border border-rose-200 bg-rose-50 p-2 text-left text-meta text-rose-900">
                           <p>
@@ -327,15 +332,40 @@ export function UserLowongan({
                             </button>
                           </div>
                         </div>
+                      ) : !u.aktif && tanyaAktifkan === u.id ? (
+                        <div className="ml-auto max-w-xs rounded-lg border border-zinc-200 bg-zinc-50 p-2 text-left text-meta text-tinta">
+                          <p>
+                            {u.nama} aktif lagi: bisa dipilih saat mengirim hasil dan menjadwalkan interview.{' '}
+                            <strong>Tautan hasil lamanya tidak pulih</strong> — kirim ulang hasilnya kalau perlu.
+                          </p>
+                          <div className="mt-2 flex justify-end gap-2">
+                            <button
+                              type="button"
+                              disabled={busy !== null}
+                              onClick={() => setTanyaAktifkan(null)}
+                              className={kelasTombol('sekunder', 'kecil')}
+                            >
+                              Batal
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy !== null}
+                              onClick={() =>
+                                void kirim({ action: 'USER_AKTIF', userId: u.id, aktif: true }, tag).then(
+                                  (ok) => ok && setTanyaAktifkan(null),
+                                )
+                              }
+                              className={kelasTombol('utama', 'kecil')}
+                            >
+                              {busy === tag ? 'Mengaktifkan…' : 'Ya, aktifkan'}
+                            </button>
+                          </div>
+                        </div>
                       ) : (
                         <button
                           type="button"
                           disabled={busy !== null}
-                          onClick={() =>
-                            u.aktif
-                              ? setTanyaNonaktif(u.id)
-                              : void kirim({ action: 'USER_AKTIF', userId: u.id, aktif: true }, tag)
-                          }
+                          onClick={() => (u.aktif ? setTanyaNonaktif(u.id) : setTanyaAktifkan(u.id))}
                           className={kelasTombol('sekunder', 'kecil', 'shrink-0')}
                         >
                           {u.aktif ? 'Nonaktifkan' : 'Aktifkan lagi'}

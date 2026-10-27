@@ -7,6 +7,8 @@ import { kelasTombol } from '../../_ui/Tombol';
 import { KELAS_ISIAN, KELAS_LABEL } from '../../_ui/Isian';
 import JendelaKirim, { AntreanWa, type Antrean } from '../../_ui/JendelaKirim';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
+import Penegasan from '../../_ui/Penegasan';
+import { MIN_ALASAN_BUKA, periksaAlasanBuka } from '@/lib/sesi-buka';
 
 /**
  * Kendali HRD atas sesi yang sudah dibuat.
@@ -48,6 +50,9 @@ export function SessionActions({
   const [kirimUlang, setKirimUlang] = useState<string | null>(null);
   const [antrean, setAntrean] = useState<Antrean | null>(null);
   const [kabar, setKabar] = useState<string | null>(null);
+  const [alasanPerpanjang, setAlasanPerpanjang] = useState('');
+  /** Penegasan "Aktifkan kembali" (27 Oktober 2026) — link kandidat hidup lagi. */
+  const [tanyaAktifkan, setTanyaAktifkan] = useState(false);
 
   const cancelled = status === 'CANCELLED';
   const completed = status === 'COMPLETED';
@@ -70,6 +75,8 @@ export function SessionActions({
     }
     setPanel(null);
     setReason('');
+    setAlasanPerpanjang('');
+    setTanyaAktifkan(false);
     router.refresh();
     return json as Record<string, unknown>;
   }
@@ -106,7 +113,7 @@ export function SessionActions({
           <div className="flex flex-wrap gap-2">
             {cancelled ? (
               <button
-                onClick={() => send({ action: 'REACTIVATE' })}
+                onClick={() => setTanyaAktifkan(true)}
                 disabled={busy}
                 className={kelasTombol('utama', 'sedang')}
               >
@@ -160,13 +167,33 @@ export function SessionActions({
               <option value={30}>30 hari</option>
             </Pilihan>
             <button
-              onClick={() => send({ action: 'EXTEND', days })}
-              disabled={busy}
+              onClick={() => send({ action: 'EXTEND', days, alasan: alasanPerpanjang.trim() })}
+              disabled={busy || periksaAlasanBuka(alasanPerpanjang) !== null}
               className={kelasTombol('utama', 'sedang')}
             >
               {busy ? 'Menyimpan…' : 'Perpanjang'}
             </button>
           </div>
+          {/* Alasan WAJIB (27 Oktober 2026, permintaan HRD) — aturan yang sama
+              dengan "Buka kembali" di Progress rekrutmen, dan dijaga server. */}
+          <label className={`mb-1 mt-3 block ${KELAS_LABEL}`} htmlFor="extend-alasan">
+            Alasan memperpanjang (wajib, tercatat)
+          </label>
+          <textarea
+            id="extend-alasan"
+            rows={2}
+            value={alasanPerpanjang}
+            onChange={(e) => setAlasanPerpanjang(e.target.value)}
+            placeholder={`mis. ${nama} sakit, minta waktu sampai Jumat`}
+            className={`${KELAS_ISIAN} w-full`}
+          />
+          <p className="mt-1 text-meta text-tinta-redup">
+            {alasanPerpanjang.trim().length < MIN_ALASAN_BUKA
+              ? `Minimal ${MIN_ALASAN_BUKA} huruf. `
+              : ''}
+            Memperpanjang berarti {nama} mendapat waktu lebih lama daripada kandidat lain —
+            alasannya dibaca orang lain beberapa bulan lagi.
+          </p>
           <p className="mt-2 text-meta text-tinta-redup">
             {expired
               ? 'Karena link sudah kedaluwarsa, tambahan waktu dihitung dari sekarang.'
@@ -320,6 +347,26 @@ export function SessionActions({
         </div>
       )}
 
+      {tanyaAktifkan && (
+        <Penegasan
+          judul="Aktifkan kembali sesi ini?"
+          labelLanjut="Ya, aktifkan kembali"
+          sedang={busy}
+          galat={error}
+          onBatal={() => setTanyaAktifkan(false)}
+          onLanjut={() => send({ action: 'REACTIVATE' })}
+        >
+          <p className="m-0">
+            Link tes <strong>{nama}</strong> akan bisa dibuka lagi
+            {expired ? ' — tapi masa berlakunya sudah habis, jadi perpanjang juga sesudahnya' : ''}.
+            Tes yang belum selesai bisa dikerjakan lagi; jawaban yang sudah masuk tetap tersimpan.
+          </p>
+          <p className="m-0 text-meta text-tinta-redup">
+            Kalau kandidat tidak sedang menunggu, sebaiknya kabari dulu sebelum mengaktifkan.
+          </p>
+        </Penegasan>
+      )}
+
       {error && <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-isi text-rose-700">{error}</p>}
     </div>
   );
@@ -328,21 +375,37 @@ export function SessionActions({
 /**
  * Tambah waktu untuk satu test. Ditempatkan per baris test, bukan di panel
  * sesi, karena yang perlu ditambah waktunya biasanya cuma satu.
+ *
+ * Penegasan + alasan (27 Oktober 2026, permintaan HRD): tes yang SUDAH TERTUTUP
+ * (dikirim kandidat sendiri atau waktunya habis) dibuka lagi oleh tambahan
+ * waktu, dan hasilnya tidak lagi setara dengan kandidat lain — IQ CFIT dan
+ * skala Kraepelin dibandingkan antar orang. Di sana alasan wajib, dijaga server
+ * juga (route sesi, EXTRA_TIME).
  */
 export function ExtraTimeButton({
   sessionId,
   attemptId,
   disabled,
   disabledReason,
+  nama,
+  namaTes,
+  tertutup,
 }: {
   sessionId: string;
   attemptId: string;
   disabled?: boolean;
   disabledReason?: string;
+  /** Nama kandidat — disebut di penegasan. */
+  nama: string;
+  /** Nama tes seperti di layar HRD. */
+  namaTes: string;
+  /** Tes sudah dikirim / waktunya habis — tambahan waktu membukanya lagi. */
+  tertutup: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [minutes, setMinutes] = useState(10);
+  const [alasan, setAlasan] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -352,7 +415,7 @@ export function ExtraTimeButton({
     const res = await fetch(`/api/hrd/sessions/${sessionId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'EXTRA_TIME', attemptId, minutes }),
+      body: JSON.stringify({ action: 'EXTRA_TIME', attemptId, minutes, alasan: alasan.trim() || undefined }),
     });
     const json = await res.json().catch(() => ({}));
     setBusy(false);
@@ -361,6 +424,7 @@ export function ExtraTimeButton({
       return;
     }
     setOpen(false);
+    setAlasan('');
     router.refresh();
   }
 
@@ -372,51 +436,74 @@ export function ExtraTimeButton({
     );
   }
 
-  if (!open) {
-    return (
-      <button
-        onClick={() => setOpen(true)}
-        className={kelasTombol('sekunder')}
-      >
-        Tambah waktu
-      </button>
-    );
-  }
+  const alasanSalah = tertutup ? periksaAlasanBuka(alasan) : null;
 
   return (
-    <div className="w-full rounded-lg border border-zinc-200 bg-zinc-50 p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Pilihan
-          value={minutes}
-          onChange={(e) => setMinutes(Number(e.target.value))}
-          aria-label="Tambahan waktu"
-          className={KELAS_ISIAN}
+    <>
+      <button onClick={() => setOpen(true)} className={kelasTombol('sekunder')}>
+        Tambah waktu
+      </button>
+      {open && (
+        <Penegasan
+          judul={tertutup ? 'Buka lagi tes yang sudah tertutup?' : 'Tambah waktu tes?'}
+          keterangan={`${namaTes} · ${nama}`}
+          labelLanjut={tertutup ? 'Ya, buka lagi & tambah waktu' : 'Tambahkan'}
+          varian={tertutup ? 'bahaya' : 'utama'}
+          sedang={busy}
+          lanjutMati={alasanSalah !== null}
+          galat={error}
+          onBatal={() => {
+            setOpen(false);
+            setError(null);
+          }}
+          onLanjut={submit}
         >
-          <option value={5}>5 menit</option>
-          <option value={10}>10 menit</option>
-          <option value={15}>15 menit</option>
-          <option value={30}>30 menit</option>
-          <option value={60}>60 menit</option>
-        </Pilihan>
-        <button
-          onClick={submit}
-          disabled={busy}
-          className={kelasTombol('utama')}
-        >
-          {busy ? 'Menyimpan…' : 'Tambahkan'}
-        </button>
-        <button
-          onClick={() => setOpen(false)}
-          className={kelasTombol('sekunder')}
-        >
-          Batal
-        </button>
-      </div>
-      <p className="mt-2 text-meta text-tinta-redup">
-        Test yang sudah tertutup karena kehabisan waktu akan dibuka kembali, dan waktunya dihitung
-        dari sekarang. Jawaban yang sudah masuk tetap tersimpan.
-      </p>
-      {error && <p className="mt-2 text-meta text-rose-700">{error}</p>}
-    </div>
+          <label className={`block ${KELAS_LABEL}`} htmlFor={`tambah-${attemptId}`}>
+            Tambahan waktu
+          </label>
+          <Pilihan
+            id={`tambah-${attemptId}`}
+            value={minutes}
+            onChange={(e) => setMinutes(Number(e.target.value))}
+            className={KELAS_ISIAN}
+          >
+            <option value={5}>5 menit</option>
+            <option value={10}>10 menit</option>
+            <option value={15}>15 menit</option>
+            <option value={30}>30 menit</option>
+            <option value={60}>60 menit</option>
+          </Pilihan>
+          {tertutup ? (
+            <>
+              <p className="m-0 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-900">
+                Tes ini <strong>sudah tertutup</strong>. Menambah waktu membukanya lagi untuk{' '}
+                <strong>{nama}</strong>, dan waktunya dihitung dari sekarang. Hasilnya tidak lagi
+                setara dengan kandidat lain yang mengerjakan dengan waktu normal — terutama CFIT dan
+                Kraepelin, yang angkanya dibandingkan antar orang.
+              </p>
+              <label className={`block ${KELAS_LABEL}`} htmlFor={`alasan-${attemptId}`}>
+                Alasan (wajib, tercatat)
+              </label>
+              <textarea
+                id={`alasan-${attemptId}`}
+                rows={2}
+                value={alasan}
+                onChange={(e) => setAlasan(e.target.value)}
+                placeholder="mis. listrik padam di tengah tes, dikonfirmasi lewat telepon"
+                className={`${KELAS_ISIAN} w-full`}
+              />
+              {alasan.trim().length < MIN_ALASAN_BUKA && (
+                <p className="m-0 text-meta text-tinta-redup">Minimal {MIN_ALASAN_BUKA} huruf.</p>
+              )}
+            </>
+          ) : (
+            <p className="m-0 text-meta text-tinta-redup">
+              Tes ini belum tertutup — tambahan waktu ditambahkan ke waktu {nama}. Jawaban yang
+              sudah masuk tetap tersimpan.
+            </p>
+          )}
+        </Penegasan>
+      )}
+    </>
   );
 }
