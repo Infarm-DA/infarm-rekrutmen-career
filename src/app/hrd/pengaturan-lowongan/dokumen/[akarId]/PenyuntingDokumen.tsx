@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   BENTUK_UTAMA,
   KETERANGAN_BENTUK,
@@ -26,6 +26,7 @@ import {
   type PertanyaanDraf,
 } from '@/lib/screening';
 import { IsiBagian } from '@/app/s/[token]/FormScreeningKandidat';
+import CobaIsiKandidat from './CobaIsiKandidat';
 import { KELAS_KARTU } from '../../../_ui/Kartu';
 import { KELAS_ISIAN, KELAS_LABEL } from '../../../_ui/Isian';
 import { kelasTombol } from '../../../_ui/Tombol';
@@ -178,6 +179,10 @@ export default function PenyuntingDokumen({
   const [barisContoh, setBarisContoh] = useState<Record<string, Record<string, NilaiJawaban>[]>>({});
   /** Pratinjau formulir data diri ikut berlangkah (K-I), seperti halaman kandidat. */
   const [langkahPratinjau, setLangkahPratinjau] = useState(0);
+  /** "Coba isi seperti kandidat" — pop-up simulasi, tanpa menyimpan apa pun. */
+  const [cobaIsi, setCobaIsi] = useState(false);
+  // Stabil: `Modal` memasang ulang pendengar Esc tiap kali `tutup` berganti.
+  const tutupCobaIsi = useCallback(() => setCobaIsi(false), []);
   const [busy, setBusy] = useState<'DRAF' | 'VERSI' | null>(null);
   const [error, setError] = useState<{ pesan: string; konflik: boolean } | null>(null);
   const [kabar, setKabar] = useState<string | null>(null);
@@ -860,11 +865,34 @@ export default function PenyuntingDokumen({
                   )}
                 </div>
               </div>
+              <button
+                type="button"
+                onClick={() => setCobaIsi(true)}
+                className={kelasTombol('utama', 'sedang', 'w-full justify-center')}
+              >
+                Coba isi seperti kandidat
+              </button>
+              <p className="text-meta text-tinta-redup">
+                Memakai isi yang sedang disunting — pertanyaan yang belum disimpan ikut dicoba. Tidak ada yang
+                tersimpan atau dikirim.
+              </p>
               <p className="text-meta text-tinta-redup">Nomor soal dihitung menyeluruh di semua bagian satu tautan.</p>
             </>
           )}
         </aside>
       </div>
+
+      {cobaIsi && (
+        <CobaIsiKandidat
+          judul={isi.judul}
+          versi={berubah ? 'perubahan belum disimpan ikut dicoba' : 'isi yang sedang dibuka'}
+          peran={peran}
+          pertanyaan={semuaPratinjau.pertanyaan.map((p, i) => ({ ...p, kunci: isi.pertanyaan[i].kunci }))}
+          nomorPer={nomorPratinjau}
+          isianBaku={isianBaku}
+          tutup={tutupCobaIsi}
+        />
+      )}
     </div>
   );
 }

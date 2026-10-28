@@ -5899,6 +5899,15 @@ Enam hal yang jangan diubah tanpa membaca ini:
 - ~~**Ditunda:** kelompok berulang dan nomor WhatsApp terkunci~~ — dibangun M1b (24 Oktober
   2026), lihat "Sesi akhir".
 
+**"Coba isi seperti kandidat"** (28 Oktober 2026, mockup `docs/mockup/pratinjau-formulir/`):
+tombol di bawah pratinjau samping penyunting → pop-up `CobaIsiKandidat.tsx` (Ponsel | Laptop,
+Lanjut memeriksa, Kirim → ringkasan). **Tanpa API, tanpa data tersimpan**, dari draf yang
+sedang disunting. Dibagi dengan halaman kandidat: `IsiBagian`, `langkahForm()`,
+`periksaIsianKandidat()`; ringkasan = `susunBarisJawaban()` + `KartuIsianBaku`/`KartuJawaban`
+(jendela Tinjau). Kepala halaman, isian baku, dan tombol langkah DITIRU dari
+`FormScreeningKandidat` — ubah keduanya bersama. Jangan menggantinya dengan
+`FormScreeningKandidat` + "mode pratinjau": halaman pelamar tidak boleh punya cabang itu.
+
 **Lowongan ditutup — SATU penyaring** `src/lib/lowongan-pilihan.ts` (murni):
 `lowonganDitutup()` (= `statusLowongan() === 'DITUTUP'`; "lewat tanggal tutup" tetap
 ditawarkan), `opsiLowongan(daftar, tetap)` (yang sedang terpasang tetap muncul, bertanda
