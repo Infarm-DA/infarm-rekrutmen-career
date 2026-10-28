@@ -5,6 +5,8 @@ import { kirimJadwalInterview, penerimaInternalInterview } from './mailer';
 import { catatKirim, catatInternalInterview } from './pengiriman';
 import { sebutanPosisi } from './lowongan';
 import { terbitkanTautan } from './screening-link';
+import { siapkanLembarPenilai, tandaiLembarTerkirim } from './hasil-link';
+import { rebuildScreeningLink } from './screening-token';
 import { emailKandidat, nomorKandidat } from './profil-kandidat';
 import { catatKiriman, periksaJatahEmail, statusDariHasil } from './kiriman';
 import { isiNaskahInterview, naskahEmailInterview, PESAN_TEMPLATE_EMAIL_BELUM } from './naskah-interview';
@@ -41,6 +43,89 @@ export type HasilUndangan = {
   email: unknown;
   emailInternal: unknown;
 };
+
+type SesiUntukFormulir = {
+  candidate: { fullName: string | null; email: string | null; phone: string | null } | null;
+  invitedEmail: string | null;
+  applications: {
+    id: string;
+    positionId: string | null;
+    applicantName: string | null;
+    applicantEmail: string | null;
+    phone: string | null;
+  }[];
+};
+
+/**
+ * Formulir data diri untuk undangan interview (Lembar Kandidat, Oktober 2026)
+ * — SELALU ikut, dan **tidak pernah mematikan tautan yang sudah dipegang
+ * kandidat**. Dulu setiap pengiriman menerbitkan tautan baru yang mematikan
+ * yang lama; begitu formulir selalu ikut, itu berarti setiap "Ubah jadwal"
+ * mematikan tautan yang sedang diisi kandidat.
+ *
+ *   sudah dijawab          → tidak dikirim ulang (link null)
+ *   belum, masih berlaku   → tautan yang SAMA, disusun ulang
+ *   belum, kedaluwarsa     → tautan yang sama, masa berlakunya dimajukan
+ *   belum pernah ada       → diterbitkan
+ *
+ * Kegagalan tidak membatalkan undangannya: jadwal sudah tersimpan, dan
+ * suratnya tetap berangkat tanpa formulir dengan sebab yang dicatat.
+ */
+export async function siapkanFormulir(
+  sesi: SesiUntukFormulir,
+  validForDays: number,
+  olehId: string,
+): Promise<{ link: string | null; sampai: Date | null; catatan: string }> {
+  const lamaran = sesi.applications[0] ?? null;
+  if (!lamaran) {
+    return { link: null, sampai: null, catatan: 'Form kandidat tidak diterbitkan: sesi ini tidak terhubung ke lamaran mana pun.' };
+  }
+  try {
+    const lama = await prisma.screeningSubmission.findFirst({
+      where: { applicationId: lamaran.id, jenis: JenisTautan.FORM, tokenId: { not: null } },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, tokenId: true, status: true, expiresAt: true },
+    });
+    if (lama?.tokenId) {
+      if (lama.status !== 'MENUNGGU') {
+        return { link: null, sampai: null, catatan: 'Form kandidat sudah diisi — tidak dikirim ulang.' };
+      }
+      let sampai = lama.expiresAt;
+      if (sampai.getTime() <= Date.now()) {
+        sampai = new Date(Date.now() + validForDays * 24 * 3600_000);
+        await prisma.screeningSubmission.update({ where: { id: lama.id }, data: { expiresAt: sampai } });
+      }
+      return {
+        link: rebuildScreeningLink(lama.tokenId),
+        sampai,
+        catatan: 'Form kandidat ikut — tautan yang sama dengan kiriman sebelumnya (belum diisi).',
+      };
+    }
+    const baru = await terbitkanTautan({
+      applicationId: lamaran.id,
+      positionId: lamaran.positionId,
+      nama: lamaran.applicantName,
+      email: lamaran.applicantEmail,
+      // Nomor yang dipakai sistem (`nomorKandidat()`), bukan kolom lamaran
+      // apa adanya — formulir data diri menampilkannya untuk dikonfirmasi (K-K).
+      telepon: nomorKandidat(sesi),
+      validForDays,
+      olehId,
+      jenis: JenisTautan.FORM,
+    });
+    return {
+      link: baru.link,
+      sampai: baru.expiresAt,
+      catatan: `Form kandidat diterbitkan bersama undangannya, berlaku ${validForDays} hari.`,
+    };
+  } catch (e) {
+    return {
+      link: null,
+      sampai: null,
+      catatan: `Form kandidat GAGAL diterbitkan: ${e instanceof Error ? e.message : 'sebabnya tidak terbaca'} Undangan interview tetap dikirim, tanpa form.`,
+    };
+  }
+}
 
 export async function kirimUndanganInterview(args: {
   sessionId: string;
@@ -151,32 +236,10 @@ export async function kirimUndanganInterview(args: {
   let formSampai: Date | null = null;
 
   if (args.sertakanForm) {
-    const lamaran = sesi.applications[0] ?? null;
-    if (!lamaran) {
-      catatan += ' Form kandidat tidak diterbitkan: sesi ini tidak terhubung ke lamaran mana pun.';
-    } else {
-      try {
-        const hasilForm = await terbitkanTautan({
-          applicationId: lamaran.id,
-          positionId: lamaran.positionId,
-          nama: lamaran.applicantName,
-          email: lamaran.applicantEmail,
-          // Nomor yang dipakai sistem (`nomorKandidat()`), bukan kolom lamaran
-          // apa adanya — formulir data diri menampilkannya untuk dikonfirmasi (K-K).
-          telepon: nomorKandidat(sesi),
-          validForDays: args.formValidForDays,
-          olehId: args.olehId,
-          jenis: JenisTautan.FORM,
-        });
-        formTautan = hasilForm.link;
-        formSampai = hasilForm.expiresAt;
-        catatan += ` Form kandidat diterbitkan bersama undangannya, berlaku ${args.formValidForDays} hari.`;
-      } catch (e) {
-        catatan += ` Form kandidat GAGAL diterbitkan: ${
-          e instanceof Error ? e.message : 'sebabnya tidak terbaca'
-        } Undangan interview tetap dikirim, tanpa form.`;
-      }
-    }
+    const f = await siapkanFormulir(sesi, args.formValidForDays, args.olehId);
+    formTautan = f.link;
+    formSampai = f.sampai;
+    catatan += ` ${f.catatan}`;
   }
 
   /**
@@ -237,6 +300,9 @@ export async function kirimUndanganInterview(args: {
     }
   }
 
+  // Lembar Kandidat: tautan /u milik setiap penilai, dimuat di surat internalnya.
+  const lembar = await siapkanLembarPenilai(args.sessionId, sesi.interviewGuests, args.olehId);
+
   const hasil = await kirimJadwalInterview({
     ke: ke ?? '',
     kirimKeKandidat: keKandidat,
@@ -257,6 +323,7 @@ export async function kirimUndanganInterview(args: {
     posisi,
     // Tautan "hasil tes kandidat" tidak berarti apa-apa untuk sesi tanpa tes.
     tautanSesi: tanpaTes ? null : `${env.APP_BASE_URL}/hrd/sessions/${args.sessionId}`,
+    lembar: new Map([...lembar].map(([e, l]) => [e, l.url])),
     tautanForm: formTautan,
     formSampai,
     // Dipakai APA ADANYA — tidak dinaikkan. Lihat catatan di kepala berkas.
@@ -264,6 +331,11 @@ export async function kirimUndanganInterview(args: {
     revisi: sesi.interviewRevision,
     perubahan: args.perubahan,
   });
+
+  for (const p of hasil.internalPer) {
+    const l = lembar.get(p.ke.toLowerCase());
+    if (l && p.hasil.terkirim) await tandaiLembarTerkirim(args.sessionId, l);
+  }
 
   // Ditandai terkirim kalau KANDIDAT menerimanya. Surat internal yang gagal
   // merepotkan, tapi tidak membuat kandidat kehilangan jadwalnya.

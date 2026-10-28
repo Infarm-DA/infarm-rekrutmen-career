@@ -17,7 +17,8 @@ import { teksEmailTerakhir } from './kiriman';
 import { emailKandidat } from './profil-kandidat';
 import { sebutanPosisi } from './lowongan';
 import { bekukanSesudahTerkirim, tautanHasilUntukKirimUlang } from './hasil-link';
-import { LABEL_BAGIAN, PERINGATAN_IPSATIF } from './hasil-user';
+import { BAGIAN_INTERVIEW, LABEL_BAGIAN, PERINGATAN_IPSATIF } from './hasil-user';
+import { rebuildResultLink } from './hasil-token';
 import { isiNaskahInterview, naskahEmailInterview, PESAN_TEMPLATE_EMAIL_BELUM } from './naskah-interview';
 
 /**
@@ -511,7 +512,20 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
       // (keputusan HRD 26 Oktober 2026) — tidak ada bunyi cadangan lagi.
       const pembuka = internal ? null : await naskahEmailInterview();
       if (pembuka && !pembuka.siap) throw new PengirimanError(PESAN_TEMPLATE_EMAIL_BELUM);
+      // Lembar Kandidat: kirim ulang memakai tautan penilai yang SUDAH ada —
+      // tidak menerbitkan apa pun, dan tautan yang dicabut tidak disebut.
+      const lembar = internal
+        ? new Map(
+            (
+              await prisma.resultLink.findMany({
+                where: { testSessionId: sesi.id, revokedAt: null, bagian: { has: BAGIAN_INTERVIEW } },
+                select: { email: true, tokenId: true },
+              })
+            ).map((r) => [r.email.toLowerCase(), rebuildResultLink(r.tokenId)] as const),
+          )
+        : undefined;
       const hasilPenuh = await kirimJadwalInterview({
+        lembar,
         ke,
         kirimKeKandidat,
         kirimSuratKandidat: !internal,

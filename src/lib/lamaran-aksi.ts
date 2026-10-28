@@ -543,6 +543,12 @@ export async function jadwalkanInterviewLangsung(args: {
   kirimEmailKandidat: boolean;
   /** Form kandidat ikut di email kandidat (hanya kalau `kirimEmailKandidat`). */
   sertakanForm?: boolean;
+  /** Lembar Kandidat: formulir selalu ikut, lewat saluran apa pun. */
+  formSelaluIkut?: boolean;
+  /** "Simpan jadwalnya saja" — sesi & jadwal dibuat, tidak ada yang dikirim. */
+  simpanSaja?: boolean;
+  /** "Sudah dikabari di luar aplikasi" — keterangannya, dicatat apa adanya. */
+  keteranganLuar?: string | null;
   formValidForDays?: number;
   /** Tidak disebut = jangan disentuh; lihat `tandaiLolosCv()`. */
   telepon?: string | null;
@@ -626,15 +632,20 @@ export async function jadwalkanInterviewLangsung(args: {
     return sesi;
   });
 
-  const kirim = await kirimUndanganInterview({
-    sessionId: sesi.id,
-    olehId: args.olehId,
-    // Form data diri hanya ikut lewat EMAIL — pesan WhatsApp tidak membawanya.
-    sertakanForm: Boolean(args.sertakanForm) && args.kirimEmailKandidat,
-    formValidForDays: args.formValidForDays ?? 14,
-    perubahan: false,
-    kirimKeKandidat: args.kirimEmailKandidat,
-  });
+  // "Simpan jadwalnya saja" (keputusan HRD T8): sesi & jadwal terbentuk, tidak
+  // ada yang dikirim — undangannya menyusul lewat "Ubah jadwal".
+  const kirim = args.simpanSaja
+    ? { catatan: 'Undangan belum dikirim — jadwal baru disimpan.', terkirim: null }
+    : await kirimUndanganInterview({
+        sessionId: sesi.id,
+        olehId: args.olehId,
+        // Lembar Kandidat: formulir selalu ikut kalau saluran disebut (WhatsApp
+        // lewat {{link_formulir}}); pemanggil lama tetap memakai centangnya.
+        sertakanForm: args.formSelaluIkut ? true : Boolean(args.sertakanForm) && args.kirimEmailKandidat,
+        formValidForDays: args.formValidForDays ?? 14,
+        perubahan: false,
+        kirimKeKandidat: args.kirimEmailKandidat,
+      });
 
   await prisma.reviewLog.create({
     data: {
@@ -643,7 +654,8 @@ export async function jadwalkanInterviewLangsung(args: {
       action: ReviewAction.COMMENT,
       note:
         'Dipindah langsung dari Lolos CV ke interview, tanpa psikotes. ' +
-        (users.length ? `Undangan email untuk user: ${users.map((u) => u.nama).join(', ')}. ` : '') +
+        (args.keteranganLuar ? `Kandidat sudah dikabari di luar aplikasi: ${args.keteranganLuar}. ` : '') +
+        (users.length && !args.simpanSaja ? `Undangan email untuk user: ${users.map((u) => u.nama).join(', ')}. ` : '') +
         kirim.catatan,
     },
   });

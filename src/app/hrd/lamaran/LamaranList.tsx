@@ -214,6 +214,12 @@ export type LamaranItem = {
     onboardingStatus: 'SCHEDULED' | 'JOINED' | 'NO_SHOW' | 'CANCELLED' | null;
   } | null;
   /**
+   * Penilaian interview dari penilai lewat Lembar Kandidat (Oktober 2026):
+   * berapa penilai, berapa yang mengisi, berapa perubahan yang belum ditandai
+   * dilihat HRD. null = belum ada penilai.
+   */
+  penilaian: { isi: number; total: number; berubah: number } | null;
+  /**
    * Tautan screening TERAKHIR untuk lamaran ini, kalau ada.
    *
    * Yang dikirim datanya, bukan kesimpulannya. Keadaannya dihitung
@@ -1321,10 +1327,14 @@ export default function LamaranList({
      * tab lain ia tombol pendamping — dua tombol utama berdampingan membuat
      * orang menekan yang mana saja.
      */
-    if (it.testSessionId && !it.tanpaTes && bolehDiTab('TINJAU_HASIL')) {
+    // Lembar Kandidat: kandidat tanpa psikotes tetap bisa dibuka kalau sudah
+    // ada penilai — tab Penilaian interview-lah isinya.
+    const adaPenilai = (it.penilaian?.total ?? 0) > 0;
+    if (it.testSessionId && (!it.tanpaTes || adaPenilai) && bolehDiTab('TINJAU_HASIL')) {
+      const keNilai = adaPenilai && (it.tab === 'INTERVIEW' || it.tab === 'HASIL_INTERVIEW');
       tambah('TINJAU_HASIL', it.tab === 'PSIKOTES' && it.keadaan !== 'LINK_BARU_BELUM_DIKIRIM', (kelas) => (
-        <button onClick={() => bukaHasil(it.testSessionId!, it.tab)} className={kelas}>
-          {it.tab === 'PSIKOTES' ? 'Tinjau hasil' : 'Tinjau hasil sebelumnya'}
+        <button onClick={() => bukaHasil(it.testSessionId!, it.tab, keNilai)} className={kelas}>
+          {it.tab === 'PSIKOTES' ? 'Tinjau hasil' : keNilai ? 'Tinjau penilaian & hasil' : 'Tinjau hasil sebelumnya'}
         </button>
       ));
     }
@@ -1833,6 +1843,8 @@ export default function LamaranList({
   // berpindah, antrean yang sedang dikerjakan hilang dan orang berikutnya harus
   // dicari lagi dari awal. Alasan memuatnya saat dibuka sama dengan di atas.
   const [hasilFor, setHasilFor] = useState<string | null>(null);
+  /** Lembar Kandidat: jendela Tinjau hasil dibuka langsung di tab Penilaian interview. */
+  const [hasilKeNilai, setHasilKeNilai] = useState(false);
   const [hasilSesi, setHasilSesi] = useState<HasilSesi | null>(null);
   const [hasilError, setHasilError] = useState<string | null>(null);
   /**
@@ -1845,9 +1857,10 @@ export default function LamaranList({
    */
   const [hasilTab, setHasilTab] = useState<TabLamaran | null>(null);
 
-  async function bukaHasil(sessionId: string, dariTab: TabLamaran) {
+  async function bukaHasil(sessionId: string, dariTab: TabLamaran, keNilai = false) {
     setHasilFor(sessionId);
     setHasilTab(dariTab);
+    setHasilKeNilai(keNilai);
     setHasilSesi(null);
     setHasilError(null);
     const res = await fetch(`/api/hrd/sessions/${sessionId}/hasil`);
@@ -3592,6 +3605,24 @@ export default function LamaranList({
                     const k = keadaanSesudahTes(it);
                     return k ? <Pil {...k} /> : null;
                   })()}
+                  {/* Lembar Kandidat: formulir data diri di tab Interview (keputusan
+                      HRD T5) — hanya tulisan, tanpa tombol. Datanya tautan FORM
+                      yang sudah termuat bersama baris. */}
+                  {it.tab === 'INTERVIEW' && it.screening && (
+                    <Pil
+                      text={it.screening.status === 'MENUNGGU' ? 'formulir belum diisi' : 'formulir diisi'}
+                      cls={it.screening.status === 'MENUNGGU' ? 'bg-zinc-100 text-zinc-600' : 'bg-brand-100 text-brand-800'}
+                    />
+                  )}
+                  {(it.tab === 'INTERVIEW' || it.tab === 'HASIL_INTERVIEW') && it.penilaian && (
+                    <Pil
+                      text={`${it.penilaian.isi} dari ${it.penilaian.total} penilai mengisi`}
+                      cls="bg-zinc-100 text-zinc-600"
+                    />
+                  )}
+                  {(it.tab === 'INTERVIEW' || it.tab === 'HASIL_INTERVIEW') && (it.penilaian?.berubah ?? 0) > 0 && (
+                    <Pil text="penilaian berubah" cls="bg-amber-100 text-amber-800" />
+                  )}
                   {/* Data diri kandidat yang berbeda dari lamarannya BUKAN
                       kesalahan — itu temuan yang perlu diperiksa orang, dan
                       karena itu tetap tampil di baris, bukan disembunyikan di
@@ -4591,6 +4622,9 @@ export default function LamaranList({
           ) : hasilSesi ? (
             <TinjauHasilTes
               hasil={hasilSesi}
+              penilai={items.find((i) => i.testSessionId === hasilFor)?.penilaian ?? null}
+              keNilai={hasilKeNilai}
+              segarkan={() => router.refresh()}
               lamaranId={items.find((i) => i.testSessionId === hasilFor)?.id}
               // K-K: nomor yang dikoreksi kandidat dipakai lewat jalur Sunting
               // biasa — jendela Ubah data terbuka dengan nomornya terisi, dan

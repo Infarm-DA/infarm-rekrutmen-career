@@ -8375,6 +8375,53 @@ satu orang.
 `positionId`, `validForDays`, `kirimEmail`, dan `pakaiLamaranId`. Bawaan `tahap`
 adalah `BELUM_SCREENING`, jadi pemanggil lama tidak berubah perilakunya.
 
+### Interview & Lembar Kandidat (28 Oktober 2026)
+
+Rencana, mockup, dan keputusan HRD T1–T11: `docs/mockup/interview-lembar-kandidat/`
+(`RENCANA.md` — tabel keputusan di atasnya MENANG). Migrasi
+`20261108090000_lembar_kandidat` (hanya menambah, RLS menyala) — **`db:deploy`
+DAN `staging:migrasi` SEBELUM kodenya**: /u dan panel Kirim hasil membaca
+kolom barunya.
+
+- **Jendela Atur jadwal**: `Email · WhatsApp · Sudah dikabari di luar aplikasi`
+  (`kabar: 'LUAR'`, `keteranganLuar` wajib, `formLewat`). "Tidak dikabari"
+  dihapus HANYA di sini; menyimpan tanpa mengirim = tombol **Simpan jadwalnya
+  saja** (`kabar: 'SIMPAN'`). `TIDAK` tetap diterima route untuk pemanggil lama.
+  Halaman sesi tidak lagi punya formulir jadwal sendiri (`InterviewPanel`
+  dibuang) — `JadwalSesiPanel` membuka jendela yang sama.
+- **Formulir data diri SELALU ikut** (`siapkanFormulir()` di
+  `undangan-interview.ts`): sudah diisi → tidak dikirim ulang; belum diisi →
+  tautan yang SAMA (disusun ulang, kedaluwarsa dimajukan). Tidak pernah lagi
+  menerbitkan tautan baru yang mematikan tautan kandidat saat jadwal diubah.
+- **WA undangan interview wajib `{{link_formulir}}`** (`{{batas_formulir}}`
+  opsional) — template tanpa penanda itu DITOLAK saat disimpan dan di panel
+  kirim (keputusan T10). Email tidak berubah: tautannya di `{{rincian}}`.
+- **Lembar Kandidat = /u yang sudah ada.** Saat undangan interview terkirim,
+  setiap user lowongan yang dicentang (penilai) mendapat tautan /u-nya
+  (`siapkanLembarPenilai()`; kunci unik sesi × user yang sama dengan Kirim
+  hasil). Penandanya `'INTERVIEW'` di `result_links.bagian` — `bagianIzin()`
+  membuangnya, `gabungBagian()` menjaganya saat Kirim hasil menulis ulang izin.
+  Hasil yang diizinkan "Terima hasil" ikut terbuka (T2). `berlaku_ikut_proses`:
+  hidup selama lamaran berjalan, lalu 3 hari sesudah keluar — termasuk Cadangan
+  (T7); dihitung (`tautanIkutProsesHidup()`, gerbang `tautanLembarHidup()` untuk
+  halaman DAN route). Tautan lama tidak berubah.
+- **Email internal**: tanpa email & No. HP kandidat; tautan Lembar milik
+  penerimanya; kotak HRD tetap tautan dashboard; email ketikan bebas tanpa
+  tautan (tidak punya baris user lowongan).
+- **Penilaian** (`penilaian-interview.ts` murni, `lembar-kandidat.ts`): 4 pilihan
+  = isian HRD + catatan, TANPA aspek & TANPA putaran (T1, T4). Satu per tautan;
+  perubahan → `penilaian_interview_riwayat` → "penilaian berubah" sampai HRD
+  "Tandai sudah dilihat". Penilai lain disaring SERVER sampai penilai itu
+  mengirim (nama, jabatan, rekomendasi, catatan; hasil akhir HRD tidak, T3).
+  Dikunci oleh hasil akhir HRD (Lolos/Tidak lolos/Tidak hadir); "Perlu
+  interview lanjutan" tidak mengunci. Route tanpa login `POST /api/u/[token]/penilaian`.
+- **HRD**: label baris "formulir belum diisi/diisi" (T5), "N dari M penilai
+  mengisi", "penilaian berubah"; tab Penilaian interview di Tinjau hasil
+  (`PanelPenilaian`); "Cabut tautan" per orang di Kirim hasil
+  (`cabutTautanHasil()`, penilaian tetap tersimpan). Tanpa email pengingat (T6).
+- Dikunci `cek:hasil-user`, `cek:whatsapp`; `cek:lowongan` memindai `api/u` &
+  `lembar-kandidat.ts`.
+
 ### Pemberitahuan "versi baru tersedia" (26 Oktober 2026)
 
 Setiap deployment baru, halaman yang masih terbuka memakai kode lama. Banner

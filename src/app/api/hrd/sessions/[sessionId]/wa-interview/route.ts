@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { ReviewAction } from '@prisma/client';
+import { JenisTautan, ReviewAction } from '@prisma/client';
+import { rebuildScreeningLink } from '@/lib/screening-token';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiHrdUser } from '@/lib/guards';
@@ -41,6 +42,21 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
   }
   const lamaran = sesi.applications[0] ?? null;
 
+  // Lembar Kandidat: tautan formulir data diri untuk {{link_formulir}} —
+  // disusun ulang dari token yang tersimpan, hanya saat panel ini dibuka
+  // (pola "Lihat link tes"), tidak pernah dimuat bersama daftar.
+  const form = lamaran
+    ? await prisma.screeningSubmission.findFirst({
+        where: { applicationId: lamaran.id, jenis: JenisTautan.FORM, tokenId: { not: null } },
+        orderBy: { createdAt: 'desc' },
+        select: { tokenId: true, status: true, expiresAt: true },
+      })
+    : null;
+  const formulir =
+    form?.tokenId && form.status === 'MENUNGGU'
+      ? { link: rebuildScreeningLink(form.tokenId), sampai: form.expiresAt.toISOString() }
+      : null;
+
   return NextResponse.json({
     lamaranId: lamaran?.id ?? null,
     nama: sesi.candidate?.fullName ?? lamaran?.applicantName ?? null,
@@ -50,6 +66,9 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
     menit: sesi.interviewMinutes,
     lokasi: sesi.interviewLocation,
     pewawancara: sesi.interviewHost,
+    formulir,
+    /** Formulir sudah diisi kandidat — {{link_formulir}} sengaja kosong. */
+    formulirDiisi: Boolean(form && form.status !== 'MENUNGGU'),
     // Template tersimpan yang memuat nama asli tes tidak dibukakan WhatsApp-nya
     // (K4, 22 Oktober 2026) — pemeriksa yang sama dengan saat menyimpan.
     namaTes: await namaTesDb(),

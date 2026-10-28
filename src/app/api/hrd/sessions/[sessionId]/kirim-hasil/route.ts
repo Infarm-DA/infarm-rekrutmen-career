@@ -18,6 +18,7 @@ import {
   bagianIzin,
   bagianTersedia,
   keadaanTautan,
+  punyaInterview,
   type BagianHasil,
 } from '@/lib/hasil-user';
 
@@ -79,6 +80,10 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
           revokedAt: true,
           firstAccessAt: true,
           lastSentAt: true,
+          // Lembar Kandidat: penilai interview & pencabutan manual.
+          berlakuIkutProses: true,
+          dicabutOlehId: true,
+          penilaian: { select: { dikirimPada: true } },
         },
       },
     },
@@ -111,10 +116,18 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
 
   const sekarang = new Date();
   const perTautan = new Map(sesi.resultLinks.map((t) => [t.positionUserId, t]));
+  const idPencabut = [...new Set(sesi.resultLinks.map((t) => t.dicabutOlehId).filter((x): x is string => Boolean(x)))];
+  const namaPencabut = new Map(
+    idPencabut.length === 0
+      ? []
+      : (await prisma.hrdUser.findMany({ where: { id: { in: idPencabut } }, select: { id: true, name: true } })).map(
+          (u) => [u.id, u.name] as const,
+        ),
+  );
 
   return NextResponse.json({
     ok: true,
-    namaKandidat: sesi.candidate?.fullName ?? sesi.invitedEmail ?? 'Kandidat',
+    namaKandidat: sesi.candidate?.fullName ?? 'Kandidat',
     lowongan: sesi.position?.name ?? null,
     bagian,
     labelBagian: bagian.map((b) => LABEL_BAGIAN[b]),
@@ -133,6 +146,13 @@ export async function GET(_req: Request, { params }: { params: { sessionId: stri
         keadaan: keadaanTautan(t, sekarang),
         terakhirDikirim: t?.lastSentAt?.toISOString() ?? null,
         berlakuSampai: t?.expiresAt?.toISOString() ?? null,
+        // Lembar Kandidat (Oktober 2026).
+        penilai: t ? punyaInterview(t.bagian) : false,
+        ikutProses: t?.berlakuIkutProses ?? false,
+        mengisiPada: t?.penilaian?.dikirimPada.toISOString() ?? null,
+        dicabut: t?.revokedAt
+          ? { pada: t.revokedAt.toISOString(), oleh: t.dicabutOlehId ? (namaPencabut.get(t.dicabutOlehId) ?? null) : null }
+          : null,
       };
     }),
   });

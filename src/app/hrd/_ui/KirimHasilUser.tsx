@@ -52,6 +52,13 @@ type UserBaris = {
   keadaan: 'BELUM' | 'TERKIRIM_BELUM_DIBUKA' | 'DIBUKA' | 'KEDALUWARSA' | 'DICABUT';
   terakhirDikirim: string | null;
   berlakuSampai: string | null;
+  /** Lembar Kandidat (Oktober 2026): pemegang tautan ini penilai interview. */
+  penilai: boolean;
+  /** Tautan berlaku selama proses kandidat berjalan, bukan sampai tanggal. */
+  ikutProses: boolean;
+  /** Kapan penilaiannya pertama kali dikirim; null = belum mengisi. */
+  mengisiPada: string | null;
+  dicabut: { pada: string; oleh: string | null } | null;
 };
 
 type Isi = {
@@ -111,6 +118,31 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
    * alamatnya, dan bagian yang terbaca olehnya — sama dengan versi massal.
    */
   const [tanya, setTanya] = useState(false);
+  /**
+   * "Cabut tautan" per orang (Lembar Kandidat). Penegasan inline dua langkah —
+   * bukan `window.confirm`, yang tidak bisa menyebut akibatnya.
+   */
+  const [cabutFor, setCabutFor] = useState<string | null>(null);
+  const [cabutSibuk, setCabutSibuk] = useState(false);
+  const [muatKe, setMuatKe] = useState(0);
+
+  async function cabut(u: UserBaris) {
+    setCabutSibuk(true);
+    setError(null);
+    const res = await fetch(`/api/hrd/sessions/${sessionId}/cabut-tautan`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ positionUserId: u.id }),
+    }).catch(() => null);
+    const json = (await res?.json().catch(() => ({}))) as { message?: string } | undefined;
+    setCabutSibuk(false);
+    setCabutFor(null);
+    if (!res?.ok) {
+      setError(json?.message ?? 'Tautan gagal dicabut.');
+      return;
+    }
+    setMuatKe((n) => n + 1);
+  }
 
   /**
    * Isinya dibaca saat panelnya DIBUKA, bukan saat jendelanya dibuka.
@@ -121,6 +153,7 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
   useEffect(() => {
     let batal = false;
     void (async () => {
+      void muatKe;
       const res = await fetch(`/api/hrd/sessions/${sessionId}/kirim-hasil`, { cache: 'no-store' });
       const json = (await res.json().catch(() => ({}))) as Partial<Isi> & { message?: string };
       if (batal) return;
@@ -148,7 +181,7 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
     return () => {
       batal = true;
     };
-  }, [sessionId]);
+  }, [sessionId, muatKe]);
 
   async function kirim() {
     setBusy(true);
@@ -276,6 +309,46 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
                     {u.terakhirDikirim && ` · ${tanggal(u.terakhirDikirim)}`}
                   </span>
                 </label>
+                {(u.penilai || u.dicabut || (u.keadaan !== 'BELUM' && u.keadaan !== 'DICABUT')) && (
+                  <div className="ml-9 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    {u.penilai && !u.dicabut && (
+                      <span className="text-label text-tinta-redup">
+                        Penilai interview · {u.ikutProses ? 'berlaku selama proses kandidat berjalan' : 'masa berlaku tetap'} ·{' '}
+                        <span className="rounded-full bg-zinc-100 px-1.5 py-0.5 font-semibold text-zinc-600">
+                          {u.mengisiPada ? `mengisi ${tanggal(u.mengisiPada)}` : 'belum mengisi'}
+                        </span>
+                      </span>
+                    )}
+                    {u.dicabut && (
+                      <span className="text-label text-tinta-redup">
+                        Dicabut{u.dicabut.oleh ? ` ${u.dicabut.oleh}` : ''}, {tanggal(u.dicabut.pada)}.
+                      </span>
+                    )}
+                    {!u.dicabut && u.keadaan !== 'BELUM' && cabutFor !== u.id && (
+                      <button
+                        type="button"
+                        onClick={() => setCabutFor(u.id)}
+                        className={`${kelasTombol('bahayaGaris', 'kecil')} ml-auto`}
+                      >
+                        Cabut tautan
+                      </button>
+                    )}
+                  </div>
+                )}
+                {cabutFor === u.id && (
+                  <div className="ml-9 mt-1.5 flex flex-wrap items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-meta text-tinta">
+                    <span className="flex-1">
+                      <strong>Cabut tautan {u.nama}?</strong> Halaman hasilnya tidak bisa dibuka lagi. Penilaian yang
+                      sudah diisinya tetap tersimpan. Mengirim lagi menerbitkan tautan baru; tautan lama tetap mati.
+                    </span>
+                    <button type="button" onClick={() => setCabutFor(null)} disabled={cabutSibuk} className={kelasTombol('sekunder', 'kecil')}>
+                      Batal
+                    </button>
+                    <button type="button" onClick={() => void cabut(u)} disabled={cabutSibuk} className={kelasTombol('bahaya', 'kecil')}>
+                      {cabutSibuk ? 'Mencabut…' : 'Cabut'}
+                    </button>
+                  </div>
+                )}
                 {dicentang && (
                   <div className="ml-9 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span className="text-label text-tinta-redup">Bisa membaca:</span>
@@ -316,6 +389,12 @@ export function PanelKirimUser({ sessionId }: { sessionId: string }) {
           />
           <span className="text-label text-tinta-redup">hari</span>
         </label>
+        {isi.users.some((u) => u.ikutProses && !u.dicabut) && (
+          <span className="basis-full text-label text-tinta-redup">
+            Tautan penilai interview tidak memakai angka ini — berlaku selama proses kandidat berjalan, lalu 3 hari
+            sesudah keputusan akhir.
+          </span>
+        )}
         <button
           onClick={() => setTanya(true)}
           disabled={busy || pilih.length === 0 || !adaHasil || tanpaBagian.length > 0}

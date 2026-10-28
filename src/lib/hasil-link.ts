@@ -12,6 +12,9 @@ import {
   PERINGATAN_IPSATIF,
   sempitkanIzin,
   type TerimaHasil,
+  BAGIAN_INTERVIEW,
+  HARI_BATAS_LUAR_PENILAI,
+  gabungBagian,
   bagianBawaanUser,
   bagianBaru,
   bagianIzin,
@@ -92,7 +95,7 @@ async function bacaSesi(sessionId: string) {
           result: { select: { id: true, calculatedAt: true } },
         },
       },
-      applications: { select: { screenings: SCREENING_UNTUK_HASIL } },
+      applications: { select: { applicantName: true, screenings: SCREENING_UNTUK_HASIL } },
     },
   });
   if (!sesi) throw new HasilLinkError('Sesi tesnya tidak ditemukan.', 404);
@@ -225,6 +228,8 @@ export async function kirimHasilKeSatuUser(args: {
       bagian: true,
       dibekukanPada: true,
       revokedAt: true,
+      expiresAt: true,
+      berlakuIkutProses: true,
     },
   });
   // Tautan yang sudah memakai pembekuan: "psikotes sudah sampai" dibaca dari
@@ -232,7 +237,12 @@ export async function kirimHasilKeSatuUser(args: {
   const beku = lama ? (await hitungBekuPerTautan([lama])).get(lama.id) : undefined;
 
   const sekarang = new Date();
-  const berlakuSampai = new Date(sekarang.getTime() + args.hari * 24 * 60 * 60 * 1000);
+  // Tautan penilai ("ikut proses") tidak dipendekkan oleh angka hari kiriman
+  // hasil: yang menentukan hidupnya proses kandidat, `expiresAt` cuma batas luar.
+  const hariBiasa = new Date(sekarang.getTime() + args.hari * 24 * 60 * 60 * 1000);
+  const ikutProses = !lama?.revokedAt && lama?.berlakuIkutProses === true;
+  const berlakuSampai = ikutProses && lama && lama.expiresAt > hariBiasa ? lama.expiresAt : hariBiasa;
+  const tersimpanBaru = gabungBagian(bagian, lama?.revokedAt ? null : (lama?.bagian ?? null));
   const token = issueResultToken();
 
   /**
@@ -277,7 +287,15 @@ export async function kirimHasilKeSatuUser(args: {
     },
     // `bagian` ditulis ulang tiap kali dikirim: izinnya mengikuti pilihan HRD
     // yang terakhir, termasuk kalau ia mencabut satu bagian.
-    update: { expiresAt: berlakuSampai, revokedAt: null, bagian, ...gantiToken },
+    update: {
+      expiresAt: berlakuSampai,
+      revokedAt: null,
+      dicabutOlehId: null,
+      bagian: tersimpanBaru,
+      // Tautan yang dicabut lalu dikirim ulang kembali jadi tautan biasa.
+      ...(lama?.revokedAt ? { berlakuIkutProses: false } : {}),
+      ...gantiToken,
+    },
     select: { id: true, tokenId: true, email: true, nama: true },
   });
 
@@ -302,7 +320,8 @@ export async function kirimHasilKeSatuUser(args: {
   const hasil = await kirimHasilKeUser({
     ke: tautan.email,
     nama: tautan.nama,
-    namaKandidat: sesi.candidate?.fullName ?? sesi.invitedEmail ?? 'kandidat',
+    // Tanpa jatuh-balik ke email undangan: kontak kandidat tidak ikut ke user (aturan E).
+    namaKandidat: sesi.candidate?.fullName ?? sesi.applications?.[0]?.applicantName ?? 'kandidat',
     posisi: sesi.position ? sebutanLowongan(sesi.position) : null,
     link,
     berlakuSampai,
@@ -550,4 +569,134 @@ export async function tautanHasilUntukKirimUlang(resultLinkId: string) {
         ? `${tautan.nama} sudah dinonaktifkan dan tautan hasilnya dicabut. Aktifkan lagi di Rincian lowongan, lalu kirim dari jendela Tinjau hasil — tautannya akan diterbitkan baru.`
         : null,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Lembar Kandidat — tautan penilai interview (Oktober 2026)
+// ---------------------------------------------------------------------------
+
+export type LembarPenilai = { tautanId: string; url: string; bagian: BagianHasil[] };
+
+/**
+ * Menerbitkan (atau memakai ulang) tautan /u untuk setiap PENILAI interview:
+ * user lowongan yang aktif dan tercantum sebagai tamu undangan. Tautannya
+ * yang SAMA dengan "Kirim hasil ke user" — satu per kandidat × penerima.
+ *
+ * - Bagian yang diizinkan = izin lama ∪ "Terima hasil" user itu atas hasil
+ *   yang TERSEDIA (keputusan HRD T2), ditambah penanda penilai.
+ * - `berlaku_ikut_proses` dinyalakan; `expiresAt` hanya batas luar.
+ * - Tautan yang DICABUT tidak dihidupkan lagi dari sini: pencabutan keputusan
+ *   orang. Penilai itu menerima undangan tanpa Lembar Kandidat.
+ * - Email ketikan bebas tidak punya baris user lowongan, jadi tidak pernah
+ *   mendapat tautan.
+ *
+ * Tidak mengirim surat apa pun; tautannya dimuat di email undangan internal
+ * oleh pemanggil. Kegagalan per orang ditelan — undangan tetap berangkat,
+ * hanya tanpa tautan untuk orang itu.
+ */
+export async function siapkanLembarPenilai(
+  sessionId: string,
+  emailTamu: readonly string[],
+  olehId: string,
+): Promise<Map<string, LembarPenilai>> {
+  const hasil = new Map<string, LembarPenilai>();
+  const kecil = [...new Set(emailTamu.map((e) => e.toLowerCase().trim()).filter(Boolean))];
+  if (kecil.length === 0) return hasil;
+  try {
+    const sesi = await bacaSesi(sessionId);
+    if (!sesi.positionId) return hasil;
+    const users = await prisma.positionUser.findMany({
+      where: { positionId: sesi.positionId, isActive: true, email: { in: kecil, mode: 'insensitive' } },
+      select: { id: true, nama: true, email: true, terimaPrescreening: true, terimaPsikotes: true, terimaUjian: true },
+    });
+    const tersedia = bagianTersedia(bahanHasilDari(sesi));
+    const sekarang = new Date();
+    const batasLuar = new Date(sekarang.getTime() + HARI_BATAS_LUAR_PENILAI * 24 * 3600_000);
+    for (const user of users) {
+      try {
+        const lama = await prisma.resultLink.findUnique({
+          where: { testSessionId_positionUserId: { testSessionId: sesi.id, positionUserId: user.id } },
+          select: { bagian: true, revokedAt: true, expiresAt: true, lastSentAt: true },
+        });
+        if (lama?.revokedAt) continue;
+        const izinLama = lama ? (lama.bagian.length === 0 && !lama.lastSentAt ? [] : bagianIzin(lama.bagian)) : [];
+        const izin = URUTAN_SEMUA.filter((b) => izinLama.includes(b) || bagianBawaanUser(user, tersedia).includes(b));
+        const token = issueResultToken();
+        const tautan = await prisma.resultLink.upsert({
+          where: { testSessionId_positionUserId: { testSessionId: sesi.id, positionUserId: user.id } },
+          create: {
+            testSessionId: sesi.id,
+            positionUserId: user.id,
+            email: user.email,
+            nama: user.nama,
+            tokenId: token.tokenId,
+            tokenHash: token.tokenHash,
+            tokenVersion: token.tokenVersion,
+            expiresAt: batasLuar,
+            bagian: [...izin, BAGIAN_INTERVIEW],
+            berlakuIkutProses: true,
+            createdById: olehId,
+          },
+          update: {
+            bagian: [...izin, BAGIAN_INTERVIEW],
+            berlakuIkutProses: true,
+            ...(lama && lama.expiresAt < batasLuar ? { expiresAt: batasLuar } : {}),
+          },
+          select: { id: true, tokenId: true, email: true },
+        });
+        hasil.set(tautan.email.toLowerCase(), { tautanId: tautan.id, url: rebuildResultLink(tautan.tokenId), bagian: izin });
+      } catch (e) {
+        console.error('[lembar-kandidat] tautan penilai gagal disiapkan:', user.email, e);
+      }
+    }
+  } catch (e) {
+    console.error('[lembar-kandidat] gagal menyiapkan tautan penilai:', e);
+  }
+  return hasil;
+}
+
+const URUTAN_SEMUA: readonly BagianHasil[] = ['PRESCREENING', 'PSIKOTES', 'UJIAN'];
+
+/**
+ * Sesudah undangan internal BENAR-BENAR sampai ke seorang penilai: tautannya
+ * tercatat terkirim (`lastSentAt`, keadaan "Terkirim, belum dibuka" di panel
+ * Kirim hasil), dan hasil yang diizinkan dibekukan — sama dengan kiriman hasil.
+ */
+export async function tandaiLembarTerkirim(sessionId: string, lembar: LembarPenilai): Promise<void> {
+  try {
+    await prisma.resultLink.update({ where: { id: lembar.tautanId }, data: { lastSentAt: new Date() } });
+    await bekukanSesudahTerkirim(lembar.tautanId, sessionId, lembar.bagian);
+  } catch (e) {
+    console.error('[lembar-kandidat] gagal menandai terkirim:', e);
+  }
+}
+
+/**
+ * Tombol "Cabut tautan" di panel Kirim hasil (Lembar Kandidat). Penilaian yang
+ * sudah diisi tetap tersimpan; mengirim lagi menerbitkan token baru (pola
+ * pencabutan H7b), jadi URL lama tetap mati.
+ */
+export async function cabutTautanHasil(args: { sessionId: string; positionUserId: string; olehId: string }) {
+  const tautan = await prisma.resultLink.findUnique({
+    where: { testSessionId_positionUserId: { testSessionId: args.sessionId, positionUserId: args.positionUserId } },
+    select: { id: true, nama: true, revokedAt: true },
+  });
+  if (!tautan) throw new HasilLinkError('Tautan untuk user ini belum pernah diterbitkan.', 404);
+  if (tautan.revokedAt) throw new HasilLinkError(`Tautan ${tautan.nama} sudah dicabut.`, 409);
+  await prisma.$transaction([
+    prisma.resultLink.update({
+      where: { id: tautan.id },
+      data: { revokedAt: new Date(), dicabutOlehId: args.olehId },
+    }),
+    prisma.reviewLog.create({
+      data: {
+        testSessionId: args.sessionId,
+        testResultId: null,
+        reviewerId: args.olehId,
+        action: ReviewAction.COMMENT,
+        note: `Tautan Lembar Kandidat untuk ${tautan.nama} DICABUT. Penilaian yang sudah diisi tetap tersimpan; mengirim lagi menerbitkan tautan baru.`,
+      },
+    }),
+  ]);
+  return { nama: tautan.nama };
 }

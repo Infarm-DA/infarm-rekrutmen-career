@@ -26,6 +26,7 @@ import { bacaTautanSow } from '../src/lib/sow';
 import {
   CONTOH_PRESCREENING_WA,
   PENANDA_UNDANGAN_INTERVIEW,
+  penandaUntuk,
   isiTemplateKiriman,
   memakaiSow,
   periksaTemplateKiriman,
@@ -303,7 +304,8 @@ sama(
 console.log('');
 
 console.log('Template WA HRD (22 September 2026):');
-const baik = 'Halo {{nama}}, interview {{posisi}} pada {{tanggal}} pukul {{jam}} di {{lokasi}}.';
+// Sejak Lembar Kandidat (Oktober 2026) {{link_formulir}} WAJIB di WhatsApp undangan interview.
+const baik = 'Halo {{nama}}, interview {{posisi}} pada {{tanggal}} pukul {{jam}} di {{lokasi}}. Formulir: {{link_formulir}} (sampai {{batas_formulir}}).';
 sama('template lengkap boleh disimpan', periksaTemplate({ jenis: 'UNDANGAN_INTERVIEW', judul: 'T1', isi: baik }), []);
 sama(
   'penanda salah ketik DITOLAK',
@@ -322,7 +324,7 @@ sama(
 );
 sama('judul kosong DITOLAK', periksaTemplate({ jenis: 'UNDANGAN_INTERVIEW', judul: ' ', isi: baik }).length, 1);
 sama('jenis karangan DITOLAK', periksaTemplate({ jenis: 'LAIN', judul: 'T', isi: baik }).length, 1);
-sama('spasi di dalam penanda diterima', periksaTemplate({ jenis: 'UNDANGAN_INTERVIEW', judul: 'T', isi: '{{ tanggal }} {{jam}}' }), []);
+sama('spasi di dalam penanda diterima', periksaTemplate({ jenis: 'UNDANGAN_INTERVIEW', judul: 'T', isi: '{{ tanggal }} {{jam}} {{ link_formulir }}' }), []);
 // K4 (22 Oktober 2026): pemeriksa yang SAMA dengan tiga jenis kiriman lain.
 sama(
   'nama asli tes di template interview DITOLAK (K4)',
@@ -351,8 +353,34 @@ sama(
 );
 sama(
   'penanda interview = PENANDA_TEMPLATE (satu daftar, dua tempat)',
-  [...PENANDA_UNDANGAN_INTERVIEW].sort(),
+  [...penandaUntuk('UNDANGAN_INTERVIEW', 'WHATSAPP')].sort(),
   PENANDA_TEMPLATE.map((p) => p.kunci).sort(),
+);
+sama(
+  'Lembar Kandidat: WA interview tanpa {{link_formulir}} DITOLAK (template lama)',
+  periksaTemplate({ jenis: 'UNDANGAN_INTERVIEW', judul: 'T', isi: 'Halo {{nama}}, {{tanggal}} pukul {{jam}}.' }).some((m) =>
+    m.includes('{{link_formulir}}'),
+  ),
+  true,
+);
+sama(
+  'Lembar Kandidat: {{link_formulir}} ganda DITOLAK',
+  periksaTemplate({ jenis: 'UNDANGAN_INTERVIEW', judul: 'T', isi: `${baik} {{link_formulir}}` }).some((m) =>
+    m.includes('hanya boleh sekali'),
+  ),
+  true,
+);
+sama(
+  'Lembar Kandidat: {{link_formulir}} bukan penanda email interview (tautannya di {{rincian}})',
+  penandaUntuk('UNDANGAN_INTERVIEW', 'EMAIL').includes('link_formulir' as never),
+  false,
+);
+sama(
+  'Lembar Kandidat: {{link_formulir}} ditolak di undangan psikotes',
+  periksaTemplateKiriman({ jenis: 'PSIKOTES', saluran: 'WHATSAPP', perihal: null, isi: 'Halo {{nama}} {{link}} {{link_formulir}}' }).tolak.some((m) =>
+    m.includes('link_formulir'),
+  ),
+  true,
 );
 sama('isi kosong: SATU masalah, bukan dua', periksaTemplate({ jenis: 'UNDANGAN_INTERVIEW', judul: 'T', isi: '  ' }).length, 1);
 
@@ -363,12 +391,23 @@ sama('jam 24 jam, titik bukan titik dua, tanpa jam berakhir', jamWib(mulai), '09
 sama('jam sore tetap 24 jam, bukan PM', jamWib(new Date('2026-09-28T06:30:00Z')), '13.30 - Selesai');
 sama('pewawancara BUKAN penanda yang sah', periksaTemplate({ jenis: 'UNDANGAN_INTERVIEW', judul: 'T', isi: '{{tanggal}} {{jam}} {{pewawancara}}' }).some((m) => m.includes('{{pewawancara}}')), true);
 sama('lewat tengah malam UTC tetap hari WIB yang benar', tanggalWib(new Date('2026-09-27T18:30:00Z')), 'Senin, 28 September 2026');
-const data = dataUndanganInterview({ nama: 'Ainur', posisi: 'Data Analyst', mulai, lokasi: null });
+const data = dataUndanganInterview({
+  nama: 'Ainur',
+  posisi: 'Data Analyst',
+  mulai,
+  lokasi: null,
+  formulir: { link: 'https://x/s/1', sampai: new Date('2026-10-12T02:00:00Z') },
+});
 const hasil = isiTemplate(baik, data);
 sama(
   'penanda terisi, lokasi kosong diganti kosong (tidak dikarang)',
   hasil.teks,
-  'Halo Ainur, interview Data Analyst pada Senin, 28 September 2026 pukul 09.00 - Selesai di .',
+  'Halo Ainur, interview Data Analyst pada Senin, 28 September 2026 pukul 09.00 - Selesai di . Formulir: https://x/s/1 (sampai 12 Oktober 2026).',
+);
+sama(
+  'Lembar Kandidat: tanpa formulir, {{link_formulir}} kosong DILAPORKAN (bukan dikarang)',
+  isiTemplate(baik, dataUndanganInterview({ nama: 'A', posisi: 'B', mulai, lokasi: 'X' })).kosong,
+  ['link_formulir', 'batas_formulir'],
 );
 sama('lokasi kosong dilaporkan', hasil.kosong, ['lokasi']);
 console.log('');

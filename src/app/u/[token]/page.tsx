@@ -5,7 +5,10 @@ import {
   verifyResultHash,
   verifyResultSignature,
 } from '@/lib/hasil-token';
-import { bagianIzin, tautanMasihHidup } from '@/lib/hasil-user';
+import { bagianIzin, punyaInterview } from '@/lib/hasil-user';
+import { hasilHrdSesi, penilaiSesi, tautanLembarHidup } from '@/lib/lembar-kandidat';
+import { penilaianTerkunci } from '@/lib/penilaian-interview';
+import PenilaianInterview from './PenilaianInterview';
 import { sebutanLowongan } from '@/lib/lowongan';
 import { IconGembok } from '@/app/hrd/_ui/Icons';
 import { sebutanVersi } from '@/lib/norma';
@@ -128,6 +131,8 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
       // Lapis kedua atas pencabutan (H7b): user yang dinonaktifkan ditolak
       // walau tautannya — entah kenapa — belum bertanda dicabut.
       positionUser: { select: { isActive: true } },
+      berlakuIkutProses: true,
+      testSessionId: true,
       /**
        * Hasil psikotes yang DIBEKUKAN saat dikirim (21 Oktober 2026). Tautan
        * yang `dibekukanPada`-nya terisi membaca HANYA ini — angka yang dulu
@@ -151,6 +156,9 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
           invitedEmail: true,
           // "tes selesai <tanggal>" di kepala halaman (M3).
           completedAt: true,
+          // Lembar Kandidat: jadwal interview untuk kepala halaman & tab penilaian.
+          interviewAt: true,
+          interviewLocation: true,
           position: { select: { name: true, jabatan: true, posisi: true } },
           attempts: {
             orderBy: { sequence: 'asc' },
@@ -187,6 +195,7 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
                * membuka sumber halamannya. Catatan internal HRD tentang seorang
                * pelamar adalah hal terakhir yang boleh sampai ke tangan user.
                */
+              applicantName: true,
               screenings: {
                 where: { jenis: 'UJIAN', status: 'SETUJU' },
                 orderBy: { agreedAt: 'desc' },
@@ -232,7 +241,9 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
    * kenapa, dan kalimat yang berbeda per sebab membocorkannya. Cap akses juga
    * tidak ditulis — yang ditolak bukan "membuka".
    */
-  if (!tautanMasihHidup(tautan, new Date()) || !tautan.positionUser.isActive) {
+  // Satu gerbang untuk halaman & route penilaian — termasuk tautan penilai
+  // yang berlaku selama proses kandidat berjalan (Lembar Kandidat, T7).
+  if (!(await tautanLembarHidup(tautan))) {
     return (
       <Pesan judul="Tautan sudah tidak berlaku">
         Hubungi tim rekrutmen Infarm bila Anda masih membutuhkannya.
@@ -254,7 +265,8 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
   });
 
   const sesi = tautan.testSession;
-  const namaKandidat = sesi.candidate?.fullName ?? sesi.invitedEmail ?? 'Kandidat';
+  // Tanpa jatuh-balik ke email undangan: kontak kandidat tidak pernah tampil di /u (aturan E).
+  const namaKandidat = sesi.candidate?.fullName ?? sesi.applications[0]?.applicantName ?? 'Kandidat';
   const posisi = sesi.position ? sebutanLowongan(sesi.position) : null;
 
   /**
@@ -447,8 +459,46 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
       : []),
   ];
 
+  /**
+   * Lembar Kandidat (Oktober 2026): tab "Penilaian interview" untuk PENILAI,
+   * muncul begitu interview dijadwalkan. Penilaian penilai lain DISARING DI
+   * SINI, bukan di layar: yang belum mengirim penilaiannya sendiri tidak
+   * menerima satu baris pun milik orang lain ke peramban.
+   */
+  const penilai = punyaInterview(tautan.bagian) && sesi.interviewAt;
+  if (penilai) {
+    const [semua, hasilHrd] = await Promise.all([penilaiSesi(sesi.id), hasilHrdSesi(sesi.id)]);
+    const milik = semua.find((p) => p.tautanId === tautan.id)?.penilaian ?? null;
+    const lain = milik
+      ? semua
+          .filter((p) => p.tautanId !== tautan.id)
+          .map((p) => ({
+            tautanId: p.tautanId,
+            nama: p.nama,
+            jabatan: p.jabatan,
+            penilaian: p.penilaian ? { rekomendasi: p.penilaian.rekomendasi, catatan: p.penilaian.catatan } : null,
+          }))
+      : [];
+    butir.push({
+      kunci: 'penilaian-interview',
+      teks: 'Penilaian interview',
+      isi: <PenilaianInterview token={params.token} milik={milik} lain={lain} terkunci={penilaianTerkunci(hasilHrd)} />,
+    });
+  }
+
   const tglPanjang = (d: Date) =>
     new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' }).format(d);
+  const tglJam = (d: Date) =>
+    new Intl.DateTimeFormat('id-ID', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      timeZone: 'Asia/Jakarta',
+    }).format(d);
 
   /**
    * Logo infarm.id Career — HANYA di halaman ini (M3, mockup `Hasil-User`).
@@ -492,6 +542,12 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
                   {posisi ?? 'Posisi belum dicatat'}
                   {sesi.completedAt && ` · tes selesai ${tglPanjang(sesi.completedAt)}`}
                 </p>
+                {penilai && sesi.interviewAt && (
+                  <p className="text-[15px] text-zinc-700">
+                    Interview {tglJam(sesi.interviewAt)} WIB
+                    {sesi.interviewLocation ? ` · ${sesi.interviewLocation}` : ''}
+                  </p>
+                )}
                 <div className="flex flex-wrap justify-center gap-2">
                   <span className="rounded-full bg-zinc-100 px-3 py-1 text-meta font-medium text-zinc-700">
                     Untuk {tautan.nama}
@@ -500,10 +556,16 @@ export default async function HalamanHasilUser({ params }: { params: { token: st
                     <IconGembok className="h-[13px] w-[13px]" />
                     Rahasia — mohon tidak diteruskan
                   </span>
-                  {tautan.expiresAt && (
+                  {tautan.berlakuIkutProses ? (
                     <span className="rounded-full bg-zinc-100 px-3 py-1 text-meta font-medium text-zinc-700">
-                      Tautan berlaku sampai {tglPanjang(tautan.expiresAt)}
+                      Tautan berlaku selama proses kandidat berjalan
                     </span>
+                  ) : (
+                    tautan.expiresAt && (
+                      <span className="rounded-full bg-zinc-100 px-3 py-1 text-meta font-medium text-zinc-700">
+                        Tautan berlaku sampai {tglPanjang(tautan.expiresAt)}
+                      </span>
+                    )
                   )}
                 </div>
               </header>

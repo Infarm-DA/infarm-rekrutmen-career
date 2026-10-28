@@ -1,5 +1,6 @@
 import { ApplicationStatus, JenisSurat, JenisTautan, Prisma, SessionStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { ringkasPenilaianSesi } from '@/lib/lembar-kandidat';
 import { SARING_ALASAN, golonganAlasan, type SaringAlasan, type KodeAlasanTidakLolos } from '@/lib/alasan-tidak-lolos';
 import { requireHrd } from '@/lib/guards';
 import { readMailEnv } from '@/lib/env';
@@ -885,6 +886,9 @@ export default async function LamaranPage({
     applications.map((a) => a.id),
   );
 
+  // Lembar Kandidat: ringkasan penilaian penilai, hanya sesi di halaman ini.
+  const ringkasPenilaian = await ringkasPenilaianSesi(idSesi);
+
   const items: LamaranItem[] = applications.map((a) => {
     // TERBARU per jenis. Tautan yang diterbitkan ulang membuat beberapa baris
     // sejenis; yang menentukan tahap selalu yang paling akhir diterbitkan —
@@ -1123,6 +1127,7 @@ export default async function LamaranPage({
           onboardingStatus: a.testSession.progress?.onboardingStatus ?? null,
         }
       : null,
+    penilaian: (a.testSessionId && ringkasPenilaian.get(a.testSessionId)) || null,
     };
   });
 

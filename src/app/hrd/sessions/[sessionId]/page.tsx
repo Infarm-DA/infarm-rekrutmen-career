@@ -12,12 +12,13 @@ import {
 } from '@/lib/labels';
 import { tulisTanggal } from '@/lib/pipeline';
 import { tahapRekrutmen } from '@/lib/tahap';
-import { tulisWaktuWib, untukKotakIsian } from '@/lib/kalender';
+import { tulisWaktuWib } from '@/lib/kalender';
 import { statusPengiriman } from '@/lib/mailer';
 import { emailKandidat } from '@/lib/profil-kandidat';
 import { ExtraTimeButton, SessionActions } from './SessionActions';
 import { DecisionPanel } from './DecisionPanel';
-import { InterviewPanel } from './InterviewPanel';
+import JadwalSesiPanel from './JadwalSesiPanel';
+import PanelPenilaian from '@/app/hrd/_ui/PanelPenilaian';
 import { TahapanPanel } from './TahapanPanel';
 import { sebutanTesHrd } from '@/lib/nama-tes';
 import { isAttemptFinished } from '@/lib/attempt-status';
@@ -135,24 +136,18 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
               jadi tidak ada tombol yang bisa tertekan tanpa sengaja. */}
           {session.hiringDecision === 'INTERVIEW' && (
             <div>
-              <InterviewPanel
+              {/* Keputusan HRD T11 (Lembar Kandidat): formulir jadwal di halaman
+                  ini diganti tombol yang membuka jendela "Atur jadwal & kirim"
+                  yang SAMA dengan Progress rekrutmen. */}
+              <JadwalSesiPanel
                 sessionId={session.id}
-                tujuan={tujuanSurat}
-                smtpSiap={statusPengiriman().smtpSiap}
-                nama={namaTampil}
-                jadwal={
+                ringkas={
                   session.interviewAt
                     ? {
-                        mulai: untukKotakIsian(session.interviewAt),
-                        mulaiTeks: tulisWaktuWib(session.interviewAt),
+                        waktu: tulisWaktuWib(session.interviewAt),
                         menit: session.interviewMinutes,
                         lokasi: session.interviewLocation,
-                        pewawancara: session.interviewHost,
-                        catatan: session.interviewNote,
-                        tamu: session.interviewGuests,
-                        terkirimPada: session.interviewSentAt
-                          ? formatDateTime(session.interviewSentAt)
-                          : null,
+                        terkirimPada: session.interviewSentAt ? formatDateTime(session.interviewSentAt) : null,
                       }
                     : null
                 }
@@ -163,7 +158,10 @@ export default async function SessionDetailPage({ params }: { params: { sessionI
           {/* Sama seperti panel jadwal: hanya untuk yang diputuskan lanjut. Corong
               rekrutmen memang tidak berlanjut untuk kandidat cadangan. */}
           {session.hiringDecision === 'INTERVIEW' && (
-            <div>
+            <div className="space-y-3">
+              {/* Ringkasan penilaian para penilai (Lembar Kandidat) — bahan bacaan
+                  sebelum mencatat hasil; isian HRD di bawahnya tidak berubah. */}
+              <PanelPenilaian sesiId={session.id} ringkas />
               <TahapanPanel
                 sessionId={session.id}
                 hasil={session.progress?.interviewOutcome ?? null}

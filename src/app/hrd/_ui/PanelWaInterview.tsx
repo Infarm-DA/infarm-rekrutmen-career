@@ -47,6 +47,9 @@ type DataWa = {
   lokasi: string | null;
   pewawancara: string | null;
   namaTes?: string[];
+  /** Tautan formulir data diri untuk {{link_formulir}} (Lembar Kandidat). */
+  formulir?: { link: string; sampai: string } | null;
+  formulirDiisi?: boolean;
 };
 
 type Template = { id: string; judul: string; isi: string; aktif?: boolean };
@@ -112,6 +115,7 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
             posisi: data.posisi,
             mulai: new Date(data.mulai),
             lokasi: data.lokasi,
+            formulir: data.formulir ? { link: data.formulir.link, sampai: new Date(data.formulir.sampai) } : null,
           })
         : null,
     [data],
@@ -227,7 +231,13 @@ export default function PanelWaInterview({ sessionId }: { sessionId: string }) {
                 </Link>{' '}
                 — supaya bunyi yang dipakai tercatat dan bisa diganti-ganti untuk semua kandidat.
               </p>
-              {kosong.length > 0 && (
+              {data?.formulirDiisi && (
+                <p className="rounded-lg bg-zinc-50 p-2.5 text-meta text-zinc-700">
+                  Kandidat sudah mengisi formulir data diri, jadi tautan formulir di pesan ini kosong.
+                </p>
+              )}
+              {kosong.filter((k) => !(data?.formulirDiisi && (k === 'link_formulir' || k === 'batas_formulir')))
+                .length > 0 && (
                 <p className="rounded-lg bg-amber-50 p-2.5 text-meta text-amber-900">
                   Data berikut kosong, jadi bagiannya di pesan ikut kosong:{' '}
                   <strong>{kosong.map((k) => `{{${k}}}`).join(', ')}</strong>. Lengkapi jadwalnya

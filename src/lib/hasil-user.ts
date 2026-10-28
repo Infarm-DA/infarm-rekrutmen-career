@@ -73,6 +73,54 @@ export function bagianIzin(tersimpan: readonly string[]): BagianHasil[] {
   return URUTAN_BAGIAN.filter((b) => tersimpan.includes(b));
 }
 
+/**
+ * Lembar Kandidat (Oktober 2026): penanda bahwa pemegang tautan ini PENILAI
+ * interview — tab "Penilaian interview" di /u. Disimpan di kolom `bagian`
+ * yang sama (text[]), bukan di `BagianHasil`: ia bukan hasil yang dikirim,
+ * dan `bagianIzin()` sengaja membuangnya supaya hitungan "apa yang sudah
+ * sampai" tidak berubah. Daftar yang isinya HANYA penanda ini = penilai tanpa
+ * izin hasil apa pun (bukan tautan lama).
+ */
+export const BAGIAN_INTERVIEW = 'INTERVIEW';
+
+export function punyaInterview(tersimpan: readonly string[]): boolean {
+  return tersimpan.includes(BAGIAN_INTERVIEW);
+}
+
+/**
+ * Isi kolom `bagian` sesudah izin hasil ditulis ulang — penanda penilai yang
+ * sudah ada TIDAK ikut terhapus. Tanpa ini, "Kirim hasil ke user" sesudah
+ * interview diam-diam menghapus tab penilaian si penilai.
+ */
+export function gabungBagian(izin: readonly BagianHasil[], tersimpanLama: readonly string[] | null): string[] {
+  return tersimpanLama && punyaInterview(tersimpanLama) ? [...izin, BAGIAN_INTERVIEW] : [...izin];
+}
+
+/** Lembar Kandidat: hari sesudah keputusan akhir sebelum tautan penilai berhenti (keputusan HRD T7). */
+export const HARI_SESUDAH_KEPUTUSAN = 3;
+/** Batas luar `expiresAt` tautan penilai — pengaman, bukan masa berlaku yang dibaca orang. */
+export const HARI_BATAS_LUAR_PENILAI = 180;
+
+/**
+ * Tautan "ikut proses" (penilai interview) masih hidup atau tidak.
+ *
+ * Hidup selama lamarannya MASIH BERJALAN (tab perjalanan selain Bergabung —
+ * `masihBerjalan()`), lalu `HARI_SESUDAH_KEPUTUSAN` hari sesudah keluar dari
+ * proses: Tidak lolos, Mengundurkan diri, Bergabung, atau Cadangan (T7).
+ * Dihitung, tidak disimpan — Cadangan yang dibatalkan menghidupkannya lagi.
+ * `keluarPada` null pada lamaran yang sudah keluar = jamnya tidak tercatat;
+ * dianggap baru keluar sekarang (arah aman: tautan tetap hidup 3 hari).
+ */
+export function tautanIkutProsesHidup(a: {
+  berjalan: boolean;
+  keluarPada: Date | null;
+  sekarang: Date;
+}): boolean {
+  if (a.berjalan) return true;
+  const dari = a.keluarPada ?? a.sekarang;
+  return a.sekarang.getTime() < dari.getTime() + HARI_SESUDAH_KEPUTUSAN * 24 * 3600_000;
+}
+
 /** Pengaturan "Terima hasil" satu user di Rincian lowongan. */
 export type TerimaHasil = {
   terimaPrescreening: boolean;

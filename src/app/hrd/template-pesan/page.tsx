@@ -11,6 +11,7 @@ import {
   NAMA_CONTOH_PRATINJAU,
   naskahBawaan,
   sebutanVersi,
+  TAUTAN_CONTOH_PRATINJAU,
   type DataKiriman,
   type SaluranKiriman,
 } from '@/lib/template-kiriman';
@@ -378,6 +379,8 @@ async function TabInterview({ kanal }: { kanal: 'email' | 'wa' }) {
       posisi: contohLowongan ? sebutanLowongan(contohLowongan) : null,
       mulai: besok,
       lokasi,
+      // Formulir contoh: alamat sengaja tidak tampak sah; batasnya 14 hari, bawaan jendela jadwal.
+      formulir: { link: TAUTAN_CONTOH_PRATINJAU, sampai: new Date(besok.getTime() + 14 * 24 * 3600_000) },
     }),
   };
   return (

@@ -571,6 +571,11 @@ export async function kirimJadwalInterview(args: {
   /** Alamat halaman sesi di dashboard, untuk membaca hasil tes sebelum bertemu. */
   tautanSesi?: string | null;
   /**
+   * Tautan Lembar Kandidat per penilai (email huruf kecil → URL /u). Penilai
+   * menerima tautan miliknya sendiri; `tautanSesi` hanya untuk kotak HRD.
+   */
+  lembar?: ReadonlyMap<string, string>;
+  /**
    * Tautan **form kandidat**, kalau diterbitkan bersama undangan ini
    * (29 Agustus 2026). Null = tidak disertakan.
    *
@@ -706,12 +711,12 @@ export async function kirimJadwalInterview(args: {
 
   // ---- Surat 2: untuk pewawancara & HRD ----
 
-  const namaKandidat = args.nama ?? args.ke;
+  // Lembar Kandidat (Oktober 2026): data kandidat cukup nama & posisi — email dan
+  // nomor HP tidak lagi dikirim ke user/pewawancara (aturan E).
+  const namaKandidat = args.nama ?? 'kandidat';
   const rincianInternal = [
     `Kandidat: ${namaKandidat}`,
     ...(args.posisi ? [`Posisi: ${args.posisi}`] : []),
-    `Email: ${args.ke}`,
-    ...(args.telepon ? [`No. HP: ${args.telepon}`] : []),
     '',
     `Hari & waktu: ${waktu}`,
     `Perkiraan: ${args.menit} menit`,
@@ -726,7 +731,31 @@ export async function kirimJadwalInterview(args: {
   // peserta acara bukan penerima amplop, jadi kalender semua orang tetap
   // menunjuk satu acara. Dikirim berurutan, bukan bersamaan — server email
   // dipakai bersama sistem Infarm lain.
-  const suratInternal = {
+  /**
+   * Blok tautan PER PENERIMA (Lembar Kandidat):
+   *  - penilai (user lowongan yang punya tautan /u) → tautan Lembar miliknya;
+   *  - kotak HRD (alamat pengirim) → tautan dashboard, HRD memang login;
+   *  - selebihnya (email ketikan bebas) → satu kalimat, tanpa tautan.
+   */
+  const pengirim = smtp.SMTP_FROM_EMAIL.toLowerCase();
+  const blokTautan = (ke: string): string[] => {
+    const lembar = args.lembar?.get(ke.toLowerCase());
+    if (lembar) {
+      return [
+        'Lembar kandidat — hasil tes, dan tempat Anda mengisi penilaian sesudah interview:',
+        '',
+        lembar,
+        '',
+        'Tautan ini tidak memerlukan login dan khusus untuk Anda — penilaian yang diisi lewat tautan ini tercatat atas nama Anda. Mohon tidak diteruskan kepada orang lain.',
+        '',
+      ];
+    }
+    if (ke.toLowerCase() === pengirim && args.tautanSesi) {
+      return ['Hasil tes kandidat ini bisa dibaca sebelum pertemuan di:', '', args.tautanSesi, '', '(perlu login dashboard rekrutmen)', ''];
+    }
+    return ['Hasil tes dan penilaian kandidat dibaca tim rekrutmen di aplikasi.', ''];
+  };
+  const suratInternalUntuk = (ke: string) => ({
     perihal: args.perubahan
       ? `Perubahan jadwal interview: ${namaKandidat}`
       : `Jadwal interview: ${namaKandidat}`,
@@ -744,25 +773,16 @@ export async function kirimJadwalInterview(args: {
       ...(args.catatan
         ? [keKandidat ? 'Catatan yang dikirim ke kandidat:' : 'Catatan:', args.catatan, '']
         : []),
-      ...(args.tautanSesi
-        ? [
-            'Hasil tes kandidat ini bisa dibaca sebelum pertemuan di:',
-            '',
-            args.tautanSesi,
-            '',
-            '(perlu login dashboard rekrutmen)',
-            '',
-          ]
-        : []),
+      ...blokTautan(ke),
       'Jadwalnya terlampir sebagai berkas kalender — silakan tambahkan ke kalender Anda lewat tombol yang muncul di atas pesan ini.',
       '',
       'Apabila berhalangan, mohon segera kabari tim rekrutmen agar dijadwalkan ulang.',
     ].join('\n'),
     ics: lampiran,
-  };
+  });
   const internalPer: { ke: string; hasil: HasilKirim }[] = [];
   for (const ke of tujuanInternal) {
-    internalPer.push({ ke, hasil: await kirim({ ke, ...suratInternal }) });
+    internalPer.push({ ke, hasil: await kirim({ ke, ...suratInternalUntuk(ke) }) });
   }
 
   return { kandidat, internal: gabungHasil(internalPer), internalPer };

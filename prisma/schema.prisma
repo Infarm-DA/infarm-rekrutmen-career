@@ -658,7 +658,7 @@ model TemplateKiriman {
   /// Nomor VERSI WhatsApp (27 Oktober 2026): 1 = A, 2 = B, … Baris lama = 1.
   /// Email selalu 1. Ikut kunci `sasaran` hanya untuk versi > 1, jadi kunci
   /// baris lama tidak berubah.
-  varian Int    @default(1)
+  varian Int     @default(1)
   /// Judul versi yang ditulis HRD ("Formal", "Singkat") — opsional.
   judul  String?
   /// Ikut dirotasi. Versi nonaktif tetap tersimpan dan tetap bisa disunting.
@@ -1512,9 +1512,70 @@ model ResultLink {
 
   /// Satu tautan per orang per sesi. Inilah yang membuat pengiriman kedua
   /// memakai tautan yang SAMA alih-alih menerbitkan yang baru.
+  /// Lembar Kandidat (Oktober 2026): tautan penilai interview berlaku SELAMA
+  /// proses kandidat berjalan, lalu 3 hari sesudah keputusan akhir — dihitung,
+  /// tidak disimpan (`tautanIkutProsesHidup()`). False = tautan lama, berlaku
+  /// sampai `expiresAt` seperti dulu. `expiresAt` tetap diisi sebagai batas luar.
+  berlakuIkutProses Boolean @default(false) @map("berlaku_ikut_proses")
+
+  /// Siapa yang mencabut lewat tombol "Cabut tautan". Pencabutan otomatis
+  /// (user dinonaktifkan, izin disempitkan) membiarkannya kosong.
+  dicabutOlehId String? @map("dicabut_oleh_id")
+
+  penilaian PenilaianInterview?
+
   @@unique([testSessionId, positionUserId])
   @@index([testSessionId])
   @@map("result_links")
+}
+
+/// Penilaian interview dari penilai lewat Lembar Kandidat (/u). SATU per tautan
+/// — tanpa putaran (keputusan HRD T4). Rekomendasinya nilai `InterviewOutcome`
+/// sebagai teks, supaya sama persis dengan isian HRD di halaman sesi.
+/// Identitas penilai = tautannya; nama/jabatan dibaca dari `position_users`.
+model PenilaianInterview {
+  id String @id @default(cuid())
+
+  resultLinkId String     @unique @map("result_link_id")
+  resultLink   ResultLink @relation(fields: [resultLinkId], references: [id], onDelete: Cascade)
+
+  testSessionId String      @map("test_session_id")
+  testSession   TestSession @relation(fields: [testSessionId], references: [id], onDelete: Cascade)
+
+  positionUserId String @map("position_user_id")
+
+  /// PASSED · NEXT_ROUND · FAILED · NO_SHOW
+  rekomendasi String
+  catatan     String @db.Text
+
+  dikirimPada DateTime @default(now()) @map("dikirim_pada")
+  diubahPada  DateTime @default(now()) @map("diubah_pada")
+
+  riwayat PenilaianInterviewRiwayat[]
+
+  @@index([testSessionId])
+  @@map("penilaian_interview")
+}
+
+/// Setiap perubahan penilaian sesudah dikirim pertama kali. `dilihatPada`
+/// kosong = belum ditandai dilihat HRD ("penilaian berubah" di baris).
+model PenilaianInterviewRiwayat {
+  id String @id @default(cuid())
+
+  penilaianId String             @map("penilaian_id")
+  penilaian   PenilaianInterview @relation(fields: [penilaianId], references: [id], onDelete: Cascade)
+
+  rekomendasiLama String @map("rekomendasi_lama")
+  rekomendasiBaru String @map("rekomendasi_baru")
+  catatanLama     String @map("catatan_lama") @db.Text
+  catatanBaru     String @map("catatan_baru") @db.Text
+
+  pada          DateTime  @default(now())
+  dilihatPada   DateTime? @map("dilihat_pada")
+  dilihatOlehId String?   @map("dilihat_oleh_id")
+
+  @@index([penilaianId])
+  @@map("penilaian_interview_riwayat")
 }
 
 /// Satu paket pengerjaan test untuk satu kandidat, diakses via link unik tanpa login.
@@ -1654,14 +1715,15 @@ model TestSession {
   positionId String?   @map("position_id")
   position   Position? @relation(fields: [positionId], references: [id], onDelete: SetNull)
 
-  attempts     TestAttempt[]
-  reviewLogs   ReviewLog[]
-  applications Application[]
-  deliveries   MailDelivery[]
+  attempts           TestAttempt[]
+  reviewLogs         ReviewLog[]
+  applications       Application[]
+  deliveries         MailDelivery[]
   /// Tautan hasil tanpa login untuk user departemen pengguna.
-  resultLinks  ResultLink[]
+  resultLinks        ResultLink[]
+  penilaianInterview PenilaianInterview[]
   /// Tahap setelah interview. Baru ada begitu hasil wawancara dicatat.
-  progress     HiringProgress?
+  progress           HiringProgress?
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -2033,11 +2095,11 @@ model TestResult {
   status ResultStatus @default(PENDING_CALCULATION)
 
   /// Versi formula & bank soal yang dipakai SAAT dihitung (bukan yang aktif sekarang).
-  formulaVersion String     @map("formula_version")
-  itemVersion    Int        @map("item_version")
+  formulaVersion String       @map("formula_version")
+  itemVersion    Int          @map("item_version")
   /// Norma yang dipakai untuk konversi kategori.
-  normTableId    String?    @map("norm_table_id")
-  normTable      NormTable? @relation(fields: [normTableId], references: [id])
+  normTableId    String?      @map("norm_table_id")
+  normTable      NormTable?   @relation(fields: [normTableId], references: [id])
   /// Versi tafsir (kalimat & aturan profil) yang dipakai saat dihitung.
   /// NULL = versi PERTAMA tes itu — hasil sebelum 1 November 2026 dihitung
   /// dengan isi yang disalin `npm run tafsir:awal` ke versi 1.
@@ -2174,16 +2236,16 @@ model NormTable {
   /// Asal versi ini (Tahap H5): BERKAS_REPO (importer terminal) · UNGGAH ·
   /// UBAH_SEL. NULL = import sebelum Tahap H5. Teks, bukan enum — menambah
   /// jalur baru tidak menuntut migrasi.
-  asal         String?
+  asal                 String?
   /// Wajib untuk setiap versi baru (layar maupun importer).
-  alasan       String?
+  alasan               String?
   /// Akun HRD; NULL = lewat terminal. Tanpa relasi (pola `diubahOlehId`).
-  dibuatOlehId String? @map("dibuat_oleh_id")
+  dibuatOlehId         String?   @map("dibuat_oleh_id")
   /// Versi yang disalin/digantikan. Tanpa relasi: versi tidak pernah dihapus.
-  dariVersiId  String? @map("dari_versi_id")
+  dariVersiId          String?   @map("dari_versi_id")
   /// SHA-256 atas `teksBaku()` (src/lib/norma.ts) — mencocokkan versi ini
   /// dengan berkas di prisma/data/ tanpa membandingkan baris satu per satu.
-  sidik        String?
+  sidik                String?
   /// Penanda opsional "ditinjau psikolog" (1 November 2026) — keterangan saja,
   /// tidak mengunci apa pun. Keduanya terisi atau keduanya kosong.
   ditinjauPsikologNama String?   @map("ditinjau_psikolog_nama")
@@ -3014,8 +3076,8 @@ model HasilTerkirim {
   summary  Json? @db.JsonB
   warnings Json? @db.JsonB
 
-  normTableId String?    @map("norm_table_id")
-  normTable   NormTable? @relation(fields: [normTableId], references: [id], onDelete: Restrict)
+  normTableId   String?      @map("norm_table_id")
+  normTable     NormTable?   @relation(fields: [normTableId], references: [id], onDelete: Restrict)
   /// Versi tafsir hasil saat dibekukan — NULL = versi pertama (lihat TestResult).
   tafsirVersiId String?      @map("tafsir_versi_id")
   tafsirVersi   TafsirVersi? @relation(fields: [tafsirVersiId], references: [id], onDelete: Restrict)

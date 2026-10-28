@@ -6,6 +6,7 @@ import { Lencana } from './Lencana';
 import { PeringatanDuaHrd } from './PeringatanDuaHrd';
 import { Pil } from './Panel';
 import { BilahTab, type ButirTab } from './Tab';
+import PanelPenilaian from './PanelPenilaian';
 import { KALIMAT_IPSATIF, ProfilHasil, bacaDeskripsiKepribadian } from './ProfilHasil';
 import type { IsiTafsir } from '@/lib/tafsir';
 import IsiJawabanScreening from './IsiJawabanScreening';
@@ -217,6 +218,8 @@ const TAB_UJIAN = 'UJIAN';
  * itulah jawaban pertama yang dikirim orang ini, sebelum psikotes.
  */
 const TAB_PRE = 'PRESCREENING';
+/** Lembar Kandidat (Oktober 2026): penilaian interview para penilai. */
+const TAB_NILAI = 'PENILAIAN_INTERVIEW';
 
 function waktuWib(iso: string | null): string {
   if (!iso) return '—';
@@ -247,8 +250,17 @@ export default function TinjauHasilTes({
   tidakLolos,
   pakaiNomor,
   pakaiNama,
+  penilai = null,
+  keNilai = false,
+  segarkan,
 }: {
   hasil: HasilSesi;
+  /** Ringkasan penilai dari baris Progress rekrutmen — tab muncul kalau ada penilai. */
+  penilai?: { isi: number; total: number; berubah: number } | null;
+  /** Buka langsung di tab Penilaian interview (dari tab Interview / Hasil interview). */
+  keNilai?: boolean;
+  /** Menyegarkan daftar sesudah "Tandai sudah dilihat". */
+  segarkan?: () => void;
   /** "Pakai nama dari formulir" (26 Oktober 2026) — membuka Ubah data. */
   pakaiNama?: (nama: string) => void;
   /** "Pakai nomor ini" dari jawaban formulir data diri (K-K) — membuka Ubah data. */
@@ -314,8 +326,11 @@ export default function TinjauHasilTes({
   // Tab pertama: jawaban form kalau ada, kalau tidak test pertama. Yang dibaca
   // HRD lebih dulu memang jawaban tulisannya — angka psikotes dibaca sesudah
   // tahu orang ini melamar dengan alasan apa.
+  const adaPenilai = (penilai?.total ?? 0) > 0;
   const [tab, setTab] = useState<string>(
-    hasil.prescreeningId || hasil.prescreeningWa
+    keNilai && adaPenilai
+      ? TAB_NILAI
+      : hasil.prescreeningId || hasil.prescreeningWa
       ? TAB_PRE
       : hasil.screeningId
       ? TAB_FORM
@@ -501,6 +516,15 @@ export default function TinjauHasilTes({
       // keputusan — catatan engine, atau hasil yang belum bisa dibaca.
       lencana: lencanaTes(t),
     })),
+    ...(adaPenilai
+      ? [
+          {
+            kunci: TAB_NILAI,
+            teks: 'Penilaian interview',
+            lencana: penilai && penilai.berubah > 0 ? { teks: `${penilai.berubah} berubah`, nada: 'amber' as const } : undefined,
+          },
+        ]
+      : []),
   ];
 
   const tesAktif = hasil.tes.find((t) => t.attemptId === tab) ?? null;
@@ -650,7 +674,9 @@ export default function TinjauHasilTes({
 
       {/* -------------------------------------------------- ISI YANG BERGULIR */}
       <div className="min-h-0 flex-1 overflow-y-auto bg-zinc-50 px-6 py-5">
-        {tab === TAB_PRE && hasil.prescreeningWa ? (
+        {tab === TAB_NILAI ? (
+          <PanelPenilaian sesiId={hasil.sesiId} onDilihat={segarkan} />
+        ) : tab === TAB_PRE && hasil.prescreeningWa ? (
           <PrescreeningWa p={hasil.prescreeningWa} />
         ) : tab === TAB_FORM || tab === TAB_UJIAN || tab === TAB_PRE ? (
           jawabanError ? (

@@ -242,7 +242,10 @@ const bodySchema = z.discriminatedUnion('action', [
      * `kirimEmailKandidat` kalau disebut. User/tamu yang dicentang SELALU
      * menerima undangan email, termasuk saat "Tidak dikabari".
      */
-    kabar: z.enum(['EMAIL', 'WHATSAPP', 'TIDAK']).optional(),
+    kabar: z.enum(['EMAIL', 'WHATSAPP', 'TIDAK', 'LUAR', 'SIMPAN']).optional(),
+    /** Lembar Kandidat — sama dengan `SCHEDULE_INTERVIEW` di route sesi. */
+    keteranganLuar: z.string().trim().max(200).optional(),
+    formLewat: z.enum(['WHATSAPP', 'EMAIL']).optional(),
     sertakanForm: z.boolean().default(false),
     formValidForDays: z.number().int().min(1).max(90).default(14),
     telepon: z.string().max(60).optional(),
@@ -1065,7 +1068,18 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         if (!mulai) {
           return NextResponse.json({ message: 'Tanggal atau jam interview tidak terbaca.' }, { status: 400 });
         }
+        if (body.kabar === 'LUAR' && !body.keteranganLuar) {
+          return NextResponse.json(
+            { message: 'Tulis bagaimana kandidat dikabari, mis. "ditelepon 27/10".' },
+            { status: 400 },
+          );
+        }
+        const emailKandidatLangsung =
+          body.kabar === 'EMAIL' || (body.kabar === 'LUAR' && body.formLewat === 'EMAIL');
         const hasil = await jadwalkanInterviewLangsung({
+          simpanSaja: body.kabar === 'SIMPAN',
+          formSelaluIkut: body.kabar === 'EMAIL' || body.kabar === 'WHATSAPP' || body.kabar === 'LUAR',
+          keteranganLuar: body.kabar === 'LUAR' ? (body.keteranganLuar ?? null) : null,
           lamaranId: lamaran.id,
           olehId: user.id,
           mulai,
@@ -1075,7 +1089,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           catatan: body.catatan?.trim() || null,
           userIds: body.userIds,
           tamu: body.tamu,
-          kirimEmailKandidat: body.kabar ? body.kabar === 'EMAIL' : body.kirimEmailKandidat,
+          kirimEmailKandidat: body.kabar ? emailKandidatLangsung : body.kirimEmailKandidat,
           sertakanForm: body.sertakanForm,
           formValidForDays: body.formValidForDays,
           telepon: body.telepon,

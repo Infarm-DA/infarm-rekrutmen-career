@@ -367,7 +367,7 @@ console.log('\nAnggaran tidak termuat di jalur kandidat / user / surat:');
       else if (/\.(ts|tsx)$/.test(nama)) berkas.push(p);
     }
   };
-  for (const dir of ['src/app/t', 'src/app/s', 'src/app/u', 'src/app/api/candidate', 'src/app/api/screening']) {
+  for (const dir of ['src/app/t', 'src/app/s', 'src/app/u', 'src/app/api/candidate', 'src/app/api/screening', 'src/app/api/u']) {
     telusuri(join(AKAR, dir));
   }
   for (const f of [
@@ -379,6 +379,8 @@ console.log('\nAnggaran tidak termuat di jalur kandidat / user / surat:');
     'src/lib/prescreening-wa.ts',
     'src/lib/candidate-session.ts',
     'src/lib/undangan-interview.ts',
+    // Lembar Kandidat (Oktober 2026): dibaca halaman /u tanpa login.
+    'src/lib/lembar-kandidat.ts',
   ]) {
     berkas.push(join(AKAR, f));
   }

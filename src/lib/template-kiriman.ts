@@ -101,6 +101,11 @@ export const PENANDA_KIRIMAN = [
     kunci: 'rincian',
     keterangan: 'Rincian jadwal (hari & waktu, tempat, catatan) dan tautan formulir — disusun otomatis dari jadwal kandidat',
   },
+  // WhatsApp undangan interview saja (Lembar Kandidat, Oktober 2026): formulir
+  // data diri SELALU ikut undangan interview, dan versi WhatsApp menulis
+  // kalimatnya sendiri — tidak ada yang ditempel diam-diam (aturan {{rincian}}).
+  { kunci: 'link_formulir', keterangan: 'Tautan formulir data diri kandidat — wajib di WhatsApp undangan interview' },
+  { kunci: 'batas_formulir', keterangan: 'Batas mengisi formulir, mis. 12 November 2026 — opsional' },
 ] as const;
 export type KunciPenandaKiriman = (typeof PENANDA_KIRIMAN)[number]['kunci'];
 
@@ -116,7 +121,9 @@ export function penandaUntuk(jenis: JenisKiriman, saluran?: SaluranKiriman): Kun
   // {{rincian}} hanya EMAIL undangan interview (27 Oktober 2026) — versi
   // WhatsApp menulis tanggal & jamnya sendiri lewat penanda.
   if (jenis === 'UNDANGAN_INTERVIEW') {
-    return saluran === 'EMAIL' ? [...PENANDA_UNDANGAN_INTERVIEW, 'rincian'] : [...PENANDA_UNDANGAN_INTERVIEW];
+    return saluran === 'EMAIL'
+      ? [...PENANDA_UNDANGAN_INTERVIEW, 'rincian']
+      : [...PENANDA_UNDANGAN_INTERVIEW, 'link_formulir', 'batas_formulir'];
   }
   return ['nama', 'posisi', 'link', 'tenggat'];
 }
@@ -379,6 +386,18 @@ export function periksaTemplateKiriman(
       tolak.push(
         `Wajib memuat ${kurang.map((k) => `{{${k}}}`).join(' dan ')} — tanpa itu kandidat tidak tahu kapan harus datang.`,
       );
+    }
+    // WhatsApp (Lembar Kandidat): formulir data diri selalu ikut undangan
+    // interview. WAJIB, seperti {{link}} di psikotes — template lama tanpa
+    // penanda ini tidak bisa dipakai sampai HRD menulis kalimatnya (T10).
+    if (t.saluran === 'WHATSAPP') {
+      const n = penandaKiriman(isi).filter((k) => k === 'link_formulir').length;
+      if (n === 0) {
+        tolak.push(
+          'Wajib memuat {{link_formulir}} — formulir data diri selalu ikut undangan interview, dan tanpa penanda ini kandidat tidak menerima tautannya.',
+        );
+      } else if (n > 1) tolak.push('{{link_formulir}} hanya boleh sekali.');
+      else terpenuhi.push('{{link_formulir}} ada — tautan formulir data diri disisipkan di situ.');
     }
     // Email (27 Oktober 2026): {{rincian}} = tempat rincian jadwal disisipkan,
     // dan penutup ditulis HRD sendiri — yang tertulis itulah suratnya, tidak

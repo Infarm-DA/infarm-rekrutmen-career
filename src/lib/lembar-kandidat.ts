@@ -1,0 +1,264 @@
+import { prisma } from './prisma';
+import { bacaTabSatuLamaran } from './hitung-tab';
+import { masihBerjalan } from './tahap';
+import { BAGIAN_INTERVIEW, tautanIkutProsesHidup, tautanMasihHidup } from './hasil-user';
+import { penilaianBerubah, penilaianTerkunci, type RekomendasiInterview } from './penilaian-interview';
+
+/**
+ * Lembar Kandidat (Oktober 2026) — bagian yang menyentuh database. Aturannya
+ * murni di `hasil-user.ts` (masa berlaku) dan `penilaian-interview.ts`
+ * (isian, kunci, keterlihatan).
+ *
+ * Berkas ini dibaca halaman /u (jalur tanpa login): select-nya sempit dan
+ * TIDAK PERNAH memuat kontak kandidat, catatan HRD, atau kode alasan (aturan E).
+ */
+
+/**
+ * Keadaan proses kandidat untuk masa berlaku tautan "ikut proses": masih
+ * berjalan, atau sudah keluar dan sejak kapan. Jam keluar = kejadian riwayat
+ * tahap terakhir lamaran itu (riwayat ditulis di transaksi setiap aksi).
+ * Sesi tanpa lamaran (dibuat dari halaman Kandidat) dianggap berjalan — yang
+ * membatasinya `expiresAt` sebagai batas luar.
+ */
+export async function keadaanProsesSesi(
+  sessionId: string,
+  sekarang = new Date(),
+): Promise<{ berjalan: boolean; keluarPada: Date | null }> {
+  const lamaran = await prisma.application.findFirst({ where: { testSessionId: sessionId }, select: { id: true } });
+  if (!lamaran) return { berjalan: true, keluarPada: null };
+  const tab = await bacaTabSatuLamaran(lamaran.id, sekarang);
+  if (!tab || masihBerjalan(tab.tab)) return { berjalan: true, keluarPada: null };
+  const terakhir = await prisma.riwayatTahap.findFirst({
+    where: { applicationId: lamaran.id },
+    orderBy: { terjadiPada: 'desc' },
+    select: { terjadiPada: true },
+  });
+  return { berjalan: false, keluarPada: terakhir?.terjadiPada ?? null };
+}
+
+/**
+ * SATU gerbang /u untuk halaman DAN route penilaian: tautan hidup menurut
+ * aturan lama (`tautanMasihHidup` — dicabut, `expiresAt`), user peminta masih
+ * aktif, dan — untuk tautan "ikut proses" — proses kandidat masih berjalan
+ * atau belum lewat 3 hari sejak keluar (T7).
+ */
+export async function tautanLembarHidup(
+  tautan: {
+    revokedAt: Date | null;
+    expiresAt: Date;
+    firstAccessAt: Date | null;
+    berlakuIkutProses: boolean;
+    testSessionId: string;
+    positionUser: { isActive: boolean };
+  },
+  sekarang = new Date(),
+): Promise<boolean> {
+  if (!tautanMasihHidup(tautan, sekarang) || !tautan.positionUser.isActive) return false;
+  if (!tautan.berlakuIkutProses) return true;
+  const proses = await keadaanProsesSesi(tautan.testSessionId, sekarang);
+  return tautanIkutProsesHidup({ ...proses, sekarang });
+}
+
+/** Hasil wawancara yang dicatat HRD — dipakai untuk mengunci penilaian. Tanpa catatannya. */
+export async function hasilHrdSesi(sessionId: string): Promise<string | null> {
+  const p = await prisma.hiringProgress.findUnique({
+    where: { testSessionId: sessionId },
+    select: { interviewOutcome: true },
+  });
+  return p?.interviewOutcome ?? null;
+}
+
+export type PenilaiTampil = {
+  tautanId: string;
+  nama: string;
+  jabatan: string | null;
+  dicabut: boolean;
+  penilaian: {
+    rekomendasi: RekomendasiInterview;
+    catatan: string;
+    dikirimPada: string;
+    diubahPada: string;
+  } | null;
+};
+
+/**
+ * Seluruh penilai satu sesi (tautan berpenanda penilai) beserta penilaiannya.
+ * Tautan yang dicabut tetap ikut kalau penilaiannya sudah ada — penilaian yang
+ * sudah diisi tetap tersimpan.
+ */
+export async function penilaiSesi(sessionId: string): Promise<PenilaiTampil[]> {
+  const baris = await prisma.resultLink.findMany({
+    where: { testSessionId: sessionId, bagian: { has: BAGIAN_INTERVIEW } },
+    orderBy: { createdAt: 'asc' },
+    select: {
+      id: true,
+      nama: true,
+      revokedAt: true,
+      positionUser: { select: { nama: true, peran: true } },
+      penilaian: { select: { rekomendasi: true, catatan: true, dikirimPada: true, diubahPada: true } },
+    },
+  });
+  return baris
+    .filter((b) => !b.revokedAt || b.penilaian)
+    .map((b) => ({
+      tautanId: b.id,
+      nama: b.positionUser.nama ?? b.nama,
+      jabatan: b.positionUser.peran,
+      dicabut: Boolean(b.revokedAt),
+      penilaian: b.penilaian
+        ? {
+            rekomendasi: b.penilaian.rekomendasi as RekomendasiInterview,
+            catatan: b.penilaian.catatan,
+            dikirimPada: b.penilaian.dikirimPada.toISOString(),
+            diubahPada: b.penilaian.diubahPada.toISOString(),
+          }
+        : null,
+    }));
+}
+
+export class PenilaianError extends Error {
+  constructor(
+    message: string,
+    public status = 409,
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * Menyimpan penilaian satu penilai. Yang pertama = baris baru; berikutnya =
+ * perbarui + satu baris riwayat (nilai lama → baru) yang ditandai "berubah"
+ * di layar HRD sampai ada yang menandainya dilihat. Kiriman yang isinya sama
+ * persis tidak meninggalkan riwayat.
+ *
+ * Kunci diperiksa DI DALAM transaksi: HRD yang mencatat hasil akhir sesaat
+ * sebelumnya menutup penilaian, walau halaman penilai masih terbuka.
+ */
+export async function simpanPenilaian(args: {
+  resultLinkId: string;
+  sessionId: string;
+  positionUserId: string;
+  rekomendasi: RekomendasiInterview;
+  catatan: string;
+}): Promise<{ berubah: boolean }> {
+  const catatan = args.catatan.trim();
+  return prisma.$transaction(async (tx) => {
+    const hasil = await tx.hiringProgress.findUnique({
+      where: { testSessionId: args.sessionId },
+      select: { interviewOutcome: true },
+    });
+    if (penilaianTerkunci(hasil?.interviewOutcome)) {
+      throw new PenilaianError('Penilaian sudah ditutup — tim rekrutmen sudah menetapkan hasil akhir interview.');
+    }
+    const lama = await tx.penilaianInterview.findUnique({
+      where: { resultLinkId: args.resultLinkId },
+      select: { id: true, rekomendasi: true, catatan: true },
+    });
+    if (!lama) {
+      await tx.penilaianInterview.create({
+        data: {
+          resultLinkId: args.resultLinkId,
+          testSessionId: args.sessionId,
+          positionUserId: args.positionUserId,
+          rekomendasi: args.rekomendasi,
+          catatan,
+        },
+      });
+      return { berubah: false };
+    }
+    if (!penilaianBerubah(lama, { rekomendasi: args.rekomendasi, catatan })) return { berubah: false };
+    await tx.penilaianInterview.update({
+      where: { id: lama.id },
+      data: { rekomendasi: args.rekomendasi, catatan, diubahPada: new Date() },
+    });
+    await tx.penilaianInterviewRiwayat.create({
+      data: {
+        penilaianId: lama.id,
+        rekomendasiLama: lama.rekomendasi,
+        rekomendasiBaru: args.rekomendasi,
+        catatanLama: lama.catatan,
+        catatanBaru: catatan,
+      },
+    });
+    return { berubah: true };
+  });
+}
+
+export type PerubahanPenilaian = {
+  id: string;
+  nama: string;
+  rekomendasiLama: RekomendasiInterview;
+  rekomendasiBaru: RekomendasiInterview;
+  catatanLama: string;
+  catatanBaru: string;
+  pada: string;
+};
+
+/** Perubahan penilaian yang belum ditandai dilihat HRD — HRD saja, tidak pernah /u. */
+export async function perubahanBelumDilihat(sessionId: string): Promise<PerubahanPenilaian[]> {
+  const baris = await prisma.penilaianInterviewRiwayat.findMany({
+    where: { dilihatPada: null, penilaian: { testSessionId: sessionId } },
+    orderBy: { pada: 'asc' },
+    select: {
+      id: true,
+      rekomendasiLama: true,
+      rekomendasiBaru: true,
+      catatanLama: true,
+      catatanBaru: true,
+      pada: true,
+      penilaian: { select: { resultLink: { select: { nama: true, positionUser: { select: { nama: true } } } } } },
+    },
+  });
+  return baris.map((b) => ({
+    id: b.id,
+    nama: b.penilaian.resultLink.positionUser.nama ?? b.penilaian.resultLink.nama,
+    rekomendasiLama: b.rekomendasiLama as RekomendasiInterview,
+    rekomendasiBaru: b.rekomendasiBaru as RekomendasiInterview,
+    catatanLama: b.catatanLama,
+    catatanBaru: b.catatanBaru,
+    pada: b.pada.toISOString(),
+  }));
+}
+
+/** "Tandai sudah dilihat" — berlaku untuk semua HRD, mencatat siapa yang menandai. */
+export async function tandaiPenilaianDilihat(sessionId: string, olehId: string): Promise<number> {
+  const r = await prisma.penilaianInterviewRiwayat.updateMany({
+    where: { dilihatPada: null, penilaian: { testSessionId: sessionId } },
+    data: { dilihatPada: new Date(), dilihatOlehId: olehId },
+  });
+  return r.count;
+}
+
+/**
+ * Ringkasan penilaian per sesi untuk baris Progress rekrutmen: berapa penilai,
+ * berapa yang mengisi, ada perubahan yang belum dilihat. Satu kueri untuk
+ * banyak sesi — hanya sesi di halaman yang sedang tampil.
+ */
+export async function ringkasPenilaianSesi(
+  sessionIds: readonly string[],
+): Promise<Map<string, { isi: number; total: number; berubah: number }>> {
+  const peta = new Map<string, { isi: number; total: number; berubah: number }>();
+  if (sessionIds.length === 0) return peta;
+  try {
+    const baris = await prisma.resultLink.findMany({
+      where: { testSessionId: { in: [...sessionIds] }, bagian: { has: BAGIAN_INTERVIEW } },
+      select: {
+        testSessionId: true,
+        revokedAt: true,
+        penilaian: { select: { riwayat: { where: { dilihatPada: null }, select: { id: true } } } },
+      },
+    });
+    for (const b of baris) {
+      if (b.revokedAt && !b.penilaian) continue;
+      const r = peta.get(b.testSessionId) ?? { isi: 0, total: 0, berubah: 0 };
+      r.total += 1;
+      if (b.penilaian) r.isi += 1;
+      r.berubah += b.penilaian?.riwayat.length ?? 0;
+      peta.set(b.testSessionId, r);
+    }
+  } catch (e) {
+    // Fitur tambahan: kegagalan (mis. migrasi belum jalan) tidak boleh mematikan Progress rekrutmen.
+    console.error('[lembar-kandidat] ringkasan penilaian gagal dibaca:', e);
+  }
+  return peta;
+}

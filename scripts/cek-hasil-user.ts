@@ -38,8 +38,20 @@ import {
   tautanMasihHidup,
   sempitkanIzin,
   BAGIAN_TERIMA,
+  BAGIAN_INTERVIEW,
+  HARI_SESUDAH_KEPUTUSAN,
+  gabungBagian,
+  punyaInterview,
+  tautanIkutProsesHidup,
   type BagianHasil,
 } from '../src/lib/hasil-user';
+import {
+  bolehLihatPenilaiLain,
+  penilaianBerubah,
+  penilaianTerkunci,
+  periksaPenilaian,
+  PILIHAN_REKOMENDASI,
+} from '../src/lib/penilaian-interview';
 
 let lolos = 0;
 let gagal = 0;
@@ -685,6 +697,71 @@ console.log('\n== Cabut izin bagian MENYEMPITKAN tautan yang sudah terbit (K1, 2
     terimaPsikotes: 'PSIKOTES',
     terimaUjian: 'UJIAN',
   });
+}
+
+// ---------------------------------------------------------------------------
+// Lembar Kandidat & penilaian interview (Oktober 2026)
+// ---------------------------------------------------------------------------
+console.log('\nLembar Kandidat');
+{
+  sama('penanda penilai TIDAK terbaca sebagai bagian hasil', bagianIzin(['PSIKOTES', BAGIAN_INTERVIEW]), ['PSIKOTES']);
+  sama('penilai tanpa izin hasil = tanpa bagian (BUKAN tautan lama)', bagianIzin([BAGIAN_INTERVIEW]), []);
+  sama('tautan lama (kosong) tetap psikotes + ujian', bagianIzin([]), ['PSIKOTES', 'UJIAN']);
+  benar('punyaInterview mengenali penanda', punyaInterview(['UJIAN', BAGIAN_INTERVIEW]));
+  benar('punyaInterview: tautan biasa bukan penilai', !punyaInterview(['PSIKOTES']));
+  sama(
+    'kirim hasil sesudah interview TIDAK menghapus penanda penilai',
+    gabungBagian(['PSIKOTES'], ['UJIAN', BAGIAN_INTERVIEW]),
+    ['PSIKOTES', BAGIAN_INTERVIEW],
+  );
+  sama('kirim hasil ke tautan biasa tetap tanpa penanda', gabungBagian(['PSIKOTES'], ['PSIKOTES']), ['PSIKOTES']);
+  sama('tautan baru tanpa penanda', gabungBagian(['UJIAN'], null), ['UJIAN']);
+
+  const s = new Date('2026-11-10T03:00:00Z');
+  const lalu = (jam: number) => new Date(s.getTime() - jam * 3600_000);
+  benar('ikut proses: masih berjalan = hidup', tautanIkutProsesHidup({ berjalan: true, keluarPada: null, sekarang: s }));
+  benar(
+    'ikut proses: keluar 2 hari lalu = masih hidup',
+    tautanIkutProsesHidup({ berjalan: false, keluarPada: lalu(48), sekarang: s }),
+  );
+  benar(
+    `ikut proses: keluar tepat ${HARI_SESUDAH_KEPUTUSAN} hari lalu = mati`,
+    !tautanIkutProsesHidup({ berjalan: false, keluarPada: lalu(HARI_SESUDAH_KEPUTUSAN * 24), sekarang: s }),
+  );
+  benar(
+    'ikut proses: jam keluar tak tercatat = dianggap baru keluar (arah aman)',
+    tautanIkutProsesHidup({ berjalan: false, keluarPada: null, sekarang: s }),
+  );
+  sama('keputusan T7: tiga hari', HARI_SESUDAH_KEPUTUSAN, 3);
+
+  sama(
+    'empat pilihan = isian HRD (T1)',
+    PILIHAN_REKOMENDASI.map((p) => p.key),
+    ['PASSED', 'NEXT_ROUND', 'FAILED', 'NO_SHOW'],
+  );
+  sama(
+    'label pilihan = label HRD',
+    PILIHAN_REKOMENDASI.map((p) => p.label),
+    ['Lolos', 'Perlu interview lanjutan', 'Tidak lolos', 'Kandidat tidak hadir'],
+  );
+  sama('rekomendasi wajib', periksaPenilaian({ rekomendasi: '', catatan: 'x' }).length, 1);
+  sama('rekomendasi karangan DITOLAK', periksaPenilaian({ rekomendasi: 'LANJUT', catatan: '' }).length, 1);
+  sama('Tidak lolos tanpa catatan DITOLAK', periksaPenilaian({ rekomendasi: 'FAILED', catatan: '  ' }).length, 1);
+  sama('Lolos tanpa catatan boleh', periksaPenilaian({ rekomendasi: 'PASSED', catatan: '' }), []);
+  benar('dikunci oleh Lolos', penilaianTerkunci('PASSED'));
+  benar('dikunci oleh Tidak lolos', penilaianTerkunci('FAILED'));
+  benar('dikunci oleh Kandidat tidak hadir', penilaianTerkunci('NO_SHOW'));
+  benar('T4: "Perlu interview lanjutan" dari HRD TIDAK mengunci', !penilaianTerkunci('NEXT_ROUND'));
+  benar('belum ada hasil = terbuka', !penilaianTerkunci(null));
+  benar('penilai lain tersembunyi sebelum mengirim', !bolehLihatPenilaiLain(false));
+  benar(
+    'kiriman yang sama persis bukan perubahan',
+    !penilaianBerubah({ rekomendasi: 'PASSED', catatan: 'a ' }, { rekomendasi: 'PASSED', catatan: 'a' }),
+  );
+  benar(
+    'rekomendasi berganti = perubahan',
+    penilaianBerubah({ rekomendasi: 'PASSED', catatan: 'a' }, { rekomendasi: 'FAILED', catatan: 'a' }),
+  );
 }
 
 console.log(`\n${lolos} lolos, ${gagal} gagal.`);

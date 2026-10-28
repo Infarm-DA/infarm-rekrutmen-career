@@ -49,6 +49,8 @@ export const PENANDA_TEMPLATE = [
   { kunci: 'tanggal', keterangan: 'Hari & tanggal interview, mis. Senin, 28 September 2026' },
   { kunci: 'jam', keterangan: 'Jam mulai, mis. 08.00 - Selesai' },
   { kunci: 'lokasi', keterangan: 'Tempat atau tautan rapat daring' },
+  { kunci: 'link_formulir', keterangan: 'Tautan formulir data diri kandidat — wajib' },
+  { kunci: 'batas_formulir', keterangan: 'Batas mengisi formulir, mis. 12 November 2026' },
 ] as const;
 export type KunciPenanda = (typeof PENANDA_TEMPLATE)[number]['kunci'];
 
@@ -173,6 +175,12 @@ export function dataUndanganInterview(j: {
   posisi: string | null;
   mulai: Date;
   lokasi: string | null;
+  /**
+   * Tautan formulir data diri + batasnya (Lembar Kandidat, Oktober 2026) —
+   * hanya versi WhatsApp yang memakainya. Tidak disebut = kosong, dan
+   * pratinjau menyebutnya kosong.
+   */
+  formulir?: { link: string; sampai: Date | null } | null;
 }): DataTemplate {
   return {
     nama: j.nama,
@@ -180,5 +188,9 @@ export function dataUndanganInterview(j: {
     tanggal: tanggalWib(j.mulai),
     jam: jamWib(j.mulai),
     lokasi: j.lokasi,
+    link_formulir: j.formulir?.link ?? null,
+    batas_formulir: j.formulir?.sampai
+      ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' }).format(j.formulir.sampai)
+      : null,
   };
 }

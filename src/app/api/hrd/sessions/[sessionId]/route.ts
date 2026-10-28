@@ -163,7 +163,17 @@ const bodySchema = z.discriminatedUnion('action', [
      *              menerima undangan email (26 Oktober 2026). `kirim: false`
      *              tanpa `kabar` (panel halaman sesi) tetap tidak mengirim apa pun.
      */
-    kabar: z.enum(['EMAIL', 'WHATSAPP', 'TIDAK']).optional(),
+    kabar: z.enum(['EMAIL', 'WHATSAPP', 'TIDAK', 'LUAR', 'SIMPAN']).optional(),
+    /**
+     * Lembar Kandidat (Oktober 2026), menggantikan "Tidak dikabari" di jendela
+     * Atur jadwal:
+     *  - LUAR   → kandidat SUDAH dikabari di luar aplikasi; `keteranganLuar`
+     *             wajib, dan formulir tetap dikirim lewat `formLewat`;
+     *  - SIMPAN → "Simpan jadwalnya saja": tidak ada yang dikirim ke siapa pun.
+     * `TIDAK` tetap diterima untuk pemanggil lama.
+     */
+    keteranganLuar: z.string().trim().max(200).optional(),
+    formLewat: z.enum(['WHATSAPP', 'EMAIL']).optional(),
     /**
      * Terbitkan **form kandidat** sekalian, dan sertakan tautannya di undangan
      * yang sama (29 Agustus 2026).
@@ -767,9 +777,18 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         });
         const perubahan = sebelum?.interviewSentAt !== null;
 
+        // "Sudah dikabari di luar aplikasi" tanpa keterangan ditolak SEBELUM
+        // jadwal disimpan — jejaknya satu-satunya catatan bahwa kandidat tahu.
+        if (body.kabar === 'LUAR' && !body.keteranganLuar) {
+          return NextResponse.json(
+            { message: 'Tulis bagaimana kandidat dikabari, mis. "ditelepon 27/10".' },
+            { status: 400 },
+          );
+        }
         // Email kandidat tanpa template email tersimpan DITOLAK sebelum jadwal
         // disimpan (26 Oktober 2026) — tidak ada lagi bunyi cadangan.
-        if (body.kabar === 'EMAIL' && !(await naskahEmailInterview()).siap) {
+        const lewatEmail = body.kabar === 'EMAIL' || (body.kabar === 'LUAR' && body.formLewat === 'EMAIL');
+        if (lewatEmail && !(await naskahEmailInterview()).siap) {
           return NextResponse.json({ message: PESAN_TEMPLATE_EMAIL_BELUM }, { status: 409 });
         }
 
@@ -804,27 +823,35 @@ export async function POST(req: Request, { params }: { params: { sessionId: stri
         };
 
         const kabar = body.kabar ?? (body.kirim ? null : 'TIDAK');
-        // "Tidak dikabari" dari jendela baru (kabar disebut): kandidat tidak
-        // dikabari, tapi user/tamu yang dicentang tetap diundang. Tanpa tamu —
-        // atau dari panel lama (`kirim: false`) — tidak ada yang dikirim.
-        if (kabar === 'TIDAK' && (body.kabar !== 'TIDAK' || body.tamu.length === 0)) {
+        // "Simpan jadwalnya saja" (keputusan HRD T8): tidak ada yang dikirim ke
+        // siapa pun, tanpa formulir dan tanpa Lembar Kandidat. Begitu pula
+        // panel lama (`kirim: false`) dan "Tidak dikabari" tanpa tamu.
+        if (kabar === 'SIMPAN' || (kabar === 'TIDAK' && (body.kabar !== 'TIDAK' || body.tamu.length === 0))) {
           note += ' Undangan belum dikirim — jadwal baru disimpan.';
           break;
+        }
+        if (kabar === 'LUAR') {
+          note += ` Kandidat sudah dikabari di luar aplikasi: ${body.keteranganLuar}. Tautan formulir dikirim lewat ${
+            body.formLewat === 'EMAIL' ? 'email' : 'WhatsApp'
+          }.`;
         }
 
         // Bagian KIRIMNYA dipisah ke satu fungsi supaya jalur massal memakai
         // yang persis sama. Salinan sepanjang seratus baris pasti menyimpang,
         // dan yang menyimpang di sini adalah isi surat yang diterima pelamar.
+        const lewatWa = kabar === 'WHATSAPP' || (kabar === 'LUAR' && body.formLewat !== 'EMAIL');
         const kirimHasil = await kirimUndanganInterview({
           sessionId: params.sessionId,
           olehId: user.id,
-          // Form data diri hanya ikut lewat EMAIL — pesan WhatsApp tidak membawanya.
-          // null = panel halaman sesi (tanpa `kabar`), yang memang mengirim email.
-          sertakanForm: body.sertakanForm && (kabar === 'EMAIL' || kabar === null),
+          // Lembar Kandidat: formulir data diri SELALU ikut, lewat saluran mana
+          // pun — di WhatsApp lewat {{link_formulir}}, jadi tautannya tetap
+          // diterbitkan walau tidak ada email ke kandidat. `TIDAK` (pemanggil
+          // lama) dan panel halaman sesi (null) tetap memakai `sertakanForm`.
+          sertakanForm: kabar === 'TIDAK' ? false : kabar === null ? body.sertakanForm : true,
           formValidForDays: body.formValidForDays,
           perubahan,
           // null = perilaku lama (dibaca dari sesinya).
-          kirimKeKandidat: kabar === null ? undefined : kabar === 'EMAIL',
+          kirimKeKandidat: kabar === null ? undefined : !lewatWa && kabar !== 'TIDAK',
         });
         note += ' ' + kirimHasil.catatan;
         payload = { ...payload, email: kirimHasil.email, emailInternal: kirimHasil.emailInternal };
