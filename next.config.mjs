@@ -45,6 +45,10 @@ const nextConfig = {
   distDir: process.env.NEXT_DIST_DIR || '.next',
   // Versi Next & server tidak perlu diumumkan ke penyerang.
   poweredByHeader: false,
+  // Image Optimization dimatikan: tidak ada satu pun pemakai `next/image`, dan
+  // optimizer next@14 membawa dua RCE (GHSA-2xp9-vwfh-vxw4 AVIF,
+  // GHSA-2464-fhr4-w9xw SVG). Endpoint yang tidak dipakai tidak perlu terbuka.
+  images: { unoptimized: true },
   // Paket huruf `geist` memanggil next/font/local dari dalam node_modules, dan
   // Next di bawah 15 tidak mentranspilasinya sendiri — tanpa baris ini build
   // gagal dengan "localFont is not a function".
