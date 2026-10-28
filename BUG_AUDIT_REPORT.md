@@ -32,8 +32,8 @@ Status temuan:
 | Critical | 0 |
 | High | 3 |
 | Medium | 10 |
-| Low | 19 |
-| **Total** | **32** |
+| Low | 20 (termasuk BUG-033, ditambahkan 28 Okt) |
+| **Total** | **33** |
 
 | Kategori | Jumlah |
 |---|---|
@@ -42,7 +42,7 @@ Status temuan:
 | Keamanan | 7 |
 | UI/Aksesibilitas | 4 |
 | Performa | 1 |
-| Konfigurasi/Dependensi | 1 |
+| Konfigurasi/Dependensi | 2 |
 
 Gambaran umumnya baik. Otorisasi rapi: 62 route semuanya bergembok, peran
 dibaca dari database, dan tidak ada IDOR antar-sesi kandidat. Tidak ditemukan
@@ -95,6 +95,11 @@ bersamaan, bisa menggandakan tindakan yang berakibat ke luar (sesi, surat).
   - Aktual: tercipta dua `TestSession` dan dua baris riwayat `link_terbit`; kandidat menerima dua email berlink berbeda.
 - **Dampak:** Sesi pertama yatim tapi linknya tetap sah. Kandidat yang mengerjakan lewat link pertama hasilnya tidak tampil di Progress rekrutmen. Untuk interview: dua sesi dan dua undangan kalender.
 - **Rekomendasi:** Di dalam callback `denganRiwayat`, baca ulang `tx.application.findUnique({ select: { testSessionId: true } })` dan lempar `AksiLamaranError(409)` kalau sudah terisi. Opsional: indeks unik parsial `WHERE test_session_id IS NOT NULL` lewat migrasi baru (bernama sesudah `20261108090000`, beserta RLS kalau ada tabel baru).
+- **Status perbaikan:** dalam pengerjaan.
+  - **Migrasi:** `prisma/migrations/20261109090000_indeks_unik_sesi` (indeks unik parsial `applications(test_session_id)` dan `test_attempts(test_session_id) WHERE status='IN_PROGRESS'`). Sudah dibuat, **belum dipasang** ke database mana pun.
+  - **Pemeriksaan duplikat:** staging (ref `urckafwpgzgbvdyyjwjj`, transaksi `READ ONLY`, 28 Okt 2026): Q1 = 0 baris, Q2 = 0 baris. Untuk produksi: `docs/sql/cek-duplikat-sebelum-indeks-unik.sql`, dijalankan pemilik.
+  - **Bukti tidak ada alur sah satu sesi untuk >1 lamaran:** penulis `applications.test_session_id` hanya `lamaran-aksi.ts:338` (`terbitkanLinkTes`) dan `:599` (`siapkanPindahInterview`). Keduanya memasang sesi yang baru dibuat di transaksi yang sama. "Pakai lamaran ini" memakai ulang lamaran, bukan sesi. `scripts/reset-lamaran.ts:222` hanya mengosongkan. Seed dan `uji/` tidak menulis kolom ini.
+  - **Perubahan kode:** menunggu reproduksi di `dev:staging`.
 
 ### [BUG-002] Galat sementara pada `/time` menamatkan tes di layar kandidat, attempt tetap berjalan
 - **Kategori:** Fungsional
@@ -132,8 +137,55 @@ bersamaan, bisa menggandakan tindakan yang berakibat ke luar (sesi, surat).
   - `postcss`: **Diperbaiki.** Root dinaikkan ke `^8.5.32`. Salinan 8.4.31 di dalam `next` diganti lewat `overrides` (`"next": { "postcss": "$postcss" }`), dan entri lock bersarangnya dibuang.
   - `nanoid`, `source-map-js`: ikut terbarui oleh `npm install` (versi non-mayor). Keduanya hilang dari audit.
   - `next`, `nodemailer`, `zod`: **tidak ada versi patch/minor yang aman.** 14.2.35, 7.0.13, dan 3.25.76 sudah yang terakhir di jalurnya. Perbaikannya hanya di versi mayor (Next 16, nodemailer 10, zod 4).
-  - `ip-address` (moderate): tersedia lewat `npm audit fix` non-force, belum dijalankan.
-  - Verifikasi: `npm audit --omit=dev` turun dari 8 ke 5 kerentanan. Typecheck, `next build` (dengan `DATABASE_URL` palsu), serta 25 `cek:*` + 6 `verify:*` semuanya lolos.
+  - `ip-address`: **Diperbaiki** lewat `npm audit fix` tanpa `--force` (commit `76ed91f`). 10.5.0 → 10.7.5, dipakai `imapflow` › `socks`. Paket dev yang ikut naik versi non-mayor: `brace-expansion`, `js-yaml`, `postcss-selector-parser`.
+  - Verifikasi: kerentanan produksi `npm audit --omit=dev` turun dari 8 ke 4 (`next`, `next-auth` — hanya karena bergantung pada `nodemailer` —, `nodemailer`, `zod`). Typecheck, `next build` (dengan `DATABASE_URL` palsu), serta 25 `cek:*` + 6 `verify:*` lolos sesudah setiap langkah.
+  - Upgrade Next 16 / nodemailer 10 / zod 4: **ditunda ke branch terpisah** (keputusan pemilik, 28 Okt 2026).
+
+#### Analisis paparan: advisory yang tersisa (28 Oktober 2026)
+
+Sumber: `npm audit --json` dan halaman GHSA di GitHub. Paparan dinilai dari kode di commit ini.
+
+**`next@14.2.35` — tiga advisory critical**
+
+| Advisory | Isi | Diperbaiki di | Dipakai aplikasi? | Penilaian |
+|---|---|---|---|---|
+| **GHSA-p293-qw3h-jr36** / CVE-2026-75604 (CVSS 9.0) | RCE tanpa login lewat path traversal, **hanya untuk server yang berjalan di Windows** | 15.5.24 / 16.3.3 | Produksi di Vercel (Linux): **tidak terdampak**. **Laptop pengembang (Windows) terdampak** selama `npm run dev`, `dev:staging`, atau `uji:alur` menyala. Server `next dev`/`next start` mendengarkan semua antarmuka jaringan, jadi bisa dijangkau perangkat lain di wifi kantor. `scripts/dev-staging.ts:68` dan `scripts/uji-alur.ts` tidak membatasi hostname. | Terdampak (laptop). Advisory menyatakan tidak ada workaround selain upgrade. |
+| **GHSA-2xp9-vwfh-vxw4** (CVSS 9.5, belum ada CVE) | RCE lewat `libheif` (dipakai `sharp`) saat Image Optimization memproses **AVIF** | 15.5.24 / 16.3.3 | `next/image` **tidak diimpor di mana pun** di `src/`. `sharp` **tidak terpasang** (`npm ls sharp` kosong). Tidak ada `images.remotePatterns`/`domains` di `next.config.mjs`, dan `public/` hanya berisi 1 jpg, 4 png, 1 mp3 — tidak ada AVIF. Endpoint `/_next/image` tetap aktif secara bawaan. | **Kemungkinan tidak terdampak.** Penyerang tidak punya cara menyodorkan AVIF ke optimizer. |
+| **GHSA-2464-fhr4-w9xw** (CVSS 9.5) | RCE di pustaka Image Optimization saat memproses **SVG**, di Linux glibc | 15.5.28 / 16.4.1 | Sama dengan di atas: tanpa `next/image`, tanpa `sharp`, tanpa SVG di `public/`, tanpa `dangerouslyAllowSVG`. | **Kemungkinan tidak terdampak.** |
+
+Mitigasi sementara yang diusulkan (belum dikerjakan, menunggu persetujuan):
+
+1. **Ikat server lokal ke `127.0.0.1`** (`-H 127.0.0.1`) di `dev-staging.ts` dan `uji-alur.ts`, serta `npm run dev`. Ini menutup paparan GHSA-p293 dari jaringan. Perubahan tiga baris, tanpa efek ke produksi.
+2. **Matikan Image Optimization**: `images: { unoptimized: true }` di `next.config.mjs`, dan/atau tolak `/_next/image` di middleware (404). Aman karena tidak ada satu pun pemakai `next/image`. Ini menghapus permukaan serangan kedua advisory gambar, bukan hanya mengandalkan "tidak ada AVIF/SVG".
+3. **Tidak memasang `sharp`.** Kalau kelak dipasang, versinya harus ≥ 0.35.5 (anjuran GHSA-2464).
+
+Advisory `next` high/moderate lain yang relevan:
+
+- **Kena:** DoS pada React Server Components (GHSA-h25m-26qc-wcjf, GHSA-q4gf-8mx6-v5v3, GHSA-8h8q-6873-q5fj). Seluruh aplikasi memakai App Router + RSC. Tidak ada mitigasi tanpa upgrade; paling jauh pembatasan laju di Vercel Firewall.
+- **Tidak berlaku:**
+  - Advisory Server Actions — tidak ada `'use server'` di `src/`.
+  - Rewrites — `next.config.mjs` hanya punya `redirects()`.
+  - Pages Router + i18n — tidak dipakai.
+  - WebSocket / custom server — tidak ada.
+  - XSS dengan CSP nonce — belum ada CSP, lihat BUG-026.
+  - `beforeInteractive` — `next/script` tidak dipakai.
+
+**`nodemailer@7.0.13`** (high terutama: DoS kuadratik `addressparser`, pembacaan berkas lewat opsi `raw`, sertifikat OAuth2):
+
+- `raw` hanya dipakai internal: buffer hasil `MailComposer` di `mailer.ts:102`, bukan dari masukan pengguna.
+- Tidak memakai OAuth2, DKIM, maupun header `List-*`.
+- SMTP memakai port 465 (TLS langsung, `mailer.ts:56`), jadi DoS dari server/MITM yang membalas berbahaya praktis tertutup.
+- Alamat tujuan sampai ke `addressparser` dari isian HRD atau kandidat yang dibatasi 200 karakter. DoS kuadratik atas 200 karakter tidak berarti.
+- Satu catatan: GHSA-cc9r-2j5m-2m83 / GHSA-8c8m-p3m8-cjg8 (komentar RFC 5322 mengecoh validasi domain) **bisa mengecoh daftar izin tujuan staging (K2)**. `tujuanUjiDiizinkan()` memeriksa teks mentah, sedangkan nodemailer mem-parse ulang, sehingga alamat seperti `x@evil.com (y@infarm.co.id)` bisa lolos. Hanya di staging, dan hanya dari isian HRD.
+- Mitigasi: tolak alamat yang memuat `(`, `)`, `<`, `>`, `,`, `;`, `"` sebelum `tujuanUjiDiizinkan()` dan sebelum dikirim ke nodemailer.
+- **Penilaian: paparan rendah.**
+
+**`zod@3.25.76`** (GHSA-mrhx-c7xc-m3w5, kehabisan memori saat memvalidasi koleksi berbatas yang sangat besar):
+
+- Body permintaan dibatasi platform Vercel (±4,5 MB), dan 36 dari 38 `z.array()` sudah ber-`.max()`.
+- Dua sisanya `api/hrd/psikotes/norma/route.ts:62` (admin) dan `api/hrd/simulasi/route.ts:17` (HRD), keduanya di balik login.
+- Mitigasi: tambahkan `.max()` pada dua array itu.
+- **Penilaian: paparan rendah.**
 - **Rekomendasi:**
   1. Jalankan `npm audit fix` untuk perbaikan non-mayor (`nanoid`, `source-map-js`, `ip-address`).
   2. Cek apakah ada rilis patch 14.2.x yang menutup advisory DoS RSC. Kalau tidak ada, rencanakan naik ke Next 15 sebagai pekerjaan tersendiri.
@@ -509,6 +561,22 @@ bersamaan, bisa menggandakan tindakan yang berakibat ke luar (sesi, surat).
   - Simpan tanda "ditutup manual" pada bagian dan abaikan kelonggaran untuknya.
   - Beri jeda/backoff pada pengiriman ulang otomatis Kraepelin.
   - Periksa attempt berjalan saat REOPEN.
+
+### [BUG-033] `dev:staging` mencetak "surat ditahan" padahal surat dialihkan & benar-benar dikirim
+- **Kategori:** Konfigurasi
+- **Severity:** Low (tapi menyesatkan untuk keputusan keamanan)
+- **Status:** Terkonfirmasi (kode). Ditambahkan 28 Okt 2026.
+- **Lokasi:** `scripts/dev-staging.ts:61-64`
+- **Deskripsi:** Pesan dipilih hanya dari `MAIL_UJI_KIRIM_LANGSUNG`: kalau bukan `"true"`, dicetak "surat ditahan". Padahal keputusan sebenarnya, `suratDitahan()` di `src/lib/env.ts:175-177`, juga memperhitungkan `MAIL_ALIHKAN_KE`. Dengan `MAIL_ALIHKAN_KE` terisi dan `SMTP_PASSWORD` ada, surat **dialihkan dan dikirim lewat SMTP sungguhan** (`surat-uji.ts:67-74`, mode `ALIHKAN`).
+- **Langkah reproduksi:**
+  1. `.env.staging` dengan `MAIL_ALIHKAN_KE` terisi, `MAIL_UJI_KIRIM_LANGSUNG` kosong, dan password SMTP terisi.
+  2. Jalankan `npm run dev:staging`; konsol mencetak "surat ditahan".
+  3. Picu satu surat; surat itu sampai di kotak alihan.
+- **Diharapkan vs aktual:**
+  - Diharapkan: konsol menyebut "surat DIALIHKAN ke …".
+  - Aktual: konsol berbunyi "ditahan".
+- **Dampak:** Penguji mengira tidak ada surat yang berangkat, padahal surat uji terkirim dan memakan jatah kirim hosting (200/jam) yang dipakai bersama produksi.
+- **Rekomendasi:** Tentukan pesannya dari fungsi yang sama dengan pengirimnya (`suratDitahan()`, `alamatAlihan()`, `kirimLangsungUji()`), dengan tiga bunyi: ditahan / dialihkan ke X / dikirim langsung.
 
 ---
 
