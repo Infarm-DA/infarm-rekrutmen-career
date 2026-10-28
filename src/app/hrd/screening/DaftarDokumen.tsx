@@ -179,13 +179,19 @@ export default function DaftarDokumen({
   const peran = PERAN[jenisDok];
   const tanpaJenis = peran !== 'FORM';
   const adaJenis = tanpaJenis || jenis.length > 0;
+  // Nilai awal `jenisBaru` diambil sekali saat halaman dibuka. Jenis yang
+  // ditambah atau dihapus sesudahnya tidak mengubahnya, sementara dropdown
+  // tanpa pilihan kosong menampilkan jenis pertama — yang terlihat lalu
+  // berbeda dari yang dikirim, dan server menolaknya ("Data tidak valid",
+  // 28 Oktober 2026). Yang dipakai karena itu selalu jenis yang ADA di daftar.
+  const jenisTerpilih = jenis.some((j) => j.id === jenisBaru) ? jenisBaru : (jenis[0]?.id ?? '');
 
   async function buatBaru() {
     const out = await panggil(
       '/api/hrd/screening/form',
       {
         method: 'POST',
-        body: JSON.stringify({ action: 'BARU', jenisId: tanpaJenis ? null : jenisBaru, judul: judulBaru, peran }),
+        body: JSON.stringify({ action: 'BARU', jenisId: tanpaJenis ? null : jenisTerpilih || null, judul: judulBaru, peran }),
       },
       'baru',
     );
@@ -527,7 +533,7 @@ export default function DaftarDokumen({
                 ) : (
                   <Pilihan
                     id="jenis-baru"
-                    value={jenisBaru}
+                    value={jenisTerpilih}
                     onChange={(e) => setJenisBaru(e.target.value)}
                     className={`mt-1 ${kotakIsian}`}
                   >

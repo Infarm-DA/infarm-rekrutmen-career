@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getApiHrdUser } from '@/lib/guards';
@@ -29,7 +30,15 @@ const schema = z.discriminatedUnion('action', [
     // `ScreeningForm.jenisId` di skema. Karena itu boleh kosong di sini, dan
     // yang mewajibkannya untuk form biasa adalah `periksaFormTerbit()`, bukan
     // zod: aturannya bergantung pada isi kolom lain.
-    jenisId: z.string().min(1).max(60).nullish(),
+    // Teks kosong dibaca sebagai "belum dipilih", bukan ditolak zod: dulu
+    // tolakannya berbunyi "Data tidak valid" dan HRD tidak tahu apa yang
+    // kurang (28 Oktober 2026). Yang belum memilih jenis ditolak di bawah,
+    // dengan kalimat yang menyebutnya.
+    jenisId: z
+      .string()
+      .max(60)
+      .nullish()
+      .transform((v) => (v ? v : null)),
     judul: z.string().max(200).optional(),
     // Peran form (20 Oktober 2026 — menggantikan `ujian: boolean`). Bawaannya
     // FORM supaya pemanggil lama tidak berubah perilakunya.
@@ -45,11 +54,20 @@ export async function POST(req: Request) {
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ message: 'Data tidak valid.' }, { status: 400 });
 
+  // Layar mematikan "Buat" tanpa jenis; ini menjaga panggilan yang tetap
+  // sampai ke sini tanpa jenis (mis. halaman lama yang belum dimuat ulang).
+  if (parsed.data.action === 'BARU' && parsed.data.peran === 'FORM' && !parsed.data.jenisId) {
+    return NextResponse.json(
+      { message: 'Pilih jenis form dulu. Kalau daftarnya kosong, tambahkan lewat tombol “Jenis form”.' },
+      { status: 400 },
+    );
+  }
+
   try {
     const form =
       parsed.data.action === 'BARU'
         ? await buatForm(user.id, {
-            jenisId: parsed.data.jenisId ?? null,
+            jenisId: parsed.data.jenisId,
             judul: parsed.data.judul,
             peran: parsed.data.peran,
           })
@@ -58,6 +76,13 @@ export async function POST(req: Request) {
   } catch (error) {
     if (error instanceof ScreeningError) {
       return NextResponse.json({ message: error.message }, { status: 409 });
+    }
+    // Jenis yang dipilih sudah dihapus orang lain (foreign key `jenisId`).
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+      return NextResponse.json(
+        { message: 'Jenis form yang dipilih sudah dihapus. Muat ulang halaman, lalu pilih jenis lagi.' },
+        { status: 409 },
+      );
     }
     const pesan = error instanceof Error ? error.message : 'Tindakan gagal.';
     return NextResponse.json({ message: pesan }, { status: 400 });
