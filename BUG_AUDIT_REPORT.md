@@ -1,0 +1,556 @@
+# Laporan Audit Bug — Rekrutmen Infarm
+
+Tanggal audit: 28 Oktober 2026 · Commit: `0a88b0e` (branch `main`, bersih)
+Metode: pengecekan otomatis + review kode statis (baca saja). **Tidak ada uji
+dinamis** — lihat bagian 3.
+
+Status temuan:
+- **Terkonfirmasi** = jalur kodenya sudah ditelusuri sampai baris yang salah
+  (beberapa dicek ulang langsung oleh auditor utama). Belum direproduksi di
+  aplikasi yang berjalan.
+- **Dugaan** = mekanismenya masuk akal dari kode, tapi bergantung pada
+  perilaku runtime/platform yang belum dibuktikan.
+
+---
+
+## 1. Ringkasan eksekutif
+
+### Pengecekan otomatis
+
+| Pemeriksaan | Hasil |
+|---|---|
+| `npm run typecheck` | bersih, 0 error |
+| 25 skrip `cek:*` tanpa database + 6 `verify:*` | **semua lolos, 0 gagal** |
+| `npm audit --omit=dev` | **8 kerentanan**: 1 critical (`next`), 6 high, 1 moderate |
+| ESLint | belum dikonfigurasi (sudah tercatat di CLAUDE.md) — tidak dijalankan |
+| Test runner unit | tidak ada (disengaja; digantikan `cek:*`/`verify:*`) |
+
+### Jumlah temuan
+
+| Severity | Jumlah |
+|---|---|
+| Critical | 0 |
+| High | 3 |
+| Medium | 10 |
+| Low | 19 |
+| **Total** | **32** |
+
+| Kategori | Jumlah |
+|---|---|
+| Data/Backend (race, transaksi) | 11 |
+| Fungsional | 8 |
+| Keamanan | 7 |
+| UI/Aksesibilitas | 4 |
+| Performa | 1 |
+| Konfigurasi/Dependensi | 1 |
+
+Gambaran umumnya baik. Otorisasi rapi: 62 route semuanya bergembok, peran
+dibaca dari database, dan tidak ada IDOR antar-sesi kandidat. Tidak ditemukan
+XSS (tidak ada `dangerouslySetInnerHTML`, surat di-escape, tautan divalidasi),
+dan tidak ada mass assignment. Kelemahan terbesarnya ada di **pola
+"periksa-lalu-tulis" yang tidak atomik**: dua klik, atau dua HRD pada waktu
+bersamaan, bisa menggandakan tindakan yang berakibat ke luar (sesi, surat).
+
+### 5 masalah paling mendesak
+
+1. **BUG-001** — Klik ganda "Kirim link psikotes" / "Jadwalkan interview"
+   membuat **dua sesi tes**. Kandidat menerima dua link; hasil dari link pertama
+   tidak pernah sampai ke corong.
+2. **BUG-002** — Satu galat 5xx sesaat pada route `/time` membuat layar kandidat
+   pindah ke "selesai", padahal attempt **masih berjalan dan waktunya terus
+   habis**. Paling merugikan di CFIT/Kraepelin, yang skornya dibandingkan antar
+   orang.
+3. **BUG-003** — `next@14.2.35` punya advisory critical/high (DoS RSC, cache
+   poisoning, XSS nonce). Ada juga advisory high pada `nodemailer`, `zod`, dan
+   `postcss`.
+4. **BUG-005 / BUG-006** — Keputusan "Tidak lolos" bisa diulang, dan **surat
+   penolakan berangkat dua kali**. DECIDE juga tidak punya penjaga tahap di
+   server: kandidat di tahap Offering/Bergabung bisa ditolak (dan disurati)
+   lewat panggilan langsung.
+5. **BUG-004** — Dua permintaan "Mulai" yang bersamaan bisa menimpa benih soal
+   Kraepelin. Akibatnya kandidat dinilai terhadap kotak yang tidak pernah ia
+   lihat, tanpa satu pun error.
+
+---
+
+## 2. Daftar lengkap bug
+
+### HIGH
+
+### [BUG-001] Klik ganda "Kirim link psikotes" / "Jadwalkan interview" membuat dua sesi tes
+- **Kategori:** Data (race condition)
+- **Severity:** High
+- **Status:** Terkonfirmasi (kode)
+- **Lokasi:**
+  - `src/lib/lamaran-aksi.ts:212-221`: pengecekan `lamaran.testSessionId` memakai `prisma` global, di luar transaksi.
+  - `:326-361`: penulisan di dalam `denganRiwayat`, tanpa membaca ulang `testSessionId`.
+  - Pola yang sama di `jadwalkanInterviewLangsung` → `siapkanPindahInterview` (`:500-509`, tulis di `:588-640`).
+  - `prisma/schema.prisma:708`: `applications.test_session_id` tidak unik.
+- **Deskripsi:** Pengecekan "sudah punya sesi" terjadi sebelum baris lamaran dikunci. Permintaan kedua menunggu kunci, lalu tetap membuat sesi baru dan menimpa `test_session_id`. Fungsi `tandaiLolosCv` sudah benar karena membaca ulang di dalam transaksi; dua fungsi ini belum.
+- **Langkah reproduksi:**
+  1. Buka tab Psikotes, pilih satu kandidat "belum dikirim link".
+  2. Kirim dua `POST /api/hrd/kiriman` (`KIRIM`, jenis PSIKOTES, saluran EMAIL) secara bersamaan. Bisa juga dari dua akun HRD sekaligus.
+- **Diharapkan vs aktual:**
+  - Diharapkan: permintaan kedua ditolak 409.
+  - Aktual: tercipta dua `TestSession` dan dua baris riwayat `link_terbit`; kandidat menerima dua email berlink berbeda.
+- **Dampak:** Sesi pertama yatim tapi linknya tetap sah. Kandidat yang mengerjakan lewat link pertama hasilnya tidak tampil di Progress rekrutmen. Untuk interview: dua sesi dan dua undangan kalender.
+- **Rekomendasi:** Di dalam callback `denganRiwayat`, baca ulang `tx.application.findUnique({ select: { testSessionId: true } })` dan lempar `AksiLamaranError(409)` kalau sudah terisi. Opsional: indeks unik parsial `WHERE test_session_id IS NOT NULL` lewat migrasi baru (bernama sesudah `20261108090000`, beserta RLS kalau ada tabel baru).
+
+### [BUG-002] Galat sementara pada `/time` menamatkan tes di layar kandidat, attempt tetap berjalan
+- **Kategori:** Fungsional
+- **Severity:** High
+- **Status:** Terkonfirmasi (kode)
+- **Lokasi:**
+  - `src/app/t/[token]/test/[attemptId]/DiscRunner.tsx:70`
+  - `PapiRunner.tsx:67`, `BelbinRunner.tsx:68`, `CfitRunner.tsx:191`, `KraepelinRunner.tsx:252`
+  - `KraepelinGridRunner.tsx` (`tanya()`, ±baris 546)
+- **Deskripsi:** `if (!res.ok) finish('timeup')`, jadi respons 5xx atau 429 apa pun dianggap "waktu habis". Runner langsung pindah ke `/done?reason=timeup` tanpa mengirim jawaban. Cabang `catch` (offline) justru sudah benar: ia terus berjalan dan mencoba lagi.
+- **Langkah reproduksi:** Saat DISC/Kraepelin berjalan, buat `/time` mengembalikan 500 sekali (mis. pooler Supabase tersendat — CLAUDE.md mencatat ±4 dari 10 sambungan baru menggantung dari laptop HRD).
+- **Diharapkan vs aktual:**
+  - Diharapkan: runner tetap jalan dan mencoba lagi 15 detik kemudian.
+  - Aktual: layar "selesai / waktu habis" tampil, sementara attempt masih `IN_PROGRESS` dan tenggat server terus berjalan.
+- **Dampak:** Kandidat mengira tesnya sudah selesai. Di CFIT/Kraepelin sisa waktunya hangus, padahal IQ dan skala 1–7 dibandingkan antar orang. Kandidat yang membuka kembali halaman bisa melanjutkan, tapi hampir tidak ada yang melakukannya.
+- **Rekomendasi:** Tutup hanya kalau status 403/404/409, atau `body.open === false`. Perlakukan 5xx/429 seperti cabang `catch`.
+
+### [BUG-003] Dependensi dengan kerentanan yang diketahui
+- **Kategori:** Keamanan / Konfigurasi
+- **Severity:** High (npm melabeli `next` sebagai critical)
+- **Status:** Terkonfirmasi (`npm audit`)
+- **Lokasi:** `package.json`
+
+  | Paket | Terpasang | Advisory utama |
+  |---|---|---|
+  | `next` | 14.2.35 | DoS Server Components, cache poisoning redirect middleware, XSS App Router dengan CSP nonce, request smuggling di rewrites |
+  | `postcss` (via next) | ≤8.5.22 | XSS `</style>`, pembacaan berkas lewat sourceMappingURL |
+  | `nodemailer` | 7.0.13 | DoS pra-auth: regex & parsing balasan SMTP kuadratik |
+  | `zod` | 3.25.76 | kehabisan memori pada koleksi terbatas yang sangat besar |
+  | `nanoid`, `source-map-js`, `ip-address` | — | DoS / SSRF di kasus tepi; perbaikan non-mayor tersedia |
+
+- **Langkah reproduksi:** `npm audit --omit=dev`
+- **Dampak:** Sebagian besar advisory `next` menyangkut fitur yang tidak dipakai di sini (image optimizer `remotePatterns`, `beforeInteractive`, CSP nonce). DoS Server Components tetap relevan untuk aplikasi publik. Risiko `nodemailer` kecil karena server SMTP-nya milik sendiri.
+- **Status perbaikan (branch `fix/bug-audit`): SEBAGIAN — menunggu keputusan.**
+  - `postcss`: **Diperbaiki.** Root dinaikkan ke `^8.5.32`. Salinan 8.4.31 di dalam `next` diganti lewat `overrides` (`"next": { "postcss": "$postcss" }`), dan entri lock bersarangnya dibuang.
+  - `nanoid`, `source-map-js`: ikut terbarui oleh `npm install` (versi non-mayor). Keduanya hilang dari audit.
+  - `next`, `nodemailer`, `zod`: **tidak ada versi patch/minor yang aman.** 14.2.35, 7.0.13, dan 3.25.76 sudah yang terakhir di jalurnya. Perbaikannya hanya di versi mayor (Next 16, nodemailer 10, zod 4).
+  - `ip-address` (moderate): tersedia lewat `npm audit fix` non-force, belum dijalankan.
+  - Verifikasi: `npm audit --omit=dev` turun dari 8 ke 5 kerentanan. Typecheck, `next build` (dengan `DATABASE_URL` palsu), serta 25 `cek:*` + 6 `verify:*` semuanya lolos.
+- **Rekomendasi:**
+  1. Jalankan `npm audit fix` untuk perbaikan non-mayor (`nanoid`, `source-map-js`, `ip-address`).
+  2. Cek apakah ada rilis patch 14.2.x yang menutup advisory DoS RSC. Kalau tidak ada, rencanakan naik ke Next 15 sebagai pekerjaan tersendiri.
+  3. Naik `nodemailer` ke 10.x terpisah, lalu uji `cek:mail` dan `cek:surat`.
+  4. **Abaikan usulan `next-auth@1.12.1`** — npm salah baca; itu versi yang jauh lebih tua.
+  5. Jangan jalankan `npm audit fix --force`.
+
+### MEDIUM
+
+### [BUG-004] Dua "Mulai" yang bersamaan menimpa tenggat & benih soal Kraepelin
+- **Kategori:** Data (race condition)
+- **Severity:** Medium
+- **Status:** Terkonfirmasi (kode)
+- **Lokasi:** `src/lib/candidate-session.ts` `startAttempt()`, dan `start/route.ts:33-42`
+- **Deskripsi:** Status dan `soalSeed` dibaca di luar transaksi, lalu `tx.testAttempt.update` ditulis tanpa syarat `status = NOT_STARTED`. Dua permintaan yang sama-sama membaca NOT_STARTED masing-masing membuat `benihBaru()`, dan yang terakhir menang. Dari dua tab, dua attempt berbeda juga bisa sama-sama lolos `bolehBukaAttempt` dan berjalan bersamaan.
+- **Langkah reproduksi:** Kirim dua `POST …/attempt/{id}/start` bersamaan untuk attempt Kraepelin kotak.
+- **Diharapkan vs aktual:**
+  - Diharapkan: benih diberikan sekali dan tidak pernah ditimpa — aturan tertulis di CLAUDE.md.
+  - Aktual: tab yang dirender lebih dulu bisa menampilkan kotak dari benih A, sementara penilaian (`scoring/run.ts:125`) memakai benih B.
+- **Dampak:** Seluruh jawaban kandidat dinilai terhadap kotak yang tidak pernah ia lihat, tanpa error. Peluangnya kecil, tapi akibatnya hasil palsu. Audit "hitung ulang" tidak menangkapnya karena engine dan benih tersimpan saling cocok.
+- **Rekomendasi:** `updateMany({ where: { id, status: NOT_STARTED } })`. Kalau count 0, baca ulang dan kembalikan baris yang ada. Periksa "tidak ada attempt lain IN_PROGRESS" di dalam transaksi.
+
+### [BUG-005] "Tidak lolos" bisa tercatat dan disurati dua kali
+- **Kategori:** Data / Fungsional
+- **Severity:** Medium
+- **Status:** Terkonfirmasi (kode)
+- **Lokasi:**
+  - `src/app/api/hrd/lamaran/[id]/route.ts:479-603`
+  - `src/app/api/hrd/sessions/[sessionId]/route.ts:660-760`
+  - `src/lib/sessions.ts` `setHiringDecision()`
+- **Deskripsi:** Ada dua jalur, dengan sebab berbeda:
+  - **Progress rekrutmen:** `pilihTidakLolos` dievaluasi sebelum transaksi, dan di dalam `denganRiwayat` tab sebelum aksi tidak dibandingkan ulang. Dua permintaan yang bersamaan sama-sama lolos dan sama-sama memanggil `kabariPenolakan`.
+  - **DECIDE di halaman sesi:** REJECTED → REJECTED diterima tanpa pemeriksaan. Klik kedua biasa sudah cukup, tidak perlu race.
+- **Langkah reproduksi:** Halaman sesi → putuskan "Tidak lolos" → ulangi keputusan yang sama (atau kirim ulang permintaannya).
+- **Diharapkan vs aktual:**
+  - Diharapkan: keputusan yang sama tidak mengirim surat lagi.
+  - Aktual: surat penolakan kedua berangkat dan baris riwayat `tidak_lolos` bertambah.
+- **Dampak:** Kandidat menerima dua surat penolakan, dan jatah email terpakai ganda.
+- **Rekomendasi:**
+  - Di dalam transaksi, wajibkan `riwayat.sebelum.get(id)?.tab === tahapKeluar` (kalau tidak, 409).
+  - Di `setHiringDecision`, tolak keputusan yang sama dengan keputusan sekarang, atau lewati surat bila `hiringDecision` sebelumnya sudah REJECTED.
+
+### [BUG-006] DECIDE tidak punya penjaga tahap di server
+- **Kategori:** Fungsional / Keamanan (logika bisnis)
+- **Severity:** Medium
+- **Status:** Terkonfirmasi (kode)
+- **Lokasi:** `src/app/api/hrd/sessions/[sessionId]/route.ts:660`, `src/lib/sessions.ts` `setHiringDecision()`
+- **Deskripsi:** `setHiringDecision` hanya memeriksa "ada tes yang selesai". CLAUDE.md menyatakan tahap interview ke belakang tidak boleh mengubah nasib orangnya. Layar (`bacaSaja`) memang menyembunyikan tombolnya, tapi server menerima keputusan apa pun:
+  - `decision: null` mencabut keputusan untuk kandidat yang sudah dijadwalkan interview, sementara jadwal dan undangan yang sudah terkirim tetap.
+  - REJECTED untuk kandidat di Offering/Bergabung diterima.
+- **Langkah reproduksi:** `POST /api/hrd/sessions/{id}` `{ action: 'DECIDE', decision: 'REJECTED', alasanKode: … }` untuk sesi yang `hiringProgress`-nya sudah berisi penawaran.
+- **Diharapkan vs aktual:**
+  - Diharapkan: 409.
+  - Aktual: kandidat pindah ke Tidak lolos dan menerima surat penolakan.
+- **Dampak:** Hanya HRD yang login yang bisa memicunya, jadi ini soal salah klik atau skrip, bukan serangan. Tetapi akibatnya surat yang tidak bisa ditarik.
+- **Rekomendasi:** Baca `riwayat.sebelum`, dan tolak DECIDE kalau tab sudah lewat PSIKOTES/TES_TEKNIS atau ada penawaran/hasil interview. Polanya sama dengan `pilihTidakLolos`.
+
+### [BUG-007] Login HRD tanpa pembatasan percobaan, dan waktu respons membocorkan email terdaftar
+- **Kategori:** Keamanan
+- **Severity:** Medium
+- **Status:** Terkonfirmasi (kode)
+- **Lokasi:** `src/lib/auth.ts:38-48`
+- **Deskripsi:**
+  - Kalau email tidak ada atau akun nonaktif, `authorize()` langsung `return null`. Kalau email ada, ia menjalankan bcrypt 12 rounds (±200 ms+). Selisih waktu itu membedakan email terdaftar dari yang tidak.
+  - Tidak ada batas percobaan per IP maupun per akun.
+- **Langkah reproduksi:** Kirim berulang `POST /api/auth/callback/credentials` dengan token CSRF NextAuth, lalu bandingkan waktu respons untuk email ada vs tidak ada.
+- **Dampak:** Penyerang bisa mengenumerasi akun HRD, lalu menebak password tanpa batas. Akun-akun itu memegang seluruh data psikometri pelamar.
+- **Rekomendasi:**
+  - Jalankan `compare()` terhadap hash tiruan saat user tidak ditemukan.
+  - Tambahkan pembatas per email + IP: tabel penghitung, atau Vercel KV/Upstash. Kunci sementara setelah N kali gagal.
+
+### [BUG-008] Penyimpanan jawaban yang tiba tidak berurutan bisa menimpa jawaban lebih baru
+- **Kategori:** Data
+- **Severity:** Medium
+- **Status:** Dugaan
+- **Lokasi:**
+  - `src/app/api/candidate/[token]/attempt/[attemptId]/answer/route.ts`: `rawResponse.upsert` tanpa penanda urutan.
+  - Penyimpanan "kirim-dan-lupakan" di runner: DISC `select()` (paling lalu kurang), alokasi poin Belbin, CFIT bagian 2 (dua huruf).
+- **Deskripsi:** DISC mengirim `{most:A, least:null}` lalu `{most:A, least:B}`. Kalau yang kedua selesai lebih dulu di lambda lain, yang tersimpan justru `least:null`.
+- **Langkah reproduksi:** Jaringan lambat dan tidak stabil, lalu memilih "paling" dan "kurang" dengan sangat cepat.
+- **Diharapkan vs aktual:**
+  - Diharapkan: jawaban terakhir yang tersimpan.
+  - Aktual: layar menunjukkan blok lengkap, tapi server menolak kirim (403 `BELUM_LENGKAP`). Di CFIT, jawaban dua huruf bisa tersimpan satu huruf dan dihitung salah.
+- **Dampak:** Kandidat terhalang mengirim tanpa tahu sebabnya, atau skor CFIT turun.
+- **Rekomendasi:** Kirim nomor urut per soal dari klien dan abaikan tulisan yang lebih tua (update bersyarat). Cara lain: antrekan penyimpanan per soal di klien.
+
+### [BUG-009] Jawaban bisa tertulis setelah attempt ditutup dan dinilai
+- **Kategori:** Data (race condition)
+- **Severity:** Medium
+- **Status:** Terkonfirmasi (kode)
+- **Lokasi:** `answer/route.ts` (cek `status === IN_PROGRESS` ±baris 45, upsert jauh sesudahnya), dan `closeAttempt()`
+- **Deskripsi:** `closeAttempt` bisa berjalan di antara pengecekan dan penulisan. Contohnya pengiriman otomatis Kraepelin pada 8:00: menekan angka pada 7:59,9 mengirim `simpan()` dan `kirim()` berdempetan.
+- **Langkah reproduksi:** Kraepelin kotak, jawab tepat sebelum waktu habis.
+- **Diharapkan vs aktual:**
+  - Diharapkan: jawaban sesudah penutupan ditolak.
+  - Aktual: `raw_responses` mendapat baris yang tidak dipakai hasil tersimpan. Tampilan Jawaban (M4) akan berbunyi "TIDAK COCOK" palsu.
+- **Dampak:** Audit hitung ulang memberi alarm palsu. Attempt TIMEOUT juga bisa ditandai EXPIRED padahal punya jawaban.
+- **Rekomendasi:** Dalam satu transaksi, `SELECT … FOR UPDATE` pada `test_attempts`, periksa ulang status, baru tulis jawaban.
+
+### [BUG-010] "Tambah waktu" tidak bekerja seperti yang diharapkan HRD pada CFIT & Kraepelin kotak
+- **Kategori:** Fungsional
+- **Severity:** Medium
+- **Status:** Terkonfirmasi (kode)
+- **Lokasi:** `src/lib/sessions.ts:560` (`grantExtraTime`), `src/app/t/[token]/test/[attemptId]/page.tsx` (`terpakaiDetik`)
+- **Deskripsi:**
+  - **CFIT:** yang dimajukan hanya `deadlineAt` attempt. Tenggat setiap `attempt_sections` sudah lewat, dan bagian yang sudah dimulai tidak bisa dimulai lagi. Runner langsung mengirim otomatis lagi, sekarang sebagai MANUAL, lalu dinilai ulang. Kandidat tidak mendapat waktu apa pun.
+  - **Kraepelin kotak:** jam klien dihitung dari `durationSeconds(660) − sisa` terhadap 480 detik tetap. Menit tambahan pilihan HRD tidak sesuai dengan yang dialami kandidat; misalnya tambahan lebih dari 11 menit justru mengembalikan 8 menit penuh.
+- **Langkah reproduksi:** Beri tambahan waktu untuk tes CFIT yang sudah habis, lalu buka link kandidat.
+- **Dampak:** HRD mengira memberi waktu tambahan, padahal tidak. Atau tambahan itu bekerja tak terduga dan menyentuh angka yang dibandingkan antar orang.
+- **Rekomendasi:** Untuk kedua metode ini, tolak `grantExtraTime` atau jelaskan di layar. Kalau memang dibutuhkan, rancang semantik per bagian / per tempo bersama HRD. Ini keputusan bisnis, bukan sekadar perbaikan kode.
+
+### [BUG-011] Dua kali "Kirim prescreening" cepat: dua email, dan link di email pertama sudah mati
+- **Kategori:** Data (race condition)
+- **Severity:** Medium
+- **Status:** Terkonfirmasi (kode)
+- **Lokasi:** `src/lib/screening-link.ts:326-364` (`terbitkanTautan`), dipanggil dari `api/hrd/kiriman/route.ts:603-660`
+- **Deskripsi:** Permintaan kedua masih melihat tab Lolos CV, jadi lolos pemeriksaan. Ia lalu mematikan tautan yang baru dibuat permintaan pertama dan menerbitkan yang baru. Keduanya mengirim email.
+- **Langkah reproduksi:** Kirim `KIRIM` PRESCREENING (mode aplikasi, EMAIL) dua kali bersamaan.
+- **Diharapkan vs aktual:**
+  - Diharapkan: yang kedua ditolak atau digabung.
+  - Aktual: dua email; email yang sampai lebih dulu bisa berisi link yang terbaca "kedaluwarsa".
+- **Dampak:** Kandidat bingung, mengira linknya rusak, lalu diam.
+- **Rekomendasi:** Di dalam transaksi, tolak kalau ada tautan PRESCREENING `MENUNGGU` yang belum kedaluwarsa, kecuali permintaannya membawa tanda "kirim ulang" atau id tautan yang dilihat layar.
+
+### [BUG-012] Jendela (Modal) tertutup sendiri saat seleksi teks dilepas di luar kartu
+- **Kategori:** UI
+- **Severity:** Medium
+- **Status:** Terkonfirmasi (semantika event DOM; belum dicoba di peramban)
+- **Lokasi:** `src/app/hrd/_ui/Modal.tsx:146-160`
+- **Deskripsi:** Latar menutup jendela lewat `onClick`, dan kartu menahannya dengan `stopPropagation`. Kalau tombol tetikus ditekan di dalam kartu tapi dilepas di latar, peramban mengirim `click` ke leluhur bersama mereka, yaitu latar. Handler kartu tidak terpanggil, jadi `tutup()` jalan. Komentar di baris 157 mengklaim kasus ini sudah dicegah; nyatanya belum.
+- **Langkah reproduksi:**
+  1. Buka "Tidak lolos" atau "Tinjau jawaban", lalu ketik catatan.
+  2. Seret untuk memilih teks di kotak catatan, dan lepaskan tetikus di luar kartu.
+- **Diharapkan vs aktual:**
+  - Diharapkan: jendela tetap terbuka.
+  - Aktual: jendela tertutup dan isian hilang.
+- **Dampak:** Catatan HRD yang sudah diketik hilang.
+- **Rekomendasi:** Simpan `mouseDownDiLatar = e.target === e.currentTarget` pada `onMouseDown` latar, dan tutup hanya kalau mousedown dan click sama-sama di latar.
+
+### [BUG-013] Modal tanpa pengelolaan fokus
+- **Kategori:** Aksesibilitas
+- **Severity:** Medium
+- **Status:** Terkonfirmasi (kode)
+- **Lokasi:** `src/app/hrd/_ui/Modal.tsx` (tidak ada satu pun `focus`)
+- **Deskripsi:** Fokus tidak dipindah ke dalam jendela saat dibuka, Tab tidak dikurung di dalamnya, dan fokus tidak dikembalikan ke pembuka saat ditutup. `aria-label` juga `undefined` kalau `judul` berupa ReactNode tanpa `label`.
+- **Langkah reproduksi:** Buka jendela apa pun, lalu tekan Tab berulang. Fokus berjalan ke halaman di belakang lapisan gelap.
+- **Dampak:** Pengguna papan ketik dan pembaca layar tersesat, apalagi pada jendela bertumpuk (Tidak lolos di atas Tinjau).
+- **Rekomendasi:** Saat dipasang, fokuskan elemen pertama (atau kartu dengan `tabIndex=-1`). Kurung Tab/Shift+Tab, kembalikan `document.activeElement` saat dilepas, dan pakai `aria-labelledby` ke id judul.
+
+### LOW
+
+### [BUG-014] Email tautan ujian (tes teknis) tidak melewati batas jatah email, dan menyebut posisi dengan cara lain
+- **Kategori:** Fungsional
+- **Severity:** Low
+- **Status:** Terkonfirmasi (kode)
+- **Lokasi:** `src/app/api/hrd/screening/tautan/route.ts:119-170`
+- **Deskripsi:**
+  - Sejak 27 Oktober email ujian dicatat di `kiriman_kandidat`, tapi route ini tidak memanggil `periksaJatahEmail()`. Pengiriman massal bisa menembus 150/jam.
+  - Posisi ditulis `position?.name ?? positionApplied`, bukan `sebutanPosisi()` — CLAUDE.md melarang penyusunan sendiri.
+- **Langkah reproduksi:** Kirim tautan ujian massal ke lebih dari 150 kandidat dalam satu jam.
+- **Dampak:** Jatah hosting 200/jam, yang dipakai bersama sistem Infarm lain, bisa terkuras. Sebutan posisi juga bisa berbeda dari tabel dan email lain.
+- **Rekomendasi:** Panggil `periksaJatahEmail()` sebelum `terbitkanTautan` kalau `kirimEmail` aktif, dan pakai `sebutanPosisi(...).teks`.
+
+### [BUG-015] Pesan galat internal dikembalikan ke browser
+- **Kategori:** Keamanan (kebocoran informasi)
+- **Severity:** Low
+- **Status:** Terkonfirmasi (kode)
+- **Lokasi:**
+  - `api/hrd/lamaran/[id]/route.ts:1120`
+  - `api/hrd/kiriman/route.ts:330`
+  - `lamaran/manual/route.ts:304,337`
+  - `lamaran/sync/route.ts:27`
+  - `lowongan/[id]/route.ts:592`
+  - `api/hrd/simulasi/route.ts` (500)
+  - `mailbox.ts:498` (502)
+- **Deskripsi:** Pola `error instanceof Error ? error.message : …` mengembalikan pesan Prisma (nama tabel/kolom, P2002), nodemailer, atau imapflow apa adanya, dan sering dengan status 400.
+- **Langkah reproduksi:** Picu galat database (mis. pelanggaran unik) pada salah satu aksi.
+- **Dampak:** Hanya HRD yang login yang melihatnya. Kebocorannya kecil, tapi galat server terbaca sebagai "isian salah".
+- **Rekomendasi:** Hanya teruskan pesan dari kelas galat domain (`AksiLamaranError`, `SessionActionError`, …). Selebihnya dicatat di log, dan klien mendapat 500 dengan pesan umum.
+
+### [BUG-016] `?hal=Infinity` membuat halaman Progress rekrutmen galat
+- **Kategori:** Fungsional
+- **Severity:** Low
+- **Status:** Terkonfirmasi (kode + semantika JS)
+- **Lokasi:** `src/app/hrd/lamaran/page.tsx:356`
+- **Deskripsi:** `Math.max(1, Math.floor(Number('Infinity')) || 1)` = `Infinity`, sehingga `skip: Infinity` ditolak Prisma.
+- **Langkah reproduksi:** Buka `/hrd/lamaran?tab=LOLOS_CV&hal=Infinity`.
+- **Diharapkan vs aktual:**
+  - Diharapkan: daftar kosong / halaman terakhir.
+  - Aktual: halaman galat.
+- **Dampak:** Kecil; hanya dari alamat yang diketik orang.
+- **Rekomendasi:** `Number.isFinite(n) ? Math.min(n, 100000) : 1`.
+
+### [BUG-017] Impor CSV Glints: tanpa batas waktu, P2002 tidak ditangani, isi sel tidak dibatasi
+- **Kategori:** Data / Performa
+- **Severity:** Low
+- **Status:** Dugaan
+- **Lokasi:** `src/lib/applications.ts:149-221`, `api/hrd/lamaran/impor/route.ts` (tanpa `maxDuration`)
+- **Deskripsi:**
+  - Sampai 2000 baris, masing-masing beberapa round-trip berurutan; berkas besar kemungkinan kena batas waktu function.
+  - Dua impor bersamaan memicu P2002 yang tidak ditangkap, jadi 500 di tengah jalan.
+  - Panjang sel (nama, telepon, `rawData`) tidak dibatasi.
+- **Langkah reproduksi:** Impor CSV 2000 baris dari koneksi lambat, atau impor berkas yang sama dari dua tab.
+- **Dampak:** Data tetap aman berkat kunci `source+externalId`, tapi HRD tidak menerima ringkasan.
+- **Rekomendasi:** Set `maxDuration`, proses per batch atau `createMany({ skipDuplicates })`, tangkap P2002 sebagai "dilewati", dan batasi panjang sel (mis. 500) di zod.
+
+### [BUG-018] Dua penarikan email bersamaan menggagalkan satu batch
+- **Kategori:** Data
+- **Severity:** Low
+- **Status:** Terkonfirmasi (kode)
+- **Lokasi:** `src/lib/mailbox.ts:389-463`
+- **Deskripsi:** "Tarik email" manual bersamaan dengan cron (atau HRD lain): keduanya lolos `sudahAda`, `create` kedua kena P2002, dan seluruh batch dibatalkan tanpa memajukan `lastUid`.
+- **Langkah reproduksi:** Tekan "Tarik email" di dua tab bersamaan.
+- **Dampak:** Pulih sendiri pada penarikan berikutnya, tapi layar menampilkan gagal dan perulangan "sampai habis" berhenti.
+- **Rekomendasi:** Tangkap P2002 per pesan dan hitung sebagai dilewati.
+
+### [BUG-019] Lampiran CV besar kemungkinan gagal dibuka
+- **Kategori:** Fungsional / Performa
+- **Severity:** Low
+- **Status:** Dugaan
+- **Lokasi:** `src/lib/mailbox.ts:568-575` dan route lampiran
+- **Deskripsi:** Lampiran dibaca utuh ke memori lalu dikirim dalam satu respons. Batas respons function Vercel ±4,5 MB.
+- **Langkah reproduksi:** Buka CV/portofolio di atas 5 MB.
+- **Dampak:** Galat platform, bukan pesan yang bisa dibaca HRD.
+- **Rekomendasi:** Periksa `sizeBytes` lebih dulu dan tampilkan "terlalu besar — buka di webmail", atau alirkan berkasnya (stream).
+
+### [BUG-020] Penilaian interview: simpan pertama bersamaan memicu 500; tautan data lama bisa tak pernah kedaluwarsa
+- **Kategori:** Data
+- **Severity:** Low
+- **Status:** Dugaan
+- **Lokasi:** `src/lib/lembar-kandidat.ts` (`simpanPenilaian`, `keadaanProsesSesi`, `tautanIkutProsesHidup`)
+- **Deskripsi:**
+  - Simpan pertama memakai find-then-create pada `resultLinkId` yang unik. Dua permintaan bersamaan memicu P2002 yang tidak ditangani, jadi 500 di route publik `/api/u/[token]/penilaian`.
+  - Lamaran yang sudah keluar proses tanpa baris `riwayat_tahap` (data lama) jatuh ke `sekarang` sebagai `keluarPada`, sehingga tautannya bisa hidup terus.
+- **Langkah reproduksi:** Kirim dua penilaian pertama bersamaan; atau buka Lembar untuk lamaran lama yang sudah keluar.
+- **Dampak:** Penilai melihat galat; atau tautan berumur lebih panjang dari aturan T7.
+- **Rekomendasi:** Tangkap P2002 lalu lanjut ke update. Untuk keluar tanpa riwayat, pakai `keluarPada` dari lamaran atau anggap tautannya kedaluwarsa.
+
+### [BUG-021] `bacaWaktuWib` tidak menolak tanggal yang tidak ada di kalender
+- **Kategori:** Fungsional
+- **Severity:** Low
+- **Status:** Dugaan
+- **Lokasi:** `src/lib/kalender.ts:165-169`
+- **Deskripsi:** Yang diperiksa hanya bentuknya lewat regex. `2026-02-31` digeser menjadi 3 Maret dan `T24:00` menjadi hari berikutnya. Pembaca tanggal lain di repo membaca ulang hasilnya lalu membandingkan; yang ini tidak.
+- **Langkah reproduksi:** Panggil API jadwal interview langsung dengan `2026-02-31T10:00`.
+- **Dampak:** Interview terjadwal pada tanggal yang tidak pernah diketik siapa pun. Hanya lewat panggilan langsung.
+- **Rekomendasi:** Baca ulang komponen tanggal dalam WIB dan bandingkan dengan masukan, seperti `periksaTanggalBuka()`.
+
+### [BUG-022] Kunci "jawaban Kraepelin tidak bisa diubah" adalah periksa-lalu-upsert
+- **Kategori:** Data
+- **Severity:** Low
+- **Status:** Terkonfirmasi (kode; hanya lewat API)
+- **Lokasi:** `answer/route.ts:294-365`
+- **Deskripsi:** Beberapa jawaban pertama yang bersamaan untuk soal yang sama sama-sama lolos cek `lamaTersimpan`, dan yang terakhir menang. Akibatnya penanda PINDAH bisa tertukar dengan angka. Jawaban yang sudah tersimpan tetap terkunci.
+- **Langkah reproduksi:** Kirim `{angka:4}` dan `{pindah:true}` bersamaan untuk soal yang sama.
+- **Dampak:** Hanya kandidat sendiri yang bisa melakukannya, dan perlu memanggil API langsung.
+- **Rekomendasi:** Pakai `create` dan tangani P2002: bandingkan isi; kalau berbeda, kembalikan 409 `JAWABAN_TERKUNCI`.
+
+### [BUG-023] Urutan soal Kraepelin kotak tidak dijaga server
+- **Kategori:** Keamanan (integritas tes)
+- **Severity:** Low
+- **Status:** Terkonfirmasi (kode; hanya lewat API)
+- **Lokasi:** `answer/route.ts`, `src/lib/attempt-kirim.ts`
+- **Deskripsi:** Route menerima soal mana pun dalam urutan apa pun. `bolehKirimAttempt` sudah mengizinkan kirim begitu soal terakhir terjawab. "Tidak bisa kembali" hanya dijaga layar untuk soal yang belum dijawab.
+- **Langkah reproduksi:** Jawab soal 130 lebih dulu lewat API, lalu kirim.
+- **Dampak:** Kandidat yang memanggil API bisa mengirim lebih awal atau mengisi celah belakangan.
+- **Rekomendasi:** Kalau dianggap perlu, tolak jawaban soal n kecuali n = maks(terjawab) + 1. Keputusan ini perlu HRD karena menyentuh aturan tes.
+
+### [BUG-024] Promise rejection tak tertangani di runner kandidat
+- **Kategori:** Fungsional / UI
+- **Severity:** Low
+- **Status:** Terkonfirmasi (kode)
+- **Lokasi:**
+  - `saveAnswer`/`save`: `DiscRunner.tsx:108`, `PapiRunner.tsx:106`, `BelbinRunner.tsx:104`
+  - `submit()` di ketiga runner yang sama
+  - `StartPanel.start()`
+- **Deskripsi:** Tidak ada try/catch. Saat offline, peringatan "gagal tersimpan" tidak muncul, dan `closing`/`busy` macet `true` tanpa pesan.
+- **Langkah reproduksi:** Matikan jaringan, lalu jawab atau tekan Kirim/Mulai.
+- **Dampak:** Tombol mati tanpa keterangan, dan kandidat mengira halamannya rusak.
+- **Rekomendasi:** Bungkus dengan try/catch seperti `KraepelinGridRunner.simpan`/`kirim`.
+
+### [BUG-025] Penyusun berkas kalender (ICS): CR tunggal lolos, parameter CN tidak dikutip
+- **Kategori:** Keamanan (injeksi baris) / Fungsional
+- **Severity:** Low
+- **Status:** Terkonfirmasi (kode)
+- **Lokasi:** `src/lib/kalender.ts:59-65`, `:119`, `:126`
+- **Deskripsi:**
+  - `aman()` hanya menangani `\r?\n`, jadi `\r` tunggal lolos ke berkas mentah.
+  - `CN=` di-escape dengan `\;`/`\,`, padahal RFC 5545 meminta DQUOTE untuk nilai parameter, dan `:` tidak di-escape sama sekali.
+- **Langkah reproduksi:** Nama pewawancara `Budi: HRD`, atau lokasi berisi `\r` lewat API.
+- **Dampak:** Undangan kalender rusak, atau baris ATTENDEE/DTSTART tambahan. Hanya HRD yang login yang bisa memasukkannya.
+- **Rekomendasi:** Ganti `/\r\n|\r|\n/g` dengan `\\n`, buang karakter kontrol, dan tulis `CN="…"` tanpa tanda kutip di dalamnya.
+
+### [BUG-026] Tidak ada Content-Security-Policy, COOP, dan CORP
+- **Kategori:** Keamanan (pertahanan berlapis)
+- **Severity:** Low
+- **Status:** Terkonfirmasi (kode)
+- **Lokasi:** `next.config.mjs:14-38`
+- **Deskripsi:** Sudah ada: X-Frame-Options DENY, nosniff, Referrer-Policy no-referrer, Permissions-Policy, HSTS, X-Robots-Tag. Yang belum ada: CSP (sengaja ditunda, lihat komentarnya), Cross-Origin-Opener-Policy, dan Cross-Origin-Resource-Policy pada route gambar/video.
+- **Langkah reproduksi:** Periksa header respons halaman mana pun.
+- **Dampak:** Kalau suatu hari ada XSS, tidak ada lapisan yang membatasinya. Ini penting karena alamat halaman kandidat memuat token bertanda tangan.
+- **Rekomendasi:**
+  - Minimal `object-src 'none'; base-uri 'self'; frame-src https://www.youtube-nocookie.com`.
+  - `Cross-Origin-Opener-Policy: same-origin`.
+  - `Cross-Origin-Resource-Policy: same-origin` pada route gambar CFIT.
+  - CSP ber-nonce penuh lewat middleware sebagai tahap berikutnya.
+
+### [BUG-027] Rahasia cron dibandingkan dengan `!==`, bukan perbandingan aman-waktu
+- **Kategori:** Keamanan
+- **Severity:** Low
+- **Status:** Terkonfirmasi (kode)
+- **Lokasi:** `src/app/api/cron/lamaran-sync/route.ts:30`, `src/app/api/cron/simulasi-bersih/route.ts:25`
+- **Deskripsi:** Pemeriksaan token lain di aplikasi memakai `timingSafeEqual`; yang dua ini tidak.
+- **Langkah reproduksi:** —
+- **Dampak:** Sangat kecil. Rahasianya ≥16 karakter, dan aksinya idempoten (tarik email, bersihkan simulasi).
+- **Rekomendasi:** Hash kedua sisi, lalu `timingSafeEqual`.
+
+### [BUG-028] Bilah atas HRD membaca peran dari JWT
+- **Kategori:** Keamanan (tampilan saja)
+- **Severity:** Low
+- **Status:** Terkonfirmasi (kode)
+- **Lokasi:** `src/app/hrd/layout.tsx:173-175`
+- **Deskripsi:** Label peran dan butir menu "Pengguna" memakai `session.user.role`, padahal CLAUDE.md meminta peran selalu dari hasil guard. Semua aksinya tetap ditolak server.
+- **Langkah reproduksi:** Turunkan peran admin, lalu (tanpa login ulang) lihat bilah atas. Menu admin masih tampil.
+- **Dampak:** Hanya menu basi yang menyesatkan.
+- **Rekomendasi:** Ambil peran dari hasil `requireHrd()`.
+
+### [BUG-029] JSON tafsir besar ikut ke bundel browser
+- **Kategori:** Performa
+- **Severity:** Low
+- **Status:** Terkonfirmasi (kode)
+- **Lokasi:** `KraepelinGridProfile.tsx` (`'use client'`) mengimpor `TAFSIR_KRAEPELIN_BAWAAN`, yang mengimpor `prisma/data/kraepelin-interpretasi.json` (74,8 KB). Juga `CfitProfile.tsx` dan `TafsirPanel.tsx` (`cfit-kategori.json`).
+- **Deskripsi:** Tafsir yang berlaku sudah datang lewat prop, jadi impor bawaan statis itu hanya menambah berat bundel di `/u`, Tinjau hasil, dan halaman hasil.
+- **Langkah reproduksi:** Periksa ukuran chunk di keluaran `next build`.
+- **Dampak:** Halaman lebih lambat dimuat, terutama `/u` di ponsel user departemen.
+- **Rekomendasi:** Kirim cadangannya dari server sebagai prop, atau `import()` dinamis hanya bila prop kosong.
+
+### [BUG-030] Nilai yang bergantung waktu dihitung saat render di komponen klien
+- **Kategori:** UI
+- **Severity:** Low
+- **Status:** Dugaan
+- **Lokasi:**
+  - `src/app/hrd/lamaran/LamaranList.tsx:373`, `:5763`, `:6284`
+  - `src/app/hrd/sessions/[sessionId]/SessionActions.tsx:59`
+  - `src/app/hrd/_ui/JadwalInterview.tsx:153`
+- **Deskripsi:** "Diam N hari", "hari ini", dan "kedaluwarsa" dihitung dengan `Date.now()` di server lalu dihitung lagi di klien. Kalau batas hari jatuh di antara keduanya, terjadi hydration mismatch.
+- **Langkah reproduksi:** Buka halaman tepat sebelum tengah malam WIB.
+- **Dampak:** Peringatan di konsol, dan teks berkedip sesaat.
+- **Rekomendasi:** Hitung "sekarang" sekali di server dan teruskan sebagai prop, atau tampilkan sesudah komponen terpasang (pola `JamSekarang`).
+
+### [BUG-031] Aksesibilitas kecil
+- **Kategori:** Aksesibilitas
+- **Severity:** Low
+- **Status:** Terkonfirmasi (kode)
+- **Lokasi & deskripsi:**
+  - `CfitRunner.tsx:716`: `<img onClick>` untuk perbesar tidak bisa dioperasikan dengan papan ketik. Tombol "Perbesar gambar" terpisah sudah ada, jadi ini cuma pelengkap.
+  - `src/app/hrd/KandidatTable.tsx:214-238`: baris terpilih hanya ditandai warna bingkai, tanpa `aria-current`/`aria-pressed`.
+- **Langkah reproduksi:** Navigasi dengan papan ketik atau pembaca layar.
+- **Dampak:** Kecil.
+- **Rekomendasi:** Tambahkan `aria-current={dipilih}`. Untuk gambar, beri `role="button" tabIndex={0}` + handler tombol, atau biarkan hanya lewat tombolnya.
+
+### [BUG-032] Lain-lain di alur kandidat
+- **Kategori:** Data / Fungsional
+- **Severity:** Low
+- **Status:** Terkonfirmasi (kode)
+- **Lokasi & deskripsi:**
+  - **CFIT `tutup:true`:** tenggat bagian dimajukan ke "sekarang", tapi route jawaban masih menerima jawaban bagian itu selama `KELONGGARAN_BAGIAN_DETIK` (10 detik). Lewat API, kandidat di layar video bagian berikutnya masih bisa mengubah jawaban bagian yang sudah ditutupnya.
+  - **Kraepelin kotak:** setelah submit 500, `setMenutup(false)` menyalakan lagi metronom 100 ms, yang langsung memanggil `kirim()` lagi. Hasilnya pengulangan rapat dan pesan yang berkedip.
+  - **`grantExtraTime` REOPEN:** tidak memeriksa apakah ada attempt lain yang sedang IN_PROGRESS.
+- **Langkah reproduksi:** —
+- **Dampak:** Kecil.
+- **Rekomendasi:**
+  - Simpan tanda "ditutup manual" pada bagian dan abaikan kelonggaran untuknya.
+  - Beri jeda/backoff pada pengiriman ulang otomatis Kraepelin.
+  - Periksa attempt berjalan saat REOPEN.
+
+---
+
+## 3. Area yang belum / tidak bisa diaudit
+
+| Area | Alasan |
+|---|---|
+| **Uji dinamis apa pun** (menjalankan aplikasi, menelusuri alur per peran, konsol browser, network, log server) | `npm run dev` memakai `.env` = **database, SMTP, dan IMAP produksi**. Satu-satunya jalur aman, `npm run dev:staging`, tetap menulis ke database staging. Itu belum diizinkan untuk sesi ini. Akibatnya **semua temuan belum direproduksi di aplikasi yang berjalan**. |
+| Tampilan responsif (ponsel/tablet), tumpang tindih, teks terpotong | Butuh peramban; review statis tidak bisa menilainya. |
+| Kontras warna | Butuh render; nilai token di `warna.ts` mengikuti mockup dan tidak diukur. |
+| Perilaku antar peramban (Safari iOS: audio aba-aba Kraepelin, `speechSynthesis`) | Butuh perangkat. |
+| Header runtime platform (cookie flags NextAuth, CSRF, header yang ditambah Vercel) | Hanya bisa dibaca dari respons sungguhan. |
+| Skrip yang membaca database (`cek:rls`, `cek:konsistensi`, `cek:akun`, `periksa:*`, `cek:hitung-ulang`, `cek:checksum-migrasi`) | `.env` = produksi. Sebagian bisa diarahkan ke staging, tapi tidak dijalankan tanpa izin. |
+| Performa endpoint, query N+1 di bawah beban | Butuh data dan pengukuran. |
+| Penelusuran penuh setiap cabang `switch` aksi besar (`sessions/[sessionId]` ±20 aksi, `lamaran/[id]`, `kiriman`, `lowongan/[id]`) | Sudah dicek sampel untuk guard dan cakupan, tapi tidak setiap aturan bisnis per aksi. |
+| `gabungPosisi`, `hasil-link.ts` / kirim hasil, `/u` select lengkap | Dibaca sekilas. Ketiadaan anggaran/catatan internal di `/u` disandarkan pada pengunci `cek:lowongan` (lolos), bukan penelusuran penuh. |
+| Engine scoring & tabel norma | Sengaja tidak dinilai ulang: rumusnya menyalin lembar HRD dan dikunci `verify:*` (semua lolos). Menilainya butuh sumber dokumen HRD. |
+| Skrip CLI di `scripts/` & `prisma/` | Hanya disentuh lewat `cek:pengaman-skrip` (lolos). |
+
+Asumsi bisnis yang dipakai: semua keputusan bertanggal di CLAUDE.md dianggap
+benar dan **tidak** dilaporkan sebagai bug. Contohnya tenggat "24 jam" di naskah
+WA, CSP yang ditunda, dan `<img>` untuk CFIT.
+
+---
+
+## 4. Rekomendasi urutan perbaikan
+
+1. **Atomisitas tindakan berakibat ke luar** (BUG-001, 005, 011, 004): baca ulang
+   keadaan di dalam transaksi yang sudah mengunci baris. Polanya sudah ada di
+   `tandaiLolosCv`. Kerjakan dalam satu potongan, karena ini sumber surat ganda
+   dan sesi ganda.
+2. **BUG-002**: perubahan kecil di enam runner, berdampak langsung ke kandidat.
+3. **BUG-006**: penjaga tahap untuk DECIDE di server.
+4. **BUG-007**: hash tiruan + pembatas percobaan login.
+5. **BUG-003**: `npm audit fix` non-mayor sekarang; rencanakan naik Next/nodemailer
+   sebagai pekerjaan terpisah yang diuji di `dev:staging`.
+6. **BUG-012, 013**: Modal (satu berkas, dipakai seluruh layar HRD).
+7. **BUG-008, 009, 022**: integritas penyimpanan jawaban (penanda urutan, kunci
+   baris attempt).
+8. **BUG-010**: putuskan bersama HRD apa arti "tambah waktu" untuk CFIT/Kraepelin.
+9. Sisanya (Low) dikerjakan sambil lalu. BUG-014 dan BUG-015 lebih dulu, karena
+   menyangkut jatah email bersama dan kebocoran pesan galat.
+
+Setelah perbaikan, jalankan uji dinamis lewat `npm run dev:staging` untuk
+mereproduksi BUG-001/002/005/011/012 sebelum dan sesudahnya.
