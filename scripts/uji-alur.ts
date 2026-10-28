@@ -243,7 +243,9 @@ async function main() {
       if (jalankan('npx next build', envServer) !== 0) process.exit(1);
     }
     langkah(`Menyalakan server staging di ${BASE} (${dev ? 'next dev' : 'next start'}, folder .next-uji)`);
-    server = spawn(`npx next ${dev ? 'dev' : 'start'} -p ${PORT}`, {
+    // -H 127.0.0.1: GHSA-p293-qw3h-jr36 (RCE next@14 di server Windows) — server
+    // uji di laptop tidak boleh terjangkau perangkat lain di jaringan yang sama.
+    server = spawn(`npx next ${dev ? 'dev' : 'start'} -H 127.0.0.1 -p ${PORT}`, {
       shell: true,
       // Server uji (dan HANYA server uji) memuat pengulang sambungan Prisma
       // lewat --require: ia mengisi globalThis.prisma sebelum aplikasi
