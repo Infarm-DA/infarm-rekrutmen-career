@@ -23,7 +23,7 @@ import {
   periksaPerihalUndangan,
   PERIHAL_UNDANGAN_TES,
 } from '../src/lib/naskah-undangan';
-import { naskahTesWa } from '../src/lib/whatsapp';
+import { naskahScreeningWa, naskahTesWa } from '../src/lib/whatsapp';
 import {
   BATAS_EMAIL_SEKALI,
   isiTemplateKiriman,
@@ -541,6 +541,42 @@ console.log('\nUser lowongan di jendela jadwal interview (26 Oktober 2026)');
   sama('jadwal yang ada: centang = tamunya sendiri', ada.users.map((u) => u.dicentang), [false, true]);
   sama('tamu yang bukan user jadi "email lain"', ada.tamuLain, ['lain@contoh.test']);
   sama('huruf besar-kecil tidak membedakan', userJadwal(daftar, ['ANI@contoh.test']).users[0].dicentang, true);
+}
+
+// Template "Tes teknis" — tautan ujian tulis (27 Oktober 2026).
+console.log('\nTemplate Tes teknis (27 Oktober 2026)');
+{
+  sama('tes teknis = template umum', cakupanTemplate('UJIAN'), 'UMUM');
+  for (const saluran of ['EMAIL', 'WHATSAPP'] as const) {
+    const b = naskahBawaan({ jenis: 'UJIAN', saluran });
+    sama(
+      `naskah bawaan tes teknis ${saluran} lolos pemeriksaan`,
+      periksaTolak({ jenis: 'UJIAN', saluran, perihal: b.perihal, isi: b.isi }),
+      [],
+    );
+  }
+  // Isi awal = naskah yang selama ini dipakai tab Tes teknis (prescreening
+  // tanpa SoW), jadi bunyinya tidak berubah sampai HRD menyuntingnya.
+  sama(
+    'isi awal WA = naskah lama tab Tes teknis',
+    naskahBawaan({ jenis: 'UJIAN', saluran: 'WHATSAPP' }).isi,
+    naskahScreeningWa({ nama: '{{nama}}', posisi: '{{posisi}}', tautan: '{{link}}', berlakuSampai: '{{tenggat}}', adaNaskah: false }),
+  );
+  sama(
+    'isi awal email = naskah lama tab Tes teknis',
+    naskahBawaan({ jenis: 'UJIAN', saluran: 'EMAIL' }).isi,
+    naskahScreeningEmail({ nama: '{{nama}}', posisi: '{{posisi}}', tautan: '{{link}}', berlakuSampai: '{{tenggat}}', adaNaskah: false }),
+  );
+  sama(
+    'tes teknis tanpa {{link}} ditolak',
+    periksaTolak({ jenis: 'UJIAN', saluran: 'WHATSAPP', perihal: null, isi: 'Halo {{nama}}' }).length > 0,
+    true,
+  );
+  sama(
+    'nama asli tes ditolak di tes teknis',
+    periksaTolak({ jenis: 'UJIAN', saluran: 'WHATSAPP', perihal: null, isi: 'Kerjakan tes Kraepelin {{link}}' }).length > 0,
+    true,
+  );
 }
 
 // Versi pesan WhatsApp + rotasi (27 Oktober 2026).

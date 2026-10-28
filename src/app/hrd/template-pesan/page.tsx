@@ -29,7 +29,7 @@ import { rapikanTemplateInterviewLama } from '@/lib/surat-interview';
 
 export const dynamic = 'force-dynamic';
 
-type Tab = 'prescreening' | 'psikotes' | 'interview' | 'tidak-lolos';
+type Tab = 'prescreening' | 'psikotes' | 'tes-teknis' | 'interview' | 'tidak-lolos';
 
 /**
  * Navigasi tegak "Jenis pesan" (mockup TP-Prescreening / TP-Psikotes). Tinggal
@@ -38,6 +38,7 @@ type Tab = 'prescreening' | 'psikotes' | 'interview' | 'tidak-lolos';
 const JENIS_PESAN: { kunci: Tab; judul: string; keterangan: string }[] = [
   { kunci: 'prescreening', judul: 'Prescreening', keterangan: 'WhatsApp · versi per lowongan, dirotasi' },
   { kunci: 'psikotes', judul: 'Undangan psikotes', keterangan: 'Email · WhatsApp beberapa versi, dirotasi' },
+  { kunci: 'tes-teknis', judul: 'Tes teknis', keterangan: 'Email · WhatsApp beberapa versi, dirotasi' },
   { kunci: 'interview', judul: 'Undangan interview', keterangan: 'Email · WhatsApp beberapa variasi, dirotasi' },
   { kunci: 'tidak-lolos', judul: 'Tidak lolos', keterangan: 'Email · WhatsApp beberapa versi · semua tahap' },
 ];
@@ -126,6 +127,7 @@ export default async function TemplatePesanPage({
           {tab === 'prescreening' && <TabPrescreening pilih={searchParams.lowongan} tampilDitutup={searchParams.ditutup === '1'} />}
           {tab === 'psikotes' && <TabUmum jenis="PSIKOTES" />}
           {tab === 'tidak-lolos' && <TabUmum jenis="PENOLAKAN" />}
+          {tab === 'tes-teknis' && <TabUmum jenis="UJIAN" />}
           {tab === 'interview' && <TabInterview kanal={searchParams.kanal === 'wa' ? 'wa' : 'email'} />}
         </div>
       </div>
@@ -285,7 +287,7 @@ async function TabPrescreening({ pilih, tampilDitutup }: { pilih?: string; tampi
 }
 
 /** Undangan psikotes & tidak lolos: satu template umum per saluran. */
-async function TabUmum({ jenis }: { jenis: 'PSIKOTES' | 'PENOLAKAN' }) {
+async function TabUmum({ jenis }: { jenis: 'PSIKOTES' | 'PENOLAKAN' | 'UJIAN' }) {
   const [templates, namaTes, contohLowongan] = await Promise.all([
     daftarTemplatePesan(jenis),
     namaTesDb(),
@@ -308,12 +310,20 @@ async function TabUmum({ jenis }: { jenis: 'PSIKOTES' | 'PENOLAKAN' }) {
   return (
     <div className="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
       <KartuUmum
-        judul={jenis === 'PSIKOTES' ? 'Template undangan psikotes' : 'Template tidak lolos'}
-        dipakai={jenis === 'PSIKOTES' ? 'dipakai semua lowongan' : 'dipakai semua lowongan & semua tahap'}
+        judul={
+          jenis === 'PSIKOTES'
+            ? 'Template undangan psikotes'
+            : jenis === 'UJIAN'
+              ? 'Template tes teknis'
+              : 'Template tidak lolos'
+        }
+        dipakai={jenis === 'PENOLAKAN' ? 'dipakai semua lowongan & semua tahap' : 'dipakai semua lowongan'}
         keterangan={
           jenis === 'PSIKOTES'
             ? 'Nama posisi dan paket tes sudah berbeda per kandidat lewat penanda, jadi tidak perlu template per lowongan.'
-            : 'Satu bunyi untuk tahap mana pun. Template per tahap belum tersedia.'
+            : jenis === 'UJIAN'
+              ? 'Pesan tautan ujian tulis dari tab Tes teknis. Soal ujiannya sendiri diambil dari lowongan masing-masing.'
+              : 'Satu bunyi untuk tahap mana pun. Template per tahap belum tersedia.'
         }
       />
       <PenyuntingTemplate

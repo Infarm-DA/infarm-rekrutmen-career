@@ -101,7 +101,7 @@ const schema = z.discriminatedUnion('action', [
     action: z.literal('TEMPLATE'),
     // + undangan interview versi EMAIL (26 Oktober 2026) — hanya disimpan di
     // sini; pengirimnya jalur jadwal interview, bukan aksi KIRIM.
-    jenis: z.enum(['PRESCREENING', 'PSIKOTES', 'PENOLAKAN', 'PRESCREENING_WA', 'UNDANGAN_INTERVIEW']),
+    jenis: z.enum(['PRESCREENING', 'PSIKOTES', 'PENOLAKAN', 'PRESCREENING_WA', 'UNDANGAN_INTERVIEW', 'UJIAN']),
     saluran: SALURAN,
     /** Diterima untuk pemanggil lama, tidak dipakai — penolakan satu bunyi di tahap mana pun. */
     tahap: z.string().max(40).nullish(),
@@ -173,7 +173,7 @@ const schema = z.discriminatedUnion('action', [
    * Template Undangan psikotes untuk formulir Input lamaran (27 Oktober 2026) —
    * baca saja: email (template umum, atau naskah bawaan) dan versi WhatsApp aktif.
    */
-  z.object({ action: z.literal('TEMPLATE_PSIKOTES') }),
+  z.object({ action: z.literal('TEMPLATE_PSIKOTES'), jenis: z.enum(['PSIKOTES', 'UJIAN']).default('PSIKOTES') }),
   /** Bahan pop-up "Catat keputusan" prescreening WhatsApp — baca saja. */
   z.object({ action: z.literal('INFO_PRESCREENING_WA'), lamaranId: z.string().min(1).max(60) }),
 ]);
@@ -308,8 +308,8 @@ export async function POST(req: Request) {
       }
 
       case 'TEMPLATE_PSIKOTES': {
-        const email = await templateUntuk({ jenis: 'PSIKOTES', saluran: 'EMAIL', tahap: null, positionId: null });
-        const wa = await versiWaAktif({ jenis: 'PSIKOTES', positionId: null });
+        const email = await templateUntuk({ jenis: body.jenis, saluran: 'EMAIL', tahap: null, positionId: null });
+        const wa = await versiWaAktif({ jenis: body.jenis, positionId: null });
         return NextResponse.json({
           ok: true,
           email: { perihal: email.perihal, isi: email.isi },

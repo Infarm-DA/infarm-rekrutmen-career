@@ -7,6 +7,8 @@ import { ScreeningError } from '@/lib/screening-store';
 import { MASA_BERLAKU_BAWAAN, terbitkanTautan } from '@/lib/screening-link';
 import { kirimTautanScreening } from '@/lib/mailer';
 import { catatKirim } from '@/lib/pengiriman';
+import { catatKiriman, statusDariHasil, templateUntuk } from '@/lib/kiriman';
+import { isiTemplateKiriman } from '@/lib/template-kiriman';
 
 export const dynamic = 'force-dynamic';
 // Pengiriman surat: satu surat paling lama 45 dtk (BATAS_SMTP, smtp-ulang.ts) — 60 dtk sah di Vercel Hobby.
@@ -117,14 +119,54 @@ export async function POST(req: Request) {
      */
     let email = null;
     if (body.kirimEmail && lamaran?.applicantEmail) {
+      const posisi = lamaran.position?.name ?? lamaran.positionApplied;
+      /**
+       * Tautan UJIAN (tes teknis) memakai template "Tes teknis" di Template
+       * pesan (27 Oktober 2026) — sebelumnya selalu naskah prescreening kode.
+       * `{{link}}` dibiarkan; `kirimTautanScreening()` yang memasangnya. Teks
+       * yang berangkat dicatat, supaya "Kirim ulang" di Surat belum terkirim
+       * mengirim bunyi yang sama.
+       */
+      const naskahUjian =
+        body.jenis === 'UJIAN'
+          ? await templateUntuk({ jenis: 'UJIAN', saluran: 'EMAIL', tahap: null, positionId: null }).then((t) => {
+              const data = {
+                nama: lamaran!.applicantName,
+                posisi,
+                tenggat: new Intl.DateTimeFormat('id-ID', {
+                  dateStyle: 'full',
+                  timeStyle: 'short',
+                  timeZone: 'Asia/Jakarta',
+                }).format(hasil.expiresAt),
+              };
+              return {
+                perihal: isiTemplateKiriman(t.perihal ?? 'Form Screening — Infarm', data).teks,
+                teks: isiTemplateKiriman(t.isi, data).teks,
+              };
+            })
+          : null;
       email = await kirimTautanScreening({
         ke: lamaran.applicantEmail,
         nama: lamaran.applicantName,
-        posisi: lamaran.position?.name ?? lamaran.positionApplied,
+        posisi,
         link: hasil.link,
         berlakuSampai: hasil.expiresAt,
         adaNaskah: hasil.naskahJudul !== null,
+        naskah: naskahUjian,
       });
+      if (naskahUjian) {
+        await catatKiriman({
+          applicationId: lamaran.id,
+          jenis: 'UJIAN',
+          saluran: 'EMAIL',
+          tujuan: lamaran.applicantEmail,
+          perihal: naskahUjian.perihal,
+          isi: naskahUjian.teks,
+          status: statusDariHasil(email),
+          olehId: user.id,
+          screeningId: hasil.id,
+        });
+      }
       await catatKirim({
         jenis: JenisSurat.TAUTAN_SCREENING,
         sasaranId: hasil.id,

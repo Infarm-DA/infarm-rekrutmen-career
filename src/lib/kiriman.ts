@@ -681,6 +681,8 @@ const TAB_BUTIR: Record<JenisKirimanDb, TabLamaran> = {
   PENOLAKAN: 'TIDAK_LOLOS',
   // Email saja, tidak pernah masuk antrean WhatsApp — pengisi tipe.
   UNDANGAN_INTERVIEW: 'INTERVIEW',
+  // Tautan ujian dikirim dari panel tab Tes teknis, tidak lewat antrean — pengisi tipe.
+  UJIAN: 'TES_TEKNIS',
 };
 
 type Kelayakan =

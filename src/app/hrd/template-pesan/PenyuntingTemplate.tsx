@@ -73,13 +73,14 @@ export type VersiTampil = TersimpanTampil & {
   aktif: boolean;
 };
 
-type Jenis = 'PRESCREENING_WA' | 'PSIKOTES' | 'PENOLAKAN' | 'UNDANGAN_INTERVIEW';
+type Jenis = 'PRESCREENING_WA' | 'PSIKOTES' | 'PENOLAKAN' | 'UNDANGAN_INTERVIEW' | 'UJIAN';
 
 const JUDUL_JENIS: Record<Jenis, string> = {
   PRESCREENING_WA: 'Prescreening',
   PSIKOTES: 'Undangan psikotes',
   PENOLAKAN: 'Tidak lolos',
   UNDANGAN_INTERVIEW: 'Undangan interview',
+  UJIAN: 'Tes teknis',
 };
 
 const fmtWaktu = (iso: string) =>

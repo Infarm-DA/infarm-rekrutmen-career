@@ -52,7 +52,18 @@ import { namaTesDisebut } from './nama-tes';
  * template umum, saluran EMAIL saja. Versi WhatsApp-nya tetap di
  * `wa_templates` (beberapa variasi, satu default).
  */
-export type JenisKiriman = 'PRESCREENING' | 'PSIKOTES' | 'PENOLAKAN' | 'PRESCREENING_WA' | 'UNDANGAN_INTERVIEW';
+/**
+ * `UJIAN` = tautan TES TEKNIS (ujian tulis) dari tab Tes teknis (27 Oktober
+ * 2026) — template umum email + versi WhatsApp, wajib `{{link}}`. Sebelumnya
+ * bunyinya selalu naskah prescreening dari kode.
+ */
+export type JenisKiriman =
+  | 'PRESCREENING'
+  | 'PSIKOTES'
+  | 'PENOLAKAN'
+  | 'PRESCREENING_WA'
+  | 'UNDANGAN_INTERVIEW'
+  | 'UJIAN';
 export type SaluranKiriman = 'EMAIL' | 'WHATSAPP';
 
 
@@ -62,6 +73,7 @@ export const LABEL_JENIS_KIRIMAN: Record<JenisKiriman, string> = {
   PENOLAKAN: 'Penolakan',
   PRESCREENING_WA: 'Prescreening WhatsApp',
   UNDANGAN_INTERVIEW: 'Undangan interview',
+  UJIAN: 'Tes teknis',
 };
 
 /** Penanda yang boleh dipakai. Diisi per kandidat saat dikirim. */
@@ -251,7 +263,7 @@ export function bagiVersi<T>(kandidatIds: readonly string[], versi: readonly T[]
  */
 export type CakupanTemplate = 'UMUM' | 'LOWONGAN' | 'KEDUANYA';
 export function cakupanTemplate(jenis: JenisKiriman): CakupanTemplate {
-  if (jenis === 'PSIKOTES' || jenis === 'PENOLAKAN' || jenis === 'UNDANGAN_INTERVIEW') return 'UMUM';
+  if (jenis === 'PSIKOTES' || jenis === 'PENOLAKAN' || jenis === 'UNDANGAN_INTERVIEW' || jenis === 'UJIAN') return 'UMUM';
   if (jenis === 'PRESCREENING_WA') return 'LOWONGAN';
   return 'KEDUANYA';
 }
@@ -546,6 +558,16 @@ export function naskahBawaan(t: {
         perihal: perihal('Pemberitahuan Hasil Seleksi — Infarm'),
         isi: naskahPenolakan({ nama: '{{nama}}' }),
       };
+    case 'UJIAN':
+      // Tautan tes teknis (27 Oktober 2026): isi awalnya PERSIS naskah yang
+      // selama ini dipakai tab Tes teknis (naskah prescreening tanpa SoW), jadi
+      // bunyinya tidak berubah sampai HRD menyuntingnya.
+      return t.saluran === 'WHATSAPP'
+        ? { perihal: null, isi: naskahScreeningWa({ ...penanda, berlakuSampai: '{{tenggat}}', adaNaskah: false }) }
+        : {
+            perihal: 'Form Screening — Infarm',
+            isi: naskahScreeningEmail({ ...penanda, berlakuSampai: '{{tenggat}}', adaNaskah: false }),
+          };
     case 'PRESCREENING_WA':
       // Hanya CONTOH AWAL di kotak template — bukan template umum. Pada mode
       // WhatsApp, lowongan tanpa template sendiri tidak bisa dikirimi

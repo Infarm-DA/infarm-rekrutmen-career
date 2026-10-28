@@ -67,6 +67,8 @@ import { KELAS_TABEL } from '../_ui/Tabel';
 import { KELAS_ISIAN, KELAS_LABEL, KELAS_TAUTAN } from '../_ui/Isian';
 import { KELAS_PANEL_MENU, PemisahMenu, TombolTitikTiga, kelasButirMenu } from '../_ui/MenuBaris';
 import { Pilihan } from '@/app/hrd/_ui/Pilihan';
+import { pasangTautan } from '@/lib/naskah-undangan';
+import { isiTemplateKiriman } from '@/lib/template-kiriman';
 
 export type LamaranItem = {
   id: string;
@@ -1065,6 +1067,12 @@ export default function LamaranList({
   // Naskahnya boleh disunting sebelum dikirim. Yang menekan kirim manusia, jadi
   // kalimatnya juga harus boleh disesuaikan manusia.
   const [waNaskah, setWaNaskah] = useState('');
+  /**
+   * Versi WhatsApp template "Tes teknis" (27 Oktober 2026) untuk panel tautan
+   * ujian: dibaca saat tautannya terbit, satu dipilih acak, boleh diganti.
+   */
+  const [waVersi, setWaVersi] = useState<{ id: string; sebutan: string; isi: string }[]>([]);
+  const [waVersiId, setWaVersiId] = useState<string | null>(null);
 
   /**
    * Angka pada tab — SELURUHNYA dari hitungan server (11 September 2026).
@@ -3848,6 +3856,29 @@ export default function LamaranList({
                 hasil={waHasil?.id === it.id ? waHasil : null}
                 naskah={waNaskah}
                 setNaskah={setWaNaskah}
+                versi={
+                  waHasil?.id === it.id && waVersi.length > 0
+                    ? {
+                        daftar: waVersi,
+                        id: waVersiId,
+                        ganti: (id) => {
+                          const v = waVersi.find((x) => x.id === id);
+                          if (!v || !waHasil) return;
+                          setWaVersiId(id);
+                          setWaNaskah(
+                            pasangTautan(
+                              isiTemplateKiriman(v.isi, {
+                                nama: it.applicantName,
+                                posisi: sebutanUntuk(it),
+                                tenggat: waHasil.berlakuSampai,
+                              }).teks,
+                              waHasil.link,
+                            ),
+                          );
+                        },
+                      }
+                    : null
+                }
                 sedang={sedang}
                 tutup={() => {
                   setWaFor(null);
@@ -3921,18 +3952,45 @@ export default function LamaranList({
                       // tidak cuma yang mencoba mengirimkannya.
                       email: (out.email as HasilKirim | null) ?? null,
                     });
-                    setWaNaskah(
-                      naskahScreeningWa({
-                        nama: it.applicantName,
-                        posisi: sebutanUntuk(it),
-                        tautan: String(out.link),
-                        berlakuSampai,
-                        // Dari jawaban server, bukan tebakan layar: yang tahu
-                        // naskah mana yang benar-benar ikut adalah yang
-                        // membekukannya saat tautan diterbitkan.
-                        adaNaskah: out.naskahJudul !== null,
-                      }),
-                    );
+                    let naskahWa = naskahScreeningWa({
+                      nama: it.applicantName,
+                      posisi: sebutanUntuk(it),
+                      tautan: String(out.link),
+                      berlakuSampai,
+                      // Dari jawaban server, bukan tebakan layar: yang tahu
+                      // naskah mana yang benar-benar ikut adalah yang
+                      // membekukannya saat tautan diterbitkan.
+                      adaNaskah: out.naskahJudul !== null,
+                    });
+                    // Tautan UJIAN (27 Oktober 2026): bunyinya dari template
+                    // "Tes teknis" di Template pesan — satu versi WhatsApp aktif
+                    // dipilih acak. Naskah kode di atas tinggal cadangan.
+                    setWaVersi([]);
+                    setWaVersiId(null);
+                    if (it.tab === 'TES_TEKNIS') {
+                      const tpl = (await fetch('/api/hrd/kiriman', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'TEMPLATE_PSIKOTES', jenis: 'UJIAN' }),
+                      })
+                        .then((r) => (r.ok ? r.json() : null))
+                        .catch(() => null)) as { wa?: { id: string; sebutan: string; isi: string }[] } | null;
+                      const versi = tpl?.wa ?? [];
+                      if (versi.length > 0) {
+                        const v = versi[Math.floor(Math.random() * versi.length)];
+                        setWaVersi(versi);
+                        setWaVersiId(v.id);
+                        naskahWa = pasangTautan(
+                          isiTemplateKiriman(v.isi, {
+                            nama: it.applicantName,
+                            posisi: sebutanUntuk(it),
+                            tenggat: berlakuSampai,
+                          }).teks,
+                          String(out.link),
+                        );
+                      }
+                    }
+                    setWaNaskah(naskahWa);
                     // Kolom keadaan di kartu ikut berubah. Dimuat ulang supaya
                     // kartu tidak tetap menunjukkan keadaan sebelum tautan ini
                     // ada — HRD yang membaca layar basi akan menerbitkan dua kali.
@@ -5625,7 +5683,10 @@ function PanelWa({
   terbitkan,
   bukaKembali,
   salin,
+  versi,
 }: {
+  /** Versi WhatsApp template "Tes teknis" — null = tanpa versi tersimpan. */
+  versi?: { daftar: { id: string; sebutan: string }[]; id: string | null; ganti: (id: string) => void } | null;
   it: LamaranItem;
   hari: number;
   setHari: (n: number) => void;
@@ -5875,6 +5936,26 @@ function PanelWa({
               Tautan sudah diterbitkan, berlaku sampai {hasil.berlakuSampai}. Belum ada yang
               dikirim — langkah terakhir ada di WhatsApp Anda.
             </p>
+          )}
+
+          {/* Versi WhatsApp template "Tes teknis" (27 Oktober 2026): dipilih
+              acak, boleh diganti — mengganti versi menimpa suntingan di kotak. */}
+          {versi && versi.daftar.length > 1 && (
+            <label className="mt-3 flex flex-wrap items-center gap-2 text-meta text-tinta-redup">
+              Versi pesan (dipilih acak)
+              <Pilihan
+                value={versi.id ?? ''}
+                onChange={(e) => versi.ganti(e.target.value)}
+                className={`${KELAS_ISIAN} py-1`}
+                aria-label="Versi pesan WhatsApp"
+              >
+                {versi.daftar.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.sebutan}
+                  </option>
+                ))}
+              </Pilihan>
+            </label>
           )}
 
           <label className={`mt-3 block ${KELAS_LABEL}`}>

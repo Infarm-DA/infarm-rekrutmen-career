@@ -307,8 +307,11 @@ export async function kirimUlang(deliveryId: string, olehId: string | null = nul
         );
       }
 
+      // Tautan ujian (tes teknis) dicatat sebagai jenis UJIAN sejak 27 Oktober
+      // 2026 — `screeningId` yang sama memisahkan keduanya.
       const dulu = lamaran
-        ? await teksEmailTerakhir({ applicationId: lamaran.id, jenis: 'PRESCREENING', screeningId: sasaranId })
+        ? ((await teksEmailTerakhir({ applicationId: lamaran.id, jenis: 'PRESCREENING', screeningId: sasaranId })) ??
+          (await teksEmailTerakhir({ applicationId: lamaran.id, jenis: 'UJIAN', screeningId: sasaranId })))
         : null;
       const hasil = await kirimTautanScreening({
         ke: baris.tujuan,

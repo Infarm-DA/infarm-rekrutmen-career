@@ -597,6 +597,9 @@ enum JenisKiriman {
   /// Undangan interview lewat EMAIL (26 Oktober 2026) — template umum per
   /// saluran EMAIL; versi WhatsApp-nya tetap di `wa_templates`. Di ekor.
   UNDANGAN_INTERVIEW
+  /// Tautan TES TEKNIS (ujian tulis) dari tab Tes teknis (27 Oktober 2026) —
+  /// template umum email + versi WhatsApp, wajib {{link}}. Di ekor.
+  UJIAN
 }
 
 enum SaluranKiriman {

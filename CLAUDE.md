@@ -6118,6 +6118,21 @@ supaya pesan berurutan dari nomor HRD tidak berbunyi sama (mudah ditandai spam).
   SEMUA versi asal dibuang (atau dipindah semua kalau tujuan belum punya);
   kunci baru ikut `varian`.
 
+- **Template "Tes teknis"** (27 Oktober 2026, migrasi `20261107100000_kiriman_ujian`
+  — satu nilai enum `JenisKiriman.UJIAN` di ekor; staging sudah terpasang):
+  tautan ujian tulis dari tab Tes teknis. Template umum (email + versi WA,
+  wajib `{{link}}`), isi awalnya PERSIS naskah lama (prescreening tanpa SoW,
+  `cek:undangan`). Email (satuan & massal) lewat `/api/hrd/screening/tautan`
+  memakai template ini dan mencatat teksnya (`catatKiriman` jenis UJIAN) —
+  "Kirim ulang" di Surat belum terkirim membacanya. Panel WA di Progress
+  rekrutmen mengambil versi aktif (acak, bisa diganti). Aksi baca
+  `TEMPLATE_PSIKOTES` menerima `jenis` PSIKOTES | UJIAN.
+- **Input lamaran & Kirim ulang undangan** memakai template Undangan psikotes
+  (formulir: email + versi WA acak; kirim ulang: teks yang dulu terkirim →
+  template → naskah kode). Naskah di kode tetap ada sebagai cadangan, dan
+  sengaja TIDAK disalin ke database (keputusan 27 Oktober: tampil di layar
+  sebagai "bawaan aplikasi", tersimpan begitu HRD menekan Simpan).
+
 Yang belum: laporan "versi mana paling sering dibalas"; template prescreening
 umum (sengaja tidak — membalik keputusan 20 Oktober).
 
