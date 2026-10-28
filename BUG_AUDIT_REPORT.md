@@ -153,7 +153,17 @@ Sumber: `npm audit --json` dan halaman GHSA di GitHub. Paparan dinilai dari kode
 | **GHSA-2xp9-vwfh-vxw4** (CVSS 9.5, belum ada CVE) | RCE lewat `libheif` (dipakai `sharp`) saat Image Optimization memproses **AVIF** | 15.5.24 / 16.3.3 | `next/image` **tidak diimpor di mana pun** di `src/`. `sharp` **tidak terpasang** (`npm ls sharp` kosong). Tidak ada `images.remotePatterns`/`domains` di `next.config.mjs`, dan `public/` hanya berisi 1 jpg, 4 png, 1 mp3 — tidak ada AVIF. Endpoint `/_next/image` tetap aktif secara bawaan. | **Kemungkinan tidak terdampak.** Penyerang tidak punya cara menyodorkan AVIF ke optimizer. |
 | **GHSA-2464-fhr4-w9xw** (CVSS 9.5) | RCE di pustaka Image Optimization saat memproses **SVG**, di Linux glibc | 15.5.28 / 16.4.1 | Sama dengan di atas: tanpa `next/image`, tanpa `sharp`, tanpa SVG di `public/`, tanpa `dangerouslyAllowSVG`. | **Kemungkinan tidak terdampak.** |
 
-Mitigasi sementara yang diusulkan (belum dikerjakan, menunggu persetujuan):
+**Status mitigasi (disetujui pemilik 28 Okt 2026, semuanya dikerjakan):**
+
+| Mitigasi | Commit | Verifikasi |
+|---|---|---|
+| Server lokal hanya di `127.0.0.1` (`npm run dev`/`start`, `dev:staging`, `uji:alur`) | `54703a5` | `netstat`: LISTENING `127.0.0.1:39200`; permintaan dari IP LAN ditolak |
+| `images: { unoptimized: true }` | `e10ea6d` | `/_next/image?url=/brand/…png`: 200 `image/png` sebelum, **404** sesudah |
+| `alamatEmailAman()` + `.max()` pada skema masukan + K2 dikeraskan | `1804660` | `cek:lingkungan` 73 → 102 pemeriksaan |
+
+Catatan K2 (`1804660`): payload advisory nodemailer dicoba ke kode **lama**. Tidak ada satu pun bentuk yang lolos pemeriksa lama lalu dibaca nodemailer 7.0.13 ke alamat di luar daftar izin. Selisih yang ditemukan (`y@infarm.co.id (a (b) x@gmail.com)` dibaca nodemailer sebagai `x@gmail.com)`) sudah ditolak kode lama. Jadi celahnya **tidak tereproduksi**; perubahan ini pengerasan: alamat yang diserahkan ke nodemailer kini alamat hasil pemeriksaan, bukan teks aslinya. Validasi email tetap longgar untuk alamat sehari-hari, sesuai keputusan di `screening.ts` (`emailSah`); yang ditolak hanya karakter khusus pengurai alamat.
+
+Usulan semula:
 
 1. **Ikat server lokal ke `127.0.0.1`** (`-H 127.0.0.1`) di `dev-staging.ts` dan `uji-alur.ts`, serta `npm run dev`. Ini menutup paparan GHSA-p293 dari jaringan. Perubahan tiga baris, tanpa efek ke produksi.
 2. **Matikan Image Optimization**: `images: { unoptimized: true }` di `next.config.mjs`, dan/atau tolak `/_next/image` di middleware (404). Aman karena tidak ada satu pun pemakai `next/image`. Ini menghapus permukaan serangan kedua advisory gambar, bukan hanya mengandalkan "tidak ada AVIF/SVG".
