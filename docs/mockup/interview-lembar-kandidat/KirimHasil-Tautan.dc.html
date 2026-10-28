@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Kirim hasil ke user — tautan Lembar Kandidat</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Montserrat:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Geist,Arial,sans-serif;color:#1a1a1a;font-size:14px}
+a{color:#00843b}
+.btn{display:inline-flex;align-items:center;gap:6px;font:500 14px/18px Geist,Arial,sans-serif;border-radius:8px;padding:9px 14px;border:1px solid #d4d4d8;background:#fff;color:#1a1a1a;white-space:nowrap}
+.btn-p{background:#00843b;border-color:#00843b;color:#fff}
+.btn-bg{color:#be123c;border-color:#fecdd3;font-size:12px;padding:4px 10px}
+.mut{color:#6b7280;font-size:12px;line-height:18px}
+.lbl{font:600 11px/16px Geist,Arial,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#6b4e3d}
+.bdg{display:inline-flex;align-items:center;gap:5px;font:600 11px/16px Geist,Arial,sans-serif;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.bg{background:#e8f5e0;color:#00652d}.ba{background:#fef3c7;color:#92400e}.bn{background:#f4f4f5;color:#52525b}.br{background:#ffe4e6;color:#be123c}
+.cb{width:16px;height:16px;border-radius:4px;flex:none;box-sizing:border-box;border:1.5px solid #71717a;margin-top:2px}
+.on{background:#00843b;border-color:#00843b}
+.kotak{border:1px solid #e4e4e7;border-radius:10px;padding:10px 12px}
+.ubah{outline:2px dashed #c026d3;outline-offset:3px;position:relative}
+.no{position:absolute;top:-11px;right:-11px;width:22px;height:22px;border-radius:999px;background:#c026d3;color:#fff;font:700 12px/22px Geist,Arial,sans-serif;text-align:center;z-index:5}
+.anot{width:340px;flex:none;display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:19px}
+.anot h3{margin:0 0 4px;font:700 15px/20px Montserrat,Arial,sans-serif;color:#fff}
+.an{background:#fff;border-left:4px solid #c026d3;border-radius:8px;padding:10px 12px}
+.an b.n{display:inline-block;width:20px;height:20px;border-radius:999px;background:#c026d3;color:#fff;text-align:center;font-size:11px;line-height:20px;margin-right:6px}
+.tetap{background:#ffffffcc;border-left-color:#71717a}
+</style>
+</helmet>
+<div style="background:#4d524a;padding:32px;display:flex;gap:32px;align-items:flex-start;min-width:1260px;box-sizing:border-box">
+<section role="dialog" style="width:768px;flex:none;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 20px 25px -5px rgb(0 0 0 / .1)">
+  <div style="display:flex;gap:12px;padding:20px 24px;border-bottom:1px solid #f4f4f5">
+    <div style="flex:1"><h2 style="margin:0;font:700 18px/24px Montserrat,Arial,sans-serif">Kirim hasil ke user departemen pengguna</h2><p class="mut" style="margin:4px 0 0">Rina Lestari</p></div>
+    <span class="btn" style="padding:6px 9px">✕</span>
+  </div>
+  <div style="padding:20px 24px;display:flex;flex-direction:column;gap:8px">
+    <div class="kotak">
+      <div class="lbl">Yang bisa dibaca lewat tautannya</div>
+      <div style="font-size:13px;margin-top:2px">Hasil psikotes</div>
+      <div class="mut" style="margin-top:2px">Tautannya <b>satu per orang dan tidak berganti</b>. Kalau nanti ada hasil tahap berikutnya, kirim lagi dari sini — user membuka tautan yang sama dan menemukan semuanya.</div>
+    </div>
+
+    <div class="kotak" style="display:flex;gap:10px;align-items:flex-start">
+      <span class="cb"></span>
+      <div style="flex:1;font-size:13px">Budi Santoso<div class="mut">budi@infarm.co.id</div>
+        <div class="mut ubah" style="display:inline-block;margin-top:4px"><span class="no">2</span>Penilai interview · berlaku selama proses kandidat berjalan · <span class="bdg bn">mengisi 5 Nov</span></div></div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span class="bdg bg">Sudah dibuka · 5 Nov 2026</span>
+        <span class="btn btn-bg ubah"><span class="no">3</span>Cabut tautan</span></div>
+    </div>
+
+    <div class="kotak ubah" style="display:flex;gap:10px;align-items:flex-start;border-color:#fecdd3;background:#fff1f2"><span class="no">4</span>
+      <div style="flex:1;font-size:13px;color:#1a1a1a"><b>Cabut tautan Budi Santoso?</b> Halaman hasilnya tidak bisa dibuka lagi. Penilaian yang sudah diisinya tetap tersimpan. Mengirim lagi menerbitkan tautan baru; tautan lama tetap mati.</div>
+      <span class="btn" style="font-size:12px;padding:4px 10px">Batal</span><span class="btn" style="font-size:12px;padding:4px 10px;background:#e11d48;border-color:#e11d48;color:#fff">Cabut</span>
+    </div>
+
+    <div class="kotak" style="display:flex;gap:10px;align-items:flex-start">
+      <span class="cb"></span>
+      <div style="flex:1;font-size:13px">Sari Wulandari<div class="mut">sari@infarm.co.id</div>
+        <div class="mut" style="margin-top:4px">Penilai interview · berlaku selama proses kandidat berjalan · <span class="bdg bn">belum mengisi</span></div></div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span class="bdg ba">Terkirim, belum dibuka · 5 Nov 2026</span><span class="btn btn-bg">Cabut tautan</span></div>
+    </div>
+
+    <div class="kotak" style="display:flex;gap:10px;align-items:flex-start">
+      <span class="cb on"></span>
+      <div style="flex:1;font-size:13px">Lina Hartono<div class="mut">lina@infarm.co.id</div><div class="mut" style="margin-top:4px">Bisa membaca: ☑ Psikotes</div></div>
+      <span class="bdg bn">Belum dikirim</span>
+    </div>
+
+    <div class="kotak" style="display:flex;gap:10px;align-items:flex-start">
+      <span class="cb"></span>
+      <div style="flex:1;font-size:13px">Hendra Wijaya<div class="mut">hendra@infarm.co.id</div>
+        <div class="mut ubah" style="display:inline-block;margin-top:4px"><span class="no">5</span>Dicabut Contoh Admin, 4 Nov 2026.</div></div>
+      <span class="bdg br">Dicabut</span>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px">Tautan berlaku <span style="border:1px solid #d4d4d8;border-radius:8px;padding:8px 10px;width:56px">30</span> <span class="mut">hari</span> <span class="btn btn-p">Kirim ke 1 user</span></div>
+    <p class="mut ubah" style="margin:2px 0 0;display:inline-block"><span class="no">6</span>Tautan penilai interview tidak memakai angka ini — berlaku selama proses kandidat berjalan, lalu 3 hari sesudah keputusan akhir.</p>
+    <p class="mut" style="margin:0">Suratnya memuat tautan tanpa login beserta peringatan bahwa skor DISC, Belbin, dan PAPI tidak boleh dipakai membandingkan kandidat. Formulir data diri <b>tidak pernah ikut</b>, dan dari prescreening yang terbaca hanya keputusan, sikap SoW, dan tanggalnya — catatan HRD tidak ikut. Yang tercentang di atas menggantikan izin tautan sebelumnya.</p>
+  </div>
+</section>
+<aside class="anot">
+  <h3>Yang berubah</h3>
+  <div class="an"><b>Penilai</b> = user yang dicentang di jendela Atur jadwal. Tautannya ikut terbit saat undangan interview dikirim — tautan yang SAMA dengan "Kirim hasil ke user" (satu per kandidat × penerima), jadi barisnya muncul di panel ini dengan keadaan yang sudah ada.</div>
+  <div class="an"><b class="n">2</b>Satu baris keterangan untuk penilai: masa berlaku "ikut proses" + keadaan pengisian (<code>Lencana</code> netral).</div>
+  <div class="an"><b class="n">3</b><b>Baru:</b> tombol "Cabut tautan" (garis merah, pola <code>bahayaGaris</code>) di bawah lencana keadaan, untuk tautan yang belum dicabut. Sekarang pencabutan hanya terjadi lewat menonaktifkan user di Rincian lowongan.</div>
+  <div class="an"><b class="n">4</b>Penegasan inline dua langkah (pola penegasan hapus lowongan), bukan <code>window.confirm</code>.</div>
+  <div class="an"><b class="n">5</b>Keterangan siapa/kapan untuk keadaan Dicabut yang sudah ada.</div>
+  <div class="an"><b class="n">6</b>Satu kalimat di bawah masa berlaku.</div>
+  <div class="an tetap"><b>Tetap:</b> judul, kotak "Yang bisa dibaca lewat tautannya", kartu user + centang + bagian, lencana keadaan (Belum dikirim / Terkirim, belum dibuka / Sudah dibuka / Kedaluwarsa / Dicabut), masa berlaku 1–90, tombol Kirim, kalimat surat, pengiriman massal.</div>
+</aside>
+</div>
+</x-dc>
+</body>
+</html>

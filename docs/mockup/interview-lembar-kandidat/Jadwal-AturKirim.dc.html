@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Atur jadwal interview — tiga saluran</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Montserrat:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Geist,Arial,sans-serif;color:#1a1a1a;font-size:14px}
+a{color:#00843b}
+.btn{display:inline-flex;align-items:center;gap:6px;font:500 14px/18px Geist,Arial,sans-serif;border-radius:8px;padding:10px 16px;border:1px solid #d4d4d8;background:#fff;color:#1a1a1a;white-space:nowrap}
+.btn-p{background:#00843b;border-color:#00843b;color:#fff}
+.mut{color:#6b7280;font-size:12px;line-height:16px}
+.lbl{font:600 11px/16px Geist,Arial,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#6b4e3d}
+.inp{font:400 13px/18px Geist,Arial,sans-serif;border:1px solid #d4d4d8;border-radius:8px;padding:9px 12px;background:#fff;color:#1a1a1a;box-sizing:border-box;width:100%}
+.inp-mati{background:#f4f4f5;color:#52525b}
+.ph{color:#a1a1aa}
+.fs{border:1px solid #e4e4e7;border-radius:12px;padding:12px 14px 14px;margin:0}
+.fs legend{padding:0 4px}
+.seg{display:inline-flex;border:1px solid #d4d4d8;border-radius:10px;padding:3px;gap:3px;background:#fafafa}
+.sg{font:500 13px/18px Geist,Arial,sans-serif;border-radius:7px;padding:6px 14px;color:#52525b}
+.sg-on{background:#fff;color:#00652d;box-shadow:0 1px 2px rgb(0 0 0 / .08);font-weight:600}
+.kunci{display:flex;align-items:flex-start;gap:8px;border-radius:6px;background:#f4f4f5;padding:6px 10px;color:#52525b;font-size:13px;line-height:18px}
+.kunci .tag{margin-left:auto;font:600 11px/16px Geist,Arial,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#6b4e3d;white-space:nowrap}
+.cb{width:16px;height:16px;border-radius:4px;background:#00843b;display:inline-flex;align-items:center;justify-content:center;flex:none}
+/* ---- anotasi mockup (bukan bagian aplikasi) ---- */
+.ubah{outline:2px dashed #c026d3;outline-offset:3px;position:relative}
+.no{position:absolute;top:-11px;right:-11px;width:22px;height:22px;border-radius:999px;background:#c026d3;color:#fff;font:700 12px/22px Geist,Arial,sans-serif;text-align:center;z-index:5}
+.anot{width:340px;flex:none;display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:19px}
+.anot h3{margin:0 0 4px;font:700 15px/20px Montserrat,Arial,sans-serif;color:#fff}
+.an{background:#fff;border-left:4px solid #c026d3;border-radius:8px;padding:10px 12px}
+.an b.n{display:inline-block;width:20px;height:20px;border-radius:999px;background:#c026d3;color:#fff;text-align:center;font-size:11px;line-height:20px;margin-right:6px}
+.tetap{background:#ffffffcc;border-left-color:#71717a}
+.judul-k{font:700 13px/18px Geist,Arial,sans-serif;color:#fff;margin:24px 0 8px}
+</style>
+</helmet>
+
+<div style="background:#4d524a;padding:32px;display:flex;gap:32px;align-items:flex-start;min-width:1260px;box-sizing:border-box">
+<div style="width:768px;flex:none">
+
+<div class="judul-k" style="margin-top:0">KEADAAN 1 — WhatsApp (bawaan)</div>
+<section role="dialog" style="background:#fff;border-radius:16px;box-shadow:0 20px 25px -5px rgb(0 0 0 / .1);overflow:hidden">
+  <div style="display:flex;gap:12px;padding:20px 24px;border-bottom:1px solid #f4f4f5">
+    <div style="flex:1">
+      <h2 style="margin:0;font:700 18px/24px Montserrat,Arial,sans-serif">Atur jadwal interview</h2>
+      <p class="mut" style="margin:4px 0 0">Rina Lestari · Staff · Admin Gudang · rina.lestari@contoh.test</p>
+    </div>
+    <span class="btn" style="padding:6px 9px">✕</span>
+  </div>
+  <div style="padding:20px 24px;display:flex;flex-direction:column;gap:14px">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+      <div><div class="lbl">Mulai (WIB)</div><div style="display:flex;gap:6px;margin-top:4px;align-items:center"><span class="inp" style="width:140px">05/11/2026</span><span class="inp" style="width:64px">10</span>.<span class="inp" style="width:64px">00</span><span class="mut">WIB</span></div></div>
+      <div><div class="lbl">Lama</div><div class="inp" style="margin-top:4px">60 menit</div></div>
+    </div>
+    <div><div class="lbl">Tempat atau tautan rapat</div><div class="inp" style="margin-top:4px">Kantor Infarm lt. 3, Ruang Rapat 2</div><p class="mut" style="margin:4px 0 0">Tautan rapatnya dibuat sendiri lalu ditempel di sini; aplikasi tidak membuatkannya.</p></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+      <div><div class="lbl">Nama pewawancara</div><div class="inp" style="margin-top:4px">Budi Santoso</div><p class="mut" style="margin:4px 0 0">Hanya di email untuk user; tidak ke kandidat.</p></div>
+      <div><div class="lbl">Catatan untuk kandidat (boleh kosong)</div><div class="inp" style="margin-top:4px;height:52px">Mohon membawa KTP asli.</div></div>
+    </div>
+
+    <fieldset class="fs"><legend class="lbl">Undangan email ke pewawancara &amp; user</legend>
+      <div style="display:flex;align-items:center;gap:8px;font-size:13px"><span class="cb"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg></span>Budi Santoso <span class="mut">budi@infarm.co.id</span>
+        <span class="ubah" style="display:inline-flex;margin-left:6px"><span class="no">2</span><span style="font:600 11px/16px Geist;border-radius:999px;padding:2px 8px;background:#e8f5e0;color:#00652d">penilai · menerima Lembar Kandidat</span></span></div>
+      <div style="display:flex;align-items:center;gap:8px;font-size:13px;margin-top:8px"><span class="cb"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg></span>Sari Wulandari <span class="mut">sari@infarm.co.id</span>
+        <span style="display:inline-flex;margin-left:6px"><span style="font:600 11px/16px Geist;border-radius:999px;padding:2px 8px;background:#e8f5e0;color:#00652d">penilai · menerima Lembar Kandidat</span></span></div>
+      <div style="font-size:13px;margin-top:10px">Email lain (dipisah koma)</div>
+      <div class="inp" style="margin-top:4px"><span class="ph">opsional</span></div>
+      <p class="mut ubah" style="margin:8px 0 0"><span class="no">3</span>Yang dicentang SELALU menerima undangan email beserta berkas kalender, dan tautan Lembar Kandidat miliknya sendiri. Email lain hanya menerima undangan &amp; kalender — tanpa Lembar Kandidat.</p>
+    </fieldset>
+
+    <fieldset class="fs"><legend class="lbl">Kandidat</legend>
+      <div style="font-size:13px">Nomor WhatsApp kandidat</div>
+      <div class="inp inp-mati" style="margin-top:4px">081234567890</div>
+      <p class="mut" style="margin:4px 0 12px">Dari formulir kandidat — nomor inilah yang dipakai pesan WhatsApp.</p>
+      <div class="lbl">Kabari kandidat lewat</div>
+      <div class="seg ubah" style="margin-top:6px"><span class="no">1</span><span class="sg">Email</span><span class="sg sg-on">WhatsApp</span><span class="sg">Sudah dikabari di luar aplikasi</span></div>
+      <p class="mut" style="margin:8px 0 10px">Panel WhatsApp terbuka di jendela ini sesudah disimpan — Anda yang menekan kirim. Tidak ada catatan terkirim; <span class="ubah"><span class="no">4</span>tautan formulir ikut di pesan lewat {{link_formulir}}.</span></p>
+      <div class="kunci ubah"><span class="no">5</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-top:2px;flex:none"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Formulir data diri ikut — bisa diisi selama <span class="inp" style="display:inline-block;width:48px;padding:1px 6px;text-align:center">14</span> hari sejak dikirim.</span><span class="tag">selalu ikut</span></div>
+    </fieldset>
+  </div>
+  <div style="display:flex;justify-content:flex-end;gap:8px;padding:14px 24px;background:#fafafa;border-top:1px solid #f4f4f5">
+    <span class="btn">Batal</span><span class="btn btn-p">Simpan &amp; buka WhatsApp</span>
+  </div>
+</section>
+
+<div class="judul-k">KEADAAN 2 — Email (bagian Kandidat saja; bagian lain sama dengan keadaan 1)</div>
+<section style="background:#fff;border-radius:16px;overflow:hidden">
+  <div style="padding:16px 24px">
+    <fieldset class="fs"><legend class="lbl">Kandidat</legend>
+      <div class="lbl">Kabari kandidat lewat</div>
+      <div class="seg" style="margin-top:6px"><span class="sg sg-on">Email</span><span class="sg">WhatsApp</span><span class="sg">Sudah dikabari di luar aplikasi</span></div>
+      <p class="mut" style="margin:8px 0 10px">Email ke rina.lestari@contoh.test dari template undangan interview — tercatat terkirim atau gagal.</p>
+      <div class="kunci ubah"><span class="no">5</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-top:2px;flex:none"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Formulir data diri ikut di tempat {{rincian}} — bisa diisi selama <span class="inp" style="display:inline-block;width:48px;padding:1px 6px;text-align:center">14</span> hari sejak dikirim.</span><span class="tag">selalu ikut</span></div>
+    </fieldset>
+  </div>
+  <div style="display:flex;justify-content:flex-end;gap:8px;padding:14px 24px;background:#fafafa;border-top:1px solid #f4f4f5">
+    <span class="btn">Batal</span><span class="btn btn-p">Simpan &amp; kirim undangan + form</span>
+  </div>
+</section>
+
+<div class="judul-k">KEADAAN 3 — Sudah dikabari di luar aplikasi</div>
+<section style="background:#fff;border-radius:16px;overflow:hidden">
+  <div style="padding:16px 24px">
+    <fieldset class="fs"><legend class="lbl">Kandidat</legend>
+      <div class="lbl">Kabari kandidat lewat</div>
+      <div class="seg" style="margin-top:6px"><span class="sg">Email</span><span class="sg">WhatsApp</span><span class="sg sg-on">Sudah dikabari di luar aplikasi</span></div>
+      <div class="ubah" style="margin-top:12px"><span class="no">6</span>
+        <div style="font-size:13px">Bagaimana kandidat dikabari? <span style="color:#e11d48">*</span></div>
+        <div class="inp" style="margin-top:4px">ditelepon 27/10 pukul 10.15</div>
+        <p class="mut" style="margin:4px 0 0">Wajib — tercatat di riwayat kandidat apa adanya.</p>
+      </div>
+      <div class="ubah" style="margin-top:12px"><span class="no">7</span>
+        <div style="font-size:13px">Kirim tautan formulir lewat</div>
+        <div class="seg" style="margin-top:6px"><span class="sg sg-on">WhatsApp</span><span class="sg">Email</span></div>
+        <p class="mut" style="margin:6px 0 10px">Pesannya template undangan interview yang sama — jadwal tertulis + tautan formulir. Panel WhatsApp terbuka sesudah disimpan.</p>
+      </div>
+      <div class="kunci"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-top:2px;flex:none"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Formulir data diri ikut — bisa diisi selama <span class="inp" style="display:inline-block;width:48px;padding:1px 6px;text-align:center">14</span> hari sejak dikirim.</span><span class="tag">selalu ikut</span></div>
+    </fieldset>
+  </div>
+  <div style="display:flex;justify-content:flex-end;gap:8px;padding:14px 24px;background:#fafafa;border-top:1px solid #f4f4f5">
+    <span class="btn">Batal</span><span class="btn btn-p" style="opacity:.45" title="mati sampai keterangan diisi">Simpan &amp; buka WhatsApp</span>
+  </div>
+</section>
+
+<div class="judul-k">KEADAAN 4 — Kandidat sudah pernah menerima formulir (baris terkunci saja)</div>
+<section style="background:#fff;border-radius:16px;padding:16px 24px;display:flex;flex-direction:column;gap:8px">
+  <div class="kunci ubah"><span class="no">8</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-top:2px;flex:none"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Formulir data diri <b>sudah diisi</b> kandidat 27 Okt 2026 — tidak dikirim ulang.</span><span class="tag">selalu ikut</span></div>
+  <div class="kunci"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-top:2px;flex:none"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Formulir data diri ikut — <b>tautan yang sama</b> dengan kiriman 25 Okt (belum diisi), berlaku sampai 8 Nov 2026.</span><span class="tag">selalu ikut</span></div>
+</section>
+</div>
+
+<aside class="anot">
+  <h3>Yang berubah</h3>
+  <div class="an"><b class="n">1</b><b>"Tidak dikabari" → "Sudah dikabari di luar aplikasi".</b> Hanya di jendela ini; jendela Tidak lolos tidak berubah. Urutan saklar tetap Email · WhatsApp seperti sekarang; bawaannya tetap WhatsApp.</div>
+  <div class="an"><b class="n">2</b>Lencana netral-hijau (<code>Lencana nada="hijau"</code>) di user yang dicentang: dialah penilai dan mendapat tautan Lembar Kandidat.</div>
+  <div class="an"><b class="n">3</b>Kalimat keterangan fieldset diperbarui — email ketikan bebas tidak punya baris user peminta, jadi tidak mendapat Lembar Kandidat.</div>
+  <div class="an"><b class="n">4</b>Keterangan WhatsApp: "form kandidat tidak ikut" diganti — sekarang ikut lewat penanda baru.</div>
+  <div class="an"><b class="n">5</b>Centang "Sertakan tautan form kandidat" diganti <b>baris terkunci</b> (pola gembok "wajib ada" di jendela kirim psikotes). Masa berlakunya tetap bisa diubah (1–90, bawaan 14).</div>
+  <div class="an"><b class="n">6</b>Isian wajib baru. Tombol Simpan mati selama kosong.</div>
+  <div class="an"><b class="n">7</b>Saklar kecil (komponen <code>SaklarSegmen</code> yang sama) untuk saluran formulir.</div>
+  <div class="an"><b class="n">8</b>Formulir yang sudah diisi tidak diterbitkan ulang; yang belum diisi memakai tautan yang SAMA (disusun ulang), bukan tautan baru yang mematikan yang lama.</div>
+  <div class="an tetap"><b>Tetap:</b> isian jadwal, lama, tempat, pewawancara, catatan, nomor WA, penegasan penerima email sebelum berangkat, tombol Batal.</div>
+</aside>
+</div>
+</x-dc>
+</body>
+</html>

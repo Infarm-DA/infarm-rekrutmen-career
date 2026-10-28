@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Email internal ke penilai</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Montserrat:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Geist,Arial,sans-serif;color:#1a1a1a;font-size:14px}
+a{color:#00843b}
+.hapus{text-decoration:line-through;color:#be123c;background:#fff1f2}
+.ubah{outline:2px dashed #c026d3;outline-offset:3px;position:relative}
+.no{position:absolute;top:-11px;right:-11px;width:22px;height:22px;border-radius:999px;background:#c026d3;color:#fff;font:700 12px/22px Geist,Arial,sans-serif;text-align:center;z-index:5}
+.anot{width:340px;flex:none;display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:19px}
+.anot h3{margin:0 0 4px;font:700 15px/20px Montserrat,Arial,sans-serif}
+.an{background:#fff;border-left:4px solid #c026d3;border-radius:8px;padding:10px 12px;box-shadow:0 1px 3px rgb(0 0 0 / .08)}
+.an b.n{display:inline-block;width:20px;height:20px;border-radius:999px;background:#c026d3;color:#fff;text-align:center;font-size:11px;line-height:20px;margin-right:6px}
+.tetap{border-left-color:#71717a}
+</style>
+</helmet>
+<div style="background:#f4f4f5;padding:32px;display:flex;gap:28px;align-items:flex-start;min-width:1100px;box-sizing:border-box">
+<article style="width:680px;flex:none;background:#fff;border:1px solid #e4e4e7;border-radius:8px">
+  <header style="padding:14px 20px;border-bottom:1px solid #e4e4e7;font-size:13px;line-height:20px;color:#3f3f46">
+    <div><b>Perihal:</b> Jadwal interview: Rina Lestari</div>
+    <div><b>Kepada:</b> budi@infarm.co.id <span style="color:#6b7280">(satu email per penerima)</span></div>
+    <div><b>Lampiran:</b> undangan.ics</div>
+  </header>
+  <div style="padding:20px;font-size:14px;line-height:22px;white-space:normal">
+    Anda dijadwalkan mengikuti interview berikut. Undangannya sudah dikirim ke kandidat yang bersangkutan.<br><br>
+    Kandidat: Rina Lestari<br>
+    Posisi: Staff Admin Gudang<br>
+    <span class="ubah" style="display:inline-block"><span class="no">1</span><span class="hapus">Email: rina.lestari@contoh.test</span><br><span class="hapus">No. HP: 081234567890</span></span><br><br>
+    Hari &amp; waktu: Kamis, 5 November 2026 pukul 10.00 WIB<br>
+    Perkiraan: 60 menit<br>
+    Tempat: Kantor Infarm lt. 3, Ruang Rapat 2<br>
+    Pewawancara: Budi Santoso<br><br>
+    Catatan yang dikirim ke kandidat:<br>Mohon membawa KTP asli.<br><br>
+    <div class="ubah" style="display:block"><span class="no">2</span>
+      <span class="hapus">Hasil tes kandidat ini bisa dibaca sebelum pertemuan di: http://…/hrd/sessions/… (perlu login dashboard rekrutmen)</span><br><br>
+      Lembar kandidat — hasil tes, dan tempat Anda mengisi penilaian sesudah interview:<br><br>
+      <a href="#">https://rekrutmen.infarm.co.id/u/9fQ2…</a><br><br>
+      Tautan ini tidak memerlukan login dan khusus untuk Anda — penilaian yang diisi lewat tautan ini tercatat atas nama Anda. Mohon tidak diteruskan kepada orang lain.
+    </div><br>
+    Jadwalnya terlampir sebagai berkas kalender — silakan tambahkan ke kalender Anda lewat tombol yang muncul di atas pesan ini.<br><br>
+    Apabila berhalangan, mohon segera kabari tim rekrutmen agar dijadwalkan ulang.
+  </div>
+</article>
+<aside class="anot">
+  <h3>Yang berubah</h3>
+  <div class="an"><b class="n">1</b>Email dan No. HP kandidat <b>dibuang</b>. Data kandidat cukup nama dan posisi.</div>
+  <div class="an"><b class="n">2</b>Tautan dashboard (perlu login) diganti tautan <b>Lembar Kandidat milik penerima ini</b> (/u, satu per kandidat × penerima), plus kalimat bahwa tautan itu khusus untuknya.</div>
+  <div class="an"><b>Penerima tanpa Lembar Kandidat:</b> email ketikan bebas ("Email lain") dan salinan ke kotak HRD. Untuk mereka blok 2 diganti satu kalimat: "Hasil tes dan penilaian kandidat dibaca tim rekrutmen di aplikasi." — salinan HRD tetap memuat tautan dashboard (HRD memang login).</div>
+  <div class="an tetap"><b>Tetap:</b> perihal (termasuk "Perubahan jadwal interview: …" + kalimat "telah DIUBAH" saat jadwal diubah), satu email per orang, berkas .ics dengan penanda acara yang sama, kalimat penutup. Tautan Lembar Kandidat <b>tidak berganti</b> saat jadwal diubah.</div>
+</aside>
+</div>
+</x-dc>
+</body>
+</html>

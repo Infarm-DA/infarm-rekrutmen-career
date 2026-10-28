@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Kirim undangan interview lewat WhatsApp</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Montserrat:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Geist,Arial,sans-serif;color:#1a1a1a;font-size:14px}
+a{color:#00843b}
+.btn{display:inline-flex;align-items:center;gap:6px;font:500 14px/18px Geist,Arial,sans-serif;border-radius:8px;padding:10px 16px;border:1px solid #d4d4d8;background:#fff;color:#1a1a1a;white-space:nowrap}
+.btn-p{background:#00843b;border-color:#00843b;color:#fff}
+.mut{color:#6b7280;font-size:12px;line-height:16px}
+.inp{font:400 14px/18px Geist,Arial,sans-serif;border:1px solid #d4d4d8;border-radius:8px;padding:9px 12px;background:#fff;box-sizing:border-box;width:100%}
+.ubah{outline:2px dashed #c026d3;outline-offset:3px;position:relative}
+.no{position:absolute;top:-11px;right:-11px;width:22px;height:22px;border-radius:999px;background:#c026d3;color:#fff;font:700 12px/22px Geist,Arial,sans-serif;text-align:center;z-index:5}
+.anot{width:340px;flex:none;display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:19px}
+.anot h3{margin:0 0 4px;font:700 15px/20px Montserrat,Arial,sans-serif;color:#fff}
+.an{background:#fff;border-left:4px solid #c026d3;border-radius:8px;padding:10px 12px}
+.an b.n{display:inline-block;width:20px;height:20px;border-radius:999px;background:#c026d3;color:#fff;text-align:center;font-size:11px;line-height:20px;margin-right:6px}
+.tetap{background:#ffffffcc;border-left-color:#71717a}
+</style>
+</helmet>
+<div style="background:#4d524a;padding:32px;display:flex;gap:32px;align-items:flex-start;min-width:1260px;box-sizing:border-box">
+<section role="dialog" style="width:768px;flex:none;background:#fff;border-radius:16px;box-shadow:0 20px 25px -5px rgb(0 0 0 / .1);overflow:hidden">
+  <div style="display:flex;gap:12px;padding:20px 24px;border-bottom:1px solid #f4f4f5">
+    <div style="flex:1"><h2 style="margin:0;font:700 18px/24px Montserrat,Arial,sans-serif">Kirim undangan interview lewat WhatsApp</h2></div>
+    <span class="btn" style="padding:6px 9px">✕</span>
+  </div>
+  <div style="padding:20px 24px;display:flex;flex-direction:column;gap:12px">
+    <div style="border-radius:8px;background:#fafafa;padding:8px 10px;font-size:12px;line-height:16px;color:#3f3f46">Aplikasi tidak mengirim WhatsApp. Tombol di bawah membuka WhatsApp Anda dengan pesan yang sudah terisi — <b>Anda sendiri yang menekan kirim</b>, dan terkirim-tidaknya pesan itu tidak tercatat di aplikasi.</div>
+    <div><div style="font-size:13px">Nomor WhatsApp kandidat</div><div class="inp" style="margin-top:4px">081234567890</div><div style="font-size:12px;color:#00843b;margin-top:4px">Terbaca sebagai <b>+62 812-3456-7890</b>.</div></div>
+    <div><div style="font-size:13px">Template (dipilih acak di antara variasi aktif — boleh diganti)</div><div class="inp" style="margin-top:4px">1. Ramah</div></div>
+    <div>
+      <div style="font-size:13px">Pesan yang akan dikirim</div>
+      <div style="margin-top:6px;border:1px solid #c9e9c9;background:#f7fdf3;border-radius:8px;padding:12px 14px;font-size:14px;line-height:20px">
+        Halo Rina Lestari, ini Tim Rekrutmen Infarm.<br><br>
+        Kami mengundang Anda interview untuk posisi Staff Admin Gudang pada Kamis, 5 November 2026 pukul 10.00 - Selesai di Kantor Infarm lt. 3, Ruang Rapat 2.<br><br>
+        <span class="ubah" style="display:block"><span class="no">1</span>Sebelum hari interview, mohon lengkapi formulir data kandidat (paling lambat 11 November 2026):<br>https://rekrutmen.infarm.co.id/s/Xk3…<br>Tautan ini khusus untuk Anda, mohon tidak diteruskan kepada orang lain.</span><br>
+        Mohon balas pesan ini untuk konfirmasi kehadiran. Terima kasih.
+      </div>
+      <p class="mut" style="margin:8px 0 0">Bunyinya mengikuti template. Untuk mengubahnya, sunting templatenya di <a href="#">Template pesan → Undangan interview</a> — supaya bunyi yang dipakai tercatat dan bisa diganti-ganti untuk semua kandidat.</p>
+    </div>
+    <div style="display:flex;justify-content:flex-end"><span class="btn btn-p">Buka WhatsApp</span></div>
+    <div class="ubah" style="border-radius:8px;border:1px solid #fde68a;background:#fffbeb;color:#78350f;font-size:13px;line-height:18px;padding:10px 12px"><span class="no">2</span>
+      <b>Keadaan lain — template lama:</b> Template "Versi A" belum memuat {{link_formulir}}, jadi belum bisa dipakai. Betulkan di <a href="#">Template pesan</a>. <span style="color:#6b7280">(pola kalimat "Template ini belum bisa dipakai: …" yang sudah ada; tombol Buka WhatsApp mati)</span>
+    </div>
+  </div>
+</section>
+<aside class="anot">
+  <h3>Yang berubah</h3>
+  <div class="an"><b class="n">1</b>Isi gelembung kini memuat tautan formulir + batasnya, dari penanda baru <code>{{link_formulir}}</code> dan <code>{{batas_formulir}}</code> di template. Tautannya disusun ulang server (pola "Lihat link tes") saat panel dibuka — tidak dimuat bersama daftar.</div>
+  <div class="an"><b class="n">2</b>Template tanpa <code>{{link_formulir}}</code> DITOLAK (seperti <code>{{link}}</code> di undangan psikotes) memakai kotak masalah yang sudah ada. Di produksi saat ini hanya ada 1 template WA ("Versi A") — perlu diperbarui saat rilis.</div>
+  <div class="an tetap"><b>Tetap:</b> kotak "Aplikasi tidak mengirim WhatsApp", nomor + bacaan internasional, pemilih versi acak, pratinjau tidak bisa disunting, tombol "Buka WhatsApp" (tautan sungguhan), catatan "WA dibuka" di riwayat. Tidak ada tombol "Sudah terkirim".</div>
+</aside>
+</div>
+</x-dc>
+</body>
+</html>

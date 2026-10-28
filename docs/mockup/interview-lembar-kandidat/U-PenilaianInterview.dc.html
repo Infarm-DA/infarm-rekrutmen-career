@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Lembar Kandidat — tab Penilaian interview</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Montserrat:wght@700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f5ffef;font-family:Geist,system-ui,sans-serif;color:#1a1a1a;font-size:14px}
+a{color:#00843b}
+.h{font-family:Montserrat,system-ui,sans-serif}
+.lbl{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:#6b4e3d}
+.meta{font-size:12px;color:#6b7280}
+.card{background:#fff;border:1px solid #e4e4e7;border-radius:12px;box-shadow:0 1px 3px rgb(0 0 0 / .08)}
+.pill{font-size:12px;font-weight:500;border-radius:999px;padding:4px 12px;background:#f4f4f5;color:#3f3f46;display:inline-flex;gap:6px;align-items:center}
+.tab{font-size:14px;font-weight:500;color:#3f3f46;padding:12px 2px;border-bottom:2px solid transparent;white-space:nowrap;margin-bottom:-1px}
+.tab-on{color:#00843b;font-weight:600;border-bottom-color:#00843b}
+.btn{display:inline-flex;align-items:center;gap:6px;font:500 14px/18px Geist,Arial,sans-serif;border-radius:8px;padding:10px 16px;border:1px solid #d4d4d8;background:#fff;color:#1a1a1a;white-space:nowrap}
+.btn-p{background:#00843b;border-color:#00843b;color:#fff}
+.opsi{display:flex;gap:10px;align-items:flex-start;border:1px solid #e4e4e7;border-radius:10px;padding:10px 12px}
+.opsi-on{border-color:#00843b;background:#f7fdf3}
+.rd{width:16px;height:16px;border-radius:999px;border:1.5px solid #a1a1aa;flex:none;margin-top:2px;box-sizing:border-box}
+.rd-on{border:5px solid #00843b}
+.bdg{display:inline-flex;font:600 11px/16px Geist;border-radius:999px;padding:2px 8px}
+.bg{background:#e8f5e0;color:#00652d}.bn{background:#f4f4f5;color:#52525b}.ba{background:#fef3c7;color:#92400e}
+.inp{border:1px solid #d4d4d8;border-radius:8px;padding:10px 12px;background:#fff;font-size:14px;line-height:20px}
+.ubah{outline:2px dashed #c026d3;outline-offset:3px;position:relative}
+.no{position:absolute;top:-11px;right:-11px;width:22px;height:22px;border-radius:999px;background:#c026d3;color:#fff;font:700 12px/22px Geist,Arial,sans-serif;text-align:center;z-index:5}
+.anot{width:340px;flex:none;display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:19px;position:sticky;top:16px}
+.anot h3{margin:0 0 4px;font:700 15px/20px Montserrat,Arial,sans-serif}
+.an{background:#fff;border-left:4px solid #c026d3;border-radius:8px;padding:10px 12px;box-shadow:0 1px 3px rgb(0 0 0 / .08)}
+.an b.n{display:inline-block;width:20px;height:20px;border-radius:999px;background:#c026d3;color:#fff;text-align:center;font-size:11px;line-height:20px;margin-right:6px}
+.tetap{border-left-color:#71717a}
+.kk{font:700 13px/18px Geist;color:#6b4e3d;margin:28px 0 10px;text-transform:uppercase;letter-spacing:.06em}
+</style>
+</helmet>
+<div style="padding:32px 16px 48px;display:flex;gap:28px;align-items:flex-start;min-width:1300px;box-sizing:border-box">
+<div style="width:920px;flex:none">
+
+<header class="card" style="padding:32px 24px 24px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;border-radius:12px 12px 0 0">
+  <img src="../hasil-psikotes/logo-infarm-career.png" alt="infarm.id Career" style="width:168px;height:81px;object-fit:contain">
+  <span class="lbl" style="margin-top:6px">Hasil tes kandidat</span>
+  <h1 class="h" style="margin:0;font-size:34px;font-weight:700;line-height:1.2">Rina Lestari</h1>
+  <div style="font-size:15px;color:#3f3f46">Staff Admin Gudang · tes selesai 23 Oktober 2026</div>
+  <div class="ubah" style="font-size:15px;color:#3f3f46"><span class="no">1</span>Interview Kamis, 5 November 2026 · 10.00 WIB · Kantor Infarm lt. 3, Ruang Rapat 2</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px">
+    <span class="pill">Untuk Budi Santoso</span>
+    <span class="pill" style="background:#fef3c7;color:#78350f"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Rahasia — mohon tidak diteruskan</span>
+    <span class="pill ubah"><span class="no">2</span>Tautan berlaku selama proses kandidat berjalan</span>
+  </div>
+</header>
+<nav style="background:#fff;border:1px solid #e4e4e7;border-top:0;border-radius:0 0 12px 12px;padding:0 24px;display:flex;align-items:center;gap:24px;box-shadow:0 1px 3px rgb(0 0 0 / .08)">
+  <span style="display:flex;align-items:center;gap:8px;padding:10px 0;margin-right:8px"><img src="../hasil-psikotes/logo-infarm-career.png" alt="" style="width:63px;height:30px;object-fit:contain"><span style="width:1px;height:20px;background:#e4e4e7"></span><b>Rina Lestari</b></span>
+  <span class="tab">PAPI Kostick</span><span class="tab">DISC</span>
+  <span class="tab tab-on ubah"><span class="no">3</span>Penilaian interview</span>
+</nav>
+<p class="meta" style="margin:8px 4px 0">Isi tab tes (PAPI Kostick, DISC, …) sama dengan /u sekarang — salinan beku, catatan kaki, cetak tidak berubah.</p>
+
+<!-- ===== KEADAAN 1: belum mengisi ===== -->
+<div class="kk">Keadaan 1 — belum mengisi</div>
+<section class="card ubah" style="padding:24px"><span class="no">4</span>
+  <h2 style="margin:0;font-size:16px">Penilaian interview Anda</h2>
+  <p class="meta" style="margin:4px 0 16px">Isi sesudah interview. Penilaian Anda dibaca tim rekrutmen sebelum hasil akhir ditetapkan, dan bisa diubah sampai saat itu. Penilaian penilai lain baru terlihat setelah Anda mengirim penilaian.</p>
+  <div class="lbl" style="margin-bottom:8px">Rekomendasi <span style="color:#e11d48">*</span></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <div class="opsi opsi-on"><span class="rd rd-on"></span><div><b>Lolos</b><div class="meta">Wawancara selesai dan hasilnya memadai.</div></div></div>
+    <div class="opsi"><span class="rd"></span><div><b>Perlu interview lanjutan</b><div class="meta">Belum selesai — masih ada putaran berikutnya.</div></div></div>
+    <div class="opsi"><span class="rd"></span><div><b>Tidak lolos</b><div class="meta">Tidak diteruskan. Catatan wajib diisi.</div></div></div>
+    <div class="opsi"><span class="rd"></span><div><b>Kandidat tidak hadir</b><div class="meta">Tidak datang tanpa kabar.</div></div></div>
+  </div>
+  <div class="lbl" style="margin:16px 0 6px">Catatan penilaian</div>
+  <div class="inp" style="height:84px;color:#a1a1aa">Apa yang menonjol, apa yang jadi pertimbangan.</div>
+  <p class="meta" style="margin:6px 0 0">Catatan ini tidak pernah dikirim ke kandidat.</p>
+  <div style="display:flex;justify-content:flex-end;margin-top:16px"><span class="btn btn-p">Kirim penilaian</span></div>
+</section>
+
+<!-- ===== KEADAAN 2: sudah mengisi ===== -->
+<div class="kk">Keadaan 2 — sudah mengisi (masih bisa diubah)</div>
+<section class="card" style="padding:24px">
+  <div style="display:flex;align-items:center;gap:10px"><h2 style="margin:0;font-size:16px">Penilaian interview Anda</h2><span class="bdg bg">terkirim 5 Nov 2026, 11.42</span><span style="margin-left:auto" class="btn">Ubah penilaian</span></div>
+  <dl style="display:grid;grid-template-columns:140px 1fr;gap:6px 12px;margin:14px 0 0;font-size:14px">
+    <dt class="meta">Rekomendasi</dt><dd style="margin:0"><b>Lolos</b></dd>
+    <dt class="meta">Catatan</dt><dd style="margin:0">Teliti dalam pencatatan stok, terbiasa memakai spreadsheet. Komunikasi cukup.</dd>
+  </dl>
+  <p class="meta" style="margin:12px 0 0">Bisa diubah sampai tim rekrutmen menetapkan hasil akhir. Perubahan terlihat oleh tim rekrutmen beserta nilai sebelumnya.</p>
+  <div class="ubah" style="margin-top:20px;border-top:1px solid #f4f4f5;padding-top:16px"><span class="no">5</span>
+    <div class="lbl" style="margin-bottom:8px">Penilai lain · 1 dari 2 sudah mengisi</div>
+    <div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #f4f4f5"><b style="width:160px;flex:none">Sari Wulandari</b><span class="bdg bn" style="flex:none">Perlu interview lanjutan</span><span style="font-size:13px;color:#3f3f46">Ingin melihat kemampuan Excel langsung di putaran berikutnya.</span></div>
+    <div style="display:flex;gap:10px;align-items:center;padding:8px 0"><b style="width:160px;flex:none">Andi Pratama</b><span class="meta">belum mengisi</span></div>
+  </div>
+</section>
+
+<!-- ===== KEADAAN 3: dikunci ===== -->
+<div class="kk">Keadaan 3 — dikunci (hasil akhir sudah ditetapkan)</div>
+<section class="card" style="padding:24px">
+  <div style="display:flex;align-items:center;gap:10px"><h2 style="margin:0;font-size:16px">Penilaian interview Anda</h2><span class="bdg bn ubah"><span class="no">6</span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>dikunci 7 Nov 2026</span></div>
+  <div class="ubah" style="margin-top:12px;border-radius:12px;background:#fafafa;border:1px solid #e4e4e7;padding:10px 12px;font-size:13px;color:#3f3f46"><span class="no">7</span>Penilaian ditutup — tim rekrutmen sudah menetapkan hasil akhir interview. Penilaian di bawah tetap bisa dibaca sampai tautan ini berhenti berlaku.</div>
+  <dl style="display:grid;grid-template-columns:140px 1fr;gap:6px 12px;margin:14px 0 0;font-size:14px">
+    <dt class="meta">Rekomendasi</dt><dd style="margin:0"><b>Lolos</b></dd>
+    <dt class="meta">Catatan</dt><dd style="margin:0">Teliti dalam pencatatan stok, terbiasa memakai spreadsheet. Komunikasi cukup.</dd>
+  </dl>
+  <div style="margin-top:20px;border-top:1px solid #f4f4f5;padding-top:16px">
+    <div class="lbl" style="margin-bottom:8px">Penilai lain</div>
+    <div style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #f4f4f5"><b style="width:160px;flex:none">Sari Wulandari</b><span class="bdg bn" style="flex:none">Lolos</span><span style="font-size:13px;color:#3f3f46">Setelah putaran kedua: kemampuan Excel memadai.</span></div>
+    <div style="display:flex;gap:10px;padding:8px 0"><b style="width:160px;flex:none">Andi Pratama</b><span class="meta">tidak mengisi</span></div>
+  </div>
+</section>
+
+<!-- ===== KEADAAN 4: tautan tidak berlaku ===== -->
+<div class="kk">Keadaan 4 — tautan tidak berlaku (halaman yang sudah ada, tidak berubah)</div>
+<section class="card" style="padding:32px;text-align:center">
+  <h1 class="h" style="margin:0;font-size:22px">Tautan sudah tidak berlaku</h1>
+  <p style="color:#3f3f46;margin:8px 0 0">Hubungi tim rekrutmen Infarm bila Anda masih membutuhkannya.</p>
+</section>
+
+<footer class="meta" style="display:flex;justify-content:space-between;margin-top:24px"><span>Kalau ada hasil tahap berikutnya, halaman ini akan menampilkannya sendiri — tautannya tetap sama.</span><span>Dikirim HRD infarm.id Career untuk Budi Santoso · 30 Oktober 2026</span></footer>
+</div>
+
+<aside class="anot">
+  <h3>Yang berubah</h3>
+  <div class="an"><b class="n">1</b>Satu baris jadwal di kepala halaman, hanya kalau interview sudah dijadwalkan. Tanpa nama penilai lain dan tanpa kontak kandidat.</div>
+  <div class="an"><b class="n">2</b>Pil masa berlaku untuk tautan "ikut proses". Tautan lama tetap "Tautan berlaku sampai …".</div>
+  <div class="an"><b class="n">3</b>Tab baru di <code>BilahTab</code> yang sama, paling kanan, hanya untuk penerima yang jadi penilai, muncul saat interview dijadwalkan. Sebelum ada tab ini, tautan berisi satu tes tidak menampilkan bilah tab — begitu tab penilaian muncul, bilahnya ikut tampil (aturan "satu tab = tanpa bilah" tetap).</div>
+  <div class="an"><b class="n">4</b>Isian = struktur yang dipakai HRD di halaman sesi (4 pilihan hasil + catatan; teks pilihan disalin). Tanpa dropdown alasan "Tidak lolos" — itu kode keputusan HRD. Aspek & skala 1–5 dari sketsa <b>tidak</b> dipakai karena HRD sendiri belum punya; lihat pertanyaan terbuka.</div>
+  <div class="an"><b class="n">5</b>Penilai lain tersembunyi sampai penilai ini mengirim. Yang tampil: nama, rekomendasi, catatan — tanpa email.</div>
+  <div class="an"><b class="n">6</b>Lencana netral bergembok (ikon gembok yang sama dengan pil Rahasia).</div>
+  <div class="an"><b class="n">7</b>Kotak abu netral, bukan amber — ini keterangan, bukan peringatan (aturan "/u tanpa kotak kuning" tetap). Hasil akhir HRD <b>tidak</b> disebut (pertanyaan terbuka).</div>
+  <div class="an tetap"><b>Tetap:</b> logo, label, nama, pil Untuk &amp; Rahasia, bilah tab menempel, isi tab tes (salinan beku), footer, cetak, dan halaman "Tautan sudah tidak berlaku" / "Tautan tidak dikenali".</div>
+</aside>
+</div>
+</x-dc>
+</body>
+</html>

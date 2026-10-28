@@ -1,0 +1,26 @@
+Perihal: Jadwal interview: UJI-ILK — Kandidat mvrlr1044
+
+Anda dijadwalkan mengikuti interview berikut. Kandidat dikabari tim rekrutmen secara terpisah.
+
+Kandidat: UJI-ILK — Kandidat mvrlr1044
+Posisi: Staff UJI-ILK — Lembar kandidat mvrlqjhp1
+Email: uji-ilk.mvrlr1043@contoh.test
+No. HP: 081234567890
+
+Hari & waktu: Rabu, 28 Oktober 2026 pukul 11.24 WIB
+Perkiraan: 15 menit
+Tempat: Kantor Infarm, Ruang Rapat 2 (contoh)
+Pewawancara: UJI-ILK — Pewawancara
+
+Catatan:
+Mohon membawa KTP.
+
+Hasil tes kandidat ini bisa dibaca sebelum pertemuan di:
+
+http://localhost:3200/hrd/sessions/cmvrlrjo40028ws6qi5nvvceg
+
+(perlu login dashboard rekrutmen)
+
+Jadwalnya terlampir sebagai berkas kalender — silakan tambahkan ke kalender Anda lewat tombol yang muncul di atas pesan ini.
+
+Apabila berhalangan, mohon segera kabari tim rekrutmen agar dijadwalkan ulang.

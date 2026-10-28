@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Template pesan — Undangan interview (WhatsApp)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@500&amp;family=Montserrat:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Geist,Arial,sans-serif;color:#1a1a1a;font-size:14px}
+a{color:#00843b}
+.btn{display:inline-flex;align-items:center;gap:6px;font:500 14px/18px Geist,Arial,sans-serif;border-radius:8px;padding:9px 14px;border:1px solid #d4d4d8;background:#fff;color:#1a1a1a;white-space:nowrap}
+.btn-p{background:#00843b;border-color:#00843b;color:#fff}
+.btn-r{color:#be123c;border-color:#fecdd3}
+.mut{color:#6b7280;font-size:12px;line-height:16px}
+.lbl{font:600 11px/16px Geist,Arial,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#6b4e3d}
+.kartu{background:#fff;border:1px solid #e4e4e7;border-radius:12px;box-shadow:0 1px 3px rgb(0 0 0 / .08)}
+.chip{display:inline-block;border-radius:6px;border:1px dashed #00843b;background:#f5ffef;padding:3px 8px;font:600 12px/16px Geist,Arial,sans-serif;color:#00652d}
+.pn{font:500 12px/16px "Geist Mono",monospace;color:#00652d;border:1px dashed #00843b;border-radius:4px;padding:0 3px}
+.ubah{outline:2px dashed #c026d3;outline-offset:3px;position:relative}
+.no{position:absolute;top:-11px;right:-11px;width:22px;height:22px;border-radius:999px;background:#c026d3;color:#fff;font:700 12px/22px Geist,Arial,sans-serif;text-align:center;z-index:5}
+.anot{width:340px;flex:none;display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:19px}
+.anot h3{margin:0 0 4px;font:700 15px/20px Montserrat,Arial,sans-serif;color:#1a1a1a}
+.an{background:#fff;border-left:4px solid #c026d3;border-radius:8px;padding:10px 12px;box-shadow:0 1px 3px rgb(0 0 0 / .08)}
+.an b.n{display:inline-block;width:20px;height:20px;border-radius:999px;background:#c026d3;color:#fff;text-align:center;font-size:11px;line-height:20px;margin-right:6px}
+.tetap{border-left-color:#71717a}
+</style>
+</helmet>
+<div style="background:#f5ffef;padding:24px;display:flex;gap:28px;align-items:flex-start;min-width:1300px;box-sizing:border-box">
+<div style="width:880px;flex:none;display:flex;flex-direction:column;gap:16px">
+  <div class="kartu" style="padding:20px">
+    <div style="display:flex;align-items:center;gap:12px">
+      <h2 style="margin:0;font:700 20px/26px Montserrat,Arial,sans-serif">Undangan interview — Umum <span style="font-weight:500;color:#71717a">· Versi A · Ramah</span></h2>
+      <span style="margin-left:auto;display:inline-flex;border:1px solid #d4d4d8;border-radius:10px;padding:3px;gap:3px;background:#fafafa"><span style="padding:6px 14px;font-size:13px;color:#52525b">Email</span><span style="padding:6px 14px;font-size:13px;background:#fff;border-radius:7px;font-weight:600;color:#00652d">WhatsApp</span></span>
+    </div>
+    <div style="display:flex;justify-content:space-between;margin-top:16px"><span class="lbl">Versi WhatsApp · semua lowongan</span><span class="mut">1 dari maks. 5</span></div>
+    <div style="display:flex;gap:8px;margin-top:8px"><span class="btn" style="border-color:#00843b;background:#f5ffef"><span style="display:inline-flex;width:20px;height:20px;border-radius:6px;background:#00843b;color:#fff;font-size:12px;align-items:center;justify-content:center">A</span>Ramah</span><span class="btn">+ Tambah versi</span></div>
+    <div style="margin-top:10px;background:#f5ffef;border-radius:8px;padding:8px 12px;font-size:12px;color:#00652d">Tidak dirotasi — hanya satu versi aktif. Tambah versi supaya pesan berurutan tidak berbunyi sama. Email tidak dirotasi.</div>
+    <div style="display:flex;align-items:center;gap:12px;margin-top:16px"><span class="lbl">Judul versi (opsional, hanya dibaca HRD)</span><span style="border:1px solid #d4d4d8;border-radius:8px;padding:8px 10px;width:360px">Ramah</span></div>
+    <div style="display:flex;align-items:center;gap:6px;margin-top:14px;flex-wrap:wrap"><span class="mut" style="font-size:13px">Sisipkan:</span><span class="chip">{{nama}}</span><span class="chip">{{posisi}}</span><span class="chip">{{tanggal}}</span><span class="chip">{{jam}}</span><span class="chip">{{lokasi}}</span>
+      <span class="ubah" style="display:inline-flex;gap:6px"><span class="no">1</span><span class="chip">{{link_formulir}}</span><span class="chip">{{batas_formulir}}</span></span></div>
+    <div style="margin-top:10px;border:1px solid #d4d4d8;border-radius:8px">
+      <div style="padding:6px 8px;border-bottom:1px solid #e4e4e7;background:#fafafa;font-size:12px;color:#6b7280"><b style="border:1px solid #d4d4d8;border-radius:4px;padding:2px 7px;background:#fff;color:#1a1a1a">B</b> <i style="border:1px solid #d4d4d8;border-radius:4px;padding:2px 8px;background:#fff;color:#1a1a1a">I</i> &nbsp;Tebal &amp; miring ikut terkirim di WhatsApp dan email.</div>
+      <div style="padding:12px;font-size:14px;line-height:24px;min-height:200px">
+        Halo <span class="pn">{{nama}}</span>, ini Tim Rekrutmen Infarm.<br><br>
+        Kami mengundang Anda interview untuk posisi <span class="pn">{{posisi}}</span> pada <span class="pn">{{tanggal}}</span> pukul <span class="pn">{{jam}}</span> di <span class="pn">{{lokasi}}</span>.<br><br>
+        <span class="ubah" style="display:block"><span class="no">2</span>Sebelum hari interview, mohon lengkapi formulir data kandidat (paling lambat <span class="pn">{{batas_formulir}}</span>):<br><span class="pn">{{link_formulir}}</span><br>Tautan ini khusus untuk Anda, mohon tidak diteruskan kepada orang lain.</span><br>
+        Mohon balas pesan ini untuk konfirmasi kehadiran. Terima kasih.
+      </div>
+    </div>
+    <div class="lbl" style="margin-top:16px">Pemeriksaan sebelum disimpan</div>
+    <div style="margin-top:6px;font-size:13px;line-height:22px">
+      <div style="color:#00843b">✓ <span style="color:#1a1a1a">Nama asli tes tidak disebut.</span></div>
+      <div class="ubah" style="color:#00843b"><span class="no">3</span>✓ <span style="color:#1a1a1a">{{link_formulir}} ada — tautan formulir data diri disisipkan di situ.</span></div>
+    </div>
+    <div class="ubah" style="margin-top:10px;background:#fff1f2;border-radius:8px;padding:8px 12px;font-size:13px;line-height:18px;color:#be123c"><span class="no">4</span>✗ Wajib memuat {{link_formulir}} — formulir data diri selalu ikut undangan interview. <b>Tidak bisa disimpan</b> sampai dibetulkan. <span style="color:#6b7280">(keadaan template lama — contoh)</span></div>
+    <div style="display:flex;align-items:flex-start;gap:8px;margin-top:14px"><span style="width:16px;height:16px;border-radius:4px;background:#00843b;flex:none;margin-top:2px"></span><div><b style="font-size:14px">Aktif dalam rotasi</b><div class="mut">Versi nonaktif tetap tersimpan, tidak ikut dipilih saat mengirim.</div></div></div>
+    <div style="display:flex;align-items:center;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid #f4f4f5">
+      <div class="mut" style="flex:1">Lolos pemeriksaan<br>Terakhir diubah Contoh Admin · 27 Okt 2026, 16.54 WIB</div>
+      <span class="btn">Gandakan</span><span class="btn btn-r">Hapus versi</span><span class="btn" style="color:#a1a1aa">Batal</span><span class="btn btn-p">Simpan versi</span>
+    </div>
+  </div>
+  <div class="kartu" style="padding:20px">
+    <div class="lbl">Pratinjau · kandidat contoh</div>
+    <div style="margin-top:10px;background:#e8f5e0;border-radius:12px 12px 12px 4px;padding:12px 14px;line-height:22px">
+      Halo Kandidat Contoh, ini Tim Rekrutmen Infarm.<br><br>Kami mengundang Anda interview untuk posisi Internship Pemasaran Digital pada Kamis, 29 Oktober 2026 pukul 09.00 - Selesai di Kantor Infarm.<br><br>
+      <span class="ubah" style="display:block"><span class="no">5</span>Sebelum hari interview, mohon lengkapi formulir data kandidat (paling lambat 12 November 2026):<br>https://contoh.tautan-formulir/…<br>Tautan ini khusus untuk Anda, mohon tidak diteruskan kepada orang lain.</span><br>Mohon balas pesan ini untuk konfirmasi kehadiran. Terima kasih.
+    </div>
+    <p class="mut" style="margin:8px 0 0">Nama kandidatnya contoh. Jadwalnya contoh — saat dikirim, tanggal, jam, dan tempat dibaca dari jadwal kandidat<span class="ubah"><span class="no">6</span>; tautan formulir dibuat saat jadwal disimpan</span>.</p>
+  </div>
+</div>
+<aside class="anot">
+  <h3>Yang berubah</h3>
+  <div class="an"><b class="n">1</b>Dua chip penanda baru. Hanya untuk WhatsApp undangan interview. Email tidak perlu: tautan formulir sudah disisipkan di <code>{{rincian}}</code>.</div>
+  <div class="an"><b class="n">2</b>Kalimat formulir ditulis HRD sendiri di template (bukan ditempel otomatis), jadi pratinjau = persis yang terkirim — aturan yang sama dengan <code>{{rincian}}</code> email (27 Okt).</div>
+  <div class="an"><b class="n">3</b>Baris ✓ baru di "Pemeriksaan sebelum disimpan".</div>
+  <div class="an"><b class="n">4</b>Usulan: <code>{{link_formulir}}</code> <b>wajib</b> (ditolak seperti <code>{{link}}</code> di undangan psikotes). <code>{{batas_formulir}}</code> opsional. Template lama yang belum memuatnya tidak bisa diaktifkan/dipakai sampai disunting.</div>
+  <div class="an"><b class="n">5</b>Pratinjau memakai tautan contoh yang sengaja tidak tampak sah (pola <code>TAUTAN_CONTOH_PRATINJAU</code>).</div>
+  <div class="an"><b class="n">6</b>Satu klausa ditambahkan ke catatan pratinjau.</div>
+  <div class="an tetap"><b>Tetap:</b> navigasi Jenis pesan, saklar Email | WhatsApp, deret versi A–E, info rotasi, judul versi, bilah B/I, Aktif dalam rotasi, kaki kartu dan tombolnya.</div>
+</aside>
+</div>
+</x-dc>
+</body>
+</html>
