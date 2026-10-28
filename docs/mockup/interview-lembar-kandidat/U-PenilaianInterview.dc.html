@@ -89,8 +89,8 @@ a{color:#00843b}
   <p class="meta" style="margin:12px 0 0">Bisa diubah sampai tim rekrutmen menetapkan hasil akhir. Perubahan terlihat oleh tim rekrutmen beserta nilai sebelumnya.</p>
   <div class="ubah" style="margin-top:20px;border-top:1px solid #f4f4f5;padding-top:16px"><span class="no">5</span>
     <div class="lbl" style="margin-bottom:8px">Penilai lain · 1 dari 2 sudah mengisi</div>
-    <div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #f4f4f5"><b style="width:160px;flex:none">Sari Wulandari</b><span class="bdg bn" style="flex:none">Perlu interview lanjutan</span><span style="font-size:13px;color:#3f3f46">Ingin melihat kemampuan Excel langsung di putaran berikutnya.</span></div>
-    <div style="display:flex;gap:10px;align-items:center;padding:8px 0"><b style="width:160px;flex:none">Andi Pratama</b><span class="meta">belum mengisi</span></div>
+    <div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #f4f4f5"><span style="width:160px;flex:none"><b>Sari Wulandari</b><span class="meta" style="display:block">Supervisor Admin</span></span><span class="bdg bn" style="flex:none">Perlu interview lanjutan</span><span style="font-size:13px;color:#3f3f46">Ingin melihat kemampuan Excel langsung di putaran berikutnya.</span></div>
+    <div style="display:flex;gap:10px;align-items:center;padding:8px 0"><span style="width:160px;flex:none"><b>Andi Pratama</b><span class="meta" style="display:block">Manajer Operasional</span></span><span class="meta">belum mengisi</span></div>
   </div>
 </section>
 
@@ -105,8 +105,8 @@ a{color:#00843b}
   </dl>
   <div style="margin-top:20px;border-top:1px solid #f4f4f5;padding-top:16px">
     <div class="lbl" style="margin-bottom:8px">Penilai lain</div>
-    <div style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #f4f4f5"><b style="width:160px;flex:none">Sari Wulandari</b><span class="bdg bn" style="flex:none">Lolos</span><span style="font-size:13px;color:#3f3f46">Setelah putaran kedua: kemampuan Excel memadai.</span></div>
-    <div style="display:flex;gap:10px;padding:8px 0"><b style="width:160px;flex:none">Andi Pratama</b><span class="meta">tidak mengisi</span></div>
+    <div style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #f4f4f5"><span style="width:160px;flex:none"><b>Sari Wulandari</b><span class="meta" style="display:block">Supervisor Admin</span></span><span class="bdg bn" style="flex:none">Lolos</span><span style="font-size:13px;color:#3f3f46">Setelah putaran kedua: kemampuan Excel memadai.</span></div>
+    <div style="display:flex;gap:10px;padding:8px 0"><span style="width:160px;flex:none"><b>Andi Pratama</b><span class="meta" style="display:block">Manajer Operasional</span></span><span class="meta">tidak mengisi</span></div>
   </div>
 </section>
 
@@ -125,10 +125,10 @@ a{color:#00843b}
   <div class="an"><b class="n">1</b>Satu baris jadwal di kepala halaman, hanya kalau interview sudah dijadwalkan. Tanpa nama penilai lain dan tanpa kontak kandidat.</div>
   <div class="an"><b class="n">2</b>Pil masa berlaku untuk tautan "ikut proses". Tautan lama tetap "Tautan berlaku sampai …".</div>
   <div class="an"><b class="n">3</b>Tab baru di <code>BilahTab</code> yang sama, paling kanan, hanya untuk penerima yang jadi penilai, muncul saat interview dijadwalkan. Sebelum ada tab ini, tautan berisi satu tes tidak menampilkan bilah tab — begitu tab penilaian muncul, bilahnya ikut tampil (aturan "satu tab = tanpa bilah" tetap).</div>
-  <div class="an"><b class="n">4</b>Isian = struktur yang dipakai HRD di halaman sesi (4 pilihan hasil + catatan; teks pilihan disalin). Tanpa dropdown alasan "Tidak lolos" — itu kode keputusan HRD. Aspek & skala 1–5 dari sketsa <b>tidak</b> dipakai karena HRD sendiri belum punya; lihat pertanyaan terbuka.</div>
-  <div class="an"><b class="n">5</b>Penilai lain tersembunyi sampai penilai ini mengirim. Yang tampil: nama, rekomendasi, catatan — tanpa email.</div>
+  <div class="an"><b class="n">4</b>Isian = struktur yang dipakai HRD di halaman sesi (4 pilihan hasil + catatan; teks pilihan disalin). Tanpa dropdown alasan "Tidak lolos" — itu kode keputusan HRD. Tanpa aspek/skala (keputusan T1). "Perlu interview lanjutan" hanya pilihan + catatan, tanpa fitur putaran (T4).</div>
+  <div class="an"><b class="n">5</b>Penilai lain tersembunyi sampai penilai ini mengirim. Yang tampil: nama, jabatan, rekomendasi, catatan — tanpa email (keputusan T3). Hasil akhir HRD tidak ditampilkan.</div>
   <div class="an"><b class="n">6</b>Lencana netral bergembok (ikon gembok yang sama dengan pil Rahasia).</div>
-  <div class="an"><b class="n">7</b>Kotak abu netral, bukan amber — ini keterangan, bukan peringatan (aturan "/u tanpa kotak kuning" tetap). Hasil akhir HRD <b>tidak</b> disebut (pertanyaan terbuka).</div>
+  <div class="an"><b class="n">7</b>Kotak abu netral, bukan amber — ini keterangan, bukan peringatan (aturan "/u tanpa kotak kuning" tetap). Hasil akhir HRD <b>tidak</b> disebut (keputusan T3). "Perlu interview lanjutan" dari HRD tidak mengunci; hanya Lolos, Tidak lolos, Kandidat tidak hadir (T4).</div>
   <div class="an tetap"><b>Tetap:</b> logo, label, nama, pil Untuk &amp; Rahasia, bilah tab menempel, isi tab tes (salinan beku), footer, cetak, dan halaman "Tautan sudah tidak berlaku" / "Tautan tidak dikenali".</div>
 </aside>
 </div>

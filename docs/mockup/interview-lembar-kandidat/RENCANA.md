@@ -5,6 +5,26 @@ database yang diubah. Mockup ada di folder ini (lihat `README.md`); tangkapan
 layar keadaan sekarang ada di `sebelum/`, dan perbandingan berdampingan ada di
 `banding/`.
 
+## Keputusan HRD (28 Oktober 2026) — MENANG atas usulan di bawah
+
+| | Keputusan | Akibat pada rencana |
+|---|---|---|
+| T1 | **Tanpa aspek/skala.** Penilai mengisi catatan + memilih satu dari 4 hasil wawancara, sama dengan HRD. | Bagian D tetap seperti mockup. |
+| T2 | **Ya** — begitu undangan interview terkirim, penilai otomatis bisa membaca hasil yang diizinkan "Terima hasil". | Bagian C: bekukan & buka bagian yang diizinkan saat undangan terbit. |
+| T3 | **Ya** — penilai melihat nama, **jabatan**, rekomendasi, catatan penilai lain sesudah mengirim; hasil akhir HRD **tidak** ditampilkan. | Mockup `/u` menampilkan jabatan. |
+| T4 | **"Perlu interview lanjutan" tetap ada**, tapi **tanpa fitur kelanjutan** — hanya catatan bahwa kandidat perlu diinterview lagi. | **Tidak ada putaran**: satu penilaian per tautan; kolom `putaran` dan `interview_putaran` dibuang dari rencana. Perilaku HRD memilih "Perlu interview lanjutan" di halaman sesi **tidak berubah** (kandidat kembali ke tab Interview untuk dijadwalkan ulang, seperti sekarang). Penilaian **hanya dikunci oleh hasil akhir** — Lolos, Tidak lolos, Kandidat tidak hadir; "Perlu interview lanjutan" dari HRD tidak mengunci, jadi penilai bisa memperbarui penilaiannya sesudah interview berikutnya (perubahannya tercatat dan ditandai "berubah"). |
+| T5 | **Ya** — label kecil "formulir belum diisi / formulir diisi" di baris tab Interview. | Mockup `HasilInterview.dc.html` Layar 0. |
+| T6 | **Tidak ada email pengingat.** | Tidak ada jenis surat baru. |
+| T7 | **Ya; Cadangan dihitung keputusan akhir.** Tautan berhenti 3 hari sesudah lamaran keluar dari proses (Tidak lolos, Mengundurkan diri, Bergabung, **Cadangan**). Cadangan yang **dibatalkan** menghidupkan tautan lagi (masa berlaku dihitung dari keadaan, tidak disimpan). | Bagian C. |
+| T8 | **Ya** — menyimpan jadwal tanpa mengirim apa pun masih dibutuhkan. | Tombol kaki **"Simpan jadwalnya saja"** (sekunder) di jendela Atur jadwal, terpisah dari saklar. Tidak mengirim ke kandidat, user, maupun menerbitkan Lembar/formulir; "Kirim undangan" massal tetap mengirimnya belakangan. |
+| T9 | **Ya** — "Sudah dikabari di luar aplikasi" mengirim formulir dengan template undangan interview yang sama. | Tetap. |
+| T10 | **Ya** — template WA tanpa `{{link_formulir}}` ditolak sampai disunting HRD. | Tetap. |
+| T11 | **Ya** — formulir jadwal di **halaman sesi** (`/hrd/sessions/…`, `InterviewPanel.tsx`) diganti tombol yang membuka jendela **"Atur jadwal & kirim"** yang sama. | Mockup `HasilInterview.dc.html` Layar 3. |
+
+Bagian di bawah ditulis sebelum keputusan ini; yang bertentangan dengan tabel di atas tidak berlaku.
+
+---
+
 Sumber keadaan sekarang: kode di `main` @ `44735cb`, plus tangkapan layar
 `dev:staging` dengan data `UJI-ILK —`. Jumlah template di produksi dibaca
 sekali lewat query **baca saja**.
@@ -166,9 +186,9 @@ hanya hal yang diminta.
 - **Keterlihatan:** penilaian penilai lain tersembunyi sampai penilai ini mengirim. Sesudahnya tampil **nama, rekomendasi, catatan** (tanpa email; jabatan menunggu T3). Catatan HRD sendiri (`interview_outcome_note`) **tidak** pernah tampil di `/u`.
 - **Bisa diubah** sampai HRD mencatat hasil wawancara (`interview_outcome` terisi); sesudah itu **dikunci**, tetap terbaca sampai tautan berhenti.
   - Kalau HRD **mencabut** catatan hasil, penilaian terbuka lagi.
-  - Hasil **"Perlu interview lanjutan"** membuka **putaran baru**: penilaian putaran lama terkunci dan terbaca, lalu tab menampilkan isian kosong untuk putaran berikutnya (T4).
+  - **Tanpa putaran** (keputusan T4): "Perlu interview lanjutan" dari HRD tidak mengunci; penilai boleh memperbarui penilaiannya, dan perubahannya tercatat.
 - **Keadaan yang dimockup:** belum mengisi · sudah mengisi · dikunci · tautan tidak berlaku (halaman yang sudah ada).
-- **Pengingat email — usulan:** **satu kali**, lewat cron harian yang sudah ada (09.00 WIB), untuk penilai yang belum mengisi **≥ 1 hari kerja** sesudah akhir interview dan selama HRD belum mencatat hasil. Suratnya memakai tautan yang sama. Kalau HRD lebih suka mengingatkan sendiri, **tunda** (T6). Biayanya kecil (≤ jatah 150/jam), tapi menambah satu jenis surat yang wajib tercatat di "Surat belum terkirim".
+- **Tanpa email pengingat** (keputusan T6).
 
 ### E. Tab Hasil interview (HRD)
 
@@ -188,9 +208,8 @@ hanya hal yang diminta.
 | `result_links.berlaku_ikut_proses boolean default false` | mode masa berlaku |
 | `result_links.dicabut_oleh_id text null` | siapa yang mencabut manual (pencabutan otomatis tetap null) |
 | nilai `'INTERVIEW'` di `result_links.bagian` | text[], tanpa migrasi enum |
-| tabel **`penilaian_interview`** | `id`, `result_link_id` (FK), `test_session_id`, `position_user_id`, `putaran int`, `rekomendasi text` (PASSED/NEXT_ROUND/FAILED/NO_SHOW), `catatan text`, `dikirim_pada`, `diubah_pada`; unik `(result_link_id, putaran)` |
+| tabel **`penilaian_interview`** | `id`, `result_link_id` (FK), `test_session_id`, `position_user_id`, `rekomendasi text` (PASSED/NEXT_ROUND/FAILED/NO_SHOW), `catatan text`, `dikirim_pada`, `diubah_pada`; unik `(result_link_id)` — tanpa putaran (T4) |
 | tabel **`penilaian_interview_riwayat`** | `id`, `penilaian_id`, `rekomendasi_lama/baru`, `catatan_lama/baru`, `pada`, `dilihat_pada`, `dilihat_oleh_id` (null = belum dilihat HRD) |
-| `test_sessions.interview_putaran int default 1` | naik saat HRD mencatat NEXT_ROUND; alternatifnya dihitung dari riwayat (T4) |
 | (opsional) `test_sessions.interview_kabar_luar text null` | keterangan "sudah dikabari di luar aplikasi", supaya bisa tampil di Rincian lamaran. Tanpa kolom ini cukup `review_logs`. |
 
 Dampak:
