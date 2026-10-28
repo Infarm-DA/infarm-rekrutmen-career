@@ -14,13 +14,13 @@ export const dynamic = 'force-dynamic';
 const bodySchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('MULAI'),
-    testCodes: z.array(z.string().min(1)).min(1, 'Pilih dulu test yang ingin dicoba.'),
+    testCodes: z.array(z.string().min(1).max(50)).min(1, 'Pilih dulu test yang ingin dicoba.').max(20),
     // Bawaannya SAMA PERSIS — pemanggil yang tidak menyebutnya mendapat layar
     // kandidat apa adanya, bukan layar yang menyimpang diam-diam.
     mode: z.enum(['SAMA_PERSIS', 'REKAM_VIDEO']).default('SAMA_PERSIS'),
     isiFormulir: z.boolean().default(true),
   }),
-  z.object({ action: z.literal('HAPUS'), sessionId: z.string().min(1) }),
+  z.object({ action: z.literal('HAPUS'), sessionId: z.string().min(1).max(100) }),
 ]);
 
 export async function POST(req: Request) {

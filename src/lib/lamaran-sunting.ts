@@ -23,6 +23,7 @@
 import { bacaNomor } from './whatsapp';
 import { periksaSumber, type SumberPilihan } from './sumber-lamaran';
 import { awalHariWib } from './kalender';
+import { alamatEmailAman } from './alamat-email';
 
 export type IsianSunting = {
   applicantName: string;
@@ -53,7 +54,7 @@ export function periksaSunting(isian: IsianSunting, sekarang: Date): string[] {
 
   if (isian.applicantEmail.trim() === '') {
     masalah.push('Email wajib diisi.');
-  } else if (!POLA_EMAIL.test(isian.applicantEmail.trim())) {
+  } else if (!POLA_EMAIL.test(isian.applicantEmail.trim()) || !alamatEmailAman(isian.applicantEmail)) {
     masalah.push('Bentuk alamat emailnya tidak dikenali — periksa lagi ejaannya.');
   }
 

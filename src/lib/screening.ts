@@ -15,6 +15,7 @@
 // yang menemukan selisihnya kandidat yang nomornya ditolak di satu layar tapi
 // diterima di layar lain.
 import { bacaNomor } from './whatsapp';
+import { alamatEmailAman } from './alamat-email';
 
 // ============================================================
 // ISIAN YANG SELALU ADA
@@ -455,7 +456,7 @@ export function tulisRentangRupiah(dari: number, sampai: number): string {
 export function emailSah(teks: string): boolean {
   const bersih = teks.trim();
   if (bersih.length > BATAS_EMAIL || /\s/.test(bersih)) return false;
-  return /^[^@]+@[^@]+\.[^@.]+$/.test(bersih);
+  return /^[^@]+@[^@]+\.[^@.]+$/.test(bersih) && alamatEmailAman(bersih);
 }
 
 // ============================================================
@@ -1245,7 +1246,7 @@ export function periksaIsianKandidat(
   const email = isian.email.trim();
   if (email === '') {
     masalah.push({ kunci: 'email', nomor: null, pesan: 'Alamat email belum diisi.' });
-  } else if (email.length > BATAS_EMAIL || !POLA_EMAIL.test(email)) {
+  } else if (email.length > BATAS_EMAIL || !POLA_EMAIL.test(email) || !alamatEmailAman(email)) {
     masalah.push({
       kunci: 'email',
       nomor: null,

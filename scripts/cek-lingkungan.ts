@@ -27,6 +27,7 @@ import {
   tujuanUjiDiizinkan,
 } from '../src/lib/lingkungan';
 import { alihkanSurat, pesertaKalender, tujuanAsli } from '../src/lib/surat-uji';
+import { alamatEmailAman } from '../src/lib/alamat-email';
 
 let lolos = 0;
 let gagal = 0;
@@ -161,6 +162,50 @@ sama(
   tujuanUjiDiizinkan('Penguji.Pribadi@gmail.com', { ...L, MAIL_UJI_IZIN_TUJUAN: 'a@b.co, penguji.pribadi@gmail.com' }),
   true,
 );
+console.log('\nDaftar izin tidak bisa dikecoh pengurai alamat nodemailer (BUG-003, 28 Oktober 2026)');
+for (const [nama, tujuan] of [
+  ['komentar menyembunyikan domain asli', 'x@gmail.com(infarm.co.id)'],
+  ['komentar berisi alamat izin', 'x@gmail.com (y@infarm.co.id)'],
+  ['nama berkurung sudut ganda', 'y@infarm.co.id <x@gmail.com> <z@contoh.test>'],
+  ['nama memuat @', 'y@infarm.co.id <x@contoh.test>'],
+  ['kutip di bagian lokal', '"x@gmail.com"@infarm.co.id'],
+  ['">" di dalam kutip', 'Nama <"x>"@infarm.co.id>'],
+  ['komentar di dalam kurung sudut', 'Nama <x(@gmail.com)@infarm.co.id>'],
+  ['grup alamat', 'grup: x@gmail.com; y@infarm.co.id'],
+  ['titik koma di nama', 'a;b <x@infarm.co.id>'],
+] as const) {
+  sama(`${nama} → ditolak`, tujuanUjiDiizinkan(tujuan, L), false);
+}
+sama('nama polos tetap diterima', tujuanUjiDiizinkan('Penguji Satu <penguji@contoh.test>', L), true);
+sama(
+  'yang diserahkan ke nodemailer alamat BERSIH, bukan teks aslinya',
+  alihkanSurat({ ke: 'Penguji <Penguji@Contoh.test>', tembusan: ['Bos <bos@infarm.co.id>'], perihal: 'x' }, L),
+  {
+    mode: 'LANGSUNG',
+    tujuanAsli: ['Penguji <Penguji@Contoh.test>', 'Bos <bos@infarm.co.id>'],
+    ke: 'penguji@contoh.test',
+    tembusan: ['bos@infarm.co.id'],
+    ditahan: [],
+  },
+);
+sama('MAIL_ALIHKAN_KE berkurung → ditolak saat boot', periksaLingkungan({ ...B, MAIL_ALIHKAN_KE: 'a@b.co(c)' }).length, 1);
+
+console.log('\nalamatEmailAman() tetap longgar untuk alamat sehari-hari');
+for (const a of [
+  'budi@gmail.com',
+  'budi.santoso+lamaran@gmail.com',
+  "o'neil@contoh.test",
+  'x_y-z@mail.kampus.ac.id',
+  'nama@domain-sangat-panjang.co.id',
+  'pelamar@bücher.de',
+  '  spasi.di.tepi@gmail.com  ',
+]) {
+  sama(`"${a.trim()}" → diterima`, alamatEmailAman(a), true);
+}
+for (const a of ['', 'tanpa-at', 'a@@b.co', 'a@b', 'a@b.', 'a@.b', 'a@b..co', 'a b@c.co', 'a@b.co,c@d.co', 'x'.repeat(250) + '@b.co']) {
+  sama(`"${a.slice(0, 30)}" → ditolak`, alamatEmailAman(a), false);
+}
+
 sama('tujuan utama di luar daftar → DITAHAN seluruhnya (tembusan tidak menerima)', alihkanSurat(surat, L), {
   mode: 'TAHAN_TUJUAN',
   tujuanAsli: ['pelamar@gmail.com', 'user@infarm.co.id'],

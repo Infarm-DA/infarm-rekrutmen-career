@@ -18,6 +18,8 @@
  * pelamar sungguhan yang menerima surat penolakan dari skenario uji.
  */
 
+import { alamatEmailAman } from './alamat-email';
+
 /**
  * Project ref Supabase PRODUKSI. Bukan rahasia — ia bagian dari setiap URL
  * proyeknya — dan ditulis tetap justru supaya pemeriksaannya tidak bergantung
@@ -127,10 +129,20 @@ export function alamatIzinUji(e: Env = process.env): string[] {
     .filter(Boolean);
 }
 
-/** `Nama <a@b.c>` → `a@b.c`, huruf kecil. */
-function alamatSaja(tujuan: string): string {
-  const m = /<([^>]+)>/.exec(tujuan);
-  return (m ? m[1] : tujuan).trim().toLowerCase();
+/**
+ * `Nama <a@b.c>` → `a@b.c`, huruf kecil. Kosong kalau bentuknya tidak bisa
+ * dibaca dengan SATU cara saja.
+ *
+ * Bagian nama boleh ada, tapi tanpa karakter yang dibaca khusus pengurai
+ * alamat nodemailer (`< > @ " ( ) , ; :`) — kalau tidak, kita dan nodemailer
+ * bisa membaca tujuan yang berbeda dari teks yang sama (GHSA-cc9r-2j5m-2m83,
+ * -8c8m-p3m8-cjg8, -85x2-q946-cp5h, 28 Oktober 2026).
+ */
+export function alamatSaja(tujuan: string): string {
+  const s = tujuan.trim();
+  const m = /^([^<>@"(),;:]*)<([^<>]+)>$/.exec(s);
+  const alamat = m ? m[2] : s;
+  return alamatEmailAman(alamat) ? alamat.trim().toLowerCase() : '';
 }
 
 /**
@@ -174,10 +186,10 @@ export function periksaLingkungan(e: Env = process.env): string[] {
     }
   }
   const alihan = alamatAlihan(e);
-  if (alihan !== null && !POLA_SATU_ALAMAT.test(alihan)) {
+  if (alihan !== null && (!POLA_SATU_ALAMAT.test(alihan) || !alamatEmailAman(alihan))) {
     tolak.push('MAIL_ALIHKAN_KE harus SATU alamat email (tanpa koma, titik koma, atau nama).');
   }
-  const izinSalah = alamatIzinUji(e).filter((a) => !POLA_SATU_ALAMAT.test(a));
+  const izinSalah = alamatIzinUji(e).filter((a) => !POLA_SATU_ALAMAT.test(a) || !alamatEmailAman(a));
   if (izinSalah.length > 0) {
     tolak.push(`MAIL_UJI_IZIN_TUJUAN harus daftar alamat email dipisah koma — tidak terbaca: ${izinSalah.join(', ')}.`);
   }

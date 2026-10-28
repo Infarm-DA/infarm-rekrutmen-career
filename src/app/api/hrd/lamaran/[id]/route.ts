@@ -67,7 +67,7 @@ const bodySchema = z.discriminatedUnion('action', [
     action: z.literal('ABAIKAN'),
     note: z.string().max(2000).optional(),
     /** Wajib kalau dari Inbox (26 Oktober 2026): yang gugur di Inbox tetap dipetakan ke lowongan. */
-    positionId: z.string().min(1).nullish(),
+    positionId: z.string().min(1).max(100).nullish(),
     ...kabarPenolakan,
   }),
   z.object({ action: z.literal('BUKA_LAGI') }),
@@ -143,7 +143,7 @@ const bodySchema = z.discriminatedUnion('action', [
     applicantName: z.string().max(200),
     applicantEmail: z.string().max(200),
     phone: z.string().max(100),
-    positionId: z.string().nullable(),
+    positionId: z.string().max(100).nullable(),
     // Daftar yang sama dengan route 'manual'. EMAIL sengaja tidak ada: ia
     // ditetapkan mesin saat lamarannya ditarik dari mailbox, dan lamaran
     // ketikan yang tercatat "dari email" menunjuk pesan yang tidak pernah ada.
@@ -188,7 +188,7 @@ const bodySchema = z.discriminatedUnion('action', [
      * perincian itu selesai. Yang kosong akan tertahan nanti, di tempat
      * yang bisa menerangkan sebabnya.
      */
-    positionId: z.string().min(1).nullish(),
+    positionId: z.string().min(1).max(100).nullish(),
     /**
      * Nomor WhatsApp yang diketik HRD (27 Agustus 2026).
      *
@@ -235,7 +235,7 @@ const bodySchema = z.discriminatedUnion('action', [
     catatan: z.string().max(2000).optional(),
     userIds: z.array(z.string().min(1).max(60)).max(30).default([]),
     /** Email tamu tambahan yang bukan user lowongan (26 Oktober 2026). */
-    tamu: z.array(z.string().email('Alamat tamu tidak sah.')).max(10).default([]),
+    tamu: z.array(z.string().max(254).email('Alamat tamu tidak sah.')).max(10).default([]),
     kirimEmailKandidat: z.boolean().default(false),
     /**
      * Kabari kandidat lewat (26 Oktober 2026) — menggantikan

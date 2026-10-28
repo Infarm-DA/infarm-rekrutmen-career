@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const candidateProfileSchema = z.object({
   fullName: z.string().min(3, 'Nama minimal 3 karakter').max(120),
-  email: z.string().email('Email tidak valid'),
+  email: z.string().max(254).email('Email tidak valid'),
   phone: z.string().min(8, 'Nomor HP tidak valid').max(25),
   birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal YYYY-MM-DD'),
   gender: z.enum(['MALE', 'FEMALE']),
@@ -148,18 +148,18 @@ export const passwordSchema = z
 
 export const newHrdUserSchema = z.object({
   name: z.string().min(3, 'Nama minimal 3 karakter').max(120),
-  email: z.string().email('Email tidak valid'),
+  email: z.string().max(254).email('Email tidak valid'),
   role: z.enum(['ADMIN', 'HRD']),
   password: passwordSchema,
 });
 
 export const changeOwnPasswordSchema = z.object({
-  currentPassword: z.string().min(1, 'Password sekarang wajib diisi'),
+  currentPassword: z.string().min(1, 'Password sekarang wajib diisi').max(200),
   newPassword: passwordSchema,
 });
 
 export const answerPayloadSchema = z.object({
-  testItemId: z.string().min(1),
+  testItemId: z.string().min(1).max(100),
   /** Bentuknya tergantung jenis test; divalidasi lagi per jenis di route. */
   answer: z.unknown(),
   timeSpentMs: z.number().int().nonnegative().max(3_600_000).optional(),

@@ -117,7 +117,7 @@ const bodySchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('PRATINJAU_SESUAIKAN') }),
   z.object({
     action: z.literal('EXTRA_TIME'),
-    attemptId: z.string().min(1),
+    attemptId: z.string().min(1).max(100),
     minutes: z.number().int().min(1).max(180),
     /** Wajib kalau tesnya sudah tertutup (dikirim / waktu habis) — lihat case-nya. */
     alasan: z.string().max(2000).optional(),
@@ -140,7 +140,7 @@ const bodySchema = z.discriminatedUnion('action', [
     catatan: z.string().max(2000).optional(),
     // 30: jendela "Atur jadwal & kirim" (26 Oktober 2026) menggabung user
     // lowongan yang dicentang dengan email tamu tambahan.
-    tamu: z.array(z.string().email('Alamat pewawancara tidak sah.')).max(30).default([]),
+    tamu: z.array(z.string().max(254).email('Alamat pewawancara tidak sah.')).max(30).default([]),
     /**
      * Nomor WhatsApp kandidat (26 Oktober 2026), disimpan ke lamarannya.
      * Tidak disebut = jangan disentuh. Diabaikan kalau nomor yang dipakai

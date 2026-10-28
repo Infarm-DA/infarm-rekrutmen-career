@@ -78,9 +78,9 @@ const schema = z.discriminatedUnion('action', [
    * menyatu, tidak ada catatan yang bisa memisahkannya lagi. Membuat dan
    * menutup lowongan boleh siapa saja karena keduanya bisa diperbaiki.
    */
-  z.object({ action: z.literal('GABUNG'), keId: z.string().min(1) }),
+  z.object({ action: z.literal('GABUNG'), keId: z.string().min(1).max(100) }),
   /** Baca saja: apa yang akan ikut pindah kalau digabung ke `keId` (temuan audit 1). */
-  z.object({ action: z.literal('PRATINJAU_GABUNG'), keId: z.string().min(1) }),
+  z.object({ action: z.literal('PRATINJAU_GABUNG'), keId: z.string().min(1).max(100) }),
   /**
    * Rincian lowongan: jenjang jabatan, nama posisi, masa buka, jumlah yang
    * dicari. Semuanya boleh dikosongkan — mengosongkan adalah tindakan yang sah,

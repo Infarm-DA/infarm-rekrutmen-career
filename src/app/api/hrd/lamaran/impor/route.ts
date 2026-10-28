@@ -8,15 +8,15 @@ export const dynamic = 'force-dynamic';
 
 const bodySchema = z.object({
   source: z.enum(['GLINTS', 'MANUAL']),
-  rows: z.array(z.record(z.string(), z.string())).min(1).max(2000),
+  rows: z.array(z.record(z.string().max(500), z.string().max(20_000))).min(1).max(2000),
   mapping: z.object({
-    applicantEmail: z.string().min(1),
-    applicantName: z.string().optional(),
-    phone: z.string().optional(),
-    positionApplied: z.string().optional(),
-    receivedAt: z.string().optional(),
-    externalId: z.string().optional(),
-    sourceUrl: z.string().optional(),
+    applicantEmail: z.string().min(1).max(200),
+    applicantName: z.string().max(200).optional(),
+    phone: z.string().max(200).optional(),
+    positionApplied: z.string().max(200).optional(),
+    receivedAt: z.string().max(200).optional(),
+    externalId: z.string().max(200).optional(),
+    sourceUrl: z.string().max(200).optional(),
   }),
 });
 

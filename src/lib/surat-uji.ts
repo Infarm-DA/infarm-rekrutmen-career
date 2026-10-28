@@ -1,4 +1,4 @@
-import { alamatAlihan, kirimLangsungUji, lingkunganUji, tujuanUjiDiizinkan } from './lingkungan';
+import { alamatAlihan, alamatSaja, kirimLangsungUji, lingkunganUji, tujuanUjiDiizinkan } from './lingkungan';
 
 /**
  * Surat di lingkungan UJI (keputusan HRD 21 Oktober 2026).
@@ -56,11 +56,14 @@ export function alihkanSurat(
     const ke = tujuanAsli(surat.ke).filter(izin);
     const ditahan = asli.filter((a) => !izin(a));
     if (ke.length === 0) return { mode: 'TAHAN_TUJUAN', tujuanAsli: asli, ditahan };
+    // Yang diserahkan ke nodemailer ALAMAT YANG DIPERIKSA, bukan teks aslinya:
+    // pengurai nodemailer bisa membaca tujuan lain dari teks yang sama
+    // (GHSA-cc9r-2j5m-2m83 dkk., 28 Oktober 2026).
     return {
       mode: 'LANGSUNG',
       tujuanAsli: asli,
-      ke: ke.join(', '),
-      tembusan: (surat.tembusan ?? []).filter(izin),
+      ke: ke.map(alamatSaja).join(', '),
+      tembusan: (surat.tembusan ?? []).filter(izin).map(alamatSaja),
       ditahan,
     };
   }

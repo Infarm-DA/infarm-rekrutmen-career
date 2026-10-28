@@ -4,6 +4,7 @@ import { prisma } from './prisma';
 import { riwayatDiterima } from './riwayat-tahap';
 import { tanggalWibJamSimpan } from './kalender';
 import { cocokkanPosisi } from './posisi';
+import { alamatEmailAman } from './alamat-email';
 
 /**
  * Memasukkan lamaran dari sumber yang TIDAK bisa ditarik otomatis.
@@ -156,7 +157,7 @@ export async function importApplications(args: {
       hasil.ditolak.push({ baris: nomor, alasan: 'kolom email kosong' });
       continue;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !alamatEmailAman(email)) {
       hasil.ditolak.push({ baris: nomor, alasan: `email tidak valid: ${email}` });
       continue;
     }
@@ -299,7 +300,7 @@ export async function createManualApplication(
   }
 
   const email = data.applicantEmail.toLowerCase().trim();
-  if (!EMAIL_RE.test(email)) {
+  if (!EMAIL_RE.test(email) || !alamatEmailAman(email)) {
     throw new ImportError('Alamat email tidak valid. Tanpa email yang benar, link test tidak sampai.');
   }
 

@@ -58,15 +58,15 @@ const isiSchema: z.ZodType<IsiNorma> = z.union([
       .array(
         z.object({
           id: z.enum(['LINE12', 'LINE3']),
-          kunciNama: z.string(),
+          kunciNama: z.string().max(200),
           kolom: z.array(
             z.object({
-              kepala: z.string(),
-              scoreSet: z.string(),
-              dimensi: z.string(),
+              kepala: z.string().max(200),
+              scoreSet: z.string().max(200),
+              dimensi: z.string().max(200),
               arah: z.enum(['naik', 'turun']),
             }),
-          ),
+          ).max(20),
           kunci: z.array(angka).max(500),
           sel: z.array(z.array(angka.nullable()).max(20)).max(500),
         }),
@@ -80,7 +80,7 @@ const bodySchema = z.discriminatedUnion('aksi', [
     aksi: z.literal('SIMPAN'),
     kode: z.enum(KODE_NORMA),
     asal: z.enum(['UBAH_SEL', 'UNGGAH']),
-    dariVersiId: z.string().nullable(),
+    dariVersiId: z.string().max(100).nullable(),
     isi: isiSchema.optional(),
     berkas: z.record(z.string().max(300_000)).optional(),
     alasan: z.string().max(1000),
@@ -116,7 +116,7 @@ const bodySchema = z.discriminatedUnion('aksi', [
     aksi: z.literal('HITUNG_ULANG'),
     kode: z.enum(KODE_TAFSIR),
     jalanId: z.string().min(1).max(60),
-    setelahId: z.string().nullable(),
+    setelahId: z.string().max(100).nullable(),
   }),
 ]);
 

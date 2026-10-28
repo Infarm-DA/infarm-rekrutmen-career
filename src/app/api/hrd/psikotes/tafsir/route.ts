@@ -40,7 +40,7 @@ const bodySchema = z.discriminatedUnion('aksi', [
   z.object({
     aksi: z.literal('SIMPAN'),
     ...draf,
-    dariVersiId: z.string().nullable(),
+    dariVersiId: z.string().max(100).nullable(),
     alasan: z.string().max(1000),
     ditinjauNama: z.string().max(200).optional(),
     ditinjauPada: z.string().max(20).optional(),

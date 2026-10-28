@@ -88,7 +88,7 @@ const bodySchema = z.object({
    * bergantung pada nilai `tahap`, dan itu bukan hal yang bisa dinyatakan
    * sebagai kolom wajib.
    */
-  positionId: z.string().min(1).nullish(),
+  positionId: z.string().min(1).max(100).nullish(),
   validForDays: z.number().int().min(1).max(90).default(7),
   /**
    * `false` = HRD akan mengirimkan sendiri lewat WhatsApp. Linknya dikembalikan
@@ -120,7 +120,7 @@ const bodySchema = z.object({
    * dan nama/email/posisi yang diketik di formulir diabaikan. Baris yang sudah
    * ada lebih tepercaya daripada ketikan cepat di jendela ini.
    */
-  pakaiLamaranId: z.string().min(1).optional(),
+  pakaiLamaranId: z.string().min(1).max(100).optional(),
 });
 
 export async function POST(req: Request) {
