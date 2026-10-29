@@ -165,7 +165,12 @@ export function uidInterview(sessionId: string, domain: string): string {
 export function bacaWaktuWib(teks: string): Date | null {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(teks)) return null;
   const d = new Date(`${teks}:00+07:00`);
-  return Number.isNaN(d.getTime()) ? null : d;
+  if (Number.isNaN(d.getTime())) return null;
+  // BUG-021: `Date` menggeser tanggal yang tidak ada (31 Februari → 3 Maret,
+  // T24:00 → hari berikutnya) tanpa galat. Hasilnya dibaca ulang dalam WIB dan
+  // harus sama persis dengan yang diketik — aturan `periksaTanggalBuka()`.
+  const wib = new Date(d.getTime() + 7 * 3_600_000).toISOString().slice(0, 16);
+  return wib === teks ? d : null;
 }
 
 /**

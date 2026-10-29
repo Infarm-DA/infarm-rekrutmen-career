@@ -48,6 +48,12 @@ periksa('tengah malam WIB kembali sebagai 00:00', (() => {
 })());
 
 periksa('isian ngawur ditolak', bacaWaktuWib('20 Agustus 2026') === null);
+// BUG-021: tanggal/jam yang tidak ada ditolak, bukan digeser diam-diam.
+periksa('31 Februari ditolak (bukan 3 Maret)', bacaWaktuWib('2026-02-31T10:00') === null);
+periksa('29 Februari tahun bukan kabisat ditolak', bacaWaktuWib('2026-02-29T10:00') === null);
+periksa('29 Februari tahun kabisat diterima', bacaWaktuWib('2028-02-29T10:00')?.toISOString() === '2028-02-29T03:00:00.000Z');
+periksa('T24:00 ditolak (bukan hari berikutnya)', bacaWaktuWib('2026-08-20T24:00') === null);
+periksa('23:59 tetap diterima', bacaWaktuWib('2026-08-20T23:59')?.toISOString() === '2026-08-20T16:59:00.000Z');
 periksa('isian kosong ditolak', bacaWaktuWib('') === null);
 
 console.log('\nBerkas undangan\n');
