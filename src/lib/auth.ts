@@ -5,6 +5,13 @@ import { UserRole } from '@prisma/client';
 import { prisma } from './prisma';
 import { env } from './env';
 
+/**
+ * Hash bcrypt (12 rounds — biaya yang sama dengan password sungguhan) dari
+ * nilai acak yang langsung dibuang saat dibuat. Bukan rahasia: gunanya hanya
+ * supaya login atas email yang tidak ada memakan waktu yang sama.
+ */
+const HASH_TIRUAN = '$2a$12$GwZxkNB8wn4uVpxQNWauw.IbhU9pz9H/kkGOqCjU6kQVzOoNa0C5.';
+
 declare module 'next-auth' {
   interface Session {
     user: { id: string; role: UserRole } & DefaultSession['user'];
@@ -40,8 +47,15 @@ export const authOptions: NextAuthOptions = {
         const user = await prisma.hrdUser.findUnique({
           where: { email: credentials.email.toLowerCase().trim() },
         });
-        // Pesan error tidak membedakan "email tidak ada" vs "password salah".
-        if (!user || !user.isActive) return null;
+        // Pesan error tidak membedakan "email tidak ada" vs "password salah" —
+        // dan WAKTUNYA juga tidak (BUG-007, audit 28 Oktober 2026). Dulu email
+        // yang tidak terdaftar langsung dijawab, sedangkan yang terdaftar
+        // menjalankan bcrypt 12 rounds dulu: ±340 ms lebih lambat, cukup untuk
+        // menebak dari luar email HRD mana yang ada.
+        if (!user || !user.isActive) {
+          await compare(credentials.password, HASH_TIRUAN);
+          return null;
+        }
 
         const valid = await compare(credentials.password, user.passwordHash);
         if (!valid) return null;
