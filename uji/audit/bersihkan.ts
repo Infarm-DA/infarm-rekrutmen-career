@@ -22,7 +22,13 @@ async function main() {
     console.log('Tidak ada uji/hasil/audit-ids.json — tidak ada yang dibersihkan.');
     return;
   }
-  const id = JSON.parse(readFileSync(BERKAS_ID, 'utf8')) as { lamaran: string[]; sesi: string[]; kandidat?: string[] };
+  const id = JSON.parse(readFileSync(BERKAS_ID, 'utf8')) as { lamaran: string[]; sesi: string[]; kandidat?: string[]; hrd?: string[] };
+  // Akun HRD uji (BUG-007) — dibuat login-batas.ts, tidak pernah dipakai apa pun.
+  const akun = await prisma.hrdUser.findMany({
+    where: { id: { in: id.hrd ?? [] }, email: { startsWith: 'uji-audit.' } },
+    select: { id: true },
+  });
+  const percobaan = await prisma.percobaanLogin.count({ where: { email: { startsWith: 'uji-audit.' } } });
   const kandidat = await prisma.candidate.findMany({
     where: { id: { in: id.kandidat ?? [] }, email: { startsWith: 'uji-audit.' } },
     select: { id: true },
@@ -41,7 +47,7 @@ async function main() {
   const idSesi = sesi.map((s) => s.id);
   const attempt = await prisma.testAttempt.count({ where: { testSessionId: { in: idSesi } } });
   const riwayatSesi = await prisma.riwayatTahap.count({ where: { testSessionId: { in: idSesi } } });
-  console.log(`staging ${process.env.STAGING_PROJECT_REF}: ${lamaran.length} lamaran, ${sesi.length} sesi (${attempt} attempt), ${kandidat.length} kandidat, ${riwayatSesi} baris riwayat bersesi`);
+  console.log(`staging ${process.env.STAGING_PROJECT_REF}: ${akun.length} akun HRD uji, ${percobaan} catatan percobaan login uji, ${lamaran.length} lamaran, ${sesi.length} sesi (${attempt} attempt), ${kandidat.length} kandidat, ${riwayatSesi} baris riwayat bersesi`);
   console.log(`  tercatat tapi tidak bertanda uji (dilewati): ${id.lamaran.length - lamaran.length} lamaran, ${id.sesi.length - sesi.length} sesi`);
   if (!hapus) {
     console.log('Lihat saja. Tambahkan --hapus untuk menghapus.');
@@ -55,13 +61,17 @@ async function main() {
     await tx.application.deleteMany({ where: { id: { in: lamaran.map((l) => l.id) } } });
     await tx.testSession.deleteMany({ where: { id: { in: idSesi } } });
     await tx.candidate.deleteMany({ where: { id: { in: kandidat.map((k) => k.id) } } });
+    await tx.percobaanLogin.deleteMany({ where: { email: { startsWith: 'uji-audit.' } } });
+    await tx.hrdUser.deleteMany({ where: { id: { in: akun.map((a) => a.id) } } });
   });
   const sisa =
     (await prisma.application.count({ where: { applicantEmail: { startsWith: 'uji-audit.' } } })) +
     (await prisma.testSession.count({ where: { invitedEmail: { startsWith: 'uji-audit.' } } })) +
-    (await prisma.candidate.count({ where: { email: { startsWith: 'uji-audit.' } } }));
+    (await prisma.candidate.count({ where: { email: { startsWith: 'uji-audit.' } } })) +
+    (await prisma.hrdUser.count({ where: { email: { startsWith: 'uji-audit.' } } })) +
+    (await prisma.percobaanLogin.count({ where: { email: { startsWith: 'uji-audit.' } } }));
   console.log(
-    `Dihapus: ${lamaran.length} lamaran, ${sesi.length} sesi, ${attempt} attempt, ${kandidat.length} kandidat. ` +
+    `Dihapus: ${akun.length} akun HRD uji, ${percobaan} catatan percobaan login, ${lamaran.length} lamaran, ${sesi.length} sesi, ${attempt} attempt, ${kandidat.length} kandidat. ` +
       `Sisa bertanda uji-audit di staging: ${sisa}.`,
   );
   unlinkSync(BERKAS_ID);
