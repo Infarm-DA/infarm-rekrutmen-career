@@ -47,6 +47,9 @@ async function main() {
     return;
   }
   await prisma.$transaction(async (tx) => {
+    // Tautan prescreening/ujian lamaran uji: relasinya ke lamaran SetNull, jadi
+    // tanpa ini barisnya tertinggal yatim. Turunannya (form) ikut cascade.
+    await tx.screeningSubmission.deleteMany({ where: { applicationId: { in: lamaran.map((l) => l.id) } } });
     await tx.riwayatTahap.deleteMany({ where: { testSessionId: { in: idSesi } } });
     await tx.application.deleteMany({ where: { id: { in: lamaran.map((l) => l.id) } } });
     await tx.testSession.deleteMany({ where: { id: { in: idSesi } } });
