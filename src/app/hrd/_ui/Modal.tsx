@@ -1,8 +1,24 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { createContext, useContext, useEffect, useId, useRef } from 'react';
 import { IconTutup } from './Icons';
 import { kelasTombol } from './Tombol';
+
+/**
+ * Id judul jendela, untuk `aria-labelledby` (BUG-013). Lewat context supaya
+ * `KepalaModal` yang disusun pemakai sendiri (TinjauHasilTes, dsb.) ikut
+ * menamai dialognya.
+ */
+const IdJudulModal = createContext<string | undefined>(undefined);
+
+/** Elemen yang bisa menerima fokus lewat Tab — dikurung di dalam kartu. */
+const BISA_DIFOKUS =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), ' +
+  'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function yangBisaDifokus(kartu: HTMLElement): HTMLElement[] {
+  return [...kartu.querySelectorAll<HTMLElement>(BISA_DIFOKUS)].filter((el) => el.getClientRects().length > 0);
+}
 
 /**
  * Jendela mengambang di atas halaman.
@@ -118,15 +134,61 @@ export default function Modal({
    * tertutup dan isiannya hilang. Ditutup hanya kalau tekan DAN lepasnya di latar.
    */
   const tekanDiLatar = useRef(false);
+  const kartuRef = useRef<HTMLDivElement>(null);
+  const idJudul = useId();
+
+  /**
+   * Fokus (BUG-013, audit 28 Oktober 2026): masuk ke jendela saat terbuka,
+   * dan kembali ke pembukanya saat tertutup. Dulu fokus tinggal di halaman di
+   * belakang lapisan gelap — pengguna papan ketik dan pembaca layar bekerja di
+   * halaman yang tidak terlihat. Anak yang sudah memegang fokus (`autoFocus`)
+   * tidak direbut.
+   */
+  useEffect(() => {
+    const sebelum = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const kartu = kartuRef.current;
+    if (kartu && !kartu.contains(document.activeElement)) {
+      (yangBisaDifokus(kartu)[0] ?? kartu).focus();
+    }
+    return () => {
+      if (sebelum && document.contains(sebelum)) sebelum.focus();
+    };
+  }, []);
+
   useEffect(() => {
     function tekan(e: KeyboardEvent) {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' && e.key !== 'Tab') return;
       // Hanya jendela PALING ATAS yang ditutup (21 Oktober 2026). Sejak
       // "Tidak lolos" dibuka di atas jendela Tinjau jawaban / Tinjau hasil,
       // satu Esc tanpa penjagaan ini menutup keduanya — dan catatan yang
       // sedang diketik di jendela bawah ikut hilang.
       const semua = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
       if (semua[semua.length - 1] !== lapisRef.current) return;
+      if (e.key === 'Tab') {
+        // Tab dikurung di jendela paling atas (BUG-013).
+        const kartu = kartuRef.current;
+        if (!kartu) return;
+        const daftar = yangBisaDifokus(kartu);
+        if (daftar.length === 0) {
+          e.preventDefault();
+          kartu.focus();
+          return;
+        }
+        const pertama = daftar[0];
+        const terakhir = daftar[daftar.length - 1];
+        const kini = document.activeElement;
+        if (!kartu.contains(kini)) {
+          e.preventDefault();
+          pertama.focus();
+        } else if (e.shiftKey && (kini === pertama || kini === kartu)) {
+          e.preventDefault();
+          terakhir.focus();
+        } else if (!e.shiftKey && kini === terakhir) {
+          e.preventDefault();
+          pertama.focus();
+        }
+        return;
+      }
       if (tahanRef.current) return;
       tutup();
     }
@@ -151,6 +213,8 @@ export default function Modal({
       role="dialog"
       aria-modal="true"
       aria-label={label ?? (typeof judul === 'string' ? judul : undefined)}
+      // Tanpa nama teks, dialog dinamai judul `KepalaModal`-nya (BUG-013).
+      aria-labelledby={label ?? (typeof judul === 'string' ? judul : undefined) ? undefined : idJudul}
       onMouseDown={(e) => {
         tekanDiLatar.current = e.target === e.currentTarget;
       }}
@@ -170,7 +234,9 @@ export default function Modal({
         // dilepas DI LUAR kartu tidak tertangkap di sini (click-nya jatuh ke
         // latar) — itu dijaga `tekanDiLatar` di atas.
         onClick={(e) => e.stopPropagation()}
-        className={`w-full overflow-hidden rounded-2xl bg-white shadow-xl ${
+        ref={kartuRef}
+        tabIndex={-1}
+        className={`w-full overflow-hidden rounded-2xl bg-white shadow-xl focus:outline-none ${
           lebar === 'hasil'
             ? 'max-w-[1320px]'
             : lebar === 'sedang'
@@ -182,21 +248,23 @@ export default function Modal({
           tinggiTetap ? 'flex max-h-[calc(100vh-2rem)] flex-col sm:max-h-[calc(100vh-4rem)]' : ''
         }`}
       >
-        {judul === undefined ? (
-          children
-        ) : (
-          <>
-            <KepalaModal
-              judul={judul}
-              keterangan={keterangan}
-              judulKecil={judulKecil}
-              aksi={aksiKepala}
-              tutup={tutup}
-            />
-            <IsiModal bergulir={tinggiTetap}>{children}</IsiModal>
-            {kaki && <KakiModal keterangan={keteranganKaki}>{kaki}</KakiModal>}
-          </>
-        )}
+        <IdJudulModal.Provider value={idJudul}>
+          {judul === undefined ? (
+            children
+          ) : (
+            <>
+              <KepalaModal
+                judul={judul}
+                keterangan={keterangan}
+                judulKecil={judulKecil}
+                aksi={aksiKepala}
+                tutup={tutup}
+              />
+              <IsiModal bergulir={tinggiTetap}>{children}</IsiModal>
+              {kaki && <KakiModal keterangan={keteranganKaki}>{kaki}</KakiModal>}
+            </>
+          )}
+        </IdJudulModal.Provider>
       </div>
     </div>
   );
@@ -229,6 +297,7 @@ export function KepalaModal({
   /** Tombol di samping ✕, sejajar dengan judul. */
   aksi?: React.ReactNode;
 }) {
+  const idJudul = useContext(IdJudulModal);
   return (
     <div className="shrink-0 border-b border-zinc-100 px-6 py-5">
       <div className="flex items-start gap-3">
@@ -238,7 +307,9 @@ export function KepalaModal({
               {judulKecil}
             </p>
           )}
-          <h2 className="m-0 font-judul text-judul-modal font-bold text-tinta">{judul}</h2>
+          <h2 id={idJudul} className="m-0 font-judul text-judul-modal font-bold text-tinta">
+            {judul}
+          </h2>
           {keterangan && <div className="mt-1 text-meta text-tinta-redup">{keterangan}</div>}
         </div>
         {aksi}

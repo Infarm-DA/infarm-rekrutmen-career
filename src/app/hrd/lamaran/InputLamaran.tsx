@@ -57,61 +57,66 @@ export default function InputLamaran({
    * SAMA — yang pertama langsung di tab Tarik email, yang kedua di tab
    * pembukanya yang biasa. Tidak ada jalan tulis baru.
    */
-  if (!buka) {
-    return (
-      <div className="flex flex-wrap gap-2">
-        <button
-          onClick={() => {
-            setTab('EMAIL');
-            setBuka(true);
-          }}
-          className={kelasTombol('sekunder', 'sedang')}
-        >
-          Tarik email
-        </button>
-        <button
-          onClick={() => {
-            setTab(mailAktif ? 'EMAIL' : 'MANUAL');
-            setBuka(true);
-          }}
-          className={kelasTombol('utama', 'sedang')}
-        >
-          + Input lamaran
-        </button>
-      </div>
-    );
-  }
+  // Tombol pembuka TETAP dirender selama jendelanya terbuka (BUG-013): kalau
+  // diganti jendelanya, tombol yang muncul lagi sesudah ditutup adalah elemen
+  // baru, dan fokus papan ketik tidak punya tempat untuk kembali.
+  const tombol = (
+    <div className="flex flex-wrap gap-2">
+      <button
+        onClick={() => {
+          setTab('EMAIL');
+          setBuka(true);
+        }}
+        className={kelasTombol('sekunder', 'sedang')}
+      >
+        Tarik email
+      </button>
+      <button
+        onClick={() => {
+          setTab(mailAktif ? 'EMAIL' : 'MANUAL');
+          setBuka(true);
+        }}
+        className={kelasTombol('utama', 'sedang')}
+      >
+        + Input lamaran
+      </button>
+    </div>
+  );
+  if (!buka) return tombol;
 
   return (
-    <Modal tutup={() => setBuka(false)} label="Input lamaran" lebar tinggiTetap>
-      {/* Kepala dan bilah tab TIDAK ikut bergulir — pada tab CSV yang isinya
-          bisa panjang (pratinjau puluhan baris), bilah tab yang ikut terdorong
-          ke atas membuat jalan kembali ke tab lain hilang dari layar. */}
-      <KepalaModal
-        judul="Input lamaran"
-        keterangan="Tiga cara memasukkan pelamar ke daftar. Hasilnya sama — yang berbeda cuma dari mana datanya datang."
-        tutup={() => setBuka(false)}
-      />
-
-      <div className="shrink-0 px-6">
-        <BilahTab<TabInput>
-          label="Cara memasukkan lamaran"
-          aktif={tab}
-          onPilih={setTab}
-          butir={[
-            { kunci: 'EMAIL', teks: 'Tarik email' },
-            { kunci: 'MANUAL', teks: 'Ketik manual' },
-            { kunci: 'CSV', teks: 'CSV Glints' },
-          ]}
+    <>
+      {tombol}
+      <Modal tutup={() => setBuka(false)} label="Input lamaran" lebar tinggiTetap>
+        {/* Kepala dan bilah tab TIDAK ikut bergulir — pada tab CSV yang isinya
+            bisa panjang (pratinjau puluhan baris), bilah tab yang ikut terdorong
+            ke atas membuat jalan kembali ke tab lain hilang dari layar. */}
+        <KepalaModal
+          judul="Input lamaran"
+          keterangan="Tiga cara memasukkan pelamar ke daftar. Hasilnya sama — yang berbeda cuma dari mana datanya datang."
+          tutup={() => setBuka(false)}
         />
-      </div>
-
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-        {tab === 'EMAIL' && <IsiTarikEmail aktif={mailAktif} />}
-        {tab === 'MANUAL' && <IsiManual lowongan={lowongan} />}
-        {tab === 'CSV' && <IsiGlints />}
-      </div>
-    </Modal>
+  
+        <div className="shrink-0 px-6">
+          <BilahTab<TabInput>
+            label="Cara memasukkan lamaran"
+            aktif={tab}
+            onPilih={setTab}
+            butir={[
+              { kunci: 'EMAIL', teks: 'Tarik email' },
+              { kunci: 'MANUAL', teks: 'Ketik manual' },
+              { kunci: 'CSV', teks: 'CSV Glints' },
+            ]}
+          />
+        </div>
+  
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+          {tab === 'EMAIL' && <IsiTarikEmail aktif={mailAktif} />}
+          {tab === 'MANUAL' && <IsiManual lowongan={lowongan} />}
+          {tab === 'CSV' && <IsiGlints />}
+        </div>
+      </Modal>
+    </>
   );
 }
 
